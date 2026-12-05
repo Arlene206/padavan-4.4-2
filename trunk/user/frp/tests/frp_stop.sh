@@ -84,17 +84,26 @@ remove_process()
 }
 READLINK_REUSE_PID=
 READLINK_REUSE_CALL=0
+READLINK_REPLACE_EXE=0
 READLINK_CALLS_FILE="$test_root/readlink-calls"
 readlink()
 {
 	if [ -n "$READLINK_REUSE_PID" ] &&
 	   [ "$1" = "$FRP_PROC_ROOT/$READLINK_REUSE_PID/exe" ]; then
+		# Capture the old target first, then recycle the PID before returning
+		# it to the caller. This models a reuse during the metadata snapshot.
+		readlink_target=$(command readlink "$@") || return $?
 		READLINK_CALLS=$(cat "$READLINK_CALLS_FILE" 2>/dev/null || echo 0)
 		READLINK_CALLS=$((READLINK_CALLS + 1))
 		printf '%s\n' "$READLINK_CALLS" > "$READLINK_CALLS_FILE"
 		if [ "$READLINK_CALLS" -eq "$READLINK_REUSE_CALL" ]; then
 			frp_test_write_stat "$READLINK_REUSE_PID" frpc 200
+			if [ "$READLINK_REPLACE_EXE" = "1" ]; then
+				ln -sfn /bin/sleep "$FRP_PROC_ROOT/$READLINK_REUSE_PID/exe"
+			fi
 		fi
+		printf '%s\n' "$readlink_target"
+		return 0
 	fi
 	command readlink "$@"
 }
@@ -208,6 +217,33 @@ READLINK_REUSE_PID=
 frp_process_matches 101 frpc || fail "replacement FRP fixture did not remain a valid process"
 [ "$frp_match_start_time" = 200 ] || fail "PID generation change was not injected before revalidation"
 echo "FRP identical-command PID reuse is rejected before signalling: PASS"
+
+# Reuse the PID after readlink has captured the old executable target but
+# before argv/UID collection completes. Without a before/after start-time
+# bracket, the old executable path could be combined with the replacement's
+# matching command line, root UID and new stat record.
+setup_crontab
+clear_processes
+add_process 101 frpc /tmp/frp/myfrpc.ini
+: > "$SIGNAL_LOG"
+READLINK_REUSE_PID=101
+READLINK_REUSE_CALL=1
+READLINK_REPLACE_EXE=1
+: > "$READLINK_CALLS_FILE"
+if frp_process_matches 101 frpc; then
+	fail "mixed-generation executable and argv metadata was accepted"
+else
+	match_status=$?
+	[ "$match_status" -eq 1 ] ||
+		fail "PID generation change during metadata collection was not rejected as a mismatch"
+fi
+READLINK_REUSE_PID=
+READLINK_REPLACE_EXE=0
+[ "$(command readlink "$FRP_PROC_ROOT/101/exe")" = "/bin/sleep" ] ||
+	fail "PID-reuse fixture did not replace the executable after capturing the old target"
+[ ! -s "$SIGNAL_LOG" ] || fail "metadata-only PID reuse test unexpectedly signalled a process"
+echo "FRP process metadata remains bound to one PID generation: PASS"
+
 # A process surviving both TERM and KILL must make stop return failure.
 setup_crontab
 clear_processes

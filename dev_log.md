@@ -1,3 +1,12 @@
+## 2026-12-05 UTC — Bind FRP procfs metadata to one PID generation
+
+- Review found that `frp_process_matches()` read executable target, command line and EUID before taking its only `/proc/PID/stat` start-time sample. If the PID were reused during those separate reads, the function could associate metadata from different processes with the replacement's start time when no earlier expected token was provided.
+- Load the shared process helper before metadata collection, capture start time first, then require an identical start-time sample after executable/argv/EUID checks. The existing expected snapshot is compared against that stable generation.
+- The stop regression now captures the old executable path, injects PID reuse and changes the executable before returning from the readlink mock; the validator must reject the mixed-generation snapshot. Exact FRP workflow and same-source XY-C1 validation are pending for this commit.
+- IAPP lock regression on the parent was closed by e53d91194d77b3898ec741e351d55348fd104e1f: exact IAPP #47526055547 PASS after its predecessor #47525933739 exposed the single-dollar writer defect. Parent Process inventory #47526055533 / Process fail-closed #47526055504 and XY-C1 #47526055477 were still pending at last poll.
+
+---
+
 ## 2026-12-05 UTC — Preserve runtime PID while disabling stale-lock stealing
 
 - Review found a TOCTOU race in automatic stale-lock reclamation: competing reclaimers could remove a replacement owner directory after a stale PID recheck. The 0c99bd0 commit removed automatic reclaim and made stale-looking locks fail closed.

@@ -398,9 +398,18 @@ for marker in ('frp_match_proc_dir="$FRP_PROC_ROOT/$frp_match_pid"',
                'frp_match_euid=$(awk', '$1 == "Uid:"', "NF != 5",
                "print $3", '[ "$frp_match_euid" = "0" ] || return 1',
                'pl_process_start_time "$frp_match_pid" "$frp_match_service"',
+               "frp_match_start_before", "frp_match_start_after",
+               '[ "$frp_match_start_before" = "$frp_match_start_after" ] || return 1',
                "frp_match_start_time", "frp_match_expected_start",
                '[ "$frp_match_start_time" = "$frp_match_expected_start" ] || return 1', "return 2"):
     require(marker in process_match, f"FRP process identity check omits {marker}")
+require(process_match.index('. "$FRP_PROCESS_LIFECYCLE_LIB"') <
+        process_match.index('frp_match_start_before=$(pl_process_start_time') <
+        process_match.index('readlink "$frp_match_exe_path"') <
+        process_match.index('frp_match_euid=$(awk') <
+        process_match.index('frp_match_start_after=$(pl_process_start_time') <
+        process_match.index('[ "$frp_match_start_before" = "$frp_match_start_after" ]'),
+        "FRP executable, argv and UID metadata must be bracketed by one stable PID generation")
 service_pids = function_body(source, "frp_service_pids()")
 signal_body = function_body(source, "frp_signal_all()")
 require('printf \'%s %s\\n\' "$frp_scan_pid" "$frp_match_start_time"' in service_pids and
@@ -514,6 +523,7 @@ for marker in ("FRPC survived stop", "FRPS survived stop",
                "five-plus-two poll bound", "same-name decoys",
                "argv-matching impostor executable",
                "FRP identical-command PID reuse is rejected before signalling: PASS",
+               "FRP process metadata remains bound to one PID generation: PASS",
                "trailing empty argv was accepted as an exact FRPC command",
                "trailing empty argv was not rejected as a definite argv mismatch",
                "name-based killall was invoked",

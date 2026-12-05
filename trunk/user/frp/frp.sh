@@ -98,6 +98,23 @@ frp_process_matches()
 	[ -d "$frp_match_proc_dir" ] || return 1
 	frp_match_config=$(frp_service_config_path "$frp_match_service") || return 1
 	frp_match_executable=$(frp_service_executable_path "$frp_match_service") || return 1
+
+	# Executable, argv and UID are separate procfs reads. Bracket them with
+	# start-time snapshots so PID reuse cannot combine two process generations.
+	[ -r "$FRP_PROCESS_LIFECYCLE_LIB" ] || return 2
+	PL_PROC_ROOT="$FRP_PROC_ROOT"
+	export PL_PROC_ROOT
+	. "$FRP_PROCESS_LIFECYCLE_LIB" || return 2
+	if frp_match_start_before=$(pl_process_start_time "$frp_match_pid" "$frp_match_service"); then
+		:
+	else
+		frp_match_start_status=$?
+		case "$frp_match_start_status" in
+			1) return 1 ;;
+			*) return 2 ;;
+		esac
+	fi
+
 	frp_match_exe_path="$frp_match_proc_dir/exe"
 	[ -L "$frp_match_exe_path" ] || return 1
 	if frp_match_exe=$(readlink "$frp_match_exe_path" 2>/dev/null); then
@@ -217,12 +234,9 @@ frp_process_matches()
 	esac
 	[ "$frp_match_euid" = "0" ] || return 1
 
-	# Bind executable, argv and EUID to one kernel process generation.
-	[ -r "$FRP_PROCESS_LIFECYCLE_LIB" ] || return 2
-	PL_PROC_ROOT="$FRP_PROC_ROOT"
-	export PL_PROC_ROOT
-	. "$FRP_PROCESS_LIFECYCLE_LIB" || return 2
-	if frp_match_start_time=$(pl_process_start_time "$frp_match_pid" "$frp_match_service"); then
+	# A changed start time means the PID was recycled while the metadata above
+	# was being collected; never accept the mixed executable/argv/UID snapshot.
+	if frp_match_start_after=$(pl_process_start_time "$frp_match_pid" "$frp_match_service"); then
 		:
 	else
 		frp_match_start_status=$?
@@ -231,6 +245,8 @@ frp_process_matches()
 			*) return 2 ;;
 		esac
 	fi
+	[ "$frp_match_start_before" = "$frp_match_start_after" ] || return 1
+	frp_match_start_time=$frp_match_start_after
 	case "$frp_match_expected_start" in
 		"") ;;
 		*[!0-9]*) return 2 ;;
