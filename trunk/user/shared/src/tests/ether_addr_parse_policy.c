@@ -34,6 +34,9 @@ main(void)
 	expect_invalid_without_mutation(NULL);
 	expect_invalid_without_mutation("");
 	expect_invalid_without_mutation("0");
+	expect_invalid_without_mutation("00");
+	expect_invalid_without_mutation("00:11");
+	expect_invalid_without_mutation("00:11:22:33:44");
 	expect_invalid_without_mutation("0:11:22:33:44:55");
 	expect_invalid_without_mutation("000:11:22:33:44:55");
 	expect_invalid_without_mutation("001122334455");

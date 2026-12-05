@@ -25,6 +25,13 @@ ether_addr_parse_policy(const char *text, unsigned char address[6])
 
 	if (!text || !address)
 		return 0;
+	/*
+	 * Validate the complete canonical length before indexed reads. Without
+	 * this guard a short C string can be read past its terminating NUL while
+	 * inspecting a later octet.
+	 */
+	if (strlen(text) != 17)
+		return 0;
 	for (i = 0; i < 6; ++i) {
 		high = ether_addr_parse_hex_digit(text[i * 3]);
 		if (high < 0)

@@ -24,6 +24,8 @@ parser = function_body(source, "ether_atoe(const char *a, unsigned char *e)")
 setter = function_body(netutils, "set_interface_hwaddr(const char *ifname, const char *mac_str)")
 assert "return ether_addr_parse_policy(a, e);" in parser
 assert "ether_addr_parse_hex_digit" in policy
+assert "strlen(text) != 17" in policy
+assert policy.index("strlen(text) != 17") < policy.index("text[i * 3]")
 assert "text[17] != '\\0'" in policy
 assert "text[i * 3 + 2] != ':'" in policy
 assert "memcpy(address, parsed, sizeof(parsed))" in policy
