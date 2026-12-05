@@ -255,7 +255,10 @@ require('pidof "$NAME"' in process_state and
         'ald_scan_proc_executable_pids' in process_state and
         'ald_process_pids=$ald_proc_exe_identities' in process_state and
         'for ald_proc_dir in "$ALD_PROC_ROOT"/[0-9]*' in proc_exe_scan and
-        'ald_proc_comm_prefix=$(printf \'%.15s\' "$NAME")' in proc_exe_scan and
+        'ald_proc_actual_uid=$(stat -c %u "$ald_proc_dir" 2>/dev/null)' in proc_exe_scan and
+        '[ "$ald_proc_actual_uid" = "$ald_proc_expected_uid" ] || continue' in proc_exe_scan and
+        proc_exe_scan.index('ald_proc_actual_uid=$(stat -c %u') < proc_exe_scan.index('ald_proc_actual_exe=$(stat -L -c') and
+        'ald_proc_comm_prefix' not in proc_exe_scan and
         'ald_proc_actual_exe=$(stat -L -c \'%d:%i\' "$ald_proc_dir/exe"' in proc_exe_scan and
         '[ "$ald_proc_actual_exe" = "$ald_proc_expected_exe" ] || continue' in proc_exe_scan and
         '[ "$ald_pid_starttime" = "$ald_proc_first_starttime" ] || return 2' in proc_exe_scan and
@@ -270,16 +273,18 @@ require('pidof "$NAME"' in process_state and
         '[ "$ald_actual_exe" = "$ald_expected_exe" ] || return 2' in process_state and
         '$ald_pid:$ald_actual_starttime' in process_state and
         'return 2' in process_state,
-        "pidof and comm-prefix fallback must bind candidates to UID, executable inode and stable starttime")
+        "procfs fallback must bind same-UID candidates to executable inode and stable starttime regardless of comm")
 require('ald_stat_line=$(cat "$ALD_PROC_ROOT/$ald_stat_pid/stat" 2>/dev/null) || return 1' in pid_starttime and
         'ald_stat_comm_tail=${ald_stat_line#"$ald_stat_pid ("}' in pid_starttime and
-        'ald_stat_comm=${ald_stat_comm_tail%)*}' in pid_starttime and
         'ald_stat_fields=${ald_stat_line##*) }' in pid_starttime and
         'ald_stat_field_count" -eq 20' in pid_starttime and
         'ald_pid_starttime=$ald_stat_field' in pid_starttime,
         "PID generation helper must safely parse field 22 despite spaces/parentheses in comm")
 
 require("TEST_PIDOF_MODE=partial-success" in test and
+        "23456 (renamed-worker)" in test and
+        "TEST_SECOND_EXE_IDENTITY_MODE=valid" in test and
+        "same-binary process with a renamed comm" in test and
         "TEST_ALLOW_SECOND_PID=1" in test and
         "23456:654321" in test and
         "stop did not signal every exact validated daemon instance once" in test and
@@ -498,7 +503,7 @@ for marker in (
     "FAIL: pidof error was accepted as process absence during start",
     "FAIL: pidof error was accepted as process absence during stop",
     "FAIL: procfs executable-inode fallback missed a daemon hidden by pidof",
-    "FAIL: unreadable comm-prefix candidate was not reported as UNKNOWN",
+    "FAIL: unreadable same-UID process stat was not reported as UNKNOWN",
     "FAIL: a different executable sharing the truncated comm prefix was not treated as ABSENT",
     "FAIL: UNKNOWN after TERM escalated or signaled an unvalidated PID",
     "FAIL: sleep failure escalated or signaled an unvalidated PID",

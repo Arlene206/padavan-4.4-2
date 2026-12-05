@@ -36,6 +36,7 @@ TEST_ARG_LOG="$TEST_DIR/argv.log"
 TEST_ENV_LOG="$TEST_DIR/env.log"
 TEST_SIGNAL_LOG="$TEST_DIR/signals.log"
 TEST_ALLOW_SECOND_PID=0
+TEST_SECOND_EXE_IDENTITY_MODE=impostor
 : > "$TEST_SIGNAL_LOG"
 export TEST_ARG_LOG TEST_ENV_LOG
 
@@ -188,15 +189,21 @@ stat() {
         printf '%s\n' '8:100'
         return 0
         ;;
-      "$ALD_PROC_ROOT/12345/exe"|"$ALD_PROC_ROOT/23456/exe")
-        case "$TEST_EXE_IDENTITY_MODE" in
-          valid) printf '%s\n' '8:100'; return 0 ;;
-          impostor) printf '%s\n' '8:101'; return 0 ;;
-          inaccessible) return 1 ;;
-          malformed) printf '%s\n' 'not-an-inode'; return 0 ;;
-          *) return 2 ;;
-        esac
+      "$ALD_PROC_ROOT/12345/exe")
+        ald_test_exe_identity_mode=$TEST_EXE_IDENTITY_MODE
         ;;
+      "$ALD_PROC_ROOT/23456/exe")
+        ald_test_exe_identity_mode=$TEST_SECOND_EXE_IDENTITY_MODE
+        ;;
+      *) return 2 ;;
+    esac
+    case "$ald_test_exe_identity_mode" in
+      valid) printf '%s\n' '8:100'; return 0 ;;
+      impostor) printf '%s\n' '8:101'; return 0 ;;
+      inaccessible) return 1 ;;
+      malformed) printf '%s\n' 'not-an-inode'; return 0 ;;
+      *) return 2 ;;
+    esac
     esac
   fi
   command stat "$@"
@@ -398,8 +405,8 @@ for TEST_PIDOF_MODE in error empty-success malformed inconsistent; do
     echo "FAIL: pidof mode $TEST_PIDOF_MODE did not return UNKNOWN" >&2; exit 1;
   }
 done
-# BusyBox pidof may report ABSENT when the long process name's comm is
-# truncated and /proc/PID/cmdline is empty. Reconcile the executable inode.
+# pidof may miss a daemon after its comm/process title is rewritten.
+# Reconcile same-UID executable inodes independently of the comm string.
 TEST_PROC_ROOT="$TEST_DIR/proc"
 mkdir -p "$TEST_PROC_ROOT/12345" "$TEST_PROC_ROOT/23456"
 printf '%s\n' '23456 (unrelated) S 1 1 1 0 0 0 0 0 0 0 0 0 0 0 20 0 1 0 654321' > "$TEST_PROC_ROOT/23456/stat"
@@ -414,7 +421,7 @@ if ald_process_state; then
   :
 else
   TEST_STATE_STATUS=$?
-  echo "FAIL: procfs executable-inode fallback missed a daemon hidden by pidof (status=$TEST_STATE_STATUS root=$ALD_PROC_ROOT pid_status=$ald_pid_status scan_entries=$ald_proc_scan_entries pid=$ald_proc_pid comm=$ald_stat_comm prefix=$ald_proc_comm_prefix actual_prefix=$ald_proc_comm_prefix_actual start=$ald_pid_starttime exe=$ald_proc_actual_exe expected_exe=$ald_proc_expected_exe uid=$ald_proc_actual_uid expected_uid=$ald_proc_expected_uid identities=$ald_proc_exe_identities)" >&2
+  echo "FAIL: procfs executable-inode fallback missed a daemon hidden by pidof (status=$TEST_STATE_STATUS root=$ALD_PROC_ROOT pid_status=$ald_pid_status scan_entries=$ald_proc_scan_entries pid=$ald_proc_pid start=$ald_pid_starttime exe=$ald_proc_actual_exe expected_exe=$ald_proc_expected_exe uid=$ald_proc_actual_uid expected_uid=$ald_proc_expected_uid identities=$ald_proc_exe_identities)" >&2
   exit 1
 fi
 [ "$ald_process_pids" = "12345:123456" ] &&
@@ -423,10 +430,11 @@ fi
   exit 1
 }
 
-# A successful pidof may still return only a subset of long-name daemon
-# instances. The full procfs inventory must merge the hidden same-binary PID.
-printf '%s\n' '23456 (aliyundrive-web) S 1 1 1 0 0 0 0 0 0 0 0 0 0 0 20 0 1 0 654321' > "$TEST_PROC_ROOT/23456/stat"
+# A successful pidof may still return only a subset of daemon instances.
+# A same-binary process whose comm was renamed must still be discovered.
+printf '%s\n' '23456 (renamed-worker) S 1 1 1 0 0 0 0 0 0 0 0 0 0 0 20 0 1 0 654321' > "$TEST_PROC_ROOT/23456/stat"
 TEST_PIDOF_MODE=partial-success
+TEST_SECOND_EXE_IDENTITY_MODE=valid
 TEST_ALLOW_SECOND_PID=1
 : > "$TEST_SIGNAL_LOG"
 printf '0\n' > "$TEST_PROC_STAT_READS_FILE"
@@ -438,7 +446,7 @@ else
   exit 1
 fi
 [ "$ald_process_pids" = "12345:123456 23456:654321" ] || {
-  echo "FAIL: partial pidof inventory omitted the hidden executable instance: $ald_process_pids" >&2
+  echo "FAIL: partial pidof inventory omitted a same-binary process with a renamed comm: $ald_process_pids" >&2
   exit 1
 }
 TEST_TERM_COUNT=0
@@ -462,16 +470,18 @@ TEST_PIDOF_MODE=false-negative
 printf '0\n' > "$TEST_PROC_STAT_READS_FILE"
 TEST_PROC_STAT_MODE=inaccessible
 if ald_process_state; then
-  echo "FAIL: unreadable comm-prefix candidate was accepted as a confirmed absence" >&2
+  echo "FAIL: unreadable same-UID process stat was accepted as a confirmed absence" >&2
   exit 1
 else
   TEST_STATE_STATUS=$?
 fi
 [ "$TEST_STATE_STATUS" -eq 2 ] || {
-  echo "FAIL: unreadable comm-prefix candidate was not reported as UNKNOWN" >&2
+  echo "FAIL: unreadable same-UID process stat was not reported as UNKNOWN" >&2
   exit 1
 }
 TEST_PROC_STAT_MODE=valid
+TEST_SECOND_EXE_IDENTITY_MODE=impostor
+printf '%s\n' '23456 (aliyundrive-web) S 1 1 1 0 0 0 0 0 0 0 0 0 0 0 20 0 1 0 654321' > "$TEST_PROC_ROOT/23456/stat"
 TEST_EXE_IDENTITY_MODE=impostor
 if ald_process_state; then
   echo "FAIL: same-comm process with a different executable was accepted" >&2

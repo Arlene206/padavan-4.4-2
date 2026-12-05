@@ -26,7 +26,6 @@ ald_read_pid_starttime() {
     *") "*) ;;
     *) return 1 ;;
   esac
-  ald_stat_comm=${ald_stat_comm_tail%)*}
   ald_stat_fields=${ald_stat_line##*) }
   [ "$ald_stat_fields" != "$ald_stat_line" ] || return 1
   ald_stat_field_count=0
@@ -52,7 +51,6 @@ ald_scan_proc_executable_pids() {
   ald_proc_scan_entries=0
   ald_proc_expected_exe=
   ald_proc_expected_uid=
-  ald_proc_comm_prefix=$(printf '%.15s' "$NAME")
 
   [ -d "$ALD_PROC_ROOT" ] && [ -r "$ALD_PROC_ROOT" ] || return 2
 
@@ -65,17 +63,6 @@ ald_scan_proc_executable_pids() {
     [ "$ald_proc_pid" -gt 1 ] 2>/dev/null || continue
     ald_proc_scan_entries=$((ald_proc_scan_entries + 1))
 
-    if ald_read_pid_starttime "$ald_proc_pid"; then
-      ald_proc_first_starttime=$ald_pid_starttime
-      ald_proc_comm_prefix_actual=$(printf '%.15s' "$ald_stat_comm")
-    else
-      # A vanished PID is a normal procfs race; an extant malformed entry
-      # means that a negative inventory cannot be trusted.
-      [ -d "$ald_proc_dir" ] && return 2
-      continue
-    fi
-    [ "$ald_proc_comm_prefix_actual" = "$ald_proc_comm_prefix" ] || continue
-
     if [ -z "$ald_proc_expected_exe" ]; then
       ald_proc_expected_exe=$(stat -L -c '%d:%i' "$ALD_BIN" 2>/dev/null) || return 2
       case "$ald_proc_expected_exe" in
@@ -87,6 +74,28 @@ ald_scan_proc_executable_pids() {
       esac
     fi
 
+    # Do not use comm as an identity filter: daemons may rewrite PR_SET_NAME
+    # or their command line. UID + executable inode + stable starttime are
+    # the authoritative process identity for duplicate-start/stop decisions.
+    if ald_proc_actual_uid=$(stat -c %u "$ald_proc_dir" 2>/dev/null); then
+      :
+    else
+      [ -d "$ald_proc_dir" ] && return 2
+      continue
+    fi
+    case "$ald_proc_actual_uid" in
+      ''|*[!0-9]*) return 2 ;;
+    esac
+    [ "$ald_proc_actual_uid" = "$ald_proc_expected_uid" ] || continue
+
+    if ! ald_read_pid_starttime "$ald_proc_pid"; then
+      # A vanished PID is a normal procfs race; an extant malformed entry
+      # means that a negative inventory cannot be trusted.
+      [ -d "$ald_proc_dir" ] && return 2
+      continue
+    fi
+    ald_proc_first_starttime=$ald_pid_starttime
+
     if ald_proc_actual_exe=$(stat -L -c '%d:%i' "$ald_proc_dir/exe" 2>/dev/null); then
       :
     else
@@ -97,17 +106,6 @@ ald_scan_proc_executable_pids() {
       ''|*[!0-9:]*|:*|*:|*:*:*) return 2 ;;
     esac
     [ "$ald_proc_actual_exe" = "$ald_proc_expected_exe" ] || continue
-
-    if ald_proc_actual_uid=$(stat -c %u "$ald_proc_dir" 2>/dev/null); then
-      :
-    else
-      [ -d "$ald_proc_dir" ] && return 2
-      continue
-    fi
-    case "$ald_proc_actual_uid" in
-      ''|*[!0-9]*) return 2 ;;
-    esac
-    [ "$ald_proc_actual_uid" = "$ald_proc_expected_uid" ] || return 2
 
     if ! ald_read_pid_starttime "$ald_proc_pid"; then
       [ -d "$ald_proc_dir" ] && return 2

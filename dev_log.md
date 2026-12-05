@@ -1,3 +1,9 @@
+## 2026-12-05 UTC — Identify AliyunDrive processes independently of mutable comm names
+
+- The procfs fallback filtered candidate processes by the first 15 bytes of `/proc/PID/stat` comm before checking executable identity. A daemon whose comm was rewritten (for example via `PR_SET_NAME`) could therefore be invisible to both `pidof` and the fallback, causing a false ABSENT result and allowing duplicate launch or a false successful stop.
+- The inventory now checks the owner UID first, then compares the executable device/inode and brackets that observation with stable starttime reads; it does not treat the mutable comm field as an identity boundary. Foreign-UID processes remain excluded; unreadable or malformed same-UID identity remains UNKNOWN.
+- Added lifecycle regression coverage for a second same-binary instance with a renamed comm, preserved foreign-executable filtering, and updated the static source contract. Exact-head AliyunDrive lifecycle and XY-C1 firmware validation are pending; L3/L4 are not claimed.
+
 ## 2026-12-05 UTC — Match multi-digit kernel device names in PID 1 mdev rules
 
 - `init_mdev()` emitted POSIX-ERE patterns such as `sd[a-z][0-9]`, `mmcblk[0-9]p[0-9]`, `ttyUSB[0-9]` and `sg[0-9]`. BusyBox 1.24.2 `mdev` uses full-string regex matching, so these rules did not match valid multi-digit node names such as `sda10`, `mmcblk0p10`, `ttyUSB10` or `sg10`; the applet and storage name policy already support these names, but the hotplug handler was never dispatched.
