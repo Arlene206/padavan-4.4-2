@@ -137,7 +137,8 @@ dropbear_process_identity_matches()
 		return $?
 	fi
 	[ "$dropbear_identity_start_before" = "$dropbear_identity_start_time" ] || return 1
-	[ "$dropbear_identity_actual_exe" = "$dropbear_expected_exe" ] || return 1
+	# The executable was already authenticated either by inode above or by
+	# its exact configured path plus the procfs deleted marker.
 	return 0
 }
 

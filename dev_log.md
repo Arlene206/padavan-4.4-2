@@ -1,3 +1,9 @@
+## 2026-12-05 UTC — Preserve the deleted-inode fallback after PID-generation revalidation
+
+- Exact Dropbear run #47546281375 for `fb833dc3f0e8cd0e1a50483f087774eb18b255ad` passed shell syntax and the existing process/PID-reuse cases, then failed the new deleted-executable regression. The fallback's path match succeeded, but a stale unconditional device/inode comparison after the second `/proc/PID/stat` read rejected the same process again.
+- Removed that redundant final inode comparison: identity is now accepted only after either the live inode matched, or the fallback matched the exact configured executable path with ` (deleted)`, and the process start time remained unchanged across metadata reads. Also restore the original non-executable Git modes (`100644`) for both shell source and test files; the firmware Makefile installs the daemon script as a binary independently of its repository mode.
+- Re-run the Dropbear lifecycle workflow on this correction SHA; no PASS is inferred from the preceding failed attempt.
+
 ## 2026-12-05 UTC — Keep replaced Dropbear daemon generations identifiable
 
 - Dropbear process discovery matched only the live `stat` device/inode of `/usr/sbin/dropbear`. During a package/firmware replacement while a daemon still holds the old, now-unlinked executable inode, procfs continues to expose the process as `/usr/bin/dropbearmulti (deleted)`; the inode mismatch was classified as ABSENT, allowing startup to overlook the old listener and direct stop to miss it.
