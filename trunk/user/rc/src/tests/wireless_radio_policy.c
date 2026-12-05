@@ -634,13 +634,13 @@ test_inic_monitor_shutdown_failure_still_attempts_safe_teardown(void)
 {
 	int all_stopped = 1;
 
-	/* Health-monitor shutdown fails, but all independent safety steps run. */
+	/* Isolate first, then continue teardown even if the monitor cannot stop. */
+	all_stopped = wireless_radio_shutdown_status(all_stopped, 1); /* isolate */
 	all_stopped = wireless_radio_shutdown_status(
-		all_stopped, wireless_radio_status_success(EIO));
+		all_stopped, wireless_radio_status_success(EIO)); /* monitor */
 	if (all_stopped)
 		return 1;
 
-	all_stopped = wireless_radio_shutdown_status(all_stopped, 1); /* isolate */
 	all_stopped = wireless_radio_shutdown_status(all_stopped, 1); /* guest VIF */
 	all_stopped = wireless_radio_shutdown_status(all_stopped, 1); /* main VIF */
 	all_stopped = wireless_radio_shutdown_status(all_stopped, 1); /* disable RGMII */

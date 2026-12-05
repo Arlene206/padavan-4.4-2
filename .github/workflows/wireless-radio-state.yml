@@ -2279,20 +2279,21 @@ jobs:
 
           body = function_body(source, "stop_wifi_all_rt(void)")
           compact = "".join(body.split())
-          monitor = compact.index("inicd_status=stop_inicd();")
-          failure = compact.index("all_stopped=0;", monitor)
-          isolate = compact.index("phy_isolate_inic(1)", failure)
+          isolate = compact.index("phy_isolate_inic(1)")
+          isolate_failure = compact.index("all_stopped=0;", isolate)
+          monitor = compact.index("inicd_status=stop_inicd();", isolate_failure)
+          monitor_failure = compact.index("all_stopped=0;", monitor)
           guest = compact.index(
               "wireless_stop_interface(IFNAME_INIC_GUEST,IFNAME_INIC_GUEST_VLAN)",
-              isolate,
+              monitor_failure,
           )
           main = compact.index(
               "wireless_stop_interface(IFNAME_INIC_MAIN,IFNAME_INIC_MAIN)",
               guest,
           )
           disable = compact.index("phy_disable_inic(1)", main)
-          assert monitor < failure < isolate < guest < main < disable
-          assert "return-1;" not in compact[monitor:isolate]
+          assert isolate < isolate_failure < monitor < monitor_failure < guest < main < disable
+          assert "return-1;" not in compact[monitor:guest]
           assert "wireless_radio_shutdown_result(all_stopped)" in compact
           regression = "test_inic_monitor_shutdown_failure_still_attempts_safe_teardown"
           assert regression in tests and regression + "()" in tests

@@ -1759,8 +1759,17 @@ stop_wifi_all_rt(void)
 
 #if defined(USE_RT3352_MII)
 	/*
-	 * A failed monitor stop is not a reason to skip independent fail-safe
-	 * isolation, interface teardown and RGMII disable operations.
+	 * Secure the switch boundary before waiting for the iNIC lifecycle lock.
+	 * A concurrent start/stop may hold that lock while this radio is exposed.
+	 */
+	if (phy_isolate_inic(1) != 0) {
+		logmessage(LOGNAME, "failed to isolate iNIC during 2.4GHz shutdown");
+		all_stopped = 0;
+	}
+
+	/*
+	 * A failed monitor stop is not a reason to skip independent interface
+	 * teardown and RGMII disable operations.
 	 */
 	inicd_status = stop_inicd();
 	if (inicd_status != 0) {
@@ -1770,11 +1779,7 @@ stop_wifi_all_rt(void)
 		all_stopped = 0;
 	}
 
-	/* Isolate the iNIC path, then stop and detach each started bridge port. */
-	if (phy_isolate_inic(1) != 0) {
-		logmessage(LOGNAME, "failed to isolate iNIC during 2.4GHz shutdown");
-		all_stopped = 0;
-	}
+	/* Stop and detach each started bridge port after the switch is isolated. */
 	all_stopped = wireless_radio_shutdown_status(all_stopped,
 		wireless_stop_interface(IFNAME_INIC_GUEST, IFNAME_INIC_GUEST_VLAN));
 	all_stopped = wireless_radio_shutdown_status(all_stopped,

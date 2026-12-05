@@ -206,19 +206,20 @@ assert "OBJS += inicd.o" in src_makefile
 assert "$(LN) rc $(ROMFSDIR)/sbin/inicd" in package_makefile
 assert "start_inicd()" in function_body(wifi, "start_wifi_ap_rt(int radio_on)")
 stop_wifi = function_body(wifi, "stop_wifi_all_rt(void)")
-stop_daemon = stop_wifi.index("inicd_status = stop_inicd();")
+isolate_hardware = stop_wifi.index("phy_isolate_inic(1)")
+isolate_failure = stop_wifi.index("all_stopped = 0;", isolate_hardware)
+stop_daemon = stop_wifi.index("inicd_status = stop_inicd();", isolate_failure)
 monitor_failure = stop_wifi.index("all_stopped = 0;", stop_daemon)
-isolate_hardware = stop_wifi.index("phy_isolate_inic(1)", monitor_failure)
 stop_guest = stop_wifi.index(
-    "wireless_stop_interface(IFNAME_INIC_GUEST", isolate_hardware
+    "wireless_stop_interface(IFNAME_INIC_GUEST", monitor_failure
 )
 stop_main = stop_wifi.index(
     "wireless_stop_interface(IFNAME_INIC_MAIN", stop_guest
 )
 disable_hardware = stop_wifi.index("phy_disable_inic(1)", stop_main)
-assert stop_daemon < monitor_failure < isolate_hardware < stop_guest < stop_main < disable_hardware
-assert "if (inicd_status != 0)" in stop_wifi[stop_daemon:isolate_hardware]
-assert "return -1;" not in stop_wifi[stop_daemon:isolate_hardware]
+assert isolate_hardware < isolate_failure < stop_daemon < monitor_failure < stop_guest < stop_main < disable_hardware
+assert "if (inicd_status != 0)" in stop_wifi[stop_daemon:stop_guest]
+assert "return -1;" not in stop_wifi[stop_daemon:stop_guest]
 assert "iNIC health monitor did not stop" in stop_wifi[stop_daemon:isolate_hardware]
 assert "int\ncheck_inic_mii_rebooted(void)" in wifi
 inic_check = function_body(wifi, "check_inic_mii_rebooted(void)")
