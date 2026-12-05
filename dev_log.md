@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Use regex to locate top-level secure-clear return
+
+- Parent main SHA: `775dc908f7efa0f69d394844dfe169fdb5cb5ada`; firmware source remains `a68865e76f247ac65b8f1b8c1cbd307fa83bff4b`.
+- Ralink check #47461300067 again passed both GNU89 ASan/UBSan regression binaries, then failed the publication source checker: the prior fix searched for literal escaped `\\n\\t`, so Python could not find the success return. AI docs #47461300088 PASS.
+- Replaced the fragile string search with a multiline regex anchored to a line with exactly one leading tab and the secure-clear return call. This distinguishes the top-level success return from the nested two-tab failure return and avoids escape-level ambiguity.
+- This checker-only update does not alter firmware inputs. XY-C1 #47461038648 remains IN_PROGRESS on source SHA `a68865e76f247ac65b8f1b8c1cbd307fa83bff4b`.
+- Hardware/router L4 remains NOT VERIFIED.
+
 ## 2026-12-05 UTC — Update durability checker for secure-clear return wrapper
 
 - Parent main SHA: `a68865e76f247ac65b8f1b8c1cbd307fa83bff4b`; production source SHA remains `a68865e76f247ac65b8f1b8c1cbd307fa83bff4b`.

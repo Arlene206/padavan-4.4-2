@@ -4,23 +4,22 @@ Continue autonomous main-branch development with source-backed fixes, focused re
 
 ## Current state — 2026-12-05 UTC
 
-- Main parent before this checker correction: `a68865e76f247ac65b8f1b8c1cbd307fa83bff4b`; production-source SHA is `a68865e76f247ac65b8f1b8c1cbd307fa83bff4b`.
+- Main parent before this regex-based checker correction: `775dc908f7efa0f69d394844dfe169fdb5cb5ada`; production source SHA is `a68865e76f247ac65b8f1b8c1cbd307fa83bff4b`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged/read-only.
-- Production XY-C1 L3 for prior source SHA `98f5661b388ac21868d6a7fd497fb0f93dcf9ffe` is PASS: Build, TRX verification and artifact upload succeeded; artifact #15906203793 exists. Hardware/router L4 remains NOT VERIFIED.
-- Source SHA `a68865e76f247ac65b8f1b8c1cbd307fa83bff4b` securely clears the whole Ralink auth snapshot through volatile stores on all 13 generator returns. Ralink regression #47461038647 failed only at the source checker because a legacy assertion still searched for literal `return 0;`; both GNU89 ASan/UBSan regression binaries compiled and ran PASS. AI handoff docs #47461038554 PASS.
-- XY-C1 #47461038648 remains `IN_PROGRESS` on exact source SHA `a68865e76f247ac65b8f1b8c1cbd307fa83bff4b`; active steps: `Build XY-C1` in_progress, `Verify TRX output` pending, `Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9` pending, `Report host-only validation` pending, `Post Run actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e` pending, `Post Run hendrikmuhs/ccache-action@f09c25b45002a07be2955cbe52e8cee55643f89d` pending. Its result is not yet an L3 pass.
-- This checker-only follow-up updates the durability test to recognize the secure-clear return wrapper in the post-publication branch. No production firmware input changed in this follow-up.
-- Snapshot text readers do not keep extra credential copies in local arrays: local scratch arrays are either numeric parse buffers or NVRAM key names; transaction cache is securely cleared by transaction end. The credential-bearing auth_snapshot stack struct is now wiped at every generator exit.
+- XY-C1 L3 for earlier source SHA `98f5661b388ac21868d6a7fd497fb0f93dcf9ffe` is PASS, including Build, TRX verification and artifact #15906203793 upload. Hardware/router L4 remains NOT VERIFIED.
+- Secure snapshot zeroization production SHA `a68865e76f247ac65b8f1b8c1cbd307fa83bff4b` clears all 13 generator return paths with volatile stores. Both GNU89 ASan/UBSan regression binaries pass, but Ralink check #47461300067 failed in a secondary source-check assertion because the prior follow-up accidentally searched for literal backslash-n/backslash-t rather than a line boundary. AI docs #47461300088 PASS.
+- This update uses a multiline regex to find the one-tab top-level secure-clear return, excluding the nested failure return. It changes checker/docs only; production source remains unchanged.
+- XY-C1 #47461038648 remains `IN_PROGRESS` on exact production SHA `a68865e76f247ac65b8f1b8c1cbd307fa83bff4b`; Build, TRX and artifact status must be checked separately before L3 can be claimed for that source.
 
 ## Active task
 
-Complete the source-contract regression update for the credential-snapshot zeroization fix. The only CI failure was a stale checker expectation for a literal `return 0;` after SKU commit; actual production behavior and both GNU89 sanitizer unit binaries passed. The checker now recognizes the wrapper that securely clears the snapshot and returns the original status. Keep source SHA `a68865e76f247ac65b8f1b8c1cbd307fa83bff4b` unchanged while its exact-source XY-C1 build finishes.
+Finish the source-contract checker for the secure-clear return wrapper. Both Ralink GNU89 sanitizer binaries have passed on prior runs; failures were only in a stale checker boundary (first literal `return 0;`, then an over-escaped string search). The regex now matches the top-level return line and will be validated on this checker SHA. Keep firmware source `a68865e76f247ac65b8f1b8c1cbd307fa83bff4b` unchanged while XY-C1 runs.
 
 ## Exact next actions
 
-1. Verify exact-head Ralink and AI docs Actions for this checker-only correction.
-2. Monitor XY-C1 #47461038648 on source SHA `a68865e76f247ac65b8f1b8c1cbd307fa83bff4b`; require Build, TRX and artifact upload all PASS before extending L3.
-3. Continue review of adjacent credential-bearing wireless code without changing production inputs while the firmware build is active.
+1. Verify exact-head Ralink and AI docs Actions for this regex-based checker correction.
+2. Monitor XY-C1 #47461038648 on source SHA `a68865e76f247ac65b8f1b8c1cbd307fa83bff4b`; require Build, TRX verification and artifact upload all PASS before extending L3.
+3. Review any other credential-bearing local buffers without changing firmware source while the build is active.
 4. Preserve backup and complete-tree atomic expected-SHA non-force updates. Hardware/router L4 remains NOT VERIFIED.
 
 ## Historical note

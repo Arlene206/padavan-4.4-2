@@ -796,10 +796,12 @@ def main() -> None:
     publish_index = generator.index("ralink_config_publish_atomic(&fp, temp_path, dat_file)")
     commit_index = generator.index("ralink_config_symlink_transaction_commit(&sku_transaction)")
     assert publish_index < commit_index
-    commit_end = generator.index(
-        "\\n\\treturn ralink_config_sensitive_clear_return(",
-        commit_index,
+    commit_end_match = re.search(
+        r"(?m)^\treturn ralink_config_sensitive_clear_return\(",
+        generator[commit_index:],
     )
+    assert commit_end_match
+    commit_end = commit_index + commit_end_match.start()
     commit_failure = generator[commit_index:commit_end]
     assert "directory durability is unconfirmed" in commit_failure
     assert "return ralink_config_sensitive_clear_return(" in commit_failure
