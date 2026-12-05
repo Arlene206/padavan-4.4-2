@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Unify Ralink APSD output on one checked WME-gated snapshot
+
+- `gen_ralink_config()` read `APSDCapable` twice: once for `APSDCapable/UAPSDCapable` and again for `ApCliAPSDCapable`. Each getter result was converted with non-zero truthiness and then forced off when WME was disabled. Independent reads could mix generations and silently disguise NVRAM backend failure as a disabled capability.
+- Added the selected-band `wl_APSDCapable/rt_APSDCapable` read to the existing checked transaction, defaulting missing/empty values to 0. A pure resolver preserves integer truthiness and applies the already validated WME gate. All three serialized capabilities now use the exact same resolved snapshot field; both lossy getters are removed.
+- Added GNU89 unit coverage for zero/non-zero values with WME on/off, signed extremes, invalid WME selectors and invalid output pointers. Extended the source checker to enforce one transactional read, snapshot-only serialization and no legacy getter.
+- Updated the handoff checkpoint to parent `de1d8025...`, including exact-head CI successes and outstanding NVRAM/process/firmware checks. Historical notes and the cross-session mandate remain intact.
+- Source, policy, test, checker, handoff and log are committed as one atomic tree. Physical MIPS/router validation remains NOT VERIFIED.
+
 ## 2026-12-05 UTC — Snapshot conditional Ralink BGProtection selector
 
 - The generator used a lossy WLAN getter for `gmode_protection`. It only consumes that selector on 2.4 GHz when the resolved PHY mode is `PHY_11BG_MIXED` or `PHY_11BGN_MIXED`; elsewhere BGProtection is always off (2).

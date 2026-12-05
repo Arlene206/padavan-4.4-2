@@ -398,6 +398,21 @@ ralink_config_bg_protection_resolve(const char *configured_value,
 }
 
 /*
+ * APSD is only effective when WME is enabled. Preserve the legacy integer
+ * truthiness conversion while ensuring every emitted APSD field shares the
+ * same validated WME/selector snapshot.
+ */
+static inline int
+ralink_config_apsd_capable_resolve(int configured_value, int wme_enabled,
+                                   int *enabled)
+{
+    if (!enabled || (wme_enabled != 0 && wme_enabled != 1))
+        return EINVAL;
+    *enabled = (configured_value != 0 && wme_enabled != 0) ? 1 : 0;
+    return 0;
+}
+
+/*
  * Infer the WEP key encoding only from a successful NVRAM read. An absent
  * optional key or an unrecognized legacy length preserves the existing
  * key_type; a backend error must not publish a config based on stale state.

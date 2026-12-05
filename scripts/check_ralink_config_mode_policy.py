@@ -114,6 +114,9 @@ def main() -> None:
     assert 'nvram_wlan_get_int(is_aband,"PktAggregate")' not in generator_compact
     assert "auth_snapshot.bg_protection" in generator_compact
     assert 'nvram_wlan_get(is_aband,"gmode_protection")' not in generator_compact
+    assert "auth_snapshot.apsd_capable" in generator_compact
+    assert 'nvram_wlan_get_int(is_aband,"APSDCapable")' not in generator_compact
+    assert generator_compact.count("auth_snapshot.apsd_capable") >= 3
 
     two_ghz_region = generator.index("//CountryRegion")
     two_ghz_branch = control_block_body(
@@ -201,6 +204,13 @@ def main() -> None:
     assert bg_resolve in auth_snapshot_compact
     assert "ralink_config_bg_protection_resolve" in policy
     assert "test_bg_protection_resolve_preserves_legacy_mapping" in test
+    apsd_read = 'ralink_config_snapshot_int_default(&transaction,is_aband?"wl_APSDCapable":"rt_APSDCapable",0,&snapshot->apsd_capable)'
+    apsd_resolve = "ralink_config_apsd_capable_resolve(snapshot->apsd_capable,snapshot->wme,&snapshot->apsd_capable)"
+    assert apsd_read in auth_snapshot_compact
+    assert apsd_resolve in auth_snapshot_compact
+    assert auth_snapshot_compact.index(apsd_read) < auth_snapshot_compact.index(apsd_resolve)
+    assert "ralink_config_apsd_capable_resolve" in policy
+    assert "test_apsd_capable_resolve_preserves_wme_gate" in test
     pmf_required_read = 'ralink_config_snapshot_int_default(&transaction,is_aband?"wl_pmf":"rt_pmf",0,&snapshot->pmf_required)'
     pmf_sha256_read = 'ralink_config_snapshot_int_default(&transaction,is_aband?"wl_pmfsha256":"rt_pmfsha256",0,&snapshot->pmf_sha256)'
     ht_bw_read = 'ralink_config_snapshot_int_default(&transaction,is_aband?"wl_HT_BW":"rt_HT_BW",0,&snapshot->ht_bw)'

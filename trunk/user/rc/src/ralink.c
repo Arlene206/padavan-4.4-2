@@ -717,6 +717,7 @@ typedef struct {
 	int bg_protection;
 	int ht_bw;
 	int wme;
+	int apsd_capable;
 	int ht_amsdu;
 	int ht_80211kv;
 	int ht_80211r;
@@ -1272,6 +1273,14 @@ ralink_config_auth_snapshot_status(int is_aband,
 			0, &snapshot->wme);
 	if (status == 0)
 		status = ralink_config_bool_value_status(snapshot->wme);
+	if (status == 0)
+		status = ralink_config_snapshot_int_default(
+			&transaction, is_aband ? "wl_APSDCapable" : "rt_APSDCapable",
+			0, &snapshot->apsd_capable);
+	if (status == 0)
+		status = ralink_config_apsd_capable_resolve(
+			snapshot->apsd_capable, snapshot->wme,
+			&snapshot->apsd_capable);
 	if (status == 0)
 		status = ralink_config_snapshot_int_default(
 			&transaction, is_aband ? "wl_HT_AMSDU" : "rt_HT_AMSDU",
@@ -1870,12 +1879,9 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 	list[strlen(list) - 1] = '\0';
 	fprintf(fp, "AckPolicy=%s\n", list);
 
-	//APSDCapable
-	i_val = nvram_wlan_get_int(is_aband, "APSDCapable");
-	if (i_val) i_val = 1;
-	if (!i_wmm) i_val = 0;
-	fprintf(fp, "APSDCapable=%d\n", i_val);
-	fprintf(fp, "UAPSDCapable=%d\n", i_val);
+	//APSDCapable (WME-gated checked snapshot)
+	fprintf(fp, "APSDCapable=%d\n", auth_snapshot.apsd_capable);
+	fprintf(fp, "UAPSDCapable=%d\n", auth_snapshot.apsd_capable);
 
 	//DLSCapable (MBSSID used)
 	fprintf(fp, "DLSCapable=%d;%d\n", 0, 0);
@@ -2554,11 +2560,8 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 		fprintf(fp, "ApCliKey%dStr=\n", i);
 	}
 
-	//ApCliAPSDCapable
-	i_val = nvram_wlan_get_int(is_aband, "APSDCapable");
-	if (i_val) i_val = 1;
-	if (!i_wmm) i_val = 0;
-	fprintf(fp, "ApCliAPSDCapable=%d\n", i_val);
+	//ApCliAPSDCapable (same WME-gated checked snapshot)
+	fprintf(fp, "ApCliAPSDCapable=%d\n", auth_snapshot.apsd_capable);
 
 	fprintf(fp, "ApCliMuMimoDlEnable=%d\n", 0);
 	fprintf(fp, "ApCliMuMimoUlEnable=%d\n", 0);
