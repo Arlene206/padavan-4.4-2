@@ -1888,7 +1888,7 @@ jobs:
               assert "kstrtol(" not in phy_writer and "sscanf(" not in phy_writer
               assert phy_writer.index("copy_from_user(buf, buffer, count)") < phy_writer.index("raeth_phy_id_input_parse(")
               assert phy_writer.index("raeth_phy_id_input_parse(") < phy_writer.index("dev_get_by_name(")
-              assert phy_writer.index(".mii_info.phy_id = (unsigned char)phy_id;") < phy_writer.index("dev_put(cur_dev_p);")
+              assert phy_writer.index("mii_info.phy_id = (unsigned char)phy_id;") < phy_writer.index("dev_put(cur_dev_p);")
           assert "raeth_phy_id_input_parse(\"eth2 7\", 6, \"eth2\", &phy_id)" in phy_input_test
           assert "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raeth_phy_id_input_policy.h" in switch_workflow
           assert "trunk/linux-4.4.x/drivers/net/ethernet/raeth/tests/raeth_phy_id_input_policy.c" in switch_workflow

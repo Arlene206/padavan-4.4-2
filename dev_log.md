@@ -1,3 +1,8 @@
+## 2026-12-05 UTC — Match PHY ownership source assertion to pointer-member syntax
+
+- Exact-head Switch CLI #47548856500 passed the compiled policy regressions and the earlier RAETH ioctl checks, then failed the workflow's source assertion because it searched for `.mii_info.phy_id` while both production handlers correctly use pointer-member syntax `->mii_info.phy_id`. The expected assignment was present; the checker needle was wrong.
+- Updated the assertion to anchor on the member name independent of the pointer operator while preserving assignment-before-`dev_put()` ordering. Rerun the Switch CLI job on this exact SHA.
+
 ## 2026-12-05 UTC — Fix GMAC PHY-ID procfs parsing and device-reference leaks
 
 - Both `change_phyid()` and `change_gmac2_phyid()` passed NULL as the `kstrtol()` result pointer. A valid numeric procfs write can therefore NULL-dereference; the string-form `sscanf("%4s %1d")` path accepted a missing second field (only checking `EOF`), could publish an uninitialized PHY ID, and truncated multi-digit IDs.
