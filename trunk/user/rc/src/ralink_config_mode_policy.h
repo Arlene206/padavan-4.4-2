@@ -364,6 +364,20 @@ ralink_config_frag_threshold_resolve(int configured_threshold, int *threshold)
 }
 
 /*
+ * Invalid but parseable HT MPDU density values outside [0,7] retain the
+ * legacy fallback of 5. Zero is valid and remains the missing-key default.
+ */
+static inline int
+ralink_config_ht_mpdu_density_resolve(int configured_density, int *density)
+{
+    if (!density)
+        return EINVAL;
+    *density = (configured_density < 0 || configured_density > 7) ?
+               5 : configured_density;
+    return 0;
+}
+
+/*
  * Preserve the legacy driver's boolean serialization: every non-zero NVRAM
  * integer enables the flag. Keep parsing errors separate in the checked
  * snapshot reader so only a successfully parsed integer reaches this helper.

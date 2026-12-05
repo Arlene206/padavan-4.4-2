@@ -731,6 +731,29 @@ test_ht_opmode_resolve_preserves_phy_mode_gate(void)
     return 0;
 }
 
+static int
+test_ht_mpdu_density_resolve_preserves_legacy_range(void)
+{
+    int density = -1;
+
+    CHECK(ralink_config_ht_mpdu_density_resolve(0, &density) == 0);
+    CHECK(density == 0);
+    CHECK(ralink_config_ht_mpdu_density_resolve(7, &density) == 0);
+    CHECK(density == 7);
+    CHECK(ralink_config_ht_mpdu_density_resolve(3, &density) == 0);
+    CHECK(density == 3);
+    CHECK(ralink_config_ht_mpdu_density_resolve(-1, &density) == 0);
+    CHECK(density == 5);
+    CHECK(ralink_config_ht_mpdu_density_resolve(8, &density) == 0);
+    CHECK(density == 5);
+    CHECK(ralink_config_ht_mpdu_density_resolve(INT_MIN, &density) == 0);
+    CHECK(density == 5);
+    CHECK(ralink_config_ht_mpdu_density_resolve(INT_MAX, &density) == 0);
+    CHECK(density == 5);
+    CHECK(ralink_config_ht_mpdu_density_resolve(0, NULL) == EINVAL);
+    return 0;
+}
+
 int
 main(void)
 {
@@ -772,6 +795,7 @@ main(void)
     CHECK(test_bg_protection_resolve_preserves_legacy_mapping() == 0);
     CHECK(test_apsd_capable_resolve_preserves_wme_gate() == 0);
     CHECK(test_ht_opmode_resolve_preserves_phy_mode_gate() == 0);
+    CHECK(test_ht_mpdu_density_resolve_preserves_legacy_range() == 0);
     puts("Ralink checked auth, WEP and MAC ACL policy: PASS");
     return 0;
 }

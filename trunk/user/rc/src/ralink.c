@@ -720,6 +720,7 @@ typedef struct {
 	int apsd_capable;
 	int ht_rdg;
 	int ht_opmode;
+	int ht_mpdu_density;
 	int ht_amsdu;
 	int ht_80211kv;
 	int ht_80211r;
@@ -1306,6 +1307,13 @@ ralink_config_auth_snapshot_status(int is_aband,
 		status = ralink_config_ht_opmode_resolve(
 			snapshot->ht_opmode, ht_opmode_phy_mode_supported,
 			&snapshot->ht_opmode);
+	if (status == 0)
+		status = ralink_config_snapshot_int_default(
+			&transaction, is_aband ? "wl_HT_MpduDensity" : "rt_HT_MpduDensity",
+			0, &snapshot->ht_mpdu_density);
+	if (status == 0)
+		status = ralink_config_ht_mpdu_density_resolve(
+			snapshot->ht_mpdu_density, &snapshot->ht_mpdu_density);
 	if (status == 0)
 		status = ralink_config_snapshot_int_default(
 			&transaction, is_aband ? "wl_HT_AMSDU" : "rt_HT_AMSDU",
@@ -2191,10 +2199,8 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 	fprintf(fp, "HT_OpMode=%d;%d\n",
 		auth_snapshot.ht_opmode, auth_snapshot.ht_opmode);
 
-	//HT_MpduDensity
-	i_val = nvram_wlan_get_int(is_aband, "HT_MpduDensity");
-	if (i_val < 0 || i_val > 7) i_val = 5;
-	fprintf(fp, "HT_MpduDensity=%d\n", i_val);
+	//HT_MpduDensity (checked snapshot; legacy range [0,7], fallback 5)
+	fprintf(fp, "HT_MpduDensity=%d\n", auth_snapshot.ht_mpdu_density);
 
 	// HT_EXTCHA
 	i_HTBW_MAX = 1;

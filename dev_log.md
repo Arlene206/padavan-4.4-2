@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Snapshot Ralink HT_MpduDensity with checked range validation
+
+- The generator previously read `HT_MpduDensity` through a lossy integer getter and substituted 5 only for values below 0 or above 7. Zero is valid; the legacy integer-getter path converts a missing/empty NVRAM string to 0, so the checked snapshot uses missing default 0 rather than incorrectly imposing default 5.
+- Added selected-band `wl_HT_MpduDensity/rt_HT_MpduDensity` to the same checked transaction, default 0, with a pure resolver retaining [0,7] and fallback 5 for numeric out-of-range values. Malformed text, backend read failures and transaction-close failures now abort before driver config publication.
+- Added GNU89 tests for zero and upper endpoint, an in-range middle value, both out-of-range edges, INT_MIN/MAX and invalid output pointer. Source-contract checks require exact selected-band key/default, resolver and snapshot-backed output, and prohibit the direct getter.
+- Corrected the previous handoff's tentative "missing default 5" note; code semantics show missing/empty resolves to 0, which is valid. The handoff preserves the cross-session mandate and full historical section.
+- Source, reusable policy, tests, checker, handoff and dev log are one atomic tree/commit. Physical MIPS/router validation remains NOT VERIFIED.
+
 ## 2026-12-05 UTC — Snapshot Ralink HT_OpMode with its Greenfield PHY-mode gate
 
 - The legacy generator read `HT_OpMode` independently, mapped any non-zero value to 1, then forced it to 0 unless 2.4 GHz used `PHY_11N` or 5 GHz used `PHY_11N_5G/PHY_11VHT_N_MIXED`. It reused the resolved value later to select WDS PHY mode.
