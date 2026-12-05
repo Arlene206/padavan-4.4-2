@@ -475,6 +475,27 @@ jobs:
                       assert 'return eval("/usr/bin/smartdns.sh","restart");' in restart_body
                       assert "stop_smartdns()" not in restart_body
                       assert "return start_smartdns();" not in restart_body
+                  elif name in ("scutclient", "mentohust"):
+                      # These launchers own the full stop/start transaction under one lock.
+                      compact_restart = "".join(restart_body.split())
+                      service_name, enable_key, script_path = {
+                          "scutclient": ("SCUT client", "scutclient_enable", "/usr/bin/scutclient.sh"),
+                          "mentohust": ("MentoHUST", "mentohust_enable", "/usr/bin/mentohust.sh"),
+                      }[name]
+                      read_call = (
+                          'service_enabled_mode_status("' + service_name + '","' +
+                          enable_key + '",&enabled);'
+                      )
+                      assert "int enabled=0;" in compact_restart
+                      assert read_call in compact_restart
+                      assert "if(config_status!=0)returnconfig_status;" in compact_restart
+                      action = 'returneval("' + script_path + '",enabled?"restart":"stop");'
+                      assert action in compact_restart
+                      assert compact_restart.index(read_call) < compact_restart.index(
+                          "if(config_status!=0)returnconfig_status;"
+                      ) < compact_restart.index(action)
+                      assert "stop_" + name + "()" not in restart_body
+                      assert "start_" + name + "()" not in restart_body
                   elif name == "sqm":
                       compact_restart = "".join(restart_body.split())
                       assert 'service_enabled_mode_status("SQM","sqm_enable",&sqm_mode);' in compact_restart
