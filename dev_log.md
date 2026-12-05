@@ -1,3 +1,13 @@
+## 2026-12-05 UTC — Start enabled SQM shaping during normal boot
+
+- Parent main SHA: `85b52aa4a91d9562578bd1e32ade976627a934f3`. WireGuard normal-boot integration was committed at `85b52aa4a91d9562578bd1e32ade976627a934f3`; its exact-head lifecycle workflow is queued.
+- Found a distinct boot omission: `start_sqm()` already performs a checked `sqm_enable` read and invokes the QoS runner, and firmware-update rollback plus UI restart paths call it, but normal `start_services_once()` never did. The SQM package installs only its runner/library/config and no init hook, so enabled shaping was not applied during ordinary startup.
+- Added an `APP_SQM`-guarded normal boot call after WAN initialization. It logs and propagates runner/checked-NVRAM status using `rc_first_service_start_status()`; disabled state remains a no-op.
+- Added a dedicated SQM QoS workflow that exercises the existing state inspection, startup rollback and stop cleanup regressions, plus a source contract for the normal boot caller.
+- Exact-head SQM and XY-C1 firmware validation are pending on the resulting source SHA. Physical router qdisc runtime L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-05 UTC — Start enabled WireGuard during normal boot
 
 - Parent main SHA: `126f54504f8d1f058efc9bafe1bac8be3ebfe63e`; the latest Shadowsocks source-contract correction `0039b2609c0767fd4d60ba75b896d3d9f511c4d7` passed exact-head Shadowsocks #47485184148 and AI handoff #47485184145.

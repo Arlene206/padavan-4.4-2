@@ -1,0 +1,47 @@
+name: SQM QoS normal boot and lifecycle regression
+
+on:
+  push:
+    paths:
+      - ".github/workflows/sqm-qos-lifecycle.yml"
+      - "trunk/user/rc/src/services.c"
+      - "trunk/user/sqm-qos/files/usr/lib/sqm/run.sh"
+      - "trunk/user/sqm-qos/files/usr/lib/sqm/start-sqm"
+      - "trunk/user/sqm-qos/tests/run_status.sh"
+      - "trunk/user/sqm-qos/tests/start_status.sh"
+      - "trunk/user/sqm-qos/tests/stop_status.sh"
+      - "scripts/check_sqm_qos_boot_start.py"
+  pull_request:
+    paths:
+      - ".github/workflows/sqm-qos-lifecycle.yml"
+      - "trunk/user/rc/src/services.c"
+      - "trunk/user/sqm-qos/files/usr/lib/sqm/run.sh"
+      - "trunk/user/sqm-qos/files/usr/lib/sqm/start-sqm"
+      - "trunk/user/sqm-qos/tests/run_status.sh"
+      - "trunk/user/sqm-qos/tests/start_status.sh"
+      - "trunk/user/sqm-qos/tests/stop_status.sh"
+      - "scripts/check_sqm_qos_boot_start.py"
+
+permissions:
+  contents: read
+
+jobs:
+  sqm-qos-lifecycle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check SQM shell syntax
+        run: |
+          sh -n trunk/user/sqm-qos/files/usr/lib/sqm/run.sh
+          sh -n trunk/user/sqm-qos/files/usr/lib/sqm/start-sqm
+          sh -n trunk/user/sqm-qos/tests/run_status.sh
+          sh -n trunk/user/sqm-qos/tests/start_status.sh
+          sh -n trunk/user/sqm-qos/tests/stop_status.sh
+      - name: Exercise SQM state inspection and stop semantics
+        run: sh trunk/user/sqm-qos/tests/run_status.sh
+      - name: Exercise SQM startup rollback
+        run: sh trunk/user/sqm-qos/tests/start_status.sh
+      - name: Exercise SQM stop cleanup status
+        run: sh trunk/user/sqm-qos/tests/stop_status.sh
+      - name: Verify enabled SQM is started during normal boot
+        run: python3 scripts/check_sqm_qos_boot_start.py

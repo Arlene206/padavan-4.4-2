@@ -3645,6 +3645,17 @@ start_services_once(int is_ap_mode)
 			start_status, wireguard_start_status);
 	}
 #endif
+#if defined(APP_SQM)
+	{
+		int sqm_start_status = start_sqm();
+
+		if (sqm_start_status != 0)
+			logmessage(LOGNAME, "SQM boot startup failed (status=%d)",
+				   sqm_start_status);
+		start_status = rc_first_service_start_status(
+			start_status, sqm_start_status);
+	}
+#endif
 #if defined(APP_TTYD)
 	{
 		int ttyd_start_status = start_ttyd();

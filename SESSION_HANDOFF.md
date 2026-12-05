@@ -4,33 +4,33 @@ Continue autonomous main-only development with caller-backed source fixes, focus
 
 ## Current repository state
 
-- The current production source baseline before this slice is `460a8b6db4637bd09dc5698089709a57428a8519`. AdGuardHome normal boot startup is included there; `0039b2609c0767fd4d60ba75b896d3d9f511c4d7` corrected Shadowsocks source contracts only. Main now also contains `126f54504f8d1f058efc9bafe1bac8be3ebfe63e`, which adjusts firmware workflow path coverage for the VPN callback production header.
-- Shadowsocks lifecycle #47485184148 and AI handoff #47485184145 passed on exact SHA `0039b2609c0767fd4d60ba75b896d3d9f511c4d7`.
-- Confirmed WireGuard boot omission: its checked service wrapper was called by restart and firmware-update rollback only; there was no `start_services_once()` call or package init hook. This slice adds the missing normal boot call behind `APP_WIREGUARD`, after WAN setup, with first-error propagation.
-- XY-C1 firmware #47484621223 / job #145563268853 passed Build XY-C1, TRX verification and artifact upload on exact production source `460a8b6db4637bd09dc5698089709a57428a8519`. This is not validation for the new WireGuard source change.
-- Frozen `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only only. Physical router/WAN/VPN L4 remains NOT VERIFIED.
+- Production baseline before boot integration changes: `460a8b6db4637bd09dc5698089709a57428a8519`; its AdGuardHome/VPN/WAN host suites passed and XY-C1 Build/TRX/artifact completed successfully.
+- WireGuard ordinary-boot omission was fixed at `85b52aa4a91d9562578bd1e32ade976627a934f3`: checked `start_wireguard()` now runs from `start_services_once()` after WAN startup; exact-head WireGuard workflow #47485593459 was queued at last observation.
+- This slice fixes the analogous SQM boot omission: `start_sqm()` previously had firmware rollback/restart callers only, with no normal boot caller or package init hook. Enabled SQM now starts from `start_services_once()` after WAN initialization, with checked status propagation. New workflow runs existing state/rollback regressions and the boot contract.
+- Frozen `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only only. Physical router/WAN/VPN/SQM L4 remains NOT VERIFIED.
 
 ## Active task
 
-1. Verify the WireGuard lifecycle workflow on the exact commit containing the new boot call: POSIX syntax, lifecycle with unavailable ash command builtin, private-key staging, and the new RC integration source contract.
-2. Check all other workflows triggered by changed `services.c`, especially XY-C1 Build, TRX verification and artifact upload, on the same exact source SHA. The older XY success above cannot validate this new source.
-3. If a checker or test fails, inspect its exact job log and repair the source contract/test without weakening security or lifecycle behavior.
-4. After validation, continue a distinct caller-backed P1 service/network defect.
+1. Verify WireGuard lifecycle run #47485593459 on exact SHA `85b52aa4a91d9562578bd1e32ade976627a934f3`: shell syntax, lifecycle command-builtin compatibility, key staging, and its boot integration checker.
+2. Verify the new SQM QoS workflow on the exact commit containing the SQM boot call: shell syntax, run/status, startup rollback, stop cleanup and boot integration source contract.
+3. Check all workflows triggered by the SQM `services.c` change, especially XY-C1 Build, TRX verification and artifact upload, on that same exact source SHA. The earlier 460a L3 success does not apply to later production edits.
+4. Fix exact job failures from their own logs. Continue distinct caller-backed P1 service/network issues after these validations.
 
 ## Verification boundary
 
-- Exact SHA `0039b2609c0767fd4d60ba75b896d3d9f511c4d7`: Shadowsocks lifecycle #47485184148 PASS; AI handoff #47485184145 PASS; MiniUPnP UDP #47485184176 PASS; MiniUPnP NFQUEUE #47485184186 PASS; MiniUPnP descriptor bounds #47485184174 PASS; 802.1x event-loop #47485184141 PASS.
-- Production source SHA `460a8b6db4637bd09dc5698089709a57428a8519`: XY-C1 #47484621223 / job #145563268853 PASS, including build, TRX and artifact upload (L3 for that SHA only).
-- New WireGuard boot source: exact-head Actions pending until fetched for its resulting commit.
-- Physical router WireGuard tunnel L4: NOT VERIFIED.
+- Exact SHA `0039b2609c0767fd4d60ba75b896d3d9f511c4d7`: Shadowsocks #47485184148 PASS; AI handoff #47485184145 PASS; MiniUPnP UDP #47485184176 PASS; MiniUPnP NFQUEUE #47485184186 PASS; MiniUPnP descriptor bounds #47485184174 PASS; 802.1x #47485184141 PASS.
+- Production source `460a8b6db4637bd09dc5698089709a57428a8519`: XY-C1 #47484621223 / job #145563268853 passed Build, TRX and artifact upload (L3 for that SHA only).
+- WireGuard boot source `85b52aa4a91d9562578bd1e32ade976627a934f3`: lifecycle workflow #47485593459 queued at last poll; exact build/host status must be rechecked.
+- SQM boot source: exact-head Actions pending for resulting commit.
+- Physical router WireGuard/SQM runtime L4: NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 
-Before ending, compare live main, exact-head Actions, source/test baseline, validation gaps and first action. Avoid status-only commits when the handoff remains accurate.
+Before ending, compare live main, exact-head Actions, source/test baseline, validation gaps and first action. Avoid status-only commits when handoff remains accurate.
 
 ## Exact first action for the next GPT
 
-Fetch live main and exact-head push Actions. Verify WireGuard normal-boot integration and XY-C1 Build/TRX/artifact on the same source SHA, then continue a distinct caller-backed P1 fix. Preserve the frozen backup and keep hardware L4 marked NOT VERIFIED.
+Fetch live main and exact-head push Actions. Verify WireGuard and SQM boot integration, plus XY-C1 Build/TRX/artifact, on the same latest production source SHA. Preserve the frozen backup and keep hardware L4 marked NOT VERIFIED.
 
 ## Historical note
 
