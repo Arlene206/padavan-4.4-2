@@ -10,6 +10,8 @@ SOURCE = ROOT / "trunk/user/rc/src/ralink.c"
 POLICY = ROOT / "trunk/user/rc/src/ralink_config_mode_policy.h"
 TEST = ROOT / "trunk/user/rc/src/tests/ralink_config_mode_policy.c"
 STATE_JS = ROOT / "trunk/user/www/n56u_ribbon_fixed/state.js"
+WIRELESS_JS = ROOT / "trunk/user/www/n56u_ribbon_fixed/wireless.js"
+WIRELESS_2G_JS = ROOT / "trunk/user/www/n56u_ribbon_fixed/wireless_2g.js"
 WIRELESS_TEST = ROOT / "trunk/user/rc/src/tests/wireless_radio_policy.c"
 FILE_HELPER = ROOT / "trunk/user/rc/src/ralink_config_file.h"
 FILE_TEST = ROOT / "trunk/user/rc/src/tests/ralink_config_file.c"
@@ -60,6 +62,8 @@ def main() -> None:
     policy = POLICY.read_text(encoding="utf-8")
     test = TEST.read_text(encoding="utf-8")
     state_js = STATE_JS.read_text(encoding="utf-8")
+    wireless_js = WIRELESS_JS.read_text(encoding="utf-8")
+    wireless_2g_js = WIRELESS_2G_JS.read_text(encoding="utf-8")
     wireless_test = WIRELESS_TEST.read_text(encoding="utf-8")
     file_helper = FILE_HELPER.read_text(encoding="utf-8")
     file_test = FILE_TEST.read_text(encoding="utf-8")
@@ -730,7 +734,21 @@ def main() -> None:
     assert 'is_aband?"wl_key_type":"rt_key_type"' in wep_snapshot_compact
     assert "ralink_config_snapshot_text(transaction,key,snapshot->wep_keys[i],sizeof(snapshot->wep_keys[i]))" in wep_snapshot_compact
     assert "ralink_config_wep_key_value_status(" in wep_snapshot_compact
-    assert "ralink_config_wep_key_type_resolve(" in wep_snapshot_compact
+    assert "ralink_config_wep_key_auth_status(snapshot->wep_x,snapshot->auth_mode,snapshot->wep_keys[snapshot->wep_key_index-1])" in wep_snapshot_compact
+    assert "ralink_config_wep_key_auth_status" in policy
+    assert "test_wep_key_auth_status_matches_both_band_ui_rules" in test
+    for ui_source, ascii64, hex64, ascii128, hex128 in (
+        (wireless_js, "key_obj.value.length == 5 && validate_string(key_obj)",
+         "key_obj.value.length == 10 && validate_hex(key_obj)",
+         "key_obj.value.length == 13 && validate_string(key_obj)",
+         "key_obj.value.length == 26 && validate_hex(key_obj)"),
+        (wireless_2g_js, "key_obj.value.length == 5 && validate_string(key_obj)",
+         "key_obj.value.length == 10 && validate_hex(key_obj)",
+         "key_obj.value.length == 13 && validate_string(key_obj)",
+         "key_obj.value.length == 26 && validate_hex(key_obj)"),
+    ):
+        assert ascii64 in ui_source and hex64 in ui_source
+        assert ascii128 in ui_source and hex128 in ui_source
     assert "test_wep_key_snapshot_value_is_bounded_and_line_safe" in test
 
     wep_start = generator.index("//DefaultKeyID")

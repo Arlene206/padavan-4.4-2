@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Validate active Ralink WEP keys against the wireless UI
+
+- The 2.4 GHz and 5 GHz `validate_wlkey()` functions accept only 5 printable ASCII or 10 hex bytes for WEP-64, and 13 printable ASCII or 26 hex bytes for WEP-128. The backend previously inferred `KeyNType` from length alone, so non-hex values of length 10/26 could be treated as valid hex and written to the driver config.
+- Added auth/mode-aware validation for the selected key only when OPEN/SHARED actually consumes WEP; disabled WEP, WPA/WPA2, Enterprise and RADIUS retain their legacy unused-key behavior. Both bands' UI validators are now pinned by the integration checker and its workflow path filter.
+- Exact-head Ralink host, NVRAM transaction and XY-C1 firmware runs are pending. Hardware/router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-05 UTC — Remove published OpenVPN client credentials after stop and failed startup
 
 - OpenVPN client stop previously removed only stale `.tmp.*` staging files; the final mode-0600 `secret` containing username/password remained after the daemon stopped. Added descriptor-pinned, no-follow unlink plus parent-directory fsync, with ENOENT idempotence and preserved errors.

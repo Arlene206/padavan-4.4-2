@@ -1092,6 +1092,12 @@ ralink_config_snapshot_wep_status(struct nvram_transaction *transaction,
 			return status;
 	}
 
+	status = ralink_config_wep_key_auth_status(
+		snapshot->wep_x, snapshot->auth_mode,
+		snapshot->wep_keys[snapshot->wep_key_index - 1]);
+	if (status != 0)
+		return status;
+
 	status = ralink_config_wep_key_type_resolve(
 		1, 0, snapshot->wep_keys[snapshot->wep_key_index - 1],
 		&update_key_type, &resolved_key_type);

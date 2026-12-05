@@ -656,6 +656,61 @@ ralink_config_wep_key_value_status(const char *value)
     return ralink_config_line_value_status(value, RALINK_CONFIG_WEP_KEY_MAX_LENGTH);
 }
 
+/*
+ * Match both bands' validate_wlkey() rules for the active selected key.
+ * WEP-64 accepts 5 printable ASCII bytes or 10 hex digits; WEP-128 accepts
+ * 13 printable ASCII bytes or 26 hex digits. Keys are not consumed by WPA,
+ * WPA2, Enterprise, 802.1X or disabled-WEP configurations.
+ */
+static inline int
+ralink_config_wep_key_auth_status(int wep_mode, const char *auth_mode,
+                                  const char *value)
+{
+    size_t length, i;
+    unsigned char character;
+    int ascii_length, hex_length;
+
+    if (!auth_mode || !value || wep_mode < 0 || wep_mode > 2)
+        return EINVAL;
+
+    if (wep_mode == 0 || strcmp(auth_mode, "radius") == 0 ||
+        strcmp(auth_mode, "psk") == 0 || strcmp(auth_mode, "wpa") == 0 ||
+        strcmp(auth_mode, "wpa2") == 0)
+        return 0;
+
+    if (*auth_mode && strcmp(auth_mode, "open") != 0 &&
+        strcmp(auth_mode, "shared") != 0)
+        return EINVAL;
+
+    length = strlen(value);
+    ascii_length = (wep_mode == 1) ? 5 : 13;
+    hex_length = (wep_mode == 1) ? 10 : 26;
+
+    if ((int)length == ascii_length) {
+        if (value[0] == '"')
+            return EINVAL;
+        for (i = 0; i < length; ++i) {
+            character = (unsigned char)value[i];
+            if (character < ' ' || character > '~')
+                return EINVAL;
+        }
+        return 0;
+    }
+
+    if ((int)length == hex_length) {
+        for (i = 0; i < length; ++i) {
+            character = (unsigned char)value[i];
+            if (!((character >= '0' && character <= '9') ||
+                  (character >= 'A' && character <= 'F') ||
+                  (character >= 'a' && character <= 'f')))
+                return EINVAL;
+        }
+        return 0;
+    }
+
+    return EINVAL;
+}
+
 static inline int
 ralink_config_radius_port_status(int port)
 {

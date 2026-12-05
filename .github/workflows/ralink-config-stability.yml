@@ -13,6 +13,8 @@ on:
       - "trunk/user/rc/src/tests/ralink_config_mode_policy.c"
       - "scripts/check_ralink_config_mode_policy.py"
       - "trunk/user/www/n56u_ribbon_fixed/state.js"
+      - "trunk/user/www/n56u_ribbon_fixed/wireless.js"
+      - "trunk/user/www/n56u_ribbon_fixed/wireless_2g.js"
   pull_request:
     branches: [main]
     paths:
@@ -25,6 +27,8 @@ on:
       - "trunk/user/rc/src/tests/ralink_config_mode_policy.c"
       - "scripts/check_ralink_config_mode_policy.py"
       - "trunk/user/www/n56u_ribbon_fixed/state.js"
+      - "trunk/user/www/n56u_ribbon_fixed/wireless.js"
+      - "trunk/user/www/n56u_ribbon_fixed/wireless_2g.js"
 
 permissions:
   contents: read
