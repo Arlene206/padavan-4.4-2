@@ -1,3 +1,9 @@
+## 2026-12-05 UTC — Correct newline matching in ZeroTier shell-function extractor
+
+- The first shell-aware extractor in `111ebf457a89b7f5eb68eb25627822d660ae7c00` used an over-escaped Python string and searched for literal backslash-n tokens instead of line breaks. That would still report shell functions unterminated.
+- Replaced the escaped patterns with `chr(10)` boundaries so function extraction uses actual newline followed by a standalone `}` and newline. The C function parser remains unchanged.
+- This is a checker-only correction; production lock and restart code plus the shell regression are unchanged. Run the ZeroTier lifecycle checker again on this exact SHA.
+
 ## 2026-12-05 UTC — Make ZeroTier static checker extract shell functions safely
 
 - Exact ZeroTier run #47534340600 on `a73b459e11a972364f68f5a099983b87fb4285de` passed shell syntax, the full lifecycle/orbit tests, flock inode/FD/concurrency regression and restart preflight/order tests.

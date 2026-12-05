@@ -1,31 +1,31 @@
-# Current handoff — 2026-12-05 UTC (use shell-aware ZeroTier checker extraction)
+# Current handoff — 2026-12-05 UTC (finish shell-aware checker newline handling)
 
 ## Repository state
 
-- Repository `Arlene206/padavan-4.4-2`; parent main before this checker repair: `230139b058d09540c98972d4210937a5dbe08c44`.
+- Repository `Arlene206/padavan-4.4-2`; parent main before this checker correction: `111ebf457a89b7f5eb68eb25627822d660ae7c00`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; untouched.
-- No local checkout/compiler; exact-head GitHub Actions are authoritative.
+- No local source checkout/compiler. Exact-head Actions are authoritative.
 
-## Current process-scan source repair
+## Current process-scan repair
 
-- `230139b058d09540c98972d4210937a5dbe08c44` fixes a stale-identity path in `procps_scan()`: each new numeric /proc candidate now frees the prior argv0 and clears argv_len before PID-specific stat/path failures. A sanitizer-backed reset helper test and source-order checker were added. Its Process, workflow-size and XY-C1 Actions were queued at last poll.
+- `230139b058d09540c98972d4210937a5dbe08c44` clears/frees prior `procps_scan()` argv0 and length immediately after selecting the next valid numeric proc entry, before any PID-specific early break. Includes sanitizer-backed helper regression and static ordering contract.
+- On that SHA: Process lifecycle/inventory #47534455626 remained in progress; process inventory artifact #47534455594 PASS; workflow file-size guard #47534455619 PASS; AI #47534455576 PASS. XY-C1 #47534455563 and NVRAM audit #47534455568 were still running.
 
-## ZeroTier lifecycle checker follow-up
+## ZeroTier checker repair
 
-- Production lock/restart work: `8732911a45ef59c12b83c45dcb6fed09e4667ec7`; lock-wait fixture repair: `2b818325535583475364115153abb82b94d8fab2`; checked-read trace repair: `f5ea6919933fbf00ced8765fb9414e346a0f0b91`; launch-FD static matcher: `a73b459e11a972364f68f5a099983b87fb4285de`.
-- Exact ZeroTier run #47534340600 on `a73b459` passes shell syntax, all lifecycle/orbit tests, lock concurrency and restart preflight/ordering. It then fails because the static checker uses its generic C brace/string parser to extract shell functions. The parser is not shell-aware: nested quotes inside `$(stat ... "$var")` leave it in string state and it falsely reports `zerotier_lifecycle_lock_prepare()` unterminated.
-- This follow-up introduces a line-delimited shell-function extractor for the ZeroTier lock helpers and restart functions. It changes only the checker implementation; the real shell functions and host behavior are unchanged.
-- Re-run ZeroTier checker/WAN contracts and verify Process/AI/XY Actions for exact main.
+- Production lock/restart: `8732911a45ef59c12b83c45dcb6fed09e4667ec7`; timing fixture: `2b818325535583475364115153abb82b94d8fab2`; preflight trace fixture: `f5ea6919933fbf00ced8765fb9414e346a0f0b91`; descriptor static matcher: `a73b459e11a972364f68f5a099983b87fb4285de`.
+- Exact ZeroTier run #47534340600 on `a73b459` passed the shell suite then exposed the C-parser limitation extracting shell functions. The first dedicated shell extractor in `111ebf457a89b7f5eb68eb25627822d660ae7c00` contained an escaping error: its Python code searched for literal backslash-n rather than newline, so it could not find function line boundaries.
+- This commit uses `chr(10)` to locate real newline and standalone closing-brace lines. It changes only the checker and handoff; source/test behavior remains untouched. Verify ZeroTier on the exact new SHA.
 
 ## First action for next session
 
-1. Check exact-head Process inventory/lifecycle and XY-C1 for `230139b`, and ZeroTier lifecycle/WAN for this checker repair.
-2. Diagnose any earliest failing job/log before adding another task; do not weaken lock or process identity contracts.
-3. Continue independent caller-backed process/lifecycle reliability work. Keep backup read-only.
+1. Check ZeroTier lifecycle/WAN and Process lifecycle/inventory plus XY-C1 Actions for the exact main head.
+2. Read complete failed job logs; confirm the shell extractor reaches every lock function and new procps scan tests pass.
+3. Continue other caller-backed reliability work once these exact results are classified. Keep backup read-only.
 
 ## Rules
 
-- Complete blobs → one tree → one commit → fast-forward main with `force:false` and `expected_sha`. No force-push, side branches/PRs or backup mutation.
+- Complete blobs → one tree → one commit → fast-forward main with `force:false` and `expected_sha`. No force-push, branches/PRs or backup mutation.
 - PENDING is not PASS. Firmware L3 requires Build, TRX verification and artifact upload on one exact source SHA; physical-router L4 remains NOT VERIFIED.
 
 ---

@@ -984,8 +984,8 @@ def shell_function_body(source, signature):
     require(start >= 0, f"missing shell function {signature}")
     opening = source.find("{", start + len(signature))
     require(opening >= 0, f"missing shell function body {signature}")
-    line_end = source.find("\\n", opening)
-    closing = source.find("\\n}\\n", line_end)
+    line_end = source.find(chr(10), opening)
+    closing = source.find(chr(10) + "}" + chr(10), line_end)
     require(line_end >= 0 and closing >= 0,
             f"unterminated shell function {signature}")
     return source[line_end + 1:closing]
