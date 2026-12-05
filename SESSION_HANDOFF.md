@@ -1,36 +1,34 @@
-# Current handoff — 2026-12-05 UTC (IAPP stale-lock race closed)
+# Current handoff — 2026-12-05 UTC (IAPP lock race and PID token)
 
 ## Repository state
 
-- Repository Arlene206/padavan-4.4-2; main parent before this bounded safety fix: c67c2237a2d872c9900e0cb0f6b0d00f0bfe0d0b.
-- Frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807; unchanged.
-- Startup protocol recovery is complete. No local checkout/compiler; use complete Git trees and exact-SHA GitHub Actions.
+- Repository Arlene206/padavan-4.4-2; parent main before this fix: 0c99bd0282ded3a656a1dd9f1c2db9c48b64e240.
+- Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; unchanged.
+- Startup recovery is complete. No local checkout/compiler; use atomic Git trees and exact-SHA Actions.
 
-## IAPP lifecycle serialization status
+## IAPP lifecycle lock
 
-- c67c2237 fixes the lock owner PID tokens; exact IAPP lifecycle run #47525277882 PASS (shell syntax, full daemon lifecycle regression, header dependency rebuild test, select bounds, event-log guards, monotonic deadline test, host optional event-log compile and XY-C1 MIPS optional-event-log syntax check all SUCCESS).
-- Exact Process lifecycle run #47525277902 PASS; Process lifecycle inventory #47525277981 PASS; MiniUPnP UDP/NFQUEUE/select, 802.1x and AI docs on c67c2237 PASS.
-- Exact XY-C1 cross-build #47525277890 is still IN_PROGRESS at last check, specifically at “Build XY-C1”; all preceding detection/toolchain/sys-queue/SmartDNS/IAPP input checks succeeded. Do not report L3 PASS until Build, TRX verification and artifact upload all complete successfully.
-- This commit closes a TOCTOU race in automatic stale-lock cleanup: two concurrent reclaimers could remove a replacement lock owner's PID/dir after a stale PID recheck. Automatic stale-lock reclamation is removed. Any existing lock that cannot be proven active now still fails closed with status 75; stale-looking locks require verified manual cleanup (or reboot, since /var/run is ephemeral). This deliberately prioritizes mutual exclusion over unattended stale-lock recovery. New regression asserts the dead-PID fixture remains unchanged on refusal.
+- c67c2237 exact IAPP lifecycle run #47525277882 PASS; Process lifecycle #47525277902 PASS; Process inventory #47525277981 PASS. MiniUPnP UDP/NFQUEUE/select and 802.1x plus AI documentation checks also PASS. XY-C1 #47525277890 was still IN_PROGRESS at last check in Build XY-C1; do not claim L3 until TRX/artifact steps complete.
+- 0c99bd0 removed unsafe automatic stale-lock reclaim: the prior dead-owner recheck followed by unlink/rmdir was not atomic, so competing reclaimers could delete a replacement owner's PID/directory. Stale-looking locks now fail closed with status 75 and remain unchanged; manual cleanup follows independent owner verification, or reboot resets /var/run.
+- THIS commit corrects the lock-creation writer to emit the shell PID token $$; post-commit inspection of 0c99 found a single-dollar token at the writer, while the release comparison remained correct. Exact IAPP lifecycle validation must run on THIS SHA.
 
-## Completed process errno chain
+## Process errno work
 
-- e373158c → e1c1ccc6 → 72b80552 → 19ed8a0 → db523e4 preserve procfs/PID-file errno through scanner, validator, lifecycle policy and notification/pidfile adapters.
-- Exact db523e4 Process #47523986214, Inventory #47523986339, NVRAM #47523986392, AI #47523986211, HTTPD auth #47523986201, MiniUPnP select #47523986289/NFQUEUE #47523986220/UDP #47523986217, AP/router #47523986318, LLTD #47523986209, 802.1x #47523986221 and watchdog #47523986247 PASS.
-- Exact XY-C1 #47523768141 on product SHA 19ed8a0 completed SUCCESS; db523e4 was tests/docs-only.
+- The process errno chain e373158c → e1c1ccc6 → 72b80552 → 19ed8a0 → db523e4 passed exact Process/Inventory/related regression Actions; db523e4 Process #47523986214 and Inventory #47523986339 were SUCCESS.
+- XY-C1 #47523768141 on product SHA 19ed8a0 later completed SUCCESS; db523e4 only changed tests/docs. This predates IAPP lock source changes.
 
-## Next task
+## Next work
 
-1. Inspect exact-head IAPP and XY-C1 workflows after this race fix.
-2. If IAPP is green, continue with a distinct caller-backed service lifecycle defect; avoid broad re-audits.
-3. Record any hardware/firmware validation limitations precisely.
+1. Verify exact IAPP run and XY-C1 for the resulting SHA.
+2. If green, continue one concrete service lifecycle issue with tests; avoid repeating broad audits.
 
 ## Rules
 
-- Main-only atomic commits: complete blobs → one Git tree → one commit → main update with force:false and expected_sha. No force push, PR, feature branch, or backup mutation.
+- Complete blobs → one tree → one commit → expected_sha update with force:false. No force push, branches, PRs, or backup edits.
 - Pending is not PASS. Host/CI success does not prove physical-router L4; L4 remains NOT VERIFIED.
 
 ---
+
 # Cross-session execution mandate
 
 Continue development on main only. For each confirmed defect, trace production behavior, implement focused source/tests, create one complete Git tree and atomic commit, then inspect Actions for the exact SHA. Update refs only with force:false and expected_sha; never rewrite history or touch the frozen backup. Pending checks are not PASS; continue independent work while they run.

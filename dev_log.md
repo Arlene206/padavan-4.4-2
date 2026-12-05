@@ -1,3 +1,10 @@
+## 2026-12-05 UTC — Preserve runtime PID while disabling stale-lock stealing
+
+- Review found a TOCTOU race in automatic stale-lock reclamation: competing reclaimers could remove a replacement owner directory after a stale PID recheck. The 0c99bd0 commit removed automatic reclaim and made stale-looking locks fail closed.
+- Post-commit inspection found the lock-creation writer in 0c99bd0 had collapsed the shell $$ token to one literal dollar (the release comparison remained correct). THIS commit writes the exact two-character shell PID token; verify the exact-head IAPP lifecycle action.
+- Stale-looking, active, malformed, incomplete, and symlinked lock paths are refused with status 75. Stale lock cleanup must be manual only after independent owner verification, or reboot (the lock lives under /var/run).
+
+---
 ## 2026-12-05 UTC — Remove racy automatic stale-lock reclamation
 
 - Review of the IAPP directory-lock stale-owner path found a TOCTOU race: after re-reading a dead owner PID, two reclaimers could both proceed; one could remove the old directory, a new caller could create a replacement lock, and the second reclaimer could then unlink the replacement owner's PID file and remove its directory. That would allow overlapping start/stop/restart transactions despite the lock.

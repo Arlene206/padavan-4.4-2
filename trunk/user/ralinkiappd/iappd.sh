@@ -467,7 +467,7 @@ iappd_lifecycle_lock_acquire() {
   iappd_lifecycle_lock_owned=0
 
   if mkdir "$iappd_lifecycle_lock_path" 2>/dev/null; then
-    if (umask 077; printf '%s\n' "$" > "$iappd_lifecycle_lock_path/pid"); then
+    if (umask 077; printf '%s\n' "$$" > "$iappd_lifecycle_lock_path/pid"); then
       iappd_lifecycle_lock_owned=1
       return 0
     fi
