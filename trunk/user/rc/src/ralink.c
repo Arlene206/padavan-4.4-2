@@ -728,6 +728,7 @@ typedef struct {
 	int ht_ldpc;
 	int vht_ldpc;
 	int flag_greenap;
+	int band_steering;
 	int ht_amsdu;
 	int ht_80211kv;
 	int ht_80211r;
@@ -1356,6 +1357,15 @@ ralink_config_auth_snapshot_status(int is_aband,
 	if (status == 0)
 		status = ralink_config_nonzero_flag_resolve(
 			snapshot->flag_greenap, &snapshot->flag_greenap);
+#if defined (USE_WID_5G) && (USE_WID_5G==7615 || USE_WID_5G==7915)
+	if (status == 0 && is_aband)
+		status = ralink_config_snapshot_int_default(
+			&transaction, "wl_band_steering", 0,
+			&snapshot->band_steering);
+	if (status == 0 && is_aband)
+		status = ralink_config_nonzero_flag_resolve(
+			snapshot->band_steering, &snapshot->band_steering);
+#endif
 	if (status == 0)
 		status = ralink_config_snapshot_int_default(
 			&transaction, is_aband ? "wl_HT_AMSDU" : "rt_HT_AMSDU",
@@ -1807,10 +1817,8 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 			fprintf(fp, "MuMimoUlEnable=%d\n", 0);
 		}
 		/* 5g bandsteering configs */
-		if (nvram_wlan_get_int(1, "band_steering"))
-			fprintf(fp, "BandSteering=%d\n", 1);
-		else
-			fprintf(fp, "BandSteering=%d\n", 0);
+		fprintf(fp, "BandSteering=%d\n",
+			auth_snapshot.band_steering);
 #if defined(BOARD_HAS_5G_11AX) && BOARD_HAS_5G_11AX
 		if (i_phy_mode == PHY_11AX_5G) {
 			/* 5g wifi6 mode */

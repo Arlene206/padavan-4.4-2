@@ -4,22 +4,22 @@ Continue autonomous main-branch development with source-backed fixes, focused re
 
 ## Current state — 2026-12-05 UTC
 
-- Main parent before this scalar snapshot slice: `d077fbd73ee8b40d51d9c71e5cbc406dcc29a23a`.
+- Main parent before this 5 GHz scalar snapshot slice: `d26fe1fa0d7a34ce6b4ba7c3460c8f1bf332353d`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
-- The checked Ralink snapshot includes PHY chains, BeaconPeriod, DTIM, TxPreamble, RTS/Frag thresholds, TxBurst/PktAggregate, conditional BGProtection, APSDCapable, HT_RDG, Greenfield HT_OpMode, HT_MpduDensity, HT_AutoBA, HT_BAWinSize and paired HT/VHT STBC and LDPC. STBC/LDPC are derived from one selected-band integer read each with their original HT/VHT bit semantics.
-- Additional simple one-bit scalars migrated in the latest slices: `greenap`. Each keeps missing/empty default 0 and non-zero-to-1 legacy serialization through the shared resolver; original generator locals are preserved where later code still consumes them.
+- The checked Ralink snapshot includes PHY chains, BeaconPeriod, DTIM, TxPreamble, RTS/Frag thresholds, TxBurst/PktAggregate, conditional BGProtection, APSDCapable, HT_RDG, Greenfield HT_OpMode, HT_MpduDensity, HT_AutoBA, HT_BAWinSize, HT/VHT STBC and LDPC, and GreenAP. The current slice adds 5 GHz `band_steering` using the same selected-band transaction, with the original 5 GHz compile/runtime gates retained.
 - HT_EXTCHA remains deferred because 2.4 GHz extension-channel selection depends on channel/regulatory maximum while 5 GHz uses a distinct channel whitelist.
+- On parent SHA `d26fe1fa0d7a34ce6b4ba7c3460c8f1bf332353d`, Ralink durability #47457325235, AI handoff docs #47457325110, NVRAM boundary #47457325171, Process inventory #47457325131 and the other completed host regressions passed. XY-C1 #47457325097 was still in progress at the last check: Build XY-C1 running; TRX verification and artifact upload pending. These are parent-SHA results, not validation of this new commit.
 - Hardware/router L4 remains NOT VERIFIED; no physical-device behavior is claimed.
 
 ## Active task
 
-Migrated `greenap` (`GreenAP`) to the checked transaction. The selected-band `wl_greenap/rt_greenap` value defaults to 0, is normalized using the shared nonzero resolver, and is assigned back to its original local before the output so later generator logic retains the same state. Next inspect the remaining direct WLAN getters and migrate another scalar only where the full conversion and local-use semantics are confirmed.
+Migrated the 5 GHz-only `band_steering` flag from `nvram_wlan_get_int(1, "band_steering")` to the checked NVRAM transaction. The read is compiled only for supported 5 GHz 7615/7915 builds and executed only for `is_aband`, defaulting missing/empty values to 0 and normalizing non-zero values to 1, exactly matching the legacy emitted flag. The generator now serializes the snapshot rather than performing a lossy late read. Next inspect the remaining direct WLAN getters and migrate another scalar only after confirming its band gate, conversion and later local-use semantics.
 
 ## Exact next actions
 
-1. Verify this commit's exact-head Ralink durability and AI handoff Actions, including GNU89 ASan/UBSan compile/run and source-contract checks.
-2. Poll the parent exact-head NVRAM and XY-C1 workflows; inspect any failed job logs. Firmware L3 requires Build #43, TRX #44 and artifact #45 all SUCCESS on the same exact SHA.
-3. Continue the Ralink generator scalar audit. Preserve the frozen backup and use complete-tree atomic commits with expected-SHA non-force main updates.
+1. Verify this commit's exact-head Ralink regression and AI handoff documentation Actions.
+2. Check this commit's exact-head XY-C1 firmware validation; Build, TRX verification and artifact upload must all complete successfully on the same SHA before claiming L3.
+3. Continue the remaining Ralink generator scalar audit, preserving compile-time and runtime band gates. Preserve the frozen backup and use complete-tree atomic commits with expected-SHA non-force main updates.
 4. Keep hardware/router L4 explicitly unverified.
 
 ## Historical note

@@ -131,7 +131,9 @@ def main() -> None:
     assert "auth_snapshot.ht_ldpc" in generator_compact
     assert "auth_snapshot.vht_ldpc" in generator_compact
     assert "auth_snapshot.flag_greenap" in generator_compact
+    assert "auth_snapshot.band_steering" in generator_compact
     assert 'nvram_wlan_get_int(is_aband,"greenap")' not in generator_compact
+    assert 'nvram_wlan_get_int(1,"band_steering")' not in generator_compact
     assert 'nvram_wlan_get_int(is_aband,"ldpc")' not in generator_compact
     assert 'nvram_wlan_get_int(is_aband,"stbc")' not in generator_compact
     assert 'nvram_wlan_get_int(is_aband,"HT_BAWinSize")' not in generator_compact
@@ -274,6 +276,13 @@ def main() -> None:
     assert scalar_read in auth_snapshot_compact
     assert scalar_resolve in auth_snapshot_compact
     assert "test_nonzero_flag_resolve_preserves_legacy_truthiness" in test
+    band_steering_read = 'ralink_config_snapshot_int_default(&transaction,"wl_band_steering",0,&snapshot->band_steering)'
+    band_steering_resolve = "ralink_config_nonzero_flag_resolve(snapshot->band_steering,&snapshot->band_steering)"
+    assert band_steering_read in auth_snapshot_compact
+    assert band_steering_resolve in auth_snapshot_compact
+    five_ghz_guard = "#if defined (USE_WID_5G) && (USE_WID_5G==7615 || USE_WID_5G==7915)"
+    assert five_ghz_guard in auth_snapshot
+    assert auth_snapshot.index(five_ghz_guard) < auth_snapshot.index("snapshot->band_steering")
     assert "ralink_config_apsd_capable_resolve" in policy
     assert "test_apsd_capable_resolve_preserves_wme_gate" in test
     pmf_required_read = 'ralink_config_snapshot_int_default(&transaction,is_aband?"wl_pmf":"rt_pmf",0,&snapshot->pmf_required)'

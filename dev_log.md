@@ -1,3 +1,12 @@
+## 2026-12-05 08:51 CST (UTC+8) — Snapshot 5 GHz band-steering flag transactionally
+
+- Parent main SHA: `d26fe1fa0d7a34ce6b4ba7c3460c8f1bf332353d`.
+- The 5 GHz 7615/7915 generator branch read `band_steering` through a direct integer getter and normalized every non-zero value to an emitted 1. That late read could not report a backend failure and could observe a different NVRAM generation than the rest of the generated configuration.
+- Added a 5 GHz-only checked transaction read of `wl_band_steering`, default 0, and reused the established non-zero normalization policy. Both the supported-chip compile guard and `is_aband` runtime guard are preserved; 2.4 GHz paths do not gain a new read. The driver output now uses the snapshot field.
+- Extended the production source contract to pin the exact key, default, resolver, compile gate, snapshot output and removal of the direct getter. Existing GNU89 policy coverage exercises the shared non-zero resolver.
+- No local toolchain/test run was available; exact-head Ralink regression and AI handoff Actions are the required host validation. They are pending at commit creation. Physical MIPS/router validation remains NOT VERIFIED.
+- Resulting main commit: THIS COMMIT.
+
 ## 2026-12-05 UTC — Snapshot Ralink greenap while preserving its generator local
 
 - Migrated the simple scalar `greenap` / output `GreenAP` from a direct integer getter. Its legacy behavior is precisely nonzero-to-1, zero/missing-to-0.
