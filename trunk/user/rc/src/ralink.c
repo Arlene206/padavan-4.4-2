@@ -1209,6 +1209,8 @@ ralink_config_auth_snapshot_status(int is_aband,
 			&transaction, is_aband ? "wl_wpa_gtk_rekey" : "rt_wpa_gtk_rekey",
 			3600, &snapshot->gtk_rekey);
 	if (status == 0)
+		status = ralink_config_gtk_rekey_status(snapshot->gtk_rekey);
+	if (status == 0)
 		status = ralink_config_snapshot_wep_status(
 			&transaction, is_aband, snapshot);
 	if (status == 0)

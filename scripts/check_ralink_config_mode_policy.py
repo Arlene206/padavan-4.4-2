@@ -110,6 +110,14 @@ def main() -> None:
     assert "ralink_config_wds_peer_list_required(snapshot->mode_x,snapshot->wds_apply,&wds_list_required)" in auth_snapshot_compact
     assert auth_snapshot_compact.index(apply_read) < auth_snapshot_compact.index("ralink_config_wds_peer_list_required")
     assert "if(status==0&&wds_list_required)status=ralink_config_wds_snapshot_list(&transaction,is_aband,snapshot)" in auth_snapshot_compact
+    gtk_read = 'ralink_config_snapshot_int_default(&transaction,is_aband?"wl_wpa_gtk_rekey":"rt_wpa_gtk_rekey",3600,&snapshot->gtk_rekey)'
+    gtk_validation = "ralink_config_gtk_rekey_status(snapshot->gtk_rekey)"
+    assert gtk_read in auth_snapshot_compact
+    assert gtk_validation in auth_snapshot_compact
+    assert auth_snapshot_compact.index(gtk_read) < auth_snapshot_compact.index(gtk_validation)
+    assert auth_snapshot_compact.index(gtk_validation) < auth_snapshot_compact.index("nvram_transaction_end")
+    assert "test_gtk_rekey_interval_matches_wireless_ui_bounds" in test
+    assert "ralink_config_gtk_rekey_status" in policy
     assert "ralink_config_wps_pin_status(snapshot->wps_pin)" in auth_snapshot_compact
     assert "ralink_config_snapshot_isolation_status(&transaction,is_aband,snapshot)" in auth_snapshot_compact
     assert auth_snapshot_compact.index("ralink_config_wds_peer_list_required") < auth_snapshot_compact.index("ralink_config_wds_snapshot_list")

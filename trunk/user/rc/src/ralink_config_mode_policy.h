@@ -67,6 +67,13 @@ ralink_config_bool_value_status(int value)
     return (value == 0 || value == 1) ? 0 : EINVAL;
 }
 
+/* The wireless UI accepts GTK rekey intervals from 0 (disabled) to 30 days. */
+static inline int
+ralink_config_gtk_rekey_status(int interval)
+{
+    return (interval >= 0 && interval <= 2592000) ? 0 : EINVAL;
+}
+
 /* Accept only the cipher spellings emitted by the wireless UI/driver. */
 static inline int
 ralink_config_crypto_status(const char *crypto)

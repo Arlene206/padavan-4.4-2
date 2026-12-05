@@ -455,6 +455,19 @@ test_apcli_auth_selector_rejects_unrecognized_fallbacks(void)
     return 0;
 }
 
+static int
+test_gtk_rekey_interval_matches_wireless_ui_bounds(void)
+{
+    CHECK(ralink_config_gtk_rekey_status(0) == 0);
+    CHECK(ralink_config_gtk_rekey_status(1) == 0);
+    CHECK(ralink_config_gtk_rekey_status(2592000) == 0);
+    CHECK(ralink_config_gtk_rekey_status(-1) == EINVAL);
+    CHECK(ralink_config_gtk_rekey_status(2592001) == EINVAL);
+    CHECK(ralink_config_gtk_rekey_status(INT_MIN) == EINVAL);
+    CHECK(ralink_config_gtk_rekey_status(INT_MAX) == EINVAL);
+    return 0;
+}
+
 int
 main(void)
 {
@@ -483,6 +496,7 @@ main(void)
     CHECK(test_main_auth_selector_rejects_unknown_or_weaker_fallbacks() == 0);
     CHECK(test_guest_auth_selector_rejects_unknown_or_weaker_fallbacks() == 0);
     CHECK(test_apcli_auth_selector_rejects_unrecognized_fallbacks() == 0);
+    CHECK(test_gtk_rekey_interval_matches_wireless_ui_bounds() == 0);
     puts("Ralink checked auth, WEP and MAC ACL policy: PASS");
     return 0;
 }
