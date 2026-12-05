@@ -311,7 +311,7 @@ jobs:
         run: |
           set -eu
           cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
-            -fno-omit-frame-pointer -I trunk/user/rc/src \
+            -fno-omit-frame-pointer -I trunk/user/rc/src -I trunk/user/shared/src \
             trunk/user/rc/src/tests/pppoe_relay_policy.c \
             -o /tmp/pppoe-relay-policy
           ASAN_OPTIONS=detect_leaks=1 /tmp/pppoe-relay-policy
