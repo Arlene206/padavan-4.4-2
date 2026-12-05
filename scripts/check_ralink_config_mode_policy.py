@@ -74,6 +74,22 @@ def main() -> None:
         r"\bnvram_(?:wlan_)?(?:safe_)?get[A-Za-z0-9_]*\s*\(|\bnvram_(?:match|invmatch)\s*\(",
         generator,
     )
+    sensitive_clear = function_body(
+        source,
+        "ralink_config_sensitive_clear_return(void *buffer,",
+    )
+    sensitive_clear_compact = "".join(sensitive_clear.split())
+    assert "volatileunsignedchar*cursor=(volatileunsignedchar*)buffer;" in sensitive_clear_compact
+    assert "while(length>0){*cursor++=0;--length;}" in sensitive_clear_compact
+    generator_returns = re.findall(r"(?m)^\s*return\s+([^;]+);", generator)
+    assert generator_returns
+    assert all(
+        re.fullmatch(
+            r"ralink_config_sensitive_clear_return\(&auth_snapshot,sizeof\(auth_snapshot\),(-1|0|1)\)",
+            "".join(return_value.split()),
+        )
+        for return_value in generator_returns
+    )
     snapshot_call = "auth_snapshot_status=ralink_config_auth_snapshot_status(is_aband,&auth_snapshot)"
     phy_mode_call = "i_phy_mode=calc_phy_mode(auth_snapshot.gmode,is_aband)"
     snapshot_failure_gate = "if(auth_snapshot_status!=0)"

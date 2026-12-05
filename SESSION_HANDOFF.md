@@ -4,24 +4,23 @@ Continue autonomous main-branch development with source-backed fixes, focused re
 
 ## Current state — 2026-12-05 UTC
 
-- Main parent before this WEP diagnostic correction: `c49d6d1514985f1341442243b669b3adf2e7fc09`.
+- Main parent before this sensitive-stack cleanup: `4eeddcc6248d1ba304860998eb48cff75bca5f33`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
-- Production firmware source SHA `98f5661b388ac21868d6a7fd497fb0f93dcf9ffe` passed exact-source XY-C1 #47459074551: Build XY-C1 PASS, TRX verification PASS, artifact upload PASS. Artifact #15906203793, `XY-C1-firmware-98f5661b388ac21868d6a7fd497fb0f93dcf9ffe`, 12,936,627 bytes. This is host firmware L3 for that exact SHA only; hardware/router L4 remains NOT VERIFIED.
-- Ralink durability #47460221642 PASS and AI handoff docs #47460223417 PASS on exact main SHA `c49d6d1514985f1341442243b669b3adf2e7fc09`; the expanded direct-NVRAM-read guard is green. All six workflows attached to `c49d6d1514985f1341442243b669b3adf2e7fc09` completed successfully.
-- This source follow-up corrects one failure-path diagnostic: a failed `nvram_wlan_set_int_status(..., "key_type", ...)` was followed by a rollback warning saying “WEP key read failure”. The warning now says “WEP key type update failure”; rollback and primary errno behavior are unchanged.
-- The current source commit produced from this parent will require its own exact-head Ralink/AI checks and a fresh XY-C1 Build/TRX/artifact run before any new L3 claim.
-- The full `gen_ralink_config()` direct NVRAM-read prohibition remains enforced by the global checker. Backup branch remains frozen/read-only.
+- Production firmware-source SHA `98f5661b388ac21868d6a7fd497fb0f93dcf9ffe` passed exact XY-C1 run #47459074551: Build XY-C1 PASS, TRX verification PASS, artifact upload PASS. Artifact #15906203793, `XY-C1-firmware-98f5661b388ac21868d6a7fd497fb0f93dcf9ffe`, 12,936,627 bytes. This host L3 result applies only to that exact SHA; hardware/router L4 remains NOT VERIFIED.
+- WEP diagnostic correction source SHA `4eeddcc6248d1ba304860998eb48cff75bca5f33`: Ralink regression #47460659674 PASS; AI handoff docs #47460659070 PASS. Its XY-C1 #47460659090 was still IN_PROGRESS at Build XY-C1 when this next source slice was started; its result cannot be transferred to the new source SHA.
+- Security review found the stack-local Ralink auth snapshot contains WPA/WEP/Radius/AP-client credentials and was not erased on generator success or error returns. This slice adds volatile-byte clearing and routes every generator return through it, preserving the original return value and errno.
+- The new production-source commit needs exact-head Ralink, AI-docs and XY-C1 Build/TRX/artifact validation. The full generator direct NVRAM-read guard remains enforced.
 
 ## Active task
 
-The Ralink generator migration is complete, and exact source SHA `98f5661b388ac21868d6a7fd497fb0f93dcf9ffe` now has complete XY-C1 host build, TRX verification and artifact upload success. The current small production change only fixes an inaccurate rollback log message in the WEP key-type update failure path. No functional behavior or rollback sequence changes. Continue the remaining caller-backed wireless/NVRAM review after exact-head checks complete; do not imply hardware validation.
+Clear the credential-bearing Ralink auth snapshot from the stack on every `gen_ralink_config()` exit. The implementation uses volatile byte stores so the compiler cannot elide the wipe, and returns the exact original status (`-1`, `0`, or unsupported-band `1`). Every existing return site is routed through the helper; the source checker enforces this globally. No hardware validation is implied.
 
 ## Exact next actions
 
-1. Verify exact-head Ralink source-contract/GNU89 ASan+UBSan regression and AI handoff docs for this WEP diagnostic commit.
-2. Verify the commit's exact-source XY-C1 Build, TRX verification and artifact upload all pass on the same SHA before extending L3 to it.
-3. Continue source-backed review of wireless transaction consumers or another distinct confirmed defect; preserve exact errno and rollback ordering.
-4. Keep the frozen backup immutable, use complete-tree atomic commits with expected-SHA non-force main updates, and keep hardware/router L4 NOT VERIFIED.
+1. Verify exact-head Ralink GNU89/ASan/UBSan and AI handoff Actions for this stack-clearing change.
+2. Verify the same exact source SHA's XY-C1 Build, TRX verification and artifact upload before extending L3.
+3. Review other local copies of credentials in the wireless config path and ensure error/rollback behavior remains unchanged.
+4. Preserve the frozen backup; continue complete-tree atomic commits with expected-SHA non-force main updates; hardware/router L4 stays NOT VERIFIED.
 
 ## Historical note
 

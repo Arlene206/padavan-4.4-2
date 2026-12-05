@@ -1625,6 +1625,24 @@ failed:
 	return status;
 }
 
+/*
+ * Erase wireless credentials from the generator stack frame on every exit.
+ * Volatile byte stores prevent the compiler from optimizing the wipe away.
+ */
+static int
+ralink_config_sensitive_clear_return(void *buffer, size_t length,
+                                     int return_value)
+{
+	volatile unsigned char *cursor = (volatile unsigned char *)buffer;
+
+	while (length > 0) {
+		*cursor++ = 0;
+		--length;
+	}
+
+	return return_value;
+}
+
 static int
 gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 {
@@ -1661,7 +1679,8 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 			logmessage(LOGNAME,
 				   "cannot determine router mode before generating iNIC wireless config (status=%d)",
 				   ap_mode_status);
-			return -1;
+			return ralink_config_sensitive_clear_return(
+				&auth_snapshot, sizeof(auth_snapshot), -1);
 		}
 	}
 #endif
@@ -1679,7 +1698,8 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 	/* A band without physical TX or RX chains is unsupported. */
 	if ((is_aband ? BOARD_NUM_ANT_5G_TX : BOARD_NUM_ANT_2G_TX) == 0 ||
 	    (is_aband ? BOARD_NUM_ANT_5G_RX : BOARD_NUM_ANT_2G_RX) == 0)
-		return 1;
+		return ralink_config_sensitive_clear_return(
+			&auth_snapshot, sizeof(auth_snapshot), 1);
 
 	auth_snapshot_status = ralink_config_auth_snapshot_status(
 		is_aband, &auth_snapshot);
@@ -1688,7 +1708,8 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 		logmessage(LOGNAME,
 			   "cannot read wireless authentication selectors before config publication (status=%d)",
 			   auth_snapshot_status);
-		return -1;
+		return ralink_config_sensitive_clear_return(
+			&auth_snapshot, sizeof(auth_snapshot), -1);
 	}
 
 	/* Keep the PHY chain counts in the same NVRAM generation as its selectors. */
@@ -1706,16 +1727,19 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 		logmessage(LOGNAME,
 			   "cannot resolve wireless TX/RX chain counts (status=%d)",
 			   auth_snapshot_status);
-		return -1;
+		return ralink_config_sensitive_clear_return(
+			&auth_snapshot, sizeof(auth_snapshot), -1);
 	}
 	if (i_stream_tx == 0 || i_stream_rx == 0)
-		return 1; /* this band is not supported */
+		return ralink_config_sensitive_clear_return(
+			&auth_snapshot, sizeof(auth_snapshot), 1); /* this band is not supported */
 
 	i_phy_mode = calc_phy_mode(auth_snapshot.gmode, is_aband);
 	i_mode_x = auth_snapshot.mode_x;
 
 	if (ralink_config_open_atomic(dat_file, temp_path, sizeof(temp_path), &fp) < 0)
-		return -1;
+		return ralink_config_sensitive_clear_return(
+			&auth_snapshot, sizeof(auth_snapshot), -1);
 
 	fprintf(fp, "#The word of \"Default\" must not be removed\nDefault\n");
 
@@ -1737,7 +1761,8 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 		if (symlink_sku_file(sku_file, "", p_str, i_val, 0,
 				     &sku_transaction) != 0) {
 			ralink_config_discard_atomic(&fp, temp_path);
-			return -1;
+			return ralink_config_sensitive_clear_return(
+				&auth_snapshot, sizeof(auth_snapshot), -1);
 		}
 		sku_transaction_active = 1;
 	}
@@ -1751,7 +1776,8 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 		if (symlink_sku_file(sku_file, "_5G", p_str, i_val, 1,
 				     &sku_transaction) != 0) {
 			ralink_config_discard_atomic(&fp, temp_path);
-			return -1;
+			return ralink_config_sensitive_clear_return(
+				&auth_snapshot, sizeof(auth_snapshot), -1);
 		}
 		sku_transaction_active = 1;
 	}
@@ -2256,7 +2282,8 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 					   errno ? errno : EIO);
 			}
 			errno = primary_status;
-			return -1;
+			return ralink_config_sensitive_clear_return(
+				&auth_snapshot, sizeof(auth_snapshot), -1);
 		}
 	}
 
@@ -2718,7 +2745,8 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 				   errno ? errno : EIO);
 		}
 		errno = primary_status;
-		return -1;
+		return ralink_config_sensitive_clear_return(
+			&auth_snapshot, sizeof(auth_snapshot), -1);
 	}
 
 	if (ralink_config_publish_atomic(&fp, temp_path, dat_file) < 0) {
@@ -2731,7 +2759,8 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 				   errno ? errno : EIO);
 		}
 		errno = primary_status;
-		return -1;
+		return ralink_config_sensitive_clear_return(
+			&auth_snapshot, sizeof(auth_snapshot), -1);
 	}
 
 	if (sku_transaction_active &&
@@ -2742,9 +2771,11 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 			   "wireless config and SKU link published but directory durability is unconfirmed (status=%d)",
 			   primary_status);
 		errno = primary_status;
-		return -1;
+		return ralink_config_sensitive_clear_return(
+			&auth_snapshot, sizeof(auth_snapshot), -1);
 	}
-	return 0;
+	return ralink_config_sensitive_clear_return(
+		&auth_snapshot, sizeof(auth_snapshot), 0);
 }
 
 int

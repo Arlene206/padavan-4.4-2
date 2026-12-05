@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Securely erase Ralink auth snapshot on every generator exit
+
+- Parent main SHA: `4eeddcc6248d1ba304860998eb48cff75bca5f33`.
+- The Ralink auth snapshot contains WPA/WEP credentials, Radius shared secret and AP-client PSK. Review found the stack-local snapshot was not securely erased after config publication or on early/error returns.
+- Added `ralink_config_sensitive_clear_return()`, which uses volatile byte stores to clear the full snapshot and then returns the original status unchanged. Routed all 13 `gen_ralink_config()` return sites through it, including unsupported-band returns, input/symlink/publication failures and success. Existing errno, rollback and atomic publication sequences remain in their original order.
+- Added source-contract regression requiring the volatile-store implementation and proving every generator return passes the entire snapshot through the wipe helper with only the original `-1`, `0` or `1` return values.
+- Parent source `98f5661b388ac21868d6a7fd497fb0f93dcf9ffe` has exact XY-C1 L3 PASS (Build/TRX/artifact). Previous source `4eeddcc6248d1ba304860998eb48cff75bca5f33` had Ralink #47460659674 PASS and AI docs #47460659070 PASS; its XY-C1 run #47460659090 was still building. This new production source requires fresh exact-head checks. Hardware/router L4 remains NOT VERIFIED.
+
 ## 2026-12-05 UTC — Correct WEP key-type rollback diagnostic
 
 - Parent main SHA: `c49d6d1514985f1341442243b669b3adf2e7fc09`.
