@@ -196,6 +196,10 @@ require('mktemp "${adg_dns_conf}.adg-new.XXXXXX"' in dns_update and
         dns_update.index('if adg_restart_dhcpd; then') <
         dns_update.index('mv -f "$adg_dns_backup" "$adg_dns_conf"'),
         "resolver updates must stage beside the live file, verify reload and restore the previous file on failure")
+require("/^server=127\.0\.0\.1$/d" in dns_update and
+        "/^server=127\.0\.0\.1[#[:space:]]/d" in dns_update and
+        "/^server=127\.0\.0\.1/d" not in dns_update,
+        "DNS resolver cleanup must match the complete 127.0.0.1 address, not adjacent loopback IPs")
 require('adg_effective_redirect_mode || return $?' in change_dns and
         '[ "$adg_redirect_mode" = 1 ] || return 0' in change_dns and
         'adg_update_dns_config enable' in change_dns and 'return 1' in change_dns and

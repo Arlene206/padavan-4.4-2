@@ -258,7 +258,7 @@ adg_update_dns_config() {
 
   case "$adg_dns_action" in
     enable)
-      if ! sed -i '/^no-resolv[[:space:]]*$/d; /^server=127\.0\.0\.1/d' "$adg_dns_tmp" ||
+      if ! sed -i '/^no-resolv[[:space:]]*$/d; /^server=127\.0\.0\.1$/d; /^server=127\.0\.0\.1[#[:space:]]/d' "$adg_dns_tmp" ||
          ! printf '%s\n' 'no-resolv' 'server=127.0.0.1#5335' >> "$adg_dns_tmp"; then
         rm -f "$adg_dns_tmp" "$adg_dns_backup"
         logger -t "AdGuardHome" "生成AdGuardHome DNSMasq配置失败"

@@ -182,11 +182,12 @@ echo "AdGuardHome persistent work directory symlink, type, ownership and mode po
     printf '%s\n' 1
   }
 
-  printf '%s\n' 'domain-needed' 'server=9.9.9.9' 'no-resolv' 'server=127.0.0.1#5353' > "$TEST_ADG_DNS_CONFIG"
+  printf '%s\n' 'domain-needed' 'server=9.9.9.9' 'server=127.0.0.10#5353' 'no-resolv' 'server=127.0.0.1#5353' > "$TEST_ADG_DNS_CONFIG"
   if ! change_dns; then exit 1; fi
   [ "$(grep -Fxc 'no-resolv' "$TEST_ADG_DNS_CONFIG")" = 1 ] || exit 1
   [ "$(grep -Fxc 'server=127.0.0.1#5335' "$TEST_ADG_DNS_CONFIG")" = 1 ] || exit 1
   ! grep -Fqx 'server=127.0.0.1#5353' "$TEST_ADG_DNS_CONFIG" || exit 1
+  grep -Fqx 'server=127.0.0.10#5353' "$TEST_ADG_DNS_CONFIG" || exit 1
   [ "$TEST_DNS_RESTART_CALLS" = 1 ] || exit 1
 
   # A checked selector backend error must not be mistaken for mode 0.
