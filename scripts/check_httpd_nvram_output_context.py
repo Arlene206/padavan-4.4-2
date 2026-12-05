@@ -151,9 +151,9 @@ def check_handler_wiring():
     assert "httpd_ddns_poll_should_clear(read_result, saved_errno," in ddns
     assert "httpd_ddns_poll_response_status(flush_result, saved_errno)" in ddns
     clear_start = source.index(
-        "static int\\nhttpd_nvram_clear_ddns_result_if_unchanged("
+        "static int\nhttpd_nvram_clear_ddns_result_if_unchanged("
     )
-    clear_end = source.index("\\nstatic int\\nej_nvram_get_ddns(", clear_start)
+    clear_end = source.index("\nstatic int\nej_nvram_get_ddns(", clear_start)
     clear_helper = source[clear_start:clear_end]
     assert "nvram_transaction_begin(&transaction)" in clear_helper
     assert "nvram_transaction_get(&transaction," in clear_helper
