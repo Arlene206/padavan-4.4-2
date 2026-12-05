@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Fix persistent lock inode left by WireGuard setup-failure fixtures
+
+- Exact WireGuard lifecycle #47487315167 on 4eb629 passed shell syntax but failed the host test while creating its symlink lock fixture: the test's earlier checked-NVRAM failure cases had legitimately created the persistent lock file, so `ln -s` encountered an existing regular inode.
+- Remove the fixture lock inode immediately before creating the symlink. This preserves the production stable-inode semantics while ensuring the symlink regression starts from a truly absent path. No production behavior changes.
+- Base main: 4eb629666befd199b5f8e807acf3de5b401bb21c. Exact corrected WireGuard, Process and XY-C1 Actions pending. Physical-router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-05 UTC — Correct WireGuard lock-parent validation for host lifecycle fixtures
 
 - WireGuard lifecycle run #47487197392 on bb972f3 passed shell syntax but failed the host lifecycle test at the interface-deletion status assertion. Investigation showed the test's redirected lock inode lived in a per-run temporary directory, while the helper still validated /tmp ownership against the unprivileged runner UID; the production lock path is under /tmp on the router and should retain the same strict owner/mode/sticky checks.

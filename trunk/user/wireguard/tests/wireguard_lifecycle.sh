@@ -239,6 +239,10 @@ assert_status 4 "$status"
 : > "$WG_TEST_EVENTS"
 rm -f "$WG_TEST_INTERFACE" "$WG_TEST_FIREWALL" "$WG_TEST_KEY_PATH"
 
+# Earlier failing-start fixtures have already created the persistent lock inode.
+# Remove it here so the next action specifically exercises symlink rejection.
+rm -f "$WG_TEST_LOCK_FILE"
+
 # A symlink lock must be rejected without touching its target or the tunnel.
 WG_TEST_LOCK_VICTIM="$tmp/lock-victim"
 echo sentinel > "$WG_TEST_LOCK_VICTIM"

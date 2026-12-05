@@ -4,25 +4,26 @@ Continue autonomous main-only engineering with caller-backed fixes, focused regr
 
 ## Current repository state
 
-- Main parent for the WireGuard lifecycle slice: bb972f3f6c7f9523ba8fc1c676803d2f5c32d82d. It adds a serialized start/stop/restart path, an atomic shell restart command, checked-enable-before-teardown in the RC wrapper, and lock/concurrency regression coverage.
-- Exact WireGuard lifecycle run #47487197392 on bb972f3 failed at test step 4. Shell syntax passed. The test exposed a host-fixture mismatch: the lock helper validated the fixed /tmp directory owner against the runner's non-root UID, even though the test redirects only the lock file. The production path remains /tmp; the fix is to validate the lock file's actual parent directory and isolate both path and parent in the fixture. The test's sentinel setup is also simplified to echo.
-- The target BusyBox configuration includes CONFIG_FLOCK=y, CONFIG_STAT=y, CONFIG_ID=y and CONFIG_SLEEP=y. The implementation does not depend on CONFIG_ASH_CMDCMD or mktemp.
-- Prior exact source SHA f5829e467fe4656d986958933e78c2d83f39fb69 had WireGuard #47486269908, SQM #47486269887 and AliyunDrive #47486269970 PASS; XY-C1 #47486269839 was still IN_PROGRESS at last poll with Build active and TRX/artifact pending. Checker-fix Process #47486406478 and AI handoff #47486406399 passed on 90afbab.
+- Current parent main: 4eb629666befd199b5f8e807acf3de5b401bb21c. WireGuard lifecycle serialization and restart gating are implemented; the follow-up test run revealed a test sequencing issue, not a production lock defect.
+- WireGuard lifecycle #47487315167 on 4eb629: shell syntax passed, test step 4 failed while creating the symlink fixture. Earlier NVRAM-failure start cases intentionally created the persistent lock inode; the fixture forgot to remove that regular lock file before linking the same path to a sentinel. The next test correction removes the lock inode immediately before symlink setup.
+- WireGuard private config staging #47487315187 PASS on 4eb629; AI handoff #47487315159 PASS; MiniUPnP UDP #47487315151 PASS. Process lifecycle #47487315188 and inventory #47487315642 were still running at last poll.
+- XY-C1 #47487315175 is still IN_PROGRESS on exact production source 4eb629; setup/ccache active, Build/TRX/artifact pending. The earlier source f5829e was subsequently verified L3: #47486269839 Build, TRX and artifact all PASS.
 - Frozen backup/pre-plugin-overhaul-2026-11-14 remains read-only at 72f4f157a084f8184b9597ca5bf334b8080e5807. Physical-router L4 remains NOT VERIFIED.
 
 ## Active task
 
-1. Complete the lock-parent correction and rerun the exact WireGuard lifecycle, including symlink refusal, safe lock mode/link count, contention no-side-effect checks, atomic restart and failure rollback.
-2. Inspect same-SHA WireGuard lifecycle, Process lifecycle and XY-C1 Actions for the corrected commit.
-3. Continue polling XY-C1 #47486269839 on production source f5829e4; do not claim L3 until Build, TRX and artifact upload all pass on that source.
-4. Continue another distinct caller-backed P1 service/network defect only after these gates; avoid repeating WireGuard, SQM, AliyunDrive, AdGuardHome and closed WAN/PPP work.
+1. Rerun WireGuard lifecycle after removing the existing lock inode from the symlink fixture; require the entire shell lifecycle suite, private-key staging and boot contract to pass on one exact SHA.
+2. Inspect Process lifecycle #47487315188 and inventory #47487315642 on 4eb629; fix any genuine failure without weakening coverage.
+3. Continue polling XY-C1 #47487315175 on 4eb629; only Build+TRX+artifact success on that exact source completes L3.
+4. Then pick a distinct caller-backed P1 network/service defect; do not repeat WireGuard, SQM, AliyunDrive, AdGuardHome or already-closed WAN/PPP tasks.
 
 ## Verification boundary
 
-- WireGuard lifecycle #47487197392: FAILED on bb972f3 at test step 4 because the fixture lock parent was hardcoded to /tmp; shell syntax passed. Corrected run pending.
-- Earlier WireGuard #47486269908, SQM #47486269887 and AliyunDrive #47486269970: PASS on f5829e467fe4656d986958933e78c2d83f39fb69.
-- XY-C1 #47486269839: IN_PROGRESS at last poll on f5829e4; Build active, TRX/artifact pending.
-- Process lifecycle #47486406478 and AI handoff #47486406399: PASS on 90afbab895604f3826fb3919ab20837d936c60d9.
+- WireGuard lifecycle #47487315167: FAILED on test fixture symlink creation; shell syntax passed. Corrected run pending.
+- WireGuard private config staging #47487315187: PASS on 4eb629.
+- AI handoff #47487315159 and MiniUPnP UDP #47487315151: PASS on 4eb629.
+- Process lifecycle #47487315188 and Process inventory #47487315642: IN_PROGRESS on 4eb629 at last poll.
+- XY-C1 #47487315175: IN_PROGRESS on 4eb629; Build/TRX/artifact pending. Prior f5829e exact firmware run #47486269839 PASS (L3 for f5829e only).
 - Router / physical-device L4: NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
@@ -31,7 +32,7 @@ Before ending, compare live main, exact-head Actions, source/test baseline, vali
 
 ## Exact first action for the next GPT
 
-Fetch live main and exact-head Actions. Verify the corrected WireGuard lock path on the exact current SHA, then poll the f5829e4 XY-C1 firmware job through Build, TRX verification and artifact upload. Preserve the frozen backup and keep physical L4 NOT VERIFIED.
+Fetch live main and exact-head Actions. Verify the WireGuard symlink-lock fixture correction, poll Process and XY-C1 for the current SHA, and preserve the frozen backup; keep physical L4 NOT VERIFIED.
 
 ## Historical note
 
