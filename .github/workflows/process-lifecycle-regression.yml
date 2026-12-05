@@ -988,10 +988,26 @@ jobs:
                        "test_long_truncated_comm_rejects_unmatched_argv1",
                        "test_exact_max_length_comm_requires_argv_identity",
                        "test_exact_max_length_comm_matches_argv0",
-                       "test_exec_between_cmdline_reads_is_unknown"):
+                       "test_exec_between_cmdline_reads_is_unknown",
+                       "test_pid_reuse_during_final_cmdline_read_is_unknown"):
               assert case in test, "missing process-identity regression: " + case
           assert "verified_cmdline_length != cmdline_length" in source
           assert "memcmp(cmdline_snapshot, cmdline, cmdline_length) != 0" in source
+          identity_start = source.index("static enum process_presence\\nproc_read_identity(")
+          identity_body_start = source.index("{", identity_start)
+          identity_body_end = source.index("\\nenum process_presence\\nprocess_inventory_scan_with_ops", identity_body_start)
+          identity_body = source[identity_body_start:identity_body_end]
+          final_cmdline_read = identity_body.rindex(
+              "ops->read_file(context, path, cmdline, sizeof(cmdline),"
+          )
+          final_stat_read = identity_body.rindex(
+              "ops->read_file(context, path, stat_buffer, sizeof(stat_buffer),"
+          )
+          assert final_cmdline_read < final_stat_read
+          assert identity_body.count(
+              "ops->read_file(context, path, stat_buffer, sizeof(stat_buffer),"
+          ) == 3
+
           inventory_header = Path(
               "trunk/user/shared/src/process_inventory.h"
           ).read_text()

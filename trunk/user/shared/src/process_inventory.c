@@ -523,10 +523,10 @@ proc_read_identity(const char *process_name, pid_t pid,
 	}
 
 	/*
-	 * Re-read argv after the final stat check. In particular, an execve to a
-	 * different script under the same interpreter preserves comm and start
-	 * time; without this last read, an exec between the second cmdline read
-	 * and the final stat read could leave a stale argv snapshot accepted.
+	 * Re-read argv after the stat identity check. An execve to a different
+	 * script under the same interpreter preserves PID, comm and start time;
+	 * compare the final argv bytes before doing one last stat generation
+	 * check, so PID reuse during this read cannot inherit the old snapshot.
 	 */
 	path_length = snprintf(path, sizeof(path), "/proc/%ld/cmdline", (long)pid);
 	if (path_length < 0 || path_length >= (int)sizeof(path)) {
@@ -556,6 +556,49 @@ proc_read_identity(const char *process_name, pid_t pid,
 		*error = EAGAIN;
 		return PROCESS_PRESENCE_UNKNOWN;
 	}
+
+	/*
+	 * Finally re-read stat after the last cmdline observation. A PID can be
+	 * recycled while that read is in progress and the replacement may expose
+	 * identical comm/argv; start_time must still match the original process.
+	 */
+	path_length = snprintf(path, sizeof(path), "/proc/%ld/stat", (long)pid);
+	if (path_length < 0 || path_length >= (int)sizeof(path)) {
+		if (cmdline_snapshot)
+			ops->release(context, cmdline_snapshot);
+		*error = ENAMETOOLONG;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+	if (ops->read_file(context, path, stat_buffer, sizeof(stat_buffer),
+			   &stat_length) != 0) {
+		*error = errno ? errno : EIO;
+		if (cmdline_snapshot)
+			ops->release(context, cmdline_snapshot);
+		return (*error == ENOENT || *error == ESRCH) ?
+			PROCESS_PRESENCE_ABSENT : PROCESS_PRESENCE_UNKNOWN;
+	}
+	if (proc_parse_stat(stat_buffer, stat_length, pid, &verified_identity,
+			    &verified_state) != 0) {
+		*error = errno ? errno : EPROTO;
+		if (cmdline_snapshot)
+			ops->release(context, cmdline_snapshot);
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+	if (verified_state == 'Z' || verified_state == 'X' ||
+	    verified_state == 'x') {
+		if (cmdline_snapshot)
+			ops->release(context, cmdline_snapshot);
+		return PROCESS_PRESENCE_ABSENT;
+	}
+	if (verified_identity.start_time != identity->start_time ||
+	    verified_identity.comm_truncated != identity->comm_truncated ||
+	    strcmp(verified_identity.comm, identity->comm) != 0) {
+		if (cmdline_snapshot)
+			ops->release(context, cmdline_snapshot);
+		*error = EAGAIN;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+
 	if (cmdline_snapshot)
 		ops->release(context, cmdline_snapshot);
 

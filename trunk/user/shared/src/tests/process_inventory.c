@@ -78,6 +78,7 @@ struct fake_process {
 	int cmdline_error;
 	int disappear_on_cmdline;
 	int reuse_on_cmdline;
+	int reuse_on_third_cmdline;
 	int change_cmdline_on_second_read;
 	int change_cmdline_on_third_read;
 	int stat_error_on_second_read;
@@ -234,6 +235,15 @@ fake_read_file(void *opaque, const char *path, char *buffer,
 			strcpy(process->cmdline, "/usr/bin/unrelated");
 			process->cmdline_length = strlen(process->cmdline) + 1;
 		}
+	}
+	if (strcmp(kind, "cmdline") == 0 &&
+	    process->reuse_on_third_cmdline &&
+	    process->cmdline_reads == 3) {
+		process->reuse_on_third_cmdline = 0;
+		snprintf(process->stat_text, sizeof(process->stat_text),
+			 "%ld (dnsmasq) S 1 123 123 0 0 0 0 0 0 0 10 20 0 0 20 0 1 0 98766 1024 1",
+			 (long)process->pid);
+		/* Keep the replacement's comm and cmdline byte-for-byte identical. */
 	}
 	if (strcmp(kind, "cmdline") == 0 && process->disappear_on_cmdline) {
 		process->stat_error = ENOENT;
@@ -537,6 +547,25 @@ test_exec_between_final_stat_and_cmdline_recheck_is_unknown(void)
 	assert(run_scan(&context, &snapshot) == PROCESS_PRESENCE_UNKNOWN);
 	assert(snapshot.error == EAGAIN);
 	assert(context.processes[0].cmdline_reads == 3);
+	assert(snapshot.count == 0 && snapshot.items == NULL);
+}
+
+static void
+test_pid_reuse_during_final_cmdline_read_is_unknown(void)
+{
+	const char *entries[] = { "123" };
+	struct fake_context context;
+	struct process_snapshot snapshot;
+
+	fake_init(&context, entries, 1);
+	fake_add(&context, 123, "dnsmasq", "/usr/sbin/dnsmasq");
+	/* Reuse the PID on the third cmdline read but preserve the comm and argv.
+	 * The final stat generation check is the only way to reject this case. */
+	context.processes[0].reuse_on_third_cmdline = 1;
+	assert(run_scan(&context, &snapshot) == PROCESS_PRESENCE_UNKNOWN);
+	assert(snapshot.error == EAGAIN);
+	assert(context.processes[0].cmdline_reads == 3);
+	assert(context.processes[0].stat_reads == 3);
 	assert(snapshot.count == 0 && snapshot.items == NULL);
 }
 
@@ -1048,6 +1077,7 @@ main(void)
 	test_exec_between_cmdline_reads_is_unknown();
 	test_final_stat_error_releases_cmdline_snapshot();
 	test_exec_between_final_stat_and_cmdline_recheck_is_unknown();
+	test_pid_reuse_during_final_cmdline_read_is_unknown();
 	test_cmdline_missing_fallback_preserves_stat_read_error();
 	test_permission_and_io_failures_are_unknown();
 	test_identity_validation_preserves_procfs_errno();
