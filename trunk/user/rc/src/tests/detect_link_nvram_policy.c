@@ -115,6 +115,30 @@ test_post_wan_hook_retries_failed_snapshot(void)
 }
 
 static void
+test_post_wan_hook_retries_dispatch_failure(void)
+{
+	int pending = 1;
+
+	assert(detect_link_post_wan_script_dispatch_status(
+		-1, EMFILE, &pending) == EMFILE);
+	assert(pending == 1);
+	assert(detect_link_post_wan_script_dispatch_status(
+		-1, 0, &pending) == EIO);
+	assert(pending == 1);
+
+	/* Once system() starts the shell, do not replay hook side effects. */
+	assert(detect_link_post_wan_script_dispatch_status(
+		0, 0, &pending) == 0);
+	assert(pending == 0);
+	pending = 1;
+	assert(detect_link_post_wan_script_dispatch_status(
+		256, 0, &pending) == 0);
+	assert(pending == 0);
+	assert(detect_link_post_wan_script_dispatch_status(
+		-1, EIO, NULL) == EINVAL);
+}
+
+static void
 test_post_wan_interface_snapshot_fails_closed(void)
 {
 	char ifname[16];
@@ -163,6 +187,7 @@ main(void)
 	test_wan_link_sample_stays_unknown_until_success();
 	test_ap_mode_cache_changes_only_after_successful_read();
 	test_post_wan_hook_retries_failed_snapshot();
+	test_post_wan_hook_retries_dispatch_failure();
 	test_post_wan_interface_snapshot_fails_closed();
 	test_invalid_policy_arguments_fail_closed();
 	puts("detect_link WAN NVRAM mirror retry policy: PASS");

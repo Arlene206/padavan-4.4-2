@@ -157,7 +157,7 @@ dl_dispatch_post_wan_script_if_pending(void)
 {
 	const char *script_postw = SCRIPT_POST_WAN;
 	char ifname_value[16], wan_ifname[16], wan_addr[16];
-	int script_exists = 0, status;
+	int script_exists = 0, status, dispatch_result, dispatch_errno;
 
 	if (!dl_post_wan_script_pending)
 		return;
@@ -205,19 +205,29 @@ dl_dispatch_post_wan_script_if_pending(void)
 		return;
 	}
 
-	if (dl_post_wan_dispatch_error != 0)
-		logmessage("detect_link",
-			   "post-WAN hook prerequisites recovered");
-	dl_post_wan_dispatch_error = 0;
 	if (!is_valid_ipv4(wan_addr))
 		snprintf(wan_addr, sizeof(wan_addr), "0.0.0.0");
 
 	/* wan_ifname and wan_addr are now shell-safe argument tokens. */
-	doSystem("%s %s %s %s", script_postw,
-		 dl_post_wan_pending_status ? "up" : "down",
-		 wan_ifname, wan_addr);
-	(void)detect_link_post_wan_script_completion_status(
-		0, &dl_post_wan_script_pending);
+	dispatch_result = doSystem("%s %s %s %s", script_postw,
+				   dl_post_wan_pending_status ? "up" : "down",
+				   wan_ifname, wan_addr);
+	/* A negative system() result is unconfirmed; any returned wait consumes it. */
+	dispatch_errno = dispatch_result < 0 ?
+		(errno > 0 ? errno : EIO) : 0;
+	status = detect_link_post_wan_script_dispatch_status(
+		dispatch_result, dispatch_errno, &dl_post_wan_script_pending);
+	if (status != 0) {
+		if (dl_post_wan_dispatch_error != status)
+			logmessage("detect_link",
+				   "cannot start post-WAN hook (status=%d)", status);
+		dl_post_wan_dispatch_error = status;
+		return;
+	}
+
+	if (dl_post_wan_dispatch_error != 0)
+		logmessage("detect_link", "post-WAN hook dispatch recovered");
+	dl_post_wan_dispatch_error = 0;
 }
 
 static void

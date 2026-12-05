@@ -67,4 +67,22 @@ detect_link_post_wan_script_completion_status(int snapshot_status, int *pending)
 	return 0;
 }
 
+/*
+ * Retain a queued hook when system() cannot confirm completion. A returned
+ * wait status means the shell ran, even when it exited nonzero; retrying
+ * could replay non-idempotent side effects.
+ */
+static inline int
+detect_link_post_wan_script_dispatch_status(int dispatch_result,
+					    int dispatch_errno,
+					    int *pending)
+{
+	if (!pending)
+		return EINVAL;
+	if (dispatch_result < 0)
+		return dispatch_errno > 0 ? dispatch_errno : EIO;
+	*pending = 0;
+	return 0;
+}
+
 #endif

@@ -252,3 +252,9 @@
 
 - [part-057.md](2026/12/part-057.md) — 100 complete records preserved verbatim in chronological order, from **2026-12-04 — Repair FTP startup source-contract assertions** through **2026-12-04 — Make AP migration no-command fixture POSIX-shell portable**; 127759 UTF-8 bytes; Git blob `422df2a5c8d1e6df61537cb99a5e92228b311306`. Original pre-rotation root `dev_log.md` blob: `59bb3550751b22147f22e1de527a9f671fe033df`.
 - The pre-rotation root contained 120 complete records after the checker-contract milestone. The oldest 100 are preserved in part-057; the newest 20 remain in root `dev_log.md`. The archived record text was reordered only to chronological order; record contents were not edited.
+
+## 2026-12-05 follow-up rolling-window rotation
+
+- [part-058.md](2026/12/part-058.md) — 100 complete records preserved in chronological order, from **2026-12-04 — AP migration ash compatibility validated** through **2026-12-05 — Normalize firewall checked-ifname source guard**; 120377 UTF-8 bytes; Git blob `4a611babbd5f6a49a2a40a79d25d9396eca3fbbf`. Original pre-rotation root `dev_log.md` blob: `995898e9dc29ac2120cf10c050fdcb903b1e6638`.
+- The pre-rotation root contained 120 complete records after this WAN hook dispatch milestone. The oldest 100 are preserved in part-058; the newest 20 remain in root `dev_log.md`.
+
