@@ -1,38 +1,38 @@
 # Cross-session execution mandate
 
-Continue autonomous main-only engineering with caller-backed fixes, focused regressions, complete-tree atomic commits and expected-SHA non-force updates. Preserve the frozen backup permanently. Do not repeat completed subsystem audits.
+Continue autonomous main-only engineering with caller-backed source fixes, focused regressions, complete-tree atomic commits and expected-SHA non-force updates. Preserve the frozen backup permanently. Do not repeat completed subsystem audits.
 
 ## Current repository state
 
-- Current parent main: 4eb629666befd199b5f8e807acf3de5b401bb21c. WireGuard lifecycle serialization and restart gating are implemented; the follow-up test run revealed a test sequencing issue, not a production lock defect.
-- WireGuard lifecycle #47487315167 on 4eb629: shell syntax passed, test step 4 failed while creating the symlink fixture. Earlier NVRAM-failure start cases intentionally created the persistent lock inode; the fixture forgot to remove that regular lock file before linking the same path to a sentinel. The next test correction removes the lock inode immediately before symlink setup.
-- WireGuard private config staging #47487315187 PASS on 4eb629; AI handoff #47487315159 PASS; MiniUPnP UDP #47487315151 PASS. Process lifecycle #47487315188 and inventory #47487315642 were still running at last poll.
-- XY-C1 #47487315175 is still IN_PROGRESS on exact production source 4eb629; setup/ccache active, Build/TRX/artifact pending. The earlier source f5829e was subsequently verified L3: #47486269839 Build, TRX and artifact all PASS.
-- Frozen backup/pre-plugin-overhaul-2026-11-14 remains read-only at 72f4f157a084f8184b9597ca5bf334b8080e5807. Physical-router L4 remains NOT VERIFIED.
+- Current main parent: `5d70f03abefecef4c8137c4ee1f37bf9e3941a39`. The WireGuard launcher lock, atomic restart and checked RC restart gate are implemented; the latest full lifecycle run #47487427759 passed on this exact SHA.
+- Process lifecycle #47487427787 failed at step 83 on `5d70f03` after all prior product/runtime regressions passed. The failure is a stale assertion in `scripts/check_optional_app_start_status.py`: it still classified `start_adguardhome()` as a void wrapper and searched for `return;`, while production correctly returns `config_status`/0 as an int function. The correct classification is to keep only DDNS.to and Adbyby in the void-only branch. No product C defect was found.
+- Process inventory #47487315642 passed on product source `4eb629666befd199b5f8e807acf3de5b401bb21c`. WireGuard lifecycle #47487427759 passed on `5d70f03`.
+- XY-C1 firmware #47487315175 is still building the exact product tree `4eb629`; at the last poll Build XY-C1 was active, TRX verification and artifact upload pending. The source-equivalent predecessor `f5829e4` did pass complete Build/TRX/artifact run #47486269839, but that does not validate the newer WireGuard product change.
+- Frozen `backup/pre-plugin-overhaul-2026-11-14` remains read-only at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Physical-router L4 remains NOT VERIFIED.
 
 ## Active task
 
-1. Rerun WireGuard lifecycle after removing the existing lock inode from the symlink fixture; require the entire shell lifecycle suite, private-key staging and boot contract to pass on one exact SHA.
-2. Inspect Process lifecycle #47487315188 and inventory #47487315642 on 4eb629; fix any genuine failure without weakening coverage.
-3. Continue polling XY-C1 #47487315175 on 4eb629; only Build+TRX+artifact success on that exact source completes L3.
-4. Then pick a distinct caller-backed P1 network/service defect; do not repeat WireGuard, SQM, AliyunDrive, AdGuardHome or already-closed WAN/PPP tasks.
+1. Rerun Process lifecycle after this checker-only correction; confirm AdGuardHome's int-return contract and the remaining optional-app source contracts all pass.
+2. Check exact-head Actions for the checker-fix SHA and ensure WireGuard's passing lock/concurrency regression remains green.
+3. Poll XY-C1 #47487315175 through Build, TRX verification and artifact upload on the exact product source `4eb629`; only then claim firmware L3 for that product source.
+4. Continue with another distinct caller-backed P1 issue after these gates; do not repeat WireGuard, SQM, AliyunDrive, AdGuardHome or already-closed WAN/PPP work.
 
 ## Verification boundary
 
-- WireGuard lifecycle #47487315167: FAILED on test fixture symlink creation; shell syntax passed. Corrected run pending.
-- WireGuard private config staging #47487315187: PASS on 4eb629.
-- AI handoff #47487315159 and MiniUPnP UDP #47487315151: PASS on 4eb629.
-- Process lifecycle #47487315188 and Process inventory #47487315642: IN_PROGRESS on 4eb629 at last poll.
-- XY-C1 #47487315175: IN_PROGRESS on 4eb629; Build/TRX/artifact pending. Prior f5829e exact firmware run #47486269839 PASS (L3 for f5829e only).
+- WireGuard lifecycle #47487427759: PASS on `5d70f03abefecef4c8137c4ee1f37bf9e3941a39`, including shell syntax, lock safety, lock contention, atomic restart, failed-stop rollback and boot source contract.
+- Process lifecycle #47487427787: FAILED at step 83 on `5d70f03`; exact cause is stale AdGuardHome void-return classification in the checker, fixed in this commit; rerun pending.
+- Process inventory #47487315642: PASS on `4eb629666befd199b5f8e807acf3de5b401bb21c`.
+- WireGuard private config staging #47487315187, AI handoff #47487315159 and MiniUPnP UDP #47487315151: PASS on `4eb629`.
+- XY-C1 #47487315175: IN_PROGRESS on `4eb629` at last poll; Build active; TRX/artifact pending. Prior #47486269839 passed Build/TRX/artifact on earlier source `f5829e4` only.
 - Router / physical-device L4: NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 
-Before ending, compare live main, exact-head Actions, source/test baseline, validation gaps and the first task for the next session. Do not make status-only commits when no material handoff change exists.
+Before ending, compare live main, exact-head Actions, source/test baseline, validation gaps and the precise first task for the next session. Do not make status-only commits if the handoff remains accurate.
 
 ## Exact first action for the next GPT
 
-Fetch live main and exact-head Actions. Verify the WireGuard symlink-lock fixture correction, poll Process and XY-C1 for the current SHA, and preserve the frozen backup; keep physical L4 NOT VERIFIED.
+Fetch live main and exact-head Actions. Verify the Process checker correction and rerun, poll XY-C1 #47487315175 through TRX/artifact for product source `4eb629`, and preserve the frozen backup; keep physical L4 NOT VERIFIED.
 
 ## Historical note
 

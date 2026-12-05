@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Correct second stale AdGuardHome return-contract assertion
+
+- Process lifecycle #47487427787 on `5d70f03abefecef4c8137c4ee1f37bf9e3941a39` passed its preceding product and host regressions, then failed at step 83 in `check_optional_app_start_status.py`. Its optional-start checker still grouped AdGuardHome with the two legacy void wrappers and required `return;`.
+- Production `start_adguardhome()` is an int-returning status wrapper: checked NVRAM errors propagate as `config_status`, disabled returns 0, and enabled returns the launcher status. Restrict the void-only contract branch to DDNS.to and Adbyby. No product C changes; exact Process rerun pending.
+- WireGuard lifecycle #47487427759 passed on the same pre-fix SHA `5d70f03`; Process inventory #47487315642 passed on product source `4eb629`. XY-C1 #47487315175 remained in Build at last poll on `4eb629`, with TRX/artifact pending. Physical-router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-05 UTC — Fix persistent lock inode left by WireGuard setup-failure fixtures
 
 - Exact WireGuard lifecycle #47487315167 on 4eb629 passed shell syntax but failed the host test while creating its symlink lock fixture: the test's earlier checked-NVRAM failure cases had legitimately created the persistent lock file, so `ln -s` encountered an existing regular inode.
