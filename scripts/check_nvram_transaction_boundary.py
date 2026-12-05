@@ -166,6 +166,7 @@ def run() -> int:
 
     for required_path in (
         adapter_path, lock_path, open_policy_path, open_policy_test_path, lock_test_path,
+        checked_get_output_policy_path, checked_get_output_test_path,
         driver_path, driver_makefile,
         drivers_makefile, bcm_header, snapshot_policy_path, snapshot_test_path,
         kernel_common_path, compaction_policy_path, compaction_test_path,
@@ -374,6 +375,8 @@ def run() -> int:
 
     # A successful SET/COMMIT/CLEAR must not hide an fd close failure;
     # when ioctl and close both fail, retain the primary ioctl errno.
+    checked_get_output_policy_path = ROOT / "trunk/user/shared/src/nvram_checked_get_output_policy.h"
+    checked_get_output_test_path = ROOT / "trunk/user/shared/src/tests/nvram_checked_get_output_policy.c"
     close_policy_path = ROOT / "trunk/user/shared/src/nvram_ioctl_close_policy.h"
     close_policy_test_path = ROOT / "trunk/user/shared/src/tests/nvram_ioctl_close_policy.c"
     close_policy = close_policy_path.read_text(encoding="utf-8", errors="replace")
@@ -404,6 +407,34 @@ def run() -> int:
                 failures.append(f"{function} does not propagate close failure and ioctl errno")
     except ValueError as error:
         failures.append("NVRAM ioctl/close source contract: " + str(error))
+
+    # A late lock-release failure invalidates an otherwise successful GET.
+    # Do not leak the cache pointer to callers when the public API returns -1.
+    checked_get_policy = checked_get_output_policy_path.read_text(encoding="utf-8", errors="replace")
+    checked_get_test = checked_get_output_test_path.read_text(encoding="utf-8", errors="replace")
+    try:
+        checked_get_body = extract_function(adapter, "nvram_get_checked")
+        lock_finish = checked_get_body.index("nvram_api_lock_finish(lock_fd, ret)")
+        output_finalize = checked_get_body.index(
+            "nvram_checked_get_output_status(ret, value)", lock_finish
+        )
+        if output_finalize <= lock_finish:
+            failures.append("NVRAM checked-get must clear its output after final lock-release status")
+    except ValueError as error:
+        failures.append("NVRAM checked-get output source contract: " + str(error))
+    if "if (status < 0 && value)" not in checked_get_policy or "*value = 0;" not in checked_get_policy:
+        failures.append("NVRAM checked-get failure policy must clear stale output pointers")
+    for marker in (
+        "test_success_preserves_present_value",
+        "test_missing_key_remains_null",
+        "test_failure_discards_stale_value_pointer",
+        "NVRAM checked-get failure output-pointer cleanup: PASS",
+    ):
+        if marker not in checked_get_test:
+            failures.append("NVRAM checked-get output regression is missing " + marker)
+    if ("Compile and run checked-get output pointer cleanup regression" not in cli_workflow or
+        "trunk/user/shared/src/tests/nvram_checked_get_output_policy.c" not in cli_workflow):
+        failures.append("NVRAM workflow must compile and execute checked-get output cleanup regression")
 
     # Verify public shared-library operations hold the flock around each ioctl.
     wrapper_contracts = (

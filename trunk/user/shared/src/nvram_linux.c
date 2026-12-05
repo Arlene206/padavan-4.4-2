@@ -29,6 +29,7 @@
 #include <bcmnvram.h>
 
 #include "nvram_linux.h"
+#include "nvram_checked_get_output_policy.h"
 #include "nvram_transaction_lock.h"
 #include "nvram_ioctl_close_policy.h"
 #include "nvram_value_cache_policy.h"
@@ -185,7 +186,8 @@ nvram_get_checked(const char *name, char **value)
 		return -1;
 	ret = nvram_get_checked_unlocked(name, value,
 					 nvram_api_cache, &nvram_api_cache_index);
-	return nvram_api_lock_finish(lock_fd, ret);
+	ret = nvram_api_lock_finish(lock_fd, ret);
+	return nvram_checked_get_output_status(ret, value);
 }
 
 static char *
