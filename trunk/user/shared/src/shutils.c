@@ -45,6 +45,7 @@
 #include "nvram_linux.h"
 #include "shutils.h"
 #include "process_io_retry_policy.h"
+#include "ether_addr_parse_policy.h"
 #include "shutils_pidfile_policy.h"
 #include "shutils_sync_wait_policy.h"
 #include "shutils_waitfor_fd_policy.h"
@@ -791,16 +792,7 @@ safe_fwrite(const void *ptr, size_t size, size_t nmemb, FILE *stream)
 int
 ether_atoe(const char *a, unsigned char *e)
 {
-	char *c = (char *) a;
-	int i = 0;
-
-	memset(e, 0, ETHER_ADDR_LEN);
-	for (;;) {
-		e[i++] = (unsigned char) strtoul(c, &c, 16);
-		if (!*c++ || i == ETHER_ADDR_LEN)
-			break;
-	}
-	return (i == ETHER_ADDR_LEN);
+	return ether_addr_parse_policy(a, e);
 }
 
 /*

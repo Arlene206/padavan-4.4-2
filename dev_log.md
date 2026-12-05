@@ -1,3 +1,8 @@
+## 2026-12-05 UTC — Reject malformed Ethernet address text
+
+- `ether_atoe()` used `strtoul()` without checking that each octet consumed hexadecimal digits or that separators were colons. It advanced one byte after every parse regardless of the character, so inputs such as malformed hex pairs or arbitrary separators could still be reported as six-byte MAC addresses and passed to `SIOCSIFHWADDR`.
+- Replaced it with a strict, transactional parser for exactly six two-digit hexadecimal octets separated by five colons. It accepts upper/lowercase hex, rejects short/long/whitespace/junk/non-hex inputs, and leaves the caller's output unchanged on failure. Added GNU89/Werror ASan/UBSan unit coverage plus a source contract proving `set_interface_hwaddr()` checks parse failure before issuing the ioctl.
+- The new focused parser workflow validates the host-side policy; XY-C1 firmware build is also required for the shared-library integration. No hardware MAC change is claimed.
 ## 2026-12-05 UTC — Fix Python regex escaping in Redsocks contract
 
 - The second exact Redsocks run on `e1fbe39688dfb1913bd73a0c08a2cc531a0088e9` still failed only in the static checker. The multiline-local assertion had been emitted with doubled backslashes inside a Python raw regex, so it searched for literal `\s`/`\b` text rather than whitespace/word boundaries. The shell syntax and full regression (including deleted executable behavior) passed again.
