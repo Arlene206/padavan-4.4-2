@@ -249,7 +249,8 @@ def main() -> None:
     assert "andValue &= EE_Value[i];" in txbf_phase_response
     assert "if (andValue == 0xFFFF)" in txbf_phase_response
     assert "EfuseStat = FALSE;" in txbf_phase_response
-    assert re.search(r"#if\\s+defined\\s*\\(BOARD_RM2100\\)\\s*\\|\\|\\s*defined\\s*\\(BOARD_R2100\\).*?#define\\s+OFFSET_TXBF_PARA\\s+0x81A0.*?#else.*?#define\\s+OFFSET_TXBF_PARA\\s+0x01A0", ralink_priv, re.DOTALL)
+    ralink_priv_compact = " ".join(ralink_priv.split())
+    assert "#if defined (BOARD_RM2100) || defined (BOARD_R2100) #define OFFSET_TXBF_PARA 0x81A0 #else #define OFFSET_TXBF_PARA 0x01A0 #endif" in ralink_priv_compact
     assert "eeprom_factory_txbf_should_enable" in policy
     assert txbf.count("flash_mtd_read(") == 1
     assert "0x81A0" not in txbf
