@@ -844,7 +844,8 @@ aliddns_hmac_sha1() {
 }
 
 send_request() {
-	args="AccessKeyId=$aliddns_ak&Action=$1&Format=json&$2&Version=2015-01-09"
+	access_key_id_encoded=$(enc "$aliddns_ak") || return $?
+	args="AccessKeyId=$access_key_id_encoded&Action=$1&Format=json&$2&Version=2015-01-09"
 	signing_input="GET&%2F&$(enc "$args")"
 	hash=$(printf '%s\000%s' "$aliddns_sk&" "$signing_input" | aliddns_hmac_sha1) || {
 		logger -t "【AliDDNS动态域名】" "HMAC-SHA1 签名失败"
@@ -1115,31 +1116,27 @@ query_recordInfo() {
 }
 
 query_recordid() {
-	send_request "DescribeSubDomainRecords" "SignatureMethod=HMAC-SHA1&SignatureNonce=$timestamp&SignatureVersion=1.0&SubDomain=$name1.$domain&Timestamp=$timestamp&Type=$domain_type"
+	subdomain_encoded=$(enc "$name.$domain") || return $?
+	send_request "DescribeSubDomainRecords" "SignatureMethod=HMAC-SHA1&SignatureNonce=$timestamp&SignatureVersion=1.0&SubDomain=$subdomain_encoded&Timestamp=$timestamp&Type=$domain_type"
 }
 
 update_record() {
-	hostIP_tmp=$(enc "$hostIP")
-	send_request "UpdateDomainRecord" "RR=$name1&RecordId=$1&SignatureMethod=HMAC-SHA1&SignatureNonce=$timestamp&SignatureVersion=1.0&TTL=$aliddns_ttl&Timestamp=$timestamp&Type=$domain_type&Value=$hostIP_tmp"
+	rr_encoded=$(enc "$name") || return $?
+	ttl_encoded=$(enc "$aliddns_ttl") || return $?
+	hostIP_tmp=$(enc "$hostIP") || return $?
+	send_request "UpdateDomainRecord" "RR=$rr_encoded&RecordId=$1&SignatureMethod=HMAC-SHA1&SignatureNonce=$timestamp&SignatureVersion=1.0&TTL=$ttl_encoded&Timestamp=$timestamp&Type=$domain_type&Value=$hostIP_tmp"
 }
 
 add_record() {
-	hostIP_tmp=$(enc "$hostIP")
-	send_request "AddDomainRecord&DomainName=$domain" "RR=$name1&SignatureMethod=HMAC-SHA1&SignatureNonce=$timestamp&SignatureVersion=1.0&TTL=$aliddns_ttl&Timestamp=$timestamp&Type=$domain_type&Value=$hostIP_tmp"
+	domain_encoded=$(enc "$domain") || return $?
+	rr_encoded=$(enc "$name") || return $?
+	ttl_encoded=$(enc "$aliddns_ttl") || return $?
+	hostIP_tmp=$(enc "$hostIP") || return $?
+	send_request "AddDomainRecord&DomainName=$domain_encoded" "RR=$rr_encoded&SignatureMethod=HMAC-SHA1&SignatureNonce=$timestamp&SignatureVersion=1.0&TTL=$ttl_encoded&Timestamp=$timestamp&Type=$domain_type&Value=$hostIP_tmp"
 }
 
 arDdnsInfo() {
-case "$name" in
-	  \*)
-		name1=%2A
-		;;
-	  \@)
-		name1=%40
-		;;
-	  *)
-		name1=$name
-		;;
-esac
+# Request builders encode the raw record name and domain per query parameter.
 
 	if [ "$IPv6" = "1" ]; then
 		domain_type="AAAA"
@@ -1282,17 +1279,7 @@ arNslookup6() {
 # 更新记录信息
 # 参数: 主域名 子域名
 arDdnsUpdate() {
-case "$name" in
-	  \*)
-		name1=%2A
-		;;
-	  \@)
-		name1=%40
-		;;
-	  *)
-		name1=$name
-		;;
-esac
+# Request builders encode the raw record name and domain per query parameter.
 	if [ "$IPv6" = "1" ]; then
 		domain_type="AAAA"
 		aliddns_ipv6_valid "$hostIP" || {

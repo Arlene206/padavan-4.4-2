@@ -217,6 +217,59 @@ case "$url" in
 	*) fail "signed URL was not passed to curl through the fixed HTTPS config endpoint" ;;
 esac
 
+# Dynamic API fields are encoded as individual query values before signing.
+# Separators, quotes and backslashes in NVRAM settings must not become query
+# delimiters or curl config directives.
+reset_scenario transport-success
+aliddns_ak='test-access&key'
+name='rec&RR=TXT "back\slash'
+domain='example.com&DomainName=other'
+query_recordid >/dev/null || fail "query failed with reserved characters in API fields"
+grep -Fq 'AccessKeyId=test-access%26key' "$CURL_CONFIG_LOG" ||
+	fail "AccessKeyId was not URL-encoded"
+grep -Fq 'SubDomain=rec%26RR%3DTXT%20%22back%5Cslash.example.com%26DomainName%3Dother' "$CURL_CONFIG_LOG" ||
+	fail "query subdomain was not URL-encoded as one value"
+
+reset_scenario transport-success
+name='*'
+domain='example.com'
+query_recordid >/dev/null || fail "wildcard query failed"
+grep -Fq 'SubDomain=%2A.example.com' "$CURL_CONFIG_LOG" ||
+	fail "wildcard record name was not encoded as %2A"
+
+reset_scenario add-success
+aliddns_ak='test-access&key'
+name='rec&RR=TXT "back\slash'
+domain='example.com&DomainName=other'
+aliddns_ttl='600&Type=TXT'
+arDdnsUpdate || fail "new record update failed with reserved characters in API fields"
+[ "$(cat "$CURL_COUNT_FILE")" -eq 4 ] || fail "reserved-character add flow used an unexpected number of requests"
+grep -Fq 'AccessKeyId=test-access%26key' "$CURL_CONFIG_LOG" ||
+	fail "add request AccessKeyId was not encoded"
+grep -Fq 'DomainName=example.com%26DomainName%3Dother' "$CURL_CONFIG_LOG" ||
+	fail "add request domain was not encoded"
+grep -Fq 'RR=rec%26RR%3DTXT%20%22back%5Cslash' "$CURL_CONFIG_LOG" ||
+	fail "add request record name was not encoded"
+grep -Fq 'TTL=600%26Type%3DTXT' "$CURL_CONFIG_LOG" ||
+	fail "add request TTL was not encoded"
+
+reset_scenario update-success
+aliddns_ak='test-access&key'
+name='rec&RR=TXT "back\slash'
+domain='example.com&DomainName=other'
+aliddns_ttl='600&Type=TXT'
+arDdnsUpdate || fail "existing record update failed with reserved characters in API fields"
+grep -Fq 'RR=rec%26RR%3DTXT%20%22back%5Cslash' "$CURL_CONFIG_LOG" ||
+	fail "update request record name was not encoded"
+grep -Fq 'TTL=600%26Type%3DTXT' "$CURL_CONFIG_LOG" ||
+	fail "update request TTL was not encoded"
+
+# Restore ordinary fixture values for subsequent API response tests.
+aliddns_ak='test-access-key'
+name='www'
+domain='example.com'
+aliddns_ttl='600'
+
 # Config delimiters must not let a NVRAM/API value inject another curl directive.
 count_before="$(cat "$CURL_COUNT_FILE")"
 if send_request "DescribeSubDomainRecords" "SubDomain=bad

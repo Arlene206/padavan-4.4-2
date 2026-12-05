@@ -84,6 +84,9 @@ def function_body(text: str, signature: str) -> str:
 urlencode = function_body(source, "urlencode() {")
 enc = function_body(source, "enc() {")
 send_request = function_body(source, "send_request() {")
+query_recordid = function_body(source, "query_recordid() {")
+update_record = function_body(source, "update_record() {")
+add_record = function_body(source, "add_record() {")
 response_ok = function_body(source, "aliddns_response_ok() {")
 nvram_writer = function_body(source, "aliddns_nvram_write_checked() {")
 update_failed = function_body(source, "aliddns_update_failed() {")
@@ -185,9 +188,25 @@ require('if [ -z "${BASH_VERSION:-}" ]; then' not in test and
         "test_encode" not in test and
         "expected_signature_url=$(enc \"$expected_signature\")" in test and
         "a%20b%2Fc%2Bd%3De%26f%25g~%20quote%5Cslash%22" in test and
-        "%E6%B5%8B%E8%AF%95" in test and "line%0Abreak" in test,
+        "%E6%B5%8B%E8%AF%95" in test and "line%0Abreak" in test and
+        "AccessKeyId=test-access%26key" in test and
+        "SubDomain=rec%26RR%3DTXT%20%22back%5Cslash.example.com%26DomainName%3Dother" in test and
+        "DomainName=example.com%26DomainName%3Dother" in test and
+        "TTL=600%26Type%3DTXT" in test,
         "AliDDNS fixture must run under POSIX /bin/sh and test RFC3986 byte encoding")
-require('args="AccessKeyId=$aliddns_ak&Action=$1&Format=json&$2&Version=2015-01-09"' in send_request and
+require('access_key_id_encoded=$(enc "$aliddns_ak")' in send_request and
+        'args="AccessKeyId=$access_key_id_encoded&Action=$1&Format=json&$2&Version=2015-01-09"' in send_request and
+        'subdomain_encoded=$(enc "$name.$domain")' in query_recordid and
+        'SubDomain=$subdomain_encoded' in query_recordid and
+        'rr_encoded=$(enc "$name")' in update_record and
+        'ttl_encoded=$(enc "$aliddns_ttl")' in update_record and
+        'RR=$rr_encoded' in update_record and 'TTL=$ttl_encoded' in update_record and
+        'domain_encoded=$(enc "$domain")' in add_record and
+        'DomainName=$domain_encoded' in add_record and
+        'rr_encoded=$(enc "$name")' in add_record and
+        'ttl_encoded=$(enc "$aliddns_ttl")' in add_record and
+        'RR=$rr_encoded' in add_record and 'TTL=$ttl_encoded' in add_record and
+        '$name1' not in query_recordid + update_record + add_record and
         'signing_input="GET&%2F&$(enc "$args")"' in send_request and
         'hash=$(printf \'%s\\000%s\' "$aliddns_sk&" "$signing_input" | aliddns_hmac_sha1)' in send_request and
         "openssl dgst" not in send_request and "-hmac" not in send_request,
