@@ -71,7 +71,7 @@ aria_process_exe_identity_matches()
 {
 	aria_exe_identity_pid="$1"
 	aria_exe_identity_inode="$2"
-	aria_exe_identity_root="\${ARIA_PROC_ROOT:-/proc}"
+	aria_exe_identity_root="${ARIA_PROC_ROOT:-/proc}"
 	[ -n "$aria_expected_exe" ] && [ -n "$aria_expected_exe_path" ] || return 2
 	[ "$aria_exe_identity_inode" = "$aria_expected_exe" ] && return 0
 	aria_exe_identity_path=$(readlink "$aria_exe_identity_root/$aria_exe_identity_pid/exe" 2>/dev/null) || {
