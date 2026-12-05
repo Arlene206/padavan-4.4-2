@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Update durability checker for secure-clear return wrapper
+
+- Parent main SHA: `a68865e76f247ac65b8f1b8c1cbd307fa83bff4b`; production source SHA remains `a68865e76f247ac65b8f1b8c1cbd307fa83bff4b`.
+- Ralink regression #47461038647 failed only in its final source-contract step: checker expected literal `return 0;` after SKU transaction commit, while the security fix routes every generator return through `ralink_config_sensitive_clear_return()`. Both GNU89 ASan/UBSan unit binaries compiled and ran successfully. AI handoff docs #47461038554 PASS.
+- Changed the commit-failure region boundary to the top-level secure-clear success return and assert the failure branch calls the secure-clear wrapper with original `-1`. No firmware source changed in this follow-up.
+- XY-C1 #47461038648 remains IN_PROGRESS on exact source SHA `a68865e76f247ac65b8f1b8c1cbd307fa83bff4b`; Build/TRX/artifact are not yet completed. Prior source `98f5661b388ac21868d6a7fd497fb0f93dcf9ffe` has proven L3 PASS and uploaded artifact #15906203793.
+- Hardware/router L4 remains NOT VERIFIED.
+
 ## 2026-12-05 UTC — Securely erase Ralink auth snapshot on every generator exit
 
 - Parent main SHA: `4eeddcc6248d1ba304860998eb48cff75bca5f33`.
