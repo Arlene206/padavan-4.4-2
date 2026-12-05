@@ -722,6 +722,7 @@ typedef struct {
 	int ht_opmode;
 	int ht_mpdu_density;
 	int ht_auto_ba;
+	int ht_ba_win_size;
 	int ht_amsdu;
 	int ht_80211kv;
 	int ht_80211r;
@@ -1322,6 +1323,13 @@ ralink_config_auth_snapshot_status(int is_aband,
 	if (status == 0)
 		status = ralink_config_nonzero_flag_resolve(
 			snapshot->ht_auto_ba, &snapshot->ht_auto_ba);
+	if (status == 0)
+		status = ralink_config_snapshot_int_default(
+			&transaction, is_aband ? "wl_HT_BAWinSize" : "rt_HT_BAWinSize",
+			0, &snapshot->ht_ba_win_size);
+	if (status == 0)
+		status = ralink_config_ht_ba_win_size_resolve(
+			snapshot->ht_ba_win_size, &snapshot->ht_ba_win_size);
 	if (status == 0)
 		status = ralink_config_snapshot_int_default(
 			&transaction, is_aband ? "wl_HT_AMSDU" : "rt_HT_AMSDU",
@@ -2294,10 +2302,8 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 	i_val = auth_snapshot.ht_amsdu;
 	fprintf(fp, "HT_AMSDU=%d;%d\n", i_val, i_val);
 
-	//HT_BAWinSize
-	i_val = nvram_wlan_get_int(is_aband, "HT_BAWinSize");
-	if (i_val < 1 || i_val > 256) i_val = 256;
-	fprintf(fp, "HT_BAWinSize=%d\n", i_val);
+	//HT_BAWinSize (checked snapshot; range [1,256], fallback 256)
+	fprintf(fp, "HT_BAWinSize=%d\n", auth_snapshot.ht_ba_win_size);
 
 	//802.11KVR
 	i_val = auth_snapshot.ht_80211kv;

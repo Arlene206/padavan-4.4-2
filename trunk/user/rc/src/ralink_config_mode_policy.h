@@ -368,6 +368,16 @@ ralink_config_frag_threshold_resolve(int configured_threshold, int *threshold)
  * legacy fallback of 5. Zero is valid and remains the missing-key default.
  */
 static inline int
+ralink_config_ht_ba_win_size_resolve(int configured_window, int *window_size)
+{
+    if (!window_size)
+        return EINVAL;
+    *window_size = (configured_window < 1 || configured_window > 256) ?
+                   256 : configured_window;
+    return 0;
+}
+
+static inline int
 ralink_config_ht_mpdu_density_resolve(int configured_density, int *density)
 {
     if (!density)

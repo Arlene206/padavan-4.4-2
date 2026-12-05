@@ -125,6 +125,8 @@ def main() -> None:
     assert generator_compact.count("auth_snapshot.ht_auto_ba") == 2
     assert 'nvram_wlan_get_int(is_aband,"HT_AutoBA")' not in generator_compact
     assert 'nvram_wlan_get_int(is_aband,"HT_MpduDensity")' not in generator_compact
+    assert "auth_snapshot.ht_ba_win_size" in generator_compact
+    assert 'nvram_wlan_get_int(is_aband,"HT_BAWinSize")' not in generator_compact
     assert 'nvram_wlan_get_int(is_aband,"HT_RDG")' not in generator_compact
 
     two_ghz_region = generator.index("//CountryRegion")
@@ -241,6 +243,12 @@ def main() -> None:
     assert auto_ba_resolve in auth_snapshot_compact
     assert "ralink_config_ht_mpdu_density_resolve" in policy
     assert "test_ht_mpdu_density_resolve_preserves_legacy_range" in test
+    ba_window_read = 'ralink_config_snapshot_int_default(&transaction,is_aband?"wl_HT_BAWinSize":"rt_HT_BAWinSize",0,&snapshot->ht_ba_win_size)'
+    ba_window_resolve = "ralink_config_ht_ba_win_size_resolve(snapshot->ht_ba_win_size,&snapshot->ht_ba_win_size)"
+    assert ba_window_read in auth_snapshot_compact
+    assert ba_window_resolve in auth_snapshot_compact
+    assert "ralink_config_ht_ba_win_size_resolve" in policy
+    assert "test_ht_ba_win_size_resolve_preserves_legacy_range" in test
     assert "ralink_config_apsd_capable_resolve" in policy
     assert "test_apsd_capable_resolve_preserves_wme_gate" in test
     pmf_required_read = 'ralink_config_snapshot_int_default(&transaction,is_aband?"wl_pmf":"rt_pmf",0,&snapshot->pmf_required)'

@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Snapshot Ralink HT_BAWinSize transactionally
+
+- The generator previously read `HT_BAWinSize` with a lossy getter and substituted 256 when the integer was below 1 or above 256. Empty/missing legacy integer conversion yields 0, so the checked snapshot uses missing default 0 and the policy resolver then maps it to 256; valid values 1 through 256 are unchanged.
+- Added selected-band `wl_HT_BAWinSize/rt_HT_BAWinSize` to the checked NVRAM transaction. Malformed values, backend errors and transaction-close errors now prevent driver config publication; numeric out-of-range fallback remains 256.
+- Added GNU89 unit coverage for inclusive endpoints, an interior value, 0/missing, values below/above the range, INT_MIN/MAX and a NULL output pointer. Source-contract assertions require the exact transaction read/resolver/snapshot output and forbid the direct getter.
+- Updated the handoff checkpoint with parent `f67478e...` and its exact-head in-progress CI state. The cross-session mandate and historical notes are preserved.
+- Source, policy, tests, checker, handoff and dev log are committed atomically. Physical MIPS/router validation remains NOT VERIFIED.
+
 ## 2026-12-05 UTC — Snapshot Ralink HT_AutoBA once per selected band
 
 - The generator previously read `HT_AutoBA` via a lossy integer getter, converted every non-zero value to 1, and wrote the same value to both sides of `HT_AutoBA=%d;%d`.
