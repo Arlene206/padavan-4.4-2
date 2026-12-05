@@ -1066,6 +1066,20 @@ wan6_sit_add_lan_addr6(void *context, const char *address)
 }
 
 static int
+wan6_sit_publish_lan_addr6(void *context, const char *address)
+{
+	int status;
+
+	(void)context;
+	if (!address) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+	status = store_lan_addr6((char *)address);
+	return status < 0 ? (errno ? errno : EIO) : 0;
+}
+
+static int
 wan6_read_nvram_int_status(const char *param_name, int *value)
 {
 	char *stored_value = NULL;
@@ -1117,6 +1131,7 @@ int start_sit_tunnel(int ipv6_type, char *wan_ifname, char *wan_addr4,
 	int sit_ttl, sit_mtu, size4, size6, status, cleanup_status, sit_if_exists;
 	int tunnel_created, wan_route_added, route_recorded, record_status, written;
 	int lan_address_touched, lan_rollback_status;
+	int identity_publish_attempted;
 	char *sit_remote, *sit_relay, *sit_ep, *wan_gate6;
 	char wan_addr4_text[INET_ADDRSTRLEN];
 	char sit_remote_value[INET_ADDRSTRLEN];
@@ -1142,6 +1157,7 @@ int start_sit_tunnel(int ipv6_type, char *wan_ifname, char *wan_addr4,
 	route_recorded = 0;
 	lan_address_touched = 0;
 	lan_rollback_status = 0;
+	identity_publish_attempted = 0;
 	previous_lan_addr6[0] = '\0';
 	sit_ep = NULL;
 	sit_relay = "";
@@ -1421,6 +1437,18 @@ int start_sit_tunnel(int ipv6_type, char *wan_ifname, char *wan_addr4,
 		}
 	}
 
+	/*
+	 * Commit the runtime interface identity only after tunnel, endpoint route
+	 * and derived LAN state are all ready. A commit error must flow through
+	 * this function's full rollback while the previous LAN snapshot is local.
+	 */
+	identity_publish_attempted = 1;
+	status = set_wan_unit_value_status(unit, "ifname6", IFNAME_SIT);
+	if (status != 0) {
+		failure = "publish SIT interface identity";
+		goto failed;
+	}
+
 	set_vpn_balancing(IFNAME_SIT, 0);
 	return 0;
 
@@ -1429,7 +1457,7 @@ failed:
 		cleanup_status = wan6_sit_restore_lan_addr6(
 			lan_address_touched, previous_lan_addr6,
 			wan6_sit_clear_lan_addr6, wan6_sit_add_lan_addr6,
-			NULL, &lan_rollback_status);
+			wan6_sit_publish_lan_addr6, NULL, &lan_rollback_status);
 		if (cleanup_status != 0)
 			logmessage("WAN IPv6",
 				   "failed to restore previous LAN IPv6 address after SIT startup failure (status=%d)",
@@ -1478,6 +1506,13 @@ failed:
 		if (cleanup_status != 0)
 			logmessage("WAN IPv6", "failed to remove incomplete SIT tunnel (status=%d)",
 				   cleanup_status);
+		else if (identity_publish_attempted) {
+			cleanup_status = set_wan_unit_value_status(unit, "ifname6", "");
+			if (cleanup_status != 0)
+				logmessage("WAN IPv6",
+					   "failed to clear SIT interface identity after rollback (status=%d)",
+					   cleanup_status);
+		}
 	}
 	logmessage("WAN IPv6", "SIT startup failed at %s (status=%d)",
 		   failure, status);
@@ -1508,13 +1543,6 @@ wan6_identity_set_value(void *context, int unit,
 {
 	(void)context;
 	return set_wan_unit_value_status(unit, param_name, value);
-}
-
-static int
-wan6_identity_stop_sit(void *context)
-{
-	(void)context;
-	return stop_sit_tunnel();
 }
 
 struct wan6_native_route_delete_context {
@@ -1733,19 +1761,7 @@ int wan6_up(char *wan_ifname, int unit)
 				   wan_ifname, status);
 			return status;
 		}
-		status = wan6_publish_sit_identity(
-			wan6_identity_set_value, wan6_identity_stop_sit, NULL,
-			unit, IFNAME_SIT, &operation_status);
-		if (status != 0) {
-			if (operation_status != 0)
-				logmessage("WAN IPv6",
-					   "SIT interface identity rollback was incomplete (status=%d)",
-					   operation_status);
-			logmessage("WAN IPv6",
-				   "SIT startup aborted because the active IPv6 interface identity could not be published (status=%d)",
-				   status);
-			return status;
-		}
+		/* start_sit_tunnel commits ifname6 only after the full transaction succeeds. */
 		return 0;
 	}
 

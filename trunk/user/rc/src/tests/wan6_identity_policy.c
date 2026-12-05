@@ -428,9 +428,12 @@ test_metadata_clear_rejects_invalid_arguments_before_side_effects(void)
 struct fake_sit_lan_addr6_backend {
 	int clear_status;
 	int add_status;
+	int publish_status;
 	int clear_calls;
 	int add_calls;
+	int publish_calls;
 	char restored_address[64];
+	char published_address[64];
 };
 
 static int
@@ -455,6 +458,18 @@ fake_sit_lan_addr6_add(void *opaque, const char *address)
 	return fake->add_status;
 }
 
+static int
+fake_sit_lan_addr6_publish(void *opaque, const char *address)
+{
+	struct fake_sit_lan_addr6_backend *fake =
+		(struct fake_sit_lan_addr6_backend *)opaque;
+
+	++fake->publish_calls;
+	snprintf(fake->published_address, sizeof(fake->published_address),
+		 "%s", address);
+	return fake->publish_status;
+}
+
 static void
 test_sit_lan_addr6_failure_restores_previous_address(void)
 {
@@ -464,10 +479,13 @@ test_sit_lan_addr6_failure_restores_previous_address(void)
 	memset(&fake, 0, sizeof(fake));
 	assert(wan6_sit_restore_lan_addr6(
 		1, "2001:db8:1::1/64", fake_sit_lan_addr6_clear,
-		fake_sit_lan_addr6_add, &fake, &rollback_status) == 0);
+		fake_sit_lan_addr6_add, fake_sit_lan_addr6_publish,
+		&fake, &rollback_status) == 0);
 	assert(rollback_status == 0);
 	assert(fake.clear_calls == 1 && fake.add_calls == 1);
+	assert(fake.publish_calls == 1);
 	assert(strcmp(fake.restored_address, "2001:db8:1::1/64") == 0);
+	assert(strcmp(fake.published_address, "2001:db8:1::1/64") == 0);
 }
 
 static void
@@ -479,9 +497,11 @@ test_sit_lan_addr6_empty_snapshot_only_clears_partial_address(void)
 	memset(&fake, 0, sizeof(fake));
 	assert(wan6_sit_restore_lan_addr6(
 		1, "", fake_sit_lan_addr6_clear,
-		fake_sit_lan_addr6_add, &fake, &rollback_status) == 0);
+		fake_sit_lan_addr6_add, fake_sit_lan_addr6_publish,
+		&fake, &rollback_status) == 0);
 	assert(rollback_status == 0);
 	assert(fake.clear_calls == 1 && fake.add_calls == 0);
+	assert(fake.publish_calls == 1 && fake.published_address[0] == '\0');
 }
 
 static void
@@ -495,10 +515,29 @@ test_sit_lan_addr6_restore_attempts_add_after_clear_failure(void)
 	fake.add_status = EIO;
 	assert(wan6_sit_restore_lan_addr6(
 		1, "2001:db8:1::1/64", fake_sit_lan_addr6_clear,
-		fake_sit_lan_addr6_add, &fake, &rollback_status) == EBUSY);
+		fake_sit_lan_addr6_add, fake_sit_lan_addr6_publish,
+		&fake, &rollback_status) == EBUSY);
 	assert(rollback_status == EBUSY);
 	assert(fake.clear_calls == 1 && fake.add_calls == 1);
+	assert(fake.publish_calls == 1);
 	assert(strcmp(fake.restored_address, "2001:db8:1::1/64") == 0);
+	assert(strcmp(fake.published_address, "2001:db8:1::1/64") == 0);
+}
+
+static void
+test_sit_lan_addr6_publish_failure_is_reported(void)
+{
+	struct fake_sit_lan_addr6_backend fake;
+	int rollback_status = 0;
+
+	memset(&fake, 0, sizeof(fake));
+	fake.publish_status = ENOSPC;
+	assert(wan6_sit_restore_lan_addr6(
+		1, "", fake_sit_lan_addr6_clear, fake_sit_lan_addr6_add,
+		fake_sit_lan_addr6_publish, &fake, &rollback_status) == ENOSPC);
+	assert(rollback_status == ENOSPC);
+	assert(fake.clear_calls == 1 && fake.add_calls == 0);
+	assert(fake.publish_calls == 1 && fake.published_address[0] == '\0');
 }
 
 static void
@@ -509,7 +548,7 @@ test_sit_lan_addr6_no_mutation_skips_compensation(void)
 
 	memset(&fake, 0, sizeof(fake));
 	assert(wan6_sit_restore_lan_addr6(
-		0, NULL, NULL, NULL, &fake, &rollback_status) == 0);
+		0, NULL, NULL, NULL, NULL, &fake, &rollback_status) == 0);
 	assert(rollback_status == 0);
 	assert(fake.clear_calls == 0 && fake.add_calls == 0);
 }
@@ -522,7 +561,7 @@ test_sit_lan_addr6_restore_rejects_missing_callbacks(void)
 	memset(&fake, 0, sizeof(fake));
 	assert(wan6_sit_restore_lan_addr6(
 		1, "2001:db8:1::1/64", NULL,
-		fake_sit_lan_addr6_add, &fake, NULL) == EINVAL);
+		fake_sit_lan_addr6_add, fake_sit_lan_addr6_publish, &fake, NULL) == EINVAL);
 	assert(fake.clear_calls == 0 && fake.add_calls == 0);
 }
 
@@ -898,6 +937,7 @@ main(void)
 	test_sit_lan_addr6_failure_restores_previous_address();
 	test_sit_lan_addr6_empty_snapshot_only_clears_partial_address();
 	test_sit_lan_addr6_restore_attempts_add_after_clear_failure();
+	test_sit_lan_addr6_publish_failure_is_reported();
 	test_sit_lan_addr6_no_mutation_skips_compensation();
 	test_sit_lan_addr6_restore_rejects_missing_callbacks();
 	puts("WAN IPv6 identity publication policy: PASS");
