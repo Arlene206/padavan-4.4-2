@@ -1,3 +1,12 @@
+## 2026-12-05 UTC — Synchronize DNSMasq rollback source-count assertion with LAN readiness gate
+
+- Exact DNSMasq workflow #47522517371 on `e373158c21d528e2a04b33f285cac265c680c23f` passed its earlier policy/config/lock checks and failed at `check_dnsmasq_start_rollback.py:171`: the checker expected 3 calls to `dnsmasq_generated_files_snapshot_restore_preserving_primary()`, but the current `start_dns_dhcpd_locked()` correctly has 4.
+- The additional fourth branch restores the staged last-good generated files when the LAN interface readiness preflight refuses DNSMasq startup. Update the expected call count and explicitly require that LAN-readiness rollback call; this is a checker synchronization, not a production-code change.
+- The e373 process-lifecycle change remains under exact-head validation: Process regression #47522517352 was still running, the AI handoff contract #47522517376 passed, the inventory run #47522517408 passed, and XY-C1 #47522517373 was still running. Do not mark the e373 code/test slice PASS until its own workflow completes.
+- The previous XY-C1 #47518610154 validates only older product SHA `27e2bfd...`; later LAN source hardening changed `net_lan.c` and `services_ex.c`, so current-tree L3 remains pending the newer XY-C1 run.
+
+---
+
 ## 2026-12-05 UTC — Preserve procfs failure errno through identity-bound notifications
 
 - The legacy `pids()` / `find_pid_by_name()` caller audit found no caller that treats UNKNOWN as ABSENT: all 26 `pids()` callsites either report an active/wait state or retain fail-closed behavior; `find_pid_by_name()` has no external Padavan caller. The audit is closed without changing the Boolean compatibility adapter.

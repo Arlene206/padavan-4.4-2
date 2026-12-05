@@ -168,7 +168,8 @@ assert "primary=%d rollback=%d" in restore_primary
 assert restore_primary.index("dnsmasq_generated_files_snapshot_restore(snapshot)") < restore_primary.index("errno = primary_errno;") < restore_primary.index("return primary_status;")
 
 start = compact(body(SERVICES, "int\nstart_dns_dhcpd_locked(int is_ap_mode)"))
-assert start.count("dnsmasq_generated_files_snapshot_restore_preserving_primary(") == 3
+assert start.count("dnsmasq_generated_files_snapshot_restore_preserving_primary(") == 4
+assert 'dnsmasq_generated_files_snapshot_restore_preserving_primary( &static_hosts_snapshot, lan_status, "LAN interface readiness preflight")' in start
 assert "dnsmasq_generated_files_snapshot_restore(&static_hosts_snapshot)" not in start
 assert start.index("errno = 0;") < start.index('eval("/usr/sbin/dnsmasq")')
 assert "status = dnsmasq_confirm_started(launch_status)" in start

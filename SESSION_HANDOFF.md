@@ -1,31 +1,29 @@
-# Current handoff — 2026-12-05 UTC (identity-notification errno propagation)
+# Current handoff — 2026-12-05 UTC (DNSMasq checker sync and process errno propagation)
 
 ## Repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; development branch: `main`.
-- Parent main before this source/test slice: `64cd8f24f8151ec90cfc258e1d3accee637dc8a3`.
-- Latest product-source baseline: `27e2bfd51e711c478f37ba3e2fbafec45cf05e02`.
+- Parent main before this checker-only correction: `e373158c21d528e2a04b33f285cac265c680c23f`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only and unchanged.
-- Repository startup protocol/handoff recovery is complete. No local checkout/compiler is available; complete Git trees and exact-head Actions are used.
+- Startup protocol/handoff recovery is complete. No local checkout/compiler is available; use complete Git trees and exact-head Actions.
 
-## Closed LAN bridge checker synchronization
+## Recent source and validation state
 
-- Product source `27e2bfd...` prevents bridge/LAN activation after required Ethernet topology/settle failure; exact XY-C1 #47518610154 passed Build, TRX verification and artifact upload (L3 for that exact product tree only).
-- Checker-only `cf2c836f` LAN run #47520227596 and checker-only `17fc47f` LAN run #47521626132 exposed two stale source-order assumptions; both compiled GNU89/ASan/UBSan policy tests passed. Whitespace normalization and enabled-service ARP ordering were repaired in `64cd8f24f8151ec90cfc258e1d3accee637dc8a3`.
-- Exact-head checks for `64cd8f24` all SUCCESS: LAN bridge #47521865266, MiniUPnP UDP #47521865332, MiniUPnP NFQUEUE #47521865316, MiniUPnP select #47521865229, 802.1x #47521865275, AI docs #47521865230.
+- Main `e373158c` contains the process lifecycle errno propagation slice: UNKNOWN scans carry `process_snapshot.error` to errno; identity-validation errno is isolated from stale scan state; the `lan_restart()` identity-bound HTTPD notification wrapper no longer overwrites a real scan error with EIO. A GNU89 lifecycle regression injects EACCES and verifies UNKNOWN + zero signals + preserved errno.
+- On exact `e373158c`: AI handoff contract #47522517376 SUCCESS; process inventory artifact run #47522517408 SUCCESS; Process lifecycle regression #47522517352 was still running at the last poll; XY-C1 #47522517373 was still running. DNSMasq #47522517371 failed only at a stale checker count assertion (it expected 3 rollback-restore calls; current function has 4, including the required LAN-readiness refusal rollback).
+- THIS commit synchronizes `check_dnsmasq_start_rollback.py` to require 4 restore calls and the explicit `LAN interface readiness preflight` restore path. No DNSMasq production code changes in this commit. Re-check all exact-head Actions on the resulting main SHA; do not inherit e373 workflow status as the new SHA's status.
+- The older XY-C1 #47518610154 passed only on product SHA `27e2bfd...`. Subsequent LAN product changes exist in the history, so current-tree L3 is pending the current XY-C1 action. Physical-router L4 remains NOT VERIFIED.
 
-## Active service-lifecycle slice — exact-head validation pending
+## Closed audits and prior LAN checker repair
 
-- Legacy process API audit is closed: 26 production `pids()` callsites are fail-closed/status-only; shared `find_pid_by_name()` has no external Padavan caller. No behavior change was justified.
-- A direct `lan_restart()` caller uses `signal_services_by_identity(httpd_services, SIGUSR1)`. The wrapper previously overwrote all UNKNOWN process-inventory failures with EIO, losing precise procfs/metadata errors in its diagnostic.
-- This commit adds errno propagation from the lifecycle scanner, clears stale errno around identity validation, preserves the lower-level error in `signal_services_by_identity()`, and tests an injected EACCES inventory failure. Exact Process lifecycle regression and its source integration checker must pass on the resulting main SHA.
+- Legacy `pids()` / `find_pid_by_name()` audit found no caller treating UNKNOWN as ABSENT: 26 production `pids()` callsites use fail-closed active/wait status; shared `find_pid_by_name()` has no external Padavan caller.
+- LAN bridge checker corrections in `17fc47f` and `64cd8f2` addressed the multiline `stop_lan()` assertion and distinguished disabled-service ARP cleanup from active-start ARP cleanup. Exact-head `64cd8f2` checks all SUCCESS: LAN bridge #47521865266, MiniUPnP UDP #47521865332, NFQUEUE #47521865316, select bounds #47521865229, 802.1x #47521865275 and AI docs #47521865230.
 
-## Verification limits and rules
+## Rules and next task
 
-- Latest confirmed firmware L3: XY-C1 #47518610154 on product source `27e2bfd...`; the current checker/lifecycle commit still needs exact-source workflow checks and a new firmware run only if product inputs changed (they do in this slice: `common_ex.c`/policy headers affect firmware and therefore XY-C1 should trigger).
-- Physical-router L4 remains NOT VERIFIED.
-- Main-only atomic commits: complete blob set → one tree → one commit → update ref with `force:false` and `expected_sha`. No force push, PR, feature branch, or backup modifications.
-- Next: inspect exact Actions for the new main SHA; fix any real failure before continuing with one distinct caller-backed lifecycle issue.
+- Main-only atomic commits: full blob set → one tree → one commit → non-forced main ref update with `expected_sha`. No force push, PR, feature branch, or backup modifications.
+- Pending is not PASS; inspect exact SHA. Continue only after closing current process/DNSMasq validations, then select one distinct caller-backed lifecycle issue.
+- Host policy tests do not prove firmware L3; L3 does not prove physical L4.
 
 ---
 
