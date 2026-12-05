@@ -1742,7 +1742,12 @@ jobs:
           native_start = body(wan6_source, "int wan6_up(char *wan_ifname, int unit)")
           assert "WAN6_NATIVE_CHECK(" in native_start
           assert "status = start_sit_tunnel(" in native_start
-          assert native_start.index("status = start_sit_tunnel(") < native_start.index("status = wan6_publish_sit_identity(")
+          sit_identity_commit = 'status = set_wan_unit_value_status(unit, "ifname6", IFNAME_SIT);'
+          assert "wan6_publish_sit_identity(" not in native_start
+          assert "identity_publish_attempted = 1;" in sit_start
+          assert sit_start.index("store_lan_addr6(lan_addr6s)") < sit_start.index(sit_identity_commit) < sit_start.index("return 0;")
+          assert "wan6_sit_publish_lan_addr6, NULL" in sit_start[sit_start.index("failed:"):]
+          assert 'set_wan_unit_value_status(unit, "ifname6", "")' in sit_start[sit_start.index("failed:"):]
           for operation in (
               "control_if_ipv6_dad(IFNAME_BR, 1)",
               "control_if_ipv6_dad(wan_ifname, 1)",
