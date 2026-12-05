@@ -1,3 +1,13 @@
+## 2026-12-05 UTC — Remove published OpenVPN client credentials after stop and failed startup
+
+- OpenVPN client stop previously removed only stale `.tmp.*` staging files; the final mode-0600 `secret` containing username/password remained after the daemon stopped. Added descriptor-pinned, no-follow unlink plus parent-directory fsync, with ENOENT idempotence and preserved errors.
+- Extended host regressions to prove the final symlink is unlinked without touching its target, EINTR retries are bounded, EACCES is propagated, and failed deletion retains the credential for retry. Exact OpenVPN client credential regression #47497956909 passed on the stop-cleanup source.
+- Follow-up startup hardening tracks whether a new secret was published, removes it after config/callback failures only after two clean process-inventory scans confirm ABSENT, and passes ownership into the normal rollback path. RUNNING/UNKNOWN defers removal; server rollback never owns a client secret.
+- Several first-pass failures were stale source-checker contracts: two-argument config call signature, checking a parameter in the extracted function body rather than declaration, and an undefined checker variable. Each was corrected in test-only atomic commits. Final OpenVPN client credential regression #47498836508 PASS on `b8c0dfb457063c373711f3d7b3d4f0465cd47fdd`; VPN server lifecycle #47498652671 PASS on `d2522c4e97f668610e4b92bad8a9124c06cd90d8`. The earlier checker FAIL runs remain FAIL and are not counted as passes.
+- Physical-router behavior remains unverified; exact-source XY-C1 is tracked separately.
+
+---
+
 ## 2026-12-05 UTC — Enforce WPA-Personal PSK format in Ralink snapshots
 
 - The web UI's `validate_psk()` requires 8–63 printable ASCII bytes or exactly 64 hexadecimal digits, but the Ralink backend only enforced a 64-byte limit and CR/LF exclusion. In `psk` mode it therefore accepted empty, short, non-ASCII/control and non-hex 64-byte credentials; the same gap affected AP, guest and AP-client snapshots.
