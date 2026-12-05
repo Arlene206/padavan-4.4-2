@@ -743,6 +743,59 @@ fi
 unset -f readlink
 unset TEST_REUSE_DURING_SIGNAL_CHECK TEST_REUSE_TRIGGER TEST_READLINK_COUNT
 
+# execve preserves PID/start_time. Change executable and argv after the
+# first cmdline snapshot but before the matcher returns; the second procfs
+# observation must catch the replacement before TERM/KILL is authorized.
+for TEST_EXEC_MODE in executable argv; do
+	: > "$TEST_KILL_LOG"
+	: > "$TEST_SLEEP_LOG"
+	test_proc_reset
+	test_proc_add 4321 "$PROG" "$PROG" "$config_path" 100
+	printf 'replacement image\n' > "$TEST_TMP/reexec-process"
+	TEST_EXEC_READY="$TEST_TMP/zerotier-exec-ready"
+	TEST_EXEC_TRIGGER="$TEST_TMP/zerotier-exec-trigger"
+	TEST_READLINK_COUNT="$TEST_TMP/zerotier-exec-readlink-count"
+	export TEST_EXEC_MODE TEST_EXEC_READY TEST_EXEC_TRIGGER TEST_READLINK_COUNT
+	readlink() {
+		if [ "$TEST_EXEC_MODE" != "" ] && [ "$#" -eq 1 ] &&
+		   [ "$1" = "$ZT_PROC_ROOT/4321/exe" ]; then
+			zt_test_readlink_count=0
+			[ ! -f "$TEST_READLINK_COUNT" ] || zt_test_readlink_count=$(cat "$TEST_READLINK_COUNT")
+			zt_test_readlink_count=$((zt_test_readlink_count + 1))
+			printf '%s\n' "$zt_test_readlink_count" > "$TEST_READLINK_COUNT"
+			if [ "$zt_test_readlink_count" -eq 3 ]; then
+				: > "$TEST_EXEC_READY"
+			fi
+		fi
+		/usr/bin/readlink "$@"
+	}
+	sed() {
+		if [ -e "$TEST_EXEC_READY" ] && [ ! -e "$TEST_EXEC_TRIGGER" ] &&
+		   [ "$#" -eq 2 ] && [ "$1" = "-n" ] && [ "$2" = "1p" ]; then
+			: > "$TEST_EXEC_TRIGGER"
+			if [ "$TEST_EXEC_MODE" = executable ]; then
+				ln -sfn "$TEST_TMP/reexec-process" "$ZT_PROC_ROOT/4321/exe"
+				printf '%s\000%s\000' "$TEST_TMP/reexec-process" "$TEST_TMP/other-state" > "$ZT_PROC_ROOT/4321/cmdline"
+			else
+				printf '%s\000%s\000' "$PROG" "$TEST_TMP/other-state" > "$ZT_PROC_ROOT/4321/cmdline"
+			fi
+		fi
+		/bin/sed "$@"
+	}
+	if kill_z; then
+		fail "post-snapshot $TEST_EXEC_MODE change was accepted as the managed daemon"
+	fi
+	[ -e "$TEST_EXEC_READY" ] || fail "signal-time executable matcher did not reach the post-snapshot race"
+	[ -e "$TEST_EXEC_TRIGGER" ] || fail "post-snapshot $TEST_EXEC_MODE mutation was not injected"
+	[ "$(cat "$TEST_READLINK_COUNT")" -eq 4 ] || fail "signal-time matcher did not perform its final executable observation"
+	[ ! -s "$TEST_KILL_LOG" ] || fail "post-snapshot $TEST_EXEC_MODE change was signalled"
+	[ "$(awk '{print $NF}' "$ZT_PROC_ROOT/4321/stat")" = 100 ] || fail "execve fixture unexpectedly changed process start_time"
+	echo "post-snapshot $TEST_EXEC_MODE change cannot authorize a signal: PASS"
+	unset -f readlink sed
+	rm -f "$TEST_EXEC_READY" "$TEST_EXEC_TRIGGER" "$TEST_READLINK_COUNT"
+done
+unset TEST_EXEC_MODE TEST_EXEC_READY TEST_EXEC_TRIGGER TEST_READLINK_COUNT
+
 # A non-directory proc root is UNKNOWN and must block every signal.
 : > "$TEST_KILL_LOG"
 : > "$TEST_SLEEP_LOG"

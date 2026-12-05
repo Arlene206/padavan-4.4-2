@@ -1951,6 +1951,33 @@ zerotier_process_matches() {
 
 	zt_match_start_after=$(zerotier_read_process_start_time "$zt_match_pid") || return $?
 	[ "$zt_match_start_after" = "$zt_match_start_before" ] || return 2
+
+	# execve keeps PID and start_time unchanged. Re-read executable and argv
+	# after the first identity bracket so an image change cannot be combined
+	# with the previous process' stat/cmdline observations.
+	if zt_match_exe_final=$(readlink "$zt_match_exe_path" 2>/dev/null); then
+		:
+	else
+		[ -d "$zt_match_proc_dir" ] || return 1
+		return 2
+	fi
+	[ "$zt_match_exe_final" = "$zt_match_exe" ] || return 2
+	zt_match_final_newline_count=$(wc -l < "$zt_match_cmdline") || {
+		[ -d "$zt_match_proc_dir" ] || return 1
+		return 2
+	}
+	zt_match_final_newline_count=$(printf '%s' "$zt_match_final_newline_count" | tr -d '[:space:]') || return 2
+	case "$zt_match_final_newline_count" in
+		0) ;;
+		*) return 2 ;;
+	esac
+	zt_match_cmdline_final=$(tr '\000' '\n' < "$zt_match_cmdline" 2>/dev/null) || {
+		[ -d "$zt_match_proc_dir" ] || return 1
+		return 2
+	}
+	[ "$zt_match_cmdline_final" = "$zt_match_cmdline_text" ] || return 2
+	zt_match_start_final=$(zerotier_read_process_start_time "$zt_match_pid") || return $?
+	[ "$zt_match_start_final" = "$zt_match_start_after" ] || return 2
 	return 0
 }
 
