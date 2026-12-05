@@ -1,32 +1,32 @@
-# Current handoff — 2026-12-05 UTC (FRP PID-generation snapshot)
+# Current handoff — 2026-12-05 UTC (FRP PID-generation test fixtures)
 
 ## Repository state
 
-- Repository Arlene206/padavan-4.4-2; parent main before this fix: e53d91194d77b3898ec741e351d55348fd104e1f.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
-- Startup recovery is complete. No local checkout/compiler is available; use Git data objects and exact-SHA Actions.
+- Repository Arlene206/padavan-4.4-2; parent main before this test correction: d7b4fca0d675c8ff03b2d4fc103cae24392edb09.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged.
+- Startup recovery is complete. No local checkout/compiler; use exact-SHA GitHub Actions.
 
-## IAPP lifecycle lock — closed on current parent
+## IAPP lock — closed
 
-- The 0c99bd0 stale-lock fix correctly stopped unsafe automatic lock reclamation, but exact IAPP run #47525933739 failed at status assertion #5: the writer stored a literal dollar while release required the shell PID. The optional IAPP MIPS event-log compile passed.
-- Follow-up source fix e53d91194d77b3898ec741e351d55348fd104e1f restores literal shell `$$` in the writer. Exact IAPP lifecycle run #47526055547 passed; the source now writes and compares the same PID. Stale-looking lock directories remain fail-closed and require verified manual cleanup/reboot.
-- Process inventory #47526055533 and Process fail-closed #47526055504 were in progress at the last check. Exact XY-C1 #47526055477 was still building; require TRX verification and artifact upload before any L3 claim.
+- Exact IAPP lifecycle #47526055547 on e53d91194d77b3898ec741e351d55348fd104e1f PASS. It corrected the single-dollar lock writer exposed by failed predecessor #47525933739; dead-owner lock reclamation remains fail-closed.
+- Parent Process inventory #47526055533 and Process fail-closed #47526055504 completed SUCCESS. Parent XY-C1 #47526055477 still needs final Build/TRX/artifact confirmation; do not attribute a pending build to the newer product source.
 
-## FRP process identity
+## FRP process-generation guard
 
-- Found a PID-reuse race in `frp_process_matches()`: it read `/proc/PID/exe`, cmdline and EUID, then sampled start time only once at the end. A PID recycled during those reads could combine the old executable target with the replacement's argv/status and be accepted when no prior start-time snapshot was supplied.
-- This commit brackets executable, argv and EUID reads with the shared `pl_process_start_time()` before/after snapshots; mismatch is rejected. The host regression captures the old executable target, then injects a new PID generation and replaces the executable before returning from the readlink mock.
-- Exact FRP lifecycle, Process, AI handoff and XY-C1 checks for this commit are pending. Do not claim L3 until XY-C1 Build, TRX verification and artifact upload pass on the exact production SHA.
+- Production fix d7b4fca0d675c8ff03b2d4fc103cae24392edb09 brackets `exe`, cmdline and EUID reads with shared `/proc/PID/stat` start-time snapshots. A targeted PID-reuse regression captures the old executable, then injects a new generation and executable replacement.
+- Exact FRP run #47526272686 passed downloader and atomic extraction regressions, then failed in the asynchronous-start suite at the wrong-config decoy. Synthetic live-process fixtures omitted `stat`, so the stricter identity reader correctly returned UNKNOWN instead of a definite mismatch.
+- This test-only follow-up adds valid stat records to all synthetic live-process fixtures and explicitly checks missing-stat as UNKNOWN/no-signal. Exact FRP workflow and source guard must pass on this commit; d7b4fca0 is FAILED, not PASS.
+- Exact d7b4fca0 XY-C1 #47526272638 was still running; check it separately. New exact-SHA XY-C1 must pass Build, TRX verification and artifact upload before L3 is claimed.
 
 ## First action for the next session
 
-1. Inspect exact-head FRP lifecycle and source-guard Actions; fix any failure from its first failing step without weakening the regression.
-2. Poll exact XY-C1 and Process checks for this commit; verify Build/TRX/artifact and complete all pending jobs.
-3. Continue with a new caller-backed reliability defect, leaving the frozen backup untouched.
+1. Verify exact-head FRP asynchronous startup, process-stop, source-contract and AI handoff Actions.
+2. Poll XY-C1 and Process inventory for this commit; require Build/TRX/artifact for firmware L3.
+3. Continue one distinct caller-backed reliability fix; keep backup read-only.
 
 ## Rules
 
-- Complete all blobs → one tree → one commit → advance main with `force:false` and `expected_sha`. Never force-push, branch, PR, or modify the backup.
+- Complete blobs → one tree → one commit → main fast-forward update with `force:false` and `expected_sha`. No branch, PR, force-push or backup mutation.
 - PENDING is not PASS. Physical-router L4 remains NOT VERIFIED.
 ---
 

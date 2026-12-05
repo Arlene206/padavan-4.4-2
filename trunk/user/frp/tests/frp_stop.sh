@@ -263,12 +263,15 @@ mkdir -p "$FRP_PROC_ROOT/201" "$FRP_PROC_ROOT/202" "$FRP_PROC_ROOT/203"
 printf '/usr/bin/frpc\000-c\000/tmp/frp/operator.ini\000' > "$FRP_PROC_ROOT/201/cmdline"
 ln -sfn /usr/bin/frpc "$FRP_PROC_ROOT/201/exe"
 printf 'Uid:\t0\t0\t0\t0\n' > "$FRP_PROC_ROOT/201/status"
+frp_test_write_stat 201 frpc 100
 printf '/usr/bin/frps\000-c\000/tmp/frp/myfrps.ini\000--unexpected\000' > "$FRP_PROC_ROOT/202/cmdline"
 ln -sfn /usr/bin/frps "$FRP_PROC_ROOT/202/exe"
 printf 'Uid:\t0\t0\t0\t0\n' > "$FRP_PROC_ROOT/202/status"
+frp_test_write_stat 202 frps 100
 printf '/usr/bin/frpc-wrapper\000-c\000/tmp/frp/myfrpc.ini\000' > "$FRP_PROC_ROOT/203/cmdline"
 ln -sfn /usr/bin/frpc-wrapper "$FRP_PROC_ROOT/203/exe"
 printf 'Uid:\t0\t0\t0\t0\n' > "$FRP_PROC_ROOT/203/status"
+frp_test_write_stat 203 frpc-wrapper 100
 frp_close || fail "unowned same-name decoys made FRP stop fail"
 [ ! -s "$SIGNAL_LOG" ] || fail "unowned process received a signal"
 process_exists 201 || fail "wrong-config FRPC decoy was altered"
@@ -281,6 +284,7 @@ mkdir -p "$FRP_PROC_ROOT/205"
 printf '/usr/bin/frpc\000-c\000/tmp/frp/myfrpc.ini\000\000' > "$FRP_PROC_ROOT/205/cmdline"
 ln -sfn /usr/bin/frpc "$FRP_PROC_ROOT/205/exe"
 printf 'Uid:\t0\t0\t0\t0\n' > "$FRP_PROC_ROOT/205/status"
+frp_test_write_stat 205 frpc 100
 if frp_process_matches 205 frpc; then
 	fail "trailing empty argv was accepted as an exact FRPC command"
 else
@@ -293,6 +297,7 @@ mkdir -p "$FRP_PROC_ROOT/204"
 printf '/usr/bin/frpc\000-c\000/tmp/frp/myfrpc.ini\000' > "$FRP_PROC_ROOT/204/cmdline"
 ln -sfn /bin/sleep "$FRP_PROC_ROOT/204/exe"
 printf 'Uid:\t0\t0\t0\t0\n' > "$FRP_PROC_ROOT/204/status"
+frp_test_write_stat 204 sleep 100
 process_exists 204 || fail "argv-matching impostor executable was altered"
 [ "$KILLALL_CALLS" -eq 0 ] || fail "name-based killall was invoked"
 
@@ -303,6 +308,7 @@ mkdir -p "$FRP_PROC_ROOT/206"
 printf '/usr/bin/frpc\n-c\000/tmp/frp/myfrpc.ini\000' > "$FRP_PROC_ROOT/206/cmdline"
 ln -sfn /usr/bin/frpc "$FRP_PROC_ROOT/206/exe"
 printf 'Uid:\t0\t0\t0\t0\n' > "$FRP_PROC_ROOT/206/status"
+frp_test_write_stat 206 frpc 100
 if frp_process_matches 206 frpc; then
 	fail "newline-injected argv was accepted as the exact FRPC command"
 else
@@ -372,6 +378,18 @@ if frp_close; then fail "stop accepted a failed cmdline transformation"; fi
 TR_FAIL=0
 
 echo "FRP procfs transformation errors remain UNKNOWN and block stop signals: PASS"
+
+# A live-looking process with missing stat metadata cannot be treated as
+# definitely unrelated or absent when the generation token is unavailable.
+setup_crontab
+clear_processes
+add_process 101 frpc /tmp/frp/myfrpc.ini
+rm -f "$FRP_PROC_ROOT/101/stat"
+if frp_service_running frpc; then fail "missing stat metadata was reported RUNNING"; else status=$?; fi
+[ "$status" -eq 2 ] || fail "missing stat metadata was not UNKNOWN"
+if frp_close; then fail "stop accepted missing process-generation metadata"; fi
+[ ! -s "$SIGNAL_LOG" ] || fail "missing stat metadata allowed a process signal"
+echo "FRP missing process-generation metadata remains UNKNOWN: PASS"
 
 # If metadata becomes UNKNOWN immediately after TERM, do not escalate to KILL.
 setup_crontab

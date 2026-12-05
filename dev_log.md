@@ -1,3 +1,12 @@
+## 2026-12-05 UTC — Complete FRP procfs fixtures for generation-bound matching
+
+- The first FRP exact-head run #47526272686 passed downloader and atomic extraction regressions, then failed in the asynchronous-start suite at the wrong-config decoy. The new validator correctly returned UNKNOWN because the synthetic live-process fixture omitted `/proc/PID/stat`; actual Linux tasks expose that metadata while alive.
+- Add valid stat records for wrong-config, executable-impostor, extra-argv and malformed-argv fixtures so tests distinguish definite identity mismatch from missing metadata. Add a separate missing-stat regression asserting UNKNOWN and zero stop signals.
+- The earlier production SHA d7b4fca0d675c8ff03b2d4fc103cae24392edb09 is not treated as PASS; this follow-up requires fresh exact-head FRP and same-source XY-C1 validation.
+- Parent IAPP lifecycle #47526055547, Process inventory #47526055533 and Process fail-closed #47526055504 are SUCCESS; parent XY-C1 #47526055477 remains separately pending.
+
+---
+
 ## 2026-12-05 UTC — Bind FRP procfs metadata to one PID generation
 
 - Review found that `frp_process_matches()` read executable target, command line and EUID before taking its only `/proc/PID/stat` start-time sample. If the PID were reused during those separate reads, the function could associate metadata from different processes with the replacement's start time when no earlier expected token was provided.

@@ -202,6 +202,7 @@ mkdir -p "$FRP_PROC_ROOT/401"
 printf '/usr/bin/frpc\000-c\000/tmp/frp/other.ini\000' > "$FRP_PROC_ROOT/401/cmdline"
 ln -sfn /usr/bin/frpc "$FRP_PROC_ROOT/401/exe"
 printf 'Uid:\t0\t0\t0\t0\n' > "$FRP_PROC_ROOT/401/status"
+frp_test_write_stat 401 frpc 100
 LAUNCH_CALLS=0
 expect_check_start "wrong-config process is not alive FRPC" 1
  
@@ -211,6 +212,7 @@ mkdir -p "$FRP_PROC_ROOT/402"
 printf '/usr/bin/frpc\000-c\000/tmp/frp/myfrpc.ini\000' > "$FRP_PROC_ROOT/402/cmdline"
 ln -sfn /bin/sleep "$FRP_PROC_ROOT/402/exe"
 printf 'Uid:\t0\t0\t0\t0\n' > "$FRP_PROC_ROOT/402/status"
+frp_test_write_stat 402 sleep 100
 LAUNCH_CALLS=0
 expect_check_start "argv-matching impostor executable is not FRPC" 1
 [ -s "$FRP_PROC_ROOT/402/cmdline" ] || fail "impostor process fixture was unexpectedly removed"
