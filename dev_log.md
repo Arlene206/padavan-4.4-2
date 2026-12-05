@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Initialize bounded RADIUS IPv4 scan state
+
+- The follow-up exact-head review of `c6d70e48275262cfbf3ad635e8476701abdc00a6` caught an initialization mistake before accepting its CI result: after replacing `strlen()` with a capacity-bounded scan, the `length` cursor was left uninitialized and the old `status` local became unused.
+- Initialize `length` to zero and remove the obsolete local. This is a correction to the size-aware RADIUS parser; exact-head compile and runtime regression must pass before considering the IP validation slice complete.
+- Hardware/router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-05 UTC — Respect actual destination capacity in RADIUS IPv4 normalization
 
 - Exact Ralink run #47500395281 on `d968dd2f21ba11a6faad0b10278a7ed445cba035` compiled both C regression binaries but failed the RADIUS IPv4 unit test: the helper required every caller buffer to be at least 16 bytes, while the helper's public size argument should allow a valid shorter mutable string buffer such as `127.0.0.1`.

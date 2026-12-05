@@ -767,9 +767,8 @@ static inline int
 ralink_config_radius_ipaddr_normalize(char *value, size_t value_size)
 {
     unsigned int octets[4], octet, digit;
-    size_t length, offset = 0, output = 0, i;
+    size_t length = 0, offset = 0, output = 0, i;
     char normalized[RALINK_CONFIG_IPV4_TEXT_SIZE];
-    int status;
 
     if (!value || value_size == 0U)
         return EINVAL;
