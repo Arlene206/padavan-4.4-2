@@ -1,3 +1,11 @@
+## 2026-12-05 — Refresh interface errno source-order assertions
+
+- The focused Interface IRQ workflow's sanitizer policy executable passed on the bridge-hardening commit, but its source contract still expected the legacy raw errno assignment in ifconfig and br_add_del_if_internal.
+- Update those contracts to match the existing production EIO fallback and assert the bridge mutator's third errno-after-close branch added by the bridge error hardening. No production assertions or behavior were weakened.
+- Re-run the exact Interface IRQ and WAN route workflows.
+
+---
+
 ## 2026-12-05 — Normalize bridge inventory and mutation errors
 
 - br_add_del_bridge() and br_bridge_is_empty() restored the value of errno after socket cleanup without normalizing an absent errno; br_bridge_is_empty() and bridge_has_ifindex() also overwrote copy-name errors with EINVAL.

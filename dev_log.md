@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Refresh errno workflow source-order assertions
+
+- The bridge hardening commit passed compilation of the GNU89 errno policy binary, but the production source-order step exposed two older stale assertions: ifconfig and the existing bridge mutator matcher still expected raw saved errno assignments after the code had already adopted EIO fallback. The bridge membership helper count also increased from two to three when the newly normalized membership-query failure path was added.
+- Updated these assertions to verify the exact EIO-normalizing save → close → restore sequence and the additional membership inventory failure branch. The failure was in the workflow's source matcher, not a runtime/policy executable.
+- Exact-head Interface IRQ/errno and WAN route workflow outcomes remain required.
+
+---
+
 ## 2026-12-05 UTC — Normalize bridge inventory and mutation errors
 
 - Review of the shared bridge ioctl paths found three error-reporting gaps: bridge create/delete and empty-inventory queries copied errno after close without an EIO fallback; the membership snapshot path overwrote the precise interface-name error with EINVAL; and the initial membership-query failure branch could return -1 with errno still zero.

@@ -145,7 +145,8 @@ jobs:
           ifconfig_body = function_body(
               source, "ifconfig(const char *ifname, int flags, const char *addr, const char *mask)")
           ifconfig_copy = ifconfig_body.index("if (copy_ifname(")
-          ifconfig_save = ifconfig_body.index("saved_errno = errno;", ifconfig_copy)
+          ifconfig_save = ifconfig_body.index(
+    "saved_errno = errno > 0 ? errno : EIO;", ifconfig_copy)
           ifconfig_close = ifconfig_body.index("close(sockfd);", ifconfig_copy)
           ifconfig_restore = ifconfig_body.index("errno = netutils_errno_after_close(-1, saved_errno);", ifconfig_copy)
           assert ifconfig_save < ifconfig_close < ifconfig_restore
@@ -190,12 +191,13 @@ jobs:
           for name in ("ifname", "brname"):
               copy = bridge_if.index(
                   "if (copy_ifname(ifr.ifr_name, sizeof(ifr.ifr_name), " + name + ") < 0)")
-              save = bridge_if.index("saved_errno = errno;", copy)
+              save = bridge_if.index(
+        "saved_errno = errno > 0 ? errno : EIO;", copy)
               cleanup = bridge_if.index("close(sockfd);", copy)
               restore = bridge_if.index(
                   "errno = netutils_errno_after_close(-1, saved_errno);", cleanup)
               assert save < cleanup < restore
-          assert bridge_if.count("netutils_errno_after_close(-1, saved_errno)") == 2
+          assert bridge_if.count("netutils_errno_after_close(-1, saved_errno)") == 3
           assert "netutils_errno_after_close(ret, saved_errno)" in bridge_if
           assert "bridge_membership_retry_errno(" in bridge_if
           assert "membership < 0 ? recheck_errno : operation_errno" in bridge_policy
