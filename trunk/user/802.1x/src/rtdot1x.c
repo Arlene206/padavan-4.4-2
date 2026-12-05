@@ -674,6 +674,20 @@ wait_for_authenticator_ready(int startup_fd, unsigned char *startup_result)
 	return -1;
 }
 
+static int
+auth_register_event_loop_signals(void)
+{
+	if (eloop_register_signal(SIGINT, Handle_term, NULL) != 0)
+		return -1;
+	if (eloop_register_signal(SIGTERM, Handle_term, NULL) != 0)
+		return -1;
+	if (eloop_register_signal(SIGUSR1, Handle_usr1, NULL) != 0)
+		return -1;
+	if (eloop_register_signal(SIGHUP, Handle_usr1, NULL) != 0)
+		return -1;
+	return 0;
+}
+
 int main(int argc, char *argv[])
 {
 	struct hapd_interfaces interfaces;
@@ -760,10 +774,10 @@ int main(int argc, char *argv[])
 
 		eloop_init(&interfaces);
 		eloop_initialized = 1;
-		eloop_register_signal(SIGINT, Handle_term, NULL);
-		eloop_register_signal(SIGTERM, Handle_term, NULL);
-		eloop_register_signal(SIGUSR1, Handle_usr1, NULL);
-		eloop_register_signal(SIGHUP, Handle_usr1, NULL);
+		if (auth_register_event_loop_signals() != 0) {
+			perror("Ralink 802.1X signal registration");
+			goto out;
+		}
 
 		interfaces.rtapd[0] = Apd_init(prefix_name);
 		if (!interfaces.rtapd[0])

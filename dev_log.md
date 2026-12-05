@@ -1,3 +1,9 @@
+## 2026-12-05 UTC — Fail 802.1X startup when signal registration fails
+
+- Review found all four production calls to `eloop_register_signal()` ignored its integer result. The API explicitly fails on invalid registrations, allocation failure, or `sigaction()` failure; the authenticator could nevertheless publish startup readiness and run without one or more termination/reload handlers.
+- Added a single checked registration helper for SIGINT, SIGTERM, SIGUSR1 and SIGHUP. Any failure now aborts child initialization through the existing cleanup/startup-pipe error path before driver registration or readiness publication.
+- Extended the production source contract to require all four checked results and the fail-closed call site. Existing GNU89/Werror ASan/UBSan event-loop runtime test covers invalid/catchability errors; exact 802.1x workflow and XY-C1 validation are required.
+
 ## 2026-12-05 UTC — Cover SCUT watchdog legacy clock fallback failure path
 
 - The corrected SCUT watchdog regression on exact SHA 79bb0df5232c73c63ace2d3bf6cb9d8d75e20623 passed shell syntax, lifecycle/restart failure tests, status-hook publication and fail-closed source contract.

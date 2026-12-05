@@ -56,6 +56,19 @@ assert "FD_SET(eloop.readers[i].sock" in run
 
 assert "eloop_register_signal(SIGUSR1, Handle_usr1, NULL)" in RTO
 assert "eloop_register_signal(SIGHUP, Handle_usr1, NULL)" in RTO
+signal_setup = body(RTO, "static int auth_register_event_loop_signals(void)")
+for signal_name, handler in (
+    ("SIGINT", "Handle_term"),
+    ("SIGTERM", "Handle_term"),
+    ("SIGUSR1", "Handle_usr1"),
+    ("SIGHUP", "Handle_usr1"),
+):
+    registration = f"eloop_register_signal({signal_name}, {handler}, NULL)"
+    assert registration in signal_setup
+    assert f"if ({registration} != 0)" in signal_setup
+assert "if (auth_register_event_loop_signals() != 0)" in RTO
+assert 'perror("Ralink 802.1X signal registration")' in RTO
+assert RTO.index("auth_register_event_loop_signals()") < RTO.index("Apd_init(prefix_name)")
 reload_handler = body(RTO, "static void Handle_usr1(")
 for token in ("Config_read(", "Radius_client_flush(", "Config_free(", "Apd_free_stas(", "Radius_client_init("):
     assert token in reload_handler
