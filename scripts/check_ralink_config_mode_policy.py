@@ -218,6 +218,11 @@ def main() -> None:
     ):
         assert key in apcli_snapshot, key
     assert "ralink_config_ssid_status(snapshot->sta_ssid)" in apcli_snapshot_compact
+    empty_ssid_gate = "if(status==0&&!snapshot->sta_ssid[0])return0;"
+    sta_auth_read = 'ralink_config_snapshot_text(transaction,is_aband?"wl_sta_auth_mode":"rt_sta_auth_mode",snapshot->sta_auth_mode,sizeof(snapshot->sta_auth_mode))'
+    assert empty_ssid_gate in apcli_snapshot_compact
+    assert apcli_snapshot_compact.index("ralink_config_ssid_status(snapshot->sta_ssid)") < apcli_snapshot_compact.index(empty_ssid_gate)
+    assert apcli_snapshot_compact.index(empty_ssid_gate) < apcli_snapshot_compact.index(sta_auth_read)
     assert "ralink_config_wpa_psk_status(snapshot->sta_wpa_psk)" in apcli_snapshot_compact
     assert "ralink_config_apcli_auth_selector_status(snapshot->sta_auth_mode,snapshot->sta_wpa_mode,snapshot->sta_crypto)" in apcli_snapshot_compact
     assert 'is_aband?"wl_sta_wpa_mode":"rt_sta_wpa_mode"' in apcli_snapshot_compact

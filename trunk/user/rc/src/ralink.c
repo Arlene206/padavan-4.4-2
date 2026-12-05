@@ -835,6 +835,8 @@ ralink_config_snapshot_apcli_status(struct nvram_transaction *transaction,
 		snapshot->sta_ssid, sizeof(snapshot->sta_ssid));
 	if (status == 0)
 		status = ralink_config_ssid_status(snapshot->sta_ssid);
+	if (status == 0 && !snapshot->sta_ssid[0])
+		return 0;
 	if (status == 0)
 		status = ralink_config_snapshot_text(
 			transaction, is_aband ? "wl_sta_auth_mode" : "rt_sta_auth_mode",
