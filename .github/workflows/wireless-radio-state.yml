@@ -71,6 +71,75 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Verify wireless mode selectors reject values outside 0 through 4
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          rc = Path("trunk/user/rc/src")
+          source = (rc / "net_wifi.c").read_text()
+          policy = (rc / "wireless_radio_policy.h").read_text()
+          tests = (rc / "tests/wireless_radio_policy.c").read_text()
+
+          def function_body(text, signature):
+              start = text.index(signature)
+              brace = text.index("{", start)
+              depth = 0
+              for pos in range(brace, len(text)):
+                  if text[pos] == "{":
+                      depth += 1
+                  elif text[pos] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          return text[brace + 1:pos]
+              raise AssertionError("unterminated function: " + signature)
+
+          assert "mode >= 0 && mode <= 4" in policy
+          for signature in (
+              "wireless_apcli_start_snapshot_resolve(",
+              "wireless_apcli_reconnect_snapshot_resolve(",
+              "wireless_apcli_wisp_config_resolve(",
+          ):
+              body = function_body(policy, signature)
+              assert "wireless_radio_mode_x_status(" in body
+
+          scalar = function_body(
+              source, "wireless_nvram_get_int_status(const char *name, int *value)"
+          )
+          assert 'strcmp(name, "wl_mode_x") == 0' in scalar
+          assert 'strcmp(name, "rt_mode_x") == 0' in scalar
+          assert "wireless_radio_mode_x_status(*value)" in scalar
+
+          snapshot = function_body(
+              source, "wireless_apcli_snapshot_int(struct nvram_transaction *transaction,"
+          )
+          assert 'strcmp(param_name, "wl_mode_x") == 0' in snapshot
+          assert 'strcmp(param_name, "rt_mode_x") == 0' in snapshot
+          assert "wireless_radio_mode_x_status(*value)" in snapshot
+
+          inic = function_body(source, "check_inic_mii_rebooted(void)")
+          parsed = inic.index("wireless_radio_nvram_int_status(")
+          ranged = inic.index("wireless_radio_mode_x_status(rt_mode_x)")
+          rejected = inic.index("if (mode_read_status != 0)")
+          assert parsed < ranged < rejected
+
+          for signature, key in (
+              ("start_wifi_ap_wl(int radio_on)", "wl_mode_x"),
+              ("start_wifi_ap_rt(int radio_on)", "rt_mode_x"),
+              ("start_wifi_wds_wl(int radio_on)", "wl_mode_x"),
+              ("start_wifi_wds_rt(int radio_on)", "rt_mode_x"),
+              ("control_guest_wl(int guest_on, int manual)", "wl_mode_x"),
+              ("control_guest_rt(int guest_on, int manual)", "rt_mode_x"),
+          ):
+              body = function_body(source, signature)
+              assert f'wireless_nvram_get_int_status("{key}", &i_mode_x)' in body
+
+          assert "test_wireless_radio_mode_x_status" in tests
+          assert "wireless_radio_mode_x_status(INT_MIN)" in tests
+          assert "wireless_radio_mode_x_status(INT_MAX)" in tests
+          print("Wireless mode_x range and call-site contract: PASS")
+          PY
+
       - name: Compile and verify radio state publication gates
         run: |
           set -eu

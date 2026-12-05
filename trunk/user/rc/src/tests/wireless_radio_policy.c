@@ -102,6 +102,20 @@ test_apcli_wisp_config_fails_closed(void)
 }
 
 static int
+test_wireless_radio_mode_x_status(void)
+{
+	int mode;
+
+	for (mode = 0; mode <= 4; ++mode)
+		if (wireless_radio_mode_x_status(mode) != 0)
+			return 1;
+	return wireless_radio_mode_x_status(-1) != EINVAL ||
+	       wireless_radio_mode_x_status(5) != EINVAL ||
+	       wireless_radio_mode_x_status(INT_MIN) != EINVAL ||
+	       wireless_radio_mode_x_status(INT_MAX) != EINVAL;
+}
+
+static int
 test_apcli_start_snapshot_resolve_is_coherent_and_fails_closed(void)
 {
 	int mode = 99, ssid_configured = 1, is_wisp = 1;
@@ -113,9 +127,14 @@ test_apcli_start_snapshot_resolve_is_coherent_and_fails_closed(void)
 	    mode || ssid_configured || is_wisp || is_ap_mode || sta_auto)
 		return 1;
 
-	/* Invalid negative mode values must not be treated as ordinary AP mode. */
+	/* Negative and unknown future selectors must not become ordinary AP mode. */
 	if (wireless_apcli_start_snapshot_resolve(
 		0, -1, 1, 0, 0, 0, 0, 0, 0, 0, "", 1,
+		&mode, &ssid_configured, &is_wisp, &is_ap_mode, &sta_auto) != EINVAL ||
+	    mode || ssid_configured || is_wisp || is_ap_mode || sta_auto)
+		return 1;
+	if (wireless_apcli_start_snapshot_resolve(
+		0, 5, 1, 0, 0, 0, 0, 0, 0, 0, "", 1,
 		&mode, &ssid_configured, &is_wisp, &is_ap_mode, &sta_auto) != EINVAL ||
 	    mode || ssid_configured || is_wisp || is_ap_mode || sta_auto)
 		return 1;
@@ -228,8 +247,12 @@ test_apcli_reconnect_snapshot_resolve_is_coherent_and_fails_closed(void)
 		return 1;
 
 	if (wireless_apcli_reconnect_snapshot_resolve(
-		0, -1, 0, 0, 1, &mode, &sta_auto) != 0 ||
-	    mode != -1 || sta_auto)
+		0, -1, 0, 0, 1, &mode, &sta_auto) != EINVAL ||
+	    mode || sta_auto)
+		return 1;
+	if (wireless_apcli_reconnect_snapshot_resolve(
+		0, 5, 0, 0, 1, &mode, &sta_auto) != EINVAL ||
+	    mode || sta_auto)
 		return 1;
 	if (wireless_apcli_reconnect_snapshot_resolve(
 		0, 3, 0, 0, 2, &mode, &sta_auto) != EINVAL)
@@ -246,6 +269,9 @@ test_apcli_wisp_config_resolve_preserves_staged_read_errors(void)
 
 	if (wireless_apcli_wisp_config_resolve(
 		EACCES, 3, 0, 1, 0, 1, 0, 1, &active) != EACCES || active)
+		return 1;
+	if (wireless_apcli_wisp_config_resolve(
+		0, 5, 0, 1, 0, 1, 0, 1, &active) != EINVAL || active)
 		return 1;
 	/* Non-STA mode must not depend on later, intentionally unread fields. */
 	if (wireless_apcli_wisp_config_resolve(
@@ -1432,7 +1458,8 @@ test_radio_interface_aggregate_preserves_or_semantics_and_probe_errors(void)
 int
 main(void)
 {
-	if (test_apcli_rollback_attempts_both_steps_and_preserves_primary_error() ||
+	if (test_wireless_radio_mode_x_status() ||
+	    test_apcli_rollback_attempts_both_steps_and_preserves_primary_error() ||
 	    test_apcli_wisp_config_fails_closed() ||
 	    test_apcli_start_snapshot_resolve_is_coherent_and_fails_closed() ||
 	    test_apcli_reconnect_snapshot_resolve_is_coherent_and_fails_closed() ||

@@ -8,6 +8,13 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* Ralink mode_x is a five-value selector shared by both radio bands. */
+static inline int
+wireless_radio_mode_x_status(int mode)
+{
+	return (mode >= 0 && mode <= 4) ? 0 : EINVAL;
+}
+
 /*
  * The iNIC is enabled unless its disable flag is exactly 1. A checked-read
  * failure must never be coerced to zero, which would silently power it up.
@@ -714,10 +721,9 @@ wireless_apcli_start_snapshot_resolve(int mode_status, int mode_value,
 		status = mode_status;
 		goto failed;
 	}
-	if (mode_value < 0) {
-		status = EINVAL;
+	status = wireless_radio_mode_x_status(mode_value);
+	if (status != 0)
 		goto failed;
-	}
 	if (!radio_on || (mode_value != 3 && mode_value != 4)) {
 		*mode_x = mode_value;
 		return 0;
@@ -779,6 +785,8 @@ wireless_apcli_reconnect_snapshot_resolve(int mode_status, int mode_value,
 	*sta_auto = 0;
 	if (mode_status != 0)
 		return mode_status;
+	if (wireless_radio_mode_x_status(mode_value) != 0)
+		return EINVAL;
 	if (mode_value != 3 && mode_value != 4) {
 		*mode_x = mode_value;
 		return 0;
@@ -803,6 +811,8 @@ wireless_apcli_wisp_config_resolve(int mode_status, int mode_x,
 	*is_wisp = 0;
 	if (mode_status != 0)
 		return mode_status;
+	if (wireless_radio_mode_x_status(mode_x) != 0)
+		return EINVAL;
 	if (mode_x != 3 && mode_x != 4)
 		return 0;
 	if (radio_status != 0)
