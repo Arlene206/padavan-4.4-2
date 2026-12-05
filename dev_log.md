@@ -1,3 +1,10 @@
+## 2026-12-05 UTC — Synchronize process comm-boundary static checker
+
+- Exact Process run #47533296509 on `e13e59e4e002cecdbfa73b30972dd74a9cd95d42` compiled and executed the process inventory C sanitizer regression, then failed in the following Python source checker, which still asserted the obsolete `comm_length > sizeof(comm)-1` condition and removed test name.
+- Parent `ddde6d62811042453f5ff4b925e8445fb89a6156` already implements the conservative full-width comm gate and dispatches matching/mismatching long-script argv1 tests, plus exact-15 ambiguous comm rejection and argv0-confirmed match.
+- Updated the static checker to require the >= 15-byte potentially truncated condition, argv1 fallback, comm-only fail-closed gate and all four regression names. Only workflow contract and handoff/devlog changed in this commit.
+- Parent XY-C1 #47533392231 and other Actions were queued/in progress at last poll. The new commit must be validated on its exact SHA, including Process and XY-C1.
+
 ## 2026-12-05 UTC — Require argv identity for full-width Linux comm fields
 
 - The initial 15-byte comm fix marked full-width fields as potentially truncated, but its unconditional comm equality fallback still accepted a 15-byte requested name from comm alone. That is ambiguous: a longer process can share the same 15-byte prefix, and could be mistaken for the requested daemon.

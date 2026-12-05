@@ -1,27 +1,28 @@
-# Current handoff — 2026-12-05 UTC (require argv evidence for full-width comm)
+# Current handoff — 2026-12-05 UTC (align comm-boundary checker)
 
 ## Repository state
 
-- Repository `Arlene206/padavan-4.4-2`; parent main before this follow-up: `e13e59e4e002cecdbfa73b30972dd74a9cd95d42`.
+- Repository `Arlene206/padavan-4.4-2`; parent main before this CI correction: `ddde6d62811042453f5ff4b925e8445fb89a6156`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; untouched.
-- Exact-head GitHub Actions are the host/build validation authority; no local source checkout.
+- Exact-head GitHub Actions are the host-test/build authority; no local source checkout.
 
-## Process inventory comm matching
+## Process inventory comm-boundary fix
 
-- Linux `/proc/PID/stat` comm is at most 15 visible bytes. A full-width 15-byte field is inherently ambiguous: it can be an exact 15-byte name or the prefix of a longer name. The parser marks it potentially truncated and requires executable argv0 basename or exact script argv1 evidence for a match.
-- Parent `e13e59e4e002cecdbfa73b30972dd74a9cd95d42` introduced 15-byte truncation detection and realistic long-script fixtures, but the first patch temporarily retained unconditional exact comm equality. Re-examining the boundary shows this would falsely accept a longer process sharing the first 15 bytes when the requested name is exactly 15 bytes. This follow-up restores fail-closed equality only for shorter-than-15 comm fields, and adds tests for ambiguous full-width comm without matching argv evidence versus a verified 15-byte executable basename.
-- Parent exact Actions #47533296509 (Process lifecycle), #47533296379 (inventory) and #47533296430 (XY-C1) were pending at last poll. The new head needs fresh exact-SHA validation.
+- Linux `/proc/PID/stat` provides at most 15 visible comm bytes. A full-width field may be an exact 15-byte name or a longer name truncated by the kernel. Current source correctly marks it potentially truncated and allows a match only with executable argv0 basename or a 15-byte prefix plus exact argv1 basename; comm-only matching is disabled for full-width fields.
+- Exact Process workflow #47533296509 on `e13e59e4e002cecdbfa73b30972dd74a9cd95d42` compiled and executed the C regression, then failed in the following static checker because it still required obsolete `comm_length > 15` and an old test name. Inventory #47533296379 and AI handoff #47533296406 passed; XY-C1 #47533296430 remained in progress at last poll.
+- Parent `ddde6d62811042453f5ff4b925e8445fb89a6156` now has four dispatched source regressions: long-script argv1 match, mismatched argv1 rejection, ambiguous exact-15 comm without argv evidence, and true exact-15 executable basename match. This commit synchronizes the workflow's assertions with that behavior.
+- Exact Process/Inventory/AI/XY Actions for the new SHA must be checked. No firmware L3/hardware L4 claim is made for this source slice.
 
 ## First action for next session
 
-1. Check Process lifecycle, Process inventory, AI handoff and XY-C1 Actions for the current SHA; review compiler/sanitizer logs.
-2. Confirm long-script argv1 match, argv1 mismatch rejection, exact 15-byte argv0 match and ambiguous full-width comm rejection all pass.
-3. Continue another caller-backed reliability issue after exact validation; preserve the frozen backup.
+1. Inspect exact-head Process lifecycle, inventory, AI handoff and XY-C1 Actions; examine all failed job logs.
+2. Confirm the C sanitizer executable and the updated static source contract both pass; verify long-script and exact-15 positive/negative cases.
+3. Continue another caller-backed reliability issue after exact-SHA validation. Keep the frozen backup read-only.
 
 ## Rules
 
-- Complete blobs → one tree → one commit → advance `main` with `force:false` and `expected_sha`. No force-push, side branches/PRs or backup mutation.
-- PENDING is not PASS. Firmware L3 requires Build, TRX verification and artifact upload on one exact source SHA; physical-router L4 remains NOT VERIFIED.
+- Complete blobs → one tree → one commit → advance `main` with `force:false` and `expected_sha`. No force-push, branches/PRs or backup mutation.
+- PENDING is not PASS. Firmware L3 requires Build, TRX verification and artifact upload on one exact production-source SHA; physical-router L4 remains NOT VERIFIED.
 
 ---
 

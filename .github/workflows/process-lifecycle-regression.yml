@@ -947,7 +947,9 @@ jobs:
           from pathlib import Path
 
           source = Path("trunk/user/shared/src/process_inventory.c").read_text()
-          assert "comm_length > sizeof(identity->comm) - 1" in source
+          assert "comm_length >= sizeof(identity->comm) - 1" in source
+          assert "identity->comm_truncated && argv1_length > 0" in source
+          assert "(!identity->comm_truncated &&" in source
           start = source.index("proc_default_read_file(")
           opening = source.index("{", start)
           depth = 0
@@ -974,7 +976,11 @@ jobs:
           assert "test_procfs_read_eintr_retries_are_bounded" in test
           assert "process_io_open_with_retry(path, O_RDONLY" in body
           assert "test_procfs_open_eintr_retries_are_bounded" in test
-          assert "test_exact_max_length_comm_is_not_truncated" in test
+          for case in ("test_long_truncated_comm_requires_matching_argv1",
+                       "test_long_truncated_comm_rejects_unmatched_argv1",
+                       "test_exact_max_length_comm_requires_argv_identity",
+                       "test_exact_max_length_comm_matches_argv0"):
+              assert case in test, "missing comm-boundary regression: " + case
           inventory_header = Path(
               "trunk/user/shared/src/process_inventory.h"
           ).read_text()
