@@ -1,28 +1,27 @@
-# Current handoff — 2026-12-05 UTC (fix Linux 15-byte comm truncation)
+# Current handoff — 2026-12-05 UTC (require argv evidence for full-width comm)
 
 ## Repository state
 
-- Repository `Arlene206/padavan-4.4-2`; parent main before this source/test slice: `38d780f086d4a7a7c93863cbe348a8e926788812`.
+- Repository `Arlene206/padavan-4.4-2`; parent main before this follow-up: `e13e59e4e002cecdbfa73b30972dd74a9cd95d42`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; untouched.
-- No local source checkout. Exact-head GitHub Actions are the host-test/build authority.
+- Exact-head GitHub Actions are the host/build validation authority; no local source checkout.
 
-## Current work — process inventory name matching
+## Process inventory comm matching
 
-- Shared process lifecycle regressions now cover live/stale/reused `pidof` candidates, post-scan races, multiple PIDs, and clean stop after foreign PID replacement. Parent `38d780f086d4a7a7c93863cbe348a8e926788812` Process lifecycle #47532929728 was pending at last poll; inventory #47532929819, AI handoff #47532929739, MiniUPnP #47532929749/#47532929801/#47532929774 and 802.1x #47532929747 passed.
-- A real process inventory defect was identified: Linux `/proc/PID/stat` exposes `comm` in a 16-byte buffer including NUL (at most 15 visible bytes). The old parser set `comm_truncated` only when the parsed field exceeded 15 bytes, a length normal procfs never returns. Long script names with interpreter argv0 could therefore not be recognized via argv1 on routers; a synthetic unit fixture had passed only because it used an impossible long stat comm field.
-- Mark a full 15-byte comm as potentially truncated. Preserve exact comm equality for requested names exactly 15 bytes; for longer script names require both the 15-byte prefix and exact argv1 basename. Regressions now use realistic 15-byte stat fields for matching/mismatching argv1 and exact 15-byte names with empty argv0.
-- New Process lifecycle/Process inventory Actions are pending on this code/test commit. No firmware L3 or hardware L4 is claimed for this slice.
+- Linux `/proc/PID/stat` comm is at most 15 visible bytes. A full-width 15-byte field is inherently ambiguous: it can be an exact 15-byte name or the prefix of a longer name. The parser marks it potentially truncated and requires executable argv0 basename or exact script argv1 evidence for a match.
+- Parent `e13e59e4e002cecdbfa73b30972dd74a9cd95d42` introduced 15-byte truncation detection and realistic long-script fixtures, but the first patch temporarily retained unconditional exact comm equality. Re-examining the boundary shows this would falsely accept a longer process sharing the first 15 bytes when the requested name is exactly 15 bytes. This follow-up restores fail-closed equality only for shorter-than-15 comm fields, and adds tests for ambiguous full-width comm without matching argv evidence versus a verified 15-byte executable basename.
+- Parent exact Actions #47533296509 (Process lifecycle), #47533296379 (inventory) and #47533296430 (XY-C1) were pending at last poll. The new head needs fresh exact-SHA validation.
 
 ## First action for next session
 
-1. Inspect exact-head Process lifecycle and Process inventory Actions for this SHA, including compiler/sanitizer output and the positive/negative long-script cases.
-2. Diagnose any compile/runtime issue at its source without weakening comm-prefix or argv1 equality.
-3. Continue another caller-backed reliability fix after exact-SHA validation. Keep the frozen backup read-only.
+1. Check Process lifecycle, Process inventory, AI handoff and XY-C1 Actions for the current SHA; review compiler/sanitizer logs.
+2. Confirm long-script argv1 match, argv1 mismatch rejection, exact 15-byte argv0 match and ambiguous full-width comm rejection all pass.
+3. Continue another caller-backed reliability issue after exact validation; preserve the frozen backup.
 
 ## Rules
 
-- Complete blobs → one tree → one commit → advance `main` with `force:false` and `expected_sha`. No force-push, branches/PRs or backup mutation.
-- PENDING is not PASS. Firmware L3 requires Build, TRX verification and artifact upload on the same exact production-source SHA; physical-router L4 remains NOT VERIFIED.
+- Complete blobs → one tree → one commit → advance `main` with `force:false` and `expected_sha`. No force-push, side branches/PRs or backup mutation.
+- PENDING is not PASS. Firmware L3 requires Build, TRX verification and artifact upload on one exact source SHA; physical-router L4 remains NOT VERIFIED.
 
 ---
 

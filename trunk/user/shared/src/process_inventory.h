@@ -19,7 +19,7 @@ struct process_identity {
 	unsigned long long argv0_hash;
 	unsigned long long argv1_hash;
 	char comm[16];
-	/* Full 15-byte Linux comm may be truncated; exact names still match. */
+	/* Full 15-byte Linux comm may be truncated and needs argv evidence. */
 	unsigned char comm_truncated;
 };
 

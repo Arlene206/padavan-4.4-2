@@ -1,3 +1,10 @@
+## 2026-12-05 UTC — Require argv identity for full-width Linux comm fields
+
+- The initial 15-byte comm fix marked full-width fields as potentially truncated, but its unconditional comm equality fallback still accepted a 15-byte requested name from comm alone. That is ambiguous: a longer process can share the same 15-byte prefix, and could be mistaken for the requested daemon.
+- Keep exact comm-only matching for fields shorter than 15 bytes. When comm fills the kernel's 15-byte field, require an exact executable argv0 basename or a 15-byte prefix plus exact argv1 basename. The empty-cmdline path also remains fail-closed for full-width comm.
+- Updated regressions: an ambiguous 15-byte comm without matching argv evidence is ABSENT; a true exact-15-byte executable whose argv0 basename matches is RUNNING. Long-script argv1 positive and mismatched-argv1 negative tests remain.
+- Parent `e13e59e4e002cecdbfa73b30972dd74a9cd95d42` Process lifecycle #47533296509, inventory #47533296379, AI handoff #47533296406 and XY-C1 #47533296430 were pending at last poll; this follow-up requires new exact-head runs.
+
 ## 2026-12-05 UTC — Correct process matching for the Linux 15-byte comm limit
 
 - `proc_parse_stat()` previously marked `comm_truncated` only when the parsed field exceeded 15 bytes. Linux task comm is capped at 15 visible bytes, so real procfs never supplies such a longer value. The argv1 fallback for long script names was consequently unreachable on-device, even though the synthetic unit fixture passed with an impossible long comm field.

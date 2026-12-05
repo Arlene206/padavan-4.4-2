@@ -395,9 +395,11 @@ proc_read_identity(const char *process_name, pid_t pid,
 			   !strncmp(identity->comm, process_name,
 				    sizeof(identity->comm) - 1) &&
 			   !strcmp(proc_basename(second), process_name)) ||
-			  !strcmp(identity->comm, process_name);
+			  (!identity->comm_truncated &&
+			   !strcmp(identity->comm, process_name));
 		ops->release(context, argv0);
-	} else if (!strcmp(identity->comm, process_name)) {
+	} else if (!identity->comm_truncated &&
+		   !strcmp(identity->comm, process_name)) {
 		matched = 1;
 	}
 	if (!matched)

@@ -738,7 +738,7 @@ test_long_truncated_comm_rejects_unmatched_argv1(void)
 }
 
 static void
-test_exact_max_length_comm_matches_without_argv1(void)
+test_exact_max_length_comm_requires_argv_identity(void)
 {
 	const char *entries[] = { "123" };
 	const char process_name[] = "123456789012345";
@@ -746,14 +746,31 @@ test_exact_max_length_comm_matches_without_argv1(void)
 	struct process_snapshot snapshot;
 
 	fake_init(&context, entries, 1);
-	fake_add(&context, 123, process_name, "");
+	/* A full-width comm is ambiguous without a matching argv identity. */
+	fake_add(&context, 123, process_name, "/usr/bin/worker");
+	assert(process_inventory_scan_with_ops(process_name, &snapshot,
+						&fake_ops, &context) ==
+	       PROCESS_PRESENCE_ABSENT);
+	assert(snapshot.count == 0 && snapshot.items == NULL);
+}
+
+static void
+test_exact_max_length_comm_matches_argv0(void)
+{
+	const char *entries[] = { "123" };
+	const char process_name[] = "123456789012345";
+	char executable[64];
+	struct fake_context context;
+	struct process_snapshot snapshot;
+
+	snprintf(executable, sizeof(executable), "/usr/bin/%s", process_name);
+	fake_init(&context, entries, 1);
+	fake_add(&context, 123, process_name, executable);
 	assert(process_inventory_scan_with_ops(process_name, &snapshot,
 						&fake_ops, &context) ==
 	       PROCESS_PRESENCE_RUNNING);
 	assert(snapshot.count == 1);
-	/* Full-width comm may be truncated, but exact equality still matches. */
 	assert(snapshot.items[0].comm_truncated == 1);
-	assert(strcmp(snapshot.items[0].comm, process_name) == 0);
 	process_snapshot_release(&snapshot);
 }
 
@@ -889,7 +906,8 @@ main(void)
 	test_argv1_argument_does_not_spoof_truncated_comm();
 	test_long_truncated_comm_requires_matching_argv1();
 	test_long_truncated_comm_rejects_unmatched_argv1();
-	test_exact_max_length_comm_matches_without_argv1();
+	test_exact_max_length_comm_requires_argv_identity();
+	test_exact_max_length_comm_matches_argv0();
 	test_procfs_read_eintr_retries_are_bounded();
 	test_process_io_read_eintr_retries_are_bounded();
 	test_procfs_open_eintr_retries_are_bounded();
