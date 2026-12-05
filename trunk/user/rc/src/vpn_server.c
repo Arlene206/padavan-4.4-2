@@ -28,6 +28,7 @@
 #include "rc.h"
 #include "firewall_ppp_interface_policy.h"
 #include "vpn_server_lease_policy.h"
+#include "vpn_server_route_acl_policy.h"
 #include "vpn_server_lease_lock.h"
 #include "vpn_server_lifecycle_lock.h"
 #include "vpn_server_restart_policy.h"
@@ -46,7 +47,7 @@
 #include <file_write_status.h>
 
 #define VPNS_LOG_NAME		"VPN server"
-#define VPN_SERVER_ACL_CREDENTIAL_MAX 32
+#define VPN_SERVER_ACL_CREDENTIAL_MAX VPN_SERVER_ROUTE_ACL_USERNAME_MAX
 
 struct vpn_server_acl_entry {
 	char username[VPN_SERVER_ACL_CREDENTIAL_MAX + 1];
@@ -2309,14 +2310,19 @@ int
 vpns_route_to_remote_lan(const char *cname, char *ifname, char *gw, int add)
 {
 	struct vpn_server_route_acl_snapshot snapshot;
-	int i, route_status;
+	int i, route_status, peer_lookup_status;
 	int saved_errno;
 
-	if (!cname || !cname[0] || !ifname || !ifname[0] ||
-	    strlen(cname) > VPN_SERVER_ACL_CREDENTIAL_MAX) {
+	if (!ifname || !ifname[0]) {
 		errno = EINVAL;
 		return EINVAL;
 	}
+	peer_lookup_status = vpn_server_route_acl_peer_lookup_status(cname);
+	if (peer_lookup_status < 0)
+		return EINVAL;
+	/* A longer valid peer name cannot match the bounded ACL username field. */
+	if (peer_lookup_status == 0)
+		return 0;
 
 	if (vpn_server_read_route_acl_snapshot(&snapshot) != 0) {
 		saved_errno = errno ? errno : EIO;

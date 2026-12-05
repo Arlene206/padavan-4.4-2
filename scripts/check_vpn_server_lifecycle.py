@@ -139,6 +139,8 @@ lease_lock_test=read("trunk/user/rc/src/tests/vpn_server_lease_lock.c")
 lease_lock_ppp_test=read("trunk/user/rc/src/tests/vpn_server_lease_lock_ppp.c")
 lease_policy=read("trunk/user/rc/src/vpn_server_lease_policy.h")
 lease_policy_test=read("trunk/user/rc/src/tests/vpn_server_lease_policy.c")
+route_acl_policy=read("trunk/user/rc/src/vpn_server_route_acl_policy.h")
+route_acl_policy_test=read("trunk/user/rc/src/tests/vpn_server_route_acl_policy.c")
 rc=read("trunk/user/rc/src/rc.c")
 services=read("trunk/user/rc/src/services.c")
 boot_services=body(services,"int\nstart_services_once(int is_ap_mode)")
@@ -779,6 +781,8 @@ require("start_vpn_server();" in body(services,"start_services_once(int is_ap_mo
 require('record_service_stop_status(&stop_status, "VPN server", stop_vpn_server());' in body(services,"stop_services(int stopall)"),"service stop result must be aggregated")
 require("return stop_status;" in body(services,"stop_services(int stopall)"),"service stop failure must reach caller")
 for p in ("trunk/user/rc/src/vpn_server.c","trunk/user/rc/src/vpn_openvpn.c",
+           "trunk/user/rc/src/vpn_server_route_acl_policy.h",
+           "trunk/user/rc/src/tests/vpn_server_route_acl_policy.c",
           "trunk/user/openvpn/openvpn-cert.sh",
           "trunk/user/rc/src/vpn_server_lifecycle_lock.h",
           "trunk/user/rc/src/vpn_server_lease_lock.h",
@@ -1836,6 +1840,17 @@ for path in ("trunk/user/rc/src/l2tp_config_file.h",
 require("l2tp-config-file" in workflow and
         "tests/l2tp_config_file.c" in workflow,
         "VPN workflow does not compile and run rp-L2TP config regression")
+for path in ("trunk/user/rc/src/vpn_server_route_acl_policy.h",
+             "trunk/user/rc/src/tests/vpn_server_route_acl_policy.c"):
+    push_paths, pull_request_section = workflow.split("  pull_request:", 1)
+    pull_paths = pull_request_section.split("  workflow_dispatch:", 1)[0]
+    require(push_paths.count("      - '" + path + "'") == 1 and
+            pull_paths.count("      - '" + path + "'") == 1,
+            f"VPN route-ACL peer regression workflow path missing or duplicated: {path}")
+require("vpn-server-route-acl-policy" in workflow and
+        "tests/vpn_server_route_acl_policy.c" in workflow,
+        "VPN route-ACL peer-name regression is not compiled by the VPN workflow")
+
 
 
 route_snapshot=body(vpn,"vpn_server_read_route_acl_snapshot(struct vpn_server_route_acl_snapshot *snapshot)")
@@ -1870,6 +1885,17 @@ require("nvram_safe_get" not in route_callback and
 require("vpn_server_route_netmask_status" in config_policy and
         "test_route_netmask_validation" in config_policy_test,
         "VPN remote-LAN ACL mask validation needs unit regression")
+require("#define VPN_SERVER_ACL_CREDENTIAL_MAX VPN_SERVER_ROUTE_ACL_USERNAME_MAX" in vpn and
+        "vpn_server_route_acl_peer_lookup_status(cname)" in route_acl_policy and
+        "VPN_SERVER_ROUTE_ACL_USERNAME_MAX 32" in route_acl_policy and
+        "test_route_acl_peer_lookup_bounds" in route_acl_policy_test and
+        "test_route_acl_peer_lookup_rejects_empty_identity" in route_acl_policy_test,
+        "VPN route-ACL peer-name bound and long-peer no-match regression missing")
+require("peer_lookup_status == 0" in route_callback and
+        "if (peer_lookup_status == 0)\n\t\treturn 0;" in route_callback and
+        route_callback.index("peer_lookup_status == 0") <
+        route_callback.index("vpn_server_read_route_acl_snapshot(&snapshot)"),
+        "valid peer names that exceed the ACL field must skip impossible route lookups without failing VPN callbacks")
 
 shared_dependency_reader=body(vpn,"vpn_server_read_shared_xl2tpd_dependencies(int *wan_l2tp_enabled,")
 shared_restore=body_definition(vpn,"restore_shared_xl2tpd_locked(const char *phase)")
