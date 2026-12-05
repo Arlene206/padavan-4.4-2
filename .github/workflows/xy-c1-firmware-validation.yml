@@ -739,6 +739,7 @@ on:
       - "trunk/user/shared/src/nvram_value_cache_policy.h"
       - "trunk/user/shared/src/shutils.h"
       - "trunk/user/shared/src/shutils.c"
+      - "trunk/user/shared/src/ether_addr_parse_policy.h"
       - "trunk/user/shared/src/shutils_sync_wait_policy.h"
       - "trunk/user/shared/src/shutils_waitfor_fd_policy.h"
       - "trunk/user/shared/src/shutils_pidfile_policy.h"

@@ -1,3 +1,7 @@
+## 2026-12-05 UTC — Include new Ethernet parser policy in firmware CI inputs
+
+- The strict MAC parser production wrapper includes `ether_addr_parse_policy.h`. The XY-C1 workflow's path filter already watched `shutils.c` but did not list this newly introduced header, so the later header-only ASan fix did not automatically start a fresh firmware build.
+- Added the policy header to XY-C1 production inputs. This workflow-file change itself also triggers an exact-head build, covering the final parser implementation and preventing future header-only changes from bypassing firmware integration validation.
 ## 2026-12-05 UTC — Short-circuit malformed MAC octet reads
 
 - Exact Ethernet parser run #47567104276 on `1512f9e9372ef89ec83c9413963dbff50a257bc6` caught a real out-of-bounds read under ASan: the parser evaluated the low nibble at `text[1]` even when the high-nibble read had already identified an empty/one-byte input as invalid.
