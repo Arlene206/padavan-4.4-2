@@ -80,6 +80,14 @@ require("stat -L -c '%d:%i'" in state_body and
         '[ "$ddnsto_actual_exe" = "$ddnsto_expected_exe" ]' in state_body and
         '[ "$ddnsto_actual_uid" = "$ddnsto_expected_uid" ]' in state_body,
         "RUNNING must bind each candidate to the installed executable inode and service UID")
+require(
+        state_body.index('ddnsto_actual_start=$(pl_process_start_time') <
+        state_body.index('stat -c %u "/proc/$ddnsto_process_pid"') <
+        state_body.index('stat -L -c \'%d:%i\' "/proc/$ddnsto_process_pid/exe"') <
+        state_body.index('ddnsto_actual_start_after=$(pl_process_start_time') <
+        state_body.index('[ "$ddnsto_actual_start_after" = "$ddnsto_actual_start" ] || continue') and
+        'ddnsto_actual_start_after=$(pl_process_start_time "$ddnsto_process_pid" ddnsto)' in state_body,
+        "UID and executable metadata must be bracketed by matching procfs starttime snapshots")
 require('DDNSTO_PROCESS_LIFECYCLE_LIB' in absence_body and
         'pl_process_state ddnsto' in absence_body and
         '[ "$ddnsto_procfs_status" -eq 1 ]' in absence_body,
@@ -209,6 +217,7 @@ for marker in ("spoofed executable", "foreign UID", "unreadable executable metad
                "detached daemons do not retain FD 9", "serialized restart",
                "numeric PID", "lock-serialized", "confirmed ABSENT",
                 "PID reuse between process snapshots",
+                "PID reuse during procfs metadata collection is not signalled",
                "exit 3", "exit 4"):
     require(marker in test, f"regression omits lifecycle lock contract {marker}")
 require('flock -n 8' in test and 'TERM-BEGIN' in test and

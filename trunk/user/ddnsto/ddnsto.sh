@@ -121,6 +121,19 @@ ddnsto_process_state() {
 				[ "$ddnsto_actual_uid" = "$ddnsto_expected_uid" ] || return 2
 				ddnsto_actual_exe=$(stat -L -c '%d:%i' "/proc/$ddnsto_process_pid/exe" 2>/dev/null) || return 2
 				[ "$ddnsto_actual_exe" = "$ddnsto_expected_exe" ] || return 2
+				# UID and executable are separate procfs reads. A PID may be
+				# recycled between them, so re-read starttime before accepting it.
+				if ddnsto_actual_start_after=$(pl_process_start_time "$ddnsto_process_pid" ddnsto); then
+					:
+				else
+					ddnsto_start_status=$?
+					case "$ddnsto_start_status" in
+						1) continue ;;
+						*) return 2 ;;
+					esac
+				fi
+				[ "$ddnsto_actual_start_after" = "$ddnsto_actual_start" ] || continue
+				ddnsto_actual_start=$ddnsto_actual_start_after
 				ddnsto_validated_pids="${ddnsto_validated_pids}${ddnsto_validated_pids:+ }$ddnsto_process_pid"
 				ddnsto_validated_snapshot="${ddnsto_validated_snapshot}${ddnsto_validated_snapshot:+ }$ddnsto_process_pid $ddnsto_actual_start"
 				ddnsto_process_count=$((ddnsto_process_count + 1))

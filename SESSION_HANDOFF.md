@@ -1,34 +1,33 @@
-# Current handoff — 2026-12-05 UTC (Dropbear PID-generation regression correction)
+# Current handoff — 2026-12-05 UTC (DDNSTO procfs generation snapshot)
 
 ## Repository state
 
-- Repository `Arlene206/padavan-4.4-2`; parent main: `96d682432c42631ea4589c246818be5a19b9722b`.
+- Repository `Arlene206/padavan-4.4-2`; parent main before this slice: `43b097e3abd906b2c3b14a829c2807024b3c7f3f`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; untouched.
-- No local checkout/compiler; exact-source GitHub Actions are the validation source.
+- No local checkout/compiler is available; validate on exact-source GitHub Actions.
 
-## Dropbear PID-generation fix
+## DDNSTO process identity race
 
-- Production fix in `96d682432c42631ea4589c246818be5a19b9722b` brackets `/proc/PID/exe` inode lookup with strict before/after `/proc/PID/stat` snapshots and rejects changed starttime or comm.
-- Exact Dropbear #47528888182 failed only in the new test harness assertion: stat wrapper variable increments occurred inside command substitution and therefore did not persist in the parent shell; the injected proc stat fixture also omitted its final newline.
-- This test-only correction stores the call counter in a file, writes newline-terminated proc stat records, and models the full stale-read interleaving: old Dropbear stat → same-executable replacement Dropbear generation during executable resolution → different comm published before the after-snapshot. An unguarded implementation would accept old stat + replacement executable; the fix must reject and send no signal.
-- New exact Dropbear, Process inventory, AI handoff and XY-C1 checks are pending for this correction SHA. Firmware L3 remains unverified until Build, TRX and artifact upload all pass.
+- `ddnsto_process_state()` read process starttime once, then fetched UID and executable inode through separate procfs operations. A PID recycled during these reads to another process with the same UID, comm and executable inode could be accepted with the old starttime token and then pass the signal-snapshot comparison.
+- The candidate is now bracketed by a second `pl_process_start_time()` after UID/executable reads. A changed generation is skipped; unreadable/malformed after-state remains UNKNOWN. Only an unchanged starttime is published in the immutable PID/start snapshot.
+- Added an interleaving regression during the second `ddnsto_signal_validated_processes()` scan. The fake stat command replaces PID 12345 after the before-snapshot while preserving UID and executable inode, changes starttime, and proves TERM is not sent.
+- Exact DDNSTO lifecycle, Process inventory, AI handoff and XY-C1 checks are pending on this commit. Firmware L3 requires Build XY-C1, TRX verification and artifact upload on the exact product-source SHA.
 
-## Previous validation
+## Last verified Dropbear results
 
-- Parent `96d682432c42631ea4589c246818be5a19b9722b`: Dropbear #47528888182 passed syntax and existing host-key/process cases, then failed at the test's non-persistent injection-counter assertion.
-- Process inventory #47528035020, AI handoff #47528035121 and Firewall Startup #47528035064 PASS on parent `b961ae4...`.
-- Parent XY-C1 #47528035026 remained in Build at last poll; TRX/artifact were pending.
+- Dropbear lifecycle #47529169404 PASS on `43b097e3abd906b2c3b14a829c2807024b3c7f3f`; Process inventory #47529169310 PASS; Process inventory artifact #47529169370 PASS (artifact #15935868684); AI handoff #47529169289 PASS.
+- XY-C1 #47528888165 was still running on Dropbear production source `96d682432c42631ea4589c246818be5a19b9722b` at the previous poll. Recheck its Build/TRX/artifact status.
 
 ## First action for next session
 
-1. Verify exact-head Dropbear lifecycle regression; fix the first failing assertion without weakening race coverage.
-2. Check exact Process inventory and AI handoff; verify XY-C1 Build/TRX/artifact.
-3. Continue an independent source-backed reliability defect; keep backup read-only.
+1. Check exact-head DDNSTO lifecycle, source contract and process inventory Actions; fix the first failing assertion without weakening the race test.
+2. Verify exact-source XY-C1 Build, TRX and artifact. Do not infer L3 from host tests.
+3. Continue another distinct caller-backed process/lifecycle reliability issue; keep the backup read-only.
 
 ## Rules
 
-- Blobs → one tree → one commit → main fast-forward with `force:false` and `expected_sha`; no force-push, branch/PR or backup mutation.
-- Preserve root `dev_log.md` entries and archive shards. PENDING is not PASS. Physical-router L4 remains NOT VERIFIED.
+- Complete blobs → one tree → one commit → advance main with `force:false` and `expected_sha`. No force-push, branch, PR or backup mutation.
+- Preserve every root `dev_log.md` entry and archived dev-log shard/index. PENDING is not PASS; physical-router L4 remains NOT VERIFIED.
 
 ---
 # Cross-session execution mandate

@@ -18,11 +18,13 @@ TEST_PROC_UID="$(id -u)"
 TEST_PROC_STAT_FAIL=0
 TEST_PROC_PIDS_FILE="$TEST_TMP/proc-pids"
 TEST_PROC_START_TIME_FILE="$TEST_TMP/proc-start-time"
+TEST_REUSE_EXE_LOOKUPS_FILE="$TEST_TMP/reuse-exe-lookups"
+TEST_REUSE_DURING_EXE_LOOKUP_CALL=0
 DDNSTO_PROCESS_LIFECYCLE_LIB="$ROOT/trunk/user/shared/scripts/process_lifecycle.sh"
 DDNSTO_PROC_ROOT="$TEST_TMP/proc"
 TEST_HELPERS="$TEST_TMP/helpers.sh"
 LOCK_FILE="$TEST_TMP/.ddnsto.lifecycle.lock"
-export TEST_TMP TEST_STATE TEST_LOG TEST_SLEEP_LOG TEST_NVRAM_LOG TEST_OPS TEST_DAEMON_PID TEST_PIDOF_CALLS TEST_ENABLE_FILE TEST_PROC_EXE_ID TEST_PROC_UID TEST_PROC_STAT_FAIL TEST_PROC_PIDS_FILE TEST_PROC_START_TIME_FILE DDNSTO_PROCESS_LIFECYCLE_LIB DDNSTO_PROC_ROOT
+export TEST_TMP TEST_STATE TEST_LOG TEST_SLEEP_LOG TEST_NVRAM_LOG TEST_OPS TEST_DAEMON_PID TEST_PIDOF_CALLS TEST_ENABLE_FILE TEST_PROC_EXE_ID TEST_PROC_UID TEST_PROC_STAT_FAIL TEST_PROC_PIDS_FILE TEST_PROC_START_TIME_FILE TEST_REUSE_EXE_LOOKUPS_FILE TEST_REUSE_DURING_EXE_LOOKUP_CALL DDNSTO_PROCESS_LIFECYCLE_LIB DDNSTO_PROC_ROOT
 
 mkdir -p "$TEST_BIN" "$DDNSTO_PROC_ROOT/1"
 printf '%s\n' '1 (init) S 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1' > "$DDNSTO_PROC_ROOT/1/stat"
@@ -147,6 +149,22 @@ if [ "$1" = "-L" ] && [ "$2" = "-c" ] && [ "$3" = "%d:%i" ]; then
 		"$DDNSTO_BIN") echo 8:128; exit 0 ;;
 		/proc/*/exe)
 			[ "$TEST_PROC_STAT_FAIL" = 0 ] || exit 1
+			if [ "${TEST_REUSE_DURING_EXE_LOOKUP_CALL:-0}" -gt 0 ] &&
+			   [ "$4" = "/proc/12345/exe" ]; then
+				lookup_count=$(cat "$TEST_REUSE_EXE_LOOKUPS_FILE" 2>/dev/null || echo 0)
+				lookup_count=$((lookup_count + 1))
+				printf '%s\n' "$lookup_count" > "$TEST_REUSE_EXE_LOOKUPS_FILE"
+				if [ "$lookup_count" -eq "$TEST_REUSE_DURING_EXE_LOOKUP_CALL" ]; then
+					# Keep UID and executable inode unchanged while replacing
+					# the proc generation after the caller's before-snapshot.
+					printf '200\n' > "$TEST_PROC_START_TIME_FILE.12345"
+					awk -v pid=12345 -v start_time=200 'BEGIN {
+						printf "%s (ddnsto) S", pid
+						for (i = 0; i < 18; i++) printf " 1"
+						printf " %s\n", start_time
+					}' > "$DDNSTO_PROC_ROOT/12345/stat"
+				fi
+			fi
 			echo "$TEST_PROC_EXE_ID"
 			exit 0
 			;;
@@ -429,6 +447,35 @@ unset TEST_REUSE_PID_ON_CALL
 [ "$(cat "$TEST_PROC_START_TIME_FILE.12345")" = 200 ] || fail "PID reuse injection did not run"
 rm -f "$TEST_PROC_START_TIME_FILE.12345"
 echo "DDNSTO PID reuse between process snapshots is not signalled: PASS"
+
+# Recycle PID 12345 during the second identity scan, after its before-starttime
+# read but before UID/executable validation completes. Keep replacement UID,
+# comm and executable inode identical so only the after-starttime check detects it.
+: > "$TEST_LOG"
+: > "$TEST_PIDOF_CALLS"
+: > "$TEST_PROC_PIDS_FILE"
+: > "$TEST_REUSE_EXE_LOOKUPS_FILE"
+printf '100\n' > "$TEST_PROC_START_TIME_FILE"
+printf '100\n' > "$TEST_PROC_START_TIME_FILE.12345"
+echo running > "$TEST_STATE"
+TEST_REUSE_DURING_EXE_LOOKUP_CALL=2
+export TEST_REUSE_DURING_EXE_LOOKUP_CALL
+if ddnsto_signal_validated_processes TERM; then
+	reuse_during_lookup_status=0
+else
+	reuse_during_lookup_status=$?
+fi
+unset TEST_REUSE_DURING_EXE_LOOKUP_CALL
+[ "$reuse_during_lookup_status" -ne 0 ] ||
+	fail "PID replacement during executable lookup was accepted for signalling"
+[ "$(cat "$TEST_REUSE_EXE_LOOKUPS_FILE")" = 2 ] ||
+	fail "PID-reuse injection did not run during signal-snapshot revalidation"
+[ "$(cat "$TEST_PROC_START_TIME_FILE.12345")" = 200 ] ||
+	fail "replacement process generation was not installed"
+[ ! -s "$TEST_LOG" ] ||
+	fail "TERM was sent to a PID recycled during procfs metadata collection"
+rm -f "$TEST_PROC_START_TIME_FILE.12345"
+echo "DDNSTO PID reuse during procfs metadata collection is not signalled: PASS"
 
 # Signal snapshot parsing must preserve every PID/start-time pair.
 : > "$TEST_LOG"

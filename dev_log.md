@@ -1,3 +1,12 @@
+## 2026-12-05 UTC — Bind DDNSTO procfs metadata to one PID generation
+
+- Found a PID-reuse TOCTOU in `ddnsto_process_state()`: starttime was read before separate UID and executable-inode procfs reads, but was not checked again afterward. A replacement process sharing UID, comm and executable inode could be accepted using the old starttime and receive TERM/KILL during signal revalidation.
+- Added a second shared `pl_process_start_time()` read after UID/executable validation. Changed starttime skips the stale candidate; missing/malformed metadata remains UNKNOWN. Only an unchanged generation enters the PID/starttime snapshot.
+- Added deterministic regression on the second signal-snapshot scan: fake stat replaces PID 12345 after the before-snapshot while preserving UID and executable identity, changes starttime, and verifies no signal is emitted.
+- Exact DDNSTO lifecycle, Process inventory, AI handoff and XY-C1 checks for this source SHA are pending. Prior Dropbear #47529169404, Process #47529169310, inventory artifact #47529169370 and AI #47529169289 passed on their exact SHAs.
+
+---
+
 ## 2026-12-05 UTC — Make Dropbear PID-reuse race injection persistent
 
 - Exact Dropbear #47528888182 on `96d682432c42631ea4589c246818be5a19b9722b` passed shell syntax and existing process identity/lifecycle cases, then failed at the new regression's injection-counter assertion.
