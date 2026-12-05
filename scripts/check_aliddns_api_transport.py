@@ -84,6 +84,8 @@ def function_body(text: str, signature: str) -> str:
 urlencode = function_body(source, "urlencode() {")
 enc = function_body(source, "enc() {")
 send_request = function_body(source, "send_request() {")
+record_id_validator = function_body(source, "aliddns_record_id_is_numeric() {")
+query_record_info = function_body(source, "query_recordInfo() {")
 query_recordid = function_body(source, "query_recordid() {")
 update_record = function_body(source, "update_record() {")
 add_record = function_body(source, "add_record() {")
@@ -192,10 +194,19 @@ require('if [ -z "${BASH_VERSION:-}" ]; then' not in test and
         "AccessKeyId=test-access%26key" in test and
         "SubDomain=rec%26RR%3DTXT%20%22back%5Cslash.example.com%26DomainName%3Dother" in test and
         "DomainName=example.com%26DomainName%3Dother" in test and
-        "TTL=600%26Type%3DTXT" in test,
-        "AliDDNS fixture must run under POSIX /bin/sh and test RFC3986 byte encoding")
+        "TTL=600%26Type%3DTXT" in test and
+        "record-info request accepted a query-injecting record ID" in test and
+        "record-update request accepted a query-injecting record ID" in test and
+        "valid numeric record ID was not retained" in test,
+        "AliDDNS fixture must test RFC3986 values and decimal RecordId boundaries")
 require('access_key_id_encoded=$(enc "$aliddns_ak")' in send_request and
         'args="AccessKeyId=$access_key_id_encoded&Action=$1&Format=json&$2&Version=2015-01-09"' in send_request and
+        'case "$1" in' in record_id_validator and
+        '*[!0-9]*' in record_id_validator and
+        'aliddns_record_id_is_numeric "$1" || return 1' in query_record_info and
+        'aliddns_record_id_is_numeric "$1" || return 1' in update_record and
+        'RecordId=$1' in query_record_info and
+        'RecordId=$1' in update_record and
         'subdomain_encoded=$(enc "$name.$domain")' in query_recordid and
         'SubDomain=$subdomain_encoded' in query_recordid and
         'rr_encoded=$(enc "$name")' in update_record and

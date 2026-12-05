@@ -1111,7 +1111,16 @@ get_recordIP() {
 		awk -F '"' 'NR == 1 { print $4; exit }'
 }
 
+/* RecordId is API-supplied; enforce a decimal-only request boundary. */
+aliddns_record_id_is_numeric() {
+	case "$1" in
+		''|*[!0-9]*) return 1 ;;
+	esac
+	return 0
+}
+
 query_recordInfo() {
+	aliddns_record_id_is_numeric "$1" || return 1
 	send_request "DescribeDomainRecordInfo" "RecordId=$1&SignatureMethod=HMAC-SHA1&SignatureNonce=$timestamp&SignatureVersion=1.0&Timestamp=$timestamp"
 }
 
@@ -1121,6 +1130,7 @@ query_recordid() {
 }
 
 update_record() {
+	aliddns_record_id_is_numeric "$1" || return 1
 	rr_encoded=$(enc "$name") || return $?
 	ttl_encoded=$(enc "$aliddns_ttl") || return $?
 	hostIP_tmp=$(enc "$hostIP") || return $?

@@ -21,6 +21,7 @@ sed -n '/^aliddns_nvram_write_checked() {/,/^}/p' "$SOURCE" >> "$FUNCTIONS"
 sed -n '/^aliddns_update_failed() {/,/^}/p' "$SOURCE" >> "$FUNCTIONS"
 sed -n '/^aliddns_ipv4_valid() {/,/^}/p' "$SOURCE" >> "$FUNCTIONS"
 sed -n '/^aliddns_ipv6_valid() {/,/^}/p' "$SOURCE" >> "$FUNCTIONS"
+sed -n '/^aliddns_record_id_is_numeric() {/,/^}/p' "$SOURCE" >> "$FUNCTIONS"
 sed -n '/^query_recordid() {/,/^}/p' "$SOURCE" >> "$FUNCTIONS"
 sed -n '/^query_recordInfo() {/,/^}/p' "$SOURCE" >> "$FUNCTIONS"
 sed -n '/^update_record() {/,/^}/p' "$SOURCE" >> "$FUNCTIONS"
@@ -236,6 +237,27 @@ domain='example.com'
 query_recordid >/dev/null || fail "wildcard query failed"
 grep -Fq 'SubDomain=%2A.example.com' "$CURL_CONFIG_LOG" ||
 	fail "wildcard record name was not encoded as %2A"
+
+# Record IDs come from API responses; both request builders must reject
+# non-decimal input before invoking curl.
+reset_scenario transport-success
+count_before="$(cat "$CURL_COUNT_FILE")"
+if query_recordInfo '123&Action=Delete'; then
+	fail "record-info request accepted a query-injecting record ID"
+fi
+if update_record '123&Action=Delete'; then
+	fail "record-update request accepted a query-injecting record ID"
+fi
+if update_record '12x3'; then
+	fail "record-update request accepted a non-numeric ID"
+fi
+[ "$(cat "$CURL_COUNT_FILE")" = "$count_before" ] ||
+	fail "malformed record IDs reached curl"
+
+reset_scenario transport-success
+query_recordInfo '123456789' >/dev/null || fail "valid record ID was rejected"
+grep -Fq 'RecordId=123456789' "$CURL_CONFIG_LOG" ||
+	fail "valid numeric record ID was not retained"
 
 reset_scenario add-success
 aliddns_ak='test-access&key'
