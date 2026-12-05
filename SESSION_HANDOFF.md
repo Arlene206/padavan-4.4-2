@@ -1,34 +1,34 @@
-# Current handoff — 2026-12-05 UTC (Dropbear PID-generation snapshot)
+# Current handoff — 2026-12-05 UTC (Dropbear PID-generation regression correction)
 
 ## Repository state
 
-- Repository `Arlene206/padavan-4.4-2`; parent main before this fix: `b961ae4dc8d4805b8a2d91f263096af4a26b01fe`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; untouched and read-only.
-- No local checkout/compiler is available; use exact-source shell, process inventory and XY-C1 Actions.
+- Repository `Arlene206/padavan-4.4-2`; parent main: `96d682432c42631ea4589c246818be5a19b9722b`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; untouched.
+- No local checkout/compiler; exact-source GitHub Actions are the validation source.
 
-## Dropbear process identity race
+## Dropbear PID-generation fix
 
-- Found a PID-reuse TOCTOU in `dropbear_process_identity_matches()`: it read `/proc/PID/stat` (comm/starttime) and then separately resolved `/proc/PID/exe`. A PID could be recycled by a different process running the same Dropbear executable between those calls; stale comm/starttime plus the replacement executable inode could pass and direct TERM/KILL at the replacement.
-- This fix factors strict proc-stat parsing into `dropbear_process_stat_identity_read()`, samples the complete live Dropbear process identity before and after executable inode lookup, and only accepts matching starttimes. Missing/malformed procfs remains UNKNOWN; a definite generation or comm mismatch is rejected.
-- Regression injects a same-executable PID replacement immediately before the second `stat -L` lookup while `func_stop()` revalidates the saved PID/starttime. It asserts the replacement comm is observed and no signal is sent.
-- Exact Dropbear lifecycle and broader Process/AI/XY-C1 checks are pending on the resulting source SHA. Do not report firmware L3 until Build XY-C1, TRX verification and artifact upload all pass.
+- Production fix in `96d682432c42631ea4589c246818be5a19b9722b` brackets `/proc/PID/exe` inode lookup with strict before/after `/proc/PID/stat` snapshots and rejects changed starttime or comm.
+- Exact Dropbear #47528888182 failed only in the new test harness assertion: stat wrapper variable increments occurred inside command substitution and therefore did not persist in the parent shell; the injected proc stat fixture also omitted its final newline.
+- This test-only correction stores the call counter in a file, writes newline-terminated proc stat records, and models the full stale-read interleaving: old Dropbear stat → same-executable replacement Dropbear generation during executable resolution → different comm published before the after-snapshot. An unguarded implementation would accept old stat + replacement executable; the fix must reject and send no signal.
+- New exact Dropbear, Process inventory, AI handoff and XY-C1 checks are pending for this correction SHA. Firmware L3 remains unverified until Build, TRX and artifact upload all pass.
 
-## Latest exact validation before this slice
+## Previous validation
 
-- Main `b961ae4dc8d4805b8a2d91f263096af4a26b01fe`: Process inventory/lifecycle #47528035020 PASS; AI handoff #47528035121 PASS. Firewall Startup #47528035064 needs final confirmation. XY-C1 #47528035026 was still building at last poll (Build XY-C1 active; TRX and artifact pending).
-- SSHD lifecycle lock workflow #47527501117 PASS including ASan/UBSan lock test.
-- FRP exact lifecycle #47526486735, Process inventory #47526486708, AI handoff #47526486687 and XY-C1 #47526272638 PASS on their respective exact source SHAs.
+- Parent `96d682432c42631ea4589c246818be5a19b9722b`: Dropbear #47528888182 passed syntax and existing host-key/process cases, then failed at the test's non-persistent injection-counter assertion.
+- Process inventory #47528035020, AI handoff #47528035121 and Firewall Startup #47528035064 PASS on parent `b961ae4...`.
+- Parent XY-C1 #47528035026 remained in Build at last poll; TRX/artifact were pending.
 
 ## First action for next session
 
-1. Inspect exact-head Dropbear process identity regression and syntax; fix the first failing assertion without weakening the PID-reuse interleaving.
-2. Check Process inventory and AI handoff exact-head statuses; require XY-C1 Build/TRX/artifact before firmware L3.
-3. Continue a separate source-backed reliability defect; keep backup unchanged.
+1. Verify exact-head Dropbear lifecycle regression; fix the first failing assertion without weakening race coverage.
+2. Check exact Process inventory and AI handoff; verify XY-C1 Build/TRX/artifact.
+3. Continue an independent source-backed reliability defect; keep backup read-only.
 
 ## Rules
 
-- Blobs → one complete tree → one commit → main fast-forward with `force:false` and `expected_sha`; no force-push, branch/PR or backup mutation.
-- Preserve all root `dev_log.md` entries and archive shards. PENDING is not PASS. Physical-router L4 remains NOT VERIFIED.
+- Blobs → one tree → one commit → main fast-forward with `force:false` and `expected_sha`; no force-push, branch/PR or backup mutation.
+- Preserve root `dev_log.md` entries and archive shards. PENDING is not PASS. Physical-router L4 remains NOT VERIFIED.
 
 ---
 # Cross-session execution mandate

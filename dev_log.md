@@ -1,3 +1,12 @@
+## 2026-12-05 UTC — Make Dropbear PID-reuse race injection persistent
+
+- Exact Dropbear #47528888182 on `96d682432c42631ea4589c246818be5a19b9722b` passed shell syntax and existing process identity/lifecycle cases, then failed at the new regression's injection-counter assertion.
+- The counter was a shell variable mutated inside a command-substitution subshell, so the parent test never saw it; the fake replacement stat record also lacked a terminating newline. Production code was not implicated by this failure.
+- Reworked the fixture to persist the call count in a file and emit valid stat records. The interleaving now publishes a same-executable replacement generation during stat resolution and an unrelated final comm before the production after-snapshot.
+- Parent Process inventory #47528035020, AI handoff #47528035121 and Firewall Startup #47528035064 passed; parent XY-C1 #47528035026 had Build XY-C1 active with TRX/artifact pending.
+
+---
+
 ## 2026-12-05 UTC — Bind Dropbear procfs metadata to one PID generation
 
 - Found a PID-reuse TOCTOU in `dropbear_process_identity_matches()`: it compared comm/starttime from one `/proc/PID/stat` read with an executable inode resolved later from `/proc/PID/exe`. A PID recycled to a different process running the same executable could pass the stale identity check and receive TERM/KILL.

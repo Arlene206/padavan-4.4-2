@@ -74,8 +74,9 @@ DROPBEAR_TEST_KEY_STAT_FAIL=0
 DROPBEAR_TEST_KEY_METADATA=
 DROPBEAR_TEST_REUSE_PID=
 DROPBEAR_TEST_REUSE_CALL=0
-DROPBEAR_TEST_REUSE_COUNT=0
+DROPBEAR_TEST_REUSE_COUNT_FILE="$TEST_ROOT/dropbear-reuse-count"
 DROPBEAR_TEST_REUSE_START=
+DROPBEAR_TEST_REUSE_FINAL_START=
 TEST_REAL_STAT=$(command -v stat) || {
 	echo "host stat utility is required for the Dropbear fixture" >&2
 	exit 1
@@ -95,14 +96,22 @@ stat()
 	if [ "$1" = "-L" ] && [ "$2" = "-c" ] && [ "$3" = "%d:%i" ] &&
 	   [ -n "$DROPBEAR_TEST_REUSE_PID" ] &&
 	   [ "$4" = "$TEST_PROC_ROOT/$DROPBEAR_TEST_REUSE_PID/exe" ]; then
+		DROPBEAR_TEST_REUSE_COUNT=$(cat "$DROPBEAR_TEST_REUSE_COUNT_FILE" 2>/dev/null || echo 0)
 		DROPBEAR_TEST_REUSE_COUNT=$((DROPBEAR_TEST_REUSE_COUNT + 1))
+		printf '%s\n' "$DROPBEAR_TEST_REUSE_COUNT" > "$DROPBEAR_TEST_REUSE_COUNT_FILE"
 		if [ "$DROPBEAR_TEST_REUSE_COUNT" -eq "$DROPBEAR_TEST_REUSE_CALL" ]; then
-			# Swap the PID before stat resolves /proc/PID/exe. The replacement
-			# deliberately uses the same binary inode but an unrelated comm.
-			printf '%s (unrelated) S 1 1 1 0 -1 0 0 0 0 0 0 0 0 0 0 0 1 0 %s\\n' \
+			# Swap to a same-binary Dropbear generation while stat resolves
+			# /proc/PID/exe, then publish unrelated comm before the after-read.
+			printf '%s (dropbear) S 1 1 1 0 -1 0 0 0 0 0 0 0 0 0 0 0 1 0 %s\n' \
 				"$DROPBEAR_TEST_REUSE_PID" "$DROPBEAR_TEST_REUSE_START" \
 				> "$TEST_PROC_ROOT/$DROPBEAR_TEST_REUSE_PID/stat"
 			ln -sfn "$TEST_BIN" "$TEST_PROC_ROOT/$DROPBEAR_TEST_REUSE_PID/exe"
+			DROPBEAR_TEST_REUSE_EXE=$("$TEST_REAL_STAT" "$@") || return $?
+			printf '%s (unrelated) S 1 1 1 0 -1 0 0 0 0 0 0 0 0 0 0 0 1 0 %s\n' \
+				"$DROPBEAR_TEST_REUSE_PID" "$DROPBEAR_TEST_REUSE_FINAL_START" \
+				> "$TEST_PROC_ROOT/$DROPBEAR_TEST_REUSE_PID/stat"
+			printf '%s\n' "$DROPBEAR_TEST_REUSE_EXE"
+			return 0
 		fi
 	fi
 	"$TEST_REAL_STAT" "$@"
@@ -281,10 +290,11 @@ reset_state
 make_proc 701 dropbear "$TEST_BIN" 10001
 DROPBEAR_TEST_REUSE_PID=701
 DROPBEAR_TEST_REUSE_CALL=2
-DROPBEAR_TEST_REUSE_COUNT=0
+: > "$DROPBEAR_TEST_REUSE_COUNT_FILE"
 DROPBEAR_TEST_REUSE_START=10002
+DROPBEAR_TEST_REUSE_FINAL_START=10003
 func_stop || fail "stop did not complete after definite PID-generation mismatch"
-[ "$DROPBEAR_TEST_REUSE_COUNT" -eq 2 ] || fail "PID-reuse injection missed the saved-identity revalidation"
+[ "$(cat "$DROPBEAR_TEST_REUSE_COUNT_FILE")" = 2 ] || fail "PID-reuse injection missed saved-identity revalidation (count=$(cat "$DROPBEAR_TEST_REUSE_COUNT_FILE"))"
 [ ! -s "$TEST_SIGNALS" ] || fail "TERM/KILL was sent to the replacement process"
 case "$(cat "$TEST_PROC_ROOT/701/stat")" in
   "701 (unrelated) "*) ;;
