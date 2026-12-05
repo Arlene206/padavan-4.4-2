@@ -475,27 +475,13 @@ jobs:
                       assert 'return eval("/usr/bin/smartdns.sh","restart");' in restart_body
                       assert "stop_smartdns()" not in restart_body
                       assert "return start_smartdns();" not in restart_body
-                  elif name in ("scutclient", "mentohust"):
-                      # These launchers own the full stop/start transaction under one lock.
+                  elif name == "wireguard":
                       compact_restart = "".join(restart_body.split())
-                      service_name, enable_key, script_path = {
-                          "scutclient": ("SCUT client", "scutclient_enable", "/usr/bin/scutclient.sh"),
-                          "mentohust": ("MentoHUST", "mentohust_enable", "/usr/bin/mentohust.sh"),
-                      }[name]
-                      read_call = (
-                          'service_enabled_mode_status("' + service_name + '","' +
-                          enable_key + '",&enabled);'
-                      )
-                      assert "int enabled=0;" in compact_restart
-                      assert read_call in compact_restart
+                      assert 'service_enabled_mode_status("WireGuard","wireguard_enable",&wireguard_enable);' in compact_restart
                       assert "if(config_status!=0)returnconfig_status;" in compact_restart
-                      action = 'returneval("' + script_path + '",enabled?"restart":"stop");'
-                      assert action in compact_restart
-                      assert compact_restart.index(read_call) < compact_restart.index(
-                          "if(config_status!=0)returnconfig_status;"
-                      ) < compact_restart.index(action)
-                      assert "stop_" + name + "()" not in restart_body
-                      assert "start_" + name + "()" not in restart_body
+                      assert "if(wireguard_enable!=1)returnstop_wireguard();" in compact_restart
+                      assert 'returneval("/usr/bin/wireguard.sh","restart");' in compact_restart
+                      assert "returnstart_wireguard();" not in compact_restart
                   elif name == "sqm":
                       compact_restart = "".join(restart_body.split())
                       assert 'service_enabled_mode_status("SQM","sqm_enable",&sqm_mode);' in compact_restart
@@ -509,6 +495,28 @@ jobs:
                           "return start_" + name + "();", ""
                       )
               assert "int start_" + name + "(void);" in rc_header
+          # SCUT client and MentoHUST serialize start/stop in their shell launchers.
+          for name, service_name, enable_key, script_path in (
+              ("scutclient", "SCUT client", "scutclient_enable", "/usr/bin/scutclient.sh"),
+              ("mentohust", "MentoHUST", "mentohust_enable", "/usr/bin/mentohust.sh"),
+          ):
+              restart_body = function_body(services, "restart_" + name + "(void)")
+              compact_restart = "".join(restart_body.split())
+              read_call = (
+                  'service_enabled_mode_status("' + service_name + '","' +
+                  enable_key + '",&enabled);'
+              )
+              action = 'returneval("' + script_path + '",enabled?"restart":"stop");'
+              assert "int enabled=0;" in compact_restart
+              assert read_call in compact_restart
+              assert "if(config_status!=0)returnconfig_status;" in compact_restart
+              assert action in compact_restart
+              assert compact_restart.index(read_call) < compact_restart.index(
+                  "if(config_status!=0)returnconfig_status;"
+              ) < compact_restart.index(action)
+              assert "stop_" + name + "()" not in restart_body
+              assert "start_" + name + "()" not in restart_body
+
           optional_boot = function_body(services, "start_services_once(int is_ap_mode)")
           for daemon, process, script_path in (
               ("scutclient", "bin_scutclient", "/usr/bin/scutclient.sh"),
