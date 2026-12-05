@@ -1,38 +1,40 @@
 # Cross-session execution mandate
 
-Continue autonomous main-only engineering with caller-backed source fixes, focused regressions, complete-tree atomic commits and expected-SHA non-force updates. Preserve the frozen backup permanently. Do not repeat completed subsystem audits.
+Continue autonomous main-only engineering with caller-backed fixes, focused regressions, complete-tree atomic commits and expected-SHA non-force updates. Preserve the frozen backup permanently. Do not repeat completed subsystem audits.
 
 ## Current repository state
 
-- Main parent for the SQM lifecycle slice: `beddebc2f0d749ee9a920433d1efc919d75d0121`. The SQM coordinator currently has no inter-process lock. Both RC normal boot and delayed autostart call `/usr/lib/sqm/run.sh`; concurrent start/stop can race around qdisc programming and `/var/run/sqm/*.state` publication/deletion. RC `restart_sqm()` also performed stop and start in separate invocations.
-- Existing SQM host tests cover status observation, failed-start rollback and stop state-marker cleanup, but did not exercise cross-process serialization or atomic restart. This slice adds a stable protected lock at the public coordinator, one lock-held `restart` action, C-side checked-enable-before-teardown, and dedicated lock contention/rollback tests.
-- Process lifecycle #47487804609 on checker-fix SHA `beddebc2f0d749ee9a920433d1efc919d75d0121` was still in progress at last poll (active inventory/Optware lock steps).
-- WireGuard lifecycle #47487427759 passed on `5d70f03`. XY-C1 firmware #47487315175 is building product source `4eb629666befd199b5f8e807acf3de5b401bb21c`; at last poll Build active, TRX/artifact pending. Earlier firmware #47486269839 passed Build/TRX/artifact on older source `f5829e4` only.
+- Main before current SQM lock-policy correction: `c8294d877f57f81042cb9996c6aa6ac865fa7a6b`.
+- SQM QoS lifecycle #47488296341 on `c8294d8` FAILED in the existing state/stop test (step 4), before new lock tests ran. Exact failure: `sqm: lifecycle lock directory owner is unsafe` during inactive stop-all. GitHub Actions runner writes its lock inode as its own UID but uses the root-owned sticky `/tmp` parent (root:1777); the helper incorrectly required parent owner == caller UID. The parent is safe: only root/current-user parent owners are accepted, and group/world-writable directories still require sticky protection. The fix retains owner/mode/link validation on the actual lock file.
+- New SQM lifecycle lock, atomic restart, checked NVRAM preflight and test workflow are on main at `c8294d8`; shell syntax passed in #47488296341, but first existing test exposed the parent-owner assumption. New `run_lifecycle.sh` step was skipped because step 4 failed.
+- Process inventory #47488296363 passed on `c8294d8`. Process regression #47488296383 was still in progress at last poll (Shadowsocks/SmartDNS steps had progressed; no failure observed).
+- XY-C1 firmware #47488296766 was still in progress on exact source `c8294d8`; Build active, TRX and artifact steps pending at last poll. Previous XY-C1 #47487315175 passed on earlier product SHA `4eb6296` only.
+- WireGuard lifecycle #47487427759 passed on `5d70f03`. Process checker correction #47487804609 passed on `beddebc2`.
 - Frozen `backup/pre-plugin-overhaul-2026-11-14` remains read-only at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Physical-router L4 remains NOT VERIFIED.
 
 ## Active task
 
-1. Validate the SQM serialization/atomic restart slice on its exact SHA; require shell syntax, the existing SQM tests, new lifecycle regression and source contract to pass.
-2. Check Process lifecycle #47487804609 on `beddebc` and its exact successor; fix any genuine source/test failure without weakening assertions.
-3. Poll XY-C1 #47487315175 through Build, TRX verification and artifact upload on product source `4eb629`; only that exact source can receive firmware L3.
-4. Continue another distinct caller-backed P1 issue after these gates; avoid repeating WireGuard, SQM boot-start, AliyunDrive, AdGuardHome and already-closed WAN/PPP tasks.
+1. Run SQM syntax and all four SQM regressions on the corrected root-owned sticky-parent policy; the old `run_status.sh` must pass, followed by new lock contention/atomic restart test, start rollback, stop cleanup and C/workflow source contract.
+2. Check exact-SHA SQM, Process regression and XY-C1 firmware Actions for the correction commit. Repair real failures; do not weaken coverage.
+3. Continue the next distinct caller-backed P1 network/service defect after those gates, without reopening WireGuard, AdGuardHome, AliyunDrive or prior WAN/PPP work.
 
 ## Verification boundary
 
-- WireGuard lifecycle #47487427759: PASS on `5d70f03abefecef4c8137c4ee1f37bf9e3941a39`, including the full lock/contention/restart tests.
-- Process lifecycle #47487804609: IN_PROGRESS on `beddebc2f0d749ee9a920433d1efc919d75d0121`; active at the inventory/Optware lock regression.
-- SQM QoS lifecycle #47486269887: PASS on `f5829e467fe4656d986958933e78c2d83f39fb69` for the prior boot/status/rollback implementation; new lock/atomic restart tests pending on this slice.
-- XY-C1 #47487315175: IN_PROGRESS on `4eb629666befd199b5f8e807acf3de5b401bb21c`; Build active; TRX/artifact pending. Prior #47486269839 passed complete Build/TRX/artifact only on `f5829e4`.
-- Process inventory #47487315642: PASS on `4eb629666befd199b5f8e807acf3de5b401bb21c`.
+- SQM #47488296341: FAILED on `c8294d877f57f81042cb9996c6aa6ac865fa7a6b` at step 4; root cause established as root-owned sticky `/tmp` owner validation, corrected in next commit. Syntax check passed. New lifecycle regression was skipped.
+- Process inventory #47488296363: PASS on `c8294d8`.
+- Process regression #47488296383: IN_PROGRESS on `c8294d8` at last poll.
+- XY-C1 #47488296766: IN_PROGRESS on `c8294d8`; Build active; TRX/artifact pending.
+- Earlier XY-C1 #47487315175: PASS on exact product source `4eb629666befd199b5f8e807acf3de5b401bb21c` (L3 for that SHA only).
+- Earlier WireGuard lifecycle #47487427759: PASS on `5d70f03abefecef4c8137c4ee1f37bf9e3941a39`.
 - Router / physical-device L4: NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 
-Before ending, compare live main, exact-head Actions, source/test baseline, validation gaps and the precise first task for the next session. Do not create status-only commits when the handoff remains accurate.
+Before ending, compare live main, exact-head Actions, source/test baseline, validation gaps and the precise first task for the next session. Do not create status-only commits when handoff remains accurate.
 
 ## Exact first action for the next GPT
 
-Fetch live main and exact-head Actions. Verify the SQM lifecycle lock/atomic restart tests and checked C restart contract, then poll Process and XY-C1 for the precise SHAs above. Preserve the frozen backup; keep physical L4 NOT VERIFIED.
+Fetch live main and exact-head Actions. Confirm the SQM lock parent accepts root-owned sticky `/tmp` for non-root CI while retaining safe file ownership/mode/link checks; ensure all SQM and XY-C1 gates pass on their own exact SHAs. Preserve frozen backup; physical L4 NOT VERIFIED.
 
 ## Historical note
 

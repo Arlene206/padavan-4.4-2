@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Allow safe root-owned sticky /tmp as SQM lock parent
+
+- SQM lifecycle #47488296341 on `c8294d877f57f81042cb9996c6aa6ac865fa7a6b` passed all shell syntax checks but failed the pre-existing run_status test at inactive stop-all. The host runner's temporary lock inode is owned by the runner UID, while the legitimate shared parent `/tmp` is root-owned mode 1777; the first lock policy incorrectly required the parent to have the same owner as the caller.
+- Permit only root or the current UID as the lock parent owner. Continue requiring sticky protection whenever group/world write bits are present, and keep the lock file itself strictly caller-owned, mode 0600, regular, non-symlink and single-link. This preserves router-root behavior and lets unprivileged CI use safe shared `/tmp`.
+- Extend the SQM source contract to assert this ownership rule. Base main: `c8294d877f57f81042cb9996c6aa6ac865fa7a6b`. Exact SQM, Process and XY-C1 validations on the correction SHA are pending. Physical-router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-05 UTC — Serialize SQM shaping transitions and make RC restart atomic
 
 - Normal RC boot and delayed optional-app autostart both invoke `/usr/lib/sqm/run.sh`; the coordinator previously had no inter-process lock around qdisc programming or state-file publication/deletion. Concurrent starts could both pass the absent-state check, while stop could race a start before its state marker appeared.

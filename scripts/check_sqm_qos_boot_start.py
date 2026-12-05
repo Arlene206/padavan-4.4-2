@@ -42,6 +42,8 @@ def main() -> None:
     assert 'return eval("/usr/lib/sqm/run.sh","restart");' in restart_wrapper
     assert "SQM_LIFECYCLE_LOCK_FILE=/tmp/.sqm-qos.lifecycle.lock" in run_script
     assert "flock -n 9" in run_script
+    assert '[ "$1" != "$sqm_lock_uid" ] && [ "$1" != 0 ]' in run_script
+    assert "[ $((sqm_lock_dir_mode & 01000)) -eq 0 ]" in run_script
     assert "sqm_lifecycle_lock_acquire" in run_script
     assert "sqm_lifecycle_run_action" in run_script
     assert "start|stop|restart)" in run_script

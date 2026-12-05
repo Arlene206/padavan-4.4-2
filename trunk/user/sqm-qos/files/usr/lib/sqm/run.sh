@@ -57,7 +57,11 @@ sqm_lifecycle_lock_acquire() {
     case "$sqm_lock_uid" in ''|*[!0-9]*) return 1 ;; esac
     sqm_lock_dir_info=$(stat -c '%u %a' "$sqm_lock_dir" 2>/dev/null) || return 1
     set -- $sqm_lock_dir_info
-    if [ "$#" -ne 2 ] || [ "$1" != "$sqm_lock_uid" ]; then
+    # CI and other unprivileged callers legitimately use root-owned,
+    # sticky /tmp. Accept only the current user or root as directory owner;
+    # writable shared parents still require sticky protection below.
+    if [ "$#" -ne 2 ] ||
+       { [ "$1" != "$sqm_lock_uid" ] && [ "$1" != 0 ]; }; then
         echo "sqm: lifecycle lock directory owner is unsafe" >&2
         return 1
     fi
