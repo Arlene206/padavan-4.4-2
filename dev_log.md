@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Gate Ralink TXBF on factory calibration and preserve VPN peer identity
+
+- The 5 GHz Ralink generator now reads the MT76x2 phase-response calibration window exactly once from board-specific `OFFSET_TXBF_PARA`. The 14-byte policy matches the driver's seven 16-bit words: reject read/size errors and all-erased data, otherwise enable TXBF. Checked `wl_txbf_en` publication errors fail startup. Production commits: `40c7dbee7cf49e269e73e6ee12d6a1bc8745127c` and `485199fa4243d4853876f1862a0c1cc10ac68595`. EEPROM/MTD #47504373483 PASS; XY-C1 #47503732466 completed Build/TRX/artifact successfully on the exact TXBF production source.
+- VPN lease publication now verifies exact peer-name round trips; route callbacks safely skip peers longer than the 32-byte ACL username bound. Production commits: `1365383778724334ecdff50bbce4e6d23c4b5252` and `f43f08f7fcc22fc0bf25bcc54bd178809607e02f`. The first latest-head VPN checker runs failed on an incorrect assertion location; `1aa8cef1b75dbf72acd76dfe033025379bfb4e51` fixes the checker, and VPN server lifecycle #47506355524 PASS on that exact SHA.
+- Exact-source XY-C1 #47506139770 on `f43f08f7fcc22fc0bf25bcc54bd178809607e02f` remains IN PROGRESS at Build; TRX/artifact pending. Firewall Startup #47506139822 is IN PROGRESS. Physical router/hardware L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-05 UTC — Arbitrate OpenVPN client ownership across protocol changes
 
 - `start_vpn_client_locked()` previously checked the OpenVPN PID identity only when the current NVRAM profile selected OpenVPN. If a prior OpenVPN client remained alive after the selected profile changed to PPTP/L2TP, the PPP preflight could treat the slot as empty, replay a saved PPP route lease and launch another client.

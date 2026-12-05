@@ -1,32 +1,34 @@
 # Cross-session execution mandate
 
-Continue main-only engineering in small, independently reviewable slices. For every confirmed defect: inspect callers, edit source, add a focused regression, create one complete Git tree and atomic commit, then inspect Actions on the exact SHA. Update main only using an expected-SHA non-force fast-forward. Never rewrite history or touch the frozen backup. Do not repeat completed audits.
+Continue main-only engineering in small, independently reviewable slices. For each confirmed defect: trace callers, fix production source, add a focused regression, create one complete Git tree and atomic commit, then inspect Actions on the exact SHA. Update main only through an expected-SHA, non-force fast-forward. Never rewrite history or touch the frozen backup. Do not repeat completed audits.
 
 ## Current repository state
 
-- Main before this documentation checkpoint: `ec0bb3969d1d38d06028579f2ce7a2507d8814f5`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
-- Latest product-source tree with firmware validation: `04d93cbcc2ea12c4560c0f51843da0aee09657ab`. It includes the Ralink RADIUS IPv4 and SSID UTF-8 fixes and VPN cross-protocol ownership gate `96ba1cffe2f77b0b80bc2661775436cc5b1a0e0c`.
-- The VPN start gate independently checks the OpenVPN client PID identity before route-lease replay for every selected profile. RUNNING is an idempotent no-op; UNKNOWN blocks cleanup/start; only all-ABSENT owners permit route replay and a new launch.
-- Later descendants are source-checker/documentation commits: `7b785c9cd6367aed1562d1e2acbe16f8bd03d849`, `8ddc4238895de3d2dab94832446c15ec8f1eb84f`, and documentation checkpoints. Hardware/router L4 is not established by host tests or cross-builds.
+- Main at this checkpoint: `1aa8cef1b75dbf72acd76dfe033025379bfb4e51`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; its preservation notice is explicit. Read-only; never modify, rename, recreate, or delete it.
+- The earlier handoff's TXBF task is complete. The 5 GHz Ralink generator now reads the MT76x2 phase-response calibration window once at board-specific `OFFSET_TXBF_PARA`, requires exactly 14 bytes, rejects read/size failures, and enables TXBF only when the bytes are not all erased (`0xff`). This matches the driver's seven 16-bit phase values and its all-`0xffff` erased check. The checked `wl_txbf_en` NVRAM publication failure propagates.
+- VPN server lease publication now round-trips peer names exactly before writing a lease or adding remote-LAN routes. A later route-ACL helper treats a valid peer name longer than the ACL's 32-byte representation as an ordinary no-match, not a callback failure.
+- The latest VPN checker failure was test-only: the source contract looked for the helper call in the policy header instead of the production caller. Commit `1aa8cef1b75dbf72acd76dfe033025379bfb4e51` corrects the assertion; the exact-head VPN workflow passes.
 
-## Active task
+## Verified milestones and exact-SHA evidence
 
-Start the next source-backed item from the Ralink roadmap: verify the remaining TXBF calibration gate before `ITxBfEn`/`ETxBfEnCond` are emitted. Trace the target driver's required factory EEPROM fields and existing MTD/NVRAM access conventions first; do not infer calibration validity from the two UI NVRAM flags alone. Add a bounded, fail-closed policy and regression only if the calibration format and call path support a safe check. Otherwise record the exact blocker and continue to a different open module.
+- TXBF production fix: `40c7dbee7cf49e269e73e6ee12d6a1bc8745127c`; board-specific offset single-read fix: `485199fa4243d4853876f1862a0c1cc10ac68595`.
+- EEPROM/MTD exact-read and NAND logical mapping regression #47504373483: PASS on exact checker/test SHA `3ef8dbeced6d4a5f69c8974b6b00d2d07bc83d9c`.
+- XY-C1 #47503732466: SUCCESS on TXBF product source `485199fa4243d4853876f1862a0c1cc10ac68595`; firmware-input detection, Build XY-C1, TRX verification, and artifact upload all succeeded. This verifies MIPS firmware/TRX L3 for the TXBF production change; it does not establish physical-router L4.
+- VPN lease identity fix: `1365383778724334ecdff50bbce4e6d23c4b5252`; long peer-name route-ACL handling: `f43f08f7fcc22fc0bf25bcc54bd178809607e02f`.
+- VPN server lifecycle #47506355524: PASS on exact main `1aa8cef1b75dbf72acd76dfe033025379bfb4e51`, including the long-peer-name regression and source integration checker.
+- Exact-source XY-C1 #47506139770 on VPN production source `f43f08f7fcc22fc0bf25bcc54bd178809607e02f`: still IN PROGRESS at Build XY-C1; TRX verification and artifact upload remain PENDING.
+- Firewall Startup Stability #47506139822 on the same source `f43f08f7fcc22fc0bf25bcc54bd178809607e02f`: IN PROGRESS; its test steps had not started at the last poll. NVRAM boundary #47506139845 and Process inventory #47506139765 on that source are PASS.
+- The two failed VPN workflow runs on `f43f08f7` and `31fb664a` were caused by the same erroneous source-checker assertion; the corrected exact-head run above passes. The earlier TXBF checker failures were corrected by follow-up test-only commits; the final MTD and exact-source XY evidence above is the accepted result.
+- Physical RT3352/MT76x2 hardware, live router behavior, and all L4 tests remain NOT VERIFIED.
 
-## Verification boundary
+## Active next task
 
-- VPN server/client lifecycle #47501462355: PASS on exact main `8ddc4238895de3d2dab94832446c15ec8f1eb84f` (34 steps; includes cross-protocol policy regression and both dependent source checkers).
-- Ralink configuration #47501281753: PASS on product-source tree `04d93cbcc2ea12c4560c0f51843da0aee09657ab`, including RADIUS IPv4 and browser SSID UTF-8 regressions.
-- XY-C1 #47501281765: SUCCESS on exact product-source tree `04d93cbcc2ea12c4560c0f51843da0aee09657ab`; firmware-input detection, Build XY-C1, TRX verification and artifact upload all completed successfully. Artifact `15924893281`, `XY-C1-firmware-04d93cbcc2ea12c4560c0f51843da0aee09657ab`, 12,939,294 bytes. L3 is verified for the VPN cross-protocol owner gate and Ralink product changes in that tree.
-- Host-only XY run #47501337802 on `7b785c9cd6367aed1562d1e2acbe16f8bd03d849` skipped Build/TRX/artifact and is not L3 evidence.
-- Factory EEPROM setter source `21a022d35ae9dfdc447995338d14da8e1d752d21`: MTD #47471927827 PASS on checker descendant `4c8df95520ad9e610c3aebc536af3d07ab5e67b4`; exact-source XY-C1 #47471870874 completed Build/TRX/artifact successfully. L3 verified for that EEPROM source.
-- AI handoff validation #47501942520: PASS on previous docs SHA `ec0bb3969d1d38d06028579f2ce7a2507d8814f5`. This checkpoint triggers a new docs validation.
-- Physical router/hardware L4 remains NOT VERIFIED.
+Continue the P1 firewall/network reliability work without re-auditing completed selector checks. First settle the pending XY-C1 and Firewall Startup runs above. Then inspect the core firewall snapshot/restore lifecycle at `firewall_snapshot_core_table()`, `firewall_restore_transaction_apply()`, and their production callers. Look for a reproducible failure path that could lose a recovery snapshot, publish incomplete rules, or leave forwarding enabled after an incomplete rollback. Only change code when the call path demonstrates a real defect; add a fault-injection regression and exact workflow coverage. If that bounded review finds no defect, move to a different unreviewed P1 module rather than inventing work.
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and frozen-backup refs. Then trace TXBF calibration data flow from the 5 GHz Ralink config generator to the actual driver/EEPROM fields, and determine whether the advertised enable path can be safely gated on complete non-erased calibration. Do not change hardware calibration formats or invent offsets.
+Fetch the live main ref and the frozen backup ref read-only. Poll exact run #47506139770 (XY-C1) and #47506139822 (Firewall Startup) to completion. Do not mark either PASS before Build/TRX/artifact or all required firewall regression steps complete. Then continue the firewall snapshot/restore review above.
 
 ## Historical note
 
