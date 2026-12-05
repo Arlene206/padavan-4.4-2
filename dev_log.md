@@ -1,3 +1,24 @@
+## 2026-12-05 UTC — Encode all dynamic AliDNS query parameter values
+
+- Source commit: `d6886a149ef195c91d807238fb2fb49d2d22d9fc`.
+- AliDNS signed requests previously interpolated AccessKeyId, SubDomain, DomainName, RR and TTL directly into the query string. Values containing `&`, `=`, spaces, quotes or backslashes could alter parameter boundaries or break curl request configuration.
+- Reused the byte-oriented RFC3986 encoder per individual parameter before canonical request signing. Query, add and update paths now encode their raw values independently; wildcard `*` and root `@` are handled by the common encoder rather than ad-hoc substitutions.
+- Added shell transport regressions for reserved characters in AccessKeyId/domain/record/TTL, wildcard record names and both add/update paths. The Python source checker pins the per-field encoding and rejects legacy `name1` interpolation.
+- Exact d688 Actions: AliDDNS #47471572913 PASS (shell syntax, signed transport, IPv4/IPv6 discovery, DNS/custom-script/lifecycle/CA/HMAC checks and production contract); HTTPD #47471572910 PASS; process lifecycle/inventory #47471572911 and umbrella #47471572916 PASS.
+- Exact XY-C1 #47471572915 passed firmware-input detection and was still running Build XY-C1 at last poll; TRX/artifact pending. No L3 claim yet. Hardware L4 NOT VERIFIED.
+
+---
+
+## 2026-12-05 UTC — Normalize all factory EEPROM NVRAM setter failures
+
+- Source commit: `21a022d35ae9dfdc447995338d14da8e1d752d21`; checker repair commit: `4c8df95520ad9e610c3aebc536af3d07ab5e67b4`.
+- The four factory MAC NVRAM setters could also leave an unnormalized negative result while later writes proceeded. Consolidated all six required factory writes (LAN/WAN/2.4/5 GHz MACs, `regspec_code`, `secret_code`) behind `eeprom_nvram_set_temp_checked()`, which clears errno, calls the setter and immediately normalizes its result/errno. The caller records the first positive failure and stops before country/SKU/WPS-dependent wireless configuration.
+- First exact 21a EEPROM MTD #47471870827 ran the GNU89 C tests successfully but failed a stale production checker that still expected direct `nvram_set_temp()` calls in `get_eeprom_params()`. Updated the checker to inspect the helper, validate all six callsites, ordered MAC failure gate and subsequent required-write gate.
+- Exact EEPROM MTD #47471927827 PASS on `4c8df95520ad9e610c3aebc536af3d07ab5e67b4`. Positive return-code regression exact 0c: EEPROM #47471005289 and process inventory #47471005328 PASS.
+- Exact 21a XY-C1 #47471870874 remained at Build XY-C1 at the last poll; TRX/artifact pending. Earlier d9 source XY-C1 #47470615730 completed Build/TRX/artifact PASS. Hardware L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-05 UTC — Fail closed on regulatory and WPS NVRAM publication errors
 
 - Parent main SHA: `d9d0951ecbc4d56a4e9517a77b52a7b9abc721de`.
