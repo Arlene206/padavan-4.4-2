@@ -1,3 +1,10 @@
+## 2026-12-05 UTC — Normalize multi-PID process lifecycle snapshots
+
+- `pl_process_snapshot()` validated pidof's whitespace-separated PID tokens but then fed the original one-line output to a line-oriented `while read` loop. Multiple live instances were merged into one invalid PID path, so identity-bound stop could not capture or stop a valid multi-instance daemon.
+- Normalize the already validated unique PID tokens to one PID per line before the per-PID procfs starttime/comm validation. This retains all live instances while still rejecting malformed and duplicate candidates.
+- Regression captures PIDs 123 and 456 with distinct starttimes, checks the exact two-line snapshot, then runs the identity-bound stop transaction and requires TERM for both PIDs.
+- Also corrected the preceding host-test fixture: the synthetic live PID must be removed before the ABSENT assertion, otherwise the fail-closed procfs fallback correctly reports RUNNING. Earlier exact Process run #47531946246 failed only at that fixture assertion. Parent `4c2d30024111b8b06a8bff006da709f7ef94fd04` exact-head Process/XY checks were not yet complete; this new source/test commit needs its own exact-SHA validation.
+
 ## 2026-12-05 UTC — Revalidate the post-scan pidof race candidate
 
 - The first RUNNING-path fix left a second positive pidof path in `pl_process_state()`: after a complete procfs absence scan, the final pidof race check still treated any syntactically valid PID list as proof of RUNNING.

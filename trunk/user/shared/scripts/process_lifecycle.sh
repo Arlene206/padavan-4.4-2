@@ -252,15 +252,19 @@ pl_process_snapshot()
             return 2 ;;
         0)
             [ -n "$pl_snapshot_pids" ] || return 2
-            printf '%s\n' "$pl_snapshot_pids" |
+            # pidof returns a whitespace-separated PID list, usually on one
+            # line. Normalize it before the per-PID procfs identity loop below.
+            pl_snapshot_pids_normalized=$(printf '%s\n' "$pl_snapshot_pids" |
                 awk '{
                     for (i = 1; i <= NF; i++) {
                         if ($i !~ /^[1-9][0-9]*$/ || seen[$i]++)
                             invalid = 1
+                        else
+                            print $i
                         count++
                     }
                 }
-                END { if (invalid || count == 0) exit 1 }' >/dev/null 2>&1 || return 2 ;;
+                END { if (invalid || count == 0) exit 1 }' 2>/dev/null) || return 2 ;;
         *) return 2 ;;
     esac
     pl_snapshot_result=""
@@ -282,7 +286,7 @@ pl_process_snapshot()
             esac
         fi
     done <<EOF
-$pl_snapshot_pids
+$pl_snapshot_pids_normalized
 EOF
     if [ -z "$pl_snapshot_result" ]; then
         if pl_process_state "$pl_snapshot_name"; then
