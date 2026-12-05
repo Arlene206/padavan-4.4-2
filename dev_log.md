@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Align PID 1 restart contract checker with SQM atomic restart
+
+- PID 1 notification queue workflow #47488296757 on `c8294d877f57f81042cb9996c6aa6ac865fa7a6b` failed at its generic optional-app `restart_*()` checker. It expected SQM to call `return start_sqm();`, but SQM now correctly performs a checked `sqm_enable` read before teardown and uses one `/usr/lib/sqm/run.sh restart` call under the shell lifecycle lock.
+- Add a separate SQM assertion branch for status-read failure propagation, disabled-only stop, atomic shell restart and the absence of a split start call. Other app contracts remain unchanged; this is a stale test expectation, not a production defect.
+- SQM lifecycle #47488442651 passed on exact source SHA `11502cd37a9bcdb9bdb572336f5b4460d0b8f1e4`. Process regression #47488442672 and XY-C1 #47488442616 were IN_PROGRESS at the last observation. Physical-router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-05 UTC — Allow safe root-owned sticky /tmp as SQM lock parent
 
 - SQM lifecycle #47488296341 on `c8294d877f57f81042cb9996c6aa6ac865fa7a6b` passed all shell syntax checks but failed the pre-existing run_status test at inactive stop-all. The host runner's temporary lock inode is owned by the runner UID, while the legitimate shared parent `/tmp` is root-owned mode 1777; the first lock policy incorrectly required the parent to have the same owner as the caller.
