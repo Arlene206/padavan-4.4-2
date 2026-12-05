@@ -188,6 +188,7 @@ jobs:
           assert "get_wan_unit_value(" not in post_wan
           assert "detect_link_post_wan_script_completion_status(" in post_wan
           assert "wan_ifname_snapshot_status(" in wan_ifname_policy
+          assert "test_post_wan_interface_snapshot_fails_closed" in (rc / "tests/detect_link_nvram_policy.c").read_text()
           assert "test_post_wan_hook_retries_failed_snapshot" in (rc / "tests/detect_link_nvram_policy.c").read_text()
           assert '#include "detect_link_dhcp_renew_policy.h"' in detect
           renew_notify = body(wan, "notify_on_wan_ether_link_restored(void)")

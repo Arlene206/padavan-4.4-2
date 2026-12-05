@@ -1,8 +1,10 @@
 #include <assert.h>
 #include <errno.h>
 #include <stdio.h>
+#include <string.h>
 
 #include "detect_link_nvram_policy.h"
+#include "wan_ifname_policy.h"
 
 struct fake_writer {
 	int calls;
@@ -113,6 +115,32 @@ test_post_wan_hook_retries_failed_snapshot(void)
 }
 
 static void
+test_post_wan_interface_snapshot_fails_closed(void)
+{
+	char ifname[16];
+
+	memset(ifname, 0xa5, sizeof(ifname));
+	assert(wan_ifname_snapshot_status(EIO, "eth0",
+					  ifname, sizeof(ifname)) == EIO);
+	assert(ifname[0] == '\0');
+	assert(wan_ifname_snapshot_status(0, "eth0;reboot",
+					  ifname, sizeof(ifname)) == EINVAL);
+	assert(ifname[0] == '\0');
+	assert(wan_ifname_snapshot_status(0, "eth0\\nreboot",
+					  ifname, sizeof(ifname)) == EINVAL);
+	assert(ifname[0] == '\0');
+	assert(wan_ifname_snapshot_status(0, "1234567890123456",
+					  ifname, sizeof(ifname)) == ENAMETOOLONG);
+	assert(ifname[0] == '\0');
+	assert(wan_ifname_snapshot_status(0, "",
+					  ifname, sizeof(ifname)) == EINVAL);
+	assert(ifname[0] == '\0');
+	assert(wan_ifname_snapshot_status(0, "eth0",
+					  ifname, sizeof(ifname)) == 0);
+	assert(strcmp(ifname, "eth0") == 0);
+}
+
+static void
 test_invalid_policy_arguments_fail_closed(void)
 {
 	struct fake_writer writer;
@@ -135,6 +163,7 @@ main(void)
 	test_wan_link_sample_stays_unknown_until_success();
 	test_ap_mode_cache_changes_only_after_successful_read();
 	test_post_wan_hook_retries_failed_snapshot();
+	test_post_wan_interface_snapshot_fails_closed();
 	test_invalid_policy_arguments_fail_closed();
 	puts("detect_link WAN NVRAM mirror retry policy: PASS");
 	return 0;
