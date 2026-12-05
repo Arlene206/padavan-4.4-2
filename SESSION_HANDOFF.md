@@ -4,23 +4,23 @@ Continue autonomous main-branch development with source-backed fixes, focused re
 
 ## Current state — 2026-12-05 UTC
 
-- Main/source commit: `THIS COMMIT` (parent `76119099000fc474d144d5945a261b429ae235e6`).
+- Main/source commit: `THIS COMMIT` (parent `cf0fccb218b1af3b24f195a9209594648cdff986`).
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged/read-only.
-- The TXBF initialization fix now uses the checked NVRAM setter. Exact-head EEPROM MTD workflow #47463524685 passed on the immediately preceding source commit `76119099000fc474d144d5945a261b429ae235e6`: GNU89 policy regression, sanitizer MTD and atomic-publication tests, and production integration checker all passed.
-- This follow-up corrects two TXBF diagnostic C escape sequences and strengthens the EEPROM source contract to pin the exact newline escape. Because `common_ex.c` changed, exact-head firmware and EEPROM checks must be reconciled again.
-- Exact-source XY-C1 run #47463524507 was still building at the last poll; Build XY-C1 active, TRX verification and artifact upload pending. That run does not validate this follow-up commit.
-- NVRAM transaction boundary audit #47462479449 completed SUCCESS on source `fb80007eea5f7a79dae7c8fd65a0c044d04e57fe`. Exact-head audit for the newer current source remains pending as applicable.
-- Hardware/router L4 remains NOT VERIFIED.
+- The TXBF EEPROM fix on ancestor `76119099000fc474d144d5945a261b429ae235e6` passed exact-head EEPROM MTD tests #47463524685. The follow-up diagnostic-escape correction on current parent `cf0fccb218b1af3b24f195a9209594648cdff986` passed exact-head EEPROM MTD #47463684967 (GNU89 policy, sanitizer MTD, atomic publication, and production integration all PASS).
+- The XY-C1 run #47463684992 is tied to parent source `cf0fccb218b1af3b24f195a9209594648cdff986`; it was still at Build XY-C1 with TRX and artifact upload pending at last poll. It does not validate this newer restart change.
+- Current source slice fixes a concrete restart-order defect in Transmission and Aria. Both now preflight checked `trmd_enable` / `aria_enable` before stopping, verify mounted-storage inventory before stopping when enabled, and pass the same checked enable snapshot into startup. This prevents NVRAM or mount-inventory failures from needlessly taking down a healthy daemon.
+- Exact-head storage-service-enable Actions and XY-C1 production build are pending for this new source SHA; do not reuse ancestor CI. Hardware/router L4 remains NOT VERIFIED.
+- NVRAM transaction boundary audit #47463684949 passed on ancestor `cf0fccb218b1af3b24f195a9209594648cdff986`.
 
 ## Active task
 
-Validate the TXBF checked publication and its diagnostic correction on the exact main SHA. Triage relevant failures; do not reuse ancestor CI results. After exact firmware L3, continue with the next concrete high-priority stability defect.
+Validate the Transmission/Aria restart preflight on the exact source SHA. Diagnose any test or firmware-build failure. Then continue from the live roadmap with another caller-backed reliability defect; do not revisit already completed startup audits.
 
 ## Exact next actions
 
-1. Fetch current main and inspect push-triggered Actions by exact `head_sha`.
-2. Require EEPROM MTD GNU89/sanitizer/integration steps to pass on the current SHA.
-3. Require XY-C1 Build, TRX verification and artifact upload to pass on that same firmware source SHA; host checks alone are not L3.
+1. Fetch current `main` and inspect push-triggered Actions by exact `head_sha`.
+2. Require the storage-service-enable GNU89/ASan/UBSan test and its caller-level ordering contract to pass on this SHA.
+3. Require XY-C1 Build, TRX verification and artifact upload on the same production source SHA before claiming L3.
 4. Fix genuine failures atomically, using complete trees and expected-SHA non-force updates; keep the backup read-only.
 5. Preserve hardware/router L4 as NOT VERIFIED until actual device testing.
 

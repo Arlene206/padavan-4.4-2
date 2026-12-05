@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Preflight Transmission and Aria restarts before stopping live daemons
+
+- Parent main SHA: `cf0fccb218b1af3b24f195a9209594648cdff986`; source change is `THIS COMMIT`.
+- `restart_torrent()` and `restart_aria()` previously stopped the running daemon before their nested start helper checked `trmd_enable` / `aria_enable`. A transient NVRAM read error therefore returned failure only after taking down a healthy service. They also stopped first and only then queried mounted-storage inventory; an incomplete inventory similarly left the service down.
+- Both restart paths now read enable state and, when enabled, require a complete mount inventory before any stop. The single checked enable snapshot is passed into the lower startup helper, avoiding a second post-stop read. Disabled services may still be deliberately stopped without requiring a mount probe.
+- Added GNU89 policy regression for first-error preservation, errno-less inventory failures and invalid inventory states; the existing source contract now checks preflight-before-stop and no post-stop re-read.
+- Exact-head storage-service-enable and XY-C1 firmware Actions are pending for this production source SHA. Parent SHA `cf0fccb218b1af3b24f195a9209594648cdff986` has EEPROM MTD #47463684967 PASS; its XY-C1 #47463684992 was still building at the last poll. Do not carry parent L3 evidence forward. Hardware/router L4 remains NOT VERIFIED.
+
 ## 2026-12-05 UTC — Correct TXBF EEPROM diagnostic escape
 
 - Parent main SHA: `76119099000fc474d144d5945a261b429ae235e6`; this checker/source cleanup is `THIS COMMIT`.

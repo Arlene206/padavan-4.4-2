@@ -4078,7 +4078,8 @@ out:
 }
 
 static int
-run_torrent_with_start_state(int *started)
+static int
+run_torrent_with_enable_state(int *started, int service_enabled)
 {
 	char *apps_name = "Transmission";
 	char *link_path = "/mnt/transmission";
@@ -4090,15 +4091,10 @@ run_torrent_with_start_state(int *started)
 	int start_status;
 	int start_errno;
 	int link_status;
-	int service_enabled, enable_status;
 
 	if (started)
 		*started = 0;
 
-	enable_status = storage_service_enabled_status(
-		"trmd_enable", "Transmission", &service_enabled);
-	if (enable_status != 0)
-		return enable_status;
 	if (!service_enabled)
 		return 0;
 
@@ -4155,6 +4151,18 @@ run_torrent_with_start_state(int *started)
 	return 0;
 }
 
+static int
+run_torrent_with_start_state(int *started)
+{
+	int service_enabled;
+	int enable_status = storage_service_enabled_status(
+		"trmd_enable", "Transmission", &service_enabled);
+
+	if (enable_status != 0)
+		return enable_status;
+	return run_torrent_with_enable_state(int *started, int service_enabled) (started, service_enabled);
+}
+
 int run_torrent(void)
 {
 	return run_torrent_with_start_state(NULL);
@@ -4164,8 +4172,10 @@ int restart_torrent(void)
 {
 	int storage_lock, daemon_started = 0;
 	enum process_presence is_run_before, is_run_after;
-	int stop_status, mount_status, firewall_status;
+	int stop_status, mount_status = 0, firewall_status;
 	int restart_probe_errno, probe_status;
+	int enable_status, mount_errno = 0, preflight_status;
+	int service_enabled = 0;
 	int restart_status = 0;
 
 	/* Hold the storage eject barrier through Transmission and firewall updates. */
@@ -4173,6 +4183,29 @@ int restart_torrent(void)
 	if (storage_lock < 0) {
 		logmessage("Transmission", "cannot acquire storage operation lock; refusing restart");
 		return errno ? errno : EIO;
+	}
+
+	/*
+	 * Do not stop the last-known-good daemon if its enable flag cannot be
+	 * read or the storage inventory is incomplete. When the service is
+	 * explicitly disabled, stopping it does not require a mount probe.
+	 */
+	enable_status = storage_service_enabled_status(
+		"trmd_enable", "Transmission", &service_enabled);
+	if (service_enabled) {
+		errno = 0;
+		mount_status = storage_has_mounted_devices("restarting Transmission");
+		mount_errno = errno;
+	}
+	preflight_status = storage_service_restart_preflight_status(
+		enable_status, mount_status, mount_errno);
+	if (preflight_status != 0) {
+		logmessage("Transmission",
+			   "restart preflight failed; preserving current daemon (status=%d)",
+			   preflight_status);
+		restart_status = preflight_status;
+		errno = preflight_status;
+		goto out;
 	}
 
 	is_run_before = is_torrent_run();
@@ -4183,13 +4216,8 @@ int restart_torrent(void)
 		goto out;
 	}
 
-	mount_status = storage_has_mounted_devices("restarting Transmission");
-	if (mount_status > 0)
-		restart_status = run_torrent_with_start_state(&daemon_started);
-	else if (mount_status < 0) {
-		logmessage("Transmission", "restart aborted because mounted storage state is unknown");
-		restart_status = errno ? errno : EIO;
-	}
+	if (service_enabled && mount_status > 0)
+		restart_status = run_torrent_with_enable_state(&daemon_started, service_enabled);
 
 	errno = 0;
 	is_run_after = is_torrent_run();
@@ -4277,7 +4305,8 @@ stop_aria(void)
 }
 
 static int
-run_aria_with_start_state(int *started)
+static int
+run_aria_with_enable_state(int *started, int service_enabled)
 {
 	char *apps_name = "Aria";
 	char *link_path = "/mnt/aria";
@@ -4289,15 +4318,10 @@ run_aria_with_start_state(int *started)
 	int start_status;
 	int start_errno;
 	int link_status;
-	int service_enabled, enable_status;
 
 	if (started)
 		*started = 0;
 
-	enable_status = storage_service_enabled_status(
-		"aria_enable", "Aria", &service_enabled);
-	if (enable_status != 0)
-		return enable_status;
 	if (!service_enabled)
 		return 0;
 
@@ -4354,6 +4378,18 @@ run_aria_with_start_state(int *started)
 	return 0;
 }
 
+static int
+run_aria_with_start_state(int *started)
+{
+	int service_enabled;
+	int enable_status = storage_service_enabled_status(
+		"aria_enable", "Aria", &service_enabled);
+
+	if (enable_status != 0)
+		return enable_status;
+	return run_aria_with_enable_state(int *started, int service_enabled) (started, service_enabled);
+}
+
 int run_aria(void)
 {
 	return run_aria_with_start_state(NULL);
@@ -4363,8 +4399,10 @@ int restart_aria(void)
 {
 	int storage_lock, daemon_started = 0;
 	enum process_presence is_run_before, is_run_after;
-	int stop_status, mount_status, firewall_status;
+	int stop_status, mount_status = 0, firewall_status;
 	int restart_probe_errno, probe_status;
+	int enable_status, mount_errno = 0, preflight_status;
+	int service_enabled = 0;
 	int restart_status = 0;
 
 	/* Hold the storage eject barrier through Aria and firewall updates. */
@@ -4372,6 +4410,29 @@ int restart_aria(void)
 	if (storage_lock < 0) {
 		logmessage("Aria", "cannot acquire storage operation lock; refusing restart");
 		return errno ? errno : EIO;
+	}
+
+	/*
+	 * Do not stop the last-known-good daemon if its enable flag cannot be
+	 * read or the storage inventory is incomplete. When the service is
+	 * explicitly disabled, stopping it does not require a mount probe.
+	 */
+	enable_status = storage_service_enabled_status(
+		"aria_enable", "Aria", &service_enabled);
+	if (service_enabled) {
+		errno = 0;
+		mount_status = storage_has_mounted_devices("restarting Aria");
+		mount_errno = errno;
+	}
+	preflight_status = storage_service_restart_preflight_status(
+		enable_status, mount_status, mount_errno);
+	if (preflight_status != 0) {
+		logmessage("Aria",
+			   "restart preflight failed; preserving current daemon (status=%d)",
+			   preflight_status);
+		restart_status = preflight_status;
+		errno = preflight_status;
+		goto out;
 	}
 
 	is_run_before = is_aria_run();
@@ -4382,13 +4443,8 @@ int restart_aria(void)
 		goto out;
 	}
 
-	mount_status = storage_has_mounted_devices("restarting Aria");
-	if (mount_status > 0)
-		restart_status = run_aria_with_start_state(&daemon_started);
-	else if (mount_status < 0) {
-		logmessage("Aria", "restart aborted because mounted storage state is unknown");
-		restart_status = errno ? errno : EIO;
-	}
+	if (service_enabled && mount_status > 0)
+		restart_status = run_aria_with_enable_state(&daemon_started, service_enabled);
 
 	errno = 0;
 	is_run_after = is_aria_run();
