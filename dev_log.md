@@ -1,3 +1,9 @@
+## 2026-12-05 UTC — Clear both VLAN snapshot words after partial MDIO reads
+
+- `mtk_esw_vlan_entry_snapshot()` passed VAWD output pointers directly to the injected MDIO reader. If a reader wrote a partial value and then returned an error, the VAWD1 error path exposed that partial word; the VAWD2 error path cleared VAWD1 but left partial VAWD2 visible. The tuple contract is all-or-nothing even though callers also receive a failure status.
+- Both VAWD read-error branches now clear both output words and retain `entry_valid=0`. The fake reader can deliberately write `0xa5a5a5a5` before failing; regressions cover all four command/read failure positions and assert both outputs remain zero. Positive status normalization gets the same partial-write case.
+- Added a Switch CLI inline source contract requiring both output resets in both read-error branches. Exact-head Switch CLI/firmware Actions pending.
+
 ## 2026-12-05 UTC — Update the inline Switch CI contract for external PHY identity status
 
 - Switch run #47541270255 on source SHA `8ba6cc4a860cc12a5571016148449b52f825ddc0` passed the C policy host compile/run steps, then failed in the workflow's inline source contract because it still required `return -EIO;` directly from both detector wrappers. The new wrappers intentionally return the shared helper's propagated status or a 0/1 match.

@@ -16,7 +16,7 @@ struct fake_event {
 struct fake_mdio {
 	struct fake_event events[512];
 	unsigned int event_count, mdio_calls;
-	int fail_at, fail_status;
+	int fail_at, fail_status, write_on_failed_read;
 	unsigned int read_value;
 	unsigned int busy_reads;
 	unsigned int vlan_vawd1;
@@ -51,8 +51,11 @@ fake_read(void *context, unsigned int phy, unsigned int reg,
 	struct fake_mdio *fake = (struct fake_mdio *)context;
 
 	fake_record(fake, FAKE_READ, phy, reg, 0U);
-	if (fake_mdio_should_fail(fake))
+	if (fake_mdio_should_fail(fake)) {
+		if (fake->write_on_failed_read)
+			*value = 0xa5a5a5a5U;
 		return fake->fail_status ? fake->fail_status : -EIO;
+	}
 	if (reg == MTK_ESW_MAC_TABLE_REG || reg == MTK_ESW_VLAN_TABLE_REG) {
 		if (fake->busy_forever || fake->busy_reads) {
 			*value = (reg == MTK_ESW_VLAN_TABLE_REG) ?
@@ -1039,18 +1042,20 @@ test_vlan_entry_snapshot_propagates_each_mdio_failure(void)
 		fake.vlan_vawd1 = MTK_ESW_VLAN_ENTRY_VALID_MASK;
 		fake.fail_at = (int)fail_at;
 		fake.fail_status = -EIO;
+		fake.write_on_failed_read = 1;
 		assert(mtk_esw_vlan_entry_snapshot(0x94U, 0x98U,
 						   MTK_ESW_VLAN_TABLE_REG, 42U,
 						   &vawd1, &vawd2, &valid,
 						   &fake_ops, &fake) == -EIO);
 		assert(fake.mdio_calls == fail_at + 1U);
-		assert(valid == 0);
+		assert(vawd1 == 0U && vawd2 == 0U && valid == 0);
 	}
 
 	fake_init(&fake);
 	fake.vlan_vawd1 = MTK_ESW_VLAN_ENTRY_VALID_MASK;
 	fake.fail_at = 3U;
 	fake.fail_status = 1;
+	fake.write_on_failed_read = 1;
 	{
 		unsigned int vawd1 = 0U;
 		unsigned int vawd2 = 0U;
@@ -1060,7 +1065,7 @@ test_vlan_entry_snapshot_propagates_each_mdio_failure(void)
 						   MTK_ESW_VLAN_TABLE_REG, 42U,
 						   &vawd1, &vawd2, &valid,
 						   &fake_ops, &fake) == -EIO);
-		assert(vawd1 == 0U && valid == 0);
+		assert(vawd1 == 0U && vawd2 == 0U && valid == 0);
 	}
 }
 

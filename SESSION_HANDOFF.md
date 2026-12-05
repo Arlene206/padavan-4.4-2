@@ -1,23 +1,23 @@
-# Current handoff — 2026-12-05 UTC (external PHY identity detection)
+# Current handoff — 2026-12-05 UTC (MTK ESW VLAN snapshot failure outputs)
 
 ## Current repository state
 
-- Main before this workflow correction: `4912dd88979b87aa965136f8eb0dac070bbb7d6a`; frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched.
-- Production fix in `8ba6cc4a860cc12a5571016148449b52f825ddc0`: Marvell/VTSS PHY identity reads previously inverted zero-on-success MDIO status and ignored `ge` when selecting addresses. Shared policy now selects GE1/GE2 address explicitly, checks both ID reads and propagates transport errors; test coverage includes positive-status normalization and first/second read failures.
-- Review found the existing inline Switch workflow still asserted that both detectors return `-EIO` directly, a contract invalidated by the new shared status helper. Its exact run #47541270255 failed only at that stale inline assertion after preceding C host tests passed. Checker correction `4912dd88979b87aa965136f8eb0dac070bbb7d6a` fixed the separate standalone Python test binding but did not yet update this inline workflow. This commit updates both old assertions and binds the new source contract.
-- On exact source SHA `f3e10f5ea7a1a594001575461db37d7d40ee2487`, Switch CLI #47540936975 and AI docs #47540936925 PASS, as did MiniUPnP UDP/NFQUEUE/select #47540937333/#47540936980/#47540936994 and 802.1x #47540937037.
-- XY-C1 #47541270251 for source SHA 8ba was still in progress with Build queued, TRX/artifact pending at last poll; NVRAM audit #47541270212 was also in progress. Earlier XY-C1 L3 passes on 7e362, 66687 and 1feb are specific to those exact source SHAs; physical-router L4 is not verified.
+- Main before this slice: `e43777b195884e220adbd899286e80d0683475d2`; frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched.
+- External PHY identity source in `8ba6cc4a860cc12a5571016148449b52f825ddc0` corrected the Marvell/VTSS detector's inverted MDIO status handling and GE1/GE2 address selection. It was subsequently hardened by `e43777b195884e220adbd899286e80d0683475d2` so a null read callback cannot leave a caller's stale `matches=1`. Exact-head Switch CLI / XY-C1 / NVRAM runs on e437: #47541643299 / #47541643300 / #47541643353; results need rechecking before next handoff.
+- Previous exact-source firmware L3 successes remain SHA-specific: XY-C1 #47538309025 for 7e362, #47539011261 for 66687, and #47539630542 for 1feb all passed Build, TRX verification and artifact upload. This does not assert those results for newer source. Physical-router L4 remains unverified.
+- RAETH PHY DT validation (def54/e544/f3) and external identity detection (8ba/4912/57e/e437) have been implemented; do not repeat those audits unless an exact-head red run requires it.
 
-## Active defect
+## Active MTK ESW VLAN snapshot issue
 
-- `is_marvell_gigaphy(int ge)` / `is_vtss_gigaphy(int ge)` previously inverted MDIO status and ignored the GE selector. The production fix and regression suite are committed in 8ba; this checker/workflow contract correction makes CI assert the new behavior rather than the obsolete direct-`-EIO` implementation.
-- Exact-head Switch CLI and AI documentation must pass on the workflow correction commit. The 8ba firmware validation must be polled separately; firmware L3 requires Build, TRX and artifact all PASS on that same SHA.
+- `mtk_esw_vlan_entry_snapshot()` clears both output words before starting, but the injected MDIO read callback can partially write its output pointer and then return an error. The VAWD1 failure branch previously returned with that partially written VAWD1 visible; the VAWD2 failure branch cleared VAWD1 but left a partial VAWD2 visible. Callers received an error and `entry_valid=0`, but the output tuple was not fully fail-closed.
+- Production now clears both VAWD1 and VAWD2 on either data-word read failure. The fake callback writes a sentinel before returning its configured error; tests assert the complete tuple and valid flag are zero for every failure stage, including positive legacy status normalized to `-EIO`.
+- Added an inline Switch workflow contract for both error branches and the partial-write regression. Structural edit checks passed; exact-head Actions still pending.
 
-## First actions for next session
+## Exact first actions for next session
 
-1. Verify the workflow assertion correction is live and inspect exact-head Switch CLI plus AI documentation.
-2. Poll XY-C1 Build, TRX verification and artifact upload for source SHA 8ba.
-3. Continue a distinct caller-backed RAETH PHY or network reliability defect after those checks close.
+1. Verify this snapshot output fix is live and inspect exact-head Switch CLI (GNU89/ASan/UBSan link-mode policy run and inline source contract).
+2. Poll the e437 exact run IDs above for external PHY and any dependent NVRAM/firmware statuses; do not claim L3 for e437 until Build, TRX verification and artifact upload all pass on that exact SHA.
+3. Continue from a distinct caller-backed network/switch defect only after current checks close.
 
 ## Commit discipline
 

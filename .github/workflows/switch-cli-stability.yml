@@ -4235,6 +4235,22 @@ jobs:
           assert "mtk_esw_mib_snapshot_read(" in mib_status
           assert "test_mib_snapshot_propagates_each_register_failure_without_publishing" in test
           assert "counter_offsets[]" in mib_policy
+          
+          vlan_snapshot = policy.split("mtk_esw_vlan_entry_snapshot(", 1)[1].split(
+              "mtk_esw_vlan_entry_apply(", 1
+          )[0]
+          vawd1_failure = vlan_snapshot.split(
+              "status = io->read(context, MTK_ESW_MAC_TABLE_PHY, vawd1_reg", 1
+          )[1].split("status = io->read(context, MTK_ESW_MAC_TABLE_PHY, vawd2_reg", 1)[0]
+          vawd2_failure = vlan_snapshot.split(
+              "status = io->read(context, MTK_ESW_MAC_TABLE_PHY, vawd2_reg", 1
+          )[1].split("*entry_valid =", 1)[0]
+          assert "*vawd1 = 0U;" in vawd1_failure
+          assert "*vawd2 = 0U;" in vawd1_failure
+          assert "*vawd1 = 0U;" in vawd2_failure
+          assert "*vawd2 = 0U;" in vawd2_failure
+          assert "write_on_failed_read" in test
+          assert "assert(vawd1 == 0U && vawd2 == 0U && valid == 0);" in test
 
           accept_mode_source = source.split(
               "static int vlan_accept_port_mode(", 1

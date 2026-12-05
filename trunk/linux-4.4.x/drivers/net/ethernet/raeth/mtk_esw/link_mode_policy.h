@@ -309,12 +309,18 @@ mtk_esw_vlan_entry_snapshot(unsigned int vawd1_reg, unsigned int vawd2_reg,
 		return 0;
 
 	status = io->read(context, MTK_ESW_MAC_TABLE_PHY, vawd1_reg, vawd1);
-	if (status != 0)
+	if (status != 0) {
+		/* The callback may have written a partial value before failing. */
+		*vawd1 = 0U;
+		*vawd2 = 0U;
 		return mtk_esw_link_mode_io_error(status);
+	}
 
 	status = io->read(context, MTK_ESW_MAC_TABLE_PHY, vawd2_reg, vawd2);
 	if (status != 0) {
+		/* Never expose half of a VLAN row as a usable snapshot. */
 		*vawd1 = 0U;
+		*vawd2 = 0U;
 		return mtk_esw_link_mode_io_error(status);
 	}
 
