@@ -97,6 +97,7 @@ fi
 [ "$(cat "$ADG_TEST_EXE_LOOKUP_COUNT")" -eq 2 ] || fail "final executable recheck did not run"
 echo "AdGuardHome rechecks executable path after argv validation to reject execve races: PASS"
 ADG_TEST_EXEC_CHANGE_AFTER_FIRST=0
+write_stat 123 91
 export ADG_TEST_EXEC_CHANGE_AFTER_FIRST
 
 # Process inventory must work when ash omits CONFIG_ASH_CMDCMD. ls, awk and

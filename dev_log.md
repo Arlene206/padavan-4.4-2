@@ -1,3 +1,8 @@
+## 2026-12-05 UTC — Restore AdGuardHome PID-reuse fixture after execve regression
+
+- The exact AdGuardHome test run passed the new execve/path-switch regression, then failed its existing final assertion because the independent execve case left the synthetic start_time at 92 while the legacy PID-reuse case asserts the injected value 91.
+- Restore the original PID-reuse marker after the new case so the regressions remain isolated. Production source is unchanged; rerun the exact AdGuardHome workflow.
+
 ## 2026-12-05 UTC — Reset Aria2 executable-race fixtures before legacy stop tests
 
 - The exact Aria2 workflow passed all three new regressions (deleted configured executable, unrelated deleted path rejection, and execve inode-switch rejection), then failed the pre-existing graceful-stop case because the synthetic executable mode remained set to the race fixture for subsequent tests.
