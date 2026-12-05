@@ -323,6 +323,27 @@ capture_status() { "$@"; rc=$?; printf "%s" "$rc"; }
 mark_running() { mkdir -p "$PROC_ROOT/123"; printf '%s\n' '123 (ralinkiappd) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19' > "$PROC_ROOT/123/stat"; ln -sf /sbin/ralinkiappd "$PROC_ROOT/123/exe"; : > "$STATE_DIR/daemon"; }
 mark_stopped() { rm -f "$STATE_DIR/daemon"; rm -rf "$PROC_ROOT/123"; }
 reset() { mark_stopped; rm -rf "$PROC_ROOT/234"; IAPPD_PROC_ROOT="$PROC_ROOT"; export IAPPD_PROC_ROOT; : > "$COMMAND_LOG"; : > "$DAEMON_LOG"; : > "$RULES_FILE"; MOCK_START=0 MOCK_PARTIAL_START=0 MOCK_EXIT_AFTER_LAUNCH=0 MOCK_IPTABLES=0 MOCK_IPTABLES_FAIL_AT=0 MOCK_IPTABLES_DELETE=0 MOCK_IPTABLES_SAVE=0 MOCK_IPTABLES_CHECK=0 MOCK_KILL=0 MOCK_REMOVE=1; }
+# start/stop/restart share one lock so concurrent RC requests cannot race
+# daemon discovery, signalling, or tagged firewall publication.
+IAPPD_LIFECYCLE_LOCK_DIR="$tmp/iappd-lifecycle.lock"
+export IAPPD_LIFECYCLE_LOCK_DIR
+mkdir "$IAPPD_LIFECYCLE_LOCK_DIR" || fail "could not create held lifecycle lock fixture"
+printf '%s\n' "$$" > "$IAPPD_LIFECYCLE_LOCK_DIR/pid"
+reset
+rc=$(capture_status run start); status "$rc" 75
+[ ! -s "$DAEMON_LOG" ] || fail "start launched IAPP while another lifecycle transaction held the lock"
+[ ! -s "$RULES_FILE" ] || fail "start published firewall rules while lifecycle lock was held"
+mark_running
+rc=$(capture_status run stop); status "$rc" 75
+[ -f "$STATE_DIR/daemon" ] || fail "stop changed daemon state while lifecycle lock was held"
+! grep -q "^signal " "$COMMAND_LOG" || fail "stop signalled IAPP while lifecycle lock was held"
+rc=$(capture_status run restart); status "$rc" 75
+[ -f "$STATE_DIR/daemon" ] || fail "restart changed daemon state while lifecycle lock was held"
+! grep -q "^signal " "$COMMAND_LOG" || fail "restart signalled IAPP while lifecycle lock was held"
+rc=$(capture_status run test); status "$rc" 0
+rm -f "$IAPPD_LIFECYCLE_LOCK_DIR/pid"
+rmdir "$IAPPD_LIFECYCLE_LOCK_DIR" || fail "could not remove held lifecycle lock fixture"
+
 
 # Exercise the full start path with the optional ash "command" builtin
 # shadowed to fail. External applets must be resolved directly through PATH.
@@ -587,6 +608,32 @@ rc=$(capture_status run restart); status "$rc" 54
 # to skip it before calling the test kill helper.
 sed '/^case "$1" in/,$d' "$base/iappd.sh" > "$tmp/iappd-functions.sh"
 . "$tmp/iappd-functions.sh"
+
+# Reclaim only a well-formed lock whose owner PID is definitely gone.
+IAPPD_LIFECYCLE_LOCK_DIR="$tmp/stale-iappd-lock"
+export IAPPD_LIFECYCLE_LOCK_DIR
+mkdir "$IAPPD_LIFECYCLE_LOCK_DIR" || fail "could not create stale lock fixture"
+printf '%s\n' 2147483647 > "$IAPPD_LIFECYCLE_LOCK_DIR/pid"
+iappd_lifecycle_lock_acquire || fail "stale lifecycle lock was not reclaimed"
+[ "$(cat "$IAPPD_LIFECYCLE_LOCK_DIR/pid")" = "$$" ] ||
+  fail "stale lock recovery did not publish the current owner"
+iappd_lifecycle_lock_release || fail "recovered lifecycle lock did not release"
+[ ! -e "$IAPPD_LIFECYCLE_LOCK_DIR" ] || fail "recovered lifecycle lock directory remained"
+
+# An ambiguous owner record must fail closed and remain available for diagnosis.
+mkdir "$IAPPD_LIFECYCLE_LOCK_DIR" || fail "could not create malformed lock fixture"
+printf '%s\n' not-a-pid > "$IAPPD_LIFECYCLE_LOCK_DIR/pid"
+if iappd_lifecycle_lock_acquire; then
+  fail "malformed lifecycle lock owner was reclaimed"
+else
+  rc=$?
+fi
+status "$rc" 75
+[ -f "$IAPPD_LIFECYCLE_LOCK_DIR/pid" ] ||
+  fail "malformed lifecycle lock was modified during refusal"
+rm -f "$IAPPD_LIFECYCLE_LOCK_DIR/pid"
+rmdir "$IAPPD_LIFECYCLE_LOCK_DIR" || fail "could not remove malformed lock fixture"
+
 reset; mark_running
 iapp_process_ids="123:19"
 rm -f "$IAPPD_TEST_READLINK_COUNT" "$IAPPD_TEST_REUSE_TRIGGERED"

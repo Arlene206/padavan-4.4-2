@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Serialize Ralink IAPP daemon and firewall lifecycle
+
+- Caller trace found Ralink IAPP is restarted from start_services_once() and stopped through stop_services() during firmware-update/power-down paths. Unlike nearby RC daemons, /usr/bin/iappd.sh had no lifecycle lock: concurrent start/stop could interleave process snapshots, TERM/KILL, and TCP/UDP firewall reconciliation, leaving a stopped daemon with stale tagged rules or a running daemon with incomplete rules.
+- Add an atomic /var/run directory lock around the full start/stop/restart transaction; leave read-only test/status unlocked. Active owners, malformed/incomplete locks and symlinked paths fail closed; a well-formed stale owner PID is reclaimed only after kill -0 proves it is gone. Release verifies the recorded owner, and EXIT cleanup handles process termination.
+- Extend the host lifecycle harness: a held lock blocks start/stop/restart before any launch, signal or firewall side effect while status remains available; stale PID recovery and malformed-owner refusal are covered. Exact Process lifecycle workflow must run the full shell regression on this commit.
+
+---
+
 ## 2026-12-05 UTC — Cover detailed errno from identity validation callbacks
 
 - Added a missing direct regression for the validation side of the service-lifecycle errno contract. Existing coverage verified scan UNKNOWN→EACCES; this test now makes the identity validator itself return UNKNOWN with EACCES and asserts notification preflight preserves errno while sending zero signals. The fake callback also retains its legacy UNKNOWN-with-no-errno behavior for fallback coverage.

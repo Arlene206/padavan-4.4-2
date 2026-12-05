@@ -458,10 +458,134 @@ rollback_start_failure() {
  restart() { stop; rc=$?; [ "$rc" -eq 0 ] || return "$rc"; start; }
 test_running() { process_state; rc=$?; [ "$rc" -ne 1 ] && return "$rc"; log_iapp "daemon is not running"; return 1; }
 
+# Serialize all mutating daemon/firewall transactions. mkdir is atomic on
+# the shared /var/run filesystem; an owner PID lets later invocations reclaim
+# a lock left by a process that exited unexpectedly. Ambiguous locks fail shut.
+iappd_lifecycle_lock_acquire() {
+  local lock_owner lock_current attempts
+  iappd_lifecycle_lock_path=${IAPPD_LIFECYCLE_LOCK_DIR:-/var/run/ralinkiappd.lifecycle.lock}
+  iappd_lifecycle_lock_owned=0
+  attempts=0
+
+  while [ "$attempts" -lt 2 ]; do
+    attempts=$((attempts + 1))
+    if mkdir "$iappd_lifecycle_lock_path" 2>/dev/null; then
+      if (umask 077; printf '%s\n' "$" > "$iappd_lifecycle_lock_path/pid"); then
+        iappd_lifecycle_lock_owned=1
+        return 0
+      fi
+      rmdir "$iappd_lifecycle_lock_path" 2>/dev/null || :
+      log_iapp "cannot publish lifecycle lock owner"
+      return 1
+    fi
+
+    if [ -L "$iappd_lifecycle_lock_path" ] ||
+       [ ! -d "$iappd_lifecycle_lock_path" ]; then
+      log_iapp "lifecycle lock path is not a private directory"
+      return 75
+    fi
+    if [ -L "$iappd_lifecycle_lock_path/pid" ] ||
+       [ ! -f "$iappd_lifecycle_lock_path/pid" ]; then
+      log_iapp "lifecycle lock owner is missing or unsafe; refusing operation"
+      return 75
+    fi
+    if ! IFS= read -r lock_owner < "$iappd_lifecycle_lock_path/pid"; then
+      log_iapp "cannot read lifecycle lock owner; refusing operation"
+      return 75
+    fi
+    case "$lock_owner" in
+      ''|0|0*|*[!0-9]*)
+        log_iapp "lifecycle lock owner is malformed; refusing operation"
+        return 75
+        ;;
+    esac
+    if kill -0 "$lock_owner" 2>/dev/null; then
+      log_iapp "daemon lifecycle transaction is already active (pid=$lock_owner)"
+      return 75
+    fi
+
+    # Re-read before reclaiming so competing cleanup cannot remove a
+    # different owner's lock.
+    if ! IFS= read -r lock_current < "$iappd_lifecycle_lock_path/pid" ||
+       [ "$lock_current" != "$lock_owner" ]; then
+      log_iapp "lifecycle lock changed during stale-owner recovery"
+      return 75
+    fi
+    if ! rm -f "$iappd_lifecycle_lock_path/pid" ||
+       ! rmdir "$iappd_lifecycle_lock_path"; then
+      log_iapp "cannot reclaim stale lifecycle lock"
+      return 75
+    fi
+  done
+
+  log_iapp "cannot acquire daemon lifecycle lock"
+  return 75
+}
+
+iappd_lifecycle_lock_release() {
+  local lock_owner
+  [ "${iappd_lifecycle_lock_owned:-0}" -eq 1 ] || return 0
+  if [ -L "$iappd_lifecycle_lock_path" ] ||
+     [ ! -d "$iappd_lifecycle_lock_path" ] ||
+     [ -L "$iappd_lifecycle_lock_path/pid" ] ||
+     [ ! -f "$iappd_lifecycle_lock_path/pid" ]; then
+    iappd_lifecycle_lock_owned=0
+    log_iapp "owned lifecycle lock was replaced before release"
+    return 1
+  fi
+  if ! IFS= read -r lock_owner < "$iappd_lifecycle_lock_path/pid" ||
+     [ "$lock_owner" != "$" ]; then
+    iappd_lifecycle_lock_owned=0
+    log_iapp "lifecycle lock ownership changed before release"
+    return 1
+  fi
+  if ! rm -f "$iappd_lifecycle_lock_path/pid"; then
+    log_iapp "cannot remove lifecycle lock owner"
+    return 1
+  fi
+  iappd_lifecycle_lock_owned=0
+  if ! rmdir "$iappd_lifecycle_lock_path"; then
+    log_iapp "cannot remove lifecycle lock directory"
+    return 1
+  fi
+  return 0
+}
+
+iappd_lifecycle_run_locked() {
+  local action action_status release_status
+  action="$1"
+  if iappd_lifecycle_lock_acquire; then
+    :
+  else
+    return $?
+  fi
+
+  # EXIT cleanup handles shell termination; normal completion releases
+  # explicitly so a lock-cleanup failure can be returned to the caller.
+  trap 'iappd_lifecycle_lock_release' EXIT
+  case "$action" in
+    start) start ;;
+    stop) stop ;;
+    restart) restart ;;
+    *) return 1 ;;
+  esac
+  action_status=$?
+  if iappd_lifecycle_lock_release; then
+    release_status=0
+  else
+    release_status=$?
+  fi
+  trap - EXIT
+  if [ "$release_status" -ne 0 ] && [ "$action_status" -eq 0 ]; then
+    action_status=$release_status
+  fi
+  return "$action_status"
+}
+
 case "$1" in
-  start) start; exit $? ;;
-  stop) stop; exit $? ;;
-  restart) restart; exit $? ;;
+  start) iappd_lifecycle_run_locked start; exit $? ;;
+  stop) iappd_lifecycle_run_locked stop; exit $? ;;
+  restart) iappd_lifecycle_run_locked restart; exit $? ;;
   test) test_running; exit $? ;;
   *) echo "Usage: $0 {start|stop|restart|test}" >&2; exit 1 ;;
 esac

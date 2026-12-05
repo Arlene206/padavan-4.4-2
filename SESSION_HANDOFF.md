@@ -1,36 +1,37 @@
-# Current handoff — 2026-12-05 UTC (identity validation errno regression)
+# Current handoff — 2026-12-05 UTC (Ralink IAPP lifecycle serialization)
 
 ## Repository state
 
 - Repository Arlene206/padavan-4.4-2; development branch main.
-- Parent main before this test-only slice: 19ed8a05217518686a24afbb0d66136a1e3a15a3.
-- Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; never modified.
-- Startup protocol/handoff recovery is complete. No local checkout/compiler; use complete Git tree commits and exact-SHA Actions.
+- Parent main before this production/test slice: db523e449186a78cf2928254e581871d60f4dd33.
+- Frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807; unchanged and read-only.
+- Startup protocol/handoff recovery is complete. No local checkout/compiler; use complete Git trees and exact-SHA Actions.
 
-## Process lifecycle errno chain and coverage
+## Completed process errno chain
 
-- e373158c: preserve procfs scan errno through HTTPD identity-bound notification.
-- e1c1ccc6: process_identity_validate_with_ops() carries proc_read_identity() errno for UNKNOWN and clears stale errno for known RUNNING/ABSENT; tests cover EACCES and known-state clearing.
-- 72b80552: service_lifecycle_scan_target() PID-file path now aligns snapshot.error and errno for EACCES/EIO, EINVAL, ENOMEM, and clears errno for known states.
-- 19ed8a0: process_pidfile_read_identity() and process_pidfile_signal() preserve the lower-level process_identity_validate() errno instead of flattening all UNKNOWN results to EIO.
-- THIS commit adds direct coverage that an identity validation callback returning UNKNOWN/EACCES is preserved through service_lifecycle_notify() preflight, with zero signals. The source code itself is unchanged in this commit.
+- e373158c: preserve process scan errors through identity-bound HTTPD notifications.
+- e1c1ccc6: process_identity_validate_with_ops() propagates proc_read_identity() errno for UNKNOWN and clears stale errno on known states.
+- 72b80552: PID-file lifecycle scan makes snapshot.error and errno consistent for EACCES/EIO/EINVAL/ENOMEM and clears errno for known RUNNING/ABSENT.
+- 19ed8a0: process_pidfile_read_identity() and process_pidfile_signal() preserve the identity validator's errno instead of flattening UNKNOWN to EIO.
+- db523e4 adds direct UNKNOWN/EACCES validation callback coverage through service_lifecycle_notify(), asserting zero notification/TERM/KILL signals.
+- Exact db523e4 Process regression #47523986214, Process inventory #47523986339, NVRAM audit #47523986392, AI docs #47523986211, HTTPD auth #47523986201, MiniUPnP select #47523986289/NFQUEUE #47523986220/UDP #47523986217, AP-router #47523986318, LLTD #47523986209, 802.1x #47523986221 and watchdog #47523986247 all SUCCESS.
+- XY-C1 #47523768141 on 19ed8a0 remained IN_PROGRESS at last poll. It builds the same product sources as db523e4 (db is tests/docs-only), but verify final status before making an L3 claim. Physical-router L4 remains NOT VERIFIED.
 
-## Exact validation state before this test commit
+## New production slice — Ralink IAPP serialization
 
-- Exact 19ed8a0: Process inventory #47523768093 SUCCESS; AI handoff #47523768216, MiniUPnP UDP #47523768074, NFQUEUE #47523768073, AP/router #47523768115, watchdog #47523768222, MiniUPnP select #47523768146, HTTPD security #47523768123, 802.1x #47523768228, LLTD #47523768238 and VPN server #47523768077 SUCCESS. Process regression #47523768095, XY-C1 #47523768141 and NVRAM audit #47523768181 were still in progress at last poll.
-- Exact 72b80552: Process Inventory #47523586112 SUCCESS; Process regression #47523586064 was cancelled by a subsequent main push before completion. AI docs/AP-router/Crond/Inadyn/watchdog/802.1x/MiniUPnP/LLTD passed. XY-C1 #47523586101 and NVRAM #47523586089 still needed final checks.
-- Earlier exact e1c1ccc6 Process #47523220919, DNSMasq #47523220956 and Process Inventory #47523220886 passed; exact XY-C1 #47523220936 still needs final check.
+- start_services_once() invokes iappd.sh restart; stop_services() invokes iappd.sh stop, including firmware/power-down service teardown. IAPP's script had robust tri-state procfs/executable/start-time checks but no cross-invocation lock, unlike nearby RC daemons.
+- THIS commit wraps the full start/stop/restart transaction in an atomic /var/run directory lock, while leaving read-only test unlocked. Held-lock, stale-owner and malformed-owner cases are covered by the existing iappd lifecycle test. Exact Process lifecycle run on this SHA must pass before accepting the fix.
 
 ## Next task
 
-1. Inspect exact Actions for the resulting main SHA; test-only changes still require exact Process CI.
-2. Determine final XY-C1 and NVRAM results for prior exact SHAs; do not transfer status to a different SHA.
-3. Continue a new caller-backed production issue only after closing this error-propagation chain.
+1. Inspect exact-head Process and related Actions for this lock/test commit; fix any concrete failures.
+2. Check final XY-C1 #47523768141 for product source db523e4 (but do not attribute it to any later product change).
+3. Continue a distinct caller-backed service lifecycle issue only after exact tests close this slice.
 
-## Rules
+## Rules and limits
 
-- Main-only atomic commits: complete blobs → one tree → one commit → force:false ref update with expected_sha. No force push, branch/PR or backup modifications.
-- Host PASS is not firmware L3; firmware L3 is not physical-router L4. Router L4 remains NOT VERIFIED.
+- Atomic main-only commits: all blobs → one tree → one commit → non-forced main ref update with expected_sha. No branches, PRs, force pushes, or backup edits.
+- Pending is not PASS. Host/Actions tests do not prove firmware L3; L3 does not prove physical-router L4. L4 remains NOT VERIFIED.
 
 ---
 # Cross-session execution mandate
