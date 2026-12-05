@@ -1,3 +1,11 @@
+## 2026-12-05 — Preserve membership recheck errno after bridge mutation races
+
+- After Linux returns the idempotent duplicate-add/delete error, `br_add_del_if_internal()` verifies the requested membership by querying the bridge's port inventory. If that recheck fails, the old code restored the earlier EBUSY/EINVAL and hid the inventory failure (for example EACCES or EIO).
+- The new policy keeps recheck errno when inventory is UNKNOWN, uses EIO if errno is missing, and retains the original mutation errno when a complete recheck proves the desired state was not reached. Successful idempotent rechecks remain unchanged.
+- Added regression cases to the GNU89/ASan/UBSan bridge policy test and wired that executable and source-order contract into the focused network errno workflow. Exact-head validation pending.
+
+---
+
 ## 2026-12-05 — Preserve errno across bridge membership and teardown cleanup
 
 - `br_add_del_if_internal()` now preserves both member-name and bridge-name validation errors across socket close.

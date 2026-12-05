@@ -75,6 +75,20 @@ expect_membership_request(int is_add, int membership, int expected, const char *
 }
 
 static void
+expect_membership_retry_errno(int membership, int operation_errno,
+			      int recheck_errno, int expected,
+			      const char *label)
+{
+	int actual = bridge_membership_retry_errno(
+		membership, operation_errno, recheck_errno);
+
+	if (actual != expected) {
+		fprintf(stderr, "%s: expected %d got %d\\n", label, expected, actual);
+		exit(1);
+	}
+}
+
+static void
 expect_membership_change(int is_add, int membership_before, int operation_status,
 			 int expected, const char *label)
 {
@@ -368,6 +382,17 @@ main(void)
 	expect_membership_race(0, EINVAL, 1, "duplicate delete race");
 	expect_membership_race(1, EINVAL, 0, "add unexpected EINVAL");
 	expect_membership_race(0, EBUSY, 0, "delete unexpected EBUSY");
+
+	expect_membership_retry_errno(-1, EBUSY, EACCES, EACCES,
+				    "failed membership recheck errno wins");
+	expect_membership_retry_errno(-1, EINVAL, 0, EIO,
+				    "missing recheck errno becomes EIO");
+	expect_membership_retry_errno(0, EBUSY, EACCES, EBUSY,
+				    "successful unsatisfied recheck keeps add errno");
+	expect_membership_retry_errno(1, EINVAL, EIO, EINVAL,
+				    "successful unsatisfied recheck keeps delete errno");
+	expect_membership_retry_errno(0, 0, EIO, EIO,
+				    "missing operation errno becomes EIO");
 
 	expect_remove_vlan(0, "eth2.35", "br0", 0, "removal disabled");
 	expect_remove_vlan(1, "br0", "br0", 0, "LAN bridge preserved");

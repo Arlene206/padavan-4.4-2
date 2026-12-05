@@ -100,6 +100,21 @@ bridge_membership_race_is_idempotent(int is_add, int error_number)
 	return is_add ? (error_number == EBUSY) : (error_number == EINVAL);
 }
 
+/*
+ * A duplicate add/delete ioctl is only idempotent after a membership
+ * recheck. If that recheck itself fails, its errno is the actionable failure;
+ * otherwise retain the original operation errno when the requested state
+ * was not reached. Missing errno is normalized to EIO in either case.
+ */
+static inline int
+bridge_membership_retry_errno(int membership, int operation_errno,
+			      int recheck_errno)
+{
+	int saved_errno = membership < 0 ? recheck_errno : operation_errno;
+
+	return saved_errno > 0 ? saved_errno : EIO;
+}
+
 static inline int
 bridge_cleanup_should_set_interface_down(int do_if_down, int interface_is_up)
 {

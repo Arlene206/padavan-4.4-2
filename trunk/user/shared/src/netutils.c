@@ -1179,8 +1179,11 @@ br_add_del_if_internal(const char *brname, const char *ifname, int is_add,
 		if (membership >= 0 &&
 		    bridge_membership_request_satisfied(is_add, membership))
 			ret = 0;
-		else
+		else {
+			saved_errno = bridge_membership_retry_errno(
+				membership, saved_errno, errno);
 			errno = saved_errno;
+		}
 	}
 
 	close(sockfd);

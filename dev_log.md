@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Preserve failed bridge membership recheck errno
+
+- After an add/delete ioctl returned an idempotent race status, `br_add_del_if_internal()` rechecked bridge membership. If the inventory ioctl failed, the old fallback restored EBUSY/EINVAL from the original mutation, hiding the recheck's EACCES/EIO cause.
+- The new `bridge_membership_retry_errno()` policy chooses the recheck errno when membership is UNKNOWN, keeps the original mutation errno when a complete inventory shows the desired state was not reached, and normalizes missing errno to EIO.
+- Added five policy regression cases and wired the standalone bridge policy test into the focused GNU89/ASan/UBSan workflow, with source-contract coverage and path filters for both files. Parent main: `ed4dab1d163b959a8dface18d4318573c864bba8`; exact-head Actions pending.
+
+---
+
 ## 2026-12-05 UTC — Restore explicit mandatory accuracy checkpoint in live handoff
 
 - Exact-head AI handoff workflow #47574508655 failed because `SESSION_HANDOFF.md` included a checkpoint heading but omitted the exact contract sentence `The checkpoint is mandatory; a document edit is conditional.`. The canonical protocol and bootstrap already require this accuracy check, so the live continuation record was incomplete relative to its governing contract.

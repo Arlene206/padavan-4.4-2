@@ -2,7 +2,7 @@
 
 ## Current repository state
 
-- Parent main: `cf42a7b39e85cff01aa78ecdb7c2c9b97b77eb62`. The last committed network-utility slice preserves primary errno across interface/VLAN operations. This new slice fixes the same failure mode in bridge membership and teardown helpers. Fetch live main before any future write.
+- Parent main: `ed4dab1d163b959a8dface18d4318573c864bba8`. The bridge membership/teardown errno slice is committed on `c194189617dd45dda94e1992ef70759da3a67193`; this new child fixes retry-scan errno precedence after an idempotent bridge mutation race. Fetch live main before any future write.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched and read-only.
 - Startup recovery is complete for this continuous-development session. Keep all changes main-only, atomic, and guarded by non-forced exact-SHA CAS.
 
@@ -11,20 +11,21 @@
 - Current parent `cf42a7b39e85cff01aa78ecdb7c2c9b97b77eb62`: interface IRQ / shared errno cleanup #47573004960 **PASS**; the GNU89/ASan/UBSan host regression and production source contract both completed successfully.
 - Exact-parent XY-C1 #47573004735 **PASS**: firmware-input detection, Build XY-C1, TRX verification and artifact upload all completed successfully on the same SHA. This is L3 evidence for the committed `cf42a7b` product source, not for this uncommitted child.
 - AI handoff documentation #47573004792 and workflow-size guard #47573004746 also **PASS** on `cf42a7b`.
-- All fetched `push` runs for the parent SHA completed successfully; physical-router L4 remains NOT VERIFIED.
+- On bridge source SHA `c194189617dd45dda94e1992ef70759da3a67193`, Interface IRQ errno workflow #47574508742 passed; the AI docs run #47574508655 first failed because the live handoff omitted the mandatory conditional-edit sentence. A docs-only contract correction is committed on `ed4dab1d163b959a8dface18d4318573c864bba8`; its AI docs run #47574609289 was in progress at last poll. XY-C1 #47574508596 was also still running after host validation; exact Build/TRX/artifact completion remains to be confirmed. Hardware L4 remains NOT VERIFIED.
 
 ## Current source slice
 
-- `br_add_del_if_internal()` returned after an invalid member/bridge interface name without saving `copy_ifname()`'s errno; a failing socket close could replace the useful EINVAL.
-- `br_del_all_ifs()` had the same issue for bridge-name validation and the initial complete-port-list ioctl. Its later detach/down/VLAN-removal loop could report only `-1` while a subsequent operation or close overwrote the first failure's errno.
-- The implementation now saves/restores each early failure around close and retains the first errno from the cleanup loop. Existing successful/idempotent behavior and bridge membership policy are unchanged.
-- The existing GNU89/ASan/UBSan errno helper regression remains in the focused workflow; the production source contract now checks both bridge mutators and first-error aggregation. The exact-head source workflow and XY-C1 build are required for this child.
+- `br_add_del_if_internal()` returned after invalid member/bridge interface names without preserving `copy_ifname()` errno across `close()`; `br_del_all_ifs()` had matching early-return and first-cleanup-errno defects.
+- Commit `c194189617dd45dda94e1992ef70759da3a67193` applies the fix and extends the source contract. Its exact Interface IRQ workflow passed host compile/runtime and source-order assertions (#47574508742); exact XY-C1 #47574508596 and AI docs follow-up #47574609289 must be polled.
+- New confirmed race: after an add/delete ioctl returns the kernel's idempotent-race errno (EBUSY/EINVAL), `br_add_del_if_internal()` rechecks bridge membership. If that inventory ioctl fails (for example EACCES/EIO), the code previously restored the original EBUSY/EINVAL, masking the failed recheck and losing the actionable cause.
+- The current child adds `bridge_membership_retry_errno()`: a failed recheck preserves its errno (or EIO fallback); a successful but unsatisfied recheck keeps the original operation errno; a satisfied recheck remains success. Added policy regressions for both sides and wired GNU89/ASan/UBSan execution plus production source assertions into the focused workflow.
+- This new child is not yet committed or validated. Hardware L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and frozen backup; inspect exact-head push Actions for this child SHA, especially the expanded network-utility errno source contract and XY-C1.
-2. Resolve any real source-contract, host-test, or firmware failure at the first causal step. Require Build XY-C1, TRX verification and artifact upload all PASS on one exact production SHA before claiming L3.
-3. Continue with another caller-backed network/wireless/router-state consistency defect; do not repeat completed interface IRQ, MTU/MAC, ifconfig IPv4 or VLAN errno slices without new failure evidence.
+1. Poll exact-head Actions for `c194189617dd45dda94e1992ef70759da3a67193` (XY-C1 #47574508596) and docs correction `ed4dab1d163b959a8dface18d4318573c864bba8` (AI docs #47574609289); diagnose any failure before treating the earlier bridge slice as closed.
+2. Validate the current bridge retry-errno child on its exact SHA, including the new compiled policy regression and source contract. Require Build XY-C1, TRX verification and artifact upload all PASS on one exact production SHA before claiming L3.
+3. Continue with another distinct caller-backed network/wireless/router-state defect while independent checks are pending; do not repeat already-covered IRQ, MTU/MAC, ifconfig IPv4, VLAN, or bridge cleanup errno work without new evidence.
 
 ## Verification boundary
 
