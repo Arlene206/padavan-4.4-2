@@ -17,6 +17,7 @@
 #include "ra_ethtool.h"
 #include "raeth_lro_stats_policy.h"
 #include "raeth_rx_ring_usage_policy.h"
+#include "raeth_tx_ring_usage_policy.h"
 
 int txd_cnt[MAX_SKB_FRAGS / 2 + 1];
 int tso_cnt[16];
@@ -147,13 +148,17 @@ int get_ring_usage(int mode, int i)
 		return 0;
 	};
 
-	tx_usage = (tx_ctx_idx - tx_dtx_idx + num_tx_desc) % num_tx_desc;
-	if (tx_ctx_idx == tx_dtx_idx) {
-		if (txring[tx_ctx_idx].txd_info2.DDONE_bit == 1)
-			tx_usage = 0;
-		else
-			tx_usage = num_tx_desc;
+	if (!txring || !num_tx_desc || tx_ctx_idx >= num_tx_desc ||
+	    tx_dtx_idx >= num_tx_desc) {
+		pr_debug("invalid TX ring indices: ctx=%lu dtx=%lu count=%u\n",
+			 tx_ctx_idx, tx_dtx_idx, num_tx_desc);
+		return 0;
 	}
+	if (raeth_tx_ring_usage(
+		    tx_ctx_idx, tx_dtx_idx, num_tx_desc,
+		    txring[tx_ctx_idx].txd_info2.DDONE_bit,
+		    &tx_usage) != 0)
+		return 0;
 	return tx_usage;
 }
 

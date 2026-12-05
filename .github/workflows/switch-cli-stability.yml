@@ -55,6 +55,8 @@ on:
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/ra_dbg_proc.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raeth_rx_ring_usage_policy.h"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/tests/raeth_rx_ring_usage_policy.c"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raeth_tx_ring_usage_policy.h"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/tests/raeth_tx_ring_usage_policy.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raeth_lro_stats_policy.h"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/tests/raeth_lro_stats_policy.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/ra_switch.h"
@@ -155,6 +157,8 @@ on:
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/ra_dbg_proc.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raeth_rx_ring_usage_policy.h"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/tests/raeth_rx_ring_usage_policy.c"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raeth_tx_ring_usage_policy.h"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/tests/raeth_tx_ring_usage_policy.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raeth_lro_stats_policy.h"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/tests/raeth_lro_stats_policy.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/ra_switch.h"
@@ -3421,6 +3425,16 @@ jobs:
           ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
             "$RUNNER_TEMP/raeth-rx-ring-usage-policy"
 
+      - name: Compile and run RAETH TX ring usage regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -g \
+            -fsanitize=address,undefined -fno-omit-frame-pointer \
+            trunk/linux-4.4.x/drivers/net/ethernet/raeth/tests/raeth_tx_ring_usage_policy.c \
+            -o "$RUNNER_TEMP/raeth-tx-ring-usage-policy"
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
+            "$RUNNER_TEMP/raeth-tx-ring-usage-policy"
+
       - name: Validate MTK ESW PHY and MAC-table MDIO failure propagation
         run: |
           ESW_DIR=trunk/linux-4.4.x/drivers/net/ethernet/raeth/mtk_esw
@@ -4476,6 +4490,20 @@ jobs:
           assert "usage == 128UL" in rx_ring_test
           assert "if (calc_idx == drx_idx)" in rx_ring_policy
           print("RAETH RX ring empty/full index and wrap accounting: PASS")
+
+          tx_ring_policy = Path("trunk/linux-4.4.x/drivers/net/ethernet/raeth/raeth_tx_ring_usage_policy.h").read_text()
+          tx_ring_test = Path("trunk/linux-4.4.x/drivers/net/ethernet/raeth/tests/raeth_tx_ring_usage_policy.c").read_text()
+          tx_switch_pos = ring_usage.index("\n\tswitch (i)")
+          tx_usage_branch = ring_usage[tx_switch_pos:]
+          assert '#include "raeth_tx_ring_usage_policy.h"' in proc_source
+          assert "raeth_tx_ring_usage(" in tx_usage_branch
+          assert "tx_ctx_idx >= num_tx_desc" in tx_usage_branch
+          assert "tx_dtx_idx >= num_tx_desc" in tx_usage_branch
+          assert tx_usage_branch.index("tx_ctx_idx >= num_tx_desc") < tx_usage_branch.index("txring[tx_ctx_idx].txd_info2.DDONE_bit")
+          assert "test_linear_and_wrapped_indices_for_non_power_of_two_ring" in tx_ring_test
+          assert "usage == 4UL" in tx_ring_test
+          assert "desc_count - (dtx_idx - ctx_idx)" in tx_ring_policy
+          print("RAETH TX ring empty/full, wrap and hardware-index accounting: PASS")
           dump_macro = proc_header.split("#define DUMP_EACH_PORT(base)", 1)[1].split(
               "/* HW LRO functions */", 1
           )[0]
