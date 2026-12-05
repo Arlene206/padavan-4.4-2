@@ -3922,7 +3922,6 @@ manual_toggle_radio_wl(int radio_on)
 }
 
 
-
 static int
 wait_wifi_watchdog_update(const char *radio_name)
 {
