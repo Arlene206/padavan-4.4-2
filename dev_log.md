@@ -1,3 +1,8 @@
+## 2026-12-05 UTC — Pin all three SCUT restart wrapper call sites
+
+- The exact-head SCUT watchdog Actions exposed a static source-contract spelling issue: the first contract asserted a literal backslash-n instead of an actual line ending. Replace it with a direct count of all three restart-wrapper invocations and reject any remaining direct client restart.
+- No production/test behavior changed; exact workflow rerun is required.
+
 ## 2026-12-05 UTC — Propagate SCUT watchdog authentication restart failures
 
 - The SCUT watchdog's `auth()` path invoked the lifecycle-aware `scutclient.sh restart` command but discarded its exit status in both the normal connectivity-failure path and the pre-06:00 forced re-auth path, then called `go_exit` and returned success. This hid failed recovery from cron/callers.

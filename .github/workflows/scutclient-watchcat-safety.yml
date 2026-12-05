@@ -82,7 +82,8 @@ jobs:
           assert "watchcat_read_force" in source
           assert "watchcat_fail" in source
           assert 'watchcat_restart_client restart nolog' in source
-          assert 'watchcat_restart_client restart\\n' in source
+          assert source.count("watchcat_restart_client restart") == 3
+          assert '"$scutclient_client_bin" restart' not in source
           assert 'watchcat_fail "$watchcat_restart_status" "SCUTClient restart command failed"' in source
           assert "CLIENT_RESTART_STATUS" in watchcat_test
           assert "failed SCUTClient restart was hidden" in watchcat_test
