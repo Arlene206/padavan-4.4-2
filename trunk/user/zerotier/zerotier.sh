@@ -2209,7 +2209,9 @@ zerotier_moon_ipv4_is_valid() {
 				    ($i ~ /^0[0-9]+$/))
 					exit 1
 			}
-			if ($1 + 0 == 0 || $4 + 0 == 0)
+			# Moon endpoints must be unicast IPv4 destinations. The entire
+			# 224/4 and 240/4 ranges are multicast/reserved, not node endpoints.
+			if ($1 + 0 == 0 || $1 + 0 >= 224 || $4 + 0 == 0)
 				exit 1
 		}
 	'
