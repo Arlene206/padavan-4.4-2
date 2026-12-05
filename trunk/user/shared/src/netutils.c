@@ -54,6 +54,7 @@
 #include "net_ifstats_policy.h"
 #include "net_hwaddr_query_policy.h"
 #include "interface_mtu_policy.h"
+#include "interface_flags_policy.h"
 #include "ifname_descriptor_policy.h"
 #include "ipv6_service_type_policy.h"
 
@@ -635,11 +636,12 @@ get_interface_flags(const char *ifname)
 		saved_errno = errno;
 		iflags = -1;
 	} else {
-		iflags = ifr.ifr_flags;
+		/* ifr_flags is a signed short; preserve IFF_DYNAMIC (bit 15). */
+		iflags = interface_flags_policy_value(ifr.ifr_flags);
 	}
 
 	close(sockfd);
-	if (iflags < 0)
+	if (iflags == -1)
 		errno = saved_errno;
 
 	return iflags;
