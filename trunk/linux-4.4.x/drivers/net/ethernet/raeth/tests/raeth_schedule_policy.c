@@ -1,5 +1,6 @@
 #include <assert.h>
 #include <errno.h>
+#include <stddef.h>
 
 #include "../raeth_schedule_policy.h"
 
@@ -45,7 +46,6 @@ main(void)
 	expect_rejected("100", 3);
 	expect_rejected("1\n\n", 3);
 	expect_rejected("1\r\n\n", 4);
-	expect_rejected("1", 1);
 
 	{
 		int unchanged = 41;

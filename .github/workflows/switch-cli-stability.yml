@@ -1853,7 +1853,7 @@ jobs:
           assert "length == 3 && value[1] == '\\r' && value[2] == '\\n'" in schedule_policy
           schedule_limit = schedule_writer.index("if (count == 0 || count > sizeof(buf))")
           schedule_copy = schedule_writer.index("copy_from_user(buf, buffer, count)")
-          schedule_parse = schedule_compact.index("raeth_schedule_parse(buf,(unsignedint)count,&new_schedule)")
+          schedule_parse = schedule_writer.index("ret = raeth_schedule_parse(")
           schedule_reject = schedule_writer.index("if (ret != 0)", schedule_parse)
           schedule_publish = schedule_writer.index("init_schedule = new_schedule;", schedule_reject)
           assert schedule_limit < schedule_copy < schedule_parse < schedule_reject < schedule_publish

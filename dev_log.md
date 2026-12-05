@@ -1,3 +1,8 @@
+## 2026-12-05 UTC — Correct the schedule-policy contract and test headers
+
+- Corrected the workflow source checker to compare all statement offsets in the same un-compacted source buffer; the normalized string remains used only for the multiline argument-shape assertion.
+- Made the host test's `NULL` dependency explicit with `<stddef.h>` and removed duplicate malformed-input checks so each invalid fixture represents a distinct parser case.
+
 ## 2026-12-05 UTC — Fix RAETH schedule procfs NULL-result crash and stack overwrite
 
 - `schedule_write()` copied arbitrary procfs `count` bytes into `char buf[2]`, so writes longer than two bytes overflowed the stack. It then called `kstrtol(buf, 10, NULL)`: Linux 4.4's `kstrtol` returns a status and writes the parsed value through its required result pointer; on valid numeric input it dereferences that NULL pointer. Invalid input was also published as the return code rather than a schedule value.
