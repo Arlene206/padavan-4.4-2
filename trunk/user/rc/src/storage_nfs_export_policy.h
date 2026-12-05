@@ -460,9 +460,11 @@ storage_nfs_export_mount_access_mode(const char *options, const char **mode)
 {
 	const char *p;
 
-	if (!options || !mode)
+	if (!mode)
 		return EINVAL;
 	*mode = NULL;
+	if (!options)
+		return EINVAL;
 
 	if (options[0] != 'r' ||
 	    (options[1] != 'o' && options[1] != 'w') ||

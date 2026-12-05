@@ -1,7 +1,7 @@
 ## 2026-12-05 UTC — Fail closed on malformed NFS mount access flags
 
 - `write_nfsd_exports()` classified every mount option not beginning with the two bytes `ro` as read-write. A malformed/unknown leading option such as `rwx` or `rwfoo` could therefore be published with write access instead of aborting the generated export transaction.
-- Added an exact leading `ro`/`rw` token parser, rejecting unknown prefixes and empty comma fields. The NFS writer now aborts staged export publication for an invalid `/media` storage mount mode, preserving the previous exports file. Added GNU89 ASan/UBSan policy cases and a source integration contract.
+- Added an exact leading `ro`/`rw` token parser, rejecting unknown prefixes and empty comma fields. The NFS writer now aborts staged export publication for an invalid `/media` storage mount mode, preserving the previous exports file. Added GNU89 ASan/UBSan policy cases and a source integration contract. A host test also pinned the output-reset contract for a NULL option string.
 - Exact storage hotplug/NFS, NVRAM and XY-C1 checks are required for this source SHA. Physical-router L4 remains NOT VERIFIED.
 
 ## 2026-12-05 UTC — Make LED CLI operand errors fail visibly
