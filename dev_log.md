@@ -1,3 +1,7 @@
+## 2026-12-05 UTC — Fix Python regex escaping in Redsocks contract
+
+- The second exact Redsocks run on `e1fbe39688dfb1913bd73a0c08a2cc531a0088e9` still failed only in the static checker. The multiline-local assertion had been emitted with doubled backslashes inside a Python raw regex, so it searched for literal `\s`/`\b` text rather than whitespace/word boundaries. The shell syntax and full regression (including deleted executable behavior) passed again.
+- Corrected the regex to use normal single regex escapes. No production/test behavior changed; exact Redsocks Actions rerun required.
 ## 2026-12-05 UTC — Correct Redsocks local-variable contract matcher
 
 - Exact Redsocks run #47566122609 on `164f636c87214d1d5651c7a26a177f042b62efb1`: shell syntax and the complete lifecycle regression PASSED, including the new exact `(deleted)` executable-path stop case. The source-contract checker alone failed because its function-body extractor includes a leading blank line, while the new local-variable assertion inspected `splitlines()[0]`.

@@ -71,7 +71,7 @@ require('stat_fields[19]' in stat_identity and 'readlink -f "$BINARY_PATH"' in i
             identity.rindex('redsocks_read_stat_identity "$pid"') and
         '[ "$actual_exe" = "$expected_exe (deleted)" ] || return 2' in identity and
         '[ "$final_exe" = "$actual_exe" ] || return 2' in identity and
-        re.search(r"(?m)^\\s*local\\b[^\\n]*\\bfinal_exe\\b", identity) and
+        re.search(r"(?m)^\s*local\b[^\n]*\bfinal_exe\b", identity) and
         'redsocks_stat_start_time' in identity and 'return 2' in identity,
         "process identity must revalidate executable across execve and bracket its final read with a third stat generation check")
 require('redsocks_target_start[$pid]' in signal_snapshot and
