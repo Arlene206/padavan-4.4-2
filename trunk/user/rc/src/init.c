@@ -44,6 +44,7 @@
 #include "service_wait_policy.h"
 #include "pid1_console_policy.h"
 #include "init_mdev_config_file.h"
+#include "init_mdev_device_regex_policy.h"
 #include "init_mdev_retry_policy.h"
 #include "nvram_device_node_policy.h"
 #include "tun_device_node_policy.h"
@@ -965,23 +966,23 @@ init_mdev(void)
 
 	fprintf(fp, "%s\n", "# <device regex> <uid>:<gid> <octal permissions> [<@|$|*> <command>]");
 #if defined (USE_MMC_SUPPORT)
-	fprintf(fp, "%s 0:0 0660 %s/sbin/%s $MDEV $ACTION\n", "mmcblk[0-9]",  "*", "mdev_mmc");
-	fprintf(fp, "%s 0:0 0660 %s/sbin/%s $MDEV $ACTION\n", "mmcblk[0-9]p[0-9]", "*", "mdev_mmc");
+	fprintf(fp, "%s 0:0 0660 %s/sbin/%s $MDEV $ACTION\n", INIT_MDEV_REGEX_MMC_DISK,      "*", "mdev_mmc");
+	fprintf(fp, "%s 0:0 0660 %s/sbin/%s $MDEV $ACTION\n", INIT_MDEV_REGEX_MMC_PARTITION, "*", "mdev_mmc");
 #endif
 #if defined (USE_BLK_DEV_SD)
-	fprintf(fp, "%s 0:0 0660 %s/sbin/%s $MDEV $ACTION\n", "sd[a-z]",      "*", "mdev_sd");
-	fprintf(fp, "%s 0:0 0660 %s/sbin/%s $MDEV $ACTION\n", "sd[a-z][0-9]", "*", "mdev_sd");
+	fprintf(fp, "%s 0:0 0660 %s/sbin/%s $MDEV $ACTION\n", INIT_MDEV_REGEX_SD_DISK,      "*", "mdev_sd");
+	fprintf(fp, "%s 0:0 0660 %s/sbin/%s $MDEV $ACTION\n", INIT_MDEV_REGEX_SD_PARTITION, "*", "mdev_sd");
 #endif
 #if defined (USE_USB_SUPPORT)
-	fprintf(fp, "%s 0:0 0660 %s/sbin/%s $MDEV $ACTION\n", "usb/lp[0-9]",  "*", "mdev_lp");
-	fprintf(fp, "%s 0:0 0660 %s/sbin/%s $MDEV $ACTION\n", "sg[0-9]",      "@", "mdev_sg");
-	fprintf(fp, "%s 0:0 0660 %s/sbin/%s $MDEV $ACTION\n", "sr[0-9]",      "@", "mdev_sr");
-	fprintf(fp, "%s 0:0 0660 %s/sbin/%s $MDEV $ACTION\n", "weth[0-9]",    "*", "mdev_net");
-	fprintf(fp, "%s 0:0 0660 %s/sbin/%s $MDEV $ACTION\n", "wwan[0-9]",   "*", "mdev_net");
-	fprintf(fp, "%s 0:0 0660 %s/sbin/%s $MDEV $ACTION\n", "cdc-wdm[0-9]", "*", "mdev_wdm");
-	fprintf(fp, "%s 0:0 0660 %s/sbin/%s $MDEV $ACTION\n", "ttyUSB[0-9]",  "*", "mdev_tty");
-	fprintf(fp, "%s 0:0 0660 %s/sbin/%s $MDEV $ACTION\n", "ttyACM[0-9]",  "*", "mdev_tty");
-	fprintf(fp, "%s 0:0 %s\n", "video[0-9]", "0660");
+	fprintf(fp, "%s 0:0 0660 %s/sbin/%s $MDEV $ACTION\n", INIT_MDEV_REGEX_USB_PRINTER, "*", "mdev_lp");
+	fprintf(fp, "%s 0:0 0660 %s/sbin/%s $MDEV $ACTION\n", INIT_MDEV_REGEX_SG,          "@", "mdev_sg");
+	fprintf(fp, "%s 0:0 0660 %s/sbin/%s $MDEV $ACTION\n", INIT_MDEV_REGEX_SR,          "@", "mdev_sr");
+	fprintf(fp, "%s 0:0 0660 %s/sbin/%s $MDEV $ACTION\n", INIT_MDEV_REGEX_WETH,        "*", "mdev_net");
+	fprintf(fp, "%s 0:0 0660 %s/sbin/%s $MDEV $ACTION\n", INIT_MDEV_REGEX_WWAN,        "*", "mdev_net");
+	fprintf(fp, "%s 0:0 0660 %s/sbin/%s $MDEV $ACTION\n", INIT_MDEV_REGEX_CDC_WDM,     "*", "mdev_wdm");
+	fprintf(fp, "%s 0:0 0660 %s/sbin/%s $MDEV $ACTION\n", INIT_MDEV_REGEX_TTY_USB,     "*", "mdev_tty");
+	fprintf(fp, "%s 0:0 0660 %s/sbin/%s $MDEV $ACTION\n", INIT_MDEV_REGEX_TTY_ACM,     "*", "mdev_tty");
+	fprintf(fp, "%s 0:0 %s\n", INIT_MDEV_REGEX_VIDEO, "0660");
 #endif
 	fprintf(fp, "%s 0:0 %s\n", "null", "0666");
 	fprintf(fp, "%s 0:0 %s\n", "zero", "0666");

@@ -17,6 +17,8 @@ on:
       - "trunk/user/rc/src/init_mdev_retry_policy.h"
       - "trunk/user/rc/src/tests/init_mdev_retry_policy.c"
       - "trunk/user/rc/src/tests/init_mdev_config_file.c"
+      - "trunk/user/rc/src/init_mdev_device_regex_policy.h"
+      - "trunk/user/rc/src/tests/init_mdev_device_regex_policy.c"
       - "trunk/user/rc/src/tun_device_node_policy.h"
       - "trunk/user/rc/src/tests/tun_device_node_policy.c"
       - "trunk/user/rc/src/boot_device_node_policy.h"
@@ -42,6 +44,8 @@ on:
       - "trunk/user/rc/src/init_mdev_retry_policy.h"
       - "trunk/user/rc/src/tests/init_mdev_retry_policy.c"
       - "trunk/user/rc/src/tests/init_mdev_config_file.c"
+      - "trunk/user/rc/src/init_mdev_device_regex_policy.h"
+      - "trunk/user/rc/src/tests/init_mdev_device_regex_policy.c"
       - "trunk/user/rc/src/tun_device_node_policy.h"
       - "trunk/user/rc/src/tests/tun_device_node_policy.c"
       - "trunk/user/rc/src/boot_device_node_policy.h"
@@ -66,6 +70,17 @@ jobs:
             trunk/user/rc/src/tests/init_mdev_config_file.c \
             -o /tmp/init_mdev_config_file
           ASAN_OPTIONS=detect_leaks=1 /tmp/init_mdev_config_file
+
+      - name: Build and run multi-digit mdev device regex regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror \
+            -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/init_mdev_device_regex_policy.c \
+            -o /tmp/init_mdev_device_regex_policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
+            /tmp/init_mdev_device_regex_policy
       - name: Build and run deferred mdev retry policy regression
         run: |
           set -eu
@@ -141,6 +156,8 @@ jobs:
           result_policy = Path("trunk/user/rc/src/init_router_result_policy.h").read_text()
           result_test = Path("trunk/user/rc/src/tests/init_router_result_policy.c").read_text()
           helper = Path("trunk/user/rc/src/init_mdev_config_file.h").read_text()
+          mdev_regex_policy = Path("trunk/user/rc/src/init_mdev_device_regex_policy.h").read_text()
+          mdev_regex_test = Path("trunk/user/rc/src/tests/init_mdev_device_regex_policy.c").read_text()
           test = Path("trunk/user/rc/src/tests/init_mdev_config_file.c").read_text()
           sync_helper = Path("trunk/user/rc/src/config_file_sync.h").read_text()
           retry_policy = Path("trunk/user/rc/src/init_mdev_retry_policy.h").read_text()
@@ -178,6 +195,21 @@ jobs:
           assert "init_mdev_config_open(" in mdev
           assert "init_mdev_config_publish(" in mdev
           assert "init_mdev_config_stage_t staged" in mdev
+          assert '#include "init_mdev_device_regex_policy.h"' in init
+          for regex_name in (
+              "INIT_MDEV_REGEX_MMC_DISK", "INIT_MDEV_REGEX_MMC_PARTITION",
+              "INIT_MDEV_REGEX_SD_DISK", "INIT_MDEV_REGEX_SD_PARTITION",
+              "INIT_MDEV_REGEX_USB_PRINTER", "INIT_MDEV_REGEX_SG",
+              "INIT_MDEV_REGEX_SR", "INIT_MDEV_REGEX_WETH", "INIT_MDEV_REGEX_WWAN",
+              "INIT_MDEV_REGEX_CDC_WDM", "INIT_MDEV_REGEX_TTY_USB",
+              "INIT_MDEV_REGEX_TTY_ACM", "INIT_MDEV_REGEX_VIDEO",
+          ):
+              assert regex_name in mdev and regex_name in mdev_regex_policy, regex_name
+          assert "mmcblk[0-9]+" in mdev_regex_policy
+          assert "mmcblk[0-9]+p[0-9]+" in mdev_regex_policy
+          assert "sd[a-z]+" in mdev_regex_policy and "sd[a-z]+[0-9]+" in mdev_regex_policy
+          assert "regexec(" in mdev_regex_test and "REG_EXTENDED" in mdev_regex_test
+          assert "mmcblk12p10" in mdev_regex_test and "sdaa10" in mdev_regex_test
           assert "init_mdev_config_remove_staged(&staged)" in mdev
           assert "config_file_open_parent_dir(" in helper
           assert "config_file_create_staged_at(" in helper

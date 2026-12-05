@@ -1,3 +1,9 @@
+## 2026-12-05 UTC — Match multi-digit kernel device names in PID 1 mdev rules
+
+- `init_mdev()` emitted POSIX-ERE patterns such as `sd[a-z][0-9]`, `mmcblk[0-9]p[0-9]`, `ttyUSB[0-9]` and `sg[0-9]`. BusyBox 1.24.2 `mdev` uses full-string regex matching, so these rules did not match valid multi-digit node names such as `sda10`, `mmcblk0p10`, `ttyUSB10` or `sg10`; the applet and storage name policy already support these names, but the hotplug handler was never dispatched.
+- Centralized the rules as POSIX extended-regex constants and changed numeric suffixes to `[0-9]+` and SCSI disk letters to `[a-z]+`. Added a GNU89/ASan/UBSan regex regression that mirrors mdev's whole-name match semantics and covers multi-digit disk indexes, partitions, serial/WDM, SCSI, network, printer and video device names. Added the constants/test to the PID 1 init-mdev source contract and both workflow path filters.
+- Exact `init-mdev-security` and storage/USB hotplug workflows must pass on the resulting source SHA. Hardware USB device enumeration remains unverified.
+
 ## 2026-12-05 UTC — Include factory-reset CLI regression in pull-request filters
 
 - The factory-reset policy/test were added to `push.paths`, but the workflow's second occurrence was not extended because the first-occurrence string replacement updated only the push block.
