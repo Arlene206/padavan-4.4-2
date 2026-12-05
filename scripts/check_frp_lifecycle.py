@@ -325,7 +325,6 @@ for marker in (
 ):
     require(marker in test, f"missing asynchronous lifecycle regression: {marker}")
 
-        "FRP stop regression must prove PID-generation reuse is rejected before signalling")
 
 paths = (
     ".github/workflows/frp-lifecycle.yml",
