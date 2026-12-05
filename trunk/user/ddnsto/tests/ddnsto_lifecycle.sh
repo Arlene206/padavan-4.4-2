@@ -76,7 +76,11 @@ ddnsto_test_clear_proc_stats() {
 }
 ddnsto_test_write_proc_stat() {
 	pid="$1"
-	start_time=$(cat "$TEST_PROC_START_TIME_FILE") || exit 2
+	if [ -f "$TEST_PROC_START_TIME_FILE.$pid" ]; then
+		start_time=$(cat "$TEST_PROC_START_TIME_FILE.$pid") || exit 2
+	else
+		start_time=$(cat "$TEST_PROC_START_TIME_FILE") || exit 2
+	fi
 	mkdir -p "$DDNSTO_PROC_ROOT/$pid"
 	awk -v pid="$pid" -v start_time="$start_time" 'BEGIN {
 		printf "%s (ddnsto) S", pid
@@ -93,7 +97,7 @@ if [ "${TEST_REUSE_PID_ON_CALL:-0}" -gt 0 ]; then
 	pidof_call_count=$((pidof_call_count + 1))
 	printf '%s\n' "$pidof_call_count" > "$TEST_PIDOF_CALLS"
 	if [ "$pidof_call_count" -eq "$TEST_REUSE_PID_ON_CALL" ]; then
-		printf '200\n' > "$TEST_PROC_START_TIME_FILE"
+		printf '200\n' > "$TEST_PROC_START_TIME_FILE.12345"
 	fi
 fi
 # The pre-launch process check uses pidof directly, then the shared helper
@@ -447,13 +451,14 @@ if ddnsto_process_state; then fail "multi-PID fixture remained running after cle
 	multi_cleanup_status=$?
 fi
 [ "$multi_cleanup_status" -eq 1 ] || fail "multi-PID fixture cleanup did not confirm ABSENT"
-echo "DDNSTO multi-PID snapshots preserve every PID/start-time record: PASS
+echo "DDNSTO multi-PID snapshots preserve every PID/start-time record: PASS"
 
-# Re-sampling must detect PID generation changes for every member of a multi-PID set.
+# Re-sampling must detect PID generation changes for each member of a multi-PID set.
 : > "$TEST_LOG"
 : > "$TEST_PIDOF_CALLS"
 : > "$TEST_DAEMON_PID"
 : > "$TEST_PROC_PIDS_FILE"
+rm -f "$TEST_PROC_START_TIME_FILE.12345"
 printf '100\n' > "$TEST_PROC_START_TIME_FILE"
 echo running > "$TEST_STATE"
 TEST_MULTI_PID=1
@@ -463,12 +468,13 @@ ddnsto_signal_validated_processes TERM || fail "multi-PID reuse snapshot was rej
 unset TEST_MULTI_PID TEST_REUSE_PID_ON_CALL
 [ "$(cat "$TEST_LOG")" = "$(printf '%s\n' '-TERM 12346')" ] ||
 	fail "reused first PID was signalled or unaffected second PID was skipped"
+rm -f "$TEST_PROC_START_TIME_FILE.12345"
 echo stopped > "$TEST_STATE"
 if ddnsto_process_state; then fail "multi-PID reuse fixture remained running after cleanup"; else
 	multi_reuse_cleanup_status=$?
 fi
 [ "$multi_reuse_cleanup_status" -eq 1 ] || fail "multi-PID reuse cleanup did not confirm ABSENT"
-echo "DDNSTO multi-PID reuse skips only the changed process generation: PASS""
+echo "DDNSTO multi-PID reuse skips only the changed process generation: PASS"
 
 # Process inventory errors and malformed PID lists are UNKNOWN, never ABSENT.
 for unknown_state in error malformed empty-success inconsistent; do
