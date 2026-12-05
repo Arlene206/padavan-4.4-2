@@ -1,3 +1,9 @@
+## 2026-12-05 UTC — Recheck process argv after final procfs stat
+
+- Process-inventory review found a remaining execve window: the scanner read cmdline twice, then checked start_time/comm once more. A process execing a different script under the same interpreter after the second cmdline read but before that final stat check kept the same start_time and comm, so the stale argv could still be accepted.
+- Added a final cmdline comparison after the final stat verification, retaining the first cmdline snapshot until all checks complete. This preserves PID-reuse and disappeared-process handling while rejecting the same-interpreter execve race at the previously unobserved point.
+- Added injected regression that changes argv on the third cmdline read while keeping PID, comm and start_time stable. Process-lifecycle regression and XY-C1 firmware build required; no router hardware test is claimed.
+
 ## 2026-12-05 UTC — Revalidate Redsocks executable identity across execve
 
 - Redsocks already checked PID start_time before and after reading `/proc/PID/exe`, but start_time is unchanged by execve. A same-comm process could replace its executable between the first executable lookup and the final start-time read, then be published as the configured daemon and receive a later TERM/KILL signal.

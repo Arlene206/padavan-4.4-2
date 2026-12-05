@@ -458,9 +458,6 @@ proc_read_identity(const char *process_name, pid_t pid,
 		*error = EAGAIN;
 		return PROCESS_PRESENCE_UNKNOWN;
 	}
-	if (cmdline_snapshot)
-		ops->release(context, cmdline_snapshot);
-
 	/*
 	 * The initial and verified cmdline reads are now bracketed by stat
 	 * reads. If the PID is recycled while collecting metadata, its start
@@ -488,9 +485,54 @@ proc_read_identity(const char *process_name, pid_t pid,
 	if (verified_identity.start_time != identity->start_time ||
 	    verified_identity.comm_truncated != identity->comm_truncated ||
 	    strcmp(verified_identity.comm, identity->comm) != 0) {
+		if (cmdline_snapshot)
+			ops->release(context, cmdline_snapshot);
 		*error = EAGAIN;
 		return PROCESS_PRESENCE_UNKNOWN;
 	}
+
+	/*
+	 * Re-read argv after the final stat check. In particular, an execve to a
+	 * different script under the same interpreter preserves comm and start
+	 * time; without this last read, an exec between the second cmdline read
+	 * and the final stat read could leave a stale argv snapshot accepted.
+	 */
+	path_length = snprintf(path, sizeof(path), "/proc/%ld/cmdline", (long)pid);
+	if (path_length < 0 || path_length >= (int)sizeof(path)) {
+		if (cmdline_snapshot)
+			ops->release(context, cmdline_snapshot);
+		*error = ENAMETOOLONG;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+	if (ops->read_file(context, path, cmdline, sizeof(cmdline),
+			   &verified_cmdline_length) != 0) {
+		int cmdline_error = errno ? errno : EIO;
+		if (cmdline_snapshot)
+			ops->release(context, cmdline_snapshot);
+		if (cmdline_error == ENOENT || cmdline_error == ESRCH) {
+			path_length = snprintf(path, sizeof(path), "/proc/%ld/stat",
+					       (long)pid);
+			if (path_length >= 0 && path_length < (int)sizeof(path) &&
+			    ops->read_file(context, path, stat_buffer,
+					   sizeof(stat_buffer), &stat_length) != 0 &&
+				    (errno == ENOENT || errno == ESRCH))
+				return PROCESS_PRESENCE_ABSENT;
+		}
+		*error = cmdline_error;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+	if (verified_cmdline_length >= sizeof(cmdline) ||
+	    verified_cmdline_length != cmdline_length ||
+	    (cmdline_length > 0 &&
+	     memcmp(cmdline_snapshot, cmdline, cmdline_length) != 0)) {
+		if (cmdline_snapshot)
+			ops->release(context, cmdline_snapshot);
+		*error = EAGAIN;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+	if (cmdline_snapshot)
+		ops->release(context, cmdline_snapshot);
+
 	return PROCESS_PRESENCE_RUNNING;
 }
 
