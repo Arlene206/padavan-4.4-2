@@ -1,3 +1,8 @@
+## 2026-12-05 UTC — Check sysinfo() before reading swap totals
+
+- `get_swap_size()` ignored the return value of `sysinfo(&info)` and immediately read `info.totalswap`. Linux leaves the output structure undefined when the call fails, so the legacy wrapper could return an uninitialized value rather than its existing zero-on-error fallback.
+- Route the call through a small injectable policy that returns zero on a missing/failing getter and reads `totalswap` only after success. Added GNU89/Werror ASan/UBSan tests for failed sysinfo, positive swap, zero swap, and a null getter, plus a source contract for the production adapter.
+- Added the policy header to XY-C1 path filters so header-only source changes trigger firmware validation. The new host workflow checks exact failure behavior; XY-C1 Build/TRX/artifact remains required for integration.
 ## 2026-12-05 UTC — Include new Ethernet parser policy in firmware CI inputs
 
 - The strict MAC parser production wrapper includes `ether_addr_parse_policy.h`. The XY-C1 workflow's path filter already watched `shutils.c` but did not list this newly introduced header, so the later header-only ASan fix did not automatically start a fresh firmware build.

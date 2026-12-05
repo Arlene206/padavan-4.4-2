@@ -46,6 +46,7 @@
 #include "shutils.h"
 #include "process_io_retry_policy.h"
 #include "ether_addr_parse_policy.h"
+#include "sysinfo_swap_policy.h"
 #include "shutils_pidfile_policy.h"
 #include "shutils_sync_wait_policy.h"
 #include "shutils_waitfor_fd_policy.h"
@@ -873,13 +874,7 @@ int doSystem(const char *fmt, ...)
 unsigned long
 get_swap_size(void)
 {
-	struct sysinfo info;
-
-	sysinfo(&info);
-	if (info.totalswap > 0)
-		return info.totalswap;
-
-	return 0;
+	return shutils_sysinfo_swap_size(sysinfo);
 }
 
 unsigned int
