@@ -1,27 +1,27 @@
-# Current handoff — 2026-12-05 UTC (storage notification retry)
+# Current handoff — 2026-12-05 UTC (storage notification retry checker follow-up)
 
 ## Repository state
 
-- Parent main: `ca3e98c29ce3e502894f428567414fc7366aa6f7`; frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched.
-- On exact ca3e98: USB storage hotplug #47536984881 PASS; AI contract #47536984869 PASS; MiniUPnP NFQUEUE #47536984907, select #47536984882, UDP #47536984959 PASS; 802.1x #47536984884 PASS. XY-C1 #47536984868 is checker-only and correctly skips firmware build.
-- Process identity source SHA `8118933795e185017cc58a12a822aac401709715`: Process lifecycle #47536397337, Process inventory #47536397281 and NVRAM #47536397300 PASS. XY-C1 #47536397383 on this source SHA was still IN_PROGRESS at last poll; detector PASS, Build active, TRX verification and artifact upload pending. Firmware L3 not verified.
-- SSH dual-backend source fix `ec96288b1f03b37470b48d986419c348eb06081c` remains validated by dedicated SSH rollback and Process umbrella after checker sync. ZeroTier lifecycle exact-head #47534696995 on fd80 PASS. PID 1 ZeroTier restart checker #47536820074 on 82cb PASS; storage checker follow-up in ca3.
+- Parent main: `07309af3fadf4666126ca8936200dedbad810485`; current slice changes only `scripts/check_storage_safe_remove.py`, `dev_log.md` and this handoff. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched.
+- The storage notification retry production/test commit 07309af is live on main. Its new GNU89 + ASan/UBSan policy regression PASSed on exact SHA; storage caller-graph / operation-lock source contract also PASSed.
+- USB storage workflow #47537890660 on 07309af FAILED only in the final `scripts/check_storage_safe_remove.py` source contract. It still asserted that the initial notify call and errno restoration were directly in `queue_storage_hotplug_notification()`; after the refactor those responsibilities are correctly separated into `storage_hotplug_notify_once()`, `storage_hotplug_schedule_retry()`, and the tested `storage_hotplug_notify_with_retry()` wrapper. Current checker-only follow-up asserts both callbacks, one bounded retry, error logging and persistent failure propagation. Exact-head rerun required.
+- On 07309af, Process inventory #47537890536, workflow-size guard #47537890544, HTTPD #47537890447, MiniUPnP NFQUEUE/UDP/select #47537890473/#47537890477/#47537890625, AP/router #47537890457, AI handoff #47537890461 and 802.1x #47537890500 PASS.
+- XY-C1 firmware #47537890542 on 07309af remains IN_PROGRESS: Build XY-C1 active; TRX verify and artifact upload pending. NVRAM audit #47537890499 also IN_PROGRESS. No L3 claim.
 
-## Active storage hotplug notification retry
+## Active checker correction
 
-- Generated mdev configuration invokes storage helpers as BusyBox mdev command handlers. BusyBox's configured command execution uses `system(command)` but does not propagate the helper's nonzero exit status; therefore relying on that return status does not trigger an automatic mdev retry.
-- Storage hotplug now invokes the existing `rc_notify_schedule_deferred_hotplug_retry()` helper once when the initial queue call fails, for both `on_hotplug_mass_storage` and `on_unplug_mass_storage`. The policy reports the primary/retry statuses and does not retry a successful first attempt.
-- Callback-based gnu89 + ASan/UBSan regressions verify no-retry success, exactly one transient retry, persistent failure propagation, event-name preservation, and invalid-argument rejection. The storage workflow has a source contract for the callbacks. No mount/eject policy changed.
+- The storage-safe-remove contract now checks the exact initial notifier callback (`notify_rc_status`, errno reset), deferred retry callback (`rc_notify_schedule_deferred_hotplug_retry`, errno reset), and outer wrapper's tested bounded retry, accepted-retry log, persistent-failure log and nonzero return.
+- The previous fail was checker drift, not a production or GNU89/ASan/UBSan regression. No production source or test changed in this follow-up.
 
 ## First actions for next session
 
-1. Verify this commit is live on main; inspect exact-head Storage hotplug workflow and compile/test steps. Diagnose any failing step from its logs.
-2. Recheck XY-C1 #47536397383 on production-source SHA 8118933795e185017cc58a12a822aac401709715; L3 requires Build, TRX verification and artifact upload all PASS on that exact SHA.
-3. Continue another caller-backed service-lifecycle or storage defect; do not repeat completed audits.
+1. Verify the checker follow-up commit is live on main; inspect exact-head storage hotplug Actions and ensure the source contract now passes.
+2. Re-poll XY-C1 #47537890542 and NVRAM #47537890499 on exact production SHA 07309af3fadf4666126ca8936200dedbad810485. Firmware L3 requires Build, TRX verification and artifact upload all PASS on that same SHA.
+3. Continue a separate caller-backed reliability defect while Actions are pending. Preserve the frozen backup.
 
 ## Commit discipline
 
-- Complete blobs → one tree → one commit → fast-forward `main` with `force:false` and `expected_sha`. No force push, branches or PRs.
+- Complete blobs → one tree → one commit → fast-forward `main` with `force:false` and `expected_sha`; no force push, branches or PRs.
 - PENDING is not PASS. Physical-router L4 remains NOT VERIFIED.
 
 

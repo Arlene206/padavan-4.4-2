@@ -1,3 +1,10 @@
+## 2026-12-05 UTC — Align storage safe-remove checker with bounded hotplug retry
+
+- On exact source/test SHA `07309af3fadf4666126ca8936200dedbad810485`, the new `Compile and run storage hotplug notification failure regression` passed under GNU89 + ASan/UBSan, and the whole storage caller-graph / operation-lock step passed.
+- The storage workflow then failed only in the later `scripts/check_storage_safe_remove.py` contract: it still required `notify_rc_status(event_name)`, `errno = saved_errno` and the final queue error to appear inside the outer `queue_storage_hotplug_notification()` body. Those operations now correctly live in the two callbacks; the wrapper delegates to the tested one-retry policy and logs retry acceptance or persistent failure.
+- Updated the checker to verify both callback implementations, their errno reset, the tested bounded retry policy, and persistent-error logging/return. No production or test behavior changed; exact-head storage rerun required.
+- Firmware XY-C1 #47537890542 on the same `07309af3fadf4666126ca8936200dedbad810485` is IN_PROGRESS: Build XY-C1 running; TRX verification and artifact upload pending. NVRAM audit #47537890499 is also IN_PROGRESS. Process inventory #47537890536, workflow-size #47537890544, HTTPD #47537890447, MiniUPnP NFQUEUE/UDP/select #47537890473/#47537890477/#47537890625, AP/router #47537890457, AI handoff #47537890461 and 802.1x #47537890500 PASS on this exact SHA.
+
 ## 2026-12-05 UTC — Retry transient storage hotplug notification failures
 
 - Confirmed a recovery gap: generated `/etc/mdev.conf` invokes `mdev_sd`/`mdev_mmc` as BusyBox mdev command handlers, but BusyBox's `system(command)` path does not propagate a configured helper's nonzero exit status. Therefore returning failure from the storage helper does not make mdev retry a lost PID 1 notification.

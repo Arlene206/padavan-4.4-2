@@ -2288,12 +2288,24 @@ for path in ("trunk/user/rc/src/storage_nfs_export_policy.h",
 
 
 # SD/MMC hotplug handlers must not acknowledge work that PID 1 never queued.
+# Short-lived mdev helpers get exactly one retry through the existing RC
+# deferred-notification path because BusyBox mdev ignores helper exit status.
+notify_once = body(hotplug_stor, "static int\nstorage_hotplug_notify_once(")
+notify_retry = body(hotplug_stor, "static int\nstorage_hotplug_schedule_retry(")
 notify_helper = body(hotplug_stor, "static int\nqueue_storage_hotplug_notification(")
-require("notify_rc_status(event_name)" in notify_helper and
+require("notify_rc_status(event_name)" in notify_once and
+        "errno = 0;" in notify_once and
+        "rc_notify_schedule_deferred_hotplug_retry(event_name)" in notify_retry and
+        "errno = 0;" in notify_retry,
+        "mass-storage notifications must use checked initial and deferred retry callbacks")
+require("storage_hotplug_notify_with_retry" in notify_helper and
+        "result.retry_attempted" in notify_helper and
+        "result.retry_status == 0" in notify_helper and
         "return status;" in notify_helper and
-        "errno = saved_errno;" in notify_helper and
-        "cannot queue %s notification" in notify_helper,
-        "mass-storage notifications must use the checked PID-1 queue API and preserve the failure")
+        "initial %s notification queue failed" in notify_helper and
+        "cannot queue %s notification" in notify_helper and
+        "errno = saved_errno;" in notify_helper,
+        "mass-storage notification retry must be bounded and preserve persistent failure")
 require("notify_rc(" not in hotplug_stor,
         "mass-storage handlers must not discard notification status through the legacy void API")
 for signature, is_mmc in (
