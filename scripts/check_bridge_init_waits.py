@@ -70,7 +70,7 @@ assert "static int lan_bridge_start_block_status = EIO;" in lan
 assert "lan_bridge_start_block_status = rc_bridge_init_bridge_up_block_status(bridge_setup_status, operation_status);" in bridge_compact
 assert "lan_bridge_start_allowed = 1;" in bridge_compact
 assert "if (!lan_bridge_start_allowed)" in lan_start_compact
-assert "return operation_status;" in lan_start_compact
+assert "return lan_interface_start_status;" in lan_start_compact
 assert lan_start_compact.index("if (!lan_bridge_start_allowed)") < lan_start_compact.index("ifconfig(lan_ifname, IFUP, lan_ipaddr, lan_netmsk)")
 lan_readiness_policy = function_body(policy, "rc_lan_interface_failure_status(")
 assert "if (operation_status == 0) return 0;" in " ".join(lan_readiness_policy.split())
@@ -114,6 +114,9 @@ for marker in (
     "rc_lan_interface_failure_status(EBUSY, 0) == EBUSY",
     "rc_lan_interface_failure_status(-1, EINTR) == EINTR",
     "rc_lan_interface_failure_status(-1, 0) == EIO",
+    "rc_lan_interface_status_after_client_stop(0, 0) == EIO",
+    "rc_lan_interface_status_after_client_stop(0, EBUSY) == 0",
+    "rc_lan_interface_status_after_client_stop(EACCES, EBUSY) == EACCES",
 ):
     assert marker in test, marker
 bridge_up_policy = function_body(policy, "rc_bridge_init_bridge_up_allowed(")
