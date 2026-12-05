@@ -1,3 +1,11 @@
+## 2026-12-05 — Normalize errno-less interface flags query failures
+
+- `get_interface_flags()` could return `-1` with errno unset after a failing name copy or `SIOCGIFFLAGS` call. Consumers cannot safely classify an empty error as confirmed optional absence.
+- Use `EIO` when no primary errno is present and the shared close-preservation helper for both failure paths. Successful flags and the legacy return ABI are unchanged.
+- Extend exact source-order verification in the interface errno workflow; the existing policy executable covers errno-less fallback. Correct the lowercase cross-session handoff contract phrase required by CI.
+
+---
+
 ## 2026-12-05 — Preserve interface-name errno in legacy MTU lookup
 
 - The legacy `get_interface_mtu()` path also discarded `copy_ifname()` failures across `close(sockfd)`. It returned the established `INADDR_ANY` sentinel but allowed the descriptor close to mask the more useful original error.

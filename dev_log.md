@@ -1,3 +1,11 @@
+## 2026-12-05 UTC — Normalize errno-less interface flags query failures
+
+- `get_interface_flags()` returned `-1` after interface-name or `SIOCGIFFLAGS` failure but could leave `errno` at zero when a syscall shim or unusual failure path supplied no error number. Checked consumers use errno to distinguish optional interface absence from UNKNOWN; an empty error is not a valid absence classification.
+- Normalize missing errno to `EIO` and use the shared errno-after-close helper on both error paths. Successful flag values and the legacy `-1` error return remain unchanged.
+- Extend the existing interface errno workflow's production source-order contract; the compiled policy regression already asserts the errno-less `EIO` fallback. The same handoff commit restores the exact lowercase cross-session mandate required by the AI documentation check, which failed on #47583634240 because the phrase was capitalized.
+
+---
+
 ## 2026-12-05 UTC — Preserve interface-name errno in legacy MTU lookup
 
 - Adjacent review found the legacy `get_interface_mtu()` getter used the same lossy cleanup pattern as the IPv4 address getter: `copy_ifname()` failure was followed by `close()` and returned `INADDR_ANY` without restoring the original errno.

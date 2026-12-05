@@ -228,6 +228,25 @@ jobs:
           final_restore = bridge_cleanup.index(
               "errno = netutils_errno_after_close(status, saved_errno);", final_close)
           assert final_close < final_restore
+          flags_body = function_body(source, "get_interface_flags(const char *ifname)")
+          assert "int sockfd, iflags, saved_errno = 0;" in flags_body
+          flags_copy = flags_body.index("if (copy_ifname(")
+          flags_copy_save = flags_body.index(
+              "saved_errno = errno > 0 ? errno : EIO;", flags_copy)
+          flags_copy_close = flags_body.index("close(sockfd);", flags_copy)
+          flags_copy_restore = flags_body.index(
+              "errno = netutils_errno_after_close(-1, saved_errno);",
+              flags_copy_close)
+          assert flags_copy_save < flags_copy_close < flags_copy_restore
+          flags_ioctl = flags_body.index("if (ioctl(sockfd, SIOCGIFFLAGS, &ifr) < 0)")
+          flags_ioctl_save = flags_body.index(
+              "saved_errno = errno > 0 ? errno : EIO;", flags_ioctl)
+          flags_ioctl_close = flags_body.index("close(sockfd);", flags_ioctl)
+          flags_ioctl_restore = flags_body.index(
+              "errno = netutils_errno_after_close(iflags, saved_errno);",
+              flags_ioctl_close)
+          assert flags_ioctl < flags_ioctl_save < flags_ioctl_close < flags_ioctl_restore
+          assert "CHECK(netutils_errno_after_close(-1, 0) == EIO);" in generic_test
           addr4_body = function_body(source, "get_interface_addr4(const char *ifname)")
           assert "int sockfd, saved_errno = 0;" in addr4_body
           addr4_copy = addr4_body.index("if (copy_ifname(")
@@ -253,5 +272,5 @@ jobs:
           assert mtu_save < mtu_close < mtu_restore
           assert "return INADDR_ANY;" in mtu_body
           assert "errno = EINVAL;" not in mtu_body
-          print("interface IRQ/MTU/MAC/ifconfig/VLAN/bridge/IPv4/MTU lookup errno cleanup: PASS")
+          print("interface IRQ/flags/MTU/MAC/ifconfig/VLAN/bridge/IPv4 lookup errno cleanup: PASS")
           PY

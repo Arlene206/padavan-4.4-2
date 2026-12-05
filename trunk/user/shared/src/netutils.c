@@ -649,13 +649,13 @@ get_interface_flags(const char *ifname)
 
 	memset(&ifr, 0, sizeof(ifr));
 	if (copy_ifname(ifr.ifr_name, sizeof(ifr.ifr_name), ifname) < 0) {
-		saved_errno = errno;
+		saved_errno = errno > 0 ? errno : EIO;
 		close(sockfd);
-		errno = saved_errno;
+		errno = netutils_errno_after_close(-1, saved_errno);
 		return -1;
 	}
 	if (ioctl(sockfd, SIOCGIFFLAGS, &ifr) < 0) {
-		saved_errno = errno;
+		saved_errno = errno > 0 ? errno : EIO;
 		iflags = -1;
 	} else {
 		/* ifr_flags is a signed short; preserve IFF_DYNAMIC (bit 15). */
@@ -664,7 +664,7 @@ get_interface_flags(const char *ifname)
 
 	close(sockfd);
 	if (iflags == -1)
-		errno = saved_errno;
+		errno = netutils_errno_after_close(iflags, saved_errno);
 
 	return iflags;
 }
