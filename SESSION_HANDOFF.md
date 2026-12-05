@@ -1,35 +1,32 @@
-# Current handoff — 2026-12-05 UTC (ZeroTier restart regression fixture follow-up)
+# Current handoff — 2026-12-05 UTC (synchronize ZeroTier daemon FD contract)
 
 ## Repository state
 
-- Parent main: `2b818325535583475364115153abb82b94d8fab2`; a test-only follow-up is being committed atomically.
+- Repository `Arlene206/padavan-4.4-2`; parent main before this static-contract repair: `f5ea6919933fbf00ced8765fb9414e346a0f0b91`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; untouched.
-- No local checkout/compiler. Exact-SHA GitHub Actions are the validation authority.
+- No local checkout/compiler; exact-head GitHub Actions are authoritative.
 
 ## ZeroTier lifecycle validation
 
-- Production operation-wide lock implementation is in `8732911a45ef59c12b83c45dcb6fed09e4667ec7`: stable validated flock inode, FD 9 release, daemon closes inherited descriptor, checked-enable restart, and single RC restart invocation.
-- Exact run #47533843476 passed shell syntax and earlier lifecycle/orbit tests, then failed only at the newly added lock test. Root cause was the suite's global no-delay `sleep()` logger; fixed in #2b818325535583475364115153abb82b94d8fab2 by using real `/bin/sleep` inside the new lock-concurrency test.
-- Exact run #47534046534 on #2b818 passed the complete lock validation/concurrency test, but failed the new restart test. Root cause: the mocked `nvram` intentionally writes `read` to the action log before returning a failure/invalid selector, while the assertion incorrectly expected an empty log. This follow-up changes only those two assertions to expect the attempted read and still prove that neither stop nor start ran.
-- Re-run exact ZeroTier lifecycle, static RC/source contract and WAN launch-status contract on this follow-up SHA. No production source change is included here.
+- Production ZeroTier change at `8732911a45ef59c12b83c45dcb6fed09e4667ec7` serializes public start/stop/restart under one validated stable flock inode; the daemon must close inherited FD 9 so it cannot retain the service-operation lock.
+- Lock-concurrency regression was repaired by `2b818325535583475364115153abb82b94d8fab2`; restart preflight expected logs were repaired by `f5ea6919933fbf00ced8765fb9414e346a0f0b91`.
+- Exact ZeroTier run #47534185537 on `f5ea691` passes shell syntax, all lifecycle/orbit checks, lock inode/FD/concurrency regression and checked-selector restart ordering. It then fails in `scripts/check_zerotier_lifecycle.py`: the checker still searched for the old daemon command without `9>&-`, while production correctly launches `$PROG $args $config_path 9>&- ...`. This commit synchronizes the checker to the required descriptor closure; source/test behavior is unchanged.
+- Exact Process inventory #47534185929 and AI handoff #47534185562 PASS on `f5ea691`; XY-C1 #47534185482 remained in progress at last poll. Re-run ZeroTier source/WAN contracts and exact-head firmware validation on this follow-up.
 
-## Parent validation
+## Next independent source task
 
-- Process lifecycle #47532929728, Process inventory #47532929819 and AI handoff #47532929739 passed on `38d780f086d4a7a7c93863cbe348a8e926788812`.
-- On `2b818325535583475364115153abb82b94d8fab2`, AI handoff #47534046526 passed; Process inventory #47534046489 and XY-C1 #47534046637 were still running at last poll. Recheck exact SHA results separately.
-- Firmware L3 is not claimed; physical-router L4 remains NOT VERIFIED.
+- Audit `procps_scan()` in `trunk/user/shared/src/pids.c`: a prior PID's allocated `argv0` can survive to the next PID when stat parsing breaks before the later argv block frees it. `find_pid_by_name()` may return an unrelated PID on stale argv0 equality. Reset/free `argv0` and clear `argv_len` immediately after a valid numeric proc entry is selected, before any break path; add host helper and static ordering regressions.
 
-## Next action
+## First action for next session
 
-1. Inspect the follow-up SHA's ZeroTier lifecycle test. The expected read/stop/start traces now match the mock's explicit read side effect.
-2. Fix any subsequent failure at the first failing assertion/log; do not weaken unsafe-inode rejection, real contention, selector status propagation or restart ordering.
-3. After ZeroTier host contracts pass, verify exact-production-SHA XY-C1 Build, TRX and artifact upload before L3.
+1. Inspect exact-head ZeroTier, WAN-status, Process lifecycle/inventory, AI and XY-C1 Actions.
+2. Confirm ZeroTier shell, checker and WAN contract all pass after the descriptor-closure matcher is updated.
+3. Continue the stale-argv0 repair while independent Actions are pending; preserve frozen backup read-only.
 
-## Commit discipline
+## Rules
 
-- Use complete blobs → one full Git tree → one commit → fast-forward with `force:false` and `expected_sha`. No force push, no side branch/PR, no changes to the frozen backup.
-- Keep source and test fixes in distinct logical commits; preserve history below.
-
+- Complete blobs → one tree → one commit → fast-forward main with `force:false` and `expected_sha`. No force-push, side branch/PR, or backup mutation.
+- PENDING is not PASS; L3 requires Build, TRX verification and artifact upload on one exact production SHA. Physical-router L4 remains NOT VERIFIED.
 
 ---
 

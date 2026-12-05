@@ -604,7 +604,7 @@ require('if ! creat_moon; then' in start_instance_body and
         'if ! remove_moon; then' in start_instance_body,
         "Moon setup/removal failures must reach the start result")
 moon_manage_position = start_instance_body.index('if [ -n "$enablemoonserv" ]; then')
-daemon_launch_position = start_instance_body.index('$PROG $args $config_path >/dev/null 2>&1 &')
+daemon_launch_position = start_instance_body.index('$PROG $args $config_path 9>&- >/dev/null 2>&1 &')
 rules_position = start_instance_body.index('if ! rules; then')
 require(moon_manage_position < daemon_launch_position < rules_position,
         "Moon creation/removal must finish before daemon launch or firewall setup")

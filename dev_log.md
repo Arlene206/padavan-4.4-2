@@ -1,3 +1,9 @@
+## 2026-12-05 UTC — Update ZeroTier static check for deliberate FD 9 closure
+
+- Exact ZeroTier lifecycle #47534185537 on `f5ea6919933fbf00ced8765fb9414e346a0f0b91` passed shell syntax, all bounded lifecycle tests, the unsafe-lock validation/concurrency group and checked-enable restart status/order regression.
+- The subsequent source checker failed because `scripts/check_zerotier_lifecycle.py` still searched for the pre-lock launch text `$PROG $args $config_path >/dev/null 2>&1 &`. Production now correctly uses `$PROG $args $config_path 9>&- >/dev/null 2>&1 &` so the daemon cannot inherit FD 9 and hold the lifecycle lock.
+- Updated only the static checker to recognize the descriptor-closed launch command. Production and test files are unchanged. Exact ZeroTier + WAN checker rerun is required on this commit.
+
 ## 2026-12-05 UTC — Correct failed-enable restart trace expectations
 
 - On exact SHA `2b818325535583475364115153abb82b94d8fab2`, ZeroTier lifecycle #47534046534 passed shell syntax and the new stable-inode/concurrency regression, then failed the restart regression.
