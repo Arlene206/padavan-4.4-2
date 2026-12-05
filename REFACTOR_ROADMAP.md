@@ -1,3 +1,11 @@
+## 2026-12-05 — Reject invalid boot LAN identity before HW-LRO ring setup
+
+- The first parser fix made the HW-LRO address setter fail closed, but auto-learn startup ignored that void setter's failure and continued marking RX rings valid and enabling LRO. This could leave HW LRO active without a valid configured LAN destination.
+- Validate the boot LAN IPv4 before relinquish wait, secondary RX-ring allocation and register writes. Force-port mode remains exempt because it uses hard-coded addresses. Switch source contract now asserts validation-before-side-effects.
+- Parent main `af4be901b0568934a50c53143d59162af35b7333`; exact-head firmware L3 still pending. Hardware L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-05 — Fix RAETH LAN IPv4 parsing before LRO conversion
 
 - `ra_mac.c::str_to_ip()` cast pointers to individual bytes as `unsigned long *` for `kstrtoul()`, overwriting adjacent stack memory. SW/HW LRO setters ignored parse errors and could use an invalid or uninitialized address.

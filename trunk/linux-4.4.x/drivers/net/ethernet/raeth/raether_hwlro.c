@@ -180,7 +180,7 @@ int set_fe_lro_glo_cfg(struct net_device *dev)
 
 void fe_set_hw_lro_my_ip(char *lan_ip_addr)
 {
-	unsigned int lan_ip;
+	unsigned int lan_ip = 0U;
 
 	if (str_to_ip(&lan_ip, lan_ip_addr) != 0) {
 		pr_err("%s: invalid LAN IPv4 address\n", __func__);
@@ -284,10 +284,26 @@ int fe_hw_lro_init(struct net_device *dev)
 {
 	struct END_DEVICE *ei_local = netdev_priv(dev);
 	int err;
+	unsigned int lan_ip = 0U;
 	int skb_size;
 	int allocated[MAX_RX_RING_NUM] = { 0 };
 	int mapped[MAX_RX_RING_NUM] = { 0 };
 	int i, j;
+
+	/*
+	 * Auto-learn mode programs the configured LAN address into the HW LRO
+	 * destination table. Reject an invalid boot-time value before allocating
+	 * secondary rings or publishing any RX ring registers. Force-port mode
+	 * uses fixed addresses and does not depend on lan_ip4_addr.
+	 */
+	if (!(ei_local->features & FE_HW_LRO_FPORT)) {
+		err = str_to_ip(&lan_ip, ei_local->lan_ip4_addr);
+		if (err) {
+			pr_err("%s: invalid LAN IPv4 address for HW LRO\n",
+			       __func__);
+			return err;
+		}
+	}
 
 	/* Timeout before allocating or publishing any secondary RX ring. */
 	err = raeth_wait_for_lro_relinquish();

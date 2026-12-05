@@ -1,3 +1,9 @@
+## 2026-12-05 UTC — Reject invalid boot LAN identity before HW-LRO ring setup
+
+- Follow-up review found that the guarded HW-LRO address setter returned early on malformed LAN IP, but auto-learn startup still continued to configure and enable LRO rings. That left an incomplete destination-address configuration while reporting initialization success.
+- Added a preflight in `fe_hw_lro_init()` for auto-learn mode before relinquish polling, secondary ring allocation or RX register publication. Force-port mode is exempt because it uses fixed addresses rather than `lan_ip4_addr`. The setter's local output is initialized defensively.
+- Extended the Switch CLI source contract to require the validation/rejection ordering ahead of wait, allocation and register publication. Exact-head Switch CLI and XY-C1 checks remain pending for this follow-up commit.
+
 ## 2026-12-05 UTC — Fix RAETH IPv4 parser stack overwrite and fail closed on malformed LAN identity
 
 - `ra_mac.c::str_to_ip()` passed pointers to individual bytes of a four-byte array as `unsigned long *` outputs to `kstrtoul()`. Each conversion wrote a machine word through a one-byte destination, corrupting adjacent stack memory. The final octet also used base autodetection, while malformed input could leave SW/HW LRO setters consuming an uninitialized address.

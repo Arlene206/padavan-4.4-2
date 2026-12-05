@@ -1867,6 +1867,17 @@ jobs:
           assert "if (str_to_ip(&lan_ip, lan_ip_addr) != 0)" in hw_lro_setter
           assert hw_lro_setter.index("str_to_ip(") < hw_lro_setter.index("sys_reg_write(LRO_RX_RING0_DIP_DW0")
           assert "invalid LAN IPv4 address" in hw_lro_setter and "return;" in hw_lro_setter
+          hw_lro_init = function_body(hwlro_source, "int fe_hw_lro_init(")
+          force_port_gate = hw_lro_init.index("if (!(ei_local->features & FE_HW_LRO_FPORT))")
+          boot_ip_parse = hw_lro_init.index("str_to_ip(&lan_ip, ei_local->lan_ip4_addr)")
+          boot_ip_reject = hw_lro_init.index("if (err)", boot_ip_parse)
+          relinquish_wait = hw_lro_init.index("raeth_wait_for_lro_relinquish()")
+          ring_allocate = hw_lro_init.index("dma_alloc_coherent(")
+          ring_publish = hw_lro_init.index("sys_reg_write(RX_BASE_PTR3")
+          assert force_port_gate < boot_ip_parse < boot_ip_reject < relinquish_wait < ring_allocate < ring_publish
+          assert "return err;" in hw_lro_init[boot_ip_reject:relinquish_wait]
+          assert "invalid LAN IPv4 address for HW LRO" in hw_lro_init
+          assert "unsigned int lan_ip = 0U;" in hw_lro_setter
           assert "raeth_lan_ip_ioctl_status(unterminated, sizeof(unterminated)) == -EINVAL" in lan_test
           assert "raeth_lan_ip_input_copy" in lan_policy and "destination[length] = '\\0';" in lan_policy
           assert "proc_max_crlf" in lan_test and "proc_embedded_nul" in lan_test
