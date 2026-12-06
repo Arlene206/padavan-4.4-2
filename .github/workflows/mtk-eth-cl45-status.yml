@@ -151,11 +151,9 @@ jobs:
           assert "netif_carrier_off(dev);" in link_adjust
           assert "regmap_read(eth->ethsys, ETHSYS_SYSCFG0, &val);" not in link_adjust
           assert "regmap_write(eth->ethsys, ETHSYS_SYSCFG0, val);" not in link_adjust
-          assert "status = ops->read(context, reg, &previous);" in regmap_policy
-          assert "if (status != 0)" in regmap_policy
-          assert "return ops->write(context, reg, previous);" in regmap_policy
-          assert "test_read_failure_aborts_without_a_write" in regmap_test
-          assert "test_write_failure_is_returned" in regmap_test
+          assert "return ops->update_bits(context, reg, mask, value);" in regmap_policy
+          assert "test_update_failure_is_returned_without_claiming_success" in regmap_test
+          assert "test_checked_update_preserves_unrelated_fields" in regmap_test
 
           print("MediaTek Clause 45/REGMAP status contract: PASS")
           PY
