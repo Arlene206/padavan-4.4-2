@@ -733,7 +733,11 @@ xupnpd_config_header = (root / "trunk/user/rc/src/xupnpd_config_file.h").read_te
 xupnpd_config_test = (root / "trunk/user/rc/src/tests/xupnpd_config_file.c").read_text()
 assert "xupnpd_config_boolean_status" in xupnpd_config_header
 assert "test_boolean_selector_accepts_only_ui_values" in xupnpd_config_test
-assert "mkstemp(temporary)" in xupnpd_config_header
+assert "#define XUPNPD_CONFIG_MKSTEMP(path) mkstemp(path)" in xupnpd_config_header
+assert "fd = XUPNPD_CONFIG_MKSTEMP(temporary);" in xupnpd_config_header
+assert "temporary[0] = '" + chr(92) + "0';" in xupnpd_config_header
+assert "test_tempfile_failure_does_not_claim_collision_path" in xupnpd_config_test
+assert "keep-mkstemp-collision-target" in xupnpd_config_test
 assert "lstat(destination, &st)" in xupnpd_config_header
 assert "fchmod(fd, mode)" in xupnpd_config_header
 assert "xupnpd_config_source_open(common_path)" in xupnpd_start

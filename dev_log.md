@@ -1,3 +1,11 @@
+## 2026-12-06 — Align Process lifecycle XUPnPD contract with injectable allocator
+
+- Process lifecycle run #47714361290 on source SHA 249197242b5e74bd1f6d35b0affb9ea9b17d6826 completed its IGMPproxy, XUPnPD tempfile and XUPnPD daemon policy tests successfully, then failed at the shared-library/RC integration checker. The stale assertion still searched for literal `mkstemp(temporary)` after the helper had correctly switched to `XUPNPD_CONFIG_MKSTEMP(temporary)`.
+- Updated the source contract to require the default macro mapping, actual injectable call, output-path clearing on allocation failure, and the collision-sentinel regression markers. This preserves verification of production default behavior while recognizing deterministic test injection.
+- The same parent source SHA's XUPnPD dedicated workflow #47714361269 PASS. AI handoff validation for restored history #47714474411 PASS on current documentation SHA `ea0111467255fc370269c810d26abbfe817a000b`. Parent Process #47714361290 failed only at this stale assertion after its preceding XUPnPD tests passed. NVRAM #47714361311 and XY-C1 #47714361114 remained IN_PROGRESS at last poll; XY build/TRX/artifact all require same-SHA success. This checker-only correction requires exact-head Process lifecycle validation. No local checkout, so Python checker not run locally. Physical router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Clear unowned XUPnPD tempfile paths after mkstemp failure
 
 - Source tracing found an ownership mismatch: xupnpd_config_tempfile_open() returned when mkstemp() failed but left its mutable template buffer nonempty. start_xupnpd_locked() then entered common prepare-failure cleanup and passed every nonempty common_stage/runtime_stage path to dnsmasq_file_discard(). A failed allocator must not cause callers to unlink a path it never created.
