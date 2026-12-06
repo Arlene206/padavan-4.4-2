@@ -841,9 +841,10 @@ jobs:
               assert "rollback_candidate = 1;" in body
               assert body.count("wireless_guest_activation_unknown_requires_rollback(guest_on, state_status)") == 2
               assert "rollback_on_unknown = 1;" in body
-              assert "wireless_guest_activation_isolation_failure_requires_rollback(guest_on, isolation_status)" in body
-              assert "rollback_on_isolation_failure = 0;" in body
-              assert "rollback_candidate || rollback_on_unknown || rollback_on_isolation_failure" in body
+              body_compact = "".join(body.split())
+              assert "wireless_guest_activation_isolation_failure_requires_rollback(guest_on,isolation_status)" in body_compact
+              assert "rollback_on_isolation_failure=0;" in body_compact
+              assert "rollback_candidate||rollback_on_unknown||rollback_on_isolation_failure" in body_compact
               assert "wireless_guest_ap_rollback(ifname_ap, bridge_ifname, NULL, &control_status);" in body
 
           rollback = function_body(source, "wireless_guest_ap_rollback(")

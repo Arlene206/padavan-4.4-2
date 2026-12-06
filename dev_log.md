@@ -1,8 +1,8 @@
 ## 2026-12-06 UTC — Repair guest-isolation rollback source contract after exact-head failure
 
-- Exact Wireless run #47591497238 on `946b363a4a35f7e2b951d37f942706eaccac2fc5` passed the GNU89/sanitizer wireless policy binaries and earlier source checks, then failed because `scripts/check_guest_lan_isolation_status.py` still expected the obsolete two-flag guard. Production now also rolls back after a failed guest-isolation reapply, using `rollback_on_isolation_failure`.
-- Update the checker to require the isolation-failure predicate, its initialization and the combined three-trigger rollback condition. The duplicate inline workflow contract already checks these production conditions; no product C source changed in this correction.
-- Rerun Wireless on the exact checker-fix SHA and reconcile outstanding exact-parent CI. XY-C1 must execute Build/TRX/artifact on a production-input-changing SHA before any L3 claim.
+- Exact Wireless #47591497238 on `946b363a4a35f7e2b951d37f942706eaccac2fc5` failed because the standalone checker retained the obsolete two-flag guard. The first correction then failed exact run #47591620672: the added predicate assertion did not account for the production call being split across lines. GNU89/sanitizer policy binaries and earlier source checks passed before this source-contract failure.
+- Normalize whitespace in the standalone checker and duplicate inline workflow matcher before checking the isolation-failure predicate, its initialization and the combined three-trigger rollback condition. No product C source changed in either checker correction.
+- Rerun Wireless on this exact checker fix and reconcile outstanding exact-head CI. XY-C1 must execute Build/TRX/artifact on a production-input-changing SHA before any L3 claim.
 
 ---
 

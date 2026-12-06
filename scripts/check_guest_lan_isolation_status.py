@@ -193,9 +193,10 @@ for signature, finish_label in (
     assert "rollback_candidate = 1;" in body
     assert body.count("wireless_guest_activation_unknown_requires_rollback(guest_on, state_status)") == 2
     assert "rollback_on_unknown = 1;" in body
-    assert "wireless_guest_activation_isolation_failure_requires_rollback(guest_on, isolation_status)" in body
-    assert "rollback_on_isolation_failure = 0;" in body
-    assert "rollback_candidate || rollback_on_unknown || rollback_on_isolation_failure" in body
+    body_compact = "".join(body.split())
+    assert "wireless_guest_activation_isolation_failure_requires_rollback(guest_on,isolation_status)" in body_compact
+    assert "rollback_on_isolation_failure=0;" in body_compact
+    assert "rollback_candidate||rollback_on_unknown||rollback_on_isolation_failure" in body_compact
     assert "wireless_guest_ap_rollback(ifname_ap, bridge_ifname, NULL, &control_status);" in body
     assert "wireless_guest_isolation_control_result(is_ap_changed, &control_status)" in body
     down_gate = "if (!wif_control_success(ifname_ap, 0))"
@@ -238,9 +239,10 @@ for signature, main_if in (
         "wireless_guest_activation_unknown_requires_rollback(guest_on, state_status)"
     ) == 2
     assert "rollback_on_unknown = 1;" in control
-    assert "wireless_guest_activation_isolation_failure_requires_rollback(guest_on, isolation_status)" in control
-    assert "rollback_on_isolation_failure = 0;" in control
-    assert "rollback_candidate || rollback_on_unknown || rollback_on_isolation_failure" in control
+    control_compact = "".join(control.split())
+    assert "wireless_guest_activation_isolation_failure_requires_rollback(guest_on,isolation_status)" in control_compact
+    assert "rollback_on_isolation_failure=0;" in control_compact
+    assert "rollback_candidate||rollback_on_unknown||rollback_on_isolation_failure" in control_compact
     assert "is_interface_up(" not in control
     assert "if (state_status != 0 || guest_is_up)" in control
 
