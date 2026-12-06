@@ -4326,6 +4326,14 @@ jobs:
           assert "if (fd > 0)" not in get_duid
           assert "st_size != (off_t)(sizeof(len) + len)" in get_duid
           assert "dhcp6c_duid_writev_all(fd, iov, 2, writev) != 0" in get_duid
+          duid_fail_start = get_duid.index("fail:")
+          duid_cleanup = get_duid[duid_fail_start:]
+          assert "errno = dhcp6c_duid_failure_errno(" in duid_cleanup
+          assert "close_status = close(fd);" in duid_cleanup
+          assert "unlink_status = unlink(idfile);" in duid_cleanup
+          assert "cannot remove incomplete DUID file" in duid_cleanup
+          assert "dhcp6c_duid_failure_errno(ENOSPC, -1, EIO, -1, EACCES) == ENOSPC" in duid_test
+          assert "dhcp6c_duid_failure_errno(0, -1, EIO, -1, EACCES) == EIO" in duid_test
           assert "DHCP6C_DUID_WRITEV_MAX_EINTR_RETRIES 8U" in policy
           assert "test_duid_writev_all_partial_progress_and_bounded_eintr" in duid_test
           assert "test_duid_writev_all_stops_after_eintr_budget" in duid_test

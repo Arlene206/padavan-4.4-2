@@ -70,6 +70,23 @@ require("dhcp6c_duid_hwid_status(hwlen, errno)" in busybox_source,
         "empty or failed hardware identity discovery must block DUID publication")
 require("dhcp6c_duid_writev_all(fd, iov, 2, writev)" in busybox_source,
         "BusyBox must retry bounded EINTR and complete partial DUID writes")
+get_duid_start = busybox_source.index("int get_duid(")
+get_duid_end = busybox_source.index(chr(10) + "void dhcp6_init_options", get_duid_start)
+get_duid = busybox_source[get_duid_start:get_duid_end]
+duid_cleanup = get_duid[get_duid.index("fail:"):]
+require("errno = dhcp6c_duid_failure_errno(" in duid_cleanup,
+        "DUID cleanup must restore the primary errno after close/unlink")
+require("close_status = close(fd);" in duid_cleanup and
+        "unlink_status = unlink(idfile);" in duid_cleanup,
+        "DUID failure cleanup must capture close and unlink outcomes")
+require("saved_errno = errno > 0 ? errno : EIO;" in duid_cleanup,
+        "DUID failure cleanup must normalize missing primary errno to EIO")
+require("cannot remove incomplete DUID file" in duid_cleanup,
+        "DUID cleanup failure must not silently leave a partial identity file")
+require("dhcp6c_duid_failure_errno(ENOSPC, -1, EIO, -1, EACCES) == ENOSPC" in duid_test and
+        "dhcp6c_duid_failure_errno(0, -1, EIO, -1, EACCES) == EIO" in duid_test and
+        "dhcp6c_duid_failure_errno(0, 0, 0, -1, EACCES) == EACCES" in duid_test,
+        "DUID cleanup errno precedence must have regression coverage")
 require("DHCP6C_DUID_WRITEV_MAX_EINTR_RETRIES 8U" in
         shared_header.read_text(encoding="utf-8"),
         "shared DUID writer must bound consecutive EINTR retries")
