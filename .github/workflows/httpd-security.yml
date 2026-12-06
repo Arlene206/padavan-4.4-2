@@ -2945,7 +2945,7 @@ jobs:
           assert "callback_status = route_status_accumulate(callback_status, publish_status);" in tv_bound_compact
           assert "return callback_status;" in tv_bound
           tv_router_start = tv_renew.index('value = getenv("router");')
-          tv_router_end = tv_renew.index('value = getenv("ip");', tv_router_start)
+          tv_router_end = tv_renew.index('value = getenv("mtu");', tv_router_start)
           tv_router = tv_renew[tv_router_start:tv_router_end]
           assert "dhcp_lease_gateway_option_select(" in tv_router
           assert "previous_state.gateway, gateway_buf" in tv_router
