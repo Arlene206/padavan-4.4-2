@@ -725,8 +725,8 @@ jobs:
           assert "wireless_radio_display_power_value(status, is_on)" in rt_display
           assert "wireless_radio_display_power_value(int query_status, int is_on)" in notification_policy
           assert "test_radio_display_power_value_fails_closed" in notification_test
-          assert "flag = (is_radio_on_rt()) ? LED_ON : LED_OFF;" in rc_source
-          assert "flag = (is_radio_on_wl()) ? LED_ON : LED_OFF;" in rc_source
+          assert "flag = is_radio_on_rt() ? LED_ON : LED_OFF;" in rc_source
+          assert "flag = is_radio_on_wl() ? LED_ON : LED_OFF;" in rc_source
 
           for token in ("wireless_inic_radio_transition",
                         "ops->set_isolation(context, 1)",
