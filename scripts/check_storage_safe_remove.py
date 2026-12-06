@@ -329,7 +329,7 @@ for mtd_test in (mtd_storage_test, mtd_storage_restore_test, mtd_storage_load_te
     require('mktemp()' in mtd_test and 'unexpected mktemp use in MTD storage regression' in mtd_test,
             "MTD regressions must disable unavailable BusyBox mktemp")
 require('func_fill_set_mode "$fill_stage" "$mode"' in fill_publish and
-        'mv -n "$fill_stage" "$target"' in fill_publish and
+        'mv -nT "$fill_stage" "$target"' in fill_publish and
         '[ -f "$target" ] && [ ! -L "$target" ]' in fill_publish and
         '[ -L "$target" ] || [ ! -f "$target" ]' in fill_publish,
         "MTD fill must validate staged mode and publish with a checked no-clobber rename")

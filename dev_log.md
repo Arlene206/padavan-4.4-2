@@ -1,3 +1,10 @@
+## 2026-12-06 UTC — Match MTD fill contract to exact-target publication
+
+- The Storage hotplug run on `53dfea8252cbeb64230c5fc204266ad51d0fcebd` passed the embedded caller graph, then failed in `scripts/check_storage_safe_remove.py`: its MTD fill contract still expected `mv -n`.
+- The production publisher uses `mv -nT` so a target created as a directory after preflight cannot receive the staged file as a child. The checked publisher also verifies the stage/target postconditions and cleanup.
+- Change the source-contract expectation to `mv -nT`. Test/checker-only change; re-run Storage on the resulting SHA.
+
+---
 ## 2026-12-06 UTC — Align HTTPD security source contract with MTD move helper
 
 - Exact HTTPD security run on `1109ebd8a76d1c93f78cf2dccc1e2128876763f8` passed the preceding upload/auth checks and failed at the MTD restore wiring assertions.
