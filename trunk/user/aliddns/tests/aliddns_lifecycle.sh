@@ -36,6 +36,7 @@ extract_function "aliddns_nvram_read_checked() {"
 extract_function "aliddns_enable_initialize() {"
 extract_function "aliddns_nvram_write_checked() {"
 extract_function "aliddns_restart_lock_write() {"
+extract_function "aliddns_restart_lock_read() {"
 extract_function "aliddns_restart_lock_remove() {"
 extract_function "aliddns_restart () {"
 extract_function "aliddns_get_status () {"
@@ -411,6 +412,73 @@ fi
 [ "$nvram_status" -eq 68 ] || { echo "status reset write status changed to $nvram_status" >&2; exit 1; }
 grep -Fq 'NVRAM write failed for aliddns_status' "$NVRAM_LOG" || { echo "status reset write failure was not logged" >&2; exit 1; }
 echo "AliDDNS retry and relaunch NVRAM writes propagate backend errors: PASS"
+
+# Existing-lock reads must not follow attacker-planted symlinks or log their targets.
+READ_LOCK_PARENT="$TEST_DIR/read-lock-parent"
+mkdir "$READ_LOCK_PARENT"
+chmod 1777 "$READ_LOCK_PARENT"
+READ_LOCK_TARGET="$TEST_DIR/read-lock-secret"
+READ_LOCK_SYMLINK="$READ_LOCK_PARENT/aliddns_restart.lock"
+printf '%s\n' secret-token-must-not-be-logged > "$READ_LOCK_TARGET"
+ln -s "$READ_LOCK_TARGET" "$READ_LOCK_SYMLINK"
+RELOCK_READ_LOG="$TEST_DIR/relock-read.log"
+: > "$RELOCK_READ_LOG"
+if (
+	logger() { printf '%s\n' "$*" >> "$RELOCK_READ_LOG"; }
+	ALIDDNS_RELOCK_PATH="$READ_LOCK_SYMLINK"
+	aliddns_restart x
+); then
+	echo "AliDDNS accepted a symlinked existing retry lock" >&2
+	exit 1
+else
+	read_lock_status=$?
+fi
+[ "$read_lock_status" -ne 0 ] || {
+	echo "symlinked retry lock returned success" >&2
+	exit 1
+}
+grep -Fq '拒绝读取符号链接重启锁' "$RELOCK_READ_LOG" || {
+	echo "symlinked retry lock was not rejected explicitly" >&2
+	exit 1
+}
+if grep -Fq 'secret-token-must-not-be-logged' "$RELOCK_READ_LOG"; then
+	echo "symlinked retry lock leaked target contents to the log" >&2
+	exit 1
+fi
+READ_LOCK_INVALID="$READ_LOCK_PARENT/invalid.lock"
+printf '%s\n' 999999 > "$READ_LOCK_INVALID"
+if aliddns_restart_lock_read "$READ_LOCK_INVALID"; then
+	echo "AliDDNS accepted an oversized retry-lock countdown" >&2
+	exit 1
+else
+	read_lock_status=$?
+fi
+[ "$read_lock_status" -ne 0 ] || {
+	echo "oversized retry lock returned success" >&2
+	exit 1
+}
+printf '1\n2\n' > "$READ_LOCK_INVALID"
+if aliddns_restart_lock_read "$READ_LOCK_INVALID"; then
+	echo "AliDDNS accepted a multiline retry-lock countdown" >&2
+	exit 1
+else
+	read_lock_status=$?
+fi
+[ "$read_lock_status" -ne 0 ] || {
+	echo "multiline retry lock returned success" >&2
+	exit 1
+}
+READ_LOCK_VALID="$READ_LOCK_PARENT/valid.lock"
+printf '%s\n' 19 > "$READ_LOCK_VALID"
+aliddns_restart_lock_read "$READ_LOCK_VALID" || {
+	echo "AliDDNS rejected a valid retry-lock countdown" >&2
+	exit 1
+}
+[ "$aliddns_restart_lock_value" = 19 ] || {
+	echo "AliDDNS valid retry-lock countdown was not returned exactly" >&2
+	exit 1
+}
+echo "AliDDNS existing retry-lock reads reject symlinks and invalid countdowns: PASS"
 
 # The retry lock is authoritative: failed writes/removals and symlink paths
 # must not be reported as a successful retry-state transition.

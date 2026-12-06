@@ -192,6 +192,76 @@ aliddns_retry_count_normalize() {
 	esac
 }
 
+aliddns_restart_lock_read() {
+	[ "$#" -eq 1 ] || return 2
+	aliddns_lock_path="$1"
+	[ -n "$aliddns_lock_path" ] || return 1
+	case "$aliddns_lock_path" in
+		*/*)
+			aliddns_lock_dir="\${aliddns_lock_path%/*}"
+			aliddns_lock_base="\${aliddns_lock_path##*/}"
+			[ -n "$aliddns_lock_dir" ] || aliddns_lock_dir=/
+			;;
+		*)
+			aliddns_lock_dir=.
+			aliddns_lock_base=$aliddns_lock_path
+			;;
+	esac
+	case "$aliddns_lock_base" in ''|.|..) return 1 ;; esac
+	if [ -L "$aliddns_lock_dir" ] || [ ! -d "$aliddns_lock_dir" ]; then
+		logger -t "AliDDNS" "拒绝读取不安全的重启锁目录：$aliddns_lock_dir"
+		return 1
+	fi
+	aliddns_lock_uid=$(id -u) || return 1
+	aliddns_lock_dir_info=$(stat -c '%u %a' "$aliddns_lock_dir") || return 1
+	set -- $aliddns_lock_dir_info
+	if [ "$#" -ne 2 ] || [ "$1" != "$aliddns_lock_uid" ]; then
+		logger -t "AliDDNS" "拒绝读取所有者不安全的重启锁目录：$aliddns_lock_dir"
+		return 1
+	fi
+	aliddns_lock_dir_mode=$((0$2))
+	if [ $((aliddns_lock_dir_mode & 0022)) -ne 0 ] &&
+	   [ $((aliddns_lock_dir_mode & 01000)) -eq 0 ]; then
+		logger -t "AliDDNS" "拒绝读取可被其他用户写入的重启锁目录：$aliddns_lock_dir"
+		return 1
+	fi
+	# A symlink in a sticky /var/lock directory can be planted by another
+	# user even though the lock writer itself correctly rejects symlinks.
+	if [ -L "$aliddns_lock_path" ]; then
+		logger -t "AliDDNS" "拒绝读取符号链接重启锁：$aliddns_lock_path"
+		return 1
+	fi
+	if [ ! -e "$aliddns_lock_path" ]; then
+		return 3
+	fi
+	if [ ! -f "$aliddns_lock_path" ]; then
+		logger -t "AliDDNS" "拒绝读取非普通文件重启锁：$aliddns_lock_path"
+		return 1
+	fi
+	aliddns_lock_file_info=$(stat -c '%u %h %s %a' "$aliddns_lock_path") || return 1
+	set -- $aliddns_lock_file_info
+	if [ "$#" -ne 4 ] || [ "$1" != "$aliddns_lock_uid" ] || [ "$2" != 1 ] ||
+	   [ "$3" -gt 3 ]; then
+		logger -t "AliDDNS" "拒绝读取所有者、链接数或大小不安全的重启锁：$aliddns_lock_path"
+		return 1
+	fi
+	aliddns_lock_file_mode=$((0$4))
+	if [ $((aliddns_lock_file_mode & 0022)) -ne 0 ]; then
+		logger -t "AliDDNS" "拒绝读取可被其他用户写入的重启锁：$aliddns_lock_path"
+		return 1
+	fi
+	aliddns_lock_value=$(cat "$aliddns_lock_path") || return $?
+	case "$aliddns_lock_value" in
+		0|[1-9]|1[0-9]) ;;
+		*)
+			logger -t "AliDDNS" "拒绝读取内容无效的重启锁：$aliddns_lock_path"
+			return 1
+			;;
+	esac
+	aliddns_restart_lock_value="$aliddns_lock_value"
+	return 0
+}
+
 aliddns_restart () {
 
 relock="${ALIDDNS_RELOCK_PATH:-/var/lock/aliddns_restart.lock}"
@@ -201,9 +271,18 @@ if [ "$1" = "o" ] ; then
 	return 0
 fi
 if [ "$1" = "x" ] ; then
-	if [ -f "$relock" ] ; then
-		logger -t "【aliddns】" "多次尝试启动失败，等待【"`cat "$relock"`"分钟】后自动尝试重新启动"
+	if aliddns_restart_lock_read "$relock"; then
+		logger -t "【aliddns】" "多次尝试启动失败，等待【$aliddns_restart_lock_value分钟】后自动尝试重新启动"
 		exit 0
+	else
+		aliddns_lock_read_status=$?
+		case "$aliddns_lock_read_status" in
+			3) ;;
+			*)
+				logger -t "AliDDNS" "重启锁读取失败，取消自动重启 (status=$aliddns_lock_read_status)"
+				return "$aliddns_lock_read_status"
+				;;
+		esac
 	fi
 	aliddns_renum=${aliddns_renum:-"0"}
 	aliddns_renum=$(aliddns_retry_count_normalize "$aliddns_renum")
@@ -216,7 +295,7 @@ if [ "$1" = "x" ] ; then
 	if [ "$aliddns_renum" -gt "2" ] ; then
 		I=19
 		aliddns_restart_lock_write "$relock" "$I" || return $?
-		logger -t "【aliddns】" "多次尝试启动失败，等待【"`cat "$relock"`"分钟】后自动尝试重新启动"
+		logger -t "【aliddns】" "多次尝试启动失败，等待【$I分钟】后自动尝试重新启动"
 		while [ $I -gt 0 ]; do
 			I=$(($I - 1))
 			aliddns_restart_lock_write "$relock" "$I" || return $?

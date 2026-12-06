@@ -948,17 +948,26 @@ require('nvram set "$1=$2"' in nvram_writer and
         "nvram set aliddns_status=0" not in restart_loop,
         "retry and relaunch state writes must not be silently discarded")
 restart_loop = function_body(source, "aliddns_restart () {")
-require('if [ -f "$relock" ]' in restart_loop and
-        restart_loop.count('cat "$relock"') == 2 and "cat $relock" not in restart_loop,
-        "both retry cooldown branches must read one quoted lock pathname")
-require("AliDDNS missing keeper dispatches bounded retry/cooldown: PASS" in lifecycle_test and
-        "AliDDNS missing curl dispatches bounded retry/cooldown: PASS" in lifecycle_test,
-        "production keeper failure paths must be regression-tested through the bounded retry mode")
+require('aliddns_restart_lock_read "$relock"' in restart_loop and
+        'aliddns_restart_lock_value分钟' in restart_loop and
+        'return "$aliddns_lock_read_status"' in restart_loop and
+        'cat "$relock"' not in restart_loop and
+        '[ -L "$aliddns_lock_path" ]' in lock_reader and
+        '[ ! -e "$aliddns_lock_path" ]' in lock_reader and
+        "stat -c '%u %h %s %a' \"$aliddns_lock_path\"" in lock_reader and
+        '[ "$3" -gt 3 ]' in lock_reader and
+        '0|[1-9]|1[0-9])' in lock_reader and
+        'aliddns_restart_lock_value="$aliddns_lock_value"' in lock_reader,
+        "existing retry-lock reads must reject symlinks, unsafe metadata and invalid countdowns before logging")
+require("AliDDNS existing retry-lock reads reject symlinks and invalid countdowns: PASS" in lifecycle_test,
+        "existing retry-lock read regression must cover symlink secrecy and bounded numeric content")
+
 require("existing and newly-created retry-lock paths preserve spaces: PASS" in lifecycle_test and
         "for cat_arg do" in lifecycle_test and
         'ALIDDNS_RELOCK_PATH="$TEST_DIR/retry lock created"' in lifecycle_test,
         "retry-lock path regression must cover existing and newly-created lock branches")
 lock_writer = function_body(source, "aliddns_restart_lock_write() {")
+lock_reader = function_body(source, "aliddns_restart_lock_read() {")
 lock_remover = function_body(source, "aliddns_restart_lock_remove() {")
 require('[ -L "$aliddns_lock_dir" ]' in lock_writer and
         "stat -c '%u %a' \"$aliddns_lock_dir\"" in lock_writer and
