@@ -1,3 +1,11 @@
+## 2026-12-06 — Validate compact NVRAM MAC strings before formatting
+
+- Parent `20bd6c350f65528ffea2c1ce672dbe8c6edfd8e6` strict colon-form MAC policy and tests are green on exact MAC workflow #47675424526; the XY-C1 #47675424610 was still building before its target Build step 44. The first attempt's failure at #47675230279 uncovered and corrected the missing delimiter/hex validation.
+- Continued the same source-backed fix in sibling `mac_conv()`: it accepted any 12-character NVRAM value and copied it into colon-form output, so malformed hexadecimal characters could be published as a hardware address. Added a 12-character ASCII-hex policy that also excludes compact all-zero/broadcast sentinels; `mac_conv()` now rejects invalid source text before formatting. The shared regression covers valid, sentinel, null, short, non-hex and separator-containing compact forms, and the source checker enforces the call before the conversion loop.
+- Local GNU89 `-Wall -Wextra -Werror` ASan/UBSan execution of the updated combined policy fixture is pending/recorded after the exact copied-source run; exact-head Actions for this commit are pending. Physical router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Tighten MAC text validation after the first regression exposed a gap
 
 - Exact `25861037576e4ce3315349f818bfeaa0c6e6bbfa` MAC workflow #47675230279 FAIL: the new test revealed that the first policy rejected length/sentinels but still accepted `00-11-22-33-44-55`. This is a real validation gap because `mac_conv2()` is defined for colon-separated hardware addresses and its conversion loop strips separators by fixed position.

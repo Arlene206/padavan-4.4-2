@@ -18,6 +18,27 @@ mac_address_text_is_hex_digit(unsigned char value)
 	       (value >= 'A' && value <= 'F');
 }
 
+/*
+ * Validate the raw 12-character form consumed by mac_conv(). Keep malformed
+ * NVRAM text and sentinel values out of the colon-separated output buffer.
+ */
+static inline int
+mac_address_compact_text_conversion_allowed(const char *address)
+{
+	unsigned int i;
+
+	if (!address || strlen(address) != 12)
+		return 0;
+	for (i = 0; i < 12; ++i) {
+		if (!mac_address_text_is_hex_digit((unsigned char)address[i]))
+			return 0;
+	}
+	if (strcasecmp(address, "FFFFFFFFFFFF") == 0 ||
+	    strcmp(address, "000000000000") == 0)
+		return 0;
+	return 1;
+}
+
 static inline int
 mac_address_text_conversion_allowed(const char *address)
 {

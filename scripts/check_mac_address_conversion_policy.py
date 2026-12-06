@@ -25,8 +25,11 @@ def main() -> None:
     source = (ROOT / "trunk/user/rc/src/common_ex.c").read_text(encoding="utf-8")
     workflow = (ROOT / ".github/workflows/mac-address-conversion.yml").read_text(encoding="utf-8")
     body = function_body(source, "mac_conv2(const char *mac_nvkey, int idx, char *buf)")
+    compact_body = function_body(source, "mac_conv(const char *mac_nvkey, int idx, char *buf)")
 
     assert '#include "mac_address_conversion_policy.h"' in source
+    assert "mac_address_compact_text_conversion_allowed(mac)" in compact_body
+    assert compact_body.index("mac_address_compact_text_conversion_allowed(mac)") < compact_body.index("for (i = 0")
     assert "mac_address_text_conversion_allowed(mac)" in body
     policy = (ROOT / "trunk/user/rc/src/mac_address_conversion_policy.h").read_text(encoding="utf-8")
     assert "address[i] != ':'" in policy
@@ -35,7 +38,7 @@ def main() -> None:
     assert "strcasecmp(buf," not in body and "strcmp(buf," not in body
     assert "trunk/user/rc/src/tests/mac_address_conversion_policy.c" in workflow
 
-    print("mac_conv2 validates zero/broadcast sentinels from the source MAC before conversion: PASS")
+    print("mac_conv/mac_conv2 validate raw and colon-form MACs before conversion: PASS")
 
 
 if __name__ == "__main__":
