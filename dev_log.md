@@ -1,3 +1,10 @@
+## 2026-12-06 — Synchronize EEPROM/MTD source contract with absolute seek helper
+
+- The exact-head EEPROM MTD workflow #47654923122 passed its NAND mapping, read-policy, GNU89 and sanitizer regressions but failed only at the production integration source assertion: the checker still expected raw lseek(SEEK_SET) calls after flash_mtd.c was safely migrated to process_io_lseek_set().
+- Updated the production contract to require the bounded SEEK_SET helper for normal and NAND read offsets and to require process_io_retry_policy.h inclusion. No production source was changed in this checker-only repair.
+- Flash MTD exact-source regression #47654922934 PASS, including the absolute-seek fault-injection cases. AI handoff #47655092054 PASS after reducing REFACTOR_ROADMAP.md to 130952 UTF-8 bytes. XY-C1 #47654923041 remains IN_PROGRESS at Build XY-C1; TRX/artifact pending.
+- This EEPROM source-contract repair requires a fresh exact-head EEPROM MTD workflow PASS. Physical-router L4 NOT VERIFIED.
+
 ## 2026-12-06 — Repair roadmap hard-size regression in AI handoff validation
 
 - Exact-head AI handoff checks #47654665691 and #47654923036 both failed for the same deterministic reason: REFACTOR_ROADMAP.md measured 131086 UTF-8 bytes, 14 bytes above the 131072-byte hard limit. The Python checker and handoff archive integrity steps were not reached past this size guard.

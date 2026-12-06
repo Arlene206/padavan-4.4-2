@@ -306,7 +306,8 @@ def main() -> None:
 
     mtd_read = function_body(mtd_source, "flash_mtd_read(const char *mtd_part")
     assert '#include "flash_mtd_read_status_policy.h"' in mtd_source
-    assert "flash_mtd_read_seek_status((long)lseek(fd, offset, SEEK_SET))" in mtd_read
+    assert '#include "process_io_retry_policy.h"' in mtd_source
+    assert "flash_mtd_read_seek_status((long)process_io_lseek_set(fd, (off_t)offset))" in mtd_read
     assert "flash_mtd_read_length_status((long)r_len, count)" in mtd_read
     assert "FLASH_MTD_READ_STATUS_CLOSE = -7" in mtd_policy
     assert "FLASH_MTD_WRITE_STATUS_CLOSE = -8" in mtd_policy
@@ -332,7 +333,7 @@ def main() -> None:
     assert "flash_mtd_map_logical_prefix_shift(" in mtd_read
     assert mtd_read.index("flash_mtd_map_logical_prefix_shift(") < mtd_read.index("while (remaining > 0)")
     assert "flash_mtd_map_logical_read_chunk(" in mtd_read
-    assert "lseek(fd, (off_t)physical_offset, SEEK_SET)" in mtd_read
+    assert "process_io_lseek_set(fd, (off_t)physical_offset)" in mtd_read
     assert "ret = 3;" not in mtd_read and "ret = 1;" not in mtd_read
     assert "FLASH_MTD_READ_STATUS_SEEK = -5" in mtd_policy
     assert "FLASH_MTD_READ_STATUS_SHORT = -6" in mtd_policy

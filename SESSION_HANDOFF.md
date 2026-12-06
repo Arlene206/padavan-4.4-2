@@ -1,30 +1,31 @@
 ## Current repository state
 
-- Main-only continuous development. Current source commit is 55d633c50c3ef380fa723e435a5746e1bbcc9239; this documentation-only size correction is parented to it. Fetch live main and exact-head Actions before the next source change.
+- Main-only continuous development. Current MTD integration follow-up is parented to main SHA 189ac9650ed744a6a075e4594d3be523db5bc1ad; fetch live main and exact-head Actions before the next write.
 - Frozen backup branch backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807, read-only.
-- MTD metadata ioctl, /dev/mtdN open and absolute SEEK_SET retries are exact-head HOST/ACTIONS VERIFIED on 55d: Flash MTD #47654922934 PASS, including GNU89/ASan/UBSan fault-injection tests and the source contract. EEPROM MTD #47654110949 PASS on the prior source tree; current exact-head EEPROM rerun is pending.
-- The five MTD seek call sites now use the shared SEEK_SET-only helper; no relative seek API is exposed. Destructive MEMERASE/MEMUNLOCK operations are not retried.
-- AI handoff checks #47654665691 (on 715) and #47654923036 (on 55d) FAILED only because REFACTOR_ROADMAP.md was 131086 UTF-8 bytes, 14 bytes above its 131072 hard cap. The AliDDNS roadmap row was corrected and now measures 130952 UTF-8 bytes. Exact-head AI handoff rerun after this documentation correction is still required; do not claim it passed yet.
-- AliDDNS target BusyBox 1.24 mv -T/source contract run #47654665763 PASS. It confirms CONFIG_MV, -T option parsing and rename(source,dest) semantics for the retry-lock publication path.
-- Exact 55d XY-C1 run #47654923041 is IN_PROGRESS; require Build XY-C1, TRX verification and artifact upload to PASS before MTD firmware L3. Parent 465b XY-C1 #47654110988 also remained in progress and is not a gate for newer source.
+- MTD metadata ioctl, /dev/mtdN open and all five absolute SEEK_SET retry sites are host/ACTIONS VERIFIED for production source SHA 55d633c50c3ef380fa723e435a5746e1bbcc9239: Flash MTD #47654922934 PASS with GNU89/ASan/UBSan tests and source contract; shared-stdio #47654922918 PASS; Process lifecycle #47654922969 PASS.
+- AI handoff #47655092054 PASS after correcting the roadmap hard-size regression. The corrected REFACTOR_ROADMAP.md is 130952 UTF-8 bytes (under the 131072-byte limit). Previous AI failures #47654665691 and #47654923036 were solely the previous 131086-byte roadmap size.
+- AliDDNS target BusyBox 1.24 mv -T/source contract #47654665763 PASS; retry-lock runtime/lifecycle #47653083753 PASS.
+- EEPROM MTD run #47654923122 failed only because its production checker expected two raw lseek(SEEK_SET) expressions that were replaced by process_io_lseek_set(). Its policy/runtime tests passed. Checker script has now been updated to require the new SEEK_SET helper at both production read paths; exact-head rerun is pending.
+- XY-C1 #47654923041 remains IN_PROGRESS at Build XY-C1, with TRX verification and artifact upload pending. Require both to PASS on the production-source tree before firmware L3.
 - Physical-router L4 remains NOT VERIFIED.
 
 ## Active task
 
-1. Verify the exact-head AI handoff workflow after the roadmap size correction; the revised file is 130952 UTF-8 bytes, below the 131072-byte limit.
-2. Verify exact-head XY-C1 #47654923041 through Build, TRX verification and artifact upload.
-3. Keep the MTD host PASS boundary for SHA 55d633c50c3ef380fa723e435a5746e1bbcc9239; inspect any exact-head failures and continue independent source work while firmware CI runs. Keep frozen backup read-only.
+1. Verify exact-head EEPROM MTD production-contract checker after changing its expectations from raw lseek to process_io_lseek_set().
+2. Continue polling XY-C1 #47654923041 through Build, TRX verification and artifact upload.
+3. Preserve the verified Flash MTD/host source boundary; investigate any new exact-head failure from logs. Keep the frozen backup read-only.
 
 ## Verification boundary
 
-- Exact SHA 55d633c50c3ef380fa723e435a5746e1bbcc9239: Flash MTD #47654922934 PASS, including GNU89/ASan/UBSan errno/ioctl/open/absolute-seek tests and full source-contract step.
-- AI handoff #47654923036 FAILED at the roadmap byte-size guard (131086 > 131072); the latest roadmap blob reduces it to 130952 UTF-8 bytes. No successful AI handoff rerun is claimed yet.
-- XY-C1 #47654923041 is in progress; Build/TRX/artifact must all pass on the exact current production source before L3.
-- AliDDNS BusyBox compatibility contract #47654665763 PASS. Physical-router L4 remains NOT VERIFIED.
+- Exact production source SHA 55d633c50c3ef380fa723e435a5746e1bbcc9239: Flash MTD #47654922934 PASS (GNU89/ASan/UBSan errno/ioctl/open/absolute-seek regressions and full source contract); shared-stdio #47654922918 PASS; Process lifecycle #47654922969 PASS.
+- AI handoff #47655092054 PASS; roadmap size 130952 UTF-8 bytes. AliDDNS target BusyBox mv -T/source contract #47654665763 PASS.
+- EEPROM MTD #47654923122: runtime/policy tests PASS; production integration checker FAIL only because it asserted obsolete raw lseek text. The checker is repaired in this follow-up; new exact-head EEPROM Actions result is pending.
+- XY-C1 #47654923041 is IN_PROGRESS at Build; TRX/artifact pending. No firmware L3 claim yet.
+- Physical-router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch live main and verify frozen backup SHA 72f4f157a084f8184b9597ca5bf334b8080e5807. Poll the latest AI handoff documentation workflow for successful full check after the roadmap trim; confirm the hard-size guard passes. Poll XY-C1 for #47654923041 through Build, TRX verification and artifact upload; require all three PASS on the exact production-source tree before L3. The MTD host regression already passed on 55d633c50c3ef380fa723e435a5746e1bbcc9239. Continue independent tasks while unrelated runs remain pending.
+Fetch live main and verify backup SHA 72f4f157a084f8184b9597ca5bf334b8080e5807. Poll the new exact-head EEPROM MTD run and require all compile/runtime and production integration steps PASS. Continue polling XY-C1 #47654923041 through Build, TRX and artifact. Flash MTD host and AI handoff have passed on their recorded exact source/document commits. Investigate any exact-head failure from its job log; do not borrow a parent run.
 
 
 ## Mandatory handoff checkpoint
