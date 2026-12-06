@@ -45,6 +45,23 @@ EOF
 check_board_pid COMMENTED "Correct Board Product" "$TMP_DIR/commented-board"
 echo "Ralink Makefile preserves complete BOARD_PID strings: PASS"
 
+# The wire-format product ID is 23 bytes; keep every board template's
+# selector text in sync so users are not told the obsolete 12-symbol limit.
+TEMPLATE_DIR="$ROOT_DIR/trunk/configs/templates"
+OLD_PRODUCT_LABEL="Target ProductID (board select, max 12 symbols)"
+NEW_PRODUCT_LABEL="Target ProductID (board select, max 23 bytes)"
+if grep -R -n -F --include='*.config' "$OLD_PRODUCT_LABEL" "$TEMPLATE_DIR"; then
+	echo "stale 12-symbol product ID guidance remains in board templates" >&2
+	exit 1
+fi
+template_count=$(find "$TEMPLATE_DIR" -maxdepth 1 -type f -name '*.config' | wc -l | tr -d '[:space:]')
+updated_count=$(grep -R -l -F --include='*.config' "$NEW_PRODUCT_LABEL" "$TEMPLATE_DIR" | wc -l | tr -d '[:space:]')
+if [ "$template_count" -eq 0 ] || [ "$updated_count" -ne "$template_count" ]; then
+	echo "expected every board template to describe the 23-byte product ID field (templates=$template_count updated=$updated_count)" >&2
+	exit 1
+fi
+echo "All $updated_count board templates describe the 23-byte product ID field: PASS"
+
 OVERLONG_PRODUCT_ID=123456789012345678901234
 SHORT_PRODUCT_ID=XY-C1
 PRODUCT_ID_OFFSET=36

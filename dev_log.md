@@ -1,3 +1,11 @@
+## 2026-12-06 UTC — Align board templates with the 23-byte firmware product ID
+
+- The producer and HTTPD consumer now use the 23-byte Ralink product-ID field, but all 56 board configuration templates still told users the selector was limited to 12 symbols.
+- Update the selector guidance in every board template and extend the mkimage regression to fail if any template reintroduces the old limit or omits the 23-byte wording. Trigger the regression when templates change, not just when mkimage source files change.
+- This is a configuration-guidance/test change; firmware source and image layout are unchanged.
+
+---
+
 ## 2026-12-06 UTC — Scope netutils errno assertions to the ioctl failure branch
 
 - The exact MTU workflow for `23579603c5f5cba3d53e1833f37582a3ba48abd4` passed the sanitizer-backed output regression but failed the source checker because it banned `status = errno ? errno : EIO;` across the entire checked-reader function. That expression remains valid for a separate `close()` failure after a successful ioctl.

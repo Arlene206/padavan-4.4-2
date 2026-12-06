@@ -8,12 +8,14 @@ on:
       - "scripts/tests/mkimage_product_id.sh"
       - "trunk/tools/mkimage/src/**"
       - "trunk/vendors/Ralink/Makefile"
+      - "trunk/configs/templates/*.config"
   pull_request:
     paths:
       - ".github/workflows/mkimage-product-id.yml"
       - "scripts/tests/mkimage_product_id.sh"
       - "trunk/tools/mkimage/src/**"
       - "trunk/vendors/Ralink/Makefile"
+      - "trunk/configs/templates/*.config"
 
 permissions:
   contents: read
