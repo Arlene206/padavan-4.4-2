@@ -338,6 +338,8 @@ int  get_wan_wisp_active(int *p_has_link);
 int get_wan_ifname(char wan_ifname[16]);
 void update_wan_status(int unit);
 in_addr_t get_wan_ip4(int only_broadband_wan);
+int get_wan_ip4_available_status(int only_broadband_wan, int *available);
+int get_wan_gateway_available_status(int *available);
 int  has_wan_ip4(int only_broadband_wan);
 int  has_wan_gw4(void);
 int  has_wan_phy_link(void);

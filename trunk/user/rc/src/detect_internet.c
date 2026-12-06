@@ -49,6 +49,7 @@ static int                   di_host_ok[DI_MAX_HOSTS];
 static int                   di_host_next;
 static int                   di_host_total;
 static int                   di_settings_error;
+static int                   di_wan_ip_lookup_error;
 static int                   di_poll_mode;
 static int                   di_status;
 static int                   di_status_nvram_old = -1;
@@ -338,6 +339,7 @@ di_on_timer(void)
 {
 	int i, link_error, link_internet, has_unchecked;
 	int publish_status, settings_status;
+	int wan_ip_available = 0, wan_ip_status;
 	int runtime_status, timeout, period_done, period_fail;
 	int front_led_mode = 0, lost_delay = 10;
 	long now;
@@ -405,8 +407,27 @@ di_on_timer(void)
 
 	i = di_host_next;
 
-	if (di_is_ap_mode || has_wan_ip4(0))
+	if (di_is_ap_mode) {
 		link_error = di_connect_to_host(&di_host_sa[i], timeout);
+	} else {
+		wan_ip_status = get_wan_ip4_available_status(
+			0, &wan_ip_available);
+		if (wan_ip_status != 0) {
+			if (di_wan_ip_lookup_error != wan_ip_status)
+				logmessage("detect_internet",
+					   "cannot verify WAN IPv4 availability (status=%d); retrying without changing probe state",
+					   wan_ip_status);
+			di_wan_ip_lookup_error = wan_ip_status;
+			di_alarmtimer(1);
+			return;
+		}
+		if (di_wan_ip_lookup_error != 0)
+			logmessage("detect_internet",
+				   "WAN IPv4 availability check recovered");
+		di_wan_ip_lookup_error = 0;
+		if (wan_ip_available)
+			link_error = di_connect_to_host(&di_host_sa[i], timeout);
+	}
 
 	/* SIGUSR2/SIGTERM may interrupt the bounded connect/select operation. */
 	if (di_pause_received)

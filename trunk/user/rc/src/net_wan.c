@@ -65,6 +65,7 @@
 #include "dhcp_route_ownership.h"
 #include "dhcp_wan_interface_policy.h"
 #include "wan_ifname_policy.h"
+#include "wan_ipv4_connectivity_policy.h"
 #include "lan_kernel_name_policy.h"
 #include "dhcp_wan_route_transition_policy.h"
 #include "wan_viptv_static_policy.h"
@@ -8206,23 +8207,79 @@ get_wan_ip4(int only_broadband_wan)
 }
 
 int
+get_wan_ip4_available_status(int only_broadband_wan, int *available)
+{
+	in_addr_t address;
+	int lookup_status, status;
+
+	if (!available)
+		return EINVAL;
+	*available = 0;
+
+	errno = 0;
+	address = get_wan_ip4(only_broadband_wan);
+	lookup_status = (address == INADDR_ANY && errno > 0) ? errno : 0;
+	status = wan_ipv4_address_lookup_status(
+		lookup_status, address != INADDR_ANY, available);
+	if (status != 0)
+		errno = status;
+	else
+		errno = 0;
+	return status;
+}
+
+
+int
+get_wan_gateway_available_status(int *available)
+{
+	char gateway[16];
+	int read_status, status, is_gateway;
+
+	if (!available)
+		return EINVAL;
+	*available = 0;
+	gateway[0] = '\0';
+
+	read_status = get_wan_unit_value_copy_status(
+		0, "gateway", gateway, sizeof(gateway));
+	is_gateway = (read_status == 0) ? is_valid_ipv4(gateway) : 0;
+	status = wan_ipv4_gateway_lookup_status(
+		read_status, is_gateway, available);
+	if (status != 0)
+		errno = status;
+	else
+		errno = 0;
+	return status;
+}
+
+
+int
 has_wan_ip4(int only_broadband_wan)
 {
-	if (get_wan_ip4(only_broadband_wan) != INADDR_ANY)
-		return 1;
+	int available = 0;
+	int status;
 
-	return 0;
+	status = get_wan_ip4_available_status(only_broadband_wan, &available);
+	if (status != 0) {
+		errno = status;
+		return 0;
+	}
+	return available;
 }
+
 
 int
 has_wan_gw4(void)
 {
-	int unit = 0;
+	int available = 0;
+	int status;
 
-	if (is_valid_ipv4(get_wan_unit_value(unit, "gateway")))
-		return 1;
-
-	return 0;
+	status = get_wan_gateway_available_status(&available);
+	if (status != 0) {
+		errno = status;
+		return 0;
+	}
+	return available;
 }
 
 static int

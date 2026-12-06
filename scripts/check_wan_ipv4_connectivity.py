@@ -1,0 +1,68 @@
+#!/usr/bin/env python3
+"""Source contract for fail-closed WAN IPv4 connectivity reporting."""
+
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+RC = ROOT / "trunk/user/rc/src"
+
+
+def main() -> None:
+    policy = (RC / "wan_ipv4_connectivity_policy.h").read_text()
+    policy_test = (RC / "tests/wan_ipv4_connectivity_policy.c").read_text()
+    wan = (RC / "net_wan.c").read_text()
+    rc_header = (RC / "rc.h").read_text()
+    detect_internet = (RC / "detect_internet.c").read_text()
+    detect_link = (RC / "detect_link.c").read_text()
+    workflow = (ROOT / ".github/workflows/wan-ipv4-connectivity.yml").read_text()
+    xy_workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
+
+    assert "EADDRNOTAVAIL" in policy
+    assert "wan_ipv4_address_lookup_status" in policy
+    assert "wan_ipv4_gateway_lookup_status" in policy
+    assert "wan_ipv4_led_state_status" in policy
+    assert "ENODEV" in policy_test and "ENXIO" in policy_test
+    assert "EADDRNOTAVAIL" in policy_test
+    assert "retaining previous LED state" in detect_link
+
+    assert '#include "wan_ipv4_connectivity_policy.h"' in wan
+    assert "get_wan_unit_value_copy_status(" in wan
+    assert "get_wan_ip4_available_status(" in wan
+    assert "get_wan_gateway_available_status(" in wan
+    assert "get_wan_ip4_available_status" in rc_header
+    assert "get_wan_gateway_available_status" in rc_header
+
+    assert "has_wan_ip4(" not in detect_internet
+    assert "get_wan_ip4_available_status(" in detect_internet
+    probe = detect_internet.index("get_wan_ip4_available_status(")
+    unknown = detect_internet.index("di_wan_ip_lookup_error = wan_ip_status;", probe)
+    early_return = detect_internet.index("di_alarmtimer(1);", unknown)
+    return_position = detect_internet.index("return;", early_return)
+    host_update = detect_internet.index("di_host_ok[i] =", probe)
+    assert probe < unknown < early_return < return_position < host_update
+
+    assert "has_wan_ip4(" not in detect_link
+    assert "has_wan_gw4(" not in detect_link
+    assert "get_wan_wisp_active(" not in detect_link
+    assert "get_wan_wisp_active_status(" in detect_link
+    assert "wan_ipv4_led_state_status(" in detect_link
+    assert "if (status == 0)" in detect_link
+    assert "if (wan_led_known)" in detect_link
+
+    assert "trunk/user/rc/src/net_wan.c" in workflow
+    assert "trunk/user/rc/src/detect_internet.c" in workflow
+    assert "trunk/user/rc/src/detect_link.c" in workflow
+    assert "trunk/user/rc/src/tests/wan_ipv4_connectivity_policy.c" in workflow
+    assert "scripts/check_wan_ipv4_connectivity.py" in workflow
+    assert "wan_ipv4_connectivity_policy.c" in workflow
+    assert "trunk/user/rc/src/net_wan.c" in xy_workflow
+    assert "trunk/user/rc/src/detect_internet.c" in xy_workflow
+    assert "trunk/user/rc/src/detect_link.c" in xy_workflow
+    assert "trunk/user/rc/src/wan_ipv4_connectivity_policy.h" in xy_workflow
+
+    print("WAN IPv4 connectivity source contract: PASS")
+
+
+if __name__ == "__main__":
+    main()
