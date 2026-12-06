@@ -430,11 +430,19 @@ class FirmwareInputPathTests(unittest.TestCase):
                 self.assertIn('      - "' + path + '"', workflow)
                 self.assertFalse(is_non_firmware_input(path))
 
-    def test_samba_passdb_policy_header_triggers_xy_c1_build(self):
+    def test_all_rc_source_changes_reach_xy_c1_input_detector(self):
         workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
-        path = "trunk/user/rc/src/samba_passdb_policy.h"
-        self.assertEqual(workflow.count('      - "' + path + '"'), 1)
-        self.assertFalse(is_non_firmware_input(path))
+        self.assertEqual(workflow.count('      - "trunk/user/rc/src/**"'), 1)
+        for path in (
+            "trunk/user/rc/src/samba_passdb_policy.h",
+            "trunk/user/rc/src/storage_home_link_policy.h",
+            "trunk/user/rc/src/notify_rc.h",
+        ):
+            with self.subTest(path=path):
+                self.assertFalse(is_non_firmware_input(path))
+        self.assertTrue(is_non_firmware_input(
+            "trunk/user/rc/src/tests/example.c"
+        ))
 
     def test_samba_config_mode_policy_triggers_xy_c1_build(self):
         workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()

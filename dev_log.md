@@ -1,3 +1,13 @@
+## 2026-12-06 — Cover all RC source headers in the XY-C1 workflow trigger
+
+- The previous commit added the missing Samba passdb header explicitly, but a broader audit of 41 local includes in `services_stor.c` found at least 18 additional production headers omitted from the top-level XY-C1 GitHub path filter. Examples include process inventory, storage locks/daemon policies, Samba and FTP policy headers, `notify_rc.h`, `nvram_linux.h` and `switch.h`.
+- This was a genuine gate hole: the fail-safe Git-tree detector classifies unknown production paths as firmware inputs, but GitHub's top-level path filter runs before that detector. A production header omitted from the allowlist can silently skip XY-C1 entirely when changed alone.
+- Replaced the one-off Samba header trigger with `trunk/user/rc/src/**`. The detector itself remains authoritative: every production RC source/header is build-required, while paths under `tests/` are host-only and skip the MIPS build.
+- Extended `test_xy_c1_firmware_inputs.py` to require the wildcard exactly once, verify representative production headers classify as firmware inputs, and verify the RC test subtree remains host-only.
+- Parent 05ca exact XY-C1 #47677017411 remained queued/in progress with detector test pending at last poll. Descendant cf1 NVRAM #47676668622, storage #47676668648 and Process #47676668787 PASS; cf1 XY #47676668933 remained at Build with TRX/artifact pending. Physical router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Trigger XY-C1 validation for the Samba passdb production header
 
 - The XY-C1 workflow uses a top-level GitHub `paths` allowlist before it can run `check_xy_c1_firmware_inputs.py`. The detector correctly classifies `trunk/user/rc/src/samba_passdb_policy.h` as a firmware production input, but the workflow path filter did not include it. Thus a header-only production change could bypass the target firmware build altogether; the dynamic detector cannot fail safe when its workflow never starts.
