@@ -427,7 +427,12 @@ assert "read_error = ferror(procpt) ? 1 : 0;" in mount_link
 assert "close_status = fclose(procpt);" in mount_link
 assert "close_error = close_status != 0;" in mount_link
 assert "storage_nfs_export_inventory_complete(read_error, close_error" in mount_link
-assert "if (link_created)" in mount_link and "unlink(link_path)" in mount_link
+assert "if (link_created)" in mount_link
+mount_link_rollback_compact = "".join(mount_link.split())
+assert "config_file_unlink_staged_at(link_directory_fd,link_name)" in mount_link_rollback_compact
+assert "config_file_unlink_staged(link_path)" in mount_link_rollback_compact
+assert "unlinkat(link_directory_fd,link_name,0)" not in mount_link_rollback_compact
+assert "unlink(link_path)" not in mount_link_rollback_compact
 assert "incomplete /proc/mounts inventory; refusing storage link" in mount_link
 assert "errno = EINVAL;" in mount_link
 assert "errno = storage_nfs_export_errno_or_eio(first_error ? first_error : ENOENT);" in mount_link

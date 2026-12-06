@@ -1,3 +1,11 @@
+## 2026-12-06 — Align process lifecycle source check with EINTR-safe media-link rollback
+
+- Exact 5aef7082 Process workflow #47678807420 failed only in `check_process_lifecycle_integration.py`: the shared-library/RC integration check still demanded raw `unlink(link_path)` in `create_mp_link_impl()`, despite the production rollback moving to bounded EINTR-safe helpers.
+- Updated the checker to require both pinned-parent `config_file_unlink_staged_at()` and fallback `config_file_unlink_staged()`, and reject the old raw unlink/unlinkat paths. The existing checks for incomplete inventory rejection and first-error preservation remain.
+- Exact 5aef Storage #47678807270 also failed at its stale storage checker assertion; fixed separately in 5bce3b74. Exact 5bce Storage #47679004177 and XY-C1 #47679004090 were still in progress at this checkpoint. Physical router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Update storage safety checker for EINTR-safe mount rollback
 
 - Exact 8f2e66c8 storage-hotplug #47678548459 failed in `scripts/check_storage_safe_remove.py` after all prior C test steps and the storage caller graph succeeded. The final source assertion still required raw `unlink(link_path)`, while production now uses `config_file_unlink_staged_at(link_directory_fd, link_name)` and `config_file_unlink_staged(link_path)`.
