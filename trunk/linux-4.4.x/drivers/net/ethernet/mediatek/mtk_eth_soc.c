@@ -2792,7 +2792,7 @@ static int mtk_add_mac(struct mtk_eth *eth, struct device_node *np)
 	}
 
 	if (eth->netdev[id]) {
-		dev_err(eth->dev, "duplicate mac id found: %d\n", id);
+		dev_err(eth->dev, "duplicate mac id found: %u\n", id);
 		return -EINVAL;
 	}
 

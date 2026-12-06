@@ -61,9 +61,7 @@ jobs:
             trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_rgmii_clock_policy.c \
             -o /tmp/mtk-rgmii-clock-policy
           /tmp/mtk-rgmii-clock-policy
-          cc -std=gnu89 -Wall -Wextra -Werror \\
-            trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_eth_mac_id_policy.c \\
-            -o /tmp/mtk-eth-mac-id-policy
+          cc -std=gnu89 -Wall -Wextra -Werror trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_eth_mac_id_policy.c -o /tmp/mtk-eth-mac-id-policy
           /tmp/mtk-eth-mac-id-policy
       - name: Verify production callers preserve MDIO failures
         run: |
