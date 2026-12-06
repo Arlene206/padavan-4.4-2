@@ -7,6 +7,23 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+static const char *xupnpd_test_mkstemp_failure_path;
+static int xupnpd_test_mkstemp_fail;
+
+static int
+xupnpd_test_mkstemp(char *path)
+{
+	if (xupnpd_test_mkstemp_fail) {
+		assert(xupnpd_test_mkstemp_failure_path != NULL);
+		strcpy(path, xupnpd_test_mkstemp_failure_path);
+		xupnpd_test_mkstemp_fail = 0;
+		errno = EEXIST;
+		return -1;
+	}
+	return mkstemp(path);
+}
+
+#define XUPNPD_CONFIG_MKSTEMP(path) xupnpd_test_mkstemp(path)
 #include "xupnpd_config_file.h"
 
 static void
@@ -270,6 +287,45 @@ test_tempfile_rejects_group_or_world_writable_destinations(const char *directory
 	assert(unlink(world_path) == 0);
 }
 
+
+static void
+test_tempfile_failure_does_not_claim_collision_path(const char *directory)
+{
+	char destination[PATH_MAX], collision[PATH_MAX], temporary[PATH_MAX];
+	char contents[128];
+	struct stat st;
+	int fd;
+
+	join(destination, sizeof(destination), directory, "failed-allocation.lua");
+	join(collision, sizeof(collision), directory, "mkstemp-collision");
+	write_text(destination, "last-good-config\n", 0600);
+	write_text(collision, "keep-mkstemp-collision-target\n", 0644);
+
+	xupnpd_test_mkstemp_failure_path = collision;
+	xupnpd_test_mkstemp_fail = 1;
+	memset(temporary, 'x', sizeof(temporary));
+	temporary[sizeof(temporary) - 1] = '\0';
+	errno = 0;
+	fd = xupnpd_config_tempfile_open(destination, temporary, sizeof(temporary));
+	assert(fd == -1);
+	assert(errno == EEXIST);
+	assert(xupnpd_test_mkstemp_fail == 0);
+	assert(temporary[0] == '\0');
+
+	/* Match start_xupnpd_locked(): only nonempty owned paths are discarded. */
+	if (temporary[0])
+		assert(unlink(temporary) == 0);
+
+	read_text(collision, contents, sizeof(contents));
+	assert(strcmp(contents, "keep-mkstemp-collision-target\n") == 0);
+	read_text(destination, contents, sizeof(contents));
+	assert(strcmp(contents, "last-good-config\n") == 0);
+	assert(lstat(collision, &st) == 0 && S_ISREG(st.st_mode));
+	assert(unlink(collision) == 0);
+	assert(unlink(destination) == 0);
+	xupnpd_test_mkstemp_failure_path = NULL;
+}
+
 int
 main(void)
 {
@@ -286,6 +342,7 @@ main(void)
 
 	assert(mkdtemp(dir) != NULL);
 	test_boolean_selector_accepts_only_ui_values();
+	test_tempfile_failure_does_not_claim_collision_path(dir);
 	join(destination, sizeof(destination), dir, "common.lua");
 	join(fixed_temp, sizeof(fixed_temp), dir, "common.lua.tmp");
 	join(sentinel, sizeof(sentinel), dir, "sentinel");

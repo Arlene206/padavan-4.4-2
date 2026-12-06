@@ -15,6 +15,10 @@
 #define PATH_MAX 4096
 #endif
 
+#ifndef XUPNPD_CONFIG_MKSTEMP
+#define XUPNPD_CONFIG_MKSTEMP(path) mkstemp(path)
+#endif
+
 static inline int
 xupnpd_config_valid_interface(const char *name)
 {
@@ -248,10 +252,11 @@ xupnpd_config_tempfile_open(const char *destination, char *temporary,
 	mode_t mode = 0644;
 	int fd, saved_errno, name_length;
 
-	if (destination == NULL || temporary == NULL) {
+	if (destination == NULL || temporary == NULL || temporary_size == 0) {
 		errno = EINVAL;
 		return -1;
 	}
+	temporary[0] = '\0';
 	length = strlen(destination);
 	if (length + sizeof(".tmp.XXXXXX") > temporary_size) {
 		errno = ENAMETOOLONG;
@@ -274,12 +279,18 @@ xupnpd_config_tempfile_open(const char *destination, char *temporary,
 	name_length = snprintf(temporary, temporary_size, "%s.tmp.XXXXXX",
 			       destination);
 	if (name_length < 0 || (size_t)name_length >= temporary_size) {
+		temporary[0] = '\0';
 		errno = ENAMETOOLONG;
 		return -1;
 	}
-	fd = mkstemp(temporary);
-	if (fd < 0)
+	fd = XUPNPD_CONFIG_MKSTEMP(temporary);
+	if (fd < 0) {
+		saved_errno = errno ? errno : EIO;
+		/* No stage is owned when the exclusive allocator fails. */
+		temporary[0] = '\0';
+		errno = saved_errno;
 		return -1;
+	}
 	if (fchmod(fd, mode) == 0)
 		return fd;
 	saved_errno = errno ? errno : EIO;

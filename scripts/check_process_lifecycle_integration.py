@@ -786,6 +786,12 @@ xupnpd_tempfile_helper = c_function_body(xupnpd_config_header, "xupnpd_config_te
 assert "S_ISREG(st.st_mode)" in xupnpd_tempfile_helper
 assert "(st.st_mode & (S_IWGRP | S_IWOTH))" in xupnpd_tempfile_helper
 assert "errno = EPERM;" in xupnpd_tempfile_helper
+assert "fd = XUPNPD_CONFIG_MKSTEMP(temporary);" in xupnpd_tempfile_helper
+assert "temporary[0] = '" + chr(92) + "0';" in xupnpd_tempfile_helper
+assert "test_tempfile_failure_does_not_claim_collision_path" in xupnpd_config_test
+assert "keep-mkstemp-collision-target" in xupnpd_config_test
+assert "if (common_stage[0] && dnsmasq_file_discard(common_stage) != 0)" in xupnpd_start
+assert "if (runtime_stage[0] && dnsmasq_file_discard(runtime_stage) != 0)" in xupnpd_start
 assert "lstat(directory_path, &st)" in xupnpd_config_header
 assert "S_ISLNK(st.st_mode)" in xupnpd_config_header
 assert "S_ISDIR(st.st_mode)" in xupnpd_config_header

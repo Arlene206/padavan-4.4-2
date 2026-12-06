@@ -66,6 +66,16 @@ jobs:
           assert "S_ISREG(st.st_mode)" in tempfile
           assert "(st.st_mode & (S_IWGRP | S_IWOTH))" in tempfile
           assert "errno = EPERM;" in tempfile
+          allocation = tempfile.index("fd = XUPNPD_CONFIG_MKSTEMP(temporary);")
+          allocation_failure = tempfile.index("if (fd < 0)", allocation)
+          nul = chr(92) + "0"
+          clear_marker = "temporary[0] = '" + nul + "';"
+          clear_unowned = tempfile.index(clear_marker, allocation_failure)
+          return_failure = tempfile.index("return -1;", clear_unowned)
+          assert allocation < allocation_failure < clear_unowned < return_failure
+          assert "test_tempfile_failure_does_not_claim_collision_path" in test
+          assert "keep-mkstemp-collision-target" in test
+          assert "temporary[0] == '" + nul + "'" in test
           assert "test_tempfile_rejects_group_or_world_writable_destinations" in test
           assert "group-writable.lua" in test
           assert "world-writable.lua" in test

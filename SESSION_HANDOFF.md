@@ -1,12 +1,13 @@
 # SESSION HANDOFF
 
-## Latest active slice — Correct the IGMPproxy workflow newline assertion
+## Latest active slice — Prevent XUPnPD cleanup from unlinking an unowned mkstemp path
 
-- Parent main before this atomic slice: f927d0494acd04e504262b4ae82c7cc53e77d728.
-- Exact-head Process lifecycle run #47713528037 on parent SHA a6e40f3b52171b16f172238bfda02360586a3652 compiled and ran the IGMPproxy GNU89 ASan/UBSan regression successfully, including the failed-mkstemp collision sentinel. It then failed in the static workflow contract because the checker searched for a literal backslash-n sequence before the out label rather than the actual source newline. Remaining dependent integration checks were skipped.
-- This commit changes the checker to locate the unique out: label after the cleared path. The source-order assertion still requires failure-path clearing to precede common cleanup.
-- Parent MSD Lite workflow #47713669135 PASS on f927d0494acd04e504262b4ae82c7cc53e77d728, including compile, static source contract and the EEXIST sentinel regression. AI handoff #47713669083 PASS; workflow-size guard #47713669134 PASS; MiniUPnP NFQUEUE #47713669105 PASS.
-- No local checkout; no local tests were run. Physical router L4 NOT VERIFIED.
+- Parent main before this atomic slice: cf27828082bdc5618c3d3023416e3e30b9106cb9.
+- xupnpd_config_tempfile_open() left its mutable template nonempty after mkstemp() failure. The caller, start_xupnpd_locked(), executes common prepare-failure cleanup and calls dnsmasq_file_discard() for nonempty common_stage and runtime_stage; this could unlink a pathname that the failed allocation never created.
+- Added an injectable allocator and clear the output path before returning from failed setup/formatting. Preserve original allocator errno. Owned stages continue to be cleaned normally.
+- Added a GNU89 sentinel regression: the allocator mutates the template to an existing file then returns EEXIST; the output must be empty, caller's nonempty-path cleanup guard must skip unlink, sentinel and last-good config must remain unchanged. XUPnPD security workflow and Process lifecycle source checker assert this ownership contract.
+- Parent SHA cf27828082bdc5618c3d3023416e3e30b9106cb9: AI handoff #47713909851 PASS. Process lifecycle #47713909950 was still IN_PROGRESS at last poll; its IGMPproxy, XUPnPD and shared-library/RC checks were not yet complete. Exact-head Actions are required for this new commit.
+- No local checkout; GNU89/ASan/UBSan NOT RUN locally. Physical router L4 NOT VERIFIED.
 
 ## Cross-session execution mandate
 
@@ -14,25 +15,25 @@ Recover once, then execute. Use one atomic main commit per logical slice: create
 
 ## Current repository state
 
-- Repository: Arlene206/padavan-4.4-2; parent main before this slice: f927d0494acd04e504262b4ae82c7cc53e77d728.
+- Repository: Arlene206/padavan-4.4-2; parent main before this slice: cf27828082bdc5618c3d3023416e3e30b9106cb9.
 - Frozen backup branch backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807; unchanged/read-only.
-- Root dev_log.md had 73 dated records before this slice and has 74 after it, below the 120-record rotation threshold.
+- Root dev_log.md had 74 dated records before this slice and has 75 after it, below the 120-record rotation threshold.
 
 ## Active task
 
-1. P0 — Inspect exact-head Process lifecycle run for corrected IGMPproxy ordering assertion, XUPnPD and shared-library/RC checks.
-2. Poll XY-C1, NVRAM and storage Actions only for their exact source SHA; keep firmware L3 unverified until build/TRX/artifact all pass.
-3. Continue independent source-backed work while Actions are pending.
+1. P0 — Inspect exact-head XUPnPD config-security workflow; require the failed-mkstemp collision-sentinel binary and static clear-before-return contract to pass under GNU89/ASan/UBSan.
+2. Poll Process lifecycle #47713909950 only as parent evidence for SHA cf27828082bdc5618c3d3023416e3e30b9106cb9. It must finish IGMPproxy, XUPnPD and shared-library/RC regressions; any result does not validate this new commit.
+3. Continue with another source-backed fix while independent Actions are pending. Keep all results tied to exact SHAs.
 
 ## Verification boundary
 
-- On a6e40f3b52171b16f172238bfda02360586a3652, IGMPproxy regression binary PASS; process job FAILED at the static checker after that test, so later integration checks did not run.
-- On f927d0494acd04e504262b4ae82c7cc53e77d728, MSD Lite workflow PASS; its tests and static source contracts completed.
-- No local checkout; host workflow evidence only. Firmware L3 and physical router L4 remain NOT VERIFIED.
+- No local checkout; no local compile/test is claimed.
+- Parent AI handoff #47713909851 PASS on cf27828082bdc5618c3d3023416e3e30b9106cb9. Parent Process lifecycle #47713909950 was pending at last poll. These statuses do not validate this commit.
+- Physical router L4 remains NOT VERIFIED; do not infer firmware L3 from host checks.
 
 ## Exact first action for the next GPT
 
-Fetch live main and inspect the exact-head Process lifecycle run. Confirm the static source check now finds the C out: label after clearing the unowned temporary path, then verify the remaining XUPnPD/RC regression steps. Continue with a source-backed fix while XY-C1 or other independent jobs remain pending.
+Fetch live main and inspect exact-head XUPnPD config-security and Process lifecycle runs. Confirm failed-mkstemp preserves the collision sentinel, static source assertions verify path clearing before caller cleanup, and later XUPnPD/RC integration checks pass. Continue independent source-backed work while unrelated Actions remain pending.
 
 ## Verification discipline
 
