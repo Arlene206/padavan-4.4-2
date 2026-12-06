@@ -284,6 +284,20 @@ test_startup_rollback_tracks_only_interfaces_started_here(void)
 }
 
 static void
+test_bridge_startup_rollback_includes_preexisting_aps_on_isolation_failure(void)
+{
+	/* Preserve pre-existing APs for unrelated bridge startup failures. */
+	assert(!wireless_guest_bridge_startup_rollback_candidate(1, 1, 0));
+	assert(wireless_guest_bridge_startup_rollback_candidate(0, 1, 0));
+	assert(!wireless_guest_bridge_startup_rollback_candidate(0, 0, 0));
+
+	/* An isolation failure must roll back any possibly active guest AP. */
+	assert(wireless_guest_bridge_startup_rollback_candidate(1, 0, -EIO));
+	assert(wireless_guest_bridge_startup_rollback_candidate(1, 1, -EIO));
+	assert(wireless_guest_bridge_startup_rollback_candidate(0, 0, -EACCES));
+}
+
+static void
 test_interface_flag_read_errors_are_not_reported_as_down(void)
 {
 	int is_up = 7;
@@ -358,6 +372,7 @@ main(void)
 	test_rt_rollback_bridge_plan_covers_unknown_mode();
 	test_ebtables_setup_failure_requires_rollback_of_enabled_guest_aps();
 	test_startup_rollback_tracks_only_interfaces_started_here();
+	test_bridge_startup_rollback_includes_preexisting_aps_on_isolation_failure();
 	test_null_status_is_fail_safe();
 	puts("Wireless guest LAN isolation status aggregation: PASS");
 	return 0;

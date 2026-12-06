@@ -276,25 +276,27 @@ wireless_guest_wl_guest_is_up(int *is_up)
 
 /*
  * init_bridge() starts AP radios directly rather than through restart_wifi_*().
- * If startup or final isolation fails, remove only guest interfaces that were
- * down before init_bridge() and are up now.
+ * For ordinary bridge failures, remove only guest VIFs started here. If guest
+ * LAN isolation itself fails, also remove pre-existing guest APs: their
+ * isolation cannot be verified, so leaving them up would fail open.
  */
 int
 wireless_guest_init_bridge_fail_closed(int rt_guest_was_up,
 				       int wl_guest_was_up,
 				       int rt_guest_start_attempted,
 				       int wl_guest_start_attempted,
-				       int startup_failed)
+				       int startup_failed,
+				       int guest_isolation_failed)
 {
 	wireless_guest_isolation_status_t status;
 	int cleanup_status;
 	int rollback_rt;
 	int rollback_wl;
 
-	rollback_rt = wireless_guest_startup_rollback_candidate(
-		rt_guest_was_up, rt_guest_start_attempted);
-	rollback_wl = wireless_guest_startup_rollback_candidate(
-		wl_guest_was_up, wl_guest_start_attempted);
+	rollback_rt = wireless_guest_bridge_startup_rollback_candidate(
+		rt_guest_was_up, rt_guest_start_attempted, guest_isolation_failed);
+	rollback_wl = wireless_guest_bridge_startup_rollback_candidate(
+		wl_guest_was_up, wl_guest_start_attempted, guest_isolation_failed);
 	if (!startup_failed || (!rollback_rt && !rollback_wl))
 		return 0;
 

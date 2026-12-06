@@ -503,7 +503,8 @@ int wireless_guest_init_bridge_fail_closed(int rt_guest_was_up,
 					   int wl_guest_was_up,
 					   int rt_guest_start_attempted,
 					   int wl_guest_start_attempted,
-					   int startup_failed);
+					   int startup_failed,
+					   int guest_isolation_failed);
 int start_wifi_ap_wl(int radio_on);
 int start_wifi_ap_rt(int radio_on);
 int start_wifi_wds_wl(int radio_on);

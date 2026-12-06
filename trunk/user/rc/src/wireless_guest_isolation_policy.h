@@ -199,6 +199,20 @@ wireless_guest_startup_rollback_candidate(int was_up_before, int startup_attempt
 }
 
 /*
+ * A failed guest-isolation setup makes even a pre-existing guest AP unsafe.
+ * Other bridge-start failures retain the narrower startup-only rollback rule.
+ */
+static inline int
+wireless_guest_bridge_startup_rollback_candidate(int was_up_before,
+						 int startup_attempted,
+						 int isolation_failed)
+{
+	return isolation_failed != 0 ||
+		wireless_guest_startup_rollback_candidate(was_up_before,
+							  startup_attempted);
+}
+
+/*
  * Callback-driven rollback lets host tests verify that every safety action is
  * attempted even when an earlier cleanup operation fails.
  */

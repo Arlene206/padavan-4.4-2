@@ -804,7 +804,8 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 	if (rc_bridge_init_guest_ap_rollback_required(&bridge_status)) {
 		operation_status = wireless_guest_init_bridge_fail_closed(
 			rt_guest_was_up, wl_guest_was_up,
-			rt_guest_start_attempted, wl_guest_start_attempted, 1);
+			rt_guest_start_attempted, wl_guest_start_attempted, 1,
+			guest_isolation_status != 0);
 		rc_bridge_init_record(&bridge_status,
 			"guest AP rollback after LAN bridge startup failure",
 			operation_status);

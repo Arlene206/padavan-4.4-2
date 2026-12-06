@@ -364,6 +364,12 @@ assert "wl_guest_start_attempted = wl_radio_on != 0;" in init_bridge
 assert "rt_ap_start_status = start_wifi_ap_rt(rt_radio_on);" in init_bridge
 assert "wl_ap_start_status = start_wifi_ap_wl(wl_radio_on);" in init_bridge
 assert "wireless_guest_init_bridge_fail_closed(" in init_bridge
+assert "guest_isolation_status != 0" in init_bridge
+assert "int guest_isolation_failed);" in rc_header
+bridge_rollback = function_body(
+    wifi, "int\nwireless_guest_init_bridge_fail_closed("
+)
+assert bridge_rollback.count("wireless_guest_bridge_startup_rollback_candidate(") == 2
 rt_snapshot_pos = init_bridge.index(
     "rt_guest_state_status = wireless_guest_rt_guest_is_up(&rt_guest_was_up);")
 wl_snapshot_pos = init_bridge.index(
@@ -374,6 +380,7 @@ isolation_pos = init_bridge.index("guest_isolation_status = restart_guest_lan_is
 rollback_pos = init_bridge.index("wireless_guest_init_bridge_fail_closed(")
 assert rt_snapshot_pos < rt_start_pos < isolation_pos < rollback_pos
 assert wl_snapshot_pos < wl_start_pos < isolation_pos < rollback_pos
+assert init_bridge_compact.index("guest_isolation_status != 0") > isolation_pos
 
 notification_body = function_body(rc_source, "handle_notifications(void)")
 for call in (
@@ -395,6 +402,7 @@ for test_name in (
     "test_fail_closed_rollback_attempts_every_step",
     "test_fail_closed_rollback_success_and_invalid_ops",
     "test_startup_rollback_tracks_only_interfaces_started_here",
+    "test_bridge_startup_rollback_includes_preexisting_aps_on_isolation_failure",
     "test_unknown_guest_link_state_still_requests_down",
     "test_guest_activation_unknown_link_state_requires_rollback",
     "test_guest_activation_isolation_failure_requires_rollback",
