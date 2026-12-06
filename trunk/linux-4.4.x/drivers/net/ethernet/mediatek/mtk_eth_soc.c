@@ -2475,7 +2475,7 @@ static int mtk_do_ioctl(struct net_device *dev, struct ifreq *ifr, int cmd)
 static void mtk_pending_work(struct work_struct *work)
 {
 	struct mtk_eth *eth = container_of(work, struct mtk_eth, pending_work);
-	int err, i;
+	int err, i, first_error = 0;
 	unsigned long restart = 0;
 
 	rtnl_lock();
@@ -2522,9 +2522,12 @@ static void mtk_pending_work(struct work_struct *work)
 		    of_phy_is_fixed_link(eth->mac[i]->of_node))
 			continue;
 		err = phy_init_hw(eth->netdev[i]->phydev);
-		if (err)
-			dev_err(eth->dev, "%s: PHY init failed.\n",
-				eth->netdev[i]->name);
+		if (err) {
+			dev_err(eth->dev, "%s: PHY init failed: %d\n",
+				eth->netdev[i]->name, err);
+			__clear_bit(i, &restart);
+			first_error = mtk_eth_restart_record_error(first_error, err);
+		}
 	}
 
 	/* restart DMA and enable IRQs */
@@ -2532,12 +2535,17 @@ static void mtk_pending_work(struct work_struct *work)
 		if (!test_bit(i, &restart))
 			continue;
 		err = dev_open(eth->netdev[i]);
-		if (err)
+		if (err) {
 			netif_alert(eth, ifup, eth->netdev[i],
-			      "Driver up/down cycle failed; interface remains down.\\n");
+			      "Driver up/down cycle failed; interface remains down: %d\n",
+			      err);
+			first_error = mtk_eth_restart_record_error(first_error, err);
+		}
 	}
 
 out_unlock:
+	if (first_error)
+		err = first_error;
 	dev_dbg(eth->dev, "[%s][%d] reset complete (status=%d)\n",
 		__func__, __LINE__, err);
 	clear_bit_unlock(MTK_RESETTING, &eth->state);

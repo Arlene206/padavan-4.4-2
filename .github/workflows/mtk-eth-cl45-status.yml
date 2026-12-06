@@ -263,6 +263,8 @@ jobs:
           assert close_index < pending_body.index("__set_bit(i, &restart);")
           assert "mtk_stop(eth->netdev[i]);" not in pending_body
           assert "return netdev_present && interface_running;" in restart_policy
+          assert "return first_error ? first_error : status;" in restart_policy
+          assert "test_restart_first_error_keeps_the_first_failure" in restart_test
           open_body = function_body(source, "mtk_open(struct net_device *dev)")
           stop_body = function_body(source, "mtk_stop(struct net_device *dev)")
           mac_struct = source_header[source_header.index("struct mtk_mac {"):source_header.index("};", source_header.index("struct mtk_mac {"))]
@@ -282,8 +284,12 @@ jobs:
           failed_init_gate = pending_body.index("if (err)", init_call)
           failed_init_exit = pending_body.index("goto out_unlock;", failed_init_gate)
           phy_init = pending_body.index("phy_init_hw(")
+          phy_init_failure = pending_body.index("if (err)", phy_init)
+          skip_failed_phy = pending_body.index("__clear_bit(i, &restart);", phy_init_failure)
           reopen = pending_body.index("err = dev_open(eth->netdev[i]);")
-          assert failed_init_gate < failed_init_exit < phy_init < reopen
+          assert failed_init_gate < failed_init_exit < phy_init < phy_init_failure < skip_failed_phy < reopen
+          assert pending_body.count("first_error = mtk_eth_restart_record_error(first_error, err);") == 2
+          assert "if (first_error)" in pending_body and "err = first_error;" in pending_body
           assert "mtk_open(" not in pending_body
           assert "dev_close(eth->netdev[i]);" not in pending_body[reopen:]
           assert "interface remains down" in pending_body

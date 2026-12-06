@@ -1,4 +1,5 @@
 #include <assert.h>
+#include <errno.h>
 
 #include "../mtk_eth_restart_policy.h"
 
@@ -18,10 +19,19 @@ test_only_present_running_interfaces_are_restarted(void)
 	assert(mtk_eth_dma_refcnt_release_eligible(1));
 }
 
+static void
+test_restart_first_error_keeps_the_first_failure(void)
+{
+	assert(mtk_eth_restart_record_error(0, -EIO) == -EIO);
+	assert(mtk_eth_restart_record_error(-EIO, -ETIMEDOUT) == -EIO);
+	assert(mtk_eth_restart_record_error(-EIO, 0) == -EIO);
+	assert(mtk_eth_restart_record_error(0, 0) == 0);
+}
 int
 main(void)
 {
 	test_missing_or_administratively_down_interfaces_are_not_restarted();
 	test_only_present_running_interfaces_are_restarted();
+	test_restart_first_error_keeps_the_first_failure();
 	return 0;
 }
