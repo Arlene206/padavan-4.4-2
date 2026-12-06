@@ -4083,11 +4083,18 @@ jobs:
           assert "WIFEXITED(status)" in source and "WEXITSTATUS(status) != 0" in source
           # The descriptor-based parent guard replaces the old path-based
           # lstat/chmod helper and must run before transaction recovery.
+          account_outer_lock = run_body.index("file_lock(PASSWD_ACCOUNT_TRANSACTION_LOCK_TAG)")
+          samba_lock = run_body.index("samba_config_transaction_lock_acquire(")
+          account_lock_release = run_body.rindex("file_unlock(account_lock_fd)")
+          samba_lock_release = run_body.rindex("samba_config_transaction_lock_release(")
           parent_guard = run_body.index("samba_config_transaction_prepare_parent_directory(")
           account_recovery = run_body.index("samba_config_transaction_recover_with_accounts(")
           account_transaction = run_body.index("samba_config_transaction_begin_with_accounts(")
-          passwd_publish = run_body.index("recreate_passwd_unix_snapshot(")
+          passwd_publish = run_body.index("recreate_passwd_unix_snapshot_locked(")
+          assert account_outer_lock < samba_lock < parent_guard < account_recovery < account_transaction < passwd_publish
           assert parent_guard < account_recovery < account_transaction < passwd_publish
+          assert samba_lock_release < account_lock_release
+          assert "recreate_passwd_unix_snapshot(" not in run_body
           assert "samba_config_transaction_commit_with_accounts(" in run_body
           assert "samba_config_transaction_abort_with_accounts(" in run_body
           assert "write_smb_conf_unlocked(router_username, account_list_snapshot, sh_num) != 0" in run_body

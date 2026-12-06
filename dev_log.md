@@ -2,6 +2,7 @@
 
 - Samba run #47702346514 on `b5b818031b44ee54444bf9c228293aa80683fe69` passed its inline Samba publication/lifecycle checks, passdb/ACL/account parity checks, and paired-transaction directory durability check. It then failed in the separate `scripts/check_samba_transaction_durability.py` at line 245 because that checker still searched for the old public `recreate_passwd_unix_snapshot()` wrapper, while `run_samba` correctly calls `recreate_passwd_unix_snapshot_locked()` under the shared account lock.
 - Updated that one source marker. The Samba workflow already watches this checker, so the exact-head Samba rerun is automatically triggered. No production source or test implementation changed.
+- HTTPD run #47702508707 on 4cff919a0368b98713095ab3bf72dfcbd0ff35fb independently failed at the trust-boundary checker because it still expected the public snapshot call. This follow-up aligns that assertion with the locked helper and verifies account-lock-before-Samba-lock ordering and reverse-order release; the workflow watches .github/workflows/**, so a new exact-head HTTPD run is triggered. No product source changed.
 - On `4cff919a0368b98713095ab3bf72dfcbd0ff35fb`, AI handoff docs, workflow-size guard, MiniUPnP descriptor/UDP/NFQUEUE gates and 802.1x safety passed; Process lifecycle remained in progress and HTTPD failed on its separate security gate. XY-C1 on the account-lock product SHA `783371c62270bb90ea4db7706af0a596b83ec44b` remained in progress (Build running; TRX/artifact pending). L3 not closed yet; physical router L4 NOT VERIFIED.
 
 ---
