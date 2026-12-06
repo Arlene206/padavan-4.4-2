@@ -640,18 +640,19 @@ require("saved_errno = storage_ejected_first_errno(saved_errno, errno);" in ejec
         "saved_errno = errno ? errno : EIO;" not in ejected_stop_failure,
         "physical-eject stop failure must not overwrite an earlier swapoff failure")
 ejected_hook_call = ejected.index('hook_status = eval("/usr/bin/opt-umount.sh"')
+ejected_hook_reset = ejected.rindex("errno = 0;", 0, ejected_hook_call)
 ejected_hook_failure = ejected.index("if (hook_status != 0)", ejected_hook_call)
 ejected_hook_errno = ejected.index(
     "saved_errno = storage_ejected_first_errno(saved_errno, errno);",
     ejected_hook_failure,
 )
-ejected_umount_reset = ejected.index("errno = 0;", ejected.index("result = 0;", ejected_hook_failure))
+ejected_umount_reset = ejected.index("errno = 0;", ejected_hook_errno)
 ejected_umount_call = ejected.index("if (umount(entry->mountpoint) != 0)", ejected_umount_reset)
 ejected_umount_errno = ejected.index(
     "saved_errno = storage_ejected_first_errno(saved_errno, errno);",
     ejected_umount_call,
 )
-require(ejected_hook_call < ejected_hook_failure < ejected_hook_errno <
+require(ejected_hook_reset < ejected_hook_call < ejected_hook_failure < ejected_hook_errno <
         ejected_umount_reset < ejected_umount_call < ejected_umount_errno and
         "saved_errno = errno;" not in ejected[ejected_hook_call:ejected.index(
             "free_storage_ejected_mounts(head);", ejected_hook_call)],
