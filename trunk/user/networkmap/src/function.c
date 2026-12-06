@@ -77,7 +77,9 @@ asus_dd_query(struct in_addr *dst_ip, NET_CLIENT *pnet_client)
 	dd_result = 0;
 
 	for (retry = 0; retry < 2; retry++) {
-		if (sendto(sock_dd, (char *)&dd_hdr, sizeof(dd_hdr), 0, (struct sockaddr*)&dst_saddr, sizeof(dst_saddr)) == -1) {
+		if (networkmap_socket_sendto_exact(
+			sock_dd, (char *)&dd_hdr, sizeof(dd_hdr),
+			(struct sockaddr *)&dst_saddr, sizeof(dst_saddr)) < 0) {
 			NMP_DEBUG_M("DD: send error!\n");
 			break;
 		}
@@ -274,7 +276,9 @@ nbns_query(struct in_addr *src_ip, struct in_addr *dst_ip, NET_CLIENT *pnet_clie
 
 	for (retry = 0; retry < 3; retry++)
 	{
-		if (sendto(sock_nbns, sendbuf, sizeof(sendbuf), 0, (struct sockaddr*)&dst_saddr, sizeof(dst_saddr)) == -1) {
+		if (networkmap_socket_sendto_exact(
+			sock_nbns, sendbuf, sizeof(sendbuf),
+			(struct sockaddr *)&dst_saddr, sizeof(dst_saddr)) < 0) {
 			NMP_DEBUG_M("NBNS: send error!\n");
 			break;
 		}

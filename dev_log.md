@@ -1,3 +1,18 @@
+## 2026-12-06 — Retry interrupted networkmap ASUS and NBNS UDP requests
+
+- The ASUS IBOX-info and NBNS discovery paths each used a one-shot `sendto()`; a transient `EINTR` aborted the probe even though the sockets already had bounded send/receive timeouts.
+- Added a shared exact-datagram wrapper with a bounded eight-retry EINTR budget. Only a complete datagram succeeds; an unexpected short positive result becomes `EIO`, and other errors are preserved. Both request paths now use the wrapper before waiting for a reply.
+- Added an AF_UNIX datagram regression for interrupted-then-success, single full delivery, exact retry exhaustion/no delivery, short-send rejection, non-EINTR errors and invalid arguments. Extended the networkmap source checker; its existing workflow tracks all changed source/test/checker paths.
+- Parent `3434742e9e779cb342ba2bb9c3be9b11b6f7c21b` exact-head Actions: networkmap #47658929721 PASS, AI handoff #47658929795 PASS, HTTPD #47658929836 PASS, 802.1x #47658929838 PASS, MiniUPnP select #47658929793 PASS, UDP #47658929762 PASS, NFQUEUE #47658929767 PASS. The earlier XY-C1 run #47658753297 remains IN_PROGRESS at Build; TRX verification and artifact upload are not yet verified.
+- Exact-head networkmap validation for THIS COMMIT is pending at publication. No firmware L3 or physical-router L4 claim.
+
+## 2026-12-06 — Retry interrupted networkmap UDP discovery requests
+
+- The ASUS IBOX-info and NBNS discovery paths each used a one-shot `sendto()`; an interrupted datagram send aborted the probe even though the socket was already configured with bounded send/receive timeouts. The failure was local, not evidence that the peer was absent.
+- Added a common exact-datagram sender with a bounded eight-retry EINTR budget. Only a full-length send succeeds; a short positive result is rejected as `EIO`, and other send errors remain intact. Both ASUS and NBNS request paths use it before waiting for replies.
+- Added an AF_UNIX datagram regression for interrupted-then-success, exactly-once delivery, retry exhaustion with no datagram, short-send rejection, non-EINTR error preservation and invalid arguments. Extended the existing networkmap checker; its workflow already covers the policy, tests, production function file and checker.
+- Parent `3434742e9e779cb342ba2bb9c3be9b11b6f7c21b` exact-head networkmap #47658929721 PASS, AI handoff #47658929795 PASS, HTTPD #47658929836 PASS, 802.1x #47658929838 PASS, MiniUPnP select #47658929793 PASS, UDP #47658929762 PASS, and NFQUEUE #47658929767 PASS. Exact-head validation for THIS COMMIT pending at publication.
+
 ## 2026-12-06 — Align networkmap ARP checker with the retry wrapper
 
 - Exact-head networkmap workflow #47658753198 ran every GNU89 ASan/UBSan regression successfully, including the new interrupted-ARP-send test, but failed its final production source contract.

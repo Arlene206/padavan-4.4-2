@@ -8,6 +8,7 @@
 #include <sys/socket.h>
 #include <sys/time.h>
 #include <string.h>
+#include <unistd.h>
 
 #include "networkmap_socket_timeout_policy.h"
 
@@ -52,6 +53,43 @@ reset_send_fake(void)
 	fake_send_script_length = 0;
 	memset(fake_send_output, 0, sizeof(fake_send_output));
 	fake_send_output_length = 0;
+}
+
+static unsigned int fake_sendto_interruptions;
+static unsigned int fake_sendto_calls;
+static int fake_sendto_short;
+static int fake_sendto_error;
+static int fake_sendto_fd;
+
+static ssize_t
+fake_sendto(int socket_fd, const void *buffer, size_t length, int flags,
+	   const struct sockaddr *address, socklen_t address_length)
+{
+	assert(socket_fd == fake_sendto_fd);
+	assert(flags == 0);
+	++fake_sendto_calls;
+	if (fake_sendto_interruptions != 0U) {
+		--fake_sendto_interruptions;
+		errno = EINTR;
+		return -1;
+	}
+	if (fake_sendto_error != 0) {
+		errno = fake_sendto_error;
+		return -1;
+	}
+	if (fake_sendto_short)
+		return length > 0U ? (ssize_t)(length - 1U) : 0;
+	return sendto(socket_fd, buffer, length, flags, address, address_length);
+}
+
+static void
+reset_sendto_fake(int socket_fd)
+{
+	fake_sendto_interruptions = 0U;
+	fake_sendto_calls = 0U;
+	fake_sendto_short = 0;
+	fake_sendto_error = 0;
+	fake_sendto_fd = socket_fd;
 }
 
 static int fake_calls;
@@ -351,6 +389,82 @@ test_invalid_connect_inputs_fail_before_syscalls(void)
 	       getsockopt_calls == 0 && connect_set_calls == 0);
 }
 
+static void
+test_udp_discovery_sendto_retries_eintr_and_requires_one_complete_datagram(void)
+{
+	int sockets[2];
+	unsigned char request[24];
+	unsigned char received[sizeof(request)];
+
+	assert(socketpair(AF_UNIX, SOCK_DGRAM, 0, sockets) == 0);
+	memset(request, 0x6b, sizeof(request));
+	reset_sendto_fake(sockets[0]);
+
+	/* An interrupted UDP request retries and is delivered once in full. */
+	fake_sendto_interruptions = 2U;
+	assert(networkmap_socket_sendto_exact_with(
+		fake_sendto, sockets[0], request, sizeof(request), NULL, 0U) == 0);
+	assert(fake_sendto_calls == 3U);
+	assert(recv(sockets[1], received, sizeof(received), 0) ==
+	       (ssize_t)sizeof(request));
+	assert(memcmp(received, request, sizeof(request)) == 0);
+
+	/* Eight retries plus the initial attempt terminate without sending. */
+	reset_sendto_fake(sockets[0]);
+	fake_sendto_interruptions =
+		NETWORKMAP_SOCKET_SENDTO_MAX_EINTR_RETRIES + 1U;
+	errno = 0;
+	assert(networkmap_socket_sendto_exact_with(
+		fake_sendto, sockets[0], request, sizeof(request), NULL, 0U) == -1);
+	assert(errno == EINTR);
+	assert(fake_sendto_calls ==
+	       NETWORKMAP_SOCKET_SENDTO_MAX_EINTR_RETRIES + 1U);
+	errno = 0;
+	assert(recv(sockets[1], received, sizeof(received), MSG_DONTWAIT) == -1);
+	assert(errno == EAGAIN || errno == EWOULDBLOCK);
+
+	/* Datagram sends are atomic; never accept a short positive result. */
+	reset_sendto_fake(sockets[0]);
+	fake_sendto_short = 1;
+	errno = 0;
+	assert(networkmap_socket_sendto_exact_with(
+		fake_sendto, sockets[0], request, sizeof(request), NULL, 0U) == -1);
+	assert(errno == EIO && fake_sendto_calls == 1U);
+	errno = 0;
+	assert(recv(sockets[1], received, sizeof(received), MSG_DONTWAIT) == -1);
+	assert(errno == EAGAIN || errno == EWOULDBLOCK);
+
+	reset_sendto_fake(sockets[0]);
+	fake_sendto_error = EACCES;
+	errno = 0;
+	assert(networkmap_socket_sendto_exact_with(
+		fake_sendto, sockets[0], request, sizeof(request), NULL, 0U) == -1);
+	assert(errno == EACCES && fake_sendto_calls == 1U);
+
+	/* Reject malformed arguments before entering the system-call callback. */
+	errno = 0;
+	assert(networkmap_socket_sendto_exact_with(
+		fake_sendto, -1, request, sizeof(request), NULL, 0U) == -1);
+	assert(errno == EINVAL);
+	errno = 0;
+	assert(networkmap_socket_sendto_exact_with(
+		NULL, sockets[0], request, sizeof(request), NULL, 0U) == -1);
+	assert(errno == EINVAL);
+	errno = 0;
+	assert(networkmap_socket_sendto_exact_with(
+		fake_sendto, sockets[0], NULL, sizeof(request), NULL, 0U) == -1);
+	assert(errno == EINVAL);
+	errno = 0;
+	assert(networkmap_socket_sendto_exact_with(
+		fake_sendto, sockets[0], request, sizeof(request), NULL,
+		(socklen_t)sizeof(struct sockaddr)) == -1);
+	assert(errno == EINVAL);
+	assert(fake_sendto_calls == 1U);
+
+	assert(close(sockets[0]) == 0);
+	assert(close(sockets[1]) == 0);
+}
+
 int
 main(void)
 {
@@ -370,6 +484,7 @@ main(void)
 	test_immediate_connect_error_is_preserved();
 	test_fcntl_restore_failure_fails_closed();
 	test_invalid_connect_inputs_fail_before_syscalls();
+	test_udp_discovery_sendto_retries_eintr_and_requires_one_complete_datagram();
 
 	reset_fake();
 	assert(networkmap_socket_set_timeouts_with(fake_setsockopt, 7, &timeout) == 0);
@@ -448,6 +563,6 @@ main(void)
 		fake_send, 9, NULL, sizeof(request) - 1U, 0) == -1);
 	assert(errno == EINVAL);
 
-	puts("networkmap discovery socket timeouts, bounded TCP connect and complete HTTP writes: PASS");
+	puts("networkmap discovery socket timeouts, bounded TCP connect, complete HTTP writes and exact UDP requests: PASS");
 	return 0;
 }

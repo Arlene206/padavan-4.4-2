@@ -94,6 +94,62 @@ networkmap_socket_send_all_with(
 	return 0;
 }
 
+/*
+ * UDP discovery requests are atomic datagrams. Retry only interrupted sends;
+ * a short positive result is not a complete request and must not be followed
+ * by a receive that waits for a response to a truncated command.
+ */
+#define NETWORKMAP_SOCKET_SENDTO_MAX_EINTR_RETRIES 8U
+
+typedef ssize_t (*networkmap_socket_sendto_function)(
+	int socket_fd, const void *buffer, size_t length, int flags,
+	const struct sockaddr *address, socklen_t address_length);
+
+static inline int
+networkmap_socket_sendto_exact_with(
+	networkmap_socket_sendto_function sender, int socket_fd,
+	const void *buffer, size_t length,
+	const struct sockaddr *address, socklen_t address_length)
+{
+	unsigned int interruptions = 0;
+
+	if (!sender || socket_fd < 0 || !buffer || length == 0U ||
+	    ((address == NULL) != (address_length == 0U))) {
+		errno = EINVAL;
+		return -1;
+	}
+
+	for (;;) {
+		ssize_t sent = sender(socket_fd, buffer, length, 0,
+				     address, address_length);
+
+		if (sent >= 0) {
+			if ((size_t)sent == length)
+				return 0;
+			errno = EIO;
+			return -1;
+		}
+		if (errno == EINTR &&
+		    interruptions < NETWORKMAP_SOCKET_SENDTO_MAX_EINTR_RETRIES) {
+			++interruptions;
+			continue;
+		}
+		if (errno <= 0)
+			errno = EIO;
+		return -1;
+	}
+}
+
+static inline int
+networkmap_socket_sendto_exact(int socket_fd, const void *buffer,
+			       size_t length,
+			       const struct sockaddr *address,
+			       socklen_t address_length)
+{
+	return networkmap_socket_sendto_exact_with(
+		sendto, socket_fd, buffer, length, address, address_length);
+}
+
 #define NETWORKMAP_CONNECT_MAX_TIMEOUT_SECONDS 5U
 
 typedef int (*networkmap_socket_fcntl_function)(int, int, ...);

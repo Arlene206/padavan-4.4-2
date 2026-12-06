@@ -907,9 +907,9 @@ asus_timeout = function_body(shared, "asus_dd_query(")
 http_timeout = function_body(shared, "http_query(")
 nbns_timeout = function_body(shared, "nbns_query(")
 for body, fd, first_io in (
-    (asus_timeout, "sock_dd", "sendto("),
+    (asus_timeout, "sock_dd", "networkmap_socket_sendto_exact("),
     (http_timeout, "sock_http", "networkmap_socket_connect_with_timeout("),
-    (nbns_timeout, "sock_nbns", "sendto("),
+    (nbns_timeout, "sock_nbns", "networkmap_socket_sendto_exact("),
 ):
     failure = body.index("if (networkmap_socket_set_timeouts_with(setsockopt, " + fd)
     close = body.index("close(" + fd + ");", failure)
@@ -972,6 +972,26 @@ http_send = http_body.index("networkmap_socket_send_all_with(send, sock_http")
 http_receive = http_body.index("recv(sock_http", http_send)
 assert http_send < http_receive
 assert "send(sock_http, buffer" not in http_body
+
+# UDP discovery requests must be emitted as complete datagrams after bounded EINTR retries.
+udp_sendto = function_body(
+    socket_timeout_policy, "networkmap_socket_sendto_exact_with(")
+assert "NETWORKMAP_SOCKET_SENDTO_MAX_EINTR_RETRIES" in udp_sendto
+assert "errno == EINTR" in udp_sendto
+assert "errno = EIO" in udp_sendto
+for body, fd in ((asus_timeout, "sock_dd"), (nbns_timeout, "sock_nbns")):
+    assert "networkmap_socket_sendto_exact(" in body
+    compact_body = re.sub(r"\s+", "", body)
+    assert body.index("networkmap_socket_sendto_exact(") < body.index("recvfrom(")
+    assert "sendto(" + fd + "," not in compact_body
+for expected in (
+    "test_udp_discovery_sendto_retries_eintr_and_requires_one_complete_datagram",
+    "test_udp_discovery_sendto_retries_eintr_and_requires_one_complete_datagram();",
+    'fake_sendto_interruptions = 2U',
+    "NETWORKMAP_SOCKET_SENDTO_MAX_EINTR_RETRIES",
+    "networkmap discovery socket timeouts, bounded TCP connect, complete HTTP writes and exact UDP requests: PASS",
+):
+    assert expected in socket_timeout_test, expected
 for expected in (
     "networkmap_socket_send_all_with(",
     'fake_send_script[0] = 3',
