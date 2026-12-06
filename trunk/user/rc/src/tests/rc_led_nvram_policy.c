@@ -1,4 +1,5 @@
 #include <assert.h>
+#include <stddef.h>
 #include <errno.h>
 
 #include "../rc_led_nvram_policy.h"
