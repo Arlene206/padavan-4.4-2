@@ -269,6 +269,13 @@ int main(void)
 	assert(dhcp6c_duid_file_write_status(0, 0, -1, 0) == EIO);
 	assert(dhcp6c_duid_file_write_status(0, 0, 0, EIO) == 0);
 
+	/* Failure cleanup must preserve the operation's original errno. */
+	assert(dhcp6c_duid_failure_errno(ENOSPC, -1, EIO, -1, EACCES) == ENOSPC);
+	assert(dhcp6c_duid_failure_errno(0, -1, EIO, -1, EACCES) == EIO);
+	assert(dhcp6c_duid_failure_errno(0, 0, 0, -1, EACCES) == EACCES);
+	assert(dhcp6c_duid_failure_errno(0, 0, 0, -1, 0) == EIO);
+	assert(dhcp6c_duid_failure_errno(0, 0, 0, 0, 0) == EIO);
+
 	assert(unlink(path) == 0);
 	assert(unlink(target) == 0);
 	assert(rmdir(dir) == 0);

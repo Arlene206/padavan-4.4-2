@@ -75,6 +75,25 @@ dhcp6c_duid_file_write_status(int write_status, int write_errno,
 	return 0;
 }
 
+/*
+ * Cleanup after a failed DUID read/write must not replace the original error.
+ * When the operation itself supplied no errno, report the first cleanup error
+ * and otherwise normalize the failure to EIO.
+ */
+static inline int
+dhcp6c_duid_failure_errno(int primary_errno,
+			  int close_status, int close_errno,
+			  int unlink_status, int unlink_errno)
+{
+	if (primary_errno > 0)
+		return primary_errno;
+	if (close_status != 0)
+		return close_errno > 0 ? close_errno : EIO;
+	if (unlink_status != 0)
+		return unlink_errno > 0 ? unlink_errno : EIO;
+	return EIO;
+}
+
 #define DHCP6C_DUID_WRITEV_MAX_IOV 2
 #define DHCP6C_DUID_WRITEV_MAX_EINTR_RETRIES 8U
 

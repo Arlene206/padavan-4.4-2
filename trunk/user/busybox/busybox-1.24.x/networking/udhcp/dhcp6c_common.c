@@ -732,32 +732,55 @@ int get_duid(const char *idfile, struct dhcp6_vbuf *duid, int duid_type)
 {
 	int fd;
 	int duid_file_created = 0;
+	int saved_errno = 0, close_status = 0, close_errno = 0;
+	int unlink_status = 0, unlink_errno = 0;
 	uint16_t len = 0, hwtype = 0;
 	struct stat st;
 
 	fd = dhcp6c_duid_open_existing(idfile);
 	if (fd < 0 && errno != ENOENT) {
+		saved_errno = errno > 0 ? errno : EIO;
 		bb_error_msg("refusing unsafe DUID file: %s", idfile);
+		errno = saved_errno;
 		return -1;
 	}
 
 	if (fd >= 0) {
 		/* Decode only a bounded regular file opened without following links. */
+		errno = 0;
 		if (safe_read(fd, &len, sizeof(len)) != sizeof(len)) {
+			saved_errno = errno > 0 ? errno : EIO;
 			bb_error_msg("DUID file corrupted");
+			errno = saved_errno;
 			goto fail;
 		}
-		if (len == 0 || len > 128 ||
-		    fstat(fd, &st) != 0 ||
-		    st.st_size != (off_t)(sizeof(len) + len)) {
+		if (len == 0 || len > 128) {
+			saved_errno = EINVAL;
 			bb_error_msg("DUID file has an invalid length");
+			errno = saved_errno;
+			goto fail;
+		}
+		errno = 0;
+		if (fstat(fd, &st) != 0) {
+			saved_errno = errno > 0 ? errno : EIO;
+			bb_error_msg("cannot stat DUID file");
+			errno = saved_errno;
+			goto fail;
+		}
+		if (st.st_size != (off_t)(sizeof(len) + len)) {
+			saved_errno = EINVAL;
+			bb_error_msg("DUID file has an invalid length");
+			errno = saved_errno;
 			goto fail;
 		}
 		duid->dv_len = len;
 		duid->dv_buf = xmalloc(len);
 
+		errno = 0;
 		if (safe_read(fd, duid->dv_buf, len) != len) {
+			saved_errno = errno > 0 ? errno : EIO;
 			bb_error_msg("DUID file corrupted");
+			errno = saved_errno;
 			goto fail;
 		}
 
@@ -772,8 +795,9 @@ int get_duid(const char *idfile, struct dhcp6_vbuf *duid, int duid_type)
 		hwlen = gethwid(tmpbuf, &hwtype);
 		hwid_status = dhcp6c_duid_hwid_status(hwlen, errno);
 		if (hwid_status != 0) {
-			errno = hwid_status;
+			saved_errno = hwid_status;
 			bb_error_msg("can't get a usable hardware address");
+			errno = saved_errno;
 			goto fail;
 		}
 		duid->dv_buf = xmalloc(hwlen + sizeof(union dhcp6opt_duid_type));
@@ -817,8 +841,11 @@ int get_duid(const char *idfile, struct dhcp6_vbuf *duid, int duid_type)
 		iov[0].iov_len  = sizeof(len);
 		iov[1].iov_base = duid->dv_buf;
 		iov[1].iov_len  = duid->dv_len;
+		errno = 0;
 		if (dhcp6c_duid_writev_all(fd, iov, 2, writev) != 0) {
+			saved_errno = errno > 0 ? errno : EIO;
 			bb_error_msg("interrupted or failed DUID file write");
+			errno = saved_errno;
 			goto fail;
 		}
 	}
@@ -826,7 +853,9 @@ int get_duid(const char *idfile, struct dhcp6_vbuf *duid, int duid_type)
 	if (fd >= 0) {
 		if (close(fd) != 0 && duid_file_created) {
 			fd = -1;
+			saved_errno = errno > 0 ? errno : EIO;
 			bb_error_msg("failed to close DUID file");
+			errno = saved_errno;
 			goto fail;
 		}
 		fd = -1;
@@ -834,11 +863,23 @@ int get_duid(const char *idfile, struct dhcp6_vbuf *duid, int duid_type)
 	return 0;
 
 fail:
-	if (fd >= 0)
-		close(fd);
-	if (duid_file_created)
-		unlink(idfile);
+	if (saved_errno <= 0)
+		saved_errno = errno > 0 ? errno : EIO;
+	if (fd >= 0) {
+		close_status = close(fd);
+		close_errno = close_status != 0 ? errno : 0;
+		fd = -1;
+	}
+	if (duid_file_created) {
+		unlink_status = unlink(idfile);
+		unlink_errno = unlink_status != 0 ? errno : 0;
+		if (unlink_status != 0 && unlink_errno != ENOENT)
+			bb_error_msg("cannot remove incomplete DUID file: %s", idfile);
+	}
 	dhcp6_vbuf_free(duid);
+	errno = dhcp6c_duid_failure_errno(saved_errno,
+					  close_status, close_errno,
+					  unlink_status, unlink_errno);
 	return -1;
 }
 
