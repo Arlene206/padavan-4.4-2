@@ -383,6 +383,8 @@ rollback_pos = init_bridge.index("wireless_guest_init_bridge_fail_closed(")
 assert rt_snapshot_pos < rt_start_pos < isolation_pos < rollback_pos
 assert wl_snapshot_pos < wl_start_pos < isolation_pos < rollback_pos
 assert init_bridge.index("guest_isolation_status != 0") > isolation_pos
+init_bridge_tokens = "".join(init_bridge.split())
+assert "wireless_guest_init_bridge_fail_closed(rt_guest_was_up,wl_guest_was_up,rt_guest_start_attempted,wl_guest_start_attempted,1,guest_isolation_status!=0);" in init_bridge_tokens
 
 notification_body = function_body(rc_source, "handle_notifications(void)")
 for call in (

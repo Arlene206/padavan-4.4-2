@@ -1,3 +1,11 @@
+## 2026-12-06 UTC — Assert bridge-startup isolation-failure argument propagation
+
+- Exact Wireless #47592361176 on `364c9bb870d266c51e9dd5f8224a2591392f5969` passed after correcting two stale source-contract assertions. The production path now rolls back pre-existing guest APs if bridge-startup isolation fails.
+- Add an explicit normalized-call assertion proving `init_bridge()` passes `guest_isolation_status != 0` to `wireless_guest_init_bridge_fail_closed()`; merely checking that the status expression exists later in the function was not sufficient to guard propagation.
+- Test/checker and handoff only; no product C source changes. Verify exact-head Wireless and Process regression results after this commit.
+
+---
+
 ## 2026-12-06 UTC — Repair guest-isolation rollback source contract after exact-head failure
 
 - Exact Wireless #47591497238 on `946b363a4a35f7e2b951d37f942706eaccac2fc5` failed because the standalone checker retained the obsolete two-flag guard. The first correction then failed exact run #47591620672: the added predicate assertion did not account for the production call being split across lines. GNU89/sanitizer policy binaries and earlier source checks passed before this source-contract failure.
