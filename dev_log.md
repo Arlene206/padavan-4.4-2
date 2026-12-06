@@ -1,3 +1,12 @@
+## 2026-12-06 — Trigger XY-C1 validation for the Samba passdb production header
+
+- The XY-C1 workflow uses a top-level GitHub `paths` allowlist before it can run `check_xy_c1_firmware_inputs.py`. The detector correctly classifies `trunk/user/rc/src/samba_passdb_policy.h` as a firmware production input, but the workflow path filter did not include it. Thus a header-only production change could bypass the target firmware build altogether; the dynamic detector cannot fail safe when its workflow never starts.
+- Added the passdb policy header to the XY-C1 workflow's path trigger and added `test_samba_passdb_policy_header_triggers_xy_c1_build` to assert exactly one trigger entry and production-input classification.
+- Parent history: Samba EINTR-cleanup fix b974 #47676609759 PASS, and descendant cf1 Samba #47676668561 PASS. Storage home-link sanitizer/source contract #47676668648 PASS; process inventory #47676668787 PASS; AI handoff #47676668546 PASS. Parent cf1 XY #47676668933 remained at Build, TRX/artifact pending; NVRAM audit #47676668622 was still in its raw userland/kernel audit step.
+- This commit modifies the XY-C1 workflow itself, which is already a fail-safe build trigger; its exact-head run should therefore execute the Build/TRX/artifact gate. Physical router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Preserve unexpected entries during storage home-link restoration
 
 - Reviewed the complete physical-eject/safe-remove caller path into `restore_home_dir()`. Its directory probe followed symlinks and distinguished only directory from non-directory; a regular file or special node at the root-managed `/home/admin` path was therefore treated like a stale link and unconditionally unlinked before recreating `/home/root`. That could silently destroy unrelated data during a storage cleanup operation.

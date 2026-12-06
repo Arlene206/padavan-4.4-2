@@ -735,6 +735,7 @@ on:
       - "trunk/user/vsftpd/src/tests/ftp_acl_path_policy.c"
       - "trunk/user/rc/src/samba_share_policy.h"
       - "trunk/user/rc/src/samba_config_mode_policy.h"
+      - "trunk/user/rc/src/samba_passdb_policy.h"
       - "trunk/user/rc/src/services_stor.c"
       - "trunk/user/rc/src/storage_nfs_export_policy.h"
       - "trunk/user/rc/src/tests/storage_nfs_export_policy.c"
