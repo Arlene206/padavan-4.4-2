@@ -1390,8 +1390,23 @@ jobs:
           assert lan_mode_read < lan_mode_error < lan_mode_noop < lan_restart.index("pvid_wan_before = phy_vlan_pvid_wan_get();")
           assert "return ap_mode_status;" in lan_restart[lan_mode_error:lan_mode_noop]
           assert "get_ap_mode()" not in lan_restart
-          assert "switch_status_vlan_pvid_changed(pvid_wan_before, pvid_wan_after)" in lan_restart
-          assert "unable to compare WAN switch PVID" in lan_restart
+          lan_restart_compact = " ".join(lan_restart.split())
+          pvid_before = lan_restart_compact.index("pvid_wan_before = phy_vlan_pvid_wan_get();")
+          pvid_before_error = lan_restart_compact.index("if (pvid_wan_before < 0)", pvid_before)
+          pvid_before_return = lan_restart_compact.index("return pvid_wan_before;", pvid_before_error)
+          vlan_notify = lan_restart_compact.index("notify_reset_detect_link();", pvid_before_return)
+          vlan_change = lan_restart_compact.index("operation_status = switch_config_vlan(0);", vlan_notify)
+          pvid_after = lan_restart_compact.index("pvid_wan_after = phy_vlan_pvid_wan_get();", vlan_change)
+          pvid_after_error = lan_restart_compact.index("if (pvid_wan_after < 0)", pvid_after)
+          pvid_error_record = lan_restart_compact.index("switch_status_vlan_pvid_read_error(", pvid_after_error)
+          pvid_reconcile = lan_restart_compact.index("switch_status_vlan_pvid_restart_required(", pvid_error_record)
+          wan_restart = lan_restart_compact.index("operation_status = full_restart_wan();", pvid_reconcile)
+          assert pvid_before < pvid_before_error < pvid_before_return < vlan_notify < vlan_change
+          assert pvid_after < pvid_after_error < pvid_error_record < pvid_reconcile < wan_restart
+          assert "WAN PVID sample failed after VLAN reconfiguration" in lan_restart
+          assert "forcing WAN restart" in lan_restart
+          assert "WAN restart after VLAN/PVID reconciliation failed" in lan_restart
+          assert "return pvid_wan_before;" in lan_restart[pvid_before_error:pvid_before_return]
           for path in (
               "trunk/user/rc/src/switch_status_policy.h",
               "trunk/user/rc/src/tests/switch_status_policy.c",
