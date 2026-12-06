@@ -45,6 +45,7 @@
 #include "rc.h"
 #include "rc_eeprom_mac_cli_policy.h"
 #include "rc_led_cli_policy.h"
+#include "rc_led_nvram_policy.h"
 #include "storage_ata_eject_cli_policy.h"
 #include "storage_bulk_eject_cli_policy.h"
 #include "rc_factory_reset_cli_policy.h"
@@ -3908,95 +3909,141 @@ setkernel_tz(void)
 	}
 	return status;
 }
-#if defined (BOARD_K2P)
-static void led_control(int gpio_led, int flag);
-
-void 
-LED_CONTROL(int gpio_led, int flag)
+static int
+rc_led_nvram_read_enabled(const char *key, int *enabled)
 {
-	switch (gpio_led)
-	{
-		case LED_PWR:
-			led_control(LED_WIFI, !flag);
-			led_control(LED_WAN, 0);
-			break;
-		case LED_WIFI:
-			led_control(LED_PWR, !flag);
-			led_control(LED_WAN, 0);
-			break;
-		case LED_WAN:
-			led_control(LED_PWR, 0);
-			led_control(LED_WIFI, !flag);
-			break;
-		default:
-			break;
+	char *value = NULL;
+	int api_result, saved_errno, status;
+
+	if (!key || !key[0] || !enabled) {
+		errno = EINVAL;
+		return EINVAL;
 	}
-	led_control(gpio_led, flag);
+
+	errno = 0;
+	api_result = nvram_get_checked(key, &value);
+	saved_errno = errno;
+	status = rc_led_nvram_enabled_status(
+		api_result, saved_errno, value != NULL,
+		value ? atoi(value) : 0, enabled);
+	if (status != 0) {
+		errno = status;
+		logmessage(LOGNAME,
+			   "cannot read NVRAM LED setting %s (status=%d)",
+			   key, status);
+	}
+	return status;
 }
 
-static void
-led_control(int gpio_led, int flag)
-#else
-void 
-LED_CONTROL(int gpio_led, int flag)
-#endif
+static int
+rc_led_control_one(int gpio_led, int flag)
 {
+	const char *led_option = NULL;
 	int front_led_x = 1;
+	int front_led_all, led_front_t;
+	int status;
 
 	if (!(search_gpio_led() & gpio_led))
-		return;
+		return 0;
 
-	switch (gpio_led)
-	{
+	switch (gpio_led) {
 	case LED_ROUTER:
 		break;
 	case LED_WAN:
-		front_led_x = nvram_get_int("front_led_wan");
+		led_option = "front_led_wan";
 		break;
 	case LED_LAN:
-		front_led_x = nvram_get_int("front_led_lan");
+		led_option = "front_led_lan";
 		break;
 	case LED_WIFI:
-		front_led_x = nvram_get_int("front_led_wif");
+		led_option = "front_led_wif";
 		break;
 	case LED_SW2G:
-		front_led_x = nvram_get_int("front_led_wif");
-		if (front_led_x) {
-			flag = (is_radio_on_rt()) ? LED_ON : LED_OFF;
-		}
-		break;
 	case LED_SW5G:
-		front_led_x = nvram_get_int("front_led_wif");
-		if (front_led_x) {
-			flag = (is_radio_on_wl()) ? LED_ON : LED_OFF;
-		}
+		led_option = "front_led_wif";
 		break;
 	case LED_USB:
 	case LED_USB2:
 #if defined (USE_USB_SUPPORT)
-		front_led_x = nvram_get_int("front_led_usb");
+		led_option = "front_led_usb";
 #else
 		front_led_x = 0;
 #endif
 		break;
 	case LED_PWR:
-		front_led_x = nvram_get_int("front_led_pwr");
+		led_option = "front_led_pwr";
 		break;
 	default:
-		return;
+		return 0;
 	}
+
+	if (led_option) {
+		status = rc_led_nvram_read_enabled(led_option, &front_led_x);
+		if (status != 0)
+			return status;
+	}
+
+	if (gpio_led == LED_SW2G && front_led_x)
+		flag = is_radio_on_rt() ? LED_ON : LED_OFF;
+	else if (gpio_led == LED_SW5G && front_led_x)
+		flag = is_radio_on_wl() ? LED_ON : LED_OFF;
 
 	if (front_led_x == 0)
 		flag = LED_OFF;
 
-	if (nvram_get_int("front_led_all") == 0 && gpio_led != LED_PWR)
+	status = rc_led_nvram_read_enabled("front_led_all", &front_led_all);
+	if (status != 0)
+		return status;
+	if (front_led_all == 0 && gpio_led != LED_PWR)
 		flag = LED_OFF;
 
-	if (flag != LED_OFF && !nvram_get_int("led_front_t"))
-		flag = LED_OFF;
+	if (flag != LED_OFF) {
+		status = rc_led_nvram_read_enabled("led_front_t", &led_front_t);
+		if (status != 0)
+			return status;
+		if (led_front_t == 0)
+			flag = LED_OFF;
+	}
 
 	gpio_led_set(gpio_led, flag);
+	return 0;
 }
+
+#if defined (BOARD_K2P)
+void
+LED_CONTROL(int gpio_led, int flag)
+{
+	switch (gpio_led) {
+	case LED_PWR:
+		if (rc_led_control_one(LED_WIFI, !flag) != 0)
+			return;
+		if (rc_led_control_one(LED_WAN, 0) != 0)
+			return;
+		break;
+	case LED_WIFI:
+		if (rc_led_control_one(LED_PWR, !flag) != 0)
+			return;
+		if (rc_led_control_one(LED_WAN, 0) != 0)
+			return;
+		break;
+	case LED_WAN:
+		if (rc_led_control_one(LED_PWR, 0) != 0)
+			return;
+		if (rc_led_control_one(LED_WIFI, !flag) != 0)
+			return;
+		break;
+	default:
+		break;
+	}
+	(void)rc_led_control_one(gpio_led, flag);
+}
+#else
+void
+LED_CONTROL(int gpio_led, int flag)
+{
+	(void)rc_led_control_one(gpio_led, flag);
+}
+#endif
 
 int
 init_crontab(void)
