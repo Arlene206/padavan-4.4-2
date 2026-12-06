@@ -70,6 +70,8 @@ int main(void)
     char source_path[512], destination_path[512], missing_source[512];
     char missing_destination[512], directory_destination[512];
     char symlink_target[512], symlink_path[512], fifo_path[512];
+    char boundary_line[512], oversized_line[513];
+    size_t i;
     const char *source_text =
         "# keep this comment\n"
         "<ifName>old-iface</ifName>\n"
@@ -158,6 +160,36 @@ int main(void)
     assert(status == EINVAL);
     assert_file_equals(symlink_target, "symlink-target-last-good\n");
     assert(lstat(symlink_path, &st) == 0 && S_ISLNK(st.st_mode));
+
+    /*
+     * fgets() returns exactly sizeof(line)-1 bytes without setting feof().
+     * That complete final line is valid even when it has no trailing LF.
+     */
+    memcpy(boundary_line, "<!--", 4);
+    memset(boundary_line + 4, 'x', 504);
+    memcpy(boundary_line + 508, "-->", 3);
+    boundary_line[511] = '\0';
+    write_file(source_path, boundary_line);
+    write_file(destination_path, "last-good-before-exact-boundary\n");
+    status = msd_lite_config_publish(source_path, destination_path, "eth3.2", 4022);
+    assert(status == 0);
+    assert_file_equals(destination_path, boundary_line);
+    assert_no_temporary_files(directory, "msd_lite.conf.tmp.");
+
+    /* One additional byte proves that genuinely overlong lines still fail. */
+    memcpy(oversized_line, "<!--", 4);
+    memset(oversized_line + 4, 'x', 505);
+    memcpy(oversized_line + 509, "-->", 3);
+    oversized_line[512] = '\0';
+    for (i = 0; i < sizeof(oversized_line) - 1; ++i)
+        assert(oversized_line[i] != '\n');
+    write_file(destination_path, "last-good-after-overlong-line\n");
+    write_file(source_path, oversized_line);
+    status = msd_lite_config_publish(source_path, destination_path, "eth3.2", 4022);
+    assert(status == EOVERFLOW);
+    assert_file_equals(destination_path, "last-good-after-overlong-line\n");
+    assert_no_temporary_files(directory, "msd_lite.conf.tmp.");
+    write_file(source_path, source_text);
 
     write_file(destination_path, "last-good-after-write-failure\n");
     assert(getrlimit(RLIMIT_FSIZE, &saved_limit) == 0);

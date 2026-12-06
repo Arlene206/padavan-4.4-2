@@ -1,3 +1,11 @@
+## 2026-12-06 — Accept MSD Lite final line exactly at fgets buffer capacity
+
+- `msd_lite_config_write()` used `!feof(source)` to distinguish an overlong line after `fgets()`. A 511-byte unterminated final line exactly fills its 512-byte buffer without setting EOF, so a valid complete final line was incorrectly rejected with `EOVERFLOW`.
+- Probe one byte when no newline is present: accept when the probe reaches clean EOF, reject when another byte exists, and propagate a source read error. Regression covers a 511-byte valid XML comment at EOF and a 512-byte oversized line while verifying last-good config preservation and stage cleanup.
+- No local execution (no checkout). Exact MSD Lite host regression and XY-C1 Build/TRX/artifact Actions are required; router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Reject hard-linked Samba transaction lock files
 
 - The Samba transaction lock opener verified only regular-file type and effective-UID ownership before calling `fchmod(fd, 0600)`. A pre-planted hard-link alias to another same-owner inode could therefore make lock acquisition change permissions through the other pathname; a sticky `/tmp` directory does not itself guarantee a single-link inode.

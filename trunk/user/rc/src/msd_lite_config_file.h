@@ -24,8 +24,21 @@ msd_lite_config_write(FILE *output, FILE *source, const char *wan_ifname, int po
         errno = 0;
         if (fgets(line, sizeof(line), source) == NULL)
             break;
-        if (strchr(line, '\n') == NULL && !feof(source))
-            return EOVERFLOW;
+        if (strchr(line, '\n') == NULL) {
+            int next_character;
+
+            /*
+             * fgets() does not set feof() when it fills the buffer exactly.
+             * Probe one byte to distinguish a complete unterminated final
+             * line from a line that exceeds the supported buffer length.
+             */
+            errno = 0;
+            next_character = fgetc(source);
+            if (next_character != EOF)
+                return EOVERFLOW;
+            if (ferror(source))
+                return errno ? errno : EIO;
+        }
         errno = 0;
         if (strstr(line, "<ifName>"))
             status = fprintf(output, "\t\t\t\t<ifName>%s</ifName>\n", wan_ifname);

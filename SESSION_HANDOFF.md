@@ -1,12 +1,15 @@
 # SESSION HANDOFF
 
-## Latest active slice — Samba transaction lock hard-link rejection
+## Latest active slice — MSD Lite exact-buffer EOF line handling
 
-- Parent main before this atomic slice: `b786639a0b9497539b1302d88c125efa45a5265c`.
-- `samba_config_transaction_lock_acquire()` previously accepted any same-euid regular inode and then changed it to mode 0600. If the `/tmp/samba-config.lock` pathname were a hard link to another same-owner file, that chmod would also change permissions through the other name. The sticky bit on `/tmp` does not enforce `st_nlink == 1`.
-- Added a single-link requirement before `fchmod`, a GNU89 regression verifying a hard-linked 0644 target is rejected with `EINVAL` without changing its mode, and a Python source contract pinning the guard before chmod.
-- Exact Samba Actions for the new main commit are pending; no local checkout, so local compile/test NOT RUN. The Samba workflow includes the transaction regression and static contract. The change affects RC product source; require the exact-source XY-C1 Build, TRX and artifact steps before claiming L3. Physical router L4 NOT VERIFIED.
-- Independent WAN teardown commit `822a448a0ee89b2614fefbae368eb6f7138180e0` is fully validated: WAN teardown #47686180522 PASS and XY-C1 #47686180396 Build/TRX/artifact all SUCCESS. The older `_eval` source SHA `d53e45cc6fe421054667e8fa42165d47957a1e2a` remains pending in XY-C1 #47708769279 (Build IN_PROGRESS; TRX and upload PENDING); do not infer that result for other SHAs.
+- Live main before this slice: `1dfa53cb3745bdbbd1f7a9fae5c892ed23167ea2`.
+- `msd_lite_config_write()` treated a complete 511-byte final line without a newline as oversized. ISO C `fgets()` does not set the EOF indicator when it fills the buffer exactly; the old `!feof(source)` test therefore rejected that valid final line. It now probes one extra byte: EOF accepts a complete final line, an actual next byte returns `EOVERFLOW`, and an input error is preserved.
+- Added exact-boundary coverage using a valid XML comment of 511 bytes without LF, plus a 512-byte over-limit case proving the last-good configuration is retained and the staged file is removed.
+- Prior exact firmware evidence is now fully confirmed: XY-C1 #47708769279 for product source `d53e45cc6fe421054667e8fa42165d47957a1e2a` completed SUCCESS with Build, TRX verification and artifact upload all SUCCESS; XY-C1 #47708562316 for Samba production source `92e86896a16ed6d56416046ae2f924dce9080601` likewise passed all three. Docs/test-only XY #47708830246 ran host-only and skipped firmware steps.
+- Samba transaction lock hard-link guard is the latest parent production change in `1dfa53cb3745bdbbd1f7a9fae5c892ed23167ea2`; its exact-head Samba and XY Actions are pending. This commit will also trigger the MSD Lite host regression and XY-C1 because both workflows watch the changed helper/test paths.
+- Exact AI handoff contract #47709104629 passed on `f222d7663171057c527d5dbe562e521c791a3caf`. Earlier SHA results do not validate this new MSD Lite fix.
+- No local checkout is available: local GNU89/ASan/UBSan regression NOT RUN. Physical router L4 remains NOT VERIFIED.
+- Exact first action: fetch live main; inspect exact-head MSD Lite regression for 511-byte EOF acceptance and 512-byte overflow rejection; inspect exact-head XY-C1 Build, TRX and artifact upload. Fix any causal failure, then continue a distinct caller-backed P2 storage/configuration audit.
 
 ## Cross-session execution mandate
 
