@@ -947,11 +947,16 @@ require('nvram set "$1=$2"' in nvram_writer and
         "nvram set aliddns_renum" not in restart_loop and
         "nvram set aliddns_status=0" not in restart_loop,
         "retry and relaunch state writes must not be silently discarded")
+lock_reader = function_body(source, "aliddns_restart_lock_read() {")
 restart_loop = function_body(source, "aliddns_restart () {")
 require('aliddns_restart_lock_read "$relock"' in restart_loop and
         'aliddns_restart_lock_value分钟' in restart_loop and
         'return "$aliddns_lock_read_status"' in restart_loop and
         'cat "$relock"' not in restart_loop and
+        '${aliddns_lock_path%/*}' in lock_reader and
+        r'\${aliddns_lock_path%/*}' not in lock_reader and
+        '${aliddns_lock_path##*/}' in lock_reader and
+        r'\${aliddns_lock_path##*/}' not in lock_reader and
         '[ -L "$aliddns_lock_path" ]' in lock_reader and
         '[ ! -e "$aliddns_lock_path" ]' in lock_reader and
         "stat -c '%u %h %s %a' \"$aliddns_lock_path\"" in lock_reader and
@@ -967,7 +972,6 @@ require("existing and newly-created retry-lock paths preserve spaces: PASS" in l
         'ALIDDNS_RELOCK_PATH="$TEST_DIR/retry lock created"' in lifecycle_test,
         "retry-lock path regression must cover existing and newly-created lock branches")
 lock_writer = function_body(source, "aliddns_restart_lock_write() {")
-lock_reader = function_body(source, "aliddns_restart_lock_read() {")
 lock_remover = function_body(source, "aliddns_restart_lock_remove() {")
 require('[ -L "$aliddns_lock_dir" ]' in lock_writer and
         "stat -c '%u %a' \"$aliddns_lock_dir\"" in lock_writer and

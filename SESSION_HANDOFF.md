@@ -8,21 +8,21 @@
 
 ## Active task
 
-1. Verify exact-head AliDDNS transport workflow after the retry-lock reader path-expansion fix: the lifecycle regression must reject planted symlinks with the specific no-follow diagnostic, avoid target-content disclosure, reject malformed/oversized countdowns, and accept a valid 19.
+1. Verify exact-head AliDDNS transport after the reader path-expansion fix and checker-order correction in this commit: lifecycle symlink secrecy, malformed/oversized countdown checks, valid 19, and the source contract must all pass.
 2. Check XY-C1 Build/TRX/artifact for the production-source SHA containing the AliDDNS changes; require all three stages PASS on the same SHA before claiming L3.
-3. Continue independent source-backed work while unrelated Actions are pending; do not touch the frozen backup.
+3. Once the retry-lock source/checker gates are green, fix the AliyunDrive `/proc` inventory so kernel threads and zombies are skipped before executable lookup; add procfs regression fixtures. Do not touch the frozen backup.
 
 ## Verification boundary
 
 - Exact `9c44e3a5f83bcba7ed403f392f8dc90a61b1a756`: AliDDNS #47640600750 PASS; HTTPD #47640600809 PASS; AI handoff #47640600654 PASS; process inventory #47640600629 PASS; 802.1x #47640600700 PASS; MiniUPnP UDP #47640600688 PASS; NFQUEUE #47640600775 PASS; select bounds #47640600726 PASS. XY-C1 #47640600702 passed Build, TRX verification and artifact upload on that exact source SHA.
 - Exact `d64b302d`: AliDDNS run #47641236934 failed due double-escaped printf formats in newly added dispatch tests; fixed in b010, whose exact AliDDNS #47641358664 PASS.
 - Exact `b010b6dc887c23e451ddae16892c7c614e46fce8`: AliDDNS #47641358664 PASS; HTTPD #47641358660 PASS; AI #47641358669 PASS; process inventory #47641358655 PASS; process lifecycle #47641358607 PASS; 802.1x #47641358672 PASS; MiniUPnP UDP #47641358640 PASS; NFQUEUE #47641358662 PASS; select #47641358735 PASS.
-- Exact `356d419c95acfff8a11b11e24e53b8d1fa7ecd0b`: AI handoff #47641844125 PASS; AliDDNS #47641844191 FAILED at the new symlink-lock assertion because escaped parameter expansions prevented the reader from resolving its parent directory; this correction fixes the production source. XY-C1 #47641844217 was IN_PROGRESS before firmware Build, TRX and artifact at last check.
+- Exact `356d419c95acfff8a11b11e24e53b8d1fa7ecd0b`: AI handoff #47641844125 PASS; AliDDNS #47641844191 FAILED at the new symlink-lock assertion because escaped parameter expansions prevented the reader from resolving its parent directory. Production fix landed in `4a498130`; its exact AliDDNS #47642051513, XY-C1 #47642051642, process inventory #47642051554, process lifecycle #47642051661 and other targeted runs were IN_PROGRESS at the last read. The source-contract script on 4a also has a Python ordering defect: it uses `lock_reader` before assigning it; this checker-only commit fixes that and guards the parameter expansions.
 - This correction's exact-head Actions are pending. MIPS/uClibc runtime and physical router L4 NOT VERIFIED. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only.
 
 ## Exact first action for the next GPT
 
-Fetch live main and exact-head Actions. Verify the AliDDNS lock-reader lifecycle regression and source contract after fixing the escaped parent/basename expansions. Then inspect XY-C1 Build/TRX/artifact on the same production-source SHA. Continue independent work while any unrelated Actions are pending; do not touch the frozen backup.
+Fetch live main and exact-head Actions. Verify AliDDNS lifecycle plus the corrected source checker; the preceding production path-expansion fix is `4a498130`. Inspect XY-C1 Build/TRX/artifact on one exact production-source SHA. Then take the first independent task: skip PF_KTHREAD/zombie entries in AliyunDrive procfs inventory before checking `/proc/PID/exe`, with lifecycle regressions. Do not touch the frozen backup.
 
 ## Mandatory handoff checkpoint
 

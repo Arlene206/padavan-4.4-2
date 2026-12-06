@@ -1,3 +1,9 @@
+## 2026-12-06 19:07 CST (UTC+8) — Fix AliDDNS retry-lock checker ordering and expansion contract
+
+- Main `4a4981304c91fabb089464f6bdc49ec6b3a7b787` corrected the retry-lock reader's two escaped shell parameter expansions after exact run #47641844191 failed the planted-symlink regression.
+- Follow-up review found `scripts/check_aliddns_api_transport.py` referenced `lock_reader` before assigning it. If execution reached the source-contract block after shell tests, Python would raise `NameError`. Moved extraction before first use and added explicit assertions for the correctly expanded parent/basename plus rejection of literal backslash-prefixed forms.
+- No test assertions were weakened and no production source changed in this checker correction. Exact-head AliDDNS, process lifecycle/inventory and XY-C1 workflows on 4a were still pending at inspection; this commit requires a fresh exact-head AliDDNS/source-checker run. MIPS/uClibc runtime and hardware L4 NOT VERIFIED.
+
 ## 2026-12-06 19:06 CST (UTC+8) — Fix retry-lock reader path expansion after the first host failure
 
 - Exact SHA `356d419c95acfff8a11b11e24e53b8d1fa7ecd0b`: AliDDNS #47641844191 passed shell syntax and all preceding API/address/DNS/custom-script/lifecycle checks, then failed the new lock-read regression with `symlinked retry lock was not rejected explicitly`.
