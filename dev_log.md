@@ -1,3 +1,10 @@
+## 2026-12-06 — Bound retries for interrupted read-only MTD metadata ioctls
+
+- MEMGETINFO and MEMGETBADBLOCK are read-only metadata probes. Their single-shot ioctl calls treated a transient EINTR as a hard MTD open or bad-block-map failure, even though repeating these queries has no erase/write side effect.
+- Added one shared wrapper for those two read-only requests only: clear errno per attempt, retry EINTR at most four times after the initial call, preserve hard errors, normalize errno-less failures to EIO, and preserve the positive bad-block result. Destructive MEMERASE and MEMUNLOCK remain direct, non-retried calls.
+- Added GNU89 fault-injection coverage for immediate success, interrupted-then-success (including positive result), exact retry exhaustion, hard-error non-retry, and invalid callback. The test was compiled and run locally with ASan/UBSan: PASS. Exact-head host/source-contract and XY-C1 Build/TRX/artifact checks are required; none are claimed yet.
+- Parent main before this slice: 390e922d9ecdf11f59a7709e85264171bae020a5. Its AliDDNS transport/lifecycle-lock #47653083753, process inventory #47653083725, process lifecycle umbrella #47653083705, AI handoff #47653083772, HTTPD #47653083773, 802.1x #47653083784, and MiniUPnP UDP/NFQUEUE/select #47653083742/#47653083681/#47653083841 all PASS. Parent XY-C1 #47653083824 was at Build XY-C1 (TRX/artifact pending) before this production change, so it is not evidence for the new source. Frozen backup remains read-only; physical-router L4 NOT VERIFIED.
+
 ## 2026-12-06 — Correct AliDDNS retry-lock race regression fixture and PID-unique staging
 
 - The first exact-head AliDDNS run #47652722188 reached the lifecycle race regression after shell syntax, signed API, IPv4, IPv6, DNS and custom-script checks passed. It failed at the sentinel comparison because the test wrote the two-character sequence backslash-n instead of a newline; the reported target-content mismatch was a fixture false negative, not proof that rename followed the symlink.

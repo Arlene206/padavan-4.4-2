@@ -25,6 +25,7 @@
 #include <errno.h>
 
 #include "process_io_retry_policy.h"
+#include "flash_mtd_ioctl_retry_policy.h"
 #include "flash_mtd_read_status_policy.h"
 #include "flash_mtd_bad_block_policy.h"
 #include <limits.h>
@@ -99,8 +100,7 @@ mtd_dev_open(const char *mtd_part, int flags, struct mtd_info *p_mi)
 	if (fd < 0)
 		return fd;
 
-	errno = 0;
-	if (ioctl(fd, MEMGETINFO, &miu) < 0) {
+	if (flash_mtd_readonly_ioctl(fd, MEMGETINFO, &miu) < 0) {
 		int saved_errno = errno;
 		(void)close(fd);
 		errno = flash_mtd_errno_after_cleanup(saved_errno);
@@ -123,7 +123,7 @@ mtd_block_is_bad(int fd, int mtd_type, loff_t offset)
 		return 0;
 
 	{
-		int ret = ioctl(fd, MEMGETBADBLOCK, &offset);
+		int ret = flash_mtd_readonly_ioctl(fd, MEMGETBADBLOCK, &offset);
 		if (ret > 0)
 			return 1;
 		if (ret < 0)

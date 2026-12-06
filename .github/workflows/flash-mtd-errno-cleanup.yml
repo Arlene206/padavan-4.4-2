@@ -5,6 +5,8 @@ on:
     paths:
       - "trunk/user/shared/src/flash_mtd.c"
       - "trunk/user/shared/src/flash_mtd_errno_policy.h"
+      - "trunk/user/shared/src/flash_mtd_ioctl_retry_policy.h"
+      - "trunk/user/shared/src/tests/flash_mtd_ioctl_retry_policy.c"
       - "trunk/user/shared/src/tests/flash_mtd_errno_policy.c"
       - "scripts/check_flash_mtd_errno_cleanup.py"
       - ".github/workflows/flash-mtd-errno-cleanup.yml"
@@ -28,5 +30,14 @@ jobs:
             trunk/user/shared/src/tests/flash_mtd_errno_policy.c \
             -o /tmp/flash-mtd-errno-policy
           /tmp/flash-mtd-errno-policy
-      - name: Verify MEMGETINFO clears and restores errno around close
+      - name: Compile and run bounded read-only ioctl EINTR retry regression
+        run: |
+          set -eu
+          gcc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/shared/src \
+            trunk/user/shared/src/tests/flash_mtd_ioctl_retry_policy.c \
+            -o /tmp/flash-mtd-ioctl-retry
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
+            /tmp/flash-mtd-ioctl-retry
+      - name: Verify read-only MTD ioctl retry and errno cleanup contract
         run: python3 scripts/check_flash_mtd_errno_cleanup.py
