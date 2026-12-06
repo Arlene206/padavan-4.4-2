@@ -1,3 +1,10 @@
+## 2026-12-06 UTC — Make Optware stage exhaustion regression deterministic
+
+- The exact Storage run #47608405870 on source SHA `58d02be3b3d49263ce7a0bfaefe261254d8307d1` reached the new regression but failed because its initial fixture formed a literal `$` suffix instead of the helper's runtime PID path; it did not exercise the 16-collision guard.
+- Replace PID-name guessing with an injected `mkdir` wrapper that creates and records a real directory at each of the helper's 16 exclusive attempts. Assert the helper fails, all sentinels remain unchanged, and no staged `content` is created. The production guard itself is unchanged.
+- Re-run exact Storage host and BusyBox ash suites, then verify the descendant XY-C1 build separately.
+
+---
 ## 2026-12-06 UTC — Make BusyBox mv -n atomic against dangling links and raced targets
 
 - The firmware BusyBox 1.24 `mv -n` used `cp_mv_stat()` (which follows symlinks) and then plain `rename()`. A dangling destination symlink was misclassified as absent, and a regular target created between the stat and rename checks could be silently overwritten.

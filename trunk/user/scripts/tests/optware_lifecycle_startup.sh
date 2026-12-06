@@ -352,17 +352,23 @@ DEFAULT_HOOK
 rm -f "$stale_stage/sentinel"
 rmdir "$stale_stage"
 assert_no_default_stage "$stale_target"
-# Exhausting all 16 predictable stage names must fail without writing into
-# directories created by another actor or modifying their existing contents.
+# Inject a directory at each exclusive mkdir attempt so the helper exhausts
+# all 16 candidates without depending on a hard-coded process id.
 collision_target="$default_root/bin/collision-exhausted.sh"
-collision_stage_base="${collision_target}.optware-default.$"
-collision_attempt=0
-while [ "$collision_attempt" -lt 16 ]; do
-	collision_stage="${collision_stage_base}.${collision_attempt}"
-	mkdir "$collision_stage"
-	printf '%s\n' "preserve-stage-$collision_attempt" > "$collision_stage/sentinel"
-	collision_attempt=$((collision_attempt + 1))
-done
+collision_log="$tmpdir/collision-stage-log"
+: > "$collision_log"
+mkdir()
+{
+	case "${1:-}" in
+		"$collision_target".optware-default.*)
+			command mkdir "$1" || return $?
+			printf '%s\n' 'preserve-stage' > "$1/sentinel"
+			printf '%s\n' "$1" >> "$collision_log"
+			return 1
+			;;
+	esac
+	command mkdir "$@"
+}
 if optware_lifecycle_create_default_file "$default_root" "$collision_target" 755 <<'DEFAULT_HOOK'
 #!/bin/sh
 echo must-not-publish
@@ -371,18 +377,16 @@ then
 	echo "Optware default publisher used a stage directory after all 16 names collided" >&2
 	exit 1
 fi
+unset -f mkdir
 [ ! -e "$collision_target" ]
-collision_attempt=0
-while [ "$collision_attempt" -lt 16 ]; do
-	collision_stage="${collision_stage_base}.${collision_attempt}"
-	[ "$(cat "$collision_stage/sentinel")" = "preserve-stage-$collision_attempt" ]
+[ "$(wc -l < "$collision_log")" -eq 16 ]
+while IFS= read -r collision_stage; do
+	[ "$(cat "$collision_stage/sentinel")" = "preserve-stage" ]
 	[ ! -e "$collision_stage/content" ]
 	rm -f "$collision_stage/sentinel"
 	rmdir "$collision_stage"
-	collision_attempt=$((collision_attempt + 1))
-done
+done < "$collision_log"
 assert_no_default_stage "$collision_target"
-
 # An existing regular file is a user-owned hook, not a template to truncate.
 printf '%s\n' 'custom-user-hook' > "$default_file"
 optware_lifecycle_create_default_file "$default_root" "$default_file" 755 <<'DEFAULT_HOOK'
