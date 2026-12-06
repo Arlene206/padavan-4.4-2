@@ -1376,6 +1376,8 @@ jobs:
           assert 'if ((value = getenv("IPREMOTE")))' not in ipup
           assert 'ppp_wan_ipup_dns_build(\n\t\tbuf, sizeof(buf), getenv("DNS1"), getenv("DNS2"))' in ipup
           assert "if (dns_status == EINVAL)" in ipup
+          invalid_dns_branch = ipup[ipup.index("if (dns_status == EINVAL)"):ipup.index("else if (dns_status != 0)")]
+          assert "return" not in invalid_dns_branch
           assert "ignored malformed peer-supplied PPP DNS entry; continuing ip-up" in ipup
           assert "if (dns_status != 0)" in ipup
           ipup_dns_validation = ipup.index("ppp_wan_ipup_dns_build(")
