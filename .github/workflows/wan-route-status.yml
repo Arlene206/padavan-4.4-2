@@ -1520,6 +1520,29 @@ jobs:
           assert "return status;" in public_wan_down
           assert "int wan_down(char *wan_ifname, int unit, int is_static);" in header
           assert "void wan_down(char *wan_ifname, int unit, int is_static);" not in header
+
+          # The empty manual interface is an accepted legacy state, not a
+          # reason to skip canonical WAN/optional NDIS interface teardown.
+          stop_wan = body(wan, "stop_wan_locked(void)")
+          stop_wan_compact = "".join(stop_wan.split())
+          assert "test_empty_management_interface_still_tears_down_wan_targets" in route_status_test
+          assert "test_empty_management_interface_still_tears_down_wan_targets();" in route_status_test
+          ifdown_call = "ifdown_status=wan_teardown_ifdown_interfaces(man_ifname,IFNAME_WAN,usbnet_ifname,&wan_teardown_ifdown_ops,NULL);"
+          assert ifdown_call in stop_wan_compact
+          ifdown_at = stop_wan_compact.index(ifdown_call)
+          callback_cleanup_at = stop_wan_compact.index("callback_cleanup_status=remove_cb_links();", ifdown_at)
+          first_error_at = stop_wan_compact.index(
+              "stop_status=wan_teardown_first_error_status(stop_status,proto_status,ifdown_status,callback_cleanup_status);",
+              callback_cleanup_at,
+          )
+          shutdown_failure_at = stop_wan_compact.index("if(stop_status!=0)", first_error_at)
+          state_clear_at = stop_wan_compact.index("stop_status=clear_wan_state_status();", shutdown_failure_at)
+          assert ifdown_at < callback_cleanup_at < first_error_at < shutdown_failure_at < state_clear_at
+          assert "WAN interface shutdown incomplete" in stop_wan
+          assert "skipping final WAN state clear" in stop_wan
+          assert "wan_teardown_ifdown_interfaces(const char *management_ifname" in wan_teardown_policy
+          assert "!wan_ifname||!*wan_ifname||!ops||!ops->ifdown" in "".join(wan_teardown_policy.split())
+          assert "if (!ifnames[i] || !*ifnames[i])" in wan_teardown_policy
           
           assert '#include "route_status_policy.h"' in ppp
           preset = body(ppp, "preset_wan_ppp_routes(char *ppp_ifname, int unit)")
