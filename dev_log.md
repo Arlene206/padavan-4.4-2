@@ -1,3 +1,10 @@
+## 2026-12-06 — Align wireless guest write-error source contract
+
+- Exact-head Wireless run #47664436697 on `d93532d43a41e409b1987b59cfc32978d338ef21` passed C policy/runtime tests and preceding source checks after the indentation repair, but the final embedded Python contract failed at line 244 (workflow line 484). The compact guest-control contract still expected the old `saved_errno` name; `manual_change_guest_status()` correctly uses `write_failure_errno`, matching the later detailed radio/guest contract.
+- Updated the two stale compact guest assertion/order entries to check `return-write_failure_errno;`. No production source behavior changed.
+- AI handoff #47664436612 completed SUCCESS on the parent. XY-C1 #47664436620 concluded SUCCESS as a workflow but Build, TRX verification and upload steps were SKIPPED because the descendant changed CI/docs only; it is not a firmware L3 build result. Product-source run #47663976954 must be checked separately against its own SHA.
+- The corrected Wireless exact-head rerun is pending publication.
+
 ## 2026-12-06 — Reconcile wireless runtime after ambiguous NVRAM flag writes
 
 - `nvram_set_int()` may report failure after `NVRAM_IOCTL_SET` committed, because close or transaction-lock release can fail afterward. Manual radio/guest controls previously returned immediately, skipping runtime reconciliation despite a possibly persisted target.

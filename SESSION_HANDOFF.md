@@ -1,30 +1,28 @@
 ## Current repository state
 
-- Parent main SHA: `d1d1abbdbcb2368921c83f97a8aae5dfd417c186`; frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only.
-- Source fix `d1d1abbdbcb2368921c83f97a8aae5dfd417c186` adds fresh checked readback before manual radio/guest runtime reconciliation after ambiguous NVRAM setter failures; original setter errno remains primary.
-- Exact-head Wireless run #47663977003 FAILED on `d1d1abb`: the C policy test binary printed `Wireless radio and interface lifecycle policies: PASS`, but the final Python source-contract script stopped at `IndentationError: unexpected indent` on `wan_start` (line 358). THIS COMMIT corrects indentation and restores related source assertions; corrected Wireless validation is pending.
-- Exact-head AI docs #47663977276 FAILED because `REFACTOR_ROADMAP.md` was 131,624 bytes, 552 bytes over its 131,072-byte hard limit. THIS COMMIT removes a redundant recap and compresses completed historical notes; the roadmap is now below 129,900 UTF-8 bytes.
-- Process inventory #47663976974 PASS on `d1d1abb`. XY-C1 #47663976954 is building on `d1d1abb`; TRX verification and artifact upload were pending at last poll. NVRAM transaction audit #47663976962 was still running.
-- Parent MTD workflow #47663201248 PASS on `ae1e573395472925ce58d8070106d9ba42367c2e`; completed MTD work is not being re-audited.
+- Parent main SHA: `d93532d43a41e409b1987b59cfc32978d338ef21`. The wireless manual radio/guest NVRAM readback implementation and roadmap-size/first indentation repairs are already committed.
+- Exact parent Wireless #47664436697 on `d93532d43a41e409b1987b59cfc32978d338ef21`: C policy/runtime regression and preceding source contracts passed; the final embedded Python contract failed at line 244 because two compact guest assertions still expected `return-saved_errno`, while `manual_change_guest_status()` uses `return-write_failure_errno`. THIS COMMIT updates only those stale guest assertion/order strings.
+- Exact parent AI handoff run #47664436612 completed SUCCESS on `d93532d43a41e409b1987b59cfc32978d338ef21`.
+- Exact parent XY-C1 #47664436620 returned workflow SUCCESS, but its Build XY-C1, TRX verification and artifact upload steps were SKIPPED because the commit changed CI/docs only. It is not an L3 firmware build. Product-source run #47663976954 on `d1d1abbdbcb2368921c83f97a8aae5dfd417c186` must be checked against its own SHA.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only.
 
 ## Active task
 
-1. Resolve THIS COMMIT to exact main SHA. Require corrected Wireless policy/runtime tests and both manual radio/guest source-contract sections to PASS; inspect AI docs and Process exact-head results.
-2. Check the matching XY-C1 Build, TRX verification and artifact upload on THIS exact production SHA. No L3 claim unless all three pass on one SHA.
-3. While CI is pending, continue another independent caller-backed fix; do not re-audit MTD or modify the frozen backup.
+1. Resolve THIS COMMIT to live main and inspect exact-head Wireless C tests and Python source contracts. All must PASS.
+2. Check product-source XY-C1 #47663976954 against its own source SHA, including Build, TRX and artifact outcome. Never interpret a skipped descendant run as L3.
+3. Continue a distinct caller-backed reliability fix after the wireless false-positive closes. Preserve the frozen backup.
 
 ## Verification boundary
 
-- Wireless runtime code and policy regression: C test binary printed PASS, but overall #47663977003 FAILED because the Python source-contract script had an indentation error. The corrected source contract has not yet run.
-- AI docs #47663977276 failed only the roadmap hard-size guard (131,624 > 131,072 bytes); this commit keeps the roadmap below 129,900 UTF-8 bytes. Exact-head AI docs rerun pending.
-- Process inventory #47663976974 SUCCESS on `d1d1abb`.
-- XY-C1 #47663976954 on `d1d1abb`: Build in progress; TRX verification and artifact upload pending at last poll. This does not validate a descendant.
-- MTD save/load/backup regression #47663201248 SUCCESS on ancestor `ae1e573395472925ce58d8070106d9ba42367c2e`.
+- Wireless production policy/runtime C tests passed on parent `d93532d43a41e409b1987b59cfc32978d338ef21`; final source checker failed because its compact guest contract referenced the wrong local variable name. This follow-up corrects the test expectation only.
+- AI handoff exact-head #47664436612 PASS; roadmap size guard cleared.
+- XY-C1 #47664436620 on `d93532d43a41e409b1987b59cfc32978d338ef21`: workflow conclusion SUCCESS but Build, TRX and artifact upload SKIPPED. No L3 claim from this run.
+- CheckPC LPRng exact #47660874787 PASS; IGMPproxy exact #47661584039 PASS; MTD exact #47663201248 PASS on their respective product-source commits.
 - Physical-router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch live main and frozen backup; resolve THIS COMMIT to its exact SHA. Inspect the corrected Wireless run, AI handoff-documentation run and Process inventory. Then inspect the same-SHA XY-C1 Build/TRX/artifact stages; diagnose any new assertion or firmware failure and continue an independent fix while workflows are pending.
+Fetch live main and frozen backup, resolve THIS COMMIT to its exact SHA, and inspect exact Wireless run. Require every source-contract and C test step to PASS. In parallel inspect #47663976954 only against its own production-source SHA and verify Build/TRX/artifact; record the actual result. Then continue the next caller-backed issue.
 
 ## Mandatory handoff checkpoint
 

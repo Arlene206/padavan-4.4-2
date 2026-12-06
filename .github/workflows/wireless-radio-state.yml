@@ -481,7 +481,7 @@ jobs:
           assert "if(should_write){" in manual_guest_compact
           assert guest_write in manual_guest_compact
           assert "if(write_status!=0)" in manual_guest_compact
-          assert "return-saved_errno;" in manual_guest_compact
+          assert "return-write_failure_errno;" in manual_guest_compact
           assert guest_control in manual_guest_compact
           guest_order = (
               manual_guest_compact.index(guest_read),
@@ -496,7 +496,7 @@ jobs:
               manual_guest_compact.index("if(should_write){"),
               manual_guest_compact.index(guest_write),
               manual_guest_compact.index("if(write_status!=0)"),
-              manual_guest_compact.index("return-saved_errno;"),
+              manual_guest_compact.index("return-write_failure_errno;"),
               manual_guest_compact.index(guest_control),
           )
           assert guest_order == tuple(sorted(guest_order))
