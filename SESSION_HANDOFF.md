@@ -1,19 +1,27 @@
 ## Current checkpoint — 2026-12-06 UTC
 
-Current production `main` is `050ef2886b9c53952f847e94e849b92b4157b3b7` (parent `c2c8a25db2c541c66331bde1c0ad6ab6dfcdceec`). Latest production change validates peer-supplied PPP DNS1/DNS2 before PPP ip-up can configure the link or publish WAN runtime state.
+Current `main` is `88453ae2ff0384c0e4309ad611a910096e81c7e8`; current production source is `fa632c5481caa1a84c1cf2b74d17613e40e14e17`. The latest `88453` commit only strengthens the WAN DHCP workflow's static assertion that malformed optional DNS does not abort PPP ip-up.
 
-- `ipup_main()` now rejects malformed, non-IPv4, 0.0.0.0, whitespace/control-injected and oversized peer DNS values before interface setup, NVRAM publication or WAN route setup. Optional entries and duplicates are handled safely; no truncation is allowed.
-- Added GNU89 test cases for absent/optional DNS1/DNS2, duplicates, invalid literals, whitespace/newline injection and exact buffer bounds. Updated the WAN DHCP callback workflow source contract in the same atomic commit.
-- Exact-SHA WAN DHCP callback run #47629744495 PASS, including the PPP IPv4 callback compile/run regression. Process inventory/fail-closed #47629744514, process-lifecycle inventory #47629744632, HTTPD Security #47629744515, workflow-size #47629744517, PPP options #47629744487, AI handoff #47629744506, VPN server #47629744550, WAN route #47629744477, AP/router mode #47629744475 and IPv6 service-type #47629744510 also PASS.
-- Exact-SHA XY-C1 run #47629744521 remains IN_PROGRESS: Build XY-C1 is running; TRX verification and artifact upload are pending. The PPPoE-MWAN cleanup gate passed. NVRAM transaction boundary #47629744541 remains IN_PROGRESS. Do not claim L3 until Build, TRX and artifact upload all pass for this exact production SHA.
-- The prior handoff's outstanding XY-C1 checks have now completed: #47628524608 on source `8916c6e7bce1787fe149811bc108611a3894dd4c` and #47628227609 on `5c355dc85e46665476229b77f8a80c9b0c91dfa7` both passed Build, TRX verification and artifact upload. L3 is verified only for those exact source SHAs.
+- `ppp_wan_ipup_dns_build()` validates PPPD peer DNS1/DNS2 as complete IPv4 literals, deduplicates valid values and refuses truncation/injection. An invalid individual entry is dropped while a valid sibling is retained; `ipup_main()` logs the malformed optional metadata and continues PPP interface/address/route setup. If no usable peer DNS remains, the existing resolver fallback remains available. This avoids turning malformed optional DNS into a WAN outage.
+- The first source commit `050ef2886b9c53952f847e94e849b92b4157b3b7` initially failed ip-up on invalid DNS; follow-up `fa632c5481caa1a84c1cf2b74d17613e40e14e17` corrected that behavior and added mixed-validity regressions. Checker-only `88453ae2ff0384c0e4309ad611a910096e81c7e8` asserts the EINVAL warning branch contains no early return.
+- Exact `fa632` Actions: WAN DHCP callback #47630269143 PASS (PPP IPv4 callback compile/run); PPP options #47630269056 PASS; process lifecycle #47630269062 PASS; process inventory/fail-closed #47630269021 PASS; NVRAM transaction boundary #47630269091 PASS; HTTPD #47630269012 PASS; VPN server #47630269036 PASS; WAN route #47630269086 PASS; AP/router #47630269106 PASS; IPv6 service type #47630269070 PASS; workflow-size #47630269140 PASS; AI handoff #47630269082 PASS.
+- Exact production-source XY-C1 #47630269064 remains IN_PROGRESS at Build XY-C1 (step 44); TRX verification (45) and artifact upload (46) are pending. Do not claim L3 for `fa632` until all three pass.
+- On current checker SHA `88453`, WAN DHCP callback #47630339017, HTTPD #47630339061, workflow-size #47630339196 and AI handoff #47630339035 all PASS.
+- SSH lifecycle is L3 verified on source `8113d6c9a76251ec22d92d17dc49d2f0fcb64091`: dedicated SSHD regression #47613686697 PASS and XY-C1 #47613686713 Build/TRX/artifact PASS (artifact 15971789999, 12,952,327 bytes). Compare to current main shows only `scripts/check_sshd_firewall_status.py` changed among SSH-related paths; SSH production/policy/test sources and startup checker remain unchanged. Hardware L4 is NOT VERIFIED.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only. No physical-router L4 validation has been performed.
 
 ## Current repository state
 
-- Latest production source commit: `050ef2886b9c53952f847e94e849b92b4157b3b7`. The immediate previous source baseline is `8916c6e7bce1787fe149811bc108611a3894dd4c`; the intervening `c2c8a25` commit only updated handoff documentation.
+- Latest `main`: `88453ae2ff0384c0e4309ad611a910096e81c7e8`; latest production source slice: `fa632c5481caa1a84c1cf2b74d17613e40e14e17`. The `88453` descendant changes only the WAN DHCP workflow contract.
 - Development remains main-only. No feature branches, PRs, force pushes or backup writes. Multi-file work uses complete blobs, one tree and one commit, then a non-forced expected-SHA compare-and-swap.
 - Frozen backup remains read-only. GitHub Actions are the available full-repository test/build evidence. Do not claim local MIPS/uClibc builds, firmware flash or physical-device validation unless directly verified.
+
+## Completed source slice — Validate peer DNS without dropping PPP WAN
+
+- `050ef2886b9c53952f847e94e849b92b4157b3b7` introduced bounded validation for untrusted PPPD DNS1/DNS2 values and GNU89 regressions for invalid literals, whitespace/control injection, optional entries, duplicates and output bounds.
+- `fa632c5481caa1a84c1cf2b74d17613e40e14e17` corrected the initial fail-closed policy: EINVAL now means discard malformed optional DNS entries and continue ip-up; a valid sibling is preserved. Only an output-capacity error aborts the callback. Existing resolver fallback covers the no-valid-peer-DNS case.
+- `88453ae2ff0384c0e4309ad611a910096e81c7e8` is checker-only and explicitly asserts that the invalid-DNS branch does not return early.
+- Exact `fa632` WAN DHCP callback #47630269143 PASS, including PPP IPv4 callback compile/run. Exact XY-C1 #47630269064 is still building; L3 remains pending.
 
 ## Completed source slice — Preserve hard DHCPv6 hardware-address probe failures
 
@@ -84,20 +92,21 @@ Current production `main` is `050ef2886b9c53952f847e94e849b92b4157b3b7` (parent 
 
 ## Active task
 
-1. Check exact-SHA XY-C1 run #47629744521 for production SHA `050ef2886b9c53952f847e94e849b92b4157b3b7`: confirm Build, TRX verification and artifact upload. Also resolve NVRAM transaction-boundary run #47629744541; inspect failing step/logs if it fails. Do not wait idly while either remains pending.
-2. After CI checks, continue only with a concrete reachable defect and focused regression. The identified page-backed WebUI process-status consumers are migrated. Do not change `pdnsd_status_hook()` until an actual frontend consumer is proven. Preserve PPP/L2TP's conservative UNKNOWN-to-PPP_WAIT behavior absent a concrete defect.
-3. Do not re-audit lifecycle areas already marked closed or convert unreferenced legacy helpers. Keep the backup read-only.
+1. Check exact-SHA XY-C1 run #47630269064 for production source `fa632c5481caa1a84c1cf2b74d17613e40e14e17`. Confirm Build (44), TRX verification (45) and artifact upload (46). If it fails, inspect that exact job's failed step/log before making a source change. If it passes, record L3 for this exact PPP DNS source SHA only.
+2. Keep working on an independent, reachable defect with a focused regression while the firmware build is pending; do not wait idle. Do not re-audit closed lifecycle areas or touch `pdnsd_status_hook()` without proving a frontend consumer.
+3. Preserve PPP/L2TP conservative UNKNOWN-to-PPP_WAIT behavior absent a concrete defect. Keep the backup read-only.
 4. Keep main-only, complete-tree atomic commits, non-forced expected-SHA updates and exact-SHA Action verification. Physical-router L4 remains NOT VERIFIED.
 
 ## Verification boundary
 
-- Exact production SHA `050ef2886b9c53952f847e94e849b92b4157b3b7`: WAN DHCP callback #47629744495 PASS (PPP IPv4 callback compile/run); Process lifecycle regression #47629744514 PASS; Process inventory #47629744632 PASS; HTTPD Security #47629744515 PASS; workflow-size #47629744517 PASS; PPP options #47629744487 PASS; AI handoff #47629744506 PASS; VPN server #47629744550 PASS; WAN route #47629744477 PASS; AP/router mode #47629744475 PASS; IPv6 service-type #47629744510 PASS. XY-C1 #47629744521 and NVRAM transaction-boundary #47629744541 remained in progress at this checkpoint.
-- Exact source SHA `8916c6e7bce1787fe149811bc108611a3894dd4c`: XY-C1 #47628524608 completed SUCCESS; Build, TRX verification and artifact upload all passed.
-- Exact source SHA `5c355dc85e46665476229b77f8a80c9b0c91dfa7`: XY-C1 #47628227609 completed SUCCESS; Build, TRX verification and artifact upload all passed.
+- Production source SHA `fa632c5481caa1a84c1cf2b74d17613e40e14e17`: WAN DHCP callback #47630269143 PASS (PPP IPv4 callback compile/run); PPP options #47630269056 PASS; process lifecycle #47630269062 PASS; process inventory #47630269021 PASS; NVRAM #47630269091 PASS; HTTPD #47630269012 PASS; VPN server #47630269036 PASS; WAN route #47630269086 PASS; AP/router #47630269106 PASS; IPv6 #47630269070 PASS; workflow-size #47630269140 PASS; AI handoff #47630269082 PASS. XY-C1 #47630269064 remains IN_PROGRESS at Build; TRX and artifact pending.
+- Checker-only current main SHA `88453ae2ff0384c0e4309ad611a910096e81c7e8`: WAN DHCP callback #47630339017 PASS; HTTPD #47630339061 PASS; workflow-size #47630339196 PASS; AI handoff #47630339035 PASS.
+- SSH lifecycle source SHA `8113d6c9a76251ec22d92d17dc49d2f0fcb64091`: SSHD regression #47613686697 PASS and XY-C1 #47613686713 Build/TRX/artifact PASS. SSH production/policy/test sources are unchanged in current descendants. No physical-device validation.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched.
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and exact-head Actions. Check XY-C1 #47629744521 (production SHA `050ef2886b9c53952f847e94e849b92b4157b3b7`) Build, TRX verification and artifact upload, and NVRAM audit #47629744541. If either fails, inspect the failed step and logs on that exact run before changing source. Then continue with one concrete reachable defect and a focused regression. Keep the backup read-only.
+Fetch live `main` and inspect XY-C1 run #47630269064 on source `fa632c5481caa1a84c1cf2b74d17613e40e14e17`. Confirm Build, TRX verification and artifact upload. On failure, inspect the exact failed step/log; on success, mark L3 for that SHA and continue with a separate concrete defect. Keep the backup read-only.
 
 ## Mandatory handoff checkpoint
 
