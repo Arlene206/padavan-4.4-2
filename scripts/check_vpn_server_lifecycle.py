@@ -2524,6 +2524,27 @@ wait_path = "trunk/user/rc/src/service_wait_policy.h"
 require(push.count("      - '" + wait_path + "'") == 1 and
         pull_request.count("      - '" + wait_path + "'") == 1,
         "VPN workflow must track the PPTP service-wait dependency")
+openvpn_server_lease_clear = body(vpn_openvpn, "openvpn_server_lease_clear(void)")
+openvpn_server_stop = body(vpn_openvpn, "stop_openvpn_server(void)")
+openvpn_client_stop = body(vpn_openvpn, "stop_openvpn_client(void)")
+openvpn_profile_export = body(vpn_openvpn, "ovpn_server_expcli_main(int argc, char **argv)")
+require('#include "config_file_sync.h"' in vpn_openvpn and
+        "unlink(" not in vpn_openvpn and
+        "config_file_unlink_staged(vpns_scr)" in openvpn_server_stop and
+        "config_file_unlink_staged(vpnc_scr)" in openvpn_client_stop and
+        "config_file_unlink_staged(SERVER_PID_FILE)" in openvpn_server_lease_clear and
+        "config_file_unlink_staged(VPN_SERVER_LEASE_FILE)" in openvpn_server_lease_clear and
+        "config_file_unlink_staged(tmp_ovpn_conf)" in openvpn_profile_export,
+        "OpenVPN script, lease markers and export staging cleanup must use bounded EINTR-safe unlink")
+ordered(openvpn_server_lease_clear, [
+    "vpn_server_lease_lock_acquire(VPN_SERVER_LEASE_LOCK_FILE)",
+    "config_file_unlink_staged(SERVER_PID_FILE)",
+    "config_file_unlink_staged(VPN_SERVER_LEASE_FILE)",
+    "vpn_server_lease_lock_release(lock_fd)",
+], "OpenVPN lease marker cleanup ordering")
+require("test_staged_unlink_retries_eintr_and_preserves_errors" in config_file_sync_test and
+        "Compile and run shared config-file unlink EINTR regression" in workflow,
+        "OpenVPN cleanup must retain shared fault-injected EINTR coverage")
 openvpn_probe_wait = body(vpn_openvpn,
     "openvpn_start_probe_wait(void *context, unsigned int seconds)")
 openvpn_stop_wait = body(vpn_openvpn,

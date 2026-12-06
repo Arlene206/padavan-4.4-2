@@ -1,3 +1,11 @@
+## 2026-12-06 — Apply bounded unlink retry to OpenVPN cleanup paths
+
+- The VPN lease clear now uses `config_file_unlink_staged()` for the PPP/OpenVPN lease marker paths. Review of the OpenVPN-specific restart/stop path found the parallel `openvpn_server_lease_clear()` still performed one-shot raw unlink for the PID marker and lease snapshot; the script hook removals and stale client-export cleanup did too.
+- Routed all five OpenVPN unlink operations (server/client hook scripts, PID marker, lease snapshot, and prior export config) through the shared bounded EINTR helper. The server lease PID-before-snapshot ordering and lease-lock scope are unchanged.
+- Extended `check_vpn_server_lifecycle.py` to reject any raw `unlink(` in `vpn_openvpn.c`, require all five helper calls, and enforce the locked lease-marker order. The VPN workflow already compiles/runs the shared syscall-injected EINTR regression from the previous slice. Exact-head Actions pending; physical router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Make VPN lease marker cleanup EINTR-safe
 
 - `clear_vpns_lease_file()` validated the persistent lease inventory, removed peer routes and held the shared lease lock, but then performed raw one-shot `unlink()` calls for the OpenVPN PID marker and lease snapshot. A transient `EINTR` aborted the clear/restart even though the files were safe to remove, leaving stale identity state.

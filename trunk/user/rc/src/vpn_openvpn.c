@@ -35,6 +35,7 @@
 #include "openvpn_script_link.h"
 #include "openvpn_client_credentials_policy.h"
 #include "openvpn_config_file.h"
+#include "config_file_sync.h"
 #include "openvpn_server_lease_policy.h"
 #include "vpn_server_lease_lock.h"
 #include <process_inventory.h>
@@ -2645,7 +2646,7 @@ stop_openvpn_server(void)
 	if (status != 0)
 		return status;
 	snprintf(vpns_scr, sizeof(vpns_scr), "%s/%s", SERVER_ROOT_DIR, SCRIPT_OVPN_SERVER);
-	if (unlink(vpns_scr) != 0 && errno != ENOENT)
+	if (config_file_unlink_staged(vpns_scr) != 0)
 		return -1;
 	return 0;
 }
@@ -2684,7 +2685,7 @@ stop_openvpn_client(void)
 		return status;
 	}
 	snprintf(vpnc_scr, sizeof(vpnc_scr), "%s/%s", CLIENT_ROOT_DIR, SCRIPT_OVPN_CLIENT);
-	if (unlink(vpnc_scr) != 0 && errno != ENOENT)
+	if (config_file_unlink_staged(vpnc_scr) != 0)
 		return -1;
 	return 0;
 }
@@ -2699,12 +2700,12 @@ openvpn_server_lease_clear(void)
 		return -1;
 	/* Remove the daemon identity before the last-good snapshot. A callback
 	 * waiting behind this lock cannot pass the PID-file fence after stop. */
-	if (unlink(SERVER_PID_FILE) != 0 && errno != ENOENT) {
+	if (config_file_unlink_staged(SERVER_PID_FILE) != 0) {
 		result = -1;
 		saved_errno = errno ? errno : EIO;
 		goto out;
 	}
-	if (unlink(VPN_SERVER_LEASE_FILE) != 0 && errno != ENOENT) {
+	if (config_file_unlink_staged(VPN_SERVER_LEASE_FILE) != 0) {
 		result = -1;
 		saved_errno = errno ? errno : EIO;
 	}
@@ -2860,7 +2861,7 @@ ovpn_server_expcli_main(int argc, char **argv)
 	if (protocol_status != 0)
 		return 1;
 
-	if (unlink(tmp_ovpn_conf) != 0 && errno != ENOENT) {
+	if (config_file_unlink_staged(tmp_ovpn_conf) != 0) {
 		logmessage(SERVER_LOG_NAME,
 			   "cannot remove previous OpenVPN client export (errno=%d)", errno);
 		return 1;
