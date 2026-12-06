@@ -5,6 +5,8 @@ on:
     paths:
       - ".github/workflows/mtk-eth-cl45-status.yml"
       - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_eth_soc.c"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_eth_mac_id_policy.h"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_eth_mac_id_policy.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_eth_path.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_sgmii.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_eth_path_regmap_policy.h"
@@ -19,6 +21,8 @@ on:
     paths:
       - ".github/workflows/mtk-eth-cl45-status.yml"
       - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_eth_soc.c"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_eth_mac_id_policy.h"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_eth_mac_id_policy.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_eth_path.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_sgmii.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_eth_path_regmap_policy.h"
@@ -57,6 +61,10 @@ jobs:
             trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_rgmii_clock_policy.c \
             -o /tmp/mtk-rgmii-clock-policy
           /tmp/mtk-rgmii-clock-policy
+          cc -std=gnu89 -Wall -Wextra -Werror \\
+            trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_eth_mac_id_policy.c \\
+            -o /tmp/mtk-eth-mac-id-policy
+          /tmp/mtk-eth-mac-id-policy
       - name: Verify production callers preserve MDIO failures
         run: |
           python3 - <<'PY'
@@ -74,6 +82,8 @@ jobs:
           sgmii_source = (root / "mtk_sgmii.c").read_text()
           rgmii_policy = (root / "mtk_rgmii_clock_policy.h").read_text()
           rgmii_test = (root / "tests/mtk_rgmii_clock_policy.c").read_text()
+          mac_id_policy = (root / "mtk_eth_mac_id_policy.h").read_text()
+          mac_id_test = (root / "tests/mtk_eth_mac_id_policy.c").read_text()
 
           def function_body(text, signature):
               start = text.index(signature)
@@ -167,6 +177,8 @@ jobs:
               "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_ethsys_regmap_policy.c",
               "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_rgmii_clock_policy.h",
               "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_rgmii_clock_policy.c",
+              "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_eth_mac_id_policy.h",
+              "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_eth_mac_id_policy.c",
           )
           for path in required_paths:
               quoted_path = '"' + path + '"'
@@ -296,6 +308,16 @@ jobs:
           ):
               assert marker in path_test
 
+          add_mac = function_body(
+              source, "mtk_add_mac(struct mtk_eth *eth, struct device_node *np)")
+          assert '#include "mtk_eth_mac_id_policy.h"' in source
+          assert "of_property_read_u32(np, \"reg\", &id)" in add_mac
+          assert "mtk_eth_mac_id_is_valid(id, MTK_MAC_COUNT)" in add_mac
+          assert "of_get_property(np, \"reg\"" not in add_mac
+          assert add_mac.index("mtk_eth_mac_id_is_valid") < add_mac.index("eth->netdev[id]")
+          assert add_mac.index("mtk_eth_mac_id_is_valid") < add_mac.index("eth->mac[id]")
+          assert "return id < mac_count;" in mac_id_policy
+          assert "UINT_MAX" in mac_id_test
           prepare = function_body(
               source, "mtk_gmac0_prepare_trgmii_clock(void *context)")
           set_rate = function_body(

@@ -13,6 +13,7 @@
  */
 
 #include <linux/of_device.h>
+#include <linux/of.h>
 #include <linux/of_mdio.h>
 #include <linux/of_net.h>
 #include <linux/mfd/syscon.h>
@@ -30,6 +31,7 @@
 #include "mtk_mdio_clause45_policy.h"
 #include "mtk_ethsys_regmap_policy.h"
 #include "mtk_rgmii_clock_policy.h"
+#include "mtk_eth_mac_id_policy.h"
 
 #if defined(CONFIG_NET_MEDIATEK_HNAT) || defined(CONFIG_NET_MEDIATEK_HNAT_MODULE)
 #include "mtk_hnat/nf_hnat_mtk.h"
@@ -2775,17 +2777,17 @@ static const struct net_device_ops mtk_netdev_ops = {
 static int mtk_add_mac(struct mtk_eth *eth, struct device_node *np)
 {
 	struct mtk_mac *mac;
-	const __be32 *_id = of_get_property(np, "reg", NULL);
-	int id, err;
+	u32 id;
+	int err;
 
-	if (!_id) {
-		dev_err(eth->dev, "missing mac id\n");
-		return -EINVAL;
+	err = of_property_read_u32(np, "reg", &id);
+	if (err) {
+		dev_err(eth->dev, "failed to read mac id: %d\n", err);
+		return err;
 	}
 
-	id = be32_to_cpup(_id);
-	if (id >= MTK_MAC_COUNT) {
-		dev_err(eth->dev, "%d is not a valid mac id\n", id);
+	if (!mtk_eth_mac_id_is_valid(id, MTK_MAC_COUNT)) {
+		dev_err(eth->dev, "%u is not a valid mac id\n", id);
 		return -EINVAL;
 	}
 
