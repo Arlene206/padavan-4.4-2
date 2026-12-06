@@ -76,10 +76,13 @@ probe_loop = gethwid.split("/* search for acceptable hwaddr */", 1)[1].split(
 )[0]
 require("int probe_errno = 0;" in gethwid,
         "hardware-address scan must start with no inherited probe error")
-require(probe_loop.index("errno = 0;") <
-        probe_loop.index("ioctl(skfd, SIOCGIFHWADDR, ifr)") <
-        probe_loop.index("dhcp6c_duid_hwid_probe_errno(probe_errno, errno)"),
-        "each hardware-address probe must clear errno and record its own failure")
+probe_loop_compact = "".join(probe_loop.split())
+require(probe_loop_compact.index("probe_retries=0;") <
+        probe_loop_compact.index("errno=0;") <
+        probe_loop_compact.index("ioctl(skfd,SIOCGIFHWADDR,ifr)") <
+        probe_loop_compact.index("dhcp6c_duid_hwid_probe_should_retry(probe_status,&probe_retries)") <
+        probe_loop_compact.index("dhcp6c_duid_hwid_probe_errno(probe_errno,probe_status)"),
+        "each hardware-address probe must clear errno, retry only bounded EINTR and preserve its final error")
 require("if (l == 0 && probe_errno > 0)" in gethwid and
         "saved_errno = probe_errno;" in gethwid,
         "hard interface-probe errors must survive only when no usable address is found")
@@ -88,12 +91,16 @@ for test_name in (
     "test_expected_interface_probe_misses_are_ignored",
     "test_first_hard_interface_probe_error_is_preserved",
     "test_errno_less_interface_probe_failure_becomes_eio",
+    "test_interrupted_interface_probes_retry_with_a_bound",
+    "test_only_interrupted_probes_are_retryable",
 ):
     require(test_name in hwid_test and test_name + "();" in hwid_test,
             "missing hardware-address probe regression: " + test_name)
-require("dhcp6c_duid_hwid_probe_errno" in
-        shared_hwid_header.read_text(encoding="utf-8"),
-        "shared hardware-identity header must expose probe errno policy")
+hwid_policy_text = shared_hwid_header.read_text(encoding="utf-8")
+require("dhcp6c_duid_hwid_probe_errno" in hwid_policy_text and
+        "DHCP6C_DUID_HWID_MAX_RETRIES 4U" in hwid_policy_text and
+        "probe_errno != EINTR" in hwid_policy_text,
+        "shared hardware-identity header must expose errno and bounded EINTR retry policy")
 require("dhcp6c_duid_writev_all(fd, iov, 2, writev)" in busybox_source,
         "BusyBox must retry bounded EINTR and complete partial DUID writes")
 get_duid_start = busybox_source.index("int get_duid(")

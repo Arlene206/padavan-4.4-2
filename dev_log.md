@@ -1,3 +1,10 @@
+## 2026-12-06 — Update XY-C1 DUID probe source contract and handoff checkpoint
+
+- Exact XY-C1 #47651543775 on production SHA 7b3086a failed before firmware compilation at step 11, Verify DHCPv6 DUID staged-header contract. The staged-header checker still asserted the old single-shot `dhcp6c_duid_hwid_probe_errno(probe_errno, errno)` call; the new read-only SIOCGIFHWADDR loop uses a bounded EINTR retry helper and records the final `probe_status` instead.
+- Updated the checker to normalize whitespace and assert the ordered retry-counter reset, errno clear, hardware ioctl, bounded EINTR helper and probe-error preservation. It also requires both new GNU89 host regression test cases and the shared four-retry policy constant.
+- Exact docs/checker SHA ea849288 DHCPv6 publication workflow #47651719420 PASS after compacting the wrapped inline C-call matcher. Its AI handoff run #47651719435 failed because the handoff omitted the exact mandatory end-of-session checkpoint sentence; the handoff now carries the full requirement in the expected form.
+- This follow-up changes only checker/documentation files; DUID production source remains 7b3086a. The new XY-C1 host contract and firmware build/TRX/artifact gates are pending.
+
 ## 2026-12-06 — Normalize wrapped DHCPv6 DUID source-contract matching
 
 - Exact production run #47651543782 on 7b3086a passed the GNU89/ASan/UBSan policy compile and DUID regression, then failed only at the final inline source-contract assertion. The BusyBox error-preservation call wraps after its opening parenthesis, while the checker compared a literal with no intervening whitespace.
