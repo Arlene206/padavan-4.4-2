@@ -621,8 +621,8 @@ test_sku_transaction_commit_dirsync_failure_keeps_pair(const char *directory)
     ralink_test_fsync_interrupt_call = -1;
     ralink_test_fsync_fail_call = -1;
     CHECK(ralink_config_publish_atomic(&fp, temp_path, config_path) == 0);
-    CHECK(ralink_test_fsync_call_count == 1);
-    ralink_test_fsync_fail_call = 2;
+    CHECK(ralink_test_fsync_call_count == 2);
+    ralink_test_fsync_fail_call = 3;
     errno = 0;
     CHECK(ralink_config_symlink_transaction_commit(&transaction) < 0);
     CHECK(errno == EIO);
@@ -654,9 +654,39 @@ test_fsync_retries_eintr(const char *directory)
     ralink_test_fsync_interrupt_call = 1;
     CHECK(ralink_config_publish_atomic(&fp, temp_path, path) == 0);
     ralink_test_fsync_interrupt_call = -1;
-    CHECK(ralink_test_fsync_call_count == 2);
+    CHECK(ralink_test_fsync_call_count == 3);
     CHECK(fp == NULL);
     CHECK(read_file_equals(path, "durable after EINTR\n"));
+    CHECK(unlink(path) == 0);
+    return 0;
+}
+
+static int
+test_parent_directory_sync_failure_reports_visible_publish(const char *directory)
+{
+    char path[256], temp_path[300];
+    FILE *fp = NULL;
+
+    snprintf(path, sizeof(path), "%s/parent-sync-failure.dat", directory);
+    fp = fopen(path, "w");
+    CHECK(fp != NULL);
+    CHECK(fputs("previous-good-config\n", fp) >= 0);
+    CHECK(fclose(fp) == 0);
+
+    CHECK(ralink_config_open_atomic(path, temp_path, sizeof(temp_path), &fp) == 0);
+    CHECK(fp != NULL);
+    CHECK(fputs("new-visible-config\n", fp) >= 0);
+    ralink_test_fsync_call_count = 0;
+    ralink_test_fsync_interrupt_call = -1;
+    ralink_test_fsync_fail_call = 2;
+    errno = 0;
+    CHECK(ralink_config_publish_atomic(&fp, temp_path, path) < 0);
+    ralink_test_fsync_fail_call = -1;
+    CHECK(errno == EIO);
+    CHECK(fp == NULL);
+    CHECK(temp_path[0] == '\0');
+    CHECK(read_file_equals(path, "new-visible-config\n"));
+    CHECK(ralink_test_fsync_call_count == 2);
     CHECK(unlink(path) == 0);
     return 0;
 }
@@ -816,6 +846,7 @@ main(void)
     CHECK(test_path_overflow_has_no_side_effect(directory) == 0);
     CHECK(test_delayed_write_error() == 0);
     CHECK(test_fsync_retries_eintr(directory) == 0);
+    CHECK(test_parent_directory_sync_failure_reports_visible_publish(directory) == 0);
     CHECK(test_fsync_persistent_eintr_is_bounded(directory) == 0);
     CHECK(test_symlink_publication_replaces_live_link_atomically(directory) == 0);
     CHECK(test_symlink_publication_failure_preserves_destination(directory) == 0);

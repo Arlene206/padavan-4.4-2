@@ -2765,12 +2765,30 @@ gen_ralink_config(int is_soc_ap, int is_aband, int disable_autoscan)
 
 	if (ralink_config_publish_atomic(&fp, temp_path, dat_file) < 0) {
 		int primary_status = errno ? errno : EIO;
-		logmessage(LOGNAME, "Failed to publish wireless configuration %s", dat_file);
-		if (sku_transaction_active &&
-		    ralink_config_symlink_transaction_rollback(&sku_transaction) != 0) {
+
+		if (temp_path[0] != '\0') {
+			logmessage(LOGNAME, "Failed to publish wireless configuration %s", dat_file);
+			if (sku_transaction_active &&
+			    ralink_config_symlink_transaction_rollback(&sku_transaction) != 0) {
+				logmessage(LOGNAME,
+					   "wireless SKU rollback after config publication failure was incomplete (status=%d)",
+					   errno ? errno : EIO);
+			}
+		} else {
+			/*
+			 * rename() already published the .dat file. Keep the SKU link
+			 * on the same generation even though directory durability is
+			 * unconfirmed; never roll back only one side of the pair.
+			 */
 			logmessage(LOGNAME,
-				   "wireless SKU rollback after config publication failure was incomplete (status=%d)",
-				   errno ? errno : EIO);
+				   "wireless config %s is visible but parent directory durability is unconfirmed (status=%d)",
+				   dat_file, primary_status);
+			if (sku_transaction_active &&
+			    ralink_config_symlink_transaction_commit(&sku_transaction) != 0) {
+				logmessage(LOGNAME,
+					   "wireless SKU link is visible but directory durability is unconfirmed (status=%d)",
+					   errno ? errno : EIO);
+			}
 		}
 		errno = primary_status;
 		return ralink_config_sensitive_clear_return(

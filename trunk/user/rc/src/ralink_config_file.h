@@ -130,7 +130,7 @@ ralink_config_finish_stream(FILE *stream)
 }
 
 static inline int
-ralink_config_publish_atomic(FILE **stream, const char *temp_path,
+ralink_config_publish_atomic(FILE **stream, char *temp_path,
                              const char *path)
 {
     FILE *fp;
@@ -153,9 +153,19 @@ ralink_config_publish_atomic(FILE **stream, const char *temp_path,
         saved_errno = errno ? errno : EIO;
         (void)unlink(temp_path);
         errno = saved_errno;
+        return -1;
     }
 
-    return failed ? -1 : 0;
+    /*
+     * rename() has committed the new file name. Clear the staging path before
+     * the directory sync so callers can keep paired state changes consistent
+     * when the visible publication's crash durability cannot be confirmed.
+     */
+    temp_path[0] = '\0';
+    if (config_file_sync_parent(path) != 0)
+        return -1;
+
+    return 0;
 }
 
 static inline void
