@@ -16,6 +16,9 @@
 #ifndef DNSMASQ_FILE_FSYNC
 #define DNSMASQ_FILE_FSYNC(fd) fsync(fd)
 #endif
+#ifndef DNSMASQ_FILE_BACKUP_MKSTEMP
+#define DNSMASQ_FILE_BACKUP_MKSTEMP(path) mkstemp(path)
+#endif
 
 /* Preserve the staged file's preselected mode when publishing a related set. */
 #define DNSMASQ_FILE_PRESERVE_MODE ((mode_t)-1)
@@ -301,9 +304,14 @@ dnsmasq_file_backup_create(const char *destination, char *backup_path)
 		}
 		return -1;
 	}
-	fd = mkstemp(backup_path);
-	if (fd < 0)
+	fd = DNSMASQ_FILE_BACKUP_MKSTEMP(backup_path);
+	if (fd < 0) {
+		saved_errno = errno ? errno : EIO;
+		/* A failed allocator never transfers ownership of its template. */
+		backup_path[0] = '\0';
+		errno = saved_errno;
 		return -1;
+	}
 	if (close(fd) != 0) {
 		saved_errno = errno ? errno : EIO;
 		if (unlink(backup_path) == 0 || errno == ENOENT)

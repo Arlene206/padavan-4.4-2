@@ -1336,6 +1336,17 @@ jobs:
           assert "DNSMasq recovery start failed" in watchdog_recovery
           assert "trunk/user/rc/src/watchdog.c" in push_filters
           assert "trunk/user/rc/src/watchdog.c" in pr_filters
+          backup_create = function_body(dnsmasq_file_helper, "dnsmasq_file_backup_create(")
+          assert "fd = DNSMASQ_FILE_BACKUP_MKSTEMP(backup_path);" in backup_create
+          backup_create_call = backup_create.index("DNSMASQ_FILE_BACKUP_MKSTEMP(backup_path)")
+          backup_create_fail = backup_create.index("if (fd < 0)", backup_create_call)
+          backup_create_clear = backup_create.index("backup_path[0]", backup_create_fail)
+          backup_create_return = backup_create.index("return -1;", backup_create_fail)
+          assert backup_create_fail < backup_create_clear < backup_create_return
+          assert "test_backup_mkstemp_failure_does_not_unlink_collision" in static_hosts_test
+          assert "preserve-collision-target" in static_hosts_test
+          assert "DNSMASQ_FILE_BACKUP_MKSTEMP(path)" in dnsmasq_file_helper
+
           backup_discard = function_body(dnsmasq_file_helper, "dnsmasq_file_backup_discard_with_unlink(")
           assert "return dnsmasq_file_discard_with_unlink(backup_path, unlink_fn);" in backup_discard
           assert "return dnsmasq_file_backup_discard_with_unlink(backup_path, unlink);" in dnsmasq_file_helper

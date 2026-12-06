@@ -6,6 +6,11 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+static const char *backup_mkstemp_failure_path;
+static int backup_mkstemp_failure_enabled;
+static int dnsmasq_test_backup_mkstemp(char *path);
+#define DNSMASQ_FILE_BACKUP_MKSTEMP(path) dnsmasq_test_backup_mkstemp(path)
+
 /* Inject EINTR through the helper's narrow fsync seam, without linker wrapping. */
 static int fsync_interrupt_call = -1;
 static int fsync_fail_call = -1;
@@ -28,6 +33,18 @@ dnsmasq_test_fsync(int fd)
 
 #define DNSMASQ_FILE_FSYNC(fd) dnsmasq_test_fsync(fd)
 #include "dnsmasq_file.h"
+
+static int
+dnsmasq_test_backup_mkstemp(char *path)
+{
+	if (backup_mkstemp_failure_enabled) {
+		strcpy(path, backup_mkstemp_failure_path);
+		backup_mkstemp_failure_enabled = 0;
+		errno = EEXIST;
+		return -1;
+	}
+	return mkstemp(path);
+}
 
 static int discard_mock_result;
 static int discard_mock_error;
@@ -305,6 +322,54 @@ mock_publish_failure_after_selected_rename(FILE *fp, char *path,
         return -1;
     }
     return 0;
+}
+
+static void
+test_backup_mkstemp_failure_does_not_unlink_collision(void)
+{
+	char directory[] = "/tmp/dnsmasq-backup-mkstemp.XXXXXX";
+	char destination[256], stage[320], created_stage[320];
+	char backup[320], collision[256];
+	FILE *fp;
+	int recovery_status = -1;
+
+	assert(mkdtemp(directory) != NULL);
+	assert(snprintf(destination, sizeof(destination),
+			"%s/destination", directory) > 0);
+	assert(snprintf(stage, sizeof(stage),
+			"%s/stage.XXXXXX", directory) > 0);
+	assert(snprintf(backup, sizeof(backup),
+			"%s/backup.XXXXXX", directory) > 0);
+	assert(snprintf(collision, sizeof(collision),
+			"%s/collision", directory) > 0);
+
+	fp = fopen(destination, "w");
+	assert(fp != NULL && fputs("old-dnsmasq\n", fp) >= 0);
+	assert(fclose(fp) == 0);
+	fp = fopen(collision, "w");
+	assert(fp != NULL && fputs("preserve-collision-target\n", fp) >= 0);
+	assert(fclose(fp) == 0);
+	fp = dnsmasq_file_open(stage);
+	assert(fp != NULL && fputs("new-dnsmasq\n", fp) >= 0);
+	strcpy(created_stage, stage);
+
+	backup_mkstemp_failure_path = collision;
+	backup_mkstemp_failure_enabled = 1;
+	errno = 0;
+	assert(dnsmasq_file_publish_with_rollback_ops(
+		fp, stage, destination, backup, 0644, &recovery_status,
+		mock_publish_after_rename_failure) == -1);
+	assert(errno == EEXIST);
+	assert(backup_mkstemp_failure_enabled == 0);
+	assert(recovery_status == 0);
+	assert(stage[0] == '\0' && backup[0] == '\0');
+	assert(access(created_stage, F_OK) != 0 && errno == ENOENT);
+	read_exact(destination, "old-dnsmasq\n");
+	read_exact(collision, "preserve-collision-target\n");
+
+	assert(unlink(destination) == 0);
+	assert(unlink(collision) == 0);
+	assert(rmdir(directory) == 0);
 }
 
 static void
@@ -904,6 +969,7 @@ main(void)
 
 	test_discard_preserves_path_when_unlink_fails();
 	test_snapshot_set_discard_retries_transient_unlink();
+	test_backup_mkstemp_failure_does_not_unlink_collision();
 
 	assert(dnsmasq_valid_server_domain("example.com"));
 	assert(dnsmasq_valid_server_domain("sub-domain.example.co"));

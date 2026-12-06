@@ -1,3 +1,12 @@
+## 2026-12-06 — Do not unlink collision paths after DNSMasq backup mkstemp failure
+
+- `dnsmasq_file_backup_create()` returned on `mkstemp(backup_path) == -1` without clearing the mutable template. Its rollback publisher then called `dnsmasq_file_backup_discard(backup_path)` as cleanup; if the failed allocator left a colliding existing pathname in the template, the caller could unlink that unrelated file. Snapshot-set creation has the same shared helper exposure.
+- Added a narrow allocator seam and made the helper preserve the allocator errno while clearing `backup_path` before returning failure. Added a GNU89 regression through `dnsmasq_file_publish_with_rollback_ops()`: the injected allocator changes the template to an existing sentinel and returns `EEXIST`; wrapper cleanup must leave the sentinel and original destination intact while removing its owned staged file. Extended the lifecycle workflow's static contract to require clear-before-return ordering.
+- Exact `dnsmasq-lifecycle` Actions required for the resulting SHA; no local checkout, so GNU89/ASan/UBSan NOT RUN locally. Exact XY-C1 Build/TRX/artifact still required for firmware L3. Physical router L4 NOT VERIFIED.
+- Parent `1035e05c8fb500a74e35ab00af5a29cd806d0c5a`: OpenVPN client-secret workflow #47710889670 PASS, including both credential-staging and atomic-config ASan/UBSan regressions plus source contract; XY-C1 #47710889679 remained IN_PROGRESS with Build running and TRX/artifact pending at last poll. AI handoff #47710889749, HTTPD #47710889698 and NVRAM #47710889639 PASS. The `_eval` SHA `d53e45cc6fe421054667e8fa42165d47957a1e2a` has separate XY-C1 #47708769279 SUCCESS (Build/TRX/artifact) only for that source SHA.
+
+---
+
 ## 2026-12-06 — Preserve unowned paths when OpenVPN mkstemp fails
 
 - Both OpenVPN atomic writers passed a mutable `mkstemp()` template to their common cleanup path even when allocation returned `-1`. A failed `mkstemp` does not grant ownership of the mutated candidate path; after collision exhaustion, cleanup could unlink a pre-existing file that caused the final `EEXIST`.
