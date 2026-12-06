@@ -7,6 +7,8 @@ on:
       - "trunk/user/rc/src/tests/dhcp6c_config_file.c"
       - "trunk/user/rc/src/config_file_sync.h"
       - "trunk/user/rc/src/net_wan6.c"
+      - "trunk/user/shared/src/dhcp6c_duid_file_policy.h"
+      - "trunk/user/shared/src/tests/dhcp6c_duid_file_policy.c"
       - ".github/workflows/dhcp6c-config-publication.yml"
   pull_request:
     paths:
@@ -14,6 +16,8 @@ on:
       - "trunk/user/rc/src/tests/dhcp6c_config_file.c"
       - "trunk/user/rc/src/config_file_sync.h"
       - "trunk/user/rc/src/net_wan6.c"
+      - "trunk/user/shared/src/dhcp6c_duid_file_policy.h"
+      - "trunk/user/shared/src/tests/dhcp6c_duid_file_policy.c"
       - ".github/workflows/dhcp6c-config-publication.yml"
   workflow_dispatch:
 
@@ -39,6 +43,16 @@ jobs:
             -o "$RUNNER_TEMP/dhcp6c-config-publication"
           ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
             "$RUNNER_TEMP/dhcp6c-config-publication"
+      - name: Compile and run DHCPv6 DUID safe-file policy regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror \
+            -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -I trunk/user/shared/src \
+            trunk/user/shared/src/tests/dhcp6c_duid_file_policy.c \
+            -o "$RUNNER_TEMP/dhcp6c-duid-file-policy"
+          ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 UBSAN_OPTIONS=halt_on_error=1 \
+            "$RUNNER_TEMP/dhcp6c-duid-file-policy"
       - name: Check DHCPv6 production publication contract
         run: |
           python3 - <<'PY'
