@@ -308,7 +308,8 @@ preflight_checks = (
 preflight_positions = [itunes_config_compact.index(item) for item in preflight_checks]
 assert preflight_positions == sorted(preflight_positions)
 assert "mkdir(conf_path" not in itunes_config
-assert "errno=config_status;return config_status;" in itunes_config_compact
+# Whitespace is removed from itunes_config_compact, including after the return keyword.
+assert "errno=config_status;returnconfig_status;" in itunes_config_compact
 assert itunes_config_compact.index("if(config_status!=0)") < itunes_config_compact.index("config_status=update_firefly_conf(")
 assert itunes_config_compact.index("config_status=update_firefly_conf(") < itunes_config_compact.index('launch_status=eval("/usr/bin/mt-daapd","-c",conf_new);')
 assert "rename(conf_old, conf_new)" not in itunes_config

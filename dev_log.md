@@ -1,3 +1,9 @@
+## 2026-12-06 — Correct Firefly errno assertion after whitespace compaction
+
+- The process-lifecycle integration checker failed on parent `491d45417fe510208f4523498ec42fb44b355fbc` at its Firefly configuration-directory error-propagation assertion. It built `itunes_config_compact = "".join(itunes_config.split())`, which removes every whitespace character, but then searched that compact string for `return config_status` (containing a space). The assertion was therefore impossible even though production correctly executes `errno = config_status; return config_status;`.
+- Corrected only the compact-string expectation to `errno=config_status;returnconfig_status;` and documented why the return token has no separator in that representation. No product code changed. The workflow is path-triggered by this checker, so the new main SHA will rerun the full process fail-closed regression.
+- Parent `e1a90d51038992a6a725b648f79aed0fc3bf939b`: DHCPv6 config/DUID retry suite #47648403808 PASS, process lifecycle inventory #47648403851 PASS, AI handoff docs #47648403888 PASS; XY-C1 #47648403940 was IN_PROGRESS. The separate process inventory-and-lifecycle fail-closed regression #47648068046 on parent `491d4541` failed solely at this checker assertion; rerun after this change.
+
 ## 2026-12-06 — Bound interrupted cleanup retries for DHCPv6 DUID files
 
 - `net_wan6.c` still used raw one-shot `unlink(duid_file)` in three places: clearing a stale `/tmp/dhcp6c_duid` before exclusive creation, cleaning up after `fdopen()` failure, and cleaning up after a write/close failure. An `EINTR` could leave stale or incomplete state and make the next exclusive create fail.

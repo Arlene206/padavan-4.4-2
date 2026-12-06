@@ -1,10 +1,10 @@
 ## Current repository state
 
-- Main-only continuous development; fetch the live ref and exact-head push Actions before every write because parallel sessions can advance `main`. This DUID cleanup retry slice is parented to `491d45417fe510208f4523498ec42fb44b355fbc`; its commit SHA is recorded below.
+- Main-only continuous development; fetch the live ref and exact-head push Actions before every write because parallel sessions can advance `main`. This Firefly checker correction is parented to `e1a90d51038992a6a725b648f79aed0fc3bf939b`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only.
-- Parent `491d4541`: AI handoff #47648068012, MiniUPnP UDP #47648067992, LLTD lifecycle #47648068024, HTTPD #47648067978, MiniUPnP NFQUEUE #47648067952, 802.1x #47648068091 and MiniUPnP select #47648067998 PASS. Process inventory/lifecycle #47648068046 was IN_PROGRESS at last inspection.
-- Existing DUID failure-reporting hardening is from `ac7341e170d9b2d64233517ecb2876d915e1337f`; before this slice all three DUID removal sites still used raw one-shot `unlink(duid_file)`. This commit switches them to the shared EINTR-bounded helper and adds retry-exhaustion coverage.
-- Previous matching firmware L3 is verified only for product source `50a42fe36957c60317ef6f0649f3819c1b385f08`. The later Firefly source `328839a8` XY-C1 #47647429825 had been IN_PROGRESS; it does not validate this newer DUID source. Require same-SHA XY-C1 Build, TRX verification and artifact upload before claiming new L3. Physical-router L4 remains NOT VERIFIED.
+- Exact parent `e1a90d51`: DHCPv6 config/DUID cleanup regression #47648403808 PASS, process lifecycle inventory #47648403851 PASS, AI handoff documentation #47648403888 PASS. XY-C1 #47648403940 was IN_PROGRESS at the last poll.
+- The prior process fail-closed run #47648068046 on `491d4541` failed in `scripts/check_process_lifecycle_integration.py` because an assertion searched for whitespace in a string after all whitespace had been removed. This commit corrects that checker-only mismatch; its exact-head process fail-closed workflow must run.
+- Firmware L3 is currently verified only on older product source `50a42fe36957c60317ef6f0649f3819c1b385f08`. The current DUID cleanup production change is `e1a90d51038992a6a725b648f79aed0fc3bf939b`; XY-C1 #47648403940 must complete Build, TRX verification and artifact upload on that same SHA before new L3 can be claimed. Physical-router L4 NOT VERIFIED.
 
 - Storage code sequence: safe-remove swapoff errno `1ab8d64921ad7ddeac7e985c7627c3ce0fd45383`; physical eject failure errno `3a7af8c1f8756e3542d3fcef2f57032d88283e50`; per-disk errno `2e80077c41b64f1ce0775be90756d92ffb946996`; wrapper errno across unlock/retry `2872b83a8e8402d5139849c34ca017802e026edd`; safe-remove inventory normalization `91203969c54a8c43c69c39735405db40a439c5f4`; physical-eject swap/partition/mount inventory normalization `8201f145020e1e0b1f4bf44c93ca6643d3fb1744`.
 - CI order: exact 9120 storage #47638998915 and HTTPD #47638999014 failed due old assertion requiring unlock before first result test; `2be53aeb` replaced assertion but its embedded Python block had bad YAML indentation, making HTTPD #47639365212 and storage #47639364146 immediately fail with zero jobs. This follow-up replaces the entire region with uniformly YAML-indented Python lines (10 spaces); no source code changed.
@@ -12,12 +12,14 @@
 
 ## Active task
 
-1. Validate the DUID cleanup retry hardening on the exact commit: stale-path removal, stream-setup failure cleanup and write/close failure cleanup must all use `config_file_unlink_staged()`, with no raw `unlink(duid_file)` remaining. The GNU89 regression must exhaust the configured EINTR retry bound and preserve `EINTR`.
-2. Require exact-head DHCPv6 config publication source-contract + GNU89/ASan/UBSan regression to PASS, then run XY-C1 on the same product-source SHA (Build, TRX verification, artifact upload) before claiming firmware L3.
-3. Parent `491d4541` AI handoff, HTTPD, LLTD, MiniUPnP UDP/NFQUEUE/select and 802.1x checks PASS; process inventory/lifecycle #47648068046 was IN_PROGRESS. Continue a distinct source-backed reliability slice while CI is pending. Frozen backup stays read-only; physical-router L4 NOT VERIFIED.
+1. Validate `scripts/check_process_lifecycle_integration.py` after fixing its impossible compact-string assertion: `itunes_config_compact` removes whitespace, so its error-propagation contract must search for `errno=config_status;returnconfig_status;`. Run the full exact-head `Process inventory and lifecycle fail-closed regression` workflow.
+2. Poll XY-C1 #47648403940 for the DUID-cleanup source `e1a90d51038992a6a725b648f79aed0fc3bf939b`; require Build, TRX verification and artifact upload all PASS on this same SHA before claiming L3.
+3. Exact parent `e1a90d51`: DHCPv6 #47648403808, process lifecycle inventory #47648403851 and AI handoff #47648403888 PASS. Continue another distinct source-backed reliability slice while CI runs; frozen backup stays read-only and physical-router L4 NOT VERIFIED.
 
 ## Verification boundary
 
+- Exact `e1a90d51038992a6a725b648f79aed0fc3bf939b`: DHCPv6 config/DUID retry suite #47648403808 PASS; process lifecycle inventory #47648403851 PASS; AI handoff documentation #47648403888 PASS; XY-C1 #47648403940 IN_PROGRESS at last poll.
+- Exact parent `491d45417fe510208f4523498ec42fb44b355fbc`: process inventory-and-lifecycle fail-closed #47648068046 FAILED only at the checker assertion that expected a space inside an already whitespace-compacted C fragment. The production `errno` assignment and return are adjacent after compaction; this commit corrects the assertion and triggers a fresh exact-head run.
 - Exact parent `491d45417fe510208f4523498ec42fb44b355fbc`: AI handoff #47648068012 PASS; MiniUPnP UDP #47648067992, NFQUEUE #47648067952 and select #47648067998 PASS; LLTD lifecycle #47648068024 PASS; HTTPD #47648067978 PASS; 802.1x #47648068091 PASS. Process inventory/lifecycle #47648068046 was IN_PROGRESS at last inspection.
 - Current DUID cleanup retry change is a new production firmware input. No exact-head DHCPv6 or XY-C1 result exists until its new SHA's runs complete; previous product source `50a42fe` remains the last L3-verified tree. Physical-router L4 NOT VERIFIED.
 - Exact parent `1b780fcf6bb2c2597a06357a59182ac8d6b853f0`: DHCPv6 configuration durability #47647524157 PASS; WAN DHCP callback #47647524151 PASS. AI handoff #47647524203 failed only at the 120-entry rolling-log threshold; corrected by this checkpoint. No production C source changed in `1b780fc`.
@@ -61,7 +63,7 @@
 
 ## Exact first action for the next GPT
 
-Fetch live main and exact-head push Actions. Verify DHCPv6 config publication after the DUID unlink helper change: check all three source call sites, zero raw DUID unlinks, the GNU89 bounded-retry exhaustion regression and the workflow source contract. Then require same-SHA XY-C1 Build/TRX/artifact before asserting L3. Process #47648068046 was pending on the parent. Continue another independent source-backed task while checks are pending; never touch the frozen backup. Physical-router L4 NOT VERIFIED.
+Fetch live main and exact-head push Actions. Confirm the process fail-closed regression reruns after the compacted Firefly errno assertion fix; the previous failure was checker-only. Poll XY-C1 #47648403940 for the DUID cleanup commit `e1a90d51` and require Build/TRX/artifact all PASS on the same SHA before asserting L3. Then continue an independent source-backed reliability fix; never touch the frozen backup. Physical-router L4 NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 
