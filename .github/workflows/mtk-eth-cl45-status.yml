@@ -9,8 +9,6 @@ on:
       - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_mdio_clause45_policy.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_ethsys_regmap_policy.h"
       - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_ethsys_regmap_policy.c"
-      - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_ethsys_regmap_policy.h"
-      - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_ethsys_regmap_policy.c"
   pull_request:
     paths:
       - ".github/workflows/mtk-eth-cl45-status.yml"
@@ -143,8 +141,8 @@ jobs:
           )
           for path in required_paths:
               quoted_path = '"' + path + '"'
-              assert quoted_path in push_paths, "missing push filter: " + path
-              assert quoted_path in pull_request_paths, "missing PR filter: " + path
+              assert push_paths.count(quoted_path) == 1, "missing/duplicate push filter: " + path
+              assert pull_request_paths.count(quoted_path) == 1, "missing/duplicate PR filter: " + path
 
           link_adjust = function_body(
               source, "mtk_phy_link_adjust(struct net_device *dev)")

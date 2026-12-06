@@ -1,4 +1,5 @@
 #include <assert.h>
+#include <stddef.h>
 #include <errno.h>
 
 #include "../mtk_ethsys_regmap_policy.h"
