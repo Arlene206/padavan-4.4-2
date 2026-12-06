@@ -126,7 +126,7 @@ def path_filter_match_count(filters, path):
         entry = line.strip()
         if not entry.startswith("- "):
             continue
-        pattern = entry[2:].strip().strip("\\"'")
+        pattern = entry[2:].strip().strip('"').strip("'")
         if fnmatchcase(path, pattern):
             matches += 1
     return matches
