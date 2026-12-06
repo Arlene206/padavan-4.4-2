@@ -1,3 +1,12 @@
+## 2026-12-06 UTC — Clear stale errno before network interface mutators
+
+- Follow the checked-reader cleanup by clearing errno before every remaining interface mutator/probe ioctl in `netutils.c`: MTU/MAC setters, VLAN operations, bridge create/delete and membership operations, bridge inventory, and bridge-port teardown.
+- These paths preserve the first ioctl error across `close()` and use EIO as the no-errno fallback. Without the pre-call clear, an errno-less syscall failure could retain an unrelated previous errno and misreport the failed operation.
+- Extend the interface errno workflow's source contract to require the reset immediately before all covered calls. Keep each bridge cleanup operation's existing first-error and ownership semantics.
+- Run exact-head interface IRQ, WAN route and XY-C1 Actions; watch for static-contract regressions.
+
+---
+
 ## 2026-12-06 UTC — Clear stale errno in checked interface readers
 
 - Extend the fail-safe ioctl errno rule to `get_interface_mtu_status()`, `get_interface_hwaddr_status()` and `get_interface_addr4()`. These readers previously trusted a positive `errno` after ioctl without clearing it first, so an errno-less failure could inherit an unrelated caller error instead of reporting EIO.

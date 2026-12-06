@@ -372,5 +372,32 @@ jobs:
               clear_position = ifconfig_body.rfind("errno = 0;", 0, call_position)
               assert clear_position >= 0
               assert ifconfig_body.find("ioctl(sockfd,", clear_position + len("errno = 0;")) == call_position
+          def assert_errno_reset_before(body, call, context):
+              call_pos = body.index(call)
+              clear_pos = body.rfind("errno = 0;", 0, call_pos)
+              assert clear_pos >= 0 and not body[clear_pos + len("errno = 0;"):call_pos].strip(), context
+
+          for signature, call in (
+              ("set_interface_mtu(const char *ifname, int mtu)", "ret = ioctl(sockfd, SIOCSIFMTU, &ifr);"),
+              ("set_interface_hwaddr(const char *ifname, const char *mac_str)", "ret = ioctl(sockfd, SIOCSIFHWADDR, &ifr);"),
+              ("vconfig_add_if(const char *ifname, unsigned int vid)", "ret = ioctl(sockfd, SIOCSIFVLAN, &ifr);"),
+              ("vconfig_egress_map(const char *vifname, int skb_prio, int qos_prio)", "ret = ioctl(sockfd, SIOCSIFVLAN, &ifr);"),
+              ("vconfig_del_if(const char *vifname)", "ret = ioctl(sockfd, SIOCSIFVLAN, &ifr);"),
+              ("br_add_del_bridge(const char *brname", "ret = ioctl(sockfd, (is_add) ? SIOCBRADDBR : SIOCBRDELBR, bridge_name);"),
+              ("br_bridge_is_empty(const char *brname)", "ret = ioctl(sockfd, SIOCDEVPRIVATE, &bridge_ifr);"),
+              ("br_add_del_if_internal(const char *brname", "ret = ioctl(sockfd, SIOCGIFINDEX, &ifr);"),
+              ("br_add_del_if_internal(const char *brname", "ret = ioctl(sockfd, (is_add) ? SIOCBRADDIF : SIOCBRDELIF, &ifr);"),
+              ("br_del_all_ifs(const char *brname", "if (ioctl(sockfd, SIOCDEVPRIVATE, &ifr) < 0)"),
+              ("br_del_all_ifs(const char *brname", "ret = ioctl(sockfd, SIOCBRDELIF, &ifr);"),
+              ("br_del_all_ifs(const char *brname", "ret = ioctl(sockfd, SIOCGIFNAME, &ifr);"),
+              ("br_del_all_ifs(const char *brname", "ret = ioctl(sockfd, SIOCGIFFLAGS, &ifr);"),
+              ("br_del_all_ifs(const char *brname", "ret = ioctl(sockfd, SIOCSIFFLAGS, &ifr);"),
+          ):
+              assert_errno_reset_before(function_body(source, signature), call, signature + ": " + call)
+          assert_errno_reset_before(
+              function_body(source, "bridge_has_ifindex(int sockfd"),
+              "if (ioctl(sockfd, SIOCDEVPRIVATE, &bridge_ifr) < 0)",
+              "bridge membership inventory ioctl",
+          )
           print("interface IRQ/flags/MTU/MAC/ifconfig/VLAN/bridge/IPv4/bridge errno cleanup: PASS")
           PY

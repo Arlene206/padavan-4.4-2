@@ -815,6 +815,7 @@ set_interface_mtu(const char *ifname, int mtu)
 	}
 	ifr.ifr_mtu = mtu;
 
+	errno = 0;
 	ret = ioctl(sockfd, SIOCSIFMTU, &ifr);
 	if (ret < 0)
 		saved_errno = errno;
@@ -894,6 +895,7 @@ set_interface_hwaddr(const char *ifname, const char *mac_str)
 		return -1;
 	}
 
+	errno = 0;
 	ret = ioctl(sockfd, SIOCSIFHWADDR, &ifr);
 	if (ret < 0)
 		saved_errno = errno;
@@ -991,6 +993,7 @@ vconfig_add_if(const char *ifname, unsigned int vid)
 	ifr.cmd = ADD_VLAN_CMD;
 	ifr.u.VID = vid;
 
+	errno = 0;
 	ret = ioctl(sockfd, SIOCSIFVLAN, &ifr);
 	if (ret < 0)
 		saved_errno = errno;
@@ -1022,6 +1025,7 @@ vconfig_egress_map(const char *vifname, int skb_prio, int qos_prio)
 	ifr.u.skb_priority = skb_prio;
 	ifr.vlan_qos = qos_prio;
 
+	errno = 0;
 	ret = ioctl(sockfd, SIOCSIFVLAN, &ifr);
 	if (ret < 0)
 		saved_errno = errno;
@@ -1051,6 +1055,7 @@ vconfig_del_if(const char *vifname)
 	}
 	ifr.cmd = DEL_VLAN_CMD;
 
+	errno = 0;
 	ret = ioctl(sockfd, SIOCSIFVLAN, &ifr);
 	if (ret < 0)
 		saved_errno = errno;
@@ -1073,6 +1078,7 @@ br_add_del_bridge(const char *brname, int is_add)
 	if ((sockfd = socket(AF_INET, SOCK_STREAM, 0)) < 0)
 		return -1;
 
+	errno = 0;
 	ret = ioctl(sockfd, (is_add) ? SIOCBRADDBR : SIOCBRDELBR, bridge_name);
 	saved_errno = ret < 0 ? (errno > 0 ? errno : EIO) : 0;
 
@@ -1107,6 +1113,7 @@ bridge_has_ifindex(int sockfd, const char *brname, int ifindex)
 		return -1;
 	}
 	bridge_ifr.ifr_data = (char *)args;
+	errno = 0;
 	if (ioctl(sockfd, SIOCDEVPRIVATE, &bridge_ifr) < 0)
 		return -1;
 
@@ -1136,6 +1143,7 @@ br_bridge_is_empty(const char *brname)
 		return -1;
 
 	bridge_ifr.ifr_data = (char *)&args;
+	errno = 0;
 	ret = ioctl(sockfd, SIOCDEVPRIVATE, &bridge_ifr);
 	saved_errno = ret < 0 ? (errno > 0 ? errno : EIO) : 0;
 	close(sockfd);
@@ -1166,6 +1174,7 @@ br_add_del_if_internal(const char *brname, const char *ifname, int is_add,
 		errno = netutils_errno_after_close(-1, saved_errno);
 		return -1;
 	}
+	errno = 0;
 	ret = ioctl(sockfd, SIOCGIFINDEX, &ifr);
 	if (ret < 0) {
 		saved_errno = errno > 0 ? errno : EIO;
@@ -1198,6 +1207,7 @@ br_add_del_if_internal(const char *brname, const char *ifname, int is_add,
 		return 0;
 	}
 
+	errno = 0;
 	ret = ioctl(sockfd, (is_add) ? SIOCBRADDIF : SIOCBRDELIF, &ifr);
 	saved_errno = ret < 0 ? (errno > 0 ? errno : EIO) : 0;
 	if (ret == 0 && changed_out)
@@ -1265,6 +1275,7 @@ br_del_all_ifs(const char *brname, int do_if_down, int do_if_rem)
 		return -1;
 	}
 	ifr.ifr_data = (char *)&args;
+	errno = 0;
 	if (ioctl(sockfd, SIOCDEVPRIVATE, &ifr) < 0) {
 		saved_errno = errno > 0 ? errno : EIO;
 		close(sockfd);
@@ -1277,6 +1288,7 @@ br_del_all_ifs(const char *brname, int do_if_down, int do_if_rem)
 			continue;
 		ifr.ifr_data = NULL;
 		ifr.ifr_ifindex = ifindices[i];
+		errno = 0;
 		ret = ioctl(sockfd, SIOCBRDELIF, &ifr);
 		if (ret < 0 && status == 0)
 			saved_errno = errno > 0 ? errno : EIO;
@@ -1292,6 +1304,7 @@ br_del_all_ifs(const char *brname, int do_if_down, int do_if_rem)
 				continue;
 			memset(&ifr, 0, sizeof(ifr));
 			ifr.ifr_ifindex = ifindices[i];
+			errno = 0;
 			ret = ioctl(sockfd, SIOCGIFNAME, &ifr);
 			if (ret < 0 && status == 0)
 			saved_errno = errno > 0 ? errno : EIO;
@@ -1299,6 +1312,7 @@ br_del_all_ifs(const char *brname, int do_if_down, int do_if_rem)
 			if (ret < 0)
 				continue;
 			if (do_if_down) {
+				errno = 0;
 				ret = ioctl(sockfd, SIOCGIFFLAGS, &ifr);
 				if (ret < 0 && status == 0)
 			saved_errno = errno > 0 ? errno : EIO;
@@ -1308,6 +1322,7 @@ br_del_all_ifs(const char *brname, int do_if_down, int do_if_rem)
 				if (bridge_cleanup_should_set_interface_down(
 						do_if_down, (ifr.ifr_flags & IFF_UP) != 0)) {
 					ifr.ifr_flags &= ~(IFF_UP);
+					errno = 0;
 					ret = ioctl(sockfd, SIOCSIFFLAGS, &ifr);
 					if (ret < 0 && status == 0)
 			saved_errno = errno > 0 ? errno : EIO;
