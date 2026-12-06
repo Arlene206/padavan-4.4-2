@@ -16,7 +16,7 @@
  */
 #define HTTPD_UPLOAD_IMAGE_SIZE_OFFSET 12U
 #define HTTPD_UPLOAD_IMAGE_PRODUCT_ID_OFFSET 36U
-#define HTTPD_UPLOAD_IMAGE_PRODUCT_ID_MAX 12U
+#define HTTPD_UPLOAD_IMAGE_PRODUCT_ID_MAX 23U
 #define HTTPD_UPLOAD_IMAGE_PRODUCT_MISMATCH (-2)
 
 static inline uint32_t
@@ -34,6 +34,7 @@ httpd_upload_image_header_check(const void *buffer, size_t header_size,
 				long *file_length)
 {
 	const unsigned char *bytes = (const unsigned char *)buffer;
+	unsigned char expected_product_id[HTTPD_UPLOAD_IMAGE_PRODUCT_ID_MAX];
 	size_t product_id_length;
 	uint32_t payload_size;
 
@@ -50,9 +51,24 @@ httpd_upload_image_header_check(const void *buffer, size_t header_size,
 	}
 
 	product_id_length = strlen(product_id);
-	if (product_id_length > HTTPD_UPLOAD_IMAGE_PRODUCT_ID_MAX ||
-	    memcmp(bytes + HTTPD_UPLOAD_IMAGE_PRODUCT_ID_OFFSET,
-		   product_id, product_id_length) != 0) {
+	if (product_id_length == 0U) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (product_id_length > HTTPD_UPLOAD_IMAGE_PRODUCT_ID_MAX) {
+		errno = EACCES;
+		return HTTPD_UPLOAD_IMAGE_PRODUCT_MISMATCH;
+	}
+
+	/*
+	 * mkimage stores a fixed-width, zero-padded product ID. Compare the
+	 * complete field so a matching prefix (or nonzero bytes after a NUL)
+	 * cannot authorize firmware for another board.
+	 */
+	memset(expected_product_id, 0, sizeof(expected_product_id));
+	memcpy(expected_product_id, product_id, product_id_length);
+	if (memcmp(bytes + HTTPD_UPLOAD_IMAGE_PRODUCT_ID_OFFSET,
+		   expected_product_id, sizeof(expected_product_id)) != 0) {
 		errno = EACCES;
 		return HTTPD_UPLOAD_IMAGE_PRODUCT_MISMATCH;
 	}

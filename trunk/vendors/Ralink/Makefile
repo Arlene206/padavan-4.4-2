@@ -8,6 +8,10 @@ IMAGE           = $(IMAGEDIR)/$(IMAGE_NAME)
 KERNELZ         = $(IMAGEDIR)/zImage
 RAMDISK         = $(IMAGEDIR)/ramdisk
 BOARD_DIR       = $(ROOTDIR)/configs/boards/$(CONFIG_FIRMWARE_PRODUCT_ID)
+BOARD_PID       := $(shell awk '$1 == "\043define" && $2 == "BOARD_PID" { gsub(/"/, "", $3); print $3; exit }' "$(BOARD_DIR)/board.h")
+ifeq ($(strip $(BOARD_PID)),)
+$(error BOARD_PID missing from $(BOARD_DIR)/board.h)
+endif
 SINGLESKU_DIR   = $(ROOTDIR)/vendors/Ralink
 
 # === Compression/Alignment ===
@@ -99,5 +103,5 @@ endif
 		RSIZE=`wc -c $(RAMDISK) | awk '{print $$1}'` ; \
 		KRN_SIZE=`expr $$ISIZE - $$RSIZE + 64` ; \
 		$(MKIMAGE_TOOL) -A mips -O linux -T kernel -C $(COMP) -a $(LOAD_ADDR) -e $$ENTRY -k $$KRN_SIZE \
-		-n $(CONFIG_FIRMWARE_PRODUCT_ID) -V $(FIRMWARE_KERNEL_VER) $(FIRMWARE_ROOTFS_VER) \
+		-n "$(BOARD_PID)" -V $(FIRMWARE_KERNEL_VER) $(FIRMWARE_ROOTFS_VER) \
 		-d $(KERNELZ).$(COMP) $(IMAGE) )

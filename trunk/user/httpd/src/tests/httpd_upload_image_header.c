@@ -63,6 +63,79 @@ test_image_header_parser_accepts_unaligned_buffer(void)
 }
 
 static void
+test_image_header_parser_matches_exact_mkimage_product_id(void)
+{
+	unsigned char header[TEST_IMAGE_HEADER_SIZE];
+	long file_length = -1;
+	const char max_product_id[] = "12345678901234567890123";
+	const char overlong_product_id[] = "123456789012345678901234";
+
+	memset(header, 0, sizeof(header));
+	write_be32(header, TEST_IMAGE_MAGIC);
+	write_be32(header + HTTPD_UPLOAD_IMAGE_SIZE_OFFSET, 0x4321U);
+
+	/* Board IDs longer than the old 12-byte limit remain installable. */
+	memcpy(header + HTTPD_UPLOAD_IMAGE_PRODUCT_ID_OFFSET,
+	       "NETGEAR-R7450", sizeof("NETGEAR-R7450") - 1U);
+	assert(httpd_upload_image_header_check(
+		header, sizeof(header), TEST_IMAGE_MAGIC,
+		"NETGEAR-R7450", &file_length) == 0);
+	assert(file_length == (long)sizeof(header) + 0x4321L);
+
+	/* A valid prefix must not authorize a different product ID. */
+	memset(header + HTTPD_UPLOAD_IMAGE_PRODUCT_ID_OFFSET, 0,
+	       HTTPD_UPLOAD_IMAGE_PRODUCT_ID_MAX);
+	memcpy(header + HTTPD_UPLOAD_IMAGE_PRODUCT_ID_OFFSET, "XY-C1evil", 9U);
+	file_length = -1;
+	errno = 0;
+	assert(httpd_upload_image_header_check(
+		header, sizeof(header), TEST_IMAGE_MAGIC,
+		"XY-C1", &file_length) == HTTPD_UPLOAD_IMAGE_PRODUCT_MISMATCH);
+	assert(errno == EACCES);
+	assert(file_length == -1);
+
+	/* Nonzero data after an embedded NUL is not a canonical mkimage ID. */
+	memset(header + HTTPD_UPLOAD_IMAGE_PRODUCT_ID_OFFSET, 0,
+	       HTTPD_UPLOAD_IMAGE_PRODUCT_ID_MAX);
+	memcpy(header + HTTPD_UPLOAD_IMAGE_PRODUCT_ID_OFFSET, "XY-C1", 5U);
+	header[HTTPD_UPLOAD_IMAGE_PRODUCT_ID_OFFSET + 6U] = (unsigned char)'x';
+	file_length = -1;
+	errno = 0;
+	assert(httpd_upload_image_header_check(
+		header, sizeof(header), TEST_IMAGE_MAGIC,
+		"XY-C1", &file_length) == HTTPD_UPLOAD_IMAGE_PRODUCT_MISMATCH);
+	assert(errno == EACCES);
+	assert(file_length == -1);
+
+	/* mkimage supports a full 23-byte identifier without a trailing NUL. */
+	memset(header + HTTPD_UPLOAD_IMAGE_PRODUCT_ID_OFFSET, 0,
+	       HTTPD_UPLOAD_IMAGE_PRODUCT_ID_MAX);
+	memcpy(header + HTTPD_UPLOAD_IMAGE_PRODUCT_ID_OFFSET,
+	       max_product_id, HTTPD_UPLOAD_IMAGE_PRODUCT_ID_MAX);
+	file_length = -1;
+	assert(httpd_upload_image_header_check(
+		header, sizeof(header), TEST_IMAGE_MAGIC,
+		max_product_id, &file_length) == 0);
+	assert(file_length == (long)sizeof(header) + 0x4321L);
+
+	/* The maker's field limit is authoritative, never silently truncated. */
+	errno = 0;
+	file_length = -1;
+	assert(httpd_upload_image_header_check(
+		header, sizeof(header), TEST_IMAGE_MAGIC,
+		overlong_product_id, &file_length) == HTTPD_UPLOAD_IMAGE_PRODUCT_MISMATCH);
+	assert(errno == EACCES);
+	assert(file_length == -1);
+
+	/* An empty configured board ID is invalid, not a wildcard. */
+	errno = 0;
+	assert(httpd_upload_image_header_check(
+		header, sizeof(header), TEST_IMAGE_MAGIC, "", &file_length) == -1);
+	assert(errno == EINVAL);
+	assert(file_length == -1);
+}
+
+static void
 test_nvram_profile_length_must_fit_signed_long(void)
 {
 	long file_length = 17L;
@@ -98,7 +171,8 @@ int
 main(void)
 {
 	test_image_header_parser_accepts_unaligned_buffer();
+	test_image_header_parser_matches_exact_mkimage_product_id();
 	test_nvram_profile_length_must_fit_signed_long();
-	puts("HTTPD unaligned firmware image header regression: OK");
+	puts("HTTPD firmware image product ID regression: OK");
 	return 0;
 }

@@ -1,3 +1,10 @@
+## 2026-12-06 — Firmware image identity alignment
+
+- HTTPD's stale 12-byte product limit disagreed with mkimage's 23-byte field; prefix-only matching could authorize a different board's image. The maker also used the board-folder name instead of the selected `BOARD_PID`, breaking JDCLOUD IDs.
+- Align mkimage's `-n` with `BOARD_PID`, match all 23 zero-padded bytes, and add boundary/prefix/suffix regression plus exact-head HTTPD and XY-C1 gates.
+
+---
+
 ## 2026-12-05 — Normalize errno-less ifconfig ioctl failures
 
 - ifconfig() returned zero after an ioctl failed without setting errno because its legacy positive-errno status ABI copied raw errno into the result. Normalize all five ioctl failure sites to EIO when errno is unset; preserve positive errno returns and the -1 socket/name failure convention.

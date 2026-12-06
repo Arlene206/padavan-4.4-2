@@ -1,3 +1,11 @@
+## 2026-12-06 UTC — Align firmware image product IDs across maker and HTTPD
+
+- HTTPD compared only the first 12 product-ID bytes, while the U-Boot mkimage producer allocates a 23-byte field. This rejected valid 13-byte board IDs and accepted prefix collisions such as a header containing `XY-C1evil` for `XY-C1`.
+- Ralink image generation also passed the board-folder name as `-n`, but HTTPD compares the selected board's `BOARD_PID`. For JDCLOUD-RE-CP-02, these are `JDCLOUD-RE-CP-02` and `RE-CP-02`, respectively, so the stock image could fail its own upload check.
+- Make the maker extract `BOARD_PID` from the selected `board.h`; extend the parser to compare the complete zero-padded 23-byte field; reject empty configured IDs; and cover 13-byte, 23-byte, overlong, embedded-suffix and prefix-collision cases. Add HTTPD/XY-C1 triggers and source contracts. Exact-head sanitizer and firmware Build/TRX/artifact validation pending.
+
+---
+
 ## 2026-12-05 UTC — Normalize errno-less ifconfig ioctl failures
 
 - `ifconfig()` uses a legacy positive-errno status ABI for ioctl failures. Each of its five ioctl branches copied raw `errno` into `ret`; if a failing ioctl shim returned -1 without setting errno, `ret` remained zero and the routine fell through the cleanup label as apparent success.
