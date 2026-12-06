@@ -1,3 +1,9 @@
+## 2026-12-06 — Pin firewall failure branch against unconditional WAN start
+
+- Review of the broad firewall startup source contract found that it asserted `firewall_startup_status` is evaluated before `start_wan()`, but did not explicitly pin the branch relationship. That left a narrow fail-closed regression gap: moving the one `start_wan()` call outside the successful `else` branch could satisfy the old ordering assertion.
+- Added an exact source contract requiring the only `wan_start_status = start_wan()` call to live inside the success branch, absent from the firewall failure branch, while the failure branch disables IPv4 forwarding. No product source changed.
+- Exact `2f5896cb8d72f55bb7384afab728a712fa17c0fa`: LAN bridge #47646217914 PASS with GNU89/ASan/UBSan bridge and EINTR wait tests; MiniUPnP NFQUEUE #47646217938, select #47646217951, UDP #47646218000, HTTPD #47646217927, 802.1x #47646217891 and AI handoff #47646217837 PASS. XY-C1 #47645108979 on product source `50a42fe36957c60317ef6f0649f3819c1b385f08` has Build/TRX/artifact all PASS; L3 VERIFIED on that SHA, physical-router L4 NOT VERIFIED. This firewall workflow contract needs exact-head validation.
+
 ## 2026-12-06 — Require the Single-MAC WAN-readiness regression to execute
 
 - The new `65cae68d` bridge source contract correctly pins VLAN2 create → record → guarded WAN-readiness accumulation and keeps that failure out of required LAN bridge setup. The exact LAN bridge workflow #47645935339 passed, as did the exact-commit HTTPD, MiniUPnP UDP/select/NFQUEUE, 802.1x and AI handoff jobs.

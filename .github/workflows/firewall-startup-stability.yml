@@ -334,6 +334,22 @@ jobs:
           assert startup.index("ipv6_init_status = init_ipv6();") < startup.index("firewall_startup_policy_wan_failure_status(")
           assert startup.index("if (firewall_startup_status != 0)") < startup.index("start_wan();")
           assert "set_ipv4_forward(0);" in startup
+          # A failed firewall/WAN-readiness preflight must not fall through
+          # to start_wan(); keep the only WAN start inside the success branch.
+          firewall_start_gate = startup.index("if (firewall_startup_status != 0)")
+          firewall_start_else = startup.index("} else {", firewall_start_gate)
+          wan_start_assignment = startup.index(
+              "wan_start_status = start_wan();", firewall_start_else
+          )
+          wan_start_else_end = startup.index("}", wan_start_assignment)
+          assert firewall_start_gate < firewall_start_else < wan_start_assignment < wan_start_else_end
+          assert "wan_start_status = start_wan();" not in startup[
+              firewall_start_gate:firewall_start_else
+          ]
+          assert "set_ipv4_forward(0);" in startup[
+              firewall_start_gate:firewall_start_else
+          ]
+          assert startup.count("wan_start_status = start_wan();") == 1
           assert "required NAT table or restrictive IPv4/IPv6 firewall filters" in startup
           assert "switch VLAN isolation or WAN PHY readiness could not be verified" in startup
 

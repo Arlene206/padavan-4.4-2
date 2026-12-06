@@ -1,6 +1,6 @@
 ## Current repository state
 
-- Main-only continuous development; concurrent sessions may move main, so fetch live ref and exact-head Actions at every start. Current main before this invocation-guard follow-up is `65cae68d576910b1368349d83d75b877fe2b5134`; latest production-source checkpoint with matching full XY-C1 Build/TRX/artifact PASS is `50a42fe36957c60317ef6f0649f3819c1b385f08`. That source includes the Single-MAC CPU VLAN2 WAN-readiness gate and MTD close-status hardening; firmware L3 is VERIFIED there, while physical-router L4 remains NOT VERIFIED. AliyunDrive procfs inventory `a67b4cb`, AliDDNS retry-lock fixes `4a498130`/`de57648`, and DHCPv6 DUID cleanup `ac7341e1` remain recorded.
+- Main-only continuous development; concurrent sessions may move main, so fetch live ref and exact-head Actions at every start. Current parent main for this firewall-startup branch-contract slice is `2f5896cb8d72f55bb7384afab728a712fa17c0fa`; latest production-source checkpoint with matching full XY-C1 Build/TRX/artifact PASS is `50a42fe36957c60317ef6f0649f3819c1b385f08`. That source includes the Single-MAC CPU VLAN2 WAN-readiness gate and MTD close-status hardening; firmware L3 is VERIFIED there, while physical-router L4 remains NOT VERIFIED. AliyunDrive procfs inventory `a67b4cb`, AliDDNS retry-lock fixes `4a498130`/`de57648`, and DHCPv6 DUID cleanup `ac7341e1` remain recorded.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only.
 - Storage code sequence: safe-remove swapoff errno `1ab8d64921ad7ddeac7e985c7627c3ce0fd45383`; physical eject failure errno `3a7af8c1f8756e3542d3fcef2f57032d88283e50`; per-disk errno `2e80077c41b64f1ce0775be90756d92ffb946996`; wrapper errno across unlock/retry `2872b83a8e8402d5139849c34ca017802e026edd`; safe-remove inventory normalization `91203969c54a8c43c69c39735405db40a439c5f4`; physical-eject swap/partition/mount inventory normalization `8201f145020e1e0b1f4bf44c93ca6643d3fb1744`.
 - CI order: exact 9120 storage #47638998915 and HTTPD #47638999014 failed due old assertion requiring unlock before first result test; `2be53aeb` replaced assertion but its embedded Python block had bad YAML indentation, making HTTPD #47639365212 and storage #47639364146 immediately fail with zero jobs. This follow-up replaces the entire region with uniformly YAML-indented Python lines (10 spaces); no source code changed.
@@ -8,12 +8,14 @@
 
 ## Active task
 
-1. Validate the final invocation guard in `scripts/check_bridge_init_waits.py`: it must require the Single-MAC VLAN2 readiness test's actual call from `main()`, not merely the function definition. The preceding exact VLAN2 caller wiring and sanitizer workflow already passed.
-2. After that exact-head LAN workflow passes, continue with another source-backed reliability slice; do not repeat the completed bridge review. Prefer checking a caller-level contract not already covered by the broad firewall/DHCPv6 suites.
-3. Firmware L3 is VERIFIED on production source `50a42fe36957c60317ef6f0649f3819c1b385f08` (#47645108979 Build/TRX/artifact all PASS). MTD #47645404337 PASS; HTTPD #47645450105 PASS; LAN bridge #47645935339 PASS on `65cae68d`. Frozen backup stays read-only; physical-router L4 NOT VERIFIED.
+1. Validate the new firewall startup branch contract: the sole `wan_start_status = start_wan()` call must be confined to the success `else` branch of `firewall_startup_status`, and the failure branch must keep IPv4 forwarding disabled. The existing `init_bridge`→`switch_wan_status`→firewall policy chain is already source-checked and sanitizer-tested.
+2. After exact-head firewall workflow validation, continue with another distinct caller-backed reliability issue; avoid repeating the completed DHCPv6, LAN bridge or Samba/HTTPD checks.
+3. Firmware L3 is VERIFIED on product source `50a42fe36957c60317ef6f0649f3819c1b385f08` (#47645108979 Build/TRX/artifact all PASS). LAN bridge #47646217914 and companion regression jobs PASS on `2f5896cb`. Frozen backup is read-only; physical-router L4 NOT VERIFIED.
 
 ## Verification boundary
 
+- Exact `2f5896cb8d72f55bb7384afab728a712fa17c0fa`: LAN bridge and wireless settle wait regression #47646217914 PASS; MiniUPnP NFQUEUE #47646217938, select #47646217951, UDP #47646218000, HTTPD #47646217927, 802.1x #47646217891 and AI handoff #47646217837 PASS.
+- Exact XY-C1 production source `50a42fe36957c60317ef6f0649f3819c1b385f08`: #47645108979 SUCCESS; Build XY-C1, TRX output verification and uploaded artifact each SUCCESS on that same SHA. Firmware L3 VERIFIED for this source. Physical-router L4 remains NOT VERIFIED.
 - Exact `65cae68d576910b1368349d83d75b877fe2b5134`: LAN bridge and wireless settle wait regression #47645935339 PASS (GNU89/ASan/UBSan bridge policy test, EINTR-safe wait test and source contract including the production Single-MAC VLAN2 result → `switch_wan_status` path). HTTPD #47645935292, MiniUPnP select #47645935237, NFQUEUE #47645935268, UDP #47645935259, 802.1x #47645935298 and AI handoff #47645935260 also PASS.
 - Exact firmware product source `50a42fe36957c60317ef6f0649f3819c1b385f08`: XY-C1 #47645108979 SUCCESS; Cross-build XY-C1, Verify TRX output and artifact upload all completed SUCCESS on the same SHA. Firmware L3 VERIFIED for this source; this is not physical-router L4.
 - Exact main `f324b8df1294daea7c0b615cae1519599425735d`: HTTPD #47645450105 PASS after replacing the stale direct-ACL lookup assertion with the checked Samba ACL reader contract. MiniUPnP select #47645450085, NFQUEUE #47645450173, UDP #47645450216, 802.1x #47645450104, AI handoff #47645450142 and workflow-size guard #47645450159 PASS. This main SHA changes workflow/docs only relative to the firmware source under XY-C1 validation.
@@ -44,7 +46,7 @@
 
 ## Exact first action for the next GPT
 
-Fetch live main and exact-head push Actions. Verify the invocation-only refinement to the Single-MAC VLAN2 source contract in the LAN bridge workflow; the function call must still be present in the policy test's `main()`. The preceding bridge caller-wiring workflow #47645935339 already PASS on `65cae68d`. XY-C1 #47645108979 is now fully PASS on the same product source `50a42fe`; L3 VERIFIED, hardware L4 NOT VERIFIED. Then move to a different independent reliability issue; never touch the frozen backup.
+Fetch live main and exact-head push Actions. Verify the new `firewall-startup-stability.yml` contract on the exact commit: a firewall failure must not call `start_wan()`, and the call must occur only in the success branch. The previous `2f5896cb` LAN bridge plus MiniUPnP/HTTPD/802.1x/AI checks all PASS; XY-C1 L3 is VERIFIED on product source `50a42fe`. Continue with a separate reliability issue after the firewall check; never touch the frozen backup.
 
 ## Mandatory handoff checkpoint
 
