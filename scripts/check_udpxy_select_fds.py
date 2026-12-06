@@ -174,6 +174,16 @@ assert "udpxy_fd_is_present(readfd)" in tpstat_body
 assert dpkt.count("udpxy_fd_is_present(fd)") >= 8
 assert "if( !udpxy_fd_is_present(fd) ) return 0;" in dpkt
 assert "if( !udpxy_fd_is_present(msockfd) ) return;" in netop
+
+listener_setup_body = function_body(netop, "setup_listener( const char* ipaddr")
+listener_failure_cleanup = listener_setup_body[
+    listener_setup_body.index("if( 0 != rc )"):]
+assert "if( udpxy_fd_is_present(lsock) )" in listener_failure_cleanup
+assert "if( lsock )" not in listener_failure_cleanup
+assert "saved_errno = errno;" in listener_failure_cleanup
+assert "errno = saved_errno;" in listener_failure_cleanup
+assert "(void) close( lsock );" in listener_failure_cleanup
+
 timeouts_body = function_body(netop, "set_timeouts( int rsock, int ssock")
 assert "udpxy_fd_is_present(rsock)" in timeouts_body
 assert "udpxy_fd_is_present(ssock)" in timeouts_body

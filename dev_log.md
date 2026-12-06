@@ -1,3 +1,11 @@
+## 2026-12-06 — Close UDPXY listener descriptor zero on setup failure
+
+- `setup_listener()` used `if (lsock)` when cleaning up a socket after bind/listen/setup failure. File descriptor 0 is valid, so when standard input was closed and `socket()` returned 0, that failed listener leaked. When `socket()` returned -1, the condition was also true and attempted `close(-1)`, potentially overwriting the original socket error.
+- Reused the existing `udpxy_fd_is_present()` sentinel policy (`fd >= 0`), initialized the local listener to -1, and preserved the primary errno across diagnostics and cleanup.
+- Extended the existing UDPXY source contract to require the descriptor-presence cleanup guard and errno restoration. The existing fd-presence GNU89 ASan/UBSan test already exercises descriptor 0; the workflow includes the changed production source and checker.
+- Parent `4101508cba62a6c01eeb81622ddb8e787fdb87ba`: networkmap #47659519599 PASS, AI handoff #47659519558 PASS, HTTPD #47659519621 PASS, 802.1x #47659519565 PASS, MiniUPnP select #47659519623 PASS, UDP #47659519635 PASS, NFQUEUE #47659519644 PASS. NVRAM #47659373373 and process inventory #47659373360 PASS on source parent `b3a0f26`. XY-C1 #47659373398 remains IN_PROGRESS at Build; TRX verification/artifact upload not verified.
+- Exact-head UDPXY Actions for THIS COMMIT pending at publication. No firmware L3 or hardware L4 claim.
+
 ## 2026-12-06 — Update networkmap socket-policy output contract
 
 - Exact-head networkmap workflow #47659373423 compiled and ran all GNU89 ASan/UBSan regressions successfully, including the new UDP request-send test. The broader lifecycle/source checks passed.

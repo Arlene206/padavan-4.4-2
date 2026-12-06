@@ -115,12 +115,15 @@ setup_listener( const char* ipaddr, int port, int* sockfd, int bklog )
     } while(0);
 
     if( 0 != rc ) {
-        if(errno)
-            mperror(g_flog, errno, "%s: socket/bind/listen error",
+        int saved_errno = errno;
+
+        if(saved_errno)
+            mperror(g_flog, saved_errno, "%s: socket/bind/listen error",
                     __func__);
-        if( lsock ) {
+        if( udpxy_fd_is_present(lsock) ) {
             (void) close( lsock );
         }
+        errno = saved_errno;
     }
     else {
         *sockfd = lsock;
