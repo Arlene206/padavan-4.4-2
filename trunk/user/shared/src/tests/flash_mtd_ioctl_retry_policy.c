@@ -1,6 +1,9 @@
 #include <assert.h>
 #include <errno.h>
 #include <stdio.h>
+#include <string.h>
+#include <fcntl.h>
+#include "process_io_retry_policy.h"
 
 #include "flash_mtd_ioctl_retry_policy.h"
 
@@ -8,6 +11,7 @@ struct fake_ioctl {
     int calls;
     int interrupted_calls;
     int failure_errno;
+    int fail_without_errno;
     int result;
     int fd;
     unsigned long request;
@@ -30,6 +34,10 @@ fake_ioctl_call(int fd, unsigned long request, void *argument, void *context)
         errno = EINTR;
         return -1;
     }
+    if (fake->fail_without_errno) {
+        errno = 0;
+        return -1;
+    }
     if (fake->failure_errno) {
         errno = fake->failure_errno;
         return -1;
@@ -40,7 +48,7 @@ fake_ioctl_call(int fd, unsigned long request, void *argument, void *context)
 static void
 test_success_without_retry(void)
 {
-    struct fake_ioctl fake = { 0, 0, 0, 0, 0, 0, NULL, 0 };
+    struct fake_ioctl fake = { 0, 0, 0, 0, 0, 0, 0, NULL, 0 };
     int argument = 7;
 
     errno = EBUSY;
@@ -56,7 +64,7 @@ test_success_without_retry(void)
 static void
 test_transient_interruptions_are_retried(void)
 {
-    struct fake_ioctl fake = { 0, 3, 0, 1, 0, 0, NULL, 0 };
+    struct fake_ioctl fake = { 0, 3, 0, 0, 1, 0, 0, NULL, 0 };
 
     assert(flash_mtd_readonly_ioctl_with_retry(
         5, 0x5678UL, NULL, fake_ioctl_call, &fake) == 1);
@@ -67,7 +75,7 @@ test_transient_interruptions_are_retried(void)
 static void
 test_retry_budget_is_bounded(void)
 {
-    struct fake_ioctl fake = { 0, 99, 0, 0, 0, 0, NULL, 0 };
+    struct fake_ioctl fake = { 0, 99, 0, 0, 0, 0, 0, NULL, 0 };
 
     errno = EBUSY;
     assert(flash_mtd_readonly_ioctl_with_retry(
@@ -79,7 +87,7 @@ test_retry_budget_is_bounded(void)
 static void
 test_hard_error_is_not_retried(void)
 {
-    struct fake_ioctl fake = { 0, 0, EIO, 0, 0, 0, NULL, 0 };
+    struct fake_ioctl fake = { 0, 0, EIO, 0, 0, 0, 0, NULL, 0 };
 
     assert(flash_mtd_readonly_ioctl_with_retry(
         2, 0x4321UL, NULL, fake_ioctl_call, &fake) == -1);
@@ -96,6 +104,81 @@ test_missing_callback_is_rejected(void)
     assert(errno == EINVAL);
 }
 
+
+static void
+test_errno_less_failure_is_normalized(void)
+{
+    struct fake_ioctl fake = { 0, 0, 0, 1, 0, 0, 0, NULL, 0 };
+
+    errno = EBUSY;
+    assert(flash_mtd_readonly_ioctl_with_retry(
+        3, 0x2468UL, NULL, fake_ioctl_call, &fake) == -1);
+    assert(fake.calls == 1);
+    assert(errno == EIO);
+}
+
+
+struct fake_open {
+    int calls;
+    int interrupted_calls;
+    int failure_errno;
+    int result_fd;
+    const char *expected_path;
+    int expected_flags;
+};
+
+static int
+fake_open_call(const char *path, int flags, void *context)
+{
+    struct fake_open *fake = (struct fake_open *)context;
+
+    ++fake->calls;
+    assert(strcmp(path, fake->expected_path) == 0);
+    assert(flags == fake->expected_flags);
+    if (fake->calls <= fake->interrupted_calls) {
+        errno = EINTR;
+        return -1;
+    }
+    if (fake->failure_errno) {
+        errno = fake->failure_errno;
+        return -1;
+    }
+    return fake->result_fd;
+}
+
+static void
+test_mtd_device_open_retries_transient_interruptions(void)
+{
+    struct fake_open fake = { 0, 2, 0, 21, "/dev/mtd7", O_RDWR };
+
+    assert(process_io_open_with_retry(fake.expected_path, fake.expected_flags,
+                                      fake_open_call, &fake) == 21);
+    assert(fake.calls == 3);
+}
+
+static void
+test_mtd_device_open_retry_budget_is_bounded(void)
+{
+    struct fake_open fake = { 0, 99, 0, 21, "/dev/mtd0", O_RDONLY };
+
+    errno = EBUSY;
+    assert(process_io_open_with_retry(fake.expected_path, fake.expected_flags,
+                                      fake_open_call, &fake) == -1);
+    assert(fake.calls == PROCESS_IO_MAX_INTERRUPTS + 1U);
+    assert(errno == EINTR);
+}
+
+static void
+test_mtd_device_open_hard_error_is_not_retried(void)
+{
+    struct fake_open fake = { 0, 0, EACCES, 21, "/dev/mtd1", O_RDWR };
+
+    assert(process_io_open_with_retry(fake.expected_path, fake.expected_flags,
+                                      fake_open_call, &fake) == -1);
+    assert(fake.calls == 1);
+    assert(errno == EACCES);
+}
+
 int
 main(void)
 {
@@ -104,6 +187,10 @@ main(void)
     test_retry_budget_is_bounded();
     test_hard_error_is_not_retried();
     test_missing_callback_is_rejected();
+    test_errno_less_failure_is_normalized();
+    test_mtd_device_open_retries_transient_interruptions();
+    test_mtd_device_open_retry_budget_is_bounded();
+    test_mtd_device_open_hard_error_is_not_retried();
     puts("flash MTD read-only ioctl bounded EINTR retry regression: PASS");
     return 0;
 }

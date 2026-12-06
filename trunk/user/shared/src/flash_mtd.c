@@ -96,7 +96,8 @@ mtd_dev_open(const char *mtd_part, int flags, struct mtd_info *p_mi)
 		return -1;
 
 	snprintf(mtd_dev, sizeof(mtd_dev), "/dev/mtd%d", idx);
-	fd = open(mtd_dev, flags);
+	fd = process_io_open_with_retry(mtd_dev, flags,
+					   process_io_system_open, NULL);
 	if (fd < 0)
 		return fd;
 

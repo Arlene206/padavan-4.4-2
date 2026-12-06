@@ -1,29 +1,29 @@
 ## Current repository state
 
-- Main-only continuous development. This MTD source slice is parented to the live main SHA 390e922d9ecdf11f59a7709e85264171bae020a5; the next session must fetch live main and exact-head Actions before writing.
+- Main-only continuous development. Current MTD work is parented to main SHA 397a7b5a35c08a47ec029d9e342e222428892063; fetch live main and exact-head Actions before any next write.
 - Frozen backup branch backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807, read-only.
-- AliDDNS retry-lock publication is L2/ACTIONS VERIFIED on the pre-MTD parent: exact AliDDNS transport/lifecycle-lock run #47653083753 PASS, including the injected raced-symlink regression, cleanup and source contract. The c4a fixture failure #47652722188 was a newline-escape false negative; commit 390e922 corrected the sentinel and PID-unique .stage.$$ path.
-- Parent 390e exact-head checks PASS: process inventory #47653083725; process lifecycle umbrella #47653083705; AI handoff #47653083772; HTTPD #47653083773; 802.1x #47653083784; MiniUPnP UDP #47653083742, NFQUEUE #47653083681 and select #47653083841.
-- New MTD slice wraps only the read-only MEMGETINFO and MEMGETBADBLOCK probes with four bounded EINTR retries; destructive MEMERASE/MEMUNLOCK remain single-shot. Local GNU89 + ASan/UBSan fault-injection test PASS. Exact-head MTD host/source-contract and XY-C1 checks are pending at commit time.
-- Parent XY-C1 #47653083824 was IN_PROGRESS at Build XY-C1, with TRX verification/artifact pending before this follow-up. It does not validate the MTD source in this slice; require a new exact-source XY-C1 Build, TRX and artifact PASS before L3.
+- The first MTD source slice adds four bounded EINTR retries to read-only MEMGETINFO and MEMGETBADBLOCK probes. Exact Flash MTD host workflow #47653871105 PASS, including GNU89 ASan/UBSan tests and source contract; EEPROM MTD #47653871099 PASS.
+- This follow-up adds bounded EINTR retry for /dev/mtdN open using existing process_io_open_with_retry(), adds missing errno-less ioctl EIO coverage and open-retry fault injection, and repairs workflow pull_request path coverage. Its exact-head host and XY-C1 validations are pending at commit time.
+- Parent 397a process umbrella #47653871055 was IN_PROGRESS; AI handoff #47653871037 PASS; workflow size #47653871135 PASS; MiniUPnP UDP #47653871162, HTTPD #47653871033, 802.1x #47653871021, AP/router #47653871190, NVRAM #47653871076, MiniUPnP select #47653871113, NFQUEUE #47653870992 were queued or running at last inspection.
+- Parent XY-C1 #47653870975 was at early setup/ccache and does not validate this follow-up's MTD open change. Require a fresh exact-source XY-C1 Build, TRX verification and artifact upload PASS before L3.
 - Physical-router L4 remains NOT VERIFIED.
 
 ## Active task
 
-1. Verify the new read-only MTD ioctl retry helper with the exact-head Flash MTD host workflow; require both the GNU89/ASan/UBSan test and the source-contract step to PASS.
-2. Verify the current MTD production source with exact-head XY-C1; require Build, TRX verification and artifact upload all PASS before L3.
-3. Continue independent source-backed reliability work while pending Actions run. Keep the frozen backup read-only.
+1. Verify exact-head Flash MTD workflow host tests and source contract, including process open EINTR budget and pull_request workflow trigger coverage.
+2. Verify exact-head XY-C1 Build, TRX verification and artifact upload for the MTD source.
+3. Inspect any failing Actions logs and repair actual failures; continue other independent source-backed tasks while runs are pending. Keep frozen backup read-only.
 
 ## Verification boundary
 
-- Local test trunk/user/shared/src/tests/flash_mtd_ioctl_retry_policy.c: GNU89, -Wall -Wextra -Werror, ASan and UBSan compile/run PASS in this session.
-- GitHub exact-head host workflow and firmware workflow for this new source change are PENDING at commit time; no Actions PASS or firmware L3 claim is made for it.
-- Exact parent 390e AliDDNS/process/AI/HTTPD/802.1x/MiniUPnP workflows listed above are PASS. Parent XY-C1 #47653083824 was still building before this source change and cannot be used as the current-source gate.
+- Exact parent SHA 397a7b5a35c08a47ec029d9e342e222428892063: Flash MTD host/source contract #47653871105 PASS; EEPROM MTD #47653871099 PASS. Those results cover the read-only ioctl wrapper, but not the additional mtd_dev_open() retry from this follow-up.
+- Local read-only ioctl regression was compiled/run with GNU89, -Wall -Wextra -Werror, ASan and UBSan before the first commit. The additional errno-less and open-path tests in this follow-up await exact-head Actions.
+- Parent XY-C1 #47653870975 was still running before this follow-up; do not use it as evidence for the current open-path change. Firmware L3 requires the new exact-head Build/TRX/artifact gate.
 - Physical-router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch live main, verify the frozen backup ref remains unchanged, then inspect Actions attached to the exact live main SHA. First poll the Flash MTD ioctl errno cleanup regression workflow for the read-only ioctl GNU89/ASan/UBSan regression and full source contract. Poll the exact-head XY-C1 run separately and require Build, TRX verification and artifact upload all PASS before marking this MTD source L3. On failure, inspect job logs and fix the actual failing contract; never use a parent or docs-only descendant as the source gate. Continue independent work while any unrelated workflow is pending. Frozen backup stays read-only; physical-router L4 NOT VERIFIED.
+Fetch live main and verify the frozen backup ref. Poll the exact-head Flash MTD ioctl errno cleanup regression for all GNU89/ASan/UBSan tests and the source contract, and poll exact-head XY-C1 through Build, TRX verification and artifact upload. Inspect failures from exact-head job logs. Do not treat the parent 397a host pass or parent XY-C1 run as proof for the additional mtd_dev_open() change. Continue independent work while other checks remain pending.
 
 
 ## Mandatory handoff checkpoint

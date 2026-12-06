@@ -14,6 +14,8 @@ on:
     paths:
       - "trunk/user/shared/src/flash_mtd.c"
       - "trunk/user/shared/src/flash_mtd_errno_policy.h"
+      - "trunk/user/shared/src/flash_mtd_ioctl_retry_policy.h"
+      - "trunk/user/shared/src/tests/flash_mtd_ioctl_retry_policy.c"
       - "trunk/user/shared/src/tests/flash_mtd_errno_policy.c"
       - "scripts/check_flash_mtd_errno_cleanup.py"
       - ".github/workflows/flash-mtd-errno-cleanup.yml"

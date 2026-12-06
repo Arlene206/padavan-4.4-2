@@ -1,3 +1,10 @@
+## 2026-12-06 — Retry interrupted MTD device opens and tighten ioctl fault coverage
+
+- The new metadata-ioctl helper passed its exact-host workflow (#47653871105), but the first commit's regression omitted one explicit errno-less failure assertion, and the new helper/test paths had not both been added to the workflow pull_request filter (push was covered).
+- Tightened the fault-injection test to verify a negative ioctl callback with errno left zero becomes EIO. The same fixture now exercises the shared bounded process_io_open_with_retry() contract with transient EINTR recovery, the full retry bound and immediate hard-error propagation.
+- mtd_dev_open() now opens /dev/mtdN through the repository's existing bounded process_io_open_with_retry() helper. A transient signal during open no longer aborts EEPROM/flash access immediately; non-EINTR errors still return without retry.
+- Corrected the Flash MTD workflow pull_request path filter and extended its source contract to require the production open call uses the bounded helper. Parent main was 397a7b5a35c08a47ec029d9e342e222428892063; exact parent Flash MTD #47653871105 PASS and EEPROM MTD #47653871099 PASS. Parent XY-C1 #47653870975 was still IN_PROGRESS before this open-path change; fresh exact-head firmware validation is required. Physical-router L4 NOT VERIFIED.
+
 ## 2026-12-06 — Bound retries for interrupted read-only MTD metadata ioctls
 
 - MEMGETINFO and MEMGETBADBLOCK are read-only metadata probes. Their single-shot ioctl calls treated a transient EINTR as a hard MTD open or bad-block-map failure, even though repeating these queries has no erase/write side effect.

@@ -48,4 +48,18 @@ assert "if (errno == 0)" in POLICY
 assert "errno = EIO;" in POLICY
 assert "++interruptions;" in POLICY
 assert "if (result >= 0)" in POLICY
-print("flash MTD read-only metadata ioctl retry and errno-preservation source contract: PASS")
+
+assert '#include "process_io_retry_policy.h"' in SOURCE
+assert "process_io_open_with_retry(mtd_dev, flags" in body
+assert "process_io_system_open, NULL" in body
+assert "open(mtd_dev, flags)" not in body
+TEST = (ROOT / "trunk/user/shared/src/tests/flash_mtd_ioctl_retry_policy.c").read_text(encoding="utf-8")
+for marker in (
+    "test_errno_less_failure_is_normalized();",
+    "test_mtd_device_open_retries_transient_interruptions();",
+    "test_mtd_device_open_retry_budget_is_bounded();",
+    "test_mtd_device_open_hard_error_is_not_retried();",
+):
+    assert marker in TEST
+
+print("flash MTD read-only ioctl and device-open retry source contract: PASS")
