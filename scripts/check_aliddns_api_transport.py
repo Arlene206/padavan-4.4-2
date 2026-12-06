@@ -506,7 +506,8 @@ for marker in (
     "AliDDNS polling interval rejects invalid/zero values and bounds normalization: PASS",
     "AliDDNS enable and interval NVRAM read failures do not overwrite configured values: PASS",
     "AliDDNS invalid enable selector preserves the current service state: PASS",
-    "AliDDNS fingerprint NVRAM read/write failures preserve the last-known restart state: PASS",
+    "AliDDNS fingerprint comparison and post-close persistence preserve last-known state: PASS",
+    "AliDDNS failed close/write remains retryable and lifecycle order is close -> write -> start: PASS",
     "AliDDNS retry cancellation checks preserve state on NVRAM read errors: PASS",
     "AliDDNS retry counter rejects corrupt NVRAM and clamps to bounded cooldown: PASS",
     "AliDDNS corrupt retry counter enters the authoritative cooldown: PASS",
@@ -936,8 +937,8 @@ require('[ "$needed_restart" = "1" ] || return 0' in fingerprint_persist and
         'aliddns_nvram_write_checked aliddns_status "$B_restart" || return $?' in fingerprint_persist,
         "fingerprint persistence must use the checked writer only when a reconfiguration is pending")
 restart_dispatch = function_body(source, "aliddns_check () {")
-disabled_restart = restart_dispatch.split('if [ "$aliddns_enable" != "1" ] && [ "$needed_restart" = "1" ] ; then', 1)[1].split("\\nfi", 1)[0]
-enabled_restart = restart_dispatch.split('if [ "$needed_restart" = "1" ] ; then', 1)[1].split('\\n\\telse\\n\\t\\taliddns_find_keeper_pids', 1)[0]
+disabled_restart = restart_dispatch.split('if [ "$aliddns_enable" != "1" ] && [ "$needed_restart" = "1" ] ; then', 1)[1].split("\nfi", 1)[0]
+enabled_restart = restart_dispatch.split('if [ "$needed_restart" = "1" ] ; then', 1)[1].split('\n\telse\n\t\taliddns_find_keeper_pids', 1)[0]
 require("aliddns_close || return $?" in disabled_restart and
         "aliddns_persist_config_fingerprint || return $?" in disabled_restart and
         disabled_restart.index("aliddns_close") < disabled_restart.index("aliddns_persist_config_fingerprint") and

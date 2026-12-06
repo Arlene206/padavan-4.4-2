@@ -1,3 +1,13 @@
+## 2026-12-06 — Align AliDDNS host regression markers with post-close fingerprint lifecycle
+
+- Exact AliDDNS #47668277819 on `5b877e14cc2a6f6c4f2ba49b7733fc3307b8d0d2`: all shell/API/IPv4/IPv6/DNS/custom-script/lifecycle/fingerprint/CA/boot-status/HMAC regressions PASS. Python source checker failed at its generic marker list because it still expected the superseded single fingerprint NVRAM read/write PASS message.
+- Updated the checker to require both the new read-only comparison/post-close persistence marker and the new close/write retry-order marker. Also corrected branch parsing to delimit actual source newlines, so enabled/disabled ordering assertions cannot accidentally inspect combined function tails.
+- Parent SHA host workflows MiniUPnP select #47668277808, UDP #47668277769, NFQUEUE #47668277798, HTTPD #47668277762, AI docs #47668277717 and 802.1x #47668277847 PASS.
+- XY-C1 #47667866384 for product source `ae68adcf725df08ef18308fc9a492b960291e317`: detector and all host compile/regression steps PASS; Build in progress, TRX/artifact pending at inspection. No new L3/L4 claim.
+- AliyunDrive procfs review identified a possible zombie/kernel-thread PID reuse skip race; deterministic reproduction/fix is next independent reliability slice.
+
+---
+
 ## 2026-12-06 — Update AliDDNS process-discovery source contract for exact error propagation
 
 - Exact AliDDNS #47668036518 on `0ccb81d36e2c9bafa76d89445325fd3741c053a4`: all shell lifecycle, API, IPv4/IPv6, DNS, CA and retry-lock regressions passed. Python source contract failed only on its stale requirement that the two `aliddns_find_keeper_pids` callers collapse errors to status 1.
