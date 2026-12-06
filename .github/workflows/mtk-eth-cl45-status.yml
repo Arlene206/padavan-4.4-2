@@ -298,6 +298,25 @@ jobs:
           assert "else if (fixed_link)" in phy_loop
           assert "test_phy_reinitialization_gates_only_requested_interfaces" in restart_test
           assert "return restart_requested && phy_present && phy_init_status == 0;" in restart_policy
+
+          assert "return phy_present ? 0 : -ENODEV;" in restart_policy
+          assert "test_missing_phy_device_returns_enodev" in restart_test
+          uninit_body = function_body(source, "mtk_uninit(struct net_device *dev)")
+          ioctl_body = function_body(source, "mtk_do_ioctl(struct net_device *dev, struct ifreq *ifr, int cmd)")
+          get_settings_body = function_body(source, "mtk_get_link_ksettings(struct net_device *ndev,")
+          set_settings_body = function_body(source, "mtk_set_link_ksettings(struct net_device *ndev,")
+          nway_body = function_body(source, "mtk_nway_reset(struct net_device *dev)")
+          get_link_body = function_body(source, "mtk_get_link(struct net_device *dev)")
+          assert "mtk_eth_phy_device_status(!!dev->phydev)" in open_body
+          assert open_body.index("mtk_eth_phy_device_status(!!dev->phydev)") < open_body.index("mtk_start_dma(eth)")
+          assert "if (dev->phydev)" in uninit_body
+          assert uninit_body.index("if (dev->phydev)") < uninit_body.index("phy_disconnect(dev->phydev)")
+          assert "mtk_eth_phy_device_status(!!dev->phydev)" in ioctl_body
+          assert ioctl_body.index("mtk_eth_phy_device_status(!!dev->phydev)") < ioctl_body.index("phy_mii_ioctl(dev->phydev")
+          for body in (get_settings_body, set_settings_body, nway_body):
+              assert "mtk_eth_phy_device_status(" in body
+          assert "if (!dev->phydev)" in get_link_body
+          assert "return ethtool_op_get_link(dev);" in get_link_body
           assert pending_body.count("first_error = mtk_eth_restart_record_error(first_error, err);") == 2
           assert "if (first_error)" in pending_body and "err = first_error;" in pending_body
           assert "mtk_open(" not in pending_body

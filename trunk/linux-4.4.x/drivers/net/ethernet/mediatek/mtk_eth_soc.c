@@ -2166,6 +2166,10 @@ static int mtk_open(struct net_device *dev)
 			return err;
 	}
 
+	err = mtk_eth_phy_device_status(!!dev->phydev);
+	if (err)
+		return err;
+
 	/* we run 2 netdevs on the same dma ring so we only bring it up once */
 	if (!atomic_read(&eth->dma_refcnt)) {
 		err = mtk_start_dma(eth);
@@ -2449,7 +2453,8 @@ static void mtk_uninit(struct net_device *dev)
 	struct mtk_mac *mac = netdev_priv(dev);
 	struct mtk_eth *eth = mac->hw;
 
-	phy_disconnect(dev->phydev);
+	if (dev->phydev)
+		phy_disconnect(dev->phydev);
 	if (of_phy_is_fixed_link(mac->of_node))
 		of_phy_deregister_fixed_link(mac->of_node);
 	mtk_tx_irq_disable(eth, ~0);
@@ -2462,6 +2467,8 @@ static int mtk_do_ioctl(struct net_device *dev, struct ifreq *ifr, int cmd)
 	case SIOCGMIIPHY:
 	case SIOCGMIIREG:
 	case SIOCSMIIREG:
+		if (mtk_eth_phy_device_status(!!dev->phydev))
+			return -ENODEV;
 		return phy_mii_ioctl(dev->phydev, ifr, cmd);
 	default:
 		/* default invoke the mtk_eth_dbg handler */
@@ -2607,9 +2614,13 @@ static int mtk_get_link_ksettings(struct net_device *ndev,
 				  struct ethtool_cmd *cmd)
 {
 	struct mtk_mac *mac = netdev_priv(ndev);
+	int err;
 
 	if (unlikely(test_bit(MTK_RESETTING, &mac->hw->state)))
 		return -EBUSY;
+	err = mtk_eth_phy_device_status(!!ndev->phydev);
+	if (err)
+		return err;
 
 	return phy_ethtool_gset(ndev->phydev, cmd);
 }
@@ -2618,9 +2629,13 @@ static int mtk_set_link_ksettings(struct net_device *ndev,
 				  struct ethtool_cmd *cmd)
 {
 	struct mtk_mac *mac = netdev_priv(ndev);
+	int err;
 
 	if (unlikely(test_bit(MTK_RESETTING, &mac->hw->state)))
 		return -EBUSY;
+	err = mtk_eth_phy_device_status(!!ndev->phydev);
+	if (err)
+		return err;
 
 	return phy_ethtool_sset(ndev->phydev, cmd);
 }
@@ -2652,9 +2667,13 @@ static void mtk_set_msglevel(struct net_device *dev, u32 value)
 static int mtk_nway_reset(struct net_device *dev)
 {
 	struct mtk_mac *mac = netdev_priv(dev);
+	int err;
 
 	if (unlikely(test_bit(MTK_RESETTING, &mac->hw->state)))
 		return -EBUSY;
+	err = mtk_eth_phy_device_status(!!dev->phydev);
+	if (err)
+		return err;
 
 	return genphy_restart_aneg(dev->phydev);
 }
@@ -2665,7 +2684,9 @@ static u32 mtk_get_link(struct net_device *dev)
 	int err;
 
 	if (unlikely(test_bit(MTK_RESETTING, &mac->hw->state)))
-		return -EBUSY;
+		return ethtool_op_get_link(dev);
+	if (!dev->phydev)
+		return ethtool_op_get_link(dev);
 
 	err = genphy_update_link(dev->phydev);
 	if (err)

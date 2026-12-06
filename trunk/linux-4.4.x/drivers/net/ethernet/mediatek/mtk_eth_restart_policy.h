@@ -1,6 +1,12 @@
 #ifndef MTK_ETH_RESTART_POLICY_H
 #define MTK_ETH_RESTART_POLICY_H
 
+#ifdef __KERNEL__
+#include <linux/errno.h>
+#else
+#include <errno.h>
+#endif
+
 /*
  * A reset worker must only balance ndo_stop/ndo_open for registered devices
  * that were administratively running before the reset.
@@ -30,6 +36,13 @@ mtk_eth_restart_phy_ready(int restart_requested, int phy_present,
 			  int phy_init_status)
 {
 	return restart_requested && phy_present && phy_init_status == 0;
+}
+
+/* A PHY-dependent callback must fail safely after a runtime reconnect error. */
+static inline int
+mtk_eth_phy_device_status(int phy_present)
+{
+	return phy_present ? 0 : -ENODEV;
 }
 
 #endif
