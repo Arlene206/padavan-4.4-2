@@ -45,6 +45,7 @@
 #include <disk_share.h>
 
 #include "rc.h"
+#include "config_file_sync.h"
 #include "service_start_status.h"
 #include "detached_daemon_start_policy.h"
 #include "service_wait_policy.h"
@@ -531,7 +532,7 @@ start_usb_printer_daemon(char *const argv[], const char *process_name,
 		return 0;
 	}
 
-	if (unlink(pid_file) < 0 && errno != ENOENT) {
+	if (config_file_unlink_staged(pid_file) != 0) {
 		saved_error = errno > 0 ? errno : EIO;
 		errno = saved_error;
 		logmessage(LOGNAME,

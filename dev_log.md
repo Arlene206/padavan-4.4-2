@@ -1,3 +1,11 @@
+## 2026-12-06 — Retry USB printer stale-PID cleanup after EINTR
+
+- `start_usb_printer_daemon()` already refuses to remove a live PID marker until the process inventory is complete and ABSENT. Once that safety gate passed, it used a one-shot `unlink(pid_file)`: a transient EINTR needlessly aborted an otherwise safe printer daemon start.
+- Routed stale PID removal through `config_file_unlink_staged()`. ENOENT remains idempotent; non-retryable errors still prevent the fork and preserve the original error. Added storage workflow source assertions to retain the process-inventory → safe cleanup → fork order and require no raw PID unlink.
+- Storage-hotplug CI now also compiles/runs the shared injected unlink retry regression under ASan/UBSan and tracks its header/test in push and PR filters. Exact-head Actions pending. Physical router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Finish HTTPD embedded VPN lease cleanup contract migration
 
 - Exact `ef127fcc` HTTPD Security #47681328385 passed its earlier lease-prune check after the first workflow correction, then reached a second legacy assertion in the same embedded Python checker: it still required raw `unlink(VPN_SERVER_LEASE_FILE)` in `clear_vpns_lease_file()`.

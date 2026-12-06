@@ -7,6 +7,8 @@ on:
       - "trunk/user/rc/src/services.c"
       - "trunk/user/rc/src/optional_daemon_policy.h"
       - "trunk/user/rc/src/services_usb.c"
+      - "trunk/user/rc/src/config_file_sync.h"
+      - "trunk/user/rc/src/tests/config_file_sync_parent_path.c"
       - "trunk/user/rc/src/usb_printer_child_reap_policy.h"
       - "trunk/user/rc/src/tests/usb_printer_child_reap_policy.c"
       - "trunk/user/rc/src/usb_printer_exec_pipe_policy.h"
@@ -160,6 +162,8 @@ on:
       - "trunk/user/rc/src/services.c"
       - "trunk/user/rc/src/optional_daemon_policy.h"
       - "trunk/user/rc/src/services_usb.c"
+      - "trunk/user/rc/src/config_file_sync.h"
+      - "trunk/user/rc/src/tests/config_file_sync_parent_path.c"
       - "trunk/user/rc/src/usb_printer_child_reap_policy.h"
       - "trunk/user/rc/src/tests/usb_printer_child_reap_policy.c"
       - "trunk/user/rc/src/usb_printer_exec_pipe_policy.h"
@@ -793,6 +797,11 @@ jobs:
             trunk/user/rc/src/tests/usb_printer_exec_pipe_policy.c \
             -o /tmp/usb-printer-exec-pipe-policy
           ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/usb-printer-exec-pipe-policy
+      - name: Compile and run shared staged-unlink EINTR regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -I trunk/user/rc/src trunk/user/rc/src/tests/config_file_sync_parent_path.c -o /tmp/config-file-sync-parent-path
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/config-file-sync-parent-path
       - name: Compile and run RC bounded EINTR retry regression
         run: |
           set -eu
@@ -1192,8 +1201,15 @@ jobs:
           assert "process_presence_start_status_for_action(" in spawn_daemon
           assert "PROCESS_PRESENCE_START_NOTIFY" in spawn_daemon
           assert "already running; skipping duplicate launch" in spawn_daemon
-          assert spawn_daemon.index("process_presence_start_action_for_state(") < spawn_daemon.index("unlink(pid_file)")
-          assert spawn_daemon.index("unlink(pid_file)") < spawn_daemon.index("pipe(exec_pipe)")
+          sync_helper = (rc_dir / "config_file_sync.h").read_text()
+          sync_test = (rc_dir / "tests/config_file_sync_parent_path.c").read_text()
+          assert '#include "config_file_sync.h"' in usb
+          assert "CONFIG_FILE_SYNC_MAX_UNLINK_EINTR_RETRIES" in sync_helper
+          assert "test_staged_unlink_retries_eintr_and_preserves_errors" in sync_test
+          assert "config_file_unlink_staged(pid_file)" in spawn_daemon
+          assert "unlink(pid_file)" not in spawn_daemon
+          assert spawn_daemon.index("process_presence_start_action_for_state(") < spawn_daemon.index("config_file_unlink_staged(pid_file)")
+          assert spawn_daemon.index("config_file_unlink_staged(pid_file)") < spawn_daemon.index("pipe(exec_pipe)")
           assert "process_inventory_scan(process_name, &snapshot)" in usb
           assert "detached_daemon_start_postcondition_with_ops(" in usb
 
