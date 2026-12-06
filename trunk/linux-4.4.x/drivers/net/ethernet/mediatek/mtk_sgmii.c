@@ -18,6 +18,7 @@
 #include <linux/regmap.h>
 
 #include "mtk_eth_soc.h"
+#include "mtk_eth_path_regmap_policy.h"
 
 static int
 mtk_sgmii_regmap_read(void *context, unsigned int reg, unsigned int *value)

@@ -259,6 +259,7 @@ jobs:
           assert "return ops->update_bits(context, reg, mask, value);" in path_policy
           assert chr(92) * 2 + "n" not in path_source
           sgmii_init = function_body(sgmii_source, "mtk_sgmii_init(")
+          assert '#include "mtk_eth_path_regmap_policy.h"' in sgmii_source
           assert "if (!ss || !r)" in sgmii_init
           assert "of_node_put(np);" in sgmii_init
           assert "PTR_ERR(ss->regmap[i])" in sgmii_init
