@@ -1,3 +1,22 @@
+## Current checkpoint — 2026-12-06 UTC
+
+This is the authoritative current state and supersedes older active-task/status notes below.
+
+- Current `main`: `5c89fb7554ba7438b245745e642ef5844f098407`.
+
+- Network errno source work: `91efb5d746f7d85180eb890894fd946f9e432a15`; host IRQ, WAN route, IPv4, process lifecycle and NVRAM tests passed on that SHA. MTU/MAC checks passed on checker-only descendant `165c0763fdab3996ec19f711f0a87d3c5c88cd8c`.
+- HTTPD image header now matches mkimage's 64-byte wire format, with the 23-byte product ID at offset 36 and `sub_fs`/`ih_ksz` at offsets 59/60. Header C tests were added.
+- Multi-word board identity parsing is fixed by the anchored sed `BOARD_PID` extraction; tests cover TX1801, JDCLOUD and XY-C1, reject commented-out definitions and verify exact producer/HTTPD round-trip. Source/test commit: `2aaf5e898c76676671e3dc28a1d70b9ecc265c58`.
+- Template text for all 56 board config templates has been updated to the 23-byte limit; the mkimage regression asserts no stale 12-symbol guidance remains and workflow paths include template changes. Template/docs commit: `2f171f3ad91339722605d6c2d75e5ef1252d5a55` (mkimage run #47614037279 completed/success (2f171f3ad913); HTTPD run #47614037216 completed/success (2f171f3ad913)).
+- XY-C1 firmware validation: #47614037256 in_progress (2f171f3ad913); job details: [{"id":145969976289,"status":"in_progress","conclusion":null,"current":"Build XY-C1","completed":["Verify Ralink IAPP daemon firewall lifecycle:success","Compile and run WAN link NVRAM mirror retry regression:success","Compile and run Internet status NVRAM retry regression:success","Test XY-C1 firmware input detector:success","Verify atomic musl sys/queue.h installation:success","Detect firmware production input changes:success"]}].
+- Parallel SSHD/process lifecycle validation: #47614561865 in_progress (5c89fb7554ba); job details: [{"id":145971642003,"status":"in_progress","conclusion":null,"current":"Inventory all tracked process lifecycle consumers","completed":["Set up job:success","Run actions/checkout@v4:success"]}].
+- MTD errno cleanup commit: `5c89fb7554ba7438b245745e642ef5844f098407`; exact workflow: #47614561874 completed/success (5c89fb7554ba); jobs: [{"id":145971641963,"status":"completed","conclusion":"success","completed":["Set up job:success","Run actions/checkout@v4:success","Compile and run GNU89 errno policy regression:success","Verify MEMGETINFO clears and restores errno around close:success","Post Run actions/checkout@v4:success","Complete job:success"]}].
+- Most recent main commits: 5c89fb7554ba fix(mtd): preserve metadata ioctl errno across close; acfd091c446f test(sshd): align final postcondition ordering contract; 2f171f3ad913 docs(config): align board templates with 23-byte product IDs; e6ef0e18d5a8 test(sshd): align firewall contract with fail-closed snapshot; 8113d6c9a762 fix(sshd): stop listeners after failed final postcondition; 2aaf5e898c76 fix(mkimage): ignore commented board product IDs; 4ed50ab59173 test(mkimage): use NUL padding in multi-word ID fixture; 52044faecff3 test(firmware): round-trip multi-word board product IDs; e2bdff434f73 test(httpd): fix board ID checker regex escaping; c899a342f0cd test(httpd): accept sed-based board product ID extraction.
+- No physical router was flashed; do not claim hardware/L4 validation.
+
+---
+
+
 # Session handoff — 2026-12-06 UTC
 
 ## Current repository state
@@ -44,12 +63,10 @@
 
 ## Active task
 
-Complete L3 validation of the network-interface ioctl errno normalization. The production changes are committed through `91efb5d746f7d85180eb890894fd946f9e432a15`; `165c0763` is checker-only.
-
-- First inspect XY-C1 run #47611464945 on exact production source SHA `91efb5d746f7d85180eb890894fd946f9e432a15`, job #145961873786. At checkpoint, Build XY-C1 was in progress and TRX verification/artifact upload were pending. L3 remains unverified until all three succeed.
-- If the build fails, inspect the first causal job log and repair the concrete compatibility issue with a regression and one atomic commit. If it remains pending, continue an independent unfinished roadmap task rather than waiting.
-- Process inventory #47611464919 and NVRAM transaction audit #47611464752 both completed SUCCESS on `91efb5d`; do not repeat those slices. The BusyBox no-clobber L3 check is already complete for `335d010`.
-
+1. Inspect XY-C1 run #47614037256 on SHA `2f171f3ad91339722605d6c2d75e5ef1252d5a55`; if pending, continue an independent task instead of waiting; if failed, inspect the first causal log and repair.
+2. Inspect process/SSHD run #47614561865 on `5c89fb7554ba7438b245745e642ef5844f098407`; resolve any failure before extending the same slice.
+3. The MTD ioctl errno cleanup at `5c89fb7554ba7438b245745e642ef5844f098407` passed its workflow; continue to a separate source-backed defect.
+4. Continue distinct source-backed fixes; preserve complete-tree atomic commits and non-forced expected-SHA main updates. Update this handoff with the exact resulting SHA, test/CI status, and first next task before the next context handoff.
 
 ## Verification boundary
 
