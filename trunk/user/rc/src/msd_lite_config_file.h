@@ -118,6 +118,10 @@ msd_lite_config_publish(const char *source_path, const char *destination_path,
         status = errno ? errno : EIO;
         goto out;
     }
+    if (mode & (S_IWGRP | S_IWOTH)) {
+        status = EPERM;
+        goto out;
+    }
     path_length = strlen(destination_path);
     if (path_length > (size_t)-1 - sizeof(suffix)) {
         status = ENAMETOOLONG;

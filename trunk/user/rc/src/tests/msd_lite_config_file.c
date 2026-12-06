@@ -113,6 +113,34 @@ int main(void)
     assert(stat(destination_path, &st) == 0 && (st.st_mode & 0777) == 0600);
     assert_no_temporary_files(directory, "msd_lite.conf.tmp.");
 
+    /* An unsafe ROM source mode must not be inherited by a new destination. */
+    assert(unlink(destination_path) == 0);
+    assert(chmod(source_path, 0660) == 0);
+    status = msd_lite_config_publish(source_path, destination_path, "eth3.2", 4022);
+    assert(status == EPERM);
+    errno = 0;
+    assert(lstat(destination_path, &st) != 0 && errno == ENOENT);
+    assert_no_temporary_files(directory, "msd_lite.conf.tmp.");
+    assert(chmod(source_path, 0644) == 0);
+
+    /* Existing group/world-writable last-good configs fail closed before staging. */
+    write_file(destination_path, "last-good-group-writable\n");
+    assert(chmod(destination_path, 0660) == 0);
+    status = msd_lite_config_publish(source_path, destination_path, "eth3.2", 4022);
+    assert(status == EPERM);
+    assert_file_equals(destination_path, "last-good-group-writable\n");
+    assert(stat(destination_path, &st) == 0 && (st.st_mode & 0777) == 0660);
+    assert_no_temporary_files(directory, "msd_lite.conf.tmp.");
+
+    write_file(destination_path, "last-good-world-writable\n");
+    assert(chmod(destination_path, 0606) == 0);
+    status = msd_lite_config_publish(source_path, destination_path, "eth3.2", 4022);
+    assert(status == EPERM);
+    assert_file_equals(destination_path, "last-good-world-writable\n");
+    assert(stat(destination_path, &st) == 0 && (st.st_mode & 0777) == 0606);
+    assert_no_temporary_files(directory, "msd_lite.conf.tmp.");
+    assert(chmod(destination_path, 0600) == 0);
+
     /* A directory-sync error is reported after rename; visibility is not rolled back. */
     msd_lite_fsync_call_count = 0;
     msd_lite_fsync_error_call = 2;

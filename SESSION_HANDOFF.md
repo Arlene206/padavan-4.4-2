@@ -1,13 +1,12 @@
 # SESSION HANDOFF
 
-## Latest active slice — Harden XUPnPD Lua files and writable config directories
+## Latest active slice — Reject unsafe inherited MSD Lite config modes
 
-- Parent main before this atomic slice: `a6d00d3717034d2ed76d3be1fdafd906ee37313b`.
-- `xupnpd_config_tempfile_open()` previously inherited group/world write bits from existing Lua configs. It now rejects existing non-regular paths and group/world-writable files with `EPERM` before staging, while preserving secure modes on existing regular files.
-- `start_xupnpd_locked()` now validates `/etc/storage/xupnpd`, its generated `config` child, and copied `plugins`/`profiles` roots as effective-UID-owned directories without group/world write access. Low-storage mode continues to allow only exact validated ROM source symlinks.
-- Added a GNU89 regression for 0660 and 0606 existing Lua files. It requires `EPERM`, unchanged last-good contents/modes, and no temporary-path allocation. Updated the XUPnPD config-security workflow, startup checker and process-lifecycle checker.
-- Parent SHA `a6d00d3717034d2ed76d3be1fdafd906ee37313b`: AI handoff #47712423812 PASS; MiniUPnP UDP #47712423713 PASS; NFQUEUE #47712423742 PASS; 802.1x #47712423692 PASS; MiniUPnP select #47712423679 remained IN_PROGRESS. Inherited Process lifecycle #47712153933 failed at stale whitespace-sensitive `/etc/storage` marker after all earlier regressions passed. NVRAM #47712153861 PASS on earlier parent `c349bb50de0c0041917ffc9fd53bb5cd55a6f9d9`; XY-C1 #47712153749 on that same PPP parent remained at Build with TRX/artifact pending.
-- No local checkout; GNU89/ASan/UBSan execution NOT RUN. Exact-head XUPnPD security, Process lifecycle and XY-C1 Build/TRX/artifact are required for this new SHA. Physical router L4 NOT VERIFIED.
+- Parent main before this atomic slice: `dc7df46a1508bf132f245f0b889fc16598586151`.
+- `msd_lite_config_publish()` previously preserved group/world write bits from an existing persisted config or the ROM source when creating a new file. Its shared mode gate now returns `EPERM` before temporary-file creation whenever the selected mode contains `S_IWGRP` or `S_IWOTH`.
+- Added GNU89 coverage for a 0660 ROM source with no existing destination, an existing 0660 destination, and an existing 0606 destination. Assertions preserve last-good contents/mode, prevent creation from an unsafe source, and require no stage file. The MSD Lite workflow includes a static mode-order contract.
+- Parent SHA `dc7df46a1508bf132f245f0b889fc16598586151`: XUPnPD config-security #47712728512 PASS including ASan/UBSan compile/run and source contract; AI handoff #47712728533 PASS; Process inventory #47712728502 PASS; NVRAM audit #47712728461 PASS. Process lifecycle integration #47712728459 remained IN_PROGRESS; its XUPnPD tests and shared-library/RC integration checker were already SUCCESS. XY-C1 #47712728538 remained IN_PROGRESS at Build, TRX/artifact pending.
+- No local checkout; local MSD Lite GNU89/ASan/UBSan NOT RUN. Exact-head MSD Lite workflow and XY-C1 Build/TRX/artifact required. Physical router L4 NOT VERIFIED.
 
 ## Cross-session execution mandate
 
@@ -15,26 +14,26 @@ Recover once, then execute. Use one atomic main commit per logical slice: create
 
 ## Current repository state
 
-- Repository: Arlene206/padavan-4.4-2; parent main before this slice: `a6d00d3717034d2ed76d3be1fdafd906ee37313b`.
+- Repository: Arlene206/padavan-4.4-2; parent main before this slice: `dc7df46a1508bf132f245f0b889fc16598586151`.
 - Frozen backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged/read-only.
-- Root dev_log.md had 68 dated records before this slice and has 69 after it, below the 120-record rotation threshold.
+- Root dev_log.md had 69 dated records before this slice and has 70 after it, below the 120-record rotation threshold.
 
 ## Active task
 
-1. P0 — Inspect exact-head XUPnPD config-security run; require the new 0660/0606 regression and trusted-directory checks to pass.
-2. Verify the same SHA's Process lifecycle integration run. The previous failure was a stale whitespace-sensitive source-contract marker, not a C regression.
-3. Inspect the same SHA's XY-C1 Build, TRX verification and artifact upload; all three must pass before firmware L3.
-4. Do not transfer PASS results from parent SHA `a6d00d3717034d2ed76d3be1fdafd906ee37313b` or PPP SHA `c349bb50de0c0041917ffc9fd53bb5cd55a6f9d9` to this new commit.
+1. P0 — Inspect exact-head MSD Lite config regression; require GNU89/ASan/UBSan and the new permission source-contract step to pass.
+2. Poll exact Process lifecycle regression #47712728459; inspect final status for SHA `dc7df46a1508bf132f245f0b889fc16598586151`, including the whitespace-normalized trusted-root contract.
+3. Inspect exact-head XY-C1 Build, TRX verification and artifact upload; all three must succeed before L3.
+4. Continue with another independent source-backed task while CI is pending. Do not transfer parent PASS results to the current SHA.
 
 ## Verification boundary
 
-- Local compile/test NOT RUN because no checkout is available. Exact-head XUPnPD and Process Actions are the host regression gate.
-- Parent AI handoff #47712423812 PASS and other MiniUPnP/802.1x runs above apply only to `a6d00d3717034d2ed76d3be1fdafd906ee37313b`. NVRAM PASS #47712153861 and XY-C1 pending #47712153749 apply only to PPP parent `c349bb50de0c0041917ffc9fd53bb5cd55a6f9d9`.
-- Firmware L3 requires Build, TRX validation and artifact upload all SUCCESS on this exact SHA. Physical router L4 remains NOT VERIFIED.
+- Current MSD Lite local test NOT RUN because no checkout is available. Its new exact-head workflow is the host-test gate.
+- Parent XUPnPD #47712728512 PASS, AI handoff #47712728533 PASS, Process inventory #47712728502 PASS and NVRAM #47712728461 PASS apply only to `dc7df46a1508bf132f245f0b889fc16598586151`.
+- Parent Process lifecycle #47712728459 and XY-C1 #47712728538 were still running at last poll. Firmware L3 remains NOT VERIFIED until Build/TRX/artifact all PASS on a single SHA. Physical router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch live main and inspect the exact-head `xupnpd-config-security` and Process lifecycle runs. Confirm the 0660/0606 last-good-file regression and trusted app/config/copied-directory assertions. Then inspect only the same SHA's XY-C1 Build/TRX/artifact, and continue independent source-backed work while CI is pending.
+Fetch live main and inspect the exact-head `msd-lite-config-stability` run. Confirm the source and destination unsafe-mode regressions and the static gate pass. Then inspect Process lifecycle and the same SHA's XY-C1 Build/TRX/artifact; continue independent source-backed work if any are pending.
 
 ## Verification discipline
 

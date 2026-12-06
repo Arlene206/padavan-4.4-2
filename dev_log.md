@@ -1,3 +1,12 @@
+## 2026-12-06 — Reject group/world-writable MSD Lite configuration modes
+
+- `msd_lite_config_publish()` inherited all 0777 permission bits from an existing `/etc/storage/msd_lite.conf`, or from the ROM source when creating a new file. The configuration is consumed by the root-started MSD Lite daemon, so group/world write permission would allow unprivileged configuration changes outside the atomic publisher.
+- Added a shared mode gate after selecting the destination or source mode: any `S_IWGRP`/`S_IWOTH` bit returns `EPERM` before allocating a temporary file. Secure existing modes remain preserved.
+- Extended the GNU89 regression to cover a 0660 ROM source with no existing destination, an existing group-writable (0660) destination, and an existing world-writable (0606) destination. Each requires `EPERM`, no unsafe destination creation or last-good content/mode loss, and no temporary files. The dedicated workflow pins the source-mode gate and regression markers.
+- Parent SHA `dc7df46a1508bf132f245f0b889fc16598586151`: XUPnPD config-security #47712728512 PASS including ASan/UBSan compile/run and startup source contract; AI handoff #47712728533 PASS; Process inventory #47712728502 PASS; NVRAM audit #47712728461 PASS. Process lifecycle integration #47712728459 remained IN_PROGRESS, with XUPnPD regressions and shared-library/RC integration checker already SUCCESS; XY-C1 #47712728538 remained IN_PROGRESS at Build, TRX/artifact pending. Exact-head MSD Lite workflow and firmware Actions are required for this commit. No local checkout, so MSD Lite GNU89/ASan/UBSan NOT RUN locally; physical router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Reject writable XUPnPD config files and application directories
 
 - The XUPnPD tempfile publisher preserved group/world write bits from existing Lua configs, leaving root-consumed `common.lua` or `xupnpd.lua` writable after atomic replacement. Startup also did not validate the app root, generated-config directory, or copied `plugins`/`profiles` roots before root publication.
