@@ -406,11 +406,11 @@ out_err:
 		if (ret == FLASH_MTD_READ_STATUS_CLOSE) {
 			operation_errno = close_errno;
 			fprintf(stderr,
-				"%s: failed to close MTD partition %s after read (errno: %d)\\n",
+				"%s: failed to close MTD partition %s after read (errno: %d)\n",
 				__func__, mtd_part, close_errno);
 		} else {
 			fprintf(stderr,
-				"%s: close also failed for %s after read status %d (errno: %d)\\n",
+				"%s: close also failed for %s after read status %d (errno: %d)\n",
 				__func__, mtd_part, ret, close_errno);
 		}
 	}
@@ -620,7 +620,7 @@ out_err:
 		if (operation_status == 0)
 			operation_errno = close_errno;
 		fprintf(stderr,
-			"%s: close failed for %s after write status %d (errno: %d)\\n",
+			"%s: close failed for %s after write status %d (errno: %d)\n",
 			__func__, mtd_part, operation_status, close_errno);
 	}
 	if (ret != 0)

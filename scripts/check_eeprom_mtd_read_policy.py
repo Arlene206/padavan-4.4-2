@@ -316,12 +316,16 @@ def main() -> None:
     assert "FLASH_MTD_READ_STATUS_CLOSE" in mtd_read
     assert "operation_errno = errno;" in mtd_read
     assert "errno = flash_mtd_errno_after_cleanup(operation_errno);" in mtd_read
+    assert '"%s: failed to close MTD partition %s after read (errno: %d)\\n"' in mtd_read
+    assert r'\\n"' not in mtd_read
     write_close = write_body
     assert "close_status = close(fd);" in write_close
     assert "flash_mtd_close_result_status(" in write_close
     assert "FLASH_MTD_WRITE_STATUS_CLOSE" in write_close
     assert "operation_errno = errno;" in write_close
     assert "errno = flash_mtd_errno_after_cleanup(operation_errno);" in write_close
+    assert '"%s: close failed for %s after write status %d (errno: %d)\\n"' in write_close
+    assert r'\\n"' not in write_close
     assert "test_close_failure_is_reported_without_masking_primary_errors" in mtd_test
     assert "mi.type == MTD_NANDFLASH || mi.type == MTD_MLCNANDFLASH" in mtd_read
     assert "flash_mtd_map_logical_prefix_shift(" in mtd_read

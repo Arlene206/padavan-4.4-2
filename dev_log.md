@@ -1,3 +1,9 @@
+## 2026-12-06 — Correct MTD close-failure diagnostic newline escapes
+
+- A post-commit source read found three new MTD close-failure diagnostics contained two backslashes before `n` in the C source, which would print a literal backslash-n rather than terminate the log line.
+- Corrected the source strings to use the normal C `\n` escape and hardened the Python integration checker to require the read/write diagnostic strings and reject doubled backslash escapes. The operation-status and errno behavior is unchanged.
+- Exact parent `7509cb060fc5a66e983196d83b843b340a146090` had MTD read/mapping #47644876887, MTD ioctl cleanup #47644876777 and XY-C1 #47644876847 IN_PROGRESS. Fresh exact-head validation is required. Firmware L3 remains verified on `a67b4cb` and `ac7341e1`; hardware L4 NOT VERIFIED.
+
 ## 2026-12-06 19:47 CST (UTC+8) — Update Samba ACL writer contract for checked reader
 
 - Exact Samba run #47644923699 on `79348afe` compiled and ran the host regression stage before failing in the older source checker. Its line-233 assertion still required `write_smb_conf_unlocked()` to call `get_permission()` directly and line 234 required assigning that raw result; the implementation now correctly routes account reads through `samba_read_acl_permission_status()` and keeps the underlying `get_permission()` call inside that checked helper.
