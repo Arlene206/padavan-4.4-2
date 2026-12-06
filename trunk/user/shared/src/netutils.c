@@ -732,7 +732,7 @@ get_interface_irq(const char *ifname)
 int
 get_interface_mtu(const char *ifname)
 {
-	int sockfd, saved_errno = 0;
+	int sockfd, ioctl_result, ioctl_status, saved_errno = 0;
 	struct ifreq ifr;
 	int imtu = 1500;
 
@@ -747,11 +747,16 @@ get_interface_mtu(const char *ifname)
 		return INADDR_ANY;
 	}
 
-	/* Get MTU */
-	if (ioctl(sockfd, SIOCGIFMTU, &ifr) == 0)
+	/* Get MTU. Keep the historical 1500-byte fallback, but expose failure. */
+	errno = 0;
+	ioctl_result = ioctl(sockfd, SIOCGIFMTU, &ifr);
+	ioctl_status = interface_mtu_legacy_ioctl_status(ioctl_result, errno);
+	if (ioctl_result == 0)
 		imtu = ifr.ifr_mtu;
 
 	close(sockfd);
+	if (ioctl_status != 0)
+		errno = ioctl_status;
 
 	return imtu;
 }
