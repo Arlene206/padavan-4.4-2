@@ -1,3 +1,10 @@
+## 2026-12-06 UTC — Keep DHCP option 249 out of an authoritative option-121 route inventory
+
+- Follow-up source review found `control_dhcp_routes()` chooses `rt_rfc` only when the string is nonempty, otherwise falls back to `rt_ms`. WAN/IPTV bound callbacks stored the raw option-249 value even when RFC3442 option 121 was present-but-empty; the default gateway was withdrawn correctly but the ignored option-249 route inventory could still be installed.
+- Added `dhcp_lease_effective_ms_route_list()`: when option 121 is present it returns an empty effective option-249 list. WAN and IPTV bound callbacks now validate option 121 first, ignore option 249 when 121 is present, and snapshot/pass the normalized route inventory. Both renewal callbacks compare the same normalized option-249 value, so changing an ignored option 249 does not cause a spurious rebind.
+- Added GNU89 policy regressions for suppressing populated and malformed option-249 lists when option 121 is present, while retaining option-249 fallback when option 121 is absent. Strengthened WAN/IPTV bound and renew source contracts.
+- Exact-head Actions are pending for this production change. The previous `fec328e` XY-C1 #47620156643 was host-only: Build, TRX verification and artifact upload were skipped because that checker-only SHA did not alter firmware production inputs. The new `net_wan.c` production change should trigger a real firmware build. No physical-router L4 is claimed.
+
 ## 2026-12-06 UTC — Update XY-C1 firewall checker for policy-based DHCP gateway selection
 
 - XY-C1 run #47619933370 on exact SHA `dda7d93a447c234b57a56cec4df68ccdae369386` failed at `scripts/check_wan_firewall_status.py`, not at a compiler or firmware step. The checker asserted that `udhcpc_bound()` still had an inline `foreach(route, routes_rfc_parse, value)` scan.

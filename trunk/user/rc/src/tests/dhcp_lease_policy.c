@@ -1347,6 +1347,16 @@ main(void)
 		first, sizeof(first)) == EINVAL);
 	assert(first[0] == '\0');
 
+	/* Route installation must not fall back to option 249 when 121 exists. */
+	assert(strcmp(dhcp_lease_effective_ms_route_list(
+		1, "0.0.0.0/0 198.51.100.10"), "") == 0);
+	assert(strcmp(dhcp_lease_effective_ms_route_list(
+		1, "malformed ignored option 249"), "") == 0);
+	assert(strcmp(dhcp_lease_effective_ms_route_list(
+		0, "0.0.0.0/0 198.51.100.11"),
+		"0.0.0.0/0 198.51.100.11") == 0);
+	assert(strcmp(dhcp_lease_effective_ms_route_list(0, NULL), "") == 0);
+
 	assert(dhcp_lease_decimal_is_valid("1500", 576, 1500, &number) && number == 1500);
 	assert(dhcp_lease_decimal_is_valid("0", 0, INT_MAX, &number) && number == 0);
 	assert(!dhcp_lease_decimal_is_valid("-1", 0, INT_MAX, &number));

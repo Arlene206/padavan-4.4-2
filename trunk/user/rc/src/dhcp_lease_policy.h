@@ -1008,6 +1008,20 @@ dhcp_lease_classless_default_gateway(const char *route_list, char *gateway,
 }
 
 /*
+ * Return the Microsoft option-249 list only when RFC3442 option 121 is absent.
+ * The returned string is the effective list stored for route installation;
+ * a present-but-empty option 121 must suppress option 249 as well.
+ */
+static inline char *
+dhcp_lease_effective_ms_route_list(int routes_rfc_present, char *routes_ms)
+{
+	if (routes_rfc_present)
+		return "";
+	return routes_ms ? routes_ms : "";
+}
+
+
+/*
  * A non-NULL option pointer means that classless routing was supplied,
  * including a present-but-empty option. RFC3442 option 121 supersedes
  * Router option 3. Option 249 is the compatible fallback when 121 is absent.
