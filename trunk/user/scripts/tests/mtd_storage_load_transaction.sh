@@ -82,6 +82,13 @@ count=0
 [ ! -f "$MV_COUNT_FILE" ] || count=$(/bin/cat "$MV_COUNT_FILE")
 count=$((count + 1))
 printf '%s\n' "$count" > "$MV_COUNT_FILE"
+destination=
+for argument do destination=$argument; done
+if [ -n "${MV_RACE_DEST:-}" ] && [ "$destination" = "$MV_RACE_DEST" ]; then
+	/bin/mkdir "$destination" || exit $?
+	printf '%s\n' "preserve raced storage directory" > "$destination/marker"
+	unset MV_RACE_DEST
+fi
 [ "${MV_FAIL_AT:-0}" != "$count" ] || exit 1
 exec /bin/mv "$@"
 EOF
@@ -244,6 +251,25 @@ if run_load; then echo "MTD archive with symlinked start_script.sh unexpectedly 
 assert_old_storage
 
 export BZCAT_FIXTURE="$sandbox/full.tar"
+# A storage directory reappearing at publish time must not capture the extracted tree.
+: > "$MV_COUNT_FILE"
+MV_RACE_DEST="$sandbox/etc/storage"
+export MV_RACE_DEST
+if run_load; then
+	echo "MTD load published into a raced destination directory" >&2
+	exit 1
+fi
+unset MV_RACE_DEST
+test -d "$sandbox/etc/storage"
+test "$(cat "$sandbox/etc/storage/marker")" = "preserve raced storage directory"
+test ! -e "$sandbox/etc/storage/config.conf"
+set -- "$sandbox/etc"/.storage.load-backup.*
+[ "$#" -eq 1 ] && [ -d "$1" ]
+[ "$(cat "$1/previous.conf")" = "previous configuration" ]
+for scratch in "$sandbox/etc"/.storage.load.*; do [ ! -e "$scratch" ] || exit 1; done
+"$real_rm" -rf "$sandbox/etc/storage"
+/bin/mv -T "$1" "$sandbox/etc/storage"
+assert_old_storage
 export MV_FAIL_AT=0
 : > "$MV_COUNT_FILE"
 if ! run_load; then echo "valid storage load unexpectedly failed" >&2; exit 1; fi

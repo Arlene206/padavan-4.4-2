@@ -104,6 +104,13 @@ count=0
 [ -f "$MV_COUNT_FILE" ] && count=$(/bin/cat "$MV_COUNT_FILE")
 count=$((count + 1))
 printf '%s\n' "$count" > "$MV_COUNT_FILE"
+destination=
+for argument do destination=$argument; done
+if [ -n "${RESTORE_MV_RACE_DEST:-}" ] && [ "$destination" = "$RESTORE_MV_RACE_DEST" ]; then
+	/bin/mkdir "$destination" || exit $?
+	printf '%s\n' "preserve raced restore destination" > "$destination/marker"
+	unset RESTORE_MV_RACE_DEST
+fi
 case ",${RESTORE_FAIL_MV_AT:-}," in
 	*,"$count",*) exit 1 ;;
 esac
@@ -367,6 +374,26 @@ set -- "$sandbox"/storage.restore.*
 test ! -e "$1"
 rm -rf "$sandbox"/storage.rollback.*
 
+# A directory appearing after the old-tree rename must not receive the new tree.
+: > "$MV_COUNT_FILE"
+RESTORE_MV_RACE_DEST="$sandbox/storage"
+export RESTORE_MV_RACE_DEST
+if run_restore; then
+	echo "MTD restore published into a raced destination directory" >&2
+	exit 1
+fi
+unset RESTORE_MV_RACE_DEST
+test -d "$sandbox/storage"
+test "$(cat "$sandbox/storage/marker")" = "preserve raced restore destination"
+test ! -e "$sandbox/storage/new.conf"
+set -- "$sandbox"/storage.rollback.*
+[ "$#" -eq 1 ] && [ -d "$1" ]
+grep -Fqx "old=preserve-race" "$1/original.conf"
+test -f "$sandbox/private/storage_locked"
+test ! -s "$RSTAT_LOG"
+test ! -e "$sandbox"/storage.restore.*
+/bin/rm -rf "$sandbox/storage"
+/bin/mv -T "$1" "$sandbox/storage"
 # A symlink to an existing executable satisfies -f, but must not be
 # published as /etc/storage/start_script.sh and executed at the next boot.
 mkdir -p "$sandbox/symlink-incoming"

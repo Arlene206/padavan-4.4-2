@@ -1,3 +1,12 @@
+## 2026-12-06 UTC — Make MTD storage-directory transactions race-safe
+
+- MTD load and restore moved private directory trees with plain `mv`. If `/etc/storage` or a rollback pathname appeared as a directory after the preceding existence check, `mv` could treat it as a container and relocate the staged tree underneath it, while returning success.
+- Add one checked directory publisher using BusyBox-supported `mv -nT`; after the move, require the private source path to be absent. `-T` prevents container semantics, `-n` preserves a destination raced into existence (including an empty directory), and the source postcondition detects the no-op success reported by no-clobber mode.
+- Route load backup, install and rollback moves plus restore backup, install and rollback moves through the helper. The existing rollback flow now retains the previous tree if an external destination reappears.
+- Add dispatch-time destination-directory race injections to both load and restore transaction regressions; verify marker preservation, no misplaced new content, rollback snapshot retention and recovery. Existing move-failure counters remain in sequence.
+- Exact MTD, Storage host/BusyBox ash, Process and XY-C1 Actions are required after this change. No physical-router validation is claimed.
+
+---
 ## 2026-12-06 UTC — Match stale Optware hook regression to the full generated script
 
 - After fixing stale staging candidate selection, the exact Process/Storage startup checks advanced past the expected-collision mkdir and then exited during the stale-candidate test. The generated hook writes both `#!/bin/sh` and the `echo` command, but the test compared the complete file to only the echo payload.

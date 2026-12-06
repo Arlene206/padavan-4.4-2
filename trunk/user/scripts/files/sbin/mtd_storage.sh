@@ -419,6 +419,19 @@ func_mark_blank_storage()
 	return 0
 }
 
+func_move_directory_exact()
+{
+	[ "$#" -eq 2 ] || return 2
+	local source_path=$1
+	local target_path=$2
+
+	# -n preserves a destination created after preflight; -T prevents the
+	# staged directory from being moved underneath a raced directory.
+	if ! mv -nT "$source_path" "$target_path"; then
+		return 1
+	fi
+	[ ! -e "$source_path" ] && [ ! -L "$source_path" ]
+}
 func_load()
 {
 	local fsz load_storage backup_storage storage_parent storage_name backup_suffix had_storage hash_tmp
@@ -542,7 +555,7 @@ func_load()
 
 	had_storage=0
 	if [ -d "$dir_storage" ]; then
-		if ! mv "$dir_storage" "$backup_storage"; then
+		if ! func_move_directory_exact "$dir_storage" "$backup_storage"; then
 			result=1
 			rm -rf "$load_storage"
 			rm -f "$tmp" "$hash_tmp"
@@ -552,10 +565,10 @@ func_load()
 		had_storage=1
 	fi
 	if [ -e "$dir_storage" ] || [ -L "$dir_storage" ] ||
-	   ! mv "$load_storage" "$dir_storage"; then
+	   ! func_move_directory_exact "$load_storage" "$dir_storage"; then
 		result=1
 		if [ "$had_storage" -eq 1 ] && [ ! -e "$dir_storage" ] && [ ! -L "$dir_storage" ]; then
-			if ! mv "$backup_storage" "$dir_storage"; then
+			if ! func_move_directory_exact "$backup_storage" "$dir_storage"; then
 				logger -t "Storage load" "CRITICAL: unable to restore previous storage directory; backup remains at $backup_storage"
 			fi
 		elif [ "$had_storage" -eq 1 ]; then
@@ -892,7 +905,7 @@ func_restore()
 	fi
 	had_storage=0
 	if [ -d "$dir_storage" ]; then
-		if ! mv "$dir_storage" "$rollback_storage"; then
+		if ! func_move_directory_exact "$dir_storage" "$rollback_storage"; then
 			result=1
 			rm -rf "$stage_storage" "$tmp_storage"
 			if [ -d "$dir_storage" ] && [ ! -L "$dir_storage" ] && [ -f "$dir_storage/start_script.sh" ]; then
@@ -906,9 +919,9 @@ func_restore()
 		had_storage=1
 	fi
 
-	if ! mv "$stage_storage" "$dir_storage"; then
+	if ! func_move_directory_exact "$stage_storage" "$dir_storage"; then
 		if [ "$had_storage" -eq 1 ]; then
-			if ! mv "$rollback_storage" "$dir_storage"; then
+			if ! func_move_directory_exact "$rollback_storage" "$dir_storage"; then
 				logger -t "Storage restore" "CRITICAL: restore install and rollback both failed; previous settings remain at $rollback_storage"
 			fi
 		fi
