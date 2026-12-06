@@ -66,15 +66,17 @@ flags_copy_restore = flags_reader.index(
     "errno = netutils_errno_after_close(-1, saved_errno);",
     flags_copy_close)
 flags_ioctl = flags_reader.index("if (ioctl(sockfd, SIOCGIFFLAGS, &ifr) < 0)")
+flags_ioctl_clear = flags_reader.rindex("errno = 0;", 0, flags_ioctl)
 flags_ioctl_save = flags_reader.index(
-    "saved_errno = errno > 0 ? errno : EIO;", flags_ioctl)
+    "saved_errno = interface_probe_ioctl_errno_status(-1, errno);", flags_ioctl)
 flags_ioctl_close = flags_reader.index("close(sockfd);", flags_ioctl)
 flags_ioctl_restore = flags_reader.index(
     "errno = netutils_errno_after_close(iflags, saved_errno);",
     flags_ioctl_close)
 require(flags_copy_save < flags_copy_close < flags_copy_restore and
-        flags_ioctl < flags_ioctl_save < flags_ioctl_close < flags_ioctl_restore,
-        "get_interface_flags() must normalize and preserve ioctl/copy errno across socket close")
+        flags_ioctl_clear < flags_ioctl < flags_ioctl_save <
+        flags_ioctl_close < flags_ioctl_restore,
+        "get_interface_flags() must clear stale errno and preserve ioctl/copy errors across socket close")
 
 create_vlan = body(net, "create_vlan_iface_internal(")
 for marker in ("vconfig_add_if(", "vconfig_egress_map(", "set_interface_mtu(",

@@ -1,3 +1,11 @@
+## 2026-12-06 UTC — Align WAN VLAN checker with cleared interface-probe errno
+
+- Exact WAN route status run #47611023447 on `d7f2a6cbab8f50be74db0be75e797e02073ec6b9` passed its compiled C regressions but failed in `scripts/check_wan_vlan_setup.py`: the static contract still expected the old inline `errno > 0 ? errno : EIO` assignment in `get_interface_flags()`.
+- Update the contract to require an explicit errno clear immediately before SIOCGIFFLAGS and the shared `interface_probe_ioctl_errno_status()` mapping. Production code and the dedicated interface IRQ regression are unchanged.
+- Re-run the WAN route workflow on this checker correction SHA; verify the exact-head XY-C1 build separately.
+
+---
+
 ## 2026-12-06 UTC — Fix DNS hidden-peer regression fixture newline
 
 - Exact DNS lifecycle run #47610836623 on `c318203d50e72469d2b6c158d1c4cd6a00f1d1f5` passed the source checker and all C regressions but failed in the shell lifecycle test.
