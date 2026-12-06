@@ -34,7 +34,7 @@ valid_certs_mode=$(stat -c %a "$tmp/valid-dest/certs")
 # bundle leaf is published, leaving the live trust-store directory unchanged.
 mkdir -p "$tmp/permissive-root/certs"
 chmod 777 "$tmp/permissive-root/certs"
-printf 'replacement CA bundle\\n' > "$tmp/permissive-root/certs/ca-certificates.crt"
+printf '%s' 'replacement CA bundle' > "$tmp/permissive-root/certs/ca-certificates.crt"
 tar -czf "$tmp/permissive.tgz" -C "$tmp/permissive-root" certs
 COPYSCRIPTS_CERT_ARCHIVE="$tmp/permissive.tgz"
 COPYSCRIPTS_CERT_DIR="$tmp/valid-dest"
@@ -130,7 +130,7 @@ fi
 
 # Reject writable content before replacing a known-good live bundle.
 mkdir -p "$tmp/writable-root/certs"
-printf 'unsafe writable bundle\\n' > "$tmp/writable-root/certs/ca-certificates.crt"
+printf '%s' 'unsafe writable bundle' > "$tmp/writable-root/certs/ca-certificates.crt"
 chmod 666 "$tmp/writable-root/certs/ca-certificates.crt"
 tar -czf "$tmp/writable.tgz" -C "$tmp/writable-root" certs
 known_good_bundle=$(cat "$tmp/valid-dest/certs/ca-certificates.crt")
