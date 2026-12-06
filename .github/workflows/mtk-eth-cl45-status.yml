@@ -12,6 +12,8 @@ on:
       - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_mdio_clause45_policy.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_ethsys_regmap_policy.h"
       - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_ethsys_regmap_policy.c"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_rgmii_clock_policy.h"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_rgmii_clock_policy.c"
   pull_request:
     paths:
       - ".github/workflows/mtk-eth-cl45-status.yml"
@@ -23,6 +25,8 @@ on:
       - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_mdio_clause45_policy.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_ethsys_regmap_policy.h"
       - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_ethsys_regmap_policy.c"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_rgmii_clock_policy.h"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_rgmii_clock_policy.c"
 
 permissions:
   contents: read
@@ -47,6 +51,10 @@ jobs:
             trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_eth_path_regmap_policy.c \
             -o /tmp/mtk-eth-path-regmap-policy
           /tmp/mtk-eth-path-regmap-policy
+          cc -std=gnu89 -Wall -Wextra -Werror \\
+            trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_rgmii_clock_policy.c \\
+            -o /tmp/mtk-rgmii-clock-policy
+          /tmp/mtk-rgmii-clock-policy
       - name: Verify production callers preserve MDIO failures
         run: |
           python3 - <<'PY'
@@ -61,6 +69,8 @@ jobs:
           path_source = (root / "mtk_eth_path.c").read_text()
           path_policy = (root / "mtk_eth_path_regmap_policy.h").read_text()
           path_test = (root / "tests/mtk_eth_path_regmap_policy.c").read_text()
+          rgmii_policy = (root / "mtk_rgmii_clock_policy.h").read_text()
+          rgmii_test = (root / "tests/mtk_rgmii_clock_policy.c").read_text()
 
           def function_body(text, signature):
               start = text.index(signature)
@@ -127,10 +137,11 @@ jobs:
           rgmii_adjust = function_body(
               source,
               "mtk_gmac0_rgmii_adjust(struct mtk_eth *eth, int speed)")
-          for body in (mt7621_adjust, rgmii_adjust):
-              assert "if (ret)" in body
-              assert "regmap_" in body
-              assert "return ret;" in body
+          assert "if (ret)" in mt7621_adjust
+          assert "regmap_" in mt7621_adjust
+          assert "return ret;" in mt7621_adjust
+          assert "mtk_rgmii_clock_configure(" in rgmii_adjust
+          assert "return ret;" in rgmii_adjust
 
           regmap_update_adapter = function_body(
               source,
@@ -151,6 +162,8 @@ jobs:
               "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_mdio_clause45_policy.c",
               "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_ethsys_regmap_policy.h",
               "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_ethsys_regmap_policy.c",
+              "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_rgmii_clock_policy.h",
+              "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_rgmii_clock_policy.c",
           )
           for path in required_paths:
               quoted_path = '"' + path + '"'
@@ -249,5 +262,31 @@ jobs:
           ):
               assert marker in path_test
 
-          print("MediaTek Clause 45/REGMAP/path status contract: PASS")
+          prepare = function_body(
+              source, "mtk_gmac0_prepare_trgmii_clock(void *context)")
+          set_rate = function_body(
+              source, "mtk_gmac0_set_trgmii_pll_rate(void *context, unsigned long rate)")
+          rollback = function_body(
+              source, "mtk_gmac0_rollback_trgmii_clock(void *context)")
+          publish = function_body(
+              source, "mtk_gmac0_publish_trgmii_registers(void *context, unsigned int speed)")
+          rgmii_adjust = function_body(
+              source, "mtk_gmac0_rgmii_adjust(struct mtk_eth *eth, int speed)")
+          assert '#include "mtk_rgmii_clock_policy.h"' in source
+          assert "regmap_read(" in prepare and "regmap_update_bits(" in prepare
+          assert "previous_clock_selector" in prepare and "selector_saved" in prepare
+          assert "clk_set_rate(" in set_rate
+          assert "regmap_update_bits(" in rollback
+          assert "INTF_MODE" in publish and "TRGMII_RCK_CTRL" in publish
+          assert "TRGMII_TCK_CTRL" in publish
+          assert "mtk_rgmii_clock_configure(" in rgmii_adjust
+          assert "ops->rollback(context)" in rgmii_policy
+          assert "ops->publish(context, speed)" in rgmii_policy
+          for marker in (
+              "test_failed_selector_update_rolls_back_without_programming_pll",
+              "test_failed_pll_rate_rolls_back_before_skipping_register_publication",
+              "test_success_publishes_only_after_pll_rate_is_accepted",
+          ):
+              assert marker in rgmii_test
+          print("MediaTek Clause 45/REGMAP/path/RGMII status contract: PASS")
           PY

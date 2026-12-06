@@ -29,6 +29,7 @@
 #include "mtk_eth_dbg.h"
 #include "mtk_mdio_clause45_policy.h"
 #include "mtk_ethsys_regmap_policy.h"
+#include "mtk_rgmii_clock_policy.h"
 
 #if defined(CONFIG_NET_MEDIATEK_HNAT) || defined(CONFIG_NET_MEDIATEK_HNAT_MODULE)
 #include "mtk_hnat/nf_hnat_mtk.h"
@@ -244,27 +245,73 @@ static int mt7621_gmac0_rgmii_adjust(struct mtk_eth *eth,
 	return ret;
 }
 
-static int mtk_gmac0_rgmii_adjust(struct mtk_eth *eth, int speed)
+struct mtk_gmac0_rgmii_context {
+	struct mtk_eth *eth;
+	unsigned int previous_clock_selector;
+	int selector_saved;
+	int rollback_status;
+};
+
+static int
+mtk_gmac0_prepare_trgmii_clock(void *context)
 {
-	u32 val;
+	struct mtk_gmac0_rgmii_context *config = context;
+	unsigned int clock_config;
 	int ret;
 
-	ret = regmap_update_bits(eth->ethsys, ETHSYS_CLKCFG0,
-				 ETHSYS_TRGMII_CLK_SEL362_5,
-				 ETHSYS_TRGMII_CLK_SEL362_5);
-	if (ret) {
-		dev_err(eth->dev, "failed to select TRGMII clock: %d\n", ret);
+	ret = regmap_read(config->eth->ethsys, ETHSYS_CLKCFG0,
+			  &clock_config);
+	if (ret)
 		return ret;
-	}
+
+	config->previous_clock_selector =
+		clock_config & ETHSYS_TRGMII_CLK_SEL362_5;
+	config->selector_saved = 1;
+	return regmap_update_bits(config->eth->ethsys, ETHSYS_CLKCFG0,
+				  ETHSYS_TRGMII_CLK_SEL362_5,
+				  ETHSYS_TRGMII_CLK_SEL362_5);
+}
+
+static int
+mtk_gmac0_set_trgmii_pll_rate(void *context, unsigned long rate)
+{
+	struct mtk_gmac0_rgmii_context *config = context;
+	int ret;
+
+	ret = clk_set_rate(config->eth->clks[MTK_CLK_TRGPLL], rate);
+	if (ret)
+		dev_err(config->eth->dev, "Failed to set trgmii pll: %d\\n", ret);
+	return ret;
+}
+
+static int
+mtk_gmac0_rollback_trgmii_clock(void *context)
+{
+	struct mtk_gmac0_rgmii_context *config = context;
+
+	if (!config->selector_saved)
+		return 0;
+	config->rollback_status = regmap_update_bits(
+		config->eth->ethsys, ETHSYS_CLKCFG0,
+		ETHSYS_TRGMII_CLK_SEL362_5,
+		config->previous_clock_selector);
+	if (config->rollback_status)
+		dev_err(config->eth->dev,
+			"failed to restore TRGMII clock selector: %d\\n",
+			config->rollback_status);
+	return config->rollback_status;
+}
+
+static void
+mtk_gmac0_publish_trgmii_registers(void *context, unsigned int speed)
+{
+	struct mtk_gmac0_rgmii_context *config = context;
+	struct mtk_eth *eth = config->eth;
+	u32 val;
 
 	val = (speed == SPEED_1000) ?
 		INTF_MODE_RGMII_1000 : INTF_MODE_RGMII_10_100;
 	mtk_w32(eth, val, INTF_MODE);
-
-	val = (speed == SPEED_1000) ? 250000000 : 500000000;
-	ret = clk_set_rate(eth->clks[MTK_CLK_TRGPLL], val);
-	if (ret)
-		dev_err(eth->dev, "Failed to set trgmii pll: %d\n", ret);
 
 	val = (speed == SPEED_1000) ?
 		RCK_CTRL_RGMII_1000 : RCK_CTRL_RGMII_10_100;
@@ -273,6 +320,32 @@ static int mtk_gmac0_rgmii_adjust(struct mtk_eth *eth, int speed)
 	val = (speed == SPEED_1000) ?
 		TCK_CTRL_RGMII_1000 : TCK_CTRL_RGMII_10_100;
 	mtk_w32(eth, val, TRGMII_TCK_CTRL);
+}
+
+static const struct mtk_rgmii_clock_ops mtk_gmac0_rgmii_clock_ops = {
+	.prepare = mtk_gmac0_prepare_trgmii_clock,
+	.set_rate = mtk_gmac0_set_trgmii_pll_rate,
+	.rollback = mtk_gmac0_rollback_trgmii_clock,
+	.publish = mtk_gmac0_publish_trgmii_registers,
+};
+
+static int mtk_gmac0_rgmii_adjust(struct mtk_eth *eth, int speed)
+{
+	struct mtk_gmac0_rgmii_context config;
+	unsigned long rate;
+	int ret, rollback_status = 0;
+
+	memset(&config, 0, sizeof(config));
+	config.eth = eth;
+	rate = (speed == SPEED_1000) ? 250000000UL : 500000000UL;
+
+	ret = mtk_rgmii_clock_configure(
+		rate, (unsigned int)speed, &mtk_gmac0_rgmii_clock_ops,
+		&config, &rollback_status);
+	if (ret)
+		dev_err(eth->dev,
+			"failed to configure TRGMII clock (status=%d, rollback=%d)\\n",
+			ret, rollback_status ? rollback_status : config.rollback_status);
 	return ret;
 }
 
