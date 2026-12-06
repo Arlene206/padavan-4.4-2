@@ -1,29 +1,28 @@
 ## Current repository state
 
-- Main-only continuous development. This unlock-safety slice is parented to main SHA 10fbc62a2a95b34d8c82a8751b1257477cdfb97b; fetch live main and exact-head Actions before the next write.
-- Frozen backup branch backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807, read-only.
-- Exact source 10fbc62: Flash MTD #47655857532 PASS (GNU89 errno + ioctl/open/absolute-seek/procfs fault-injection regression and full source/path-filter contract); EEPROM MTD #47655857376 PASS; AI handoff #47655857451 PASS; process inventory #47655857411 PASS; process lifecycle #47655857598 PASS; NVRAM #47655857370 PASS; HTTPD #47655857530 PASS; AP/router #47655857495 PASS; MiniUPnP select #47655857436, UDP #47655857564 and NFQUEUE #47655857646 PASS; 802.1x #47655857457 PASS.
-- Production MTD work includes retry-safe metadata ioctls, /dev/mtdN open, absolute SEEK_SET and incremental /proc/mtd discovery. A new review found MEMUNLOCK failures were ignored before MEMERASE. Kernel mtdcore confirms EOPNOTSUPP means no unlock callback; the new gate accepts only that optional case and aborts before erase on all other unlock failures.
-- New optional-unlock policy/test/source-order checks are PENDING at commit time.
-- XY-C1 exact source 10fbc #47655857721 is IN_PROGRESS at Build XY-C1, with TRX verification and artifact upload pending at last poll. It predates this unlock change; fresh exact-head firmware L3 is required.
+- Main-only continuous development. The new LPRng Checkwrite error slice is committed in THIS COMMIT; fetch live main and verify its SHA before any further write.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only.
+- Parent MTD unlock slice `4d5a1f364c099de10ee47f01e684410b41ce109d`: Flash MTD #47656613865 PASS, including bounded retry and optional-unlock fault-injection tests plus source contract; AI handoff #47656613780 PASS; process inventory #47656613868 PASS; workflow-size guard #47656613877 PASS; MiniUPnP NFQUEUE #47656613898 PASS; AP/router #47656614019 PASS; 802.1x #47656613919 PASS; MiniUPnP UDP #47656613916 PASS; EEPROM MTD #47656613920 PASS; MiniUPnP select #47656614007 PASS. Process regression #47656613901, HTTPD #47656613900 and NVRAM #47656614145 were IN_PROGRESS at last poll.
+- Exact parent XY-C1 #47656613952 is IN_PROGRESS. It is attached to parent `4d5a1f3`, not THIS COMMIT, so it cannot establish L3 for the new LPRng source change.
+- LPRng `Checkwrite()` now captures a deterministic `EISDIR` when it rejects a directory after `fstat()`; previously the saved errno could remain stale or zero after successful `open()`. The new GNU89/ASan/UBSan regression and source contract are part of `lprng-checkread-open.yml`.
 - Physical-router L4 remains NOT VERIFIED.
 
 ## Active task
 
-1. Verify exact-head Flash MTD host workflow, including the new optional-unlock GNU89/ASan/UBSan test and source-order contract.
-2. Verify a fresh exact-head XY-C1 Build, TRX output and artifact upload for the new unlock-gated production source.
+1. Poll the exact-head `LPRng Checkread FIFO and Checkwrite symlink-creation safety` workflow for THIS COMMIT; require source contract and GNU89/ASan/UBSan runtime PASS.
+2. Poll a fresh exact-head XY-C1 run for THIS COMMIT through Build, TRX verification and artifact upload. All three must pass on the same production source SHA before claiming firmware L3.
 3. Continue independent reliability fixes while Actions are pending. Preserve the frozen backup.
 
 ## Verification boundary
 
-- Exact parent 10fbc62: Flash MTD #47655857532 PASS (all prior procfs/ioctl/open/seek tests and source contract); EEPROM MTD #47655857376 PASS; AI handoff #47655857451 PASS; process inventory #47655857411 PASS; process lifecycle #47655857598 PASS; NVRAM #47655857370 PASS; HTTPD #47655857530 PASS; AP/router #47655857495 PASS; MiniUPnP select/UDP/NFQUEUE #47655857436/#47655857564/#47655857646 PASS; 802.1x #47655857457 PASS.
-- New unlock policy/test/source gate and exact-head Actions are PENDING at commit time. No PASS or firmware L3 is claimed for this change.
-- Exact 10fbc XY-C1 #47655857721 was in progress at Build before the unlock change and cannot verify it.
+- Parent `4d5a1f3`: Flash MTD optional-unlock regression #47656613865 PASS; exact-head AI, Process inventory, Workflow-size, MiniUPnP NFQUEUE/UDP/select, AP/router, 802.1x and EEPROM MTD checks listed above PASS. Process lifecycle regression, HTTPD, and NVRAM were still running at last poll.
+- Parent XY-C1 #47656613952 was IN_PROGRESS at Build at last poll; it does not validate this LPRng change.
+- LPRng Checkread/Checkwrite and XY-C1 checks for THIS COMMIT are pending at publication. No L3 claim is made.
 - Physical-router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch live main and confirm backup SHA 72f4f157a084f8184b9597ca5bf334b8080e5807. Poll exact-head Flash MTD for the optional-unlock policy regression and source-order contract. Poll a new exact-head XY-C1 run through Build, TRX verification and artifact upload; all must pass on the unlock-gated source before L3. Do not reuse XY #47655857721 as a gate for this newer production source.
+Fetch live main, resolve THIS COMMIT to its actual SHA, and confirm the frozen backup SHA. Poll the LPRng `lprng-checkread-open.yml` run and the XY-C1 run attached to that exact SHA. Diagnose any failure from its job log before continuing; do not reuse parent `4d5a1f3` XY-C1 as validation for the LPRng change.
 
 
 ## Mandatory handoff checkpoint

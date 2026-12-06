@@ -85,4 +85,23 @@ lprng_checkwrite_validate_args(const char *path, const struct stat *statb)
 	return 0;
 }
 
+/*
+ * Checkwrite rejects directory targets after fstat(). Report a deterministic
+ * error instead of returning a stale errno captured after a successful open.
+ * On non-directory targets, preserve the caller's saved error.
+ */
+static int
+lprng_checkwrite_reject_directory(mode_t mode, int *saved_errno)
+{
+	if (!saved_errno) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (S_ISDIR(mode)) {
+		*saved_errno = EISDIR;
+		return -1;
+	}
+	return 0;
+}
+
 #endif /* LPRNG_CHECKREAD_OPEN_POLICY_H */

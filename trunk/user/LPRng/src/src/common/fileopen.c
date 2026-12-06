@@ -191,7 +191,8 @@ int Checkwrite( const char *file, struct stat *statb, int rw, int create,
     }
 
 	/* check for a security loophole: not a file */
-	if( status >= 0 && (S_ISDIR(statb->st_mode))){
+	if( status >= 0 &&
+	    lprng_checkwrite_reject_directory(statb->st_mode, &err) < 0 ){
 		/* AHA!  Directory! */
 		DEBUG3( "Checkwrite: '%s' directory, mode 0%o",
 			file, statb->st_mode );

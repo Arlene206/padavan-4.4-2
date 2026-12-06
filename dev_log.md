@@ -1,3 +1,10 @@
+## 2026-12-06 — Return EISDIR for rejected LPRng Checkwrite directory targets
+
+- `Checkwrite()` already rejects directory descriptors after `fstat()`, but left its saved error unchanged from the successful `open()`; it could therefore return `-1` with stale or zero errno. Callers such as printer-device checks then report a misleading error (including “Success”).
+- Added a small policy that records `EISDIR` for directory targets while preserving the caller's saved errno for accepted non-directory targets. The production Checkwrite path uses the policy before descriptor cleanup and final errno restoration.
+- Added a GNU89 ASan/UBSan regression for deterministic directory errors, success-path errno preservation and invalid policy arguments. The existing LPRng Checkread/Checkwrite workflow already tracks the source, policy header, test and checker in both push and pull-request filters.
+- Exact-head LPRng and XY-C1 validation: THIS COMMIT (pending at publication). Firmware L3 requires Build, TRX verification and artifact upload on the same source SHA. Physical-router L4 NOT VERIFIED.
+
 ## 2026-12-06 — Fail closed when an implemented MTD unlock operation fails
 
 - The NAND write loop ignored every MEMUNLOCK ioctl result and proceeded to MEMERASE. In this kernel's mtdcore, mtd_unlock() returns -EOPNOTSUPP only when the device has no unlock callback; other errors represent an actual failed unlock or invalid range. Ignoring EIO/EINTR/etc. could therefore proceed to erase without establishing the requested unlock precondition.

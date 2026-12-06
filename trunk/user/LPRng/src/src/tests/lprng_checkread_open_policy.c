@@ -76,6 +76,27 @@ expect_error(const char *path, int expected_errno)
 
 
 static void
+test_checkwrite_directory_error_is_deterministic(void)
+{
+	int saved_error = EDOM;
+
+	errno = ERANGE;
+	assert(lprng_checkwrite_reject_directory(S_IFDIR, &saved_error) == -1);
+	assert(saved_error == EISDIR);
+
+	saved_error = EDOM;
+	errno = ERANGE;
+	assert(lprng_checkwrite_reject_directory(S_IFREG, &saved_error) == 0);
+	assert(saved_error == EDOM);
+	assert(errno == ERANGE);
+
+	errno = 0;
+	assert(lprng_checkwrite_reject_directory(S_IFDIR, NULL) == -1);
+	assert(errno == EINVAL);
+}
+
+
+static void
 test_checkwrite_get_flags_preserves_failure_errno(void)
 {
 	int fd, flags = -1, saved_error = EDOM;
