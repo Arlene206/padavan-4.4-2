@@ -12,14 +12,16 @@ struct xupnpd_config_directory_copy_ops {
 	int (*prepare_stage)(void *context, const char *source,
 			     const char *stage_path);
 	int (*validate_stage)(void *context, const char *stage_path);
-	int (*publish_stage)(void *context, const char *stage_path,
+	int (*publish_stage)(void *context, char *stage_path,
 			     const char *destination);
 	int (*discard_stage)(void *context, const char *stage_path);
 };
 
 /*
  * Copy into a private sibling directory and publish it only after the entire
- * tree is ready. A failed copy/validation/publish discards the staging tree.
+ * tree is ready. A failed pre-publication operation discards the staging tree.
+ * The publish callback clears stage_path immediately after rename, so a
+ * subsequent parent-fsync failure retains the complete visible destination.
  * The primary failure is returned even when staging cleanup also fails;
  * cleanup_status_out reports that secondary failure for recovery logging.
  *

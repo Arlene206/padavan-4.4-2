@@ -92,6 +92,9 @@ assert "mkdtemp(stage_path)" in stage_create
 assert 'doSystem("cp -rf %s/. %s", source, stage_path)' in stage_copy
 assert "lstat(destination, &st)" in stage_publish
 assert "rename(stage_path, destination)" in stage_publish
+assert "stage_path[0] = '\\0';" in stage_publish
+assert stage_publish.index("rename(stage_path, destination)") < stage_publish.index("stage_path[0] = '\\0';")
+assert stage_publish.index("stage_path[0] = '\\0';") < stage_publish.index("config_file_sync_parent(destination)")
 assert 'doSystem("rm -rf %s", stage_path)' in stage_discard
 for marker in (
     "ops->copy_into_stage(context, source, stage_path)",
@@ -106,6 +109,7 @@ for marker in (
     "test_partial_copy_is_never_published_and_is_discarded",
     "test_complete_copy_is_published_with_source_directory_mode",
     "test_existing_destination_is_not_replaced",
+    "test_parent_directory_sync_failure_keeps_visible_directory",
     "test_cleanup_failure_does_not_mask_copy_failure",
     "XUPnPD staged directory-copy/publish policy regression: PASS",
 ):

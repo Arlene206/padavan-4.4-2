@@ -63,6 +63,7 @@
 #include "nat_helper_settings_policy.h"
 #include "nat_offload_settings_policy.h"
 #include "xupnpd_config_file.h"
+#include "config_file_sync.h"
 #include "xupnpd_config_directory_copy_policy.h"
 #include "dnsmasq_file.h"
 #include "xupnpd_daemon_policy.h"
@@ -1060,7 +1061,7 @@ xupnpd_config_directory_stage_validate(void *context,
 }
 
 static int
-xupnpd_config_directory_stage_publish(void *context, const char *stage_path,
+xupnpd_config_directory_stage_publish(void *context, char *stage_path,
 				      const char *destination)
 {
 	struct stat st;
@@ -1071,6 +1072,15 @@ xupnpd_config_directory_stage_publish(void *context, const char *stage_path,
 	if (errno != ENOENT)
 		return errno ? errno : EIO;
 	if (rename(stage_path, destination) != 0)
+		return errno ? errno : EIO;
+
+	/*
+	 * rename() has made the complete tree visible. From this point a parent
+	 * fsync failure is a durability warning, not a failed staging tree:
+	 * preserve the visible directory and never try to discard its old name.
+	 */
+	stage_path[0] = '\0';
+	if (config_file_sync_parent(destination) != 0)
 		return errno ? errno : EIO;
 	return 0;
 }

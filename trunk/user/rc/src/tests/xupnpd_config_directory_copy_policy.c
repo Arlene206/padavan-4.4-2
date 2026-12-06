@@ -21,6 +21,7 @@ struct fixture {
 	char stage[PATH_MAX];
 	int fail_copy;
 	int fail_publish;
+	int fail_publish_after_rename;
 	int fail_cleanup;
 	unsigned int copy_calls;
 	unsigned int publish_calls;
@@ -169,7 +170,7 @@ fixture_validate_stage(void *context, const char *stage_path)
 }
 
 static int
-fixture_publish_stage(void *context, const char *stage_path,
+fixture_publish_stage(void *context, char *stage_path,
 		      const char *destination)
 {
 	struct fixture *fixture = (struct fixture *)context;
@@ -184,6 +185,9 @@ fixture_publish_stage(void *context, const char *stage_path,
 		return errno ? errno : EIO;
 	if (rename(stage_path, destination) != 0)
 		return errno ? errno : EIO;
+	stage_path[0] = '\0';
+	if (fixture->fail_publish_after_rename)
+		return fixture->fail_publish_after_rename;
 	return 0;
 }
 
@@ -304,6 +308,30 @@ test_complete_copy_is_published_with_source_directory_mode(void)
 }
 
 static void
+test_parent_directory_sync_failure_keeps_visible_directory(void)
+{
+	struct fixture fixture;
+	char payload[PATH_MAX], contents[128];
+	int cleanup_status = -1;
+
+	fixture_init(&fixture);
+	fixture.fail_publish_after_rename = EIO;
+	errno = 0;
+	assert(copy_fixture(&fixture, &cleanup_status) == EIO);
+	assert(errno == EIO);
+	assert(cleanup_status == 0);
+	assert(fixture.copy_calls == 1);
+	assert(fixture.publish_calls == 1);
+	assert(fixture.cleanup_calls == 0);
+	assert(path_absent(fixture.stage));
+	assert(!path_absent(fixture.destination));
+	join(payload, sizeof(payload), fixture.destination, "payload.txt");
+	read_text(payload, contents, sizeof(contents));
+	assert(strcmp(contents, "complete payload\\n") == 0);
+	fixture_finish(&fixture);
+}
+
+static void
 test_existing_destination_is_not_replaced(void)
 {
 	struct fixture fixture;
@@ -360,6 +388,7 @@ main(void)
 {
 	test_partial_copy_is_never_published_and_is_discarded();
 	test_complete_copy_is_published_with_source_directory_mode();
+	test_parent_directory_sync_failure_keeps_visible_directory();
 	test_existing_destination_is_not_replaced();
 	test_cleanup_failure_does_not_mask_copy_failure();
 	test_invalid_arguments_fail_closed();
