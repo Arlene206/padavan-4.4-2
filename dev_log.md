@@ -1,3 +1,11 @@
+## 2026-12-06 — Preserve unexpected entries during storage home-link restoration
+
+- Reviewed the complete physical-eject/safe-remove caller path into `restore_home_dir()`. Its directory probe followed symlinks and distinguished only directory from non-directory; a regular file or special node at the root-managed `/home/admin` path was therefore treated like a stale link and unconditionally unlinked before recreating `/home/root`. That could silently destroy unrelated data during a storage cleanup operation.
+- Added an `lstat()` preflight: only an existing symlink or a confirmed-missing path may be replaced. Existing non-symlink entries now fail with `EEXIST`; unexpected probe failures preserve their errno (or `EIO`). Existing directories and symlinks resolving to directories retain their prior no-op behavior.
+- Added GNU89 policy regression cases for symlink/missing acceptance, non-symlink refusal, and errno propagation; strengthened the storage workflow's production-caller ordering contract. Exact-head storage sanitizer/source-contract and XY-C1 Build/TRX/artifact results are pending. Physical router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Bound EINTR retries for Samba passdb cleanup
 
 - Direct `unlink()` calls in `samba_passdb_backup_file()` and first-run rollback returned immediately on transient EINTR. During rollback this could leave a new passdb in place and keep the paired transaction incomplete; backup staging could strand its private empty temporary file.

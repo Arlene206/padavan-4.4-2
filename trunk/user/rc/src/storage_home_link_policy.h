@@ -17,4 +17,21 @@ storage_home_link_restore_status(int already_directory,
 	return 0;
 }
 
+/*
+ * /home/admin is a managed link. Replace it only when it is already a
+ * symlink or is absent; do not delete an unrelated file or special node.
+ */
+static inline int
+storage_home_link_replace_status(int lstat_status, int lstat_error,
+				 int is_symlink)
+{
+	if (lstat_status == 0)
+		return is_symlink ? 0 : EEXIST;
+	if (lstat_status != -1)
+		return EIO;
+	if (lstat_error == ENOENT)
+		return 0;
+	return lstat_error > 0 ? lstat_error : EIO;
+}
+
 #endif /* PADAVAN_STORAGE_HOME_LINK_POLICY_H */

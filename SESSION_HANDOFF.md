@@ -1,28 +1,30 @@
 ## Current repository state
 
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged and read-only.
-- USB NDIS tri-state presence fix `b91bf4839a9eb12e3d000739567f4fca98e4a7ba`: only ENODEV means absent, other probe failures remain UNKNOWN and propagate. Production include fix `7f689b47e9e8fe8726726706e4e87fe906d781a3` passed exact XY-C1 #47673931116 Build/TRX/artifact; L3 applies only to that SHA.
-- MAC converters are fixed end-to-end: compact `mac_conv()` and colon-form `mac_conv2()` validate raw input before formatting. Exact MAC #47675817187 on `1ee420a80e01dfab9fe6e04c12499b25c4fca767` passed GNU89 ASan/UBSan and production source checker.
-- HTTPD NVRAM manual-commit preflight fix on `1e7ad965e9663b1cbb66fc77a44ecfca897d8dd3`: replaced unchecked `nvram_get_int("nvram_manual")` with checked status and fail-closed read-error handling; manual mode stays deferred and missing-key default stays auto-commit. Exact HTTPD auth/security #47676347673 and XY #47676347518 were in progress at last poll. AI docs #47676347637 and HTTPD shared-file safety #47676347520 PASS; Process inventory #47676347525 and NVRAM #47676347656 were in progress.
-- This commit hardens Samba passdb cleanup. Direct `unlink()` in backup staging and first-run rollback aborted immediately on EINTR. New eight-interruption-bounded helper treats ENOENT as success, retries EINTR, and preserves other errors. Test seam covers EINTR recovery in backup snapshot staging and rollback, exhausted budget, and EACCES propagation. Exact Samba workflow required.
-- Physical router L4 NOT VERIFIED.
+- Parent for the current storage home-link hardening slice: `1e7ad965e9663b1cbb66fc77a44ecfca897d8dd3` (`fix(httpd): fail closed when manual commit mode is unreadable`). Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged/read-only.
+- USB NDIS tri-state presence fix `b91bf4839a9eb12e3d000739567f4fca98e4a7ba`; only ENODEV proves absence; other probe errors remain UNKNOWN.
+- MAC parser series: `20bd6c350f65528ffea2c1ce672dbe8c6edfd8e6` strict colon/ASCII-hex validation; `1ee420a80e01dfab9fe6e04c12499b25c4fca767` wires compact validation into `mac_conv()`; exact MAC #47675817187 PASS.
+- HTTPD manual-commit protection: `nvram_commit_safe()` now uses checked `nvram_manual` NVRAM access and fails closed on backend read errors; exact HTTPD security run #47676347673 on 1e7 PASS.
+- New storage finding: `restore_home_dir()` previously unlinked every non-directory `/home/admin` entry, including an unrelated regular file or special node. Current patch adds `lstat()` and permits replacement only for an existing symlink or an absent path; non-symlink entries are preserved and return EEXIST.
+- Exact 1e7 Actions at last poll: USB storage #47676347765, Process umbrella #47676347525, Process inventory #47676347569, NVRAM audit #47676347656 and XY-C1 #47676347518 were IN_PROGRESS; HTTPD #47676347673 PASS. No L3 claim until Build/TRX/artifact all pass on one exact production SHA.
+- This storage patch's exact-head sanitizer/source-contract and XY-C1 Actions are pending. Physical router L4 remains NOT VERIFIED.
 
 ## Active task
 
-1. Inspect exact-head Samba host regression/source contract and exact-head XY-C1.
-2. Poll parent 1e7 HTTPD #47676347673, NVRAM #47676347656 and XY #47676347518; do not carry their results over to newer SHAs.
-3. Continue distinct caller-backed reliability work while firmware build runs.
+1. Verify the exact-head storage regression: GNU89 ASan/UBSan policy test and the production `restore_home_dir()` lstat-before-unlink source contract must PASS.
+2. Poll exact-head USB storage, Process, NVRAM and XY-C1 runs. L3 requires Build XY-C1, TRX verification and artifact upload on the same exact SHA.
+3. Continue with another distinct caller-backed P1/P2 defect; keep main-only atomic commits and leave the backup untouched.
 
 ## Verification boundary
 
-- Exact `7f689b47e9e8fe8726726706e4e87fe906d781a3`: XY-C1 #47673931116 Build/TRX/artifact PASS; L3 only for 7f.
-- Exact `1ee420a80e01dfab9fe6e04c12499b25c4fca767`: MAC #47675817187 PASS; Process inventory #47675817270, HTTPD #47675817237, Firewall #47675817190, WAN DHCP #47675817484, USB modem #47675817329, AP/router #47675817406, AI docs #47675817295, 802.1x #47675817229 and MiniUPnP select/UDP/NFQUEUE #47675817433/#47675817265/#47675817252 PASS. XY #47675817200 remained at Build; NVRAM audit #47675818261 cancelled and retry job #146166355472 was triggered.
-- Exact `1e7ad965e9663b1cbb66fc77a44ecfca897d8dd3`: AI handoff #47676347637 and HTTPD shared-file #47676347520 PASS; HTTPD authentication #47676347673, Process #47676347525, NVRAM #47676347656 and XY #47676347518 were pending/in progress at last poll. XY Build/TRX/artifact not yet complete; no L3 claim.
-- Current Samba passdb unlink retry: exact-head Actions pending. Physical L4 NOT VERIFIED.
+- Exact `7f689b47e9e8fe8726726706e4e87fe906d781a3`: XY-C1 #47673931116 Build/TRX/artifact PASS; L3 only for that SHA.
+- Exact `1ee420a80e01dfab9fe6e04c12499b25c4fca767`: MAC #47675817187 PASS; the associated host regressions are recorded in `dev_log.md`, but XY-C1 #47675817200 had not yet completed its Build/TRX/artifact gate at last poll.
+- Exact `1e7ad965e9663b1cbb66fc77a44ecfca897d8dd3`: HTTPD security #47676347673 PASS; USB storage, Process, NVRAM and XY-C1 were still running at last poll. Its XY run is not an L3 result yet.
+- Current storage home-link guard: exact-SHA host/source and firmware gates pending.
+- Physical router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Read live main and inspect the exact Samba share-stability workflow for this SHA. Require the injected sanitizer regression and checker to pass, including transient EINTR, exhausted retry budget and non-EINTR error preservation. Poll the same SHA's XY-C1 Build/TRX/artifact; also refresh parent 1e7 HTTPD/NVRAM/XY runs without transferring results to newer code.
+Fetch the live `main` SHA and inspect the exact current-head USB storage regression for the new `lstat()` preflight and policy test. Then poll that SHA's Process/NVRAM and XY-C1 jobs; do not claim L3 unless Build, TRX verification and artifact upload all pass on the same SHA.
 
 ## Mandatory handoff checkpoint
 

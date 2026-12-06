@@ -4988,6 +4988,8 @@ restore_home_dir(void)
 	int unlink_status, unlink_error, symlink_status = 0, symlink_error = 0;
 	int status;
 	int directory_check_status, home_admin_is_dir = 0;
+	int lstat_status, lstat_error;
+	struct stat home_admin_stat;
 
 	directory_check_status = check_if_dir_exist_status(
 		"/home/admin", &home_admin_is_dir);
@@ -5002,6 +5004,21 @@ restore_home_dir(void)
 	}
 	if (home_admin_is_dir)
 		return 0;
+
+	/* Only replace our managed symlink or recreate a missing path. */
+	errno = 0;
+	lstat_status = lstat("/home/admin", &home_admin_stat);
+	lstat_error = errno;
+	status = storage_home_link_replace_status(
+		lstat_status, lstat_error,
+		lstat_status == 0 && S_ISLNK(home_admin_stat.st_mode));
+	if (status != 0) {
+		errno = status;
+		logmessage("Storage",
+			   "refusing to replace unexpected non-symlink /home/admin entry (status=%d)",
+			   status);
+		return status;
+	}
 
 	errno = 0;
 	unlink_status = unlink("/home/admin");
