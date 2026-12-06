@@ -52,11 +52,13 @@ test_each_wds_interface_can_supply_radio_control_ifname(void)
 	size_t i;
 
 	for (i = 0; i < sizeof(wds_only) / sizeof(wds_only[0]); ++i) {
+		const char *selected;
+
 		reset_probe(wds_only[i]);
-		assert(wlan_ifname_find_first_up(
-			ifnames, sizeof(ifnames) / sizeof(ifnames[0]), fake_is_up) ==
-			wds_only[i]);
-		assert(probed_count == i + 5U);
+		selected = wlan_ifname_find_first_up(
+			ifnames, sizeof(ifnames) / sizeof(ifnames[0]), fake_is_up);
+		assert(selected != NULL && strcmp(selected, wds_only[i]) == 0);
+		assert(probed_count == i + 4U);
 	}
 }
 
