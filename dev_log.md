@@ -1,3 +1,16 @@
+## 2026-12-06 UTC — Preserve UNKNOWN WAN state and recover WAN LED after transient read failures
+
+- `989fad8452dde124751d49d9f3b3231e7a87992c` adds status-returning WAN IPv4 address and gateway queries. Address lookup failures are distinct from a confirmed missing address; checked NVRAM gateway reads distinguish missing keys from backend failures. Internet detection retries UNKNOWN before changing per-host probe state, and WAN LED updates retain the prior state on UNKNOWN.
+- `fbc48580291b2996312ed47d24def1fb41e93e23` adds a checked AP-client association query around `SIOCGIWAP`, preserving socket/ioctl/close errno through WISP status. `dc4f7c9b35942256fb685046fce6dc75a867de30` carries that status into the AP-client association wait loop instead of converting a failed query into a timeout.
+- `0c9c04834245c1a243f012d7c0e53eeed37a5132` fixes a real retry gap in the initial LED change: preserved UNKNOWN state could stay stale forever without a physical link transition. A shared non-WISP WAN LED refresh helper now checks modem identity first; timer polling retries WISP, modem identity, gateway and address failures until a complete known snapshot returns. The retry latch clears on known success, including known link-down.
+- Targeted pure-policy regressions and source contracts were added/extended for absent-versus-UNKNOWN WAN inputs, retained LED state, AP-client MAC/error decoding, WISP error propagation and wait-loop propagation. The WAN IPv4, detect-link and AP-client Actions passed on their exact source SHAs.
+- Intermediate failures were stale source-contract assumptions, not production test failures: USB modem checker assumed identity lookup stayed inline in `dl_handle_link_wan()`; WAN route and HTTPD checkers expected the old AP-client boolean caller. Follow-up test-only commits `73cf0d6aa296b1807120e10225365ff2810a8d69`, `915db104331a4ea90361f0dd6604ee0a1254589b`, `71e8c033147f59fe4fe01d71adced7687c8a6063`, and `63a03a834d87c9f623dbd7fcfc7249636d5cb957` updated these contracts to the checked call graph. USB modem identity, WAN route, HTTPD and AP-client regression checks now pass.
+- On production SHA `0c9c048...`, detect-link, WAN IPv4, AP/router checked consumer, process inventory, HTTPD, USB storage and NVRAM transaction audits all PASS. The exact-head USB modem workflow initially failed its stale inline-helper assertion; the checker-only follow-up `63a03a...` passes all four triggered workflows.
+- XY-C1 run #47596242904 still validates production SHA `0c9c048...`: host checks passed and the MIPS firmware build is in progress; TRX verification and artifact upload have not yet been reached. No firmware-build L3 or hardware L4 claim is made.
+- Current main at this entry is `63a03a834d87c9f623dbd7fcfc7249636d5cb957`; frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+
+---
+
 ## 2026-12-06 UTC — Align USB modem WAN LED contract with fail-closed identity
 
 - Owner commit `fbc48580291b2996312ed47d24def1fb41e93e23` checks WAN IPv4 address/gateway reads and propagates AP-client SIOCGIWAP failures through `get_wan_wisp_active_status()` rather than collapsing them into disconnected.

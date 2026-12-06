@@ -2,55 +2,50 @@
 
 ## Current repository state
 
-- Parent `main` for this checkpoint: `fbc48580291b2996312ed47d24def1fb41e93e23`; owner added checked WAN IPv4 connectivity and AP-client association error propagation. This checkpoint aligns the USB modem identity workflow's WAN LED assertions with fail-closed behavior. Fetch live `main` before any subsequent write.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; untouched.
-- Development remains main-only. No local checkout or target firmware toolchain was available; build claims below come from exact GitHub Actions logs.
+- Live source parent for this checkpoint: `0c9c04834245c1a243f012d7c0e53eeed37a5132`. The current `main` head before this documentation-only commit is `63a03a834d87c9f623dbd7fcfc7249636d5cb957`; that follow-up only updates a stale USB modem workflow assertion and does not change production sources.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; verified unchanged.
+- Development remains main-only. No force push, development branch, PR or backup mutation. Multi-file tasks are committed as one complete tree and one commit, then main is compare-and-swap updated using the expected parent SHA.
+- There is no local repository checkout or target firmware toolchain in this execution environment. Host regressions and firmware build claims below are based only on exact-head GitHub Actions results.
 
 ## Active task
 
-USB modem WAN LED fail-closed behavior under unknown modem identity.
+Validate the new tri-state WAN IPv4/AP-client reporting and recovery-safe WAN LED retry path in the XY-C1 firmware build.
 
-- Build output for production SHA `54f4d9bfbb03b482f71bb96356b402d51ba07ace` reported an array-bounds warning in `rtl8367c_setAsicSvlanSP2CConf()`: after writing the final element of its 2-word `smiSvlanSP2C` array, the setter incremented `accessPtr` and dereferenced element 2. The same one-past-end read existed in `rtl8367c_setAsicSvlanMC2SConf()` (5-word array, 5 writes). Both setters now index the arrays inside loops bounded by their `*_LEN` macros and return `RT_ERR_OK` after success. The member-configuration setter is intentionally unchanged: its array has four words, the loop writes three, and the final in-bounds word is written to a separate register.
-- A standalone source-contract regression and workflow are added, and XY-C1 path filters now explicitly include the SVLAN driver and its header so production changes receive firmware-build coverage. The first run #47594562325 failed before assertions because the vendor header is not UTF-8; the checker now reads that ASCII-macro header as Latin-1. Exact regression #47594648313 on `04e63f34db2584431379923bda9b8d9890a62d34` passes.
+- Production commit `989fad8452dde124751d49d9f3b3231e7a87992c` introduces checked WAN IPv4 address/gateway status. It prevents NVRAM/interface lookup errors from being collapsed into “no IP” in Internet detection and WAN LED state. Unknown WAN IP returns from the Internet probe before per-host state is modified.
+- Production commit `fbc48580291b2996312ed47d24def1fb41e93e23` introduces checked AP-client association status around `SIOCGIWAP`, preserving negative errno failures rather than reporting disconnected. WISP status propagates AP-client query errors.
+- Production commit `dc4f7c9b35942256fb685046fce6dc75a867de30` updates the AP-client wait loop to use the checked query and abort promptly on ioctl failure instead of converting it to a timeout.
+- Production commit `0c9c04834245c1a243f012d7c0e53eeed37a5132` makes WAN LED reporting fail closed on unknown modem/WISP/gateway/IP state and retries the checked snapshot on later timer cycles. It fixes the first implementation’s stale-LED edge case: an UNKNOWN result could previously preserve the old LED indefinitely if link state did not change. The retry latch is cleared when a complete known snapshot returns, including known link-down.
+- Test-contract follow-ups: `73cf0d6aa296b1807120e10225365ff2810a8d69` fixes USB modem identity assertions after the LED logic stopped guessing non-modem on an identity read failure; `915db104331a4ea90361f0dd6604ee0a1254589b` updates the WAN route contract for checked AP-client status; `71e8c033147f59fe4fe01d71adced7687c8a6063` updates the HTTPD-embedded contract to inspect the checked Ralink ioctl caller; `63a03a834d87c9f623dbd7fcfc7249636d5cb957` updates the USB modem LED contract to follow the new shared retry helper. These are test-only commits.
+- The WAN IPv4 regression covers absent versus UNKNOWN address/gateway states and verifies that transient errors do not overwrite the WAN LED or per-host Internet result. The AP-client regression covers zero/nonzero peer MAC, errno mapping, invalid arguments and `INT_MIN`; source contracts verify error propagation through the WISP and wait paths.
+- The checked WAN getter intentionally treats a missing NVRAM key as an empty value (the existing `rc_wan_nvram_copy_value()` contract), not as a backend error. Only checked-read failures remain UNKNOWN.
 
-- Owner commit `fbc48580291b2996312ed47d24def1fb41e93e23` adds checked WAN IPv4 connectivity and checked AP-client association state. In `get_wan_wisp_active_status()`, an AP-client ioctl failure is returned instead of being collapsed into disconnected; the checked status propagates errno through the caller.
-- It also makes WAN LED updates fail closed when USB modem identity is unknown: `dl_handle_link_wan()` defers instead of guessing non-modem, while `dl_update_leds()` sets `wan_led_known = 0` and suppresses the WAN LED write so the previous state is retained.
-- USB modem identity stability #47595246223 on exact `989fad...` failed only because the workflow still required `usb_modem_wan_legacy_boolean()` fallback calls in both LED handlers. Those fallbacks are intentionally absent from production; an identity-read failure must not be treated as proof of non-modem. This checkpoint replaces those obsolete assertions with checks for the known-identity branch and unknown-identity defer/gate ordering. No production source changed in this test-contract repair.
-- AP-client association status workflow has been added by owner in commit `fbc48580291b2996312ed47d24def1fb41e93e23`; its exact-head run is part of the queued Actions and must be checked.
+## This session’s commit sequence
 
-- Production commits `78ed13fdb7fdaad35122102f6c20f9556b64d49a`, `946b363a4a35f7e2b951d37f942706eaccac2fc5`, and `1d4dff58b41ecebde6f2b2e97f62b4fd22bc1667` add guest-AP rollback for UNKNOWN link probes, guest-isolation reapply failures, and bridge-startup isolation failure.
-- Production commit `54f4d9bfbb03b482f71bb96356b402d51ba07ace` handles one-band wireless restart isolation rebuild failures by rolling back all available guest AP bands. The pure policy `wireless_guest_restart_isolation_rollback_mask()` and its 2.4/5 GHz availability tests cover the rollback mask and successful-isolation non-rollback.
-- Checker fixes are in `efe84a0c839f2af5f7bacd22870fe28b284128fc`, `060e62b9f9c7f08f16306cee27b37e2e5cc746d8`, `1a460db2836782cfbf9c689ec2a9c8092f4cf313`, and `8ed2fa4b60570ea0e26a61bc0f15b42992443daa`. The AI handoff heading correction is `3c135c0ec10003e19d259e31512a355710ee405d`.
+- `989fad8452dde124751d49d9f3b3231e7a87992c` — `fix(rc): preserve unknown WAN IPv4 connectivity state`; 9 files, including policy/header/source changes, regression test, checker, workflow and XY-C1 path filter.
+- `fbc48580291b2996312ed47d24def1fb41e93e23` — `fix(wifi): preserve AP-client association query errors`; 8 files, including checked Ralink API, WISP propagation, policy tests and CI.
+- `73cf0d6aa296b1807120e10225365ff2810a8d69` — USB modem identity workflow assertion update (test only).
+- `dc4f7c9b35942256fb685046fce6dc75a867de30` — checked AP-client wait propagation (3 files).
+- `915db104331a4ea90361f0dd6604ee0a1254589b` — WAN route source-contract update (test only).
+- `71e8c033147f59fe4fe01d71adced7687c8a6063` — HTTPD-embedded Ralink ioctl source-contract update (test only).
+- `0c9c04834245c1a243f012d7c0e53eeed37a5132` — WAN LED retry/recovery correction (2 files).
+- `63a03a834d87c9f623dbd7fcfc7249636d5cb957` — USB modem workflow contract updated to inspect the extracted retry helper (test only).
 
-## Independent compile-warning repair
+## Exact-SHA validation
 
-- Exact XY-C1 run #47592744220 on production SHA `54f4d9bfbb03b482f71bb96356b402d51ba07ace` passed host regressions and firmware-input detection, then reached the MIPS cross-build. Its build log reported `wsdd2.c:572:28: implicit declaration of function 'basename'` and an int-to-pointer initialization warning.
-- `trunk/user/wsdd2/src/wsdd2.c` called `basename(*argv)` without including its declaration. This commit adds `<libgen.h>` immediately after `wsdd.h` (which defines `_GNU_SOURCE` before its system headers) and strengthens `scripts/check_wsdd2_fdset.py` to require the declaration before the call.
-- The source warning fix is a compile-contract correction, not a runtime behavior change. Exact-head WSDD2 fd-set and XY-C1 Actions must validate this commit.
-
-## Verification boundary
-
-- Exact owner source SHA `fbc48580291b2996312ed47d24def1fb41e93e23`: USB modem identity run #47595246223 FAILED at the stale legacy WAN-LED fallback source assertion; this checkpoint fixes the test contract. On this parent, 30+ independent Actions were queued and a smaller set running; reconcile each against its exact `head_sha` before marking pass/fail. The AP-client association status workflow added in this commit also needs exact-head validation.
-- Exact production/source SHA `ff7962b8994087318a31f10a3705fda789561601`: RTL8367C source regression #47594562325 initially failed before assertions due to non-UTF-8 vendor header; its encoding-only fix on the docs/checker follow-up passed as #47594648313. Process umbrella #47594562352 PASS; NVRAM audit #47594562366 PASS; HTTPD #47594562353 PASS; MiniUPnP select #47594562347 PASS; MiniUPnP UDP #47594562360 PASS; AI docs #47594562343 PASS; workflow-size guard #47594562331 PASS. XY-C1 #47594562318 remains IN_PROGRESS at Build XY-C1 (last run update 2026-12-06T01:43:47Z); TRX verification and artifact upload remain unverified.
-
-- Exact SHA `7ef02a708aa0485d66a4e55754c32c05bd02f123`: WSDD2 fd-set #47593785040 PASS; WSDD2 netlink truncation #47593785118 PASS; WSDD2 async signal #47593785102 PASS; WSDD2 signal wakeup #47593785039 PASS; WSDD2 hostname #47593785051 PASS; Process lifecycle #47593785176 PASS; HTTPD #47593785010 PASS; MiniUPnP NFQUEUE #47593785119 PASS; MiniUPnP UDP #47593785047 PASS; 802.1x #47593785037 PASS; MiniUPnP select #47593785125 PASS; NVRAM audit #47593785117 PASS. XY-C1 #47593785026 was in progress when superseded by later production source changes.
-
-- Exact SHA `1a460db2836782cfbf9c689ec2a9c8092f4cf313`: Wireless #47592484264 PASS; Process umbrella #47592484248 PASS; HTTPD #47592484292 PASS; 802.1x #47592484245 PASS; AI docs #47592484291 PASS; MiniUPnP select #47592484219 PASS; UDP #47592484270 PASS; NFQUEUE #47592484295 PASS.
-- Exact SHA `8ed2fa4b60570ea0e26a61bc0f15b42992443daa`: Wireless #47592886474 PASS; HTTPD #47592886435 PASS; 802.1x #47592886613 PASS; MiniUPnP select #47592886448 PASS; UDP #47592886495 PASS; NFQUEUE #47592886418 PASS; Process umbrella #47592886564 PASS.
-- Exact SHA `3c135c0ec10003e19d259e31512a355710ee405d`: AI docs #47593006689 PASS; MiniUPnP UDP #47593006679 PASS; MiniUPnP NFQUEUE #47593006628 PASS; 802.1x #47593006600 PASS; MiniUPnP select #47593006745 PASS.
-- Exact SHA `46c5e836139cf80f6c03567a273f39501484cbcb`: AI handoff docs #47594015654 PASS; MiniUPnP NFQUEUE #47594015601 PASS; MiniUPnP UDP #47594015648 PASS; MiniUPnP select #47594015721 PASS; 802.1x #47594015622 PASS.
-- Production SHA `54f4d9bfbb03b482f71bb96356b402d51ba07ace`: XY-C1 #47592744220 COMPLETE SUCCESS. Job #145902635178 passed production-input detection, Build XY-C1, TRX output verification, and artifact upload. L3 firmware-build evidence applies to this production snapshot.
-- Earlier production SHA `946b363a4a35f7e2b951d37f942706eaccac2fc5`: XY-C1 #47591497237 COMPLETE SUCCESS through production-input detection, firmware Build, TRX verification and artifact upload. This L3 evidence applies only to that snapshot.
-- No physical router validation was performed. Hardware L4 remains NOT VERIFIED.
+- SHA `989fad8452dde124751d49d9f3b3231e7a87992c`: WAN IPv4 #47595246194 PASS; detect-internet #47595246038 PASS; detect-link #47595245995 PASS. The USB modem identity run on this intermediate SHA failed because it still asserted the old non-modem fallback; the source was intentionally fail-closed and the contract was corrected in `73cf0d6...`.
+- SHA `dc4f7c9b35942256fb685046fce6dc75a867de30`: AP-client status #47595788123 PASS. WAN route and HTTPD runs exposed stale source assertions, corrected in `915db104...` and `71e8c033...`.
+- SHA `915db104331a4ea90361f0dd6604ee0a1254589b`: WAN route #47595864122 PASS.
+- SHA `0c9c04834245c1a243f012d7c0e53eeed37a5132`: detect-link #47596242915 PASS; WAN IPv4 #47596242871 PASS; AP/router checked-consumer #47596242860 PASS; process lifecycle inventory #47596242922 PASS; HTTPD #47596242859 PASS; USB storage #47596242870 PASS; NVRAM audit #47596242889 PASS; process inventory/lifecycle #47596242981 PASS. USB modem identity #47596242954 FAILED only in its embedded source-contract check because it expected modem identity lookup inline in `dl_handle_link_wan()`; that check was stale after refactoring to `dl_refresh_nonwisp_wan_led()`.
+- The stale USB modem assertion was repaired in `63a03a834d87c9f623dbd7fcfc7249636d5cb957`. Exact-head checks on that follow-up all PASS: USB modem identity #47596582267, workflow-size guard #47596582288, AI handoff docs #47596582264, HTTPD #47596582297. No production C file changed in this follow-up.
+- XY-C1 production build run #47596242904 is still IN_PROGRESS on exact production SHA `0c9c048...`. Latest observed steps: host regressions passed; `Build XY-C1` is in progress; TRX output verification and artifact upload are pending. Its build log had reached MIPS dependency compilation (libiconv) without a reported failure at the last log read. Do not claim firmware-build/TRX/artifact PASS or L3 evidence until this exact run completes those steps successfully.
+- No physical router validation was performed; hardware L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch live `main`, poll XY-C1 #47594562318 on production source SHA `ff7962...` through Build, TRX verification and artifact upload. Confirm the RTL8367C SVLAN file is compiled without `array-bounds` diagnostics and WSDD2 `basename()` has no implicit-declaration warning. The dedicated regression #47594648313 is already PASS. Keep all CI evidence scoped to its exact `head_sha`; do not claim L3 for this production snapshot until its own Build + TRX + artifact succeeds.
+Fetch live `main`, then poll XY-C1 run #47596242904 for production SHA `0c9c04834245c1a243f012d7c0e53eeed37a5132`. Inspect the final MIPS build diagnostics, confirm TRX verification and artifact upload. If it fails, retrieve the failing job logs, fix the actual production issue in a separate atomic source/test commit, and rerun the relevant checks. In parallel, continue an independent high-value source repair; do not idle waiting on Actions and do not repeat this session’s completed repository bootstrap/audits.
 
-# Cross-session execution mandate
+## Cross-session execution mandate
 
-Use one complete Git tree and one commit per logical multi-file task, then update `main` with a non-forced compare-and-swap using the exact expected parent SHA. Use small atomic commits; one atomic main commit per multi-file logical slice. Never create half-finished file-by-file commits, force-push, create development branches, or use pull requests. Never touch the frozen backup. Continue source repair, GNU89/sanitizer tests, commit, and exact-SHA Actions validation across conversations. Before context exhaustion, finish the current safe slice and checkpoint the exact next task, commit SHA, tests, and CI state.
+Continue source repair, targeted regression tests, one complete Git tree/commit per logical task, and non-forced expected-SHA updates to `main`. Never create half-file commits, force-push, create branches/PRs, or touch the frozen backup. Keep all CI evidence attached to its exact `head_sha`.
 
-## Mandatory handoff checkpoint
-
-The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect live repository state, active task, relevant exact-head Actions, validation boundary, blockers, and exact first action before ending. If all facts remain accurate, explicitly conclude the checkpoint with no file change and no no-op commit.
+Before context exhaustion, finish the current safe slice, commit it, inspect the exact-SHA Actions state, and leave the next GPT the concrete first task, production SHA, test results and CI boundary.
