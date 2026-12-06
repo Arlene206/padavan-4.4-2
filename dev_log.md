@@ -1,3 +1,10 @@
+## 2026-12-06 — Fail closed when an implemented MTD unlock operation fails
+
+- The NAND write loop ignored every MEMUNLOCK ioctl result and proceeded to MEMERASE. In this kernel's mtdcore, mtd_unlock() returns -EOPNOTSUPP only when the device has no unlock callback; other errors represent an actual failed unlock or invalid range. Ignoring EIO/EINTR/etc. could therefore proceed to erase without establishing the requested unlock precondition.
+- Added a narrow policy: successful unlock and EOPNOTSUPP (device does not implement unlock) are accepted; every other failure aborts before MEMERASE, preserves its errno, and normalizes errno-less failures to EIO. The ioctl is not retried; destructive erase semantics remain unchanged.
+- Added GNU89 ASan/UBSan fault-injection tests for supported, unsupported, EIO, errno-less and EINTR cases, plus a production source-order contract proving the unlock gate precedes MEMERASE. Both push and pull_request filters track the policy and test.
+- Parent main was 10fbc62a2a95b34d8c82a8751b1257477cdfb97b. Exact-head Flash MTD #47655857532 PASS (including /proc/mtd parser and all prior MTD retry tests); EEPROM MTD #47655857376 PASS; AI handoff #47655857451 PASS; process lifecycle #47655857598 PASS; process inventory #47655857411 PASS; NVRAM #47655857370 PASS; HTTPD #47655857530 PASS; AP/router #47655857495 PASS; MiniUPnP select/UDP/NFQUEUE #47655857436/#47655857564/#47655857646 PASS; 802.1x #47655857457 PASS. Exact-source XY-C1 #47655857721 remains in progress at Build XY-C1 before this new unlock slice. Physical-router L4 NOT VERIFIED.
+
 ## 2026-12-06 — Retry interrupted /proc/mtd discovery reads
 
 - mtd_dev_idx() used fopen()/fgets() to enumerate /proc/mtd. A signal-interrupted stdio read could prematurely end enumeration and misreport a present flash partition as missing, while the adjacent /dev/mtdN open and device reads already used bounded EINTR retries.

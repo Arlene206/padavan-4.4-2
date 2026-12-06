@@ -1,29 +1,29 @@
 ## Current repository state
 
-- Main-only continuous development. This /proc/mtd reliability slice is parented to main SHA d4c6a6bc7dd3575dc38eca00fff6e33ae48de74b; fetch live main and exact-head Actions before the next write.
+- Main-only continuous development. This unlock-safety slice is parented to main SHA 10fbc62a2a95b34d8c82a8751b1257477cdfb97b; fetch live main and exact-head Actions before the next write.
 - Frozen backup branch backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807, read-only.
-- Production MTD SHA 55d633c50c3ef380fa723e435a5746e1bbcc9239 passed Flash MTD host #47654922934 (GNU89/ASan/UBSan ioctl/open/absolute-seek tests), shared-stdio #47654922918 and Process lifecycle #47654922969. EEPROM MTD #47655252205 PASS after its checker was aligned with SEEK_SET helper.
-- Exact parent d4c6: Flash MTD workflow dependency/filter contract #47655503872 PASS; AI handoff #47655503914 PASS; HTTPD #47655252210 PASS. AliDDNS target BusyBox 1.24 mv -T/source contract #47654665763 PASS; retry-lock lifecycle #47653083753 PASS.
-- New source slice replaces mtd_dev_idx() stdio /proc/mtd enumeration with incremental reads through bounded process_io_open_with_retry()/process_io_read_with_retry(). New policy header preserves partial lines, skips overlong rows, preserves hard errors and only returns ENOENT after a completed scan. Six new fault-injected tests and source/workflow path contracts are part of the pending exact-head host check.
-- Parent XY-C1 #47654923041 for production source SHA 55d633c is still IN_PROGRESS at Build, TRX/artifact pending. It predates the new /proc/mtd parser and does not validate this slice. Require a new exact-head XY-C1 Build/TRX/artifact PASS before firmware L3.
+- Exact source 10fbc62: Flash MTD #47655857532 PASS (GNU89 errno + ioctl/open/absolute-seek/procfs fault-injection regression and full source/path-filter contract); EEPROM MTD #47655857376 PASS; AI handoff #47655857451 PASS; process inventory #47655857411 PASS; process lifecycle #47655857598 PASS; NVRAM #47655857370 PASS; HTTPD #47655857530 PASS; AP/router #47655857495 PASS; MiniUPnP select #47655857436, UDP #47655857564 and NFQUEUE #47655857646 PASS; 802.1x #47655857457 PASS.
+- Production MTD work includes retry-safe metadata ioctls, /dev/mtdN open, absolute SEEK_SET and incremental /proc/mtd discovery. A new review found MEMUNLOCK failures were ignored before MEMERASE. Kernel mtdcore confirms EOPNOTSUPP means no unlock callback; the new gate accepts only that optional case and aborts before erase on all other unlock failures.
+- New optional-unlock policy/test/source-order checks are PENDING at commit time.
+- XY-C1 exact source 10fbc #47655857721 is IN_PROGRESS at Build XY-C1, with TRX verification and artifact upload pending at last poll. It predates this unlock change; fresh exact-head firmware L3 is required.
 - Physical-router L4 remains NOT VERIFIED.
 
 ## Active task
 
-1. Verify exact-head Flash MTD GNU89/ASan/UBSan tests and source-contract coverage for bounded /proc/mtd discovery, including the new header in push and pull_request filters.
-2. Verify a fresh exact-head XY-C1 Build, TRX output and artifact upload for the updated MTD production source.
-3. Inspect any failures from exact-SHA logs and continue independent source-backed fixes while unrelated Actions are pending. Keep frozen backup read-only.
+1. Verify exact-head Flash MTD host workflow, including the new optional-unlock GNU89/ASan/UBSan test and source-order contract.
+2. Verify a fresh exact-head XY-C1 Build, TRX output and artifact upload for the new unlock-gated production source.
+3. Continue independent reliability fixes while Actions are pending. Preserve the frozen backup.
 
 ## Verification boundary
 
-- Exact parent d4c6: Flash MTD workflow dependency/path-filter contract #47655503872 PASS; AI handoff #47655503914 PASS; HTTPD #47655252210 PASS.
-- Prior production source 55d633c: Flash MTD host #47654922934 PASS for ioctl/open/absolute-seek helper tests, shared-stdio #47654922918 PASS, Process lifecycle #47654922969 PASS and EEPROM source contract #47655252205 PASS. These do not exercise the new /proc/mtd parser.
-- New procfs policy, production integration, six injected tests and exact-head Actions are PENDING at commit time; no host PASS is claimed for this slice.
-- XY-C1 #47654923041 remains in progress on the older production source; no firmware L3. Physical-router L4 remains NOT VERIFIED.
+- Exact parent 10fbc62: Flash MTD #47655857532 PASS (all prior procfs/ioctl/open/seek tests and source contract); EEPROM MTD #47655857376 PASS; AI handoff #47655857451 PASS; process inventory #47655857411 PASS; process lifecycle #47655857598 PASS; NVRAM #47655857370 PASS; HTTPD #47655857530 PASS; AP/router #47655857495 PASS; MiniUPnP select/UDP/NFQUEUE #47655857436/#47655857564/#47655857646 PASS; 802.1x #47655857457 PASS.
+- New unlock policy/test/source gate and exact-head Actions are PENDING at commit time. No PASS or firmware L3 is claimed for this change.
+- Exact 10fbc XY-C1 #47655857721 was in progress at Build before the unlock change and cannot verify it.
+- Physical-router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch live main and verify frozen backup SHA 72f4f157a084f8184b9597ca5bf334b8080e5807. Poll the exact-head Flash MTD workflow until every GNU89/ASan/UBSan test and procfs/source-contract step PASS; inspect any failure log. Poll the new exact-head XY-C1 through Build, TRX verification and artifact upload, requiring all PASS on this source tree before L3. Parent d4c6 MTD and AI workflow checks passed, but they predate the procfs source change.
+Fetch live main and confirm backup SHA 72f4f157a084f8184b9597ca5bf334b8080e5807. Poll exact-head Flash MTD for the optional-unlock policy regression and source-order contract. Poll a new exact-head XY-C1 run through Build, TRX verification and artifact upload; all must pass on the unlock-gated source before L3. Do not reuse XY #47655857721 as a gate for this newer production source.
 
 
 ## Mandatory handoff checkpoint

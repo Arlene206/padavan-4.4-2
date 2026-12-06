@@ -7,6 +7,8 @@ on:
       - "trunk/user/shared/src/flash_mtd_errno_policy.h"
       - "trunk/user/shared/src/flash_mtd_ioctl_retry_policy.h"
       - "trunk/user/shared/src/flash_mtd_proc_policy.h"
+      - "trunk/user/shared/src/flash_mtd_unlock_policy.h"
+      - "trunk/user/shared/src/tests/flash_mtd_unlock_policy.c"
       - "trunk/user/shared/src/process_io_retry_policy.h"
       - "trunk/user/shared/src/tests/flash_mtd_ioctl_retry_policy.c"
       - "trunk/user/shared/src/tests/flash_mtd_errno_policy.c"
@@ -18,6 +20,8 @@ on:
       - "trunk/user/shared/src/flash_mtd_errno_policy.h"
       - "trunk/user/shared/src/flash_mtd_ioctl_retry_policy.h"
       - "trunk/user/shared/src/flash_mtd_proc_policy.h"
+      - "trunk/user/shared/src/flash_mtd_unlock_policy.h"
+      - "trunk/user/shared/src/tests/flash_mtd_unlock_policy.c"
       - "trunk/user/shared/src/process_io_retry_policy.h"
       - "trunk/user/shared/src/tests/flash_mtd_ioctl_retry_policy.c"
       - "trunk/user/shared/src/tests/flash_mtd_errno_policy.c"
@@ -45,5 +49,14 @@ jobs:
             -o /tmp/flash-mtd-ioctl-retry
           ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
             /tmp/flash-mtd-ioctl-retry
-      - name: Verify read-only MTD ioctl retry and errno cleanup contract
+      - name: Compile and run optional MTD unlock fail-closed policy regression
+        run: |
+          set -eu
+          gcc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/shared/src \
+            trunk/user/shared/src/tests/flash_mtd_unlock_policy.c \
+            -o /tmp/flash-mtd-unlock-policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
+            /tmp/flash-mtd-unlock-policy
+      - name: Verify MTD procfs/ioctl/open/seek/unlock and errno cleanup contract
         run: python3 scripts/check_flash_mtd_errno_cleanup.py

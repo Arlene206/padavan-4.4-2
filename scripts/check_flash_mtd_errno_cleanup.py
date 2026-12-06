@@ -6,6 +6,7 @@ import re
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = (ROOT / "trunk/user/shared/src/flash_mtd.c").read_text(encoding="utf-8")
 POLICY = (ROOT / "trunk/user/shared/src/flash_mtd_ioctl_retry_policy.h").read_text(encoding="utf-8")
+UNLOCK_POLICY = (ROOT / "trunk/user/shared/src/flash_mtd_unlock_policy.h").read_text(encoding="utf-8")
 WORKFLOW = (ROOT / ".github/workflows/flash-mtd-errno-cleanup.yml").read_text(encoding="utf-8")
 
 start = SOURCE.index("mtd_dev_open(")
@@ -123,6 +124,8 @@ required_paths = (
     "trunk/user/shared/src/flash_mtd.c",
     "trunk/user/shared/src/flash_mtd_ioctl_retry_policy.h",
     "trunk/user/shared/src/flash_mtd_proc_policy.h",
+    "trunk/user/shared/src/flash_mtd_unlock_policy.h",
+    "trunk/user/shared/src/tests/flash_mtd_unlock_policy.c",
     "trunk/user/shared/src/process_io_retry_policy.h",
     "trunk/user/shared/src/tests/flash_mtd_ioctl_retry_policy.c",
     "scripts/check_flash_mtd_errno_cleanup.py",
@@ -135,4 +138,25 @@ for event_name in ("push", "pull_request"):
             f"{event_name} path filter omits {required_path}"
         )
 
-print("flash MTD procfs/ioctl/open/seek retry and push/PR dependency-trigger contract: PASS")
+
+
+assert '#include "flash_mtd_unlock_policy.h"' in SOURCE
+assert SOURCE.count("unlock_result = ioctl(fd, MEMUNLOCK, &ei);") == 1
+assert "flash_mtd_optional_unlock_status(unlock_result," in SOURCE
+unlock_call = SOURCE.index("unlock_result = ioctl(fd, MEMUNLOCK, &ei);")
+unlock_gate = SOURCE.index("flash_mtd_optional_unlock_status(unlock_result", unlock_call)
+erase_call = SOURCE.index("ioctl(fd, MEMERASE, &ei)", unlock_gate)
+assert unlock_call < unlock_gate < erase_call
+assert "operation_errno == EOPNOTSUPP" in UNLOCK_POLICY
+assert "errno = operation_errno > 0 ? operation_errno : EIO;" in UNLOCK_POLICY
+UNLOCK_TEST = (ROOT / "trunk/user/shared/src/tests/flash_mtd_unlock_policy.c").read_text(encoding="utf-8")
+for marker in (
+    "test_supported_unlock_succeeds();",
+    "test_unsupported_unlock_is_optional();",
+    "test_real_unlock_failure_aborts_with_original_errno();",
+    "test_errno_less_unlock_failure_becomes_eio();",
+    "test_interrupted_unlock_is_not_silently_ignored();",
+):
+    assert marker in UNLOCK_TEST
+
+print("flash MTD procfs/ioctl/open/seek/unlock fail-closed and push/PR dependency-trigger contract: PASS")

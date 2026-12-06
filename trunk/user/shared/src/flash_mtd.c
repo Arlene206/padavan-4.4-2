@@ -27,6 +27,7 @@
 #include "process_io_retry_policy.h"
 #include "flash_mtd_proc_policy.h"
 #include "flash_mtd_ioctl_retry_policy.h"
+#include "flash_mtd_unlock_policy.h"
 #include "flash_mtd_read_status_policy.h"
 #include "flash_mtd_bad_block_policy.h"
 #include <limits.h>
@@ -528,6 +529,8 @@ flash_mtd_write(const char *mtd_part, int offset, unsigned char *buf, size_t cou
 	while (cnt > 0) {
 		size_t physical_block;
 		int map_status;
+		int unlock_result;
+		int unlock_errno;
 
 		ofs_align = (ofs / (int)mi.erasesize) * (int)mi.erasesize;	/* aligned to erase boundary */
 		len = (int)mi.erasesize - (ofs - ofs_align);
@@ -560,8 +563,20 @@ flash_mtd_write(const char *mtd_part, int offset, unsigned char *buf, size_t cou
 			break;
 		}
 		
+		/* Unlock is optional only when the device lacks an unlock method. */
+		errno = 0;
+		unlock_result = ioctl(fd, MEMUNLOCK, &ei);
+		unlock_errno = errno;
+		if (flash_mtd_optional_unlock_status(unlock_result,
+						     unlock_errno) < 0) {
+			fprintf(stderr,
+				"%s: failed to unlock %s at start 0x%x, length 0x%x (errno: %d)\n",
+				__func__, mi.dev, ei.start, ei.length, errno);
+			ret = -5;
+			break;
+		}
+
 		/* erase */
-		ioctl(fd, MEMUNLOCK, &ei);
 		if (ioctl(fd, MEMERASE, &ei) < 0) {
 			fprintf(stderr, "%s: failed to erase %s at start 0x%x, length 0x%x (errno: %d)\n",
 				__func__, mi.dev, ei.start, ei.length, errno);
