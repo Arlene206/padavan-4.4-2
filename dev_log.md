@@ -1,9 +1,8 @@
 ## 2026-12-06 — Reconcile wireless runtime after ambiguous NVRAM flag writes
 
-- `nvram_set_int()` can report failure after `NVRAM_IOCTL_SET` may already have committed, because a later device close or transaction-lock release can fail. Manual radio and guest-AP controls previously returned immediately, skipping runtime reconciliation even when the requested flag was already persisted.
-- Both paths now perform a fresh checked readback after a failed setter. Runtime control proceeds only when readback confirms the exact requested boolean state; mismatch or readback error remains fail-closed. The original setter errno stays the primary returned error even when runtime reconciliation succeeds or also fails.
-- Added a GNU89 policy regression for successful writes, commit-after-error readback, mismatched values and failed readback. Updated the Wireless workflow source contract to enforce checked readback and original-error preservation in both radio and guest-AP paths.
-- Parent MTD workflow #47663201248, Process inventory #47663201203 and AI handoff documentation #47663201214 PASS on `ae1e573395472925ce58d8070106d9ba42367c2e`; parent XY-C1 #47663201213 was still building with TRX/artifact pending. New Wireless/Process/AI/XY exact-head checks are pending for THIS COMMIT. Hardware L4 NOT VERIFIED.
+- `nvram_set_int()` may report failure after `NVRAM_IOCTL_SET` committed, because close or transaction-lock release can fail afterward. Manual radio/guest controls previously returned immediately, skipping runtime reconciliation despite a possibly persisted target.
+- After setter failure, both callers now use fresh checked readback. Runtime control proceeds only when the requested boolean is confirmed; mismatch/read error fails closed, while the original setter errno remains primary. Added GNU89 policy regression for successful writes, commit-after-error, mismatch and failed readback.
+- Exact-head `d1d1abb`: policy binary printed PASS; Wireless #47663977003 overall FAIL due to Python source-contract indentation; AI docs #47663977276 FAIL due to roadmap size (131,624 > 131,072); Process #47663976974 PASS. XY-C1 #47663976954 Build in progress, TRX/artifact pending; NVRAM audit #47663976962 pending. THIS COMMIT fixes both blockers; exact-head reruns pending. L4 NOT VERIFIED.
 
 ## 2026-12-06 — Keep restore save barrier on private cleanup failure
 
