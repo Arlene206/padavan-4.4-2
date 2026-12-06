@@ -94,8 +94,11 @@ fd2str(int fd, size_t chunk_size)
 
 		new_buf = realloc(buf, count + chunk_size + 1);
 		if (!new_buf) {
+			int saved_errno = shutils_fd2str_allocation_errno(errno);
+
 			free(buf);
 			close(fd);
+			errno = saved_errno;
 			return NULL;
 		}
 		buf = new_buf;

@@ -92,10 +92,18 @@ try:
             "fd2str must not mistake a short positive read for EOF")
     require("return read_count == 0;" in fd2str_policy,
             "fd2str EOF policy must stop only on a zero-byte read")
+    require("return allocation_errno > 0 ? allocation_errno : ENOMEM;" in fd2str_policy,
+            "fd2str must normalize a missing realloc errno to ENOMEM")
+    realloc_failure = " ".join(fd_reader.split())
+    require(
+        "int saved_errno = shutils_fd2str_allocation_errno(errno); free(buf); close(fd); errno = saved_errno; return NULL;"
+        in realloc_failure,
+        "fd2str must restore realloc errno after descriptor cleanup",
+    )
     for marker in (
         "test_short_positive_read_is_not_eof",
         "test_zero_read_is_eof",
-        "fd2str short-read continuation policy: PASS",
+        "fd2str short-read and allocation-error policy: PASS",
     ):
         require(marker in fd2str_regression,
                 f"fd2str regression must retain {marker!r}")

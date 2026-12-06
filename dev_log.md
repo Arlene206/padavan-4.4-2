@@ -1,3 +1,11 @@
+## 2026-12-06 — Preserve fd2str allocation failure errno
+
+- fd2str returned NULL after realloc failed, but closed the descriptor before returning and did not save/restore the allocation errno. Cleanup could overwrite the caller-visible cause.
+- Preserve the allocator errno across buffer/descriptor cleanup, falling back to ENOMEM if libc supplied no errno. Extend the existing GNU89 regression and shared stdio source contract to pin that cleanup ordering.
+- Host sanitizer and exact-head shared-stdio checks are required; the full firmware build is separately tracked by XY-C1. Physical router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Fail closed when _eval redirection setup fails
 
 - `_eval()` logged a requested redirection `open()` failure and continued to `execvp()`; it also ignored both `dup2()` results. Commands could execute without their requested stdout/stderr capture, leaking output and returning the command's status instead of the redirection error.
