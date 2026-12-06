@@ -1,3 +1,11 @@
+## 2026-12-06 UTC — Make staged Optware home-link name process-unique
+
+- Review of the atomic host-link restore follow-up found that the new sibling symlink used the literal suffix `.optware-restore.$`; a bare dollar sign does not expand to a shell PID, so all teardown processes would contend for one predictable temporary pathname. This was fail-safe on collision but could prevent recovery and did not meet the unique-stage design.
+- Use the current shell PID suffix `.optware-restore.$$` in the production helper and its injected-rename-failure regression. The same-process test computes the identical staging name; the existing atomic `mv -fT` behavior is unchanged.
+- Exact Process lifecycle and XY-C1 Actions on the updated source SHA are required.
+
+---
+
 ## 2026-12-06 UTC — Make Optware home-link restoration atomic
 
 - The teardown helper removed `/home/admin` before creating its replacement symlink. If the subsequent `ln -sf` failed, the helper returned failure but left the host path absent even though the original Optware link could still be useful for recovery.
