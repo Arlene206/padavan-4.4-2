@@ -41,7 +41,11 @@ match_reader = body(SERVICES, "service_nvram_match_status(")
 assert "nvram_get_checked(param_name, &text)" in match_reader
 assert "firewall_nvram_match_status(api_result, saved_errno, text" in match_reader
 assert "sshd_firewall_refresh_required(before_state, after_state)" in restart
-assert "firewall_refresh_needed =\n\t\tsshd_firewall_refresh_required(before_state, after_state);" in restart
+assert "sshd_firewall_refresh_required(before_state, after_state)" in restart
+assert "firewall_refresh_needed = firewall_refresh_needed ||" in restart
+assert "sshd_restart_final_state_requires_stop(" in restart
+assert "final_stop_status = stop_sshd_unlocked();" in restart
+assert "final_scan_error" in restart
 assert 'service_nvram_match_status(\n\t\t\t"sshd_wopen", "1", 0, &sshd_public_access)' in restart
 assert 'service_nvram_match_status(\n\t\t\t\t"fw_enable_x", "1", 0, &firewall_enabled)' in restart
 assert "if (firewall_config_status == 0 && sshd_public_access)" in restart
