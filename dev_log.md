@@ -1,3 +1,9 @@
+## 2026-12-06 UTC — Short-circuit confirmed Shadowsocks status probes
+
+- After tri-state aggregation was introduced, the status hook queried all six alternative proxy processes on every page load, even when an earlier probe had already confirmed RUNNING. Each query scans process inventory, making the normal active-service path do unnecessary repeated `/proc` work.
+- The hook now skips later probes after RUNNING is confirmed. ABSENT and UNKNOWN do not stop the scan, so a later confirmed-running alternative still wins and incomplete inventory is not mistaken for absence.
+- HTTPD Security source integration asserts all five guards; the existing GNU89 policy regression covers RUNNING dominance and UNKNOWN/ABSENT aggregation. Exact-head Actions pending.
+
 ## 2026-12-06 UTC — Preserve UNKNOWN in DNS Forwarder WebUI status
 
 - `dnsforwarder_status_hook()` used the legacy Boolean `pids()` adapter, so a failed process inventory appeared as confirmed RUNNING. The `dns-forwarder.asp` page styled every nonzero value green despite its Unknown text fallback.

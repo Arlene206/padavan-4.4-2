@@ -2943,11 +2943,16 @@ static int shadowsocks_status_hook(int eid, webs_t wp, int argc, char **argv)
 	int ss_check_code = 2;
 
 	ss_presence = httpd_process_presence_any(ss_presence, pids_presence("ss-redir"));
-	ss_presence = httpd_process_presence_any(ss_presence, pids_presence("ssr-redir"));
-	ss_presence = httpd_process_presence_any(ss_presence, pids_presence("v2ray"));
-	ss_presence = httpd_process_presence_any(ss_presence, pids_presence("xray"));
-	ss_presence = httpd_process_presence_any(ss_presence, pids_presence("trojan"));
-	ss_presence = httpd_process_presence_any(ss_presence, pids_presence("ipt2socks"));
+	if (ss_presence != PROCESS_PRESENCE_RUNNING)
+		ss_presence = httpd_process_presence_any(ss_presence, pids_presence("ssr-redir"));
+	if (ss_presence != PROCESS_PRESENCE_RUNNING)
+		ss_presence = httpd_process_presence_any(ss_presence, pids_presence("v2ray"));
+	if (ss_presence != PROCESS_PRESENCE_RUNNING)
+		ss_presence = httpd_process_presence_any(ss_presence, pids_presence("xray"));
+	if (ss_presence != PROCESS_PRESENCE_RUNNING)
+		ss_presence = httpd_process_presence_any(ss_presence, pids_presence("trojan"));
+	if (ss_presence != PROCESS_PRESENCE_RUNNING)
+		ss_presence = httpd_process_presence_any(ss_presence, pids_presence("ipt2socks"));
 	ss_status_code = httpd_process_status_code(ss_presence);
 	websWrite(wp, "function shadowsocks_status() { return %d;}\\n", ss_status_code);
 

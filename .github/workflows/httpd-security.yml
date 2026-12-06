@@ -250,9 +250,16 @@ jobs:
           assert "PROCESS_PRESENCE_ABSENT" in policy and "return -1;" in policy
           assert "PROCESS_PRESENCE_UNKNOWN" in test
           aggregate = body(source, "static int shadowsocks_status_hook(")
-          for process in ("ss-redir", "ssr-redir", "v2ray", "xray", "trojan", "ipt2socks"):
+          processes = ("ss-redir", "ssr-redir", "v2ray", "xray", "trojan", "ipt2socks")
+          for process in processes:
               assert 'pids_presence("' + process + '")' in aggregate
           assert "pids(" not in aggregate
+          assert aggregate.count("if (ss_presence != PROCESS_PRESENCE_RUNNING)") == len(processes) - 1
+          for process in processes[1:]:
+              guarded_probe = ('if (ss_presence != PROCESS_PRESENCE_RUNNING)\\n'
+                               '\\t\\tss_presence = httpd_process_presence_any(ss_presence, '
+                               'pids_presence("' + process + '"));')
+              assert guarded_probe in aggregate, process
           assert 'httpd_process_status_code(pids_presence("ss-local"))' in aggregate
           for signature, process in (
               ("static int dns2tcp_status_hook(", "dns2tcp"),
