@@ -44,6 +44,12 @@ on:
       - "trunk/user/scripts/tests/mtd_storage_load_transaction.sh"
       - "trunk/user/scripts/tests/mtd_storage_erase_reset.sh"
       - "trunk/user/scripts/tests/mtd_storage_fill_safe_paths.sh"
+      - "scripts/check_renameat2_noreplace_filesystems.py"
+      - "trunk/linux-4.4.x/fs/ext2/namei.c"
+      - "trunk/linux-4.4.x/fs/fat/namei_vfat.c"
+      - "trunk/linux-4.4.x/fs/yaffs2/yaffs_vfs.c"
+      - "trunk/linux-4.4.x/fs/ubifs/dir.c"
+      - "trunk/linux-4.4.x/fs/jffs2/dir.c"
       - "trunk/user/scripts/tests/mv_no_clobber_race.c"
       - "trunk/user/scripts/tests/busybox_mv_no_clobber.sh"
       - "trunk/user/rc/src/storage_persistence_policy.h"
@@ -188,6 +194,12 @@ on:
       - "trunk/user/scripts/tests/mtd_storage_load_transaction.sh"
       - "trunk/user/scripts/tests/mtd_storage_erase_reset.sh"
       - "trunk/user/scripts/tests/mtd_storage_fill_safe_paths.sh"
+      - "scripts/check_renameat2_noreplace_filesystems.py"
+      - "trunk/linux-4.4.x/fs/ext2/namei.c"
+      - "trunk/linux-4.4.x/fs/fat/namei_vfat.c"
+      - "trunk/linux-4.4.x/fs/yaffs2/yaffs_vfs.c"
+      - "trunk/linux-4.4.x/fs/ubifs/dir.c"
+      - "trunk/linux-4.4.x/fs/jffs2/dir.c"
       - "trunk/user/scripts/tests/mtd_storage_backup_failure.sh"
       - "trunk/user/scripts/tests/rwfs2ubi_status.sh"
       - "trunk/user/scripts/tests/reset_ss_template.sh"
@@ -565,6 +577,10 @@ jobs:
           BUSYBOX_BIN="$busybox_bin" \
           MV_NOCLOBBER_RACE_PRELOAD=/tmp/mv-no-clobber-race.so \
             sh trunk/user/scripts/tests/busybox_mv_no_clobber.sh
+      - name: Verify atomic no-clobber support on writable router filesystems
+        run: |
+          set -eu
+          python3 scripts/check_renameat2_noreplace_filesystems.py
       - name: Compile and run checked file and directory presence policy regression
         run: |
           set -eu

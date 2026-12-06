@@ -1,3 +1,12 @@
+## 2026-12-06 UTC — Enable atomic no-clobber rename on router writable filesystems
+
+- Auditing the first BusyBox `mv -n` fix against the bundled Linux 4.4 VFS exposed a compatibility boundary: `renameat2(RENAME_NOREPLACE)` was rejected by JFFS2's flag mask, while UBIFS/ext2/VFAT/YAFFS2 exposed only legacy `.rename` callbacks. The new applet would therefore fail closed on these writable router filesystems.
+- Keep the VFS's locked destination check as the single no-replace authority, then add narrowly-scoped `.rename2` adapters that accept only `RENAME_NOREPLACE` and delegate to the existing local-filesystem rename operation. JFFS2 accepts the VFS-checked flag directly. Exchange/whiteout behavior remains unsupported by legacy adapters.
+- Add a source-contract regression and trigger the XY-C1 cross-build for BusyBox plus each affected kernel filesystem implementation.
+- Exact host and firmware Actions are required for the resulting main commit; no filesystem runtime result is claimed.
+
+---
+
 ## 2026-12-06 UTC — Trigger XY-C1 firmware validation for BusyBox mv changes
 
 - The BusyBox `mv -n` implementation changed in `trunk/user/busybox/busybox-1.24.x/coreutils/mv.c`, but the XY-C1 workflow path filter did not include this source path. The storage workflow compiled the firmware BusyBox and passed the dangling-symlink and atomic destination-race regression, but no exact-head XY-C1 build was triggered by that source change.

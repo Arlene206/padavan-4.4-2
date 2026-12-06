@@ -1572,6 +1572,17 @@ static int yaffs_unlink(struct inode *dir, struct dentry *dentry)
 
 
 
+
+static int yaffs_rename2(struct inode *old_dir, struct dentry *old_dentry,
+		 struct inode *new_dir, struct dentry *new_dentry,
+		 unsigned int flags)
+{
+	if (flags & ~RENAME_NOREPLACE)
+		return -EINVAL;
+	/* VFS has already rejected an existing target under the rename lock. */
+	return yaffs_rename(old_dir, old_dentry, new_dir, new_dentry);
+}
+
 static const struct inode_operations yaffs_dir_inode_operations = {
 	.create = yaffs_create,
 	.lookup = yaffs_lookup,
@@ -1581,7 +1592,7 @@ static const struct inode_operations yaffs_dir_inode_operations = {
 	.mkdir = yaffs_mkdir,
 	.rmdir = yaffs_unlink,
 	.mknod = yaffs_mknod,
-	.rename = yaffs_rename,
+	.rename2 = yaffs_rename2,
 	.setattr = yaffs_setattr,
 	.setxattr = yaffs_setxattr,
 	.getxattr = yaffs_getxattr,
