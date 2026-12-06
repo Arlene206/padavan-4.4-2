@@ -110,7 +110,7 @@ require("settings->enabled" in start_internal and
         "stop_igmpproxy_with_viptv_locked(" in start_internal and
         "nvram_" not in start_internal,
         "proxy start side effects must not perform additional NVRAM reads")
-start_internal_compact = " ".join(start_internal.split())
+start_internal_compact = "".join(start_internal.split())
 require('#include "igmpproxy_config_file.h"' in SOURCE and
         "igmpproxy_config_publish(igmpproxy_conf, &config_values, &retained_config_path, &config_cleanup_status)" in start_internal_compact and
         "recovery file retained at %s" in start_internal and
