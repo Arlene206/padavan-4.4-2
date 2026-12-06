@@ -217,7 +217,18 @@ jobs:
             -o /tmp/nvram_cli_policy
           ASAN_OPTIONS=detect_leaks=1 /tmp/nvram_cli_policy
           python3 - <<'PY'
+          from fnmatch import fnmatchcase
           from pathlib import Path
+
+          def path_filter_covers(filters, path):
+              for line in filters.splitlines():
+                  entry = line.strip()
+                  if not entry.startswith("- "):
+                      continue
+                  pattern = entry[2:].strip().strip('"').strip("'")
+                  if fnmatchcase(path, pattern):
+                      return True
+              return False
 
           source = Path("trunk/user/nvram/src/nvram.c").read_text()
           assignment = source.split("/* NVRAM utility */", 1)[1]
@@ -332,8 +343,7 @@ jobs:
               "trunk/linux-4.4.x/drivers/nvram/nvram.c",
               "trunk/linux-4.4.x/drivers/nvram/nvram_linux.c",
           ):
-              needle = f'      - "{path}"'
-              assert needle in push_paths and needle in pr_paths
+              assert path_filter_covers(push_paths, path) and path_filter_covers(pr_paths, path)
           print("NVRAM CLI assignment bounds and mutation error propagation: OK")
           print("NVRAM profile read/write bounds, validation-before-clear and CI path wiring: OK")
           print("NVRAM profile atomic publication and private HTTPD export path: OK")
