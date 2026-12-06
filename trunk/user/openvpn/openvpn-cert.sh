@@ -825,6 +825,8 @@ sign_cert() {
   func_validate_existing_file "$2" input || return $?
   func_validate_existing_file "$3" input || return $?
   func_validate_write_target "$4" || return $?
+  # OpenSSL updates this persistent CA serial file while signing.
+  func_validate_write_target ca.srl || return $?
   if [ ! -s "$1" ] || [ ! -s "$2" ]; then
     echo "Error: CA key or certificate not found" >&2
     return 1
@@ -929,7 +931,7 @@ sign_cert() {
     return "$cleanup_status"
   fi
 
-  if rm -f "$3" && rm -f ca.srl; then :; else
+  if rm -f "$3"; then :; else
     cleanup_status=$?
     echo "Error: certificate generated but signing-request cleanup failed (status=$cleanup_status)" >&2
     return "$cleanup_status"

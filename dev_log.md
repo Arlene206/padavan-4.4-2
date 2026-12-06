@@ -1,3 +1,11 @@
+## 2026-12-06 UTC — Preserve OpenVPN CA serial state across client signatures
+
+- `sign_cert()` passed `-CAcreateserial`, which creates or advances the CA's persistent `.srl` counter, then removed `ca.srl` after every successful certificate. Subsequent signatures therefore restarted from a fresh serial state instead of advancing the CA sequence; OpenSSL's documented behavior is to read the existing serial, increment it, and write it back.
+- Keep the CA serial file persistent and validate the leaf before OpenSSL writes it, rejecting symlinks, non-regular files, unsafe ownership/modes and hard links through the existing checked-target helper.
+- Extend the fake OpenSSL signer to model serial creation/increment. Sign two separate client CSRs and assert the counter advances `01` → `02`; also plant a serial symlink and verify signing fails without touching its victim or replacing the last-good certificate.
+- Exact OpenVPN certificate workflow and XY-C1 firmware gates are required.
+
+---
 ## 2026-12-06 UTC — Restore batched log rotation and source handoff checkpoint
 
 - Exact-head AI handoff workflow #47607787480 failed because `dev_log.md` had 122 records, exceeding the 20–119 record window. Archive the oldest 100 complete records losslessly and retain the newest records in their original newest-first order; update the archive index with byte count and Git blob SHA.

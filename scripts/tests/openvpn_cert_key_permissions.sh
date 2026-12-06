@@ -64,7 +64,11 @@ if [ "$command_name" = "x509" ]; then
 			exit 0
 			;;
 	esac
+	case " $* " in
+		*" -CAcreateserial "*) serial_signing=1 ;;
+	esac
 fi
+serial_signing=${serial_signing:-0}
 case "$command_name" in
 list)
 	if [ "${MOCK_OPENSSL_NO_SHA256:-}" = "1" ]; then
@@ -130,6 +134,15 @@ genrsa|ecparam|genpkey|req|x509)
 	if [ "$command_name" = "x509" ] && [ -n "${MOCK_OPENSSL_REPLACE_TARGET:-}" ]; then
 		printf 'concurrent replacement\n' > "${MOCK_OPENSSL_REPLACE_TARGET}.replacement"
 		mv -f "${MOCK_OPENSSL_REPLACE_TARGET}.replacement" "$MOCK_OPENSSL_REPLACE_TARGET"
+	fi
+	if [ "$command_name" = "x509" ] && [ "$serial_signing" = "1" ]; then
+		serial_value=1
+		if [ -s ca.srl ]; then
+			serial_previous=$(sed -n '1p' ca.srl)
+			case "$serial_previous" in ''|*[!0-9A-Fa-f]*) exit 68 ;; esac
+			serial_value=$((0x$serial_previous + 1))
+		fi
+		printf '%02X\n' "$serial_value" > ca.srl
 	fi
 	if [ "$command_name" = "x509" ] && [ "${MOCK_OPENSSL_INVALID_CERT:-}" = "1" ]; then
 		printf 'not-a-certificate\n' > "$output"
@@ -904,6 +917,36 @@ assert_no_extension_stage_leak()
 	fi
 }
 
+# CA serial state is durable across separate client-sign operations. Resetting
+# the serial file after each successful signature would reuse serial numbers.
+reset_client_sign_fixture
+OPENSSL_ARGS_LOG="$TMP/args.log" OPENSSL_MODE_LOG="$TMP/modes.log" PATH="$TMP/bin:$PATH" \
+	bash "$TMP/openvpn-cert-test.sh" client_sign -f "$SERVER_DIR/preserve-client.csr" >/dev/null
+[ "$(cat "$SERVER_DIR/ca.srl")" = "01" ]
+printf 'second signing request\n' > "$SERVER_DIR/second-client.csr"
+OPENSSL_ARGS_LOG="$TMP/args.log" OPENSSL_MODE_LOG="$TMP/modes.log" PATH="$TMP/bin:$PATH" \
+	bash "$TMP/openvpn-cert-test.sh" client_sign -f "$SERVER_DIR/second-client.csr" >/dev/null
+[ "$(cat "$SERVER_DIR/ca.srl")" = "02" ]
+[ -s "$SERVER_DIR/preserve-client.crt" ]
+[ -s "$SERVER_DIR/second-client.crt" ]
+
+# The signer must reject an unsafe CA serial leaf before OpenSSL follows it.
+reset_client_sign_fixture
+printf 'serial-victim\n' > "$TMP/serial-victim"
+ln -s "$TMP/serial-victim" "$SERVER_DIR/ca.srl"
+: > "$TMP/args.log"
+if OPENSSL_ARGS_LOG="$TMP/args.log" OPENSSL_MODE_LOG="$TMP/modes.log" PATH="$TMP/bin:$PATH" \
+	bash "$TMP/openvpn-cert-test.sh" client_sign -f "$SERVER_DIR/preserve-client.csr" >/dev/null 2>&1; then
+	echo "Expected symlinked CA serial file to be rejected" >&2
+	exit 1
+fi
+[ "$(cat "$TMP/serial-victim")" = "serial-victim" ]
+[ "$(cat "$SERVER_DIR/preserve-client.crt")" = "last-good certificate" ]
+[ -s "$SERVER_DIR/preserve-client.csr" ]
+! grep -q '^x509 .* -CAcreateserial' "$TMP/args.log"
+
+# Certificate signing must never stream partial output into the live file or
+# delete the last-good certificate when OpenSSL fails or emits invalid data.
 reset_client_sign_fixture
 if MOCK_OPENSSL_FAIL_COMMAND=x509 OPENSSL_ARGS_LOG="$TMP/args.log" \
 	OPENSSL_MODE_LOG="$TMP/modes.log" PATH="$TMP/bin:$PATH" \
