@@ -2145,11 +2145,25 @@ static int mtk_open(struct net_device *dev)
 	struct mtk_mac *mac = netdev_priv(dev);
 	struct mtk_eth *eth = mac->hw;
 	struct device_node *np;
+	int err;
+
+	/*
+	 * Resolve an optional runtime PHY link before acquiring shared DMA
+	 * resources. A failed reconnect must leave the interface closed.
+	 */
+	np = of_parse_phandle(mac->of_node, "phy-link-handle", 0);
+	if (np) {
+		if (dev->phydev)
+			phy_disconnect(dev->phydev);
+		err = mtk_phy_link_connect_node(eth, mac, np);
+		of_node_put(np);
+		if (err)
+			return err;
+	}
 
 	/* we run 2 netdevs on the same dma ring so we only bring it up once */
 	if (!atomic_read(&eth->dma_refcnt)) {
-		int err = mtk_start_dma(eth);
-
+		err = mtk_start_dma(eth);
 		if (err)
 			return err;
 
@@ -2161,13 +2175,6 @@ static int mtk_open(struct net_device *dev)
 		mtk_rx_irq_enable(eth, MTK_RX_DONE_INT);
 	}
 	atomic_inc(&eth->dma_refcnt);
-
-	np = of_parse_phandle(mac->of_node, "phy-link-handle", 0);
-	if (np) {
-		if (dev->phydev)
-			phy_disconnect(dev->phydev);
-		mtk_phy_link_connect_node(eth, mac, np);
-	}
 
 	phy_start(dev->phydev);
 	netif_start_queue(dev);

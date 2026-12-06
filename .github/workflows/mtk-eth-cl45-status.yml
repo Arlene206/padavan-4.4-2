@@ -227,6 +227,18 @@ jobs:
               assert marker in init_body, "missing init rollback contract: " + marker
           assert init_body.count("if (ret)") >= 8
 
+          open_body = function_body(source, "mtk_open(struct net_device *dev)")
+          reconnect = open_body.index('of_parse_phandle(mac->of_node, "phy-link-handle", 0)')
+          disconnect = open_body.index("phy_disconnect(dev->phydev)", reconnect)
+          connect = open_body.index("err = mtk_phy_link_connect_node(eth, mac, np);", reconnect)
+          release_node = open_body.index("of_node_put(np);", connect)
+          failed_connect = open_body.index("if (err)", release_node)
+          failed_return = open_body.index("return err;", failed_connect)
+          dma_start = open_body.index("mtk_start_dma(eth)")
+          phy_start = open_body.index("phy_start(dev->phydev)")
+          assert reconnect < disconnect < connect < release_node < failed_connect < failed_return < dma_start < phy_start
+          assert open_body.count("of_node_put(np);") == 1
+          assert "mtk_phy_link_connect_node(eth, mac, np);" in open_body
           pending_body = function_body(source, "mtk_pending_work(struct work_struct *work)")
           assert '#include "mtk_eth_restart_policy.h"' in source
           assert "mtk_eth_restart_eligible(" in pending_body
