@@ -345,6 +345,7 @@ launch_wanx = body(WAN, "launch_wanx(char *man_ifname, int unit, int wait_dhcpc,
 man_static = launch_wanx.index("if (man_mtu >= 1300 && man_mtu < 1500)")
 man_set = launch_wanx.index("mtu_status = set_interface_mtu(man_ifname, man_mtu);", man_static)
 man_guard = launch_wanx.index("if (mtu_status != 0)", man_set)
+man_error = launch_wanx.index("man_err = 1;", man_guard)
 man_merge = launch_wanx.index(
     "launch_status = route_status_accumulate(", man_guard
 )
@@ -360,8 +361,9 @@ man_route = launch_wanx.index(
     man_address,
 )
 require(
-    man_static < man_set < man_guard < man_merge < man_merge_arg < man_log < man_address < man_route,
-    "MAN custom MTU failure must be accumulated/logged before address and route setup",
+    man_static < man_set < man_guard < man_error < man_merge < man_merge_arg
+    < man_log < man_address < man_route,
+    "MAN custom MTU failure must set wanx_err=1, be accumulated/logged, then continue address and route setup",
 )
 require(
     "return launch_status;" in launch_wanx,
@@ -369,6 +371,8 @@ require(
 )
 require("test_man_custom_mtu_failure_is_reported_and_setup_continues();" in TEST,
         "MAN custom MTU first-error regression must run from main()")
+require("assert(man_error == 1);" in TEST and "assert(man_error == 0);" in TEST,
+        "MAN MTU regression must verify wanx_err failure and success states")
 for token in (
     "address_attempts == 1",
     "route_attempts == 1",

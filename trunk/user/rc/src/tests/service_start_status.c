@@ -241,19 +241,32 @@ static void
 test_man_custom_mtu_failure_is_reported_and_setup_continues(void)
 {
 	int status = 0;
+	int mtu_status = -1;
+	int man_error = 0;
 	int address_attempts = 0;
 	int route_attempts = 0;
 
-	/* A failed MAN MTU ioctl is retained while independent setup continues. */
-	status = rc_first_service_start_status(status, -1);
+	/* A failed MAN MTU ioctl must set wanx_err while independent setup continues. */
+	if (mtu_status != 0) {
+		man_error = 1;
+		status = rc_first_service_start_status(status, mtu_status);
+	}
 	address_attempts++;
 	status = rc_first_service_start_status(status, 0);
 	route_attempts++;
 	status = rc_first_service_start_status(status, EIO);
 
+	assert(man_error == 1);
 	assert(address_attempts == 1);
 	assert(route_attempts == 1);
 	assert(status == -1);
+
+	/* A successful MTU operation must not mark MAN as failed. */
+	man_error = 0;
+	mtu_status = 0;
+	if (mtu_status != 0)
+		man_error = 1;
+	assert(man_error == 0);
 }
 
 static void

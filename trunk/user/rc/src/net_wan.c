@@ -3488,6 +3488,8 @@ launch_wanx(char *man_ifname, int unit, int wait_dhcpc, int use_zcip)
 			if (man_mtu >= 1300 && man_mtu < 1500) {
 				mtu_status = set_interface_mtu(man_ifname, man_mtu);
 				if (mtu_status != 0) {
+					/* The MAN error flag also drives the visible wanx_err state. */
+					man_err = 1;
 					launch_status = route_status_accumulate(
 						launch_status, mtu_status);
 					logmessage(LOGNAME, "MAN interface %s MTU setup incomplete (status=%d)",
