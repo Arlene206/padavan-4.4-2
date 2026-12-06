@@ -235,17 +235,23 @@ assert "test_ras_peer_file_cleanup_only_after_failed_launch" in WAN_TEST
 assert 'ppp_option_value_escape("name\\tvalue"' in PPP_VALUE_POLICY_TEST
 assert "ppp_option_escape_internal(value, out, out_size, 0)" in PPP_VALUE_POLICY_SOURCE
 
-ndis = compact(body(USB_SOURCE, "launch_wan_usbnet(int unit)"))
-ndis_stop = compact(body(USB_SOURCE, "stop_wan_usbnet(void)"))
-probe_contract = "usb_modem_wan_interface_presence_status(interface_flags,interface_probe_errno,ENODEV,&interface_present)"
+ndis_source = body(USB_SOURCE, "launch_wan_usbnet(int unit)")
+ndis_stop_source = body(USB_SOURCE, "stop_wan_usbnet(void)")
+ndis = compact(ndis_source)
+ndis_stop = compact(ndis_stop_source)
+probe_contract = re.compile(
+    r"usb_modem_wan_interface_presence_status\\s*\\(\\s*"
+    r"interface_flags\\s*,\\s*interface_probe_errno\\s*,\\s*ENODEV\\s*,\\s*"
+    r"&interface_present\\s*\\)"
+)
 assert "usb_modem_wan_interface_presence_status" in USB_MODEM_WAN_POLICY_SOURCE
-assert probe_contract in ndis
+assert probe_contract.search(ndis_source)
 assert "get_interface_flags(ndis_ifname)" in ndis
 assert "if (interface_probe_status != 0)" in ndis
 assert "cannot determine NDIS interface state" in ndis
 assert ndis.index("if (interface_probe_status != 0)") < ndis.index("get_modem_mtu_status(&ndis_mtu)")
 assert "is_interface_exist(ndis_ifname)" not in ndis
-assert probe_contract in ndis_stop
+assert probe_contract.search(ndis_stop_source)
 assert "get_interface_flags(ndis_ifname)" in ndis_stop
 assert "if (interface_probe_status != 0)" in ndis_stop
 assert "return interface_probe_status;" in ndis_stop

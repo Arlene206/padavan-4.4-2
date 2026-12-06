@@ -1,3 +1,12 @@
+## 2026-12-06 — Make NDIS interface-probe source contract whitespace tolerant
+
+- Exact parent `fc38032d41e59a608c95ef5a34ff8beb4f48be9f` still failed USB identity #47672791106 because the first correction removed all spaces from the expected call while `compact()` actually collapses whitespace to single spaces. The source contract therefore remained mismatched; firewall #47672791037 and process lifecycle #47672790944 also failed when they invoked the same checker.
+- Replaced the brittle literal comparison with a compiled whitespace-tolerant regular expression evaluated against each raw production function body. The checker still requires the exact helper, argument order, ENODEV sentinel, and output pointer in both launch and teardown paths.
+- Exact fc AI handoff validation #47672790953 PASS and WAN route status #47672791013 PASS. USB identity #47672791106, firewall startup #47672791037 and process lifecycle #47672790944 failed only at the shared source-contract assertion after their preceding C regressions passed. XY-C1 #47672791012 stopped at the same host checker (step 28); Build/TRX/artifact were skipped.
+- Exact b91 WAN interface teardown workflow #47672562242 PASS, including the tri-state USB modem presence regression. The new checker run and remaining exact-head Actions are pending.
+
+---
+
 ## 2026-12-06 — Correct NDIS probe contract normalization and restore append-only dev log
 
 - Exact parent `b91bf4839a9eb12e3d000739567f4fca98e4a7ba` USB modem identity workflow #47672562286 failed at `assert probe_contract in ndis`: the checker compacted source whitespace, but the expected call string still contained spaces. All C policy unit tests and earlier source checks passed. Normalize the expected call to the same whitespace-free form.
