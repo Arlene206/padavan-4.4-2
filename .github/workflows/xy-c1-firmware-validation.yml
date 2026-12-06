@@ -1302,9 +1302,19 @@ jobs:
           start = source.index("nvram_set_temp(const char *name")
           end = source.index("nvram_set(const char *name", start)
           setter = source[start:end]
-          assert "if (!name || !nvram_set_value_valid(value))" in setter
+          assert "if (!nvram_name_valid(name) || !nvram_set_value_valid(value))" in setter
           assert "return -EINVAL;" in setter
-          print("NVRAM exported set wrapper rejects NULL before _nvram_set/strlen: PASS")
+
+          unset_start = source.index("nvram_unset(const char *name)")
+          unset_end = source.index("nvram_get(const char *name)", unset_start)
+          unsetter = source[unset_start:unset_end]
+          assert "if (!nvram_name_valid(name))" in unsetter
+
+          getter_start = source.index("nvram_get(const char *name)")
+          getter_end = source.index("\n}", getter_start)
+          getter = source[getter_start:getter_end]
+          assert "if (!nvram_name_valid(name))" in getter
+          print("NVRAM exported set/get/unset reject NULL or empty names and set rejects NULL values: PASS")
           PY
       - name: Compile and run WAN link NVRAM mirror retry regression
         run: |

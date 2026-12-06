@@ -303,7 +303,7 @@ nvram_set_temp(const char *name, const char *value, int is_temp)
 	int ret;
 	unsigned long flags;
 
-	if (!name || !nvram_set_value_valid(value))
+	if (!nvram_name_valid(name) || !nvram_set_value_valid(value))
 		return -EINVAL;
 
 	// Check early write
@@ -334,7 +334,7 @@ nvram_unset(const char *name)
 	unsigned long flags;
 	int ret;
 
-	if (!name)
+	if (!nvram_name_valid(name))
 		return -EINVAL;
 
 	// Check early write
@@ -354,7 +354,7 @@ nvram_get(const char *name)
 	unsigned long flags;
 	char *value;
 	
-	if (!name)
+	if (!nvram_name_valid(name))
 		return NULL;
 	
 	// Check early read

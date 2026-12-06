@@ -12,4 +12,11 @@ nvram_set_value_valid(const char *value)
 	return value != 0;
 }
 
+/* The kernel ioctl rejects zero-length names; keep exported APIs consistent. */
+static inline int
+nvram_name_valid(const char *name)
+{
+	return name != 0 && name[0] != '\0';
+}
+
 #endif /* NVRAM_SET_POLICY_H */
