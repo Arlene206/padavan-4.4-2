@@ -18,10 +18,12 @@ check_board_pid()
 {
 	board_dir=$1
 	expected=$2
+	board_dir_path=$3
 	actual=$(make -s --no-print-directory \
 		-f "$ROOT_DIR/trunk/vendors/Ralink/Makefile" \
 		-f "$TMP_DIR/print-board-pid.mk" \
 		ROOTDIR="$ROOT_DIR/trunk" \
+		BOARD_DIR="$board_dir_path" \
 		CONFIG_FIRMWARE_PRODUCT_ID="$board_dir" print-board-pid)
 	if [ "$actual" != "$expected" ]; then
 		echo "BOARD_PID extraction for $board_dir: expected [$expected], got [$actual]" >&2
@@ -32,9 +34,15 @@ check_board_pid()
 # BOARD_PID is a quoted C string, not a whitespace-delimited third field.
 # Include a multi-word PID and a board whose product ID differs from its
 # config directory to verify that the maker passes the actual runtime ID.
-check_board_pid TX1801 "H3C TX1801 Plus"
-check_board_pid JDCLOUD-RE-CP-02 "RE-CP-02"
-check_board_pid XY-C1 "XY-C1"
+check_board_pid TX1801 "H3C TX1801 Plus" "$ROOT_DIR/trunk/configs/boards/TX1801"
+check_board_pid JDCLOUD-RE-CP-02 "RE-CP-02" "$ROOT_DIR/trunk/configs/boards/JDCLOUD-RE-CP-02"
+check_board_pid XY-C1 "XY-C1" "$ROOT_DIR/trunk/configs/boards/XY-C1"
+mkdir -p "$TMP_DIR/commented-board"
+cat > "$TMP_DIR/commented-board/board.h" <<'EOF'
+/* #define BOARD_PID "Commented Wrong PID" */
+#define BOARD_PID "Correct Board Product"
+EOF
+check_board_pid COMMENTED "Correct Board Product" "$TMP_DIR/commented-board"
 echo "Ralink Makefile preserves complete BOARD_PID strings: PASS"
 
 OVERLONG_PRODUCT_ID=123456789012345678901234
