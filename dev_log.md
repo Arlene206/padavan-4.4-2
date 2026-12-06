@@ -1,3 +1,11 @@
+## 2026-12-06 UTC — Correct Optware rollback fixture link recreation
+
+- Review of the new rollback regression caught two test-only defects before treating it as validated: subsequent scenarios recreated symlinks without first removing the links left by the previous scenario, and the swapoff-failure assertion accidentally required the localtime link to be both present and absent.
+- Make link recreation idempotent and assert that both host links remain in place when swap inventory/swapoff is uncertain. Production rollback code is unchanged in this correction.
+- Re-run the exact-head native-shell and BusyBox ash tests before closing the rollback slice.
+
+---
+
 ## 2026-12-06 UTC — Roll back partially initialized Optware bind mounts safely
 
 - Review found that several setup failures after `mount -o bind "$2/opt" /opt` released the lifecycle lock and exited without undoing the new bind mount. The removable filesystem could remain pinned after an invalid child path, failed SSH-key setup, generated-file path rejection, or NVRAM startup-request failure. Home/localtime host links could also remain redirected to a setup that never completed.

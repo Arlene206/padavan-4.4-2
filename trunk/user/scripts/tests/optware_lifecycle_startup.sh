@@ -351,6 +351,7 @@ abort_home_target="$abort_root/home/root"
 abort_localtime_link="$abort_root/etc/localtime"
 recreate_abort_links()
 {
+	rm -f "$abort_home_link" "$abort_localtime_link"
 	ln -s "$abort_root/opt/home/admin" "$abort_home_link"
 	ln -s "$abort_root/opt/etc/localtime" "$abort_localtime_link"
 }
@@ -378,7 +379,7 @@ if optware_abort_mount "$abort_home_link" "$abort_home_target" "$abort_localtime
 	exit 1
 fi
 [ "$optware_mount_owned" = 1 ] && [ "$optware_lifecycle_locked" = 0 ]
-[ -L "$abort_home_link" ] && [ ! -L "$abort_localtime_link" ] && [ -L "$abort_localtime_link" ]
+[ -L "$abort_home_link" ] && [ -L "$abort_localtime_link" ]
 [ "$(cat "$EVENTS_FILE")" = "$(printf 'swapoff /opt/.swap\nrelease lock')" ]
 
 : > "$EVENTS_FILE"
