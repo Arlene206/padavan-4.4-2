@@ -1,4 +1,4 @@
-name: MediaTek Clause 45 indirect MDIO status regression
+name: MediaTek Ethernet MDIO and register-map status regressions
 
 on:
   push:
@@ -7,6 +7,8 @@ on:
       - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_eth_soc.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_mdio_clause45_policy.h"
       - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_mdio_clause45_policy.c"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_ethsys_regmap_policy.h"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_ethsys_regmap_policy.c"
   pull_request:
     paths:
       - ".github/workflows/mtk-eth-cl45-status.yml"
@@ -29,6 +31,10 @@ jobs:
             trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_mdio_clause45_policy.c \
             -o /tmp/mtk-mdio-cl45-policy
           /tmp/mtk-mdio-cl45-policy
+          cc -std=gnu89 -Wall -Wextra -Werror \
+            trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_ethsys_regmap_policy.c \
+            -o /tmp/mtk-ethsys-regmap-policy
+          /tmp/mtk-ethsys-regmap-policy
       - name: Verify production callers preserve MDIO failures
         run: |
           python3 - <<'PY'
@@ -38,6 +44,8 @@ jobs:
           source = (root / "mtk_eth_soc.c").read_text()
           policy = (root / "mtk_mdio_clause45_policy.h").read_text()
           test = (root / "tests/mtk_mdio_clause45_policy.c").read_text()
+          regmap_policy = (root / "mtk_ethsys_regmap_policy.h").read_text()
+          regmap_test = (root / "tests/mtk_ethsys_regmap_policy.c").read_text()
 
           def function_body(text, signature):
               start = text.index(signature)
@@ -98,5 +106,38 @@ jobs:
           ):
               assert marker in test
           assert "return ops->write(context, port, data_reg, value);" in policy
-          print("MediaTek Clause 45 first-error and publication contract: PASS")
+          mt7621_adjust = function_body(
+              source,
+              "mt7621_gmac0_rgmii_adjust(struct mtk_eth *eth,")
+          rgmii_adjust = function_body(
+              source,
+              "mtk_gmac0_rgmii_adjust(struct mtk_eth *eth, int speed)")
+          for body in (mt7621_adjust, rgmii_adjust):
+              assert "if (ret)" in body
+              assert "regmap_" in body
+              assert "return ret;" in body
+
+          regmap_read_adapter = function_body(
+              source,
+              "mtk_ethsys_regmap_read(void *context, unsigned int reg,")
+          regmap_write_adapter = function_body(
+              source,
+              "mtk_ethsys_regmap_write(void *context, unsigned int reg,")
+          assert "status = regmap_read(" in regmap_read_adapter
+          assert "if (status == 0)" in regmap_read_adapter
+          assert "return regmap_write(" in regmap_write_adapter
+          link_adjust = function_body(
+              source, "mtk_phy_link_adjust(struct net_device *dev)")
+          assert "mtk_ethsys_regmap_update_bits_checked(" in link_adjust
+          assert "if (ret)" in link_adjust
+          assert "netif_carrier_off(dev);" in link_adjust
+          assert "regmap_read(eth->ethsys, ETHSYS_SYSCFG0, &val);" not in link_adjust
+          assert "regmap_write(eth->ethsys, ETHSYS_SYSCFG0, val);" not in link_adjust
+          assert "status = ops->read(context, reg, &previous);" in regmap_policy
+          assert "if (status != 0)" in regmap_policy
+          assert "return ops->write(context, reg, previous);" in regmap_policy
+          assert "test_read_failure_aborts_without_a_write" in regmap_test
+          assert "test_write_failure_is_returned" in regmap_test
+
+          print("MediaTek Clause 45/REGMAP status contract: PASS")
           PY

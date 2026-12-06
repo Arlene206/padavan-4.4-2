@@ -28,6 +28,7 @@
 #include "mtk_eth_soc.h"
 #include "mtk_eth_dbg.h"
 #include "mtk_mdio_clause45_policy.h"
+#include "mtk_ethsys_regmap_policy.h"
 
 #if defined(CONFIG_NET_MEDIATEK_HNAT) || defined(CONFIG_NET_MEDIATEK_HNAT_MODULE)
 #include "mtk_hnat/nf_hnat_mtk.h"
@@ -221,33 +222,44 @@ static int mt7621_gmac0_rgmii_adjust(struct mtk_eth *eth,
 				     phy_interface_t interface)
 {
 	u32 val;
+	int ret;
 
 	/* Check DDR memory type. Currently DDR2 is not supported. */
-	regmap_read(eth->ethsys, ETHSYS_SYSCFG, &val);
+	ret = regmap_read(eth->ethsys, ETHSYS_SYSCFG, &val);
+	if (ret) {
+		dev_err(eth->dev, "failed to read DDR memory type: %d\n", ret);
+		return ret;
+	}
 	if (val & SYSCFG_DRAM_TYPE_DDR2)
 		return -EOPNOTSUPP;
 
 	val = (interface == PHY_INTERFACE_MODE_TRGMII) ?
 		ETHSYS_TRGMII_MT7621_DDR_PLL : 0;
 
-	regmap_update_bits(eth->ethsys, ETHSYS_CLKCFG0,
-			   ETHSYS_TRGMII_MT7621_MASK, val);
-
-	return 0;
+	ret = regmap_update_bits(eth->ethsys, ETHSYS_CLKCFG0,
+				 ETHSYS_TRGMII_MT7621_MASK, val);
+	if (ret)
+		dev_err(eth->dev, "failed to configure MT7621 TRGMII clock: %d\n",
+			ret);
+	return ret;
 }
 
-static void mtk_gmac0_rgmii_adjust(struct mtk_eth *eth, int speed)
+static int mtk_gmac0_rgmii_adjust(struct mtk_eth *eth, int speed)
 {
 	u32 val;
 	int ret;
 
+	ret = regmap_update_bits(eth->ethsys, ETHSYS_CLKCFG0,
+				 ETHSYS_TRGMII_CLK_SEL362_5,
+				 ETHSYS_TRGMII_CLK_SEL362_5);
+	if (ret) {
+		dev_err(eth->dev, "failed to select TRGMII clock: %d\n", ret);
+		return ret;
+	}
+
 	val = (speed == SPEED_1000) ?
 		INTF_MODE_RGMII_1000 : INTF_MODE_RGMII_10_100;
 	mtk_w32(eth, val, INTF_MODE);
-
-	regmap_update_bits(eth->ethsys, ETHSYS_CLKCFG0,
-			   ETHSYS_TRGMII_CLK_SEL362_5,
-			   ETHSYS_TRGMII_CLK_SEL362_5);
 
 	val = (speed == SPEED_1000) ? 250000000 : 500000000;
 	ret = clk_set_rate(eth->clks[MTK_CLK_TRGPLL], val);
@@ -261,16 +273,47 @@ static void mtk_gmac0_rgmii_adjust(struct mtk_eth *eth, int speed)
 	val = (speed == SPEED_1000) ?
 		TCK_CTRL_RGMII_1000 : TCK_CTRL_RGMII_10_100;
 	mtk_w32(eth, val, TRGMII_TCK_CTRL);
+	return ret;
 }
+
+static int
+mtk_ethsys_regmap_read(void *context, unsigned int reg, unsigned int *value)
+{
+	struct mtk_eth *eth = context;
+	unsigned int sample = 0;
+	int status;
+
+	if (!eth || !value)
+		return -EINVAL;
+	status = regmap_read(eth->ethsys, reg, &sample);
+	if (status == 0)
+		*value = sample;
+	return status;
+}
+
+static int
+mtk_ethsys_regmap_write(void *context, unsigned int reg, unsigned int value)
+{
+	struct mtk_eth *eth = context;
+
+	if (!eth)
+		return -EINVAL;
+	return regmap_write(eth->ethsys, reg, value);
+}
+
+static const struct mtk_ethsys_regmap_ops mtk_ethsys_regmap_ops = {
+	.read = mtk_ethsys_regmap_read,
+	.write = mtk_ethsys_regmap_write,
+};
 
 static void mtk_phy_link_adjust(struct net_device *dev)
 {
 	struct mtk_mac *mac = netdev_priv(dev);
 	struct mtk_eth *eth = mac->hw;
-	u32 val;
 	u16 lcl_adv = 0, rmt_adv = 0;
 	u32 lcl_eee = 0, rmt_eee = 0;
 	u8 flowctrl;
+	int ret;
 	u32 mcr = MAC_MCR_MAX_RX_1536 | MAC_MCR_IPG_CFG |
 		  MAC_MCR_FORCE_MODE | MAC_MCR_TX_EN |
 		  MAC_MCR_RX_EN | MAC_MCR_BACKOFF_EN |
@@ -309,11 +352,18 @@ static void mtk_phy_link_adjust(struct net_device *dev)
 		return;
 	}
 
-	/* put the gmac into the right mode */
-	regmap_read(eth->ethsys, ETHSYS_SYSCFG0, &val);
-	val &= ~SYSCFG0_GE_MODE(SYSCFG0_GE_MASK, mac->id);
-	val |= SYSCFG0_GE_MODE(mac->ge_mode, mac->id);
-	regmap_write(eth->ethsys, ETHSYS_SYSCFG0, val);
+	/* Do not use an uninitialized mode snapshot or publish a partial update. */
+	ret = mtk_ethsys_regmap_update_bits_checked(
+		ETHSYS_SYSCFG0,
+		SYSCFG0_GE_MODE(SYSCFG0_GE_MASK, mac->id),
+		SYSCFG0_GE_MODE(mac->ge_mode, mac->id),
+		&mtk_ethsys_regmap_ops, eth);
+	if (ret) {
+		dev_err(eth->dev, "failed to configure GMAC%u interface mode: %d\n",
+			mac->id, ret);
+		netif_carrier_off(dev);
+		return;
+	}
 
 	switch (dev->phydev->speed) {
 	case SPEED_1000:
@@ -326,13 +376,19 @@ static void mtk_phy_link_adjust(struct net_device *dev)
 
 	if (MTK_HAS_CAPS(mac->hw->soc->caps, MTK_GMAC1_TRGMII) && !mac->id) {
 		if (MTK_HAS_CAPS(mac->hw->soc->caps, MTK_TRGMII_MT7621_CLK)) {
-			if (mt7621_gmac0_rgmii_adjust(mac->hw,
-						      dev->phydev->interface))
+			ret = mt7621_gmac0_rgmii_adjust(
+				mac->hw, dev->phydev->interface);
+			if (ret) {
+				netif_carrier_off(dev);
 				return;
-		} else {
-			if (!mac->trgmii)
-				mtk_gmac0_rgmii_adjust(mac->hw,
-						       dev->phydev->speed);
+			}
+		} else if (!mac->trgmii) {
+			ret = mtk_gmac0_rgmii_adjust(
+				mac->hw, dev->phydev->speed);
+			if (ret) {
+				netif_carrier_off(dev);
+				return;
+			}
 		}
 	}
 
