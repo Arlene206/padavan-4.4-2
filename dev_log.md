@@ -1,3 +1,9 @@
+## 2026-12-06 UTC — Seed a live source tree for the restore destination-race test
+
+- The new restore race case follows the existing intentional double-rename failure, which leaves `/etc/storage` absent and the rollback snapshot retained. Recreate a minimal previous tree before injecting the raced destination so the test exercises the real backup → install → rollback sequence and verifies the previous tree remains available.
+- This is regression-fixture setup only; production code is unchanged.
+
+---
 ## 2026-12-06 UTC — Make MTD storage-directory transactions race-safe
 
 - MTD load and restore moved private directory trees with plain `mv`. If `/etc/storage` or a rollback pathname appeared as a directory after the preceding existence check, `mv` could treat it as a container and relocate the staged tree underneath it, while returning success.

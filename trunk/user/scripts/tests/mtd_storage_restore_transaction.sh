@@ -374,6 +374,12 @@ set -- "$sandbox"/storage.restore.*
 test ! -e "$1"
 rm -rf "$sandbox"/storage.rollback.*
 
+# Recreate a live source tree after the deliberate double-rename failure.
+mkdir -p "$sandbox/storage"
+printf '%s\n' "old=preserve-race" > "$sandbox/storage/original.conf"
+printf '%s\n' "#!/bin/sh" > "$sandbox/storage/start_script.sh"
+chmod 755 "$sandbox/storage/start_script.sh"
+
 # A directory appearing after the old-tree rename must not receive the new tree.
 : > "$MV_COUNT_FILE"
 RESTORE_MV_RACE_DEST="$sandbox/storage"
