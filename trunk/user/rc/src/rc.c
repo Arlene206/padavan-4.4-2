@@ -533,7 +533,13 @@ set_timezone(void)
 {
 	int status;
 
-	time_zone_x_mapping();
+	status = time_zone_x_mapping();
+	if (status != 0) {
+		errno = status;
+		logmessage(LOGNAME,
+			   "cannot map configured timezone (status=%d)", status);
+		return status;
+	}
 	status = setenv_tz();
 	return rc_timezone_kernel_update_after_env(status, setkernel_tz);
 }

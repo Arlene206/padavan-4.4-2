@@ -53,6 +53,7 @@
 #include "shutils_waitfor_fd_policy.h"
 #include "file_write_status.h"
 #include "passwd_temp_file_policy.h"
+#include "time_zone_mapping_policy.h"
 
 /* Activate 64-bit file support on Linux/32bit plus others */
 #define _FILE_OFFSET_BITS 64
@@ -154,63 +155,43 @@ waitfor (int fd, int timeout)
 	return select(fd + 1, &rfds, NULL, NULL, (timeout > 0) ? &tv : NULL);
 }
 
-void time_zone_x_mapping()
+int
+time_zone_x_mapping(void)
 {
-	char tmpstr[32];
-	char *ptr;
+	char *time_zone = NULL;
+	char mapped[64];
+	char timezone_file[66];
+	int read_result, read_errno, status, file_length;
 
-	snprintf(tmpstr, sizeof(tmpstr), "%s", nvram_safe_get("time_zone"));
-
-	/* replace . with : */
-	if ((ptr=strchr(tmpstr, '.'))!=NULL) *ptr = ':';
-	/* remove *_? */
-	if ((ptr=strchr(tmpstr, '_'))!=NULL) *ptr = 0x0;
-
-	/* special mapping */
-	if (strcmp(tmpstr, "JST") == 0)
-		nvram_set("time_zone_x", "UCT-9");
-	else if (strcmp(tmpstr, "EST-10EDT") == 0)
-		nvram_set("time_zone_x", "EST-10EDT,M10.5.0,M3.5.0/3");
-	else if (strcmp(tmpstr, "TST-10TDT") == 0)
-		nvram_set("time_zone_x", "UCT-10");
-	else if (strcmp(tmpstr, "CST-9:30CDT") == 0)
-		nvram_set("time_zone_x", "UCT-9:30");
-	else if (strcmp(tmpstr, "EET-2EETDST") == 0)
-		nvram_set("time_zone_x", "EET-2EETDST,M3.5.0/3,M10.5.0/4");
-	else if (strcmp(tmpstr, "MET-1METDST") == 0 ||
-	         strcmp(tmpstr, "MEZ-1MESZ") == 0 ||
-	         strcmp(tmpstr, "CET-1CEST") == 0)
-		nvram_set("time_zone_x", "CET-1CEST,M3.5.0,M10.5.0/3");
-	else if (strcmp(tmpstr, "GMT0BST") == 0)
-		nvram_set("time_zone_x", "GMT0BST,M3.5.0/1,M10.5.0");
-	else if (strcmp(tmpstr, "EUT1EUTDST") == 0)
-		nvram_set("time_zone_x", "AZOT1AZOST,M3.5.0/0,M10.5.0/1");
-	else if (strcmp(tmpstr, "BRT3BRST") == 0)
-		nvram_set("time_zone_x", "BRT3BRST,M10.3.0/0,M2.3.0/0");
-	else if (strcmp(tmpstr, "AST4ADT") == 0)
-		nvram_set("time_zone_x", "AST4ADT,M3.2.0,M11.1.0");
-	else if (strcmp(tmpstr, "EST5EDT") == 0)
-		nvram_set("time_zone_x", "EST5EDT,M3.2.0,M11.1.0");
-	else if (strcmp(tmpstr, "CST6CDT") == 0)
-		nvram_set("time_zone_x", "CST6CDT,M3.2.0,M11.1.0");
-	else if (strcmp(tmpstr, "MST7MDT") == 0)
-		nvram_set("time_zone_x", "MST7MDT,M3.2.0,M11.1.0");
-	else if (strcmp(tmpstr, "PST8PDT") == 0)
-		nvram_set("time_zone_x", "PST8PDT,M3.2.0,M11.1.0");
-	else if (strcmp(tmpstr, "NAST9NADT") == 0)
-		nvram_set("time_zone_x", "AKST9AKDT,M3.2.0,M11.1.0");
-	else
-		nvram_set("time_zone_x", tmpstr);
-
-	{
-		FILE *fp = fopen("/etc/TZ", "w");
-		if (fp) {
-			fputs(nvram_safe_get("time_zone_x"), fp);
-			fputc('\n', fp);
-			fclose(fp);
-		}
+	errno = 0;
+	read_result = nvram_get_checked("time_zone", &time_zone);
+	read_errno = errno;
+	status = shutils_time_zone_x_map(
+		read_result, read_errno, time_zone, mapped, sizeof(mapped));
+	if (status != 0) {
+		errno = status;
+		return status;
 	}
+
+	if (nvram_set("time_zone_x", mapped) != 0) {
+		status = errno > 0 ? errno : EIO;
+		errno = status;
+		return status;
+	}
+
+	file_length = snprintf(timezone_file, sizeof(timezone_file), "%s\n", mapped);
+	if (file_length < 0 || (size_t)file_length >= sizeof(timezone_file)) {
+		errno = EIO;
+		return EIO;
+	}
+	status = fput_string("/etc/TZ", timezone_file);
+	if (status != 0) {
+		errno = status;
+		return status;
+	}
+	return 0;
 }
+
 
 static int
 passwd_temp_stream_finish(FILE *stream)

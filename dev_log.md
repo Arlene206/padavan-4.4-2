@@ -1,3 +1,11 @@
+## 2026-12-06 — Make legacy timezone alias mapping fail closed
+
+- Found `time_zone_x_mapping()` ran before RC and PID 1 checked-read gates but used `nvram_safe_get("time_zone")`, silently converting backend errors to empty, truncating a 32-byte source, and ignoring `nvram_set("time_zone_x")` and `/etc/TZ` mirror failures. The following checked read could validate a value the mapper had just corrupted.
+- Replaced it with a checked NVRAM read, pure bounded policy preserving legacy aliases and dot/underscore normalization, checked NVRAM publication and checked `fput_string` mirroring. RC startup skips TZ/libc/kernel publication on mapping failure; the recovery shell omits TZ and skips its follow-on read on failure.
+- Added GNU89 `-Wall -Wextra -Werror` ASan/UBSan tests for aliases, normalization, missing/error reads, untouched destinations and overlong values. Extended timezone and XY-C1 path filters. No local checkout; local compilation was NOT RUN. Exact-head timezone L2 and XY-C1 Build/TRX/artifact required. Physical router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Normalize chpasswd wait status into errno
 
 - `system()` returns a waitpid-encoded child status, not an errno. `change_passwd_unix()` previously propagated values such as 256 for child exit(1) into its status and global errno; signal termination could likewise expose a non-errno value to the account transaction caller.

@@ -46,7 +46,7 @@ extern char * file2str(const char *path, size_t chunk_size);
  */
 extern int waitfor(int fd, int timeout);
 
-extern void time_zone_x_mapping();
+extern int time_zone_x_mapping(void);
 
 extern int doSystem(const char *fmt, ...);
 
