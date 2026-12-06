@@ -1,3 +1,11 @@
+## 2026-12-06 UTC — Pin PID-scoped Optware restore staging in source contract
+
+- The actual teardown helper and injected-rename-failure fixture now both use `.optware-restore.$$`, but the Python source checker only required atomic `ln -s` + `mv -fT` replacement and cleanup. A regression to the earlier literal `.optware-restore.$` would not have been caught.
+- Require the exact PID-expanded staging assignment in both production helper and test fixture. This is a checker-only regression-strengthening change; no shell behavior changes.
+- The Process lifecycle workflow runs this checker and its ash teardown regression. Exact-head Process and Storage runs must pass after this update.
+
+---
+
 ## 2026-12-06 UTC — Fix literal-newline delimiter in storage teardown checker
 
 - The latest exact storage run `#47602767969` passed the first 54 executable checks, including all BusyBox ash Optware lifecycle tests, but the corrected source-contract section still contained `opt_umount.index("\\n}", ...)`. In Python this searches for literal backslash+n instead of the function-closing newline, so it would raise the same `ValueError: substring not found` as the previous checker failure.
