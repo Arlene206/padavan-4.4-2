@@ -111,7 +111,7 @@ test_null_entries_are_skipped(void)
 	assert(strcmp(wlan_ifname_find_first_up(
 		ifnames, sizeof(ifnames) / sizeof(ifnames[0]), fake_is_up),
 		"wds2") == 0);
-	assert(probed_count == 2U);
+	assert(probed_count == 1U);
 	assert(strcmp(probed_ifnames[0], "wds2") == 0);
 }
 
