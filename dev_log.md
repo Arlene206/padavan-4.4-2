@@ -1,3 +1,10 @@
+## 2026-12-06 — Fail closed on IGMPproxy interface-detail ioctl errors
+
+- `rebuildIfVc()` and `buildIfVc()` checked the SIOCGIFCONF inventory boundary, but still only logged failures from SIOCGIFNETMASK, SIOCGIFFLAGS and (for point-to-point interfaces) SIOCGIFDSTADDR, then consumed the corresponding `ifreq` output as though it were valid. A transient ioctl failure could therefore publish an uninitialized/partial mask or flags and build multicast VIF state from invalid interface metadata.
+- Added a small errno policy that ignores stale errno on successful ioctls, preserves a real positive errno on failure, and falls back to EIO if a failing syscall did not set errno. All six startup/rescan call sites now stop before reading failed output, close the temporary socket, and return the captured error.
+- Added GNU89 policy regressions for success, preserved errno, zero/negative errno fallback and unusual negative ioctl results. Added a source contract for all six ioctl output-use boundaries; the checksum-pinned upstream workflow applies patch 103 after patches 100–102 and compiles the patched production source.
+- Parent `e664626c862ae104938527298cab682e15158792`: LPRng CheckPC #47660294481 PASS; NVRAM transaction boundary #47660294451 PASS. CheckPC expanded race tests are now committed at parent `b7b28de504d3cefa55b11c87e6b50dc05b4c0bc2`; exact-head checks for that follow-up are pending. XY-C1 #47660294475 remains tied to production-source SHA e664 and has been pending Build. Exact-head IGMPproxy validation for THIS COMMIT is pending.
+
 ## 2026-12-06 — Pin CheckPC non-ENOENT and EEXIST race failures
 
 - After the production CheckPC fix's integrated LPRng Actions job passed on `e664626c862ae104938527298cab682e15158792` (#47660294481), extended the regression around its fail-closed boundaries: a denied `stat()` must preserve EACCES and must not call `mkdir()`; recursive failure must restore the caller's mutable path buffer; an EEXIST race won by a regular file must return ENOTDIR rather than be accepted.

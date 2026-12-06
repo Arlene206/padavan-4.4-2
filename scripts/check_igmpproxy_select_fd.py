@@ -7,10 +7,12 @@ HEADER = PACKAGE / "src/igmpproxy_select_fd_policy.h"
 PATCH = PACKAGE / "patches/100-select-fd-and-mroute-init.patch"
 PATCH_IFCONF = PACKAGE / "patches/101-fail-closed-ifconf-inventory.patch"
 PATCH_CAPACITY = PACKAGE / "patches/102-ifdesc-capacity-and-oom.patch"
+PATCH_IOCTL = PACKAGE / "patches/103-fail-closed-interface-detail-ioctls.patch"
 MAKEFILE = PACKAGE / "Makefile"
 patch_text = PATCH.read_text(encoding="utf-8")
 patch_ifconf_text = PATCH_IFCONF.read_text(encoding="utf-8")
 patch_capacity_text = PATCH_CAPACITY.read_text(encoding="utf-8")
+patch_ioctl_text = PATCH_IOCTL.read_text(encoding="utf-8")
 header_text = HEADER.read_text(encoding="utf-8")
 makefile_text = MAKEFILE.read_text(encoding="utf-8")
 policy_test = (PACKAGE / "tests/igmpproxy_select_fd_policy.c").read_text()
@@ -143,6 +145,33 @@ build_length = rebuild_ifvc.index("igmpproxy_ifconf_length_is_valid", build_ioct
 build_end = rebuild_ifvc.index("IfEp = (void *)((char *)IfVc + IoCtlReq.ifc_len);", build_length)
 assert build_socket < build_socket_error < build_ioctl < build_close < build_return < build_length < build_end
 assert "return 0;" in rebuild_ifvc[build_end:]
+assert "igmpproxy_ioctl_error_code(int result, int saved_errno)" in header_text
+assert "return saved_errno > 0 ? saved_errno : EIO;" in header_text
+assert "assert(igmpproxy_ioctl_error_code(0, EACCES) == 0);" in policy_test
+assert "assert(igmpproxy_ioctl_error_code(-1, EACCES) == EACCES);" in policy_test
+assert "assert(igmpproxy_ioctl_error_code(-1, 0) == EIO);" in policy_test
+assert "IGMPproxy interface ioctl failure policy: PASS" in policy_test
+
+# Fail closed on every interface-detail ioctl before consuming its output.
+ioctl_patch = patch_ioctl_text.split("--- a/src/ifvc.c", 1)[1]
+for function_name in ("int rebuildIfVc ()", "int buildIfVc(void)"):
+    function_body = ioctl_patch.split(function_name, 1)[1]
+    if function_name == "int rebuildIfVc ()":
+        function_body = function_body.split("int buildIfVc(void)", 1)[0]
+    assert function_body.count("ioctl_result = ioctl(") == 3
+    assert function_body.count("igmpproxy_ioctl_error_code(ioctl_result, errno)") == 3
+    for request, output_use in (
+        ("SIOCGIFNETMASK", "mask = s_addr_from_sockaddr(&"),
+        ("SIOCGIFFLAGS", "->Flags = IfReq.ifr_flags;"),
+        ("SIOCGIFDSTADDR", "addr = s_addr_from_sockaddr(&IfReq.ifr_dstaddr);"),
+    ):
+        call = function_body.index("ioctl_result = ioctl(Sock, " + request)
+        status = function_body.index("err = igmpproxy_ioctl_error_code(ioctl_result, errno);", call)
+        failure = function_body.index("if (err != 0)", status)
+        close = function_body.index("close(Sock);", failure)
+        returned = function_body.index("return err;", close)
+        consumed = function_body.index(output_use, returned)
+        assert call < status < failure < close < returned < consumed, request
 main_call = patch_ifconf_text.index("Err = buildIfVc();")
 main_fail = patch_ifconf_text.index("return 0;", main_call)
 main_configure = patch_ifconf_text.index("configureVifs();", main_call)

@@ -27,6 +27,12 @@ main(void)
     assert(!igmpproxy_ifdesc_slot_is_valid(4U, 4U));
     assert(!igmpproxy_ifdesc_slot_is_valid(5U, 4U));
     assert(!igmpproxy_ifdesc_slot_is_valid(0U, 0U));
+    assert(igmpproxy_ioctl_error_code(0, EACCES) == 0);
+    assert(igmpproxy_ioctl_error_code(1, EACCES) == 0);
+    assert(igmpproxy_ioctl_error_code(-1, EACCES) == EACCES);
+    assert(igmpproxy_ioctl_error_code(-1, 0) == EIO);
+    assert(igmpproxy_ioctl_error_code(-1, -1) == EIO);
+    assert(igmpproxy_ioctl_error_code(-2, EPERM) == EPERM);
     assert(!igmpproxy_has_upstream_vif(0U));
     assert(igmpproxy_has_upstream_vif(1U));
     assert(igmpproxy_has_upstream_vif(7U));
@@ -34,5 +40,6 @@ main(void)
     puts("IGMPproxy rejects startup without an upstream VIF: PASS");
     puts("IGMPproxy interface inventory length boundary policy: PASS");
     puts("IGMPproxy interface descriptor capacity policy: PASS");
+    puts("IGMPproxy interface ioctl failure policy: PASS");
     return 0;
 }

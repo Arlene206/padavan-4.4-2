@@ -1,25 +1,30 @@
 ## Current repository state
 
-- Development remains main-only. CheckPC production fix is committed at `e664626c862ae104938527298cab682e15158792`; this follow-up adds deny-stat, caller-buffer restoration and EEXIST-to-file regression cases.
-- Parent main SHA: `e664626c862ae104938527298cab682e15158792`. Exact parent CheckPC workflow #47660294481 completed PASS, including original Checkread and Checkwrite checks, CheckPC source contract, GNU89 sanitizer compile and CheckPC regression runtime. Exact parent XY-C1 #47660294475 remained IN_PROGRESS in Build XY-C1 at last poll; TRX verification and artifact upload were still pending.
+- Main-only continuous development. Latest IGMPproxy fix stops startup/rescan when interface-detail ioctls fail instead of only logging and then consuming uninitialized/invalid ifreq output; committed in THIS COMMIT. Fetch live main to resolve the resulting full SHA before further writes.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only.
+- Parent `e664626c862ae104938527298cab682e15158792`: LPRng CheckPC #47660294481 PASS; NVRAM transaction boundary #47660294451 PASS. CheckPC test extension #b7b28de504d3cefa55b11c87e6b50dc05b4c0bc2 added permission-denied, path-restoration and EEXIST-to-file race assertions; exact-head Actions pending at last poll.
+- XY-C1 #47660294475 belongs to production-source SHA `e664626c862ae104938527298cab682e15158792`; it remained IN_PROGRESS at Build at last poll, with TRX verification and artifact upload pending. The CheckPC test-only commit does not validate a different firmware source tree.
+- IGMPproxy finding: inventory-size checks did not protect subsequent SIOCGIFNETMASK/SIOCGIFFLAGS/SIOCGIFDSTADDR output. All six startup/rescan interface-detail calls now capture errno, stop and return on failure before reading output; GNU89 policy tests and a patch-level source contract cover the behavior.
+- Physical router multicast, WAN interfaces and USB printer L4 remain NOT VERIFIED.
 
 ## Active task
 
-1. Resolve THIS COMMIT to its exact live main SHA and inspect the exact-head LPRng Checkread/Checkwrite/CheckPC Actions run. The expanded permission-denied, caller-buffer preservation and raced-regular-file regressions must PASS.
-2. Inspect the XY-C1 run for THIS COMMIT. The workflow path filter includes `trunk/user/LPRng/**`; however the current LPRng Makefile excludes `checkpc` from `TARGET` and active `ALL_OBJS`, so do not infer that the CheckPC translation unit was cross-compiled.
-3. Continue the highest-priority caller-backed reliability task from the roadmap. Preserve the frozen backup.
+1. Poll exact-head `igmpproxy-select-fd-stability.yml` for THIS COMMIT; require patch 103 to apply on top of 100–102, patched production sources to compile, GNU89 ASan/UBSan policy regression to pass, and all six ioctl error/output-order source contracts to pass.
+2. Poll XY-C1 #47660294475 only for its production-source SHA `e664626c862ae104938527298cab682e15158792` through Build, TRX verification and artifact upload. Do not infer that patch 103 was compiled on that SHA or claim L3.
+3. Continue independent source-backed work while Actions are pending. Preserve the frozen backup.
 
 ## Verification boundary
 
-- The production CheckPC recursive-directory fix passed local GNU89 `-Wall -Wextra -Werror` plus ASan/UBSan host regression and exact parent LPRng Actions #47660294481.
-- The expanded host regression also passed locally with ASan/UBSan. The exact-head LPRng workflow for THIS COMMIT is pending at publication.
-- Parent XY-C1 #47660294475 was still building when last checked; TRX and artifact were pending. Recheck exact-head XY-C1 before claiming firmware L3.
-- The `checkpc` executable is excluded from the current package `TARGET` / active `ALL_OBJS`; host tests/source contracts cover the utility policy/wrapper, but are not an L3 firmware-build claim. Hardware L4 remains NOT VERIFIED.
+- Parent `e664626c862ae104938527298cab682e15158792`: LPRng CheckPC #47660294481 PASS; NVRAM transaction boundary #47660294451 PASS.
+- CheckPC expanded race test commit `b7b28de504d3cefa55b11c87e6b50dc05b4c0bc2` is pending exact-head LPRng Actions at last poll; it is a host-test/doc update.
+- XY-C1 #47660294475 remained IN_PROGRESS in Build for source SHA e664; TRX verification/artifact upload pending.
+- New IGMPproxy ioctl policy and patch 103 are not yet validated by exact-head Actions. No L3 claim.
+- Physical-router multicast/interface behavior and USB-printer hardware L4 remain NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch live main and the frozen backup, resolve THIS COMMIT to its full SHA, then inspect its exact-head LPRng Actions job and XY-C1 run. Diagnose any test or source-contract failure from that exact run before selecting another source fix. Keep CheckPC host verification distinct from firmware L3 and physical-router L4.
+Fetch live main and frozen backup and resolve THIS COMMIT to its full SHA. Poll the IGMPproxy select/fd-stability workflow; diagnose patch-application, production compile, sanitizer or source-contract failure from exact job logs. Poll XY-C1 #47660294475 only for its own production-source SHA e664626c862ae104938527298cab682e15158792, requiring Build, TRX verification and artifact upload before claiming L3. Do not attribute parent run status to this patch 103 commit.
+
 
 ## Mandatory handoff checkpoint
 

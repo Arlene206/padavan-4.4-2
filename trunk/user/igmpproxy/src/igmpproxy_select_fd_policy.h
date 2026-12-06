@@ -2,6 +2,7 @@
 #define IGMPPROXY_SELECT_FD_POLICY_H
 #include <sys/select.h>
 #include <limits.h>
+#include <errno.h>
 #include <stddef.h>
 /* fd_set macros only accept descriptors in [0, FD_SETSIZE). */
 static int
@@ -35,6 +36,19 @@ static int
 igmpproxy_ifdesc_slot_is_valid(size_t used_slots, size_t slot_capacity)
 {
     return used_slots < slot_capacity;
+}
+
+/*
+ * Convert a failed ioctl into a stable positive errno before diagnostics or
+ * descriptor cleanup can overwrite the system-call failure. Successful
+ * ioctls ignore stale errno left by an earlier operation.
+ */
+static int
+igmpproxy_ioctl_error_code(int result, int saved_errno)
+{
+    if (result >= 0)
+        return 0;
+    return saved_errno > 0 ? saved_errno : EIO;
 }
 
 /* A valid multicast proxy configuration requires an upstream VIF. */
