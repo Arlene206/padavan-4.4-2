@@ -1,3 +1,10 @@
+## 2026-12-06 UTC — Fix DNS hidden-peer regression fixture newline
+
+- Exact DNS lifecycle run #47610836623 on `c318203d50e72469d2b6c158d1c4cd6a00f1d1f5` passed the source checker and all C regressions but failed in the shell lifecycle test.
+- The added partial-`pidof` fixture used a double-escaped `printf` format, writing a literal backslash-n into the fake running-PID file instead of a line terminator. Restore the single-escape format used by neighboring fixtures.
+- No production-source change in this correction. Re-run exact DNS lifecycle, process umbrella and XY-C1 firmware Actions.
+
+---
 ## 2026-12-06 UTC — Keep DNS procfs scan compatible with shell source checker
 
 - Exact DNS Forwarder run #47610734651 on SHA `4caacfd47e411b1318ffea487b7d56266a38193b` failed in the static checker before lifecycle tests: its C-like function-body parser interpreted the shell glob pattern `*/*` as the start of a C block comment, so it could not find the closing function brace.

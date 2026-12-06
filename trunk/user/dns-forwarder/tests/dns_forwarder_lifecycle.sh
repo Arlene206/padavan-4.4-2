@@ -273,7 +273,7 @@ unset FAKE_PIDOF_PARTIAL
 
 # A partial successful pidof result must not conceal a same-name process with
 # an untrusted executable. It blocks both start and stop without a signal.
-printf '%s\\n' "123 456" > "$FAKE_RUNNING_FILE"
+printf '%s\n' "123 456" > "$FAKE_RUNNING_FILE"
 rm -rf "$PL_PROC_ROOT/123" "$PL_PROC_ROOT/456"
 write_fake_stat 123 dns-forwarder 1100
 write_fake_stat 456 dns-forwarder 1300
