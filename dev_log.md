@@ -1,3 +1,10 @@
+## 2026-12-06 — Correct stdio request checker regex
+
+- Follow-up verification checked the exact-head stdio request guard and found the Python source check's raw-regex escaping did not match C function signatures. Corrected the checker expression to use single regex escapes; no product source changed.
+- The request-size policy regression remains a GNU89 ASan/UBSan test. Re-run exact-head shared-stdio Actions; XY-C1 product source remains unchanged by this checker-only fix.
+
+---
+
 ## 2026-12-06 — Guard int-returning stdio helpers against invalid and overflowing requests
 
 - `safe_fread()` and `safe_fwrite()` accept `size_t` item counts and sizes but expose an `int` item-count result. Before this change they could cast an item count above `INT_MAX` into a negative/implementation-defined result, and `ret * size` pointer offsets depended on an unchecked product. Their unconditional retry-loop entry also called `clearerr()` for zero-item requests, unexpectedly clearing an existing stream error indicator.

@@ -1,5 +1,13 @@
 # SESSION HANDOFF
 
+## Latest active slice — safe stdio request bounds
+
+- The stdio request-boundary slice was prepared against parent b2543fb9d5f0f3dae86dca59fb9c85589e29c0cf. Product change: safe_fread()/safe_fwrite() validate stream/buffer arguments, item-count range (INT_MAX), size*nmemb overflow and zero-length requests before clearing stream state or performing I/O.
+- Pure policy/header test: trunk/user/shared/src/shutils_stdio_request_policy.h and trunk/user/shared/src/tests/shutils_stdio_request_policy.c. Shared-stdio workflow compiles with GNU89, -Wall -Wextra -Werror and ASan/UBSan; XY-C1 filter watches the product header. Check exact head's Actions before claiming L2/L3.
+- A checker-only regex correction was applied because the Python checker must match the C function declaration with actual regex word-boundary/whitespace operators.
+- First task: inspect exact-head shared-stdio run, verify the new policy test and source contract. Then verify XY-C1 Build, TRX and artifact on the exact product-source SHA. Physical router L4 NOT VERIFIED.
+
+
 ## Latest active slice — stdio request bounds
 
 - Product-source parent before this slice: `046764ce644d72e4fab7a6c5c11dd563c368bfb1`. This change hardens `safe_fread()` / `safe_fwrite()`, whose public return type is `int` while request dimensions are `size_t`; it preflights NULLs, zero-item requests, `INT_MAX` and total byte-size overflow before touching the stream.

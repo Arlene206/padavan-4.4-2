@@ -148,7 +148,7 @@ stdio_request_test = (ROOT / "trunk/user/shared/src/tests/shutils_stdio_request_
 assert '#include "shutils_stdio_request_policy.h"' in shutils
 
 def extract_int_function(source, name):
-    match = re.search(r"\\bint\\s+" + re.escape(name) + r"\\s*\\([^)]*\\)\\s*\\{", source)
+    match = re.search(r"\bint\s+" + re.escape(name) + r"\s*\([^)]*\)\s*\{", source)
     assert match, name
     opening = source.index("{", match.start())
     depth = 0
