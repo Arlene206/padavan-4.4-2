@@ -1,5 +1,12 @@
 # SESSION HANDOFF
 
+## Latest active slice — HTTPD workflow Samba close contract
+
+- Parent before this slice: `81166e721529bdf1ea547f999f2539aeb8675857`.
+- HTTPD run #47708769230 on `d53e45cc6fe421054667e8fa42165d47957a1e2a` failed only at the cross-cutting Samba writer source assertion: it still expected `if (fclose(fp) != 0)` although production had moved to `samba_config_file_close_segment(&fp)` after the stream-error preservation fix. Update the workflow to assert the new checked close before the duplicate-share scan and reject the obsolete branch.
+- The _eval source-checker whitespace correction is committed as `81166e721529bdf1ea547f999f2539aeb8675857`; exact-push validation is still required. Shared-stdio run #47708769195 on `d53e45cc6fe421054667e8fa42165d47957a1e2a` SUCCESS. Samba corrected test-literal commit `991878baf6be238079f75bcf660324dc93595933` has exact Samba run #47708830235 pending; XY-C1 #47708830246 pending.
+- Exact first action: inspect the exact-push _eval and HTTPD runs for this workflow update; fix the first causal failure. Then confirm the corrected Samba regression/source contract and XY-C1 Build, TRX verification and artifact upload. Physical router L4 NOT VERIFIED.
+
 ## Latest active slice — _eval close-range source-checker whitespace
 
 - Parent before this slice: `991878baf6be238079f75bcf660324dc93595933`.

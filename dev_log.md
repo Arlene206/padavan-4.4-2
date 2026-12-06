@@ -1,3 +1,11 @@
+## 2026-12-06 — Update HTTPD workflow's Samba stream-close contract
+
+- HTTPD run #47708769230 on `d53e45cc6fe421054667e8fa42165d47957a1e2a` passed all preceding HTTPD, NVRAM, wireless and storage checks, then failed the Samba writer source contract because it still required the old inline `fclose(fp)` branch.
+- The caller now uses `samba_config_file_close_segment(&fp)` to preserve earlier `ferror()` state before the staged file is scanned/reopened. Updated the cross-cutting HTTPD workflow contract to require that checked close at the correct boundary and reject the obsolete direct-close check; detailed helper behavior remains covered by the Samba workflow.
+- Workflow-only contract update; no product C source changed. Exact-head HTTPD and Samba workflows must pass; XY-C1 Build/TRX/artifact remains separately required. Physical router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Normalize whitespace in _eval close-range source contract
 
 - Exact _eval run #47708769331 passed its GNU89 ASan/UBSan policy executable, then failed the Python source checker. The production call intentionally wrapped its argument list onto a second line, but the checker collapsed whitespace to single spaces while expecting no space after the opening parenthesis.
