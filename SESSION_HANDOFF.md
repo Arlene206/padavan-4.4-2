@@ -1,42 +1,37 @@
 # SESSION HANDOFF
 
 # Cross-session execution mandate
-
-Recover once, then execute. One logical slice uses one atomic main commit: Git data APIs create all blobs, one tree and one commit; update main only with a non-forced expected-SHA compare-and-swap. Before context exhaustion, close the active safe slice and leave an accurate first action. Do not ask the user what to do next.
+Recover once, then execute. One logical slice uses one atomic main commit: create every changed blob, one full tree and one commit; update `main` only with `force:false` and `expected_sha` equal to the parent head. Never force-push. Before context exhaustion, close the active safe slice and leave an accurate first action. Do not ask the user what to do next.
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; all development remains on `main`.
-- Main at this checker-correction base: `adfbb1dbad8fe14d1c4b7d36f0d6dd5666e63bef`. Re-fetch live main before further writes.
-- Product source was changed in `adfbb1dbad8fe14d1c4b7d36f0d6dd5666e63bef`: XUPnPD staged-tree traversal retries `openat`, `fstatat`, `fstat` and `readdir` on bounded EINTR. This checker-correction commit changes no product source.
-- Frozen `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; preserved unchanged and read-only.
-- Root `dev_log.md` had 30 records; THIS COMMIT adds record 31, below the 120-record rotation threshold.
-- Startup protocol and initial branch/backup audit were restored once; do not repeat them.
+- Repository: `Arlene206/padavan-4.4-2`; development branch: `main`.
+- Main at this documentation checkpoint: `d27b977e0e94d42105139d67e2d759ddceb79445`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only and unchanged.
+- `dev_log.md` contained 31 records before this entry; now 32, below the 120-record rotation threshold.
+- Startup recovery / main-and-backup audit has already been completed in this conversation. Do not repeat the broad audit.
 
-## Active task
+## Latest implementation
 
-1. **P0 — Re-run XUPnPD host contract on the new exact SHA.** The product code in `adfbb1db` adds bounded wrappers and transient/persistent EINTR regressions. Static preflight found stale checker markers still expecting raw syscalls; THIS COMMIT aligns the source checker to actual wrapper call sites without changing source or tests. Confirm the new SHA's WAN route run compiles both XUPnPD C regressions and the Python source checker passes.
-2. **P0 — Verify firmware L3 on the product source.** Exact XY-C1 run #47699988342 was IN_PROGRESS on product SHA `adfbb1dbad8fe14d1c4b7d36f0d6dd5666e63bef`; check Build XY-C1, TRX verification and artifact upload. L3 closes only if all three succeed on this source commit. The checker-only descendant remains product-source equivalent but does not transfer Actions status.
-3. WAN route run #47699988319 was QUEUED on product SHA `adfbb1db` at the time of this checker correction. Inspect its eventual status and first failing step, if any. The new checker commit has a separate run that must pass.
-4. **P1 — Continue independent whole-repository stability tasks** while unrelated Actions are pending. Do not idle-poll.
-5. XY-C1 path coverage was corrected at `03e8f27fe1f9645ea40e49d5c2b1b1798ad08714`: its path allowlist includes `xupnpd_config_directory_copy_policy.h`, so header-only production changes trigger firmware validation.
+- IGMP proxy config publication: `651946446a6f8695ea0d9443c85ad1891bcf1327` changes `igmpproxy_config_publish()` to retry EINTR using the shared staged-unlink helper, retain and return the temp path plus a cleanup status on persistent cleanup failure, preserve the original publication errno and last-good config, and log the recovery path in the production startup caller. Regression tests inject transient EINTR and persistent EACCES.
+- Checker updates: `3c26e853625b6f2fca8a54c91823b978eb05dec9`, `86ea9bc22b7cef42211834814beb8c5234f2b26d`, `da64843ea2c921f61b3700863143a7cb11ff3d81`, and `d27b977e0e94d42105139d67e2d759ddceb79445`. The last commit fixes a stale Process Lifecycle checker that still expected the old two-argument IGMP publisher; it now checks the actual production API and recovery-path logging.
+- Earlier durable XUPnPD plugin/profile staging and recursive fsync work is complete in source; keep its regression coverage and do not reopen without new evidence. FTP final-ABSENT cleanup and system-time staged unlink checker work are also closed.
 
-## Verification boundary
+## Verification state
 
-- Product-source commit `adfbb1dbad8fe14d1c4b7d36f0d6dd5666e63bef` had exact-head WAN route #47699988319 QUEUED and XY-C1 #47699988342 IN_PROGRESS at the last observation; host and firmware results must be re-fetched.
-- The prior XY-C1 run #47698724376 only covers the older `ba62bf6` source and cannot validate the EINTR changes.
-- THIS COMMIT only changes `scripts/check_xupnpd_startup.py`, `dev_log.md` and this handoff. It changes no firmware source, host test code or retry implementation.
-- No local checkout is available; local compilation and checker execution were NOT RUN. Actual Actions logs are required.
-- Physical router/hardware validation remains **L4 NOT VERIFIED**.
+- Prior Process Lifecycle run #47701071700 on the pre-fix checker head failed because its source-contract assertion still expected `igmpproxy_config_publish(igmpproxy_conf, &config_values)`. This is a stale checker mismatch; the production caller has the retained path/cleanup status API. The checker correction is in commit `d27b977e0e94d42105139d67e2d759ddceb79445`.
+- Exact-head Process Lifecycle run #47701522270 was associated with the current checker-fix push; its latest status/conclusion must be fetched before reporting PASS. Do not infer success from the successful commit/ref update.
+- XY-C1 production firmware run #47700474971 targets production source SHA `651946446a6f8695ea0d9443c85ad1891bcf1327`. Its Build, TRX verification and artifact-upload states must each be checked on that exact source SHA. L3 is NOT VERIFIED until all three pass.
+- Do not conflate test/checker-only main commits with production firmware input changes. Physical-router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch live `main`. Inspect the new SHA's WAN route run first; confirm transient retries recover for all four operations, persistent `fstatat` remains bounded/no-publish, and `check_xupnpd_startup.py` passes. Then inspect XY-C1 on product SHA `adfbb1db` and require Build, TRX and artifact success. If any step fails, inspect its first causal log and repair it; do not transfer results between SHAs.
+Fetch live `main` and inspect all push Actions whose `head_sha` exactly equals `d27b977e0e94d42105139d67e2d759ddceb79445`, especially Process Lifecycle run #47701522270. If it failed, inspect the first causal assertion and repair it; if pending, continue an independent task. Then inspect XY-C1 run #47700474971 on exact production source SHA `651946446a6f8695ea0d9443c85ad1891bcf1327` for Build + TRX + artifact completion. Only record L3 when all are green.
 
 ## Verification discipline
 
-Report only exact-SHA evidence. Host tests/Actions are L2; firmware Build/TRX/artifact on the exact production SHA is L3; physical router testing is L4. Keep these distinct and mark hardware L4 NOT VERIFIED unless actual router validation is recorded.
+Host tests and Actions are L2; firmware Build/TRX/artifact on the exact production SHA is L3; physical router validation is L4. Report exact SHAs and keep these levels distinct. Mark anything not backed by actual evidence NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 
-The checkpoint is mandatory; a document edit is conditional. Before ending, inspect live main, exact-SHA Actions, root log count, CI state and frozen-backup SHA. Update this handoff and `dev_log.md` only when a material fact or first action changes. If facts and first action remain accurate, leave the files untouched and do not create a no-op commit. Preserve truthful commit, test, firmware artifact and hardware boundaries across conversations.
+The checkpoint is mandatory; document edits are conditional. Before ending, inspect live main, exact-SHA Actions, dev-log count and frozen-backup SHA. Update `SESSION_HANDOFF.md` and `dev_log.md` only when a material fact or first action changes. Do not create no-op commits. Preserve truthful commit, test, firmware artifact and hardware boundaries across conversations.

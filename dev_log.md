@@ -1,3 +1,12 @@
+## 2026-12-06 — IGMP proxy config cleanup now exposes unreaped staging files
+
+- Updated `igmpproxy_config_publish()` to use the shared bounded EINTR-aware staged-file unlink helper. The publisher preserves its primary write/fsync/rename error and last-good live config; if cleanup still fails it returns the allocated recovery path and a separate cleanup status instead of silently discarding the filename.
+- Updated the production IGMP proxy startup caller to log the retained temporary path/status and release the returned allocation. Regression coverage injects transient unlink EINTR and persistent EACCES; it checks bounded retry, original errno, retained-file existence, and unchanged last-good config. Source commit: `651946446a6f8695ea0d9443c85ad1891bcf1327`.
+- Follow-up checker fixes: `3c26e853625b6f2fca8a54c91823b978eb05dec9` and `86ea9bc22b7cef42211834814beb8c5234f2b26d` updated the IPTV/UDPXY source contracts; `da64843ea2c921f61b3700863143a7cb11ff3d81` aligned their whitespace normalization; `d27b977e0e94d42105139d67e2d759ddceb79445` corrected the Process Lifecycle integration checker to assert the new four-argument API and retained-path recovery logging. The prior Process Lifecycle run #47701071700 failed on the obsolete two-argument source assertion, not on a C test/build failure.
+- Exact-head Actions for the latest main commit `d27b977e0e94d42105139d67e2d759ddceb79445` must be rechecked before claiming the checker fix passes (latest associated run observed: #47701522270). XY-C1 production build evidence for source SHA `651946446a6f8695ea0d9443c85ad1891bcf1327` / run #47700474971 was not confirmed as fully passing Build + TRX + artifact in this checkpoint; L3 remains NOT VERIFIED pending exact-run evidence. Physical router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Align XUPnPD source markers with bounded syscall wrappers
 
 - Static preflight found that the EINTR hardening changed the policy call sites to `xupnpd_config_directory_*_with_retry()`, while the checker still expected the old raw `fstatat()` call and macro invocations with caller-local names. Replaced those stale markers with the actual compact source expressions and all wrapped call sites; the production header and C regression are unchanged.
