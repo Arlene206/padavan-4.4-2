@@ -1,3 +1,9 @@
+## 2026-12-06 — Correct storage stop contract checker indentation
+
+- The first exact-head storage hotplug run exposed one over-indented Python print after the new stop-lock assertions. Corrected the source-contract block before accepting its result; production behavior unchanged.
+
+---
+
 ## 2026-12-06 — Bind storage stop status to the locked transition
 
 - The standalone MiniDLNA, Firefly, Transmission and Aria stop wrappers released the shared storage operation lock and then repeated process discovery. A concurrent restart could acquire the lock between release and the second scan, causing the earlier successful stop to return failure because a new start was observed. The locked helpers already reject UNKNOWN and verify final ABSENT before returning.

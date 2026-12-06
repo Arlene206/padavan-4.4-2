@@ -3345,7 +3345,7 @@ jobs:
               assert compact_locked.index("command_status=kill_services(") < compact_locked.index(final_check) < compact_locked.rindex("return 0;")
 
           print("USB storage stop lock-boundary regression: PASS")
-                    print("USB storage hotplug full caller graph, lock ordering and teardown contracts: PASS")
+          print("USB storage hotplug full caller graph, lock ordering and teardown contracts: PASS")
           PY
 
       - name: Verify checked storage eject and firmware persistence gates
