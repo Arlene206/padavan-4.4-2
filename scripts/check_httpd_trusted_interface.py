@@ -1,7 +1,20 @@
 #!/usr/bin/env python3
 """Check HTTPD's trusted-interface policy is strict and netmask-safe."""
 
+from fnmatch import fnmatchcase
 from pathlib import Path
+
+
+def workflow_path_covers(filters: str, path: str) -> bool:
+    """Accept exact and glob workflow path entries."""
+    for line in filters.splitlines():
+        entry = line.strip()
+        if not entry.startswith("- "):
+            continue
+        pattern = entry[2:].strip().strip('"').strip("'")
+        if fnmatchcase(path, pattern):
+            return True
+    return False
 
 
 def function_body(source: str, signature: str) -> str:
@@ -55,7 +68,14 @@ for path in (
     "trunk/user/httpd/src/tests/httpd_interface_trust_policy.c",
     "scripts/check_httpd_trusted_interface.py",
 ):
-    assert path in push, f"missing push filter: {path}"
-    assert path in pull.split("  workflow_dispatch:", 1)[0], f"missing PR filter: {path}"
+    assert workflow_path_covers(push, path), f"missing push filter: {path}"
+    assert workflow_path_covers(
+        pull.split("  workflow_dispatch:", 1)[0], path
+    ), f"missing PR filter: {path}"
+
+assert workflow_path_covers('      - "trunk/user/httpd/src/**"',
+                            "trunk/user/httpd/src/httpd.c")
+assert not workflow_path_covers('      - "trunk/user/rc/src/**"',
+                                "trunk/user/httpd/src/httpd.c")
 
 print("HTTPD strict trusted-interface and null-netmask source contract: PASS")
