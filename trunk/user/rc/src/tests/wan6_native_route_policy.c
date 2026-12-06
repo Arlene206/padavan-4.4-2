@@ -3,7 +3,6 @@
 #include <string.h>
 
 #include "wan6_native_route_policy.h"
-#include "route_status_policy.h"
 
 struct fake_route_backend {
 	int status[WAN6_NATIVE_ROUTE_COUNT];
@@ -132,17 +131,6 @@ test_invalid_arguments_fail_closed(void)
 		&state, NULL, NULL, NULL) == EINVAL);
 }
 
-static void
-test_dhcp6_stop_failure_is_preserved_across_later_cleanup_errors(void)
-{
-	int rollback_status = 0;
-
-	rollback_status = route_status_accumulate(rollback_status, EBUSY);
-	rollback_status = route_status_accumulate(rollback_status, EIO);
-	rollback_status = route_status_accumulate(rollback_status, EACCES);
-	assert(rollback_status == EBUSY);
-	assert(route_status_accumulate(0, 0) == 0);
-}
 int
 main(void)
 {
@@ -150,6 +138,5 @@ main(void)
 	test_rollback_deletes_only_successfully_added_routes_in_reverse_order();
 	test_rollback_attempts_all_routes_and_keeps_failed_deletes_retryable();
 	test_invalid_arguments_fail_closed();
-	test_dhcp6_stop_failure_is_preserved_across_later_cleanup_errors();
 	return 0;
 }
