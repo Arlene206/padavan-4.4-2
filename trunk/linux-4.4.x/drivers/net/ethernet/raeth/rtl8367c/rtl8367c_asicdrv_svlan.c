@@ -663,8 +663,6 @@ ret_t rtl8367c_getAsicSvlanC2SConf(rtk_uint32 index, rtk_uint32* pEvid, rtk_uint
 ret_t rtl8367c_setAsicSvlanMC2SConf(rtk_uint32 index,rtl8367c_svlan_mc2s_t* pSvlanMc2sCfg)
 {
     ret_t retVal;
-    rtk_uint32 regData;
-    rtk_uint16 *accessPtr;
     rtk_uint32 i;
     rtk_uint16 smiSvlanMC2S[RTL8367C_SVLAN_MC2S_LEN];
 
@@ -674,20 +672,14 @@ ret_t rtl8367c_setAsicSvlanMC2SConf(rtk_uint32 index,rtl8367c_svlan_mc2s_t* pSvl
     memset(smiSvlanMC2S, 0x00, sizeof(rtk_uint16) * RTL8367C_SVLAN_MC2S_LEN);
     _rtl8367c_svlanMc2sStUser2Smi(pSvlanMc2sCfg, smiSvlanMC2S);
 
-    accessPtr = smiSvlanMC2S;
-
-    regData = *accessPtr;
-    for(i = 0; i < 5; i++)
+    for(i = 0; i < RTL8367C_SVLAN_MC2S_LEN; i++)
     {
-        retVal = rtl8367c_setAsicReg(RTL8367C_SVLAN_MCAST2S_ENTRY_BASE_REG(index) + i, regData);
+        retVal = rtl8367c_setAsicReg(RTL8367C_SVLAN_MCAST2S_ENTRY_BASE_REG(index) + i, smiSvlanMC2S[i]);
         if(retVal != RT_ERR_OK)
             return retVal;
-
-        accessPtr ++;
-        regData = *accessPtr;
     }
 
-    return retVal;
+    return RT_ERR_OK;
 }
 /* Function Name:
  *      rtl8367c_getAsicSvlanMC2SConf
@@ -755,8 +747,6 @@ ret_t rtl8367c_getAsicSvlanMC2SConf(rtk_uint32 index, rtl8367c_svlan_mc2s_t* pSv
 ret_t rtl8367c_setAsicSvlanSP2CConf(rtk_uint32 index, rtl8367c_svlan_s2c_t* pSvlanSp2cCfg)
 {
     ret_t retVal;
-    rtk_uint32 regData;
-    rtk_uint16 *accessPtr;
     rtk_uint32 i;
     rtk_uint16 smiSvlanSP2C[RTL8367C_SVLAN_SP2C_LEN];
 
@@ -764,22 +754,16 @@ ret_t rtl8367c_setAsicSvlanSP2CConf(rtk_uint32 index, rtl8367c_svlan_s2c_t* pSvl
         return RT_ERR_ENTRY_INDEX;
 
     memset(smiSvlanSP2C, 0x00, sizeof(rtk_uint16) * RTL8367C_SVLAN_SP2C_LEN);
-    _rtl8367c_svlanSp2cStUser2Smi(pSvlanSp2cCfg,smiSvlanSP2C);
+    _rtl8367c_svlanSp2cStUser2Smi(pSvlanSp2cCfg, smiSvlanSP2C);
 
-    accessPtr = smiSvlanSP2C;
-
-    regData = *accessPtr;
-    for(i = 0; i < 2; i++)
+    for(i = 0; i < RTL8367C_SVLAN_SP2C_LEN; i++)
     {
-        retVal = rtl8367c_setAsicReg(RTL8367C_SVLAN_S2C_ENTRY_BASE_REG(index) + i, regData);
+        retVal = rtl8367c_setAsicReg(RTL8367C_SVLAN_S2C_ENTRY_BASE_REG(index) + i, smiSvlanSP2C[i]);
         if(retVal != RT_ERR_OK)
             return retVal;
-
-        accessPtr ++;
-        regData = *accessPtr;
     }
 
-    return retVal;
+    return RT_ERR_OK;
 }
 /* Function Name:
  *      rtl8367c_getAsicSvlanSP2CConf

@@ -1,3 +1,10 @@
+## 2026-12-06 UTC — Remove one-past-end reads from RTL8367C SVLAN setters
+
+- The MIPS build log reported an array-bounds warning at `rtl8367c_asicdrv_svlan.c:779`: `rtl8367c_setAsicSvlanSP2CConf()` wrote its second 16-bit register word, incremented the pointer, then dereferenced element 2 of a 2-word array. Source inspection found the same latent one-past-end dereference in `rtl8367c_setAsicSvlanMC2SConf()` (5-word array / 5 iterations).
+- Replace both pointer-walk loops with direct `array[i]` writes bounded by the matching `RTL8367C_SVLAN_*_LEN` macro. Preserve register order and propagate the first ASIC write error. The separate member-configuration setter is not changed because its fourth word is intentionally used by a trailing register write.
+- Add a source-contract regression and dedicated workflow; extend XY-C1 path filters to cover the driver and header, ensuring the kernel change triggers firmware-build validation.
+
+---
 ## 2026-12-06 UTC — Restore canonical handoff heading and checkpoint phrase
 
 - AI handoff docs #47593785036 on `7ef02a708aa0485d66a4e55754c32c05bd02f123` failed because the handoff used `## Active production task` instead of the exact `## Active task` heading and omitted the required literal `Before context exhaustion`. Restore both contract elements.

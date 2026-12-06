@@ -2,13 +2,16 @@
 
 ## Current repository state
 
-- Parent `main` for this checkpoint: `3c135c0ec10003e19d259e31512a355710ee405d`; this atomic commit adds the POSIX declaration for WSDD2 basename usage and its regression contract. Fetch live `main` before any subsequent write.
+- Parent `main` for this checkpoint: `46c5e836139cf80f6c03567a273f39501484cbcb`; this atomic commit removes two one-past-end reads from RTL8367C SVLAN setters and adds source regression + firmware-build path coverage. Fetch live `main` before any subsequent write.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; untouched.
 - Development remains main-only. No local checkout or target firmware toolchain was available; build claims below come from exact GitHub Actions logs.
 
 ## Active task
 
-Guest AP isolation fail-closed rollback.
+RTL8367C SVLAN setter array-bounds repair.
+
+- Build output for production SHA `54f4d9bfbb03b482f71bb96356b402d51ba07ace` reported an array-bounds warning in `rtl8367c_setAsicSvlanSP2CConf()`: after writing the final element of its 2-word `smiSvlanSP2C` array, the setter incremented `accessPtr` and dereferenced element 2. The same one-past-end read existed in `rtl8367c_setAsicSvlanMC2SConf()` (5-word array, 5 writes). Both setters now index the arrays inside loops bounded by their `*_LEN` macros and return `RT_ERR_OK` after success. The member-configuration setter is intentionally unchanged: its array has four words, the loop writes three, and the final in-bounds word is written to a separate register.
+- A standalone source-contract regression and workflow are added, and XY-C1 path filters now explicitly include the SVLAN driver and its header so production changes receive firmware-build coverage.
 
 - Production commits `78ed13fdb7fdaad35122102f6c20f9556b64d49a`, `946b363a4a35f7e2b951d37f942706eaccac2fc5`, and `1d4dff58b41ecebde6f2b2e97f62b4fd22bc1667` add guest-AP rollback for UNKNOWN link probes, guest-isolation reapply failures, and bridge-startup isolation failure.
 - Production commit `54f4d9bfbb03b482f71bb96356b402d51ba07ace` handles one-band wireless restart isolation rebuild failures by rolling back all available guest AP bands. The pure policy `wireless_guest_restart_isolation_rollback_mask()` and its 2.4/5 GHz availability tests cover the rollback mask and successful-isolation non-rollback.
@@ -22,18 +25,19 @@ Guest AP isolation fail-closed rollback.
 
 ## Verification boundary
 
-- Exact source SHA `7ef02a708aa0485d66a4e55754c32c05bd02f123`: WSDD2 netlink truncation #47593785118 PASS; WSDD2 async signal #47593785102 PASS; WSDD2 signal wakeup #47593785039 PASS; WSDD2 hostname #47593785051 PASS; Process lifecycle #47593785176 PASS; HTTPD #47593785010 PASS; MiniUPnP NFQUEUE #47593785119 PASS; MiniUPnP UDP #47593785047 PASS; 802.1x #47593785037 PASS; MiniUPnP select #47593785125 PASS. AI docs #47593785036 FAILED because this handoff omitted required phrase `Before context exhaustion`; the phrase and required `## Active task` heading are corrected in this checkpoint. NVRAM audit #47593785117 and XY-C1 #47593785026 remain IN_PROGRESS at last poll. The WSDD2 fd-set regression workflow was not present in the exact-head run list and needs trigger confirmation.
+- Exact SHA `7ef02a708aa0485d66a4e55754c32c05bd02f123`: WSDD2 fd-set #47593785040 PASS; WSDD2 netlink truncation #47593785118 PASS; WSDD2 async signal #47593785102 PASS; WSDD2 signal wakeup #47593785039 PASS; WSDD2 hostname #47593785051 PASS; Process lifecycle #47593785176 PASS; HTTPD #47593785010 PASS; MiniUPnP NFQUEUE #47593785119 PASS; MiniUPnP UDP #47593785047 PASS; 802.1x #47593785037 PASS; MiniUPnP select #47593785125 PASS; NVRAM audit #47593785117 PASS. XY-C1 #47593785026 remains IN_PROGRESS at last poll. Its retrieved log contained no `basename()` warning, but Build XY-C1 had not completed, so TRX/artifact and L3 are still unverified.
 
 - Exact SHA `1a460db2836782cfbf9c689ec2a9c8092f4cf313`: Wireless #47592484264 PASS; Process umbrella #47592484248 PASS; HTTPD #47592484292 PASS; 802.1x #47592484245 PASS; AI docs #47592484291 PASS; MiniUPnP select #47592484219 PASS; UDP #47592484270 PASS; NFQUEUE #47592484295 PASS.
 - Exact SHA `8ed2fa4b60570ea0e26a61bc0f15b42992443daa`: Wireless #47592886474 PASS; HTTPD #47592886435 PASS; 802.1x #47592886613 PASS; MiniUPnP select #47592886448 PASS; UDP #47592886495 PASS; NFQUEUE #47592886418 PASS; Process umbrella #47592886564 PASS.
 - Exact SHA `3c135c0ec10003e19d259e31512a355710ee405d`: AI docs #47593006689 PASS; MiniUPnP UDP #47593006679 PASS; MiniUPnP NFQUEUE #47593006628 PASS; 802.1x #47593006600 PASS; MiniUPnP select #47593006745 PASS.
+- Exact SHA `46c5e836139cf80f6c03567a273f39501484cbcb`: AI handoff docs #47594015654 PASS; MiniUPnP NFQUEUE #47594015601 PASS; MiniUPnP UDP #47594015648 PASS; MiniUPnP select #47594015721 PASS; 802.1x #47594015622 PASS.
 - Production SHA `54f4d9bfbb03b482f71bb96356b402d51ba07ace`: XY-C1 #47592744220 COMPLETE SUCCESS. Job #145902635178 passed production-input detection, Build XY-C1, TRX output verification, and artifact upload. L3 firmware-build evidence applies to this production snapshot.
 - Earlier production SHA `946b363a4a35f7e2b951d37f942706eaccac2fc5`: XY-C1 #47591497237 COMPLETE SUCCESS through production-input detection, firmware Build, TRX verification and artifact upload. This L3 evidence applies only to that snapshot.
 - No physical router validation was performed. Hardware L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch live `main`, poll XY-C1 #47593785026 on exact source `7ef02a...` for Build/TRX/artifact and NVRAM audit #47593785117. Confirm why the WSDD2 fd-set regression workflow did not appear in the exact-head run list despite the source/checker path change. Inspect AI docs #47593785036 after this heading/phrase repair. Keep all CI evidence scoped to its exact `head_sha`; do not claim L3 for `7ef02a...` until its own Build + TRX + artifact succeeds.
+Fetch live `main`, verify RTL8367C SVLAN write-bounds regression and exact-head XY-C1 firmware run triggered by this source change. Confirm the new XY-C1 run reaches the RTL8367C driver and no array-bounds diagnostics remain; poll prior WSDD2 build #47593785026 for completion separately. Keep all CI evidence scoped to its exact `head_sha`; do not claim L3 for this latest driver snapshot until its own Build + TRX + artifact succeeds.
 
 # Cross-session execution mandate
 

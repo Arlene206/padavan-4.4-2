@@ -538,6 +538,8 @@ on:
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/mii_mgr_phy_address_policy.h"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/raeth_mdio_cl45_address_policy.h"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/mtk_esw/ioctl_mt762x.h"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/rtl8367c/rtl8367c_asicdrv_svlan.c"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/rtl8367c/include/rtl8367c_asicdrv_svlan.h"
       - "trunk/linux-4.4.x/drivers/net/wireless/mediatek/mt76x2/ap/ap_cfg.c"
       - "trunk/linux-4.4.x/drivers/net/wireless/mediatek/mtk_ft_r0khid_policy.h"
       - "trunk/linux-4.4.x/drivers/net/wireless/mediatek/mtk_wpa_psk_policy.h"
