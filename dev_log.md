@@ -1,3 +1,12 @@
+## 2026-12-06 — Remove all source whitespace before checking NDIS probe calls
+
+- Exact parent `020a0feeeb8d095000d904b40b02cb6513f9cbd0` exposed a second checker-implementation mistake: the attempted raw regex used doubled backslashes inside a Python raw string, so it matched literal `\\s` text instead of whitespace. The earlier exact-fc failures remain attributable to this shared checker and are not product regressions.
+- Replaced regex matching with a simpler deterministic contract: remove all whitespace from each raw NDIS launch/stop function body and check the exact helper call, argument order, ENODEV sentinel and output pointer. The source call is now insensitive to line breaks, indentation and tabs without escape-sequence ambiguity.
+- Exact 020a Actions at last observation: firewall startup #47673090024 IN_PROGRESS; process lifecycle #47673089850, AI handoff #47673089985, XY-C1 #47673089879 and USB modem identity #47673089958 QUEUED. No result is claimed. Exact b91 WAN interface teardown #47672562242 remains PASS; exact fc AI handoff #47672790953 PASS.
+- The checker-only correction does not change firmware inputs. Refresh exact-head regression runs; an XY-C1 target build can only be claimed when its Build/TRX/artifact steps actually execute and pass.
+
+---
+
 ## 2026-12-06 — Make NDIS interface-probe source contract whitespace tolerant
 
 - Exact parent `fc38032d41e59a608c95ef5a34ff8beb4f48be9f` still failed USB identity #47672791106 because the first correction removed all spaces from the expected call while `compact()` actually collapses whitespace to single spaces. The source contract therefore remained mismatched; firewall #47672791037 and process lifecycle #47672790944 also failed when they invoked the same checker.

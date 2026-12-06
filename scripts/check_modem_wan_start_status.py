@@ -239,19 +239,17 @@ ndis_source = body(USB_SOURCE, "launch_wan_usbnet(int unit)")
 ndis_stop_source = body(USB_SOURCE, "stop_wan_usbnet(void)")
 ndis = compact(ndis_source)
 ndis_stop = compact(ndis_stop_source)
-probe_contract = re.compile(
-    r"usb_modem_wan_interface_presence_status\\s*\\(\\s*"
-    r"interface_flags\\s*,\\s*interface_probe_errno\\s*,\\s*ENODEV\\s*,\\s*"
-    r"&interface_present\\s*\\)"
-)
+probe_contract = "usb_modem_wan_interface_presence_status(interface_flags,interface_probe_errno,ENODEV,&interface_present)"
+ndis_without_whitespace = "".join(ndis_source.split())
+ndis_stop_without_whitespace = "".join(ndis_stop_source.split())
 assert "usb_modem_wan_interface_presence_status" in USB_MODEM_WAN_POLICY_SOURCE
-assert probe_contract.search(ndis_source)
+assert probe_contract in ndis_without_whitespace
 assert "get_interface_flags(ndis_ifname)" in ndis
 assert "if (interface_probe_status != 0)" in ndis
 assert "cannot determine NDIS interface state" in ndis
 assert ndis.index("if (interface_probe_status != 0)") < ndis.index("get_modem_mtu_status(&ndis_mtu)")
 assert "is_interface_exist(ndis_ifname)" not in ndis
-assert probe_contract.search(ndis_stop_source)
+assert probe_contract in ndis_stop_without_whitespace
 assert "get_interface_flags(ndis_ifname)" in ndis_stop
 assert "if (interface_probe_status != 0)" in ndis_stop
 assert "return interface_probe_status;" in ndis_stop
