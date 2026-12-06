@@ -1,3 +1,9 @@
+## 2026-12-06 UTC — Preserve UNKNOWN in FRP client/server status
+
+- Both `frpc_status_hook()` and `frps_status_hook()` used legacy Boolean `pids()` results, while `Advanced_frp.asp` displayed unrecognized values with a green status label.
+- Both hooks now map `pids_presence()` through the shared RUNNING/ABSENT/UNKNOWN adapter. Their two page renderers now reserve green for confirmed RUNNING, warning for confirmed ABSENT and neutral styling for UNKNOWN.
+- HTTPD Security checks both hooks, both renderers and path-filter coverage. Exact-head Actions pending.
+
 ## 2026-12-06 UTC — Preserve UNKNOWN in DDNSTO WebUI status
 
 - `ddnsto_status_hook()` used legacy `pids()`, mapping process-inventory failure to a positive status. `Advanced_ddnsto.asp` consequently colored Unknown green.

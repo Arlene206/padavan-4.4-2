@@ -55,19 +55,27 @@ function textarea_scripts_enabled(v){
 
 function fill_status(status_code){
 	var stext = "Unknown";
-	if (status_code == 0)
+	var label_class = "default";
+	if (status_code === 0) {
 		stext = "<#Stopped#>";
-	else if (status_code == 1)
+		label_class = "warning";
+	} else if (status_code === 1) {
 		stext = "<#Running#>";
-	$("frpc_status").innerHTML = '<span class="label label-' + (status_code != 0 ? 'success' : 'warning') + '">' + stext + '</span>';
+		label_class = "success";
+	}
+	$("frpc_status").innerHTML = '<span class="label label-' + label_class + '">' + stext + '</span>';
 }
 function fill_status2(status_code){
 	var stext = "Unknown";
-	if (status_code == 0)
+	var label_class = "default";
+	if (status_code === 0) {
 		stext = "<#Stopped#>";
-	else if (status_code == 1)
+		label_class = "warning";
+	} else if (status_code === 1) {
 		stext = "<#Running#>";
-	$("frps_status").innerHTML = '<span class="label label-' + (status_code != 0 ? 'success' : 'warning') + '">' + stext + '</span>';
+		label_class = "success";
+	}
+	$("frps_status").innerHTML = '<span class="label label-' + label_class + '">' + stext + '</span>';
 }
 
 function applyRule(){

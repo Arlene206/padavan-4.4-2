@@ -220,6 +220,7 @@ jobs:
           adbyby = Path("trunk/user/www/n56u_ribbon_fixed/Advanced_adbyby.asp").read_text()
           zerotier = Path("trunk/user/www/n56u_ribbon_fixed/Advanced_zerotier.asp").read_text()
           ddnsto = Path("trunk/user/www/n56u_ribbon_fixed/Advanced_ddnsto.asp").read_text()
+          frp = Path("trunk/user/www/n56u_ribbon_fixed/Advanced_frp.asp").read_text()
           workflow = Path(".github/workflows/httpd-security.yml").read_text()
 
           def body(text, signature):
@@ -306,6 +307,23 @@ jobs:
           assert "status_code === 1" in ddnsto_renderer and 'label_class = "success";' in ddnsto_renderer
           assert "label-' + label_class" in ddnsto_renderer and "ddnsto_status" in ddnsto_renderer
 
+          for signature, process in (
+              ("static int frpc_status_hook(", "frpc"),
+              ("static int frps_status_hook(", "frps"),
+          ):
+              hook = body(source, signature)
+              assert "httpd_process_status_code(pids_presence(" in hook
+              assert process in hook and "pids(" not in hook
+          for signature, status_id in (
+              ("function fill_status(status_code)", "frpc_status"),
+              ("function fill_status2(status_code)", "frps_status"),
+          ):
+              renderer = body(frp, signature)
+              assert 'var label_class = "default";' in renderer
+              assert "status_code === 0" in renderer and 'label_class = "warning";' in renderer
+              assert "status_code === 1" in renderer and 'label_class = "success";' in renderer
+              assert "label-' + label_class" in renderer and status_id in renderer
+
           for page, status_id in ((scut, "scutclient_status"), (mento, "mentohust_status")):
               renderer = body(page, "function fill_status(status_code)")
               assert 'var label_class = "default";' in renderer
@@ -326,6 +344,7 @@ jobs:
               "trunk/user/www/n56u_ribbon_fixed/Advanced_adbyby.asp",
               "trunk/user/www/n56u_ribbon_fixed/Advanced_zerotier.asp",
               "trunk/user/www/n56u_ribbon_fixed/Advanced_ddnsto.asp",
+              "trunk/user/www/n56u_ribbon_fixed/Advanced_frp.asp",
           )
           for path in required:
               for filters in (push, pull):
@@ -333,7 +352,7 @@ jobs:
                               for line in filters.splitlines()
                               if line.strip().startswith("- ")]
                   assert any(fnmatchcase(path, pattern) for pattern in patterns), path
-          print("HTTPD SCUT/MentoHUST/Shadowsocks/SmartDNS/Adbyby/ZeroTier/DDNSTO UNKNOWN UI integration: PASS")
+          print("HTTPD SCUT/MentoHUST/Shadowsocks/SmartDNS/Adbyby/ZeroTier/DDNSTO/FRP UNKNOWN UI integration: PASS")
           PY
 
       - name: Verify NVRAM profile I/O fails closed before mutation

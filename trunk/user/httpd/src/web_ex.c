@@ -3120,13 +3120,13 @@ static int smartdns_status_hook(int eid, webs_t wp, int argc, char **argv)
 #if defined (APP_FRP)
 static int frpc_status_hook(int eid, webs_t wp, int argc, char **argv)
 {
-	int frpc_status_code = pids("frpc");
+	int frpc_status_code = httpd_process_status_code(pids_presence("frpc"));
 	websWrite(wp, "function frpc_status() { return %d;}\n", frpc_status_code);
 	return 0;
 }
 static int frps_status_hook(int eid, webs_t wp, int argc, char **argv)
 {
-	int frps_status_code = pids("frps");
+	int frps_status_code = httpd_process_status_code(pids_presence("frps"));
 	websWrite(wp, "function frps_status() { return %d;}\n", frps_status_code);
 	return 0;
 }
