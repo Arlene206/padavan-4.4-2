@@ -1044,6 +1044,7 @@ make_ta_tc2() {
   #
   # $2 --> server tc2 key name
   #
+  local ta_created=0 tc2_created=0
 
   func_validate_write_target "$1" || return $?
   func_validate_write_target "$2" || return $?
@@ -1070,12 +1071,15 @@ make_ta_tc2() {
       echo "Error: TLS Auth key generator produced no key" >&2
       return 1
     fi
+    ta_created=1
   fi
   if chmod 600 "$1"; then
     :
   else
     key_status=$?
-    rm -f "$1"
+    if [ "$ta_created" -eq 1 ]; then
+      rm -f "$1"
+    fi
     echo "Error: cannot protect TLS Auth key (status=$key_status)" >&2
     return "$key_status"
   fi
@@ -1098,12 +1102,15 @@ make_ta_tc2() {
       echo "Error: TLS Crypt v2 server key generator produced no key" >&2
       return 1
     fi
+    tc2_created=1
   fi
   if chmod 600 "$2"; then
     :
   else
     key_status=$?
-    rm -f "$2"
+    if [ "$tc2_created" -eq 1 ]; then
+      rm -f "$2"
+    fi
     echo "Error: cannot protect TLS Crypt v2 server key (status=$key_status)" >&2
     return "$key_status"
   fi

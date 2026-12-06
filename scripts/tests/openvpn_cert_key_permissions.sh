@@ -550,7 +550,35 @@ fi
 [ ! -e "$SERVER_DIR/server.key" ]
 [ ! -e "$SERVER_DIR/server.csr" ]
 
-# TLS key protection failures remove the exposed key and abort the action.
+# A failed permission repair must preserve a reused TLS Auth key.
+rm -rf "$SERVER_DIR"
+mkdir -p "$SERVER_DIR"
+printf 'reused-ta-key\n' > "$SERVER_DIR/ta.key"
+chmod 644 "$SERVER_DIR/ta.key"
+if MOCK_CHMOD_FAIL_FILE=ta.key run_server; then
+	echo "Expected reused TLS Auth key permission repair to fail" >&2
+	exit 1
+fi
+[ "$(cat "$SERVER_DIR/ta.key")" = "reused-ta-key" ]
+[ "$(stat -c %a "$SERVER_DIR/ta.key")" = "644" ]
+
+# The same preservation rule applies to an existing TLS Crypt v2 key.
+rm -rf "$SERVER_DIR"
+mkdir -p "$SERVER_DIR"
+printf 'reused-ta-key\n' > "$SERVER_DIR/ta.key"
+printf 'reused-tc2-key\n' > "$SERVER_DIR/stc2.key"
+chmod 600 "$SERVER_DIR/ta.key"
+chmod 644 "$SERVER_DIR/stc2.key"
+if MOCK_CHMOD_FAIL_FILE=stc2.key run_server; then
+	echo "Expected reused TLS Crypt v2 key permission repair to fail" >&2
+	exit 1
+fi
+[ "$(cat "$SERVER_DIR/ta.key")" = "reused-ta-key" ]
+[ "$(stat -c %a "$SERVER_DIR/ta.key")" = "600" ]
+[ "$(cat "$SERVER_DIR/stc2.key")" = "reused-tc2-key" ]
+[ "$(stat -c %a "$SERVER_DIR/stc2.key")" = "644" ]
+
+# TLS key protection failures remove newly generated exposed keys and abort.
 rm -rf "$SERVER_DIR"
 if OPENSSL_MODE_LOG="$TMP/modes.log" MOCK_CHMOD_FAIL_FILE=ta.key PATH="$TMP/bin:$PATH" bash "$TMP/openvpn-cert-test.sh" server >/dev/null 2>&1; then
 	echo "Expected TLS Auth key chmod failure to abort certificate generation" >&2
