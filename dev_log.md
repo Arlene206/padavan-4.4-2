@@ -1,3 +1,11 @@
+## 2026-12-06 UTC — Correct PID-scoped Optware checker expectations
+
+- Concurrent checker-only commit `2c81ef4766b32c7cc591bcd79444d672e1c30559` added coverage for the temporary home-link staging suffix but accidentally required the single-dollar literal `.optware-restore.$`. Production and regression fixture both correctly contain `.optware-restore.$$`, so Process run `#47603135619` would fail the source-contract check.
+- Correct both Python expected strings to require the exact two-dollar shell PID expansion. No production or test behavior changes; this is a static-contract correction.
+- Re-run Process lifecycle and storage workflow checks on the resulting SHA; keep previous canceled/in-progress run statuses attached to their exact heads.
+
+---
+
 ## 2026-12-06 UTC — Match Optware generated-file validation to variable arguments
 
 - Exact Storage workflow run `#47603019439` passed the first 54 checks and then passed the post-unmount restore-helper contract; the next source-graph assertion failed at Python line 1310. It expected calls such as `optware_lifecycle_validate_opt_path /opt "iptables_script" file`, but production correctly passes the generated path variable as `"$iptables_script"` (likewise `$system_init_d`, `$wps_script`, and `$lph_script`).
