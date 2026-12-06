@@ -921,15 +921,31 @@ require("printf '%s\\0'" in fingerprint and "md5sum" in fingerprint,
 require("B_restart=$(aliddns_config_fingerprint /etc/storage/ddns_script.sh) || return 1" in status_body and
         'echo -n "$B_restart" | md5sum' not in status_body,
         "restart state must use one unambiguous fingerprint and fail closed on hash errors")
-require("aliddns_get_status || return 1" in check_body,
-        "lifecycle check must not restart with an unknown configuration fingerprint")
+require("aliddns_get_status || return $?" in check_body,
+        "lifecycle check must preserve the exact configuration-read error")
 status_reader = function_body(source, "aliddns_get_status () {")
+fingerprint_persist = function_body(source, "aliddns_persist_config_fingerprint() {")
 require("aliddns_nvram_read_checked aliddns_status || return $?" in status_reader and
         "A_restart=$aliddns_nvram_value" in status_reader and
-        'if nvram set aliddns_status="$B_restart"; then' in status_reader and
-        'return "$aliddns_nvram_status"' in status_reader,
-        "fingerprint read/write errors must not publish an unknown restart decision")
+        "B_restart=$(aliddns_config_fingerprint /etc/storage/ddns_script.sh) || return 1" in status_reader and
+        "needed_restart=1" in status_reader and
+        "nvram set aliddns_status" not in status_reader and
+        "aliddns_nvram_write_checked" not in status_reader,
+        "fingerprint comparison must remain read-only until the old keeper is closed")
+require('[ "$needed_restart" = "1" ] || return 0' in fingerprint_persist and
+        'aliddns_nvram_write_checked aliddns_status "$B_restart" || return $?' in fingerprint_persist,
+        "fingerprint persistence must use the checked writer only when a reconfiguration is pending")
 restart_dispatch = function_body(source, "aliddns_check () {")
+disabled_restart = restart_dispatch.split('if [ "$aliddns_enable" != "1" ] && [ "$needed_restart" = "1" ] ; then', 1)[1].split("\\nfi", 1)[0]
+enabled_restart = restart_dispatch.split('if [ "$needed_restart" = "1" ] ; then', 1)[1].split('\\n\\telse\\n\\t\\taliddns_find_keeper_pids', 1)[0]
+require("aliddns_close || return $?" in disabled_restart and
+        "aliddns_persist_config_fingerprint || return $?" in disabled_restart and
+        disabled_restart.index("aliddns_close") < disabled_restart.index("aliddns_persist_config_fingerprint") and
+        "aliddns_close || return $?" in enabled_restart and
+        "aliddns_persist_config_fingerprint || return $?" in enabled_restart and
+        enabled_restart.index("aliddns_close") < enabled_restart.index("aliddns_persist_config_fingerprint") and
+        enabled_restart.index("aliddns_persist_config_fingerprint") < enabled_restart.index("aliddns_start_keeper"),
+        "both lifecycle branches must close before committing the fingerprint and starting the replacement")
 restart_keep = function_body(source, "aliddns_keep () {")
 require('aliddns_restart x' in restart_dispatch and
         not re.search(r"(?m)^\s*aliddns_restart\s*$", restart_dispatch) and

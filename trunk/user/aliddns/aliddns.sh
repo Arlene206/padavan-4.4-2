@@ -502,16 +502,20 @@ aliddns_nvram_read_checked aliddns_status || return $?
 A_restart=$aliddns_nvram_value
 B_restart=$(aliddns_config_fingerprint /etc/storage/ddns_script.sh) || return 1
 if [ "$A_restart" != "$B_restart" ] ; then
-	if nvram set aliddns_status="$B_restart"; then
-		needed_restart=1
-	else
-		aliddns_nvram_status=$?
-		logger -t "AliDDNS" "NVRAM fingerprint update failed (status=$aliddns_nvram_status)"
-		return "$aliddns_nvram_status"
-	fi
+	needed_restart=1
 else
 	needed_restart=0
 fi
+}
+
+# Commit the new configuration fingerprint only after the previous keeper was
+# closed successfully. A failed close must leave the old fingerprint so the
+# next lifecycle check retries the same reconfiguration.
+aliddns_persist_config_fingerprint() {
+	[ "$needed_restart" = "1" ] || return 0
+	[ -n "$B_restart" ] || return 1
+	aliddns_nvram_write_checked aliddns_status "$B_restart" || return $?
+	return 0
 }
 
 # Launch the keeper as a detached child and require its exact /proc argv
@@ -577,16 +581,18 @@ aliddns_start_keeper() {
 }
 aliddns_check () {
 
-  aliddns_get_status || return 1
+  aliddns_get_status || return $?
 if [ "$aliddns_enable" != "1" ] && [ "$needed_restart" = "1" ] ; then
-	aliddns_find_keeper_pids || return 1
+	aliddns_find_keeper_pids || return $?
 	[ -z "$ALIDDNS_KEEPER_PIDS" ] || logger -t "【aliddns动态域名】" "停止 aliddns"
 	aliddns_close || return $?
+	aliddns_persist_config_fingerprint || return $?
 	return 0
 fi
 if [ "$aliddns_enable" = "1" ] ; then
 	if [ "$needed_restart" = "1" ] ; then
 		aliddns_close || return $?
+		aliddns_persist_config_fingerprint || return $?
 		if aliddns_start_keeper; then
 			exit 0
 		else
@@ -594,7 +600,7 @@ if [ "$aliddns_enable" = "1" ] ; then
 			return "$aliddns_start_status"
 		fi
 	else
-		aliddns_find_keeper_pids || return 1
+		aliddns_find_keeper_pids || return $?
 		if [ -z "$ALIDDNS_KEEPER_PIDS" ] || [ ! -s "`which curl`" ]; then
 			aliddns_restart x
 		fi

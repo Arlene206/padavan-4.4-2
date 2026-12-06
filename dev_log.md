@@ -1,3 +1,14 @@
+## 2026-12-06 — Commit AliDDNS fingerprint only after keeper stop succeeds
+
+- Caller-backed defect: `aliddns_get_status()` persisted the new configuration fingerprint before `aliddns_check()` closed the previous keeper. A failed close therefore left the new fingerprint stored; later checks saw no config delta and stopped retrying the stale keeper. The caller also collapsed NVRAM read errors to status 1.
+- Separated fingerprint comparison from persistence. Both enabled and disabled reconfiguration paths now close the old keeper first, then use the checked NVRAM writer to commit the fingerprint, and only then start a replacement. Read, close, and write statuses propagate unchanged.
+- Added lifecycle regressions for read-error propagation, failed close leaving the fingerprint unchanged, failed NVRAM write blocking launch, and subsequent retry with close → write → start ordering. Updated the source checker and roadmap.
+- Parent `eede25a60aae20a18e6605ffe145a4ad7e2aa97f`: Wireless #47666770866, AI #47666770897, HTTPD #47666770882, 802.1x #47666770936, NFQUEUE #47666770922, UDP #47666770904, select #47666770923 and workflow-size #47666770944 PASS. XY-C1 #47666770941 host-only SUCCESS; Build/TRX/artifact SKIPPED. Exact-head AliDDNS/XY-C1 results for this source commit pending.
+- Firmware L3 remains verified only for prior exact SHA `d1d1abbdbcb2368921c83f97a8aae5dfd417c186`; physical-router L4 NOT VERIFIED.
+- PR #1 preservation review complete: CA/HMAC code is already present through ancestor `74b66ff960457379518d13c723c44a3515e6a228`; no missing code was ported.
+
+---
+
 ## 2026-12-06 — Correct GPIO radio contract for ambiguous NVRAM write errors
 
 - Exact-head Wireless #47666568064 on `3dca4ec7980b39cbd1351548733e58b484f184f1`: policy/runtime C checks and detailed guest AP checks passed; GPIO integration failed because its radio markers still required `return-saved_errno`. The production radio path instead performs checked readback after setter failure, gates runtime reconciliation on the persisted target, and preserves `write_failure_errno`.

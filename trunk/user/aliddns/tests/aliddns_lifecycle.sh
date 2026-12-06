@@ -40,6 +40,7 @@ extract_function "aliddns_restart_lock_read() {"
 extract_function "aliddns_restart_lock_remove() {"
 extract_function "aliddns_restart () {"
 extract_function "aliddns_get_status () {"
+extract_function "aliddns_persist_config_fingerprint() {"
 extract_function "aliddns_restart_cancel_requested() {"
 extract_function "aliddns_lifecycle_lock_path() {"
 extract_function "aliddns_lifecycle_lock_prepare() {"
@@ -139,7 +140,11 @@ nvram() {
 			;;
 		"set aliddns_status=fixture-fingerprint")
 			printf '%s\n' "$*" >> "$NVRAM_STATUS_WRITES"
-			return "$NVRAM_STATUS_SET_STATUS"
+			if [ -n "${CHECK_EVENT_LOG:-}" ]; then
+				printf 'nvram\n' >> "$CHECK_EVENT_LOG"
+			fi
+			[ "$NVRAM_STATUS_SET_STATUS" -eq 0 ] || return "$NVRAM_STATUS_SET_STATUS"
+			NVRAM_STATUS_VALUE=fixture-fingerprint
 			;;
 		"set aliddns_enable=0")
 			printf '%s\n' "$*" >> "$NVRAM_WRITES"
@@ -391,31 +396,98 @@ fi
 [ "$needed_restart" = "7" ] || { echo "fingerprint read error changed the restart decision" >&2; exit 1; }
 [ ! -s "$NVRAM_STATUS_WRITES" ] || { echo "fingerprint read error overwrote persisted state" >&2; exit 1; }
 
-# A failed fingerprint write must not publish a restart decision as persisted.
+# Fingerprint comparison is read-only. Persistence is separate so a failed
+# close cannot make an unapplied configuration look committed.
 NVRAM_READ_FAIL_KEY=
 NVRAM_STATUS_SET_STATUS=65
+NVRAM_STATUS_VALUE=stored-fingerprint
 needed_restart=7
-if aliddns_get_status; then
+aliddns_get_status || { echo "fingerprint comparison failed before persistence" >&2; exit 1; }
+[ "$needed_restart" = "1" ] || { echo "changed fingerprint was not reported" >&2; exit 1; }
+[ ! -s "$NVRAM_STATUS_WRITES" ] || { echo "fingerprint comparison wrote NVRAM before close" >&2; exit 1; }
+if aliddns_persist_config_fingerprint; then
 	echo "AliDDNS accepted a failed fingerprint NVRAM write" >&2
 	exit 1
 else
 	nvram_status=$?
 fi
-[ "$nvram_status" -eq 65 ] || { echo "fingerprint write error status changed to $nvram_status" >&2; exit 1; }
-[ "$needed_restart" = "7" ] || { echo "fingerprint write error changed the restart decision" >&2; exit 1; }
+[ "$nvram_status" -eq 65 ] || { echo "fingerprint persistence error changed to $nvram_status" >&2; exit 1; }
+[ "$needed_restart" = "1" ] || { echo "failed fingerprint persistence cleared the restart decision" >&2; exit 1; }
 [ "$(cat "$NVRAM_STATUS_WRITES")" = "set aliddns_status=fixture-fingerprint" ] || { echo "failed fingerprint write was not recorded exactly once" >&2; exit 1; }
 
-# Matching and successfully updated fingerprints keep the legacy decisions.
+# Matching fingerprints are a no-op; changed fingerprints are persisted only
+# by the explicit helper after the caller has passed its close gate.
 : > "$NVRAM_STATUS_WRITES"
 NVRAM_STATUS_SET_STATUS=0
 NVRAM_STATUS_VALUE=fixture-fingerprint
 aliddns_get_status || { echo "matching fingerprint read failed" >&2; exit 1; }
 [ "$needed_restart" = "0" ] || { echo "matching fingerprint requested a restart" >&2; exit 1; }
+aliddns_persist_config_fingerprint || { echo "matching fingerprint no-op persistence failed" >&2; exit 1; }
+[ ! -s "$NVRAM_STATUS_WRITES" ] || { echo "matching fingerprint performed an unnecessary NVRAM write" >&2; exit 1; }
 NVRAM_STATUS_VALUE=stored-fingerprint
 aliddns_get_status || { echo "changed fingerprint was not handled" >&2; exit 1; }
 [ "$needed_restart" = "1" ] || { echo "changed fingerprint did not request a restart" >&2; exit 1; }
-[ "$(cat "$NVRAM_STATUS_WRITES")" = "set aliddns_status=fixture-fingerprint" ] || { echo "fingerprint update was not persisted" >&2; exit 1; }
-echo "AliDDNS fingerprint NVRAM read/write failures preserve the last-known restart state: PASS"
+[ ! -s "$NVRAM_STATUS_WRITES" ] || { echo "changed fingerprint wrote NVRAM before close" >&2; exit 1; }
+aliddns_persist_config_fingerprint || { echo "successful fingerprint persistence failed" >&2; exit 1; }
+[ "$(cat "$NVRAM_STATUS_WRITES")" = "set aliddns_status=fixture-fingerprint" ] || { echo "fingerprint update was not persisted exactly once" >&2; exit 1; }
+[ "$NVRAM_STATUS_VALUE" = "fixture-fingerprint" ] || { echo "successful persistence did not update stored fixture" >&2; exit 1; }
+echo "AliDDNS fingerprint comparison and post-close persistence preserve last-known state: PASS"
+
+# Lifecycle must preserve read/close/write status, leave the old fingerprint
+# on failed close, and retry the same configuration on the next check.
+CHECK_EVENT_LOG="$TEST_DIR/fingerprint-check-events"
+: > "$CHECK_EVENT_LOG"
+: > "$NVRAM_STATUS_WRITES"
+NVRAM_STATUS_VALUE=stored-fingerprint
+NVRAM_STATUS_SET_STATUS=0
+NVRAM_READ_FAIL_KEY=aliddns_status
+CHECK_CLOSE_STATUS=0
+aliddns_enable=1
+aliddns_close() {
+	printf 'close\n' >> "$CHECK_EVENT_LOG"
+	return "$CHECK_CLOSE_STATUS"
+}
+aliddns_start_keeper() {
+	printf 'start\n' >> "$CHECK_EVENT_LOG"
+	return 74
+}
+aliddns_find_keeper_pids() { ALIDDNS_KEEPER_PIDS=; return 0; }
+aliddns_restart() { printf 'unexpected-restart\n' >> "$CHECK_EVENT_LOG"; return 75; }
+check_status=0
+aliddns_check || check_status=$?
+[ "$check_status" -eq 64 ] && [ ! -s "$CHECK_EVENT_LOG" ] || {
+	echo "lifecycle check masked fingerprint read failure or closed before reading" >&2; exit 1;
+}
+
+NVRAM_READ_FAIL_KEY=
+CHECK_CLOSE_STATUS=73
+check_status=0
+aliddns_check || check_status=$?
+[ "$check_status" -eq 73 ] || { echo "lifecycle check masked close failure: $check_status" >&2; exit 1; }
+[ ! -s "$NVRAM_STATUS_WRITES" ] || { echo "failed close advanced the stored fingerprint" >&2; exit 1; }
+[ "$(cat "$CHECK_EVENT_LOG")" = "close" ] || { echo "failed close dispatched another lifecycle action" >&2; exit 1; }
+
+: > "$CHECK_EVENT_LOG"
+CHECK_CLOSE_STATUS=0
+NVRAM_STATUS_SET_STATUS=65
+check_status=0
+aliddns_check || check_status=$?
+[ "$check_status" -eq 65 ] || { echo "lifecycle check masked fingerprint write failure: $check_status" >&2; exit 1; }
+[ "$(cat "$CHECK_EVENT_LOG")" = "$(printf 'close\nnvram')" ] || {
+	echo "fingerprint write did not follow close or start ran after failed persistence" >&2; exit 1;
+}
+[ "$NVRAM_STATUS_VALUE" = "stored-fingerprint" ] || { echo "failed write changed stored fingerprint fixture" >&2; exit 1; }
+
+: > "$CHECK_EVENT_LOG"
+NVRAM_STATUS_SET_STATUS=0
+check_status=0
+aliddns_check || check_status=$?
+[ "$check_status" -eq 74 ] || { echo "lifecycle check hid simulated start status: $check_status" >&2; exit 1; }
+[ "$(cat "$CHECK_EVENT_LOG")" = "$(printf 'close\nnvram\nstart')" ] || {
+	echo "retry did not preserve close -> fingerprint write -> start ordering" >&2; exit 1;
+}
+[ "$NVRAM_STATUS_VALUE" = "fixture-fingerprint" ] || { echo "retry did not commit the fingerprint" >&2; exit 1; }
+echo "AliDDNS failed close/write remains retryable and lifecycle order is close -> write -> start: PASS"
 
 # A failed retry-counter read is not interpreted as a request to cancel the cooldown.
 NVRAM_READ_FAIL_KEY=aliddns_renum

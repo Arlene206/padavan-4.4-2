@@ -1,41 +1,40 @@
 ## Current repository state
 
-- Current main parent before this checker fix: `3dca4ec7980b39cbd1351548733e58b484f184f1`; frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only.
-- Wireless production fix `d1d1abbdbcb2368921c83f97a8aae5dfd417c186` checks persisted radio/guest flags after ambiguous NVRAM setter failures and reconciles runtime only after checked target readback; original setter errno remains primary.
-- Wireless #47666568064 on `3dca4ec`: C policy/runtime checks and detailed manual guest checks PASS, GPIO step failed with the remaining stale marker `return-saved_errno;` in its radio marker list. Radio production also uses checked readback, `write_failure_errno`, explicit RT/ WL runtime results and preserves the write error. THIS COMMIT updates that GPIO radio contract to validate the actual readback/gate/runtime/error sequence.
-- AI handoff run #47666568204 PASS on `3dca4ec`; workflow-size #47666568043 PASS. XY-C1 #47666568051 was building on `3dca4ec` at last poll; TRX verification and artifact upload were pending. No L3 claim for this SHA until all 3 stages pass.
-- XY-C1 L3 is confirmed only on exact production SHA `d1d1abbdbcb2368921c83f97a8aae5dfd417c186`, run #47663976954: Build/TRX/artifact upload PASS; artifact 12,956,260 bytes, SHA256 `06ba3027fba168a965517d33b472d9535b7627ceb4d2b6d28695154ac0b8d34c`. Later production cleanup needs fresh exact-SHA firmware validation.
-- Legacy PR #1 is CLOSED, unmerged; head `ba48e22609e0c81ad757b06756fe91d05f39cbf6`, merge base `9d5a5cb4ab574c0e610ed7a0815c0b1ad749da74`, 13 changed paths. Review each path against main and port only non-duplicated, valid AliDDNS CA/HMAC work directly to main; don't reopen PR or use its branch.
-- Samba ACL change `79348afe130760d44dd252af800870158dae97fd` remains committed; old source contract was stale. Current workflow needs exact-head review before closing that item.
-- Completed MTD regressions: #47663201248 PASS on `ae1e573395472925ce58d8070106d9ba42367c2e`; do not re-audit. Physical-router L4 remains NOT VERIFIED.
+- Active main parent for this AliDDNS lifecycle slice: `eede25a60aae20a18e6605ffe145a4ad7e2aa97f`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only.
+- Wireless manual radio/guest NVRAM setter-error reconciliation is complete. On exact SHA `eede25a60aae20a18e6605ffe145a4ad7e2aa97f`, Wireless #47666770866, AI docs #47666770897, HTTPD #47666770882, 802.1x #47666770936, NFQUEUE #47666770922, UDP #47666770904, select-bounds #47666770923 and workflow-size #47666770944 all PASS. XY-C1 #47666770941 succeeded as host-only: Build, TRX verification and artifact upload were SKIPPED because no firmware-source paths changed; this is not a new L3 result.
+- Prior firmware L3 remains tied to exact product-source SHA `d1d1abbdbcb2368921c83f97a8aae5dfd417c186`, XY-C1 #47663976954, with Build/TRX/artifact all PASS. Physical-router L4 remains NOT VERIFIED.
+- AliyunDrive WebDAV procfs lifecycle source at `a67b4cb0d1dba9899ea5fada914f25140d9b50d7` passed lifecycle #47642662402 and process inventory #47642662399; main is a descendant. It enumerates executable inode + UID + generation without comm filtering and skips kernel-thread/zombie entries before executable lookup.
+- Legacy PR #1 is CLOSED/unmerged. Its 13 paths were reviewed against current main; its CA bootstrap and OpenSSL 3 EVP_MAC HMAC-SHA1 work was already ported by ancestor main commit `74b66ff960457379518d13c723c44a3515e6a228`, with all 13 paths touched in the superseding import. No valid missing code remains to port; old branch and PR remain untouched.
+- Defect being fixed: `aliddns_get_status()` persisted a new config fingerprint before `aliddns_check()` closed the previous keeper. If close failed, later checks saw a matching fingerprint and stopped retrying the reconfiguration. `aliddns_check` also masked NVRAM read status.
 
 ## Active task
 
-1. Resolve THIS COMMIT exact SHA; require Wireless C tests and GPIO checked-radio source contract PASS.
-2. Inspect matching XY-C1 Build, TRX and artifact stages for this production SHA. L3 only if all three PASS on one SHA.
-3. Complete PR #1 preservation review across all 13 changed paths; port only valid non-duplicate AliDDNS improvements in separate atomic slices with exact-head tests.
-4. Continue a separate caller-backed reliability/security defect while Actions are pending; don't touch frozen backup or re-audit MTD.
+1. This commit separates fingerprint comparison from persistence; it persists only after `aliddns_close` succeeds in enabled and disabled reconfiguration paths, and propagates read/close/write statuses. Lifecycle tests cover close failure leaving the old fingerprint, failed NVRAM write blocking launch, and subsequent retry in close → write → start order.
+2. Inspect exact-head AliDDNS lifecycle/transport workflow and source checker. Fix any causal failure without weakening behavior.
+3. Inspect matching XY-C1 detector, Build, TRX and artifact stages for this source SHA. Require Build/TRX/artifact all PASS on the same SHA before claiming L3.
+4. Continue an independent caller-backed reliability task while Actions are pending; do not touch the frozen backup or reopen PR #1.
 
 ## Verification boundary
 
-- Wireless #47666568064: C policy/runtime, manual guest checks PASS; GPIO step failed only on stale radio `return-saved_errno` source marker. The correction is in THIS COMMIT; rerun pending.
-- AI docs #47666568204 and workflow size #47666568043: SUCCESS on `3dca4ec`.
-- XY-C1 #47666568051 on `3dca4ec`: Build in progress, TRX/artifact pending at last poll. No L3 claim.
-- Previous XY-C1 L3 #47663976954 is valid only for exact production SHA `d1d1abb...`; artifact details above.
-- Samba ACL GNU89 host policy passed in prior run, but old Python source-contract failure #47644923699 must be reconciled with current workflow and latest main.
-- MTD #47663201248 PASS on ancestor `ae1e5733...`; physical L4 NOT VERIFIED.
+- Parent `eede25a60aae20a18e6605ffe145a4ad7e2aa97f`: Wireless #47666770866, AI docs #47666770897, HTTPD #47666770882, 802.1x #47666770936, NFQUEUE #47666770922, UDP #47666770904, select #47666770923 and workflow-size #47666770944 PASS; XY-C1 #47666770941 host-only SUCCESS with firmware Build/TRX/artifact SKIPPED.
+- This commit changes AliDDNS firmware shell source, its lifecycle test, source checker and roadmap. Exact-head AliDDNS Actions and product build are pending at publication.
+- Prior AliDDNS lifecycle #47653083753 and target BusyBox mv `-T` #47654665763 passed on ancestors; fresh exact-head validation required.
+- Firmware L3 is confirmed only on `d1d1abbdbcb2368921c83f97a8aae5dfd417c186` (#47663976954), not this source SHA. Physical-router L4 remains NOT VERIFIED.
+- PR #1 preservation review is complete; main import ancestor `74b66ff960457379518d13c723c44a3515e6a228` contains the validated CA/HMAC work.
 
 ## Exact first action for the next GPT
 
-Fetch live main and frozen backup; resolve THIS COMMIT full SHA. Inspect exact Wireless step 16 and AI docs; poll the matching XY-C1 Build/TRX/artifact stages. Then complete PR #1's 13-path compare against current main and port only valid missing AliDDNS changes directly to main, each as an atomic commit with exact-SHA CI. Continue an independent caller-backed fix while checks are pending.
+Fetch live main and resolve THIS COMMIT. Inspect the exact-head AliDDNS signed API transport/lifecycle run and job logs, then matching XY-C1 input detection, Build, TRX and artifact-upload stages. Require all tests and firmware stages to pass on this exact source SHA; fix any first causal failure in another atomic main commit. Continue a separate caller-backed defect after validation starts.
 
 ## Mandatory handoff checkpoint
 
 The checkpoint is mandatory; a document edit is conditional.
-Every session MUST perform an end-of-session accuracy checkpoint against live main, branch inventory, source baseline, exact-SHA Actions, verification boundary and next task. Update only materially changed facts; don't create no-op commits.
+Every session MUST perform a handoff checkpoint before ending.
+A relevant exact-head Action changing from PENDING to PASS/FAIL is checkpoint information.
+If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no commit.
 
 # Cross-session execution mandate
 
-Each logical task must be one atomic main commit: create all blobs, one complete Git tree, one commit parented by immediately observed main SHA, then update main non-forcibly with expected-SHA compare-and-swap. Never split multi-file work into partial commits, force-push, modify frozen backup or create a development branch/PR.
+Each logical task must be one atomic main commit: create all blobs, one complete Git tree, one commit parented by the immediately observed main SHA, then update main non-forcibly with expected-SHA compare-and-swap. Never split multi-file work into partial commits, force-push, modify the frozen backup, or create a development branch or PR.
 
-Before context exhaustion, finish a safe implementation slice, commit it, inspect exact-SHA tests and Actions, and leave the next GPT an accurate first action, commit SHA, test result and CI status. Continue source repair, tests and atomic commits without asking the user to choose the next task.
+Before context exhaustion, finish a safe implementation slice, commit it, inspect exact-SHA tests and Actions, and leave the next GPT an accurate first action, commit SHA, test result and CI status.
