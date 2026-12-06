@@ -186,6 +186,25 @@ exec /bin/cat "$@"
 MOCK_CAT
 chmod 755 "$TMP/bin/cat"
 
+# Inject a destination-directory race immediately before the real rename.
+cat > "$TMP/bin/mv" <<'MOCK_MV'
+#!/bin/sh
+destination=
+for argument do destination=$argument; done
+if [ -n "\${MOCK_MV_RACE_TARGET:-}" ]; then
+	case "$destination" in
+		/*) destination_path=$destination ;;
+		*) destination_path="$PWD/$destination" ;;
+	esac
+	if [ "$destination_path" = "$MOCK_MV_RACE_TARGET" ]; then
+		mkdir "$destination_path" || exit $?
+		unset MOCK_MV_RACE_TARGET
+	fi
+fi
+exec /bin/mv "$@"
+MOCK_MV
+chmod 755 "$TMP/bin/mv"
+
 export OPENVPN_MKTEMP_LOG="$TMP/mktemp.log"
 : > "$OPENVPN_MKTEMP_LOG"
 
@@ -351,6 +370,23 @@ if find "$SERVER_DIR" \( -type d -name '.dh1024.pem.*' -o -type f -name 'dh1024.
 	echo "Temporary DH parameter file leaked after failed replacement" >&2
 	exit 1
 fi
+
+# A directory appearing after DH preflight must make the direct publication fail.
+rm -f "$SERVER_DIR/dh1024.pem"
+if MOCK_MV_RACE_TARGET="$SERVER_DIR/dh1024.pem" \
+	OPENSSL_MODE_LOG="$TMP/modes.log" OPENSSL_ARGS_LOG="$TMP/args.log" \
+	PATH="$TMP/bin:$PATH" bash "$TMP/openvpn-cert-test.sh" server >/dev/null 2>&1; then
+	echo "OpenVPN published DH parameters inside a directory raced into dh1024.pem" >&2
+	exit 1
+fi
+[ -d "$SERVER_DIR/dh1024.pem" ]
+[ ! -e "$SERVER_DIR/dh1024.pem/dh1024.pem" ]
+if find "$SERVER_DIR" -maxdepth 1 -type d -name '.dh1024.pem.*' -print | grep -q .; then
+	echo "DH stage leaked after destination-directory race" >&2
+	exit 1
+fi
+rmdir "$SERVER_DIR/dh1024.pem"
+
 run_server
 
 # Verify TLS keys are repaired when they already exist with the old
@@ -806,6 +842,26 @@ OPENSSL_ARGS_LOG="$TMP/args.log" OPENSSL_MODE_LOG="$TMP/modes.log" \
 ! grep -F -- "-out $SERVER_DIR/preserve-client.crt " "$TMP/args.log"
 assert_no_certificate_stage_leak
 
+
+# A destination directory created after the final identity check must not
+# receive a certificate as an unintended child file.
+reset_client_sign_fixture
+raced_csr="$SERVER_DIR/raced-client.csr"
+raced_certificate="$SERVER_DIR/raced-client.crt"
+printf 'race signing request\n' > "$raced_csr"
+if MOCK_MV_RACE_TARGET="$raced_certificate" \
+	OPENSSL_ARGS_LOG="$TMP/args.log" OPENSSL_MODE_LOG="$TMP/modes.log" \
+	PATH="$TMP/bin:$PATH" bash "$TMP/openvpn-cert-test.sh" client_sign \
+	-f "$raced_csr" >/dev/null 2>&1; then
+	echo "OpenVPN published a certificate inside a directory raced into its destination" >&2
+	exit 1
+fi
+[ -d "$raced_certificate" ]
+[ ! -e "$raced_certificate/certificate.pem" ]
+[ -s "$raced_csr" ]
+assert_no_certificate_stage_leak
+rmdir "$raced_certificate"
+
 # A previously absent certificate is published with the default private mode.
 rm -f "$SERVER_DIR/new-client.crt"
 printf 'new signing request\n' > "$SERVER_DIR/new-client.csr"
@@ -849,6 +905,27 @@ grep -Fxq 'extendedKeyUsage=clientAuth' "$TMP/openssl-ext.cnf"
 [ "$(cat "$SERVER_DIR/preserve-client.crt")" = "mock-x509" ]
 assert_no_certificate_stage_leak
 assert_no_extension_stage_leak
+
+
+# The extension configuration destination is also revalidated before rename;
+# a directory created at dispatch must not turn mv into a successful container move.
+reset_client_sign_fixture
+rm -f "$TMP/openssl-ext.cnf"
+: > "$TMP/args.log"
+if MOCK_MV_RACE_TARGET="$TMP/openssl-ext.cnf" \
+	OPENSSL_ARGS_LOG="$TMP/args.log" OPENSSL_MODE_LOG="$TMP/modes.log" \
+	PATH="$TMP/bin:$PATH" bash "$TMP/openvpn-cert-test.sh" client_sign \
+	-f "$SERVER_DIR/preserve-client.csr" >/dev/null 2>&1; then
+	echo "OpenVPN accepted an extension-file destination directory race" >&2
+	exit 1
+fi
+[ -d "$TMP/openssl-ext.cnf" ]
+[ ! -e "$TMP/openssl-ext.cnf/openssl_ext.cnf" ]
+[ -s "$SERVER_DIR/preserve-client.csr" ]
+[ "$(cat "$SERVER_DIR/preserve-client.crt")" = "last-good certificate" ]
+! grep -q '^x509 ' "$TMP/args.log"
+assert_no_extension_stage_leak
+rmdir "$TMP/openssl-ext.cnf"
 
 echo "OpenVPN certificate signing rollback, identity fence and atomic publication regression: PASS"
 

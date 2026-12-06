@@ -1,3 +1,12 @@
+## 2026-12-06 UTC — Make OpenVPN staged publications reject raced directories
+
+- Source review found three remaining check-then-rename publication sites in `openvpn-cert.sh`: the OpenSSL extension file, signed client/server certificates, and DH parameters. Each validated the destination, but plain `mv -f` could treat a directory created between validation and dispatch as a destination container, return success, and place the staged file under an unintended child name.
+- Switch all three same-filesystem staged publications to `mv -fT`, which requires one explicit destination and makes a raced directory fail rather than redirect the write.
+- Extend the OpenVPN host regression with a PATH-injected `mv` wrapper that creates a destination directory precisely at dispatch. Cover extension-file, certificate, and DH output; each test requires failure, retained CSR/last-good certificate where applicable, no staged-file leak, and no misplaced child file. Existing router BusyBox 1.24.2 already has the matching `-T` applet support and the storage suite exercises that applet.
+- Exact OpenVPN private-key workflow and XY-C1 build on the resulting source SHA are required. This is source-level host regression coverage; no router hardware validation is claimed.
+
+---
+
 ## 2026-12-06 UTC — Restore complete storage workflow and preserve quoted variables
 
 - The first attempt to update the Optware generated-file assertion used JavaScript's string-replacement form with a replacement containing $'. ECMAScript interprets $' as the suffix after the matched text, truncating the assertion and duplicating the rest of the workflow; exact Storage run #47603260446 therefore failed before creating a job.

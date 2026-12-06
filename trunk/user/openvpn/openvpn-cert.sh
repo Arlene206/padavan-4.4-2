@@ -532,7 +532,7 @@ EOF
     fi
     return "$stage_status"
   fi
-  if mv -f "$stage_file" "$SSL_EXT_FILE"; then
+  if mv -fT "$stage_file" "$SSL_EXT_FILE"; then
     :
   else
     stage_status=$?
@@ -828,7 +828,7 @@ sign_cert() {
     fi
   fi
 
-  if mv -f "$certificate_stage_file" "$4"; then :; else
+  if mv -fT "$certificate_stage_file" "$4"; then :; else
     sign_status=$?
     func_cleanup_certificate_stage "$certificate_stage_file" "$certificate_stage_dir" || :
     echo "Error: cannot atomically publish certificate $4 (status=$sign_status)" >&2
@@ -1004,7 +1004,7 @@ make_dh() {
     echo "Error: cannot protect temporary DH parameters (status=$dh_status)" >&2
     return "$dh_status"
   fi
-  if mv -f "$dh_tmp" dh1024.pem; then :
+  if mv -fT "$dh_tmp" dh1024.pem; then :
   else
     dh_status=$?
     func_cleanup_dh_stage || :
