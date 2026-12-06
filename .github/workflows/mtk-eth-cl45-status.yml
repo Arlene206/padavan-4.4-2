@@ -9,12 +9,16 @@ on:
       - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_mdio_clause45_policy.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_ethsys_regmap_policy.h"
       - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_ethsys_regmap_policy.c"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_ethsys_regmap_policy.h"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_ethsys_regmap_policy.c"
   pull_request:
     paths:
       - ".github/workflows/mtk-eth-cl45-status.yml"
       - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_eth_soc.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_mdio_clause45_policy.h"
       - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_mdio_clause45_policy.c"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_ethsys_regmap_policy.h"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_ethsys_regmap_policy.c"
 
 permissions:
   contents: read
@@ -117,15 +121,31 @@ jobs:
               assert "regmap_" in body
               assert "return ret;" in body
 
-          regmap_read_adapter = function_body(
+          regmap_update_adapter = function_body(
               source,
-              "mtk_ethsys_regmap_read(void *context, unsigned int reg,")
-          regmap_write_adapter = function_body(
-              source,
-              "mtk_ethsys_regmap_write(void *context, unsigned int reg,")
-          assert "status = regmap_read(" in regmap_read_adapter
-          assert "if (status == 0)" in regmap_read_adapter
-          assert "return regmap_write(" in regmap_write_adapter
+              "mtk_ethsys_regmap_update_bits(void *context, unsigned int reg,")
+          assert "return regmap_update_bits(" in regmap_update_adapter
+          trigger_workflow = Path(".github/workflows/mtk-eth-cl45-status.yml").read_text()
+          newline = chr(10)
+          push_paths = trigger_workflow.split(
+              "  push:" + newline + "    paths:" + newline, 1)[1].split(
+                  newline + "  pull_request:", 1)[0]
+          pull_request_paths = trigger_workflow.split(
+              "  pull_request:" + newline + "    paths:" + newline, 1)[1].split(
+                  newline + "jobs:", 1)[0]
+          required_paths = (
+              ".github/workflows/mtk-eth-cl45-status.yml",
+              "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_eth_soc.c",
+              "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_mdio_clause45_policy.h",
+              "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_mdio_clause45_policy.c",
+              "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_ethsys_regmap_policy.h",
+              "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_ethsys_regmap_policy.c",
+          )
+          for path in required_paths:
+              quoted_path = '"' + path + '"'
+              assert quoted_path in push_paths, "missing push filter: " + path
+              assert quoted_path in pull_request_paths, "missing PR filter: " + path
+
           link_adjust = function_body(
               source, "mtk_phy_link_adjust(struct net_device *dev)")
           assert "mtk_ethsys_regmap_update_bits_checked(" in link_adjust

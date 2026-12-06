@@ -10,104 +10,79 @@
 #define TEST_EXPECTED 0xa51200f0U
 
 struct fake_regmap {
-	int read_status;
-	int write_status;
+	int update_status;
 	unsigned int value;
-	unsigned int read_calls;
-	unsigned int write_calls;
-	unsigned int written_reg;
-	unsigned int written_value;
+	unsigned int calls;
+	unsigned int updated_reg;
+	unsigned int updated_mask;
+	unsigned int updated_value;
 };
 
 static int
-fake_read(void *context, unsigned int reg, unsigned int *value)
+fake_update_bits(void *context, unsigned int reg, unsigned int mask,
+		 unsigned int value)
 {
 	struct fake_regmap *fake = context;
 
-	assert(reg == TEST_REG);
-	fake->read_calls++;
-	if (fake->read_status == 0)
-		*value = fake->value;
-	return fake->read_status;
-}
-
-static int
-fake_write(void *context, unsigned int reg, unsigned int value)
-{
-	struct fake_regmap *fake = context;
-
-	fake->write_calls++;
-	fake->written_reg = reg;
-	fake->written_value = value;
-	return fake->write_status;
+	fake->calls++;
+	fake->updated_reg = reg;
+	fake->updated_mask = mask;
+	fake->updated_value = value;
+	if (fake->update_status == 0)
+		fake->value = (fake->value & ~mask) | (value & mask);
+	return fake->update_status;
 }
 
 static const struct mtk_ethsys_regmap_ops fake_ops = {
-	.read = fake_read,
-	.write = fake_write,
+	.update_bits = fake_update_bits,
 };
 
 static void
 test_checked_update_preserves_unrelated_fields(void)
 {
 	struct fake_regmap fake = {
-		0, 0, TEST_INITIAL, 0, 0, 0, 0
+		0, TEST_INITIAL, 0, 0, 0, 0
 	};
 
 	assert(mtk_ethsys_regmap_update_bits_checked(
 		TEST_REG, TEST_MASK, TEST_VALUE, &fake_ops, &fake) == 0);
-	assert(fake.read_calls == 1U);
-	assert(fake.write_calls == 1U);
-	assert(fake.written_reg == TEST_REG);
-	assert(fake.written_value == TEST_EXPECTED);
+	assert(fake.calls == 1U);
+	assert(fake.updated_reg == TEST_REG);
+	assert(fake.updated_mask == TEST_MASK);
+	assert(fake.updated_value == TEST_VALUE);
+	assert(fake.value == TEST_EXPECTED);
 }
 
 static void
-test_read_failure_aborts_without_a_write(void)
+test_update_failure_is_returned_without_claiming_success(void)
 {
 	struct fake_regmap fake = {
-		-EIO, 0, TEST_INITIAL, 0, 0, 0, 0
+		-EIO, TEST_INITIAL, 0, 0, 0, 0
 	};
 
 	assert(mtk_ethsys_regmap_update_bits_checked(
 		TEST_REG, TEST_MASK, TEST_VALUE, &fake_ops, &fake) == -EIO);
-	assert(fake.read_calls == 1U);
-	assert(fake.write_calls == 0U);
-}
-
-static void
-test_write_failure_is_returned(void)
-{
-	struct fake_regmap fake = {
-		0, -EACCES, TEST_INITIAL, 0, 0, 0, 0
-	};
-
-	assert(mtk_ethsys_regmap_update_bits_checked(
-		TEST_REG, TEST_MASK, TEST_VALUE, &fake_ops, &fake) == -EACCES);
-	assert(fake.read_calls == 1U);
-	assert(fake.write_calls == 1U);
-	assert(fake.written_value == TEST_EXPECTED);
+	assert(fake.calls == 1U);
+	assert(fake.value == TEST_INITIAL);
 }
 
 static void
 test_invalid_operations_are_rejected(void)
 {
 	struct fake_regmap fake = {
-		0, 0, TEST_INITIAL, 0, 0, 0, 0
+		0, TEST_INITIAL, 0, 0, 0, 0
 	};
 
 	assert(mtk_ethsys_regmap_update_bits_checked(
 		TEST_REG, TEST_MASK, TEST_VALUE, NULL, &fake) == -EINVAL);
-	assert(fake.read_calls == 0U);
-	assert(fake.write_calls == 0U);
+	assert(fake.calls == 0U);
 }
 
 int
 main(void)
 {
 	test_checked_update_preserves_unrelated_fields();
-	test_read_failure_aborts_without_a_write();
-	test_write_failure_is_returned();
+	test_update_failure_is_returned_without_claiming_success();
 	test_invalid_operations_are_rejected();
 	return 0;
 }

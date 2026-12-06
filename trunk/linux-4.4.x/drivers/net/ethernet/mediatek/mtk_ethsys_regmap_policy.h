@@ -8,14 +8,11 @@
 #endif
 
 struct mtk_ethsys_regmap_ops {
-	int (*read)(void *context, unsigned int reg, unsigned int *value);
-	int (*write)(void *context, unsigned int reg, unsigned int value);
+	int (*update_bits)(void *context, unsigned int reg,
+			   unsigned int mask, unsigned int value);
 };
 
-/*
- * Update one register field from a checked snapshot. A failed read must not
- * trigger a write based on an undefined value; the write error is returned.
- */
+/* Forward one atomic register-map field update and preserve its exact status. */
 static inline int
 mtk_ethsys_regmap_update_bits_checked(unsigned int reg,
 				      unsigned int mask,
@@ -23,17 +20,9 @@ mtk_ethsys_regmap_update_bits_checked(unsigned int reg,
 				      const struct mtk_ethsys_regmap_ops *ops,
 				      void *context)
 {
-	unsigned int previous = 0;
-	int status;
-
-	if (!ops || !ops->read || !ops->write)
+	if (!ops || !ops->update_bits)
 		return -EINVAL;
-	status = ops->read(context, reg, &previous);
-	if (status != 0)
-		return status;
-
-	previous = (previous & ~mask) | (value & mask);
-	return ops->write(context, reg, previous);
+	return ops->update_bits(context, reg, mask, value);
 }
 
 #endif

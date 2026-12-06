@@ -277,33 +277,19 @@ static int mtk_gmac0_rgmii_adjust(struct mtk_eth *eth, int speed)
 }
 
 static int
-mtk_ethsys_regmap_read(void *context, unsigned int reg, unsigned int *value)
-{
-	struct mtk_eth *eth = context;
-	unsigned int sample = 0;
-	int status;
-
-	if (!eth || !value)
-		return -EINVAL;
-	status = regmap_read(eth->ethsys, reg, &sample);
-	if (status == 0)
-		*value = sample;
-	return status;
-}
-
-static int
-mtk_ethsys_regmap_write(void *context, unsigned int reg, unsigned int value)
+mtk_ethsys_regmap_update_bits(void *context, unsigned int reg,
+			      unsigned int mask, unsigned int value)
 {
 	struct mtk_eth *eth = context;
 
 	if (!eth)
 		return -EINVAL;
-	return regmap_write(eth->ethsys, reg, value);
+	/* Keep regmap's internal lock around the complete read/modify/write. */
+	return regmap_update_bits(eth->ethsys, reg, mask, value);
 }
 
 static const struct mtk_ethsys_regmap_ops mtk_ethsys_regmap_ops = {
-	.read = mtk_ethsys_regmap_read,
-	.write = mtk_ethsys_regmap_write,
+	.update_bits = mtk_ethsys_regmap_update_bits,
 };
 
 static void mtk_phy_link_adjust(struct net_device *dev)
