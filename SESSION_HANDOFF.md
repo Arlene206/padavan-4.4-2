@@ -1,5 +1,12 @@
 # SESSION HANDOFF
 
+## Latest active slice — _eval close-range source-checker whitespace
+
+- Parent before this slice: `991878baf6be238079f75bcf660324dc93595933`.
+- Exact _eval run #47708769331 passed the GNU89 ASan/UBSan regression binary, then failed the static checker because a multiline production call was compared against a no-whitespace token after the checker had collapsed line breaks to spaces. The source is correct; normalize whitespace for this call assertion.
+- Shared-stdio run #47708769195 on `d53e45cc6fe421054667e8fa42165d47957a1e2a` SUCCESS. Samba test literal correction is in main at `991878baf6be238079f75bcf660324dc93595933`; corrected Samba run #47708830235 pending. XY-C1 run #47708830246 pending.
+- Exact first action: inspect the new exact-push _eval run and require both the sanitizer regression and complete static source contract to pass. Then inspect Samba #47708830235 and XY-C1 #47708830246 through Build, TRX verification and artifact upload. Physical router L4 NOT VERIFIED.
+
 ## Cross-session execution mandate
 
 Recover once, then execute. Use one atomic main commit per logical slice: create all blobs, one complete tree and one commit; update main only with force:false and expected_sha equal to the parent head. Never force-push. Do not repeat the completed startup audit.

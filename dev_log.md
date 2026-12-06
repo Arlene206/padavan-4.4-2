@@ -1,3 +1,11 @@
+## 2026-12-06 — Normalize whitespace in _eval close-range source contract
+
+- Exact _eval run #47708769331 passed its GNU89 ASan/UBSan policy executable, then failed the Python source checker. The production call intentionally wrapped its argument list onto a second line, but the checker collapsed whitespace to single spaces while expecting no space after the opening parenthesis.
+- Normalize the selected child-body assertion by removing whitespace before matching the complete call. This aligns the static contract with valid multiline formatting; no product C source changed.
+- Exact-head _eval Actions must pass again. Shared-stdio on `d53e45cc6fe421054667e8fa42165d47957a1e2a` was SUCCESS; Samba corrected-run and XY-C1 Build/TRX/artifact remain separate gates. Physical router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Correct Samba stream-error regression C character literal
 
 - Exact Samba run #47708626949 caught a test-only compile error: the injected stream-error regression used a multi-character '\\0' literal under -Werror=multichar. Corrected it to the single-backslash C NUL literal '\0'; production source is unchanged.

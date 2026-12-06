@@ -38,7 +38,8 @@ try:
     assert "return 65536L;" in compact_policy
     assert "for (fd = 3; fd < limit; ++fd)" in compact_policy
     assert "fd_limit = sysconf(_SC_OPEN_MAX);" in compact
-    assert "shutils_eval_close_unneeded_fds(fd_limit, shutils_eval_redirect_close, NULL);" in compact
+    compact_child = "".join(child.split())
+    assert "shutils_eval_close_unneeded_fds(fd_limit,shutils_eval_redirect_close,NULL);" in compact_child
     assert "int exec_error = errno > 0 ? errno : EIO;" in compact
     assert "_exit(shutils_eval_exec_exit_status(exec_error));" in compact
     assert "exit(errno);" not in compact
