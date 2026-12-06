@@ -1,3 +1,10 @@
+## 2026-12-06 19:06 CST (UTC+8) — Fix retry-lock reader path expansion after the first host failure
+
+- Exact SHA `356d419c95acfff8a11b11e24e53b8d1fa7ecd0b`: AliDDNS #47641844191 passed shell syntax and all preceding API/address/DNS/custom-script/lifecycle checks, then failed the new lock-read regression with `symlinked retry lock was not rejected explicitly`.
+- Root cause: the generated helper had a backslash before each shell `${...}` parameter expansion. The quoted parent directory remained the literal text `${aliddns_lock_path%/*}`, so the reader rejected the unresolved directory before reaching the symlink-specific check. Removed those two backslashes; the parent directory and basename now expand normally, and the reader reaches its no-follow checks.
+- No test expectations were weakened. The existing tests still require symlink rejection without target-content disclosure, reject oversized/multiline values, and accept a valid 19-minute countdown. Exact-head AliDDNS rerun required on this source correction.
+- On exact 356d, AI handoff #47641844125 PASS; XY-C1 #47641844217 was IN_PROGRESS before Build/TRX/artifact; HTTPD, process-inventory and other regressions were still running when first inspected. MIPS/uClibc runtime and hardware L4 NOT VERIFIED.
+
 ## 2026-12-06 19:04 CST (UTC+8) — Fail closed when reading the existing AliDDNS retry lock
 
 - Review of `aliddns_restart x` found the existing-lock fast path used only `[ -f "$relock" ]` followed by `cat "$relock"`. This follows symlinks before reaching the hardened lock writer. Because the writer explicitly supports sticky writable lock directories, another user could plant a symlink at the predictable lock pathname; a failed keeper start then read a root-readable target and copied its contents into syslog. The branch also accepted arbitrary regular-file contents and unbounded lengths as a countdown.

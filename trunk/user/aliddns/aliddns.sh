@@ -198,8 +198,8 @@ aliddns_restart_lock_read() {
 	[ -n "$aliddns_lock_path" ] || return 1
 	case "$aliddns_lock_path" in
 		*/*)
-			aliddns_lock_dir="\${aliddns_lock_path%/*}"
-			aliddns_lock_base="\${aliddns_lock_path##*/}"
+			aliddns_lock_dir="${aliddns_lock_path%/*}"
+			aliddns_lock_base="${aliddns_lock_path##*/}"
 			[ -n "$aliddns_lock_dir" ] || aliddns_lock_dir=/
 			;;
 		*)
