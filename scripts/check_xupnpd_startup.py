@@ -99,6 +99,7 @@ assert "stage_path[0] = '\\0';" in stage_publish
 assert stage_publish.index("rename(stage_path, destination)") < stage_publish.index("stage_path[0] = '\\0';")
 assert stage_publish.index("stage_path[0] = '\\0';") < stage_publish.index("config_file_sync_parent(destination)")
 assert 'doSystem("rm -rf %s", stage_path)' in stage_discard
+copy_policy_compact = " ".join(copy_policy.split())
 for marker in (
     "ops->copy_into_stage(context, source, stage_path)",
     "ops->prepare_stage(context, source, stage_path)",
@@ -113,7 +114,7 @@ for marker in (
     "config_file_sync_fd(entry_fd)",
     "return config_file_sync_fd(directory_fd);",
 ):
-    assert marker in copy_policy, marker
+    assert marker in copy_policy_compact, marker
 for marker in (
     "test_partial_copy_is_never_published_and_is_discarded",
     "test_complete_copy_is_published_with_source_directory_mode",
