@@ -169,7 +169,7 @@ jobs:
               ifconfig_status_close)
           assert ifconfig_status_save < ifconfig_status_close < ifconfig_status_restore
           assert ifconfig_body.count("if (ioctl(sockfd,") == 5
-          assert ifconfig_body.count("ret = errno > 0 ? errno : EIO;") == 5
+          assert "ret = errno > 0 ? errno : EIO;" not in ifconfig_body
           assert "ret = errno;" not in ifconfig_body
           assert "operation_status > 0" in generic_policy
           assert "return operation_status;" in generic_policy
