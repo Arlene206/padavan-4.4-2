@@ -1,3 +1,11 @@
+## 2026-12-06 — Fix compacted storage helper return assertion
+
+- Storage hotplug run #47717132902 on `15566aa672d4d9a009653f13974a069105514f1f` reached the new stop-wrapper source contract after 57 passing checks, then failed with `ValueError: substring not found`. The cause is specific: the checker strips C whitespace before checking the final helper return, but searches for the original spaced `return 0;` token. It also unnecessarily hardcodes the `command_status=` variable name.
+- Match `kill_services(` independent of the local variable and the compacted `return0;` token. This retains the ordering assertion that the final ABSENT/UNKNOWN inventory occurs after kill and before the locked helper returns. Production source remains unchanged.
+- Exact-head rerun pending; XY-C1 #47717423053 is building docs-head `c0ee00154371d98f135c25f6709e2e2a7e35b6d1`; Build/TRX/artifact L3 not complete. Local tests NOT RUN; L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Remove AdGuardHome runtime dependency on disabled BusyBox MKTEMP
 
 - Firmware `busybox.config` sets `# CONFIG_MKTEMP is not set`, but AdGuardHome's first-run default YAML writer and DNSMasq redirect transaction invoked the absent applet. Replaced both with bounded exclusive sibling-directory allocation using enabled `mkdir`; mode-0700 staging preserves atomic rename and DNS rollback. Added regressions forcing `mktemp` to fail, checking allocator collision/PID/mode, default config creation, DNS enable/disable/rollback; updated source contract to enforce both caller paths. Product-source commit `8c6ddc8b3ba1b48ae57d4668733a3486c86b09f4`; exact-head Actions pending. Local execution unavailable; L4 NOT VERIFIED.
