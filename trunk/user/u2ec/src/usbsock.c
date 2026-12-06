@@ -2906,7 +2906,7 @@ static void *add_remote_device(void *unused)
 	fd_set			master_fds, read_fds;
 	int			fdmax, ret, command_type;
 	struct sockaddr_in	cli_addr;
-	int			addr_len = sizeof(cli_addr);
+	socklen_t		addr_len = sizeof(cli_addr);
 	char			message[192];
 
 	FD_ZERO(&master_fds);
@@ -2949,8 +2949,9 @@ static void *add_remote_device(void *unused)
 		/* handle GETIP. */
 		if (FD_ISSET(find_fd, &read_fds)) {
 			bzero(message, 192);
-			if ((recvfrom(find_fd, message, 5, 0, (struct sockaddr*)&cli_addr, (socklen_t *)&addr_len) == 5) &&
-			    (strncmp(message, "GETIP", 5) == 0)) {
+			if ((u2ec_recvfrom_exact(find_fd, message, 5U,
+				       (struct sockaddr *)&cli_addr, &addr_len) == 5) &&
+			    (memcmp(message, "GETIP", 5U) == 0)) {
 				cli_addr.sin_port = htons(uTcpUdp+1);
 				if (sendto(find_fd, message, 5, 0, (struct sockaddr*)&cli_addr, addr_len) < 0)
 					perror("sendto");
@@ -2958,7 +2959,8 @@ static void *add_remote_device(void *unused)
 		}
 		/* handle GETCONFIG & GETNAME. */
 		if (FD_ISSET(conf_fd, &read_fds)) {
-			if ((new_fd = accept(conf_fd, (struct sockaddr *)&cli_addr, (socklen_t *)&addr_len)) < 0) {
+			addr_len = sizeof(cli_addr);
+			if ((new_fd = accept(conf_fd, (struct sockaddr *)&cli_addr, &addr_len)) < 0) {
 				PERROR("accept");
 				continue;
 			}

@@ -401,6 +401,61 @@ u2ec_send_all_no_sigpipe(int fd, const void *buffer, size_t length)
         fd, buffer, length, U2EC_CLIENT_SEND_TIMEOUT_SECONDS);
 }
 
+/*
+ * UDP datagrams are messages, not streams: accept only the exact discovery
+ * token. MSG_TRUNC makes Linux return the original datagram length even when
+ * the supplied buffer is shorter, so a "GETIP..." prefix cannot be mistaken
+ * for a complete GETIP request. Retry only bounded EINTR interruptions.
+ */
+typedef ssize_t (*u2ec_recvfrom_call_fn)(
+    int, void *, size_t, int, struct sockaddr *, socklen_t *);
+
+static inline ssize_t
+u2ec_recvfrom_exact_with(int fd, void *buffer, size_t length,
+                         struct sockaddr *address, socklen_t *address_length,
+                         u2ec_recvfrom_call_fn recvfrom_call)
+{
+    unsigned int interruptions = 0;
+    socklen_t address_capacity = 0;
+
+    if (fd < 0 || !buffer || length == 0U || !recvfrom_call ||
+        ((address == NULL) != (address_length == NULL))) {
+        errno = EINVAL;
+        return -1;
+    }
+
+    if (address_length)
+        address_capacity = *address_length;
+
+    for (;;) {
+        ssize_t result;
+
+        if (address_length)
+            *address_length = address_capacity;
+        result = recvfrom_call(fd, buffer, length, MSG_TRUNC,
+                               address, address_length);
+        if (result >= 0) {
+            if ((size_t)result != length) {
+                errno = EMSGSIZE;
+                return -1;
+            }
+            return result;
+        }
+        if (errno == EINTR &&
+            u2ec_io_retry_on_eintr(&interruptions))
+            continue;
+        return -1;
+    }
+}
+
+static inline ssize_t
+u2ec_recvfrom_exact(int fd, void *buffer, size_t length,
+                    struct sockaddr *address, socklen_t *address_length)
+{
+    return u2ec_recvfrom_exact_with(
+        fd, buffer, length, address, address_length, recvfrom);
+}
+
 /* Read one complete TCP frame field; EOF in the middle is a broken frame. */
 typedef ssize_t (*u2ec_recv_call_fn)(int, void *, size_t, int);
 

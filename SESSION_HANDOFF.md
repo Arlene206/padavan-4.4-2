@@ -1,28 +1,26 @@
 ## Current repository state
 
-- Main-only continuous development. This Checkwrite fd-zero errno repair is parented to main SHA fd4271abc0768da28cba70cb0f60a661b684abf4; fetch live main and exact-head Actions before any next write.
-- Frozen backup branch backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807, read-only.
-- Exact parent fd427 LPRng Checkread/Checkwrite workflow #47657201438 PASS (source contract, GNU89 ASan/UBSan compile and runtime); process inventory #47657201414 PASS; HTTPD #47657201453 PASS; 802.1x #47657201392 PASS; MiniUPnP select #47657201475, NFQUEUE #47657201376 and UDP #47657201430 PASS. NVRAM #47657201508 was in progress at last poll.
-- Parent 1bf LPRng EISDIR production fix and fd427 test invocation are validated on host. A further edge was found: the fd==0 normalization branch dup()'d descriptors even when status was already negative, overwriting saved EISDIR with ambient errno. This follow-up only duplicates fd 0 while status >= 0; failed paths close the original descriptor.
-- New fd-zero policy/test/source contract and exact-head LPRng run are pending at commit time.
-- XY-C1 #47657053526 is still building on earlier main 1bf56255; it cannot validate this later Checkwrite source edge. Require new exact-head firmware Build/TRX/artifact if the workflow triggers; physical-router L4 NOT VERIFIED.
+- Main-only continuous development. The U2EC UDP discovery framing slice is committed in THIS COMMIT; verify live main before any subsequent write.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only.
+- Exact parent `7eae61a65c2230bdd0cfbaae6434e982ff9ece41`: LPRng Checkread/Checkwrite workflow #47657433914 PASS; AI handoff #47657433994 PASS; 802.1x #47657433881 PASS; MiniUPnP NFQUEUE #47657433925, UDP #47657433888, select #47657434023 PASS; HTTPD #47657433905 PASS; process inventory #47657433811 PASS; LPRng SIGCHLD #47657433883 PASS. NVRAM #47657433915 and XY-C1 #47657433934 were IN_PROGRESS at last poll.
+- New U2EC finding: discovery UDP received a 5-byte buffer with plain recvfrom(), allowing oversized datagrams beginning with GETIP to be silently truncated and accepted. This slice adds MSG_TRUNC exact-length validation and bounded EINTR retry, with short/oversized/success/retry tests.
+- Physical printer L4 remains NOT VERIFIED.
 
 ## Active task
 
-1. Verify the exact-head LPRng workflow including the fd-zero errno regression and source-contract assertion.
-2. Poll the current NVRAM run #47657201508 to completion and inspect any failure.
-3. Verify a fresh XY-C1 run for the current source if triggered; no firmware L3 until Build, TRX and artifact all pass on the same SHA. Preserve frozen backup.
+1. Poll the exact-head U2EC bounded TCP framing/socket stability regression for THIS COMMIT; require GNU89, ASan/UBSan runtime and the production source contract to pass.
+2. Poll a fresh exact-head XY-C1 run through Build, TRX verification and artifact upload. All three must pass on the same source SHA before claiming firmware L3.
+3. Continue independent reliability fixes while Actions are pending. Preserve the frozen backup.
 
 ## Verification boundary
 
-- Parent fd427: LPRng Checkread/Checkwrite #47657201438 PASS; process inventory #47657201414 PASS; HTTPD #47657201453 PASS; 802.1x #47657201392 PASS; MiniUPnP select/NFQUEUE/UDP #47657201475/#47657201376/#47657201430 PASS.
-- NVRAM #47657201508 was IN_PROGRESS at last poll.
-- New fd-zero production policy/test/source checker and exact-head Actions are PENDING; no PASS is claimed for this slice.
-- XY-C1 #47657053526 belongs to older main 1bf56255; it is not current-source validation. Physical-router L4 remains NOT VERIFIED.
+- Parent `7eae61a65c2230bdd0cfbaae6434e982ff9ece41`: exact-head LPRng Checkread/Checkwrite #47657433914 PASS; AI handoff #47657433994 PASS; 802.1x #47657433881 PASS; MiniUPnP NFQUEUE/UDP/select #47657433925/#47657433888/#47657434023 PASS; HTTPD #47657433905 PASS; Process inventory #47657433811 PASS; LPRng SIGCHLD #47657433883 PASS. NVRAM #47657433915 was auditing raw ioctl paths; XY-C1 #47657433934 was still in progress.
+- Focused U2EC UDP test compiled and passed with GNU89, AddressSanitizer and UndefinedBehaviorSanitizer. Exact-head U2EC and XY-C1 checks for THIS COMMIT are pending at publication. No firmware L3 is claimed.
+- Physical-printer/router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch live main and verify backup SHA 72f4f157a084f8184b9597ca5bf334b8080e5807. Poll the exact-head LPRng Checkread/Checkwrite workflow until source contract, GNU89 ASan/UBSan compile and runtime PASS. Inspect NVRAM #47657201508. Check whether a fresh XY-C1 run exists for this SHA; do not reuse #47657053526 for the newer LPRng source fix. Continue independent source-backed work while any unrelated Actions are pending.
+Fetch live main and resolve THIS COMMIT to its full SHA; confirm the frozen backup SHA. Poll the U2EC socket stability workflow and XY-C1 run attached to that exact SHA. Diagnose any compile, sanitizer or source-contract failure from its job log before continuing; do not reuse parent `7eae61a` XY-C1 for this U2EC change.
 
 
 ## Mandatory handoff checkpoint

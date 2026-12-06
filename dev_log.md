@@ -1,3 +1,10 @@
+## 2026-12-06 — Reject truncated U2EC UDP discovery datagrams
+
+- The discovery worker received only five bytes from UDP with plain `recvfrom()`; an oversized datagram such as `GETIP<suffix>` was therefore silently truncated and accepted as the valid `GETIP` command. Datagram boundaries must be validated as messages, not as stream prefixes.
+- Added an exact-length receive helper using Linux `MSG_TRUNC` so the kernel reports the original datagram length, rejects both short and oversized payloads with `EMSGSIZE`, and retries only bounded `EINTR`. The production discovery socket now uses it and resets the peer-address length before each accept.
+- Added AF_UNIX datagram regressions for exact-token success, short/oversized rejection, interrupted receive recovery, retry-budget exhaustion and invalid arguments. Extended the U2EC source contract; its existing workflow already watches the policy, production source, test and checker for push and pull requests.
+- Host GNU89/ASan/UBSan focused test: PASS. Exact-head U2EC workflow and XY-C1 validation: THIS COMMIT (pending at publication). Physical-printer/router L4 NOT VERIFIED.
+
 ## 2026-12-06 — Preserve Checkwrite directory errno when stdin is closed
 
 - Review of the new EISDIR path found a follow-on edge case: when the opened target received descriptor 0 (stdin was closed), Checkwrite() still called dup() even after marking the target invalid. The code then copied ambient errno over the saved EISDIR, so the original deterministic-error fix was lost on that descriptor layout.

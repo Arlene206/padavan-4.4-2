@@ -289,6 +289,16 @@ assert "test_timed_recv_expires_after_a_partial_field" in test
 assert "recv(new_fd, message, 9, 0)" not in add_remote
 assert "u2ec_config_command_kind(message, 7U)" in add_remote
 assert "u2ec_config_command_kind(message, 9U)" in add_remote
+assert "u2ec_recvfrom_exact(find_fd, message, 5U" in add_remote
+assert "recvfrom(find_fd" not in add_remote
+assert add_remote.index("u2ec_recvfrom_exact(find_fd") < add_remote.index("memcmp(message, \"GETIP\", 5U)")
+udp_policy = body(policy, "u2ec_recvfrom_exact_with(")
+assert "MSG_TRUNC" in udp_policy
+assert "errno = EMSGSIZE" in udp_policy
+assert "u2ec_io_retry_on_eintr(&interruptions)" in udp_policy
+assert "test_udp_discovery_datagrams_must_be_exact_and_retry_eintr" in test
+assert "test_udp_discovery_datagrams_must_be_exact_and_retry_eintr();" in test
+
 assert "U2EC_CONFIG_COMMAND_GETCONFIG" in add_remote
 assert "U2EC_CONFIG_COMMAND_GETNAME" in add_remote
 assert "length == 7U && memcmp(message, \"GETNAME\", 7U) == 0" in policy

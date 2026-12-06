@@ -111,6 +111,22 @@ u2ec_test_recv(int fd, void *buffer, size_t length, int flags)
     return recv(fd, buffer, length, flags);
 }
 
+static unsigned int u2ec_test_recvfrom_eintr;
+static unsigned int u2ec_test_recvfrom_calls;
+
+static ssize_t
+u2ec_test_recvfrom(int fd, void *buffer, size_t length, int flags,
+                   struct sockaddr *address, socklen_t *address_length)
+{
+    ++u2ec_test_recvfrom_calls;
+    if (u2ec_test_recvfrom_eintr != 0U) {
+        --u2ec_test_recvfrom_eintr;
+        errno = EINTR;
+        return -1;
+    }
+    return recvfrom(fd, buffer, length, flags, address, address_length);
+}
+
 
 static void
 test_discovery_product_snapshot_copy_is_bounded(void)
@@ -844,6 +860,77 @@ test_select_and_pselect_bound_eintr_retries(void)
 }
 
 static void
+test_udp_discovery_datagrams_must_be_exact_and_retry_eintr(void)
+{
+    int sockets[2];
+    char message[5];
+    ssize_t result;
+
+    assert(socketpair(AF_UNIX, SOCK_DGRAM, 0, sockets) == 0);
+
+    /* A valid token survives bounded EINTR retries without consuming it. */
+    assert(send(sockets[1], "GETIP", 5U, 0) == 5);
+    u2ec_test_recvfrom_eintr = 2U;
+    u2ec_test_recvfrom_calls = 0U;
+    memset(message, 0, sizeof(message));
+    result = u2ec_recvfrom_exact_with(
+        sockets[0], message, sizeof(message), NULL, NULL,
+        u2ec_test_recvfrom);
+    assert(result == 5);
+    assert(memcmp(message, "GETIP", sizeof(message)) == 0);
+    assert(u2ec_test_recvfrom_calls == 3U);
+
+    /* A datagram longer than the buffer must not pass as its five-byte prefix. */
+    assert(send(sockets[1], "GETIPx", 6U, 0) == 6);
+    errno = 0;
+    result = u2ec_recvfrom_exact_with(
+        sockets[0], message, sizeof(message), NULL, NULL,
+        u2ec_test_recvfrom);
+    assert(result == -1);
+    assert(errno == EMSGSIZE);
+
+    /* Short datagrams are not valid discovery commands either. */
+    assert(send(sockets[1], "GET", 3U, 0) == 3);
+    errno = 0;
+    result = u2ec_recvfrom_exact_with(
+        sockets[0], message, sizeof(message), NULL, NULL,
+        u2ec_test_recvfrom);
+    assert(result == -1);
+    assert(errno == EMSGSIZE);
+
+    /* One initial attempt plus the bounded retry budget must terminate. */
+    assert(send(sockets[1], "GETIP", 5U, 0) == 5);
+    u2ec_test_recvfrom_eintr = U2EC_IO_MAX_EINTR_RETRIES + 1U;
+    u2ec_test_recvfrom_calls = 0U;
+    errno = 0;
+    result = u2ec_recvfrom_exact_with(
+        sockets[0], message, sizeof(message), NULL, NULL,
+        u2ec_test_recvfrom);
+    assert(result == -1);
+    assert(errno == EINTR);
+    assert(u2ec_test_recvfrom_calls == U2EC_IO_MAX_EINTR_RETRIES + 1U);
+    u2ec_test_recvfrom_eintr = 0U;
+    assert(u2ec_recvfrom_exact_with(
+        sockets[0], message, sizeof(message), NULL, NULL,
+        u2ec_test_recvfrom) == 5);
+    assert(memcmp(message, "GETIP", sizeof(message)) == 0);
+
+    errno = 0;
+    assert(u2ec_recvfrom_exact_with(
+        -1, message, sizeof(message), NULL, NULL,
+        u2ec_test_recvfrom) == -1);
+    assert(errno == EINVAL);
+    errno = 0;
+    assert(u2ec_recvfrom_exact_with(
+        sockets[0], message, sizeof(message), NULL, NULL, NULL) == -1);
+    assert(errno == EINVAL);
+
+    assert(close(sockets[0]) == 0);
+    assert(close(sockets[1]) == 0);
+}
+
+
+static void
 test_discovery_commands_are_read_as_complete_stream_tokens(void)
 {
     int sockets[2];
@@ -1467,6 +1554,7 @@ main(void)
     test_usb_selection_indices_and_variable_interface_records_are_bounded();
     test_pipe_handle_decoding_validates_encoded_indices();
     test_pipe_handle_decoding_rejects_underflow_and_null_outputs();
+    test_udp_discovery_datagrams_must_be_exact_and_retry_eintr();
     test_discovery_commands_are_read_as_complete_stream_tokens();
     test_select_retries_restore_fdsets_and_preserve_errors();
     test_select_and_pselect_bound_eintr_retries();
