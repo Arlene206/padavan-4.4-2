@@ -1,3 +1,9 @@
+## 2026-12-06 UTC — Repair the seven-VIF wireless aggregate source contract
+
+- The seven-slot C regression compiled and ran successfully in Wireless #47633780093 on 04f764767d70c887d48c291e7bf644aad4ab4da9, but the following static contract failed because it still asserted the old “main AP down” / “WDS0 active” four-snapshot fixture. The failure was in stale test expectations, not production behavior or the new C runtime test.
+- Updated the source contract to check the WDS0–WDS3 loop and seven-snapshot call, and extended the board-guard step to verify all seven exact VIF identifiers appear in both 2.4 GHz and 5 GHz production arrays.
+- AI handoff #47633780043 and workflow-size #47633780063 PASS on 04f7647. The corrected Wireless rerun is pending. The WDS selector XY-C1 #47632605309 is L3 PASS; MLME LED source XY-C1 #47633450798 remains in progress at Build on 7a56680. Hardware L4 NOT VERIFIED.
+
 ## 2026-12-06 UTC — Exercise all seven wireless VIFs in the aggregate regression
 
 - The WDS selector firmware source is now L3 verified: exact XY-C1 run #47632605309 on e1c9598829175dd731116ad6b4f8bf076d00b4fc completed Build XY-C1, TRX verification and artifact upload PASS. Artifact #15980399215 is 12,953,769 bytes, digest be6d4dccbff6e1b931722034f85d6a211df9f9d89eedbbe20cfb1a61a9a03d1e. This evidence applies to the WDS selector source, not the later LED-display change.

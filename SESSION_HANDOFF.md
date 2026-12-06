@@ -1,30 +1,29 @@
 ## Current repository state
 
-- Live main at the start of this checkpoint: 7a56680cef167907a6422c32f5e811c8c7427e41. The shared WDS1–WDS3 target lookup fix is in b8e77570e20f77b503aec49a992c936b4323947b; host selector regression #47632337617 passed on source-equivalent tree 506c2784e71d75adb547aa4ff21f9360d37f7465.
+- Live main at the start of this correction: 04f764767d70c887d48c291e7bf644aad4ab4da9. The production WDS selector fix is in b8e77570e20f77b503aec49a992c936b4323947b; its all-VIF host regression passed in Wireless #47632337617, and its production source passed XY-C1 Build/TRX/artifact in #47632605309 on e1c9598829175dd731116ad6b4f8bf076d00b4fc.
 - Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807 and is read-only.
-- Main-only development; use complete Git data trees, one atomic main commit per logical task and non-forced expected-SHA updates. No feature branches, PRs, history rewriting or force pushes.
+- Main-only development. Use complete Git data trees, one atomic main commit per logical task and a non-forced expected-SHA update. No feature branches, PRs, history rewriting or force pushes.
 
 ## Active task
 
-1. This follow-up expands the checked radio aggregate regression to exercise every one of the seven VIF slots, including WDS1, WDS2 and WDS3, and statically binds both 2.4/5 GHz production interface arrays to all seven names.
-2. The preceding production fix makes MLME is_radio_on_wl()/is_radio_on_rt() display accessors call wireless_radio_power_status() and fail closed for probe/NVRAM errors; this fixes the WDS-only front-panel LED mismatch in rc.c. Wireless #47633450791 passed on source SHA 7a56680cef167907a6422c32f5e811c8c7427e41, including GNU89 policy build/runtime and LED caller source contract.
-3. The WDS selector production source is L3 verified: XY-C1 #47632605309 completed PASS on source SHA e1c9598829175dd731116ad6b4f8bf076d00b4fc, with Build XY-C1, TRX verification and artifact upload all PASS. Artifact #15980399215 is 12,953,769 bytes (SHA-256 be6d4dccbff6e1b931722034f85d6a211df9f9d89eedbbe20cfb1a61a9a03d1e). Later commits through 7a56680 did not alter the WDS production source; the new MLME display fix still needs the exact-head XY-C1 run.
-4. XY-C1 #47633450798 on 7a56680cef167907a6422c32f5e811c8c7427e41 remained in Build XY-C1 at last inspection; TRX and artifact are pending. Do not claim L3 for the display fix until all three steps pass on the same production SHA.
-5. Continue an independent caller-backed task while CI is pending; inspect exact failed logs before edits. No local target build or router flash is claimed.
+1. The latest seven-VIF aggregate test change expanded the radio snapshot fixture to seven entries and iterates WDS0–WDS3 at indices 3–6. C compilation and runtime passed, but Wireless #47633780093 then failed at a stale Python source assertion that still required the former "main AP down"/"WDS0 active"/four-entry fixture. This commit updates the source contract to the new test and checks every actual 2.4/5 GHz VIF array member.
+2. The MLME display fix makes is_radio_on_wl()/is_radio_on_rt() call checked wireless_radio_power_status() and fail closed for read errors. Wireless #47633450791 passed on 7a56680cef167907a6422c32f5e811c8c7427e41, including GNU89 policy runtime, display projection tests and rc.c LED caller contract.
+3. The exact production WDS selector XY-C1 #47632605309 has completed PASS: Build, TRX verification and artifact upload all succeeded on source e1c9598829175dd731116ad6b4f8bf076d00b4fc. Artifact #15980399215 is 12,953,769 bytes, SHA-256 be6d4dccbff6e1b931722034f85d6a211df9f9d89eedbbe20cfb1a61a9a03d1e.
+4. The MLME display source still awaits target proof: XY-C1 #47633450798 on source 7a56680cef167907a6422c32f5e811c8c7427e41 was IN_PROGRESS at Build; TRX/artifact had not started at last inspection. The current main after 04f7647 changes only host test/workflow/docs, so this run is source-equivalent for production firmware code.
+5. Continue independent caller-backed work while the target build is pending. Inspect exact failed steps/logs before any further edit.
 
 ## Verification boundary
 
-- Wireless #47633450791 PASS on exact source SHA 7a56680cef167907a6422c32f5e811c8c7427e41. This includes GNU89/Werror compile and runtime of wireless_radio_policy.c, fail-closed display projection cases, all-VIF control contract and actual LED consumer assertions.
-- AI handoff #47633450750 PASS and workflow-size #47633450878 PASS on the same SHA.
-- WDS selector L3 VERIFIED for b8e77570e20f77b503aec49a992c936b4323947b and its production-source descendant e1c9598829175dd731116ad6b4f8bf076d00b4fc: XY-C1 #47632605309 Build/TRX/artifact all PASS; artifact #15980399215 (12,953,769 bytes).
-- Current MLME display/LED source SHA 7a56680cef167907a6422c32f5e811c8c7427e41: Wireless L2 PASS; XY-C1 #47633450798 in progress at Build, TRX/artifact pending.
-- HTTPD #47633450792, watchdog #47633450951, iNIC #47633450774, AP/router mode #47633450953, Process lifecycle inventory #47633450836, MiniUPnP UDP/NFQUEUE/select-FD #47633450863/#47633450898/#47633450829, 802.1x #47633450890, Wireless restart markers #47633450853, USB modem #47633450784 and workflow size #47633450878 completed PASS on 7a56680. NVRAM transaction boundary #47633450823 and Process inventory/lifecycle #47633450826 were still in progress at last inspection.
-- PPP peer-DNS L3 remains verified only for source fa632c5481caa1a84c1cf2b74d17613e40e14e17 (#47630269143 + #47630269064).
-- Production compatibility remains Linux 4.4/MIPS/uClibc/GNU89. Hardware L4 is NOT VERIFIED.
+- Wireless #47633780093 on 04f764767d70c887d48c291e7bf644aad4ab4da9: GNU89 host policy compile/run step PASS; the later source-contract step FAILED solely because its stale assertions described the previous four-entry WDS0 fixture. This correction updates those expectations and adds direct array membership checks. Exact corrected Wireless run pending.
+- AI handoff #47633780043 and workflow size #47633780063 PASS on 04f764767d70c887d48c291e7bf644aad4ab4da9.
+- Wireless #47633450791 PASS on 7a56680cef167907a6422c32f5e811c8c7427e41 for MLME display/LED source contract and host runtime tests.
+- WDS selector L3 VERIFIED: XY-C1 #47632605309 on e1c9598829175dd731116ad6b4f8bf076d00b4fc completed Build/TRX/artifact; artifact #15980399215.
+- MLME display source L3 remains pending: XY-C1 #47633450798 on 7a56680cef167907a6422c32f5e811c8c7427e41 at Build at last check. It validates the same production source as current main; the later change is test/workflow/docs only.
+- Hardware L4 is NOT VERIFIED. Compatibility target remains Linux 4.4/MIPS/uClibc/GNU89.
 
 ## Exact first action for the next GPT
 
-Fetch live main and enumerate push Actions for that exact SHA. Inspect Wireless, AI handoff and workflow-size first, then XY-C1 Build/TRX/artifact for the MLME display source. Verify the expanded seven-slot aggregate regression on its exact Wireless head. Continue independent work while any exact-head run is pending; do not alter the frozen backup or attribute a skipped firmware build to production source.
+Fetch live main and exact-head push Actions. Confirm the corrected Wireless static contract, GNU89 regression and array membership checks pass. Then inspect XY-C1 #47633450798: Build XY-C1, TRX verification and artifact upload must all pass before marking the MLME display source L3. Continue independent work while any run is pending; do not edit the frozen backup.
 
 ## Mandatory handoff checkpoint
 

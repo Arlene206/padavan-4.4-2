@@ -2116,9 +2116,9 @@ jobs:
           assert "test_radio_interface_aggregate_preserves_or_semantics_and_probe_errors" in test
           test_compact = "".join(test.split())
           assert "snapshots[0].status=-EACCES" in test_compact
-          assert "main AP down" in test
-          assert "WDS0 active" in test
-          assert "wireless_radio_interfaces_any_up_status(snapshots,4,&is_up)!=0" in test_compact
+          assert "WDS3 at index six" in test
+          assert "for(i=3;i<7;++i)" in test_compact
+          assert "wireless_radio_interfaces_any_up_status(snapshots,7,&is_up)!=0" in test_compact
           assert "wireless_radio_interfaces_any_up_status(snapshots,3,&is_up)!=-EACCES" in test_compact
 
           print("Control radio tri-state virtual-interface snapshot contract: PASS")
@@ -2138,6 +2138,18 @@ jobs:
           assert (
               "static const char *const wireless_radio_rt_interfaces[]" in source
           )
+          wl_start = source.index("static const char *const wireless_radio_wl_interfaces[]")
+          wl_end = source.index("};", wl_start)
+          rt_start = source.index("static const char *const wireless_radio_rt_interfaces[]")
+          rt_end = source.index("};", rt_start)
+          for name in ("IFNAME_5G_MAIN", "IFNAME_5G_GUEST", "IFNAME_5G_APCLI",
+                       "IFNAME_5G_WDS0", "IFNAME_5G_WDS1", "IFNAME_5G_WDS2",
+                       "IFNAME_5G_WDS3"):
+              assert name in source[wl_start:wl_end]
+          for name in ("IFNAME_2G_MAIN", "IFNAME_2G_GUEST", "IFNAME_2G_APCLI",
+                       "IFNAME_2G_WDS0", "IFNAME_2G_WDS1", "IFNAME_2G_WDS2",
+                       "IFNAME_2G_WDS3"):
+              assert name in source[rt_start:rt_end]
           wl_start = source.index("static const char *const wireless_radio_wl_interfaces[]")
           wl_end = source.index("};", wl_start)
           rt_start = source.index("static const char *const wireless_radio_rt_interfaces[]")
