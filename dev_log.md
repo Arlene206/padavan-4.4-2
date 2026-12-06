@@ -1,3 +1,10 @@
+## 2026-12-06 UTC — Align MTD storage checker with exact-target move helpers
+
+- The Storage hotplug job on the corrected checker tree passed the generated-hook/Optware checks and reached `scripts/check_storage_safe_remove.py`. That checker still expected the old MTD `mv -n`/`mv -f` file publications and direct `mv` directory transactions.
+- Match file publications to `mv -nT` and `mv -fT`; match load/restore backup, install and rollback calls to `func_move_directory_exact()`. Add an explicit source-contract assertion for the helper's `mv -nT` operation and source-absence postcondition.
+- Re-run the exact Storage host and firmware BusyBox regressions after this checker-only update. No production shell source changed.
+
+---
 ## 2026-12-06 UTC — Match MTD fill contract to exact-target publication
 
 - The Storage hotplug run on `53dfea8252cbeb64230c5fc204266ad51d0fcebd` passed the embedded caller graph, then failed in `scripts/check_storage_safe_remove.py`: its MTD fill contract still expected `mv -n`.

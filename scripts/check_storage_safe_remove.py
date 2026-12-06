@@ -294,6 +294,10 @@ require('[ -L "$target" ] || [ ! -f "$target" ]' in fill_set_mode and
         'if ! chmod "$mode" "$target"; then' in fill_set_mode and
         'Cannot set default file mode:' in fill_set_mode,
         "MTD fill must verify each generated file and propagate chmod failure")
+directory_move = body(mtd_storage, "func_move_directory_exact()")
+require('mv -nT "$source_path" "$target_path"' in directory_move and
+        '[ ! -e "$source_path" ] && [ ! -L "$source_path" ]' in directory_move,
+        "MTD directory transactions must use no-clobber exact-target move and verify source removal")
 fill_begin = body(mtd_storage, "func_fill_begin_file()")
 fill_abort = body(mtd_storage, "func_fill_abort_file()")
 fill_publish = body(mtd_storage, "func_fill_publish_file()")
@@ -1828,10 +1832,10 @@ mtd_save_start = mtd_storage.index(mtd_save_marker) + 1
 mtd_save_end = mtd_storage.index("\nfunc_backup()", mtd_save_start)
 mtd_save = mtd_storage[mtd_save_start:mtd_save_end]
 require('md5sum "$tmp" > "$hash_tmp"' in mtd_save and
-        'mv -f "$hash_tmp" "$hsh"' in mtd_save,
+        'mv -fT "$hash_tmp" "$hsh"' in mtd_save,
         "MTD save must stage its content hash")
 require(mtd_save.index("if mtd_write write") <
-        mtd_save.index('mv -f "$hash_tmp" "$hsh"'),
+        mtd_save.index('mv -fT "$hash_tmp" "$hsh"'),
         "MTD hash checkpoint must be published only after flash success")
 require("MTD write succeeded but storage hash checkpoint failed" in mtd_save and
         'rm -f "$tmp" "$tbz" "$hash_tmp"' in mtd_save,
@@ -1851,10 +1855,10 @@ for token in ('load_storage=$(func_mk_private_stage_dir "${storage_parent}/.${st
               'if [ -L "$load_storage/start_script.sh" ] || [ ! -f "$load_storage/start_script.sh" ]; then',
               'if ! tar xf "$tmp" -C "$load_storage" 2>/dev/null; then',
               'if ! md5sum "$tmp" > "$hash_tmp"; then',
-              'mv "$dir_storage" "$backup_storage"',
-              'mv "$load_storage" "$dir_storage"',
-              'mv "$backup_storage" "$dir_storage"',
-              'if ! mv -f "$hash_tmp" "$hsh"; then',
+              'func_move_directory_exact "$dir_storage" "$backup_storage"',
+              'func_move_directory_exact "$load_storage" "$dir_storage"',
+              'func_move_directory_exact "$backup_storage" "$dir_storage"',
+              'if ! mv -fT "$hash_tmp" "$hsh"; then',
               'if ! rm -f "$slk"; then'):
     require(token in mtd_load, "MTD load misses " + token)
 lock_cleanup_check = 'if ! rm -f "$slk"; then'
@@ -1870,9 +1874,9 @@ require(mtd_load.count("func_mark_blank_storage") == 2 and
         "MTD load must classify both empty streams through the shared blank helper and retain checked successful-load cleanup")
 require(mtd_load.index('if ! (ulimit -f "$load_max_blocks"') < mtd_load.index('if ! tar xf') <
         mtd_load.index('if [ -L "$load_storage/start_script.sh" ]') <
-        mtd_load.index('if ! md5sum') < mtd_load.index('mv "$dir_storage" "$backup_storage"') <
-        mtd_load.index('mv "$load_storage" "$dir_storage"') <
-        mtd_load.index('if ! mv -f "$hash_tmp" "$hsh"') <
+        mtd_load.index('if ! md5sum') < mtd_load.index('func_move_directory_exact "$dir_storage" "$backup_storage"') <
+        mtd_load.index('func_move_directory_exact "$load_storage" "$dir_storage"') <
+        mtd_load.index('if ! mv -fT "$hash_tmp" "$hsh"') <
         mtd_load.rindex('if ! rm -f "$slk"; then'),
         "MTD load must validate and stage the full tree before publication")
 require('tar xf "$tmp" -C "$dir_storage"' not in mtd_load and
@@ -2259,8 +2263,8 @@ require('func_mk_private_stage_dir "${dir_storage}.restore"' in restore and 'cp 
         'chmod 755 "$stage_storage"' in restore,
         "storage restore must prepare a complete same-filesystem staging tree")
 require(restore.index("cp -a") < restore.index("func_stop_apps") <
-        restore.index('mv "$dir_storage" "$rollback_storage"') <
-        restore.index('mv "$stage_storage" "$dir_storage"'),
+        restore.index('func_move_directory_exact "$dir_storage" "$rollback_storage"') <
+        restore.index('func_move_directory_exact "$stage_storage" "$dir_storage"'),
         "storage restore must stage before stopping apps and replacing live settings")
 restore_stop = restore[restore.index("if ! func_stop_apps; then"):restore.index("\n\thad_storage=0")]
 require('rm -rf "$stage_storage" "$tmp_storage"' in restore_stop and
@@ -2273,7 +2277,7 @@ require(reset_case.index('func_create_storage_save_lock') < reset_case.index("fu
         reset_case.index("func_reset") < reset_case.index("func_fill") and
         "elif ! func_stop_apps; then" in reset_case,
         "storage reset must establish its save barrier and confirm rstats stop before deleting settings")
-require('mv "$rollback_storage" "$dir_storage"' in restore and
+require('func_move_directory_exact "$rollback_storage" "$dir_storage"' in restore and
         "restore install and rollback both failed" in restore and
         "Cannot prepare complete storage restore tree" in restore,
         "storage restore must preserve and recover the previous directory on install failures")
