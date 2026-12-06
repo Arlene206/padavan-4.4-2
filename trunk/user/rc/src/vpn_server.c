@@ -30,6 +30,7 @@
 #include "vpn_server_lease_policy.h"
 #include "vpn_server_route_acl_policy.h"
 #include "vpn_server_lease_lock.h"
+#include "config_file_sync.h"
 #include "vpn_server_lifecycle_lock.h"
 #include "vpn_server_restart_policy.h"
 #include "vpn_server_callback_policy.h"
@@ -333,10 +334,10 @@ clear_vpns_lease_file(void)
 			goto failed;
 	}
 #if defined(APP_OPENVPN)
-	if (unlink(VPN_SERVER_OPENVPN_PID_FILE) != 0 && errno != ENOENT)
+	if (config_file_unlink_staged(VPN_SERVER_OPENVPN_PID_FILE) != 0)
 		goto failed;
 #endif
-	if (unlink(VPN_SERVER_LEASE_FILE) != 0 && errno != ENOENT)
+	if (config_file_unlink_staged(VPN_SERVER_LEASE_FILE) != 0)
 		goto failed;
 	goto out;
 failed:

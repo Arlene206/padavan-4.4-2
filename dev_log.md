@@ -1,3 +1,11 @@
+## 2026-12-06 — Make VPN lease marker cleanup EINTR-safe
+
+- `clear_vpns_lease_file()` validated the persistent lease inventory, removed peer routes and held the shared lease lock, but then performed raw one-shot `unlink()` calls for the OpenVPN PID marker and lease snapshot. A transient `EINTR` aborted the clear/restart even though the files were safe to remove, leaving stale identity state.
+- Switched both removals to the shared `config_file_unlink_staged()` bounded EINTR helper. The existing order is preserved: peer cleanup first, then OpenVPN PID marker, then lease inventory, all before releasing the lease lock; a non-retryable failure still aborts and preserves the errno.
+- Extended the VPN source checker to require both helper calls and no raw unlink, and the VPN workflow now compiles/runs the shared unlink fault-injection regression under ASan/UBSan. Exact-head Actions pending. Physical router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Exact-head storage hotplug regression green
 
 - Exact main `aea4eab544dc616e757e2491c9667d0a6265cab8`: USB storage hotplug stability #47680181590 PASS after the checker loaded both `storage_home_link_policy.h` and `tests/storage_home_link_policy.c`. This closes the consecutive checker-only failures on 98c/bb961; the production readlink guard and GNU89 policy regression passed the full workflow.

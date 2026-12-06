@@ -125,6 +125,8 @@ wait_policy=read("trunk/user/rc/src/service_wait_policy.h")
 wait_test=read("trunk/user/rc/src/tests/service_wait_policy.c")
 retry_policy=read("trunk/user/rc/src/rc_io_retry_policy.h")
 retry_policy_test=read("trunk/user/rc/src/tests/rc_io_retry_policy.c")
+config_file_sync=read("trunk/user/rc/src/config_file_sync.h")
+config_file_sync_test=read("trunk/user/rc/src/tests/config_file_sync_parent_path.c")
 cert_script=read("trunk/user/openvpn/openvpn-cert.sh")
 cert_input_policy=read("trunk/user/rc/src/openvpn_cert_input_policy.h")
 cert_input_policy_test=read("trunk/user/rc/src/tests/openvpn_cert_input_policy.c")
@@ -333,6 +335,15 @@ root_lease_clear=body(vpn,"static int\nclear_vpns_lease_file")
 root_lease_clear_compact="".join(root_lease_clear.split())
 require("rc_io_open_with_retry(VPN_SERVER_LEASE_FILE,O_RDONLY|O_NOFOLLOW|O_CLOEXEC,rc_io_system_open,NULL)" in root_lease_clear_compact,
         "VPN lease clear must retry EINTR without weakening O_NOFOLLOW/CLOEXEC")
+require('#include "config_file_sync.h"' in vpn and
+        "config_file_unlink_staged(VPN_SERVER_OPENVPN_PID_FILE)" in root_lease_clear_compact and
+        "config_file_unlink_staged(VPN_SERVER_LEASE_FILE)" in root_lease_clear_compact and
+        "unlink(" not in root_lease_clear,
+        "VPN lease cleanup must use bounded EINTR-safe unlink for both identity markers")
+require("CONFIG_FILE_SYNC_MAX_UNLINK_EINTR_RETRIES" in config_file_sync and
+        "test_staged_unlink_retries_eintr_and_preserves_errors" in config_file_sync_test and
+        "test_staged_unlinkat_retries_eintr_and_preserves_errors" in config_file_sync_test,
+        "VPN marker removal must retain the shared bounded unlink retry regression")
 lease_append_compact="".join(body(vpn,"append_vpns_lease_record(const char *record, size_t record_length)").split())
 require("rc_io_open_with_mode_retry(VPN_SERVER_LEASE_FILE,O_RDWR|O_APPEND|O_CREAT|O_NOFOLLOW,S_IRUSR|S_IWUSR,rc_io_system_open_with_mode,NULL)" in lease_append_compact,
         "VPN lease append must retry EINTR while preserving O_CREAT mode")
@@ -349,8 +360,8 @@ ordered(root_lease_clear, [
     "fstat(lease_fd, &lease_stat)",
     "vpn_server_lease_read_records(input, records, MAX_CLIENTS_NUM,",
     "vpn_server_lease_cleanup_records(records, record_count,",
-    "unlink(VPN_SERVER_OPENVPN_PID_FILE)",
-    "unlink(VPN_SERVER_LEASE_FILE)",
+    "config_file_unlink_staged(VPN_SERVER_OPENVPN_PID_FILE)",
+    "config_file_unlink_staged(VPN_SERVER_LEASE_FILE)",
     "vpn_server_lease_lock_release(lock_fd)",
 ], "root lease clear replays peer cleanup before removing markers")
 
