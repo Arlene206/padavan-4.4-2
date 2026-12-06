@@ -1,3 +1,11 @@
+## 2026-12-06 — Finish HTTPD embedded VPN lease cleanup contract migration
+
+- Exact `ef127fcc` HTTPD Security #47681328385 passed its earlier lease-prune check after the first workflow correction, then reached a second legacy assertion in the same embedded Python checker: it still required raw `unlink(VPN_SERVER_LEASE_FILE)` in `clear_vpns_lease_file()`.
+- Updated this second assertion to require bounded helper removal for both the OpenVPN PID marker and VPN lease snapshot, and forbid raw `unlink()` inside the locked clear function. This matches the implementation's locked marker order and prevents the source contract from regressing to one-shot cleanup.
+- Exact `ef127fcc` NFQUEUE #47681328363 PASS; workflow-size guard #47681328294 PASS; AI handoff contract #47681328282 PASS. HTTPD Security failed only at this second stale assertion. Physical router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Update HTTPD workflow VPN lease-pruning contract
 
 - Exact `3d1176ef` HTTPD Security #47680937951 failed at `Check VPN server lease pruning fails closed`, because its embedded source checker still demanded raw `unlink(temp_path)` after `vpns_prune_lease_file()` had moved to the shared bounded EINTR cleanup helper.

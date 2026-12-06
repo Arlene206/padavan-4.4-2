@@ -5943,7 +5943,9 @@ jobs:
           assert "current.st_ino != original->st_ino" in rollback
           lease_clear = vpn_server[lease_clear_start:vpn_server.index("\nstatic int", lease_clear_start)]
           assert "vpn_server_lease_lock_acquire(VPN_SERVER_LEASE_LOCK_FILE)" in lease_clear
-          assert "unlink(VPN_SERVER_LEASE_FILE)" in lease_clear
+          assert "config_file_unlink_staged(VPN_SERVER_OPENVPN_PID_FILE)" in lease_clear
+          assert "config_file_unlink_staged(VPN_SERVER_LEASE_FILE)" in lease_clear
+          assert "unlink(" not in lease_clear
           assert "vpn_server_lease_lock_release(lock_fd)" in lease_clear
           assert "clear_vpns_lease_file()" in vpn_server
           
