@@ -1,3 +1,12 @@
+## 2026-12-07 — Ensure XY-C1 watches the XUPnPD recursive sync production header
+
+- The compact XUPnD checker failure was fixed in parent `22b9f339d7bec00018e5b6b735df593394dade1b`: the redundant whitespace-sensitive marker loop was removed without weakening normalized source assertions. Exact WAN route push #47699213474 passed on that SHA, including the XUPnPD directory-copy C regression.
+- Parent `ae9f61f7af63fdea1d4d9cead795d959f44b1ca6` adds a fault-injected FIFO case proving special files fail closed and are discarded before publication. Its exact-head WAN route #47699379486 and XY-C1 #47699379495 were in progress at the time of this checkpoint.
+- `xupnpd_config_directory_copy_policy.h` is a production header included by `net.c`; a header-only change can bypass the XY-C1 trigger unless the path is listed explicitly. Added it beside the existing XUPnPD config header in the XY-C1 production-input allowlist. The WAN route workflow already covers the policy header/test for push and pull_request.
+- THIS COMMIT changes only the XY-C1 workflow path filter and continuity records; no firmware source or test implementation changed. No local checkout is available, so local commands were NOT RUN. Product-source baseline remains `ba62bf6ce21629bac3913b3ca03e062c5ebed8cb`. Router hardware L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Preserve WAN6 teardown recovery identity and reconcile unknown WAN PVID state
 
 - Native WAN6 startup cleanup retained kernel/client state when a partially-started DHCPv6 client could not be stopped, but could return before publishing `ifname6`. The next teardown could then lack a recovery handle. Commit `8119da39cb8df5a542f905008b9e11e0e49fa9b7` adds a validated best-effort identity publication before the safety-preserving early return, restores the original stop errno, and adds success/NVRAM-write-failure policy regressions. WAN IPv6 native route rollback #47694845667 and DHCP callback #47694845634 passed.
