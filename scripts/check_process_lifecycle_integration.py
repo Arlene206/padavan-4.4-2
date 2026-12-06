@@ -781,7 +781,11 @@ assert "return rc_first_service_start_status(start_status, launch_status);" in i
 assert "net_iptv_proxy_nvram_settings_read(&settings)" in igmpproxy_wrapper
 assert "start_igmpproxy_with_settings_locked(wan_ifname, &settings)" in igmpproxy_wrapper
 assert '#include "igmpproxy_config_file.h"' in net_source
-assert "igmpproxy_config_publish(igmpproxy_conf, &config_values)" in igmpproxy_start
+assert "igmpproxy_config_publish(" in igmpproxy_start
+assert "&retained_config_path" in igmpproxy_start
+assert "&config_cleanup_status" in igmpproxy_start
+assert "recovery file retained at %s" in igmpproxy_start
+assert "free(retained_config_path);" in igmpproxy_start
 assert 'igmpproxy config publication failed (status=%d)' in igmpproxy_start
 assert igmpproxy_start.index("igmpproxy_config_publish(") < igmpproxy_start.index('eval("/bin/igmpproxy", igmpproxy_conf)')
 assert "return rc_first_service_start_status(start_status," in igmpproxy_start
