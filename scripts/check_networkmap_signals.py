@@ -267,6 +267,15 @@ assert "NETWORKMAP_ARP_PACKET_BUFFER packet_buffer;" in sent_arp
 assert "bzero(packet_buffer.data, sizeof(packet_buffer.data));" in sent_arp
 assert "arp = (ARP_HEADER *)packet_buffer.data;" in sent_arp
 assert "sendto(raw_sockfd, packet_buffer.data, NETWORKMAP_ARP_PACKET_SEND_SIZE" in sent_arp
+assert "networkmap_arp_sendto_exact(" in sent_arp
+assert "sendto(raw_sockfd, packet_buffer.data" not in sent_arp
+sendto_policy = function_body(arp_policy, "networkmap_arp_sendto_exact_with(")
+assert "NETWORKMAP_ARP_SEND_MAX_EINTR_RETRIES" in sendto_policy
+assert "errno == EINTR" in sendto_policy
+assert "errno = EIO" in sendto_policy
+assert "test_arp_sendto_retries_eintr_and_requires_full_frames" in arp_test
+assert "test_arp_sendto_retries_eintr_and_requires_full_frames();" in arp_test
+
 assert "char raw_buffer[46]" not in sent_arp
 assert "#define NETWORKMAP_ARP_PACKET_SEND_SIZE 46U" in packet_buffer_policy
 

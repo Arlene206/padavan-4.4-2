@@ -1,3 +1,9 @@
+## 2026-12-06 — Retry interrupted networkmap ARP probes
+
+- `sent_arppacket()` issued a one-shot AF_PACKET `sendto()`. A transient `EINTR` marked a healthy peer probe as locally failed and deferred it to the longer retry interval, rather than sending the frame.
+- Added bounded EINTR retry for the link-layer datagram and require an exact full-frame result; unexpected short sends become `EIO`. Production ARP probing now uses the helper, while existing probe accounting still increments the missing-response counter only after a successful full send.
+- Added GNU89 ASan/UBSan coverage for interrupted-then-success delivery, exact retry exhaustion/no datagram, short send, non-EINTR error preservation and invalid arguments. Exact-head networkmap workflow and firmware XY-C1 are pending at publication; no firmware L3 or physical-router L4 claim.
+
 ## 2026-12-06 — Retry interrupted U2EC UDP discovery replies
 
 - After hardening GETIP datagram parsing, the discovery response still used a single-shot `sendto()`; a transient `EINTR` caused a valid discovery request to receive no reply. A short positive result was also not distinguished from a complete datagram send.

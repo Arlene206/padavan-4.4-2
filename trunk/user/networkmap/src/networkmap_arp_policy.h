@@ -4,6 +4,8 @@
 #include <errno.h>
 #include <stdint.h>
 #include <stddef.h>
+#include <sys/types.h>
+#include <sys/socket.h>
 
 #include <errno.h>
 #include <arpa/inet.h>
@@ -248,6 +250,60 @@ static inline int
 networkmap_arp_datagram_fits(size_t received_length, size_t buffer_capacity)
 {
 	return buffer_capacity != 0U && received_length <= buffer_capacity;
+}
+
+/*
+ * ARP probes are independent link-layer datagrams. Retry a transient EINTR
+ * without aging the peer, and accept only an atomic full-frame send.
+ */
+#define NETWORKMAP_ARP_SEND_MAX_EINTR_RETRIES 8U
+
+typedef ssize_t (*networkmap_arp_sendto_function)(
+	int, const void *, size_t, int, const struct sockaddr *, socklen_t);
+
+static inline int
+networkmap_arp_sendto_exact_with(networkmap_arp_sendto_function sender,
+				 int socket_fd, const void *buffer, size_t length,
+				 const struct sockaddr *destination,
+				 socklen_t destination_length)
+{
+	unsigned int retries = 0;
+
+	if (!sender || socket_fd < 0 || !buffer || length == 0U ||
+	    ((destination == NULL) != (destination_length == 0U))) {
+		errno = EINVAL;
+		return -1;
+	}
+
+	for (;;) {
+		ssize_t sent = sender(socket_fd, buffer, length, 0,
+				     destination, destination_length);
+
+		if (sent >= 0) {
+			if ((size_t)sent == length)
+				return 0;
+			errno = EIO;
+			return -1;
+		}
+		if (errno == EINTR &&
+		    retries < NETWORKMAP_ARP_SEND_MAX_EINTR_RETRIES) {
+			++retries;
+			continue;
+		}
+		if (errno <= 0)
+			errno = EIO;
+		return -1;
+	}
+}
+
+static inline int
+networkmap_arp_sendto_exact(int socket_fd, const void *buffer, size_t length,
+			    const struct sockaddr *destination,
+			    socklen_t destination_length)
+{
+	return networkmap_arp_sendto_exact_with(
+		sendto, socket_fd, buffer, length,
+		destination, destination_length);
 }
 
 #define NETWORKMAP_PROBE_PENDING_MAX 15U

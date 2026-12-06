@@ -1,8 +1,119 @@
 #include <assert.h>
 #include <errno.h>
 #include <stdio.h>
+#include <string.h>
+#include <sys/socket.h>
+#include <unistd.h>
 
 #include "networkmap_arp_policy.h"
+
+static unsigned int networkmap_test_sendto_eintr;
+static unsigned int networkmap_test_sendto_calls;
+static int networkmap_test_sendto_short;
+static int networkmap_test_sendto_error;
+
+static ssize_t
+networkmap_test_sendto(int fd, const void *buffer, size_t length, int flags,
+                       const struct sockaddr *address,
+                       socklen_t address_length)
+{
+	++networkmap_test_sendto_calls;
+	if (networkmap_test_sendto_eintr != 0U) {
+		--networkmap_test_sendto_eintr;
+		errno = EINTR;
+		return -1;
+	}
+	if (networkmap_test_sendto_error != 0) {
+		errno = networkmap_test_sendto_error;
+		return -1;
+	}
+	if (networkmap_test_sendto_short)
+		return length > 0U ? (ssize_t)(length - 1U) : 0;
+	return sendto(fd, buffer, length, flags, address, address_length);
+}
+
+static void
+test_arp_sendto_retries_eintr_and_requires_full_frames(void)
+{
+	int sockets[2];
+	unsigned char packet[46U];
+	unsigned char received[46U];
+	ssize_t received_length;
+
+	assert(socketpair(AF_UNIX, SOCK_DGRAM, 0, sockets) == 0);
+	memset(packet, 0x5a, sizeof(packet));
+
+	/* An interrupted probe is retried and delivered exactly once. */
+	networkmap_test_sendto_eintr = 2U;
+	networkmap_test_sendto_calls = 0U;
+	assert(networkmap_arp_sendto_exact_with(
+		networkmap_test_sendto, sockets[0], packet, sizeof(packet),
+		NULL, 0U) == 0);
+	assert(networkmap_test_sendto_calls == 3U);
+	received_length = recv(sockets[1], received, sizeof(received), 0);
+	assert(received_length == (ssize_t)sizeof(packet));
+	assert(memcmp(received, packet, sizeof(packet)) == 0);
+
+	/* Eight retries plus the initial attempt are the complete retry budget. */
+	networkmap_test_sendto_eintr =
+		NETWORKMAP_ARP_SEND_MAX_EINTR_RETRIES + 1U;
+	networkmap_test_sendto_calls = 0U;
+	errno = 0;
+	assert(networkmap_arp_sendto_exact_with(
+		networkmap_test_sendto, sockets[0], packet, sizeof(packet),
+		NULL, 0U) == -1);
+	assert(errno == EINTR);
+	assert(networkmap_test_sendto_calls ==
+	       NETWORKMAP_ARP_SEND_MAX_EINTR_RETRIES + 1U);
+	errno = 0;
+	assert(recv(sockets[1], received, sizeof(received), MSG_DONTWAIT) == -1);
+	assert(errno == EAGAIN || errno == EWOULDBLOCK);
+
+	/* A partial datagram is not counted as a successful ARP probe. */
+	networkmap_test_sendto_eintr = 0U;
+	networkmap_test_sendto_short = 1;
+	networkmap_test_sendto_calls = 0U;
+	errno = 0;
+	assert(networkmap_arp_sendto_exact_with(
+		networkmap_test_sendto, sockets[0], packet, sizeof(packet),
+		NULL, 0U) == -1);
+	assert(errno == EIO);
+	assert(networkmap_test_sendto_calls == 1U);
+	errno = 0;
+	assert(recv(sockets[1], received, sizeof(received), MSG_DONTWAIT) == -1);
+	assert(errno == EAGAIN || errno == EWOULDBLOCK);
+
+	/* Non-EINTR errors are returned immediately and preserved. */
+	networkmap_test_sendto_short = 0;
+	networkmap_test_sendto_error = EACCES;
+	networkmap_test_sendto_calls = 0U;
+	errno = 0;
+	assert(networkmap_arp_sendto_exact_with(
+		networkmap_test_sendto, sockets[0], packet, sizeof(packet),
+		NULL, 0U) == -1);
+	assert(errno == EACCES);
+	assert(networkmap_test_sendto_calls == 1U);
+	networkmap_test_sendto_error = 0;
+
+	/* Invalid descriptors, missing callbacks and mismatched address arguments fail. */
+	errno = 0;
+	assert(networkmap_arp_sendto_exact_with(
+		networkmap_test_sendto, -1, packet, sizeof(packet), NULL, 0U) == -1);
+	assert(errno == EINVAL);
+	errno = 0;
+	assert(networkmap_arp_sendto_exact_with(
+		NULL, sockets[0], packet, sizeof(packet), NULL, 0U) == -1);
+	assert(errno == EINVAL);
+	errno = 0;
+	assert(networkmap_arp_sendto_exact_with(
+		networkmap_test_sendto, sockets[0], packet, sizeof(packet),
+		NULL, (socklen_t)sizeof(struct sockaddr)) == -1);
+	assert(errno == EINVAL);
+
+	assert(close(sockets[0]) == 0);
+	assert(close(sockets[1]) == 0);
+}
+
 
 static void
 test_interface_name_must_fit_the_ifreq_field(void)
@@ -226,6 +337,7 @@ main(void)
 	test_interface_name_must_fit_the_ifreq_field();
 	test_invalid_interface_indices_are_rejected_before_binding();
 	test_truncated_arp_datagrams_are_rejected();
+	test_arp_sendto_retries_eintr_and_requires_full_frames();
 	test_failed_local_probe_does_not_age_client();
 	test_successful_probe_increments_pending_and_sets_normal_delay();
 	test_probe_pending_saturates_without_four_bit_wraparound();

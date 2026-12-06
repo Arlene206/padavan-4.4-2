@@ -217,7 +217,9 @@ sent_arppacket(int raw_sockfd, struct in_addr *dst_ip)
 	memset(arp->dest_hwaddr, 0xFF, 6);
 	memcpy(arp->dest_ipaddr, dst_ip, 4);
 
-	if ((sendto(raw_sockfd, packet_buffer.data, NETWORKMAP_ARP_PACKET_SEND_SIZE, 0, (struct sockaddr *)&dst_sockll, sizeof(dst_sockll))) < 0) {
+	if (networkmap_arp_sendto_exact(
+		raw_sockfd, packet_buffer.data, NETWORKMAP_ARP_PACKET_SEND_SIZE,
+		(struct sockaddr *)&dst_sockll, sizeof(dst_sockll)) < 0) {
 		perror("sendto");
 		return 1;
 	}
