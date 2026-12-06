@@ -122,6 +122,23 @@ opt_bind = mount_caller.index('mount -o bind "$2/opt" /opt')
 require(opt_source_guard < opt_source_status < opt_bind and
         'refusing unsafe or symbolic-link Optware source directory' in mount_caller,
         "opt-mount must reject symlinked removable /opt sources before binding")
+
+mount_setup_start = mount_caller.index("# The filesystem under /opt belongs")
+mount_services_start = mount_caller.index("if ! optware_lifecycle_start_services /opt/etc/init.d; then")
+pre_service_setup = mount_caller[mount_setup_start:mount_services_start]
+require("optware_mount_owned=1" in mount_caller and
+        mount_caller.index("optware_mount_owned=1") > opt_bind and
+        "optware_abort_mount()" in mount_caller and
+        "optware_lifecycle_swapoff_file /opt/.swap" in mount_caller and
+        "optware_lifecycle_umount_opt" in mount_caller,
+        "failed Optware setup must track and safely release its owned bind mount")
+require("optware_abort_failed_setup" in pre_service_setup and
+        "optware_release_lifecycle_lock" not in pre_service_setup,
+        "every post-bind pre-service setup failure must use the verified rollback path")
+require("Optware failed-setup rollback preserves swap, mount and host-link invariants: PASS" in start_test,
+        "missing Optware bind-mount rollback regression")
+require("retaining /opt because hook rollback may be incomplete" in mount_caller,
+        "failed service-hook rollback must retain /opt for safe recovery")
 require('Optware mount rejects symlinked /opt sources: PASS' in start_test,
         "missing removable /opt source symlink regression")
 require('Optware mount-start NVRAM marker propagates set errors: PASS' in start_test,

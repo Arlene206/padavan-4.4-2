@@ -1,3 +1,11 @@
+## 2026-12-06 UTC — Enforce Optware failed-setup rollback in CI source contract
+
+- Extend the Optware lifecycle source checker to verify that the bind mount is marked as owned only after a successful bind, every pre-service post-bind error takes the common rollback path, and rollback verifies swapoff before attempting unmount. The checker also protects the intentional fail-closed choice to retain /opt when service-hook rollback may be incomplete.
+- Require the new regression marker that covers successful rollback, swap-inventory failure, unmount failure, lock release and retry recovery. No production source changed in this contract-only follow-up.
+- The exact process-lifecycle workflow exercises the shell test and this checker; storage-hotplug workflow dispatch still has a separate zero-job failure and must not be reported as passing.
+
+---
+
 ## 2026-12-06 UTC — Correct Optware rollback fixture link recreation
 
 - Review of the new rollback regression caught two test-only defects before treating it as validated: subsequent scenarios recreated symlinks without first removing the links left by the previous scenario, and the swapoff-failure assertion accidentally required the localtime link to be both present and absent.
