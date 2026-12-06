@@ -191,6 +191,10 @@ assert "mtd_seek_absolute(lseek, fd, part_offset)" in writer
 assert "mtd_seek_relative(lseek, fd, (off_t)erasesize)" in writer
 assert "errno = EOVERFLOW;" in mtd_seek_header
 assert "actual != target" in mtd_seek_header
+assert "mtd_io_should_retry(&interruptions, 0)" in mtd_seek_header
+assert "errno = 0;" in mtd_seek_header
+assert "absolute seek did not recover from transient EINTR" in mtd_seek_test
+assert "persistent absolute-seek EINTR was not bounded" in mtd_seek_test
 assert "seek_file(fd, offset, SEEK_CUR) < 0" in mtd_seek_header
 for token in (
     "mtd_seek_absolute", "mtd_seek_relative",
@@ -327,7 +331,9 @@ assert "if (io_error)" in mtd_jffs2
 assert "skip = mtd_replace_jffs2(mtd, fd, (int)physical_offset, jffs2file);" in writer
 assert "if (skip < 0)" in writer and "append JFFS2 data" in writer
 assert "if (close(outfd) < 0 && err == 0)" in mtd_jffs2
-assert "seek_result != (off_t)mtdofs" in mtd_jffs2
+assert '#include "mtd_seek_policy.h"' in mtd_jffs2
+assert "mtd_seek_absolute(lseek, outfd, (size_t)mtdofs)" in mtd_jffs2
+assert "lseek(outfd, (off_t)mtdofs, SEEK_SET)" not in mtd_jffs2
 assert "mtd_write_all(write_file, fd, buffer, erase_size)" in mtd_jffs2_io_header
 assert "mtd_jffs2_read_eraseblock(read, outfd, buf" in mtd_jffs2
 assert "bytes_read = read(outfd, buf, erasesize)" not in mtd_jffs2

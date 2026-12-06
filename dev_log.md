@@ -1,3 +1,10 @@
+## 2026-12-06 — Retry interrupted absolute MTD writer seeks
+
+- The MTD writer routed primary partition and dump/verify absolute reposition operations through `mtd_seek_absolute()`, but that helper was single-shot. The JFFS2 append path in `mtd_write_jffs2()` bypassed it entirely with raw `lseek(outfd, mtdofs, SEEK_SET)`. EINTR could abort a recoverable flash append while positioning the existing filesystem tail.
+- Extended the shared absolute-seek policy to retry only EINTR within the existing bounded MTD retry budget, clear stale errno before each attempt, preserve hard failures, normalize errno-less failures to EIO, and keep verifying the exact returned offset. JFFS2 append now uses the same helper. Relative SEEK_CUR bad-block/page skips remain single-shot because retrying them could advance the flash cursor twice if completion is ambiguous.
+- Added fault-injected transient-EINTR recovery and bounded-exhaustion tests. The storage source contract now requires JFFS2 append to use the shared absolute policy and prevents a raw SEEK_SET regression. Existing MTD workflow path filters cover the changed policy, test, JFFS2 source and checker. Local GNU89 ASan/UBSan host regression PASS; exact-head Actions are pending publication.
+- XY-C1 firmware Build/TRX/artifact and physical-router L4 remain separate verification gates.
+
 ## 2026-12-06 — IGMPproxy patch 103 hunk-count repair and validation
 
 - Exact-head IGMPproxy run #47661043860 first exposed malformed patch 103 hunk counts; a later checker-side hunk-count contract was added to prevent recurrence.

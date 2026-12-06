@@ -31,6 +31,7 @@
 #include "jffs2.h"
 #include "crc32.h"
 #include "mtd.h"
+#include "mtd_seek_policy.h"
 #include "mtd_jffs2_io.h"
 #include "mtd_fixup_policy.h"
 
@@ -429,13 +430,8 @@ int mtd_write_jffs2(const char *mtd, const char *filename, const char *dir)
 		goto done;
 	}
 	mtdofs -= erasesize;
-	{
-		off_t seek_result = lseek(outfd, (off_t)mtdofs, SEEK_SET);
-		if (seek_result < 0 || seek_result != (off_t)mtdofs) {
-			if (seek_result >= 0) errno = EIO;
-			goto done;
-		}
-	}
+	if (mtd_seek_absolute(lseek, outfd, (size_t)mtdofs) < 0)
+		goto done;
 	ofs = 0;
 	if (!last_ino) last_ino = 1;
 	if (!target_ino) {
