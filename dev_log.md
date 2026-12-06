@@ -1,3 +1,12 @@
+## 2026-12-06 UTC — Reject symlinked paths inside removable Optware trees
+
+- Security review found that the bind-mounted `/opt` root was checked for symlinks, but its child paths were trusted. A removable filesystem could provide a dangling symlink such as `/opt/etc/profile -> /etc/rc.local`; the existing `[ ! -f ]` test treated it as missing and privileged `cat >` followed it into the router rootfs. Symlinked parent directories also redirected `mkdir -p`, `chmod`, and SSH-key copies outside the removable tree.
+- Add a path-component validator for paths rooted beneath `/opt`. It rejects every symlink (including dangling leaves), non-directory ancestors, and leaves of the wrong type while allowing absent paths intended for creation. Create parent directories one at a time instead of using `mkdir -p`, and validate profile, swap, home, SSH, and generated script destinations before use.
+- Extend the existing Optware startup regression to cover a symlinked parent, a dangling output symlink, an outside-root traversal, a symlinked directory leaf, and preservation of an external sentinel. Exact storage hotplug workflow uses the firmware BusyBox ash build for this test; verify it on the resulting SHA.
+- This is a privileged removable-media path-boundary fix. It changes shell setup code, not kernel/driver build inputs; no hardware L4 validation is claimed.
+
+---
+
 ## 2026-12-06 UTC — Preserve last-good filesystem-check logs on publication failure
 
 - Review found that `automount_publish_private_log()` removed the current FAT/NTFS checker result before renaming the complete staged log. If the final `mv` failed, the cleanup path then deleted the empty replacement too, losing the last successful diagnostic snapshot.

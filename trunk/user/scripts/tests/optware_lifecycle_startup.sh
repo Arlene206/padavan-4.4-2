@@ -276,6 +276,48 @@ opt_source_status=$?
 }
 echo "Optware mount rejects symlinked /opt sources: PASS"
 
+# Every existing component under the external /opt tree must be a real
+# directory, and every existing file destination must be a regular file.
+opt_tree="$tmpdir/opt-tree"
+opt_external="$tmpdir/opt-external"
+mkdir -p "$opt_tree" "$opt_external"
+optware_lifecycle_validate_opt_path "$opt_tree" "$opt_tree/etc/profile" file
+mkdir "$opt_tree/etc"
+printf 'outside opt tree sentinel\n' > "$opt_external/profile"
+ln -s "$opt_external" "$opt_tree/etc-link"
+ln -s "$opt_external" "$opt_tree/etc"
+if optware_lifecycle_validate_opt_path "$opt_tree" "$opt_tree/etc/profile" file; then
+	echo "Optware accepted a symlinked parent directory" >&2
+	exit 1
+fi
+[ "$(cat "$opt_external/profile")" = "outside opt tree sentinel" ]
+rm "$opt_tree/etc"
+mkdir "$opt_tree/etc"
+ln -s "$opt_external/missing-profile" "$opt_tree/etc/profile"
+if optware_lifecycle_validate_opt_path "$opt_tree" "$opt_tree/etc/profile" file; then
+	echo "Optware accepted a dangling file symlink" >&2
+	exit 1
+fi
+[ ! -e "$opt_external/missing-profile" ]
+rm "$opt_tree/etc/profile"
+printf 'existing profile\n' > "$opt_tree/etc/profile"
+optware_lifecycle_validate_opt_path "$opt_tree" "$opt_tree/etc/profile" file
+if optware_lifecycle_validate_opt_path "$opt_tree" "$tmpdir/outside-profile" file; then
+	echo "Optware accepted a path outside its root" >&2
+	exit 1
+fi
+if optware_lifecycle_validate_opt_path "$opt_tree" "$opt_tree/etc/../outside" file; then
+	echo "Optware accepted a parent traversal path" >&2
+	exit 1
+fi
+ln -s "$opt_external" "$opt_tree/bin"
+if optware_lifecycle_validate_opt_path "$opt_tree" "$opt_tree/bin" directory; then
+	echo "Optware accepted a symlinked directory leaf" >&2
+	exit 1
+fi
+[ ! -e "$opt_external/created" ]
+echo "Optware bind tree rejects symlinked path components and output leaves: PASS"
+
 # Package updaters must run without inheriting the lock and their failures
 # must remain visible to opt-start.sh instead of being converted to success.
 write_mock "$tmpdir/bin/updater-success" <<'MOCK'

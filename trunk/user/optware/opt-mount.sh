@@ -64,11 +64,35 @@ if [ $? -ne 0 ] ; then
 	exit 1
 fi
 
-# check dirs exist
-for i in "bin" "etc/init.d" "home/admin" "lib" "sbin" "var/log" ; do
-	[ ! -d /opt/${i} ] && mkdir -p /opt/${i}
+# The filesystem under /opt belongs to removable media. Validate each
+# existing component before creating the next one; mkdir -p would follow a
+# symlinked ancestor and could create directories in the router's rootfs.
+for i in "bin" "etc" "etc/init.d" "home" "home/admin" "lib" "sbin" "var" "var/log"; do
+	optware_dir="/opt/$i"
+	if ! optware_lifecycle_validate_opt_path /opt "$optware_dir" directory; then
+		logger -t "$self_name" "refusing symlinked or non-directory Optware path [$optware_dir]"
+		optware_release_lifecycle_lock
+		exit 1
+	fi
+	if [ ! -d "$optware_dir" ] && ! mkdir "$optware_dir"; then
+		logger -t "$self_name" "cannot create Optware directory [$optware_dir]"
+		optware_release_lifecycle_lock
+		exit 1
+	fi
+	if ! optware_lifecycle_validate_opt_path /opt "$optware_dir" directory; then
+		logger -t "$self_name" "Optware directory changed during setup [$optware_dir]"
+		optware_release_lifecycle_lock
+		exit 1
+	fi
 done
 
+# Reject a dangling or live symlink before redirection; -f alone treats a
+# dangling symlink as absent and cat would then write through it as root.
+if ! optware_lifecycle_validate_opt_path /opt /opt/etc/profile file; then
+	logger -t "$self_name" "refusing unsafe Optware profile path"
+	optware_release_lifecycle_lock
+	exit 1
+fi
 # check opt profile exist
 if [ ! -f /opt/etc/profile ] ; then
 	cat > /opt/etc/profile <<EOF
@@ -89,6 +113,11 @@ EOF
 fi
 
 # expand home to opt
+if ! optware_lifecycle_validate_opt_path /opt /opt/home/admin directory; then
+	logger -t "$self_name" "refusing unsafe Optware home directory"
+	optware_release_lifecycle_lock
+	exit 1
+fi
 if [ -d /opt/home/admin ] ; then
 	rm -f /home/admin
 	ln -sf /opt/home/admin /home/admin
@@ -99,14 +128,40 @@ fi
 ln -sf /opt/etc/localtime /etc/localtime
 
 # prepare ssh authorized_keys
-if [ -f /etc/storage/authorized_keys ] && [ ! -f /opt/home/admin/.ssh/authorized_keys ] ; then
-	mkdir -p /opt/home/admin/.ssh
-	cp -f /etc/storage/authorized_keys /opt/home/admin/.ssh
+if [ -f /etc/storage/authorized_keys ]; then
+	if ! optware_lifecycle_validate_opt_path /opt /opt/home/admin/.ssh directory; then
+		logger -t "$self_name" "refusing unsafe Optware SSH directory"
+		optware_release_lifecycle_lock
+		exit 1
+	fi
+	if [ ! -d /opt/home/admin/.ssh ] && ! mkdir /opt/home/admin/.ssh; then
+		logger -t "$self_name" "cannot create Optware SSH directory"
+		optware_release_lifecycle_lock
+		exit 1
+	fi
+	if ! optware_lifecycle_validate_opt_path /opt /opt/home/admin/.ssh directory ||
+	   ! optware_lifecycle_validate_opt_path /opt /opt/home/admin/.ssh/authorized_keys file; then
+		logger -t "$self_name" "refusing unsafe Optware authorized_keys path"
+		optware_release_lifecycle_lock
+		exit 1
+	fi
+	if [ ! -f /opt/home/admin/.ssh/authorized_keys ]; then
+		cp -f /etc/storage/authorized_keys /opt/home/admin/.ssh/authorized_keys || {
+			logger -t "$self_name" "cannot stage Optware authorized_keys"
+			optware_release_lifecycle_lock
+			exit 1
+		}
+		chmod 600 /opt/home/admin/.ssh/authorized_keys
+	fi
 	chmod 700 /opt/home/admin/.ssh
-	chmod 600 /opt/home/admin/.ssh/authorized_keys
 fi
 
 # check swap file exist
+if ! optware_lifecycle_validate_opt_path /opt /opt/.swap file; then
+	logger -t "$self_name" "refusing unsafe Optware swap-file path"
+	optware_release_lifecycle_lock
+	exit 1
+fi
 if [ -z "$mtd_device" ] && [ -f /opt/.swap ] ; then
 	swap_part=`cat /proc/swaps | grep 'partition' 2>/dev/null`
 	swap_file=`cat /proc/swaps | grep 'file' 2>/dev/null`
@@ -118,6 +173,11 @@ fi
 
 # create system tweak script
 system_init_d="/opt/etc/init.d/S01system"
+if ! optware_lifecycle_validate_opt_path /opt "$system_init_d" file; then
+	logger -t "$self_name" "refusing unsafe Optware file path [$system_init_d]"
+	optware_release_lifecycle_lock
+	exit 1
+fi
 if [ ! -f "$system_init_d" ]  ; then
 	cat > "$system_init_d" <<EOF
 #!/bin/sh
@@ -160,6 +220,11 @@ fi
 # create iptables update script
 iptables_script="/opt/bin/update_iptables.sh"
 iptables_init_d="/opt/etc/init.d/S10iptables"
+if ! optware_lifecycle_validate_opt_path /opt "$iptables_script" file; then
+	logger -t "$self_name" "refusing unsafe Optware file path [$iptables_script]"
+	optware_release_lifecycle_lock
+	exit 1
+fi
 if [ ! -f "$iptables_script" ]  ; then
 	cat > "$iptables_script" <<EOF
 #!/bin/sh
@@ -197,6 +262,11 @@ fi
 
 # create script for WPS button events handling
 wps_script="/opt/bin/on_wps.sh"
+if ! optware_lifecycle_validate_opt_path /opt "$wps_script" file; then
+	logger -t "$self_name" "refusing unsafe Optware file path [$wps_script]"
+	optware_release_lifecycle_lock
+	exit 1
+fi
 if [ ! -f "$wps_script" ]  ; then
 	cat > "$wps_script" <<EOF
 #!/bin/sh
@@ -220,6 +290,11 @@ fi
 
 # create script for printer hotplug event handling
 lph_script="/opt/bin/on_hotplug_printer.sh"
+if ! optware_lifecycle_validate_opt_path /opt "$lph_script" file; then
+	logger -t "$self_name" "refusing unsafe Optware file path [$lph_script]"
+	optware_release_lifecycle_lock
+	exit 1
+fi
 if [ ! -f "$lph_script" ]  ; then
 	cat > "$lph_script" <<EOF
 #!/bin/sh

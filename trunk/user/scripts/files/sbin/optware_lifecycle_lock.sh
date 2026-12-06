@@ -297,6 +297,70 @@ optware_lifecycle_umount_opt()
 # Preserve NVRAM backend errors instead of collapsing them into an empty
 # selector. A missing key remains a successful empty result.
 # Report failures when removable-storage startup notification cannot be stored.
+# Validate a path beneath the bind-mounted, potentially untrusted /opt tree.
+# Existing components must be real directories; an existing leaf must have
+# the requested type. Missing components are allowed so callers can create
+# them one at a time without mkdir -p following an earlier symlink.
+optware_lifecycle_validate_opt_path()
+{
+	[ "$#" -eq 3 ] || return 2
+	_optware_path_root=$1
+	_optware_path=$2
+	_optware_path_kind=$3
+
+	case "$_optware_path_root" in
+		/*) ;;
+		*) return 1 ;;
+	esac
+	case "$_optware_path" in
+		"$_optware_path_root"/*) ;;
+		*) return 1 ;;
+	esac
+	case "$_optware_path_kind" in
+		directory|file) ;;
+		*) return 2 ;;
+	esac
+	if [ -L "$_optware_path_root" ] || [ ! -d "$_optware_path_root" ]; then
+		return 1
+	fi
+
+	_optware_path_remaining=${_optware_path#"$_optware_path_root"/}
+	_optware_path_current=$_optware_path_root
+	while :; do
+		case "$_optware_path_remaining" in
+			*/*)
+				_optware_path_component=${_optware_path_remaining%%/*}
+				_optware_path_remaining=${_optware_path_remaining#*/}
+				_optware_path_final=0
+				;;
+			*)
+				_optware_path_component=$_optware_path_remaining
+				_optware_path_remaining=
+				_optware_path_final=1
+				;;
+		esac
+		case "$_optware_path_component" in
+			''|.|..) return 1 ;;
+		esac
+		_optware_path_current="$_optware_path_current/$_optware_path_component"
+		[ ! -L "$_optware_path_current" ] || return 1
+
+		if [ "$_optware_path_final" -eq 1 ]; then
+			if [ -e "$_optware_path_current" ]; then
+				case "$_optware_path_kind" in
+					directory) [ -d "$_optware_path_current" ] || return 1 ;;
+					file) [ -f "$_optware_path_current" ] || return 1 ;;
+				esac
+			fi
+			return 0
+		fi
+		if [ -e "$_optware_path_current" ] &&
+		   [ ! -d "$_optware_path_current" ]; then
+			return 1
+		fi
+	done
+}
+
 # Distinguish a missing optional /opt directory from an unsafe symlink.
 # Return 0 for a real directory, 1 when absent/not a directory, and 3 for a symlink.
 optware_lifecycle_check_opt_source()
