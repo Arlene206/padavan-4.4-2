@@ -3,12 +3,33 @@
 #include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
 #include "lprng_checkpc_mkdir_policy.h"
 
 static int simulate_create_race;
+static unsigned int forbidden_mkdir_calls;
+
+static int
+stat_permission_denied(const char *path, struct stat *status)
+{
+	(void)path;
+	(void)status;
+	errno = EACCES;
+	return -1;
+}
+
+static int
+mkdir_must_not_run(const char *path, mode_t mode)
+{
+	(void)path;
+	(void)mode;
+	++forbidden_mkdir_calls;
+	errno = EPERM;
+	return -1;
+}
 
 static int
 mkdir_create_race(const char *path, mode_t mode)
@@ -55,10 +76,11 @@ test_recursive_creation_and_idempotence(const char *root)
 static void
 test_non_directory_components_are_rejected(const char *root)
 {
-	char regular[512], child[512];
+	char regular[512], child[512], original_child[512];
 	int fd;
 	join_path(regular, sizeof(regular), root, "regular-file");
 	join_path(child, sizeof(child), regular, "child");
+	assert(snprintf(original_child, sizeof(original_child), "%s", child) > 0);
 	fd = open(regular, O_CREAT | O_EXCL | O_WRONLY, 0600);
 	assert(fd >= 0);
 	assert(close(fd) == 0);
@@ -69,6 +91,7 @@ test_non_directory_components_are_rejected(const char *root)
 	errno = 0;
 	assert(lprng_checkpc_mkdir_path(child) == -1);
 	assert(errno == ENOTDIR);
+	assert(strcmp(child, original_child) == 0);
 	assert(access(regular, F_OK) == 0);
 	errno = 0;
 	assert(access(child, F_OK) == -1 && errno == ENOTDIR);
@@ -96,6 +119,48 @@ test_concurrent_creator_eexist_is_accepted(const char *root)
 		path, stat, mkdir_create_race) == 0);
 	assert(simulate_create_race == 0);
 	assert_directory(path);
+}
+
+static void
+test_stat_errors_do_not_trigger_directory_creation(void)
+{
+	char path[] = "/tmp/lprng-checkpc-permission-denied";
+	char original[sizeof(path)];
+
+	memcpy(original, path, sizeof(path));
+	forbidden_mkdir_calls = 0;
+	errno = 0;
+	assert(lprng_checkpc_mkdir_path_with(
+		path, stat_permission_denied, mkdir_must_not_run) == -1);
+	assert(errno == EACCES);
+	assert(forbidden_mkdir_calls == 0);
+	assert(strcmp(path, original) == 0);
+}
+
+static int
+mkdir_create_file_race(const char *path, mode_t mode)
+{
+	int fd;
+	(void)mode;
+	fd = open(path, O_CREAT | O_EXCL | O_WRONLY, 0600);
+	assert(fd >= 0);
+	assert(close(fd) == 0);
+	errno = EEXIST;
+	return -1;
+}
+
+static void
+test_eexist_race_rejects_non_directory(const char *path)
+{
+	char mutable_path[512];
+	int length = snprintf(mutable_path, sizeof(mutable_path), "%s", path);
+	assert(length > 0 && (size_t)length < sizeof(mutable_path));
+	errno = 0;
+	assert(lprng_checkpc_mkdir_path_with(
+		mutable_path, stat, mkdir_create_file_race) == -1);
+	assert(errno == ENOTDIR);
+	assert(access(path, F_OK) == 0);
+	assert(unlink(path) == 0);
 }
 
 static void
@@ -128,6 +193,9 @@ main(void)
 	test_non_directory_components_are_rejected(root);
 	test_directory_symlinks_remain_compatible(root);
 	test_concurrent_creator_eexist_is_accepted(root);
+	test_stat_errors_do_not_trigger_directory_creation();
+	join_path(raced, sizeof(raced), root, "raced-file");
+	test_eexist_race_rejects_non_directory(raced);
 
 	join_path(regular, sizeof(regular), root, "regular-file");
 	join_path(target, sizeof(target), root, "target-directory");

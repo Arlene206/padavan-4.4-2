@@ -1,3 +1,9 @@
+## 2026-12-06 — Pin CheckPC non-ENOENT and EEXIST race failures
+
+- After the production CheckPC fix's integrated LPRng Actions job passed on `e664626c862ae104938527298cab682e15158792` (#47660294481), extended the regression around its fail-closed boundaries: a denied `stat()` must preserve EACCES and must not call `mkdir()`; recursive failure must restore the caller's mutable path buffer; an EEXIST race won by a regular file must return ENOTDIR rather than be accepted.
+- GNU89 `-Wall -Wextra -Werror` host compile and ASan/UBSan runtime passed, including the new denial, path-restoration and raced-file cases.
+- The integrated LPRng Actions run for this test-only follow-up and exact-head XY-C1 build are pending at publication. Parent CheckPC production SHA `e664626c862ae104938527298cab682e15158792` had LPRng Checkread/Checkwrite/CheckPC Actions #47660294481 PASS. Parent XY-C1 #47660294475 remained IN_PROGRESS at Build XY-C1; TRX verification and artifact upload had not completed. No L3 or physical-router L4 claim is made.
+
 ## 2026-12-06 — Repair recursive LPD lockfile-directory creation
 
 - `checkpc -f` called `mkdir_path()` only after `stat()` reported the configured LPD lockfile directory missing, but `mkdir_path()` recursed only when `stat(path)` succeeded. A genuinely missing directory was therefore silently left absent; an existing directory incorrectly fell into redundant `mkdir()` calls and failed with EEXIST.
