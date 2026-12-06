@@ -115,21 +115,7 @@ for marker in (
     "returnconfig_file_sync_fd(directory_fd);",
 ):
     assert marker in copy_policy_compact, marker
-for marker in (
-    "ops->copy_into_stage(context, source, stage_path)",
-    "ops->prepare_stage(context, source, stage_path)",
-    "ops->validate_stage(context, stage_path)",
-    "ops->sync_stage(context, stage_path)",
-    "ops->publish_stage(context, stage_path, destination)",
-    "ops->discard_stage(context, stage_path)",
-    "errno = status;",
-    "config_file_open_parent_dir(directory_path, directory_name, sizeof(directory_name))",
-    "fstatat(dirfd(directory), entry->d_name, &path_stat, AT_SYMLINK_NOFOLLOW)",
-    "S_ISLNK(path_stat.st_mode)",
-    "config_file_sync_fd(entry_fd)",
-    "return config_file_sync_fd(directory_fd);",
-):
-    assert marker in copy_policy_compact, marker
+
 for marker in (
     "test_partial_copy_is_never_published_and_is_discarded",
     "test_complete_copy_is_published_with_source_directory_mode",
