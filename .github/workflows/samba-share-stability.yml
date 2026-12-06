@@ -492,7 +492,16 @@ jobs:
           assert "S_ISREG(st.st_mode)" in backup_fn
           assert "link(passdb_path, backup_path)" in backup_fn
           assert "rename(backup_path, passdb_path)" in restore_fn
-          assert 'unlink(passdb_path) == 0 || errno == ENOENT' in restore_fn
+          unlink_fn = function_body(passdb_policy, "samba_passdb_unlink_retry(")
+          assert "#define SAMBA_PASSDB_MAX_UNLINK_EINTR_RETRIES 8U" in passdb_policy
+          assert "SAMBA_PASSDB_UNLINK(path)" in unlink_fn
+          assert "errno != EINTR" in unlink_fn
+          assert "interruptions >= SAMBA_PASSDB_MAX_UNLINK_EINTR_RETRIES" in unlink_fn
+          assert "samba_passdb_unlink_retry(backup_path)" in backup_fn
+          assert "samba_passdb_unlink_retry(passdb_path)" in restore_fn
+          assert "unlink(" not in backup_fn and "unlink(" not in restore_fn
+          assert "test_passdb_unlink_retry_is_bounded" in passdb_test
+          assert "SAMBA_PASSDB_MAX_UNLINK_EINTR_RETRIES + 1U" in passdb_test
           assert "samba_passdb_backup_file(passdb, backup_template" in passdb_test
           assert "samba_passdb_restore_file(passdb, backup, had_original)" in passdb_test
           assert 'fopen("/dev/full", "w")' in test

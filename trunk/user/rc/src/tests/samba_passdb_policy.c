@@ -8,7 +8,81 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+static int samba_passdb_test_unlink(const char *path);
+#define SAMBA_PASSDB_UNLINK(path) samba_passdb_test_unlink(path)
 #include "samba_passdb_policy.h"
+
+static unsigned int samba_passdb_test_unlink_calls;
+static unsigned int samba_passdb_test_eintr_failures;
+static int samba_passdb_test_always_eintr;
+static int samba_passdb_test_errno;
+
+static int
+samba_passdb_test_unlink(const char *path)
+{
+	++samba_passdb_test_unlink_calls;
+	if (samba_passdb_test_always_eintr ||
+	    samba_passdb_test_eintr_failures > 0) {
+		if (samba_passdb_test_eintr_failures > 0)
+			--samba_passdb_test_eintr_failures;
+		errno = EINTR;
+		return -1;
+	}
+	if (samba_passdb_test_errno != 0) {
+		errno = samba_passdb_test_errno;
+		return -1;
+	}
+	return unlink(path);
+}
+
+static void
+test_passdb_unlink_retry_is_bounded(void)
+{
+	char transient_path[] = "/tmp/samba-passdb-unlink.XXXXXX";
+	char interrupted_path[] = "/tmp/samba-passdb-unlink-limit.XXXXXX";
+	char denied_path[] = "/tmp/samba-passdb-unlink-denied.XXXXXX";
+	int fd;
+
+	fd = mkstemp(transient_path);
+	assert(fd >= 0);
+	assert(close(fd) == 0);
+	samba_passdb_test_unlink_calls = 0;
+	samba_passdb_test_eintr_failures = 3;
+	samba_passdb_test_always_eintr = 0;
+	samba_passdb_test_errno = 0;
+	assert(samba_passdb_restore_file(transient_path, NULL, 0) == 0);
+	assert(samba_passdb_test_unlink_calls == 4);
+	assert(access(transient_path, F_OK) != 0 && errno == ENOENT);
+
+	fd = mkstemp(interrupted_path);
+	assert(fd >= 0);
+	assert(close(fd) == 0);
+	samba_passdb_test_unlink_calls = 0;
+	samba_passdb_test_eintr_failures = 0;
+	samba_passdb_test_always_eintr = 1;
+	errno = 0;
+	assert(samba_passdb_restore_file(interrupted_path, NULL, 0) == -1);
+	assert(errno == EINTR);
+	assert(samba_passdb_test_unlink_calls ==
+	       SAMBA_PASSDB_MAX_UNLINK_EINTR_RETRIES + 1U);
+	assert(access(interrupted_path, F_OK) == 0);
+	samba_passdb_test_always_eintr = 0;
+	assert(unlink(interrupted_path) == 0);
+
+	fd = mkstemp(denied_path);
+	assert(fd >= 0);
+	assert(close(fd) == 0);
+	samba_passdb_test_unlink_calls = 0;
+	samba_passdb_test_errno = EACCES;
+	errno = 0;
+	assert(samba_passdb_restore_file(denied_path, NULL, 0) == -1);
+	assert(errno == EACCES);
+	assert(samba_passdb_test_unlink_calls == 1);
+	assert(access(denied_path, F_OK) == 0);
+	samba_passdb_test_errno = 0;
+	assert(unlink(denied_path) == 0);
+}
+
 
 static void
 test_account_list_snapshot_source(void)
@@ -36,6 +110,7 @@ main(void)
 	char utf8_password[] = "router-密码-2026";
 
 	test_account_list_snapshot_source();
+	test_passdb_unlink_retry_is_bounded();
 
 	memset(max_password, 'x', sizeof(max_password) - 1);
 	max_password[sizeof(max_password) - 1] = '\0';
@@ -116,9 +191,13 @@ main(void)
 		assert(fputs("old account hash\n", fp) >= 0);
 		assert(fclose(fp) == 0);
 		assert(chmod(passdb, 0600) == 0);
+		samba_passdb_test_unlink_calls = 0;
+		samba_passdb_test_eintr_failures = 2;
 		assert(samba_passdb_backup_file(passdb, backup_template,
 						backup, sizeof(backup),
 						&had_original) == 0);
+		assert(samba_passdb_test_unlink_calls == 3);
+		samba_passdb_test_eintr_failures = 0;
 		assert(had_original == 1);
 		assert(access(backup, F_OK) == 0);
 

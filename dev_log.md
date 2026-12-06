@@ -1,3 +1,13 @@
+## 2026-12-06 — Bound EINTR retries for Samba passdb cleanup
+
+- Direct `unlink()` calls in `samba_passdb_backup_file()` and first-run rollback returned immediately on transient EINTR. During rollback this could leave a new passdb in place and keep the paired transaction incomplete; backup staging could strand its private empty temporary file.
+- Added `samba_passdb_unlink_retry()`: ENOENT is idempotent success, EINTR retries are capped at eight interruptions, and other errors are preserved. Backup staging and no-original rollback now use the helper; removed the redundant one-shot retry.
+- Added an injectable unlink seam to `samba_passdb_policy.c`. Tests cover transient EINTR in backup snapshot staging and rollback, persistent EINTR bounded to nine calls with file retained, and EACCES failing on the first attempt without deleting the file.
+- Extended Samba workflow source assertions to require the helper, retry budget, regression, and absence of raw unlink inside backup/restore call sites. Exact-head Samba host Actions are pending.
+- Parent `1e7ad965e9663b1cbb66fc77a44ecfca897d8dd3`: AI docs #47676347637 and HTTPD shared-file safety #47676347520 PASS; HTTPD auth #47676347673, NVRAM #47676347656, Process #47676347525 and XY-C1 #47676347518 were pending/in progress. No L3 claim. Physical router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Fail closed when HTTPD cannot read manual-commit mode
 
 - Reviewed the HTTPD NVRAM commit caller after the MAC policy commits. `nvram_commit_safe()` used legacy `nvram_get_int("nvram_manual")`; that getter maps NVRAM backend failure to zero, so a failed read could be mistaken for automatic-commit mode and cause an unexpected flash persistence operation, violating the manual-commit setting.

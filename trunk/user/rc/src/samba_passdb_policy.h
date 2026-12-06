@@ -9,6 +9,35 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#ifndef SAMBA_PASSDB_UNLINK
+#define SAMBA_PASSDB_UNLINK(path) unlink(path)
+#endif
+#define SAMBA_PASSDB_MAX_UNLINK_EINTR_RETRIES 8U
+
+/*
+ * Passdb staging and rollback are part of a paired credential/config
+ * transaction. Retry EINTR on the same path, but keep the retry budget finite.
+ * ENOENT is idempotent success for temporary-file cleanup and rollback.
+ */
+static inline int
+samba_passdb_unlink_retry(const char *path)
+{
+	unsigned int interruptions = 0;
+
+	if (!path || !*path) {
+		errno = EINVAL;
+		return -1;
+	}
+	for (;;) {
+		if (SAMBA_PASSDB_UNLINK(path) == 0 || errno == ENOENT)
+			return 0;
+		if (errno != EINTR ||
+		    interruptions >= SAMBA_PASSDB_MAX_UNLINK_EINTR_RETRIES)
+			return -1;
+		++interruptions;
+	}
+}
+
 /*
  * The legacy integer getter clamps account counts into 0..MAX_ACCOUNT_NUM,
  * but it also turns NVRAM backend/parse failures into a plausible zero. Keep
@@ -75,7 +104,6 @@ samba_passdb_backup_file(const char *passdb_path,
 		errno = EINVAL;
 		return -1;
 	}
-
 	backup_path[0] = '\0';
 	*had_original = 0;
 	if (lstat(passdb_path, &st) != 0) {
@@ -87,14 +115,12 @@ samba_passdb_backup_file(const char *passdb_path,
 		errno = EINVAL;
 		return -1;
 	}
-
 	length = snprintf(backup_path, backup_path_size, "%s", backup_template);
 	if (length < 0 || (size_t)length >= backup_path_size) {
 		backup_path[0] = '\0';
 		errno = ENAMETOOLONG;
 		return -1;
 	}
-
 	fd = mkstemp(backup_path);
 	if (fd < 0) {
 		backup_path[0] = '\0';
@@ -102,14 +128,13 @@ samba_passdb_backup_file(const char *passdb_path,
 	}
 	if (close(fd) != 0) {
 		saved_errno = errno ? errno : EIO;
-		unlink(backup_path);
+		(void)samba_passdb_unlink_retry(backup_path);
 		backup_path[0] = '\0';
 		errno = saved_errno;
 		return -1;
 	}
-	if (unlink(backup_path) != 0) {
+	if (samba_passdb_unlink_retry(backup_path) != 0) {
 		saved_errno = errno ? errno : EIO;
-		unlink(backup_path);
 		backup_path[0] = '\0';
 		errno = saved_errno;
 		return -1;
@@ -120,7 +145,6 @@ samba_passdb_backup_file(const char *passdb_path,
 		errno = saved_errno;
 		return -1;
 	}
-
 	*had_original = 1;
 	return 0;
 }
@@ -134,7 +158,6 @@ samba_passdb_restore_file(const char *passdb_path,
 		errno = EINVAL;
 		return -1;
 	}
-
 	if (had_original) {
 		if (!backup_path || !*backup_path) {
 			errno = EINVAL;
@@ -142,10 +165,7 @@ samba_passdb_restore_file(const char *passdb_path,
 		}
 		return rename(backup_path, passdb_path);
 	}
-
-	if (unlink(passdb_path) == 0 || errno == ENOENT)
-		return 0;
-	return -1;
+	return samba_passdb_unlink_retry(passdb_path);
 }
 
 /*
