@@ -77,6 +77,6 @@ Every session MUST perform an end-of-session handoff checkpoint. Every GPT MUST 
 
 ## Cross-session execution mandate
 
-This repository is one continuous cross-conversation development effort. Recover once, then execute. Use Git data APIs to create all blobs, one tree, one commit for one logical task, then update `main` through a non-forced compare-and-swap using the exact expected parent SHA. Keep changes atomic and tests attached to the exact source SHA. Do not ask the user what to do next. Do not touch the frozen backup.
+This repository is one continuous cross-conversation development effort. Recover once, then execute. Use Git data APIs to create all blobs and one complete tree, then create one atomic main commit per logical task. Update `main` through a non-forced compare-and-swap using the exact expected parent SHA. Keep changes atomic and tests attached to the exact source SHA. Do not ask the user what to do next. Do not touch the frozen backup.
 
 Before context exhaustion, finish the current safe slice, commit it, inspect exact-SHA Actions, and leave the next GPT a concrete first action, production SHA, test results and CI boundary.
