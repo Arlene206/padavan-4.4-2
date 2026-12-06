@@ -1,3 +1,9 @@
+## 2026-12-06 UTC — Complete Wireless WDS lookup PR coverage and restore full handoff contract
+
+- Exact AI handoff run #47632776603 on e45b1ebe9eca3c1c33e05b467bc5992c01d7fe35 failed because SESSION_HANDOFF.md still lacked the required cross-session mandate and checker-recognized section headings. This checkpoint restores the exact required headings and complete mandate/checkpoint wording.
+- Wireless all-VIF lookup paths already triggered push validation, but pull_request filters and the static workflow path-contract tuple omitted rtutils.c, wlan_ifname_lookup_policy.h and wlan_ifname_lookup_policy.c. Added those paths symmetrically so future PRs cannot skip the regression.
+- WDS host regression #47632337617 PASS on source-equivalent tree 506c2784e71d75adb547aa4ff21f9360d37f7465. XY-C1 #47632605309 was still building on e1c959; WDS L3 is not yet claimed. Hardware L4 remains NOT VERIFIED.
+
 ## 2026-12-06 UTC — Restore cross-session execution and required handoff sections
 
 - The exact AI handoff contract run #47632776603 on `e45b1ebe9eca3c1c33e05b467bc5992c01d7fe35` passed the mandatory checkpoint wording but then failed because a concurrent handoff rewrite had removed `# Cross-session execution mandate` and the four required level-two section headings.

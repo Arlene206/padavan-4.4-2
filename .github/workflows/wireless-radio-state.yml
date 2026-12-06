@@ -55,6 +55,9 @@ on:
       - "trunk/user/rc/src/wireless_guest_isolation_policy.h"
       - "trunk/user/rc/src/tests/wireless_guest_isolation_policy.c"
       - "trunk/user/shared/src/netutils.c"
+      - "trunk/user/shared/src/tests/wlan_ifname_lookup_policy.c"
+      - "trunk/user/shared/src/wlan_ifname_lookup_policy.h"
+      - "trunk/user/shared/src/rtutils.c"
       - "trunk/user/shared/src/bridge_membership_policy.h"
       - "trunk/user/shared/src/tests/bridge_membership_policy.c"
       - "trunk/user/rc/src/rc.h"
@@ -1665,6 +1668,9 @@ jobs:
               "trunk/user/rc/src/tests/ralink_config_file.c",
               "trunk/user/rc/src/net_wan.c",
               "trunk/user/shared/src/netutils.c",
+              "trunk/user/shared/src/rtutils.c",
+              "trunk/user/shared/src/wlan_ifname_lookup_policy.h",
+              "trunk/user/shared/src/tests/wlan_ifname_lookup_policy.c",
               "trunk/user/shared/src/bridge_membership_policy.h",
               "trunk/user/shared/src/tests/bridge_membership_policy.c",
               "trunk/user/rc/src/rc.h",
