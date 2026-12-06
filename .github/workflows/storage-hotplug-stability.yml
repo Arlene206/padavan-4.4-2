@@ -2106,7 +2106,13 @@ jobs:
           # The caller must use the checked atomic publisher; the helper owns
           # component-by-component path validation before writing and publishing.
           for optware_file in ("system_init_d", "iptables_script", "wps_script", "lph_script"):
-              assert ('optware_lifecycle_create_default_file /opt "
+          # The caller must use the checked atomic publisher; the helper owns
+          # component-by-component path validation before writing and publishing.
+          for optware_file in ("system_init_d", "iptables_script", "wps_script", "lph_script"):
+              expected_call = "optware_lifecycle_create_default_file /opt " + chr(34) + chr(36) + optware_file + chr(34) + " 755 <<EOF"
+              assert expected_call in opt_mount
+          expected_target = chr(34) + chr(36) + "_optware_default_target" + chr(34) + " file"
+          assert "optware_lifecycle_validate_opt_path" in opt_lock and expected_target in opt_lock
           # and must not unmount or detach UBI underneath a running startup hook.
           # Internal MTD/UBI startup reports the real opt-mount result and
           # retries from PID 1's deferred alarm loop without blocking it.
