@@ -4240,6 +4240,14 @@ storage_media_link_publish(char *dest_dir, char *link_path, int force_first_vali
 		goto out;
 
 	staged_created = 0;
+	/*
+	 * Persist the directory entry installed by renameat(). Syncing a
+	 * symlink target does not make the parent-directory update durable.
+	 */
+	if (config_file_sync_fd(directory_fd) != 0) {
+		status = errno > 0 ? errno : EIO;
+		goto out;
+	}
 	status = 0;
 
 out:

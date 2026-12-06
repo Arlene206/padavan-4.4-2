@@ -477,6 +477,8 @@ assert "fstat(directory_fd,&parent_info)" in media_publish_compact
 assert "storage_media_link_parent_status(" in media_publish
 assert "create_mp_link_at(dest_dir,directory_fd,staged_name,force_first_valid)" in media_publish_compact
 assert "storage_media_link_publish_staged_at(directory_fd,staged_name,target_name,&staged_info)" in media_publish_compact
+assert "config_file_sync_fd(directory_fd)" in media_publish_compact
+assert media_publish_compact.index("storage_media_link_publish_staged_at(") < media_publish_compact.index("config_file_sync_fd(directory_fd)")
 assert "storage_media_link_remove_staged_at(directory_fd,staged_name,&staged_info)" in media_publish_compact
 assert "rename(staged_path,link_path)" not in media_publish_compact
 media_create = c_function_body(storage_services, "create_mp_link_impl(")

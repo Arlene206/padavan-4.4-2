@@ -1,3 +1,10 @@
+## 2026-12-06 — Persist storage media-link publication in its pinned parent
+
+- Added `config_file_sync_fd(directory_fd)` immediately after successful `renameat()` in `storage_media_link_publish()`. The symlink entry is only treated as published when the containing directory has passed its bounded EINTR-safe fsync; fsync errors are propagated, preventing the daemon launch on a non-durable link.
+- Reuses the same validated parent descriptor throughout; no pathname re-resolution is introduced. This follows the existing `config_file_sync.h` durability rule that syncing file/target data does not persist a renamed directory entry.
+- Updated both storage-hotplug and process-lifecycle source contracts to require atomic publish before parent sync. Parent `bccb4101` storage #47649324474 and process #47649324496 were still in progress when this follow-up was prepared; process inventory #47649324470 and AI handoff #47649324509 had passed. This production-source follow-up needs fresh exact-head CI and XY-C1.
+- The earlier `aa297c4` test/checker failures were traced to filesystem inode reuse in the substitution test and a stale checker function selector; both corrections are in `bccb4101`.
+
 ## 2026-12-06 — Make storage-link race regression deterministic and refresh parser selector
 
 - Exact parent `aa297c4c98af777cf3daece9863ba339917f7915` storage-hotplug #47648987010 passed the earlier hotplug policies and failed the new staged-inode substitution test: unlinking the original symlink freed its inode, which the filesystem immediately reused for the replacement, so comparing `st_dev/st_ino` did not detect substitution. The test now renames the original staged symlink to a retained name before creating the replacement, guaranteeing distinct live inode identities, then removes both safely.

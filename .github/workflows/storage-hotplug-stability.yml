@@ -1619,6 +1619,8 @@ jobs:
           assert "storage_media_link_destination_at_status(directory_fd,target_name)" in storage_media_publish_compact
           assert "create_mp_link_at(dest_dir,directory_fd,staged_name,force_first_valid)" in storage_media_publish_compact
           assert "storage_media_link_publish_staged_at(directory_fd,staged_name,target_name,&staged_info)" in storage_media_publish_compact
+          assert "config_file_sync_fd(directory_fd)" in storage_media_publish_compact
+          assert storage_media_publish_compact.index("storage_media_link_publish_staged_at(") < storage_media_publish_compact.index("config_file_sync_fd(directory_fd)")
           assert "storage_media_link_remove_staged_at(directory_fd,staged_name,&staged_info)" in storage_media_publish_compact
           assert "rename(staged_path,link_path)" not in storage_media_publish_compact
           media_inventory = function_body(storage, "static int\ncreate_mp_link_impl(")
