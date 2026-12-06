@@ -1,30 +1,31 @@
 ## Current repository state
 
-- Parent for the current storage home-link hardening slice: `1e7ad965e9663b1cbb66fc77a44ecfca897d8dd3` (`fix(httpd): fail closed when manual commit mode is unreadable`). Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged/read-only.
+- Live main at the last checkpoint: `cf1ecf10cc25b0cff80f4f6fbfa926744b2af152`. The immediately preceding commit `b974f63cebc9ee180b589c197e6f6c5b3f19e287` hardened Samba passdb cleanup against interrupted `unlink()`: eight-bounded EINTR retries, ENOENT idempotency and preservation of other errors. Exact Samba share stability run #47676668561 PASS on descendant `cf1ecf10cc25b0cff80f4f6fbfa926744b2af152`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged/read-only.
 - USB NDIS tri-state presence fix `b91bf4839a9eb12e3d000739567f4fca98e4a7ba`; only ENODEV proves absence; other probe errors remain UNKNOWN.
-- MAC parser series: `20bd6c350f65528ffea2c1ce672dbe8c6edfd8e6` strict colon/ASCII-hex validation; `1ee420a80e01dfab9fe6e04c12499b25c4fca767` wires compact validation into `mac_conv()`; exact MAC #47675817187 PASS.
-- HTTPD manual-commit protection: `nvram_commit_safe()` now uses checked `nvram_manual` NVRAM access and fails closed on backend read errors; exact HTTPD security run #47676347673 on 1e7 PASS.
-- New storage finding: `restore_home_dir()` previously unlinked every non-directory `/home/admin` entry, including an unrelated regular file or special node. Current patch adds `lstat()` and permits replacement only for an existing symlink or an absent path; non-symlink entries are preserved and return EEXIST.
-- Exact 1e7 Actions at last poll: USB storage #47676347765, Process umbrella #47676347525, Process inventory #47676347569, NVRAM audit #47676347656 and XY-C1 #47676347518 were IN_PROGRESS; HTTPD #47676347673 PASS. No L3 claim until Build/TRX/artifact all pass on one exact production SHA.
-- This storage patch's exact-head sanitizer/source-contract and XY-C1 Actions are pending. Physical router L4 remains NOT VERIFIED.
+- MAC converters are fixed end-to-end: compact `mac_conv()` and colon-form `mac_conv2()` validate raw input before formatting. Exact MAC #47675817187 PASS on `1ee420a80e01dfab9fe6e04c12499b25c4fca767`.
+- HTTPD manual-commit protection `1e7ad965e9663b1cbb66fc77a44ecfca897d8dd3` replaces unchecked `nvram_get_int("nvram_manual")` with checked access and fail-closed read-error handling. Exact HTTPD security #47676347673 PASS.
+- Storage home-link hardening `cf1ecf10cc25b0cff80f4f6fbfa926744b2af152`: `restore_home_dir()` now uses `lstat()` and replaces only a managed symlink or missing path; it refuses to unlink an unrelated regular file or special node. This commit was parented by the Samba passdb fix `b974f63cebc9ee180b589c197e6f6c5b3f19e287`.
+- Exact `cf1ecf1` verification at the last poll: Samba share stability #47676668561 PASS; storage workflow syntax #47676668628 PASS; USB storage regression #47676668648 was still running before its new storage-eject test (step 33); XY-C1 #47676668933 was still before Build step 44; NVRAM audit #47676668622 and Process/other host regressions were still in progress or queued. No L3 claim for cf1ecf1.
+- Physical router L4 remains NOT VERIFIED.
 
 ## Active task
 
-1. Verify the exact-head storage regression: GNU89 ASan/UBSan policy test and the production `restore_home_dir()` lstat-before-unlink source contract must PASS.
-2. Poll exact-head USB storage, Process, NVRAM and XY-C1 runs. L3 requires Build XY-C1, TRX verification and artifact upload on the same exact SHA.
-3. Continue with another distinct caller-backed P1/P2 defect; keep main-only atomic commits and leave the backup untouched.
+1. Inspect exact-head USB storage #47676668648 through the storage home-link ASan/UBSan regression and source-order contract. Fix any genuine failure rather than treating pending as success.
+2. Poll exact-head XY-C1 #47676668933, Process and NVRAM runs. L3 requires Build, TRX verification and artifact upload on the same exact production SHA.
+3. Continue with a distinct caller-backed P1/P2 defect; main-only atomic commits, backup immutable.
 
 ## Verification boundary
 
 - Exact `7f689b47e9e8fe8726726706e4e87fe906d781a3`: XY-C1 #47673931116 Build/TRX/artifact PASS; L3 only for that SHA.
-- Exact `1ee420a80e01dfab9fe6e04c12499b25c4fca767`: MAC #47675817187 PASS; the associated host regressions are recorded in `dev_log.md`, but XY-C1 #47675817200 had not yet completed its Build/TRX/artifact gate at last poll.
-- Exact `1e7ad965e9663b1cbb66fc77a44ecfca897d8dd3`: HTTPD security #47676347673 PASS; USB storage, Process, NVRAM and XY-C1 were still running at last poll. Its XY run is not an L3 result yet.
-- Current storage home-link guard: exact-SHA host/source and firmware gates pending.
+- Exact `1ee420a80e01dfab9fe6e04c12499b25c4fca767`: MAC #47675817187 PASS; its XY-C1 #47675817200 had not completed Build/TRX/artifact at last recorded poll.
+- Exact `1e7ad965e9663b1cbb66fc77a44ecfca897d8dd3`: HTTPD security #47676347673 PASS; XY-C1 #47676347518, NVRAM #47676347656 and Process #47676347525/#47676347569 were pending/in progress at last poll, so no L3.
+- Exact storage commit `cf1ecf10cc25b0cff80f4f6fbfa926744b2af152`: Samba #47676668561 and storage-workflow syntax #47676668628 PASS; storage host regression, NVRAM and XY-C1 still pending/in progress at last poll.
 - Physical router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch the live `main` SHA and inspect the exact current-head USB storage regression for the new `lstat()` preflight and policy test. Then poll that SHA's Process/NVRAM and XY-C1 jobs; do not claim L3 unless Build, TRX verification and artifact upload all pass on the same SHA.
+Fetch live `main` and poll exact-head USB storage #47676668648. Confirm the new home-link test accepts symlink/missing entries and rejects non-symlink entries, and confirm production `lstat()`/policy checks precede `unlink()`. Then poll the same SHA's XY-C1 Build/TRX/artifact and NVRAM/Process workflows without carrying evidence across SHAs.
 
 ## Mandatory handoff checkpoint
 
