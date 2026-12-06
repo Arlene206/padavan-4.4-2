@@ -6,33 +6,34 @@ Recover once, then execute. Use one atomic main commit per logical slice: create
 
 ## Current repository state
 
-- Repository: Arlene206/padavan-4.4-2; parent before this slice: 091af2d0d2da209f717815f13a91e8185d3567b0.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
-- Root `dev_log.md` currently has 49 records, below the 120-record rotation threshold.
+- Repository: Arlene206/padavan-4.4-2; parent before this slice: 5f2ea6c05d96edfe21da8e50339217706256f9f6.
+- Frozen backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
+- Startup protocol and branch recovery were completed once; do not repeat broad audit.
+- Root `dev_log.md` has 49 records before this commit and 50 after it, below the 120-record rotation threshold.
 
 ## Active task
 
-1. P2 — Make `safe_fread()` and `safe_fwrite()` retry EINTR only for byte-sized elements. The stdio API reports complete elements, not any partial final element already consumed or produced. Retrying a size>1 request from `ret * size` could discard an interrupted partial read or duplicate an interrupted partial write.
-2. Both helpers now gate EINTR retry on `size == 1`, where returned progress is an exact byte offset. For multi-byte items they return the partial complete-element count and leave the stream error visible to the caller. A GNU89 ASan/UBSan regression pins the policy; the static source contract verifies both production loops use it.
-3. Parent SHA `091af2d0d2da209f717815f13a91e8185d3567b0` added preservation of `fd2str()` realloc errno. Its shared-stdio run #47707703900 was IN_PROGRESS at last poll; XY-C1 #47707703890 and numerous host actions were also IN_PROGRESS/QUEUED. Do not transfer these results to this commit.
-4. Earlier exact-head validation: `_eval()` redirection regression on `ce59572090bed595f6523ae6fd54082bd78a44d7` passed (#47707447585). FRP storage path trust regression on `345aa0db94c1af7d797edf1d18dd617d5356a482` passed (#47707234646).
-5. No local checkout is available; local C tests and Python source checking were NOT RUN. Exact-head shared-stdio run and XY-C1 Build/TRX/artifact must pass before marking firmware L3. Physical router L4 remains NOT VERIFIED.
-
-## Exact first action for the next GPT
-
-Fetch live main and inspect the retriggered AI handoff contract for this correction; then monitor exact-head XY-C1 #47707819226 until Build, TRX verification and artifact upload all SUCCESS. Shared-stdio #47707819023 and `_eval` #47707819211 already PASS on the source SHA `e2e34fad45b83bc9cfa98859a0b8b9c18dfb9724`. Continue another source-backed task while independent workflows are pending.
+1. P1 — Close all inherited descriptors in `_eval()` before exec. The old loop closed only fd 3..255, allowing any inherited fd >=256 to leak into external commands unless its creator had independently set FD_CLOEXEC. The child now closes through the process `_SC_OPEN_MAX` limit; unknown limits use a bounded 65536 fallback, low limits preserve the prior 3..255 cleanup, and the upper bound is clamped to INT_MAX.
+2. Extended `shutils_eval_redirect_policy.h` with an injectable full-range close helper and added GNU89 ASan/UBSan cases for descriptors 3..299 plus unknown/low/normal/oversized limits. The existing dedicated `_eval` source checker now requires the sysconf lookup and full-range close loop.
+3. Concurrent source task on main parent `091af2d0d2da209f717815f13a91e8185d3567b0` narrowed transparent EINTR retries in `safe_fread()` and `safe_fwrite()` to byte-sized elements because stdio reports complete elements and cannot safely resume a partially transferred multi-byte element. Its exact source SHA was `e2e34fad45b83bc9cfa98859a0b8b9c18dfb9724`; shared-stdio #47707819023 PASS and `_eval` regression #47707819211 PASS. Its docs-marker follow-up commit `5f2ea6c05d96edfe21da8e50339217706256f9f6` restored the required handoff checkpoint wording after AI handoff #47707703723 had failed for that literal omission. Preserve both source and docs changes.
+4. Prior `_eval` output-redirection fail-closed implementation `ce59572090bed595f6523ae6fd54082bd78a44d7` had exact dedicated regression #47707447585 PASS. Concurrent FRP path-trust hardening `345aa0db94c1af7d797edf1d18dd617d5356a482` had FRP lifecycle regression #47707234646 PASS.
+5. This slice changes `shutils.c`, `shutils_eval_redirect_policy.h`, its regression, source checker, root dev log and this handoff. Exact-head dedicated regression and exact-source XY-C1 Build, TRX verification and artifact upload remain mandatory.
+6. Physical router L4 remains NOT VERIFIED.
 
 ## Verification boundary
 
-- Host Actions L2, firmware artifact L3 and physical router L4 are separate evidence levels.
-- No local build or host test is claimed without actual execution.
-- Parent-SHA Actions do not validate this commit.
-- Exact-head shared-stdio #47707819023 PASS, including retry-progress, text comparison, fd2str short-read/allocation-error, chomp and source-contract steps. Exact-head `_eval` regression #47707819211 PASS. AI handoff contract #47707819241 initially FAILed because this file omitted required checkpoint wording; this follow-up restores the mandatory markers. XY-C1 #47707819226 remains IN_PROGRESS, Build step pending at last poll.
+- No local full checkout or full firmware build is available; no full firmware compilation is claimed.
+- The new range test must pass in the exact-head dedicated GNU89 ASan/UBSan workflow together with the source contract. Shared stdio and all focused Actions are SHA-specific.
+- Firmware L3 requires the exact source SHA's XY-C1 Build, TRX verification and artifact upload. Host Actions L2, firmware artifact L3 and physical router L4 are separate evidence levels.
+
+## Exact first action for the next GPT
+
+Fetch live main and inspect exact-push Actions for this slice. First require the dedicated `_eval` range/redirection sanitizer regression and static source contract to pass. Fix any causal failure. Then confirm exact-head XY-C1 Build, TRX verification and artifact upload all SUCCESS before marking firmware L3. Continue independent source-backed tasks while workflows are pending.
 
 ## Verification discipline
 
-Report exact SHA/run evidence only; do not infer firmware L3 from host tests or hardware L4 from CI.
+Report exact SHA/run evidence only. Do not transfer parent-SHA results to this slice or infer firmware L3/L4 from host tests.
 
 ## Mandatory handoff checkpoint
 
-The checkpoint is mandatory; a document edit is conditional. Before ending, inspect live main, exact-SHA Actions, dev-log count and frozen backup SHA. Update documents only for material handoff changes; do not create no-op commits.
+The checkpoint is mandatory; a document edit is conditional. Before ending, inspect live main, exact-SHA Actions, root dev-log count and frozen backup SHA. If all facts and the next first action remain accurate, explicitly conclude the checkpoint without another commit.

@@ -3,6 +3,7 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#include <limits.h>
 #include <sys/types.h>
 #include <unistd.h>
 
@@ -72,6 +73,35 @@ shutils_eval_redirect_with_ops(const char *path,
 		}
 	}
 	return 0;
+}
+
+typedef int (*shutils_eval_close_fd_fn)(int fd, void *context);
+
+/* _SC_OPEN_MAX is the exclusive upper bound for this process's descriptor set. */
+static inline long
+shutils_eval_fd_limit(long configured_limit)
+{
+	if (configured_limit < 0)
+		return 65536L;
+	if (configured_limit < 256L)
+		return 256L;
+	if (configured_limit > (long)INT_MAX)
+		return (long)INT_MAX;
+	return configured_limit;
+}
+
+/* Close all inherited non-standard descriptors, including descriptors >=256. */
+static inline void
+shutils_eval_close_unneeded_fds(long configured_limit,
+				shutils_eval_close_fd_fn close_fd,
+				void *context)
+{
+	long fd, limit = shutils_eval_fd_limit(configured_limit);
+
+	if (!close_fd)
+		return;
+	for (fd = 3; fd < limit; ++fd)
+		(void)close_fd((int)fd, context);
 }
 
 #endif /* PADAVAN_SHUTILS_EVAL_REDIRECT_POLICY_H */

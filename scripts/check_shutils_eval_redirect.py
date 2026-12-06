@@ -34,10 +34,15 @@ try:
     assert "_exit(redirect_status > 0 && redirect_status <= 255 ? redirect_status : EIO);" in compact
     assert compact.index("if (redirect_status != 0)") < compact.index("execvp(argv[0], argv)")
     assert "open(path, flags, 0644)" not in child and "dup2(fd," not in child
+    compact_policy = " ".join((shared / "shutils_eval_redirect_policy.h").read_text().split())
+    assert "return 65536L;" in compact_policy
+    assert "for (fd = 3; fd < limit; ++fd)" in compact_policy
+    assert "fd_limit = sysconf(_SC_OPEN_MAX);" in compact
+    assert "shutils_eval_close_unneeded_fds(fd_limit, shutils_eval_redirect_close, NULL);" in compact
     for marker in (
         "test_open_failure", "test_stdout_dup_failure", "test_stderr_dup_failure",
         "test_close_failure", "test_standard_fd_reuse", "test_invalid_targets",
-        "_eval redirection fail-closed policy: PASS",
+        "_eval redirection and inherited-fd policy: PASS",
     ):
         assert marker in regression, f"missing regression case: {marker}"
     print("_eval redirection fail-closed source contract: PASS")

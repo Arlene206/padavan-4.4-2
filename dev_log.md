@@ -1,3 +1,11 @@
+## 2026-12-06 — Close all inherited _eval descriptors
+
+- _eval previously closed only descriptors 3 through 255 before exec. Any inherited descriptor numbered 256 or higher remained open in the launched command unless its creator had independently set FD_CLOEXEC, leaking unrelated control or socket descriptors across exec.
+- Read the process descriptor limit with sysconf(_SC_OPEN_MAX) before fork, then close the entire non-standard range in the child. Unknown limits use a bounded 65536 fallback; limits are clamped to INT_MAX and the historical minimum 3..255 cleanup is preserved.
+- Extended the injected-close GNU89 ASan/UBSan regression to assert coverage through descriptor 299 and exercise low, normal, unknown and oversized limits. The dedicated _eval source contract now pins the sysconf and full-range close loop. Exact-head host and XY-C1 Build/TRX/artifact validation required; physical router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Avoid retrying partial multi-byte stdio elements
 
 - `safe_fread()` and `safe_fwrite()` retried EINTR by advancing only by the number of complete elements reported by stdio. For item sizes above one byte, stdio can consume or emit part of an element without including it in that count; retrying at the old element boundary can discard input bytes or duplicate output bytes.

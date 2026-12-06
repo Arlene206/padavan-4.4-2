@@ -668,7 +668,8 @@ _eval(char *const argv[], char *path, int timeout, int *ppid)
 	sigset_t old_mask;
 	pid_t pid, ret;
 	int status;
-	int sig, i;
+	int sig;
+	long fd_limit;
 	int sync_wait;
 	int fork_error;
 	int wait_error;
@@ -680,6 +681,8 @@ _eval(char *const argv[], char *path, int timeout, int *ppid)
 	 * that exact PID. Asynchronous callers publish ppid and remain owned by
 	 * their existing lifecycle/reaper path.
 	 */
+	fd_limit = sysconf(_SC_OPEN_MAX);
+
 	sync_wait = (ppid == NULL);
 	if (sync_wait) {
 		mask_status = shutils_sync_wait_block_sigchld(&old_mask, sigprocmask);
@@ -713,9 +716,9 @@ _eval(char *const argv[], char *path, int timeout, int *ppid)
 		sigemptyset(&set);
 		sigprocmask(SIG_SETMASK, &set, NULL);
 
-		/* Clean up */
-		for (i=3; i<256; i++)    // close un-needed fd
-			close(i);
+		/* Close every inherited descriptor, not only the low 3..255 range. */
+		shutils_eval_close_unneeded_fds(
+			fd_limit, shutils_eval_redirect_close, NULL);
 		ioctl(0, TIOCNOTTY, 0);	// detach from current process
 		setsid();
 

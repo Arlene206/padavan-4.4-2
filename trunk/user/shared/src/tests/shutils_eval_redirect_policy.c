@@ -1,6 +1,7 @@
 #include <assert.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <limits.h>
 #include <stdio.h>
 #include <string.h>
 #include "shutils_eval_redirect_policy.h"
@@ -135,6 +136,45 @@ test_invalid_targets(void)
 	assert(f.open_calls == 0);
 }
 
+struct fake_close_range {
+	int calls;
+	int first;
+	int last;
+};
+
+static int
+record_closed_fd(int fd, void *context)
+{
+	struct fake_close_range *range = (struct fake_close_range *)context;
+
+	if (range->calls == 0)
+		range->first = fd;
+	range->last = fd;
+	++range->calls;
+	return 0;
+}
+
+static void
+test_fd_limit_fallback_and_bounds(void)
+{
+	assert(shutils_eval_fd_limit(-1) == 65536L);
+	assert(shutils_eval_fd_limit(64) == 256L);
+	assert(shutils_eval_fd_limit(1024) == 1024L);
+	assert(shutils_eval_fd_limit((long)INT_MAX + 1L) == (long)INT_MAX);
+}
+
+static void
+test_high_descriptor_close_range(void)
+{
+	struct fake_close_range range;
+
+	memset(&range, 0, sizeof(range));
+	shutils_eval_close_unneeded_fds(300L, record_closed_fd, &range);
+	assert(range.calls == 297);
+	assert(range.first == 3);
+	assert(range.last == 299);
+}
+
 int
 main(void)
 {
@@ -145,6 +185,8 @@ main(void)
 	test_close_failure();
 	test_standard_fd_reuse();
 	test_invalid_targets();
-	puts("_eval redirection fail-closed policy: PASS");
+	test_fd_limit_fallback_and_bounds();
+	test_high_descriptor_close_range();
+	puts("_eval redirection and inherited-fd policy: PASS");
 	return 0;
 }
