@@ -1,3 +1,8 @@
+## 2026-12-06 UTC — Correct the MTD fill regression case label
+
+- Review of the new cleanup-retry regression found that `test_case="required directory creation failure"` was immediately overwritten by the directory-race case label, while the actual required-directory failure test had no label. Move the label to the test it describes; no test behavior or production source changes.
+
+---
 ## 2026-12-06 UTC — Propagate raced MTD default-stage cleanup failures
 
 - A no-clobber publication that loses to a regular user file intentionally preserves that file. However, `func_fill_publish_file()` ignored `func_fill_abort_file()` failure and returned success even when the unused private stage could not be removed.

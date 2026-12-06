@@ -271,7 +271,6 @@ test ! -e "$sandbox/storage/started_script.sh"
 test -z "$(find "$sandbox/storage" -name 'started_script.sh.tmp.*' -print)"
 grep -Fq 'Cannot publish default storage file:' "$LOGGER_LOG"
 
-test_case="required directory creation failure"
 test_case="default-file directory race"
 # A directory planted at rename dispatch must never become a container target.
 reset_case
@@ -310,6 +309,7 @@ test ! -e "$sandbox/storage/shutdown_script.sh"
 test -z "$(find "$sandbox/storage" -name "started_script.sh.tmp.*" -print)"
 grep -Fq "CRITICAL: cannot remove incomplete default stage:" "$LOGGER_LOG"
 
+test_case="required directory creation failure"
 # A required default directory failure must stop fill and reach its caller.
 reset_case
 FILL_MKDIR_FAIL_PATH="$sandbox/storage/cron/crontabs"
