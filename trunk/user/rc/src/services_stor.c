@@ -39,6 +39,8 @@
 #include <disk_share.h>
 
 #include "rc.h"
+#include "shutils.h"
+#include "bin_sem_asus.h"
 #include "notify_rc.h"
 #include "nvram_linux.h"
 #include "service_start_status.h"
@@ -2050,7 +2052,7 @@ samba_ensure_daemon(const char *daemon,
 
 int run_samba(void)
 {
-	int lock_fd, sh_num = 0, account_count_value = 0;
+	int lock_fd, account_lock_fd, sh_num = 0, account_count_value = 0;
 	int account_count_status, account_value_status, i, j;
 	int account_snapshot_status = 0, account_snapshot_end_status;
 	int passwd_status, passwd_error;
@@ -2085,6 +2087,21 @@ int run_samba(void)
 	if (!runtime_enabled)
 		return 0;
 
+	/*
+	 * Serialize the complete Unix account + Samba publication transaction.
+	 * Acquire this before the Samba journal snapshots /etc/passwd and /etc/group.
+	 */
+	account_lock_fd = file_lock(PASSWD_ACCOUNT_TRANSACTION_LOCK_TAG);
+	if (account_lock_fd < 0) {
+		int account_lock_error = errno > 0 ? errno : EIO;
+
+		logmessage("Samba Server",
+			   "cannot lock Unix account database publication (errno %d)",
+			   account_lock_error);
+		errno = account_lock_error;
+		return -1;
+	}
+
 	memset(&smbd_snapshot, 0, sizeof(smbd_snapshot));
 	memset(&nmbd_snapshot, 0, sizeof(nmbd_snapshot));
 #if defined (APP_SMBD36)
@@ -2094,8 +2111,12 @@ int run_samba(void)
 	lock_fd = samba_config_transaction_lock_acquire(
 		SAMBA_CONFIG_TRANSACTION_LOCK_FILE);
 	if (lock_fd < 0) {
+		int lock_error = errno > 0 ? errno : EIO;
+
 		logmessage("Samba Server", "cannot lock Samba service publication (errno %d)",
-			   errno ? errno : EIO);
+			   lock_error);
+		file_unlock(account_lock_fd);
+		errno = lock_error;
 		return -1;
 	}
 
@@ -2268,7 +2289,7 @@ account_snapshot_done:
 	}
 	transaction_active = 1;
 
-	passwd_status = recreate_passwd_unix_snapshot(
+	passwd_status = recreate_passwd_unix_snapshot_locked(
 		0, router_username, NULL,
 		(const char *const *)account_list_snapshot, sh_num);
 	if (passwd_status != 0) {
@@ -2450,6 +2471,14 @@ out:
 			   errno ? errno : EIO);
 		if (result == 0)
 			result = -1;
+	}
+	{
+		int result_errno = result != 0 ? (errno > 0 ? errno : EIO) : 0;
+
+		/* Release the Samba lock before the shared account lock. */
+		file_unlock(account_lock_fd);
+		if (result != 0)
+			errno = result_errno;
 	}
 	return result;
 }

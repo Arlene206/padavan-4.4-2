@@ -1,3 +1,12 @@
+## 2026-12-07 — Serialize boot and Samba Unix account database publication
+
+- Source review found two independent publishers of `/etc/passwd` and `/etc/group`: PID 1 boot provisioning (`recreate_passwd_unix(1)`) and Samba's four-file passdb/config transaction (`run_samba`). Samba's rollback journal snapshots the Unix account files before its existing snapshot-rebuild call. Without a common outer lock, concurrent boot/hotplug callbacks could interleave multi-file renames or rollback with that journal and restore a stale account generation.
+- Added one shared `file_lock` tag. Boot provisioning acquires it before reading its NVRAM account generation and holds it through passwd/group/shadow publication. The public snapshot API also locks independently; Samba acquires the shared lock before its journal/snapshot and calls the documented already-locked helper, releasing only after Samba transaction recovery/commit and its own lock release.
+- Extended the shared file-lock Actions gate with the passwd temporary-file regression and a brace-aware source contract checking lock acquisition order, locked call sites and release paths. The existing file-lock regression already verifies cross-process blocking.
+- No local checkout is available; local compilation was NOT RUN. Exact-head Actions must validate the GNU89/ASan regression and source contract. XUPnPD L3 for source SHA `adfbb1dbad8fe14d1c4b7d36f0d6dd5666e63bef` is SUCCESS (Build, TRX and artifact); host L2 passed on source-equivalent SHA `f9735d4e39a182eaa05861103a8b98e84779bc13`. Physical router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — IGMP proxy config cleanup now exposes unreaped staging files
 
 - Updated `igmpproxy_config_publish()` to use the shared bounded EINTR-aware staged-file unlink helper. The publisher preserves its primary write/fsync/rename error and last-good live config; if cleanup still fails it returns the allocated recovery path and a separate cleanup status instead of silently discarding the filename.

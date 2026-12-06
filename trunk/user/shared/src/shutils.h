@@ -26,6 +26,9 @@
 #include "defaults.h"
 
 #define MAX_FILE_LINE_SIZE	2048
+
+/* Shared cross-process exclusion for every passwd/group/shadow publisher. */
+#define PASSWD_ACCOUNT_TRANSACTION_LOCK_TAG "passwd_account_update"
 #define ARRAY_SIZE(x)		((unsigned)(sizeof(x) / sizeof((x)[0])))
 
 /*
@@ -56,6 +59,11 @@ extern int recreate_passwd_unix_snapshot(int force_create, const char *root_name
 					 const char *root_password,
 					 const char *const *account_names,
 					 int account_count);
+
+/* Caller must hold file_lock(PASSWD_ACCOUNT_TRANSACTION_LOCK_TAG). */
+extern int recreate_passwd_unix_snapshot_locked(
+	int force_create, const char *root_name, const char *root_password,
+	const char *const *account_names, int account_count);
 
 /* 
  * Concatenates NULL-terminated list of arguments into a single

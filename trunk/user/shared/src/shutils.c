@@ -44,6 +44,7 @@
 
 #include "nvram_linux.h"
 #include "shutils.h"
+#include "bin_sem_asus.h"
 #include "process_io_retry_policy.h"
 #include "ether_addr_parse_policy.h"
 #include "sysinfo_swap_policy.h"
@@ -279,7 +280,7 @@ cleanup:
 }
 
 int
-recreate_passwd_unix_snapshot(int force_create, const char *root_name,
+recreate_passwd_unix_snapshot_locked(int force_create, const char *root_name,
 			      const char *root_password,
 			      const char *const *account_names,
 			      int account_count)
@@ -507,6 +508,32 @@ snapshot_failed:
 	return status;
 }
 
+
+int
+recreate_passwd_unix_snapshot(int force_create, const char *root_name,
+                              const char *root_password,
+                              const char *const *account_names,
+                              int account_count)
+{
+	int account_lock_fd, status, saved_errno = 0;
+
+	account_lock_fd = file_lock(PASSWD_ACCOUNT_TRANSACTION_LOCK_TAG);
+	if (account_lock_fd < 0) {
+		status = errno > 0 ? errno : EIO;
+		errno = status;
+		return status;
+	}
+
+	status = recreate_passwd_unix_snapshot_locked(
+		force_create, root_name, root_password, account_names, account_count);
+	if (status != 0)
+		saved_errno = errno > 0 ? errno : (status > 0 ? status : EIO);
+	file_unlock(account_lock_fd);
+	if (status != 0)
+		errno = saved_errno;
+	return status;
+}
+
 static int
 router_account_nvram_get_transactional(void *context, const char *name,
 				       char **value)
@@ -531,11 +558,18 @@ recreate_passwd_unix(int force_create)
 		[ROUTER_ACCOUNT_NV_NAME_SIZE];
 	const char *account_name_refs[ROUTER_ACCOUNT_NV_MAX_ACCOUNTS];
 	int account_count = 0, status = 0, end_status, end_errno;
-	int transaction_active = 0, i;
+	int transaction_active = 0, i, account_lock_fd;
 
 	if (force_create != 0 && force_create != 1) {
 		errno = EINVAL;
 		return EINVAL;
+	}
+
+	account_lock_fd = file_lock(PASSWD_ACCOUNT_TRANSACTION_LOCK_TAG);
+	if (account_lock_fd < 0) {
+		status = errno > 0 ? errno : EIO;
+		errno = status;
+		return status;
 	}
 	memset(&account_transaction, 0, sizeof(account_transaction));
 	account_transaction.lock_fd = -1;
@@ -585,7 +619,7 @@ recreate_passwd_unix(int force_create)
 	if (status == 0) {
 		for (i = 0; i < account_count; ++i)
 			account_name_refs[i] = account_names[i];
-		status = recreate_passwd_unix_snapshot(
+		status = recreate_passwd_unix_snapshot_locked(
 			force_create, root_name,
 			force_create ? root_password : NULL,
 			account_name_refs, account_count);
@@ -597,6 +631,9 @@ out:
 	memset(root_password, 0, sizeof(root_password));
 	memset(account_names, 0, sizeof(account_names));
 	memset(root_name, 0, sizeof(root_name));
+	if (status != 0)
+		errno = status;
+	file_unlock(account_lock_fd);
 	if (status != 0)
 		errno = status;
 	return status;
