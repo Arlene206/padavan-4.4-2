@@ -7,7 +7,7 @@
 #include <sys/types.h>
 #include <unistd.h>
 
-/* Bound repeated signal interruptions while reading procfs snapshots. */
+/* Bound consecutive EINTR retries for shared process I/O helpers. */
 #define PROCESS_IO_MAX_INTERRUPTS 8U
 
 static inline int
@@ -55,6 +55,48 @@ process_io_system_open(const char *path, int flags, void *context)
 	(void)context;
 	return open(path, flags);
 }
+
+
+/* Only absolute SEEK_SET requests are retried: repeating them is idempotent. */
+typedef off_t (*process_io_lseek_set_callback)(int fd, off_t offset,
+                                               void *context);
+
+static inline off_t
+process_io_lseek_set_with_retry(int fd, off_t offset,
+                                process_io_lseek_set_callback callback,
+                                void *context)
+{
+	unsigned int interruptions = 0;
+
+	if (!callback) {
+		errno = EINVAL;
+		return (off_t)-1;
+	}
+	for (;;) {
+		off_t result = callback(fd, offset, context);
+
+		if (result != (off_t)-1)
+			return result;
+		if (errno != EINTR ||
+		    process_io_retry_interrupted(&interruptions) != 0)
+			return (off_t)-1;
+	}
+}
+
+static inline off_t
+process_io_system_lseek_set(int fd, off_t offset, void *context)
+{
+	(void)context;
+	return lseek(fd, offset, SEEK_SET);
+}
+
+static inline off_t
+process_io_lseek_set(int fd, off_t offset)
+{
+	return process_io_lseek_set_with_retry(
+		fd, offset, process_io_system_lseek_set, NULL);
+}
+
 
 typedef ssize_t (*process_io_read_callback)(int fd, void *buffer,
                                                 size_t length, void *context);

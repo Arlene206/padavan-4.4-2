@@ -237,7 +237,7 @@ mtd_verify_mapped_write(int fd, const struct mtd_info *mi, size_t offset,
 			&physical_offset, &chunk);
 		if (map_status != FLASH_MTD_BAD_BLOCK_MAP_OK)
 			goto failed;
-		if (lseek(fd, (off_t)physical_offset, SEEK_SET) < 0)
+		if (process_io_lseek_set(fd, (off_t)physical_offset) < 0)
 			goto failed;
 		read_length = read_safe(fd, verify, chunk);
 		if (read_length < 0)
@@ -344,7 +344,7 @@ flash_mtd_read(const char *mtd_part, int offset, unsigned char *buf, size_t coun
 			}
 
 			ret = flash_mtd_read_seek_status(
-				(long)lseek(fd, (off_t)physical_offset, SEEK_SET));
+				(long)process_io_lseek_set(fd, (off_t)physical_offset));
 			if (ret != FLASH_MTD_READ_STATUS_OK) {
 				fprintf(stderr,
 					"%s: failed to seek %s to mapped offset 0x%lx (errno: %d)\n",
@@ -373,7 +373,7 @@ flash_mtd_read(const char *mtd_part, int offset, unsigned char *buf, size_t coun
 			remaining -= chunk;
 		}
 	} else {
-		ret = flash_mtd_read_seek_status((long)lseek(fd, offset, SEEK_SET));
+		ret = flash_mtd_read_seek_status((long)process_io_lseek_set(fd, (off_t)offset));
 		if (ret != FLASH_MTD_READ_STATUS_OK) {
 			fprintf(stderr, "%s: failed to seek %s to offset 0x%x (errno: %d)\n",
 				__func__, mi.dev, offset, errno);
@@ -552,7 +552,7 @@ flash_mtd_write(const char *mtd_part, int offset, unsigned char *buf, size_t cou
 		ei.start = (unsigned int)physical_block;
 		ei.length = mi.erasesize;
 		/* backup */
-		if (lseek(fd, ei.start, SEEK_SET) < 0) {
+		if (process_io_lseek_set(fd, (off_t)ei.start) < 0) {
 			fprintf(stderr, "%s: failed to seek 0x%x on %s (errno: %d)\n",
 				__func__, ei.start, mi.dev, errno);
 			ret = -4;
@@ -575,7 +575,7 @@ flash_mtd_write(const char *mtd_part, int offset, unsigned char *buf, size_t cou
 		}
 		
 		/* write */
-		if (lseek(fd, ei.start, SEEK_SET) < 0) {
+		if (process_io_lseek_set(fd, (off_t)ei.start) < 0) {
 			fprintf(stderr, "%s: failed to seek 0x%x on %s (errno: %d)\n",
 				__func__, ei.start, mi.dev, errno);
 			ret = -6;

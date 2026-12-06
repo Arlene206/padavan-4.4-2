@@ -179,6 +179,79 @@ test_mtd_device_open_hard_error_is_not_retried(void)
     assert(errno == EACCES);
 }
 
+
+struct fake_lseek {
+    int calls;
+    int interrupted_calls;
+    int failure_errno;
+    int fd;
+    off_t expected_offset;
+};
+
+static off_t
+fake_lseek_call(int fd, off_t offset, void *context)
+{
+    struct fake_lseek *fake = (struct fake_lseek *)context;
+
+    ++fake->calls;
+    assert(fd == fake->fd);
+    assert(offset == fake->expected_offset);
+    if (fake->calls <= fake->interrupted_calls) {
+        errno = EINTR;
+        return (off_t)-1;
+    }
+    if (fake->failure_errno) {
+        errno = fake->failure_errno;
+        return (off_t)-1;
+    }
+    return offset;
+}
+
+static void
+test_absolute_mtd_seek_retries_transient_interruptions(void)
+{
+    struct fake_lseek fake = { 0, 3, 0, 17, (off_t)0x24000 };
+
+    assert(process_io_lseek_set_with_retry(fake.fd, fake.expected_offset,
+                                            fake_lseek_call, &fake) ==
+           fake.expected_offset);
+    assert(fake.calls == 4);
+}
+
+static void
+test_absolute_mtd_seek_retry_budget_is_bounded(void)
+{
+    struct fake_lseek fake = { 0, 99, 0, 18, (off_t)0x18000 };
+
+    errno = EBUSY;
+    assert(process_io_lseek_set_with_retry(fake.fd, fake.expected_offset,
+                                            fake_lseek_call, &fake) ==
+           (off_t)-1);
+    assert(fake.calls == PROCESS_IO_MAX_INTERRUPTS + 1U);
+    assert(errno == EINTR);
+}
+
+static void
+test_absolute_mtd_seek_hard_error_is_not_retried(void)
+{
+    struct fake_lseek fake = { 0, 0, EIO, 19, (off_t)0x1000 };
+
+    assert(process_io_lseek_set_with_retry(fake.fd, fake.expected_offset,
+                                            fake_lseek_call, &fake) ==
+           (off_t)-1);
+    assert(fake.calls == 1);
+    assert(errno == EIO);
+}
+
+static void
+test_absolute_mtd_seek_rejects_missing_callback(void)
+{
+    errno = 0;
+    assert(process_io_lseek_set_with_retry(20, (off_t)0, NULL, NULL) ==
+           (off_t)-1);
+    assert(errno == EINVAL);
+}
+
 int
 main(void)
 {
@@ -191,6 +264,10 @@ main(void)
     test_mtd_device_open_retries_transient_interruptions();
     test_mtd_device_open_retry_budget_is_bounded();
     test_mtd_device_open_hard_error_is_not_retried();
+    test_absolute_mtd_seek_retries_transient_interruptions();
+    test_absolute_mtd_seek_retry_budget_is_bounded();
+    test_absolute_mtd_seek_hard_error_is_not_retried();
+    test_absolute_mtd_seek_rejects_missing_callback();
     puts("flash MTD read-only ioctl bounded EINTR retry regression: PASS");
     return 0;
 }

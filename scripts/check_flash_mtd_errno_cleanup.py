@@ -62,4 +62,20 @@ for marker in (
 ):
     assert marker in TEST
 
-print("flash MTD read-only ioctl and device-open retry source contract: PASS")
+
+PROCESS = (ROOT / "trunk/user/shared/src/process_io_retry_policy.h").read_text(encoding="utf-8")
+assert len(re.findall(r"process_io_lseek_set\s*\(\s*fd\s*,", SOURCE)) == 5
+assert not re.search(r"\blseek\s*\(", SOURCE)
+assert "process_io_lseek_set_with_retry" in PROCESS
+assert "process_io_system_lseek_set" in PROCESS
+assert "return lseek(fd, offset, SEEK_SET);" in PROCESS
+assert "PROCESS_IO_MAX_INTERRUPTS" in PROCESS
+for marker in (
+    "test_absolute_mtd_seek_retries_transient_interruptions();",
+    "test_absolute_mtd_seek_retry_budget_is_bounded();",
+    "test_absolute_mtd_seek_hard_error_is_not_retried();",
+    "test_absolute_mtd_seek_rejects_missing_callback();",
+):
+    assert marker in TEST
+
+print("flash MTD ioctl, open and absolute-seek retry source contract: PASS")

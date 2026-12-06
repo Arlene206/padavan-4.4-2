@@ -1,3 +1,10 @@
+## 2026-12-06 — Retry interrupted absolute MTD seeks without repeating relative offsets
+
+- Review found five MTD read/write/verification paths still called lseek(SEEK_SET) directly. EINTR therefore aborted an otherwise recoverable MTD operation during verify-read, NAND read, normal read, erase-block backup or write positioning.
+- Added a shared process_io_lseek_set() helper that accepts only an absolute offset and hard-codes SEEK_SET; only EINTR is retried, using the existing eight-interruption budget. No SEEK_CUR/SEEK_END API is exposed, so retries cannot advance the file position twice. All five flash_mtd.c call sites now use the helper.
+- Extended the GNU89 fault-injection suite with transient interruption recovery, exact retry exhaustion, hard-error non-retry and invalid-callback tests. The Flash MTD workflow now watches process_io_retry_policy.h for both push and pull_request events and the source contract requires all five production call sites and all four test invocations.
+- Parent main was 715136f222055054c4cc05ee79fd5243f98c4e8f. Exact parent Flash MTD host #47654110960 PASS, EEPROM MTD #47654110949 PASS, Process lifecycle #47654110987 PASS, process inventory #47654111000 PASS, NVRAM #47654110915 PASS and AI handoff #47654111002 PASS. Parent XY-C1 #47654110988 remains IN_PROGRESS at Build XY-C1, with TRX/artifact pending; it predates the new absolute-seek retry and cannot validate this change. Exact-head MTD and XY-C1 checks are required. Physical-router L4 NOT VERIFIED.
+
 ## 2026-12-06 — Validate AliDDNS atomic lock rename against target BusyBox mv
 
 - AliDDNS retry-lock publication uses `mv -fT -- stage target` to replace the destination pathname as one entry rather than following a raced symlink. Its shell lifecycle test runs on Ubuntu and exercises host GNU `mv`, not the router's BusyBox applet.
