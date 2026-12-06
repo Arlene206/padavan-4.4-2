@@ -207,7 +207,7 @@ assert single_mac_vlan2_result.count(
 ) == 1
 assert "bridge_setup_status" not in single_mac_vlan2_result
 for marker in (
-    "test_single_mac_wan_vlan_provisioning_is_part_of_wan_readiness",
+    "test_single_mac_wan_vlan_provisioning_is_part_of_wan_readiness();",
     "rc_bridge_init_wan_readiness_accumulate(0, EIO) == EIO",
     "rc_bridge_init_wan_readiness_accumulate(EACCES, EIO) == EACCES",
 ):

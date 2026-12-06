@@ -1,3 +1,9 @@
+## 2026-12-06 — Require the Single-MAC WAN-readiness regression to execute
+
+- The new `65cae68d` bridge source contract correctly pins VLAN2 create → record → guarded WAN-readiness accumulation and keeps that failure out of required LAN bridge setup. The exact LAN bridge workflow #47645935339 passed, as did the exact-commit HTTPD, MiniUPnP UDP/select/NFQUEUE, 802.1x and AI handoff jobs.
+- Tightened one final test-source guard: it previously matched the single-MAC readiness test's function name, which could still match if a future edit removed its invocation from `main()`. It now requires the exact `test_single_mac_wan_vlan_provisioning_is_part_of_wan_readiness();` call, so the compiled GNU89/ASan/UBSan test must actually execute that policy case.
+- XY-C1 #47645108979 on product source `50a42fe36957c60317ef6f0649f3819c1b385f08` has now completed successfully: Build, TRX verification and artifact upload all PASS on that same SHA. Firmware L3 is VERIFIED for that source; physical-router hardware L4 remains NOT VERIFIED. The new invocation-only checker commit needs its own exact-head LAN workflow result.
+
 ## 2026-12-06 — Pin Single-MAC CPU VLAN2 result into WAN readiness
 
 - Review found a caller-coverage gap, not a confirmed production logic defect: the GNU89 bridge policy test covered `rc_bridge_init_wan_readiness_accumulate()` error precedence, and `init_bridge()` currently feeds the CPU VLAN2 creation result into `switch_wan_status`, but the source checker only required the VLAN2 operation to be recorded as optional. It would not catch a regression that removed the actual readiness accumulation.
