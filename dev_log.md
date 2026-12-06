@@ -1,3 +1,11 @@
+## 2026-12-06 — Reconcile exact-SHA verification and current handoff
+
+- Updated SESSION_HANDOFF.md after checking live main f222d7663171057c527d5dbe562e521c791a3caf, exact Samba #47708830235 PASS, _eval #47708969355 PASS, shared-stdio #47708769195 PASS, HTTPD #47709040610 PASS, and AI handoff #47709104629 PASS.
+- XY-C1 #47708769279 remains IN_PROGRESS on product SHA d53e45cc6fe421054667e8fa42165d47957a1e2a: Build was still running; TRX and artifact upload were pending. A separate later run skipped those firmware steps, so no firmware L3 claim is made. Hardware L4 remains NOT VERIFIED.
+- Documentation checkpoint only; no product source changed. Root dev-log record count remains below the 120-record rotation threshold.
+
+---
+
 ## 2026-12-06 — Restore mandatory context-exhaustion handoff rule
 
 - AI handoff contract failed on 991878baf6be238079f75bcf660324dc93595933 and again on 81166e721529bdf1ea547f999f2539aeb8675857 because SESSION_HANDOFF.md omitted the required 'Before context exhaustion' instruction. Restored the explicit instruction to finish and commit the active safe slice and hand off exact SHA/test/CI state; also corrected the Samba run status to PASS.
