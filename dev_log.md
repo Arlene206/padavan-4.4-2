@@ -1,3 +1,11 @@
+## 2026-12-06 — Align XUPnPD trusted-root integration contract
+
+- Exact-head Process lifecycle run #47711569986 on source SHA `3c2438ddada7f5cd8ec913ab05b212233f8d714d` failed in the final Python integration checker: it still required the old non-trusted `xupnpd_config_directory_validate("/etc/storage")` call. Production `start_xupnpd_locked()` had already been hardened to validate both `/etc` and `/etc/storage` for effective-UID ownership and absence of group/world write access before creating the storage tree. The failure is stale source-contract coverage, not a failing C regression.
+- Updated the checker to inspect the trusted validator's ownership/mode checks and its regression cases, and to require both trusted-root validations before storage-directory creation. The legacy marker is now explicitly rejected.
+- On the same SHA, DNSMasq lifecycle run #47711569858 passed all steps, including the staged-file cleanup regression. NVRAM transaction audit #47711570031 passed. XY-C1 firmware validation #47711569947 remained in progress at the Build XY-C1 step; TRX verification and artifact upload were pending. No local checkout, so the full Python checker was not run locally. Exact-head Actions must validate this checker-only correction; physical router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Do not unlink collision paths after DNSMasq backup mkstemp failure
 
 - `dnsmasq_file_backup_create()` returned on `mkstemp(backup_path) == -1` without clearing the mutable template. Its rollback publisher then called `dnsmasq_file_backup_discard(backup_path)` as cleanup; if the failed allocator left a colliding existing pathname in the template, the caller could unlink that unrelated file. Snapshot-set creation has the same shared helper exposure.

@@ -747,7 +747,26 @@ assert "test_unique_exclusive_temp_and_symlink" not in xupnpd_config_test
 assert "must-not-change" in xupnpd_config_test
 assert "os.execute" in xupnpd_config_test
 assert "test_source_rejects_symlinks_and_special_files" in xupnpd_config_test
-assert 'xupnpd_config_directory_validate("/etc/storage")' in xupnpd_start
+trusted_parent_validator = c_function_body(
+    xupnpd_config_header, "xupnpd_config_directory_trusted_validate("
+)
+assert "lstat(directory_path, &st)" in trusted_parent_validator
+assert "st.st_uid != expected_owner" in trusted_parent_validator
+assert "(st.st_mode & (S_IWGRP | S_IWOTH))" in trusted_parent_validator
+assert "xupnpd_config_directory_trusted_validate(real_dir, other_owner)" in xupnpd_config_test
+assert "chmod(real_dir, 0775)" in xupnpd_config_test
+assert "chmod(real_dir, 0757)" in xupnpd_config_test
+trusted_etc = 'xupnpd_config_directory_trusted_validate("/etc", geteuid())'
+trusted_storage = 'xupnpd_config_directory_trusted_validate("/etc/storage", geteuid())'
+ensure_storage = "xupnpd_config_ensure_directory(dir_dst, 0755)"
+assert trusted_etc in xupnpd_start_compact
+assert trusted_storage in xupnpd_start_compact
+assert (
+    xupnpd_start_compact.index(trusted_etc)
+    < xupnpd_start_compact.index(trusted_storage)
+    < xupnpd_start_compact.index(ensure_storage)
+)
+assert 'xupnpd_config_directory_validate("/etc/storage")' not in xupnpd_start
 assert "xupnpd_config_ensure_directory(dir_dst, 0755)" in xupnpd_start
 assert xupnpd_start.index("xupnpd_config_ensure_directory(dir_dst, 0755)") < xupnpd_start.index("for (i=0; xdir1[i]; i++)")
 assert "xupnpd_config_subdirectory_validate(" in xupnpd_start
