@@ -1,3 +1,11 @@
+## 2026-12-07 — Update Samba source contract for the shared account transaction lock
+
+- Exact-head SHA `783371c62270bb90ea4db7706af0a596b83ec44b`: shared POSIX file-lock workflow #47702114355 SUCCESS, including the GNU89/ASan passwd temporary-file regression and new account-publisher lock-order checker; AI handoff documentation run #47702114177 SUCCESS.
+- Samba share config run #47702114294 compiled and passed its C config-publication regression, then failed its inline Python contract because four assertions still searched for the old public `recreate_passwd_unix_snapshot()` entry point. The Samba caller now correctly uses the explicit already-locked helper; updated all four markers and strengthened the contract to check account-lock acquisition before journal/NVRAM snapshot work and release after the Samba lock.
+- Process lifecycle #47702114383 remained IN_PROGRESS at its inventory step and XY-C1 #47702114348 remained IN_PROGRESS at its cross-build step. The new Samba workflow result must be checked on the amended SHA. Physical router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Serialize boot and Samba Unix account database publication
 
 - Source review found two independent publishers of `/etc/passwd` and `/etc/group`: PID 1 boot provisioning (`recreate_passwd_unix(1)`) and Samba's four-file passdb/config transaction (`run_samba`). Samba's rollback journal snapshots the Unix account files before its existing snapshot-rebuild call. Without a common outer lock, concurrent boot/hotplug callbacks could interleave multi-file renames or rollback with that journal and restore a stale account generation.
