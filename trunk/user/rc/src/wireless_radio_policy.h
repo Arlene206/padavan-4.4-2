@@ -254,6 +254,16 @@ wireless_radio_interfaces_any_up_status(
 }
 
 /*
+ * Legacy display APIs cannot return probe errors. Project a checked status
+ * onto the display boolean without ever converting an unknown snapshot to ON.
+ */
+static inline int
+wireless_radio_display_power_value(int query_status, int is_on)
+{
+	return query_status == 0 && !!is_on;
+}
+
+/*
  * Decide whether a manual guest-radio target needs a persistent write.
  * A failed checked read must never be mistaken for the requested OFF state.
  * Status values follow the positive-errno convention of checked NVRAM reads.

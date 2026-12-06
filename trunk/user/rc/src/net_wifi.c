@@ -3030,7 +3030,10 @@ is_radio_on_wl(void)
 {
 #if BOARD_HAS_5G_RADIO
 #if defined(USE_IWPRIV_RADIO_5G)
-	return (is_interface_up(IFNAME_5G_MAIN) && get_mlme_radio_wl());
+	int is_on = 0;
+	int status = wireless_radio_power_status(1, &is_on);
+
+	return wireless_radio_display_power_value(status, is_on);
 #else
 	return is_interface_up(IFNAME_5G_MAIN) ||
 	       is_interface_up(IFNAME_5G_GUEST) ||
@@ -3049,7 +3052,10 @@ int
 is_radio_on_rt(void)
 {
 #if defined(USE_IWPRIV_RADIO_2G) || defined(USE_RT3352_MII)
-	return (is_interface_up(IFNAME_2G_MAIN) && get_mlme_radio_rt());
+	int is_on = 0;
+	int status = wireless_radio_power_status(0, &is_on);
+
+	return wireless_radio_display_power_value(status, is_on);
 #else
 	return is_interface_up(IFNAME_2G_MAIN) ||
 	       is_interface_up(IFNAME_2G_GUEST) ||

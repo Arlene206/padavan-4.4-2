@@ -1494,6 +1494,18 @@ test_radio_interface_aggregate_preserves_or_semantics_and_probe_errors(void)
 	       wireless_radio_interfaces_any_up_status(snapshots, 1, NULL) != -EINVAL;
 }
 
+static int
+test_radio_display_power_value_fails_closed(void)
+{
+	if (!wireless_radio_display_power_value(0, 1) ||
+	    wireless_radio_display_power_value(0, 0) ||
+	    wireless_radio_display_power_value(-EIO, 1) ||
+	    wireless_radio_display_power_value(EIO, 1))
+		return 1;
+
+	return 0;
+}
+
 int
 main(void)
 {
@@ -1519,6 +1531,7 @@ main(void)
 	    test_radio_interface_stop_accepts_absent_vifs_only() ||
 	    test_radio_interface_state_preserves_probe_errors() ||
 	    test_radio_interface_aggregate_preserves_or_semantics_and_probe_errors() ||
+	    test_radio_display_power_value_fails_closed() ||
 	    test_radio_restart_target_resolve_fails_closed() ||
 	    test_radio_nvram_flag_status_fails_closed() ||
 	    test_txpower_nvram_read_status_fails_closed() ||

@@ -662,6 +662,17 @@ jobs:
               assert "return status;" in body
               assert "if (is_radio_changed && !manual)" in body
 
+          wl_display = function_body(source, "is_radio_on_wl(void)")
+          rt_display = function_body(source, "is_radio_on_rt(void)")
+          assert "wireless_radio_power_status(1, &is_on)" in wl_display
+          assert "wireless_radio_display_power_value(status, is_on)" in wl_display
+          assert "wireless_radio_power_status(0, &is_on)" in rt_display
+          assert "wireless_radio_display_power_value(status, is_on)" in rt_display
+          assert "wireless_radio_display_power_value(int query_status, int is_on)" in notification_policy
+          assert "test_radio_display_power_value_fails_closed" in notification_test
+          assert "flag = (is_radio_on_rt()) ? LED_ON : LED_OFF;" in rc_source
+          assert "flag = (is_radio_on_wl()) ? LED_ON : LED_OFF;" in rc_source
+
           for token in ("wireless_inic_radio_transition",
                         "ops->set_isolation(context, 1)",
                         "ops->set_power(context, 0)",

@@ -1,3 +1,9 @@
+## 2026-12-06 UTC — Make MLME display and front-panel state use all-VIF snapshots
+
+- Caller review found a remaining WDS-only false-OFF path: legacy is_radio_on_wl()/is_radio_on_rt() required the primary AP interface to be UP before reading MLME state, although the checked wireless_radio_power_status() already aggregates main, guest, APCLI and WDS0–WDS3. rc.c consumes these booleans for LED_SW5G/LED_SW2G, so WDS1–WDS3-only operation could show an OFF LED while the MLME radio was ON.
+- Both MLME display branches now use the checked all-VIF status API and a fail-closed boolean projection. Non-MLME branches retain their current all-VIF OR semantics. Added GNU89 policy regression for ON/OFF and positive/negative query errors, plus a Wireless source contract linking both accessors to the actual LED consumer.
+- Previous main 119b8b2122223ca892aefbc2bba1d05899fed377 had Wireless #47632956039 PASS, AI handoff #47632956050 PASS and workflow-size #47632956125 PASS. Its XY-C1 #47632956088 passed overall with firmware Build/TRX/artifact SKIPPED (docs/workflow-only delta). WDS source XY-C1 #47632605309 on e1c9598829175dd731116ad6b4f8bf076d00b4fc remained IN_PROGRESS at Build; do not claim WDS L3 yet. Current source/hardware validation pending; L4 NOT VERIFIED.
+
 ## 2026-12-06 UTC — Complete Wireless WDS lookup PR coverage and restore full handoff contract
 
 - Exact AI handoff run #47632776603 on e45b1ebe9eca3c1c33e05b467bc5992c01d7fe35 failed because SESSION_HANDOFF.md still lacked the required cross-session mandate and checker-recognized section headings. This checkpoint restores the exact required headings and complete mandate/checkpoint wording.
