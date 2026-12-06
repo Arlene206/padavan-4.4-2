@@ -1,3 +1,13 @@
+## 2026-12-06 14:05 CST (UTC+8) — Normalize errno for non-retryable MTD erase ioctls
+
+- Base `main` SHA: `a33656a4480600c302feec7efb7a5f06c298684d`.
+- Both production `MEMERASE` call sites intentionally avoid EINTR retries because an interrupted destructive erase may already have completed. They nevertheless called raw `ioctl()`, leaving errno normalization to the libc boundary and allowing an errno-less failure to inherit a preceding best-effort `MEMUNLOCK` error.
+- Added `mtd_io_ioctl_no_retry()`: validates arguments, clears errno immediately before exactly one ioctl call, preserves a real kernel error, and maps an errno-less failure to EIO. Both the legacy erase helper and partition erase callback now use it; destructive operations remain single-shot.
+- Added a GNU89 regression for stale errno, ENOSPC preservation, one-call EINTR behavior, success-state clearing and invalid arguments. An isolated local GNU89/-Werror/ASan/UBSan harness using the same helper and test cases passed; the exact repository MTD workflow and XY-C1 Actions are pending for this commit.
+- The MTD host workflow now compiles/runs the regression and watches its path on both push and pull_request. The existing XY-C1 trigger already watches `mtd.c` and `mtd_io_retry_policy.h`, so the production source change requires a full firmware build.
+- No local full repository build, target MIPS runtime or physical-router validation is claimed.
+- Resulting commit: THIS COMMIT.
+
 ## 2026-12-06 UTC — Preserve MTD metadata ioctl errno through close
 
 - `mtd_dev_open()` previously closed its file descriptor and returned after `MEMGETINFO` failed without saving/restoring errno or clearing errno before the ioctl. A driver path that failed without setting errno could expose a stale caller errno; cleanup could also obscure the original failure.

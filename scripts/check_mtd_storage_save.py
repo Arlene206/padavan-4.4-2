@@ -17,6 +17,7 @@ mtd_parse_header = (ROOT / "trunk/user/mtd_write/src/mtd_parse_size_policy.h").r
 mtd_parse_test = (ROOT / "trunk/user/mtd_write/tests/mtd_parse_size_policy.c").read_text()
 mtd_read_header = (ROOT / "trunk/user/mtd_write/src/mtd_image_read.h").read_text()
 mtd_io_retry_header = (ROOT / "trunk/user/mtd_write/src/mtd_io_retry_policy.h").read_text()
+mtd_destructive_ioctl_test = (ROOT / "trunk/user/mtd_write/tests/mtd_destructive_ioctl_policy.c").read_text()
 mtd_read_test = (ROOT / "trunk/user/mtd_write/tests/mtd_image_read.c").read_text()
 mtd_seek_header = (ROOT / "trunk/user/mtd_write/src/mtd_seek_policy.h").read_text()
 mtd_seek_test = (ROOT / "trunk/user/mtd_write/tests/mtd_seek_policy.c").read_text()
@@ -357,7 +358,23 @@ assert "mtd_io_ioctl_with_retry(ioctl, fd, MEMGETINFO, &mtdInfo)" in mtd_writer
 assert "mtd_io_ioctl_with_retry(ioctl, fd, MEMGETBADBLOCK, &o)" in mtd_writer
 assert "mtd_io_ioctl_with_retry(ioctl, fd, MEMUNLOCK, lock_info)" in mtd_writer
 assert "mtd_io_ioctl_with_retry(ioctl, context->fd, MEMUNLOCK, &erase_info)" in mtd_writer
-assert "ioctl(context->fd, MEMERASE, &erase_info)" in mtd_writer
+assert "mtd_io_ioctl_no_retry(ioctl, fd, MEMERASE, &mtdEraseInfo)" in mtd_writer
+assert "mtd_io_ioctl_no_retry(ioctl, context->fd, MEMERASE, &erase_info)" in mtd_writer
+assert "ioctl (fd, MEMERASE" not in mtd_writer
+assert "ioctl(context->fd, MEMERASE" not in mtd_writer
+assert "mtd_io_ioctl_no_retry" in mtd_io_retry_header
+assert "errno = 0;" in mtd_io_retry_header[mtd_io_retry_header.index("mtd_io_ioctl_no_retry"):mtd_io_retry_header.index("/* Reset only after observable")]
+assert "if (result < 0 && errno == 0)" in mtd_io_retry_header
+for token in (
+    "errno-less MEMERASE failure reused stale errno",
+    "MEMERASE did not preserve the kernel errno",
+    "destructive MEMERASE was retried after EINTR",
+    "successful MEMERASE retained stale errno",
+    "invalid destructive ioctl arguments were accepted",
+):
+    assert token in mtd_destructive_ioctl_test, "destructive ioctl regression misses " + token
+assert mtd_workflow.count('      - "trunk/user/mtd_write/tests/mtd_destructive_ioctl_policy.c"') == 2
+assert "Run MTD destructive ioctl no-retry errno regression" in mtd_workflow
 assert "mtd_io_open_with_retry" in mtd_io_retry_header
 assert "mtd_io_should_retry(&interruptions, 0)" in mtd_io_retry_header
 assert "mtd_io_ioctl_with_retry" in mtd_io_retry_header
@@ -657,4 +674,4 @@ assert "Compile and run BusyBox archive path-safety regression" in mtd_workflow
 assert "cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined" in mtd_workflow
 assert 'ASAN_OPTIONS=detect_leaks=1 "$RUNNER_TEMP/bb-safe-extract-path-test"' in mtd_workflow
 
-print("MTD storage save/backup and bounded I/O retry/read/seek/erase/rollover/buffer/unlock/JFFS2/dump/verify/fixup/allocation/geometry/offset failure contracts: PASS")
+print("MTD storage save/backup and bounded I/O retry/read/seek/erase/no-retry errno/rollover/buffer/unlock/JFFS2/dump/verify/fixup/allocation/geometry/offset failure contracts: PASS")

@@ -145,6 +145,30 @@ mtd_io_ioctl_with_retry(mtd_io_ioctl_fn ioctl_file, int fd,
     }
 }
 
+/*
+ * Issue destructive ioctls exactly once. Their completion can be ambiguous
+ * after EINTR, so retrying (unlike read-only queries) may repeat the action.
+ * Clear errno before the call and supply EIO if a failing callback leaves it
+ * unset; callers can still preserve the real errno reported by the kernel.
+ */
+static inline int
+mtd_io_ioctl_no_retry(mtd_io_ioctl_fn ioctl_file, int fd,
+                      unsigned long request, void *argument)
+{
+    int result;
+
+    if (!ioctl_file || fd < 0 || !argument) {
+        errno = EINVAL;
+        return -1;
+    }
+
+    errno = 0;
+    result = ioctl_file(fd, request, argument);
+    if (result < 0 && errno == 0)
+        errno = EIO;
+    return result;
+}
+
 /* Reset only after observable positive I/O progress. */
 static void mtd_io_retry_progress(unsigned int *interruptions)
 {

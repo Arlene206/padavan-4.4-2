@@ -17,6 +17,7 @@ on:
       - "trunk/user/mtd_write/src/mtd_buffer_policy.h"
       - "trunk/user/mtd_write/src/mtd_image_read.h"
       - "trunk/user/mtd_write/src/mtd_io_retry_policy.h"
+      - "trunk/user/mtd_write/tests/mtd_destructive_ioctl_policy.c"
       - "trunk/user/mtd_write/src/mtd_parse_size_policy.h"
       - "trunk/user/mtd_write/tests/mtd_image_read.c"
       - "trunk/user/mtd_write/tests/mtd_parse_size_policy.c"
@@ -68,6 +69,7 @@ on:
       - "trunk/user/mtd_write/src/mtd_buffer_policy.h"
       - "trunk/user/mtd_write/src/mtd_image_read.h"
       - "trunk/user/mtd_write/src/mtd_io_retry_policy.h"
+      - "trunk/user/mtd_write/tests/mtd_destructive_ioctl_policy.c"
       - "trunk/user/mtd_write/src/mtd_parse_size_policy.h"
       - "trunk/user/mtd_write/tests/mtd_image_read.c"
       - "trunk/user/mtd_write/tests/mtd_parse_size_policy.c"
@@ -179,6 +181,13 @@ jobs:
             trunk/user/mtd_write/tests/mtd_unlock_policy.c \
             -o "$RUNNER_TEMP/mtd-unlock-test"
           "$RUNNER_TEMP/mtd-unlock-test"
+      - name: Run MTD destructive ioctl no-retry errno regression
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/mtd_write/src \
+            trunk/user/mtd_write/tests/mtd_destructive_ioctl_policy.c \
+            -o "$RUNNER_TEMP/mtd-destructive-ioctl-test"
+          ASAN_OPTIONS=detect_leaks=1 "$RUNNER_TEMP/mtd-destructive-ioctl-test"
       - name: Run MTD dump read/seek/write failure regression
         run: |
           cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \

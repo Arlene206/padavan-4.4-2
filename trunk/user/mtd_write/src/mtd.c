@@ -221,7 +221,7 @@ int mtd_erase_block(int fd, int offset)
 	mtdEraseInfo.start = offset;
 	mtdEraseInfo.length = erasesize;
 	(void)mtd_io_ioctl_with_retry(ioctl, fd, MEMUNLOCK, &mtdEraseInfo);
-	if (ioctl (fd, MEMERASE, &mtdEraseInfo) < 0)
+	if (mtd_io_ioctl_no_retry(ioctl, fd, MEMERASE, &mtdEraseInfo) < 0)
 		return -1;
 
 	return 0;
@@ -481,7 +481,7 @@ mtd_erase_one_block(void *opaque, size_t offset)
 	erase_info.length = (uint32_t)erasesize;
 	/* MEMUNLOCK is best-effort on devices which do not implement it. */
 	(void)mtd_io_ioctl_with_retry(ioctl, context->fd, MEMUNLOCK, &erase_info);
-	if (ioctl(context->fd, MEMERASE, &erase_info) < 0) {
+	if (mtd_io_ioctl_no_retry(ioctl, context->fd, MEMERASE, &erase_info) < 0) {
 		saved_errno = errno ? errno : EIO;
 		fprintf(stderr, "Failed to erase block on %s at 0x%zx\n",
 			context->device, offset);
