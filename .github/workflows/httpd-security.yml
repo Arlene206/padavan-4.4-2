@@ -275,6 +275,7 @@ jobs:
           from pathlib import Path
 
           source = Path("trunk/user/httpd/src/web_ex.c").read_text()
+          assert "pids(" not in source, "web_ex status hooks must not use the legacy Boolean pids adapter"
           policy = Path("trunk/user/httpd/src/httpd_process_status_policy.h").read_text()
           test = Path("trunk/user/httpd/src/tests/httpd_process_status_policy.c").read_text()
           scut = Path("trunk/user/www/n56u_ribbon_fixed/scutclient.asp").read_text()

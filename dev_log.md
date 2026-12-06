@@ -1,8 +1,8 @@
-## 2026-12-06 — Restore the explicit atomic-main-commit handoff contract
+## 2026-12-06 18:15 CST — Prohibit legacy Boolean process probes in HTTPD status module
 
-- Exact AI handoff workflow #47636643322 on main SHA `9e0898800a92bb920ac9ffa326271b0581752456` failed because `SESSION_HANDOFF.md` had paraphrased, but dropped the validator's required literal phrase `one atomic main commit`. The handoff now explicitly requires one complete Git tree and one commit per logical task, followed by a non-forced expected-SHA update.
-- This is documentation/test-contract repair only; no firmware source changed. On the same parent, the PDNSD tri-state source check in HTTPD #47636643374 had passed, workflow-size #47636643365 passed and WAN sysfs regression #47636643494 passed. HTTPD, XY-C1, Process inventory and NVRAM workflows were still in progress; rerun AI handoff against this docs-only commit.
-- Parent SHA `9e0898800a92bb920ac9ffa326271b0581752456`; resulting SHA: THIS COMMIT. Hardware L4 NOT VERIFIED.
+- Review of the now-complete `web_ex.c` status migration shows all 22 process probes use `pids_presence()` and no legacy `pids()` calls remain. Added a broad source contract to the HTTPD process-status regression: any reintroduction of the Boolean adapter anywhere in `web_ex.c` fails the check. This prevents an unreviewed new service-status hook from collapsing UNKNOWN into RUNNING.
+- Production source SHA remains `9e0898800a92bb920ac9ffa326271b0581752456`; current main before this test-only slice is documentation descendant `3ded0252bc029910eaf1a2062c409252170931c1`. HTTPD #47636643374 PASS, workflow-size #47636643365 PASS, and AI handoff #47636773196 PASS. XY-C1 #47636643426 on the production SHA was at Build; TRX/artifact pending. This checker-only change does not alter firmware production inputs.
+- Hardware/router L4 NOT VERIFIED.
 
 ## 2026-12-06 18:04 CST — Preserve UNKNOWN in the legacy PDNSD status hook
 
