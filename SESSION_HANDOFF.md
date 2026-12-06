@@ -1,6 +1,6 @@
 ## Current repository state
 
-- Main-only continuous development; concurrent sessions may move main, so fetch live ref and exact-head Actions at every start. Parent main for the staged DHCPv6 config cleanup slice is `5eb4922fa72ba50fee394d751ece41571a0b7826`; DNSMasq static-host directory/lifecycle #47646774291 and firewall fail-closed #47646774286 pass on that SHA. RFC 9915 DUID length/safe-file/config durability #47646651820 passed on prior exact `2b6ca5d2`. Current XY-C1 #47646774349 and NVRAM #47646774208 were IN_PROGRESS; new-source firmware L3 is not yet claimed. Previous product source `50a42fe` remains L3 VERIFIED; physical-router L4 NOT VERIFIED. Frozen backup remains read-only.
+- Main-only continuous development; concurrent sessions may move main, so fetch live ref and exact-head Actions at every start. Current `main` is `328839a8df1756e3b6f6709386f4f0ac809abea7`; its tree includes the DHCPv6 staged-config cleanup from `26b10ab` plus the new Firefly config-directory preflight. The DHCPv6 and WAN callback runs on the `26b10ab` code tree passed compiled regressions but exposed stale source-checker expectations, corrected in this checker-only follow-up. Firefly filesystem/source-contract checks are queued on current main. Previous product source `50a42fe` remains firmware L3 VERIFIED; the newer DHCPv6 helper requires same-SHA XY-C1. Physical-router L4 NOT VERIFIED.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only.
 - Storage code sequence: safe-remove swapoff errno `1ab8d64921ad7ddeac7e985c7627c3ce0fd45383`; physical eject failure errno `3a7af8c1f8756e3542d3fcef2f57032d88283e50`; per-disk errno `2e80077c41b64f1ce0775be90756d92ffb946996`; wrapper errno across unlock/retry `2872b83a8e8402d5139849c34ca017802e026edd`; safe-remove inventory normalization `91203969c54a8c43c69c39735405db40a439c5f4`; physical-eject swap/partition/mount inventory normalization `8201f145020e1e0b1f4bf44c93ca6643d3fb1744`.
 - CI order: exact 9120 storage #47638998915 and HTTPD #47638999014 failed due old assertion requiring unlock before first result test; `2be53aeb` replaced assertion but its embedded Python block had bad YAML indentation, making HTTPD #47639365212 and storage #47639364146 immediately fail with zero jobs. This follow-up replaces the entire region with uniformly YAML-indented Python lines (10 spaces); no source code changed.
@@ -8,12 +8,14 @@
 
 ## Active task
 
-1. Validate Firefly config-directory preflight after parent `e9386ce01bd727e5e1a9b47094f674a480605fb0`: host GNU89/ASan regression must cover valid creation, wrong owner, writable directory, final symlink and symlinked parent; exact-source checker must confirm `/etc` and `/etc/storage` checks precede leaf creation and raw `mkdir(conf_path)` is gone.
-2. Check exact-head XY-C1 for DNSMasq static-host hardening `5eb4922fa72ba50fee394d751ece41571a0b7826`; #47646774349 was still building at last read (Build step in progress). Require Build, TRX verification and artifact upload PASS on one source SHA before extending firmware L3 claims.
-3. Continue a separate source-backed service/storage reliability defect while unrelated Actions are pending. Frozen backup remains read-only; physical router L4 NOT VERIFIED.
+1. Verify the two corrected DHCPv6 and WAN callback source contracts on the exact follow-up commit. The prior `26b10ab` code tree passed all compiled regression steps; only obsolete checker expectations failed (helper declaration, wrapped fdopen and bounded unlink helper).
+2. Validate current Firefly configuration-directory preflight on `328839a8df1756e3b6f6709386f4f0ac809abea7`: filesystem tests cover valid creation, wrong owner, writable directory, final symlink and parent symlink; ensure exact-source checker passes. Exact Firefly workflow #47647429715 was QUEUED at handoff time, and XY-C1 #47647429825 was IN_PROGRESS.
+3. Firmware L3 is verified only for product source `50a42fe`; require same-SHA XY-C1 for later firmware inputs. Frozen backup remains read-only; physical-router L4 NOT VERIFIED.
 
 ## Verification boundary
 
+- Exact code tree `26b10ab0f49ea978abf3a87f0be68624b9a573b1` (docs-only descendant `e9386ce`): DHCPv6 config publication, DUID safe-file, hardware-probe errno and boolean-flag GNU89/ASan/UBSan tests PASS; final DHCPv6 source checker FAILED only because it matched a call-like string instead of the shared helper declaration. WAN callback compiled regression suite and prior source checks PASS; final contract failed on obsolete raw `fdopen`/`unlink` literals. AI #47647171275, HTTPD #47647171223 and NFQUEUE #47647171324 PASS; DHCPv6 #47647171352 and WAN callback #47647171374 FAILED only at these checker assertions.
+- Exact current main `328839a8df1756e3b6f6709386f4f0ac809abea7`: Firefly config-directory hardening commit. Firefly #47647429715 was QUEUED; XY-C1 #47647429825 and NVRAM #47647429782 were IN_PROGRESS at last read. Do not claim product firmware L3 for this SHA without same-source Build/TRX/artifact PASS.
 - Exact DHCPv6 DUID fix `2b6ca5d211816f08b4bad15eddffa07838fe57fa`: workflow #47646651820 completed SUCCESS; the integrated GNU89 ASan/UBSan safe-file regression and source-contract checks passed on that exact SHA.
 
 - Exact parent main `5eb4922fa72ba50fee394d751ece41571a0b7826`: DNSMasq static-host directory/lifecycle #47646774291 PASS; firewall fail-closed #47646774286 PASS. HTTPD #47646774490, MiniUPnP select #47646774414/NFQUEUE #47646774338/UDP #47646774393, LAN bridge #47646774618, AP/router #47646774342, Samba #47646774368, miniupnpd config #47646774287, Inadyn #47646774274, WAN DHCP callback #47646774336, WAN route #47646774441, process inventory #47646774433, AI #47646774329, workflow size #47646774339 and 802.1x #47646774506 PASS. NVRAM #47646774208, XY-C1 #47646774349 and process umbrella #47646774404 were IN_PROGRESS at last read.
@@ -50,7 +52,8 @@
 
 ## Exact first action for the next GPT
 
-Fetch live main and exact-head Actions. Verify Firefly config-directory filesystem tests and the source preflight contract on the new SHA. Check XY-C1 #47646774349 for Build/TRX/artifact completion on `5eb4922fa72ba50fee394d751ece41571a0b7826`. Continue another independent source-backed defect while pending; never touch the frozen backup.
+Fetch live main and exact-head push Actions. Confirm DHCPv6 and WAN callback workflows pass after the source-contract corrections (`config_file_unlink_staged(const char *path)`, `DHCP6C_CONFIG_FILE_FDOPEN`, three bounded unlink calls). Then inspect Firefly #47647429715, XY-C1 #47647429825 and NVRAM #47647429782 on exact main `328839a8`; continue a separate source-backed fix while checks are pending. Never touch the frozen backup; physical-router L4 NOT VERIFIED.
+
 ## Mandatory handoff checkpoint
 
 The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect the live repository state and exact-head CI. Record PENDING→PASS/FAIL only when that changes the active task or first action; if all checkpoint facts and the first action are already accurate, make no file change and no commit.

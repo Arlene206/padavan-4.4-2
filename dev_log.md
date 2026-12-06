@@ -1,3 +1,9 @@
+## 2026-12-06 — Align DHCPv6 and WAN source contracts with staged cleanup helper
+
+- Exact code tree `26b10ab0f49ea978abf3a87f0be68624b9a573b1` (retained by docs-only descendant `e9386ce01bd727e5e1a9b47094f674a480605fb0`): DHCPv6 config publication, DUID safe-file, hardware-identity errno and boolean-flag GNU89/ASan/UBSan test steps all PASS. Its final checker failed only because it searched for `config_file_unlink_staged(path)`; the actual helper declaration is `config_file_unlink_staged(const char *path)`.
+- WAN DHCP callback tests on the same code tree all passed before its last source-contract step hit stale literals for raw `fdopen(fd, "w")` and `unlink(staged_path)`. Production deliberately uses the injectable `DHCP6C_CONFIG_FILE_FDOPEN(fd, "w")` wrapper and three bounded `config_file_unlink_staged(staged_path)` cleanup calls. Corrected only those workflow expectations; no production source or test logic changed in this checker follow-up.
+- Exact `26b10ab`: AI handoff #47647171275 PASS, HTTPD #47647171223 PASS and MiniUPnP NFQUEUE #47647171324 PASS. DHCPv6 #47647171352 and WAN callback #47647171374 FAILED only at stale integration-checker strings after their compiled regression steps succeeded. Require exact-head reruns for both workflows.
+
 ## 2026-12-06 — Validate Firefly config directory before creating it
 
 - \`run_itunes_with_enable_state()\` called \`mkdir("/etc/storage/firefly", 0755)\` and accepted \`EEXIST\` before the INI publisher performed its own no-follow parent validation. A symlinked \`/etc/storage\` could therefore redirect this preliminary privileged directory-creation side effect even though later config publication would reject the parent.
