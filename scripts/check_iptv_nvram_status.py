@@ -110,9 +110,12 @@ require("settings->enabled" in start_internal and
         "stop_igmpproxy_with_viptv_locked(" in start_internal and
         "nvram_" not in start_internal,
         "proxy start side effects must not perform additional NVRAM reads")
+start_internal_compact = " ".join(start_internal.split())
 require('#include "igmpproxy_config_file.h"' in SOURCE and
-        "igmpproxy_config_publish(igmpproxy_conf, &config_values)" in start_internal,
-        "the validated IGMP config helper must be used by the production proxy launch path")
+        "igmpproxy_config_publish(igmpproxy_conf, &config_values, &retained_config_path, &config_cleanup_status)" in start_internal_compact and
+        "recovery file retained at %s" in start_internal and
+        "free(retained_config_path);" in start_internal,
+        "the validated IGMP config helper must report failed staged-file cleanup to the production proxy launch path")
 require('#include "iptv_proxy_altnet_policy.h"' in IGMP_CONFIG_POLICY and
         "iptv_proxy_altnet_is_valid(value)" in IGMP_CONFIG_POLICY and
         "if (*cursor == '0' && cursor[1] >= '0' && cursor[1] <= '9')" in IPTV_ALTNET_POLICY and
