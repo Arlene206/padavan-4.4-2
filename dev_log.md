@@ -1,3 +1,11 @@
+## 2026-12-06 — Update storage safety checker for EINTR-safe mount rollback
+
+- Exact 8f2e66c8 storage-hotplug #47678548459 failed in `scripts/check_storage_safe_remove.py` after all prior C test steps and the storage caller graph succeeded. The final source assertion still required raw `unlink(link_path)`, while production now uses `config_file_unlink_staged_at(link_directory_fd, link_name)` and `config_file_unlink_staged(link_path)`.
+- Updated the checker to require both helper-based rollback branches, reject raw path/descriptor unlinks and continue to require `first_error` propagation. This makes the checker enforce the new EINTR-safe semantics instead of reverting to the legacy implementation.
+- Exact 5a `/home/admin` cleanup tests and new helper tests were queued/in progress; exact 5a Storage #47678807270, XY #47678807252 and NVRAM #47678807313 still pending at last poll. Parent f06 NFS/Storage/storage-enable/Samba/NVRAM all PASS; its XY build still pending TRX/artifact. Physical router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Retry managed home-link removal after EINTR
 
 - A follow-on audit found the last raw unlink in `services_stor.c`: `restore_home_dir()` first protects `/home/admin` with an `lstat()` gate (only a managed symlink or a missing entry is replaceable), but then performed one direct unlink. EINTR could leave the stale managed link in place and fail storage teardown instead of restoring the canonical `/home/root` link.

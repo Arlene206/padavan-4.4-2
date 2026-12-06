@@ -2505,9 +2505,14 @@ require(mount_link.count("symlink(target_path, link_path)") == 2,
 require("ferror(procpt)" in mount_link and "fclose(procpt)" in mount_link and
         "storage_nfs_export_inventory_complete(read_error, close_error," in mount_link,
         "mount inventory read/parse/close failures must invalidate the link")
-require("unlink(link_path)" in mount_link and
+mount_link_rollback_compact = "".join(mount_link.split())
+require("config_file_unlink_staged_at(link_directory_fd,link_name)" in
+        mount_link_rollback_compact and
+        "config_file_unlink_staged(link_path)" in mount_link_rollback_compact and
+        "unlinkat(link_directory_fd,link_name,0)" not in mount_link_rollback_compact and
+        "unlink(link_path)" not in mount_link_rollback_compact and
         "errno = storage_nfs_export_errno_or_eio(first_error);" in mount_link,
-        "incomplete inventory must clean up the link and preserve its first error")
+        "incomplete inventory must use EINTR-safe rollback helpers and preserve its first error")
 require("return 1;" in mount_link and "return 0;" in mount_link,
          "mount-link inventory implementation must retain its boolean result")
 
