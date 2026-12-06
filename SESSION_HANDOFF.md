@@ -8,9 +8,9 @@
 
 ## Active task
 
-1. Verify the Samba ACL read-error hardening just committed after parent `2ff07be4221c7d2cd9490813328fcfbbafecb993`: `-1/ENOENT` remains a deny, while real read/parse errors abort staged config publication and preserve the last-good file. Check GNU89 Samba host regression and source-contract workflow on the exact new main SHA.
-2. AliDDNS hostname-default checker correction `2ff07be4221c7d2cd9490813328fcfbbafecb993` is passing: exact-head AliDDNS #47644735594 PASS; all sibling regressions on that SHA (AI, HTTPD, select, UDP, NFQUEUE, 802.1x) PASS.
-3. Inspect XY-C1 #47644489772 on `39961a3b` (still in progress at last read); require Build/TRX/artifact on one exact source SHA before any firmware L3 claim. Frozen backup remains read-only; physical-router L4 NOT VERIFIED.
+1. Resolve the Samba exact-head workflow failure on `79348afe130760d44dd252af800870158dae97fd`. Host compile/regression step passed; the source-contract step still expected direct `get_permission()` in `write_smb_conf_unlocked()`. The checker now requires a single checked per-account reader call and zero direct reads; verify the updated workflow passes on the new exact SHA.
+2. After CI passes, continue another independent source-backed reliability defect. The ACL implementation itself maps only `-1/ENOENT` to no-grant and aborts staged publication on other errors.
+3. Inspect XY-C1 #47644923739 on the current firmware commit for Build/TRX/artifact completion; earlier #47644489772 on `39961a3b` was still in progress. Frozen backup remains read-only; hardware L4 NOT VERIFIED.
 
 ## Verification boundary
 
@@ -35,7 +35,7 @@
 
 ## Exact first action for the next GPT
 
-Fetch live main and exact-head Actions. Verify the Samba ACL regression and source-contract workflow for the newest main SHA; confirm the new fail-closed guest/user ACL checks pass. Check XY-C1 #47644489772 on `39961a3b` for Build/TRX/artifact completion. Continue another independent source-backed reliability defect while any CI remains pending; never touch the frozen backup.
+Fetch current main and exact-head Actions. Verify the Samba workflow rerun for the checked-reader contract change; confirm GNU89 host tests, ACL error policy source contracts and the writer staging-failure gates pass. Inspect XY-C1 #47644923739 Build/TRX/artifact on the same SHA. Then continue the next distinct source-backed fix; never touch the frozen backup.
 ## Mandatory handoff checkpoint
 
 The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect the live repository state and exact-head CI. Record PENDING→PASS/FAIL only when that changes the active task or first action; if all checkpoint facts and the first action are already accurate, make no file change and no commit.

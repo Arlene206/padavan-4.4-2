@@ -379,9 +379,9 @@ jobs:
           assert writer_compact.index('storage_read_string_status("http_username",local_router_username,sizeof(local_router_username))') < writer_compact.index("samba_config_file_open(")
           assert writer_compact.count("samba_service_account_is_safe(account_list[i],safe_router_username)") == 5
           assert "intaccount_rights[MAX_ACCOUNT_NUM];" in writer_compact
-          account_permission_read = 'get_permission(account_list[i],follow_partition->mount_point,folder_list[n],"cifs")'
+          account_permission_read = 'samba_read_acl_permission_status(account_list[i],follow_partition->mount_point,folder_list[n],&account_rights[i])'
           assert writer_compact.count(account_permission_read) == 1
-          assert 'account_rights[i]=get_permission(account_list[i],follow_partition->mount_point,folder_list[n],"cifs");' in writer_compact
+          assert "get_permission(" not in writer
           assert writer_compact.count("right=account_rights[i];") == 4
           assert "samba_acl_right_can_read" in share_policy
           assert "samba_acl_right_can_write" in share_policy

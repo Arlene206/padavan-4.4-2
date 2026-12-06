@@ -1,3 +1,8 @@
+## 2026-12-06 19:47 CST (UTC+8) — Update Samba ACL writer contract for checked reader
+
+- Exact Samba run #47644923699 on `79348afe` compiled and ran the host regression stage before failing in the older source checker. Its line-233 assertion still required `write_smb_conf_unlocked()` to call `get_permission()` directly and line 234 required assigning that raw result; the implementation now correctly routes account reads through `samba_read_acl_permission_status()` and keeps the underlying `get_permission()` call inside that checked helper.
+- Updated the legacy workflow assertion to require exactly one checked per-account reader call and zero direct `get_permission()` calls in the writer. No product source or host test behavior changed. Exact-head Samba workflow rerun is required.
+- The same `79348afe` libdisk share-list output safety workflow #47644923576 PASS. XY-C1 #47644923739 was pending at last read; prior XY-C1 #47644489772 on `39961a3b` was still building. Hardware SMB/WINS behavior and L4 NOT VERIFIED.
 ## 2026-12-06 19:42 CST (UTC+8) — Keep last-good Samba config on ACL metadata errors
 
 - `write_smb_conf_unlocked()` consumed guest and per-user `get_permission()` results as ACL rights without distinguishing an absent folder record from a failed metadata read/parse. Duplicate/malformed records and EACCES/EIO could therefore be converted to right 0 and a fresh deny-all/partially denied config could replace the last-good smb.conf.
