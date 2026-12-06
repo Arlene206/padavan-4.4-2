@@ -491,6 +491,29 @@ require("storage_stage_unmount_mounts(&mounts)" in count and
         "free_storage_unmount_mounts(mounts)" in count,
         "final mount count must use the complete parsed mount inventory")
 
+# A failed swapoff must keep all unmounts blocked and return its first errno.
+unmount_range = body(storage, "umount_stor_path_range(")
+swapoff_reset = unmount_range.index("errno = 0;", unmount_range.index("saved_errno = 0;"))
+swapoff_call = unmount_range.index("swap_status = try_device_swapoff(")
+swapoff_failure = unmount_range.index("if (swap_status != 0)", swapoff_call)
+swapoff_accumulate = unmount_range.index(
+    "saved_errno = storage_ejected_first_errno(saved_errno, errno);",
+    swapoff_failure,
+)
+swapoff_gate = unmount_range.index("if (!storage_ejected_may_unmount_device(1, swapoff_status))")
+swapoff_cleanup = unmount_range.index("free_storage_unmount_mounts(mounts);", swapoff_gate)
+swapoff_restore_errno = unmount_range.index("errno = saved_errno;", swapoff_cleanup)
+swapoff_return = unmount_range.index("return -1;", swapoff_restore_errno)
+require(swapoff_reset < swapoff_call < swapoff_failure < swapoff_accumulate <
+        swapoff_gate < swapoff_cleanup < swapoff_restore_errno < swapoff_return and
+        "saved_errno = 0;" in unmount_range and
+        "errno = saved_errno;" in unmount_range[swapoff_cleanup:swapoff_return],
+        "safe-remove swapoff must preserve the first errno across logging/cleanup before refusing all unmounts")
+require("storage_ejected_first_errno" in ejected_policy and
+        "test_first_errno_preserves_chronological_failure" in ejected_policy_test and
+        "test_first_errno_preserves_chronological_failure();" in ejected_policy_test,
+        "safe-remove first-errno policy regression must cover first-error and errno-less failures")
+
 # Nested mounts must be released before their parent; a parent-first scan can
 # leave the parent busy after the child is unmounted without retrying it.
 mount_order_policy = body(

@@ -4,7 +4,17 @@
 #include <ctype.h>
 #include <stddef.h>
 #include <string.h>
+#include <errno.h>
 #include "storage_hotplug_name_policy.h"
+
+/* Preserve the first failure; synthesize EIO when a failed operation omits errno. */
+static int
+storage_ejected_first_errno(int first_errno, int next_errno)
+{
+	if (first_errno > 0)
+		return first_errno;
+	return next_errno > 0 ? next_errno : EIO;
+}
 
 /* procfs inventory records are line-oriented; a truncated record is unknown. */
 static int

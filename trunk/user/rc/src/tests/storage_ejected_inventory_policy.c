@@ -4,12 +4,24 @@
 
 #include "storage_ejected_inventory_policy.h"
 
+static void
+test_first_errno_preserves_chronological_failure(void)
+{
+	assert(storage_ejected_first_errno(0, EBUSY) == EBUSY);
+	assert(storage_ejected_first_errno(EBUSY, EIO) == EBUSY);
+	assert(storage_ejected_first_errno(0, 0) == EIO);
+	assert(storage_ejected_first_errno(-1, EACCES) == EACCES);
+	assert(storage_ejected_first_errno(ENODEV, 0) == ENODEV);
+}
+
 int
 main(void)
 {
 	char device[32], mountpoint[256], long_mount[512], partition_name[32];
 	char swap_path[256], swap_device[32];
 	int matches;
+
+	test_first_errno_preserves_chronological_failure();
 
 	assert(storage_ejected_line_is_complete("/dev/sda1 /media/usb ext4 rw 0 0\n"));
 	assert(!storage_ejected_line_is_complete("/dev/sda1 /media/usb ext4 rw"));

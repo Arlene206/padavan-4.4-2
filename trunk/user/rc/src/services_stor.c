@@ -5381,6 +5381,7 @@ umount_stor_path_range(disk_info_t *disks_info, int port_b, int port_e,
 	 * Resolve all selected swaps before unmounting any selected disk. A
 	 * later unknown/failed swap record must not follow an earlier unmount.
 	 */
+	saved_errno = 0;
 	swapoff_status = 0;
 	for (follow_disk = disks_info; follow_disk != NULL; follow_disk = follow_disk->next) {
 		if (filter_ports &&
@@ -5396,9 +5397,10 @@ umount_stor_path_range(disk_info_t *disks_info, int port_b, int port_e,
 			if (!follow_partition->swapon)
 				continue;
 
+			errno = 0;
 			swap_status = try_device_swapoff(follow_partition->device);
 			if (swap_status != 0) {
-				saved_errno = errno;
+				saved_errno = storage_ejected_first_errno(saved_errno, errno);
 				logmessage("Storage", "failed to disable swap on /dev/%s (status %d, errno %d)",
 					   follow_partition->device ? follow_partition->device : "(unknown)",
 					   swap_status, saved_errno);
@@ -5410,6 +5412,7 @@ umount_stor_path_range(disk_info_t *disks_info, int port_b, int port_e,
 	if (!storage_ejected_may_unmount_device(1, swapoff_status)) {
 		logmessage("Storage", "skipping all selected unmounts because swapoff did not complete");
 		free_storage_unmount_mounts(mounts);
+		errno = saved_errno;
 		return -1;
 	}
 
