@@ -1,3 +1,9 @@
+## 2026-12-06 18:59 CST (UTC+8) — Correct shell newline escapes in retry-dispatch regressions
+
+- Follow-up to `d64b302d`: the new dispatch tests had double-escaped `printf` format strings, so they wrote literal backslash+n instead of a line terminator and the exact `x` comparison would fail. Corrected both test format strings to one shell printf newline escape.
+- Replaced the dispatch checker’s escaped-newline substring test with anchored regular expressions that reject no-argument `aliddns_restart` calls in `aliddns_check()` or `aliddns_keep()`, while requiring both explicit `x` calls.
+- No production source changed in this test-only correction. Exact-head AliDDNS run #47641236934 on d64 was still IN_PROGRESS when last fetched; XY-C1 #47641236892 also remained IN_PROGRESS with Build/TRX/artifact steps pending. These need fresh exact-head validation on this correction SHA.
+
 ## 2026-12-06 18:57 CST (UTC+8) — Route production AliDDNS recovery callers through bounded retry mode
 
 - Follow-up to `9c44e3a5`: the new retry-counter normalizer/cooldown was implemented inside `aliddns_restart()`'s explicit `x` branch, but both real production failure callers invoked `aliddns_restart` without an argument. `aliddns_check()` (missing keeper) and `aliddns_keep()` (missing curl) therefore bypassed the increment, lock and bounded 19-minute cooldown and relaunched immediately. The earlier host test exercised `aliddns_restart x` directly but did not verify that production dispatch reached it.

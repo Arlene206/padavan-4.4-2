@@ -919,9 +919,9 @@ require("aliddns_nvram_read_checked aliddns_status || return $?" in status_reade
 restart_dispatch = function_body(source, "aliddns_check () {")
 restart_keep = function_body(source, "aliddns_keep () {")
 require('aliddns_restart x' in restart_dispatch and
-        'aliddns_restart\\n' not in restart_dispatch and
+        not re.search(r"(?m)^\s*aliddns_restart\s*$", restart_dispatch) and
         '&& aliddns_restart x' in restart_keep and
-        '&& aliddns_restart\\n' not in restart_keep,
+        not re.search(r"(?m)&&\s+aliddns_restart\s*$", restart_keep),
         "missing-keeper and missing-curl recovery must enter the explicit bounded retry/cooldown mode")
 restart_cancel = function_body(source, "aliddns_restart_cancel_requested() {")
 restart_loop = function_body(source, "aliddns_restart () {")

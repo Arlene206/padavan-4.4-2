@@ -179,7 +179,7 @@ if ! (
 	aliddns_find_keeper_pids() { ALIDDNS_KEEPER_PIDS=; }
 	aliddns_restart() {
 		[ "$#" -eq 1 ] && [ "$1" = "x" ] || return 81
-		printf '%s\\n' "$1" > "$RESTART_DISPATCH_LOG"
+		printf '%s\n' "$1" > "$RESTART_DISPATCH_LOG"
 	}
 	aliddns_check
 ); then
@@ -200,7 +200,7 @@ if ! (
 	which() { return 1; }
 	aliddns_restart() {
 		[ "$#" -eq 1 ] && [ "$1" = "x" ] || exit 82
-		printf '%s\\n' "$1" > "$KEEPER_RESTART_DISPATCH_LOG"
+		printf '%s\n' "$1" > "$KEEPER_RESTART_DISPATCH_LOG"
 		exit 0
 	}
 	aliddns_interval=1
