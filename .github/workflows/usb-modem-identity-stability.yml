@@ -1245,18 +1245,31 @@ jobs:
           assert "get_usb_modem_wan(" not in restart
 
           led_link = body(detect_link_source, "dl_handle_link_wan(void)")
-          led_link_identity = led_link.index("get_usb_modem_wan_status(")
-          led_link_known_non_modem = led_link.index(
-              "if (modem_identity_status == 0 && !is_modem_wan)", led_link_identity
+          led_link_wisp = led_link.index("get_wan_wisp_active_status(")
+          led_link_wisp_error = led_link.index("if (wisp_status != 0)", led_link_wisp)
+          led_link_wisp_gate = led_link.index("else if (!is_wisp_active)", led_link_wisp_error)
+          led_link_identity_refresh = led_link.index(
+              "dl_refresh_nonwisp_wan_led(dl_status_wan)", led_link_wisp_gate
           )
-          led_link_unknown = led_link.index(
-              "else if (modem_identity_status != 0)", led_link_identity
+          led_identity_refresh = body(
+              detect_link_source, "dl_refresh_nonwisp_wan_led(int wan_link)"
           )
-          led_link_defer = led_link.index(
-              "WAN LED update deferred because modem identity is unknown", led_link_unknown
+          led_link_identity = led_identity_refresh.index("get_usb_modem_wan_status(")
+          led_link_unknown = led_identity_refresh.index(
+              "if (modem_identity_status != 0)", led_link_identity
           )
-          assert led_link_identity < led_link_known_non_modem < led_link_unknown < led_link_defer
+          led_link_defer = led_identity_refresh.index(
+              "dl_note_wan_ipv4_status(modem_identity_status, wan_link)", led_link_unknown
+          )
+          led_link_return = led_identity_refresh.index("return;", led_link_defer)
+          led_link_write = led_identity_refresh.index("if (status == 0)", led_link_return)
+          assert (
+              led_link_wisp < led_link_wisp_error < led_link_wisp_gate <
+              led_link_identity_refresh
+          )
+          assert led_link_identity < led_link_unknown < led_link_defer < led_link_return < led_link_write
           assert "usb_modem_wan_legacy_boolean(" not in led_link
+          assert "usb_modem_wan_legacy_boolean(" not in led_identity_refresh
 
           led_refresh = body(detect_link_source, "dl_update_leds(void)")
           led_refresh_identity = led_refresh.index("get_usb_modem_wan_status(")
