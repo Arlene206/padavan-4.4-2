@@ -1,31 +1,32 @@
 ## Current repository state
 
-- Current main parent: `3c93b86a4bdd5004347ef8d30c79496f586d7011`. Latest AliDDNS checker/docs commit `3c93b86a4bdd5004347ef8d30c79496f586d7011` refreshed post-close fingerprint regression markers and newline-delimited branch extraction. Its exact-head workflows started as #47668778633 (AI docs), #47668778678 (select), #47668778588 (802.1x), #47668778690 (HTTPD), #47668778662 (AliDDNS), #47668778573 (UDP) and #47668778674 (NFQUEUE); fetch exact final states.
-- AliDDNS production fix `ae68adcf725df08ef18308fc9a492b960291e317` separates read-only fingerprint comparison from checked NVRAM persistence after successful old-keeper shutdown. Lifecycle fixture isolation `0ccb81d36e2c9bafa76d89445325fd3741c053a4`; discovery status checker correction `5b877e14cc2a6f6c4f2ba49b7733fc3307b8d0d2`. Do not claim AliDDNS L3 until XY-C1 #47667866384 for exact product SHA ae68 has Build/TRX/artifact PASS; at last poll detector and pre-build host tests passed, Build in progress, TRX/artifact pending.
+- Main parent: `4e1d36e2663f99827d266b5162139dccd210b92b`. AliyunDrive no-image PID-reuse source fix is commit `4e1d36e2663f99827d266b5162139dccd210b92b`; exact-head lifecycle shell regression PASS, source-contract step failed due checker-only matching/marker issues. THIS COMMIT corrects both; exact rerun pending.
+- Tests run procfs fallback and direct `pidof` path with PID 12345 reporting zombie on first stat read, then live with new starttime on second; both require UNKNOWN after two reads. Production helper revalidates generation, no-image state, UID and generation again before skipping.
+- Exact 4e lifecycle #47669132751: shell syntax PASS, QEMU CLI PASS, lifecycle regression PASS, early private-lock PASS; source/RC integration checker FAIL only on the source contract/marker issue. Process inventory #47669132689 and MiniUPnP UDP #47669132697 PASS.
+- AliDDNS production fix `ae68adcf725df08ef18308fc9a492b960291e317` separates read-only fingerprint comparison from checked persistence after keeper close. Its XY-C1 #47667866384 is success against exact product SHA `ae68adcf725df08ef18308fc9a492b960291e317`; Build/TRX/artifact outcome must remain verified against job steps before L3.
+- AliDDNS checker/docs commit `3c93b86a4bdd5004347ef8d30c79496f586d7011` workflow run states at snapshot: AliyunDrive WebDAV lifecycle stability regression failure. Refresh all exact-head host Actions.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged.
-- Wireless checked NVRAM contracts exact SHA `eede25a60aae20a18e6605ffe145a4ad7e2aa97f`: Wireless #47666770866, AI docs #47666770897, HTTPD #47666770882, 802.1x #47666770936, NFQUEUE #47666770922, UDP #47666770904, select #47666770923 and workflow-size #47666770944 PASS. Host-only XY #47666770941 skipped firmware stages because no product files changed.
-- Earlier verified firmware L3 remains exact source SHA `d1d1abbdbcb2368921c83f97a8aae5dfd417c186`, run #47663976954 (Build/TRX/artifact PASS). Physical-router L4 NOT VERIFIED.
-- AliyunDrive source parent `3c93b86a4bdd5004347ef8d30c79496f586d7011` previously revalidated live process generation/UID/executable before publishing live PIDs, but excluded zombie/kernel-thread snapshots immediately using cached state/flags. A numeric PID reused after that stat could be omitted and make the inventory falsely ABSENT. THIS COMMIT adds `ald_confirm_no_userspace_identity()` to re-read generation, require fresh no-image status, check UID and re-read generation in both procfs fallback and direct pidof paths. New deterministic shell tests make PID 12345 zombie on first stat, then live with new starttime on the second; both paths must return UNKNOWN after two reads.
-- Legacy PR #1 is CLOSED/unmerged; all 13 paths and CA/HMAC port reviewed and superseded by ancestor main import `74b66ff960457379518d13c723c44a3515e6a228`; no code remains to port.
+- Wireless radio/guest checked NVRAM contracts exact SHA `eede25a60aae20a18e6605ffe145a4ad7e2aa97f`: Wireless #47666770866, AI docs #47666770897, HTTPD #47666770882, 802.1x #47666770936, NFQUEUE #47666770922, UDP #47666770904, select #47666770923 and workflow-size #47666770944 PASS.
+- Prior firmware L3 on `d1d1abbdbcb2368921c83f97a8aae5dfd417c186` was Build/TRX/artifact PASS; AliDDNS exact-source XY #47667866384 still requires exact job verification here; AliyunDrive source L3 pending. Physical-router L4 NOT VERIFIED.
+- Legacy PR #1 CLOSED/unmerged; its 13 paths, CA bootstrap/HMAC port superseded by ancestor `74b66ff960457379518d13c723c44a3515e6a228`; no missing code to port.
 
 ## Active task
 
-1. Inspect exact-head AliyunDrive lifecycle shell regression and Python source checker for THIS COMMIT. Require procfs-fallback and pidof no-image PID-reuse regression tests PASS.
-2. Inspect matching XY-C1 detector, Build, TRX and artifact upload for THIS exact product-source SHA. Claim L3 only if all Build/TRX/artifact stages PASS.
-3. Refresh exact-head AliDDNS/host workflow results for `3c93b86a` and finish AliDDNS XY-C1 #47667866384 against `ae68adcf`.
-4. Keep frozen backup unchanged and PR #1 closed.
+1. Inspect exact-head AliyunDrive source-contract rerun for THIS COMMIT; require lifecycle shell and source checker PASS.
+2. Inspect same-SHA XY-C1 detection, Build, TRX and artifact upload for AliyunDrive source commit `4e1d36e`; claim L3 only on complete success.
+3. Refresh exact-head host runs for `3c93b86a` and confirm AliDDNS XY-C1 #47667866384 Build/TRX/artifact.
+4. Continue the next caller-backed reliability issue; preserve backup and PR status.
 
 ## Verification boundary
 
-- Parent `3c93b86a4bdd5004347ef8d30c79496f586d7011`: AliDDNS/host runs #47668778633/#47668778662/#47668778573/#47668778674/#47668778678/#47668778690/#47668778588 were in progress at capture; no outcome inferred.
-- Prior AliyunDrive lifecycle/process-inventory Actions #47642662402/#47642662399 passed on older source `a67b4cb0d1dba9899ea5fada914f25140d9b50d7`; the new race fix requires fresh exact-head lifecycle and XY-C1 validation.
-- AliDDNS XY-C1 #47667866384 remains COMPLETED on source `ae68adcf725df08ef18308fc9a492b960291e317`; detector and pre-build host tests passed, Build running, TRX/artifact pending. No L3 claim.
-- Earlier firmware L3 `d1d1abb...` only; physical router L4 NOT VERIFIED.
-- PR #1 preservation review complete.
+- Parent `4e1d36e2663f99827d266b5162139dccd210b92b`: AliyunDrive syntax/QEMU/lifecycle/early-lock PASS; source checker FAIL due outdated matcher/marker construction. THIS COMMIT is checker-only; exact rerun pending.
+- Process inventory and UDP exact-parent Actions PASS.
+- AliDDNS XY #47667866384 is success for product source `ae68adcf725df08ef18308fc9a492b960291e317`; check job details and artifact before recording L3.
+- AliyunDrive L3 pending; physical router L4 NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch live main and inspect THIS COMMIT's AliyunDrive lifecycle run and logs. Confirm both deterministic no-image PID-reuse cases and Python source contract pass. Inspect XY-C1 detector, Build, TRX and artifact upload for this exact product SHA. Refresh the exact-head runs from `3c93b86a` and resolve AliDDNS build #47667866384.
+Fetch live main and THIS COMMIT's AliyunDrive lifecycle Action. Confirm source/RC checker passes after normalized callsite matching and marker conjunction repair. Then inspect same-SHA XY-C1 detector, Build, TRX and upload. Refresh the AliDDNS source build and 3c93b86a exact-host runs.
 
 ## Mandatory handoff checkpoint
 
@@ -36,6 +37,6 @@ If all checkpoint facts and the first action are already accurate, explicitly co
 
 # Cross-session execution mandate
 
-Each logical task must be one atomic main commit: create all blobs, one complete Git tree, one commit parented by the immediately observed main SHA, then update main non-forcibly with expected-SHA compare-and-swap. Never split multi-file work into partial commits, force-push, modify the frozen backup, or create a development branch or PR.
+Each logical task must be one atomic main commit: create all blobs, one complete Git tree, one commit parented by the immediately observed main SHA, then update main non-forcibly with expected-SHA compare-and-swap. Never split a multi-file work into partial commits, force-push, modify the frozen backup, or create a development branch or PR.
 
 Before context exhaustion, finish a safe implementation slice, commit it, inspect exact-SHA tests and Actions, and leave the next GPT an accurate first action, commit SHA, test result and CI status.

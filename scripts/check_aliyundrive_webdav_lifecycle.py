@@ -307,28 +307,36 @@ require('ald_stat_line=$(cat "$ALD_PROC_ROOT/$ald_stat_pid/stat" 2>/dev/null) ||
 
 require("Z|X)" in proc_no_image and
         "ald_pid_flags & 2097152" in proc_no_image and
-        'ald_confirm_no_userspace_identity "$ald_proc_pid" "$ald_proc_first_starttime" "$ald_proc_actual_uid" || return 2' in proc_exe_scan and
-        'ald_confirm_no_userspace_identity "$ald_pid" "$ald_first_starttime" "$ald_expected_uid" || return 2' in process_state and
-        'ald_read_pid_starttime "$ald_skip_pid"' in proc_no_image_identity and
-        '[ "$ald_pid_starttime" = "$ald_skip_starttime" ] || return 2' in proc_no_image_identity and
+        'ald_confirm_no_userspace_identity "$ald_proc_pid"' in proc_exe_scan and
+        '"$ald_proc_first_starttime" "$ald_proc_actual_uid" || return 2' in proc_exe_scan and
+        proc_exe_scan.index("ald_confirm_no_userspace_identity") < proc_exe_scan.index("ald_proc_actual_exe=") and
+        'ald_confirm_no_userspace_identity "$ald_pid"' in process_state and
+        '"$ald_first_starttime" "$ald_expected_uid" || return 2' in process_state and
+        process_state.index("ald_first_starttime=$ald_pid_starttime") < process_state.index("ald_confirm_no_userspace_identity") <
+            process_state.index("ald_actual_exe=") and
+        proc_no_image_identity.count('ald_read_pid_starttime "$ald_skip_pid"') >= 2 and
+        proc_no_image_identity.count('[ "$ald_pid_starttime" = "$ald_skip_starttime" ] || return 2') >= 2 and
         'ald_pid_has_no_userspace_image || return 2' in proc_no_image_identity and
         'stat -c %u "$ald_skip_proc_dir"' in proc_no_image_identity and
         '[ "$ald_skip_actual_uid" = "$ald_skip_uid" ] || return 2' in proc_no_image_identity and
         proc_no_image_identity.index('ald_read_pid_starttime "$ald_skip_pid"') <
             proc_no_image_identity.index('ald_pid_has_no_userspace_image || return 2') <
-            proc_no_image_identity.index('stat -c %u "$ald_skip_proc_dir"') and
+            proc_no_image_identity.index('stat -c %u "$ald_skip_proc_dir"') <
+            proc_no_image_identity.index('[ "$ald_skip_actual_uid" = "$ald_skip_uid" ] || return 2') <
+            proc_no_image_identity.rindex('ald_read_pid_starttime "$ald_skip_pid"') <
+            proc_no_image_identity.rindex('[ "$ald_pid_starttime" = "$ald_skip_starttime" ] || return 2') and
         'if [ "$ald_pid_count" -eq 0 ]; then' in process_state and
         'if [ -n "$ald_proc_exe_identities" ]; then' in process_state,
         "zombie/kernel-thread PID exclusions must revalidate generation, owner and fresh no-image state before ABSENT")
 
 require("TEST_PIDOF_MODE=only-zombie" in test and
-"2 (kthreadd) S 0 0 0 0 0 2097152" in test and
-"34567 (zombie) Z " in test and
-"AliyunDrive procfs kernel-thread/zombie inventory regression: PASS",
-        "AliyunDrive procfs no-image PID-reuse generation recheck regression: PASS",
+        "2 (kthreadd) S 0 0 0 0 0 2097152" in test and
+        "34567 (zombie) Z " in test and
+        "AliyunDrive procfs kernel-thread/zombie inventory regression: PASS" in test and
+        "AliyunDrive procfs no-image PID-reuse generation recheck regression: PASS" in test and
         "AliyunDrive pidof no-image PID-reuse generation recheck regression: PASS" in test and
-"AliyunDrive pidof zombie-only inventory regression: PASS" in test and
-"TEST_PIDOF_MODE=partial-success" in test and
+        "AliyunDrive pidof zombie-only inventory regression: PASS" in test and
+        "TEST_PIDOF_MODE=partial-success" in test and
         "23456 (renamed-worker)" in test and
         "TEST_SECOND_EXE_IDENTITY_MODE=valid" in test and
         "TEST_SECOND_PROCESS_UID_MODE=foreign-after-first" in test and

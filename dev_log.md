@@ -1,3 +1,12 @@
+## 2026-12-06 — Correct AliyunDrive no-image PID identity source checker
+
+- Exact #4e1d36e lifecycle regression passed, including the new procfs-fallback and direct-pidof zombie→live PID-reuse cases. The source/RC checker failed because it compared helper call text across a shell continuation as one flat string and because new PASS markers had been inserted as extra require() arguments rather than boolean predicates.
+- Reworked source matching around callsite arguments and order, two generation reads, fresh no-image state and UID comparison. Rebuilt the lifecycle regression marker conjunction with both new PASS messages as test predicates. Production launcher and shell tests unchanged in this checker-only correction.
+- Process inventory #47669132689 and MiniUPnP UDP #47669132697 PASS on #4e. AliyunDrive lifecycle #47669132751: shell syntax/QEMU CLI/lifecycle/early-lock PASS; static checker failed only as above.
+- AliDDNS firmware source `ae68adcf725df08ef18308fc9a492b960291e317` XY-C1 #47667866384 status success; confirm Build/TRX/artifact jobs before claiming L3. AliDDNS/host workflows from #3c93b86 also need refresh.
+
+---
+
 ## 2026-12-06 — Revalidate identity before skipping a zombie/kernel-thread PID
 
 - Found a TOCTOU gap in `ald_scan_proc_executable_pids()` and the direct `pidof` path: both skipped a PID immediately using cached zombie/kernel-thread state from one `/proc/PID/stat` read. If the numeric PID was reused by a live process after that snapshot, the process could be omitted and inventory falsely return ABSENT.
