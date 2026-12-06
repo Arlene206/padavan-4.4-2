@@ -1,3 +1,10 @@
+## 2026-12-06 — Restore mandatory handoff checkpoint validation
+
+- Exact-head AI handoff run #47716247428 on docs SHA `a31a29c32dd1b10af0c487e4fa2f46486c4321cf` failed because the current handoff lacked the mandatory end-of-session checkpoint heading and conditional-edit statement. Restored the required recovery sections and exact validator contract; no product source changed.
+- The earlier roadmap-size failure was corrected; roadmap size is now 130893 bytes against the 131072-byte hard limit. Require AI handoff PASS on this correction SHA. Samba #47716033114 and Process #47716033171 PASS on source SHA `750e4f26885993cff254bae7bbe0588e610bdfed`; XY-C1 #47716033112 and NVRAM #47716033150 were still IN_PROGRESS. L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Restore roadmap headroom after Samba journal validation
 
 - Exact-head AI handoff run #47716033192 exposed a blocking documentation-size defect: `REFACTOR_ROADMAP.md` was 131233 bytes, 161 bytes over its 131072-byte hard limit. Condensed the newest Samba milestone while preserving the verified source behavior and exact-SHA evidence; updated the handoff because its active validation gate changed. No product source changed.
