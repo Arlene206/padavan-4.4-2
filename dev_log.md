@@ -1,3 +1,12 @@
+## 2026-12-06 — Complete EINTR-safe VPN temporary and marker cleanup contracts
+
+- The exact `2d075f2e` VPN-server workflow exposed a malformed compiler continuation in the newly added shared unlink test step: the shell received a literal backslash argument. Rewrote the compile/run commands as single lines.
+- The same exact SHA OpenVPN credential workflow found stale source-contract assertions expecting raw `unlink()` calls after the new helpers were adopted. Updated the client hook, OpenVPN lease clear, and RC lease clear expectations to the bounded helper; the next exact SHA will rerun both workflows.
+- Also routed `vpns_prune_lease_file()` failure cleanup of its `/tmp` staged lease snapshot through `config_file_unlink_staged()`, and added an integration assertion. This retry is cleanup-only: the original lease operation errno remains restored before returning.
+- Exact `1866cc21` VPN workflow was still running its initial OpenVPN unit steps at the last poll; its compile step is expected to fail until this workflow correction. Physical router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Apply bounded unlink retry to OpenVPN cleanup paths
 
 - The VPN lease clear now uses `config_file_unlink_staged()` for the PPP/OpenVPN lease marker paths. Review of the OpenVPN-specific restart/stop path found the parallel `openvpn_server_lease_clear()` still performed one-shot raw unlink for the PID marker and lease snapshot; the script hook removals and stale client-export cleanup did too.

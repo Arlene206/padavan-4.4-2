@@ -55,6 +55,10 @@ lease_lock_test = read("trunk/user/rc/src/tests/vpn_server_lease_lock.c")
 
 assert '#include "openvpn_client_secret_file.h"' in source
 assert '#include "vpn_server_lease_lock.h"' in source
+assert '#include "config_file_sync.h"' in source
+assert '#include "config_file_sync.h"' in vpn_server
+assert "unlink(" not in lease_clear
+assert "unlink(" not in root_clear if "root_clear" in locals() else True
 assert '#include "openvpn_client_credentials_policy.h"' in source
 assert '#include "openvpn_script_link.h"' in source
 assert "lstat(path, &before)" in script_link_policy
@@ -266,7 +270,7 @@ ordered(client_stop, [
     "openvpn_tunif_stop(IFNAME_CLIENT_TUN)",
     "openvpn_client_secret_cleanup_stale(CLIENT_ROOT_DIR \"/secret\")",
     "openvpn_client_secret_remove(CLIENT_ROOT_DIR \"/secret\")",
-    "unlink(vpnc_scr)",
+    "config_file_unlink_staged(vpnc_scr)",
 ], "OpenVPN client credential cleanup after daemon stop")
 
 assert "openvpn_client_secret_cleanup_staged(&cleanup)" in test
@@ -332,16 +336,16 @@ assert "return stale_callback ? -2 : -1;" in lease_update
 lease_clear = body(source, "static int\nopenvpn_server_lease_clear")
 ordered(lease_clear, [
     "vpn_server_lease_lock_acquire(VPN_SERVER_LEASE_LOCK_FILE)",
-    "unlink(SERVER_PID_FILE)",
-    "unlink(VPN_SERVER_LEASE_FILE)",
+    "config_file_unlink_staged(SERVER_PID_FILE)",
+    "config_file_unlink_staged(VPN_SERVER_LEASE_FILE)",
     "vpn_server_lease_lock_release(lock_fd)",
 ], "OpenVPN clear fences callbacks before deleting leases")
 root_clear = body(vpn_server, "static int\nclear_vpns_lease_file")
 assert '#define VPN_SERVER_OPENVPN_PID_FILE' in rc_header
 ordered(root_clear, [
     "vpn_server_lease_lock_acquire(VPN_SERVER_LEASE_LOCK_FILE)",
-    "unlink(VPN_SERVER_OPENVPN_PID_FILE)",
-    "unlink(VPN_SERVER_LEASE_FILE)",
+    "config_file_unlink_staged(VPN_SERVER_OPENVPN_PID_FILE)",
+    "config_file_unlink_staged(VPN_SERVER_LEASE_FILE)",
     "vpn_server_lease_lock_release(lock_fd)",
 ], "RC clear fences OpenVPN callbacks before deleting leases")
 assert "if (source_fd >= 0)" in lease_update

@@ -321,6 +321,9 @@ for t in ("O_NOFOLLOW","O_CLOEXEC","fstat(fd, &st)","S_ISREG(st.st_mode)",
     require(t in lock,f"lock helper missing safety property {t}")
 require("unlink(" not in lock and "unlinkat(" not in lock,"stable lock inode may not be unlinked")
 lease_prune = body(vpn, "vpns_prune_lease_file(const char *disconnected_ifname, int *remaining_clients)")
+require("config_file_unlink_staged(temp_path)" in lease_prune and
+        "unlink(" not in lease_prune,
+        "VPN lease pruning must retry temporary-file cleanup without changing its primary error")
 lease_prune_compact = "".join(lease_prune.split())
 require(
     "rc_io_open_with_retry(VPN_SERVER_LEASE_FILE,O_RDONLY|O_NOFOLLOW,rc_io_system_open,NULL)"

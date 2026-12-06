@@ -1970,7 +1970,8 @@ failed:
 		(void)close(lease_fd);
 	if (temp_fd >= 0)
 		(void)close(temp_fd);
-	if (temp_created && temp_path[0] && unlink(temp_path) != 0 && errno != ENOENT)
+	if (temp_created && temp_path[0] &&
+	    config_file_unlink_staged(temp_path) != 0)
 		logmessage(VPNS_LOG_NAME,
 			   "cannot remove temporary VPN lease inventory %s (errno=%d)",
 			   temp_path, errno);
