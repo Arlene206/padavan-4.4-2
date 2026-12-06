@@ -73,7 +73,7 @@ def check_setter(source: str, header: str, function: str, array: str,
 
 def main() -> int:
     source = SOURCE_PATH.read_text(encoding="utf-8")
-    header = HEADER_PATH.read_text(encoding="utf-8")
+    header = HEADER_PATH.read_text(encoding="latin-1")
     check_setter(
         source, header,
         "rtl8367c_setAsicSvlanMC2SConf",

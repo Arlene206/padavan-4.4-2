@@ -2,7 +2,7 @@
 
 ## Current repository state
 
-- Parent `main` for this checkpoint: `46c5e836139cf80f6c03567a273f39501484cbcb`; this atomic commit removes two one-past-end reads from RTL8367C SVLAN setters and adds source regression + firmware-build path coverage. Fetch live `main` before any subsequent write.
+- Parent `main` for this checkpoint: `ff7962b8994087318a31f10a3705fda789561601`; this follow-up fixes the regression checker’s decoding of the vendor SVLAN header, which contains non-UTF-8 bytes. Fetch live `main` before any subsequent write.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; untouched.
 - Development remains main-only. No local checkout or target firmware toolchain was available; build claims below come from exact GitHub Actions logs.
 
@@ -11,7 +11,7 @@
 RTL8367C SVLAN setter array-bounds repair.
 
 - Build output for production SHA `54f4d9bfbb03b482f71bb96356b402d51ba07ace` reported an array-bounds warning in `rtl8367c_setAsicSvlanSP2CConf()`: after writing the final element of its 2-word `smiSvlanSP2C` array, the setter incremented `accessPtr` and dereferenced element 2. The same one-past-end read existed in `rtl8367c_setAsicSvlanMC2SConf()` (5-word array, 5 writes). Both setters now index the arrays inside loops bounded by their `*_LEN` macros and return `RT_ERR_OK` after success. The member-configuration setter is intentionally unchanged: its array has four words, the loop writes three, and the final in-bounds word is written to a separate register.
-- A standalone source-contract regression and workflow are added, and XY-C1 path filters now explicitly include the SVLAN driver and its header so production changes receive firmware-build coverage.
+- A standalone source-contract regression and workflow are added, and XY-C1 path filters now explicitly include the SVLAN driver and its header so production changes receive firmware-build coverage. The first run #47594562325 failed before assertions because the vendor header is not UTF-8; the checker now reads that ASCII-macro header as Latin-1, preserving macro names while accepting all source bytes.
 
 - Production commits `78ed13fdb7fdaad35122102f6c20f9556b64d49a`, `946b363a4a35f7e2b951d37f942706eaccac2fc5`, and `1d4dff58b41ecebde6f2b2e97f62b4fd22bc1667` add guest-AP rollback for UNKNOWN link probes, guest-isolation reapply failures, and bridge-startup isolation failure.
 - Production commit `54f4d9bfbb03b482f71bb96356b402d51ba07ace` handles one-band wireless restart isolation rebuild failures by rolling back all available guest AP bands. The pure policy `wireless_guest_restart_isolation_rollback_mask()` and its 2.4/5 GHz availability tests cover the rollback mask and successful-isolation non-rollback.
@@ -25,6 +25,8 @@ RTL8367C SVLAN setter array-bounds repair.
 
 ## Verification boundary
 
+- Exact source SHA `ff7962b8994087318a31f10a3705fda789561601`: RTL8367C source regression #47594562325 FAILED before executing assertions with `UnicodeDecodeError` while reading the vendor header as UTF-8. This checkpoint changes the checker to Latin-1; rerun the regression on the new exact SHA. AI handoff docs #47594562343 PASS; workflow-size guard #47594562331 PASS. XY-C1 #47594562318, Process umbrella #47594562352, NVRAM audit #47594562366, HTTPD #47594562353, and MiniUPnP regressions were IN_PROGRESS at the last poll.
+
 - Exact SHA `7ef02a708aa0485d66a4e55754c32c05bd02f123`: WSDD2 fd-set #47593785040 PASS; WSDD2 netlink truncation #47593785118 PASS; WSDD2 async signal #47593785102 PASS; WSDD2 signal wakeup #47593785039 PASS; WSDD2 hostname #47593785051 PASS; Process lifecycle #47593785176 PASS; HTTPD #47593785010 PASS; MiniUPnP NFQUEUE #47593785119 PASS; MiniUPnP UDP #47593785047 PASS; 802.1x #47593785037 PASS; MiniUPnP select #47593785125 PASS; NVRAM audit #47593785117 PASS. XY-C1 #47593785026 remains IN_PROGRESS at last poll. Its retrieved log contained no `basename()` warning, but Build XY-C1 had not completed, so TRX/artifact and L3 are still unverified.
 
 - Exact SHA `1a460db2836782cfbf9c689ec2a9c8092f4cf313`: Wireless #47592484264 PASS; Process umbrella #47592484248 PASS; HTTPD #47592484292 PASS; 802.1x #47592484245 PASS; AI docs #47592484291 PASS; MiniUPnP select #47592484219 PASS; UDP #47592484270 PASS; NFQUEUE #47592484295 PASS.
@@ -37,7 +39,7 @@ RTL8367C SVLAN setter array-bounds repair.
 
 ## Exact first action for the next GPT
 
-Fetch live `main`, verify RTL8367C SVLAN write-bounds regression and exact-head XY-C1 firmware run triggered by this source change. Confirm the new XY-C1 run reaches the RTL8367C driver and no array-bounds diagnostics remain; poll prior WSDD2 build #47593785026 for completion separately. Keep all CI evidence scoped to its exact `head_sha`; do not claim L3 for this latest driver snapshot until its own Build + TRX + artifact succeeds.
+Fetch live `main`, confirm the new RTL8367C source regression passes after the Latin-1 header-read fix, and inspect exact-head XY-C1 #47594562318 for the SVLAN driver compile and array-bounds warnings. Poll the other exact-head Actions to completion. Keep all CI evidence scoped to its exact `head_sha`; do not claim L3 for this driver snapshot until its own Build + TRX + artifact succeeds.
 
 # Cross-session execution mandate
 

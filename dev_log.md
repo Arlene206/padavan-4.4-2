@@ -1,3 +1,10 @@
+## 2026-12-06 UTC — Fix SVLAN bounds checker for vendor header encoding
+
+- Exact regression #47594562325 on `ff7962b8994087318a31f10a3705fda789561601` failed before running any source assertions: `Path.read_text(encoding="utf-8")` raised `UnicodeDecodeError` on a non-UTF-8 vendor byte in `rtl8367c_asicdrv_svlan.h`.
+- Change only the header read to Latin-1. The checker needs ASCII `#define` lines and Latin-1 maps every byte deterministically, so the numeric macro parser remains reliable without rejecting vendor comments.
+- Re-run the dedicated regression on the exact follow-up SHA; XY-C1 #47594562318 remains the production compile gate for both SVLAN setter changes.
+
+---
 ## 2026-12-06 UTC — Remove one-past-end reads from RTL8367C SVLAN setters
 
 - The MIPS build log reported an array-bounds warning at `rtl8367c_asicdrv_svlan.c:779`: `rtl8367c_setAsicSvlanSP2CConf()` wrote its second 16-bit register word, incremented the pointer, then dereferenced element 2 of a 2-word array. Source inspection found the same latent one-past-end dereference in `rtl8367c_setAsicSvlanMC2SConf()` (5-word array / 5 iterations).
