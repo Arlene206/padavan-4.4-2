@@ -8,12 +8,14 @@
 
 ## Active task
 
-1. Re-run EEPROM MTD integration after moving `write_body` extraction before the close-result assertions. Exact `50a42fe3` passed shared MTD ASan/UBSan regression, GNU89 policy, and atomic EEPROM publication tests; only the final Python checker failed with `UnboundLocalError` because it referenced `write_body` before assignment.
-2. Repair the HTTPD workflow trust-boundary contract which failed on `54c83205`: it still expects direct `get_permission()` in the Samba folder writer, but the production code now uses `samba_read_acl_permission_status()` for fail-closed ACL reads. Update the checker to assert the checked guest/account snapshot paths.
-3. Verify Samba exact `54c83205` #47645191304 PASS; recheck current-main HTTPD and MTD workflows after fixes. Frozen backup remains read-only; physical router L4 NOT VERIFIED.
+1. Verify current-main HTTPD trust-boundary regression after aligning its Samba ACL contract to the checked reader: the folder writer calls `samba_read_acl_permission_status()` once per account, does not call `get_permission()` directly, and consumes the validated ACL snapshot for output lists.
+2. Verify exact-head MTD workflow after `c8d4caf0`: shared MTD ASan/UBSan, GNU89 policy, atomic EEPROM publication and the fixed integration source checker must all pass. The previous failure was only `write_body` use-before-assignment.
+3. Samba workflow #47645191304 on `54c83205` PASS; MiniUPnP, AI handoff, 802.1x and workflow-size gate PASS on that SHA. Continue independent fixes while CI runs. Frozen backup remains read-only; hardware L4 NOT VERIFIED.
 
 ## Verification boundary
 
+- Exact `54c83205402d93508f59a64731cbfc8703e4e924`: Samba #47645191304 PASS; HTTPD #47645191276 FAILED only in the shared Samba trust-boundary assertion because it still required direct `get_permission()` in the folder writer, while Samba production code now uses checked `samba_read_acl_permission_status()`; preceding HTTPD checks all passed. This workflow-only follow-up asserts one checked account ACL snapshot and rejects a direct lookup in the writer.
+- Exact MTD `50a42fe36957c60317ef6f0649f3819c1b385f08`: shared ASan/UBSan mapping, GNU89 policy and atomic EEPROM publication passed; integration checker failed `UnboundLocalError` from `write_body` being referenced before its declaration. Checker declaration moved earlier in `c8d4caf0`; exact-head rerun pending. Flash MTD ioctl #47645109031 PASS.
 - Exact `54c83205402d93508f59a64731cbfc8703e4e924`: Samba #47645191304 PASS after local checker extraction fix; MiniUPnP NFQUEUE #47645191323, select #47645191316, UDP #47645191298, AI handoff #47645191236, 802.1x #47645191278 and workflow size guard #47645191317 PASS. HTTPD #47645191276 FAILED only at the Samba share trust-boundary Python assertion (`folder_block` still expects direct `get_permission()` despite checked-reader integration); its earlier storage, NVRAM, PPP, FTP and policy checks passed. Exact MTD #47645108997 failed only at Python source integration: `UnboundLocalError` because `write_body` is referenced at checker line 321 before its assignment at line 352. MTD shared ASan/UBSan, GNU89, atomic publication and separate ioctl errno run #47645109031 PASS.
 - Exact parent `7509cb060fc5a66e983196d83b843b340a146090`: MTD exact-read/NAND mapping #47644876887 and flash MTD ioctl cleanup #47644876777 were IN_PROGRESS when last read, alongside XY-C1 #47644876847 and the concurrent regression matrix. This follow-up fixes three doubled C newline escapes and makes the integration checker reject them; exact-head MTD CI is required.
 - Exact parent `2ff07be4221c7d2cd9490813328fcfbbafecb993`: AliDDNS push #47644735594, AI handoff #47644735623, HTTPD #47644735619, 802.1x #47644735551, MiniUPnP NFQUEUE #47644735570, select #47644735587 and UDP #47644735582 were IN_PROGRESS at the last read. Exact parent `39961a3b9b7cac2622c8392173d123305e9c2e43`: AliDDNS #47644489752 FAILED only at its final checker assertion; the full lifecycle script, including the new hostname-default failure/logging test, passed. Commit `2ff07be` corrects the checker source selector without changing production behavior.
@@ -37,7 +39,7 @@
 
 ## Exact first action for the next GPT
 
-Fetch live main and exact-head Actions. Verify MTD after the checker ordering fix (shared MTD regression, GNU89 policy and EEPROM publication already passed on `50a42fe3`; integration checker alone failed due `write_body` use-before-assignment). Then correct the HTTPD workflow stale Samba ACL contract: the new checked wrapper replaced direct `get_permission()` calls in the folder writer. Preserve its caller safety checks. Samba #47645191304 on `54c83205` is PASS. Continue while independent Actions are pending; never touch the frozen backup.
+Fetch live main and exact-head Actions. Check the HTTPD Samba trust-boundary step after this workflow-only correction, and verify MTD `write_body` checker order on current main. Confirm Samba #47645191304 PASS on `54c83205`; inspect XY-C1 results for a single exact source SHA before claiming any newer firmware level. Continue independent source-backed work during pending checks; never touch the frozen backup.
 
 ## Mandatory handoff checkpoint
 

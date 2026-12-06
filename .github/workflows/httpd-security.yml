@@ -3994,9 +3994,10 @@ jobs:
           assert folder_block.index("samba_mount_path_is_safe(follow_partition->mount_point)") < folder_block.index('fprintf(fp, "path = %s/%s\\n"')
           # One validation occurs in the new per-share ACL snapshot loop.
           assert folder_block.count("if (!samba_service_account_is_safe(account_list[i], safe_router_username))") == 5
-          account_permission_read = 'get_permission(account_list[i], follow_partition->mount_point, folder_list[n], "cifs")'
-          assert folder_block.count(account_permission_read) == 1
-          assert 'account_rights[i] = get_permission(account_list[i], follow_partition->mount_point, folder_list[n], "cifs");' in folder_block
+          folder_block_compact = "".join(folder_block.split())
+          account_permission_read = "samba_read_acl_permission_status(account_list[i],follow_partition->mount_point,folder_list[n],&account_rights[i])"
+          assert folder_block_compact.count(account_permission_read) == 1
+          assert 'get_permission(account_list[i],follow_partition->mount_point,folder_list[n],"cifs")' not in folder_block_compact
           assert folder_block.count("right = account_rights[i];") == 4
           invalid_users_start = folder_block.index('fprintf(fp, "invalid users = ");')
           read_list_start = folder_block.index('fprintf(fp, "read list = ");', invalid_users_start)

@@ -1,3 +1,9 @@
+## 2026-12-06 — Align HTTPD Samba ACL trust-boundary check with checked reader
+
+- Exact HTTPD run #47645191276 on main `54c83205402d93508f59a64731cbfc8703e4e924` passed its preceding storage/NVRAM/PPP/FTP and HTTPD policy checks, then failed at the Samba folder-writer contract: it still required exactly one direct `get_permission()` call and assignment, although the production writer now routes account lookups through `samba_read_acl_permission_status()` and propagates real metadata failures before publishing config.
+- Updated only the HTTPD workflow contract to inspect a whitespace-normalized folder writer, require exactly one checked account ACL snapshot call, and reject direct account `get_permission()` calls in that writer. The Samba-specific workflow on the same parent passed (#47645191304).
+- Concurrent MTD checker-order fix is `c8d4caf0552b8c4de8c0343df586f9c6ee9f0d91`; exact current MTD validation is pending. Hardware SMB/router L4 NOT VERIFIED.
+
 ## 2026-12-06 — Fix MTD source-checker declaration order
 
 - Exact main `50a42fe36957c60317ef6f0649f3819c1b385f08` ran the MTD ASan/UBSan exact-read/NAND mapping regression, GNU89 policy regression, and atomic EEPROM file publication regression successfully. The final integration checker failed only with `UnboundLocalError`: `write_close = write_body` appeared before `write_body = function_body(...)`.
