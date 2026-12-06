@@ -3309,6 +3309,7 @@ control_guest_wl(int guest_on, int manual)
 	int guest_is_up = 0;
 	int rollback_candidate = 0;
 	int rollback_on_unknown = 0;
+	int rollback_on_isolation_failure = 0;
 #endif
 
 	wireless_guest_isolation_status_reset(&control_status);
@@ -3392,13 +3393,17 @@ control_guest_wl(int guest_on, int manual)
 	}
 finish_wl:
 	isolation_status = restart_guest_lan_isolation();
+	rollback_on_isolation_failure =
+		wireless_guest_activation_isolation_failure_requires_rollback(
+			guest_on, isolation_status);
 	wireless_guest_isolation_record(&control_status,
 		"reapply guest LAN isolation after 5GHz guest update", isolation_status);
 	/*
 	 * A failed enable request from UNKNOWN link state must be rolled back too:
 	 * the guest AP may already be active, but its isolation cannot be verified.
 	 */
-	if (guest_on && (rollback_candidate || rollback_on_unknown) &&
+	if (guest_on &&
+	    (rollback_candidate || rollback_on_unknown || rollback_on_isolation_failure) &&
 	    control_status.first_status != 0) {
 		wireless_guest_ap_rollback(ifname_ap, bridge_ifname, NULL, &control_status);
 		isolation_status = restart_guest_lan_isolation();
@@ -3431,6 +3436,7 @@ control_guest_rt(int guest_on, int manual)
 	int guest_is_up = 0;
 	int rollback_candidate = 0;
 	int rollback_on_unknown = 0;
+	int rollback_on_isolation_failure = 0;
 	const char *ifname_ap = wireless_guest_rt_interface_ifname();
 	int radio_on = 0, radio_status;
 	int i_mode_x = 0, mode_status;
@@ -3569,13 +3575,17 @@ control_guest_rt(int guest_on, int manual)
 
 finish_rt:
 	isolation_status = restart_guest_lan_isolation();
+	rollback_on_isolation_failure =
+		wireless_guest_activation_isolation_failure_requires_rollback(
+			guest_on, isolation_status);
 	wireless_guest_isolation_record(&control_status,
 		"reapply guest LAN isolation after 2.4GHz guest update", isolation_status);
 	/*
 	 * A failed enable request from UNKNOWN link state must be rolled back too:
 	 * the guest AP may already be active, but its isolation cannot be verified.
 	 */
-	if (guest_on && (rollback_candidate || rollback_on_unknown) &&
+	if (guest_on &&
+	    (rollback_candidate || rollback_on_unknown || rollback_on_isolation_failure) &&
 	    control_status.first_status != 0) {
 		wireless_guest_ap_rollback(ifname_ap, bridge_ifname, NULL, &control_status);
 		isolation_status = restart_guest_lan_isolation();

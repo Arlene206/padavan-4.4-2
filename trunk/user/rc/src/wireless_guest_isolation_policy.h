@@ -169,6 +169,17 @@ wireless_guest_activation_unknown_requires_rollback(int guest_on, int state_stat
 }
 
 /*
+ * A requested-on guest AP must be taken offline when isolation could not be
+ * reapplied. This includes APs that were already up before the control call.
+ */
+static inline int
+wireless_guest_activation_isolation_failure_requires_rollback(
+	int guest_on, int isolation_status)
+{
+	return guest_on != 0 && isolation_status != 0;
+}
+
+/*
  * Ebtables publication is all-or-nothing for an enabled guest isolation
  * policy. Any new setup failure requires taking the affected guest APs down.
  */

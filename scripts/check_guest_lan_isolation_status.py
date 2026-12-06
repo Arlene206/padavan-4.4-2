@@ -236,7 +236,9 @@ for signature, main_if in (
         "wireless_guest_activation_unknown_requires_rollback(guest_on, state_status)"
     ) == 2
     assert "rollback_on_unknown = 1;" in control
-    assert "if (guest_on && (rollback_candidate || rollback_on_unknown)" in control
+    assert "wireless_guest_activation_isolation_failure_requires_rollback(guest_on, isolation_status)" in control
+    assert "rollback_on_isolation_failure = 0;" in control
+    assert "rollback_candidate || rollback_on_unknown || rollback_on_isolation_failure" in control
     assert "is_interface_up(" not in control
     assert "if (state_status != 0 || guest_is_up)" in control
 
@@ -391,6 +393,7 @@ for test_name in (
     "test_startup_rollback_tracks_only_interfaces_started_here",
     "test_unknown_guest_link_state_still_requests_down",
     "test_guest_activation_unknown_link_state_requires_rollback",
+    "test_guest_activation_isolation_failure_requires_rollback",
     "test_rt_rollback_bridge_plan_covers_unknown_mode",
     "test_ebtables_setup_failure_requires_rollback_of_enabled_guest_aps",
     "test_unknown_ap_dhcp_state_is_reported_and_dropped",

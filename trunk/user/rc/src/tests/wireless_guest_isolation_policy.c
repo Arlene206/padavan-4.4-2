@@ -180,6 +180,16 @@ test_guest_activation_unknown_link_state_requires_rollback(void)
 }
 
 static void
+test_guest_activation_isolation_failure_requires_rollback(void)
+{
+	/* Existing guest APs must not remain online after an isolation failure. */
+	assert(!wireless_guest_activation_isolation_failure_requires_rollback(0, -EIO));
+	assert(!wireless_guest_activation_isolation_failure_requires_rollback(1, 0));
+	assert(wireless_guest_activation_isolation_failure_requires_rollback(1, -EIO));
+	assert(wireless_guest_activation_isolation_failure_requires_rollback(1, -EACCES));
+}
+
+static void
 test_guest_isolation_nvram_flags_fail_closed_and_keep_legacy_truthiness(void)
 {
 	int enabled = 7;
@@ -341,6 +351,7 @@ main(void)
 	test_interface_flag_read_errors_are_not_reported_as_down();
 	test_unknown_guest_link_state_still_requests_down();
 	test_guest_activation_unknown_link_state_requires_rollback();
+	test_guest_activation_isolation_failure_requires_rollback();
 	test_guest_isolation_nvram_flags_fail_closed_and_keep_legacy_truthiness();
 	test_unknown_ap_dhcp_state_is_reported_and_dropped();
 	test_absent_guest_bridge_port_cleanup_is_idempotent();
