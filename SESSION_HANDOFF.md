@@ -6,32 +6,30 @@ Recover once, then execute. One logical slice uses one atomic main commit: creat
 
 ## Current repository state
 
-- Repository: Arlene206/padavan-4.4-2; parent before this slice: 930753c2475497fb26d393554999d84233bf7ab2.
+- Repository: Arlene206/padavan-4.4-2; parent before this slice: 345aa0db94c1af7d797edf1d18dd617d5356a482.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
 - Startup protocol and branch recovery were completed once; do not repeat broad audit.
-- Root `dev_log.md` has 45 records before this commit and 46 after it, below the 120-record rotation threshold.
+- Root `dev_log.md` has 46 records before this commit and 47 after it, below the 120-record rotation threshold.
 
 ## Active task
 
-1. P2 — Protect the root-executed FRP credential script from writable path components. The sensitive seed already rejects leaf symlinks and foreign/hard-linked files, but a group/world-writable /etc or /etc/storage directory could still allow another user to replace the 0700 leaf pathname. The existing Firefly directory policy already requires trusted ownership and modes for both components.
-2. The sensitive FRP seed now validates both path components as real directories owned by the effective privileged writer and rejects group/world-write permission before inspecting or publishing the credential file. Regression tests cover writable storage-root and parent directories; the full copyscripts/CA/storage test is now executed by the FRP lifecycle workflow.
-3. Parent SHA `930753c2475497fb26d393554999d84233bf7ab2` had shared-stdio #47706822122 PASS, timezone #47706822014 PASS, NVRAM audit #47706822104 PASS, Process inventory #47706822008 PASS, AI handoff #47706822132 PASS and XY-C1 #47706822420 still IN_PROGRESS. These results do not validate this new security slice.
-4. No local checkout is available; shell tests and the repository source checker were NOT RUN locally. Exact-head FRP workflow and XY-C1 Build/TRX/artifact validation are required. Physical router L4 remains NOT VERIFIED.
-
-## Exact first action for the next GPT
-
-Fetch live main and inspect the exact-push FRP lifecycle workflow for this slice. Confirm the writable-parent/root regressions and check_frp_lifecycle.py pass; fix the first causal failure if any. Then confirm XY-C1 Build, TRX verification and artifact upload all SUCCESS on the final product source SHA. Continue another source-backed task while independent workflows remain pending.
+1. P1 — Make `_eval()` fail closed when requested output redirection setup fails. Previously, failed `open()` only called `perror()` and the child still reached `execvp()`; both `dup2()` results and descriptor close were ignored. This could execute commands without requested stdout/stderr redirection.
+2. Added `shutils_eval_redirect_policy.h` with injectable open/dup2/close operations; preserves existing plain-path, `>` truncate and `>>` append behavior. `_eval()` exits the child with setup errno before exec on any failure. GNU89 ASan/UBSan regression covers open, stdout dup, stderr dup, close, standard-fd reuse and invalid-target failures.
+3. Parent `930753c2475497fb26d393554999d84233bf7ab2` had exact shared-stdio #47706822122 PASS, timezone #47706822014 PASS, NVRAM audit #47706822104 PASS, process inventory #47706822008 PASS, AI handoff #47706822132 PASS and XY-C1 #47706822420 still IN_PROGRESS at its last poll. These do not validate this slice.
+4. A concurrent independent commit `345aa0db94c1af7d797edf1d18dd617d5356a482` added trusted-owner/mode checks for both FRP sensitive storage path components. Its FRP lifecycle Actions #47707234646 PASS, including the new persistent-storage/CA trust-store regression and source contract. AI handoff #47707234718 PASS; process inventory #47707234702 PASS; the expanded process lifecycle #47707234694 and XY-C1 #47707234683 were still in progress at last poll.
+5. This slice adds shared production code/header, C regression, Python source checker, dedicated Actions workflow and XY-C1 production header path. Require exact-head dedicated regression and XY-C1 Build, TRX verification, artifact upload before marking L3.
+6. Physical router L4 remains NOT VERIFIED.
 
 ## Verification boundary
 
-- The chomp policy regression compiled and passed locally using GNU89, `-Wall -Wextra -Werror`, ASan and UBSan. This isolated test is not a full firmware build.
-- No local checkout is available; full firmware compilation and Python repository source checking were NOT RUN locally.
-- Exact-head shared-stdio must pass all C tests and `check_shutils_io_retry.py`; firmware L3 requires exact-source XY-C1 Build, TRX verification and artifact upload.
+- The redirect policy C regression is included in exact-source Actions; no local run has been claimed.
+- No full firmware build or complete repository source-check run was performed locally.
+- Exact-head host Actions plus exact-source XY-C1 Build/TRX/artifact are required. Parent SHA Actions do not transfer.
 - Host Actions L2, firmware artifact L3 and physical router L4 are separate evidence levels.
 
 ## Exact first action for the next GPT
 
-Fetch live main and exact-push runs for this slice. First inspect shared-stdio: confirm the chomp, fd2str short-read, text-file comparison and stdio retry regressions plus `check_shutils_io_retry.py` all PASS. Then confirm exact-head XY-C1 Build, TRX verification and artifact upload all SUCCESS before marking L3. Continue source-backed work while unrelated jobs are pending.
+Fetch live main and exact-push Actions for this slice. First inspect the dedicated `_eval` workflow: sanitizer regression and source contract must pass; fix the first causal failure if any. Confirm exact-head XY-C1 Build, TRX verification and artifact upload all SUCCESS before marking L3. Continue another source-backed task while independent workflows are pending.
 
 ## Verification discipline
 

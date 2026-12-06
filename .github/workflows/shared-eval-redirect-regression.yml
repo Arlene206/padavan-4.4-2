@@ -1,0 +1,34 @@
+name: Shared _eval redirection fail-closed regression
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "trunk/user/shared/src/shutils.c"
+      - "trunk/user/shared/src/shutils_eval_redirect_policy.h"
+      - "trunk/user/shared/src/tests/shutils_eval_redirect_policy.c"
+      - "scripts/check_shutils_eval_redirect.py"
+      - ".github/workflows/shared-eval-redirect-regression.yml"
+  pull_request:
+    paths:
+      - "trunk/user/shared/src/shutils.c"
+      - "trunk/user/shared/src/shutils_eval_redirect_policy.h"
+      - "trunk/user/shared/src/tests/shutils_eval_redirect_policy.c"
+      - "scripts/check_shutils_eval_redirect.py"
+      - ".github/workflows/shared-eval-redirect-regression.yml"
+
+jobs:
+  eval-redirect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and run _eval redirection failure regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -I trunk/user/shared/src \
+            trunk/user/shared/src/tests/shutils_eval_redirect_policy.c \
+            -o /tmp/shutils-eval-redirect-policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/shutils-eval-redirect-policy
+      - name: Verify _eval redirection fail-closed source contract
+        run: python3 scripts/check_shutils_eval_redirect.py

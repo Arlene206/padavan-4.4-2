@@ -1,3 +1,11 @@
+## 2026-12-06 — Fail closed when _eval redirection setup fails
+
+- `_eval()` logged a requested redirection `open()` failure and continued to `execvp()`; it also ignored both `dup2()` results. Commands could execute without their requested stdout/stderr capture, leaking output and returning the command's status instead of the redirection error.
+- Added a tested redirection policy that preserves existing `>`, `>>` and plain-path flag semantics, validates empty targets, checks open/dup2/close and preserves the first failure errno. The child now exits before exec when setup fails.
+- New GNU89 ASan/UBSan regression covers append/truncate/plain paths, open failure, each dup2 failure, close failure, standard-fd reuse and invalid target. Dedicated shared-stdio workflow and XY-C1 production header trigger added. Exact-host Actions and firmware Build/TRX/artifact still required; physical router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Reject untrusted parents for private FRP credentials
 
 - The FRP credential script is executed by the privileged boot path. A 0700 file and single-link inode are not sufficient when group/other users can write its parent directory and replace the pathname after validation.

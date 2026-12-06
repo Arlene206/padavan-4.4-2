@@ -56,6 +56,7 @@
 #include "time_zone_mapping_policy.h"
 #include "text_file_compare_policy.h"
 #include "shutils_fd2str_policy.h"
+#include "shutils_eval_redirect_policy.h"
 
 /* Activate 64-bit file support on Linux/32bit plus others */
 #define _FILE_OFFSET_BITS 64
@@ -628,6 +629,34 @@ shutils_waitpid_call(pid_t child_pid, int *status, int options, void *context)
 	return waitpid(child_pid, status, options);
 }
 
+static int
+shutils_eval_redirect_open(const char *path, int flags, mode_t mode,
+			   void *context)
+{
+	(void)context;
+	return open(path, flags, mode);
+}
+
+static int
+shutils_eval_redirect_dup2(int old_fd, int new_fd, void *context)
+{
+	(void)context;
+	return dup2(old_fd, new_fd);
+}
+
+static int
+shutils_eval_redirect_close(int fd, void *context)
+{
+	(void)context;
+	return close(fd);
+}
+
+static const struct shutils_eval_redirect_ops shutils_eval_redirect_ops = {
+	shutils_eval_redirect_open,
+	shutils_eval_redirect_dup2,
+	shutils_eval_redirect_close
+};
+
 int
 _eval(char *const argv[], char *path, int timeout, int *ppid)
 {
@@ -635,8 +664,6 @@ _eval(char *const argv[], char *path, int timeout, int *ppid)
 	sigset_t old_mask;
 	pid_t pid, ret;
 	int status;
-	int fd;
-	int flags;
 	int sig, i;
 	int sync_wait;
 	int fork_error;
@@ -688,24 +715,17 @@ _eval(char *const argv[], char *path, int timeout, int *ppid)
 		ioctl(0, TIOCNOTTY, 0);	// detach from current process
 		setsid();
 
-		/* Redirect stdout to <path> */
+		/* Do not execute the child if its requested redirection failed. */
 		if (path) {
-			flags = O_WRONLY | O_CREAT;
-			if (!strncmp(path, ">>", 2)) {
-				/* append to <path> */
-				flags |= O_APPEND;
-				path += 2;
-			} else if (!strncmp(path, ">", 1)) {
-				/* overwrite <path> */
-				flags |= O_TRUNC;
-				path += 1;
-			}
-			if ((fd = open(path, flags, 0644)) < 0)
-				perror(path);
-			else {
-				dup2(fd, STDOUT_FILENO);
-				dup2(fd, STDERR_FILENO);
-				close(fd);
+			int redirect_status;
+
+			redirect_status = shutils_eval_redirect_with_ops(
+				path, &shutils_eval_redirect_ops, NULL);
+			if (redirect_status != 0) {
+				errno = redirect_status;
+				perror("redirect stdout/stderr");
+				_exit(redirect_status > 0 && redirect_status <= 255 ?
+				      redirect_status : EIO);
 			}
 		}
 
