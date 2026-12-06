@@ -57,7 +57,7 @@ cleanup_script_tmp()
 trap 'cleanup_script_tmp' EXIT
 script_stage_attempt=0
 while [ "$script_stage_attempt" -lt 16 ]; do
-	script_stage_candidate="$script_dir/.start_script.sh.stage.$.$script_stage_attempt"
+	script_stage_candidate="$script_dir/.start_script.sh.stage.$$.$script_stage_attempt"
 	if (umask 077; mkdir "$script_stage_candidate") 2>/dev/null; then
 		script_tmp_dir=$script_stage_candidate
 		break
@@ -176,7 +176,7 @@ if ! chmod 755 "$script_tmp"; then
 	echo "reset_ss: cannot set start script permissions" >&2
 	exit 1
 fi
-if ! mv -f "$script_tmp" "$script_start"; then
+if ! mv -fT "$script_tmp" "$script_start"; then
 	echo "reset_ss: cannot publish start script: $script_start" >&2
 	exit 1
 fi

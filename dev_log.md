@@ -1,3 +1,11 @@
+## 2026-12-06 UTC — Make reset_ss publication directory-race safe
+
+- `reset_ss.sh` preflighted the final target, but published with plain `mv -f`. A directory created after the check could turn that move into a successful container move and place the staged file inside `start_script.sh/`.
+- Publish with `mv -fT` so the final component is always treated as the exact destination. Also correct the private stage name from the literal-dollar `.stage.$.<attempt>` to a PID-scoped `.stage.$$.$attempt` namespace, reducing cross-invocation collisions and stale-stage exhaustion.
+- Add a PATH-injected `mv` race regression that creates the destination directory immediately before the real move, then requires publication failure, marker preservation, no misplaced `file`, and stage cleanup. The existing Storage workflow runs this test on host and firmware BusyBox ash.
+- Exact Storage workflow and XY-C1 build on the new production SHA are required. No router hardware validation is claimed.
+
+---
 ## 2026-12-06 UTC — Make Optware default-hook staging recover from stale candidates
 
 - Exact Storage and Process workflows on `75d3d3cd625776e99b790496341a13a8cfd05a9d` failed in the new startup regression before BusyBox ash validation. The fixture compared heredoc output against double-escaped `printf` strings, and the source checker contained an incomplete generated-hook assertion block.

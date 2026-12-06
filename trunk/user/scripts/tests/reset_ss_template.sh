@@ -13,6 +13,7 @@ mktemp()
 
 real_rm=$(command -v rm)
 real_mkdir=$(command -v mkdir)
+real_mv=$(command -v mv)
 trap '"$real_rm" -rf "$sandbox"' EXIT HUP INT TERM
 
 fail()
@@ -89,6 +90,30 @@ for scratch in "$sandbox/storage-mv-failure"/.start_script.sh.*; do
 	[ ! -e "$scratch" ] || fail "failed publication leaked staging file: $scratch"
 done
 
+# A destination directory created at rename dispatch must not capture the staged file.
+prepare_script "$sandbox/storage-directory-race"
+"$real_mkdir" -p "$sandbox/race-bin"
+cat > "$sandbox/race-bin/mv" <<'EOF_RACE_MV'
+#!/bin/sh
+destination=
+for argument do destination=$argument; done
+if [ "$destination" = "$RESET_SS_MV_RACE_TARGET" ]; then
+	"$RESET_SS_REAL_MKDIR" "$destination" || exit $?
+	printf "%s\n" "preserve raced directory" > "$destination/marker"
+fi
+exec "$RESET_SS_REAL_MV" "$@"
+EOF_RACE_MV
+chmod 755 "$sandbox/race-bin/mv"
+race_target="$sandbox/storage-directory-race/start_script.sh"
+if RESET_SS_REAL_MV="$real_mv" RESET_SS_REAL_MKDIR="$real_mkdir" RESET_SS_MV_RACE_TARGET="$race_target" PATH="$sandbox/race-bin:$PATH" run_generator; then
+	fail "start-script publication accepted a destination-directory race"
+fi
+[ -d "$race_target" ] || fail "raced destination directory was replaced"
+[ "$(cat "$race_target/marker")" = "preserve raced directory" ] || fail "raced directory marker was modified"
+[ ! -e "$race_target/file" ] || fail "staged start script was moved inside the raced directory"
+for scratch in "$sandbox/storage-directory-race"/.start_script.sh.*; do
+	[ ! -e "$scratch" ] || fail "directory-race failure leaked staging: $scratch"
+done
 # A directory target must not be treated as a destination container.
 prepare_script "$sandbox/storage-directory-target"
 "$real_mkdir" -p "$sandbox/storage-directory-target/start_script.sh"
