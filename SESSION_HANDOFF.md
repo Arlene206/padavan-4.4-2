@@ -1,29 +1,28 @@
 ## Current repository state
 
-- Main-only continuous development. Latest IGMPproxy fix stops startup/rescan when interface-detail ioctls fail instead of only logging and then consuming uninitialized/invalid ifreq output; committed in THIS COMMIT. Fetch live main to resolve the resulting full SHA before further writes.
+- Main-only continuous development. The IGMPproxy interface-detail ioctl fail-closed patch is present in patch 103; this commit corrects malformed unified-diff hunk counts discovered by exact-head Actions. Resolve the full resulting SHA from live main before further writes.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only.
-- Parent `e664626c862ae104938527298cab682e15158792`: LPRng CheckPC #47660294481 PASS; NVRAM transaction boundary #47660294451 PASS. CheckPC test extension #b7b28de504d3cefa55b11c87e6b50dc05b4c0bc2 added permission-denied, path-restoration and EEXIST-to-file race assertions; exact-head Actions pending at last poll.
-- XY-C1 #47660294475 belongs to production-source SHA `e664626c862ae104938527298cab682e15158792`; it remained IN_PROGRESS at Build at last poll, with TRX verification and artifact upload pending. The CheckPC test-only commit does not validate a different firmware source tree.
-- IGMPproxy finding: inventory-size checks did not protect subsequent SIOCGIFNETMASK/SIOCGIFFLAGS/SIOCGIFDSTADDR output. All six startup/rescan interface-detail calls now capture errno, stop and return on failure before reading output; GNU89 policy tests and a patch-level source contract cover the behavior.
-- Physical router multicast, WAN interfaces and USB printer L4 remain NOT VERIFIED.
+- Parent IGMPproxy workflow #47661043860 failed at patch application: the first declaration hunk applied with fuzz, then patch(1) rejected the second hunk as malformed at patch line 24 due incorrect old/new line counts. THIS COMMIT corrects all six interface-ioctl hunk counts; exact-head patch, compile, sanitizer and source-contract results are pending.
+- CheckPC #47660294481 PASS and NVRAM transaction-boundary #47660294451 PASS on parent `e664626c862ae104938527298cab682e15158792`. CheckPC regression follow-up `b7b28de504d3cefa55b11c87e6b50dc05b4c0bc2` added permission-denied, path-restoration and EEXIST-to-file race tests.
+- XY-C1 #47661043906 was attached to source SHA `7e394e91c7208d7a3756a2cb057277ec223fc861`; poll its Build, TRX verification and artifact-upload steps. No L3 claim until all pass.
+- Physical multicast/WAN/router and USB-printer L4 remain NOT VERIFIED.
 
 ## Active task
 
-1. Poll exact-head `igmpproxy-select-fd-stability.yml` for THIS COMMIT; require patch 103 to apply on top of 100–102, patched production sources to compile, GNU89 ASan/UBSan policy regression to pass, and all six ioctl error/output-order source contracts to pass.
-2. Poll XY-C1 #47660294475 only for its production-source SHA `e664626c862ae104938527298cab682e15158792` through Build, TRX verification and artifact upload. Do not infer that patch 103 was compiled on that SHA or claim L3.
+1. Poll exact-head IGMPproxy select/fd-stability workflow for THIS COMMIT; require patch 103 application, production compile, GNU89 ASan/UBSan policy tests and all six ioctl error/output-order source contracts to pass.
+2. Poll XY-C1 #47661043906 only for source SHA `7e394e91c7208d7a3756a2cb057277ec223fc861`; require Build, TRX output verification and artifact upload before claiming L3.
 3. Continue independent source-backed work while Actions are pending. Preserve the frozen backup.
 
 ## Verification boundary
 
-- Parent `e664626c862ae104938527298cab682e15158792`: LPRng CheckPC #47660294481 PASS; NVRAM transaction boundary #47660294451 PASS.
-- CheckPC expanded race test commit `b7b28de504d3cefa55b11c87e6b50dc05b4c0bc2` is pending exact-head LPRng Actions at last poll; it is a host-test/doc update.
-- XY-C1 #47660294475 remained IN_PROGRESS in Build for source SHA e664; TRX verification/artifact upload pending.
-- New IGMPproxy ioctl policy and patch 103 are not yet validated by exact-head Actions. No L3 claim.
-- Physical-router multicast/interface behavior and USB-printer hardware L4 remain NOT VERIFIED.
+- Parent IGMPproxy #47661043860 FAILED before compilation/tests because patch 103 had malformed hunk lengths. THIS COMMIT fixes patch format; no PASS claim yet.
+- Parent CheckPC #47660294481 and NVRAM #47660294451 PASS. CheckPC follow-up b7b28de is in main history.
+- XY-C1 #47661043906 requires status recheck. No TRX/artifact PASS or L3 claim has been established here.
+- Physical router/multicast and USB-printer hardware L4 remain NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch live main and frozen backup and resolve THIS COMMIT to its full SHA. Poll the IGMPproxy select/fd-stability workflow; diagnose patch-application, production compile, sanitizer or source-contract failure from exact job logs. Poll XY-C1 #47660294475 only for its own production-source SHA e664626c862ae104938527298cab682e15158792, requiring Build, TRX verification and artifact upload before claiming L3. Do not attribute parent run status to this patch 103 commit.
+Fetch live main and the frozen backup and resolve THIS COMMIT to its full SHA. Poll the IGMPproxy select/fd-stability workflow for that exact SHA. Diagnose patch application, production compile, ASan/UBSan or source-contract failures from exact job logs before changing production code. Poll XY-C1 #47661043906 for source SHA 7e394e91c7208d7a3756a2cb057277ec223fc861 through Build, TRX verification and artifact upload; do not reuse a result from another firmware SHA.
 
 
 ## Mandatory handoff checkpoint

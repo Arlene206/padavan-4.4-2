@@ -1,3 +1,9 @@
+## 2026-12-06 — Correct IGMPproxy patch 103 hunk lengths
+
+- Exact-head IGMPproxy workflow #47661043860 failed during upstream patch application. Patch 103's first declaration hunk applied with fuzz, but the second hunk was rejected as malformed because old/new line counts did not match the hunk body.
+- Recounted the six interface-ioctl hunk lengths; declaration hunks were already valid. This is a patch-format-only repair; production logic and policy tests are unchanged.
+- Exact-head validation of this correction is pending. XY-C1 #47661043906 is tied to production-source SHA `7e394e91c7208d7a3756a2cb057277ec223fc861`; Build/TRX/artifact status must be checked separately.
+
 ## 2026-12-06 — Fail closed on IGMPproxy interface-detail ioctl errors
 
 - `rebuildIfVc()` and `buildIfVc()` checked the SIOCGIFCONF inventory boundary, but still only logged failures from SIOCGIFNETMASK, SIOCGIFFLAGS and (for point-to-point interfaces) SIOCGIFDSTADDR, then consumed the corresponding `ifreq` output as though it were valid. A transient ioctl failure could therefore publish an uninitialized/partial mask or flags and build multicast VIF state from invalid interface metadata.
