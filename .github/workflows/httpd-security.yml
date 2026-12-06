@@ -1406,7 +1406,7 @@ jobs:
           assert "WAN PVID sample failed after VLAN reconfiguration" in lan_restart
           assert "forcing WAN restart" in lan_restart
           assert "WAN restart after VLAN/PVID reconciliation failed" in lan_restart
-          assert "return pvid_wan_before;" in lan_restart[pvid_before_error:pvid_before_return]
+          assert "return pvid_wan_before;" in lan_restart_compact[pvid_before_error:pvid_before_return]
           for path in (
               "trunk/user/rc/src/switch_status_policy.h",
               "trunk/user/rc/src/tests/switch_status_policy.c",
