@@ -1,3 +1,10 @@
+## 2026-12-06 — Bound retries for interrupted DHCPv6 DUID interface queries
+
+- BusyBox `gethwid()` called read-only `ioctl(SIOCGIFHWADDR)` once for each interface. A transient signal interruption was retained as a hard probe error; when no later interface succeeded, DUID acquisition failed even though the hardware-address query is safe to retry.
+- Added a per-interface retry counter and a four-retry bound for `EINTR` only. Each attempt clears errno first, errno-less failures normalize to EIO, success clears stale errno, and all non-EINTR errors continue through the existing expected-miss/first-hard-error policy unchanged.
+- Added GNU89/ASan/UBSan host regressions for the exact retry bound and non-retryable errors, and extended the DHCPv6 workflow's BusyBox source contract to require bounded retry and preservation of the existing errno path. No local compilation is claimed; exact-head Actions and the new same-SHA XY-C1 Build/TRX/artifact gate are pending.
+- Parent `0485234e646573c826f50f8cfd83faa7548c15e0`: AI handoff #47651333731, MiniUPnP select #47651333757, UDP #47651333732, NFQUEUE #47651333794 and 802.1x #47651333684 PASS. Ralink source XY-C1 #47651174784 was still IN_PROGRESS on earlier firmware source `46500bf`, so it does not validate this DUID change.
+
 ## 2026-12-06 — Record Ralink IAPP startup cleanup host validation and pending firmware gate
 
 - Exact source commit `46500bf82774dc6c9fe1c9bcbe30f3f0727995a0`: `ralinkiappd signal-safe termination` #47651174833 PASS; IAPP daemon firewall/lifecycle #47651174791 PASS, including the optional XY-C1 MIPS event-log compile; process inventory #47651174767 PASS; AI handoff #47651174775 PASS.

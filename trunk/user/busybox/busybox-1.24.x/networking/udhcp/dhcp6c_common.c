@@ -673,6 +673,8 @@ static ssize_t gethwid(char *buf, uint16_t *hwtype)
 	ssize_t l = 0;
 	int saved_errno = 0;
 	int probe_errno = 0;
+	int probe_status;
+	unsigned int probe_retries;
 
 	ifc.ifc_buf = NULL;
 	skfd = socket(AF_INET, SOCK_DGRAM, 0);
@@ -699,9 +701,26 @@ static ssize_t gethwid(char *buf, uint16_t *hwtype)
 	/* search for acceptable hwaddr */
 	ifr = ifc.ifc_req;
 	for (n = 0; n < ifc.ifc_len; n += sizeof(struct ifreq), ifr++) {
-		errno = 0;
-		if (ioctl(skfd, SIOCGIFHWADDR, ifr) != 0) {
-			probe_errno = dhcp6c_duid_hwid_probe_errno(probe_errno, errno);
+		/*
+		 * SIOCGIFHWADDR is a read-only query. Retry only EINTR, with a
+		 * per-interface bound so a signal storm cannot stall DHCP startup.
+		 */
+		probe_retries = 0;
+		for (;;) {
+			errno = 0;
+			if (ioctl(skfd, SIOCGIFHWADDR, ifr) == 0) {
+				probe_status = 0;
+				errno = 0;
+				break;
+			}
+			probe_status = errno > 0 ? errno : EIO;
+			if (!dhcp6c_duid_hwid_probe_should_retry(
+				    probe_status, &probe_retries))
+				break;
+		}
+		if (probe_status != 0) {
+			probe_errno = dhcp6c_duid_hwid_probe_errno(
+				probe_errno, probe_status);
 			continue;
 		}
 		switch (ifr->ifr_hwaddr.sa_family) {

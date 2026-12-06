@@ -1,6 +1,6 @@
 ## 2026-12-06 — DHCPv6 and single-MAC WAN readiness validation
 
-- DHCPv6 automation switches reject non-boolean values; DUID hardware probing preserves hard ioctl failures without hiding expected interface churn. Single-MAC router startup now also blocks WAN when its CPU VLAN2 cannot be provisioned. Focused sanitizer regressions, production contracts and XY-C1 validation are attached; exact-head Actions pending.
+- DHCPv6 automation switches reject non-boolean values; DUID hardware probing retries read-only `SIOCGIFHWADDR` queries on `EINTR` with a four-retry per-interface bound, while preserving hard ioctl failures and expected interface churn. Single-MAC router startup also blocks WAN when its CPU VLAN2 cannot be provisioned. Focused GNU89 sanitizer regressions and production contracts cover the bounded retry; the new exact-source XY-C1 gate is pending.
 
 ## 2026-12-06 — Firmware image identity alignment
 

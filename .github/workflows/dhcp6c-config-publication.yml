@@ -101,8 +101,16 @@ jobs:
           hwid_test = Path("trunk/user/shared/src/tests/dhcp6c_duid_hwid_policy.c").read_text()
           gethwid = busybox.split("static ssize_t gethwid(", 1)[1].split("\nint get_duid(", 1)[0]
           hwid_probe_loop = gethwid.split("/* search for acceptable hwaddr */", 1)[1].split("if (l > 0)", 1)[0]
-          assert "dhcp6c_duid_hwid_probe_errno(probe_errno, errno)" in hwid_probe_loop
+          assert "dhcp6c_duid_hwid_probe_errno(probe_errno, probe_status)" in hwid_probe_loop
+          assert "dhcp6c_duid_hwid_probe_should_retry(" in hwid_probe_loop
+          assert "probe_status = errno > 0 ? errno : EIO;" in hwid_probe_loop
+          assert hwid_probe_loop.index("probe_retries = 0;") < hwid_probe_loop.index("ioctl(skfd, SIOCGIFHWADDR, ifr)")
           assert hwid_probe_loop.index("errno = 0;") < hwid_probe_loop.index("ioctl(skfd, SIOCGIFHWADDR, ifr)")
+          assert "DHCP6C_DUID_HWID_MAX_RETRIES 4U" in hwid_policy
+          assert "probe_errno != EINTR" in hwid_policy
+          for case in ("test_interrupted_interface_probes_retry_with_a_bound",
+                       "test_only_interrupted_probes_are_retryable"):
+              assert case in hwid_test and case + "();" in hwid_test
           assert "if (l == 0 && probe_errno > 0)" in gethwid
           assert "probe_errno == ENODEV" in hwid_policy
           for case in ("test_expected_interface_probe_misses_are_ignored",

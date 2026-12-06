@@ -35,4 +35,23 @@ dhcp6c_duid_hwid_probe_errno(int first_errno, int probe_errno)
 	return probe_errno > 0 ? probe_errno : EIO;
 }
 
+
+/*
+ * SIOCGIFHWADDR is a read-only query. Retry an interrupted ioctl, but bound
+ * retries per interface so repeated signals cannot stall DHCPv6 startup.
+ */
+#define DHCP6C_DUID_HWID_MAX_RETRIES 4U
+
+static inline int
+dhcp6c_duid_hwid_probe_should_retry(int probe_errno,
+                                    unsigned int *retry_count)
+{
+	if (probe_errno != EINTR || retry_count == NULL ||
+	    *retry_count >= DHCP6C_DUID_HWID_MAX_RETRIES)
+		return 0;
+
+	++*retry_count;
+	return 1;
+}
+
 #endif /* DHCP6C_DUID_HWID_POLICY_H */
