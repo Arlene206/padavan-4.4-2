@@ -95,7 +95,6 @@ on:
       - "trunk/user/rc/src/tests/switch_mtk_esw_link_mode_policy.c"
       - "trunk/user/rc/src/switch_cli_parse_policy.h"
       - "trunk/user/rc/src/tests/switch_cli_parse_policy.c"
-      - "trunk/user/rc/src/net_lan.c"
       - "trunk/user/rc/src/switch_status_policy.h"
       - "trunk/user/rc/src/tests/switch_status_policy.c"
       - "trunk/user/rc/src/net_lan.c"
@@ -204,6 +203,7 @@ on:
       - "trunk/user/rc/src/tests/switch_mtk_esw_link_mode_policy.c"
       - "trunk/user/rc/src/switch_cli_parse_policy.h"
       - "trunk/user/rc/src/tests/switch_cli_parse_policy.c"
+      - "trunk/user/rc/src/net_lan.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/ra_dbg_hwioc.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/ra_dbg_hwioc_policy.h"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/tests/ra_dbg_hwioc_policy.c"
@@ -4661,7 +4661,7 @@ jobs:
           assert "MIB snapshot control write 0x4fe0=0x800000f0 failed" in internal_dump
           print("RAETH proc MIB dumps distinguish MDIO failures from zero counters: PASS")
           PY
-- name: Verify WAN PVID read failures propagate without restarting WAN
+      - name: Verify WAN PVID read failures propagate without restarting WAN
         run: |
           python3 - <<'PY'
           from pathlib import Path
