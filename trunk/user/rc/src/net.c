@@ -1061,6 +1061,15 @@ xupnpd_config_directory_stage_validate(void *context,
 }
 
 static int
+xupnpd_config_directory_stage_sync(void *context, const char *stage_path)
+{
+	(void)context;
+	if (xupnpd_config_directory_sync_tree(stage_path) != 0)
+		return errno ? errno : EIO;
+	return 0;
+}
+
+static int
 xupnpd_config_directory_stage_publish(void *context, char *stage_path,
 				      const char *destination)
 {
@@ -1103,6 +1112,7 @@ xupnpd_config_directory_copy_ops = {
 	xupnpd_config_directory_stage_copy,
 	xupnpd_config_directory_stage_prepare,
 	xupnpd_config_directory_stage_validate,
+	xupnpd_config_directory_stage_sync,
 	xupnpd_config_directory_stage_publish,
 	xupnpd_config_directory_stage_discard
 };

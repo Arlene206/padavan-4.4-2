@@ -8,7 +8,25 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+static unsigned int xupnpd_test_fsync_calls;
+static unsigned int xupnpd_test_fsync_fail_call;
+
+static int
+xupnpd_test_fsync(int fd);
+
+#define CONFIG_FILE_SYNC_FSYNC(fd) xupnpd_test_fsync(fd)
 #include "xupnpd_config_directory_copy_policy.h"
+
+static int
+xupnpd_test_fsync(int fd)
+{
+	xupnpd_test_fsync_calls++;
+	if (xupnpd_test_fsync_calls == xupnpd_test_fsync_fail_call) {
+		errno = EIO;
+		return -1;
+	}
+	return fsync(fd);
+}
 
 #ifndef PATH_MAX
 #define PATH_MAX 4096
@@ -24,6 +42,7 @@ struct fixture {
 	int fail_publish_after_rename;
 	int fail_cleanup;
 	unsigned int copy_calls;
+	unsigned int sync_calls;
 	unsigned int publish_calls;
 	unsigned int cleanup_calls;
 };
@@ -82,6 +101,8 @@ fixture_init(struct fixture *fixture)
 	char payload[PATH_MAX];
 
 	memset(fixture, 0, sizeof(*fixture));
+	xupnpd_test_fsync_calls = 0U;
+	xupnpd_test_fsync_fail_call = 0U;
 	assert(mkdtemp(root) != NULL);
 	strcpy(fixture->root, root);
 	join(fixture->source, sizeof(fixture->source), fixture->root,
@@ -128,11 +149,20 @@ fixture_copy_into_stage(void *context, const char *source,
 		write_text(destination_file, "partial tree");
 		return EIO;
 	}
+	char nested_directory[PATH_MAX], nested_file[PATH_MAX];
+	char symlink_path[PATH_MAX];
+
 	join(source_file, sizeof(source_file), source, "payload.txt");
 	read_text(source_file, contents, sizeof(contents));
 	join(destination_file, sizeof(destination_file), stage_path,
 	     "payload.txt");
 	write_text(destination_file, contents);
+	join(nested_directory, sizeof(nested_directory), stage_path, "nested");
+	assert(mkdir(nested_directory, 0700) == 0);
+	join(nested_file, sizeof(nested_file), nested_directory, "nested.txt");
+	write_text(nested_file, "nested payload\\n");
+	join(symlink_path, sizeof(symlink_path), stage_path, "payload.link");
+	assert(symlink(source_file, symlink_path) == 0);
 	return 0;
 }
 
@@ -170,6 +200,17 @@ fixture_validate_stage(void *context, const char *stage_path)
 }
 
 static int
+fixture_sync_stage(void *context, const char *stage_path)
+{
+	struct fixture *fixture = (struct fixture *)context;
+
+	fixture->sync_calls++;
+	if (xupnpd_config_directory_sync_tree(stage_path) != 0)
+		return errno ? errno : EIO;
+	return 0;
+}
+
+static int
 fixture_publish_stage(void *context, char *stage_path,
 		      const char *destination)
 {
@@ -200,6 +241,15 @@ fixture_discard_stage(void *context, const char *stage_path)
 	fixture->cleanup_calls++;
 	if (fixture->fail_cleanup)
 		return fixture->fail_cleanup;
+	join(file_path, sizeof(file_path), stage_path, "payload.link");
+	if (unlink(file_path) != 0 && errno != ENOENT)
+		return errno ? errno : EIO;
+	join(file_path, sizeof(file_path), stage_path, "nested/nested.txt");
+	if (unlink(file_path) != 0 && errno != ENOENT)
+		return errno ? errno : EIO;
+	join(file_path, sizeof(file_path), stage_path, "nested");
+	if (rmdir(file_path) != 0 && errno != ENOENT)
+		return errno ? errno : EIO;
 	join(file_path, sizeof(file_path), stage_path, "partial.txt");
 	if (unlink(file_path) != 0 && errno != ENOENT)
 		return errno ? errno : EIO;
@@ -216,6 +266,7 @@ static const struct xupnpd_config_directory_copy_ops fixture_ops = {
 	fixture_copy_into_stage,
 	fixture_prepare_stage,
 	fixture_validate_stage,
+	fixture_sync_stage,
 	fixture_publish_stage,
 	fixture_discard_stage
 };
@@ -237,6 +288,15 @@ fixture_finish(struct fixture *fixture)
 	char path[PATH_MAX];
 
 	if (fixture->stage[0] && !path_absent(fixture->stage)) {
+		join(path, sizeof(path), fixture->stage, "payload.link");
+		if (unlink(path) != 0 && errno != ENOENT)
+			assert(0);
+		join(path, sizeof(path), fixture->stage, "nested/nested.txt");
+		if (unlink(path) != 0 && errno != ENOENT)
+			assert(0);
+		join(path, sizeof(path), fixture->stage, "nested");
+		if (rmdir(path) != 0 && errno != ENOENT)
+			assert(0);
 		join(path, sizeof(path), fixture->stage, "partial.txt");
 		if (unlink(path) != 0 && errno != ENOENT)
 			assert(0);
@@ -246,6 +306,15 @@ fixture_finish(struct fixture *fixture)
 		assert(rmdir(fixture->stage) == 0);
 	}
 	if (!path_absent(fixture->destination)) {
+		join(path, sizeof(path), fixture->destination, "payload.link");
+		if (unlink(path) != 0 && errno != ENOENT)
+			assert(0);
+		join(path, sizeof(path), fixture->destination, "nested/nested.txt");
+		if (unlink(path) != 0 && errno != ENOENT)
+			assert(0);
+		join(path, sizeof(path), fixture->destination, "nested");
+		if (rmdir(path) != 0 && errno != ENOENT)
+			assert(0);
 		join(path, sizeof(path), fixture->destination, "payload.txt");
 		if (unlink(path) != 0 && errno != ENOENT)
 			assert(0);
@@ -295,6 +364,8 @@ test_complete_copy_is_published_with_source_directory_mode(void)
 	assert(copy_fixture(&fixture, &cleanup_status) == 0);
 	assert(cleanup_status == 0);
 	assert(fixture.copy_calls == 1);
+	assert(fixture.sync_calls == 1);
+	assert(xupnpd_test_fsync_calls == 4U);
 	assert(fixture.publish_calls == 1);
 	assert(fixture.cleanup_calls == 0);
 	assert(path_absent(fixture.stage));
@@ -328,6 +399,29 @@ test_parent_directory_sync_failure_keeps_visible_directory(void)
 	join(payload, sizeof(payload), fixture.destination, "payload.txt");
 	read_text(payload, contents, sizeof(contents));
 	assert(strcmp(contents, "complete payload\n") == 0);
+	fixture_finish(&fixture);
+}
+
+static void
+test_stage_sync_failure_is_never_published_and_is_discarded(void)
+{
+	struct fixture fixture;
+	int cleanup_status = -1;
+
+	fixture_init(&fixture);
+	/* Two regular files and two directories are synced; fail the last fsync. */
+	xupnpd_test_fsync_fail_call = 4U;
+	errno = 0;
+	assert(copy_fixture(&fixture, &cleanup_status) == EIO);
+	assert(errno == EIO);
+	assert(cleanup_status == 0);
+	assert(xupnpd_test_fsync_calls == 4U);
+	assert(fixture.copy_calls == 1);
+	assert(fixture.sync_calls == 1);
+	assert(fixture.publish_calls == 0);
+	assert(fixture.cleanup_calls == 1);
+	assert(path_absent(fixture.destination));
+	assert(path_absent(fixture.stage));
 	fixture_finish(&fixture);
 }
 
@@ -388,6 +482,7 @@ main(void)
 {
 	test_partial_copy_is_never_published_and_is_discarded();
 	test_complete_copy_is_published_with_source_directory_mode();
+	test_stage_sync_failure_is_never_published_and_is_discarded();
 	test_parent_directory_sync_failure_keeps_visible_directory();
 	test_existing_destination_is_not_replaced();
 	test_cleanup_failure_does_not_mask_copy_failure();

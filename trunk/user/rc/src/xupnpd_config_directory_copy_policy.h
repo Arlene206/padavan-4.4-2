@@ -1,8 +1,17 @@
 #ifndef XUPNPD_CONFIG_DIRECTORY_COPY_POLICY_H
 #define XUPNPD_CONFIG_DIRECTORY_COPY_POLICY_H
 
+#include <dirent.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <stddef.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+#include "config_file_sync.h"
+
+#define XUPNPD_CONFIG_DIRECTORY_SYNC_MAX_DEPTH 64U
 
 struct xupnpd_config_directory_copy_ops {
 	int (*create_stage)(void *context, const char *destination,
@@ -12,20 +21,188 @@ struct xupnpd_config_directory_copy_ops {
 	int (*prepare_stage)(void *context, const char *source,
 			     const char *stage_path);
 	int (*validate_stage)(void *context, const char *stage_path);
+	int (*sync_stage)(void *context, const char *stage_path);
 	int (*publish_stage)(void *context, char *stage_path,
 			     const char *destination);
 	int (*discard_stage)(void *context, const char *stage_path);
 };
 
 /*
- * Copy into a private sibling directory and publish it only after the entire
- * tree is ready. A failed pre-publication operation discards the staging tree.
- * The publish callback clears stage_path immediately after rename, so a
- * subsequent parent-fsync failure retains the complete visible destination.
- * The primary failure is returned even when staging cleanup also fails;
- * cleanup_status_out reports that secondary failure for recovery logging.
- *
- * Callbacks return zero on success or a positive errno/status on failure.
+ * Flush every regular file and directory entry in a copied tree before its
+ * name is atomically published. Symlinks are not followed; their directory
+ * entries become durable when the containing directory is synced.
+ */
+static inline int
+xupnpd_config_directory_sync_fd(int directory_fd, unsigned int depth)
+{
+	DIR *directory;
+	struct dirent *entry;
+	int scan_fd;
+
+	if (depth > XUPNPD_CONFIG_DIRECTORY_SYNC_MAX_DEPTH) {
+		errno = ELOOP;
+		return -1;
+	}
+	scan_fd = openat(directory_fd, ".",
+			 O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+	if (scan_fd < 0)
+		return -1;
+	directory = fdopendir(scan_fd);
+	if (!directory) {
+		int saved_errno = errno ? errno : EIO;
+		(void)close(scan_fd);
+		errno = saved_errno;
+		return -1;
+	}
+
+	for (;;) {
+		struct stat path_stat, opened_stat;
+		int entry_fd, status, saved_errno;
+
+		errno = 0;
+		entry = readdir(directory);
+		if (!entry) {
+			if (errno != 0)
+				goto failed;
+			break;
+		}
+		if (strcmp(entry->d_name, ".") == 0 ||
+		    strcmp(entry->d_name, "..") == 0)
+			continue;
+		if (fstatat(dirfd(directory), entry->d_name, &path_stat,
+			    AT_SYMLINK_NOFOLLOW) != 0)
+			goto failed;
+
+		/* Preserve symlinks without ever traversing their targets. */
+		if (S_ISLNK(path_stat.st_mode))
+			continue;
+		if (S_ISDIR(path_stat.st_mode)) {
+			if (depth >= XUPNPD_CONFIG_DIRECTORY_SYNC_MAX_DEPTH) {
+				errno = ELOOP;
+				goto failed;
+			}
+			entry_fd = openat(dirfd(directory), entry->d_name,
+					 O_RDONLY | O_DIRECTORY | O_NOFOLLOW |
+					 O_CLOEXEC);
+			if (entry_fd < 0)
+				goto failed;
+			if (fstat(entry_fd, &opened_stat) != 0) {
+				saved_errno = errno ? errno : EIO;
+				(void)close(entry_fd);
+				errno = saved_errno;
+				goto failed;
+			}
+			if (!S_ISDIR(opened_stat.st_mode) ||
+			    opened_stat.st_dev != path_stat.st_dev ||
+			    opened_stat.st_ino != path_stat.st_ino) {
+				(void)close(entry_fd);
+				errno = EAGAIN;
+				goto failed;
+			}
+			status = xupnpd_config_directory_sync_fd(entry_fd,
+								 depth + 1U);
+			saved_errno = status != 0 ? (errno ? errno : EIO) : 0;
+			if (close(entry_fd) != 0 && status == 0) {
+				status = -1;
+				saved_errno = errno ? errno : EIO;
+			}
+			if (status != 0) {
+				errno = saved_errno;
+				goto failed;
+			}
+			continue;
+		}
+		if (!S_ISREG(path_stat.st_mode)) {
+			errno = EINVAL;
+			goto failed;
+		}
+		entry_fd = openat(dirfd(directory), entry->d_name,
+				 O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
+		if (entry_fd < 0)
+			goto failed;
+		if (fstat(entry_fd, &opened_stat) != 0) {
+			saved_errno = errno ? errno : EIO;
+			(void)close(entry_fd);
+			errno = saved_errno;
+			goto failed;
+		}
+		if (!S_ISREG(opened_stat.st_mode) ||
+		    opened_stat.st_dev != path_stat.st_dev ||
+		    opened_stat.st_ino != path_stat.st_ino) {
+			(void)close(entry_fd);
+			errno = EAGAIN;
+			goto failed;
+		}
+		status = config_file_sync_fd(entry_fd);
+		saved_errno = status != 0 ? (errno ? errno : EIO) : 0;
+		if (close(entry_fd) != 0 && status == 0) {
+			status = -1;
+			saved_errno = errno ? errno : EIO;
+		}
+		if (status != 0) {
+			errno = saved_errno;
+			goto failed;
+		}
+	}
+
+	if (closedir(directory) != 0)
+		return -1;
+	return config_file_sync_fd(directory_fd);
+
+failed:
+	{
+		int saved_errno = errno ? errno : EIO;
+		(void)closedir(directory);
+		errno = saved_errno;
+	}
+	return -1;
+}
+
+/*
+ * Pin every parent path component without following symlinks, then traverse
+ * the staging directory by descriptor. Files are synced before directories,
+ * and each directory is synced after all of its children.
+ */
+static inline int
+xupnpd_config_directory_sync_tree(const char *directory_path)
+{
+	char directory_name[PATH_MAX];
+	int parent_fd, directory_fd, status, saved_errno;
+
+	parent_fd = config_file_open_parent_dir(
+		directory_path, directory_name, sizeof(directory_name));
+	if (parent_fd < 0)
+		return -1;
+	directory_fd = openat(parent_fd, directory_name,
+			     O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+	if (directory_fd < 0) {
+		saved_errno = errno ? errno : EIO;
+		(void)close(parent_fd);
+		errno = saved_errno;
+		return -1;
+	}
+	status = xupnpd_config_directory_sync_fd(directory_fd, 0U);
+	saved_errno = status != 0 ? (errno ? errno : EIO) : 0;
+	if (close(directory_fd) != 0 && status == 0) {
+		status = -1;
+		saved_errno = errno ? errno : EIO;
+	}
+	if (close(parent_fd) != 0 && status == 0) {
+		status = -1;
+		saved_errno = errno ? errno : EIO;
+	}
+	if (status != 0) {
+		errno = saved_errno;
+		return -1;
+	}
+	return 0;
+}
+
+/*
+ * A copied tree is not publishable until every file and nested directory has
+ * been flushed. The publish callback clears stage_path immediately after
+ * rename, so a later parent-fsync failure preserves the visible tree.
+ * Primary failure is returned even when staging cleanup also fails.
  */
 static inline int
 xupnpd_config_directory_copy_publish_with_ops(
@@ -39,7 +216,7 @@ xupnpd_config_directory_copy_publish_with_ops(
 		*cleanup_status_out = 0;
 	if (!source || !source[0] || !destination || !destination[0] ||
 	    !ops || !ops->create_stage || !ops->copy_into_stage ||
-	    !ops->prepare_stage || !ops->validate_stage ||
+	    !ops->prepare_stage || !ops->validate_stage || !ops->sync_stage ||
 	    !ops->publish_stage || !ops->discard_stage ||
 	    !stage_path || stage_path_size == 0) {
 		errno = EINVAL;
@@ -57,6 +234,8 @@ xupnpd_config_directory_copy_publish_with_ops(
 		status = ops->prepare_stage(context, source, stage_path);
 	if (status == 0)
 		status = ops->validate_stage(context, stage_path);
+	if (status == 0)
+		status = ops->sync_stage(context, stage_path);
 	if (status == 0)
 		status = ops->publish_stage(context, stage_path, destination);
 	if (status == 0)

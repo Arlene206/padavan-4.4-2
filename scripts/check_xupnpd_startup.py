@@ -86,10 +86,13 @@ stage_copy = function_body(
     source, "xupnpd_config_directory_stage_copy(void *context,")
 stage_publish = function_body(
     source, "xupnpd_config_directory_stage_publish(void *context,")
+stage_sync = function_body(
+    source, "xupnpd_config_directory_stage_sync(void *context,")
 stage_discard = function_body(
     source, "xupnpd_config_directory_stage_discard(void *context,")
 assert "mkdtemp(stage_path)" in stage_create
 assert 'doSystem("cp -rf %s/. %s", source, stage_path)' in stage_copy
+assert "xupnpd_config_directory_sync_tree(stage_path)" in stage_sync
 assert "lstat(destination, &st)" in stage_publish
 assert "rename(stage_path, destination)" in stage_publish
 assert "stage_path[0] = '\\0';" in stage_publish
@@ -100,16 +103,24 @@ for marker in (
     "ops->copy_into_stage(context, source, stage_path)",
     "ops->prepare_stage(context, source, stage_path)",
     "ops->validate_stage(context, stage_path)",
+    "ops->sync_stage(context, stage_path)",
     "ops->publish_stage(context, stage_path, destination)",
     "ops->discard_stage(context, stage_path)",
     "errno = status;",
+    "config_file_open_parent_dir(directory_path, directory_name, sizeof(directory_name))",
+    "fstatat(dirfd(directory), entry->d_name, &path_stat, AT_SYMLINK_NOFOLLOW)",
+    "S_ISLNK(path_stat.st_mode)",
+    "config_file_sync_fd(entry_fd)",
+    "return config_file_sync_fd(directory_fd);",
 ):
     assert marker in copy_policy, marker
 for marker in (
     "test_partial_copy_is_never_published_and_is_discarded",
     "test_complete_copy_is_published_with_source_directory_mode",
     "test_existing_destination_is_not_replaced",
+    "test_stage_sync_failure_is_never_published_and_is_discarded",
     "test_parent_directory_sync_failure_keeps_visible_directory",
+    "assert(xupnpd_test_fsync_calls == 4U)",
     "test_cleanup_failure_does_not_mask_copy_failure",
     "XUPnPD staged directory-copy/publish policy regression: PASS",
 ):
