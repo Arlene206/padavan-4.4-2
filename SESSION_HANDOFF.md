@@ -1,13 +1,12 @@
 # SESSION HANDOFF
 
-## Latest active slice — Own IGMPproxy staging paths only after successful mkstemp
+## Latest active slice — Preserve unrelated files when MSD Lite mkstemp fails
 
-- Parent main before this atomic slice: 386dd38e715750262ce430e71fa23e6a1ac02722.
-- igmpproxy_config_publish() previously entered common cleanup after failed mkstemp() while retaining the mutated template. If the allocator changed it to the path of an existing file before failure, cleanup could unlink that unrelated file even though no stage was created.
-- The helper now clears the mutable path on allocation failure before common cleanup. Successful stage ownership and retryable cleanup behavior remain unchanged.
-- Added an injected regression that rewrites the template to a sentinel pathname then returns EEXIST. It verifies errno, zero unlink calls, sentinel bytes, unchanged last-good config, and absence of staged files. The Process lifecycle workflow static contract checks failure ownership ordering.
-- Parent SHA 386dd38e715750262ce430e71fa23e6a1ac02722: MSD Lite #47713091806 PASS; AI handoff #47713091723 PASS; Process inventory #47713091796 PASS; USB storage #47713091793 PASS. Process lifecycle #47713091771 and NVRAM #47713091713 IN_PROGRESS; XY-C1 #47713091643 IN_PROGRESS at Build, TRX/artifact pending. Parent PASS evidence does not apply to this new commit.
-- No local checkout; IGMPproxy GNU89/ASan/UBSan NOT RUN. New exact-head Process lifecycle workflow must pass. Physical router L4 NOT VERIFIED.
+- Parent main before this atomic slice: 1b7c341c76913b23dded022cb27e31886c5dadae.
+- The MSD Lite publisher had the same stage-ownership defect as IGMPproxy: after a failed mkstemp(), it entered common cleanup with the possibly mutated template and unconditionally unlinked that pathname.
+- The helper now clears its temporary path on allocation failure and only attempts cleanup unlink for a non-empty path. This leaves no unlink attempt for unowned paths and preserves the original allocator error.
+- Added an injected GNU89 regression that mutates the template to an existing sentinel then returns EEXIST. It checks errno/status, sentinel content, unchanged live config, and no temporary files. The dedicated GNU89 ASan/UBSan workflow includes a static clear-before-cleanup contract.
+- Parent SHA 1b7c341c76913b23dded022cb27e31886c5dadae: Process lifecycle #47713360186 and XY-C1 #47713360331 were IN_PROGRESS; AI handoff #47713360294, NVRAM #47713360251 and other triggered Actions were still pending/in progress at last poll. Process job had not yet reached IGMPproxy regression (step pending). New Actions on this parent must be checked separately.
 
 ## Cross-session execution mandate
 
@@ -15,25 +14,26 @@ Recover once, then execute. Use one atomic main commit per logical slice: create
 
 ## Current repository state
 
-- Repository: Arlene206/padavan-4.4-2; parent main before this slice: 386dd38e715750262ce430e71fa23e6a1ac02722.
+- Repository: Arlene206/padavan-4.4-2; parent main before this slice: 1b7c341c76913b23dded022cb27e31886c5dadae.
 - Frozen backup branch backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807; unchanged/read-only.
-- Root dev_log.md had 70 dated records before this slice and has 71 after it, below the 120-record rotation threshold.
+- Root dev_log.md had 71 dated records before this slice and has 72 after it, below the 120-record rotation threshold.
 
 ## Active task
 
-1. P0 — Inspect exact-head Process lifecycle regression for the sentinel-preservation test and source ownership contract.
-2. Poll parent NVRAM #47713091713 and XY-C1 #47713091643 only as parent evidence; XY-C1 requires Build, TRX and artifact success on one SHA.
-3. Continue another concrete source-backed task while independent Actions remain pending. Keep CI/test evidence SHA-specific.
+1. P0 — Inspect exact-head MSD Lite config workflow for the collision sentinel regression and clear-before-cleanup source contract.
+2. Inspect exact-head Process lifecycle for the IGMPproxy mkstemp ownership regression from commit 1b7c341c76913b23dded022cb27e31886c5dadae.
+3. Poll the parent XY-C1, NVRAM and related Actions for completion, but keep all evidence tied to their source SHA.
+4. Continue a concrete source-backed task while independent Actions remain pending.
 
 ## Verification boundary
 
-- Current IGMPproxy local GNU89/ASan/UBSan test NOT RUN because no checkout is available. The exact-head Process lifecycle Action is its host-test gate.
-- Parent MSD Lite #47713091806, AI handoff #47713091723, Process inventory #47713091796, USB storage #47713091793 and other listed checks apply only to parent 386dd38e715750262ce430e71fa23e6a1ac02722.
-- Parent NVRAM #47713091713 and XY-C1 #47713091643 remained in progress. Firmware L3 remains NOT VERIFIED until Build, TRX and artifact all pass on one exact SHA. Physical router L4 remains NOT VERIFIED.
+- Current MSD Lite GNU89/ASan/UBSan local test NOT RUN because there is no local checkout. The exact-head dedicated workflow is the host-test gate.
+- The parent IGMPproxy regression on 1b7c341c76913b23dded022cb27e31886c5dadae was pending when this slice began; no result is claimed.
+- Firmware L3 remains NOT VERIFIED until Build, TRX and artifact all pass on one exact SHA. Physical router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch live main and inspect exact-head Process lifecycle Actions. Require the IGMPproxy collision sentinel test, config_test_unlink_calls == 0U, and the static assertion that the path is cleared after failed IGMPPROXY_CONFIG_MKSTEMP and before cleanup. Then inspect same-SHA XY-C1 Build/TRX/artifact and continue independent work while pending.
+Fetch live main and inspect the exact-head MSD Lite config-publication run. Confirm the injected EEXIST sentinel is preserved, the live destination remains unchanged, and the static assertion proves path clearing occurs before cleanup. Then inspect Process lifecycle for the prior IGMPproxy regression and same-SHA XY-C1 Build/TRX/artifact.
 
 ## Verification discipline
 

@@ -59,7 +59,15 @@ jobs:
               "assert(status == EPERM)",
           ):
               assert marker in test
-          print("MSD Lite inherited configuration mode contract: PASS")
+          allocation = header.index("fd = MSD_LITE_CONFIG_MKSTEMP(temporary_path);")
+          allocation_failure = header.index("if (fd < 0)", allocation)
+          clear_unowned = header.index("temporary_path[0] = '\\\\0';", allocation_failure)
+          cleanup_label = header.index("\\nout:", clear_unowned)
+          cleanup = header.index("unlink(temporary_path)", cleanup_label)
+          assert allocation < allocation_failure < clear_unowned < cleanup
+          assert "temporary_path[0] != '\\\\0'" in header
+          assert "keep-mkstemp-collision-target" in test
+          print("MSD Lite inherited configuration mode and stage-ownership contract: PASS")
           PY
 
       - name: Run MSD Lite config regression

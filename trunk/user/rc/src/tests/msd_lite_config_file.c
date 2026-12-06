@@ -13,6 +13,8 @@
 static int msd_lite_fsync_interrupt_call = -1;
 static int msd_lite_fsync_error_call = -1;
 static int msd_lite_fsync_call_count;
+static const char *msd_lite_mkstemp_failure_path;
+static int msd_lite_mkstemp_fail;
 
 static int
 msd_lite_test_fsync(int fd)
@@ -29,7 +31,21 @@ msd_lite_test_fsync(int fd)
     return fsync(fd);
 }
 
+static int
+msd_lite_test_mkstemp(char *path)
+{
+    if (msd_lite_mkstemp_fail) {
+        assert(msd_lite_mkstemp_failure_path != NULL);
+        strcpy(path, msd_lite_mkstemp_failure_path);
+        msd_lite_mkstemp_fail = 0;
+        errno = EEXIST;
+        return -1;
+    }
+    return mkstemp(path);
+}
+
 #define CONFIG_FILE_SYNC_FSYNC(fd) msd_lite_test_fsync(fd)
+#define MSD_LITE_CONFIG_MKSTEMP(path) msd_lite_test_mkstemp(path)
 #include "msd_lite_config_file.h"
 
 static void write_file(const char *path, const char *contents)
@@ -68,6 +84,7 @@ int main(void)
     char directory_template[] = "/tmp/msd-lite-config.XXXXXX";
     char *directory;
     char source_path[512], destination_path[512], missing_source[512];
+    char collision_path[512];
     char missing_destination[512], directory_destination[512];
     char symlink_target[512], symlink_path[512], fifo_path[512];
     char boundary_line[512], oversized_line[513];
@@ -92,6 +109,7 @@ int main(void)
     assert(directory != NULL);
     assert(snprintf(source_path, sizeof(source_path), "%s/source.conf", directory) > 0);
     assert(snprintf(destination_path, sizeof(destination_path), "%s/msd_lite.conf", directory) > 0);
+    assert(snprintf(collision_path, sizeof(collision_path), "%s/mkstemp-collision", directory) > 0);
     assert(snprintf(missing_source, sizeof(missing_source), "%s/missing.conf", directory) > 0);
     assert(snprintf(missing_destination, sizeof(missing_destination), "%s/no-parent/msd_lite.conf", directory) > 0);
     assert(snprintf(directory_destination, sizeof(directory_destination), "%s/directory-target", directory) > 0);
@@ -112,6 +130,23 @@ int main(void)
     assert_file_equals(destination_path, expected_text);
     assert(stat(destination_path, &st) == 0 && (st.st_mode & 0777) == 0600);
     assert_no_temporary_files(directory, "msd_lite.conf.tmp.");
+
+    /*
+     * Simulate mkstemp() mutating its template to a pre-existing pathname
+     * before returning EEXIST. Cleanup must preserve this unrelated sentinel.
+     */
+    write_file(collision_path, "keep-mkstemp-collision-target\n");
+    msd_lite_mkstemp_failure_path = collision_path;
+    msd_lite_mkstemp_fail = 1;
+    errno = 0;
+    status = msd_lite_config_publish(source_path, destination_path, "eth3.2", 4022);
+    assert(status == EEXIST);
+    assert(errno == EEXIST);
+    assert(msd_lite_mkstemp_fail == 0);
+    assert_file_equals(collision_path, "keep-mkstemp-collision-target\n");
+    assert_file_equals(destination_path, expected_text);
+    assert_no_temporary_files(directory, "msd_lite.conf.tmp.");
+    msd_lite_mkstemp_failure_path = NULL;
 
     /* An unsafe ROM source mode must not be inherited by a new destination. */
     assert(unlink(destination_path) == 0);
@@ -236,6 +271,7 @@ int main(void)
 
     assert(unlink(source_path) == 0);
     assert(unlink(destination_path) == 0);
+    assert(unlink(collision_path) == 0);
     assert(unlink(symlink_path) == 0);
     assert(unlink(symlink_target) == 0);
     assert(unlink(fifo_path) != 0 && errno == ENOENT);

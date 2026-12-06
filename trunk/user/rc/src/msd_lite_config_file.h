@@ -11,6 +11,10 @@
 
 #include "config_file_sync.h"
 
+#ifndef MSD_LITE_CONFIG_MKSTEMP
+#define MSD_LITE_CONFIG_MKSTEMP(path) mkstemp(path)
+#endif
+
 static int
 msd_lite_config_write(FILE *output, FILE *source, const char *wan_ifname, int port)
 {
@@ -134,9 +138,11 @@ msd_lite_config_publish(const char *source_path, const char *destination_path,
     }
     memcpy(temporary_path, destination_path, path_length);
     memcpy(temporary_path + path_length, suffix, sizeof(suffix));
-    fd = mkstemp(temporary_path);
+    fd = MSD_LITE_CONFIG_MKSTEMP(temporary_path);
     if (fd < 0) {
         status = errno ? errno : EIO;
+        /* A failed allocator does not transfer ownership of its output path. */
+        temporary_path[0] = '\0';
         goto out;
     }
     if (fchmod(fd, mode) != 0) {
@@ -184,7 +190,7 @@ out:
     if (fd >= 0)
         close(fd);
     if (temporary_path != NULL) {
-        if (status != 0)
+        if (status != 0 && temporary_path[0] != '\0')
             unlink(temporary_path);
         free(temporary_path);
     }

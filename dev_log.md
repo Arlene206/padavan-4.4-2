@@ -1,3 +1,12 @@
+## 2026-12-06 — Keep MSD Lite cleanup from unlinking unowned mkstemp paths
+
+- Follow-up review found the MSD Lite publisher had the same stage-ownership defect as the IGMPproxy code just corrected: after a failed mkstemp(), it entered cleanup with the possibly mutated template and unconditionally called unlink().
+- The publisher now clears the temporary path on allocator failure and only unlinks a non-empty path during error cleanup. This preserves errno/status and never attempts to remove a path that this operation did not create.
+- Added an injectable mkstemp seam and a regression which rewrites the template to a pre-existing sentinel before returning EEXIST. It verifies EEXIST is preserved, the sentinel content survives, the last-good destination is unchanged, and no staged file appears. The dedicated GNU89 ASan/UBSan workflow now checks path-clear ordering before cleanup.
+- Parent SHA 1b7c341c76913b23dded022cb27e31886c5dadae: exact-head Actions had started; Process lifecycle #47713360186 and XY-C1 #47713360331 were IN_PROGRESS; AI handoff #47713360294, NVRAM #47713360251 and other triggered checks had not completed at the last poll. IGMPproxy test and source contract were pending at Process job step "Compile and run IGMP proxy atomic configuration publication regression". Exact-head Actions required for the prior commit and this commit. No local checkout, so MSD Lite GNU89/ASan/UBSan NOT RUN locally; physical router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Preserve unrelated files when IGMPproxy mkstemp fails
 
 - igmpproxy_config_publish() passed its mutable .tmp.XXXXXX template to mkstemp() and unconditionally called the staged-file removal helper on failure. If a failed allocator mutates the template to a pre-existing colliding pathname, cleanup could unlink an unrelated file even though this invocation never created a stage.
