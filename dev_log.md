@@ -1,3 +1,10 @@
+## 2026-12-06 UTC — Exercise all seven wireless VIFs in the aggregate regression
+
+- The WDS selector firmware source is now L3 verified: exact XY-C1 run #47632605309 on e1c9598829175dd731116ad6b4f8bf076d00b4fc completed Build XY-C1, TRX verification and artifact upload PASS. Artifact #15980399215 is 12,953,769 bytes, digest be6d4dccbff6e1b931722034f85d6a211df9f9d89eedbbe20cfb1a61a9a03d1e. This evidence applies to the WDS selector source, not the later LED-display change.
+- The MLME display accessor source fix passed exact Wireless #47633450791 on 7a56680cef167907a6422c32f5e811c8c7427e41; its GNU89 host regression covers fail-closed display projection and the source contract ties both accessors to rc.c LED_SW2G/LED_SW5G.
+- Expanded aggregate host regression to test each of the seven main/guest/APCLI/WDS0–WDS3 positions as the sole UP VIF, and extended the workflow contract to ensure both band arrays contain every expected interface.
+- XY-C1 #47633450798 on 7a56680 remained in Build at last inspection; no L3 claim for the MLME display source yet. Hardware L4 NOT VERIFIED.
+
 ## 2026-12-06 UTC — Make MLME display and front-panel state use all-VIF snapshots
 
 - Caller review found a remaining WDS-only false-OFF path: legacy is_radio_on_wl()/is_radio_on_rt() required the primary AP interface to be UP before reading MLME state, although the checked wireless_radio_power_status() already aggregates main, guest, APCLI and WDS0–WDS3. rc.c consumes these booleans for LED_SW5G/LED_SW2G, so WDS1–WDS3-only operation could show an OFF LED while the MLME radio was ON.

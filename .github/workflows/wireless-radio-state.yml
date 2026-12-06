@@ -2138,6 +2138,18 @@ jobs:
           assert (
               "static const char *const wireless_radio_rt_interfaces[]" in source
           )
+          wl_start = source.index("static const char *const wireless_radio_wl_interfaces[]")
+          wl_end = source.index("};", wl_start)
+          rt_start = source.index("static const char *const wireless_radio_rt_interfaces[]")
+          rt_end = source.index("};", rt_start)
+          for name in ("IFNAME_5G_MAIN", "IFNAME_5G_GUEST", "IFNAME_5G_APCLI",
+                       "IFNAME_5G_WDS0", "IFNAME_5G_WDS1", "IFNAME_5G_WDS2",
+                       "IFNAME_5G_WDS3"):
+              assert name in source[wl_start:wl_end]
+          for name in ("IFNAME_2G_MAIN", "IFNAME_2G_GUEST", "IFNAME_2G_APCLI",
+                       "IFNAME_2G_WDS0", "IFNAME_2G_WDS1", "IFNAME_2G_WDS2",
+                       "IFNAME_2G_WDS3"):
+              assert name in source[rt_start:rt_end]
           assert "static int\nwireless_radio_interfaces_state_checked(" in source
           assert "USE_IWPRIV_RADIO_5G" not in source[
               source.index("wireless_radio_wl_interfaces[]"):
