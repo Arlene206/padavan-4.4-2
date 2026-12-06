@@ -660,8 +660,9 @@ get_interface_flags(const char *ifname)
 		errno = netutils_errno_after_close(-1, saved_errno);
 		return -1;
 	}
+	errno = 0;
 	if (ioctl(sockfd, SIOCGIFFLAGS, &ifr) < 0) {
-		saved_errno = errno > 0 ? errno : EIO;
+		saved_errno = interface_probe_ioctl_errno_status(-1, errno);
 		iflags = -1;
 	} else {
 		/* ifr_flags is a signed short; preserve IFF_DYNAMIC (bit 15). */
@@ -691,8 +692,9 @@ get_interface_index(const char *ifname)
 		errno = saved_errno;
 		return -1;
 	}
+	errno = 0;
 	if (ioctl(sockfd, SIOCGIFINDEX, &ifr) < 0) {
-		saved_errno = errno > 0 ? errno : EIO;
+		saved_errno = interface_probe_ioctl_errno_status(-1, errno);
 		ifindex = -1;
 	} else {
 		ifindex = ifr.ifr_ifindex;
@@ -721,8 +723,9 @@ get_interface_irq(const char *ifname)
 		errno = interface_irq_errno_after_close(-1, saved_errno);
 		return -1;
 	}
+	errno = 0;
 	if (ioctl(sockfd, SIOCGIFMAP, &ifr) < 0) {
-		saved_errno = errno;
+		saved_errno = interface_probe_ioctl_errno_status(-1, errno);
 		irq = -1;
 	} else {
 		irq = ifr.ifr_map.irq;

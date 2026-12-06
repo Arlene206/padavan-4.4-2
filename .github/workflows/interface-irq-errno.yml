@@ -102,11 +102,14 @@ jobs:
           assert copy_save < copy_close < copy_restore
 
           ioctl_failure = body.index("if (ioctl(sockfd, SIOCGIFMAP, &ifr) < 0)")
-          ioctl_save = body.index("saved_errno = errno;", ioctl_failure)
+          ioctl_clear = body.rindex("errno = 0;", 0, ioctl_failure)
+          ioctl_save = body.index(
+              "saved_errno = interface_probe_ioctl_errno_status(-1, errno);",
+              ioctl_failure)
           ioctl_result = body.index("irq = -1;", ioctl_failure)
           cleanup = body.index("close(sockfd);", ioctl_failure)
           restore = body.index("if (irq < 0)", cleanup)
-          assert ioctl_save < ioctl_result < cleanup < restore
+          assert ioctl_clear < ioctl_failure < ioctl_save < ioctl_result < cleanup < restore
           assert "errno = interface_irq_errno_after_close(irq, saved_errno);" in body[restore:]
           assert "return irq;" in body[restore:]
           assert "netutils_errno_after_close(irq, saved_errno)" in policy
@@ -253,13 +256,24 @@ jobs:
               flags_copy_close)
           assert flags_copy_save < flags_copy_close < flags_copy_restore
           flags_ioctl = flags_body.index("if (ioctl(sockfd, SIOCGIFFLAGS, &ifr) < 0)")
+          flags_ioctl_clear = flags_body.rindex("errno = 0;", 0, flags_ioctl)
           flags_ioctl_save = flags_body.index(
-              "saved_errno = errno > 0 ? errno : EIO;", flags_ioctl)
+              "saved_errno = interface_probe_ioctl_errno_status(-1, errno);",
+              flags_ioctl)
           flags_ioctl_close = flags_body.index("close(sockfd);", flags_ioctl)
           flags_ioctl_restore = flags_body.index(
               "errno = netutils_errno_after_close(iflags, saved_errno);",
               flags_ioctl_close)
-          assert flags_ioctl < flags_ioctl_save < flags_ioctl_close < flags_ioctl_restore
+          assert flags_ioctl_clear < flags_ioctl < flags_ioctl_save < flags_ioctl_close < flags_ioctl_restore
+
+          index_body = function_body(source, "get_interface_index(const char *ifname)")
+          index_ioctl = index_body.index("if (ioctl(sockfd, SIOCGIFINDEX, &ifr) < 0)")
+          index_clear = index_body.rindex("errno = 0;", 0, index_ioctl)
+          index_save = index_body.index(
+              "saved_errno = interface_probe_ioctl_errno_status(-1, errno);",
+              index_ioctl)
+          assert index_clear < index_ioctl < index_save
+          assert "errno = saved_errno;" in index_body[index_save:]
           assert "CHECK(netutils_errno_after_close(-1, 0) == EIO);" in generic_test
           addr4_body = function_body(source, "get_interface_addr4(const char *ifname)")
           assert "int sockfd, saved_errno = 0;" in addr4_body

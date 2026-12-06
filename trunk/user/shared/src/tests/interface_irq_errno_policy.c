@@ -29,6 +29,15 @@ main(void)
 	CHECK(interface_irq_errno_after_close(-1, 0) == EIO);
 	CHECK(interface_irq_errno_after_close(-1, -EINVAL) == EIO);
 
+	/* A probe must not reuse an unrelated positive errno from its caller. */
+	CHECK(interface_probe_ioctl_errno_status(0, EACCES) == 0);
+	CHECK(interface_probe_ioctl_errno_status(-1, EACCES) == EACCES);
+	CHECK(interface_probe_ioctl_errno_status(-1, 0) == EIO);
+	CHECK(interface_probe_ioctl_errno_status(-1, -EINVAL) == EIO);
+	errno = ENODEV;
+	errno = 0; /* the production call sites clear errno before issuing ioctl */
+	CHECK(interface_probe_ioctl_errno_status(-1, errno) == EIO);
+
 	/* IRQ zero is valid, and successful reads do not publish stale errno. */
 	CHECK(interface_irq_errno_after_close(0, EBADF) == 0);
 	CHECK(interface_irq_errno_after_close(17, EACCES) == 0);
