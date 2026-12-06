@@ -1,3 +1,9 @@
+## 2026-12-06 — Restore the explicit atomic-main-commit handoff contract
+
+- Exact AI handoff workflow #47636643322 on main SHA `9e0898800a92bb920ac9ffa326271b0581752456` failed because `SESSION_HANDOFF.md` had paraphrased, but dropped the validator's required literal phrase `one atomic main commit`. The handoff now explicitly requires one complete Git tree and one commit per logical task, followed by a non-forced expected-SHA update.
+- This is documentation/test-contract repair only; no firmware source changed. On the same parent, the PDNSD tri-state source check in HTTPD #47636643374 had passed, workflow-size #47636643365 passed and WAN sysfs regression #47636643494 passed. HTTPD, XY-C1, Process inventory and NVRAM workflows were still in progress; rerun AI handoff against this docs-only commit.
+- Parent SHA `9e0898800a92bb920ac9ffa326271b0581752456`; resulting SHA: THIS COMMIT. Hardware L4 NOT VERIFIED.
+
 ## 2026-12-06 18:04 CST — Preserve UNKNOWN in the legacy PDNSD status hook
 
 - The final legacy `pids()` call in `web_ex.c` was inside the registered `pdnsd_status` ASP hook. `pids()` deliberately treats incomplete procfs inventory as present for fail-closed launch guards; a status hook must instead return the tri-state projection so an inventory failure cannot be displayed as RUNNING.
