@@ -30,6 +30,8 @@ def main() -> None:
     assert '#include "mac_address_conversion_policy.h"' in source
     assert "mac_address_compact_text_conversion_allowed(mac)" in compact_body
     assert compact_body.index("mac_address_compact_text_conversion_allowed(mac)") < compact_body.index("for (i = 0")
+    assert "strlen(mac) == 12" not in compact_body
+    assert "strcasecmp(buf," not in compact_body and "strcmp(buf," not in compact_body
     assert "mac_address_text_conversion_allowed(mac)" in body
     policy = (ROOT / "trunk/user/rc/src/mac_address_conversion_policy.h").read_text(encoding="utf-8")
     assert "address[i] != ':'" in policy

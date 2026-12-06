@@ -104,7 +104,7 @@ mac_conv(const char *mac_nvkey, int idx, char *buf)
 	mac = nvram_safe_get(name);
 
 	buf[0] = 0;
-	if (strlen(mac) == 12) {
+	if (mac_address_compact_text_conversion_allowed(mac)) {
 		for (i = 0, j = 0; i < 12; i++) {
 			if (i != 0 && (i%2) == 0)
 				buf[j++] = ':';
@@ -113,8 +113,6 @@ mac_conv(const char *mac_nvkey, int idx, char *buf)
 		buf[j] = 0;	// oleg patch
 	}
 
-	if (strcasecmp(buf, "FF:FF:FF:FF:FF:FF") == 0 || strcmp(buf, "00:00:00:00:00:00") == 0)
-		buf[0] = 0;
 
 	return (buf);
 }

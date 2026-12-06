@@ -1,29 +1,30 @@
 ## Current repository state
 
-- Parent of the current compact-MAC validation change: `20bd6c350f65528ffea2c1ce672dbe8c6edfd8e6`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged/read-only.
-- USB NDIS tri-state presence implementation `b91bf4839a9eb12e3d000739567f4fca98e4a7ba`; only ENODEV concludes interface absence, while all other probe errors remain UNKNOWN and propagate.
-- Production RC include fix `7f689b47e9e8fe8726726706e4e87fe906d781a3`: `usb_modem.c` includes shared static-inline NDIS policy. Exact XY-C1 #47673931116 Build/TRX/artifact PASS (L3 only for exact 7f); associated USB, WAN, firewall, process, NVRAM, AP/router, DHCP, HTTPD, PPP, 802.1x, MiniUPnP and AI regressions passed.
-- Colon-form MAC fix and strict parser follow-up are `25861037576e4ce3315349f818bfeaa0c6e6bbfa` and `20bd6c350f65528ffea2c1ce672dbe8c6edfd8e6`. First exact MAC run #47675230279 FAIL showed hyphen separators were accepted by a length-only guard; next patch validates colon separators and ASCII hex. Exact MAC run #47675424526 on 20bd PASS, including source contract.
-- Exact 20bd XY-C1 #47675424610 was still in progress before Build step 44 at last poll; NVRAM audit #47675424534 was in progress. Other exact 20bd Actions: 802.1x #47675424513, MAC #47675424526, AI docs #47675424553, MiniUPnP select #47675424692, UDP #47675424602, AP/router #47675424539, NFQUEUE #47675424577, HTTPD #47675424520, and Process inventory #47675424574 PASS.
-- Current patch extends the same source validation to compact raw MACs in sibling `mac_conv()`, rejecting malformed 12-char inputs and zero/broadcast sentinels before conversion. Exact SHA/Actions must be checked after commit. Physical router L4 NOT VERIFIED.
+- Parent for current production wiring fix: `c7d2d400e00ee389f903e8f6ad3318412bcda351`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged/read-only.
+- USB NDIS tri-state implementation `b91bf4839a9eb12e3d000739567f4fca98e4a7ba`; only ENODEV means absent, other interface-probe errors remain UNKNOWN and propagate.
+- Production RC link include fix `7f689b47e9e8fe8726726706e4e87fe906d781a3`: exact XY-C1 #47673931116 Build/TRX/artifact PASS, L3 only for that exact SHA.
+- MAC colon-form validation `25861037576e4ce3315349f818bfeaa0c6e6bbfa` initially failed MAC #47675230279 because hyphen input passed a length-only guard. Strict colon/hex parser `20bd6c350f65528ffea2c1ce672dbe8c6edfd8e6` passed exact MAC #47675424526 and its source checker.
+- Compact 12-hex policy/test was then added on `c7d2d400e00ee389f903e8f6ad3318412bcda351`, but exact MAC #47675669935 failed source checker step 4 because `common_ex.c::mac_conv()` still used the old length-only check; the helper had not been wired into production. Its preceding C policy test passed. Exact XY #47675670001 was in progress before target Build at last poll. No L3 claim for c7.
+- Current production correction wires compact MAC validation into `mac_conv()`, removes redundant output-buffer sentinel checks, and strengthens source-contract checks. Exact new SHA/Actions must be refreshed after this commit.
+- Physical router L4 remains NOT VERIFIED.
 
 ## Active task
 
-1. Validate both `mac_conv()` and `mac_conv2()` input policies with exact GNU89 ASan/UBSan and source-contract checks.
-2. Poll exact 20bd XY-C1 #47675424610 and exact current-head XY-C1. L3 requires Build, TRX and artifact on one exact production SHA.
-3. Continue with a different source-backed issue only after these validations; main-only atomic commits, backup immutable.
+1. Verify the new source checker confirms both production functions call their format-specific policy before conversion.
+2. Fetch exact-head MAC, Process/NVRAM and XY-C1 Actions. Require MAC sanitizer and checker PASS; require XY Build/TRX/artifact on one exact SHA before L3.
+3. Continue with a distinct caller-backed issue only after this is closed; atomic main commits and frozen backup immutable.
 
 ## Verification boundary
 
-- `7f689b47e9e8fe8726726706e4e87fe906d781a3`: XY-C1 #47673931116 Build/TRX/artifact PASS; L3 only on exact 7f.
-- `25861037576e4ce3315349f818bfeaa0c6e6bbfa`: first MAC regression #47675230279 FAIL for hyphen-delimited text; all listed independent host checks PASS. XY #47675230276 remained in progress before Build at last poll.
-- `20bd6c350f65528ffea2c1ce672dbe8c6edfd8e6`: MAC #47675424526 PASS; 802.1x #47675424513, AI docs #47675424553, MiniUPnP select #47675424692, UDP #47675424602, AP/router #47675424539, NFQUEUE #47675424577, HTTPD #47675424520 and Process inventory #47675424574 PASS. XY #47675424610 and NVRAM #47675424534 in progress at last poll.
-- Current compact-MAC formatter extension: pending exact-SHA MAC, NVRAM/process and XY host/firmware Actions. No new L3 claim until Build/TRX/artifact PASS on exact SHA.
-- Physical L4 remains NOT VERIFIED.
+- Exact `7f689b47e9e8fe8726726706e4e87fe906d781a3`: XY-C1 #47673931116 Build/TRX/artifact PASS; L3 only for this SHA.
+- Exact `20bd6c350f65528ffea2c1ce672dbe8c6edfd8e6`: MAC #47675424526 PASS with strict colon/hex tests; XY #47675424610 in progress before Build at last poll.
+- Exact `c7d2d400e00ee389f903e8f6ad3318412bcda351`: MAC C policy sanitizer step PASS, checker step failed because `mac_conv()` was not yet wired to compact-form policy; XY #47675670001 still in progress before Build step 44 at last poll.
+- Current source wiring correction: exact-head Actions pending; no L3 claim.
+- Physical router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Read live main SHA; poll exact current head's MAC address conversion, XY-C1, NVRAM audit and Process runs. Inspect failed job logs. Confirm raw and colon-form MAC parsers both reject malformed data and sentinel values before conversion, then require same-SHA XY-C1 Build/TRX/artifact before claiming L3.
+Fetch live main and poll exact current-head MAC, Process and XY-C1 runs. Confirm both `mac_conv()` and `mac_conv2()` call the right format validator before copying, the C sanitizer tests/source checker pass, and the XY Build/TRX/artifact all pass on the same SHA.
 
 ## Mandatory handoff checkpoint
 

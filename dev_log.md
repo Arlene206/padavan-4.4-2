@@ -1,3 +1,11 @@
+## 2026-12-06 — Wire compact MAC validation into the production formatter
+
+- Exact parent `c7d2d400e00ee389f903e8f6ad3318412bcda351` MAC workflow #47675669935 failed at source-contract step 4 after its GNU89 ASan/UBSan C regression passed. The new compact-form policy and test were present, but `common_ex.c::mac_conv()` still had its original `strlen(mac) == 12` condition; the previous patch had not actually wired the helper into that production function. This was a real incomplete change, not a CI environment issue.
+- Changed `mac_conv()` to validate raw compact source text before copying and removed the now-redundant post-conversion sentinel comparison. Strengthened the checker to require the production helper before the format loop and forbid the old length-only/output-buffer checks.
+- Exact c7 XY-C1 #47675670001 was still pending before target Build step 44 at the last poll; exact MAC run #47675669935 failed the checker only. This production source correction therefore requires a fresh same-SHA XY-C1 Build/TRX/artifact result; L3 is not claimed. Local combined C policy ASan/UBSan test passed for both colon-form and compact-form valid/invalid cases.
+
+---
+
 ## 2026-12-06 — Validate compact NVRAM MAC strings before formatting
 
 - Parent `20bd6c350f65528ffea2c1ce672dbe8c6edfd8e6` strict colon-form MAC policy and tests are green on exact MAC workflow #47675424526; the XY-C1 #47675424610 was still building before its target Build step 44. The first attempt's failure at #47675230279 uncovered and corrected the missing delimiter/hex validation.
