@@ -379,7 +379,7 @@ static void mtk_phy_link_adjust(struct net_device *dev)
 				mcr |= MAC_MCR_MDIO_EEE_100TX;
 		} else {
 			netif_dbg(mac->hw, link, dev,
-				  "failed to read EEE advertisement via Clause 45 MDIO (status=%d)\\n",
+				  "failed to read EEE advertisement via Clause 45 MDIO (status=%d)\n",
 				  eee_status);
 		}
 	}

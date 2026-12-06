@@ -58,6 +58,17 @@ jobs:
           assert "return -ETIMEDOUT;" in checked_read
           assert "mtk_r32(eth, MTK_PHY_IAC) & 0xffff" in checked_read
 
+          read_adapter = function_body(
+              source,
+              "mtk_mdio_clause45_read(void *context, unsigned int port,")
+          write_adapter = function_body(
+              source,
+              "mtk_mdio_clause45_write(void *context, unsigned int port,")
+          assert "mtk_mdio_read_checked(" in read_adapter
+          assert "_mtk_mdio_read(" not in read_adapter
+          assert "_mtk_mdio_write(" in write_adapter
+          assert "return -ETIMEDOUT;" in write_adapter
+
           indirect_read = function_body(
               source,
               "mtk_cl45_ind_read(struct mtk_eth *eth, u32 port, u32 devad,")
@@ -86,6 +97,6 @@ jobs:
               "test_write_runs_one_complete_clause45_transaction",
           ):
               assert marker in test
-          assert "status = ops->write(context, port, data_reg, value);" in policy
+          assert "return ops->write(context, port, data_reg, value);" in policy
           print("MediaTek Clause 45 first-error and publication contract: PASS")
           PY
