@@ -142,6 +142,7 @@ on:
       - "trunk/user/rc/src/tests/modem_node_file.c"
       - "trunk/user/rc/src/httpd_daemon_policy.h"
       - "trunk/user/rc/src/common_ex.c"
+      - "trunk/user/rc/src/mac_address_conversion_policy.h"
       - "trunk/user/rc/src/eeprom_mtd_read_policy.h"
       - "trunk/user/rc/src/pagecache_reclaim_policy.h"
       - "trunk/user/rc/src/ddns_enabled_policy.h"

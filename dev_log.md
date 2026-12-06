@@ -1,3 +1,13 @@
+## 2026-12-06 — Fix mac_conv2 sentinel filtering before conversion
+
+- The legacy `mac_conv2()` helper checked `buf` for the all-zero and broadcast MAC sentinels immediately after setting `buf[0] = 0`. Those comparisons could never reject either address, so both sentinel inputs were copied into the compact hardware-address output instead of producing an empty value.
+- Moved the source-text decision into `mac_address_conversion_policy.h` and made `mac_conv2()` validate `mac` before copying. A standalone GNU89 ASan/UBSan regression now covers valid unicast inputs, uppercase/lowercase broadcast, all-zero, null, empty, and invalid-length input. A source-contract checker ensures the production helper uses the policy before the conversion loop.
+- Exact parent `7f689b47e9e8fe8726726706e4e87fe906d781a3` is now fully validated: USB NDIS identity #47673930885 PASS, WAN teardown #47673930871 PASS, firewall #47673930922 PASS, process inventory #47673931037 and lifecycle #47673930942 PASS, WAN route #47673930867 PASS, WAN DHCP callback #47673931065 PASS, AP/router consumers #47673930948 PASS, NVRAM transaction audit #47673930902 PASS, HTTPD security #47673930875 PASS, 802.1x #47673930894 PASS, PPP options #47673930958 PASS, detect_link #47673930906 PASS, MiniUPnP NFQUEUE/select/UDP #47673930913/#47673930869/#47673930923 PASS, and AI docs #47673931024 PASS.
+- Exact parent XY-C1 #47673931116 PASS: Build XY-C1 step 44, TRX verification step 45 and artifact upload step 46 all succeeded. Firmware L3 is therefore verified for `7f689b47e9e8fe8726726706e4e87fe906d781a3`; no physical-router L4 claim.
+- The new policy, host regression and firmware path-filter updates are committed atomically below; exact-head MAC policy and XY-C1 Actions are pending at handoff.
+
+---
+
 ## 2026-12-06 — Include the tri-state NDIS policy in the production RC translation unit
 
 - Exact parent `32fb8effde2da623ef049a91bc8f581db4cd366c` passed host-side modem/RC regressions but XY-C1 #47673182818 failed at step 44 while linking `rc`: four undefined references to `usb_modem_wan_interface_presence_status` from `launch_wan_usbnet` and `stop_wan_usbnet`. The helper is a `static inline` implementation in `trunk/user/shared/src/usb_modem_wan_policy.h`; the production caller had not included the header, so test translation units compiled while the firmware translation unit emitted an unresolved external.

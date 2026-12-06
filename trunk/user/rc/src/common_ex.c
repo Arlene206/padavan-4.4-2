@@ -49,6 +49,7 @@
 #include "rc_user_config_copy_policy.h"
 #include "dnsmasq_safe_read.h"
 #include "char_to_ascii_policy.h"
+#include "mac_address_conversion_policy.h"
 #include "module_refcount_policy.h"
 #include "wireless_module_load_policy.h"
 #include "nvram_linux.h"
@@ -133,7 +134,7 @@ mac_conv2(const char *mac_nvkey, int idx, char *buf)
 	mac = nvram_safe_get(name);
 
 	buf[0] = 0;
-	if (strlen(mac) == 17 && strcasecmp(buf, "FF:FF:FF:FF:FF:FF") && strcmp(buf, "00:00:00:00:00:00")) {
+	if (mac_address_text_conversion_allowed(mac)) {
 		for(i = 0, j = 0; i < 17; ++i) {
 			if (i%3 != 2){
 				buf[j] = mac[i];
