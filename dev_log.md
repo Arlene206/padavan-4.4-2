@@ -1,3 +1,11 @@
+## 2026-12-06 UTC — Make radio control find WDS1-WDS3-only interfaces
+
+- Follow-up review of the radio false-OFF fix found that `wireless_radio_power_status()` now aggregated all seven VIFs, but `find_wlan_if_up()` in shared `rtutils.c` still searched only main, guest, AP-client and WDS0. On WDS1/2/3-only operation, the radio could be detected ON while MLME RadioOff control had no target interface and silently skipped.
+- Expanded both band lists to main, guest, APCLI and WDS0-3. Added testable `wlan_ifname_find_first_up()`; `find_wlan_if_up()` now shares the seven-interface order with the state snapshot.
+- New GNU89 host regression covers primary-interface priority, each WDS-only case, WDS3 as the last candidate, no active interface, NULL inputs and NULL entries. Added the source/header/test to the Wireless workflow's path filters.
+- First exact run #47632288773 exposed an incorrect test expectation (NULL entries are skipped without invoking the probe); corrected the count in `506c2784e71d75adb547aa4ff21f9360d37f7465`. Exact Wireless run #47632337617 then PASS, including the new test step.
+- XY-C1 previously passed on `58061d724a41bd5e51f0ea3d1cd4b8b241c51729` (#47631492078), before the shared `rtutils.c` change. Found XY-C1's push path filter omitted `rtutils.c` and the new helper; the follow-up workflow change adds these paths and should trigger a firmware validation for the current source snapshot. Do not mark L3 until exact-current-SHA Build, TRX and artifact upload pass.
+
 ## 2026-12-06 UTC — Sanitize PPP peer DNS without taking the WAN down
 
 - `ipup_main()` previously copied PPPD's peer-controlled `DNS1`/`DNS2` into the runtime WAN DNS tuple with unchecked formatting; malformed values could enter resolver state and oversized input could be truncated.
