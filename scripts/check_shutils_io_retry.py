@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Fail when shared stdio helpers regress to unbounded EINTR retry loops."""
 from pathlib import Path
+import re
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]

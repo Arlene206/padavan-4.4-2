@@ -1,3 +1,11 @@
+## 2026-12-06 — Restore missing regex import in stdio source checker
+
+- Exact shared-stdio run #47708416095 on source parent 69bd3c8 passed all five GNU89 sanitizer executables and earlier stdio source checks, then failed in the request-boundary checker with NameError: name 're' is not defined.
+- The checker used re.search() in extract_int_function() but did not import the standard-library re module. Add the missing import; no product C source changes.
+- Require a fresh exact-head shared-stdio Action to confirm request-size policy and every existing shutils regression plus the complete checker now PASS. Exact-source XY-C1 Build/TRX/artifact is separate; physical router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Preserve Samba share-generation stream errors across segment close
 
 - The per-share writer closed `fp` and reopened the staged smb.conf in append mode after each generated share section. It checked `fclose()` but not the stream error indicator; a previous ignored `fprintf()` failure could therefore be forgotten when close itself succeeded.
