@@ -1,3 +1,12 @@
+## 2026-12-06 UTC — Clear stale errno in checked interface readers
+
+- Extend the fail-safe ioctl errno rule to `get_interface_mtu_status()`, `get_interface_hwaddr_status()` and `get_interface_addr4()`. These readers previously trusted a positive `errno` after ioctl without clearing it first, so an errno-less failure could inherit an unrelated caller error instead of reporting EIO.
+- Clear errno immediately before each read ioctl and normalize the failure through `interface_probe_ioctl_errno_status()`. Keep existing status/legacy return conventions and output initialization unchanged.
+- Extend the MTU, hardware-address and interface IRQ source contracts to enforce the ordering; the shared sanitizer regression already covers positive errno preservation, success, zero and negative errno fallback.
+- Re-run the exact interface IRQ, MTU status, hardware-address, WAN route and XY-C1 checks on the new SHA.
+
+---
+
 ## 2026-12-06 UTC — Preserve every PATH component when the value ends in a colon
 
 - `mwan_command_available()` checked the trailing-colon case before the general PATH split. With a valid multi-component PATH such as `/empty:/sbin:/bin:`, it treated `/empty:/sbin:/bin` as one directory, then checked only the final empty component; required applets in the middle directories could be reported missing.

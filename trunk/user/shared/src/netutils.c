@@ -785,8 +785,11 @@ get_interface_mtu_status(const char *ifname, int *mtu)
 	memset(&ifr, 0, sizeof(ifr));
 	if (copy_ifname(ifr.ifr_name, sizeof(ifr.ifr_name), ifname) < 0)
 		status = errno ? errno : EINVAL;
-	else if (ioctl(sockfd, SIOCGIFMTU, &ifr) < 0)
-		status = errno ? errno : EIO;
+	else {
+		errno = 0;
+		if (ioctl(sockfd, SIOCGIFMTU, &ifr) < 0)
+			status = interface_probe_ioctl_errno_status(-1, errno);
+	}
 	if (close(sockfd) != 0 && status == 0)
 		status = errno ? errno : EIO;
 	if (status == 0)
@@ -851,8 +854,11 @@ get_interface_hwaddr_status(const char *ifname, unsigned char mac[6])
 	memset(&ifr, 0, sizeof(ifr));
 	if (copy_ifname(ifr.ifr_name, sizeof(ifr.ifr_name), ifname) < 0)
 		status = errno ? errno : EINVAL;
-	else if (ioctl(sockfd, SIOCGIFHWADDR, &ifr) < 0)
-		status = errno ? errno : EIO;
+	else {
+		errno = 0;
+		if (ioctl(sockfd, SIOCGIFHWADDR, &ifr) < 0)
+			status = interface_probe_ioctl_errno_status(-1, errno);
+	}
 	if (close(sockfd) != 0 && status == 0)
 		status = errno ? errno : EIO;
 	if (status == 0)
@@ -919,13 +925,14 @@ get_interface_addr4(const char *ifname)
 	}
 
 	/* Get IPv4 address; retain ioctl/close failures across descriptor cleanup. */
+	errno = 0;
 	if (ioctl(sockfd, SIOCGIFADDR, &ifr) == 0) {
 		struct sockaddr_in *ipv4_inaddr = (struct sockaddr_in *)&ifr.ifr_addr;
 		if (ipv4_inaddr->sin_addr.s_addr != INADDR_ANY &&
 		    ipv4_inaddr->sin_addr.s_addr != INADDR_NONE)
 			ipv4_addr = ipv4_inaddr->sin_addr.s_addr;
 	} else {
-		lookup_error = errno ? errno : EIO;
+		lookup_error = interface_probe_ioctl_errno_status(-1, errno);
 	}
 
 	if (close(sockfd) != 0 && lookup_error == 0)

@@ -21,6 +21,11 @@ checked = function_body("get_interface_hwaddr_status(const char *ifname, unsigne
 legacy = function_body("get_interface_hwaddr(const char *ifname, unsigned char mac[6])")
 assert "status = net_hwaddr_query_prepare(ifname, mac);" in checked
 assert checked.index("net_hwaddr_query_prepare") < checked.index("socket(AF_INET")
+hw_ioctl = checked.index("if (ioctl(sockfd, SIOCGIFHWADDR, &ifr) < 0)")
+hw_clear = checked.rindex("errno = 0;", 0, hw_ioctl)
+assert checked.index("interface_probe_ioctl_errno_status(-1, errno)", hw_ioctl) > hw_ioctl
+assert hw_clear < hw_ioctl
+assert "status = errno ? errno : EIO;" not in checked
 assert policy.index("memset(mac, 0, 6)") < policy.index("if (ifname == NULL")
 assert "status = get_interface_hwaddr_status(ifname, mac);" in legacy
 assert "errno = status;" in legacy

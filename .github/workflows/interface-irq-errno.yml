@@ -285,6 +285,10 @@ jobs:
               "errno = netutils_errno_after_close(-1, saved_errno);",
               addr4_close)
           assert addr4_save < addr4_close < addr4_restore
+          addr4_ioctl = addr4_body.index("if (ioctl(sockfd, SIOCGIFADDR, &ifr) == 0)")
+          addr4_clear = addr4_body.rindex("errno = 0;", 0, addr4_ioctl)
+          assert "lookup_error = interface_probe_ioctl_errno_status(-1, errno);" in addr4_body
+          assert addr4_clear < addr4_ioctl
           assert "return INADDR_ANY;" in addr4_body
           assert "errno = EINVAL;" not in addr4_body
           assert "CHECK(errno == ENAMETOOLONG);" in generic_test

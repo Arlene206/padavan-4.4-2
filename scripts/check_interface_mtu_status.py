@@ -30,6 +30,11 @@ assert "errno = ioctl_status;" in legacy_body
 body = function_body("get_interface_mtu_status(const char *ifname, int *mtu)")
 assert "status = interface_mtu_query_prepare(ifname, mtu);" in body
 assert body.index("interface_mtu_query_prepare") < body.index("socket(AF_INET")
+mtu_ioctl = body.index("if (ioctl(sockfd, SIOCGIFMTU, &ifr) < 0)")
+mtu_clear = body.rindex("errno = 0;", 0, mtu_ioctl)
+assert body.index("interface_probe_ioctl_errno_status(-1, errno)", mtu_ioctl) > mtu_ioctl
+assert mtu_clear < mtu_ioctl
+assert "status = errno ? errno : EIO;" not in body
 assert policy.index("*mtu = 0") < policy.index("if (ifname == NULL")
 for marker in (
     "interface_mtu_legacy_ioctl_status(0, EACCES)",
