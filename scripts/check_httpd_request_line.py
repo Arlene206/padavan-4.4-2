@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Check HTTPD's bounded request/header-line reader integration."""
 
+from fnmatch import fnmatchcase
 from pathlib import Path
 
 root = Path("trunk/user/httpd/src")
@@ -118,6 +119,31 @@ for marker in (
 ):
     assert marker in test, marker
 
+def path_filter_match_count(filters, path):
+    """Count exact or glob path filters that cover one repository path."""
+    matches = 0
+    for line in filters.splitlines():
+        entry = line.strip()
+        if not entry.startswith("- "):
+            continue
+        pattern = entry[2:].strip().strip("\\"'")
+        if fnmatchcase(path, pattern):
+            matches += 1
+    return matches
+
+
+# Keep the filter matcher independent of the current workflow's glob style.
+assert path_filter_match_count('      - ".github/workflows/**"',
+                              ".github/workflows/httpd-security.yml") == 1
+assert path_filter_match_count('      - "trunk/user/httpd/src/**"',
+                              "trunk/user/httpd/src/httpd.c") == 1
+assert path_filter_match_count('      - "scripts/check_httpd_request_line.py"',
+                              "scripts/check_httpd_request_line.py") == 1
+assert path_filter_match_count('      - "scripts/**"',
+                              "scripts/check_httpd_request_line.py") == 1
+assert path_filter_match_count('      - "scripts/**"',
+                              "trunk/user/httpd/src/httpd.c") == 0
+
 filters = workflow.split("jobs:", 1)[0]
 push_filters, pr_filters = filters.split("  pull_request:", 1)
 required_paths = (
@@ -130,8 +156,12 @@ required_paths = (
     "scripts/check_httpd_request_line.py",
 )
 for path in required_paths:
-    assert push_filters.count(path) == 1, f"push path missing/duplicated: {path}"
-    assert pr_filters.count(path) == 1, f"pull_request path missing/duplicated: {path}"
+    assert path_filter_match_count(push_filters, path) == 1, (
+        f"push path missing/duplicated: {path}"
+    )
+    assert path_filter_match_count(pr_filters, path) == 1, (
+        f"pull_request path missing/duplicated: {path}"
+    )
 
 assert "tests/httpd_request_line_policy.c" in workflow
 assert "python3 scripts/check_httpd_request_line.py" in workflow
