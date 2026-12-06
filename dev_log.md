@@ -1,3 +1,9 @@
+## 2026-12-06 UTC — Preserve UNKNOWN in Adbyby WebUI status
+
+- `adbyby_status_hook()` serialized the legacy Boolean `pids()` result, which made an unreadable process inventory look like a confirmed running daemon. `Advanced_adbyby.asp` rendered every nonzero result green despite its Unknown text fallback.
+- The hook now maps `pids_presence("adbyby")` to RUNNING=1 / ABSENT=0 / UNKNOWN=-1. The page renders UNKNOWN neutrally and uses green only for confirmed RUNNING.
+- HTTPD Security now asserts the Adbyby hook, renderer and path-filter coverage in addition to the earlier SCUT/MentoHUST, Shadowsocks and SmartDNS paths. Exact-head Actions pending.
+
 ## 2026-12-06 UTC — Preserve UNKNOWN in SmartDNS WebUI status
 
 - `smartdns_status_hook()` used legacy `pids()`, which turns a failed process inventory into a positive Boolean. The SmartDNS page treated every nonzero status as green Running despite showing the text Unknown for unexpected values.
