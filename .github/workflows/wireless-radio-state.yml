@@ -20,6 +20,9 @@ on:
       - "trunk/user/rc/src/wireless_guest_isolation_policy.h"
       - "trunk/user/rc/src/tests/wireless_guest_isolation_policy.c"
       - "trunk/user/shared/src/netutils.c"
+      - "trunk/user/shared/src/rtutils.c"
+      - "trunk/user/shared/src/wlan_ifname_lookup_policy.h"
+      - "trunk/user/shared/src/tests/wlan_ifname_lookup_policy.c"
       - "trunk/user/shared/src/bridge_membership_policy.h"
       - "trunk/user/shared/src/tests/bridge_membership_policy.c"
       - "trunk/user/rc/src/rc.h"
@@ -144,6 +147,59 @@ jobs:
           assert "resolved_mode != 0" in tests
           print("Wireless mode_x range and call-site contract: PASS")
           PY
+
+      - name: Verify all WLAN VIFs are eligible for radio control
+        run: |
+          set -eu
+          python3 - <<'PY'
+          from pathlib import Path
+
+          shared = Path("trunk/user/shared/src")
+          source = (shared / "rtutils.c").read_text()
+          policy = (shared / "wlan_ifname_lookup_policy.h").read_text()
+          test = (shared / "tests/wlan_ifname_lookup_policy.c").read_text()
+
+          def body(text, signature):
+              start = text.index(signature)
+              brace = text.index("{", start)
+              depth = 0
+              for pos in range(brace, len(text)):
+                  if text[pos] == "{":
+                      depth += 1
+                  elif text[pos] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          return text[brace + 1:pos]
+              raise AssertionError("unterminated function: " + signature)
+
+          assert '#include "wlan_ifname_lookup_policy.h"' in source
+          assert "static const char *wifn_list[][7]" in source
+          for name in (
+              "IFNAME_2G_WDS1", "IFNAME_2G_WDS2", "IFNAME_2G_WDS3",
+              "IFNAME_5G_WDS1", "IFNAME_5G_WDS2", "IFNAME_5G_WDS3",
+          ):
+              assert name in source
+          lookup = body(source, "find_wlan_if_up(int is_aband)")
+          assert "wlan_ifname_find_first_up(" in lookup
+          assert "sizeof(wifn_list[idx]) / sizeof(wifn_list[idx][0])" in lookup
+          assert "i < 4" not in lookup
+          assert "ifnames[i] && is_up(ifnames[i])" in policy
+          for case in (
+              "test_primary_interface_keeps_priority",
+              "test_each_wds_interface_can_supply_radio_control_ifname",
+              "test_later_active_vif_is_selected_after_inactive_prefix",
+              "test_no_active_interface_returns_null",
+              "test_null_and_empty_inputs_fail_closed",
+              "test_null_entries_are_skipped",
+          ):
+              assert case in test
+          print("WLAN all-VIF source and regression contract: PASS")
+          PY
+          cc -std=gnu89 -Wall -Wextra -Werror \
+            -I trunk/user/shared/src \
+            trunk/user/shared/src/tests/wlan_ifname_lookup_policy.c \
+            -o /tmp/wlan-ifname-lookup-policy
+          /tmp/wlan-ifname-lookup-policy
 
       - name: Compile and verify radio state publication gates
         run: |

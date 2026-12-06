@@ -39,31 +39,35 @@
 #include "rtutils.h"
 #include "wlan_nvram_write_policy.h"
 #include "wlan_nvram_read_policy.h"
+#include "wlan_ifname_lookup_policy.h"
 
-static const char *wifn_list[][4] = {
-	{IFNAME_2G_MAIN, IFNAME_2G_GUEST, IFNAME_2G_APCLI, IFNAME_2G_WDS0},
+static const char *wifn_list[][7] = {
+	{
+		IFNAME_2G_MAIN, IFNAME_2G_GUEST, IFNAME_2G_APCLI,
+		IFNAME_2G_WDS0, IFNAME_2G_WDS1, IFNAME_2G_WDS2, IFNAME_2G_WDS3
+	},
 #if BOARD_HAS_5G_RADIO
-	{IFNAME_5G_MAIN, IFNAME_5G_GUEST, IFNAME_5G_APCLI, IFNAME_5G_WDS0}
+	{
+		IFNAME_5G_MAIN, IFNAME_5G_GUEST, IFNAME_5G_APCLI,
+		IFNAME_5G_WDS0, IFNAME_5G_WDS1, IFNAME_5G_WDS2, IFNAME_5G_WDS3
+	}
 #endif
 };
 
 const char *
 find_wlan_if_up(int is_aband)
 {
-	int i, idx = 0;
+	int idx = 0;
 
 #if BOARD_HAS_5G_RADIO
 	if (is_aband)
 		idx = 1;
 #endif
 
-	for (i = 0; i < 4; i++) {
-		const char *wifn = wifn_list[idx][i];
-		if (is_interface_up(wifn))
-			return wifn;
-	}
-
-	return NULL;
+	return wlan_ifname_find_first_up(
+		wifn_list[idx],
+		sizeof(wifn_list[idx]) / sizeof(wifn_list[idx][0]),
+		is_interface_up);
 }
 
 #if BOARD_HAS_5G_11AC
