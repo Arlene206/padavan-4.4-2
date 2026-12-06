@@ -751,17 +751,24 @@ require('if [ -L "$copyscripts_child_parent" ] || [ ! -d "$copyscripts_child_par
         'if ! mkdir "$copyscripts_child_path"; then' in trusted_directory and
         'ensure_trusted_child_directory "$copyscripts_cert_dir"' in ca_install and
         'ensure_trusted_child_directory "$copyscripts_ca_certs_dir"' in ca_install and
+require('ensure_trusted_child_directory "$copyscripts_cert_dir"' in ca_install and
+        'ensure_trusted_child_directory "$copyscripts_ca_certs_dir"' in ca_install and
         ca_install.index('ensure_trusted_child_directory "$copyscripts_cert_dir"') <
             ca_install.index('ensure_trusted_child_directory "$copyscripts_ca_certs_dir"') <
             ca_install.index('copyscripts_ca_uid=$(id -u)') <
             ca_install.index('if [ -L "$copyscripts_ca_bundle" ]; then') <
-            ca_install.index('if ! tar -xzf "$copyscripts_cert_archive" -C "$copyscripts_cert_dir"; then') and
+            ca_install.index('while [ "$copyscripts_ca_stage_attempt" -lt 16 ]; do') <
+            ca_install.index('tar -xzpf "$copyscripts_cert_archive" -C "$copyscripts_ca_stage_contents"') <
+            ca_install.index('if [ "$copyscripts_ca_install_status" -eq 0 ]; then') <
+            ca_install.index('cleanup_ca_trust_stage "$copyscripts_ca_stage_dir"') and
         'stat -c \'%u %a\' "$copyscripts_ca_checked_dir"' in ca_install and
         '[ "$1" != "$copyscripts_ca_uid" ]' in ca_install and
         '[ $((copyscripts_ca_dir_mode & 0022)) -ne 0 ]' in ca_install and
-        'stat -c \'%u %a %h\' "$copyscripts_ca_bundle"' in ca_install and
+        'stat -c \'%u %a %h\' "$copyscripts_ca_entry"' in ca_install and
         '[ "$3" != 1 ]' in ca_install and
-        '[ $((copyscripts_ca_bundle_mode & 0022)) -ne 0 ]' in ca_install and
+        '[ $((copyscripts_ca_entry_mode & 0022)) -ne 0 ]' in ca_install and
+        'copyscripts_ca_link_target=$(readlink "$copyscripts_ca_entry")' in ca_install and
+        'mv -fT "$copyscripts_ca_entry" "$copyscripts_ca_destination"' in ca_install and
         '[ -L "$copyscripts_ca_certs_dir" ] || [ ! -d "$copyscripts_ca_certs_dir" ]' in ca_install and
         'if [ "$copyscripts_parent_dir" != "$copyscripts_storage_root" ]' in storage_directory and
         'ensure_trusted_child_directory "$copyscripts_directory_path"' in storage_directory and
@@ -769,7 +776,8 @@ require('if [ -L "$copyscripts_child_parent" ] || [ ! -d "$copyscripts_child_par
         'ensure_storage_subdir "/etc/storage/gfwlist"' in copy_scripts and
         'mkdir -p /etc/storage/dnsmasq.oversea' not in copy_scripts and
         'mkdir -p /etc/storage/gfwlist' not in copy_scripts and
-        'if ! tar -xzf "$copyscripts_cert_archive" -C "$copyscripts_cert_dir"; then' in ca_install and
+        'tar -xzf "$copyscripts_cert_archive" -C "$copyscripts_cert_dir"' not in ca_install and
+        'tar -xzpf "$copyscripts_cert_archive" -C "$copyscripts_ca_stage_contents"' in ca_install and
         'if [ -L "$copyscripts_ca_bundle" ] || [ ! -f "$copyscripts_ca_bundle" ] || [ ! -s "$copyscripts_ca_bundle" ] || [ ! -r "$copyscripts_ca_bundle" ]; then' in ca_install and
         "copyscripts_ca_status=1" in copy_scripts and
         "copyscripts_seed_status=0" in copy_scripts and
@@ -778,7 +786,7 @@ require('if [ -L "$copyscripts_child_parent" ] || [ ! -d "$copyscripts_child_par
         'int copyscripts_status = system("/usr/bin/copyscripts.sh");' in rc_router and
         'boot_services_status = rc_first_service_start_status(' in rc_router and
         "boot_services_status=rc_first_service_start_status(boot_services_status,copyscripts_status);" in rc_router_compact,
-        "CA extraction and default-script preparation failures must reach PID 1 boot readiness")
+        "CA extraction must validate an isolated stage and atomically publish checked CApath entries before boot readiness")
 require('ensure_trusted_child_directory() {' in copy_scripts and
         'ensure_storage_subdir "/etc/storage/dnsmasq.oversea"' in copy_scripts and
         'ensure_storage_subdir "/etc/storage/gfwlist"' in copy_scripts,
