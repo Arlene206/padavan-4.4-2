@@ -488,6 +488,17 @@ test_account_nvram_count_is_strict_and_bounded(void)
 	assert(router_account_nvram_read_count(account_nvram_fixture_get, &fixture,
 		"acc_num", 100, NULL) == EINVAL);
 }
+static void
+test_password_command_wait_status_is_normalized(void)
+{
+	assert(passwd_temp_command_status(0, 0) == 0);
+	assert(passwd_temp_command_status(0, EACCES) == 0);
+	assert(passwd_temp_command_status(1 << 8, 0) == EIO);
+	assert(passwd_temp_command_status(15, 0) == EIO);
+	assert(passwd_temp_command_status(-1, EAGAIN) == EAGAIN);
+	assert(passwd_temp_command_status(-1, 0) == EIO);
+}
+
 int
 main(void)
 {
@@ -506,6 +517,7 @@ main(void)
 	test_account_nvram_missing_defaults_and_backend_errors();
 	test_account_nvram_copy_rejects_invalid_and_overlong_values();
 	test_account_nvram_count_is_strict_and_bounded();
+	test_password_command_wait_status_is_normalized();
 	puts("Secure password temporary file and account replacement policy: PASS");
 	return 0;
 }

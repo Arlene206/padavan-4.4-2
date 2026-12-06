@@ -9,6 +9,21 @@
 #include <sys/types.h>
 #include <unistd.h>
 
+/*
+ * system() returns a waitpid-encoded child status, not an errno. Keep the
+ * public status ABI errno-based: preserve errno only when system() itself
+ * fails, and normalize every child failure (exit or signal) to EIO.
+ */
+static inline int
+passwd_temp_command_status(int system_status, int system_errno)
+{
+	if (system_status == 0)
+		return 0;
+	if (system_status == -1 && system_errno > 0)
+		return system_errno;
+	return EIO;
+}
+
 static int
 passwd_temp_file_open(char *path_template, mode_t mode)
 {

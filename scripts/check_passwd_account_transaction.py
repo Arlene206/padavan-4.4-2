@@ -56,12 +56,33 @@ def function_body(source: str, signature: str) -> str:
 shutils = (ROOT / "trunk/user/shared/src/shutils.c").read_text()
 shutils_h = (ROOT / "trunk/user/shared/src/shutils.h").read_text()
 services = (ROOT / "trunk/user/rc/src/services_stor.c").read_text()
+passwd_policy = (ROOT / "trunk/user/shared/src/passwd_temp_file_policy.h").read_text()
+passwd_test = (ROOT / "trunk/user/shared/src/tests/passwd_temp_file_policy.c").read_text()
 
 assert '#define PASSWD_ACCOUNT_TRANSACTION_LOCK_TAG "passwd_account_update"' in shutils_h
 assert '#include "bin_sem_asus.h"' in shutils
 assert '#include "bin_sem_asus.h"' in services
 assert '#include "shutils.h"' in services
 assert "recreate_passwd_unix_snapshot_locked" in shutils_h
+
+password_change = function_body(shutils, "change_passwd_unix(")
+command_status_policy = function_body(
+    passwd_policy, "passwd_temp_command_status("
+)
+assert "command_status = system(cmdbuf);" in password_change
+assert "status = passwd_temp_command_status(command_status, errno);" in password_change
+assert "status = command_status" not in password_change
+assert "if (system_status == -1 && system_errno > 0)" in command_status_policy
+assert "return system_errno;" in command_status_policy
+assert "return EIO;" in command_status_policy
+for marker in (
+    "passwd_temp_command_status(1 << 8, 0) == EIO",
+    "passwd_temp_command_status(15, 0) == EIO",
+    "passwd_temp_command_status(-1, EAGAIN) == EAGAIN",
+    "passwd_temp_command_status(-1, 0) == EIO",
+):
+    assert marker in passwd_test
+
 
 snapshot_locked = function_body(shutils, "recreate_passwd_unix_snapshot_locked(")
 assert "passwd_file_publish_transaction_retain(" in snapshot_locked

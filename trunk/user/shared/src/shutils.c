@@ -267,8 +267,7 @@ change_passwd_unix(const char *user, const char *pass)
 	}
 	errno = 0;
 	command_status = system(cmdbuf);
-	if (command_status == -1) status = errno ? errno : EIO;
-	else if (command_status != 0) status = command_status;
+	status = passwd_temp_command_status(command_status, errno);
 
 cleanup:
 	if (fp) (void)fclose(fp);

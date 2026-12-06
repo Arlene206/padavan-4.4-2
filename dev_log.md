@@ -1,3 +1,11 @@
+## 2026-12-06 — Normalize chpasswd wait status into errno
+
+- `system()` returns a waitpid-encoded child status, not an errno. `change_passwd_unix()` previously propagated values such as 256 for child exit(1) into its status and global errno; signal termination could likewise expose a non-errno value to the account transaction caller.
+- Added a shared policy helper that preserves errno only when `system()` itself returns -1 and maps every nonzero child wait status to EIO. The GNU89/ASan/UBSan passwd-policy regression covers success, nonzero exit, signal termination, execution failure with errno, and errno-less execution failure; the source checker pins the caller/helper/test contract.
+- This modifies firmware C source and a shared policy/test already watched by the XY-C1 workflow. Exact-head shared-lock Actions and XY-C1 Build/TRX/artifact are required; no local checkout is available, so local compilation was NOT RUN. The prior account-lock firmware L3 was verified on source SHA `783371c6`, not this new source change. Physical router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Align HTTPD account validation with shared lock wrapper
 
 - HTTPD run #47702915994 on 7b021dafe3748dad37b1f8ac7a355a95d6897191 reached the Samba and Unix account identity boundary checker, then failed because it extracted recreate_passwd_unix_snapshot() as the underlying implementation; that public wrapper now only takes the cross-process account lock and delegates to recreate_passwd_unix_snapshot_locked().
