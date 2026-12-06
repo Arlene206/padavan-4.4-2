@@ -2998,7 +2998,7 @@ static int rules_count_hook(int eid, webs_t wp, int argc, char **argv)
 #if defined(APP_DNSFORWARDER)
 static int dnsforwarder_status_hook(int eid, webs_t wp, int argc, char **argv)
 {
-	int status_code = pids("dns-forwarder");
+	int status_code = httpd_process_status_code(pids_presence("dns-forwarder"));
 	websWrite(wp, "function dnsforwarder_status() { return %d;}\n", status_code);
 	return 0;
 }

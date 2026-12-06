@@ -1,3 +1,9 @@
+## 2026-12-06 UTC — Preserve UNKNOWN in DNS Forwarder WebUI status
+
+- `dnsforwarder_status_hook()` used the legacy Boolean `pids()` adapter, so a failed process inventory appeared as confirmed RUNNING. The `dns-forwarder.asp` page styled every nonzero value green despite its Unknown text fallback.
+- The hook now maps `pids_presence("dns-forwarder")` to RUNNING=1 / ABSENT=0 / UNKNOWN=-1. The page renders UNKNOWN neutrally and uses green only for confirmed RUNNING.
+- HTTPD Security asserts the hook/page pair and path-filter coverage in addition to SCUT/MentoHUST, Shadowsocks, SmartDNS, Adbyby, ZeroTier, DDNSTO, FRPC/FRPS and AliyunDrive. Exact-head Actions pending.
+
 ## 2026-12-06 UTC — Preserve UNKNOWN in AliyunDrive WebUI status
 
 - `aliyundrive_status_hook()` serialized legacy `pids()`, which converts process-inventory UNKNOWN into a positive Boolean. The AliyunDrive page displayed the text Unknown but colored the status green for every nonzero code.

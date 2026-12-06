@@ -1,15 +1,16 @@
 ## Current checkpoint — 2026-12-06 UTC
 
-`3b2f50700387f905dc09b26b900e26c46a2ebd73` introduced the SCUT/MentoHUST status fix. Its HTTPD Security run compiled and passed the tri-state C regression, then failed only because the inline path-filter checker used escaped-newline delimiters. Follow-up `c18369a` corrects those delimiters; the next exact-head HTTPD run must confirm the checker passes. The completed Shadowsocks slice adds tri-state aggregate status and neutral UNKNOWN labels for the Shadowsocks, dns2tcp and dnsproxy rows. SmartDNS status now preserves UNKNOWN in its hook and Advanced_smartdns.asp renderer. The Adbyby hook and Advanced_adbyby.asp renderer have also been migrated to the same tri-state/neutral-label contract.
+Latest main at takeover: `d81c0fd2d7a9296f6c9f15c5f2ce354572c7ccbc` (parent `67c57c914fb9d3dcf218e6f3331ba8314d17c6a1`). This session continued the WebUI process-status tri-state migration: SCUT/MentoHUST, Shadowsocks aggregate+tunnel, dns2tcp, dnsproxy, SmartDNS, Adbyby, ZeroTier, DDNSTO, FRPC/FRPS and AliyunDrive now distinguish RUNNING / ABSENT / UNKNOWN and render UNKNOWN neutrally on their actual frontend pages.
 
-- `c6e9f563` fixes DHCPv6 DUID hardware-address inventory handling: each `SIOCGIFHWADDR` probe clears errno; expected interface churn/unsupported-device errors are ignored, while the first hard error (or EIO when errno is absent) is preserved if no usable interface is found. GNU89/`-Werror`/ASan/UBSan regression passed. All 16 push workflows on this exact SHA completed SUCCESS; XY-C1 #47625292787 passed Build, TRX verification and artifact upload. L3 is verified for this SHA.
-- `06d41f08` fixes single-MAC router startup readiness by merging WAN CPU VLAN `IFNAME_MAC.2` creation failure into the independent `switch_wan_status` PID-1 gate. Local GNU89/`-Werror`/ASan/UBSan regression passed. WAN route #47625781760 and LAN bridge #47625781711 passed. XY-C1 #47625781659 was in progress at last check; require Build, TRX and artifact success before claiming L3.
-- Current HTTPD slice: SCUT and MentoHUST status hooks expose RUNNING=1 / ABSENT=0 / UNKNOWN=-1 instead of the legacy Boolean `pids()` mapping. Both WebUI pages render UNKNOWN neutrally rather than green Running. GNU89 host test and integration source check are wired to HTTPD Security; exact-head Actions pending.
+- `c18369ad28541dc3b194e7cf47f0844414fb731f` corrected an escaped-newline bug in the HTTPD Security source/UI path-filter checker. Its exact-head HTTPD Security, workflow-size guard and five other returned host workflows completed SUCCESS.
+- `de635f5a34389685bc3f046938cf77c9e44c55f6` added a tri-state reducer for the six alternative Shadowsocks proxy processes; exact-head HTTPD Security #47627731315 and workflow-size guard #47627731285 completed SUCCESS. The XY-C1 run on this source family was still active when the branch advanced; no L3 claim is made for it.
+- `7ed10aaca13627e6c3aaef3f56faf73e18243f1f`, `4935179f690aa11dd3e40b8e3e9aeef72769d048`, `1dfeebd968d1270e5406dd077a02c9b43faa3ee3`, `7d29ac225598204a834b5029358a8a5eb590eda2`, `67c57c914fb9d3dcf218e6f3331ba8314d17c6a1` and `d81c0fd2d7a9296f6c9f15c5f2ce354572c7ccbc` added tri-state WebUI hooks/renderers for SmartDNS, Adbyby, ZeroTier, DDNSTO, FRPC/FRPS and AliyunDrive respectively. Exact-head HTTPD/XY-C1 results for each later SHA must not be inferred from the prior SHA.
+- Exact SHA `d81c0fd2d7a9296f6c9f15c5f2ce354572c7ccbc`: at the last checkpoint HTTPD Security #47628092220 and XY-C1 #47628092302 were still IN_PROGRESS (their critical verification/build steps had not started); workflow-size guard #47628092253 SUCCESS. Recheck the new current head instead of repeatedly polling the old head.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only. No physical-router L4 validation has been performed.
 
 ## Current repository state
 
-- Latest source-bearing commit at recovery: `3b2f50700387f905dc09b26b900e26c46a2ebd73`; current follow-up is limited to the HTTPD Security path-filter checker and handoff. Fetch live `main` on the next takeover.
+- Source baseline at this checkpoint: `d81c0fd2d7a9296f6c9f15c5f2ce354572c7ccbc`; this commit contains the AliyunDrive tri-state page/hook and HTTPD integration coverage.
 - Development remains main-only. No feature branches, PRs, force pushes or backup writes. Multi-file work uses complete blobs, one tree and one commit, then a non-forced expected-SHA compare-and-swap.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
 - GitHub Actions are the available full-repository test/build evidence. Do not claim local MIPS/uClibc builds, firmware flash or physical-device validation unless directly verified.
@@ -83,22 +84,25 @@
 
 ## Active task
 
-1. Check all Actions on the exact live `main` commit containing the SCUT/MentoHUST status correction. HTTPD Security must pass the new GNU89 tri-state regression and source/UI checker. Do not claim firmware validation unless an exact-SHA XY-C1 build is triggered and its Build, TRX and artifact steps all pass.
-2. Recheck XY-C1 #47625781659 for source SHA `06d41f08f9cc96c72ce909d558450b0234c3c3f6`; do not repeatedly poll while pending.
-3. The Shadowsocks slice uses `pids_presence()` for the six alternative proxy processes plus `ss-local`; aggregate precedence is RUNNING if any candidate is confirmed active, ABSENT only when all are confirmed absent, otherwise UNKNOWN. The Shadowsocks, dns2tcp and dnsproxy rows style UNKNOWN neutrally. SmartDNS and Adbyby now follow the tri-state contract in their actual frontend status pages. Adbyby's hook uses `pids_presence()` and its page shows UNKNOWN neutrally. Next, inspect one more optional-daemon hook together with its real consumer; do not bulk-convert unrendered hooks.
+1. Finish the current focused HTTPD status migration for DNS Forwarder. The hook now uses `pids_presence()`, and `dns-forwarder.asp` renders UNKNOWN neutrally; the new HTTPD workflow checker covers both sides and path filters.
+2. Check the exact-head HTTPD Security run after this slice and the exact-head XY-C1 Build/TRX/artifact steps. PENDING is not PASS; continue independent source review without repeated polling.
+3. Review only remaining reachable WebUI status hooks. Do not bulk-convert unreferenced hooks such as `pdnsd_status_hook()`; prove a real frontend consumer first. Preserve the legacy Boolean `pids()` adapter in runtime start/stop gates.
 4. Reconcile any remaining process-lifecycle findings only against reachable current code. Older findings for VPN, USB modem, firmware stop, Samba and crond have since been closed; do not patch unreferenced legacy helpers.
 5. Maintain main-only, complete-tree atomic commits, non-forced expected-SHA updates and read-only backup. Physical-router L4 remains NOT VERIFIED.
 
 ## Verification boundary
 
 - Exact SHA `c6e9f563180bd925063b30dd4277134975f0a39d`: 16/16 push workflows SUCCESS; DHCPv6 DUID host/source regression passed; XY-C1 Build, TRX verification and artifact upload passed. L3 verified for this exact SHA only.
-- Exact SHA `06d41f08f9cc96c72ce909d558450b0234c3c3f6`: 22/23 push workflows completed SUCCESS at last check; WAN route #47625781760 and LAN bridge #47625781711 passed. XY-C1 #47625781659 had not yet completed Build/TRX/artifact.
-- Current HTTPD SCUT/MentoHUST tri-state update has GNU89/`-Werror` host coverage and inline C/UI/path-filter checks wired to HTTPD Security. Exact-head CI pending at commit creation.
+- Exact SHA `06d41f08f9cc96c72ce909d558450b0234c3c3f6`: WAN route #47625781760, LAN bridge #47625781711 and XY-C1 #47625781659 later all completed SUCCESS; L3 is verified for that exact SHA only. Do not transfer this result to later commits.
+- Exact SHA `c18369ad28541dc3b194e7cf47f0844414fb731f`: HTTPD Security #47627553245, workflow-size guard #47627553178, AI handoff #47627553248, MiniUPnP UDP #47627553219, NFQUEUE SSDP #47627553209, 802.1x #47627553255 and MiniUPnP select bounds #47627553288 completed SUCCESS.
+- Exact SHA `de635f5a34389685bc3f046938cf77c9e44c55f6`: HTTPD Security #47627731315 and workflow-size guard #47627731285 SUCCESS. XY-C1 status remained IN_PROGRESS at the last check; no L3 claim.
+- Exact SHA `d81c0fd2d7a9296f6c9f15c5f2ce354572c7ccbc`: workflow-size guard #47628092253 SUCCESS; HTTPD Security #47628092220 and XY-C1 #47628092302 were still IN_PROGRESS at the last check. No current-head L3 claim.
+- Current DNS Forwarder tri-state source/page update is wired into HTTPD Security. Exact-head Actions are pending after commit.
 - Backup branch SHA `72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched. No physical router was available; L4 is NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch the live `main` head and its exact-SHA Actions. Confirm HTTPD Security passes after the newline parser correction (the C tri-state test already passed on `3b2f507`). XY-C1 #47627218867 for `3b2f507` was still building at takeover; check its Build/TRX/artifact steps once, without repeated polling. Then migrate the Shadowsocks status/tunnel hook and its actual page renderer, preserving Boolean runtime gates. Backup remains read-only.
+Fetch live `main` and its exact-head Actions. Confirm the DNS Forwarder hook/page contract and all current HTTPD regression checks pass. Check the latest XY-C1 Build, TRX verification and artifact-upload steps for that exact SHA; claim L3 only if all three pass. Then inspect the remaining reachable optional-daemon status hooks for one concrete frontend UNKNOWN-rendering gap. Keep the backup read-only.
 
 ## Mandatory handoff checkpoint
 

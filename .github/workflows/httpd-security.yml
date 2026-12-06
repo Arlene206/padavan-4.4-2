@@ -222,6 +222,7 @@ jobs:
           ddnsto = Path("trunk/user/www/n56u_ribbon_fixed/Advanced_ddnsto.asp").read_text()
           frp = Path("trunk/user/www/n56u_ribbon_fixed/Advanced_frp.asp").read_text()
           aliyundrive = Path("trunk/user/www/n56u_ribbon_fixed/Advanced_aliyundrive.asp").read_text()
+          dnsforwarder = Path("trunk/user/www/n56u_ribbon_fixed/dns-forwarder.asp").read_text()
           workflow = Path(".github/workflows/httpd-security.yml").read_text()
 
           def body(text, signature):
@@ -334,6 +335,15 @@ jobs:
           assert "status_code === 1" in aliyundrive_renderer and 'label_class = "success";' in aliyundrive_renderer
           assert "label-' + label_class" in aliyundrive_renderer and "aliyundrive_status" in aliyundrive_renderer
 
+          dnsforwarder_hook = body(source, "static int dnsforwarder_status_hook(")
+          assert 'httpd_process_status_code(pids_presence("dns-forwarder"))' in dnsforwarder_hook
+          assert "pids(" not in dnsforwarder_hook
+          dnsforwarder_renderer = body(dnsforwarder, "function fill_status(status_code)")
+          assert 'var label_class = "default";' in dnsforwarder_renderer
+          assert "status_code === 0" in dnsforwarder_renderer and 'label_class = "warning";' in dnsforwarder_renderer
+          assert "status_code === 1" in dnsforwarder_renderer and 'label_class = "success";' in dnsforwarder_renderer
+          assert "label-' + label_class" in dnsforwarder_renderer and "dnsforwarder_status" in dnsforwarder_renderer
+
           for page, status_id in ((scut, "scutclient_status"), (mento, "mentohust_status")):
               renderer = body(page, "function fill_status(status_code)")
               assert 'var label_class = "default";' in renderer
@@ -356,6 +366,7 @@ jobs:
               "trunk/user/www/n56u_ribbon_fixed/Advanced_ddnsto.asp",
               "trunk/user/www/n56u_ribbon_fixed/Advanced_frp.asp",
               "trunk/user/www/n56u_ribbon_fixed/Advanced_aliyundrive.asp",
+              "trunk/user/www/n56u_ribbon_fixed/dns-forwarder.asp",
           )
           for path in required:
               for filters in (push, pull):
@@ -363,7 +374,7 @@ jobs:
                               for line in filters.splitlines()
                               if line.strip().startswith("- ")]
                   assert any(fnmatchcase(path, pattern) for pattern in patterns), path
-          print("HTTPD SCUT/MentoHUST/Shadowsocks/SmartDNS/Adbyby/ZeroTier/DDNSTO/FRP/AliyunDrive UNKNOWN UI integration: PASS")
+          print("HTTPD SCUT/MentoHUST/Shadowsocks/SmartDNS/Adbyby/ZeroTier/DDNSTO/FRP/AliyunDrive/DNSForwarder UNKNOWN UI integration: PASS")
           PY
 
       - name: Verify NVRAM profile I/O fails closed before mutation
