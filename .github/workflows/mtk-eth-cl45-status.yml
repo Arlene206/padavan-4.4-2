@@ -139,6 +139,11 @@ jobs:
 
           link_adjust = function_body(source, "mtk_phy_link_adjust(struct net_device *dev)")
           assert "eee_status = mtk_cl45_ind_read(" in link_adjust
+          compact_link_adjust = " ".join(link_adjust.split())
+          assert "mtk_cl45_ind_read( eth, dev->phydev->addr, MDIO_MMD_AN, MDIO_AN_EEE_ADV" in compact_link_adjust
+          assert "mtk_cl45_ind_read( eth, dev->phydev->addr, MDIO_MMD_AN, MDIO_AN_EEE_LPABLE" in compact_link_adjust
+          assert compact_link_adjust.count("mtk_cl45_ind_read( eth, dev->phydev->addr, MDIO_MMD_AN,") == 2
+          assert "mtk_cl45_ind_read( eth, 0, MDIO_MMD_AN," not in compact_link_adjust
           assert "if (eee_status == 0)" in link_adjust
           assert "failed to read EEE advertisement via Clause 45 MDIO" in link_adjust
           assert "if (eee_status == 0) {" in link_adjust

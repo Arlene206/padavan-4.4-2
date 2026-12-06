@@ -492,10 +492,10 @@ static void mtk_phy_link_adjust(struct net_device *dev)
 		int eee_status;
 
 		eee_status = mtk_cl45_ind_read(
-			eth, 0, MDIO_MMD_AN, MDIO_AN_EEE_ADV, &lcl_eee);
+			eth, dev->phydev->addr, MDIO_MMD_AN, MDIO_AN_EEE_ADV, &lcl_eee);
 		if (eee_status == 0)
 			eee_status = mtk_cl45_ind_read(
-				eth, 0, MDIO_MMD_AN, MDIO_AN_EEE_LPABLE, &rmt_eee);
+				eth, dev->phydev->addr, MDIO_MMD_AN, MDIO_AN_EEE_LPABLE, &rmt_eee);
 		if (eee_status == 0) {
 			if ((lcl_eee & rmt_eee & MDIO_EEE_1000T) == MDIO_EEE_1000T)
 				mcr |= MAC_MCR_MDIO_EEE_1000T;
