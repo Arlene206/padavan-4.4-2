@@ -1,3 +1,10 @@
+## 2026-12-06 — Restore mandatory context-exhaustion handoff rule
+
+- AI handoff contract failed on 991878baf6be238079f75bcf660324dc93595933 and again on 81166e721529bdf1ea547f999f2539aeb8675857 because SESSION_HANDOFF.md omitted the required 'Before context exhaustion' instruction. Restored the explicit instruction to finish and commit the active safe slice and hand off exact SHA/test/CI state; also corrected the Samba run status to PASS.
+- This is a documentation-contract fix only; product source is unchanged. The next exact-head AI handoff and HTTPD/Samba checks must pass. XY-C1 Build/TRX/artifact remains a separate firmware L3 gate.
+
+---
+
 ## 2026-12-06 — Update HTTPD workflow's Samba stream-close contract
 
 - HTTPD run #47708769230 on `d53e45cc6fe421054667e8fa42165d47957a1e2a` passed all preceding HTTPD, NVRAM, wireless and storage checks, then failed the Samba writer source contract because it still required the old inline `fclose(fp)` branch.
