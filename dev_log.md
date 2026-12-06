@@ -1,3 +1,9 @@
+## 2026-12-06 — Update storage safe-remove mount-inventory source contract
+
+- Parent `bccb4101c41c68ed6cc588dfb3c874ee41d835bf` storage-hotplug #47649324474 passed the fixed staged-inode media-link test, then failed later at step 58 in `scripts/check_storage_safe_remove.py`: it still extracted the old public `create_mp_link` function body, while the inventory implementation was refactored into `create_mp_link_impl`.
+- The checker now inspects `create_mp_link_impl` for mount parsing, decoded target paths, type checks, error preservation, incomplete-inventory rollback and boolean return; a separate assertion ensures the public compatibility wrapper delegates to that implementation. No production behavior changes.
+- Parent `f55e73922639bfce7ad9c268ef621e0c5a7d9366` had storage-hotplug #47649516790 and process umbrella #47649516620 queued, process inventory #47649516692 in progress and XY-C1 #47649516572 in progress. This follow-up requires exact-head reruns.
+
 ## 2026-12-06 — Persist storage media-link publication in its pinned parent
 
 - Added `config_file_sync_fd(directory_fd)` immediately after successful `renameat()` in `storage_media_link_publish()`. The symlink entry is only treated as published when the containing directory has passed its bounded EINTR-safe fsync; fsync errors are propagated, preventing the daemon launch on a non-durable link.
