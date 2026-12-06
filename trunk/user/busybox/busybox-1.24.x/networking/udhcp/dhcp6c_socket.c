@@ -34,6 +34,7 @@
 #include "dhcp6c.h"
 #include "dhcp6c_ia_policy.h"
 #include "dhcp6c_pktinfo_policy.h"
+#include "udhcp_socket_policy.h"
 
 #ifndef SO_REUSEPORT
 #define SO_REUSEPORT SO_REUSEADDR
@@ -136,7 +137,7 @@ int ifaddrconf(ifaddrconf_cmd_t cmd, const char *ifname, struct in6_addr *addr,
 	};
 	unsigned long ioctl_cmd;
 	struct sockaddr_in6 sin6;
-	int sk, ifindex_errno;
+	int sk, ifindex_errno, ioctl_errno;
 	char *a;
 
 	switch (cmd) {
@@ -175,12 +176,16 @@ int ifaddrconf(ifaddrconf_cmd_t cmd, const char *ifname, struct in6_addr *addr,
 	req.ifr6_prefixlen = plen;
 	req.ifr6_ifindex = ifr.ifr_ifindex;
 
+	errno = 0;
 	if (ioctl(sk, ioctl_cmd, &req)) {
+		ioctl_errno = udhcp_socket_operation_errno(-1, errno);
+		errno = ioctl_errno;
 		if (dhcp6c_ia_ifaddr_change_complete(cmd == IFADDRCONF_ADD, errno,
 						      already_owned))
 			goto out;
 		bb_perror_msg("can't %s address on %s", cmdstr[cmd], ifname);
 		close(sk);
+		errno = ioctl_errno;
 		return -1;
 	}
 

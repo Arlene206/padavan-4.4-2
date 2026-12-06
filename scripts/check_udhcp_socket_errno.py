@@ -6,6 +6,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT / "trunk/user/busybox/busybox-1.24.x/networking/udhcp"
 packet = (BASE / "packet.c").read_text()
+dhcp6_socket = (BASE / "dhcp6c_socket.c").read_text()
 policy = (BASE / "udhcp_socket_policy.h").read_text()
 test = (BASE / "tests/udhcp_socket_policy.c").read_text()
 workflow = (ROOT / ".github/workflows/udhcp-socket-send-errno.yml").read_text()
@@ -31,7 +32,8 @@ def preceded_by_errno_clear(body: str, call: str) -> bool:
     clear = body.rfind("errno = 0;", 0, call_pos)
     if clear < 0:
         return False
-    return not body[clear + len("errno = 0;"):call_pos].strip()
+    prefix = body[clear + len("errno = 0;"):call_pos].strip()
+    return prefix in ("if (", "result =")
 
 
 assert '#include <errno.h>' in policy
@@ -75,6 +77,31 @@ bindto_restore = kernel.index("errno = saved_errno;", bindto_close)
 assert bindto < bindto_close < bindto_restore
 assert "saved_errno = udhcp_socket_operation_errno(-1, errno);" in kernel
 
+
+# DHCPv6 address ioctls return their primary errno to IA retry/cleanup callers.
+dhcp6_ifaddrconf = function_body(
+    dhcp6_socket,
+    "int ifaddrconf(ifaddrconf_cmd_t cmd, const char *ifname, struct in6_addr *addr,",
+)
+address_ioctl = "ioctl(sk, ioctl_cmd, &req)"
+assert preceded_by_errno_clear(dhcp6_ifaddrconf, address_ioctl)
+ioctl_start = dhcp6_ifaddrconf.index("if (" + address_ioctl)
+ioctl_capture = dhcp6_ifaddrconf.index(
+    "ioctl_errno = udhcp_socket_operation_errno(-1, errno);", ioctl_start
+)
+ioctl_publish = dhcp6_ifaddrconf.index("errno = ioctl_errno;", ioctl_capture)
+ia_completion = dhcp6_ifaddrconf.index(
+    "dhcp6c_ia_ifaddr_change_complete(cmd == IFADDRCONF_ADD, errno,", ioctl_publish
+)
+ioctl_log = dhcp6_ifaddrconf.index("bb_perror_msg(", ia_completion)
+ioctl_close = dhcp6_ifaddrconf.index("close(sk);", ioctl_log)
+ioctl_restore = dhcp6_ifaddrconf.index("errno = ioctl_errno;", ioctl_close)
+ioctl_return = dhcp6_ifaddrconf.index("return -1;", ioctl_restore)
+assert ioctl_start < ioctl_capture < ioctl_publish < ia_completion
+assert ia_completion < ioctl_log < ioctl_close < ioctl_restore < ioctl_return
+assert "test_ioctl_failure_keeps_primary_error_after_socket_close" in test
+assert "simulate_failed_io_cleanup(-1, EADDRNOTAVAIL, EBADF)" in test
+
 for token in (
     "test_failed_socket_operations_keep_the_primary_error",
     "test_errno_less_socket_failure_maps_to_eio",
@@ -99,7 +126,9 @@ for path in expected:
     assert pr.count(quoted) == 1, ("missing/duplicate PR path", path)
 
 # The production packet.c and shared policy header already trigger XY-C1.
-for path in expected[1:3]:
+for path in expected[1:3] + (
+    "trunk/user/busybox/busybox-1.24.x/networking/udhcp/dhcp6c_socket.c",
+):
     assert xy_workflow.count('"' + path + '"') == 1, ("XY-C1 missing/duplicate path", path)
 
 print("DHCP socket send errno integration contract: PASS")

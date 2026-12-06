@@ -1,3 +1,10 @@
+## 2026-12-06 UTC — Preserve DHCPv6 interface ioctl errno; repair DHCP socket source contract
+
+- Exact run #47618868832 on DHCPv4 source SHA `477605c04f21521fd2674d0073096b3153828bf5` completed FAILURE at the Python checker only; the GNU89/`-Werror`/ASan/UBSan host regression completed PASS. The checker predicate was overstrict because it rejected the required syntactic `if (` / `result =` between errno reset and syscall.
+- Found the same error-propagation defect in DHCPv6 `ifaddrconf()`: SIOCSIFADDR/SIOCDIFADDR failure could have its primary errno overwritten by `close(sk)` before the caller received it. Captured the syscall errno with EIO fallback, supplied it to the existing IA completion policy and restored it after close on the error return.
+- Added a regression for the ioctl cleanup boundary and source-order assertions; the socket workflow now watches `dhcp6c_socket.c` on push/PR. Existing DHCPv6 IA publication and XY-C1 workflows already watch that production source.
+- Exact-head Actions for the combined checker/DHCPv6 commit are pending. The older XY-C1 run #47618868844 is tied only to `477605c`; it cannot validate this extra DHCPv6 change. No physical-router L4 is claimed.
+
 ## 2026-12-06 — Exact-main CI checkpoint and next DHCP source slice
 
 - Main SHA read at checkpoint: `477605c04f21521fd2674d0073096b3153828bf5`.

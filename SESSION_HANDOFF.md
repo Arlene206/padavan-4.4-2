@@ -1,11 +1,12 @@
 ## Current checkpoint — 2026-12-06 UTC
 
 Live repository state at this handoff:
-- Current development parent `main`: `21b1e7e74a3e33e1f92235a03117fb12cdeacfe7`. AliDDNS checker fix #47618433453 completed SUCCESS on this exact SHA; shell syntax, signed API, IPv4/IPv6 discovery, DNS lifecycle, custom scripts, keeper lock, fingerprint, CA bootstrap, CA/default-script status, HMAC privacy and the complete source/package/RC contract all passed.
-- The CA production installer through source commit `e93f87dbd08e686983fdcbe6b56ead79ec86ed98` has XY-C1 run #47617667719 completed SUCCESS: source input detection, Build XY-C1, TRX verification and artifact upload all passed. The five commits from that production source to current `main` change only test/checker/docs, not CA production code. No physical router L4 validation is claimed.
-- Current main's MiniUPnP UDP #47618433443, NFQUEUE SSDP #47618433408, 802.1x event-loop #47618433516, MiniUPnP select FD #47618433446, AI handoff #47618433483 and HTTPD security #47618433463 completed SUCCESS on `21b1e7e74a3e33e1f92235a03117fb12cdeacfe7`.
-- New source slice: DHCP socket send paths currently close descriptors before reporting bind/connect/send/write failures. Because `close(2)` can overwrite `errno`, diagnostics lose the primary failure. The next atomic commit introduces a shared errno policy, preserves/reset-checks the primary errno in both raw and kernel UDP send functions, and adds GNU89/ASan/UBSan regression plus source/workflow contract. Its exact-head CI is pending until commit.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only. No target router has been flashed.
+- Current `main` before this source slice: `8f2c448ac9748a685cc269ecb5bc5d9efff802e1` (the preceding docs-only checkpoint). DHCPv4 socket send errno fix is in `477605c04f21521fd2674d0073096b3153828bf5`.
+- Exact DHCPv4 socket workflow #47618868832 on `477605c` failed only in the Python source checker; the GNU89/`-Werror`/ASan/UBSan C regression passed. The checker incorrectly required no syntax between `errno = 0;` and a syscall, rejecting valid `if (...)` and `result = ...` prefixes. This commit fixes that checker predicate.
+- Found and fixed the matching DHCPv6 defect in `ifaddrconf()`: failed SIOCSIFADDR/SIOCDIFADDR now capture the ioctl errno, pass it into the existing idempotent IA completion policy, and restore it after `close(sk)` before returning failure. The same test suite and static checker cover this ordering.
+- XY-C1 run #47618868844 is for the exact DHCPv4 production SHA `477605c`; last observed status was `in_progress`, with all host/regression steps complete and Build XY-C1 running. Recheck its final TRX and artifact steps, but do not transfer that result to this additional DHCPv6 production change.
+- Docs-only main commit `8f2c448` had exact push runs #47619110482, #47619110490, #47619110443, #47619110489 and #47619110506 all complete SUCCESS.
+- The frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only. No physical router L4 result is claimed.
 
 ## Current repository state
 
@@ -58,11 +59,13 @@ Live repository state at this handoff:
 - The MTD workflow watches the new regression on both push and pull_request and compiles it with ASan/UBSan. The XY-C1 workflow already watches the changed production C file and shared policy header.
 - No firmware build, MIPS/uClibc runtime or physical-router L4 result is claimed until exact-head Actions complete.
 
-## Active task — Finish pending exact-head validation and continue DHCP review
+## Active task
 
-1. Recheck pending Actions on exact main SHA `477605c04f21521fd2674d0073096b3153828bf5`: #47618868844 XY-C1 Firmware Validation (in_progress). Do not wait idle; continue the independent LAN DHCP / WAN DHCP source review.
-2. Identify one concrete callback/status defect not already covered by the existing LAN DHCP callback, WAN lease, route-transition or DHCP retry tests. Make a source fix plus regression before updating roadmap status.
-3. Keep each logical change atomic and verify the Actions triggered by its exact SHA. Preserve the frozen backup branch.
+1. Verify the new exact-head DHCP socket errno workflow. It must pass GNU89/`-Werror`/ASan/UBSan and its checker must prove raw `sendto`, kernel UDP `bind/connect/write`, and DHCPv6 `ifaddrconf()` all preserve the primary syscall errno across close.
+2. Verify the existing DHCPv6 IA publication workflow on the same source SHA. Its tests cover IA partial publication, cleanup retry, DUID, option bounds, timers, and the same `dhcp6c_socket.c` integration.
+3. Verify XY-C1 on the exact production SHA; require Build XY-C1, TRX output verification and artifact upload on that same SHA before claiming L3. The earlier run #47618868844 applies only to DHCPv4 commit `477605c`, not this new DHCPv6 change.
+4. After this errno slice closes, continue the independent LAN DHCP / WAN DHCP callback source review. Avoid duplicating existing LAN DHCP callback, WAN lease, route-transition, or DHCP retry policy tests.
+5. Preserve the frozen backup; physical-router L4 remains NOT VERIFIED.
 
 ## Verification boundary
 
@@ -87,14 +90,15 @@ All results below are exact-head GitHub Actions results. Do not combine statuses
 - SHA `91efb5d746f7d85180eb890894fd946f9e432a15`: XY-C1 firmware validation #47611464945 completed SUCCESS; job #145961873786 passed Build, TRX verification and artifact upload. Artifact #15971808184 (12,952,278 bytes) was unexpired at checkpoint. L3 is verified for this exact network-ioctl source SHA; no physical router was flashed.
 - No physical router validation has been performed. Firmware flash, runtime behavior on a device, and physical L4 remain NOT VERIFIED.
 
-### Exact-main Actions checkpoint (`477605c04f21521fd2674d0073096b3153828bf5`)
+### Exact-main Actions checkpoint (`8f2c448ac9748a685cc269ecb5bc5d9efff802e1`)
 
-- #47618868844 XY-C1 Firmware Validation: SHA `undefined`, status `in_progress`, conclusion `pending`.
-- #47618868767 Process lifecycle inventory - 477605c04f21521fd2674d0073096b3153828bf5: SHA `undefined`, status `completed`, conclusion `success`.
+- DHCPv4 socket send errno #47618868832: exact head `477605c04f21521fd2674d0073096b3153828bf5`, conclusion FAILURE at checker step; C regression step PASS. The only failure was the checker predicate now corrected in this commit.
+- XY-C1 #47618868844: exact head `477605c04f21521fd2674d0073096b3153828bf5`, last observed IN_PROGRESS; all pre-build regression steps completed SUCCESS and Build XY-C1 was running. Final Build/TRX/artifact state still needs recheck.
+- Docs-only `8f2c448ac9748a685cc269ecb5bc5d9efff802e1`: MiniUPnP UDP #47619110482, MiniUPnP select #47619110490, MiniUPnP NFQUEUE #47619110443, 802.1x event-loop #47619110489 and AI handoff #47619110506 all completed SUCCESS.
 
 ## Exact first action for the next GPT
 
-Check exact-head Actions on `477605c04f21521fd2674d0073096b3153828bf5`: #47618868844 XY-C1 Firmware Validation (in_progress). While any remain pending, inspect LAN DHCP / WAN DHCP callback integration for a source-backed correctness gap that is not already covered by the existing policy tests.
+Fetch live `main` and Actions filtered to that exact head SHA. First inspect the DHCP socket send errno and DHCPv6 IA publication runs: the errno regression must pass its C test and source checker for both `packet.c` and `ifaddrconf()`; the IA workflow must pass all existing partial-publication/cleanup/option/timer/source-contract checks. Then inspect XY-C1 for this exact production SHA and require Build, TRX and artifact upload all SUCCESS before making an L3 claim. If any fails, repair the first causal test/contract atomically.
 
 ## Mandatory handoff checkpoint
 

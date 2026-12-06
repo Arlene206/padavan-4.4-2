@@ -38,6 +38,12 @@ test_errno_less_socket_failure_maps_to_eio(void)
 }
 
 static void
+test_ioctl_failure_keeps_primary_error_after_socket_close(void)
+{
+    assert(simulate_failed_io_cleanup(-1, EADDRNOTAVAIL, EBADF) == EADDRNOTAVAIL);
+}
+
+static void
 test_success_does_not_invent_an_operation_error(void)
 {
     assert(udhcp_socket_operation_errno(1, EACCES) == 0);
@@ -49,6 +55,7 @@ main(void)
 {
     test_failed_socket_operations_keep_the_primary_error();
     test_errno_less_socket_failure_maps_to_eio();
+    test_ioctl_failure_keeps_primary_error_after_socket_close();
     test_success_does_not_invent_an_operation_error();
     puts("DHCP socket send errno preservation regression: PASS");
     return 0;
