@@ -1,3 +1,13 @@
+## 2026-12-06 — Retry managed home-link removal after EINTR
+
+- A follow-on audit found the last raw unlink in `services_stor.c`: `restore_home_dir()` first protects `/home/admin` with an `lstat()` gate (only a managed symlink or a missing entry is replaceable), but then performed one direct unlink. EINTR could leave the stale managed link in place and fail storage teardown instead of restoring the canonical `/home/root` link.
+- Switched the unlink to `config_file_unlink_staged("/home/admin")`, preserving the lstat/non-symlink safety check. Captures errno only when the helper fails; helper success on ENOENT stays success.
+- Extended `config_file_sync_parent_path.c` with injectable path unlink regression for transient EINTR, bounded persistent EINTR with the path preserved, ENOENT idempotency and EACCES preservation. The parent commit's descriptor-relative unlinkat regression remains in the same fixture.
+- Updated storage-hotplug source contract to require the helper, forbid raw `unlink("/home/admin")`, preserve source order after lstat preflight, and require both cleanup test cases.
+- Parent f06 NFS #47678087103, Storage #47678086902, storage-enable #47678087078, Samba #47678086849 and NVRAM #47678087003 PASS. Parent 8f Storage #47678548459 queued, XY #47678548275 in progress before Build. Physical router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Retry mount-link rollback after incomplete mount inventory
 
 - `create_mp_link_impl()` creates a media link while scanning `/proc/mounts`, but only returns it after it validates the full stream. If a later row is malformed or read/close fails, it intentionally refuses the link and rolls back. That rollback used raw `unlinkat()` on a pinned parent or raw `unlink()` on the fallback path; EINTR could leave a rejected mount link visible.

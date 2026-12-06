@@ -5026,8 +5026,8 @@ restore_home_dir(void)
 	}
 
 	errno = 0;
-	unlink_status = unlink("/home/admin");
-	unlink_error = errno;
+	unlink_status = config_file_unlink_staged("/home/admin");
+	unlink_error = unlink_status == 0 ? 0 : errno;
 	if (unlink_status == 0 || unlink_error == ENOENT) {
 		errno = 0;
 		symlink_status = symlink("/home/root", "/home/admin");

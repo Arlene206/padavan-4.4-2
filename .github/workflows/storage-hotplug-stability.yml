@@ -975,12 +975,16 @@ jobs:
           assert "storage_home_link_replace_status(" in home_restore
           assert "S_ISLNK(home_admin_stat.st_mode)" in home_restore
           assert "refusing to replace unexpected non-symlink /home/admin entry" in home_restore
-          assert 'unlink("/home/admin")' in home_restore
+          assert 'config_file_unlink_staged("/home/admin")' in home_restore
+          assert 'unlink("/home/admin")' not in home_restore
+          config_sync_test = (rc_dir / "tests/config_file_sync_parent_path.c").read_text()
+          assert "test_staged_unlink_retries_eintr_and_preserves_errors" in config_sync_test
+          assert "test_staged_unlinkat_retries_eintr_and_preserves_errors" in config_sync_test
           assert 'symlink("/home/root", "/home/admin")' in home_restore
           assert "failed to restore /home/admin link to /home/root" in home_restore
           lstat_preflight = home_restore.index('lstat("/home/admin", &home_admin_stat)')
           replace_gate = home_restore.index("storage_home_link_replace_status(")
-          unlink_home = home_restore.index('unlink("/home/admin")')
+          unlink_home = home_restore.index('config_file_unlink_staged("/home/admin")')
           symlink_home = home_restore.index('symlink("/home/root", "/home/admin")')
           assert lstat_preflight < replace_gate < unlink_home < symlink_home
           assert "storage_home_link_replace_status" in home_link_policy

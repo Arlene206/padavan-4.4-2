@@ -13,6 +13,11 @@
 static int config_sync_test_open(const char *path, int flags);
 static int config_sync_test_openat(int directory_fd, const char *path,
                                    int flags, mode_t mode);
+static int config_sync_test_unlink(const char *path);
+static unsigned int config_sync_test_unlink_calls;
+static unsigned int config_sync_test_unlink_eintr_remaining;
+static int config_sync_test_unlink_always_eintr;
+static int config_sync_test_unlink_error;
 static int config_sync_test_unlinkat(int directory_fd, const char *path,
                                      int flags);
 static unsigned int config_sync_test_unlinkat_calls;
@@ -27,6 +32,7 @@ static int config_sync_test_open_always_eintr;
 static int config_sync_test_openat_always_eintr;
 
 #define CONFIG_FILE_SYNC_OPEN config_sync_test_open
+#define CONFIG_FILE_SYNC_UNLINK config_sync_test_unlink
 #define CONFIG_FILE_SYNC_OPENAT config_sync_test_openat
 #define CONFIG_FILE_SYNC_UNLINKAT config_sync_test_unlinkat
 #include "config_file_sync.h"
@@ -70,6 +76,27 @@ config_sync_test_openat(int directory_fd, const char *path,
     }
     return openat(directory_fd, path, flags, mode);
 }
+
+
+static int
+config_sync_test_unlink(const char *path)
+{
+    ++config_sync_test_unlink_calls;
+    assert(path != NULL && path[0] != '\0');
+    if (config_sync_test_unlink_always_eintr ||
+        config_sync_test_unlink_eintr_remaining > 0U) {
+        if (config_sync_test_unlink_eintr_remaining > 0U)
+            --config_sync_test_unlink_eintr_remaining;
+        errno = EINTR;
+        return -1;
+    }
+    if (config_sync_test_unlink_error != 0) {
+        errno = config_sync_test_unlink_error;
+        return -1;
+    }
+    return unlink(path);
+}
+
 
 static int
 config_sync_test_unlinkat(int directory_fd, const char *path, int flags)
@@ -153,6 +180,57 @@ static void test_symlink_parents_remain_rejected(void)
     assert(rmdir(sub) == 0);
     assert(rmdir(root) == 0);
 }
+
+static void test_staged_unlink_retries_eintr_and_preserves_errors(void)
+{
+    char root[] = "/tmp/padavan-config-unlink-XXXXXX";
+    char path[PATH_MAX];
+    int file_fd;
+
+    assert(mkdtemp(root) != NULL);
+    assert(snprintf(path, sizeof(path), "%s/staged-file", root) > 0);
+
+    file_fd = open(path, O_WRONLY | O_CREAT | O_EXCL, 0600);
+    assert(file_fd >= 0 && close(file_fd) == 0);
+    config_sync_test_unlink_calls = 0U;
+    config_sync_test_unlink_eintr_remaining = 3U;
+    config_sync_test_unlink_always_eintr = 0;
+    config_sync_test_unlink_error = 0;
+    assert(config_file_unlink_staged(path) == 0);
+    assert(config_sync_test_unlink_calls == 4U);
+    assert(access(path, F_OK) == -1 && errno == ENOENT);
+
+    /* An absent path is already cleaned up. */
+    config_sync_test_unlink_calls = 0U;
+    assert(config_file_unlink_staged(path) == 0);
+    assert(config_sync_test_unlink_calls == 1U);
+
+    file_fd = open(path, O_WRONLY | O_CREAT | O_EXCL, 0600);
+    assert(file_fd >= 0 && close(file_fd) == 0);
+    config_sync_test_unlink_calls = 0U;
+    config_sync_test_unlink_eintr_remaining = 0U;
+    config_sync_test_unlink_always_eintr = 1;
+    errno = 0;
+    assert(config_file_unlink_staged(path) == -1);
+    assert(errno == EINTR);
+    assert(config_sync_test_unlink_calls ==
+           CONFIG_FILE_SYNC_MAX_UNLINK_EINTR_RETRIES + 1U);
+    assert(access(path, F_OK) == 0);
+
+    config_sync_test_unlink_always_eintr = 0;
+    config_sync_test_unlink_error = EACCES;
+    config_sync_test_unlink_calls = 0U;
+    errno = 0;
+    assert(config_file_unlink_staged(path) == -1);
+    assert(errno == EACCES);
+    assert(config_sync_test_unlink_calls == 1U);
+    assert(access(path, F_OK) == 0);
+
+    config_sync_test_unlink_error = 0;
+    assert(config_file_unlink_staged(path) == 0);
+    assert(rmdir(root) == 0);
+}
+
 
 static void test_staged_unlinkat_retries_eintr_and_preserves_errors(void)
 {
@@ -297,6 +375,7 @@ static void test_staged_openat_retries_eintr_with_private_mode(void)
 
 int main(void)
 {
+    test_staged_unlink_retries_eintr_and_preserves_errors();
     test_staged_unlinkat_retries_eintr_and_preserves_errors();
     test_parent_directory_opens_retry_eintr();
     test_parent_directory_open_retry_budget_is_bounded();
