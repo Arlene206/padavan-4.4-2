@@ -230,7 +230,8 @@ samba_config_transaction_lock_acquire(const char *lock_path)
 		errno = saved_errno;
 		return -1;
 	}
-	if (!S_ISREG(st.st_mode) || st.st_uid != geteuid()) {
+	if (!S_ISREG(st.st_mode) || st.st_uid != geteuid() ||
+	    st.st_nlink != 1) {
 		close(fd);
 		errno = EINVAL;
 		return -1;

@@ -50,6 +50,10 @@ assert "test_transaction_journal_write_eintr_is_bounded" in TRANSACTION_TEST
 assert "test_transaction_journal_read_eintr_is_bounded" in TRANSACTION_TEST
 assert "test_transaction_lock_acquire_eintr_is_bounded" in TRANSACTION_TEST
 assert "test_transaction_lock_rejects_nonregular_path_with_einval" in TRANSACTION_TEST
+assert "test_transaction_lock_rejects_hard_link_without_chmod" in TRANSACTION_TEST
+assert "st.st_nlink!=1" in compact(body("samba_config_transaction_lock_acquire("))
+assert compact(body("samba_config_transaction_lock_acquire(")).index("st.st_nlink!=1") < compact(body("samba_config_transaction_lock_acquire(")).index("fchmod(fd,0600)")
+assert "st.st_nlink==2" in compact(TRANSACTION_TEST)
 assert "test_transaction_journal_rejects_nonregular_state_with_einval" in TRANSACTION_TEST
 assert '#define SAMBA_CONFIG_TRANSACTION_LOCK_FILE "/tmp/samba-config.lock"' in HEADER
 assert "/var/run/samba-config.lock" not in HEADER

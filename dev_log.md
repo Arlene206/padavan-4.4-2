@@ -1,3 +1,12 @@
+## 2026-12-06 — Reject hard-linked Samba transaction lock files
+
+- The Samba transaction lock opener verified only regular-file type and effective-UID ownership before calling `fchmod(fd, 0600)`. A pre-planted hard-link alias to another same-owner inode could therefore make lock acquisition change permissions through the other pathname; a sticky `/tmp` directory does not itself guarantee a single-link inode.
+- Require `st_nlink == 1` before changing the lock mode. Added a regression that hard-links a 0644 fixture into the lock path, verifies acquisition fails with `EINVAL`, and verifies the shared inode remains 0644. The Python source contract requires the link-count guard to precede `fchmod`.
+- Exact Samba workflow on the resulting commit is required; no local checkout is available, so local GNU89 test NOT RUN. No router L4 claim.
+- Related WAN empty-management-name fix `822a448a0ee89b2614fefbae368eb6f7138180e0`: WAN teardown #47686180522 PASS; XY-C1 #47686180396 passed Build, TRX verification and artifact upload for that exact SHA (L3 verified, not transferable to this commit). The separate `_eval` product SHA `d53e45cc6fe421054667e8fa42165d47957a1e2a` XY-C1 #47708769279 remains IN_PROGRESS at last poll, with Build running and TRX/artifact pending.
+
+---
+
 ## 2026-12-06 — Reconcile exact-SHA verification and current handoff
 
 - Updated SESSION_HANDOFF.md after checking live main f222d7663171057c527d5dbe562e521c791a3caf, exact Samba #47708830235 PASS, _eval #47708969355 PASS, shared-stdio #47708769195 PASS, HTTPD #47709040610 PASS, and AI handoff #47709104629 PASS.

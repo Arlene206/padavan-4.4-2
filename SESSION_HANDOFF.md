@@ -1,14 +1,12 @@
 # SESSION HANDOFF
 
-## Latest active slice — exact-SHA CI reconciliation
+## Latest active slice — Samba transaction lock hard-link rejection
 
-- Live main at this checkpoint: `f222d7663171057c527d5dbe562e521c791a3caf`.
-- Samba segment-close stream-error preservation is in `92e86896a16ed6d56416046ae2f924dce9080601`; the regression's malformed multi-character C literal was corrected in `991878baf6be238079f75bcf660324dc93595933`. Exact Samba workflow #47708830235 on that SHA PASS, including GNU89 compile/regression, staging/service gates, fastpath, ACL/passdb snapshot, paired transaction durability, and bounded smbpasswd child cleanup.
-- _eval inherited-descriptor close and exec-failure handling are in `d53e45cc6fe421054667e8fa42165d47957a1e2a`. Its regression executable passed on #47708769331 but the checker initially failed due multiline whitespace matching; checker correction `81166e721529bdf1ea547f999f2539aeb8675857` then passed exact dedicated workflow #47708969355. Shared stdio bounded-I/O workflow #47708769195 on the d53 source SHA PASS.
-- HTTPD workflow's stale Samba close assertion was updated in `9ea8f8af5addb8f3f3b374bca620091abd0090e8`; exact HTTPD run #47709040610 on that SHA PASS through all checks.
-- Mandatory handoff contract was restored in `f222d7663171057c527d5dbe562e521c791a3caf`; exact AI handoff workflow #47709104629 on live main PASS.
-- The XY-C1 run for product-source SHA `d53e45cc6fe421054667e8fa42165d47957a1e2a` is #47708769279. All pre-build validation steps had passed; at last inspection `Build XY-C1` was IN_PROGRESS and TRX verification/artifact upload were PENDING. Do not claim firmware L3 until Build, TRX and artifact upload all succeed. A later XY run #47708830246 reported host validation only and skipped Build/TRX/artifact.
-- Current main push runs observed successful: #47709104677 (MiniUPnP NFQUEUE), #47709104649 (MiniUPnP UDP), #47709104689 (802.1x), #47709104678 (MiniUPnP select bounds), #47709104629 (AI handoff). Physical router L4 NOT VERIFIED.
+- Parent main before this atomic slice: `b786639a0b9497539b1302d88c125efa45a5265c`.
+- `samba_config_transaction_lock_acquire()` previously accepted any same-euid regular inode and then changed it to mode 0600. If the `/tmp/samba-config.lock` pathname were a hard link to another same-owner file, that chmod would also change permissions through the other name. The sticky bit on `/tmp` does not enforce `st_nlink == 1`.
+- Added a single-link requirement before `fchmod`, a GNU89 regression verifying a hard-linked 0644 target is rejected with `EINVAL` without changing its mode, and a Python source contract pinning the guard before chmod.
+- Exact Samba Actions for the new main commit are pending; no local checkout, so local compile/test NOT RUN. The Samba workflow includes the transaction regression and static contract. The change affects RC product source; require the exact-source XY-C1 Build, TRX and artifact steps before claiming L3. Physical router L4 NOT VERIFIED.
+- Independent WAN teardown commit `822a448a0ee89b2614fefbae368eb6f7138180e0` is fully validated: WAN teardown #47686180522 PASS and XY-C1 #47686180396 Build/TRX/artifact all SUCCESS. The older `_eval` source SHA `d53e45cc6fe421054667e8fa42165d47957a1e2a` remains pending in XY-C1 #47708769279 (Build IN_PROGRESS; TRX and upload PENDING); do not infer that result for other SHAs.
 
 ## Cross-session execution mandate
 
@@ -16,25 +14,28 @@ Recover once, then execute. Use one atomic main commit per logical slice: create
 
 ## Current repository state
 
-- Repository: Arlene206/padavan-4.4-2; live main: `f222d7663171057c527d5dbe562e521c791a3caf`.
-- Frozen backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
-- Root dev_log.md has 59 records before this checkpoint and will have 60 after it, below the 120-record rotation threshold.
+- Repository: Arlene206/padavan-4.4-2; parent main before the current atomic slice: `b786639a0b9497539b1302d88c125efa45a5265c`.
+- Frozen backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
+- Root dev_log.md has 60 dated records before this slice and will have 61 after it, below the 120-record rotation threshold.
 
 ## Active task
 
-1. P1 — Verify the in-progress exact-source XY-C1 Build/TRX/artifact gate for `d53e45cc6fe421054667e8fa42165d47957a1e2a`. No firmware L3 claim until all three required steps are SUCCESS.
-2. Continue an independent caller-backed storage/configuration audit while firmware CI is pending; implement a specific defect with a regression if found. Do not wait idly for Actions.
-3. Keep all CI evidence SHA-specific. Do not transfer an earlier parent's results onto a later commit without verifying the relevant workflow and changed source paths.
+1. P0 — Inspect the exact Samba share-stability workflow and AI handoff Actions for the current main commit. The host regression must prove the hard-linked lock path is rejected before chmod and the 0644 alias target remains unchanged.
+2. Check the exact-source XY-C1 run for this RC source change; require Build XY-C1, TRX verification and artifact upload all SUCCESS before recording L3.
+3. Poll the older `_eval` XY-C1 run #47708769279 on source SHA `d53e45cc6fe421054667e8fa42165d47957a1e2a`; if still pending, continue an independent source-backed task rather than waiting.
+4. Continue only with a distinct confirmed caller-backed defect; keep Actions evidence SHA-specific and the frozen backup read-only.
 
 ## Verification boundary
 
-- No local full checkout or full firmware build is available in this session; local compilation is NOT RUN.
-- Host regression L2 evidence is distinct from firmware artifact L3. For L3 require exact-source Build XY-C1, TRX verification and uploaded artifact.
+- No local full checkout is available; local GNU89 compilation and test execution for this slice are NOT RUN. The exact Samba GitHub Actions run is the host-verification gate.
+- WAN teardown fix `822a448a0ee89b2614fefbae368eb6f7138180e0` has exact WAN teardown #47686180522 PASS and XY-C1 #47686180396 Build/TRX/artifact SUCCESS (L3 for that exact source SHA only).
+- The current Samba hard-link guard must receive its own exact-source XY-C1 Build/TRX/artifact SUCCESS to claim L3. Host regression L2 and firmware artifact L3 are separate.
+- The `_eval` source SHA `d53e45cc6fe421054667e8fa42165d47957a1e2a` has XY-C1 #47708769279 still IN_PROGRESS at last poll: Build running; TRX and artifact pending.
 - Physical router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch live main and poll XY-C1 run #47708769279 for `d53e45cc6fe421054667e8fa42165d47957a1e2a`. If Build, TRX verification and artifact upload succeed, record that exact evidence; if still pending, continue independent source-backed tasks. Then inspect the exact live push runs for any new source commit and fix the first causal failure.
+Fetch live main (the current commit is the single child of parent `b786639a0b9497539b1302d88c125efa45a5265c`), then inspect its exact-push Samba share-stability run and AI handoff run. Confirm the lock hard-link regression and source contract pass, then check that same commit's XY-C1 Build/TRX/artifact gate. Also poll older `_eval` run #47708769279; do not transfer any SHA's CI result to another commit.
 
 ## Verification discipline
 

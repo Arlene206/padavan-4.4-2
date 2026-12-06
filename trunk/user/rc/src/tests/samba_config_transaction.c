@@ -523,6 +523,40 @@ test_transaction_lock_rejects_nonregular_path_with_einval(void)
 }
 
 static void
+test_transaction_lock_rejects_hard_link_without_chmod(void)
+{
+	char root[] = "/tmp/samba-config-lock-hardlink.XXXXXX";
+	char protected_path[256], lock_path[256];
+	struct stat st;
+	int fd;
+
+	assert(mkdtemp(root) != NULL);
+	make_path(protected_path, sizeof(protected_path), root, "protected");
+	make_path(lock_path, sizeof(lock_path), root, "lock");
+	fd = open(protected_path, O_WRONLY | O_CREAT | O_EXCL, 0600);
+	assert(fd >= 0);
+	assert(fchmod(fd, 0644) == 0);
+	assert(close(fd) == 0);
+	assert(link(protected_path, lock_path) == 0);
+
+	assert(lstat(protected_path, &st) == 0);
+	assert(st.st_nlink == 2);
+	assert((st.st_mode & 07777) == 0644);
+
+	/* Reject the alias before fchmod can mutate the other name's inode. */
+	errno = 0;
+	assert(samba_config_transaction_lock_acquire(lock_path) == -1);
+	assert(errno == EINVAL);
+	assert(lstat(protected_path, &st) == 0);
+	assert(st.st_nlink == 2);
+	assert((st.st_mode & 07777) == 0644);
+
+	assert(unlink(lock_path) == 0);
+	assert(unlink(protected_path) == 0);
+	assert(rmdir(root) == 0);
+}
+
+static void
 test_transaction_journal_rejects_nonregular_state_with_einval(void)
 {
 	char root[] = "/tmp/samba-config-state-type.XXXXXX";
@@ -830,6 +864,7 @@ main(void)
 	test_transaction_journal_read_eintr_is_bounded();
 	test_transaction_lock_acquire_eintr_is_bounded();
 	test_transaction_lock_rejects_nonregular_path_with_einval();
+	test_transaction_lock_rejects_hard_link_without_chmod();
 	test_transaction_journal_rejects_nonregular_state_with_einval();
 	test_private_file_sync_helpers();
 	test_directory_sync_helpers();
