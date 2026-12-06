@@ -122,6 +122,7 @@ for marker in (
     "test_existing_destination_is_not_replaced",
     "test_stage_sync_failure_is_never_published_and_is_discarded",
     "test_parent_directory_sync_failure_keeps_visible_directory",
+    "test_special_file_is_never_published_and_stage_is_discarded",
     "assert(xupnpd_test_fsync_calls == 4U)",
     "test_cleanup_failure_does_not_mask_copy_failure",
     "XUPnPD staged directory-copy/publish policy regression: PASS",
