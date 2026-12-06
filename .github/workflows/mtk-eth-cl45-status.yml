@@ -290,7 +290,8 @@ jobs:
           phy_ready = phy_loop.index("mtk_eth_restart_phy_ready(")
           skip_failed_phy = phy_loop.index("__clear_bit(i, &restart);", phy_ready)
           reopen = pending_body.index("err = dev_open(eth->netdev[i]);")
-          assert failed_init_gate < failed_init_exit < phy_loop_start < phy_init < phy_ready < skip_failed_phy < reopen
+          assert failed_init_gate < failed_init_exit < phy_loop_start < reopen
+          assert 0 <= phy_init < phy_ready < skip_failed_phy < len(phy_loop)
           assert "if (!test_bit(i, &restart))" in phy_loop
           assert "phy_present = !!(eth->netdev[i] && eth->netdev[i]->phydev);" in phy_loop
           assert "if (!eth->mac[i] || !eth->netdev[i] || !phy_present)" in phy_loop
