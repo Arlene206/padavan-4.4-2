@@ -1,25 +1,26 @@
 ## Current repository state
 
-- Main-only continuous development. The networkmap ARP send retry slice is committed in THIS COMMIT; resolve the actual SHA from live main before future edits.
+- Main-only continuous development. This checker-only repair follows the networkmap ARP send retry implementation; resolve the new commit SHA from live main before further writes.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only.
-- Parent `8504b8e88fabe33a4be993669b0efbf559702b49`: U2EC UDP send/receive workflow #47657956277 PASS (GNU89, ASan/UBSan and production contract); NVRAM transaction-boundary workflow #47657956317 PASS (all host regressions and raw ioctl/kernel caller audit); AI handoff #47657956298 PASS; process inventory #47657956442 PASS. XY-C1 #47657956302 remains IN_PROGRESS at production Build; all host regression/source contracts completed successfully, TRX verification and artifact upload are pending.
-- Networkmap finding: AF_PACKET ARP sends were single-shot. EINTR used the existing failed-probe short-delay path and skipped the current probe. This slice retries bounded EINTR and treats only a full-length frame send as success. Physical router L4 remains NOT VERIFIED.
+- Parent `e0f27b83d8146787c1c912adc691f79924f788fc`: U2EC UDP, NVRAM audit, AI handoff and process inventory were PASS on exact SHA. Networkmap workflow #47658753198: all 13 GNU89 ASan/UBSan runtime regressions PASS, including ARP send retry; final source checker FAILED only because it still expected the previous one-shot `sendto(raw_sockfd,...)` call. The checker had already been extended to require the new helper but the old positive assertion was left behind. This follow-up removes the stale assertion and retains a negative assertion forbidding direct one-shot sends.
+- Parent XY-C1 #47658753297 was IN_PROGRESS at production Build; the exact-head build/TRX/artifact chain remains unverified.
+- Physical router and USB printer hardware L4 remain NOT VERIFIED.
 
 ## Active task
 
-1. Poll the exact-head `networkmap-signal-stability.yml` run for THIS COMMIT; require GNU89 ASan/UBSan regressions and the source contract to pass.
-2. Poll the exact-head XY-C1 run for THIS COMMIT through Build, TRX verification and artifact upload; all must pass on the same SHA before claiming firmware L3.
-3. Continue independent source-backed reliability work while Actions are pending. Preserve the frozen backup.
+1. Poll the exact-head networkmap signal-stability workflow for THIS COMMIT; require the entire GNU89 ASan/UBSan suite and all production-source contracts to PASS.
+2. Poll a fresh exact-head XY-C1 run for THIS COMMIT through Build, TRX verification and artifact upload before claiming firmware L3.
+3. Continue independent source-backed fixes while Actions are pending; preserve the frozen backup.
 
 ## Verification boundary
 
-- Parent `8504b8e88fabe33a4be993669b0efbf559702b49`: exact-head U2EC UDP send/receive workflow #47657956277 PASS; NVRAM transaction boundary #47657956317 PASS; AI handoff #47657956298 PASS; Process inventory #47657956442 PASS. Parent XY-C1 #47657956302 is IN_PROGRESS in Build; host regressions and production-source checks are complete, but TRX verification and upload have not run.
-- The networkmap helper's focused regression is integrated into the existing `networkmap-signal-stability.yml`; this new exact-head Actions run is pending at publication. No firmware L3 claim is made.
-- Physical-router/USB-printer L4 remains NOT VERIFIED.
+- Parent `e0f27b83d8146787c1c912adc691f79924f788fc`: networkmap workflow #47658753198 had all runtime tests PASS; source contract failed only on the stale direct-sendto positive assertion. U2EC, NVRAM, AI handoff and process inventory were PASS on the same parent SHA.
+- Parent XY-C1 #47658753297 was still IN_PROGRESS in production Build at last poll; TRX verification/artifact upload not verified.
+- The checker correction in THIS COMMIT has not yet been run by exact-head Actions. No L3 or physical-device L4 claim is made.
 
 ## Exact first action for the next GPT
 
-Fetch live main and resolve THIS COMMIT to its full SHA; confirm the frozen backup SHA. Poll the networkmap signal-stability workflow and XY-C1 run attached to this exact SHA. Diagnose any compile, sanitizer, source-contract or TRX verification failure from its exact job log before continuing; do not reuse parent `8504b8e` XY-C1 for this ARP send-path change.
+Fetch live main and resolve THIS COMMIT to its full SHA; confirm the backup SHA. Poll the networkmap signal-stability workflow attached to this exact SHA and verify source contract PASS. Also poll XY-C1 attached to the same SHA through Build, TRX verification and artifact upload. If networkmap still fails, inspect the exact source-checker log before modifying production code; the preceding parent failed only due to the obsolete assertion described above.
 
 
 ## Mandatory handoff checkpoint

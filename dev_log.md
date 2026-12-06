@@ -1,3 +1,9 @@
+## 2026-12-06 — Align networkmap ARP checker with the retry wrapper
+
+- Exact-head networkmap workflow #47658753198 ran every GNU89 ASan/UBSan regression successfully, including the new interrupted-ARP-send test, but failed its final production source contract.
+- The checker still required the old direct `sendto(raw_sockfd, ...)` call after the implementation had correctly moved to `networkmap_arp_sendto_exact()`. Removed the stale positive assertion; retained both the new helper-presence contract and a negative assertion forbidding the old one-shot call.
+- Production source and runtime regression were already green; this commit repairs only the stale checker contract. Exact-head networkmap and XY-C1 Actions for THIS COMMIT are pending at publication.
+
 ## 2026-12-06 — Retry interrupted networkmap ARP probes
 
 - `sent_arppacket()` issued a one-shot AF_PACKET `sendto()`. A transient `EINTR` marked a healthy peer probe as locally failed and deferred it to the longer retry interval, rather than sending the frame.

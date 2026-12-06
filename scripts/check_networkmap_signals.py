@@ -266,7 +266,6 @@ sent_arp = function_body(
 assert "NETWORKMAP_ARP_PACKET_BUFFER packet_buffer;" in sent_arp
 assert "bzero(packet_buffer.data, sizeof(packet_buffer.data));" in sent_arp
 assert "arp = (ARP_HEADER *)packet_buffer.data;" in sent_arp
-assert "sendto(raw_sockfd, packet_buffer.data, NETWORKMAP_ARP_PACKET_SEND_SIZE" in sent_arp
 assert "networkmap_arp_sendto_exact(" in sent_arp
 assert "sendto(raw_sockfd, packet_buffer.data" not in sent_arp
 sendto_policy = function_body(arp_policy, "networkmap_arp_sendto_exact_with(")
