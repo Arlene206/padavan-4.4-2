@@ -53,8 +53,8 @@ jobs:
             trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_eth_path_regmap_policy.c \
             -o /tmp/mtk-eth-path-regmap-policy
           /tmp/mtk-eth-path-regmap-policy
-          cc -std=gnu89 -Wall -Wextra -Werror \\
-            trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_rgmii_clock_policy.c \\
+          cc -std=gnu89 -Wall -Wextra -Werror \
+            trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_rgmii_clock_policy.c \
             -o /tmp/mtk-rgmii-clock-policy
           /tmp/mtk-rgmii-clock-policy
       - name: Verify production callers preserve MDIO failures
@@ -321,5 +321,7 @@ jobs:
               "test_success_publishes_only_after_pll_rate_is_accepted",
           ):
               assert marker in rgmii_test
+          assert chr(92) * 2 + "n" not in prepare + set_rate + rollback + rgmii_adjust
+          assert chr(92) * 2 + chr(10) not in trigger_workflow
           print("MediaTek Clause 45/REGMAP/path/RGMII status contract: PASS")
           PY

@@ -280,7 +280,7 @@ mtk_gmac0_set_trgmii_pll_rate(void *context, unsigned long rate)
 
 	ret = clk_set_rate(config->eth->clks[MTK_CLK_TRGPLL], rate);
 	if (ret)
-		dev_err(config->eth->dev, "Failed to set trgmii pll: %d\\n", ret);
+		dev_err(config->eth->dev, "Failed to set trgmii pll: %d\n", ret);
 	return ret;
 }
 
@@ -297,7 +297,7 @@ mtk_gmac0_rollback_trgmii_clock(void *context)
 		config->previous_clock_selector);
 	if (config->rollback_status)
 		dev_err(config->eth->dev,
-			"failed to restore TRGMII clock selector: %d\\n",
+			"failed to restore TRGMII clock selector: %d\n",
 			config->rollback_status);
 	return config->rollback_status;
 }
@@ -344,7 +344,7 @@ static int mtk_gmac0_rgmii_adjust(struct mtk_eth *eth, int speed)
 		&config, &rollback_status);
 	if (ret)
 		dev_err(eth->dev,
-			"failed to configure TRGMII clock (status=%d, rollback=%d)\\n",
+			"failed to configure TRGMII clock (status=%d, rollback=%d)\n",
 			ret, rollback_status ? rollback_status : config.rollback_status);
 	return ret;
 }
