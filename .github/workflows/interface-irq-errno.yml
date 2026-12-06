@@ -10,6 +10,8 @@ on:
       - "trunk/user/shared/src/bridge_membership_policy.h"
       - "trunk/user/shared/src/tests/bridge_membership_policy.c"
       - "trunk/user/shared/src/interface_irq_errno_policy.h"
+      - "trunk/user/shared/src/ifconfig_ioctl_policy.h"
+      - "trunk/user/shared/src/tests/ifconfig_ioctl_policy.c"
       - "trunk/user/shared/src/netutils_errno_cleanup_policy.h"
       - "trunk/user/shared/src/tests/netutils_errno_cleanup_policy.c"
       - "trunk/user/shared/src/tests/interface_irq_errno_policy.c"
@@ -20,6 +22,8 @@ on:
       - "trunk/user/shared/src/bridge_membership_policy.h"
       - "trunk/user/shared/src/tests/bridge_membership_policy.c"
       - "trunk/user/shared/src/interface_irq_errno_policy.h"
+      - "trunk/user/shared/src/ifconfig_ioctl_policy.h"
+      - "trunk/user/shared/src/tests/ifconfig_ioctl_policy.c"
       - "trunk/user/shared/src/netutils_errno_cleanup_policy.h"
       - "trunk/user/shared/src/tests/netutils_errno_cleanup_policy.c"
       - "trunk/user/shared/src/tests/interface_irq_errno_policy.c"
@@ -54,6 +58,11 @@ jobs:
             -o "$RUNNER_TEMP/bridge-membership-policy"
           ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
             "$RUNNER_TEMP/bridge-membership-policy"
+      - name: Compile and run ifconfig ioctl errno regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -Itrunk/user/shared/src trunk/user/shared/src/tests/ifconfig_ioctl_policy.c -o "$RUNNER_TEMP/ifconfig-ioctl-policy"
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 "$RUNNER_TEMP/ifconfig-ioctl-policy"
       - name: Verify production interface IRQ, MTU and MAC errno ordering
         run: |
           python3 - <<'PY'
@@ -318,5 +327,32 @@ jobs:
               "errno = netutils_errno_after_close(-1, saved_errno);",
               inventory_close)
           assert inventory_save < inventory_close < inventory_restore
+          ifconfig_policy = Path("trunk/user/shared/src/ifconfig_ioctl_policy.h").read_text()
+          ifconfig_test = Path("trunk/user/shared/src/tests/ifconfig_ioctl_policy.c").read_text()
+          assert '#include "ifconfig_ioctl_policy.h"' in source
+          assert "netutils_ifconfig_ioctl_status" in ifconfig_policy
+          for marker in (
+              "netutils_ifconfig_ioctl_status(0, 0) == 0",
+              "netutils_ifconfig_ioctl_status(1, EACCES) == 0",
+              "netutils_ifconfig_ioctl_status(-1, EACCES) == EACCES",
+              "netutils_ifconfig_ioctl_status(-1, ENODEV) == ENODEV",
+              "netutils_ifconfig_ioctl_status(-1, 0) == EIO",
+              "netutils_ifconfig_ioctl_status(-1, -1) == EIO",
+          ):
+              assert marker in ifconfig_test, "missing ifconfig ioctl status case: " + marker
+          assert sum(line.strip() == "errno = 0;" for line in ifconfig_body.splitlines()) == 5
+          assert ifconfig_body.count("netutils_ifconfig_ioctl_status(-1, errno)") == 5
+          assert "ret = errno > 0 ? errno : EIO;" not in ifconfig_body
+          for call in (
+              "ioctl(sockfd, SIOCGIFFLAGS, &ifr)",
+              "ioctl(sockfd, SIOCSIFFLAGS, &ifr)",
+              "ioctl(sockfd, SIOCSIFADDR, &ifr)",
+              "ioctl(sockfd, SIOCSIFNETMASK, &ifr)",
+              "ioctl(sockfd, SIOCSIFBRDADDR, &ifr)",
+          ):
+              call_position = ifconfig_body.index(call)
+              clear_position = ifconfig_body.rfind("errno = 0;", 0, call_position)
+              assert clear_position >= 0
+              assert ifconfig_body.find("ioctl(sockfd,", clear_position + len("errno = 0;")) == call_position
           print("interface IRQ/flags/MTU/MAC/ifconfig/VLAN/bridge/IPv4/bridge errno cleanup: PASS")
           PY

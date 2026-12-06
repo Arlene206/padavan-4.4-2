@@ -58,6 +58,7 @@
 #include "interface_flags_policy.h"
 #include "interface_irq_errno_policy.h"
 #include "ifconfig_ipv4_policy.h"
+#include "ifconfig_ioctl_policy.h"
 #include "ifname_descriptor_policy.h"
 #include "ipv6_service_type_policy.h"
 
@@ -557,8 +558,9 @@ ifconfig(const char *ifname, int flags, const char *addr, const char *mask)
 	}
 
 	/* Get interface flags */
+	errno = 0;
 	if (ioctl(sockfd, SIOCGIFFLAGS, &ifr) < 0) {
-		ret = errno > 0 ? errno : EIO;
+		ret = netutils_ifconfig_ioctl_status(-1, errno);
 		goto err;
 	}
 
@@ -568,8 +570,9 @@ ifconfig(const char *ifname, int flags, const char *addr, const char *mask)
 	else
 		ifr.ifr_flags |= flags;
 
+	errno = 0;
 	if (ioctl(sockfd, SIOCSIFFLAGS, &ifr) < 0) {
-		ret = errno > 0 ? errno : EIO;
+		ret = netutils_ifconfig_ioctl_status(-1, errno);
 		goto err;
 	}
 
@@ -579,8 +582,9 @@ ifconfig(const char *ifname, int flags, const char *addr, const char *mask)
 			addr_in.s_addr = INADDR_ANY;
 		sin_addr(&ifr.ifr_addr).s_addr = addr_in.s_addr;
 		ifr.ifr_addr.sa_family = AF_INET;
+		errno = 0;
 		if (ioctl(sockfd, SIOCSIFADDR, &ifr) < 0) {
-			ret = errno > 0 ? errno : EIO;
+			ret = netutils_ifconfig_ioctl_status(-1, errno);
 			goto err;
 		}
 	}
@@ -592,15 +596,17 @@ ifconfig(const char *ifname, int flags, const char *addr, const char *mask)
 		if (addr_in.s_addr != INADDR_ANY && mask_in.s_addr != INADDR_ANY) {
 			sin_addr(&ifr.ifr_netmask).s_addr = mask_in.s_addr;
 			ifr.ifr_netmask.sa_family = AF_INET;
+			errno = 0;
 			if (ioctl(sockfd, SIOCSIFNETMASK, &ifr) < 0) {
-				ret = errno > 0 ? errno : EIO;
+				ret = netutils_ifconfig_ioctl_status(-1, errno);
 				goto err;
 			}
 			
 			sin_addr(&ifr.ifr_broadaddr).s_addr = htonl((ntohl(addr_in.s_addr) & ntohl(mask_in.s_addr)) | ~(ntohl(mask_in.s_addr)));
 			ifr.ifr_broadaddr.sa_family = AF_INET;
+			errno = 0;
 			if (ioctl(sockfd, SIOCSIFBRDADDR, &ifr) < 0) {
-				ret = errno > 0 ? errno : EIO;
+				ret = netutils_ifconfig_ioctl_status(-1, errno);
 				goto err;
 			}
 		}
