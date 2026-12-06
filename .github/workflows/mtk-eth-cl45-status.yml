@@ -270,12 +270,12 @@ jobs:
           ):
               adapter_body = function_body(sgmii_source, signature)
               assert "return regmap_" in adapter_body
-          assert "mtk_sgmii_regmap_ops" in sgmii_an
-          assert "mtk_sgmii_regmap_ops" in sgmii_force
           sgmii_an = function_body(
               sgmii_source, "mtk_sgmii_setup_mode_an(struct mtk_sgmii *ss, int id)")
           sgmii_force = function_body(
               sgmii_source, "mtk_sgmii_setup_mode_force(struct mtk_sgmii *ss, int id)")
+          assert "mtk_sgmii_regmap_ops" in sgmii_an
+          assert "mtk_sgmii_regmap_ops" in sgmii_force
           for body in (sgmii_an, sgmii_force):
               assert "id < 0 || id >= MTK_MAX_DEVS" in body
               assert "if (ret)" in body
