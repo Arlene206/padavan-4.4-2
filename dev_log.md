@@ -1,3 +1,10 @@
+## 2026-12-06 UTC — Correct WDS interface lookup regression and add XY-C1 coverage
+
+- The main-branch WDS radio-control slice (fix commit b8e77570e20f77b503aec49a992c936b4323947b, followed by test commit 2413fccb81f07233902e1f036d3680fc2bed0bf8) extends shared find_wlan_if_up() selection to main, guest, AP-client and WDS0–WDS3 interfaces on each supported band.
+- Exact Wireless run #47632288773 failed only in test_null_entries_are_skipped: the selector correctly skips a NULL slot before invoking the probe callback, so an active wds2 produces one callback, not two. The assertion is corrected; production selection behavior is unchanged.
+- The XY-C1 workflow path filter omitted the production rtutils.c object and its lookup-policy header. Add those paths plus the shared host-test path, and add detector coverage proving production paths require firmware validation while the test-only path remains host-only.
+- Wireless/XY-C1 exact-head verification for this follow-up is pending. Do not claim L3 until Build XY-C1, TRX verification and artifact upload all PASS on the same production SHA. Hardware L4 remains NOT VERIFIED.
+
 ## 2026-12-06 UTC — Make radio control find WDS1-WDS3-only interfaces
 
 - Follow-up review of the radio false-OFF fix found that `wireless_radio_power_status()` now aggregated all seven VIFs, but `find_wlan_if_up()` in shared `rtutils.c` still searched only main, guest, AP-client and WDS0. On WDS1/2/3-only operation, the radio could be detected ON while MLME RadioOff control had no target interface and silently skipped.
@@ -11,7 +18,7 @@
 - `ipup_main()` previously copied PPPD's peer-controlled `DNS1`/`DNS2` into the runtime WAN DNS tuple with unchecked formatting; malformed values could enter resolver state and oversized input could be truncated.
 - `050ef2886b9c53952f847e94e849b92b4157b3b7` introduced `ppp_wan_ipup_dns_build()`, strict IPv4 validation, duplicate suppression and bounded output. Its first caller policy aborted PPP ip-up on malformed optional DNS; review corrected that behavior in `fa632c5481caa1a84c1cf2b74d17613e40e14e17`: malformed entries are dropped individually, any valid sibling remains, and PPP interface/address/route setup continues. The existing resolver fallback handles an empty peer list.
 - GNU89 regressions cover absent/optional values, duplicate servers, malformed/non-IPv4 values, zero/out-of-range values, leading whitespace, tab/newline injection, retention of a valid sibling and exact output bounds. Checker-only `88453ae2ff0384c0e4309ad611a910096e81c7e8` asserts that the EINVAL warning branch has no early return.
-- Exact `fa632` WAN DHCP callback #47630269143 PASS, including PPP IPv4 callback compile/run; PPP options #47630269056, Process lifecycle #47630269062, Process inventory #47630269021, NVRAM #47630269091, HTTPD #47630269012, VPN server #47630269036, WAN route #47630269086, AP/router #47630269106, IPv6 #47630269070, workflow-size #47630269140 and AI handoff #47630269082 also PASS. XY-C1 #47630269064 remains IN_PROGRESS at Build; TRX and artifact upload pending. L3 is not yet claimed.
+- Exact `fa632` WAN DHCP callback #47630269143 PASS, including PPP IPv4 callback compile/run; PPP options #47630269056, Process lifecycle #47630269062, Process inventory #47630269021, NVRAM #47630269091, HTTPD #47630269012, VPN server #47630269036, WAN route #47630269086, AP/router #47630269106, IPv6 #47630269070, workflow-size #47630269140 and AI handoff #47630269082 also PASS. XY-C1 #47630269064 completed PASS: Build XY-C1, TRX verification and artifact upload all succeeded. L3 is verified for the PPP peer-DNS source SHA fa632c5481caa1a84c1cf2b74d17613e40e14e17.
 
 ## 2026-12-06 UTC — Correct the Shadowsocks probe-guard source assertion
 

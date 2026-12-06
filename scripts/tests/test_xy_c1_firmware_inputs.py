@@ -145,6 +145,21 @@ class FirmwareInputPathTests(unittest.TestCase):
             "trunk/user/rc/src/wireless_guest_schedule_policy.h"
         ))
 
+
+    def test_wlan_interface_lookup_inputs_trigger_xy_c1_firmware_build(self):
+        workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
+        for path in (
+            "trunk/user/shared/src/rtutils.c",
+            "trunk/user/shared/src/wlan_ifname_lookup_policy.h",
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(workflow.count(f'      - "{path}"'), 1)
+                self.assertFalse(is_non_firmware_input(path))
+
+        test_path = "trunk/user/shared/src/tests/wlan_ifname_lookup_policy.c"
+        self.assertEqual(workflow.count(f'      - "{test_path}"'), 1)
+        self.assertTrue(is_non_firmware_input(test_path))
+
     def test_demand_ppp_address_policy_header_triggers_xy_c1_firmware_build(self):
         workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
         source_path = '      - "trunk/user/rc/src/ppp_demand_address_policy.h"'
