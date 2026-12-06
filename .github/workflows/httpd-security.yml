@@ -6679,6 +6679,19 @@ jobs:
           "$RUNNER_TEMP/storage_nfs_export_policy"
           python3 - <<'PY'
           from pathlib import Path
+          from fnmatch import fnmatchcase
+
+          def path_filter_match_count(filters, path):
+              count = 0
+              for line in filters.splitlines():
+                  entry = line.strip()
+                  if not entry.startswith("- "):
+                      continue
+                  pattern = entry[2:].strip().strip('"').strip("'")
+                  if fnmatchcase(path, pattern):
+                      count += 1
+              return count
+
 
           source = Path("trunk/user/rc/src/services_stor.c").read_text()
           policy = Path("trunk/user/rc/src/storage_nfs_export_policy.h").read_text()
@@ -6752,8 +6765,8 @@ jobs:
           push = workflow.split("  pull_request:", 1)[0]
           pr = workflow.split("  workflow_dispatch:", 1)[0].split("  pull_request:", 1)[1]
           for path in paths:
-              assert push.count('"' + path + '"') == 1
-              assert pr.count('"' + path + '"') == 1
+              assert path_filter_match_count(push, path) == 1
+              assert path_filter_match_count(pr, path) == 1
 
           print("NFS export inventory atomic publication and start/reload failure gates: OK")
           PY
