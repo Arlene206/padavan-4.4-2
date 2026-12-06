@@ -1,3 +1,11 @@
+## 2026-12-06 UTC — Match Optware generated-file validation to variable arguments
+
+- Exact Storage workflow run `#47603019439` passed the first 54 checks and then passed the post-unmount restore-helper contract; the next source-graph assertion failed at Python line 1310. It expected calls such as `optware_lifecycle_validate_opt_path /opt "iptables_script" file`, but production correctly passes the generated path variable as `"$iptables_script"` (likewise `$system_init_d`, `$wps_script`, and `$lph_script`).
+- Correct the checker to require the quoted shell variable reference for each generated file, preserving the fail-closed validation requirement without forcing a literal filename argument. Production shell code is unchanged.
+- The independent YAML validator remains PASS; exact-head Storage workflow must rerun and reach the final caller-graph and checked-eject gates. Process lifecycle is separately validating the PID-scoped temp-path assertion on `2c81ef4...`.
+
+---
+
 ## 2026-12-06 UTC — Pin PID-scoped Optware restore staging in source contract
 
 - The actual teardown helper and injected-rename-failure fixture now both use `.optware-restore.$$`, but the Python source checker only required atomic `ln -s` + `mv -fT` replacement and cleanup. A regression to the earlier literal `.optware-restore.$` would not have been caught.
