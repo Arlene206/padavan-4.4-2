@@ -991,6 +991,12 @@ require('[ -L "$aliddns_lock_dir" ]' in lock_writer and
         'aliddns_lock_dir_mode & 01000' in lock_writer and
         '[ ! -f "$aliddns_lock_path" ]' in lock_writer and
         'if [ -L "$aliddns_lock_path" ]; then' in lock_writer and
+        'while [ "$aliddns_lock_stage_attempt" -lt 16 ]; do' in lock_writer and
+        '(umask 077; mkdir "$aliddns_lock_stage_candidate")' in lock_writer and
+        'printf \'%s\\n\' "$aliddns_lock_value" > "$aliddns_lock_stage_file"' in lock_writer and
+        'mv -fT -- "$aliddns_lock_stage_file" "$aliddns_lock_path"' in lock_writer and
+        'rmdir "$aliddns_lock_stage_dir"' in lock_writer and
+        ' > "$aliddns_lock_path"' not in lock_writer and
         'return "$aliddns_lock_status"' in lock_writer and
         'rm -f "$1"' in lock_remover and
         'return "$aliddns_lock_status"' in lock_remover and
@@ -998,14 +1004,16 @@ require('[ -L "$aliddns_lock_dir" ]' in lock_writer and
         'aliddns_restart_lock_remove "$relock" || return $?' in restart_loop and
         "echo $I > $relock" not in restart_loop and
         "rm -f $relock" not in restart_loop,
-        "retry-lock writes must reject symlink/special/foreign/hard-linked targets and unsafe parent directories")
+        "retry-lock writes must use a private stage and exact atomic rename, not a check-then-follow redirection")
 require('chmod 0777 "$LOCK_PARENT"' in lifecycle_test and
         'chmod 1777 "$LOCK_PARENT"' in lifecycle_test and
         'sticky.lock' in lifecycle_test and
+        'RACE_INJECTED=0' in lifecycle_test and
+        'AliDDNS retry-lock writer replaces a raced symlink without following its target: PASS' in lifecycle_test and
         'mkfifo "$FIFO_LOCK"' in lifecycle_test and
         'ln "$HARDLINK_TARGET" "$HARDLINK_LOCK"' in lifecycle_test and
         'AliDDNS FIFO and hard-link retry-lock paths fail closed: PASS' in lifecycle_test,
-        "retry-lock regression must prove FIFO no-block and hard-link victim preservation")
+        "retry-lock regression must cover a symlink planted at the publication boundary, FIFO no-block and hard-link victim preservation")
 require("aliddns_config_fingerprint.sh" in workflow and
         "AliDDNS unambiguous configuration fingerprint regression: PASS" in
         (ROOT / "scripts/test_aliddns_config_fingerprint.sh").read_text(),

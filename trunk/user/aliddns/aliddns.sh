@@ -335,8 +335,10 @@ aliddns_restart_lock_write() {
 		''|.|..) return 1 ;;
 	esac
 
-	# Match the service lifecycle lock policy: a sticky writable directory
-	# is acceptable because other users cannot replace root-owned lock entries.
+	# A sticky directory permits another user to create a missing pathname
+	# between our checks and a shell redirection. Keep that directory supported,
+	# but never open the live lock path for writing: publish a private same-fs
+	# stage with rename so a raced symlink/hardlink entry is replaced, not followed.
 	if [ -L "$aliddns_lock_dir" ] || [ ! -d "$aliddns_lock_dir" ]; then
 		logger -t "AliDDNS" "重启锁目录不是普通目录：$aliddns_lock_dir"
 		return 1
@@ -355,9 +357,8 @@ aliddns_restart_lock_write() {
 		return 1
 	fi
 
-	# Never redirect into a special file: opening a FIFO for write can block
-	# the service indefinitely. A hard link could also expose another file to
-	# privileged truncation, so validate ownership and link count first.
+	# Reject unsafe pre-existing entries before staging. The final rename is
+	# still the security boundary: it cannot follow a link planted after checks.
 	if [ -L "$aliddns_lock_path" ]; then
 		logger -t "AliDDNS" "拒绝写入符号链接重启锁：$aliddns_lock_path"
 		return 1
@@ -375,10 +376,71 @@ aliddns_restart_lock_write() {
 		fi
 	fi
 
-	printf '%s\n' "$aliddns_lock_value" > "$aliddns_lock_path"
+	aliddns_lock_stage_attempt=0
+	aliddns_lock_stage_dir=
+	while [ "$aliddns_lock_stage_attempt" -lt 16 ]; do
+		aliddns_lock_stage_candidate="$aliddns_lock_dir/.${aliddns_lock_base}.stage.$.$aliddns_lock_stage_attempt"
+		if (umask 077; mkdir "$aliddns_lock_stage_candidate") 2>/dev/null; then
+			aliddns_lock_stage_dir=$aliddns_lock_stage_candidate
+			break
+		fi
+		aliddns_lock_stage_attempt=$((aliddns_lock_stage_attempt + 1))
+	done
+	if [ -z "$aliddns_lock_stage_dir" ]; then
+		logger -t "AliDDNS" "无法分配私有重启锁暂存目录：$aliddns_lock_path"
+		return 1
+	fi
+
+	aliddns_lock_stage_file="$aliddns_lock_stage_dir/value"
+	(umask 077; printf '%s\n' "$aliddns_lock_value" > "$aliddns_lock_stage_file")
 	aliddns_lock_status=$?
 	if [ "$aliddns_lock_status" -ne 0 ]; then
-		logger -t "AliDDNS" "重启锁写入失败：$aliddns_lock_path (status=$aliddns_lock_status)"
+		rm -f "$aliddns_lock_stage_file" 2>/dev/null || :
+		rmdir "$aliddns_lock_stage_dir" 2>/dev/null || :
+		logger -t "AliDDNS" "重启锁暂存写入失败：$aliddns_lock_path (status=$aliddns_lock_status)"
+		return "$aliddns_lock_status"
+	fi
+	if [ -L "$aliddns_lock_stage_file" ] || [ ! -f "$aliddns_lock_stage_file" ]; then
+		rm -f "$aliddns_lock_stage_file" 2>/dev/null || :
+		rmdir "$aliddns_lock_stage_dir" 2>/dev/null || :
+		logger -t "AliDDNS" "重启锁暂存文件不是普通文件：$aliddns_lock_path"
+		return 1
+	fi
+	aliddns_lock_stage_info=$(stat -c '%u %h %s %a' "$aliddns_lock_stage_file")
+	aliddns_lock_status=$?
+	if [ "$aliddns_lock_status" -ne 0 ]; then
+		rm -f "$aliddns_lock_stage_file" 2>/dev/null || :
+		rmdir "$aliddns_lock_stage_dir" 2>/dev/null || :
+		return "$aliddns_lock_status"
+	fi
+	set -- $aliddns_lock_stage_info
+	if [ "$#" -ne 4 ] || [ "$1" != "$aliddns_lock_uid" ] || [ "$2" != 1 ] || [ "$3" -gt 3 ]; then
+		rm -f "$aliddns_lock_stage_file" 2>/dev/null || :
+		rmdir "$aliddns_lock_stage_dir" 2>/dev/null || :
+		logger -t "AliDDNS" "重启锁暂存文件元数据不安全：$aliddns_lock_path"
+		return 1
+	fi
+	aliddns_lock_stage_mode=$((0$4))
+	if [ $((aliddns_lock_stage_mode & 0077)) -ne 0 ]; then
+		rm -f "$aliddns_lock_stage_file" 2>/dev/null || :
+		rmdir "$aliddns_lock_stage_dir" 2>/dev/null || :
+		logger -t "AliDDNS" "重启锁暂存文件权限不安全：$aliddns_lock_path"
+		return 1
+	fi
+
+	# -T is essential: a raced destination symlink is replaced as one entry.
+	mv -fT -- "$aliddns_lock_stage_file" "$aliddns_lock_path"
+	aliddns_lock_status=$?
+	if [ "$aliddns_lock_status" -ne 0 ]; then
+		rm -f "$aliddns_lock_stage_file" 2>/dev/null || :
+		rmdir "$aliddns_lock_stage_dir" 2>/dev/null || :
+		logger -t "AliDDNS" "重启锁原子发布失败：$aliddns_lock_path (status=$aliddns_lock_status)"
+		return "$aliddns_lock_status"
+	fi
+	rmdir "$aliddns_lock_stage_dir"
+	aliddns_lock_status=$?
+	if [ "$aliddns_lock_status" -ne 0 ]; then
+		logger -t "AliDDNS" "重启锁暂存目录清理失败：$aliddns_lock_stage_dir (status=$aliddns_lock_status)"
 		return "$aliddns_lock_status"
 	fi
 	return 0

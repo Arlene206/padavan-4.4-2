@@ -576,6 +576,44 @@ aliddns_restart_lock_write "$LOCK_PARENT/sticky.lock" 17 || {
 	exit 1
 }
 
+# Inject an attacker-created symlink after preflight, immediately before rename.
+# The publisher must replace the directory entry and never truncate its target.
+RACE_TARGET="$TEST_DIR/restart-lock-race-target"
+RACE_LOCK="$LOCK_PARENT/restart-lock-raced"
+printf '%s\\n' "protected retry-lock victim" > "$RACE_TARGET"
+RACE_INJECTED=0
+mv() {
+	if [ "$#" -eq 4 ] && [ "$1" = "-fT" ] && [ "$2" = "--" ] && [ "$4" = "$RACE_LOCK" ]; then
+		command ln -s "$RACE_TARGET" "$RACE_LOCK" || return 91
+		RACE_INJECTED=1
+	fi
+	command mv "$@"
+}
+aliddns_restart_lock_write "$RACE_LOCK" 18 || {
+	mv() { command mv "$@"; }
+	echo "AliDDNS failed to atomically replace a raced retry-lock symlink" >&2
+	exit 1
+}
+mv() { command mv "$@"; }
+[ "$RACE_INJECTED" -eq 1 ] || {
+	echo "retry-lock race fixture did not reach the atomic rename boundary" >&2
+	exit 1
+}
+[ "$(command cat "$RACE_TARGET")" = "protected retry-lock victim" ] || {
+	echo "raced retry-lock publication followed and overwrote its symlink target" >&2
+	exit 1
+}
+[ -f "$RACE_LOCK" ] && [ ! -L "$RACE_LOCK" ] &&
+	[ "$(command cat "$RACE_LOCK")" = 18 ] || {
+	echo "raced retry-lock symlink was not replaced by the new countdown" >&2
+	exit 1
+}
+[ "$(find "$LOCK_PARENT" -maxdepth 1 -type d -name '.restart-lock-raced.stage.*' | wc -l)" -eq 0 ] || {
+	echo "atomic retry-lock publication left its private stage directory behind" >&2
+	exit 1
+}
+echo "AliDDNS retry-lock writer replaces a raced symlink without following its target: PASS"
+
 FIFO_LOCK="$LOCK_PARENT/restart-lock-fifo"
 mkfifo "$FIFO_LOCK"
 if aliddns_restart_lock_write "$FIFO_LOCK" 19; then

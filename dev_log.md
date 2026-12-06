@@ -1,3 +1,10 @@
+## 2026-12-06 — Publish AliDDNS retry cooldown through an atomic no-follow rename
+
+- `aliddns_restart_lock_write()` previously validated the destination with `-L`, `-f` and `stat`, then opened the live path using shell redirection. Sticky writable parents are intentionally supported; another user can create a symlink after the checks and before the redirection, causing the privileged process to truncate the symlink target.
+- Replaced check-then-open publication with a bounded private sibling stage directory (`umask 077`, exclusive `mkdir`), regular-file/owner/link/mode checks, and same-filesystem `mv -fT --` exact-target rename. A destination symlink planted after validation is replaced as a directory entry and is never followed. Existing FIFO, pre-existing symlink, hard-link, foreign-owner and unsafe-parent rejection remain.
+- Added a deterministic race fixture that injects the symlink at the exact rename boundary, checks the outside victim remains byte-for-byte intact, verifies the countdown becomes a regular file, and confirms the private stage directory is removed. Extended the Python source contract.
+- Exact parent `fc735a1632613805b12be5116b165ff39756b1ef`: XY-C1 detector regression PASS and MIPS Build #47652060835 IN_PROGRESS; TRX/artifact pending. AI handoff #47652060823, HTTPD #47652060912, MiniUPnP select #47652060920, UDP #47652060846, NFQUEUE #47652060848 and 802.1x #47652060891 PASS. AliDDNS exact-head workflow is triggered by the changed script and will validate the lifecycle/race regression.
+
 ## 2026-12-06 — Make DUID staged-header contract changes require a target build
 
 - The XY-C1 workflow runs `scripts/check_dhcp6c_duid_header_staging.py` before the MIPS build, but the firmware-input detector classified `scripts/check_*` paths as host-only. Consequently, correcting a failing production-header/build contract could yield a host-only PASS without rebuilding the firmware that consumes those headers.
