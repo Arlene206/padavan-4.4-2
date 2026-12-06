@@ -1,3 +1,11 @@
+## 2026-12-06 — Make system-time staging cleanup EINTR-safe
+
+- `storage_save_time()` writes the time snapshot through a same-directory `mkstemp()` file and rolls back on write/fsync/close/rename failure. Its failure path still used a one-shot ignored `unlink(temp_path)`, so an interrupted cleanup could strand a stale private staging file with no diagnostic.
+- Replaced that removal with `config_file_unlink_staged()` (bounded EINTR retries and idempotent ENOENT). Non-retryable cleanup failure is now logged, but the original storage/write error is restored before returning so rollback does not mask the primary failure.
+- Extended `check_storage_safe_remove.py` to require helper use, no raw unlink, error reporting, and primary-errno ordering. The existing Storage hotplug workflow already watches `rc.c`, runs this source checker, and compiles/runs the shared unlink fault-injection regression under ASan/UBSan. Exact-head Actions pending; hardware L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Recheck FTP absence before aggregate storage firewall refresh
 
 - `stop_stor_apps()` trusted the FTP absence sample taken by `stop_ftp_locked()`, then stopped other storage daemons before rebuilding global firewall/UPnP state. A respawn during that interval could let eject callers proceed on stale evidence and disturb a live FTP service during the broad refresh.

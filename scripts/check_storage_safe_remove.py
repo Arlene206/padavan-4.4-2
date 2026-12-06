@@ -1881,6 +1881,18 @@ require("service_stop_status = stop_services(0);" in flash and
         "if (upnp_stop_status != 0 || service_stop_status != 0)" in flash,
         "firmware write must be blocked by failed printer or IPTV proxy stop")
 flash_gate = flash.index("if (safe_remove_all_stor_devices(0) != 0)")
+system_time_save = body(rc, "storage_save_time(time_t delta)")
+system_time_save_compact = "".join(system_time_save.split())
+require('#include "config_file_sync.h"' in rc and
+        "config_file_unlink_staged(temp_path)" in system_time_save and
+        "unlink(temp_path)" not in system_time_save and
+        "int saved_errno,cleanup_errno;" in system_time_save_compact and
+        "cleanup_errno=errno?errno:EIO;" in system_time_save_compact and
+        "cannot remove failed system-time temporary file" in system_time_save and
+        system_time_save_compact.index("saved_errno=errno?errno:EIO;") <
+        system_time_save_compact.index("config_file_unlink_staged(temp_path)") <
+        system_time_save_compact.index("errno=saved_errno;"),
+        "system-time failed publication must retry staged-file removal, report cleanup errors, and preserve the primary errno")
 require(flash_gate < flash.index("storage_save_time(") < flash.index("write_storage_to_mtd(") <
         flash.index('eval("/tmp/mtd_write"'),
         "firmware persistence and flash must follow successful storage eject")

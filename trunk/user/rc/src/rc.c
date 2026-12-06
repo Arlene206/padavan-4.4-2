@@ -3692,7 +3692,7 @@ storage_save_time(time_t delta)
 #if !defined (USE_RTC_HCTOSYS)
 	FILE *fp = NULL;
 	int fd = -1;
-	int saved_errno;
+	int saved_errno, cleanup_errno;
 	int api_result, read_errno, read_status, store_enabled = 0;
 	char *stored_value = NULL;
 	time_t now_time;
@@ -3767,7 +3767,12 @@ fail:
 		(void)fclose(fp);
 	else if (fd >= 0)
 		(void)close(fd);
-	(void)unlink(temp_path);
+	if (config_file_unlink_staged(temp_path) != 0) {
+		cleanup_errno = errno ? errno : EIO;
+		logmessage(LOGNAME,
+			   "cannot remove failed system-time temporary file (status=%d)",
+			   cleanup_errno);
+	}
 	errno = saved_errno;
 	return -1;
 #else
