@@ -1,3 +1,10 @@
+## 2026-12-06 — Close Ralink IAPP sockets when startup MAC discovery fails
+
+- `IAPP_Task()` successfully opened the UDP/TCP/raw/ioctl sockets and the Linux raw-driver pipe, then called `mt_iapp_get_wifi_iface_mac()`. If that discovery failed, the task jumped directly to `label_err` and bypassed the normal `IAPP_SocketClose()` path, leaking every descriptor acquired during startup.
+- Added normal-context descriptor cleanup before the failed-MAC-discovery return. Signal-handler behavior and the successful event-loop shutdown path remain unchanged.
+- Extended `check_ralinkiappd_signal_safety.py` to require socket initialization before MAC discovery and require `IAPP_SocketClose()` before the early return. The existing GNU89 ASan/UBSan harness runs this source-contract regression.
+- Parent `0b9624817004ca40940b32badf73f6eb663474dd`: storage-hotplug #47650328960, process/HTTPD/802.1X/MiniUPnP and AI handoff checks PASS. The earlier Ralink baseline `ae148514211eb53deb2d39723beeee0fde3dcdf8` passed IAPP lifecycle #46571658979, signal-safety #46571658418, and XY-C1 #46571658373 including Build/TRX/artifact. The new startup cleanup change needs fresh exact-head IAPP and XY-C1 validation.
+
 ## 2026-12-06 — Align safe-remove contract with descriptor-pinned media publisher
 
 - Exact `8c9736b2fd3ac265187986e3a0201615c3ab5538` storage-hotplug #47650026296 passed the first 57 job steps and then failed only in `scripts/check_storage_safe_remove.py`: its final shared-publisher contract still expected `create_mp_link_status(dest_dir, staged_path, ...)` followed by pathname `rename(staged_path, link_path)`.

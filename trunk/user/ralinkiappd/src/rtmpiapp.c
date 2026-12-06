@@ -3722,6 +3722,8 @@ VOID IAPP_Task(
 	} /* End of if */
 
 	if (mt_iapp_get_wifi_iface_mac(pCtrlBK) == FALSE) {
+		/* SocketOpen has acquired descriptors; release them on setup failure. */
+		IAPP_SocketClose(pCtrlBK);
 		goto label_err;
 	}
 

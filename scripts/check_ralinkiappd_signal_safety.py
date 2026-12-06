@@ -46,6 +46,18 @@ task = function_body(SOURCE, "VOID IAPP_Task(")
 start = task.index("IAPP_Start(pCtrlBK);")
 cleanup = task.find("IAPP_SocketClose(pCtrlBK);", start)
 assert cleanup > start, "socket cleanup must run after the event loop in main context"
+
+mac_lookup = task.index("if (mt_iapp_get_wifi_iface_mac(pCtrlBK) == FALSE)")
+mac_lookup_end = task.index("/* init signal functions", mac_lookup)
+mac_lookup_failure = task[mac_lookup:mac_lookup_end]
+socket_open = task.index("if (IAPP_SocketOpen(pCtrlBK) == FALSE)")
+assert socket_open < mac_lookup, "MAC discovery must follow successful socket initialization"
+assert "IAPP_SocketClose(pCtrlBK);" in mac_lookup_failure, (
+    "failed post-open MAC discovery must release acquired sockets and pipes"
+)
+assert mac_lookup_failure.index("IAPP_SocketClose(pCtrlBK);") < mac_lookup_failure.index(
+    "goto label_err;"
+), "startup cleanup must precede the early return"
 init = task.find("pCtrlBK->FlgIsTerminated = 0;")
 sigint = task.find("signal(SIGINT,")
 sigterm = task.find("signal(SIGTERM,")
