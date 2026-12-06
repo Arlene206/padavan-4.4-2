@@ -1,3 +1,10 @@
+## 2026-12-06 — Preserve Checkwrite directory errno when stdin is closed
+
+- Review of the new EISDIR path found a follow-on edge case: when the opened target received descriptor 0 (stdin was closed), Checkwrite() still called dup() even after marking the target invalid. The code then copied ambient errno over the saved EISDIR, so the original deterministic-error fix was lost on that descriptor layout.
+- Added a small tested predicate so descriptor 0 is duplicated only while Checkwrite status remains successful. Failed directory/fstat/nonblocking paths now close the original descriptor directly and cannot overwrite the saved error via dup().
+- Added GNU89 ASan/UBSan regression for fd 0 on success, fd 0 on failure, and nonzero descriptors; strengthened the source checker to prove production integration and that the test is called from main().
+- Parent fd4271abc0768da28cba70cb0f60a661b684abf4 LPRng host workflow #47657201438 PASS (source contract, compile, runtime). Parent process inventory #47657201414 PASS; HTTPD #47657201453 PASS; 802.1x #47657201392 PASS; MiniUPnP select/NFQUEUE/UDP #47657201475/#47657201376/#47657201430 PASS. NVRAM #47657201508 was still running. The XY-C1 build #47657053526 is still on older main 1bf56255 and remains in Build; it does not validate this new production edge. Physical-router L4 NOT VERIFIED.
+
 ## 2026-12-06 — Invoke the LPRng Checkwrite directory-errno regression
 
 - Exact main `1bf56255`: LPRng Checkread/Checkwrite workflow #47657053403 passed its source checker but failed compilation under `-Werror=unused-function`; the new directory-errno regression existed but was not called from `main()`.

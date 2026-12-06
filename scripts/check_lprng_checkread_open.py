@@ -61,6 +61,12 @@ assert "lprng_checkwrite_reject_directory(mode_tmode,int*saved_errno)" in policy
 assert "if(S_ISDIR(mode)){*saved_errno=EISDIR;return-1;}" in policy_compact
 assert "test_checkwrite_directory_error_is_deterministic" in test
 assert "test_checkwrite_directory_error_is_deterministic();" in test
+test_main = test[test.index("\nint\nmain(void)") :]
+assert "test_checkwrite_directory_error_is_deterministic();" in test_main
+assert "lprng_checkwrite_should_duplicate_fd_zero(fd, status)" in checkwrite
+assert "lprng_checkwrite_should_duplicate_fd_zero(intfd,intstatus)" in policy_compact
+assert "fd==STDIN_FILENO&&status>=0" in policy_compact
+assert "test_checkwrite_fd_zero_is_not_duplicated_after_failure();" in test_main
 assert "reject_directory(S_IFDIR, &saved_error) == -1" in test
 assert "saved_error == EISDIR" in test
 assert "lprng_checkwrite_validate_args(file, statb)" in checkwrite

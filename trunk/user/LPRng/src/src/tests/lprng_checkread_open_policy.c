@@ -123,6 +123,15 @@ test_checkwrite_get_flags_preserves_failure_errno(void)
 
 
 static void
+test_checkwrite_fd_zero_is_not_duplicated_after_failure(void)
+{
+	assert(lprng_checkwrite_should_duplicate_fd_zero(STDIN_FILENO, 0));
+	assert(!lprng_checkwrite_should_duplicate_fd_zero(STDIN_FILENO, -1));
+	assert(!lprng_checkwrite_should_duplicate_fd_zero(STDOUT_FILENO, 0));
+}
+
+
+static void
 test_checkwrite_validates_required_arguments(void)
 {
 	char path[] = "/tmp/lprng-checkwrite-argument-test";
@@ -184,6 +193,7 @@ main(void)
 	test_checkwrite_get_flags_preserves_failure_errno();
 	test_checkwrite_validates_required_arguments();
 	test_checkwrite_directory_error_is_deterministic();
+	test_checkwrite_fd_zero_is_not_duplicated_after_failure();
 
 	root = mkdtemp(template);
 	assert(root != NULL);

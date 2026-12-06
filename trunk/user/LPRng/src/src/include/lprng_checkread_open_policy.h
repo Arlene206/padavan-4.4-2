@@ -75,6 +75,13 @@ lprng_checkwrite_apply_create_flags(int flags)
 }
 
 /* Checkwrite() logs and dereferences both required arguments. */
+/* Do not dup a descriptor on an already-failing path: dup() may overwrite saved errno. */
+static int
+lprng_checkwrite_should_duplicate_fd_zero(int fd, int status)
+{
+	return fd == STDIN_FILENO && status >= 0;
+}
+
 static int
 lprng_checkwrite_validate_args(const char *path, const struct stat *statb)
 {

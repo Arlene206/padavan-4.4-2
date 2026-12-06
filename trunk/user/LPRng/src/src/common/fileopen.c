@@ -198,7 +198,7 @@ int Checkwrite( const char *file, struct stat *statb, int rw, int create,
 			file, statb->st_mode );
 		status = -1;
 	}
-	if( fd == 0 ){
+	if( lprng_checkwrite_should_duplicate_fd_zero(fd, status) ){
 		int tfd;
 		tfd = dup(fd);
 		Max_open(tfd);
