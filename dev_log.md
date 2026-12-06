@@ -1,3 +1,9 @@
+## 2026-12-06 UTC — Preserve UNKNOWN in Shadowsocks aggregate status
+
+- The Shadowsocks status hook used the fail-closed Boolean `pids()` adapter across six alternative proxy processes. An unreadable process inventory could stop the scan early and be rendered as confirmed Running. dns2tcp and dnsproxy status used the same Boolean adapter.
+- Added a tri-state reducer: any confirmed RUNNING candidate wins; ABSENT is returned only when every candidate is confirmed absent; otherwise the aggregate remains UNKNOWN. The tunnel, dns2tcp and dnsproxy hooks also use `pids_presence()` without changing runtime lifecycle gates.
+- Shadowsocks, dns2tcp and dnsproxy WebUI rows now use a neutral label for UNKNOWN and reserve green for confirmed RUNNING. GNU89 aggregate-policy cases and source/UI/path-filter assertions are wired into HTTPD Security; exact-head Actions pending.
+
 ## 2026-12-06 UTC — Repair HTTPD process-status path-filter checker
 
 - On exact SHA `3b2f50700387f905dc09b26b900e26c46a2ebd73`, the new GNU89 tri-state mapping regression passed, as did earlier HTTPD checks. HTTPD Security failed only in its source/UI integration step: its Python checker searched for literal `\\n` text when delimiting YAML `push`/`pull_request` path blocks, then incorrectly reported `web_ex.c` uncovered.

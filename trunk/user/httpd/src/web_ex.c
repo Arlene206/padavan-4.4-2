@@ -2936,36 +2936,28 @@ do_dbconf(char *url, FILE *stream)
 
 static int shadowsocks_status_hook(int eid, webs_t wp, int argc, char **argv)
 {
-	int ss_status_code = pids("ss-redir");
-	if (ss_status_code == 0){
-		ss_status_code = pids("ssr-redir");
-	}
-	if (ss_status_code == 0){
-		ss_status_code = pids("v2ray");
-	}
-	if (ss_status_code == 0){
-		ss_status_code = pids("xray");
-	}
-
-	if (ss_status_code == 0){
-		ss_status_code = pids("trojan");
-	}
-	if (ss_status_code == 0){
-		ss_status_code = pids("ipt2socks");
-	}
-	websWrite(wp, "function shadowsocks_status() { return %d;}\n", ss_status_code);
-	int ss_tunnel_status_code = pids("ss-local");
-	websWrite(wp, "function shadowsocks_tunnel_status() { return %d;}\n", ss_tunnel_status_code);
+	enum process_presence ss_presence = PROCESS_PRESENCE_ABSENT;
+	int ss_status_code;
+	int ss_tunnel_status_code;
 	int ss_mode = nvram_get_int("ss_enable");
 	int ss_check_code = 2;
-	if ( ss_mode == 1)
-	{
-	ss_check_code = nvram_get_int("check_mode");
-	}
-	websWrite(wp, "function shadowsocks_check_status() { return %d;}\n", ss_check_code);
+
+	ss_presence = httpd_process_presence_any(ss_presence, pids_presence("ss-redir"));
+	ss_presence = httpd_process_presence_any(ss_presence, pids_presence("ssr-redir"));
+	ss_presence = httpd_process_presence_any(ss_presence, pids_presence("v2ray"));
+	ss_presence = httpd_process_presence_any(ss_presence, pids_presence("xray"));
+	ss_presence = httpd_process_presence_any(ss_presence, pids_presence("trojan"));
+	ss_presence = httpd_process_presence_any(ss_presence, pids_presence("ipt2socks"));
+	ss_status_code = httpd_process_status_code(ss_presence);
+	websWrite(wp, "function shadowsocks_status() { return %d;}\\n", ss_status_code);
+
+	ss_tunnel_status_code = httpd_process_status_code(pids_presence("ss-local"));
+	websWrite(wp, "function shadowsocks_tunnel_status() { return %d;}\\n", ss_tunnel_status_code);
+	if (ss_mode == 1)
+		ss_check_code = nvram_get_int("check_mode");
+	websWrite(wp, "function shadowsocks_check_status() { return %d;}\\n", ss_check_code);
 	return 0;
 }
-
 static int rules_count_hook(int eid, webs_t wp, int argc, char **argv)
 {
 	FILE *fstream = NULL;
@@ -3043,14 +3035,14 @@ static int pdnsd_status_hook(int eid, webs_t wp, int argc, char **argv)
 #if defined (APP_SHADOWSOCKS)
 static int dns2tcp_status_hook(int eid, webs_t wp, int argc, char **argv)
 {
-	int dns2tcp_status_code = pids("dns2tcp");
+	int dns2tcp_status_code = httpd_process_status_code(pids_presence("dns2tcp"));
 	websWrite(wp, "function dns2tcp_status() { return %d;}\n", dns2tcp_status_code);
 	return 0;
 }
 
 static int dnsproxy_status_hook(int eid, webs_t wp, int argc, char **argv)
 {
-	int dnsproxy_status_code = pids("dnsproxy");
+	int dnsproxy_status_code = httpd_process_status_code(pids_presence("dnsproxy"));
 	websWrite(wp, "function dnsproxy_status() { return %d;}\n", dnsproxy_status_code);
 	return 0;
 }

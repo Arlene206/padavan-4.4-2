@@ -390,31 +390,40 @@ setTimeout('document.getElementById("btn_ctime").style.display="none";',1000);
 		}
 		function fill_ss_status(status_code) {
 			var stext = "Unknown";
-			if (status_code == 0)
+			var label_class = "default";
+			if (status_code === 0) {
 				stext = "<#Stopped#>";
-			else if (status_code == 1)
+				label_class = "warning";
+			} else if (status_code === 1) {
 				stext = "<#Running#>";
-			$("ss_status").innerHTML = '<span class="label label-' + (status_code != 0 ? 'success' : 'warning') + '">' + stext + '</span>';
-			$("domestic_ip").innerHTML = '<iframe src="http://ip.3322.net" height="30" scrolling="no" frameborder="0" marginheight="0" marginwidth="0"></iframe>';
-			$("foreign_ip").innerHTML = '<iframe src="https://ifconfig.me/ip" height="30" scrolling="no" frameborder="0" marginheight="0" marginwidth="0"></iframe>';
-			$("gg_status").innerHTML = '<span><img alt="无法访问" src="https://www.google.com/favicon.ico?' + new Date().getTime() + '" /></span>';
+				label_class = "success";
+			}
+			$("ss_status").innerHTML = '<span class="label label-' + label_class + '">' + stext + '</span>';
 		}
 		function fill_dns2tcp_status(status_code) {
 			var stext = "Unknown";
-			if (status_code == 0)
+			var label_class = "default";
+			if (status_code === 0) {
 				stext = "<#Stopped#>";
-			else if (status_code == 1)
+				label_class = "warning";
+			} else if (status_code === 1) {
 				stext = "<#Running#>";
-			$("dns2tcp_status").innerHTML = '<span class="label label-' + (status_code != 0 ? 'success' : 'warning') + '">' +
+				label_class = "success";
+			}
+			$("dns2tcp_status").innerHTML = '<span class="label label-' + label_class + '">' +
 				stext + '</span>';
 		}
 		function fill_dnsproxy_status(status_code) {
 			var stext = "Unknown";
-			if (status_code == 0)
+			var label_class = "default";
+			if (status_code === 0) {
 				stext = "<#Stopped#>";
-			else if (status_code == 1)
+				label_class = "warning";
+			} else if (status_code === 1) {
 				stext = "<#Running#>";
-			$("dnsproxy_status").innerHTML = '<span class="label label-' + (status_code != 0 ? 'success' : 'warning') + '">' +
+				label_class = "success";
+			}
+			$("dnsproxy_status").innerHTML = '<span class="label label-' + label_class + '">' +
 				stext + '</span>';
 		}
 		var arrHashes = ["cfg", "add", "ssl", "cli", "log", "help"];

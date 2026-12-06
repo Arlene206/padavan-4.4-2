@@ -19,4 +19,18 @@ httpd_process_status_code(enum process_presence presence)
 	return -1;
 }
 
+/* Aggregate alternative processes without converting UNKNOWN to RUNNING. */
+static inline enum process_presence
+httpd_process_presence_any(enum process_presence current,
+			   enum process_presence candidate)
+{
+	if (current == PROCESS_PRESENCE_RUNNING ||
+	    candidate == PROCESS_PRESENCE_RUNNING)
+		return PROCESS_PRESENCE_RUNNING;
+	if (current == PROCESS_PRESENCE_ABSENT &&
+	    candidate == PROCESS_PRESENCE_ABSENT)
+		return PROCESS_PRESENCE_ABSENT;
+	return PROCESS_PRESENCE_UNKNOWN;
+}
+
 #endif /* HTTPD_PROCESS_STATUS_POLICY_H */

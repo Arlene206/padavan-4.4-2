@@ -215,6 +215,7 @@ jobs:
           test = Path("trunk/user/httpd/src/tests/httpd_process_status_policy.c").read_text()
           scut = Path("trunk/user/www/n56u_ribbon_fixed/scutclient.asp").read_text()
           mento = Path("trunk/user/www/n56u_ribbon_fixed/mentohust.asp").read_text()
+          shadowsocks = Path("trunk/user/www/n56u_ribbon_fixed/Shadowsocks.asp").read_text()
           workflow = Path(".github/workflows/httpd-security.yml").read_text()
 
           def body(text, signature):
@@ -241,6 +242,30 @@ jobs:
           assert "PROCESS_PRESENCE_RUNNING" in policy
           assert "PROCESS_PRESENCE_ABSENT" in policy and "return -1;" in policy
           assert "PROCESS_PRESENCE_UNKNOWN" in test
+          aggregate = body(source, "static int shadowsocks_status_hook(")
+          for process in ("ss-redir", "ssr-redir", "v2ray", "xray", "trojan", "ipt2socks"):
+              assert 'pids_presence("' + process + '")' in aggregate
+          assert "pids(" not in aggregate
+          assert 'httpd_process_status_code(pids_presence("ss-local"))' in aggregate
+          for signature, process in (
+              ("static int dns2tcp_status_hook(", "dns2tcp"),
+              ("static int dnsproxy_status_hook(", "dnsproxy"),
+          ):
+              hook = body(source, signature)
+              assert "httpd_process_status_code(pids_presence(" in hook
+              assert process in hook and "pids(" not in hook
+
+          for signature, status_id in (
+              ("function fill_ss_status(status_code)", "ss_status"),
+              ("function fill_dns2tcp_status(status_code)", "dns2tcp_status"),
+              ("function fill_dnsproxy_status(status_code)", "dnsproxy_status"),
+          ):
+              renderer = body(shadowsocks, signature)
+              assert 'var label_class = "default";' in renderer
+              assert "status_code === 0" in renderer and 'label_class = "warning";' in renderer
+              assert "status_code === 1" in renderer and 'label_class = "success";' in renderer
+              assert "label-' + label_class" in renderer and status_id in renderer
+
           for page, status_id in ((scut, "scutclient_status"), (mento, "mentohust_status")):
               renderer = body(page, "function fill_status(status_code)")
               assert 'var label_class = "default";' in renderer
@@ -256,6 +281,7 @@ jobs:
               "trunk/user/httpd/src/tests/httpd_process_status_policy.c",
               "trunk/user/www/n56u_ribbon_fixed/scutclient.asp",
               "trunk/user/www/n56u_ribbon_fixed/mentohust.asp",
+              "trunk/user/www/n56u_ribbon_fixed/Shadowsocks.asp",
           )
           for path in required:
               for filters in (push, pull):
@@ -263,7 +289,7 @@ jobs:
                               for line in filters.splitlines()
                               if line.strip().startswith("- ")]
                   assert any(fnmatchcase(path, pattern) for pattern in patterns), path
-          print("HTTPD SCUT/MentoHUST UNKNOWN UI integration: PASS")
+          print("HTTPD SCUT/MentoHUST/Shadowsocks UNKNOWN UI integration: PASS")
           PY
 
       - name: Verify NVRAM profile I/O fails closed before mutation
