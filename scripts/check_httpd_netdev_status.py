@@ -1,11 +1,23 @@
 #!/usr/bin/env python3
 """Check the HTTPD network-device stats snapshot/error contract."""
 
+from fnmatch import fnmatchcase
 from pathlib import Path
 
 WEB = Path("trunk/user/httpd/src/web_ex.c")
 PAGE = Path("trunk/user/www/n56u_ribbon_fixed/Main_TrafficMonitor_realtime.asp")
 WORKFLOW = Path(".github/workflows/httpd-security.yml")
+
+def path_filter_covers(filters: str, path: str) -> bool:
+    """Match a source path against exact or glob entries in a workflow path list."""
+    for line in filters.splitlines():
+        entry = line.strip()
+        if not entry.startswith("- "):
+            continue
+        pattern = entry[2:].strip().strip('"').strip("'")
+        if fnmatchcase(path, pattern):
+            return True
+    return False
 POLICY = Path("trunk/user/httpd/src/httpd_netdev_policy.h")
 TEST = Path("trunk/user/httpd/src/tests/httpd_netdev_policy.c")
 
@@ -109,9 +121,15 @@ def main() -> None:
         "trunk/user/www/n56u_ribbon_fixed/Main_TrafficMonitor_realtime.asp",
         "scripts/check_httpd_netdev_status.py",
     )
+    # The workflow intentionally uses directory globs; validate coverage rather
+    # than requiring every changed source path to be repeated as a literal YAML item.
+    assert path_filter_covers('      - "trunk/user/httpd/src/**"',
+                              "trunk/user/httpd/src/web_ex.c")
+    assert not path_filter_covers('      - "trunk/user/rc/src/**"',
+                                 "trunk/user/httpd/src/web_ex.c")
     for path in required_paths:
-        assert f'      - "{path}"' in push, f"missing push path: {path}"
-        assert f'      - "{path}"' in pr, f"missing PR path: {path}"
+        assert path_filter_covers(push, path), f"missing push path: {path}"
+        assert path_filter_covers(pr, path), f"missing PR path: {path}"
 
     assert "Verify HTTPD network-device counter snapshots fail closed" in workflow
     assert "python3 scripts/check_httpd_netdev_status.py" in workflow
