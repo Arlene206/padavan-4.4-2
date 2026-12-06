@@ -1,3 +1,11 @@
+## 2026-12-06 — Normalize home-link readlink length contract
+
+- Exact 98c188ed Storage run #47679591376 reached the final storage source checker; the production readlink bound, new symlink target policy and C policy regression were present, but the checker failed because it expected an uncast expression while the implementation correctly uses `(size_t)home_admin_link_length`.
+- Normalized whitespace in the extracted function and updated the assertion to require the casted bound check. No production source behavior changed in this checker-only slice.
+- Exact 98c Process inventory #47679591332 was cancelled by the follow-up commit before completion. Exact 2cef Storage #47679814123 and Process #47679813731 are queued/in progress; no exact-head conclusion yet. Physical router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Confine descriptor-relative staged unlink to leaf names
 
 - Review of `config_file_unlink_staged_at(directory_fd, stage_name)` found that it accepted any non-empty string. `../name` or `subdir/name` could escape the intended leaf entry even though the parent directory descriptor was pinned.
