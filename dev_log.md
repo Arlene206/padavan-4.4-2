@@ -1,3 +1,11 @@
+## 2026-12-07 — Align XUPnPD source markers with bounded syscall wrappers
+
+- Static preflight found that the EINTR hardening changed the policy call sites to `xupnpd_config_directory_*_with_retry()`, while the checker still expected the old raw `fstatat()` call and macro invocations with caller-local names. Replaced those stale markers with the actual compact source expressions and all wrapped call sites; the production header and C regression are unchanged.
+- Product commit `adfbb1dbad8fe14d1c4b7d36f0d6dd5666e63bef` had WAN route run #47699988319 queued and XY-C1 run #47699988342 in progress when this correction was prepared. The new exact-head workflows must be checked independently; no result transfers between SHAs.
+- No local checkout is available; local compilation and source-check execution were NOT RUN. This is checker-only; L3 still requires the product commit's exact XY-C1 Build/TRX/artifact result. Router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Bound EINTR retries in the XUPnPD staged-tree durability walk
 
 - The recursive sync helper used raw `openat`, `fstatat`, `fstat` and `readdir` calls. A transient signal interruption could abort config publication even though each operation is read-only and safe to retry. Added eight-retry bounded wrappers for all four tree-walk operations; non-EINTR errors and persistent interruptions still fail closed, so incomplete trees are never published.

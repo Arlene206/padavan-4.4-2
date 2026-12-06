@@ -109,7 +109,6 @@ for marker in (
     "ops->discard_stage(context,stage_path)",
     "errno=status;",
     "config_file_open_parent_dir(directory_path,directory_name,sizeof(directory_name))",
-    "fstatat(dirfd(directory),entry->d_name,&path_stat,AT_SYMLINK_NOFOLLOW)",
     "S_ISLNK(path_stat.st_mode)",
     "config_file_sync_fd(entry_fd)",
     "returnconfig_file_sync_fd(directory_fd);",
@@ -118,9 +117,12 @@ for marker in (
     "staticinlineintxupnpd_config_directory_fstatat_with_retry",
     "staticinlineintxupnpd_config_directory_fstat_with_retry",
     "staticinlinestructdirent*xupnpd_config_directory_readdir_with_retry",
+    "scan_fd=xupnpd_config_directory_openat_with_retry(directory_fd,\".\",O_RDONLY|O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC)",
     "entry=xupnpd_config_directory_readdir_with_retry(directory);",
-    "XUPNPD_CONFIG_DIRECTORY_FSTATAT(dirfd(directory),entry->d_name,&path_stat,AT_SYMLINK_NOFOLLOW)",
-    "XUPNPD_CONFIG_DIRECTORY_FSTAT(entry_fd,&opened_stat)",
+    "if(xupnpd_config_directory_fstatat_with_retry(dirfd(directory),entry->d_name,&path_stat,AT_SYMLINK_NOFOLLOW)!=0)",
+    "entry_fd=xupnpd_config_directory_openat_with_retry(dirfd(directory),entry->d_name,O_RDONLY|O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC)",
+    "if(xupnpd_config_directory_fstat_with_retry(entry_fd,&opened_stat)!=0)",
+    "entry_fd=xupnpd_config_directory_openat_with_retry(dirfd(directory),entry->d_name,O_RDONLY|O_NOFOLLOW|O_NONBLOCK|O_CLOEXEC)",
 ):
     assert marker in copy_policy_compact, marker
 
