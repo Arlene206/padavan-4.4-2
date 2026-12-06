@@ -1,3 +1,10 @@
+## 2026-12-06 — Correct AliDDNS retry-lock race regression fixture and PID-unique staging
+
+- The first exact-head AliDDNS run #47652722188 reached the lifecycle race regression after shell syntax, signed API, IPv4, IPv6, DNS and custom-script checks passed. It failed at the sentinel comparison because the test wrote the two-character sequence backslash-n instead of a newline; the reported target-content mismatch was a fixture false negative, not proof that rename followed the symlink.
+- Review of the committed production blob also found the stage candidate had .stage.$.<attempt> instead of including shell PID $$. The Git text API replacement-string expansion interpreted $$ as one literal dollar while constructing the commit. Use a replacement callback for literal dollar-bearing shell source and require the PID sequence in the Python source contract.
+- This follow-up restores .stage.$$.$attempt and changes the sentinel to a real newline. The injected symlink immediately before mv -fT -- still checks that the victim content is unchanged, final lock is a regular file, and stage directory is cleaned.
+- Exact c4a0919 workflow #47652722188: API transport, public IPv4, WAN IPv6, DNS lifecycle and custom-script steps PASS; lifecycle lock step FAILED at that fixture. New exact-head AliDDNS run is the gate for this correction. Exact c4a XY-C1 #47652722159 was in progress before Build; TRX/artifact pending.
+
 ## 2026-12-06 — Publish AliDDNS retry cooldown through an atomic no-follow rename
 
 - `aliddns_restart_lock_write()` previously validated the destination with `-L`, `-f` and `stat`, then opened the live path using shell redirection. Sticky writable parents are intentionally supported; another user can create a symlink after the checks and before the redirection, causing the privileged process to truncate the symlink target.

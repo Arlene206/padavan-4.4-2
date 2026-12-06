@@ -379,7 +379,7 @@ aliddns_restart_lock_write() {
 	aliddns_lock_stage_attempt=0
 	aliddns_lock_stage_dir=
 	while [ "$aliddns_lock_stage_attempt" -lt 16 ]; do
-		aliddns_lock_stage_candidate="$aliddns_lock_dir/.${aliddns_lock_base}.stage.$.$aliddns_lock_stage_attempt"
+		aliddns_lock_stage_candidate="$aliddns_lock_dir/.${aliddns_lock_base}.stage.$$.$aliddns_lock_stage_attempt"
 		if (umask 077; mkdir "$aliddns_lock_stage_candidate") 2>/dev/null; then
 			aliddns_lock_stage_dir=$aliddns_lock_stage_candidate
 			break

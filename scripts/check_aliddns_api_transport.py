@@ -992,6 +992,7 @@ require('[ -L "$aliddns_lock_dir" ]' in lock_writer and
         '[ ! -f "$aliddns_lock_path" ]' in lock_writer and
         'if [ -L "$aliddns_lock_path" ]; then' in lock_writer and
         'while [ "$aliddns_lock_stage_attempt" -lt 16 ]; do' in lock_writer and
+        'stage.$$.$aliddns_lock_stage_attempt' in lock_writer and
         '(umask 077; mkdir "$aliddns_lock_stage_candidate")' in lock_writer and
         'printf \'%s\\n\' "$aliddns_lock_value" > "$aliddns_lock_stage_file"' in lock_writer and
         'mv -fT -- "$aliddns_lock_stage_file" "$aliddns_lock_path"' in lock_writer and

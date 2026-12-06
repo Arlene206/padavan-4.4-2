@@ -580,7 +580,7 @@ aliddns_restart_lock_write "$LOCK_PARENT/sticky.lock" 17 || {
 # The publisher must replace the directory entry and never truncate its target.
 RACE_TARGET="$TEST_DIR/restart-lock-race-target"
 RACE_LOCK="$LOCK_PARENT/restart-lock-raced"
-printf '%s\\n' "protected retry-lock victim" > "$RACE_TARGET"
+printf '%s\n' "protected retry-lock victim" > "$RACE_TARGET"
 RACE_INJECTED=0
 mv() {
 	if [ "$#" -eq 4 ] && [ "$1" = "-fT" ] && [ "$2" = "--" ] && [ "$4" = "$RACE_LOCK" ]; then
