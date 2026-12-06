@@ -1,3 +1,9 @@
+## 2026-12-06 UTC — Correct the Shadowsocks probe-guard source assertion
+
+- Review of the generated HTTPD inline Python found that the new guard assertion had escaped newline/tab literals twice, so it would compare backslash characters instead of the C source's actual whitespace.
+- The assertion now builds the expected C indentation and line separator from `chr(9)` and `chr(10)`. This is a checker-only correction; the process-probe short-circuit source is unchanged.
+- Exact-head HTTPD Security remains to be checked before considering the optimization slice complete.
+
 ## 2026-12-06 UTC — Short-circuit confirmed Shadowsocks status probes
 
 - After tri-state aggregation was introduced, the status hook queried all six alternative proxy processes on every page load, even when an earlier probe had already confirmed RUNNING. Each query scans process inventory, making the normal active-service path do unnecessary repeated `/proc` work.

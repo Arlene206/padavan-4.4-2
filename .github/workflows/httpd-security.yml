@@ -256,9 +256,12 @@ jobs:
           assert "pids(" not in aggregate
           assert aggregate.count("if (ss_presence != PROCESS_PRESENCE_RUNNING)") == len(processes) - 1
           for process in processes[1:]:
-              guarded_probe = ('if (ss_presence != PROCESS_PRESENCE_RUNNING)\\n'
-                               '\\t\\tss_presence = httpd_process_presence_any(ss_presence, '
-                               'pids_presence("' + process + '"));')
+              guarded_probe = (
+                  chr(9) + "if (ss_presence != PROCESS_PRESENCE_RUNNING)" +
+                  chr(10) + chr(9) * 2 +
+                  "ss_presence = httpd_process_presence_any(ss_presence, " +
+                  'pids_presence("' + process + '"));'
+              )
               assert guarded_probe in aggregate, process
           assert 'httpd_process_status_code(pids_presence("ss-local"))' in aggregate
           for signature, process in (
