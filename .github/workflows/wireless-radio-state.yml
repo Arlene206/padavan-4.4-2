@@ -247,6 +247,7 @@ jobs:
           ralink_source = (rc / "ralink.c").read_text()
           rc_source = (rc / "rc.c").read_text()
           workflow = Path(".github/workflows/wireless-radio-state.yml").read_text()
+          chr = chr
           notification_policy = (rc / "wireless_radio_policy.h").read_text()
           notification_test = (rc / "tests/wireless_radio_policy.c").read_text()
           guest_policy = (rc / "wireless_guest_isolation_policy.h").read_text()
@@ -2377,8 +2378,8 @@ jobs:
           from pathlib import Path
 
           workflow = Path(".github/workflows/wireless-radio-state.yml").read_text()
-          push_paths = workflow.split("  push:\\n    paths:\\n", 1)[1].split("\\n  pull_request:", 1)[0]
-          pull_request_paths = workflow.split("  pull_request:\\n    paths:\\n", 1)[1].split("\\njobs:", 1)[0]
+          push_paths = workflow.split("  push:" + chr(10) + "    paths:" + chr(10), 1)[1].split(chr(10) + "  pull_request:", 1)[0]
+          pull_request_paths = workflow.split("  pull_request:" + chr(10) + "    paths:" + chr(10), 1)[1].split(chr(10) + "jobs:", 1)[0]
           source_path = '"trunk/user/rc/src/btn_action.c"'
           assert source_path in push_paths, "GPIO action source must trigger push validation"
           assert source_path in pull_request_paths, "GPIO action source must trigger PR validation"
