@@ -24,6 +24,7 @@
 #include "process_inventory.h"
 
 #include "defaults.h"
+#include "shutils_chomp_policy.h"
 
 #define MAX_FILE_LINE_SIZE	2048
 
@@ -158,13 +159,8 @@ extern void logmessage(char *logheader, char *fmt, ...);
 # define isblank(c) ((c) == ' ' || (c) == '\t')
 #endif
 
-/* Strip trailing CR/NL from string <s> */
-#define chomp(s) ({ \
-	char *c = (s) + strlen((s)) - 1; \
-	while ((c > (s)) && (*c == '\n' || *c == '\r')) \
-		*c-- = '\0'; \
-	s; \
-})
+/* Strip trailing CR/NL from string <s>, including empty strings. */
+#define chomp(s) shutils_chomp(s)
 
 /* Simple version of _eval() (no timeout and wait for child termination) */
 #define eval(cmd, args...) ({ \

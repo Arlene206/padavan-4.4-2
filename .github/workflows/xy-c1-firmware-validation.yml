@@ -782,6 +782,7 @@ on:
       - "trunk/user/shared/src/time_zone_mapping_policy.h"
       - "trunk/user/shared/src/text_file_compare_policy.h"
       - "trunk/user/shared/src/shutils_fd2str_policy.h"
+      - "trunk/user/shared/src/shutils_chomp_policy.h"
       - "trunk/user/shared/src/ether_addr_parse_policy.h"
       - "trunk/user/shared/src/sysinfo_swap_policy.h"
       - "trunk/user/shared/src/shutils_sync_wait_policy.h"

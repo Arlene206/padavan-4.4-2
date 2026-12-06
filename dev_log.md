@@ -1,3 +1,11 @@
+## 2026-12-06 — Make chomp safe for empty and one-byte strings
+
+- The public `chomp(s)` macro formed `s + strlen(s) - 1`, which is before the object for an empty string; its `c > s` guard also left a one-byte CR/LF string untrimmed.
+- Replaced the statement-expression macro with a single-evaluation inline helper that treats NULL/empty input safely and removes trailing CR/LF while length is nonzero. Added GNU89 ASan/UBSan regression for empty, NULL, one-byte LF/CR, repeated suffixes, internal line breaks and ordinary strings.
+- Standalone sanitizer regression passed locally. Exact-head shared-stdio and XY-C1 Build/TRX/artifact validation remain required; physical router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Continue fd2str reads after short positive results
 
 - `fd2str()` treated every `read(2)` result smaller than the requested chunk as EOF. POSIX permits short positive reads before EOF (for example, pipes and some special files), so `file2str()` could return truncated content.

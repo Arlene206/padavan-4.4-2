@@ -40,6 +40,9 @@ try:
     compare_regression = (shared / "tests/text_file_compare_policy.c").read_text()
     fd2str_policy = (shared / "shutils_fd2str_policy.h").read_text()
     fd2str_regression = (shared / "tests/shutils_fd2str_policy.c").read_text()
+    chomp_policy = (shared / "shutils_chomp_policy.h").read_text()
+    chomp_regression = (shared / "tests/shutils_chomp_policy.c").read_text()
+    shutils_header = (shared / "shutils.h").read_text()
     compare_text = body(shutils, "compare_text_files(")
     compare_compact = " ".join(compare_text.split()).replace("( ", "(")
     require('#include "text_file_compare_policy.h"' in shutils,
@@ -61,6 +64,21 @@ try:
     ):
         require(marker in compare_regression,
                 f"comparison regression must retain {marker!r}")
+
+    require('#include "shutils_chomp_policy.h"' in shutils_header,
+            "shutils.h must include the bounded chomp policy")
+    require("#define chomp(s) shutils_chomp(s)" in shutils_header,
+            "the public chomp macro must avoid empty-string pointer underflow")
+    require("while (length > 0U" in chomp_policy,
+            "chomp policy must check the length before indexing the last byte")
+    for marker in (
+        "test_empty_and_null",
+        "test_single_character_newlines",
+        "test_trailing_and_internal_bytes",
+        "Shared chomp empty/single-byte boundary policy: PASS",
+    ):
+        require(marker in chomp_regression,
+                f"chomp regression must retain {marker!r}")
 
     fd_reader = body(shutils, "fd2str(")
     safe_reader = body(shutils, "safe_fread(")
