@@ -1357,6 +1357,22 @@ main(void)
 		"0.0.0.0/0 198.51.100.11") == 0);
 	assert(strcmp(dhcp_lease_effective_ms_route_list(0, NULL), "") == 0);
 
+	/* Option 121 overrides option 33, including malformed legacy input. */
+	assert(strcmp(dhcp_lease_effective_legacy_route_list(
+		1, "192.0.2.0/198.51.100.20"), "") == 0);
+	assert(strcmp(dhcp_lease_effective_legacy_route_list(
+		1, "malformed ignored option 33"), "") == 0);
+	assert(dhcp_lease_legacy_route_list_is_valid(
+		dhcp_lease_effective_legacy_route_list(
+			1, "malformed ignored option 33"), 128U, 1));
+	assert(strcmp(dhcp_lease_effective_legacy_route_list(
+		0, "192.0.2.0/198.51.100.21"),
+		"192.0.2.0/198.51.100.21") == 0);
+	assert(!dhcp_lease_legacy_route_list_is_valid(
+		dhcp_lease_effective_legacy_route_list(
+			0, "malformed option 33"), 128U, 1));
+	assert(strcmp(dhcp_lease_effective_legacy_route_list(0, NULL), "") == 0);
+
 	assert(dhcp_lease_decimal_is_valid("1500", 576, 1500, &number) && number == 1500);
 	assert(dhcp_lease_decimal_is_valid("0", 0, INT_MAX, &number) && number == 0);
 	assert(!dhcp_lease_decimal_is_valid("-1", 0, INT_MAX, &number));

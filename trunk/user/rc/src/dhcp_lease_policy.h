@@ -1012,6 +1012,19 @@ dhcp_lease_classless_default_gateway(const char *route_list, char *gateway,
  * The returned string is the effective list stored for route installation;
  * a present-but-empty option 121 must suppress option 249 as well.
  */
+/*
+ * RFC3442 option 121 supersedes the legacy Static Routes option 33.
+ * A present option 121 suppresses option 33 even when its route list is empty.
+ */
+static inline char *
+dhcp_lease_effective_legacy_route_list(int routes_rfc_present, char *routes)
+{
+	if (routes_rfc_present)
+		return "";
+	return routes ? routes : "";
+}
+
+
 static inline char *
 dhcp_lease_effective_ms_route_list(int routes_rfc_present, char *routes_ms)
 {
