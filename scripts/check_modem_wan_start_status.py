@@ -1539,11 +1539,11 @@ assert "if (final_presence == PROCESS_PRESENCE_RUNNING) return EBUSY;" in ftp_st
 assert "if (final_presence == PROCESS_PRESENCE_UNKNOWN && probe_errno > 0) return probe_errno;" in ftp_stop_fw_policy
 assert "return EIO;" in ftp_stop_fw_policy
 ftp_stop_fw_test = compact(body(FTP_POLICY_TEST_SOURCE, "main(void)"))
-assert "ftp_stop_firewall_state_status(PROCESS_PRESENCE_ABSENT,EACCES) == 0" in ftp_stop_fw_test
-assert "ftp_stop_firewall_state_status(PROCESS_PRESENCE_RUNNING,EACCES) == EBUSY" in ftp_stop_fw_test
-assert "ftp_stop_firewall_state_status(PROCESS_PRESENCE_UNKNOWN,EACCES) == EACCES" in ftp_stop_fw_test
-assert "ftp_stop_firewall_state_status(PROCESS_PRESENCE_UNKNOWN,0) == EIO" in ftp_stop_fw_test
-assert "ftp_stop_firewall_state_status((enum process_presence)9,EACCES) == EIO" in ftp_stop_fw_test
+assert "ftp_stop_firewall_state_status(PROCESS_PRESENCE_ABSENT, EACCES) == 0" in ftp_stop_fw_test
+assert "ftp_stop_firewall_state_status(PROCESS_PRESENCE_RUNNING, EACCES) == EBUSY" in ftp_stop_fw_test
+assert "ftp_stop_firewall_state_status(PROCESS_PRESENCE_UNKNOWN, EACCES) == EACCES" in ftp_stop_fw_test
+assert "ftp_stop_firewall_state_status(PROCESS_PRESENCE_UNKNOWN, 0) == EIO" in ftp_stop_fw_test
+assert "ftp_stop_firewall_state_status((enum process_presence)9, EACCES) == EIO" in ftp_stop_fw_test
 assert "int control_ftp_fw(void);" in HEADER
 ftp_restart = compact(body(STORAGE_SOURCE, "restart_ftpd(void)"))
 assert "firewall_status = control_ftp_fw();" in ftp_restart

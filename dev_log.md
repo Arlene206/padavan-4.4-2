@@ -1,3 +1,11 @@
+## 2026-12-06 — Correct FTP checker spacing and restore mandatory handoff contract
+
+- Exact checker-sync commit `0284445c` made the IPv6 service-type workflow PASS. USB modem and Firewall Startup advanced past the previous stale helper signature, then failed because the new FTP policy assertions omitted the source's spaces after commas and around comparison operators; the checker compacts whitespace to single spaces.
+- The AI handoff workflow also caught that the replacement handoff omitted required current-state/anti-churn headings and the exact mandatory end-of-session checkpoint rule. Restored the protocol-required structure and retained live state, first action and no-fabrication boundaries.
+- This is a checker/handoff correction only; FTP production code and OpenVPN staged unlink are unchanged. Exact-head reruns pending; firmware L3/L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Synchronize FTP and OpenVPN IPv6 source contracts with staged APIs
 
 - Exact `310f17c0` `vsftpd-config` run #47683067494 passed. Firewall Startup #47683067477 and XY-C1 #47683067498 reached and passed their earlier C regressions, then failed in `scripts/check_modem_wan_start_status.py:1530`: it still expected the old one-argument FTP state helper and duplicated UNKNOWN errno handling.
