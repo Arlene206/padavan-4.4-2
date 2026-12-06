@@ -1,3 +1,9 @@
+## 2026-12-06 18:41 CST (UTC+8) — Match the eject errno checker to the partition-header fallback
+
+- Exact SHA `736ee48be1cf292db6b9ef8ab3c644e592b0d468`: USB storage hotplug #47639503172 failed only in `scripts/check_storage_safe_remove.py`'s source-order requirement for `storage_stage_ejected_partitions()`. The checker required the literal `saved_errno = EIO;`, but the implementation correctly differentiates an absent `/proc/partitions` header as EINVAL and a malformed inventory after a valid header as EIO via `saved_errno = header_seen ? EIO : EINVAL;`.
+- Relaxed only the source assertion to accept either the common EIO fallback or this explicitly classified header-sensitive EIO/EINVAL fallback for the partition collector. Ordering, EINVAL parse classification, ENOMEM allocation classification, read/close errno capture and restored errno assertions remain mandatory.
+- This is a checker correction; no production code changed. Exact-head storage hotplug GNU89/source regressions must rerun. Exact 736 HTTPD #47639503095 and workflow syntax validator #47639503166 passed; AI docs on 70af #47639623774 failed the literal cross-session governance phrase, restored in `ddd03e4d` and awaiting rerun.
+
 ## 2026-12-06 18:40 CST (UTC+8) — Restore exact atomic-main and context-exhaustion handoff rules
 
 - Exact SHA `70af0618ab27ee86140d6806165a66a0dc2b3c0c`: AI handoff #47639623774 passed the checkpoint phrase after the preceding correction, then failed the next checker gate because `SESSION_HANDOFF.md` lacked the literal `one atomic main commit` and `Before context exhaustion` requirements.

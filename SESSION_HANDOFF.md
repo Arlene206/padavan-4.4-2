@@ -8,14 +8,15 @@
 
 ## Active task
 
-1. Verify exact-head YAML syntax validator, HTTPD and USB storage hotplug after this indentation repair. Ensure the jobs are nonempty and test both save→unlock→retry→restore contracts.
-2. Check exact-SHA XY-C1 Build/TRX/artifact; do not infer L3 from workflow-only changes.
-3. While Actions are pending, continue an independent production-source reliability defect and its regression, avoiding duplicate storage inventory work.
+1. Verify the exact-head storage hotplug workflow after correcting the checker to accept the valid header-sensitive EIO/EINVAL fallback in `storage_stage_ejected_partitions()`. Confirm GNU89/source checks pass.
+2. Verify the exact-head AI handoff contract after restoring all literal cross-session rules. Check HTTPD and YAML validation on the same source lineage.
+3. Continue an independent production-source reliability defect while unrelated Actions are pending; do not repeat the completed storage inventory fixes.
 
 ## Verification boundary
 
-- Exact 2be53aeb: HTTPD #47639365212 and storage-hotplug #47639364146 failed immediately with zero jobs due malformed embedded YAML indentation; AI handoff #47639366812, YAML validator #47639366825, MiniUPnP UDP #47639366792, 802.1x #47639366876 and MiniUPnP select #47639366873 were in progress at last check.
-- This repair's exact-head CI remains pending until fetched. MIPS/uClibc runtime and physical-router L4 NOT VERIFIED.
+- Exact 2be53aeb: HTTPD #47639365212 and storage-hotplug #47639364146 failed immediately with zero jobs due malformed embedded YAML indentation; fixed in `736ee48b`.
+- Exact 736ee48b: YAML validator #47639503166 PASS, HTTPD #47639503095 PASS, workflow-size guard #47639503179 PASS; storage-hotplug #47639503172 FAIL in the checker because its fallback assertion did not accept `header_seen ? EIO : EINVAL`. The checker correction is this commit. AI docs #47639503173 initially failed because the handoff lacked the mandatory checkpoint sentence; exact required checkpoint restored in 70af, and missing `one atomic main commit` / `Before context exhaustion` restored in ddd.
+- Exact ddd AI handoff #47639732377 was queued at last check; all exact-head CI for this storage checker correction is pending. MIPS/uClibc runtime and physical-router L4 NOT VERIFIED.
 
 ## Exact first action for next GPT
 

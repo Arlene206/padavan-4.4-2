@@ -634,10 +634,15 @@ for snapshot_name, proc_path, parser_name, complete_name in (
     incomplete = snapshot.index("if (!" + complete_name, close_call)
     restore = snapshot.index("errno = saved_errno;", incomplete)
     failure_return = snapshot.index("return -1;", restore)
+    errno_fallback = snapshot[incomplete:restore]
+    fallback_valid = "saved_errno = EIO;" in errno_fallback
+    if snapshot_name == "storage_stage_ejected_partitions(":
+        fallback_valid = fallback_valid or (
+            "saved_errno = header_seen ? EIO : EINVAL;" in errno_fallback
+        )
     require(open_reset < open_call < parse_call < parse_errno < alloc_call < alloc_errno <
             read_call < read_errno < close_reset < close_call < close_errno <
-            incomplete < restore < failure_return and
-            "saved_errno = EIO;" in snapshot[incomplete:],
+            incomplete < restore < failure_return and fallback_valid,
             snapshot_name + " must preserve normalized open/parse/allocation/read/close errno")
 
 # A physical unplug notification is delivered after /proc/partitions no
