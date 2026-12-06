@@ -1,3 +1,11 @@
+## 2026-12-06 UTC — Correct newline delimiter in teardown source checker
+
+- Exact Process lifecycle run `#47602083541` passed the complete shell teardown and startup regression sequence, including the new host-link ordering test, then the source checker raised `ValueError` because the previous patch searched for the two literal characters backslash+n rather than a newline before the function-closing brace.
+- Replace the escaped delimiter with `chr(10) + "}"` so the checker locates the actual shell function terminator without Python escape ambiguity. No production source or host regression behavior changes.
+- Re-run the exact Process lifecycle workflow on the corrected commit; `#47602083541` remains FAIL due solely to the checker delimiter defect.
+
+---
+
 ## 2026-12-06 UTC — Anchor teardown ordering check to the actual unmount call
 
 - The exact Process-lifecycle run `#47601914390` successfully executed the new teardown regression: both successful host-link restoration and the deliberately failed home-path case passed, and the startup rollback regression also passed. The job then failed in the Python static checker because its pre-existing `stop_caller.index("optware_lifecycle_umount_opt")` search now matched the new explanatory comment before the final package-client check, rather than the actual unmount call.

@@ -232,7 +232,7 @@ require(package_check_first < service_stop < package_check_second < swap_stop <
         "package clients must be rechecked after service stop and swap release")
 
 restore_function_start = stop_caller.index("optware_restore_host_links()")
-restore_function_end = stop_caller.index("\\n}", restore_function_start)
+restore_function_end = stop_caller.index(chr(10) + "}", restore_function_start)
 restore_call = stop_caller.index("if ! optware_restore_host_links; then")
 require(unmount < restore_call < stop_caller.rindex("optware_lifecycle_lock_release") and
         "rm -f /home/admin" not in stop_caller[:restore_call] and
