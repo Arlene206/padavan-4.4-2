@@ -1,39 +1,40 @@
 # SESSION HANDOFF
 
-## Latest active slice — Prevent XUPnPD cleanup from unlinking an unowned mkstemp path
+## Latest active slice — Restore complete development history after documentation truncation
 
-- Parent main before this atomic slice: cf27828082bdc5618c3d3023416e3e30b9106cb9.
-- xupnpd_config_tempfile_open() left its mutable template nonempty after mkstemp() failure. The caller, start_xupnpd_locked(), executes common prepare-failure cleanup and calls dnsmasq_file_discard() for nonempty common_stage and runtime_stage; this could unlink a pathname that the failed allocation never created.
-- Added an injectable allocator and clear the output path before returning from failed setup/formatting. Preserve original allocator errno. Owned stages continue to be cleaned normally.
-- Added a GNU89 sentinel regression: the allocator mutates the template to an existing file then returns EEXIST; the output must be empty, caller's nonempty-path cleanup guard must skip unlink, sentinel and last-good config must remain unchanged. XUPnPD security workflow and Process lifecycle source checker assert this ownership contract.
-- Parent SHA cf27828082bdc5618c3d3023416e3e30b9106cb9: AI handoff #47713909851 PASS. Process lifecycle #47713909950 was still IN_PROGRESS at last poll; its IGMPproxy, XUPnPD and shared-library/RC checks were not yet complete. Exact-head Actions are required for this new commit.
-- No local checkout; GNU89/ASan/UBSan NOT RUN locally. Physical router L4 NOT VERIFIED.
+- Parent main before this atomic documentation repair: 249197242b5e74bd1f6d35b0affb9ea9b17d6826.
+- The preceding source commit correctly hardened XUPnPD mkstemp path ownership, but its dev_log.md write accidentally replaced the historical archive with only the new entry. Exact AI handoff run #47714361189 failed with: "dev_log.md must retain at least 20 complete newest entries; found 1".
+- Restored the full 74-entry dev_log.md from the exact parent commit cf27828082bdc5618c3d3023416e3e30b9106cb9 and prepended the new XUPnPD stage-ownership record. The restored file contains 75 dated entries; no historical content was dropped.
+- Exact-source XUPnPD config-security run #47714361269 PASS on SHA 249197242b5e74bd1f6d35b0affb9ea9b17d6826, including GNU89 compile/run and source contract. AI handoff #47714361189 failed only on the truncated log count. Process lifecycle #47714361290, NVRAM #47714361311 and XY-C1 #47714361114 were still IN_PROGRESS at the last poll. Parent Process lifecycle #47713909950 on SHA cf27828082bdc5618c3d3023416e3e30b9106cb9 completed SUCCESS, including IGMPproxy, XUPnPD and shared-library/RC checks.
+- This commit restores documentation history only; new exact-head AI handoff validation is required. No local checkout, so no local tests/build claimed. Physical router L4 NOT VERIFIED.
 
 ## Cross-session execution mandate
 
-Recover once, then execute. Use one atomic main commit per logical slice: create all blobs, one complete tree and one commit; update main only with force:false and expected_sha equal to the parent head. Never force-push. Before context exhaustion, close the active safe slice, commit it, and leave an accurate first task with exact SHA/test/CI state for the next session. Do not repeat the completed startup audit.
+Recover once, then execute. Use one atomic main commit per logical slice: create all blobs, one complete tree and one commit; update main only with force:false and expected_sha equal to the parent head. Never force-push. Before context exhaustion, close the active safe slice and leave an accurate first next action with exact SHA/test/CI state. Do not repeat the completed startup audit.
 
 ## Current repository state
 
-- Repository: Arlene206/padavan-4.4-2; parent main before this slice: cf27828082bdc5618c3d3023416e3e30b9106cb9.
+- Repository: Arlene206/padavan-4.4-2; parent main before this repair: 249197242b5e74bd1f6d35b0affb9ea9b17d6826.
 - Frozen backup branch backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807; unchanged/read-only.
-- Root dev_log.md had 74 dated records before this slice and has 75 after it, below the 120-record rotation threshold.
+- Restored root dev_log.md contains 75 dated records, with the complete historical archive retained.
+- Previous source commit 249197242b5e74bd1f6d35b0affb9ea9b17d6826 has XUPnPD config-security #47714361269 PASS; Process lifecycle #47714361290, NVRAM #47714361311 and XY-C1 #47714361114 were pending at last poll. AI handoff #47714361189 failed on the now-restored log archive count.
 
 ## Active task
 
-1. P0 — Inspect exact-head XUPnPD config-security workflow; require the failed-mkstemp collision-sentinel binary and static clear-before-return contract to pass under GNU89/ASan/UBSan.
-2. Poll Process lifecycle #47713909950 only as parent evidence for SHA cf27828082bdc5618c3d3023416e3e30b9106cb9. It must finish IGMPproxy, XUPnPD and shared-library/RC regressions; any result does not validate this new commit.
-3. Continue with another source-backed fix while independent Actions are pending. Keep all results tied to exact SHAs.
+1. P0 — Inspect the exact-head AI handoff run for this log restoration; confirm at least 20 complete records and live handoff consistency pass.
+2. Inspect exact-head Process lifecycle #47714361290 on parent source SHA 249197242b5e74bd1f6d35b0affb9ea9b17d6826; require both the IGMPproxy and new XUPnPD failed-mkstemp sentinels plus all remaining integration checks.
+3. Poll NVRAM #47714361311 and XY-C1 #47714361114 only as evidence for SHA 249197242b5e74bd1f6d35b0affb9ea9b17d6826. Firmware L3 only after Build, TRX and artifact all pass on a single SHA.
+4. Continue another source-backed task while independent checks are pending.
 
 ## Verification boundary
 
-- No local checkout; no local compile/test is claimed.
-- Parent AI handoff #47713909851 PASS on cf27828082bdc5618c3d3023416e3e30b9106cb9. Parent Process lifecycle #47713909950 was pending at last poll. These statuses do not validate this commit.
-- Physical router L4 remains NOT VERIFIED; do not infer firmware L3 from host checks.
+- No local checkout; GNU89/ASan/UBSan was not run locally for the XUPnPD ownership change. Exact-source XUPnPD action #47714361269 PASS on its own SHA.
+- AI handoff #47714361189 FAIL on parent SHA 249197242b5e74bd1f6d35b0affb9ea9b17d6826 solely due to the truncated log (1 record); this repair restores 75 records and requires a new exact-head check.
+- Process lifecycle, NVRAM and XY-C1 statuses were pending at the last poll for the parent source SHA. Physical router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch live main and inspect exact-head XUPnPD config-security and Process lifecycle runs. Confirm failed-mkstemp preserves the collision sentinel, static source assertions verify path clearing before caller cleanup, and later XUPnPD/RC integration checks pass. Continue independent source-backed work while unrelated Actions remain pending.
+Fetch live main and inspect the new exact-head AI handoff run. Confirm the restored 75-entry dev_log passes the archive integrity checker. Then inspect Process lifecycle for both IGMPproxy and XUPnPD collision-sentinel tests, and poll the parent NVRAM/XY-C1 results without transferring evidence across SHAs.
 
 ## Verification discipline
 
