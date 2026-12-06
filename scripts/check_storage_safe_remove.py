@@ -3020,13 +3020,23 @@ directory_inspect = home_restore.index("check_if_dir_exist_status(")
 directory_error = home_restore.index("if (directory_check_status != 0)", directory_inspect)
 directory_return = home_restore.index("return directory_check_status;", directory_error)
 directory_present = home_restore.index("if (home_admin_is_dir)", directory_return)
-home_unlink = home_restore.index('config_file_unlink_staged("/home/admin")', directory_present)
-require('unlink("/home/admin")' not in home_restore,
-        "home link restoration must use bounded unlink retry rather than a raw unlink")
-require(directory_inspect < directory_error < directory_return < directory_present < home_unlink and
+home_lstat = home_restore.index('lstat("/home/admin", &home_admin_stat)', directory_present)
+home_readlink = home_restore.index("readlink(", home_lstat)
+home_target_argument = home_restore.index('"/home/admin", home_admin_target, sizeof(home_admin_target)', home_readlink)
+home_managed_compare = home_restore.index('strcmp(home_admin_target, "/home/root") == 0', home_target_argument)
+home_replace_gate = home_restore.index("storage_home_link_replace_status(", home_managed_compare)
+home_unlink = home_restore.index('config_file_unlink_staged("/home/admin")', home_replace_gate)
+require('unlink("/home/admin")' not in home_restore and
+        directory_inspect < directory_error < directory_return < directory_present <
+        home_lstat < home_readlink < home_target_argument < home_managed_compare <
+        home_replace_gate < home_unlink and
         'check_if_dir_exist("/home/admin")' not in home_restore and
-        "refusing to replace it" in home_restore,
-        "home link restore must refuse destructive replacement when directory inspection fails")
+        "refusing to replace unexpected /home/admin entry" in home_restore and
+        "home_admin_link_length >= sizeof(home_admin_target)" in home_restore,
+        "home link restore must preserve unrelated symlinks and require the exact /home/root target")
+require("readlink_error > 0" in storage_home_link_policy and
+        "return is_managed_symlink ? 0 : EEXIST;" in storage_home_link_policy,
+        "home link policy must propagate readlink failures and reject unrelated symlinks")
 require("int directory_check_status, home_admin_is_dir = 0;" in home_restore and
         r"\tint directory_check_status" not in home_restore,
         "home restore declaration must contain real indentation, not a literal escaped tab")

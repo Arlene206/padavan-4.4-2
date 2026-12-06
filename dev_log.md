@@ -1,3 +1,12 @@
+## 2026-12-06 — Preserve unrelated symlinks during storage home-link restoration
+
+- Follow-up review found that the preceding lstat guard accepted every symlink at /home/admin, although only the managed /home/admin -> /home/root link may be replaced. A dangling or file-target symlink to an unrelated location could still be silently removed during USB eject cleanup.
+- The production path now calls readlink without following the link and permits replacement only when the target bytes exactly equal /home/root, or when lstat confirms the path is absent. Unrelated symlinks and non-symlink nodes are preserved; readlink errors and oversized targets abort before unlink.
+- Extended the GNU89 policy regression for the exact managed target, unrelated symlinks, EACCES/ENOENT/ENAMETOOLONG readlink failures, missing paths, regular/special entries and lstat failures. Updated the source checker and storage workflow to require lstat -> readlink -> exact target comparison -> policy gate -> EINTR-safe unlink -> symlink.
+- Parent 53d3c0a71c350cfe4a173835160ce608ccb44de5; exact-head Storage sanitizer/source-contract and XY-C1 Build/TRX/artifact are pending. Physical router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Finish process checker migration to EINTR-safe media rollback
 
 - Exact 5f96aa8f Process lifecycle #47679131693 passed the updated first media-link contract block but then failed at a second legacy assertion in the same checker: it still required raw `unlinkat(link_directory_fd, link_name, 0)` in `create_mp_link_impl()`.

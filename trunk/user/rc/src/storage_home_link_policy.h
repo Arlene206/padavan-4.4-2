@@ -18,15 +18,22 @@ storage_home_link_restore_status(int already_directory,
 }
 
 /*
- * /home/admin is a managed link. Replace it only when it is already a
- * symlink or is absent; do not delete an unrelated file or special node.
+ * /home/admin may be replaced only when it is the exact managed symlink to
+ * /home/root, or when lstat confirms that the path is absent. A different
+ * symlink is still an unrelated filesystem entry and must be preserved.
  */
 static inline int
 storage_home_link_replace_status(int lstat_status, int lstat_error,
-				 int is_symlink)
+				 int is_symlink, int readlink_error,
+				 int is_managed_symlink)
 {
-	if (lstat_status == 0)
-		return is_symlink ? 0 : EEXIST;
+	if (lstat_status == 0) {
+		if (!is_symlink)
+			return EEXIST;
+		if (readlink_error > 0)
+			return readlink_error;
+		return is_managed_symlink ? 0 : EEXIST;
+	}
 	if (lstat_status != -1)
 		return EIO;
 	if (lstat_error == ENOENT)

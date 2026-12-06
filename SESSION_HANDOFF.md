@@ -1,4 +1,12 @@
-## Current slice — Align storage safety checker with EINTR-safe rollback
+## Current slice — Preserve unrelated symlinks during home-link restoration
+
+- Parent: 53d3c0a71c350cfe4a173835160ce608ccb44de5; includes bounded unlink retry for home-link cleanup and corrected storage/process rollback source assertions.
+- The lstat gate still accepted every symlink at /home/admin. A dangling or file-target symlink to an unrelated path could be removed during USB eject cleanup.
+- The new guard reads the symlink target and permits replacement only for the exact /home/root target or a confirmed-missing path. Other symlinks and non-symlink entries are refused; readlink errors and oversized targets fail closed.
+- Regression covers exact target, unrelated targets, readlink EACCES/ENOENT/ENAMETOOLONG, missing paths and lstat errors. Source checker/workflow require lstat -> readlink -> exact target -> policy -> EINTR-safe unlink -> symlink order.
+- Exact-head Storage sanitizer/source contract and XY-C1 Build/TRX/artifact are pending. Physical router L4 NOT VERIFIED.
+
+## Previous slice — Align storage safety checker with EINTR-safe rollback
 
 - Parent `5aef70821db4177b10182770b5fac35eb61e4686` contains the managed `/home/admin` cleanup change and its injected path-unlink regression. Before that, parent `8f2e66c8a5246717670a34f54c45c59e1e1fadeb` routed incomplete-`/proc/mounts` rollback through `config_file_unlink_staged_at()` / `config_file_unlink_staged()`.
 - Exact 8f storage #47678548459 FAILED only at `scripts/check_storage_safe_remove.py`'s stale assertion, which still required raw `unlink(link_path)`; all preceding compile/regression steps and the large source-graph contract passed. This is a checker expectation mismatch caused by the safe helper migration, not a C test failure.
@@ -8,17 +16,18 @@
 
 ## Current repository state
 
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged/read-only.
-- `f06e5348fdd4673c5b488f3afb4a1f17861e9a44`: exact NFS, Storage, storage-enable, Samba and NVRAM workflows PASS; its XY-C1 Build remained in progress, TRX/artifact pending.
-- `8f2e66c8a5246717670a34f54c45c59e1e1fadeb`: Storage workflow failed at the stale `check_storage_safe_remove.py` raw-unlink assertion; the config-file sync and storage caller graph tests passed.
-- `5aef70821db4177b10182770b5fac35eb61e4686`: latest code uses the shared helper for managed `/home/admin` cleanup and extends the path and descriptor-relative unlink fault-injection fixture. Its exact Storage workflow was in progress before those tests at last poll; XY queued; NVRAM in progress. New checker expectations are part of this commit.
-- Physical router L4 remains NOT VERIFIED.
+- Main parent for this slice: 53d3c0a71c350cfe4a173835160ce608ccb44de5. Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807, unchanged/read-only.
+- Parent 8f2e66c8a5246717670a34f54c45c59e1e1fadeb Storage #47678548459 failed on a stale raw-unlink assertion after C compile/regression and caller graph passed.
+- Parent 5aef70821db4177b10182770b5fac35eb61e4686 added EINTR-safe /home/admin removal; Storage #47678807270 failed on stale checker contract. 5bce corrected media rollback checker; Storage #47679004177 then found a second raw-unlink assertion. e606 corrected that second assertion.
+- Exact 5bce XY-C1 #47679004090 PASS as host-only; firmware Build/TRX were skipped, so no L3. Parent e606 and 53d3 checker corrections now have their own Actions in progress or pending; poll exact SHA.
+- Parent f06e5348fdd4673c5b488f3afb4a1f17861e9a44 NFS #47678087103, Storage #47678086902, storage-enable #47678087078, Samba #47678086849 and NVRAM #47678087003 PASS; XY #47678086764 completed successfully.
+- New unrelated-symlink guard is pending exact Storage and XY-C1 checks. Physical router L4 remains NOT VERIFIED.
 
 ## Active task
 
-1. Verify updated storage safety checker on this commit and all storage C regressions, including both `unlink()` and `unlinkat()` bounded-retry injection.
-2. Poll exact 5a Storage/XY/NVRAM runs separately; inspect the new commit's own exact-SHA runs.
-3. Continue source-backed reliability work while firmware is queued; atomic main-only commits; frozen backup immutable.
+1. Verify exact-head Storage regression/source contract for unrelated symlink targets and readlink error/oversize handling.
+2. Poll this slice's Storage, Process/NVRAM and XY-C1 runs by exact SHA. L3 requires Build, TRX verification and artifact upload on the same production SHA.
+3. Track 53d3/e606/5bce/5aef/8f workflows independently; do not transfer evidence across commits. Continue separate caller-backed work when the gates progress. Frozen backup remains untouched.
 
 ## Verification boundary
 
@@ -34,7 +43,7 @@
 
 ## Exact first action for the next GPT
 
-Fetch live main and inspect the exact-head Storage hotplug run. Confirm the updated checker accepts only the EINTR-safe pinned-parent/path helper calls and both path/unlinkat injection tests pass. Poll 5a's Storage/XY/NVRAM runs without mixing SHA results. Claim L3 only on one exact SHA with Build, TRX verification and artifact upload all passing.
+Fetch live main and inspect exact-head Storage tests/source contract. Require restore_home_dir() to accept only an existing symlink whose readlink target is exactly /home/root or a missing /home/admin path; unrelated symlinks and readlink failures must be rejected before EINTR-safe unlink. Poll this SHA's Storage, Process/NVRAM and XY-C1 Build/TRX/artifact; claim L3 only when Build, TRX and artifact all pass on one exact SHA.
 
 ## Mandatory handoff checkpoint
 

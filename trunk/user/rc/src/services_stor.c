@@ -4993,7 +4993,10 @@ restore_home_dir(void)
 	int unlink_status, unlink_error, symlink_status = 0, symlink_error = 0;
 	int status;
 	int directory_check_status, home_admin_is_dir = 0;
-	int lstat_status, lstat_error;
+	int lstat_status, lstat_error, readlink_error = 0;
+	int managed_symlink = 0;
+	ssize_t home_admin_link_length;
+	char home_admin_target[sizeof("/home/root")];
 	struct stat home_admin_stat;
 
 	directory_check_status = check_if_dir_exist_status(
@@ -5010,17 +5013,34 @@ restore_home_dir(void)
 	if (home_admin_is_dir)
 		return 0;
 
-	/* Only replace our managed symlink or recreate a missing path. */
+	/* Replace only our exact managed link or a confirmed-missing path. */
 	errno = 0;
 	lstat_status = lstat("/home/admin", &home_admin_stat);
 	lstat_error = errno;
+	if (lstat_status == 0 && S_ISLNK(home_admin_stat.st_mode)) {
+		errno = 0;
+		home_admin_link_length = readlink(
+			"/home/admin", home_admin_target, sizeof(home_admin_target));
+		if (home_admin_link_length < 0)
+			readlink_error = errno > 0 ? errno : EIO;
+		else if ((size_t)home_admin_link_length >=
+			 sizeof(home_admin_target))
+			readlink_error = ENAMETOOLONG;
+		else {
+			home_admin_target[home_admin_link_length] = '\0';
+			managed_symlink =
+				(size_t)home_admin_link_length == sizeof("/home/root") - 1 &&
+				strcmp(home_admin_target, "/home/root") == 0;
+		}
+	}
 	status = storage_home_link_replace_status(
 		lstat_status, lstat_error,
-		lstat_status == 0 && S_ISLNK(home_admin_stat.st_mode));
+		lstat_status == 0 && S_ISLNK(home_admin_stat.st_mode),
+		readlink_error, managed_symlink);
 	if (status != 0) {
 		errno = status;
 		logmessage("Storage",
-			   "refusing to replace unexpected non-symlink /home/admin entry (status=%d)",
+			   "refusing to replace unexpected /home/admin entry (not the managed link; status=%d)",
 			   status);
 		return status;
 	}
