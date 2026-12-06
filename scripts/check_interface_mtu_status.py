@@ -34,7 +34,8 @@ mtu_ioctl = body.index("if (ioctl(sockfd, SIOCGIFMTU, &ifr) < 0)")
 mtu_clear = body.rindex("errno = 0;", 0, mtu_ioctl)
 assert body.index("interface_probe_ioctl_errno_status(-1, errno)", mtu_ioctl) > mtu_ioctl
 assert mtu_clear < mtu_ioctl
-assert "status = errno ? errno : EIO;" not in body
+ioctl_failure = body[mtu_ioctl:body.index("if (close(sockfd)", mtu_ioctl)]
+assert "status = errno ? errno : EIO;" not in ioctl_failure
 assert policy.index("*mtu = 0") < policy.index("if (ifname == NULL")
 for marker in (
     "interface_mtu_legacy_ioctl_status(0, EACCES)",

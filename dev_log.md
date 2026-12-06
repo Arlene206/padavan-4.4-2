@@ -1,3 +1,11 @@
+## 2026-12-06 UTC — Scope netutils errno assertions to the ioctl failure branch
+
+- The exact MTU workflow for `23579603c5f5cba3d53e1833f37582a3ba48abd4` passed the sanitizer-backed output regression but failed the source checker because it banned `status = errno ? errno : EIO;` across the entire checked-reader function. That expression remains valid for a separate `close()` failure after a successful ioctl.
+- Restrict the stale-errno assertion to the ioctl branch (from the SIOCGIFMTU/SIOCGIFHWADDR check up to descriptor close), while still requiring the normalized `interface_probe_ioctl_errno_status(-1, errno)` call and the prior `errno = 0` reset.
+- Re-run exact MTU and hardware-address checks on this checker-only correction SHA; no production implementation change is required.
+
+---
+
 ## 2026-12-06 UTC — Clear stale errno before network interface mutators
 
 - Follow the checked-reader cleanup by clearing errno before every remaining interface mutator/probe ioctl in `netutils.c`: MTU/MAC setters, VLAN operations, bridge create/delete and membership operations, bridge inventory, and bridge-port teardown.
