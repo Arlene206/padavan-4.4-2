@@ -1,3 +1,8 @@
+## 2026-12-06 — Reject symlinked or writable DNSMasq static-host directory components
+
+- `fill_static_ethers()` previously ignored `mkdir_if_none("/etc/dnsmasq/dhcp", "755")`. That helper uses `stat()` while walking the path, so an existing symlink to a directory was accepted; the subsequent unique stage and atomic rename could publish DHCP host data through the redirected parent.
+- Replaced the recursive helper call with two checked one-level directory preparations (`/etc` → `/etc/dnsmasq` → `/etc/dnsmasq/dhcp`). Each parent and result is verified with `lstat()`, required to be a directory owned by the effective service UID, and rejected if group/world writable. The gate runs before any staging file is opened; failures preserve the existing outputs.
+- Added host filesystem regression coverage for a valid hierarchy, missing-path policy, writable directories, a final-component symlink and a symlinked parent. The DNSMasq source-contract workflow now pins validation-before-staging. Exact-head host Actions and XY-C1 Build/TRX/artifact are pending; physical-router L4 remains NOT VERIFIED. Parent main: `2b6ca5d211816f08b4bad15eddffa07838fe57fa`.
 ## 2026-12-06 — Correct DHCPv6 DUID total-length bounds to RFC 9915
 
 - Review found `get_duid()` interpreted the RFC's 128-octet maximum identifier as the maximum total DUID size. It therefore accepted invalid 1- and 2-octet DUIDs and rejected legal 129- and 130-octet DUIDs. The safe-open path independently capped on-disk payload size at 128 bytes.

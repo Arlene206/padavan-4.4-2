@@ -2,6 +2,9 @@
 #include <errno.h>
 #include <signal.h>
 #include <stdio.h>
+#include <unistd.h>
+#include <sys/stat.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/wait.h>
 #include "dnsmasq_static_host_policy.h"
@@ -466,9 +469,67 @@ test_static_arp_transaction_rejects_invalid_values_before_commands(void)
 }
 
 
+static void
+test_static_host_directory_preparation_rejects_untrusted_components(void)
+{
+	char root_template[] = "/tmp/dnsmasq-static-host-dir.XXXXXX";
+	char parent[512], child[512], target[512];
+	char parent_link[512], child_link[512], missing[512], missing_child[512];
+	char *root = mkdtemp(root_template);
+	int length;
+
+	assert(root != NULL);
+	length = snprintf(parent, sizeof(parent), "%s/dnsmasq", root);
+	assert(length > 0 && length < (int)sizeof(parent));
+	length = snprintf(child, sizeof(child), "%s/dhcp", parent);
+	assert(length > 0 && length < (int)sizeof(child));
+	length = snprintf(target, sizeof(target), "%s/target", root);
+	assert(length > 0 && length < (int)sizeof(target));
+	length = snprintf(parent_link, sizeof(parent_link), "%s/parent-link", root);
+	assert(length > 0 && length < (int)sizeof(parent_link));
+	length = snprintf(child_link, sizeof(child_link), "%s/dhcp-link", parent);
+	assert(length > 0 && length < (int)sizeof(child_link));
+	length = snprintf(missing, sizeof(missing), "%s/missing", root);
+	assert(length > 0 && length < (int)sizeof(missing));
+	length = snprintf(missing_child, sizeof(missing_child), "%s/child", parent_link);
+	assert(length > 0 && length < (int)sizeof(missing_child));
+
+	assert(dnsmasq_static_host_directory_status(root, geteuid(), 0) == 0);
+	assert(dnsmasq_static_host_directory_status(missing, geteuid(), 1) == 0);
+	assert(dnsmasq_static_host_directory_status(missing, geteuid(), 0) == ENOENT);
+	assert(dnsmasq_static_host_directory_prepare(root, parent, geteuid()) == 0);
+	assert(dnsmasq_static_host_directory_prepare(parent, child, geteuid()) == 0);
+	assert(dnsmasq_static_host_directory_status(child, geteuid(), 0) == 0);
+
+	/* A writable directory is not a trusted publication parent. */
+	assert(chmod(child, 0777) == 0);
+	assert(dnsmasq_static_host_directory_status(child, geteuid(), 0) == EPERM);
+	assert(chmod(child, 0755) == 0);
+
+	/* EEXIST must not make a final-component directory symlink acceptable. */
+	assert(mkdir(target, 0755) == 0);
+	assert(symlink(target, child_link) == 0);
+	assert(dnsmasq_static_host_directory_prepare(parent, child_link,
+							     geteuid()) == ENOTDIR);
+
+	/* Nor may a symlinked parent redirect child creation elsewhere. */
+	assert(symlink(target, parent_link) == 0);
+	assert(dnsmasq_static_host_directory_prepare(parent_link, missing_child,
+							     geteuid()) == ENOTDIR);
+
+	assert(unlink(parent_link) == 0);
+	assert(unlink(child_link) == 0);
+	assert(rmdir(child) == 0);
+	assert(rmdir(parent) == 0);
+	assert(rmdir(target) == 0);
+	assert(rmdir(root) == 0);
+}
+
+
 int
 main(void)
 {
+	test_static_host_directory_preparation_rejects_untrusted_components();
 	test_static_arp_header_parser();
 	test_static_arp_ipv4_text();
 	test_static_arp_record_parser();

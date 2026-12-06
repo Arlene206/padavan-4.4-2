@@ -936,6 +936,24 @@ jobs:
           assert "continue;" not in arp_clear[arp_clear.index("if (parse_status != 0)"):arp_clear.index("if (!(arp_flags & 0x04)")]
           assert "test_static_arp_record_parser" in static_mac_test
           assert "dnsmasq_static_arp_record_parse" in static_mac_policy
+          # The static-host directory chain must be trusted before staging.
+          directory_status = function_body(static_mac_policy, "dnsmasq_static_host_directory_status(")
+          assert "lstat(path, &st)" in directory_status
+          assert "!S_ISDIR(st.st_mode)" in directory_status
+          assert "st.st_uid != expected_owner" in directory_status
+          assert "S_IWGRP | S_IWOTH" in directory_status
+          directory_prepare = function_body(static_mac_policy, "dnsmasq_static_host_directory_prepare(")
+          assert "dnsmasq_static_host_directory_status(parent, expected_owner, 0)" in directory_prepare
+          assert "mkdir(path, 0755)" in directory_prepare
+          assert "dnsmasq_static_host_directory_status(path, expected_owner, 0)" in directory_prepare
+          directory_gate = static_hosts_writer.index("dnsmasq_static_host_directory_prepare(")
+          directory_stage = static_hosts_writer.index("dnsmasq_file_open(dhcp_hosts_stage)")
+          assert directory_gate < directory_stage
+          assert '"/etc", "/etc/dnsmasq", geteuid()' in static_hosts_writer
+          assert '"/etc/dnsmasq", DHCPD_HOSTS_DIR, geteuid()' in static_hosts_writer
+          assert "mkdir_if_none(DHCPD_HOSTS_DIR" not in static_hosts_writer
+          assert "unsafe or unavailable DNSMasq static-host directory" in static_hosts_writer
+          assert "test_static_host_directory_preparation_rejects_untrusted_components" in static_mac_test
           assert "parsed_hardware_type != 0x1U" in static_mac_policy
           assert '"192.0.2.1 0x0 0x4 00:11:22:33:44:55 * br0"' in static_mac_test
           assert '"192.0.2.1 0x2 0x4 00:11:22:33:44:55 * br0"' in static_mac_test

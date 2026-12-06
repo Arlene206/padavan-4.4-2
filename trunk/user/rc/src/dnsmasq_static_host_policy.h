@@ -7,7 +7,52 @@
 #include <errno.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <sys/types.h>
 #include <sys/wait.h>
+
+/*
+ * Static DHCP host files live below /etc. Do not accept symlinked or
+ * untrusted parent directories: mkstemp()+rename() would otherwise publish
+ * a perfectly staged file into an attacker-selected directory tree.
+ */
+static inline int
+dnsmasq_static_host_directory_status(const char *path, uid_t expected_owner,
+                                    int allow_missing)
+{
+	struct stat st;
+	int saved_errno;
+
+	if (!path || !path[0] || (allow_missing != 0 && allow_missing != 1))
+		return EINVAL;
+	if (lstat(path, &st) != 0) {
+		saved_errno = errno ? errno : EIO;
+		if (allow_missing && saved_errno == ENOENT)
+			return 0;
+		return saved_errno;
+	}
+	if (!S_ISDIR(st.st_mode))
+		return ENOTDIR;
+	if (st.st_uid != expected_owner || (st.st_mode & (S_IWGRP | S_IWOTH)))
+		return EPERM;
+	return 0;
+}
+
+/* Create one child below a verified parent, then verify the created/existing
+ * inode with lstat() so EEXIST never makes a symlink acceptable. */
+static inline int
+dnsmasq_static_host_directory_prepare(const char *parent, const char *path,
+                                     uid_t expected_owner)
+{
+	int status;
+
+	status = dnsmasq_static_host_directory_status(parent, expected_owner, 0);
+	if (status != 0)
+		return status;
+	if (mkdir(path, 0755) != 0 && errno != EEXIST)
+		return errno ? errno : EIO;
+	return dnsmasq_static_host_directory_status(path, expected_owner, 0);
+}
 
 #define DNSMASQ_STATIC_ARP_MAX 64
 

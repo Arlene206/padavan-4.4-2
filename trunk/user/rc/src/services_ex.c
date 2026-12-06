@@ -370,6 +370,7 @@ fill_static_ethers(const char *lan_ip, const char *lan_mask)
 	struct nvram_transaction nvram_transaction;
 	int i, j, i_max_items, i_arp_bind;
 	int path_length, result = 0;
+	int directory_status;
 	char dh_fn[64] = {0}, dhcp_hosts_stage[96] = "";
 	char dhcp_hosts_backup[128] = "";
 	char ethers_stage[] = "/etc/ethers.XXXXXX";
@@ -408,7 +409,26 @@ fill_static_ethers(const char *lan_ip, const char *lan_mask)
 	destinations[1] = "/etc/ethers";
 	destinations[2] = "/tmp/hosts.static";
 
-	mkdir_if_none(DHCPD_HOSTS_DIR, "755");
+	/* Verify every directory component without following symlinks before
+	 * publishing generated DHCP host data under /etc/dnsmasq/dhcp. */
+	directory_status = dnsmasq_static_host_directory_prepare(
+		"/etc", "/etc/dnsmasq", geteuid());
+	if (directory_status == 0)
+		directory_status = dnsmasq_static_host_directory_prepare(
+			"/etc/dnsmasq", DHCPD_HOSTS_DIR, geteuid());
+	if (directory_status != 0) {
+		result = directory_status;
+		/* No rollback snapshots exist yet; clear template names so early
+		 * failure cleanup does not report nonexistent recovery files. */
+		backup_paths[0][0] = '\0';
+		backup_paths[1][0] = '\0';
+		backup_paths[2][0] = '\0';
+		logmessage(LOGNAME,
+			   "unsafe or unavailable DNSMasq static-host directory (errno=%d); preserving current files",
+			   result);
+		errno = result;
+		goto failed;
+	}
 	path_length = snprintf(dh_fn, sizeof(dh_fn), "%s/dhcp-hosts.rc",
 			       DHCPD_HOSTS_DIR);
 	if (path_length < 0 || path_length >= (int)sizeof(dh_fn)) {

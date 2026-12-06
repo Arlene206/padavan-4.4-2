@@ -8,9 +8,9 @@
 
 ## Active task
 
-1. Verify the RFC 9915 DUID length correction in this commit: total DUID length must be 3..130 octets; persisted length prefix and safe-open file-size bounds must agree; 2-byte and 131-byte cases must be rejected while 130-byte maximum is accepted.
-2. Inspect exact-head DHCPv6 configuration durability workflow and GNU89 ASan/UBSan DUID safe-file regression. If any step fails, fix the real cause without weakening bounds/tests; while unrelated Actions are pending, continue a separate source-backed reliability slice.
-3. Firmware L3 is VERIFIED on product source `50a42fe36957c60317ef6f0649f3819c1b385f08` (#47645108979 Build/TRX/artifact all PASS). LAN bridge #47646217914 PASS on `2f5896cb`; firewall startup run #47646446254 was IN_PROGRESS at last pre-change read. Frozen backup read-only; physical-router L4 NOT VERIFIED.
+1. Validate the DNSMasq static-host directory hardening committed after `2b6ca5d211816f08b4bad15eddffa07838fe57fa`: `/etc`, `/etc/dnsmasq` and `/etc/dnsmasq/dhcp` are checked one component at a time with `lstat`, owner/mode checks and symlink rejection before the first stage file opens. Confirm GNU89/ASan host regressions and the exact-source checker pass.
+2. Confirm the current-main firewall start-preflight contract from `9ccf414c` still passes its exact Actions; retain the passing VLAN2/bridge, Samba ACL and HTTPD checks.
+3. Firmware L3 is VERIFIED on production source `50a42fe36957c60317ef6f0649f3819c1b385f08` (#47645108979 Build/TRX/artifact all PASS); later changes in this chain are checker/docs only. Frozen backup remains read-only; physical-router L4 NOT VERIFIED.
 
 ## Verification boundary
 
@@ -47,8 +47,7 @@
 
 ## Exact first action for the next GPT
 
-Fetch live main and exact-head Actions. Verify DHCPv6 DUID length boundary policy/tests for total lengths 3..130, including on-disk prefix+payload sizes 5..132. Then inspect current-main firewall startup run #47646446254 (or exact-source rerun) and continue another independent reliability defect while CI is pending. Never touch frozen backup. Firmware L3 is verified on `50a42fe`; physical-router L4 remains NOT VERIFIED.
-
+Fetch live main and exact-head Actions. Verify the DNSMasq static-host directory policy tests (valid hierarchy, missing path, writable directory, final symlink and parent symlink), the caller's preflight-before-staging order, and existing DNSMasq lifecycle checks. Recheck the current firewall workflow. Continue a distinct source-backed fix while independent CI is pending; never touch the frozen backup.
 ## Mandatory handoff checkpoint
 
 The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect the live repository state and exact-head CI. Record PENDING→PASS/FAIL only when that changes the active task or first action; if all checkpoint facts and the first action are already accurate, make no file change and no commit.
