@@ -805,7 +805,14 @@ assert "config_file_sync_fd(fileno(output))" in igmpproxy_config_header
 assert "config_file_sync_parent(path)" in igmpproxy_config_header
 assert "fclose(output)" in igmpproxy_config_header
 assert "rename(temporary_path, path)" in igmpproxy_config_header
-assert "unlink(temporary_path)" in igmpproxy_config_header
+assert "config_file_unlink_staged(path)" in igmpproxy_config_header
+assert "if (config_file_unlink_staged(path) != 0)" in igmpproxy_config_header
+assert "path[0] = '\\0';" in igmpproxy_config_header
+assert "CONFIG_FILE_SYNC_UNLINK(path)" in igmpproxy_config_test
+assert "config_test_unlink_calls == 3U" in igmpproxy_config_test
+assert "config_test_unlink_error = EACCES;" in igmpproxy_config_test
+assert "retained_stage_path != NULL" in igmpproxy_config_test
+assert "access(retained_stage_path, F_OK) == 0" in igmpproxy_config_test
 assert "last-good-after-write-failure" in igmpproxy_config_test
 assert "target.conf.tmp." in igmpproxy_config_test
 assert "quickleave" in igmpproxy_config_test

@@ -1,3 +1,11 @@
+## 2026-12-06 — Align IGMP proxy staging-cleanup integration contract
+
+- Process lifecycle run #47702508756 on 4cff919a0368b98713095ab3bf72dfcbd0ff35fb reached the shared-library integration contract after the Unix account publisher check passed, then failed because the Process checker still expected raw unlink(temporary_path). The IGMP publisher now uses config_file_unlink_staged(path), clears the path only after successful cleanup, and retains the stage path when persistent cleanup fails.
+- Updated the static contract to check the shared bounded-unlink helper, path clearing, transient EINTR retry and persistent EACCES retained-stage regression. The existing regression asserts last-good configuration preservation and the retained file remains accessible until recovery succeeds.
+- This change is checker-only; no product code or regression implementation changed. The exact-head Process workflow must confirm the updated contract. Account-lock host L2 passed on source SHA 783371c62270bb90ea4db7706af0a596b83ec44b; XY-C1 Build/TRX/artifact was still pending on that source. Physical router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Align Samba transaction durability checker with locked account helper
 
 - Samba run #47702346514 on `b5b818031b44ee54444bf9c228293aa80683fe69` passed its inline Samba publication/lifecycle checks, passdb/ACL/account parity checks, and paired-transaction directory durability check. It then failed in the separate `scripts/check_samba_transaction_durability.py` at line 245 because that checker still searched for the old public `recreate_passwd_unix_snapshot()` wrapper, while `run_samba` correctly calls `recreate_passwd_unix_snapshot_locked()` under the shared account lock.
