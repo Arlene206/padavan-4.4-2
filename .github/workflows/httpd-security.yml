@@ -4293,6 +4293,7 @@ jobs:
           busybox = Path("trunk/user/busybox/busybox-1.24.x/networking/udhcp/dhcp6c_common.c").read_text()
           busybox_makefile = Path("trunk/user/busybox/Makefile").read_text()
           policy = Path("trunk/user/shared/src/dhcp6c_duid_file_policy.h").read_text()
+          duid_test = Path("trunk/user/shared/src/tests/dhcp6c_duid_file_policy.c").read_text()
           get_duid_start = busybox.index("int get_duid(")
           get_duid_end = busybox.index(chr(10) + "void dhcp6_init_options", get_duid_start)
           get_duid = busybox[get_duid_start:get_duid_end]
@@ -4303,8 +4304,22 @@ jobs:
           assert "EXTRA_CFLAGS += -I$(ROOTDIR)/user/shared/src" in busybox_makefile
           assert "dhcp6c_duid_open_create(duid_file)" in rc
           assert 'fopen(duid_file, "w")' not in rc
-          assert "duid_done == 3" in rc
-          assert "fclose(fp)" in rc
+          duid_write_start = rc.index("duid_write_status = 0;")
+          duid_write_end = rc.index("if (duid_error != 0) {", duid_write_start)
+          duid_writer = rc[duid_write_start:duid_write_end]
+          assert duid_writer.count("fwrite(") == 3
+          assert duid_writer.count("if (duid_write_status == 0)") == 2
+          assert "duid_write_errno = errno ? errno : EIO;" in duid_writer
+          assert "duid_close_status = fclose(fp);" in duid_writer
+          assert "duid_error = dhcp6c_duid_file_write_status(" in duid_writer
+          assert duid_writer.index("duid_close_status = fclose(fp);") < duid_writer.index(
+              "dhcp6c_duid_file_write_status("
+          )
+          assert "duid_done" not in rc
+          assert "return write_errno > 0 ? write_errno : EIO;" in policy
+          assert "return close_errno > 0 ? close_errno : EIO;" in policy
+          assert "dhcp6c_duid_file_write_status(-1, ENOSPC, -1, EIO) == ENOSPC" in duid_test
+          assert "dhcp6c_duid_file_write_status(0, 0, -1, ENOSPC) == ENOSPC" in duid_test
           assert "dhcp6c_duid_open_existing(idfile)" in get_duid
           assert "dhcp6c_duid_open_create(idfile)" in get_duid
           assert "if (fd >= 0)" in get_duid
