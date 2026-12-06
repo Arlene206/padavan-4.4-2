@@ -2884,17 +2884,26 @@ jobs:
           assert "return callback_status;" in bound
           assert "wan_dhcp_retry_marker_write(void *opaque, unsigned int marker, int value)" in wan
           route_text_checks = renew.count("dhcp_lease_route_text_is_safe(value)")
-          assert route_text_checks == 3
-          for route_option,stored_option in (("routes","routes"),("msstaticroutes","routes_ms"),("staticroutes","routes_rfc")):
-              read_position = renew.index('value = safe_getenv("' + route_option + '");')
-              validation_position = renew.index("dhcp_lease_route_text_is_safe(value)",read_position)
-              compare_position = renew.index("strcmp(previous_state."+stored_option+", value) != 0",validation_position)
-              assert read_position < validation_position < compare_position
+          assert route_text_checks == 2
+          assert "dhcp_lease_route_text_is_safe(lease_routes_rfc)" in renew
+          route_read = renew.index('value = safe_getenv("routes");')
+          route_validation = renew.index("dhcp_lease_route_text_is_safe(value)", route_read)
+          route_compare = renew.index('strcmp(previous_state.routes, value ? value : "") != 0', route_validation)
+          rfc_read = renew.index('lease_routes_rfc = safe_getenv("staticroutes");')
+          rfc_validation = renew.index("dhcp_lease_route_text_is_safe(lease_routes_rfc)", rfc_read)
+          rfc_compare = renew.index('strcmp(previous_state.routes_rfc, lease_routes_rfc ? lease_routes_rfc : "") != 0', rfc_validation)
+          ms_read = renew.index('value = safe_getenv("msstaticroutes");')
+          ms_effective = renew.index("lease_routes_ms_effective = dhcp_lease_effective_ms_route_list(", ms_read)
+          ms_validation = renew.index("dhcp_lease_route_text_is_safe(value)", ms_effective)
+          ms_compare = renew.index('strcmp(previous_state.routes_ms, lease_routes_ms_effective) != 0', ms_validation)
+          assert "if (!lease_routes_rfc && value && !dhcp_lease_route_text_is_safe(value))" in renew
+          assert route_read < route_validation < route_compare < rfc_read < rfc_validation < rfc_compare < ms_read < ms_effective < ms_validation < ms_compare
           wan_router_start = renew.index('value = getenv("router");')
           wan_router_end = renew.index('value = getenv("ip");',wan_router_start)
           wan_router = renew[wan_router_start:wan_router_end]
-          assert "dhcp_lease_router_is_changed(" in wan_router
-          assert "previous_state.gateway" in wan_router
+          assert "dhcp_lease_gateway_option_select(" in wan_router
+          assert "previous_state.gateway, gateway_buf" in wan_router
+          assert "lease_routes_rfc, lease_routes_ms" in wan_router
           assert "value ? trim_r(value) : NULL" in wan_router
           assert "if (value)" not in wan_router
 
@@ -2926,8 +2935,9 @@ jobs:
           tv_router_start = tv_renew.index('value = getenv("router");')
           tv_router_end = tv_renew.index('value = getenv("ip");',tv_router_start)
           tv_router = tv_renew[tv_router_start:tv_router_end]
-          assert "dhcp_lease_router_is_changed(" in tv_router
-          assert "previous_state.gateway" in tv_router
+          assert "dhcp_lease_gateway_option_select(" in tv_router
+          assert "previous_state.gateway, gateway_buf" in tv_router
+          assert "lease_routes_rfc, lease_routes_ms" in tv_router
           assert "value ? trim_r(value) : NULL" in tv_router
           tv_bound_compact = " ".join(tv_bound.split())
           assert "dhcp_wan_bound_retry_markers_publish(" in tv_bound_compact
@@ -2937,7 +2947,9 @@ jobs:
           tv_router_start = tv_renew.index('value = getenv("router");')
           tv_router_end = tv_renew.index('value = getenv("ip");', tv_router_start)
           tv_router = tv_renew[tv_router_start:tv_router_end]
-          assert "dhcp_lease_router_is_changed(" in tv_router
+          assert "dhcp_lease_gateway_option_select(" in tv_router
+          assert "previous_state.gateway, gateway_buf" in tv_router
+          assert "lease_routes_rfc, lease_routes_ms" in tv_router
           assert "value ? trim_r(value) : NULL" in tv_router
           assert "if (value)" not in tv_router
           tv_callback_start = wan.index("udhcpc_viptv_bound(char *man_ifname, int is_renew_mode)")
