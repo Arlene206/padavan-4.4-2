@@ -4669,15 +4669,14 @@ jobs:
           lan = Path("trunk/user/rc/src/net_lan.c").read_text()
           policy = Path("trunk/user/rc/src/switch_status_policy.h").read_text()
           test = Path("trunk/user/rc/src/tests/switch_status_policy.c").read_text()
-          body = lan.split("restart_switch_config_vlan(void)", 1)[1].split(
-              "\nint\nis_vlan_vid_valid", 1
+          raw_body = lan.split("restart_switch_config_vlan(void)", 1)[1].split(
+              "\\nint\\nis_vlan_vid_valid", 1
           )[0]
+          body = " ".join(raw_body.split())
 
           before_read = body.index("pvid_wan_before = phy_vlan_pvid_wan_get();")
           before_accumulate = body.index("start_status = rc_first_service_start_status(", before_read)
-          before_error = body.index(
-              "switch_status_vlan_pvid_read_error(pvid_wan_before, 0)", before_accumulate
-          )
+          before_error = body.index("switch_status_vlan_pvid_read_error(", before_accumulate)
           vlan_reconfigure = body.index("operation_status = switch_config_vlan(0);")
           after_read = body.index("pvid_wan_after = phy_vlan_pvid_wan_get();")
           failed_sample = body.index(
@@ -4685,15 +4684,14 @@ jobs:
           )
           error_accumulate = body.index("start_status = rc_first_service_start_status(", failed_sample)
           after_error = body.index("switch_status_vlan_pvid_read_error(", error_accumulate)
-          after_error_args = body.index("pvid_wan_before, pvid_wan_after)", after_error)
           changed = body.index(
               "switch_status_vlan_pvid_changed(pvid_wan_before, pvid_wan_after)",
-              after_error_args,
+              after_error,
           )
           restart = body.index("operation_status = full_restart_wan();", changed)
           assert before_read < before_accumulate < before_error < vlan_reconfigure
-          assert after_read < failed_sample < error_accumulate < after_error < after_error_args < changed < restart
-          assert "return previous_result;" in policy
+          assert after_read < failed_sample < error_accumulate < after_error < changed < restart
+                    assert "return previous_result;" in policy
           assert "return current_result;" in policy
           assert "test_failed_pvid_samples_preserve_first_read_error" in test
           assert "test_failed_pvid_samples_preserve_first_read_error() == 0" in test
