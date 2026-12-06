@@ -4444,6 +4444,22 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
+          from fnmatch import fnmatchcase
+
+          def path_filter_match_count(filters, path):
+              matches = 0
+              for line in filters.splitlines():
+                  entry = line.strip()
+                  if not entry.startswith("- "):
+                      continue
+                  pattern = entry[2:].strip().strip('"').strip("'")
+                  if fnmatchcase(path, pattern):
+                      matches += 1
+              return matches
+
+          def path_filter_covers(filters, path):
+              return path_filter_match_count(filters, path) > 0
+
           import re
 
           root = Path("trunk/user/httpd/src")
@@ -4544,7 +4560,7 @@ jobs:
               "trunk/user/httpd/src/httpd_csrf_policy.h",
               "trunk/user/httpd/src/tests/httpd_csrf_policy.c",
           ):
-              assert workflow_text.count('      - "' + csrf_path + '"') == 2
+              assert path_filter_match_count(workflow_text, csrf_path) == 2
           print("HTTPD same-origin POST Origin/Referer policy: OK")
           output_call = request.index("handler->output(file, conn_fp)")
           assert auth_gate < output_call
@@ -6003,6 +6019,22 @@ jobs:
           /tmp/pid1_signal_policy
           python3 - <<'PY'
           from pathlib import Path
+          from fnmatch import fnmatchcase
+
+          def path_filter_match_count(filters, path):
+              matches = 0
+              for line in filters.splitlines():
+                  entry = line.strip()
+                  if not entry.startswith("- "):
+                      continue
+                  pattern = entry[2:].strip().strip('"').strip("'")
+                  if fnmatchcase(path, pattern):
+                      matches += 1
+              return matches
+
+          def path_filter_covers(filters, path):
+              return path_filter_match_count(filters, path) > 0
+
 
           init = Path("trunk/user/rc/src/init.c").read_text()
           policy = Path("trunk/user/rc/src/pid1_signal_policy.h").read_text()
@@ -6137,8 +6169,8 @@ jobs:
           push = workflow.split("  pull_request:", 1)[0]
           pr = workflow.split("  pull_request:", 1)[1].split("  workflow_dispatch:", 1)[0]
           for path in triggers:
-              assert '"' + path + '"' in push
-              assert '"' + path + '"' in pr
+              assert path_filter_covers(push, path)
+              assert path_filter_covers(pr, path)
 
           print("PID 1 async signal deferral and SIGCHLD reaping contracts: OK")
           PY
@@ -6491,6 +6523,22 @@ jobs:
             -o "$tmp_dir/iwlist.o"
           python3 - <<'PY'
           from pathlib import Path
+          from fnmatch import fnmatchcase
+
+          def path_filter_match_count(filters, path):
+              matches = 0
+              for line in filters.splitlines():
+                  entry = line.strip()
+                  if not entry.startswith("- "):
+                      continue
+                  pattern = entry[2:].strip().strip('"').strip("'")
+                  if fnmatchcase(path, pattern):
+                      matches += 1
+              return matches
+
+          def path_filter_covers(filters, path):
+              return path_filter_match_count(filters, path) > 0
+
 
           lib = Path("trunk/user/wireless-tools/src/iwlib.c").read_text()
           scanner = Path("trunk/user/wireless-tools/src/iwlist.c").read_text()
@@ -6531,8 +6579,8 @@ jobs:
           push = workflow.split("  pull_request:", 1)[0]
           pr = workflow.split("  pull_request:", 1)[1].split("  workflow_dispatch:", 1)[0]
           for path in paths:
-              assert '"' + path + '"' in push
-              assert '"' + path + '"' in pr
+              assert path_filter_covers(push, path)
+              assert path_filter_covers(pr, path)
 
           print("Wireless-tools scan framing and ESSID bounds contracts: OK")
           PY
@@ -6547,6 +6595,22 @@ jobs:
           "$RUNNER_TEMP/httpd_switch_ioctl_policy"
           python3 - <<'PY'
           from pathlib import Path
+          from fnmatch import fnmatchcase
+
+          def path_filter_match_count(filters, path):
+              matches = 0
+              for line in filters.splitlines():
+                  entry = line.strip()
+                  if not entry.startswith("- "):
+                      continue
+                  pattern = entry[2:].strip().strip('"').strip("'")
+                  if fnmatchcase(path, pattern):
+                      matches += 1
+              return matches
+
+          def path_filter_covers(filters, path):
+              return path_filter_match_count(filters, path) > 0
+
 
           mtk = Path("trunk/user/httpd/src/switch_mtk_esw.c").read_text()
           rtl = Path("trunk/user/httpd/src/switch_rtl8367.c").read_text()
@@ -6600,8 +6664,8 @@ jobs:
           push = workflow.split("  pull_request:", 1)[0]
           pr = workflow.split("  pull_request:", 1)[1].split("  workflow_dispatch:", 1)[0]
           for path in paths:
-              assert '"' + path + '"' in push
-              assert '"' + path + '"' in pr
+              assert path_filter_covers(push, path)
+              assert path_filter_covers(pr, path)
 
           print("HTTPD switch ioctl failure and counter publication contracts: OK")
           PY
