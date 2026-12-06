@@ -1,3 +1,10 @@
+## 2026-12-06 UTC — Restore canonical handoff heading and checkpoint phrase
+
+- AI handoff docs #47593785036 on `7ef02a708aa0485d66a4e55754c32c05bd02f123` failed because the handoff used `## Active production task` instead of the exact `## Active task` heading and omitted the required literal `Before context exhaustion`. Restore both contract elements.
+- The earlier production XY-C1 #47592744220 on `54f4d9bfbb03b482f71bb96356b402d51ba07ace` subsequently completed SUCCESS through production-input detection, Build XY-C1, TRX verification and artifact upload (L3 for that snapshot only).
+- On exact `7ef02a...`, WSDD2 netlink, async signal, signal wakeup, hostname, Process lifecycle, HTTPD, MiniUPnP NFQUEUE/UDP/select and 802.1x regressions PASS; NVRAM audit #47593785117 and XY-C1 #47593785026 remain IN_PROGRESS. The fd-set workflow run was not observed in the returned list.
+
+---
 ## 2026-12-06 UTC — Declare POSIX basename in WSDD2 cross-build source
 
 - The exact XY-C1 run #47592744220 on production SHA `54f4d9bfbb03b482f71bb96356b402d51ba07ace` passed host regressions and firmware-input detection, then entered the MIPS cross-build. Its log reported an implicit `basename()` declaration in `trunk/user/wsdd2/src/wsdd2.c:572`, followed by an int-to-pointer initialization warning.
