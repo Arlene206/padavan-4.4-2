@@ -412,7 +412,7 @@ assert "storage_log_daemon_start_result( apps_name, launch_status," in normalize
 assert "(enum process_presence)process_state, process_error);" in normalized_firefly_start
 print("MiniDLNA configuration publication and fail-closed startup contracts: PASS")
 
-mount_link = c_function_body(storage_services, "int create_mp_link(")
+mount_link = c_function_body(storage_services, "static int\\ncreate_mp_link_impl(")
 assert "storage_nfs_export_parse_mount_line(" in mount_link
 assert "storage_nfs_export_decode_mountpoint(" in mount_link
 assert '"%s/%s",\n\t\t\t\t\t    decoded_mpname, search_dir' in mount_link

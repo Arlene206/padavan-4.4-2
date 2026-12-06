@@ -1,3 +1,9 @@
+## 2026-12-06 — Make storage-link race regression deterministic and refresh parser selector
+
+- Exact parent `aa297c4c98af777cf3daece9863ba339917f7915` storage-hotplug #47648987010 passed the earlier hotplug policies and failed the new staged-inode substitution test: unlinking the original symlink freed its inode, which the filesystem immediately reused for the replacement, so comparing `st_dev/st_ino` did not detect substitution. The test now renames the original staged symlink to a retained name before creating the replacement, guaranteeing distinct live inode identities, then removes both safely.
+- Process fail-closed #47648986882 passed many preceding policy and integration checks but failed at the existing mount-inventory contract because the checker still selected the old `int create_mp_link(` body. The inventory implementation is now `static int create_mp_link_impl(`; updated the checker selector to inspect that implementation without weakening its mount parsing, complete-inventory, errno or rollback assertions.
+- These are test/checker-only corrections; production source is unchanged. Exact-head storage-hotplug and process workflows must pass on the resulting commit before this publication change is accepted. XY-C1 #47648986973 remains IN_PROGRESS on parent `aa297c4` and does not validate a child commit.
+
 ## 2026-12-06 — Pin storage media-link publication to its verified parent
 
 - `storage_media_link_publish()` checked `/mnt` with before/after pathname snapshots but still created, verified, renamed and removed its temporary symlink by pathname. The last snapshot and `rename()` remained separate path lookups, leaving a parent-replacement race window; rollback repeated the same path lookup.

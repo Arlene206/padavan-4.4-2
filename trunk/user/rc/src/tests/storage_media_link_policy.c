@@ -202,7 +202,9 @@ test_staged_symlink_identity_is_revalidated(void)
 	assert(fstatat(directory_fd, ".stage-race", &expected_info,
 		       AT_SYMLINK_NOFOLLOW) == 0);
 
-	assert(unlinkat(directory_fd, ".stage-race", 0) == 0);
+	/* Keep the original inode allocated so the replacement cannot reuse it. */
+	assert(renameat(directory_fd, ".stage-race",
+			directory_fd, ".stage-original") == 0);
 	assert(symlinkat("replacement-target", directory_fd, ".stage-race") == 0);
 	assert(storage_media_link_publish_staged_at(
 		       directory_fd, ".stage-race", "transmission",
@@ -216,6 +218,7 @@ test_staged_symlink_identity_is_revalidated(void)
 	assert(S_ISLNK(replacement_info.st_mode));
 	assert(storage_media_link_remove_staged_at(
 		       directory_fd, ".stage-race", &replacement_info) == 0);
+	assert(unlinkat(directory_fd, ".stage-original", 0) == 0);
 	assert(close(directory_fd) == 0);
 	assert(rmdir(root) == 0);
 }
