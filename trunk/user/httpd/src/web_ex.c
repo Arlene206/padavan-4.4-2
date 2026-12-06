@@ -3034,7 +3034,7 @@ static int adbyby_status_hook(int eid, webs_t wp, int argc, char **argv)
 #if defined (APP_SHADOWSOCKS)
 static int pdnsd_status_hook(int eid, webs_t wp, int argc, char **argv)
 {
-	int pdnsd_status_code = pids("pdnsd");
+	int pdnsd_status_code = httpd_process_status_code(pids_presence("pdnsd"));
 	websWrite(wp, "function pdnsd_status() { return %d;}\n", pdnsd_status_code);
 	return 0;
 }

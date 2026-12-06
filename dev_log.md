@@ -1,9 +1,9 @@
-## 2026-12-06 17:52 CST — Preserve UNKNOWN in PPP WAN connection status
+## 2026-12-06 18:04 CST — Preserve UNKNOWN in the legacy PDNSD status hook
 
-- `wanlink_hook()` now maps the selected L2TP daemon and `pppd` through `pids_presence()` instead of the legacy `pids()` adapter, which intentionally treats incomplete procfs inventory as present for fail-closed launch guards. The Internet page reserves state 10 for UNKNOWN and renders it with a neutral label; existing states 0–9 remain unchanged.
-- Added `httpd_wan_status_policy.h` and a GNU89 regression for RUNNING, ABSENT, UNKNOWN and invalid enum values. The C regression compiled and ran PASS in HTTPD #47636229161 on `b912884a8e3af89de40248523147c1b45363f424`; the subsequent Python source contract FAILED because the policy lacked an explicit UNKNOWN case and the workflow filter parser had double-escaped separators. This follow-up makes UNKNOWN explicit and parses `push`/`pull_request` path sections by their headings.
-- Source/UI paths: `trunk/user/httpd/src/web_ex.c`, `trunk/user/httpd/src/httpd_wan_status_policy.h`, `trunk/user/httpd/src/tests/httpd_wan_status_policy.c`, `trunk/user/www/n56u_ribbon_fixed/device-map/internet.asp`, `.github/workflows/httpd-security.yml`. Corrected host/source contract and exact-head Actions for THIS COMMIT are pending.
-- AI handoff #47636229239, workflow-size #47636229197 and HTTPD shared-file command safety #47636229187 PASS on `b912884a8e3af89de40248523147c1b45363f424`. XY-C1 #47636229227 is the source-equivalent firmware validation; inspect exact Build/TRX/artifact result. Hardware L4 NOT VERIFIED.
+- The final legacy `pids()` call in `web_ex.c` was inside the registered `pdnsd_status` ASP hook. `pids()` deliberately treats incomplete procfs inventory as present for fail-closed launch guards; a status hook must instead return the tri-state projection so an inventory failure cannot be displayed as RUNNING.
+- Changed the hook to `httpd_process_status_code(pids_presence("pdnsd"))` and extended the existing HTTPD Security source contract to require this mapping and reject legacy `pids()`. The default `Shadowsocks.asp` does not currently call `pdnsd_status`; this keeps the registered legacy hook safe without claiming a current page/UI change.
+- Parent main SHA `f481bb85f7d8193da7429e56e7c50f8c2d0b3cf5`; resulting SHA: THIS COMMIT. Exact HTTPD/AI/workflow-size/XY-C1 validation pending. PPP WAN regression and full HTTPD suite passed on parent `f481bb85f7d8193da7429e56e7c50f8c2d0b3cf5`; its XY-C1 #47636385017 was still in progress. Hardware L4 NOT VERIFIED.
+
 ## 2026-12-06 UTC — Align radio aggregate assertions with main/guest/APCLI/WDS coverage
 
 - Wireless #47634186280 on source SHA 5f44539161a30d6edcfccabbb488319b1a4efc3a compiled and ran the expanded seven-slot C policy test successfully, but the following Python contract step failed because it still required the former WDS-only loop (i=3..6) and the old “WDS3 at index six” comment.

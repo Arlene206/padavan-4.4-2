@@ -329,6 +329,7 @@ jobs:
               assert guarded_probe in aggregate, process
           assert 'httpd_process_status_code(pids_presence("ss-local"))' in aggregate
           for signature, process in (
+              ("static int pdnsd_status_hook(", "pdnsd"),
               ("static int dns2tcp_status_hook(", "dns2tcp"),
               ("static int dnsproxy_status_hook(", "dnsproxy"),
           ):
