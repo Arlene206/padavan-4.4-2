@@ -125,7 +125,11 @@ recovery_compact = "".join(recovery_shell.split())
 assert '#include "timezone_env_policy.h"' in init
 assert 'nvram_get_checked("time_zone_x",&time_zone)' in recovery_compact
 assert "rc_timezone_env_format_status(" in recovery_compact
-assert recovery_compact.index("if(tz_status!=0)") < recovery_compact.index("envp[6]=NULL")
+tz_read_marker = 'tz_read_result=nvram_get_checked("time_zone_x",&time_zone)'
+tz_read_position = recovery_compact.index(tz_read_marker)
+tz_status_position = recovery_compact.index("if(tz_status!=0)", tz_read_position)
+tz_clear_position = recovery_compact.index("envp[6]=NULL", tz_read_position)
+assert tz_read_position < tz_status_position < tz_clear_position
 assert "tz_mapping_status=time_zone_x_mapping();" in recovery_compact
 assert "if(tz_mapping_status!=0)" in recovery_compact
 assert recovery_compact.index("tz_mapping_status=time_zone_x_mapping();") < recovery_compact.index(
