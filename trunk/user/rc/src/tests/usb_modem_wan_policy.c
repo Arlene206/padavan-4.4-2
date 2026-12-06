@@ -224,6 +224,40 @@ test_legacy_boolean_fails_closed_on_identity_read_error(void)
 	assert(usb_modem_wan_legacy_boolean(ENOSPC, 1) == 1);
 }
 
+static void
+test_interface_presence_distinguishes_absent_from_unknown(void)
+{
+	int interface_present = 1;
+
+	/* A successful flags query proves presence even when the link is down. */
+	assert(usb_modem_wan_interface_presence_status(0, 0, ENODEV,
+		&interface_present) == 0);
+	assert(interface_present == 1);
+
+	/* ENODEV is the only observation treated as conclusively absent. */
+	interface_present = 1;
+	assert(usb_modem_wan_interface_presence_status(-1, ENODEV, ENODEV,
+		&interface_present) == 0);
+	assert(interface_present == 0);
+
+	/* Other failed probes must remain errors, never false absence. */
+	interface_present = 1;
+	assert(usb_modem_wan_interface_presence_status(-1, EACCES, ENODEV,
+		&interface_present) == EACCES);
+	assert(interface_present == 0);
+	assert(usb_modem_wan_interface_presence_status(-1, EIO, ENODEV,
+		&interface_present) == EIO);
+	assert(usb_modem_wan_interface_presence_status(-1, 0, ENODEV,
+		&interface_present) == EIO);
+	assert(usb_modem_wan_interface_presence_status(-1, -1, ENODEV,
+		&interface_present) == EIO);
+
+	assert(usb_modem_wan_interface_presence_status(-1, ENODEV, ENODEV,
+		NULL) == EINVAL);
+	assert(usb_modem_wan_interface_presence_status(-1, ENODEV, 0,
+		&interface_present) == EINVAL);
+}
+
 int
 main(void)
 {
@@ -246,6 +280,7 @@ main(void)
 	test_devnum_match_propagates_backend_errors();
 	test_devnum_match_rejects_null_output();
 	test_legacy_boolean_fails_closed_on_identity_read_error();
-	puts("USB modem WAN checked identity read policy regression: PASS");
+	test_interface_presence_distinguishes_absent_from_unknown();
+	puts("USB modem WAN checked identity read and tri-state interface presence policy regression: PASS");
 	return 0;
 }

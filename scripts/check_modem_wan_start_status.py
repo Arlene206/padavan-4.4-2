@@ -69,6 +69,8 @@ PPP_VALUE_POLICY_TEST = (RC / "tests/ppp_option_value_policy.c").read_text()
 WAN_NVRAM_POLICY_SOURCE = (RC / "wan_nvram_status_policy.h").read_text()
 WAN_NVRAM_POLICY_TEST = (RC / "tests/wan_nvram_status_policy.c").read_text()
 ROUTE_STATUS_TEST = (RC / "tests/route_status_policy.c").read_text()
+USB_MODEM_WAN_POLICY_SOURCE = (ROOT / "trunk/user/shared/src/usb_modem_wan_policy.h").read_text()
+USB_MODEM_WAN_POLICY_TEST = (RC / "tests/usb_modem_wan_policy.c").read_text()
 
 
 def code_characters(source: str, start: int):
@@ -234,6 +236,24 @@ assert 'ppp_option_value_escape("name\\tvalue"' in PPP_VALUE_POLICY_TEST
 assert "ppp_option_escape_internal(value, out, out_size, 0)" in PPP_VALUE_POLICY_SOURCE
 
 ndis = compact(body(USB_SOURCE, "launch_wan_usbnet(int unit)"))
+ndis_stop = compact(body(USB_SOURCE, "stop_wan_usbnet(void)"))
+probe_contract = "usb_modem_wan_interface_presence_status(interface_flags, interface_probe_errno, ENODEV, &interface_present)"
+assert "usb_modem_wan_interface_presence_status" in USB_MODEM_WAN_POLICY_SOURCE
+assert probe_contract in ndis
+assert "get_interface_flags(ndis_ifname)" in ndis
+assert "if (interface_probe_status != 0)" in ndis
+assert "cannot determine NDIS interface state" in ndis
+assert ndis.index("if (interface_probe_status != 0)") < ndis.index("get_modem_mtu_status(&ndis_mtu)")
+assert "is_interface_exist(ndis_ifname)" not in ndis
+assert probe_contract in ndis_stop
+assert "get_interface_flags(ndis_ifname)" in ndis_stop
+assert "if (interface_probe_status != 0)" in ndis_stop
+assert "return interface_probe_status;" in ndis_stop
+assert ndis_stop.index("if (interface_probe_status != 0)") < ndis_stop.index("ndis_control_network(")
+assert ndis_stop.index("if (interface_probe_status != 0)") < ndis_stop.index("ifconfig(")
+assert "is_interface_exist(ndis_ifname)" not in ndis_stop
+assert "test_interface_presence_distinguishes_absent_from_unknown" in USB_MODEM_WAN_POLICY_TEST
+assert "test_interface_presence_distinguishes_absent_from_unknown();" in USB_MODEM_WAN_POLICY_TEST
 migration = "migration_status = check_upnp_wanif_changed(ndis_ifname);"
 identity_publish = "identity_status = modem_wan_publish_ndis_identity("
 identity_gate = "if (identity_status != 0)"

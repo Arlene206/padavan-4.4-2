@@ -8,6 +8,30 @@
 #include <stdlib.h>
 
 /*
+ * Resolve an interface probe as present, conclusively absent, or unknown.
+ * Only ENODEV proves that the selected interface is absent; permission,
+ * socket, and other ioctl failures must not be collapsed into "not present".
+ */
+static inline int
+usb_modem_wan_interface_presence_status(int interface_flags,
+                                        int probe_errno, int absent_errno,
+                                        int *interface_present)
+{
+	if (!interface_present)
+		return EINVAL;
+	*interface_present = 0;
+	if (absent_errno <= 0)
+		return EINVAL;
+	if (interface_flags >= 0) {
+		*interface_present = 1;
+		return 0;
+	}
+	if (probe_errno == absent_errno)
+		return 0;
+	return probe_errno > 0 ? probe_errno : EIO;
+}
+
+/*
  * Preserve nvram_get_int()/atoi() compatibility while reporting backend
  * errors that the legacy getter silently converts into a zero value.
  */

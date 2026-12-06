@@ -36,6 +36,7 @@
 
 #include "rc.h"
 #include <nvram_linux.h>
+#include <netutils.h>
 #include "modem_wan_start_policy.h"
 #include "service_start_status.h"
 #include <process_inventory.h>
@@ -1993,6 +1994,8 @@ int
 launch_wan_usbnet(int unit)
 {
 	int modem_devnum = 0;
+	int interface_flags, interface_probe_errno, interface_probe_status;
+	int interface_present = 0;
 	int migration_status, interface_status, firewall_status, control_status;
 	int control_required = 0, dhcp_status, startup_status;
 	int control_rollback_required, control_rollback_status;
@@ -2001,8 +2004,21 @@ launch_wan_usbnet(int unit)
 	int node_selection_status;
 	char ndis_ifname[16] = {0};
 
-	if (get_modem_ndis_ifname(ndis_ifname, &modem_devnum) &&
-	    is_interface_exist(ndis_ifname)) {
+	if (get_modem_ndis_ifname(ndis_ifname, &modem_devnum)) {
+		errno = 0;
+		interface_flags = get_interface_flags(ndis_ifname);
+		interface_probe_errno = interface_flags < 0 ? errno : 0;
+		interface_probe_status = usb_modem_wan_interface_presence_status(
+			interface_flags, interface_probe_errno, ENODEV,
+			&interface_present);
+		if (interface_probe_status != 0) {
+			error_status = set_wan_unit_error_status(unit, 1);
+			logmessage(LOGNAME,
+				   "aborting USB modem WAN startup: cannot determine NDIS interface state for %s (status=%d)",
+				   ndis_ifname, interface_probe_status);
+			return modem_wan_start_status(interface_probe_status, error_status);
+		}
+		if (interface_present) {
 		mtu_status = get_modem_mtu_status(&ndis_mtu);
 		if (mtu_status != 0) {
 			error_status = set_wan_unit_error_status(unit, 1);
@@ -2170,6 +2186,8 @@ launch_wan_usbnet(int unit)
 							  control_rollback_status),
 				control_rollback_status, ifdown_status);
 		return modem_wan_start_status(result_status, error_status);
+		}
+		errno = ENOENT;
 	}
 
 	if (errno == 0)
@@ -2196,7 +2214,9 @@ int
 stop_wan_usbnet(void)
 {
 	int modem_devnum = 0;
-	int interface_present, control_status = 0, control_required = 0;
+	int interface_flags, interface_probe_errno, interface_probe_status;
+	int interface_present = 0;
+	int control_status = 0, control_required = 0;
 	int ifdown_status;
 	int result = 0;
 	char ndis_ifname[16] = {0};
@@ -2212,7 +2232,18 @@ stop_wan_usbnet(void)
 		return errno;
 	}
 
-	interface_present = is_interface_exist(ndis_ifname);
+	errno = 0;
+	interface_flags = get_interface_flags(ndis_ifname);
+	interface_probe_errno = interface_flags < 0 ? errno : 0;
+	interface_probe_status = usb_modem_wan_interface_presence_status(
+		interface_flags, interface_probe_errno, ENODEV, &interface_present);
+	if (interface_probe_status != 0) {
+		errno = interface_probe_status;
+		logmessage(LOGNAME,
+			   "cannot determine USB modem NDIS interface state during stop for %s (status=%d)",
+			   ndis_ifname, interface_probe_status);
+		return interface_probe_status;
+	}
 	if (interface_present && !is_usbnet_has_module(ndis_ifname, "cdc_mbim")) {
 		control_status = ndis_control_network(ndis_ifname, modem_devnum, 0,
 						     &control_required);
