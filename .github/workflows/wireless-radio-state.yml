@@ -2246,7 +2246,11 @@ jobs:
           gate = "wireless_radio_manual_change_plan_status(read_status,current_enabled,guest_on,&target_guest_on,&should_write,&should_apply)"
           target = "guest_on=target_guest_on;"
           write = "nvram_set_int(nvram_key,guest_on)"
-          control = "returnis_5g?control_guest_wl(guest_on,1):control_guest_rt(guest_on,1);"
+          readback = "wireless_nvram_get_int_status(nvram_key,&persisted_guest_on)"
+          readback_gate = "wireless_radio_nvram_write_allows_runtime_apply("
+          runtime_wl = "operation_status=control_guest_wl(guest_on,1);"
+          runtime_rt = "operation_status=control_guest_rt(guest_on,1);"
+          primary_error = "return-write_failure_errno;"
           assert read in compact and gate in compact
           assert "wl_guest_enable" in body and "rt_guest_enable" in body
           assert "if(read_status!=0)" in compact and "return-read_status;" in compact
@@ -2254,12 +2258,19 @@ jobs:
           assert "if(!should_write)return0;" not in compact
           assert "if(should_write){" in compact
           assert write in compact and "if(write_status!=0)" in compact
-          assert "return-saved_errno;" in compact
+          assert "write_failure_errno=errno>0?errno:EIO;" in compact
+          assert readback in compact and readback_gate in compact
+          assert runtime_wl in compact and runtime_rt in compact
+          assert "if(write_failure_errno!=0)" in compact and primary_error in compact
+          assert "saved_errno" not in body
           assert compact.index(read) < compact.index(gate) < compact.index("if(read_status!=0)")
           assert compact.index("return-read_status;") < compact.index("if(!should_apply)return0;") < compact.index(target)
           assert compact.index(target) < compact.index("if(guest_on){") < compact.index("if(should_write){")
           assert compact.index("if(should_write){") < compact.index(write) < compact.index("if(write_status!=0)")
-          assert compact.index("return-saved_errno;") < compact.index(control)
+          assert compact.index("if(write_status!=0)") < compact.index(readback) < compact.index(readback_gate)
+          assert compact.index(readback_gate) < compact.index(runtime_wl)
+          assert compact.index(runtime_wl) < compact.index("if(write_failure_errno!=0)")
+          assert compact.rindex(primary_error) > compact.index("if(write_failure_errno!=0)")
           assert "get_enabled_guest_rt()" not in body
           assert "get_enabled_guest_wl()" not in body
           assert "nvram_wlan_set_int" not in body

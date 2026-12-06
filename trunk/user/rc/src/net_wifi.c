@@ -4133,7 +4133,7 @@ manual_change_guest_status(int is_5g, int guest_on)
 {
 	const char *nvram_key, *band_name;
 	int current_enabled = 0, should_write = 0, should_apply = 0;
-	int read_status, write_status, saved_errno, wait_status;
+	int read_status, write_status, wait_status;
 	int target_guest_on, persisted_guest_on = 0;
 	int write_failure_errno = 0;
 	int operation_status;
