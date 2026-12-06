@@ -58,13 +58,11 @@ Live repository state at this handoff:
 - The MTD workflow watches the new regression on both push and pull_request and compiles it with ASan/UBSan. The XY-C1 workflow already watches the changed production C file and shared policy header.
 - No firmware build, MIPS/uClibc runtime or physical-router L4 result is claimed until exact-head Actions complete.
 
-## Active task
+## Active task — Finish pending exact-head validation and continue DHCP review
 
-1. Verify the new `DHCP socket send errno preservation` workflow on the exact commit SHA. The host test must pass under GNU89/`-Werror`/ASan/UBSan and the checker must prove both raw `sendto` and kernel `bind/connect/write` paths snapshot errno before close and restore it before logging.
-2. Inspect the corresponding XY-C1 run for the exact production source SHA. Require Build XY-C1, TRX verification and artifact upload to pass on that same SHA before claiming L3; hardware L4 remains unverified.
-3. The fixed defect is bounded: raw PACKET send and kernel UDP packet send previously called `close(fd)` before `bb_perror_msg()` without preserving operation errno. The code now clears errno before each failing syscall so an errno-less failure maps to EIO; close cannot replace the syscall's primary errno. The SO_BINDTODEVICE branch retains its own explicit preserve/restore path.
-4. If this workflow fails, inspect the first causal test/checker assertion and repair atomically. While it is pending, continue a separate source-backed P1 gap; do not wait idly or re-audit the already-closed CA work.
-5. Preserve the frozen backup and make no physical-router L4 claim.
+1. Recheck pending Actions on exact main SHA `477605c04f21521fd2674d0073096b3153828bf5`: #47618868844 XY-C1 Firmware Validation (in_progress). Do not wait idle; continue the independent LAN DHCP / WAN DHCP source review.
+2. Identify one concrete callback/status defect not already covered by the existing LAN DHCP callback, WAN lease, route-transition or DHCP retry tests. Make a source fix plus regression before updating roadmap status.
+3. Keep each logical change atomic and verify the Actions triggered by its exact SHA. Preserve the frozen backup branch.
 
 ## Verification boundary
 
@@ -89,9 +87,14 @@ All results below are exact-head GitHub Actions results. Do not combine statuses
 - SHA `91efb5d746f7d85180eb890894fd946f9e432a15`: XY-C1 firmware validation #47611464945 completed SUCCESS; job #145961873786 passed Build, TRX verification and artifact upload. Artifact #15971808184 (12,952,278 bytes) was unexpired at checkpoint. L3 is verified for this exact network-ioctl source SHA; no physical router was flashed.
 - No physical router validation has been performed. Firmware flash, runtime behavior on a device, and physical L4 remain NOT VERIFIED.
 
+### Exact-main Actions checkpoint (`477605c04f21521fd2674d0073096b3153828bf5`)
+
+- #47618868844 XY-C1 Firmware Validation: SHA `undefined`, status `in_progress`, conclusion `pending`.
+- #47618868767 Process lifecycle inventory - 477605c04f21521fd2674d0073096b3153828bf5: SHA `undefined`, status `completed`, conclusion `success`.
+
 ## Exact first action for the next GPT
 
-Fetch live `main` and the run for the DHCP socket send errno commit. Confirm the run's `head_sha` exactly matches main, then inspect the test and source-contract steps. The regression must prove that bind/sendto/bind/connect/safe_write failures retain their own errno across close, and that an errno-less failure becomes EIO. Also inspect XY-C1 on the exact production source SHA; require Build, TRX and artifact upload on one SHA. If either workflow fails, repair the first causal defect in a new atomic commit. The CA source already has separate L3 evidence on `e93f87d`; do not claim current DHCP L3 until its XY-C1 completes.
+Check exact-head Actions on `477605c04f21521fd2674d0073096b3153828bf5`: #47618868844 XY-C1 Firmware Validation (in_progress). While any remain pending, inspect LAN DHCP / WAN DHCP callback integration for a source-backed correctness gap that is not already covered by the existing policy tests.
 
 ## Mandatory handoff checkpoint
 

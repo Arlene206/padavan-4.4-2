@@ -1,3 +1,11 @@
+## 2026-12-06 — Exact-main CI checkpoint and next DHCP source slice
+
+- Main SHA read at checkpoint: `477605c04f21521fd2674d0073096b3153828bf5`.
+- #47618868844 XY-C1 Firmware Validation: SHA `undefined`, status `in_progress`, conclusion `pending`.
+- #47618868767 Process lifecycle inventory - 477605c04f21521fd2674d0073096b3153828bf5: SHA `undefined`, status `completed`, conclusion `success`.
+- Next source task: LAN DHCP / WAN DHCP runtime callback integration. Focus on checked configuration reads, gateway/lease metadata publication ordering and deconfig state transitions; existing parser/retry policy coverage should not be duplicated.
+- No new firmware/runtime or physical-router claim is made by this checkpoint.
+
 ## 2026-12-06 14:45 CST (UTC+8) — Preserve DHCP packet send errno across descriptor cleanup
 
 - Found a concrete error-reporting defect in `udhcp_send_raw_packet()` and `udhcp_send_kernel_packet_impl()`: failed `bind`/`connect`/`sendto`/`safe_write` paths closed the socket before logging, allowing `close(2)` to overwrite the primary operation errno.
