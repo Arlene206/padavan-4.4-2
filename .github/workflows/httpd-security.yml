@@ -1821,8 +1821,13 @@ jobs:
           set_status = body(web_ex, "static int\nhttpd_nvram_set_status(const char *name")
           set_int_status = body(web_ex, "static int\nhttpd_nvram_set_int_status(const char *name")
 
-          assert "return HTTPD_NVRAM_COMMIT_DEFERRED;" in safe
+          assert 'httpd_nvram_get_int_status("nvram_manual", 0, &manual_mode)' in safe
+          assert "httpd_nvram_commit_mode_status(status, manual_mode)" in safe
+          assert safe.index('httpd_nvram_get_int_status("nvram_manual", 0, &manual_mode)') < safe.index("httpd_nvram_commit_mode_status(status, manual_mode)") < safe.index("return nvram_commit();")
+          assert 'nvram_get_int("nvram_manual")' not in safe
           assert "return nvram_commit();" in safe
+          assert "httpd_nvram_commit_mode_status(int manual_read_status, int manual_mode)" in policy
+          assert "test_manual_commit_read_error_fails_closed" in test
           assert '#include "httpd_nvram_commit_policy.h"' in web_ex
           assert "extern int nvram_commit_safe(void);" in httpd_h
           assert "commit_result != HTTPD_NVRAM_COMMIT_DEFERRED" in asus

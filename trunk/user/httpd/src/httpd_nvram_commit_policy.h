@@ -24,6 +24,18 @@ httpd_nvram_write_status(int write_result, int saved_errno)
 	return saved_errno > 0 ? saved_errno : EIO;
 }
 
+/*
+ * A failed read of nvram_manual is not equivalent to the default "commit"
+ * mode. Preserve manual-commit semantics unless the setting was read.
+ */
+static inline int
+httpd_nvram_commit_mode_status(int manual_read_status, int manual_mode)
+{
+	if (manual_read_status != 0)
+		return manual_read_status;
+	return manual_mode == 1 ? HTTPD_NVRAM_COMMIT_DEFERRED : 0;
+}
+
 static inline int
 httpd_nvram_commit_accepted(int commit_result)
 {

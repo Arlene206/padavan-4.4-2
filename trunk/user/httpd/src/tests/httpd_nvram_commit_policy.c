@@ -20,6 +20,19 @@ test_checked_nvram_status_preserves_backend_errors(void)
 }
 
 static int
+test_manual_commit_read_error_fails_closed(void)
+{
+	if (httpd_nvram_commit_mode_status(0, 0) != 0 ||
+	    httpd_nvram_commit_mode_status(0, 1) !=
+			HTTPD_NVRAM_COMMIT_DEFERRED ||
+	    httpd_nvram_commit_mode_status(-1, 0) != -1 ||
+	    httpd_nvram_commit_mode_status(-1, 1) != -1 ||
+	    httpd_nvram_commit_mode_status(EIO, 0) != EIO)
+		return 1;
+	return 0;
+}
+
+static int
 test_manual_commit_is_accepted_for_runtime_apply(void)
 {
 	if (!httpd_nvram_commit_accepted(0) ||
@@ -88,6 +101,7 @@ int
 main(void)
 {
 	if (test_checked_nvram_status_preserves_backend_errors() ||
+	    test_manual_commit_read_error_fails_closed() ||
 	    test_manual_commit_is_accepted_for_runtime_apply() ||
 	    test_restore_reboot_requires_marker_and_persisted_commit() ||
 	    test_dirty_state_tracks_durability() ||

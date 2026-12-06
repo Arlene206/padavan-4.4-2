@@ -1,30 +1,32 @@
 ## Current repository state
 
-- Parent for current production wiring fix: `c7d2d400e00ee389f903e8f6ad3318412bcda351`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged/read-only.
-- USB NDIS tri-state implementation `b91bf4839a9eb12e3d000739567f4fca98e4a7ba`; only ENODEV means absent, other interface-probe errors remain UNKNOWN and propagate.
-- Production RC link include fix `7f689b47e9e8fe8726726706e4e87fe906d781a3`: exact XY-C1 #47673931116 Build/TRX/artifact PASS, L3 only for that exact SHA.
-- MAC colon-form validation `25861037576e4ce3315349f818bfeaa0c6e6bbfa` initially failed MAC #47675230279 because hyphen input passed a length-only guard. Strict colon/hex parser `20bd6c350f65528ffea2c1ce672dbe8c6edfd8e6` passed exact MAC #47675424526 and its source checker.
-- Compact 12-hex policy/test was then added on `c7d2d400e00ee389f903e8f6ad3318412bcda351`, but exact MAC #47675669935 failed source checker step 4 because `common_ex.c::mac_conv()` still used the old length-only check; the helper had not been wired into production. Its preceding C policy test passed. Exact XY #47675670001 was in progress before target Build at last poll. No L3 claim for c7.
-- Current production correction wires compact MAC validation into `mac_conv()`, removes redundant output-buffer sentinel checks, and strengthens source-contract checks. Exact new SHA/Actions must be refreshed after this commit.
+- Parent of the current HTTPD commit gate fix: `1ee420a80e01dfab9fe6e04c12499b25c4fca767`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged/read-only.
+- USB NDIS tri-state presence fix `b91bf4839a9eb12e3d000739567f4fca98e4a7ba`; only ENODEV proves absence, other interface probe errors remain UNKNOWN and propagate.
+- Production RC NDIS header include fix `7f689b47e9e8fe8726726706e4e87fe906d781a3`: XY-C1 #47673931116 Build/TRX/artifact PASS; L3 only for exact 7f.
+- MAC parser series:
+  - `25861037576e4ce3315349f818bfeaa0c6e6bbfa` initially failed the MAC test for hyphen-separated input.
+  - `20bd6c350f65528ffea2c1ce672dbe8c6edfd8e6` fixed colon/ASCII hex validation; exact MAC #47675424526 PASS.
+  - `c7d2d400e00ee389f903e8f6ad3318412bcda351` added compact raw validation but the source-checker failed because the production mac_conv() call was not yet wired.
+  - `1ee420a80e01dfab9fe6e04c12499b25c4fca767` wired `mac_conv()` and the exact MAC test #47675817187 PASS. Its host USB/process/firewall/HTTPD/etc. validations are recorded in dev_log; XY-C1 #47675817200 was still before Build step 44 at last poll.
+- New caller-backed HTTPD defect: `nvram_commit_safe()` had used unchecked `nvram_get_int("nvram_manual")`. Backend read error collapses to zero and could trigger a persistent flash commit even when manual commit mode cannot be determined. The current patch switches to checked `httpd_nvram_get_int_status`, fails closed on read errors, and preserves deferred status for manual mode. Added a dedicated policy regression and inline workflow source assertions. Exact new SHA/Actions pending.
 - Physical router L4 remains NOT VERIFIED.
 
 ## Active task
 
-1. Verify the new source checker confirms both production functions call their format-specific policy before conversion.
-2. Fetch exact-head MAC, Process/NVRAM and XY-C1 Actions. Require MAC sanitizer and checker PASS; require XY Build/TRX/artifact on one exact SHA before L3.
-3. Continue with a distinct caller-backed issue only after this is closed; atomic main commits and frozen backup immutable.
+1. Verify HTTPD NVRAM commit sanitizer/host regression and source contract on the new exact SHA.
+2. Inspect exact-head HTTPD, NVRAM, Process and XY-C1 runs. Require Build/TRX/artifact on one exact production SHA before L3.
+3. Continue independent, caller-backed startup/service/storage defects. Keep main-only atomic commits; do not touch backup.
 
 ## Verification boundary
 
-- Exact `7f689b47e9e8fe8726726706e4e87fe906d781a3`: XY-C1 #47673931116 Build/TRX/artifact PASS; L3 only for this SHA.
-- Exact `20bd6c350f65528ffea2c1ce672dbe8c6edfd8e6`: MAC #47675424526 PASS with strict colon/hex tests; XY #47675424610 in progress before Build at last poll.
-- Exact `c7d2d400e00ee389f903e8f6ad3318412bcda351`: MAC C policy sanitizer step PASS, checker step failed because `mac_conv()` was not yet wired to compact-form policy; XY #47675670001 still in progress before Build step 44 at last poll.
-- Current source wiring correction: exact-head Actions pending; no L3 claim.
-- Physical router L4 remains NOT VERIFIED.
+- Exact `7f689b47e9e8fe8726726706e4e87fe906d781a3`: XY-C1 #47673931116 Build/TRX/artifact PASS; L3 only for 7f.
+- Exact `1ee420a80e01dfab9fe6e04c12499b25c4fca767`: MAC #47675817187 PASS; AI docs #47675817295, Process inventory #47675817270, 802.1x #47675817229, watchdog #47675817199, MiniUPnP UDP #47675817265, select #47675817433, NFQUEUE #47675817252, DNSMasq #47675817346, USB modem #47675817329, crond #47675817248, Router-mode #47675817235, AP/router #47675817406, PID1 mdev #47675817510, HTTPD #47675817237, EEPROM #47675817312, WAN DHCP #47675817484 and WAN route #47675817215 all PASS. Process umbrella #47675817443, USB storage #47675817448, NVRAM audit #47675818261 and XY-C1 #47675817200 were still running/queued at last poll. XY-C1 was before Build step 44, so no L3.
+- Current HTTPD commit-mode preflight correction: exact-head HTTPD and XY-C1 pending. No new L3 claim.
+- Physical router L4 NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch live main and poll exact current-head MAC, Process and XY-C1 runs. Confirm both `mac_conv()` and `mac_conv2()` call the right format validator before copying, the C sanitizer tests/source checker pass, and the XY Build/TRX/artifact all pass on the same SHA.
+Fetch live main SHA. Inspect the exact current-head HTTPD NVRAM commit workflow and XY-C1 Build/TRX/artifact run. Confirm backend read error in `nvram_manual` cannot invoke flash commit, manual mode remains deferred, and missing key retains default auto-commit behavior. Then continue another distinct source-backed issue.
 
 ## Mandatory handoff checkpoint
 

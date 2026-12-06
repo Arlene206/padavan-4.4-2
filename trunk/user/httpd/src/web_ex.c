@@ -118,8 +118,13 @@ extern int http_is_ssl;
 int
 nvram_commit_safe(void)
 {
-	if (nvram_get_int("nvram_manual") == 1)
-		return HTTPD_NVRAM_COMMIT_DEFERRED;
+	int manual_mode = 0;
+	int status;
+
+	status = httpd_nvram_get_int_status("nvram_manual", 0, &manual_mode);
+	status = httpd_nvram_commit_mode_status(status, manual_mode);
+	if (status != 0)
+		return status;
 
 	return nvram_commit();
 }

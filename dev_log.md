@@ -1,3 +1,12 @@
+## 2026-12-06 — Fail closed when HTTPD cannot read manual-commit mode
+
+- Reviewed the HTTPD NVRAM commit caller after the MAC policy commits. `nvram_commit_safe()` used legacy `nvram_get_int("nvram_manual")`; that getter maps NVRAM backend failure to zero, so a failed read could be mistaken for automatic-commit mode and cause an unexpected flash persistence operation, violating the manual-commit setting.
+- Changed it to use the existing checked `httpd_nvram_get_int_status()`. A new `httpd_nvram_commit_mode_status()` policy returns the original read error and permits commit only after a successful read showing manual mode is disabled; mode 1 still returns the existing deferred status. Both HTTPD call sites therefore keep their existing error/deferred handling.
+- Extended the GNU89 HTTPD NVRAM commit regression for read success in both modes, missing-key default, negative backend error and errno-style status. The HTTPD security workflow now requires the checked preflight to precede the commit and rejects the unchecked getter. Exact-head HTTPD and XY-C1 Actions pending.
+- The current tree also contains compact and colon-form MAC validation wired into both production converters; exact MAC workflow #47675817187 PASS on parent `1ee420a80e01dfab9fe6e04c12499b25c4fca767`. Exact parent XY-C1 #47675817200 was still before target Build step 44 at last poll; no L3 claim for that SHA. The new HTTPD source edit requires same-SHA Build/TRX/artifact validation. Physical router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Wire compact MAC validation into the production formatter
 
 - Exact parent `c7d2d400e00ee389f903e8f6ad3318412bcda351` MAC workflow #47675669935 failed at source-contract step 4 after its GNU89 ASan/UBSan C regression passed. The new compact-form policy and test were present, but `common_ex.c::mac_conv()` still had its original `strlen(mac) == 12` condition; the previous patch had not actually wired the helper into that production function. This was a real incomplete change, not a CI environment issue.
