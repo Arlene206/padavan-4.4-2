@@ -1,3 +1,11 @@
+## 2026-12-07 — Align process lifecycle account contract with the locked snapshot implementation
+
+- Exact-head Process run #47702114383 on `783371c62270bb90ea4db7706af0a596b83ec44b` failed in its Unix account bootstrap source contract. The old checker extracted the public `recreate_passwd_unix_snapshot()` wrapper as the implementation body and therefore could not find the temporary-file, rollback and finalize operations now correctly kept in `recreate_passwd_unix_snapshot_locked()`; it also expected Samba to call the public re-locking wrapper.
+- Updated the process workflow contract to inspect the locked implementation, assert boot acquires the shared account lock before NVRAM snapshotting, and verify Samba calls the locked helper while releasing its outer lock after its own transaction lock. Added explicit source paths to the workflow trigger list.
+- Exact-head shared POSIX file-lock workflow #47702114355 passed both new tests; Samba workflow contract was corrected in #b5b8180 and awaits its exact-head rerun. XY-C1 for account-lock source SHA `783371c62270bb90ea4db7706af0a596b83ec44b` was still pending at last observation. XUPnPD L3 remains SUCCESS on separate product SHA `adfbb1db`. Physical hardware L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Update Samba source contract for the shared account transaction lock
 
 - Exact-head SHA `783371c62270bb90ea4db7706af0a596b83ec44b`: shared POSIX file-lock workflow #47702114355 SUCCESS, including the GNU89/ASan passwd temporary-file regression and new account-publisher lock-order checker; AI handoff documentation run #47702114177 SUCCESS.

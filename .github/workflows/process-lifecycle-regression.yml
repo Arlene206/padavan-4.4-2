@@ -1653,7 +1653,7 @@ jobs:
 
           change = function_body(shared, "change_passwd_unix(")
           recreate = function_body(shared, "recreate_passwd_unix(")
-          recreate_snapshot = function_body(shared, "recreate_passwd_unix_snapshot(")
+          recreate_snapshot = function_body(shared, "recreate_passwd_unix_snapshot_locked(")
           recreate_compact = " ".join(recreate_snapshot.split())
           run_samba = function_body(storage, "run_samba(void)")
           init = function_body(rc, "init_router(void)")
@@ -1691,6 +1691,8 @@ jobs:
           assert "nvram_transaction_get(transaction, name, value)" in shared
           assert "nvram_transaction_begin(&account_transaction)" in recreate
           assert "nvram_transaction_end(&account_transaction)" in recreate
+          assert recreate.index("file_lock(PASSWD_ACCOUNT_TRANSACTION_LOCK_TAG)") < recreate.index("nvram_transaction_begin(&account_transaction)")
+          assert recreate.index("recreate_passwd_unix_snapshot_locked(") < recreate.index("file_unlock(account_lock_fd)")
           assert "router_account_nvram_read_copy(" in recreate
           assert "router_account_nvram_read_count(" in recreate
           assert "http_username" in recreate and "http_passwd" in recreate
@@ -1702,7 +1704,12 @@ jobs:
           assert recreate.index("router_account_nvram_read_copy(") < recreate.index("nvram_transaction_end(&account_transaction)")
           assert "if (force_create)" in recreate_snapshot
           assert "root_password" in recreate_snapshot
-          assert "recreate_passwd_unix_snapshot(" in run_samba
+          assert "recreate_passwd_unix_snapshot_locked(" in run_samba
+          assert "recreate_passwd_unix_snapshot(" not in run_samba
+          account_lock = run_samba.index("file_lock(PASSWD_ACCOUNT_TRANSACTION_LOCK_TAG)")
+          assert account_lock < run_samba.index("nvram_transaction_begin(")
+          assert account_lock < run_samba.index("samba_config_transaction_lock_acquire(")
+          assert run_samba.rindex("samba_config_transaction_lock_release(") < run_samba.rindex("file_unlock(account_lock_fd)")
           assert "router_username" in run_samba and "account_list_snapshot" in run_samba
           assert "sh_num" in run_samba
           assert "ROUTER_ACCOUNT_NV_MAX_ACCOUNTS 100" in account_policy
