@@ -16,6 +16,10 @@
 #endif
 #define SAMBA_CONFIG_FILE_MAX_UNLINK_EINTR_RETRIES 8U
 
+#ifndef SAMBA_CONFIG_FILE_FERROR
+#define SAMBA_CONFIG_FILE_FERROR(stream) ferror(stream)
+#endif
+
 static int
 samba_config_file_unlink_staged(const char *path)
 {
@@ -165,6 +169,41 @@ samba_config_file_discard(FILE **stream, char *staged_path)
 	}
 	errno = saved_errno;
 	return result;
+}
+
+/*
+ * Close an intermediate stream segment only when no earlier formatted write
+ * failed. fclose() reports failures from its own flush/close operation, but a
+ * prior fprintf() error can already have set the stream error indicator and
+ * must not be forgotten when the stream is reopened in append mode.
+ */
+static int
+samba_config_file_close_segment(FILE **stream)
+{
+	FILE *fp;
+	int saved_errno = 0;
+
+	if (!stream || !*stream) {
+		errno = EINVAL;
+		return -1;
+	}
+
+	fp = *stream;
+	*stream = NULL;
+
+	errno = 0;
+	if (SAMBA_CONFIG_FILE_FERROR(fp))
+		saved_errno = errno ? errno : EIO;
+
+	errno = 0;
+	if (fclose(fp) != 0 && !saved_errno)
+		saved_errno = errno ? errno : EIO;
+
+	if (saved_errno) {
+		errno = saved_errno;
+		return -1;
+	}
+	return 0;
 }
 
 /* Publish only after buffered writes and close have both succeeded. */

@@ -1,3 +1,11 @@
+## 2026-12-06 — Preserve Samba share-generation stream errors across segment close
+
+- The per-share writer closed `fp` and reopened the staged smb.conf in append mode after each generated share section. It checked `fclose()` but not the stream error indicator; a previous ignored `fprintf()` failure could therefore be forgotten when close itself succeeded.
+- Added a checked segment-close helper that captures `ferror()` before closing, propagates EIO when the stream error has no errno, and clears the caller's stream pointer. The caller now fails closed and discards the candidate; the active configuration is preserved. Injected-error host regression and source-contract checks are wired into the existing Samba workflow.
+- No local checkout: local GNU89 test NOT RUN. Exact-head Samba and XY-C1 Build/TRX/artifact pending; hardware L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Correct stdio request checker regex
 
 - Follow-up verification checked the exact-head stdio request guard and found the Python source check's raw-regex escaping did not match C function signatures. Corrected the checker expression to use single regex escapes; no product source changed.

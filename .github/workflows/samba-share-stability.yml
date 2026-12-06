@@ -353,7 +353,16 @@ jobs:
           assert "process_snapshot_release(&nmbd_snapshot)" in restart
 
           open_fn = function_body(helper, "samba_config_file_open(")
+          close_segment_fn = function_body(helper, "samba_config_file_close_segment(")
           publish_fn = function_body(helper, "samba_config_file_publish(")
+          assert "samba_config_file_close_segment(&fp)" in smb
+          assert smb.index("samba_config_file_close_segment(&fp)") < smb.index("check_existed_share(share, staged_path)")
+          assert "fclose(fp)" not in smb[smb.index("samba_config_file_close_segment(&fp)") - 200:
+                                        smb.index("check_existed_share(share, staged_path)")]
+          assert "SAMBA_CONFIG_FILE_FERROR(fp)" in close_segment_fn
+          assert "fclose(fp)" in close_segment_fn
+          assert "errno = saved_errno;" in close_segment_fn
+          assert "test_segment_close_preserves_prior_stream_error" in test
           for token in ("mkstemp(", "fchmod(", "fdopen("):
               assert token in open_fn
           for token in ("ferror(fp)", "fflush(fp)", "fclose(fp)",
@@ -362,6 +371,9 @@ jobs:
           assert publish_fn.index("fflush(fp)") < publish_fn.index("rename(")
           assert publish_fn.index("fclose(fp)") < publish_fn.index("rename(")
 
+          assert "samba_config_file_close_segment(&fp) != 0" in test
+          assert "assert(errno == EIO);" in test
+          assert "samba_config_file_discard(&fp, staged) == 0" in test
           assert "samba_config_file_publish(&fp, staged, target) == 0" in test
           assert "samba_config_file_publish(&fp, staged, directory_target) != 0" in test
           assert "samba_config_file_discard(&fp, staged)" in test

@@ -13,6 +13,7 @@ static int fsync_interrupt_call = -1;
 static int fsync_call_count;
 static unsigned int unlink_eintr_remaining;
 static unsigned int unlink_call_count;
+static int force_stream_error;
 
 static int
 samba_file_test_unlink(const char *path)
@@ -37,8 +38,17 @@ samba_file_test_fsync(int fd)
 	return fsync(fd);
 }
 
+static int
+samba_file_test_ferror(FILE *stream)
+{
+	if (force_stream_error)
+		return 1;
+	return ferror(stream);
+}
+
 #define CONFIG_FILE_SYNC_FSYNC(fd) samba_file_test_fsync(fd)
 #define SAMBA_CONFIG_FILE_UNLINK(path) samba_file_test_unlink(path)
+#define SAMBA_CONFIG_FILE_FERROR(stream) samba_file_test_ferror(stream)
 #include "../samba_config_file.h"
 
 static void
@@ -92,6 +102,24 @@ main(void)
 	assert(fp != NULL);
 	assert(fputs("old configuration\n", fp) >= 0);
 	assert(fclose(fp) == 0);
+
+	/*
+	 * A failed formatted write is recorded in the stream error indicator.
+	 * Closing that segment may itself succeed; do not forget the earlier
+	 * error before the caller reopens the staging file in append mode.
+	 */
+	assert(samba_config_file_open(target, staged, sizeof(staged), &fp) == 0);
+	assert(fputs("incomplete share section\n", fp) >= 0);
+	force_stream_error = 1;
+	errno = 0;
+	assert(samba_config_file_close_segment(&fp) != 0);
+	force_stream_error = 0;
+	assert(fp == NULL);
+	assert(errno == EIO);
+	assert(samba_config_file_discard(&fp, staged) == 0);
+	assert(staged[0] == '\\0');
+	read_text_file(target, contents, sizeof(contents));
+	assert(strcmp(contents, "old configuration\n") == 0);
 
 	/* A complete staged file atomically replaces the old configuration. */
 	assert(samba_config_file_open(target, staged, sizeof(staged), &fp) == 0);

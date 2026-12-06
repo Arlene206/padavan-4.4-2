@@ -1451,15 +1451,14 @@ write_smb_conf_unlocked(const char *router_username,
 					}
 					snprintf(share, sizeof(share), "%s", folder_list[n]);
 					
-					if (fclose(fp) != 0) {
-						fp = NULL;
+					if (samba_config_file_close_segment(&fp) != 0) {
+						saved_errno = errno ? errno : EIO;
 						free_2_dimension_list(&sh_num, &folder_list);
 						if (account_list_owned)
 							free_2_dimension_list(&acc_num, &account_list);
 						result = -1;
 						goto confpage;
 					}
-					fp = NULL;
 
 					share_exists = check_existed_share(share, staged_path);
 					if (share_exists < 0) {

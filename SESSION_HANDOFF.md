@@ -1,20 +1,12 @@
 # SESSION HANDOFF
 
-## Latest active slice — safe stdio request bounds
+## Latest active slice — Samba intermediate config stream errors
 
-- The stdio request-boundary slice was prepared against parent b2543fb9d5f0f3dae86dca59fb9c85589e29c0cf. Product change: safe_fread()/safe_fwrite() validate stream/buffer arguments, item-count range (INT_MAX), size*nmemb overflow and zero-length requests before clearing stream state or performing I/O.
-- Pure policy/header test: trunk/user/shared/src/shutils_stdio_request_policy.h and trunk/user/shared/src/tests/shutils_stdio_request_policy.c. Shared-stdio workflow compiles with GNU89, -Wall -Wextra -Werror and ASan/UBSan; XY-C1 filter watches the product header. Check exact head's Actions before claiming L2/L3.
-- A checker-only regex correction was applied because the Python checker must match the C function declaration with actual regex word-boundary/whitespace operators.
-- First task: inspect exact-head shared-stdio run, verify the new policy test and source contract. Then verify XY-C1 Build, TRX and artifact on the exact product-source SHA. Physical router L4 NOT VERIFIED.
-
-
-## Latest active slice — stdio request bounds
-
-- Product-source parent before this slice: `046764ce644d72e4fab7a6c5c11dd563c368bfb1`. This change hardens `safe_fread()` / `safe_fwrite()`, whose public return type is `int` while request dimensions are `size_t`; it preflights NULLs, zero-item requests, `INT_MAX` and total byte-size overflow before touching the stream.
-- New pure GNU89 policy/test: `trunk/user/shared/src/shutils_stdio_request_policy.h` and `trunk/user/shared/src/tests/shutils_stdio_request_policy.c`. CI compiles with `-Wall -Wextra -Werror -fsanitize=address,undefined`; source checker verifies both wrappers apply the guard before their retry loops.
-- This is a product-source change. Prior host/firmware CI evidence on older SHAs does not validate this change. Confirm exact-head shared-stdio L2 and XY-C1 Build + TRX + artifact before claiming L3. No local firmware build; hardware L4 NOT VERIFIED.
-- First action after this commit: fetch exact-push Actions for the new SHA, resolve first shared-stdio failure if present, then verify XY-C1 on that exact product SHA. Continue another independent source-backed slice while pending workflows run.
-
+- Current parent before this slice: `69bd3c8ce2a739d7733f1c89eb69fa26e76ca44e`.
+- `write_smb_conf_unlocked()` closes the staged smb.conf stream between generated share sections, scans the accumulated file for duplicate share names, then reopens it in append mode. The close path previously checked only `fclose()`; it did not check `ferror()` first. A prior `fprintf()` failure can set the stream error indicator even when the subsequent close itself succeeds, losing that failure before final publication.
+- Added `samba_config_file_close_segment(FILE **)` to preserve prior stream errors, adopted it at the per-share boundary, and added injected-ferror regression coverage proving the incomplete candidate is discarded and the active smb.conf remains unchanged. Samba workflow source contract now requires the helper at the production call site.
+- Local compile/test NOT RUN (no local checkout). Exact Samba Actions and exact product-source XY-C1 Build/TRX/artifact are the next verification gates. Physical router L4 NOT VERIFIED.
+- Exact first action: inspect the exact-push Samba share workflow and XY-C1 for the commit introducing this slice; fix any causal failure, then continue another caller-backed storage/config boundary audit while unrelated Actions are pending.
 
 ## Cross-session execution mandate
 
