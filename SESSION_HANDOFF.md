@@ -21,10 +21,10 @@
 
 ### Active task
 
-1. Fetch live main first. Inspect exact push-event Actions for the SHA that contains this handoff: Wireless radio state, XY-C1 Firmware Validation, workflow-size and AI handoff. Confirm the WDS null-slot test passes and XY-C1 Build/TRX/artifact all pass on that same SHA.
-2. If any run is PENDING, continue another independent caller-backed task; do not wait idle. If a run FAILS, inspect that exact failed step and its log before changing source or tests.
-3. Once the WDS lookup slice is green, continue with a separate concrete defect. Avoid re-auditing closed lifecycle areas without new caller-level evidence.
-4. Keep the backup read-only and preserve conservative PPP/L2TP UNKNOWN-to-PPP_WAIT behavior absent a proven defect.
+1. Check exact XY-C1 run #47632605309 on SHA `e1c9598829175dd731116ad6b4f8bf076d00b4fc`. Verify the detector decides firmware inputs changed, then Build XY-C1, TRX verification and artifact upload. Do not claim WDS L3 until all three pass on the same SHA.
+2. Wireless source regression #47632337617 passed on `506c2784e71d75adb547aa4ff21f9360d37f7465`; check only newly triggered exact-head work. The earlier #47632288773 null-slot assertion failure is superseded.
+3. AI handoff run #47632605436 failed because this handoff omitted the mandatory end-of-session checkpoint sentence. This commit restores the required checkpoint section; confirm the new exact-head AI handoff run passes.
+4. Continue another independent caller-backed task while CI is pending. Preserve backup read-only and conservative PPP/L2TP UNKNOWN-to-PPP_WAIT behavior absent a proven defect.
 
 ### Verification and handoff rules
 
@@ -32,3 +32,8 @@
 - Required production compatibility remains Linux 4.4, MIPS, uClibc and GNU89. Do not claim local firmware builds, target runtime or router flashing unless actually performed.
 - Exact-SHA Actions are the available full-repository validation evidence. PENDING is not PASS; an unrelated SHA's green run does not validate the current production source.
 - Before ending, fetch live main, inspect its exact-head workflow state, finish the current safe slice, and leave the next GPT a concrete first action and accurate validation boundary.
+
+## Mandatory handoff checkpoint
+
+Every session MUST perform a handoff checkpoint before ending. Every GPT MUST inspect the live repository state and exact-head CI before ending. The checkpoint is mandatory; a document edit is conditional. A relevant exact-head Action changing from PENDING to PASS or FAIL is checkpoint information. If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no commit.
+

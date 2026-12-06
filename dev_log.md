@@ -1,3 +1,9 @@
+## 2026-12-06 UTC — Restore mandatory end-of-session handoff checkpoint
+
+- Exact AI handoff run #47632605436 on `e1c9598829175dd731116ad6b4f8bf076d00b4fc` failed because a concurrent handoff rewrite removed the required statement that the checkpoint is mandatory and document edits are conditional.
+- Restored the mandatory checkpoint section with the exact required contract language. No source behavior changed.
+- WDS radio-control host regression #47632337617 passed on `506c2784e71d75adb547aa4ff21f9360d37f7465`. XY-C1 run #47632605309 is in progress on `e1c9598829175dd731116ad6b4f8bf076d00b4fc`; Build/TRX/artifact are not yet verified.
+
 ## 2026-12-06 UTC — Correct WDS interface lookup regression and add XY-C1 coverage
 
 - The main-branch WDS radio-control slice (fix commit b8e77570e20f77b503aec49a992c936b4323947b, followed by test commit 2413fccb81f07233902e1f036d3680fc2bed0bf8) extends shared find_wlan_if_up() selection to main, guest, AP-client and WDS0–WDS3 interfaces on each supported band.
