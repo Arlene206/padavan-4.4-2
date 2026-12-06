@@ -13,6 +13,12 @@
 static int config_sync_test_open(const char *path, int flags);
 static int config_sync_test_openat(int directory_fd, const char *path,
                                    int flags, mode_t mode);
+static int config_sync_test_unlinkat(int directory_fd, const char *path,
+                                     int flags);
+static unsigned int config_sync_test_unlinkat_calls;
+static unsigned int config_sync_test_unlinkat_eintr_remaining;
+static int config_sync_test_unlinkat_always_eintr;
+static int config_sync_test_unlinkat_error;
 static unsigned int config_sync_test_open_calls;
 static unsigned int config_sync_test_openat_calls;
 static unsigned int config_sync_test_open_eintr_remaining;
@@ -22,6 +28,7 @@ static int config_sync_test_openat_always_eintr;
 
 #define CONFIG_FILE_SYNC_OPEN config_sync_test_open
 #define CONFIG_FILE_SYNC_OPENAT config_sync_test_openat
+#define CONFIG_FILE_SYNC_UNLINKAT config_sync_test_unlinkat
 #include "config_file_sync.h"
 
 static int
@@ -63,6 +70,28 @@ config_sync_test_openat(int directory_fd, const char *path,
     }
     return openat(directory_fd, path, flags, mode);
 }
+
+static int
+config_sync_test_unlinkat(int directory_fd, const char *path, int flags)
+{
+    ++config_sync_test_unlinkat_calls;
+    assert(directory_fd >= 0);
+    assert(path != NULL && path[0] != '\0');
+    assert(flags == 0);
+    if (config_sync_test_unlinkat_always_eintr ||
+        config_sync_test_unlinkat_eintr_remaining > 0U) {
+        if (config_sync_test_unlinkat_eintr_remaining > 0U)
+            --config_sync_test_unlinkat_eintr_remaining;
+        errno = EINTR;
+        return -1;
+    }
+    if (config_sync_test_unlinkat_error != 0) {
+        errno = config_sync_test_unlinkat_error;
+        return -1;
+    }
+    return unlinkat(directory_fd, path, flags);
+}
+
 
 static void expect_parent_traversal_rejected(const char *path)
 {
@@ -124,6 +153,60 @@ static void test_symlink_parents_remain_rejected(void)
     assert(rmdir(sub) == 0);
     assert(rmdir(root) == 0);
 }
+
+static void test_staged_unlinkat_retries_eintr_and_preserves_errors(void)
+{
+    char root[] = "/tmp/padavan-config-unlinkat-XXXXXX";
+    struct stat entry_info;
+    int directory_fd;
+
+    assert(mkdtemp(root) != NULL);
+    directory_fd = open(root, O_RDONLY | O_DIRECTORY | O_NOFOLLOW);
+    assert(directory_fd >= 0);
+
+    assert(symlinkat("transient-target", directory_fd, "transient-link") == 0);
+    config_sync_test_unlinkat_calls = 0U;
+    config_sync_test_unlinkat_eintr_remaining = 2U;
+    config_sync_test_unlinkat_always_eintr = 0;
+    config_sync_test_unlinkat_error = 0;
+    assert(config_file_unlink_staged_at(directory_fd, "transient-link") == 0);
+    assert(config_sync_test_unlinkat_calls == 3U);
+    assert(fstatat(directory_fd, "transient-link", &entry_info,
+                   AT_SYMLINK_NOFOLLOW) == -1 && errno == ENOENT);
+
+    /* ENOENT is idempotent success for rollback cleanup. */
+    config_sync_test_unlinkat_calls = 0U;
+    assert(config_file_unlink_staged_at(directory_fd, "already-absent") == 0);
+    assert(config_sync_test_unlinkat_calls == 1U);
+
+    assert(symlinkat("interrupted-target", directory_fd, "interrupted-link") == 0);
+    config_sync_test_unlinkat_calls = 0U;
+    config_sync_test_unlinkat_eintr_remaining = 0U;
+    config_sync_test_unlinkat_always_eintr = 1;
+    errno = 0;
+    assert(config_file_unlink_staged_at(directory_fd, "interrupted-link") == -1);
+    assert(errno == EINTR);
+    assert(config_sync_test_unlinkat_calls ==
+           CONFIG_FILE_SYNC_MAX_EINTR_RETRIES + 1U);
+    assert(fstatat(directory_fd, "interrupted-link", &entry_info,
+                   AT_SYMLINK_NOFOLLOW) == 0 && S_ISLNK(entry_info.st_mode));
+
+    config_sync_test_unlinkat_always_eintr = 0;
+    config_sync_test_unlinkat_error = EACCES;
+    config_sync_test_unlinkat_calls = 0U;
+    errno = 0;
+    assert(config_file_unlink_staged_at(directory_fd, "interrupted-link") == -1);
+    assert(errno == EACCES);
+    assert(config_sync_test_unlinkat_calls == 1U);
+    assert(fstatat(directory_fd, "interrupted-link", &entry_info,
+                   AT_SYMLINK_NOFOLLOW) == 0 && S_ISLNK(entry_info.st_mode));
+
+    config_sync_test_unlinkat_error = 0;
+    assert(config_file_unlink_staged_at(directory_fd, "interrupted-link") == 0);
+    assert(close(directory_fd) == 0);
+    assert(rmdir(root) == 0);
+}
+
 
 static void test_parent_directory_opens_retry_eintr(void)
 {
@@ -214,6 +297,7 @@ static void test_staged_openat_retries_eintr_with_private_mode(void)
 
 int main(void)
 {
+    test_staged_unlinkat_retries_eintr_and_preserves_errors();
     test_parent_directory_opens_retry_eintr();
     test_parent_directory_open_retry_budget_is_bounded();
     test_staged_openat_retries_eintr_with_private_mode();

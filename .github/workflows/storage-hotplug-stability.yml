@@ -1638,7 +1638,13 @@ jobs:
           media_inventory_compact = "".join(media_inventory.split())
           assert "lstat(target_path,&target_stat)" in media_inventory_compact
           assert "symlinkat(target_path,link_directory_fd,link_name)" in media_inventory_compact
-          assert "unlinkat(link_directory_fd,link_name,0)" in media_inventory_compact
+          assert "config_file_unlink_staged_at(link_directory_fd,link_name)" in media_inventory_compact
+          assert "config_file_unlink_staged(link_path)" in media_inventory_compact
+          assert "unlinkat(link_directory_fd,link_name,0)" not in media_inventory_compact
+          assert "unlink(link_path)" not in media_inventory_compact
+          config_sync_test = (rc_dir / "tests/config_file_sync_parent_path.c").read_text()
+          assert "test_staged_unlinkat_retries_eintr_and_preserves_errors" in config_sync_test
+          assert "CONFIG_FILE_SYNC_MAX_EINTR_RETRIES + 1U" in config_sync_test
           assert "storage_media_link_leaf_name_status(" in storage_media_link_policy
           assert "storage_media_link_destination_at_status(" in storage_media_link_policy
           assert "storage_media_link_publish_staged_at(" in storage_media_link_policy

@@ -1,3 +1,13 @@
+## 2026-12-06 — Retry mount-link rollback after incomplete mount inventory
+
+- `create_mp_link_impl()` creates a media link while scanning `/proc/mounts`, but only returns it after it validates the full stream. If a later row is malformed or read/close fails, it intentionally refuses the link and rolls back. That rollback used raw `unlinkat()` on a pinned parent or raw `unlink()` on the fallback path; EINTR could leave a rejected mount link visible.
+- Replaced both raw calls with `config_file_unlink_staged_at(link_directory_fd, link_name)` and `config_file_unlink_staged(link_path)`. The preferred descriptor-relative path remains confined to the pinned directory. ENOENT succeeds idempotently, EINTR receives the shared bounded retry, and other errors propagate.
+- Extended `config_file_sync_parent_path.c` with an injected unlinkat syscall seam. Regression covers transient EINTR success, bounded persistent EINTR with the symlink retained, ENOENT idempotency and EACCES failing once while preserving the symlink.
+- Updated storage-hotplug source contract to require both shared cleanup helpers, prohibit raw path/descriptor unlinks in the rollback block and require the new regression.
+- Parent f06: exact NFS #47678087103, storage #47678086902, storage-enable #47678087078 and Samba #47678086849 PASS. XY #47678086764 still at Build; NVRAM #47678087003 still at ioctl/kernel caller audit. Physical router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Retry NFS exports staged-file cleanup interruptions
 
 - The production `write_nfsd_exports()` had ten raw `unlink(staged_path)` attempts spanning custom symlink setup, generated exports output and failure cleanup. One site was an immediate second unlink after the first attempt failed. Transient EINTR could cause an avoidable export-generation failure or leave a private temporary exports file.

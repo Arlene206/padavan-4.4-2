@@ -3279,11 +3279,17 @@ create_mp_link_impl(char *search_dir, char *link_path,
 	if (!storage_nfs_export_inventory_complete(read_error, close_error,
 						   parse_error)) {
 		if (link_created) {
+			/*
+			 * Incomplete mount inventory must not leave a selectable media
+			 * link behind. Keep rollback pinned to the original parent and
+			 * retry transient unlink interruptions before reporting failure.
+			 */
 			errno = 0;
 			if (link_directory_fd >= 0)
-				link_result = unlinkat(link_directory_fd, link_name, 0);
+				link_result = config_file_unlink_staged_at(
+					link_directory_fd, link_name);
 			else
-				link_result = unlink(link_path);
+				link_result = config_file_unlink_staged(link_path);
 			if (link_result != 0)
 				first_error = storage_nfs_export_first_error(
 					first_error,
