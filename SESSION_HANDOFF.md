@@ -8,10 +8,10 @@
 
 ## Active task
 
-1. Verify the Samba ACL read-error hardening just committed after parent `2ff07be4221c7d2cd9490813328fcfbbafecb993`: `-1/ENOENT` remains a deny, while real read/parse errors abort staged config publication and preserve the last-good file. Check GNU89 Samba host regression and source-contract workflow on the exact new main SHA.
-2. Verify MTD read/write close-result handling and diagnostics: successful I/O plus close failure returns a failure code; an earlier operation error remains primary; the C log lines use single-backslash newline escapes.
-3. Revalidate AliDDNS hostname-default checker correction `2ff07be4221c7d2cd9490813328fcfbbafecb993`: exact-head AliDDNS #47644735594 PASS and related exact-head regression siblings PASS. Continue independent work while CI is pending.
-4. Inspect XY-C1 #47644489772 on `39961a3b` (or newer same-source rerun); require Build/TRX/artifact on one exact source SHA before any firmware L3 claim. Frozen backup remains read-only; physical-router L4 NOT VERIFIED.
+1. Re-run Samba workflow after the checker extraction fix. Exact `79348afe` reached and passed GNU89 compile/regression, then failed only at a stale direct `get_permission()` assertion. Exact `b8df7ba1` passed compile/regression, old staging checks and fastpath checks, then failed because a new separate inline Python block called `function_body` from another step. The checker now uses local bounded `.split()` extraction; verify the latest exact SHA.
+2. Verify MTD close-failure diagnostic correction on current main: confirm C newline escapes are single-backslash `\n`, status aggregation preserves prior operation errors, and exact-host MTD read/ioctl Actions pass.
+3. AliDDNS hostname-default checker correction `2ff07be4221c7d2cd9490813328fcfbbafecb993` exact-head #47644735594 PASS; revalidate only if current-main change affects it.
+4. Inspect XY-C1 #47644923739 (source `79348afe`) and current-main XY-C1 run; require Build/TRX/artifact all PASS on the exact same source SHA before claiming firmware L3. Frozen backup remains read-only; hardware L4 NOT VERIFIED.
 
 ## Verification boundary
 
@@ -37,8 +37,7 @@
 
 ## Exact first action for the next GPT
 
-Fetch live main and exact-head Actions. Verify the Samba ACL regression/source contract on current main, then verify the MTD close-result policy and corrected diagnostic formatting on the MTD workflow. Confirm AliDDNS #47644735594 PASS remains valid for its exact `2ff07be` source, and inspect XY-C1 for one matching source SHA. Continue another independent caller-backed reliability defect while any CI is pending; never touch the frozen backup. Firmware L3 is verified on `a67b4cb` and `ac7341e1`; physical-router L4 remains NOT VERIFIED.
-
+Fetch live main and exact-head Actions. Verify Samba #47645032005's corrected local source slicing on the new exact SHA: GNU89 host test, legacy staging/service gates, fastpath, ACL error policy and guest/user caller contracts must all pass. Then verify MTD close-diagnostic exact-head checks and current XY-C1 Build/TRX/artifact. Continue independent work while checks are pending; never touch the frozen backup.
 ## Mandatory handoff checkpoint
 
 The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect the live repository state and exact-head CI. Record PENDING→PASS/FAIL only when that changes the active task or first action; if all checkpoint facts and the first action are already accurate, make no file change and no commit.

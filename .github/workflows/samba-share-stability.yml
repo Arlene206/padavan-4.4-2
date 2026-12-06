@@ -847,14 +847,14 @@ jobs:
           assert "Unix account database rebuild failed" in run_samba
           print("Samba passdb/ACL account generation parity: PASS")
           # Missing ACL records are a deny; actual metadata failures must leave smb.conf untouched.
-          acl_status = function_body(acl_policy, "samba_acl_permission_result_status(")
+          acl_status = acl_policy.split("samba_acl_permission_result_status(", 1)[1].split("\n}", 1)[0]
           assert "lookup_result == -1 && lookup_errno == ENOENT" in acl_status
           assert "lookup_errno > 0 ? lookup_errno : EIO" in acl_status
           assert "lookup_result >= 0 && lookup_result <= 3" in acl_status
-          acl_reader = function_body(source, "samba_read_acl_permission_status(")
+          acl_reader = source.split("samba_read_acl_permission_status(", 1)[1].split("\n}", 1)[0]
           assert 'get_permission(account, mount_path, folder, "cifs")' in acl_reader
           assert "samba_acl_permission_result_status(" in acl_reader
-          writer_acl = function_body(source, "write_smb_conf_unlocked(")
+          writer_acl = source.split("write_smb_conf_unlocked(const char *router_username,", 1)[1].split("\n}", 1)[0]
           writer_acl_compact = "".join(writer_acl.split())
           assert "samba_read_acl_permission_status(SMB_GUEST_USER" in writer_acl_compact
           assert "samba_read_acl_permission_status(account_list[i]" in writer_acl_compact

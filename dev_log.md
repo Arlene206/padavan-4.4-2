@@ -1,3 +1,8 @@
+## 2026-12-06 19:54 CST (UTC+8) — Remove cross-step helper dependency from Samba checker
+
+- Exact Samba run #47645032005 on `b8df7ba1` passed the GNU89 compile/regression stage, staging/service assertions, and fastpath checks. Its final ACL contract Python step failed with `NameError: function_body is not defined`; each YAML `run:` block is a separate Python process, so it cannot call the helper defined in the preceding step.
+- Replaced those helper calls with step-local `str.split()` extraction bounded by the known C function signatures and unindented closing braces. The same errno/guest/user/staging/test assertions remain in place. This is another checker-only correction; exact-head Samba rerun pending.
+- Concurrent MTD close-diagnostic correction `50a42fe3` is now main. Samba hardware L4 remains NOT VERIFIED; do not infer firmware L3 from an in-progress XY-C1 run.
 ## 2026-12-06 — Correct MTD close-failure diagnostic newline escapes
 
 - A post-commit source read found three new MTD close-failure diagnostics contained two backslashes before `n` in the C source, which would print a literal backslash-n rather than terminate the log line.
