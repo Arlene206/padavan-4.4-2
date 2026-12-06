@@ -1,3 +1,11 @@
+## 2026-12-06 UTC — Fix literal-newline delimiter in storage teardown checker
+
+- The latest exact storage run `#47602767969` passed the first 54 executable checks, including all BusyBox ash Optware lifecycle tests, but the corrected source-contract section still contained `opt_umount.index("\\n}", ...)`. In Python this searches for literal backslash+n instead of the function-closing newline, so it would raise the same `ValueError: substring not found` as the previous checker failure.
+- Use `chr(10) + "}"` to locate the actual function terminator. Preserve the new assertions that swapoff precedes unmount, the atomic home-link restore runs only after successful unmount, and localtime removal occurs after the home-link rename.
+- This is a CI contract-only correction; production source is unchanged. The prior storage run remains FAIL, and exact-head validation plus a full new storage run are required.
+
+---
+
 ## 2026-12-06 UTC — Update storage teardown contract for post-unmount host-link restoration
 
 - Exact-head storage workflow run `#47602767969` executed the restored full caller-graph checker and failed at Python line 1269 with `ValueError: substring not found`. The stale contract still searched for the removed `# restore home` block and required home/localtime deletion before unmount.
