@@ -7,6 +7,36 @@ TMP_DIR=$(mktemp -d)
 trap 'rm -rf "$TMP_DIR"' EXIT HUP INT TERM
 
 MAX_PRODUCT_ID=12345678901234567890123
+
+cat > "$TMP_DIR/print-board-pid.mk" <<'EOF'
+.PHONY: print-board-pid
+print-board-pid:
+	@printf '%s\n' "$(BOARD_PID)"
+EOF
+
+check_board_pid()
+{
+	board_dir=$1
+	expected=$2
+	actual=$(make -s --no-print-directory \
+		-f "$ROOT_DIR/trunk/vendors/Ralink/Makefile" \
+		-f "$TMP_DIR/print-board-pid.mk" \
+		ROOTDIR="$ROOT_DIR/trunk" \
+		CONFIG_FIRMWARE_PRODUCT_ID="$board_dir" print-board-pid 2>/dev/null)
+	if [ "$actual" != "$expected" ]; then
+		echo "BOARD_PID extraction for $board_dir: expected [$expected], got [$actual]" >&2
+		exit 1
+	fi
+}
+
+# BOARD_PID is a quoted C string, not a whitespace-delimited third field.
+# Include a multi-word PID and a board whose product ID differs from its
+# config directory to verify that the maker passes the actual runtime ID.
+check_board_pid TX1801 "H3C TX1801 Plus"
+check_board_pid JDCLOUD-RE-CP-02 "RE-CP-02"
+check_board_pid XY-C1 "XY-C1"
+echo "Ralink Makefile preserves complete BOARD_PID strings: PASS"
+
 OVERLONG_PRODUCT_ID=123456789012345678901234
 SHORT_PRODUCT_ID=XY-C1
 PRODUCT_ID_OFFSET=36
