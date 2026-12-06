@@ -21,6 +21,7 @@
  */
 
 #include "wsdd.h"
+#include <libgen.h>
 #include "wsd_select_fd_policy.h"
 #include "wsd_signal_wait_policy.h"
 #include "wsd_hostname_policy.h"

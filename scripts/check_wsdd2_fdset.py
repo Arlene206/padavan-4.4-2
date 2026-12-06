@@ -31,6 +31,8 @@ def function_body(source, signature):
 
 
 assert '#include "wsd_select_fd_policy.h"' in SOURCE
+assert "#include <libgen.h>" in SOURCE
+assert SOURCE.index("#include <libgen.h>") < SOURCE.index("basename(*argv)")
 assert "FD_SET(" not in SOURCE
 assert SOURCE.count("wsd_select_fd_add(&fds, ep->sock, &nfds)") == 2
 assert SOURCE.count("socket descriptor exceeds select capacity") == 2

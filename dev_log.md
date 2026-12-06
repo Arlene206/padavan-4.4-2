@@ -1,3 +1,11 @@
+## 2026-12-06 UTC — Declare POSIX basename in WSDD2 cross-build source
+
+- The exact XY-C1 run #47592744220 on production SHA `54f4d9bfbb03b482f71bb96356b402d51ba07ace` passed host regressions and firmware-input detection, then entered the MIPS cross-build. Its log reported an implicit `basename()` declaration in `trunk/user/wsdd2/src/wsdd2.c:572`, followed by an int-to-pointer initialization warning.
+- Add `<libgen.h>` after `wsdd.h`, preserving the latter's `_GNU_SOURCE` feature-test setup before system headers. Strengthen the existing WSDD2 fd-set source checker to require the header and ensure it precedes `basename(*argv)`.
+- No local firmware toolchain is available. Validate the source/checker change with the exact-head WSDD2 fd-set Action and a new XY-C1 run; the existing `54f4...` build remains pending at Build XY-C1.
+
+---
+
 ## 2026-12-06 UTC — Restore exact AI handoff heading after contract failure
 
 - The checker-only follow-up `8ed2fa4b60570ea0e26a61bc0f15b42992443daa` corrected the Wireless standalone regression assertion from undefined `guest_test` to the already-loaded `regression` buffer. Exact Wireless #47592886474 PASS, and HTTPD #47592886435, 802.1x #47592886613, MiniUPnP select #47592886448, UDP framing #47592886495 and NFQUEUE #47592886418 also PASS.
