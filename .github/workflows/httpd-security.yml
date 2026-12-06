@@ -5801,9 +5801,9 @@ jobs:
           assert "memcpy(expected_product_id, product_id, product_id_length);" in image_header_policy
           assert "memcmp(bytes + HTTPD_UPLOAD_IMAGE_PRODUCT_ID_OFFSET," in image_header_policy
           assert "product_id_length == 0U" in image_header_policy
-          assert re.search(r'^BOARD_PID\\s*:=\\s*\\$\\(shell sed -n ', ralink_make, re.M)
+          assert re.search(r'^BOARD_PID\s*:=\s*\$\(shell sed -n ', ralink_make, re.M)
           assert 's/^[^"]*"' in ralink_make
-          assert r'\\1/p' in ralink_make
+          assert r'\1/p' in ralink_make
           assert '$(BOARD_DIR)/board.h' in ralink_make
           assert '$(error BOARD_PID missing from $(BOARD_DIR)/board.h)' in ralink_make
           assert '-n "$(BOARD_PID)"' in ralink_make
