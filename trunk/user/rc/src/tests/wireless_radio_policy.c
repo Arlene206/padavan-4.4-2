@@ -1445,6 +1445,22 @@ test_radio_interface_aggregate_preserves_or_semantics_and_probe_errors(void)
 	    is_up != 1)
 		return 1;
 
+	/*
+	 * WDS-only/AP-client-only operation has no primary AP VIF UP. The
+	 * aggregate must still report the band active so OFF is not skipped.
+	 */
+	snapshots[0].status = 0; /* main AP down */
+	snapshots[0].is_up = 0;
+	snapshots[1].status = 0; /* guest AP down */
+	snapshots[1].is_up = 0;
+	snapshots[2].status = 0; /* AP-client down */
+	snapshots[2].is_up = 0;
+	snapshots[3].status = 0; /* WDS0 active */
+	snapshots[3].is_up = 1;
+	if (wireless_radio_interfaces_any_up_status(snapshots, 4, &is_up) != 0 ||
+	    is_up != 1)
+		return 1;
+
 	/* With no known-up VIF, preserve the first permission/ioctl failure. */
 	snapshots[0].status = 0;
 	snapshots[0].is_up = 0;

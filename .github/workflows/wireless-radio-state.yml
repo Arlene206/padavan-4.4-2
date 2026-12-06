@@ -575,10 +575,12 @@ jobs:
               source, "wireless_radio_power_status(int is_5g, int *is_on)")
           assert "wireless_mlme_radio_get_power(&context, &mlme_on)" in power_status
           assert "return -status;" in power_status
-          assert "wireless_radio_interface_state_checked(" in power_status
+          assert "wireless_radio_interfaces_state_checked(" in power_status
+          assert "wireless_radio_wl_interfaces" in power_status
+          assert "wireless_radio_rt_interfaces" in power_status
+          assert "IFNAME_5G_MAIN, &interface_is_up" not in power_status
+          assert "IFNAME_2G_MAIN, &interface_is_up" not in power_status
           assert "is_interface_up(" not in power_status
-          assert "IFNAME_5G_MAIN, &interface_is_up" in power_status
-          assert "IFNAME_2G_MAIN, &interface_is_up" in power_status
           interface_probe = function_body(
               source, "wireless_radio_interface_state_checked(const char *ifname, int *is_up)")
           assert "get_interface_flags(ifname)" in interface_probe
@@ -2041,6 +2043,9 @@ jobs:
           assert "test_radio_interface_aggregate_preserves_or_semantics_and_probe_errors" in test
           test_compact = "".join(test.split())
           assert "snapshots[0].status=-EACCES" in test_compact
+          assert "main AP down" in test
+          assert "WDS0 active" in test
+          assert "wireless_radio_interfaces_any_up_status(snapshots,4,&is_up)!=0" in test_compact
           assert "wireless_radio_interfaces_any_up_status(snapshots,3,&is_up)!=-EACCES" in test_compact
 
           print("Control radio tri-state virtual-interface snapshot contract: PASS")
@@ -2054,18 +2059,22 @@ jobs:
 
           source = Path("trunk/user/rc/src/net_wifi.c").read_text()
           assert (
-              "#if BOARD_HAS_5G_RADIO && !defined(USE_IWPRIV_RADIO_5G)\n"
+              "#if BOARD_HAS_5G_RADIO\n"
               "static const char *const wireless_radio_wl_interfaces[]" in source
           )
           assert (
-              "#if !defined(USE_IWPRIV_RADIO_2G) && !defined(USE_RT3352_MII)\n"
               "static const char *const wireless_radio_rt_interfaces[]" in source
           )
-          assert (
-              "#if (BOARD_HAS_5G_RADIO && !defined(USE_IWPRIV_RADIO_5G)) || \\\n"
-              "    (!defined(USE_IWPRIV_RADIO_2G) && !defined(USE_RT3352_MII))\n"
-              "/*\n * Take a tri-state snapshot" in source
-          )
+          assert "static int\nwireless_radio_interfaces_state_checked(" in source
+          assert "USE_IWPRIV_RADIO_5G" not in source[
+              source.index("wireless_radio_wl_interfaces[]"):
+              source.index("wireless_radio_rt_interfaces[]")
+          ]
+          assert "USE_IWPRIV_RADIO_2G" not in source[
+              source.index("wireless_radio_rt_interfaces[]"):
+              source.index("wireless_radio_interfaces_state_checked(")
+          ]
+          assert "Take a tri-state snapshot of every optional VIF" in source
 
           print("Radio-state aggregate board compile guards: PASS")
           PY
