@@ -19,6 +19,31 @@
 
 #include "mtk_eth_soc.h"
 
+static int
+mtk_sgmii_regmap_read(void *context, unsigned int reg, unsigned int *value)
+{
+	return regmap_read((struct regmap *)context, reg, value);
+}
+
+static int
+mtk_sgmii_regmap_write(void *context, unsigned int reg, unsigned int value)
+{
+	return regmap_write((struct regmap *)context, reg, value);
+}
+
+static int
+mtk_sgmii_regmap_update_bits(void *context, unsigned int reg,
+			     unsigned int mask, unsigned int value)
+{
+	return regmap_update_bits((struct regmap *)context, reg, mask, value);
+}
+
+static const struct mtk_eth_path_regmap_ops mtk_sgmii_regmap_ops = {
+	.read = mtk_sgmii_regmap_read,
+	.write = mtk_sgmii_regmap_write,
+	.update_bits = mtk_sgmii_regmap_update_bits,
+};
+
 int mtk_sgmii_init(struct mtk_sgmii *ss, struct device_node *r, u32 ana_rgc3)
 {
 	struct device_node *np;
@@ -73,42 +98,42 @@ int mtk_sgmii_setup_mode_an(struct mtk_sgmii *ss, int id)
 
 	/* Setup the link timer and QPHY power up inside SGMIISYS. */
 	ret = mtk_eth_path_regmap_write_checked(
-		&mtk_eth_path_regmap_ops, ss->regmap[id],
+		&mtk_sgmii_regmap_ops, ss->regmap[id],
 		SGMSYS_PCS_LINK_TIMER, SGMII_LINK_TIMER_DEFAULT);
 	if (ret)
 		return ret;
 
 	ret = mtk_eth_path_regmap_read_checked(
-		&mtk_eth_path_regmap_ops, ss->regmap[id],
+		&mtk_sgmii_regmap_ops, ss->regmap[id],
 		SGMSYS_SGMII_MODE, &val);
 	if (ret)
 		return ret;
 	val |= SGMII_REMOTE_FAULT_DIS;
 	ret = mtk_eth_path_regmap_write_checked(
-		&mtk_eth_path_regmap_ops, ss->regmap[id], SGMSYS_SGMII_MODE, val);
+		&mtk_sgmii_regmap_ops, ss->regmap[id], SGMSYS_SGMII_MODE, val);
 	if (ret)
 		return ret;
 
 	ret = mtk_eth_path_regmap_read_checked(
-		&mtk_eth_path_regmap_ops, ss->regmap[id],
+		&mtk_sgmii_regmap_ops, ss->regmap[id],
 		SGMSYS_PCS_CONTROL_1, &val);
 	if (ret)
 		return ret;
 	val |= SGMII_AN_RESTART;
 	ret = mtk_eth_path_regmap_write_checked(
-		&mtk_eth_path_regmap_ops, ss->regmap[id],
+		&mtk_sgmii_regmap_ops, ss->regmap[id],
 		SGMSYS_PCS_CONTROL_1, val);
 	if (ret)
 		return ret;
 
 	ret = mtk_eth_path_regmap_read_checked(
-		&mtk_eth_path_regmap_ops, ss->regmap[id],
+		&mtk_sgmii_regmap_ops, ss->regmap[id],
 		SGMSYS_QPHY_PWR_STATE_CTRL, &val);
 	if (ret)
 		return ret;
 	val &= ~SGMII_PHYA_PWD;
 	return mtk_eth_path_regmap_write_checked(
-		&mtk_eth_path_regmap_ops, ss->regmap[id],
+		&mtk_sgmii_regmap_ops, ss->regmap[id],
 		SGMSYS_QPHY_PWR_STATE_CTRL, val);
 }
 
@@ -122,46 +147,46 @@ int mtk_sgmii_setup_mode_force(struct mtk_sgmii *ss, int id)
 		return -EINVAL;
 
 	ret = mtk_eth_path_regmap_read_checked(
-		&mtk_eth_path_regmap_ops, ss->regmap[id], ss->ana_rgc3, &val);
+		&mtk_sgmii_regmap_ops, ss->regmap[id], ss->ana_rgc3, &val);
 	if (ret)
 		return ret;
 	val &= ~GENMASK(3, 2);
 	mode = ss->flags[id] & MTK_SGMII_PHYSPEED_MASK;
 	val |= (mode == MTK_SGMII_PHYSPEED_1000) ? 0 : BIT(2);
 	ret = mtk_eth_path_regmap_write_checked(
-		&mtk_eth_path_regmap_ops, ss->regmap[id], ss->ana_rgc3, val);
+		&mtk_sgmii_regmap_ops, ss->regmap[id], ss->ana_rgc3, val);
 	if (ret)
 		return ret;
 
 	/* Disable SGMII AN. */
 	ret = mtk_eth_path_regmap_read_checked(
-		&mtk_eth_path_regmap_ops, ss->regmap[id],
+		&mtk_sgmii_regmap_ops, ss->regmap[id],
 		SGMSYS_PCS_CONTROL_1, &val);
 	if (ret)
 		return ret;
 	val &= ~BIT(12);
 	ret = mtk_eth_path_regmap_write_checked(
-		&mtk_eth_path_regmap_ops, ss->regmap[id],
+		&mtk_sgmii_regmap_ops, ss->regmap[id],
 		SGMSYS_PCS_CONTROL_1, val);
 	if (ret)
 		return ret;
 
 	/* SGMII force mode setting. */
 	ret = mtk_eth_path_regmap_write_checked(
-		&mtk_eth_path_regmap_ops, ss->regmap[id],
+		&mtk_sgmii_regmap_ops, ss->regmap[id],
 		SGMSYS_SGMII_MODE, 0x31120019);
 	if (ret)
 		return ret;
 
 	/* Release PHYA power down state. */
 	ret = mtk_eth_path_regmap_read_checked(
-		&mtk_eth_path_regmap_ops, ss->regmap[id],
+		&mtk_sgmii_regmap_ops, ss->regmap[id],
 		SGMSYS_QPHY_PWR_STATE_CTRL, &val);
 	if (ret)
 		return ret;
 	val &= ~SGMII_PHYA_PWD;
 	return mtk_eth_path_regmap_write_checked(
-		&mtk_eth_path_regmap_ops, ss->regmap[id],
+		&mtk_sgmii_regmap_ops, ss->regmap[id],
 		SGMSYS_QPHY_PWR_STATE_CTRL, val);
 }
 

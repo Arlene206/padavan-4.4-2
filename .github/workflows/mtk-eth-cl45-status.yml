@@ -263,6 +263,15 @@ jobs:
           assert "of_node_put(np);" in sgmii_init
           assert "PTR_ERR(ss->regmap[i])" in sgmii_init
 
+          for signature in (
+              "mtk_sgmii_regmap_read(void *context,",
+              "mtk_sgmii_regmap_write(void *context,",
+              "mtk_sgmii_regmap_update_bits(void *context,",
+          ):
+              adapter_body = function_body(sgmii_source, signature)
+              assert "return regmap_" in adapter_body
+          assert "mtk_sgmii_regmap_ops" in sgmii_an
+          assert "mtk_sgmii_regmap_ops" in sgmii_force
           sgmii_an = function_body(
               sgmii_source, "mtk_sgmii_setup_mode_an(struct mtk_sgmii *ss, int id)")
           sgmii_force = function_body(
