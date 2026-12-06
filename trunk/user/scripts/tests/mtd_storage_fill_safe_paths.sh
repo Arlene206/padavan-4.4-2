@@ -77,6 +77,13 @@ exec "$REAL_CHMOD" "$@"
 EOF_CHMOD
 cat > "$sandbox/bin/mv" <<'EOF_MV'
 #!/bin/sh
+destination=
+for argument do destination=$argument; done
+if [ -n "${FILL_MV_RACE_TARGET:-}" ] && [ "$destination" = "$FILL_MV_RACE_TARGET" ]; then
+	"$REAL_MKDIR" "$destination" || exit $?
+	printf "%s\n" "preserve raced default directory" > "$destination/marker"
+	unset FILL_MV_RACE_TARGET
+fi
 [ "${FILL_MV_FAIL:-0}" != 1 ] || exit 1
 exec "$REAL_MV" "$@"
 EOF_MV
@@ -242,6 +249,23 @@ test -z "$(find "$sandbox/storage" -name 'started_script.sh.tmp.*' -print)"
 grep -Fq 'Cannot publish default storage file:' "$LOGGER_LOG"
 
 test_case="required directory creation failure"
+test_case="default-file directory race"
+# A directory planted at rename dispatch must never become a container target.
+reset_case
+race_target="$sandbox/storage/started_script.sh"
+FILL_MV_RACE_TARGET="$race_target"
+export FILL_MV_RACE_TARGET
+if run_fill >/dev/null 2>&1; then
+	echo "default storage publication accepted a destination-directory race" >&2
+	exit 1
+fi
+FILL_MV_RACE_TARGET=
+export FILL_MV_RACE_TARGET
+test -d "$race_target"
+test "$(cat "$race_target/marker")" = "preserve raced default directory"
+test ! -e "$race_target/file"
+test -z "$(find "$sandbox/storage" -name "started_script.sh.tmp.*" -print)"
+grep -Fq "Default storage target changed during publication:" "$LOGGER_LOG"
 # A required default directory failure must stop fill and reach its caller.
 reset_case
 FILL_MKDIR_FAIL_PATH="$sandbox/storage/cron/crontabs"

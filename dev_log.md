@@ -1,3 +1,11 @@
+## 2026-12-06 UTC — Prevent MTD default-file publication into raced directories
+
+- `func_fill_publish_file()` used `mv -n` after checking the final path. A directory created after that check can be treated as a container by `mv`, moving the staged file under `target/file` before later validation notices the path changed.
+- Use BusyBox-supported `mv -nT` to preserve no-clobber semantics while forcing a single exact destination. Use `mv -fT` for both single-file storage-hash checkpoint publications for the same directory-race guarantee.
+- Extend the MTD fill host/BusyBox ash test with an `mv` wrapper that creates a destination directory at dispatch; assert that the directory and marker survive, no child `file` is written, and the private stage is cleaned.
+- Exact Storage workflow must pass after this source/test change. No hardware validation is claimed.
+
+---
 ## 2026-12-06 UTC — Skip stale Optware hook staging candidates before mkdir
 
 - Exact Storage run `#47604533898` and Process lifecycle run `#47604422983` reached the generated-hook stale-stage regression but failed on the pre-created `.optware-default.$$.0` candidate. The allocator attempted `mkdir` on a known existing directory; the helper then exited before reaching the next candidate under the ash/bash test environments.

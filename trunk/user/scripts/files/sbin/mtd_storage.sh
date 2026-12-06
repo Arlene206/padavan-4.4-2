@@ -568,7 +568,7 @@ func_load()
 	fi
 
 	# A cache failure loses only the skip optimization; keep the complete tree.
-	if ! mv -f "$hash_tmp" "$hsh"; then
+	if ! mv -fT "$hash_tmp" "$hsh"; then
 		result=1
 		logger -t "Storage load" "Storage loaded but hash checkpoint publication failed"
 	fi
@@ -677,7 +677,7 @@ func_save()
 	fsz=`stat -c %s "$tbz" 2>/dev/null`
 	if [ -n "$fsz" ] && [ "$fsz" -ge 16 ] && [ "$fsz" -le "$mtd_part_size" ] ; then
 		if mtd_write write "$tbz" "$mtd_part_name"; then
-			if mv -f "$hash_tmp" "$hsh"; then
+			if mv -fT "$hash_tmp" "$hsh"; then
 				echo "Done."
 				logger -t "Storage save" "Done."
 			else
@@ -1179,7 +1179,7 @@ func_fill_publish_file()
 		return 1
 	fi
 	# -n preserves a user file created after the initial absence check.
-	if ! mv -n "$fill_stage" "$target"; then
+	if ! mv -nT "$fill_stage" "$target"; then
 		logger -t "Storage fill" "Cannot publish default storage file: $target"
 		return 1
 	fi
