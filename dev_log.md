@@ -1,3 +1,11 @@
+## 2026-12-06 — Make QMI CID marker teardown EINTR-safe
+
+- Two QMI teardown paths still removed the same CID identity marker with raw one-shot `unlink(QMI_CLIENT_ID)`: module reload's `remove_qmi_client_id_marker()` and WDM hotplug's exact-owner REMOVE reconciliation. A transient EINTR could abort module cleanup or leave the owner tuple partially retired even though the marker could safely be removed.
+- Both paths now use `config_file_unlink_staged()`. WDM's existing fail-closed owner gate, global QMI session lock, status mapping and post-unlink CID/PDH verification remain in the same order; non-retryable errors still preserve recovery state. Added source contracts for the lock/gate/helper/status/verification ordering and ensured the shared EINTR fault-injection regression is tracked.
+- USB-printer stale PID retry change is in `99bd5df4`; its first exact USB modem run `#47681809733` failed only because `check_usb_printer_nvram.py` expected raw `unlink(pid_file)`. The follow-up checker fix is in `aadb2dcc`. Exact QMI CI pending at this commit. Physical router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Align USB printer checker with retry-safe PID cleanup
 
 - Exact `99bd5df4` USB modem identity workflow #47681809733 reached `check_usb_printer_nvram.py`, then failed because its launcher ordering assertion still searched for raw `unlink(pid_file)` after the production stale-PID cleanup had moved to `config_file_unlink_staged(pid_file)`.

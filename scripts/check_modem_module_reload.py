@@ -7,6 +7,9 @@ ROOT = Path(__file__).resolve().parents[1]
 RC = ROOT / "trunk/user/rc/src"
 NETUTILS = (ROOT / "trunk/user/shared/src/netutils.c").read_text()
 USB = (RC / "usb_modem.c").read_text()
+HOTPLUG = (RC / "hotplug_usb.c").read_text()
+SYNC_HELPER = (RC / "config_file_sync.h").read_text()
+SYNC_TEST = (RC / "tests/config_file_sync_parent_path.c").read_text()
 RC_SOURCE = (RC / "rc.c").read_text()
 HEADER = (RC / "rc.h").read_text()
 POLICY = (RC / "modem_module_reload_policy.h").read_text()
@@ -50,10 +53,25 @@ assert "errno = status;" in unload_callback
 assert "rc_modem_module_unload_group_status" in unload_group
 assert "&unloaded_count, &successful_count" in unload_group
 assert "if (unloaded_count > 0)" in unload_group and "modem_wait_full_delay(1U, sleep);" in unload_group
-assert "if (unlink(QMI_CLIENT_ID) == 0 || errno == ENOENT)" in remove_qmi_marker
+assert '#include "config_file_sync.h"' in USB
+assert "config_file_unlink_staged(QMI_CLIENT_ID)" in remove_qmi_marker
+assert "unlink(QMI_CLIENT_ID)" not in remove_qmi_marker
+assert "CONFIG_FILE_SYNC_MAX_UNLINK_EINTR_RETRIES" in SYNC_HELPER
+assert "test_staged_unlink_retries_eintr_and_preserves_errors" in SYNC_TEST
 assert "unload_modem_driver_group(\"all\"" in unload_all
 assert "if (status != 0)" in unload_all
 assert unload_all.index("if (status != 0)") < unload_all.index("remove_qmi_client_id_marker()")
+wdm_remove = body(HOTPLUG, "mdev_wdm_main(int argc, char **argv)")
+assert '#include "config_file_sync.h"' in HOTPLUG
+owner_gate = wdm_remove.index("else if (modem_qmi_owner_hotplug_cleanup_allowed(")
+client_gate = wdm_remove.index("if (client_id_status == 0)", owner_gate)
+cid_cleanup = wdm_remove.index("config_file_unlink_staged(QMI_CLIENT_ID)", client_gate)
+status_map = wdm_remove.index("modem_qmi_handle_file_unlink_status(", cid_cleanup)
+verify_markers = wdm_remove.index("verify_client_status = modem_qmi_status_file_read(", status_map)
+assert owner_gate < client_gate < cid_cleanup < status_map < verify_markers
+assert "unlink(QMI_CLIENT_ID)" not in wdm_remove
+assert wdm_remove.index("modem_qmi_session_lock_acquire(") < owner_gate
+assert wdm_remove.index("modem_qmi_session_lock_release(qmi_lock)") > verify_markers
 assert "return status;" in unload_all
 assert "static const char *const ndis_modules[]" in reload
 assert "static const char *const ndis_params[]" in reload

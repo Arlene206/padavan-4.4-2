@@ -48,6 +48,7 @@
 #include "modem_module_reload_policy.h"
 #include "modem_qmi_credentials_file.h"
 #include "modem_qmi_status_file.h"
+#include "config_file_sync.h"
 #include "modem_qmi_owner_file.h"
 
 #define MODEM_SCRIPTS_DIR	"/etc_ro"
@@ -1604,7 +1605,7 @@ unload_modem_driver_group(const char *group_name,
 static int
 remove_qmi_client_id_marker(void)
 {
-	if (unlink(QMI_CLIENT_ID) == 0 || errno == ENOENT)
+	if (config_file_unlink_staged(QMI_CLIENT_ID) == 0)
 		return 0;
 	return errno > 0 ? errno : EIO;
 }

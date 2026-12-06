@@ -39,6 +39,7 @@
 #include "modem_wan_start_policy.h"
 #include "service_wait_policy.h"
 #include "modem_qmi_status_file.h"
+#include "config_file_sync.h"
 #include "modem_qmi_owner_file.h"
 
 static int
@@ -481,7 +482,7 @@ mdev_wdm_main(int argc, char **argv)
 		cleanup_status = 0;
 		if (client_id_status == 0) {
 			errno = 0;
-			unlink_status = unlink(QMI_CLIENT_ID);
+			unlink_status = config_file_unlink_staged(QMI_CLIENT_ID);
 			unlink_errno = errno;
 			cleanup_status = modem_qmi_handle_file_unlink_status(
 				unlink_status, unlink_errno);
