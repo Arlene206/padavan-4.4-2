@@ -6,29 +6,30 @@ Recover once, then execute. One logical slice uses one atomic main commit: creat
 
 ## Current repository state
 
-- Repository: Arlene206/padavan-4.4-2; parent before this checker correction: bd87d0d7834f015188071ead565b6d2d3f1c6865.
+- Repository: Arlene206/padavan-4.4-2; parent before this slice: f66068fea57e4edebdb47c086f26a9ca3a9bacb6.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
 - Startup protocol and branch recovery were completed once; do not repeat broad audit.
-- Root `dev_log.md` has 42 records before this commit and 43 after it, below the 120-record rotation threshold.
+- Root `dev_log.md` has 43 records before this commit and 44 after it, below the 120-record rotation threshold.
 
 ## Active task
 
-1. P1 — The shared `compare_text_files()` fix is implemented in `bd87d0d7834f015188071ead565b6d2d3f1c6865`: simultaneous stdio read errors no longer masquerade as clean EOF/equality; the wrapper preserves open/read/close errors.
-2. The new GNU89 ASan/UBSan policy regression was compiled and run locally in isolation and passed. A source-checker whitespace assertion was proactively corrected in this follow-up: it now normalizes spaces after opening parentheses before validating the multiline stream-helper call.
-3. Exact shared-stdio run #47706185217 on product parent `bd87d0d` was QUEUED at last observation. The checker-only correction should trigger a new exact-head run. Exact-head XY-C1 #47706185093 was also queued; require Build, TRX verification and artifact upload all SUCCESS on the final product SHA.
-4. Timezone early-boot fix `c95d66f23ad5e66f27d29a8958fb456160ba4558` exact timezone regression #47705677151 PASS; AI handoff contract #47705677022 PASS. Parent's XY-C1 #47705676886 and NVRAM audit #47705677152 were in progress at last poll. Prior SHA results do not transfer.
-5. Physical router L4 remains NOT VERIFIED.
+1. P1 — Fix `fd2str()` treating any short positive `read(2)` result as EOF. A short read is legal before EOF for pipes and special files, so the old loop could return incomplete `file2str()` content. It now continues until a zero-byte read.
+2. Added `shutils_fd2str_read_finished()` with GNU89 ASan/UBSan coverage for positive short reads, negative errors and zero-byte EOF. Shared-stdio checker requires the production loop to use this policy and reject the old `n < chunk_size` condition.
+3. Previous text-file comparison fix commit `bd87d0d7834f015188071ead565b6d2d3f1c6865`: exact C sanitizer tests both PASS; first shared-stdio run #47706185217 FAILED only at the new source checker because its call marker was whitespace-sensitive. Checker-only correction `f66068fea57e4edebdb47c086f26a9ca3a9bacb6` normalized the opening-parenthesis spacing; exact shared-stdio run #47706270271 PASS and AI handoff contract #47706270245 PASS.
+4. XY-C1 run #47706185093 on product SHA `bd87d0d` was IN_PROGRESS at Build XY-C1; this new `fd2str` source change requires a fresh exact-head Build, TRX verification and artifact upload. Older exact-source runs do not transfer.
+5. Timezone early-boot status propagation SHA `c95d66f23ad5e66f27d29a8958fb456160ba4558`: exact timezone regression #47705677151 PASS; AI handoff #47705677022 PASS. Its XY-C1 #47705676886 was pending/in progress at the previous checkpoint.
+6. Physical router L4 remains NOT VERIFIED.
 
 ## Verification boundary
 
-- The text comparison policy regression compiled and passed locally using GNU89, `-Wall -Wextra -Werror`, ASan and UBSan. This is a host policy test, not a full firmware build.
-- The Python source checker has not been run locally against a full checkout; exact-head Actions are authoritative.
-- Exact shared-stdio host regression and exact-source XY-C1 Build/TRX/artifact are required for this slice.
+- The new fd2str policy regression compiled and passed locally using GNU89, `-Wall -Wextra -Werror`, ASan and UBSan. This isolated policy test is not a full firmware build.
+- No local checkout is available; full firmware compilation and the Python repository source checker were NOT RUN locally.
+- Exact-head shared-stdio Actions must pass all sanitizer binaries and `check_shutils_io_retry.py`; firmware L3 requires exact-source XY-C1 Build, TRX verification and artifact upload.
 - Host Actions L2, firmware artifact L3 and physical router L4 are separate evidence levels.
 
 ## Exact first action for the next GPT
 
-Fetch live main and inspect exact-push runs. First confirm the shared-stdio workflow passes both sanitizer executables and `check_shutils_io_retry.py`; fix the first causal failure if any. Confirm XY-C1 Build, TRX verification and artifact upload all SUCCESS on the final product source SHA. Continue other source-backed tasks while workflows remain pending.
+Fetch live main and the exact-push Actions for this SHA. First inspect shared-stdio: confirm the new short-read policy regression, text-comparison regression, retry-progress regression and Python source contract all pass. Then confirm exact-head XY-C1 Build, TRX verification and artifact upload all SUCCESS before marking L3. Continue another source-backed task while unrelated workflows remain pending.
 
 ## Verification discipline
 

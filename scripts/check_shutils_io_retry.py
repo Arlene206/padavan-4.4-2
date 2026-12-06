@@ -38,6 +38,8 @@ try:
             "shutils.c must include the shared bounded-I/O policy")
     compare_policy = (shared / "text_file_compare_policy.h").read_text()
     compare_regression = (shared / "tests/text_file_compare_policy.c").read_text()
+    fd2str_policy = (shared / "shutils_fd2str_policy.h").read_text()
+    fd2str_regression = (shared / "tests/shutils_fd2str_policy.c").read_text()
     compare_text = body(shutils, "compare_text_files(")
     compare_compact = " ".join(compare_text.split()).replace("( ", "(")
     require('#include "text_file_compare_policy.h"' in shutils,
@@ -63,6 +65,22 @@ try:
     fd_reader = body(shutils, "fd2str(")
     safe_reader = body(shutils, "safe_fread(")
     safe_writer = body(shutils, "safe_fwrite(")
+
+    require('#include "shutils_fd2str_policy.h"' in shutils,
+            "shutils.c must include the fd2str EOF policy")
+    require("shutils_fd2str_read_finished(n)" in fd_reader,
+            "fd2str must continue after every positive short read")
+    require("if ((size_t)n < chunk_size)" not in fd_reader,
+            "fd2str must not mistake a short positive read for EOF")
+    require("return read_count == 0;" in fd2str_policy,
+            "fd2str EOF policy must stop only on a zero-byte read")
+    for marker in (
+        "test_short_positive_read_is_not_eof",
+        "test_zero_read_is_eof",
+        "fd2str short-read continuation policy: PASS",
+    ):
+        require(marker in fd2str_regression,
+                f"fd2str regression must retain {marker!r}")
 
     require("process_io_read(fd, buf + count, chunk_size)" in fd_reader,
             "fd2str must use the bounded process_io_read helper")

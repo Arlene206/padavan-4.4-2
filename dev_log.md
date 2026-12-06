@@ -1,3 +1,11 @@
+## 2026-12-06 — Continue fd2str reads after short positive results
+
+- `fd2str()` treated every `read(2)` result smaller than the requested chunk as EOF. POSIX permits short positive reads before EOF (for example, pipes and some special files), so `file2str()` could return truncated content.
+- Changed the loop to finish only when `read(2)` returns zero. Added a small GNU89 policy and ASan/UBSan regression distinguishing short positive progress, negative errors and clean zero-byte EOF; extended the shared-stdio checker/workflow and XY-C1 production header triggers.
+- Standalone GNU89 sanitizer test passed locally. Exact-head shared-stdio host Actions and XY-C1 Build/TRX/artifact are required for this product SHA; physical router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Normalize text-comparison source-contract whitespace
 
 - Preflight review found the new shared-stdio checker compared a compacted multiline call against a marker that omitted the space left after the opening parenthesis. The production call is valid and correctly passes the streams and buffers; the checker marker was unnecessarily formatting-sensitive.

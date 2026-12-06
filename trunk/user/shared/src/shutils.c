@@ -55,6 +55,7 @@
 #include "passwd_temp_file_policy.h"
 #include "time_zone_mapping_policy.h"
 #include "text_file_compare_policy.h"
+#include "shutils_fd2str_policy.h"
 
 /* Activate 64-bit file support on Linux/32bit plus others */
 #define _FILE_OFFSET_BITS 64
@@ -109,7 +110,7 @@ fd2str(int fd, size_t chunk_size)
 		}
 
 		count += (size_t)n;
-		if ((size_t)n < chunk_size)
+		if (shutils_fd2str_read_finished(n))
 			break;
 	}
 
