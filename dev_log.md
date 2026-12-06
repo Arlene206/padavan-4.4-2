@@ -1,3 +1,10 @@
+## 2026-12-06 UTC — Trigger XY-C1 firmware validation for BusyBox mv changes
+
+- The BusyBox `mv -n` implementation changed in `trunk/user/busybox/busybox-1.24.x/coreutils/mv.c`, but the XY-C1 workflow path filter did not include this source path. The storage workflow compiled the firmware BusyBox and passed the dangling-symlink and atomic destination-race regression, but no exact-head XY-C1 build was triggered by that source change.
+- Add `coreutils/mv.c` to the firmware build path filter and include the workflow file itself so future trigger-contract edits also execute the build. The next commit will cause the current main source tree to receive an exact XY-C1 firmware build.
+- Storage host/BusyBox no-clobber regression on SHA `b0048f8722d0f0130e237f7878973592fac5f90b` completed SUCCESS; XY-C1 is pending a run triggered by this change.
+
+---
 ## 2026-12-06 UTC — Make Optware stage exhaustion regression deterministic
 
 - The exact Storage run #47608405870 on source SHA `58d02be3b3d49263ce7a0bfaefe261254d8307d1` reached the new regression but failed because its initial fixture formed a literal `$` suffix instead of the helper's runtime PID path; it did not exercise the 16-collision guard.

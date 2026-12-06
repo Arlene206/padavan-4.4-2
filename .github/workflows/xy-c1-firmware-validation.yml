@@ -99,6 +99,7 @@ on:
       - "trunk/user/busybox/busybox-1.24.x/include/logread_shm_layout_policy.h"
       - "trunk/user/busybox/busybox-1.24.x/sysklogd/tests/logread_shm_layout_policy_test.c"
       - "trunk/user/busybox/busybox-1.24.x/init/**"
+      - "trunk/user/busybox/busybox-1.24.x/coreutils/mv.c"
       - "trunk/user/busybox/busybox-1.24.x/archival/libarchive/get_header_tar.c"
       - "trunk/user/busybox/busybox-1.24.x/archival/libarchive/tar_size_policy.h"
       - "trunk/user/busybox/busybox-1.24.x/archival/libarchive/safe_extract_path.h"
