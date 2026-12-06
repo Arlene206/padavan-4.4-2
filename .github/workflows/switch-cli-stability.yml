@@ -4682,11 +4682,9 @@ jobs:
           failed_sample = body.index(
               "if (pvid_wan_before < 0 || pvid_wan_after < 0)", after_read
           )
-          after_error = body.index(
-              "switch_status_vlan_pvid_read_error(pvid_wan_before, pvid_wan_after)",
-              failed_sample,
-          )
-          error_accumulate = body.index("start_status = rc_first_service_start_status(", after_error)
+          after_error = body.index("switch_status_vlan_pvid_read_error(", failed_sample)
+          after_error_args = body.index("pvid_wan_before, pvid_wan_after)", after_error)
+          error_accumulate = body.index("start_status = rc_first_service_start_status(", after_error_args)
           changed = body.index(
               "switch_status_vlan_pvid_changed(pvid_wan_before, pvid_wan_after)",
               error_accumulate,
