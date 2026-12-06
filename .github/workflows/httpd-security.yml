@@ -6365,9 +6365,13 @@ jobs:
           mod_end = libdisk.index("int add_folder(", mod_start)
           assert "is_reserved_account_name(new_account)" in libdisk[mod_start:mod_end]
           assert '#include "router_account_policy.h"' in shared
-          recreate_start = shared.index("recreate_passwd_unix_snapshot(")
+          recreate_start = shared.index("recreate_passwd_unix_snapshot_locked(")
           recreate_end = shared.index("\nstatic int\nrouter_account_nvram_get_transactional", recreate_start)
           recreate = shared[recreate_start:recreate_end]
+          snapshot_wrapper_start = shared.index("recreate_passwd_unix_snapshot(int force_create,")
+          snapshot_wrapper_end = shared.index("\nstatic int\nrouter_account_nvram_get_transactional", snapshot_wrapper_start)
+          snapshot_wrapper = shared[snapshot_wrapper_start:snapshot_wrapper_end]
+          assert snapshot_wrapper.index("file_lock(PASSWD_ACCOUNT_TRANSACTION_LOCK_TAG)") < snapshot_wrapper.index("recreate_passwd_unix_snapshot_locked(") < snapshot_wrapper.index("file_unlock(account_lock_fd)")
           wrapper_start = shared.index("recreate_passwd_unix(int force_create)")
           wrapper_end = shared.index("\nint\n_eval", wrapper_start)
           wrapper = shared[wrapper_start:wrapper_end]

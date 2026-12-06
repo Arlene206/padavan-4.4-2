@@ -1,3 +1,11 @@
+## 2026-12-06 — Align HTTPD account validation with shared lock wrapper
+
+- HTTPD run #47702915994 on 7b021dafe3748dad37b1f8ac7a355a95d6897191 reached the Samba and Unix account identity boundary checker, then failed because it extracted recreate_passwd_unix_snapshot() as the underlying implementation; that public wrapper now only takes the cross-process account lock and delegates to recreate_passwd_unix_snapshot_locked().
+- Updated the static contract to inspect the locked implementation for account-name validation and separately verify that the public wrapper acquires the shared lock before delegation and releases it afterward.
+- Process run #47703144982 on the same parent was still in progress during lifecycle inventory. Samba transaction run #47702703801 passed on ed94ff4. XY-C1 #47702114348 on product SHA 783371c6 had Build, TRX and artifact steps all SUCCESS; overall workflow conclusion was still being rechecked. No local build; physical router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Align IGMP proxy staging-cleanup integration contract
 
 - Process lifecycle run #47702508756 on 4cff919a0368b98713095ab3bf72dfcbd0ff35fb reached the shared-library integration contract after the Unix account publisher check passed, then failed because the Process checker still expected raw unlink(temporary_path). The IGMP publisher now uses config_file_unlink_staged(path), clears the path only after successful cleanup, and retains the stage path when persistent cleanup fails.
