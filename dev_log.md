@@ -1,3 +1,8 @@
+## 2026-12-06 UTC — Keep absent option 33 as an empty renewal value
+
+- Follow-up review found the new renewal preflight treated a missing legacy option 33 (`routes`) as an unsafe value. Since DHCP commonly omits option 33, that would unnecessarily route every such renewal through the full bound callback.
+- Restored the intended distinction: NULL means absent/empty, while a present unsafe value triggers bound preflight and rejection. Applied to WAN and IPTV and strengthened the checker to pin the behavior. Also normalized the WAN local declaration indentation and replaced a vacuous checker assertion with an exact test-marker assertion.
+
 ## 2026-12-06 UTC — Enforce DHCP classless-route gateway precedence
 
 - Fixed a protocol mismatch in WAN and IPTV DHCP bound/renew callbacks: Router option 3 was used even when RFC3442 Classless Static Routes option 121 was present. Option 121 is authoritative; its first default-route next hop becomes the stored gateway, and a present list without /0 withdraws the gateway instead of falling back to option 3. Microsoft option 249 is used only when option 121 is absent.

@@ -82,7 +82,7 @@ assert "dhcp_lease_classless_default_gateway" in (
 )
 assert "RFC3442 option 121" in bound
 assert "gateway_buf[0] = '\\0';" not in bound[gateway_select:previous_snapshot_pos]
-assert "test_dhcp_lease_classless_gateway_precedence" not in test_source
+assert "Standard RFC3442 option 121 overrides the legacy Router option 3." in test_source
 assert 'dhcp_lease_gateway_option_select(' in test_source
 assert '"invalid-router"' in test_source
 
@@ -255,6 +255,8 @@ for renew_body, bound_call in (
     assert "previous_state.gateway, gateway_buf" in renew_body
     assert bound_call in renew_body[gateway_select:mtu_parse]
     assert "dhcp_lease_router_is_changed(" not in renew_body
+    assert "if (value && !dhcp_lease_route_text_is_safe(value))" in renew_body
+    assert "previous_state.routes, value ? value : \"\"" in renew_body
 
 wan_renew = function_body(source, "udhcpc_renew(char *wan_ifname)")
 assert "if (resolver_changed)" in wan_renew

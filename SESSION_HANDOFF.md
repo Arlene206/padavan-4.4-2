@@ -1,9 +1,9 @@
 ## Current checkpoint — 2026-12-06 UTC
 
-Live `main` parent for the current DHCP option-precedence slice: `7a6924255685cccfacab8f4d72e23d58b1ad7bcb`.
-- DHCPv4 raw/kernel socket errno, DHCPv6 interface ioctl errno and the checker fixes are in `7a6924255685cccfacab8f4d72e23d58b1ad7bcb`. Exact SHA Actions: DHCP socket send errno #47619316203 SUCCESS; DHCPv6 IA publication #47619316206 SUCCESS; WAN DHCP callback state stability #47619316320 SUCCESS; workflow-size guard #47619316215 SUCCESS.
-- XY-C1 #47619316238 is still IN_PROGRESS on exact SHA `7a6924255685cccfacab8f4d72e23d58b1ad7bcb`; all prerequisite checks passed and Build XY-C1 was running. Recheck its Build/TRX/artifact result; do not claim L3 until all three succeed on that SHA.
-- New source defect: WAN and IPTV DHCP bound/renew paths select Router option 3 even when standard Classless Static Routes option 121 is present. RFC3442 requires ignoring Router option 3 whenever option 121 is supplied. The new source slice makes 121 authoritative, uses Microsoft-compatible option 249 only when 121 is absent, derives the default gateway from classless /0 entries, and compares the effective gateway during renew.
+Live `main` parent for the current DHCP option-precedence slice: `dda7d93a447c234b57a56cec4df68ccdae369386`.
+- The RFC3442 option 121 gateway-precedence change is in `dda7d93a447c234b57a56cec4df68ccdae369386`. Its WAN DHCP and XY-C1 Actions were launched against that exact SHA; both were in progress at the last poll. This follow-up fixes the missing-option-33 NULL case discovered in review, so the new exact-head runs will be required before closure.
+- Prior exact SHA `7a6924255685cccfacab8f4d72e23d58b1ad7bcb`: DHCP socket errno #47619316203, DHCPv6 IA publication #47619316206, WAN DHCP callback state #47619316320 and workflow-size guard #47619316215 all SUCCESS. XY-C1 #47619316238 was still IN_PROGRESS at last poll; this older result cannot validate the new route precedence source.
+- WAN/IPTV bound and renew now select a default gateway from standard option 121 first, option 249 only if 121 is absent, and Router option 3 only when neither classless option exists. A present classless list with no /0 withdraws the gateway, as required.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only. No physical-router L4 result is claimed.
 
 ## Current repository state
@@ -59,9 +59,9 @@ Live `main` parent for the current DHCP option-precedence slice: `7a6924255685cc
 
 ## Active task
 
-1. Verify exact-head WAN DHCP callback Actions for the option-precedence commit: the GNU89 DHCP lease policy test must cover 121-over-3, present-121-without-default, present-empty-121, 249 fallback, and legacy Router fallback; the source checker must verify bound/renew order for WAN and IPTV.
-2. Inspect exact-head XY-C1 Build, TRX and artifact upload. The earlier #47619316238 is tied to the prior source SHA `7a69242`; it cannot validate the option-precedence production changes. Require all firmware steps on the new exact commit before claiming L3.
-3. If callback or XY-C1 fails, inspect the first causal test/build error and fix it atomically; meanwhile continue independent source-backed DHCP lifecycle work.
+1. Verify exact-head WAN DHCP callback stability for the corrected option-precedence implementation, including the missing option-33 renewal case. The source checker must verify WAN/IPTV bound and renewal ordering; GNU89/`-Werror`/ASan/UBSan tests must cover RFC3442 121 precedence, present-without-default and present-empty behavior, 249 fallback, and legacy Router fallback.
+2. Inspect exact-head XY-C1 Build, TRX verification and artifact upload. Earlier #47619316238 and the first #47619933370 run are tied to prior production SHAs and cannot validate the follow-up commit.
+3. If CI fails, inspect the first causal step and fix atomically; keep advancing independent, source-backed network lifecycle items without repeating completed audits.
 4. Preserve the frozen backup. No physical-router L4 result is verified.
 
 ## Verification boundary
@@ -95,7 +95,7 @@ All results below are exact-head GitHub Actions results. Do not combine statuses
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and exact-head Actions for the option-precedence commit. Confirm WAN DHCP callback stability completes all DHCP lease-policy and checker assertions for RFC3442 option 121 over Router option 3 in WAN/IPTV bound and renewal paths; inspect XY-C1 for the same SHA and require Build, TRX verification and artifact upload to be SUCCESS before reporting firmware L3. If CI fails, fix the first causal issue in a new atomic commit.
+Fetch live `main` and its exact-head Actions. Verify WAN DHCP callback state stability passes the DHCP lease policy unit test and static checker for RFC3442 option 121 > Router option 3 in WAN/IPTV bound and renew paths, and that missing option 33 remains an empty list rather than forcing a bind. Verify XY-C1 on the same exact SHA; Build, TRX verification and artifact upload must all be SUCCESS before any L3 claim.
 
 ## Mandatory handoff checkpoint
 

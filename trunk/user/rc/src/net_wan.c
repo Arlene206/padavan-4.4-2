@@ -8593,7 +8593,7 @@ udhcpc_bound(char *wan_ifname, int is_renew_mode)
 	char *lease_routes, *lease_routes_ms, *lease_routes_rfc;
 	char bound_names[WAN_DHCP_BOUND_SNAPSHOT_COUNT][WAN_DHCP_BOUND_SNAPSHOT_KEY_MAX];
 	char previous_text[WAN_DHCP_BOUND_SNAPSHOT_COUNT][WAN_DHCP_BOUND_SNAPSHOT_VALUE_MAX];
-		char mtu_text[16], lease_text[16], dltime_text[16];
+	char mtu_text[16], lease_text[16], dltime_text[16];
 	unsigned int parsed_value;
 	size_t i, snapshot_count, previous_snapshot_count;
 	int unit, is_man, is_changed, i_err, lease_dur, dhcp_mtu;
@@ -10074,7 +10074,7 @@ udhcpc_renew(char *wan_ifname)
 
 	/* Changed route options must re-run WAN setup after removing old routes. */
 	value = safe_getenv("routes");
-	if (!dhcp_lease_route_text_is_safe(value))
+	if (value && !dhcp_lease_route_text_is_safe(value))
 		return udhcpc_bound(wan_ifname, 1);
 	if (strcmp(previous_state.routes, value ? value : "") != 0)
 		return udhcpc_bound(wan_ifname, 1);
@@ -10304,7 +10304,7 @@ udhcpc_viptv_renew(char *man_ifname)
 		return udhcpc_viptv_bound(man_ifname, 1);
 
 	value = safe_getenv("routes");
-	if (!dhcp_lease_route_text_is_safe(value))
+	if (value && !dhcp_lease_route_text_is_safe(value))
 		return udhcpc_viptv_bound(man_ifname, 1);
 	if (strcmp(previous_state.routes, value ? value : "") != 0)
 		return udhcpc_viptv_bound(man_ifname, 1);
