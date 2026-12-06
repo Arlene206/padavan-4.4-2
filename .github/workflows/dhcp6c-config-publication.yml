@@ -134,14 +134,14 @@ jobs:
           assert "dhcp6c_config_file_open_staged(staged_path, &fp)" in source
           assert "dhcp6c_config_file_publish(fp, staged_path, conf_file)" in source
           duid_fdopen_failure = source.split("if (!fp) {", 1)[1].split(
-              "\\n\\t\\t}", 1
+              "duid_write_status = 0;", 1
           )[0]
           assert "duid_close_status = close(duid_fd)" in duid_fdopen_failure
           assert "duid_unlink_status = unlink(duid_file)" in duid_fdopen_failure
           assert "dhcp6c_duid_failure_errno(" in duid_fdopen_failure
           assert "cannot remove incomplete DUID after stream setup failure" in duid_fdopen_failure
           duid_write_failure = source.split("if (duid_error != 0) {", 1)[1].split(
-              "\\n\\t\\t}", 1
+              "errno = duid_error;", 1
           )[0]
           assert "duid_unlink_status = unlink(duid_file)" in duid_write_failure
           assert "dhcp6c_duid_failure_errno(" in duid_write_failure

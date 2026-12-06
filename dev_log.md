@@ -1,3 +1,9 @@
+## 2026-12-06 19:19 CST (UTC+8) — Correct DHCPv6 cleanup checker delimiters
+
+- The production DUID cleanup change is in `ac7341e170d9b2d64233517ecb2876d915e1337f`. A review of the added workflow checker found its Python `.split()` delimiters were over-escaped and would search for literal backslash sequences rather than the real C source boundaries.
+- Replaced those delimiters with unique source sentinels (`duid_write_status = 0;` and `errno = duid_error;`) to isolate the two cleanup blocks without embedded newline/tab escape ambiguity. No production source or test expectation changed in this checker-only correction.
+- On exact ac7341, DHCPv6 publication #47643303139 and the related regression matrix were IN_PROGRESS at last read; fresh exact-head validation is required. XY-C1 #47643303124 also remained IN_PROGRESS. Hardware L4 NOT VERIFIED.
+
 ## 2026-12-06 19:18 CST (UTC+8) — Report DHCPv6 DUID cleanup failures without losing the primary error
 
 - Review of `start_dhcp6c()` found both DUID setup failure paths (`fdopen()` failure and short/failed `fwrite()`/`fclose()`) ignored the return value of cleanup `close()`/`unlink()`. A failed unlink could leave an incomplete file at `/tmp/dhcp6c_duid`; the caller did fail startup, but the leftover artifact and cleanup failure were not reported, making subsequent safe-file rejection difficult to diagnose.

@@ -8,11 +8,13 @@
 
 ## Active task
 
-1. Verify the exact-head DHCPv6 configuration publication workflow for the DUID cleanup change: compile/run the safe-file policy tests and check the source contract for checked close/unlink cleanup with primary-error preservation.
+1. Verify the DHCPv6 configuration publication workflow on current main after correcting the checker delimiters: compile/run safe-file and HWID policy tests; verify both DUID cleanup branches and primary-error preservation.
 2. Check XY-C1 Build/TRX/artifact for the newest production-source SHA; require all three stages PASS on the same SHA before claiming L3.
 3. Continue with another independent source-backed reliability issue while Actions are pending; do not touch the frozen backup.
 
 ## Verification boundary
+
+- Exact `ac7341e170d9b2d64233517ecb2876d915e1337f`: DHCPv6 publication #47643303139 was IN_PROGRESS at last read; the source-checker delimiters in this commit correct an over-escaped literal that would not match source text. AP/router consumer #47643303172, WAN route #47643303193, HTTPD #47643303171, WAN6 static DNS #47643303206, DHCPv6 IA #47643303359, AI handoff #47643303239, WAN6 native rollback #47643303264, select #47643303254, workflow size guard #47643303169, process inventory #47643303175, WAN DHCP callback #47643303153, 802.1x #47643303120, NVRAM audit #47643303112, UDP #47643303094, NFQUEUE #47643303125 and IPv6 service-type #47643303147 were all IN_PROGRESS at last read. XY-C1 #47643303124 was also IN_PROGRESS. This checker follow-up needs exact-head validation.
 
 - Exact `a67b4cb0d1dba9899ea5fada914f25140d9b50d7`: AliyunDrive lifecycle #47642662402 PASS (MIPSel daemon QEMU, lifecycle regression and source/RC integration contracts); process lifecycle inventory #47642662399 PASS; AI handoff #47642662403 PASS; HTTPD #47642662407 PASS; 802.1x #47642662408 PASS; MiniUPnP NFQUEUE #47642662362 PASS, select bounds #47642662386 PASS and UDP framing #47642662392 PASS. XY-C1 #47642662373 was still IN_PROGRESS at Build; TRX and artifact upload pending. AliDDNS exact `de57648de059d86511c421155b3a868c172c0265` #47642372114 PASS and process inventory/lifecycle #47642372179 PASS.
 
@@ -28,7 +30,7 @@
 
 ## Exact first action for the next GPT
 
-Fetch live main and exact-head Actions. Verify DHCPv6 DUID cleanup contracts and exact-head Actions. Inspect XY-C1 Build/TRX/artifact for `a67b4cb` (its firmware job was still building at handoff). Then take another independent source-backed task; never touch the frozen backup.
+Fetch live main and exact-head Actions. Verify the DHCPv6 publication tests and source checker after this checker-only correction; the preceding production cleanup change is `ac7341e1`. Inspect XY-C1 Build/TRX/artifact for `a67b4cb` and `ac7341e1`. Then continue another independent source-backed task; never touch the frozen backup.
 
 ## Mandatory handoff checkpoint
 
