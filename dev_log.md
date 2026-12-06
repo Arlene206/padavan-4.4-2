@@ -1,3 +1,13 @@
+## 2026-12-06 UTC — Record RStats WISP fail-closed slice and exact firmware CI boundaries
+
+- Production SHA `c688a25b2895ef018468e20a2b4ca79a9ff70b81` replaces RStats' legacy Boolean WISP query with checked `get_wan_wisp_active_status()`. UNKNOWN classification now skips WAN history mutation for that sample instead of treating a transient error as active WISP; speed-counter sampling still advances.
+- New `rstats_wisp_history_policy.h` and regression cover active/inactive states, EACCES, ENODEV, negative status→EIO, invalid Boolean and NULL output. Exact RStats #47597354074 PASS, including GNU89/ASan/UBSan policy and cross-process lock tests.
+- Exact c688a25 host checks PASS: PID 1 #47597353995, AI handoff #47597354066, process inventory #47597354003, HTTPD #47597354191, AP/router #47597354019, workflow size #47597354098, process lifecycle umbrella #47597354190 and NVRAM audit #47597354030. XY-C1 #47597354052 is still at Build step #43; detector #42 PASS, TRX #44 and artifact #45 PENDING. No L3 claim for c688a25 yet.
+- Prior WAN/IPv6 firmware baseline `0c9c04834245c1a243f012d7c0e53eeed37a5132` is L3 verified: XY-C1 #47596242904 Build/TRX/artifact PASS, artifact #15965281526, 12,947,891 bytes, SHA-256 `3acfca13d1fc31008ce7fabf3b820a2d1a989a2dc66676840950a3d03719d63a`; IPv6 checks #29–33 PASS.
+- ZeroTier same-argv executable replacement regression is closed at L2: #47595788098 PASS on `dc4f7c9b35942256fb685046fce6dc75a867de30`, with the explicit post-snapshot executable-same-argv assertion PASS. Live overlay and physical-router L4 remain unverified.
+
+---
+
 ## 2026-12-06 UTC — Match mandatory checkpoint wording exactly
 
 - The second handoff-contract run caught a wording mismatch: the checker requires the exact sentence “The checkpoint is mandatory; a document edit is conditional.” The handoff had the same meaning but used “This checkpoint”; normalize the sentence exactly rather than weakening the check.
