@@ -6,34 +6,38 @@ Recover once, then execute. One logical slice uses one atomic main commit: creat
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; current base for this Process-contract correction is `b5b818031b44ee54444bf9c228293aa80683fe69`. Re-fetch live main before further writes.
+- Repository: `Arlene206/padavan-4.4-2`; current base for this Samba checker correction is `4cff919a0368b98713095ab3bf72dfcbd0ff35fb`. Re-fetch live main before further writes.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
-- XUPnPD product SHA `adfbb1dbad8fe14d1c4b7d36f0d6dd5666e63bef`: XY-C1 #47699988342 SUCCESS for Build, TRX and artifact. Host regressions: source-equivalent checker-only SHA `f9735d4e39a182eaa05861103a8b98e84779bc13`, WAN route #47700165843 SUCCESS.
-- Account-publisher outer-lock source commit `783371c62270bb90ea4db7706af0a596b83ec44b`: shared file-lock run #47702114355 SUCCESS; AI handoff docs run #47702114177 SUCCESS. A subsequent Samba workflow checker correction is in `b5b818031b44ee54444bf9c228293aa80683fe69`.
-- Root `dev_log.md` had 34 records before THIS COMMIT; now 35, below the 120-record rotation threshold.
+- XUPnPD product SHA `adfbb1dbad8fe14d1c4b7d36f0d6dd5666e63bef`: XY-C1 #47699988342 SUCCESS for Build, TRX and artifact. Host regressions passed on source-equivalent checker-only SHA `f9735d4e39a182eaa05861103a8b98e84779bc13`, WAN route #47700165843.
+- Shared account publisher lock source is `783371c62270bb90ea4db7706af0a596b83ec44b`; shared POSIX file-lock regression and account source contract passed on #47702114355; AI docs #47702114177 passed.
+- Main `4cff919a0368b98713095ab3bf72dfcbd0ff35fb` contains Samba inline source contract fixes (`b5b8180`) and Process lifecycle source contract fixes (`4cff919`). Root `dev_log.md` had 35 records; THIS COMMIT adds record 36, below the 120-record rotation threshold.
+- Startup protocol/backup audit was completed once. Do not repeat broad recovery.
 
 ## Active task
 
-1. **P0 — Verify Samba share source contract correction.** Parent `b5b8180` updated four stale snapshot markers in `.github/workflows/samba-share-stability.yml` and added outer-lock ordering checks. Fetch its Samba share run and ensure it passes.
-2. **P0 — Verify Process lifecycle account contract correction.** Parent `783371c6` Process run #47702114383 failed because the workflow still parsed the public snapshot wrapper as the implementation body and expected Samba to call that re-locking wrapper. THIS COMMIT points it to `recreate_passwd_unix_snapshot_locked()`, adds boot/Samba lock-order checks, and ensures the changed account source files trigger Process CI. Inspect this new exact-head run first.
-3. **P0 — L3 firmware validation.** XY-C1 run #47702114348 on account-lock source SHA `783371c62270bb90ea4db7706af0a596b83ec44b` was in progress at last observation. It is the source-tree firmware gate; later workflow/docs-only descendants are source-equivalent. Require Build/TRX/artifact success on that tree.
-4. The shared file-lock workflow #47702114355 already passed the GNU89/ASan passwd temporary-file regression and account-publisher source contract. XUPnPD L2/L3 remain verified on separate hashes. Hardware L4 remains NOT VERIFIED.
+1. **P0 — Verify Samba paired-transaction source checker correction.** On parent `b5b818031b44ee54444bf9c228293aa80683fe69`, Samba #47702346514 passed all inline publication/lifecycle, passdb/ACL and paired-directory-durability contracts, then the separate `scripts/check_samba_transaction_durability.py` failed at line 245 on the stale old snapshot function marker. THIS COMMIT changes it to `recreate_passwd_unix_snapshot_locked()`. Inspect exact-head Samba rerun first.
+2. **P0 — Verify Process lifecycle account source contract.** Exact run #47702508756 on `4cff919a0368b98713095ab3bf72dfcbd0ff35fb` remained in progress at optional add-on boot status propagation when last checked. Re-fetch its final result.
+3. **P0 — Exact firmware L3 for shared account-lock source.** XY-C1 #47702114348 is attached to source SHA `783371c62270bb90ea4db7706af0a596b83ec44b`; last observed Build was in progress and TRX/artifact pending. Later descendants listed here only change workflows/checkers/docs, so this run is source-equivalent; L3 closes after Build, TRX and artifact all pass.
+4. **P1 — Diagnose HTTPD security failure** on `4cff919a0368b98713095ab3bf72dfcbd0ff35fb` run #47702508707; inspect the first causal failing step, then repair only if it is a true source/test issue. Other observed checks on this SHA: AI docs #47702508697, workflow-size #47702508778, MiniUPnP select #47702508765, UDP framing #47702508724, NFQUEUE #47702508694 and 802.1x #47702508712 passed.
+5. The account-publisher source implementation from `783371c6` is not yet considered firmware L3-verified. XUPnPD L2/L3 are independently closed as recorded above.
 
 ## Verification boundary
 
-- Parent `783371c6`: shared POSIX lock #47702114355 SUCCESS; AI docs #47702114177 SUCCESS; Samba run #47702114294 FAILED in its stale inline caller markers (its config C regression passed); Process #47702114383 FAILED in its stale account-function extraction/call marker; XY-C1 #47702114348 was IN_PROGRESS.
-- Parent `b5b8180` corrects the Samba inline markers and adds its order assertions; THIS COMMIT corrects Process workflow assertions and path triggers. New exact-head runs must be inspected independently.
-- Shared account source changes in `783371c6` were not compiled locally; no local checkout is available.
-- XUPnPD L3 on exact product SHA `adfbb1db`: Build/TRX/artifact SUCCESS. XUPnPD host L2 on source-equivalent `f9735d4`: WAN route SUCCESS.
+- THIS COMMIT changes only `scripts/check_samba_transaction_durability.py`, `dev_log.md` and this handoff; it changes no firmware source or test logic.
+- Samba parent run #47702346514: inline contracts and C config regression passed; the final source checker failed only because it expected the old public helper name. Exact-head rerun is required.
+- Process run #47702508756 on `4cff919a0368b98713095ab3bf72dfcbd0ff35fb` was IN_PROGRESS at optional add-on status propagation; re-fetch.
+- HTTPD run #47702508707 on `4cff919a0368b98713095ab3bf72dfcbd0ff35fb` concluded FAILURE; inspect the first causal step. Other passing run IDs listed above are exact to `4cff919a0368b98713095ab3bf72dfcbd0ff35fb`.
+- XY-C1 #47702114348 on account-lock source SHA `783371c6` was still in progress at last observation. Require Build, TRX and artifact on that exact source-equivalent tree.
+- No local checkout is available; local compile/test commands were NOT RUN.
 - Hardware validation remains **L4 NOT VERIFIED**.
 
 ## Exact first action for the next GPT
 
-Fetch live main and exact push runs. Check Process lifecycle and Samba share workflows for the locked snapshot helper and lock-order assertions; check XY-C1 on source SHA `783371c6` for Build, TRX and artifact. If any fails, inspect the first causal step. Continue independent work while builds are pending.
+Fetch live main and exact push Actions. First verify the Samba rerun with the renamed helper marker; then check Process #47702508756, XY-C1 #47702114348 and the first causal HTTPD #47702508707 failure. Fix the first real regression found. While workflows remain pending, continue an independent source-backed task rather than idle-polling.
 
 ## Verification discipline
 
-Host Actions are L2; exact-source Build/TRX/artifact is L3; physical router validation is L4. Never transfer a result across a different production-source SHA or claim hardware verification from CI.
+Host Actions are L2; exact-source Build/TRX/artifact is L3; physical router validation is L4. Never transfer CI results across different production-source SHAs or infer hardware verification from CI.
 
 ## Mandatory handoff checkpoint
 

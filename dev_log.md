@@ -1,3 +1,11 @@
+## 2026-12-07 — Align Samba transaction durability checker with locked account helper
+
+- Samba run #47702346514 on `b5b818031b44ee54444bf9c228293aa80683fe69` passed its inline Samba publication/lifecycle checks, passdb/ACL/account parity checks, and paired-transaction directory durability check. It then failed in the separate `scripts/check_samba_transaction_durability.py` at line 245 because that checker still searched for the old public `recreate_passwd_unix_snapshot()` wrapper, while `run_samba` correctly calls `recreate_passwd_unix_snapshot_locked()` under the shared account lock.
+- Updated that one source marker. The Samba workflow already watches this checker, so the exact-head Samba rerun is automatically triggered. No production source or test implementation changed.
+- On `4cff919a0368b98713095ab3bf72dfcbd0ff35fb`, AI handoff docs, workflow-size guard, MiniUPnP descriptor/UDP/NFQUEUE gates and 802.1x safety passed; Process lifecycle remained in progress and HTTPD failed on its separate security gate. XY-C1 on the account-lock product SHA `783371c62270bb90ea4db7706af0a596b83ec44b` remained in progress (Build running; TRX/artifact pending). L3 not closed yet; physical router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Align process lifecycle account contract with the locked snapshot implementation
 
 - Exact-head Process run #47702114383 on `783371c62270bb90ea4db7706af0a596b83ec44b` failed in its Unix account bootstrap source contract. The old checker extracted the public `recreate_passwd_unix_snapshot()` wrapper as the implementation body and therefore could not find the temporary-file, rollback and finalize operations now correctly kept in `recreate_passwd_unix_snapshot_locked()`; it also expected Samba to call the public re-locking wrapper.

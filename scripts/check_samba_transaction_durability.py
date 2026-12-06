@@ -242,7 +242,7 @@ assert "publication remains committed; recovery journal cleanup completed" in SE
 assert "publication rolled back" in SERVICES
 assert "paired publication rollback failed" not in SERVICES
 transaction_begin = run_samba.index("samba_config_transaction_begin_with_accounts(")
-passwd_publish = run_samba.index("recreate_passwd_unix_snapshot(")
+passwd_publish = run_samba.index("recreate_passwd_unix_snapshot_locked(")
 credential_failure = run_samba.index("if(credential_failed)")
 passdb_sync_call = run_samba.index("samba_config_transaction_sync_file(staged_passdb)")
 config_publish = run_samba.index("write_smb_conf_unlocked(router_username,account_list_snapshot,sh_num)!=0")
