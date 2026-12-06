@@ -1,42 +1,32 @@
 # Session handoff — 2026-12-06 UTC
 
-## Repository state
+## Current repository state
 
-- Current main parent before this handoff update: `65f8a621620de088e711873a9a510fbedb6d3a14`.
+- Live `main` at the start of this checkpoint: `e5653738213fc193eb249e8d1351e02794f37dd0`. This checkpoint will be committed as one atomic documentation update; the next takeover must fetch live `main` rather than assume this parent is still the tip.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; untouched.
-- This session added the WAN static-MAN MTU failure-state fix and repaired HTTPD CI source contracts that incorrectly expected literal file paths despite directory-glob triggers.
-- No physical-router test was performed. Hardware L4 remains NOT VERIFIED.
+- Sole development branch remains `main`. All code changes described below are committed.
 
-## Completed source fix
+## Active task
 
-- `8cb7a2c11c9c4c9c62bcf00eff1f29c66a2e93a0` (`fix(wan): publish MAN MTU failures in wanx status`) sets `man_err = 1` when the static MAN MTU ioctl fails. Previously the launch status recorded the failure, but the published `wanx_err` state could remain false.
-- The regression covers both failure and success states and verifies that address and route setup still proceed after an MTU failure.
-- Exact-SHA WAN route run #47589212830: SUCCESS; the “physical WAN initial MTU status and static override” step passed.
+- Fix guest AP enable failure handling when interface state is UNKNOWN. In `trunk/user/rc/src/net_wifi.c`, both `control_guest_wl()` and `control_guest_rt()` now set `rollback_on_unknown` when an enable attempt cannot verify either the main AP or guest VIF state. A recorded failure then invokes the existing fail-closed AP rollback (request down, detach possible bridge memberships, and independently verify down) even when the AP was not previously confirmed down.
+- Policy helper: `wireless_guest_activation_unknown_requires_rollback()` in `trunk/user/rc/src/wireless_guest_isolation_policy.h`. Regression: `test_guest_activation_unknown_link_state_requires_rollback()` in `trunk/user/rc/src/tests/wireless_guest_isolation_policy.c`. The source contract is `scripts/check_guest_lan_isolation_status.py`; a duplicate assertion in `.github/workflows/wireless-radio-state.yml` was updated too.
+- Production change: `78ed13fdb7fdaad35122102f6c20f9556b64d49a`. Its first exact-head Wireless Action #47590986473 failed because the static contract still expected the old literal guard. That checker was corrected in `fdeaeaac4fe0c941f0c8a0f80f5fdf635f241e5f`, and the workflow's duplicate inline guard was corrected in `e5653738213fc193eb249e8d1351e02794f37dd0`. Neither checker repair weakens the runtime regression.
+- Earlier production fix `8cb7a2c11c9c4c9c62bcf00eff1f29c66a2e93a0` also remains in history: static MAN MTU ioctl failures now set `man_err = 1`, ensuring `wanx_err` reflects failure while independent address/route setup continues. Its exact WAN route run #47589212830 and XY-C1 firmware run #47589213043 passed.
 
-## Exact-head CI and firmware validation
+## Verification boundary
 
-- Current code-bearing production tree: `8cb7a2c11c9c4c9c62bcf00eff1f29c66a2e93a0`.
-- Exact-SHA XY-C1 run #47589213043: SUCCESS. Production-input detector, `Build XY-C1`, TRX verification, and artifact upload all passed.
-- Current CI-only head before this handoff update: `65f8a621620de088e711873a9a510fbedb6d3a14`.
-- Compare confirms the nine commits from `8cb7a2c` to `65f8a62` changed only `.github/workflows/httpd-security.yml` and three HTTPD CI checker scripts; no production source changed after the successful XY-C1 build.
-- Exact-SHA current-head HTTPD security run #47590475595: SUCCESS, including NFS inventory, shared NVRAM transaction, bounded stdio write and read regressions.
-- Exact-SHA AI handoff contract #47590475628: SUCCESS.
-- Exact-SHA workflow-size guard #47590475619: SUCCESS.
+- Exact-head Actions for `e5653738213fc193eb249e8d1351e02794f37dd0` were newly queued: Wireless radio state #47591253125, HTTPD security #47591253123, XY-C1 firmware #47591253097, workflow-size guard #47591253093, and AI handoff documentation #47591253191. Their results were not yet known at this checkpoint; inspect the live exact-SHA run states before claiming validation.
+- On the earlier source commit #47590986576 XY-C1, watchdog lifecycle, process lifecycle inventory, USB modem, iNIC lifecycle, wireless restart marker, and AP/router checked-consumer Actions completed successfully; the Wireless run failed only on the stale static assertion described above. Other independent runs were still pending at last inspection.
+- No physical router test has been performed. Hardware validation remains NOT VERIFIED.
 
-## CI repairs made in this session
+## Exact first action for the next GPT
 
-- Restored a malformed HTTPD security workflow block and removed duplicate/corrupt fragments.
-- Changed source-contract path checks to understand the actual workflow directory globs. Follow-up failures were each traced to stale exact-path assumptions (NVRAM, HTTPD request-line, netdev, trusted-interface, NFS, shared NVRAM, and stdio retry checks); the corresponding matchers were corrected without weakening the production assertions.
-- Corrected a stale Makefile assertion that assumed fixed whitespace before `:=`.
+Fetch live `main` and inspect exact-head Actions for the handoff commit and the active guest-rollback slice, starting with Wireless radio state and XY-C1. If either is FAILED, inspect the first causal log line and fix the actual test/source issue in a new atomic `main` commit. If PENDING, continue independent source work rather than waiting. Do not declare the guest-rollback slice validated until its exact-head compile, sanitizer regression, and source contract pass.
 
-## First task for the next session
+# Cross-session execution mandate
 
-Continue a source audit of wireless radio state transitions in `trunk/user/rc/src/net_wifi.c`. Trace every use of the legacy boolean `is_radio_on_wl()` / `is_radio_on_rt()` and verify that state-changing callers use the status-bearing `wireless_radio_power_status()` path rather than treating an UNKNOWN interface probe as “off”. Existing LED callers appear display-only; do not change them unless a real state-changing bypass is found. If a concrete defect exists, add a focused GNU89 regression and source contract, run the tests, make one atomic commit, and verify that commit’s Actions.
-
-## Cross-session execution mandate
-
-Use one complete Git tree/commit per logical task, then update `main` with a non-forced compare-and-swap using the exact expected parent SHA; one atomic main commit per multi-file slice. Never touch the frozen backup. Before context exhaustion, update this handoff with exact SHA, test and CI state.
+Use one complete Git tree and one commit per logical multi-file task, then update `main` with a non-forced compare-and-swap using the exact expected parent SHA. Use small atomic commits; one atomic main commit per multi-file logical slice. Never create half-finished file-by-file commits, force-push, create development branches, or use pull requests. Never touch the frozen backup. Continue source repair, GNU89/sanitizer tests, commit, and exact-SHA Actions validation across conversations. Before context exhaustion, finish the current safe slice and update the handoff only when checkpoint facts materially change.
 
 ## Mandatory handoff checkpoint
 
-Before context exhaustion or every normal session end, compare live main, active task, exact-head Actions, validation boundary, blockers and the exact first action for the next GPT.
+The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect the live repository state, active task, relevant exact-head Actions, validation boundary, blockers, and exact first action before ending. If all of these facts remain accurate, explicitly conclude the checkpoint with no file change and no no-op commit. Record a changed relevant exact-head Action result when it changes the active validation gate or next action.

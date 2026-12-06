@@ -1,3 +1,11 @@
+## 2026-12-06 UTC — Roll back guest AP enable attempts after unknown link probes
+
+- In both 5 GHz and 2.4 GHz guest-control paths, an enable request could exit on an UNKNOWN main-radio or guest-VIF link probe without entering fail-closed rollback. The existing rollback gate only tracked VIFs confirmed down before startup, so a possibly active guest AP could remain outside verified isolation.
+- Add an explicit unknown-state rollback policy and retain that reason through the control function's final error gate. The existing rollback then requests AP down, detaches possible bridge memberships, and verifies the down postcondition. Disabled requests and successful probes do not trigger the new rollback path.
+- Add policy regression cases for disabled, successful and failed/unknown states; extend the C-source checker and the wireless workflow's duplicate inline contract. The first exact-head run exposed stale checker expectations; these are now updated. Exact-head Wireless, HTTPD, XY-C1 and workflow-size results for `e5653738213fc193eb249e8d1351e02794f37dd0` remain pending at handoff.
+
+---
+
 ## 2026-12-06 UTC — Align firmware image product IDs across maker and HTTPD
 
 - HTTPD compared only the first 12 product-ID bytes, while the U-Boot mkimage producer allocates a 23-byte field. This rejected valid 13-byte board IDs and accepted prefix collisions such as a header containing `XY-C1evil` for `XY-C1`.
