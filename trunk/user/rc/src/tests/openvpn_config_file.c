@@ -30,8 +30,23 @@ config_file_test_fsync(int fd)
 	}
 	return fsync(fd);
 }
+static const char *config_file_test_mkstemp_failure_path;
+static int config_file_test_mkstemp_fail;
+
+static int
+config_file_test_mkstemp(char *template)
+{
+	if (config_file_test_mkstemp_fail) {
+		strcpy(template, config_file_test_mkstemp_failure_path);
+		config_file_test_mkstemp_fail = 0;
+		errno = EEXIST;
+		return -1;
+	}
+	return mkstemp(template);
+}
 
 #define CONFIG_FILE_SYNC_FSYNC(fd) config_file_test_fsync(fd)
+#define OPENVPN_CONFIG_FILE_MKSTEMP(path) config_file_test_mkstemp(path)
 #include "openvpn_config_file.h"
 
 static void
@@ -77,6 +92,7 @@ main(void)
 {
 	char directory[] = "/tmp/openvpn-config-test.XXXXXX";
 	char config[256], victim[256], symlink_path[256];
+	char mkstemp_collision[256];
 	char blocked[256], sentinel[256], staged[512], short_staged[8];
 	char missing_parent[256], linked_parent[256], linked_config[256];
 	struct stat before, after, staged_stat;
@@ -88,10 +104,26 @@ main(void)
 
 	assert(mkdtemp(directory) != NULL);
 	assert(snprintf(config, sizeof(config), "%s/client.conf", directory) > 0);
+	assert(snprintf(mkstemp_collision, sizeof(mkstemp_collision),
+			"%s/mkstemp-collision", directory) > 0);
 	assert(snprintf(victim, sizeof(victim), "%s/victim", directory) > 0);
 	assert(snprintf(symlink_path, sizeof(symlink_path), "%s/linked.conf", directory) > 0);
 	assert(snprintf(blocked, sizeof(blocked), "%s/blocked", directory) > 0);
 	assert(snprintf(sentinel, sizeof(sentinel), "%s/blocked/sentinel", directory) > 0);
+
+	/* A failed mkstemp template is not an owned stage path. */
+	fp = fopen(mkstemp_collision, "w");
+	assert(fp != NULL);
+	assert(fputs("keep-collision-target\n", fp) >= 0);
+	assert(fclose(fp) == 0);
+	config_file_test_mkstemp_failure_path = mkstemp_collision;
+	config_file_test_mkstemp_fail = 1;
+	errno = 0;
+	assert(begin_config(config, staged, sizeof(staged), &stage_directory_fd) == NULL);
+	assert(errno == EEXIST);
+	assert(staged[0] == '\0');
+	assert(stage_directory_fd == -1);
+	read_exact(mkstemp_collision, "keep-collision-target\n");
 
 	/* A signal storm must not pin a process forever in fsync(). */
 	directory_fd = open(directory, O_RDONLY | O_DIRECTORY);
@@ -237,6 +269,7 @@ main(void)
 
 	assert(umask(old_umask) == 0000);
 	assert(unlink(config) == 0);
+	assert(unlink(mkstemp_collision) == 0);
 	assert(unlink(victim) == 0);
 	assert(unlink(symlink_path) == 0);
 	assert(unlink(sentinel) == 0);

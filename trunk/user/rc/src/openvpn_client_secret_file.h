@@ -21,6 +21,9 @@
 #ifndef OPENVPN_CLIENT_SECRET_UNLINK
 #define OPENVPN_CLIENT_SECRET_UNLINK(path) unlink(path)
 #endif
+#ifndef OPENVPN_CLIENT_SECRET_MKSTEMP
+#define OPENVPN_CLIENT_SECRET_MKSTEMP(path) mkstemp(path)
+#endif
 #define OPENVPN_CLIENT_SECRET_MAX_UNLINK_EINTR_RETRIES 8U
 
 struct openvpn_client_secret_cleanup {
@@ -272,9 +275,12 @@ openvpn_client_secret_publish(const char *path, const char *username,
 		goto failed;
 	}
 
-	fd = mkstemp(staged_path);
-	if (fd < 0)
+	fd = OPENVPN_CLIENT_SECRET_MKSTEMP(staged_path);
+	if (fd < 0) {
+		/* A failed allocator does not transfer ownership of its template. */
+		staged_path[0] = '\0';
 		goto failed;
+	}
 	if (fcntl(fd, F_SETFD, FD_CLOEXEC) != 0)
 		goto failed;
 

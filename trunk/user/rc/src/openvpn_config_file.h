@@ -12,6 +12,10 @@
 #include <sys/types.h>
 #include <unistd.h>
 
+#ifndef OPENVPN_CONFIG_FILE_MKSTEMP
+#define OPENVPN_CONFIG_FILE_MKSTEMP(path) mkstemp(path)
+#endif
+
 /* Keep a staged configuration private and its parent directory pinned. */
 static inline FILE *
 openvpn_config_file_open(const char *path, char *staged_path,
@@ -51,9 +55,12 @@ openvpn_config_file_open(const char *path, char *staged_path,
 		goto failed;
 	}
 
-	fd = mkstemp(staged_path);
-	if (fd < 0)
+	fd = OPENVPN_CONFIG_FILE_MKSTEMP(staged_path);
+	if (fd < 0) {
+		/* Only a successful allocation creates a stage we may unlink. */
+		staged_path[0] = '\0';
 		goto failed;
+	}
 	if (fcntl(fd, F_SETFD, FD_CLOEXEC) != 0)
 		goto failed;
 

@@ -1,3 +1,11 @@
+## 2026-12-06 — Preserve unowned paths when OpenVPN mkstemp fails
+
+- Both OpenVPN atomic writers passed a mutable `mkstemp()` template to their common cleanup path even when allocation returned `-1`. A failed `mkstemp` does not grant ownership of the mutated candidate path; after collision exhaustion, cleanup could unlink a pre-existing file that caused the final `EEXIST`.
+- On allocator failure, both writers now clear the staged path before cleanup. Added injectable GNU89 regressions for the shared config writer and client-secret writer: the fake allocator mutates the template to a pre-existing sentinel and returns `EEXIST`; tests verify the sentinel survives, errno is preserved, and no false staged-file cleanup ownership is retained.
+- Updated the OpenVPN source contract. Existing `openvpn-client-secret` workflow already compiles both regressions with GNU89, ASan/UBSan and runs the checker. Local compile/test NOT RUN (no local checkout); exact Actions and XY-C1 Build/TRX/artifact are required. Physical router L4 NOT VERIFIED.
+- Parent SHA `774aac11a10dc1e035dcc0a761eb4711eb3d75f2`: XUPnPD #47710500739 PASS, AI handoff #47710500713 PASS, HTTPD #47710500770 IN_PROGRESS, XY-C1 #47710500888 IN_PROGRESS, NVRAM #47710502161 IN_PROGRESS; USB storage #47710500708 IN_PROGRESS. The older `_eval` source SHA `d53e45cc6fe421054667e8fa42165d47957a1e2a` has XY-C1 #47708769279 SUCCESS including Build/TRX/artifact (L3 for that SHA only).
+
+---
 ## 2026-12-06 — Enforce trusted parent directories for XUPnPD storage
 
 - XUPnPD root startup validated that `/etc/storage` was a real directory but did not check ownership or group/world write bits on `/etc` or `/etc/storage` before creating and publishing daemon Lua configuration. A writable storage root would permit an unprivileged process to replace config entries later consumed by the daemon.

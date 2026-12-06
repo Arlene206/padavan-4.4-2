@@ -174,8 +174,8 @@ assert "config->password, &secret_cleanup) != 0" in client_conf
 
 assert 'strpbrk(username, "\\r\\n")' in helper
 assert 'strpbrk(password, "\\r\\n")' in helper
-assert helper.index('strpbrk(username, "\\r\\n")') < helper.index("fd = mkstemp(staged_path)")
-assert helper.index('strpbrk(password, "\\r\\n")') < helper.index("fd = mkstemp(staged_path)")
+assert helper.index('strpbrk(username, "\\r\\n")') < helper.index("fd = OPENVPN_CLIENT_SECRET_MKSTEMP(staged_path)")
+assert helper.index('strpbrk(password, "\\r\\n")') < helper.index("fd = OPENVPN_CLIENT_SECRET_MKSTEMP(staged_path)")
 
 assert "config_file_open_parent_dir(" in helper
 assert "fcntl(fd, F_SETFD, FD_CLOEXEC)" in helper
@@ -187,7 +187,7 @@ assert "fd = config_file_openat_with_retry(" in sync_helper
 assert '"/proc/self/fd/%d/%s.tmp.XXXXXX"' in helper
 ordered(helper, [
     "directory_fd = config_file_open_parent_dir(",
-    "fd = mkstemp(staged_path)",
+    "fd = OPENVPN_CLIENT_SECRET_MKSTEMP(staged_path)",
     "fchmod(fd, S_IRUSR | S_IWUSR)",
     'fp = fdopen(fd, "w")',
     'fprintf(fp, "%s\\n%s\\n", username, password)',
@@ -405,7 +405,7 @@ assert "O_DIRECTORY | O_NOFOLLOW" in sync_helper
 assert '"/proc/self/fd/%d/%s.tmp.XXXXXX"' in config_helper
 ordered(config_helper, [
     "parent_fd = config_file_open_parent_dir(",
-    "fd = mkstemp(staged_path)",
+    "fd = OPENVPN_CONFIG_FILE_MKSTEMP(staged_path)",
     "fstat(fd, &st)",
     "fchmod(fd, S_IRUSR | S_IWUSR)",
     'fp = fdopen(fd, "w")',
@@ -422,6 +422,22 @@ assert "renameat(directory_fd, staged_name," in helper
 assert "config_file_sync_fd(directory_fd)" in helper
 assert "unlinkat(*directory_fd, staged_name, 0)" in config_helper
 assert "openvpn_config_file_discard(stream, staged_path, directory_fd)" in config_helper
+config_open = body(config_helper, "openvpn_config_file_open(")
+config_open_call = config_open.index("OPENVPN_CONFIG_FILE_MKSTEMP(staged_path)")
+config_open_fail = config_open.index("if (fd < 0)", config_open_call)
+config_open_clear = config_open.index("staged_path[0]", config_open_fail)
+config_open_goto = config_open.index("goto failed;", config_open_fail)
+assert config_open_fail < config_open_clear < config_open_goto
+secret_publish = body(helper, "openvpn_client_secret_publish(")
+secret_publish_call = secret_publish.index("OPENVPN_CLIENT_SECRET_MKSTEMP(staged_path)")
+secret_publish_fail = secret_publish.index("if (fd < 0)", secret_publish_call)
+secret_publish_clear = secret_publish.index("staged_path[0]", secret_publish_fail)
+secret_publish_goto = secret_publish.index("goto failed;", secret_publish_fail)
+assert secret_publish_fail < secret_publish_clear < secret_publish_goto
+assert "config_file_test_mkstemp_fail" in config_test
+assert "openvpn_secret_mkstemp_fail" in test
+assert "mkstemp_collision" in config_test and "mkstemp_collision" in test
+assert "keep-collision-target" in config_test and "keep-collision-target" in test
 assert "CONFIG_FILE_SYNC_MAX_EINTR_RETRIES 8U" in sync_helper
 sync_fd = body(sync_helper, "config_file_sync_fd(")
 assert "interruptions >= CONFIG_FILE_SYNC_MAX_EINTR_RETRIES" in sync_fd

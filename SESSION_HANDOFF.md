@@ -1,43 +1,36 @@
 # SESSION HANDOFF
 
-## Latest active slice — XUPnPD trusted storage path enforcement
+## Latest active slice — OpenVPN failed-mkstemp ownership
 
-- Live main before this slice: `66c38e33a2d180d837cacd8335cdfc6d8b12888e`.
-- `start_xupnpd_locked()` previously checked only that `/etc/storage` was a real directory before root created directories and published Lua config. It did not check the ownership or group/world write permissions of either `/etc` or `/etc/storage`; a writable storage root would let an unprivileged process replace daemon configuration entries. This mirrors the existing Firefly/FRP trusted-parent boundary.
-- Added a trusted-directory validator requiring a real directory, expected effective-UID owner, and no group/world write bits. XUPnPD startup now checks `/etc` and `/etc/storage` before any storage mutation. Regression covers foreign-owner expectation, group/world write modes, symlink, file and missing paths; a new GNU89 ASan/UBSan workflow compiles/runs the suite and checks production call ordering.
-- Exact current MSD Lite regression #47709960344 passed on source `66c38e33a2d180d837cacd8335cdfc6d8b12888e`. Exact current XY-C1 #47709960156 was still building at last poll: all host checks and input detection passed; Build step 44 IN_PROGRESS, TRX step 45 and artifact upload step 46 PENDING. AI handoff #47709960125 passed.
-- No local checkout: XUPnPD GNU89/ASan/UBSan test NOT RUN; this commit triggers its dedicated workflow and the XY-C1 firmware validation due to net.c/helper/test path filters. Physical router L4 remains NOT VERIFIED.
-- Exact first action: inspect exact-head XUPnPD storage-trust workflow for sanitizer regression and source-call ordering, then exact-head XY-C1 Build/TRX/artifact. Fix any causal failure; continue a separate caller-backed task while other Actions remain pending.
-
+- Parent main before this atomic slice: `774aac11a10dc1e035dcc0a761eb4711eb3d75f2`.
+- Both `openvpn_config_file_open()` and `openvpn_client_secret_publish()` treated their mutable `mkstemp()` template as an owned file after `mkstemp` returned `-1`. A collision/exhaustion failure does not grant ownership of the candidate left in the template; the failure cleanup could unlink a pre-existing collision file.
+- Both writers now clear the candidate path immediately on failed allocation. Injectable regression cases deliberately mutate the template to a pre-existing sentinel and return `EEXIST`; they assert that the sentinel remains unchanged, errno is retained, and the secret writer does not transfer a false orphan path to deferred cleanup. The Python source contract pins both guards.
+- Exact OpenVPN host regression/source-checker and XY-C1 Build/TRX/artifact for the new commit are required. No local checkout, so local compile/test NOT RUN. Physical router L4 NOT VERIFIED.
+- Parent `774aac11a10dc1e035dcc0a761eb4711eb3d75f2`: XUPnPD #47710500739 PASS, AI handoff #47710500713 PASS, HTTPD #47710500770 IN_PROGRESS, XY-C1 #47710500888 IN_PROGRESS, NVRAM #47710502161 IN_PROGRESS; USB storage #47710500708 IN_PROGRESS. The older `_eval` source SHA `d53e45cc6fe421054667e8fa42165d47957a1e2a` has XY-C1 #47708769279 SUCCESS including Build, TRX and artifact (L3 for that SHA only).
 ## Cross-session execution mandate
 
 Recover once, then execute. Use one atomic main commit per logical slice: create all blobs, one complete tree and one commit; update main only with force:false and expected_sha equal to the parent head. Never force-push. Before context exhaustion, close the active safe slice, commit it, and leave an accurate first task with exact SHA/test/CI state for the next session. Do not repeat the completed startup audit.
 
 ## Current repository state
 
-- Repository: Arlene206/padavan-4.4-2; parent main before the current atomic slice: `b786639a0b9497539b1302d88c125efa45a5265c`.
-- Frozen backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
-- Root dev_log.md has 60 dated records before this slice and will have 61 after it, below the 120-record rotation threshold.
-
+- Repository: Arlene206/padavan-4.4-2; parent main before this atomic slice: `774aac11a10dc1e035dcc0a761eb4711eb3d75f2`.
+- Frozen backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged/read-only.
+- Root dev_log.md has 63 dated records before this slice and will have 64 after it, below the 120-record rotation threshold.
 ## Active task
 
-1. P0 — Inspect the exact Samba share-stability workflow and AI handoff Actions for the current main commit. The host regression must prove the hard-linked lock path is rejected before chmod and the 0644 alias target remains unchanged.
-2. Check the exact-source XY-C1 run for this RC source change; require Build XY-C1, TRX verification and artifact upload all SUCCESS before recording L3.
-3. Poll the older `_eval` XY-C1 run #47708769279 on source SHA `d53e45cc6fe421054667e8fa42165d47957a1e2a`; if still pending, continue an independent source-backed task rather than waiting.
-4. Continue only with a distinct confirmed caller-backed defect; keep Actions evidence SHA-specific and the frozen backup read-only.
-
+1. P0 — Inspect the exact OpenVPN client-secret Actions for the current commit. Both failed-mkstemp collision regressions and the source contract must pass.
+2. Inspect the same commit's XY-C1 Build, TRX verification and artifact upload; do not claim L3 unless all three are SUCCESS on that exact SHA.
+3. Poll parent XY-C1 #47710500888 and the in-progress NVRAM/HTTPD/USB checks separately while continuing a distinct source-backed task.
+4. Continue another concrete caller-backed storage/configuration audit while CI is running; do not repeat completed checks.
 ## Verification boundary
 
-- No local full checkout is available; local GNU89 compilation and test execution for this slice are NOT RUN. The exact Samba GitHub Actions run is the host-verification gate.
-- WAN teardown fix `822a448a0ee89b2614fefbae368eb6f7138180e0` has exact WAN teardown #47686180522 PASS and XY-C1 #47686180396 Build/TRX/artifact SUCCESS (L3 for that exact source SHA only).
-- The current Samba hard-link guard must receive its own exact-source XY-C1 Build/TRX/artifact SUCCESS to claim L3. Host regression L2 and firmware artifact L3 are separate.
-- The `_eval` source SHA `d53e45cc6fe421054667e8fa42165d47957a1e2a` has XY-C1 #47708769279 still IN_PROGRESS at last poll: Build running; TRX and artifact pending.
-- Physical router L4 remains NOT VERIFIED.
-
+- No local checkout is available; local GNU89/ASan/UBSan compile and tests for this slice are NOT RUN. The exact OpenVPN workflow is the host-validation gate.
+- Parent `774aac11a10dc1e035dcc0a761eb4711eb3d75f2` has XUPnPD #47710500739 PASS and AI handoff #47710500713 PASS; HTTPD #47710500770, XY-C1 #47710500888, NVRAM #47710502161 and USB #47710500708 were IN_PROGRESS at last poll.
+- `_eval` source SHA `d53e45cc6fe421054667e8fa42165d47957a1e2a` passed XY-C1 #47708769279 with Build, TRX and artifact all SUCCESS (L3 only for that exact SHA).
+- The current OpenVPN source commit needs its own exact XY-C1 Build/TRX/artifact SUCCESS for L3. Physical router L4 remains NOT VERIFIED.
 ## Exact first action for the next GPT
 
-Fetch live main (the current commit is the single child of parent `b786639a0b9497539b1302d88c125efa45a5265c`), then inspect its exact-push Samba share-stability run and AI handoff run. Confirm the lock hard-link regression and source contract pass, then check that same commit's XY-C1 Build/TRX/artifact gate. Also poll older `_eval` run #47708769279; do not transfer any SHA's CI result to another commit.
-
+Fetch live main (the current commit is the child of parent `774aac11a10dc1e035dcc0a761eb4711eb3d75f2`), then inspect its exact-push OpenVPN client-secret workflow. Confirm both failed-mkstemp collision regressions and the full static source contract pass, then inspect the exact same SHA's XY-C1 Build, TRX verification and artifact upload. Poll parent XY-C1 #47710500888 separately; keep every CI result tied to its SHA.
 ## Verification discipline
 
 Report exact SHA/run evidence only. Never claim a test, build, TRX or artifact upload that did not complete successfully. Do not infer firmware L3/L4 from host-only checks.

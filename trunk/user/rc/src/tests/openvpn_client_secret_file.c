@@ -62,11 +62,26 @@ openvpn_secret_test_fsync(int fd)
 	}
 	return fsync(fd);
 }
+static const char *openvpn_secret_mkstemp_failure_path;
+static int openvpn_secret_mkstemp_fail;
+
+static int
+openvpn_secret_test_mkstemp(char *template)
+{
+	if (openvpn_secret_mkstemp_fail) {
+		strcpy(template, openvpn_secret_mkstemp_failure_path);
+		openvpn_secret_mkstemp_fail = 0;
+		errno = EEXIST;
+		return -1;
+	}
+	return mkstemp(template);
+}
 
 #define CONFIG_FILE_SYNC_FSYNC(fd) openvpn_secret_test_fsync(fd)
 #define CONFIG_FILE_SYNC_UNLINKAT(directory_fd, name, flags) \
 	openvpn_secret_test_unlinkat((directory_fd), (name), (flags))
 #define OPENVPN_CLIENT_SECRET_UNLINK(path) openvpn_secret_test_unlink(path)
+#define OPENVPN_CLIENT_SECRET_MKSTEMP(path) openvpn_secret_test_mkstemp(path)
 #include "openvpn_client_secret_file.h"
 
 static void
@@ -120,6 +135,7 @@ main(void)
 	char blocked[256], sentinel[256];
 	char missing_parent[256], linked_parent[256], linked_secret[256];
 	char stale_stage[256], other_stage[256], unsafe_stage[256], stale_link[256];
+	char mkstemp_collision[256];
 	struct stat before, after;
 	struct openvpn_client_secret_cleanup cleanup;
 	mode_t old_umask;
@@ -127,10 +143,28 @@ main(void)
 
 	assert(mkdtemp(directory) != NULL);
 	assert(snprintf(secret, sizeof(secret), "%s/secret", directory) > 0);
+	assert(snprintf(mkstemp_collision, sizeof(mkstemp_collision),
+			"%s/mkstemp-collision", directory) > 0);
 	assert(snprintf(victim, sizeof(victim), "%s/victim", directory) > 0);
 	assert(snprintf(symlink_path, sizeof(symlink_path), "%s/symlink", directory) > 0);
 	assert(snprintf(blocked, sizeof(blocked), "%s/blocked", directory) > 0);
 	assert(snprintf(sentinel, sizeof(sentinel), "%s/blocked/sentinel", directory) > 0);
+
+	/* A failed mkstemp may mutate its template; cleanup must not unlink it. */
+	fp = fopen(mkstemp_collision, "w");
+	assert(fp != NULL);
+	assert(fputs("keep-collision-target\n", fp) >= 0);
+	assert(fclose(fp) == 0);
+	openvpn_secret_mkstemp_failure_path = mkstemp_collision;
+	openvpn_secret_mkstemp_fail = 1;
+	errno = 0;
+	assert(openvpn_client_secret_publish(
+		secret, "failed-user", "failed-password", &cleanup) == -1);
+	assert(errno == EEXIST);
+	assert(cleanup.directory_fd == -1);
+	assert(cleanup.staged_path[0] == '\0');
+	read_exact(mkstemp_collision, "keep-collision-target\n");
+	assert(count_staged_files(directory, "secret.tmp.") == 0);
 
 	old_umask = umask(0000);
 
@@ -342,6 +376,7 @@ main(void)
 	if (unlink(secret) != 0)
 		assert(errno == ENOENT);
 	assert(unlink(victim) == 0);
+	assert(unlink(mkstemp_collision) == 0);
 	if (unlink(symlink_path) != 0)
 		assert(errno == ENOENT);
 	assert(unlink(sentinel) == 0);
