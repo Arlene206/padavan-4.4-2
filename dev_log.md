@@ -1,3 +1,10 @@
+## 2026-12-06 — Restore roadmap headroom after Samba journal validation
+
+- Exact-head AI handoff run #47716033192 exposed a blocking documentation-size defect: `REFACTOR_ROADMAP.md` was 131233 bytes, 161 bytes over its 131072-byte hard limit. Condensed the newest Samba milestone while preserving the verified source behavior and exact-SHA evidence; updated the handoff because its active validation gate changed. No product source changed.
+- Samba stability run #47716033114 PASS on source SHA `750e4f26885993cff254bae7bbe0588e610bdfed`; XY-C1 Build/TRX/artifact remains pending on that same source SHA. L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Journal WINS-only Samba configuration publication
 
 - Review of `start_wins()` found that it called `samba_config_transaction_recover()` but never began or committed a transaction around its `smb.conf` staging/rename. Unlike `run_samba()`, a power loss after the WINS config rename but before its directory-entry durability check had no PREPARED snapshot to restore the previous config on the next start.

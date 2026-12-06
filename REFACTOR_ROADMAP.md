@@ -1,10 +1,10 @@
 ## 2026-12-06 — Journal WINS-only Samba configuration publication
 
-- `start_wins()` previously recovered an old journal but published `smb.conf` without first creating a PREPARED snapshot or committing the new generation. A crash or failed post-rename directory sync could therefore leave a partially acknowledged config generation with no rollback journal.
-- WINS now acquires the shared passwd/account lock before the Samba config lock, creates the passdb/config journal before staging, commits only after the config publisher succeeds, and recovers PREPARED state on publication/commit errors. The existing journal runtime regression now covers config-only rollback; the durability checker pins lock and publication ordering.
-- Exact-head Samba host regression and XY-C1 Build/TRX/artifact validation are required. Hardware L4 remains NOT VERIFIED.
+- `start_wins()` now journals WINS-only `smb.conf` publication under account-lock → Samba-lock order. The passdb/config snapshot precedes staging; commit follows durable publication; failures recover PREPARED state.
+- GNU89 rollback regression and WINS lock/journal source contract PASS on exact main SHA `750e4f26885993cff254bae7bbe0588e610bdfed` (Samba run #47716033114). XY-C1 Build/TRX/artifact remains pending; hardware L4 NOT VERIFIED.
 
 ---
+
 
 ## 2026-12-06 — Reject unsupported explicit DHCPv6 DUID type arguments
 
