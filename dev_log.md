@@ -1,3 +1,10 @@
+## 2026-12-06 UTC — Match mandatory checkpoint wording exactly
+
+- The second handoff-contract run caught a wording mismatch: the checker requires the exact sentence “The checkpoint is mandatory; a document edit is conditional.” The handoff had the same meaning but used “This checkpoint”; normalize the sentence exactly rather than weakening the check.
+- The handoff still includes the mandatory `## Verification boundary`, current production SHA, exact CI boundary, and first action to poll XY-C1 run #47596242904. No production source changed.
+
+---
+
 ## 2026-12-06 UTC — Restore mandatory end-of-session checkpoint contract
 
 - The docs-only checkpoint `7e5855b9f15743a2a835bd4f34b3acc5361874a0` triggered AI handoff documentation check #47596750000, which correctly rejected missing mandatory checkpoint wording and the missing `## Verification boundary` section.

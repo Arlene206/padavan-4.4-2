@@ -52,7 +52,7 @@ Fetch live `main`, then poll XY-C1 run #47596242904 for production SHA `0c9c0483
 
 ## Mandatory handoff checkpoint
 
-Every session MUST inspect the live repository state and checkpoint exact-head test/CI evidence before ending. This checkpoint is mandatory; a document edit is conditional. A relevant exact-head Action changing from PENDING to PASS or FAIL is checkpoint information that must be reflected in the next handoff. If the task, CI boundary and first action remain accurate, do not create a no-op commit merely to rewrite the handoff.
+Every session MUST inspect the live repository state and checkpoint exact-head test/CI evidence before ending. The checkpoint is mandatory; a document edit is conditional. A relevant exact-head Action changing from PENDING to PASS or FAIL is checkpoint information that must be reflected in the next handoff. If the task, CI boundary and first action remain accurate, do not create a no-op commit merely to rewrite the handoff.
 
 ## Cross-session execution mandate
 
