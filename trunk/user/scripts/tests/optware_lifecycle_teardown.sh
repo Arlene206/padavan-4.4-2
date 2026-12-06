@@ -325,7 +325,7 @@ fi
 # If the atomic rename fails, retain the original Optware link and localtime.
 rm -f "$home_link"
 ln -s "$opt_root/home/admin" "$home_link"
-home_link_tmp="${home_link}.optware-restore.$"
+home_link_tmp="${home_link}.optware-restore.$$"
 if (
 	mv()
 	{

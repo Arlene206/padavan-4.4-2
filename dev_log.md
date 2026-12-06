@@ -1,3 +1,10 @@
+## 2026-12-06 UTC — Preserve both dollar signs in the staged-link PID suffix
+
+- The previous follow-up commit attempted to change the literal temporary suffix to `.$$`, but the Git data writer's JavaScript replacement string treated `$$` as an escape and emitted only one dollar sign. The actual committed blob was re-read and this correction uses a replacement callback so the shell receives two literal dollar signs and expands `$$` to its PID.
+- Verify the exact source and test blobs contain `optware-restore.$$` before publishing. No additional behavior change beyond making the staging pathname process-unique.
+
+---
+
 ## 2026-12-06 UTC — Make staged Optware home-link name process-unique
 
 - Review of the atomic host-link restore follow-up found that the new sibling symlink used the literal suffix `.optware-restore.$`; a bare dollar sign does not expand to a shell PID, so all teardown processes would contend for one predictable temporary pathname. This was fail-safe on collision but could prevent recovery and did not meet the unique-stage design.

@@ -114,7 +114,7 @@ optware_restore_host_links()
 	local home_target=${2:-/home/root}
 	local localtime_link=${3:-/etc/localtime}
 
-	local home_link_tmp="${home_link}.optware-restore.$"
+	local home_link_tmp="${home_link}.optware-restore.$$"
 
 	# Build the replacement beside the destination, then rename it over the
 	# old link. A failed ln/mv leaves the original host link in place.
