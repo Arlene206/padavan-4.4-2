@@ -736,9 +736,7 @@ control_ftp_fw(void)
 	if (ftp_stop_should_reconcile_firewall(final_presence))
 		return restart_firewall();
 
-	state_status = ftp_stop_firewall_state_status(final_presence);
-	if (final_presence == PROCESS_PRESENCE_UNKNOWN && probe_errno > 0)
-		state_status = probe_errno;
+	state_status = ftp_stop_firewall_state_status(final_presence, probe_errno);
 	errno = state_status;
 	logmessage("FTP server",
 		   "cannot safely refresh firewall/UPnP after stop (process_state=%d, errno=%d)",
@@ -5693,9 +5691,13 @@ stop_stor_apps(void)
 	int firewall_refresh_blocked = 0;
 #if defined (APP_FTPD)
 	int ftp_final_presence, ftp_stop_status;
+	int ftp_probe_errno, ftp_state_status;
 #endif
 #if defined (APP_TRMD)
 	int torrent_initial_presence, torrent_final_presence;
+#endif
+#if defined (APP_TRMD) || defined (APP_ARIA)
+	int group_stop_errno;
 #endif
 #if defined (APP_ARIA)
 	int aria_initial_presence, aria_final_presence;
@@ -5706,22 +5708,31 @@ stop_stor_apps(void)
 #endif
 	int stop_status = 0;
 	int firewall_status;
+	int first_error_errno = 0;
 
 #if defined (APP_NFSD)
 	group_stop_status = stop_nfsd_locked();
-	if (group_stop_status != 0)
+	if (group_stop_status != 0) {
+		if (first_error_errno == 0)
+			first_error_errno = errno > 0 ? errno : EIO;
 		logmessage("Storage", "NFS server did not stop cleanly; storage removal must be aborted");
+	}
 	stop_status = storage_service_stop_status_merge(stop_status, group_stop_status);
 #endif
 #if defined (APP_SMBD)
 	group_stop_status = stop_samba_locked(0);
-	if (group_stop_status != 0)
+	if (group_stop_status != 0) {
+		if (first_error_errno == 0)
+			first_error_errno = errno > 0 ? errno : EIO;
 		logmessage("Storage", "Samba server did not stop cleanly; storage removal must be aborted");
+	}
 	stop_status = storage_service_stop_status_merge(stop_status, group_stop_status);
 #endif
 #if defined (APP_FTPD)
 	ftp_stop_status = stop_ftp_locked(&ftp_final_presence);
 	if (ftp_stop_status != 0) {
+		if (first_error_errno == 0)
+			first_error_errno = errno > 0 ? errno : EIO;
 		logmessage("Storage", "FTP server did not stop cleanly; storage removal must be aborted");
 		stop_status = storage_service_stop_status_merge(stop_status, ftp_stop_status);
 	}
@@ -5731,22 +5742,32 @@ stop_stor_apps(void)
 #endif
 #if defined (APP_MINIDLNA)
 	group_stop_status = stop_dms_locked();
-	if (group_stop_status != 0)
+	if (group_stop_status != 0) {
+		if (first_error_errno == 0)
+			first_error_errno = errno > 0 ? errno : EIO;
 		logmessage("Storage", "storage removal must be aborted because MiniDLNA did not stop");
+	}
 	stop_status = storage_service_stop_status_merge(stop_status, group_stop_status);
 #endif
 #if defined (APP_FIREFLY)
 	group_stop_status = stop_itunes_locked();
-	if (group_stop_status != 0)
+	if (group_stop_status != 0) {
+		if (first_error_errno == 0)
+			first_error_errno = errno > 0 ? errno : EIO;
 		logmessage("Storage", "storage removal must be aborted because Firefly did not stop");
+	}
 	stop_status = storage_service_stop_status_merge(stop_status, group_stop_status);
 #endif
 #if defined (APP_TRMD)
 	torrent_initial_presence = is_torrent_run();
 	group_stop_status = stop_torrent_locked();
+	group_stop_errno = errno;
 	torrent_final_presence = is_torrent_run();
-	if (group_stop_status != 0)
+	if (group_stop_status != 0) {
+		if (first_error_errno == 0)
+			first_error_errno = group_stop_errno > 0 ? group_stop_errno : EIO;
 		logmessage("Storage", "storage removal must be aborted because Transmission did not stop");
+	}
 	stop_status = storage_service_stop_status_merge(stop_status, group_stop_status);
 	need_restart_fw |= storage_service_stop_firewall_refresh_needed(
 		torrent_initial_presence, torrent_final_presence);
@@ -5756,9 +5777,13 @@ stop_stor_apps(void)
 #if defined (APP_ARIA)
 	aria_initial_presence = is_aria_run();
 	group_stop_status = stop_aria_locked();
+	group_stop_errno = errno;
 	aria_final_presence = is_aria_run();
-	if (group_stop_status != 0)
+	if (group_stop_status != 0) {
+		if (first_error_errno == 0)
+			first_error_errno = group_stop_errno > 0 ? group_stop_errno : EIO;
 		logmessage("Storage", "storage removal must be aborted because Aria did not stop");
+	}
 	stop_status = storage_service_stop_status_merge(stop_status, group_stop_status);
 	need_restart_fw |= storage_service_stop_firewall_refresh_needed(
 		aria_initial_presence, aria_final_presence);
@@ -5767,13 +5792,42 @@ stop_stor_apps(void)
 #endif
 
 	if (need_restart_fw && !firewall_refresh_blocked) {
-		firewall_status = restart_firewall();
-		if (firewall_status != 0)
-			logmessage("Storage", "firewall/UPnP refresh failed after storage stop (status=%d)",
-				   firewall_status);
-		stop_status = rc_first_service_start_status(stop_status, firewall_status);
+#if defined (APP_FTPD)
+		/*
+		 * Other storage-daemon stops may take time. Re-sample FTP immediately
+		 * before the global firewall/UPnP rebuild so a respawn cannot be
+		 * mistaken for a safely absent daemon during USB eject.
+		 */
+		errno = 0;
+		ftp_final_presence = is_ftp_run();
+		ftp_probe_errno = errno;
+		ftp_state_status = ftp_stop_firewall_state_status(
+			ftp_final_presence, ftp_probe_errno);
+		if (ftp_state_status != 0) {
+			firewall_refresh_blocked = 1;
+			if (first_error_errno == 0)
+				first_error_errno = ftp_state_status;
+			stop_status = storage_service_stop_status_merge(
+				stop_status, -1);
+			logmessage("Storage",
+				   "refusing firewall/UPnP refresh because FTP is not confirmed absent (state=%d, errno=%d)",
+				   ftp_final_presence, ftp_state_status);
+		}
+#endif
+		if (!firewall_refresh_blocked) {
+			firewall_status = restart_firewall();
+			if (firewall_status != 0) {
+				if (first_error_errno == 0)
+					first_error_errno = errno > 0 ? errno : EIO;
+				logmessage("Storage", "firewall/UPnP refresh failed after storage stop (status=%d)",
+					   firewall_status);
+			}
+			stop_status = rc_first_service_start_status(stop_status, firewall_status);
+		}
 	}
 
+	if (stop_status != 0)
+		errno = first_error_errno > 0 ? first_error_errno : EIO;
 	return stop_status;
 }
 

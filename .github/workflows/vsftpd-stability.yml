@@ -1340,7 +1340,7 @@ jobs:
           assert "ftp_stop_should_reconcile_firewall(final_presence)" in firewall_control
           gate = function_body(daemon_policy, "ftp_stop_firewall_state_status(")
           assert "return EBUSY;" in gate and "return EIO;" in gate
-          assert "state_status = ftp_stop_firewall_state_status(final_presence);" in firewall_control
+          assert "state_status = ftp_stop_firewall_state_status(final_presence, probe_errno);" in firewall_control
           assert "errno = state_status;" in firewall_control
           assert "return -1;" in firewall_control
           assert "return restart_firewall();" in firewall_control
@@ -1399,6 +1399,16 @@ jobs:
           assert "ftp_storage_stop_needs_firewall_refresh(ftp_final_presence)" in stop_stor
           assert "FTP server did not stop cleanly" in stop_stor
           assert "stop_status = storage_service_stop_status_merge(stop_status, ftp_stop_status);" in stop_stor
+          assert "int first_error_errno = 0;" in stop_stor
+          assert "ftp_probe_errno = errno;" in stop_stor
+          assert "ftp_state_status = ftp_stop_firewall_state_status(" in stop_stor
+          assert "firewall_refresh_blocked = 1;" in stop_stor
+          ftp_recheck = stop_stor.index("ftp_final_presence = is_ftp_run();")
+          ftp_gate = stop_stor.index("ftp_state_status = ftp_stop_firewall_state_status(")
+          firewall_restart = stop_stor.index("firewall_status = restart_firewall();")
+          assert ftp_recheck > stop_stor.index("aria_final_presence = is_aria_run();")
+          assert ftp_recheck < ftp_gate < firewall_restart
+          assert "if (!firewall_refresh_blocked)" in stop_stor
           assert stop_stor.count("stop_status = storage_service_stop_status_merge(stop_status, group_stop_status);") == 6
           assert "stop_status = -1;" not in stop_stor
           assert stop_stor.index("stop_ftp_locked(&ftp_final_presence)") < stop_stor.index(
@@ -1409,6 +1419,8 @@ jobs:
           assert "ftp_storage_stop_needs_firewall_refresh(PROCESS_PRESENCE_ABSENT)" in daemon_test
           assert "ftp_storage_stop_needs_firewall_refresh(PROCESS_PRESENCE_RUNNING)" in daemon_test
           assert "ftp_storage_stop_needs_firewall_refresh(PROCESS_PRESENCE_UNKNOWN)" in daemon_test
+          assert "ftp_stop_firewall_state_status(PROCESS_PRESENCE_UNKNOWN, EACCES) == EACCES" in daemon_test
+          assert "ftp_stop_firewall_state_status(PROCESS_PRESENCE_UNKNOWN, 0) == EIO" in daemon_test
           assert "storage_service_stop_status_merge(-2, -3) == -2" in daemon_test
           start_stor = function_body(source, "start_stor_apps(void)")
           assert "ftp_run_before = is_ftp_run();" in start_stor

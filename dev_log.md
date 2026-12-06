@@ -1,3 +1,11 @@
+## 2026-12-06 — Recheck FTP absence before aggregate storage firewall refresh
+
+- `stop_stor_apps()` trusted the FTP absence sample taken by `stop_ftp_locked()`, then stopped other storage daemons before rebuilding global firewall/UPnP state. A respawn during that interval could let eject callers proceed on stale evidence and disturb a live FTP service during the broad refresh.
+- Added a final `is_ftp_run()` sample immediately before the aggregate `restart_firewall()`; RUNNING, UNKNOWN or invalid state now blocks the refresh and fails storage stop so hotplug/safe-eject callers abort and roll back. UNKNOWN preserves the actual procfs probe errno.
+- Stop-group/firewall failures retain the first observed errno. Extended the GNU89 FTP policy regression and vsftpd source contract for final-state, errno and order behavior. THIS COMMIT exact-head Actions pending; physical router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Rotate the root development log without dropping records
 
 - The pre-rotation root `dev_log.md` contained 121 complete dated records (blob `945c2de1f95cbaedfa94885752127e6770a01ecf`). The oldest 101 complete records were moved verbatim, oldest first, to `docs/dev-log/2026/12/part-063.md` (UTF-8 122424 bytes; Git blob `d8588f8d8f00d0e087c1a3f01d43d4d22851241d`). The newest 20 complete records remain in the root window.

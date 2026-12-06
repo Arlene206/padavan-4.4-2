@@ -26,12 +26,14 @@ ftp_stop_should_reconcile_firewall(int final_presence)
  * respawning after stop_ftp_locked() confirmed absence. Surface RUNNING and
  * UNKNOWN instead of reporting a successful stop while skipping cleanup. */
 static inline int
-ftp_stop_firewall_state_status(int final_presence)
+ftp_stop_firewall_state_status(int final_presence, int probe_errno)
 {
 	if (final_presence == PROCESS_PRESENCE_ABSENT)
 		return 0;
 	if (final_presence == PROCESS_PRESENCE_RUNNING)
 		return EBUSY;
+	if (final_presence == PROCESS_PRESENCE_UNKNOWN && probe_errno > 0)
+		return probe_errno;
 	return EIO;
 }
 
