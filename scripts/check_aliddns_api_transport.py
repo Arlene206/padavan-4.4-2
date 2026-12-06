@@ -839,9 +839,9 @@ for key, variable in (("aliddns_name", "aliddns_name"),
     require(default_write in source and
             ('nvram set ' + key + '="www"') not in source,
             "AliDDNS hostname defaults must use checked, nonfatal NVRAM persistence: " + key)
-require("NVRAM_HOSTNAME_WRITE_STATUS=65" in test and
-        'aliddns_nvram_write_checked "$hostname_key" www' in test and
-        "AliDDNS hostname defaults remain usable when NVRAM persistence fails: PASS" in test,
+require("NVRAM_HOSTNAME_WRITE_STATUS=65" in lifecycle_test and
+        'aliddns_nvram_write_checked "$hostname_key" www' in lifecycle_test and
+        "AliDDNS hostname defaults remain usable when NVRAM persistence fails: PASS" in lifecycle_test,
         "AliDDNS must test best-effort hostname defaults and checked persistence diagnostics")
 require('if aliddns_nvram_read_checked aliddns_enable; then' in source and
         '无法读取服务开关，保留当前 keeper 并稍后重试' in source,

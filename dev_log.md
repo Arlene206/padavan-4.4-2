@@ -1,3 +1,9 @@
+## 2026-12-06 — Correct AliDDNS hostname-default regression source contract
+
+- Exact parent `39961a3b9b7cac2622c8392173d123305e9c2e43`: AliDDNS push run #47644489752 reached shell syntax and every host regression; the new hostname-default lifecycle case itself passed. The final Python source contract then failed because its new assertion searched the API transport test variable (`test`) instead of the lifecycle test variable (`lifecycle_test`).
+- Corrected only the checker’s test-source selector; all three injected backend-failure cases, logging assertions, in-memory `www` fallback and production source requirements remain unchanged. This is a validation-contract correction, not a product-source behavior change.
+- On exact parent SHA, process inventory #47644489817 PASS; process inventory/lifecycle #47644489759 and XY-C1 firmware #47644489772 were IN_PROGRESS at last inspection. AliDDNS #47644489752 FAILED solely at the misplaced marker lookup after the lifecycle shell suite passed. Revalidate the corrected checker on the new exact main SHA; firmware hardware L4 remains NOT VERIFIED.
+
 ## 2026-12-06 — Make AliDDNS hostname-default persistence observable
 
 - Startup defaults missing hostnames to `www` in memory for the current update run, but the three persistent writes (`aliddns_name`, `aliddns_name2`, `aliddns_name6`) called `nvram set` directly and silently discarded backend failures. This was inconsistent with the same file’s checked/logged default writes for interval and TTL.
