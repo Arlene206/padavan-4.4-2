@@ -1,0 +1,32 @@
+name: Flash MTD ioctl errno cleanup regression
+
+on:
+  push:
+    paths:
+      - "trunk/user/shared/src/flash_mtd.c"
+      - "trunk/user/shared/src/flash_mtd_errno_policy.h"
+      - "trunk/user/shared/src/tests/flash_mtd_errno_policy.c"
+      - "scripts/check_flash_mtd_errno_cleanup.py"
+      - ".github/workflows/flash-mtd-errno-cleanup.yml"
+  pull_request:
+    paths:
+      - "trunk/user/shared/src/flash_mtd.c"
+      - "trunk/user/shared/src/flash_mtd_errno_policy.h"
+      - "trunk/user/shared/src/tests/flash_mtd_errno_policy.c"
+      - "scripts/check_flash_mtd_errno_cleanup.py"
+      - ".github/workflows/flash-mtd-errno-cleanup.yml"
+
+jobs:
+  flash-mtd-errno-cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and run GNU89 errno policy regression
+        run: |
+          gcc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -I trunk/user/shared/src \
+            trunk/user/shared/src/tests/flash_mtd_errno_policy.c \
+            -o /tmp/flash-mtd-errno-policy
+          /tmp/flash-mtd-errno-policy
+      - name: Verify MEMGETINFO clears and restores errno around close
+        run: python3 scripts/check_flash_mtd_errno_cleanup.py

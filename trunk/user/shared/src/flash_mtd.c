@@ -31,6 +31,7 @@
 
 #include <mtd-abi.h>
 #include "flash_mtd.h"
+#include "flash_mtd_errno_policy.h"
 
 #ifndef ROUNDUP
 #define ROUNDUP(x, y)		((((x)+((y)-1))/(y))*(y))
@@ -98,8 +99,11 @@ mtd_dev_open(const char *mtd_part, int flags, struct mtd_info *p_mi)
 	if (fd < 0)
 		return fd;
 
+	errno = 0;
 	if (ioctl(fd, MEMGETINFO, &miu) < 0) {
-		close(fd);
+		int saved_errno = errno;
+		(void)close(fd);
+		errno = flash_mtd_errno_after_cleanup(saved_errno);
 		return -1;
 	}
 

@@ -1,3 +1,11 @@
+## 2026-12-06 UTC — Preserve MTD metadata ioctl errno through close
+
+- `mtd_dev_open()` previously closed its file descriptor and returned after `MEMGETINFO` failed without saving/restoring errno or clearing errno before the ioctl. A driver path that failed without setting errno could expose a stale caller errno; cleanup could also obscure the original failure.
+- Clear errno before `MEMGETINFO`, save the ioctl errno before close, then restore the positive errno or use EIO when the ioctl supplied none. Keep the existing `-1` return ABI.
+- Add a GNU89 sanitizer policy regression and a source-order contract for the clear/save/close/restore sequence.
+
+---
+
 ## 2026-12-06 UTC — Align board templates with the 23-byte firmware product ID
 
 - The producer and HTTPD consumer now use the 23-byte Ralink product-ID field, but all 56 board configuration templates still told users the selector was limited to 12 symbols.
