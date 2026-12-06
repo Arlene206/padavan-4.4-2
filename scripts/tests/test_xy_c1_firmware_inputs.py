@@ -64,6 +64,24 @@ class FirmwareInputPathTests(unittest.TestCase):
             "trunk/user/networkmap/src/tests/networkmap_arp_policy.c"
         ))
 
+    def test_mediatek_ethernet_production_sources_trigger_xy_c1_build(self):
+        workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
+        source_path = '      - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/**"'
+        self.assertEqual(workflow.count(source_path), 1)
+        for path in (
+            "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_eth_soc.c",
+            "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_mdio_clause45_policy.h",
+            "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_ethsys_regmap_policy.h",
+        ):
+            with self.subTest(path=path):
+                self.assertFalse(is_non_firmware_input(path))
+        for path in (
+            "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_mdio_clause45_policy.c",
+            "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_ethsys_regmap_policy.c",
+        ):
+            with self.subTest(path=path):
+                self.assertTrue(is_non_firmware_input(path))
+
     def test_raeth_pdma_production_sources_trigger_xy_c1_firmware_build(self):
         workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
         for source_path in (

@@ -512,6 +512,8 @@ on:
       - "trunk/linux-4.4.x/drivers/usb/serial/Kconfig"
       - "trunk/linux-4.4.x/drivers/usb/serial/Makefile"
       - "trunk/linux-4.4.x/drivers/usb/serial/option.c"
+      # The MediaTek Ethernet driver is part of the XY-C1 kernel image.
+      - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/**"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/mtk_esw/ioctl.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/mtk_esw/ioctl_access_policy.h"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/mtk_esw/tests/ioctl_access_policy.c"
