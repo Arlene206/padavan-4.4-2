@@ -191,7 +191,7 @@ cat > "$TMP/bin/mv" <<'MOCK_MV'
 #!/bin/sh
 destination=
 for argument do destination=$argument; done
-if [ -n "\${MOCK_MV_RACE_TARGET:-}" ]; then
+if [ -n "${MOCK_MV_RACE_TARGET:-}" ]; then
 	case "$destination" in
 		/*) destination_path=$destination ;;
 		*) destination_path="$PWD/$destination" ;;

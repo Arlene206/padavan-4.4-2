@@ -1,3 +1,11 @@
+## 2026-12-06 UTC — Correct OpenVPN race-injector parameter expansion
+
+- The first OpenVPN output-race commit used a raw JavaScript template for its shell mock. That preserved an escape before ${MOCK_MV_RACE_TARGET:-}, making the shell test the literal text rather than whether the variable is set. The destination comparison still gated the actual injection, but the guard was unnecessarily always true.
+- Remove that backslash so the injector's guard performs the intended POSIX parameter expansion. The target comparison remains the one-shot selector; no production source behavior changes.
+- The OpenVPN source now uses `mv -fT` at all three staged publication points. Its exact test workflow and the XY-C1 firmware build are running on the parent production commit; the follow-up test-only commit must rerun the OpenVPN workflow.
+
+---
+
 ## 2026-12-06 UTC — Make OpenVPN staged publications reject raced directories
 
 - Source review found three remaining check-then-rename publication sites in `openvpn-cert.sh`: the OpenSSL extension file, signed client/server certificates, and DH parameters. Each validated the destination, but plain `mv -f` could treat a directory created between validation and dispatch as a destination container, return success, and place the staged file under an unintended child name.
