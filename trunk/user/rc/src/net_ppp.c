@@ -1871,10 +1871,10 @@ static const struct ppp_wan_ipup_ops ppp_wan_ipup_ops = {
 int
 ipup_main(int argc, char **argv)
 {
-	int unit, ppp_idx, interface_status, route_status, unlock_status;
+	int unit, ppp_idx, dns_status, interface_status, route_status, unlock_status;
 	int callback_fd, callback_state;
 	struct ppp_wan_ipup_context interface_context;
-	char buf[256], *value, *local_ip, *remote_ip;
+	char buf[256], *local_ip, *remote_ip;
 	char *ppp_ifname = safe_getenv("IFNAME");
 	char *ppp_linkname = safe_getenv("LINKNAME");
 	char *ppp_mask = "255.255.255.255";
@@ -1895,14 +1895,17 @@ ipup_main(int argc, char **argv)
 
 	local_ip = getenv("IPLOCAL");
 	remote_ip = getenv("IPREMOTE");
-	buf[0] = 0;
-	value = getenv("DNS1");
-	if (value)
-		snprintf(buf, sizeof(buf), "%s", value);
-	value = getenv("DNS2");
-	if (value && strcmp(value, buf) != 0) {
-		int buf_len = strlen(buf);
-		snprintf(buf + buf_len, sizeof(buf) - buf_len, "%s%s", (buf_len) ? " " : "", value);
+	dns_status = ppp_wan_ipup_dns_build(
+		buf, sizeof(buf), getenv("DNS1"), getenv("DNS2"));
+	if (dns_status != 0) {
+		logmessage(LOGNAME,
+			   "refusing PPP ip-up because peer-supplied DNS servers are invalid or too long (status=%d)",
+			   dns_status);
+		unlock_status = ppp_wan_session_state_unlock(callback_fd);
+		if (unlock_status != 0)
+			return -1;
+		errno = dns_status;
+		return dns_status;
 	}
 	interface_context.ifname = ppp_ifname;
 	interface_context.unit = unit;

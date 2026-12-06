@@ -2,6 +2,8 @@
 #define PPP_WAN_IPUP_POLICY_H
 
 #include <errno.h>
+#include <stddef.h>
+#include <string.h>
 
 #include "dhcp_lease_policy.h"
 
@@ -12,6 +14,53 @@ struct ppp_wan_ipup_ops {
 			       const char *netmask);
 	int (*clear_interface_address)(void *context);
 };
+
+/*
+ * PPPD exposes peer-negotiated DNS1/DNS2 as environment strings. Treat them
+ * as untrusted input: only publish complete IPv4 literals, never a truncated
+ * or line-injected value into the WAN runtime DNS tuple.
+ */
+static inline int
+ppp_wan_ipup_dns_build(char *output, size_t output_size,
+		       const char *dns1, const char *dns2)
+{
+	const char *const values[] = { dns1, dns2 };
+	size_t used = 0;
+	unsigned int i;
+
+	if (!output || output_size == 0)
+		return EINVAL;
+	output[0] = '\0';
+
+	for (i = 0; i < 2U; ++i) {
+		size_t length, separator;
+
+		if (!values[i] || !values[i][0])
+			continue;
+		if (!dhcp_lease_ipv4_is_valid(values[i])) {
+			output[0] = '\0';
+			return EINVAL;
+		}
+		if (i == 1U && values[0] && values[0][0] &&
+		    strcmp(values[0], values[i]) == 0)
+			continue;
+
+		length = strlen(values[i]);
+		separator = used ? 1U : 0U;
+		if (used > output_size ||
+		    separator > output_size - used ||
+		    length >= output_size - used - separator) {
+			output[0] = '\0';
+			return ENOSPC;
+		}
+		if (separator)
+			output[used++] = ' ';
+		memcpy(output + used, values[i], length);
+		used += length;
+		output[used] = '\0';
+	}
+	return 0;
+}
 
 /*
  * Apply PPP interface configuration before publishing its runtime NVRAM

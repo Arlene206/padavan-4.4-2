@@ -116,6 +116,62 @@ test_rollback_failure_does_not_hide_publication_error(void)
 }
 
 static void
+test_dns_list_build_accepts_optional_values_and_deduplicates(void)
+{
+	char dns[32];
+
+	assert(ppp_wan_ipup_dns_build(dns, sizeof(dns), NULL, NULL) == 0);
+	assert(dns[0] == '\0');
+	assert(ppp_wan_ipup_dns_build(dns, sizeof(dns), "8.8.8.8", NULL) == 0);
+	assert(strcmp(dns, "8.8.8.8") == 0);
+	assert(ppp_wan_ipup_dns_build(dns, sizeof(dns), NULL, "1.1.1.1") == 0);
+	assert(strcmp(dns, "1.1.1.1") == 0);
+	assert(ppp_wan_ipup_dns_build(dns, sizeof(dns), "", "1.1.1.1") == 0);
+	assert(strcmp(dns, "1.1.1.1") == 0);
+	assert(ppp_wan_ipup_dns_build(dns, sizeof(dns),
+				      "8.8.8.8", "1.1.1.1") == 0);
+	assert(strcmp(dns, "8.8.8.8 1.1.1.1") == 0);
+	assert(ppp_wan_ipup_dns_build(dns, sizeof(dns),
+				      "8.8.8.8", "8.8.8.8") == 0);
+	assert(strcmp(dns, "8.8.8.8") == 0);
+}
+
+static void
+test_dns_list_rejects_malformed_values_and_truncation(void)
+{
+	static const char *const invalid_values[] = {
+		"not-an-ip",
+		"0.0.0.0",
+		"256.1.1.1",
+		" 8.8.8.8",
+		"8.8.8.8\t1.1.1.1",
+		"8.8.8.8\nnameserver 1.1.1.1"
+	};
+	char dns[32], short_dns[31];
+	unsigned int i;
+
+	for (i = 0; i < sizeof(invalid_values) / sizeof(invalid_values[0]); ++i) {
+		memset(dns, 'x', sizeof(dns));
+		assert(ppp_wan_ipup_dns_build(dns, sizeof(dns),
+					      invalid_values[i], NULL) == EINVAL);
+		assert(dns[0] == '\0');
+		memset(dns, 'x', sizeof(dns));
+		assert(ppp_wan_ipup_dns_build(dns, sizeof(dns),
+					      "8.8.8.8", invalid_values[i]) == EINVAL);
+		assert(dns[0] == '\0');
+	}
+
+	assert(ppp_wan_ipup_dns_build(dns, sizeof(dns),
+				      "255.255.255.255",
+				      "254.255.255.255") == 0);
+	assert(strlen(dns) == 31U);
+	assert(ppp_wan_ipup_dns_build(short_dns, sizeof(short_dns),
+				      "255.255.255.255",
+				      "254.255.255.255") == ENOSPC);
+	assert(short_dns[0] == '\0');
+}
+
+static void
 test_missing_ipcp_addresses_are_rejected(void)
 {
 	struct fake_ipup fake = { 0, 0, 0, "", "", "" };
@@ -170,6 +226,8 @@ int
 main(void)
 {
 	test_success_applies_before_publishing();
+	test_dns_list_build_accepts_optional_values_and_deduplicates();
+	test_dns_list_rejects_malformed_values_and_truncation();
 	test_interface_failure_preserves_published_state();
 	test_publication_failure_rolls_back_interface_and_preserves_primary_error();
 	test_rollback_failure_does_not_hide_publication_error();

@@ -1323,6 +1323,9 @@ jobs:
           # replacing the last-known-good WAN lease and publishing callback state.
           assert '#include "ppp_wan_ipup_policy.h"' in ppp_source
           assert '#include "dhcp_lease_policy.h"' in ipup_policy
+          ipup_dns_build = body(ipup_policy, "ppp_wan_ipup_dns_build(")
+          assert "dhcp_lease_ipv4_is_valid(values[i])" in ipup_dns_build
+          assert "return ENOSPC;" in ipup_dns_build
           ipup_apply = body(ipup_policy, "ppp_wan_ipup_apply_address(")
           assert "dhcp_lease_ipv4_is_valid(ipaddr)" in ipup_apply
           assert "dhcp_lease_ipv4_is_valid(remote_ip)" in ipup_apply
@@ -1370,6 +1373,10 @@ jobs:
           assert 'remote_ip = getenv("IPREMOTE");' in ipup
           assert 'if ((value = getenv("IPLOCAL")))' not in ipup
           assert 'if ((value = getenv("IPREMOTE")))' not in ipup
+          assert 'ppp_wan_ipup_dns_build(\n\t\tbuf, sizeof(buf), getenv("DNS1"), getenv("DNS2"))' in ipup
+          assert "if (dns_status != 0)" in ipup
+          ipup_dns_validation = ipup.index("ppp_wan_ipup_dns_build(")
+          assert ipup_dns_validation < ipup.index("ppp_wan_ipup_apply_address(")
           assert "ppp_wan_ipup_apply_address(\n\t\tlocal_ip, remote_ip, ppp_mask" in ipup
           assert "interface_context.remote_ip = remote_ip;" in ipup
           assert "interface_context.dns = buf;" in ipup
@@ -1398,6 +1405,8 @@ jobs:
           assert "test_missing_ipcp_addresses_are_rejected" in ipup_test
           assert ipup.index("ppp_wan_session_state_unlock(callback_fd)") < ipup.index("return interface_status;")
           for case in (
+              "test_dns_list_build_accepts_optional_values_and_deduplicates",
+              "test_dns_list_rejects_malformed_values_and_truncation",
               "test_success_applies_before_publishing",
               "test_interface_failure_preserves_published_state",
               "test_publication_failure_rolls_back_interface_and_preserves_primary_error",
