@@ -149,36 +149,115 @@ install_ca_trust_store() {
 		logger -t "启动脚本" "CA 归档中的证书包不是可读的非空普通文件"
 		copyscripts_ca_install_status=1
 	else
-		copyscripts_ca_bundle_info=$(stat -c '%u %a %h' "$copyscripts_ca_stage_bundle") || copyscripts_ca_install_status=1
-		if [ "$copyscripts_ca_install_status" -eq 0 ]; then
-			set -- $copyscripts_ca_bundle_info
-			if [ "$#" -ne 3 ] || [ "$1" != "$copyscripts_ca_uid" ] || [ "$3" != 1 ]; then
-				logger -t "启动脚本" "暂存 CA 证书包所有者或链接数不可信"
-				copyscripts_ca_install_status=1
-			else
-				copyscripts_ca_bundle_mode=$((0$2))
-				if [ $((copyscripts_ca_bundle_mode & 0022)) -ne 0 ]; then
-					logger -t "启动脚本" "暂存 CA 证书包可被组或其他用户写入"
+		# Keep the OpenSSL CApath entries as well as the flat CA bundle. Validate
+		# the entire top-level certs payload before publishing any of its files.
+		for copyscripts_ca_entry in "$copyscripts_ca_stage_certs"/* "$copyscripts_ca_stage_certs"/.[!.]* "$copyscripts_ca_stage_certs"/..?*; do
+			[ -e "$copyscripts_ca_entry" ] || [ -L "$copyscripts_ca_entry" ] || continue
+			if [ -L "$copyscripts_ca_entry" ]; then
+				copyscripts_ca_link_target=$(readlink "$copyscripts_ca_entry") || {
+					logger -t "启动脚本" "无法读取 CA 哈希链接目标：$copyscripts_ca_entry"
 					copyscripts_ca_install_status=1
+					break
+				}
+				case "$copyscripts_ca_link_target" in
+					""|/*|*/*|.|..)
+						logger -t "启动脚本" "拒绝指向 CA 目录外部的哈希链接：$copyscripts_ca_entry"
+						copyscripts_ca_install_status=1
+						break
+						;;
+				esac
+				if [ -L "$copyscripts_ca_stage_certs/$copyscripts_ca_link_target" ] || [ ! -f "$copyscripts_ca_stage_certs/$copyscripts_ca_link_target" ]; then
+					logger -t "启动脚本" "CA 哈希链接目标不是目录内的普通文件：$copyscripts_ca_entry"
+					copyscripts_ca_install_status=1
+					break
 				fi
+				copyscripts_ca_link_info=$(stat -c '%u %h' "$copyscripts_ca_entry") || copyscripts_ca_install_status=1
+				if [ "$copyscripts_ca_install_status" -eq 0 ]; then
+					set -- $copyscripts_ca_link_info
+					if [ "$#" -ne 2 ] || [ "$1" != "$copyscripts_ca_uid" ] || [ "$2" != 1 ]; then
+						logger -t "启动脚本" "CA 哈希链接所有者或链接数不可信：$copyscripts_ca_entry"
+						copyscripts_ca_install_status=1
+						break
+					fi
+				fi
+			elif [ -f "$copyscripts_ca_entry" ]; then
+				if [ ! -s "$copyscripts_ca_entry" ] || [ ! -r "$copyscripts_ca_entry" ]; then
+					logger -t "启动脚本" "CA 目录包含空或不可读文件：$copyscripts_ca_entry"
+					copyscripts_ca_install_status=1
+					break
+				fi
+				copyscripts_ca_entry_info=$(stat -c '%u %a %h' "$copyscripts_ca_entry") || copyscripts_ca_install_status=1
+				if [ "$copyscripts_ca_install_status" -eq 0 ]; then
+					set -- $copyscripts_ca_entry_info
+					if [ "$#" -ne 3 ] || [ "$1" != "$copyscripts_ca_uid" ] || [ "$3" != 1 ]; then
+						logger -t "启动脚本" "CA 文件所有者或链接数不可信：$copyscripts_ca_entry"
+						copyscripts_ca_install_status=1
+						break
+					fi
+					copyscripts_ca_entry_mode=$((0$2))
+					if [ $((copyscripts_ca_entry_mode & 0022)) -ne 0 ]; then
+						logger -t "启动脚本" "CA 文件可被组或其他用户写入：$copyscripts_ca_entry"
+						copyscripts_ca_install_status=1
+						break
+					fi
+				fi
+			else
+				logger -t "启动脚本" "CA 目录包含不支持的特殊文件或子目录：$copyscripts_ca_entry"
+				copyscripts_ca_install_status=1
+				break
 			fi
-		fi
+		done
 	fi
 
 	if [ "$copyscripts_ca_install_status" -eq 0 ]; then
-		# Revalidate the live paths before atomically replacing only the leaf.
+		# Preflight every destination so a directory/special-file collision
+		# cannot leave a partially merged trust store.
+		for copyscripts_ca_entry in "$copyscripts_ca_stage_certs"/* "$copyscripts_ca_stage_certs"/.[!.]* "$copyscripts_ca_stage_certs"/..?*; do
+			[ -e "$copyscripts_ca_entry" ] || [ -L "$copyscripts_ca_entry" ] || continue
+			copyscripts_ca_entry_name=${copyscripts_ca_entry##*/}
+			copyscripts_ca_destination="$copyscripts_ca_certs_dir/$copyscripts_ca_entry_name"
+			if [ -e "$copyscripts_ca_destination" ] && [ ! -f "$copyscripts_ca_destination" ] && [ ! -L "$copyscripts_ca_destination" ]; then
+				logger -t "启动脚本" "CA 发布目标不是普通文件：$copyscripts_ca_destination"
+				copyscripts_ca_install_status=1
+				break
+			fi
+		done
+	fi
+
+	if [ "$copyscripts_ca_install_status" -eq 0 ]; then
+		# Revalidate the live parents, then atomically publish regular files
+		# before their relative hash links. The live certs directory's owner
+		# and mode are never replaced by archive-controlled directory metadata.
 		if [ -L "$copyscripts_cert_dir" ] || [ ! -d "$copyscripts_cert_dir" ] ||
 		   [ -L "$copyscripts_ca_certs_dir" ] || [ ! -d "$copyscripts_ca_certs_dir" ]; then
 			logger -t "启动脚本" "CA 证书 live 目录在暂存期间发生变化"
 			copyscripts_ca_install_status=1
-		elif [ -L "$copyscripts_ca_bundle" ] ||
-		     { [ -e "$copyscripts_ca_bundle" ] && [ ! -f "$copyscripts_ca_bundle" ]; }; then
-			logger -t "启动脚本" "CA 证书 live 目标在暂存期间变为不可信路径"
-			copyscripts_ca_install_status=1
-		elif ! mv -fT "$copyscripts_ca_stage_bundle" "$copyscripts_ca_bundle"; then
-			logger -t "启动脚本" "无法原子发布已验证的 CA 证书包"
-			copyscripts_ca_install_status=1
 		fi
+	fi
+	if [ "$copyscripts_ca_install_status" -eq 0 ]; then
+		for copyscripts_ca_entry in "$copyscripts_ca_stage_certs"/* "$copyscripts_ca_stage_certs"/.[!.]* "$copyscripts_ca_stage_certs"/..?*; do
+			[ -e "$copyscripts_ca_entry" ] || [ -L "$copyscripts_ca_entry" ] || continue
+			[ -L "$copyscripts_ca_entry" ] && continue
+			copyscripts_ca_entry_name=${copyscripts_ca_entry##*/}
+			copyscripts_ca_destination="$copyscripts_ca_certs_dir/$copyscripts_ca_entry_name"
+			if ! mv -fT "$copyscripts_ca_entry" "$copyscripts_ca_destination"; then
+				logger -t "启动脚本" "无法原子发布 CA 证书文件：$copyscripts_ca_entry_name"
+				copyscripts_ca_install_status=1
+				break
+			fi
+		done
+	fi
+	if [ "$copyscripts_ca_install_status" -eq 0 ]; then
+		for copyscripts_ca_entry in "$copyscripts_ca_stage_certs"/* "$copyscripts_ca_stage_certs"/.[!.]* "$copyscripts_ca_stage_certs"/..?*; do
+			[ -L "$copyscripts_ca_entry" ] || continue
+			copyscripts_ca_entry_name=${copyscripts_ca_entry##*/}
+			copyscripts_ca_destination="$copyscripts_ca_certs_dir/$copyscripts_ca_entry_name"
+			if ! mv -fT "$copyscripts_ca_entry" "$copyscripts_ca_destination"; then
+				logger -t "启动脚本" "无法原子发布 CA 哈希链接：$copyscripts_ca_entry_name"
+				copyscripts_ca_install_status=1
+				break
+			fi
+		done
 	fi
 
 	if ! cleanup_ca_trust_stage "$copyscripts_ca_stage_dir"; then

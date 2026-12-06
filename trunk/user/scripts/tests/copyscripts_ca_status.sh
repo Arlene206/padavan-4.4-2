@@ -35,12 +35,17 @@ valid_certs_mode=$(stat -c %a "$tmp/valid-dest/certs")
 mkdir -p "$tmp/permissive-root/certs"
 chmod 777 "$tmp/permissive-root/certs"
 printf '%s' 'replacement CA bundle' > "$tmp/permissive-root/certs/ca-certificates.crt"
+printf '%s' 'hashed CA certificate' > "$tmp/permissive-root/certs/hash-target.pem"
+ln -s hash-target.pem "$tmp/permissive-root/certs/12345678.0"
 tar -czf "$tmp/permissive.tgz" -C "$tmp/permissive-root" certs
 COPYSCRIPTS_CERT_ARCHIVE="$tmp/permissive.tgz"
 COPYSCRIPTS_CERT_DIR="$tmp/valid-dest"
 export COPYSCRIPTS_CERT_ARCHIVE COPYSCRIPTS_CERT_DIR
 install_ca_trust_store
 [ "$(cat "$tmp/valid-dest/certs/ca-certificates.crt")" = "replacement CA bundle" ]
+[ -f "$tmp/valid-dest/certs/hash-target.pem" ]
+[ -L "$tmp/valid-dest/certs/12345678.0" ]
+[ "$(readlink "$tmp/valid-dest/certs/12345678.0")" = "hash-target.pem" ]
 [ "$(stat -c %a "$tmp/valid-dest/certs")" = "$valid_certs_mode" ]
 [ "$(find "$tmp/valid-dest" -maxdepth 1 -type d -name '.ca-trust-stage.*' | wc -l)" -eq 0 ]
 
@@ -128,6 +133,23 @@ fi
 	exit 1
 }
 
+# Reject hash links that could escape the staged certs directory.
+mkdir -p "$tmp/unsafe-link-root/certs"
+printf '%s' 'unsafe target' > "$tmp/unsafe-link-root/certs/target.pem"
+ln -s ../../outside.pem "$tmp/unsafe-link-root/certs/abcdef.0"
+tar -czf "$tmp/unsafe-link.tgz" -C "$tmp/unsafe-link-root" certs
+known_good_bundle=$(cat "$tmp/valid-dest/certs/ca-certificates.crt")
+COPYSCRIPTS_CERT_ARCHIVE="$tmp/unsafe-link.tgz"
+COPYSCRIPTS_CERT_DIR="$tmp/valid-dest"
+export COPYSCRIPTS_CERT_ARCHIVE COPYSCRIPTS_CERT_DIR
+if install_ca_trust_store; then
+	echo "CA hash link escaping the staged directory was accepted" >&2
+	exit 1
+fi
+[ "$(cat "$tmp/valid-dest/certs/ca-certificates.crt")" = "$known_good_bundle" ]
+[ ! -e "$tmp/valid-dest/certs/abcdef.0" ] && [ ! -L "$tmp/valid-dest/certs/abcdef.0" ]
+[ "$(find "$tmp/valid-dest" -maxdepth 1 -type d -name '.ca-trust-stage.*' | wc -l)" -eq 0 ]
+
 # Reject writable content before replacing a known-good live bundle.
 mkdir -p "$tmp/writable-root/certs"
 printf '%s' 'unsafe writable bundle' > "$tmp/writable-root/certs/ca-certificates.crt"
@@ -158,7 +180,9 @@ grep -Fq 'copyscripts_ca_status=0' "$copyscripts"
 grep -Fq 'if ! install_ca_trust_store; then' "$copyscripts"
 grep -Fq 'cleanup_ca_trust_stage "$copyscripts_ca_stage_dir"' "$copyscripts"
 grep -Fq 'tar -xzf "$copyscripts_cert_archive" -C "$copyscripts_ca_stage_contents"' "$copyscripts"
-grep -Fq 'mv -fT "$copyscripts_ca_stage_bundle" "$copyscripts_ca_bundle"' "$copyscripts"
+grep -Fq 'mv -fT "$copyscripts_ca_entry" "$copyscripts_ca_destination"' "$copyscripts"
+grep -Fq 'copyscripts_ca_link_target=$(readlink "$copyscripts_ca_entry")' "$copyscripts"
+grep -Fq 'mv -fT "$copyscripts_ca_entry" "$copyscripts_ca_destination"' "$copyscripts"
 grep -Fq 'copyscripts_ca_status=1' "$copyscripts"
 grep -Fq 'copyscripts_seed_status=0' "$copyscripts"
 grep -Fq 'if [ "$copyscripts_ca_status" -ne 0 ] || [ "$copyscripts_seed_status" -ne 0 ]; then' "$copyscripts"
