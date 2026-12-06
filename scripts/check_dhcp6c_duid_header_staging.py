@@ -68,6 +68,32 @@ require('#include "dhcp6c_duid_hwid_policy.h"' in busybox_source,
         "BusyBox DHCPv6 source must include the shared DUID hardware-identity policy header")
 require("dhcp6c_duid_hwid_status(hwlen, errno)" in busybox_source,
         "empty or failed hardware identity discovery must block DUID publication")
+gethwid_start = busybox_source.index("static ssize_t gethwid(")
+gethwid_end = busybox_source.index("\nint get_duid(", gethwid_start)
+gethwid = busybox_source[gethwid_start:gethwid_end]
+probe_loop = gethwid.split("/* search for acceptable hwaddr */", 1)[1].split(
+    "if (l > 0)", 1
+)[0]
+require("int probe_errno = 0;" in gethwid,
+        "hardware-address scan must start with no inherited probe error")
+require(probe_loop.index("errno = 0;") <
+        probe_loop.index("ioctl(skfd, SIOCGIFHWADDR, ifr)") <
+        probe_loop.index("dhcp6c_duid_hwid_probe_errno(probe_errno, errno)"),
+        "each hardware-address probe must clear errno and record its own failure")
+require("if (l == 0 && probe_errno > 0)" in gethwid and
+        "saved_errno = probe_errno;" in gethwid,
+        "hard interface-probe errors must survive only when no usable address is found")
+hwid_test = read("trunk/user/shared/src/tests/dhcp6c_duid_hwid_policy.c")
+for test_name in (
+    "test_expected_interface_probe_misses_are_ignored",
+    "test_first_hard_interface_probe_error_is_preserved",
+    "test_errno_less_interface_probe_failure_becomes_eio",
+):
+    require(test_name in hwid_test and test_name + "();" in hwid_test,
+            "missing hardware-address probe regression: " + test_name)
+require("dhcp6c_duid_hwid_probe_errno" in
+        shared_hwid_header.read_text(encoding="utf-8"),
+        "shared hardware-identity header must expose probe errno policy")
 require("dhcp6c_duid_writev_all(fd, iov, 2, writev)" in busybox_source,
         "BusyBox must retry bounded EINTR and complete partial DUID writes")
 get_duid_start = busybox_source.index("int get_duid(")
@@ -147,6 +173,7 @@ required_paths = (
     "trunk/user/busybox/Makefile",
     "trunk/user/busybox/busybox-1.24.x/networking/udhcp/dhcp6c_common.c",
     "trunk/user/shared/src/dhcp6c_duid_hwid_policy.h",
+    "trunk/user/shared/src/tests/dhcp6c_duid_hwid_policy.c",
     "trunk/user/shared/src/tests/dhcp6c_duid_file_policy.c",
     "scripts/check_dhcp6c_duid_header_staging.py",
 )

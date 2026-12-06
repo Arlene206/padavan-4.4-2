@@ -1,3 +1,9 @@
+## 2026-12-06 UTC — Preserve hard DHCPv6 hardware-address probe failures
+
+- The DHCPv6 DUID inventory walked SIOCGIFCONF interfaces and silently discarded every SIOCGIFHWADDR failure. If no usable interface remained, permission/backend failures were misreported as ENODEV.
+- Each probe now clears errno; expected interface churn/unsupported-device errors are ignored, while the first hard error (or EIO for an errno-less failure) is returned only when no later interface provides a usable link-layer address.
+- Extended the GNU89 ASan/UBSan HWID regression and added semantic checks plus symmetric DHCPv6 host / XY-C1 production triggers. Exact-head Actions pending at this source checkpoint.
+
 ## 2026-12-06 UTC — Reject non-boolean DHCPv6 autoconfiguration flags
 
 - DHCPv6 startup and lease callbacks transactionally read `ip6_wan_dhcp`, `ip6_dns_auto` and `ip6_lan_auto`, but previously treated every parsed nonzero integer as enabled. Corrupt values such as `-1` or `2` could request IA-NA/IA-PD or publish automatic DNS/LAN state.

@@ -1,6 +1,6 @@
-## 2026-12-06 — Validate DHCPv6 automation switches as booleans
+## 2026-12-06 — DHCPv6 flag and DUID hardware-probe validation
 
-- The checked WAN DHCPv6 snapshot now rejects `ip6_wan_dhcp`, `ip6_dns_auto` and `ip6_lan_auto` outside 0/1 before startup/callback side effects. Missing values remain disabled; invalid tuples are cleared. GNU89 sanitizer regression and dedicated DHCPv6/XY-C1 triggers are attached; exact-head checks pending.
+- WAN DHCPv6 automation switches reject values outside 0/1; the DUID `SIOCGIFHWADDR` scan now preserves the first hard probe error when no usable address is found, while skipping expected interface churn/unsupported probes. Focused GNU89 sanitizer coverage and production source contracts are wired into DHCPv6 and XY-C1 workflows; exact-head Actions pending.
 
 ## 2026-12-06 — Firmware image identity alignment
 

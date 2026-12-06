@@ -672,6 +672,7 @@ static ssize_t gethwid(char *buf, uint16_t *hwtype)
 	int skfd;
 	ssize_t l = 0;
 	int saved_errno = 0;
+	int probe_errno = 0;
 
 	ifc.ifc_buf = NULL;
 	skfd = socket(AF_INET, SOCK_DGRAM, 0);
@@ -698,8 +699,11 @@ static ssize_t gethwid(char *buf, uint16_t *hwtype)
 	/* search for acceptable hwaddr */
 	ifr = ifc.ifc_req;
 	for (n = 0; n < ifc.ifc_len; n += sizeof(struct ifreq), ifr++) {
-		if (ioctl(skfd, SIOCGIFHWADDR, ifr) != 0)
+		errno = 0;
+		if (ioctl(skfd, SIOCGIFHWADDR, ifr) != 0) {
+			probe_errno = dhcp6c_duid_hwid_probe_errno(probe_errno, errno);
 			continue;
+		}
 		switch (ifr->ifr_hwaddr.sa_family) {
 			case ARPHRD_ETHER:
 			case ARPHRD_EETHER:
@@ -713,6 +717,8 @@ static ssize_t gethwid(char *buf, uint16_t *hwtype)
 		}
 		break;
 	}
+	if (l == 0 && probe_errno > 0)
+		saved_errno = probe_errno;
 	if (l > 0)
 		log1("found an interface %s hwtype %d for DUID", ifr->ifr_name, *hwtype);
 

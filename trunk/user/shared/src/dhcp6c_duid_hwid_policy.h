@@ -19,4 +19,20 @@ dhcp6c_duid_hwid_status(ssize_t length, int saved_errno)
 	return saved_errno > 0 ? saved_errno : EIO;
 }
 
+/*
+ * Walking SIOCGIFCONF results races interface removal and includes interface
+ * types that do not implement SIOCGIFHWADDR. Ignore those expected misses,
+ * but retain the first hard failure if no usable link-layer address exists.
+ */
+static inline int
+dhcp6c_duid_hwid_probe_errno(int first_errno, int probe_errno)
+{
+	if (probe_errno == ENODEV || probe_errno == ENXIO ||
+	    probe_errno == EOPNOTSUPP || probe_errno == ENOTTY)
+		return first_errno;
+	if (first_errno > 0)
+		return first_errno;
+	return probe_errno > 0 ? probe_errno : EIO;
+}
+
 #endif /* DHCP6C_DUID_HWID_POLICY_H */
