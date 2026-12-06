@@ -221,6 +221,7 @@ jobs:
           zerotier = Path("trunk/user/www/n56u_ribbon_fixed/Advanced_zerotier.asp").read_text()
           ddnsto = Path("trunk/user/www/n56u_ribbon_fixed/Advanced_ddnsto.asp").read_text()
           frp = Path("trunk/user/www/n56u_ribbon_fixed/Advanced_frp.asp").read_text()
+          aliyundrive = Path("trunk/user/www/n56u_ribbon_fixed/Advanced_aliyundrive.asp").read_text()
           workflow = Path(".github/workflows/httpd-security.yml").read_text()
 
           def body(text, signature):
@@ -324,6 +325,15 @@ jobs:
               assert "status_code === 1" in renderer and 'label_class = "success";' in renderer
               assert "label-' + label_class" in renderer and status_id in renderer
 
+          aliyundrive_hook = body(source, "static int aliyundrive_status_hook(")
+          assert 'httpd_process_status_code(pids_presence("aliyundrive-webdav"))' in aliyundrive_hook
+          assert "pids(" not in aliyundrive_hook
+          aliyundrive_renderer = body(aliyundrive, "function fill_status(status_code)")
+          assert 'var label_class = "default";' in aliyundrive_renderer
+          assert "status_code === 0" in aliyundrive_renderer and 'label_class = "warning";' in aliyundrive_renderer
+          assert "status_code === 1" in aliyundrive_renderer and 'label_class = "success";' in aliyundrive_renderer
+          assert "label-' + label_class" in aliyundrive_renderer and "aliyundrive_status" in aliyundrive_renderer
+
           for page, status_id in ((scut, "scutclient_status"), (mento, "mentohust_status")):
               renderer = body(page, "function fill_status(status_code)")
               assert 'var label_class = "default";' in renderer
@@ -345,6 +355,7 @@ jobs:
               "trunk/user/www/n56u_ribbon_fixed/Advanced_zerotier.asp",
               "trunk/user/www/n56u_ribbon_fixed/Advanced_ddnsto.asp",
               "trunk/user/www/n56u_ribbon_fixed/Advanced_frp.asp",
+              "trunk/user/www/n56u_ribbon_fixed/Advanced_aliyundrive.asp",
           )
           for path in required:
               for filters in (push, pull):
@@ -352,7 +363,7 @@ jobs:
                               for line in filters.splitlines()
                               if line.strip().startswith("- ")]
                   assert any(fnmatchcase(path, pattern) for pattern in patterns), path
-          print("HTTPD SCUT/MentoHUST/Shadowsocks/SmartDNS/Adbyby/ZeroTier/DDNSTO/FRP UNKNOWN UI integration: PASS")
+          print("HTTPD SCUT/MentoHUST/Shadowsocks/SmartDNS/Adbyby/ZeroTier/DDNSTO/FRP/AliyunDrive UNKNOWN UI integration: PASS")
           PY
 
       - name: Verify NVRAM profile I/O fails closed before mutation

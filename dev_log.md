@@ -1,3 +1,9 @@
+## 2026-12-06 UTC — Preserve UNKNOWN in AliyunDrive WebUI status
+
+- `aliyundrive_status_hook()` serialized legacy `pids()`, which converts process-inventory UNKNOWN into a positive Boolean. The AliyunDrive page displayed the text Unknown but colored the status green for every nonzero code.
+- The hook now maps `pids_presence("aliyundrive-webdav")` to RUNNING=1 / ABSENT=0 / UNKNOWN=-1. `Advanced_aliyundrive.asp` styles UNKNOWN neutrally and reserves green for confirmed RUNNING.
+- HTTPD Security checks the hook/page contract and event path filters. Exact-head Actions pending.
+
 ## 2026-12-06 UTC — Preserve UNKNOWN in FRP client/server status
 
 - Both `frpc_status_hook()` and `frps_status_hook()` used legacy Boolean `pids()` results, while `Advanced_frp.asp` displayed unrecognized values with a green status label.
