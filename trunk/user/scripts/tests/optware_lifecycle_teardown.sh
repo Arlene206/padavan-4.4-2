@@ -321,6 +321,25 @@ if optware_restore_host_links "$blocked_home" "$home_target" "$localtime_link" 2
 	exit 1
 fi
 [ -d "$blocked_home" ] && [ -L "$localtime_link" ]
+
+# If the atomic rename fails, retain the original Optware link and localtime.
+rm -f "$home_link"
+ln -s "$opt_root/home/admin" "$home_link"
+home_link_tmp="${home_link}.optware-restore.$"
+if (
+	mv()
+	{
+		return 74
+	}
+	optware_restore_host_links "$home_link" "$home_target" "$localtime_link"
+) 2>/dev/null; then
+	echo "Optware home-link restoration accepted a failed atomic rename" >&2
+	exit 1
+fi
+[ -L "$home_link" ] && [ "$(readlink "$home_link")" = "$opt_root/home/admin" ]
+[ -L "$localtime_link" ]
+[ ! -e "$home_link_tmp" ] && [ ! -L "$home_link_tmp" ]
+echo "Optware host-link replacement remains atomic on rename failure: PASS"
 echo "Optware host links are restored only after a confirmed /opt unmount: PASS"
 
 optware_lifecycle_lock_release

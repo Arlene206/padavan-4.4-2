@@ -1,3 +1,12 @@
+## 2026-12-06 UTC — Make Optware home-link restoration atomic
+
+- The teardown helper removed `/home/admin` before creating its replacement symlink. If the subsequent `ln -sf` failed, the helper returned failure but left the host path absent even though the original Optware link could still be useful for recovery.
+- Stage the replacement symlink beside the destination and publish it with BusyBox `mv -fT`, whose explicit-target mode was added in commit `11fcae039e8fb05580631ad5f327bf4ecbcda2ac`. A failed rename removes only the temporary link and retains the original host link; localtime is untouched.
+- Extend the teardown regression with an injected rename failure and assert both original links survive and the temporary symlink is cleaned up. The source checker now requires this atomic replacement contract.
+- Exact Process lifecycle and XY-C1 firmware Actions on the resulting SHA are required; no hardware validation is claimed.
+
+---
+
 ## 2026-12-06 UTC — Correct newline delimiter in teardown source checker
 
 - Exact Process lifecycle run `#47602083541` passed the complete shell teardown and startup regression sequence, including the new host-link ordering test, then the source checker raised `ValueError` because the previous patch searched for the two literal characters backslash+n rather than a newline before the function-closing brace.

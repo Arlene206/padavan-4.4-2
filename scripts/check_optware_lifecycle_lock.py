@@ -239,12 +239,18 @@ require(unmount < restore_call < stop_caller.rindex("optware_lifecycle_lock_rele
         "rm -f /etc/localtime" not in stop_caller[:restore_call],
         "home and localtime links must remain unchanged until /opt unmount succeeds")
 restore_function = stop_caller[restore_function_start:restore_function_end]
-for token in ('rm -f "$home_link"', 'ln -sf "$home_target" "$home_link"',
-              'rm -f "$localtime_link"', 'return 1'):
+for token in ('ln -s "$home_target" "$home_link_tmp"',
+              'mv -fT "$home_link_tmp" "$home_link"',
+              'rm -f "$home_link_tmp"', 'rm -f "$localtime_link"', 'return 1'):
     require(token in restore_function,
-            "Optware host-link restoration must check each operation: " + token)
+            "Optware host-link restoration must preserve atomic replacement: " + token)
+require('rm -f "$home_link"' not in restore_function and
+        'ln -sf "$home_target" "$home_link"' not in restore_function,
+        "Optware home-link replacement must not unlink the live link before rename")
 require('Optware host links are restored only after a confirmed /opt unmount: PASS' in stop_test,
         "missing Optware host-link teardown ordering regression")
+require('Optware host-link replacement remains atomic on rename failure: PASS' in stop_test,
+        "missing Optware atomic host-link replacement regression")
 require("killall -q ipkg" not in stop_caller and "killall -q opkg" not in stop_caller,
         "do not use killall executable names for shell-script package managers")
 for token in (

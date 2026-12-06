@@ -114,12 +114,19 @@ optware_restore_host_links()
 	local home_target=${2:-/home/root}
 	local localtime_link=${3:-/etc/localtime}
 
-	if ! rm -f "$home_link"; then
-		logger -t "$self_name" "cannot remove Optware home link [$home_link]"
+	local home_link_tmp="${home_link}.optware-restore.$"
+
+	# Build the replacement beside the destination, then rename it over the
+	# old link. A failed ln/mv leaves the original host link in place.
+	if ! ln -s "$home_target" "$home_link_tmp"; then
+		logger -t "$self_name" "cannot stage Optware home link [$home_link_tmp]"
 		return 1
 	fi
-	if ! ln -sf "$home_target" "$home_link"; then
-		logger -t "$self_name" "cannot restore home link [$home_link]"
+	if ! mv -fT "$home_link_tmp" "$home_link"; then
+		if ! rm -f "$home_link_tmp"; then
+			logger -t "$self_name" "cannot remove temporary Optware home link [$home_link_tmp]"
+		fi
+		logger -t "$self_name" "cannot atomically restore home link [$home_link]"
 		return 1
 	fi
 	if ! rm -f "$localtime_link"; then
