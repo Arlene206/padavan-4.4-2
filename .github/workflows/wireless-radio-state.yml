@@ -839,7 +839,9 @@ jobs:
               assert "goto " + finish_label + ";" not in body[down_record:detach]
 
               assert "rollback_candidate = 1;" in body
-              assert "if (guest_on && rollback_candidate && control_status.first_status != 0)" in body
+              assert body.count("wireless_guest_activation_unknown_requires_rollback(guest_on, state_status)") == 2
+              assert "rollback_on_unknown = 1;" in body
+              assert "if (guest_on && (rollback_candidate || rollback_on_unknown)" in body
               assert "wireless_guest_ap_rollback(ifname_ap, bridge_ifname, NULL, &control_status);" in body
 
           rollback = function_body(source, "wireless_guest_ap_rollback(")
