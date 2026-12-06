@@ -6,29 +6,29 @@ Recover once, then execute. One logical slice uses one atomic main commit: creat
 
 ## Current repository state
 
-- Repository: Arlene206/padavan-4.4-2; parent before this slice: c95d66f23ad5e66f27d29a8958fb456160ba4558.
+- Repository: Arlene206/padavan-4.4-2; parent before this checker correction: bd87d0d7834f015188071ead565b6d2d3f1c6865.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
 - Startup protocol and branch recovery were completed once; do not repeat broad audit.
-- Root `dev_log.md` has 41 records before this commit and 42 after it, below the 120-record rotation threshold.
+- Root `dev_log.md` has 42 records before this commit and 43 after it, below the 120-record rotation threshold.
 
 ## Active task
 
-1. P1 — Fix shared `compare_text_files()` conflating read errors with clean EOF. Before this slice, two `fgets()` calls returning NULL led to 0 (“equal”) whenever both were NULL, without checking `ferror()`; simultaneous errors could therefore be reported as identical content.
-2. Added `text_file_compare_streams()`: return 0 only at simultaneous clean EOF, 1 for content mismatch, and -1 with the underlying errno (or EIO) on read error. The wrapper now propagates open/read/close errors and rejects null paths. GNU89 ASan/UBSan regression uses readable directory streams to deterministically inject EISDIR while preserving equal/different and argument-boundary coverage.
-3. Previous timezone early-boot status propagation commit `c95d66f23ad5e66f27d29a8958fb456160ba4558`: exact timezone workflow #47705677151 PASS (both checked-timezone and shared mapping GNU89 ASan/UBSan tests plus Python source contract); AI handoff docs #47705677022 PASS. XY-C1 run #47705676886 was IN_PROGRESS in dependency setup at last poll; Build/TRX/artifact remain unconfirmed. NVRAM boundary audit #47705677152 was still running its final raw-ioctl/kernel-caller audit. These results are for the parent only.
-4. This slice modifies shared firmware source, a new production policy header, host regression, shared-stdio source checker/workflow and XY-C1 production input path filter. Exact-head shared-stdio host workflow and XY-C1 Build, TRX verification and artifact upload are required.
+1. P1 — The shared `compare_text_files()` fix is implemented in `bd87d0d7834f015188071ead565b6d2d3f1c6865`: simultaneous stdio read errors no longer masquerade as clean EOF/equality; the wrapper preserves open/read/close errors.
+2. The new GNU89 ASan/UBSan policy regression was compiled and run locally in isolation and passed. A source-checker whitespace assertion was proactively corrected in this follow-up: it now normalizes spaces after opening parentheses before validating the multiline stream-helper call.
+3. Exact shared-stdio run #47706185217 on product parent `bd87d0d` was QUEUED at last observation. The checker-only correction should trigger a new exact-head run. Exact-head XY-C1 #47706185093 was also queued; require Build, TRX verification and artifact upload all SUCCESS on the final product SHA.
+4. Timezone early-boot fix `c95d66f23ad5e66f27d29a8958fb456160ba4558` exact timezone regression #47705677151 PASS; AI handoff contract #47705677022 PASS. Parent's XY-C1 #47705676886 and NVRAM audit #47705677152 were in progress at last poll. Prior SHA results do not transfer.
 5. Physical router L4 remains NOT VERIFIED.
 
 ## Verification boundary
 
-- The standalone comparison-policy regression was locally compiled and run with GNU89, `-Wall -Wextra -Werror`, ASan and UBSan; result PASS. This was an isolated policy/test compilation, not a full router firmware build.
-- No local checkout is available; full firmware compilation and the Python repository source checker were NOT RUN locally.
-- Exact-head Actions must verify the shared-stdio C regression and checker; firmware L3 requires exact-source XY-C1 Build, TRX verification and artifact upload. Parent SHA results do not transfer.
+- The text comparison policy regression compiled and passed locally using GNU89, `-Wall -Wextra -Werror`, ASan and UBSan. This is a host policy test, not a full firmware build.
+- The Python source checker has not been run locally against a full checkout; exact-head Actions are authoritative.
+- Exact shared-stdio host regression and exact-source XY-C1 Build/TRX/artifact are required for this slice.
 - Host Actions L2, firmware artifact L3 and physical router L4 are separate evidence levels.
 
 ## Exact first action for the next GPT
 
-Fetch live main and exact-push Actions for this slice. First inspect shared-stdio regression: both sanitizer test executables and `check_shutils_io_retry.py` must pass. Repair the first causal failure if any. Confirm exact-head XY-C1 Build, TRX verification and artifact upload all SUCCESS before marking L3. Continue another source-backed task while unrelated runs remain pending.
+Fetch live main and inspect exact-push runs. First confirm the shared-stdio workflow passes both sanitizer executables and `check_shutils_io_retry.py`; fix the first causal failure if any. Confirm XY-C1 Build, TRX verification and artifact upload all SUCCESS on the final product source SHA. Continue other source-backed tasks while workflows remain pending.
 
 ## Verification discipline
 

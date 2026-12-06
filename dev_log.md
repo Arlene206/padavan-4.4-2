@@ -1,3 +1,11 @@
+## 2026-12-06 — Normalize text-comparison source-contract whitespace
+
+- Preflight review found the new shared-stdio checker compared a compacted multiline call against a marker that omitted the space left after the opening parenthesis. The production call is valid and correctly passes the streams and buffers; the checker marker was unnecessarily formatting-sensitive.
+- Normalize whitespace after opening parentheses before the call-site assertion so equivalent multiline and single-line calls satisfy the same contract. No product code or regression behavior changed.
+- Exact shared-stdio run #47706185217 on parent `bd87d0d` must still be checked; the checker correction triggers a new exact-head run. XY-C1 validation remains required for the product source. Physical router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Distinguish text-file read errors from equality
 
 - `compare_text_files()` treated two NULL `fgets()` results as equal without checking either stream's error flag. Two directories or two unreadable streams therefore produced a false “identical” result instead of an I/O failure.

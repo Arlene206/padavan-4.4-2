@@ -39,7 +39,7 @@ try:
     compare_policy = (shared / "text_file_compare_policy.h").read_text()
     compare_regression = (shared / "tests/text_file_compare_policy.c").read_text()
     compare_text = body(shutils, "compare_text_files(")
-    compare_compact = " ".join(compare_text.split())
+    compare_compact = " ".join(compare_text.split()).replace("( ", "(")
     require('#include "text_file_compare_policy.h"' in shutils,
             "shutils.c must include the checked text-file comparison policy")
     require(
