@@ -111,6 +111,13 @@ int main(void)
 	assert(fd < 0 && errno == EPERM);
 	assert(unlink(fifo_path) == 0);
 
+	/* Retain the first write error if stream close fails as well. */
+	assert(dhcp6c_duid_file_write_status(-1, ENOSPC, -1, EIO) == ENOSPC);
+	assert(dhcp6c_duid_file_write_status(-1, 0, -1, EIO) == EIO);
+	assert(dhcp6c_duid_file_write_status(0, 0, -1, ENOSPC) == ENOSPC);
+	assert(dhcp6c_duid_file_write_status(0, 0, -1, 0) == EIO);
+	assert(dhcp6c_duid_file_write_status(0, 0, 0, EIO) == 0);
+
 	assert(unlink(path) == 0);
 	assert(unlink(target) == 0);
 	assert(rmdir(dir) == 0);

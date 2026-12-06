@@ -67,6 +67,25 @@ require('#include "dhcp6c_duid_hwid_policy.h"' in busybox_source,
         "BusyBox DHCPv6 source must include the shared DUID hardware-identity policy header")
 require("dhcp6c_duid_hwid_status(hwlen, errno)" in busybox_source,
         "empty or failed hardware identity discovery must block DUID publication")
+require("#include <dhcp6c_duid_file_policy.h>" in rc_source and
+        "dhcp6c_duid_file_write_status(" in shared_header.read_text(encoding="utf-8"),
+        "RC DUID writer must use the shared DUID write-status policy")
+duid_write_start = rc_source.index("duid_write_status = 0;")
+duid_write_end = rc_source.index("if (duid_error != 0) {", duid_write_start)
+duid_writer = rc_source[duid_write_start:duid_write_end]
+require(duid_writer.count("fwrite(") == 3,
+        "DUID serialization must write exactly the three DUID-LL chunks")
+require(duid_writer.count("if (duid_write_status == 0)") == 2,
+        "later DUID chunks must be skipped after the first write failure")
+require(duid_writer.index("duid_write_errno = errno ? errno : EIO;") <
+        duid_writer.index("fwrite(&duid3") <
+        duid_writer.rindex("fwrite(&ea"),
+        "DUID serialization must preserve the first write errno and ordered chunks")
+require(duid_writer.index("duid_close_status = fclose(fp);") <
+        duid_writer.index("dhcp6c_duid_file_write_status("),
+        "DUID close status must be combined after preserving write status")
+require("duid_done" not in duid_writer,
+        "DUID write failures must not be collapsed into generic EIO")
 require("EXTRA_CFLAGS += -I$(ROOTDIR)/user/shared/src" in busybox_make,
         "BusyBox must expose the canonical shared source-header directory")
 romfs_recipe = busybox_make.split("romfs:", 1)[1]

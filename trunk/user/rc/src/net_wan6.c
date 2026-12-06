@@ -2446,7 +2446,8 @@ int start_dhcp6c(char *wan_ifname, int *client_started)
 			uint16_t type;
 			uint16_t hwtype;
 		} __attribute__ ((__packed__)) duid3;
-		size_t duid_done;
+		int duid_write_status, duid_write_errno;
+		int duid_close_status, duid_close_errno;
 
 		/* generate IAID from the last 20 bits of WAN MAC */
 		ia_id = ((unsigned int)(ea[3] & 0x0f) << 16) |
@@ -2488,13 +2489,33 @@ int start_dhcp6c(char *wan_ifname, int *client_started)
 			goto session_failed;
 		}
 
-		duid_done = 0;
-		duid_done += fwrite(&duid_len, sizeof(duid_len), 1, fp);
-		duid_done += fwrite(&duid3, sizeof(duid3), 1, fp);
-		duid_done += fwrite(&ea, ETHER_ADDR_LEN, 1, fp);
-		duid_error = (duid_done == 3) ? 0 : EIO;
-		if (fclose(fp) != 0 && duid_error == 0)
-			duid_error = errno ? errno : EIO;
+		duid_write_status = 0;
+		duid_write_errno = 0;
+		errno = 0;
+		if (fwrite(&duid_len, sizeof(duid_len), 1, fp) != 1) {
+			duid_write_status = -1;
+			duid_write_errno = errno ? errno : EIO;
+		}
+		if (duid_write_status == 0) {
+			errno = 0;
+			if (fwrite(&duid3, sizeof(duid3), 1, fp) != 1) {
+				duid_write_status = -1;
+				duid_write_errno = errno ? errno : EIO;
+			}
+		}
+		if (duid_write_status == 0) {
+			errno = 0;
+			if (fwrite(&ea, ETHER_ADDR_LEN, 1, fp) != 1) {
+				duid_write_status = -1;
+				duid_write_errno = errno ? errno : EIO;
+			}
+		}
+		errno = 0;
+		duid_close_status = fclose(fp);
+		duid_close_errno = errno;
+		duid_error = dhcp6c_duid_file_write_status(
+			duid_write_status, duid_write_errno,
+			duid_close_status, duid_close_errno);
 		if (duid_error != 0) {
 			unlink(duid_file);
 			logmessage("DHCPv6 WAN Client",

@@ -63,4 +63,15 @@ dhcp6c_duid_open_create(const char *path)
 		    S_IRUSR | S_IWUSR);
 }
 
+static inline int
+dhcp6c_duid_file_write_status(int write_status, int write_errno,
+			      int close_status, int close_errno)
+{
+	if (write_status != 0)
+		return write_errno > 0 ? write_errno : EIO;
+	if (close_status != 0)
+		return close_errno > 0 ? close_errno : EIO;
+	return 0;
+}
+
 #endif
