@@ -106,7 +106,7 @@ static int set_mux_gmac2_gmac0_to_gephy(struct mtk_eth *eth, int path)
 	if (ret)
 		return ret;
 
-	dev_info(eth->dev, "path %s in %s updated = %d\\n",
+	dev_info(eth->dev, "path %s in %s updated = %d\n",
 		 mtk_eth_path_name[path], __func__, updated);
 
 	return 0;
@@ -134,7 +134,7 @@ static int set_mux_u3_gmac2_to_qphy(struct mtk_eth *eth, int path)
 	if (ret)
 		return ret;
 
-	dev_info(eth->dev, "path %s in %s updated = %d\\n",
+	dev_info(eth->dev, "path %s in %s updated = %d\n",
 		 mtk_eth_path_name[path], __func__, updated);
 
 	return 0;
@@ -181,7 +181,7 @@ static int set_mux_gmac1_gmac2_to_sgmii_rgmii(struct mtk_eth *eth,
 	if (ret)
 		return ret;
 
-	dev_info(eth->dev, "path %s in %s updated = %d\\n",
+	dev_info(eth->dev, "path %s in %s updated = %d\n",
 		 mtk_eth_path_name[path], __func__, updated);
 
 	return 0;
@@ -221,10 +221,10 @@ static int set_mux_gmac12_to_gephy_sgmii(struct mtk_eth *eth, int path)
 	}
 
 	if (!updated)
-		dev_info(eth->dev, "path %s no needs updatiion in %s\\n",
+		dev_info(eth->dev, "path %s no needs updatiion in %s\n",
 			 mtk_eth_path_name[path], __func__);
 
-	dev_info(eth->dev, "path %s in %s updated = %d\\n",
+	dev_info(eth->dev, "path %s in %s updated = %d\n",
 		 mtk_eth_path_name[path], __func__, updated);
 
 	return 0;

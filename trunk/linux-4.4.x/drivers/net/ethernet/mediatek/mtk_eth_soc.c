@@ -310,7 +310,7 @@ static void mtk_phy_link_adjust(struct net_device *dev)
 
 	ret = mtk_setup_hw_path(eth, mac->id, mac->phymode);
 	if (ret) {
-		dev_err(eth->dev, "failed to configure GMAC%u hardware path: %d\\n",
+		dev_err(eth->dev, "failed to configure GMAC%u hardware path: %d\n",
 			mac->id, ret);
 		netif_carrier_off(dev);
 		return;
@@ -2410,7 +2410,7 @@ static void mtk_pending_work(struct work_struct *work)
 					   eth->dev->pins->default_state);
 		if (err) {
 			dev_err(eth->dev,
-				"failed to restore default pinctrl state: %d\\n", err);
+				"failed to restore default pinctrl state: %d\n", err);
 			goto out_unlock;
 		}
 	}

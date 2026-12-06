@@ -238,8 +238,10 @@ jobs:
           assert "ret = mtk_setup_hw_path(eth, mac->id, mac->phymode);" in link_adjust
           assert "if (ret)" in link_adjust
           assert "failed to configure GMAC%u hardware path" in link_adjust
+          assert chr(92) * 2 + "n" not in link_adjust
           assert "return ops->read(context, reg, value);" in path_policy
           assert "return ops->update_bits(context, reg, mask, value);" in path_policy
+          assert chr(92) * 2 + "n" not in path_source
           for marker in (
               "test_failed_read_status_is_preserved_without_publishing_value",
               "test_failed_update_status_is_preserved",
