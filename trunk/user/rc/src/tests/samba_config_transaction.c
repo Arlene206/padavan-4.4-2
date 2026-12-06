@@ -15,6 +15,7 @@ static int transaction_fsync_call_count;
 
 static unsigned int transaction_unlink_eintr_remaining;
 static unsigned int transaction_unlink_call_count;
+static int transaction_unlink_error;
 
 static int
 samba_transaction_test_unlink(const char *path)
@@ -23,6 +24,10 @@ samba_transaction_test_unlink(const char *path)
 	if (transaction_unlink_eintr_remaining != 0U) {
 		transaction_unlink_eintr_remaining--;
 		errno = EINTR;
+		return -1;
+	}
+	if (transaction_unlink_error != 0) {
+		errno = transaction_unlink_error;
 		return -1;
 	}
 	return unlink(path);
@@ -222,6 +227,60 @@ test_config_file_unlink_retries_and_preserves_failed_path(void)
 	transaction_unlink_eintr_remaining = 0U;
 	assert(config_file_unlink_staged(path) == 0);
 	assert(access(path, F_OK) != 0 && errno == ENOENT);
+	assert(rmdir(root) == 0);
+}
+
+static void
+test_transaction_restore_retries_unlink_eintr(void)
+{
+	char root[] = "/tmp/samba-transaction-rollback-unlink.XXXXXX";
+	char target[256], unused[256];
+	struct stat st;
+
+	assert(mkdtemp(root) != NULL);
+	make_path(target, sizeof(target), root, "first-run-passdb");
+	make_path(unused, sizeof(unused), root, "unused-snapshot");
+
+	/* The production first-run rollback must retry a transient interruption. */
+	write_text(target, "newly published passdb\n", 0600);
+	transaction_unlink_call_count = 0U;
+	transaction_unlink_eintr_remaining = 2U;
+	transaction_unlink_error = 0;
+	transaction_fsync_interrupt_call = -1;
+	transaction_fsync_call_count = 0;
+	assert(samba_config_transaction_restore_file(
+		target, unused, unused, 0) == 0);
+	assert(transaction_unlink_call_count == 3U);
+	assert(access(target, F_OK) != 0 && errno == ENOENT);
+
+	/* Exhaustion is bounded and must leave the target available for recovery. */
+	write_text(target, "newly published passdb\n", 0600);
+	transaction_unlink_call_count = 0U;
+	transaction_unlink_eintr_remaining =
+		CONFIG_FILE_SYNC_MAX_UNLINK_EINTR_RETRIES + 1U;
+	errno = 0;
+	assert(samba_config_transaction_restore_file(
+		target, unused, unused, 0) == -1);
+	assert(errno == EINTR);
+	assert(transaction_unlink_call_count ==
+	       CONFIG_FILE_SYNC_MAX_UNLINK_EINTR_RETRIES + 1U);
+	assert(stat(target, &st) == 0 && S_ISREG(st.st_mode));
+
+	/* Non-EINTR errors are not retried and do not remove the passdb. */
+	transaction_unlink_eintr_remaining = 0U;
+	transaction_unlink_error = EACCES;
+	transaction_unlink_call_count = 0U;
+	errno = 0;
+	assert(samba_config_transaction_restore_file(
+		target, unused, unused, 0) == -1);
+	assert(errno == EACCES);
+	assert(transaction_unlink_call_count == 1U);
+	assert(stat(target, &st) == 0 && S_ISREG(st.st_mode));
+
+	transaction_unlink_error = 0;
+	assert(samba_config_transaction_restore_file(
+		target, unused, unused, 0) == 0);
+	assert(access(target, F_OK) != 0 && errno == ENOENT);
 	assert(rmdir(root) == 0);
 }
 
@@ -765,6 +824,7 @@ main(void)
 	/* A sticky /tmp entry prevents unprivileged replacement of this lock. */
 	assert(strcmp(SAMBA_CONFIG_TRANSACTION_LOCK_FILE, "/tmp/samba-config.lock") == 0);
 	test_config_file_unlink_retries_and_preserves_failed_path();
+	test_transaction_restore_retries_unlink_eintr();
 	test_transaction_sync_retries_eintr();
 	test_transaction_journal_write_eintr_is_bounded();
 	test_transaction_journal_read_eintr_is_bounded();

@@ -1,3 +1,10 @@
+## Current slice — Production Samba journal unlink retry
+
+- Source parent: `dc944a92fc2fc529f778b7e20d0e2878cc95b41d`. The latest passdb EINTR work changed only helper routines in `samba_passdb_policy.h`; the real four-file transaction engine still used raw `unlink()` for first-run rollback, journal temporary files, state markers and snapshots.
+- This commit routes all 15 deletion calls in `samba_config_transaction.h` through `config_file_unlink_staged()` (eight bounded EINTR retries, ENOENT idempotency, other errno preservation).
+- Regression exercises the production `samba_config_transaction_restore_file()` path with transient EINTR, persistent EINTR exhaustion and EACCES; source checker prohibits any raw `unlink()` in the production transaction header and enforces helper use in writer, rollback and cleanup functions.
+- Exact-head Samba host and XY-C1 Actions are pending until the new commit is pushed. Require the Samba transaction regression and source contract to PASS; XY-C1 Build, TRX and artifact must all pass on one exact SHA for L3. Physical router L4 remains NOT VERIFIED.
+
 ## Current repository state
 
 - Parent for current HTTPD mode-read correction: `c2ae1cad139941406e0c32020bd9047c1fbc5823`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged/read-only.
@@ -13,9 +20,9 @@
 
 ## Active task
 
-1. Verify exact-head HTTPD security policy test/source contract for both new checked-read changes.
-2. Poll c2ae's XY-C1 #47677220601, Process #47677220649 and AI docs #47677220697; poll 05ca #47677017411 and cf1ec NVRAM/XY only as historical exact-SHA checks.
-3. Require XY-C1 Build, TRX and artifact on one exact SHA before L3. Continue a separate caller-backed defect after this verification.
+1. Verify the exact-head Samba share-stability sanitizer regression and transaction source checker, especially the first-run rollback `config_file_unlink_staged()` path.
+2. Poll the same SHA's XY-C1 Build/TRX/artifact and Process/NVRAM checks. Do not transfer results from parent SHA `dc944a92fc2fc529f778b7e20d0e2878cc95b41d`.
+3. Continue another caller-backed reliability defect after this bounded-unlink slice; main-only atomic commits, frozen backup untouched.
 
 ## Verification boundary
 
@@ -30,7 +37,7 @@
 
 ## Exact first action for the next GPT
 
-Fetch live main. Inspect exact-head HTTPD security workflow for the reboot/manual-commit and WAN NAT/sw_mode assertions, including GNU89 policy test. Poll the exact-head XY-C1 Build/TRX/artifact and Process/AI workflows, refreshing current statuses. Do not transfer L3 evidence across SHAs.
+Fetch live `main`, then inspect the exact-head Samba share-stability run for this slice. Require the injected production rollback test (transient EINTR, bounded exhaustion, EACCES) and the source checker forbidding raw transaction `unlink()` calls to pass. Poll the same SHA's XY-C1 Build/TRX/artifact and Process/NVRAM runs; claim L3 only when Build, TRX verification and artifact upload all pass on that exact production SHA.
 
 ## Mandatory handoff checkpoint
 

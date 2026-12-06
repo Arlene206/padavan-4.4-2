@@ -1,3 +1,12 @@
+## 2026-12-06 — Retry interrupted unlinks in the production Samba journal
+
+- Followed the previous passdb EINTR fix through the actual four-file transaction engine. `samba_config_transaction.h` maintained its own raw `unlink()` calls for first-run rollback, temporary journal cleanup, decision-marker removal and snapshot cleanup; therefore the new helper in `samba_passdb_policy.h` did not protect these production paths.
+- Routed all 15 transaction-journal deletions through the existing `config_file_unlink_staged()` helper. It treats ENOENT as idempotent success, retries EINTR within the shared eight-interruption budget, and preserves non-EINTR errors while leaving the path intact after exhaustion.
+- Added fault injection at the real `samba_config_transaction_restore_file()` call site: transient EINTR retries and removes the first-run passdb, retry exhaustion is bounded and preserves the file, and EACCES is returned after one attempt. The source checker now forbids raw `unlink()` in the production transaction header and requires the shared helper on all journal writer/rollback/cleanup paths.
+- Parent `dc944a92fc2fc529f778b7e20d0e2878cc95b41d`; exact-head Samba host sanitizer/source contract and XY-C1 Build/TRX/artifact are pending. Physical router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Fail closed on HTTPD mode reads before reboot and WAN NAT mode changes
 
 - Extended manual-commit read protection to reboot handling: `ej_notify_services()` also used unchecked `nvram_get_int("nvram_manual")`. A backend error could collapse to auto mode and let reboot handling proceed with an incorrect durability decision. It now uses the checked getter and commit-mode policy; an unreadable setting cancels reboot without clearing dirty/restart state, while manual mode remains explicit.

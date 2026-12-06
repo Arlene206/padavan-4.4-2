@@ -344,7 +344,7 @@ samba_config_transaction_write_state(const char *directory,
 		errno = EOVERFLOW;
 		return -1;
 	}
-	if (unlink(next_path) != 0 && errno != ENOENT)
+	if (config_file_unlink_staged(next_path) != 0 && errno != ENOENT)
 		return -1;
 	fd = open(next_path, O_WRONLY | O_CREAT | O_EXCL, 0600);
 	if (fd < 0)
@@ -352,7 +352,7 @@ samba_config_transaction_write_state(const char *directory,
 	if (fchmod(fd, 0600) != 0) {
 		saved_errno = errno ? errno : EIO;
 		close(fd);
-		unlink(next_path);
+		config_file_unlink_staged(next_path);
 		errno = saved_errno;
 		return -1;
 	}
@@ -368,7 +368,7 @@ samba_config_transaction_write_state(const char *directory,
 				errno = EIO;
 			saved_errno = errno ? errno : EIO;
 			close(fd);
-			unlink(next_path);
+			config_file_unlink_staged(next_path);
 			errno = saved_errno;
 			return -1;
 		}
@@ -378,19 +378,19 @@ samba_config_transaction_write_state(const char *directory,
 	if (config_file_sync_fd(fd) != 0) {
 		saved_errno = errno ? errno : EIO;
 		close(fd);
-		unlink(next_path);
+		config_file_unlink_staged(next_path);
 		errno = saved_errno;
 		return -1;
 	}
 	if (close(fd) != 0) {
 		saved_errno = errno ? errno : EIO;
-		unlink(next_path);
+		config_file_unlink_staged(next_path);
 		errno = saved_errno;
 		return -1;
 	}
 	if (rename(next_path, state_path) != 0) {
 		saved_errno = errno ? errno : EIO;
-		unlink(next_path);
+		config_file_unlink_staged(next_path);
 		errno = saved_errno;
 		return -1;
 	}
@@ -515,7 +515,7 @@ samba_config_transaction_restore_file(const char *target_path,
 		return -1;
 	}
 	if (!had_original) {
-		if (unlink(target_path) != 0 && errno != ENOENT)
+		if (config_file_unlink_staged(target_path) != 0 && errno != ENOENT)
 			return -1;
 		return samba_config_transaction_sync_parent(target_path);
 	}
@@ -525,13 +525,13 @@ samba_config_transaction_restore_file(const char *target_path,
 		errno = EINVAL;
 		return -1;
 	}
-	if (unlink(restore_path) != 0 && errno != ENOENT)
+	if (config_file_unlink_staged(restore_path) != 0 && errno != ENOENT)
 		return -1;
 	if (link(snapshot_path, restore_path) != 0)
 		return -1;
 	if (rename(restore_path, target_path) != 0) {
 		saved_errno = errno ? errno : EIO;
-		unlink(restore_path);
+		config_file_unlink_staged(restore_path);
 		errno = saved_errno;
 		return -1;
 	}
@@ -559,7 +559,7 @@ samba_config_transaction_cleanup(const char *directory)
 		if (samba_config_transaction_make_path(path, sizeof(path),
 						       directory, markers[i]) != 0)
 			return -1;
-		if (unlink(path) != 0 && errno != ENOENT)
+		if (config_file_unlink_staged(path) != 0 && errno != ENOENT)
 			return -1;
 	}
 	/* Never retire rollback snapshots until marker removal is durable. */
@@ -570,7 +570,7 @@ samba_config_transaction_cleanup(const char *directory)
 		if (samba_config_transaction_make_path(path, sizeof(path),
 						       directory, snapshots[i]) != 0)
 			return -1;
-		if (unlink(path) != 0 && errno != ENOENT)
+		if (config_file_unlink_staged(path) != 0 && errno != ENOENT)
 			result = -1;
 	}
 	if (result != 0)
@@ -755,7 +755,7 @@ samba_config_transaction_write_state_with_accounts(
 		errno = EOVERFLOW;
 		return -1;
 	}
-	if (unlink(next_path) != 0 && errno != ENOENT)
+	if (config_file_unlink_staged(next_path) != 0 && errno != ENOENT)
 		return -1;
 	fd = open(next_path, O_WRONLY | O_CREAT | O_EXCL, 0600);
 	if (fd < 0)
@@ -780,13 +780,13 @@ samba_config_transaction_write_state_with_accounts(
 		goto failed;
 	if (close(fd) != 0) {
 		saved_errno = errno ? errno : EIO;
-		unlink(next_path);
+		config_file_unlink_staged(next_path);
 		errno = saved_errno;
 		return -1;
 	}
 	if (rename(next_path, state_path) != 0) {
 		saved_errno = errno ? errno : EIO;
-		unlink(next_path);
+		config_file_unlink_staged(next_path);
 		errno = saved_errno;
 		return -1;
 	}
@@ -795,7 +795,7 @@ samba_config_transaction_write_state_with_accounts(
 failed:
 	saved_errno = errno ? errno : EIO;
 	close(fd);
-	unlink(next_path);
+	config_file_unlink_staged(next_path);
 	errno = saved_errno;
 	return -1;
 }

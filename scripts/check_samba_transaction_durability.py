@@ -126,6 +126,19 @@ assert "SAMBA_CONFIG_FILE_MAX_UNLINK_EINTR_RETRIES+1U" in "".join(CONFIG_FILE_TE
 assert "access(staged_copy,F_OK)==0" in "".join(CONFIG_FILE_TEST.split())
 
 
+
+# Every production journal deletion uses the shared bounded EINTR-safe helper.
+assert "unlink(" not in HEADER
+for signature in (
+    "samba_config_transaction_write_state(",
+    "samba_config_transaction_write_state_with_accounts(",
+    "samba_config_transaction_restore_file(",
+    "samba_config_transaction_cleanup(",
+):
+    transaction_fn = compact(body(signature))
+    assert "config_file_unlink_staged(" in transaction_fn, signature
+    assert "unlink(" not in transaction_fn, signature
+
 sync_directory = compact(body("samba_config_transaction_sync_directory("))
 assert "open(directory,flags)" in sync_directory
 assert "O_DIRECTORY|O_NOFOLLOW" in sync_directory
@@ -156,12 +169,15 @@ assert begin.index("samba_config_transaction_snapshot(config_path") < begin.inde
 )
 
 restore = compact(body("samba_config_transaction_restore_file("))
-assert restore.index("unlink(target_path)") < restore.index(
+assert restore.index("config_file_unlink_staged(target_path)") < restore.index(
     "samba_config_transaction_sync_parent(target_path)"
 )
-assert restore.index("unlink(target_path)") < restore.index(
-    "samba_config_transaction_sync_parent(target_path)"
+assert restore.index("config_file_unlink_staged(restore_path)") < restore.index(
+    "rename(restore_path,target_path)"
 )
+assert "unlink(" not in restore
+assert "test_transaction_restore_retries_unlink_eintr" in TRANSACTION_TEST
+assert "CONFIG_FILE_SYNC_MAX_UNLINK_EINTR_RETRIES+1U" in compact(TRANSACTION_TEST)
 assert restore.index("rename(restore_path,target_path)") < restore.rindex(
     "samba_config_transaction_sync_parent(target_path)"
 )
@@ -175,7 +191,8 @@ assert commit.index("samba_config_transaction_sync_parent(config_path)") < commi
 )
 
 cleanup = compact(body("samba_config_transaction_cleanup("))
-marker_unlink = cleanup.index("unlink(path)")
+marker_unlink = cleanup.index("config_file_unlink_staged(path)")
+assert "unlink(" not in cleanup
 marker_sync = cleanup.index("samba_config_transaction_sync_directory(directory)")
 snapshot_loop = cleanup.index("for(i=0;snapshots[i]!=NULL;++i)")
 rmdir = cleanup.index("rmdir(directory)")
