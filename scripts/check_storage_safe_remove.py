@@ -514,6 +514,41 @@ require("storage_ejected_first_errno" in ejected_policy and
         "test_first_errno_preserves_chronological_failure();" in ejected_policy_test,
         "safe-remove first-errno policy regression must cover first-error and errno-less failures")
 
+# Every per-disk Optware/unmount failure must return the earliest errno to the caller.
+disk_unmount = body(storage, "storage_unmount_staged_disk_mounts(const char *disk,")
+disk_hook_call = disk_unmount.index('hook_status = eval("/usr/bin/opt-umount.sh"')
+disk_hook_reset = disk_unmount.rindex("errno = 0;", 0, disk_hook_call)
+disk_hook_failure = disk_unmount.index("if (hook_status != 0)", disk_hook_call)
+disk_hook_errno = disk_unmount.index(
+    "saved_errno = storage_ejected_first_errno(saved_errno, errno);",
+    disk_hook_failure,
+)
+disk_umount_reset = disk_unmount.index("errno = 0;", disk_hook_errno)
+disk_umount_call = disk_unmount.index("if (umount(entry->mountpoint) != 0)", disk_umount_reset)
+disk_umount_errno = disk_unmount.index(
+    "saved_errno = storage_ejected_first_errno(saved_errno, errno);",
+    disk_umount_call,
+)
+disk_result_errno = disk_unmount.index("errno = saved_errno > 0 ? saved_errno : EIO;")
+disk_result_return = disk_unmount.index("return result;", disk_result_errno)
+require(disk_hook_reset < disk_hook_call < disk_hook_failure < disk_hook_errno <
+        disk_umount_reset < disk_umount_call < disk_umount_errno <
+        disk_result_errno < disk_result_return and
+        "errno = saved_errno;" not in disk_unmount,
+        "per-disk safe removal must clear errno for each command and return its first failure")
+disk_range = body(storage, "umount_stor_path_range(")
+disk_range_call = disk_range.index("disk_status = storage_unmount_staged_disk_mounts(")
+disk_range_capture = disk_range.index(
+    "saved_errno = storage_ejected_first_errno(saved_errno, errno);",
+    disk_range_call,
+)
+disk_range_free = disk_range.index("free_storage_unmount_mounts(mounts);", disk_range_call)
+disk_range_errno = disk_range.index("errno = saved_errno > 0 ? saved_errno : EIO;", disk_range_free)
+disk_range_return = disk_range.index("return result;", disk_range_errno)
+require("saved_errno = storage_ejected_first_errno(saved_errno, EINVAL);" in disk_range and
+        disk_range_call < disk_range_capture < disk_range_free < disk_range_errno < disk_range_return,
+        "safe removal must preserve the first per-disk errno through later disks, spindown and cleanup")
+
 # Nested mounts must be released before their parent; a parent-first scan can
 # leave the parent busy after the child is unmounted without retrying it.
 mount_order_policy = body(

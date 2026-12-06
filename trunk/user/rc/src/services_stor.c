@@ -5314,33 +5314,44 @@ storage_unmount_staged_disk_mounts(const char *disk,
 				   struct storage_unmount_mount_entry *mounts)
 {
 	struct storage_unmount_mount_entry *entry;
-	int result, hook_status;
+	int result, hook_status, saved_errno;
 
-	if (!disk || !*disk)
+	if (!disk || !*disk) {
+		errno = EINVAL;
 		return -1;
+	}
 
+	saved_errno = 0;
 	result = 0;
 	for (entry = mounts; entry; entry = entry->next) {
 		if (!storage_ejected_mount_matches_disk(entry->device, disk))
 			continue;
 
+		errno = 0;
 		hook_status = eval("/usr/bin/opt-umount.sh", entry->device,
 				   entry->mountpoint);
 		if (hook_status != 0) {
-			logmessage("Storage", "refusing to unmount %s from %s because Optware teardown failed (status %d)",
-				   entry->device, entry->mountpoint, hook_status);
+			saved_errno = storage_ejected_first_errno(saved_errno, errno);
+			logmessage("Storage", "refusing to unmount %s from %s because Optware teardown failed (status %d, errno %d)",
+				   entry->device, entry->mountpoint, hook_status, saved_errno);
 			result = -1;
 			continue;
 		}
+		errno = 0;
 		if (umount(entry->mountpoint) != 0) {
+			saved_errno = storage_ejected_first_errno(saved_errno, errno);
 			logmessage("Storage", "failed to unmount %s from %s (errno %d)",
-				   entry->device, entry->mountpoint, errno);
+				   entry->device, entry->mountpoint, saved_errno);
 			result = -1;
 		} else {
 			(void)rmdir(entry->mountpoint);
 		}
 	}
 
+	if (result != 0)
+		errno = saved_errno > 0 ? saved_errno : EIO;
+	else
+		errno = 0;
 	return result;
 }
 
@@ -5431,12 +5442,17 @@ umount_stor_path_range(disk_info_t *disks_info, int port_b, int port_e,
 		    (!follow_disk->device || strcmp(follow_disk->device, dev_name) != 0))
 			continue;
 		if (!follow_disk->device || !*follow_disk->device) {
-			logmessage("Storage", "cannot safely remove a disk with no device identity");
+			saved_errno = storage_ejected_first_errno(saved_errno, EINVAL);
+			logmessage("Storage", "cannot safely remove a disk with no device identity (errno %d)",
+				   saved_errno);
 			result = -1;
 			continue;
 		}
 
+		errno = 0;
 		disk_status = storage_unmount_staged_disk_mounts(follow_disk->device, mounts);
+		if (disk_status != 0)
+			saved_errno = storage_ejected_first_errno(saved_errno, errno);
 		if (do_spindown && follow_disk->port_root != MMC_VIRT_PORT_ID) {
 			if (disk_status == 0) {
 				spindown_hdd(follow_disk->device);
@@ -5450,6 +5466,10 @@ umount_stor_path_range(disk_info_t *disks_info, int port_b, int port_e,
 	}
 
 	free_storage_unmount_mounts(mounts);
+	if (result != 0)
+		errno = saved_errno > 0 ? saved_errno : EIO;
+	else
+		errno = 0;
 	return result;
 }
 
