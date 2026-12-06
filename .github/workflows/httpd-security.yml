@@ -248,8 +248,8 @@ jobs:
               assert "status_code === 1" in renderer and 'label_class = "success";' in renderer
               assert "label-' + label_class + '" in renderer and status_id in renderer
 
-          push = workflow.split("  push:\\n    paths:\\n", 1)[1].split("  pull_request:\\n", 1)[0]
-          pull = workflow.split("  pull_request:\\n    paths:\\n", 1)[1].split("  workflow_dispatch:\\n", 1)[0]
+          push = workflow.split("  push:\n    paths:\n", 1)[1].split("  pull_request:\n", 1)[0]
+          pull = workflow.split("  pull_request:\n    paths:\n", 1)[1].split("  workflow_dispatch:\n", 1)[0]
           required = (
               "trunk/user/httpd/src/web_ex.c",
               "trunk/user/httpd/src/httpd_process_status_policy.h",

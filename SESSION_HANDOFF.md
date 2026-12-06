@@ -1,6 +1,6 @@
 ## Current checkpoint — 2026-12-06 UTC
 
-Previous verified product source baseline: `06d41f08f9cc96c72ce909d558450b0234c3c3f6`. The current source commit also includes the SCUT/MentoHUST HTTPD status correction; fetch live `main` to identify the exact source+handoff SHA.
+`3b2f50700387f905dc09b26b900e26c46a2ebd73` is the live source+handoff baseline recovered at takeover. Its SCUT/MentoHUST production fix and GNU89 regression passed in the exact-head run, but the HTTPD Security job failed in the added path-filter self-check: the checker split on literal escaped newlines instead of YAML line boundaries. The next atomic workflow fix corrects that checker; exact-head Actions for the follow-up SHA must be checked before closing the slice.
 
 - `c6e9f563` fixes DHCPv6 DUID hardware-address inventory handling: each `SIOCGIFHWADDR` probe clears errno; expected interface churn/unsupported-device errors are ignored, while the first hard error (or EIO when errno is absent) is preserved if no usable interface is found. GNU89/`-Werror`/ASan/UBSan regression passed. All 16 push workflows on this exact SHA completed SUCCESS; XY-C1 #47625292787 passed Build, TRX verification and artifact upload. L3 is verified for this SHA.
 - `06d41f08` fixes single-MAC router startup readiness by merging WAN CPU VLAN `IFNAME_MAC.2` creation failure into the independent `switch_wan_status` PID-1 gate. Local GNU89/`-Werror`/ASan/UBSan regression passed. WAN route #47625781760 and LAN bridge #47625781711 passed. XY-C1 #47625781659 was in progress at last check; require Build, TRX and artifact success before claiming L3.
@@ -9,7 +9,7 @@ Previous verified product source baseline: `06d41f08f9cc96c72ce909d558450b0234c3
 
 ## Current repository state
 
-- Latest verified production baseline before the current HTTPD status correction: `06d41f08f9cc96c72ce909d558450b0234c3c3f6`. The current main commit includes the SCUT/MentoHUST source, tests, workflow and handoff changes together; fetch live `main` on takeover.
+- Latest source-bearing commit at recovery: `3b2f50700387f905dc09b26b900e26c46a2ebd73`; current follow-up is limited to the HTTPD Security path-filter checker and handoff. Fetch live `main` on the next takeover.
 - Development remains main-only. No feature branches, PRs, force pushes or backup writes. Multi-file work uses complete blobs, one tree and one commit, then a non-forced expected-SHA compare-and-swap.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
 - GitHub Actions are the available full-repository test/build evidence. Do not claim local MIPS/uClibc builds, firmware flash or physical-device validation unless directly verified.
@@ -85,8 +85,8 @@ Previous verified product source baseline: `06d41f08f9cc96c72ce909d558450b0234c3
 
 1. Check all Actions on the exact live `main` commit containing the SCUT/MentoHUST status correction. HTTPD Security must pass the new GNU89 tri-state regression and source/UI checker. Do not claim firmware validation unless an exact-SHA XY-C1 build is triggered and its Build, TRX and artifact steps all pass.
 2. Recheck XY-C1 #47625781659 for source SHA `06d41f08f9cc96c72ce909d558450b0234c3c3f6`; do not repeatedly poll while pending.
-3. Continue process lifecycle review against reachable current code only. Older findings for VPN, USB modem, firmware stop, Samba and crond have since been closed in current source. Do not patch unreferenced legacy helpers.
-4. Inspect remaining WebUI hooks that serialize `pids()` (notably Shadowsocks aggregate and optional daemons). Preserve the old 0/1 contract but expose -1 as Unknown and style it neutrally. Do not change runtime start/stop gates.
+3. Continue the remaining WebUI process-status review: Shadowsocks aggregate/tunnel and optional-daemon hooks still serialize legacy `pids()` results, where UNKNOWN is displayed as Running. Migrate only actual frontend status hooks, preserving the Boolean `pids()` adapter used by runtime start/stop gates; add neutral UNKNOWN rendering and GNU89/source/UI regression coverage.
+4. Reconcile any remaining process-lifecycle findings only against reachable current code. Older findings for VPN, USB modem, firmware stop, Samba and crond have since been closed; do not patch unreferenced legacy helpers.
 5. Maintain main-only, complete-tree atomic commits, non-forced expected-SHA updates and read-only backup. Physical-router L4 remains NOT VERIFIED.
 
 ## Verification boundary
@@ -98,7 +98,7 @@ Previous verified product source baseline: `06d41f08f9cc96c72ce909d558450b0234c3
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and its exact-head Actions. Verify the new HTTPD SCUT/MentoHUST tri-state test and source/UI contract. Then recheck XY-C1 #47625781659 without repeated polling. Continue migrating only WebUI status hooks whose real frontend consumer renders UNKNOWN as Running; do not alter Boolean start/stop gates. Backup remains read-only.
+Fetch the live `main` head and its exact-SHA Actions. Confirm HTTPD Security passes after the newline parser correction (the C tri-state test already passed on `3b2f507`). XY-C1 #47627218867 for `3b2f507` was still building at takeover; check its Build/TRX/artifact steps once, without repeated polling. Then migrate the Shadowsocks status/tunnel hook and its actual page renderer, preserving Boolean runtime gates. Backup remains read-only.
 
 ## Mandatory handoff checkpoint
 

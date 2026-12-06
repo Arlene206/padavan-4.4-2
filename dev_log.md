@@ -1,3 +1,9 @@
+## 2026-12-06 UTC — Repair HTTPD process-status path-filter checker
+
+- On exact SHA `3b2f50700387f905dc09b26b900e26c46a2ebd73`, the new GNU89 tri-state mapping regression passed, as did earlier HTTPD checks. HTTPD Security failed only in its source/UI integration step: its Python checker searched for literal `\\n` text when delimiting YAML `push`/`pull_request` path blocks, then incorrectly reported `web_ex.c` uncovered.
+- Corrected the checker to split on actual newline delimiters and verified both event filters cover all five changed source/test/UI paths. No production source behavior changed in this follow-up.
+- Exact-head Actions for the follow-up SHA must be checked before marking this CI slice complete.
+
 ## 2026-12-06 UTC — Preserve UNKNOWN in SCUT and MentoHUST WebUI status
 
 - The legacy `pids()` adapter maps process-inventory UNKNOWN to true for fail-closed duplicate-launch guards. SCUT and MentoHUST status hooks reused it, so an unreadable `/proc` inventory appeared as a confirmed running daemon.
