@@ -67,7 +67,9 @@ assert "SSH listener may remain active after firewall refresh failure" in restar
 assert "if (firewall_status != 0)\n\t\terrno = firewall_errno > 0 ? firewall_errno : EIO;" in restart
 assert "start_errno = errno > 0 ? errno : EIO;" in restart
 assert "errno = start_errno > 0 ? start_errno : EIO;" in restart
-assert restart.rindex("if (start_status != 0)") < restart.index("if (after_state == PROCESS_PRESENCE_UNKNOWN)") < restart.index("if (firewall_status != 0)\n\t\terrno = firewall_errno > 0")
+assert restart.rindex("if (start_status != 0)") < restart.rindex("if (after_state == PROCESS_PRESENCE_UNKNOWN)") < restart.rindex("if (firewall_status != 0)\n\t\terrno = firewall_errno > 0")
+assert restart.index("if (start_status == 0 && !final_postcondition_satisfied)") < restart.index("if (after_state == PROCESS_PRESENCE_UNKNOWN)")
+assert restart.index("sshd_restart_final_state_requires_stop(") < restart.index("firewall_status = restart_firewall();")
 
 order = [
     restart.index("firewall_status = restart_firewall();"),
