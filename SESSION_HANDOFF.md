@@ -27,4 +27,6 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 # Cross-session execution mandate
 
-For each logical task, create all file blobs and one complete tree, create a single parented commit, then non-forced update main with expected SHA. Do not create one-file commits, force-push, branch, or modify the frozen backup.
+Each logical task must produce one atomic main commit: create all blobs, one complete Git tree, one commit parented to the immediately observed main SHA, then update main with a non-forced expected-SHA compare-and-swap. Never split one logical change into per-file commits, never force-push, and never modify the frozen backup.
+
+Before context exhaustion, finish a safe implementation slice, commit it, inspect exact-SHA tests and Actions, and leave the next GPT an accurate first action, commit SHA, test result, and CI boundary. Do not stop at analysis or request the user to choose the next task.

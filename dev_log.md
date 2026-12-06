@@ -1,3 +1,9 @@
+## 2026-12-06 18:40 CST (UTC+8) — Restore exact atomic-main and context-exhaustion handoff rules
+
+- Exact SHA `70af0618ab27ee86140d6806165a66a0dc2b3c0c`: AI handoff #47639623774 passed the checkpoint phrase after the preceding correction, then failed the next checker gate because `SESSION_HANDOFF.md` lacked the literal `one atomic main commit` and `Before context exhaustion` requirements.
+- Restored both in the cross-session execution section, including full-tree creation and non-forced expected-SHA update. This is a documentation-only correction; no production or workflow file changed.
+- The AI handoff check therefore remains FAIL on 70af until the exact-head rerun. Prior 736 HTTPD #47639503095 and YAML validator #47639503166 passed; USB storage hotplug #47639503172 was still pending at last status read.
+
 ## 2026-12-06 18:39 CST (UTC+8) — Restore the mandatory handoff accuracy-checkpoint clause
 
 - Exact SHA `736ee48be1cf292db6b9ef8ab3c644e592b0d468`: AI handoff #47639503173 failed `scripts/check_ai_handoff_docs.py` because `SESSION_HANDOFF.md` omitted the exact required sentence `The checkpoint is mandatory; a document edit is conditional.`. The preceding workflow-only change had shortened the checkpoint section and dropped this governance clause.
