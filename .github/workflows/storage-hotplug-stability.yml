@@ -3318,7 +3318,34 @@ jobs:
               assert push_filters.count(header_path) == 1
               assert pr_filters.count(header_path) == 1
 
-          print("USB storage hotplug full caller graph, lock ordering and teardown contracts: PASS")
+          # Standalone stop wrappers report the transaction result observed
+          # while the storage operation lock is held. A second procfs query
+          # after unlock races a concurrent start/restart and can falsely fail
+          # a stop that already completed successfully.
+          for public_signature, locked_signature, presence_query in (
+              ("stop_dms(void)\n{", "stop_dms_locked(void)\n{", "is_dms_run"),
+              ("stop_itunes(void)\n{", "stop_itunes_locked(void)\n{", "is_itunes_run"),
+              ("stop_torrent(void)\n{", "stop_torrent_locked(void)\n{", "is_torrent_run"),
+              ("stop_aria(void)\n{", "stop_aria_locked(void)\n{", "is_aria_run"),
+          ):
+              public_body = function_body(storage, public_signature)
+              compact_public = "".join(public_body.split())
+              locked_call = locked_signature.split("(")[0] + "();"
+              assert "storage_operation_lock_acquire(file_lock)" in compact_public
+              assert locked_call in compact_public
+              assert "file_unlock(storage_lock);" in compact_public
+              assert compact_public.index(locked_call) < compact_public.index("file_unlock(storage_lock);") < compact_public.index("return status;")
+              assert presence_query + "(" not in compact_public
+              assert "storage_service_stop_complete(" not in compact_public
+
+              locked_body = function_body(storage, locked_signature)
+              compact_locked = "".join(locked_body.split())
+              final_check = "storage_service_stop_complete(command_status," + presence_query + "())"
+              assert final_check in compact_locked
+              assert compact_locked.index("command_status=kill_services(") < compact_locked.index(final_check) < compact_locked.rindex("return 0;")
+
+          print("USB storage stop lock-boundary regression: PASS")
+                    print("USB storage hotplug full caller graph, lock ordering and teardown contracts: PASS")
           PY
 
       - name: Verify checked storage eject and firmware persistence gates

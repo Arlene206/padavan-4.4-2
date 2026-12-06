@@ -3459,7 +3459,7 @@ stop_dms(void)
 
 	status = stop_dms_locked();
 	file_unlock(storage_lock);
-	return storage_service_stop_complete(status, is_dms_run());
+	return status;
 }
 
 struct storage_minidlna_config_snapshot {
@@ -3863,7 +3863,7 @@ stop_itunes(void)
 
 	status = stop_itunes_locked();
 	file_unlock(storage_lock);
-	return storage_service_stop_complete(status, is_itunes_run());
+	return status;
 }
 
 static int
@@ -4177,7 +4177,7 @@ stop_torrent(void)
 
 	status = stop_torrent_locked();
 	file_unlock(storage_lock);
-	return storage_service_stop_complete(status, is_torrent_run());
+	return status;
 }
 
 static int
@@ -4521,7 +4521,7 @@ stop_aria(void)
 
 	status = stop_aria_locked();
 	file_unlock(storage_lock);
-	return storage_service_stop_complete(status, is_aria_run());
+	return status;
 }
 
 static int

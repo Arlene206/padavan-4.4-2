@@ -1,3 +1,9 @@
+## 2026-12-06 — Lock storage stop results
+
+- Removed four post-unlock probes; tests pin final process validation inside the storage lock. CI pending; L4 unverified.
+
+---
+
 ## 2026-12-06 — Journal WINS-only Samba configuration publication
 
 - `start_wins()` now journals WINS-only `smb.conf` publication under account-lock → Samba-lock order. The passdb/config snapshot precedes staging; commit follows durable publication; failures recover PREPARED state.

@@ -1,3 +1,11 @@
+## 2026-12-06 — Bind storage stop status to the locked transition
+
+- The standalone MiniDLNA, Firefly, Transmission and Aria stop wrappers released the shared storage operation lock and then repeated process discovery. A concurrent restart could acquire the lock between release and the second scan, causing the earlier successful stop to return failure because a new start was observed. The locked helpers already reject UNKNOWN and verify final ABSENT before returning.
+- Removed the unsynchronized post-unlock probes and return the validated locked result. Extended the storage hotplug workflow's caller-graph source contract to require lock → locked stop/final inventory → unlock → return, with no second query outside the lock.
+- No local checkout is available, so local C/Python tests were NOT RUN. Exact-head storage hotplug, storage-enable and XY-C1 Build/TRX/artifact validation are pending. Physical router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Restore mandatory handoff checkpoint validation
 
 - Exact-head AI handoff run #47716247428 on docs SHA `a31a29c32dd1b10af0c487e4fa2f46486c4321cf` failed because the current handoff lacked the mandatory end-of-session checkpoint heading and conditional-edit statement. Restored the required recovery sections and exact validator contract; no product source changed.
