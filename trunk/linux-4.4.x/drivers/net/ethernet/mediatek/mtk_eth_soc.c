@@ -2132,11 +2132,18 @@ static int mtk_open(struct net_device *dev)
 		of_node_put(np);
 		if (err)
 			return err;
+		/* phy_attach_direct() already initialized the replacement PHY. */
+		mac->phy_init_retry = false;
 	}
 
-	err = mtk_eth_phy_device_status(!!dev->phydev);
+	err = 0;
+	if (dev->phydev && mac->phy_init_retry)
+		err = phy_init_hw(dev->phydev);
+	err = mtk_eth_phy_open_status(!!dev->phydev,
+				      mac->phy_init_retry, err);
 	if (err)
 		return err;
+	mac->phy_init_retry = false;
 
 	/* we run 2 netdevs on the same dma ring so we only bring it up once */
 	if (!atomic_read(&eth->dma_refcnt)) {
@@ -2503,10 +2510,13 @@ static void mtk_pending_work(struct work_struct *work)
 				of_phy_is_fixed_link(eth->mac[i]->of_node));
 		if (!eth->mac[i] || !eth->netdev[i] || !phy_present)
 			err = -ENODEV;
-		else if (fixed_link)
+		else if (fixed_link) {
+			eth->mac[i]->phy_init_retry = false;
 			err = 0;
-		else
+		} else {
 			err = phy_init_hw(eth->netdev[i]->phydev);
+			eth->mac[i]->phy_init_retry = !!err;
+		}
 
 		if (!mtk_eth_restart_phy_ready(
 				!!test_bit(i, &restart), phy_present, err)) {

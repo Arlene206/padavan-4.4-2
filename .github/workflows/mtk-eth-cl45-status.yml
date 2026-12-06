@@ -277,6 +277,7 @@ jobs:
           stop_body = function_body(source, "mtk_stop(struct net_device *dev)")
           mac_struct = source_header[source_header.index("struct mtk_mac {"):source_header.index("};", source_header.index("struct mtk_mac {"))]
           assert "bool\t\t\t\tdma_refcnt_held;" in mac_struct
+          assert "bool\t\t\t\tphy_init_retry;" in mac_struct
           assert open_body.index("atomic_inc(&eth->dma_refcnt);") < open_body.index("mac->dma_refcnt_held = true;")
           assert "if (dev->phydev)" in stop_body
           assert stop_body.index("mtk_eth_dma_refcnt_release_eligible(mac->dma_refcnt_held)") < stop_body.index("atomic_dec_and_test(&eth->dma_refcnt)")
@@ -304,6 +305,10 @@ jobs:
           assert "phy_present = !!(eth->netdev[i] && eth->netdev[i]->phydev);" in phy_loop
           assert "if (!eth->mac[i] || !eth->netdev[i] || !phy_present)" in phy_loop
           assert "else if (fixed_link)" in phy_loop
+          assert "eth->mac[i]->phy_init_retry = !!err;" in phy_loop
+          assert "eth->mac[i]->phy_init_retry = false;" in phy_loop
+          assert "test_manual_open_retries_failed_phy_initialization_before_dma" in restart_test
+          assert "return retry_pending ? retry_status : 0;" in restart_policy
           assert "test_phy_reinitialization_gates_only_requested_interfaces" in restart_test
           assert "return restart_requested && phy_present && phy_init_status == 0;" in restart_policy
 
@@ -315,8 +320,12 @@ jobs:
           set_settings_body = function_body(source, "mtk_set_link_ksettings(struct net_device *ndev,")
           nway_body = function_body(source, "mtk_nway_reset(struct net_device *dev)")
           get_link_body = function_body(source, "mtk_get_link(struct net_device *dev)")
-          assert "mtk_eth_phy_device_status(!!dev->phydev)" in open_body
-          assert open_body.index("mtk_eth_phy_device_status(!!dev->phydev)") < open_body.index("mtk_start_dma(eth)")
+          assert "if (dev->phydev && mac->phy_init_retry)" in open_body
+          assert "err = phy_init_hw(dev->phydev);" in open_body
+          assert "mtk_eth_phy_open_status(!!dev->phydev," in open_body
+          assert open_body.index("phy_init_hw(dev->phydev)") < open_body.index("mtk_eth_phy_open_status(") < open_body.index("mtk_start_dma(eth)")
+          assert "mac->phy_init_retry = false;" in open_body
+          assert open_body.index("mac->phy_init_retry = false;", reconnect) < connect
           assert "if (dev->phydev)" in uninit_body
           assert uninit_body.index("if (dev->phydev)") < uninit_body.index("phy_disconnect(dev->phydev)")
           assert "mtk_eth_phy_device_status(!!dev->phydev)" in ioctl_body

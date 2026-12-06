@@ -45,4 +45,13 @@ mtk_eth_phy_device_status(int phy_present)
 	return phy_present ? 0 : -ENODEV;
 }
 
+/* Manual open retries a PHY init failed during reset before starting DMA. */
+static inline int
+mtk_eth_phy_open_status(int phy_present, int retry_pending, int retry_status)
+{
+	if (!phy_present)
+		return -ENODEV;
+	return retry_pending ? retry_status : 0;
+}
+
 #endif

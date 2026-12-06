@@ -853,6 +853,7 @@ struct mtk_mac {
 	int				hwlro_ip_cnt;
 	bool				trgmii;
 	bool				dma_refcnt_held;
+	bool				phy_init_retry;
 	struct phy_device		*phy_dev;
 	phy_interface_t			phymode;
 };
