@@ -2578,7 +2578,28 @@ jobs:
           assert "WAN_DHCP_BOUND_SNAPSHOT_COUNT" in bound
           assert "dhcp_wan_route_transition_abort_snapshot(" in bound
           assert "dhcp_lease_netmask_is_valid(lease_netmask)" in bound
-          assert "dhcp_lease_router_option_parse" in bound
+          assert "route_result = dhcp_lease_gateway_option_select(" in bound
+          assert "has_routes_rfc ? lease_routes_rfc : NULL" in bound
+          assert "has_routes_ms ? lease_routes_ms : NULL" in bound
+          assert "lease_routes_ms = dhcp_lease_effective_ms_route_list(has_routes_rfc, value);" in bound
+          assert "has_routes_ms = !has_routes_rfc && value != NULL;" in bound
+          assert "if (!has_routes_rfc &&" in bound
+          gateway_policy_start = policy.index("dhcp_lease_gateway_option_select(")
+          gateway_policy_end = policy.index("\n}", gateway_policy_start)
+          gateway_policy = policy[gateway_policy_start:gateway_policy_end]
+          assert "if (routes_rfc)" in gateway_policy
+          assert "if (routes_ms)" in gateway_policy
+          assert "dhcp_lease_router_option_parse(" in gateway_policy
+          assert gateway_policy.index("if (routes_rfc)") < gateway_policy.index("if (routes_ms)") < gateway_policy.index("dhcp_lease_router_option_parse(")
+          effective_ms_start = policy.index("dhcp_lease_effective_ms_route_list(")
+          effective_ms_end = policy.index("\n}", effective_ms_start)
+          effective_ms_policy = policy[effective_ms_start:effective_ms_end]
+          assert "if (routes_rfc_present)" in effective_ms_policy
+          assert "return \"\";" in effective_ms_policy
+          assert "dhcp_lease_effective_ms_route_list(" in test
+          assert "malformed ignored option 249" in test
+          assert "A present-but-empty option 121 is still authoritative." in test
+          assert "Option 249 is used only when standard option 121 is absent." in test
           assert "dhcp_lease_legacy_route_list_is_valid(lease_routes, 128U, 1)" in bound
           assert "dhcp_lease_classless_route_list_is_valid(lease_routes_ms, 128U, 1)" in bound
           assert "dhcp_lease_classless_route_list_is_valid(lease_routes_rfc, 128U, 1)" in bound
