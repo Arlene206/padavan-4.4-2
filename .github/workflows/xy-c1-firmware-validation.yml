@@ -1299,7 +1299,9 @@ jobs:
           from pathlib import Path
 
           source = Path("trunk/linux-4.4.x/drivers/nvram/nvram_linux.c").read_text()
-          setter = source.split("static int\\nnvram_set_temp(", 1)[1].split("\\nint\\nnvram_set(", 1)[0]
+          start = source.index("nvram_set_temp(const char *name")
+          end = source.index("nvram_set(const char *name", start)
+          setter = source[start:end]
           assert "if (!name || !nvram_set_value_valid(value))" in setter
           assert "return -EINVAL;" in setter
           print("NVRAM exported set wrapper rejects NULL before _nvram_set/strlen: PASS")
