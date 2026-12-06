@@ -237,7 +237,7 @@ assert "ppp_option_escape_internal(value, out, out_size, 0)" in PPP_VALUE_POLICY
 
 ndis = compact(body(USB_SOURCE, "launch_wan_usbnet(int unit)"))
 ndis_stop = compact(body(USB_SOURCE, "stop_wan_usbnet(void)"))
-probe_contract = "usb_modem_wan_interface_presence_status(interface_flags, interface_probe_errno, ENODEV, &interface_present)"
+probe_contract = "usb_modem_wan_interface_presence_status(interface_flags,interface_probe_errno,ENODEV,&interface_present)"
 assert "usb_modem_wan_interface_presence_status" in USB_MODEM_WAN_POLICY_SOURCE
 assert probe_contract in ndis
 assert "get_interface_flags(ndis_ifname)" in ndis

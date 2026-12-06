@@ -1,29 +1,28 @@
 ## Current repository state
 
-- Main parent for the current source slice: `00db2b76b3cf0047c2f345936b742b40762d891d`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged/read-only.
-- AliyunDrive final no-image PID-generation fix `23dc4bc4e915c15b4ed5a3c86a204eb87e0c2391`: lifecycle #47669807559, Process inventory #47669807489, AI docs #47669807471, NFQUEUE #47669807472, select #47669807452, UDP #47669807554, HTTPD #47669807499 and 802.1x #47669807528 PASS. Exact XY-C1 #47669807540 SUCCESS with Build, TRX and artifact upload PASS. Firmware L3 only for 23dc; physical L4 NOT VERIFIED.
-- DUID CLI strict parser `25b081cc60dda8abb70548a2eeb7fc787fab9f53` and checker/test correction `00db2b76b3cf0047c2f345936b742b40762d891d`: exact 00db DHCPv6 durability #47671360769 PASS; udhcpc #47671360641 PASS; process inventory #47671360670, NVRAM audit #47671360741, USB hotplug #47671360691, HTTPD #47671360795 and AI docs #47671360687 PASS. XY-C1 #47671360743 was host-only success; Build/TRX/artifact steps SKIPPED.
-- XY-C1 #47670948018 for exact product SHA `25b081cc60dda8abb70548a2eeb7fc787fab9f53` has now completed SUCCESS. Inspect per-step results before claiming L3.
-- New source defect: `stop_wan_usbnet()` used `is_interface_exist()`, which collapses every interface-probe failure into false. EACCES/EIO thus looked like an absent NDIS interface, skipped modem control-session teardown and ifdown, then returned success. This commit replaces the boolean with a tri-state status: present, conclusively absent (ENODEV), or unknown/error. The same explicit status handling is added to launch so unknown state is surfaced rather than mislabeled as unavailable metadata.
-- Regression tests cover a valid down interface, ENODEV absence, EACCES/EIO, missing errno, and invalid arguments. `check_modem_wan_start_status.py` now enforces both production call sites and test execution. This source change's commit SHA and Actions remain pending.
+- Main parent for the checker/docs correction: `b91bf4839a9eb12e3d000739567f4fca98e4a7ba`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged/read-only.
+- AliyunDrive final PID-generation fix `23dc4bc4e915c15b4ed5a3c86a204eb87e0c2391`: lifecycle #47669807559, Process inventory #47669807489, AI docs #47669807471 and related host workflows PASS. XY-C1 #47669807540 Build, TRX and artifact upload PASS; firmware L3 verified for 23dc; L4 NOT VERIFIED.
+- Strict DUID CLI validation `25b081cc60dda8abb70548a2eeb7fc787fab9f53` plus correction `00db2b76b3cf0047c2f345936b742b40762d891d`: DHCPv6 durability #47671360769 PASS, udhcpc #47671360641 PASS, Process inventory #47671360670, NVRAM #47671360741, USB hotplug #47671360691, HTTPD #47671360795 and AI docs #47671360687 PASS. XY-C1 #47670948018 is now SUCCESS with Build, TRX verification and artifact upload all PASS; firmware L3 verified for exactly 25b; L4 NOT VERIFIED.
+- USB NDIS probe tri-state implementation landed in `b91bf4839a9eb12e3d000739567f4fca98e4a7ba`: policy unit regression passed, WAN interface teardown #47672562242 PASS. USB modem identity workflow #47672562286 FAILED only at the Python source-contract check: it compared a whitespace-containing string against compacted source. All preceding C unit tests, including the USB modem WAN policy regression, passed. Corrected the checker to use compacted call text.
+- AI docs workflow #47672562323 failed because this commit accidentally replaced the full `dev_log.md` history with one entry. This correction restores the complete 83-entry append-only log from parent 00db and prepends the new entry. No historical entries are discarded.
+- On exact b91, XY-C1 #47672562249, Process inventory #47672562367, WAN route status #47672562233, MiniUPnP NFQUEUE #47672562356, UDP #47672562363, 802.1x #47672562321, detect_link #47672562266, PPP options #47672562439 and several other host checks were in progress/queued at the last poll. Refresh them; no result assumed.
 
 ## Active task
 
-1. Inspect exact-head USB modem identity stability and WAN status checker workflows for the new tri-state change.
-2. Verify that teardown returns unknown-probe errno rather than falsely reporting success, and startup also distinguishes unknown from absent.
-3. Confirm Build/TRX/artifact steps for XY-C1 #47670948018 before recording its firmware level.
-4. Continue with another independent defect if exact-head checks pass. Keep backup immutable.
+1. Check exact-head USB modem identity and AI handoff workflows for this correction commit; require both to pass.
+2. Refresh remaining b91 host workflows and XY-C1. Claim L3 only after exact Build/TRX/artifact steps pass.
+3. Continue another source-backed fix if checks pass. Keep backup immutable.
 
 ## Verification boundary
 
-- Exact `00db2b76b3cf0047c2f345936b742b40762d891d`: DHCPv6 parser #47671360769 PASS; udhcpc #47671360641 PASS; Process inventory #47671360670 PASS; NVRAM #47671360741 PASS; USB hotplug #47671360691 PASS; HTTPD #47671360795 PASS; AI docs #47671360687 PASS. XY-C1 #47671360743 host-only success with firmware Build/TRX/artifact SKIPPED.
-- Exact `25b081cc60dda8abb70548a2eeb7fc787fab9f53`: XY-C1 #47670948018 completed SUCCESS; inspect Build/TRX/artifact job steps before claiming L3.
-- Exact `23dc4bc4e915c15b4ed5a3c86a204eb87e0c2391`: XY-C1 #47669807540 Build/TRX/artifact PASS; firmware L3 verified for 23dc only; L4 NOT VERIFIED.
-- Current tri-state USB modem changes have not yet been committed or tested by Actions.
+- Exact `b91bf4839a9eb12e3d000739567f4fca98e4a7ba`: WAN interface teardown #47672562242 PASS; USB identity #47672562286 FAIL at the whitespace-sensitive Python assertion `probe_contract in ndis`, after the C policy regression and earlier checks passed; AI docs #47672562323 FAIL because the dev_log history was replaced. Both are corrected in this follow-up. Remaining workflows must be refreshed.
+- Exact `25b081cc60dda8abb70548a2eeb7fc787fab9f53`: XY-C1 #47670948018 Build/TRX/artifact all PASS; firmware L3 verified for 25b only; physical L4 NOT VERIFIED.
+- Exact `00db2b76b3cf0047c2f345936b742b40762d891d`: DHCPv6 parser #47671360769 and udhcpc #47671360641 PASS; XY-C1 #47671360743 host-only (Build/TRX/artifact skipped).
+- Exact `23dc4bc4e915c15b4ed5a3c86a204eb87e0c2391`: XY-C1 #47669807540 Build/TRX/artifact all PASS; firmware L3 for 23dc; L4 NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch live main and inspect this commit's USB modem identity stability and WAN status checker runs. Require the GNU89 ASan/UBSan policy regression and source contract to PASS. Then confirm the older 25b XY-C1 job's Build/TRX/artifact status and move to another source-backed issue.
+Fetch live main and inspect the new correction's USB modem identity and AI docs Actions. Confirm the checker accepts compact source call formatting and the append-only dev_log validator sees at least 20 complete entries. Then update exact-head CI statuses and continue.
 
 ## Mandatory handoff checkpoint
 
