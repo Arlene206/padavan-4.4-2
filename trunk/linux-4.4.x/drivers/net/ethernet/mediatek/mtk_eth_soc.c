@@ -584,19 +584,24 @@ static int mtk_phy_connect(struct net_device *dev)
 	struct mtk_mac *mac = netdev_priv(dev);
 	struct mtk_eth *eth;
 	struct device_node *np;
+	int err;
 
 	eth = mac->hw;
 	np = of_parse_phandle(mac->of_node, "phy-handle", 0);
-	if (!np && of_phy_is_fixed_link(mac->of_node))
-		if (!of_phy_register_fixed_link(mac->of_node))
-			np = of_node_get(mac->of_node);
+	if (!np && of_phy_is_fixed_link(mac->of_node)) {
+		err = of_phy_register_fixed_link(mac->of_node);
+		if (err)
+			return err;
+		np = of_node_get(mac->of_node);
+	}
 	if (!np)
 		return -ENODEV;
 
 	mac->phymode = of_get_phy_mode(np);
 
 	/* couple phydev to net_device */
-	if (mtk_phy_connect_node(eth, mac, np))
+	err = mtk_phy_link_connect_node(eth, mac, np);
+	if (err)
 		goto err_phy;
 
 	dev->phydev->autoneg = AUTONEG_ENABLE;
@@ -605,7 +610,7 @@ static int mtk_phy_connect(struct net_device *dev)
 
 	if (!strncmp(dev->phydev->drv->name, "Generic", 7))
 		dev->phydev->supported |=
-		SUPPORTED_Pause | SUPPORTED_Asym_Pause;
+			SUPPORTED_Pause | SUPPORTED_Asym_Pause;
 
 	dev->phydev->supported &= PHY_GBIT_FEATURES | SUPPORTED_Pause |
 				   SUPPORTED_Asym_Pause;
@@ -622,7 +627,7 @@ err_phy:
 		of_phy_deregister_fixed_link(mac->of_node);
 	of_node_put(np);
 	dev_err(eth->dev, "%s: invalid phy\n", __func__);
-	return -EINVAL;
+	return err;
 }
 
 static int mtk_mdio_init(struct mtk_eth *eth)

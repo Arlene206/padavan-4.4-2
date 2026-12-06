@@ -232,6 +232,13 @@ jobs:
               assert marker in init_body, "missing init rollback contract: " + marker
           assert init_body.count("if (ret)") >= 8
 
+          phy_connect_body = function_body(source, "mtk_phy_connect(struct net_device *dev)")
+          assert "err = of_phy_register_fixed_link(mac->of_node);" in phy_connect_body
+          assert "if (err)" in phy_connect_body
+          assert "err = mtk_phy_link_connect_node(eth, mac, np);" in phy_connect_body
+          assert "return err;" in phy_connect_body
+          assert "return -EINVAL;" not in phy_connect_body
+          assert "of_node_put(np);" in phy_connect_body
           open_body = function_body(source, "mtk_open(struct net_device *dev)")
           reconnect = open_body.index('of_parse_phandle(mac->of_node, "phy-link-handle", 0)')
           disconnect = open_body.index("phy_disconnect(dev->phydev)", reconnect)
