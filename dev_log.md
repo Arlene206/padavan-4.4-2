@@ -1,3 +1,9 @@
+## 2026-12-06 — Fix MTD source-checker declaration order
+
+- Exact main `50a42fe36957c60317ef6f0649f3819c1b385f08` ran the MTD ASan/UBSan exact-read/NAND mapping regression, GNU89 policy regression, and atomic EEPROM file publication regression successfully. The final integration checker failed only with `UnboundLocalError`: `write_close = write_body` appeared before `write_body = function_body(...)`.
+- Moved the existing write-function extraction immediately before close-result assertions and removed its later duplicate assignment. No source behavior or regression expectation changed.
+- On descendant `54c83205402d93508f59a64731cbfc8703e4e924`, Samba #47645191304 PASS; HTTPD #47645191276 exposed a separate stale assertion expecting direct `get_permission()` rather than the new checked ACL reader. That is the next independent checker repair. Flash MTD ioctl cleanup #47645109031 PASS. Router hardware L4 NOT VERIFIED.
+
 ## 2026-12-06 19:54 CST (UTC+8) — Remove cross-step helper dependency from Samba checker
 
 - Exact Samba run #47645032005 on `b8df7ba1` passed the GNU89 compile/regression stage, staging/service assertions, and fastpath checks. Its final ACL contract Python step failed with `NameError: function_body is not defined`; each YAML `run:` block is a separate Python process, so it cannot call the helper defined in the preceding step.

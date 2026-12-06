@@ -318,6 +318,7 @@ def main() -> None:
     assert "errno = flash_mtd_errno_after_cleanup(operation_errno);" in mtd_read
     assert '"%s: failed to close MTD partition %s after read (errno: %d)\\n"' in mtd_read
     assert r'\\n"' not in mtd_read
+    write_body = function_body(mtd_source, "flash_mtd_write(")
     write_close = write_body
     assert "close_status = close(fd);" in write_close
     assert "flash_mtd_close_result_status(" in write_close
@@ -349,7 +350,6 @@ def main() -> None:
     # mapping or data relocates past a bad block but reads from its old raw offset.
     assert '#include "flash_mtd_bad_block_policy.h"' in mtd_source
     assert "flash_mtd_map_good_erase_block" in mtd_bad_block_policy
-    write_body = function_body(mtd_source, "flash_mtd_write(")
     verify_body = function_body(mtd_source, "mtd_verify_mapped_write(")
     assert "flash_mtd_map_logical_prefix_shift(" in write_body
     assert write_body.index("flash_mtd_map_logical_prefix_shift(") < write_body.index("while (cnt > 0)")
