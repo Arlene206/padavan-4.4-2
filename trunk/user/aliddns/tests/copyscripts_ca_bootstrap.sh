@@ -8,6 +8,7 @@ SOURCE="$SCRIPT_DIR/../../scripts/files/usr/bin/copyscripts.sh"
 FUNCTIONS="$TEST_DIR/functions.sh"
 : > "$FUNCTIONS"
 sed -n -e '/^ensure_trusted_child_directory() {/,/^}/p' \
+	-e '/^cleanup_ca_trust_stage() {/,/^}/p' \
 	-e '/^install_ca_trust_store() {/,/^}/p' "$SOURCE" > "$FUNCTIONS"
 . "$FUNCTIONS"
 
@@ -32,33 +33,42 @@ mkdir() {
 
 tar() {
 	TAR_CALLS=$((TAR_CALLS + 1))
+	copyscripts_tar_extract_dir=
+	copyscripts_tar_previous_arg=
+	for copyscripts_tar_arg do
+		if [ "$copyscripts_tar_previous_arg" = "-C" ]; then
+			copyscripts_tar_extract_dir=$copyscripts_tar_arg
+		fi
+		copyscripts_tar_previous_arg=$copyscripts_tar_arg
+	done
+	[ -n "$copyscripts_tar_extract_dir" ] || return 1
 	case "$MOCK_TAR_MODE" in
 		success)
-			command mkdir -p "$COPYSCRIPTS_CERT_DIR/certs"
-			printf '%s\n' "test CA bundle" > "$COPYSCRIPTS_CERT_DIR/certs/ca-certificates.crt"
+			command mkdir -p "$copyscripts_tar_extract_dir/certs"
+			printf '%s\\n' "test CA bundle" > "$copyscripts_tar_extract_dir/certs/ca-certificates.crt"
 			return 0
 			;;
 		fail-after-extract)
-			command mkdir -p "$COPYSCRIPTS_CERT_DIR/certs"
-			printf '%s\n' "partial CA bundle" > "$COPYSCRIPTS_CERT_DIR/certs/ca-certificates.crt"
+			command mkdir -p "$copyscripts_tar_extract_dir/certs"
+			printf '%s\\n' "partial CA bundle" > "$copyscripts_tar_extract_dir/certs/ca-certificates.crt"
 			return 2
 			;;
 		missing-output)
 			return 0
 			;;
 		empty-output)
-			command mkdir -p "$COPYSCRIPTS_CERT_DIR/certs"
-			: > "$COPYSCRIPTS_CERT_DIR/certs/ca-certificates.crt"
+			command mkdir -p "$copyscripts_tar_extract_dir/certs"
+			: > "$copyscripts_tar_extract_dir/certs/ca-certificates.crt"
 			return 0
 			;;
 		directory-output)
-			command mkdir -p "$COPYSCRIPTS_CERT_DIR/certs/ca-certificates.crt"
+			command mkdir -p "$copyscripts_tar_extract_dir/certs/ca-certificates.crt"
 			return 0
 			;;
 		symlink-output)
-			command mkdir -p "$COPYSCRIPTS_CERT_DIR/certs"
-			printf '%s\n' "test CA bundle" > "$COPYSCRIPTS_CERT_DIR/certs/target.crt"
-			command ln -s target.crt "$COPYSCRIPTS_CERT_DIR/certs/ca-certificates.crt"
+			command mkdir -p "$copyscripts_tar_extract_dir/certs"
+			printf '%s\\n' "test CA bundle" > "$copyscripts_tar_extract_dir/certs/target.crt"
+			command ln -s target.crt "$copyscripts_tar_extract_dir/certs/ca-certificates.crt"
 			return 0
 			;;
 		fail)
@@ -157,37 +167,43 @@ if install_ca_trust_store; then fail "directory-creation failure was accepted"; 
 reset_case
 MOCK_TAR_MODE=fail-after-extract
 if install_ca_trust_store; then fail "failed tar with partial output was accepted"; fi
-[ -r "$COPYSCRIPTS_CERT_DIR/certs/ca-certificates.crt" ] ||
-	fail "partial extraction fixture did not create its readable marker"
+[ ! -e "$COPYSCRIPTS_CERT_DIR/certs/ca-certificates.crt" ] ||
+	fail "failed tar published a partial bundle into the live trust store"
+[ "$(find "$COPYSCRIPTS_CERT_DIR" -maxdepth 1 -type d -name '.ca-trust-stage.*' | wc -l)" -eq 0 ] ||
+	fail "failed tar left its private stage directory behind"
 
 # A zero tar status without the expected bundle must not be treated as success.
 reset_case
 MOCK_TAR_MODE=missing-output
 if install_ca_trust_store; then fail "missing postcondition was accepted"; fi
-[ ! -r "$COPYSCRIPTS_CERT_DIR/certs/ca-certificates.crt" ] ||
-	fail "missing-output fixture unexpectedly created a bundle"
+[ ! -e "$COPYSCRIPTS_CERT_DIR/certs/ca-certificates.crt" ] ||
+	fail "missing-output fixture published a live bundle"
+[ "$(find "$COPYSCRIPTS_CERT_DIR" -maxdepth 1 -type d -name '.ca-trust-stage.*' | wc -l)" -eq 0 ] ||
+	fail "missing-output fixture left its private stage directory behind"
 
 # A readable empty file is not a usable trust store.
 reset_case
 MOCK_TAR_MODE=empty-output
 if install_ca_trust_store; then fail "empty CA bundle was accepted"; fi
-[ -f "$COPYSCRIPTS_CERT_DIR/certs/ca-certificates.crt" ] &&
-	[ ! -s "$COPYSCRIPTS_CERT_DIR/certs/ca-certificates.crt" ] ||
-	fail "empty-output fixture did not create an empty regular file"
+[ ! -e "$COPYSCRIPTS_CERT_DIR/certs/ca-certificates.crt" ] ||
+	fail "empty staged bundle was published to the live trust store"
+[ "$(find "$COPYSCRIPTS_CERT_DIR" -maxdepth 1 -type d -name '.ca-trust-stage.*' | wc -l)" -eq 0 ] ||
+	fail "empty-output fixture left its private stage directory behind"
 
 # A readable directory at the bundle path is not a CA bundle.
 reset_case
 MOCK_TAR_MODE=directory-output
 if install_ca_trust_store; then fail "directory CA bundle was accepted"; fi
-[ -d "$COPYSCRIPTS_CERT_DIR/certs/ca-certificates.crt" ] ||
-	fail "directory-output fixture did not create the expected directory"
+[ ! -e "$COPYSCRIPTS_CERT_DIR/certs/ca-certificates.crt" ] ||
+	fail "directory at staged bundle path was published into the live trust store"
 
 # -f and -r follow symlinks, so a non-empty target must not make a link valid.
 reset_case
 MOCK_TAR_MODE=symlink-output
 if install_ca_trust_store; then fail "symlink CA bundle was accepted"; fi
-[ -L "$COPYSCRIPTS_CERT_DIR/certs/ca-certificates.crt" ] ||
-	fail "symlink-output fixture did not create the expected symlink"
+[ ! -L "$COPYSCRIPTS_CERT_DIR/certs/ca-certificates.crt" ] &&
+[ ! -e "$COPYSCRIPTS_CERT_DIR/certs/ca-certificates.crt" ] ||
+	fail "symlink at staged bundle path was published into the live trust store"
 
 echo "CA trust-store bootstrap success regression: PASS"
 echo "CA trust-store bootstrap failure propagation regression: PASS"

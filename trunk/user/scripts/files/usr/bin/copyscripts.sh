@@ -139,7 +139,7 @@ install_ca_trust_store() {
 	if ! (umask 077; mkdir "$copyscripts_ca_stage_contents"); then
 		logger -t "启动脚本" "无法创建私有 CA 归档暂存目录"
 		copyscripts_ca_install_status=1
-	elif ! tar -xzf "$copyscripts_cert_archive" -C "$copyscripts_ca_stage_contents"; then
+	elif ! tar -xzpf "$copyscripts_cert_archive" -C "$copyscripts_ca_stage_contents"; then
 		logger -t "启动脚本" "CA 证书归档解压失败：$copyscripts_cert_archive"
 		copyscripts_ca_install_status=1
 	elif [ -L "$copyscripts_ca_stage_certs" ] || [ ! -d "$copyscripts_ca_stage_certs" ]; then

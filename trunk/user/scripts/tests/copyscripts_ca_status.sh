@@ -179,7 +179,7 @@ fi
 grep -Fq 'copyscripts_ca_status=0' "$copyscripts"
 grep -Fq 'if ! install_ca_trust_store; then' "$copyscripts"
 grep -Fq 'cleanup_ca_trust_stage "$copyscripts_ca_stage_dir"' "$copyscripts"
-grep -Fq 'tar -xzf "$copyscripts_cert_archive" -C "$copyscripts_ca_stage_contents"' "$copyscripts"
+grep -Fq 'tar -xzpf "$copyscripts_cert_archive" -C "$copyscripts_ca_stage_contents"' "$copyscripts"
 grep -Fq 'mv -fT "$copyscripts_ca_entry" "$copyscripts_ca_destination"' "$copyscripts"
 grep -Fq 'copyscripts_ca_link_target=$(readlink "$copyscripts_ca_entry")' "$copyscripts"
 grep -Fq 'mv -fT "$copyscripts_ca_entry" "$copyscripts_ca_destination"' "$copyscripts"
