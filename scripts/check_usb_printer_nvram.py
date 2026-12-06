@@ -13,6 +13,8 @@ P910_POLICY=(RC/"usb_printer_p910nd_policy.h").read_text()
 P910_TEST=(RC/"tests/usb_printer_p910nd_policy.c").read_text()
 EXE_POLICY=(RC/"usb_printer_executable_policy.h").read_text()
 EXE_TEST=(RC/"tests/usb_printer_executable_policy.c").read_text()
+SYNC_HELPER=(RC/"config_file_sync.h").read_text()
+SYNC_TEST=(RC/"tests/config_file_sync_parent_path.c").read_text()
 WORKFLOW=(ROOT/".github/workflows/usb-modem-identity-stability.yml").read_text()
 def body(signature, source=SOURCE):
     start=source.index(signature); opening=source.index("{",start); depth=0
@@ -89,12 +91,15 @@ action = launcher.index("process_presence_start_action_for_state(presence)")
 status = launcher.index("process_presence_start_status_for_action(")
 unknown = launcher.index("if (start_status != 0)", status)
 running = launcher.index("if (start_action == PROCESS_PRESENCE_START_NOTIFY)", unknown)
-cleanup = launcher.index("unlink(pid_file)", running)
+cleanup = launcher.index("config_file_unlink_staged(pid_file)", running)
 fork_pipe = launcher.index("pipe(exec_pipe)", cleanup)
 assert scan<action<status<unknown<running<cleanup<fork_pipe
 assert "already running; skipping duplicate launch" in launcher
 assert "cannot remove stale %s PID file" in launcher
-assert "errno != ENOENT" in launcher
+assert '#include "config_file_sync.h"' in SOURCE
+assert "unlink(pid_file)" not in launcher
+assert "CONFIG_FILE_SYNC_MAX_UNLINK_EINTR_RETRIES" in SYNC_HELPER
+assert "test_staged_unlink_retries_eintr_and_preserves_errors" in SYNC_TEST
 rollback_stop = body("usb_printer_daemon_rollback_stop(void *context)")
 assert "kill_services(service_names, 3, 1)" in rollback_stop
 recovery = body("usb_printer_daemon_start_failure_recover(const char *process_name,")

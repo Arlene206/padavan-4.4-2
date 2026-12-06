@@ -1,3 +1,11 @@
+## 2026-12-06 — Align USB printer checker with retry-safe PID cleanup
+
+- Exact `99bd5df4` USB modem identity workflow #47681809733 reached `check_usb_printer_nvram.py`, then failed because its launcher ordering assertion still searched for raw `unlink(pid_file)` after the production stale-PID cleanup had moved to `config_file_unlink_staged(pid_file)`.
+- Updated the checker to require process-presence gate → bounded unlink helper → fork order, reject raw unlink, and ensure the shared helper retry limit plus injected unlink regression remain present. This is checker-only; production cleanup was already committed in `99bd5df4`.
+- Exact `99bd5df4` storage hotplug #47681809726, NVRAM audit #47681809713, XY-C1 #47681809730, HTTPD #47681809622 and process-lifecycle jobs #47681809629/#47681809618 were still in progress at the last poll; storage workflow validation #47681809621 PASS. Physical router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Retry USB printer stale-PID cleanup after EINTR
 
 - `start_usb_printer_daemon()` already refuses to remove a live PID marker until the process inventory is complete and ABSENT. Once that safety gate passed, it used a one-shot `unlink(pid_file)`: a transient EINTR needlessly aborted an otherwise safe printer daemon start.
