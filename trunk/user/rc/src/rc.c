@@ -1174,7 +1174,10 @@ nvram_convert_misc_values(void)
 	if (status != 0)
 		return status;
 
-	time_zone_x_mapping();
+	/* Preserve the early-boot fail-closed contract for timezone setup. */
+	status = time_zone_x_mapping();
+	if (status != 0)
+		return status;
 	return 0;
 }
 

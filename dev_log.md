@@ -1,3 +1,11 @@
+## 2026-12-06 — Propagate early timezone mapping failures
+
+- Follow-up review of the new status-returning `time_zone_x_mapping()` found that `nvram_convert_misc_values()` still discarded its return value. Its caller treats a nonzero setup result as fatal, but the ignored call let an NVRAM-read, NVRAM-publication or `/etc/TZ` write failure pass the early boot gate; the later timezone application path only records an incomplete-service status and continues.
+- Capture the mapping status and return it immediately on failure. Extend `scripts/check_timezone_env.py` so the exact early-setup call must be assigned to `status` and returned before the function's success path.
+- Exact-head timezone regression and XY-C1 Build/TRX/artifact validation are required for this source correction. No local checkout is available; local compilation was NOT RUN. Physical router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Make legacy timezone alias mapping fail closed
 
 - Found `time_zone_x_mapping()` ran before RC and PID 1 checked-read gates but used `nvram_safe_get("time_zone")`, silently converting backend errors to empty, truncating a 32-byte source, and ignoring `nvram_set("time_zone_x")` and `/etc/TZ` mirror failures. The following checked read could validate a value the mapper had just corrupted.

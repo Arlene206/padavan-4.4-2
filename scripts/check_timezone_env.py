@@ -98,6 +98,10 @@ for marker in (
 ):
     assert marker in regression, marker
 
+misc_setup = body(rc, "nvram_convert_misc_values(void)")
+misc_setup_compact = " ".join(misc_setup.split())
+assert "status = time_zone_x_mapping(); if (status != 0) return status;" in misc_setup_compact
+
 paths = (
     ".github/workflows/timezone-env-stability.yml",
     "scripts/check_timezone_env.py",

@@ -6,33 +6,29 @@ Recover once, then execute. One logical slice uses one atomic main commit: creat
 
 ## Current repository state
 
-- Repository: Arlene206/padavan-4.4-2; latest parent before timezone mapping repair: 7218b8d067dcb46db5af78ee0b3c842990f898d1.
-- Frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807; read-only.
+- Repository: Arlene206/padavan-4.4-2; parent before this follow-up: fb2aef523f88767d9850b79e67bf99c459a786b6.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
 - Startup protocol and branch recovery were completed once; do not repeat broad audit.
-- Root dev_log.md has 39 records before this commit and 40 after it, below the 120-record rotation threshold.
+- Root `dev_log.md` has 40 records before this commit and 41 after it, below the 120-record rotation threshold.
 
 ## Active task
 
-1. P1 — Close the pre-validation timezone alias mapping hole. The old shared time_zone_x_mapping() used nvram_safe_get("time_zone"), silently swallowed backend errors, truncated at 31 bytes, ignored nvram_set("time_zone_x") and /etc/TZ write failures, then returned void before RC and PID 1 checked-read gates. This slice uses checked NVRAM and a bounded pure mapping policy, preserving legacy aliases, dot/underscore normalization and missing-key empty default while rejecting backend, length, setter and file errors.
-2. RC startup aborts timezone environment/kernel publication when mapping fails. PID 1's recovery shell clears TZ and skips its subsequent time_zone_x read when mapping fails.
-3. New GNU89 ASan/UBSan test covers legacy aliases, normalization, missing/error/invalid read states, unchanged destination on failure and overlong/small-buffer rejection. Timezone workflow compiles it and checks both callers plus shared policy/source.
-4. Previous shared account lock/source baseline:
-   - Product SHA 783371c62270bb90ea4db7706af0a596b83ec44b exact shared-lock L2 #47702114355 PASS; exact firmware XY-C1 #47702114348 Build/TRX/artifact PASS on that older source only; physical router L4 NOT VERIFIED.
-   - Account integration Samba #47702703801 PASS; Process #47703144982 PASS; HTTPD #47703359379 PASS; AI docs #47703359393 PASS.
-5. Immediately preceding chpasswd fix is product commit 7218b8d067dcb46db5af78ee0b3c842990f898d1. Exact shared POSIX/passwd regression #47704038096 PASS; Process lifecycle #47704038071 PASS (141/141); NVRAM boundary audit #47704038162 PASS (25/25); AI docs #47704038098 PASS; HTTPD security #47704038155 PASS.
-6. XY-C1 run #47704038119 on 7218b8d was IN_PROGRESS at Build XY-C1 at last poll. This timezone slice changes shared firmware source again and should trigger fresh exact-head XY-C1. Do not transfer previous L3 result; require Build, TRX and artifact on the new source SHA.
-7. Physical router L4 remains NOT VERIFIED.
+1. P1 — Propagate the new timezone mapping error from early boot setup. `nvram_convert_misc_values()` called the now-fallible `time_zone_x_mapping()` without checking its status, then returned success. Its caller already treats nonzero as fatal; this follow-up returns the mapping error immediately and makes the timezone source checker enforce the call/return contract.
+2. Timezone implementation commit `98b86d4a382f75be351100b6c0a6a8143a39a7d0` added checked NVRAM read, bounded alias policy, checked `time_zone_x` publication and `/etc/TZ` mirror, and RC/PID 1 gates. The initial exact run #47705293201 failed only in the Python source checker after both GNU89 sanitizer regressions passed: an older `envp[6]` ordering assertion matched the mapping-failure branch instead of the checked-read branch. Checker correction `fb2aef523f88767d9850b79e67bf99c459a786b6` scopes the assertion to the checked read; exact run #47705531879 PASS on that checker-only SHA.
+3. Shared POSIX/passwd regression #47705293074 PASS on timezone parent `98b86d4`. XY-C1 #47705292795 on that parent was IN_PROGRESS at Build XY-C1 during the last poll; it does not cover this follow-up.
+4. Chpasswd correction `7218b8d067dcb46db5af78ee0b3c842990f898d1`: shared POSIX/passwd #47704038096 PASS; Process lifecycle #47704038071 PASS; NVRAM boundary audit #47704038162 PASS; AI docs #47704038098 PASS; HTTPD #47704038155 PASS. XY-C1 #47704038119 completed SUCCESS with Build, TRX verification and artifact upload all SUCCESS on that source SHA.
+5. Physical router L4 remains NOT VERIFIED.
 
 ## Verification boundary
 
-- No local checkout is available; local compile/test was NOT RUN.
-- This slice changes shared firmware source, RC/init integration, pure policy/test, source checker and workflow path filters.
-- Exact-head Actions are required for timezone policy/contract, shared POSIX regression and XY-C1 Build/TRX/artifact. Checker-only descendants do not establish firmware L3.
-- Host Actions L2, exact-source firmware L3 and physical router L4 remain separate evidence.
+- No local checkout is available; local compilation and tests were NOT RUN.
+- The timezone Actions gate compiles the GNU89 ASan/UBSan policy regressions and runs `scripts/check_timezone_env.py`; this follow-up changes `rc.c` and the checker, so require a fresh exact-SHA result.
+- Firmware L3 for this source correction requires exact-head XY-C1 Build, TRX verification and artifact upload. Prior firmware runs on parent SHAs do not transfer.
+- Host Actions L2, exact-source firmware L3 and physical router L4 remain separate evidence levels.
 
 ## Exact first action for the next GPT
 
-Fetch live main and list exact-push Actions for this commit. First inspect timezone-env regression: confirm GNU89 ASan/UBSan mapping test and Python source contract pass; repair the first causal failure only. Confirm shared POSIX/passwd regression remains green. Finish exact-head XY-C1 Build XY-C1, Verify TRX output and artifact upload all SUCCESS before marking L3. Continue another independent source-backed task while runs are pending.
+Fetch live main and the exact-push Actions for this follow-up. First inspect the timezone environment run: confirm both GNU89 sanitizer regressions and the early `nvram_convert_misc_values()` status-propagation source contract pass; fix the first causal failure if any. Confirm exact-head XY-C1 Build, TRX verification and artifact upload all succeed before marking L3. Continue another independent source-backed task while pending runs execute.
 
 ## Verification discipline
 
