@@ -1,18 +1,27 @@
 ## Current checkpoint — 2026-12-06 UTC
 
-Live `main` parent for the classless-route route-inventory follow-up: `fec328e54a068c6e2e7b3d2f8c5c8c9aceb58ed6`.
-- The RFC3442 option-121-over-option-3 implementation is in `dda7d93a447c234b57a56cec4df68ccdae369386`; the missing legacy option-33 renewal fix is in `584890773e0f486987ff117773252e536d8af650`; the refreshed firewall source contract is in `fec328e54a068c6e2e7b3d2f8c5c8c9aceb58ed6`.
-- Exact `fec328e` Actions: WAN DHCP callback #47620156653 SUCCESS; WAN route operation #47620156660 SUCCESS; MiniUPnP UDP receive #47620156655 SUCCESS; AI handoff contract #47620156641 SUCCESS.
-- XY-C1 #47620156643 also concluded SUCCESS on `fec328e`, but this was host-only validation: every host regression and source check passed, while `Detect firmware production input changes` did not select a production build, and Build XY-C1 / TRX verification / artifact upload were SKIPPED. This is not firmware L3 evidence.
-- Source review found one remaining RFC3442 consistency bug: `control_dhcp_routes()` installs option 249 when the saved option-121 string is empty, even if option 121 was present and authoritative. Bound callbacks previously saved the raw option-249 string, so a present-empty option 121 could withdraw the default gateway but still install option-249 routes. This commit normalizes the effective option-249 inventory to empty whenever option 121 is present, for both WAN and IPTV; renew comparisons use the same normalized value.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only. No physical-router L4 result is claimed.
+Live `main` source SHA: `2e1d51345a8b71342d99ef96a966dcf30b95a1d0`, parent `28541aa6b127fd59c9c7e5e286d57a8352167e65`.
+- `2e1d513` fixes a further RFC3442 consistency defect: option 121 supersedes legacy Static Routes option 33, not only Router option 3 and Microsoft option 249. WAN/IPTV bound callbacks now validate option 121 first, suppress option 33 when option 121 is present (including an empty option-121 list), and publish only the effective option-33 route inventory. Both renewals compare the same normalized option-33 value; stale option 33 changes cannot force a rebind while option 121 remains authoritative.
+- `control_dhcp_routes()` now skips option-33 and option-249 validation/installation whenever a persisted non-empty option-121 route list is authoritative. Callback persistence normalizes option-33 and option-249 to empty when option 121 is present, including present-empty option 121.
+- Regression additions cover present/absent option 121, valid and malformed ignored option 33, and preserved validation when option 121 is absent. The WAN DHCP source checker, WAN callback workflow contract and HTTPD source contract were updated in the same atomic commit.
+- Exact-head Actions on `2e1d513`: WAN DHCP callback #47621589916 SUCCESS; HTTPD security #47621589999 SUCCESS (including “Verify DHCP lease input and renewal reconciliation”); WAN route status #47621589788 SUCCESS; workflow-size guard #47621589765 SUCCESS; AI handoff contract #47621589824 SUCCESS; WAN IPv4 connectivity #47621589795 SUCCESS; WAN sysfs counter #47621589806 SUCCESS. Additional listed process, service and lifecycle jobs also completed SUCCESS.
+- Exact-head XY-C1 #47621589933 is still running. At the latest check, Build XY-C1 was in progress; TRX verification and artifact upload were pending. Do not claim L3 until all three build/verify/upload steps succeed for this exact SHA. No physical-router L4 validation has been performed.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only.
 
 ## Current repository state
 
-- Current source parent for the option-121 route-inventory follow-up: `fec328e54a068c6e2e7b3d2f8c5c8c9aceb58ed6`. Next commit is built directly on this SHA and will update `main` only through a non-forced expected-SHA compare-and-swap.
+- Current `main` source SHA: `2e1d51345a8b71342d99ef96a966dcf30b95a1d0`. Documentation-only follow-up commits must use this exact expected parent and update `main` only through a non-forced compare-and-swap.
 - Development remains main-only. No feature branches, PRs, force pushes, or backup writes. Multi-file work uses complete blobs, one tree and one commit.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: last verified `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
 - GitHub Actions are the available test/build evidence. Do not claim local compilation, MIPS toolchain validation, firmware flash or physical device verification unless a corresponding exact-head workflow proves it.
+
+## Completed source slice — RFC3442 option-121 precedence over legacy option 33
+
+- `2e1d51345a8b71342d99ef96a966dcf30b95a1d0` (parent `28541aa6b127fd59c9c7e5e286d57a8352167e65`) adds `dhcp_lease_effective_legacy_route_list()` and uses it across WAN/IPTV bound and renewal handling. Option 121 suppresses option 33, including malformed option-33 input and present-empty option 121. When option 121 is absent, option 33 retains its normal validation and legacy routing behavior.
+- `control_dhcp_routes()` skips stale legacy and Microsoft option route lists when option 121 is authoritative. Regression coverage includes populated and malformed ignored option 33 with option 121 present, plus valid/malformed option 33 fallback behavior when option 121 is absent.
+- The source checker, WAN DHCP callback workflow and HTTPD source contract were updated with the production code and C regression in one atomic six-file commit.
+- Exact SHA Actions: WAN DHCP callback #47621589916 SUCCESS; HTTPD #47621589999 SUCCESS; WAN route #47621589788 SUCCESS; workflow-size guard #47621589765 SUCCESS; WAN IPv4 connectivity #47621589795 SUCCESS; WAN sysfs counter #47621589806 SUCCESS; AI handoff contract #47621589824 SUCCESS. No failure on these checks.
+- Exact XY-C1 #47621589933 was still in progress at last check: Build XY-C1 running, TRX verification and artifact upload pending. L3 is NOT YET VERIFIED for this SHA. No physical-router L4 result is claimed.
 
 ## Completed source work — Network interface ioctl errno normalization
 
@@ -59,14 +68,14 @@ Live `main` parent for the classless-route route-inventory follow-up: `fec328e54
 
 ## Active task
 
-1. Verify exact-head WAN DHCP callback stability for the option-121 route-inventory normalization. The regression must prove a present RFC3442 option 121 suppresses option 249 not only for gateway selection but also for the route strings published to NVRAM / IPTV route installation.
-2. The same normalized option-249 value must be compared during WAN and IPTV renewals; a change to an ignored option 249 must not reinstall routes or force a spurious bound callback while option 121 remains present.
-3. Inspect exact-head XY-C1. The prior `fec328e` run #47620156643 was host-only with Build/TRX/artifact steps skipped; the new production changes to `net_wan.c` must trigger a real Build XY-C1, TRX verification and artifact upload before claiming L3.
-4. If any test fails, inspect the first causal regression/checker assertion and repair atomically. Continue independent network reliability work while unrelated runs are pending.
-5. Preserve the frozen backup. Physical-router L4 remains NOT VERIFIED.
+1. Check exact-head XY-C1 run #47621589933 for SHA `2e1d51345a8b71342d99ef96a966dcf30b95a1d0`. Require Build XY-C1, TRX output verification and artifact upload all SUCCESS before claiming L3. If a step fails, inspect the first causal failure, fix it atomically and recheck a new exact SHA.
+2. WAN DHCP callback #47621589916, HTTPD #47621589999 and WAN route #47621589788 have already passed on exact source SHA `2e1d513`. Do not repeat their audits unless a new source change affects their contracts.
+3. Continue with the next concrete network reliability defect after closing the exact-head XY-C1 result. Preserve existing parser, retry and route ownership contracts; do not duplicate completed policy work.
+4. Keep main-only development, one-tree/one-commit atomic writes, non-forced expected-SHA updates, and no backup writes. Physical-router L4 remains NOT VERIFIED.
 
 ## Verification boundary
 
+- Exact SHA `2e1d51345a8b71342d99ef96a966dcf30b95a1d0`: WAN DHCP callback #47621589916 SUCCESS; HTTPD #47621589999 SUCCESS; WAN route #47621589788 SUCCESS; workflow-size guard #47621589765 SUCCESS; AI handoff contract #47621589824 SUCCESS; WAN IPv4 #47621589795 SUCCESS; WAN sysfs counter #47621589806 SUCCESS. XY-C1 #47621589933 was still building; Build XY-C1 in progress, TRX verification and upload pending. L3 remains unverified until all three pass.
 - Exact SHA `fec328e54a068c6e2e7b3d2f8c5c8c9aceb58ed6`: WAN DHCP callback #47620156653 SUCCESS; WAN route operation #47620156660 SUCCESS; MiniUPnP UDP receive #47620156655 SUCCESS; AI handoff documentation #47620156641 SUCCESS.
 - Exact SHA `fec328e54a068c6e2e7b3d2f8c5c8c9aceb58ed6`: XY-C1 #47620156643 completed SUCCESS as host-only validation. All host regressions/source checks and the firmware-input detector passed, but Build XY-C1, TRX output verification and artifact upload were SKIPPED because this checker-only SHA did not change firmware production inputs. Do not call this firmware L3.
 - Exact production SHA `dda7d93a447c234b57a56cec4df68ccdae369386`: WAN callback #47619933230 SUCCESS; XY-C1 #47619933370 stopped at a stale checker that still required removed inline option-121 parsing. The checker was updated on the later `fec328e` SHA; a new production-source commit is required to trigger actual XY-C1 build.
@@ -76,7 +85,7 @@ Live `main` parent for the classless-route route-inventory follow-up: `fec328e54
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and exact-head WAN DHCP callback / WAN route Actions. Verify that option 121 suppresses option 249 in WAN and IPTV bound route snapshots and during renewal comparison, including present-empty option 121 with a populated option 249. Then inspect XY-C1 for that exact production SHA: require Build XY-C1, TRX verification and artifact upload all SUCCESS before reporting L3.
+Fetch exact-head XY-C1 run #47621589933 and check Build XY-C1, TRX output verification and artifact upload for production SHA `2e1d51345a8b71342d99ef96a966dcf30b95a1d0`. Report L3 only if all three succeed. If they fail, inspect the failing job logs and fix the first causal issue; then continue with the next concrete network source defect. WAN DHCP, HTTPD, WAN route and workflow-size jobs already passed on `2e1d513`. Backup remains read-only.
 
 ## Mandatory handoff checkpoint
 

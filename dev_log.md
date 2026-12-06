@@ -1,3 +1,12 @@
+## 2026-12-06 UTC — Enforce RFC3442 option-121 precedence over legacy option 33
+
+- Follow-up inspection found the previous route-selection fix still allowed legacy Static Routes option 33 to be validated and installed alongside RFC3442 option 121. This violated option 121's authoritative precedence and could reject an otherwise valid lease due to malformed ignored option-33 data.
+- Added `dhcp_lease_effective_legacy_route_list()`. WAN and IPTV bound callbacks now read/validate option 121 before normalizing option 33; when option 121 is present, including present-empty, option 33 is suppressed. If option 121 is absent, option 33 is still validated and used normally.
+- WAN/IPTV renewals now compare the effective normalized option-33 string only after checking option 121, preventing changes to ignored legacy data from triggering needless lease reapplication. `control_dhcp_routes()` also suppresses stale option-33/249 values when an RFC option-121 route inventory is present.
+- Added C regression cases for valid/malformed ignored option 33 with option 121 present, and for retaining option-33 behavior when option 121 is absent. Updated the dedicated Python source checker, WAN callback Actions contract and HTTPD static source contract.
+- Atomic six-file source/test commit: `2e1d51345a8b71342d99ef96a966dcf30b95a1d0`.
+- Exact-head CI: WAN DHCP #47621589916 PASS; HTTPD #47621589999 PASS; WAN route #47621589788 PASS; workflow-size guard #47621589765 PASS; WAN IPv4 #47621589795 PASS; WAN sysfs counter #47621589806 PASS; AI handoff validator #47621589824 PASS. Exact XY-C1 #47621589933 was still in progress at last check, with Build running and TRX verification/artifact upload pending. No L3 or physical-router L4 claim yet.
+
 ## 2026-12-06 UTC — Keep DHCP option 249 out of an authoritative option-121 route inventory
 
 - Follow-up source review found `control_dhcp_routes()` chooses `rt_rfc` only when the string is nonempty, otherwise falls back to `rt_ms`. WAN/IPTV bound callbacks stored the raw option-249 value even when RFC3442 option 121 was present-but-empty; the default gateway was withdrawn correctly but the ignored option-249 route inventory could still be installed.
