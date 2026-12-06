@@ -22,7 +22,7 @@ check_board_pid()
 		-f "$ROOT_DIR/trunk/vendors/Ralink/Makefile" \
 		-f "$TMP_DIR/print-board-pid.mk" \
 		ROOTDIR="$ROOT_DIR/trunk" \
-		CONFIG_FIRMWARE_PRODUCT_ID="$board_dir" print-board-pid 2>/dev/null)
+		CONFIG_FIRMWARE_PRODUCT_ID="$board_dir" print-board-pid)
 	if [ "$actual" != "$expected" ]; then
 		echo "BOARD_PID extraction for $board_dir: expected [$expected], got [$actual]" >&2
 		exit 1
