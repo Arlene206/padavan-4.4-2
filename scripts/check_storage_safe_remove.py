@@ -1350,9 +1350,7 @@ require("errno = 0;" in ftp_firewall and
         "final_presence = is_ftp_run();" in ftp_firewall and
         "probe_errno = errno;" in ftp_firewall and
         "ftp_stop_should_reconcile_firewall(final_presence)" in ftp_firewall and
-        "state_status = ftp_stop_firewall_state_status(final_presence);" in ftp_firewall and
-        "if (final_presence == PROCESS_PRESENCE_UNKNOWN && probe_errno > 0)" in ftp_firewall and
-        "state_status = probe_errno;" in ftp_firewall and
+        "state_status = ftp_stop_firewall_state_status(final_presence, probe_errno);" in ftp_firewall and
         "errno = state_status;" in ftp_firewall and
         "return restart_firewall();" in ftp_firewall and
         "return -1;" in ftp_firewall and
@@ -1360,15 +1358,19 @@ require("errno = 0;" in ftp_firewall and
         "FTP stop cleanup must refresh only after final absence and report RUNNING/UNKNOWN post-stop state")
 require("if (final_presence == PROCESS_PRESENCE_ABSENT)" in ftp_stop_firewall_policy and
         "if (final_presence == PROCESS_PRESENCE_RUNNING)" in ftp_stop_firewall_policy and
+        "if (final_presence == PROCESS_PRESENCE_UNKNOWN && probe_errno > 0)" in ftp_stop_firewall_policy and
         "return EBUSY;" in ftp_stop_firewall_policy and
         "return EIO;" in ftp_stop_firewall_policy,
         "FTP post-stop firewall state policy must distinguish ABSENT, RUNNING and UNKNOWN")
 ftp_test_normalized = " ".join(ftp_test.split())
-require("ftp_stop_firewall_state_status(PROCESS_PRESENCE_ABSENT)" in ftp_test_normalized and
-        "ftp_stop_firewall_state_status(PROCESS_PRESENCE_RUNNING)" in ftp_test_normalized and
-        "ftp_stop_firewall_state_status(PROCESS_PRESENCE_UNKNOWN)" in ftp_test_normalized and
-        "ftp_stop_firewall_state_status((enum process_presence)9)" in ftp_test_normalized,
-        "FTP post-stop firewall state regression must cover ABSENT, RUNNING, UNKNOWN and invalid values")
+for marker in (
+        "ftp_stop_firewall_state_status(PROCESS_PRESENCE_ABSENT, EACCES)",
+        "ftp_stop_firewall_state_status(PROCESS_PRESENCE_RUNNING, EACCES)",
+        "ftp_stop_firewall_state_status(PROCESS_PRESENCE_UNKNOWN, EACCES)",
+        "ftp_stop_firewall_state_status(PROCESS_PRESENCE_UNKNOWN, 0)",
+        "ftp_stop_firewall_state_status((enum process_presence)9, EACCES)",
+):
+    require(marker in ftp_test_normalized, "FTP post-stop state regression missing case: " + marker)
 require("after == PROCESS_PRESENCE_ABSENT" in ftp_start_reconcile and
         "after != PROCESS_PRESENCE_RUNNING" in ftp_start_reconcile and
         "before == PROCESS_PRESENCE_ABSENT || daemon_started != 0" in ftp_start_reconcile and
