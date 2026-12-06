@@ -751,7 +751,7 @@ require('if [ -L "$copyscripts_child_parent" ] || [ ! -d "$copyscripts_child_par
         'if ! mkdir "$copyscripts_child_path"; then' in trusted_directory and
         'ensure_trusted_child_directory "$copyscripts_cert_dir"' in ca_install and
         'ensure_trusted_child_directory "$copyscripts_ca_certs_dir"' in ca_install and
-require('ensure_trusted_child_directory "$copyscripts_cert_dir"' in ca_install and
+'ensure_trusted_child_directory "$copyscripts_cert_dir"' in ca_install and
         'ensure_trusted_child_directory "$copyscripts_ca_certs_dir"' in ca_install and
         ca_install.index('ensure_trusted_child_directory "$copyscripts_cert_dir"') <
             ca_install.index('ensure_trusted_child_directory "$copyscripts_ca_certs_dir"') <
