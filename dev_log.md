@@ -1,3 +1,11 @@
+## 2026-12-06 — Update HTTPD workflow VPN lease-pruning contract
+
+- Exact `3d1176ef` HTTPD Security #47680937951 failed at `Check VPN server lease pruning fails closed`, because its embedded source checker still demanded raw `unlink(temp_path)` after `vpns_prune_lease_file()` had moved to the shared bounded EINTR cleanup helper.
+- Updated that embedded contract to require `config_file_unlink_staged(temp_path)`, forbid the raw unlink, and verify the shared helper's retry limit plus syscall-injected regression test. The workflow already watches all RC source and workflow paths.
+- Exact `319feca0` starts fresh VPN lifecycle/OpenVPN credential runs after related checker updates; HTTPD Security was queued at last check. Physical router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Align all OpenVPN cleanup source contracts with bounded unlink
 
 - Exact `3d1176ef` Actions exposed three checker regressions from the new helper migration: OpenVPN lifecycle still expected raw hook/PID/lease/export-temp unlinks; OpenVPN credential checker evaluated `lease_clear` before defining it; and its RC clear contract likewise still referenced raw unlink.

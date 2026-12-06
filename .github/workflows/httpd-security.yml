@@ -4689,7 +4689,13 @@ jobs:
           assert "ferror(input)" in prune and "fclose(input)" in prune
           assert prune.index("fclose(input)") < prune.index("fclose(output)") < prune.index("rename(temp_path, VPN_SERVER_LEASE_FILE)")
           assert "temp_created = 1" in prune
-          assert "if (temp_created && temp_path[0] && unlink(temp_path)" in prune
+          assert "if (temp_created && temp_path[0] &&" in prune
+          assert "config_file_unlink_staged(temp_path) != 0" in prune
+          assert "unlink(temp_path)" not in prune
+          sync_helper = Path("trunk/user/rc/src/config_file_sync.h").read_text()
+          sync_test = Path("trunk/user/rc/src/tests/config_file_sync_parent_path.c").read_text()
+          assert "CONFIG_FILE_SYNC_MAX_UNLINK_EINTR_RETRIES" in sync_helper
+          assert "test_staged_unlink_retries_eintr_and_preserves_errors" in sync_test
           assert "fscanf(" not in down
           assert "vpns_prune_lease_file(argv[1], &i_clients)" in down
           assert "lease_status == 0 && i_clients == 0" in down
