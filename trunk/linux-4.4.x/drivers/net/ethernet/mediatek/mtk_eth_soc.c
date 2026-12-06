@@ -34,6 +34,8 @@
 #include "mtk_eth_mac_id_policy.h"
 #include "mtk_eth_restart_policy.h"
 
+static int mtk_hw_init(struct mtk_eth *eth);
+
 #if defined(CONFIG_NET_MEDIATEK_HNAT) || defined(CONFIG_NET_MEDIATEK_HNAT_MODULE)
 #include "mtk_hnat/nf_hnat_mtk.h"
 #endif
@@ -2132,6 +2134,29 @@ static int mtk_open(struct net_device *dev)
 	struct mtk_eth *eth = mac->hw;
 	struct device_node *np;
 	int err;
+
+	/* A failed reset leaves the shared engine deinitialized; recover it
+	 * before reconnecting PHYs or allowing any interface to start DMA.
+	 */
+	if (mtk_eth_hw_init_required(test_bit(MTK_HW_INIT, &eth->state))) {
+		if (eth->dev->pins) {
+			err = pinctrl_select_state(eth->dev->pins->p,
+						   eth->dev->pins->default_state);
+			if (err) {
+				dev_err(eth->dev,
+					"failed to restore default pinctrl state before open: %d\n",
+					err);
+				return err;
+			}
+		}
+		err = mtk_hw_init(eth);
+		if (err) {
+			dev_err(eth->dev,
+				"hardware initialization before open failed: %d\n",
+				err);
+			return err;
+		}
+	}
 
 	/*
 	 * Resolve an optional runtime PHY link before acquiring shared DMA

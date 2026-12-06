@@ -53,6 +53,12 @@ test_manual_open_retries_failed_phy_initialization_before_dma(void)
 	assert(mtk_eth_phy_open_status(1, 1, -EIO) == -EIO);
 	assert(mtk_eth_phy_open_status(1, 1, 0) == 0);
 }
+static void
+test_manual_open_retries_failed_hardware_initialization_before_dma(void)
+{
+	assert(mtk_eth_hw_init_required(0));
+	assert(!mtk_eth_hw_init_required(1));
+}
 int
 main(void)
 {
@@ -61,6 +67,7 @@ main(void)
 	test_phy_reinitialization_gates_only_requested_interfaces();
 	test_missing_phy_device_returns_enodev();
 	test_manual_open_retries_failed_phy_initialization_before_dma();
+	test_manual_open_retries_failed_hardware_initialization_before_dma();
 	test_restart_first_error_keeps_the_first_failure();
 	return 0;
 }

@@ -54,4 +54,11 @@ mtk_eth_phy_open_status(int phy_present, int retry_pending, int retry_status)
 	return retry_pending ? retry_status : 0;
 }
 
+/* A reset may leave the shared MAC/PHY engine deinitialized after failure. */
+static inline int
+mtk_eth_hw_init_required(int hw_init_complete)
+{
+	return !hw_init_complete;
+}
+
 #endif

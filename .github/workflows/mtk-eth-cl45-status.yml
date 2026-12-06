@@ -329,6 +329,8 @@ jobs:
           assert "eth->mac[i]->phy_init_retry = false;" in phy_loop
           assert "test_manual_open_retries_failed_phy_initialization_before_dma" in restart_test
           assert "return retry_pending ? retry_status : 0;" in restart_policy
+          assert "return !hw_init_complete;" in restart_policy
+          assert "test_manual_open_retries_failed_hardware_initialization_before_dma" in restart_test
           assert "test_phy_reinitialization_gates_only_requested_interfaces" in restart_test
           assert "return restart_requested && phy_present && phy_init_status == 0;" in restart_policy
 
@@ -343,7 +345,14 @@ jobs:
           assert "if (dev->phydev && mac->phy_init_retry)" in open_body
           assert "err = phy_init_hw(dev->phydev);" in open_body
           assert "mtk_eth_phy_open_status(!!dev->phydev," in open_body
-          assert open_body.index("phy_init_hw(dev->phydev)") < open_body.index("mtk_eth_phy_open_status(") < open_body.index("mtk_start_dma(eth)")
+          hw_init_gate = open_body.index("mtk_eth_hw_init_required(test_bit(MTK_HW_INIT, &eth->state))")
+          pinctrl_retry = open_body.index("pinctrl_select_state(", hw_init_gate)
+          pinctrl_failure = open_body.index("if (err)", pinctrl_retry)
+          pinctrl_return = open_body.index("return err;", pinctrl_failure)
+          hardware_retry = open_body.index("err = mtk_hw_init(eth);", pinctrl_return)
+          assert "static int mtk_hw_init(struct mtk_eth *eth);" in source
+          assert hw_init_gate < pinctrl_retry < pinctrl_failure < pinctrl_return < hardware_retry < reconnect < dma_start
+          assert open_body.index("phy_init_hw(dev->phydev)") < open_body.index("mtk_eth_phy_open_status(") < dma_start
           assert "mac->phy_init_retry = false;" in open_body
           reconnect_retry_clear = open_body.index("mac->phy_init_retry = false;", release_node)
           assert connect < reconnect_retry_clear < dma_start
