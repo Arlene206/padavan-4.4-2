@@ -34,7 +34,8 @@
 #include "mtk_eth_mac_id_policy.h"
 #include "mtk_eth_restart_policy.h"
 
-static int mtk_hw_init(struct mtk_eth *eth);
+static int
+mtk_hw_init(struct mtk_eth *eth);
 
 #if defined(CONFIG_NET_MEDIATEK_HNAT) || defined(CONFIG_NET_MEDIATEK_HNAT_MODULE)
 #include "mtk_hnat/nf_hnat_mtk.h"
