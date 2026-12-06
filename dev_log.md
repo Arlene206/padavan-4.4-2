@@ -1,3 +1,11 @@
+## 2026-12-06 — Update home-link checker for bounded unlink retry
+
+- Exact 5bce3b74 Storage hotplug #47679004177 passed the media-link rollback contract and C storage graph, then failed later in `check_storage_safe_remove.py` because a second assertion still searched for raw `unlink("/home/admin")` to order the lstat gate.
+- Changed the ordering assertion to locate `config_file_unlink_staged("/home/admin")` instead, and explicitly require the raw unlink to be absent. This retains the destructive-replacement safety ordering while matching production's bounded EINTR retry.
+- Exact 5bce XY-C1 #47679004090 PASS (host-only/no firmware input change; Build and TRX steps skipped, so not L3). 5bce Storage failed only at this stale source-contract lookup; exact 5f96 Process run #47679131693 was still running after the checker implementation update. Physical router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Align process lifecycle source check with EINTR-safe media-link rollback
 
 - Exact 5aef7082 Process workflow #47678807420 failed only in `check_process_lifecycle_integration.py`: the shared-library/RC integration check still demanded raw `unlink(link_path)` in `create_mp_link_impl()`, despite the production rollback moving to bounded EINTR-safe helpers.

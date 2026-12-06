@@ -3020,7 +3020,9 @@ directory_inspect = home_restore.index("check_if_dir_exist_status(")
 directory_error = home_restore.index("if (directory_check_status != 0)", directory_inspect)
 directory_return = home_restore.index("return directory_check_status;", directory_error)
 directory_present = home_restore.index("if (home_admin_is_dir)", directory_return)
-home_unlink = home_restore.index('unlink("/home/admin")', directory_present)
+home_unlink = home_restore.index('config_file_unlink_staged("/home/admin")', directory_present)
+require('unlink("/home/admin")' not in home_restore,
+        "home link restoration must use bounded unlink retry rather than a raw unlink")
 require(directory_inspect < directory_error < directory_return < directory_present < home_unlink and
         'check_if_dir_exist("/home/admin")' not in home_restore and
         "refusing to replace it" in home_restore,
