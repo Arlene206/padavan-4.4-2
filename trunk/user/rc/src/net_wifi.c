@@ -4008,6 +4008,9 @@ manual_change_radio_status(int is_5g, int radio_on, int *was_enabled)
 	int key_length, api_result, saved_errno;
 	int read_status, write_status, wait_status;
 	int target_radio_on, should_write, should_apply;
+	int persisted_radio_on = 0;
+	int write_failure_errno = 0;
+	int operation_status;
 
 	if (!was_enabled || (is_5g != 0 && is_5g != 1))
 		return -EINVAL;
@@ -4055,25 +4058,55 @@ manual_change_radio_status(int is_5g, int radio_on, int *was_enabled)
 			return wait_status;
 	}
 
-	/* Persist a changed flag, but never skip runtime reconciliation. */
+	/*
+	 * nvram_set_int() can fail after NVRAM_IOCTL_SET committed (for example,
+	 * close or transaction-lock release failure). Read back before deciding
+	 * whether runtime state can safely be reconciled.
+	 */
 	if (should_write) {
 		errno = 0;
 		write_status = nvram_set_int(nvram_key, radio_on);
 		if (write_status != 0) {
-			saved_errno = errno > 0 ? errno : EIO;
-			errno = saved_errno;
+			write_failure_errno = errno > 0 ? errno : EIO;
+			errno = 0;
+			api_result = nvram_get_checked(nvram_key, &nvram_value);
+			saved_errno = errno;
+			read_status = wireless_radio_nvram_flag_status(
+				api_result, saved_errno, nvram_value,
+				&persisted_radio_on);
+			if (!wireless_radio_nvram_write_allows_runtime_apply(
+				    write_status, read_status, persisted_radio_on,
+				    radio_on)) {
+				errno = write_failure_errno;
+				logmessage(LOGNAME,
+					   "manual %s radio state save failed; readback did not confirm target (write=%d readback=%d target=%d persisted=%d)",
+					   band_name, write_failure_errno, read_status,
+					   radio_on, persisted_radio_on);
+				return -write_failure_errno;
+			}
 			logmessage(LOGNAME,
-				   "manual %s radio state save failed (status=%d, errno=%d)",
-				   band_name, write_status, saved_errno);
-			return -saved_errno;
+				   "manual %s radio state write reported failure after target readback; reconciling runtime (errno=%d)",
+				   band_name, write_failure_errno);
 		}
 	}
 
 	logmessage(LOGNAME, "Perform manual %s %s %s",
 		   radio_on ? "enable" : "disable", band_name, "radio");
 	if (is_5g)
-		return control_radio_wl(radio_on, 1);
-	return control_radio_rt(radio_on, 1);
+		operation_status = control_radio_wl(radio_on, 1);
+	else
+		operation_status = control_radio_rt(radio_on, 1);
+
+	/* Preserve the original setter error even if runtime recovery succeeds. */
+	if (write_failure_errno != 0) {
+		if (operation_status != 0)
+			logmessage(LOGNAME,
+				   "manual %s radio runtime reconciliation also failed (status=%d); preserving NVRAM write errno=%d",
+				   band_name, operation_status, write_failure_errno);
+		errno = write_failure_errno;
+		return -write_failure_errno;
+	}
+	return operation_status;
 }
 
 int
@@ -4101,7 +4134,9 @@ manual_change_guest_status(int is_5g, int guest_on)
 	const char *nvram_key, *band_name;
 	int current_enabled = 0, should_write = 0, should_apply = 0;
 	int read_status, write_status, saved_errno, wait_status;
-	int target_guest_on;
+	int target_guest_on, persisted_guest_on = 0;
+	int write_failure_errno = 0;
+	int operation_status;
 
 	if (is_5g != 0 && is_5g != 1)
 		return -EINVAL;
@@ -4136,24 +4171,50 @@ manual_change_guest_status(int is_5g, int guest_on)
 			return wait_status;
 	}
 
-	/* Persist a changed flag, but always reconcile the guest VIF. */
+	/*
+	 * A failed setter can follow a committed ioctl. Confirm the requested
+	 * guest flag with a fresh checked read before touching the guest VIF.
+	 */
 	if (should_write) {
 		errno = 0;
 		write_status = nvram_set_int(nvram_key, guest_on);
 		if (write_status != 0) {
-			saved_errno = errno > 0 ? errno : EIO;
-			errno = saved_errno;
+			write_failure_errno = errno > 0 ? errno : EIO;
+			read_status = wireless_nvram_get_int_status(
+				nvram_key, &persisted_guest_on);
+			if (!wireless_radio_nvram_write_allows_runtime_apply(
+				    write_status, read_status, persisted_guest_on,
+				    guest_on)) {
+				errno = write_failure_errno;
+				logmessage(LOGNAME,
+					   "manual %s guest AP state save failed; readback did not confirm target (write=%d readback=%d target=%d persisted=%d)",
+					   band_name, write_failure_errno, read_status,
+					   guest_on, persisted_guest_on);
+				return -write_failure_errno;
+			}
 			logmessage(LOGNAME,
-				   "manual %s guest AP state save failed (status=%d, errno=%d)",
-				   band_name, write_status, saved_errno);
-			return -saved_errno;
+				   "manual %s guest AP state write reported failure after target readback; reconciling runtime (errno=%d)",
+				   band_name, write_failure_errno);
 		}
 	}
 
 	logmessage(LOGNAME, "Perform manual %s %s %s",
 		   guest_on ? "enable" : "disable", band_name, "AP Guest");
-	return is_5g ? control_guest_wl(guest_on, 1) :
-		control_guest_rt(guest_on, 1);
+	if (is_5g)
+		operation_status = control_guest_wl(guest_on, 1);
+	else
+		operation_status = control_guest_rt(guest_on, 1);
+
+	/* Preserve the original setter error even if runtime recovery succeeds. */
+	if (write_failure_errno != 0) {
+		if (operation_status != 0)
+			logmessage(LOGNAME,
+				   "manual %s guest AP runtime reconciliation also failed (status=%d); preserving NVRAM write errno=%d",
+				   band_name, operation_status, write_failure_errno);
+		errno = write_failure_errno;
+		return -write_failure_errno;
+	}
+	return operation_status;
 }
 
 int

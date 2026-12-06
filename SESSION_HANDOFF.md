@@ -1,28 +1,27 @@
 ## Current repository state
 
-- Live main: `ae1e573395472925ce58d8070106d9ba42367c2e`. This head includes the CheckPC recursive lock-directory fix and regression follow-up, IGMPproxy interface-ioctl fail-closed patch and hunk-count guard, MTD absolute/relative seek error handling, and MTD restore private-cleanup transaction fix.
-- Exact-head MTD workflow #47663201248 completed SUCCESS on `ae1e573395472925ce58d8070106d9ba42367c2e`, including restore transaction cleanup fault injections, backup failure/integrity/cleanup, MTD writer seek errors and JFFS2 output failures.
-- Exact-head AI handoff documentation contract #47663201214 completed SUCCESS on `ae1e573395472925ce58d8070106d9ba42367c2e`. HTTPD security #47663201355, process lifecycle #47663201203, GPIO button #47663201337, USB storage hotplug #47663201270, MiniUPnP select #47663201236 and MiniUPnP UDP #47663201229 completed SUCCESS on the same head.
-- Exact-head XY-C1 #47663201213 targets production source `ae1e573395472925ce58d8070106d9ba42367c2e`; at the last live poll the firmware job was still in `Build XY-C1`, with TRX verification and artifact upload pending. Do not make an L3 claim until Build, TRX verification and artifact upload all pass on this exact SHA.
-- The prior exact-head XY-C1 #47662505877 completed SUCCESS on ancestor `8657523ea7ebda58471da154c5bf1e532b15f584`. That result does not validate the later MTD restore source fix.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only.
+- Parent main SHA: `dc2d61df47371e4d4f0c7734b53afb7c94ce5b10`; frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only.
+- Exact parent MTD storage workflow #47663201248 PASS on production source `ae1e573395472925ce58d8070106d9ba42367c2e`, including restore archive/extraction cleanup fault injection and the full save/load/backup regression. Process inventory #47663201203, AI handoff documentation #47663201214, HTTPD #47663201355, USB storage #47663201270, GPIO button #47663201337, MiniUPnP NFQUEUE #47663201190, UDP #47663201229 and select #47663201236 also PASS on that parent SHA.
+- Parent XY-C1 run #47663201213 targets `ae1e573395472925ce58d8070106d9ba42367c2e`; Build XY-C1 was still in progress, with TRX verification and artifact upload pending at the last poll. It does not validate descendants.
+- THIS COMMIT addresses ambiguous NVRAM setter failures in manual radio and guest-AP controls: a fresh checked readback must confirm the requested flag before runtime reconciliation proceeds; the original setter errno remains the primary returned error.
 
 ## Active task
 
-1. Recheck exact-head XY-C1 #47663201213 for `ae1e573395472925ce58d8070106d9ba42367c2e`; verify Build, TRX output and uploaded artifact on the same source SHA.
-2. Continue source-backed reliability work outside the already-validated MTD restore slice. Prefer a focused caller-backed fix with a host regression and an existing targeted Actions workflow.
-3. Preserve the frozen backup.
+1. Resolve THIS COMMIT to the exact main SHA. Inspect its Wireless radio workflow for the GNU89 policy regression and source contracts covering both radio and guest-AP readback paths; require Process inventory and AI handoff documentation checks to PASS.
+2. Inspect XY-C1 Build, TRX verification and artifact upload for THIS exact firmware SHA. Do not claim L3 unless all three pass on that same SHA.
+3. While checks are pending, continue an independent caller-backed stability/security fix; do not re-audit completed MTD work or modify the frozen backup.
 
 ## Verification boundary
 
-- CheckPC production fix #47660294481 and expanded regression #47660874787 both PASS.
-- IGMPproxy corrected patch exact run #47661584039 PASS, including patch application, patched production compilation, GNU89 sanitizer policy regression and source contract. Earlier malformed-hunk runs are superseded by that exact successful run.
-- MTD writer absolute/relative seek error changes are covered by exact MTD workflow #47662680145 PASS on `f74bb214ecb3ba9edd19ad7608a8d5bf16475e45`; the later restore cleanup fault-injection changes are covered by #47663201248 PASS on the current `ae1e573395472925ce58d8070106d9ba42367c2e`.
-- Firmware L3 for the current combined tree is PENDING until #47663201213 Build/TRX/artifact all pass on `ae1e573395472925ce58d8070106d9ba42367c2e`. Physical-router L4 remains NOT VERIFIED.
+- Parent MTD save/load/backup and restore-cleanup tests: exact workflow #47663201248 SUCCESS on `ae1e573395472925ce58d8070106d9ba42367c2e`.
+- New wireless NVRAM write/readback policy, regression and source contracts: committed in THIS COMMIT; exact-head Actions pending. No local compile is claimed.
+- Parent Process inventory #47663201203 and AI documentation #47663201214: SUCCESS on the parent SHA.
+- Parent XY-C1 #47663201213: Build in progress, TRX verification and artifact upload pending at last poll; no L3 claim.
+- Physical-router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch live main and the frozen backup, confirm main still contains `ae1e573395472925ce58d8070106d9ba42367c2e` or identify its descendant, and poll XY-C1 #47663201213. If still running, continue an independent source fix; if failed, diagnose the exact Build/TRX job logs. If successful, record the artifact ID, filename and byte size against this exact production SHA before selecting the next task.
+Fetch live main and frozen backup, resolve THIS COMMIT to its full SHA, then inspect its Wireless radio GNU89 regression/source-contract run, Process inventory and AI handoff runs. Check the matching XY-C1 run through Build, TRX verification and artifact upload; diagnose any exact-SHA failure and continue an independent fix while workflows are pending.
 
 ## Mandatory handoff checkpoint
 

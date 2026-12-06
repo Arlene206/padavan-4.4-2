@@ -1342,6 +1342,25 @@ test_manual_change_plan_reconciles_persisted_noop(void)
 }
 
 static int
+test_radio_nvram_write_runtime_reconciliation_requires_readback(void)
+{
+	/* A successful write needs no readback to authorize runtime apply. */
+	if (!wireless_radio_nvram_write_allows_runtime_apply(0, EIO, 0, 1))
+		return 1;
+	/* A reported failure is reconcilable only after target state is confirmed. */
+	if (!wireless_radio_nvram_write_allows_runtime_apply(-1, 0, 1, 1) ||
+	    !wireless_radio_nvram_write_allows_runtime_apply(-1, 0, 7, 1) ||
+	    !wireless_radio_nvram_write_allows_runtime_apply(-1, 0, 0, 0))
+		return 1;
+	/* Mismatch and failed readback remain fail-closed. */
+	if (wireless_radio_nvram_write_allows_runtime_apply(-1, 0, 0, 1) ||
+	    wireless_radio_nvram_write_allows_runtime_apply(-1, EACCES, 1, 1) ||
+	    wireless_radio_nvram_write_allows_runtime_apply(-1, 0, 1, 0))
+		return 1;
+	return 0;
+}
+
+static int
 test_guest_flag_change_gate_fails_closed_and_detects_changes(void)
 {
 	int should_write = 9;
@@ -1529,6 +1548,7 @@ main(void)
 	    test_radio_state_transition_rejects_incomplete_operations() ||
 	    test_manual_flag_target_status_checks_before_toggling() ||
 	    test_manual_change_plan_reconciles_persisted_noop() ||
+	    test_radio_nvram_write_runtime_reconciliation_requires_readback() ||
 	    test_guest_flag_change_gate_fails_closed_and_detects_changes() ||
 	    test_radio_interface_stop_accepts_absent_vifs_only() ||
 	    test_radio_interface_state_preserves_probe_errors() ||

@@ -527,20 +527,75 @@ jobs:
           radio_persist = radio_manual.index("if (should_write)", radio_wait_error)
           radio_save = radio_manual.index("nvram_set_int(nvram_key, radio_on)", radio_persist)
           radio_save_error = radio_manual.index("if (write_status != 0)", radio_save)
-          radio_rt = radio_manual.index("return control_radio_rt(radio_on, 1)", radio_save_error)
-          assert radio_read < radio_policy < radio_target < radio_read_error < radio_apply < radio_wait < radio_wait_error < radio_persist < radio_save < radio_save_error < radio_rt
-          assert "if (!should_write)" not in radio_manual
-          assert "should_write, &should_apply" in radio_manual
+          radio_readback = radio_manual.index(
+              "nvram_get_checked(nvram_key, &nvram_value)", radio_save_error
+          )
+          radio_readback_gate = radio_manual.index(
+              "if (!wireless_radio_nvram_write_allows_runtime_apply(",
+              radio_readback
+          )
+          radio_runtime = radio_manual.index(
+              "operation_status = control_radio_rt(radio_on, 1)",
+              radio_readback_gate
+          )
+          radio_error_result = radio_manual.index(
+              "if (write_failure_errno != 0)", radio_runtime
+          )
+          assert radio_read < radio_policy < radio_target < radio_read_error < radio_apply < radio_wait < radio_wait_error < radio_persist < radio_save < radio_save_error < radio_readback < radio_readback_gate < radio_runtime < radio_error_result
+          assert "write_failure_errno = errno > 0 ? errno : EIO;" in radio_manual
+          assert "wireless_radio_nvram_flag_status(" in radio_manual[radio_readback:]
+          assert "errno = write_failure_errno;" in radio_manual
+          assert "return -write_failure_errno;" in radio_manual
+          assert "operation_status = control_radio_wl(radio_on, 1)" in radio_manual
           assert "nvram_wlan_get_int(" not in radio_manual
           assert "nvram_wlan_set_int(" not in radio_manual
-          assert "return control_radio_wl(radio_on, 1)" in radio_manual
-          assert "test_radio_nvram_flag_status_fails_closed" in notification_test
-          assert "test_manual_change_plan_reconciles_persisted_noop" in notification_test
-          assert "wireless_radio_nvram_flag_status" in notification_policy
-          assert "wireless_radio_manual_change_plan_status" in notification_policy
+          assert "if (!should_write)" not in radio_manual
+          assert "should_write, &should_apply" in radio_manual
           assert "radio_on = target_radio_on;" in radio_manual
 
-          wan_start = function_body(wan_source, "start_wan(void)")
+          guest_manual = function_body(
+              source, "manual_change_guest_status(int is_5g, int guest_on)")
+          guest_read = guest_manual.index(
+              "wireless_nvram_get_int_status(nvram_key, &current_enabled)"
+          )
+          guest_plan = guest_manual.index(
+              "wireless_radio_manual_change_plan_status(", guest_read
+          )
+          guest_read_error = guest_manual.index("if (read_status != 0)", guest_plan)
+          guest_apply = guest_manual.index("if (!should_apply)", guest_read_error)
+          guest_wait = guest_manual.index("wait_wifi_watchdog_update(", guest_apply)
+          guest_persist = guest_manual.index("if (should_write)", guest_wait)
+          guest_save = guest_manual.index("nvram_set_int(nvram_key, guest_on)", guest_persist)
+          guest_save_error = guest_manual.index("if (write_status != 0)", guest_save)
+          guest_readback = guest_manual.index(
+              "wireless_nvram_get_int_status(nvram_key, &persisted_guest_on)",
+              guest_save_error
+          )
+          guest_readback_gate = guest_manual.index(
+              "if (!wireless_radio_nvram_write_allows_runtime_apply(",
+              guest_readback
+          )
+          guest_runtime = guest_manual.index(
+              "operation_status = control_guest_rt(guest_on, 1)",
+              guest_readback_gate
+          )
+          guest_error_result = guest_manual.index(
+              "if (write_failure_errno != 0)", guest_runtime
+          )
+          assert guest_read < guest_plan < guest_read_error < guest_apply < guest_wait < guest_persist < guest_save < guest_save_error < guest_readback < guest_readback_gate < guest_runtime < guest_error_result
+          assert "write_failure_errno = errno > 0 ? errno : EIO;" in guest_manual
+          assert "errno = write_failure_errno;" in guest_manual
+          assert "return -write_failure_errno;" in guest_manual
+          assert "operation_status = control_guest_wl(guest_on, 1)" in guest_manual
+          assert "if (!should_write)" not in guest_manual
+          assert "should_write, &should_apply" in guest_manual
+          assert "guest_on = target_guest_on;" in guest_manual
+
+          assert "wireless_radio_nvram_write_allows_runtime_apply" in notification_policy
+          assert "test_radio_nvram_write_runtime_reconciliation_requires_readback" in notification_test
+          assert "test_manual_change_plan_reconciles_persisted_noop" in notification_test
+
+                    wan_start = function_body(wan_source, "start_wan(void)")
           reconnect_call = wan_start.index("vlan_result = reconnect_apcli(wan_ifname, 0);")
           reconnect_result = wan_start.index("wan_start_status = rc_first_service_start_status(", reconnect_call)
           reconnect_log = wan_start.index("WAN AP-client reconnect incomplete", reconnect_call)

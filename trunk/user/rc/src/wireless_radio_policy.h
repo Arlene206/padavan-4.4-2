@@ -314,6 +314,24 @@ wireless_radio_manual_change_plan_status(int read_status, int current_value,
 	return 0;
 }
 
+/*
+ * A failed NVRAM setter may have committed its ioctl before close or lock
+ * release reported an error. Continue runtime reconciliation only when a
+ * fresh checked read confirms the requested flag; otherwise fail closed.
+ */
+static inline int
+wireless_radio_nvram_write_allows_runtime_apply(int write_status,
+                                                int readback_status,
+                                                int persisted_value,
+                                                int requested_value)
+{
+	if (write_status == 0)
+		return 1;
+	if (readback_status != 0)
+		return 0;
+	return !!persisted_value == !!requested_value;
+}
+
 static inline int
 wireless_radio_nvram_flag_change_status(int read_status, int current_value,
 					int requested_value, int *should_write)
