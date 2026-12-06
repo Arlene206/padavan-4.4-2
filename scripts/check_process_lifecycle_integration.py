@@ -489,7 +489,10 @@ assert "rename(staged_path,link_path)" not in media_publish_compact
 media_create = c_function_body(storage_services, "create_mp_link_impl(")
 media_create_compact = "".join(media_create.split())
 assert "symlinkat(target_path,link_directory_fd,link_name)" in media_create_compact
-assert "unlinkat(link_directory_fd,link_name,0)" in media_create_compact
+assert "config_file_unlink_staged_at(link_directory_fd,link_name)" in media_create_compact
+assert "config_file_unlink_staged(link_path)" in media_create_compact
+assert "unlinkat(link_directory_fd,link_name,0)" not in media_create_compact
+assert "unlink(link_path)" not in media_create_compact
 print("Storage mount-link deterministic errno and media caller propagation contract: PASS")
 
 pppoe_test = (root / "trunk/user/rc/src/tests/pppoe_relay_policy.c").read_text()

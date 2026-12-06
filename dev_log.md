@@ -1,3 +1,11 @@
+## 2026-12-06 — Finish process checker migration to EINTR-safe media rollback
+
+- Exact 5f96aa8f Process lifecycle #47679131693 passed the updated first media-link contract block but then failed at a second legacy assertion in the same checker: it still required raw `unlinkat(link_directory_fd, link_name, 0)` in `create_mp_link_impl()`.
+- Updated the duplicate media-create assertion to require both shared rollback helpers and forbid the raw unlink/unlinkat operations. This keeps the path and pinned-parent branches explicitly tested; the inventory first-error assertions remain.
+- The exact e606 Storage run #47679220230 was still executing its independent regression sequence; the previous 5bce Storage run failed only at the now-updated `/home/admin` ordering assertion. Physical router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Update home-link checker for bounded unlink retry
 
 - Exact 5bce3b74 Storage hotplug #47679004177 passed the media-link rollback contract and C storage graph, then failed later in `check_storage_safe_remove.py` because a second assertion still searched for raw `unlink("/home/admin")` to order the lstat gate.
