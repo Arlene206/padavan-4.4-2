@@ -1,3 +1,9 @@
+## 2026-12-06 — Remove AdGuardHome runtime dependency on disabled BusyBox MKTEMP
+
+- Firmware `busybox.config` sets `# CONFIG_MKTEMP is not set`, but AdGuardHome's first-run default YAML writer and DNSMasq redirect transaction invoked the absent applet. Replaced both with bounded exclusive sibling-directory allocation using enabled `mkdir`; mode-0700 staging preserves atomic rename and DNS rollback. Added regressions forcing `mktemp` to fail, checking allocator collision/PID/mode, default config creation, DNS enable/disable/rollback; updated source contract to enforce both caller paths. Product-source commit `8c6ddc8b3ba1b48ae57d4668733a3486c86b09f4`; exact-head Actions pending. Local execution unavailable; L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Correct storage stop contract checker indentation
 
 - The first exact-head storage hotplug run exposed one over-indented Python print after the new stop-lock assertions. Corrected the source-contract block before accepting its result; production behavior unchanged.
