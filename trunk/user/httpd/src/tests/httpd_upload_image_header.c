@@ -86,6 +86,7 @@ test_image_header_parser_matches_exact_mkimage_product_id(void)
 	long file_length = -1;
 	const char max_product_id[] = "12345678901234567890123";
 	const char overlong_product_id[] = "123456789012345678901234";
+	const char tx1801_product_id[] = "H3C TX1801 Plus";
 
 	memset(header, 0, sizeof(header));
 	write_be32(header, TEST_IMAGE_MAGIC);
@@ -98,6 +99,26 @@ test_image_header_parser_matches_exact_mkimage_product_id(void)
 		header, sizeof(header), TEST_IMAGE_MAGIC,
 		"NETGEAR-R7450", &file_length) == 0);
 	assert(file_length == (long)sizeof(header) + 0x4321L);
+
+	/* The multi-word TX1801 board ID must round-trip through the wire field. */
+	memset(header + HTTPD_UPLOAD_IMAGE_PRODUCT_ID_OFFSET, 0,
+	       HTTPD_UPLOAD_IMAGE_PRODUCT_ID_MAX);
+	memcpy(header + HTTPD_UPLOAD_IMAGE_PRODUCT_ID_OFFSET, tx1801_product_id,
+	       sizeof(tx1801_product_id) - 1U);
+	file_length = -1;
+	assert(httpd_upload_image_header_check(
+		header, sizeof(header), TEST_IMAGE_MAGIC,
+		tx1801_product_id, &file_length) == 0);
+	assert(file_length == (long)sizeof(header) + 0x4321L);
+
+	/* Reject the former parser's truncated first word as a different board. */
+	errno = 0;
+	file_length = -1;
+	assert(httpd_upload_image_header_check(
+		header, sizeof(header), TEST_IMAGE_MAGIC,
+		"H3C", &file_length) == HTTPD_UPLOAD_IMAGE_PRODUCT_MISMATCH);
+	assert(errno == EACCES);
+	assert(file_length == -1);
 
 	/* A valid prefix must not authorize a different product ID. */
 	memset(header + HTTPD_UPLOAD_IMAGE_PRODUCT_ID_OFFSET, 0,

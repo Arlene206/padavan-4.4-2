@@ -85,6 +85,21 @@ assert actual == expected, (actual.hex(), expected.hex())
 print("mkimage 23-byte product ID is emitted without truncation: PASS")
 PY
 
+# Multi-word IDs from board.h must survive the Makefile and image field intact.
+MULTIWORD_PRODUCT_ID="H3C TX1801 Plus"
+run_image "$MULTIWORD_PRODUCT_ID" "$TMP_DIR/multiword.trx"
+python3 - "$TMP_DIR/multiword.trx" "$MULTIWORD_PRODUCT_ID" "$PRODUCT_ID_OFFSET" "$PRODUCT_ID_SIZE" <<'PY'
+import pathlib
+import sys
+
+image = pathlib.Path(sys.argv[1]).read_bytes()
+expected = sys.argv[2].encode("ascii").ljust(int(sys.argv[4]), b"\\0")
+offset = int(sys.argv[3])
+actual = image[offset:offset + int(sys.argv[4])]
+assert actual == expected, (actual.hex(), expected.hex())
+print("mkimage multi-word board product ID is emitted intact: PASS")
+PY
+
 # Short IDs must retain canonical zero padding in the complete field.
 run_image "$SHORT_PRODUCT_ID" "$TMP_DIR/short.trx"
 python3 - "$TMP_DIR/short.trx" "$SHORT_PRODUCT_ID" "$PRODUCT_ID_OFFSET" "$PRODUCT_ID_SIZE" <<'PY'
