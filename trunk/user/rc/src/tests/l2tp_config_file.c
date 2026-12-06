@@ -9,6 +9,7 @@
 
 /* Inject one interrupted fsync without relying on GNU ld --wrap. */
 static int l2tp_test_fsync_interrupt_call = -1;
+static int l2tp_test_fsync_fail_call = -1;
 static int l2tp_test_fsync_call_count;
 static int l2tp_test_fsync_always_interrupt;
 
@@ -19,6 +20,10 @@ l2tp_test_fsync(int fd)
 	if (l2tp_test_fsync_always_interrupt ||
 	    l2tp_test_fsync_call_count == l2tp_test_fsync_interrupt_call) {
 		errno = EINTR;
+		return -1;
+	}
+	if (l2tp_test_fsync_call_count == l2tp_test_fsync_fail_call) {
+		errno = EIO;
 		return -1;
 	}
 	return fsync(fd);
@@ -193,10 +198,36 @@ test_fsync_retries_eintr(const char *directory, const char *config)
 	status = l2tp_config_file_publish(directory, "l2tp.conf",
 					  write_text, (void *)"resumed after EINTR");
 	l2tp_test_fsync_interrupt_call = -1;
-	if (status != 0 || l2tp_test_fsync_call_count != 2)
+	if (status != 0 || l2tp_test_fsync_call_count != 3)
 		return -1;
 	if (read_path(config, content, sizeof(content)) != 0 ||
 	    strcmp(content, "resumed after EINTR") != 0)
+		return -1;
+	return 0;
+}
+
+static int
+test_parent_directory_sync_failure_reports_published_file(
+	const char *directory, const char *config)
+{
+	char content[128];
+	int status;
+
+	if (write_path(config, "last good configuration") != 0)
+		return -1;
+	l2tp_test_fsync_call_count = 0;
+	l2tp_test_fsync_interrupt_call = -1;
+	l2tp_test_fsync_fail_call = 2;
+	errno = 0;
+	status = l2tp_config_file_publish(
+		directory, "l2tp.conf", write_text, (void *)"visible but not durable");
+	l2tp_test_fsync_fail_call = -1;
+	if (status != -1 || errno != EIO || l2tp_test_fsync_call_count != 2)
+		return -1;
+	if (read_path(config, content, sizeof(content)) != 0 ||
+	    strcmp(content, "visible but not durable") != 0)
+		return -1;
+	if (count_temporary_files(directory) != 0)
 		return -1;
 	return 0;
 }
@@ -269,6 +300,8 @@ main(void)
 	CHECK(test_failed_publish_preserves_existing_file_and_cleans_temp(
 		      directory, config) == 0);
 	CHECK(test_fsync_retries_eintr(directory, config) == 0);
+	CHECK(test_parent_directory_sync_failure_reports_published_file(
+		      directory, config) == 0);
 	CHECK(test_fsync_persistent_eintr_is_bounded(directory, config) == 0);
 
 	CHECK(umask(original_umask) == 0000);

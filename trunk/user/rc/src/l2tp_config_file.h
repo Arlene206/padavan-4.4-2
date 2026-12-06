@@ -164,6 +164,10 @@ l2tp_config_file_publish(const char *directory, const char *filename,
 	/* rename replaces an old symlink/hardlink without writing through it. */
 	if (rename(temporary_path, target_path) != 0)
 		goto failed;
+
+	/* Persist the directory entry installed by rename(), not only file data. */
+	if (config_file_sync_parent(target_path) != 0)
+		goto failed;
 	return 0;
 
 failed:

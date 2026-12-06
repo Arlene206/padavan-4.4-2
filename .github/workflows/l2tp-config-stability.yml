@@ -41,3 +41,22 @@ jobs:
         env:
           ASAN_OPTIONS: detect_leaks=1
         run: /tmp/l2tp_config_file
+
+      - name: Verify L2TP config parent directory is synced after rename
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          header = Path("trunk/user/rc/src/l2tp_config_file.h").read_text()
+          test = Path("trunk/user/rc/src/tests/l2tp_config_file.c").read_text()
+          publish = header.split("l2tp_config_file_publish(", 1)[1].split(
+              "#endif", 1
+          )[0]
+          rename = publish.index("rename(temporary_path, target_path)")
+          parent_sync = publish.index("config_file_sync_parent(target_path)", rename)
+          assert rename < parent_sync
+          assert "l2tp_test_fsync_fail_call = 2;" in test
+          assert "test_parent_directory_sync_failure_reports_published_file" in test
+          print("L2TP config publication syncs the parent directory and reports post-rename durability errors: PASS")
+          PY
+
