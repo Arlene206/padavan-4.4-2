@@ -46,6 +46,7 @@ extract_function "aliddns_lifecycle_lock_execute() {"
 extract_function "aliddns_lifecycle_control_start() {"
 extract_function "aliddns_start_keeper() {"
 extract_function "aliddns_check () {"
+extract_function "aliddns_keep () {"
 extract_function "aliddns_lifecycle_locked_action() {"
 extract_function "aliddns_lifecycle_lock_run() {"
 extract_function "aliddns_keeper_read_start_time() {"
@@ -169,6 +170,50 @@ expect_retry_count "1 2" 2
 expect_retry_count "2;touch $TEST_DIR/retry-injected" 2
 [ ! -e "$TEST_DIR/retry-injected" ] || { echo "retry counter evaluation executed injected text" >&2; exit 1; }
 echo "AliDDNS retry counter rejects corrupt NVRAM and clamps to bounded cooldown: PASS"
+
+# Every production failure path must enter the explicit bounded retry mode.
+# Calling aliddns_restart without "x" skips the counter and 19-minute cooldown.
+RESTART_DISPATCH_LOG="$TEST_DIR/restart-dispatch.log"
+if ! (
+	aliddns_get_status() { needed_restart=0; aliddns_enable=1; }
+	aliddns_find_keeper_pids() { ALIDDNS_KEEPER_PIDS=; }
+	aliddns_restart() {
+		[ "$#" -eq 1 ] && [ "$1" = "x" ] || return 81
+		printf '%s\\n' "$1" > "$RESTART_DISPATCH_LOG"
+	}
+	aliddns_check
+); then
+	echo "AliDDNS missing-keeper retry dispatch failed" >&2
+	exit 1
+fi
+[ "$(cat "$RESTART_DISPATCH_LOG")" = "x" ] || {
+	echo "AliDDNS missing keeper bypassed bounded retry mode" >&2
+	exit 1
+}
+echo "AliDDNS missing keeper dispatches bounded retry/cooldown: PASS"
+
+KEEPER_RESTART_DISPATCH_LOG="$TEST_DIR/keeper-restart-dispatch.log"
+if ! (
+	aliddns_start() { :; }
+	logger() { :; }
+	sleep() { :; }
+	which() { return 1; }
+	aliddns_restart() {
+		[ "$#" -eq 1 ] && [ "$1" = "x" ] || exit 82
+		printf '%s\\n' "$1" > "$KEEPER_RESTART_DISPATCH_LOG"
+		exit 0
+	}
+	aliddns_interval=1
+	aliddns_keep
+); then
+	echo "AliDDNS missing-curl retry dispatch failed" >&2
+	exit 1
+fi
+[ "$(cat "$KEEPER_RESTART_DISPATCH_LOG")" = "x" ] || {
+	echo "AliDDNS missing curl bypassed bounded retry mode" >&2
+	exit 1
+}
+echo "AliDDNS missing curl dispatches bounded retry/cooldown: PASS"
 
 # STOP must remain available when enable/configuration reads fail. STATUS
 # remains read-only; start-like operations still require checked bootstrap.

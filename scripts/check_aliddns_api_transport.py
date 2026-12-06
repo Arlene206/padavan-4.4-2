@@ -916,6 +916,13 @@ require("aliddns_nvram_read_checked aliddns_status || return $?" in status_reade
         'if nvram set aliddns_status="$B_restart"; then' in status_reader and
         'return "$aliddns_nvram_status"' in status_reader,
         "fingerprint read/write errors must not publish an unknown restart decision")
+restart_dispatch = function_body(source, "aliddns_check () {")
+restart_keep = function_body(source, "aliddns_keep () {")
+require('aliddns_restart x' in restart_dispatch and
+        'aliddns_restart\\n' not in restart_dispatch and
+        '&& aliddns_restart x' in restart_keep and
+        '&& aliddns_restart\\n' not in restart_keep,
+        "missing-keeper and missing-curl recovery must enter the explicit bounded retry/cooldown mode")
 restart_cancel = function_body(source, "aliddns_restart_cancel_requested() {")
 restart_loop = function_body(source, "aliddns_restart () {")
 nvram_writer = function_body(source, "aliddns_nvram_write_checked() {")
@@ -944,6 +951,9 @@ restart_loop = function_body(source, "aliddns_restart () {")
 require('if [ -f "$relock" ]' in restart_loop and
         restart_loop.count('cat "$relock"') == 2 and "cat $relock" not in restart_loop,
         "both retry cooldown branches must read one quoted lock pathname")
+require("AliDDNS missing keeper dispatches bounded retry/cooldown: PASS" in lifecycle_test and
+        "AliDDNS missing curl dispatches bounded retry/cooldown: PASS" in lifecycle_test,
+        "production keeper failure paths must be regression-tested through the bounded retry mode")
 require("existing and newly-created retry-lock paths preserve spaces: PASS" in lifecycle_test and
         "for cat_arg do" in lifecycle_test and
         'ALIDDNS_RELOCK_PATH="$TEST_DIR/retry lock created"' in lifecycle_test,

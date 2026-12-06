@@ -1,3 +1,9 @@
+## 2026-12-06 18:57 CST (UTC+8) — Route production AliDDNS recovery callers through bounded retry mode
+
+- Follow-up to `9c44e3a5`: the new retry-counter normalizer/cooldown was implemented inside `aliddns_restart()`'s explicit `x` branch, but both real production failure callers invoked `aliddns_restart` without an argument. `aliddns_check()` (missing keeper) and `aliddns_keep()` (missing curl) therefore bypassed the increment, lock and bounded 19-minute cooldown and relaunched immediately. The earlier host test exercised `aliddns_restart x` directly but did not verify that production dispatch reached it.
+- Changed both failure call sites to `aliddns_restart x`. Added runtime lifecycle regressions proving missing-keeper and missing-curl paths pass the explicit `x` selector; the source contract rejects regressions to the no-argument calls.
+- Parent main `9c44e3a5f83bcba7ed403f392f8dc90a61b1a756`; exact-parent Actions on 9c: AliDDNS transport #47640600750 PASS, HTTPD #47640600809 PASS, AI handoff #47640600654 PASS, process inventory #47640600629 PASS, 802.1x #47640600700 PASS, MiniUPnP UDP #47640600688 PASS, NFQUEUE #47640600775 PASS and select #47640600726 PASS. XY-C1 #47640600702 was still IN_PROGRESS with Build/TRX/artifact pending at last inspection. This caller-wiring slice's exact-head Actions are pending; hardware L4 NOT VERIFIED.
+
 ## 2026-12-06 18:50 CST (UTC+8) — Clamp corrupt AliDDNS retry counters into the cooldown
 
 - Review of `aliddns_restart()` found that its persistent `aliddns_renum` NVRAM value was passed unvalidated to unquoted `expr $aliddns_renum + 1`. Although the key is internally maintained, damaged or externally modified NVRAM could make `expr` fail or receive extra words; the resulting empty/non-numeric value then failed the numeric threshold comparison and skipped the 19-minute retry cooldown.

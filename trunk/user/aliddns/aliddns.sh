@@ -455,7 +455,7 @@ if [ "$aliddns_enable" = "1" ] ; then
 	else
 		aliddns_find_keeper_pids || return 1
 		if [ -z "$ALIDDNS_KEEPER_PIDS" ] || [ ! -s "`which curl`" ]; then
-			aliddns_restart
+			aliddns_restart x
 		fi
 	fi
 fi
@@ -466,7 +466,7 @@ aliddns_start
 logger -t "【AliDDNS动态域名】" "守护进程启动"
 while true; do
 sleep "$aliddns_interval"
-[ ! -s "`which curl`" ] && aliddns_restart
+[ ! -s "`which curl`" ] && aliddns_restart x
 #nvramshow=`nvram showall | grep '=' | grep aliddns | awk '{print gensub(/'"'"'/,"'"'"'\"'"'"'\"'"'"'","g",$0);}'| awk '{print gensub(/=/,"='\''",1,$0)"'\'';";}'` && eval $nvramshow
 if aliddns_nvram_read_checked aliddns_enable; then
 	aliddns_runtime_enable=$aliddns_nvram_value
