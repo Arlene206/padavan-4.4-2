@@ -44,6 +44,7 @@
 #include "lpd_remove.h"
 #include "linksupport.h"
 #include "gethostinfo.h"
+#include "lprng_checkpc_mkdir_policy.h"
 
 /**** ENDINCLUDE ****/
 
@@ -268,26 +269,10 @@ int main( int argc, char *argv[], char *envp[] )
 
 void mkdir_path( char *path )
 {
-	struct stat statb;
-	char *s;
-
-	if( ! stat(path,&statb) ){
-		s = strrchr(path,'/');
-		if( s ){
-			*s = 0;
-			mkdir_path(path);
-			*s = '/';
-			if( mkdir( path, 0755 ) ){
-				FPRINTF(STDERR,"You cannot mkdir %s - something is wrong",
-						path );
-				exit(1);
-			}
-		} else {
-			FPRINTF(STDERR,"You cannot stat %s - something is wrong",
-				path );
-			exit(1);
-		}
-		
+	if( lprng_checkpc_mkdir_path(path) < 0 ){
+		FPRINTF(STDERR,"You cannot mkdir %s - %s",
+			path, Errormsg(errno) );
+		exit(1);
 	}
 }
 

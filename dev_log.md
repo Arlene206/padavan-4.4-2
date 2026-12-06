@@ -1,3 +1,10 @@
+## 2026-12-06 — Repair recursive LPD lockfile-directory creation
+
+- `checkpc -f` called `mkdir_path()` only after `stat()` reported the configured LPD lockfile directory missing, but `mkdir_path()` recursed only when `stat(path)` succeeded. A genuinely missing directory was therefore silently left absent; an existing directory incorrectly fell into redundant `mkdir()` calls and failed with EEXIST.
+- Replaced the inverted recursive helper with a recursive policy: existing directories are idempotent, missing parents are created in order, non-ENOENT stat failures and non-directory components fail closed, and an EEXIST race is accepted only after rechecking that the path is a directory. The existing Fix-only caller gate and stat()-based directory-symlink compatibility are preserved.
+- Added GNU89/ASan/UBSan regression coverage for nested creation, idempotence, regular-file obstruction, directory symlink compatibility, concurrent EEXIST creation and invalid inputs. Local host compile/run PASS. The source contract and integrated LPRng GitHub Actions checks for THIS COMMIT are pending at publication.
+- `checkpc` is excluded from the current LPRng `TARGET` / active `ALL_OBJS`; this improves the source utility but does not establish firmware L3 for that binary. Physical router/hardware L4 remains NOT VERIFIED.
+
 ## 2026-12-06 — Close UDPXY listener descriptor zero on setup failure
 
 - `setup_listener()` used `if (lsock)` when cleaning up a socket after bind/listen/setup failure. File descriptor 0 is valid, so when standard input was closed and `socket()` returned 0, that failed listener leaked. When `socket()` returned -1, the condition was also true and attempted `close(-1)`, potentially overwriting the original socket error.
