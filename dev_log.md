@@ -1,3 +1,12 @@
+## 2026-12-06 — Update AliDDNS process-discovery source contract for exact error propagation
+
+- Exact AliDDNS #47668036518 on `0ccb81d36e2c9bafa76d89445325fd3741c053a4`: all shell lifecycle, API, IPv4/IPv6, DNS, CA and retry-lock regressions passed. Python source contract failed only on its stale requirement that the two `aliddns_find_keeper_pids` callers collapse errors to status 1.
+- Production now propagates exact process-inventory status with `aliddns_find_keeper_pids || return $?` without weakening fail-closed behavior. Updated the static contract to match. No firmware-source change in this checker/docs-only slice.
+- AI handoff #47668036583 PASS; Process inventory #47668036586 PASS. XY-C1 #47667866384 for product-source SHA `ae68adcf`: detector PASS, Build running, TRX/artifact pending.
+- Current firmware L3 not yet verified; older L3 at `d1d1abb...` only. Physical L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Isolate AliDDNS fingerprint retry fixture from later lock tests
 
 - Exact AliDDNS #47667866431 on `ae68adcf725df08ef18308fc9a492b960291e317`: shell syntax, signed API, IPv4/IPv6, DNS lookup and custom-script tests PASS. The new fingerprint persistence/retry assertions also PASS, including close failure, write failure and close → write → start order. A later pre-existing retry-lock symlink test then failed because the integration fixture's `aliddns_restart` / `aliddns_close` stubs were still installed in the shared shell.

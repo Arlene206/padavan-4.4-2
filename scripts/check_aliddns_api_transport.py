@@ -483,7 +483,7 @@ require('aliddns_stop_keeper' in keeper_close and
         'ps -w' not in source and 'kill_ps' not in source and
         'eval $(ps' not in source,
         "AliDDNS close must not use broad ps/grep/eval process selection")
-require('aliddns_find_keeper_pids || return 1' in lifecycle_check and
+require('aliddns_find_keeper_pids || return $?' in lifecycle_check and
         'aliddns_close || return $?' in lifecycle_check and
         'ps -w' not in lifecycle_check and
         lifecycle_control_start.index('aliddns_close || return $?') <

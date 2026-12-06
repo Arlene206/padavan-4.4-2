@@ -1,31 +1,29 @@
 ## Current repository state
 
-- Active main parent for the AliDDNS regression-fixture correction: `ae68adcf725df08ef18308fc9a492b960291e317`. The source fix is commit `ae68adcf725df08ef18308fc9a492b960291e317` (parent `eede25a60aae20a18e6605ffe145a4ad7e2aa97f`). Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only.
-- Source fix separates config fingerprint comparison from commit. `aliddns_check()` now stops the previous keeper before persisting the new fingerprint and launches only after checked NVRAM persistence. Close failure leaves the old fingerprint so later checks retry; NVRAM read/close/write errors propagate.
-- Exact-head AliDDNS run #47667866431 on `ae68adcf`: shell syntax, signed API, IPv4, WAN IPv6, DNS lookup and custom-script tests PASS; lifecycle script reaches the new regression, which PASSes its fingerprint comparison, close/write retry and event-order checks, but later fails at the existing symlink retry-lock fixture. Cause: the new integration test overrides `aliddns_restart` and `aliddns_close` in the shared test shell; those stubs leak into subsequent lock tests. THIS COMMIT wraps the integration case in a subshell, isolating the overrides. This is a test fixture correction, not a production-code rollback.
-- Exact-head AI docs #47667866475 is recorded separately and must be inspected. XY-C1 #47667866384 is running against source SHA `ae68adcf`; require firmware detector, Build, TRX and artifact upload results before L3.
-- On previous product source SHA `d1d1abbdbcb2368921c83f97a8aae5dfd417c186`, XY-C1 #47663976954 passed Build/TRX/artifact. That does not cover ae68adcf or its AliDDNS source change. Physical-router L4 remains NOT VERIFIED.
-- Wireless regression is exact-head PASS on ancestor `eede25a60aae20a18e6605ffe145a4ad7e2aa97f`; full run #47666770866. Host regressions and workflow-size guard on that SHA also PASS.
-- AliyunDrive WebDAV source at `a67b4cb0d1dba9899ea5fada914f25140d9b50d7` passed lifecycle #47642662402 and process inventory #47642662399; main is a descendant.
-- Legacy PR #1 CLOSED/unmerged; 13 paths reviewed. CA bootstrap/OpenSSL 3 EVP_MAC HMAC-SHA1 work already exists in main from ancestor `74b66ff960457379518d13c723c44a3515e6a228`; nothing missing to port. Old branch untouched.
+- Current main parent: `0ccb81d36e2c9bafa76d89445325fd3741c053a4`; product-source change is `ae68adcf725df08ef18308fc9a492b960291e317` (fingerprint persistence after keeper close), with lifecycle fixture isolation in `0ccb81d36e2c9bafa76d89445325fd3741c053a4`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched.
+- AliDDNS run #47668036518 on exact `0ccb81d`: all shell tests PASS, including the new read/write retry and close → write → start order regression. Its Python source checker failed only because an old assertion still demanded `aliddns_find_keeper_pids || return 1`; the production call now returns the exact process-discovery status with `|| return $?` and remains fail-closed. THIS COMMIT updates that stale checker expectation only.
+- AI docs #47668036583 PASS and Process lifecycle inventory #47668036586 PASS on `0ccb81d`. Other exact-host runs should be inspected. XY-C1 #47667866384 is attached to product-source SHA `ae68adcf`; detector PASS, Build in progress, TRX/artifact pending at the last inspection.
+- Prior exact source L3 remains only `d1d1abbdbcb2368921c83f97a8aae5dfd417c186` (#47663976954 Build/TRX/artifact PASS); no current AliDDNS L3 claim. Physical-router L4 NOT VERIFIED.
+- Wireless exact SHA `eede25a60aae20a18e6605ffe145a4ad7e2aa97f`: Wireless #47666770866, AI #47666770897, HTTPD #47666770882, 802.1x #47666770936, NFQUEUE #47666770922, UDP #47666770904, select #47666770923 and workflow-size #47666770944 all PASS. XY-C1 #47666770941 host-only; firmware stages SKIPPED.
+- AliyunDrive WebDAV source `a67b4cb0d1dba9899ea5fada914f25140d9b50d7`: lifecycle #47642662402 and process inventory #47642662399 PASS; main is descendant.
+- Legacy PR #1 CLOSED/unmerged; all 13 paths reviewed and superseded by ancestor main import `74b66ff960457379518d13c723c44a3515e6a228`; no missing work to port.
 
 ## Active task
 
-1. Inspect THIS COMMIT's exact-head AliDDNS lifecycle/transport Actions. Require lifecycle regression and Python source checker to PASS after subshell fixture isolation.
-2. Inspect the matching XY-C1 run for source SHA `ae68adcf`: detector, Build, TRX and artifact upload. L3 only if all stages PASS on the same source SHA.
-3. Continue another caller-backed reliability fix while Actions are pending; no backup mutation, no PR reopening.
+1. Inspect exact-head AliDDNS run for THIS COMMIT; require full shell suite and updated Python source checker to PASS.
+2. Finish inspecting XY-C1 #47667866384 against the AliDDNS production SHA `ae68adcf`, requiring Build, TRX and artifact upload PASS on that same product tree before L3.
+3. Continue a distinct caller-backed reliability fix while pending Actions run; keep backup immutable.
 
 ## Verification boundary
 
-- `ae68adcf725df08ef18308fc9a492b960291e317`: source syntax PASS; API transport PASS; IPv4 discovery PASS; WAN IPv6 discovery PASS; DNS lookup lifecycle PASS; custom-script lifecycle PASS; AliDDNS lifecycle fails after new tests because temporary test overrides leaked into subsequent lock tests. Corrected test isolation is THIS COMMIT; exact rerun pending.
-- Parent `eede25a`: Wireless, AI docs, HTTPD, 802.1x, NFQUEUE, UDP, select and workflow-size PASS. XY-C1 #47666770941 was host-only; firmware stages SKIPPED.
-- XY-C1 #47667866384 for the AliDDNS source commit was in progress when captured; no L3 result inferred.
-- Previous AliDDNS firmware L3 remains only on `d1d1abb... ` (#47663976954); current source L3 is pending. Physical L4 NOT VERIFIED.
-- PR #1 preservation review complete; no remaining port required.
+- On `0ccb81d`: all AliDDNS shell regressions PASS, including fingerprint comparison/persistence and retry after failed close; source checker FAIL solely on stale `find_keeper_pids || return 1` matcher. THIS COMMIT updates the matcher to the exact-status propagation now implemented.
+- AI docs and Process inventory Actions PASS on `0ccb81d`.
+- XY-C1 #47667866384 detector PASS, Build running, TRX/artifact pending on product source `ae68adcf`; no L3 result until all three target stages pass.
+- AliDDNS firmware L3 still only on earlier `d1d1abb...`; physical router L4 NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch live main and resolve THIS COMMIT. Inspect exact-head AliDDNS lifecycle run and source checker; verify the isolated test no longer contaminates retry-lock cases. Poll XY-C1 for `ae68adcf` through detector, Build, TRX and artifact upload. Fix any first causal failure in an atomic main commit, then continue the next independent caller-backed defect.
+Fetch live main, inspect this commit's exact-head AliDDNS lifecycle/source-contract Actions, and confirm the checker passes. Inspect XY-C1 #47667866384 Build, TRX and upload. If the source checker reveals another stale predicate, correct it without changing runtime behavior; if target build fails, use the first toolchain error and repair the production source.
 
 ## Mandatory handoff checkpoint
 
