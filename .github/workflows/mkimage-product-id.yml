@@ -1,0 +1,28 @@
+name: mkimage product ID producer regression
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/mkimage-product-id.yml"
+      - "scripts/tests/mkimage_product_id.sh"
+      - "trunk/tools/mkimage/src/**"
+      - "trunk/vendors/Ralink/Makefile"
+  pull_request:
+    paths:
+      - ".github/workflows/mkimage-product-id.yml"
+      - "scripts/tests/mkimage_product_id.sh"
+      - "trunk/tools/mkimage/src/**"
+      - "trunk/vendors/Ralink/Makefile"
+
+permissions:
+  contents: read
+
+jobs:
+  product-id:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile mkimage and verify bounded product ID encoding
+        run: sh scripts/tests/mkimage_product_id.sh

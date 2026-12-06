@@ -1,3 +1,11 @@
+## 2026-12-06 UTC — Reject mkimage product IDs that cannot fit the firmware header
+
+- Producer/consumer review found that HTTPD rejects product IDs longer than the 23-byte U-Boot tail field, but `mkimage` still used `strncpy(..., MAX_STRING)` and silently truncated an overlong `-n` value. This can make a generated image's embedded identity differ from the selected board ID. An omitted or empty `-n` also generated a blank identity.
+- Validate non-empty `-n` and the `MAX_STRING` byte limit immediately after argument parsing and before opening the destination with `O_TRUNC`. Listing an existing image with `-l` remains unaffected.
+- Add a command-level host regression that compiles the real mkimage source, checks exact 23-byte field output and short-ID zero padding, then verifies overlong, empty and omitted IDs fail without truncating an existing output. A focused Actions workflow runs the test; XY-C1 firmware validation also triggers on `trunk/tools/mkimage/src/**` for the same-SHA build/TRX/artifact gate.
+- Exact-head CI is pending after publication. No local firmware image or physical router L4 test is claimed.
+
+---
 ## 2026-12-06 UTC — Make reset_ss publication directory-race safe
 
 - `reset_ss.sh` preflighted the final target, but published with plain `mv -f`. A directory created after the check could turn that move into a successful container move and place the staged file inside `start_script.sh/`.

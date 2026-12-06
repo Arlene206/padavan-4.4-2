@@ -183,6 +183,7 @@ main (int argc, char **argv)
 	uint32_t ksz=0;
 	struct stat sbuf;
 	unsigned char *ptr;
+	size_t product_id_length;
 	char *name = "";
 
 	cmdname = *argv;
@@ -282,6 +283,25 @@ NXTARG:		;
 
 	if ((argc != 1) || ((lflag ^ dflag) == 0))
 		usage();
+
+	/*
+	 * The product ID is stored in a fixed-width 23-byte field. Do not
+	 * silently truncate a board ID: HTTPD validates this complete field
+	 * during upload, so a truncated image would not be installable.
+	 * Validate before opening the destination with O_TRUNC.
+	 */
+	if (!lflag) {
+		product_id_length = strlen(name);
+		if (product_id_length == 0) {
+			fprintf(stderr, "%s: product ID must not be empty\n", cmdname);
+			exit(EXIT_FAILURE);
+		}
+		if (product_id_length > MAX_STRING) {
+			fprintf(stderr, "%s: product ID exceeds the %d-byte image field\n",
+				cmdname, MAX_STRING);
+			exit(EXIT_FAILURE);
+		}
+	}
 
 	if (!eflag) {
 		ep = addr;
