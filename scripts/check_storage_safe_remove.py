@@ -2554,11 +2554,27 @@ for signature in (
             "download daemon must publish a staged mount link without deleting the live path")
 
 media_publish = body(storage, "storage_media_link_publish(")
-require("storage_media_link_pair_status(dest_dir, link_path)" in media_publish and
-        "force_first_valid != 0 && force_first_valid != 1" in media_publish and
-        "create_mp_link_status(dest_dir, staged_path, force_first_valid)" in media_publish and
-        "rename(staged_path, link_path)" in media_publish,
-        "shared media-link publisher must constrain names and atomically publish")
+media_publish_compact = "".join(media_publish.split())
+require("storage_media_link_pair_status(dest_dir,link_path)" in media_publish_compact and
+        "force_first_valid!=0&&force_first_valid!=1" in media_publish_compact and
+        "config_file_open_parent_dir(link_path,target_name,sizeof(target_name))" in media_publish_compact and
+        "fstat(directory_fd,&parent_info)" in media_publish_compact and
+        "storage_media_link_parent_status(" in media_publish and
+        "storage_media_link_destination_at_status(directory_fd,target_name)" in media_publish_compact and
+        "create_mp_link_at(dest_dir,directory_fd,staged_name,force_first_valid)" in media_publish_compact and
+        "storage_media_link_publish_staged_at(directory_fd,staged_name,target_name,&staged_info)" in media_publish_compact and
+        "config_file_sync_fd(directory_fd)" in media_publish_compact and
+        media_publish_compact.index("storage_media_link_publish_staged_at(") <
+        media_publish_compact.index("config_file_sync_fd(directory_fd)") and
+        "storage_media_link_remove_staged_at(directory_fd,staged_name,&staged_info)" in media_publish_compact and
+        "rename(staged_path,link_path)" not in media_publish_compact,
+        "shared media-link publisher must pin its parent, constrain names, atomically publish and sync") 
+require("storage_media_link_leaf_name_status(" in media_link_policy and
+        "storage_media_link_destination_at_status(" in media_link_policy and
+        "storage_media_link_publish_staged_at(" in media_link_policy and
+        "storage_media_link_remove_staged_at(" in media_link_policy and
+        "renameat(directory_fd,staged_name,directory_fd,link_name)" in "".join(media_link_policy.split()),
+        "descriptor-relative media-link policy must validate and atomically publish the staged symlink")
 
 require("storage_nfs_export_first_error" in mount_link_policy and
         "storage_nfs_export_errno_or_eio" in mount_link_policy_test and

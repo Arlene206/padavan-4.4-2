@@ -1,3 +1,9 @@
+## 2026-12-06 — Align safe-remove contract with descriptor-pinned media publisher
+
+- Exact `8c9736b2fd3ac265187986e3a0201615c3ab5538` storage-hotplug #47650026296 passed the first 57 job steps and then failed only in `scripts/check_storage_safe_remove.py`: its final shared-publisher contract still expected `create_mp_link_status(dest_dir, staged_path, ...)` followed by pathname `rename(staged_path, link_path)`.
+- Production now pins the validated parent directory and uses `create_mp_link_at()`, staged inode validation, `renameat()`, identity-checked `unlinkat()` cleanup, then `config_file_sync_fd(directory_fd)`. Updated the source contract to require every descriptor-relative safety/durability boundary and the helper's name-validation policy; no production logic or existing regression assertion was weakened.
+- Exact `8c9736b2` process umbrella #47650026209 was IN_PROGRESS at step 86 with no failed step. Its XY-C1 #47650026248 completed HOST-ONLY (firmware build skipped for a docs/checker-only commit). The production-source XY-C1 #47649516572 on `f55e7392` was still building; TRX/artifact not yet complete.
+
 ## 2026-12-06 — Correct Python newline escapes in storage mount-link checkers
 
 - Exact process umbrella #47649516620 on production/source commit `f55e73922639bfce7ad9c268ef621e0c5a7d9366` failed at `check_process_lifecycle_integration.py` because the C function selector contained two literal backslashes before `n`; Python therefore searched for the characters `\\n` instead of the newline separating `static int` and `create_mp_link_impl(`.
