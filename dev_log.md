@@ -1,3 +1,11 @@
+## 2026-12-06 — Reject untrusted parents for private FRP credentials
+
+- The FRP credential script is executed by the privileged boot path. A 0700 file and single-link inode are not sufficient when group/other users can write its parent directory and replace the pathname after validation.
+- Before creating, repairing or accepting the sensitive FRP script, validate both `/etc` and `/etc/storage` as real directories owned by the current privileged writer and reject group/world-writable modes. This follows the existing Firefly configuration-directory trust boundary.
+- Added fault regressions for writable parent and storage-root directories, wired the complete copyscripts/CA/storage shell regression into the FRP lifecycle workflow, and extended its source contract. No local checkout is available, so local shell execution was NOT RUN; exact-head Actions are required. Physical router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Make chomp safe for empty and one-byte strings
 
 - The public `chomp(s)` macro formed `s + strlen(s) - 1`, which is before the object for an empty string; its `c > s` guard also left a one-byte CR/LF string untrimmed.

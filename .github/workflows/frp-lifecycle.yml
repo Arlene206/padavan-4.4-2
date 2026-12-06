@@ -22,6 +22,7 @@ on:
       - "trunk/user/scripts/files/usr/bin/autostart.sh"
       - "trunk/user/frp/frp_script.sh"
       - "trunk/user/scripts/files/usr/bin/copyscripts.sh"
+      - "trunk/user/scripts/tests/copyscripts_ca_status.sh"
       - "trunk/user/rc/src/services.c"
       - "trunk/user/rc/src/rc.h"
       - "trunk/user/rc/src/rc.c"
@@ -52,6 +53,7 @@ on:
       - "trunk/user/scripts/files/usr/bin/autostart.sh"
       - "trunk/user/frp/frp_script.sh"
       - "trunk/user/scripts/files/usr/bin/copyscripts.sh"
+      - "trunk/user/scripts/tests/copyscripts_ca_status.sh"
       - "trunk/user/rc/src/services.c"
       - "trunk/user/rc/src/rc.h"
       - "trunk/user/rc/src/rc.c"
@@ -105,5 +107,9 @@ jobs:
         run: sh -n trunk/user/frp/tests/frp_lock.sh
       - name: Run FRP lifecycle serialization regression
         run: sh trunk/user/frp/tests/frp_lock.sh
+      - name: Check persistent storage seeding regression shell syntax
+        run: sh -n trunk/user/scripts/tests/copyscripts_ca_status.sh
+      - name: Run persistent storage and CA trust-store boundary regression
+        run: sh trunk/user/scripts/tests/copyscripts_ca_status.sh
       - name: Verify FRP supervision source contract
         run: python3 scripts/check_frp_lifecycle.py

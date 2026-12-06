@@ -37,6 +37,7 @@ web_ex = (ROOT / "trunk/user/httpd/src/web_ex.c").read_text()
 script_policy = (ROOT / "trunk/user/httpd/src/httpd_script_policy.h").read_text()
 script_policy_test = (ROOT / "trunk/user/httpd/src/tests/httpd_script_policy.c").read_text()
 copy_scripts = (ROOT / "trunk/user/scripts/files/usr/bin/copyscripts.sh").read_text()
+copy_scripts_test = (ROOT / "trunk/user/scripts/tests/copyscripts_ca_status.sh").read_text()
 frp_ui = (ROOT / "trunk/user/www/n56u_ribbon_fixed/Advanced_frp.asp").read_text()
 workflow = (ROOT / ".github/workflows/frp-lifecycle.yml").read_text()
 frp_makefile = (ROOT / "trunk/user/frp/Makefile").read_text()
@@ -545,6 +546,20 @@ require("# The persistent FRP script contains tokens and dashboard credentials."
         'copyscripts_enforce_existing_mode=${4:-0}' in copy_scripts and
         copy_scripts.count('if [ "$copyscripts_enforce_existing_mode" = "1" ]') >= 2,
         "boot must use exclusive no-follow FRP publication and enforce mode 0700 without overwriting user content")
+frp_seed_body = function_body(copy_scripts, "seed_storage_file() {")
+trusted_storage_loop = 'for copyscripts_trusted_dir in "$copyscripts_storage_parent" "$copyscripts_storage_root"; do'
+require('copyscripts_storage_uid=$(id -u)' in frp_seed_body and
+        trusted_storage_loop in frp_seed_body and
+        "copyscripts_trusted_dir_info=$(stat -c '%u %a'" in frp_seed_body and
+        'copyscripts_trusted_dir_mode=$((0$2))' in frp_seed_body and
+        '[ $((copyscripts_trusted_dir_mode & 0022)) -ne 0 ]' in frp_seed_body and
+        frp_seed_body.index(trusted_storage_loop) <
+        frp_seed_body.index('if [ -e "$copyscripts_destination_path" ]'),
+        "FRP seed must validate owner and write permissions on both storage path components before touching credentials")
+require("copyscripts sensitive storage parent and root trust enforcement: PASS" in copy_scripts_test and
+        "group/world-writable FRP storage root was accepted" in copy_scripts_test and
+        "group/world-writable FRP storage parent was accepted" in copy_scripts_test,
+        "copyscripts regression must reject writable parent and storage root")
 require("HTTPD_FILE_TYPE_PRIVATE_SCRIPT" in script_policy and
         "httpd_script_file_mode" in script_policy and "0700" in script_policy and
         "httpd_script_file_read_allowed" in script_policy and

@@ -316,6 +316,29 @@ seed_storage_file "$tmp/source.sh" "$tmp/storage/existing.sh" 755
 [ "$(cat "$tmp/storage/existing.sh")" = "operator config" ]
 [ "$(stat -c %a "$tmp/storage/existing.sh")" = 600 ]
 
+# A 0700 leaf is not private if either directory component can be renamed
+# by another user. Reject writable /etc or /etc/storage equivalents first.
+chmod 0777 "$tmp/storage"
+copyscripts_seed_status=0
+if seed_storage_file "$tmp/source.sh" "$tmp/storage/frp-writable-root.sh" 700 1; then
+	echo "group/world-writable FRP storage root was accepted" >&2
+	exit 1
+fi
+[ "$copyscripts_seed_status" -eq 1 ]
+[ ! -e "$tmp/storage/frp-writable-root.sh" ]
+chmod 0755 "$tmp/storage"
+
+chmod 0777 "$tmp"
+copyscripts_seed_status=0
+if seed_storage_file "$tmp/source.sh" "$tmp/storage/frp-writable-parent.sh" 700 1; then
+	echo "group/world-writable FRP storage parent was accepted" >&2
+	exit 1
+fi
+[ "$copyscripts_seed_status" -eq 1 ]
+[ ! -e "$tmp/storage/frp-writable-parent.sh" ]
+chmod 0700 "$tmp"
+echo "copyscripts sensitive storage parent and root trust enforcement: PASS"
+
 # FRP credentials must use exclusive publication and stay private even when
 # an operator-managed regular file already exists.
 copyscripts_seed_status=0

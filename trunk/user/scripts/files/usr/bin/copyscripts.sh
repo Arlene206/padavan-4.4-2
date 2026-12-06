@@ -366,6 +366,42 @@ seed_storage_file() {
 		return 1
 	fi
 
+	# A private 0700 credential file is not safe when an untrusted user can
+	# rename its directory entry. Validate both /etc and /etc/storage before
+	# seeding the root-executed FRP script.
+	if [ "$copyscripts_enforce_existing_mode" = "1" ]; then
+		copyscripts_storage_uid=$(id -u) || {
+			logger -t "启动脚本" "无法验证敏感存储目录所有者"
+			copyscripts_seed_status=1
+			return 1
+		}
+		copyscripts_storage_parent=${copyscripts_storage_root%/*}
+		for copyscripts_trusted_dir in "$copyscripts_storage_parent" "$copyscripts_storage_root"; do
+			if [ -L "$copyscripts_trusted_dir" ] || [ ! -d "$copyscripts_trusted_dir" ]; then
+				logger -t "启动脚本" "拒绝不可信敏感存储目录：$copyscripts_trusted_dir"
+				copyscripts_seed_status=1
+				return 1
+			fi
+			copyscripts_trusted_dir_info=$(stat -c '%u %a' "$copyscripts_trusted_dir") || {
+				logger -t "启动脚本" "无法验证敏感存储目录元数据：$copyscripts_trusted_dir"
+				copyscripts_seed_status=1
+				return 1
+			}
+			set -- $copyscripts_trusted_dir_info
+			if [ "$#" -ne 2 ] || [ "$1" != "$copyscripts_storage_uid" ]; then
+				logger -t "启动脚本" "敏感存储目录所有者不可信：$copyscripts_trusted_dir"
+				copyscripts_seed_status=1
+				return 1
+			fi
+			copyscripts_trusted_dir_mode=$((0$2))
+			if [ $((copyscripts_trusted_dir_mode & 0022)) -ne 0 ]; then
+				logger -t "启动脚本" "敏感存储目录可被组或其他用户写入：$copyscripts_trusted_dir"
+				copyscripts_seed_status=1
+				return 1
+			fi
+		done
+	fi
+
 	copyscripts_parent_dir=${copyscripts_destination_path%/*}
 	if [ -L "$copyscripts_parent_dir" ] || [ ! -d "$copyscripts_parent_dir" ]; then
 		logger -t "启动脚本" "拒绝非目录或符号链接父路径：$copyscripts_parent_dir"
