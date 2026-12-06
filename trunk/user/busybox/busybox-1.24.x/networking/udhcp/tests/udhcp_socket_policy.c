@@ -1,0 +1,55 @@
+/* GNU89 regression tests for DHCP socket error preservation across close. */
+#include <assert.h>
+#include <errno.h>
+#include <stdio.h>
+
+#include "udhcp_socket_policy.h"
+
+static int
+simulate_failed_io_cleanup(int operation_status, int operation_errno,
+                           int close_errno)
+{
+    int saved_errno;
+
+    errno = operation_errno;
+    saved_errno = errno;
+
+    /* A close(2) failure may overwrite the errno from the failed I/O. */
+    errno = close_errno;
+    if (operation_status < 0)
+        errno = udhcp_socket_operation_errno(operation_status, saved_errno);
+    return errno;
+}
+
+static void
+test_failed_socket_operations_keep_the_primary_error(void)
+{
+    assert(simulate_failed_io_cleanup(-1, EACCES, EBADF) == EACCES);
+    assert(simulate_failed_io_cleanup(-1, EADDRINUSE, EINTR) == EADDRINUSE);
+    assert(simulate_failed_io_cleanup(-1, ECONNREFUSED, EIO) == ECONNREFUSED);
+}
+
+static void
+test_errno_less_socket_failure_maps_to_eio(void)
+{
+    assert(simulate_failed_io_cleanup(-1, 0, EBADF) == EIO);
+    assert(simulate_failed_io_cleanup(-1, -1, EINTR) == EIO);
+    assert(udhcp_socket_operation_errno(-2, 0) == EIO);
+}
+
+static void
+test_success_does_not_invent_an_operation_error(void)
+{
+    assert(udhcp_socket_operation_errno(1, EACCES) == 0);
+    assert(udhcp_socket_operation_errno(0, EBADF) == 0);
+}
+
+int
+main(void)
+{
+    test_failed_socket_operations_keep_the_primary_error();
+    test_errno_less_socket_failure_maps_to_eio();
+    test_success_does_not_invent_an_operation_error();
+    puts("DHCP socket send errno preservation regression: PASS");
+    return 0;
+}

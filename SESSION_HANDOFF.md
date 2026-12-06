@@ -1,20 +1,19 @@
 ## Current checkpoint — 2026-12-06 UTC
 
 Live repository state at this handoff:
-- Parent `main` was `67c56a219da7b5ea81601379924f0ab8ff2fdbfa`. The CA trust-store installer now extracts into a bounded private sibling stage, validates the staged bundle and every top-level CApath file/hash link, preflights destinations, then atomically publishes regular files before relative hash links. Existing live CA directory ownership/mode is preserved.
-- The exact AliDDNS push #47618052171 on `67c56a219da7b5ea81601379924f0ab8ff2fdbfa` failed only at the final Python source contract. Shell syntax, API transport, IPv4/IPv6, DNS lookup, custom-script lifecycle, lock, fingerprint, CA bootstrap, CA/default-script status and HMAC privacy regressions all passed. The remaining stale assertion checked the live bundle variable where the production staged-bundle gate uses `$copyscripts_ca_stage_bundle`; this commit aligns the checker.
-- The previous AliDDNS run #47617783264 on `457a0bbec92423fbdc076e023c274656c3d43154` also failed only at the source contract. Checker-only commits `d7653a3acc036a2ccae2917a05305df02afaff94` and `67c56a219da7b5ea81601379924f0ab8ff2fdbfa` corrected the direct-extraction and assertion-grouping checks but left the staged-bundle variable stale.
-- HTTPD Authentication and Security #47618052133 completed SUCCESS on `67c56a2`. Process inventory #47617783240 and HTTPD #47617783273 completed SUCCESS on `457a0bb`.
-- The DNS Forwarder caller-`set -f` restoration is present from `c761f0bc1d08bfd6197771b5ebcb2aa8b44b79d9`; XY-C1 #47616054848 completed Build, TRX verification and artifact upload on that exact older SHA. Do not transfer that firmware result to the later CA changes.
-- No target MIPS/uClibc build, router flash or physical-router L4 result is claimed for the current CA installer. Frozen backup remains `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only.
+- Current development parent `main`: `21b1e7e74a3e33e1f92235a03117fb12cdeacfe7`. AliDDNS checker fix #47618433453 completed SUCCESS on this exact SHA; shell syntax, signed API, IPv4/IPv6 discovery, DNS lifecycle, custom scripts, keeper lock, fingerprint, CA bootstrap, CA/default-script status, HMAC privacy and the complete source/package/RC contract all passed.
+- The CA production installer through source commit `e93f87dbd08e686983fdcbe6b56ead79ec86ed98` has XY-C1 run #47617667719 completed SUCCESS: source input detection, Build XY-C1, TRX verification and artifact upload all passed. The five commits from that production source to current `main` change only test/checker/docs, not CA production code. No physical router L4 validation is claimed.
+- Current main's MiniUPnP UDP #47618433443, NFQUEUE SSDP #47618433408, 802.1x event-loop #47618433516, MiniUPnP select FD #47618433446, AI handoff #47618433483 and HTTPD security #47618433463 completed SUCCESS on `21b1e7e74a3e33e1f92235a03117fb12cdeacfe7`.
+- New source slice: DHCP socket send paths currently close descriptors before reporting bind/connect/send/write failures. Because `close(2)` can overwrite `errno`, diagnostics lose the primary failure. The next atomic commit introduces a shared errno policy, preserves/reset-checks the primary errno in both raw and kernel UDP send functions, and adds GNU89/ASan/UBSan regression plus source/workflow contract. Its exact-head CI is pending until commit.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only. No target router has been flashed.
 
 ## Current repository state
 
-- The source/test baseline for the isolated CA installer is in main history through `457a0bbec92423fbdc076e023c274656c3d43154`; checker-only descendants are `d7653a3acc036a2ccae2917a05305df02afaff94` and `67c56a219da7b5ea81601379924f0ab8ff2fdbfa`. This commit corrects the final staged-bundle source assertion.
-- Remote development refs remain main-only plus the frozen `backup/pre-plugin-overhaul-2026-11-14`; do not create feature branches or PRs. The backup SHA last verified is `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- Use complete blobs + one tree + one commit for multi-file logical edits; move main only with a non-forced compare-and-swap against the exact parent SHA. Never force-push or touch the backup.
-- The GitHub data API is the active development interface. Do not claim local tests, a local toolchain build, hardware checks or a firmware flash. Every Actions result must be tied to its exact head SHA.
-- The previous mandatory startup recovery is complete for this session. Do not repeat settled history; refresh live main and exact-head Actions before each write.
+- Live `main` parent for the DHCP socket send-error slice is `21b1e7e74a3e33e1f92235a03117fb12cdeacfe7`; the prior CA checker slice has exact AliDDNS L2 PASS and exact CA production XY-C1 Build/TRX/artifact PASS on its own source SHA `e93f87d`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: last verified `72f4f157a084f8184b9597ca5bf334b8080e5807`. It remains read-only and must not be moved.
+- Development is main-only: no feature branches, PRs, force pushes or backup writes. Multi-file changes use blobs + a complete tree + a single commit, then a non-forced compare-and-swap against the exact parent.
+- GitHub Actions are the only test/build evidence available in this session. Do not claim local compilation, MIPS toolchain success, device testing or router flash.
+- Startup recovery and backup check were completed earlier in this session. Do not repeat broad history audits; refresh live main and exact-head Actions before each subsequent write.
 
 ## Completed source work — Network interface ioctl errno normalization
 
@@ -61,15 +60,20 @@ Live repository state at this handoff:
 
 ## Active task
 
-1. Verify the staged CA bundle checker correction in this commit on its exact main push SHA. The prior run #47618052171 failed only in `scripts/check_aliddns_api_transport.py` after every host regression passed; the corrected contract must pin both live-bundle symlink refusal and staged-bundle regular/nonempty/readable validation.
-2. Inspect the entire AliDDNS workflow log. PASS requires shell syntax, signed API byte equivalence/privacy, public IPv4, IPv6, DNS lifecycle, custom script, keeper/lock, configuration fingerprint, CA bootstrap, CA status aggregation, HMAC helper and the full semantic source/package/RC contract. On FAIL, fix the first causal assertion or test without weakening neighboring checks; PENDING must not block independent work.
-3. After exact L2 closure, rotate to an unfinished P1 network reliability item. Start with the LAN DHCP / WAN DHCP status rows in `REFACTOR_ROADMAP.md`; read the exact current production caller and regression before changing anything. Do not rework the already-covered DHCPv6 IA timer, delegated-prefix retry or DUID tests without a newly demonstrated defect.
-4. Preserve the frozen backup. Do not infer L3 from host tests or reuse the earlier XY-C1 success on `c761f0b` for the newer CA installer; no physical-router L4 validation has been performed.
+1. Verify the new `DHCP socket send errno preservation` workflow on the exact commit SHA. The host test must pass under GNU89/`-Werror`/ASan/UBSan and the checker must prove both raw `sendto` and kernel `bind/connect/write` paths snapshot errno before close and restore it before logging.
+2. Inspect the corresponding XY-C1 run for the exact production source SHA. Require Build XY-C1, TRX verification and artifact upload to pass on that same SHA before claiming L3; hardware L4 remains unverified.
+3. The fixed defect is bounded: raw PACKET send and kernel UDP packet send previously called `close(fd)` before `bb_perror_msg()` without preserving operation errno. The code now clears errno before each failing syscall so an errno-less failure maps to EIO; close cannot replace the syscall's primary errno. The SO_BINDTODEVICE branch retains its own explicit preserve/restore path.
+4. If this workflow fails, inspect the first causal test/checker assertion and repair atomically. While it is pending, continue a separate source-backed P1 gap; do not wait idly or re-audit the already-closed CA work.
+5. Preserve the frozen backup and make no physical-router L4 claim.
 
 ## Verification boundary
 
 All results below are exact-head GitHub Actions results. Do not combine statuses from different SHAs into a single PASS claim.
 
+- SHA `21b1e7e74a3e33e1f92235a03117fb12cdeacfe7`: AliDDNS #47618433453 completed SUCCESS; all runtime regressions, including CA trust-store extraction/publication, and the final static source contract passed.
+- CA production source SHA `e93f87dbd08e686983fdcbe6b56ead79ec86ed98`: XY-C1 #47617667719 completed SUCCESS; Build XY-C1, Verify TRX output and artifact upload passed in job #145981395599. The later five commits to `21b1e7e74a3e33e1f92235a03117fb12cdeacfe7` do not change CA production source. This is L3 build evidence, not physical-router L4.
+- SHA `21b1e7e74a3e33e1f92235a03117fb12cdeacfe7`: MiniUPnP UDP #47618433443, MiniUPnP NFQUEUE #47618433408, 802.1x event-loop #47618433516, MiniUPnP select FD #47618433446, AI handoff #47618433483 and HTTPD security #47618433463 all completed SUCCESS.
+- DHCP socket send errno workflow for the next commit: not yet triggered at this checkpoint.
 - Exact AliDDNS host boundary: #47618052171 on `67c56a219da7b5ea81601379924f0ab8ff2fdbfa` failed at the final source contract only; all 12 preceding runtime/syntax steps, including both CA tests and HMAC privacy, completed SUCCESS. This commit changes only the stale staged-bundle assertion; exact-head rerun is PENDING.
 - Exact HTTPD result: #47618052133 completed SUCCESS on `67c56a219da7b5ea81601379924f0ab8ff2fdbfa`. Exact Process and HTTPD results #47617783240/#47617783273 completed SUCCESS on `457a0bbec92423fbdc076e023c274656c3d43154`.
 - Exact XY-C1 result for the earlier DNS source only: #47616054848 completed Build XY-C1, TRX verification and artifact upload on `c761f0bc1d08bfd6197771b5ebcb2aa8b44b79d9`; it does not validate the later CA installer.
@@ -87,7 +91,7 @@ All results below are exact-head GitHub Actions results. Do not combine statuses
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and the AliDDNS push run for this checkpoint's checker-fix SHA. Confirm the exact SHA matches the branch head, then inspect the full job log: the staged CA bundle variable assertion must pass after all shell, API, IPv4/IPv6, DNS, lock, CA, HMAC and RC checks. The preceding run #47618052171 on `67c56a2` failed only because the checker still expected the live `$copyscripts_ca_bundle` at the staged-file gate; this commit corrects it to `$copyscripts_ca_stage_bundle`. If the rerun fails, fix the first causal item atomically; if pending, move to a separate LAN DHCP / WAN DHCP source-backed P1 gap. The previous XY-C1 success #47616054848 belongs only to `c761f0b`; current CA firmware L3 and physical-router L4 are NOT VERIFIED.
+Fetch live `main` and the run for the DHCP socket send errno commit. Confirm the run's `head_sha` exactly matches main, then inspect the test and source-contract steps. The regression must prove that bind/sendto/bind/connect/safe_write failures retain their own errno across close, and that an errno-less failure becomes EIO. Also inspect XY-C1 on the exact production source SHA; require Build, TRX and artifact upload on one SHA. If either workflow fails, repair the first causal defect in a new atomic commit. The CA source already has separate L3 evidence on `e93f87d`; do not claim current DHCP L3 until its XY-C1 completes.
 
 ## Mandatory handoff checkpoint
 

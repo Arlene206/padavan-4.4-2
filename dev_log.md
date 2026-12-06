@@ -1,3 +1,10 @@
+## 2026-12-06 14:45 CST (UTC+8) — Preserve DHCP packet send errno across descriptor cleanup
+
+- Found a concrete error-reporting defect in `udhcp_send_raw_packet()` and `udhcp_send_kernel_packet_impl()`: failed `bind`/`connect`/`sendto`/`safe_write` paths closed the socket before logging, allowing `close(2)` to overwrite the primary operation errno.
+- Added `udhcp_socket_operation_errno()` to preserve the original positive errno and map an errno-less failed operation to EIO. Both packet-send paths now clear errno before the syscall, snapshot it before close, and restore the selected error before diagnostics. The SO_BINDTODEVICE close path uses the same fallback helper while retaining its explicit error restoration.
+- Added a GNU89 regression for cleanup-error masking and EIO fallback, plus a source checker that verifies the production call ordering and workflow path coverage. The workflow runs the test with `-Werror`, ASan and UBSan.
+- Exact-head Actions are pending at commit creation. No local compilation, MIPS build, hardware L4 or router flash is claimed.
+
 ## 2026-12-06 14:32 CST (UTC+8) — Align AliDDNS CA contract with staged bundle validation
 
 - The CA installer extracts into a bounded private sibling stage, validates the staged bundle and every top-level regular CApath file / relative hash link, preflights live destinations, then atomically publishes regular files before links. The live `/etc/ssl` directory metadata is preserved.

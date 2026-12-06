@@ -114,6 +114,7 @@ int FAST_FUNC udhcp_send_raw_packet(struct dhcp_packet *dhcp_pkt,
 	unsigned padding;
 	int fd;
 	int result = -1;
+	int saved_errno;
 	const char *msg;
 
 	fd = socket(PF_PACKET, SOCK_DGRAM, htons(ETH_P_IP));
@@ -132,6 +133,7 @@ int FAST_FUNC udhcp_send_raw_packet(struct dhcp_packet *dhcp_pkt,
 	dest_sll.sll_halen = 6;
 	memcpy(dest_sll.sll_addr, dest_arp, 6);
 
+	errno = 0;
 	if (bind(fd, (struct sockaddr *)&dest_sll, sizeof(dest_sll)) < 0) {
 		msg = "bind(%s)";
 		goto ret_close;
@@ -174,12 +176,16 @@ int FAST_FUNC udhcp_send_raw_packet(struct dhcp_packet *dhcp_pkt,
 	packet.ip.check = inet_cksum((uint16_t *)&packet.ip, sizeof(packet.ip));
 
 	udhcp_dump_packet(dhcp_pkt);
+	errno = 0;
 	result = sendto(fd, &packet, IP_UDP_DHCP_SIZE - padding, /*flags:*/ 0,
 			(struct sockaddr *) &dest_sll, sizeof(dest_sll));
 	msg = "sendto";
  ret_close:
+	if (result < 0)
+		saved_errno = errno;
 	close(fd);
 	if (result < 0) {
+		errno = udhcp_socket_operation_errno(result, saved_errno);
  ret_msg:
 		bb_perror_msg(msg, "PACKET");
 	}
@@ -219,18 +225,22 @@ static int udhcp_send_kernel_packet_impl(struct dhcp_packet *dhcp_pkt,
 	}
 	setsockopt_reuseaddr(fd);
 
-	if (interface && setsockopt_bindtodevice(fd, device) != 0) {
-		/* The libbb helper already emitted the SO_BINDTODEVICE diagnostic. */
-		saved_errno = errno ? errno : EIO;
-		close(fd);
-		errno = saved_errno;
-		return -1;
+	if (interface) {
+		errno = 0;
+		if (setsockopt_bindtodevice(fd, device) != 0) {
+			/* The libbb helper already emitted the SO_BINDTODEVICE diagnostic. */
+			saved_errno = udhcp_socket_operation_errno(-1, errno);
+			close(fd);
+			errno = saved_errno;
+			return -1;
+		}
 	}
 
 	memset(&sa, 0, sizeof(sa));
 	sa.sin_family = AF_INET;
 	sa.sin_port = htons(source_port);
 	sa.sin_addr.s_addr = source_nip;
+	errno = 0;
 	if (bind(fd, (struct sockaddr *)&sa, sizeof(sa)) == -1) {
 		msg = "bind(%s)";
 		goto ret_close;
@@ -240,6 +250,7 @@ static int udhcp_send_kernel_packet_impl(struct dhcp_packet *dhcp_pkt,
 	sa.sin_family = AF_INET;
 	sa.sin_port = htons(dest_port);
 	sa.sin_addr.s_addr = dest_nip;
+	errno = 0;
 	if (connect(fd, (struct sockaddr *)&sa, sizeof(sa)) == -1) {
 		msg = "connect";
 		goto ret_close;
@@ -249,11 +260,15 @@ static int udhcp_send_kernel_packet_impl(struct dhcp_packet *dhcp_pkt,
 	padding = DHCP_OPTIONS_BUFSIZE - 1 - udhcp_end_option(dhcp_pkt->options);
 	if (padding > DHCP_SIZE - 300)
 		padding = DHCP_SIZE - 300;
+	errno = 0;
 	result = safe_write(fd, dhcp_pkt, DHCP_SIZE - padding);
 	msg = "write";
  ret_close:
+	if (result < 0)
+		saved_errno = errno;
 	close(fd);
 	if (result < 0) {
+		errno = udhcp_socket_operation_errno(result, saved_errno);
  ret_msg:
 		bb_perror_msg(msg, "UDP");
 	}

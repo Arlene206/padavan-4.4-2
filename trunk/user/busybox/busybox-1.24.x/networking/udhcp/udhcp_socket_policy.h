@@ -1,6 +1,7 @@
 #ifndef UDHCP_SOCKET_POLICY_H
 #define UDHCP_SOCKET_POLICY_H
 
+#include <errno.h>
 #include <stddef.h>
 #include <string.h>
 
@@ -30,6 +31,20 @@ udhcp_socket_interface_name(const char *interface, char *device,
 	memcpy(device, interface, length);
 	device[length] = '\0';
 	return 1;
+}
+
+
+/*
+ * A failed socket operation is the primary error. close(2) can replace
+ * errno during cleanup; preserve the operation's error and reject an
+ * errno-less failure deterministically.
+ */
+static inline int
+udhcp_socket_operation_errno(int operation_status, int operation_errno)
+{
+    if (operation_status >= 0)
+        return 0;
+    return operation_errno > 0 ? operation_errno : EIO;
 }
 
 #endif /* UDHCP_SOCKET_POLICY_H */

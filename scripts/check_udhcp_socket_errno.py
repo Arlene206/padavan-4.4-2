@@ -1,0 +1,105 @@
+#!/usr/bin/env python3
+"""Check DHCP packet send errno preservation and its exact host regression."""
+
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+BASE = ROOT / "trunk/user/busybox/busybox-1.24.x/networking/udhcp"
+packet = (BASE / "packet.c").read_text()
+policy = (BASE / "udhcp_socket_policy.h").read_text()
+test = (BASE / "tests/udhcp_socket_policy.c").read_text()
+workflow = (ROOT / ".github/workflows/udhcp-socket-send-errno.yml").read_text()
+xy_workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
+
+
+def function_body(source: str, signature: str) -> str:
+    start = source.index(signature)
+    opening = source.index("{", start)
+    depth = 0
+    for pos in range(opening, len(source)):
+        if source[pos] == "{":
+            depth += 1
+        elif source[pos] == "}":
+            depth -= 1
+            if depth == 0:
+                return source[opening + 1:pos]
+    raise AssertionError(f"unterminated function: {signature}")
+
+
+def preceded_by_errno_clear(body: str, call: str) -> bool:
+    call_pos = body.index(call)
+    clear = body.rfind("errno = 0;", 0, call_pos)
+    if clear < 0:
+        return False
+    return not body[clear + len("errno = 0;"):call_pos].strip()
+
+
+assert '#include <errno.h>' in policy
+error_helper = function_body(policy, "udhcp_socket_operation_errno(")
+assert "operation_status >= 0" in error_helper
+assert "operation_errno > 0 ? operation_errno : EIO" in error_helper
+assert '#include "udhcp_socket_policy.h"' in packet
+
+raw = function_body(packet, "int FAST_FUNC udhcp_send_raw_packet(")
+raw_close = raw.rindex("close(fd);")
+raw_save = raw.rindex("saved_errno = errno;", 0, raw_close)
+raw_save_if = raw.rindex("if (result < 0)", 0, raw_save)
+raw_restore = raw.index("errno = udhcp_socket_operation_errno(result, saved_errno);", raw_close)
+raw_log = raw.index('bb_perror_msg(msg, "PACKET");', raw_restore)
+assert raw_save_if < raw_save < raw_close < raw_restore < raw_log
+assert preceded_by_errno_clear(
+    raw, "bind(fd, (struct sockaddr *)&dest_sll, sizeof(dest_sll))"
+)
+assert preceded_by_errno_clear(
+    raw, "sendto(fd, &packet, IP_UDP_DHCP_SIZE - padding"
+)
+
+kernel = function_body(packet, "static int udhcp_send_kernel_packet_impl(")
+kernel_close = kernel.rindex("close(fd);")
+kernel_save = kernel.rindex("saved_errno = errno;", 0, kernel_close)
+kernel_save_if = kernel.rindex("if (result < 0)", 0, kernel_save)
+kernel_restore = kernel.index("errno = udhcp_socket_operation_errno(result, saved_errno);", kernel_close)
+kernel_log = kernel.index('bb_perror_msg(msg, "UDP");', kernel_restore)
+assert kernel_save_if < kernel_save < kernel_close < kernel_restore < kernel_log
+for call in (
+    "bind(fd, (struct sockaddr *)&sa, sizeof(sa))",
+    "connect(fd, (struct sockaddr *)&sa, sizeof(sa))",
+    "safe_write(fd, dhcp_pkt, DHCP_SIZE - padding)",
+):
+    assert preceded_by_errno_clear(kernel, call)
+
+# SO_BINDTODEVICE has its own close path and preserves the same first error.
+bindto = kernel.index("setsockopt_bindtodevice(fd, device)")
+bindto_close = kernel.index("close(fd);", bindto)
+bindto_restore = kernel.index("errno = saved_errno;", bindto_close)
+assert bindto < bindto_close < bindto_restore
+assert "saved_errno = udhcp_socket_operation_errno(-1, errno);" in kernel
+
+for token in (
+    "test_failed_socket_operations_keep_the_primary_error",
+    "test_errno_less_socket_failure_maps_to_eio",
+    "test_success_does_not_invent_an_operation_error",
+    "simulate_failed_io_cleanup(-1, EACCES, EBADF)",
+    "simulate_failed_io_cleanup(-1, 0, EBADF)",
+):
+    assert token in test
+
+expected = (
+    ".github/workflows/udhcp-socket-send-errno.yml",
+    "trunk/user/busybox/busybox-1.24.x/networking/udhcp/packet.c",
+    "trunk/user/busybox/busybox-1.24.x/networking/udhcp/udhcp_socket_policy.h",
+    "trunk/user/busybox/busybox-1.24.x/networking/udhcp/tests/udhcp_socket_policy.c",
+    "scripts/check_udhcp_socket_errno.py",
+)
+push = workflow.split("  pull_request:", 1)[0]
+pr = workflow.split("permissions:", 1)[0].split("  pull_request:", 1)[1]
+for path in expected:
+    quoted = '"' + path + '"'
+    assert push.count(quoted) == 1, ("missing/duplicate push path", path)
+    assert pr.count(quoted) == 1, ("missing/duplicate PR path", path)
+
+# The production packet.c and shared policy header already trigger XY-C1.
+for path in expected[1:3]:
+    assert xy_workflow.count('"' + path + '"') == 1, ("XY-C1 missing/duplicate path", path)
+
+print("DHCP socket send errno integration contract: PASS")
