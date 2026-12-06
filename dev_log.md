@@ -1,3 +1,11 @@
+## 2026-12-06 UTC — Keep storage CI contracts aligned with hardened path publication
+
+- The exact storage-hotplug run on `f62021c5ddbb2ec0408dfbd35d0c327f6a3a78ca` passed its first 54 executable steps, then the source-contract step failed because it still required the old remove-and-create-empty-target implementation for fsck log publication. This was a stale assertion, not a shell regression.
+- Update the workflow contract to require preservation-safe staged rename, prohibit destination pre-deletion, and check the injected-move-failure and symlink-to-directory regressions. Add static checks for the new Optware path-component guard, each privileged generated-file target, and the BusyBox ash regression.
+- No production source changed in this follow-up. The original failure remains recorded; the new exact-head storage workflow must pass before this checkpoint is closed.
+
+---
+
 ## 2026-12-06 UTC — Reject symlinked paths inside removable Optware trees
 
 - Security review found that the bind-mounted `/opt` root was checked for symlinks, but its child paths were trusted. A removable filesystem could provide a dangling symlink such as `/opt/etc/profile -> /etc/rc.local`; the existing `[ ! -f ]` test treated it as missing and privileged `cat >` followed it into the router rootfs. Symlinked parent directories also redirected `mkdir -p`, `chmod`, and SSH-key copies outside the removable tree.
