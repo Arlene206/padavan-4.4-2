@@ -327,7 +327,7 @@ test_parent_directory_sync_failure_keeps_visible_directory(void)
 	assert(!path_absent(fixture.destination));
 	join(payload, sizeof(payload), fixture.destination, "payload.txt");
 	read_text(payload, contents, sizeof(contents));
-	assert(strcmp(contents, "complete payload\\n") == 0);
+	assert(strcmp(contents, "complete payload\n") == 0);
 	fixture_finish(&fixture);
 }
 
