@@ -76,6 +76,16 @@ def main() -> None:
         assert route_kind in body, route_kind
     assert body.count("wan6_native_route_note_add(") == 3
     assert "wan6_native_route_rollback(" in rollback_body
+    stop_client = rollback_body.index("operation_status = stop_dhcp6c();")
+    stop_failure = rollback_body.index("if (operation_status != 0)", stop_client)
+    stop_error_record = rollback_body.index(
+        "rollback_status = route_status_accumulate(", stop_failure)
+    ra_rollback = rollback_body.index("if (radv_touched)", stop_error_record)
+    route_rollback = rollback_body.index("wan6_native_route_rollback(", ra_rollback)
+    address_rollback = rollback_body.index("if (address_added)", route_rollback)
+    assert stop_client < stop_failure < stop_error_record < ra_rollback < route_rollback < address_rollback
+    assert "return operation_status;" not in rollback_body[stop_failure:ra_rollback]
+    assert "continuing independent rollback" in rollback_body
     assert "clear_if_route6(wan_ifname)" not in rollback_body
     assert "clear_if_neigh6(wan_ifname)" not in rollback_body
     assert "clear_if_addr6(wan_ifname)" not in rollback_body

@@ -1943,9 +1943,11 @@ native_failed:
 	if (dhcp6_client_started) {
 		operation_status = stop_dhcp6c();
 		if (operation_status != 0) {
-			logmessage("WAN IPv6", "failed to stop partially started DHCPv6 client (status=%d)",
+			rollback_status = route_status_accumulate(
+				rollback_status, operation_status);
+			logmessage("WAN IPv6",
+				   "failed to stop partially started DHCPv6 client; continuing independent rollback (status=%d)",
 				   operation_status);
-			return operation_status;
 		}
 	}
 	if (radv_touched) {
