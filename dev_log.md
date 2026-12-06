@@ -1,3 +1,11 @@
+## 2026-12-06 UTC — Fail closed when Optware default-hook stage names are exhausted
+
+- `optware_lifecycle_create_default_file()` tried up to 16 predictable private sibling directory names and set `_optware_default_stage_created` on successful exclusive `mkdir`, but never checked that flag after the loop. If all candidates already existed as real directories, it fell through and wrote `content` into the last directory even though the helper did not create or own it.
+- Check the ownership flag before opening the stage file. Exhaustion now fails without modifying any colliding directory.
+- Add a startup regression that pre-creates all 16 candidate directories, verifies publication fails, verifies every sentinel remains unchanged and no `content` file appears, then removes the fixtures. The same test script runs under host shell and firmware BusyBox ash in the Storage workflow.
+- Exact Storage hotplug and XY-C1 firmware workflows are the verification gates.
+
+---
 ## 2026-12-06 UTC — Preserve OpenVPN CA serial state across client signatures
 
 - `sign_cert()` passed `-CAcreateserial`, which creates or advances the CA's persistent `.srl` counter, then removed `ca.srl` after every successful certificate. Subsequent signatures therefore restarted from a fresh serial state instead of advancing the CA sequence; OpenSSL's documented behavior is to read the existing serial, increment it, and write it back.

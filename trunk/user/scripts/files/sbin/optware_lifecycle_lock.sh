@@ -437,6 +437,9 @@ optware_lifecycle_create_default_file()
 		fi
 		return "$_optware_default_stage_status"
 	done
+	# Exhausting every candidate means none of the directories is ours.
+	# Never write into a stale or concurrently-created stage directory.
+	[ "$_optware_default_stage_created" -eq 1 ] || return 1
 	_optware_default_stage_file="$_optware_default_stage_dir/content"
 	if ! optware_lifecycle_validate_opt_path "$_optware_default_root" "$_optware_default_stage_file" file; then
 		_optware_lifecycle_remove_default_stage "$_optware_default_stage_dir" "$_optware_default_stage_file" || :

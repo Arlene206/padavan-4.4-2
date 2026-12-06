@@ -352,6 +352,37 @@ DEFAULT_HOOK
 rm -f "$stale_stage/sentinel"
 rmdir "$stale_stage"
 assert_no_default_stage "$stale_target"
+# Exhausting all 16 predictable stage names must fail without writing into
+# directories created by another actor or modifying their existing contents.
+collision_target="$default_root/bin/collision-exhausted.sh"
+collision_stage_base="${collision_target}.optware-default.$"
+collision_attempt=0
+while [ "$collision_attempt" -lt 16 ]; do
+	collision_stage="${collision_stage_base}.${collision_attempt}"
+	mkdir "$collision_stage"
+	printf '%s\n' "preserve-stage-$collision_attempt" > "$collision_stage/sentinel"
+	collision_attempt=$((collision_attempt + 1))
+done
+if optware_lifecycle_create_default_file "$default_root" "$collision_target" 755 <<'DEFAULT_HOOK'
+#!/bin/sh
+echo must-not-publish
+DEFAULT_HOOK
+then
+	echo "Optware default publisher used a stage directory after all 16 names collided" >&2
+	exit 1
+fi
+[ ! -e "$collision_target" ]
+collision_attempt=0
+while [ "$collision_attempt" -lt 16 ]; do
+	collision_stage="${collision_stage_base}.${collision_attempt}"
+	[ "$(cat "$collision_stage/sentinel")" = "preserve-stage-$collision_attempt" ]
+	[ ! -e "$collision_stage/content" ]
+	rm -f "$collision_stage/sentinel"
+	rmdir "$collision_stage"
+	collision_attempt=$((collision_attempt + 1))
+done
+assert_no_default_stage "$collision_target"
+
 # An existing regular file is a user-owned hook, not a template to truncate.
 printf '%s\n' 'custom-user-hook' > "$default_file"
 optware_lifecycle_create_default_file "$default_root" "$default_file" 755 <<'DEFAULT_HOOK'
