@@ -138,3 +138,54 @@ except AssertionError as exc:
     print(f"Shared shutils bounded stdio EINTR source contract: FAIL: {exc}",
           file=sys.stderr)
     raise SystemExit(1)
+
+
+# The public int-returning stdio wrappers must reject invalid/overflowing
+# requests before any clearerr/fread/fwrite activity, and zero-item requests
+# must return without clearing existing stream error state.
+stdio_request_policy = (ROOT / "trunk/user/shared/src/shutils_stdio_request_policy.h").read_text()
+stdio_request_test = (ROOT / "trunk/user/shared/src/tests/shutils_stdio_request_policy.c").read_text()
+assert '#include "shutils_stdio_request_policy.h"' in shutils
+
+def extract_int_function(source, name):
+    match = re.search(r"\\bint\\s+" + re.escape(name) + r"\\s*\\([^)]*\\)\\s*\\{", source)
+    assert match, name
+    opening = source.index("{", match.start())
+    depth = 0
+    for index in range(opening, len(source)):
+        if source[index] == "{":
+            depth += 1
+        elif source[index] == "}":
+            depth -= 1
+            if depth == 0:
+                return source[opening:index + 1]
+    raise AssertionError("unterminated " + name)
+
+for name in ("safe_fread", "safe_fwrite"):
+    body = " ".join(extract_int_function(shutils, name).split())
+    validate = "validation_status = shutils_stdio_request_status(ptr, size, nmemb, stream);"
+    assert validate in body, name
+    assert body.index(validate) < body.index("do {"), name
+    assert "if (validation_status != 0)" in body, name
+    assert "errno = validation_status;" in body, name
+    assert "return -1;" in body, name
+    assert "if (size == 0 || nmemb == 0) return 0;" in body, name
+    assert "return (int)ret;" in body, name
+
+for marker in (
+    "if (!stream)",
+    "if (size == 0U || nmemb == 0U)",
+    "if (!buffer)",
+    "nmemb > (size_t)INT_MAX",
+    "size > (size_t)-1 / nmemb",
+    "return EOVERFLOW;",
+):
+    assert marker in stdio_request_policy, marker
+for marker in (
+    "test_valid_and_zero_length_requests",
+    "test_invalid_arguments_are_rejected",
+    "test_item_count_and_size_product_overflow_are_rejected",
+    "Shared stdio request-size boundary policy: PASS",
+):
+    assert marker in stdio_request_test, marker
+

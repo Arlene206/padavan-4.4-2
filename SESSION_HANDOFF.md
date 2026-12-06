@@ -1,5 +1,13 @@
 # SESSION HANDOFF
 
+## Latest active slice — stdio request bounds
+
+- Product-source parent before this slice: `046764ce644d72e4fab7a6c5c11dd563c368bfb1`. This change hardens `safe_fread()` / `safe_fwrite()`, whose public return type is `int` while request dimensions are `size_t`; it preflights NULLs, zero-item requests, `INT_MAX` and total byte-size overflow before touching the stream.
+- New pure GNU89 policy/test: `trunk/user/shared/src/shutils_stdio_request_policy.h` and `trunk/user/shared/src/tests/shutils_stdio_request_policy.c`. CI compiles with `-Wall -Wextra -Werror -fsanitize=address,undefined`; source checker verifies both wrappers apply the guard before their retry loops.
+- This is a product-source change. Prior host/firmware CI evidence on older SHAs does not validate this change. Confirm exact-head shared-stdio L2 and XY-C1 Build + TRX + artifact before claiming L3. No local firmware build; hardware L4 NOT VERIFIED.
+- First action after this commit: fetch exact-push Actions for the new SHA, resolve first shared-stdio failure if present, then verify XY-C1 on that exact product SHA. Continue another independent source-backed slice while pending workflows run.
+
+
 ## Cross-session execution mandate
 
 Recover once, then execute. Use one atomic main commit per logical slice: create all blobs, one complete tree and one commit; update main only with force:false and expected_sha equal to the parent head. Never force-push. Before context exhaustion, close the active source slice and leave an accurate first action. Do not repeat the completed startup audit.

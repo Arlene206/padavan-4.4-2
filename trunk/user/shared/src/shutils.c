@@ -46,6 +46,7 @@
 #include "shutils.h"
 #include "bin_sem_asus.h"
 #include "process_io_retry_policy.h"
+#include "shutils_stdio_request_policy.h"
 #include "shutils_stdio_retry_policy.h"
 #include "ether_addr_parse_policy.h"
 #include "sysinfo_swap_policy.h"
@@ -780,6 +781,17 @@ _eval(char *const argv[], char *path, int timeout, int *ppid)
 int
 safe_fread(void *ptr, size_t size, size_t nmemb, FILE *stream)
 {
+	int validation_status;
+
+	validation_status = shutils_stdio_request_status(ptr, size, nmemb, stream);
+	if (validation_status != 0) {
+		errno = validation_status;
+		return -1;
+	}
+	if (size == 0 || nmemb == 0)
+		return 0;
+
+
 
     size_t ret = 0;
     size_t count;
@@ -796,7 +808,7 @@ safe_fread(void *ptr, size_t size, size_t nmemb, FILE *stream)
              ret < nmemb && ferror(stream) && errno == EINTR &&
              process_io_retry_interrupted(&interruptions) == 0);
 
-    return ret;
+    return (int)ret;
 
 }
 
@@ -811,6 +823,17 @@ safe_fread(void *ptr, size_t size, size_t nmemb, FILE *stream)
 int
 safe_fwrite(const void *ptr, size_t size, size_t nmemb, FILE *stream)
 {
+	int validation_status;
+
+	validation_status = shutils_stdio_request_status(ptr, size, nmemb, stream);
+	if (validation_status != 0) {
+		errno = validation_status;
+		return -1;
+	}
+	if (size == 0 || nmemb == 0)
+		return 0;
+
+
 
     size_t ret = 0;
     size_t count;
@@ -828,7 +851,7 @@ safe_fwrite(const void *ptr, size_t size, size_t nmemb, FILE *stream)
              ret < nmemb && ferror(stream) && errno == EINTR &&
              process_io_retry_interrupted(&interruptions) == 0);
 
-    return ret;
+    return (int)ret;
 
 }
 

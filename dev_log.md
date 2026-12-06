@@ -1,3 +1,11 @@
+## 2026-12-06 — Guard int-returning stdio helpers against invalid and overflowing requests
+
+- `safe_fread()` and `safe_fwrite()` accept `size_t` item counts and sizes but expose an `int` item-count result. Before this change they could cast an item count above `INT_MAX` into a negative/implementation-defined result, and `ret * size` pointer offsets depended on an unchecked product. Their unconditional retry-loop entry also called `clearerr()` for zero-item requests, unexpectedly clearing an existing stream error indicator.
+- Added shared request validation for NULL stream/buffer, zero-length requests, item-count representability and `size * nmemb` overflow. Both wrappers now validate before stream activity, return zero immediately for zero-item requests, and cast only a proven-int-range item count.
+- Added a GNU89 `-Wall -Wextra -Werror` ASan/UBSan regression for valid/zero-length requests, invalid arguments, `INT_MAX` overflow and multiplication overflow. Extended the shared-stdio CI path filters and XY-C1 source filter. The pure policy regression passed standalone in the working container; full firmware compilation was NOT RUN. Exact-head shared-stdio L2 and XY-C1 Build/TRX/artifact are still required. Physical router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Close all inherited _eval descriptors
 
 - _eval previously closed only descriptors 3 through 255 before exec. Any inherited descriptor numbered 256 or higher remained open in the launched command unless its creator had independently set FD_CLOEXEC, leaking unrelated control or socket descriptors across exec.

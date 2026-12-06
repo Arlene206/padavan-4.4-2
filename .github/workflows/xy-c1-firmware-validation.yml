@@ -779,6 +779,7 @@ on:
       - "trunk/user/shared/src/nvram_value_cache_policy.h"
       - "trunk/user/shared/src/shutils.h"
       - "trunk/user/shared/src/shutils.c"
+      - "trunk/user/shared/src/shutils_stdio_request_policy.h"
       - "trunk/user/shared/src/time_zone_mapping_policy.h"
       - "trunk/user/shared/src/text_file_compare_policy.h"
       - "trunk/user/shared/src/shutils_fd2str_policy.h"
