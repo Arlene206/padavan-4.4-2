@@ -1,3 +1,10 @@
+## 2026-12-06 — Correct Samba stream-error regression C character literal
+
+- Exact Samba run #47708626949 caught a test-only compile error: the injected stream-error regression used a multi-character '\\0' literal under -Werror=multichar. Corrected it to the single-backslash C NUL literal '\0'; production source is unchanged.
+- The exact failure was at compile step 3 before source-contract checks ran. The correction is atomic with handoff status; the Samba workflow must pass again on the corrected exact SHA.
+
+---
+
 ## 2026-12-06 — Preserve execvp failure status and avoid child stdio flush
 
 - After execvp() failed, _eval() called perror(argv[0]) and then exit(errno). Diagnostic output could change errno before exit, and exit() ran inherited stdio flush/atexit handlers from the forked child, potentially duplicating output buffered by the parent.

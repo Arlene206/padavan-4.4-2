@@ -6,7 +6,7 @@ Recover once, then execute. Use one atomic main commit per logical slice: create
 
 ## Current repository state
 
-- Repository: Arlene206/padavan-4.4-2; parent before this slice: c930f19aa6a319c9391cea4adc9ccfaa7038ee80.
+- Repository: Arlene206/padavan-4.4-2; parent before this correction: d53e45cc6fe421054667e8fa42165d47957a1e2a.
 - Frozen backup branch backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807; read-only.
 - Root dev_log.md has 54 records before this commit and 55 after it, below the 120-record rotation threshold.
 
@@ -16,7 +16,7 @@ Recover once, then execute. Use one atomic main commit per logical slice: create
 2. Extended the dedicated _eval policy test for ENOENT, EACCES, errno==0 and out-of-range values. The source contract now requires saved errno and _exit, and rejects exit(errno).
 3. This commit also brings forward the inherited-descriptor fix from 046764ce644d72e4fab7a6c5c11dd563c368bfb1: _eval closes descriptors 3 through _SC_OPEN_MAX, with a bounded fallback and injectable regression coverage through descriptor 299.
 4. The shared stdio request-argument hardening from b2543fb9d5f0f3dae86dca59fb9c85589e29c0cf remains in main. Exact shared-stdio #47708416095 passed all sanitizer executables but failed the Python checker because import re was missing. Checker follow-up c930f19aa6a319c9391cea4adc9ccfaa7038ee80 restored import re; exact-head rerun is still required.
-5. Concurrent Samba share-config segment-close error propagation is present from 92e86896a16ed6d56416046ae2f924dce9080601, with its test naming follow-up 1a24769aa0be5c549015aff484bc0c9dcb2e2df6. Exact Samba workflow #47708562132 and XY-C1 #47708562316 were pending at last observation; do not assume completion.
+5. Concurrent Samba share-config segment-close error propagation is present from 92e86896a16ed6d56416046ae2f924dce9080601, with its test naming follow-up 1a24769aa0be5c549015aff484bc0c9dcb2e2df6. Exact Samba workflow #47708626949 on 1a24769 failed at compile because the regression contained a two-backslash character literal; this correction uses the proper C NUL literal. Rerun the Samba workflow on the new exact SHA; do not transfer prior results.
 6. Earlier _eval redirection setup fix ce59572090bed595f6523ae6fd54082bd78a44d7 exact dedicated workflow #47707447585 PASS. FRP storage path trust regression #47707234646 PASS.
 7. Physical router L4 remains NOT VERIFIED.
 
@@ -29,7 +29,7 @@ Recover once, then execute. Use one atomic main commit per logical slice: create
 
 ## Exact first action for the next GPT
 
-Fetch live main and exact-push Actions for this commit. First inspect the dedicated _eval job and shared-stdio job; repair the first causal failure. Then inspect AI handoff and Samba workflows, and confirm exact-head XY-C1 Build, TRX verification and artifact upload all SUCCESS before marking firmware L3. Continue other source-backed work while independent runs remain pending.
+Fetch live main and exact-push Actions for this correction. First confirm the Samba GNU89 compile and injected stream-error regression now pass, then check its complete source-contract step. Also inspect the dedicated _eval and shared-stdio jobs for the current source head. Confirm exact-head XY-C1 Build, TRX verification and artifact upload all SUCCESS before marking firmware L3. Continue other source-backed work while independent runs remain pending.
 
 ## Verification discipline
 

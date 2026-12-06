@@ -118,7 +118,7 @@ main(void)
 	assert(fp == NULL);
 	assert(errno == EIO);
 	assert(samba_config_file_discard(&fp, staged) == 0);
-	assert(staged[0] == '\\0');
+	assert(staged[0] == '\0');
 	read_text_file(target, contents, sizeof(contents));
 	assert(strcmp(contents, "old configuration\n") == 0);
 
