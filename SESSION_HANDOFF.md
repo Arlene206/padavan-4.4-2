@@ -2,80 +2,66 @@
 
 ## Current repository state
 
-- Current production-source baseline: `49155286e9b10d2c4d38f2c2a6a1d4019bbb7623`. Recent OpenVPN certificate-generation hardening is committed on `main`; exact OpenVPN host workflow #47607787517 completed SUCCESS on this SHA.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only and preserved.
-- Development remains main-only. No force push, development branch, PR or backup mutation. Multi-file tasks use one complete Git tree and commit, then non-forced compare-and-swap update with the expected parent SHA.
-- No local repository checkout or target firmware toolchain is available here. Host regression and firmware claims are based on exact-head GitHub Actions only; actual router L4 is unverified. The live main SHA must be fetched again on each takeover because this checkpoint may be followed by documentation-only commits.
+- Live production-source baseline at checkpoint: `335d010c6b71e187ec4a3d4e9030ec15e89b170b`. This document update is documentation-only; it does not change that production source tree.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: last verified `72f4f157a084f8184b9597ca5bf334b8080e5807`. It remains read-only and has not been updated.
+- Development remains main-only: no feature branches, PRs, force pushes, or backup writes. Build each logical change as all blobs + one complete tree + one commit, then update `main` with non-forced compare-and-swap against the exact parent SHA.
+- The GitHub data API is the active development interface. Do not claim local tests, a local toolchain build, hardware checks, or a firmware flash. Firmware and host results below are GitHub Actions evidence, each bound to its exact `head_sha`.
+- The most recent mandatory startup recovery and backup check has already been completed for this session. Do not re-audit settled history; fetch live `main` and current Actions before any next write.
 
-## Completed prior task — tri-state WAN status and WAN LED retry
+## Completed source work — OpenVPN and Optware
 
-The WAN IPv4/AP-client/LED reliability slice is complete through exact XY-C1 Build, TRX verification and artifact upload on production source SHA `0c9c04834245c1a243f012d7c0e53eeed37a5132`.
+### OpenVPN certificate and key lifecycle
 
-- Production commit `989fad8452dde124751d49d9f3b3231e7a87992c` introduces checked WAN IPv4 address/gateway status. It prevents NVRAM/interface lookup errors from being collapsed into “no IP” in Internet detection and WAN LED state. Unknown WAN IP returns from the Internet probe before per-host state is modified.
-- Production commit `fbc48580291b2996312ed47d24def1fb41e93e23` introduces checked AP-client association status around `SIOCGIWAP`, preserving negative errno failures rather than reporting disconnected. WISP status propagates AP-client query errors.
-- Production commit `dc4f7c9b35942256fb685046fce6dc75a867de30` updates the AP-client wait loop to use the checked query and abort promptly on ioctl failure instead of converting it to a timeout.
-- Production commit `0c9c04834245c1a243f012d7c0e53eeed37a5132` makes WAN LED reporting fail closed on unknown modem/WISP/gateway/IP state and retries the checked snapshot on later timer cycles. It fixes the first implementation’s stale-LED edge case: an UNKNOWN result could previously preserve the old LED indefinitely if link state did not change. The retry latch is cleared when a complete known snapshot returns, including known link-down.
-- Test-contract follow-ups: `73cf0d6aa296b1807120e10225365ff2810a8d69` fixes USB modem identity assertions after the LED logic stopped guessing non-modem on an identity read failure; `915db104331a4ea90361f0dd6604ee0a1254589b` updates the WAN route contract for checked AP-client status; `71e8c033147f59fe4fe01d71adced7687c8a6063` updates the HTTPD-embedded contract to inspect the checked Ralink ioctl caller; `63a03a834d87c9f623dbd7fcfc7249636d5cb957` updates the USB modem LED contract to follow the new shared retry helper. These are test-only commits.
-- The WAN IPv4 regression covers absent versus UNKNOWN address/gateway states and verifies that transient errors do not overwrite the WAN LED or per-host Internet result. The AP-client regression covers zero/nonzero peer MAC, errno mapping, invalid arguments and `INT_MIN`; source contracts verify error propagation through the WISP and wait paths.
-- The checked WAN getter intentionally treats a missing NVRAM key as an empty value (the existing `rc_wan_nvram_copy_value()` contract), not as a backend error. Only checked-read failures remain UNKNOWN.
+- `c7c127bbf1fae3782d78a81c764c08fe4e299e70`: validate direct `openvpn-cert.sh -d` lifetimes as canonical positive decimals in the accepted 1–36500 day range before creating certificate storage or invoking crypto commands.
+- `c1d8c93fbc5d456022233609acb16d25b70fe888` and `73827698fe1ec112457196ec9399c26678d9b943`: preserve reused CA/server/client/TLS keys when permission repair fails; discard only material generated by the failing invocation. New weak or uninspectable RSA keys are also removed.
+- `580bbb615e7e00a7e81e0102c5f8c5dda9d5a8f5`: stage CSR and CA-certificate output in private sibling directories, validate non-empty output and destination identity, preserve existing destination mode, then publish atomically. Failed or empty OpenSSL output does not destroy an existing last-good certificate.
+- `49155286e9b10d2c4d38f2c2a6a1d4019bbb7623`: repair the DH target-race implementation/test after the intermediate malformed `1dfd050` commit. A regular file appearing at an initially absent `dh1024.pem` must survive and the operation must fail closed.
+- `4b118a53cb89e4caa65f74a34fbb48c7f208ef4e`: keep the CA `ca.srl` counter persistent across client-sign operations and validate it as a safe write target before OpenSSL updates it. Regression models OpenSSL `-CAcreateserial` and proves consecutive signatures advance the counter from `01` to `02`; a serial symlink is rejected without touching its victim.
+- Exact OpenVPN certificate workflow #47608261749 completed SUCCESS on SHA `4b118a53cb89e4caa65f74a34fbb48c7f208ef4e`. Earlier DH/certificate workflow #47607787517 and XY-C1 workflow #47607787549 both completed SUCCESS on SHA `49155286e9b10d2c4d38f2c2a6a1d4019bbb7623`. No router was flashed.
 
+### Optware default-hook publication
+
+- `58d02be3b3d49263ce7a0bfaefe261254d8307d1`: fail closed if all 16 private staging-directory candidates already exist. Previously the helper could fall through and write `content` into the last directory even though exclusive `mkdir` had not created/owned it.
+- `b0048f8722d0f0130e237f7878973592fac5f90b`: replace the brittle PID-name collision fixture with an injected `mkdir` wrapper that creates and records a directory at each of the 16 exclusive attempts. It asserts every sentinel is preserved, no `content` is written, publication fails, and all fixtures are removed.
+- The initial collision test on `58d02be` failed because its fixture constructed the wrong literal PID suffix; that was a test-fixture defect, not a production pass. The deterministic replacement is included in `b0048f8` and has passed the later exact Storage workflow below.
+
+## Completed source work — BusyBox atomic no-clobber rename
+
+- Concurrent source commit `1588f8223365718889a9eb44877d21e33b379bd5` replaces the racy BusyBox `mv -n` precheck/rename sequence with Linux `renameat2(RENAME_NOREPLACE)`, preserves dangling-symlink destination detection, and fails closed rather than falling back to a racy copy path on unsupported cases. It adds a shell race regression and an LD_PRELOAD C concurrency test.
+- Follow-up `335d010c6b71e187ec4a3d4e9030ec15e89b170b` adds Linux 4.4 VFS `->rename2` adapters for the firmware's writable filesystem implementations (ext2, vfat, UBIFS, YAFFS2 and JFFS2), allowing the VFS to enforce the no-replace check while parent directories are locked before invoking legacy filesystem rename callbacks.
+- `f26640f1fadbb5f0a0e98eb9af9945e6778a1a83` adds `coreutils/mv.c` to the XY-C1 firmware path filter and includes the workflow file itself, ensuring future changes to this source or its trigger contract start a build.
+- These kernel/userspace changes are the current L3 validation target. The current exact XY-C1 build is still running; do not infer firmware success from Storage host/BusyBox tests.
 
 ## Active task
 
-Complete exact-source validation of the OpenVPN certificate-generation hardening and continue only with distinct caller-backed defects.
+Verify the BusyBox `mv -n` no-clobber implementation across user space, Linux 4.4 filesystem dispatch, and the actual XY-C1 cross-build. Then continue with the next distinct source-backed item from `REFACTOR_ROADMAP.md`; do not repeat the completed OpenVPN, WAN/WISP, MTD, or Optware slices.
 
-- `openvpn-cert.sh` now validates the direct shell `-d` lifetime as a canonical positive decimal in the supported 1–36500 range before creating storage or invoking crypto commands.
-- `make_cert()` and `make_ta_tc2()` preserve reused private/TLS keys when chmod or RSA inspection fails; newly generated untrusted/weak keys are removed. CSR and certificate output is generated in private staging and published only after successful validation, preserving an existing last-good certificate on failures.
-- `make_dh()` stages generated DH parameters, checks the target's original identity, and revalidates before publication. When the destination was absent, `mv -nT` plus a stage postcondition prevents a raced regular file from being overwritten. Existing weak parameters are replaced only if the original inode identity is unchanged.
-- Relevant commits: `c7c127bbf1fae3782d78a81c764c08fe4e299e70`, `c1d8c93fbc5d456022233609acb16d25b70fe888`, `73827698fe1ec112457196ec9399c26678d9b943`, `580bbb615e7e00a7e81e0102c5f8c5dda9d5a8f5`, `e7b424fc63117337188c68f6f6499ec25a1ab476`, `1dfd05041d46b825b4c1e097df02a8df5450e1ae`, and syntax/test repair `49155286e9b10d2c4d38f2c2a6a1d4019bbb7623`.
-- Exact OpenVPN host workflow #47607787517 is PASS. Keep the exact-head XY-C1 result as a separate L3 gate; do not infer firmware success from host tests.
-
-
+- Start by checking the exact XY-C1 run #47609124413 on production source SHA `335d010c6b71e187ec4a3d4e9030ec15e89b170b`. Its job was last seen in `Build XY-C1`; L3 remains unverified until the build, TRX verification and artifact upload all complete successfully.
+- Also check the exact-head NVRAM audit #47609124392, which was still in progress at the checkpoint. Do not duplicate a task another active worker is already executing; use its result to select a different roadmap item if necessary.
+- The Linux 4.4 no-replace behavior relies on VFS `lock_rename()` serialization and the `RENAME_NOREPLACE` positive-dentry check before filesystem dispatch. If target build or tests expose an unsupported target filesystem/callback, fix that concrete compatibility gap with a focused regression; do not weaken to a stat-then-rename fallback.
 
 ## Verification boundary
 
-- Production-source baseline under test: `49155286e9b10d2c4d38f2c2a6a1d4019bbb7623`.
-- OpenVPN certificate private-key workflow #47607787517: `completed/success` on the exact source SHA. It includes `bash -n` and the fake-crypto fault-injection suite covering reused-key preservation, staged CSR/certificate failure, weak/new RSA-key cleanup and directory/regular-file DH destination races.
-- XY-C1 firmware workflow #47607787549: exact `head_sha=49155286e9b10d2c4d38f2c2a6a1d4019bbb7623`; its latest state must be fetched live. L3 is NOT VERIFIED until Build XY-C1, TRX verification and artifact upload all pass on this exact production source SHA.
-- The immediately preceding SHA `1dfd05041d46b825b4c1e097df02a8df5450e1ae` had a confirmed OpenVPN shell syntax failure at line 1148 (obsolete duplicate `else` branch); test-fixture line continuations were also corrected on descendant `49155286`. Do not count the failed intermediate run #47607685037 as validation of the repaired source.
-- AI handoff docs run #47607787480 failed on `49155286` because root `dev_log.md` had 122 entries. This checkpoint batches the oldest 100 entries into `docs/dev-log/2026/12/part-061.md`, retains the newest 23 records including this repair entry, and updates the archive SHA/byte-count index. Exact-head documentation Actions for the resulting documentation commit must be checked.
-- Prior RStats/WISP history hardening is complete: exact host workflow #47597354074 passed and XY-C1 #47597354052 completed SUCCESS on production source SHA `c688a25b2895ef018468e20a2b4ca79a9ff70b81`. No router was flashed; physical L4 remains NOT VERIFIED.
+All results below are exact-head GitHub Actions results. Do not combine statuses from different SHAs into a single PASS claim.
 
-
-
-## This session’s commit sequence
-
-- OpenVPN lifetime validation: `c7c127bbf1fae3782d78a81c764c08fe4e299e70`.
-- Preserve reused private key on chmod failure: `c1d8c93fbc5d456022233609acb16d25b70fe888`.
-- Preserve reused TLS keys on chmod failure: `73827698fe1ec112457196ec9399c26678d9b943`.
-- Stage CSR and CA certificate generation: `580bbb615e7e00a7e81e0102c5f8c5dda9d5a8f5`.
-- Remove newly generated RSA keys that fail metadata/strength validation: `e7b424fc63117337188c68f6f6499ec25a1ab476`.
-- Protect DH destination against a regular file raced during generation: `1dfd05041d46b825b4c1e097df02a8df5450e1ae`.
-- Remove obsolete DH publication error branch and repair race fixture command syntax: `49155286e9b10d2c4d38f2c2a6a1d4019bbb7623`.
-
-
-
-## Exact-SHA validation
-
-- SHA `49155286e9b10d2c4d38f2c2a6a1d4019bbb7623`: OpenVPN certificate private-key workflow #47607787517 PASS; exact XY-C1 workflow #47607787549 is the outstanding firmware L3 gate. AI handoff docs #47607787480 failed only because the root log had 122 records; the archive rotation and index repair are in this docs checkpoint.
-- SHA `1dfd05041d46b825b4c1e097df02a8df5450e1ae`: OpenVPN workflow #47607685037 FAILED at `bash -n` because of a duplicate `else` at line 1148; the failure was corrected on `49155286`. AI docs #47607685191 likewise failed because the root log count was 121.
-- SHA `c688a25b2895ef018468e20a2b4ca79a9ff70b81`: RStats host regression #47597354074 PASS; XY-C1 #47597354052 PASS (Build, TRX verification and artifact upload).
-- No physical router validation was performed. L4 remains NOT VERIFIED.
-
-
+- SHA `335d010c6b71e187ec4a3d4e9030ec15e89b170b`: USB storage hotplug regression #47609124421 completed SUCCESS. The BusyBox no-clobber and Optware collision suites run as part of this Storage workflow, including BusyBox ash startup regression coverage.
+- SHA `335d010c6b71e187ec4a3d4e9030ec15e89b170b`: process inventory/lifecycle regression #47609124416 completed SUCCESS.
+- SHA `335d010c6b71e187ec4a3d4e9030ec15e89b170b`: AI handoff documentation contract #47609124384 completed SUCCESS.
+- SHA `335d010c6b71e187ec4a3d4e9030ec15e89b170b`: XY-C1 firmware validation #47609124413 was still `in_progress`; job #145954483356 was executing `Build XY-C1`. L3 is NOT VERIFIED until Build, TRX verification and artifact upload pass on this production source SHA.
+- SHA `335d010c6b71e187ec4a3d4e9030ec15e89b170b`: NVRAM transaction boundary audit #47609124392 was still `in_progress`.
+- OpenVPN certificate workflow #47608261749: SUCCESS on SHA `4b118a53cb89e4caa65f74a34fbb48c7f208ef4e`. This covers shell syntax and its fake-crypto fault-injection suite, including persistent CA serial increment and symlink rejection.
+- No physical router validation has been performed. Firmware flash, runtime behavior on a device, and physical L4 remain NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and inspect the exact push Actions for production source SHA `49155286e9b10d2c4d38f2c2a6a1d4019bbb7623`, especially XY-C1 run #47607787549. The OpenVPN host workflow #47607787517 already PASSes. If XY-C1 Build, TRX or artifact fails, inspect its first causal job log and repair the actual target compatibility issue with a focused regression and one atomic main commit. If the run remains pending, continue independent P1/P2 source-backed work from `REFACTOR_ROADMAP.md`, prioritizing unfinished storage/MTD/Optware transaction boundaries after checking the current exact-head Actions; do not repeat the completed RStats/WAN audits. Do not claim L3 until all three firmware steps pass on one production-source SHA.
-
-
+Fetch live `main` and verify whether `335d010c6b71e187ec4a3d4e9030ec15e89b170b` is still the production-source baseline (a documentation-only descendant is acceptable). Fetch XY-C1 run #47609124413 and inspect job #145954483356; wait only for the relevant run result, not for unrelated workflows. If Build, TRX or artifact fails, inspect the first causal log and repair the Linux 4.4/XY-C1 compatibility issue with a regression and one atomic main commit. If it passes, record L3 as validated for that exact source SHA and move to a distinct unfinished roadmap task. Check NVRAM run #47609124392 for its outcome but do not duplicate its active work.
 
 ## Mandatory handoff checkpoint
 
-Every session MUST inspect the live repository state and checkpoint exact-head test/CI evidence before ending. The checkpoint is mandatory; a document edit is conditional. A relevant exact-head Action changing from PENDING to PASS or FAIL is checkpoint information that must be reflected in the next handoff. If the task, CI boundary and first action remain accurate, do not create a no-op commit merely to rewrite the handoff.
+Every session MUST perform an end-of-session handoff checkpoint. Every GPT MUST inspect live repository state and exact-head CI before ending. The checkpoint is mandatory; a document edit is conditional. A relevant exact-head Action changing from PENDING to PASS or FAIL is checkpoint information. If all checkpoint facts and the first action remain accurate, do not create a no-op commit.
 
 ## Cross-session execution mandate
 
-Continue source repair, targeted regression tests, and Git data API writes that create all blobs, one tree, one commit: one atomic main commit per logical task, followed by a non-forced compare-and-swap update using the expected live parent SHA. Never create half-file commits, force-push, create branches/PRs, or touch the frozen backup. Keep all CI evidence attached to its exact `head_sha`.
+This repository is one continuous cross-conversation development effort. Recover once, then execute. Use Git data APIs to create all blobs, one tree, one commit for one logical task, then update `main` through a non-forced compare-and-swap using the exact expected parent SHA. Keep changes atomic and tests attached to the exact source SHA. Do not ask the user what to do next. Do not touch the frozen backup.
 
-Before context exhaustion, finish the current safe slice, commit it, inspect the exact-SHA Actions state, and leave the next GPT the concrete first task, production SHA, test results and CI boundary.
+Before context exhaustion, finish the current safe slice, commit it, inspect exact-SHA Actions, and leave the next GPT a concrete first action, production SHA, test results and CI boundary.
