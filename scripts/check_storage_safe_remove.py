@@ -1888,7 +1888,7 @@ system_time_save_compact = "".join(system_time_save.split())
 require('#include "config_file_sync.h"' in rc and
         "config_file_unlink_staged(temp_path)" in system_time_save and
         "unlink(temp_path)" not in system_time_save and
-        "int saved_errno,cleanup_errno;" in system_time_save_compact and
+        "intsaved_errno,cleanup_errno;" in system_time_save_compact and
         "cleanup_errno=errno?errno:EIO;" in system_time_save_compact and
         "cannot remove failed system-time temporary file" in system_time_save and
         system_time_save_compact.index("saved_errno=errno?errno:EIO;") <
