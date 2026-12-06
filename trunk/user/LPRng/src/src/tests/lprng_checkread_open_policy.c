@@ -183,6 +183,7 @@ main(void)
 
 	test_checkwrite_get_flags_preserves_failure_errno();
 	test_checkwrite_validates_required_arguments();
+	test_checkwrite_directory_error_is_deterministic();
 
 	root = mkdtemp(template);
 	assert(root != NULL);

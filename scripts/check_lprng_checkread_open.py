@@ -60,6 +60,7 @@ assert "lprng_checkwrite_reject_directory(statb->st_mode, &err)" in checkwrite
 assert "lprng_checkwrite_reject_directory(mode_tmode,int*saved_errno)" in policy_compact
 assert "if(S_ISDIR(mode)){*saved_errno=EISDIR;return-1;}" in policy_compact
 assert "test_checkwrite_directory_error_is_deterministic" in test
+assert "test_checkwrite_directory_error_is_deterministic();" in test
 assert "reject_directory(S_IFDIR, &saved_error) == -1" in test
 assert "saved_error == EISDIR" in test
 assert "lprng_checkwrite_validate_args(file, statb)" in checkwrite

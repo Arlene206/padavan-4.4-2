@@ -1,28 +1,27 @@
 ## Current repository state
 
-- Main-only continuous development. The new LPRng Checkwrite error slice is committed in THIS COMMIT; fetch live main and verify its SHA before any further write.
+- Main-only continuous development. This test-integration repair is committed in THIS COMMIT; fetch live main and resolve its SHA before further writes.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only.
-- Parent MTD unlock slice `4d5a1f364c099de10ee47f01e684410b41ce109d`: Flash MTD #47656613865 PASS, including bounded retry and optional-unlock fault-injection tests plus source contract; AI handoff #47656613780 PASS; process inventory #47656613868 PASS; workflow-size guard #47656613877 PASS; MiniUPnP NFQUEUE #47656613898 PASS; AP/router #47656614019 PASS; 802.1x #47656613919 PASS; MiniUPnP UDP #47656613916 PASS; EEPROM MTD #47656613920 PASS; MiniUPnP select #47656614007 PASS. Process regression #47656613901, HTTPD #47656613900 and NVRAM #47656614145 were IN_PROGRESS at last poll.
-- Exact parent XY-C1 #47656613952 is IN_PROGRESS. It is attached to parent `4d5a1f3`, not THIS COMMIT, so it cannot establish L3 for the new LPRng source change.
-- LPRng `Checkwrite()` now captures a deterministic `EISDIR` when it rejects a directory after `fstat()`; previously the saved errno could remain stale or zero after successful `open()`. The new GNU89/ASan/UBSan regression and source contract are part of `lprng-checkread-open.yml`.
+- Production LPRng directory-error fix is in parent `1bf56255b02a15940ae93bd9a6ecf2a273028adb`: `Checkwrite()` now returns deterministic `EISDIR` when it rejects a directory after `fstat()`. Exact parent LPRng workflow #47657053403 FAILED only at GNU89/ASan/UBSan compile because the new test function was defined but not invoked; its source-contract step PASSed. This follow-up wires the test into `main()` and makes the checker require the call.
+- Parent `1bf56255` AI handoff #47657053448 PASS; LPRng SIGCHLD #47657053397 PASS; HTTPD #47657053389 PASS; process inventory #47657053440 PASS. NVRAM #47657053393 was IN_PROGRESS at last poll.
+- Parent XY-C1 #47657053526 is IN_PROGRESS but does not include this follow-up commit. A fresh exact-head XY-C1 run is required for the latest main SHA.
 - Physical-router L4 remains NOT VERIFIED.
 
 ## Active task
 
-1. Poll the exact-head `LPRng Checkread FIFO and Checkwrite symlink-creation safety` workflow for THIS COMMIT; require source contract and GNU89/ASan/UBSan runtime PASS.
-2. Poll a fresh exact-head XY-C1 run for THIS COMMIT through Build, TRX verification and artifact upload. All three must pass on the same production source SHA before claiming firmware L3.
+1. Poll the exact-head LPRng Checkread FIFO / Checkwrite regression for THIS COMMIT. Confirm both source contract and GNU89 ASan/UBSan compile+run PASS.
+2. Poll a fresh exact-head XY-C1 run for THIS COMMIT through Build, TRX verification and artifact upload. All three must pass on the same production source SHA before claiming L3.
 3. Continue independent reliability fixes while Actions are pending. Preserve the frozen backup.
 
 ## Verification boundary
 
-- Parent `4d5a1f3`: Flash MTD optional-unlock regression #47656613865 PASS; exact-head AI, Process inventory, Workflow-size, MiniUPnP NFQUEUE/UDP/select, AP/router, 802.1x and EEPROM MTD checks listed above PASS. Process lifecycle regression, HTTPD, and NVRAM were still running at last poll.
-- Parent XY-C1 #47656613952 was IN_PROGRESS at Build at last poll; it does not validate this LPRng change.
-- LPRng Checkread/Checkwrite and XY-C1 checks for THIS COMMIT are pending at publication. No L3 claim is made.
+- Parent `1bf56255`: LPRng workflow #47657053403 FAILED at compile because the new test function was unused; source contract PASS. Exact-head AI handoff, LPRng SIGCHLD, HTTPD and Process inventory checks PASS. Parent XY-C1 #47657053526 was IN_PROGRESS and is not a valid gate for THIS COMMIT.
+- The test-runner invocation and checker assertion in THIS COMMIT are not yet verified by Actions at publication. No firmware L3 is claimed.
 - Physical-router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch live main, resolve THIS COMMIT to its actual SHA, and confirm the frozen backup SHA. Poll the LPRng `lprng-checkread-open.yml` run and the XY-C1 run attached to that exact SHA. Diagnose any failure from its job log before continuing; do not reuse parent `4d5a1f3` XY-C1 as validation for the LPRng change.
+Fetch live main and resolve THIS COMMIT to its full SHA; confirm the frozen backup SHA. Poll the LPRng `lprng-checkread-open.yml` and XY-C1 runs attached to that exact SHA. If LPRng fails, inspect its compile/runtime log and repair it before declaring PASS. Do not reuse parent `1bf56255` XY-C1 as validation for the latest tree.
 
 
 ## Mandatory handoff checkpoint

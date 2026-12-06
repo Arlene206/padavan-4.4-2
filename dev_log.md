@@ -1,3 +1,9 @@
+## 2026-12-06 — Invoke the LPRng Checkwrite directory-errno regression
+
+- Exact main `1bf56255`: LPRng Checkread/Checkwrite workflow #47657053403 passed its source checker but failed compilation under `-Werror=unused-function`; the new directory-errno regression existed but was not called from `main()`.
+- Wired the test into the host test runner and extended the source checker to require that invocation. The failure was test integration only; the production `EISDIR` path itself compiled past the source-contract stage.
+- Exact-head LPRng and XY-C1 runs for THIS COMMIT are pending at publication. Parent XY-C1 #47657053526 belongs to `1bf56255` and cannot verify this follow-up tree. Physical-router L4 NOT VERIFIED.
+
 ## 2026-12-06 — Return EISDIR for rejected LPRng Checkwrite directory targets
 
 - `Checkwrite()` already rejects directory descriptors after `fstat()`, but left its saved error unchanged from the successful `open()`; it could therefore return `-1` with stale or zero errno. Callers such as printer-device checks then report a misleading error (including “Success”).
