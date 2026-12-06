@@ -242,6 +242,14 @@ jobs:
           assert "return err;" in phy_connect_body
           assert "return -EINVAL;" not in phy_connect_body
           assert "of_node_put(np);" in phy_connect_body
+
+          link_connect_body = function_body(
+              source, "mtk_phy_link_connect_node(struct mtk_eth *eth, struct mtk_mac *mac,")
+          assert "of_phy_connect(eth->netdev[mac->id], phy_node," in link_connect_body
+          assert "mtk_phy_link_adjust, 0, phy_mode" in link_connect_body
+          assert "mtk_phy_print_status" not in source
+          assert "static int mtk_phy_connect_node(" not in source
+          assert "static void mtk_phy_print_status(" not in source
           open_body = function_body(source, "mtk_open(struct net_device *dev)")
           reconnect = open_body.index('of_parse_phandle(mac->of_node, "phy-link-handle", 0)')
           disconnect = open_body.index("phy_disconnect(dev->phydev)", reconnect)
