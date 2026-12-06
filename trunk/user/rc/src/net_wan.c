@@ -4422,6 +4422,14 @@ start_wan(void)
 				vlan_result = set_wan_unit_error_status(unit, 1);
 				wan_start_status = rc_first_service_start_status(
 					wan_start_status, vlan_result);
+				/*
+				 * WAN identity was already published and the old UPnP binding may
+				 * have been stopped. Restore the physical-WAN firewall snapshot
+				 * before skipping this unit, just as the PPP APCLI failure path does.
+				 */
+				vlan_result = restore_wan_after_firewall_failure(unit, wan_ifname);
+				wan_start_status = rc_first_service_start_status(
+					wan_start_status, vlan_result);
 				continue;
 			}
 			

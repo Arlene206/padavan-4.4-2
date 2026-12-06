@@ -1,8 +1,8 @@
-## 2026-12-06 18:15 CST — Prohibit legacy Boolean process probes in HTTPD status module
+## 2026-12-06 UTC — Restore IPoE firewall state after AP-client association failure
 
-- Review of the now-complete `web_ex.c` status migration shows all 22 process probes use `pids_presence()` and no legacy `pids()` calls remain. Added a broad source contract to the HTTPD process-status regression: any reintroduction of the Boolean adapter anywhere in `web_ex.c` fails the check. This prevents an unreviewed new service-status hook from collapsing UNKNOWN into RUNNING.
-- Production source SHA remains `9e0898800a92bb920ac9ffa326271b0581752456`; current main before this test-only slice is documentation descendant `3ded0252bc029910eaf1a2062c409252170931c1`. HTTPD #47636643374 PASS, workflow-size #47636643365 PASS, and AI handoff #47636773196 PASS. XY-C1 #47636643426 on the production SHA was at Build; TRX/artifact pending. This checker-only change does not alter firmware production inputs.
-- Hardware/router L4 NOT VERIFIED.
+- Caller audit found an asymmetry in `start_wan()`: PPP APCLI wait failure records the WAN error and calls `restore_wan_after_firewall_failure()`, but the analogous IPoE DHCP/static branch only recorded the error and continued. By that point it had already published the IPoE runtime identity and may have stopped MiniUPnP for interface migration; skipping the unit left the prior firewall snapshot active.
+- The IPoE APCLI failure path now invokes the same fail-closed physical-WAN recovery wrapper as PPP, preserving the original wait error as the chronological first error. The helper republishes the physical WAN identity and rebuilds firewall policy; if recovery fails, it forces the interface down. Extended `scripts/check_wan_firewall_status.py` to assert this exact caller sequence.
+- Parent main SHA `963bc8b69fb5b55a724fcebc129d536968c0a7ee`. Source SHA: THIS COMMIT. Exact WAN-route host/source, AI handoff, workflow-size and XY-C1 Build/TRX/artifact are pending. Previous PPP/PDNSD production SHA `9e0898800a92bb920ac9ffa326271b0581752456` is L3 VERIFIED by XY-C1 #47636643426, artifact #15982138595 (12,953,514 bytes, SHA-256 `7a738f9d87c47d7575efec177ae59ec9b89e3056e5e27653d2ab39e2987a357f`). Hardware L4 NOT VERIFIED.
 
 ## 2026-12-06 18:04 CST — Preserve UNKNOWN in the legacy PDNSD status hook
 

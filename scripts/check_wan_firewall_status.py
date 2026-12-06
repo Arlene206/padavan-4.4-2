@@ -584,6 +584,38 @@ require("restore_wan_after_firewall_failure(unit, wan_ifname);" in demand_wait_f
 require("restore_wan_after_ppp_start_failure(unit, wan_ifname);" not in demand_wait_failure,
         "demand PPP readiness failure must not call the non-fail-closed recovery helper")
 
+# IPoE publishes its runtime identity and can stop the previous MiniUPnP
+# binding before waiting for AP-client association. A timeout/error must
+# restore the physical-WAN firewall snapshot before abandoning this WAN unit.
+ipoe_branch_at = start.index(
+    "else if (wan_proto == IPV4_WAN_PROTO_IPOE_DHCP ||"
+)
+ipoe_start = start[ipoe_branch_at:]
+ipoe_apcli_wait_at = ipoe_start.index(
+    "vlan_result = wan_apcli_wait_status_if_needed(wan_ifname);"
+)
+ipoe_apcli_wait_failure = body(
+    ipoe_start[ipoe_apcli_wait_at:],
+    "if (vlan_result != 0)",
+)
+ipoe_apcli_order = (
+    "wan_start_status = rc_first_service_start_status(",
+    "logmessage(LOGNAME,",
+    "set_wan_unit_error_status(unit, 1);",
+    "wan_start_status = rc_first_service_start_status(",
+    "restore_wan_after_firewall_failure(unit, wan_ifname);",
+    "wan_start_status = rc_first_service_start_status(",
+    "continue;",
+)
+ipoe_apcli_cursor = 0
+for marker in ipoe_apcli_order:
+    found = ipoe_apcli_wait_failure.find(marker, ipoe_apcli_cursor)
+    require(found >= 0,
+            "IPoE AP-client wait failure must restore WAN identity/firewall in first-error order: " + marker)
+    ipoe_apcli_cursor = found + len(marker)
+require("restore_wan_after_ppp_start_failure(unit, wan_ifname);" not in ipoe_apcli_wait_failure,
+        "IPoE AP-client failure must use the fail-closed recovery wrapper, not the non-fail-closed helper")
+
 # A failed static address setup must not leave a stale address exposed.
 static_address = start.split("/* Assign static IP address to i/f */", 1)[1].split(
     "/* Rebuild required firewall policy before EAPOL, DHCP or route activation. */", 1)[0]
