@@ -1,3 +1,12 @@
+## 2026-12-06 UTC — Publish OpenVPN extension configuration atomically
+
+- Source review found that `write_ext_cfs()` removed the live OpenSSL extension file before writing its replacement directly. A short write, disk-full condition or interrupted `cat` therefore destroyed the last-good file and could leave truncated signing policy behind.
+- Generate the replacement inside an exclusive private sibling staging directory, require non-empty output and mode 0600, revalidate the destination, and publish with a same-filesystem rename. Every pre-publication error removes the stage and preserves the existing file.
+- Extend the existing OpenVPN certificate-key workflow with a fault-injected `cat` that emits partial output and fails. The regression asserts old extension contents, previous certificate and CSR are preserved, no signer runs, and no staging directory leaks; a success case checks full contents and mode 0600.
+- Exact OpenVPN certificate-key Actions on the resulting source/test SHA are required. Firmware build impact is not expected because only the user-space OpenVPN certificate shell helper and its host regression change.
+
+---
+
 ## 2026-12-06 UTC — Record RStats WISP fail-closed slice and exact firmware CI boundaries
 
 - Production SHA `c688a25b2895ef018468e20a2b4ca79a9ff70b81` replaces RStats' legacy Boolean WISP query with checked `get_wan_wisp_active_status()`. UNKNOWN classification now skips WAN history mutation for that sample instead of treating a transient error as active WISP; speed-counter sampling still advances.

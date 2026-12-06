@@ -473,9 +473,19 @@ func_protect_private_key() {
 }
 
 write_ext_cfs() {
+  local stage_dir stage_file stage_status
+
   func_validate_write_target "$SSL_EXT_FILE" || return $?
-  rm -f "$SSL_EXT_FILE" || return $?
-  cat > "$SSL_EXT_FILE" << EOF
+  if func_create_certificate_stage_dir "$SSL_EXT_FILE"; then
+    stage_dir=$certificate_stage_dir
+  else
+    return $?
+  fi
+  stage_file="$stage_dir/openssl_ext.cnf"
+
+  # Never truncate the last-good extension file before the replacement is
+  # complete. The private sibling directory keeps the final rename atomic.
+  if cat > "$stage_file" << EOF
 [ server ]
 extendedKeyUsage=serverAuth
 keyUsage=critical,digitalSignature,keyEncipherment
@@ -483,6 +493,64 @@ keyUsage=critical,digitalSignature,keyEncipherment
 extendedKeyUsage=clientAuth
 keyUsage=critical,digitalSignature
 EOF
+  then
+    :
+  else
+    stage_status=$?
+    if func_cleanup_certificate_stage "$stage_file" "$stage_dir"; then :; else
+      echo "Error: cannot clean failed extension-file staging directory $stage_dir" >&2
+    fi
+    return "$stage_status"
+  fi
+
+  if [ ! -s "$stage_file" ]; then
+    if func_cleanup_certificate_stage "$stage_file" "$stage_dir"; then :; else
+      echo "Error: cannot clean empty extension-file staging directory $stage_dir" >&2
+    fi
+    echo "Error: extension-file generator produced no output" >&2
+    return 1
+  fi
+  if chmod 600 "$stage_file"; then
+    :
+  else
+    stage_status=$?
+    if func_cleanup_certificate_stage "$stage_file" "$stage_dir"; then :; else
+      echo "Error: cannot clean extension-file staging directory $stage_dir" >&2
+    fi
+    echo "Error: cannot protect staged OpenVPN extension file (status=$stage_status)" >&2
+    return "$stage_status"
+  fi
+
+  # Revalidate immediately before replacing the destination. A successful
+  # rename replaces the leaf itself and never follows a symlink target.
+  if func_validate_write_target "$SSL_EXT_FILE"; then
+    :
+  else
+    stage_status=$?
+    if func_cleanup_certificate_stage "$stage_file" "$stage_dir"; then :; else
+      echo "Error: cannot clean extension-file staging directory $stage_dir" >&2
+    fi
+    return "$stage_status"
+  fi
+  if mv -f "$stage_file" "$SSL_EXT_FILE"; then
+    :
+  else
+    stage_status=$?
+    if func_cleanup_certificate_stage "$stage_file" "$stage_dir"; then :; else
+      echo "Error: cannot clean extension-file staging directory $stage_dir" >&2
+    fi
+    echo "Error: cannot atomically publish OpenVPN extension file (status=$stage_status)" >&2
+    return "$stage_status"
+  fi
+
+  if func_cleanup_certificate_stage "" "$stage_dir"; then
+    :
+  else
+    stage_status=$?
+    echo "Error: extension file was published but staging cleanup failed (status=$stage_status)" >&2
+    return "$stage_status"
+  fi
+  return 0
 }
 
 echo_done() {

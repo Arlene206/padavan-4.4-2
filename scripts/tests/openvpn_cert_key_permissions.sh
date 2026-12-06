@@ -173,6 +173,19 @@ printf '%s\n' "$*" >> "${OPENVPN_MKTEMP_LOG:?}"
 exit 127
 MOCK_MKTEMP
 chmod 755 "$TMP/bin/mktemp"
+
+# Make extension-file writes fault-injectable: the failure mode emits a
+# partial file before returning an error, reproducing truncation failures.
+cat > "$TMP/bin/cat" <<'MOCK_CAT'
+#!/bin/sh
+if [ "${MOCK_CAT_FAIL:-}" = "1" ]; then
+  printf 'partial extension data\n'
+  exit 74
+fi
+exec /bin/cat "$@"
+MOCK_CAT
+chmod 755 "$TMP/bin/cat"
+
 export OPENVPN_MKTEMP_LOG="$TMP/mktemp.log"
 : > "$OPENVPN_MKTEMP_LOG"
 
@@ -711,6 +724,14 @@ assert_no_certificate_stage_leak()
 	fi
 }
 
+assert_no_extension_stage_leak()
+{
+	if find "$TMP" -maxdepth 1 -type d -name '.openssl-ext.cnf.cert.*' -print | grep -q .; then
+		echo "OpenVPN extension-file staging directory leaked" >&2
+		exit 1
+	fi
+}
+
 reset_client_sign_fixture
 if MOCK_OPENSSL_FAIL_COMMAND=x509 OPENSSL_ARGS_LOG="$TMP/args.log" \
 	OPENSSL_MODE_LOG="$TMP/modes.log" PATH="$TMP/bin:$PATH" \
@@ -794,6 +815,41 @@ OPENSSL_ARGS_LOG="$TMP/args.log" OPENSSL_MODE_LOG="$TMP/modes.log" \
 [ "$(cat "$SERVER_DIR/new-client.crt")" = "mock-x509" ]
 [ "$(stat -c '%a' "$SERVER_DIR/new-client.crt")" = "600" ]
 assert_no_certificate_stage_leak
+
+# Extension configuration must keep its last-good contents when a writer
+# emits partial data and then fails. The old rm-then-cat writer lost this file.
+reset_client_sign_fixture
+printf 'last-good extension configuration\n' > "$TMP/openssl-ext.cnf"
+: > "$TMP/args.log"
+if MOCK_CAT_FAIL=1 OPENSSL_ARGS_LOG="$TMP/args.log" OPENSSL_MODE_LOG="$TMP/modes.log" \
+	PATH="$TMP/bin:$PATH" bash "$TMP/openvpn-cert-test.sh" client_sign \
+	-f "$SERVER_DIR/preserve-client.csr" >/dev/null 2>&1; then
+	echo "Expected partial extension-file write to abort signing" >&2
+	exit 1
+fi
+[ "$(cat "$TMP/openssl-ext.cnf")" = "last-good extension configuration" ]
+[ "$(cat "$SERVER_DIR/preserve-client.crt")" = "last-good certificate" ]
+[ -s "$SERVER_DIR/preserve-client.csr" ]
+! grep -q '^x509 ' "$TMP/args.log"
+assert_no_certificate_stage_leak
+assert_no_extension_stage_leak
+
+# Successful extension replacement publishes complete private contents via
+# a sibling rename and leaves no temporary directory behind.
+reset_client_sign_fixture
+printf 'old extension configuration\n' > "$TMP/openssl-ext.cnf"
+OPENSSL_ARGS_LOG="$TMP/args.log" OPENSSL_MODE_LOG="$TMP/modes.log" \
+	PATH="$TMP/bin:$PATH" bash "$TMP/openvpn-cert-test.sh" client_sign \
+	-f "$SERVER_DIR/preserve-client.csr" >/dev/null
+[ "$(stat -c '%a' "$TMP/openssl-ext.cnf")" = "600" ]
+grep -Fxq '[ server ]' "$TMP/openssl-ext.cnf"
+grep -Fxq 'extendedKeyUsage=serverAuth' "$TMP/openssl-ext.cnf"
+grep -Fxq '[ client ]' "$TMP/openssl-ext.cnf"
+grep -Fxq 'extendedKeyUsage=clientAuth' "$TMP/openssl-ext.cnf"
+[ "$(cat "$SERVER_DIR/preserve-client.crt")" = "mock-x509" ]
+assert_no_certificate_stage_leak
+assert_no_extension_stage_leak
+
 echo "OpenVPN certificate signing rollback, identity fence and atomic publication regression: PASS"
 
 # Client orchestration must not continue after CSR generation fails.
