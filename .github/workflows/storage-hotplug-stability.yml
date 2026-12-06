@@ -138,6 +138,7 @@ on:
       - "trunk/user/scripts/tests/optware_lifecycle_lock.sh"
       - "trunk/user/scripts/tests/optware_lifecycle_teardown.sh"
       - "trunk/user/scripts/tests/optware_lifecycle_startup.sh"
+      - "scripts/check_optware_lifecycle_lock.py"
       - "trunk/user/scripts/files/sbin/optware_lifecycle_lock.sh"
       - "trunk/user/optware/opt-umount.sh"
       - "trunk/user/optware/opt-start.sh"
@@ -279,6 +280,7 @@ on:
       - "trunk/user/scripts/tests/optware_lifecycle_lock.sh"
       - "trunk/user/scripts/tests/optware_lifecycle_teardown.sh"
       - "trunk/user/scripts/tests/optware_lifecycle_startup.sh"
+      - "scripts/check_optware_lifecycle_lock.py"
       - "trunk/user/scripts/files/sbin/optware_lifecycle_lock.sh"
       - "trunk/user/optware/opt-umount.sh"
       - "trunk/user/optware/opt-start.sh"
@@ -2103,7 +2105,6 @@ jobs:
           assert 'optware_lifecycle_validate_opt_path /opt /opt/etc/profile file' in opt_mount
           assert 'optware_lifecycle_validate_opt_path /opt /opt/.swap file' in opt_mount
           assert 'optware_lifecycle_validate_opt_path /opt /opt/home/admin/.ssh/authorized_keys file' in opt_mount
-          for optware_file in ("system_init_d", "iptables_script", "wps_script", "lph_script"):
           # Callers use the checked atomic publisher; the shared helper validates
           # every path component before it writes and publishes a default hook.
           for optware_file in ("system_init_d", "iptables_script", "wps_script", "lph_script"):

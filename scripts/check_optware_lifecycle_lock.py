@@ -154,10 +154,10 @@ require(mount_caller.count("optware_lifecycle_create_default_file /opt") == 4 an
 for generated_path in ("system_init_d", "iptables_script", "wps_script", "lph_script"):
     require('optware_lifecycle_create_default_file /opt "$' + generated_path + '" 755 <<EOF' in mount_caller,
             "Optware default hook must use checked publisher: " + generated_path)
-require('optware-default.$.${_optware_default_stage_attempt}' in helper and
-        '[ "$_optware_default_stage_attempt" -lt 16 ]' in helper,
+require('optware-default.$$.${_optware_default_stage_attempt}' in helper and
+        'while [ "$_optware_default_stage_attempt" -lt 16 ]; do' in helper,
         "Optware generated-hook staging must be PID-scoped and bounded")
-require('stale_stage="${stale_target}.optware-default.$.0"' in start_test and
+require('stale_stage="${stale_target}.optware-default.$$.0"' in start_test and
         'assert_no_default_stage "$stale_target"' in start_test,
         "missing stale-stage collision/recovery regression")
 require('Optware mount-start NVRAM marker propagates set errors: PASS' in start_test,

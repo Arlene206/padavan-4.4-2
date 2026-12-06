@@ -1,3 +1,10 @@
+## 2026-12-06 UTC — Finish Optware checker repair and trigger coverage
+
+- The clean Storage workflow restoration removed the invalid duplicated heredoc, and the YAML validator now passes. A redundant first `for optware_file` line remained above the new checked-publisher loop; remove it so the embedded Python block has a valid body.
+- The lifecycle checker still had three stale string expectations: the helper's stage suffix is `$$`, its bounded allocator is written as `while ...; do`, and the stale-candidate fixture also uses `$$`. Match those exact source strings.
+- Add the checker path to both Storage push and pull-request filters. This ensures edits to the Python checker actually invoke Storage caller-graph validation; current workflow-size/YAML checks are already green.
+
+---
 ## 2026-12-06 UTC — Align Storage workflow with checked Optware hook publisher
 
 - Exact Storage caller-graph run on `39a32299fb4d5369229e5c0b3c5479533ac115df` failed only in the inline source contract: it required each generated-hook callsite to invoke the path validator directly.
