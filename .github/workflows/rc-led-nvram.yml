@@ -41,6 +41,7 @@ jobs:
           source = Path("trunk/user/rc/src/rc.c").read_text()
           policy = Path("trunk/user/rc/src/rc_led_nvram_policy.h").read_text()
           test = Path("trunk/user/rc/src/tests/rc_led_nvram_policy.c").read_text()
+          integer_test = Path("trunk/user/rc/src/tests/rc_integer_parse_policy.c").read_text()
 
           def function_body(signature):
               start = source.index(signature)
@@ -59,7 +60,11 @@ jobs:
           assert "nvram_get_checked(key, &value)" in reader
           assert "saved_errno = errno;" in reader
           assert "rc_led_nvram_enabled_status(" in reader
-          assert "value ? atoi(value) : 0" in reader
+          assert "rc_atoi_checked(value, &parsed_value)" in reader
+          assert "saved_errno = errno > 0 ? errno : EIO;" in reader
+          assert "value ? atoi(value) : 0" not in reader
+          assert '#include "rc_integer_parse_policy.h"' in source
+          assert "parsed_value = 0" in reader
 
           control = function_body("rc_led_control_one(int gpio_led, int flag)")
           for key in ("front_led_wan", "front_led_lan", "front_led_wif",
@@ -74,6 +79,12 @@ jobs:
 
           wrapper = function_body("void\nLED_CONTROL(int gpio_led, int flag)")
           assert "rc_led_control_one(gpio_led, flag)" in wrapper
+          for marker in (
+              "test_atoi_compatible_prefixes",
+              "test_int_boundaries",
+              "test_out_of_range_values_fail_without_mutation",
+          ):
+              assert marker in integer_test
           for marker in (
               "test_missing_keys_keep_the_legacy_disabled_default",
               "test_present_values_preserve_boolean_atoi_semantics",

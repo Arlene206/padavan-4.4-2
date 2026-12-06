@@ -3913,7 +3913,7 @@ static int
 rc_led_nvram_read_enabled(const char *key, int *enabled)
 {
 	char *value = NULL;
-	int api_result, saved_errno, status;
+	int api_result, saved_errno, status, parsed_value = 0;
 
 	if (!key || !key[0] || !enabled) {
 		errno = EINVAL;
@@ -3923,9 +3923,19 @@ rc_led_nvram_read_enabled(const char *key, int *enabled)
 	errno = 0;
 	api_result = nvram_get_checked(key, &value);
 	saved_errno = errno;
+
+	/* Keep atoi-compatible decimal-prefix behavior without unchecked atoi. */
+	if (api_result == 1) {
+		if (!value) {
+			api_result = -1;
+			saved_errno = EIO;
+		} else if (rc_atoi_checked(value, &parsed_value) != 0) {
+			api_result = -1;
+			saved_errno = errno > 0 ? errno : EIO;
+		}
+	}
 	status = rc_led_nvram_enabled_status(
-		api_result, saved_errno, value != NULL,
-		value ? atoi(value) : 0, enabled);
+		api_result, saved_errno, value != NULL, parsed_value, enabled);
 	if (status != 0) {
 		errno = status;
 		logmessage(LOGNAME,
