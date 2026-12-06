@@ -2399,9 +2399,15 @@ static void mtk_pending_work(struct work_struct *work)
 	 */
 	mtk_hw_deinit(eth);
 
-	if (eth->dev->pins)
-		pinctrl_select_state(eth->dev->pins->p,
-				     eth->dev->pins->default_state);
+	if (eth->dev->pins) {
+		err = pinctrl_select_state(eth->dev->pins->p,
+					   eth->dev->pins->default_state);
+		if (err) {
+			dev_err(eth->dev,
+				"failed to restore default pinctrl state: %d\\n", err);
+			goto out_unlock;
+		}
+	}
 	err = mtk_hw_init(eth);
 	if (err) {
 		dev_err(eth->dev, "hardware reinitialization failed: %d\n", err);

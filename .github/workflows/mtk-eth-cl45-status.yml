@@ -179,6 +179,12 @@ jobs:
           assert init_body.count("if (ret)") >= 8
 
           pending_body = function_body(source, "mtk_pending_work(struct work_struct *work)")
+          pinctrl_start = pending_body.index("err = pinctrl_select_state(")
+          pinctrl_failure = pending_body.index("if (err)", pinctrl_start)
+          pinctrl_exit = pending_body.index("goto out_unlock;", pinctrl_failure)
+          hardware_init = pending_body.index("err = mtk_hw_init(eth);")
+          assert pinctrl_start < pinctrl_failure < pinctrl_exit < hardware_init
+          assert "failed to restore default pinctrl state" in pending_body
           init_call = pending_body.index("err = mtk_hw_init(eth);")
           failed_init_gate = pending_body.index("if (err)", init_call)
           failed_init_exit = pending_body.index("goto out_unlock;", failed_init_gate)
