@@ -3,6 +3,12 @@
 - Removed four post-unlock probes; tests pin final process validation inside the storage lock. CI pending; L4 unverified.
 
 ---
+## 2026-12-06 — Correct compact storage stop return assertion
+
+- The storage source contract strips C whitespace; changed the public-wrapper token to `returnstatus;` so the lock → helper → unlock → return check tests normalized source correctly. Runtime C unchanged; exact-head rerun pending.
+
+---
+
 ## 2026-12-06 — Remove disabled-mktemp dependency from AdGuardHome
 
 - Firmware disables BusyBox `CONFIG_MKTEMP`, but AdGuardHome used it for first-run YAML and DNSMasq edits. Both now use bounded exclusive mode-0700 sibling-directory staging; host regression forces `mktemp` unavailable. Actions pending; L4 NOT VERIFIED.

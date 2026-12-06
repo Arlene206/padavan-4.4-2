@@ -4,13 +4,13 @@
 
 - Product behavior fix `4da9883d919e8695c47d7b21f6e62248345f92f5`: standalone MiniDLNA, Firefly, Transmission and Aria stop wrappers return the result from their serialized lock-held helper, instead of performing a second unsynchronized procfs scan after unlock.
 - Source comments added at all four call sites in the current source commit (created from parent `ee94873da4b1949673259d2948514d866ab64274`) state that the locked helper owns final process inventory and must not be re-probed after lock release.
-- The workflow's inline regression checks lock → locked helper → unlock → return, rejects post-unlock process probes, and verifies final tri-state validation occurs after `kill_services(` but before compacted `return0;`.
-- Previous exact-head hotplug run #47717132902 on `15566aa672d4d9a009653f13974a069105514f1f` failed at the earlier checker expression (57 prior steps passed). The checker-only correction in `ee94873da4b1949673259d2948514d866ab64274` fixed the whitespace-normalized token and removed the overly-specific `command_status=` matcher; this source touch triggers the complete hotplug workflow on the new tree.
+- The workflow's inline regression checks lock → locked helper → unlock → `returnstatus;`, rejects post-unlock process probes, and verifies final tri-state validation occurs after `kill_services(` but before compacted `return0;`.
+- Previous exact-head hotplug run #47717132902 on `15566aa672d4d9a009653f13974a069105514f1f` failed at the earlier checker expression (57 prior steps passed). The checker correction in `ee94873da4b1949673259d2948514d866ab64274` fixed the locked-helper token and removed the overly-specific `command_status=` matcher. This follow-up fixes the remaining public-wrapper token, which also needed whitespace normalization.
 - No local checkout is available; local C/Python tests NOT RUN. Hardware L4 NOT VERIFIED.
 
-## Cross-session execution mandate
+# Cross-session execution mandate
 
-Recover once, then execute. Use one atomic main commit per logical slice: create every changed blob, one complete Git tree and one commit; update `main` only with `force:false` and `expected_sha` equal to its parent head. Never force-push, create a working branch or modify the frozen backup. Close each safe slice with exact commit SHA, tests and CI state. Do not repeat the completed startup audit.
+Recover once, then execute. Use one atomic main commit per logical slice: create every changed blob, one complete Git tree and one commit; update `main` only with `force:false` and `expected_sha` equal to its parent head. Never force-push, create a working branch or modify the frozen backup. Close each safe slice with exact commit SHA, tests and CI state. Do not repeat the completed startup audit. Before context exhaustion, finish the active safe slice and record the precise first next action, source SHA, tests and CI state.
 
 ## Current repository state
 

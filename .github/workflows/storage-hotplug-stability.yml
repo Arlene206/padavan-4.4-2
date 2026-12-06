@@ -3334,7 +3334,7 @@ jobs:
               assert "storage_operation_lock_acquire(file_lock)" in compact_public
               assert locked_call in compact_public
               assert "file_unlock(storage_lock);" in compact_public
-              assert compact_public.index(locked_call) < compact_public.index("file_unlock(storage_lock);") < compact_public.index("return status;")
+              assert compact_public.index(locked_call) < compact_public.index("file_unlock(storage_lock);") < compact_public.index("returnstatus;")
               assert presence_query + "(" not in compact_public
               assert "storage_service_stop_complete(" not in compact_public
 

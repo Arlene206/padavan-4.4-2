@@ -1,3 +1,9 @@
+## 2026-12-06 — Normalize public storage stop return token in source checker
+
+- The storage stop-wrapper source checker removes whitespace with `"".join(body.split())`; therefore its public wrapper assertion must search for `returnstatus;`, not the original spaced `return status;`. Corrected this remaining assertion after the earlier locked-helper token correction. No production C behavior changed. Storage workflow rerun pending; AI handoff also needs its required context-exhaustion phrase restored.
+
+---
+
 ## 2026-12-06 — Document storage stop lock-boundary contract in production source
 
 - Added an explicit contract comment to all four standalone MiniDLNA, Firefly, Transmission and Aria wrappers: their locked helper owns the final process inventory, so callers must not probe again after releasing `storage.lock`. This makes the race fix visible at its production call sites and ensures the storage hotplug path filter runs on the exact final source tree.
