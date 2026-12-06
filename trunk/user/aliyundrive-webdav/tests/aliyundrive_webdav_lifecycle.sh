@@ -350,6 +350,12 @@ cat() {
           test_proc_starttime=123457
         fi
         ;;
+      zombie-live-same-starttime)
+        test_proc_starttime=123456
+        if [ "$test_proc_stat_reads" -le 2 ]; then
+          test_proc_state=Z
+        fi
+        ;;
       reused)
         if [ "$test_proc_stat_reads" -le 2 ]; then
           test_proc_starttime=123456
@@ -588,6 +594,28 @@ for TEST_PIDOF_MODE in false-negative partial-success; do
   case "$TEST_PIDOF_MODE" in
     false-negative) echo "AliyunDrive procfs no-image PID-reuse generation recheck regression: PASS" ;;
     partial-success) echo "AliyunDrive pidof no-image PID-reuse generation recheck regression: PASS" ;;
+  esac
+done
+
+# Reuse the PID after the owner check without changing its tick-granularity
+# starttime. The final stat must still prove that the task has no user image.
+for TEST_PIDOF_MODE in false-negative partial-success; do
+  TEST_PROC_STAT_MODE=zombie-live-same-starttime
+  printf '0\n' > "$TEST_PROC_STAT_READS_FILE"
+  if ald_process_state; then
+    echo "FAIL: same-starttime live PID reuse was skipped as a zombie" >&2
+    exit 1
+  else
+    TEST_STATE_STATUS=$?
+  fi
+  test_proc_stat_reads=$(command cat "$TEST_PROC_STAT_READS_FILE") || exit 1
+  [ "$TEST_STATE_STATUS" -eq 2 ] && [ "$test_proc_stat_reads" -eq 3 ] || {
+    echo "FAIL: final no-image snapshot did not reject same-starttime PID reuse (mode=$TEST_PIDOF_MODE status=$TEST_STATE_STATUS reads=$test_proc_stat_reads)" >&2
+    exit 1
+  }
+  case "$TEST_PIDOF_MODE" in
+    false-negative) echo "AliyunDrive procfs no-image final-state recheck regression: PASS" ;;
+    partial-success) echo "AliyunDrive pidof no-image final-state recheck regression: PASS" ;;
   esac
 done
 TEST_PROC_STAT_MODE=valid

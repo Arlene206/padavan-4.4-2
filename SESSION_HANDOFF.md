@@ -1,32 +1,31 @@
 ## Current repository state
 
-- Main parent: `4e1d36e2663f99827d266b5162139dccd210b92b`. AliyunDrive no-image PID-reuse source fix is commit `4e1d36e2663f99827d266b5162139dccd210b92b`; exact-head lifecycle shell regression PASS, source-contract step failed due checker-only matching/marker issues. THIS COMMIT corrects both; exact rerun pending.
-- Tests run procfs fallback and direct `pidof` path with PID 12345 reporting zombie on first stat read, then live with new starttime on second; both require UNKNOWN after two reads. Production helper revalidates generation, no-image state, UID and generation again before skipping.
-- Exact 4e lifecycle #47669132751: shell syntax PASS, QEMU CLI PASS, lifecycle regression PASS, early private-lock PASS; source/RC integration checker FAIL only on the source contract/marker issue. Process inventory #47669132689 and MiniUPnP UDP #47669132697 PASS.
-- AliDDNS production fix `ae68adcf725df08ef18308fc9a492b960291e317` separates read-only fingerprint comparison from checked persistence after keeper close. Its XY-C1 #47667866384 is success against exact product SHA `ae68adcf725df08ef18308fc9a492b960291e317`; Build/TRX/artifact outcome must remain verified against job steps before L3.
-- AliDDNS checker/docs commit `3c93b86a4bdd5004347ef8d30c79496f586d7011` workflow run states at snapshot: AliyunDrive WebDAV lifecycle stability regression failure. Refresh all exact-head host Actions.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged.
-- Wireless radio/guest checked NVRAM contracts exact SHA `eede25a60aae20a18e6605ffe145a4ad7e2aa97f`: Wireless #47666770866, AI docs #47666770897, HTTPD #47666770882, 802.1x #47666770936, NFQUEUE #47666770922, UDP #47666770904, select #47666770923 and workflow-size #47666770944 PASS.
-- Prior firmware L3 on `d1d1abbdbcb2368921c83f97a8aae5dfd417c186` was Build/TRX/artifact PASS; AliDDNS exact-source XY #47667866384 still requires exact job verification here; AliyunDrive source L3 pending. Physical-router L4 NOT VERIFIED.
-- Legacy PR #1 CLOSED/unmerged; its 13 paths, CA bootstrap/HMAC port superseded by ancestor `74b66ff960457379518d13c723c44a3515e6a228`; no missing code to port.
+- Main before this atomic follow-up: `c07ba994a1d31e3865847991dfa652208ccafdb7`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged and read-only.
+- AliyunDrive production skip identity work is in `4e1d36e2663f99827d266b5162139dccd210b92b`; shell syntax, QEMU MIPSel CLI and lifecycle regression passed on exact 4e. Its source checker initially failed on line-wrapped call-site matching and malformed marker composition.
+- Checker correction `c07ba994a1d31e3865847991dfa652208ccafdb7` fixes those assertions. Exact AliyunDrive lifecycle #47669553768 is IN_PROGRESS; shell syntax, QEMU CLI and lifecycle shell steps are PASS; early-lock test was running and Python source contract pending at last poll.
+- THIS FOLLOW-UP also rechecks no-image state after the final stat read, not only after the first fresh read. New same-starttime synthetic PID-reuse tests cover procfs fallback and direct pidof paths; both require UNKNOWN after three stat observations.
+- On exact `c07ba994`: MiniUPnP select #47669553790, UDP #47669553831, NFQUEUE #47669553837, 802.1x #47669553883 and AI docs #47669553926 PASS; HTTPD #47669553791 was IN_PROGRESS. Parent 4e Process inventory #47669132689 PASS.
+- AliDDNS exact-host checks on `3c93b86a4bdd5004347ef8d30c79496f586d7011`: AliDDNS #47668778662, AI docs #47668778633, HTTPD #47668778690, select #47668778678, UDP #47668778573, NFQUEUE #47668778674 and 802.1x #47668778588 all PASS.
+- AliDDNS product SHA `ae68adcf725df08ef18308fc9a492b960291e317`: XY-C1 #47667866384 completed SUCCESS; Build, TRX verification and artifact upload all PASS. Firmware L3 is verified for that product SHA; physical-router L4 is NOT VERIFIED.
+- AliyunDrive older source `a67b4cb0d1dba9899ea5fada914f25140d9b50d7` had lifecycle #47642662402, process inventory #47642662399 and XY-C1 #47642662373 PASS; these predate the new no-image PID-reuse changes.
 
 ## Active task
 
-1. Inspect exact-head AliyunDrive source-contract rerun for THIS COMMIT; require lifecycle shell and source checker PASS.
-2. Inspect same-SHA XY-C1 detection, Build, TRX and artifact upload for AliyunDrive source commit `4e1d36e`; claim L3 only on complete success.
-3. Refresh exact-head host runs for `3c93b86a` and confirm AliDDNS XY-C1 #47667866384 Build/TRX/artifact.
-4. Continue the next caller-backed reliability issue; preserve backup and PR status.
+1. Inspect exact-head AliyunDrive lifecycle and source-checker results for this commit; the suite must include both third-snapshot same-starttime cases.
+2. Inspect same-SHA XY-C1 Build/TRX/artifact and Process inventory; claim AliyunDrive L3 only if all target build stages pass on the same product source.
+3. Refresh HTTPD #47669553791 and resolve pending workflows from `c07ba994`.
+4. Continue another independent source-backed reliability issue; keep the backup immutable.
 
 ## Verification boundary
 
-- Parent `4e1d36e2663f99827d266b5162139dccd210b92b`: AliyunDrive syntax/QEMU/lifecycle/early-lock PASS; source checker FAIL due outdated matcher/marker construction. THIS COMMIT is checker-only; exact rerun pending.
-- Process inventory and UDP exact-parent Actions PASS.
-- AliDDNS XY #47667866384 is success for product source `ae68adcf725df08ef18308fc9a492b960291e317`; check job details and artifact before recording L3.
-- AliyunDrive L3 pending; physical router L4 NOT VERIFIED.
+- Exact parent `c07ba994a1d31e3865847991dfa652208ccafdb7`: AliyunDrive lifecycle #47669553768 was IN_PROGRESS. Syntax, QEMU CLI and lifecycle shell regression PASS; early-lock regression was running, source checker pending. No outcome inferred for the checker.
+- Exact parent host workflows: select #47669553790, UDP #47669553831, NFQUEUE #47669553837, 802.1x #47669553883 and AI docs #47669553926 PASS; HTTPD #47669553791 IN_PROGRESS. Process inventory #47669132689 PASS on parent 4e.
+- This commit's AliyunDrive lifecycle and XY-C1 results are pending. Do not claim L3 until Build/TRX/artifact are verified on the same SHA.
+- AliDDNS XY-C1 #47667866384 is SUCCESS on product SHA `ae68adcf725df08ef18308fc9a492b960291e317`; physical-router L4 NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch live main and THIS COMMIT's AliyunDrive lifecycle Action. Confirm source/RC checker passes after normalized callsite matching and marker conjunction repair. Then inspect same-SHA XY-C1 detector, Build, TRX and upload. Refresh the AliDDNS source build and 3c93b86a exact-host runs.
+Fetch live main and inspect this commit's exact-head AliyunDrive lifecycle logs and XY-C1 job steps. Confirm the final no-image recheck rejects synthetic same-starttime PID reuse in both pidof and procfs fallback. Then update the CI boundary and move to a distinct defect.
 
 ## Mandatory handoff checkpoint
 

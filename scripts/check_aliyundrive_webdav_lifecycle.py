@@ -319,12 +319,14 @@ require("Z|X)" in proc_no_image and
         'ald_pid_has_no_userspace_image || return 2' in proc_no_image_identity and
         'stat -c %u "$ald_skip_proc_dir"' in proc_no_image_identity and
         '[ "$ald_skip_actual_uid" = "$ald_skip_uid" ] || return 2' in proc_no_image_identity and
+        proc_no_image_identity.count('ald_pid_has_no_userspace_image || return 2') >= 2 and
         proc_no_image_identity.index('ald_read_pid_starttime "$ald_skip_pid"') <
             proc_no_image_identity.index('ald_pid_has_no_userspace_image || return 2') <
             proc_no_image_identity.index('stat -c %u "$ald_skip_proc_dir"') <
             proc_no_image_identity.index('[ "$ald_skip_actual_uid" = "$ald_skip_uid" ] || return 2') <
             proc_no_image_identity.rindex('ald_read_pid_starttime "$ald_skip_pid"') <
-            proc_no_image_identity.rindex('[ "$ald_pid_starttime" = "$ald_skip_starttime" ] || return 2') and
+            proc_no_image_identity.rindex('[ "$ald_pid_starttime" = "$ald_skip_starttime" ] || return 2') <
+            proc_no_image_identity.rindex('ald_pid_has_no_userspace_image || return 2') and
         'if [ "$ald_pid_count" -eq 0 ]; then' in process_state and
         'if [ -n "$ald_proc_exe_identities" ]; then' in process_state,
         "zombie/kernel-thread PID exclusions must revalidate generation, owner and fresh no-image state before ABSENT")
@@ -335,6 +337,8 @@ require("TEST_PIDOF_MODE=only-zombie" in test and
         "AliyunDrive procfs kernel-thread/zombie inventory regression: PASS" in test and
         "AliyunDrive procfs no-image PID-reuse generation recheck regression: PASS" in test and
         "AliyunDrive pidof no-image PID-reuse generation recheck regression: PASS" in test and
+        "AliyunDrive procfs no-image final-state recheck regression: PASS" in test and
+        "AliyunDrive pidof no-image final-state recheck regression: PASS" in test and
         "AliyunDrive pidof zombie-only inventory regression: PASS" in test and
         "TEST_PIDOF_MODE=partial-success" in test and
         "23456 (renamed-worker)" in test and

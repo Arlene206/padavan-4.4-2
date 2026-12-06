@@ -1,3 +1,13 @@
+## 2026-12-06 — Recheck final no-image process snapshot after owner validation
+
+- Parent `c07ba994a1d31e3865847991dfa652208ccafdb7` corrected the AliyunDrive source-contract matcher and malformed marker expression; exact lifecycle #47669553768 was still running when this entry was written. Syntax, QEMU CLI and lifecycle shell regression had passed; source-checker result pending.
+- Review found an additional TOCTOU edge: after the owner check, the final stat read compared starttime but did not confirm the task was still a zombie/kernel thread. A PID recycled within the same starttime tick could otherwise pass a starttime-only check as a userspace process.
+- Added a final `ald_pid_has_no_userspace_image` check after that last stat and deterministic procfs/pidof fixtures where the third stat reports a live process with the same synthetic starttime. Both paths must return UNKNOWN.
+- Exact parent host workflows: select #47669553790, UDP #47669553831, NFQUEUE #47669553837, 802.1x #47669553883 and AI docs #47669553926 PASS; HTTPD #47669553791 IN_PROGRESS. Process inventory #47669132689 PASS on parent 4e.
+- AliDDNS product source `ae68adcf725df08ef18308fc9a492b960291e317` passed XY-C1 #47667866384 Build/TRX/artifact. This AliyunDrive source requires its own exact-head lifecycle/process-inventory/XY-C1 results before L3. Physical-router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Correct AliyunDrive no-image PID identity source checker
 
 - Exact #4e1d36e lifecycle regression passed, including the new procfs-fallback and direct-pidof zombie→live PID-reuse cases. The source/RC checker failed because it compared helper call text across a shell continuation as one flat string and because new PASS markers had been inserted as extra require() arguments rather than boolean predicates.

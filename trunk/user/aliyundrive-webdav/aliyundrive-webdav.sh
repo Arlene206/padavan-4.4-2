@@ -99,6 +99,9 @@ ald_confirm_no_userspace_identity() {
     return 0
   fi
   [ "$ald_pid_starttime" = "$ald_skip_starttime" ] || return 2
+  # Recheck the final observation too: a PID can be recycled between the
+  # owner read and this last stat, including within one starttime tick.
+  ald_pid_has_no_userspace_image || return 2
   return 0
 }
 
