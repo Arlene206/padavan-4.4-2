@@ -271,6 +271,25 @@ run_status 0 stop
 [ ! -d "$PL_PROC_ROOT/123" ] && [ ! -d "$PL_PROC_ROOT/456" ]
 unset FAKE_PIDOF_PARTIAL
 
+# A partial successful pidof result must not conceal a same-name process with
+# an untrusted executable. It blocks both start and stop without a signal.
+printf '%s\\n' "123 456" > "$FAKE_RUNNING_FILE"
+rm -rf "$PL_PROC_ROOT/123" "$PL_PROC_ROOT/456"
+write_fake_stat 123 dns-forwarder 1100
+write_fake_stat 456 dns-forwarder 1300
+ln -s "$DNS_FORWARDER_BIN" "$PL_PROC_ROOT/123/exe"
+ln -s "$tmp/bin/unrelated" "$PL_PROC_ROOT/456/exe"
+FAKE_PIDOF_PARTIAL=1
+export FAKE_PIDOF_PARTIAL
+: > "$FAKE_SIGNAL_LOG"
+run_status 2 start
+run_status 2 stop
+[ ! -s "$FAKE_SIGNAL_LOG" ]
+[ "$(cat "$FAKE_RUNNING_FILE")" = "123 456" ]
+unset FAKE_PIDOF_PARTIAL
+rm -f "$FAKE_RUNNING_FILE"
+rm -rf "$PL_PROC_ROOT/123" "$PL_PROC_ROOT/456"
+
 # A failed signal must abort restart rather than launching a second daemon.
 printf '%s\n' 123 > "$FAKE_RUNNING_FILE"
 FAKE_KILL_FAIL=1

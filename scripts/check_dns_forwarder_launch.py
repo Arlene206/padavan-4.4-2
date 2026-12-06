@@ -151,7 +151,12 @@ assert identity_body.count("dns_forwarder_executable_matches") >= 2
 scan_body = function_body(launcher_script, "dns_forwarder_scan_executable_pids()")
 assert 'for dns_forwarder_scan_dir in "$dns_forwarder_scan_root"/[0-9]*' in scan_body
 assert "dns_forwarder_read_identity" in scan_body
+assert "dns_forwarder_read_proc_start_time" in scan_body
+assert "dns_forwarder_scan_comm=${dns_forwarder_stat_line#*(}" in scan_body
+assert '[ "$dns_forwarder_scan_comm" = "dns-forwarder" ]' in scan_body
 assert "DNS_FORWARDER_SCAN_TOKENS" in scan_body
+assert "partial successful pidof result" in lifecycle_test
+assert "untrusted executable" in lifecycle_test
 process_state_body = function_body(launcher_script, "dns_forwarder_process_state()")
 assert "dns_forwarder_scan_executable_pids" in process_state_body
 assert "dns_forwarder_scan_token" in process_state_body

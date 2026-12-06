@@ -1,3 +1,11 @@
+## 2026-12-06 UTC — Reject hidden same-name DNS processes outside partial pidof output
+
+- Follow-up review of the successful DNS Forwarder regression #47610620866 found a remaining gap: the executable scan skipped nonmatching executables without inspecting their procfs command name. A partial successful `pidof` result could therefore hide a second `comm=dns-forwarder` process backed by a different executable.
+- Validate field 22 and extract the command name for every same-UID procfs PID. If a same-name process has no verifiable executable or its executable inode differs from the configured daemon, mark the inventory UNKNOWN. Continue to include renamed processes only when their executable inode matches. Malformed same-UID stat records also keep the inventory UNKNOWN.
+- Add a partial-pidof regression that omits a spoofed same-name/different-executable PID and verifies neither start nor stop signals or launches anything.
+- This is an additional fail-closed case beyond the existing renamed-comm test; exact DNS host and XY-C1 Actions must pass on the new SHA.
+
+---
 ## 2026-12-06 UTC — Reconcile DNS executable scan with incomplete procfs names
 
 - Exact DNS Forwarder regression #47610447204 on SHA `197f17a22ed58d94d9aba334e8fe25bed1b1cff9` exposed that the executable scan could report RUNNING from one verified PID while ignoring a second same-name PID whose `/proc/PID/stat` was malformed or whose executable could not be verified. The test expected UNKNOWN but start was incorrectly allowed.

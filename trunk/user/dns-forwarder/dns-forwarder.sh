@@ -258,15 +258,34 @@ dns_forwarder_scan_executable_pids() {
     fi
     case "$dns_forwarder_scan_owner" in ''|*[!0123456789]*) dns_forwarder_scan_status=2; break ;; esac
     [ "$dns_forwarder_scan_owner" = "$dns_forwarder_scan_uid" ] || continue
-    # Kernel threads have no executable link and cannot be this daemon.
-    [ -L "$dns_forwarder_scan_dir/exe" ] || continue
+    # Validate every same-UID stat record, not just executable matches; this
+    # also reveals a hidden same-name process omitted by a partial pidof list.
+    if dns_forwarder_read_proc_start_time "$dns_forwarder_scan_pid"; then
+      dns_forwarder_scan_start=$DNS_FORWARDER_PROCESS_START_TIME
+    else
+      dns_forwarder_scan_start_status=$?
+      [ "$dns_forwarder_scan_start_status" -eq 1 ] && continue
+      [ -d "$dns_forwarder_scan_dir" ] || continue
+      dns_forwarder_scan_status=2; break
+    fi
+    dns_forwarder_scan_comm=${dns_forwarder_stat_line#*(}
+    dns_forwarder_scan_comm=${dns_forwarder_scan_comm%)*}
+    case "$dns_forwarder_scan_comm" in ''|*/*) dns_forwarder_scan_status=2; break ;; esac
+    # A same-name process with no readable executable is not confirmed absent.
+    if [ ! -L "$dns_forwarder_scan_dir/exe" ]; then
+      [ "$dns_forwarder_scan_comm" = "dns-forwarder" ] && { dns_forwarder_scan_status=2; break; }
+      continue
+    fi
     if dns_forwarder_scan_exe=$(stat -L -c '%d:%i' "$dns_forwarder_scan_dir/exe" 2>/dev/null); then :; else
       [ -d "$dns_forwarder_scan_dir" ] || continue
       dns_forwarder_scan_status=2; break
     fi
     case "$dns_forwarder_scan_exe" in ''|*[!0123456789:]*|:*|*:|*:*:*) dns_forwarder_scan_status=2; break ;; esac
-    [ "$dns_forwarder_scan_exe" = "$dns_forwarder_scan_expected_exe" ] || continue
-    if dns_forwarder_read_identity "$dns_forwarder_scan_pid" ""; then
+    if [ "$dns_forwarder_scan_exe" != "$dns_forwarder_scan_expected_exe" ]; then
+      [ "$dns_forwarder_scan_comm" = "dns-forwarder" ] && { dns_forwarder_scan_status=2; break; }
+      continue
+    fi
+    if dns_forwarder_read_identity "$dns_forwarder_scan_pid" "$dns_forwarder_scan_start"; then
       dns_forwarder_scan_token="$dns_forwarder_scan_pid:$DNS_FORWARDER_PROCESS_START_TIME"
       case " $DNS_FORWARDER_SCAN_TOKENS " in *" $dns_forwarder_scan_token "*) dns_forwarder_scan_status=2; break ;; esac
       DNS_FORWARDER_SCAN_TOKENS="${DNS_FORWARDER_SCAN_TOKENS}${DNS_FORWARDER_SCAN_TOKENS:+ }$dns_forwarder_scan_token"
