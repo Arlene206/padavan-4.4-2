@@ -1,3 +1,10 @@
+## 2026-12-06 UTC — Record successful SVLAN bounds regression and pending firmware build
+
+- The dedicated RTL8367C SVLAN bounds workflow #47594648313 on exact docs/checker SHA `04e63f34db2584431379923bda9b8d9890a62d34` PASS. It validates both 2-word SP2C and 5-word MC2S setter loops against their header length macros and rejects the prior pointer-walk pattern.
+- On exact production/source SHA `ff7962b8994087318a31f10a3705fda789561601`, Process umbrella #47594562352, NVRAM audit #47594562366, HTTPD #47594562353, MiniUPnP select #47594562347, UDP #47594562360, AI docs #47594562343 and workflow-size guard #47594562331 PASS.
+- XY-C1 #47594562318 is still IN_PROGRESS at Build XY-C1. The source commit includes both the WSDD2 `basename()` declaration fix and the RTL8367C SVLAN bounded-write fix, and its XY workflow path filter now explicitly includes the SVLAN driver/header. Do not report L3 until this run finishes Build, TRX verification and artifact upload.
+
+---
 ## 2026-12-06 UTC — Fix SVLAN bounds checker for vendor header encoding
 
 - Exact regression #47594562325 on `ff7962b8994087318a31f10a3705fda789561601` failed before running any source assertions: `Path.read_text(encoding="utf-8")` raised `UnicodeDecodeError` on a non-UTF-8 vendor byte in `rtl8367c_asicdrv_svlan.h`.
