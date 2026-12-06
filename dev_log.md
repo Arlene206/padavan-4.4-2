@@ -1,3 +1,11 @@
+## 2026-12-06 UTC — Restore complete storage workflow and preserve quoted variables
+
+- The first attempt to update the Optware generated-file assertion used JavaScript's string-replacement form with a replacement containing $'. ECMAScript interprets $' as the suffix after the matched text, truncating the assertion and duplicating the rest of the workflow; exact Storage run #47603260446 therefore failed before creating a job.
+- Restore the complete workflow from clean ancestor 2c81ef4... (the intervening e0e9f0f commit changed only the Optware checker and handoff log), then apply the quoted shell-variable expectation using a replacement callback so "$system_init_d", "$iptables_script", "$wps_script", and "$lph_script" remain literal text.
+- The restored file retains the corrected post-unmount home-link ordering contract and the chr(10) function-boundary delimiter. YAML validation and the full Storage workflow must pass on the resulting exact SHA.
+
+---
+
 ## 2026-12-06 UTC — Correct PID-scoped Optware checker expectations
 
 - Concurrent checker-only commit `2c81ef4766b32c7cc591bcd79444d672e1c30559` added coverage for the temporary home-link staging suffix but accidentally required the single-dollar literal `.optware-restore.$`. Production and regression fixture both correctly contain `.optware-restore.$$`, so Process run `#47603135619` would fail the source-contract check.
