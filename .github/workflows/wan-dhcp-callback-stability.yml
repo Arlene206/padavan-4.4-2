@@ -1248,11 +1248,11 @@ jobs:
           assert "if (dhcp6_client_started)" in native_failure
           assert "dhcp6_start_attempted" not in wan6_up
           stop_client = native_failure.index("operation_status = stop_dhcp6c();")
-          stop_error = native_failure.index("rollback_status = route_status_accumulate(", stop_client)
+          stop_return = native_failure.index("return operation_status;", stop_client)
           ra_rollback = native_failure.index("if (radv_touched)")
-          assert stop_client < stop_error < ra_rollback
-          assert "return operation_status;" not in native_failure[stop_client:ra_rollback]
-          assert "continuing independent rollback" in native_failure
+          assert stop_client < stop_return < ra_rollback
+          assert "retaining native state" in native_failure[stop_client:stop_return]
+          assert "return operation_status;" not in native_failure[stop_return + 1:ra_rollback]
           assert "wan6_native_route_rollback(" in native_failure
           assert "if (address_added)" in native_failure
           assert "clear_if_route6(wan_ifname)" not in native_failure
