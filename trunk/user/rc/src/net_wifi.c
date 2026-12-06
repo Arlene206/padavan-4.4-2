@@ -3308,6 +3308,7 @@ control_guest_wl(int guest_on, int manual)
 	int main_is_up = 0;
 	int guest_is_up = 0;
 	int rollback_candidate = 0;
+	int rollback_on_unknown = 0;
 #endif
 
 	wireless_guest_isolation_status_reset(&control_status);
@@ -3342,8 +3343,10 @@ control_guest_wl(int guest_on, int manual)
 							      &main_is_up);
 		wireless_guest_isolation_status_record(&control_status,
 			"inspect 5GHz main AP state before guest activation", state_status);
-		if (state_status != 0)
+		if (wireless_guest_activation_unknown_requires_rollback(guest_on, state_status)) {
+			rollback_on_unknown = 1;
 			goto finish_wl;
+		}
 		if (!main_is_up)
 			return 0;
 	}
@@ -3351,8 +3354,10 @@ control_guest_wl(int guest_on, int manual)
 	state_status = wireless_guest_interface_state_checked(ifname_ap, &guest_is_up);
 	wireless_guest_isolation_status_record(&control_status,
 		"inspect 5GHz guest AP state", state_status);
-	if (state_status != 0 && guest_on)
+	if (wireless_guest_activation_unknown_requires_rollback(guest_on, state_status)) {
+		rollback_on_unknown = 1;
 		goto finish_wl;
+	}
 
 	if (guest_on) {
 		if (!guest_is_up) {
@@ -3389,7 +3394,12 @@ finish_wl:
 	isolation_status = restart_guest_lan_isolation();
 	wireless_guest_isolation_record(&control_status,
 		"reapply guest LAN isolation after 5GHz guest update", isolation_status);
-	if (guest_on && rollback_candidate && control_status.first_status != 0) {
+	/*
+	 * A failed enable request from UNKNOWN link state must be rolled back too:
+	 * the guest AP may already be active, but its isolation cannot be verified.
+	 */
+	if (guest_on && (rollback_candidate || rollback_on_unknown) &&
+	    control_status.first_status != 0) {
 		wireless_guest_ap_rollback(ifname_ap, bridge_ifname, NULL, &control_status);
 		isolation_status = restart_guest_lan_isolation();
 		wireless_guest_isolation_record(&control_status,
@@ -3420,6 +3430,7 @@ control_guest_rt(int guest_on, int manual)
 	int main_is_up = 0;
 	int guest_is_up = 0;
 	int rollback_candidate = 0;
+	int rollback_on_unknown = 0;
 	const char *ifname_ap = wireless_guest_rt_interface_ifname();
 	int radio_on = 0, radio_status;
 	int i_mode_x = 0, mode_status;
@@ -3483,8 +3494,10 @@ control_guest_rt(int guest_on, int manual)
 							      &main_is_up);
 		wireless_guest_isolation_status_record(&control_status,
 			"inspect 2.4GHz main AP state before guest activation", state_status);
-		if (state_status != 0)
+		if (wireless_guest_activation_unknown_requires_rollback(guest_on, state_status)) {
+			rollback_on_unknown = 1;
 			goto finish_rt;
+		}
 		if (!main_is_up)
 			return 0;
 	}
@@ -3492,8 +3505,10 @@ control_guest_rt(int guest_on, int manual)
 	state_status = wireless_guest_interface_state_checked(ifname_ap, &guest_is_up);
 	wireless_guest_isolation_status_record(&control_status,
 		"inspect 2.4GHz guest AP state", state_status);
-	if (state_status != 0 && guest_on)
+	if (wireless_guest_activation_unknown_requires_rollback(guest_on, state_status)) {
+		rollback_on_unknown = 1;
 		goto finish_rt;
+	}
 
 	if (guest_on) {
 		if (!guest_is_up) {
@@ -3556,7 +3571,12 @@ finish_rt:
 	isolation_status = restart_guest_lan_isolation();
 	wireless_guest_isolation_record(&control_status,
 		"reapply guest LAN isolation after 2.4GHz guest update", isolation_status);
-	if (guest_on && rollback_candidate && control_status.first_status != 0) {
+	/*
+	 * A failed enable request from UNKNOWN link state must be rolled back too:
+	 * the guest AP may already be active, but its isolation cannot be verified.
+	 */
+	if (guest_on && (rollback_candidate || rollback_on_unknown) &&
+	    control_status.first_status != 0) {
 		wireless_guest_ap_rollback(ifname_ap, bridge_ifname, NULL, &control_status);
 		isolation_status = restart_guest_lan_isolation();
 		wireless_guest_isolation_record(&control_status,

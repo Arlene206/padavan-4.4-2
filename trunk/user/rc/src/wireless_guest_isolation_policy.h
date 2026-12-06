@@ -158,6 +158,17 @@ wireless_guest_rollback_should_request_down(int state_status, int is_up)
 }
 
 /*
+ * If an enable request cannot establish the main or guest VIF's link state,
+ * do not leave a possibly active guest AP outside verified isolation. The
+ * caller must run the full down/detach/verify rollback sequence.
+ */
+static inline int
+wireless_guest_activation_unknown_requires_rollback(int guest_on, int state_status)
+{
+	return guest_on != 0 && state_status != 0;
+}
+
+/*
  * Ebtables publication is all-or-nothing for an enabled guest isolation
  * policy. Any new setup failure requires taking the affected guest APs down.
  */

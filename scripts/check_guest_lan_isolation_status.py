@@ -191,7 +191,9 @@ for signature, finish_label in (
     assert "wireless_guest_isolation_status_record(&control_status" in body
     assert "restart_guest_lan_isolation()" in body
     assert "rollback_candidate = 1;" in body
-    assert "if (guest_on && rollback_candidate && control_status.first_status != 0)" in body
+    assert body.count("wireless_guest_activation_unknown_requires_rollback(guest_on, state_status)") == 2
+    assert "rollback_on_unknown = 1;" in body
+    assert "if (guest_on && (rollback_candidate || rollback_on_unknown)" in body
     assert "wireless_guest_ap_rollback(ifname_ap, bridge_ifname, NULL, &control_status);" in body
     assert "wireless_guest_isolation_control_result(is_ap_changed, &control_status)" in body
     down_gate = "if (!wif_control_success(ifname_ap, 0))"
@@ -382,6 +384,7 @@ for test_name in (
     "test_fail_closed_rollback_success_and_invalid_ops",
     "test_startup_rollback_tracks_only_interfaces_started_here",
     "test_unknown_guest_link_state_still_requests_down",
+    "test_guest_activation_unknown_link_state_requires_rollback",
     "test_rt_rollback_bridge_plan_covers_unknown_mode",
     "test_ebtables_setup_failure_requires_rollback_of_enabled_guest_aps",
     "test_unknown_ap_dhcp_state_is_reported_and_dropped",
