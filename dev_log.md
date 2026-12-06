@@ -1,3 +1,11 @@
+## 2026-12-06 — Correct GPIO radio contract for ambiguous NVRAM write errors
+
+- Exact-head Wireless #47666568064 on `3dca4ec7980b39cbd1351548733e58b484f184f1`: policy/runtime C checks and detailed guest AP checks passed; GPIO integration failed because its radio markers still required `return-saved_errno`. The production radio path instead performs checked readback after setter failure, gates runtime reconciliation on the persisted target, and preserves `write_failure_errno`.
+- Updated the GPIO radio integration contract to check write-error → checked readback → target gate → explicit RT/WL runtime operations → primary setter-error return. The six button-route checks and dedicated radio/guest regressions remain intact.
+- AI docs #47666568204 and workflow-size #47666568043 PASS on `3dca4ec`. XY-C1 #47666568051 was in progress, Build pending, TRX/artifact pending. Prior product L3 is only #47663976954 on exact SHA `d1d1abbdbcb2368921c83f97a8aae5dfd417c186`; physical L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-06 23:25 CST — Repair GPIO guest integration and mandatory handoff checkpoint contracts
 
 - Base main SHA: `9baaa9d6ccf4a784c590de243d88033463a430fa`. Exact-head Wireless #47666283451 passed steps 3–15, then its duplicated GPIO guest assertion block failed on the stale `return-saved_errno` expectation. The detailed checked read/write/readback ordering contract is already enforced by step 13; the GPIO-specific step now verifies both-band checked-transaction integration and retains all six button-route and radio-toggle assertions without duplicating the brittle guest ordering checks.

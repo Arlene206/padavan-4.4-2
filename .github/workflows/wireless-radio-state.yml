@@ -2428,13 +2428,29 @@ jobs:
               "if(should_write){",
               "nvram_set_int(nvram_key,radio_on)",
               "if(write_status!=0)",
-              "return-saved_errno;",
-              "control_radio_wl(radio_on,1)",
           )
           for marker in radio_markers:
               assert marker in radio_compact, marker
           radio_positions = [radio_compact.index(marker) for marker in radio_markers]
           assert radio_positions == sorted(radio_positions)
+          radio_write_error = radio_compact.index("if(write_status!=0)")
+          radio_readback = radio_compact.index(
+              "nvram_get_checked(nvram_key,&nvram_value)", radio_write_error
+          )
+          radio_readback_gate = radio_compact.index(
+              "wireless_radio_nvram_write_allows_runtime_apply(", radio_readback
+          )
+          radio_runtime = radio_compact.index(
+              "operation_status=control_radio_wl(radio_on,1)", radio_readback_gate
+          )
+          radio_primary_error = radio_compact.index(
+              "if(write_failure_errno!=0)", radio_runtime
+          )
+          assert "write_failure_errno=errno>0?errno:EIO;" in radio_compact
+          assert "operation_status=control_radio_rt(radio_on,1);" in radio_compact
+          assert radio_write_error < radio_readback < radio_readback_gate
+          assert radio_readback_gate < radio_runtime < radio_primary_error
+          assert radio_compact.rindex("return-write_failure_errno;") > radio_primary_error
           assert "if(!should_write)return0;" not in radio_compact
 
           guest_manual = function_body(
