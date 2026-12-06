@@ -37,6 +37,14 @@ httpd_nvram_commit_mode_status(int manual_read_status, int manual_mode)
 }
 
 static inline int
+httpd_nvram_wan_nat_sw_mode_action(int read_status, int current_sw_mode)
+{
+	if (read_status != 0)
+		return -1;
+	return current_sw_mode == 3 ? 0 : 1;
+}
+
+static inline int
 httpd_nvram_commit_accepted(int commit_result)
 {
 	return commit_result == 0 ||

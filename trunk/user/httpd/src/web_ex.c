@@ -1456,6 +1456,8 @@ validate_asp_apply(webs_t wp, int sid)
 	int pass_changed = 0;
 	int lanip_changed = 0;
 	int account_status = 0, account_error;
+	int sw_mode = 0;
+	int sw_mode_update = 0;
 	struct variable *v;
 	char *value;
 	char name[64];
@@ -1527,6 +1529,18 @@ validate_asp_apply(webs_t wp, int sid)
 				continue;
 		}
 		
+		if (!strcmp(v->name, "wan_nat_x")) {
+			int sw_mode_read_status;
+
+			sw_mode = 0;
+			sw_mode_update = 0;
+			sw_mode_read_status = httpd_nvram_get_int_status("sw_mode", 0, &sw_mode);
+			sw_mode_update = httpd_nvram_wan_nat_sw_mode_action(
+				sw_mode_read_status, sw_mode);
+			if (sw_mode_update < 0)
+				return -1;
+		}
+
 		if (!strcmp(v->name, "http_username")) {
 			size_t buf_div = sizeof(buff)/2;
 			snprintf(buff, buf_div, "%s/%s", STORAGE_CRONTAB_DIR, nvram_safe_get(v->name));
@@ -1547,13 +1561,13 @@ validate_asp_apply(webs_t wp, int sid)
 		if (!strcmp(v->name, "lan_ipaddr") || !strcmp(v->name, "lan_netmask"))
 			lanip_changed = 1;
 		
-		/* update sw_mode before nvram_commit */
-		if (!strcmp(v->name, "wan_nat_x")) {
+		/* update sw_mode only after a successful checked preflight */
+		if (!strcmp(v->name, "wan_nat_x") && sw_mode_update > 0) {
 			int wan_nat_x = atoi(value);
-			if (nvram_get_int("sw_mode") != 3)
-				if (httpd_nvram_set_int_status("sw_mode",
-							(wan_nat_x) ? 1 : 4) != 0)
-					return -1;
+
+			if (httpd_nvram_set_int_status("sw_mode",
+						(wan_nat_x) ? 1 : 4) != 0)
+				return -1;
 		}
 		
 #if BOARD_HAS_5G_RADIO
@@ -2001,9 +2015,20 @@ ej_notify_services(int eid, webs_t wp, int argc, char **argv)
 		return 0;
 
 	if ((restart_needed_bits & EVM_RESTART_REBOOT) != 0) {
-		int manual_mode = (nvram_get_int("nvram_manual") == 1);
-		int commit_required = httpd_nvram_reboot_requires_commit(manual_mode, nvram_modified);
+		int manual_mode = 0;
+		int manual_status;
+		int commit_required;
 		int commit_result = 0;
+
+		manual_status = httpd_nvram_get_int_status("nvram_manual", 0, &manual_mode);
+		manual_status = httpd_nvram_commit_mode_status(manual_status, manual_mode);
+		if (manual_status != 0 &&
+		    manual_status != HTTPD_NVRAM_COMMIT_DEFERRED) {
+			httpd_log("Unable to read NVRAM manual-commit mode; reboot cancelled");
+			return 0;
+		}
+		manual_mode = (manual_status == HTTPD_NVRAM_COMMIT_DEFERRED);
+		commit_required = httpd_nvram_reboot_requires_commit(manual_mode, nvram_modified);
 
 		if (commit_required)
 			commit_result = nvram_commit();

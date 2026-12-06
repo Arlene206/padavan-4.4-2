@@ -33,6 +33,21 @@ test_manual_commit_read_error_fails_closed(void)
 }
 
 static int
+test_wan_nat_mode_update_requires_checked_sw_mode(void)
+{
+	if (httpd_nvram_wan_nat_sw_mode_action(0, 3) != 0)
+		return 1;
+	if (httpd_nvram_wan_nat_sw_mode_action(0, 1) != 1 ||
+	    httpd_nvram_wan_nat_sw_mode_action(0, 4) != 1)
+		return 1;
+	if (httpd_nvram_wan_nat_sw_mode_action(-1, 0) != -1 ||
+	    httpd_nvram_wan_nat_sw_mode_action(-1, 3) != -1 ||
+	    httpd_nvram_wan_nat_sw_mode_action(EIO, 1) != -1)
+		return 1;
+	return 0;
+}
+
+static int
 test_manual_commit_is_accepted_for_runtime_apply(void)
 {
 	if (!httpd_nvram_commit_accepted(0) ||
@@ -102,6 +117,7 @@ main(void)
 {
 	if (test_checked_nvram_status_preserves_backend_errors() ||
 	    test_manual_commit_read_error_fails_closed() ||
+	    test_wan_nat_mode_update_requires_checked_sw_mode() ||
 	    test_manual_commit_is_accepted_for_runtime_apply() ||
 	    test_restore_reboot_requires_marker_and_persisted_commit() ||
 	    test_dirty_state_tracks_durability() ||

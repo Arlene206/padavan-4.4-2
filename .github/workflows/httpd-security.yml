@@ -1828,6 +1828,17 @@ jobs:
           assert "return nvram_commit();" in safe
           assert "httpd_nvram_commit_mode_status(int manual_read_status, int manual_mode)" in policy
           assert "test_manual_commit_read_error_fails_closed" in test
+          assert "test_wan_nat_mode_update_requires_checked_sw_mode" in test
+          assert "httpd_nvram_wan_nat_sw_mode_action(int read_status, int current_sw_mode)" in policy
+          assert 'httpd_nvram_get_int_status("sw_mode", 0, &sw_mode)' in apply
+          assert "httpd_nvram_wan_nat_sw_mode_action(" in apply
+          assert apply.index('httpd_nvram_get_int_status("sw_mode", 0, &sw_mode)') < apply.index("httpd_nvram_wan_nat_sw_mode_action(") < apply.index('httpd_nvram_set_status(v->name, value)')
+          assert 'nvram_get_int("sw_mode")' not in apply
+          assert 'httpd_nvram_get_int_status("nvram_manual", 0, &manual_mode)' in notify
+          assert "httpd_nvram_commit_mode_status(manual_status, manual_mode)" in notify
+          assert notify.index('httpd_nvram_get_int_status("nvram_manual", 0, &manual_mode)') < notify.index("httpd_nvram_commit_mode_status(manual_status, manual_mode)") < notify.index("httpd_nvram_reboot_requires_commit(manual_mode, nvram_modified)")
+          assert 'nvram_get_int("nvram_manual")' not in notify
+          assert 'httpd_log("Unable to read NVRAM manual-commit mode; reboot cancelled")' in notify
           assert '#include "httpd_nvram_commit_policy.h"' in web_ex
           assert "extern int nvram_commit_safe(void);" in httpd_h
           assert "commit_result != HTTPD_NVRAM_COMMIT_DEFERRED" in asus

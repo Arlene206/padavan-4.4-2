@@ -1,3 +1,12 @@
+## 2026-12-06 — Fail closed on HTTPD mode reads before reboot and WAN NAT mode changes
+
+- Extended manual-commit read protection to reboot handling: `ej_notify_services()` also used unchecked `nvram_get_int("nvram_manual")`. A backend error could collapse to auto mode and let reboot handling proceed with an incorrect durability decision. It now uses the checked getter and commit-mode policy; an unreadable setting cancels reboot without clearing dirty/restart state, while manual mode remains explicit.
+- Fixed a second checked-consumer gap in `validate_asp_apply()`: setting `wan_nat_x` decided whether to update `sw_mode` via unchecked `nvram_get_int("sw_mode")`. A read error appeared as a non-AP mode and could force an AP into router mode. The new preflight reads `sw_mode` before writing `wan_nat_x`, aborts on error, preserves AP mode 3 and applies a mode update only for other modes after successful preflight.
+- Added GNU89 policy cases for AP/non-AP decisions and NVRAM read-error rejection. Extended the HTTPD source contract to require both checked reads before side effects and prohibit the unchecked getters.
+- Exact parent `c2ae1cad139941406e0c32020bd9047c1fbc5823` checks: XY path-detector workflow #47677017411 had not completed detector tests/target build at last poll; the descendant cf1 storage #47676668648, Process #47676668787, and NVRAM #47676668622 all PASS. Samba #47676668561 and HTTPD security #47676668644 PASS. New exact-SHA HTTPD/XY checks are pending. No new L3 or physical L4 claim.
+
+---
+
 ## 2026-12-06 — Cover all RC source headers in the XY-C1 workflow trigger
 
 - The previous commit added the missing Samba passdb header explicitly, but a broader audit of 41 local includes in `services_stor.c` found at least 18 additional production headers omitted from the top-level XY-C1 GitHub path filter. Examples include process inventory, storage locks/daemon policies, Samba and FTP policy headers, `notify_rc.h`, `nvram_linux.h` and `switch.h`.
