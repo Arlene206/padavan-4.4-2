@@ -63,6 +63,7 @@
 #include "nat_helper_settings_policy.h"
 #include "nat_offload_settings_policy.h"
 #include "xupnpd_config_file.h"
+#include "xupnpd_config_directory_copy_policy.h"
 #include "dnsmasq_file.h"
 #include "xupnpd_daemon_policy.h"
 #include "detached_daemon_start_policy.h"
@@ -999,6 +1000,121 @@ xupnpd_confirm_started(int launch_status)
 }
 
 static int
+xupnpd_config_directory_stage_create(void *context, const char *destination,
+				     char *stage_path, size_t stage_path_size)
+{
+	int length;
+
+	(void)context;
+	if (!destination || !destination[0] || !stage_path ||
+	    stage_path_size == 0)
+		return EINVAL;
+	length = snprintf(stage_path, stage_path_size, "%s.copy.XXXXXX",
+			  destination);
+	if (length < 0 || (size_t)length >= stage_path_size) {
+		stage_path[0] = '\0';
+		return ENAMETOOLONG;
+	}
+	if (!mkdtemp(stage_path)) {
+		int status = errno ? errno : EIO;
+		stage_path[0] = '\0';
+		return status;
+	}
+	return 0;
+}
+
+static int
+xupnpd_config_directory_stage_copy(void *context, const char *source,
+				   const char *stage_path)
+{
+	(void)context;
+	return doSystem("cp -rf %s/. %s", source, stage_path);
+}
+
+static int
+xupnpd_config_directory_stage_prepare(void *context, const char *source,
+				      const char *stage_path)
+{
+	struct stat source_stat, stage_stat;
+
+	(void)context;
+	if (lstat(source, &source_stat) != 0)
+		return errno ? errno : EIO;
+	if (S_ISLNK(source_stat.st_mode) || !S_ISDIR(source_stat.st_mode))
+		return ENOTDIR;
+	if (lstat(stage_path, &stage_stat) != 0)
+		return errno ? errno : EIO;
+	if (S_ISLNK(stage_stat.st_mode) || !S_ISDIR(stage_stat.st_mode))
+		return ENOTDIR;
+	if (chmod(stage_path, source_stat.st_mode & 07777) != 0)
+		return errno ? errno : EIO;
+	return 0;
+}
+
+static int
+xupnpd_config_directory_stage_validate(void *context,
+				       const char *stage_path)
+{
+	(void)context;
+	return xupnpd_config_directory_validate(stage_path);
+}
+
+static int
+xupnpd_config_directory_stage_publish(void *context, const char *stage_path,
+				      const char *destination)
+{
+	struct stat st;
+
+	(void)context;
+	if (lstat(destination, &st) == 0)
+		return EEXIST;
+	if (errno != ENOENT)
+		return errno ? errno : EIO;
+	if (rename(stage_path, destination) != 0)
+		return errno ? errno : EIO;
+	return 0;
+}
+
+static int
+xupnpd_config_directory_stage_discard(void *context, const char *stage_path)
+{
+	int status;
+
+	(void)context;
+	status = doSystem("rm -rf %s", stage_path);
+	if (status != 0)
+		return status > 0 ? status : (errno ? errno : EIO);
+	return 0;
+}
+
+static const struct xupnpd_config_directory_copy_ops
+xupnpd_config_directory_copy_ops = {
+	xupnpd_config_directory_stage_create,
+	xupnpd_config_directory_stage_copy,
+	xupnpd_config_directory_stage_prepare,
+	xupnpd_config_directory_stage_validate,
+	xupnpd_config_directory_stage_publish,
+	xupnpd_config_directory_stage_discard
+};
+
+static int
+xupnpd_config_copy_directory_atomically(const char *source,
+					const char *destination)
+{
+	char stage_path[PATH_MAX] = "";
+	int cleanup_status = 0, status;
+
+	status = xupnpd_config_directory_copy_publish_with_ops(
+		source, destination, &xupnpd_config_directory_copy_ops, NULL,
+		stage_path, sizeof(stage_path), &cleanup_status);
+	if (cleanup_status != 0)
+		logmessage(LOGNAME,
+			   "xupnpd staging cleanup failed (status=%d); recovery path retained at %s",
+			   cleanup_status, stage_path);
+	return status;
+}
+
+static int
 stop_xupnpd_locked(void)
 {
 	char *svcs[] = { "xupnpd", NULL };
@@ -1197,7 +1313,7 @@ start_xupnpd_locked(char *wan_ifname)
 			tmp2, tmp1, !copy_storage);
 		if (directory_status == ENOENT) {
 			if (copy_storage) {
-				copy_status = doSystem("cp -rf %s %s", tmp1, tmp2);
+				copy_status = xupnpd_config_copy_directory_atomically(tmp1, tmp2);
 				if (copy_status != 0) {
 					logmessage(LOGNAME,
 						   "xupnpd storage copy %s failed (status=%d)",

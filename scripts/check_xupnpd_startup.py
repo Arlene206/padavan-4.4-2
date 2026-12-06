@@ -8,6 +8,8 @@ RC = ROOT / "trunk/user/rc/src"
 source = (RC / "net.c").read_text()
 header = (RC / "xupnpd_config_file.h").read_text()
 test = (RC / "tests/xupnpd_config_file.c").read_text()
+copy_policy = (RC / "xupnpd_config_directory_copy_policy.h").read_text()
+copy_test = (RC / "tests/xupnpd_config_directory_copy_policy.c").read_text()
 daemon_policy = (RC / "xupnpd_daemon_policy.h").read_text()
 detached_policy = (RC / "detached_daemon_start_policy.h").read_text()
 daemon_test = (RC / "tests/xupnpd_daemon_policy.c").read_text()
@@ -59,19 +61,55 @@ assert "xupnpd_config_ensure_directory(tmp2, 0755)" in startup
 assert "copy_storage = get_mtd_size(\"Storage\") > 0x10000;" in startup
 assert "xupnpd_config_subdirectory_validate(" in startup
 
-copy_tree = 'copy_status = doSystem("cp -rf %s %s", tmp1, tmp2);'
+copy_tree = "copy_status = xupnpd_config_copy_directory_atomically(tmp1, tmp2);"
 copy_lua = 'copy_status = doSystem("cp -f %s %s", tmp1, tmp2);'
 assert startup.count(copy_tree) == 1
 assert startup.count(copy_lua) == 1
-assert re.search(r'(?m)^\s*doSystem\("cp -rf %s %s"', startup) is None
-assert re.search(r'(?m)^\s*doSystem\("cp -f %s %s"', startup) is None
+assert 'doSystem("cp -rf %s %s"' not in startup
+assert 'doSystem("cp -rf %s/. %s"' not in startup
+assert re.search(r'(?m)^\\s*doSystem\\("cp -f %s %s"', startup) is None
 
 copy_tree_failure = startup.split(copy_tree, 1)[1].split("} else if", 1)[0]
 assert "if (copy_status != 0)" in copy_tree_failure
 assert "return copy_status;" in copy_tree_failure
-copy_lua_failure = startup.split(copy_lua, 1)[1].split("\n\t\t}\n", 1)[0]
+copy_lua_failure = startup.split(copy_lua, 1)[1].split("\\n\\t\\t}\\n", 1)[0]
 assert "if (copy_status != 0)" in copy_lua_failure
 assert "return copy_status;" in copy_lua_failure
+
+copy_wrapper = function_body(
+    source, "xupnpd_config_copy_directory_atomically(const char *source,")
+assert "xupnpd_config_directory_copy_publish_with_ops(" in copy_wrapper
+assert "&xupnpd_config_directory_copy_ops" in copy_wrapper
+stage_create = function_body(
+    source, "xupnpd_config_directory_stage_create(void *context,")
+stage_copy = function_body(
+    source, "xupnpd_config_directory_stage_copy(void *context,")
+stage_publish = function_body(
+    source, "xupnpd_config_directory_stage_publish(void *context,")
+stage_discard = function_body(
+    source, "xupnpd_config_directory_stage_discard(void *context,")
+assert "mkdtemp(stage_path)" in stage_create
+assert 'doSystem("cp -rf %s/. %s", source, stage_path)' in stage_copy
+assert "lstat(destination, &st)" in stage_publish
+assert "rename(stage_path, destination)" in stage_publish
+assert 'doSystem("rm -rf %s", stage_path)' in stage_discard
+for marker in (
+    "ops->copy_into_stage(context, source, stage_path)",
+    "ops->prepare_stage(context, source, stage_path)",
+    "ops->validate_stage(context, stage_path)",
+    "ops->publish_stage(context, stage_path, destination)",
+    "ops->discard_stage(context, stage_path)",
+    "errno = status;",
+):
+    assert marker in copy_policy, marker
+for marker in (
+    "test_partial_copy_is_never_published_and_is_discarded",
+    "test_complete_copy_is_published_with_source_directory_mode",
+    "test_existing_destination_is_not_replaced",
+    "test_cleanup_failure_does_not_mask_copy_failure",
+    "XUPnPD staged directory-copy/publish policy regression: PASS",
+):
+    assert marker in copy_test, marker
 
 for marker in (
     "symlink(tmp1, tmp2) != 0 && errno != EEXIST",
