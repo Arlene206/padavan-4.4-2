@@ -298,6 +298,26 @@ test_bridge_startup_rollback_includes_preexisting_aps_on_isolation_failure(void)
 }
 
 static void
+test_wireless_restart_isolation_failure_rolls_back_all_guest_bands(void)
+{
+	assert(wireless_guest_restart_isolation_rollback_mask(1, 1, 0) == 0);
+	assert(wireless_guest_restart_isolation_rollback_mask(1, 0, 0) == 0);
+	assert(wireless_guest_restart_isolation_rollback_mask(0, 1, 0) == 0);
+
+	/* One-radio restarts still roll back all available guest APs on failure. */
+	assert(wireless_guest_restart_isolation_rollback_mask(1, 1, -EIO) ==
+	       (WIRELESS_GUEST_RESTART_ROLLBACK_2G |
+		WIRELESS_GUEST_RESTART_ROLLBACK_5G));
+	assert(wireless_guest_restart_isolation_rollback_mask(1, 1, -EACCES) ==
+	       (WIRELESS_GUEST_RESTART_ROLLBACK_2G |
+		WIRELESS_GUEST_RESTART_ROLLBACK_5G));
+	assert(wireless_guest_restart_isolation_rollback_mask(1, 0, -EIO) ==
+	       WIRELESS_GUEST_RESTART_ROLLBACK_2G);
+	assert(wireless_guest_restart_isolation_rollback_mask(0, 1, -EIO) ==
+	       WIRELESS_GUEST_RESTART_ROLLBACK_5G);
+}
+
+static void
 test_interface_flag_read_errors_are_not_reported_as_down(void)
 {
 	int is_up = 7;
@@ -373,6 +393,7 @@ main(void)
 	test_ebtables_setup_failure_requires_rollback_of_enabled_guest_aps();
 	test_startup_rollback_tracks_only_interfaces_started_here();
 	test_bridge_startup_rollback_includes_preexisting_aps_on_isolation_failure();
+	test_wireless_restart_isolation_failure_rolls_back_all_guest_bands();
 	test_null_status_is_fail_safe();
 	puts("Wireless guest LAN isolation status aggregation: PASS");
 	return 0;

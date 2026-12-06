@@ -323,34 +323,27 @@ wireless_guest_init_bridge_fail_closed(int rt_guest_was_up,
 }
 
 static int
-wireless_guest_restart_fail_closed(int restart_5g, int restart_peer,
-				   int isolation_status)
+wireless_guest_restart_fail_closed(int isolation_status)
 {
 	wireless_guest_isolation_status_t status;
+	unsigned int rollback_mask;
 	int cleanup_status;
 
 	wireless_guest_isolation_status_reset(&status);
 	wireless_guest_isolation_status_record(&status,
 		"guest isolation after wireless restart", isolation_status);
-	if (restart_5g) {
 #if BOARD_HAS_5G_RADIO
+	rollback_mask = wireless_guest_restart_isolation_rollback_mask(
+		1, 1, isolation_status);
+	if (rollback_mask & WIRELESS_GUEST_RESTART_ROLLBACK_5G)
 		wireless_guest_ap_rollback(IFNAME_5G_GUEST, IFNAME_5G_GUEST, NULL, &status);
+#else
+	rollback_mask = wireless_guest_restart_isolation_rollback_mask(
+		1, 0, isolation_status);
 #endif
-#if defined(BOARD_MT7615_DBDC) || defined(BOARD_MT7915_DBDC)
-		if (restart_peer)
-			wireless_guest_rt_ap_rollback(&status);
-#endif
-	} else {
-		/* RT3352 MII exposes the guest AP as the iNIC interface. */
+	/* RT3352 MII exposes the guest AP as the iNIC interface. */
+	if (rollback_mask & WIRELESS_GUEST_RESTART_ROLLBACK_2G)
 		wireless_guest_rt_ap_rollback(&status);
-#if defined(BOARD_MT7615_DBDC) || defined(BOARD_MT7915_DBDC)
-		if (restart_peer)
-			wireless_guest_ap_rollback(IFNAME_5G_GUEST, IFNAME_5G_GUEST, NULL, &status);
-#endif
-	}
-#if !defined(BOARD_MT7615_DBDC) && !defined(BOARD_MT7915_DBDC)
-	(void)restart_peer;
-#endif
 	cleanup_status = restart_guest_lan_isolation();
 	wireless_guest_isolation_status_record(&status,
 		"reconcile guest isolation after wireless rollback", cleanup_status);
@@ -2612,12 +2605,12 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 #endif
 	isolation_status = restart_guest_lan_isolation();
 	if (isolation_status != 0) {
-		logmessage(LOGNAME, "5GHz wireless restart: guest LAN isolation failed (status=%d); rolling back restarted guest APs",
+		logmessage(LOGNAME, "5GHz wireless restart: guest LAN isolation failed (status=%d); rolling back all guest APs",
 			   isolation_status);
 #if defined(BOARD_MT7615_DBDC) || defined(BOARD_MT7915_DBDC)
-		isolation_status = wireless_guest_restart_fail_closed(1, need_reload_conf, isolation_status);
+		isolation_status = wireless_guest_restart_fail_closed(isolation_status);
 #else
-		isolation_status = wireless_guest_restart_fail_closed(1, 0, isolation_status);
+		isolation_status = wireless_guest_restart_fail_closed(isolation_status);
 #endif
 	}
 
@@ -2758,12 +2751,12 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 #endif
 	isolation_status = restart_guest_lan_isolation();
 	if (isolation_status != 0) {
-		logmessage(LOGNAME, "2.4GHz wireless restart: guest LAN isolation failed (status=%d); rolling back restarted guest APs",
+		logmessage(LOGNAME, "2.4GHz wireless restart: guest LAN isolation failed (status=%d); rolling back all guest APs",
 			   isolation_status);
 #if defined(BOARD_MT7615_DBDC) || defined(BOARD_MT7915_DBDC)
-		isolation_status = wireless_guest_restart_fail_closed(0, need_reload_conf, isolation_status);
+		isolation_status = wireless_guest_restart_fail_closed(isolation_status);
 #else
-		isolation_status = wireless_guest_restart_fail_closed(0, 0, isolation_status);
+		isolation_status = wireless_guest_restart_fail_closed(isolation_status);
 #endif
 	}
 

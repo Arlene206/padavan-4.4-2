@@ -212,6 +212,34 @@ wireless_guest_bridge_startup_rollback_candidate(int was_up_before,
 							  startup_attempted);
 }
 
+enum {
+	WIRELESS_GUEST_RESTART_ROLLBACK_2G = 0x01U,
+	WIRELESS_GUEST_RESTART_ROLLBACK_5G = 0x02U
+};
+
+/*
+ * restart_guest_lan_isolation() rebuilds the shared ebtables policy for all
+ * guest bands. If that rebuild fails, a single-band restart must not leave
+ * the peer-band guest AP running with an isolation rule that may be missing.
+ */
+static inline unsigned int
+wireless_guest_restart_isolation_rollback_mask(int has_2g_guest,
+					       int has_5g_guest,
+					       int isolation_status)
+{
+	unsigned int mask = 0;
+
+	if (isolation_status == 0)
+		return 0;
+
+	if (has_2g_guest)
+		mask |= WIRELESS_GUEST_RESTART_ROLLBACK_2G;
+	if (has_5g_guest)
+		mask |= WIRELESS_GUEST_RESTART_ROLLBACK_5G;
+
+	return mask;
+}
+
 /*
  * Callback-driven rollback lets host tests verify that every safety action is
  * attempted even when an earlier cleanup operation fails.
