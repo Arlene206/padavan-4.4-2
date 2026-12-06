@@ -68,7 +68,7 @@ jobs:
           make -f trunk/vendors/Ralink/Makefile \
             ROOTDIR="$PWD/trunk" \
             CONFIG_FIRMWARE_PRODUCT_ID=JDCLOUD-RE-CP-02 \
-            --eval='print-board-pid:;@printf '%s\\n' "$(BOARD_PID)"' \
+            --eval='print-board-pid:;@printf "%s\n" "$(BOARD_PID)"' \
             print-board-pid | grep -Fx 'RE-CP-02'
       - name: Verify stock AP script migration
         run: |

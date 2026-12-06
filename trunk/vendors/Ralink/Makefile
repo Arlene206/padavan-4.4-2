@@ -8,7 +8,7 @@ IMAGE           = $(IMAGEDIR)/$(IMAGE_NAME)
 KERNELZ         = $(IMAGEDIR)/zImage
 RAMDISK         = $(IMAGEDIR)/ramdisk
 BOARD_DIR       = $(ROOTDIR)/configs/boards/$(CONFIG_FIRMWARE_PRODUCT_ID)
-BOARD_PID       := $(shell awk '$1 == "\043define" && $2 == "BOARD_PID" { gsub(/"/, "", $3); print $3; exit }' "$(BOARD_DIR)/board.h")
+BOARD_PID       := $(shell awk '$$1 == "\043define" && $$2 == "BOARD_PID" { gsub(/"/, "", $$3); print $$3; exit }' "$(BOARD_DIR)/board.h")
 ifeq ($(strip $(BOARD_PID)),)
 $(error BOARD_PID missing from $(BOARD_DIR)/board.h)
 endif
