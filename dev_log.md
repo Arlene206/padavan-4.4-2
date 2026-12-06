@@ -1,3 +1,9 @@
+## 2026-12-06 — Align storage safe-remove checks with locked stop helpers
+
+- Storage hotplug #47717768512 passed 60 steps, including the inline stop caller graph, but `check_storage_safe_remove.py` then failed because it looked for `storage_service_stop_complete()` inside public `stop_dms()`. Final tri-state inventory correctly lives in `stop_dms_locked()`; the public wrapper serializes, delegates, unlocks and returns. Corrected the four MiniDLNA/Firefly/Transmission/Aria checker assertions to inspect locked helpers. Checker-only; exact-head rerun pending.
+
+---
+
 ## 2026-12-06 — Normalize public storage stop return token in source checker
 
 - The storage stop-wrapper source checker removes whitespace with `"".join(body.split())`; therefore its public wrapper assertion must search for `returnstatus;`, not the original spaced `return status;`. Corrected this remaining assertion after the earlier locked-helper token correction. No production C behavior changed. Storage workflow rerun pending; AI handoff also needs its required context-exhaustion phrase restored.

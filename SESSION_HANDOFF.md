@@ -1,47 +1,44 @@
 # SESSION HANDOFF
 
-## Latest active slice — Storage daemon stop status race
+## Latest engineering slice — Align storage stop source contract with lock-held final inventory
 
-- Product behavior fix `4da9883d919e8695c47d7b21f6e62248345f92f5`: standalone MiniDLNA, Firefly, Transmission and Aria stop wrappers return the result from their serialized lock-held helper, instead of performing a second unsynchronized procfs scan after unlock.
-- Source comments added at all four call sites in the current source commit (created from parent `ee94873da4b1949673259d2948514d866ab64274`) state that the locked helper owns final process inventory and must not be re-probed after lock release.
-- The workflow's inline regression checks lock → locked helper → unlock → `returnstatus;`, rejects post-unlock process probes, and verifies final tri-state validation occurs after `kill_services(` but before compacted `return0;`.
-- Previous exact-head hotplug run #47717132902 on `15566aa672d4d9a009653f13974a069105514f1f` failed at the earlier checker expression (57 prior steps passed). The checker correction in `ee94873da4b1949673259d2948514d866ab64274` fixed the locked-helper token and removed the overly-specific `command_status=` matcher. This follow-up fixes the remaining public-wrapper token, which also needed whitespace normalization.
-- No local checkout is available; local C/Python tests NOT RUN. Hardware L4 NOT VERIFIED.
+- Main before this checker correction: `95fca73aef978f2ae87ab04957cabd597a764753`. Production behavior commit `4da9883d919e8695c47d7b21f6e62248345f92f5` removes four post-unlock MiniDLNA/Firefly/Transmission/Aria process probes; source comments commit `68a4fc488874848a82e9aae2d234f4f79188e8ee` documents that the locked helper owns final inventory.
+- Exact SHA `95fca73aef978f2ae87ab04957cabd597a764753` storage hotplug run #47717768512 failed at the final safe-remove Python checker after 60 successful steps. Failure at `scripts/check_storage_safe_remove.py:1149`: checker expected `storage_service_stop_complete()` in public `stop_dms()`. Final absence check correctly resides in `stop_dms_locked()`; public wrapper only locks, calls helper, unlocks and returns. Corrected four stop checker lookups to the lock-held `*_locked()` bodies; no production C changed.
+- Inline workflow's compact-source stop graph passed on #47717768512; tokens are normalized as `returnstatus;` and `return0;`. This checker-only correction needs a fresh run.
+- AdGuardHome source commit `8c6ddc8b3ba1b48ae57d4668733a3486c86b09f4` removes runtime `mktemp` dependencies not present in firmware BusyBox; default YAML and DNSMasq transaction staging use bounded exclusive private `mkdir` directories. Config-security #47717423107 and process identity #47717423168 passed on docs/source descendant `c0ee00154371d98f135c25f6709e2e2a7e35b6d1`.
+- Exact SHA #95fca Actions: storage syntax #47717768551 PASS; AI handoff #47717768588 PASS; workflow size guard #47717768574 PASS; 802.1x #47717768503 PASS; HTTPD auth #47717768497 PASS; MiniUPnP NFQUEUE #47717768542, UDP #47717768529 and select #47717768537 PASS. Storage hotplug #47717768512 FAIL only at the stale checker assertion described above.
+- XY-C1 #47717664091 on tree `68a4fc488874848a82e9aae2d234f4f79188e8ee` was still at Build XY-C1; TRX/artifact pending. No L3 claim until Build, TRX and artifact all pass on the same source tree.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains read-only at `72f4f157a084f8184b9597ca5bf334b8080e5807`. Root log had 85 dated entries before this note, below 120; roadmap limit 131072 bytes. No local checkout: no local build/test claim. Physical router L4 NOT VERIFIED.
 
 # Cross-session execution mandate
 
-Recover once, then execute. Use one atomic main commit per logical slice: create every changed blob, one complete Git tree and one commit; update `main` only with `force:false` and `expected_sha` equal to its parent head. Never force-push, create a working branch or modify the frozen backup. Close each safe slice with exact commit SHA, tests and CI state. Do not repeat the completed startup audit. Before context exhaustion, finish the active safe slice and record the precise first next action, source SHA, tests and CI state.
+Recover once, then execute. Use one atomic main commit per logical slice: create all changed blobs, one complete Git tree and one commit; update `main` only with `force:false` and `expected_sha` equal to its parent head. Never force-push, create a working branch or modify the frozen backup. Close each safe slice with exact commit SHA, tests and CI state. Do not repeat the completed startup audit. Before context exhaustion, finish the active safe slice and record the precise first next action, source SHA, tests and CI state.
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; parent before this source-contract comment commit: `ee94873da4b1949673259d2948514d866ab64274`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
-- Root `dev_log.md` had 83 dated records before this entry, below the 120-record rotation threshold. Roadmap is under 131072 bytes.
-- Current source lineage includes WINS journal fix `750e4f26885993cff254bae7bbe0588e610bdfed`, storage stop behavior fix `4da9883d919e8695c47d7b21f6e62248345f92f5`, and AdGuardHome no-MKTEMP fix `8c6ddc8b3ba1b48ae57d4668733a3486c86b09f4`.
-- Exact docs-head `c0ee00154371d98f135c25f6709e2e2a7e35b6d1`: AI handoff #47717423088 PASS; AdGuardHome config security #47717423107 PASS; AdGuard process identity #47717423168 PASS; HTTPD auth #47717423067 PASS; process inventory #47717423034 PASS; MiniUPnP NFQUEUE #47717423092 PASS; UDP #47717423104 PASS; select #47717423061 PASS; 802.1x #47717423122 PASS. XY-C1 #47717423053 was in progress at last poll.
-- Checker-only commit `ee94873da4b1949673259d2948514d866ab64274` corrected the compacted `return0;` assertion; only its workflow syntax run #47717567997 had started when last checked.
-- Earlier storage hotplug #47717132902 failed on SHA `15566...` at the old source contract ValueError, not product tests. No passing hotplug result for the storage change yet.
-- XY-C1 #47717423053 belongs to `c0ee...`, and XY-C1 #47717051650 belongs to `4da...`; neither transfers to a newer source tree. Require a matching Build + TRX + artifact result for L3.
+- Repository: `Arlene206/padavan-4.4-2`; previous main `95fca73aef978f2ae87ab04957cabd597a764753`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, immutable.
+- Production source lineage: Samba WINS transaction `750e4f26885993cff254bae7bbe0588e610bdfed`; storage stop race `4da9883d919e8695c47d7b21f6e62248345f92f5`; AdGuardHome MKTEMP compatibility `8c6ddc8b3ba1b48ae57d4668733a3486c86b09f4`.
+- Root log had 85 dated records before the new entry. Roadmap must stay below 131072 bytes.
+- Physical-router L4 NOT VERIFIED.
 
 ## Active task
 
-1. Verify the new exact-head storage hotplug workflow triggered by this source commit; require the compact-token assertion, all caller-graph checks and eject/persistence gates to PASS.
-2. Poll the new exact-head XY-C1 run for this source commit. Only record L3 if Build, TRX verification and artifact upload all succeed on the same SHA.
-3. Inspect #47717567997 storage workflow syntax; it should pass after the checker edit. Continue independent source-backed work while Builds run.
+1. Verify the safe-remove checker correction on its exact new SHA; require complete storage hotplug workflow and Python checker PASS.
+2. Poll XY-C1 #47717664091; L3 requires Build XY-C1, TRX verification and artifact upload all PASS on an identical source tree.
+3. Continue independent caller-backed production work while builds run; do not wait idle. AdGuardHome host config-security and process identity workflows passed on their exact earlier source descendant.
 
 ## Verification boundary
 
-- Storage source behavior fix #4da is committed, but it lacks a successful end-to-end hotplug regression because #47717132902 failed in the newly added Python source contract.
-- Checker repair #ee948 changed only the compacted C-token assertion. The present source commit adds explanatory comments at the four stop wrappers, triggering the full source-path workflow.
-- AdGuardHome and AI handoff Actions passed on `c0ee...`; they do not validate the new storage source tree.
-- Local C/Python tests were NOT RUN because no local checkout is available. Physical router L4 NOT VERIFIED.
+- Storage behavior source is reviewed. Run #47717768512 passed 60 steps, including the inline caller graph, then failed because the Python safe-remove checker incorrectly inspected public wrappers for a check intentionally owned by the locked helpers. This commit updates checker expectations only; no production C changed.
+- AdGuardHome host regressions/source checker passed on #47717423107 and process identity #47717423168, exact source/docs tree `c0ee00154371d98f135c25f6709e2e2a7e35b6d1`. Local execution NOT RUN; no checkout available.
+- XY-C1 #47717664091 was pending at Build stage on tree `68a4fc488874848a82e9aae2d234f4f79188e8ee`; TRX/artifact not verified.
+- Backup `72f4f157a084f8184b9597ca5bf334b8080e5807` unchanged; physical router L4 NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch live main, then inspect the exact-head USB storage hotplug and XY-C1 runs spawned by this source commit. For hotplug, require the lock-boundary source test and full caller graph to pass; for L3 require Build, TRX verification and artifact upload on the identical source SHA.
+Fetch live `main` and inspect the exact-head storage hotplug run triggered by this checker correction; verify the Python safe-remove contract now inspects all four `*_locked()` helpers and passes. Then poll XY-C1 #47717664091 for Build/TRX/artifact; only claim L3 if all three pass on the same tree. Continue an independent production issue if builds remain pending.
 
 ## Mandatory handoff checkpoint
 
-Every session MUST inspect live main, exact-SHA Actions, the root dev-log record count and the frozen backup ref before ending. Record the precise first next action and actual SHA/result state.
-
-The checkpoint is mandatory; a document edit is conditional. If all facts and the first action remain accurate, do not create a no-op commit.
+Every session MUST compare live main, the engineering/source baseline, active task, exact-SHA Actions, validation boundaries, blockers, root dev-log count and frozen backup ref against this handoff before ending. The checkpoint is mandatory; a document edit is conditional. Record the precise first next action and actual SHA/result state. If all facts and the first action remain accurate, do not create a no-op commit.

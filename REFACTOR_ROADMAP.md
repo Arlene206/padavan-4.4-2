@@ -1,11 +1,6 @@
-## 2026-12-06 — Lock storage stop results
+## 2026-12-06 — Correct storage stop source-contract assertions
 
-- Removed four post-unlock probes; tests pin final process validation inside the storage lock. CI pending; L4 unverified.
-
----
-## 2026-12-06 — Correct compact storage stop return assertion
-
-- The storage source contract strips C whitespace; changed the public-wrapper token to `returnstatus;` so the lock → helper → unlock → return check tests normalized source correctly. Runtime C unchanged; exact-head rerun pending.
+- Stop wrappers return the status from lock-held `*_locked()` helpers, which own final daemon inventory. The checker now inspects those helpers, not public wrappers; compacted C assertions use `returnstatus;`/`return0;`. Run #47717768512 passed 60 steps before exposing this stale matcher. Checker rerun pending; runtime C unchanged in this slice. L4 NOT VERIFIED.
 
 ---
 
