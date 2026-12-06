@@ -2486,13 +2486,13 @@ static void mtk_pending_work(struct work_struct *work)
 		cpu_relax();
 
 	dev_dbg(eth->dev, "[%s][%d] mtk_stop starts\n", __func__, __LINE__);
-	/* stop all devices to make sure that dma is properly shut down */
+	/* Use netdev core wrappers to balance IFF_UP and ndo_stop on failure. */
 	for (i = 0; i < MTK_MAC_COUNT; i++) {
 		if (!mtk_eth_restart_eligible(
 			!!eth->netdev[i],
 			eth->netdev[i] && netif_running(eth->netdev[i])))
 			continue;
-		mtk_stop(eth->netdev[i]);
+		dev_close(eth->netdev[i]);
 		__set_bit(i, &restart);
 	}
 	dev_dbg(eth->dev, "[%s][%d] mtk_stop ends\n", __func__, __LINE__);
@@ -2531,12 +2531,10 @@ static void mtk_pending_work(struct work_struct *work)
 	for (i = 0; i < MTK_MAC_COUNT; i++) {
 		if (!test_bit(i, &restart))
 			continue;
-		err = mtk_open(eth->netdev[i]);
-		if (err) {
+		err = dev_open(eth->netdev[i]);
+		if (err)
 			netif_alert(eth, ifup, eth->netdev[i],
-			      "Driver up/down cycle failed, closing device.\n");
-			dev_close(eth->netdev[i]);
-		}
+			      "Driver up/down cycle failed; interface remains down.\\n");
 	}
 
 out_unlock:

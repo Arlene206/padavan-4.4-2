@@ -258,8 +258,10 @@ jobs:
           assert '#include "mtk_eth_restart_policy.h"' in source
           assert "mtk_eth_restart_eligible(" in pending_body
           assert "netif_running(eth->netdev[i])" in pending_body
-          assert pending_body.index("mtk_eth_restart_eligible(") < pending_body.index("mtk_stop(eth->netdev[i]);")
-          assert pending_body.index("mtk_stop(eth->netdev[i]);") < pending_body.index("__set_bit(i, &restart);")
+          close_index = pending_body.index("dev_close(eth->netdev[i]);")
+          assert pending_body.index("mtk_eth_restart_eligible(") < close_index
+          assert close_index < pending_body.index("__set_bit(i, &restart);")
+          assert "mtk_stop(eth->netdev[i]);" not in pending_body
           assert "return netdev_present && interface_running;" in restart_policy
           open_body = function_body(source, "mtk_open(struct net_device *dev)")
           stop_body = function_body(source, "mtk_stop(struct net_device *dev)")
@@ -280,8 +282,11 @@ jobs:
           failed_init_gate = pending_body.index("if (err)", init_call)
           failed_init_exit = pending_body.index("goto out_unlock;", failed_init_gate)
           phy_init = pending_body.index("phy_init_hw(")
-          reopen = pending_body.index("mtk_open(")
+          reopen = pending_body.index("err = dev_open(eth->netdev[i]);")
           assert failed_init_gate < failed_init_exit < phy_init < reopen
+          assert "mtk_open(" not in pending_body
+          assert "dev_close(eth->netdev[i]);" not in pending_body[reopen:]
+          assert "interface remains down" in pending_body
           assert "out_unlock:" in pending_body
 
           assert "test_checked_update_preserves_unrelated_fields" in regmap_test
