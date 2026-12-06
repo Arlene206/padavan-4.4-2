@@ -148,6 +148,10 @@ jobs:
           assert "*usbnet_ifname = NULL;" in interface_select
           assert "if (snapshot_status != 0)" in interface_select
           assert "test_transport_interface_snapshot_fails_closed_and_selects_targets" in teardown_test
+          ifdown_policy = function_body(wan_teardown_policy, "wan_teardown_ifdown_interfaces(")
+          assert "if (!wan_ifname || !*wan_ifname || !ops || !ops->ifdown)" in " ".join(ifdown_policy.split())
+          assert "ifnames[0] = management_ifname;" in ifdown_policy
+          assert "test_empty_management_interface_still_tears_down_wan_targets" in teardown_test
           assert "control_required = 0;" in usbnet_stop
           assert "ndis_control_network(ndis_ifname, modem_devnum, 0, &control_required)" in " ".join(usbnet_stop.split())
           assert "modem_ndis_control_failed(control_required, control_status)" in usbnet_stop

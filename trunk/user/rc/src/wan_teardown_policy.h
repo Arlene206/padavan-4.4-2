@@ -154,9 +154,10 @@ wan_teardown_abort_status(int operation_status, int resume_status)
 }
 
 /*
- * Attempt every distinct interface even after an earlier failure.  Callers
+ * Attempt every distinct interface even after an earlier failure. Callers
  * must not publish WAN-down state unless the complete teardown succeeds.
- * The USB network name is optional because most WAN modes have no NDIS link.
+ * The manual management interface may be empty when WAN is unconfigured;
+ * the canonical WAN interface is always required. USB networking is optional.
  */
 static inline int
 wan_teardown_ifdown_interfaces(const char *management_ifname,
@@ -168,8 +169,7 @@ wan_teardown_ifdown_interfaces(const char *management_ifname,
 	const char *ifnames[3];
 	int i, j, result = 0;
 
-	if (!management_ifname || !*management_ifname ||
-	    !wan_ifname || !*wan_ifname || !ops || !ops->ifdown)
+	if (!wan_ifname || !*wan_ifname || !ops || !ops->ifdown)
 		return -1;
 
 	ifnames[0] = management_ifname;

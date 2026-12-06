@@ -1,3 +1,11 @@
+## 2026-12-06 — Allow WAN teardown when the manual interface name is empty
+
+- The WAN stop caller preserves a checked empty `ifname` as the legacy “unconfigured” value, and `wan_teardown_select_interfaces()` accepts it. The later `wan_teardown_ifdown_interfaces(man_ifname, IFNAME_WAN, usbnet_ifname, ...)` preflight nevertheless rejected the empty management name before attempting required canonical WAN and optional NDIS interface teardown.
+- Relaxed only the management-name precondition; `wan_ifname` and callback remain mandatory. The existing loop skips NULL/empty names and de-duplicates non-empty targets.
+- Added GNU89 regression coverage for NULL/empty management names, ensuring canonical WAN and optional USB interfaces still go down; invalid WAN names and missing callbacks remain rejected. Extended the WAN teardown workflow source contract. Exact-head Actions pending; router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Revalidate raced FRP credential destinations before chmod
 
 - Exact main `af4caf6da09219c3823f0df60143b0845b806e06` host/source-contract Actions passed: USB modem #47683735726, Firewall Startup #47683735819, AI handoff #47683735664, HTTPD #47683735672, Process inventory #47683735703, WAN DHCP #47683735751, WAN route #47683735722, 802.1x #47683735724, MiniUPnP select #47683735704, UDP #47683735684 and NFQUEUE #47683735717. IPv6 checker had already passed on #47683532144 at `0284445c`. XY-C1 #47683735651 was still building; TRX and artifact steps had not started, so this SHA is not L3-verified.

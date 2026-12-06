@@ -83,16 +83,38 @@ test_duplicate_names_are_attempted_once(void)
 }
 
 static void
+test_empty_management_interface_still_tears_down_wan_targets(void)
+{
+	struct fake_context missing_management = {
+		{ NULL, NULL, NULL }, { 0, 0, 0 }, 0
+	};
+	struct fake_context empty_management = {
+		{ NULL, NULL, NULL }, { 0, 0, 0 }, 0
+	};
+
+	assert(wan_teardown_ifdown_interfaces(NULL, "eth2.2", "wwan0",
+					      &fake_ops, &missing_management) == 0);
+	assert(missing_management.calls == 2);
+	assert(strcmp(missing_management.seen[0], "eth2.2") == 0);
+	assert(strcmp(missing_management.seen[1], "wwan0") == 0);
+
+	assert(wan_teardown_ifdown_interfaces("", "eth2.2", NULL,
+					      &fake_ops, &empty_management) == 0);
+	assert(empty_management.calls == 1);
+	assert(strcmp(empty_management.seen[0], "eth2.2") == 0);
+}
+
+static void
 test_invalid_required_inputs_fail_without_side_effects(void)
 {
 	struct fake_context context = { { NULL, NULL, NULL }, { 0, 0, 0 }, 0 };
-	assert(wan_teardown_ifdown_interfaces(NULL, "eth2.2", NULL,
-					      &fake_ops, &context) == -1);
-	assert(wan_teardown_ifdown_interfaces("", "eth2.2", NULL,
-					      &fake_ops, &context) == -1);
 	assert(wan_teardown_ifdown_interfaces("eth2.1", NULL, NULL,
 					      &fake_ops, &context) == -1);
+	assert(wan_teardown_ifdown_interfaces("eth2.1", "", NULL,
+					      &fake_ops, &context) == -1);
 	assert(wan_teardown_ifdown_interfaces("eth2.1", "eth2.2", NULL,
+					      NULL, &context) == -1);
+	assert(wan_teardown_ifdown_interfaces(NULL, "eth2.2", NULL,
 					      NULL, &context) == -1);
 	assert(context.calls == 0);
 }
@@ -286,6 +308,7 @@ main(void)
 	test_first_failure_does_not_skip_remaining_interfaces();
 	test_second_or_third_failure_is_reported();
 	test_duplicate_names_are_attempted_once();
+	test_empty_management_interface_still_tears_down_wan_targets();
 	test_invalid_required_inputs_fail_without_side_effects();
 	test_wan_bridge_lookup_distinguishes_absence_from_errors();
 	test_status_update_handles_errno_and_ioctl_failures();
