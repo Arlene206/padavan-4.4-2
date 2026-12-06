@@ -9,6 +9,9 @@ test = (ROOT / "trunk/user/scripts/tests/mtd_storage_save_retry.sh").read_text()
 load_test = (ROOT / "trunk/user/scripts/tests/mtd_storage_load_transaction.sh").read_text()
 backup_test = (ROOT / "trunk/user/scripts/tests/mtd_storage_backup_failure.sh").read_text()
 restore_test = (ROOT / "trunk/user/scripts/tests/mtd_storage_restore_transaction.sh").read_text()
+assert "RESTORE_FAIL_RM_PATH" in restore_test
+assert "restore archive cleanup failure unexpectedly reported success" in restore_test
+assert "restore extraction cleanup failure unexpectedly reported success" in restore_test
 archive_path_header = (ROOT / "trunk/user/busybox/busybox-1.24.x/archival/libarchive/safe_extract_path.h").read_text()
 archive_path_test = (ROOT / "trunk/user/busybox/busybox-1.24.x/archival/libarchive/tests/safe_extract_path.c").read_text()
 archive_extract_source = (ROOT / "trunk/user/busybox/busybox-1.24.x/archival/libarchive/data_extract_all.c").read_text()
@@ -679,6 +682,12 @@ for path in (
 assert "sh -n trunk/user/scripts/tests/mtd_storage_restore_transaction.sh" in mtd_workflow
 assert "Run MTD storage restore transaction regression" in mtd_workflow
 assert "sh trunk/user/scripts/tests/mtd_storage_restore_transaction.sh" in mtd_workflow
+restore_start = source.index("func_restore()")
+restore_end = source.index("\nfunc_erase()", restore_start)
+restore_source = source[restore_start:restore_end]
+assert restore_source.rfind('rm -f "$rtbz"') < restore_source.rfind('rm -f "$slk"')
+assert restore_source.rfind('rm -rf "$tmp_storage"') < restore_source.rfind('rm -f "$slk"')
+assert 'if [ "$cleanup_status" -ne 0 ]; then' in restore_source
 assert "Compile and run BusyBox archive path-safety regression" in mtd_workflow
 assert "cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined" in mtd_workflow
 assert 'ASAN_OPTIONS=detect_leaks=1 "$RUNNER_TEMP/bb-safe-extract-path-test"' in mtd_workflow

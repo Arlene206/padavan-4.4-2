@@ -759,7 +759,7 @@ func_backup()
 
 func_restore()
 {
-	local fsz tmp_storage restore_suffix restore_archive restore_archive_size restore_max_bytes restore_max_blocks stage_storage rollback_storage rollback_suffix had_storage
+	local fsz tmp_storage restore_suffix restore_archive restore_archive_size restore_max_bytes restore_max_blocks stage_storage rollback_storage rollback_suffix had_storage cleanup_status
 
 	[ ! -f "$rtbz" ] && exit 1
 
@@ -943,15 +943,31 @@ func_restore()
 		return 1
 	fi
 
+	# Do not release the save barrier while private restore inputs or extracted
+	# configuration remain behind. A cleanup failure is a failed transaction
+	# postcondition; retain the rollback snapshot for diagnosis/recovery.
+	cleanup_status=0
+	if ! rm -f "$rtbz"; then
+		result=1
+		cleanup_status=1
+		logger -t "Storage restore" "Restore installed and rstats started, but the input archive could not be removed: $rtbz"
+	fi
+	if ! rm -rf "$tmp_storage"; then
+		result=1
+		cleanup_status=1
+		logger -t "Storage restore" "Restore installed and rstats started, but private extraction cleanup failed: $tmp_storage"
+	fi
+	if [ "$cleanup_status" -ne 0 ]; then
+		logger -t "Storage restore" "CRITICAL: save lock and rollback snapshot retained after incomplete private cleanup"
+		return 1
+	fi
+
 	if ! rm -f "$slk"; then
 		result=1
-		rm -rf "$tmp_storage"
 		logger -t "Storage restore" "Storage restore installed and rstats started, but the storage lock marker could not be removed"
 		return 1
 	fi
 
-	rm -f "$rtbz"
-	rm -rf "$tmp_storage"
 	if [ "$had_storage" -eq 1 ] && ! rm -rf "$rollback_storage"; then
 		logger -t "Storage restore" "Restored settings are active; previous storage backup remains at $rollback_storage"
 	fi

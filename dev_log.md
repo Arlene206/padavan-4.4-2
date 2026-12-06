@@ -1,3 +1,10 @@
+## 2026-12-06 — Keep restore save barrier on private cleanup failure
+
+- The successful `func_restore()` tail started `rstats`, removed the save-lock marker, and then ignored failures from deleting the uploaded restore archive and extracted private staging directory. A failed cleanup therefore returned success while sensitive restore input or extracted configuration could remain on tmpfs, after the save barrier had already been released.
+- Reordered the final transaction postcondition: remove both private restore artifacts first; if either removal fails, return failure and retain the save barrier plus rollback snapshot. Release the save marker only after archive and extraction cleanup both succeed. Rollback snapshot cleanup stays best-effort so a failed cleanup preserves the old copy rather than damaging the active restored tree.
+- Added integration fault injection for both archive-removal and extraction-directory-removal failures. Both cases require nonzero status, active restored tree intact, save marker retained and rollback snapshot preserved. Existing MTD workflow runs the complete restore transaction harness and source checker.
+- Parent MTD absolute/relative seek fixes are green on exact SHA `f74bb214ecb3ba9edd19ad7608a8d5bf16475e45`: run #47662680145 SUCCESS. This restore cleanup slice's exact-head Actions are pending publication.
+
 ## 2026-12-06 — Normalize errno-less MTD relative-seek failures
 
 - Exact-head MTD writer workflow #47662505831 for `8657523ea7ebda58471da154c5bf1e532b15f584` completed SUCCESS after the absolute SEEK_SET EINTR retry and JFFS2 append integration. During follow-up review, the shared `mtd_seek_relative()` helper still returned a raw lseek failure without clearing inherited errno or supplying EIO if a callback failed without setting errno.

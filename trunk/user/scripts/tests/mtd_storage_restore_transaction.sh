@@ -91,6 +91,13 @@ cat > "$sandbox/bin/cp" <<'EOF'
 [ "${RESTORE_FAIL_CP:-0}" != 1 ] || exit 1
 exec /bin/cp "$@"
 EOF
+cat > "$sandbox/bin/rm" <<'EOF'
+#!/bin/sh
+for path do
+	[ "${RESTORE_FAIL_RM_PATH:-}" != "$path" ] || exit 1
+done
+exec /bin/rm "$@"
+EOF
 cat > "$sandbox/bin/touch" <<'EOF'
 #!/bin/sh
 for path do
@@ -471,6 +478,41 @@ test ! -e "$1/original.conf"
 test -f "$sandbox/private/storage_locked"
 test -s "$sandbox/private/storage-restore.tar.bz2"
 rm -rf "$sandbox"/storage.rollback.*
+
+# A failed input-archive cleanup must not release the save barrier or discard
+# the rollback snapshot, even though the restored tree is already active.
+"$real_tar" -cjf "$sandbox/private/storage-restore.tar.bz2" -C "$sandbox/incoming" .
+: > "$MV_COUNT_FILE"
+if RESTORE_FAIL_RM_PATH="$sandbox/private/storage-restore.tar.bz2" run_restore; then
+	echo "restore archive cleanup failure unexpectedly reported success" >&2
+	exit 1
+fi
+grep -Fqx 'new=restored-value' "$sandbox/storage/new.conf"
+test -s "$sandbox/private/storage-restore.tar.bz2"
+test -f "$sandbox/private/storage_locked"
+test ! -e "$sandbox/restore"
+set -- "$sandbox"/storage.rollback.*
+test "$#" -eq 1 && [ -d "$1" ]
+grep -Fqx 'new=restored-value' "$1/new.conf"
+rm -rf "$sandbox"/storage.rollback.*
+
+# Failure to remove the extracted private tree also retains the save lock and
+# rollback snapshot; the test removes the injected leftover via absolute rm.
+"$real_tar" -cjf "$sandbox/private/storage-restore.tar.bz2" -C "$sandbox/incoming" .
+: > "$MV_COUNT_FILE"
+if RESTORE_FAIL_RM_PATH="$sandbox/restore" run_restore; then
+	echo "restore extraction cleanup failure unexpectedly reported success" >&2
+	exit 1
+fi
+grep -Fqx 'new=restored-value' "$sandbox/storage/new.conf"
+test ! -e "$sandbox/private/storage-restore.tar.bz2"
+test -d "$sandbox/restore"
+test -f "$sandbox/private/storage_locked"
+set -- "$sandbox"/storage.rollback.*
+test "$#" -eq 1 && [ -d "$1" ]
+grep -Fqx 'new=restored-value' "$1/new.conf"
+rm -rf "$sandbox"/storage.rollback.*
+/bin/rm -rf "$sandbox/restore"
 
 # Rebuild the ordinary archive before the existing successful restore case.
 "$real_tar" -cjf "$sandbox/private/storage-restore.tar.bz2" -C "$sandbox/incoming" .
