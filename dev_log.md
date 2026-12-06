@@ -1,3 +1,10 @@
+## 2026-12-06 — Complete IGMPproxy patch 103 hunk accounting
+
+- Review of the first hunk-count correction commit `01837ece6b1b0cdcb257b372f5f9675f717c675a` found three residual metadata errors before using its in-progress Actions result: the second function's declaration hunk still counted one nonexistent context line, and two new-side offsets omitted the earlier declaration insertion. Corrected those and recalculated the second function declaration offset.
+- Added a checker-side unified-diff hunk parser and invoke it on patch 103. It checks old/new context/addition/deletion counts and rejects a new hunk/file header before the declared span completes. This specifically prevents recurrence of the malformed-patch failure that stopped exact run #47661043860 before compile/tests.
+- Exact-head IGMPproxy #47661436093 on parent `01837ece6b1b0cdcb257b372f5f9675f717c675a` was still running at last poll; its result cannot validate this corrected tree. New patch application, production compile, GNU89 ASan/UBSan and source contract are pending for THIS COMMIT.
+- XY-C1 #47661436101 also belongs to `01837ece6b1b0cdcb257b372f5f9675f717c675a`; its firmware build remains a separate exact-SHA gate.
+
 ## 2026-12-06 — Correct IGMPproxy patch 103 hunk lengths
 
 - Exact-head IGMPproxy workflow #47661043860 failed during upstream patch application. Patch 103's first declaration hunk applied with fuzz, but the second hunk was rejected as malformed because old/new line counts did not match the hunk body.

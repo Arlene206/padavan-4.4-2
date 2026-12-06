@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Check the pinned IGMPproxy 0.3 patch's descriptor and startup contracts."""
 from pathlib import Path
+import re
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = ROOT / "trunk/user/igmpproxy"
 HEADER = PACKAGE / "src/igmpproxy_select_fd_policy.h"
@@ -13,6 +14,41 @@ patch_text = PATCH.read_text(encoding="utf-8")
 patch_ifconf_text = PATCH_IFCONF.read_text(encoding="utf-8")
 patch_capacity_text = PATCH_CAPACITY.read_text(encoding="utf-8")
 patch_ioctl_text = PATCH_IOCTL.read_text(encoding="utf-8")
+def assert_patch_hunk_counts(patch):
+    """Reject truncated or miscounted unified-diff hunks before application."""
+    lines = patch.splitlines()
+    for index, line in enumerate(lines):
+        if not line.startswith("@@"):
+            continue
+        match = re.match(r"^@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@", line)
+        assert match, f"invalid patch hunk header at line {index + 1}"
+        old_remaining = int(match.group(1) or 1)
+        new_remaining = int(match.group(2) or 1)
+        cursor = index + 1
+        while old_remaining or new_remaining:
+            assert cursor < len(lines), f"truncated patch hunk at line {index + 1}"
+            item = lines[cursor]
+            assert not item.startswith(("@@", "--- ", "+++ ")), (
+                f"patch hunk at line {index + 1} ended early at line {cursor + 1}"
+            )
+            if item.startswith(" "):
+                old_remaining -= 1
+                new_remaining -= 1
+            elif item.startswith("+"):
+                new_remaining -= 1
+            elif item.startswith("-"):
+                old_remaining -= 1
+            elif item.startswith("\\ No newline at end of file"):
+                pass
+            else:
+                raise AssertionError(f"invalid patch line at line {cursor + 1}: {item!r}")
+            assert old_remaining >= 0 and new_remaining >= 0, (
+                f"patch hunk line count overrun at line {cursor + 1}"
+            )
+            cursor += 1
+
+
+assert_patch_hunk_counts(patch_ioctl_text)
 header_text = HEADER.read_text(encoding="utf-8")
 makefile_text = MAKEFILE.read_text(encoding="utf-8")
 policy_test = (PACKAGE / "tests/igmpproxy_select_fd_policy.c").read_text()

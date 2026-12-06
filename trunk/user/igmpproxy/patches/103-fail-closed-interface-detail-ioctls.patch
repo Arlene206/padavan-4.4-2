@@ -21,7 +21,7 @@
 +            return err;
 +        }
          mask = s_addr_from_sockaddr(&IfReq.ifr_addr); // Do not use ifr_netmask as it is not available on freebsd
-@@ -114,3 +119,8 @@ int rebuildIfVc ()
+@@ -114,3 +120,8 @@ int rebuildIfVc ()
 -        if ( ioctl( Sock, SIOCGIFFLAGS, &IfReq ) < 0 )
 -            my_log( LOG_ERR, errno, "ioctl SIOCGIFFLAGS" );
 +        ioctl_result = ioctl(Sock, SIOCGIFFLAGS, &IfReq);
@@ -32,7 +32,7 @@
 +            return err;
 +        }
          Dp->Flags = IfReq.ifr_flags;
-@@ -125,5 +135,10 @@ int rebuildIfVc ()
+@@ -125,5 +136,10 @@ int rebuildIfVc ()
          if (0x10d1 == Dp->Flags)
          {
 -            if ( ioctl( Sock, SIOCGIFDSTADDR, &IfReq ) < 0 )
@@ -45,7 +45,7 @@
 +                return err;
 +            }
              addr = s_addr_from_sockaddr(&IfReq.ifr_dstaddr);
-@@ -237,6 +256,7 @@ int buildIfVc(void) {
+@@ -237,5 +253,6 @@ int buildIfVc(void) {
  
      int Sock;
      int err;
