@@ -285,6 +285,7 @@ optware_lifecycle_validate_opt_path "$opt_tree" "$opt_tree/etc/profile" file
 mkdir "$opt_tree/etc"
 printf 'outside opt tree sentinel\n' > "$opt_external/profile"
 ln -s "$opt_external" "$opt_tree/etc-link"
+rmdir "$opt_tree/etc"
 ln -s "$opt_external" "$opt_tree/etc"
 if optware_lifecycle_validate_opt_path "$opt_tree" "$opt_tree/etc/profile" file; then
 	echo "Optware accepted a symlinked parent directory" >&2

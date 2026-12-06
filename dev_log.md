@@ -1,3 +1,11 @@
+## 2026-12-06 UTC — Correct Optware symlink-parent regression fixture
+
+- Exact storage-hotplug run `#47600606673` exposed a test setup error: the regression created a real `etc` directory, then used `ln -s source existing-directory`, which placed the symlink inside that directory instead of replacing the parent component. The production validator correctly accepted the still-real parent.
+- Remove the fixture directory before creating the intended `etc -> external-directory` symlink. The test now exercises the actual parent-component rejection path; production code is unchanged.
+- Re-run the exact storage workflow on this test-only correction. No firmware hardware validation is implied.
+
+---
+
 ## 2026-12-06 UTC — Keep storage CI contracts aligned with hardened path publication
 
 - The exact storage-hotplug run on `f62021c5ddbb2ec0408dfbd35d0c327f6a3a78ca` passed its first 54 executable steps, then the source-contract step failed because it still required the old remove-and-create-empty-target implementation for fsck log publication. This was a stale assertion, not a shell regression.
