@@ -1,3 +1,12 @@
+## 2026-12-06 — Preserve unrelated files when IGMPproxy mkstemp fails
+
+- igmpproxy_config_publish() passed its mutable .tmp.XXXXXX template to mkstemp() and unconditionally called the staged-file removal helper on failure. If a failed allocator mutates the template to a pre-existing colliding pathname, cleanup could unlink an unrelated file even though this invocation never created a stage.
+- Added explicit path-ownership handling: when IGMPPROXY_CONFIG_MKSTEMP() fails, clear temporary_path[0] before entering common cleanup. Successful allocations retain the stage path and use the existing bounded EINTR-aware cleanup/retained-path transfer.
+- Added an injected GNU89 regression in which the allocator rewrites the template to a pre-existing sentinel and returns EEXIST. It requires original errno preservation, zero cleanup unlink calls, byte-for-byte sentinel preservation, unchanged live config, and no staged files. Extended the Process lifecycle workflow's source contract.
+- Parent SHA 386dd38e715750262ce430e71fa23e6a1ac02722: MSD Lite config workflow #47713091806 PASS (GNU89 compile, ASan/UBSan, unsafe source/destination mode contract); AI handoff #47713091723 PASS; Process inventory #47713091796 PASS; USB storage hotplug #47713091793 PASS; NVRAM #47713091713 IN_PROGRESS; Process lifecycle #47713091771 IN_PROGRESS; XY-C1 #47713091643 IN_PROGRESS at Build, with TRX/artifact pending. MiniUPnP UDP, NFQUEUE, select bounds, AP/router and 802.1x passed on this parent. Exact-head Process lifecycle Actions required for this commit. No local checkout, so IGMPproxy GNU89/ASan/UBSan NOT RUN locally; physical router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Reject group/world-writable MSD Lite configuration modes
 
 - `msd_lite_config_publish()` inherited all 0777 permission bits from an existing `/etc/storage/msd_lite.conf`, or from the ROM source when creating a new file. The configuration is consumed by the root-started MSD Lite daemon, so group/world write permission would allow unprivileged configuration changes outside the atomic publisher.

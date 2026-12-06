@@ -1,12 +1,13 @@
 # SESSION HANDOFF
 
-## Latest active slice — Reject unsafe inherited MSD Lite config modes
+## Latest active slice — Own IGMPproxy staging paths only after successful mkstemp
 
-- Parent main before this atomic slice: `dc7df46a1508bf132f245f0b889fc16598586151`.
-- `msd_lite_config_publish()` previously preserved group/world write bits from an existing persisted config or the ROM source when creating a new file. Its shared mode gate now returns `EPERM` before temporary-file creation whenever the selected mode contains `S_IWGRP` or `S_IWOTH`.
-- Added GNU89 coverage for a 0660 ROM source with no existing destination, an existing 0660 destination, and an existing 0606 destination. Assertions preserve last-good contents/mode, prevent creation from an unsafe source, and require no stage file. The MSD Lite workflow includes a static mode-order contract.
-- Parent SHA `dc7df46a1508bf132f245f0b889fc16598586151`: XUPnPD config-security #47712728512 PASS including ASan/UBSan compile/run and source contract; AI handoff #47712728533 PASS; Process inventory #47712728502 PASS; NVRAM audit #47712728461 PASS. Process lifecycle integration #47712728459 remained IN_PROGRESS; its XUPnPD tests and shared-library/RC integration checker were already SUCCESS. XY-C1 #47712728538 remained IN_PROGRESS at Build, TRX/artifact pending.
-- No local checkout; local MSD Lite GNU89/ASan/UBSan NOT RUN. Exact-head MSD Lite workflow and XY-C1 Build/TRX/artifact required. Physical router L4 NOT VERIFIED.
+- Parent main before this atomic slice: 386dd38e715750262ce430e71fa23e6a1ac02722.
+- igmpproxy_config_publish() previously entered common cleanup after failed mkstemp() while retaining the mutated template. If the allocator changed it to the path of an existing file before failure, cleanup could unlink that unrelated file even though no stage was created.
+- The helper now clears the mutable path on allocation failure before common cleanup. Successful stage ownership and retryable cleanup behavior remain unchanged.
+- Added an injected regression that rewrites the template to a sentinel pathname then returns EEXIST. It verifies errno, zero unlink calls, sentinel bytes, unchanged last-good config, and absence of staged files. The Process lifecycle workflow static contract checks failure ownership ordering.
+- Parent SHA 386dd38e715750262ce430e71fa23e6a1ac02722: MSD Lite #47713091806 PASS; AI handoff #47713091723 PASS; Process inventory #47713091796 PASS; USB storage #47713091793 PASS. Process lifecycle #47713091771 and NVRAM #47713091713 IN_PROGRESS; XY-C1 #47713091643 IN_PROGRESS at Build, TRX/artifact pending. Parent PASS evidence does not apply to this new commit.
+- No local checkout; IGMPproxy GNU89/ASan/UBSan NOT RUN. New exact-head Process lifecycle workflow must pass. Physical router L4 NOT VERIFIED.
 
 ## Cross-session execution mandate
 
@@ -14,26 +15,25 @@ Recover once, then execute. Use one atomic main commit per logical slice: create
 
 ## Current repository state
 
-- Repository: Arlene206/padavan-4.4-2; parent main before this slice: `dc7df46a1508bf132f245f0b889fc16598586151`.
-- Frozen backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged/read-only.
-- Root dev_log.md had 69 dated records before this slice and has 70 after it, below the 120-record rotation threshold.
+- Repository: Arlene206/padavan-4.4-2; parent main before this slice: 386dd38e715750262ce430e71fa23e6a1ac02722.
+- Frozen backup branch backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807; unchanged/read-only.
+- Root dev_log.md had 70 dated records before this slice and has 71 after it, below the 120-record rotation threshold.
 
 ## Active task
 
-1. P0 — Inspect exact-head MSD Lite config regression; require GNU89/ASan/UBSan and the new permission source-contract step to pass.
-2. Poll exact Process lifecycle regression #47712728459; inspect final status for SHA `dc7df46a1508bf132f245f0b889fc16598586151`, including the whitespace-normalized trusted-root contract.
-3. Inspect exact-head XY-C1 Build, TRX verification and artifact upload; all three must succeed before L3.
-4. Continue with another independent source-backed task while CI is pending. Do not transfer parent PASS results to the current SHA.
+1. P0 — Inspect exact-head Process lifecycle regression for the sentinel-preservation test and source ownership contract.
+2. Poll parent NVRAM #47713091713 and XY-C1 #47713091643 only as parent evidence; XY-C1 requires Build, TRX and artifact success on one SHA.
+3. Continue another concrete source-backed task while independent Actions remain pending. Keep CI/test evidence SHA-specific.
 
 ## Verification boundary
 
-- Current MSD Lite local test NOT RUN because no checkout is available. Its new exact-head workflow is the host-test gate.
-- Parent XUPnPD #47712728512 PASS, AI handoff #47712728533 PASS, Process inventory #47712728502 PASS and NVRAM #47712728461 PASS apply only to `dc7df46a1508bf132f245f0b889fc16598586151`.
-- Parent Process lifecycle #47712728459 and XY-C1 #47712728538 were still running at last poll. Firmware L3 remains NOT VERIFIED until Build/TRX/artifact all PASS on a single SHA. Physical router L4 remains NOT VERIFIED.
+- Current IGMPproxy local GNU89/ASan/UBSan test NOT RUN because no checkout is available. The exact-head Process lifecycle Action is its host-test gate.
+- Parent MSD Lite #47713091806, AI handoff #47713091723, Process inventory #47713091796, USB storage #47713091793 and other listed checks apply only to parent 386dd38e715750262ce430e71fa23e6a1ac02722.
+- Parent NVRAM #47713091713 and XY-C1 #47713091643 remained in progress. Firmware L3 remains NOT VERIFIED until Build, TRX and artifact all pass on one exact SHA. Physical router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch live main and inspect the exact-head `msd-lite-config-stability` run. Confirm the source and destination unsafe-mode regressions and the static gate pass. Then inspect Process lifecycle and the same SHA's XY-C1 Build/TRX/artifact; continue independent source-backed work if any are pending.
+Fetch live main and inspect exact-head Process lifecycle Actions. Require the IGMPproxy collision sentinel test, config_test_unlink_calls == 0U, and the static assertion that the path is cleared after failed IGMPPROXY_CONFIG_MKSTEMP and before cleanup. Then inspect same-SHA XY-C1 Build/TRX/artifact and continue independent work while pending.
 
 ## Verification discipline
 

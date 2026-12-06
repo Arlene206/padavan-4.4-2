@@ -11,11 +11,28 @@
 
 static int config_test_fsync(int fd);
 static int config_test_unlink(const char *path);
+static int config_test_mkstemp(char *path);
+static const char *config_test_mkstemp_failure_path;
+static int config_test_mkstemp_fail;
 static unsigned int config_test_unlink_calls;
 static unsigned int config_test_unlink_eintr_remaining;
 static int config_test_unlink_error;
 #define CONFIG_FILE_SYNC_FSYNC(fd) config_test_fsync(fd)
 #define CONFIG_FILE_SYNC_UNLINK(path) config_test_unlink(path)
+#define IGMPPROXY_CONFIG_MKSTEMP(path) config_test_mkstemp(path)
+
+static int
+config_test_mkstemp(char *path)
+{
+	if (config_test_mkstemp_fail) {
+		assert(config_test_mkstemp_failure_path != NULL);
+		strcpy(path, config_test_mkstemp_failure_path);
+		config_test_mkstemp_fail = 0;
+		errno = EEXIST;
+		return -1;
+	}
+	return mkstemp(path);
+}
 
 #include "igmpproxy_config_file.h"
 static unsigned int config_test_fsync_calls;
@@ -116,6 +133,7 @@ main(void)
 	char directory_template[] = "/tmp/igmpproxy-config.XXXXXX";
 	char *directory;
 	char config_path[512];
+	char collision_path[512];
 	char missing_path[512];
 	char directory_path[512];
 	char linked_parent[512];
@@ -139,6 +157,8 @@ main(void)
 	assert(directory != NULL);
 	assert(snprintf(config_path, sizeof(config_path), "%s/igmpproxy.conf",
 			directory) > 0);
+	assert(snprintf(collision_path, sizeof(collision_path),
+			"%s/mkstemp-collision", directory) > 0);
 	assert(snprintf(missing_path, sizeof(missing_path),
 			"%s/missing/igmpproxy.conf", directory) > 0);
 	assert(snprintf(directory_path, sizeof(directory_path),
@@ -150,6 +170,32 @@ main(void)
 	values.quickleave = 1;
 	status = test_publish_config(config_path, &values);
 	assert(status == 0);
+
+	/*
+	 * A failed mkstemp() may mutate its template to a pre-existing pathname.
+	 * Cleanup must not unlink a sentinel that this invocation never created.
+	 */
+	write_file(collision_path, "keep-mkstemp-collision-target\n");
+	config_test_mkstemp_failure_path = collision_path;
+	config_test_mkstemp_fail = 1;
+	config_test_unlink_calls = 0U;
+	errno = 0;
+	status = test_publish_config(config_path, &values);
+	assert(status == EEXIST);
+	assert(errno == EEXIST);
+	assert(config_test_mkstemp_fail == 0);
+	assert(config_test_unlink_calls == 0U);
+	assert_file_equals(collision_path, "keep-mkstemp-collision-target\n");
+	assert_file_equals(config_path,
+		"# automatically generated\n"
+		"quickleave\n"
+		"\n"
+		"phyint eth0.2 upstream ratelimit 0  threshold 1\n"
+		"\taltnet 192.0.2.0/24\n"
+		"\nphyint br0 downstream ratelimit 0  threshold 1\n"
+		"\n");
+	assert_no_temporary_files(directory, "igmpproxy.conf.tmp.");
+	config_test_mkstemp_failure_path = NULL;
 
 	/* Two transient EINTRs recover; staged-file and parent fsync both run. */
 	config_test_fsync_calls = 0U;
@@ -355,6 +401,7 @@ main(void)
 	assert_no_temporary_files(directory, "igmpproxy.conf.tmp.");
 
 	assert(unlink(config_path) == 0);
+	assert(unlink(collision_path) == 0);
 	assert(rmdir(directory_path) == 0);
 	assert(rmdir(directory) == 0);
 	puts("IGMP proxy atomic configuration publication: PASS");

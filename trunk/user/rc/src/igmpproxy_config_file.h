@@ -10,6 +10,10 @@
 #include <string.h>
 #include <unistd.h>
 
+#ifndef IGMPPROXY_CONFIG_MKSTEMP
+#define IGMPPROXY_CONFIG_MKSTEMP(path) mkstemp(path)
+#endif
+
 #include "iptv_proxy_altnet_policy.h"
 
 struct igmpproxy_config_values {
@@ -149,9 +153,11 @@ igmpproxy_config_publish(const char *path,
 	memcpy(temporary_path, path, path_length);
 	memcpy(temporary_path + path_length, suffix, sizeof(suffix));
 
-	fd = mkstemp(temporary_path);
+	fd = IGMPPROXY_CONFIG_MKSTEMP(temporary_path);
 	if (fd < 0) {
 		status = errno ? errno : EIO;
+		/* mkstemp may have changed its template even though it failed. */
+		temporary_path[0] = '\0';
 		goto out;
 	}
 	output = fdopen(fd, "w");
