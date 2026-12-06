@@ -1,3 +1,12 @@
+## 2026-12-06 UTC — Preserve last-good filesystem-check logs on publication failure
+
+- Review found that `automount_publish_private_log()` removed the current FAT/NTFS checker result before renaming the complete staged log. If the final `mv` failed, the cleanup path then deleted the empty replacement too, losing the last successful diagnostic snapshot.
+- Replace the old target directly with the fully written sibling stage using `mv -f`, which atomically renames regular files and replaces a non-directory symlink itself. Reject directories (including symlinks to directories) so `mv` cannot reinterpret the target as a container.
+- Extend the extracted-function host regression with an injected final-move failure, asserting the previous log remains byte-for-byte intact and the stage remains available for cleanup; also reject symlink-to-directory destinations without writing into their target.
+- Exact storage hotplug regression and all exact-head checks triggered by this three-file source/test/dev-log change are required. No physical USB device test is claimed.
+
+---
+
 ## 2026-12-06 UTC — Publish OpenVPN extension configuration atomically
 
 - Source review found that `write_ext_cfs()` removed the live OpenSSL extension file before writing its replacement directly. A short write, disk-full condition or interrupted `cat` therefore destroyed the last-good file and could leave truncated signing policy behind.

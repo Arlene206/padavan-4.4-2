@@ -390,19 +390,18 @@ automount_publish_private_log()
 	if [ -L "$automount_log_tmp_arg" ] || [ ! -f "$automount_log_tmp_arg" ]; then
 		return 1
 	fi
-	if [ -L "$automount_log_target" ] || [ -e "$automount_log_target" ]; then
-		if ! rm -f "$automount_log_target"; then
-			return 1
-		fi
-	fi
-	if ! (umask 077; set -C; : > "$automount_log_target"); then
-		return 1
-	fi
-	if [ -L "$automount_log_target" ] || [ ! -f "$automount_log_target" ]; then
+	# Keep the previous diagnostic snapshot until the staged replacement
+	# can be atomically renamed over it. A failed mv must not erase the last
+	# successful fsck log. Reject directories (including symlinks to them),
+	# because mv would otherwise treat the destination as a container.
+	if [ -e "$automount_log_target" ] &&
+	   [ ! -f "$automount_log_target" ]; then
 		return 1
 	fi
 	if ! mv -f "$automount_log_tmp_arg" "$automount_log_target"; then
-		rm -f "$automount_log_target"
+		return 1
+	fi
+	if [ -L "$automount_log_target" ] || [ ! -f "$automount_log_target" ]; then
 		return 1
 	fi
 	if ! automount_cleanup_private_log "$automount_log_tmp_arg"; then

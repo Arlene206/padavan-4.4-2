@@ -14,6 +14,7 @@ mktemp()
 AUTOMOUNT_TEST_STAGE_ATTEMPTS="$tmpdir/stage-attempts"
 AUTOMOUNT_TEST_FAIL_STAGE=0
 AUTOMOUNT_TEST_FAIL_FIRST_STAGE=0
+AUTOMOUNT_TEST_FAIL_MV=0
 : > "$AUTOMOUNT_TEST_STAGE_ATTEMPTS"
 mkdir()
 {
@@ -30,6 +31,14 @@ mkdir()
 		esac
 	done
 	command mkdir "$@"
+}
+
+mv()
+{
+	if [ "$AUTOMOUNT_TEST_FAIL_MV" -ne 0 ]; then
+		return 74
+	fi
+	command mv "$@"
 }
 
 sed -n '/^mount_from_device()/,/^}/p' "$automount" > "$tmpdir/mount-function.sh"
@@ -70,6 +79,39 @@ automount_publish_private_log "$log_tmp" "$private_log"
 [ "$(stat -c %a "$private_log")" = "600" ]
 grep -Fqx 'safe checker output' "$private_log"
 grep -Fqx 'keep-this-content' "$protected_file"
+
+# A failed publication must preserve the last-good diagnostic snapshot.
+last_good_log="$log_root/last_good_result"
+printf '%s\n' 'previous successful fsck log' > "$last_good_log"
+log_tmp=$(automount_create_private_log "$last_good_log")
+chmod 600 "$log_tmp"
+printf '%s\n' 'new partial fsck log' > "$log_tmp"
+AUTOMOUNT_TEST_FAIL_MV=1
+if automount_publish_private_log "$log_tmp" "$last_good_log"; then
+	echo "private log publisher reported success after mv failure" >&2
+	exit 1
+fi
+AUTOMOUNT_TEST_FAIL_MV=0
+[ "$(cat "$last_good_log")" = "previous successful fsck log" ]
+[ -f "$log_tmp" ]
+automount_cleanup_private_log "$log_tmp"
+
+# A symlink to a directory is not a replaceable regular-file destination:
+# mv would otherwise copy the staged log into the linked directory.
+directory_target="$tmpdir/directory-target"
+directory_link="$log_root/directory-link"
+mkdir "$directory_target"
+ln -s "$directory_target" "$directory_link"
+log_tmp=$(automount_create_private_log "$directory_link")
+chmod 600 "$log_tmp"
+printf '%s\n' 'must-not-enter-directory' > "$log_tmp"
+if automount_publish_private_log "$log_tmp" "$directory_link"; then
+	echo "private log publisher accepted a directory symlink destination" >&2
+	exit 1
+fi
+[ -L "$directory_link" ] && [ -d "$directory_link" ]
+[ ! -e "$directory_target/file" ]
+automount_cleanup_private_log "$log_tmp"
 
 # An attacker-created directory at the final name is also rejected. Without
 # this check mv could treat the directory as a container and change semantics.
