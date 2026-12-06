@@ -6,6 +6,7 @@ import re
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = (ROOT / "trunk/user/shared/src/flash_mtd.c").read_text(encoding="utf-8")
 POLICY = (ROOT / "trunk/user/shared/src/flash_mtd_ioctl_retry_policy.h").read_text(encoding="utf-8")
+WORKFLOW = (ROOT / ".github/workflows/flash-mtd-errno-cleanup.yml").read_text(encoding="utf-8")
 
 start = SOURCE.index("mtd_dev_open(")
 brace = SOURCE.index("{", start)
@@ -78,4 +79,30 @@ for marker in (
 ):
     assert marker in TEST
 
-print("flash MTD ioctl, open and absolute-seek retry source contract: PASS")
+event_sections = {}
+current_event = None
+for line in WORKFLOW.splitlines():
+    if line == "jobs:":
+        break
+    if line.startswith("  ") and not line.startswith("    ") and line.rstrip().endswith(":"):
+        current_event = line.strip()[:-1]
+        event_sections[current_event] = []
+    elif current_event is not None:
+        event_sections[current_event].append(line)
+
+required_paths = (
+    "trunk/user/shared/src/flash_mtd.c",
+    "trunk/user/shared/src/flash_mtd_ioctl_retry_policy.h",
+    "trunk/user/shared/src/process_io_retry_policy.h",
+    "trunk/user/shared/src/tests/flash_mtd_ioctl_retry_policy.c",
+    "scripts/check_flash_mtd_errno_cleanup.py",
+)
+for event_name in ("push", "pull_request"):
+    assert event_name in event_sections, f"workflow is missing {event_name} trigger"
+    event_paths = event_sections[event_name]
+    for required_path in required_paths:
+        assert any(line.strip() == '- "' + required_path + '"' for line in event_paths), (
+            f"{event_name} path filter omits {required_path}"
+        )
+
+print("flash MTD ioctl, open, absolute-seek and push/PR dependency-trigger contract: PASS")

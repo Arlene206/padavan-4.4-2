@@ -1,3 +1,10 @@
+## 2026-12-06 — Enforce MTD workflow path-filter dependency coverage
+
+- The Flash MTD workflow already watches `flash_mtd.c`, its ioctl retry policy/header test, the shared `process_io_retry_policy.h` used by `mtd_dev_open()`, and its source checker in both `push.paths` and `pull_request.paths`.
+- The Python source contract checked MTD implementation details but did not verify those workflow triggers. A later path-filter edit could silently drop the shared helper and cause its changes to skip the MTD regression.
+- The checker now parses top-level event sections and requires all five production/helper/test/checker paths under both `push` and `pull_request`. This is checker/docs-only; no firmware production source changed.
+- Production MTD tree `55d633c50c3ef380fa723e435a5746e1bbcc9239`: Flash MTD #47654922934 PASS; shared-stdio #47654922918 PASS; Process lifecycle #47654922969 PASS. Exact head `da353116f933791018a978ef03eca50d3d7ee4cc`: EEPROM MTD #47655252205 and AI handoff #47655252194 PASS. XY-C1 #47654923041 remains at Build; TRX/artifact pending. HTTPD #47655252210 was still running.
+
 ## 2026-12-06 — Synchronize EEPROM/MTD source contract with absolute seek helper
 
 - The exact-head EEPROM MTD workflow #47654923122 passed its NAND mapping, read-policy, GNU89 and sanitizer regressions but failed only at the production integration source assertion: the checker still expected raw lseek(SEEK_SET) calls after flash_mtd.c was safely migrated to process_io_lseek_set().
