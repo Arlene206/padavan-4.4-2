@@ -5,6 +5,15 @@
 
 ---
 
+## 2026-12-06 — Complete errno-reset coverage for network interface ioctls
+
+- Extend the initial five-site `ifconfig()` repair to the checked flag/index/IRQ probes, checked MTU/hardware-address/IPv4 reads, and every remaining network helper ioctl in `netutils.c`. All 27 ioctl call sites are immediately preceded by `errno = 0;`; error mapping preserves a useful positive errno and uses EIO when a failed read has no errno.
+- Preserve the public positive-errno and `-1` conventions, first-error precedence across descriptor cleanup, and bridge membership/teardown ownership semantics. Extend the GNU89 sanitizer policy test and source contracts for the changed probe/error-ordering rules.
+- Exact host checks: Interface IRQ #47611464853, WAN route #47611464816 and ifconfig IPv4 #47611465074 PASS on `91efb5d`; MTU #47611513318 and hardware-address #47611513354 PASS on checker-only descendant `165c076` (same production tree). Process lifecycle and NVRAM audit also PASS on `91efb5d`.
+- Exact XY-C1 run #47611464945 on `91efb5d` is still in progress, with Build XY-C1 running and TRX/artifact pending; L3 is NOT VERIFIED until all build stages pass.
+
+---
+
 ## 2026-12-05 — Normalize errno-less ifconfig ioctl failures
 
 - ifconfig() returned zero after an ioctl failed without setting errno because its legacy positive-errno status ABI copied raw errno into the result. Normalize all five ioctl failure sites to EIO when errno is unset; preserve positive errno returns and the -1 socket/name failure convention.
