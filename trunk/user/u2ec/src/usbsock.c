@@ -2953,7 +2953,8 @@ static void *add_remote_device(void *unused)
 				       (struct sockaddr *)&cli_addr, &addr_len) == 5) &&
 			    (memcmp(message, "GETIP", 5U) == 0)) {
 				cli_addr.sin_port = htons(uTcpUdp+1);
-				if (sendto(find_fd, message, 5, 0, (struct sockaddr*)&cli_addr, addr_len) < 0)
+				if (u2ec_sendto_exact(find_fd, message, 5U,
+					   (struct sockaddr *)&cli_addr, addr_len) < 0)
 					perror("sendto");
 			}
 		}

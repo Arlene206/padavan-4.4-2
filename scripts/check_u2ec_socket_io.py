@@ -291,6 +291,14 @@ assert "u2ec_config_command_kind(message, 7U)" in add_remote
 assert "u2ec_config_command_kind(message, 9U)" in add_remote
 assert "u2ec_recvfrom_exact(find_fd, message, 5U" in add_remote
 assert "recvfrom(find_fd" not in add_remote
+assert "u2ec_sendto_exact(find_fd, message, 5U" in add_remote
+assert "sendto(find_fd" not in add_remote
+sendto_policy = body(policy, "u2ec_sendto_exact_with(")
+assert "errno = EIO" in sendto_policy
+assert "u2ec_io_retry_on_eintr(&interruptions)" in sendto_policy
+assert "test_udp_discovery_reply_retries_eintr_and_rejects_partial_send" in test
+assert "test_udp_discovery_reply_retries_eintr_and_rejects_partial_send();" in test
+
 assert add_remote.index("u2ec_recvfrom_exact(find_fd") < add_remote.index("memcmp(message, \"GETIP\", 5U)")
 udp_policy = body(policy, "u2ec_recvfrom_exact_with(")
 assert "MSG_TRUNC" in udp_policy

@@ -127,6 +127,22 @@ u2ec_test_recvfrom(int fd, void *buffer, size_t length, int flags,
     return recvfrom(fd, buffer, length, flags, address, address_length);
 }
 
+static unsigned int u2ec_test_sendto_eintr;
+static unsigned int u2ec_test_sendto_calls;
+
+static ssize_t
+u2ec_test_sendto(int fd, const void *buffer, size_t length, int flags,
+                 const struct sockaddr *address, socklen_t address_length)
+{
+    ++u2ec_test_sendto_calls;
+    if (u2ec_test_sendto_eintr != 0U) {
+        --u2ec_test_sendto_eintr;
+        errno = EINTR;
+        return -1;
+    }
+    return sendto(fd, buffer, length, flags, address, address_length);
+}
+
 
 static void
 test_discovery_product_snapshot_copy_is_bounded(void)
@@ -860,6 +876,51 @@ test_select_and_pselect_bound_eintr_retries(void)
 }
 
 static void
+test_udp_discovery_reply_retries_eintr_and_rejects_partial_send(void)
+{
+    int sockets[2];
+    char message[5];
+    ssize_t result;
+
+    assert(socketpair(AF_UNIX, SOCK_DGRAM, 0, sockets) == 0);
+
+    u2ec_test_sendto_eintr = 2U;
+    u2ec_test_sendto_calls = 0U;
+    result = u2ec_sendto_exact_with(
+        sockets[0], "GETIP", 5U, NULL, 0U, u2ec_test_sendto);
+    assert(result == 5);
+    assert(u2ec_test_sendto_calls == 3U);
+    assert(recv(sockets[1], message, sizeof(message), 0) == 5);
+    assert(memcmp(message, "GETIP", sizeof(message)) == 0);
+
+    /* The ninth EINTR ends the initial attempt plus eight retries. */
+    u2ec_test_sendto_eintr = U2EC_IO_MAX_EINTR_RETRIES + 1U;
+    u2ec_test_sendto_calls = 0U;
+    errno = 0;
+    result = u2ec_sendto_exact_with(
+        sockets[0], "GETIP", 5U, NULL, 0U, u2ec_test_sendto);
+    assert(result == -1);
+    assert(errno == EINTR);
+    assert(u2ec_test_sendto_calls == U2EC_IO_MAX_EINTR_RETRIES + 1U);
+    errno = 0;
+    assert(recv(sockets[1], message, sizeof(message), MSG_DONTWAIT) == -1);
+    assert(errno == EAGAIN || errno == EWOULDBLOCK);
+
+    errno = 0;
+    assert(u2ec_sendto_exact_with(
+        -1, "GETIP", 5U, NULL, 0U, u2ec_test_sendto) == -1);
+    assert(errno == EINVAL);
+    errno = 0;
+    assert(u2ec_sendto_exact_with(
+        sockets[0], "GETIP", 5U, NULL, 0U, NULL) == -1);
+    assert(errno == EINVAL);
+
+    assert(close(sockets[0]) == 0);
+    assert(close(sockets[1]) == 0);
+}
+
+
+static void
 test_udp_discovery_datagrams_must_be_exact_and_retry_eintr(void)
 {
     int sockets[2];
@@ -1554,6 +1615,7 @@ main(void)
     test_usb_selection_indices_and_variable_interface_records_are_bounded();
     test_pipe_handle_decoding_validates_encoded_indices();
     test_pipe_handle_decoding_rejects_underflow_and_null_outputs();
+    test_udp_discovery_reply_retries_eintr_and_rejects_partial_send();
     test_udp_discovery_datagrams_must_be_exact_and_retry_eintr();
     test_discovery_commands_are_read_as_complete_stream_tokens();
     test_select_retries_restore_fdsets_and_preserve_errors();

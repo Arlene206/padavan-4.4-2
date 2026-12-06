@@ -1,3 +1,9 @@
+## 2026-12-06 — Retry interrupted U2EC UDP discovery replies
+
+- After hardening GETIP datagram parsing, the discovery response still used a single-shot `sendto()`; a transient `EINTR` caused a valid discovery request to receive no reply. A short positive result was also not distinguished from a complete datagram send.
+- Added a bounded EINTR retry wrapper for the atomic UDP response and normalize unexpected short sends to `EIO`. The production GETIP responder now routes through the wrapper.
+- Added a GNU89 host regression for interrupted-then-success, exact retry exhaustion, no datagram emitted after exhausted failures, and invalid arguments. Focused U2EC send test passed locally under ASan/UBSan; exact-head Actions are pending at publication.
+
 ## 2026-12-06 — Reject truncated U2EC UDP discovery datagrams
 
 - The discovery worker received only five bytes from UDP with plain `recvfrom()`; an oversized datagram such as `GETIP<suffix>` was therefore silently truncated and accepted as the valid `GETIP` command. Datagram boundaries must be validated as messages, not as stream prefixes.

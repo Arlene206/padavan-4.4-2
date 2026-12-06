@@ -456,6 +456,52 @@ u2ec_recvfrom_exact(int fd, void *buffer, size_t length,
         fd, buffer, length, address, address_length, recvfrom);
 }
 
+/*
+ * Send one complete UDP datagram. Unlike a stream, a datagram must be sent
+ * atomically; retry only EINTR and never treat a short positive result as a
+ * successful discovery response.
+ */
+typedef ssize_t (*u2ec_sendto_call_fn)(
+    int, const void *, size_t, int, const struct sockaddr *, socklen_t);
+
+static inline ssize_t
+u2ec_sendto_exact_with(int fd, const void *buffer, size_t length,
+                       const struct sockaddr *address,
+                       socklen_t address_length,
+                       u2ec_sendto_call_fn sendto_call)
+{
+    unsigned int interruptions = 0;
+
+    if (fd < 0 || !buffer || length == 0U || !sendto_call) {
+        errno = EINVAL;
+        return -1;
+    }
+
+    for (;;) {
+        ssize_t result = sendto_call(fd, buffer, length, 0,
+                                     address, address_length);
+
+        if (result == (ssize_t)length)
+            return result;
+        if (result >= 0) {
+            errno = EIO;
+            return -1;
+        }
+        if (errno == EINTR &&
+            u2ec_io_retry_on_eintr(&interruptions))
+            continue;
+        return -1;
+    }
+}
+
+static inline ssize_t
+u2ec_sendto_exact(int fd, const void *buffer, size_t length,
+                 const struct sockaddr *address, socklen_t address_length)
+{
+    return u2ec_sendto_exact_with(
+        fd, buffer, length, address, address_length, sendto);
+}
+
 /* Read one complete TCP frame field; EOF in the middle is a broken frame. */
 typedef ssize_t (*u2ec_recv_call_fn)(int, void *, size_t, int);
 
