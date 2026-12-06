@@ -957,6 +957,84 @@ dhcp_lease_classless_route_list_is_valid(const char *value,
 }
 
 
+/*
+ * Return the next hop for the default route in a validated RFC3442/249 list.
+ * A present classless list with no default route intentionally returns an
+ * empty gateway; callers must not fall back to DHCP Router option 3.
+ */
+static inline int
+dhcp_lease_classless_default_gateway(const char *route_list, char *gateway,
+                                     size_t gateway_size)
+{
+	const unsigned char *cursor;
+	char destination_prefix[INET_ADDRSTRLEN + 4];
+	char next_hop[INET_ADDRSTRLEN];
+	char *separator, *prefix;
+	size_t next_hop_length;
+	int status;
+
+	if (!route_list || !gateway || gateway_size == 0)
+		return EINVAL;
+	gateway[0] = '\0';
+	if (!dhcp_lease_classless_route_list_is_valid(route_list, 128U, 1))
+		return EINVAL;
+
+	cursor = (const unsigned char *)route_list;
+	while ((status = dhcp_lease_route_token_next(
+			&cursor, destination_prefix, sizeof(destination_prefix))) > 0) {
+		if (dhcp_lease_route_token_next(
+				&cursor, next_hop, sizeof(next_hop)) != 1)
+			return EINVAL;
+		separator = strchr(destination_prefix, '/');
+		if (!separator)
+			return EINVAL;
+		*separator++ = '\0';
+		prefix = separator;
+		while (*prefix == '0')
+			++prefix;
+		if (!*prefix && strcmp(destination_prefix, "0.0.0.0") == 0) {
+			next_hop_length = strlen(next_hop);
+			if (next_hop_length >= gateway_size)
+				return ENOSPC;
+			memcpy(gateway, next_hop, next_hop_length + 1);
+			return 0;
+		}
+	}
+	if (status < 0) {
+		gateway[0] = '\0';
+		return EINVAL;
+	}
+	return 0;
+}
+
+/*
+ * A non-NULL option pointer means that classless routing was supplied,
+ * including a present-but-empty option. RFC3442 option 121 supersedes
+ * Router option 3. Option 249 is the compatible fallback when 121 is absent.
+ */
+static inline int
+dhcp_lease_gateway_option_select(const char *router_option,
+                                 const char *routes_rfc,
+                                 const char *routes_ms,
+                                 char *gateway, size_t gateway_size)
+{
+	int has_gateway;
+
+	if (!gateway || gateway_size == 0)
+		return EINVAL;
+	gateway[0] = '\0';
+	if (routes_rfc)
+		return dhcp_lease_classless_default_gateway(
+			routes_rfc, gateway, gateway_size);
+	if (routes_ms)
+		return dhcp_lease_classless_default_gateway(
+			routes_ms, gateway, gateway_size);
+	return dhcp_lease_router_option_parse(
+		router_option, gateway, gateway_size, &has_gateway);
+}
+
+
+
 /* Clear a withdrawn IPTV lease address and delete its old routes even if
  * either operation fails. Keep lease identity until both are complete so
  * BusyBox can retry DECONFIG_PENDING without resurrecting a revoked address. */

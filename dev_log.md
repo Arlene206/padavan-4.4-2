@@ -1,3 +1,10 @@
+## 2026-12-06 UTC — Enforce DHCP classless-route gateway precedence
+
+- Fixed a protocol mismatch in WAN and IPTV DHCP bound/renew callbacks: Router option 3 was used even when RFC3442 Classless Static Routes option 121 was present. Option 121 is authoritative; its first default-route next hop becomes the stored gateway, and a present list without /0 withdraws the gateway instead of falling back to option 3. Microsoft option 249 is used only when option 121 is absent.
+- Added reusable classless /0 gateway selection in `dhcp_lease_policy.h`, integrated it after all route-option preflights in WAN/IPTV bound callbacks, and changed both renewal paths to compare the effective selected gateway after route-option stability checks.
+- Added regression cases for 121 over Router 3 and 249, present-empty/no-default 121, 249 fallback/no-default behavior, invalid option 3 being ignored when 121 is present, and legacy Router fallback.
+- Updated the WAN DHCP source checker to enforce validation-before-selection and matching effective-gateway renewal order. Exact-head callback and XY-C1 validation are pending. No local build or physical-router L4 result is claimed.
+
 ## 2026-12-06 UTC — Preserve DHCPv6 interface ioctl errno; repair DHCP socket source contract
 
 - Exact run #47618868832 on DHCPv4 source SHA `477605c04f21521fd2674d0073096b3153828bf5` completed FAILURE at the Python checker only; the GNU89/`-Werror`/ASan/UBSan host regression completed PASS. The checker predicate was overstrict because it rejected the required syntactic `if (` / `result =` between errno reset and syscall.

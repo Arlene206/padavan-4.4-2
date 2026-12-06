@@ -38,6 +38,7 @@ iptv_bound = function_body(
     source, "udhcpc_viptv_bound(char *man_ifname, int is_renew_mode)"
 )
 renew = function_body(source, "udhcpc_renew(char *wan_ifname)")
+iptv_renew = function_body(source, "udhcpc_viptv_renew(char *man_ifname)")
 
 assert "WAN_DHCP_BOUND_DLTIME" in source
 assert '"gateway", "dltime"' in source
@@ -56,38 +57,34 @@ assert "nvram_safe_get(bound_names[i])" not in bound
 
 # Validate the complete Router option before any interface mutation or old
 # route cleanup. Invalid non-empty input must not be published as withdrawal.
-router_preflight = bound.index(
-    "route_result = dhcp_lease_router_option_parse("
-)
-router_validation = bound.index("if (route_result != 0)", router_preflight)
-router_reject = bound.index("return route_result;", router_validation)
 route_options_preflight = bound.index('value = getenv("routes")')
 route_options_ms_preflight = bound.index('value = getenv("msstaticroutes")')
 route_options_rfc_preflight = bound.index('value = getenv("staticroutes")')
 route_options_reject = bound.index("rejected invalid DHCP routes option", route_options_preflight)
 route_options_ms_reject = bound.index("rejected invalid DHCP Microsoft routes option", route_options_ms_preflight)
 route_options_rfc_reject = bound.index("rejected invalid DHCP classless routes option", route_options_rfc_preflight)
+gateway_select = bound.index("route_result = dhcp_lease_gateway_option_select(")
+gateway_reject = bound.index("return route_result;", gateway_select)
 previous_snapshot_pos = bound.index("rc_wan_nvram_copy_snapshot(")
 interface_apply_pos = bound.index("dhcp_wan_interface_apply(")
 route_cleanup_pos = bound.index("dhcp_wan_route_transition_apply(")
-assert router_preflight < router_validation < router_reject
 assert route_options_preflight < route_options_reject < route_options_ms_preflight
 assert route_options_ms_preflight < route_options_ms_reject < route_options_rfc_preflight
-assert route_options_rfc_preflight < route_options_rfc_reject < previous_snapshot_pos
-assert router_reject < route_options_preflight < previous_snapshot_pos
+assert route_options_rfc_preflight < route_options_rfc_reject < gateway_select
+assert gateway_select < gateway_reject < previous_snapshot_pos
 assert previous_snapshot_pos < interface_apply_pos < route_cleanup_pos
-assert "ignoring invalid DHCP router list" not in bound
-assert "ignoring invalid DHCP route option" not in bound
-assert "ignoring invalid DHCP Microsoft route option" not in bound
-assert "ignoring invalid DHCP classless route option" not in bound
-post_preflight = bound[router_reject:bound.index(
-    "snapshot_status = wan_dhcp_nvram_state_publish("
-)]
-assert "gateway_buf[0] = '\\0';" not in post_preflight
-assert "dhcp_lease_router_option_parse" in (
+assert "route_result = dhcp_lease_router_option_parse(" not in bound
+assert "dhcp_lease_gateway_option_select" in (
     Path("trunk/user/rc/src/dhcp_lease_policy.h").read_text()
 )
-assert 'dhcp_lease_router_option_parse("192.0.2.1 999.1.1.1"' in test_source
+assert "dhcp_lease_classless_default_gateway" in (
+    Path("trunk/user/rc/src/dhcp_lease_policy.h").read_text()
+)
+assert "RFC3442 option 121" in bound
+assert "gateway_buf[0] = '\\0';" not in bound[gateway_select:previous_snapshot_pos]
+assert "test_dhcp_lease_classless_gateway_precedence" not in test_source
+assert 'dhcp_lease_gateway_option_select(' in test_source
+assert '"invalid-router"' in test_source
 
 # DHCP route-list validation mirrors the exact token grammar consumed by
 # control_dhcp_routes(); reject partial or malformed inventories before any
@@ -117,10 +114,6 @@ assert "dhcp_route_cleanup_owned(owner)" in control_body
 
 # IPTV must reject malformed route and Router options before the previous
 # interface/route inventory can be modified or its replacement published.
-iptv_router_preflight = iptv_bound.index(
-    "route_result = dhcp_lease_router_option_parse("
-)
-iptv_router_reject = iptv_bound.index("return route_result;", iptv_router_preflight)
 iptv_legacy_routes = iptv_bound.index(
     "dhcp_lease_legacy_route_list_is_valid("
 )
@@ -139,6 +132,10 @@ iptv_rfc_routes = iptv_bound.index(
 iptv_rfc_reject = iptv_bound.index(
     "rejected invalid IPTV DHCP classless route option", iptv_rfc_routes
 )
+iptv_gateway_select = iptv_bound.index(
+    "route_result = dhcp_lease_gateway_option_select("
+)
+iptv_gateway_reject = iptv_bound.index("return route_result;", iptv_gateway_select)
 iptv_previous_snapshot = iptv_bound.index("rc_wan_nvram_copy_snapshot(")
 iptv_interface_change = min(
     iptv_bound.index("wan_dhcp_interface_clear("),
@@ -146,10 +143,13 @@ iptv_interface_change = min(
 )
 iptv_route_teardown = iptv_bound.index("dhcp_wan_route_transition_apply(")
 iptv_publish = iptv_bound.index("wan_dhcp_nvram_state_publish(")
-assert iptv_router_preflight < iptv_router_reject < iptv_legacy_routes
 assert iptv_legacy_routes < iptv_legacy_reject < iptv_ms_routes
 assert iptv_ms_routes < iptv_ms_reject < iptv_rfc_routes
-assert iptv_rfc_routes < iptv_rfc_reject < iptv_previous_snapshot
+assert iptv_rfc_routes < iptv_rfc_reject < iptv_gateway_select
+assert iptv_gateway_select < iptv_gateway_reject < iptv_previous_snapshot
+assert "route_result = dhcp_lease_router_option_parse(" not in iptv_bound
+assert 'dhcp_lease_gateway_option_select(' in iptv_bound
+assert '"invalid-router"' in test_source
 assert iptv_previous_snapshot < iptv_interface_change < iptv_route_teardown < iptv_publish
 for ignored in (
     "ignoring invalid DHCP router list",
@@ -236,6 +236,25 @@ for signature, bound_call, include_options in (
         for field in ("dns", "domain", "wins", "lease"):
             assert "previous_state." + field in renew_body
     assert "rc_wan_nvram_parse_int_value(" in renew_body
+
+
+# Renewal compares the effective gateway selected from the same classless
+# option precedence, after confirming that the route-option tuples are stable.
+for renew_body, bound_call in (
+    (renew, "return udhcpc_bound(wan_ifname, 1);"),
+    (iptv_renew, "return udhcpc_viptv_bound(man_ifname, 1);"),
+):
+    ms_routes = renew_body.index('safe_getenv("msstaticroutes")')
+    rfc_routes = renew_body.index('safe_getenv("staticroutes")')
+    gateway_select = renew_body.index(
+        "nvram_status = dhcp_lease_gateway_option_select("
+    )
+    mtu_parse = renew_body.index("dhcp_lease_mtu_option_value(")
+    assert ms_routes < rfc_routes < gateway_select < mtu_parse
+    assert "lease_routes_ms" in renew_body and "lease_routes_rfc" in renew_body
+    assert "previous_state.gateway, gateway_buf" in renew_body
+    assert bound_call in renew_body[gateway_select:mtu_parse]
+    assert "dhcp_lease_router_is_changed(" not in renew_body
 
 wan_renew = function_body(source, "udhcpc_renew(char *wan_ifname)")
 assert "if (resolver_changed)" in wan_renew

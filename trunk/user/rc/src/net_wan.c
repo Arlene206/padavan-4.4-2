@@ -8582,7 +8582,7 @@ static int
 udhcpc_bound(char *wan_ifname, int is_renew_mode)
 {
 	char *value, *lan_ip, *lan_nm, *wan_ip, *wan_nm, *wan_gw;
-	char tmp[100], prefix[16], route[32], log_prefix[32], *udhcpc_state;
+	char tmp[100], prefix[16], log_prefix[32], *udhcpc_state;
 	char gateway_buf[INET_ADDRSTRLEN], old_gateway[INET_ADDRSTRLEN];
 	char old_ip[INET_ADDRSTRLEN], old_mask[INET_ADDRSTRLEN];
 	char lan_ipaddr_snapshot[INET_ADDRSTRLEN];
@@ -8593,11 +8593,11 @@ udhcpc_bound(char *wan_ifname, int is_renew_mode)
 	char *lease_routes, *lease_routes_ms, *lease_routes_rfc;
 	char bound_names[WAN_DHCP_BOUND_SNAPSHOT_COUNT][WAN_DHCP_BOUND_SNAPSHOT_KEY_MAX];
 	char previous_text[WAN_DHCP_BOUND_SNAPSHOT_COUNT][WAN_DHCP_BOUND_SNAPSHOT_VALUE_MAX];
-	char routes_rfc_parse[WAN_DHCP_BOUND_SNAPSHOT_VALUE_MAX];
-	char mtu_text[16], lease_text[16], dltime_text[16];
+		char mtu_text[16], lease_text[16], dltime_text[16];
 	unsigned int parsed_value;
 	size_t i, snapshot_count, previous_snapshot_count;
-	int unit, is_man, is_changed, i_err, has_gateway, lease_dur, dhcp_mtu;
+	int unit, is_man, is_changed, i_err, lease_dur, dhcp_mtu;
+	int has_routes_ms, has_routes_rfc;
 	int mtu_supported, optional_value_valid, previous_optional_value_valid;
 	int wan_proto = 0, modem_unit_id, modem_status, proto_status, route_result, route_metric;
 	int interface_status, rollback_status, route_setup_status, mtu_status;
@@ -8710,19 +8710,6 @@ udhcpc_bound(char *wan_ifname, int is_renew_mode)
 	lease_dur = (int)parsed_value;
 	snprintf(lease_text, sizeof(lease_text), "%d", lease_dur);
 
-	/* Reject a malformed Router option before interface or old-route changes.
-	 * A bad non-empty option must not be mistaken for a gateway withdrawal. */
-	value = getenv("router");
-	route_result = dhcp_lease_router_option_parse(
-		value ? trim_r(value) : NULL,
-		gateway_buf, sizeof(gateway_buf), &has_gateway);
-	if (route_result != 0) {
-		logmessage(log_prefix,
-			   "%s (%s) rejected invalid DHCP router list (status=%d)",
-			   udhcpc_state, wan_ifname, route_result);
-		return route_result;
-	}
-
 	/* Preflight every optional DHCP route list before changing the address or
 	 * deleting the previous lease's route inventory. A malformed replacement
 	 * must not be published as an empty list after the old routes are removed. */
@@ -8734,6 +8721,7 @@ udhcpc_bound(char *wan_ifname, int is_renew_mode)
 		return EINVAL;
 	}
 	value = getenv("msstaticroutes");
+	has_routes_ms = value != NULL;
 	lease_routes_ms = value ? value : "";
 	if (!dhcp_lease_classless_route_list_is_valid(lease_routes_ms, 128U, 1)) {
 		logmessage(log_prefix, "%s (%s) rejected invalid DHCP Microsoft routes option",
@@ -8741,11 +8729,27 @@ udhcpc_bound(char *wan_ifname, int is_renew_mode)
 		return EINVAL;
 	}
 	value = getenv("staticroutes");
+	has_routes_rfc = value != NULL;
 	lease_routes_rfc = value ? value : "";
 	if (!dhcp_lease_classless_route_list_is_valid(lease_routes_rfc, 128U, 1)) {
 		logmessage(log_prefix, "%s (%s) rejected invalid DHCP classless routes option",
 			   udhcpc_state, wan_ifname);
 		return EINVAL;
+	}
+
+	/* RFC3442 option 121 is authoritative over Router option 3.
+	 * If only Microsoft option 249 is supplied, use its default route too. */
+	value = getenv("router");
+	route_result = dhcp_lease_gateway_option_select(
+		value ? trim_r(value) : NULL,
+		has_routes_rfc ? lease_routes_rfc : NULL,
+		has_routes_ms ? lease_routes_ms : NULL,
+		gateway_buf, sizeof(gateway_buf));
+	if (route_result != 0) {
+		logmessage(log_prefix,
+			   "%s (%s) rejected invalid DHCP gateway/route options (status=%d)",
+			   udhcpc_state, wan_ifname, route_result);
+		return route_result;
 	}
 
 	/*
@@ -9026,17 +9030,6 @@ udhcpc_bound(char *wan_ifname, int is_renew_mode)
 	if (snapshot_status != 0)
 		goto snapshot_publication_failed;
 
-	if (!has_gateway) {
-		snprintf(routes_rfc_parse, sizeof(routes_rfc_parse), "%s",
-			 lease_routes_rfc);
-		foreach(route, routes_rfc_parse, value) {
-			if (has_gateway) {
-				snprintf(gateway_buf, sizeof(gateway_buf), "%s", route);
-				break;
-			} else
-				has_gateway = !strcmp(route, "0.0.0.0/0");
-		}
-	}
 	snapshot_status = wan_dhcp_bound_snapshot_add(
 		snapshot_values, &snapshot_count,
 		bound_names[WAN_DHCP_BOUND_GATEWAY], gateway_buf,
@@ -9174,7 +9167,8 @@ udhcpc_viptv_bound(char *man_ifname, int is_renew_mode)
 	char mtu_text[16];
 	unsigned int parsed_value;
 	size_t i, snapshot_count, previous_snapshot_count;
-	int lease_dur, is_changed, i_err, dhcp_mtu, mtu_seen, route_result, has_gateway;
+	int lease_dur, is_changed, i_err, dhcp_mtu, mtu_seen, route_result;
+	int has_routes_ms, has_routes_rfc;
 	int mtu_supported;
 	int interface_status, rollback_status, route_setup_status, mtu_status;
 	int lan_config_status;
@@ -9202,21 +9196,6 @@ udhcpc_viptv_bound(char *man_ifname, int is_renew_mode)
 		return EINVAL;
 	}
 
-	/* Reject malformed IPTV route inputs before changing the interface or
-	 * removing the previous lease's route inventory. Do not convert a bad
-	 * non-empty option into an empty withdrawal. */
-	value = getenv("router");
-	route_result = dhcp_lease_router_option_parse(
-		value ? trim_r(value) : NULL,
-		gateway_buf, sizeof(gateway_buf), &has_gateway);
-	if (route_result != 0) {
-		logmessage(log_prefix,
-			   "%s (%s) rejected invalid DHCP router list (status=%d)",
-			   udhcpc_state, man_ifname, route_result);
-		return route_result;
-	}
-	gw = has_gateway ? gateway_buf : "";
-
 	value = getenv("routes");
 	rt = value ? trim_r(value) : "";
 	if (!dhcp_lease_legacy_route_list_is_valid(rt, 128U, 1)) {
@@ -9225,6 +9204,7 @@ udhcpc_viptv_bound(char *man_ifname, int is_renew_mode)
 		return EINVAL;
 	}
 	value = getenv("msstaticroutes");
+	has_routes_ms = value != NULL;
 	rt_ms = value ? trim_r(value) : "";
 	if (!dhcp_lease_classless_route_list_is_valid(rt_ms, 128U, 1)) {
 		logmessage(log_prefix, "%s (%s) rejected invalid IPTV DHCP Microsoft route option",
@@ -9232,12 +9212,30 @@ udhcpc_viptv_bound(char *man_ifname, int is_renew_mode)
 		return EINVAL;
 	}
 	value = getenv("staticroutes");
+	has_routes_rfc = value != NULL;
 	rt_rfc = value ? trim_r(value) : "";
 	if (!dhcp_lease_classless_route_list_is_valid(rt_rfc, 128U, 1)) {
 		logmessage(log_prefix, "%s (%s) rejected invalid IPTV DHCP classless route option",
 			   udhcpc_state, man_ifname);
 		return EINVAL;
 	}
+
+	/* RFC3442 option 121 wins over Router option 3; option 249 is
+	 * used only when option 121 is absent. A present list without /0 means
+	 * there is no default gateway to publish. */
+	value = getenv("router");
+	route_result = dhcp_lease_gateway_option_select(
+		value ? trim_r(value) : NULL,
+		has_routes_rfc ? rt_rfc : NULL,
+		has_routes_ms ? rt_ms : NULL,
+		gateway_buf, sizeof(gateway_buf));
+	if (route_result != 0) {
+		logmessage(log_prefix,
+			   "%s (%s) rejected invalid IPTV gateway/route options (status=%d)",
+			   udhcpc_state, man_ifname, route_result);
+		return route_result;
+	}
+	gw = gateway_buf[0] ? gateway_buf : "";
 
 	/*
 	 * Preserve every published IPTV field before touching the interface or
@@ -10002,6 +10000,7 @@ udhcpc_renew(char *wan_ifname)
 {
 	char *value;
 	const char *lease_dns, *lease_wins, *lease_domain;
+	const char *lease_routes_ms, *lease_routes_rfc;
 	char prefix[16], log_prefix[32];
 	char key_dns[32], key_domain[32], key_wins[32], key_lease[32];
 	char lease_text[16], gateway_buf[INET_ADDRSTRLEN];
@@ -10068,11 +10067,6 @@ udhcpc_renew(char *wan_ifname)
 	if (dhcp_lease_required_option_is_missing_or_changed(
 		previous_state.netmask, value ? trim_r(value) : NULL))
 		return udhcpc_bound(wan_ifname, 1);
-	value = getenv("router");
-	if (dhcp_lease_router_is_changed(
-		previous_state.gateway, value ? trim_r(value) : NULL,
-		gateway_buf, sizeof(gateway_buf)))
-		return udhcpc_bound(wan_ifname, 1);
 	value = getenv("ip");
 	if (dhcp_lease_required_option_is_missing_or_changed(
 		previous_state.ipaddr, value ? trim_r(value) : NULL))
@@ -10081,18 +10075,25 @@ udhcpc_renew(char *wan_ifname)
 	/* Changed route options must re-run WAN setup after removing old routes. */
 	value = safe_getenv("routes");
 	if (!dhcp_lease_route_text_is_safe(value))
-		value = "";
-	if (strcmp(previous_state.routes, value) != 0)
 		return udhcpc_bound(wan_ifname, 1);
-	value = safe_getenv("msstaticroutes");
-	if (!dhcp_lease_route_text_is_safe(value))
-		value = "";
-	if (strcmp(previous_state.routes_ms, value) != 0)
+	if (strcmp(previous_state.routes, value ? value : "") != 0)
 		return udhcpc_bound(wan_ifname, 1);
-	value = safe_getenv("staticroutes");
-	if (!dhcp_lease_route_text_is_safe(value))
-		value = "";
-	if (strcmp(previous_state.routes_rfc, value) != 0)
+	lease_routes_ms = safe_getenv("msstaticroutes");
+	if (lease_routes_ms && !dhcp_lease_route_text_is_safe(lease_routes_ms))
+		return udhcpc_bound(wan_ifname, 1);
+	if (strcmp(previous_state.routes_ms, lease_routes_ms ? lease_routes_ms : "") != 0)
+		return udhcpc_bound(wan_ifname, 1);
+	lease_routes_rfc = safe_getenv("staticroutes");
+	if (lease_routes_rfc && !dhcp_lease_route_text_is_safe(lease_routes_rfc))
+		return udhcpc_bound(wan_ifname, 1);
+	if (strcmp(previous_state.routes_rfc, lease_routes_rfc ? lease_routes_rfc : "") != 0)
+		return udhcpc_bound(wan_ifname, 1);
+	value = getenv("router");
+	nvram_status = dhcp_lease_gateway_option_select(
+		value ? trim_r(value) : NULL, lease_routes_rfc, lease_routes_ms,
+		gateway_buf, sizeof(gateway_buf));
+	if (nvram_status != 0 ||
+	    strcmp(previous_state.gateway, gateway_buf) != 0)
 		return udhcpc_bound(wan_ifname, 1);
 	value = getenv("mtu");
 	if (value)
@@ -10251,6 +10252,7 @@ udhcpc_viptv_renew(char *man_ifname)
 {
 	char *value;
 	char prefix[16], gateway_buf[INET_ADDRSTRLEN];
+	const char *lease_routes_ms, *lease_routes_rfc;
 	unsigned int parsed_value;
 	int nvram_status, stored_mtu = DHCP_LEASE_DEFAULT_MTU;
 	int mtu_supported, mtu_changed, dhcp_mtu = DHCP_LEASE_DEFAULT_MTU;
@@ -10295,11 +10297,6 @@ udhcpc_viptv_renew(char *man_ifname)
 		previous_state.netmask, value ? trim_r(value) : NULL))
 		return udhcpc_viptv_bound(man_ifname, 1);
 
-	value = getenv("router");
-	if (dhcp_lease_router_is_changed(previous_state.gateway,
-					 value ? trim_r(value) : NULL,
-					 gateway_buf, sizeof(gateway_buf)))
-		return udhcpc_viptv_bound(man_ifname, 1);
 
 	value = getenv("ip");
 	if (dhcp_lease_required_option_is_missing_or_changed(
@@ -10308,20 +10305,28 @@ udhcpc_viptv_renew(char *man_ifname)
 
 	value = safe_getenv("routes");
 	if (!dhcp_lease_route_text_is_safe(value))
-		value = "";
-	if (strcmp(previous_state.routes, value) != 0)
+		return udhcpc_viptv_bound(man_ifname, 1);
+	if (strcmp(previous_state.routes, value ? value : "") != 0)
 		return udhcpc_viptv_bound(man_ifname, 1);
 
-	value = safe_getenv("msstaticroutes");
-	if (!dhcp_lease_route_text_is_safe(value))
-		value = "";
-	if (strcmp(previous_state.routes_ms, value) != 0)
+	lease_routes_ms = safe_getenv("msstaticroutes");
+	if (lease_routes_ms && !dhcp_lease_route_text_is_safe(lease_routes_ms))
+		return udhcpc_viptv_bound(man_ifname, 1);
+	if (strcmp(previous_state.routes_ms, lease_routes_ms ? lease_routes_ms : "") != 0)
 		return udhcpc_viptv_bound(man_ifname, 1);
 
-	value = safe_getenv("staticroutes");
-	if (!dhcp_lease_route_text_is_safe(value))
-		value = "";
-	if (strcmp(previous_state.routes_rfc, value) != 0)
+	lease_routes_rfc = safe_getenv("staticroutes");
+	if (lease_routes_rfc && !dhcp_lease_route_text_is_safe(lease_routes_rfc))
+		return udhcpc_viptv_bound(man_ifname, 1);
+	if (strcmp(previous_state.routes_rfc, lease_routes_rfc ? lease_routes_rfc : "") != 0)
+		return udhcpc_viptv_bound(man_ifname, 1);
+
+	value = getenv("router");
+	nvram_status = dhcp_lease_gateway_option_select(
+		value ? trim_r(value) : NULL, lease_routes_rfc, lease_routes_ms,
+		gateway_buf, sizeof(gateway_buf));
+	if (nvram_status != 0 ||
+	    strcmp(previous_state.gateway, gateway_buf) != 0)
 		return udhcpc_viptv_bound(man_ifname, 1);
 
 	value = getenv("mtu");

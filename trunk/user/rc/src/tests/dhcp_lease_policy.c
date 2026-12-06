@@ -1308,6 +1308,45 @@ main(void)
 	assert(dhcp_lease_router_option_parse("192.0.2.1", NULL,
 		sizeof(first), &has_gateway) == EINVAL);
 
+	/* Standard RFC3442 option 121 overrides the legacy Router option 3. */
+	assert(dhcp_lease_gateway_option_select(
+		"203.0.113.1", "0.0.0.0/0 198.51.100.2",
+		"0.0.0.0/0 198.51.100.3", first, sizeof(first)) == 0);
+	assert(strcmp(first, "198.51.100.2") == 0);
+	/* A present option 121 with no default route suppresses both fallbacks. */
+	assert(dhcp_lease_gateway_option_select(
+		"203.0.113.1", "192.0.2.0/24 198.51.100.2",
+		"0.0.0.0/0 198.51.100.3", first, sizeof(first)) == 0);
+	assert(first[0] == '\0');
+	/* A present-but-empty option 121 is still authoritative. */
+	assert(dhcp_lease_gateway_option_select(
+		"203.0.113.1", "", "0.0.0.0/0 198.51.100.4",
+		first, sizeof(first)) == 0);
+	assert(first[0] == '\0');
+	/* Option 249 is used only when standard option 121 is absent. */
+	assert(dhcp_lease_gateway_option_select(
+		"203.0.113.1", NULL, "0.0.0.0/0 198.51.100.5",
+		first, sizeof(first)) == 0);
+	assert(strcmp(first, "198.51.100.5") == 0);
+	assert(dhcp_lease_gateway_option_select(
+		"203.0.113.1", NULL, "192.0.2.0/24 198.51.100.6",
+		first, sizeof(first)) == 0);
+	assert(first[0] == '\0');
+	/* Ignore malformed option 3 when the authoritative classless list exists. */
+	assert(dhcp_lease_gateway_option_select(
+		"invalid-router", "0.0.0.0/0 198.51.100.7", NULL,
+		first, sizeof(first)) == 0);
+	assert(strcmp(first, "198.51.100.7") == 0);
+	/* Legacy clients still use Router option 3 when no classless list exists. */
+	assert(dhcp_lease_gateway_option_select(
+		"198.51.100.8 198.51.100.9", NULL, NULL,
+		first, sizeof(first)) == 0);
+	assert(strcmp(first, "198.51.100.8") == 0);
+	assert(dhcp_lease_gateway_option_select(
+		"192.0.2.1", "192.0.2.0/24 malformed", NULL,
+		first, sizeof(first)) == EINVAL);
+	assert(first[0] == '\0');
+
 	assert(dhcp_lease_decimal_is_valid("1500", 576, 1500, &number) && number == 1500);
 	assert(dhcp_lease_decimal_is_valid("0", 0, INT_MAX, &number) && number == 0);
 	assert(!dhcp_lease_decimal_is_valid("-1", 0, INT_MAX, &number));

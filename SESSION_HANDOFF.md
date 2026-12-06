@@ -1,12 +1,10 @@
 ## Current checkpoint — 2026-12-06 UTC
 
-Live repository state at this handoff:
-- Current `main` before this source slice: `8f2c448ac9748a685cc269ecb5bc5d9efff802e1` (the preceding docs-only checkpoint). DHCPv4 socket send errno fix is in `477605c04f21521fd2674d0073096b3153828bf5`.
-- Exact DHCPv4 socket workflow #47618868832 on `477605c` failed only in the Python source checker; the GNU89/`-Werror`/ASan/UBSan C regression passed. The checker incorrectly required no syntax between `errno = 0;` and a syscall, rejecting valid `if (...)` and `result = ...` prefixes. This commit fixes that checker predicate.
-- Found and fixed the matching DHCPv6 defect in `ifaddrconf()`: failed SIOCSIFADDR/SIOCDIFADDR now capture the ioctl errno, pass it into the existing idempotent IA completion policy, and restore it after `close(sk)` before returning failure. The same test suite and static checker cover this ordering.
-- XY-C1 run #47618868844 is for the exact DHCPv4 production SHA `477605c`; last observed status was `in_progress`, with all host/regression steps complete and Build XY-C1 running. Recheck its final TRX and artifact steps, but do not transfer that result to this additional DHCPv6 production change.
-- Docs-only main commit `8f2c448` had exact push runs #47619110482, #47619110490, #47619110443, #47619110489 and #47619110506 all complete SUCCESS.
-- The frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only. No physical router L4 result is claimed.
+Live `main` parent for the current DHCP option-precedence slice: `7a6924255685cccfacab8f4d72e23d58b1ad7bcb`.
+- DHCPv4 raw/kernel socket errno, DHCPv6 interface ioctl errno and the checker fixes are in `7a6924255685cccfacab8f4d72e23d58b1ad7bcb`. Exact SHA Actions: DHCP socket send errno #47619316203 SUCCESS; DHCPv6 IA publication #47619316206 SUCCESS; WAN DHCP callback state stability #47619316320 SUCCESS; workflow-size guard #47619316215 SUCCESS.
+- XY-C1 #47619316238 is still IN_PROGRESS on exact SHA `7a6924255685cccfacab8f4d72e23d58b1ad7bcb`; all prerequisite checks passed and Build XY-C1 was running. Recheck its Build/TRX/artifact result; do not claim L3 until all three succeed on that SHA.
+- New source defect: WAN and IPTV DHCP bound/renew paths select Router option 3 even when standard Classless Static Routes option 121 is present. RFC3442 requires ignoring Router option 3 whenever option 121 is supplied. The new source slice makes 121 authoritative, uses Microsoft-compatible option 249 only when 121 is absent, derives the default gateway from classless /0 entries, and compares the effective gateway during renew.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only. No physical-router L4 result is claimed.
 
 ## Current repository state
 
@@ -61,11 +59,10 @@ Live repository state at this handoff:
 
 ## Active task
 
-1. Verify the new exact-head DHCP socket errno workflow. It must pass GNU89/`-Werror`/ASan/UBSan and its checker must prove raw `sendto`, kernel UDP `bind/connect/write`, and DHCPv6 `ifaddrconf()` all preserve the primary syscall errno across close.
-2. Verify the existing DHCPv6 IA publication workflow on the same source SHA. Its tests cover IA partial publication, cleanup retry, DUID, option bounds, timers, and the same `dhcp6c_socket.c` integration.
-3. Verify XY-C1 on the exact production SHA; require Build XY-C1, TRX output verification and artifact upload on that same SHA before claiming L3. The earlier run #47618868844 applies only to DHCPv4 commit `477605c`, not this new DHCPv6 change.
-4. After this errno slice closes, continue the independent LAN DHCP / WAN DHCP callback source review. Avoid duplicating existing LAN DHCP callback, WAN lease, route-transition, or DHCP retry policy tests.
-5. Preserve the frozen backup; physical-router L4 remains NOT VERIFIED.
+1. Verify exact-head WAN DHCP callback Actions for the option-precedence commit: the GNU89 DHCP lease policy test must cover 121-over-3, present-121-without-default, present-empty-121, 249 fallback, and legacy Router fallback; the source checker must verify bound/renew order for WAN and IPTV.
+2. Inspect exact-head XY-C1 Build, TRX and artifact upload. The earlier #47619316238 is tied to the prior source SHA `7a69242`; it cannot validate the option-precedence production changes. Require all firmware steps on the new exact commit before claiming L3.
+3. If callback or XY-C1 fails, inspect the first causal test/build error and fix it atomically; meanwhile continue independent source-backed DHCP lifecycle work.
+4. Preserve the frozen backup. No physical-router L4 result is verified.
 
 ## Verification boundary
 
@@ -98,7 +95,7 @@ All results below are exact-head GitHub Actions results. Do not combine statuses
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and Actions filtered to that exact head SHA. First inspect the DHCP socket send errno and DHCPv6 IA publication runs: the errno regression must pass its C test and source checker for both `packet.c` and `ifaddrconf()`; the IA workflow must pass all existing partial-publication/cleanup/option/timer/source-contract checks. Then inspect XY-C1 for this exact production SHA and require Build, TRX and artifact upload all SUCCESS before making an L3 claim. If any fails, repair the first causal test/contract atomically.
+Fetch live `main` and exact-head Actions for the option-precedence commit. Confirm WAN DHCP callback stability completes all DHCP lease-policy and checker assertions for RFC3442 option 121 over Router option 3 in WAN/IPTV bound and renewal paths; inspect XY-C1 for the same SHA and require Build, TRX verification and artifact upload to be SUCCESS before reporting firmware L3. If CI fails, fix the first causal issue in a new atomic commit.
 
 ## Mandatory handoff checkpoint
 
