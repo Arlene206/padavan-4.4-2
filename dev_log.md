@@ -1,3 +1,10 @@
+## 2026-12-06 UTC — Fix SSHD executable identity fixture setup
+
+- The process-lifecycle fixture follow-up `0d61abcd694da6e44d3fb23d83a3a0a496a7411c` accidentally joined the executable `chmod` line with the `dir_storage` assignment, passing a bogus third chmod pathname and leaving `dir_storage` unset.
+- Restore the missing newline so the fake daemon executables are made executable and the storage-path metadata stub uses the intended test directory.
+- The SSHD source fix itself is unchanged. Exact process lifecycle and SSHD Actions must be checked on this correction SHA.
+
+---
 ## 2026-12-06 UTC — Model configured sshd executable in PID lifecycle regression
 
 - Exact process lifecycle run #47609577432 on SHA `ff6067c4d2533edfc0e63e9f5e43697c87684d06` failed after `sshd_process_start_time()` began requiring `/proc/PID/exe` to match the resolved configured `sshd_bin` path.

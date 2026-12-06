@@ -28,7 +28,8 @@ sshd_bin="$TMP_DIR/sshd"
 sshd_other_bin="$TMP_DIR/not-sshd"
 : > "$sshd_bin"
 : > "$sshd_other_bin"
-chmod 755 "$sshd_bin" "$sshd_other_bin"dir_storage="$TMP_DIR/hostkeys"
+chmod 755 "$sshd_bin" "$sshd_other_bin"
+dir_storage="$TMP_DIR/hostkeys"
 SSHD_STORAGE_TEST_OWNER=$(id -u)
 SSHD_STORAGE_TEST_STAT_FAIL=0
 stat()
