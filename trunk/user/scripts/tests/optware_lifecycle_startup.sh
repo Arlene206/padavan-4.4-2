@@ -317,6 +317,108 @@ if optware_lifecycle_validate_opt_path "$opt_tree" "$opt_tree/bin" directory; th
 	exit 1
 fi
 [ ! -e "$opt_external/created" ]
+
+# Generated hooks must be completely staged, executable and non-destructive.
+default_root="$tmpdir/default-hook-root"
+mkdir -p "$default_root/etc/init.d" "$default_root/bin"
+default_file="$default_root/etc/init.d/S01system"
+optware_lifecycle_create_default_file "$default_root" "$default_file" 755 <<'DEFAULT_HOOK'
+#!/bin/sh
+echo generated-default
+DEFAULT_HOOK
+[ "$(cat "$default_file")" = "$(printf '#!/bin/sh\\necho generated-default')" ]
+[ "$(stat -c %a "$default_file")" = 755 ]
+
+# An existing regular file is a user-owned hook, not a template to truncate.
+printf 'custom-user-hook\\n' > "$default_file"
+optware_lifecycle_create_default_file "$default_root" "$default_file" 755 <<'DEFAULT_HOOK'
+#!/bin/sh
+echo must-not-replace-custom
+DEFAULT_HOOK
+[ "$(cat "$default_file")" = "custom-user-hook" ]
+
+# Failed write, mode change or exclusive publication leaves no partial file.
+failed_write="$default_root/bin/write-failed.sh"
+failed_write_stage="${failed_write}.optware-default.$"
+if (
+	cat() { return 74; }
+	optware_lifecycle_create_default_file "$default_root" "$failed_write" 755 <<'DEFAULT_HOOK'
+#!/bin/sh
+echo partial
+DEFAULT_HOOK
+); then
+	echo "Optware default hook accepted a failed staged write" >&2
+	exit 1
+fi
+[ ! -e "$failed_write" ] && [ ! -e "$failed_write_stage" ]
+
+failed_chmod="$default_root/bin/chmod-failed.sh"
+failed_chmod_stage="${failed_chmod}.optware-default.$"
+if (
+	chmod() { return 74; }
+	optware_lifecycle_create_default_file "$default_root" "$failed_chmod" 755 <<'DEFAULT_HOOK'
+#!/bin/sh
+echo not-published
+DEFAULT_HOOK
+); then
+	echo "Optware default hook accepted a failed chmod" >&2
+	exit 1
+fi
+[ ! -e "$failed_chmod" ] && [ ! -e "$failed_chmod_stage" ]
+
+failed_publish="$default_root/bin/publish-failed.sh"
+failed_publish_stage="${failed_publish}.optware-default.$"
+if (
+	ln() { return 74; }
+	optware_lifecycle_create_default_file "$default_root" "$failed_publish" 755 <<'DEFAULT_HOOK'
+#!/bin/sh
+echo not-published
+DEFAULT_HOOK
+); then
+	echo "Optware default hook accepted a failed atomic publish" >&2
+	exit 1
+fi
+[ ! -e "$failed_publish" ] && [ ! -e "$failed_publish_stage" ]
+
+# S10iptables must not replace an existing regular hook or custom symlink.
+iptables_target="$default_root/bin/update_iptables.sh"
+printf '#!/bin/sh\\necho generated-target\\n' > "$iptables_target"
+chmod 755 "$iptables_target"
+service_link="$default_root/etc/init.d/S10iptables"
+printf 'custom-iptables-hook\\n' > "$service_link"
+optware_lifecycle_ensure_service_link "$default_root" "$service_link" "$iptables_target"
+[ ! -L "$service_link" ] && [ "$(cat "$service_link")" = "custom-iptables-hook" ]
+
+custom_link_target="$default_root/bin/custom-iptables.sh"
+printf 'custom-link-target\\n' > "$custom_link_target"
+rm -f "$service_link"
+ln -s "$custom_link_target" "$service_link"
+optware_lifecycle_ensure_service_link "$default_root" "$service_link" "$iptables_target"
+[ -L "$service_link" ] && [ "$(readlink "$service_link")" = "$custom_link_target" ]
+
+# A missing destination is linked without clobbering; directory and symlinked
+# parent destinations fail closed instead of becoming container paths.
+new_service_link="$default_root/etc/init.d/S11iptables"
+optware_lifecycle_ensure_service_link "$default_root" "$new_service_link" "$iptables_target"
+[ -L "$new_service_link" ] && [ "$(readlink "$new_service_link")" = "$iptables_target" ]
+blocked_service="$default_root/etc/init.d/S20blocked"
+mkdir "$blocked_service"
+if optware_lifecycle_ensure_service_link "$default_root" "$blocked_service" "$iptables_target"; then
+	echo "Optware service-link publisher accepted a directory destination" >&2
+	exit 1
+fi
+[ -d "$blocked_service" ] && [ -z "$(ls -A "$blocked_service")" ]
+external_service_dir="$tmpdir/external-service-dir"
+mkdir "$external_service_dir"
+ln -s "$external_service_dir" "$default_root/etc/init.d-link"
+if optware_lifecycle_ensure_service_link "$default_root" "$default_root/etc/init.d-link/S30outside" "$iptables_target"; then
+	echo "Optware service-link publisher followed a symlinked parent" >&2
+	exit 1
+fi
+[ -z "$(ls -A "$external_service_dir")" ]
+
+echo "Optware generated hooks publish atomically and preserve user-owned files: PASS"
+echo "Optware service links preserve custom hooks and reject directory races: PASS"
 echo "Optware bind tree rejects symlinked path components and output leaves: PASS"
 
 # A setup failure after a successful bind must release any active swap before

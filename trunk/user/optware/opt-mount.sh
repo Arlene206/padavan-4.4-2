@@ -254,15 +254,11 @@ if [ -z "$mtd_device" ] && [ -f /opt/.swap ] ; then
 	fi
 fi
 
-# create system tweak script
+
+# Create stock hooks without overwriting existing regular user files. Each
+# default is staged privately and published atomically by the lifecycle helper.
 system_init_d="/opt/etc/init.d/S01system"
-if ! optware_lifecycle_validate_opt_path /opt "$system_init_d" file; then
-	logger -t "$self_name" "refusing unsafe Optware file path [$system_init_d]"
-	optware_abort_failed_setup
-	exit 1
-fi
-if [ ! -f "$system_init_d" ]  ; then
-	cat > "$system_init_d" <<EOF
+if ! optware_lifecycle_create_default_file /opt "$system_init_d" 755 <<EOF
 #!/bin/sh
 
 ### Custom user script for system tweak
@@ -297,19 +293,15 @@ restart)
 esac
 
 EOF
-	chmod 755 "$system_init_d"
-fi
-
-# create iptables update script
-iptables_script="/opt/bin/update_iptables.sh"
-iptables_init_d="/opt/etc/init.d/S10iptables"
-if ! optware_lifecycle_validate_opt_path /opt "$iptables_script" file; then
-	logger -t "$self_name" "refusing unsafe Optware file path [$iptables_script]"
+then
+	logger -t "$self_name" "cannot safely create default Optware hook [$system_init_d]"
 	optware_abort_failed_setup
 	exit 1
 fi
-if [ ! -f "$iptables_script" ]  ; then
-	cat > "$iptables_script" <<EOF
+
+iptables_script="/opt/bin/update_iptables.sh"
+iptables_init_d="/opt/etc/init.d/S10iptables"
+if ! optware_lifecycle_create_default_file /opt "$iptables_script" 755 <<EOF
 #!/bin/sh
 
 ### Custom user script for post-update iptables
@@ -318,15 +310,15 @@ if [ ! -f "$iptables_script" ]  ; then
 ###  "start" (call at start optware),
 ###  "stop" (call before stop optware),
 ###  "update" (call after internal firewall restart).
-### Include you custom rules for iptables below:
+### Include your custom rules below:
 
 case "\$1" in
 start|update)
-	# add iptables custom rules
+	# add your custom rules below
 	echo "firewall started"
 	;;
 stop)
-	# delete iptables custom rules
+	# delete your custom rules below
 	echo "firewall stopped"
 	;;
 *)
@@ -336,22 +328,19 @@ stop)
 esac
 
 EOF
-	chmod 755 "$iptables_script"
-fi
-
-if [ ! -L "$iptables_init_d" ]  ; then
-	ln -sf "$iptables_script" "$iptables_init_d"
-fi
-
-# create script for WPS button events handling
-wps_script="/opt/bin/on_wps.sh"
-if ! optware_lifecycle_validate_opt_path /opt "$wps_script" file; then
-	logger -t "$self_name" "refusing unsafe Optware file path [$wps_script]"
+then
+	logger -t "$self_name" "cannot safely create default iptables hook [$iptables_script]"
 	optware_abort_failed_setup
 	exit 1
 fi
-if [ ! -f "$wps_script" ]  ; then
-	cat > "$wps_script" <<EOF
+if ! optware_lifecycle_ensure_service_link /opt "$iptables_init_d" "$iptables_script"; then
+	logger -t "$self_name" "cannot safely install default Optware service link [$iptables_init_d]"
+	optware_abort_failed_setup
+	exit 1
+fi
+
+wps_script="/opt/bin/on_wps.sh"
+if ! optware_lifecycle_create_default_file /opt "$wps_script" 755 <<EOF
 #!/bin/sh
 
 ### Custom user script for WPS button events handling
@@ -368,18 +357,14 @@ case "\$1" in
 esac
 
 EOF
-	chmod 755 "$wps_script"
-fi
-
-# create script for printer hotplug event handling
-lph_script="/opt/bin/on_hotplug_printer.sh"
-if ! optware_lifecycle_validate_opt_path /opt "$lph_script" file; then
-	logger -t "$self_name" "refusing unsafe Optware file path [$lph_script]"
+then
+	logger -t "$self_name" "cannot safely create default Optware hook [$wps_script]"
 	optware_abort_failed_setup
 	exit 1
 fi
-if [ ! -f "$lph_script" ]  ; then
-	cat > "$lph_script" <<EOF
+
+lph_script="/opt/bin/on_hotplug_printer.sh"
+if ! optware_lifecycle_create_default_file /opt "$lph_script" 755 <<EOF
 #!/bin/sh
 
 [ -z "\$1" ] && exit 1
@@ -394,7 +379,10 @@ if [ -r "\$lpfw" ] ; then
 fi
 
 EOF
-	chmod 755 "$lph_script"
+then
+	logger -t "$self_name" "cannot safely create default Optware hook [$lph_script]"
+	optware_abort_failed_setup
+	exit 1
 fi
 
 # mark opt needed start

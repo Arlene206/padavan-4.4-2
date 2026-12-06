@@ -1,3 +1,11 @@
+## 2026-12-06 UTC — Publish Optware default hooks atomically
+
+- The Optware mount path wrote four generated shell hooks directly to their final names and ignored every `cat`/`chmod` result. A short write or failed permission update could leave a truncated/non-executable file that later boots would mistake for an installed hook. The `S10iptables` setup also used `ln -sf`, replacing any existing regular user hook.
+- Add shared lifecycle helpers that stage each default in a private sibling directory, check write and mode-setting status, and publish the complete inode with BusyBox `ln -T` without replacing an existing file. Existing regular defaults and custom S10 hooks remain user-owned. Create a missing S10 symlink with `ln -sT`, preserving existing custom symlinks and rejecting directory/symlink-parent destinations.
+- Add ash regressions for write/chmod/link failures, cleanup, executable mode, custom-file preservation, custom-symlink preservation, and hostile directory paths. The Process lifecycle workflow now watches `opt-mount.sh` as well as the helper/test/checker. Exact Process and storage workflows on the resulting SHA are required; no hardware boot validation is claimed.
+
+---
+
 ## 2026-12-06 UTC — Correct OpenVPN race-injector parameter expansion
 
 - The first OpenVPN output-race commit used a raw JavaScript template for its shell mock. That preserved an escape before ${MOCK_MV_RACE_TARGET:-}, making the shell test the literal text rather than whether the variable is set. The destination comparison still gated the actual injection, but the guard was unnecessarily always true.

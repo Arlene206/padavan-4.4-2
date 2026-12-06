@@ -361,6 +361,133 @@ optware_lifecycle_validate_opt_path()
 	done
 }
 
+
+# Remove a staged default hook and its private sibling directory.
+_optware_lifecycle_remove_default_stage()
+{
+	[ "$#" -eq 2 ] || return 2
+	local _optware_stage_dir=$1
+	local _optware_stage_file=$2
+	local _optware_stage_status=0
+
+	if [ -e "$_optware_stage_file" ] || [ -L "$_optware_stage_file" ]; then
+		rm -f "$_optware_stage_file" || _optware_stage_status=1
+	fi
+	if [ -d "$_optware_stage_dir" ] && [ ! -L "$_optware_stage_dir" ]; then
+		rmdir "$_optware_stage_dir" || _optware_stage_status=1
+	fi
+	return "$_optware_stage_status"
+}
+
+# Publish firmware-generated defaults without truncating an existing file.
+# The private sibling directory keeps the staged inode on the target filesystem;
+# ln -T installs it only if the final name is still absent.
+optware_lifecycle_create_default_file()
+{
+	[ "$#" -eq 3 ] || return 2
+	local _optware_default_root=$1
+	local _optware_default_target=$2
+	local _optware_default_mode=$3
+	local _optware_default_parent
+	local _optware_default_stage_dir
+	local _optware_default_stage_file
+
+	case "$_optware_default_mode" in
+		644|755) ;;
+		*) return 2 ;;
+	esac
+	case "$_optware_default_target" in
+		/*/*) _optware_default_parent=${_optware_default_target%/*} ;;
+		*) return 1 ;;
+	esac
+	optware_lifecycle_validate_opt_path "$_optware_default_root" "$_optware_default_parent" directory || return 1
+	optware_lifecycle_validate_opt_path "$_optware_default_root" "$_optware_default_target" file || return 1
+
+	# Existing regular files are user-owned and must not be overwritten.
+	if [ -e "$_optware_default_target" ] || [ -L "$_optware_default_target" ]; then
+		[ -f "$_optware_default_target" ] && [ ! -L "$_optware_default_target" ]
+		return $?
+	fi
+
+	_optware_default_stage_dir="${_optware_default_target}.optware-default.$"
+	_optware_default_stage_file="$_optware_default_stage_dir/content"
+	optware_lifecycle_validate_opt_path "$_optware_default_root" "$_optware_default_stage_dir" directory || return 1
+	if ! (umask 077; mkdir "$_optware_default_stage_dir"); then
+		return 1
+	fi
+	if ! optware_lifecycle_validate_opt_path "$_optware_default_root" "$_optware_default_stage_file" file; then
+		_optware_lifecycle_remove_default_stage "$_optware_default_stage_dir" "$_optware_default_stage_file" || :
+		return 1
+	fi
+	if ! (umask 077; cat > "$_optware_default_stage_file"); then
+		_optware_lifecycle_remove_default_stage "$_optware_default_stage_dir" "$_optware_default_stage_file" || :
+		return 1
+	fi
+	if ! chmod "$_optware_default_mode" "$_optware_default_stage_file"; then
+		_optware_lifecycle_remove_default_stage "$_optware_default_stage_dir" "$_optware_default_stage_file" || :
+		return 1
+	fi
+	if ! optware_lifecycle_validate_opt_path "$_optware_default_root" "$_optware_default_stage_file" file ||
+	   ! optware_lifecycle_validate_opt_path "$_optware_default_root" "$_optware_default_target" file; then
+		_optware_lifecycle_remove_default_stage "$_optware_default_stage_dir" "$_optware_default_stage_file" || :
+		return 1
+	fi
+
+	# Another writer may have won the race. Preserve a regular file; reject
+	# symlinks, directories and every other non-regular destination.
+	if [ -e "$_optware_default_target" ] || [ -L "$_optware_default_target" ]; then
+		if [ -f "$_optware_default_target" ] && [ ! -L "$_optware_default_target" ]; then
+			_optware_lifecycle_remove_default_stage "$_optware_default_stage_dir" "$_optware_default_stage_file"
+			return $?
+		fi
+		_optware_lifecycle_remove_default_stage "$_optware_default_stage_dir" "$_optware_default_stage_file" || :
+		return 1
+	fi
+	if ! ln -T "$_optware_default_stage_file" "$_optware_default_target"; then
+		if [ -f "$_optware_default_target" ] && [ ! -L "$_optware_default_target" ]; then
+			_optware_lifecycle_remove_default_stage "$_optware_default_stage_dir" "$_optware_default_stage_file"
+			return $?
+		fi
+		_optware_lifecycle_remove_default_stage "$_optware_default_stage_dir" "$_optware_default_stage_file" || :
+		return 1
+	fi
+	_optware_lifecycle_remove_default_stage "$_optware_default_stage_dir" "$_optware_default_stage_file"
+}
+
+# Preserve pre-existing custom S10 hooks. Create only a missing symlink and use
+# ln -sT so a destination-directory race cannot redirect the new link.
+optware_lifecycle_ensure_service_link()
+{
+	[ "$#" -eq 3 ] || return 2
+	local _optware_link_root=$1
+	local _optware_link_path=$2
+	local _optware_link_target=$3
+	local _optware_link_parent
+
+	case "$_optware_link_path" in
+		/*/*) _optware_link_parent=${_optware_link_path%/*} ;;
+		*) return 1 ;;
+	esac
+	optware_lifecycle_validate_opt_path "$_optware_link_root" "$_optware_link_parent" directory || return 1
+	optware_lifecycle_validate_opt_path "$_optware_link_root" "$_optware_link_target" file || return 1
+
+	if [ -L "$_optware_link_path" ]; then
+		return 0
+	fi
+	if [ -e "$_optware_link_path" ]; then
+		[ -f "$_optware_link_path" ] && return 0
+		return 1
+	fi
+	if ln -sT "$_optware_link_target" "$_optware_link_path"; then
+		return 0
+	fi
+	# A concurrent regular hook or symlink is user-owned; never replace it.
+	if [ -L "$_optware_link_path" ] || [ -f "$_optware_link_path" ]; then
+		return 0
+	fi
+	return 1
+}
+
 # Distinguish a missing optional /opt directory from an unsafe symlink.
 # Return 0 for a real directory, 1 when absent/not a directory, and 3 for a symlink.
 optware_lifecycle_check_opt_source()
