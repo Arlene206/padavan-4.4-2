@@ -8,12 +8,13 @@
 
 ## Active task
 
-1. Revalidate the AliDDNS hostname-default persistence hardening after the checker fix: all three `www` defaults use the checked writer; backend write failures remain nonfatal for the in-memory default, are logged, and are covered by lifecycle/source-contract tests. On `39961a3b`, the lifecycle suite passed but the final checker incorrectly searched the API transport test instead of `lifecycle_test`.
-2. Inspect the exact-head AliDDNS workflow and the current main SHA; continue another independent source-backed reliability task if checks are pending.
+1. Verify the MTD read/write close-result handling in this commit: an otherwise successful operation must fail when close() fails, and a prior read/write error must remain primary if close also fails.
+2. Revalidate the AliDDNS hostname-default checker correction on exact `2ff07be`; its parent `39961a3b` lifecycle shell suite passed, but the source contract initially selected the wrong test variable. Continue independent work while Actions are pending.
 3. Keep the frozen backup read-only and do not claim router hardware L4 without an actual device test.
 
 ## Verification boundary
 
+- Exact parent `2ff07be4221c7d2cd9490813328fcfbbafecb993`: AliDDNS push #47644735594, AI handoff #47644735623, HTTPD #47644735619, 802.1x #47644735551, MiniUPnP NFQUEUE #47644735570, select #47644735587 and UDP #47644735582 were IN_PROGRESS at the last read. Exact parent `39961a3b9b7cac2622c8392173d123305e9c2e43`: AliDDNS #47644489752 FAILED only at its final checker assertion; the full lifecycle script, including the new hostname-default failure/logging test, passed. Commit `2ff07be` corrects the checker source selector without changing production behavior.
 - Exact `39961a3b9b7cac2622c8392173d123305e9c2e43`: AliDDNS #47644489752 FAILED only at the final Python contract assertion after shell syntax, API/address/DNS/custom-script/CA/HMAC tests and the complete lifecycle suite passed. `AliDDNS hostname defaults remain usable when NVRAM persistence fails: PASS` was emitted; the checker mistakenly tested the marker in `test` (API transport file) rather than `lifecycle_test`. The follow-up changes only that selector. Process inventory #47644489817 PASS; process inventory/lifecycle #47644489759 and XY-C1 #47644489772 were IN_PROGRESS at last inspection. MiniUPnP UDP #47644489716, select #47644489768, NFQUEUE #47644489777, AI #47644489744, 802.1x #47644489785 and HTTPD #47644489787 PASS.
 - Exact current `b7972ae102e682c26b6516011d83cae1ad6590e1`: DHCPv6 durability #47643385826, workflow-size guard #47643385456, AI handoff #47643385412, 802.1x #47643385425, MiniUPnP select #47643385506, NFQUEUE #47643385328, UDP framing #47643385365 and HTTPD security #47643385330 PASS.
 - Exact production source `ac7341e170d9b2d64233517ecb2876d915e1337f`: DHCPv6 publication #47643303139, AP/router #47643303172, WAN route #47643303193, static DNS #47643303206, DHCPv6 IA #47643303359, AI #47643303239, native route rollback #47643303264, select #47643303254, file-size guard #47643303169, NVRAM audit #47643303112, 802.1x #47643303120, NFQUEUE #47643303125, IPv6 service-type #47643303147, WAN DHCP callback #47643303153 and process inventory #47643303175 PASS. XY-C1 #47643303124 PASS: Build, TRX verification and artifact upload all succeeded on the same SHA. HTTPD #47643303171 was CANCELLED (not a failure); current-main HTTPD #47643385330 PASS.
@@ -34,7 +35,7 @@
 
 ## Exact first action for the next GPT
 
-Fetch live main and exact-head push Actions. Verify the checker-only correction to `scripts/check_aliddns_api_transport.py` makes the AliDDNS workflow pass; the previous exact SHA `39961a3b` failed only because the hostname-default lifecycle marker was checked in the wrong test variable. Check the still-pending process-inventory/lifecycle #47644489759 and XY-C1 #47644489772 when useful, without waiting idly. Then continue an independent caller-backed reliability slice. Firmware L3 is verified on `a67b4cb` and `ac7341e1`; physical-router L4 remains NOT VERIFIED. Never touch the frozen backup.
+Fetch live main and exact-head Actions. Verify the MTD close-result regressions and the corrected AliDDNS lifecycle source contract. On 2ff07be, push runs for AliDDNS, AI handoff, HTTPD, 802.1x and MiniUPnP were newly queued at last inspection. Continue independent source-backed work while they run. Firmware L3 is verified on `a67b4cb` and `ac7341e1`; physical-router L4 remains NOT VERIFIED. Never touch the frozen backup.
 
 ## Mandatory handoff checkpoint
 

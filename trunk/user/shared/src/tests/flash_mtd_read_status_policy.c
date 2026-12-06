@@ -52,6 +52,25 @@ test_read_requires_exact_requested_length(void)
 }
 
 static void
+test_close_failure_is_reported_without_masking_primary_errors(void)
+{
+	assert(flash_mtd_close_result_status(0, 0,
+		FLASH_MTD_READ_STATUS_CLOSE) == FLASH_MTD_READ_STATUS_OK);
+	assert(flash_mtd_close_result_status(0, -1,
+		FLASH_MTD_READ_STATUS_CLOSE) == FLASH_MTD_READ_STATUS_CLOSE);
+	assert(flash_mtd_close_result_status(FLASH_MTD_READ_STATUS_IO, -1,
+		FLASH_MTD_READ_STATUS_CLOSE) == FLASH_MTD_READ_STATUS_IO);
+	assert(flash_mtd_close_result_status(FLASH_MTD_READ_STATUS_SHORT, 0,
+		FLASH_MTD_READ_STATUS_CLOSE) == FLASH_MTD_READ_STATUS_SHORT);
+	assert(flash_mtd_close_result_status(0, -1,
+		FLASH_MTD_WRITE_STATUS_CLOSE) == FLASH_MTD_WRITE_STATUS_CLOSE);
+	assert(flash_mtd_close_result_status(-6, -1,
+		FLASH_MTD_WRITE_STATUS_CLOSE) == -6);
+	assert(FLASH_MTD_READ_STATUS_CLOSE < 0);
+	assert(FLASH_MTD_WRITE_STATUS_CLOSE < 0);
+}
+
+static void
 test_good_blocks_keep_the_original_offsets(void)
 {
 	struct fake_bad_blocks fake = { NULL, 0, 0, 0, 0 };
@@ -296,6 +315,7 @@ main(void)
 {
 	test_seek_errors_are_negative();
 	test_read_requires_exact_requested_length();
+	test_close_failure_is_reported_without_masking_primary_errors();
 	test_good_blocks_keep_the_original_offsets();
 	test_bad_blocks_shift_every_following_logical_block();
 	test_bad_block_mapping_fails_when_no_spare_block_remains();

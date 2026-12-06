@@ -1,3 +1,10 @@
+## 2026-12-06 — Preserve MTD read/write failures reported by close()
+
+- Review found both `flash_mtd_read()` and `flash_mtd_write()` ignored `close(fd)` and returned the preceding I/O status unconditionally. On Linux, close can report delayed I/O/flush errors; for a firmware/EEPROM MTD transaction, returning success despite a failed close hides the final device error.
+- Added an explicit close-result status policy: successful reads now return `FLASH_MTD_READ_STATUS_CLOSE` (-7) on close failure; successful writes return `FLASH_MTD_WRITE_STATUS_CLOSE` (-8). If an earlier read/write operation failed, its status and errno remain primary and a secondary close failure is logged separately.
+- Added GNU89 policy regressions for success, close-only failure, and primary-error precedence for both read and write. Extended the production source checker to require close-result handling in both functions. Exact-head MTD workflow pending.
+- Concurrent parent `2ff07be4221c7d2cd9490813328fcfbbafecb993` corrected the AliDDNS lifecycle-checker selector after #47644489752 exposed a test-variable mismatch; the shell lifecycle suite and hostname-default regressions passed. Its exact-head AliDDNS #47644735594 and related docs/HTTPD/802.1x/MiniUPnP runs were still pending at last read. Firmware L3 remains verified on `a67b4cb` and `ac7341e1`; physical router L4 NOT VERIFIED.
+
 ## 2026-12-06 — Correct AliDDNS hostname-default regression source contract
 
 - Exact parent `39961a3b9b7cac2622c8392173d123305e9c2e43`: AliDDNS push run #47644489752 reached shell syntax and every host regression; the new hostname-default lifecycle case itself passed. The final Python source contract then failed because its new assertion searched the API transport test variable (`test`) instead of the lifecycle test variable (`lifecycle_test`).

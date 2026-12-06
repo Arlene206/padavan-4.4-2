@@ -308,6 +308,21 @@ def main() -> None:
     assert '#include "flash_mtd_read_status_policy.h"' in mtd_source
     assert "flash_mtd_read_seek_status((long)lseek(fd, offset, SEEK_SET))" in mtd_read
     assert "flash_mtd_read_length_status((long)r_len, count)" in mtd_read
+    assert "FLASH_MTD_READ_STATUS_CLOSE = -7" in mtd_policy
+    assert "FLASH_MTD_WRITE_STATUS_CLOSE = -8" in mtd_policy
+    assert "flash_mtd_close_result_status(int operation_status, int close_status" in mtd_policy
+    assert "close_status = close(fd);" in mtd_read
+    assert "flash_mtd_close_result_status(" in mtd_read
+    assert "FLASH_MTD_READ_STATUS_CLOSE" in mtd_read
+    assert "operation_errno = errno;" in mtd_read
+    assert "errno = flash_mtd_errno_after_cleanup(operation_errno);" in mtd_read
+    write_close = write_body
+    assert "close_status = close(fd);" in write_close
+    assert "flash_mtd_close_result_status(" in write_close
+    assert "FLASH_MTD_WRITE_STATUS_CLOSE" in write_close
+    assert "operation_errno = errno;" in write_close
+    assert "errno = flash_mtd_errno_after_cleanup(operation_errno);" in write_close
+    assert "test_close_failure_is_reported_without_masking_primary_errors" in mtd_test
     assert "mi.type == MTD_NANDFLASH || mi.type == MTD_MLCNANDFLASH" in mtd_read
     assert "flash_mtd_map_logical_prefix_shift(" in mtd_read
     assert mtd_read.index("flash_mtd_map_logical_prefix_shift(") < mtd_read.index("while (remaining > 0)")

@@ -264,7 +264,8 @@ failed:
 int
 flash_mtd_read(const char *mtd_part, int offset, unsigned char *buf, size_t count)
 {
-	int fd, ret;
+	int fd, ret, close_status;
+	int operation_errno, close_errno;
 	ssize_t r_len;
 	struct mtd_info mi;
 
@@ -395,8 +396,26 @@ flash_mtd_read(const char *mtd_part, int offset, unsigned char *buf, size_t coun
 	}
 
 out_err:
+	operation_errno = errno;
 	fflush(stderr);
-	close(fd);
+	close_status = close(fd);
+	ret = flash_mtd_close_result_status(
+		ret, close_status, FLASH_MTD_READ_STATUS_CLOSE);
+	if (close_status < 0) {
+		close_errno = flash_mtd_errno_after_cleanup(errno);
+		if (ret == FLASH_MTD_READ_STATUS_CLOSE) {
+			operation_errno = close_errno;
+			fprintf(stderr,
+				"%s: failed to close MTD partition %s after read (errno: %d)\\n",
+				__func__, mtd_part, close_errno);
+		} else {
+			fprintf(stderr,
+				"%s: close also failed for %s after read status %d (errno: %d)\\n",
+				__func__, mtd_part, ret, close_errno);
+		}
+	}
+	if (ret != FLASH_MTD_READ_STATUS_OK)
+		errno = flash_mtd_errno_after_cleanup(operation_errno);
 	return ret;
 }
 
@@ -404,7 +423,8 @@ int
 flash_mtd_write(const char *mtd_part, int offset, unsigned char *buf, size_t count)
 {
 	int fd, ret, cnt, len, ofs, ofs_align;
-	int prefix_status;
+	int prefix_status, close_status, operation_status;
+	int operation_errno, close_errno;
 	size_t bad_shift;
 	unsigned char *ptr, *tmp = NULL, *tmp_ubi = NULL;
 	struct mtd_info mi;
@@ -587,10 +607,24 @@ flash_mtd_write(const char *mtd_part, int offset, unsigned char *buf, size_t cou
 
 out_err:
 
+	operation_status = ret;
+	operation_errno = errno;
 	if (tmp_ubi)
 		free(tmp_ubi);
 
-	close(fd);
+	close_status = close(fd);
+	ret = flash_mtd_close_result_status(
+		operation_status, close_status, FLASH_MTD_WRITE_STATUS_CLOSE);
+	if (close_status < 0) {
+		close_errno = flash_mtd_errno_after_cleanup(errno);
+		if (operation_status == 0)
+			operation_errno = close_errno;
+		fprintf(stderr,
+			"%s: close failed for %s after write status %d (errno: %d)\\n",
+			__func__, mtd_part, operation_status, close_errno);
+	}
+	if (ret != 0)
+		errno = flash_mtd_errno_after_cleanup(operation_errno);
 
 	return ret;
 }
