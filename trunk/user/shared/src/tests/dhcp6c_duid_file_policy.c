@@ -8,6 +8,7 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <sys/types.h>
+#include <sys/uio.h>
 #include <unistd.h>
 
 #include "../dhcp6c_duid_file_policy.h"
@@ -39,6 +40,151 @@ static void expect_file_contents(const char *path, const char *expected)
 	assert(close(fd) == 0);
 }
 
+
+#define DUID_WRITEV_SCRIPT_CAPACITY 32
+
+struct duid_writev_script {
+	int actions[DUID_WRITEV_SCRIPT_CAPACITY];
+	int action_count;
+	int calls;
+	char output[64];
+	size_t output_len;
+};
+
+static struct duid_writev_script duid_script;
+
+static void
+duid_writev_script_set(const int *actions, int action_count)
+{
+	assert(action_count >= 0 &&
+	       action_count <= DUID_WRITEV_SCRIPT_CAPACITY);
+	memset(&duid_script, 0, sizeof(duid_script));
+	if (action_count > 0)
+		memcpy(duid_script.actions, actions,
+		       (size_t)action_count * sizeof(actions[0]));
+	duid_script.action_count = action_count;
+}
+
+static ssize_t
+duid_writev_scripted(int fd, const struct iovec *iov, int iovcnt)
+{
+	int action, i;
+	size_t limit, copied = 0, chunk;
+
+	(void)fd;
+	if (duid_script.calls >= duid_script.action_count) {
+		errno = EIO;
+		return -1;
+	}
+	action = duid_script.actions[duid_script.calls++];
+	if (action < 0) {
+		errno = -action;
+		return -1;
+	}
+	if (action == 0)
+		return 0;
+
+	limit = (size_t)action;
+	for (i = 0; i < iovcnt && copied < limit; ++i) {
+		chunk = iov[i].iov_len;
+		if (chunk > limit - copied)
+			chunk = limit - copied;
+		if (chunk > sizeof(duid_script.output) - duid_script.output_len) {
+			errno = EOVERFLOW;
+			return -1;
+		}
+		if (chunk > 0) {
+			memcpy(duid_script.output + duid_script.output_len,
+			       iov[i].iov_base, chunk);
+			duid_script.output_len += chunk;
+			copied += chunk;
+		}
+	}
+	return (ssize_t)copied;
+}
+
+static void
+test_duid_writev_all_partial_progress_and_bounded_eintr(void)
+{
+	char first[] = "abc";
+	char second[] = "defgh";
+	struct iovec iov[2];
+	int actions[DUID_WRITEV_SCRIPT_CAPACITY];
+	int count = 0, i;
+
+	for (i = 0; i < 8; ++i)
+		actions[count++] = -EINTR;
+	actions[count++] = 4;
+	for (i = 0; i < 8; ++i)
+		actions[count++] = -EINTR;
+	actions[count++] = 64;
+	iov[0].iov_base = first;
+	iov[0].iov_len = sizeof(first) - 1;
+	iov[1].iov_base = second;
+	iov[1].iov_len = sizeof(second) - 1;
+	duid_writev_script_set(actions, count);
+	assert(dhcp6c_duid_writev_all(7, iov, 2, duid_writev_scripted) == 0);
+	assert(duid_script.calls == count);
+	assert(duid_script.output_len == 8);
+	assert(memcmp(duid_script.output, "abcdefgh", 8) == 0);
+}
+
+static void
+test_duid_writev_all_stops_after_eintr_budget(void)
+{
+	char data[] = "payload";
+	struct iovec iov;
+	int actions[9];
+	int i;
+
+	for (i = 0; i < 9; ++i)
+		actions[i] = -EINTR;
+	iov.iov_base = data;
+	iov.iov_len = sizeof(data) - 1;
+	duid_writev_script_set(actions, 9);
+	errno = 0;
+	assert(dhcp6c_duid_writev_all(7, &iov, 1, duid_writev_scripted) == -1);
+	assert(errno == EINTR);
+	assert(duid_script.calls == 9);
+	assert(duid_script.output_len == 0);
+}
+
+static void
+test_duid_writev_all_preserves_hard_error_and_rejects_zero_progress(void)
+{
+	char data[] = "payload";
+	struct iovec iov;
+	int error_action[] = { -ENOSPC };
+	int zero_action[] = { 0 };
+
+	iov.iov_base = data;
+	iov.iov_len = sizeof(data) - 1;
+	duid_writev_script_set(error_action, 1);
+	errno = 0;
+	assert(dhcp6c_duid_writev_all(7, &iov, 1, duid_writev_scripted) == -1);
+	assert(errno == ENOSPC);
+	duid_writev_script_set(zero_action, 1);
+	errno = 0;
+	assert(dhcp6c_duid_writev_all(7, &iov, 1, duid_writev_scripted) == -1);
+	assert(errno == EIO);
+}
+
+static void
+test_duid_writev_all_rejects_unsupported_vector_count(void)
+{
+	char data[] = "x";
+	struct iovec iov[3];
+	int i;
+
+	for (i = 0; i < 3; ++i) {
+		iov[i].iov_base = data;
+		iov[i].iov_len = 1;
+	}
+	errno = 0;
+	assert(dhcp6c_duid_writev_all(7, iov, 3, duid_writev_scripted) == -1);
+	assert(errno == EINVAL);
+}
+
 int main(void)
 {
 	char dir[] = "/tmp/dhcp6c-duid-policy.XXXXXX";
@@ -48,6 +194,11 @@ int main(void)
 	char fifo_path[256];
 	struct stat st;
 	int fd;
+
+	test_duid_writev_all_partial_progress_and_bounded_eintr();
+	test_duid_writev_all_stops_after_eintr_budget();
+	test_duid_writev_all_preserves_hard_error_and_rejects_zero_progress();
+	test_duid_writev_all_rejects_unsupported_vector_count();
 
 	assert(mkdtemp(dir) != NULL);
 	make_path(path, sizeof(path), dir, "duid");
@@ -121,6 +272,6 @@ int main(void)
 	assert(unlink(path) == 0);
 	assert(unlink(target) == 0);
 	assert(rmdir(dir) == 0);
-	puts("DHCPv6 DUID safe file policy: PASS");
+	puts("DHCPv6 DUID safe file and bounded writev policy: PASS");
 	return 0;
 }

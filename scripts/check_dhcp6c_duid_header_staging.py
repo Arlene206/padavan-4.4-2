@@ -32,6 +32,7 @@ busybox_make = read("trunk/user/busybox/Makefile")
 busybox_source = read(
     "trunk/user/busybox/busybox-1.24.x/networking/udhcp/dhcp6c_common.c"
 )
+duid_test = read("trunk/user/shared/src/tests/dhcp6c_duid_file_policy.c")
 package_make = read("trunk/include/package.mk")
 workflow = read(".github/workflows/xy-c1-firmware-validation.yml")
 
@@ -67,6 +68,19 @@ require('#include "dhcp6c_duid_hwid_policy.h"' in busybox_source,
         "BusyBox DHCPv6 source must include the shared DUID hardware-identity policy header")
 require("dhcp6c_duid_hwid_status(hwlen, errno)" in busybox_source,
         "empty or failed hardware identity discovery must block DUID publication")
+require("dhcp6c_duid_writev_all(fd, iov, 2, writev)" in busybox_source,
+        "BusyBox must retry bounded EINTR and complete partial DUID writes")
+require("DHCP6C_DUID_WRITEV_MAX_EINTR_RETRIES 8U" in
+        shared_header.read_text(encoding="utf-8"),
+        "shared DUID writer must bound consecutive EINTR retries")
+for test_name in (
+    "test_duid_writev_all_partial_progress_and_bounded_eintr",
+    "test_duid_writev_all_stops_after_eintr_budget",
+    "test_duid_writev_all_preserves_hard_error_and_rejects_zero_progress",
+    "test_duid_writev_all_rejects_unsupported_vector_count",
+):
+    require(test_name in duid_test and test_name + "();" in duid_test,
+            "missing DUID writev regression: " + test_name)
 require("#include <dhcp6c_duid_file_policy.h>" in rc_source and
         "dhcp6c_duid_file_write_status(" in shared_header.read_text(encoding="utf-8"),
         "RC DUID writer must use the shared DUID write-status policy")
@@ -104,6 +118,7 @@ required_paths = (
     "trunk/user/busybox/Makefile",
     "trunk/user/busybox/busybox-1.24.x/networking/udhcp/dhcp6c_common.c",
     "trunk/user/shared/src/dhcp6c_duid_hwid_policy.h",
+    "trunk/user/shared/src/tests/dhcp6c_duid_file_policy.c",
     "scripts/check_dhcp6c_duid_header_staging.py",
 )
 for path in required_paths:

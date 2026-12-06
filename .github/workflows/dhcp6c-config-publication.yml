@@ -9,6 +9,7 @@ on:
       - "trunk/user/rc/src/net_wan6.c"
       - "trunk/user/shared/src/dhcp6c_duid_file_policy.h"
       - "trunk/user/shared/src/tests/dhcp6c_duid_file_policy.c"
+      - "trunk/user/busybox/busybox-1.24.x/networking/udhcp/dhcp6c_common.c"
       - ".github/workflows/dhcp6c-config-publication.yml"
   pull_request:
     paths:
@@ -18,6 +19,7 @@ on:
       - "trunk/user/rc/src/net_wan6.c"
       - "trunk/user/shared/src/dhcp6c_duid_file_policy.h"
       - "trunk/user/shared/src/tests/dhcp6c_duid_file_policy.c"
+      - "trunk/user/busybox/busybox-1.24.x/networking/udhcp/dhcp6c_common.c"
       - ".github/workflows/dhcp6c-config-publication.yml"
   workflow_dispatch:
 

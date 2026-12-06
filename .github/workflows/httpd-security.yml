@@ -4325,7 +4325,10 @@ jobs:
           assert "if (fd >= 0)" in get_duid
           assert "if (fd > 0)" not in get_duid
           assert "st_size != (off_t)(sizeof(len) + len)" in get_duid
-          assert "writev(fd, iov, 2) != (ssize_t)(sizeof(len) + duid->dv_len)" in get_duid
+          assert "dhcp6c_duid_writev_all(fd, iov, 2, writev) != 0" in get_duid
+          assert "DHCP6C_DUID_WRITEV_MAX_EINTR_RETRIES 8U" in policy
+          assert "test_duid_writev_all_partial_progress_and_bounded_eintr" in duid_test
+          assert "test_duid_writev_all_stops_after_eintr_budget" in duid_test
           assert "O_RDONLY | O_NOFOLLOW | O_NONBLOCK" in policy
           assert "O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW" in policy
           assert "st_uid != geteuid()" in policy

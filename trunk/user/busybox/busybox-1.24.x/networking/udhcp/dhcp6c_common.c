@@ -817,8 +817,8 @@ int get_duid(const char *idfile, struct dhcp6_vbuf *duid, int duid_type)
 		iov[0].iov_len  = sizeof(len);
 		iov[1].iov_base = duid->dv_buf;
 		iov[1].iov_len  = duid->dv_len;
-		if (writev(fd, iov, 2) != (ssize_t)(sizeof(len) + duid->dv_len)) {
-			bb_error_msg("short or failed DUID file write");
+		if (dhcp6c_duid_writev_all(fd, iov, 2, writev) != 0) {
+			bb_error_msg("interrupted or failed DUID file write");
 			goto fail;
 		}
 	}

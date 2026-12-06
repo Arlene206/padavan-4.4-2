@@ -11,6 +11,7 @@
 #include <fcntl.h>
 #include <stdint.h>
 #include <sys/stat.h>
+#include <sys/uio.h>
 #include <sys/types.h>
 #include <unistd.h>
 
@@ -71,6 +72,81 @@ dhcp6c_duid_file_write_status(int write_status, int write_errno,
 		return write_errno > 0 ? write_errno : EIO;
 	if (close_status != 0)
 		return close_errno > 0 ? close_errno : EIO;
+	return 0;
+}
+
+#define DHCP6C_DUID_WRITEV_MAX_IOV 2
+#define DHCP6C_DUID_WRITEV_MAX_EINTR_RETRIES 8U
+
+typedef ssize_t (*dhcp6c_duid_writev_fn)(int fd, const struct iovec *iov,
+					 int iovcnt);
+
+static inline int
+dhcp6c_duid_writev_all(int fd, const struct iovec *iov, int iovcnt,
+		       dhcp6c_duid_writev_fn writev_fn)
+{
+	struct iovec pending[DHCP6C_DUID_WRITEV_MAX_IOV];
+	size_t remaining, consumed;
+	unsigned int interruptions = 0;
+	int index, i;
+	ssize_t written;
+
+	if (!iov || !writev_fn || iovcnt <= 0 ||
+	    iovcnt > DHCP6C_DUID_WRITEV_MAX_IOV) {
+		errno = EINVAL;
+		return -1;
+	}
+
+	for (i = 0; i < iovcnt; ++i)
+		pending[i] = iov[i];
+
+	index = 0;
+	while (index < iovcnt) {
+		while (index < iovcnt && pending[index].iov_len == 0)
+			++index;
+		if (index >= iovcnt)
+			break;
+
+		remaining = 0;
+		for (i = index; i < iovcnt; ++i) {
+			if (pending[i].iov_len > (size_t)-1 - remaining) {
+				errno = EOVERFLOW;
+				return -1;
+			}
+			remaining += pending[i].iov_len;
+		}
+
+		written = writev_fn(fd, &pending[index], iovcnt - index);
+		if (written < 0) {
+			if (errno == EINTR &&
+			    interruptions < DHCP6C_DUID_WRITEV_MAX_EINTR_RETRIES) {
+				++interruptions;
+				continue;
+			}
+			return -1;
+		}
+		if (written == 0 || (size_t)written > remaining) {
+			errno = EIO;
+			return -1;
+		}
+
+		interruptions = 0;
+		consumed = (size_t)written;
+		while (consumed > 0 && index < iovcnt) {
+			if (consumed >= pending[index].iov_len) {
+				consumed -= pending[index].iov_len;
+				++index;
+			} else {
+				pending[index].iov_base =
+					(char *)pending[index].iov_base + consumed;
+				pending[index].iov_len -= consumed;
+				consumed = 0;
+			}
+			while (index < iovcnt && pending[index].iov_len == 0)
+				++index;
+		}
+	}
+
 	return 0;
 }
 
