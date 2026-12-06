@@ -1,3 +1,9 @@
+## 2026-12-06 — Retry interrupted cleanup of staged DHCPv6 configurations
+
+- DHCPv6 config staging bypassed the shared bounded cleanup helper: `fdopen()` failure, file flush/fsync failure and rename failure each called raw `unlink()` once, silently leaving a private stage behind if interrupted. `config_file_sync.h` already provides `config_file_unlink_staged()` with bounded EINTR retries and idempotent ENOENT handling.
+- Routed all three cleanup paths through the shared helper and preserved the original operation errno. Added injectable `fdopen()`/unlink regressions for failed stream setup + FD closure, bounded cleanup retries after file sync and rename failures, and a persistent unlink error that must not replace the primary EIO. Exact-head DHCPv6 ASan/UBSan and source-contract Actions required.
+- Parent main `5eb4922fa72ba50fee394d751ece41571a0b7826`: DNSMasq static-host directory/lifecycle workflow #47646774291 PASS; firewall branch gate #47646774286 PASS; HTTPD #47646774490, MiniUPnP select #47646774414/NFQUEUE #47646774338/UDP #47646774393, LAN bridge #47646774618, AP/router #47646774342, Samba #47646774368, miniupnpd atomic config #47646774287, Inadyn #47646774274, WAN DHCP callback #47646774336, WAN route #47646774441, AI #47646774329, process inventory #47646774433, workflow-size #47646774339 and 802.1x #47646774506 PASS. NVRAM #47646774208, XY-C1 #47646774349 and process umbrella #47646774404 were IN_PROGRESS at last read.
+
 ## 2026-12-06 — Reject symlinked or writable DNSMasq static-host directory components
 
 - `fill_static_ethers()` previously ignored `mkdir_if_none("/etc/dnsmasq/dhcp", "755")`. That helper uses `stat()` while walking the path, so an existing symlink to a directory was accepted; the subsequent unique stage and atomic rename could publish DHCP host data through the redirected parent.

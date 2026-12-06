@@ -135,6 +135,12 @@ jobs:
           assert '#include "dhcp6c_config_file.h"' in source
           assert "dhcp6c_config_file_open_staged(staged_path, &fp)" in source
           assert "dhcp6c_config_file_publish(fp, staged_path, conf_file)" in source
+          assert '#define DHCP6C_CONFIG_FILE_FDOPEN(fd, mode)' in header
+          assert header.count("config_file_unlink_staged(staged_path)") == 3
+          assert "config_file_unlink_staged(path)" in sync
+          assert "CONFIG_FILE_SYNC_UNLINK(path) injected_stage_unlink(path)" in test
+          assert "test_staged_open_fdopen_failure_retries_cleanup();" in test
+          assert "test_publish_failure_preserves_primary_on_staged_unlink_error();" in test
           duid_fdopen_failure = source.split("if (!fp) {", 1)[1].split(
               "duid_write_status = 0;", 1
           )[0]

@@ -1,6 +1,6 @@
 ## Current repository state
 
-- Main-only continuous development; concurrent sessions may move main, so fetch live ref and exact-head Actions at every start. Current parent main for this firewall-startup branch-contract slice is `2f5896cb8d72f55bb7384afab728a712fa17c0fa`; latest production-source checkpoint with matching full XY-C1 Build/TRX/artifact PASS is `50a42fe36957c60317ef6f0649f3819c1b385f08`. That source includes the Single-MAC CPU VLAN2 WAN-readiness gate and MTD close-status hardening; firmware L3 is VERIFIED there, while physical-router L4 remains NOT VERIFIED. AliyunDrive procfs inventory `a67b4cb`, AliDDNS retry-lock fixes `4a498130`/`de57648`, and DHCPv6 DUID cleanup `ac7341e1` remain recorded.
+- Main-only continuous development; concurrent sessions may move main, so fetch live ref and exact-head Actions at every start. Parent main for the staged DHCPv6 config cleanup slice is `5eb4922fa72ba50fee394d751ece41571a0b7826`; DNSMasq static-host directory/lifecycle #47646774291 and firewall fail-closed #47646774286 pass on that SHA. RFC 9915 DUID length/safe-file/config durability #47646651820 passed on prior exact `2b6ca5d2`. Current XY-C1 #47646774349 and NVRAM #47646774208 were IN_PROGRESS; new-source firmware L3 is not yet claimed. Previous product source `50a42fe` remains L3 VERIFIED; physical-router L4 NOT VERIFIED. Frozen backup remains read-only.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only.
 - Storage code sequence: safe-remove swapoff errno `1ab8d64921ad7ddeac7e985c7627c3ce0fd45383`; physical eject failure errno `3a7af8c1f8756e3542d3fcef2f57032d88283e50`; per-disk errno `2e80077c41b64f1ce0775be90756d92ffb946996`; wrapper errno across unlock/retry `2872b83a8e8402d5139849c34ca017802e026edd`; safe-remove inventory normalization `91203969c54a8c43c69c39735405db40a439c5f4`; physical-eject swap/partition/mount inventory normalization `8201f145020e1e0b1f4bf44c93ca6643d3fb1744`.
 - CI order: exact 9120 storage #47638998915 and HTTPD #47638999014 failed due old assertion requiring unlock before first result test; `2be53aeb` replaced assertion but its embedded Python block had bad YAML indentation, making HTTPD #47639365212 and storage #47639364146 immediately fail with zero jobs. This follow-up replaces the entire region with uniformly YAML-indented Python lines (10 spaces); no source code changed.
@@ -8,12 +8,13 @@
 
 ## Active task
 
-1. Validate the DNSMasq static-host directory hardening committed after `2b6ca5d211816f08b4bad15eddffa07838fe57fa`: `/etc`, `/etc/dnsmasq` and `/etc/dnsmasq/dhcp` are checked one component at a time with `lstat`, owner/mode checks and symlink rejection before the first stage file opens. Confirm GNU89/ASan host regressions and the exact-source checker pass.
-2. Confirm the current-main firewall start-preflight contract from `9ccf414c` still passes its exact Actions; retain the passing VLAN2/bridge, Samba ACL and HTTPD checks.
-3. Firmware L3 is VERIFIED on production source `50a42fe36957c60317ef6f0649f3819c1b385f08` (#47645108979 Build/TRX/artifact all PASS); later changes in this chain are checker/docs only. Frozen backup remains read-only; physical-router L4 NOT VERIFIED.
+1. Validate bounded unlink retries in the DHCPv6 staged config helper: stream setup failure, output/flush/fsync failure and rename failure must clean the stage via `config_file_unlink_staged()`, preserving the primary errno.
+2. Parent `5eb4922f`: DNSMasq static-host directory workflow #47646774291 PASS and firewall gate #47646774286 PASS; verify exact-head DHCPv6 workflow and companion tests for this slice. XY-C1 #47646774349, NVRAM #47646774208 and process umbrella #47646774404 were pending; continue independent work without waiting idly.
+3. Firmware L3 is VERIFIED only on production source `50a42fe36957c60317ef6f0649f3819c1b385f08` (#47645108979 Build/TRX/artifact all PASS). This helper is a firmware input, so require same-SHA XY-C1 for its L3. Physical-router L4 NOT VERIFIED; frozen backup read-only.
 
 ## Verification boundary
 
+- Exact parent main `5eb4922fa72ba50fee394d751ece41571a0b7826`: DNSMasq static-host directory/lifecycle #47646774291 PASS; firewall fail-closed #47646774286 PASS. HTTPD #47646774490, MiniUPnP select #47646774414/NFQUEUE #47646774338/UDP #47646774393, LAN bridge #47646774618, AP/router #47646774342, Samba #47646774368, miniupnpd config #47646774287, Inadyn #47646774274, WAN DHCP callback #47646774336, WAN route #47646774441, process inventory #47646774433, AI #47646774329, workflow size #47646774339 and 802.1x #47646774506 PASS. NVRAM #47646774208, XY-C1 #47646774349 and process umbrella #47646774404 were IN_PROGRESS at last read.
 - Exact pre-change main `9ccf414cba51809839970896de800cb0604068f5`: LAN bridge #47646217914 PASS on `2f5896cb`; firewall startup branch/source-contract workflow #47646446254 was IN_PROGRESS at last read. DUID review found `get_duid()` accepted 1..128 total bytes, but RFC 9915 requires 3..130 total bytes; safe-open file bounds independently allowed only 2+128 bytes.
 - Exact `2f5896cb8d72f55bb7384afab728a712fa17c0fa`: LAN bridge and wireless settle wait regression #47646217914 PASS; MiniUPnP NFQUEUE #47646217938, select #47646217951, UDP #47646218000, HTTPD #47646217927, 802.1x #47646217891 and AI handoff #47646217837 PASS.
 - Exact XY-C1 production source `50a42fe36957c60317ef6f0649f3819c1b385f08`: #47645108979 SUCCESS; Build XY-C1, TRX output verification and uploaded artifact each SUCCESS on that same SHA. Firmware L3 VERIFIED for this source. Physical-router L4 remains NOT VERIFIED.
@@ -47,7 +48,8 @@
 
 ## Exact first action for the next GPT
 
-Fetch live main and exact-head Actions. Verify the DNSMasq static-host directory policy tests (valid hierarchy, missing path, writable directory, final symlink and parent symlink), the caller's preflight-before-staging order, and existing DNSMasq lifecycle checks. Recheck the current firewall workflow. Continue a distinct source-backed fix while independent CI is pending; never touch the frozen backup.
+Fetch live main and exact-head push Actions. Validate bounded unlink retries in the DHCPv6 staged-config helper with the exact GNU89/ASan/UBSan run and source-contract job. Confirm XY-C1 on the same SHA before claiming L3 for this firmware input. Check NVRAM/process runs if completed; continue a distinct source-backed reliability slice while CI is pending. Never touch the frozen backup; physical-router L4 NOT VERIFIED.
+
 ## Mandatory handoff checkpoint
 
 The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect the live repository state and exact-head CI. Record PENDING→PASS/FAIL only when that changes the active task or first action; if all checkpoint facts and the first action are already accurate, make no file change and no commit.

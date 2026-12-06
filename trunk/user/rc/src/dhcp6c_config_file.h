@@ -8,6 +8,10 @@
 
 #include "config_file_sync.h"
 
+#ifndef DHCP6C_CONFIG_FILE_FDOPEN
+#define DHCP6C_CONFIG_FILE_FDOPEN(fd, mode) fdopen((fd), (mode))
+#endif
+
 #ifndef DHCP6C_CONFIG_FILE_SYNC_PARENT
 #define DHCP6C_CONFIG_FILE_SYNC_PARENT(path) config_file_sync_parent(path)
 #endif
@@ -31,11 +35,12 @@ dhcp6c_config_file_open_staged(char *staged_path, FILE **stream_out)
 	if (fd < 0)
 		return -1;
 
-	*stream_out = fdopen(fd, "w");
+	*stream_out = DHCP6C_CONFIG_FILE_FDOPEN(fd, "w");
 	if (!*stream_out) {
 		saved_errno = errno ? errno : EIO;
 		close(fd);
-		unlink(staged_path);
+		/* Retry interrupted unlink so failed stream setup cannot strand a stage. */
+		(void)config_file_unlink_staged(staged_path);
 		errno = saved_errno;
 		return -1;
 	}
@@ -78,14 +83,14 @@ dhcp6c_config_file_publish(FILE *stream, const char *staged_path,
 	}
 
 	if (output_error) {
-		unlink(staged_path);
+		(void)config_file_unlink_staged(staged_path);
 		errno = saved_errno ? saved_errno : EIO;
 		return -1;
 	}
 
 	if (rename(staged_path, target_path) != 0) {
 		saved_errno = errno ? errno : EIO;
-		unlink(staged_path);
+		(void)config_file_unlink_staged(staged_path);
 		errno = saved_errno;
 		return -1;
 	}

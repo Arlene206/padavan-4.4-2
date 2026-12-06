@@ -10,7 +10,11 @@
 
 static int injected_file_fsync(int fd);
 static int injected_parent_sync(const char *target_path);
+static int injected_stage_unlink(const char *path);
+static FILE *injected_stage_fdopen(int fd, const char *mode);
 #define CONFIG_FILE_SYNC_FSYNC(fd) injected_file_fsync(fd)
+#define CONFIG_FILE_SYNC_UNLINK(path) injected_stage_unlink(path)
+#define DHCP6C_CONFIG_FILE_FDOPEN(fd, mode) injected_stage_fdopen((fd), (mode))
 #define DHCP6C_CONFIG_FILE_SYNC_PARENT(path) injected_parent_sync(path)
 #include "dhcp6c_config_file.h"
 
@@ -20,6 +24,12 @@ static int file_fsync_always_eintr;
 static int file_fsync_error;
 static int parent_sync_calls;
 static int parent_sync_error;
+static int stage_unlink_calls;
+static int stage_unlink_eintr_remaining;
+static int stage_unlink_error;
+static int stage_fdopen_calls;
+static int stage_fdopen_error;
+static int stage_fdopen_last_fd = -1;
 
 static int
 injected_file_fsync(int fd)
@@ -47,6 +57,92 @@ injected_parent_sync(const char *target_path)
 		return -1;
 	}
 	return config_file_sync_parent(target_path);
+}
+
+static int
+injected_stage_unlink(const char *path)
+{
+	stage_unlink_calls++;
+	if (stage_unlink_eintr_remaining > 0) {
+		stage_unlink_eintr_remaining--;
+		errno = EINTR;
+		return -1;
+	}
+	if (stage_unlink_error != 0) {
+		errno = stage_unlink_error;
+		return -1;
+	}
+	return unlink(path);
+}
+
+static FILE *
+injected_stage_fdopen(int fd, const char *mode)
+{
+	stage_fdopen_calls++;
+	stage_fdopen_last_fd = fd;
+	if (stage_fdopen_error != 0) {
+		errno = stage_fdopen_error;
+		return NULL;
+	}
+	return fdopen(fd, mode);
+}
+
+static void
+test_staged_open_fdopen_failure_retries_cleanup(void)
+{
+	char directory[] = "/tmp/dhcp6c-config-fdopen.XXXXXX";
+	char staged[256];
+	FILE *stream = NULL;
+	int unlink_calls_before;
+
+	assert(mkdtemp(directory) != NULL);
+	assert(snprintf(staged, sizeof(staged),
+			"%s/.dhcp6c-stage.XXXXXX", directory) > 0);
+	stage_fdopen_error = ENOMEM;
+	stage_unlink_eintr_remaining = 2;
+	unlink_calls_before = stage_unlink_calls;
+	errno = 0;
+	assert(dhcp6c_config_file_open_staged(staged, &stream) == -1);
+	assert(errno == ENOMEM);
+	assert(stream == NULL);
+	assert(stage_fdopen_calls == 1);
+	assert(stage_unlink_calls - unlink_calls_before == 3);
+	errno = 0;
+	assert(stage_fdopen_last_fd >= 0);
+	assert(fcntl(stage_fdopen_last_fd, F_GETFD) == -1 && errno == EBADF);
+	assert(access(staged, F_OK) == -1 && errno == ENOENT);
+	stage_fdopen_error = 0;
+	stage_fdopen_last_fd = -1;
+	assert(rmdir(directory) == 0);
+}
+
+static void
+test_publish_failure_preserves_primary_on_staged_unlink_error(void)
+{
+	char directory[] = "/tmp/dhcp6c-config-unlink.XXXXXX";
+	char staged[256];
+	char target[256];
+	FILE *stream = NULL;
+	int unlink_calls_before;
+
+	assert(mkdtemp(directory) != NULL);
+	assert(snprintf(staged, sizeof(staged),
+			"%s/.dhcp6c-stage.XXXXXX", directory) > 0);
+	assert(snprintf(target, sizeof(target), "%s/config", directory) > 0);
+	assert(dhcp6c_config_file_open_staged(staged, &stream) == 0);
+	assert(fputs("not-published\n", stream) >= 0);
+	file_fsync_error = EIO;
+	stage_unlink_error = EACCES;
+	unlink_calls_before = stage_unlink_calls;
+	errno = 0;
+	assert(dhcp6c_config_file_publish(stream, staged, target) == -1);
+	assert(errno == EIO);
+	assert(stage_unlink_calls - unlink_calls_before == 1);
+	assert(access(staged, F_OK) == 0);
+	file_fsync_error = 0;
+	stage_unlink_error = 0;
+	assert(unlink(staged) == 0);
+	assert(rmdir(directory) == 0);
 }
 
 int
@@ -82,6 +178,9 @@ main(void)
 			"%s/parent-link", directory) > 0);
 	assert(snprintf(symlink_target, sizeof(symlink_target),
 			"%s/dhcp6c.conf", symlink_parent) > 0);
+
+	test_staged_open_fdopen_failure_retries_cleanup();
+	test_publish_failure_preserves_primary_on_staged_unlink_error();
 
 	/* Even a permissive PPP callback umask must not expose the new config. */
 	saved_umask = umask(0000);
@@ -147,9 +246,14 @@ main(void)
 	assert(dhcp6c_config_file_open_staged(failed_sync_stage, &stream) == 0);
 	assert(fputs("must-not-publish\n", stream) >= 0);
 	file_fsync_error = EIO;
-	errno = 0;
-	assert(dhcp6c_config_file_publish(stream, failed_sync_stage, target) == -1);
-	assert(errno == EIO);
+	stage_unlink_eintr_remaining = 2;
+	{
+		int calls_before = stage_unlink_calls;
+		errno = 0;
+		assert(dhcp6c_config_file_publish(stream, failed_sync_stage, target) == -1);
+		assert(errno == EIO);
+		assert(stage_unlink_calls - calls_before == 3);
+	}
 	file_fsync_error = 0;
 	stream = NULL;
 	assert(parent_sync_calls == 1);
@@ -190,7 +294,12 @@ main(void)
 	/* A failed rename must discard the staged file, not the active config. */
 	assert(dhcp6c_config_file_open_staged(failed_stage, &stream) == 0);
 	assert(fputs("unpublished configuration\n", stream) >= 0);
-	assert(dhcp6c_config_file_publish(stream, failed_stage, directory) == -1);
+	stage_unlink_eintr_remaining = 1;
+	{
+		int calls_before = stage_unlink_calls;
+		assert(dhcp6c_config_file_publish(stream, failed_stage, directory) == -1);
+		assert(stage_unlink_calls - calls_before == 2);
+	}
 	stream = NULL;
 	assert(access(failed_stage, F_OK) != 0 && errno == ENOENT);
 	stream = fopen(target, "r");
