@@ -67,7 +67,7 @@ require('#include "ppp_demand_address_policy.h"' in SOURCE,
         "production WAN source must include the tested demand-PPP policy")
 require("address_result = ioctl(sockfd, SIOCGIFADDR, &ifr);" in wait and
         "address_errno = errno;" in wait and
-        "ppp_demand_local_address_status(address_result, address_errno, &address_present)" in compact,
+        "ppp_demand_local_address_status(address_result,address_errno,&address_present)" in compact,
         "local-address ioctl must preserve errno and use the checked classifier")
 require("if (ioctl(sockfd, SIOCGIFADDR, &ifr) == 0)" not in wait,
         "local-address ioctl must not collapse every failure into pre-IPCP absence")
@@ -84,7 +84,7 @@ require("if (address_present)" in wait and
 
 require("peer_result = ioctl(sockfd, SIOCGIFDSTADDR, &ifr);" in wait and
         "peer_errno = errno;" in wait and
-        "ppp_demand_peer_address_status(peer_result, peer_errno)" in compact,
+        "ppp_demand_peer_address_status(peer_result,peer_errno)" in compact,
         "peer-address ioctl must use checked status conversion")
 peer_guard = wait.index("if (peer_status != 0)")
 peer_close = wait.index("close(sockfd);", peer_guard)
