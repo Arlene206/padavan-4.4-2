@@ -549,6 +549,46 @@ require("saved_errno = storage_ejected_first_errno(saved_errno, EINVAL);" in dis
         disk_range_call < disk_range_capture < disk_range_free < disk_range_errno < disk_range_return,
         "safe removal must preserve the first per-disk errno through later disks, spindown and cleanup")
 
+# A malformed or unreadable mount inventory is UNKNOWN and must return a
+# deterministic errno rather than leaking an unrelated previous syscall error.
+mount_stage = body(storage, "storage_stage_unmount_mounts(")
+mount_open = mount_stage.index("procpt = fopen(PROC_MOUNTS_FILE,")
+mount_open_reset = mount_stage.rindex("errno = 0;", 0, mount_open)
+mount_open_failure = mount_stage.index("if (!procpt)", mount_open)
+mount_parse = mount_stage.index("storage_ejected_parse_mount_line(", mount_open_failure)
+mount_parse_errno = mount_stage.index(
+    "saved_errno = storage_ejected_first_errno(saved_errno, EINVAL);",
+    mount_parse,
+)
+mount_alloc = mount_stage.index("malloc(sizeof(*entry))", mount_parse_errno)
+mount_alloc_errno = mount_stage.index(
+    "saved_errno = storage_ejected_first_errno(saved_errno, ENOMEM);",
+    mount_alloc,
+)
+mount_read = mount_stage.index("mount_read_error = ferror(procpt);", mount_alloc_errno)
+mount_read_errno = mount_stage.index(
+    "saved_errno = storage_ejected_first_errno(saved_errno, errno);",
+    mount_read,
+)
+mount_close_reset = mount_stage.index("errno = 0;", mount_read)
+mount_close = mount_stage.index("mount_close_error = (fclose(procpt) != 0);", mount_close_reset)
+mount_close_errno = mount_stage.index(
+    "saved_errno = storage_ejected_first_errno(saved_errno, errno);",
+    mount_close,
+)
+mount_incomplete = mount_stage.index("if (!storage_ejected_inventory_complete(", mount_close_errno)
+mount_restore = mount_stage.index("errno = saved_errno;", mount_incomplete)
+mount_return = mount_stage.index("return -1;", mount_restore)
+require(mount_open_reset < mount_open < mount_open_failure < mount_parse < mount_parse_errno <
+        mount_alloc < mount_alloc_errno < mount_read < mount_read_errno <
+        mount_close_reset < mount_close < mount_close_errno < mount_incomplete <
+        mount_restore < mount_return and "saved_errno = EIO;" in mount_stage[mount_incomplete:],
+        "safe-removal mount inventory must normalize open, parse, allocation, read and close failures")
+safe_range = body(storage, "umount_stor_path_range(")
+require("errno = EINVAL;" in safe_range and
+        "if (storage_stage_unmount_mounts(&mounts) != 0)\n\t\treturn -1;" in safe_range,
+        "safe removal must reject missing topology and propagate a deterministic mount-inventory errno")
+
 # Nested mounts must be released before their parent; a parent-first scan can
 # leave the parent busy after the child is unmounted without retrying it.
 mount_order_policy = body(

@@ -5253,7 +5253,7 @@ storage_stage_unmount_mounts(struct storage_unmount_mount_entry **staged)
 {
 	FILE *procpt;
 	char line[512], devname[32], mpname[256];
-	int mount_read_error, mount_close_error, mount_parse_error;
+	int mount_read_error, mount_close_error, mount_parse_error, saved_errno;
 	struct storage_unmount_mount_entry *head, *entry;
 	struct storage_unmount_mount_entry **insert_position;
 
@@ -5263,19 +5263,27 @@ storage_stage_unmount_mounts(struct storage_unmount_mount_entry **staged)
 	}
 	*staged = NULL;
 
+	saved_errno = 0;
+	errno = 0;
 	procpt = fopen(PROC_MOUNTS_FILE, "r");
 	if (!procpt) {
+		saved_errno = errno > 0 ? errno : EIO;
 		logmessage("Storage", "cannot read %s before safe removal (errno %d)",
-			   PROC_MOUNTS_FILE, errno);
+			   PROC_MOUNTS_FILE, saved_errno);
+		errno = saved_errno;
 		return -1;
 	}
 
 	head = NULL;
 	mount_parse_error = 0;
-	while (fgets(line, sizeof(line), procpt)) {
+	while (1) {
+		errno = 0;
+		if (!fgets(line, sizeof(line), procpt))
+			break;
 		if (storage_ejected_parse_mount_line(line, devname, sizeof(devname),
 						     mpname, sizeof(mpname)) != 0) {
 			mount_parse_error = 1;
+			saved_errno = storage_ejected_first_errno(saved_errno, EINVAL);
 			break;
 		}
 		if (!is_valid_storage_device(devname))
@@ -5284,6 +5292,7 @@ storage_stage_unmount_mounts(struct storage_unmount_mount_entry **staged)
 		entry = (struct storage_unmount_mount_entry *)malloc(sizeof(*entry));
 		if (!entry) {
 			mount_parse_error = 1;
+			saved_errno = storage_ejected_first_errno(saved_errno, ENOMEM);
 			break;
 		}
 		strcpy(entry->device, devname);
@@ -5298,18 +5307,27 @@ storage_stage_unmount_mounts(struct storage_unmount_mount_entry **staged)
 	}
 
 	mount_read_error = ferror(procpt);
+	if (mount_read_error)
+		saved_errno = storage_ejected_first_errno(saved_errno, errno);
+	errno = 0;
 	mount_close_error = (fclose(procpt) != 0);
+	if (mount_close_error)
+		saved_errno = storage_ejected_first_errno(saved_errno, errno);
 	if (!storage_ejected_inventory_complete(mount_read_error,
 						mount_close_error,
 						mount_parse_error)) {
-		logmessage("Storage", "incomplete %s before safe removal (read error=%d, close error=%d, malformed/truncated row or allocation failure=%d); leaving mounts untouched",
+		if (saved_errno == 0)
+			saved_errno = EIO;
+		logmessage("Storage", "incomplete %s before safe removal (read error=%d, close error=%d, malformed/truncated row or allocation failure=%d); leaving mounts untouched (errno %d)",
 			   PROC_MOUNTS_FILE, mount_read_error,
-			   mount_close_error, mount_parse_error);
+			   mount_close_error, mount_parse_error, saved_errno);
 		free_storage_unmount_mounts(head);
+		errno = saved_errno;
 		return -1;
 	}
 
 	*staged = head;
+	errno = 0;
 	return 0;
 }
 
@@ -5386,6 +5404,7 @@ umount_stor_path_range(disk_info_t *disks_info, int port_b, int port_e,
 	int result, swapoff_status, swap_status, disk_status, saved_errno;
 
 	if (!disks_info) {
+		errno = EINVAL;
 		logmessage("Storage", "cannot inspect storage topology before safe removal");
 		return -1;
 	}
