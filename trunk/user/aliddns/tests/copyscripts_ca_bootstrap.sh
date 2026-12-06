@@ -45,12 +45,12 @@ tar() {
 	case "$MOCK_TAR_MODE" in
 		success)
 			command mkdir -p "$copyscripts_tar_extract_dir/certs"
-			printf '%s\\n' "test CA bundle" > "$copyscripts_tar_extract_dir/certs/ca-certificates.crt"
+			printf '%s\n' "test CA bundle" > "$copyscripts_tar_extract_dir/certs/ca-certificates.crt"
 			return 0
 			;;
 		fail-after-extract)
 			command mkdir -p "$copyscripts_tar_extract_dir/certs"
-			printf '%s\\n' "partial CA bundle" > "$copyscripts_tar_extract_dir/certs/ca-certificates.crt"
+			printf '%s\n' "partial CA bundle" > "$copyscripts_tar_extract_dir/certs/ca-certificates.crt"
 			return 2
 			;;
 		missing-output)
@@ -67,7 +67,7 @@ tar() {
 			;;
 		symlink-output)
 			command mkdir -p "$copyscripts_tar_extract_dir/certs"
-			printf '%s\\n' "test CA bundle" > "$copyscripts_tar_extract_dir/certs/target.crt"
+			printf '%s\n' "test CA bundle" > "$copyscripts_tar_extract_dir/certs/target.crt"
 			command ln -s target.crt "$copyscripts_tar_extract_dir/certs/ca-certificates.crt"
 			return 0
 			;;
