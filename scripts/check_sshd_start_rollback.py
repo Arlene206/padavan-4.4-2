@@ -29,6 +29,7 @@ test = read("trunk/user/rc/src/tests/sshd_daemon_policy.c")
 lock = read("trunk/user/rc/src/sshd_lifecycle_lock.h")
 lock_test = read("trunk/user/rc/src/tests/sshd_lifecycle_lock.c")
 policy = read("trunk/user/rc/src/sshd_daemon_policy.h")
+sshd_script = read("trunk/user/openssh/sshd.sh")
 
 start = body(services, "start_sshd_with_mode(int sshd_mode)")
 recover = body(services, "sshd_start_failure_recover(int failure_status, const char *phase)")
@@ -102,8 +103,20 @@ for public, internal in (("start_sshd(void)", "start_sshd_unlocked()"), ("stop_s
 for marker in ("test_rejects_symlink", "test_rejects_hard_link", "test_serializes_processes_and_reports_timeout", "sshd lifecycle lock regression: PASS"):
     assert marker in lock_test
 
+# Reload must bind the PID file to the configured OpenSSH executable, not
+# merely to a root-owned process which can spoof its comm string.
+identity = body(sshd_script, "sshd_process_start_time()")
+assert 'readlink -f "$sshd_bin"' in identity
+assert 'readlink "$process_dir/exe"' in identity
+assert '[ "$actual_executable" = "$expected_executable" ]' in identity
+assert "test_rejects_same_comm_wrong_executable" in read(
+    "trunk/user/scripts/tests/sshd_pid_executable_identity.sh"
+)
+
 for path in (
     ".github/workflows/sshd-start-rollback.yml",
+    "trunk/user/openssh/sshd.sh",
+    "trunk/user/scripts/tests/sshd_pid_executable_identity.sh",
     "trunk/user/rc/src/services.c",
     "trunk/user/rc/src/sshd_lifecycle_lock.h",
     "trunk/user/rc/src/tests/sshd_lifecycle_lock.c",

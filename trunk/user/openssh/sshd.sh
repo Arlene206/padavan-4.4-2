@@ -499,7 +499,7 @@ sshd_process_start_time()
 	local pid="$1"
 	local proc_root="${SSHD_PROC_ROOT:-/proc}"
 	local process_dir="$proc_root/$pid"
-	local process_comm process_uid stat_line start_time
+	local process_comm stat_line start_time expected_executable actual_executable
 
 	case "$pid" in
 	''|*[!0-9]*|0|1)
@@ -508,6 +508,13 @@ sshd_process_start_time()
 	esac
 	[ "$pid" -gt 1 ] 2>/dev/null || return 1
 	[ -d "$process_dir" ] || return 1
+	# comm and root UID alone do not prove this PID is the configured OpenSSH
+	# daemon: another root process can adopt the same comm value. Bind reload
+	# to the executable inode currently resolved by the configured sshd path.
+	expected_executable=$(readlink -f "$sshd_bin" 2>/dev/null) || return 1
+	[ -n "$expected_executable" ] || return 1
+	actual_executable=$(readlink "$process_dir/exe" 2>/dev/null) || return 1
+	[ "$actual_executable" = "$expected_executable" ] || return 1
 	IFS= read -r process_comm < "$process_dir/comm" || return 1
 	[ "$process_comm" = "sshd" ] || return 1
 	# A stale PID can be reused by an unprivileged process that renames comm.

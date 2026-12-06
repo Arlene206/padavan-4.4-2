@@ -10,6 +10,8 @@ on:
       - "trunk/user/rc/src/tests/sshd_daemon_policy.c"
       - "scripts/check_sshd_start_rollback.py"
       - "trunk/user/rc/src/sshd_lifecycle_lock.h"
+      - "trunk/user/openssh/sshd.sh"
+      - "trunk/user/scripts/tests/sshd_pid_executable_identity.sh"
       - "trunk/user/rc/src/tests/sshd_lifecycle_lock.c"
   pull_request:
     paths:
@@ -19,6 +21,8 @@ on:
       - "trunk/user/rc/src/tests/sshd_daemon_policy.c"
       - "scripts/check_sshd_start_rollback.py"
       - "trunk/user/rc/src/sshd_lifecycle_lock.h"
+      - "trunk/user/openssh/sshd.sh"
+      - "trunk/user/scripts/tests/sshd_pid_executable_identity.sh"
       - "trunk/user/rc/src/tests/sshd_lifecycle_lock.c"
 
 permissions:
@@ -47,5 +51,7 @@ jobs:
             -o "$RUNNER_TEMP/sshd-lifecycle-lock"
           ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
             "$RUNNER_TEMP/sshd-lifecycle-lock"
+      - name: Verify SSH PID reload binds to OpenSSH executable identity
+        run: sh trunk/user/scripts/tests/sshd_pid_executable_identity.sh
       - name: Verify SSH lifecycle locking and detached startup rollback contracts
         run: python3 scripts/check_sshd_start_rollback.py

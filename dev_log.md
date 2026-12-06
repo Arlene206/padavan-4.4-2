@@ -1,3 +1,12 @@
+## 2026-12-06 UTC — Bind SSH reload PID identity to the OpenSSH executable
+
+- `sshd_process_start_time()` previously accepted a PID after checking only `comm=sshd`, root UIDs and the process start time. A different root process can adopt that comm value, so a stale or replaced PID file could cause reload to send SIGHUP to the wrong daemon.
+- Resolve the configured `sshd_bin` and require `/proc/PID/exe` to identify the same executable before returning a process identity. The existing second PID-file read and start-time recheck now repeat executable validation immediately before the signal.
+- Add a fake-proc regression proving that a symlinked configured sshd path resolves correctly while a different root executable with the same comm and a deleted executable are rejected. Extend the exact SSHD Actions path filter and source contract.
+- Exact SSHD host workflow is required for the new source SHA; no router runtime result is assumed.
+
+---
+
 ## 2026-12-06 UTC — Enable atomic no-clobber rename on router writable filesystems
 
 - Auditing the first BusyBox `mv -n` fix against the bundled Linux 4.4 VFS exposed a compatibility boundary: `renameat2(RENAME_NOREPLACE)` was rejected by JFFS2's flag mask, while UBIFS/ext2/VFAT/YAFFS2 exposed only legacy `.rename` callbacks. The new applet would therefore fail closed on these writable router filesystems.
