@@ -1,3 +1,10 @@
+## 2026-12-06 — Repair roadmap hard-size regression in AI handoff validation
+
+- Exact-head AI handoff checks #47654665691 and #47654923036 both failed for the same deterministic reason: REFACTOR_ROADMAP.md measured 131086 UTF-8 bytes, 14 bytes above the 131072-byte hard limit. The Python checker and handoff archive integrity steps were not reached past this size guard.
+- Corrected the AliDDNS roadmap row: removed a duplicated phrase, replaced stale “target mv -T check pending” wording with the completed BusyBox 1.24 target contract #47654665763 PASS, and clarified that XY-C1 L3/physical-router L4 remain unverified. The revised roadmap measures 130952 UTF-8 bytes, below the hard cap.
+- This is a documentation/size correction only; no production source or test behavior changed. The new exact-head AI handoff workflow must still PASS before the handoff contract is considered verified.
+- Parent main was 55d633c50c3ef380fa723e435a5746e1bbcc9239. Exact current MTD host workflow #47654922934 PASS, including new absolute-seek GNU89/ASan/UBSan regressions and source contract. XY-C1 #47654923041 remains IN_PROGRESS before Build/TRX/artifact completion. Physical-router L4 NOT VERIFIED.
+
 ## 2026-12-06 — Retry interrupted absolute MTD seeks without repeating relative offsets
 
 - Review found five MTD read/write/verification paths still called lseek(SEEK_SET) directly. EINTR therefore aborted an otherwise recoverable MTD operation during verify-read, NAND read, normal read, erase-block backup or write positioning.
