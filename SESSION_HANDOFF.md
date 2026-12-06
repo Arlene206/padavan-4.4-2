@@ -15,7 +15,7 @@ Current `main` at checkpoint: `a00f815df4085087a293488127a9bd3d2c2da59e` (parent
 
 ## Current repository state
 
-- Latest production source commit: `8916c6e7bce1787fe149811bc108611a3894dd4c`. Current `main` is `a00f815df4085087a293488127a9bd3d2c2da59e`; its only change after that source commit corrects the HTTPD regression check and updates this handoff/log.
+- Latest production source commit: `8916c6e7bce1787fe149811bc108611a3894dd4c`. Current `main` is `50d9414356507bb0e2ceaddc6a3c593048eed1dd`; follow-up commits `a00f815` and `50d9414` change only the HTTPD regression check and handoff metadata, not firmware source.
 - Development remains main-only. No feature branches, PRs, force pushes or backup writes. Multi-file work uses complete blobs, one tree and one commit, then a non-forced expected-SHA compare-and-swap.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
 - GitHub Actions are the available full-repository test/build evidence. Do not claim local MIPS/uClibc builds, firmware flash or physical-device validation unless directly verified.
@@ -96,7 +96,7 @@ Current `main` at checkpoint: `a00f815df4085087a293488127a9bd3d2c2da59e` (parent
 
 ## Active task
 
-1. Check XY-C1 #47628524608 for production source SHA `8916c6e7bce1787fe149811bc108611a3894dd4c` once: Build, TRX verification and artifact upload must all succeed before L3 can be claimed. The follow-up `a00f815` changes only the HTTPD checker/handoff, not firmware source.
+1. Check XY-C1 #47628524608 for production source SHA `8916c6e7bce1787fe149811bc108611a3894dd4c` and #47628227609 for parent source SHA `5c355dc85e46665476229b77f8a80c9b0c91dfa7` once: Build, TRX verification and artifact upload must all succeed before L3 can be claimed. NVRAM transaction boundary #47628227677, process inventory/fail-closed #47628227590 and USB hotplug #47628227591 are now SUCCESS. The follow-up `a00f815` and `50d9414` changed only the checker/handoff, not firmware source.
 2. Continue only with a concrete reachable defect and a focused regression. The identified page-backed WebUI process-status hooks are migrated. Do not change `pdnsd_status_hook()` until an actual frontend consumer is proven; its hook string was not located in the inspected WebUI/code-search results. Preserve PPP/L2TP's conservative UNKNOWN-to-PPP_WAIT behavior unless a concrete UI defect is established.
 3. Do not re-audit lifecycle areas already marked closed or convert unreferenced legacy helpers.
 4. Keep main-only, complete-tree atomic commits, non-forced expected-SHA updates and the backup read-only. Physical-router L4 remains NOT VERIFIED.
@@ -110,7 +110,7 @@ Current `main` at checkpoint: `a00f815df4085087a293488127a9bd3d2c2da59e` (parent
 - Exact SHA `d81c0fd2d7a9296f6c9f15c5f2ce354572c7ccbc`: HTTPD Security #47628092220 SUCCESS; XY-C1 #47628092302 Build was still in progress with TRX/artifact pending at its last check.
 - Exact SHA `5c355dc85e46665476229b77f8a80c9b0c91dfa7`: HTTPD Security #47628227640, workflow-size guard #47628227718, process-lifecycle inventory #47628227649, MiniUPnP select #47628227666, MiniUPnP UDP #47628227612, NFQUEUE SSDP #47628227642, WAN sysfs #47628227849, AI handoff #47628227778, 802.1x #47628227621, Inadyn## Exact first action for the next GPT
 
-Fetch live `main` and exact-head Actions. Check XY-C1 #47628524608 Build, TRX verification and artifact upload for source SHA `8916c6e`; claim L3 only if all three are successful. Then select one concrete reachable defect and add its focused regression before changing production code. Keep the backup read-only.
+Fetch live `main` and exact-head Actions. Check AI handoff run #47628799987 and XY-C1 #47628524608 (source `8916c6e`) plus #47628227609 (source `5c355dc`) Build, TRX verification and artifact upload. Claim L3 only if all three firmware steps succeed on one exact source SHA. Then select one concrete reachable defect and add its focused regression before changing production code. Keep the backup read-only.
 
 ## Mandatory handoff checkpoint
 
