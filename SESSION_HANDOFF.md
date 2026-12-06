@@ -1,28 +1,27 @@
 ## Current repository state
 
-- Live main parent for the current source slice: `0b0e0cd7a3a7fd212714b22454e1f97652215148`. The seven-VIF Wireless aggregate checker correction is PASS on exact current main in Wireless #47634299283; the MLME source fix is now L3 VERIFIED on production SHA `7a56680cef167907a6422c32f5e811c8c7427e41` by XY-C1 #47633450798 (Build, TRX verification and artifact upload all PASS).
-- WDS1–WDS3 selector remains L3 VERIFIED on `e1c9598829175dd731116ad6b4f8bf076d00b4fc`, XY-C1 #47632605309, artifact #15980399215 (12,953,769 bytes; SHA-256 `be6d4dccbff6e1b931722034f85d6a211df9f9d89eedbbe20cfb1a61a9a03d1e`).
-- The current source slice adds a distinct PPP/WAN status UNKNOWN state: `wanlink_hook()` now consumes tri-state process inventory for pppd/xl2tpd/l2tpd, and Internet status rendering uses a neutral label for UNKNOWN. The main commit containing it is THIS COMMIT; see the newest dev-log entry.
+- Live main source slice `b912884a8e3af89de40248523147c1b45363f424` added tri-state PPP/L2TP WAN status handling and a neutral UNKNOWN display. WDS1–WDS3 selector remains L3 VERIFIED on `e1c9598829175dd731116ad6b4f8bf076d00b4fc`, XY-C1 #47632605309, artifact #15980399215 (12,953,769 bytes; SHA-256 `be6d4dccbff6e1b931722034f85d6a211df9f9d89eedbbe20cfb1a61a9a03d1e`).
+- The seven-VIF Wireless aggregate checker correction is PASS on exact main in Wireless #47634299283. The MLME display/LED production fix is L3 VERIFIED on SHA `7a56680cef167907a6422c32f5e811c8c7427e41` by XY-C1 #47633450798 (Build, TRX verification and artifact upload all PASS).
+- The PPP status source and UI change is in `b912884a8e3af89de40248523147c1b45363f424`; its GNU89 regression compiled and ran PASS in HTTPD #47636229161, but the following static contract failed at the policy UNKNOWN assertion. This correction explicitly handles `PROCESS_PRESENCE_UNKNOWN` and removes incorrectly escaped path-filter delimiters. Current commit: THIS COMMIT.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807` and read-only. Development remains main-only; no branch/PR/force-push.
 
 ## Active task
 
-1. The seven-interface Wireless aggregate C regression and its corrected source contract are closed: exact main Wireless #47634299283 PASS, including runtime and all-VIF source assertion.
-2. The MLME LED/status fix is L3 VERIFIED on its exact production source `7a56680cef167907a6422c32f5e811c8c7427e41`; XY-C1 #47633450798 completed Build, TRX verification and artifact upload successfully.
-3. Current engineering slice: prevent failed/incomplete procfs scans from being shown as a live PPP connection attempt. `wanlink_hook()` maps pppd and selected L2TP daemon presence through `httpd_wan_ppp_status()`: RUNNING→legacy state 6, ABSENT→legacy state 7, UNKNOWN/invalid→new state 10. The Internet page displays state 10 as neutral “Unknown”. The focused GNU89 regression and source/UI/path-filter contract are in this commit.
-4. Keep firmware/runtime compatibility at Linux 4.4, MIPS, uClibc and GNU89. The next GPT must validate the exact landed SHA; do not infer L3 from host tests.
+1. PPP/L2TP WAN status now uses `pids_presence()` rather than the legacy fail-closed `pids()` adapter; RUNNING→state 6, ABSENT→state 7, UNKNOWN/invalid→state 10. The device-map renders state 10 as neutral “Unknown”.
+2. Exact HTTPD run #47636229161 on source SHA `b912884a8e3af89de40248523147c1b45363f424` compiled and ran the new GNU89 C regression successfully, then failed the Python source contract because it required an explicit `PROCESS_PRESENCE_UNKNOWN` branch and the workflow section parser used double-escaped newlines. This follow-up makes both checks explicit and robust.
+3. Validate THIS COMMIT on exact-head Actions. Maintain Linux 4.4, MIPS, uClibc and GNU89 compatibility; do not infer firmware L3 from a host-only workflow.
 
 ## Verification boundary
 
-- WDS interface-selection production slice: L3 PASS on `e1c9598829175dd731116ad6b4f8bf076d00b4fc`, exact XY-C1 #47632605309 Build/TRX/artifact PASS.
-- MLME display/LED production slice: L3 PASS on `7a56680cef167907a6422c32f5e811c8c7427e41`, exact XY-C1 #47633450798 Build/TRX/artifact PASS.
-- Seven-VIF aggregate regression and corrected contract: exact main Wireless #47634299283 PASS. Current main XY-C1 #47634299290 was host-only; Build/TRX/artifact were skipped because that commit changed no firmware production input.
-- PPP WAN UNKNOWN source/test/UI slice: host and workflow status are PENDING until exact-head Actions for THIS COMMIT finish. Require its HTTPD regression, AI handoff, workflow-size and XY-C1 jobs to pass; because `web_ex.c` changed, L3 requires Build XY-C1, TRX verification and artifact upload on the same exact SHA.
+- WDS selector: exact XY-C1 #47632605309 on `e1c9598829175dd731116ad6b4f8bf076d00b4fc` completed Build, TRX verification and artifact upload PASS.
+- MLME display/LED: exact XY-C1 #47633450798 on `7a56680cef167907a6422c32f5e811c8c7427e41` completed Build, TRX verification and artifact upload PASS.
+- Seven-VIF aggregate regression and corrected contract: exact main Wireless #47634299283 PASS.
+- PPP status initial host C test on `b912884a8e3af89de40248523147c1b45363f424`: GNU89 compile/runtime PASS. HTTPD #47636229161 FAILED only in the newly added Python source contract at the missing explicit UNKNOWN enum check; correction is THIS COMMIT. AI handoff #47636229239 and workflow-size #47636229197 PASS on `b912884a8e3af89de40248523147c1b45363f424`. XY-C1 #47636229227 is/was validating that production source; inspect latest step state but do not treat the failed HTTPD run as PASS.
 - Hardware/router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch live main and push-triggered Actions for the commit containing the PPP WAN status UNKNOWN fix. Inspect the exact HTTPD job and XY-C1 steps. Diagnose any failed regression/source-contract/build step before proceeding; claim L3 only if Build XY-C1, TRX verification and artifact upload all pass on that same SHA. Then continue with a caller-backed audit of remaining HTTPD/WAN process-state projections; do not reopen the completed seven-VIF or MLME fixes.
+Fetch live main and exact push-triggered Actions for THIS COMMIT. Inspect the focused PPP WAN step, the full HTTPD job, AI handoff, workflow-size guard and XY-C1. Diagnose and repair any new failure; claim PPP WAN L3 only if Build XY-C1, TRX verification and artifact upload pass for the same source SHA. Then inspect one remaining caller-backed WAN/HTTPD status projection without reopening the completed Wireless work.
 
 ## Mandatory handoff checkpoint
 

@@ -245,8 +245,8 @@ jobs:
           assert '"success"' in renderer and '"warning"' in renderer
           assert "label label-' + label_class" in renderer
 
-          push = workflow.split("  push:\\n    paths:\\n", 1)[1].split("  pull_request:\\n", 1)[0]
-          pull = workflow.split("  pull_request:\\n    paths:\\n", 1)[1].split("  workflow_dispatch:\\n", 1)[0]
+          push = workflow.split("  push:", 1)[1].split("  pull_request:", 1)[0]
+          pull = workflow.split("  pull_request:", 1)[1].split("  workflow_dispatch:", 1)[0]
           required = (
               "trunk/user/httpd/src/web_ex.c",
               "trunk/user/httpd/src/httpd_wan_status_policy.h",

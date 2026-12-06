@@ -18,11 +18,15 @@
 static inline int
 httpd_wan_ppp_status(enum process_presence presence)
 {
-	if (presence == PROCESS_PRESENCE_RUNNING)
+	switch (presence) {
+	case PROCESS_PRESENCE_RUNNING:
 		return HTTPD_WAN_PPP_STATUS_WAIT;
-	if (presence == PROCESS_PRESENCE_ABSENT)
+	case PROCESS_PRESENCE_ABSENT:
 		return HTTPD_WAN_PPP_STATUS_INACTIVE;
-	return HTTPD_WAN_PPP_STATUS_UNKNOWN;
+	case PROCESS_PRESENCE_UNKNOWN:
+	default:
+		return HTTPD_WAN_PPP_STATUS_UNKNOWN;
+	}
 }
 
 #endif /* HTTPD_WAN_STATUS_POLICY_H */
