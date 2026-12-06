@@ -94,6 +94,12 @@ dhcp6c_duid_failure_errno(int primary_errno,
 	return EIO;
 }
 
+static inline int
+dhcp6c_duid_create_failure_errno(int create_errno)
+{
+	return create_errno > 0 ? create_errno : EIO;
+}
+
 #define DHCP6C_DUID_WRITEV_MAX_IOV 2
 #define DHCP6C_DUID_WRITEV_MAX_EINTR_RETRIES 8U
 

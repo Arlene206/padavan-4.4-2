@@ -83,6 +83,18 @@ require("saved_errno = errno > 0 ? errno : EIO;" in duid_cleanup,
         "DUID failure cleanup must normalize missing primary errno to EIO")
 require("cannot remove incomplete DUID file" in duid_cleanup,
         "DUID cleanup failure must not silently leave a partial identity file")
+duid_create_start = get_duid.index("fd = dhcp6c_duid_open_create(idfile);")
+duid_create_end = get_duid.index("duid_file_created = 1;", duid_create_start)
+duid_create_failure = get_duid[duid_create_start:duid_create_end]
+require("dhcp6c_duid_create_failure_errno(errno)" in duid_create_failure and
+        "bb_perror_msg(" in duid_create_failure and "goto fail;" in duid_create_failure,
+        "failure to persist a generated DUID must fail closed")
+require("return 0;" not in duid_create_failure,
+        "an ephemeral DUID must not be used when persistent storage failed")
+require("dhcp6c_duid_create_failure_errno(ENOSPC) == ENOSPC" in duid_test and
+        "dhcp6c_duid_create_failure_errno(EEXIST) == EEXIST" in duid_test and
+        "dhcp6c_duid_create_failure_errno(0) == EIO" in duid_test,
+        "DUID creation failure errno policy must be regression tested")
 require("dhcp6c_duid_failure_errno(ENOSPC, -1, EIO, -1, EACCES) == ENOSPC" in duid_test and
         "dhcp6c_duid_failure_errno(0, -1, EIO, -1, EACCES) == EIO" in duid_test and
         "dhcp6c_duid_failure_errno(0, 0, 0, -1, EACCES) == EACCES" in duid_test,

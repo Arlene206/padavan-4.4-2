@@ -831,9 +831,11 @@ int get_duid(const char *idfile, struct dhcp6_vbuf *duid, int duid_type)
 		/* Never truncate a path that appeared after the initial ENOENT. */
 		fd = dhcp6c_duid_open_create(idfile);
 		if (fd < 0) {
-			/* The in-memory identifier remains usable for this run. */
-			bb_info_msg("can't safely save DUID file: %s", idfile);
-			return 0;
+			saved_errno = dhcp6c_duid_create_failure_errno(errno);
+			errno = saved_errno;
+			bb_perror_msg("cannot create persistent DUID file: %s", idfile);
+			errno = saved_errno;
+			goto fail;
 		}
 		duid_file_created = 1;
 

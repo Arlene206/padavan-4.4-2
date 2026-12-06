@@ -276,6 +276,11 @@ int main(void)
 	assert(dhcp6c_duid_failure_errno(0, 0, 0, -1, 0) == EIO);
 	assert(dhcp6c_duid_failure_errno(0, 0, 0, 0, 0) == EIO);
 
+	/* A DUID that cannot be persisted must not be silently used ephemerally. */
+	assert(dhcp6c_duid_create_failure_errno(ENOSPC) == ENOSPC);
+	assert(dhcp6c_duid_create_failure_errno(EEXIST) == EEXIST);
+	assert(dhcp6c_duid_create_failure_errno(0) == EIO);
+
 	assert(unlink(path) == 0);
 	assert(unlink(target) == 0);
 	assert(rmdir(dir) == 0);
