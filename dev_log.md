@@ -1,3 +1,10 @@
+## 2026-12-06 UTC — Repair Optware source-contract checker fragments
+
+- Exact Process/Storage startup runs passed the runtime Optware shell cases through host-link rollback, but the Python source checker still contained two orphaned generated-hook expression tails (four malformed lines) from an earlier edit.
+- Remove those orphaned fragments and explicitly require PID-scoped bounded staging plus the stale-candidate recovery regression. Existing complete generated-hook publisher checks remain intact.
+- Re-run exact Process and Storage Actions. No firmware behavior changed.
+
+---
 ## 2026-12-06 UTC — Seed a live source tree for the restore destination-race test
 
 - The new restore race case follows the existing intentional double-rename failure, which leaves `/etc/storage` absent and the rollback snapshot retained. Recreate a minimal previous tree before injecting the raced destination so the test exercises the real backup → install → rollback sequence and verifies the previous tree remains available.
