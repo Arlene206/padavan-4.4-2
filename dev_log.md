@@ -1,3 +1,9 @@
+## 2026-12-06 UTC — Preserve UNKNOWN in SCUT and MentoHUST WebUI status
+
+- The legacy `pids()` adapter maps process-inventory UNKNOWN to true for fail-closed duplicate-launch guards. SCUT and MentoHUST status hooks reused it, so an unreadable `/proc` inventory appeared as a confirmed running daemon.
+- Their HTTPD hooks now expose RUNNING=1 / ABSENT=0 / UNKNOWN=-1. Both pages render UNKNOWN neutrally instead of green Running; confirmed states retain their old values.
+- Added GNU89/`-Werror` host coverage and a source/UI/workflow integration check. Exact-head Actions pending.
+
 ## 2026-12-06 UTC — Gate single-MAC WAN startup on CPU VLAN2 provisioning
 
 - `init_bridge()` recorded failures creating the router-mode `IFNAME_MAC.2` WAN-side CPU VLAN only in the general bridge result. PID 1 gates `start_wan()` on the separate `switch_wan_status`, so it could start WAN after VLAN2 creation failed.

@@ -1,30 +1,34 @@
 ## Current checkpoint — 2026-12-06 UTC
 
-Latest product-source SHA on `main`: `06d41f08f9cc96c72ce909d558450b0234c3c3f6`, parent `c6e9f563180bd925063b30dd4277134975f0a39d`.
+Previous verified product source baseline: `06d41f08f9cc96c72ce909d558450b0234c3c3f6`. The current source commit also includes the SCUT/MentoHUST HTTPD status correction; fetch live `main` to identify the exact source+handoff SHA.
 
-- `c6e9f563` fixes DHCPv6 DUID hardware-address inventory handling: each `SIOCGIFHWADDR` probe clears errno; expected interface churn/unsupported-device errors are ignored, while the first hard error (or EIO when errno is absent) is preserved if no usable interface is found. GNU89/`-Werror`/ASan/UBSan regression and source contract passed. All 16 push workflows for this exact SHA completed SUCCESS; XY-C1 #47625292787 passed Build, TRX verification and artifact upload. L3 is verified for this source SHA.
-- `06d41f08` fixes single-MAC router startup readiness: failure to create WAN-side CPU VLAN `IFNAME_MAC.2` is merged into the independent `switch_wan_status` PID-1 gate before WAN start. A later VLAN result cannot clear an earlier switch/PHY failure; AP and non-single-MAC paths are unchanged. The GNU89/`-Werror`/ASan/UBSan regression passed locally. Exact-head host/source Actions include WAN route #47625781760, LAN bridge #47625781711, AI handoff #47625781548, process lifecycle #47625781553 and process inventory #47625781625; all completed SUCCESS.
-- Exact-head Actions for `06d41f0`: 22 of 23 push runs completed SUCCESS. XY-C1 #47625781659 was still IN_PROGRESS at the latest check (2026-12-06 08:02:35 UTC): Build XY-C1 in progress; TRX verification and artifact upload pending. Do not claim L3 on this SHA until all three steps succeed for this exact SHA.
+- `c6e9f563` fixes DHCPv6 DUID hardware-address inventory handling: each `SIOCGIFHWADDR` probe clears errno; expected interface churn/unsupported-device errors are ignored, while the first hard error (or EIO when errno is absent) is preserved if no usable interface is found. GNU89/`-Werror`/ASan/UBSan regression passed. All 16 push workflows on this exact SHA completed SUCCESS; XY-C1 #47625292787 passed Build, TRX verification and artifact upload. L3 is verified for this SHA.
+- `06d41f08` fixes single-MAC router startup readiness by merging WAN CPU VLAN `IFNAME_MAC.2` creation failure into the independent `switch_wan_status` PID-1 gate. Local GNU89/`-Werror`/ASan/UBSan regression passed. WAN route #47625781760 and LAN bridge #47625781711 passed. XY-C1 #47625781659 was in progress at last check; require Build, TRX and artifact success before claiming L3.
+- Current HTTPD slice: SCUT and MentoHUST status hooks expose RUNNING=1 / ABSENT=0 / UNKNOWN=-1 instead of the legacy Boolean `pids()` mapping. Both WebUI pages render UNKNOWN neutrally rather than green Running. GNU89 host test and integration source check are wired to HTTPD Security; exact-head Actions pending.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only. No physical-router L4 validation has been performed.
 
 ## Current repository state
 
-- Latest product-source commit on `main`: `06d41f08f9cc96c72ce909d558450b0234c3c3f6` (parent `c6e9f563180bd925063b30dd4277134975f0a39d`). This session's final checkpoint is a documentation-only handoff update; fetch live `main` on takeover and confirm the source-bearing baseline has not advanced.
-- Development remains main-only. No feature branches, PRs, force pushes, or backup writes. Multi-file work uses complete blobs, one tree and one commit, then a non-forced expected-SHA compare-and-swap.
+- Latest verified production baseline before the current HTTPD status correction: `06d41f08f9cc96c72ce909d558450b0234c3c3f6`. The current main commit includes the SCUT/MentoHUST source, tests, workflow and handoff changes together; fetch live `main` on takeover.
+- Development remains main-only. No feature branches, PRs, force pushes or backup writes. Multi-file work uses complete blobs, one tree and one commit, then a non-forced expected-SHA compare-and-swap.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
 - GitHub Actions are the available full-repository test/build evidence. Do not claim local MIPS/uClibc builds, firmware flash or physical-device validation unless directly verified.
 
 ## Completed source slice — Preserve hard DHCPv6 hardware-address probe failures
 
-- Commit `c6e9f563180bd925063b30dd4277134975f0a39d` changes `gethwid()`: clear errno before each `SIOCGIFHWADDR`; ignore only expected `ENODEV`, `ENXIO`, `EOPNOTSUPP` and `ENOTTY`; preserve the first other failure if no later usable hardware address is found; map errno-less failures to EIO.
-- Added host regression coverage for expected misses, first hard error preservation, previous-error precedence and errno-less failures. The XY-C1 DUID semantic check and focused DHCPv6 workflow now cover the changed production path.
-- Local GNU89/`-Werror`/ASan/UBSan test passed. Exact SHA Actions: 16/16 completed SUCCESS; XY-C1 #47625292787 passed Build, TRX verification and artifact upload. L3 is verified for `c6e9f563`.
+- Commit `c6e9f563180bd925063b30dd4277134975f0a39d` clears errno before each `SIOCGIFHWADDR` probe, ignores expected `ENODEV`/`ENXIO`/`EOPNOTSUPP`/`ENOTTY`, and preserves the first hard failure if no usable link-layer address is found.
+- Added GNU89 host regression, source contract and focused DHCPv6/XY-C1 triggers. All 16 exact-SHA push workflows passed; XY-C1 Build, TRX and artifact upload passed. L3 verified for this SHA.
 
 ## Completed source slice — Gate single-MAC WAN on CPU VLAN2 setup
 
-- Commit `06d41f08f9cc96c72ce909d558450b0234c3c3f6` adds `rc_bridge_init_wan_readiness_accumulate()` and merges the router-mode single-MAC `create_vlan_iface(IFNAME_MAC, 2, ...)` result into `switch_wan_status`. This closes a PID-1 gap where the generic bridge status recorded VLAN2 failure but the WAN-specific readiness value remained successful.
-- The helper preserves the first existing switch/PHY error; a failed VLAN2 setup blocks WAN start. Regression covers successful accumulation, VLAN2 failure and earlier-error preservation. `scripts/check_wan_vlan_setup.py` verifies production ordering and test registration.
-- Local GNU89/`-Werror`/ASan/UBSan regression passed. On this exact SHA, WAN route #47625781760 and LAN bridge #47625781711 passed. XY-C1 #47625781659 remains pending at the Build step; TRX and artifact status must be rechecked.
+- Commit `06d41f08f9cc96c72ce909d558450b0234c3c3f6` merges router-mode single-MAC `create_vlan_iface(IFNAME_MAC, 2, ...)` into `switch_wan_status`, so PID 1 cannot start WAN after CPU VLAN2 creation failure. Earlier switch/PHY errors remain authoritative; AP and non-single-MAC paths are unchanged.
+- Local GNU89/`-Werror`/ASan/UBSan regression passed. WAN route #47625781760 and LAN bridge #47625781711 passed; XY-C1 #47625781659 was not yet L3-complete at last check.
+
+## Completed source slice — Keep process inventory UNKNOWN visible in HTTPD
+
+- The fail-closed legacy `pids()` Boolean adapter maps UNKNOWN to true. SCUT and MentoHUST status hooks therefore reported failed `/proc` inventory as a confirmed running daemon, and the pages styled every nonzero status green.
+- Hooks now use `pids_presence()` with explicit RUNNING=1 / ABSENT=0 / UNKNOWN=-1. Both WebUI pages use a neutral label for UNKNOWN; only confirmed RUNNING is green.
+- Added GNU89/`-Werror` host coverage and an integration source/UI/path-filter check. Exact-head Actions pending.
 
 ## Completed source slice — RFC3442 option-121 precedence over legacy option 33
 
@@ -79,21 +83,22 @@ Latest product-source SHA on `main`: `06d41f08f9cc96c72ce909d558450b0234c3c3f6`,
 
 ## Active task
 
-1. First check XY-C1 run #47625781659 and confirm its `head_sha` is exactly `06d41f08f9cc96c72ce909d558450b0234c3c3f6`. L3 requires Build XY-C1, TRX output verification and artifact upload all SUCCESS. If any step failed, inspect the first causal failure and fix it in a new atomic commit. If it is still pending, continue independent work rather than polling repeatedly.
-2. Continue the P1 process-lifecycle review only against reachable current code. `PROCESS_LIFECYCLE_SEMANTIC_REVIEW.md` contains historical findings that have since been closed: current VPN stop/restart code uses an all-target identity-bound stop and explicit restore path; USB modem removal checks transport-specific process teardown and result status; firmware update checks `stop_services(0)` and critical subordinate stops; Samba WINS/restart paths explicitly gate UNKNOWN. Reconcile each older claim with current code and `scripts/check_process_lifecycle_integration.py`; do not repeat the completed broad inventory or patch unreferenced legacy helpers.
-3. A specific unresolved lead is remaining PID-file signal callers not yet migrated to `process_pidfile_signal()`. Enumerate tracked callsites with the lifecycle inventory/checker, establish each is reachable, then migrate only a real target-identity gap with focused regression. Do not infer an active raw-PID risk from a historical audit paragraph.
-4. Keep main-only development, complete-tree atomic commits, non-forced expected-SHA updates and exact-head Actions. Backup remains read-only. Physical-router L4 remains NOT VERIFIED.
+1. Check all Actions on the exact live `main` commit containing the SCUT/MentoHUST status correction. HTTPD Security must pass the new GNU89 tri-state regression and source/UI checker. Do not claim firmware validation unless an exact-SHA XY-C1 build is triggered and its Build, TRX and artifact steps all pass.
+2. Recheck XY-C1 #47625781659 for source SHA `06d41f08f9cc96c72ce909d558450b0234c3c3f6`; do not repeatedly poll while pending.
+3. Continue process lifecycle review against reachable current code only. Older findings for VPN, USB modem, firmware stop, Samba and crond have since been closed in current source. Do not patch unreferenced legacy helpers.
+4. Inspect remaining WebUI hooks that serialize `pids()` (notably Shadowsocks aggregate and optional daemons). Preserve the old 0/1 contract but expose -1 as Unknown and style it neutrally. Do not change runtime start/stop gates.
+5. Maintain main-only, complete-tree atomic commits, non-forced expected-SHA updates and read-only backup. Physical-router L4 remains NOT VERIFIED.
 
 ## Verification boundary
 
-- Exact product SHA `c6e9f563180bd925063b30dd4277134975f0a39d`: all 16 push workflows SUCCESS. DHCPv6 DUID host/source regression passed; XY-C1 #47625292787 passed Build XY-C1, TRX verification and artifact upload. L3 verified for this exact source SHA only.
-- Exact product SHA `06d41f08f9cc96c72ce909d558450b0234c3c3f6`: 22/23 push workflows completed SUCCESS; one XY-C1 run #47625781659 remained IN_PROGRESS at the latest check. WAN route #47625781760 SUCCESS; LAN bridge #47625781711 SUCCESS; AI handoff docs #47625781548 SUCCESS; process lifecycle #47625781553 SUCCESS; process inventory #47625781625 SUCCESS; NVRAM transaction #47625781537 SUCCESS. XY Build was running; TRX verification and artifact upload pending. L3 NOT YET VERIFIED on this SHA.
-- Current source baseline `06d41f08f9cc96c72ce909d558450b0234c3c3f6`; backup `backup/pre-plugin-overhaul-2026-11-14` SHA `72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched.
-- No physical router was available for validation. L4 is NOT VERIFIED. Do not imply firmware was flashed or hardware behavior tested.
+- Exact SHA `c6e9f563180bd925063b30dd4277134975f0a39d`: 16/16 push workflows SUCCESS; DHCPv6 DUID host/source regression passed; XY-C1 Build, TRX verification and artifact upload passed. L3 verified for this exact SHA only.
+- Exact SHA `06d41f08f9cc96c72ce909d558450b0234c3c3f6`: 22/23 push workflows completed SUCCESS at last check; WAN route #47625781760 and LAN bridge #47625781711 passed. XY-C1 #47625781659 had not yet completed Build/TRX/artifact.
+- Current HTTPD SCUT/MentoHUST tri-state update has GNU89/`-Werror` host coverage and inline C/UI/path-filter checks wired to HTTPD Security. Exact-head CI pending at commit creation.
+- Backup branch SHA `72f4f157a084f8184b9597ca5bf334b8080e5807`, untouched. No physical router was available; L4 is NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch exact-head XY-C1 run #47625781659. Verify `head_sha=06d41f08f9cc96c72ce909d558450b0234c3c3f6`, then check Build XY-C1, TRX output verification and artifact upload. Claim L3 only if all three succeed on that SHA. If it remains pending, proceed to the targeted current-source PID-file caller review under Active task; do not repeat repo bootstrap or broad lifecycle inventory. The DHCPv6 DUID L3 result applies only to `c6e9f563`; the backup remains read-only.
+Fetch live `main` and its exact-head Actions. Verify the new HTTPD SCUT/MentoHUST tri-state test and source/UI contract. Then recheck XY-C1 #47625781659 without repeated polling. Continue migrating only WebUI status hooks whose real frontend consumer renders UNKNOWN as Running; do not alter Boolean start/stop gates. Backup remains read-only.
 
 ## Mandatory handoff checkpoint
 

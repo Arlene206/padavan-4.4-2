@@ -72,6 +72,7 @@
 #include "httpd_nvram_commit_policy.h"
 #include "httpd_auth_nvram_policy.h"
 #include "httpd_js_output_policy.h"
+#include "httpd_process_status_policy.h"
 #include "httpd_ddns_poll_policy.h"
 #include "httpd_html_output_policy.h"
 #include "httpd_json_output_policy.h"
@@ -2668,7 +2669,7 @@ static int scutclient_action_hook(int eid, webs_t wp, int argc, char **argv)
 
 static int scutclient_status_hook(int eid, webs_t wp, int argc, char **argv)
 {
-	int status_code = pids("bin_scutclient");
+	int status_code = httpd_process_status_code(pids_presence("bin_scutclient"));
 	websWrite(wp, "function scutclient_status() { return %d;}\n", status_code);
 	return 0;
 }
@@ -2715,7 +2716,7 @@ static int mentohust_action_hook(int eid, webs_t wp, int argc, char **argv)
 
 static int mentohust_status_hook(int eid, webs_t wp, int argc, char **argv)
 {
-	int status_code = pids("bin_mentohust");
+	int status_code = httpd_process_status_code(pids_presence("bin_mentohust"));
 	websWrite(wp, "function mentohust_status() { return %d;}\n", status_code);
 	return 0;
 }

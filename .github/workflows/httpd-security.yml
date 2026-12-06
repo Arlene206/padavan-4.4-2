@@ -198,6 +198,74 @@ jobs:
             -o /tmp/firewall_hook_file
           /tmp/firewall_hook_file
 
+      - name: Verify HTTPD process status preserves UNKNOWN
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror \
+            -I trunk/user/shared/src -I trunk/user/httpd/src \
+            trunk/user/httpd/src/tests/httpd_process_status_policy.c \
+            -o "$RUNNER_TEMP/httpd_process_status_policy"
+          "$RUNNER_TEMP/httpd_process_status_policy"
+          python3 - <<'PY'
+          from fnmatch import fnmatchcase
+          from pathlib import Path
+
+          source = Path("trunk/user/httpd/src/web_ex.c").read_text()
+          policy = Path("trunk/user/httpd/src/httpd_process_status_policy.h").read_text()
+          test = Path("trunk/user/httpd/src/tests/httpd_process_status_policy.c").read_text()
+          scut = Path("trunk/user/www/n56u_ribbon_fixed/scutclient.asp").read_text()
+          mento = Path("trunk/user/www/n56u_ribbon_fixed/mentohust.asp").read_text()
+          workflow = Path(".github/workflows/httpd-security.yml").read_text()
+
+          def body(text, signature):
+              start = text.index(signature)
+              brace = text.index("{", start)
+              depth = 0
+              for pos in range(brace, len(text)):
+                  if text[pos] == "{":
+                      depth += 1
+                  elif text[pos] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          return text[brace + 1:pos]
+              raise AssertionError("unterminated function: " + signature)
+
+          for signature, process in (
+              ("static int scutclient_status_hook(", "bin_scutclient"),
+              ("static int mentohust_status_hook(", "bin_mentohust"),
+          ):
+              hook = body(source, signature)
+              assert "httpd_process_status_code(pids_presence(" in hook
+              assert process in hook and "pids(" not in hook
+
+          assert "PROCESS_PRESENCE_RUNNING" in policy
+          assert "PROCESS_PRESENCE_ABSENT" in policy and "return -1;" in policy
+          assert "PROCESS_PRESENCE_UNKNOWN" in test
+          for page, status_id in ((scut, "scutclient_status"), (mento, "mentohust_status")):
+              renderer = body(page, "function fill_status(status_code)")
+              assert 'var label_class = "default";' in renderer
+              assert "status_code === 0" in renderer and 'label_class = "warning";' in renderer
+              assert "status_code === 1" in renderer and 'label_class = "success";' in renderer
+              assert "label-' + label_class + '" in renderer and status_id in renderer
+
+          push = workflow.split("  push:\\n    paths:\\n", 1)[1].split("  pull_request:\\n", 1)[0]
+          pull = workflow.split("  pull_request:\\n    paths:\\n", 1)[1].split("  workflow_dispatch:\\n", 1)[0]
+          required = (
+              "trunk/user/httpd/src/web_ex.c",
+              "trunk/user/httpd/src/httpd_process_status_policy.h",
+              "trunk/user/httpd/src/tests/httpd_process_status_policy.c",
+              "trunk/user/www/n56u_ribbon_fixed/scutclient.asp",
+              "trunk/user/www/n56u_ribbon_fixed/mentohust.asp",
+          )
+          for path in required:
+              for filters in (push, pull):
+                  patterns = [line.strip()[2:].strip().strip('"').strip("'")
+                              for line in filters.splitlines()
+                              if line.strip().startswith("- ")]
+                  assert any(fnmatchcase(path, pattern) for pattern in patterns), path
+          print("HTTPD SCUT/MentoHUST UNKNOWN UI integration: PASS")
+          PY
+
       - name: Verify NVRAM profile I/O fails closed before mutation
         run: |
           set -eu
