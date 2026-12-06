@@ -1,3 +1,8 @@
+## 2026-12-06 — Record Ralink IAPP startup cleanup host validation and pending firmware gate
+
+- Exact source commit `46500bf82774dc6c9fe1c9bcbe30f3f0727995a0`: `ralinkiappd signal-safe termination` #47651174833 PASS; IAPP daemon firewall/lifecycle #47651174791 PASS, including the optional XY-C1 MIPS event-log compile; process inventory #47651174767 PASS; AI handoff #47651174775 PASS.
+- The new `IAPP_Task()` startup error-path cleanup is host/L2 validated. XY-C1 firmware workflow #47651174784 remained IN_PROGRESS; Build, TRX verification and artifact upload were pending at this checkpoint. Firmware L3 is not claimed until those exact-head stages pass.
+
 ## 2026-12-06 — Close Ralink IAPP sockets when startup MAC discovery fails
 
 - `IAPP_Task()` successfully opened the UDP/TCP/raw/ioctl sockets and the Linux raw-driver pipe, then called `mt_iapp_get_wifi_iface_mac()`. If that discovery failed, the task jumped directly to `label_err` and bypassed the normal `IAPP_SocketClose()` path, leaking every descriptor acquired during startup.

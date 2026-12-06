@@ -1,20 +1,20 @@
 ## Current repository state
 
-- Main-only continuous development. This checker correction is parented to `8c9736b2fd3ac265187986e3a0201615c3ab5538`; fetch live main and exact-head Actions before further writes.
+- Main-only continuous development. Current main is `46500bf82774dc6c9fe1c9bcbe30f3f0727995a0`, parented to `0b9624817004ca40940b32badf73f6eb663474dd`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only.
-- Production storage publisher in `f55e73922639bfce7ad9c268ef621e0c5a7d9366` pins the validated `/mnt` directory descriptor for staged symlink creation, inspection, atomic rename and identity-checked cleanup. After `renameat`, it calls bounded EINTR-safe `config_file_sync_fd(directory_fd)` before a daemon can start.
-- Exact `f55e7392` process umbrella #47649516620 failed at step 122 because a Python checker searched for a literal backslash+n instead of the newline in the C signature; fixed on `8c9736b2`. Exact `4622e6b8` storage-hotplug #47649700115 had the same selector escaping error; fixed on `8c9736b2`.
-- Exact `8c9736b2` storage-hotplug #47650026296 then reached its final source contract and failed because `check_storage_safe_remove.py` still required path-based `create_mp_link_status(...staged_path...)` and `rename(staged_path, link_path)`. Production now uses `create_mp_link_at()`, dirfd-relative `renameat()`, cleanup and parent fsync. This follow-up replaces the stale expectations with the complete pinned-directory contract and retains the policy-header checks.
-- On `8c9736b2`, process umbrella #47650026209 was IN_PROGRESS at step 86 (AliDDNS keeper regression; no failure yet). XY-C1 #47650026248 completed HOST-ONLY success and correctly skipped Build/TRX/artifact because no firmware inputs changed. Production-source XY-C1 #47649516572 remains IN_PROGRESS on exact product source `f55e7392`; Build was running, TRX and artifact pending at last poll. L3 for the fsync change remains PENDING. Physical-router L4 NOT VERIFIED.
+- The storage media-link publisher is descriptor-pinned and durable. Exact parent `0b9624817004ca40940b32badf73f6eb663474dd` storage-hotplug workflow #47650328960 PASS; companion process, HTTPD, 802.1X, MiniUPnP and AI handoff checks passed on that head.
+- Ralink IAPP startup now closes all descriptors after `IAPP_SocketOpen()` if `mt_iapp_get_wifi_iface_mac()` fails. Regression in `scripts/check_ralinkiappd_signal_safety.py` requires cleanup before that early return.
+- Exact `46500bf82774dc6c9fe1c9bcbe30f3f0727995a0`: IAPP signal-safety #47651174833 PASS; IAPP lifecycle #47651174791 PASS (including optional XY-C1 MIPS event-log compile); process inventory #47651174767 PASS; AI handoff #47651174775 PASS. The new source change has host/L2 validation.
+- Exact-head XY-C1 #47651174784 is still IN_PROGRESS. Build XY-C1, TRX verification and artifact upload were pending at the last poll. Do not claim L3 until all three pass on this exact source.
 
 ## Active task
 
-1. Rerun storage-hotplug after updating its publisher contract to require a pinned parent descriptor, safe staged-link operations, atomic `renameat`, identity-checked cleanup and directory fsync.
-2. Verify the corrected process lifecycle selector on exact commit `8c9736b2`; the full process workflow was still executing at the last poll.
-3. Poll XY-C1 #47649516572 on the exact production source `f55e73922639bfce7ad9c268ef621e0c5a7d9366`. Do not claim L3 until Build, TRX verification and artifact upload all PASS on that exact production source.
-4. Continue an independent caller-backed reliability fix while Actions are pending; never modify the frozen backup.
-
+1. Poll XY-C1 #47651174784 for Build, TRX verification and artifact upload; record L3 only if all pass on `46500bf82774dc6c9fe1c9bcbe30f3f0727995a0`.
+2. While the firmware build is pending, continue an independent caller-backed P1/P2 reliability fix. Do not repeat closed storage or IAPP work without a new defect.
+3. Keep the frozen backup read-only and use expected-SHA, non-forced main updates.
 ## Verification boundary
+
+- Exact `46500bf82774dc6c9fe1c9bcbe30f3f0727995a0`: Ralink IAPP signal-safety #47651174833 PASS; Ralink IAPP firewall/lifecycle #47651174791 PASS (including optional XY-C1 MIPS event-log compile); process inventory #47651174767 PASS; AI handoff #47651174775 PASS. XY-C1 #47651174784 was IN_PROGRESS; Build, TRX verification and artifact upload were still pending. The startup-cleanup fix is host/L2 validated; firmware L3 remains pending until all three exact-head stages pass.
 
 - Exact `aa297c4c98af777cf3daece9863ba339917f7915`: storage-hotplug #47648987010 originally failed only at nondeterministic inode-reuse testing; process #47648986882 failed at the old checker selector. The inode regression was corrected by retaining the original symlink inode in `bccb4101`.
 - Exact `bccb4101c41c68ed6cc588dfb3c874ee41d835bf`: process inventory #47649324470 PASS; AI handoff #47649324509 PASS. Storage-hotplug #47649324474 passed the deterministic media-link race test but later failed at stale `check_storage_safe_remove.py` function selection.
@@ -25,7 +25,7 @@
 
 ## Exact first action for the next GPT
 
-Fetch live main and exact-head Actions. Verify the new storage-safe-remove contract reaches/passes the source step; confirm the process lifecycle selector and all caller contracts pass; inspect any remaining failed step logs rather than weakening checks. Poll XY-C1 #47649516572 on production source `f55e7392` and only advance firmware L3 when Build, TRX verification and artifact upload all PASS on that exact source. Then continue one independent caller-backed reliability fix. Keep the backup read-only; physical-router L4 remains NOT VERIFIED.
+Fetch live main and exact-head Actions. Start with commit `46500bf82774dc6c9fe1c9bcbe30f3f0727995a0`: check XY-C1 workflow #47651174784 and require Build XY-C1, Verify TRX output and artifact upload to all PASS before marking firmware L3 complete. IAPP signal-safety #47651174833, IAPP lifecycle #47651174791 (including optional event-log MIPS compile), process inventory #47651174767 and AI handoff #47651174775 already PASS on this exact commit. If XY-C1 remains pending, continue an independent caller-backed reliability fix rather than waiting. Frozen backup remains untouched; physical-router roaming L4 is NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 
