@@ -1,3 +1,11 @@
+## 2026-12-06 UTC — Align Storage workflow with checked Optware hook publisher
+
+- Exact Storage caller-graph run on `39a32299fb4d5369229e5c0b3c5479533ac115df` failed only in the inline source contract: it required each generated-hook callsite to invoke the path validator directly.
+- The production callers correctly use `optware_lifecycle_create_default_file`; the shared helper performs component-by-component parent and target validation before creating and atomically publishing a default.
+- Update the contract to require the checked publisher for all four hook callsites and separately require the helper's target-path validation. No production behavior changed; re-run exact Storage and Process workflows.
+
+---
+
 ## 2026-12-06 UTC — Repair Optware source-contract checker fragments
 
 - Exact Process/Storage startup runs passed the runtime Optware shell cases through host-link rollback, but the Python source checker still contained two orphaned generated-hook expression tails (four malformed lines) from an earlier edit.

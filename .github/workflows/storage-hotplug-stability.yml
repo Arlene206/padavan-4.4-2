@@ -2103,8 +2103,1125 @@ jobs:
           assert 'optware_lifecycle_validate_opt_path /opt /opt/etc/profile file' in opt_mount
           assert 'optware_lifecycle_validate_opt_path /opt /opt/.swap file' in opt_mount
           assert 'optware_lifecycle_validate_opt_path /opt /opt/home/admin/.ssh/authorized_keys file' in opt_mount
+          # The caller must use the checked atomic publisher; the helper owns
+          # component-by-component path validation before writing and publishing.
           for optware_file in ("system_init_d", "iptables_script", "wps_script", "lph_script"):
-              assert ('optware_lifecycle_validate_opt_path /opt "$' + optware_file + '" file') in opt_mount
+              assert ('optware_lifecycle_create_default_file /opt "
+          # and must not unmount or detach UBI underneath a running startup hook.
+          # Internal MTD/UBI startup reports the real opt-mount result and
+          # retries from PID 1's deferred alarm loop without blocking it.
+          rwfs_result_reader = function_body(common_ex, "rwfs_optware_start_result_read(void)")
+          assert "read(rwfs_optware_result_fd" in rwfs_result_reader
+          assert "EAGAIN" in rwfs_result_reader
+          assert "storage_optware_start_decode_result" in rwfs_result_reader
+          rwfs_worker = function_body(common_ex, "rwfs_optware_start_worker(void)")
+          assert "pipe(pipe_fd)" in rwfs_worker and "O_NONBLOCK" in rwfs_worker
+          assert "setpgid(0, 0)" in rwfs_worker
+          assert rwfs_worker.index("setpgid(0, 0)") < rwfs_worker.index("system(command)")
+          assert "rwfs_optware_start_reset_child_signals()" in rwfs_worker
+          assert "setpgid(child, child)" in rwfs_worker
+          assert "rwfs_optware_worker_pid = child" in rwfs_worker
+          assert "sigprocmask(SIG_SETMASK, &child_signal_mask, NULL)" in rwfs_worker
+          reset_signals = function_body(common_ex, "rwfs_optware_start_reset_child_signals(void)")
+          assert "SIG_DFL" in reset_signals
+          assert "signal_number < _NSIG" in reset_signals
+          assert "signal_number == SIGKILL || signal_number == SIGSTOP" in reset_signals
+          assert "sigaction(signal_number, &action, NULL)" in reset_signals
+          assert "FD_CLOEXEC" in rwfs_worker
+          assert "child = fork();" in rwfs_worker
+          assert "system(command)" in rwfs_worker
+          assert "WIFEXITED(command_status)" in rwfs_worker
+          assert "write(pipe_fd[1]" in rwfs_worker
+          assert "kill(1, SIGALRM)" in rwfs_worker
+          rwfs_start = function_body(common_ex, "int start_rwfs_optware(void)")
+          assert "rwfs_optware_start_pending = 1" in rwfs_start
+          assert "rwfs_optware_start_worker()" in rwfs_start
+          assert "alarm(5);" in rwfs_start
+          assert "return start_status;" in rwfs_start
+          assert 'doSystem("/usr/bin/opt-mount.sh %s %s &"' not in rwfs_start
+          rwfs_retry = function_body(common_ex, "retry_rwfs_optware(void)")
+          assert "STORAGE_OPTWARE_START_CHILD_RUNNING" in rwfs_retry
+          assert "rwfs_optware_schedule_retry()" in rwfs_retry
+          assert "uptime() < rwfs_optware_retry_at" in rwfs_retry
+          assert "rwfs_optware_retry_delay = STORAGE_OPTWARE_RETRY_INITIAL_SECONDS" in rwfs_retry
+          retry_schedule = function_body(common_ex, "rwfs_optware_schedule_retry(void)")
+          assert "uptime()" in retry_schedule
+          assert "storage_optware_retry_next_delay" in retry_schedule
+          assert "STORAGE_OPTWARE_RETRY_INITIAL_SECONDS" in optware_policy
+          assert "STORAGE_OPTWARE_RETRY_MAX_SECONDS" in optware_policy
+          assert "retry_next_delay(160U) == 300U" in optware_policy_test
+          assert "retry_next_delay(1000U) == 300U" in optware_policy_test
+
+          stop_worker = function_body(common_ex, "stop_rwfs_optware(void)")
+          assert "rwfs_optware_start_pending = 0" in stop_worker
+          assert "sigprocmask(SIG_BLOCK" in stop_worker
+          assert "rwfs_optware_worker_presence(child, &worker_presence)" in stop_worker
+          assert "rwfs_optware_group_presence(child, &group_presence)" in stop_worker
+          assert "waitpid(child, &child_status, WNOHANG)" in common_ex
+          assert "waitpid(-process_group, &child_status, WNOHANG)" in common_ex
+          assert "kill(-child, SIGTERM)" in stop_worker
+          assert "kill(-child, SIGKILL)" in stop_worker
+          assert "kill(-process_group, 0)" in common_ex
+          assert "ETIMEDOUT" in stop_worker
+          assert "storage_optware_stop_policy_result(worker_presence" in stop_worker
+          assert '#include "service_wait_policy.h"' in common_ex
+          assert stop_worker.count("operation_status = service_wait_seconds(1);") == 2
+          assert "sleep(1)" not in stop_worker
+          stop_wait = stop_worker.index("operation_status = service_wait_seconds(1);")
+          stop_wait_failure = stop_worker.index("if (operation_status != 0)", stop_wait)
+          stop_wait_record = stop_worker.index(
+              "rwfs_optware_record_stop_error(", stop_wait_failure
+          )
+          stop_wait_status = stop_worker.index(
+              "&stop_status, errno > 0 ? errno : EIO);", stop_wait_record
+          )
+          force_kill = stop_worker.index("kill(-child, SIGKILL)")
+          assert stop_wait < stop_wait_failure < stop_wait_record < stop_wait_status < force_kill
+          retry_wait = stop_worker.index(
+              "operation_status = service_wait_seconds(1);", stop_wait + 1
+          )
+          retry_wait_failure = stop_worker.index("if (operation_status != 0)", retry_wait)
+          retry_wait_record = stop_worker.index(
+              "rwfs_optware_record_stop_error(", retry_wait_failure
+          )
+          retry_wait_status = stop_worker.index(
+              "&stop_status, errno > 0 ? errno : EIO);", retry_wait_record
+          )
+          assert retry_wait < retry_wait_failure < retry_wait_record < retry_wait_status
+          assert "if (attempt < 2) {\n\t\t\t\toperation_status = service_wait_seconds(1);" in stop_worker
+          assert "int stop_rwfs_optware(void);" in rc_header
+          assert "storage_optware_stop_policy_result" in optware_policy
+          assert "STORAGE_OPTWARE_STOP_UNKNOWN" in optware_policy_test
+          shutdown = function_body(rc, "shutdown_router(int level)")
+          assert "optware_stop_status = stop_rwfs_optware();" in shutdown
+          assert "optware_stop_status != 0" in shutdown
+          assert "optware_stop_status == 0" in shutdown
+          assert shutdown.index("stop_rwfs_optware();") < shutdown.index("stop_misc();")
+          assert "STORAGE_OPTWARE_START_CHILD_SUCCESS" in rwfs_retry
+          assert "rwfs_optware_start_pending = 0" in rwfs_retry
+          assert "STORAGE_OPTWARE_START_CHILD_FAILURE" in rwfs_retry
+          assert "rwfs_optware_start_worker()" in rwfs_retry
+          assert "return 1;" in rwfs_retry
+          alarm_event = init_source.index("if (signal_state.alarm_pending)")
+          retry_call = init_source.index("retry_rwfs_optware()", alarm_event)
+          deferred_call = init_source.index("on_deferred_hotplug_dev()", alarm_event)
+          assert retry_call < deferred_call
+          assert "if (router_ready && retry_rwfs_optware() != 0)" in init_source
+          assert "int retry_rwfs_optware(void);" in rc_header
+
+          rwfs_stop = function_body(common_ex, "int umount_rwfs_partition(void)")
+          rwfs_hook = rwfs_stop.index('doSystem("/usr/bin/opt-umount.sh %s %s", "/dev/ubi", mp_rwfs)')
+          rwfs_hook_abort = rwfs_stop.index("return EIO;", rwfs_hook)
+          rwfs_umount = rwfs_stop.index("umount(mp_rwfs)")
+          unmount_error = rwfs_stop.index("cannot unmount RWFS")
+          unmount_abort = rwfs_stop.index("return operation_status;", unmount_error)
+          ubi_before = rwfs_stop.index("rwfs_ubi_attachment_presence(mtd_rwfs, &ubi_before)")
+          ubi_detach = rwfs_stop.index('doSystem("ubidetach -p /dev/mtd%d 2>/dev/null", mtd_rwfs)')
+          ubi_after = rwfs_stop.index("rwfs_ubi_attachment_presence(mtd_rwfs, &ubi_after)")
+          assert rwfs_hook < rwfs_hook_abort < rwfs_umount < unmount_error < unmount_abort
+          assert unmount_abort < ubi_before < ubi_detach < ubi_after
+          assert "refusing to unmount RWFS" in rwfs_stop
+          assert "errno != EINVAL && errno != ENOENT" in rwfs_stop
+          assert "storage_optware_ubi_detach_complete(ubi_before, ubi_after)" in rwfs_stop
+          assert "return ENODEV;" in rwfs_stop and "return 0;" in rwfs_stop
+          assert "start_rwfs_optware(void)" in common_ex
+          assert "retry_rwfs_optware(void)" in common_ex
+
+          # A disk can spin down only after successful unmount, and the script
+          # independently rejects a mounted whole-disk or partition path.
+          spindown_fn = function_body(storage, "spindown_hdd(")
+          assert 'argv[0] = "/sbin/spindown.sh";' in spindown_fn
+          assert "spindown_status = _eval(argv, NULL, 0, NULL);" in spindown_fn
+          assert "if (spindown_status != 0)" in spindown_fn
+          assert 'logmessage("Storage", "disk spindown failed for %s (status=%d)"' in spindown_fn
+          assert 'cat "$spindown_mounts_file" && printf \'.\'' in spindown
+          assert 'spindown_mount_snapshot=${spindown_mount_snapshot%.}' in spindown
+          assert 'case "$spindown_mount_snapshot" in' in spindown
+          assert "spindown mount inventory requires trailing newline: PASS" in spindown_test
+          assert 'p[1-9]*) spindown_source_suffix=${spindown_source_suffix#p} ;;' in spindown
+          assert 'p[1-9]*) spindown_candidate_suffix=${spindown_candidate_suffix#p} ;;' in spindown
+          assert '"$spindown_mount_device_root/$spindown_mount_device"p[1-9]*' in spindown
+          assert "sda-nested-volume" in spindown_test
+          assert '0) exit 1 ;; # mounted; do not spin down' in spindown
+          assert '*) exit 1 ;; # cannot prove the disk is unused' in spindown
+          assert 'if [ ! -r "/sys/block/$1/removable" ]; then' in spindown
+          assert '1) exit 0 ;; # Removable media is intentionally not spun down here.' in spindown
+          assert 'exit "$hdparm_status"' in spindown
+          spindown_test = Path("trunk/user/scripts/tests/spindown_mount_guard.sh").read_text()
+          assert "HDPARM_STATUS=37" in spindown_test
+          assert "invalid\\n' > \"$tmp/sys/block/sda/removable\"" in spindown_test
+          assert 'spindown_mount_status "$1" /proc/mounts' in spindown
+          assert spindown.index('spindown_mount_status "$1" /proc/mounts') < spindown.index("/sbin/hdparm -y")
+          assert "spindown_mount_status" in spindown_test
+
+          # RC-facing caller edges: mdev applets, unplug notification, explicit
+          # ATA/MMC/eject-all requests, firmware update and shutdown.
+          assert '"mdev_mmc"' in rc and "mdev_mmc_main" in rc
+          assert '"mdev_sd"' in rc and "mdev_sd_main" in rc
+          assert 'else if (!strcmp(entry->d_name, "on_unplug_mass_storage"))' in notifications
+          assert 'ret = safe_remove_stor_device(ATA_VIRT_PORT_ID, ATA_VIRT_PORT_ID, devn, 1);' in rc
+          assert 'ret = safe_remove_stor_device(MMC_VIRT_PORT_ID, MMC_VIRT_PORT_ID, NULL, 0);' in rc
+          assert "if (safe_remove_all_stor_devices(0) != 0)" in rc
+          assert "storage_remove_status = safe_remove_all_stor_devices(use_halt);" in rc
+          assert 'ret = safe_remove_all_stor_devices(1);' in rc
+          assert 'else if (!strcmp(base, "ejall"))' in rc
+
+          for path in (
+              "trunk/user/optware/opt-start.sh",
+              "trunk/user/optware/opt-umount.sh",
+              "trunk/user/scripts/files/sbin/optware_lifecycle_lock.sh",
+              "trunk/user/scripts/tests/optware_lifecycle_lock.sh",
+              "trunk/user/scripts/tests/optware_lifecycle_teardown.sh",
+              "trunk/user/scripts/tests/optware_lifecycle_startup.sh",
+              "trunk/user/shared/src/shutils.h",
+              "trunk/user/rc/src/hotplug_stor.c",
+              "trunk/user/rc/src/storage_hotplug_name_policy.h",
+              "trunk/user/rc/src/tests/storage_hotplug_name_policy.c",
+              "trunk/user/rc/src/storage_operation_lock.h",
+              "trunk/user/rc/src/storage_partition_probe.h",
+              "trunk/user/rc/src/tests/storage_partition_probe.c",
+              "trunk/user/libdisk/src/dev_info.c",
+              "trunk/user/libdisk/src/usb_info.c",
+              "trunk/user/rc/src/detect_link.c",
+              "trunk/user/libdisk/src/usb_inventory_policy.h",
+              "trunk/user/libdisk/src/tests/usb_inventory_policy.c",
+              "trunk/user/libdisk/src/disk_initial.c",
+              "trunk/user/libdisk/src/disk_inventory_policy.h",
+              "trunk/user/libdisk/src/tests/disk_inventory_policy.c",
+              "trunk/user/libdisk/src/storage_swap_policy.h",
+              "trunk/user/scripts/files/sbin/automount.sh",
+              "trunk/user/scripts/tests/storage_mountpoint_inventory.sh",
+              "trunk/user/scripts/tests/storage_module_load_lock.sh",
+              "trunk/user/scripts/files/sbin/spindown.sh",
+              "trunk/user/scripts/tests/spindown_mount_guard.sh",
+              "trunk/user/optware/opt-mount.sh",
+              "trunk/user/nfs-utils/nfsd.sh",
+              "trunk/user/nfs-utils/tests/nfsd_start_lifecycle.sh",
+              "trunk/user/rc/src/rc.h",
+              "trunk/user/rc/src/storage_optware_start_policy.h",
+              "trunk/user/rc/src/tests/storage_optware_start_policy.c",
+          ):
+              assert push_filters.count(path) == 1
+              assert pr_filters.count(path) == 1
+
+          # NFS stop must not claim success while daemon inventory is unknown
+          # or either service process is still present.
+          nfs_stop = function_body(nfs_script, "func_stop()")
+          nfs_umount = function_body(nfs_script, "func_unmount_if_mounted()")
+          assert "func_process_presence rpc.mountd" in nfs_stop
+          assert "func_process_presence nfsd" in nfs_stop
+          nfs_process_start = function_body(nfs_script, "func_process_start_time()")
+          nfs_process_generation = function_body(nfs_script, "func_process_identity_start_time()")
+          nfs_process_snapshot = function_body(nfs_script, "func_snapshot_processes()")
+          nfs_process_identity = function_body(nfs_script, "func_process_identity_matches()")
+          nfs_signal_snapshot = function_body(nfs_script, "func_signal_snapshot()")
+          assert "stat_tail=${stat_line##*) }" in nfs_process_start
+          assert "process_start_time=${20}" in nfs_process_start
+          assert "func_process_start_time" in nfs_process_generation
+          assert 'read -r process_comm < "$process_dir/comm"' in nfs_process_generation
+          assert "start_time_before" in nfs_process_generation and "start_time_after" in nfs_process_generation
+          assert '[ "$start_time_before" = "$start_time_after" ] || return 2' in nfs_process_generation
+          assert "func_process_identity_start_time" in nfs_process_snapshot
+          assert "func_process_identity_start_time" in nfs_process_identity
+          assert '"$nfsd_kill_command" "-$signal_number" "$process_pid"' in nfs_signal_snapshot
+          assert nfs_signal_snapshot.index("func_process_identity_matches") < nfs_signal_snapshot.index('"$nfsd_kill_command"')
+          assert "func_snapshot_processes rpc.mountd" in nfs_stop
+          assert "func_snapshot_processes nfsd" in nfs_stop
+          assert "func_signal_snapshot TERM rpc.mountd" in nfs_stop
+          assert "func_signal_snapshot 2 nfsd" in nfs_stop
+          assert "func_signal_snapshot 9 rpc.mountd" in nfs_stop
+          assert "func_signal_snapshot 9 nfsd" in nfs_stop
+          assert "killall" not in nfs_stop
+          mountd_term = nfs_stop.index("func_signal_snapshot TERM rpc.mountd")
+          nfsd_term = nfs_stop.index("func_signal_snapshot 2 nfsd")
+          mountd_forced_snapshot = nfs_stop.index("mountd_snapshot=$(func_snapshot_processes rpc.mountd)", mountd_term)
+          nfsd_forced_snapshot = nfs_stop.index("nfsd_snapshot=$(func_snapshot_processes nfsd)", nfsd_term)
+          assert mountd_term < mountd_forced_snapshot < nfs_stop.index("func_signal_snapshot 9 rpc.mountd")
+          assert nfsd_term < nfsd_forced_snapshot < nfs_stop.index("func_signal_snapshot 9 nfsd")
+          assert 'if [ "$mountd_state" -ne 1 ] || [ "$nfsd_state" -ne 1 ]; then' in nfs_stop
+          assert "return 1" in nfs_stop and "return 0" in nfs_stop
+          assert nfs_stop.index('if [ "$mountd_state" -ne 1 ] || [ "$nfsd_state" -ne 1 ]; then') < nfs_stop.index('/sbin/exportfs -ua')
+          # The helper now uses explicit 0/1/conflict case states. Require a
+          # fail-closed exact-tuple guard before unmount, then verify absence.
+          assert 'case "$mount_status" in' in nfs_umount
+          assert 'refusing to unmount conflicting or unreadable mount state' in nfs_umount
+          assert 'func_mount_status "$mountpoint" "$filesystem" "$source"' in nfs_umount
+          assert 'umount "$mountpoint" 2>/dev/null || return 1' in nfs_umount
+          assert nfs_umount.index('case "$mount_status" in') < nfs_umount.index('umount "$mountpoint" 2>/dev/null || return 1')
+          assert '[ "$mount_status" -eq 1 ]' in nfs_umount
+          assert nfs_stop.index('/sbin/exportfs -ua') < nfs_stop.index('func_unmount_if_mounted /var/lib/nfs/rpc_pipefs')
+          assert nfs_stop.index('func_unmount_if_mounted /var/lib/nfs/rpc_pipefs') < nfs_stop.index('func_unmount_if_mounted /proc/fs/nfsd')
+          assert nfs_stop.index('func_unmount_if_mounted /proc/fs/nfsd') < nfs_stop.index('rm -f /var/lib/nfs/etab')
+          restart_case = nfs_script[nfs_script.index('restart)'):nfs_script.index('reload)')]
+          assert restart_case.index('func_stop || exit $?') < restart_case.index('func_start')
+          stop_nfsd_locked = function_body(storage, "stop_nfsd_locked(void)")
+          assert 'return eval("/usr/bin/nfsd.sh", "stop");' in stop_nfsd_locked
+          stop_nfsd = function_body(storage, "int stop_nfsd(void)")
+          assert "storage_operation_lock_acquire(file_lock)" in stop_nfsd
+          assert stop_nfsd.index("storage_operation_lock_acquire") < stop_nfsd.index("stop_nfsd_locked()")
+          assert "file_unlock(storage_lock)" in stop_nfsd
+          assert "int stop_nfsd(void);" in rc_header and "int restart_nfsd(void);" in rc_header
+          assert "int stop_stor_apps(void);" in rc_header
+          assert "void stop_stor_apps(void);" not in rc_header
+          stop_apps = function_body(storage, "stop_stor_apps(void)")
+          assert "group_stop_status = stop_nfsd_locked();" in stop_apps
+          assert "stop_status = storage_service_stop_status_merge(stop_status, group_stop_status);" in stop_apps
+          assert "stop_nfsd()" not in stop_apps
+          assert "return stop_status;" in stop_apps
+          assert "storage_service_stop_complete" in storage_stop_policy
+          # Standalone public stops take the eject barrier. Internal callers
+          # already holding it use only private *_locked implementations.
+          for stop_name, signature in (
+              ("stop_ftp", "stop_ftp(void)"),
+              ("stop_samba", "stop_samba(int force_stop)"),
+              ("stop_dms", "stop_dms(void)"),
+              ("stop_itunes", "stop_itunes(void)"),
+              ("stop_torrent", "stop_torrent(void)"),
+              ("stop_aria", "stop_aria(void)"),
+          ):
+              locked_name = stop_name + "_locked"
+              public_body = function_body(storage, signature)
+              # Search the definition, not an earlier forward declaration or call.
+              locked_definitions = {
+                  "stop_ftp_locked": "static int\nstop_ftp_locked(int *final_presence)\n{",
+                  "stop_samba_locked": "static int\nstop_samba_locked(int force_stop)\n{",
+                  "stop_dms_locked": "static int\nstop_dms_locked(void)\n{",
+                  "stop_itunes_locked": "static int\nstop_itunes_locked(void)\n{",
+                  "stop_torrent_locked": "static int stop_torrent_locked(void)\n{",
+                  "stop_aria_locked": "static int stop_aria_locked(void)\n{",
+              }
+              locked_body = function_body(storage, locked_definitions[locked_name])
+              lock_pos = public_body.index("storage_operation_lock_acquire(file_lock)")
+              call_pos = public_body.index(locked_name + "(")
+              unlock_pos = public_body.index("file_unlock(storage_lock);")
+              assert lock_pos < call_pos < unlock_pos
+              assert public_body.count("file_unlock(storage_lock);") == 1
+              assert "if (storage_lock < 0)" in public_body and "return -1;" in public_body
+              assert public_body.index("if (storage_lock < 0)") < call_pos
+              if stop_name in ("stop_ftp", "stop_samba"):
+                  assert "kill_services" in locked_body
+                  if stop_name == "stop_ftp":
+                      assert "final_state = is_ftp_run();" in locked_body
+                      assert "*final_presence = final_state;" in locked_body
+                      assert "result = ftp_stop_status_result(status, final_state);" in locked_body
+                      assert "stop_errno = errno;" in locked_body
+                      assert "probe_errno = errno;" in locked_body
+                      assert "return result;" in locked_body
+                      assert "ftp_stop_status_result(int command_status, int final_presence)" in ftp_policy
+              else:
+                  running_check = {
+                      "stop_dms": "is_dms_run",
+                      "stop_itunes": "is_itunes_run",
+                      "stop_torrent": "is_torrent_run",
+                      "stop_aria": "is_aria_run",
+                  }[stop_name]
+                  command = "kill_services" if stop_name in (
+                      "stop_dms", "stop_itunes", "stop_torrent", "stop_aria"
+                  ) else "eval"
+                  assert "storage_service_stop_complete(command_status, " + running_check + "())" in locked_body
+                  assert command in locked_body
+                  assert "return -1;" in locked_body and "return 0;" in locked_body
+                  if stop_name in ("stop_torrent", "stop_aria"):
+                      process_suffix = "torrent" if stop_name == "stop_torrent" else "aria"
+                      assert "process_state = is_{}_run();".format(process_suffix) in locked_body
+                      assert "process_state == PROCESS_PRESENCE_ABSENT" in locked_body
+                      assert "process_state != PROCESS_PRESENCE_RUNNING" in locked_body
+                      assert "refusing name-wide stop because daemon presence is unknown" in locked_body
+                      assert "kill_services(svcs," in locked_body
+              if stop_name == "stop_ftp":
+                  assert "ftp_stop_status = stop_ftp_locked(&ftp_final_presence);" in stop_apps
+                  assert "if (ftp_stop_status != 0)" in stop_apps
+                  assert "ftp_storage_stop_needs_firewall_refresh(ftp_final_presence)" in stop_apps
+
+              else:
+                  assert "group_stop_status = " + locked_name + "(" in stop_apps, stop_name
+              assert "storage_service_stop_status_merge(stop_status, group_stop_status)" in stop_apps
+              assert "int " + signature + ";" in rc_header
+          assert "int stop_ftpsamba(void);" in rc_header
+          assert "firewall_refresh_blocked = 0;" in stop_apps
+          assert "if (need_restart_fw && !firewall_refresh_blocked)" in stop_apps
+          assert "storage_service_stop_firewall_refresh_allowed(ftp_final_presence)" in stop_apps
+          for daemon in ("torrent", "aria"):
+              assert f"{daemon}_initial_presence = is_{daemon}_run();" in stop_apps
+              assert f"{daemon}_final_presence = is_{daemon}_run();" in stop_apps
+              compact_stop_apps = " ".join(stop_apps.split())
+              assert (
+                  "storage_service_stop_firewall_refresh_needed( "
+                  f"{daemon}_initial_presence, {daemon}_final_presence)"
+              ) in compact_stop_apps
+              assert (
+                  "storage_service_stop_firewall_refresh_allowed("
+                  f"{daemon}_final_presence)"
+              ) in compact_stop_apps
+          assert "need_restart_fw |= is_torrent_run();" not in stop_apps
+          assert "need_restart_fw |= is_aria_run();" not in stop_apps
+          assert "storage_service_stop_firewall_refresh_needed" in storage_stop_policy
+          assert "PROCESS_PRESENCE_UNKNOWN" in storage_stop_policy
+          assert "storage_service_stop_firewall_refresh_needed" in storage_stop_test
+          assert "PROCESS_PRESENCE_UNKNOWN, PROCESS_PRESENCE_ABSENT" in storage_stop_test
+          assert "storage_service_stop_firewall_refresh_allowed" in storage_stop_test
+          group_stop = function_body(storage, "stop_ftpsamba(void)")
+          assert group_stop.index("storage_operation_lock_acquire(file_lock)") < group_stop.index("stop_ftp_locked(&final_presence)")
+          assert "is_run_before = is_ftp_run()" not in group_stop
+          assert group_stop.index("stop_ftp_locked(&final_presence)") < group_stop.index("ftp_stop_should_reconcile_firewall(final_presence)")
+          assert group_stop.index("ftp_stop_should_reconcile_firewall(final_presence)") < group_stop.index("control_ftp_fw()")
+          assert group_stop.index("control_ftp_fw()") < group_stop.index("stop_samba_locked(0)")
+          assert group_stop.index("stop_samba_locked(0)") < group_stop.index("file_unlock(storage_lock);")
+          assert group_stop.count("control_ftp_fw()") == 1
+          assert "PROCESS_PRESENCE_ABSENT" in ftp_policy
+          assert group_stop.count("file_unlock(storage_lock);") == 1
+          assert "storage_service_stop_status_merge" in group_stop
+          assert "stop_ftp()" not in group_stop and "stop_samba(0)" not in group_stop
+          assert "storage_service_stop_status_merge" in storage_stop_policy
+          assert "group stop success" in storage_stop_test
+          assert "second daemon failure" in storage_stop_test
+          assert "preserve first daemon failure" in storage_stop_test
+          assert "successful stop" in storage_stop_test
+          assert "command failure" in storage_stop_test
+          assert "daemon remains" in storage_stop_test
+          assert "negative process query" in storage_stop_test
+          assert "storage_service_start_firewall_refresh_needed" in storage_stop_policy
+          assert "final_presence != PROCESS_PRESENCE_RUNNING" in storage_stop_policy
+          assert "PROCESS_PRESENCE_ABSENT" in ftp_policy
+          assert "PROCESS_PRESENCE_UNKNOWN" in daemon_wait_policy and "EIO" in daemon_wait_policy
+          assert "PROCESS_PRESENCE_UNKNOWN" in ftp_test and "EACCES" in ftp_test
+          assert "service_daemon_wait_for_stable_presence" in ftp_test
+          for restart_name, stop_name, start_call_marker, operation in (
+              ("restart_dms", "stop_dms", "run_dms_with_enable_state(force_rescan, service_enabled)", "DLNA"),
+              ("restart_itunes", "stop_itunes", "run_itunes_with_enable_state(service_enabled)", "Firefly"),
+              ("restart_torrent", "stop_torrent", "run_torrent_with_enable_state(&daemon_started, service_enabled)", "Transmission"),
+              ("restart_aria", "stop_aria", "run_aria_with_enable_state(&daemon_started, service_enabled)", "Aria"),
+          ):
+              restart_body = function_body(storage, restart_name + "(")
+              lock_acquire = restart_body.index("storage_operation_lock_acquire(file_lock)")
+              enable_read = restart_body.index("storage_service_enabled_status(")
+              mount_inventory = restart_body.index('mount_status = storage_has_mounted_devices("restarting ' + operation + '")')
+              preflight = restart_body.index("storage_service_restart_preflight_status(")
+              preflight_failure = restart_body.index("if (preflight_status != 0)")
+              stop_call = restart_body.index("stop_status = " + stop_name + "_locked()")
+              stop_failure = restart_body.index("if (stop_status != 0)")
+              start_gate = restart_body.index("mount_status > 0")
+              start_call = restart_body.index(start_call_marker)
+              unlock = restart_body.index("file_unlock(storage_lock);")
+              assert lock_acquire < enable_read < mount_inventory < preflight < preflight_failure < stop_call
+              assert stop_call < stop_failure < start_gate < start_call < unlock
+              assert restart_body.index("goto out;", preflight_failure) < stop_call
+              assert "if (mount_status < 0)" not in restart_body
+              assert restart_body.count("file_unlock(storage_lock);") == 1
+              if restart_name in ("restart_torrent", "restart_aria"):
+                  assert "storage_service_start_firewall_refresh_needed(" in restart_body
+                  assert "daemon_started" in restart_body
+                  assert "is_run_after != PROCESS_PRESENCE_ABSENT" in restart_body
+                  assert "is_run_after != PROCESS_PRESENCE_RUNNING" in restart_body
+                  assert "cannot verify daemon after restart; skipping firewall/UPnP refresh" in restart_body
+          nfs_enabled_read = function_body(storage, "nfsd_enabled_config_read(int *enabled)")
+          nfs_start_impl = function_body(storage, "run_nfsd_enabled_locked(int enabled)")
+          run_nfsd_locked = function_body(storage, "run_nfsd_locked(void)")
+          config_read_call = "nfsd_enabled_config_read(&enabled)"
+          assert 'nvram_get_checked("nfsd_enable", &value)' in nfs_enabled_read
+          assert "storage_nfs_enabled_status(api_result, saved_errno" in nfs_enabled_read
+          assert config_read_call in run_nfsd_locked
+          assert run_nfsd_locked.index(config_read_call) < run_nfsd_locked.index("if (config_status != 0)")
+          assert "write_nfsd_exports()" not in run_nfsd_locked
+          assert "return -1;" in run_nfsd_locked
+          assert "run_nfsd_enabled_locked(enabled)" in run_nfsd_locked
+          assert 'nvram_invmatch("nfsd_enable", "1")' not in run_nfsd_locked
+          assert "if (!enabled)" in nfs_start_impl
+          assert "write_nfsd_exports()" in nfs_start_impl
+          assert "storage_nfs_export_may_start" in nfs_start_impl
+          assert nfs_start_impl.index("storage_nfs_export_may_start") < nfs_start_impl.index('eval("/usr/bin/nfsd.sh", "start")')
+          nfs_reload_impl = function_body(storage, "reload_nfsd_enabled_locked(int enabled)")
+          reload_nfsd_locked = function_body(storage, "reload_nfsd_locked(void)")
+          assert config_read_call in reload_nfsd_locked
+          assert "reload_nfsd_enabled_locked(enabled)" in reload_nfsd_locked
+          assert "write_nfsd_exports()" not in reload_nfsd_locked
+          assert "if (!enabled)" in nfs_reload_impl
+          assert "storage_nfs_export_may_start" in nfs_reload_impl
+          assert nfs_reload_impl.index("storage_nfs_export_may_start") < nfs_reload_impl.index('eval("/usr/bin/nfsd.sh", "reload")')
+          start_apps = function_body(storage, "start_stor_apps(void)")
+          assert "run_nfsd_locked()" in start_apps and "run_nfsd()" not in start_apps
+          restart_nfsd = function_body(storage, "int restart_nfsd(void)")
+          lock_acquire = restart_nfsd.index("storage_operation_lock_acquire(file_lock)")
+          config_read = restart_nfsd.index("nfsd_enabled_config_read(&nfsd_enabled)")
+          config_error = restart_nfsd.index("if (config_status != 0)", config_read)
+          mount_inventory = restart_nfsd.index("mount_count = count_stor_mountpoint()")
+          stop_call = restart_nfsd.index("if (stop_nfsd_locked() != 0)")
+          start_call = restart_nfsd.index("run_nfsd_enabled_locked(nfsd_enabled)")
+          assert lock_acquire < config_read < config_error < mount_inventory < stop_call < start_call
+          assert "file_unlock(storage_lock)" in restart_nfsd
+          assert 'nvram_match("nfsd_enable", "1")' not in restart_nfsd
+          # FTP and Samba public restarts must share the same cross-process
+          # eject barrier used by mdev and safe removal, without nesting it
+          # inside start_stor_apps()/stop_stor_apps() locked callers.
+          ftp_restart = function_body(storage, "restart_ftpd(void)")
+          enable_gate = ftp_restart.index("ftp_read_enabled_status(&ftp_enabled)")
+          mount_gate = ftp_restart.index('mount_status = storage_has_mounted_devices("restarting FTP")')
+          preflight_gate = ftp_restart.index("storage_service_restart_preflight_status(")
+          stop_gate = ftp_restart.index("stop_status = stop_ftp_locked(&final_presence)")
+          failed_stop_gate = ftp_restart.index("if (stop_status != 0)")
+          failed_firewall_gate = ftp_restart.index("if (ftp_stop_should_reconcile_firewall(final_presence))", failed_stop_gate)
+          failed_firewall_call = ftp_restart.index("firewall_status = control_ftp_fw()", failed_firewall_gate)
+          failed_abort = ftp_restart.index("goto out;", failed_firewall_call)
+          ftp_start = ftp_restart.index("start_status = run_ftp_with_enable_state(NULL, ftp_enabled);")
+          unlock = ftp_restart.index("file_unlock(storage_lock);")
+          assert ftp_restart.index("storage_operation_lock_acquire(file_lock)") < enable_gate < mount_gate < preflight_gate < stop_gate
+          assert stop_gate < failed_stop_gate < failed_firewall_gate < failed_firewall_call < failed_abort < ftp_start < unlock
+          assert failed_abort > stop_gate
+          assert "restart_status = rc_first_service_start_status(stop_status, firewall_status)" in ftp_restart
+          assert "start_status = run_ftp();" not in ftp_restart
+          assert ftp_restart.count("file_unlock(storage_lock);") == 1
+          samba_restart = function_body(storage, "int restart_smbd(void)")
+          samba_enable = samba_restart.index("samba_read_runtime_enabled_status(&samba_enabled)")
+          samba_wins = samba_restart.index('samba_read_boolean_status("wins_enable", 1, &wins_enabled)')
+          samba_mount = samba_restart.index('mount_status = storage_has_mounted_devices("restarting Samba")')
+          samba_preflight = samba_restart.index("storage_service_restart_preflight_status(")
+          samba_stop = samba_restart.index("stop_status = stop_samba_locked(1)")
+          samba_absent = samba_restart.index('samba_require_daemon_absent("smbd", "after restart stop")')
+          samba_action = samba_restart.index("samba_storage_restart_action_for(samba_enabled,")
+          samba_unlock = samba_restart.index("file_unlock(storage_lock);")
+          assert samba_restart.index("storage_operation_lock_acquire(file_lock)") < samba_enable < samba_wins < samba_mount < samba_preflight < samba_stop
+          assert samba_stop < samba_absent < samba_action < samba_unlock
+          assert samba_action < samba_restart.index("samba_status = run_samba();") < samba_unlock
+          assert samba_action < samba_restart.index("samba_status = start_wins();") < samba_unlock
+          assert "nvram_match(" not in samba_restart
+          assert samba_restart.count("file_unlock(storage_lock);") == 1
+          assert 'action_result = rc_notify_merge_action_result(action_result, restart_nfsd());' in rc and 'ret = stop_nfsd();' in rc
+          assert 'ret = stop_ftpsamba();' in rc
+          for applet_call in (
+              'ret = stop_ftp();', 'ret = stop_samba(0);',
+              'ret = stop_dms();', 'ret = stop_itunes();',
+              'ret = stop_torrent();', 'ret = stop_aria();',
+          ):
+              assert applet_call in rc
+          assert "storage_service_stop_status_merge" in storage_stop_policy
+          # The CI ash binary is built from the same version/config used by firmware.
+          assert "PKG_VERSION:=1.24" in busybox_package
+          assert "SRC_DIR=./busybox-1.24.x" in busybox_package
+          assert "# Busybox version: 1.24.2" in busybox_config
+          assert 'flags = getopt32(argv, "finvT");' in busybox_mv
+          assert "OPT_NO_TARGET_DIR" in busybox_mv
+          assert "no-target-directory" in busybox_mv
+          assert 'if ((flags & OPT_NO_TARGET_DIR) && argc != 2)' in busybox_mv
+          # Keep the production DHCP retry call linked to its shared policy helper.
+          assert '#include "udhcpc_script_policy.h"' in busybox_dhcpc
+          # Six DHCPACK failure paths cover both initial acquisition and
+          # active-lease retry transitions: subnet mask, lease time, T1/T2
+          # option shape, T1/T2 ordering, ARP probe, and event-script failure.
+          assert busybox_dhcpc.count("udhcpc_script_failure_prepare_retry(") == 12
+          assert "if (!udhcpc_subnet_mask_option_valid(&packet))" in busybox_dhcpc
+          assert "invalid DHCP subnet mask option; deferring ACK" in busybox_dhcpc
+          assert busybox_dhcpc.index("invalid DHCP subnet mask option; deferring ACK") < busybox_dhcpc.index("script_status = udhcp_run_script(&packet, script_name);")
+          assert "udhcp_script_failure_prepare_retry(" not in busybox_dhcpc
+          assert "static inline void udhcpc_script_failure_prepare_retry(" in busybox_udhcpc_policy
+          # DHCPv6 DUID is shared user-space policy; both firmware package and
+          # the standalone host BusyBox build must provide its source include.
+          assert '#include "dhcp6c_duid_file_policy.h"' in busybox_dhcp6c_common
+          assert "#include <sys/uio.h>" in busybox_dhcp6c_common
+          assert "EXTRA_CFLAGS += -I$(ROOTDIR)/user/shared/src" in busybox_package
+          assert "CONFIG_EXTRA_CFLAGS" in busybox_flags
+          host_busybox_step = workflow.split("- name: Build firmware BusyBox 1.24.2 and run Optware lifecycle regressions under ash", 1)[1].split("- name: Compile and run storage eject inventory regression", 1)[0]
+          assert "CONFIG_EXTRA_CFLAGS" in host_busybox_step
+          assert "trunk/user/shared/src" in host_busybox_step
+          assert "grep -Fqx" in host_busybox_step
+          assert host_busybox_step.index("CONFIG_EXTRA_CFLAGS") < host_busybox_step.index('make -C "$busybox_dir" -j2 busybox')
+          assert "CONFIG_DATE=y" in busybox_config
+          for feature in ("CONFIG_ASH", "CONFIG_FEATURE_SH_IS_ASH", "CONFIG_ASH_CMDCMD", "CONFIG_AWK", "CONFIG_FLOCK"):
+              assert f"{feature}=y" in busybox_config
+          assert 'busybox_id="1.24.x"' in busybox_configure
+          assert 'busybox_cf="$ROOTDIR/configs/boards/busybox.config"' in busybox_configure
+          assert 'cp -fL "$busybox_cf" "$busybox_tf"' in busybox_configure
+          for feature in ("CONFIG_ASH", "CONFIG_FEATURE_SH_IS_ASH", "CONFIG_ASH_CMDCMD", "CONFIG_AWK", "CONFIG_FLOCK"):
+              assert f'func_disable_busybox_param "{feature}"' not in busybox_configure
+
+          # Child service fixtures must execute under the tested ash binary too.
+          for opt_test in (opt_teardown_test, opt_startup_test):
+              assert "OPTWARE_TEST_SHELL" in opt_test
+              assert "write_mock" in opt_test
+              assert "printf '#!%s" in opt_test
+              assert 'cat > "$tmpdir/' not in opt_test
+
+          busybox_paths = (
+              "trunk/configs/boards/busybox.config",
+              "trunk/configure",
+              "trunk/user/busybox/Makefile",
+              "trunk/user/busybox/busybox-1.24.x/**",
+          )
+          for path in busybox_paths:
+              assert push_filters.count(path) == 1
+              assert pr_filters.count(path) == 1
+
+          # service_start_status.c now imports the shared process inventory API.
+          service_start_build = workflow.split(
+              "- name: Compile and run RC service launch status regression", 1
+          )[1].split("\n      - name:", 1)[0]
+          assert "-I trunk/user/shared/src -I trunk/user/rc/src" in service_start_build
+          for header_path in (
+              "trunk/user/rc/src/optional_daemon_policy.h",
+              "trunk/user/shared/src/process_inventory.h",
+          ):
+              assert push_filters.count(header_path) == 1
+              assert pr_filters.count(header_path) == 1
+
+          assert "Optware bind tree rejects symlinked path components and output leaves: PASS" in opt_startup_test
+
+          # Shutdown must honor opt-umount's nonblocking lifecycle-lock result
+          # and must not unmount or detach UBI underneath a running startup hook.
+          # Internal MTD/UBI startup reports the real opt-mount result and
+          # retries from PID 1's deferred alarm loop without blocking it.
+          rwfs_result_reader = function_body(common_ex, "rwfs_optware_start_result_read(void)")
+          assert "read(rwfs_optware_result_fd" in rwfs_result_reader
+          assert "EAGAIN" in rwfs_result_reader
+          assert "storage_optware_start_decode_result" in rwfs_result_reader
+          rwfs_worker = function_body(common_ex, "rwfs_optware_start_worker(void)")
+          assert "pipe(pipe_fd)" in rwfs_worker and "O_NONBLOCK" in rwfs_worker
+          assert "setpgid(0, 0)" in rwfs_worker
+          assert rwfs_worker.index("setpgid(0, 0)") < rwfs_worker.index("system(command)")
+          assert "rwfs_optware_start_reset_child_signals()" in rwfs_worker
+          assert "setpgid(child, child)" in rwfs_worker
+          assert "rwfs_optware_worker_pid = child" in rwfs_worker
+          assert "sigprocmask(SIG_SETMASK, &child_signal_mask, NULL)" in rwfs_worker
+          reset_signals = function_body(common_ex, "rwfs_optware_start_reset_child_signals(void)")
+          assert "SIG_DFL" in reset_signals
+          assert "signal_number < _NSIG" in reset_signals
+          assert "signal_number == SIGKILL || signal_number == SIGSTOP" in reset_signals
+          assert "sigaction(signal_number, &action, NULL)" in reset_signals
+          assert "FD_CLOEXEC" in rwfs_worker
+          assert "child = fork();" in rwfs_worker
+          assert "system(command)" in rwfs_worker
+          assert "WIFEXITED(command_status)" in rwfs_worker
+          assert "write(pipe_fd[1]" in rwfs_worker
+          assert "kill(1, SIGALRM)" in rwfs_worker
+          rwfs_start = function_body(common_ex, "int start_rwfs_optware(void)")
+          assert "rwfs_optware_start_pending = 1" in rwfs_start
+          assert "rwfs_optware_start_worker()" in rwfs_start
+          assert "alarm(5);" in rwfs_start
+          assert "return start_status;" in rwfs_start
+          assert 'doSystem("/usr/bin/opt-mount.sh %s %s &"' not in rwfs_start
+          rwfs_retry = function_body(common_ex, "retry_rwfs_optware(void)")
+          assert "STORAGE_OPTWARE_START_CHILD_RUNNING" in rwfs_retry
+          assert "rwfs_optware_schedule_retry()" in rwfs_retry
+          assert "uptime() < rwfs_optware_retry_at" in rwfs_retry
+          assert "rwfs_optware_retry_delay = STORAGE_OPTWARE_RETRY_INITIAL_SECONDS" in rwfs_retry
+          retry_schedule = function_body(common_ex, "rwfs_optware_schedule_retry(void)")
+          assert "uptime()" in retry_schedule
+          assert "storage_optware_retry_next_delay" in retry_schedule
+          assert "STORAGE_OPTWARE_RETRY_INITIAL_SECONDS" in optware_policy
+          assert "STORAGE_OPTWARE_RETRY_MAX_SECONDS" in optware_policy
+          assert "retry_next_delay(160U) == 300U" in optware_policy_test
+          assert "retry_next_delay(1000U) == 300U" in optware_policy_test
+
+          stop_worker = function_body(common_ex, "stop_rwfs_optware(void)")
+          assert "rwfs_optware_start_pending = 0" in stop_worker
+          assert "sigprocmask(SIG_BLOCK" in stop_worker
+          assert "rwfs_optware_worker_presence(child, &worker_presence)" in stop_worker
+          assert "rwfs_optware_group_presence(child, &group_presence)" in stop_worker
+          assert "waitpid(child, &child_status, WNOHANG)" in common_ex
+          assert "waitpid(-process_group, &child_status, WNOHANG)" in common_ex
+          assert "kill(-child, SIGTERM)" in stop_worker
+          assert "kill(-child, SIGKILL)" in stop_worker
+          assert "kill(-process_group, 0)" in common_ex
+          assert "ETIMEDOUT" in stop_worker
+          assert "storage_optware_stop_policy_result(worker_presence" in stop_worker
+          assert '#include "service_wait_policy.h"' in common_ex
+          assert stop_worker.count("operation_status = service_wait_seconds(1);") == 2
+          assert "sleep(1)" not in stop_worker
+          stop_wait = stop_worker.index("operation_status = service_wait_seconds(1);")
+          stop_wait_failure = stop_worker.index("if (operation_status != 0)", stop_wait)
+          stop_wait_record = stop_worker.index(
+              "rwfs_optware_record_stop_error(", stop_wait_failure
+          )
+          stop_wait_status = stop_worker.index(
+              "&stop_status, errno > 0 ? errno : EIO);", stop_wait_record
+          )
+          force_kill = stop_worker.index("kill(-child, SIGKILL)")
+          assert stop_wait < stop_wait_failure < stop_wait_record < stop_wait_status < force_kill
+          retry_wait = stop_worker.index(
+              "operation_status = service_wait_seconds(1);", stop_wait + 1
+          )
+          retry_wait_failure = stop_worker.index("if (operation_status != 0)", retry_wait)
+          retry_wait_record = stop_worker.index(
+              "rwfs_optware_record_stop_error(", retry_wait_failure
+          )
+          retry_wait_status = stop_worker.index(
+              "&stop_status, errno > 0 ? errno : EIO);", retry_wait_record
+          )
+          assert retry_wait < retry_wait_failure < retry_wait_record < retry_wait_status
+          assert "if (attempt < 2) {\n\t\t\t\toperation_status = service_wait_seconds(1);" in stop_worker
+          assert "int stop_rwfs_optware(void);" in rc_header
+          assert "storage_optware_stop_policy_result" in optware_policy
+          assert "STORAGE_OPTWARE_STOP_UNKNOWN" in optware_policy_test
+          shutdown = function_body(rc, "shutdown_router(int level)")
+          assert "optware_stop_status = stop_rwfs_optware();" in shutdown
+          assert "optware_stop_status != 0" in shutdown
+          assert "optware_stop_status == 0" in shutdown
+          assert shutdown.index("stop_rwfs_optware();") < shutdown.index("stop_misc();")
+          assert "STORAGE_OPTWARE_START_CHILD_SUCCESS" in rwfs_retry
+          assert "rwfs_optware_start_pending = 0" in rwfs_retry
+          assert "STORAGE_OPTWARE_START_CHILD_FAILURE" in rwfs_retry
+          assert "rwfs_optware_start_worker()" in rwfs_retry
+          assert "return 1;" in rwfs_retry
+          alarm_event = init_source.index("if (signal_state.alarm_pending)")
+          retry_call = init_source.index("retry_rwfs_optware()", alarm_event)
+          deferred_call = init_source.index("on_deferred_hotplug_dev()", alarm_event)
+          assert retry_call < deferred_call
+          assert "if (router_ready && retry_rwfs_optware() != 0)" in init_source
+          assert "int retry_rwfs_optware(void);" in rc_header
+
+          rwfs_stop = function_body(common_ex, "int umount_rwfs_partition(void)")
+          rwfs_hook = rwfs_stop.index('doSystem("/usr/bin/opt-umount.sh %s %s", "/dev/ubi", mp_rwfs)')
+          rwfs_hook_abort = rwfs_stop.index("return EIO;", rwfs_hook)
+          rwfs_umount = rwfs_stop.index("umount(mp_rwfs)")
+          unmount_error = rwfs_stop.index("cannot unmount RWFS")
+          unmount_abort = rwfs_stop.index("return operation_status;", unmount_error)
+          ubi_before = rwfs_stop.index("rwfs_ubi_attachment_presence(mtd_rwfs, &ubi_before)")
+          ubi_detach = rwfs_stop.index('doSystem("ubidetach -p /dev/mtd%d 2>/dev/null", mtd_rwfs)')
+          ubi_after = rwfs_stop.index("rwfs_ubi_attachment_presence(mtd_rwfs, &ubi_after)")
+          assert rwfs_hook < rwfs_hook_abort < rwfs_umount < unmount_error < unmount_abort
+          assert unmount_abort < ubi_before < ubi_detach < ubi_after
+          assert "refusing to unmount RWFS" in rwfs_stop
+          assert "errno != EINVAL && errno != ENOENT" in rwfs_stop
+          assert "storage_optware_ubi_detach_complete(ubi_before, ubi_after)" in rwfs_stop
+          assert "return ENODEV;" in rwfs_stop and "return 0;" in rwfs_stop
+          assert "start_rwfs_optware(void)" in common_ex
+          assert "retry_rwfs_optware(void)" in common_ex
+
+          # A disk can spin down only after successful unmount, and the script
+          # independently rejects a mounted whole-disk or partition path.
+          spindown_fn = function_body(storage, "spindown_hdd(")
+          assert 'argv[0] = "/sbin/spindown.sh";' in spindown_fn
+          assert "spindown_status = _eval(argv, NULL, 0, NULL);" in spindown_fn
+          assert "if (spindown_status != 0)" in spindown_fn
+          assert 'logmessage("Storage", "disk spindown failed for %s (status=%d)"' in spindown_fn
+          assert 'cat "$spindown_mounts_file" && printf \'.\'' in spindown
+          assert 'spindown_mount_snapshot=${spindown_mount_snapshot%.}' in spindown
+          assert 'case "$spindown_mount_snapshot" in' in spindown
+          assert "spindown mount inventory requires trailing newline: PASS" in spindown_test
+          assert 'p[1-9]*) spindown_source_suffix=${spindown_source_suffix#p} ;;' in spindown
+          assert 'p[1-9]*) spindown_candidate_suffix=${spindown_candidate_suffix#p} ;;' in spindown
+          assert '"$spindown_mount_device_root/$spindown_mount_device"p[1-9]*' in spindown
+          assert "sda-nested-volume" in spindown_test
+          assert '0) exit 1 ;; # mounted; do not spin down' in spindown
+          assert '*) exit 1 ;; # cannot prove the disk is unused' in spindown
+          assert 'if [ ! -r "/sys/block/$1/removable" ]; then' in spindown
+          assert '1) exit 0 ;; # Removable media is intentionally not spun down here.' in spindown
+          assert 'exit "$hdparm_status"' in spindown
+          spindown_test = Path("trunk/user/scripts/tests/spindown_mount_guard.sh").read_text()
+          assert "HDPARM_STATUS=37" in spindown_test
+          assert "invalid\\n' > \"$tmp/sys/block/sda/removable\"" in spindown_test
+          assert 'spindown_mount_status "$1" /proc/mounts' in spindown
+          assert spindown.index('spindown_mount_status "$1" /proc/mounts') < spindown.index("/sbin/hdparm -y")
+          assert "spindown_mount_status" in spindown_test
+
+          # RC-facing caller edges: mdev applets, unplug notification, explicit
+          # ATA/MMC/eject-all requests, firmware update and shutdown.
+          assert '"mdev_mmc"' in rc and "mdev_mmc_main" in rc
+          assert '"mdev_sd"' in rc and "mdev_sd_main" in rc
+          assert 'else if (!strcmp(entry->d_name, "on_unplug_mass_storage"))' in notifications
+          assert 'ret = safe_remove_stor_device(ATA_VIRT_PORT_ID, ATA_VIRT_PORT_ID, devn, 1);' in rc
+          assert 'ret = safe_remove_stor_device(MMC_VIRT_PORT_ID, MMC_VIRT_PORT_ID, NULL, 0);' in rc
+          assert "if (safe_remove_all_stor_devices(0) != 0)" in rc
+          assert "storage_remove_status = safe_remove_all_stor_devices(use_halt);" in rc
+          assert 'ret = safe_remove_all_stor_devices(1);' in rc
+          assert 'else if (!strcmp(base, "ejall"))' in rc
+
+          for path in (
+              "trunk/user/optware/opt-start.sh",
+              "trunk/user/optware/opt-umount.sh",
+              "trunk/user/scripts/files/sbin/optware_lifecycle_lock.sh",
+              "trunk/user/scripts/tests/optware_lifecycle_lock.sh",
+              "trunk/user/scripts/tests/optware_lifecycle_teardown.sh",
+              "trunk/user/scripts/tests/optware_lifecycle_startup.sh",
+              "trunk/user/shared/src/shutils.h",
+              "trunk/user/rc/src/hotplug_stor.c",
+              "trunk/user/rc/src/storage_hotplug_name_policy.h",
+              "trunk/user/rc/src/tests/storage_hotplug_name_policy.c",
+              "trunk/user/rc/src/storage_operation_lock.h",
+              "trunk/user/rc/src/storage_partition_probe.h",
+              "trunk/user/rc/src/tests/storage_partition_probe.c",
+              "trunk/user/libdisk/src/dev_info.c",
+              "trunk/user/libdisk/src/usb_info.c",
+              "trunk/user/rc/src/detect_link.c",
+              "trunk/user/libdisk/src/usb_inventory_policy.h",
+              "trunk/user/libdisk/src/tests/usb_inventory_policy.c",
+              "trunk/user/libdisk/src/disk_initial.c",
+              "trunk/user/libdisk/src/disk_inventory_policy.h",
+              "trunk/user/libdisk/src/tests/disk_inventory_policy.c",
+              "trunk/user/libdisk/src/storage_swap_policy.h",
+              "trunk/user/scripts/files/sbin/automount.sh",
+              "trunk/user/scripts/tests/storage_mountpoint_inventory.sh",
+              "trunk/user/scripts/tests/storage_module_load_lock.sh",
+              "trunk/user/scripts/files/sbin/spindown.sh",
+              "trunk/user/scripts/tests/spindown_mount_guard.sh",
+              "trunk/user/optware/opt-mount.sh",
+              "trunk/user/nfs-utils/nfsd.sh",
+              "trunk/user/nfs-utils/tests/nfsd_start_lifecycle.sh",
+              "trunk/user/rc/src/rc.h",
+              "trunk/user/rc/src/storage_optware_start_policy.h",
+              "trunk/user/rc/src/tests/storage_optware_start_policy.c",
+          ):
+              assert push_filters.count(path) == 1
+              assert pr_filters.count(path) == 1
+
+          # NFS stop must not claim success while daemon inventory is unknown
+          # or either service process is still present.
+          nfs_stop = function_body(nfs_script, "func_stop()")
+          nfs_umount = function_body(nfs_script, "func_unmount_if_mounted()")
+          assert "func_process_presence rpc.mountd" in nfs_stop
+          assert "func_process_presence nfsd" in nfs_stop
+          nfs_process_start = function_body(nfs_script, "func_process_start_time()")
+          nfs_process_generation = function_body(nfs_script, "func_process_identity_start_time()")
+          nfs_process_snapshot = function_body(nfs_script, "func_snapshot_processes()")
+          nfs_process_identity = function_body(nfs_script, "func_process_identity_matches()")
+          nfs_signal_snapshot = function_body(nfs_script, "func_signal_snapshot()")
+          assert "stat_tail=${stat_line##*) }" in nfs_process_start
+          assert "process_start_time=${20}" in nfs_process_start
+          assert "func_process_start_time" in nfs_process_generation
+          assert 'read -r process_comm < "$process_dir/comm"' in nfs_process_generation
+          assert "start_time_before" in nfs_process_generation and "start_time_after" in nfs_process_generation
+          assert '[ "$start_time_before" = "$start_time_after" ] || return 2' in nfs_process_generation
+          assert "func_process_identity_start_time" in nfs_process_snapshot
+          assert "func_process_identity_start_time" in nfs_process_identity
+          assert '"$nfsd_kill_command" "-$signal_number" "$process_pid"' in nfs_signal_snapshot
+          assert nfs_signal_snapshot.index("func_process_identity_matches") < nfs_signal_snapshot.index('"$nfsd_kill_command"')
+          assert "func_snapshot_processes rpc.mountd" in nfs_stop
+          assert "func_snapshot_processes nfsd" in nfs_stop
+          assert "func_signal_snapshot TERM rpc.mountd" in nfs_stop
+          assert "func_signal_snapshot 2 nfsd" in nfs_stop
+          assert "func_signal_snapshot 9 rpc.mountd" in nfs_stop
+          assert "func_signal_snapshot 9 nfsd" in nfs_stop
+          assert "killall" not in nfs_stop
+          mountd_term = nfs_stop.index("func_signal_snapshot TERM rpc.mountd")
+          nfsd_term = nfs_stop.index("func_signal_snapshot 2 nfsd")
+          mountd_forced_snapshot = nfs_stop.index("mountd_snapshot=$(func_snapshot_processes rpc.mountd)", mountd_term)
+          nfsd_forced_snapshot = nfs_stop.index("nfsd_snapshot=$(func_snapshot_processes nfsd)", nfsd_term)
+          assert mountd_term < mountd_forced_snapshot < nfs_stop.index("func_signal_snapshot 9 rpc.mountd")
+          assert nfsd_term < nfsd_forced_snapshot < nfs_stop.index("func_signal_snapshot 9 nfsd")
+          assert 'if [ "$mountd_state" -ne 1 ] || [ "$nfsd_state" -ne 1 ]; then' in nfs_stop
+          assert "return 1" in nfs_stop and "return 0" in nfs_stop
+          assert nfs_stop.index('if [ "$mountd_state" -ne 1 ] || [ "$nfsd_state" -ne 1 ]; then') < nfs_stop.index('/sbin/exportfs -ua')
+          # The helper now uses explicit 0/1/conflict case states. Require a
+          # fail-closed exact-tuple guard before unmount, then verify absence.
+          assert 'case "$mount_status" in' in nfs_umount
+          assert 'refusing to unmount conflicting or unreadable mount state' in nfs_umount
+          assert 'func_mount_status "$mountpoint" "$filesystem" "$source"' in nfs_umount
+          assert 'umount "$mountpoint" 2>/dev/null || return 1' in nfs_umount
+          assert nfs_umount.index('case "$mount_status" in') < nfs_umount.index('umount "$mountpoint" 2>/dev/null || return 1')
+          assert '[ "$mount_status" -eq 1 ]' in nfs_umount
+          assert nfs_stop.index('/sbin/exportfs -ua') < nfs_stop.index('func_unmount_if_mounted /var/lib/nfs/rpc_pipefs')
+          assert nfs_stop.index('func_unmount_if_mounted /var/lib/nfs/rpc_pipefs') < nfs_stop.index('func_unmount_if_mounted /proc/fs/nfsd')
+          assert nfs_stop.index('func_unmount_if_mounted /proc/fs/nfsd') < nfs_stop.index('rm -f /var/lib/nfs/etab')
+          restart_case = nfs_script[nfs_script.index('restart)'):nfs_script.index('reload)')]
+          assert restart_case.index('func_stop || exit $?') < restart_case.index('func_start')
+          stop_nfsd_locked = function_body(storage, "stop_nfsd_locked(void)")
+          assert 'return eval("/usr/bin/nfsd.sh", "stop");' in stop_nfsd_locked
+          stop_nfsd = function_body(storage, "int stop_nfsd(void)")
+          assert "storage_operation_lock_acquire(file_lock)" in stop_nfsd
+          assert stop_nfsd.index("storage_operation_lock_acquire") < stop_nfsd.index("stop_nfsd_locked()")
+          assert "file_unlock(storage_lock)" in stop_nfsd
+          assert "int stop_nfsd(void);" in rc_header and "int restart_nfsd(void);" in rc_header
+          assert "int stop_stor_apps(void);" in rc_header
+          assert "void stop_stor_apps(void);" not in rc_header
+          stop_apps = function_body(storage, "stop_stor_apps(void)")
+          assert "group_stop_status = stop_nfsd_locked();" in stop_apps
+          assert "stop_status = storage_service_stop_status_merge(stop_status, group_stop_status);" in stop_apps
+          assert "stop_nfsd()" not in stop_apps
+          assert "return stop_status;" in stop_apps
+          assert "storage_service_stop_complete" in storage_stop_policy
+          # Standalone public stops take the eject barrier. Internal callers
+          # already holding it use only private *_locked implementations.
+          for stop_name, signature in (
+              ("stop_ftp", "stop_ftp(void)"),
+              ("stop_samba", "stop_samba(int force_stop)"),
+              ("stop_dms", "stop_dms(void)"),
+              ("stop_itunes", "stop_itunes(void)"),
+              ("stop_torrent", "stop_torrent(void)"),
+              ("stop_aria", "stop_aria(void)"),
+          ):
+              locked_name = stop_name + "_locked"
+              public_body = function_body(storage, signature)
+              # Search the definition, not an earlier forward declaration or call.
+              locked_definitions = {
+                  "stop_ftp_locked": "static int\nstop_ftp_locked(int *final_presence)\n{",
+                  "stop_samba_locked": "static int\nstop_samba_locked(int force_stop)\n{",
+                  "stop_dms_locked": "static int\nstop_dms_locked(void)\n{",
+                  "stop_itunes_locked": "static int\nstop_itunes_locked(void)\n{",
+                  "stop_torrent_locked": "static int stop_torrent_locked(void)\n{",
+                  "stop_aria_locked": "static int stop_aria_locked(void)\n{",
+              }
+              locked_body = function_body(storage, locked_definitions[locked_name])
+              lock_pos = public_body.index("storage_operation_lock_acquire(file_lock)")
+              call_pos = public_body.index(locked_name + "(")
+              unlock_pos = public_body.index("file_unlock(storage_lock);")
+              assert lock_pos < call_pos < unlock_pos
+              assert public_body.count("file_unlock(storage_lock);") == 1
+              assert "if (storage_lock < 0)" in public_body and "return -1;" in public_body
+              assert public_body.index("if (storage_lock < 0)") < call_pos
+              if stop_name in ("stop_ftp", "stop_samba"):
+                  assert "kill_services" in locked_body
+                  if stop_name == "stop_ftp":
+                      assert "final_state = is_ftp_run();" in locked_body
+                      assert "*final_presence = final_state;" in locked_body
+                      assert "result = ftp_stop_status_result(status, final_state);" in locked_body
+                      assert "stop_errno = errno;" in locked_body
+                      assert "probe_errno = errno;" in locked_body
+                      assert "return result;" in locked_body
+                      assert "ftp_stop_status_result(int command_status, int final_presence)" in ftp_policy
+              else:
+                  running_check = {
+                      "stop_dms": "is_dms_run",
+                      "stop_itunes": "is_itunes_run",
+                      "stop_torrent": "is_torrent_run",
+                      "stop_aria": "is_aria_run",
+                  }[stop_name]
+                  command = "kill_services" if stop_name in (
+                      "stop_dms", "stop_itunes", "stop_torrent", "stop_aria"
+                  ) else "eval"
+                  assert "storage_service_stop_complete(command_status, " + running_check + "())" in locked_body
+                  assert command in locked_body
+                  assert "return -1;" in locked_body and "return 0;" in locked_body
+                  if stop_name in ("stop_torrent", "stop_aria"):
+                      process_suffix = "torrent" if stop_name == "stop_torrent" else "aria"
+                      assert "process_state = is_{}_run();".format(process_suffix) in locked_body
+                      assert "process_state == PROCESS_PRESENCE_ABSENT" in locked_body
+                      assert "process_state != PROCESS_PRESENCE_RUNNING" in locked_body
+                      assert "refusing name-wide stop because daemon presence is unknown" in locked_body
+                      assert "kill_services(svcs," in locked_body
+              if stop_name == "stop_ftp":
+                  assert "ftp_stop_status = stop_ftp_locked(&ftp_final_presence);" in stop_apps
+                  assert "if (ftp_stop_status != 0)" in stop_apps
+                  assert "ftp_storage_stop_needs_firewall_refresh(ftp_final_presence)" in stop_apps
+
+              else:
+                  assert "group_stop_status = " + locked_name + "(" in stop_apps, stop_name
+              assert "storage_service_stop_status_merge(stop_status, group_stop_status)" in stop_apps
+              assert "int " + signature + ";" in rc_header
+          assert "int stop_ftpsamba(void);" in rc_header
+          assert "firewall_refresh_blocked = 0;" in stop_apps
+          assert "if (need_restart_fw && !firewall_refresh_blocked)" in stop_apps
+          assert "storage_service_stop_firewall_refresh_allowed(ftp_final_presence)" in stop_apps
+          for daemon in ("torrent", "aria"):
+              assert f"{daemon}_initial_presence = is_{daemon}_run();" in stop_apps
+              assert f"{daemon}_final_presence = is_{daemon}_run();" in stop_apps
+              compact_stop_apps = " ".join(stop_apps.split())
+              assert (
+                  "storage_service_stop_firewall_refresh_needed( "
+                  f"{daemon}_initial_presence, {daemon}_final_presence)"
+              ) in compact_stop_apps
+              assert (
+                  "storage_service_stop_firewall_refresh_allowed("
+                  f"{daemon}_final_presence)"
+              ) in compact_stop_apps
+          assert "need_restart_fw |= is_torrent_run();" not in stop_apps
+          assert "need_restart_fw |= is_aria_run();" not in stop_apps
+          assert "storage_service_stop_firewall_refresh_needed" in storage_stop_policy
+          assert "PROCESS_PRESENCE_UNKNOWN" in storage_stop_policy
+          assert "storage_service_stop_firewall_refresh_needed" in storage_stop_test
+          assert "PROCESS_PRESENCE_UNKNOWN, PROCESS_PRESENCE_ABSENT" in storage_stop_test
+          assert "storage_service_stop_firewall_refresh_allowed" in storage_stop_test
+          group_stop = function_body(storage, "stop_ftpsamba(void)")
+          assert group_stop.index("storage_operation_lock_acquire(file_lock)") < group_stop.index("stop_ftp_locked(&final_presence)")
+          assert "is_run_before = is_ftp_run()" not in group_stop
+          assert group_stop.index("stop_ftp_locked(&final_presence)") < group_stop.index("ftp_stop_should_reconcile_firewall(final_presence)")
+          assert group_stop.index("ftp_stop_should_reconcile_firewall(final_presence)") < group_stop.index("control_ftp_fw()")
+          assert group_stop.index("control_ftp_fw()") < group_stop.index("stop_samba_locked(0)")
+          assert group_stop.index("stop_samba_locked(0)") < group_stop.index("file_unlock(storage_lock);")
+          assert group_stop.count("control_ftp_fw()") == 1
+          assert "PROCESS_PRESENCE_ABSENT" in ftp_policy
+          assert group_stop.count("file_unlock(storage_lock);") == 1
+          assert "storage_service_stop_status_merge" in group_stop
+          assert "stop_ftp()" not in group_stop and "stop_samba(0)" not in group_stop
+          assert "storage_service_stop_status_merge" in storage_stop_policy
+          assert "group stop success" in storage_stop_test
+          assert "second daemon failure" in storage_stop_test
+          assert "preserve first daemon failure" in storage_stop_test
+          assert "successful stop" in storage_stop_test
+          assert "command failure" in storage_stop_test
+          assert "daemon remains" in storage_stop_test
+          assert "negative process query" in storage_stop_test
+          assert "storage_service_start_firewall_refresh_needed" in storage_stop_policy
+          assert "final_presence != PROCESS_PRESENCE_RUNNING" in storage_stop_policy
+          assert "PROCESS_PRESENCE_ABSENT" in ftp_policy
+          assert "PROCESS_PRESENCE_UNKNOWN" in daemon_wait_policy and "EIO" in daemon_wait_policy
+          assert "PROCESS_PRESENCE_UNKNOWN" in ftp_test and "EACCES" in ftp_test
+          assert "service_daemon_wait_for_stable_presence" in ftp_test
+          for restart_name, stop_name, start_call_marker, operation in (
+              ("restart_dms", "stop_dms", "run_dms_with_enable_state(force_rescan, service_enabled)", "DLNA"),
+              ("restart_itunes", "stop_itunes", "run_itunes_with_enable_state(service_enabled)", "Firefly"),
+              ("restart_torrent", "stop_torrent", "run_torrent_with_enable_state(&daemon_started, service_enabled)", "Transmission"),
+              ("restart_aria", "stop_aria", "run_aria_with_enable_state(&daemon_started, service_enabled)", "Aria"),
+          ):
+              restart_body = function_body(storage, restart_name + "(")
+              lock_acquire = restart_body.index("storage_operation_lock_acquire(file_lock)")
+              enable_read = restart_body.index("storage_service_enabled_status(")
+              mount_inventory = restart_body.index('mount_status = storage_has_mounted_devices("restarting ' + operation + '")')
+              preflight = restart_body.index("storage_service_restart_preflight_status(")
+              preflight_failure = restart_body.index("if (preflight_status != 0)")
+              stop_call = restart_body.index("stop_status = " + stop_name + "_locked()")
+              stop_failure = restart_body.index("if (stop_status != 0)")
+              start_gate = restart_body.index("mount_status > 0")
+              start_call = restart_body.index(start_call_marker)
+              unlock = restart_body.index("file_unlock(storage_lock);")
+              assert lock_acquire < enable_read < mount_inventory < preflight < preflight_failure < stop_call
+              assert stop_call < stop_failure < start_gate < start_call < unlock
+              assert restart_body.index("goto out;", preflight_failure) < stop_call
+              assert "if (mount_status < 0)" not in restart_body
+              assert restart_body.count("file_unlock(storage_lock);") == 1
+              if restart_name in ("restart_torrent", "restart_aria"):
+                  assert "storage_service_start_firewall_refresh_needed(" in restart_body
+                  assert "daemon_started" in restart_body
+                  assert "is_run_after != PROCESS_PRESENCE_ABSENT" in restart_body
+                  assert "is_run_after != PROCESS_PRESENCE_RUNNING" in restart_body
+                  assert "cannot verify daemon after restart; skipping firewall/UPnP refresh" in restart_body
+          nfs_enabled_read = function_body(storage, "nfsd_enabled_config_read(int *enabled)")
+          nfs_start_impl = function_body(storage, "run_nfsd_enabled_locked(int enabled)")
+          run_nfsd_locked = function_body(storage, "run_nfsd_locked(void)")
+          config_read_call = "nfsd_enabled_config_read(&enabled)"
+          assert 'nvram_get_checked("nfsd_enable", &value)' in nfs_enabled_read
+          assert "storage_nfs_enabled_status(api_result, saved_errno" in nfs_enabled_read
+          assert config_read_call in run_nfsd_locked
+          assert run_nfsd_locked.index(config_read_call) < run_nfsd_locked.index("if (config_status != 0)")
+          assert "write_nfsd_exports()" not in run_nfsd_locked
+          assert "return -1;" in run_nfsd_locked
+          assert "run_nfsd_enabled_locked(enabled)" in run_nfsd_locked
+          assert 'nvram_invmatch("nfsd_enable", "1")' not in run_nfsd_locked
+          assert "if (!enabled)" in nfs_start_impl
+          assert "write_nfsd_exports()" in nfs_start_impl
+          assert "storage_nfs_export_may_start" in nfs_start_impl
+          assert nfs_start_impl.index("storage_nfs_export_may_start") < nfs_start_impl.index('eval("/usr/bin/nfsd.sh", "start")')
+          nfs_reload_impl = function_body(storage, "reload_nfsd_enabled_locked(int enabled)")
+          reload_nfsd_locked = function_body(storage, "reload_nfsd_locked(void)")
+          assert config_read_call in reload_nfsd_locked
+          assert "reload_nfsd_enabled_locked(enabled)" in reload_nfsd_locked
+          assert "write_nfsd_exports()" not in reload_nfsd_locked
+          assert "if (!enabled)" in nfs_reload_impl
+          assert "storage_nfs_export_may_start" in nfs_reload_impl
+          assert nfs_reload_impl.index("storage_nfs_export_may_start") < nfs_reload_impl.index('eval("/usr/bin/nfsd.sh", "reload")')
+          start_apps = function_body(storage, "start_stor_apps(void)")
+          assert "run_nfsd_locked()" in start_apps and "run_nfsd()" not in start_apps
+          restart_nfsd = function_body(storage, "int restart_nfsd(void)")
+          lock_acquire = restart_nfsd.index("storage_operation_lock_acquire(file_lock)")
+          config_read = restart_nfsd.index("nfsd_enabled_config_read(&nfsd_enabled)")
+          config_error = restart_nfsd.index("if (config_status != 0)", config_read)
+          mount_inventory = restart_nfsd.index("mount_count = count_stor_mountpoint()")
+          stop_call = restart_nfsd.index("if (stop_nfsd_locked() != 0)")
+          start_call = restart_nfsd.index("run_nfsd_enabled_locked(nfsd_enabled)")
+          assert lock_acquire < config_read < config_error < mount_inventory < stop_call < start_call
+          assert "file_unlock(storage_lock)" in restart_nfsd
+          assert 'nvram_match("nfsd_enable", "1")' not in restart_nfsd
+          # FTP and Samba public restarts must share the same cross-process
+          # eject barrier used by mdev and safe removal, without nesting it
+          # inside start_stor_apps()/stop_stor_apps() locked callers.
+          ftp_restart = function_body(storage, "restart_ftpd(void)")
+          enable_gate = ftp_restart.index("ftp_read_enabled_status(&ftp_enabled)")
+          mount_gate = ftp_restart.index('mount_status = storage_has_mounted_devices("restarting FTP")')
+          preflight_gate = ftp_restart.index("storage_service_restart_preflight_status(")
+          stop_gate = ftp_restart.index("stop_status = stop_ftp_locked(&final_presence)")
+          failed_stop_gate = ftp_restart.index("if (stop_status != 0)")
+          failed_firewall_gate = ftp_restart.index("if (ftp_stop_should_reconcile_firewall(final_presence))", failed_stop_gate)
+          failed_firewall_call = ftp_restart.index("firewall_status = control_ftp_fw()", failed_firewall_gate)
+          failed_abort = ftp_restart.index("goto out;", failed_firewall_call)
+          ftp_start = ftp_restart.index("start_status = run_ftp_with_enable_state(NULL, ftp_enabled);")
+          unlock = ftp_restart.index("file_unlock(storage_lock);")
+          assert ftp_restart.index("storage_operation_lock_acquire(file_lock)") < enable_gate < mount_gate < preflight_gate < stop_gate
+          assert stop_gate < failed_stop_gate < failed_firewall_gate < failed_firewall_call < failed_abort < ftp_start < unlock
+          assert failed_abort > stop_gate
+          assert "restart_status = rc_first_service_start_status(stop_status, firewall_status)" in ftp_restart
+          assert "start_status = run_ftp();" not in ftp_restart
+          assert ftp_restart.count("file_unlock(storage_lock);") == 1
+          samba_restart = function_body(storage, "int restart_smbd(void)")
+          samba_enable = samba_restart.index("samba_read_runtime_enabled_status(&samba_enabled)")
+          samba_wins = samba_restart.index('samba_read_boolean_status("wins_enable", 1, &wins_enabled)')
+          samba_mount = samba_restart.index('mount_status = storage_has_mounted_devices("restarting Samba")')
+          samba_preflight = samba_restart.index("storage_service_restart_preflight_status(")
+          samba_stop = samba_restart.index("stop_status = stop_samba_locked(1)")
+          samba_absent = samba_restart.index('samba_require_daemon_absent("smbd", "after restart stop")')
+          samba_action = samba_restart.index("samba_storage_restart_action_for(samba_enabled,")
+          samba_unlock = samba_restart.index("file_unlock(storage_lock);")
+          assert samba_restart.index("storage_operation_lock_acquire(file_lock)") < samba_enable < samba_wins < samba_mount < samba_preflight < samba_stop
+          assert samba_stop < samba_absent < samba_action < samba_unlock
+          assert samba_action < samba_restart.index("samba_status = run_samba();") < samba_unlock
+          assert samba_action < samba_restart.index("samba_status = start_wins();") < samba_unlock
+          assert "nvram_match(" not in samba_restart
+          assert samba_restart.count("file_unlock(storage_lock);") == 1
+          assert 'action_result = rc_notify_merge_action_result(action_result, restart_nfsd());' in rc and 'ret = stop_nfsd();' in rc
+          assert 'ret = stop_ftpsamba();' in rc
+          for applet_call in (
+              'ret = stop_ftp();', 'ret = stop_samba(0);',
+              'ret = stop_dms();', 'ret = stop_itunes();',
+              'ret = stop_torrent();', 'ret = stop_aria();',
+          ):
+              assert applet_call in rc
+          assert "storage_service_stop_status_merge" in storage_stop_policy
+          # The CI ash binary is built from the same version/config used by firmware.
+          assert "PKG_VERSION:=1.24" in busybox_package
+          assert "SRC_DIR=./busybox-1.24.x" in busybox_package
+          assert "# Busybox version: 1.24.2" in busybox_config
+          # Keep the production DHCP retry call linked to its shared policy helper.
+          assert '#include "udhcpc_script_policy.h"' in busybox_dhcpc
+          # Six DHCPACK failure paths cover both initial acquisition and
+          # active-lease retry transitions: subnet mask, lease time, T1/T2
+          # option shape, T1/T2 ordering, ARP probe, and event-script failure.
+          assert busybox_dhcpc.count("udhcpc_script_failure_prepare_retry(") == 12
+          assert "if (!udhcpc_subnet_mask_option_valid(&packet))" in busybox_dhcpc
+          assert "invalid DHCP subnet mask option; deferring ACK" in busybox_dhcpc
+          assert busybox_dhcpc.index("invalid DHCP subnet mask option; deferring ACK") < busybox_dhcpc.index("script_status = udhcp_run_script(&packet, script_name);")
+          assert "udhcp_script_failure_prepare_retry(" not in busybox_dhcpc
+          assert "static inline void udhcpc_script_failure_prepare_retry(" in busybox_udhcpc_policy
+          # DHCPv6 DUID is shared user-space policy; both firmware package and
+          # the standalone host BusyBox build must provide its source include.
+          assert '#include "dhcp6c_duid_file_policy.h"' in busybox_dhcp6c_common
+          assert "#include <sys/uio.h>" in busybox_dhcp6c_common
+          assert "EXTRA_CFLAGS += -I$(ROOTDIR)/user/shared/src" in busybox_package
+          assert "CONFIG_EXTRA_CFLAGS" in busybox_flags
+          host_busybox_step = workflow.split("- name: Build firmware BusyBox 1.24.2 and run Optware lifecycle regressions under ash", 1)[1].split("- name: Compile and run storage eject inventory regression", 1)[0]
+          assert "CONFIG_EXTRA_CFLAGS" in host_busybox_step
+          assert "trunk/user/shared/src" in host_busybox_step
+          assert "grep -Fqx" in host_busybox_step
+          assert host_busybox_step.index("CONFIG_EXTRA_CFLAGS") < host_busybox_step.index('make -C "$busybox_dir" -j2 busybox')
+          assert "CONFIG_DATE=y" in busybox_config
+          for feature in ("CONFIG_ASH", "CONFIG_FEATURE_SH_IS_ASH", "CONFIG_ASH_CMDCMD", "CONFIG_AWK", "CONFIG_FLOCK"):
+              assert f"{feature}=y" in busybox_config
+          assert 'busybox_id="1.24.x"' in busybox_configure
+          assert 'busybox_cf="$ROOTDIR/configs/boards/busybox.config"' in busybox_configure
+          assert 'cp -fL "$busybox_cf" "$busybox_tf"' in busybox_configure
+          for feature in ("CONFIG_ASH", "CONFIG_FEATURE_SH_IS_ASH", "CONFIG_ASH_CMDCMD", "CONFIG_AWK", "CONFIG_FLOCK"):
+              assert f'func_disable_busybox_param "{feature}"' not in busybox_configure
+
+          # Child service fixtures must execute under the tested ash binary too.
+          for opt_test in (opt_teardown_test, opt_startup_test):
+              assert "OPTWARE_TEST_SHELL" in opt_test
+              assert "write_mock" in opt_test
+              assert "printf '#!%s" in opt_test
+              assert 'cat > "$tmpdir/' not in opt_test
+
+          busybox_paths = (
+              "trunk/configs/boards/busybox.config",
+              "trunk/configure",
+              "trunk/user/busybox/Makefile",
+              "trunk/user/busybox/busybox-1.24.x/**",
+          )
+          for path in busybox_paths:
+              assert push_filters.count(path) == 1
+              assert pr_filters.count(path) == 1
+
+          # service_start_status.c now imports the shared process inventory API.
+          service_start_build = workflow.split(
+              "- name: Compile and run RC service launch status regression", 1
+          )[1].split("\n      - name:", 1)[0]
+          assert "-I trunk/user/shared/src -I trunk/user/rc/src" in service_start_build
+          for header_path in (
+              "trunk/user/rc/src/optional_daemon_policy.h",
+              "trunk/user/shared/src/process_inventory.h",
+          ):
+              assert push_filters.count(header_path) == 1
+              assert pr_filters.count(header_path) == 1
+
+          print("USB storage hotplug full caller graph, lock ordering and teardown contracts: PASS")
+          PY
+
+      - name: Verify checked storage eject and firmware persistence gates
+        run: python3 scripts/check_storage_safe_remove.py + optware_file + '" 755 <<EOF') in opt_mount
+          assert 'optware_lifecycle_validate_opt_path "$_optware_default_root" "$_optware_default_target" file' in opt_lock
           # and must not unmount or detach UBI underneath a running startup hook.
           # Internal MTD/UBI startup reports the real opt-mount result and
           # retries from PID 1's deferred alarm loop without blocking it.
