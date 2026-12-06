@@ -283,11 +283,20 @@ jobs:
           init_call = pending_body.index("err = mtk_hw_init(eth);")
           failed_init_gate = pending_body.index("if (err)", init_call)
           failed_init_exit = pending_body.index("goto out_unlock;", failed_init_gate)
-          phy_init = pending_body.index("phy_init_hw(")
-          phy_init_failure = pending_body.index("if (err)", phy_init)
-          skip_failed_phy = pending_body.index("__clear_bit(i, &restart);", phy_init_failure)
+          phy_loop_start = pending_body.index("if (!test_bit(i, &restart))", failed_init_exit)
+          phy_loop_end = pending_body.index("/* restart DMA and enable IRQs */", phy_loop_start)
+          phy_loop = pending_body[phy_loop_start:phy_loop_end]
+          phy_init = phy_loop.index("phy_init_hw(")
+          phy_ready = phy_loop.index("mtk_eth_restart_phy_ready(")
+          skip_failed_phy = phy_loop.index("__clear_bit(i, &restart);", phy_ready)
           reopen = pending_body.index("err = dev_open(eth->netdev[i]);")
-          assert failed_init_gate < failed_init_exit < phy_init < phy_init_failure < skip_failed_phy < reopen
+          assert failed_init_gate < failed_init_exit < phy_loop_start < phy_init < phy_ready < skip_failed_phy < reopen
+          assert "if (!test_bit(i, &restart))" in phy_loop
+          assert "phy_present = !!(eth->netdev[i] && eth->netdev[i]->phydev);" in phy_loop
+          assert "if (!eth->mac[i] || !eth->netdev[i] || !phy_present)" in phy_loop
+          assert "else if (fixed_link)" in phy_loop
+          assert "test_phy_reinitialization_gates_only_requested_interfaces" in restart_test
+          assert "return restart_requested && phy_present && phy_init_status == 0;" in restart_policy
           assert pending_body.count("first_error = mtk_eth_restart_record_error(first_error, err);") == 2
           assert "if (first_error)" in pending_body and "err = first_error;" in pending_body
           assert "mtk_open(" not in pending_body

@@ -20,6 +20,16 @@ test_only_present_running_interfaces_are_restarted(void)
 }
 
 static void
+test_phy_reinitialization_gates_only_requested_interfaces(void)
+{
+	assert(!mtk_eth_restart_phy_ready(0, 1, 0));
+	assert(!mtk_eth_restart_phy_ready(1, 0, 0));
+	assert(mtk_eth_restart_phy_ready(1, 1, 0));
+	assert(!mtk_eth_restart_phy_ready(1, 1, -EIO));
+	assert(!mtk_eth_restart_phy_ready(1, 1, -ETIMEDOUT));
+}
+
+static void
 test_restart_first_error_keeps_the_first_failure(void)
 {
 	assert(mtk_eth_restart_record_error(0, -EIO) == -EIO);
@@ -32,6 +42,7 @@ main(void)
 {
 	test_missing_or_administratively_down_interfaces_are_not_restarted();
 	test_only_present_running_interfaces_are_restarted();
+	test_phy_reinitialization_gates_only_requested_interfaces();
 	test_restart_first_error_keeps_the_first_failure();
 	return 0;
 }

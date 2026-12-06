@@ -24,4 +24,12 @@ mtk_eth_restart_record_error(int first_error, int status)
 	return first_error ? first_error : status;
 }
 
+/* Reopen only an originally active interface with a present, initialized PHY. */
+static inline int
+mtk_eth_restart_phy_ready(int restart_requested, int phy_present,
+			  int phy_init_status)
+{
+	return restart_requested && phy_present && phy_init_status == 0;
+}
+
 #endif

@@ -2518,13 +2518,28 @@ static void mtk_pending_work(struct work_struct *work)
 	}
 
 	for (i = 0; i < MTK_MAC_COUNT; i++) {
-		if (!eth->mac[i] ||
-		    of_phy_is_fixed_link(eth->mac[i]->of_node))
+		int phy_present, fixed_link;
+
+		if (!test_bit(i, &restart))
 			continue;
-		err = phy_init_hw(eth->netdev[i]->phydev);
-		if (err) {
-			dev_err(eth->dev, "%s: PHY init failed: %d\n",
-				eth->netdev[i]->name, err);
+
+		phy_present = !!(eth->netdev[i] && eth->netdev[i]->phydev);
+		fixed_link = !!(eth->mac[i] &&
+				of_phy_is_fixed_link(eth->mac[i]->of_node));
+		if (!eth->mac[i] || !eth->netdev[i] || !phy_present)
+			err = -ENODEV;
+		else if (fixed_link)
+			err = 0;
+		else
+			err = phy_init_hw(eth->netdev[i]->phydev);
+
+		if (!mtk_eth_restart_phy_ready(
+				!!test_bit(i, &restart), phy_present, err)) {
+			if (!err)
+				err = -ENODEV;
+			dev_err(eth->dev,
+				"%s: PHY init unavailable/failed; interface remains down: %d\n",
+				eth->netdev[i] ? eth->netdev[i]->name : "unknown", err);
 			__clear_bit(i, &restart);
 			first_error = mtk_eth_restart_record_error(first_error, err);
 		}
