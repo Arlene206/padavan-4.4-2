@@ -1,4 +1,10 @@
 # Development log archive index
+## 2026-12-06 rolling-window catch-up rotation
+
+- [part-063.md](2026/12/part-063.md) — 101 complete records preserved verbatim in chronological order, from **2026-12-06 19:18 CST (UTC+8) — Report DHCPv6 DUID cleanup failures without losing the primary error** through **2026-12-06 — Retry managed home-link removal after EINTR**; 122424 UTF-8 bytes; Git blob `d8588f8d8f00d0e087c1a3f01d43d4d22851241d`.
+- The pre-rotation root contained 121 dated records (source blob `945c2de1f95cbaedfa94885752127e6770a01ecf`). The oldest 101 were archived without rewriting; the newest 20 remain in root `dev_log.md`, followed by this rotation checkpoint (21 root records total).
+
+| `docs/dev-log/2026/12/part-063.md` | 101 | 2026-12-06 19:18 CST (UTC+8) — Report DHCPv6 DUID cleanup failures without losing the primary error → 2026-12-06 — Retry managed home-link removal after EINTR | 122424 | `d8588f8d8f00d0e087c1a3f01d43d4d22851241d` |
 | `docs/dev-log/2026/12/part-062.md` | 100 | 2026-12-06 UTC — Make reset_ss publication directory-race safe → 2026-12-06 19:11 CST (UTC+8) — Exclude kernel threads and zombies from AliyunDrive executable inventory | 93498 | `0281211526e7d732142ae7b8cbbee951afa6dd94` |
 | `docs/dev-log/2026/12/part-061.md` | 100 | 2026-12-05 — Align 802.1X signal helper checker with wrapped C declaration → 2026-12-06 — Make Optware default-hook staging recover from stale candidates | 94949 | `dfee1d1d1da02528084f173ae9014586d2050c52` |
 | `docs/dev-log/2026/12/part-060.md` | 100 | 2026-12-05 UTC — Synchronize process comm-boundary static checker → 2026-12-05 UTC — Fail 802.1X startup when signal registration fails | 90019 | `4bcd3e47e3323e72b203659c0c3c6b009cc3969b` |
