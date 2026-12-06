@@ -1,3 +1,9 @@
+## 2026-12-06 UTC — Align radio aggregate assertions with main/guest/APCLI/WDS coverage
+
+- Wireless #47634186280 on source SHA 5f44539161a30d6edcfccabbb488319b1a4efc3a compiled and ran the expanded seven-slot C policy test successfully, but the following Python contract step failed because it still required the former WDS-only loop (i=3..6) and the old “WDS3 at index six” comment.
+- The runtime loop now intentionally covers every production position 0..6, including main AP, guest AP, AP-client and WDS0–WDS3. Updated the checker to assert the new all-slot loop and exact seven-entry aggregate call; no production source behavior changed.
+- On 5f445391, AI handoff #47634186331 and workflow-size #47634186281 passed. XY-C1 #47634186261 remains in progress; the source-equivalent MLME build #47633450798 on 7a56680 is still in progress at Build. The later 52d2567 XY run completed successfully with Build/TRX/artifact skipped (test/workflow/docs-only delta), so it is not L3 evidence. Hardware L4 NOT VERIFIED.
+
 ## 2026-12-06 UTC — Cover all seven radio interface positions as sole active VIFs
 
 - Corrected Wireless #47633945311 on 52d25677c3299ad354c088962e941c5d081c7274 now PASS: GNU89 policy build/runtime, updated seven-slot assertion and both-band VIF array contract all succeeded. AI handoff #47633945278 and workflow-size #47633945270 also PASS.

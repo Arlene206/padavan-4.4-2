@@ -2116,9 +2116,9 @@ jobs:
           assert "test_radio_interface_aggregate_preserves_or_semantics_and_probe_errors" in test
           test_compact = "".join(test.split())
           assert "snapshots[0].status=-EACCES" in test_compact
-          assert "WDS3 at index six" in test
-          assert "for(i=3;i<7;++i)" in test_compact
-          assert "wireless_radio_interfaces_any_up_status(snapshots,7,&is_up)!=0" in test_compact
+          assert "main AP, guest AP, AP-client and WDS0–WDS3" in test
+          assert "for(i=0;i<7;++i)" in test_compact
+          assert test_compact.count("wireless_radio_interfaces_any_up_status(snapshots,7,&is_up)!=0") == 1
           assert "wireless_radio_interfaces_any_up_status(snapshots,3,&is_up)!=-EACCES" in test_compact
 
           print("Control radio tri-state virtual-interface snapshot contract: PASS")
