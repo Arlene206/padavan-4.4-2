@@ -1,3 +1,10 @@
+## 2026-12-06 — Retry interrupted /proc/mtd discovery reads
+
+- mtd_dev_idx() used fopen()/fgets() to enumerate /proc/mtd. A signal-interrupted stdio read could prematurely end enumeration and misreport a present flash partition as missing, while the adjacent /dev/mtdN open and device reads already used bounded EINTR retries.
+- Replaced stdio enumeration with an incremental line parser backed by process_io_open_with_retry() and process_io_read_with_retry(). It preserves lines across short/chunked reads, skips an overlong line without desynchronizing following entries, returns ENOENT only after a complete scan, and preserves hard read errors.
+- Added six fault-injected cases: EINTR then chunked success, overlong-line recovery, missing partition, hard read failure, exact bounded EINTR exhaustion and missing callback. Flash MTD source contract now checks procfs integration and both workflow path filters include the new policy header.
+- Parent main was d4c6a6bc7dd3575dc38eca00fff6e33ae48de74b. Exact parent Flash MTD workflow #47655503872 PASS (including workflow dependency coverage), AI handoff #47655503914 PASS, EEPROM MTD #47655252205 PASS and HTTPD #47655252210 PASS. Parent XY-C1 #47654923041 remains IN_PROGRESS at Build; it predates the procfs change and cannot validate it. New exact-head MTD and XY-C1 checks are required. Physical-router L4 NOT VERIFIED.
+
 ## 2026-12-06 — Enforce MTD workflow path-filter dependency coverage
 
 - The Flash MTD workflow already watches `flash_mtd.c`, its ioctl retry policy/header test, the shared `process_io_retry_policy.h` used by `mtd_dev_open()`, and its source checker in both `push.paths` and `pull_request.paths`.

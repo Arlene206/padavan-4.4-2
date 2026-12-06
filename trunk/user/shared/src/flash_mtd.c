@@ -25,6 +25,7 @@
 #include <errno.h>
 
 #include "process_io_retry_policy.h"
+#include "flash_mtd_proc_policy.h"
 #include "flash_mtd_ioctl_retry_policy.h"
 #include "flash_mtd_read_status_policy.h"
 #include "flash_mtd_bad_block_policy.h"
@@ -53,33 +54,27 @@ struct mtd_info {
 int
 mtd_dev_idx(const char *mtd_part)
 {
-	FILE *fp;
-	char line[128], bnm[64], *p;
-	int idx, ret_idx = -1;
+	int fd;
+	int idx;
+	int saved_errno;
 
-	if (!mtd_part || !*mtd_part)
+	if (!mtd_part || !*mtd_part) {
+		errno = EINVAL;
 		return -1;
-	if (!(fp = fopen("/proc/mtd", "r")))
-		return -1;
-
-	fgets(line, sizeof(line), fp); //skip the 1st line
-	while (fgets(line, sizeof(line), fp)) {
-		if (sscanf(line, "mtd%d: %*s %*s \"%63s\"", &idx, bnm) != 2)
-			continue;
-		
-		/* strip tailed " character, if present. */
-		if ((p = strchr(bnm, '"')) != NULL)
-			*p = '\0';
-		
-		if (strcmp(mtd_part, bnm) == 0) {
-			ret_idx = idx;
-			break;
-		}
 	}
+	fd = process_io_open_with_retry("/proc/mtd", O_RDONLY,
+					process_io_system_open, NULL);
+	if (fd < 0)
+		return -1;
 
-	fclose(fp);
+	idx = flash_mtd_proc_mtd_index_with_reader(
+		fd, mtd_part, process_io_system_read, NULL);
+	saved_errno = errno;
+	(void)close(fd);
+	if (idx < 0)
+		errno = saved_errno;
 
-	return ret_idx;
+	return idx;
 }
 
 static int

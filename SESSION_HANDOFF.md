@@ -1,31 +1,30 @@
 ## Current repository state
 
-- Main-only continuous development. This commit is based on the immediately observed main SHA `da353116f933791018a978ef03eca50d3d7ee4cc`; fetch live main before the next write.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only.
-- Production MTD source SHA `55d633c50c3ef380fa723e435a5746e1bbcc9239`: Flash MTD #47654922934 PASS (GNU89/ASan/UBSan ioctl/open/absolute-seek regressions and source contract), shared-stdio #47654922918 PASS, Process lifecycle #47654922969 PASS.
-- Exact head `da353116f933791018a978ef03eca50d3d7ee4cc`: EEPROM MTD #47655252205 PASS after the checker was aligned with the shared absolute-seek helper; AI handoff #47655252194 PASS; MiniUPnP select #47655252181, NFQUEUE #47655252207, UDP #47655252208 and 802.1x #47655252209 PASS.
-- AliDDNS target BusyBox 1.24 `mv -T`/exact-rename contract #47654665763 PASS; injected retry-lock symlink race/lifecycle #47653083753 PASS.
-- XY-C1 #47654923041 for production source `55d633c50c3ef380fa723e435a5746e1bbcc9239` is still IN_PROGRESS at Build XY-C1; TRX verification and artifact upload remain pending. No firmware L3 claim.
-- HTTPD authentication/security run #47655252210 was IN_PROGRESS on exact head `da353116f933791018a978ef03eca50d3d7ee4cc` at last poll.
+- Main-only continuous development. This /proc/mtd reliability slice is parented to main SHA d4c6a6bc7dd3575dc38eca00fff6e33ae48de74b; fetch live main and exact-head Actions before the next write.
+- Frozen backup branch backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807, read-only.
+- Production MTD SHA 55d633c50c3ef380fa723e435a5746e1bbcc9239 passed Flash MTD host #47654922934 (GNU89/ASan/UBSan ioctl/open/absolute-seek tests), shared-stdio #47654922918 and Process lifecycle #47654922969. EEPROM MTD #47655252205 PASS after its checker was aligned with SEEK_SET helper.
+- Exact parent d4c6: Flash MTD workflow dependency/filter contract #47655503872 PASS; AI handoff #47655503914 PASS; HTTPD #47655252210 PASS. AliDDNS target BusyBox 1.24 mv -T/source contract #47654665763 PASS; retry-lock lifecycle #47653083753 PASS.
+- New source slice replaces mtd_dev_idx() stdio /proc/mtd enumeration with incremental reads through bounded process_io_open_with_retry()/process_io_read_with_retry(). New policy header preserves partial lines, skips overlong rows, preserves hard errors and only returns ENOENT after a completed scan. Six new fault-injected tests and source/workflow path contracts are part of the pending exact-head host check.
+- Parent XY-C1 #47654923041 for production source SHA 55d633c is still IN_PROGRESS at Build, TRX/artifact pending. It predates the new /proc/mtd parser and does not validate this slice. Require a new exact-head XY-C1 Build/TRX/artifact PASS before firmware L3.
 - Physical-router L4 remains NOT VERIFIED.
 
 ## Active task
 
-1. Verify this commit's exact-head Flash MTD workflow. Its source contract now checks that all MTD production/helper/test/checker paths remain in both push and pull_request filters.
-2. Continue polling XY-C1 #47654923041 through Build, TRX verification and artifact upload; require all to PASS on its exact production-source tree before L3.
-3. Poll HTTPD #47655252210 and inspect any failure from the exact job log. Keep the frozen backup read-only.
+1. Verify exact-head Flash MTD GNU89/ASan/UBSan tests and source-contract coverage for bounded /proc/mtd discovery, including the new header in push and pull_request filters.
+2. Verify a fresh exact-head XY-C1 Build, TRX output and artifact upload for the updated MTD production source.
+3. Inspect any failures from exact-SHA logs and continue independent source-backed fixes while unrelated Actions are pending. Keep frozen backup read-only.
 
 ## Verification boundary
 
-- MTD production source `55d633c50c3ef380fa723e435a5746e1bbcc9239`: Flash MTD #47654922934 PASS; shared-stdio #47654922918 PASS; Process lifecycle #47654922969 PASS.
-- EEPROM MTD #47655252205 PASS and AI handoff #47655252194 PASS on exact head `da353116f933791018a978ef03eca50d3d7ee4cc`.
-- AliDDNS BusyBox target compatibility #47654665763 PASS; retry-lock lifecycle #47653083753 PASS.
-- XY-C1 #47654923041 remains IN_PROGRESS at Build; TRX/artifact pending. HTTPD #47655252210 was IN_PROGRESS at last poll.
-- Physical-router L4 remains NOT VERIFIED.
+- Exact parent d4c6: Flash MTD workflow dependency/path-filter contract #47655503872 PASS; AI handoff #47655503914 PASS; HTTPD #47655252210 PASS.
+- Prior production source 55d633c: Flash MTD host #47654922934 PASS for ioctl/open/absolute-seek helper tests, shared-stdio #47654922918 PASS, Process lifecycle #47654922969 PASS and EEPROM source contract #47655252205 PASS. These do not exercise the new /proc/mtd parser.
+- New procfs policy, production integration, six injected tests and exact-head Actions are PENDING at commit time; no host PASS is claimed for this slice.
+- XY-C1 #47654923041 remains in progress on the older production source; no firmware L3. Physical-router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch live main and confirm backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`. First inspect the new exact-head Flash MTD run for the push/pull_request path-filter contract. Then poll XY-C1 #47654923041 through Build, TRX verification and artifact upload; no L3 until all three pass on the production-source SHA. Check HTTPD #47655252210 for completion or inspect its failure log. Physical-router L4 NOT VERIFIED.
+Fetch live main and verify frozen backup SHA 72f4f157a084f8184b9597ca5bf334b8080e5807. Poll the exact-head Flash MTD workflow until every GNU89/ASan/UBSan test and procfs/source-contract step PASS; inspect any failure log. Poll the new exact-head XY-C1 through Build, TRX verification and artifact upload, requiring all PASS on this source tree before L3. Parent d4c6 MTD and AI workflow checks passed, but they predate the procfs source change.
+
 
 ## Mandatory handoff checkpoint
 

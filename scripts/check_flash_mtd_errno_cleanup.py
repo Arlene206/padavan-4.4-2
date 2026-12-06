@@ -54,6 +54,29 @@ assert '#include "process_io_retry_policy.h"' in SOURCE
 assert "process_io_open_with_retry(mtd_dev, flags" in body
 assert "process_io_system_open, NULL" in body
 assert "open(mtd_dev, flags)" not in body
+
+assert '#include "flash_mtd_proc_policy.h"' in SOURCE
+proc_start = SOURCE.index("mtd_dev_idx(")
+proc_brace = SOURCE.index("{", proc_start)
+proc_depth = 0
+proc_end = None
+for pos in range(proc_brace, len(SOURCE)):
+    if SOURCE[pos] == "{":
+        proc_depth += 1
+    elif SOURCE[pos] == "}":
+        proc_depth -= 1
+        if proc_depth == 0:
+            proc_end = pos
+            break
+assert proc_end is not None, "mtd_dev_idx() body is unbalanced"
+proc_body = SOURCE[proc_brace + 1:proc_end]
+assert 'process_io_open_with_retry("/proc/mtd", O_RDONLY' in proc_body
+assert "flash_mtd_proc_mtd_index_with_reader(" in proc_body
+assert "process_io_system_read, NULL" in proc_body
+assert "fopen(" not in proc_body and "fgets(" not in proc_body
+PROC_POLICY = (ROOT / "trunk/user/shared/src/flash_mtd_proc_policy.h").read_text(encoding="utf-8")
+assert "process_io_read_with_retry(" in PROC_POLICY
+assert "errno = ENOENT;" in PROC_POLICY
 TEST = (ROOT / "trunk/user/shared/src/tests/flash_mtd_ioctl_retry_policy.c").read_text(encoding="utf-8")
 for marker in (
     "test_errno_less_failure_is_normalized();",
@@ -76,6 +99,12 @@ for marker in (
     "test_absolute_mtd_seek_retry_budget_is_bounded();",
     "test_absolute_mtd_seek_hard_error_is_not_retried();",
     "test_absolute_mtd_seek_rejects_missing_callback();",
+    "test_proc_mtd_index_retries_eintr_and_reassembles_chunks();",
+    "test_proc_mtd_index_skips_overlong_line();",
+    "test_proc_mtd_index_reports_missing_partition();",
+    "test_proc_mtd_index_preserves_hard_read_error();",
+    "test_proc_mtd_index_bounds_interrupted_read_retries();",
+    "test_proc_mtd_index_rejects_missing_reader();",
 ):
     assert marker in TEST
 
@@ -93,6 +122,7 @@ for line in WORKFLOW.splitlines():
 required_paths = (
     "trunk/user/shared/src/flash_mtd.c",
     "trunk/user/shared/src/flash_mtd_ioctl_retry_policy.h",
+    "trunk/user/shared/src/flash_mtd_proc_policy.h",
     "trunk/user/shared/src/process_io_retry_policy.h",
     "trunk/user/shared/src/tests/flash_mtd_ioctl_retry_policy.c",
     "scripts/check_flash_mtd_errno_cleanup.py",
@@ -105,4 +135,4 @@ for event_name in ("push", "pull_request"):
             f"{event_name} path filter omits {required_path}"
         )
 
-print("flash MTD ioctl, open, absolute-seek and push/PR dependency-trigger contract: PASS")
+print("flash MTD procfs/ioctl/open/seek retry and push/PR dependency-trigger contract: PASS")

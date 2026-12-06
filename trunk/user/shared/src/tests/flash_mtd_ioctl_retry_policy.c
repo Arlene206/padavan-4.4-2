@@ -4,6 +4,7 @@
 #include <string.h>
 #include <fcntl.h>
 #include "process_io_retry_policy.h"
+#include "flash_mtd_proc_policy.h"
 
 #include "flash_mtd_ioctl_retry_policy.h"
 
@@ -252,6 +253,147 @@ test_absolute_mtd_seek_rejects_missing_callback(void)
     assert(errno == EINVAL);
 }
 
+
+struct fake_proc_reader {
+    const char *data;
+    size_t length;
+    size_t offset;
+    size_t max_chunk;
+    int interruptions_remaining;
+    int failure_errno;
+    int calls;
+    int expected_fd;
+};
+
+static ssize_t
+fake_proc_read(int fd, void *buffer, size_t length, void *context)
+{
+    struct fake_proc_reader *fake = (struct fake_proc_reader *)context;
+    size_t copied;
+
+    ++fake->calls;
+    assert(fd == fake->expected_fd);
+    if (fake->interruptions_remaining > 0) {
+        --fake->interruptions_remaining;
+        errno = EINTR;
+        return -1;
+    }
+    if (fake->failure_errno) {
+        errno = fake->failure_errno;
+        return -1;
+    }
+    if (fake->offset >= fake->length)
+        return 0;
+
+    copied = fake->length - fake->offset;
+    if (copied > length)
+        copied = length;
+    if (fake->max_chunk > 0 && copied > fake->max_chunk)
+        copied = fake->max_chunk;
+    memcpy(buffer, fake->data + fake->offset, copied);
+    fake->offset += copied;
+    return (ssize_t)copied;
+}
+
+static void
+test_proc_mtd_index_retries_eintr_and_reassembles_chunks(void)
+{
+    static const char fixture[] =
+        "dev:    size   erasesize  name\n"
+        "mtd0: 00040000 00010000 \"bootloader\"\n"
+        "mtd10: 01000000 00020000 \"rootfs\"\n";
+    struct fake_proc_reader fake = {
+        fixture, sizeof(fixture) - 1U, 0, 7, 2, 0, 0, 31
+    };
+
+    errno = EBUSY;
+    assert(flash_mtd_proc_mtd_index_with_reader(
+        fake.expected_fd, "rootfs", fake_proc_read, &fake) == 10);
+    assert(fake.calls > 3);
+    assert(errno == 0);
+}
+
+static void
+test_proc_mtd_index_skips_overlong_line(void)
+{
+    static const char header[] = "dev: size erasesize name\n";
+    static const char row[] = "mtd12: 01000000 00020000 \"data\"\n";
+    char fixture[320];
+    size_t length = 0;
+    struct fake_proc_reader fake;
+
+    memcpy(fixture + length, header, sizeof(header) - 1U);
+    length += sizeof(header) - 1U;
+    memset(fixture + length, 'x', 160);
+    length += 160;
+    fixture[length++] = '\n';
+    memcpy(fixture + length, row, sizeof(row) - 1U);
+    length += sizeof(row) - 1U;
+
+    fake.data = fixture;
+    fake.length = length;
+    fake.offset = 0;
+    fake.max_chunk = 13;
+    fake.interruptions_remaining = 0;
+    fake.failure_errno = 0;
+    fake.calls = 0;
+    fake.expected_fd = 32;
+
+    assert(flash_mtd_proc_mtd_index_with_reader(
+        fake.expected_fd, "data", fake_proc_read, &fake) == 12);
+}
+
+static void
+test_proc_mtd_index_reports_missing_partition(void)
+{
+    static const char fixture[] =
+        "dev: size erasesize name\n"
+        "mtd0: 00040000 00010000 \"bootloader\"\n";
+    struct fake_proc_reader fake = {
+        fixture, sizeof(fixture) - 1U, 0, 0, 0, 0, 0, 33
+    };
+
+    assert(flash_mtd_proc_mtd_index_with_reader(
+        fake.expected_fd, "missing", fake_proc_read, &fake) == -1);
+    assert(errno == ENOENT);
+}
+
+static void
+test_proc_mtd_index_preserves_hard_read_error(void)
+{
+    static const char fixture[] = "dev: size erasesize name\n";
+    struct fake_proc_reader fake = {
+        fixture, sizeof(fixture) - 1U, 0, 0, 0, EIO, 0, 34
+    };
+
+    assert(flash_mtd_proc_mtd_index_with_reader(
+        fake.expected_fd, "rootfs", fake_proc_read, &fake) == -1);
+    assert(fake.calls == 1);
+    assert(errno == EIO);
+}
+
+static void
+test_proc_mtd_index_bounds_interrupted_read_retries(void)
+{
+    static const char fixture[] = "dev: size erasesize name\n";
+    struct fake_proc_reader fake = {
+        fixture, sizeof(fixture) - 1U, 0, 0, 99, 0, 0, 35
+    };
+
+    assert(flash_mtd_proc_mtd_index_with_reader(
+        fake.expected_fd, "rootfs", fake_proc_read, &fake) == -1);
+    assert(fake.calls == PROCESS_IO_MAX_INTERRUPTS + 1U);
+    assert(errno == EINTR);
+}
+
+static void
+test_proc_mtd_index_rejects_missing_reader(void)
+{
+    errno = 0;
+    assert(flash_mtd_proc_mtd_index_with_reader(36, "rootfs", NULL, NULL) == -1);
+    assert(errno == EINVAL);
+}
+
 int
 main(void)
 {
@@ -268,6 +410,12 @@ main(void)
     test_absolute_mtd_seek_retry_budget_is_bounded();
     test_absolute_mtd_seek_hard_error_is_not_retried();
     test_absolute_mtd_seek_rejects_missing_callback();
+    test_proc_mtd_index_retries_eintr_and_reassembles_chunks();
+    test_proc_mtd_index_skips_overlong_line();
+    test_proc_mtd_index_reports_missing_partition();
+    test_proc_mtd_index_preserves_hard_read_error();
+    test_proc_mtd_index_bounds_interrupted_read_retries();
+    test_proc_mtd_index_rejects_missing_reader();
     puts("flash MTD read-only ioctl bounded EINTR retry regression: PASS");
     return 0;
 }
