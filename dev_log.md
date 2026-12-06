@@ -1,3 +1,9 @@
+## 2026-12-06 — Pin Single-MAC CPU VLAN2 result into WAN readiness
+
+- Review found a caller-coverage gap, not a confirmed production logic defect: the GNU89 bridge policy test covered `rc_bridge_init_wan_readiness_accumulate()` error precedence, and `init_bridge()` currently feeds the CPU VLAN2 creation result into `switch_wan_status`, but the source checker only required the VLAN2 operation to be recorded as optional. It would not catch a regression that removed the actual readiness accumulation.
+- Extended `scripts/check_bridge_init_waits.py` to require router-mode Single-MAC VLAN2 create → bridge diagnostic record → guarded `switch_wan_status` accumulation in that order, and to ensure this WAN-only prerequisite is not incorrectly added to the required LAN bridge status. The existing helper error-precedence test is also pinned by the checker. Production code is unchanged.
+- Validation baseline: exact MTD workflow #47645404337 PASS on `c8d4caf0552b8c4de8c0343df586f9c6ee9f0d91`; exact HTTPD #47645450105 PASS on `f324b8df1294daea7c0b615cae1519599425735d`, as did MiniUPnP UDP/select/NFQUEUE, 802.1x, AI handoff and workflow-size guard. New LAN bridge workflow requires exact-head validation. XY-C1 #47645108979 on product source `50a42fe36957c60317ef6f0649f3819c1b385f08` was still building; TRX/artifact pending. Firmware L3 for that source is not yet claimed; router hardware L4 remains NOT VERIFIED.
+
 ## 2026-12-06 — Align HTTPD Samba ACL trust-boundary check with checked reader
 
 - Exact HTTPD run #47645191276 on main `54c83205402d93508f59a64731cbfc8703e4e924` passed its preceding storage/NVRAM/PPP/FTP and HTTPD policy checks, then failed at the Samba folder-writer contract: it still required exactly one direct `get_permission()` call and assignment, although the production writer now routes account lookups through `samba_read_acl_permission_status()` and propagates real metadata failures before publishing config.

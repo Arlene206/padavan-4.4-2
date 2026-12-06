@@ -168,6 +168,50 @@ for optional_operation in (
 ):
     assert optional_operation in bridge_compact
     assert optional_operation + " bridge_setup_status =" not in bridge_compact
+
+# CPU-side VLAN2 is optional for LAN bridge bring-up, but mandatory for WAN.
+# Pin the production caller wiring, not only the readiness helper's unit test.
+single_mac_router_start = bridge_compact.index(
+    "#if defined (USE_SINGLE_MAC) if (!is_ap_mode)"
+)
+single_mac_vlan2_create = bridge_compact.index(
+    "operation_status = create_vlan_iface(IFNAME_MAC, 2, -1, -1, NULL, 0);",
+    single_mac_router_start,
+)
+single_mac_vlan2_record = bridge_compact.index(
+    'rc_bridge_init_record(&bridge_status, "create MAC VLAN2", operation_status);',
+    single_mac_vlan2_create,
+)
+single_mac_wan_status_guard = bridge_compact.index(
+    "if (switch_wan_status)", single_mac_vlan2_record
+)
+single_mac_wan_accumulate = bridge_compact.index(
+    "*switch_wan_status = rc_bridge_init_wan_readiness_accumulate( *switch_wan_status, operation_status);",
+    single_mac_wan_status_guard
+)
+single_mac_router_branch_end = bridge_compact.index(
+    "#if defined (AP_MODE_LAN_TAGGED)", single_mac_vlan2_create
+)
+single_mac_vlan2_result = bridge_compact[
+    single_mac_vlan2_create:single_mac_router_branch_end
+]
+assert (
+    single_mac_vlan2_create
+    < single_mac_vlan2_record
+    < single_mac_wan_status_guard
+    < single_mac_wan_accumulate
+    < single_mac_router_branch_end
+)
+assert single_mac_vlan2_result.count(
+    "rc_bridge_init_wan_readiness_accumulate"
+) == 1
+assert "bridge_setup_status" not in single_mac_vlan2_result
+for marker in (
+    "test_single_mac_wan_vlan_provisioning_is_part_of_wan_readiness",
+    "rc_bridge_init_wan_readiness_accumulate(0, EIO) == EIO",
+    "rc_bridge_init_wan_readiness_accumulate(EACCES, EIO) == EACCES",
+):
+    assert marker in test, marker
 assert "lan_bridge_start_block_status = rc_bridge_init_bridge_up_block_status(bridge_setup_status, operation_status);" in bridge_compact
 assert "not bringing up LAN bridge because required Ethernet setup or wireless readiness failed" in bridge_compact
 
