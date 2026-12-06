@@ -350,6 +350,9 @@ jobs:
           pinctrl_failure = open_body.index("if (err)", pinctrl_retry)
           pinctrl_return = open_body.index("return err;", pinctrl_failure)
           hardware_retry = open_body.index("err = mtk_hw_init(eth);", pinctrl_return)
+          hardware_failure = open_body.index("if (err)", hardware_retry)
+          hardware_return = open_body.index("return err;", hardware_failure)
+          assert hardware_retry < hardware_failure < hardware_return < reconnect
           assert "static int mtk_hw_init (struct mtk_eth *eth);" in source
           assert hw_init_gate < pinctrl_retry < pinctrl_failure < pinctrl_return < hardware_retry < reconnect < dma_start
           assert open_body.index("phy_init_hw(dev->phydev)") < open_body.index("mtk_eth_phy_open_status(") < dma_start
