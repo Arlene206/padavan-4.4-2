@@ -416,7 +416,9 @@ openvpn_export = function_body(openvpn, "ovpn_server_expcli_main(")
 export_protocol_gate = openvpn_export.index("openvpn_resolve_protocol_family(")
 export_protocol_error = openvpn_export.index("if (protocol_status != 0)", export_protocol_gate)
 export_protocol_return = openvpn_export.index("return 1;", export_protocol_error)
-export_previous_remove = openvpn_export.index("unlink(tmp_ovpn_conf)", export_protocol_return)
+export_previous_remove = openvpn_export.index("config_file_unlink_staged(tmp_ovpn_conf)", export_protocol_return)
+assert "unlink(tmp_ovpn_conf)" not in openvpn_export
+assert '#include "config_file_sync.h"' in openvpn
 export_temp_dir = openvpn_export.index("mkdtemp(tmp_ovpn_path)", export_previous_remove)
 export_certgen = openvpn_export.index("_eval(cert_argv", export_temp_dir)
 export_config_stage = openvpn_export.index("openvpn_config_file_open(tmp_ovpn_conf", export_certgen)

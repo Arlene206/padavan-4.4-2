@@ -1,3 +1,12 @@
+## 2026-12-06 — Synchronize FTP and OpenVPN IPv6 source contracts with staged APIs
+
+- Exact `310f17c0` `vsftpd-config` run #47683067494 passed. Firewall Startup #47683067477 and XY-C1 #47683067498 reached and passed their earlier C regressions, then failed in `scripts/check_modem_wan_start_status.py:1530`: it still expected the old one-argument FTP state helper and duplicated UNKNOWN errno handling.
+- IPv6 workflow #47683067698 passed the GNU89 IPv6 service-type, WAN teardown and PPP option regressions, then failed in `scripts/check_ipv6_service_type_status.py:419` because it expected raw `unlink(tmp_ovpn_conf)`; production already uses `config_file_unlink_staged()` and includes `config_file_sync.h`.
+- Updated both source contracts to require the current bounded/staged unlink and two-argument FTP errno-preserving helper, reject the obsolete raw unlink/manual errno path, and assert the new EACCES/UNKNOWN policy cases. No production behavior was weakened or changed in this checker-only repair.
+- Parent `6b911ece` exact runs had USB modem, IPv6 and Firewall Startup failures plus XY-C1/storage/process work in progress; diagnose the independent USB modem failure after this checker synchronization. Host checks do not imply firmware L3; router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Make system-time staging cleanup EINTR-safe
 
 - `storage_save_time()` writes the time snapshot through a same-directory `mkstemp()` file and rolls back on write/fsync/close/rename failure. Its failure path still used a one-shot ignored `unlink(temp_path)`, so an interrupted cleanup could strand a stale private staging file with no diagnostic.
