@@ -7,6 +7,17 @@
 #ifndef DHCP6C_DUID_FILE_POLICY_H
 #define DHCP6C_DUID_FILE_POLICY_H
 
+/* RFC 9915 section 11.1: a 2-octet type plus a 1..128-octet identifier. */
+#define DHCP6C_DUID_MIN_LENGTH 3U
+#define DHCP6C_DUID_MAX_LENGTH 130U
+
+static inline int
+dhcp6c_duid_length_valid(unsigned int duid_length)
+{
+	return duid_length >= DHCP6C_DUID_MIN_LENGTH &&
+	       duid_length <= DHCP6C_DUID_MAX_LENGTH;
+}
+
 #include <errno.h>
 #include <fcntl.h>
 #include <stdint.h>
@@ -41,8 +52,8 @@ dhcp6c_duid_open_existing(const char *path)
 
 	if (!S_ISREG(st.st_mode) || st.st_uid != geteuid() ||
 	    st.st_nlink != 1 || (st.st_mode & (S_IWGRP | S_IWOTH)) != 0 ||
-	    st.st_size < (off_t)sizeof(uint16_t) ||
-	    st.st_size > (off_t)(sizeof(uint16_t) + 128)) {
+	    st.st_size < (off_t)(sizeof(uint16_t) + DHCP6C_DUID_MIN_LENGTH) ||
+	    st.st_size > (off_t)(sizeof(uint16_t) + DHCP6C_DUID_MAX_LENGTH)) {
 		close(fd);
 		errno = EPERM;
 		return -1;

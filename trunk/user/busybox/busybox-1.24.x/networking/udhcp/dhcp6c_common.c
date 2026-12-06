@@ -760,7 +760,7 @@ int get_duid(const char *idfile, struct dhcp6_vbuf *duid, int duid_type)
 			errno = saved_errno;
 			goto fail;
 		}
-		if (len == 0 || len > 128) {
+		if (!dhcp6c_duid_length_valid(len)) {
 			saved_errno = EINVAL;
 			bb_error_msg("DUID file has an invalid length");
 			errno = saved_errno;

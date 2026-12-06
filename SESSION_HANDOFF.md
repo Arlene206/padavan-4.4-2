@@ -8,12 +8,13 @@
 
 ## Active task
 
-1. Validate the new firewall startup branch contract: the sole `wan_start_status = start_wan()` call must be confined to the success `else` branch of `firewall_startup_status`, and the failure branch must keep IPv4 forwarding disabled. The existing `init_bridge`→`switch_wan_status`→firewall policy chain is already source-checked and sanitizer-tested.
-2. After exact-head firewall workflow validation, continue with another distinct caller-backed reliability issue; avoid repeating the completed DHCPv6, LAN bridge or Samba/HTTPD checks.
-3. Firmware L3 is VERIFIED on product source `50a42fe36957c60317ef6f0649f3819c1b385f08` (#47645108979 Build/TRX/artifact all PASS). LAN bridge #47646217914 and companion regression jobs PASS on `2f5896cb`. Frozen backup is read-only; physical-router L4 NOT VERIFIED.
+1. Verify the RFC 9915 DUID length correction in this commit: total DUID length must be 3..130 octets; persisted length prefix and safe-open file-size bounds must agree; 2-byte and 131-byte cases must be rejected while 130-byte maximum is accepted.
+2. Inspect exact-head DHCPv6 configuration durability workflow and GNU89 ASan/UBSan DUID safe-file regression. If any step fails, fix the real cause without weakening bounds/tests; while unrelated Actions are pending, continue a separate source-backed reliability slice.
+3. Firmware L3 is VERIFIED on product source `50a42fe36957c60317ef6f0649f3819c1b385f08` (#47645108979 Build/TRX/artifact all PASS). LAN bridge #47646217914 PASS on `2f5896cb`; firewall startup run #47646446254 was IN_PROGRESS at last pre-change read. Frozen backup read-only; physical-router L4 NOT VERIFIED.
 
 ## Verification boundary
 
+- Exact pre-change main `9ccf414cba51809839970896de800cb0604068f5`: LAN bridge #47646217914 PASS on `2f5896cb`; firewall startup branch/source-contract workflow #47646446254 was IN_PROGRESS at last read. DUID review found `get_duid()` accepted 1..128 total bytes, but RFC 9915 requires 3..130 total bytes; safe-open file bounds independently allowed only 2+128 bytes.
 - Exact `2f5896cb8d72f55bb7384afab728a712fa17c0fa`: LAN bridge and wireless settle wait regression #47646217914 PASS; MiniUPnP NFQUEUE #47646217938, select #47646217951, UDP #47646218000, HTTPD #47646217927, 802.1x #47646217891 and AI handoff #47646217837 PASS.
 - Exact XY-C1 production source `50a42fe36957c60317ef6f0649f3819c1b385f08`: #47645108979 SUCCESS; Build XY-C1, TRX output verification and uploaded artifact each SUCCESS on that same SHA. Firmware L3 VERIFIED for this source. Physical-router L4 remains NOT VERIFIED.
 - Exact `65cae68d576910b1368349d83d75b877fe2b5134`: LAN bridge and wireless settle wait regression #47645935339 PASS (GNU89/ASan/UBSan bridge policy test, EINTR-safe wait test and source contract including the production Single-MAC VLAN2 result → `switch_wan_status` path). HTTPD #47645935292, MiniUPnP select #47645935237, NFQUEUE #47645935268, UDP #47645935259, 802.1x #47645935298 and AI handoff #47645935260 also PASS.
@@ -46,7 +47,7 @@
 
 ## Exact first action for the next GPT
 
-Fetch live main and exact-head push Actions. Verify the new `firewall-startup-stability.yml` contract on the exact commit: a firewall failure must not call `start_wan()`, and the call must occur only in the success branch. The previous `2f5896cb` LAN bridge plus MiniUPnP/HTTPD/802.1x/AI checks all PASS; XY-C1 L3 is VERIFIED on product source `50a42fe`. Continue with a separate reliability issue after the firewall check; never touch the frozen backup.
+Fetch live main and exact-head Actions. Verify DHCPv6 DUID length boundary policy/tests for total lengths 3..130, including on-disk prefix+payload sizes 5..132. Then inspect current-main firewall startup run #47646446254 (or exact-source rerun) and continue another independent reliability defect while CI is pending. Never touch frozen backup. Firmware L3 is verified on `50a42fe`; physical-router L4 remains NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 

@@ -1,3 +1,10 @@
+## 2026-12-06 — Correct DHCPv6 DUID total-length bounds to RFC 9915
+
+- Review found `get_duid()` interpreted the RFC's 128-octet maximum identifier as the maximum total DUID size. It therefore accepted invalid 1- and 2-octet DUIDs and rejected legal 129- and 130-octet DUIDs. The safe-open path independently capped on-disk payload size at 128 bytes.
+- RFC 9915 section 11.1 defines a DUID as a 2-octet type code followed by a 1..128-octet identifier, so the complete DUID is 3..130 octets. Added one shared length predicate and aligned both `get_duid()` and safe-open prefix+payload file-size bounds to it.
+- Added GNU89 regressions for invalid 0/1/2 and 131/65535 values, valid 3/130 boundaries, a too-short 2-octet persisted DUID, the maximum legal 130-octet DUID, and a 131-octet on-disk payload. Adjusted the existing fixture to use a minimally valid 3-byte DUID; extended the DHCPv6 source contract.
+- Parent `9ccf414cba51809839970896de800cb0604068f5`; LAN bridge #47646217914 PASS on `2f5896cb`. Firewall startup branch run #47646446254 was IN_PROGRESS before this change. Exact-head DHCPv6 ASan/UBSan and source-checker run pending. Firmware L3 verified on `50a42fe`; physical-router L4 NOT VERIFIED.
+
 ## 2026-12-06 — Pin firewall failure branch against unconditional WAN start
 
 - Review of the broad firewall startup source contract found that it asserted `firewall_startup_status` is evaluated before `start_wan()`, but did not explicitly pin the branch relationship. That left a narrow fail-closed regression gap: moving the one `start_wan()` call outside the successful `else` branch could satisfy the old ordering assertion.

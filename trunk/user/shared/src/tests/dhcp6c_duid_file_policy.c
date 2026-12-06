@@ -4,6 +4,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <stdio.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
@@ -185,6 +186,71 @@ test_duid_writev_all_rejects_unsupported_vector_count(void)
 	assert(errno == EINVAL);
 }
 
+static void test_duid_length_bounds(void)
+{
+	assert(!dhcp6c_duid_length_valid(0U));
+	assert(!dhcp6c_duid_length_valid(1U));
+	assert(!dhcp6c_duid_length_valid(2U));
+	assert(dhcp6c_duid_length_valid(3U));
+	assert(dhcp6c_duid_length_valid(130U));
+	assert(!dhcp6c_duid_length_valid(131U));
+	assert(!dhcp6c_duid_length_valid(65535U));
+}
+
+static void test_duid_open_existing_size_boundaries(void)
+{
+	char dir[] = "/tmp/dhcp6c-duid-size.XXXXXX";
+	char short_path[256];
+	char max_path[256];
+	uint16_t short_length = 2U;
+	uint16_t max_length = DHCP6C_DUID_MAX_LENGTH;
+	unsigned char short_file[sizeof(short_length) + 2U];
+	unsigned char max_file[sizeof(max_length) + DHCP6C_DUID_MAX_LENGTH];
+	int fd;
+
+	assert(mkdtemp(dir) != NULL);
+	make_path(short_path, sizeof(short_path), dir, "short");
+	make_path(max_path, sizeof(max_path), dir, "maximum");
+
+	/* A two-octet DUID is shorter than type-code plus one identifier octet. */
+	memcpy(short_file, &short_length, sizeof(short_length));
+	short_file[sizeof(short_length)] = 0;
+	short_file[sizeof(short_length) + 1U] = 3;
+	fd = dhcp6c_duid_open_create(short_path);
+	assert(fd >= 0);
+	assert(write(fd, short_file, sizeof(short_file)) == (ssize_t)sizeof(short_file));
+	assert(close(fd) == 0);
+	errno = 0;
+	fd = dhcp6c_duid_open_existing(short_path);
+	assert(fd < 0 && errno == EPERM);
+	assert(unlink(short_path) == 0);
+
+	/* 130 octets total (type + 128-octet identifier) is valid. */
+	memcpy(max_file, &max_length, sizeof(max_length));
+	max_file[sizeof(max_length)] = 0;
+	max_file[sizeof(max_length) + 1U] = 3;
+	memset(max_file + sizeof(max_length) + 2U, 0x5a,
+	       DHCP6C_DUID_MAX_LENGTH - 2U);
+	fd = dhcp6c_duid_open_create(max_path);
+	assert(fd >= 0);
+	assert(write(fd, max_file, sizeof(max_file)) == (ssize_t)sizeof(max_file));
+	assert(close(fd) == 0);
+	fd = dhcp6c_duid_open_existing(max_path);
+	assert(fd >= 0);
+	assert(close(fd) == 0);
+
+	/* A payload one octet above the RFC maximum is rejected at open time. */
+	fd = open(max_path, O_WRONLY | O_APPEND);
+	assert(fd >= 0);
+	assert(write(fd, "x", 1) == 1);
+	assert(close(fd) == 0);
+	errno = 0;
+	fd = dhcp6c_duid_open_existing(max_path);
+	assert(fd < 0 && errno == EPERM);
+	assert(unlink(max_path) == 0);
+	assert(rmdir(dir) == 0);
+}
+
 int main(void)
 {
 	char dir[] = "/tmp/dhcp6c-duid-policy.XXXXXX";
@@ -199,6 +265,8 @@ int main(void)
 	test_duid_writev_all_stops_after_eintr_budget();
 	test_duid_writev_all_preserves_hard_error_and_rejects_zero_progress();
 	test_duid_writev_all_rejects_unsupported_vector_count();
+	test_duid_length_bounds();
+	test_duid_open_existing_size_boundaries();
 
 	assert(mkdtemp(dir) != NULL);
 	make_path(path, sizeof(path), dir, "duid");
@@ -214,13 +282,13 @@ int main(void)
 	assert(st.st_uid == geteuid());
 	assert(st.st_nlink == 1);
 	assert((st.st_mode & 0077) == 0);
-	assert(write(fd, "duid", 4) == 4);
+	assert(write(fd, "duid!", 5) == 5);
 	assert(close(fd) == 0);
 
 	/* A second create must never truncate the existing DUID. */
 	fd = dhcp6c_duid_open_create(path);
 	assert(fd < 0 && errno == EEXIST);
-	expect_file_contents(path, "duid");
+	expect_file_contents(path, "duid!");
 
 	/* Existing private and legacy owner-readable files remain readable. */
 	fd = dhcp6c_duid_open_existing(path);
