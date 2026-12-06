@@ -1245,13 +1245,35 @@ jobs:
           assert "get_usb_modem_wan(" not in restart
 
           led_link = body(detect_link_source, "dl_handle_link_wan(void)")
-          led_link_identity = led_link.index("get_usb_modem_wan_status(0, &is_modem_wan)")
-          led_link_fallback = led_link.index("usb_modem_wan_legacy_boolean(", led_link_identity)
-          assert led_link_identity < led_link_fallback < led_link.index("if (!is_modem_wan)", led_link_fallback)
+          led_link_identity = led_link.index("get_usb_modem_wan_status(")
+          led_link_known_non_modem = led_link.index(
+              "if (modem_identity_status == 0 && !is_modem_wan)", led_link_identity
+          )
+          led_link_unknown = led_link.index(
+              "else if (modem_identity_status != 0)", led_link_identity
+          )
+          led_link_defer = led_link.index(
+              "WAN LED update deferred because modem identity is unknown", led_link_unknown
+          )
+          assert led_link_identity < led_link_known_non_modem < led_link_unknown < led_link_defer
+          assert "usb_modem_wan_legacy_boolean(" not in led_link
+
           led_refresh = body(detect_link_source, "dl_update_leds(void)")
-          led_refresh_identity = led_refresh.index("get_usb_modem_wan_status(0, &is_modem_wan)")
-          led_refresh_fallback = led_refresh.index("usb_modem_wan_legacy_boolean(", led_refresh_identity)
-          assert led_refresh_identity < led_refresh_fallback < led_refresh.index("if (!is_modem_wan)", led_refresh_fallback)
+          led_refresh_identity = led_refresh.index("get_usb_modem_wan_status(")
+          led_refresh_unknown = led_refresh.index(
+              "if (modem_identity_status != 0)", led_refresh_identity
+          )
+          led_refresh_defer = led_refresh.index("wan_led_known = 0;", led_refresh_unknown)
+          led_refresh_gate = led_refresh.index("if (wan_led_known)", led_refresh_defer)
+          led_refresh_write = led_refresh.index("LED_CONTROL(LED_WAN", led_refresh_gate)
+          assert (
+              led_refresh_identity
+              < led_refresh_unknown
+              < led_refresh_defer
+              < led_refresh_gate
+              < led_refresh_write
+          )
+          assert "usb_modem_wan_legacy_boolean(" not in led_refresh
           assert "get_usb_modem_wan(" not in detect_link_source
           assert "modem_wan_restart_allowed" in retry_policy
           assert "test_modem_restart_requires_known_identity" in retry_test

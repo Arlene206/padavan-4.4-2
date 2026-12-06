@@ -1,3 +1,13 @@
+## 2026-12-06 UTC — Align USB modem WAN LED contract with fail-closed identity
+
+- Owner commit `fbc48580291b2996312ed47d24def1fb41e93e23` checks WAN IPv4 address/gateway reads and propagates AP-client SIOCGIWAP failures through `get_wan_wisp_active_status()` rather than collapsing them into disconnected.
+- It also defers WAN LED updates when USB modem identity is unknown: `dl_handle_link_wan()` logs and defers; `dl_update_leds()` sets `wan_led_known = 0` and skips the WAN LED write.
+- USB modem identity workflow #47595246223 on `989fad...` failed because its embedded contract still demanded legacy boolean fallback calls in the two LED functions. These calls are correctly absent; unknown identity must not be guessed as non-modem.
+- Update the contract to assert a known non-modem branch, an explicit unknown-identity defer, and suppression of the WAN LED write behind `wan_led_known`. No production C source changed in this test-only correction.
+- AP-client association status workflow and XY-C1 workflow for the new source changes are queued/in progress on this exact parent and must be reconciled after commit.
+
+---
+
 ## 2026-12-06 UTC — Record successful SVLAN bounds regression and pending firmware build
 
 - The dedicated RTL8367C SVLAN bounds workflow #47594648313 on exact docs/checker SHA `04e63f34db2584431379923bda9b8d9890a62d34` PASS. It validates both 2-word SP2C and 5-word MC2S setter loops against their header length macros and rejects the prior pointer-walk pattern.

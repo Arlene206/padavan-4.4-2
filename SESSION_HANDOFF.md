@@ -2,16 +2,21 @@
 
 ## Current repository state
 
-- Parent `main` for this checkpoint: `04e63f34db2584431379923bda9b8d9890a62d34`; the SVLAN bounds checker and its host regression are now passing. The next unresolved gate is the exact-source XY-C1 firmware build. Fetch live `main` before any subsequent write.
+- Parent `main` for this checkpoint: `fbc48580291b2996312ed47d24def1fb41e93e23`; owner added checked WAN IPv4 connectivity and AP-client association error propagation. This checkpoint aligns the USB modem identity workflow's WAN LED assertions with fail-closed behavior. Fetch live `main` before any subsequent write.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; untouched.
 - Development remains main-only. No local checkout or target firmware toolchain was available; build claims below come from exact GitHub Actions logs.
 
 ## Active task
 
-RTL8367C SVLAN setter array-bounds repair.
+USB modem WAN LED fail-closed behavior under unknown modem identity.
 
 - Build output for production SHA `54f4d9bfbb03b482f71bb96356b402d51ba07ace` reported an array-bounds warning in `rtl8367c_setAsicSvlanSP2CConf()`: after writing the final element of its 2-word `smiSvlanSP2C` array, the setter incremented `accessPtr` and dereferenced element 2. The same one-past-end read existed in `rtl8367c_setAsicSvlanMC2SConf()` (5-word array, 5 writes). Both setters now index the arrays inside loops bounded by their `*_LEN` macros and return `RT_ERR_OK` after success. The member-configuration setter is intentionally unchanged: its array has four words, the loop writes three, and the final in-bounds word is written to a separate register.
 - A standalone source-contract regression and workflow are added, and XY-C1 path filters now explicitly include the SVLAN driver and its header so production changes receive firmware-build coverage. The first run #47594562325 failed before assertions because the vendor header is not UTF-8; the checker now reads that ASCII-macro header as Latin-1. Exact regression #47594648313 on `04e63f34db2584431379923bda9b8d9890a62d34` passes.
+
+- Owner commit `fbc48580291b2996312ed47d24def1fb41e93e23` adds checked WAN IPv4 connectivity and checked AP-client association state. In `get_wan_wisp_active_status()`, an AP-client ioctl failure is returned instead of being collapsed into disconnected; the checked status propagates errno through the caller.
+- It also makes WAN LED updates fail closed when USB modem identity is unknown: `dl_handle_link_wan()` defers instead of guessing non-modem, while `dl_update_leds()` sets `wan_led_known = 0` and suppresses the WAN LED write so the previous state is retained.
+- USB modem identity stability #47595246223 on exact `989fad...` failed only because the workflow still required `usb_modem_wan_legacy_boolean()` fallback calls in both LED handlers. Those fallbacks are intentionally absent from production; an identity-read failure must not be treated as proof of non-modem. This checkpoint replaces those obsolete assertions with checks for the known-identity branch and unknown-identity defer/gate ordering. No production source changed in this test-contract repair.
+- AP-client association status workflow has been added by owner in commit `fbc48580291b2996312ed47d24def1fb41e93e23`; its exact-head run is part of the queued Actions and must be checked.
 
 - Production commits `78ed13fdb7fdaad35122102f6c20f9556b64d49a`, `946b363a4a35f7e2b951d37f942706eaccac2fc5`, and `1d4dff58b41ecebde6f2b2e97f62b4fd22bc1667` add guest-AP rollback for UNKNOWN link probes, guest-isolation reapply failures, and bridge-startup isolation failure.
 - Production commit `54f4d9bfbb03b482f71bb96356b402d51ba07ace` handles one-band wireless restart isolation rebuild failures by rolling back all available guest AP bands. The pure policy `wireless_guest_restart_isolation_rollback_mask()` and its 2.4/5 GHz availability tests cover the rollback mask and successful-isolation non-rollback.
@@ -25,6 +30,7 @@ RTL8367C SVLAN setter array-bounds repair.
 
 ## Verification boundary
 
+- Exact owner source SHA `fbc48580291b2996312ed47d24def1fb41e93e23`: USB modem identity run #47595246223 FAILED at the stale legacy WAN-LED fallback source assertion; this checkpoint fixes the test contract. On this parent, 30+ independent Actions were queued and a smaller set running; reconcile each against its exact `head_sha` before marking pass/fail. The AP-client association status workflow added in this commit also needs exact-head validation.
 - Exact production/source SHA `ff7962b8994087318a31f10a3705fda789561601`: RTL8367C source regression #47594562325 initially failed before assertions due to non-UTF-8 vendor header; its encoding-only fix on the docs/checker follow-up passed as #47594648313. Process umbrella #47594562352 PASS; NVRAM audit #47594562366 PASS; HTTPD #47594562353 PASS; MiniUPnP select #47594562347 PASS; MiniUPnP UDP #47594562360 PASS; AI docs #47594562343 PASS; workflow-size guard #47594562331 PASS. XY-C1 #47594562318 remains IN_PROGRESS at Build XY-C1 (last run update 2026-12-06T01:43:47Z); TRX verification and artifact upload remain unverified.
 
 - Exact SHA `7ef02a708aa0485d66a4e55754c32c05bd02f123`: WSDD2 fd-set #47593785040 PASS; WSDD2 netlink truncation #47593785118 PASS; WSDD2 async signal #47593785102 PASS; WSDD2 signal wakeup #47593785039 PASS; WSDD2 hostname #47593785051 PASS; Process lifecycle #47593785176 PASS; HTTPD #47593785010 PASS; MiniUPnP NFQUEUE #47593785119 PASS; MiniUPnP UDP #47593785047 PASS; 802.1x #47593785037 PASS; MiniUPnP select #47593785125 PASS; NVRAM audit #47593785117 PASS. XY-C1 #47593785026 was in progress when superseded by later production source changes.
