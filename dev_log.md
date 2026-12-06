@@ -1,3 +1,10 @@
+## 2026-12-06 — Restore mandatory end-of-session handoff checkpoint
+
+- Exact AI handoff workflow #47712153694 on main SHA `c349bb50de0c0041917ffc9fd53bb5cd55a6f9d9` failed because `SESSION_HANDOFF.md` lacked the required `## Mandatory handoff checkpoint` heading and exact sentence `The checkpoint is mandatory; a document edit is conditional.` The source checker reported only that explicit contract failure.
+- Restored the required checkpoint section and reconciled the handoff with exact PPP run #47712153781 PASS, process inventory #47712153715 PASS, AI handoff #47712153694 FAIL (documentation contract), and XY-C1 #47712153749 still IN_PROGRESS (Build running; TRX/artifact pending). This is documentation-only; no product source changed.
+- Root dev_log.md contained 67 dated records before this entry and remains below the 120-record rotation threshold. Physical router L4 NOT VERIFIED.
+
+---
 ## 2026-12-06 — Track PPP callback staging-file ownership across mkstemp failure
 
 - `ppp_callback_state_file_publish()` unconditionally unlinked its mutable staging template on every failed publication. If `mkstemp()` returned `-1` after rewriting the template to a colliding pre-existing name, the failure path could unlink an unrelated file.
