@@ -12,9 +12,10 @@ ROOT = Path(__file__).resolve().parents[1]
 ZERO_SHA = "0" * 40
 SHA_RE = re.compile(r"^[0-9a-f]{40}$")
 FIRMWARE_VALIDATION_CHECKERS = {
-    # Changes to the detector or to the firmware-update source contract must
-    # exercise the actual MIPS build path, not only host-side assertions.
+    # Changes to the detector or to firmware source-contract validators
+    # that gate target-specific compilation must exercise the actual MIPS build.
     "scripts/check_xy_c1_firmware_inputs.py",
+    "scripts/check_dhcp6c_duid_header_staging.py",
     "scripts/check_firmware_update_notification.py",
     "scripts/check_modem_wan_start_status.py",
     "scripts/tests/test_xy_c1_firmware_inputs.py",

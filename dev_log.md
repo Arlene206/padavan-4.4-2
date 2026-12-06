@@ -1,3 +1,10 @@
+## 2026-12-06 — Make DUID staged-header contract changes require a target build
+
+- The XY-C1 workflow runs `scripts/check_dhcp6c_duid_header_staging.py` before the MIPS build, but the firmware-input detector classified `scripts/check_*` paths as host-only. Consequently, correcting a failing production-header/build contract could yield a host-only PASS without rebuilding the firmware that consumes those headers.
+- Added this DUID staging checker to `FIRMWARE_VALIDATION_CHECKERS`, the fail-safe set that forces the actual XY-C1 MIPS build, and extended `test_firmware_validation_checker_changes_require_a_build` to lock in that classification. The detector itself and its unit-test contract already trigger builds.
+- Exact parent `5a54053b18d2931bc461e28e73efc5a302b12004`: XY-C1 #47651914841 was IN_PROGRESS at cache setup; DUID checker and build detector had not executed. AI handoff #47651914828 PASS. Earlier DHCPv6 publication #47651719420 PASS; production DUID retry source remains `7b3086a297748173c1d70e5790e1b394f95c8d04`.
+- This validation-policy change deliberately triggers a fresh full MIPS Build/TRX/artifact gate for the tree containing the DUID production fix. No local MIPS build or L3 result is claimed.
+
 ## 2026-12-06 — Update XY-C1 DUID probe source contract and handoff checkpoint
 
 - Exact XY-C1 #47651543775 on production SHA 7b3086a failed before firmware compilation at step 11, Verify DHCPv6 DUID staged-header contract. The staged-header checker still asserted the old single-shot `dhcp6c_duid_hwid_probe_errno(probe_errno, errno)` call; the new read-only SIOCGIFHWADDR loop uses a bounded EINTR retry helper and records the final `probe_status` instead.
