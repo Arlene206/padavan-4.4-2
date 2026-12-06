@@ -210,6 +210,17 @@ rc_bridge_init_wan_readiness_status(int switch_setup_status, int phy_status)
 	return switch_setup_status != 0 ? switch_setup_status : phy_status;
 }
 
+/*
+ * Add later required WAN-interface provisioning to the existing readiness
+ * gate without allowing success to erase an earlier switch/PHY failure.
+ */
+static inline int
+rc_bridge_init_wan_readiness_accumulate(int readiness_status,
+					int required_setup_status)
+{
+	return readiness_status != 0 ? readiness_status : required_setup_status;
+}
+
 /* Convert shared settle-wait failures into the positive status convention
  * used by bridge initialization; a failed wait without errno is EIO. */
 static inline int

@@ -428,6 +428,28 @@ require(vlan_config < vlan_aggregate < vlan_record and
         "*switch_wan_status = rc_bridge_init_wan_readiness_status( switch_config_status, switch_power_status);" in switch_startup_compact and
         "rc_bridge_init_wan_readiness_status(ENXIO, 0) == ENXIO" in bridge_init_test,
         "switch WAN readiness must depend on every switch setup result and PHY reconciliation")
+single_mac_wan_vlan2 = switch_startup_compact.index(
+    "operation_status = create_vlan_iface(IFNAME_MAC, 2, -1, -1, NULL, 0);"
+)
+single_mac_wan_vlan2_record = switch_startup_compact.index(
+    'rc_bridge_init_record(&bridge_status, "create MAC VLAN2", operation_status);',
+    single_mac_wan_vlan2
+)
+single_mac_wan_vlan2_merge = switch_startup_compact.index(
+    "*switch_wan_status = rc_bridge_init_wan_readiness_accumulate(",
+    single_mac_wan_vlan2_record
+)
+require(
+    phy_reconcile < wan_publish < single_mac_wan_vlan2 <
+    single_mac_wan_vlan2_record < single_mac_wan_vlan2_merge and
+    "if (switch_wan_status)" in switch_startup_compact[
+        single_mac_wan_vlan2_record:single_mac_wan_vlan2_merge
+    ] and
+    "rc_bridge_init_wan_readiness_accumulate" in bridge_init_policy and
+    "test_single_mac_wan_vlan_provisioning_is_part_of_wan_readiness" in bridge_init_test and
+    "test_single_mac_wan_vlan_provisioning_is_part_of_wan_readiness();" in bridge_init_test,
+    "single-MAC WAN VLAN2 provisioning failures must feed the PID-1 WAN readiness gate"
+)
 require("rc_bridge_init_wan_readiness_status" in bridge_init_policy and
         "test_wan_readiness_requires_confirmed_switch_isolation_and_phy" in bridge_init_test,
         "switch WAN readiness must preserve first error and have regression coverage")

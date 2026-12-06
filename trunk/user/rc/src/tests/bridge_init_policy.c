@@ -758,6 +758,16 @@ test_wan_readiness_requires_confirmed_switch_isolation_and_phy(void)
 }
 
 static void
+test_single_mac_wan_vlan_provisioning_is_part_of_wan_readiness(void)
+{
+	assert(rc_bridge_init_wan_readiness_accumulate(0, 0) == 0);
+	assert(rc_bridge_init_wan_readiness_accumulate(0, EIO) == EIO);
+	assert(rc_bridge_init_wan_readiness_accumulate(0, -1) == -1);
+	assert(rc_bridge_init_wan_readiness_accumulate(EACCES, EIO) == EACCES);
+	assert(rc_bridge_init_wan_readiness_accumulate(ETIMEDOUT, 0) == ETIMEDOUT);
+}
+
+static void
 test_runtime_vlan_restore_reenables_wan_only_after_success(void)
 {
 	reset_switch_actions();
@@ -910,6 +920,7 @@ main(void)
 	test_vlan_topology_rejects_incomplete_operations_before_side_effects();
 	test_switch_phy_power_stays_quiesced_after_incomplete_setup();
 	test_wan_readiness_requires_confirmed_switch_isolation_and_phy();
+	test_single_mac_wan_vlan_provisioning_is_part_of_wan_readiness();
 	test_runtime_vlan_restore_reenables_wan_only_after_success();
 	test_bridge_settle_wait_status_is_fail_closed();
 	test_bridge_up_requires_core_setup_and_wait();

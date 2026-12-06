@@ -1,3 +1,9 @@
+## 2026-12-06 UTC — Gate single-MAC WAN startup on CPU VLAN2 provisioning
+
+- `init_bridge()` recorded failures creating the router-mode `IFNAME_MAC.2` WAN-side CPU VLAN only in the general bridge result. PID 1 gates `start_wan()` on the separate `switch_wan_status`, so it could start WAN after VLAN2 creation failed.
+- Added first-error-preserving readiness accumulation; VLAN2 provisioning now feeds the existing WAN gate. Earlier switch/PHY failures remain authoritative, and AP/non-single-MAC builds are unchanged.
+- Extended bridge policy fault-injection tests and the WAN VLAN source checker. Exact-head Actions pending.
+
 ## 2026-12-06 UTC — Preserve hard DHCPv6 hardware-address probe failures
 
 - The DHCPv6 DUID inventory walked SIOCGIFCONF interfaces and silently discarded every SIOCGIFHWADDR failure. If no usable interface remained, permission/backend failures were misreported as ENODEV.

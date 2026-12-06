@@ -527,6 +527,9 @@ init_bridge(int is_ap_mode, int *switch_wan_status)
 		bridge_setup_status = rc_first_service_start_status(bridge_setup_status, operation_status);
 		operation_status = create_vlan_iface(IFNAME_MAC, 2, -1, -1, NULL, 0);
 		rc_bridge_init_record(&bridge_status, "create MAC VLAN2", operation_status);
+		if (switch_wan_status)
+			*switch_wan_status = rc_bridge_init_wan_readiness_accumulate(
+				*switch_wan_status, operation_status);
 	}
 #if defined (AP_MODE_LAN_TAGGED)
 	else

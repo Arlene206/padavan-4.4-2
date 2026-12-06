@@ -1,6 +1,6 @@
-## 2026-12-06 — DHCPv6 flag and DUID hardware-probe validation
+## 2026-12-06 — DHCPv6 and single-MAC WAN readiness validation
 
-- WAN DHCPv6 automation switches reject values outside 0/1; the DUID `SIOCGIFHWADDR` scan now preserves the first hard probe error when no usable address is found, while skipping expected interface churn/unsupported probes. Focused GNU89 sanitizer coverage and production source contracts are wired into DHCPv6 and XY-C1 workflows; exact-head Actions pending.
+- DHCPv6 automation switches reject non-boolean values; DUID hardware probing preserves hard ioctl failures without hiding expected interface churn. Single-MAC router startup now also blocks WAN when its CPU VLAN2 cannot be provisioned. Focused sanitizer regressions, production contracts and XY-C1 validation are attached; exact-head Actions pending.
 
 ## 2026-12-06 — Firmware image identity alignment
 
