@@ -8,9 +8,9 @@
 
 ## Active task
 
-1. Validate bounded unlink retries in the DHCPv6 staged config helper: stream setup failure, output/flush/fsync failure and rename failure must clean the stage via `config_file_unlink_staged()`, preserving the primary errno.
-2. Parent `5eb4922f`: DNSMasq static-host directory workflow #47646774291 PASS and firewall gate #47646774286 PASS; verify exact-head DHCPv6 workflow and companion tests for this slice. XY-C1 #47646774349, NVRAM #47646774208 and process umbrella #47646774404 were pending; continue independent work without waiting idly.
-3. Firmware L3 is VERIFIED only on production source `50a42fe36957c60317ef6f0649f3819c1b385f08` (#47645108979 Build/TRX/artifact all PASS). This helper is a firmware input, so require same-SHA XY-C1 for its L3. Physical-router L4 NOT VERIFIED; frozen backup read-only.
+1. Validate Firefly config-directory preflight after parent `e9386ce01bd727e5e1a9b47094f674a480605fb0`: host GNU89/ASan regression must cover valid creation, wrong owner, writable directory, final symlink and symlinked parent; exact-source checker must confirm `/etc` and `/etc/storage` checks precede leaf creation and raw `mkdir(conf_path)` is gone.
+2. Check exact-head XY-C1 for DNSMasq static-host hardening `5eb4922fa72ba50fee394d751ece41571a0b7826`; #47646774349 was still building at last read (Build step in progress). Require Build, TRX verification and artifact upload PASS on one source SHA before extending firmware L3 claims.
+3. Continue a separate source-backed service/storage reliability defect while unrelated Actions are pending. Frozen backup remains read-only; physical router L4 NOT VERIFIED.
 
 ## Verification boundary
 
@@ -50,8 +50,7 @@
 
 ## Exact first action for the next GPT
 
-Fetch live main and inspect exact-head NVRAM transaction-boundary audit results. The RFC 9915 DUID bounds fix `2b6ca5d2` passed its exact-head DHCPv6 durability workflow (run #47646651820). Then inspect DNSMasq static-host and Inadyn lifecycle workflows for actionable failures; continue independent source-backed repairs while CI is pending. Never touch frozen backup. Firmware L3 verified on `50a42fe`; physical-router L4 remains NOT VERIFIED.
-
+Fetch live main and exact-head Actions. Verify Firefly config-directory filesystem tests and the source preflight contract on the new SHA. Check XY-C1 #47646774349 for Build/TRX/artifact completion on `5eb4922fa72ba50fee394d751ece41571a0b7826`. Continue another independent source-backed defect while pending; never touch the frozen backup.
 ## Mandatory handoff checkpoint
 
 The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect the live repository state and exact-head CI. Record PENDING→PASS/FAIL only when that changes the active task or first action; if all checkpoint facts and the first action are already accurate, make no file change and no commit.

@@ -10,7 +10,44 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/types.h>
 #include <unistd.h>
+
+/*
+ * Firefly creates its private config directory before publishing the INI.
+ * Reject symlinked, foreign-owned or group/world-writable path components
+ * so a mkdir(EEXIST) cannot perform writes through a redirected parent.
+ */
+static inline int
+firefly_config_directory_status(const char *path, uid_t expected_owner)
+{
+	struct stat st;
+
+	if (!path || !path[0])
+		return EINVAL;
+	if (lstat(path, &st) != 0)
+		return errno ? errno : EIO;
+	if (!S_ISDIR(st.st_mode))
+		return ENOTDIR;
+	if (st.st_uid != expected_owner || (st.st_mode & (S_IWGRP | S_IWOTH)))
+		return EPERM;
+	return 0;
+}
+
+static inline int
+firefly_config_directory_prepare(const char *parent, const char *path,
+                                 uid_t expected_owner)
+{
+	int status;
+
+	status = firefly_config_directory_status(parent, expected_owner);
+	if (status != 0)
+		return status;
+	if (mkdir(path, 0755) != 0 && errno != EEXIST)
+		return errno ? errno : EIO;
+	return firefly_config_directory_status(path, expected_owner);
+}
+
 
 struct firefly_config_values {
 	const char *link_path;

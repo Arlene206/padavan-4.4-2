@@ -3909,9 +3909,18 @@ run_itunes_with_enable_state(int service_enabled)
 		}
 	}
 
-	if (mkdir(conf_path, 0755) != 0 && errno != EEXIST) {
-		config_status = errno ? errno : EIO;
-		logmessage(apps_name, "configuration directory creation failed (status=%d)", config_status);
+	/* Validate each existing directory without following symlinks before
+	 * creating the Firefly leaf or publishing its INI file. */
+	config_status = firefly_config_directory_status("/etc", geteuid());
+	if (config_status == 0)
+		config_status = firefly_config_directory_status("/etc/storage", geteuid());
+	if (config_status == 0)
+		config_status = firefly_config_directory_prepare("/etc/storage", conf_path, geteuid());
+	if (config_status != 0) {
+		logmessage(apps_name,
+			   "unsafe or unavailable configuration directory; refusing Firefly startup (status=%d)",
+			   config_status);
+		errno = config_status;
 		return config_status;
 	}
 

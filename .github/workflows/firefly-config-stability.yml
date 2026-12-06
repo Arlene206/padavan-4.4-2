@@ -170,5 +170,21 @@ jobs:
           assert "strchr(value,'#')!=NULL" in config_compact
           assert 'media#user' in test
           assert 'media\\\\#pass' in test
+          directory_status = body(config, "firefly_config_directory_status(")
+          assert "lstat(path, &st)" in directory_status
+          assert "!S_ISDIR(st.st_mode)" in directory_status
+          assert "st.st_uid != expected_owner" in directory_status
+          assert "S_IWGRP | S_IWOTH" in directory_status
+          directory_prepare = body(config, "firefly_config_directory_prepare(")
+          assert "firefly_config_directory_status(parent, expected_owner)" in directory_prepare
+          assert "mkdir(path, 0755)" in directory_prepare
+          assert "firefly_config_directory_status(path, expected_owner)" in directory_prepare
+          firefly_start = body(source, "run_itunes_with_enable_state(")
+          firefly_start_compact = "".join(firefly_start.split())
+          assert 'firefly_config_directory_status("/etc",geteuid())' in firefly_start_compact
+          assert 'firefly_config_directory_status("/etc/storage",geteuid())' in firefly_start_compact
+          assert 'firefly_config_directory_prepare("/etc/storage",conf_path,geteuid())' in firefly_start_compact
+          assert "mkdir(conf_path" not in firefly_start
+          assert "test_firefly_config_directory_preparation_rejects_untrusted_components" in test
           print("Firefly credential snapshot and config-injection contract: PASS")
           PY

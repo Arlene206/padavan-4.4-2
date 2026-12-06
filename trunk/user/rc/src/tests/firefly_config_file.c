@@ -179,6 +179,64 @@ test_embedded_nul_cannot_inject_following_directive(
 }
 
 
+static void
+test_firefly_config_directory_preparation_rejects_untrusted_components(void)
+{
+	char root_template[] = "/tmp/firefly-config-dir.XXXXXX";
+	char parent[512], child[512], target[512];
+	char parent_link[512], child_link[512], missing_child[512];
+	char *root = mkdtemp(root_template);
+	uid_t wrong_owner;
+	int length;
+
+	assert(root != NULL);
+	length = snprintf(parent, sizeof(parent), "%s/storage", root);
+	assert(length > 0 && length < (int)sizeof(parent));
+	length = snprintf(child, sizeof(child), "%s/firefly", parent);
+	assert(length > 0 && length < (int)sizeof(child));
+	length = snprintf(target, sizeof(target), "%s/target", root);
+	assert(length > 0 && length < (int)sizeof(target));
+	length = snprintf(parent_link, sizeof(parent_link), "%s/storage-link", root);
+	assert(length > 0 && length < (int)sizeof(parent_link));
+	length = snprintf(child_link, sizeof(child_link), "%s/firefly-link", parent);
+	assert(length > 0 && length < (int)sizeof(child_link));
+	length = snprintf(missing_child, sizeof(missing_child), "%s/not-created", parent_link);
+	assert(length > 0 && length < (int)sizeof(missing_child));
+
+	assert(firefly_config_directory_prepare(root, parent, geteuid()) == 0);
+	assert(firefly_config_directory_status(parent, geteuid()) == 0);
+	wrong_owner = geteuid() == (uid_t)-1 ? (uid_t)0 : (uid_t)(geteuid() + 1U);
+	assert(firefly_config_directory_status(parent, wrong_owner) == EPERM);
+	assert(firefly_config_directory_prepare(parent, child, geteuid()) == 0);
+	assert(firefly_config_directory_status(child, geteuid()) == 0);
+
+	/* World/group-writable parents are not safe publication locations. */
+	assert(chmod(parent, 0777) == 0);
+	assert(firefly_config_directory_status(parent, geteuid()) == EPERM);
+	assert(chmod(parent, 0755) == 0);
+
+	assert(mkdir(target, 0755) == 0);
+	assert(symlink(target, child_link) == 0);
+	assert(firefly_config_directory_prepare(parent, child_link,
+						     geteuid()) == ENOTDIR);
+
+	/* A symlinked parent must not redirect creation into its target. */
+	assert(symlink(target, parent_link) == 0);
+	assert(firefly_config_directory_prepare(parent_link, missing_child,
+						     geteuid()) == ENOTDIR);
+	errno = 0;
+	assert(access(missing_child, F_OK) != 0 && errno == ENOENT);
+
+	assert(unlink(parent_link) == 0);
+	assert(unlink(child_link) == 0);
+	assert(rmdir(child) == 0);
+	assert(rmdir(parent) == 0);
+	assert(rmdir(target) == 0);
+	assert(rmdir(root) == 0);
+}
+
+
+
 int
 main(void)
 {
@@ -198,6 +256,8 @@ main(void)
 	char missing_target[256];
 	struct stat st;
 	int status;
+
+test_firefly_config_directory_preparation_rejects_untrusted_components();
 
 	assert(mkdtemp(directory) != NULL);
 	assert(snprintf(path, sizeof(path), "%s/mt-daapd.conf", directory) > 0);

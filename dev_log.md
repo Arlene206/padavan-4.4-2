@@ -1,3 +1,9 @@
+## 2026-12-06 — Validate Firefly config directory before creating it
+
+- \`run_itunes_with_enable_state()\` called \`mkdir("/etc/storage/firefly", 0755)\` and accepted \`EEXIST\` before the INI publisher performed its own no-follow parent validation. A symlinked \`/etc/storage\` could therefore redirect this preliminary privileged directory-creation side effect even though later config publication would reject the parent.
+- Added \`firefly_config_directory_status()\` and \`firefly_config_directory_prepare()\` using \`lstat()\`, exact owner validation and rejection of group/world-writable directories. Startup now verifies \`/etc\` and \`/etc/storage\`, creates or validates the Firefly leaf, and only then proceeds to configuration publication.
+- Added GNU89/ASan filesystem regression coverage for normal creation, owner mismatch, writable parent, final-component symlink and symlinked parent; extended the existing source-contract workflow to enforce preflight ordering and removal of raw \`mkdir(conf_path)\`. Exact-head Firefly host and XY-C1 firmware Actions pending; router hardware L4 NOT VERIFIED. Parent main: \`e9386ce01bd727e5e1a9b47094f674a480605fb0\`.
+
 ## 2026-12-06 — Verify DHCPv6 DUID bounds regression on exact commit
 
 - Exact source SHA `2b6ca5d211816f08b4bad15eddffa07838fe57fa` completed DHCPv6 client configuration durability workflow #47646651820 with SUCCESS. Its integrated GNU89 AddressSanitizer/UndefinedBehaviorSanitizer DUID safe-file regression and source-contract assertions passed.
