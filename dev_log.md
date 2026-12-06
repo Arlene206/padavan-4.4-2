@@ -1,3 +1,11 @@
+## 2026-12-06 — Correct MSD Lite ownership contract after allocator seam
+
+- Exact-head MSD Lite run #47713528052 on SHA a6e40f3b52171b16f172238bfda02360586a3652 compiled the GNU89 ASan/UBSan regression successfully, then failed in the static checker before running the binary. The checker still searched for literal mkstemp(temporary_path), while the new injectable macro was now the actual callsite; its null-byte string search also over-escaped the C token.
+- Updated the static contract to order the permission check before MSD_LITE_CONFIG_MKSTEMP, and to construct the C NUL-token marker explicitly from chr(92). It now checks failed-allocation path clearing and the guarded cleanup condition without depending on fragile nested backslash escaping.
+- The C compile succeeded on the parent SHA; the regression binary was SKIPPED because the static step failed. Exact-head rerun is required to validate the sentinel case. Parent Process lifecycle #47713528037 and AI handoff #47713528056 were queued at last poll; no PASS is claimed for them. No local checkout; no local test result. Physical router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Keep MSD Lite cleanup from unlinking unowned mkstemp paths
 
 - Follow-up review found the MSD Lite publisher had the same stage-ownership defect as the IGMPproxy code just corrected: after a failed mkstemp(), it entered cleanup with the possibly mutated template and unconditionally called unlink().

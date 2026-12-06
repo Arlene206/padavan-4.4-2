@@ -1,12 +1,12 @@
 # SESSION HANDOFF
 
-## Latest active slice — Preserve unrelated files when MSD Lite mkstemp fails
+## Latest active slice — Repair MSD Lite static checker after mkstemp injection
 
-- Parent main before this atomic slice: 1b7c341c76913b23dded022cb27e31886c5dadae.
-- The MSD Lite publisher had the same stage-ownership defect as IGMPproxy: after a failed mkstemp(), it entered common cleanup with the possibly mutated template and unconditionally unlinked that pathname.
-- The helper now clears its temporary path on allocation failure and only attempts cleanup unlink for a non-empty path. This leaves no unlink attempt for unowned paths and preserves the original allocator error.
-- Added an injected GNU89 regression that mutates the template to an existing sentinel then returns EEXIST. It checks errno/status, sentinel content, unchanged live config, and no temporary files. The dedicated GNU89 ASan/UBSan workflow includes a static clear-before-cleanup contract.
-- Parent SHA 1b7c341c76913b23dded022cb27e31886c5dadae: Process lifecycle #47713360186 and XY-C1 #47713360331 were IN_PROGRESS; AI handoff #47713360294, NVRAM #47713360251 and other triggered Actions were still pending/in progress at last poll. Process job had not yet reached IGMPproxy regression (step pending). New Actions on this parent must be checked separately.
+- Parent main before this atomic slice: a6e40f3b52171b16f172238bfda02360586a3652.
+- Exact-head MSD Lite workflow #47713528052 compiled the GNU89 ASan/UBSan test successfully but failed in its static contract before running the binary: it searched for the literal mkstemp call after the implementation had been switched to MSD_LITE_CONFIG_MKSTEMP, and the nested backslash pattern for the C NUL marker was over-escaped.
+- This commit updates that checker to recognize the injectable callsite, construct the C NUL token with chr(92), and verify failed-allocation clearing occurs before cleanup plus cleanup's non-empty-path guard.
+- The collision regression binary was not run on the parent SHA because the static step failed. The exact-head MSD Lite workflow must pass all steps to validate it. Parent Process lifecycle #47713528037 and AI handoff #47713528056 were queued at last poll; do not infer results before completion.
+- No local checkout; no local MSD Lite execution. Physical router L4 NOT VERIFIED.
 
 ## Cross-session execution mandate
 
@@ -14,26 +14,26 @@ Recover once, then execute. Use one atomic main commit per logical slice: create
 
 ## Current repository state
 
-- Repository: Arlene206/padavan-4.4-2; parent main before this slice: 1b7c341c76913b23dded022cb27e31886c5dadae.
+- Repository: Arlene206/padavan-4.4-2; parent main before this slice: a6e40f3b52171b16f172238bfda02360586a3652.
 - Frozen backup branch backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807; unchanged/read-only.
-- Root dev_log.md had 71 dated records before this slice and has 72 after it, below the 120-record rotation threshold.
+- Root dev_log.md had 72 dated records before this slice and has 73 after it, below the 120-record rotation threshold.
 
 ## Active task
 
-1. P0 — Inspect exact-head MSD Lite config workflow for the collision sentinel regression and clear-before-cleanup source contract.
-2. Inspect exact-head Process lifecycle for the IGMPproxy mkstemp ownership regression from commit 1b7c341c76913b23dded022cb27e31886c5dadae.
-3. Poll the parent XY-C1, NVRAM and related Actions for completion, but keep all evidence tied to their source SHA.
-4. Continue a concrete source-backed task while independent Actions remain pending.
+1. P0 — Inspect the exact-head MSD Lite config workflow; require both static checks and the GNU89 ASan/UBSan binary to pass, including the injected EEXIST sentinel regression.
+2. Inspect the exact-head Process lifecycle run for the IGMPproxy sentinel test and its static cleanup-order contract.
+3. Poll XY-C1 Build, TRX and artifact checks for the exact SHA; do not infer firmware L3 until all pass on one SHA.
+4. Continue independent source-backed repairs while pending Actions run.
 
 ## Verification boundary
 
-- Current MSD Lite GNU89/ASan/UBSan local test NOT RUN because there is no local checkout. The exact-head dedicated workflow is the host-test gate.
-- The parent IGMPproxy regression on 1b7c341c76913b23dded022cb27e31886c5dadae was pending when this slice began; no result is claimed.
-- Firmware L3 remains NOT VERIFIED until Build, TRX and artifact all pass on one exact SHA. Physical router L4 remains NOT VERIFIED.
+- On parent SHA a6e40f3b52171b16f172238bfda02360586a3652, MSD Lite compile PASS, static checker FAIL, test binary SKIPPED. No regression PASS is claimed for that SHA.
+- Parent Process lifecycle, NVRAM and firmware Actions were pending/queued at the last poll. Current commit requires fresh exact-head evidence.
+- Firmware L3 requires Build, TRX verification and artifact upload all SUCCESS for one commit. Physical router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch live main and inspect the exact-head MSD Lite config-publication run. Confirm the injected EEXIST sentinel is preserved, the live destination remains unchanged, and the static assertion proves path clearing occurs before cleanup. Then inspect Process lifecycle for the prior IGMPproxy regression and same-SHA XY-C1 Build/TRX/artifact.
+Fetch live main and inspect its exact-head MSD Lite config-publication run. Confirm the allocator mode check precedes the injectable mkstemp call, failed-allocation path clear is found by the static test, the cleanup non-empty-path guard is verified, and the collision-sentinel regression binary runs successfully. Then inspect Process lifecycle for the IGMPproxy collision sentinel test and same-SHA XY-C1 Build/TRX/artifact.
 
 ## Verification discipline
 
@@ -41,6 +41,6 @@ Report exact SHA/run evidence only. Never claim a test, build, TRX or artifact u
 
 ## Mandatory handoff checkpoint
 
-Every session MUST inspect the live repository state, exact-head Actions, root dev-log count and frozen backup branch before ending.
+Every session MUST inspect the live repository state, exact-head Actions, root dev-log count and frozen backup ref before ending.
 
 The checkpoint is mandatory; a document edit is conditional. A relevant exact-head Action changing from PENDING to PASS/FAIL is checkpoint information. If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no commit.
