@@ -99,6 +99,18 @@ switch_status_vlan_pvid_changed(int previous_result, int current_result)
             previous_result != current_result);
 }
 
+/* Return the first failed sample from a WAN-PVID comparison. */
+static inline int
+switch_status_vlan_pvid_read_error(int previous_result, int current_result)
+{
+    if (previous_result < 0)
+        return previous_result;
+    if (current_result < 0)
+        return current_result;
+    return 0;
+}
+
+
 static inline int
 switch_status_link_refresh_required(int initialized, int retry_pending,
                                     int changed_result,

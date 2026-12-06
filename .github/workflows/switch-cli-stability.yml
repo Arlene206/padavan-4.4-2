@@ -95,8 +95,10 @@ on:
       - "trunk/user/rc/src/tests/switch_mtk_esw_link_mode_policy.c"
       - "trunk/user/rc/src/switch_cli_parse_policy.h"
       - "trunk/user/rc/src/tests/switch_cli_parse_policy.c"
+      - "trunk/user/rc/src/net_lan.c"
       - "trunk/user/rc/src/switch_status_policy.h"
       - "trunk/user/rc/src/tests/switch_status_policy.c"
+      - "trunk/user/rc/src/net_lan.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/ra_dbg_hwioc.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/ra_dbg_hwioc_policy.h"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/tests/ra_dbg_hwioc_policy.c"
@@ -4659,3 +4661,43 @@ jobs:
           assert "MIB snapshot control write 0x4fe0=0x800000f0 failed" in internal_dump
           print("RAETH proc MIB dumps distinguish MDIO failures from zero counters: PASS")
           PY
+- name: Verify WAN PVID read failures propagate without restarting WAN
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          lan = Path("trunk/user/rc/src/net_lan.c").read_text()
+          policy = Path("trunk/user/rc/src/switch_status_policy.h").read_text()
+          test = Path("trunk/user/rc/src/tests/switch_status_policy.c").read_text()
+          body = lan.split("restart_switch_config_vlan(void)", 1)[1].split(
+              "\nint\nis_vlan_vid_valid", 1
+          )[0]
+
+          before_read = body.index("pvid_wan_before = phy_vlan_pvid_wan_get();")
+          before_error = body.index(
+              "switch_status_vlan_pvid_read_error(pvid_wan_before, 0)", before_read
+          )
+          vlan_reconfigure = body.index("operation_status = switch_config_vlan(0);")
+          after_read = body.index("pvid_wan_after = phy_vlan_pvid_wan_get();")
+          failed_sample = body.index(
+              "if (pvid_wan_before < 0 || pvid_wan_after < 0)", after_read
+          )
+          after_error = body.index(
+              "switch_status_vlan_pvid_read_error(pvid_wan_before, pvid_wan_after)",
+              failed_sample,
+          )
+          error_accumulate = body.index("start_status = rc_first_service_start_status(", after_error)
+          changed = body.index(
+              "switch_status_vlan_pvid_changed(pvid_wan_before, pvid_wan_after)",
+              error_accumulate,
+          )
+          restart = body.index("operation_status = full_restart_wan();", changed)
+          assert before_read < before_error < vlan_reconfigure
+          assert after_read < failed_sample < after_error < error_accumulate < changed < restart
+          assert "return previous_result;" in policy
+          assert "return current_result;" in policy
+          assert "test_failed_pvid_samples_preserve_first_read_error" in test
+          assert "test_failed_pvid_samples_preserve_first_read_error() == 0" in test
+          print("WAN PVID sample failures propagate while failed comparisons never trigger WAN restart: PASS")
+          PY
+

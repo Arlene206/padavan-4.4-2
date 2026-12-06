@@ -139,6 +139,18 @@ test_failed_pvid_samples_do_not_signal_vlan_change(void)
 }
 
 static int
+test_failed_pvid_samples_preserve_first_read_error(void)
+{
+    CHECK(switch_status_vlan_pvid_read_error(2, 3) == 0);
+    CHECK(switch_status_vlan_pvid_read_error(2, 2) == 0);
+    CHECK(switch_status_vlan_pvid_read_error(-EIO, 3) == -EIO);
+    CHECK(switch_status_vlan_pvid_read_error(2, -EACCES) == -EACCES);
+    CHECK(switch_status_vlan_pvid_read_error(-ENODEV, -EIO) == -ENODEV);
+    return 0;
+}
+
+
+static int
 test_link_refresh_retries_failed_switch_reads(void)
 {
     CHECK(switch_status_link_refresh_required(0, 0, 0, 0) == 1);
@@ -196,6 +208,7 @@ main(void)
     CHECK(test_vlan_pvid_normalizes_ioctl_errors() == 0);
     CHECK(test_vlan_fallback_rejects_failed_or_invalid_pvid() == 0);
     CHECK(test_failed_pvid_samples_do_not_signal_vlan_change() == 0);
+    CHECK(test_failed_pvid_samples_preserve_first_read_error() == 0);
     CHECK(test_link_refresh_retries_failed_switch_reads() == 0);
     CHECK(test_igmp_static_port_mask_bounds_and_disable_sentinel() == 0);
     puts("Switch status error propagation and link-refresh retry policy: PASS");

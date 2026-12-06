@@ -1314,6 +1314,8 @@ restart_switch_config_vlan(void)
 
 #if !defined (USE_GMAC2_TO_GPHY) && !defined (USE_GMAC2_TO_GSW)
 	pvid_wan_before = phy_vlan_pvid_wan_get();
+	start_status = rc_first_service_start_status(
+		start_status, switch_status_vlan_pvid_read_error(pvid_wan_before, 0));
 #endif
 
 	notify_reset_detect_link();
@@ -1334,6 +1336,9 @@ restart_switch_config_vlan(void)
 	if (operation_status == 0) {
 		pvid_wan_after = phy_vlan_pvid_wan_get();
 		if (pvid_wan_before < 0 || pvid_wan_after < 0) {
+			start_status = rc_first_service_start_status(
+				start_status, switch_status_vlan_pvid_read_error(
+					pvid_wan_before, pvid_wan_after));
 			logmessage(LOGNAME, "unable to compare WAN switch PVID after VLAN reconfiguration (%d, %d)",
 				   pvid_wan_before, pvid_wan_after);
 		} else if (switch_status_vlan_pvid_changed(pvid_wan_before, pvid_wan_after)) {
