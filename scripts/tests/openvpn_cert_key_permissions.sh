@@ -420,6 +420,28 @@ for invalid_bits in 1024 1024junk 9999999999 02048; do
 	[ ! -e "$SERVER_DIR" ]
 done
 
+# The standalone shell entry point must enforce the same client lifetime
+# policy as the C profile exporter before allocating its lock or store.
+for invalid_days in 0 -1 36501 30junk 999999999999999999999999 00030 ""; do
+  rm -rf "$SERVER_DIR"
+  if run_server -d "$invalid_days"; then
+    echo "Expected invalid certificate lifetime to be rejected: [$invalid_days]" >&2
+    exit 1
+  fi
+  [ ! -e "$SERVER_DIR" ]
+done
+
+# Both ends of the accepted lifetime range must reach OpenSSL unchanged.
+rm -rf "$SERVER_DIR"
+: > "$TMP/args.log"
+run_server -d 1
+grep -E '^req ' "$TMP/args.log" | grep -Fq -- '-days 1'
+grep -E '^x509 ' "$TMP/args.log" | grep -Fq -- '-days 1'
+: > "$TMP/args.log"
+run_server -d 36500
+grep -E '^req ' "$TMP/args.log" | grep -Fq -- '-days 36500'
+grep -E '^x509 ' "$TMP/args.log" | grep -Fq -- '-days 36500'
+
 # SHA-1-only OpenSSL must fail before creating certificate files.
 rm -rf "$SERVER_DIR"
 if OPENSSL_MODE_LOG="$TMP/modes.log" OPENSSL_ARGS_LOG="$TMP/args.log" \

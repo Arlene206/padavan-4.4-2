@@ -1,3 +1,11 @@
+## 2026-12-06 UTC — Validate OpenVPN certificate lifetime in direct shell entry point
+
+- `vpn_openvpn.c::ovpn_server_expcli_main()` already validates profile-export lifetimes with `openvpn_cert_days_valid_parse()` (1–36500 days), but direct invocations of `openvpn-cert.sh` accepted arbitrary `-d` text and passed it to OpenSSL's `-days` arguments.
+- Validate a canonical positive decimal lifetime before creating the certificate-store lock or invoking any certificate action. Check digit count before numeric comparison to avoid shell integer overflow.
+- Extend the fake-OpenSSL certificate workflow with invalid zero, negative, malformed, over-range, oversized and non-canonical leading-zero cases; assert no storage tree is created. Exercise exact accepted boundaries 1 and 36500 and assert both CSR and signing commands receive the unchanged value.
+- This is a production shell validation fix plus host regression. Exact OpenVPN certificate workflow and XY-C1 firmware build are required.
+
+---
 ## 2026-12-06 UTC — Correct the MTD fill regression case label
 
 - Review of the new cleanup-retry regression found that `test_case="required directory creation failure"` was immediately overwritten by the directory-race case label, while the actual required-directory failure test had no label. Move the label to the test it describes; no test behavior or production source changes.

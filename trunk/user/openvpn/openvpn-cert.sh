@@ -138,6 +138,19 @@ case "$RSA_BITS" in
     fi
     ;;
 esac
+# Keep direct script invocations within the same lifetime policy used by
+# the router's client-profile export path. Bound the digit count before
+# numeric comparison so an oversized argument cannot overflow shell test.
+case "$CERT_DAYS" in
+  ''|0|0*|*[!0-9]*)
+    echo "Error: certificate lifetime must be a decimal integer from 1 to 36500 days" >&2
+    exit 1
+    ;;
+esac
+if [ "${#CERT_DAYS}" -gt 5 ] || [ "$CERT_DAYS" -gt 36500 ]; then
+  echo "Error: certificate lifetime must be between 1 and 36500 days" >&2
+  exit 1
+fi
 
 
 # Validate every directory component before a privileged certificate writer
