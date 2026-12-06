@@ -347,7 +347,7 @@ optware_lifecycle_create_default_file "$default_root" "$stale_target" 755 <<'DEF
 #!/bin/sh
 echo recovered-after-stale-stage
 DEFAULT_HOOK
-[ "$(cat "$stale_target")" = "recovered-after-stale-stage" ]
+[ "$(cat "$stale_target")" = "$(printf '%s\n' '#!/bin/sh' 'echo recovered-after-stale-stage')" ]
 [ "$(cat "$stale_stage/sentinel")" = "preserve stale stage" ]
 rm -f "$stale_stage/sentinel"
 rmdir "$stale_stage"
