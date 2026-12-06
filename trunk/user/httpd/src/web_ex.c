@@ -3059,7 +3059,7 @@ static int zerotier_status_hook(int eid, webs_t wp, int argc, char **argv)
 #if defined (APP_DDNSTO)
 static int ddnsto_status_hook(int eid, webs_t wp, int argc, char **argv)
 {
-	int ddnsto_status_code = pids("ddnsto");
+	int ddnsto_status_code = httpd_process_status_code(pids_presence("ddnsto"));
 	websWrite(wp, "function ddnsto_status() { return %d;}\n", ddnsto_status_code);
 	return 0;
 }

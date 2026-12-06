@@ -1,3 +1,9 @@
+## 2026-12-06 UTC — Preserve UNKNOWN in DDNSTO WebUI status
+
+- `ddnsto_status_hook()` used legacy `pids()`, mapping process-inventory failure to a positive status. `Advanced_ddnsto.asp` consequently colored Unknown green.
+- The hook now maps `pids_presence("ddnsto")` to RUNNING=1 / ABSENT=0 / UNKNOWN=-1. The page uses neutral styling for UNKNOWN and green only for confirmed RUNNING.
+- HTTPD Security asserts the DDNSTO hook/page pair and path-filter coverage alongside SCUT/MentoHUST, Shadowsocks, SmartDNS, Adbyby and ZeroTier. Exact-head Actions pending.
+
 ## 2026-12-06 UTC — Preserve UNKNOWN in ZeroTier WebUI status
 
 - `zerotier_status_hook()` used the legacy Boolean `pids()` adapter, so a failed process inventory appeared as a confirmed running ZeroTier daemon. `Advanced_zerotier.asp` colored all nonzero states green despite displaying Unknown for an unrecognized value.
