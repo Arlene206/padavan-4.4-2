@@ -1525,8 +1525,8 @@ jobs:
           # reason to skip canonical WAN/optional NDIS interface teardown.
           stop_wan = body(wan, "stop_wan_locked(void)")
           stop_wan_compact = "".join(stop_wan.split())
-          assert "test_empty_management_interface_still_tears_down_wan_targets" in route_status_test
-          assert "test_empty_management_interface_still_tears_down_wan_targets();" in route_status_test
+          assert "test_empty_management_interface_still_tears_down_wan_targets" in wan_teardown_test
+          assert "test_empty_management_interface_still_tears_down_wan_targets();" in wan_teardown_test
           ifdown_call = "ifdown_status=wan_teardown_ifdown_interfaces(man_ifname,IFNAME_WAN,usbnet_ifname,&wan_teardown_ifdown_ops,NULL);"
           assert ifdown_call in stop_wan_compact
           ifdown_at = stop_wan_compact.index(ifdown_call)
