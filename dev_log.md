@@ -1,3 +1,11 @@
+## 2026-12-06 UTC — Repair Optware path-contract CI assertion
+
+- The follow-up storage workflow source checker contained an unterminated Python string in the loop that verifies the four generated Optware destinations. This was introduced alongside the corrected symlink-parent fixture and prevented the workflow contract from running cleanly.
+- Build the expected source fragment from each variable name and assert its matching quoted shell argument and `file` kind. The test fixture now removes the real `etc` directory before creating its parent symlink.
+- Test-only/workflow-only follow-up; no production behavior changed. Verify the exact-head storage workflow and firmware validation status.
+
+---
+
 ## 2026-12-06 UTC — Correct Optware symlink-parent regression fixture
 
 - Exact storage-hotplug run `#47600606673` exposed a test setup error: the regression created a real `etc` directory, then used `ln -s source existing-directory`, which placed the symlink inside that directory instead of replacing the parent component. The production validator correctly accepted the still-real parent.

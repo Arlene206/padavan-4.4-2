@@ -2085,7 +2085,7 @@ jobs:
           assert 'optware_lifecycle_validate_opt_path /opt /opt/.swap file' in opt_mount
           assert 'optware_lifecycle_validate_opt_path /opt /opt/home/admin/.ssh/authorized_keys file' in opt_mount
           for optware_file in ("system_init_d", "iptables_script", "wps_script", "lph_script"):
-              assert 'optware_lifecycle_validate_opt_path /opt "
+              assert ('optware_lifecycle_validate_opt_path /opt "' + optware_file + '" file') in opt_mount
           # and must not unmount or detach UBI underneath a running startup hook.
           # Internal MTD/UBI startup reports the real opt-mount result and
           # retries from PID 1's deferred alarm loop without blocking it.
