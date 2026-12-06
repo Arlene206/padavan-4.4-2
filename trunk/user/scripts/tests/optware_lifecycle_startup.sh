@@ -319,6 +319,97 @@ fi
 [ ! -e "$opt_external/created" ]
 echo "Optware bind tree rejects symlinked path components and output leaves: PASS"
 
+# A setup failure after a successful bind must release any active swap before
+# unmounting /opt, then restore the host links. If either release is uncertain,
+# keep /opt mounted and preserve its links so no live dependency is detached.
+opt_mount="$script_dir/../../optware/opt-mount.sh"
+sed -n \
+	-e '/^optware_release_lifecycle_lock()/,/^}/p' \
+	-e '/^optware_abort_mount()/,/^}/p' \
+	"$opt_mount" > "$tmpdir/optware-abort-functions.sh"
+. "$tmpdir/optware-abort-functions.sh"
+MOCK_SWAPOFF_STATUS=0
+MOCK_UMOUNT_STATUS=0
+optware_lifecycle_swapoff_file()
+{
+	printf 'swapoff %s\n' "$1" >> "$EVENTS_FILE"
+	return "$MOCK_SWAPOFF_STATUS"
+}
+optware_lifecycle_umount_opt()
+{
+	printf 'umount /opt\n' >> "$EVENTS_FILE"
+	return "$MOCK_UMOUNT_STATUS"
+}
+optware_lifecycle_lock_release()
+{
+	printf 'release lock\n' >> "$EVENTS_FILE"
+}
+abort_root="$tmpdir/abort"
+mkdir -p "$abort_root/opt/home/admin" "$abort_root/opt/etc" "$abort_root/home" "$abort_root/etc"
+abort_home_link="$abort_root/home/admin"
+abort_home_target="$abort_root/home/root"
+abort_localtime_link="$abort_root/etc/localtime"
+recreate_abort_links()
+{
+	ln -s "$abort_root/opt/home/admin" "$abort_home_link"
+	ln -s "$abort_root/opt/etc/localtime" "$abort_localtime_link"
+}
+recreate_abort_links
+: > "$EVENTS_FILE"
+optware_lifecycle_locked=1
+optware_mount_owned=1
+optware_home_link_changed=1
+optware_localtime_link_changed=1
+optware_abort_mount "$abort_home_link" "$abort_home_target" "$abort_localtime_link"
+[ "$optware_mount_owned" = 0 ] && [ "$optware_lifecycle_locked" = 0 ]
+[ -L "$abort_home_link" ] && [ "$(readlink "$abort_home_link")" = "$abort_home_target" ]
+[ ! -L "$abort_localtime_link" ]
+[ "$(cat "$EVENTS_FILE")" = "$(printf 'swapoff /opt/.swap\numount /opt\nrelease lock')" ]
+
+recreate_abort_links
+: > "$EVENTS_FILE"
+MOCK_SWAPOFF_STATUS=74
+optware_lifecycle_locked=1
+optware_mount_owned=1
+optware_home_link_changed=1
+optware_localtime_link_changed=1
+if optware_abort_mount "$abort_home_link" "$abort_home_target" "$abort_localtime_link"; then
+	echo "Optware rollback unmounted with uncertain swap inventory" >&2
+	exit 1
+fi
+[ "$optware_mount_owned" = 1 ] && [ "$optware_lifecycle_locked" = 0 ]
+[ -L "$abort_home_link" ] && [ ! -L "$abort_localtime_link" ] && [ -L "$abort_localtime_link" ]
+[ "$(cat "$EVENTS_FILE")" = "$(printf 'swapoff /opt/.swap\nrelease lock')" ]
+
+: > "$EVENTS_FILE"
+MOCK_SWAPOFF_STATUS=0
+MOCK_UMOUNT_STATUS=74
+optware_lifecycle_locked=1
+optware_mount_owned=1
+optware_home_link_changed=1
+optware_localtime_link_changed=1
+if optware_abort_mount "$abort_home_link" "$abort_home_target" "$abort_localtime_link"; then
+	echo "Optware rollback discarded links after an unmount failure" >&2
+	exit 1
+fi
+[ "$optware_mount_owned" = 1 ] && [ "$optware_lifecycle_locked" = 0 ]
+[ -L "$abort_home_link" ] && [ -L "$abort_localtime_link" ]
+[ "$(cat "$EVENTS_FILE")" = "$(printf 'swapoff /opt/.swap\numount /opt\nrelease lock')" ]
+
+: > "$EVENTS_FILE"
+MOCK_UMOUNT_STATUS=0
+optware_lifecycle_locked=1
+if ! optware_abort_mount "$abort_home_link" "$abort_home_target" "$abort_localtime_link"; then
+	echo "Optware rollback did not recover after transient unmount failure" >&2
+	exit 1
+fi
+[ "$optware_mount_owned" = 0 ] && [ "$optware_lifecycle_locked" = 0 ]
+[ -L "$abort_home_link" ] && [ "$(readlink "$abort_home_link")" = "$abort_home_target" ]
+[ ! -L "$abort_localtime_link" ]
+[ "$(cat "$EVENTS_FILE")" = "$(printf 'swapoff /opt/.swap\numount /opt\nrelease lock')" ]
+. "$helper"
+echo "Optware failed-setup rollback preserves swap, mount and host-link invariants: PASS"
+
 # Package updaters must run without inheriting the lock and their failures
 # must remain visible to opt-start.sh instead of being converted to success.
 write_mock "$tmpdir/bin/updater-success" <<'MOCK'

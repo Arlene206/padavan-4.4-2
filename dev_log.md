@@ -1,3 +1,12 @@
+## 2026-12-06 UTC — Roll back partially initialized Optware bind mounts safely
+
+- Review found that several setup failures after `mount -o bind "$2/opt" /opt` released the lifecycle lock and exited without undoing the new bind mount. The removable filesystem could remain pinned after an invalid child path, failed SSH-key setup, generated-file path rejection, or NVRAM startup-request failure. Home/localtime host links could also remain redirected to a setup that never completed.
+- Add explicit ownership tracking for the bind mount and host links, and a common abort path. It first requires a complete swap inventory and verified `swapoff /opt/.swap`, then retries `umount /opt`; only after a confirmed unmount does it restore `/home/admin` and remove the Optware localtime link. Any uncertain swap/unmount result retains the mount and links and returns failure.
+- Route every pre-service post-bind setup failure through the rollback path, including the removable-storage NVRAM request failure, and check the home/SSH permission updates. A service-hook startup failure deliberately retains /opt: the lifecycle helper may have incomplete stop rollback, so detaching executable/data paths would be unsafe.
+- Extend the existing Optware startup regression to exercise successful rollback, unreadable/failed swap release, failed unmount, lock release and retry recovery. This host regression is also included in the firmware BusyBox ash workflow step; exact current-head storage and process Actions are required. No physical device validation is claimed.
+
+---
+
 ## 2026-12-06 UTC — Close fsck log destination-directory rename race
 
 - `automount_publish_private_log()` prechecked the final path, but BusyBox 1.24.2 `mv` could treat a directory created immediately after that check as a container and move the staged diagnostic inside it. The post-move check noticed the directory but could not undo the unintended placement.

@@ -16,6 +16,61 @@ optware_release_lifecycle_lock()
 	fi
 }
 
+optware_mount_owned=0
+optware_home_link_changed=0
+optware_localtime_link_changed=0
+
+# Undo only the host-side links and bind mount this invocation created.
+# Swap release and mount ownership are verified before any path is detached.
+optware_abort_mount()
+{
+	local home_link=${1:-/home/admin}
+	local home_target=${2:-/home/root}
+	local localtime_link=${3:-/etc/localtime}
+	local abort_status=0
+
+	if [ "$optware_mount_owned" = "1" ]; then
+		if ! optware_lifecycle_swapoff_file /opt/.swap; then
+			logger -t "$self_name" "cannot verify /opt/.swap is inactive; keeping partial /opt mount attached"
+			optware_release_lifecycle_lock
+			return 1
+		fi
+		if ! optware_lifecycle_umount_opt; then
+			logger -t "$self_name" "cannot unmount partial /opt setup; keeping host links and storage attached"
+			optware_release_lifecycle_lock
+			return 1
+		fi
+		optware_mount_owned=0
+	fi
+
+	if [ "$optware_home_link_changed" = "1" ]; then
+		if rm -f "$home_link" && ln -sf "$home_target" "$home_link"; then
+			optware_home_link_changed=0
+		else
+			logger -t "$self_name" "cannot restore home link after failed Optware setup"
+			abort_status=1
+		fi
+	fi
+	if [ "$optware_localtime_link_changed" = "1" ]; then
+		if rm -f "$localtime_link"; then
+			optware_localtime_link_changed=0
+		else
+			logger -t "$self_name" "cannot restore localtime after failed Optware setup"
+			abort_status=1
+		fi
+	fi
+
+	optware_release_lifecycle_lock
+	return "$abort_status"
+}
+
+optware_abort_failed_setup()
+{
+	if ! optware_abort_mount; then
+		logger -t "$self_name" "Optware setup rollback incomplete; inspect mount, swap and host-link state"
+	fi
+}
+
 if [ -z "$mtd_device" ] ; then
 	. /sbin/optware_lifecycle_lock.sh || exit 1
 	if ! optw_enable=$(optware_lifecycle_read_enable_mode); then
@@ -63,6 +118,7 @@ if [ $? -ne 0 ] ; then
 	optware_release_lifecycle_lock
 	exit 1
 fi
+optware_mount_owned=1
 
 # The filesystem under /opt belongs to removable media. Validate each
 # existing component before creating the next one; mkdir -p would follow a
@@ -71,17 +127,17 @@ for i in "bin" "etc" "etc/init.d" "home" "home/admin" "lib" "sbin" "var" "var/lo
 	optware_dir="/opt/$i"
 	if ! optware_lifecycle_validate_opt_path /opt "$optware_dir" directory; then
 		logger -t "$self_name" "refusing symlinked or non-directory Optware path [$optware_dir]"
-		optware_release_lifecycle_lock
+		optware_abort_failed_setup
 		exit 1
 	fi
 	if [ ! -d "$optware_dir" ] && ! mkdir "$optware_dir"; then
 		logger -t "$self_name" "cannot create Optware directory [$optware_dir]"
-		optware_release_lifecycle_lock
+		optware_abort_failed_setup
 		exit 1
 	fi
 	if ! optware_lifecycle_validate_opt_path /opt "$optware_dir" directory; then
 		logger -t "$self_name" "Optware directory changed during setup [$optware_dir]"
-		optware_release_lifecycle_lock
+		optware_abort_failed_setup
 		exit 1
 	fi
 done
@@ -90,7 +146,7 @@ done
 # dangling symlink as absent and cat would then write through it as root.
 if ! optware_lifecycle_validate_opt_path /opt /opt/etc/profile file; then
 	logger -t "$self_name" "refusing unsafe Optware profile path"
-	optware_release_lifecycle_lock
+	optware_abort_failed_setup
 	exit 1
 fi
 # check opt profile exist
@@ -115,59 +171,86 @@ fi
 # expand home to opt
 if ! optware_lifecycle_validate_opt_path /opt /opt/home/admin directory; then
 	logger -t "$self_name" "refusing unsafe Optware home directory"
-	optware_release_lifecycle_lock
+	optware_abort_failed_setup
 	exit 1
 fi
 if [ -d /opt/home/admin ] ; then
-	rm -f /home/admin
-	ln -sf /opt/home/admin /home/admin
-	chmod 700 /opt/home/admin
+	if ! rm -f /home/admin; then
+		logger -t "$self_name" "cannot detach existing home link before Optware setup"
+		optware_abort_failed_setup
+		exit 1
+	fi
+	optware_home_link_changed=1
+	if ! ln -sf /opt/home/admin /home/admin; then
+		logger -t "$self_name" "cannot link home directory to Optware"
+		optware_abort_failed_setup
+		exit 1
+	fi
+	if ! chmod 700 /opt/home/admin; then
+		logger -t "$self_name" "cannot protect Optware home directory"
+		optware_abort_failed_setup
+		exit 1
+	fi
 fi
 
 # prepare /etc/localtime
-ln -sf /opt/etc/localtime /etc/localtime
+if ! ln -sf /opt/etc/localtime /etc/localtime; then
+	logger -t "$self_name" "cannot link localtime to Optware"
+	optware_abort_failed_setup
+	exit 1
+fi
+optware_localtime_link_changed=1
 
 # prepare ssh authorized_keys
 if [ -f /etc/storage/authorized_keys ]; then
 	if ! optware_lifecycle_validate_opt_path /opt /opt/home/admin/.ssh directory; then
 		logger -t "$self_name" "refusing unsafe Optware SSH directory"
-		optware_release_lifecycle_lock
+		optware_abort_failed_setup
 		exit 1
 	fi
 	if [ ! -d /opt/home/admin/.ssh ] && ! mkdir /opt/home/admin/.ssh; then
 		logger -t "$self_name" "cannot create Optware SSH directory"
-		optware_release_lifecycle_lock
+		optware_abort_failed_setup
 		exit 1
 	fi
 	if ! optware_lifecycle_validate_opt_path /opt /opt/home/admin/.ssh directory ||
 	   ! optware_lifecycle_validate_opt_path /opt /opt/home/admin/.ssh/authorized_keys file; then
 		logger -t "$self_name" "refusing unsafe Optware authorized_keys path"
-		optware_release_lifecycle_lock
+		optware_abort_failed_setup
 		exit 1
 	fi
 	if [ ! -f /opt/home/admin/.ssh/authorized_keys ]; then
 		cp -f /etc/storage/authorized_keys /opt/home/admin/.ssh/authorized_keys || {
 			logger -t "$self_name" "cannot stage Optware authorized_keys"
-			optware_release_lifecycle_lock
+			optware_abort_failed_setup
 			exit 1
 		}
-		chmod 600 /opt/home/admin/.ssh/authorized_keys
+		if ! chmod 600 /opt/home/admin/.ssh/authorized_keys; then
+			logger -t "$self_name" "cannot protect Optware authorized_keys"
+			optware_abort_failed_setup
+			exit 1
+		fi
 	fi
-	chmod 700 /opt/home/admin/.ssh
+	if ! chmod 700 /opt/home/admin/.ssh; then
+		logger -t "$self_name" "cannot protect Optware SSH directory"
+		optware_abort_failed_setup
+		exit 1
+	fi
 fi
 
 # check swap file exist
 if ! optware_lifecycle_validate_opt_path /opt /opt/.swap file; then
 	logger -t "$self_name" "refusing unsafe Optware swap-file path"
-	optware_release_lifecycle_lock
+	optware_abort_failed_setup
 	exit 1
 fi
 if [ -z "$mtd_device" ] && [ -f /opt/.swap ] ; then
 	swap_part=`cat /proc/swaps | grep 'partition' 2>/dev/null`
 	swap_file=`cat /proc/swaps | grep 'file' 2>/dev/null`
 	if [ -z "$swap_part" ] && [ -z "$swap_file" ] ; then
-		swapon /opt/.swap
-		[ $? -eq 0 ] && logger -t "${self_name}" "Activate swap file /opt/.swap SUCCESS!"
+		if swapon /opt/.swap; then
+			logger -t "${self_name}" "Activate swap file /opt/.swap SUCCESS!"
+		fi
 	fi
 fi
 
@@ -175,7 +258,7 @@ fi
 system_init_d="/opt/etc/init.d/S01system"
 if ! optware_lifecycle_validate_opt_path /opt "$system_init_d" file; then
 	logger -t "$self_name" "refusing unsafe Optware file path [$system_init_d]"
-	optware_release_lifecycle_lock
+	optware_abort_failed_setup
 	exit 1
 fi
 if [ ! -f "$system_init_d" ]  ; then
@@ -222,7 +305,7 @@ iptables_script="/opt/bin/update_iptables.sh"
 iptables_init_d="/opt/etc/init.d/S10iptables"
 if ! optware_lifecycle_validate_opt_path /opt "$iptables_script" file; then
 	logger -t "$self_name" "refusing unsafe Optware file path [$iptables_script]"
-	optware_release_lifecycle_lock
+	optware_abort_failed_setup
 	exit 1
 fi
 if [ ! -f "$iptables_script" ]  ; then
@@ -264,7 +347,7 @@ fi
 wps_script="/opt/bin/on_wps.sh"
 if ! optware_lifecycle_validate_opt_path /opt "$wps_script" file; then
 	logger -t "$self_name" "refusing unsafe Optware file path [$wps_script]"
-	optware_release_lifecycle_lock
+	optware_abort_failed_setup
 	exit 1
 fi
 if [ ! -f "$wps_script" ]  ; then
@@ -292,7 +375,7 @@ fi
 lph_script="/opt/bin/on_hotplug_printer.sh"
 if ! optware_lifecycle_validate_opt_path /opt "$lph_script" file; then
 	logger -t "$self_name" "refusing unsafe Optware file path [$lph_script]"
-	optware_release_lifecycle_lock
+	optware_abort_failed_setup
 	exit 1
 fi
 if [ ! -f "$lph_script" ]  ; then
@@ -318,6 +401,7 @@ fi
 if [ -z "$mtd_device" ] ; then
 	if ! optware_lifecycle_request_mount_start; then
 		logger -t "$self_name" "cannot request Optware startup; NVRAM update failed"
+		optware_abort_failed_setup
 		exit 1
 	fi
 	exit 0
@@ -330,7 +414,7 @@ export PATH=/opt/sbin:/opt/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
 # Use the same supervised, rollback-capable startup contract as opt-start.sh.
 if ! optware_lifecycle_start_services /opt/etc/init.d; then
-	logger -t "${self_name}" "MTD Optware service startup failed; see hook and rollback errors"
+	logger -t "${self_name}" "MTD Optware service startup failed; retaining /opt because hook rollback may be incomplete"
 	optware_release_lifecycle_lock
 	exit 1
 fi
