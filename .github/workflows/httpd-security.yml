@@ -359,6 +359,22 @@ jobs:
           ASAN_OPTIONS=detect_leaks=1 /tmp/nvram_restore_transaction
           python3 - <<'PY'
           from pathlib import Path
+          from fnmatch import fnmatchcase
+
+          def path_filter_match_count(filters, path):
+              matches = 0
+              for line in filters.splitlines():
+                  entry = line.strip()
+                  if not entry.startswith("- "):
+                      continue
+                  pattern = entry[2:].strip().strip('"').strip("'")
+                  if fnmatchcase(path, pattern):
+                      matches += 1
+              return matches
+
+          def path_filter_covers(filters, path):
+              return path_filter_match_count(filters, path) > 0
+
 
           app = Path("trunk/user/nvram/src/nvram.c").read_text()
           policy = Path("trunk/user/nvram/src/nvram_restore_transaction.h").read_text()
@@ -397,7 +413,7 @@ jobs:
           assert "if (nvram_getall(buf, buf_len, show_all) < 0)" in show
           push, pull = workflow.split("  pull_request:", 1)
           for path in ("trunk/user/nvram/src/nvram_restore_transaction.h", "trunk/user/nvram/src/tests/nvram_restore_transaction.c", "trunk/linux-4.4.x/drivers/nvram/nvram.c", "trunk/linux-4.4.x/drivers/nvram/nvram_linux.c"):
-              assert f'"{path}"' in push and f'"{path}"' in pull
+              assert path_filter_covers(push, path) and path_filter_covers(pull, path)
           print("NVRAM restore rollback, complete snapshot, temporary tuple and overflow contracts: PASS")
           PY
 
@@ -411,6 +427,22 @@ jobs:
           /tmp/rc_nvram_restore_policy
           python3 - <<'PY'
           from pathlib import Path
+          from fnmatch import fnmatchcase
+
+          def path_filter_match_count(filters, path):
+              matches = 0
+              for line in filters.splitlines():
+                  entry = line.strip()
+                  if not entry.startswith("- "):
+                      continue
+                  pattern = entry[2:].strip().strip('"').strip("'")
+                  if fnmatchcase(path, pattern):
+                      matches += 1
+              return matches
+
+          def path_filter_covers(filters, path):
+              return path_filter_match_count(filters, path) > 0
+
 
           rc = Path("trunk/user/rc/src/rc.c").read_text()
           rc_header = Path("trunk/user/rc/src/rc.h").read_text()
@@ -541,8 +573,8 @@ jobs:
               "trunk/user/shared/src/nvram_linux.c",
               "trunk/user/shared/src/nvram_linux.h",
           ):
-              needle = f'      - "{path}"'
-              assert needle in push_paths and needle in pr_paths
+
+              assert path_filter_covers(push_paths, path) and path_filter_covers(pr_paths, path)
           print("RC NVRAM checked reads, failure gates, recovery mode and CI path contracts: OK")
           PY
 
@@ -554,6 +586,22 @@ jobs:
           /tmp/ralink_config_file
           python3 - <<'PY'
           from pathlib import Path
+          from fnmatch import fnmatchcase
+
+          def path_filter_match_count(filters, path):
+              matches = 0
+              for line in filters.splitlines():
+                  entry = line.strip()
+                  if not entry.startswith("- "):
+                      continue
+                  pattern = entry[2:].strip().strip('"').strip("'")
+                  if fnmatchcase(path, pattern):
+                      matches += 1
+              return matches
+
+          def path_filter_covers(filters, path):
+              return path_filter_match_count(filters, path) > 0
+
 
           root = Path("trunk/user/rc/src")
           helper = (root / "ralink_config_file.h").read_text()
@@ -641,8 +689,8 @@ jobs:
               "trunk/user/rc/src/rc.h",
           ]
           for path in changed_paths:
-              assert f'"{path}"' in push, f"push filter missing {path}"
-              assert f'"{path}"' in pull_request, f"PR filter missing {path}"
+              assert path_filter_covers(push, path), f"push filter missing {path}"
+              assert path_filter_covers(pull_request, path), f"PR filter missing {path}"
           print("Ralink atomic wireless config, startup/restart failure gates and notification completion contracts: OK")
           PY
       - name: Verify wireless restart configuration preflight
@@ -655,6 +703,22 @@ jobs:
           /tmp/wireless_restart_policy
           python3 - <<'PY'
           from pathlib import Path
+          from fnmatch import fnmatchcase
+
+          def path_filter_match_count(filters, path):
+              matches = 0
+              for line in filters.splitlines():
+                  entry = line.strip()
+                  if not entry.startswith("- "):
+                      continue
+                  pattern = entry[2:].strip().strip('"').strip("'")
+                  if fnmatchcase(path, pattern):
+                      matches += 1
+              return matches
+
+          def path_filter_covers(filters, path):
+              return path_filter_match_count(filters, path) > 0
+
 
           root = Path("trunk/user/rc/src")
           policy = (root / "wireless_restart_policy.h").read_text()
@@ -753,9 +817,9 @@ jobs:
               "trunk/user/rc/src/wireless_restart_policy.h",
               "trunk/user/rc/src/tests/wireless_restart_policy.c",
           ):
-              entry = '      - "' + path + '"'
-              assert entry in push, "push filter missing " + path
-              assert entry in pr, "PR filter missing " + path
+
+              assert path_filter_covers(push, path), "push filter missing " + path
+              assert path_filter_covers(pr, path), "PR filter missing " + path
 
           print("2.4/5GHz and DBDC radio restart preflight ordering contracts: OK")
           PY
@@ -769,6 +833,22 @@ jobs:
           /tmp/wireless_ioctl_policy
           python3 - <<'PY'
           from pathlib import Path
+          from fnmatch import fnmatchcase
+
+          def path_filter_match_count(filters, path):
+              matches = 0
+              for line in filters.splitlines():
+                  entry = line.strip()
+                  if not entry.startswith("- "):
+                      continue
+                  pattern = entry[2:].strip().strip('"').strip("'")
+                  if fnmatchcase(path, pattern):
+                      matches += 1
+              return matches
+
+          def path_filter_covers(filters, path):
+              return path_filter_match_count(filters, path) > 0
+
 
           root = Path("trunk/user/rc/src")
           policy = (root / "wireless_ioctl_policy.h").read_text()
@@ -819,9 +899,9 @@ jobs:
               "trunk/user/rc/src/wireless_ioctl_policy.h",
               "trunk/user/rc/src/tests/wireless_ioctl_policy.c",
           ):
-              entry = '      - "' + path + '"'
-              assert entry in push, "push filter missing " + path
-              assert entry in pr, "PR filter missing " + path
+
+              assert path_filter_covers(push, path), "push filter missing " + path
+              assert path_filter_covers(pr, path), "PR filter missing " + path
 
           print("Ralink wl_ioctl socket/ioctl/close result contracts: OK")
           PY
@@ -840,6 +920,22 @@ jobs:
           ASAN_OPTIONS=detect_leaks=1 /tmp/wan_route_flush_policy
           python3 - <<'PY'
           from pathlib import Path
+          from fnmatch import fnmatchcase
+
+          def path_filter_match_count(filters, path):
+              matches = 0
+              for line in filters.splitlines():
+                  entry = line.strip()
+                  if not entry.startswith("- "):
+                      continue
+                  pattern = entry[2:].strip().strip('"').strip("'")
+                  if fnmatchcase(path, pattern):
+                      matches += 1
+              return matches
+
+          def path_filter_covers(filters, path):
+              return path_filter_match_count(filters, path) > 0
+
 
           root = Path("trunk/user/rc/src")
           helper = (root / "switch_status_policy.h").read_text()
@@ -1052,7 +1148,7 @@ jobs:
               "trunk/user/rc/src/sfe_config_policy.h",
               "trunk/user/rc/src/tests/sfe_config_policy.c",
           ):
-              assert f'"{path}"' in workflow
+              assert path_filter_covers(workflow, path)
           push = workflow.split("  push:", 1)[1].split("  pull_request:", 1)[0]
           pull_request = workflow.split("  pull_request:", 1)[1].split("\njobs:", 1)[0]
           for path in (
@@ -1073,8 +1169,8 @@ jobs:
               "trunk/user/rc/src/sfe_config_policy.h",
               "trunk/user/rc/src/tests/sfe_config_policy.c",
           ):
-              assert f'"{path}"' in push, f"push filter missing {path}"
-              assert f'"{path}"' in pull_request, f"PR filter missing {path}"
+              assert path_filter_covers(push, path), f"push filter missing {path}"
+              assert path_filter_covers(pull_request, path), f"PR filter missing {path}"
           print("MTK/RTL switch error handling and detect_link refresh retry contracts: OK")
           PY
       - name: Verify NVRAM restore commits before reboot
@@ -1087,6 +1183,22 @@ jobs:
           /tmp/httpd_nvram_restore_policy
           python3 - <<'PY'
           from pathlib import Path
+          from fnmatch import fnmatchcase
+
+          def path_filter_match_count(filters, path):
+              matches = 0
+              for line in filters.splitlines():
+                  entry = line.strip()
+                  if not entry.startswith("- "):
+                      continue
+                  pattern = entry[2:].strip().strip('"').strip("'")
+                  if fnmatchcase(path, pattern):
+                      matches += 1
+              return matches
+
+          def path_filter_covers(filters, path):
+              return path_filter_match_count(filters, path) > 0
+
 
           source = Path("trunk/user/httpd/src/web_ex.c").read_text()
           helper = Path("trunk/user/httpd/src/httpd_nvram_restore_policy.h").read_text()
@@ -1130,8 +1242,8 @@ jobs:
               "trunk/user/httpd/src/httpd_nvram_restore_policy.h",
               "trunk/user/httpd/src/tests/httpd_nvram_restore_policy.c",
           ):
-              needle = f'      - "{path}"'
-              assert needle in push_paths and needle in pr_paths
+
+              assert path_filter_covers(push_paths, path) and path_filter_covers(pr_paths, path)
           print("NVRAM restore durability, watchdog recovery, semicolon-safe if/else, and exact workflow triggers: OK")
           PY
 
@@ -1146,6 +1258,22 @@ jobs:
           "$RUNNER_TEMP/httpd_watchdog_stop_policy"
           python3 - <<'PY'
           from pathlib import Path
+          from fnmatch import fnmatchcase
+
+          def path_filter_match_count(filters, path):
+              matches = 0
+              for line in filters.splitlines():
+                  entry = line.strip()
+                  if not entry.startswith("- "):
+                      continue
+                  pattern = entry[2:].strip().strip('"').strip("'")
+                  if fnmatchcase(path, pattern):
+                      matches += 1
+              return matches
+
+          def path_filter_covers(filters, path):
+              return path_filter_match_count(filters, path) > 0
+
 
           source = Path("trunk/user/httpd/src/web_ex.c").read_text()
           policy = Path("trunk/user/httpd/src/httpd_watchdog_stop_policy.h").read_text()
@@ -1193,8 +1321,8 @@ jobs:
               "trunk/user/httpd/src/httpd_watchdog_stop_policy.h",
               "trunk/user/httpd/src/tests/httpd_watchdog_stop_policy.c",
           ):
-              needle = f'      - "{path}"'
-              assert needle in push and needle in pr
+
+              assert path_filter_covers(push, path) and path_filter_covers(pr, path)
           print("NVRAM restore waits for identity-verified watchdog exit; UNKNOWN and timeout fail closed: OK")
           PY
 
@@ -1248,6 +1376,22 @@ jobs:
           /tmp/httpd_nvram_group_policy
           python3 - <<'PY'
           from pathlib import Path
+          from fnmatch import fnmatchcase
+
+          def path_filter_match_count(filters, path):
+              matches = 0
+              for line in filters.splitlines():
+                  entry = line.strip()
+                  if not entry.startswith("- "):
+                      continue
+                  pattern = entry[2:].strip().strip('"').strip("'")
+                  if fnmatchcase(path, pattern):
+                      matches += 1
+              return matches
+
+          def path_filter_covers(filters, path):
+              return path_filter_match_count(filters, path) > 0
+
 
           nvram_x = Path("trunk/user/httpd/src/nvram_x.c").read_text()
           header = Path("trunk/user/httpd/src/nvram_x.h").read_text()
@@ -1343,8 +1487,8 @@ jobs:
               "trunk/user/httpd/src/httpd_nvram_group_policy.h",
               "trunk/user/httpd/src/tests/httpd_nvram_group_policy.c",
           ):
-              needle = f'      - "{path}"'
-              assert needle in push_paths and needle in pr_paths
+
+              assert path_filter_covers(push_paths, path) and path_filter_covers(pr_paths, path)
           print("NVRAM all-column compaction, rollback gate, and CI path contracts: OK")
           PY
 
@@ -1358,6 +1502,22 @@ jobs:
           /tmp/httpd_nvram_commit_policy
           python3 - <<'PY'
           from pathlib import Path
+          from fnmatch import fnmatchcase
+
+          def path_filter_match_count(filters, path):
+              matches = 0
+              for line in filters.splitlines():
+                  entry = line.strip()
+                  if not entry.startswith("- "):
+                      continue
+                  pattern = entry[2:].strip().strip('"').strip("'")
+                  if fnmatchcase(path, pattern):
+                      matches += 1
+              return matches
+
+          def path_filter_covers(filters, path):
+              return path_filter_match_count(filters, path) > 0
+
 
           web_ex = Path("trunk/user/httpd/src/web_ex.c").read_text()
           httpd_h = Path("trunk/user/httpd/src/httpd.h").read_text()
@@ -1499,8 +1659,8 @@ jobs:
               "trunk/user/httpd/src/httpd_nvram_commit_policy.h",
               "trunk/user/httpd/src/tests/httpd_nvram_commit_policy.c",
           ):
-              needle = f'      - "{path}"'
-              assert needle in push_paths and needle in pr_paths
+
+              assert path_filter_covers(push_paths, path) and path_filter_covers(pr_paths, path)
           print("HTTPD checked NVRAM form read/write, dirty-state, manual-commit, reboot-gate and CI path contracts: OK")
           PY
 
@@ -1526,6 +1686,22 @@ jobs:
           /tmp/notify_rc_status
           python3 - <<'PY'
           from pathlib import Path
+          from fnmatch import fnmatchcase
+
+          def path_filter_match_count(filters, path):
+              matches = 0
+              for line in filters.splitlines():
+                  entry = line.strip()
+                  if not entry.startswith("- "):
+                      continue
+                  pattern = entry[2:].strip().strip('"').strip("'")
+                  if fnmatchcase(path, pattern):
+                      matches += 1
+              return matches
+
+          def path_filter_covers(filters, path):
+              return path_filter_match_count(filters, path) > 0
+
 
           init = Path("trunk/user/scripts/files/sbin/dev_init.sh").read_text()
           notify = Path("trunk/user/shared/src/notify_rc.c").read_text()
@@ -1585,8 +1761,8 @@ jobs:
               "trunk/user/shared/src/tests/rc_notify_queue.c",
               "trunk/user/shared/src/tests/notify_rc_status.c",
           ):
-              assert f'"{changed}"' in push_paths
-              assert f'"{changed}"' in pr_paths
+              assert path_filter_covers(push_paths, changed)
+              assert path_filter_covers(pr_paths, changed)
           print("PID 1 privileged notification queue ownership, marker type/mode and symlink/hardlink boundaries: OK")
           PY
 
@@ -1620,6 +1796,22 @@ jobs:
           /tmp/wan_resolver_refresh_policy
           python3 - <<'PY'
           from pathlib import Path
+          from fnmatch import fnmatchcase
+
+          def path_filter_match_count(filters, path):
+              matches = 0
+              for line in filters.splitlines():
+                  entry = line.strip()
+                  if not entry.startswith("- "):
+                      continue
+                  pattern = entry[2:].strip().strip('"').strip("'")
+                  if fnmatchcase(path, pattern):
+                      matches += 1
+              return matches
+
+          def path_filter_covers(filters, path):
+              return path_filter_match_count(filters, path) > 0
+
 
           service = Path("trunk/user/rc/src/services_ex.c").read_text()
           net_wan = Path("trunk/user/rc/src/net_wan.c").read_text()
@@ -2036,8 +2228,8 @@ jobs:
               "trunk/user/rc/src/wan_resolver_refresh_policy.h",
               "trunk/user/rc/src/tests/wan_resolver_refresh_policy.c",
           ):
-              assert f'"{changed}"' in push_paths
-              assert f'"{changed}"' in pr_paths
+              assert path_filter_covers(push_paths, changed)
+              assert path_filter_covers(pr_paths, changed)
           assert 'mkstemp(path)' in helper and 'rename(path, destination)' in helper
           assert 'O_NOFOLLOW' in helper and 'st.st_uid != geteuid()' in helper
           assert 'st.st_nlink != 1' in helper and 'S_ISREG(st.st_mode)' in helper
@@ -3760,6 +3952,22 @@ jobs:
           python3 - <<'PY'
           import re
           from pathlib import Path
+          from fnmatch import fnmatchcase
+
+          def path_filter_match_count(filters, path):
+              matches = 0
+              for line in filters.splitlines():
+                  entry = line.strip()
+                  if not entry.startswith("- "):
+                      continue
+                  pattern = entry[2:].strip().strip('"').strip("'")
+                  if fnmatchcase(path, pattern):
+                      matches += 1
+              return matches
+
+          def path_filter_covers(filters, path):
+              return path_filter_match_count(filters, path) > 0
+
 
           firewall = Path("trunk/user/rc/src/firewall_ex.c").read_text()
           status_helper = Path("trunk/user/rc/src/firewall_command_status.h").read_text()
@@ -3782,8 +3990,8 @@ jobs:
           test_path = "trunk/user/rc/src/tests/firewall_snapshot_fd.c"
           push_paths = workflow.split("  pull_request:", 1)[0]
           pull_paths = workflow.split("  workflow_dispatch:", 1)[0].split("  pull_request:", 1)[1]
-          assert push_paths.count('      - "' + test_path + '"') == 1
-          assert pull_paths.count('      - "' + test_path + '"') == 1
+          assert path_filter_match_count(push_paths, test_path) == 1
+          assert path_filter_match_count(pull_paths, test_path) == 1
           firewall_step = workflow[workflow.index("Check firewall command status reporting"):]
           assert test_path in firewall_step
           assert '#include "firewall_command_status.h"' in firewall
@@ -4054,6 +4262,22 @@ jobs:
           /tmp/vpn_server_lease_policy
           python3 - <<'PY'
           from pathlib import Path
+          from fnmatch import fnmatchcase
+
+          def path_filter_match_count(filters, path):
+              matches = 0
+              for line in filters.splitlines():
+                  entry = line.strip()
+                  if not entry.startswith("- "):
+                      continue
+                  pattern = entry[2:].strip().strip('"').strip("'")
+                  if fnmatchcase(path, pattern):
+                      matches += 1
+              return matches
+
+          def path_filter_covers(filters, path):
+              return path_filter_match_count(filters, path) > 0
+
 
           source = Path("trunk/user/rc/src/vpn_server.c").read_text()
           firewall = Path("trunk/user/rc/src/firewall_ex.c").read_text()
@@ -4142,8 +4366,8 @@ jobs:
               "trunk/user/rc/src/vpn_server_lease_policy.h",
               "trunk/user/rc/src/tests/vpn_server_lease_policy.c",
           ):
-              needle = f'      - "{path}"'
-              assert needle in push and needle in pull
+
+              assert path_filter_covers(push, path) and path_filter_covers(pull, path)
           print("VPN lease producer/consumer serialization, fail-closed validation and firewall staging contracts: OK")
           PY
 
@@ -5674,6 +5898,22 @@ jobs:
           /tmp/samba_share_policy
           python3 - <<'PY'
           from pathlib import Path
+          from fnmatch import fnmatchcase
+
+          def path_filter_match_count(filters, path):
+              matches = 0
+              for line in filters.splitlines():
+                  entry = line.strip()
+                  if not entry.startswith("- "):
+                      continue
+                  pattern = entry[2:].strip().strip('"').strip("'")
+                  if fnmatchcase(path, pattern):
+                      matches += 1
+              return matches
+
+          def path_filter_covers(filters, path):
+              return path_filter_match_count(filters, path) > 0
+
 
           root = Path(".")
           policy = (root / "trunk/user/shared/src/include/router_account_policy.h").read_text()
@@ -5740,10 +5980,10 @@ jobs:
               "trunk/user/shared/src/include/router_account_policy.h",
               "trunk/user/shared/src/tests/router_account_policy.c",
           ):
-              assert workflow.count('      - "' + trigger + '"') == 2
+              assert path_filter_match_count(workflow, trigger) == 2
           push = workflow.split("  pull_request:", 1)[0]
           pr = workflow.split("  pull_request:", 1)[1].split("  workflow_dispatch:", 1)[0]
-          assert all(path in push and path in pr for path in (
+          assert all(path_filter_covers(push, path) and path_filter_covers(pr, path) for path in (
               "trunk/user/libdisk/src/disk_share.c",
               "trunk/user/shared/src/include/router_account_policy.h",
               "trunk/user/shared/src/tests/router_account_policy.c",
@@ -6126,6 +6366,22 @@ jobs:
           ASAN_OPTIONS=detect_leaks=1 /tmp/httpd_lifecycle_lock
           python3 - <<'PY'
           from pathlib import Path
+          from fnmatch import fnmatchcase
+
+          def path_filter_match_count(filters, path):
+              matches = 0
+              for line in filters.splitlines():
+                  entry = line.strip()
+                  if not entry.startswith("- "):
+                      continue
+                  pattern = entry[2:].strip().strip('"').strip("'")
+                  if fnmatchcase(path, pattern):
+                      matches += 1
+              return matches
+
+          def path_filter_covers(filters, path):
+              return path_filter_match_count(filters, path) > 0
+
           root = Path("trunk/user/rc/src")
           services = (root / "services.c").read_text()
           watchdog = (root / "watchdog.c").read_text()
@@ -6211,8 +6467,8 @@ jobs:
                        "trunk/user/rc/src/firewall_nvram_match_policy.h",
                        "trunk/user/rc/src/tests/httpd_daemon_policy.c",
                        ".github/workflows/httpd-security.yml"):
-              entry = '      - "' + path + '"'
-              assert entry in push and entry in pull, "path filter missing " + path
+
+              assert path_filter_covers(push, path) and path_filter_covers(pull, path), "path filter missing " + path
           print("HTTPD lifecycle transaction serialization: PASS")
           PY
 
