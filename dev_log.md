@@ -1,3 +1,10 @@
+## 2026-12-06 18:36 CST (UTC+8) — Align storage CI with physical-eject errno snapshot order
+
+- Exact main `91203969c54a8c43c69c39735405db40a439c5f4`: USB storage hotplug #47638998915 failed in the full caller-graph test at Python line 217; HTTPD #47638999014 failed in “Verify storage safe-eject failure gates spindown” at Python line 73. Both failed at the same stale contract: expecting `file_unlock(storage_lock)` before the first result gate.
+- The public wrapper fix in `2872b83a8e8402d5139849c34ca017802e026edd` intentionally snapshots the locked operation errno before unlock, then unlocks, schedules retry, and restores errno. The old assertion contradicted that required save-before-cleanup ordering; the observed failures were stale CI assertions, not a demonstrated source/runtime defect.
+- Updated both copied workflow assertions to verify snapshot → unlock → retry → restore. No production source changed in this test-only correction.
+- Parent main `8201f145020e1e0b1f4bf44c93ca6643d3fb1744` already includes the later physical-eject inventory normalization `8201f145020e1e0b1f4bf44c93ca6643d3fb1744`: swap, partition and mount snapshots now classify parse/open/allocation/read/close errors deterministically, with EINVAL/ENOMEM/EIO fallback as appropriate. Exact USB storage #47639227032, HTTPD #47639227074 and XY-C1 #47639227121 were IN_PROGRESS at handoff; this correction requires fresh exact-head reruns. Hardware L4 NOT VERIFIED.
+
 ## 2026-12-06 18:31 CST (UTC+8) — Preserve physical-eject errno across lock release and retry scheduling
 
 - The storage errno series added first-error preservation to safe remove (`1ab8d649`), physical eject (`3a7af8c1`), and per-disk unmount (`2e80077c`). Review of the public `umount_ejected()` caller found one remaining boundary: `umount_ejected_locked()` correctly returned with the operation errno, but the wrapper unlocked the storage lock and queued a retry before returning, so descriptor cleanup or retry-marker NVRAM writes could overwrite errno while status stayed `-1`.

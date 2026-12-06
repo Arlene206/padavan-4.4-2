@@ -3515,7 +3515,16 @@ jobs:
           assert public_eject.index("storage_schedule_ejected_cleanup_retry();") < public_eject.index("return -1;")
           cleanup_gate = public_eject.index("if (result != 0)")
           cleanup_retry = public_eject.index("storage_schedule_ejected_cleanup_retry();", cleanup_gate)
-          assert public_eject.index("file_unlock(storage_lock);") < cleanup_gate < cleanup_retry
+          cleanup_errno_snapshot = public_eject.index(
+    "saved_errno = storage_ejected_first_errno(0, errno);"
+)
+cleanup_unlock = public_eject.index("file_unlock(storage_lock);", cleanup_errno_snapshot)
+cleanup_gate = public_eject.index("if (result != 0)", cleanup_unlock)
+cleanup_retry = public_eject.index(
+    "storage_schedule_ejected_cleanup_retry();", cleanup_gate
+)
+cleanup_errno_restore = public_eject.index("errno = saved_errno;", cleanup_retry)
+assert cleanup_errno_snapshot < cleanup_unlock < cleanup_gate < cleanup_retry < cleanup_errno_restore
           deferred_start = service[service.index("on_deferred_hotplug_dev(void)"):]
           deferred_code = "".join(deferred_start.split())
           unplug_read = 'storage_read_integer_status("usb_unplug_ms",0,&storage_unplug_value)'

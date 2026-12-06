@@ -1,28 +1,27 @@
 ## Current repository state
 
-- Main-only continuous development. Current parent before this slice: `2e80077c41b64f1ce0775be90756d92ffb946996`; the current physical-eject wrapper fix is committed in THIS COMMIT. Do not assume later main is unchanged: fetch live main and exact-head push Actions first.
-- Storage safe-remove / physical-eject errno sequence: `1ab8d64921ad7ddeac7e985c7627c3ce0fd45383` preserves the first swapoff errno during safe removal; `3a7af8c1f8756e3542d3fcef2f57032d88283e50` extends first-error preservation through physical eject (swapoff, service stop, Optware hook and umount); `1f8c204422597dd36e2a1eb04c0217441c7b66d8` corrects the source-order assertion; `2e80077c41b64f1ce0775be90756d92ffb946996` preserves first errno across per-disk hook/unmount work and the outer safe-remove range. This slice additionally preserves `umount_ejected_locked()` errno across `file_unlock()` and deferred retry scheduling in the public `umount_ejected()` wrapper.
-- WAN IPoE APCLI failure recovery is in `8448cac09fc1e2304a167394cc3e5d3826078fbe`; WAN-route #47637685714, WAN IPv4 #47637685485 and AI handoff #47637685546 passed. The stale `start_wan()` aggregate count was corrected from 56 to 57 in `07ed92287e1036cb1abccb52f73c658e697b1dba`. The next exact XY-C1 run must still prove the production source; host tests alone do not establish L3.
-- PPP/L2TP process UNKNOWN and PDNSD status hook fixes are L3 VERIFIED on `9e0898800a92bb920ac9ffa326271b0581752456`, XY-C1 #47636643426 Build/TRX/artifact PASS (artifact #15982138595, 12,953,514 bytes, SHA-256 `7a738f9d87c47d7575efec177ae59ec9b89e3056e5e27653d2ab39e2987a357f`). Whole-file no-legacy-`pids()` source guard passed HTTPD #47636926198 on `963bc8b69fb5b55a724fcebc129d536968c0a7ee`.
-- Wireless WDS selector L3 VERIFIED on `e1c9598829175dd731116ad6b4f8bf076d00b4fc`, XY-C1 #47632605309 Build/TRX/artifact PASS. MLME display/LED L3 VERIFIED on `7a56680cef167907a6422c32f5e811c8c7427e41`, XY-C1 #47633450798 Build/TRX/artifact PASS. Seven-VIF host/source regression exact-main Wireless #47634299283 PASS.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only. Never modify it. No branches, PRs or force-push.
+- Main-only continuous development. Current parent before this CI correction: `8201f145020e1e0b1f4bf44c93ca6643d3fb1744`; this single atomic workflow/test/doc correction is committed in THIS COMMIT. Concurrent sessions may move main; every next session must fetch live main first.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only. No branches, PRs or force-push.
+- Storage errno work in sequence: `1ab8d64921ad7ddeac7e985c7627c3ce0fd45383` safe-remove swapoff first errno; `3a7af8c1f8756e3542d3fcef2f57032d88283e50` physical-eject swapoff/stop/hook/unmount first errno; `2e80077c41b64f1ce0775be90756d92ffb946996` per-disk unmount first errno; `2872b83a8e8402d5139849c34ca017802e026edd` snapshots errno before public eject unlock/retry; `91203969c54a8c43c69c39735405db40a439c5f4` normalizes safe-remove mount inventory errors; `8201f145020e1e0b1f4bf44c93ca6643d3fb1744` normalizes physical-eject swap/partition/mount inventory errors (parse→EINVAL, allocation→ENOMEM, read/close errno capture, deterministic EIO fallback).
+- The 2872 wrapper fix was followed by stale duplicate assertions in `.github/workflows/storage-hotplug-stability.yml` and `.github/workflows/httpd-security.yml`: both required lock release before the first `if (result != 0)`, contradicting the save-before-unlock behavior. Exact 9120 storage #47638998915 failed at Python line 217 and HTTPD #47638999014 at line 73. This commit updates both assertions to require errno snapshot → unlock → retry → restore. It changes workflow/test/docs only.
+- WAN IPoE APCLI recovery: source `8448cac09fc1e2304a167394cc3e5d3826078fbe`, WAN route #47637685714, WAN IPv4 #47637685485 and AI #47637685546 PASS. Checker count 57 update in `07ed92287e1036cb1abccb52f73c658e697b1dba`; exact XY-C1 L3 for that WAN source still requires checking.
+- PPP/L2TP process UNKNOWN and PDNSD status hooks are L3 VERIFIED on `9e0898800a92bb920ac9ffa326271b0581752456`, XY-C1 #47636643426 Build/TRX/artifact PASS. WDS selector L3 on `e1c9598829175dd731116ad6b4f8bf076d00b4fc`, XY-C1 #47632605309 PASS; MLME display L3 on `7a56680cef167907a6422c32f5e811c8c7427e41`, XY-C1 #47633450798 PASS. Seven-VIF regression #47634299283 PASS.
 
 ## Active task
 
-1. Verify the current exact-head storage hotplug Actions for all safe-remove / physical-eject errno changes, including the new public-wrapper save → unlock → retry → restore sequence. The source checker and existing C policy regression cover this boundary.
-2. Verify the current exact-SHA XY-C1 Build, TRX validation and artifact upload. A host-only pass does not establish firmware L3.
-3. After the storage slice is verified, continue with a separate caller-backed P1 service/network reliability defect; avoid repeating completed audits unless new evidence identifies a regression.
+1. Inspect exact push Actions for THIS COMMIT. Verify USB storage hotplug and HTTPD source-order contracts now accept snapshot → unlock → retry → restore; confirm GNU89 storage errno regressions pass.
+2. Check exact SHA XY-C1 Build, TRX and artifact upload. Do not claim L3 unless all three stages PASS on the same production source SHA.
+3. While unrelated Actions are pending, move to an independent caller-backed P1 item. Avoid repeating the storage inventory normalization just committed by `8201f145`.
 
 ## Verification boundary
 
-- Storage baseline 1ab8: USB storage hotplug #47638261620 PASS and process lifecycle #47638261771 PASS. XY-C1 #47638261798 was IN_PROGRESS at Build on last inspection; TRX/artifact were not yet verified.
-- Parent 2e800: storage hotplug #47638748383 and XY-C1 #47638748326 were IN_PROGRESS; process lifecycle #47638748459 was IN_PROGRESS. Other exact-head runs observed PASS: Firefly #47638748403, AP/router #47638748291, storage application #47638748303, process lifecycle inventory #47638748339, IPv6 #47638748409, MiniDLNA #47638748378, Samba #47638748343, VSFTPD #47638748466, libdisk #47638748318, NFS #47638748396, HTTPD #47638748446, Firewall #47638748298 and USB modem #47638748404.
-- This wrapper-fix SHA exact-head storage hotplug, AI handoff, and XY-C1 runs must be fetched after the commit; current results are PENDING until observed. MIPS/uClibc runtime and router hardware L4 NOT VERIFIED.
-- Existing IPoE 8448 CI: WAN-route #47637685714, WAN IPv4 #47637685485 and AI handoff #47637685546 PASS; XY-C1 #47637685527 previously stopped before Build at the stale expected count 56. The checker correction to 57 is in 07ed; confirm with the current exact-SHA XY-C1 run.
+- Exact SHA `91203969c54a8c43c69c39735405db40a439c5f4`: USB storage hotplug #47638998915 FAIL and HTTPD #47638999014 FAIL, both because their duplicated workflows expected obsolete unlock-before-result-check ordering. The workflow contract fix is THIS COMMIT.
+- Parent `8201f145020e1e0b1f4bf44c93ca6643d3fb1744`: USB storage hotplug #47639227032 IN_PROGRESS, HTTPD #47639227074 IN_PROGRESS, XY-C1 #47639227121 IN_PROGRESS; process umbrella #47639227087 and NVRAM audit #47639227064 IN_PROGRESS. Exact completed PASS: AP/router #47639227028, VSFTPD #47639227177, libdisk #47639227018, IPv6 #47639227027, Samba #47639227130, MiniDLNA #47639227045, USB modem #47639227097, Firewall #47639227002, Storage enable #47639227192, NFS #47639227022, Firefly #47639227035, and process-lifecycle inventory #47639227134.
+- This CI correction needs its own exact-head reruns. MIPS/uClibc runtime and physical router L4 NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch live main, then fetch push-event Actions for that exact SHA. Inspect the storage hotplug job and confirm the source-order contract plus GNU89 policy regression pass; inspect XY-C1 Build, TRX verification and artifact upload on the same production SHA. Also confirm the corrected 57-site modem-start check passes in the exact CI job. If any relevant run is still PENDING, continue an independent source-backed task rather than waiting. Do not claim L3 until all three XY-C1 stages PASS on one SHA.
+Fetch live main and exact-head push Actions. Inspect USB storage hotplug and HTTPD reruns for the corrected source-order contract, and XY-C1 Build/TRX/artifact gates. If relevant runs are pending, continue one independent source-backed issue, not another pass over storage-inventory work.
 
 ## Mandatory handoff checkpoint
 
@@ -30,6 +29,4 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 # Cross-session execution mandate
 
-Every logical task must produce one atomic main commit: create one complete Git tree containing all files for that task and create one commit from that tree; update main non-forcibly with the expected previous SHA. Never split one task into per-file commits, never force-push, and never modify the frozen backup.
-
-Before context exhaustion, finish a safe slice, commit it, inspect exact-SHA Actions and leave the next GPT a concrete first action, commit SHA, test result and CI boundary.
+One logical task = one atomic main commit. Create all blobs, one complete tree, one commit parented to the immediately inspected main SHA, then non-forced expected-SHA update. Never split the task into per-file commits, never force-push, never modify the backup.
