@@ -130,7 +130,8 @@ function fill_status(scode,wtype){
 		stext = "<#InetState8#>";
 	else if (scode == 9)
 		stext = "<#InetState9#>";
-	$("wan_status").innerHTML = '<span class="label label-' + (scode != 0 ? 'warning' : 'success') + '">' + stext + '</span>';
+	var label_class = (scode == 0) ? "success" : ((scode == 10) ? "default" : "warning");
+	$("wan_status").innerHTML = '<span class="label label-' + label_class + '">' + stext + '</span>';
 
 	var wtext = wtype;
 	if(wtype == 'Automatic IP')

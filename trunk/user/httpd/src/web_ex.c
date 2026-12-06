@@ -73,6 +73,7 @@
 #include "httpd_auth_nvram_policy.h"
 #include "httpd_js_output_policy.h"
 #include "httpd_process_status_policy.h"
+#include "httpd_wan_status_policy.h"
 #include "httpd_ddns_poll_policy.h"
 #include "httpd_html_output_policy.h"
 #include "httpd_json_output_policy.h"
@@ -2119,6 +2120,7 @@ Internet connection status code:
 7 - Inactive PPP state
 8 - No Default Gateway
 9 - Subnets conflict
+10 - PPP process state is unknown
 */
 
 #define INET_STATE_CONNECTED		0
@@ -2127,8 +2129,9 @@ Internet connection status code:
 #define INET_STATE_NO_BS_LINK		3
 #define INET_STATE_NETIF_NOT_READY	4
 #define INET_STATE_NETIF_WAIT_DHCP	5
-#define INET_STATE_PPP_WAIT		6
-#define INET_STATE_PPP_INACTIVE		7
+#define INET_STATE_PPP_WAIT		HTTPD_WAN_PPP_STATUS_WAIT
+#define INET_STATE_PPP_INACTIVE		HTTPD_WAN_PPP_STATUS_INACTIVE
+#define INET_STATE_PPP_UNKNOWN		HTTPD_WAN_PPP_STATUS_UNKNOWN
 #define INET_STATE_NO_DGW		8
 #define INET_STATE_SUBNETS_CONFLICT	9
 
@@ -2350,9 +2353,9 @@ wanlink_hook(int eid, webs_t wp, int argc, char **argv)
 					if (nvram_match("wan_l2tpd", "1"))
 						l2tpd = "l2tpd";
 #endif
-					status_code = (pids(l2tpd)) ? INET_STATE_PPP_WAIT : INET_STATE_PPP_INACTIVE;
+					status_code = httpd_wan_ppp_status(pids_presence(l2tpd));
 				} else
-					status_code = (pids("pppd")) ? INET_STATE_PPP_WAIT : INET_STATE_PPP_INACTIVE;
+					status_code = httpd_wan_ppp_status(pids_presence("pppd"));
 			} else {
 				if (wan_ifstate == HTTPD_IF_STATE_UP) {
 					int wan_err = nvram_get_int(strcat_r(prefix, "err", tmp));

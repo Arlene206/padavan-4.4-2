@@ -1,3 +1,9 @@
+## 2026-12-06 17:52 CST — Preserve UNKNOWN in PPP WAN connection status
+
+- `wanlink_hook()` used legacy `pids()` for the selected L2TP daemon and `pppd`. That adapter intentionally treats an incomplete process inventory as present for fail-closed launch guards, so a procfs scan error was rendered as “waiting for PPP” rather than an unknown WAN state.
+- Route both process probes through `pids_presence()` and the GNU89-compatible `httpd_wan_ppp_status()` policy. RUNNING still maps to legacy state 6, ABSENT to legacy state 7, and UNKNOWN/invalid states map to new state 10. The Internet device-map now renders state 10 with a neutral label while preserving all existing 0–9 status values.
+- Added a focused host regression for RUNNING/ABSENT/UNKNOWN/invalid enum values, plus an exact production-caller, UI-renderer and push/pull path-trigger contract in HTTPD Security. Product/source paths: `trunk/user/httpd/src/web_ex.c`, `trunk/user/httpd/src/httpd_wan_status_policy.h`, `trunk/user/httpd/src/tests/httpd_wan_status_policy.c`, `trunk/user/www/n56u_ribbon_fixed/device-map/internet.asp`, `.github/workflows/httpd-security.yml`.
+- Base main SHA `0b0e0cd7a3a7fd212714b22454e1f97652215148`; resulting SHA: THIS COMMIT. Exact-head host Actions and XY-C1 Build/TRX/artifact are PENDING. Hardware L4 NOT VERIFIED.
 ## 2026-12-06 UTC — Align radio aggregate assertions with main/guest/APCLI/WDS coverage
 
 - Wireless #47634186280 on source SHA 5f44539161a30d6edcfccabbb488319b1a4efc3a compiled and ran the expanded seven-slot C policy test successfully, but the following Python contract step failed because it still required the former WDS-only loop (i=3..6) and the old “WDS3 at index six” comment.

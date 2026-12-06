@@ -198,6 +198,70 @@ jobs:
             -o /tmp/firewall_hook_file
           /tmp/firewall_hook_file
 
+      - name: Verify PPP WAN status preserves process-inventory UNKNOWN
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror \
+            -I trunk/user/shared/src -I trunk/user/httpd/src \
+            trunk/user/httpd/src/tests/httpd_wan_status_policy.c \
+            -o "$RUNNER_TEMP/httpd_wan_status_policy"
+          "$RUNNER_TEMP/httpd_wan_status_policy"
+          python3 - <<'PY'
+          from fnmatch import fnmatchcase
+          from pathlib import Path
+
+          source = Path("trunk/user/httpd/src/web_ex.c").read_text()
+          policy = Path("trunk/user/httpd/src/httpd_wan_status_policy.h").read_text()
+          test = Path("trunk/user/httpd/src/tests/httpd_wan_status_policy.c").read_text()
+          page = Path("trunk/user/www/n56u_ribbon_fixed/device-map/internet.asp").read_text()
+          workflow = Path(".github/workflows/httpd-security.yml").read_text()
+
+          def body(text, signature):
+              start = text.index(signature)
+              brace = text.index("{", start)
+              depth = 0
+              for pos in range(brace, len(text)):
+                  if text[pos] == "{":
+                      depth += 1
+                  elif text[pos] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          return text[brace + 1:pos]
+              raise AssertionError("unterminated function: " + signature)
+
+          wanlink = body(source, "wanlink_hook(int eid, webs_t wp, int argc, char **argv)")
+          assert "httpd_wan_ppp_status(pids_presence(l2tpd))" in wanlink
+          assert 'httpd_wan_ppp_status(pids_presence("pppd"))' in wanlink
+          assert "pids(l2tpd)" not in wanlink and 'pids("pppd")' not in wanlink
+          assert '#include "httpd_wan_status_policy.h"' in source
+          assert "HTTPD_WAN_PPP_STATUS_UNKNOWN 10" in policy
+          assert "PROCESS_PRESENCE_UNKNOWN" in policy and "return HTTPD_WAN_PPP_STATUS_UNKNOWN;" in policy
+          assert "PROCESS_PRESENCE_RUNNING" in test and "PROCESS_PRESENCE_ABSENT" in test
+          assert "PROCESS_PRESENCE_UNKNOWN" in test and "(enum process_presence)99" in test
+
+          renderer = body(page, "function fill_status(scode,wtype)")
+          assert 'var stext = "Unknown";' in renderer
+          assert "scode == 10" in renderer and '"default"' in renderer
+          assert '"success"' in renderer and '"warning"' in renderer
+          assert "label label-' + label_class" in renderer
+
+          push = workflow.split("  push:\\n    paths:\\n", 1)[1].split("  pull_request:\\n", 1)[0]
+          pull = workflow.split("  pull_request:\\n    paths:\\n", 1)[1].split("  workflow_dispatch:\\n", 1)[0]
+          required = (
+              "trunk/user/httpd/src/web_ex.c",
+              "trunk/user/httpd/src/httpd_wan_status_policy.h",
+              "trunk/user/httpd/src/tests/httpd_wan_status_policy.c",
+              "trunk/user/www/n56u_ribbon_fixed/device-map/internet.asp",
+          )
+          for path in required:
+              for filters in (push, pull):
+                  patterns = [line.strip()[2:].strip().strip('\"').strip("'")
+                              for line in filters.splitlines()
+                              if line.strip().startswith("- ")]
+                  assert any(fnmatchcase(path, pattern) for pattern in patterns), path
+          print("HTTPD PPP WAN process-inventory UNKNOWN mapping and neutral status UI: PASS")
+          PY
+
       - name: Verify HTTPD process status preserves UNKNOWN
         run: |
           set -eu
