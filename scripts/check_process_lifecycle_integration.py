@@ -299,7 +299,18 @@ assert "selected_path = path" in source_selector
 assert "ENAMETOOLONG" in source_selector
 assert "ENAMETOOLONG" in firefly_update
 itunes_config = c_function_body(storage_services, "run_itunes_with_enable_state(int service_enabled)")
-assert "if (mkdir(conf_path, 0755) != 0 && errno != EEXIST)" in itunes_config
+itunes_config_compact = "".join(itunes_config.split())
+preflight_checks = (
+    'firefly_config_directory_status("/etc",geteuid())',
+    'firefly_config_directory_status("/etc/storage",geteuid())',
+    'firefly_config_directory_prepare("/etc/storage",conf_path,geteuid())',
+)
+preflight_positions = [itunes_config_compact.index(item) for item in preflight_checks]
+assert preflight_positions == sorted(preflight_positions)
+assert "mkdir(conf_path" not in itunes_config
+assert "errno=config_status;return config_status;" in itunes_config_compact
+assert itunes_config_compact.index("if(config_status!=0)") < itunes_config_compact.index("config_status=update_firefly_conf(")
+assert itunes_config_compact.index("config_status=update_firefly_conf(") < itunes_config_compact.index('launch_status=eval("/usr/bin/mt-daapd","-c",conf_new);')
 assert "rename(conf_old, conf_new)" not in itunes_config
 assert "config_status = update_firefly_conf(" in itunes_config
 assert "conf_file, conf_old);" in itunes_config

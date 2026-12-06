@@ -1,4 +1,5 @@
 # Development log archive index
+| `docs/dev-log/2026/12/part-062.md` | 100 | 2026-12-06 UTC — Make reset_ss publication directory-race safe → 2026-12-06 19:11 CST (UTC+8) — Exclude kernel threads and zombies from AliyunDrive executable inventory | 93498 | `0281211526e7d732142ae7b8cbbee951afa6dd94` |
 | `docs/dev-log/2026/12/part-061.md` | 100 | 2026-12-05 — Align 802.1X signal helper checker with wrapped C declaration → 2026-12-06 — Make Optware default-hook staging recover from stale candidates | 94949 | `dfee1d1d1da02528084f173ae9014586d2050c52` |
 | `docs/dev-log/2026/12/part-060.md` | 100 | 2026-12-05 UTC — Synchronize process comm-boundary static checker → 2026-12-05 UTC — Fail 802.1X startup when signal registration fails | 90019 | `4bcd3e47e3323e72b203659c0c3c6b009cc3969b` |
 | `docs/dev-log/2026/12/part-059.md` | 100 | 2026-12-05 UTC — Fail closed on factory firmware-identity NVRAM publication → 2026-12-05 UTC — Require argv identity for full-width Linux comm fields | 106070 | `982b5588cc481455af2b42e13ea28950420c5eb1` |
@@ -262,3 +263,7 @@
 - [part-058.md](2026/12/part-058.md) — 100 complete records preserved in chronological order, from **2026-12-04 — AP migration ash compatibility validated** through **2026-12-05 — Normalize firewall checked-ifname source guard**; 120377 UTF-8 bytes; Git blob `4a611babbd5f6a49a2a40a79d25d9396eca3fbbf`. Original pre-rotation root `dev_log.md` blob: `995898e9dc29ac2120cf10c050fdcb903b1e6638`.
 - The pre-rotation root contained 120 complete records after this WAN hook dispatch milestone. The oldest 100 are preserved in part-058; the newest 20 remain in root `dev_log.md`.
 
+## 2026-12-06 rolling-window rotation
+
+- [part-062.md](2026/12/part-062.md) — 100 complete records preserved verbatim in chronological order, from **2026-12-06 UTC — Make reset_ss publication directory-race safe** through **2026-12-06 19:11 CST (UTC+8) — Exclude kernel threads and zombies from AliyunDrive executable inventory**; 93498 UTF-8 bytes; Git blob `0281211526e7d732142ae7b8cbbee951afa6dd94`. Original pre-rotation root `dev_log.md` blob: `d204a63738667ae80a0112eecb4ee9e99bf5d07d`.
+- The pre-rotation root contained 120 complete records. Its oldest 100 were archived without rewriting; the newest 20 remain at the root, followed by this rotation checkpoint (21 root records).
