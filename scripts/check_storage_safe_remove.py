@@ -2331,9 +2331,12 @@ require(time_save.index("fflush(fp)") <
         time_save.index('rename(temp_path, "/etc/storage/system_time")') <
         time_save.index('config_file_sync_parent("/etc/storage/system_time")'),
         "timestamp temp file must be flushed, synced, closed, renamed and parent-synced in order")
-require("(void)unlink(temp_path);" in time_save and
-        "errno = saved_errno;" in time_save,
-        "timestamp save must clean temporary files and preserve errno")
+require("config_file_unlink_staged(temp_path)" in time_save and
+        "cannot remove failed system-time temporary file" in time_save and
+        "errno = saved_errno;" in time_save and
+        time_save.index("config_file_unlink_staged(temp_path)") <
+        time_save.rindex("errno = saved_errno;"),
+        "timestamp save must retry/report staged-file cleanup and preserve its primary errno")
 
 require("storage_persistence_mtd_may_run" in persistence_policy and
         "storage_persistence_complete" in persistence_policy and
