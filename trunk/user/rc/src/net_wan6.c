@@ -1700,7 +1700,7 @@ int wan6_up(char *wan_ifname, int unit)
 	int wan_dhcp_enabled = 0, wan_priv_enabled = 0, privacy_enabled = 0;
 	int address_added, radv_touched;
 	int autoconf_touched, privacy_touched, dhcp6_client_started;
-	int identity_publish_failed, rollback_status;
+	int identity_publish_failed, identity_status, stop_errno, rollback_status;
 	struct wan6_native_route_state native_routes;
 	struct wan6_native_route_delete_context route_delete_context;
 	char wan_addr4_value[INET_ADDRSTRLEN] = {0};
@@ -1943,10 +1943,21 @@ native_failed:
 	if (dhcp6_client_started) {
 		operation_status = stop_dhcp6c();
 		if (operation_status != 0) {
-			/* The client may still run callbacks; retain all native state. */
+			/*
+			 * The client may still run callbacks; retain kernel state and
+			 * publish the interface as a recovery handle for the next teardown.
+			 */
+			stop_errno = errno;
+			identity_status = wan6_native_identity_retain(
+				wan6_identity_set_value, NULL, unit, wan_ifname);
+			if (identity_status != 0)
+				logmessage("WAN IPv6",
+					   "failed to publish recovery interface identity for retained native state (status=%d)",
+					   identity_status);
 			logmessage("WAN IPv6",
 				   "failed to stop partially started DHCPv6 client; retaining native state (status=%d)",
 				   operation_status);
+			errno = stop_errno;
 			return operation_status;
 		}
 	}

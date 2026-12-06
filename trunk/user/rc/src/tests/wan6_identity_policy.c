@@ -353,6 +353,34 @@ test_sit_identity_failure_reports_metadata_clear_failure(void)
 }
 
 static void
+test_native_identity_is_published_when_dhcp6c_cannot_be_stopped(void)
+{
+	struct fake_identity_backend fake;
+
+	memset(&fake, 0, sizeof(fake));
+	assert(wan6_native_identity_retain(
+		fake_set_value, &fake, 2, "ppp0") == 0);
+	assert(fake.set_calls == 1);
+	assert(fake.unit[0] == 2);
+	assert(strcmp(fake.names[0], "ifname6") == 0);
+	assert(strcmp(fake.values[0], "ppp0") == 0);
+}
+
+static void
+test_native_identity_retain_reports_nvram_failure(void)
+{
+	struct fake_identity_backend fake;
+
+	memset(&fake, 0, sizeof(fake));
+	fake.set_status[0] = ENOSPC;
+	assert(wan6_native_identity_retain(
+		fake_set_value, &fake, 1, "eth2") == ENOSPC);
+	assert(fake.set_calls == 1);
+	assert(strcmp(fake.names[0], "ifname6") == 0);
+	assert(strcmp(fake.values[0], "eth2") == 0);
+}
+
+static void
 test_native_identity_is_retained_when_kernel_rollback_incomplete(void)
 {
 	struct fake_identity_backend fake;
@@ -938,6 +966,8 @@ main(void)
 	test_sit_identity_failure_removes_tunnel_and_clears_partial_identity();
 	test_sit_identity_failure_retains_state_when_tunnel_removal_fails();
 	test_sit_identity_failure_reports_metadata_clear_failure();
+	test_native_identity_is_published_when_dhcp6c_cannot_be_stopped();
+	test_native_identity_retain_reports_nvram_failure();
 	test_native_identity_is_retained_when_kernel_rollback_incomplete();
 	test_native_identity_is_cleared_after_complete_kernel_rollback();
 	test_native_identity_clear_failure_is_reported();

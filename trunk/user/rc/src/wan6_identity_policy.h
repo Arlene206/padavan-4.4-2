@@ -44,6 +44,20 @@ wan6_publish_sit_identity(wan6_identity_set_value_fn set_value,
 }
 
 /*
+ * If a partially-started DHCPv6 client could not be stopped, its interface
+ * must remain discoverable by the next WAN teardown even though startup did
+ * not reach the normal identity commit point.
+ */
+static inline int
+wan6_native_identity_retain(wan6_identity_set_value_fn set_value,
+			    void *context, int unit, const char *ifname)
+{
+	if (!set_value || unit < 0 || !ifname || !ifname[0])
+		return EINVAL;
+	return set_value(context, unit, "ifname6", ifname);
+}
+
+/*
  * Preserve ifname6 as a recovery handle unless every native kernel rollback
  * operation completed successfully.
  */

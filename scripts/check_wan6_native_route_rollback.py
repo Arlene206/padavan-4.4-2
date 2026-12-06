@@ -78,12 +78,14 @@ def main() -> None:
     assert "wan6_native_route_rollback(" in rollback_body
     stop_client = rollback_body.index("operation_status = stop_dhcp6c();")
     stop_failure = rollback_body.index("if (operation_status != 0)", stop_client)
-    stop_return = rollback_body.index("return operation_status;", stop_failure)
+    identity_retain = rollback_body.index("wan6_native_identity_retain(", stop_failure)
+    stop_return = rollback_body.index("return operation_status;", identity_retain)
     ra_rollback = rollback_body.index("if (radv_touched)", stop_return)
     route_rollback = rollback_body.index("wan6_native_route_rollback(", ra_rollback)
     address_rollback = rollback_body.index("if (address_added)", route_rollback)
-    assert stop_client < stop_failure < stop_return < ra_rollback < route_rollback < address_rollback
+    assert stop_client < stop_failure < identity_retain < stop_return < ra_rollback < route_rollback < address_rollback
     assert "retaining native state" in rollback_body[stop_failure:stop_return]
+    assert "failed to publish recovery interface identity" in rollback_body[identity_retain:stop_return]
     assert "return operation_status;" not in rollback_body[stop_return + 1:ra_rollback]
     assert "clear_if_route6(wan_ifname)" not in rollback_body
     assert "clear_if_neigh6(wan_ifname)" not in rollback_body
@@ -99,7 +101,8 @@ def main() -> None:
     ):
         assert token in delete_body, token
 
-    print("WAN6 native rollback only removes routes/addresses installed by this attempt")
+    assert "wan6_native_identity_retain" in source
+    print("WAN6 native rollback retains a teardown identity when DHCPv6 may remain active")
 
 
 if __name__ == "__main__":

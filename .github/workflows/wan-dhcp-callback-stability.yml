@@ -1248,10 +1248,15 @@ jobs:
           assert "if (dhcp6_client_started)" in native_failure
           assert "dhcp6_start_attempted" not in wan6_up
           stop_client = native_failure.index("operation_status = stop_dhcp6c();")
-          stop_return = native_failure.index("return operation_status;", stop_client)
+          identity_retain = native_failure.index("wan6_native_identity_retain(", stop_client)
+          stop_return = native_failure.index("return operation_status;", identity_retain)
           ra_rollback = native_failure.index("if (radv_touched)")
-          assert stop_client < stop_return < ra_rollback
+          assert stop_client < identity_retain < stop_return < ra_rollback
           assert "retaining native state" in native_failure[stop_client:stop_return]
+          assert "failed to publish recovery interface identity" in native_failure[identity_retain:stop_return]
+          assert "wan6_native_identity_retain" in wan6_identity_policy
+          assert "test_native_identity_is_published_when_dhcp6c_cannot_be_stopped" in wan6_identity_test
+          assert "test_native_identity_retain_reports_nvram_failure" in wan6_identity_test
           assert "return operation_status;" not in native_failure[stop_return + 1:ra_rollback]
           assert "wan6_native_route_rollback(" in native_failure
           assert "if (address_added)" in native_failure
