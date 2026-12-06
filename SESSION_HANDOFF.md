@@ -7,32 +7,31 @@ Recover once, then execute. One logical slice uses one atomic main commit: Git d
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; all development remains on `main`.
-- Main at this checkpoint's base: `ae9f61f7af63fdea1d4d9cead795d959f44b1ca6`. Re-fetch live main before any write; do not chase the new commit's own documentation SHA.
-- Last product-source baseline: `ba62bf6ce21629bac3913b3ca03e062c5ebed8cb`. Descendants through `ae9f61f` changed checkers, host tests and workflow validation only; the recursive XUPnPD directory-sync source implementation is still the latest product-source change.
+- Main at this production-slice base: `03e8f27fe1f9645ea40e49d5c2b1b1798ad08714`. Re-fetch live main before further writes.
+- Last confirmed product-source baseline before this slice: `ba62bf6ce21629bac3913b3ca03e062c5ebed8cb`; THIS COMMIT updates the XUPnPD production policy header and adds bounded interruption handling. Earlier checker/test/workflow-only descendants did not change product source.
 - Frozen `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; preserved unchanged and read-only.
-- Root `dev_log.md` had 28 dated records; THIS COMMIT adds record 29, below the 120-record rotation threshold.
-- Startup protocol, branch inventory, backup integrity and legacy PR #1 were restored once in this conversation. PR #1 is already closed and its work was ported to main; do not repeat that audit.
+- Root `dev_log.md` had 29 records before THIS COMMIT; this entry makes 30, below the 120-record rotation threshold.
+- Startup protocol, branch inventory and legacy PR #1 were restored once; do not repeat that audit.
 
 ## Active task
 
-1. **P0 — Verify the recursive XUPnPD directory-sync source slice.** XY-C1 push run #47699379495 is attached to exact main `ae9f61f7af63fdea1d4d9cead795d959f44b1ca6`; it was IN_PROGRESS at last inspection. Inspect Build XY-C1, TRX verification and artifact upload. L3 is not complete until all three pass on the exact production-equivalent tree.
-2. **P0 — Verify the XUPnPD host regressions after the special-file case.** Exact-head WAN route run #47699379486 was IN_PROGRESS on `ae9f61f7af63fdea1d4d9cead795d959f44b1ca6`. Its workflow compiles/runs `xupnpd_config_file.c` and `xupnpd_config_directory_copy_policy.c`, then runs `check_xupnpd_startup.py`. The test now includes a FIFO/special-file rejection case added in `ae9f61f7`; inspect the exact job result and logs if it fails.
-3. The previous duplicate checker failure is closed: WAN route run #47699213474 passed on `22b9f339d7bec00018e5b6b735df593394dade1b` after that commit removed the redundant whitespace-sensitive assertion loop.
-4. **P1 — Continue whole-repository stability rotation** after exact-head gates are checked. On `ae9f61f7af63fdea1d4d9cead795d959f44b1ca6`, Process inventory #47699379482, Process lifecycle #47699379548, NVRAM audit #47699379509, AP/router checked-consumer #47699379519 and HTTPD #47699379566 were all IN_PROGRESS at last inspection. Do not wait idly or repeatedly poll; continue independent safe work when no relevant failure is known.
-5. The XY-C1 workflow explicitly watches `xupnpd_config_directory_copy_policy.h` after THIS COMMIT, so header-only production changes trigger target validation. The WAN route workflow already watches its policy header and C test for both push and pull_request.
+1. **P0 — Exact-SHA host regression.** THIS COMMIT adds bounded EINTR retries around XUPnPD staged-tree `openat`, `fstatat`, `fstat` and `readdir`. The WAN route workflow is the owning host gate and runs `tests/xupnpd_config_directory_copy_policy.c` plus `scripts/check_xupnpd_startup.py`; inspect the run attached to the new SHA and fix any failure from its first causal step.
+2. **P0 — Exact-SHA firmware L3.** The recursive tree-fsync production code and this EINTR hardening are target inputs. XY-C1 must complete Build XY-C1, TRX verification and artifact upload on one exact SHA. The earlier XY-C1 run #47698724376 is attached to pre-EINTR product baseline `ba62bf6ce21629bac3913b3ca03e062c5ebed8cb`; it cannot validate this source change. A new run for THIS COMMIT is required.
+3. Host tests inject one EINTR into each operation and require successful publication; a persistent `fstatat` EINTR must stop after the configured bound, discard staging and never publish. These are regression assertions, not a claim of execution until exact-head CI reports PASS.
+4. Parent checker repair #22b9 closed the earlier duplicate whitespace-sensitive marker failure: WAN route #47699213474 PASS. The FIFO/special-file rejection case was added at `ae9f61f7af63fdea1d4d9cead795d959f44b1ca6`; that parent’s WAN run #47699379486 passed.
+5. **P1 — Continue whole-repository stability rotation** once current exact-head gates are green or pending with no causal failure. Before this slice, main #03e8 had XY #47699538431 (Build/TRX/artifact skipped because no firmware input changed), AI handoff #47699538372 and workflow-size guard #47699538471 in progress. Re-fetch status rather than carrying stale run states.
 
 ## Verification boundary
 
-- Exact main `ae9f61f7af63fdea1d4d9cead795d959f44b1ca6`: latest observed push runs were XY-C1 #47699379495, WAN route #47699379486, Process inventory #47699379482, Process lifecycle #47699379548, NVRAM audit #47699379509, AP/router #47699379519 and HTTPD #47699379566; all were IN_PROGRESS at last inspection.
-- Exact main `22b9f339d7bec00018e5b6b735df593394dade1b`: WAN route run #47699213474 SUCCESS; XUPnPD config-file and directory-copy regressions passed, including `XUPnPD staged directory-copy/publish policy regression: PASS`. HTTPD #47699213493 SUCCESS. The earlier WAN route failure #47699034907 on `9b02a54` was the duplicate checker assertion and was corrected.
-- Product-source baseline `ba62bf6ce21629bac3913b3ca03e062c5ebed8cb` adds the recursive staged-tree fsync before XUPnPD config directory publication. The descendants through `ae9f61f` changed only tests/checkers/workflow metadata, so the firmware source content is equivalent to that baseline. L3 remains NOT VERIFIED until the current exact-main XY-C1 run completes Build, TRX and artifact successfully.
-- THIS COMMIT updates only an XY-C1 workflow input path, `dev_log.md` and this handoff. It changes no product source or tests; its Actions run does not itself prove L3.
-- No local checkout is available; local compilation/full firmware build were NOT RUN. Actions logs are the actual host-regression evidence.
+- THIS COMMIT changes a production header, host regression C file and source checker, plus continuity records. It is a real firmware-source change and requires new exact-SHA L2 and L3 evidence.
+- No local checkout is available; local compilation and full firmware build were NOT RUN. Do not report test PASS until the new SHA's Actions logs show it.
+- Prior exact-head host evidence: WAN route #47699213474 PASS on checker-fixed parent `22b9f339d7bec00018e5b6b735df593394dade1b`; WAN route #47699379486 PASS on FIFO-test parent `ae9f61f7af63fdea1d4d9cead795d959f44b1ca6`.
+- The XY-C1 run #47698724376 on `ba62bf6` only covers the pre-EINTR product source. Checker/workflow-only descendants are product-source equivalent, but THIS COMMIT is not. L3 NOT VERIFIED until new Build/TRX/artifact pass.
 - Physical router/hardware validation remains **L4 NOT VERIFIED**.
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and inspect the exact `push` Actions for its SHA. First check XY-C1 #47699379495 for Build/TRX/artifact completion and WAN route #47699379486 for the new FIFO rejection regression plus source checker. Inspect only the first causal failure if either is red. Check the new XY-C1 run triggered by THIS workflow path-filter commit, plus AI handoff/docs validation. Once these gates are closed or truthfully pending, resume the highest-risk independent P1/P2 item from `REFACTOR_ROADMAP.md`.
+Fetch live `main` and its exact `push` Actions. Inspect the WAN route regression first (the new transient/persistent EINTR cases and source checker); inspect the exact XY-C1 run and require Build, TRX and artifact success on the same SHA. If a run is pending and no failure exists, continue an independent P1/P2 task rather than waiting. Preserve the source-SHA boundary and do not infer a hardware test.
 
 ## Verification discipline
 

@@ -113,6 +113,14 @@ for marker in (
     "S_ISLNK(path_stat.st_mode)",
     "config_file_sync_fd(entry_fd)",
     "returnconfig_file_sync_fd(directory_fd);",
+    "XUPNPD_CONFIG_DIRECTORY_MAX_EINTR_RETRIES8U",
+    "staticinlineintxupnpd_config_directory_openat_with_retry",
+    "staticinlineintxupnpd_config_directory_fstatat_with_retry",
+    "staticinlineintxupnpd_config_directory_fstat_with_retry",
+    "staticinlinestructdirent*xupnpd_config_directory_readdir_with_retry",
+    "entry=xupnpd_config_directory_readdir_with_retry(directory);",
+    "XUPNPD_CONFIG_DIRECTORY_FSTATAT(dirfd(directory),entry->d_name,&path_stat,AT_SYMLINK_NOFOLLOW)",
+    "XUPNPD_CONFIG_DIRECTORY_FSTAT(entry_fd,&opened_stat)",
 ):
     assert marker in copy_policy_compact, marker
 
@@ -123,6 +131,8 @@ for marker in (
     "test_stage_sync_failure_is_never_published_and_is_discarded",
     "test_parent_directory_sync_failure_keeps_visible_directory",
     "test_special_file_is_never_published_and_stage_is_discarded",
+    "test_transient_eintr_is_retried_for_tree_walk_calls",
+    "test_persistent_fstatat_eintr_is_bounded_and_never_publishes",
     "assert(xupnpd_test_fsync_calls == 4U)",
     "test_cleanup_failure_does_not_mask_copy_failure",
     "XUPnPD staged directory-copy/publish policy regression: PASS",

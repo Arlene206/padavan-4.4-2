@@ -13,6 +13,90 @@
 
 #define XUPNPD_CONFIG_DIRECTORY_SYNC_MAX_DEPTH 64U
 
+#define XUPNPD_CONFIG_DIRECTORY_MAX_EINTR_RETRIES 8U
+
+#ifndef XUPNPD_CONFIG_DIRECTORY_OPENAT
+#define XUPNPD_CONFIG_DIRECTORY_OPENAT(directory_fd, path, flags) \
+	openat((directory_fd), (path), (flags))
+#endif
+#ifndef XUPNPD_CONFIG_DIRECTORY_FSTATAT
+#define XUPNPD_CONFIG_DIRECTORY_FSTATAT(directory_fd, path, st, flags) \
+	fstatat((directory_fd), (path), (st), (flags))
+#endif
+#ifndef XUPNPD_CONFIG_DIRECTORY_FSTAT
+#define XUPNPD_CONFIG_DIRECTORY_FSTAT(fd, st) fstat((fd), (st))
+#endif
+#ifndef XUPNPD_CONFIG_DIRECTORY_READDIR
+#define XUPNPD_CONFIG_DIRECTORY_READDIR(directory) readdir((directory))
+#endif
+
+/* These tree-walk probes have no side effects; retry only bounded EINTR. */
+static inline int
+xupnpd_config_directory_openat_with_retry(int directory_fd,
+                                          const char *path, int flags)
+{
+	unsigned int interruptions = 0;
+
+	for (;;) {
+		int fd = XUPNPD_CONFIG_DIRECTORY_OPENAT(directory_fd, path, flags);
+
+		if (fd >= 0 || errno != EINTR ||
+		    interruptions >= XUPNPD_CONFIG_DIRECTORY_MAX_EINTR_RETRIES)
+			return fd;
+		++interruptions;
+	}
+}
+
+static inline int
+xupnpd_config_directory_fstatat_with_retry(int directory_fd,
+                                           const char *path,
+                                           struct stat *st, int flags)
+{
+	unsigned int interruptions = 0;
+
+	for (;;) {
+		int status = XUPNPD_CONFIG_DIRECTORY_FSTATAT(
+			directory_fd, path, st, flags);
+
+		if (status == 0 || errno != EINTR ||
+		    interruptions >= XUPNPD_CONFIG_DIRECTORY_MAX_EINTR_RETRIES)
+			return status;
+		++interruptions;
+	}
+}
+
+static inline int
+xupnpd_config_directory_fstat_with_retry(int fd, struct stat *st)
+{
+	unsigned int interruptions = 0;
+
+	for (;;) {
+		int status = XUPNPD_CONFIG_DIRECTORY_FSTAT(fd, st);
+
+		if (status == 0 || errno != EINTR ||
+		    interruptions >= XUPNPD_CONFIG_DIRECTORY_MAX_EINTR_RETRIES)
+			return status;
+		++interruptions;
+	}
+}
+
+static inline struct dirent *
+xupnpd_config_directory_readdir_with_retry(DIR *directory)
+{
+	unsigned int interruptions = 0;
+
+	for (;;) {
+		struct dirent *entry;
+
+		errno = 0;
+		entry = XUPNPD_CONFIG_DIRECTORY_READDIR(directory);
+		if (entry || errno != EINTR ||
+		    interruptions >= XUPNPD_CONFIG_DIRECTORY_MAX_EINTR_RETRIES)
+			return entry;
+		++interruptions;
+	}
+}
+
 struct xupnpd_config_directory_copy_ops {
 	int (*create_stage)(void *context, const char *destination,
 			    char *stage_path, size_t stage_path_size);
@@ -43,7 +127,7 @@ xupnpd_config_directory_sync_fd(int directory_fd, unsigned int depth)
 		errno = ELOOP;
 		return -1;
 	}
-	scan_fd = openat(directory_fd, ".",
+	scan_fd = xupnpd_config_directory_openat_with_retry(directory_fd, ".",
 			 O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
 	if (scan_fd < 0)
 		return -1;
@@ -59,8 +143,7 @@ xupnpd_config_directory_sync_fd(int directory_fd, unsigned int depth)
 		struct stat path_stat, opened_stat;
 		int entry_fd, status, saved_errno;
 
-		errno = 0;
-		entry = readdir(directory);
+		entry = xupnpd_config_directory_readdir_with_retry(directory);
 		if (!entry) {
 			if (errno != 0)
 				goto failed;
@@ -69,7 +152,7 @@ xupnpd_config_directory_sync_fd(int directory_fd, unsigned int depth)
 		if (strcmp(entry->d_name, ".") == 0 ||
 		    strcmp(entry->d_name, "..") == 0)
 			continue;
-		if (fstatat(dirfd(directory), entry->d_name, &path_stat,
+		if (xupnpd_config_directory_fstatat_with_retry(dirfd(directory), entry->d_name, &path_stat,
 			    AT_SYMLINK_NOFOLLOW) != 0)
 			goto failed;
 
@@ -81,12 +164,12 @@ xupnpd_config_directory_sync_fd(int directory_fd, unsigned int depth)
 				errno = ELOOP;
 				goto failed;
 			}
-			entry_fd = openat(dirfd(directory), entry->d_name,
+			entry_fd = xupnpd_config_directory_openat_with_retry(dirfd(directory), entry->d_name,
 					 O_RDONLY | O_DIRECTORY | O_NOFOLLOW |
 					 O_CLOEXEC);
 			if (entry_fd < 0)
 				goto failed;
-			if (fstat(entry_fd, &opened_stat) != 0) {
+			if (xupnpd_config_directory_fstat_with_retry(entry_fd, &opened_stat) != 0) {
 				saved_errno = errno ? errno : EIO;
 				(void)close(entry_fd);
 				errno = saved_errno;
@@ -116,11 +199,11 @@ xupnpd_config_directory_sync_fd(int directory_fd, unsigned int depth)
 			errno = EINVAL;
 			goto failed;
 		}
-		entry_fd = openat(dirfd(directory), entry->d_name,
+		entry_fd = xupnpd_config_directory_openat_with_retry(dirfd(directory), entry->d_name,
 				 O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
 		if (entry_fd < 0)
 			goto failed;
-		if (fstat(entry_fd, &opened_stat) != 0) {
+		if (xupnpd_config_directory_fstat_with_retry(entry_fd, &opened_stat) != 0) {
 			saved_errno = errno ? errno : EIO;
 			(void)close(entry_fd);
 			errno = saved_errno;
@@ -173,7 +256,7 @@ xupnpd_config_directory_sync_tree(const char *directory_path)
 		directory_path, directory_name, sizeof(directory_name));
 	if (parent_fd < 0)
 		return -1;
-	directory_fd = openat(parent_fd, directory_name,
+	directory_fd = xupnpd_config_directory_openat_with_retry(parent_fd, directory_name,
 			     O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
 	if (directory_fd < 0) {
 		saved_errno = errno ? errno : EIO;

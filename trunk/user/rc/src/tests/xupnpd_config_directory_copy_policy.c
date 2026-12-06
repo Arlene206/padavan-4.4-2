@@ -1,4 +1,5 @@
 #include <assert.h>
+#include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
@@ -14,6 +15,32 @@ static unsigned int xupnpd_test_fsync_fail_call;
 static int
 xupnpd_test_fsync(int fd);
 
+
+enum xupnpd_test_interrupt_operation {
+	XUPNPD_TEST_INTERRUPT_NONE = 0,
+	XUPNPD_TEST_INTERRUPT_OPENAT,
+	XUPNPD_TEST_INTERRUPT_FSTATAT,
+	XUPNPD_TEST_INTERRUPT_FSTAT,
+	XUPNPD_TEST_INTERRUPT_READDIR
+};
+
+static enum xupnpd_test_interrupt_operation xupnpd_test_interrupt_operation;
+static unsigned int xupnpd_test_interruptions_remaining;
+static unsigned int xupnpd_test_injected_interruptions;
+
+static int xupnpd_test_openat(int directory_fd, const char *path, int flags);
+static int xupnpd_test_fstatat(int directory_fd, const char *path,
+                               struct stat *st, int flags);
+static int xupnpd_test_fstat(int fd, struct stat *st);
+static struct dirent *xupnpd_test_readdir(DIR *directory);
+
+#define XUPNPD_CONFIG_DIRECTORY_OPENAT(directory_fd, path, flags) \
+	xupnpd_test_openat((directory_fd), (path), (flags))
+#define XUPNPD_CONFIG_DIRECTORY_FSTATAT(directory_fd, path, st, flags) \
+	xupnpd_test_fstatat((directory_fd), (path), (st), (flags))
+#define XUPNPD_CONFIG_DIRECTORY_FSTAT(fd, st) xupnpd_test_fstat((fd), (st))
+#define XUPNPD_CONFIG_DIRECTORY_READDIR(directory) xupnpd_test_readdir(directory)
+
 #define CONFIG_FILE_SYNC_FSYNC(fd) xupnpd_test_fsync(fd)
 #include "xupnpd_config_directory_copy_policy.h"
 
@@ -26,6 +53,53 @@ xupnpd_test_fsync(int fd)
 		return -1;
 	}
 	return fsync(fd);
+}
+
+
+static int
+xupnpd_test_should_interrupt(enum xupnpd_test_interrupt_operation operation)
+{
+	if (xupnpd_test_interrupt_operation == operation &&
+	    xupnpd_test_interruptions_remaining > 0U) {
+		--xupnpd_test_interruptions_remaining;
+		++xupnpd_test_injected_interruptions;
+		errno = EINTR;
+		return 1;
+	}
+	return 0;
+}
+
+static int
+xupnpd_test_openat(int directory_fd, const char *path, int flags)
+{
+	if (xupnpd_test_should_interrupt(XUPNPD_TEST_INTERRUPT_OPENAT))
+		return -1;
+	return openat(directory_fd, path, flags);
+}
+
+static int
+xupnpd_test_fstatat(int directory_fd, const char *path,
+                    struct stat *st, int flags)
+{
+	if (xupnpd_test_should_interrupt(XUPNPD_TEST_INTERRUPT_FSTATAT))
+		return -1;
+	return fstatat(directory_fd, path, st, flags);
+}
+
+static int
+xupnpd_test_fstat(int fd, struct stat *st)
+{
+	if (xupnpd_test_should_interrupt(XUPNPD_TEST_INTERRUPT_FSTAT))
+		return -1;
+	return fstat(fd, st);
+}
+
+static struct dirent *
+xupnpd_test_readdir(DIR *directory)
+{
+	if (xupnpd_test_should_interrupt(XUPNPD_TEST_INTERRUPT_READDIR))
+		return NULL;
+	return readdir(directory);
 }
 
 #ifndef PATH_MAX
@@ -104,6 +178,9 @@ fixture_init(struct fixture *fixture)
 	memset(fixture, 0, sizeof(*fixture));
 	xupnpd_test_fsync_calls = 0U;
 	xupnpd_test_fsync_fail_call = 0U;
+	xupnpd_test_interrupt_operation = XUPNPD_TEST_INTERRUPT_NONE;
+	xupnpd_test_interruptions_remaining = 0U;
+	xupnpd_test_injected_interruptions = 0U;
 	assert(mkdtemp(root) != NULL);
 	strcpy(fixture->root, root);
 	join(fixture->source, sizeof(fixture->source), fixture->root,
@@ -441,6 +518,60 @@ test_stage_sync_failure_is_never_published_and_is_discarded(void)
 	fixture_finish(&fixture);
 }
 
+
+static void
+test_transient_eintr_is_retried_for_tree_walk_calls(void)
+{
+	static const enum xupnpd_test_interrupt_operation operations[] = {
+		XUPNPD_TEST_INTERRUPT_OPENAT,
+		XUPNPD_TEST_INTERRUPT_FSTATAT,
+		XUPNPD_TEST_INTERRUPT_FSTAT,
+		XUPNPD_TEST_INTERRUPT_READDIR
+	};
+	unsigned int index;
+
+	for (index = 0; index < sizeof(operations) / sizeof(operations[0]);
+	     ++index) {
+		struct fixture fixture;
+		int cleanup_status = -1;
+
+		fixture_init(&fixture);
+		xupnpd_test_interrupt_operation = operations[index];
+		xupnpd_test_interruptions_remaining = 1U;
+		assert(copy_fixture(&fixture, &cleanup_status) == 0);
+		assert(cleanup_status == 0);
+		assert(xupnpd_test_injected_interruptions == 1U);
+		assert(xupnpd_test_interruptions_remaining == 0U);
+		assert(fixture.sync_calls == 1U);
+		assert(fixture.publish_calls == 1U);
+		fixture_finish(&fixture);
+	}
+}
+
+static void
+test_persistent_fstatat_eintr_is_bounded_and_never_publishes(void)
+{
+	struct fixture fixture;
+	int cleanup_status = -1;
+
+	fixture_init(&fixture);
+	xupnpd_test_interrupt_operation = XUPNPD_TEST_INTERRUPT_FSTATAT;
+	xupnpd_test_interruptions_remaining =
+		XUPNPD_CONFIG_DIRECTORY_MAX_EINTR_RETRIES + 3U;
+	errno = 0;
+	assert(copy_fixture(&fixture, &cleanup_status) == EINTR);
+	assert(errno == EINTR);
+	assert(cleanup_status == 0);
+	assert(xupnpd_test_injected_interruptions ==
+	       XUPNPD_CONFIG_DIRECTORY_MAX_EINTR_RETRIES + 1U);
+	assert(fixture.sync_calls == 1U);
+	assert(fixture.publish_calls == 0U);
+	assert(fixture.cleanup_calls == 1U);
+	assert(path_absent(fixture.destination));
+	assert(path_absent(fixture.stage));
+	fixture_finish(&fixture);
+}
+
 static void
 test_special_file_is_never_published_and_stage_is_discarded(void)
 {
@@ -520,6 +651,8 @@ main(void)
 	test_partial_copy_is_never_published_and_is_discarded();
 	test_complete_copy_is_published_with_source_directory_mode();
 	test_stage_sync_failure_is_never_published_and_is_discarded();
+	test_transient_eintr_is_retried_for_tree_walk_calls();
+	test_persistent_fstatat_eintr_is_bounded_and_never_publishes();
 	test_parent_directory_sync_failure_keeps_visible_directory();
 	test_special_file_is_never_published_and_stage_is_discarded();
 	test_existing_destination_is_not_replaced();

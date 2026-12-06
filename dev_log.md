@@ -1,3 +1,12 @@
+## 2026-12-07 — Bound EINTR retries in the XUPnPD staged-tree durability walk
+
+- The recursive sync helper used raw `openat`, `fstatat`, `fstat` and `readdir` calls. A transient signal interruption could abort config publication even though each operation is read-only and safe to retry. Added eight-retry bounded wrappers for all four tree-walk operations; non-EINTR errors and persistent interruptions still fail closed, so incomplete trees are never published.
+- Added GNU89/ASan/UBSan regressions injecting one EINTR into each operation and requiring publication to recover, plus persistent `fstatat` EINTR proving the retry bound, staging cleanup and no-publish behavior. Updated the production source contract to require the wrappers and both regressions.
+- `wan-route-status.yml` already compiles/runs this standalone policy test and watches the source header, test and checker for push and pull_request. XY-C1 explicitly watches the production helper header after commit `03e8f27fe1f9645ea40e49d5c2b1b1798ad08714`.
+- No local checkout is available; local compilation was NOT RUN. Exact-head host Actions and XY-C1 Build/TRX/artifact are pending after this production-source commit. Physical router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Ensure XY-C1 watches the XUPnPD recursive sync production header
 
 - The compact XUPnD checker failure was fixed in parent `22b9f339d7bec00018e5b6b735df593394dade1b`: the redundant whitespace-sensitive marker loop was removed without weakening normalized source assertions. Exact WAN route push #47699213474 passed on that SHA, including the XUPnPD directory-copy C regression.
