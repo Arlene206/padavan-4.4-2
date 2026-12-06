@@ -382,7 +382,7 @@ isolation_pos = init_bridge.index("guest_isolation_status = restart_guest_lan_is
 rollback_pos = init_bridge.index("wireless_guest_init_bridge_fail_closed(")
 assert rt_snapshot_pos < rt_start_pos < isolation_pos < rollback_pos
 assert wl_snapshot_pos < wl_start_pos < isolation_pos < rollback_pos
-assert init_bridge_compact.index("guest_isolation_status != 0") > isolation_pos
+assert init_bridge.index("guest_isolation_status != 0") > isolation_pos
 
 notification_body = function_body(rc_source, "handle_notifications(void)")
 for call in (
