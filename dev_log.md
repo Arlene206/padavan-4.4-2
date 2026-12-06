@@ -1,3 +1,11 @@
+## 2026-12-06 UTC — Propagate raced MTD default-stage cleanup failures
+
+- A no-clobber publication that loses to a regular user file intentionally preserves that file. However, `func_fill_publish_file()` ignored `func_fill_abort_file()` failure and returned success even when the unused private stage could not be removed.
+- `func_fill_abort_file()` also cleared its tracked stage path before cleanup, preventing `func_fill_write_file()` from retrying after the publish helper reported the failure.
+- Retain the stage reference until cleanup succeeds, propagate the first cleanup failure, and add an injected one-shot `rm` failure on the regular-file race path. The caller must retry cleanup, preserve the raced user file and stop before generating later defaults. Host and firmware BusyBox ash both run this regression.
+- Production MTD shell and test/checker updates are atomic in this commit; exact Storage Actions and XY-C1 firmware validation are the verification gates.
+
+---
 ## 2026-12-06 UTC — Align MTD storage checker with exact-target move helpers
 
 - The Storage hotplug job on the corrected checker tree passed the generated-hook/Optware checks and reached `scripts/check_storage_safe_remove.py`. That checker still expected the old MTD `mv -n`/`mv -f` file publications and direct `mv` directory transactions.

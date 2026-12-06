@@ -307,8 +307,10 @@ require('func_fill_check_file "$target"' in fill_begin and
         "MTD defaults must use a checked private sibling stage")
 require('func_remove_private_stage_file "$stage"' in fill_abort and
         'CRITICAL: cannot remove incomplete default stage:' in fill_abort and
+        fill_abort.index("return 1") < fill_abort.index("fill_stage=") and
+        'if ! func_fill_abort_file; then' in fill_publish and
         'func_remove_private_stage_file "$fill_stage"' in fill_publish,
-        "MTD fill must check staged file and directory cleanup")
+        "MTD fill must retain and retry failed staged cleanup before accepting a raced user file")
 require('while [ "$attempt" -lt 16 ]; do' in mtd_stage_dir and
         'candidate="${prefix}.stage.$$.${attempt}"' in mtd_stage_dir and
         '(umask 077; mkdir "$candidate")' in mtd_stage_dir and

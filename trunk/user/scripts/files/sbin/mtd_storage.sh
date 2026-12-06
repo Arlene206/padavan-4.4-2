@@ -1174,11 +1174,12 @@ func_fill_abort_file()
 	local stage
 
 	stage=$fill_stage
-	fill_stage=
+	# Keep the stage path available when removal fails so the caller can retry.
 	if [ -n "$stage" ] && ! func_remove_private_stage_file "$stage"; then
 		logger -t "Storage fill" "CRITICAL: cannot remove incomplete default stage: $stage"
 		return 1
 	fi
+	fill_stage=
 	return 0
 }
 
@@ -1198,7 +1199,11 @@ func_fill_publish_file()
 	fi
 	if [ -e "$fill_stage" ] || [ -L "$fill_stage" ]; then
 		if [ -f "$target" ] && [ ! -L "$target" ]; then
-			func_fill_abort_file
+			# A user file won the no-clobber race; success is safe only after
+			# the unused private stage has been removed successfully.
+			if ! func_fill_abort_file; then
+				return 1
+			fi
 			return 0
 		fi
 		logger -t "Storage fill" "Default storage target changed during publication: $target"

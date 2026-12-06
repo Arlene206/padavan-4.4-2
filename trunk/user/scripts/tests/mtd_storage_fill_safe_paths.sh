@@ -43,6 +43,21 @@ cat > "$sandbox/bin/logger" <<'EOF_LOGGER'
 #!/bin/sh
 printf '%s\n' "$*" >> "$LOGGER_LOG"
 EOF_LOGGER
+cat > "$sandbox/bin/rm" <<'EOF_RM'
+#!/bin/sh
+if [ -n "${FILL_RM_FAIL_PREFIX:-}" ] && [ -n "${FILL_RM_FAIL_MARKER:-}" ] &&
+   [ ! -e "$FILL_RM_FAIL_MARKER" ]; then
+	for argument do
+		case "$argument" in
+			"$FILL_RM_FAIL_PREFIX"*)
+				: > "$FILL_RM_FAIL_MARKER"
+				exit 1
+				;;
+		esac
+	done
+fi
+exec "$REAL_RM" "$@"
+EOF_RM
 cat > "$sandbox/bin/reset_ss.sh" <<'EOF_RESET'
 #!/bin/sh
 printf '%s\n' "$*" >> "$RESET_SS_LOG"
@@ -84,6 +99,10 @@ if [ -n "${FILL_MV_RACE_TARGET:-}" ] && [ "$destination" = "$FILL_MV_RACE_TARGET
 	printf "%s\n" "preserve raced default directory" > "$destination/marker"
 	unset FILL_MV_RACE_TARGET
 fi
+if [ -n "${FILL_MV_RACE_FILE_TARGET:-}" ] && [ "$destination" = "$FILL_MV_RACE_FILE_TARGET" ]; then
+	printf "%s\n" "preserve raced default file" > "$destination"
+	unset FILL_MV_RACE_FILE_TARGET
+fi
 [ "${FILL_MV_FAIL:-0}" != 1 ] || exit 1
 exec "$REAL_MV" "$@"
 EOF_MV
@@ -116,7 +135,7 @@ sed \
 chmod +x "$sandbox/mtd_storage.sh"
 
 export PATH="$sandbox/bin:$PATH"
-export REAL_MKDIR="$real_mkdir" REAL_CAT="$real_cat" REAL_CHMOD="$real_chmod" REAL_MV="$real_mv"
+export REAL_RM="$real_rm" REAL_MKDIR="$real_mkdir" REAL_CAT="$real_cat" REAL_CHMOD="$real_chmod" REAL_MV="$real_mv"
 export FILL_MKDIR_FAIL_PATH= FILL_CAT_FAIL=0 FILL_CHMOD_FAIL_PATH= RESET_SS_FAIL=0
 export LOGGER_LOG="$sandbox/logger.log" RESET_SS_LOG="$sandbox/reset-ss.log"
 export STORAGE_ROOT="$sandbox/storage"
@@ -140,8 +159,12 @@ reset_case()
 	FILL_CAT_FAIL=0
 	FILL_CHMOD_FAIL_PATH=
 	FILL_MV_FAIL=0
+	FILL_MV_RACE_FILE_TARGET=
+	FILL_RM_FAIL_PREFIX=
+	FILL_RM_FAIL_MARKER=
 	RESET_SS_FAIL=0
-	export FILL_MKDIR_FAIL_PATH FILL_CAT_FAIL FILL_CHMOD_FAIL_PATH FILL_MV_FAIL RESET_SS_FAIL
+	export FILL_MKDIR_FAIL_PATH FILL_CAT_FAIL FILL_CHMOD_FAIL_PATH FILL_MV_FAIL
+	export FILL_MV_RACE_TARGET FILL_MV_RACE_FILE_TARGET FILL_RM_FAIL_PREFIX FILL_RM_FAIL_MARKER RESET_SS_FAIL
 }
 
 test_case="nested dnsmasq directory symlink"
@@ -266,6 +289,27 @@ test "$(cat "$race_target/marker")" = "preserve raced default directory"
 test ! -e "$race_target/file"
 test -z "$(find "$sandbox/storage" -name "started_script.sh.tmp.*" -print)"
 grep -Fq "Default storage target changed during publication:" "$LOGGER_LOG"
+
+test_case="raced user file cleanup failure"
+# If a regular user file wins the no-clobber race, failing to remove the unused
+# stage must fail the fill. The caller retries cleanup before returning.
+reset_case
+race_file_target="$sandbox/storage/started_script.sh"
+FILL_MV_RACE_FILE_TARGET="$race_file_target"
+FILL_RM_FAIL_PREFIX="$race_file_target.tmp.stage."
+FILL_RM_FAIL_MARKER="$sandbox/rm-failed-once"
+export FILL_MV_RACE_FILE_TARGET FILL_RM_FAIL_PREFIX FILL_RM_FAIL_MARKER
+if run_fill >/dev/null 2>&1; then
+	echo "raced user file cleanup failure unexpectedly succeeded" >&2
+	exit 1
+fi
+test -f "$race_file_target"
+test ! -L "$race_file_target"
+test "$(cat "$race_file_target")" = "preserve raced default file"
+test ! -e "$sandbox/storage/shutdown_script.sh"
+test -z "$(find "$sandbox/storage" -name "started_script.sh.tmp.*" -print)"
+grep -Fq "CRITICAL: cannot remove incomplete default stage:" "$LOGGER_LOG"
+
 # A required default directory failure must stop fill and reach its caller.
 reset_case
 FILL_MKDIR_FAIL_PATH="$sandbox/storage/cron/crontabs"
