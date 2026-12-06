@@ -294,5 +294,33 @@ if ! optware_lifecycle_stop_services "$tmpdir/services-empty"; then
 	exit 1
 fi
 
+# The teardown caller must keep host links intact until its unmount has
+# succeeded. Exercise the extracted restoration helper with isolated paths.
+opt_umount="$script_dir/../../optware/opt-umount.sh"
+sed -n '/^optware_restore_host_links()/,/^}/p' "$opt_umount" > "$tmpdir/optware-restore-host-links.sh"
+. "$tmpdir/optware-restore-host-links.sh"
+host_root="$tmpdir/host"
+opt_root="$tmpdir/opt"
+mkdir -p "$host_root/home" "$host_root/etc" "$opt_root/home/admin" "$opt_root/etc"
+home_link="$host_root/home/admin"
+home_target="$host_root/home/root"
+localtime_link="$host_root/etc/localtime"
+ln -s "$opt_root/home/admin" "$home_link"
+ln -s "$opt_root/etc/localtime" "$localtime_link"
+optware_restore_host_links "$home_link" "$home_target" "$localtime_link"
+[ -L "$home_link" ] && [ "$(readlink "$home_link")" = "$home_target" ]
+[ ! -e "$localtime_link" ] && [ ! -L "$localtime_link" ]
+
+# A failed home-path update must not continue deleting the localtime link.
+blocked_home="$host_root/home/blocked-admin"
+mkdir "$blocked_home"
+ln -s "$opt_root/etc/localtime" "$localtime_link"
+if optware_restore_host_links "$blocked_home" "$home_target" "$localtime_link"; then
+	echo "Optware host-link restoration accepted a real directory destination" >&2
+	exit 1
+fi
+[ -d "$blocked_home" ] && [ -L "$localtime_link" ]
+echo "Optware host links are restored only after a confirmed /opt unmount: PASS"
+
 optware_lifecycle_lock_release
 echo "Optware exact mount ownership, teardown, swap inventory, and fail-closed swapoff policy: PASS"

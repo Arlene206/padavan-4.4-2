@@ -104,11 +104,30 @@ if ! optware_lifecycle_swapoff_file /opt/.swap; then
 	exit 1
 fi
 
-# restore home
-rm -f /home/admin
-ln -sf /home/root /home/admin
+# Keep host links pointed at the mounted Optware tree until unmount has
+# succeeded. The storage caller may retry after a busy/failed unmount, and
+# changing these links early would leave a still-mounted filesystem unusable.
+# This helper is deliberately called only after optware_lifecycle_umount_opt.
+optware_restore_host_links()
+{
+	local home_link=${1:-/home/admin}
+	local home_target=${2:-/home/root}
+	local localtime_link=${3:-/etc/localtime}
 
-rm -f /etc/localtime
+	if ! rm -f "$home_link"; then
+		logger -t "$self_name" "cannot remove Optware home link [$home_link]"
+		return 1
+	fi
+	if ! ln -sf "$home_target" "$home_link"; then
+		logger -t "$self_name" "cannot restore home link [$home_link]"
+		return 1
+	fi
+	if ! rm -f "$localtime_link"; then
+		logger -t "$self_name" "cannot remove Optware localtime link [$localtime_link]"
+		return 1
+	fi
+	return 0
+}
 
 # flush buffers
 sync
@@ -122,6 +141,14 @@ fi
 # unbinding; return failure if both attempts fail so the C storage caller
 # cannot proceed to detach a still-mounted /opt filesystem.
 if ! optware_lifecycle_umount_opt; then
+	optware_lifecycle_lock_release
+	exit 1
+fi
+
+# Restore host paths only after /opt is confirmed detached. If a host-link
+# operation fails, report it rather than silently claiming teardown success.
+if ! optware_restore_host_links; then
+	logger -t "$self_name" "Optware is unmounted but host-link restoration failed"
 	optware_lifecycle_lock_release
 	exit 1
 fi

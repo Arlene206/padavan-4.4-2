@@ -1,3 +1,11 @@
+## 2026-12-06 UTC — Restore Optware host links only after successful unmount
+
+- Review found that `opt-umount.sh` restored `/home/admin` and removed `/etc/localtime` after swapoff but before the final package-client recheck and `umount /opt`. If a package client appeared or both unmount attempts failed, `/opt` remained mounted while the host paths had already been redirected or removed; the caller returned failure with a partially torn-down system.
+- Move host-link restoration after confirmed `optware_lifecycle_umount_opt` success. Check each removal/link operation and return a visible failure if restoration cannot complete. Package-client or unmount failures now leave the existing host links untouched for safe retry.
+- Extend the teardown host regression with isolated link targets and a failure case proving localtime is not removed when home restoration fails. Extend the source checker to enforce unmount-before-restoration ordering and reject pre-unmount host-link mutations. Exact Process lifecycle and firmware BusyBox ash Actions are required; no hardware validation is claimed.
+
+---
+
 ## 2026-12-06 UTC — Initialize Optware rollback test globals
 
 - Exact process-lifecycle run `#47601442292` passed the earlier shell and source checks, then failed when the new rollback harness exercised the swapoff-failure branch: the test sourced only selected functions from `opt-mount.sh` under `set -u` without defining that script's `self_name` global. The production caller initializes it before the functions run.

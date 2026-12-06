@@ -230,6 +230,21 @@ unmount = stop_caller.index("optware_lifecycle_umount_opt")
 require(package_check_first < service_stop < package_check_second < swap_stop <
         package_check_third < unmount,
         "package clients must be rechecked after service stop and swap release")
+
+restore_function_start = stop_caller.index("optware_restore_host_links()")
+restore_function_end = stop_caller.index("\\n}", restore_function_start)
+restore_call = stop_caller.index("if ! optware_restore_host_links; then")
+require(unmount < restore_call < stop_caller.rindex("optware_lifecycle_lock_release") and
+        "rm -f /home/admin" not in stop_caller[:restore_call] and
+        "rm -f /etc/localtime" not in stop_caller[:restore_call],
+        "home and localtime links must remain unchanged until /opt unmount succeeds")
+restore_function = stop_caller[restore_function_start:restore_function_end]
+for token in ('rm -f "$home_link"', 'ln -sf "$home_target" "$home_link"',
+              'rm -f "$localtime_link"', 'return 1'):
+    require(token in restore_function,
+            "Optware host-link restoration must check each operation: " + token)
+require('Optware host links are restored only after a confirmed /opt unmount: PASS' in stop_test,
+        "missing Optware host-link teardown ordering regression")
 require("killall -q ipkg" not in stop_caller and "killall -q opkg" not in stop_caller,
         "do not use killall executable names for shell-script package managers")
 for token in (
