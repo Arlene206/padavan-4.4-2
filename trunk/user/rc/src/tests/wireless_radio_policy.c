@@ -1447,14 +1447,15 @@ test_radio_interface_aggregate_preserves_or_semantics_and_probe_errors(void)
 		return 1;
 
 	/*
-	 * Main AP, guest AP and AP-client may all be down while a WDS VIF is
-	 * active. Exercise all four WDS slots, including WDS3 at index six.
+	 * Exercise each production VIF slot as the sole known-UP interface:
+	 * main AP, guest AP, AP-client and WDS0–WDS3. In particular, each
+	 * WDS VIF must keep an MLME-backed radio from being classified OFF.
 	 */
 	for (i = 0; i < 7; ++i) {
 		snapshots[i].status = 0;
 		snapshots[i].is_up = 0;
 	}
-	for (i = 3; i < 7; ++i) {
+	for (i = 0; i < 7; ++i) {
 		snapshots[i].is_up = 1;
 		if (wireless_radio_interfaces_any_up_status(
 			snapshots, 7, &is_up) != 0 || is_up != 1)

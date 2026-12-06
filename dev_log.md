@@ -1,3 +1,10 @@
+## 2026-12-06 UTC — Cover all seven radio interface positions as sole active VIFs
+
+- Corrected Wireless #47633945311 on 52d25677c3299ad354c088962e941c5d081c7274 now PASS: GNU89 policy build/runtime, updated seven-slot assertion and both-band VIF array contract all succeeded. AI handoff #47633945278 and workflow-size #47633945270 also PASS.
+- Tightened the aggregate regression to exercise all seven production positions as the sole known-UP interface: main AP, guest AP, AP-client and WDS0–WDS3. This closes missing primary/guest/APCLI coverage while retaining each WDS case.
+- Removed a duplicate copy of the seven-interface source contract from the Wireless workflow; the single retained check asserts all 14 2.4/5 GHz interface constants.
+- XY-C1 #47633945310 on 52d25677 remains in progress at dependency installation; the source-equivalent MLME production build #47633450798 on 7a56680 remains in progress at Build. No fresh L3 claim for MLME display change. Hardware L4 NOT VERIFIED.
+
 ## 2026-12-06 UTC — Repair the seven-VIF wireless aggregate source contract
 
 - The seven-slot C regression compiled and ran successfully in Wireless #47633780093 on 04f764767d70c887d48c291e7bf644aad4ab4da9, but the following static contract failed because it still asserted the old “main AP down” / “WDS0 active” four-snapshot fixture. The failure was in stale test expectations, not production behavior or the new C runtime test.
