@@ -103,6 +103,7 @@ main(void)
 	assert(fputs("old configuration\n", fp) >= 0);
 	assert(fclose(fp) == 0);
 
+	/* test_segment_close_preserves_prior_stream_error */
 	/*
 	 * A failed formatted write is recorded in the stream error indicator.
 	 * Closing that segment may itself succeed; do not forget the earlier
