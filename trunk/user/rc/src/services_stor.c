@@ -4675,7 +4675,7 @@ storage_stage_ejected_swaps(struct storage_ejected_swap_entry **staged)
 {
 	FILE *procpt;
 	char line[512], swap_path[256], device[32];
-	int parse_status, parse_error, read_error, close_status, close_error;
+	int parse_status, parse_error, read_error, close_status, close_error, saved_errno;
 	struct storage_ejected_swap_entry *head, *tail, *entry;
 
 	if (!staged) {
@@ -4683,28 +4683,43 @@ storage_stage_ejected_swaps(struct storage_ejected_swap_entry **staged)
 		return -1;
 	}
 	*staged = NULL;
+	saved_errno = 0;
+	errno = 0;
 	procpt = fopen(PROC_SWAPS_FILE, "r");
 	if (!procpt) {
+		saved_errno = errno > 0 ? errno : EIO;
 		logmessage("Storage", "cannot read %s before ejected-device cleanup (errno %d)",
-			   PROC_SWAPS_FILE, errno);
+			   PROC_SWAPS_FILE, saved_errno);
+		errno = saved_errno;
 		return -1;
 	}
 
 	head = tail = NULL;
 	parse_error = 0;
-	if (!fgets(line, sizeof(line), procpt) ||
-	    storage_ejected_parse_swaps_header(line) != 0)
+	errno = 0;
+	if (!fgets(line, sizeof(line), procpt)) {
 		parse_error = 1;
-	while (!parse_error && fgets(line, sizeof(line), procpt)) {
+		if (!ferror(procpt))
+			saved_errno = storage_ejected_first_errno(saved_errno, EINVAL);
+	} else if (storage_ejected_parse_swaps_header(line) != 0) {
+		parse_error = 1;
+		saved_errno = storage_ejected_first_errno(saved_errno, EINVAL);
+	}
+	while (!parse_error) {
+		errno = 0;
+		if (!fgets(line, sizeof(line), procpt))
+			break;
 		if (storage_ejected_parse_swap_line(line, swap_path,
 						    sizeof(swap_path)) != 0) {
 			parse_error = 1;
+			saved_errno = storage_ejected_first_errno(saved_errno, EINVAL);
 			break;
 		}
 		parse_status = storage_ejected_swap_device_name(swap_path, device,
 							       sizeof(device));
 		if (parse_status < 0) {
 			parse_error = 1;
+			saved_errno = storage_ejected_first_errno(saved_errno, EINVAL);
 			break;
 		}
 		/*
@@ -4720,6 +4735,7 @@ storage_stage_ejected_swaps(struct storage_ejected_swap_entry **staged)
 		entry = (struct storage_ejected_swap_entry *)malloc(sizeof(*entry));
 		if (!entry) {
 			parse_error = 1;
+			saved_errno = storage_ejected_first_errno(saved_errno, ENOMEM);
 			break;
 		}
 		strcpy(entry->path, swap_path);
@@ -4735,16 +4751,25 @@ storage_stage_ejected_swaps(struct storage_ejected_swap_entry **staged)
 		tail = entry;
 	}
 	read_error = ferror(procpt);
+	if (read_error)
+		saved_errno = storage_ejected_first_errno(saved_errno, errno);
+	errno = 0;
 	close_status = fclose(procpt);
 	close_error = (close_status != 0);
+	if (close_error)
+		saved_errno = storage_ejected_first_errno(saved_errno, errno);
 	if (!storage_ejected_inventory_complete(read_error, close_error,
 						parse_error)) {
-		logmessage("Storage", "incomplete %s before ejected-device cleanup (read error=%d, close error=%d, malformed/truncated row or allocation failure=%d); leaving swap state untouched",
-			   PROC_SWAPS_FILE, read_error, close_error, parse_error);
+		if (saved_errno == 0)
+			saved_errno = EIO;
+		logmessage("Storage", "incomplete %s before ejected-device cleanup (read error=%d, close error=%d, malformed/truncated row or allocation failure=%d; errno=%d); leaving swap state untouched",
+			   PROC_SWAPS_FILE, read_error, close_error, parse_error, saved_errno);
 		free_storage_ejected_swaps(head);
+		errno = saved_errno;
 		return -1;
 	}
 	*staged = head;
+	errno = 0;
 	return 0;
 }
 
@@ -4755,7 +4780,7 @@ storage_stage_ejected_partitions(struct storage_ejected_partition_entry **staged
 {
 	FILE *procpt;
 	char line[512], device[32];
-	int parse_status, parse_error, read_error, close_status, close_error;
+	int parse_status, parse_error, read_error, close_status, close_error, saved_errno;
 	int header_seen;
 	struct storage_ejected_partition_entry *head, *tail, *entry;
 
@@ -4764,26 +4789,35 @@ storage_stage_ejected_partitions(struct storage_ejected_partition_entry **staged
 		return -1;
 	}
 	*staged = NULL;
+	saved_errno = 0;
+	errno = 0;
 	procpt = fopen(PROC_PARTITIONS_FILE, "r");
 	if (!procpt) {
+		saved_errno = errno > 0 ? errno : EIO;
 		logmessage("Storage", "cannot read %s before ejected-device cleanup (errno %d)",
-			   PROC_PARTITIONS_FILE, errno);
+			   PROC_PARTITIONS_FILE, saved_errno);
+		errno = saved_errno;
 		return -1;
 	}
 
 	head = tail = NULL;
 	parse_error = 0;
 	header_seen = 0;
-	while (fgets(line, sizeof(line), procpt)) {
+	while (1) {
+		errno = 0;
+		if (!fgets(line, sizeof(line), procpt))
+			break;
 		parse_status = storage_ejected_parse_partition_line(line, device,
 								    sizeof(device));
 		if (parse_status < 0) {
 			parse_error = 1;
+			saved_errno = storage_ejected_first_errno(saved_errno, EINVAL);
 			break;
 		}
 		if (parse_status == 2) {
 			if (header_seen) {
 				parse_error = 1;
+				saved_errno = storage_ejected_first_errno(saved_errno, EINVAL);
 				break;
 			}
 			header_seen = 1;
@@ -4793,11 +4827,13 @@ storage_stage_ejected_partitions(struct storage_ejected_partition_entry **staged
 			continue;
 		if (!header_seen) {
 			parse_error = 1;
+			saved_errno = storage_ejected_first_errno(saved_errno, EINVAL);
 			break;
 		}
 		entry = (struct storage_ejected_partition_entry *)malloc(sizeof(*entry));
 		if (!entry) {
 			parse_error = 1;
+			saved_errno = storage_ejected_first_errno(saved_errno, ENOMEM);
 			break;
 		}
 		strcpy(entry->device, device);
@@ -4810,16 +4846,25 @@ storage_stage_ejected_partitions(struct storage_ejected_partition_entry **staged
 	}
 
 	read_error = ferror(procpt);
+	if (read_error)
+		saved_errno = storage_ejected_first_errno(saved_errno, errno);
+	errno = 0;
 	close_status = fclose(procpt);
 	close_error = (close_status != 0);
+	if (close_error)
+		saved_errno = storage_ejected_first_errno(saved_errno, errno);
 	if (!storage_ejected_partition_inventory_complete(
 			read_error, close_error, parse_error, header_seen)) {
-		logmessage("Storage", "incomplete %s before ejected-device cleanup (read error=%d, close error=%d, malformed/truncated row or allocation failure=%d); leaving mounts untouched",
-			   PROC_PARTITIONS_FILE, read_error, close_error, parse_error);
+		if (saved_errno == 0)
+			saved_errno = header_seen ? EIO : EINVAL;
+		logmessage("Storage", "incomplete %s before ejected-device cleanup (read error=%d, close error=%d, malformed/truncated row or allocation failure=%d; errno=%d); leaving mounts untouched",
+			   PROC_PARTITIONS_FILE, read_error, close_error, parse_error, saved_errno);
 		free_storage_ejected_partitions(head);
+		errno = saved_errno;
 		return -1;
 	}
 	*staged = head;
+	errno = 0;
 	return 0;
 }
 
@@ -4938,9 +4983,11 @@ umount_ejected_locked(int storage_apps_stopped, int restart_storage_apps)
 	struct storage_ejected_swap_entry *swaps = NULL, *swap_entry;
 
 	head = NULL;
+	saved_errno = 0;
+	errno = 0;
 	procpt = fopen(PROC_MOUNTS_FILE, "r");
 	if (!procpt) {
-		saved_errno = errno ? errno : EIO;
+		saved_errno = errno > 0 ? errno : EIO;
 		logmessage("Storage", "cannot read %s for ejected-device cleanup (errno %d)",
 			   PROC_MOUNTS_FILE, saved_errno);
 		(void)restore_home_dir();
@@ -4954,10 +5001,14 @@ umount_ejected_locked(int storage_apps_stopped, int restart_storage_apps)
 	 * failure must not be mistaken for an absent device.
 	 */
 	mount_parse_error = 0;
-	while (fgets(line, sizeof(line), procpt)) {
+	while (1) {
+		errno = 0;
+		if (!fgets(line, sizeof(line), procpt))
+			break;
 		if (storage_ejected_parse_mount_line(line, devname, sizeof(devname),
 						     mpname, sizeof(mpname)) != 0) {
 			mount_parse_error = 1;
+			saved_errno = storage_ejected_first_errno(saved_errno, EINVAL);
 			break;
 		}
 		if (!is_valid_storage_device(devname))
@@ -4966,6 +5017,7 @@ umount_ejected_locked(int storage_apps_stopped, int restart_storage_apps)
 		entry = (struct storage_ejected_mount_entry *)malloc(sizeof(*entry));
 		if (!entry) {
 			mount_parse_error = 1;
+			saved_errno = storage_ejected_first_errno(saved_errno, ENOMEM);
 			break;
 		}
 		strcpy(entry->device, devname);
@@ -4979,14 +5031,20 @@ umount_ejected_locked(int storage_apps_stopped, int restart_storage_apps)
 		*insert_position = entry;
 	}
 	mount_read_error = ferror(procpt);
+	if (mount_read_error)
+		saved_errno = storage_ejected_first_errno(saved_errno, errno);
+	errno = 0;
 	mount_close_error = (fclose(procpt) != 0);
+	if (mount_close_error)
+		saved_errno = storage_ejected_first_errno(saved_errno, errno);
 	if (!storage_ejected_inventory_complete(mount_read_error,
 						mount_close_error,
 						mount_parse_error)) {
-		logmessage("Storage", "incomplete %s during ejected-device cleanup (read error=%d, close error=%d, malformed/truncated row or allocation failure=%d)",
+		if (saved_errno == 0)
+			saved_errno = EIO;
+		logmessage("Storage", "incomplete %s during ejected-device cleanup (read error=%d, close error=%d, malformed/truncated row or allocation failure=%d; errno=%d)",
 			   PROC_MOUNTS_FILE, mount_read_error, mount_close_error,
-			   mount_parse_error);
-		saved_errno = errno ? errno : EIO;
+			   mount_parse_error, saved_errno);
 		free_storage_ejected_mounts(head);
 		(void)restore_home_dir();
 		errno = saved_errno;

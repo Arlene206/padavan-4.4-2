@@ -612,6 +612,34 @@ require("storage_ejected_mountpoint_precedes_unmount(" in ejected_policy_test an
         '"/media/usb", "/media/usb/nested"' in ejected_policy_test,
         "GNU89 regression must cover child-before-parent mount ordering")
 
+# Physical-eject mount, swap and partition snapshots must return deterministic
+# errno values for open, parse, allocation, read and close failures.
+for snapshot_name, proc_path, parser_name, complete_name in (
+    ("storage_stage_ejected_swaps(", "PROC_SWAPS_FILE", "storage_ejected_parse_swap_line(", "storage_ejected_inventory_complete("),
+    ("storage_stage_ejected_partitions(", "PROC_PARTITIONS_FILE", "storage_ejected_parse_partition_line(", "storage_ejected_partition_inventory_complete("),
+    ("umount_ejected_locked(int storage_apps_stopped, int restart_storage_apps)", "PROC_MOUNTS_FILE", "storage_ejected_parse_mount_line(", "storage_ejected_inventory_complete("),
+):
+    snapshot = body(storage, snapshot_name)
+    open_call = snapshot.index("procpt = fopen(" + proc_path + ",")
+    open_reset = snapshot.rindex("errno = 0;", 0, open_call)
+    parse_call = snapshot.index(parser_name, open_call)
+    parse_errno = snapshot.index("storage_ejected_first_errno(saved_errno, EINVAL);", parse_call)
+    alloc_call = snapshot.index("malloc(sizeof(*entry))", parse_call)
+    alloc_errno = snapshot.index("storage_ejected_first_errno(saved_errno, ENOMEM);", alloc_call)
+    read_call = snapshot.index("ferror(procpt)", alloc_errno)
+    read_errno = snapshot.index("storage_ejected_first_errno(saved_errno, errno);", read_call)
+    close_reset = snapshot.index("errno = 0;", read_call)
+    close_call = snapshot.index("fclose(procpt)", close_reset)
+    close_errno = snapshot.index("storage_ejected_first_errno(saved_errno, errno);", close_call)
+    incomplete = snapshot.index("if (!" + complete_name, close_call)
+    restore = snapshot.index("errno = saved_errno;", incomplete)
+    failure_return = snapshot.index("return -1;", restore)
+    require(open_reset < open_call < parse_call < parse_errno < alloc_call < alloc_errno <
+            read_call < read_errno < close_reset < close_call < close_errno <
+            incomplete < restore < failure_return and
+            "saved_errno = EIO;" in snapshot[incomplete:],
+            snapshot_name + " must preserve normalized open/parse/allocation/read/close errno")
+
 # A physical unplug notification is delivered after /proc/partitions no
 # longer lists the device. Stop dependent daemons before unmounting stale
 # paths, then restore them only when other storage mounts remain.
