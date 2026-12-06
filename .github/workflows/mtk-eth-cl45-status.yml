@@ -325,7 +325,8 @@ jobs:
           assert "mtk_eth_phy_open_status(!!dev->phydev," in open_body
           assert open_body.index("phy_init_hw(dev->phydev)") < open_body.index("mtk_eth_phy_open_status(") < open_body.index("mtk_start_dma(eth)")
           assert "mac->phy_init_retry = false;" in open_body
-          assert open_body.index("mac->phy_init_retry = false;", reconnect) < connect
+          reconnect_retry_clear = open_body.index("mac->phy_init_retry = false;", release_node)
+          assert connect < reconnect_retry_clear < dma_start
           assert "if (dev->phydev)" in uninit_body
           assert uninit_body.index("if (dev->phydev)") < uninit_body.index("phy_disconnect(dev->phydev)")
           assert "mtk_eth_phy_device_status(!!dev->phydev)" in ioctl_body
