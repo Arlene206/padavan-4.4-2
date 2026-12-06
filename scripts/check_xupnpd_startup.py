@@ -67,12 +67,12 @@ assert startup.count(copy_tree) == 1
 assert startup.count(copy_lua) == 1
 assert 'doSystem("cp -rf %s %s"' not in startup
 assert 'doSystem("cp -rf %s/. %s"' not in startup
-assert re.search(r'(?m)^\\s*doSystem\\("cp -f %s %s"', startup) is None
+assert re.search(r'(?m)^\s*doSystem\("cp -f %s %s"', startup) is None
 
 copy_tree_failure = startup.split(copy_tree, 1)[1].split("} else if", 1)[0]
 assert "if (copy_status != 0)" in copy_tree_failure
 assert "return copy_status;" in copy_tree_failure
-copy_lua_failure = startup.split(copy_lua, 1)[1].split("\\n\\t\\t}\\n", 1)[0]
+copy_lua_failure = startup.split(copy_lua, 1)[1].split("\n\t\t}\n", 1)[0]
 assert "if (copy_status != 0)" in copy_lua_failure
 assert "return copy_status;" in copy_lua_failure
 
