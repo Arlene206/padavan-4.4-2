@@ -492,7 +492,7 @@ jobs:
           assert manual_guest_compact.index(guest_readback) < manual_guest_compact.index(guest_readback_gate)
           assert manual_guest_compact.index(guest_readback_gate) < manual_guest_compact.index("operation_status=control_guest_wl")
           assert manual_guest_compact.index("operation_status=control_guest_wl") < manual_guest_compact.index("if(write_failure_errno!=0)")
-          assert manual_guest_compact.index("if(write_failure_errno!=0)") < manual_guest_compact.index("return-write_failure_errno;")
+          assert manual_guest_compact.index("if(write_failure_errno!=0)") < manual_guest_compact.rindex("return-write_failure_errno;")
           assert "test_manual_change_plan_reconciles_persisted_noop" in notification_test
           assert "get_enabled_guest_rt()" not in manual_guest
           assert "get_enabled_guest_wl()" not in manual_guest

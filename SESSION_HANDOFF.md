@@ -33,4 +33,4 @@ Record PENDING-to-PASS/FAIL status changes. If all checkpoint facts and the firs
 
 ## Cross-session execution mandate
 
-Each logical task must produce one atomic main commit: create all blobs, one complete Git tree, one commit parented by the immediately observed main SHA, then update main using a non-forced expected-SHA compare-and-swap. Never split a logical change into per-file commits, force-push or modify the frozen backup. Continue source repair, tests, atomic commits and exact-SHA Actions without asking the user to choose the next task.
+Each logical task must produce one atomic main commit: create all blobs, one complete Git tree, one commit parented by the immediately observed main SHA, then update main using a non-forced expected-SHA compare-and-swap. Never split a logical change into per-file commits, force-push or modify the frozen backup. Before context exhaustion, finish a safe implementation slice, validate it, and leave the next GPT an accurate first task, commit SHA, tests and CI status. Continue source repair, tests, atomic commits and exact-SHA Actions without asking the user to choose the next task.

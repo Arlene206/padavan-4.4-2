@@ -1,3 +1,9 @@
+## 2026-12-06 — Correct guest source-contract return ordering and handoff rule
+
+- Wireless #47665140459 on exact `0f0380487f56880c520c47911020a1f0a9da0178` passed the C policy/runtime tests and preceding source checks, then failed at inline Python line 255. The contract found the early fail-closed return before reconciliation; the later primary-errno return must be checked with `rindex` after runtime control.
+- Corrected that order assertion. AI handoff #47665140435 failed because the rewritten handoff omitted the bootstrap-required literal `Before context exhaustion`; restored it in the cross-session mandate.
+- Production XY-C1 L3 remains verified on exact production SHA `d1d1abbdbcb2368921c83f97a8aae5dfd417c186` via #47663976954 (Build/TRX/artifact PASS). The current documentation/workflow descendants do not alter firmware source. L4 NOT VERIFIED.
+
 ## 2026-12-06 — Complete wireless guest write-error contract alignment
 
 - Wireless #47664919030 on `18712a5` failed at inline Python line 245: after fixing the stale errno token, the next assertion still expected a one-line ternary return. The production guest function intentionally records per-band runtime status, reconciles, then preserves the original setter error.
