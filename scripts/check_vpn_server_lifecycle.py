@@ -1777,10 +1777,10 @@ server_openvpn_stop=body(openvpn,"int\nstop_openvpn_server(void)")
 client_openvpn_stop=body(openvpn,"int\nstop_openvpn_client(void)")
 ordered(server_openvpn_stop,["openvpn_stop_pidfile_process(SERVER_PID_FILE)",
     "openvpn_tapif_stop(IFNAME_SERVER_TAP)","openvpn_tunif_stop(IFNAME_SERVER_TUN)",
-    "unlink(vpns_scr)"],"OpenVPN server checked stop")
+    "config_file_unlink_staged(vpns_scr)"],"OpenVPN server checked stop")
 ordered(client_openvpn_stop,["openvpn_stop_pidfile_process(CLIENT_PID_FILE)",
     "openvpn_tapif_stop(IFNAME_CLIENT_TAP)","openvpn_tunif_stop(IFNAME_CLIENT_TUN)",
-    "unlink(vpnc_scr)"],"OpenVPN client checked stop")
+    "config_file_unlink_staged(vpnc_scr)"],"OpenVPN client checked stop")
 require("openvpn_process_stop_parse_pid" in openvpn_stop_policy and
         "openvpn_process_stop_result" in openvpn_stop_policy and
         "PROCESS_PRESENCE_UNKNOWN" not in openvpn_stop_policy,
@@ -1904,7 +1904,7 @@ ordered(server_entry,[
 ],"OpenVPN server callback device fallback and mandatory event dispatch")
 ovpn_clear=body(openvpn,"static int\nopenvpn_server_lease_clear(void)")
 ordered(ovpn_clear,["vpn_server_lease_lock_acquire(VPN_SERVER_LEASE_LOCK_FILE)",
-    "unlink(SERVER_PID_FILE)","unlink(VPN_SERVER_LEASE_FILE)",
+    "config_file_unlink_staged(SERVER_PID_FILE)","config_file_unlink_staged(VPN_SERVER_LEASE_FILE)",
     "vpn_server_lease_lock_release(lock_fd)"],"OpenVPN restart lease clear")
 ovpn_restart=body(openvpn,"int\nrestart_openvpn_server(void)")
 require('#include "vpn_server_restart_policy.h"' in openvpn,
@@ -2071,7 +2071,7 @@ ordered(server_export,[
     "openvpn_read_server_network_snapshot(&network)",
     "openvpn_read_server_options_snapshot(&options)",
     "openvpn_check_key",
-    "unlink(tmp_ovpn_conf)",
+    "config_file_unlink_staged(tmp_ovpn_conf)",
     "mkdtemp(tmp_ovpn_path)",
     "openvpn_config_file_open(tmp_ovpn_conf, staged_ovpn_conf",
     "network.is_tun",

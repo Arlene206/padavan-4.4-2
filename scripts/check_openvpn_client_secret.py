@@ -57,8 +57,6 @@ assert '#include "openvpn_client_secret_file.h"' in source
 assert '#include "vpn_server_lease_lock.h"' in source
 assert '#include "config_file_sync.h"' in source
 assert '#include "config_file_sync.h"' in vpn_server
-assert "unlink(" not in lease_clear
-assert "unlink(" not in root_clear if "root_clear" in locals() else True
 assert '#include "openvpn_client_credentials_policy.h"' in source
 assert '#include "openvpn_script_link.h"' in source
 assert "lstat(path, &before)" in script_link_policy
@@ -348,6 +346,8 @@ ordered(root_clear, [
     "config_file_unlink_staged(VPN_SERVER_LEASE_FILE)",
     "vpn_server_lease_lock_release(lock_fd)",
 ], "RC clear fences OpenVPN callbacks before deleting leases")
+assert "unlink(" not in lease_clear
+assert "unlink(" not in root_clear
 assert "if (source_fd >= 0)" in lease_update
 assert "openvpn_server_lease_pid_matches" in lease_policy
 assert "openvpn_server_lease_pid_matches" in lease_policy_test

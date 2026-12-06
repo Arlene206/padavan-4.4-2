@@ -1,3 +1,11 @@
+## 2026-12-06 — Align all OpenVPN cleanup source contracts with bounded unlink
+
+- Exact `3d1176ef` Actions exposed three checker regressions from the new helper migration: OpenVPN lifecycle still expected raw hook/PID/lease/export-temp unlinks; OpenVPN credential checker evaluated `lease_clear` before defining it; and its RC clear contract likewise still referenced raw unlink.
+- Updated the lifecycle checker expectations for server/client hook teardown, OpenVPN PID/lease marker clear, and previous client-export temp cleanup to `config_file_unlink_staged()`. Moved the no-raw-unlink assertions below both actual function-body extractions in the credential checker, avoiding the earlier `NameError`.
+- Exact `3d1176ef`: process inventory SHA job #47680937960 PASS; VPN lifecycle #47680938038 FAIL only at stale `unlink(vpns_scr)` assertion; OpenVPN credential #47680937968 FAIL only at checker `NameError`; HTTPD auth #47680937951 also failed at an independent VPN lease-pruning checker assertion. New exact-head CI pending after these checker fixes. Router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Complete EINTR-safe VPN temporary and marker cleanup contracts
 
 - The exact `2d075f2e` VPN-server workflow exposed a malformed compiler continuation in the newly added shared unlink test step: the shell received a literal backslash argument. Rewrote the compile/run commands as single lines.
