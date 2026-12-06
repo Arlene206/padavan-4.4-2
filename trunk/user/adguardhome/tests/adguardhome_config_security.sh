@@ -21,21 +21,38 @@ mode_of() {
 # Source the real production function without executing a service action.
 set -- __test__
 . "$SCRIPT" >/dev/null 2>&1
+# The firmware BusyBox profile disables MKTEMP; shadow the host utility so
+# production paths prove they rely only on the enabled mkdir applet.
+mktemp() { return 127; }
 ADG_WORKDIR="$TEST_TMP/AdGuardHome persistent data"
 export ADG_WORKDIR
 adg_prepare_workdir || fail "persistent work directory creation failed"
 [ "$(stat -c '%a' "$ADG_WORKDIR")" = 700 ] || fail "persistent work directory is not mode 0700"
+
+(
+  adg_stage_collision="$TEST_TMP/.adg-collision.$$.0"
+  mkdir "$adg_stage_collision" || exit 1
+  adg_stage_created="$(adg_create_private_stage_dir "$TEST_TMP" "adg-collision")" || exit 1
+  [ "$adg_stage_created" = "$TEST_TMP/.adg-collision.$$.1" ] || exit 1
+  [ "$(stat -c '%a' "$adg_stage_created")" = 700 ] || exit 1
+  rmdir "$adg_stage_created" "$adg_stage_collision" || exit 1
+) || fail "private mkdir allocator did not retry collisions with mode 0700"
+echo "AdGuardHome exclusive private mkdir allocator collision and mode policy: PASS"
 printf '%s\n' "keep-filter-state" > "$ADG_WORKDIR/filter-state"
 
 # New default config must be private even under a permissive caller umask.
 OLD_UMASK=$(umask)
 umask 000
-getconfig || fail "default config generation failed"
+getconfig || fail "default config generation failed without BusyBox mktemp"
 umask "$OLD_UMASK"
 [ -f "$TEST_CONFIG" ] || fail "default config was not published"
 [ "$(mode_of "$TEST_CONFIG")" = 600 ] || fail "generated config is not mode 0600"
 grep -Fq 'auth_pass: adguardhome' "$TEST_CONFIG" || fail "default UI credential missing"
 grep -Fq 'private_key: ""' "$TEST_CONFIG" || fail "TLS private-key field missing"
+for stage in "$TEST_TMP"/.adg-config.*; do
+  [ ! -e "$stage" ] || fail "default config publication leaked a private stage directory"
+done
+echo "AdGuardHome default config generation succeeds when BusyBox mktemp is unavailable: PASS"
 
 # Existing operator config content is preserved while world-readable mode is repaired.
 printf '%s\n' 'auth_name: operator' 'auth_pass: keep-this-secret' > "$TEST_CONFIG"
@@ -92,7 +109,7 @@ fi
 		exit 1
 	fi
 	[ ! -e "$ADG_CONFIG_FILE" ] || exit 1
-	set -- "$ADG_CONFIG_FILE.tmp."*
+	set -- "$TEST_TMP"/.adg-config.*
 	[ ! -e "$1" ] || exit 1
 ) || fail "rename failure did not clean the private stage"
 
@@ -107,7 +124,7 @@ fi
 		exit 1
 	fi
 	[ ! -e "$ADG_CONFIG_FILE" ] || exit 1
-	set -- "$ADG_CONFIG_FILE.tmp."*
+	set -- "$TEST_TMP"/.adg-config.*
 	[ ! -e "$1" ] || exit 1
 ) || fail "chmod failure published a config or leaked its stage"
 
@@ -160,6 +177,8 @@ echo "AdGuardHome persistent work directory symlink, type, ownership and mode po
 # dnsmasq rejects the new configuration.
 (
   TEST_ADG_DNS_CONFIG="$TEST_TMP/dnsmasq.conf"
+  # Exercise the production resolver transaction with the firmware applet absent.
+  mktemp() { return 127; }
   TEST_DNS_RESTART_CALLS=0
   TEST_DNS_RESTART_MODE=success
   adg_dnsmasq_config_path() { echo "$TEST_ADG_DNS_CONFIG"; }
@@ -223,9 +242,14 @@ echo "AdGuardHome persistent work directory symlink, type, ownership and mode po
   if del_dns; then exit 1; fi
   cmp "$TEST_TMP/dns-before-disable-failure" "$TEST_ADG_DNS_CONFIG" || exit 1
   [ "$TEST_DNS_RESTART_CALLS" = 2 ] || exit 1
+
+  for stage in "$TEST_TMP"/.adg-dns-config.*; do
+    [ ! -e "$stage" ] || exit 1
+  done
 ) || fail "dnsmasq resolver update did not preserve the previous config on failure"
 
 echo "AdGuardHome dnsmasq resolver publication, status and rollback: PASS"
+echo "AdGuardHome DNS resolver staging succeeds when BusyBox mktemp is unavailable: PASS"
 
 # Exercise the same stable-inode flock protocol used by RC/UI service actions.
 (

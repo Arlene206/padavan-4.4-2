@@ -155,12 +155,25 @@ require('stat -c \'%h\' "$adg_file"' in config and
         "hardlinked secret-bearing config files must be rejected before chmod")
 require('hardlinked config destination was accepted' in test,
         "config hardlink regression must cover the privileged writer")
-require('mktemp "${adg_file}.tmp.XXXXXX"' in config,
-        "default config must use a unique same-directory temporary")
-require('cat > "$adg_tmp" <<-' in config and 'umask 077' in config,
-        "default config contents must be written to a private stage")
-require('chmod 600 "$adg_tmp"' in config and 'mv -f "$adg_tmp" "$adg_file"' in config,
-        "private stage must be permissioned before atomic publication")
+stage_allocator = function_body(script, "adg_create_private_stage_dir() {")
+require("# CONFIG_MKTEMP is not set" in busybox_config,
+        "firmware BusyBox profile must continue to expose the missing mktemp applet")
+require('[ -d "$adg_stage_parent" ] && [ ! -L "$adg_stage_parent" ]' in stage_allocator and
+        'while [ "$adg_stage_attempt" -lt 16 ]' in stage_allocator and
+        'adg_stage_candidate="$adg_stage_parent/.$adg_stage_prefix.$$.${adg_stage_attempt}"' in stage_allocator and
+        '(umask 077; mkdir "$adg_stage_candidate") 2>/dev/null' in stage_allocator,
+        "private stage allocator must use bounded exclusive mode-0700 mkdir retries")
+require('adg_create_private_stage_dir "$adg_config_parent" "adg-config"' in config and
+        'adg_tmp="$adg_config_stage_dir/config"' in config and
+        'cat > "$adg_tmp" <<-' in config and 'umask 077' in config,
+        "default config must use an exclusive private sibling directory for its staging file")
+require('chmod 600 "$adg_tmp"' in config and 'mv -f "$adg_tmp" "$adg_file"' in config and
+        'rmdir "$adg_config_stage_dir"' in config and 'mktemp' not in config,
+        "default config must be private, atomically published and independent of mktemp")
+require('mktemp() { return 127; }' in test and
+        'AdGuardHome default config generation succeeds when BusyBox mktemp is unavailable: PASS' in test and
+        'exclusive private mkdir allocator collision and mode policy: PASS' in test,
+        "default config regression must run with mktemp unavailable and cover allocator collisions")
 require('chmod 600 "$adg_file"' in config and 'chmod 755 "$adg_file"' not in config,
         "all existing and generated config files must be mode 0600")
 require('rm -f "$adg_tmp"' in config and 'return 1' in config,
@@ -185,17 +198,21 @@ require('if ! getconfig; then' in start and 'adg_read_redirect_mode || {' in sta
         "startup must validate persistent data storage before firewall, resolver and daemon effects")
 require('nvram get adg_redirect' not in script,
         "legacy unchecked redirect-selector reads must not remain in the launcher")
-require('mktemp "${adg_dns_conf}.adg-new.XXXXXX"' in dns_update and
-        'mktemp "${adg_dns_conf}.adg-old.XXXXXX"' in dns_update and
+require('adg_create_private_stage_dir "$adg_dns_parent" "adg-dns-config"' in dns_update and
+        'adg_dns_tmp="$adg_dns_stage_dir/new"' in dns_update and
+        'adg_dns_backup="$adg_dns_stage_dir/previous"' in dns_update and
         'cp -p "$adg_dns_conf" "$adg_dns_tmp"' in dns_update and
         'cp -p "$adg_dns_conf" "$adg_dns_backup"' in dns_update and
         'mv -f "$adg_dns_tmp" "$adg_dns_conf"' in dns_update and
         'if adg_restart_dhcpd; then' in dns_update and
         'mv -f "$adg_dns_backup" "$adg_dns_conf"' in dns_update and
+        'rmdir "$adg_dns_stage_dir"' in dns_update and
+        'mktemp' not in dns_update and
         dns_update.index('mv -f "$adg_dns_tmp" "$adg_dns_conf"') <
         dns_update.index('if adg_restart_dhcpd; then') <
-        dns_update.index('mv -f "$adg_dns_backup" "$adg_dns_conf"'),
-        "resolver updates must stage beside the live file, verify reload and restore the previous file on failure")
+        dns_update.index('mv -f "$adg_dns_backup" "$adg_dns_conf"') and
+        'AdGuardHome DNS resolver staging succeeds when BusyBox mktemp is unavailable: PASS' in test,
+        "resolver transaction must use private sibling staging, verify reload, rollback and work without mktemp")
 require("/^server=127\.0\.0\.1$/d" in dns_update and
         "/^server=127\.0\.0\.1[#[:space:]]/d" in dns_update and
         "/^server=127\.0\.0\.1/d" not in dns_update,

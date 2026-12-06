@@ -228,6 +228,29 @@ adg_restart_dhcpd() {
   /sbin/restart_dhcpd 9>&-
 }
 
+# Allocate a private sibling directory without the optional BusyBox applet.
+# mkdir is atomic and exclusive; collisions are retried a bounded number of times.
+# Staged files stay on the same filesystem as their final rename destination.
+adg_create_private_stage_dir() {
+  [ "$#" -eq 2 ] || return 1
+  adg_stage_parent="$1"
+  adg_stage_prefix="$2"
+  case "$adg_stage_prefix" in
+    ''|*[!A-Za-z0-9_-]*) return 1 ;;
+  esac
+  [ -d "$adg_stage_parent" ] && [ ! -L "$adg_stage_parent" ] || return 1
+
+  adg_stage_attempt=0
+  while [ "$adg_stage_attempt" -lt 16 ]; do
+    adg_stage_candidate="$adg_stage_parent/.$adg_stage_prefix.$$.${adg_stage_attempt}"
+    if (umask 077; mkdir "$adg_stage_candidate") 2>/dev/null; then
+      printf '%s\n' "$adg_stage_candidate"
+      return 0
+    fi
+    adg_stage_attempt=$((adg_stage_attempt + 1))
+  done
+  return 1
+}
 # Update dnsmasq config by same-directory staging and preserve the exact prior
 # file until the daemon has accepted the new configuration.
 adg_update_dns_config() {
@@ -239,19 +262,25 @@ adg_update_dns_config() {
     return 1
   fi
 
-  adg_dns_tmp="$(mktemp "${adg_dns_conf}.adg-new.XXXXXX")" || {
-    logger -t "AdGuardHome" "无法创建DNSMasq配置暂存文件"
+  case "$adg_dns_action" in
+    enable|disable) ;;
+    *) return 1 ;;
+  esac
+
+  adg_dns_parent="${adg_dns_conf%/*}"
+  [ "$adg_dns_parent" != "$adg_dns_conf" ] || adg_dns_parent=.
+  [ -n "$adg_dns_parent" ] || adg_dns_parent=/
+  adg_dns_stage_dir="$(adg_create_private_stage_dir "$adg_dns_parent" "adg-dns-config")" || {
+    logger -t "AdGuardHome" "无法创建DNSMasq配置私有暂存目录"
     return 1
   }
-  adg_dns_backup="$(mktemp "${adg_dns_conf}.adg-old.XXXXXX")" || {
-    rm -f "$adg_dns_tmp"
-    logger -t "AdGuardHome" "无法创建DNSMasq配置回滚文件"
-    return 1
-  }
+  adg_dns_tmp="$adg_dns_stage_dir/new"
+  adg_dns_backup="$adg_dns_stage_dir/previous"
 
   if ! cp -p "$adg_dns_conf" "$adg_dns_tmp" ||
      ! cp -p "$adg_dns_conf" "$adg_dns_backup"; then
     rm -f "$adg_dns_tmp" "$adg_dns_backup"
+    rmdir "$adg_dns_stage_dir" 2>/dev/null || :
     logger -t "AdGuardHome" "备份或暂存DNSMasq配置失败"
     return 1
   fi
@@ -261,6 +290,7 @@ adg_update_dns_config() {
       if ! sed -i '/^no-resolv[[:space:]]*$/d; /^server=127\.0\.0\.1$/d; /^server=127\.0\.0\.1[#[:space:]]/d' "$adg_dns_tmp" ||
          ! printf '%s\n' 'no-resolv' 'server=127.0.0.1#5335' >> "$adg_dns_tmp"; then
         rm -f "$adg_dns_tmp" "$adg_dns_backup"
+        rmdir "$adg_dns_stage_dir" 2>/dev/null || :
         logger -t "AdGuardHome" "生成AdGuardHome DNSMasq配置失败"
         return 1
       fi
@@ -268,25 +298,25 @@ adg_update_dns_config() {
     disable)
       if ! sed -i '/^no-resolv[[:space:]]*$/d; /^server=127\.0\.0\.1#5335[[:space:]]*$/d' "$adg_dns_tmp"; then
         rm -f "$adg_dns_tmp" "$adg_dns_backup"
+        rmdir "$adg_dns_stage_dir" 2>/dev/null || :
         logger -t "AdGuardHome" "清理AdGuardHome DNSMasq配置失败"
         return 1
       fi
-      ;;
-    *)
-      rm -f "$adg_dns_tmp" "$adg_dns_backup"
-      return 1
       ;;
   esac
 
   if ! mv -f "$adg_dns_tmp" "$adg_dns_conf"; then
     rm -f "$adg_dns_tmp" "$adg_dns_backup"
+    rmdir "$adg_dns_stage_dir" 2>/dev/null || :
     logger -t "AdGuardHome" "发布DNSMasq配置失败"
     return 1
   fi
 
   if adg_restart_dhcpd; then
-    if ! rm -f "$adg_dns_backup"; then
-      logger -t "AdGuardHome" "删除DNSMasq回滚副本失败"
+    if rm -f "$adg_dns_backup"; then
+      rmdir "$adg_dns_stage_dir" 2>/dev/null || logger -t "AdGuardHome" "无法清理DNSMasq配置暂存目录"
+    else
+      logger -t "AdGuardHome" "删除DNSMasq回滚副本失败，保留私有暂存目录: $adg_dns_stage_dir"
     fi
     return 0
   fi
@@ -298,6 +328,7 @@ adg_update_dns_config() {
     return 1
   fi
   rm -f "$adg_dns_tmp"
+  rmdir "$adg_dns_stage_dir" 2>/dev/null || logger -t "AdGuardHome" "无法清理DNSMasq回滚暂存目录"
   if ! adg_restart_dhcpd; then
     logger -t "AdGuardHome" "DNSMasq回滚配置重载也失败"
   fi
@@ -470,10 +501,14 @@ getconfig(){
 
   if [ ! -f "$adg_file" ] || [ ! -s "$adg_file" ]; then
     # Publish a complete default file from a private same-directory stage.
-    adg_tmp="$(mktemp "${adg_file}.tmp.XXXXXX")" || {
-      logger -t "AdGuardHome" "无法创建私有配置暂存文件"
+    adg_config_parent="${adg_file%/*}"
+    [ "$adg_config_parent" != "$adg_file" ] || adg_config_parent=.
+    [ -n "$adg_config_parent" ] || adg_config_parent=/
+    adg_config_stage_dir="$(adg_create_private_stage_dir "$adg_config_parent" "adg-config")" || {
+      logger -t "AdGuardHome" "无法创建私有配置暂存目录"
       return 1
     }
+    adg_tmp="$adg_config_stage_dir/config"
     if ! (
       umask 077
       cat > "$adg_tmp" <<-\EEE
@@ -541,19 +576,23 @@ schema_version: 3
 EEE
     ); then
       rm -f "$adg_tmp"
+      rmdir "$adg_config_stage_dir" 2>/dev/null || :
       logger -t "AdGuardHome" "生成默认配置失败"
       return 1
     fi
     if ! chmod 600 "$adg_tmp"; then
       rm -f "$adg_tmp"
+      rmdir "$adg_config_stage_dir" 2>/dev/null || :
       logger -t "AdGuardHome" "无法设置默认配置权限"
       return 1
     fi
     if ! mv -f "$adg_tmp" "$adg_file"; then
       rm -f "$adg_tmp"
+      rmdir "$adg_config_stage_dir" 2>/dev/null || :
       logger -t "AdGuardHome" "无法发布默认配置"
       return 1
     fi
+    rmdir "$adg_config_stage_dir" 2>/dev/null || logger -t "AdGuardHome" "无法清理默认配置暂存目录"
   fi
 
   # Existing configurations can also contain secrets; repair permissive modes
