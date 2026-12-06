@@ -1,3 +1,11 @@
+## 2026-12-06 — Enforce trusted parent directories for XUPnPD storage
+
+- XUPnPD root startup validated that `/etc/storage` was a real directory but did not check ownership or group/world write bits on `/etc` or `/etc/storage` before creating and publishing daemon Lua configuration. A writable storage root would permit an unprivileged process to replace config entries later consumed by the daemon.
+- Added a validator matching the existing Firefly trusted-directory policy (real directory, effective-UID ownership, no group/world write), and require both parent and storage root to pass before modifying the tree. Added injected metadata regressions and a dedicated GNU89 ASan/UBSan/source-contract workflow.
+- Local test NOT RUN (no checkout). Exact-head XUPnPD workflow and XY-C1 Build/TRX/artifact are required; hardware L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Accept MSD Lite final line exactly at fgets buffer capacity
 
 - `msd_lite_config_write()` used `!feof(source)` to distinguish an overlong line after `fgets()`. A 511-byte unterminated final line exactly fills its 512-byte buffer without setting EOF, so a valid complete final line was incorrectly rejected with `EOVERFLOW`.

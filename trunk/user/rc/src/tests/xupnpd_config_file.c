@@ -170,6 +170,45 @@ test_source_rejects_symlinks_and_special_files(const char *directory)
 }
 
 static void
+test_trusted_directory_rejects_foreign_owner_and_writable_permissions(
+	const char *directory)
+{
+	char real_dir[PATH_MAX], link_path[PATH_MAX], regular[PATH_MAX];
+	char missing[PATH_MAX];
+	uid_t owner = geteuid();
+	uid_t other_owner = owner == (uid_t)0 ? (uid_t)1 : (uid_t)0;
+	int fd;
+
+	join(real_dir, sizeof(real_dir), directory, "trusted-real");
+	join(link_path, sizeof(link_path), directory, "trusted-link");
+	join(regular, sizeof(regular), directory, "trusted-file");
+	join(missing, sizeof(missing), directory, "trusted-missing");
+
+	assert(mkdir(real_dir, 0700) == 0);
+	assert(xupnpd_config_directory_trusted_validate(real_dir, owner) == 0);
+	assert(xupnpd_config_directory_trusted_validate(real_dir, other_owner) == EPERM);
+
+	assert(chmod(real_dir, 0775) == 0);
+	assert(xupnpd_config_directory_trusted_validate(real_dir, owner) == EPERM);
+	assert(chmod(real_dir, 0757) == 0);
+	assert(xupnpd_config_directory_trusted_validate(real_dir, owner) == EPERM);
+	assert(chmod(real_dir, 0755) == 0);
+	assert(xupnpd_config_directory_trusted_validate(real_dir, owner) == 0);
+
+	assert(symlink(real_dir, link_path) == 0);
+	assert(xupnpd_config_directory_trusted_validate(link_path, owner) == ELOOP);
+	fd = open(regular, O_WRONLY | O_CREAT | O_EXCL, 0600);
+	assert(fd >= 0 && close(fd) == 0);
+	assert(xupnpd_config_directory_trusted_validate(regular, owner) == ENOTDIR);
+	assert(xupnpd_config_directory_trusted_validate(missing, owner) == ENOENT);
+	assert(xupnpd_config_directory_trusted_validate(NULL, owner) == EINVAL);
+
+	assert(unlink(link_path) == 0);
+	assert(unlink(regular) == 0);
+	assert(rmdir(real_dir) == 0);
+}
+
+static void
 test_storage_directory_rejects_symlinks_and_non_directories(const char *directory)
 {
 	char real_dir[PATH_MAX], link_path[PATH_MAX], regular[PATH_MAX];
@@ -255,6 +294,7 @@ main(void)
 	test_ensure_directory_creates_and_rejects_unsafe_paths(dir);
 	test_subdirectory_requires_expected_source_link(dir);
 	test_source_rejects_symlinks_and_special_files(dir);
+	test_trusted_directory_rejects_foreign_owner_and_writable_permissions(dir);
 	test_storage_directory_rejects_symlinks_and_non_directories(dir);
 
 	assert(unlink(destination) == 0);

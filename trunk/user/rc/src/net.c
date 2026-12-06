@@ -1280,9 +1280,13 @@ start_xupnpd_locked(char *wan_ifname)
 		return 0;
 
 	{
-		int status = xupnpd_config_directory_validate("/etc/storage");
+		int status = xupnpd_config_directory_trusted_validate("/etc", geteuid());
+		if (status == 0)
+			status = xupnpd_config_directory_trusted_validate(
+				"/etc/storage", geteuid());
 		if (status != 0) {
-			logmessage(LOGNAME, "xupnpd storage root is unsafe (status=%d)", status);
+			logmessage(LOGNAME,
+				   "xupnpd storage path is not trusted (status=%d)", status);
 			return status;
 		}
 	}

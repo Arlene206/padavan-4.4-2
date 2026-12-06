@@ -1,15 +1,13 @@
 # SESSION HANDOFF
 
-## Latest active slice — MSD Lite exact-buffer EOF line handling
+## Latest active slice — XUPnPD trusted storage path enforcement
 
-- Live main before this slice: `1dfa53cb3745bdbbd1f7a9fae5c892ed23167ea2`.
-- `msd_lite_config_write()` treated a complete 511-byte final line without a newline as oversized. ISO C `fgets()` does not set the EOF indicator when it fills the buffer exactly; the old `!feof(source)` test therefore rejected that valid final line. It now probes one extra byte: EOF accepts a complete final line, an actual next byte returns `EOVERFLOW`, and an input error is preserved.
-- Added exact-boundary coverage using a valid XML comment of 511 bytes without LF, plus a 512-byte over-limit case proving the last-good configuration is retained and the staged file is removed.
-- Prior exact firmware evidence is now fully confirmed: XY-C1 #47708769279 for product source `d53e45cc6fe421054667e8fa42165d47957a1e2a` completed SUCCESS with Build, TRX verification and artifact upload all SUCCESS; XY-C1 #47708562316 for Samba production source `92e86896a16ed6d56416046ae2f924dce9080601` likewise passed all three. Docs/test-only XY #47708830246 ran host-only and skipped firmware steps.
-- Samba transaction lock hard-link guard is the latest parent production change in `1dfa53cb3745bdbbd1f7a9fae5c892ed23167ea2`; its exact-head Samba and XY Actions are pending. This commit will also trigger the MSD Lite host regression and XY-C1 because both workflows watch the changed helper/test paths.
-- Exact AI handoff contract #47709104629 passed on `f222d7663171057c527d5dbe562e521c791a3caf`. Earlier SHA results do not validate this new MSD Lite fix.
-- No local checkout is available: local GNU89/ASan/UBSan regression NOT RUN. Physical router L4 remains NOT VERIFIED.
-- Exact first action: fetch live main; inspect exact-head MSD Lite regression for 511-byte EOF acceptance and 512-byte overflow rejection; inspect exact-head XY-C1 Build, TRX and artifact upload. Fix any causal failure, then continue a distinct caller-backed P2 storage/configuration audit.
+- Live main before this slice: `66c38e33a2d180d837cacd8335cdfc6d8b12888e`.
+- `start_xupnpd_locked()` previously checked only that `/etc/storage` was a real directory before root created directories and published Lua config. It did not check the ownership or group/world write permissions of either `/etc` or `/etc/storage`; a writable storage root would let an unprivileged process replace daemon configuration entries. This mirrors the existing Firefly/FRP trusted-parent boundary.
+- Added a trusted-directory validator requiring a real directory, expected effective-UID owner, and no group/world write bits. XUPnPD startup now checks `/etc` and `/etc/storage` before any storage mutation. Regression covers foreign-owner expectation, group/world write modes, symlink, file and missing paths; a new GNU89 ASan/UBSan workflow compiles/runs the suite and checks production call ordering.
+- Exact current MSD Lite regression #47709960344 passed on source `66c38e33a2d180d837cacd8335cdfc6d8b12888e`. Exact current XY-C1 #47709960156 was still building at last poll: all host checks and input detection passed; Build step 44 IN_PROGRESS, TRX step 45 and artifact upload step 46 PENDING. AI handoff #47709960125 passed.
+- No local checkout: XUPnPD GNU89/ASan/UBSan test NOT RUN; this commit triggers its dedicated workflow and the XY-C1 firmware validation due to net.c/helper/test path filters. Physical router L4 remains NOT VERIFIED.
+- Exact first action: inspect exact-head XUPnPD storage-trust workflow for sanitizer regression and source-call ordering, then exact-head XY-C1 Build/TRX/artifact. Fix any causal failure; continue a separate caller-backed task while other Actions remain pending.
 
 ## Cross-session execution mandate
 

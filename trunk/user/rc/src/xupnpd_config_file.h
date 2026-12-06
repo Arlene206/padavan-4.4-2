@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/types.h>
 #include <unistd.h>
 
 #ifndef PATH_MAX
@@ -89,6 +90,37 @@ xupnpd_config_directory_validate(const char *directory_path)
 		status = ELOOP;
 	else if (!S_ISDIR(st.st_mode))
 		status = ENOTDIR;
+
+	if (status != 0) {
+		errno = status;
+		return status;
+	}
+	return 0;
+}
+
+/*
+ * Root performs mkdir, copy and config publication below /etc/storage.
+ * A real directory is not sufficient: group/other write access allows an
+ * unprivileged process to replace the daemon's configuration entries.
+ */
+static inline int
+xupnpd_config_directory_trusted_validate(const char *directory_path,
+					 uid_t expected_owner)
+{
+	struct stat st;
+	int status = 0;
+
+	if (directory_path == NULL || directory_path[0] == '\0')
+		status = EINVAL;
+	else if (lstat(directory_path, &st) != 0)
+		status = errno ? errno : EIO;
+	else if (S_ISLNK(st.st_mode))
+		status = ELOOP;
+	else if (!S_ISDIR(st.st_mode))
+		status = ENOTDIR;
+	else if (st.st_uid != expected_owner ||
+		 (st.st_mode & (S_IWGRP | S_IWOTH)))
+		status = EPERM;
 
 	if (status != 0) {
 		errno = status;
