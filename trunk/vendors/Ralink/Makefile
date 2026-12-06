@@ -8,7 +8,7 @@ IMAGE           = $(IMAGEDIR)/$(IMAGE_NAME)
 KERNELZ         = $(IMAGEDIR)/zImage
 RAMDISK         = $(IMAGEDIR)/ramdisk
 BOARD_DIR       = $(ROOTDIR)/configs/boards/$(CONFIG_FIRMWARE_PRODUCT_ID)
-BOARD_PID       := $(shell awk -F '"' '$1 ~ /^[[:space:][:punct:]]*define[[:space:]]+BOARD_PID[[:space:]]*$/ { print $2; exit }' "$(BOARD_DIR)/board.h")
+BOARD_PID       := $(shell sed -n '/define[[:space:]]*BOARD_PID/s/^[^"]*"\([^"]*\)".*/\1/p' "$(BOARD_DIR)/board.h")
 ifeq ($(strip $(BOARD_PID)),)
 $(error BOARD_PID missing from $(BOARD_DIR)/board.h)
 endif
