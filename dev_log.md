@@ -1,3 +1,11 @@
+## 2026-12-06 — Align process-lifecycle workflow with retry-safe printer PID cleanup
+
+- Exact `99bd5df4` process-lifecycle fail-closed run #47681809629 passed the earlier inventory steps but failed in its inline `Verify USB printer daemons require confirmed post-exec readiness` contract: it still required raw `unlink(pid_file)` and ordered the fork around that obsolete token.
+- Updated the inline contract to require the shared bounded unlink helper, reject raw PID unlink, preserve the process-presence gate → helper cleanup → fork order, and assert the shared EINTR fault-injection test is present. Production code unchanged; this closes the second checker drift for the same 99bd5df4 code change.
+- On exact `828e6e14`, Process lifecycle inventory #47682245480 PASS, HTTPD #47682245586 PASS, WAN DHCP #47682245475 PASS, AP/router #47682245484 PASS, WAN teardown #47682245592 PASS, PPP #47682245464 PASS, detect_link #47682245478 PASS, 802.1x #47682245602 PASS, select/UDP/NFQUEUE/AI/workflow-size PASS. USB modem #47682245504 still failed and is under investigation; USB storage #47682245465, NVRAM #47682245559, process fail-closed #47682245466, XY-C1 #47682245454 were pending at this checkpoint. Hardware L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Make QMI CID marker teardown EINTR-safe
 
 - Two QMI teardown paths still removed the same CID identity marker with raw one-shot `unlink(QMI_CLIENT_ID)`: module reload's `remove_qmi_client_id_marker()` and WDM hotplug's exact-owner REMOVE reconciliation. A transient EINTR could abort module cleanup or leave the owner tuple partially retired even though the marker could safely be removed.

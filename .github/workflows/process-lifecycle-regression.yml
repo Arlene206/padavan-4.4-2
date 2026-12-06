@@ -3259,10 +3259,16 @@ jobs:
           assert "process_presence_start_status_for_action(" in launcher
           assert "PROCESS_PRESENCE_START_NOTIFY" in launcher
           assert "already running; skipping duplicate launch" in launcher
-          assert "unlink(pid_file)" in launcher
+          sync_helper = Path("trunk/user/rc/src/config_file_sync.h").read_text()
+          sync_test = Path("trunk/user/rc/src/tests/config_file_sync_parent_path.c").read_text()
+          assert '#include "config_file_sync.h"' in source
+          assert "config_file_unlink_staged(pid_file)" in launcher
+          assert "unlink(pid_file)" not in launcher
+          assert "CONFIG_FILE_SYNC_MAX_UNLINK_EINTR_RETRIES" in sync_helper
+          assert "test_staged_unlink_retries_eintr_and_preserves_errors" in sync_test
           assert "cannot remove stale %s PID file" in launcher
-          assert launcher.index("process_presence_start_action_for_state(") < launcher.index("unlink(pid_file)")
-          assert launcher.index("unlink(pid_file)") < launcher.index("pipe(exec_pipe)")
+          assert launcher.index("process_presence_start_action_for_state(") < launcher.index("config_file_unlink_staged(pid_file)")
+          assert launcher.index("config_file_unlink_staged(pid_file)") < launcher.index("pipe(exec_pipe)")
           assert "received == 0" in launcher
           assert "usb_printer_daemon_postcondition(process_name)" in launcher
           assert "usb_printer_daemon_start_failure_recover(process_name," in launcher
