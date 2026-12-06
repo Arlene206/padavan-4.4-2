@@ -155,6 +155,11 @@ assert "dns_forwarder_read_proc_start_time" in scan_body
 assert "dns_forwarder_scan_comm=${dns_forwarder_stat_line#*(}" in scan_body
 assert '[ "$dns_forwarder_scan_comm" = "dns-forwarder" ]' in scan_body
 assert "DNS_FORWARDER_SCAN_TOKENS" in scan_body
+assert 'case "$-" in *f*) set +f; dns_forwarder_scan_restore_glob=1 ;; *) dns_forwarder_scan_restore_glob=0 ;; esac' in scan_body
+assert '[ "$dns_forwarder_scan_restore_glob" -eq 0 ] || set -f' in scan_body
+assert "dns-forwarder-glob-test.sh" in lifecycle_test
+assert "glob-state-test" in lifecycle_test
+assert "preserve the caller set -f option" in lifecycle_test
 assert "partial successful pidof result" in lifecycle_test
 assert "untrusted executable" in lifecycle_test
 process_state_body = function_body(launcher_script, "dns_forwarder_process_state()")

@@ -57,6 +57,28 @@ command() { return 127; }' \
   "$source_script" > "$tmp/dns-forwarder.sh"
 chmod 700 "$tmp/dns-forwarder.sh"
 
+# Expose the production procfs scanner through a test-only entry point.
+if ! awk '
+  { lines[NR] = $0; if ($0 ~ /^case "\$1" in$/) insertion = NR }
+  END {
+    if (!insertion) exit 1
+    for (i = 1; i <= NR; i++) {
+      if (i == insertion) {
+        print "if [ \"${1:-}\" = \"glob-state-test\" ]; then"
+        print "  set -f"
+        print "  dns_forwarder_scan_executable_pids || exit 2"
+        print "  case \"$-\" in *f*) exit 0 ;; *) exit 47 ;; esac"
+        print "fi"
+      }
+      print lines[i]
+    }
+  }
+' "$tmp/dns-forwarder.sh" > "$tmp/dns-forwarder-glob-test.sh"; then
+  echo "FAIL: could not prepare procfs glob-state test entry point" >&2
+  exit 1
+fi
+chmod 700 "$tmp/dns-forwarder-glob-test.sh"
+
 cat > "$tmp/bin/nvram" <<'STUB'
 #!/bin/sh
 [ "$1" = get_checked ] || exit 2
@@ -260,6 +282,17 @@ write_fake_stat 123 dns-forwarder 1100
 write_fake_stat 456 renamed-worker 1200
 ln -s "$DNS_FORWARDER_BIN" "$PL_PROC_ROOT/123/exe"
 ln -s "$DNS_FORWARDER_BIN" "$PL_PROC_ROOT/456/exe"
+
+# The procfs scan temporarily enables globbing to enumerate numeric PIDs.
+# It must restore set -f when its caller entered with pathname expansion off.
+if "$tmp/dns-forwarder-glob-test.sh" glob-state-test >/dev/null 2>&1; then
+  :
+else
+  glob_test_status=$?
+  echo "FAIL: procfs scanner did not preserve the caller set -f option (status=$glob_test_status)" >&2
+  exit 1
+fi
+
 FAKE_PIDOF_PARTIAL=1
 export FAKE_PIDOF_PARTIAL
 : > "$FAKE_SIGNAL_LOG"

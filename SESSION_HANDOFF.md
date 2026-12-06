@@ -1,7 +1,7 @@
 ## Current checkpoint — 2026-12-06 UTC
 
 Live repository state at handoff:
-- `main` parent for the MTD correction: `b8c2062be01c549e632076183d3461f9f41ce684`. The preceding source commit added the single-shot destructive-ioctl wrapper and replaced both `MEMERASE` call sites. Its exact MTD run #47615877133 failed only at the new test compilation because a header-local static helper triggered `-Werror=unused-function`; this correction makes it `static inline` and repairs the skipped stale source assertion. Re-run MTD and XY-C1 on the new main head.
+- `main` parent for the DNS Forwarder shell-state fix: `c761f0bc1d08bfd6197771b5ebcb2aa8b44b79d9`. MTD no-retry regression #47616054721, Process inventory #47616054769, NVRAM audit #47616054713 and AI docs #47616054781 all completed SUCCESS on this exact SHA. XY-C1 #47616054848 remained in progress at Build XY-C1; TRX and artifact upload were pending at last inspection. This independent DNS change restores the caller `set -f` state after procfs enumeration and adds an executable regression; exact DNS Actions are pending.
 - Network interface ioctl errno normalization: production commit `91efb5d746f7d85180eb890894fd946f9e432a15`; all 27 `netutils.c` ioctl call sites clear errno before the call. Host IRQ, WAN route, IPv4, process, NVRAM, MTU and MAC checks passed on the exact SHAs recorded above (MTU/MAC on checker-only descendant `165c0763fdab3996ec19f711f0a87d3c5c88cd8c`). XY-C1 on `91efb5d` passed Build, TRX and artifact upload; no physical router was flashed.
 - HTTPD image header consumer now matches mkimage's 64-byte wire header: 23-byte product ID at offset 36, `sub_fs` at 59, `ih_ksz` at 60. C layout regression added; HTTPD tests on the later product-ID slice passed.
 - Ralink board PID parser uses anchored sed extraction, preserving multi-word values and ignoring commented-out definitions. Tests cover TX1801 ("H3C TX1801 Plus"), JDCLOUD-RE-CP-02 ("RE-CP-02"), XY-C1 and a synthetic commented definition. Producer and HTTPD round-trip regressions passed on `2aaf5e898c76676671e3dc28a1d70b9ecc265c58`.
@@ -15,7 +15,7 @@ Live repository state at handoff:
 
 ## Current repository state
 
-- Live `main` parent for the MTD correction is `b8c2062be01c549e632076183d3461f9f41ce684`. The destructive erase production change is present in that parent; this correction only fixes a header `-Werror` issue and stale checker expectation. The host MTD workflow failed at the new compile step on #47615877133; XY-C1 #47615877138 was pending at first inspection. Re-check fresh exact-head runs after this correction.
+- Live `main` parent for this DNS slice is `c761f0bc1d08bfd6197771b5ebcb2aa8b44b79d9`. The MTD production change and regression correction are both present, and the complete MTD host workflow #47616054721 passed on this exact SHA. Process #47616054769, NVRAM audit #47616054713 and AI docs #47616054781 also passed. XY-C1 #47616054848 was still compiling at the last check; no L3 PASS is claimed until Build, TRX and upload all pass on one SHA.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: last verified `72f4f157a084f8184b9597ca5bf334b8080e5807`. It remains read-only and has not been updated.
 - Development remains main-only: no feature branches, PRs, force pushes, or backup writes. Build each logical change as all blobs + one complete tree + one commit, then update `main` with non-forced compare-and-swap against the exact parent SHA.
 - The GitHub data API is the active development interface. Do not claim local tests, a local toolchain build, hardware checks, or a firmware flash. Firmware and host results below are GitHub Actions evidence, each bound to its exact `head_sha`.
@@ -66,12 +66,10 @@ Live repository state at handoff:
 
 ## Active task
 
-1. Verify fresh MTD storage regression and XY-C1 firmware runs triggered by the MTD no-retry compile/checker correction. Require MTD to compile/run the new `mtd_destructive_ioctl_policy.c`, complete all remaining existing storage/MTD tests, and pass `scripts/check_mtd_storage_save.py`. Require XY-C1 Build, TRX verification and artifact upload on the exact same SHA.
-2. First attempt #47615877133 on `b8c2062be01c549e632076183d3461f9f41ce684` failed at the new test compile: `mtd_io_retry_progress` was `static void` and unused under `-Werror` in the test translation unit. This correction changes it to `static inline`. It also replaces a stale checker assertion that still expected raw MEMERASE rather than the wrapped call. Do not call the first attempt a production runtime failure.
-3. If fresh CI fails, inspect the first causal job log and fix it with a focused regression plus one atomic commit. If pending, continue independent source-backed work rather than waiting.
-4. On `b8c2062be01c549e632076183d3461f9f41ce684`, Process lifecycle #47615877082 and HTTPD security #47615877095 passed; AI handoff docs #47615877108 passed. XY-C1 #47615877138 was pending at first check. The prior NVRAM/MTD/network gates listed below are exact-SHA results only.
-5. Ralink `BOARD_PID` quoting is already verified as `-n "$(BOARD_PID)"`. Preserve the frozen backup branch.
-
+1. Verify the DNS Forwarder lifecycle workflow for the current source/test/checker commit. Require the test-only `set -f` procfs scan to preserve the option, the full lifecycle suite and `scripts/check_dns_forwarder_launch.py` to pass on the exact head SHA.
+2. Separately finish checking XY-C1 #47616054848 on exact source SHA `c761f0bc1d08bfd6197771b5ebcb2aa8b44b79d9`. Build XY-C1 was running; TRX verification and artifact upload had not started at last inspection. Do not carry this state onto a later DNS commit.
+3. The DNS procfs scanner previously turned globbing back on even when the caller entered with `set -f`. The restore path now uses `set -f`; the regression invokes the actual production scan against the synthetic proc tree in a child shell and asserts that the option remains disabled. If exact CI fails, inspect the first causal step and repair atomically.
+4. MTD no-retry regression #47616054721, Process inventory #47616054769, NVRAM audit #47616054713 and AI docs #47616054781 all passed on `c761f0bc1d08bfd6197771b5ebcb2aa8b44b79d9`. Preserve the frozen backup branch.
 ## Verification boundary
 
 All results below are exact-head GitHub Actions results. Do not combine statuses from different SHAs into a single PASS claim.
@@ -90,7 +88,8 @@ All results below are exact-head GitHub Actions results. Do not combine statuses
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and inspect MTD storage plus XY-C1 Actions triggered by the MTD correction commit. For MTD, ensure the new `mtd_destructive_ioctl_policy.c` compile succeeds under GNU89/`-Werror`, then all remaining tests and the source checker pass. For XY-C1, require Build, TRX verification and artifact upload to succeed on the same head SHA. If any fail, inspect the first causal log and repair atomically. If pending, continue an independent unfinished source-backed roadmap task. The first attempt #47615877133 on `b8c2062be01c549e632076183d3461f9f41ce684` failed because a header-local helper was not inline; the checker also retained an outdated raw-MEMERASE assertion, both corrected in the latest main commit. No physical-router L4 validation has been performed.
+Fetch live `main` and inspect the DNS Forwarder lifecycle workflow triggered by this source/test/checker commit. Require the isolated `set -f` procfs scan to preserve the caller option, the complete lifecycle suite and `scripts/check_dns_forwarder_launch.py` to pass on the same exact SHA. If it fails, inspect the first causal log and repair atomically. Separately recheck whether XY-C1 #47616054848 completed Build, TRX verification and artifact upload on its exact source SHA `c761f0bc1d08bfd6197771b5ebcb2aa8b44b79d9`; it was pending at last inspection and must not be conflated with this DNS commit. No physical-router L4 validation has been performed.
+`mtd_destructive_ioctl_policy.c` compile succeeds under GNU89/`-Werror`, then all remaining tests and the source checker pass. For XY-C1, require Build, TRX verification and artifact upload to succeed on the same head SHA. If any fail, inspect the first causal log and repair atomically. If pending, continue an independent unfinished source-backed roadmap task. The first attempt #47615877133 on `b8c2062be01c549e632076183d3461f9f41ce684` failed because a header-local helper was not inline; the checker also retained an outdated raw-MEMERASE assertion, both corrected in the latest main commit. No physical-router L4 validation has been performed.
 
 ## Mandatory handoff checkpoint
 

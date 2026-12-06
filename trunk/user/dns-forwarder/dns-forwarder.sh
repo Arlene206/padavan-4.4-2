@@ -295,7 +295,7 @@ dns_forwarder_scan_executable_pids() {
       dns_forwarder_scan_status=2; break
     fi
   done
-  [ "$dns_forwarder_scan_restore_glob" -eq 0 ] || set +f
+  [ "$dns_forwarder_scan_restore_glob" -eq 0 ] || set -f
   [ "$dns_forwarder_scan_status" -eq 0 ] || return 2
   [ "$dns_forwarder_scan_numeric_found" -eq 1 ] || return 2
   dns_forwarder_scan_expected_exe_after=$(stat -L -c '%d:%i' "$dns_forwarder_bin" 2>/dev/null) || return 2

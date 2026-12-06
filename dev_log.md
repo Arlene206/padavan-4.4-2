@@ -1,3 +1,10 @@
+## 2026-12-06 14:20 CST (UTC+8) — Restore caller glob mode after DNS Forwarder procfs scan
+
+- Source review found `dns_forwarder_scan_executable_pids()` temporarily enables pathname expansion when its caller entered with `set -f`, but its exit path also used `set +f` instead of restoring `set -f`. This silently changed the parent service script shell options; later pathname patterns could expand against caller intent.
+- Corrected the restore branch to `set -f` only when globbing was originally disabled. The normal-globbing path is unchanged.
+- Added an isolated test-only entry point to the existing synthetic-procfs lifecycle fixture. It enters the real scanner with `set -f`, requires a successful scan and verifies the flag is still present after return. The source checker pins both the restore command and executable regression.
+- The DNS Forwarder workflow already watches the production launcher, lifecycle test and checker for push and pull_request. Exact Actions for this commit are pending; no router firmware or L4 claim is made.
+
 ## 2026-12-06 14:12 CST (UTC+8) — Fix MTD no-retry regression compile and source contract
 
 - Exact MTD workflow #47615877133 on SHA `b8c2062be01c549e632076183d3461f9f41ce684` failed at step 17, compiling the newly added host test with `-Werror`. The test includes the shared policy header in a translation unit that does not call `mtd_io_retry_progress()`; its header-local `static void` declaration triggered `-Wunused-function`. The earlier isolated harness did not include the complete policy header, so it did not reproduce this exact warning.
