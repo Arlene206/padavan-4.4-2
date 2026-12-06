@@ -126,7 +126,9 @@ static inline int
 config_file_unlink_staged_at(int directory_fd, const char *stage_name)
 {
 	unsigned int interruptions = 0;
-	if (directory_fd < 0 || !stage_name || !stage_name[0]) {
+	if (directory_fd < 0 || !stage_name || !stage_name[0] ||
+	    strchr(stage_name, '/') != NULL ||
+	    strcmp(stage_name, ".") == 0 || strcmp(stage_name, "..") == 0) {
 		errno = EINVAL;
 		return -1;
 	}

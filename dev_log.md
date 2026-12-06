@@ -1,3 +1,11 @@
+## 2026-12-06 — Confine descriptor-relative staged unlink to leaf names
+
+- Review of `config_file_unlink_staged_at(directory_fd, stage_name)` found that it accepted any non-empty string. `../name` or `subdir/name` could escape the intended leaf entry even though the parent directory descriptor was pinned.
+- The helper now rejects names containing `/`, plus `.` and `..`, with `EINVAL` before issuing unlinkat. Its production caller passes a basename from `config_file_open_parent_dir()`, so the stricter contract preserves the current call path while hardening future callers.
+- Added GNU89 regression coverage with parent and nested sentinel files; invalid names must not reach the unlinkat syscall hook and neither sentinel may be removed. Both storage workflow source-contract copies require the guard and test marker. Physical router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Preserve unrelated symlinks during storage home-link restoration
 
 - Follow-up review found that the preceding lstat guard accepted every symlink at /home/admin, although only the managed /home/admin -> /home/root link may be replaced. A dangling or file-target symlink to an unrelated location could still be silently removed during USB eject cleanup.

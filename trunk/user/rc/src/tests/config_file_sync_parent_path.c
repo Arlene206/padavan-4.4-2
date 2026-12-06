@@ -232,6 +232,61 @@ static void test_staged_unlink_retries_eintr_and_preserves_errors(void)
 }
 
 
+static void
+test_staged_unlinkat_rejects_non_leaf_names(void)
+{
+    char root[] = "/tmp/padavan-config-unlinkat-leaf-XXXXXX";
+    struct stat entry_info;
+    int directory_fd, child_fd, file_fd;
+
+    assert(mkdtemp(root) != NULL);
+    directory_fd = open(root, O_RDONLY | O_DIRECTORY | O_NOFOLLOW);
+    assert(directory_fd >= 0);
+    assert(mkdirat(directory_fd, "child", 0700) == 0);
+    child_fd = openat(directory_fd, "child",
+                      O_RDONLY | O_DIRECTORY | O_NOFOLLOW);
+    assert(child_fd >= 0);
+
+    file_fd = openat(directory_fd, "parent-victim",
+                     O_WRONLY | O_CREAT | O_EXCL, 0600);
+    assert(file_fd >= 0 && close(file_fd) == 0);
+    file_fd = openat(child_fd, "child-victim",
+                     O_WRONLY | O_CREAT | O_EXCL, 0600);
+    assert(file_fd >= 0 && close(file_fd) == 0);
+
+    config_sync_test_unlinkat_calls = 0U;
+    errno = 0;
+    assert(config_file_unlink_staged_at(child_fd, "../parent-victim") == -1);
+    assert(errno == EINVAL);
+    assert(config_sync_test_unlinkat_calls == 0U);
+
+    errno = 0;
+    assert(config_file_unlink_staged_at(directory_fd,
+                                         "child/child-victim") == -1);
+    assert(errno == EINVAL);
+    assert(config_sync_test_unlinkat_calls == 0U);
+
+    errno = 0;
+    assert(config_file_unlink_staged_at(directory_fd, ".") == -1);
+    assert(errno == EINVAL);
+    assert(config_file_unlink_staged_at(directory_fd, "..") == -1);
+    assert(errno == EINVAL);
+    assert(config_sync_test_unlinkat_calls == 0U);
+
+    assert(fstatat(directory_fd, "parent-victim", &entry_info,
+                   AT_SYMLINK_NOFOLLOW) == 0 && S_ISREG(entry_info.st_mode));
+    assert(fstatat(child_fd, "child-victim", &entry_info,
+                   AT_SYMLINK_NOFOLLOW) == 0 && S_ISREG(entry_info.st_mode));
+
+    assert(unlinkat(child_fd, "child-victim", 0) == 0);
+    assert(unlinkat(directory_fd, "parent-victim", 0) == 0);
+    assert(close(child_fd) == 0);
+    assert(unlinkat(directory_fd, "child", AT_REMOVEDIR) == 0);
+    assert(close(directory_fd) == 0);
+    assert(rmdir(root) == 0);
+}
+
+
 static void test_staged_unlinkat_retries_eintr_and_preserves_errors(void)
 {
     char root[] = "/tmp/padavan-config-unlinkat-XXXXXX";
@@ -375,6 +430,7 @@ static void test_staged_openat_retries_eintr_with_private_mode(void)
 
 int main(void)
 {
+    test_staged_unlinkat_rejects_non_leaf_names();
     test_staged_unlink_retries_eintr_and_preserves_errors();
     test_staged_unlinkat_retries_eintr_and_preserves_errors();
     test_parent_directory_opens_retry_eintr();

@@ -983,6 +983,11 @@ jobs:
           config_sync_test = (rc_dir / "tests/config_file_sync_parent_path.c").read_text()
           assert "test_staged_unlink_retries_eintr_and_preserves_errors" in config_sync_test
           assert "test_staged_unlinkat_retries_eintr_and_preserves_errors" in config_sync_test
+          assert "test_staged_unlinkat_rejects_non_leaf_names" in config_sync_test
+          config_sync_header = (rc_dir / "config_file_sync.h").read_text()
+          assert "strchr(stage_name, '/') != NULL" in config_sync_header
+          assert 'strcmp(stage_name, ".") == 0' in config_sync_header
+          assert 'strcmp(stage_name, "..") == 0' in config_sync_header
           assert 'symlink("/home/root", "/home/admin")' in home_restore
           assert "failed to restore /home/admin link to /home/root" in home_restore
           lstat_preflight = home_restore.index('lstat("/home/admin", &home_admin_stat)')
@@ -1654,6 +1659,11 @@ jobs:
           assert "unlink(link_path)" not in media_inventory_compact
           config_sync_test = (rc_dir / "tests/config_file_sync_parent_path.c").read_text()
           assert "test_staged_unlinkat_retries_eintr_and_preserves_errors" in config_sync_test
+          assert "test_staged_unlinkat_rejects_non_leaf_names" in config_sync_test
+          config_sync_header = (rc_dir / "config_file_sync.h").read_text()
+          assert "strchr(stage_name, '/') != NULL" in config_sync_header
+          assert 'strcmp(stage_name, ".") == 0' in config_sync_header
+          assert 'strcmp(stage_name, "..") == 0' in config_sync_header
           assert "CONFIG_FILE_SYNC_MAX_EINTR_RETRIES + 1U" in config_sync_test
           assert "storage_media_link_leaf_name_status(" in storage_media_link_policy
           assert "storage_media_link_destination_at_status(" in storage_media_link_policy
