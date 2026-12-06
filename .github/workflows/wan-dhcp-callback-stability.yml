@@ -1487,6 +1487,14 @@ jobs:
           # PPP callbacks hold a stable sidecar lock while reading and atomically
           # replacing the separate generation data file.
           session_lock = body(ppp_source, "ppp_wan_session_state_lock(unsigned long *generation, int allow_empty)")
+          state_publish = body(ppp_state_policy, "ppp_callback_state_file_publish(")
+          assert "fd = PPP_CALLBACK_STATE_FILE_MKSTEMP(staged_path);" in state_publish
+          assert "staged_created = 1;" in state_publish
+          assert state_publish.index("if (fd < 0)") < state_publish.index("staged_created = 1;")
+          assert "if (result != 0 && staged_created)" in state_publish
+          assert "ppp_callback_test_mkstemp_failure_enabled" in state_test
+          assert "preserve-collision-target" in state_test
+
           state_lock = body(ppp_state_policy, "ppp_callback_state_file_lock(")
           assert "ppp_callback_state_file_lock(PPP_WAN_SESSION_LOCK_FILE" in session_lock
           assert "O_NOFOLLOW" in state_lock and "S_ISREG(st.st_mode)" in state_lock

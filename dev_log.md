@@ -1,3 +1,11 @@
+## 2026-12-06 — Track PPP callback staging-file ownership across mkstemp failure
+
+- `ppp_callback_state_file_publish()` unconditionally unlinked its mutable staging template on every failed publication. If `mkstemp()` returned `-1` after rewriting the template to a colliding pre-existing name, the failure path could unlink an unrelated file.
+- Added an explicit `staged_created` ownership flag, set only after successful allocation; cleanup now unlinks only a stage created by this call. An injectable GNU89 regression rewrites the template to an existing sentinel, returns `EEXIST`, and verifies the generation is unchanged, the sentinel contents survive, and no stage is left behind. The WAN/DHCP workflow source contract pins the ownership ordering.
+- Exact `wan-dhcp-callback-stability` Actions required; no local checkout, so local GNU89 test NOT RUN. Exact-source XY-C1 Build/TRX/artifact required for firmware L3. Physical router L4 NOT VERIFIED.
+- DNSMasq commit `3c2438ddada7f5cd8ec913ab05b212233f8d714d`: lifecycle #47711569858 PASS, including the staged-file regression and inline source contract; AI handoff #47711569936 PASS; HTTPD #47711570046 PASS. XY-C1 #47711569947 remained IN_PROGRESS with Build running; TRX/artifact pending at last poll. OpenVPN commit `1035e05c8fb500a74e35ab00af5a29cd806d0c5a`: client-secret #47710889670 PASS and XY-C1 #47710889679 later completed SUCCESS with Build/TRX/artifact (L3 for that SHA only).
+
+---
 ## 2026-12-06 — Align XUPnPD trusted-root integration contract
 
 - Exact-head Process lifecycle run #47711569986 on source SHA `3c2438ddada7f5cd8ec913ab05b212233f8d714d` failed in the final Python integration checker: it still required the old non-trusted `xupnpd_config_directory_validate("/etc/storage")` call. Production `start_xupnpd_locked()` had already been hardened to validate both `/etc` and `/etc/storage` for effective-UID ownership and absence of group/world write access before creating the storage tree. The failure is stale source-contract coverage, not a failing C regression.

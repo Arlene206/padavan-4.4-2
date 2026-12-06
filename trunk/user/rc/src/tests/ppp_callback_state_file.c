@@ -12,7 +12,24 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+static const char *ppp_callback_test_mkstemp_failure_path;
+static int ppp_callback_test_mkstemp_failure_enabled;
+static int ppp_callback_test_mkstemp(char *template);
+#define PPP_CALLBACK_STATE_FILE_MKSTEMP(path) ppp_callback_test_mkstemp(path)
+
 #include "ppp_callback_state_file.h"
+
+static int
+ppp_callback_test_mkstemp(char *template)
+{
+	if (ppp_callback_test_mkstemp_failure_enabled) {
+		strcpy(template, ppp_callback_test_mkstemp_failure_path);
+		ppp_callback_test_mkstemp_failure_enabled = 0;
+		errno = EEXIST;
+		return -1;
+	}
+	return mkstemp(template);
+}
 
 static void
 assert_no_staged_files(const char *directory)
@@ -119,6 +136,36 @@ main(void)
 	assert(generation == 42);
 	assert(stat(lock_path, &lock_path_stat) == 0);
 	assert(lock_fd_stat.st_ino == lock_path_stat.st_ino);
+
+	/* A failed mkstemp template is not an owned stage and must not be unlinked. */
+	{
+		static const char collision_data[] = "preserve-collision-target";
+		char collision_readback[sizeof(collision_data)];
+		ssize_t collision_length;
+
+		fd = open(victim_path, O_WRONLY | O_CREAT | O_EXCL, 0600);
+		assert(fd >= 0);
+		assert(write(fd, collision_data, sizeof(collision_data) - 1) ==
+		       (ssize_t)(sizeof(collision_data) - 1));
+		assert(close(fd) == 0);
+		ppp_callback_test_mkstemp_failure_path = victim_path;
+		ppp_callback_test_mkstemp_failure_enabled = 1;
+		errno = 0;
+		assert(ppp_callback_state_file_publish(state_path, 43) == -1);
+		assert(errno == EEXIST);
+		assert(ppp_callback_test_mkstemp_failure_enabled == 0);
+		assert(ppp_callback_state_file_read(state_path, 0, &generation) == 0);
+		assert(generation == 42);
+		fd = open(victim_path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
+		assert(fd >= 0);
+		collision_length = read(fd, collision_readback, sizeof(collision_readback));
+		assert(collision_length == (ssize_t)(sizeof(collision_data) - 1));
+		assert(memcmp(collision_readback, collision_data,
+			      sizeof(collision_data) - 1) == 0);
+		assert(close(fd) == 0);
+		assert(unlink(victim_path) == 0);
+		assert_no_staged_files(directory);
+	}
 
 	/* A partial write must leave the previous complete generation intact. */
 	assert(getrlimit(RLIMIT_FSIZE, &saved_limit) == 0);

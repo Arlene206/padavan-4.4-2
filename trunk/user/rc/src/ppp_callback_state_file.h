@@ -13,6 +13,10 @@
 
 #include "ppp_callback_generation_policy.h"
 
+#ifndef PPP_CALLBACK_STATE_FILE_MKSTEMP
+#define PPP_CALLBACK_STATE_FILE_MKSTEMP(path) mkstemp(path)
+#endif
+
 /* Missing is an initial state only when explicitly allowed. An existing
  * empty/truncated file is corruption and must never reset the token. */
 static int
@@ -100,6 +104,7 @@ ppp_callback_state_file_publish(const char *path, unsigned long generation)
 	size_t path_length, length, written;
 	struct stat target_st;
 	int fd = -1, result = -1, saved_errno = 0;
+	int staged_created = 0;
 	ssize_t count;
 
 	if (!path || !path[0] || generation == 0) {
@@ -135,9 +140,10 @@ ppp_callback_state_file_publish(const char *path, unsigned long generation)
 		errno = EIO;
 		goto out;
 	}
-	fd = mkstemp(staged_path);
+	fd = PPP_CALLBACK_STATE_FILE_MKSTEMP(staged_path);
 	if (fd < 0)
 		goto out;
+	staged_created = 1;
 	if (fchmod(fd, S_IRUSR | S_IWUSR) != 0)
 		goto out;
 	written = 0;
@@ -171,7 +177,7 @@ out:
 		result = -1;
 		saved_errno = errno ? errno : EIO;
 	}
-	if (result != 0 && staged_path)
+	if (result != 0 && staged_created)
 		(void)unlink(staged_path);
 	free(staged_path);
 	if (result != 0)
