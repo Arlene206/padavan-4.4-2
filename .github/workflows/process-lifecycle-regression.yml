@@ -2049,7 +2049,7 @@ jobs:
           allocate = igmp_source.index("fd = IGMPPROXY_CONFIG_MKSTEMP(temporary_path);")
           allocation_failure = igmp_source.index("if (fd < 0)", allocate)
           clear_unowned = igmp_source.index("temporary_path[0] = '\\0';", allocation_failure)
-          cleanup_label = igmp_source.index("\\nout:", clear_unowned)
+          cleanup_label = igmp_source.index("out:", clear_unowned)
           cleanup = igmp_source.index("igmpproxy_config_remove_staged(temporary_path)", cleanup_label)
           assert allocate < allocation_failure < clear_unowned < cleanup
           assert "keep-mkstemp-collision-target" in igmp_test

@@ -1,12 +1,12 @@
 # SESSION HANDOFF
 
-## Latest active slice — Repair MSD Lite static checker after mkstemp injection
+## Latest active slice — Correct the IGMPproxy workflow newline assertion
 
-- Parent main before this atomic slice: a6e40f3b52171b16f172238bfda02360586a3652.
-- Exact-head MSD Lite workflow #47713528052 compiled the GNU89 ASan/UBSan test successfully but failed in its static contract before running the binary: it searched for the literal mkstemp call after the implementation had been switched to MSD_LITE_CONFIG_MKSTEMP, and the nested backslash pattern for the C NUL marker was over-escaped.
-- This commit updates that checker to recognize the injectable callsite, construct the C NUL token with chr(92), and verify failed-allocation clearing occurs before cleanup plus cleanup's non-empty-path guard.
-- The collision regression binary was not run on the parent SHA because the static step failed. The exact-head MSD Lite workflow must pass all steps to validate it. Parent Process lifecycle #47713528037 and AI handoff #47713528056 were queued at last poll; do not infer results before completion.
-- No local checkout; no local MSD Lite execution. Physical router L4 NOT VERIFIED.
+- Parent main before this atomic slice: f927d0494acd04e504262b4ae82c7cc53e77d728.
+- Exact-head Process lifecycle run #47713528037 on parent SHA a6e40f3b52171b16f172238bfda02360586a3652 compiled and ran the IGMPproxy GNU89 ASan/UBSan regression successfully, including the failed-mkstemp collision sentinel. It then failed in the static workflow contract because the checker searched for a literal backslash-n sequence before the out label rather than the actual source newline. Remaining dependent integration checks were skipped.
+- This commit changes the checker to locate the unique out: label after the cleared path. The source-order assertion still requires failure-path clearing to precede common cleanup.
+- Parent MSD Lite workflow #47713669135 PASS on f927d0494acd04e504262b4ae82c7cc53e77d728, including compile, static source contract and the EEXIST sentinel regression. AI handoff #47713669083 PASS; workflow-size guard #47713669134 PASS; MiniUPnP NFQUEUE #47713669105 PASS.
+- No local checkout; no local tests were run. Physical router L4 NOT VERIFIED.
 
 ## Cross-session execution mandate
 
@@ -14,26 +14,25 @@ Recover once, then execute. Use one atomic main commit per logical slice: create
 
 ## Current repository state
 
-- Repository: Arlene206/padavan-4.4-2; parent main before this slice: a6e40f3b52171b16f172238bfda02360586a3652.
+- Repository: Arlene206/padavan-4.4-2; parent main before this slice: f927d0494acd04e504262b4ae82c7cc53e77d728.
 - Frozen backup branch backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807; unchanged/read-only.
-- Root dev_log.md had 72 dated records before this slice and has 73 after it, below the 120-record rotation threshold.
+- Root dev_log.md had 73 dated records before this slice and has 74 after it, below the 120-record rotation threshold.
 
 ## Active task
 
-1. P0 — Inspect the exact-head MSD Lite config workflow; require both static checks and the GNU89 ASan/UBSan binary to pass, including the injected EEXIST sentinel regression.
-2. Inspect the exact-head Process lifecycle run for the IGMPproxy sentinel test and its static cleanup-order contract.
-3. Poll XY-C1 Build, TRX and artifact checks for the exact SHA; do not infer firmware L3 until all pass on one SHA.
-4. Continue independent source-backed repairs while pending Actions run.
+1. P0 — Inspect exact-head Process lifecycle run for corrected IGMPproxy ordering assertion, XUPnPD and shared-library/RC checks.
+2. Poll XY-C1, NVRAM and storage Actions only for their exact source SHA; keep firmware L3 unverified until build/TRX/artifact all pass.
+3. Continue independent source-backed work while Actions are pending.
 
 ## Verification boundary
 
-- On parent SHA a6e40f3b52171b16f172238bfda02360586a3652, MSD Lite compile PASS, static checker FAIL, test binary SKIPPED. No regression PASS is claimed for that SHA.
-- Parent Process lifecycle, NVRAM and firmware Actions were pending/queued at the last poll. Current commit requires fresh exact-head evidence.
-- Firmware L3 requires Build, TRX verification and artifact upload all SUCCESS for one commit. Physical router L4 remains NOT VERIFIED.
+- On a6e40f3b52171b16f172238bfda02360586a3652, IGMPproxy regression binary PASS; process job FAILED at the static checker after that test, so later integration checks did not run.
+- On f927d0494acd04e504262b4ae82c7cc53e77d728, MSD Lite workflow PASS; its tests and static source contracts completed.
+- No local checkout; host workflow evidence only. Firmware L3 and physical router L4 remain NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch live main and inspect its exact-head MSD Lite config-publication run. Confirm the allocator mode check precedes the injectable mkstemp call, failed-allocation path clear is found by the static test, the cleanup non-empty-path guard is verified, and the collision-sentinel regression binary runs successfully. Then inspect Process lifecycle for the IGMPproxy collision sentinel test and same-SHA XY-C1 Build/TRX/artifact.
+Fetch live main and inspect the exact-head Process lifecycle run. Confirm the static source check now finds the C out: label after clearing the unowned temporary path, then verify the remaining XUPnPD/RC regression steps. Continue with a source-backed fix while XY-C1 or other independent jobs remain pending.
 
 ## Verification discipline
 

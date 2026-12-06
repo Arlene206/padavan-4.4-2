@@ -1,3 +1,11 @@
+## 2026-12-06 — Fix IGMPproxy workflow source-check newline parsing
+
+- Exact-head Process lifecycle run #47713528037 on SHA a6e40f3b52171b16f172238bfda02360586a3652 ran both miniupnpd and the new IGMPproxy GNU89 ASan/UBSan regressions successfully; the IGMP test printed "IGMP proxy atomic configuration publication: PASS". The job then failed in its static source contract because it searched for the literal backslash-n sequence before the out label, while the C source contains a real newline.
+- Changed the source contract to find the unique out: label after the cleared stage path. This retains the ordering guarantee (successful/failed allocator → failure branch → clear unowned path → common cleanup) without a fragile newline escape.
+- The parent run did not reach later XUPnPD/RC integration checks because the static assertion failed. Exact-head Process Actions must re-run this contract. Parent MSD Lite workflow #47713669135 PASS on SHA f927d0494acd04e504262b4ae82c7cc53e77d728, including compile, static contracts and collision sentinel regression. AI handoff #47713669083 PASS; workflow size guard #47713669134 PASS; MiniUPnP NFQUEUE #47713669105 PASS. No local checkout; no local Process test claimed. Physical router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Correct MSD Lite ownership contract after allocator seam
 
 - Exact-head MSD Lite run #47713528052 on SHA a6e40f3b52171b16f172238bfda02360586a3652 compiled the GNU89 ASan/UBSan regression successfully, then failed in the static checker before running the binary. The checker still searched for literal mkstemp(temporary_path), while the new injectable macro was now the actual callsite; its null-byte string search also over-escaped the C token.
