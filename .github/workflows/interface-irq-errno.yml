@@ -266,15 +266,16 @@ jobs:
           assert "errno = EINVAL;" not in addr4_body
           assert "CHECK(errno == ENAMETOOLONG);" in generic_test
           mtu_body = function_body(source, "get_interface_mtu(const char *ifname)")
-          assert "int sockfd, saved_errno = 0;" in mtu_body
+          assert "int sockfd, ioctl_result, ioctl_status, saved_errno = 0;" in mtu_body
           mtu_copy = mtu_body.index("if (copy_ifname(")
-          mtu_save = mtu_body.index(
-              "saved_errno = errno > 0 ? errno : EIO;", mtu_copy)
-          mtu_close = mtu_body.index("close(sockfd);", mtu_copy)
-          mtu_restore = mtu_body.index(
-              "errno = netutils_errno_after_close(-1, saved_errno);",
-              mtu_close)
-          assert mtu_save < mtu_close < mtu_restore
+          mtu_clear_errno = mtu_body.index("errno = 0;", mtu_copy)
+          mtu_ioctl = mtu_body.index(
+              "ioctl_result = ioctl(sockfd, SIOCGIFMTU, &ifr);", mtu_clear_errno)
+          mtu_status = mtu_body.index(
+              "interface_mtu_legacy_ioctl_status(ioctl_result, errno)", mtu_ioctl)
+          mtu_close = mtu_body.index("close(sockfd);", mtu_status)
+          mtu_restore = mtu_body.index("errno = ioctl_status;", mtu_close)
+          assert mtu_clear_errno < mtu_ioctl < mtu_status < mtu_close < mtu_restore
           assert "return INADDR_ANY;" in mtu_body
           assert "errno = EINVAL;" not in mtu_body
           bridge_add_body = function_body(source, "br_add_del_bridge(const char *brname")
