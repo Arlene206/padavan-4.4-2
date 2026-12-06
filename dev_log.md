@@ -1,3 +1,9 @@
+## 2026-12-06 18:39 CST (UTC+8) — Restore the mandatory handoff accuracy-checkpoint clause
+
+- Exact SHA `736ee48be1cf292db6b9ef8ab3c644e592b0d468`: AI handoff #47639503173 failed `scripts/check_ai_handoff_docs.py` because `SESSION_HANDOFF.md` omitted the exact required sentence `The checkpoint is mandatory; a document edit is conditional.`. The preceding workflow-only change had shortened the checkpoint section and dropped this governance clause.
+- Restored the literal sentence and clarified that each session inspects live main/exact-head CI but makes no no-op documentation commit when the checkpoint facts and first action remain accurate. No firmware or workflow source changed.
+- On 736ee48, YAML validator #47639503166 PASS, HTTPD #47639503095 PASS and workflow-size guard #47639503179 PASS; USB storage hotplug #47639503172 remained IN_PROGRESS. The AI documentation failure is repaired in this commit and needs exact-head rerun.
+
 ## 2026-12-06 18:37 CST (UTC+8) — Restore YAML indentation of errno-order assertions
 
 - The initial multi-line correction in `2be53aebefcb8a0489a17ffecca9d182ed3cc91e` replaced the stale lock-order assertion but left the continuation lines with insufficient YAML block indentation. Exact workflow runs HTTPD #47639365212 and storage-hotplug #47639364146 ended as failures with zero jobs; these are workflow parse failures, not source/test assertion failures.

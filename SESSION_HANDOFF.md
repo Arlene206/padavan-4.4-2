@@ -23,7 +23,7 @@ Fetch live main and exact-head Actions. Inspect YAML validator, HTTPD, USB stora
 
 ## Mandatory handoff checkpoint
 
-Inspect live repository state and exact-head CI at each session start. Record state changes, but do not create no-op checkpoint commits.
+The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect the live repository state and exact-head CI. Record PENDING→PASS/FAIL only when that changes the active task or first action; if all checkpoint facts and the first action are already accurate, make no file change and no commit.
 
 # Cross-session execution mandate
 
