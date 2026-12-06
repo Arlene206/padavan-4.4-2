@@ -93,7 +93,7 @@ import pathlib
 import sys
 
 image = pathlib.Path(sys.argv[1]).read_bytes()
-expected = sys.argv[2].encode("ascii").ljust(int(sys.argv[4]), b"\\0")
+expected = sys.argv[2].encode("ascii").ljust(int(sys.argv[4]), b"\0")
 offset = int(sys.argv[3])
 actual = image[offset:offset + int(sys.argv[4])]
 assert actual == expected, (actual.hex(), expected.hex())
