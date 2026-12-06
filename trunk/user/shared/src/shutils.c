@@ -54,6 +54,7 @@
 #include "file_write_status.h"
 #include "passwd_temp_file_policy.h"
 #include "time_zone_mapping_policy.h"
+#include "text_file_compare_policy.h"
 
 /* Activate 64-bit file support on Linux/32bit plus others */
 #define _FILE_OFFSET_BITS 64
@@ -1061,42 +1062,50 @@ fput_int(const char *name, int value)
 	return fput_string(name, svalue);
 }
 
-int 
-compare_text_files(const char* file1, const char* file2)
+int
+compare_text_files(const char *file1, const char *file2)
 {
 	FILE *fp1, *fp2;
-	int ret = 0;
-	char *v1, *v2;
+	int ret, saved_errno = 0;
 	char buf1[MAX_FILE_LINE_SIZE];
 	char buf2[MAX_FILE_LINE_SIZE];
+
+	if (!file1 || !file2) {
+		errno = EINVAL;
+		return -1;
+	}
 
 	fp1 = fopen(file1, "r");
 	if (!fp1)
 		return -1;
 	fp2 = fopen(file2, "r");
 	if (!fp2) {
-		fclose(fp1);
+		saved_errno = errno ? errno : EIO;
+		(void)fclose(fp1);
+		errno = saved_errno;
 		return -1;
 	}
 
-	for (;;) {
-		v1 = fgets(buf1, sizeof(buf1), fp1);
-		v2 = fgets(buf2, sizeof(buf2), fp2);
-		if (!v1 || !v2) {
-			if (v1 != v2)
-				ret = 1;
-			break;
-		}
-		
-		if (strcmp(buf1, buf2) != 0) {
-			ret = 1;
-			break;
-		}
+	ret = text_file_compare_streams(
+		fp1, fp2, buf1, buf2, sizeof(buf1));
+	if (ret < 0)
+		saved_errno = errno ? errno : EIO;
+
+	errno = 0;
+	if (fclose(fp2) != 0 && saved_errno == 0) {
+		saved_errno = errno ? errno : EIO;
+		ret = -1;
+	}
+	errno = 0;
+	if (fclose(fp1) != 0 && saved_errno == 0) {
+		saved_errno = errno ? errno : EIO;
+		ret = -1;
 	}
 
-	fclose(fp2);
-	fclose(fp1);
-
+	if (saved_errno != 0) {
+		errno = saved_errno;
+		return -1;
+	}
 	return ret;
 }
 

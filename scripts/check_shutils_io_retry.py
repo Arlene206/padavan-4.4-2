@@ -36,6 +36,30 @@ def require(condition: bool, message: str) -> None:
 try:
     require('#include "process_io_retry_policy.h"' in shutils,
             "shutils.c must include the shared bounded-I/O policy")
+    compare_policy = (shared / "text_file_compare_policy.h").read_text()
+    compare_regression = (shared / "tests/text_file_compare_policy.c").read_text()
+    compare_text = body(shutils, "compare_text_files(")
+    compare_compact = " ".join(compare_text.split())
+    require('#include "text_file_compare_policy.h"' in shutils,
+            "shutils.c must include the checked text-file comparison policy")
+    require(
+        "text_file_compare_streams(fp1, fp2, buf1, buf2, sizeof(buf1))"
+        in compare_compact,
+        "compare_text_files must delegate stream comparisons to the checked policy",
+    )
+    require("ferror(left)" in compare_policy and "ferror(right)" in compare_policy,
+            "the comparison policy must distinguish read errors from EOF")
+    require("read_errno > 0 ? read_errno : EIO" in compare_policy,
+            "the comparison policy must normalize errno-less stdio failures")
+    for marker in (
+        "test_equal_and_different_streams",
+        "test_read_error_is_not_equal_eof",
+        "test_invalid_arguments_fail_closed",
+        "Text file comparison read-error policy: PASS",
+    ):
+        require(marker in compare_regression,
+                f"comparison regression must retain {marker!r}")
+
     fd_reader = body(shutils, "fd2str(")
     safe_reader = body(shutils, "safe_fread(")
     safe_writer = body(shutils, "safe_fwrite(")

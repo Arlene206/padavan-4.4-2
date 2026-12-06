@@ -1,3 +1,11 @@
+## 2026-12-06 — Distinguish text-file read errors from equality
+
+- `compare_text_files()` treated two NULL `fgets()` results as equal without checking either stream's error flag. Two directories or two unreadable streams therefore produced a false “identical” result instead of an I/O failure.
+- Added a bounded stream-comparison policy that returns 0 only for simultaneous clean EOF, 1 for content mismatch, and -1 with a preserved/normalized errno for read errors. The public wrapper now propagates open, read and close failures and validates null paths.
+- Added GNU89 `-Wall -Wextra -Werror` ASan/UBSan regressions for equal/different files, two simultaneous directory-read errors, invalid stream arguments and buffer bounds; extended shared-stdio and XY-C1 workflow path filters. Host L2 and exact-source XY-C1 Build/TRX/artifact remain required; physical router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Propagate early timezone mapping failures
 
 - Follow-up review of the new status-returning `time_zone_x_mapping()` found that `nvram_convert_misc_values()` still discarded its return value. Its caller treats a nonzero setup result as fatal, but the ignored call let an NVRAM-read, NVRAM-publication or `/etc/TZ` write failure pass the early boot gate; the later timezone application path only records an incomplete-service status and continues.
