@@ -1,3 +1,10 @@
+## 2026-12-06 19:11 CST (UTC+8) — Exclude kernel threads and zombies from AliyunDrive executable inventory
+
+- The AliyunDrive procfs fallback treated every same-UID PID with an unreadable `/proc/PID/exe` as UNKNOWN. On the root-run Padavan service this includes normal Linux kernel threads (PF_KTHREAD) and zombie/dead tasks, which have no userspace executable and must not poison a userspace daemon inventory.
+- Extended the existing right-parsed `/proc/PID/stat` snapshot to capture state (field 3), flags (field 9) and starttime (field 22). `ald_pid_has_no_userspace_image()` skips Z/X tasks and PF_KTHREAD (`0x00200000`) before executable lookup in both procfs scanning and pidof-visible validation; all other inaccessible/malformed candidates remain UNKNOWN.
+- When `pidof` returns only zombies/kernel tasks, the successful-output branch now reconciles the full procfs executable inventory and reports RUNNING only for a validated userspace image; an empty complete inventory returns confirmed ABSENT. Added synthetic kthreadd/zombie fixtures, normal fallback coverage, and zombie-only pidof regression plus checker contracts.
+- Parent `de57648de059d86511c421155b3a868c172c0265`; on exact de576 process lifecycle #47642372092 PASS and AI handoff #47642372310 PASS; AliDDNS #47642372114 and process inventory #47642372179 remained IN_PROGRESS. XY-C1 #47642051642 on production source `4a498130` remained IN_PROGRESS at Build, TRX/artifact pending. Exact AliyunDrive workflow required. MIPS/uClibc runtime and hardware L4 NOT VERIFIED.
+
 ## 2026-12-06 19:08 CST (UTC+8) — Correct the new-lock retry test to avoid reading a missing file
 
 - Exact 4a run #47642051513 proved the symlink, secrecy, oversized, multiline and valid-19 lock-reader cases passed, then failed with `AliDDNS new-lock cooldown split a pathname containing spaces`. The implementation correctly returns the dedicated missing-lock status before calling `cat`; the test's expected one read was stale and impossible for this branch.

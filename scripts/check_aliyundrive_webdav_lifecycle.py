@@ -250,6 +250,7 @@ require('ald_secure_workdir || return 1' in start and
 
 proc_exe_scan = function_body(launcher, "ald_scan_proc_executable_pids() {")
 proc_exe_identity = function_body(launcher, "ald_process_exe_identity_matches() {")
+proc_no_image = function_body(launcher, "ald_pid_has_no_userspace_image() {")
 require('ald_identity_exe_path=$(readlink "$ALD_PROC_ROOT/$ald_identity_pid/exe" 2>/dev/null)' in proc_exe_identity and
         '[ "$ald_identity_exe_path" = "$ald_identity_expected_path (deleted)" ] && return 0' in proc_exe_identity and
         'ald_proc_expected_exe_path=$(readlink -f "$ALD_BIN" 2>/dev/null)' in proc_exe_scan and
@@ -297,11 +298,28 @@ require('pidof "$NAME"' in process_state and
 require('ald_stat_line=$(cat "$ALD_PROC_ROOT/$ald_stat_pid/stat" 2>/dev/null) || return 1' in pid_starttime and
         'ald_stat_comm_tail=${ald_stat_line#"$ald_stat_pid ("}' in pid_starttime and
         'ald_stat_fields=${ald_stat_line##*) }' in pid_starttime and
-        'ald_stat_field_count" -eq 20' in pid_starttime and
-        'ald_pid_starttime=$ald_stat_field' in pid_starttime,
-        "PID generation helper must safely parse field 22 despite spaces/parentheses in comm")
+        'case "$ald_stat_field_count" in' in pid_starttime and
+        '      1)' in pid_starttime and 'ald_pid_state=$ald_stat_field' in pid_starttime and
+        '      7)' in pid_starttime and 'ald_pid_flags=$ald_stat_field' in pid_starttime and
+        '      20)' in pid_starttime and 'ald_pid_starttime=$ald_stat_field' in pid_starttime,
+        "PID generation helper must safely parse state, PF_KTHREAD flags and field 22 despite spaces/parentheses in comm")
 
-require("TEST_PIDOF_MODE=partial-success" in test and
+require("Z|X)" in proc_no_image and
+        "ald_pid_flags & 2097152" in proc_no_image and
+        "ald_pid_has_no_userspace_image" in proc_exe_scan and
+        proc_exe_scan.index("ald_pid_has_no_userspace_image") < proc_exe_scan.index("ald_proc_actual_exe=") and
+        "ald_pid_has_no_userspace_image" in process_state and
+        process_state.index("ald_pid_has_no_userspace_image") < process_state.index("ald_actual_exe=") and
+        'if [ "$ald_pid_count" -eq 0 ]; then' in process_state and
+        'if [ -n "$ald_proc_exe_identities" ]; then' in process_state,
+        "kernel threads and zombies must be excluded before executable lookup; zombie-only pidof output must be reconciled against the live procfs inventory")
+
+require("TEST_PIDOF_MODE=only-zombie" in test and
+"2 (kthreadd) S 0 0 0 0 0 2097152" in test and
+"34567 (zombie) Z " in test and
+"AliyunDrive procfs kernel-thread/zombie inventory regression: PASS" in test and
+"AliyunDrive pidof zombie-only inventory regression: PASS" in test and
+"TEST_PIDOF_MODE=partial-success" in test and
         "23456 (renamed-worker)" in test and
         "TEST_SECOND_EXE_IDENTITY_MODE=valid" in test and
         "TEST_SECOND_PROCESS_UID_MODE=foreign-after-first" in test and

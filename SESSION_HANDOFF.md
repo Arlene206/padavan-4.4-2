@@ -1,6 +1,6 @@
 ## Current repository state
 
-- Main-only continuous development; concurrent sessions may move main, so fetch live ref and exact-head Actions at every start. Parent before retry-lock newly-created-path test correction: `fb69c7985ce0c5225b385ff108b8230a0cc4c3e3`; the reader path expansion was fixed in `4a498130`, and the checker ordering was fixed in `fb69`.
+- Main-only continuous development; concurrent sessions may move main, so fetch live ref and exact-head Actions at every start. Parent before current AliyunDrive procfs kernel-thread/zombie inventory fix: `de57648de059d86511c421155b3a868c172c0265`; the AliDDNS retry-lock reader/test fixes are in `4a498130` and `de57648`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only.
 - Storage code sequence: safe-remove swapoff errno `1ab8d64921ad7ddeac7e985c7627c3ce0fd45383`; physical eject failure errno `3a7af8c1f8756e3542d3fcef2f57032d88283e50`; per-disk errno `2e80077c41b64f1ce0775be90756d92ffb946996`; wrapper errno across unlock/retry `2872b83a8e8402d5139849c34ca017802e026edd`; safe-remove inventory normalization `91203969c54a8c43c69c39735405db40a439c5f4`; physical-eject swap/partition/mount inventory normalization `8201f145020e1e0b1f4bf44c93ca6643d3fb1744`.
 - CI order: exact 9120 storage #47638998915 and HTTPD #47638999014 failed due old assertion requiring unlock before first result test; `2be53aeb` replaced assertion but its embedded Python block had bad YAML indentation, making HTTPD #47639365212 and storage #47639364146 immediately fail with zero jobs. This follow-up replaces the entire region with uniformly YAML-indented Python lines (10 spaces); no source code changed.
@@ -8,11 +8,13 @@
 
 ## Active task
 
-1. Verify exact-head AliDDNS transport after correcting the newly-created lock test: an absent lock must not be read before creation; the full spaced pathname must receive countdown 18; then the symlink/metadata/content tests and source checker must pass.
-2. Check XY-C1 Build/TRX/artifact for the production-source SHA containing the AliDDNS changes; require all three stages PASS on the same SHA before claiming L3.
-3. Once the retry-lock source/checker gates are green, fix the AliyunDrive `/proc` inventory so kernel threads and zombies are skipped before executable lookup; add procfs regression fixtures. Do not touch the frozen backup.
+1. Verify the AliyunDrive lifecycle workflow for this procfs fix: kthread/zombie skip, zombie-only pidof reconciliation, stable executable identity, and source-checker contracts. Keep AliDDNS retry-lock validation pending until its exact-head suite passes.
+2. Check XY-C1 Build/TRX/artifact for the newest production-source SHA; require all three stages PASS on the same SHA before claiming L3.
+3. Continue with another independent caller-backed reliability issue while any Actions are pending; do not touch the frozen backup.
 
 ## Verification boundary
+
+- Exact `de57648de059d86511c421155b3a868c172c0265`: process lifecycle inventory #47642372092 PASS and AI handoff #47642372310 PASS; AliDDNS #47642372114 and process inventory/lifecycle #47642372179 were still IN_PROGRESS at last read. XY-C1 #47642051642 on production source `4a498130` remained IN_PROGRESS at Build, with TRX/artifact pending.
 
 - Exact `9c44e3a5f83bcba7ed403f392f8dc90a61b1a756`: AliDDNS #47640600750 PASS; HTTPD #47640600809 PASS; AI handoff #47640600654 PASS; process inventory #47640600629 PASS; 802.1x #47640600700 PASS; MiniUPnP UDP #47640600688 PASS; NFQUEUE #47640600775 PASS; select bounds #47640600726 PASS. XY-C1 #47640600702 passed Build, TRX verification and artifact upload on that exact source SHA.
 - Exact `d64b302d`: AliDDNS run #47641236934 failed due double-escaped printf formats in newly added dispatch tests; fixed in b010, whose exact AliDDNS #47641358664 PASS.
@@ -24,7 +26,7 @@
 
 ## Exact first action for the next GPT
 
-Fetch live main and exact-head Actions. Verify the corrected AliDDNS newly-created lock test and source checker; confirm the exact-head process-lifecycle regression no longer fails through its embedded AliDDNS suite. Inspect XY-C1 Build/TRX/artifact. Then fix the AliyunDrive procfs inventory so PF_KTHREAD/zombie entries are skipped before `/proc/PID/exe`, with lifecycle regressions. Do not touch the frozen backup.
+Fetch live main and exact-head Actions. Verify AliyunDrive kthread/zombie inventory regressions and the source checker; inspect the exact-head process-inventory/lifecycle results. Also refresh AliDDNS after the newly-created lock test adjustment and inspect XY-C1 Build/TRX/artifact. If these remain pending, move to another independent source-backed reliability slice; never touch the frozen backup.
 
 ## Mandatory handoff checkpoint
 

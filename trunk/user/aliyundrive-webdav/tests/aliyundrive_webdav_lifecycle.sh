@@ -65,6 +65,7 @@ pidof() {
   case "$TEST_PIDOF_MODE" in
     error|unknown-after-term) return 2 ;;
     false-negative) return 1 ;;
+    only-zombie) printf '%s\n' '34567'; return 0 ;;
     partial-success) printf '%s\n' '12345'; return 0 ;;
     empty-success) return 0 ;;
     malformed) printf '%s\n' '12345 nope'; return 0 ;;
@@ -540,8 +541,10 @@ done
 # pidof may miss a daemon after its comm/process title is rewritten.
 # Reconcile same-UID executable inodes independently of the comm string.
 TEST_PROC_ROOT="$TEST_DIR/proc"
-mkdir -p "$TEST_PROC_ROOT/12345" "$TEST_PROC_ROOT/23456"
+mkdir -p "$TEST_PROC_ROOT/2" "$TEST_PROC_ROOT/12345" "$TEST_PROC_ROOT/23456" "$TEST_PROC_ROOT/34567"
+printf '%s\n' '2 (kthreadd) S 0 0 0 0 0 2097152 0 0 0 0 0 0 0 0 20 0 1 0 111' > "$TEST_PROC_ROOT/2/stat"
 printf '%s\n' '23456 (unrelated) S 1 1 1 0 0 0 0 0 0 0 0 0 0 0 20 0 1 0 654321' > "$TEST_PROC_ROOT/23456/stat"
+printf '%s\n' '34567 (zombie) Z 0 0 0 0 0 0 0 0 0 0 0 0 0 0 20 0 1 0 222' > "$TEST_PROC_ROOT/34567/stat"
 ALD_PROC_ROOT="$TEST_PROC_ROOT"
 TEST_RUNNING=1
 TEST_PIDOF_MODE=false-negative
@@ -557,10 +560,28 @@ else
   exit 1
 fi
 [ "$ald_process_pids" = "12345:123456" ] &&
-[ "$(command cat "$TEST_PROC_STAT_READS_FILE")" -eq 3 ] || {
-  echo "FAIL: pidof false-negative fallback did not retain a stable executable identity" >&2
+[ "$(command cat "$TEST_PROC_STAT_READS_FILE")" -eq 3 ] &&
+[ "$ald_proc_scan_entries" -ge 4 ] || {
+  echo "FAIL: pidof false-negative fallback did not retain stable identity while excluding kernel threads/zombies" >&2
   exit 1
 }
+echo "AliyunDrive procfs kernel-thread/zombie inventory regression: PASS"
+
+TEST_EXE_IDENTITY_MODE=impostor
+TEST_PIDOF_MODE=only-zombie
+if ald_process_state; then
+  echo "FAIL: pidof zombie-only output was reported as a running daemon" >&2
+  exit 1
+else
+  TEST_STATE_STATUS=$?
+fi
+[ "$TEST_STATE_STATUS" -eq 1 ] && [ -z "$ald_process_pids" ] || {
+  echo "FAIL: pidof zombie-only inventory was not reconciled to confirmed ABSENT" >&2
+  exit 1
+}
+echo "AliyunDrive pidof zombie-only inventory regression: PASS"
+TEST_EXE_IDENTITY_MODE=valid
+TEST_PIDOF_MODE=false-negative
 
 # A foreign UID observed after the final executable read invalidates procfs-only inventory.
 TEST_PRIMARY_PROCESS_UID_MODE=foreign-after-second

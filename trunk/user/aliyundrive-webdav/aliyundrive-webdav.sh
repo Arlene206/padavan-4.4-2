@@ -9,7 +9,7 @@ ALD_START_WAIT_SECONDS=10
 # dev_init provisions this owner-only lock in sticky /tmp before starting mdev.
 ALD_LOCK_FILE=${ALD_LOCK_FILE:-/tmp/aliyundrive-webdav.lock}
 
-# Read field 22 (starttime) from /proc/PID/stat. Strip comm from the right.
+# Read state (field 3), flags (field 9) and starttime (field 22); strip comm from the right.
 ald_read_pid_starttime() {
   ald_stat_pid=$1
   case "$ald_stat_pid" in
@@ -29,18 +29,43 @@ ald_read_pid_starttime() {
   ald_stat_fields=${ald_stat_line##*) }
   [ "$ald_stat_fields" != "$ald_stat_line" ] || return 1
   ald_stat_field_count=0
+  ald_pid_state=
+  ald_pid_flags=
   ald_pid_starttime=
   for ald_stat_field in $ald_stat_fields; do
     ald_stat_field_count=$((ald_stat_field_count + 1))
-    if [ "$ald_stat_field_count" -eq 20 ]; then
-      case "$ald_stat_field" in
-        ''|*[!0123456789]*) return 1 ;;
-      esac
-      ald_pid_starttime=$ald_stat_field
-      return 0
-    fi
+    case "$ald_stat_field_count" in
+      1)
+        case "$ald_stat_field" in [A-Za-z]) ;; *) return 1 ;; esac
+        ald_pid_state=$ald_stat_field
+        ;;
+      7)
+        case "$ald_stat_field" in ''|*[!0123456789]*) return 1 ;; esac
+        ald_pid_flags=$ald_stat_field
+        ;;
+      20)
+        case "$ald_stat_field" in
+          ''|*[!0123456789]*) return 1 ;;
+        esac
+        ald_pid_starttime=$ald_stat_field
+        [ -n "$ald_pid_state" ] && [ -n "$ald_pid_flags" ] || return 1
+        return 0
+        ;;
+    esac
   done
   return 1
+}
+
+# Zombies and kernel threads do not have a userspace executable image.
+# PF_KTHREAD is 0x00200000 (2097152) in the target Linux 4.4 kernel.
+ald_pid_has_no_userspace_image() {
+  case "$ald_pid_state" in
+    Z|X) return 0 ;;
+  esac
+  case "$ald_pid_flags" in
+    ''|*[!0123456789]*) return 2 ;;
+  esac
+  [ $((ald_pid_flags & 2097152)) -ne 0 ]
 }
 
 # Return 0 for the configured live inode or its exact procfs " (deleted)"
@@ -114,6 +139,12 @@ ald_scan_proc_executable_pids() {
       continue
     fi
     ald_proc_first_starttime=$ald_pid_starttime
+    if ald_pid_has_no_userspace_image; then
+      continue
+    else
+      ald_proc_image_status=$?
+      [ "$ald_proc_image_status" -eq 1 ] || return 2
+    fi
 
     if ald_proc_actual_exe=$(stat -L -c '%d:%i' "$ald_proc_dir/exe" 2>/dev/null); then
       :
@@ -223,6 +254,12 @@ ald_process_state() {
 
         # Bind UID/executable checks to one kernel process generation.
         ald_read_pid_starttime "$ald_pid" || return 2
+        if ald_pid_has_no_userspace_image; then
+          continue
+        else
+          ald_pid_image_status=$?
+          [ "$ald_pid_image_status" -eq 1 ] || return 2
+        fi
         ald_first_starttime=$ald_pid_starttime
         ald_actual_uid=$(stat -c %u "$ALD_PROC_ROOT/$ald_pid" 2>/dev/null) || return 2
         case "$ald_actual_uid" in
@@ -250,7 +287,18 @@ ald_process_state() {
         ald_validated_pids="${ald_validated_pids}${ald_validated_pids:+ }$ald_pid:$ald_actual_starttime"
         ald_pid_count=$((ald_pid_count + 1))
       done
-      [ "$ald_pid_count" -gt 0 ] || return 2
+      if [ "$ald_pid_count" -eq 0 ]; then
+        # pidof can report only a zombie/kernel task; reconcile all live
+        # userspace executable identities before declaring the daemon absent.
+        if ! ald_scan_proc_executable_pids; then
+          return 2
+        fi
+        if [ -n "$ald_proc_exe_identities" ]; then
+          ald_process_pids=$ald_proc_exe_identities
+          return 0
+        fi
+        return 1
+      fi
 
       # A successful pidof result is not necessarily a complete inventory:
       # truncated comm names can hide additional instances of this executable.
