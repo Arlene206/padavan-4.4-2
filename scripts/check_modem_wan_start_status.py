@@ -695,10 +695,10 @@ aggregate_pattern = r"wan_start_status\s*=\s*rc_first_service_start_status\s*\(\
 aggregate_matches = list(re.finditer(aggregate_pattern, wan_start))
 # Checked NVRAM failures, WISP association gates, USB RAS rollback,
 # physical-IFUP publication, fatal preflight aborts, UPnP interface
-# migration failures and the static-WAN core-route error-state publication
-# all feed first-error aggregation. The route marker adds one intentional
-# checked publication result to the previous 55 call sites.
-assert len(aggregate_matches) == 56
+# migration failures and static-WAN core-route publication all feed
+# first-error aggregation. The IPoE AP-client recovery path adds its
+# checked firewall-restore result as one additional aggregation site.
+assert len(aggregate_matches) == 57
 
 # Each checked protocol/interface pair publication failure retains both
 # results: the failed NVRAM write and the physical-WAN recovery attempt.

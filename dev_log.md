@@ -1,8 +1,8 @@
-## 2026-12-06 UTC — Restore IPoE firewall state after AP-client association failure
+## 2026-12-06 UTC — Correct the start_wan aggregation regression count after APCLI recovery
 
-- Caller audit found an asymmetry in `start_wan()`: PPP APCLI wait failure records the WAN error and calls `restore_wan_after_firewall_failure()`, but the analogous IPoE DHCP/static branch only recorded the error and continued. By that point it had already published the IPoE runtime identity and may have stopped MiniUPnP for interface migration; skipping the unit left the prior firewall snapshot active.
-- The IPoE APCLI failure path now invokes the same fail-closed physical-WAN recovery wrapper as PPP, preserving the original wait error as the chronological first error. The helper republishes the physical WAN identity and rebuilds firewall policy; if recovery fails, it forces the interface down. Extended `scripts/check_wan_firewall_status.py` to assert this exact caller sequence.
-- Parent main SHA `963bc8b69fb5b55a724fcebc129d536968c0a7ee`. Source SHA: THIS COMMIT. Exact WAN-route host/source, AI handoff, workflow-size and XY-C1 Build/TRX/artifact are pending. Previous PPP/PDNSD production SHA `9e0898800a92bb920ac9ffa326271b0581752456` is L3 VERIFIED by XY-C1 #47636643426, artifact #15982138595 (12,953,514 bytes, SHA-256 `7a738f9d87c47d7575efec177ae59ec9b89e3056e5e27653d2ab39e2987a357f`). Hardware L4 NOT VERIFIED.
+- Exact SHA `8448cac09fc1e2304a167394cc3e5d3826078fbe` passed WAN-route #47637685714 (including `check_wan_firewall_status.py`'s IPoE APCLI recovery contract), WAN IPv4 #47637685485 and AI handoff #47637685546. XY-C1 #47637685527 and process-lifecycle #47637685552 both stopped at `scripts/check_modem_wan_start_status.py:702`: its literal expected aggregate call count remained 56.
+- Independently counted the C-aware `start_wan(void)` body against the same `vlan_result`/`rc_first_service_start_status` regex: 57 matches. The new IPoE APCLI failure recovery contributes exactly one new aggregate result. Update the checker expectation and comment to 57; production code is unchanged by this follow-up.
+- Parent SHA `8448cac09fc1e2304a167394cc3e5d3826078fbe`; exact checker reruns and XY-C1 build/TRX/artifact are pending. Hardware L4 NOT VERIFIED.
 
 ## 2026-12-06 18:04 CST — Preserve UNKNOWN in the legacy PDNSD status hook
 
