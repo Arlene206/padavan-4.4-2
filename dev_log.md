@@ -1,3 +1,9 @@
+## 2026-12-06 UTC — Restore cross-session execution and required handoff sections
+
+- The exact AI handoff contract run #47632776603 on `e45b1ebe9eca3c1c33e05b467bc5992c01d7fe35` passed the mandatory checkpoint wording but then failed because a concurrent handoff rewrite had removed `# Cross-session execution mandate` and the four required level-two section headings.
+- Restored `## Current repository state`, `## Active task`, `## Verification boundary`, `## Exact first action for the next GPT`, and the cross-session execution mandate. The checkpoint remains mandatory; a document rewrite is conditional on accuracy.
+- XY-C1 run #47632605309 remains IN_PROGRESS on `e1c9598829175dd731116ad6b4f8bf076d00b4fc`, currently at Build XY-C1; TRX and artifact upload have not run yet.
+
 ## 2026-12-06 UTC — Restore mandatory end-of-session handoff checkpoint
 
 - Exact AI handoff run #47632605436 on `e1c9598829175dd731116ad6b4f8bf076d00b4fc` failed because a concurrent handoff rewrite removed the required statement that the checkpoint is mandatory and document edits are conditional.
