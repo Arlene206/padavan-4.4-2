@@ -1,26 +1,28 @@
 ## Current repository state
 
-- Parent main SHA: `f74bb214ecb3ba9edd19ad7608a8d5bf16475e45`. MTD absolute SEEK_SET EINTR retry, JFFS2 append routing and relative SEEK_CUR errno normalization are committed in ancestors. Exact parent MTD workflow #47662680145 completed SUCCESS, including MTD seek, dump and JFFS2 output regression steps.
-- THIS COMMIT hardens `func_restore()`: remove both uploaded restore archive and extracted private staging directory before releasing the save-lock marker. Either injected cleanup failure returns nonzero and preserves marker plus rollback snapshot.
-- XY-C1 run #47662680326 targets firmware SHA `f74bb214ecb3ba9edd19ad7608a8d5bf16475e45`; at last poll it was in Build XY-C1, with TRX verification and artifact upload pending. This source change needs a new exact-head firmware run before any L3 claim.
-- CheckPC LPRng workflow #47660874787 PASS; IGMPproxy exact run #47661584039 PASS. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only.
+- Live main: `ae1e573395472925ce58d8070106d9ba42367c2e`. This head includes the CheckPC recursive lock-directory fix and regression follow-up, IGMPproxy interface-ioctl fail-closed patch and hunk-count guard, MTD absolute/relative seek error handling, and MTD restore private-cleanup transaction fix.
+- Exact-head MTD workflow #47663201248 completed SUCCESS on `ae1e573395472925ce58d8070106d9ba42367c2e`, including restore transaction cleanup fault injections, backup failure/integrity/cleanup, MTD writer seek errors and JFFS2 output failures.
+- Exact-head AI handoff documentation contract #47663201214 completed SUCCESS on `ae1e573395472925ce58d8070106d9ba42367c2e`. HTTPD security #47663201355, process lifecycle #47663201203, GPIO button #47663201337, USB storage hotplug #47663201270, MiniUPnP select #47663201236 and MiniUPnP UDP #47663201229 completed SUCCESS on the same head.
+- Exact-head XY-C1 #47663201213 targets production source `ae1e573395472925ce58d8070106d9ba42367c2e`; at the last live poll the firmware job was still in `Build XY-C1`, with TRX verification and artifact upload pending. Do not make an L3 claim until Build, TRX verification and artifact upload all pass on this exact SHA.
+- The prior exact-head XY-C1 #47662505877 completed SUCCESS on ancestor `8657523ea7ebda58471da154c5bf1e532b15f584`. That result does not validate the later MTD restore source fix.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only.
 
 ## Active task
 
-1. Resolve THIS COMMIT to exact main SHA and inspect exact-head MTD storage save/retry Actions, especially both restore-cleanup fault cases and source contract.
-2. Inspect XY-C1 Build/TRX/artifact for THIS exact firmware source SHA; all three must PASS on one SHA before L3.
-3. Continue distinct caller-backed storage/lifecycle fixes. Do not change frozen backup.
+1. Recheck exact-head XY-C1 #47663201213 for `ae1e573395472925ce58d8070106d9ba42367c2e`; verify Build, TRX output and uploaded artifact on the same source SHA.
+2. Continue source-backed reliability work outside the already-validated MTD restore slice. Prefer a focused caller-backed fix with a host regression and an existing targeted Actions workflow.
+3. Preserve the frozen backup.
 
 ## Verification boundary
 
-- Parent MTD seek fixes: local GNU89 ASan/UBSan regression PASS; exact MTD workflow #47662680145 SUCCESS on `f74bb214ecb3ba9edd19ad7608a8d5bf16475e45`.
-- New restore archive/extraction cleanup source changes and integration regressions: Actions pending for THIS COMMIT.
-- XY-C1 #47662680326 for parent `f74bb214ecb3ba9edd19ad7608a8d5bf16475e45` was in Build with TRX verification and artifact upload pending at last poll; it does not validate this commit. No L3 claim.
-- Physical-router L4 remains NOT VERIFIED.
+- CheckPC production fix #47660294481 and expanded regression #47660874787 both PASS.
+- IGMPproxy corrected patch exact run #47661584039 PASS, including patch application, patched production compilation, GNU89 sanitizer policy regression and source contract. Earlier malformed-hunk runs are superseded by that exact successful run.
+- MTD writer absolute/relative seek error changes are covered by exact MTD workflow #47662680145 PASS on `f74bb214ecb3ba9edd19ad7608a8d5bf16475e45`; the later restore cleanup fault-injection changes are covered by #47663201248 PASS on the current `ae1e573395472925ce58d8070106d9ba42367c2e`.
+- Firmware L3 for the current combined tree is PENDING until #47663201213 Build/TRX/artifact all pass on `ae1e573395472925ce58d8070106d9ba42367c2e`. Physical-router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch live main and frozen backup, resolve THIS COMMIT to full SHA, inspect its exact-head MTD storage workflow, then diagnose either cleanup fault case or source-contract failures from that run. Inspect XY-C1 only against its corresponding exact source SHA.
+Fetch live main and the frozen backup, confirm main still contains `ae1e573395472925ce58d8070106d9ba42367c2e` or identify its descendant, and poll XY-C1 #47663201213. If still running, continue an independent source fix; if failed, diagnose the exact Build/TRX job logs. If successful, record the artifact ID, filename and byte size against this exact production SHA before selecting the next task.
 
 ## Mandatory handoff checkpoint
 
