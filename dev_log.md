@@ -1,3 +1,11 @@
+## 2026-12-06 UTC — Update storage teardown contract for post-unmount host-link restoration
+
+- Exact-head storage workflow run `#47602767969` executed the restored full caller-graph checker and failed at Python line 1269 with `ValueError: substring not found`. The stale contract still searched for the removed `# restore home` block and required home/localtime deletion before unmount.
+- Production teardown now deliberately keeps both host links unchanged until `optware_lifecycle_umount_opt` succeeds, then stages the replacement home symlink with `ln -s` + `mv -fT` and removes localtime. Replace the obsolete order assertion with checks for the actual post-unmount helper call and atomic publication sequence; production code is unchanged.
+- The exact-head YAML validator passed, and all preceding storage regression steps (including firmware BusyBox/ash Optware lifecycle tests) passed. Re-run the full storage workflow after this checker correction; its later gates were skipped after the stale assertion failed.
+
+---
+
 ## 2026-12-06 UTC — Restore the storage workflow Python heredoc boundary
 
 - Ruby Psych validation of exact SHA `a219a075c7b1f384b30d670f251069bcdf78f690` found invalid YAML at line 2658. A premature `PY` terminator and duplicated step header split roughly 550 lines of Python source-contract assertions out of the inline checker; the next `run:` command was consequently corrupted and GitHub created a failed zero-job storage workflow.

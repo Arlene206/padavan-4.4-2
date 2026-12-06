@@ -2063,10 +2063,20 @@ jobs:
           swap_gate = opt_umount.index("if ! optware_lifecycle_swapoff_file /opt/.swap; then")
           swap_failure = opt_umount[swap_gate:opt_umount.index("\nfi", swap_gate)]
           assert "optware_lifecycle_lock_release" in swap_failure and "exit 1" in swap_failure
-          home_restore = opt_umount.index("# restore home", swap_gate)
-          localtime_cleanup = opt_umount.index("rm -f /etc/localtime", swap_gate)
-          opt_unmount = opt_umount.index("optware_lifecycle_umount_opt", swap_gate)
-          assert swap_gate < home_restore < localtime_cleanup < opt_unmount
+          # Keep host links pointed into /opt until unmount succeeds. The
+          # restore helper stages the home symlink atomically and removes the
+          # localtime link only after the successful unmount and publication.
+          home_restore_start = opt_umount.index("optware_restore_host_links()")
+          home_restore_end = opt_umount.index("\\n}", home_restore_start)
+          home_restore_body = opt_umount[home_restore_start:home_restore_end]
+          home_restore_call = opt_umount.index("if ! optware_restore_host_links; then")
+          opt_unmount = opt_umount.index("if ! optware_lifecycle_umount_opt; then")
+          assert swap_gate < opt_unmount < home_restore_call
+          assert home_restore_start < opt_unmount
+          assert "rm -f /home/admin" not in opt_umount[:home_restore_call]
+          assert "rm -f /etc/localtime" not in opt_umount[:home_restore_call]
+          assert home_restore_body.index('ln -s "$home_target" "$home_link_tmp"') < home_restore_body.index('mv -fT "$home_link_tmp" "$home_link"') < home_restore_body.index('rm -f "$localtime_link"')
+          assert 'rm -f "$home_link"' not in home_restore_body
           assert "swapoff /opt/.swap" not in opt_umount
           assert "swapoff inherited Optware lifecycle lock fd 9" in opt_teardown_test
           assert "SWAPOFF_MODE=fail" in opt_teardown_test
