@@ -1,3 +1,10 @@
+## 2026-12-06 — Make AliDDNS hostname-default persistence observable
+
+- Startup defaults missing hostnames to `www` in memory for the current update run, but the three persistent writes (`aliddns_name`, `aliddns_name2`, `aliddns_name6`) called `nvram set` directly and silently discarded backend failures. This was inconsistent with the same file’s checked/logged default writes for interval and TTL.
+- Replaced those direct calls with `aliddns_nvram_write_checked ... || :`. The fallback remains deliberately nonfatal after the in-memory variable is set, so a transient NVRAM write failure does not suppress the current DNS update; the checked writer now emits the backend error instead of hiding it.
+- Added lifecycle coverage for successful writes, injected status-65 failures across all three keys, logging, and preservation of the current in-memory `www` value; the Python source contract pins assignment-before-persist and the explicit nonfatal fallback.
+- Before this change: current main `b7972ae102e682c26b6516011d83cae1ad6590e1` had exact-head DHCPv6 #47643385826, AI #47643385412, file-size guard #47643385456, 802.1x #47643385425, MiniUPnP select #47643385506, NFQUEUE #47643385328, UDP #47643385365 and HTTPD #47643385330 all PASS. Production `ac7341e1` DHCPv6/WAN/NVRAM/process checks PASS and XY-C1 #47643303124 passed Build/TRX/artifact. Production `a67b4cb` XY-C1 #47642662373 and AliyunDrive QEMU/lifecycle #47642662402 also PASS. Frozen backup unchanged. Exact-head AliDDNS validation for this change pending; router hardware L4 NOT VERIFIED.
+
 ## 2026-12-06 19:19 CST (UTC+8) — Correct DHCPv6 cleanup checker delimiters
 
 - The production DUID cleanup change is in `ac7341e170d9b2d64233517ecb2876d915e1337f`. A review of the added workflow checker found its Python `.split()` delimiters were over-escaped and would search for literal backslash sequences rather than the real C source boundaries.

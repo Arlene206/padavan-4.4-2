@@ -132,15 +132,15 @@ aliddns_ttl=$aliddns_nvram_value
 
 if [ "$aliddns_domain"x != "x" ] && [ "$aliddns_name"x = "x" ] ; then
 	aliddns_name="www"
-	nvram set aliddns_name="www"
+	aliddns_nvram_write_checked aliddns_name www || :
 fi
 if [ "$aliddns_domain2"x != "x" ] && [ "$aliddns_name2"x = "x" ] ; then
 	aliddns_name2="www"
-	nvram set aliddns_name2="www"
+	aliddns_nvram_write_checked aliddns_name2 www || :
 fi
 if [ "$aliddns_domain6"x != "x" ] && [ "$aliddns_name6"x = "x" ] ; then
 	aliddns_name6="www"
-	nvram set aliddns_name6="www"
+	aliddns_nvram_write_checked aliddns_name6 www || :
 fi
 
 IPv6=0

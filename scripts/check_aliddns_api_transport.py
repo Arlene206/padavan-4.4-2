@@ -832,6 +832,17 @@ for key in ("aliddns_interval", "aliddns_ak", "aliddns_sk", "aliddns_domain",
             "aliddns_domain6", "aliddns_name6", "aliddns_ttl", "aliddns_renum"):
     require('aliddns_nvram_read_checked ' + key + ' || exit $?' in source,
             "AliDDNS startup must fail closed on NVRAM read failure: " + key)
+for key, variable in (("aliddns_name", "aliddns_name"),
+                      ("aliddns_name2", "aliddns_name2"),
+                      ("aliddns_name6", "aliddns_name6")):
+    default_write = variable + '="www"\n\taliddns_nvram_write_checked ' + key + ' www || :'
+    require(default_write in source and
+            ('nvram set ' + key + '="www"') not in source,
+            "AliDDNS hostname defaults must use checked, nonfatal NVRAM persistence: " + key)
+require("NVRAM_HOSTNAME_WRITE_STATUS=65" in test and
+        'aliddns_nvram_write_checked "$hostname_key" www' in test and
+        "AliDDNS hostname defaults remain usable when NVRAM persistence fails: PASS" in test,
+        "AliDDNS must test best-effort hostname defaults and checked persistence diagnostics")
 require('if aliddns_nvram_read_checked aliddns_enable; then' in source and
         '无法读取服务开关，保留当前 keeper 并稍后重试' in source,
         "keeper must not interpret a failed service-enable read as a disable request")

@@ -1,6 +1,6 @@
 ## Current repository state
 
-- Main-only continuous development; concurrent sessions may move main, so fetch live ref and exact-head Actions at every start. Current source baseline before DHCPv6 DUID cleanup hardening: `a67b4cb0d1dba9899ea5fada914f25140d9b50d7`. AliyunDrive procfs kernel-thread/zombie inventory fix is in `a67b4cb`; AliDDNS retry-lock reader/test fixes are in `4a498130` and `de57648`.
+- Main-only continuous development; concurrent sessions may move main, so fetch live ref and exact-head Actions at every start. Current `main` is `b7972ae102e682c26b6516011d83cae1ad6590e1`; latest firmware product source is `ac7341e170d9b2d64233517ecb2876d915e1337f` (checker/docs descendant only). AliyunDrive procfs kernel-thread/zombie inventory fix is in `a67b4cb`; AliDDNS retry-lock reader/test fixes are in `4a498130` and `de57648`; DHCPv6 DUID cleanup hardening is in `ac7341e1`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only.
 - Storage code sequence: safe-remove swapoff errno `1ab8d64921ad7ddeac7e985c7627c3ce0fd45383`; physical eject failure errno `3a7af8c1f8756e3542d3fcef2f57032d88283e50`; per-disk errno `2e80077c41b64f1ce0775be90756d92ffb946996`; wrapper errno across unlock/retry `2872b83a8e8402d5139849c34ca017802e026edd`; safe-remove inventory normalization `91203969c54a8c43c69c39735405db40a439c5f4`; physical-eject swap/partition/mount inventory normalization `8201f145020e1e0b1f4bf44c93ca6643d3fb1744`.
 - CI order: exact 9120 storage #47638998915 and HTTPD #47638999014 failed due old assertion requiring unlock before first result test; `2be53aeb` replaced assertion but its embedded Python block had bad YAML indentation, making HTTPD #47639365212 and storage #47639364146 immediately fail with zero jobs. This follow-up replaces the entire region with uniformly YAML-indented Python lines (10 spaces); no source code changed.
@@ -8,13 +8,16 @@
 
 ## Active task
 
-1. Verify the DHCPv6 configuration publication workflow on current main after correcting the checker delimiters: compile/run safe-file and HWID policy tests; verify both DUID cleanup branches and primary-error preservation.
-2. Check XY-C1 Build/TRX/artifact for the newest production-source SHA; require all three stages PASS on the same SHA before claiming L3.
-3. Continue with another independent source-backed reliability issue while Actions are pending; do not touch the frozen backup.
+1. Validate the AliDDNS hostname-default persistence hardening in this commit: all three `www` defaults must use the checked writer; backend write failures remain nonfatal for the current in-memory default but are logged and covered by lifecycle/source-contract tests.
+2. Inspect the exact-head AliDDNS workflow and the current main SHA; continue another independent source-backed reliability task if checks are pending.
+3. Keep the frozen backup read-only and do not claim router hardware L4 without an actual device test.
 
 ## Verification boundary
 
-- Exact `ac7341e170d9b2d64233517ecb2876d915e1337f`: DHCPv6 publication #47643303139 was IN_PROGRESS at last read; the source-checker delimiters in this commit correct an over-escaped literal that would not match source text. AP/router consumer #47643303172, WAN route #47643303193, HTTPD #47643303171, WAN6 static DNS #47643303206, DHCPv6 IA #47643303359, AI handoff #47643303239, WAN6 native rollback #47643303264, select #47643303254, workflow size guard #47643303169, process inventory #47643303175, WAN DHCP callback #47643303153, 802.1x #47643303120, NVRAM audit #47643303112, UDP #47643303094, NFQUEUE #47643303125 and IPv6 service-type #47643303147 were all IN_PROGRESS at last read. XY-C1 #47643303124 was also IN_PROGRESS. This checker follow-up needs exact-head validation.
+- Exact current `b7972ae102e682c26b6516011d83cae1ad6590e1`: DHCPv6 durability #47643385826, workflow-size guard #47643385456, AI handoff #47643385412, 802.1x #47643385425, MiniUPnP select #47643385506, NFQUEUE #47643385328, UDP framing #47643385365 and HTTPD security #47643385330 PASS.
+- Exact production source `ac7341e170d9b2d64233517ecb2876d915e1337f`: DHCPv6 publication #47643303139, AP/router #47643303172, WAN route #47643303193, static DNS #47643303206, DHCPv6 IA #47643303359, AI #47643303239, native route rollback #47643303264, select #47643303254, file-size guard #47643303169, NVRAM audit #47643303112, 802.1x #47643303120, NFQUEUE #47643303125, IPv6 service-type #47643303147, WAN DHCP callback #47643303153 and process inventory #47643303175 PASS. XY-C1 #47643303124 PASS: Build, TRX verification and artifact upload all succeeded on the same SHA. HTTPD #47643303171 was CANCELLED (not a failure); current-main HTTPD #47643385330 PASS.
+- Exact firmware product source `a67b4cb0d1dba9899ea5fada914f25140d9b50d7`: XY-C1 #47642662373 PASS (Build/TRX/artifact); AliyunDrive QEMU/lifecycle/source+RC #47642662402 PASS; process inventory #47642662399 PASS; AI #47642662403 PASS; HTTPD #47642662407 PASS; 802.1x #47642662408 PASS; MiniUPnP NFQUEUE #47642662362, select #47642662386 and UDP #47642662392 PASS.
+- Exact `de57648de059d86511c421155b3a868c172c0265`: AliDDNS #47642372114 PASS; process inventory/lifecycle #47642372179 PASS; process lifecycle #47642372092 PASS; AI #47642372310 PASS.
 
 - Exact `a67b4cb0d1dba9899ea5fada914f25140d9b50d7`: AliyunDrive lifecycle #47642662402 PASS (MIPSel daemon QEMU, lifecycle regression and source/RC integration contracts); process lifecycle inventory #47642662399 PASS; AI handoff #47642662403 PASS; HTTPD #47642662407 PASS; 802.1x #47642662408 PASS; MiniUPnP NFQUEUE #47642662362 PASS, select bounds #47642662386 PASS and UDP framing #47642662392 PASS. XY-C1 #47642662373 was still IN_PROGRESS at Build; TRX and artifact upload pending. AliDDNS exact `de57648de059d86511c421155b3a868c172c0265` #47642372114 PASS and process inventory/lifecycle #47642372179 PASS.
 
@@ -30,7 +33,7 @@
 
 ## Exact first action for the next GPT
 
-Fetch live main and exact-head Actions. Verify the DHCPv6 publication tests and source checker after this checker-only correction; the preceding production cleanup change is `ac7341e1`. Inspect XY-C1 Build/TRX/artifact for `a67b4cb` and `ac7341e1`. Then continue another independent source-backed task; never touch the frozen backup.
+Fetch live main and exact-head Actions. Verify the AliDDNS `www` hostname defaults use checked persistence with nonfatal in-memory fallback, and inspect the lifecycle/source-contract workflow results. Firmware L3 is verified on `a67b4cb` and `ac7341e1` (Build/TRX/artifact PASS); physical-router L4 remains NOT VERIFIED. Then continue another independent caller-backed reliability slice; never touch the frozen backup.
 
 ## Mandatory handoff checkpoint
 

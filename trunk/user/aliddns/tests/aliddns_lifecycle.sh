@@ -103,8 +103,11 @@ NVRAM_RENUM_WRITES="$TEST_DIR/nvram-renum-writes"
 NVRAM_RENUM_WRITE_STATUS=0
 NVRAM_STATUS_WRITE_STATUS=0
 NVRAM_WRITES="$TEST_DIR/nvram-writes"
+NVRAM_HOSTNAME_WRITES="$TEST_DIR/nvram-hostname-writes"
+NVRAM_HOSTNAME_WRITE_STATUS=0
 NVRAM_LOG="$TEST_DIR/nvram-read.log"
 : > "$NVRAM_WRITES"
+: > "$NVRAM_HOSTNAME_WRITES"
 : > "$NVRAM_LOG"
 NVRAM_CALL_COUNT=0
 nvram() {
@@ -143,10 +146,59 @@ nvram() {
 			[ "$NVRAM_SET_STATUS" -eq 0 ] || return "$NVRAM_SET_STATUS"
 			NVRAM_ENABLE_VALUE=0
 			;;
+		"set aliddns_name=www"|"set aliddns_name2=www"|"set aliddns_name6=www")
+			printf '%s\n' "$*" >> "$NVRAM_HOSTNAME_WRITES"
+			return "$NVRAM_HOSTNAME_WRITE_STATUS"
+			;;
 		*) return 2 ;;
 	esac
 }
 logger() { printf '%s\n' "$*" >> "$NVRAM_LOG"; }
+
+# The default hostname remains usable for this invocation even if its best-effort
+# NVRAM persistence fails; the checked writer must still log every failed key.
+NVRAM_HOSTNAME_WRITE_STATUS=0
+for hostname_key in aliddns_name aliddns_name2 aliddns_name6; do
+	aliddns_nvram_write_checked "$hostname_key" www || {
+		echo "AliDDNS could not persist successful hostname default: $hostname_key" >&2
+		exit 1
+	}
+done
+[ "$(wc -l < "$NVRAM_HOSTNAME_WRITES" | tr -d ' ')" -eq 3 ] || {
+	echo "AliDDNS successful hostname defaults were not each persisted once" >&2
+	exit 1
+}
+NVRAM_HOSTNAME_WRITE_STATUS=65
+aliddns_name=www
+aliddns_nvram_write_checked aliddns_name www || :
+[ "$aliddns_name" = www ] || {
+	echo "failed hostname persistence erased the in-memory www default" >&2
+	exit 1
+}
+for hostname_key in aliddns_name2 aliddns_name6; do
+	if aliddns_nvram_write_checked "$hostname_key" www; then
+		echo "AliDDNS accepted failed hostname persistence: $hostname_key" >&2
+		exit 1
+	else
+		hostname_status=$?
+	fi
+	[ "$hostname_status" -eq 65 ] || {
+		echo "hostname write status changed for $hostname_key: $hostname_status" >&2
+		exit 1
+	}
+done
+[ "$(wc -l < "$NVRAM_HOSTNAME_WRITES" | tr -d ' ')" -eq 6 ] || {
+	echo "AliDDNS did not attempt all hostname persistence writes" >&2
+	exit 1
+}
+for hostname_key in aliddns_name aliddns_name2 aliddns_name6; do
+	grep -Fq "NVRAM write failed for $hostname_key" "$NVRAM_LOG" || {
+		echo "failed hostname persistence was not logged: $hostname_key" >&2
+		exit 1
+	}
+done
+echo "AliDDNS hostname defaults remain usable when NVRAM persistence fails: PASS"
+NVRAM_HOSTNAME_WRITE_STATUS=0
 
 expect_retry_count() {
 	retry_input="$1"
