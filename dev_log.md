@@ -1,3 +1,9 @@
+## 2026-12-06 UTC — Reject non-boolean DHCPv6 autoconfiguration flags
+
+- DHCPv6 startup and lease callbacks transactionally read `ip6_wan_dhcp`, `ip6_dns_auto` and `ip6_lan_auto`, but previously treated every parsed nonzero integer as enabled. Corrupt values such as `-1` or `2` could request IA-NA/IA-PD or publish automatic DNS/LAN state.
+- Added strict 0/1 validation immediately after the complete checked snapshot is parsed. Missing keys retain the legacy zero default; backend/parse errors propagate; an out-of-domain flag clears and rejects the entire tuple before caller side effects.
+- Added GNU89 ASan/UBSan coverage for the two-flag callback and three-flag startup tuples, invalid values in every slot, full-tuple clearing and invalid arguments. DHCPv6 durability and XY-C1 path filters now include the policy/test. Exact-head Actions pending.
+
 ## 2026-12-06 UTC — Enforce RFC3442 option-121 precedence over legacy option 33
 
 - Follow-up inspection found the previous route-selection fix still allowed legacy Static Routes option 33 to be validated and installed alongside RFC3442 option 121. This violated option 121's authoritative precedence and could reject an otherwise valid lease due to malformed ignored option-33 data.

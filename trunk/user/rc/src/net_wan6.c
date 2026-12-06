@@ -44,6 +44,7 @@
 #include "wan_ifname_policy.h"
 #include "wan6_sixrd_prefix_policy.h"
 #include "wan6_sixrd_option_policy.h"
+#include "wan6_dhcp_flags_policy.h"
 #include "dhcp6c_callback_generation_policy.h"
 #include <process_inventory.h>
 #include "service_wait_policy.h"
@@ -150,7 +151,11 @@ wan6_read_dhcp_integer_snapshot(const char *const *param_names,
 	if (status != 0)
 		return status;
 
-	return rc_wan_nvram_parse_int_snapshot(text_pointers, count, values);
+	status = rc_wan_nvram_parse_int_snapshot(text_pointers, count, values);
+	if (status != 0)
+		return status;
+
+	return wan6_dhcp_flags_validate(values, count);
 }
 
 static int

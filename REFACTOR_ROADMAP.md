@@ -1,3 +1,7 @@
+## 2026-12-06 — Validate DHCPv6 automation switches as booleans
+
+- The checked WAN DHCPv6 snapshot now rejects `ip6_wan_dhcp`, `ip6_dns_auto` and `ip6_lan_auto` outside 0/1 before startup/callback side effects. Missing values remain disabled; invalid tuples are cleared. GNU89 sanitizer regression and dedicated DHCPv6/XY-C1 triggers are attached; exact-head checks pending.
+
 ## 2026-12-06 — Firmware image identity alignment
 
 - HTTPD's stale 12-byte product limit disagreed with mkimage's 23-byte field; prefix-only matching could authorize a different board's image. The maker also used the board-folder name instead of the selected `BOARD_PID`, breaking JDCLOUD IDs.
