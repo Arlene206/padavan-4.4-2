@@ -1,3 +1,12 @@
+## 2026-12-06 — Isolate AliDDNS fingerprint retry fixture from later lock tests
+
+- Exact AliDDNS #47667866431 on `ae68adcf725df08ef18308fc9a492b960291e317`: shell syntax, signed API, IPv4/IPv6, DNS lookup and custom-script tests PASS. The new fingerprint persistence/retry assertions also PASS, including close failure, write failure and close → write → start order. A later pre-existing retry-lock symlink test then failed because the integration fixture's `aliddns_restart` / `aliddns_close` stubs were still installed in the shared shell.
+- Wrapped the integration test in a subshell so the function overrides and NVRAM fixture mutations cannot leak into following lifecycle assertions. Production source from `ae68adcf` is unchanged.
+- XY-C1 #47667866384 for source SHA `ae68adcf` was in progress; Build/TRX/artifact not yet confirmed. AI docs #47667866475 status to be refreshed at next inspection.
+- Firmware L3 only on the earlier exact SHA `d1d1abbdbcb2368921c83f97a8aae5dfd417c186`; physical L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Commit AliDDNS fingerprint only after keeper stop succeeds
 
 - Caller-backed defect: `aliddns_get_status()` persisted the new configuration fingerprint before `aliddns_check()` closed the previous keeper. A failed close therefore left the new fingerprint stored; later checks saw no config delta and stopped retrying the stale keeper. The caller also collapsed NVRAM read errors to status 1.

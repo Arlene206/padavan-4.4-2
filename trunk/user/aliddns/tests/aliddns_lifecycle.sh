@@ -433,6 +433,7 @@ aliddns_persist_config_fingerprint || { echo "successful fingerprint persistence
 [ "$NVRAM_STATUS_VALUE" = "fixture-fingerprint" ] || { echo "successful persistence did not update stored fixture" >&2; exit 1; }
 echo "AliDDNS fingerprint comparison and post-close persistence preserve last-known state: PASS"
 
+(
 # Lifecycle must preserve read/close/write status, leave the old fingerprint
 # on failed close, and retry the same configuration on the next check.
 CHECK_EVENT_LOG="$TEST_DIR/fingerprint-check-events"
@@ -488,6 +489,8 @@ aliddns_check || check_status=$?
 }
 [ "$NVRAM_STATUS_VALUE" = "fixture-fingerprint" ] || { echo "retry did not commit the fingerprint" >&2; exit 1; }
 echo "AliDDNS failed close/write remains retryable and lifecycle order is close -> write -> start: PASS"
+)
+
 
 # A failed retry-counter read is not interpreted as a request to cancel the cooldown.
 NVRAM_READ_FAIL_KEY=aliddns_renum
