@@ -1,15 +1,24 @@
 ## Current checkpoint — 2026-12-06 UTC
 
-Current `main` at checkpoint: `5c355dc85e46665476229b77f8a80c9b0c91dfa7` (parent `d81c0fd2d7a9296f6c9f15c5f2ce354572c7ccbc`). The HTTPD process-status WebUI slice now covers all identified, page-backed status consumers in `web_ex.c`: SCUT/MentoHUST, Shadowsocks aggregate+tunnel, dns2tcp, dnsproxy, SmartDNS, Adbyby, ZeroTier, DDNSTO, FRPC/FRPS, AliyunDrive and DNS Forwarder. Each page distinguishes RUNNING / ABSENT / UNKNOWN; UNKNOWN is neutral, and only confirmed RUNNING is green. The legacy Boolean `pids()` adapter remains unchanged for runtime gates. The Shadowsocks aggregate now short-circuits further `/proc` scans as soon as one candidate is confirmed RUNNING, while continuing past ABSENT/UNKNOWN to avoid false negatives.
+Current `main` at checkpoint: `a00f815df4085087a293488127a9bd3d2c2da59e` (parent `8916c6e7bce1787fe149811bc108611a3894dd4c`). The HTTPD process-status WebUI slice now covers all identified, page-backed status consumers in `web_ex.c`: SCUT/MentoHUST, Shadowsocks aggregate+tunnel, dns2tcp, dnsproxy, SmartDNS, Adbyby, ZeroTier, DDNSTO, FRPC/FRPS, AliyunDrive and DNS Forwarder. Each page distinguishes RUNNING / ABSENT / UNKNOWN; UNKNOWN is neutral, and only confirmed RUNNING is green. The legacy Boolean `pids()` adapter remains unchanged for runtime gates. The Shadowsocks aggregate now short-circuits further `/proc` scans as soon as one candidate is confirmed RUNNING, while continuing past ABSENT/UNKNOWN to avoid false negatives.
 
 - `c18369ad28541dc3b194e7cf47f0844414fb731f` fixed escaped-newline delimiters in the HTTPD Security path-filter checker; its exact-head HTTPD Security, workflow-size guard and five other returned checks completed SUCCESS.
 - `de635f5a34389685bc3f046938cf77c9e44c55f6` added a tri-state reducer for the six alternative Shadowsocks proxy processes; exact-head HTTPD Security #47627731315 and workflow-size guard #47627731285 completed SUCCESS.
 - `7ed10aaca13627e6c3aaef3f56faf73e18243f1f`, `4935179f690aa11dd3e40b8e3e9aeef72769d048`, `1dfeebd968d1270e5406dd077a02c9b43faa3ee3`, `7d29ac225598204a834b5029358a8a5eb590eda2`, `67c57c914fb9d3dcf218e6f3331ba8314d17c6a1` and `d81c0fd2d7a9296f6c9f15c5f2ce354572c7ccbc` added tested hook/page tri-state contracts for SmartDNS, Adbyby, ZeroTier, DDNSTO, FRPC/FRPS and AliyunDrive respectively.
 - `5c355dc85e46665476229b77f8a80c9b0c91dfa7` converts DNS Forwarder to `pids_presence()`, styles UNKNOWN neutrally in `dns-forwarder.asp`, and adds exact hook/page/path-filter assertions to HTTPD Security.
-- The current follow-up short-circuits the six Shadowsocks candidate-process probes once RUNNING is confirmed, avoiding redundant `/proc` inventory scans while preserving UNKNOWN aggregation semantics. A checker-only correction constructs its expected line separators using `chr(9)`/`chr(10)` so the assertion matches the C source's actual tabs/newlines; exact-head Actions pending.
+- Exact SHA `8916c6e7bce1787fe149811bc108611a3894dd4c` added the Shadowsocks short-circuit guards. Its HTTPD Security #47628524514 failed in the source checker at AssertionError: ssr-redir; the GNU89 tri-state C regression passed. The failure was in the newly added checker whitespace literal, not production code.
+- Follow-up `a00f815df4085087a293488127a9bd3d2c2da59e` corrected that assertion with `chr(9)`/`chr(10)`. Exact-head HTTPD Security #47628570550 SUCCESS (both C regression and source/UI checker); workflow-size guard #47628570515 SUCCESS; AI handoff #47628570481, MiniUPnP UDP #47628570579, NFQUEUE SSDP #47628570497, 802.1x #47628570490 and MiniUPnP select #47628570492 also SUCCESS.
+- XY-C1 #47628524608, triggered by source commit `8916c6e`, was still in progress at the last check: Build XY-C1 running, TRX verification and artifact upload pending. No L3 claim.
 - Exact SHA `5c355dc85e46665476229b77f8a80c9b0c91dfa7`: HTTPD Security #47628227640 SUCCESS (including GNU89 tri-state C test and source/UI checker); workflow-size guard #47628227718 SUCCESS; process-lifecycle inventory #47628227649 SUCCESS; MiniUPnP select bounds #47628227666, MiniUPnP UDP #47628227612, NFQUEUE SSDP #47628227642, WAN sysfs counter #47628227849, AI handoff #47628227778, 802.1x #47628227621, Inadyn #47628227698, HTTPD shared-file safety #47628227628, AdGuardHome #47628227688, FRP lifecycle #47628227686 and AliyunDrive lifecycle #47628227681 all SUCCESS. No failure was returned in the exact-head run list.
 - Still running at the last check on `5c355dc`: XY-C1 #47628227609 (Build XY-C1 in progress; TRX verification and artifact upload pending), NVRAM transaction boundary #47628227677, process inventory/fail-closed #47628227590 and USB storage hotplug #47628227591. No L3 claim for `5c355dc` until Build, TRX and artifact all pass.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only. No physical-router L4 validation has been performed.
+
+## Current repository state
+
+- Latest production source commit: `8916c6e7bce1787fe149811bc108611a3894dd4c`. Current `main` is `a00f815df4085087a293488127a9bd3d2c2da59e`; its only change after that source commit corrects the HTTPD regression check and updates this handoff/log.
+- Development remains main-only. No feature branches, PRs, force pushes or backup writes. Multi-file work uses complete blobs, one tree and one commit, then a non-forced expected-SHA compare-and-swap.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
+- GitHub Actions are the available full-repository test/build evidence. Do not claim local MIPS/uClibc builds, firmware flash or physical-device validation unless directly verified.
 
 ## Current repository state
 
@@ -87,21 +96,21 @@ Current `main` at checkpoint: `5c355dc85e46665476229b77f8a80c9b0c91dfa7` (parent
 
 ## Active task
 
-1. Check exact-head Actions for the current Shadowsocks probe short-circuit commit. Confirm the HTTPD C/source checker and workflow-size guard pass. Check XY-C1 Build, TRX and artifact steps on the exact source SHA; do not repeatedly poll pending jobs from older commits.
-2. The identified page-backed process-status hooks in `web_ex.c` have been migrated. `pdnsd_status_hook()` remains on legacy `pids()`, but no page consumer has been located in the inspected WebUI or code-search result; do not change it without first proving an actual frontend consumer. PPP/L2TP `pids()` use is in WAN state determination, where UNKNOWN conservatively remains PPP_WAIT rather than being reported inactive; preserve that contract unless a concrete UI defect is established.
-3. Current independent host runs on parent source SHA `5c355dc85e46665476229b77f8a80c9b0c91dfa7`: XY-C1 #47628227609 Build was in progress with TRX/artifact pending; NVRAM #47628227677, process inventory #47628227590 and USB hotplug #47628227591 were still in progress. No L3 claim for that SHA. Continue only with a concrete reachable defect and its own focused regression; do not re-audit lifecycle areas already marked closed or convert unreferenced legacy helpers.
-4. Maintain main-only, complete-tree atomic commits, non-forced expected-SHA updates and read-only backup. Physical-router L4 remains NOT VERIFIED.
+1. Check XY-C1 #47628524608 for production source SHA `8916c6e7bce1787fe149811bc108611a3894dd4c` once: Build, TRX verification and artifact upload must all succeed before L3 can be claimed. The follow-up `a00f815` changes only the HTTPD checker/handoff, not firmware source.
+2. Continue only with a concrete reachable defect and a focused regression. The identified page-backed WebUI process-status hooks are migrated. Do not change `pdnsd_status_hook()` until an actual frontend consumer is proven; its hook string was not located in the inspected WebUI/code-search results. Preserve PPP/L2TP's conservative UNKNOWN-to-PPP_WAIT behavior unless a concrete UI defect is established.
+3. Do not re-audit lifecycle areas already marked closed or convert unreferenced legacy helpers.
+4. Keep main-only, complete-tree atomic commits, non-forced expected-SHA updates and the backup read-only. Physical-router L4 remains NOT VERIFIED.
 
 ## Verification boundary
 
 - Exact SHA `c6e9f563180bd925063b30dd4277134975f0a39d`: 16/16 push workflows SUCCESS; DHCPv6 DUID host/source regression passed; XY-C1 Build, TRX verification and artifact upload passed. L3 verified for this exact SHA only.
 - Exact SHA `06d41f08f9cc96c72ce909d558450b0234c3c3f6`: WAN route #47625781760 and LAN bridge #47625781711 passed. XY-C1 #47625781659 was not L3-complete at the last authoritative checkpoint; do not infer an L3 pass from descendants.
 - Exact SHA `c18369ad28541dc3b194e7cf47f0844414fb731f`: HTTPD Security #47627553245, workflow-size guard #47627553178, AI handoff #47627553248, MiniUPnP UDP #47627553219, NFQUEUE SSDP #47627553209, 802.1x #47627553255 and MiniUPnP select bounds #47627553288 completed SUCCESS.
-- Exact SHA `de635f5a34389685bc3f046938cf77c9e44c55f6`: HTTPD Security #47627731315 and workflow-size guard #47627731285 completed SUCCESS. XY-C1 was still running at the last check.
+- Exact SHA `de635f5a34389685bc3f046938cf77c9e44c55f6`: HTTPD Security #47627731315 and workflow-size guard #47627731285 SUCCESS. XY-C1 was still running at its last check.
 - Exact SHA `d81c0fd2d7a9296f6c9f15c5f2ce354572c7ccbc`: HTTPD Security #47628092220 SUCCESS; XY-C1 #47628092302 Build was still in progress with TRX/artifact pending at its last check.
-- Exact SHA `5c355dc85e46665476229b77f8a80c9b0c91dfa7`: HTTPD Security, workflow-size guard, process-lifecycle inventory, MiniUPnP select, MiniUPnP UDP, NFQUEUE SSDP, WAN sysfs, AI handoff, 802.1x, Inadyn, HTTPD shared-file safety, AdGuardHome, FRP lifecycle and AliyunDrive lifecycle completed SUCCESS. XY-C1 B## Exact first action for the next GPT
+- Exact SHA `5c355dc85e46665476229b77f8a80c9b0c91dfa7`: HTTPD Security #47628227640, workflow-size guard #47628227718, process-lifecycle inventory #47628227649, MiniUPnP select #47628227666, MiniUPnP UDP #47628227612, NFQUEUE SSDP #47628227642, WAN sysfs #47628227849, AI handoff #47628227778, 802.1x #47628227621, Inadyn## Exact first action for the next GPT
 
-Fetch live `main` and its exact-SHA Actions. Confirm the new Shadowsocks short-circuit regression and HTTPD Security pass, then check the matching XY-C1 Build, TRX verification and artifact upload. Inspect NVRAM/process-inventory/USB workflow results on the source SHA when available. Then identify one concrete reachable firmware defect and attach a regression before changing production code. Keep the backup read-only.
+Fetch live `main` and exact-head Actions. Check XY-C1 #47628524608 Build, TRX verification and artifact upload for source SHA `8916c6e`; claim L3 only if all three are successful. Then select one concrete reachable defect and add its focused regression before changing production code. Keep the backup read-only.
 
 ## Mandatory handoff checkpoint
 
