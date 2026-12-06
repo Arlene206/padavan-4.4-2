@@ -34,6 +34,7 @@
 #include <nvram/bcmnvram.h>
 
 #include "nvram_compaction_policy.h"
+#include "nvram_set_policy.h"
 #include "nvram_snapshot_policy.h"
 #include "nvram_sensitive_buffer_policy.h"
 #include "nvram.c"
@@ -302,7 +303,7 @@ nvram_set_temp(const char *name, const char *value, int is_temp)
 	int ret;
 	unsigned long flags;
 
-	if (!name)
+	if (!name || !nvram_set_value_valid(value))
 		return -EINVAL;
 
 	// Check early write

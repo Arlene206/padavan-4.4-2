@@ -212,6 +212,8 @@ on:
       - "trunk/linux-4.4.x/drivers/nvram/nvram_linux.c"
       - "trunk/linux-4.4.x/drivers/nvram/nvram_compaction_policy.h"
       - "trunk/linux-4.4.x/drivers/nvram/tests/nvram_compaction_policy.c"
+      - "trunk/linux-4.4.x/drivers/nvram/nvram_set_policy.h"
+      - "trunk/linux-4.4.x/drivers/nvram/tests/nvram_set_policy.c"
       - "trunk/user/busybox/busybox-1.24.x/networking/udhcp/dhcp6c_common.c"
       - "trunk/user/busybox/busybox-1.24.x/networking/udhcp/dhcp6c.c"
       - "trunk/user/busybox/busybox-1.24.x/networking/udhcp/dhcp6c_ia.c"
@@ -1285,6 +1287,23 @@ jobs:
           set -eu
           sh -n trunk/user/ralinkiappd/iappd.sh
           sh trunk/user/ralinkiappd/tests/iappd_lifecycle.sh
+      - name: Compile and run NVRAM NULL set-value rejection regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -I trunk/linux-4.4.x/drivers/nvram \
+            trunk/linux-4.4.x/drivers/nvram/tests/nvram_set_policy.c \
+            -o /tmp/nvram-set-policy
+          ASAN_OPTIONS=detect_leaks=1 /tmp/nvram-set-policy
+          python3 - <<'PY'
+          from pathlib import Path
+
+          source = Path("trunk/linux-4.4.x/drivers/nvram/nvram_linux.c").read_text()
+          setter = source.split("static int\\nnvram_set_temp(", 1)[1].split("\\nint\\nnvram_set(", 1)[0]
+          assert "if (!name || !nvram_set_value_valid(value))" in setter
+          assert "return -EINVAL;" in setter
+          print("NVRAM exported set wrapper rejects NULL before _nvram_set/strlen: PASS")
+          PY
       - name: Compile and run WAN link NVRAM mirror retry regression
         run: |
           set -eu
