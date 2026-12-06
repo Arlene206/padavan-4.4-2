@@ -561,8 +561,10 @@ jobs:
           guest_save = guest_manual.index("nvram_set_int(nvram_key, guest_on)", guest_persist)
           guest_save_error = guest_manual.index("if (write_status != 0)", guest_save)
           guest_readback = guest_manual.index(
-              "wireless_nvram_get_int_status(nvram_key, &persisted_guest_on)",
-              guest_save_error
+              "wireless_nvram_get_int_status(", guest_save_error
+          )
+          guest_readback_value = guest_manual.index(
+              "&persisted_guest_on", guest_readback
           )
           guest_readback_gate = guest_manual.index(
               "if (!wireless_radio_nvram_write_allows_runtime_apply(",
@@ -575,7 +577,7 @@ jobs:
           guest_error_result = guest_manual.index(
               "if (write_failure_errno != 0)", guest_runtime
           )
-          assert guest_read < guest_plan < guest_read_error < guest_apply < guest_wait < guest_persist < guest_save < guest_save_error < guest_readback < guest_readback_gate < guest_runtime < guest_error_result
+          assert guest_read < guest_plan < guest_read_error < guest_apply < guest_wait < guest_persist < guest_save < guest_save_error < guest_readback < guest_readback_value < guest_readback_gate < guest_runtime < guest_error_result
           assert "write_failure_errno = errno > 0 ? errno : EIO;" in guest_manual
           assert "errno = write_failure_errno;" in guest_manual
           assert "return -write_failure_errno;" in guest_manual

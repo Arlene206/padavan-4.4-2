@@ -1,36 +1,39 @@
 ## Current repository state
 
-- Parent main SHA: `18712a512adf600446c72e4754dca32a07ab3630`; frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only.
-- Production fix `d1d1abbdbcb2368921c83f97a8aae5dfd417c186` adds checked readback after ambiguous manual radio/guest NVRAM setter failures; runtime reconciliation is gated by exact target readback and the original setter errno remains primary.
-- XY-C1 #47663976954 on exact production SHA `d1d1abbdbcb2368921c83f97a8aae5dfd417c186`: Build, TRX verification and artifact upload all PASS. Artifact: `XY-C1-firmware-d1d1abbdbcb2368921c83f97a8aae5dfd417c186`, 12,956,260 bytes, SHA256 `06ba3027fba168a965517d33b472d9535b7627ceb4d2b6d28695154ac0b8d34c`. This is L3 for that exact production source SHA; L4 remains NOT VERIFIED.
-- Wireless #47663977003 on `d1d1abb` initially failed due inline Python indentation. #47664436697 on `d93532d` failed on the old guest `saved_errno` expectation. #47664919030 on `18712a5` then failed at the following obsolete one-line ternary guest delegation assertion. THIS COMMIT replaces the entire stale guest block with ordered checks for checked readback, target gate, runtime reconciliation and primary errno preservation. Exact-head rerun pending.
-- Parent `18712a5`: AI docs #47664918953 PASS, workflow size #47664919004 PASS, NFQUEUE #47664919058 PASS, select bounds #47664919045 PASS, 802.1x #47664919020 PASS. UDP #47664918960 and HTTPD #47664919000 still running; XY-C1 #47664918969 in progress.
-- NVRAM audit #47663976962 and Process #47663976974 PASS on `d1d1abb`. MTD workflow #47663201248 PASS on ancestor `ae1e573395472925ce58d8070106d9ba42367c2e`.
+- Parent main SHA: `6e0e8f9877d953c2641a437f9cfb6936d5294d75`. Wireless manual radio/guest NVRAM readback and runtime reconciliation code is already implemented and has passed the GNU89 policy/runtime regression.
+- Exact parent Wireless #47665296351 on `6e0e8f9877d953c2641a437f9cfb6936d5294d75`: the source checker failed at Python line 323 with `ValueError: substring not found`, because its full guest readback call was formatted as one line while production intentionally wraps the call and argument over separate lines. THIS COMMIT now finds the function call and `&persisted_guest_on` separately and validates their ordering before the runtime gate. It does not change production behavior.
+- Guest runtime dispatch ordering was repaired by the previous parent: explicit 2.4/5 GHz assignment into `operation_status`, then preserve `write_failure_errno`, then ordinary operation return.
+- Exact parent AI docs check #47665296351 companion workflow (see push-run listing) and the handoff cross-session contract must pass on this updated handoff.
+- Product-source XY-C1 #47663976954 on `d1d1abbdbcb2368921c83f97a8aae5dfd417c186` completed Build PASS, TRX PASS and artifact upload PASS; artifact #15994725034 (`XY-C1-firmware-d1d1abbdbcb2368921c83f97a8aae5dfd417c186`, 12,956,260 bytes). Later commits only changed CI/docs, not firmware sources.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only.
 
 ## Active task
 
-1. Resolve THIS COMMIT to exact main SHA and require Wireless C regressions and all radio/guest source-contract steps to PASS.
-2. Poll parent UDP #47664918960, HTTPD #47664919000 and XY-C1 #47664918969; distinguish actual build from host-only/skipped stages.
-3. Continue an independent caller-backed reliability/security fix while Actions are pending; do not re-audit completed MTD or touch frozen backup.
+1. Resolve THIS COMMIT to exact live main and inspect the Wireless guest readback contract. Require GNU89 policy tests and all embedded source contracts to PASS.
+2. Check the AI handoff documentation validation on this head; keep the cross-session mandate wording intact.
+3. Continue the next caller-backed production reliability defect after the wireless checker is green. Preserve the frozen backup.
 
 ## Verification boundary
 
-- Wireless C policy binary on `d1d1abb`: PASS. Subsequent whole-workflow failures were stale Python source contracts; this commit replaces the legacy guest contract. Corrected exact-head run pending.
-- XY-C1 L3 PASS on exact source SHA `d1d1abbdbcb2368921c83f97a8aae5dfd417c186`, run #47663976954: Build, TRX and upload PASS; artifact above.
-- Parent `18712a5`: AI docs, workflow-size, NFQUEUE, select bounds and 802.1x PASS; UDP/HTTPD/XY-C1 pending.
-- MTD storage regression #47663201248 PASS on `ae1e573395472925ce58d8070106d9ba42367c2e`.
-- Physical-router L4 NOT VERIFIED.
+- Wireless policy/runtime C tests passed on parents `d93532d43a41e409b1987b59cfc32978d338ef21`, `18712a512adf600446c72e4754dca32a07ab3630` and `6e0e8f9877d953c2641a437f9cfb6936d5294d75`; full source-checker failures were false-positive stale contracts: old return variable, old ternary dispatch and single-line readback formatting. THIS COMMIT repairs the last contract only.
+- AI handoff docs run passed on parent `18712a512adf600446c72e4754dca32a07ab3630`; exact-head current run pending.
+- Product-source XY-C1 #47663976954 on `d1d1abbdbcb2368921c83f97a8aae5dfd417c186`: Build, TRX and artifact upload PASS. Artifact #15994725034 is present. Descendants after this product SHA changed no firmware source.
+- Prior CheckPC LPRng #47660874787 PASS; IGMPproxy #47661584039 PASS; MTD storage #47663201248 PASS on their corresponding exact product source trees.
+- Physical-router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch live main and frozen backup, resolve THIS COMMIT to full SHA, and inspect the exact Wireless run including GNU89 tests and both manual radio/guest source contracts. Poll parent UDP/HTTPD/XY-C1 runs above, confirm their exact-head outcomes and XY Build/TRX/artifact stages, then continue a distinct caller-backed code issue.
+Fetch live main and frozen backup, resolve THIS COMMIT to full SHA and inspect exact-head Wireless and AI docs runs. Diagnose any remaining Python source-contract traceback by mapping the reported heredoc line to the corresponding workflow line and checking the actual C implementation, not by weakening the production behavior contract. Continue a new caller-backed reliability fix when these checks are green.
 
 ## Mandatory handoff checkpoint
 
 The checkpoint is mandatory; a document edit is conditional.
-Every session MUST check live main, frozen backup and exact-SHA Actions at session end.
-Record PENDING-to-PASS/FAIL status changes. If all checkpoint facts and the first action are already accurate, explicitly conclude with no file change and no commit.
+Every session MUST perform an end-of-session accuracy checkpoint against live main, branches and exact-SHA Actions before ending.
+Every session MUST inspect the live repository state and exact-head Actions; record relevant PENDING to PASS/FAIL changes.
+If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no commit.
 
 ## Cross-session execution mandate
 
-Each logical task must produce one atomic main commit: create all blobs, one complete Git tree, one commit parented by the immediately observed main SHA, then update main using a non-forced expected-SHA compare-and-swap. Never split a logical change into per-file commits, force-push or modify the frozen backup. Before context exhaustion, finish a safe implementation slice, validate it, and leave the next GPT an accurate first task, commit SHA, tests and CI status. Continue source repair, tests, atomic commits and exact-SHA Actions without asking the user to choose the next task.
+Each logical task must produce one atomic main commit: create all blobs, one complete Git tree, one commit parented by the immediately observed main SHA, then update main with a non-forced expected-SHA compare-and-swap. Never split one logical change into per-file commits, never force-push and never modify the frozen backup.
+
+Before context exhaustion, finish a safe implementation slice, commit it, inspect exact-SHA tests and Actions, and leave the next GPT an accurate first task, commit SHA, test result and CI status. Do not stop at analysis or ask the user to choose the next task.

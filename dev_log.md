@@ -1,3 +1,10 @@
+## 2026-12-06 — Match guest NVRAM readback contract to multiline C call
+
+- Exact-head Wireless #47665296351 on `6e0e8f9877d953c2641a437f9cfb6936d5294d75` passed the GNU89 policy/runtime tests and all guest dispatch ordering checks, but the final source contract raised `ValueError: substring not found` at Python line 323. The checker searched for the full readback call on one line; production formats `wireless_nvram_get_int_status(` and `&persisted_guest_on` across two lines.
+- Changed the contract to locate the readback function after the failed setter and independently locate the persisted-value argument after that call, then require both to precede the runtime gate and reconciliation. No production source was changed.
+- The guest runtime dispatch contract now checks explicit per-band `operation_status` assignment and the final `write_failure_errno` return using its last occurrence. The prior AI documentation checker has passed on the immediate parent.
+- Exact-head Wireless and AI handoff reruns are pending for THIS COMMIT.
+
 ## 2026-12-06 — Correct guest source-contract return ordering and handoff rule
 
 - Wireless #47665140459 on exact `0f0380487f56880c520c47911020a1f0a9da0178` passed the C policy/runtime tests and preceding source checks, then failed at inline Python line 255. The contract found the early fail-closed return before reconciliation; the later primary-errno return must be checked with `rindex` after runtime control.
