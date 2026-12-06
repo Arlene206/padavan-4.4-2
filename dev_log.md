@@ -1,3 +1,12 @@
+## 2026-12-06 — Preserve WAN6 teardown recovery identity and reconcile unknown WAN PVID state
+
+- Native WAN6 startup cleanup retained kernel/client state when a partially-started DHCPv6 client could not be stopped, but could return before publishing `ifname6`. The next teardown could then lack a recovery handle. Commit `8119da39cb8df5a542f905008b9e11e0e49fa9b7` adds a validated best-effort identity publication before the safety-preserving early return, restores the original stop errno, and adds success/NVRAM-write-failure policy regressions. WAN IPv6 native route rollback #47694845667 and DHCP callback #47694845634 passed.
+- Switch PVID behavior was further tightened in `713a66363ca1a8f833cddbc87fbe2395f266ac96`: an unreadable pre-change PVID aborts before VLAN mutation; an unreadable post-change PVID forces WAN reconciliation while preserving the sample error. Switch CLI #47695137138 and WAN route status #47695137115 passed. WAN DHCP callback #47695137216 and process inventory #47695137117 also passed.
+- HTTPD's broad source-contract workflow still asserted the previous PVID behavior. The checker was updated through `ec81e066`, `2a92f6da`, and `7078147c`; the exact HTTPD run #47695700280 passed on the checker-only descendant `7078147c5547818c9e9cf09c1089ed8578c3b8d2`. AI handoff #47695700327 and workflow-size guard #47695700281 passed there too.
+- XY-C1 build run #47695137098 remains in progress on production SHA `713a66363ca1a8f833cddbc87fbe2395f266ac96`: Build step active; TRX verification and artifact upload pending. L3 is NOT VERIFIED; router L4 is NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Allow WAN teardown when the manual interface name is empty
 
 - The WAN stop caller preserves a checked empty `ifname` as the legacy “unconfigured” value, and `wan_teardown_select_interfaces()` accepts it. The later `wan_teardown_ifdown_interfaces(man_ifname, IFNAME_WAN, usbnet_ifname, ...)` preflight nevertheless rejected the empty management name before attempting required canonical WAN and optional NDIS interface teardown.

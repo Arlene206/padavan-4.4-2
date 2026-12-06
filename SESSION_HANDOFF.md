@@ -7,29 +7,29 @@ Recover once, then execute. One logical slice uses one atomic main commit: Git d
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent main SHA for the WAN teardown slice: `8194945bca27c07ba8de02d8969ca912c20201e5`. Four independent commits after `55ab2440b1be91581dd7ab7642d32304dc43edee` changed only `.github/workflows/wireless-radio-state.yml` (GPIO radio validation trigger/assertions); all are preserved.
+- Current main: `7078147c5547818c9e9cf09c1089ed8578c3b8d2`. Production changes are in `713a66363ca1a8f833cddbc87fbe2395f266ac96`; descendants `ec81e066`, `2a92f6da` and `7078147c` only repair the HTTPD source-contract checker.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged and read-only.
-- Root `dev_log.md` had 26 records at parent; this entry makes 27, below the 120-record rotation threshold.
+- Root `dev_log.md` had 27 records before this checkpoint; this entry makes 28, below the 120-record rotation threshold.
 - Startup protocol and initial branch/backup state were restored once; do not repeat the full startup audit.
 
 ## Active task
 
-1. Verify exact-head `wan-teardown-stability.yml`: GNU89 policy tests and the source-contract assertion for optional empty management interface.
-2. Inspect exact-SHA wireless, workflow-size, AI handoff and HTTPD Actions after the recent workflow-only changes; they do not change production source.
-3. Continue another distinct caller-backed P1/P2 issue from `REFACTOR_ROADMAP.md`; do not repeat FTP final-ABSENT, QMI staged unlink, OpenVPN staged unlink, FRP seed hard-link race or completed `/home/admin` work.
-4. Pending Actions are not a stop condition. Continue independent tasks and inspect failures from their first causal step.
+1. **P0 — Exact-SHA firmware gate.** XY-C1 run #47695137098 is attached to production SHA `713a66363ca1a8f833cddbc87fbe2395f266ac96`. At the latest check, job `Cross-build XY-C1 firmware` was still running step 44 (`Build XY-C1`); step 45 (`Verify TRX output`) and step 46 (artifact upload) were pending. Poll this exact run first. L3 is not verified until all three steps pass on this SHA.
+2. The switch PVID failure path was tightened in `713a6636`: fail before VLAN mutation when the initial PVID sample is unavailable; after VLAN mutation, a failed PVID read forces WAN reconciliation while preserving the read error. Exact-head Switch CLI #47695137138 and WAN route status #47695137115 passed. HTTPD's stale PVID source assertion was corrected in checker-only commits; exact checker run #47695700280 passed on `7078147c`.
+3. Native WAN6 rollback recovery is hardened in `8119da39cb8df5a542f905008b9e11e0e49fa9b7`: when a partially-started DHCPv6 client cannot be stopped, best-effort publish `ifname6` as the next teardown recovery handle, preserve kernel/client state, and restore the original stop errno. Success and NVRAM-write-failure regressions were added.
+4. Continue the P1 RC/PID 1 and service-lifecycle work only when a distinct caller-backed failure is found. Continue P2 privileged storage/configuration boundary work without repeating the FRP EEXIST hard-link race already fixed. Pending Actions are not a stop condition.
 
 ## Verification boundary
 
-- Exact production SHA `55ab2440b1be91581dd7ab7642d32304dc43edee`: XY-C1 run #47684480898 completed SUCCESS. Build step 44, TRX verification step 45 and artifact upload step 46 all PASS on this exact SHA (L3). Host-only report step 47 was skipped.
-- Same SHA: AliDDNS signed API transport #47684480871 PASS (including concurrent FRP hard-link rejection); Process lifecycle inventory #47684480868 PASS; AI handoff #47684480874 PASS; HTTPD #47684481127 PASS; FRP startup #47684480947 PASS; Adbyby #47684480892 PASS; 802.1x #47684480900 PASS; MiniUPnP UDP #47684481095, NFQUEUE #47684480910 and select #47684480890 PASS; process inventory lifecycle #47684480877 PASS.
-- WAN teardown change in this commit awaits exact-head validation. No physical-router L4 result is recorded.
-- Earlier exact evidence: IPv6 #47683532144 PASS on descendant `0284445c4beae2ab973fd187cdce01c302345c8e`; FTP config #47683067494 PASS on source SHA `310f17c05aca4d34839b247192742e2b98e44bd2`; QMI USB modem #47682585610 and storage hotplug #47682585574 PASS on `65f8090d61f161af2b191245967a343fe9c01995`.
-- VPN production SHA `1866cc21304dbbae8bb2aab253be1fd56db5efc3`: XY-C1 Build/TRX/artifact #47680717408 PASS (L3 for that SHA only). VPN/OpenVPN host validations #47681188695/#47681188637 PASS on descendant `319feca083e7959c87bea8420ef8afbbb34b18fb`.
+- Production SHA `713a66363ca1a8f833cddbc87fbe2395f266ac96`: WAN route operation status #47695137115 PASS; Switch CLI ioctl/error regression #47695137138 PASS; WAN DHCP callback #47695137216 PASS; Process lifecycle inventory #47695137117 PASS; IPv6 service-type checked-read #47695137108 PASS; Firewall Startup #47695137197 PASS; NVRAM transaction boundary audit #47695137093 PASS; wireless radio #47695137238 PASS; WAN DHCP callback state #47695137216 PASS.
+- The HTTPD regression initially failed on `713a6636` (#47695137295) due an obsolete source assertion. Checker-only fixes culminated at `7078147c5547818c9e9cf09c1089ed8578c3b8d2`; HTTPD #47695700280 PASS, AI handoff contract #47695700327 PASS, and workflow-size guard #47695700281 PASS. The checker-only descendant does not change production sources.
+- WAN6 native route ownership regression #47694845667 PASS and WAN DHCP callback regression #47694845634 PASS on `8119da39`; source remains included in later descendants.
+- XY-C1 run #47695137098 remains IN_PROGRESS as of this checkpoint; Build is running and TRX/artifact steps are pending. Therefore **L3 NOT VERIFIED**. No physical-router test is recorded; **L4 NOT VERIFIED**.
+- No claim is made that pending work completed, and no CI result is transferred between different source SHAs without an explicit code-equivalence boundary.
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and inspect exact-SHA Actions. Close the WAN teardown regression; then proceed to a distinct caller-backed P1/P2 issue.
+Fetch live main and poll XY-C1 run #47695137098 for production SHA `713a66363ca1a8f833cddbc87fbe2395f266ac96`. If Build, TRX verification or artifact upload fails, inspect the first causal failing step and fix it. Once the exact-SHA gate is closed, continue with a distinct caller-backed P1/P2 task.
 
 ## Verification discipline
 
@@ -37,6 +37,4 @@ Report only exact-SHA evidence. Host tests/Actions are L2; firmware Build/TRX/ar
 
 ## Mandatory handoff checkpoint
 
-The checkpoint is mandatory; a document edit is conditional.
-
-Before ending, inspect live main, exact-SHA Actions, root log count, CI state and frozen-backup SHA. Update this handoff and `dev_log.md` only when a material fact or first action changes. If the facts and first action remain accurate, leave the files untouched and do not create a no-op commit. Preserve truthful commit, test, firmware artifact and hardware boundaries across conversations.
+The checkpoint is mandatory; a document edit is conditional. Before ending, inspect live main, exact-SHA Actions, root log count, CI state and frozen-backup SHA. Update this handoff and `dev_log.md` only when a material fact or first action changes. If facts and first action remain accurate, leave the files untouched and do not create a no-op commit. Preserve truthful commit, test, firmware artifact and hardware boundaries across conversations.
