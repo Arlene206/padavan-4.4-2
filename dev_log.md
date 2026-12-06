@@ -1,3 +1,10 @@
+## 2026-12-06 UTC — Keep DNS procfs scan compatible with shell source checker
+
+- Exact DNS Forwarder run #47610734651 on SHA `4caacfd47e411b1318ffea487b7d56266a38193b` failed in the static checker before lifecycle tests: its C-like function-body parser interpreted the shell glob pattern `*/*` as the start of a C block comment, so it could not find the closing function brace.
+- Replace the unnecessary slash-containing comm validation pattern with an explicit non-empty check. The command name is compared exactly to `dns-forwarder`; no slash filter is needed.
+- Re-run source-contract, lifecycle regression and XY-C1 checks on the corrected SHA.
+
+---
 ## 2026-12-06 UTC — Reject hidden same-name DNS processes outside partial pidof output
 
 - Follow-up review of the successful DNS Forwarder regression #47610620866 found a remaining gap: the executable scan skipped nonmatching executables without inspecting their procfs command name. A partial successful `pidof` result could therefore hide a second `comm=dns-forwarder` process backed by a different executable.

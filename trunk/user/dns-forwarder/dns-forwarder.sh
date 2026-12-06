@@ -270,7 +270,7 @@ dns_forwarder_scan_executable_pids() {
     fi
     dns_forwarder_scan_comm=${dns_forwarder_stat_line#*(}
     dns_forwarder_scan_comm=${dns_forwarder_scan_comm%)*}
-    case "$dns_forwarder_scan_comm" in ''|*/*) dns_forwarder_scan_status=2; break ;; esac
+    [ -n "$dns_forwarder_scan_comm" ] || { dns_forwarder_scan_status=2; break; }
     # A same-name process with no readable executable is not confirmed absent.
     if [ ! -L "$dns_forwarder_scan_dir/exe" ]; then
       [ "$dns_forwarder_scan_comm" = "dns-forwarder" ] && { dns_forwarder_scan_status=2; break; }
