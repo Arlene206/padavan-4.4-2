@@ -101,7 +101,8 @@ jobs:
           hwid_test = Path("trunk/user/shared/src/tests/dhcp6c_duid_hwid_policy.c").read_text()
           gethwid = busybox.split("static ssize_t gethwid(", 1)[1].split("\nint get_duid(", 1)[0]
           hwid_probe_loop = gethwid.split("/* search for acceptable hwaddr */", 1)[1].split("if (l > 0)", 1)[0]
-          assert "dhcp6c_duid_hwid_probe_errno(probe_errno, probe_status)" in hwid_probe_loop
+          hwid_probe_loop_compact = "".join(hwid_probe_loop.split())
+          assert "dhcp6c_duid_hwid_probe_errno(probe_errno,probe_status)" in hwid_probe_loop_compact
           assert "dhcp6c_duid_hwid_probe_should_retry(" in hwid_probe_loop
           assert "probe_status = errno > 0 ? errno : EIO;" in hwid_probe_loop
           assert hwid_probe_loop.index("probe_retries = 0;") < hwid_probe_loop.index("ioctl(skfd, SIOCGIFHWADDR, ifr)")

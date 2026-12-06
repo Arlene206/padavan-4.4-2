@@ -1,3 +1,9 @@
+## 2026-12-06 — Normalize wrapped DHCPv6 DUID source-contract matching
+
+- Exact production run #47651543782 on 7b3086a passed the GNU89/ASan/UBSan policy compile and DUID regression, then failed only at the final inline source-contract assertion. The BusyBox error-preservation call wraps after its opening parenthesis, while the checker compared a literal with no intervening whitespace.
+- Updated the checker to remove whitespace from the extracted C loop before comparing the same function name and arguments. Retry bounds, errno fallback, first-hard-error behavior and the other publication assertions remain enforced; no production C or test behavior changes.
+- Exact-source XY-C1 #47651543775 was still in progress at the cache step; Build, TRX verification and artifact upload had not started. This checker-only child does not alter firmware inputs, so that same-source gate remains applicable.
+
 ## 2026-12-06 — Bound retries for interrupted DHCPv6 DUID interface queries
 
 - BusyBox `gethwid()` called read-only `ioctl(SIOCGIFHWADDR)` once for each interface. A transient signal interruption was retained as a hard probe error; when no later interface succeeded, DUID acquisition failed even though the hardware-address query is safe to retry.
