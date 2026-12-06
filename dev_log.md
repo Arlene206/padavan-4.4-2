@@ -1,3 +1,10 @@
+## 2026-12-06 UTC — Validate peer-provided PPP DNS before WAN publication
+
+- `ipup_main()` previously copied PPPD's peer-controlled `DNS1`/`DNS2` environment strings into the WAN runtime DNS tuple with unchecked `snprintf`/append operations. Malformed values could be persisted, while oversized input could be silently truncated.
+- Added `ppp_wan_ipup_dns_build()` to accept only complete valid IPv4 literals, preserve absent/empty optional entries, deduplicate the pair, reject control/whitespace injection and fail with `ENOSPC` instead of truncating. Invalid input aborts ip-up before interface setup, NVRAM state publication and WAN route setup, while releasing the callback-session lock.
+- Added GNU89 regression cases for optional and duplicate values, malformed/zero/out-of-range addresses, leading whitespace, tab/newline injection and exact output bounds. Updated the WAN DHCP callback workflow contract with caller-ordering assertions in the same atomic four-file source commit.
+- Production source SHA `050ef2886b9c53952f847e94e849b92b4157b3b7`: WAN DHCP callback #47629744495 PASS, including PPP IPv4 callback compile/run; Process lifecycle #47629744514, Process inventory #47629744632, HTTPD #47629744515, workflow-size #47629744517 and the other listed focused regressions passed. XY-C1 #47629744521 Build remained in progress, TRX/artifact pending; NVRAM audit #47629744541 remained in progress. No L3 claim for this SHA yet.
+
 ## 2026-12-06 UTC — Correct the Shadowsocks probe-guard source assertion
 
 - Review of the generated HTTPD inline Python found that the new guard assertion had escaped newline/tab literals twice, so it would compare backslash characters instead of the C source's actual whitespace.
