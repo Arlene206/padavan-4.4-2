@@ -235,6 +235,41 @@ test_storage_directory_rejects_symlinks_and_non_directories(const char *director
 	assert(rmdir(real_dir) == 0);
 }
 
+
+static void
+test_tempfile_rejects_group_or_world_writable_destinations(const char *directory)
+{
+	char group_path[PATH_MAX], world_path[PATH_MAX], temporary[PATH_MAX];
+	char contents[128];
+	struct stat st;
+
+	join(group_path, sizeof(group_path), directory, "group-writable.lua");
+	join(world_path, sizeof(world_path), directory, "world-writable.lua");
+
+	write_text(group_path, "group-writable-last-good\n", 0660);
+	temporary[0] = '\0';
+	errno = 0;
+	assert(xupnpd_config_tempfile_open(group_path, temporary, sizeof(temporary)) == -1);
+	assert(errno == EPERM && temporary[0] == '\0');
+	assert(lstat(group_path, &st) == 0 && S_ISREG(st.st_mode));
+	assert((st.st_mode & 0777) == 0660);
+	read_text(group_path, contents, sizeof(contents));
+	assert(strcmp(contents, "group-writable-last-good\n") == 0);
+
+	write_text(world_path, "world-writable-last-good\n", 0606);
+	temporary[0] = '\0';
+	errno = 0;
+	assert(xupnpd_config_tempfile_open(world_path, temporary, sizeof(temporary)) == -1);
+	assert(errno == EPERM && temporary[0] == '\0');
+	assert(lstat(world_path, &st) == 0 && S_ISREG(st.st_mode));
+	assert((st.st_mode & 0777) == 0606);
+	read_text(world_path, contents, sizeof(contents));
+	assert(strcmp(contents, "world-writable-last-good\n") == 0);
+
+	assert(unlink(group_path) == 0);
+	assert(unlink(world_path) == 0);
+}
+
 int
 main(void)
 {
@@ -296,6 +331,7 @@ main(void)
 	test_source_rejects_symlinks_and_special_files(dir);
 	test_trusted_directory_rejects_foreign_owner_and_writable_permissions(dir);
 	test_storage_directory_rejects_symlinks_and_non_directories(dir);
+	test_tempfile_rejects_group_or_world_writable_destinations(dir);
 
 	assert(unlink(destination) == 0);
 	join(destination, sizeof(destination), dir, "common.lua");

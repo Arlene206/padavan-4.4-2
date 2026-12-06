@@ -1,3 +1,12 @@
+## 2026-12-06 — Reject writable XUPnPD config files and application directories
+
+- The XUPnPD tempfile publisher preserved group/world write bits from existing Lua configs, leaving root-consumed `common.lua` or `xupnpd.lua` writable after atomic replacement. Startup also did not validate the app root, generated-config directory, or copied `plugins`/`profiles` roots before root publication.
+- The tempfile helper now accepts only existing regular files, rejects group/world-writable files with `EPERM` before allocating a stage, and preserves secure existing modes. Startup validates `/etc/storage/xupnpd` and its `config` child as trusted effective-UID-owned, non-group/world-writable directories; copied `plugins` and `profiles` roots receive the same check while exact low-storage ROM symlinks remain supported.
+- Added a GNU89 regression for 0660 group-writable and 0606 world-writable destinations, requiring `EPERM`, unchanged last-good contents/modes, and no stage allocation. Updated the dedicated XUPnPD security workflow, startup checker and process-lifecycle source contract.
+- Parent main SHA `a6d00d3717034d2ed76d3be1fdafd906ee37313b`: AI handoff #47712423812 PASS; MiniUPnP UDP #47712423713 PASS; NFQUEUE #47712423742 PASS; 802.1x #47712423692 PASS. Process lifecycle #47712153933 on its inherited source SHA failed at stale whitespace-sensitive `/etc/storage` assertion after all earlier regression steps passed; the C call spans multiple lines, and this slice normalizes the marker and adds further trust assertions. NVRAM #47712153861 PASS on PPP parent SHA `c349bb50de0c0041917ffc9fd53bb5cd55a6f9d9`. XY-C1 #47712153749 for that PPP SHA remained IN_PROGRESS at Build, TRX/artifact pending. Exact-head Actions for this commit are required. No local checkout, so GNU89/ASan/UBSan NOT RUN locally; physical router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Restore mandatory end-of-session handoff checkpoint
 
 - Exact AI handoff workflow #47712153694 on main SHA `c349bb50de0c0041917ffc9fd53bb5cd55a6f9d9` failed because `SESSION_HANDOFF.md` lacked the required `## Mandatory handoff checkpoint` heading and exact sentence `The checkpoint is mandatory; a document edit is conditional.` The source checker reported only that explicit contract failure.

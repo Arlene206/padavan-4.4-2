@@ -258,8 +258,16 @@ xupnpd_config_tempfile_open(const char *destination, char *temporary,
 		return -1;
 	}
 	if (lstat(destination, &st) == 0) {
-		if (S_ISREG(st.st_mode))
-			mode = st.st_mode & 0777;
+		if (!S_ISREG(st.st_mode)) {
+			errno = S_ISLNK(st.st_mode) ? ELOOP : EINVAL;
+			return -1;
+		}
+		/* Never propagate group/world write access into root-consumed Lua. */
+		if (st.st_mode & (S_IWGRP | S_IWOTH)) {
+			errno = EPERM;
+			return -1;
+		}
+		mode = st.st_mode & 0777;
 	} else if (errno != ENOENT) {
 		return -1;
 	}

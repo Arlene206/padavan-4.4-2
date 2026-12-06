@@ -1297,6 +1297,12 @@ start_xupnpd_locked(char *wan_ifname)
 			   directory_status);
 		return directory_status;
 	}
+	directory_status = xupnpd_config_directory_trusted_validate(dir_dst, geteuid());
+	if (directory_status != 0) {
+		logmessage(LOGNAME, "xupnpd application storage directory is not trusted (status=%d)",
+			   directory_status);
+		return directory_status;
+	}
 
 	for (i=0; xdir1[i]; i++) {
 		snprintf(tmp2, sizeof(tmp2), "%s/%s", dir_dst, xdir1[i]);
@@ -1309,7 +1315,7 @@ start_xupnpd_locked(char *wan_ifname)
 	}
 	snprintf(tmp2, sizeof(tmp2), "%s/config", dir_dst);
 	{
-		int status = xupnpd_config_directory_validate(tmp2);
+		int status = xupnpd_config_directory_trusted_validate(tmp2, geteuid());
 		if (status != 0) {
 			logmessage(LOGNAME, "xupnpd config directory is unsafe (status=%d)", status);
 			return status;
@@ -1354,6 +1360,8 @@ start_xupnpd_locked(char *wan_ifname)
 			directory_status = xupnpd_config_subdirectory_validate(
 				tmp2, tmp1, !copy_storage);
 		}
+		if (directory_status == 0 && copy_storage)
+			directory_status = xupnpd_config_directory_trusted_validate(tmp2, geteuid());
 		if (directory_status != 0) {
 			logmessage(LOGNAME,
 				   "xupnpd storage subdirectory %s validation failed (status=%d)",

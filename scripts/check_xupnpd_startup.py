@@ -56,10 +56,19 @@ def function_body(text, signature):
 
 
 startup = function_body(source, "start_xupnpd_locked(char *wan_ifname)")
+tempfile_open = function_body(header, "xupnpd_config_tempfile_open(")
 assert "xupnpd_config_ensure_directory(dir_dst, 0755)" in startup
+assert "xupnpd_config_directory_trusted_validate(dir_dst, geteuid())" in startup
+assert "xupnpd_config_directory_trusted_validate(tmp2, geteuid())" in startup
+assert "if (directory_status == 0 && copy_storage)" in startup
 assert "xupnpd_config_ensure_directory(tmp2, 0755)" in startup
 assert "copy_storage = get_mtd_size(\"Storage\") > 0x10000;" in startup
 assert "xupnpd_config_subdirectory_validate(" in startup
+assert "S_ISREG(st.st_mode)" in tempfile_open
+assert "(st.st_mode & (S_IWGRP | S_IWOTH))" in tempfile_open
+assert "errno = EPERM;" in tempfile_open
+assert "test_tempfile_rejects_group_or_world_writable_destinations" in test
+assert "group-writable.lua" in test and "world-writable.lua" in test
 
 copy_tree = "copy_status = xupnpd_config_copy_directory_atomically(tmp1, tmp2);"
 copy_lua = 'copy_status = doSystem("cp -f %s %s", tmp1, tmp2);'

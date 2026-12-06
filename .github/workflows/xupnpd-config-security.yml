@@ -53,19 +53,32 @@ jobs:
               raise AssertionError("unterminated function: " + signature)
 
           trust = body(header, "xupnpd_config_directory_trusted_validate(")
+          tempfile = body(header, "xupnpd_config_tempfile_open(")
           startup = body(source, "start_xupnpd_locked(")
           parent_check = 'xupnpd_config_directory_trusted_validate("/etc", geteuid())'
           storage_check = 'xupnpd_config_directory_trusted_validate(\n\t\t\t\t"/etc/storage", geteuid())'
+          app_root_check = "xupnpd_config_directory_trusted_validate(dir_dst, geteuid())"
           assert "lstat(directory_path, &st)" in trust
           assert "S_ISLNK(st.st_mode)" in trust
           assert "!S_ISDIR(st.st_mode)" in trust
           assert "st.st_uid != expected_owner" in trust
           assert "(S_IWGRP | S_IWOTH)" in trust
+          assert "S_ISREG(st.st_mode)" in tempfile
+          assert "(st.st_mode & (S_IWGRP | S_IWOTH))" in tempfile
+          assert "errno = EPERM;" in tempfile
+          assert "test_tempfile_rejects_group_or_world_writable_destinations" in test
+          assert "group-writable.lua" in test
+          assert "world-writable.lua" in test
           assert parent_check in startup
           assert '"/etc/storage", geteuid()' in startup
           assert startup.index(parent_check) < startup.index('"/etc/storage", geteuid()')
           assert startup.index(parent_check) < startup.index("xupnpd_config_ensure_directory(dir_dst, 0755)")
           assert startup.index('"/etc/storage", geteuid()') < startup.index("xupnpd_config_ensure_directory(dir_dst, 0755)")
+          assert startup.index("xupnpd_config_ensure_directory(dir_dst, 0755)") < startup.index(app_root_check)
+          assert app_root_check in startup
+          assert "xupnpd_config_directory_trusted_validate(tmp2, geteuid())" in startup
+          assert "if (directory_status == 0 && copy_storage)" in startup
+          assert "directory_status = xupnpd_config_directory_trusted_validate(tmp2, geteuid())" in startup
           assert "xupnpd_config_directory_validate(\"/etc/storage\")" not in startup
           for marker in (
               "test_trusted_directory_rejects_foreign_owner_and_writable_permissions",

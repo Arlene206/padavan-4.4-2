@@ -756,21 +756,36 @@ assert "(st.st_mode & (S_IWGRP | S_IWOTH))" in trusted_parent_validator
 assert "xupnpd_config_directory_trusted_validate(real_dir, other_owner)" in xupnpd_config_test
 assert "chmod(real_dir, 0775)" in xupnpd_config_test
 assert "chmod(real_dir, 0757)" in xupnpd_config_test
+assert "test_tempfile_rejects_group_or_world_writable_destinations" in xupnpd_config_test
+assert "group-writable.lua" in xupnpd_config_test
+assert "world-writable.lua" in xupnpd_config_test
 trusted_etc = 'xupnpd_config_directory_trusted_validate("/etc", geteuid())'
-trusted_storage = 'xupnpd_config_directory_trusted_validate("/etc/storage", geteuid())'
+trusted_storage = 'xupnpd_config_directory_trusted_validate( "/etc/storage", geteuid())'
+trusted_app_root = "xupnpd_config_directory_trusted_validate(dir_dst, geteuid())"
+trusted_app_config = "xupnpd_config_directory_trusted_validate(tmp2, geteuid())"
 ensure_storage = "xupnpd_config_ensure_directory(dir_dst, 0755)"
 assert trusted_etc in xupnpd_start_compact
 assert trusted_storage in xupnpd_start_compact
+assert trusted_app_root in xupnpd_start_compact
+assert trusted_app_config in xupnpd_start_compact
 assert (
     xupnpd_start_compact.index(trusted_etc)
     < xupnpd_start_compact.index(trusted_storage)
     < xupnpd_start_compact.index(ensure_storage)
+    < xupnpd_start_compact.index(trusted_app_root)
 )
 assert 'xupnpd_config_directory_validate("/etc/storage")' not in xupnpd_start
 assert "xupnpd_config_ensure_directory(dir_dst, 0755)" in xupnpd_start
 assert xupnpd_start.index("xupnpd_config_ensure_directory(dir_dst, 0755)") < xupnpd_start.index("for (i=0; xdir1[i]; i++)")
 assert "xupnpd_config_subdirectory_validate(" in xupnpd_start
-assert 'xupnpd_config_directory_validate(tmp2)' in xupnpd_start
+assert 'int status = xupnpd_config_directory_trusted_validate(tmp2, geteuid())' in xupnpd_start
+assert 'if (directory_status == 0 && copy_storage)' in xupnpd_start
+assert "directory_status = xupnpd_config_directory_trusted_validate(tmp2, geteuid())" in xupnpd_start
+assert 'xupnpd_config_directory_validate(tmp2)' not in xupnpd_start
+xupnpd_tempfile_helper = c_function_body(xupnpd_config_header, "xupnpd_config_tempfile_open(")
+assert "S_ISREG(st.st_mode)" in xupnpd_tempfile_helper
+assert "(st.st_mode & (S_IWGRP | S_IWOTH))" in xupnpd_tempfile_helper
+assert "errno = EPERM;" in xupnpd_tempfile_helper
 assert "lstat(directory_path, &st)" in xupnpd_config_header
 assert "S_ISLNK(st.st_mode)" in xupnpd_config_header
 assert "S_ISDIR(st.st_mode)" in xupnpd_config_header
