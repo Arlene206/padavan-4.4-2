@@ -30,6 +30,7 @@ extract_function() {
 	' "$SOURCE" >> "$FUNCTIONS"
 }
 extract_function "aliddns_interval_normalize() {"
+extract_function "aliddns_retry_count_normalize() {"
 extract_function "aliddns_action_requires_config() {"
 extract_function "aliddns_nvram_read_checked() {"
 extract_function "aliddns_enable_initialize() {"
@@ -144,6 +145,30 @@ nvram() {
 	esac
 }
 logger() { printf '%s\n' "$*" >> "$NVRAM_LOG"; }
+
+expect_retry_count() {
+	retry_input="$1"
+	retry_expected="$2"
+	retry_actual=$(aliddns_retry_count_normalize "$retry_input") || {
+		echo "retry normalizer failed for input: $retry_input" >&2
+		exit 1
+	}
+	[ "$retry_actual" = "$retry_expected" ] || {
+		echo "retry normalizer returned '$retry_actual' for '$retry_input', expected '$retry_expected'" >&2
+		exit 1
+	}
+}
+expect_retry_count "" 0
+expect_retry_count 0 0
+expect_retry_count 1 1
+expect_retry_count 2 2
+expect_retry_count 3 2
+expect_retry_count 999999999999999999999999 2
+expect_retry_count -1 2
+expect_retry_count "1 2" 2
+expect_retry_count "2;touch $TEST_DIR/retry-injected" 2
+[ ! -e "$TEST_DIR/retry-injected" ] || { echo "retry counter evaluation executed injected text" >&2; exit 1; }
+echo "AliDDNS retry counter rejects corrupt NVRAM and clamps to bounded cooldown: PASS"
 
 # STOP must remain available when enable/configuration reads fail. STATUS
 # remains read-only; start-like operations still require checked bootstrap.
@@ -492,6 +517,45 @@ fi
 	echo "AliDDNS new-lock cooldown did not publish the expected countdown" >&2
 	exit 1
 }
+
+# Corrupt persistent retry state must not bypass cooldown or reach expr/arithmetic
+# with attacker-controlled shell words. It is clamped to 2, then written as 3.
+ALIDDNS_RELOCK_PATH="$TEST_DIR/retry lock invalid-counter"
+rm -f "$ALIDDNS_RELOCK_PATH"
+RELOCK_CAT_LOG="$TEST_DIR/relock-invalid-cat.log"
+RELOCK_LOGGER_LOG="$TEST_DIR/relock-invalid-logger.log"
+: > "$RELOCK_CAT_LOG"
+: > "$RELOCK_LOGGER_LOG"
+: > "$NVRAM_RENUM_WRITES"
+aliddns_renum="1 2;touch $TEST_DIR/retry-flow-injected"
+if (
+	sleep() { :; }
+	aliddns_restart_cancel_requested() { return 0; }
+	logger() { printf '%s\n' "$*" >> "$RELOCK_LOGGER_LOG"; }
+	aliddns_restart x
+); then
+	:
+else
+	echo "AliDDNS corrupt retry counter aborted the bounded cooldown" >&2
+	exit 1
+fi
+[ "$(command cat "$NVRAM_RENUM_WRITES")" = "set aliddns_renum=3" ] || {
+	echo "AliDDNS corrupt retry counter did not persist the cooldown threshold" >&2
+	exit 1
+}
+[ "$(command cat "$ALIDDNS_RELOCK_PATH")" = "18" ] || {
+	echo "AliDDNS corrupt retry counter did not create the cooldown lock" >&2
+	exit 1
+}
+grep -Fq 'invalid aliddns_renum retry counter; forcing bounded cooldown' "$RELOCK_LOGGER_LOG" || {
+	echo "AliDDNS corrupt retry counter was not diagnosed" >&2
+	exit 1
+}
+[ ! -e "$TEST_DIR/retry-flow-injected" ] || {
+	echo "AliDDNS corrupt retry counter executed injected shell text" >&2
+	exit 1
+}
+echo "AliDDNS corrupt retry counter enters the authoritative cooldown: PASS"
 cat() { command cat "$@"; }
 nvram() { return 2; }
 logger() { :; }

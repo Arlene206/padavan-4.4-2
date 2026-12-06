@@ -140,6 +140,7 @@ keeper_pid_matches = function_body(source, "aliddns_keeper_pid_matches() {")
 find_keeper_pids = function_body(source, "aliddns_find_keeper_pids() {")
 keeper_collect_matches = function_body(source, "aliddns_keeper_collect_matches() {")
 interval_normalize = function_body(source, "aliddns_interval_normalize() {")
+retry_count_normalize = function_body(source, "aliddns_retry_count_normalize() {")
 ttl_default = function_body(source, "aliddns_ttl_default() {")
 enable_initialize = function_body(source, "aliddns_enable_initialize() {")
 keeper_loop = function_body(source, "aliddns_keep () {")
@@ -505,6 +506,8 @@ for marker in (
     "AliDDNS invalid enable selector preserves the current service state: PASS",
     "AliDDNS fingerprint NVRAM read/write failures preserve the last-known restart state: PASS",
     "AliDDNS retry cancellation checks preserve state on NVRAM read errors: PASS",
+    "AliDDNS retry counter rejects corrupt NVRAM and clamps to bounded cooldown: PASS",
+    "AliDDNS corrupt retry counter enters the authoritative cooldown: PASS",
     "AliDDNS retry and relaunch NVRAM writes propagate backend errors: PASS",
     "AliDDNS retry lock writes and removals fail closed on filesystem errors: PASS",
 ):
@@ -916,6 +919,14 @@ require("aliddns_nvram_read_checked aliddns_status || return $?" in status_reade
 restart_cancel = function_body(source, "aliddns_restart_cancel_requested() {")
 restart_loop = function_body(source, "aliddns_restart () {")
 nvram_writer = function_body(source, "aliddns_nvram_write_checked() {")
+require('aliddns_renum=$(aliddns_retry_count_normalize "$aliddns_renum")' in restart_loop and
+        '0) aliddns_renum=1' in restart_loop and
+        '1) aliddns_renum=2' in restart_loop and
+        '*) aliddns_renum=3' in restart_loop and
+        "expr " not in restart_loop and
+        'invalid aliddns_renum retry counter; forcing bounded cooldown' in retry_count_normalize and
+        "printf '2\\n'" in retry_count_normalize,
+        "corrupt AliDDNS retry counters must be clamped to the backoff threshold without expr parsing")
 require("aliddns_nvram_read_checked aliddns_renum || return $?" in restart_cancel and
         '[ "$aliddns_nvram_value" = "0" ]' in restart_cancel and
         "if aliddns_restart_cancel_requested; then" in restart_loop and

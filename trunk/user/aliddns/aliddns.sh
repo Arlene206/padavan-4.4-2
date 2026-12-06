@@ -177,6 +177,21 @@ if aliddns_action_requires_config "$ACTION" && [ ! -z "$(echo $scriptfilepath | 
 	fi
 fi
 
+# The retry counter is internal persistent state, but NVRAM can be corrupt.
+# Only 0..2 are valid pre-backoff values; clamp every other value to 2 so
+# the next failure enters the bounded cooldown instead of bypassing it.
+aliddns_retry_count_normalize() {
+	case "$1" in
+		''|0) printf '0\n' ;;
+		1) printf '1\n' ;;
+		2) printf '2\n' ;;
+		*)
+			logger -t "AliDDNS" "invalid aliddns_renum retry counter; forcing bounded cooldown"
+			printf '2\n'
+			;;
+	esac
+}
+
 aliddns_restart () {
 
 relock="${ALIDDNS_RELOCK_PATH:-/var/lock/aliddns_restart.lock}"
@@ -191,7 +206,12 @@ if [ "$1" = "x" ] ; then
 		exit 0
 	fi
 	aliddns_renum=${aliddns_renum:-"0"}
-	aliddns_renum=`expr $aliddns_renum + 1`
+	aliddns_renum=$(aliddns_retry_count_normalize "$aliddns_renum")
+	case "$aliddns_renum" in
+		0) aliddns_renum=1 ;;
+		1) aliddns_renum=2 ;;
+		*) aliddns_renum=3 ;;
+	esac
 	aliddns_nvram_write_checked aliddns_renum "$aliddns_renum" || return $?
 	if [ "$aliddns_renum" -gt "2" ] ; then
 		I=19

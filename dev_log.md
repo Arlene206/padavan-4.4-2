@@ -1,3 +1,10 @@
+## 2026-12-06 18:50 CST (UTC+8) — Clamp corrupt AliDDNS retry counters into the cooldown
+
+- Review of `aliddns_restart()` found that its persistent `aliddns_renum` NVRAM value was passed unvalidated to unquoted `expr $aliddns_renum + 1`. Although the key is internally maintained, damaged or externally modified NVRAM could make `expr` fail or receive extra words; the resulting empty/non-numeric value then failed the numeric threshold comparison and skipped the 19-minute retry cooldown.
+- Added a bounded normalizer that accepts only the canonical pre-backoff values 0, 1 and 2 (empty retains the old default 0). Any other value is logged and clamped to 2. A three-way case increments to 1, 2 or 3 without evaluating raw NVRAM as shell arithmetic; 3 forces the existing lock-file cooldown.
+- Extended `aliddns_lifecycle.sh` with direct normalization cases (including whitespace, oversized digits, and shell metacharacters) plus an end-to-end `aliddns_restart x` test that confirms corrupt state writes counter 3, creates the 19-minute cooldown lock, and executes no injected command. Added source contracts and required test markers to `check_aliddns_api_transport.py`.
+- Parent main `cca3008a3ce179350244126c59d620e2336ecb81`; this logical source/test/checker slice is committed in THIS COMMIT. AliDDNS Actions exact-head validation is pending. Storage hotplug #47639853769, HTTPD #47639853777 and AI handoff #47639950261 passed on ancestor `278bd8bc`/`cca3008a`. XY-C1 #47639227121 on production-source SHA `8201f145` had all host regression steps pass, Build in progress, TRX/artifact pending; the later documentation/checker-only XY run skipped firmware Build/TRX/artifact, so L3 remains NOT VERIFIED. Physical router L4 NOT VERIFIED.
+
 ## 2026-12-06 18:43 CST (UTC+8) — Match the mandatory handoff section heading
 
 - Exact main `278bd8bc0058d6c80c307f1626e23fb546a38020`: AI handoff #47639853725 failed with `handoff missing required section: ## Exact first action for the next GPT`. The content existed, but its heading omitted the required words `the next`.
