@@ -3111,7 +3111,7 @@ static int aliyundrive_status_hook(int eid, webs_t wp, int argc, char **argv)
 #if defined (APP_SMARTDNS)
 static int smartdns_status_hook(int eid, webs_t wp, int argc, char **argv)
 {
-	int smartdns_status_code = pids("smartdns");
+	int smartdns_status_code = httpd_process_status_code(pids_presence("smartdns"));
 	websWrite(wp, "function smartdns_status() { return %d;}\n", smartdns_status_code);
 	return 0;
 }

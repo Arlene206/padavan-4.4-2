@@ -1,3 +1,9 @@
+## 2026-12-06 UTC — Preserve UNKNOWN in SmartDNS WebUI status
+
+- `smartdns_status_hook()` used legacy `pids()`, which turns a failed process inventory into a positive Boolean. The SmartDNS page treated every nonzero status as green Running despite showing the text Unknown for unexpected values.
+- The hook now maps `pids_presence("smartdns")` to RUNNING=1 / ABSENT=0 / UNKNOWN=-1. The page uses a neutral label for UNKNOWN, warning for confirmed ABSENT and green only for confirmed RUNNING.
+- HTTPD Security now compiles the tri-state policy regression and asserts the hook, renderer and path-filter coverage for `Advanced_smartdns.asp`. Exact-head Actions pending.
+
 ## 2026-12-06 UTC — Preserve UNKNOWN in Shadowsocks aggregate status
 
 - The Shadowsocks status hook used the fail-closed Boolean `pids()` adapter across six alternative proxy processes. An unreadable process inventory could stop the scan early and be rendered as confirmed Running. dns2tcp and dnsproxy status used the same Boolean adapter.

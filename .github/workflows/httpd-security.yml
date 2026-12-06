@@ -216,6 +216,7 @@ jobs:
           scut = Path("trunk/user/www/n56u_ribbon_fixed/scutclient.asp").read_text()
           mento = Path("trunk/user/www/n56u_ribbon_fixed/mentohust.asp").read_text()
           shadowsocks = Path("trunk/user/www/n56u_ribbon_fixed/Shadowsocks.asp").read_text()
+          smartdns = Path("trunk/user/www/n56u_ribbon_fixed/Advanced_smartdns.asp").read_text()
           workflow = Path(".github/workflows/httpd-security.yml").read_text()
 
           def body(text, signature):
@@ -266,6 +267,15 @@ jobs:
               assert "status_code === 1" in renderer and 'label_class = "success";' in renderer
               assert "label-' + label_class" in renderer and status_id in renderer
 
+          smartdns_hook = body(source, "static int smartdns_status_hook(")
+          assert 'httpd_process_status_code(pids_presence("smartdns"))' in smartdns_hook
+          assert "pids(" not in smartdns_hook
+          smartdns_renderer = body(smartdns, "function fill_status(status_code)")
+          assert 'var label_class = "default";' in smartdns_renderer
+          assert "status_code === 0" in smartdns_renderer and 'label_class = "warning";' in smartdns_renderer
+          assert "status_code === 1" in smartdns_renderer and 'label_class = "success";' in smartdns_renderer
+          assert "label-' + label_class" in smartdns_renderer and "smartdns_status" in smartdns_renderer
+
           for page, status_id in ((scut, "scutclient_status"), (mento, "mentohust_status")):
               renderer = body(page, "function fill_status(status_code)")
               assert 'var label_class = "default";' in renderer
@@ -282,6 +292,7 @@ jobs:
               "trunk/user/www/n56u_ribbon_fixed/scutclient.asp",
               "trunk/user/www/n56u_ribbon_fixed/mentohust.asp",
               "trunk/user/www/n56u_ribbon_fixed/Shadowsocks.asp",
+              "trunk/user/www/n56u_ribbon_fixed/Advanced_smartdns.asp",
           )
           for path in required:
               for filters in (push, pull):
@@ -289,7 +300,7 @@ jobs:
                               for line in filters.splitlines()
                               if line.strip().startswith("- ")]
                   assert any(fnmatchcase(path, pattern) for pattern in patterns), path
-          print("HTTPD SCUT/MentoHUST/Shadowsocks UNKNOWN UI integration: PASS")
+          print("HTTPD SCUT/MentoHUST/Shadowsocks/SmartDNS UNKNOWN UI integration: PASS")
           PY
 
       - name: Verify NVRAM profile I/O fails closed before mutation
