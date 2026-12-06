@@ -1,3 +1,11 @@
+## 2026-12-06 UTC — Clean up newly generated OpenVPN keys that fail RSA inspection
+
+- After key generation, `make_cert()` distinguishes new from reused key files for mode-hardening failures, but RSA metadata parse/strength failures still returned without discarding a newly generated untrusted key.
+- Remove the key on RSA inspection or minimum-strength failure only when this invocation created it. Preserve pre-existing keys on the same failures so the caller can repair or inspect them.
+- Add generated-key regressions for OpenSSL metadata failure and a reported 1024-bit key; both must leave no CA key or certificate. Existing tests verify reused keys remain intact.
+- Exact OpenVPN certificate Actions and XY-C1 firmware validation are required.
+
+---
 ## 2026-12-06 UTC — Stage OpenVPN CSR and CA certificate generation
 
 - `make_cert()` passed the persistent `$2` destination directly to `openssl req -out`. A failed request then unconditionally removed `$2`; a successful-but-empty response did the same. On an existing CA certificate this destroyed the last-good certificate during a failed renewal, and direct output could truncate it before the failure was reported.

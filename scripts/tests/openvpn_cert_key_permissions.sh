@@ -482,6 +482,24 @@ if find "$SERVER_DIR" -maxdepth 1 -type d -name ".ca.crt.cert.*" -print | grep -
 	exit 1
 fi
 
+# A newly generated key whose strength cannot be verified is discarded.
+rm -rf "$SERVER_DIR"
+if MOCK_OPENSSL_KEY_INFO_FAIL=1 run_server; then
+	echo "Expected unparseable generated RSA key to fail closed" >&2
+	exit 1
+fi
+[ ! -e "$SERVER_DIR/ca.key" ]
+[ ! -e "$SERVER_DIR/ca.crt" ]
+
+# A newly generated key below the RSA strength floor is also discarded.
+rm -rf "$SERVER_DIR"
+if MOCK_OPENSSL_KEY_BITS=1024 run_server; then
+	echo "Expected weak generated RSA key to be rejected" >&2
+	exit 1
+fi
+[ ! -e "$SERVER_DIR/ca.key" ]
+[ ! -e "$SERVER_DIR/ca.crt" ]
+
 # Weak or unparseable existing RSA keys are preserved and block reuse.
 rm -rf "$SERVER_DIR"
 mkdir -p "$SERVER_DIR"

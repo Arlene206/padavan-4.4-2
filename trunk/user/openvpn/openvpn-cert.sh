@@ -635,17 +635,20 @@ make_cert() {
           found = 1
           exit
         } END { if (!found) exit 1 }') || {
+        if [ "$key_created" -eq 1 ]; then rm -f "$1"; fi
         echo "Error: cannot verify RSA private-key size: $1" >&2
         return 1
       }
       case "$key_bits" in
         ''|*[!0-9]*)
+          if [ "$key_created" -eq 1 ]; then rm -f "$1"; fi
           echo "Error: invalid RSA private-key size reported for $1" >&2
           return 1
           ;;
       esac
       if [ "${#key_bits}" -lt 4 ] ||
          { [ "${#key_bits}" -eq 4 ] && [ "$key_bits" -lt 2048 ]; }; then
+        if [ "$key_created" -eq 1 ]; then rm -f "$1"; fi
         echo "Error: existing RSA private key is below 2048 bits: $1 ($key_bits bits)" >&2
         return 1
       fi
