@@ -1,3 +1,11 @@
+## 2026-12-06 UTC — Make Optware default-hook staging recover from stale candidates
+
+- Exact Storage and Process workflows on `75d3d3cd625776e99b790496341a13a8cfd05a9d` failed in the new startup regression before BusyBox ash validation. The fixture compared heredoc output against double-escaped `printf` strings, and the source checker contained an incomplete generated-hook assertion block.
+- Correct the fixture with byte-accurate `printf '%s\\n'` expectations and require each generated hook variable to use the checked publisher.
+- The helper used a literal `.optware-default.$` staging directory, not a PID expansion. Power loss after stage creation could leave that fixed path behind and block future startup. Use private PID-plus-attempt sibling directories, skip only stale real directories, and fail closed on symlinks/non-directory leaves or unrelated mkdir errors. Add a regression proving a stale candidate is preserved and a later attempt succeeds.
+- Exact Storage and Process regressions, including BusyBox ash, must pass on the corrected SHA before treating the generated-hook change as verified. No hardware boot result is claimed.
+
+---
 ## 2026-12-06 UTC — Publish Optware default hooks atomically
 
 - The Optware mount path wrote four generated shell hooks directly to their final names and ignored every `cat`/`chmod` result. A short write or failed permission update could leave a truncated/non-executable file that later boots would mistake for an installed hook. The `S10iptables` setup also used `ln -sf`, replacing any existing regular user hook.

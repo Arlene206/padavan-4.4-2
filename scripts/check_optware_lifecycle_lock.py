@@ -152,7 +152,8 @@ require(mount_caller.count("optware_lifecycle_create_default_file /opt") == 4 an
         'optware_lifecycle_ensure_service_link /opt "$iptables_init_d" "$iptables_script"' in mount_caller,
         "opt-mount must publish all generated defaults through checked lifecycle helpers")
 for generated_path in ("system_init_d", "iptables_script", "wps_script", "lph_script"):
-    require('cat > "
+    require('optware_lifecycle_create_default_file /opt "$' + generated_path + '" 755 <<EOF' in mount_caller,
+            "Optware default hook must use checked publisher: " + generated_path)
 require('Optware mount-start NVRAM marker propagates set errors: PASS' in start_test,
         "missing Optware mount-start NVRAM write regression")
 require('optware_lifecycle_run_package_updater()' in helper and

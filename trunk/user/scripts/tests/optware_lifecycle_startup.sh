@@ -318,6 +318,15 @@ if optware_lifecycle_validate_opt_path "$opt_tree" "$opt_tree/bin" directory; th
 fi
 [ ! -e "$opt_external/created" ]
 
+assert_no_default_stage()
+{
+	for staged_path in "$1".optware-default.*; do
+		if [ -e "$staged_path" ] || [ -L "$staged_path" ]; then
+			echo "Optware default-hook staging directory leaked: $staged_path" >&2
+			exit 1
+		fi
+	done
+}
 # Generated hooks must be completely staged, executable and non-destructive.
 default_root="$tmpdir/default-hook-root"
 mkdir -p "$default_root/etc/init.d" "$default_root/bin"
@@ -326,11 +335,25 @@ optware_lifecycle_create_default_file "$default_root" "$default_file" 755 <<'DEF
 #!/bin/sh
 echo generated-default
 DEFAULT_HOOK
-[ "$(cat "$default_file")" = "$(printf '#!/bin/sh\\necho generated-default')" ]
+[ "$(cat "$default_file")" = "$(printf '%s\n' '#!/bin/sh' 'echo generated-default')" ]
 [ "$(stat -c %a "$default_file")" = 755 ]
 
+# A stale candidate from a prior interrupted mount must not block startup.
+stale_target="$default_root/bin/stale-collision.sh"
+stale_stage="${stale_target}.optware-default.$$.0"
+mkdir "$stale_stage"
+	printf '%s\n' 'preserve stale stage' > "$stale_stage/sentinel"
+optware_lifecycle_create_default_file "$default_root" "$stale_target" 755 <<'DEFAULT_HOOK'
+#!/bin/sh
+echo recovered-after-stale-stage
+DEFAULT_HOOK
+[ "$(cat "$stale_target")" = "recovered-after-stale-stage" ]
+[ "$(cat "$stale_stage/sentinel")" = "preserve stale stage" ]
+rm -f "$stale_stage/sentinel"
+rmdir "$stale_stage"
+assert_no_default_stage "$stale_target"
 # An existing regular file is a user-owned hook, not a template to truncate.
-printf 'custom-user-hook\\n' > "$default_file"
+printf '%s\n' 'custom-user-hook' > "$default_file"
 optware_lifecycle_create_default_file "$default_root" "$default_file" 755 <<'DEFAULT_HOOK'
 #!/bin/sh
 echo must-not-replace-custom
@@ -339,7 +362,7 @@ DEFAULT_HOOK
 
 # Failed write, mode change or exclusive publication leaves no partial file.
 failed_write="$default_root/bin/write-failed.sh"
-failed_write_stage="${failed_write}.optware-default.$"
+
 if (
 	cat() { return 74; }
 	optware_lifecycle_create_default_file "$default_root" "$failed_write" 755 <<'DEFAULT_HOOK'
@@ -350,10 +373,11 @@ DEFAULT_HOOK
 	echo "Optware default hook accepted a failed staged write" >&2
 	exit 1
 fi
-[ ! -e "$failed_write" ] && [ ! -e "$failed_write_stage" ]
+ [ ! -e "$failed_write" ] && [ ! -L "$failed_write" ]
+assert_no_default_stage "$failed_write"
 
 failed_chmod="$default_root/bin/chmod-failed.sh"
-failed_chmod_stage="${failed_chmod}.optware-default.$"
+
 if (
 	chmod() { return 74; }
 	optware_lifecycle_create_default_file "$default_root" "$failed_chmod" 755 <<'DEFAULT_HOOK'
@@ -364,10 +388,11 @@ DEFAULT_HOOK
 	echo "Optware default hook accepted a failed chmod" >&2
 	exit 1
 fi
-[ ! -e "$failed_chmod" ] && [ ! -e "$failed_chmod_stage" ]
+ [ ! -e "$failed_chmod" ] && [ ! -L "$failed_chmod" ]
+assert_no_default_stage "$failed_chmod"
 
 failed_publish="$default_root/bin/publish-failed.sh"
-failed_publish_stage="${failed_publish}.optware-default.$"
+
 if (
 	ln() { return 74; }
 	optware_lifecycle_create_default_file "$default_root" "$failed_publish" 755 <<'DEFAULT_HOOK'
@@ -378,19 +403,20 @@ DEFAULT_HOOK
 	echo "Optware default hook accepted a failed atomic publish" >&2
 	exit 1
 fi
-[ ! -e "$failed_publish" ] && [ ! -e "$failed_publish_stage" ]
+ [ ! -e "$failed_publish" ] && [ ! -L "$failed_publish" ]
+assert_no_default_stage "$failed_publish"
 
 # S10iptables must not replace an existing regular hook or custom symlink.
 iptables_target="$default_root/bin/update_iptables.sh"
-printf '#!/bin/sh\\necho generated-target\\n' > "$iptables_target"
+printf '%s\n' '#!/bin/sh' 'echo generated-target' > "$iptables_target"
 chmod 755 "$iptables_target"
 service_link="$default_root/etc/init.d/S10iptables"
-printf 'custom-iptables-hook\\n' > "$service_link"
+printf '%s\n' 'custom-iptables-hook' > "$service_link"
 optware_lifecycle_ensure_service_link "$default_root" "$service_link" "$iptables_target"
 [ ! -L "$service_link" ] && [ "$(cat "$service_link")" = "custom-iptables-hook" ]
 
 custom_link_target="$default_root/bin/custom-iptables.sh"
-printf 'custom-link-target\\n' > "$custom_link_target"
+printf '%s\n' 'custom-link-target' > "$custom_link_target"
 rm -f "$service_link"
 ln -s "$custom_link_target" "$service_link"
 optware_lifecycle_ensure_service_link "$default_root" "$service_link" "$iptables_target"

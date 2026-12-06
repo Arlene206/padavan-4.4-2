@@ -391,6 +391,9 @@ optware_lifecycle_create_default_file()
 	local _optware_default_parent
 	local _optware_default_stage_dir
 	local _optware_default_stage_file
+	local _optware_default_stage_attempt=0
+	local _optware_default_stage_status
+	local _optware_default_stage_created=0
 
 	case "$_optware_default_mode" in
 		644|755) ;;
@@ -409,12 +412,24 @@ optware_lifecycle_create_default_file()
 		return $?
 	fi
 
-	_optware_default_stage_dir="${_optware_default_target}.optware-default.$"
+	while [ "$_optware_default_stage_attempt" -lt 16 ]; do
+		_optware_default_stage_dir="${_optware_default_target}.optware-default.$$.${_optware_default_stage_attempt}"
+		optware_lifecycle_validate_opt_path "$_optware_default_root" "$_optware_default_stage_dir" directory || return 1
+		if (umask 077; mkdir "$_optware_default_stage_dir"); then
+			_optware_default_stage_created=1
+			break
+		else
+			_optware_default_stage_status=$?
+		fi
+		# Skip stale real directories left by interrupted invocations only.
+		if [ -d "$_optware_default_stage_dir" ] && [ ! -L "$_optware_default_stage_dir" ]; then
+			_optware_default_stage_attempt=$((_optware_default_stage_attempt + 1))
+			continue
+		fi
+		return "$_optware_default_stage_status"
+	done
+	[ "$_optware_default_stage_created" -eq 1 ] || return 1
 	_optware_default_stage_file="$_optware_default_stage_dir/content"
-	optware_lifecycle_validate_opt_path "$_optware_default_root" "$_optware_default_stage_dir" directory || return 1
-	if ! (umask 077; mkdir "$_optware_default_stage_dir"); then
-		return 1
-	fi
 	if ! optware_lifecycle_validate_opt_path "$_optware_default_root" "$_optware_default_stage_file" file; then
 		_optware_lifecycle_remove_default_stage "$_optware_default_stage_dir" "$_optware_default_stage_file" || :
 		return 1
