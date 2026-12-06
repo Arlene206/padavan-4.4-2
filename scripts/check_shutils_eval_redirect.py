@@ -39,10 +39,15 @@ try:
     assert "for (fd = 3; fd < limit; ++fd)" in compact_policy
     assert "fd_limit = sysconf(_SC_OPEN_MAX);" in compact
     assert "shutils_eval_close_unneeded_fds(fd_limit, shutils_eval_redirect_close, NULL);" in compact
+    assert "int exec_error = errno > 0 ? errno : EIO;" in compact
+    assert "_exit(shutils_eval_exec_exit_status(exec_error));" in compact
+    assert "exit(errno);" not in compact
+    compact_policy = " ".join((shared / "shutils_eval_redirect_policy.h").read_text().split())
+    assert "return exec_errno > 0 && exec_errno <= 255 ? exec_errno : EIO;" in compact_policy
     for marker in (
         "test_open_failure", "test_stdout_dup_failure", "test_stderr_dup_failure",
         "test_close_failure", "test_standard_fd_reuse", "test_invalid_targets",
-        "_eval redirection and inherited-fd policy: PASS",
+        "_eval redirection, inherited-fd and exec-failure policy: PASS",
     ):
         assert marker in regression, f"missing regression case: {marker}"
     print("_eval redirection fail-closed source contract: PASS")

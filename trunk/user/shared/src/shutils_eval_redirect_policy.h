@@ -104,4 +104,11 @@ shutils_eval_close_unneeded_fds(long configured_limit,
 		(void)close_fd((int)fd, context);
 }
 
+/* Preserve execvp's errno while avoiding stdio flushing in the forked child. */
+static inline int
+shutils_eval_exec_exit_status(int exec_errno)
+{
+	return exec_errno > 0 && exec_errno <= 255 ? exec_errno : EIO;
+}
+
 #endif /* PADAVAN_SHUTILS_EVAL_REDIRECT_POLICY_H */

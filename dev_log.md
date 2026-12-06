@@ -1,3 +1,11 @@
+## 2026-12-06 — Preserve execvp failure status and avoid child stdio flush
+
+- After execvp() failed, _eval() called perror(argv[0]) and then exit(errno). Diagnostic output could change errno before exit, and exit() ran inherited stdio flush/atexit handlers from the forked child, potentially duplicating output buffered by the parent.
+- Capture execvp errno (fallback EIO), restore it for perror(), then use _exit() with a bounded errno status. Existing errno-style child status remains for normal Linux errors; the child no longer flushes inherited stdio state.
+- Extended the dedicated GNU89 ASan/UBSan policy regression for ENOENT, EACCES, errno==0 and out-of-range status mapping; source contract requires saved errno plus _exit and rejects exit(errno). Exact-head host and XY-C1 Build/TRX/artifact remain required; physical router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Restore missing regex import in stdio source checker
 
 - Exact shared-stdio run #47708416095 on source parent 69bd3c8 passed all five GNU89 sanitizer executables and earlier stdio source checks, then failed in the request-boundary checker with NameError: name 're' is not defined.

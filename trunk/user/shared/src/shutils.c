@@ -741,8 +741,13 @@ _eval(char *const argv[], char *path, int timeout, int *ppid)
 		setenv("PATH", SYS_EXEC_PATH, 1);
 		alarm(timeout);
 		execvp(argv[0], argv);
-		perror(argv[0]);
-		exit(errno);
+		{
+			int exec_error = errno > 0 ? errno : EIO;
+
+			errno = exec_error;
+			perror(argv[0]);
+			_exit(shutils_eval_exec_exit_status(exec_error));
+		}
 	default:	/* parent */
 		if (ppid) {
 			*ppid = pid;

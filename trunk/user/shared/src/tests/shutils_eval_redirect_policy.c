@@ -175,6 +175,16 @@ test_high_descriptor_close_range(void)
 	assert(range.last == 299);
 }
 
+static void
+test_exec_failure_status_preserves_errno(void)
+{
+	assert(shutils_eval_exec_exit_status(ENOENT) == ENOENT);
+	assert(shutils_eval_exec_exit_status(EACCES) == EACCES);
+	assert(shutils_eval_exec_exit_status(0) == EIO);
+	assert(shutils_eval_exec_exit_status(256) == EIO);
+	assert(shutils_eval_exec_exit_status(INT_MAX) == EIO);
+}
+
 int
 main(void)
 {
@@ -187,6 +197,7 @@ main(void)
 	test_invalid_targets();
 	test_fd_limit_fallback_and_bounds();
 	test_high_descriptor_close_range();
-	puts("_eval redirection and inherited-fd policy: PASS");
+	test_exec_failure_status_preserves_errno();
+	puts("_eval redirection, inherited-fd and exec-failure policy: PASS");
 	return 0;
 }

@@ -6,31 +6,34 @@ Recover once, then execute. Use one atomic main commit per logical slice: create
 
 ## Current repository state
 
-- Repository: Arlene206/padavan-4.4-2; parent before this checker correction: 1a24769aa0be5c549015aff484bc0c9dcb2e2df6.
+- Repository: Arlene206/padavan-4.4-2; parent before this slice: c930f19aa6a319c9391cea4adc9ccfaa7038ee80.
 - Frozen backup branch backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807; read-only.
 - Root dev_log.md has 54 records before this commit and 55 after it, below the 120-record rotation threshold.
 
 ## Active task
 
-1. P1 — Fix the exact-head shared-stdio source checker failure. Run #47708416095 passed the retry-progress, text comparison, fd2str, chomp and stdio request-boundary sanitizer executables, but its final checker raised NameError because extract_int_function() called re.search() with no re import. This commit adds the missing import re.
-2. The request-size policy source hardening remains in main from b2543fb9d5f0f3dae86dca59fb9c85589e29c0cf; the regex syntax follow-up is 69bd3c8ce2a739d7733f1c89eb69fa26e76ca44e.
-3. Samba share configuration segment-close error preservation is in main from 92e86896a16ed6d56416046ae2f924dce9080601; follow-up regression naming is in 1a24769aa0be5c549015aff484bc0c9dcb2e2df6. Exact Samba workflow run #47708562132 and XY-C1 #47708562316 were pending/in progress at last observation; do not infer PASS.
-4. The inherited-fd close-range changes from 046764ce644d72e4fab7a6c5c11dd563c368bfb1 and execvp status correction are still awaiting final merge. Exact-head dedicated _eval, shared-stdio, and XY-C1 validation will be retriggered after merge.
-5. Physical router L4 remains NOT VERIFIED.
+1. P1 — Preserve execvp failure errno and avoid flushing inherited stdio in the forked child. _eval() previously called perror(argv[0]) then exit(errno); diagnostics could alter errno and exit() ran inherited stdio flush/atexit handlers. The new path saves errno (fallback EIO), restores it for perror(), and uses _exit() with a bounded errno-style child status.
+2. Extended the dedicated _eval policy test for ENOENT, EACCES, errno==0 and out-of-range values. The source contract now requires saved errno and _exit, and rejects exit(errno).
+3. This commit also brings forward the inherited-descriptor fix from 046764ce644d72e4fab7a6c5c11dd563c368bfb1: _eval closes descriptors 3 through _SC_OPEN_MAX, with a bounded fallback and injectable regression coverage through descriptor 299.
+4. The shared stdio request-argument hardening from b2543fb9d5f0f3dae86dca59fb9c85589e29c0cf remains in main. Exact shared-stdio #47708416095 passed all sanitizer executables but failed the Python checker because import re was missing. Checker follow-up c930f19aa6a319c9391cea4adc9ccfaa7038ee80 restored import re; exact-head rerun is still required.
+5. Concurrent Samba share-config segment-close error propagation is present from 92e86896a16ed6d56416046ae2f924dce9080601, with its test naming follow-up 1a24769aa0be5c549015aff484bc0c9dcb2e2df6. Exact Samba workflow #47708562132 and XY-C1 #47708562316 were pending at last observation; do not assume completion.
+6. Earlier _eval redirection setup fix ce59572090bed595f6523ae6fd54082bd78a44d7 exact dedicated workflow #47707447585 PASS. FRP storage path trust regression #47707234646 PASS.
+7. Physical router L4 remains NOT VERIFIED.
 
 ## Verification boundary
 
-- The stdio sanitizer executables passed on #47708416095; the Python source checker failed only at the missing regex import.
-- A fresh exact-head shared-stdio run must pass all sanitizer binaries and full checker. No full firmware compile is claimed locally.
-- Exact-source XY-C1 Build, TRX verification and artifact upload are required for firmware L3; host L2 and physical router L4 are distinct.
+- No full local checkout or router firmware compile is available.
+- Exact-head dedicated _eval workflow must pass the output-redirection, inherited-fd and exec-status GNU89 ASan/UBSan tests plus Python source contract.
+- Exact-head shared-stdio workflow must pass retry-progress, text-file comparison, fd2str, chomp, stdio request-boundary and complete source-checker steps.
+- Firmware L3 requires exact-source XY-C1 Build, TRX verification and artifact upload. Host L2, firmware artifact L3 and physical router L4 are distinct evidence levels.
 
 ## Exact first action for the next GPT
 
-Fetch live main and exact-push runs for this correction. Require the shared-stdio workflow to pass the request-size source contract and all existing sanitizer regressions. Then inspect the subsequent merged _eval change's dedicated workflow and exact-source XY-C1 Build/TRX/artifact. Continue independent code-backed tasks while pending runs execute.
+Fetch live main and exact-push Actions for this commit. First inspect the dedicated _eval job and shared-stdio job; repair the first causal failure. Then inspect AI handoff and Samba workflows, and confirm exact-head XY-C1 Build, TRX verification and artifact upload all SUCCESS before marking firmware L3. Continue other source-backed work while independent runs remain pending.
 
 ## Verification discipline
 
-Report exact SHA/run evidence only. Do not infer firmware L3/L4 from host tests.
+Report exact SHA/run evidence only. Do not transfer parent-SHA test results or infer firmware L3/L4 from host tests.
 
 ## Mandatory handoff checkpoint
 
