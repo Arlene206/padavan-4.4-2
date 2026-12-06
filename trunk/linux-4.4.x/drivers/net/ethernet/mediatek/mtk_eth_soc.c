@@ -32,6 +32,7 @@
 #include "mtk_ethsys_regmap_policy.h"
 #include "mtk_rgmii_clock_policy.h"
 #include "mtk_eth_mac_id_policy.h"
+#include "mtk_eth_restart_policy.h"
 
 #if defined(CONFIG_NET_MEDIATEK_HNAT) || defined(CONFIG_NET_MEDIATEK_HNAT_MODULE)
 #include "mtk_hnat/nf_hnat_mtk.h"
@@ -2468,7 +2469,9 @@ static void mtk_pending_work(struct work_struct *work)
 	dev_dbg(eth->dev, "[%s][%d] mtk_stop starts\n", __func__, __LINE__);
 	/* stop all devices to make sure that dma is properly shut down */
 	for (i = 0; i < MTK_MAC_COUNT; i++) {
-		if (!eth->netdev[i])
+		if (!mtk_eth_restart_eligible(
+			!!eth->netdev[i],
+			eth->netdev[i] && netif_running(eth->netdev[i])))
 			continue;
 		mtk_stop(eth->netdev[i]);
 		__set_bit(i, &restart);

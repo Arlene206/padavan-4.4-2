@@ -5,6 +5,8 @@ on:
     paths:
       - ".github/workflows/mtk-eth-cl45-status.yml"
       - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_eth_soc.c"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_eth_restart_policy.h"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_eth_restart_policy.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_eth_mac_id_policy.h"
       - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_eth_mac_id_policy.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_eth_path.c"
@@ -21,6 +23,8 @@ on:
     paths:
       - ".github/workflows/mtk-eth-cl45-status.yml"
       - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_eth_soc.c"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_eth_restart_policy.h"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_eth_restart_policy.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_eth_mac_id_policy.h"
       - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_eth_mac_id_policy.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_eth_path.c"
@@ -63,6 +67,8 @@ jobs:
           /tmp/mtk-rgmii-clock-policy
           cc -std=gnu89 -Wall -Wextra -Werror trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_eth_mac_id_policy.c -o /tmp/mtk-eth-mac-id-policy
           /tmp/mtk-eth-mac-id-policy
+          cc -std=gnu89 -Wall -Wextra -Werror trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_eth_restart_policy.c -o /tmp/mtk-eth-restart-policy
+          /tmp/mtk-eth-restart-policy
       - name: Verify production callers preserve MDIO failures
         run: |
           python3 - <<'PY'
@@ -82,6 +88,8 @@ jobs:
           rgmii_test = (root / "tests/mtk_rgmii_clock_policy.c").read_text()
           mac_id_policy = (root / "mtk_eth_mac_id_policy.h").read_text()
           mac_id_test = (root / "tests/mtk_eth_mac_id_policy.c").read_text()
+          restart_policy = (root / "mtk_eth_restart_policy.h").read_text()
+          restart_test = (root / "tests/mtk_eth_restart_policy.c").read_text()
 
           def function_body(text, signature):
               start = text.index(signature)
@@ -177,6 +185,8 @@ jobs:
               "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_rgmii_clock_policy.c",
               "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_eth_mac_id_policy.h",
               "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_eth_mac_id_policy.c",
+              "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_eth_restart_policy.h",
+              "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_eth_restart_policy.c",
           )
           for path in required_paths:
               quoted_path = '"' + path + '"'
@@ -218,6 +228,13 @@ jobs:
           assert init_body.count("if (ret)") >= 8
 
           pending_body = function_body(source, "mtk_pending_work(struct work_struct *work)")
+          assert '#include "mtk_eth_restart_policy.h"' in source
+          assert "mtk_eth_restart_eligible(" in pending_body
+          assert "netif_running(eth->netdev[i])" in pending_body
+          assert pending_body.index("mtk_eth_restart_eligible(") < pending_body.index("mtk_stop(eth->netdev[i]);")
+          assert pending_body.index("mtk_stop(eth->netdev[i]);") < pending_body.index("__set_bit(i, &restart);")
+          assert "return netdev_present && interface_running;" in restart_policy
+          assert "mtk_eth_restart_eligible(1, 0)" in restart_test
           pinctrl_start = pending_body.index("err = pinctrl_select_state(")
           pinctrl_failure = pending_body.index("if (err)", pinctrl_start)
           pinctrl_exit = pending_body.index("goto out_unlock;", pinctrl_failure)
