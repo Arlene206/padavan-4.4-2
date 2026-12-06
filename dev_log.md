@@ -1,3 +1,11 @@
+## 2026-12-06 UTC — Initialize teardown host-link test globals
+
+- The extracted `optware_restore_host_links()` helper logs through the same `self_name` global that `opt-umount.sh` initializes before calling it. The teardown test runs with `set -u` and sources only the helper function, so its deliberately injected home-path failure would otherwise abort on an unset variable before validating the return path.
+- Initialize the caller's `self_name=opt-umount.sh` value in the isolated test fixture. Production source and teardown ordering are unchanged.
+- The exact Process lifecycle regression run for the parent SHA is still executing; the corrected test will run on this commit.
+
+---
+
 ## 2026-12-06 UTC — Restore Optware host links only after successful unmount
 
 - Review found that `opt-umount.sh` restored `/home/admin` and removed `/etc/localtime` after swapoff but before the final package-client recheck and `umount /opt`. If a package client appeared or both unmount attempts failed, `/opt` remained mounted while the host paths had already been redirected or removed; the caller returned failure with a partially torn-down system.

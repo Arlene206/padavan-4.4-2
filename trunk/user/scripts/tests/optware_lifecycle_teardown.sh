@@ -298,6 +298,7 @@ fi
 # succeeded. Exercise the extracted restoration helper with isolated paths.
 opt_umount="$script_dir/../../optware/opt-umount.sh"
 sed -n '/^optware_restore_host_links()/,/^}/p' "$opt_umount" > "$tmpdir/optware-restore-host-links.sh"
+self_name="opt-umount.sh"
 . "$tmpdir/optware-restore-host-links.sh"
 host_root="$tmpdir/host"
 opt_root="$tmpdir/opt"
