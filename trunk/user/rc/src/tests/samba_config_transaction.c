@@ -852,6 +852,38 @@ test_account_files_share_the_passdb_config_transaction(void)
 	assert(rmdir(root) == 0);
 }
 
+static void
+test_wins_only_config_recovery_restores_the_published_candidate(void)
+{
+	char root[] = "/tmp/samba-wins-config-transaction.XXXXXX";
+	char transaction[256], passdb[256], config[256], config_next[256];
+
+	assert(mkdtemp(root) != NULL);
+	make_path(transaction, sizeof(transaction), root, ".transaction");
+	make_path(passdb, sizeof(passdb), root, "smbpasswd");
+	make_path(config, sizeof(config), root, "smb.conf");
+	make_path(config_next, sizeof(config_next), root, "smb.conf.next");
+	write_text(passdb, "unchanged passdb\n", 0600);
+	write_text(config, "last good WINS config\n", 0644);
+
+	/*
+	 * start_wins() publishes only smb.conf, but the paired journal must still
+	 * restore that file after a crash between rename and COMMITTED.
+	 */
+	assert(samba_config_transaction_begin(transaction, passdb, config) == 0);
+	replace_text(config, config_next, "new WINS-only config\n", 0644);
+	assert_text(config, "new WINS-only config\n");
+	assert(samba_config_transaction_recover(transaction, passdb, config) == 0);
+	assert_text(passdb, "unchanged passdb\n");
+	assert_text(config, "last good WINS config\n");
+	assert(access(transaction, F_OK) != 0 && errno == ENOENT);
+
+	assert(unlink(passdb) == 0);
+	assert(unlink(config) == 0);
+	assert(rmdir(root) == 0);
+}
+
+
 int
 main(void)
 {
@@ -870,6 +902,7 @@ main(void)
 	test_directory_sync_helpers();
 	test_parent_directory_permissions();
 	test_account_files_share_the_passdb_config_transaction();
+	test_wins_only_config_recovery_restores_the_published_candidate();
 
 	char root[] = "/tmp/samba-config-transaction.XXXXXX";
 	char lock_path[256], transaction_dir[256], passdb[256], config[256];

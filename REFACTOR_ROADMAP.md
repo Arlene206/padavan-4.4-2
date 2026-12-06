@@ -1,3 +1,11 @@
+## 2026-12-06 — Journal WINS-only Samba configuration publication
+
+- `start_wins()` previously recovered an old journal but published `smb.conf` without first creating a PREPARED snapshot or committing the new generation. A crash or failed post-rename directory sync could therefore leave a partially acknowledged config generation with no rollback journal.
+- WINS now acquires the shared passwd/account lock before the Samba config lock, creates the passdb/config journal before staging, commits only after the config publisher succeeds, and recovers PREPARED state on publication/commit errors. The existing journal runtime regression now covers config-only rollback; the durability checker pins lock and publication ordering.
+- Exact-head Samba host regression and XY-C1 Build/TRX/artifact validation are required. Hardware L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Reject unsupported explicit DHCPv6 DUID type arguments
 
 - BusyBox `dhcp6c -D` advertises only LL/LLT but silently retained default LLT for every unrecognized value. Extract the accepted-value mapping into a shared tested policy and fail fast on invalid explicit arguments; cover staged header lookup, GNU89 sanitizer behavior and firmware source contract.

@@ -70,6 +70,8 @@
 #include "service_wait_policy.h"
 #include "samba_config_value_policy.h"
 #if defined(APP_SMBD) || defined(APP_NMBD)
+#include "shutils.h"
+#include "bin_sem_asus.h"
 #include "samba_config_file.h"
 #include "samba_daemon_policy.h"
 #include "samba_process_policy.h"
@@ -2540,10 +2542,13 @@ start_wins(void)
 {
 	FILE *fp = NULL;
 	char staged_path[64];
-	int command_status, lock_fd, result = -1;
+	int command_status, lock_fd = -1, account_lock_fd = -1, result = -1;
 	int scan_error, wins_enabled;
 	int launched_new_daemon = 0;
 	int failure_errno;
+	int transaction_active = 0;
+	int passdb_had_original = 0, config_had_original = 0;
+	int is_committed = 0, state_result;
 	enum process_presence nmbd_presence;
 	struct process_snapshot nmbd_snapshot;
 
@@ -2560,13 +2565,30 @@ start_wins(void)
 	if (!wins_enabled)
 		return 0;
 
+	/*
+	 * WINS publishes smb.conf through the same passdb/config journal as
+	 * run_samba(). Serialize its passdb snapshot with boot and Samba account
+	 * publication, then acquire the Samba lock in the established lock order.
+	 */
+	account_lock_fd = file_lock(PASSWD_ACCOUNT_TRANSACTION_LOCK_TAG);
+	if (account_lock_fd < 0) {
+		scan_error = errno ? errno : EIO;
+		logmessage("Samba Server",
+			   "cannot lock Unix account database for WINS publication (errno %d)",
+			   scan_error);
+		errno = scan_error;
+		return -1;
+	}
+
 	memset(&nmbd_snapshot, 0, sizeof(nmbd_snapshot));
 	lock_fd = samba_config_transaction_lock_acquire(
 		SAMBA_CONFIG_TRANSACTION_LOCK_FILE);
 	if (lock_fd < 0) {
+		scan_error = errno ? errno : EIO;
 		logmessage("Samba Server", "cannot lock WINS configuration publication (errno %d)",
-			   errno ? errno : EIO);
-		return -1;
+			   scan_error);
+		errno = scan_error;
+		goto out;
 	}
 	/* UNKNOWN must block transaction recovery and all subsequent publication. */
 	nmbd_presence = process_inventory_scan("nmbd", &nmbd_snapshot);
@@ -2600,15 +2622,53 @@ start_wins(void)
 			   errno ? errno : EIO);
 		goto out;
 	}
+	if (samba_config_transaction_begin(
+		SAMBA_CONFIG_TRANSACTION_DIRECTORY,
+		SAMBA_CONFIG_TRANSACTION_PASSDB,
+		SAMBA_CONFIG_TRANSACTION_CONFIG) != 0) {
+		scan_error = errno ? errno : EIO;
+		logmessage("Samba Server",
+			   "cannot journal WINS configuration publication (errno %d)",
+			   scan_error);
+		errno = scan_error;
+		goto out;
+	}
+	transaction_active = 1;
 
 	staged_path[0] = '\0';
 	if (samba_config_file_open(SAMBA_CONF, staged_path,
 				   sizeof(staged_path), &fp) != 0 ||
 	    write_smb_conf_header(fp) != 0 ||
 	    samba_config_file_publish(&fp, staged_path, SAMBA_CONF) != 0) {
-		samba_config_file_discard(&fp, staged_path);
+		failure_errno = errno ? errno : EIO;
+		if (samba_config_file_discard(&fp, staged_path) != 0)
+			logmessage("Samba Server",
+				   "cannot remove failed WINS configuration stage %s (errno %d)",
+				   staged_path[0] ? staged_path : "(path unavailable)",
+				   errno ? errno : EIO);
 		logmessage("Samba Server", "cannot publish WINS configuration; nmbd transition skipped");
+		errno = failure_errno;
 		goto out;
+	}
+
+	{
+		int commit_status = samba_config_transaction_commit(
+			SAMBA_CONFIG_TRANSACTION_DIRECTORY,
+			SAMBA_CONFIG_TRANSACTION_PASSDB,
+			SAMBA_CONFIG_TRANSACTION_CONFIG);
+
+		if (commit_status < 0) {
+			failure_errno = errno ? errno : EIO;
+			logmessage("Samba Server",
+				   "cannot commit WINS configuration publication (errno %d)",
+				   failure_errno);
+			errno = failure_errno;
+			goto out;
+		}
+		transaction_active = 0;
+		if (commit_status > 0)
+			logmessage("Samba Server",
+				   "WINS configuration committed; transaction snapshot cleanup will be retried");
 	}
 
 	if (nmbd_presence == PROCESS_PRESENCE_RUNNING) {
@@ -2644,12 +2704,47 @@ start_wins(void)
 
 	result = 0;
 out:
+	if (transaction_active) {
+		int saved_errno = errno ? errno : EIO;
+
+		state_result = samba_config_transaction_read_state(
+			SAMBA_CONFIG_TRANSACTION_DIRECTORY,
+			&passdb_had_original, &config_had_original, &is_committed);
+		if (samba_config_transaction_abort(
+			SAMBA_CONFIG_TRANSACTION_DIRECTORY,
+			SAMBA_CONFIG_TRANSACTION_PASSDB,
+			SAMBA_CONFIG_TRANSACTION_CONFIG) != 0)
+			logmessage("Samba Server",
+				   "CRITICAL: WINS passdb/config recovery failed; journal and snapshots remain at %s (errno %d)",
+				   SAMBA_CONFIG_TRANSACTION_DIRECTORY, errno ? errno : EIO);
+		else if (state_result == 1 && is_committed)
+			logmessage("Samba Server",
+				   "WINS configuration remains committed; recovery journal cleanup completed");
+		else if (state_result == 1)
+			logmessage("Samba Server", "WINS configuration publication rolled back");
+		else
+			logmessage("Samba Server",
+				   "WINS configuration recovery completed; prior transaction outcome is unavailable (state=%d)",
+				   state_result);
+		errno = saved_errno;
+	}
 	process_snapshot_release(&nmbd_snapshot);
-	if (samba_config_transaction_lock_release(lock_fd) != 0) {
+	if (lock_fd >= 0 && samba_config_transaction_lock_release(lock_fd) != 0) {
+		failure_errno = errno ? errno : EIO;
 		logmessage("Samba Server", "cannot release WINS configuration lock (errno %d)",
-			   errno ? errno : EIO);
-		if (result == 0)
+			   failure_errno);
+		if (result == 0) {
 			result = -1;
+			errno = failure_errno;
+		}
+	}
+	if (account_lock_fd >= 0) {
+		int result_errno = result != 0 ? (errno > 0 ? errno : EIO) : 0;
+
+		/* Release the Samba lock before the shared account lock. */
+		file_unlock(account_lock_fd);
+		if (result != 0)
+			errno = result_errno;
 	}
 	return result;
 }

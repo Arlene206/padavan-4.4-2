@@ -1,3 +1,11 @@
+## 2026-12-06 — Journal WINS-only Samba configuration publication
+
+- Review of `start_wins()` found that it called `samba_config_transaction_recover()` but never began or committed a transaction around its `smb.conf` staging/rename. Unlike `run_samba()`, a power loss after the WINS config rename but before its directory-entry durability check had no PREPARED snapshot to restore the previous config on the next start.
+- Added the same shared account-lock → Samba-config-lock order used by `run_samba()`, then wrapped WINS publication in the existing passdb/config journal. PREPARED snapshots are created before staging; successful durable config publication is committed; errors recover the prior pair. A WINS-only regression exercises recovery when only `smb.conf` changed, and the durability checker verifies the production lock/journal order.
+- No local checkout is available, so GNU89 transaction regression and Python source checker were NOT RUN locally. Exact-head Samba Actions and XY-C1 Build/TRX/artifact are pending after this commit. Physical router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Align Process lifecycle XUPnPD contract with injectable allocator
 
 - Process lifecycle run #47714361290 on source SHA 249197242b5e74bd1f6d35b0affb9ea9b17d6826 completed its IGMPproxy, XUPnPD tempfile and XUPnPD daemon policy tests successfully, then failed at the shared-library/RC integration checker. The stale assertion still searched for literal `mkstemp(temporary)` after the helper had correctly switched to `XUPNPD_CONFIG_MKSTEMP(temporary)`.

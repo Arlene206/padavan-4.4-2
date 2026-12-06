@@ -10,6 +10,7 @@ TRANSACTION_TEST = Path("trunk/user/rc/src/tests/samba_config_transaction.c").re
 CONFIG_FILE_HEADER = Path("trunk/user/rc/src/samba_config_file.h").read_text()
 CONFIG_FILE_TEST = Path("trunk/user/rc/src/tests/samba_config_file.c").read_text()
 STORAGE_SERVICES = Path("trunk/user/rc/src/services_stor.c").read_text()
+SERVICE_EX = Path("trunk/user/rc/src/services_ex.c").read_text()
 DEV_INIT = Path("trunk/user/scripts/files/sbin/dev_init.sh").read_text()
 assert '#include "config_file_sync.h"' in HEADER
 assert '#include "config_file_sync.h"' in HEADER
@@ -300,3 +301,51 @@ assert v2_commit.index('samba_config_transaction_sync_regular_file(group_path)')
 assert 'samba_config_transaction_sync_parent(passwd_path)' in v2_commit
 assert 'samba_config_transaction_sync_parent(group_path)' in v2_commit
 assert 'samba_config_transaction_cleanup(directory)' in v2_commit
+
+# WINS-only startup publishes smb.conf under the same crash journal and lock order.
+def service_body(source: str, signature: str) -> str:
+    start = source.index(signature)
+    opening = source.index("{", start)
+    depth = 0
+    for offset in range(opening, len(source)):
+        if source[offset] == "{":
+            depth += 1
+        elif source[offset] == "}":
+            depth -= 1
+            if depth == 0:
+                return source[opening + 1 : offset]
+    raise AssertionError(f"unterminated service function: {signature}")
+
+
+assert '#include "shutils.h"' in SERVICE_EX
+assert '#include "bin_sem_asus.h"' in SERVICE_EX
+wins = compact(service_body(SERVICE_EX, "start_wins(void)"))
+assert wins.index("file_lock(PASSWD_ACCOUNT_TRANSACTION_LOCK_TAG)") < wins.index(
+    "samba_config_transaction_lock_acquire("
+)
+assert wins.index("samba_config_transaction_lock_acquire(") < wins.index(
+    "samba_config_transaction_recover("
+)
+assert wins.index("samba_config_transaction_recover(") < wins.index(
+    "samba_config_transaction_begin("
+)
+assert wins.index("samba_config_transaction_begin(") < wins.index(
+    "samba_config_file_open(SAMBA_CONF"
+)
+assert wins.index("samba_config_file_publish(&fp,staged_path,SAMBA_CONF)") < wins.index(
+    "samba_config_transaction_commit("
+)
+assert "transaction_active=1" in wins
+assert "samba_config_transaction_read_state(" in wins
+assert "samba_config_transaction_abort(" in wins
+assert wins.index("samba_config_transaction_abort(") < wins.index(
+    "samba_config_transaction_lock_release(lock_fd)"
+)
+assert wins.index("samba_config_transaction_lock_release(lock_fd)") < wins.index(
+    "file_unlock(account_lock_fd)"
+)
+assert "test_wins_only_config_recovery_restores_the_published_candidate" in TRANSACTION_TEST
+assert "cannot journal WINS configuration publication" in SERVICE_EX
+assert "WINS configuration publication rolled back" in SERVICE_EX
+print("WINS-only Samba configuration crash-recovery and lock-order contract: PASS")
+
