@@ -2899,7 +2899,7 @@ jobs:
           assert "if (!lease_routes_rfc && value && !dhcp_lease_route_text_is_safe(value))" in renew
           assert route_read < route_validation < route_compare < rfc_read < rfc_validation < rfc_compare < ms_read < ms_effective < ms_validation < ms_compare
           wan_router_start = renew.index('value = getenv("router");')
-          wan_router_end = renew.index('value = getenv("ip");',wan_router_start)
+          wan_router_end = renew.index('value = getenv("mtu");',wan_router_start)
           wan_router = renew[wan_router_start:wan_router_end]
           assert "dhcp_lease_gateway_option_select(" in wan_router
           assert "previous_state.gateway, gateway_buf" in wan_router
@@ -2933,7 +2933,7 @@ jobs:
           assert "callback_status = route_status_accumulate(callback_status, publish_status);" in tv_bound_compact
           assert "return callback_status;" in tv_bound
           tv_router_start = tv_renew.index('value = getenv("router");')
-          tv_router_end = tv_renew.index('value = getenv("ip");',tv_router_start)
+          tv_router_end = tv_renew.index('value = getenv("mtu");',tv_router_start)
           tv_router = tv_renew[tv_router_start:tv_router_end]
           assert "dhcp_lease_gateway_option_select(" in tv_router
           assert "previous_state.gateway, gateway_buf" in tv_router
