@@ -1,23 +1,20 @@
 ## Current checkpoint — 2026-12-06 UTC
 
-This is the authoritative current state and supersedes older active-task/status notes below.
+This checkpoint supersedes older status notes below.
 
-- Current `main`: `5c89fb7554ba7438b245745e642ef5844f098407`.
-
-- Network errno source work: `91efb5d746f7d85180eb890894fd946f9e432a15`; host IRQ, WAN route, IPv4, process lifecycle and NVRAM tests passed on that SHA. MTU/MAC checks passed on checker-only descendant `165c0763fdab3996ec19f711f0a87d3c5c88cd8c`.
-- HTTPD image header now matches mkimage's 64-byte wire format, with the 23-byte product ID at offset 36 and `sub_fs`/`ih_ksz` at offsets 59/60. Header C tests were added.
-- Multi-word board identity parsing is fixed by the anchored sed `BOARD_PID` extraction; tests cover TX1801, JDCLOUD and XY-C1, reject commented-out definitions and verify exact producer/HTTPD round-trip. Source/test commit: `2aaf5e898c76676671e3dc28a1d70b9ecc265c58`.
-- Template text for all 56 board config templates has been updated to the 23-byte limit; the mkimage regression asserts no stale 12-symbol guidance remains and workflow paths include template changes. Template/docs commit: `2f171f3ad91339722605d6c2d75e5ef1252d5a55` (mkimage run #47614037279 completed/success (2f171f3ad913); HTTPD run #47614037216 completed/success (2f171f3ad913)).
-- XY-C1 firmware validation: #47614037256 in_progress (2f171f3ad913); job details: [{"id":145969976289,"status":"in_progress","conclusion":null,"current":"Build XY-C1","completed":["Verify Ralink IAPP daemon firewall lifecycle:success","Compile and run WAN link NVRAM mirror retry regression:success","Compile and run Internet status NVRAM retry regression:success","Test XY-C1 firmware input detector:success","Verify atomic musl sys/queue.h installation:success","Detect firmware production input changes:success"]}].
-- Parallel SSHD/process lifecycle validation: #47614561865 in_progress (5c89fb7554ba); job details: [{"id":145971642003,"status":"in_progress","conclusion":null,"current":"Inventory all tracked process lifecycle consumers","completed":["Set up job:success","Run actions/checkout@v4:success"]}].
-- MTD errno cleanup commit: `5c89fb7554ba7438b245745e642ef5844f098407`; exact workflow: #47614561874 completed/success (5c89fb7554ba); jobs: [{"id":145971641963,"status":"completed","conclusion":"success","completed":["Set up job:success","Run actions/checkout@v4:success","Compile and run GNU89 errno policy regression:success","Verify MEMGETINFO clears and restores errno around close:success","Post Run actions/checkout@v4:success","Complete job:success"]}].
-- Most recent main commits: 5c89fb7554ba fix(mtd): preserve metadata ioctl errno across close; acfd091c446f test(sshd): align final postcondition ordering contract; 2f171f3ad913 docs(config): align board templates with 23-byte product IDs; e6ef0e18d5a8 test(sshd): align firewall contract with fail-closed snapshot; 8113d6c9a762 fix(sshd): stop listeners after failed final postcondition; 2aaf5e898c76 fix(mkimage): ignore commented board product IDs; 4ed50ab59173 test(mkimage): use NUL padding in multi-word ID fixture; 52044faecff3 test(firmware): round-trip multi-word board product IDs; e2bdff434f73 test(httpd): fix board ID checker regex escaping; c899a342f0cd test(httpd): accept sed-based board product ID extraction.
-- No physical router was flashed; do not claim hardware/L4 validation.
+- Live `main`: `2b2a02e4fc55ec949d964c685bea275f5dd3916d`. Recent commits: 2b2a02e4fc55 test(nvram): anchor NULL value guard check to setter; d9433c7b882f fix(nvram): reject NULL values before pool allocation; 81e160153143 docs: refresh current CI and firmware handoff; 5c89fb7554ba fix(mtd): preserve metadata ioctl errno across close; acfd091c446f test(sshd): align final postcondition ordering contract; 2f171f3ad913 docs(config): align board templates with 23-byte product IDs; e6ef0e18d5a8 test(sshd): align firewall contract with fail-closed snapshot; 8113d6c9a762 fix(sshd): stop listeners after failed final postcondition; 2aaf5e898c76 fix(mkimage): ignore commented board product IDs; 4ed50ab59173 test(mkimage): use NUL padding in multi-word ID fixture; 52044faecff3 test(firmware): round-trip multi-word board product IDs; e2bdff434f73 test(httpd): fix board ID checker regex escaping.
+- Network interface ioctl errno source fix: `91efb5d746f7d85180eb890894fd946f9e432a15`; all 27 ioctls in `netutils.c` clear errno before the call. IRQ, WAN route, IPv4, process and NVRAM host checks passed; MTU and hardware-address checks passed on checker-only descendant `165c0763fdab3996ec19f711f0a87d3c5c88cd8c`.
+- HTTPD image header consumer matches mkimage's 64-byte producer layout: 23-byte product ID at byte 36, `sub_fs` byte 59, `ih_ksz` byte 60. Layout and multi-word identity regressions were added.
+- Ralink board PID extraction uses an anchored sed expression, preserving quoted multi-word IDs and ignoring commented-out fake definitions. Tests cover TX1801, JDCLOUD-RE-CP-02, XY-C1 and a synthetic comment case. Product identity round-trip is covered at the producer and HTTPD boundary.
+- All 56 board templates now state a 23-byte ID limit; the mkimage regression rejects stale/missing guidance and the workflow triggers on template changes. Template commit: `2f171f3ad91339722605d6c2d75e5ef1252d5a55`; mkimage run: #47614037279 completed/success on 2f171f3ad913; HTTPD run: #47614037216 completed/success on 2f171f3ad913.
+- Multi-word product ID shell argument quoting: `2aaf5e898c76676671e3dc28a1d70b9ecc265c58` (fix(mkimage): ignore commented board product IDs).
+- MTD metadata ioctl errno cleanup: `5c89fb7554ba7438b245745e642ef5844f098407`; exact workflow: #47614561874 completed/success on 5c89fb7554ba; job state: `{"id":47614561874,"name":"Flash MTD ioctl errno cleanup regression","sha":"5c89fb7554ba7438b245745e642ef5844f098407","status":"completed","conclusion":"success","jobs":[{"id":145971641963,"status":"completed","conclusion":"success","steps":["Run actions/checkout@v4:success","Compile and run GNU89 errno policy regression:success","Verify MEMGETINFO clears and restores errno around close:success","Post Run actions/checkout@v4:success","Complete job:success"]}],"artifacts":null}`.
+- XY-C1 firmware validation: `{"id":47614740653,"name":"XY-C1 Firmware Validation","status":"in_progress","conclusion":null,"jobs":[{"id":145972195801,"status":"in_progress","conclusion":null,"current":"Build XY-C1","steps":["Compile and run WAN link NVRAM mirror retry regression:success","Compile and run Internet status NVRAM retry regression:success","Test XY-C1 firmware input detector:success","Verify atomic musl sys/queue.h installation:success","Detect firmware production input changes:success"]}],"artifacts":null}`.
+- Process/SSHD lifecycle validation: `{"id":47614740694,"name":"Process inventory and lifecycle fail-closed regression","status":"completed","conclusion":"success","jobs":[{"id":145972233460,"status":"completed","conclusion":"success","steps":["Verify RC user-config copy errors abort staged publication:success","Compile and run procps per-entry argv reset regression:success","Verify procps scan clears argv before PID-specific early exits:success","Post Run actions/checkout@v4:success","Complete job:success"]}],"artifacts":null}`.
+- Latest exact-head push runs on `2b2a02e4fc55ec949d964c685bea275f5dd3916d`: #47614740653 XY-C1 Firmware Validation=in_progress; #47614740697 GitHub Actions Workflow File Size Guard=completed/success; #47614740693 AI handoff documentation contract=completed/success; #47614740657 HTTPD Authentication and Security Regression=completed/success; #47614740694 Process inventory and lifecycle fail-closed regression=completed/success.
+- No physical router flash has been done. Do not claim router hardware/L4 validation.
 
 ---
-
-
-# Session handoff — 2026-12-06 UTC
 
 ## Current repository state
 
@@ -63,10 +60,10 @@ This is the authoritative current state and supersedes older active-task/status 
 
 ## Active task
 
-1. Inspect XY-C1 run #47614037256 on SHA `2f171f3ad91339722605d6c2d75e5ef1252d5a55`; if pending, continue an independent task instead of waiting; if failed, inspect the first causal log and repair.
-2. Inspect process/SSHD run #47614561865 on `5c89fb7554ba7438b245745e642ef5844f098407`; resolve any failure before extending the same slice.
-3. The MTD ioctl errno cleanup at `5c89fb7554ba7438b245745e642ef5844f098407` passed its workflow; continue to a separate source-backed defect.
-4. Continue distinct source-backed fixes; preserve complete-tree atomic commits and non-forced expected-SHA main updates. Update this handoff with the exact resulting SHA, test/CI status, and first next task before the next context handoff.
+1. Resolve XY-C1 run #47614740653 on `undefined`: mark L3 only after Build XY-C1, TRX verification and artifact upload all pass. If pending, do not wait; continue independent work.
+2. Resolve process/SSHD run #47614740694 on `undefined`; inspect the first causal log on failure and avoid duplicating already-completed NVRAM/network work.
+3. Verify the MTD errno workflow #47614561874 on `5c89fb7554ba7438b245745e642ef5844f098407`; on failure inspect its job log. Continue with distinct source-backed defects after these checks.
+4. For each logical task, create all blobs and one complete Git tree, then exactly one commit. Update main only with non-forced compare-and-swap against the fetched parent SHA. Update this handoff before the next context transfer.
 
 ## Verification boundary
 
