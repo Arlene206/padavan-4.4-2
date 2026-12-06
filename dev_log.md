@@ -1,3 +1,8 @@
+## 2026-12-06 19:42 CST (UTC+8) — Keep last-good Samba config on ACL metadata errors
+
+- `write_smb_conf_unlocked()` consumed guest and per-user `get_permission()` results as ACL rights without distinguishing an absent folder record from a failed metadata read/parse. Duplicate/malformed records and EACCES/EIO could therefore be converted to right 0 and a fresh deny-all/partially denied config could replace the last-good smb.conf.
+- Added an explicit status policy: valid rights pass; `-1/ENOENT` remains a no-grant deny; other errors and out-of-range results abort staged publication. Both guest and account call paths now release the folder/account lists, preserve errno, log the failure and reach the existing staged-file discard path.
+- Added GNU89 host regression cases for normal rights, missing record, EACCES/EIO/EEXIST, unset errno and invalid rights, plus Samba workflow source contracts proving both ACL reads use the checked helper and the writer has no direct `get_permission()` call. Parent main: `2ff07be4221c7d2cd9490813328fcfbbafecb993`. Exact-head Samba host CI and XY-C1 are pending; hardware SMB/WINS L4 NOT VERIFIED.
 ## 2026-12-06 — Preserve MTD read/write failures reported by close()
 
 - Review found both `flash_mtd_read()` and `flash_mtd_write()` ignored `close(fd)` and returned the preceding I/O status unconditionally. On Linux, close can report delayed I/O/flush errors; for a firmware/EEPROM MTD transaction, returning success despite a failed close hides the final device error.

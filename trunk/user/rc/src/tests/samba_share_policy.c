@@ -1,4 +1,5 @@
 #include <assert.h>
+#include <errno.h>
 #include <stdio.h>
 #include <string.h>
 #include "../samba_share_policy.h"
@@ -65,9 +66,33 @@ test_physical_line_scanner_rejects_fragments_and_nul(void)
 }
 
 
+static void
+test_acl_permission_result_status(void)
+{
+	int permission = 99;
+
+	/* Valid rights and absent records retain the least-privilege policy. */
+	assert(samba_acl_permission_result_status(0, 0, &permission) == 0);
+	assert(permission == 0);
+	assert(samba_acl_permission_result_status(3, 0, &permission) == 0);
+	assert(permission == 3);
+	assert(samba_acl_permission_result_status(-1, ENOENT, &permission) == 0);
+	assert(permission == 0);
+
+	/* Actual metadata I/O/parse failures must abort staged publication. */
+	assert(samba_acl_permission_result_status(-1, EACCES, &permission) == EACCES);
+	assert(permission == 0);
+	assert(samba_acl_permission_result_status(-1, EIO, &permission) == EIO);
+	assert(samba_acl_permission_result_status(-1, 0, &permission) == EIO);
+	assert(samba_acl_permission_result_status(-1, EEXIST, &permission) == EEXIST);
+	assert(samba_acl_permission_result_status(4, 0, &permission) == EINVAL);
+	assert(samba_acl_permission_result_status(-1, ENOENT, NULL) == EINVAL);
+}
+
 int main(void)
 {
 	assert(test_physical_line_scanner_rejects_fragments_and_nul() == 0);
+	test_acl_permission_result_status();
 	/* Public/guest SMB sessions must never inherit the management UID 0. */
 	assert(strcmp(SAMBA_GUEST_ACCOUNT, "nobody") == 0);
 	assert(strcmp(SAMBA_GUEST_ACCOUNT, "admin") != 0);

@@ -1,6 +1,7 @@
 #ifndef PADAVAN_SAMBA_SHARE_POLICY_H
 #define PADAVAN_SAMBA_SHARE_POLICY_H
 
+#include <errno.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <string.h>
@@ -169,6 +170,29 @@ samba_share_config_stream_has_section(FILE *stream, const char *header)
 	return ferror(stream) ? -1 : found;
 }
 
+
+/*
+ * get_permission() returns -1/ENOENT for an absent per-folder record. That
+ * means no grant (right 0); every other negative result is an incomplete ACL
+ * read and must stop config publication rather than masquerade as a denial.
+ */
+static inline int
+samba_acl_permission_result_status(int lookup_result, int lookup_errno,
+                                    int *permission)
+{
+	if (!permission)
+		return EINVAL;
+	*permission = 0;
+	if (lookup_result >= 0 && lookup_result <= 3) {
+		*permission = lookup_result;
+		return 0;
+	}
+	if (lookup_result == -1 && lookup_errno == ENOENT)
+		return 0;
+	if (lookup_result < 0)
+		return lookup_errno > 0 ? lookup_errno : EIO;
+	return EINVAL;
+}
 
 /*
  * Disk-share rights are 0=none, 1=read, 2=write, 3=read/write.

@@ -858,6 +858,35 @@ samba_service_account_is_safe(const char *name,
 	return samba_acl_user_is_safe(name) &&
 	       !router_account_name_is_reserved(name, router_username);
 }
+
+/*
+ * Missing ACL records are an explicit deny; storage/read/parse failures are
+ * not. Do not turn an incomplete ACL snapshot into a newly published config.
+ */
+static int
+samba_read_acl_permission_status(const char *account,
+                                 const char *mount_path,
+                                 const char *folder, int *permission)
+{
+	int lookup_result, lookup_errno, status;
+
+	if (!permission) {
+		errno = EINVAL;
+		return -1;
+	}
+
+	errno = 0;
+	lookup_result = get_permission(account, mount_path, folder, "cifs");
+	lookup_errno = errno;
+	status = samba_acl_permission_result_status(
+		lookup_result, lookup_errno, permission);
+	if (status != 0) {
+		errno = status;
+		return -1;
+	}
+	return 0;
+}
+
 static int
 samba_write_all(int fd, const char *data, size_t length)
 {
@@ -1381,7 +1410,19 @@ write_smb_conf_unlocked(const char *router_username,
 						logmessage("Samba Server", "skip share with unsafe storage metadata");
 						continue;
 					}
-					guest_right = get_permission(SMB_GUEST_USER, follow_partition->mount_point, folder_list[n], "cifs");
+					if (samba_read_acl_permission_status(
+						    SMB_GUEST_USER, follow_partition->mount_point,
+						    folder_list[n], &guest_right) != 0) {
+						saved_errno = errno ? errno : EIO;
+						logmessage("Samba Server",
+							   "cannot read guest share permissions; preserving active configuration (errno %d)",
+							   saved_errno);
+						free_2_dimension_list(&sh_num, &folder_list);
+						if (account_list_owned)
+							free_2_dimension_list(&acc_num, &account_list);
+						result = -1;
+						goto confpage;
+					}
 
 					/*
 					 * Read each account's ACL exactly once per share. Repeated
@@ -1394,7 +1435,19 @@ write_smb_conf_unlocked(const char *router_username,
 							account_rights[i] = 0;
 							continue;
 						}
-						account_rights[i] = get_permission(account_list[i], follow_partition->mount_point, folder_list[n], "cifs");
+						if (samba_read_acl_permission_status(
+							    account_list[i], follow_partition->mount_point,
+							    folder_list[n], &account_rights[i]) != 0) {
+							saved_errno = errno ? errno : EIO;
+							logmessage("Samba Server",
+								   "cannot read account share permissions; preserving active configuration (errno %d)",
+								   saved_errno);
+							free_2_dimension_list(&sh_num, &folder_list);
+							if (account_list_owned)
+								free_2_dimension_list(&acc_num, &account_list);
+							result = -1;
+							goto confpage;
+						}
 					}
 					snprintf(share, sizeof(share), "%s", folder_list[n]);
 					

@@ -800,6 +800,8 @@ jobs:
           retry_test = Path("trunk/user/rc/src/tests/rc_io_retry_policy.c").read_text()
           policy = Path("trunk/user/rc/src/samba_passdb_policy.h").read_text()
           test = Path("trunk/user/rc/src/tests/samba_passdb_policy.c").read_text()
+          acl_policy = Path("trunk/user/rc/src/samba_share_policy.h").read_text()
+          acl_test = Path("trunk/user/rc/src/tests/samba_share_policy.c").read_text()
           samba_write = source.split("samba_write_all(int fd,", 1)[1].split("\n}", 1)[0]
           assert '#include "rc_io_retry_policy.h"' in source
           assert "rc_io_retry_on_eintr(errno, &interruptions)" in samba_write
@@ -844,6 +846,24 @@ jobs:
           assert "intpasswd_status,passwd_error;" in compact_run
           assert "Unix account database rebuild failed" in run_samba
           print("Samba passdb/ACL account generation parity: PASS")
+          # Missing ACL records are a deny; actual metadata failures must leave smb.conf untouched.
+          acl_status = function_body(acl_policy, "samba_acl_permission_result_status(")
+          assert "lookup_result == -1 && lookup_errno == ENOENT" in acl_status
+          assert "lookup_errno > 0 ? lookup_errno : EIO" in acl_status
+          assert "lookup_result >= 0 && lookup_result <= 3" in acl_status
+          acl_reader = function_body(source, "samba_read_acl_permission_status(")
+          assert 'get_permission(account, mount_path, folder, "cifs")' in acl_reader
+          assert "samba_acl_permission_result_status(" in acl_reader
+          writer_acl = function_body(source, "write_smb_conf_unlocked(")
+          writer_acl_compact = "".join(writer_acl.split())
+          assert "samba_read_acl_permission_status(SMB_GUEST_USER" in writer_acl_compact
+          assert "samba_read_acl_permission_status(account_list[i]" in writer_acl_compact
+          assert "get_permission(" not in writer_acl
+          assert "cannot read guest share permissions" in writer_acl
+          assert "cannot read account share permissions" in writer_acl
+          assert writer_acl.count("goto confpage;") >= 2
+          assert "test_acl_permission_result_status" in acl_test
+          print("Samba ACL read-error fail-closed publication gate: PASS")
           print("Unix account database rebuild failure gate: PASS")
           PY
 
