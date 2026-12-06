@@ -14,6 +14,8 @@
 
 ## Verification boundary
 
+- Exact DHCPv6 DUID fix `2b6ca5d211816f08b4bad15eddffa07838fe57fa`: workflow #47646651820 completed SUCCESS; the integrated GNU89 ASan/UBSan safe-file regression and source-contract checks passed on that exact SHA.
+
 - Exact parent main `5eb4922fa72ba50fee394d751ece41571a0b7826`: DNSMasq static-host directory/lifecycle #47646774291 PASS; firewall fail-closed #47646774286 PASS. HTTPD #47646774490, MiniUPnP select #47646774414/NFQUEUE #47646774338/UDP #47646774393, LAN bridge #47646774618, AP/router #47646774342, Samba #47646774368, miniupnpd config #47646774287, Inadyn #47646774274, WAN DHCP callback #47646774336, WAN route #47646774441, process inventory #47646774433, AI #47646774329, workflow size #47646774339 and 802.1x #47646774506 PASS. NVRAM #47646774208, XY-C1 #47646774349 and process umbrella #47646774404 were IN_PROGRESS at last read.
 - Exact pre-change main `9ccf414cba51809839970896de800cb0604068f5`: LAN bridge #47646217914 PASS on `2f5896cb`; firewall startup branch/source-contract workflow #47646446254 was IN_PROGRESS at last read. DUID review found `get_duid()` accepted 1..128 total bytes, but RFC 9915 requires 3..130 total bytes; safe-open file bounds independently allowed only 2+128 bytes.
 - Exact `2f5896cb8d72f55bb7384afab728a712fa17c0fa`: LAN bridge and wireless settle wait regression #47646217914 PASS; MiniUPnP NFQUEUE #47646217938, select #47646217951, UDP #47646218000, HTTPD #47646217927, 802.1x #47646217891 and AI handoff #47646217837 PASS.
@@ -48,7 +50,7 @@
 
 ## Exact first action for the next GPT
 
-Fetch live main and exact-head push Actions. Validate bounded unlink retries in the DHCPv6 staged-config helper with the exact GNU89/ASan/UBSan run and source-contract job. Confirm XY-C1 on the same SHA before claiming L3 for this firmware input. Check NVRAM/process runs if completed; continue a distinct source-backed reliability slice while CI is pending. Never touch the frozen backup; physical-router L4 NOT VERIFIED.
+Fetch live main and inspect exact-head NVRAM transaction-boundary audit results. The RFC 9915 DUID bounds fix `2b6ca5d2` passed its exact-head DHCPv6 durability workflow (run #47646651820). Then inspect DNSMasq static-host and Inadyn lifecycle workflows for actionable failures; continue independent source-backed repairs while CI is pending. Never touch frozen backup. Firmware L3 verified on `50a42fe`; physical-router L4 remains NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 

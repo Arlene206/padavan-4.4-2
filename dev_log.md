@@ -1,3 +1,8 @@
+## 2026-12-06 — Verify DHCPv6 DUID bounds regression on exact commit
+
+- Exact source SHA `2b6ca5d211816f08b4bad15eddffa07838fe57fa` completed DHCPv6 client configuration durability workflow #47646651820 with SUCCESS. Its integrated GNU89 AddressSanitizer/UndefinedBehaviorSanitizer DUID safe-file regression and source-contract assertions passed.
+- RFC 9915 total DUID length is 3..130 octets; parser and safe-open file size limits were updated together. Firmware hardware L4 remains NOT VERIFIED.
+
 ## 2026-12-06 — Retry interrupted cleanup of staged DHCPv6 configurations
 
 - DHCPv6 config staging bypassed the shared bounded cleanup helper: `fdopen()` failure, file flush/fsync failure and rename failure each called raw `unlink()` once, silently leaving a private stage behind if interrupted. `config_file_sync.h` already provides `config_file_unlink_staged()` with bounded EINTR retries and idempotent ENOENT handling.
