@@ -49,6 +49,11 @@ def main() -> None:
     assert "wan_ipv4_led_state_status(" in detect_link
     assert "if (status == 0)" in detect_link
     assert "if (wan_led_known)" in detect_link
+    assert "dl_refresh_nonwisp_wan_led(int wan_link)" in detect_link
+    assert "dl_wan_ipv4_status_error != 0" in detect_link
+    assert "dl_note_wan_ipv4_status(wisp_status, dl_status_wan);" in detect_link
+    assert "WAN LED inputs recovered" in detect_link
+    assert "dl_refresh_nonwisp_wan_led(dl_status_wan);" in detect_link
 
     assert "trunk/user/rc/src/net_wan.c" in workflow
     assert "trunk/user/rc/src/detect_internet.c" in workflow

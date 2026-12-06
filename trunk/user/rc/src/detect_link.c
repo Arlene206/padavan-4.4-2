@@ -115,11 +115,12 @@ dl_note_wan_ipv4_status(int status, int link_up)
 	if (status != 0) {
 		if (dl_wan_ipv4_status_error != status)
 			logmessage("detect_link",
-				   "cannot verify WAN IPv4 state for WAN LED (status=%d); retaining previous LED state",
+				   "cannot verify WAN LED inputs (status=%d); retaining previous LED state",
 				   status);
 		dl_wan_ipv4_status_error = status;
-	} else if (link_up && dl_wan_ipv4_status_error != 0) {
-		logmessage("detect_link", "WAN IPv4 state check recovered");
+	} else if (dl_wan_ipv4_status_error != 0) {
+		logmessage("detect_link", "WAN LED inputs recovered (%s)",
+			   link_up ? "link up" : "link down");
 		dl_wan_ipv4_status_error = 0;
 	}
 }
@@ -133,6 +134,29 @@ dl_apply_wan_ipv4_led(int only_broadband_wan, int link_up)
 
 	status = dl_wan_ipv4_led_snapshot(
 		only_broadband_wan, link_up, &led_state);
+	dl_note_wan_ipv4_status(status, link_up);
+	if (status == 0)
+		LED_CONTROL(LED_WAN, led_state ? LED_ON : LED_OFF);
+}
+
+
+static void
+dl_refresh_nonwisp_wan_led(int wan_link)
+{
+	int is_modem_wan = 0;
+	int modem_identity_status, link_up, led_state = 0;
+	int status;
+
+	modem_identity_status = get_usb_modem_wan_status(
+		0, &is_modem_wan);
+	if (modem_identity_status != 0) {
+		dl_note_wan_ipv4_status(modem_identity_status, wan_link);
+		return;
+	}
+
+	link_up = is_modem_wan ? 1 : wan_link;
+	status = dl_wan_ipv4_led_snapshot(
+		is_modem_wan ? 0 : 1, link_up, &led_state);
 	dl_note_wan_ipv4_status(status, link_up);
 	if (status == 0)
 		LED_CONTROL(LED_WAN, led_state ? LED_ON : LED_OFF);
@@ -290,7 +314,6 @@ static void
 dl_handle_link_wan(void)
 {
 	int front_led_x;
-	int modem_identity_status, is_modem_wan = 0;
 	int wisp_status, is_wisp_active = 0;
 
 	dl_publish_wan_nvram_status();
@@ -308,16 +331,10 @@ dl_handle_link_wan(void)
 		} else if (front_led_x == 2) {
 			wisp_status = get_wan_wisp_active_status(
 				&is_wisp_active, NULL);
-			if (wisp_status == 0 && !is_wisp_active) {
-				modem_identity_status = get_usb_modem_wan_status(
-					0, &is_modem_wan);
-				if (modem_identity_status == 0 && !is_modem_wan)
-					dl_apply_wan_ipv4_led(1, dl_status_wan);
-				else if (modem_identity_status != 0)
-					logmessage("detect_link",
-						   "WAN LED update deferred because modem identity is unknown (status=%d)",
-						   modem_identity_status);
-			}
+			if (wisp_status != 0)
+				dl_note_wan_ipv4_status(wisp_status, dl_status_wan);
+			else if (!is_wisp_active)
+				dl_refresh_nonwisp_wan_led(dl_status_wan);
 		}
 
 		front_led_x = nvram_get_int("front_led_lan");
@@ -423,7 +440,8 @@ dl_handle_link_wisp(void)
 {
 	int front_led_wan;
 
-	if (dl_status_wisp_old != dl_status_wisp) {
+	if (dl_status_wisp_old != dl_status_wisp ||
+	    dl_wan_ipv4_status_error != 0) {
 		dl_status_wisp_old = dl_status_wisp;
 
 		front_led_wan = nvram_get_int("front_led_wan");
@@ -519,6 +537,11 @@ dl_on_timer(void)
 			dl_status_wisp = wisp_link;
 			if (wisp_active)
 				dl_handle_link_wisp();
+			else if (dl_wan_ipv4_status_error != 0 &&
+				 nvram_get_int("front_led_wan") == 2)
+				dl_refresh_nonwisp_wan_led(dl_status_wan);
+		} else if (nvram_get_int("front_led_wan") == 2) {
+			dl_note_wan_ipv4_status(wisp_status, dl_status_wan);
 		}
 	}
 
@@ -549,6 +572,7 @@ dl_update_leds(void)
 			wisp_status = get_wan_wisp_active_status(
 				&is_wisp_active, &wisp_link);
 			if (wisp_status != 0) {
+				dl_note_wan_ipv4_status(wisp_status, dl_status_wan);
 				wan_led_known = 0;
 			} else {
 				dl_status_wisp = wisp_link;
@@ -563,9 +587,8 @@ dl_update_leds(void)
 					modem_identity_status =
 						get_usb_modem_wan_status(0, &is_modem_wan);
 					if (modem_identity_status != 0) {
-						logmessage("detect_link",
-							   "WAN LED update deferred because modem identity is unknown (status=%d)",
-							   modem_identity_status);
+						dl_note_wan_ipv4_status(
+							modem_identity_status, dl_status_wan);
 						wan_led_known = 0;
 					} else {
 						ipv4_status = dl_wan_ipv4_led_snapshot(
