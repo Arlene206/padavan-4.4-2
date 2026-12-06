@@ -5057,15 +5057,17 @@ umount_ejected_locked(int storage_apps_stopped, int restart_storage_apps)
 		if (swap_entry->device[0]) {
 			if (storage_ejected_partition_is_active(swap_entry->device, partitions))
 				continue;
-			swap_status = try_device_swapoff(swap_entry->device);
-		} else {
-			if (!storage_ejected_swap_file_is_on_ejected_mount(
-				    swap_entry->path, head, partitions))
-				continue;
-			swap_status = swapoff(swap_entry->path);
+		} else if (!storage_ejected_swap_file_is_on_ejected_mount(
+				   swap_entry->path, head, partitions)) {
+			continue;
 		}
+		errno = 0;
+		if (swap_entry->device[0])
+			swap_status = try_device_swapoff(swap_entry->device);
+		else
+			swap_status = swapoff(swap_entry->path);
 		if (swap_status != 0) {
-			saved_errno = errno ? errno : EIO;
+			saved_errno = storage_ejected_first_errno(saved_errno, errno);
 			logmessage("Storage", "refusing ejected-device cleanup because swapoff failed for %s (status %d, errno %d)",
 				   swap_entry->path, swap_status, saved_errno);
 			swapoff_status = -1;
@@ -5076,7 +5078,7 @@ umount_ejected_locked(int storage_apps_stopped, int restart_storage_apps)
 		errno = 0;
 		stop_status = stop_stor_apps();
 		if (stop_status != 0) {
-			saved_errno = errno ? errno : EIO;
+			saved_errno = storage_ejected_first_errno(saved_errno, errno);
 			rollback_status = storage_rollback_stor_apps_after_stop_failure(
 				"physical hotplug eject", stop_status);
 			logmessage("Storage",
@@ -5102,17 +5104,20 @@ umount_ejected_locked(int storage_apps_stopped, int restart_storage_apps)
 		if (active)
 			continue;
 
+		errno = 0;
 		hook_status = eval("/usr/bin/opt-umount.sh", entry->device,
 				   entry->mountpoint);
 		if (hook_status != 0) {
+			saved_errno = storage_ejected_first_errno(saved_errno, errno);
 			logmessage("Storage", "refusing to unmount ejected device %s from %s because Optware teardown failed (status %d)",
 				   entry->device, entry->mountpoint, hook_status);
 			result = -1;
 			continue;
 		}
 
+		errno = 0;
 		if (umount(entry->mountpoint) != 0) {
-			saved_errno = errno;
+			saved_errno = storage_ejected_first_errno(saved_errno, errno);
 			logmessage("Storage", "failed to unmount ejected device %s from %s (errno %d)",
 				   entry->device, entry->mountpoint, saved_errno);
 			result = -1;

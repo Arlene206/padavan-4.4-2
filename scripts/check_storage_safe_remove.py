@@ -618,6 +618,45 @@ require(
     ejected_rollback < ejected_abort < ejected_hook,
     "failed physical-eject service stop must roll back and leave mounts untouched",
 )
+
+# Preserve the earliest failure across swapoff, daemon stop and unmount work.
+ejected_swap_loop = ejected[ejected.index("swapoff_status = 0;"):
+                            ejected.index("if (has_ejected_mounts && !storage_apps_stopped)")]
+ejected_swap_reset = ejected_swap_loop.index("errno = 0;")
+ejected_swap_device = ejected_swap_loop.index("swap_status = try_device_swapoff(")
+ejected_swap_file = ejected_swap_loop.index("swap_status = swapoff(")
+ejected_swap_failure = ejected_swap_loop.index("if (swap_status != 0)")
+ejected_swap_errno = ejected_swap_loop.index(
+    "saved_errno = storage_ejected_first_errno(saved_errno, errno);",
+    ejected_swap_failure,
+)
+require(ejected_swap_reset < ejected_swap_device < ejected_swap_file <
+        ejected_swap_failure < ejected_swap_errno and
+        "saved_errno = errno ? errno : EIO;" not in ejected_swap_loop,
+        "physical-eject swapoff must reset errno per attempt and preserve the first failure")
+ejected_stop_failure = ejected[ejected.index("if (stop_status != 0)"):
+                               ejected.index("result = 0;", ejected.index("if (stop_status != 0)"))]
+require("saved_errno = storage_ejected_first_errno(saved_errno, errno);" in ejected_stop_failure and
+        "saved_errno = errno ? errno : EIO;" not in ejected_stop_failure,
+        "physical-eject stop failure must not overwrite an earlier swapoff failure")
+ejected_hook_call = ejected.index('hook_status = eval("/usr/bin/opt-umount.sh"')
+ejected_hook_failure = ejected.index("if (hook_status != 0)", ejected_hook_call)
+ejected_hook_errno = ejected.index(
+    "saved_errno = storage_ejected_first_errno(saved_errno, errno);",
+    ejected_hook_failure,
+)
+ejected_umount_reset = ejected.index("errno = 0;", ejected.index("result = 0;", ejected_hook_failure))
+ejected_umount_call = ejected.index("if (umount(entry->mountpoint) != 0)", ejected_umount_reset)
+ejected_umount_errno = ejected.index(
+    "saved_errno = storage_ejected_first_errno(saved_errno, errno);",
+    ejected_umount_call,
+)
+require(ejected_hook_call < ejected_hook_failure < ejected_hook_errno <
+        ejected_umount_reset < ejected_umount_call < ejected_umount_errno and
+        "saved_errno = errno;" not in ejected[ejected_hook_call:ejected.index(
+            "free_storage_ejected_mounts(head);", ejected_hook_call)],
+        "physical-eject hook and unmount failures must reset errno and preserve the chronological first error")
+
 require(
     "if (has_ejected_mounts && !storage_apps_stopped)" in ejected
     and "if (has_ejected_mounts && restart_storage_apps)" in ejected,
