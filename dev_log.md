@@ -1,3 +1,10 @@
+## 2026-12-06 — IGMPproxy patch 103 hunk-count repair and validation
+
+- Exact-head IGMPproxy run #47661043860 first exposed malformed patch 103 hunk counts; a later checker-side hunk-count contract was added to prevent recurrence.
+- Patch 103 validation run #47661584039: completed/success, head 7c991a901b091f7e287e666254e2ee2a9ae6aab1. Exact commit match to `7c991a901b091f7e287e666254e2ee2a9ae6aab1`: true.
+- XY-C1 #47661584179: in_progress/pending, head 7c991a901b091f7e287e666254e2ee2a9ae6aab1; exact source match: true.
+- Current main when recorded: `7c991a901b091f7e287e666254e2ee2a9ae6aab1`; frozen backup: `72f4f157a084f8184b9597ca5bf334b8080e5807`. No hardware L4 claim.
+
 ## 2026-12-06 — Complete IGMPproxy patch 103 hunk accounting
 
 - Review of the first hunk-count correction commit `01837ece6b1b0cdcb257b372f5f9675f717c675a` found three residual metadata errors before using its in-progress Actions result: the second function's declaration hunk still counted one nonexistent context line, and two new-side offsets omitted the earlier declaration insertion. Corrected those and recalculated the second function declaration offset.

@@ -1,27 +1,18 @@
 ## Current repository state
 
-- Main-only continuous development. CheckPC production fix `e664626c862ae104938527298cab682e15158792` and expanded host regression follow-up `b7b28de504d3cefa55b11c87e6b50dc05b4c0bc2` are ancestors; exact LPRng Checkread/Checkwrite/CheckPC Actions #47660874787 completed SUCCESS on the latter.
-- IGMPproxy patch 103's initial exact-head run #47661043860 failed on malformed hunk counts. Commit `01837ece6b1b0cdcb257b372f5f9675f717c675a` made the first correction, but follow-up review found the second function's declaration hunk still had an incorrect old/new count and two new-side offsets omitted the first declaration insertion. THIS COMMIT corrects the remaining hunk accounting and adds a checker-side hunk parser.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only.
-- Parent exact IGMPproxy run #47661436093 on `01837ece6b1b0cdcb257b372f5f9675f717c675a` was IN_PROGRESS at last poll. It cannot validate THIS COMMIT.
-- Parent XY-C1 #47661436101 also targets firmware source SHA `01837ece6b1b0cdcb257b372f5f9675f717c675a`; recheck its Build/TRX/artifact independently.
+- Live main parent for this handoff update: `7c991a901b091f7e287e666254e2ee2a9ae6aab1`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only).
+- IGMPproxy patch 103 commit `7c991a901b091f7e287e666254e2ee2a9ae6aab1`: run #47661584039 is completed/success (head `7c991a901b091f7e287e666254e2ee2a9ae6aab1`; exact source SHA match=true).
+- XY-C1 run #47661584179 is in_progress/pending (head `7c991a901b091f7e287e666254e2ee2a9ae6aab1`; same source SHA as IGMP patch commit=true).
+- Current-main Actions: [{"id":47661584179,"name":"XY-C1 Firmware Validation","status":"in_progress","conclusion":null},{"id":47661584186,"name":"MiniUPnP UDP datagram receive framing regression","status":"completed","conclusion":"success"},{"id":47661584182,"name":"AI handoff documentation contract","status":"completed","conclusion":"success"},{"id":47661584192,"name":"MiniUPnP select descriptor bounds regression","status":"completed","conclusion":"success"},{"id":47661584042,"name":"MiniUPnP NFQUEUE SSDP packet framing regression","status":"completed","conclusion":"success"},{"id":47661584156,"name":"802.1x event-loop signal and descriptor safety","status":"completed","conclusion":"success"},{"id":47661584039,"name":"IGMPproxy select descriptor bounds regression","status":"completed","conclusion":"success"},{"id":47661584191,"name":"HTTPD Authentication and Security Regression","status":"completed","conclusion":"success"},{"id":47661584178,"name":"Process lifecycle inventory - 7c991a901b091f7e287e666254e2ee2a9ae6aab1","status":"completed","conclusion":"success"}].
+- Firmware L3 is not claimed unless Build, TRX verification, and artifact upload all PASS on the same production source SHA. Physical router / printer / multicast hardware L4 remains NOT VERIFIED.
+- The IGMPproxy hunk-count regression was diagnosed from #47661043860 and fixed with patch-hunk counting checks; confirm current exact-head workflow before any further IGMPproxy changes.
 
 ## Active task
 
-1. Resolve THIS COMMIT to live main and inspect its exact-head IGMPproxy workflow. Require patches 100–103 to apply, patched production sources to compile, GNU89 ASan/UBSan policy regression to pass, and all six ioctl failure/output-order source contracts to pass.
-2. Recheck XY-C1 #47661436101 only for its own firmware source SHA `01837ece6b1b0cdcb257b372f5f9675f717c675a`. Do not claim L3 without Build, TRX verification and artifact upload all passing on one exact production SHA.
-3. Continue a distinct caller-backed reliability slice while Actions are pending. Preserve the frozen backup.
-
-## Verification boundary
-
-- CheckPC #47660294481 and expanded CheckPC #47660874787 both PASS; the latter includes denied stat, mutable path restoration and EEXIST-race-to-file cases.
-- IGMPproxy run #47661043860 FAILED before compile/tests due malformed patch hunk accounting. The intermediate correction's #47661436093 is not a result for THIS COMMIT and was still IN_PROGRESS at last poll.
-- XY-C1 #47661436101 for source SHA `01837ece6b1b0cdcb257b372f5f9675f717c675a` was IN_PROGRESS at last poll; no L3 claim for THIS COMMIT.
-- LPRng `checkpc` remains excluded from the current package `TARGET` / active `ALL_OBJS`; its host regression/source contract is not an L3 firmware-build claim. Physical-router L4 remains NOT VERIFIED.
-
-## Exact first action for the next GPT
-
-Fetch live main and the frozen backup, resolve THIS COMMIT to its full SHA, then inspect its exact-head IGMPproxy workflow. Diagnose any patch-application, production compile, sanitizer or source-contract failure from the exact job logs. Recheck XY-C1 #47661436101 for its own SHA only; do not transfer results to this commit.
+1. Poll exact current-main workflows and diagnose any failures from their own job logs; never attribute parent-SHA PASS to later source.
+2. Recheck XY-C1 #47661584179 and require Build, TRX verification and artifact upload on its actual source SHA before any L3 statement.
+3. Continue source-backed reliability repairs while builds are pending; preserve the frozen backup.
 
 ## Mandatory handoff checkpoint
 
