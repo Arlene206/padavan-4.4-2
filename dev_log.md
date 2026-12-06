@@ -1,3 +1,12 @@
+## 2026-12-06 UTC — Make BusyBox mv -n atomic against dangling links and raced targets
+
+- The firmware BusyBox 1.24 `mv -n` used `cp_mv_stat()` (which follows symlinks) and then plain `rename()`. A dangling destination symlink was misclassified as absent, and a regular target created between the stat and rename checks could be silently overwritten.
+- Use `lstat()` to recognize dangling destination links and Linux `renameat2(RENAME_NOREPLACE)` for the final atomic publication. On MIPS O32, provide the Linux 4.4 syscall-table number if the older uClibc headers do not expose it. If the syscall is unavailable, fail closed rather than falling back to a racy rename; likewise refuse the cross-filesystem copy fallback for `-n`.
+- Add BusyBox-built regressions for dangling links in both single- and multi-source forms and a deterministic `LD_PRELOAD` race injector that creates a destination after the lstat check but before publication.
+- Exact storage-host/BusyBox and XY-C1 firmware Actions are required; no result is assumed before the commit's workflows complete.
+
+---
+
 ## 2026-12-06 UTC — Fail closed when Optware default-hook stage names are exhausted
 
 - `optware_lifecycle_create_default_file()` tried up to 16 predictable private sibling directory names and set `_optware_default_stage_created` on successful exclusive `mkdir`, but never checked that flag after the loop. If all candidates already existed as real directories, it fell through and wrote `content` into the last directory even though the helper did not create or own it.

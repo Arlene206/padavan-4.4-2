@@ -16,6 +16,21 @@
 #include "libbb.h"
 #include "libcoreutils/coreutils.h"
 
+#if defined(__linux__)
+#include <sys/syscall.h>
+/* Linux 4.4 MIPS O32 uses syscall base 4000 and renameat2 offset 351. */
+#if !defined(__NR_renameat2) && defined(__mips__) && !defined(__mips64)
+#define __NR_renameat2 4351
+#endif
+#ifndef AT_FDCWD
+#define AT_FDCWD (-100)
+#endif
+#ifndef RENAME_NOREPLACE
+#define RENAME_NOREPLACE (1U << 0)
+#endif
+extern long syscall(long int __sysno, ...);
+#endif
+
 //usage:#define mv_trivial_usage
 //usage:       "[-finT] SOURCE DEST\n"
 //usage:       "or: mv [-fin] SOURCE... DIRECTORY"
@@ -47,6 +62,34 @@ static const char mv_longopts[] ALIGN1 =
 #define OPT_NO_TARGET_DIR (1 << 4)
 #define OPT_VERBOSE     ((1 << 3) * ENABLE_FEATURE_VERBOSE)
 
+/*
+ * stat(2) follows symlinks and reports a dangling destination as absent.
+ * For -n, recheck that one case with lstat(2), then rely on renameat2's
+ * atomic RENAME_NOREPLACE operation to close the check/rename race.
+ */
+static int mv_stat(const char *path, struct stat *path_stat, unsigned flags)
+{
+	int status = cp_mv_stat(path, path_stat);
+
+	if (status == 0 && (flags & OPT_NOCLOBBER))
+		status = cp_mv_stat2(path, path_stat, lstat);
+	return status;
+}
+
+static int mv_rename(const char *source, const char *dest, unsigned flags)
+{
+	if (!(flags & OPT_NOCLOBBER))
+		return rename(source, dest);
+
+#if defined(__linux__) && defined(__NR_renameat2)
+	return (int)syscall(__NR_renameat2, AT_FDCWD, source,
+			    AT_FDCWD, dest, RENAME_NOREPLACE);
+#else
+	/* Never emulate -n with a racy stat()+rename() sequence. */
+	errno = ENOSYS;
+	return -1;
+#endif
+}
 
 int mv_main(int argc, char **argv) MAIN_EXTERNALLY_VISIBLE;
 int mv_main(int argc, char **argv)
@@ -75,7 +118,7 @@ int mv_main(int argc, char **argv)
 	last = argv[argc - 1];
 
 	if (argc == 2) {
-		dest_exists = cp_mv_stat(last, &dest_stat);
+		dest_exists = mv_stat(last, &dest_stat, flags);
 		if (dest_exists < 0) {
 			return EXIT_FAILURE;
 		}
@@ -88,7 +131,7 @@ int mv_main(int argc, char **argv)
 
 	do {
 		dest = concat_path_file(last, bb_get_last_path_component_strip(*argv));
-		dest_exists = cp_mv_stat(dest, &dest_stat);
+		dest_exists = mv_stat(dest, &dest_stat, flags);
 		if (dest_exists < 0) {
 			goto RET_1;
 		}
@@ -110,10 +153,19 @@ int mv_main(int argc, char **argv)
 			}
 		}
 
-		if (rename(*argv, dest) < 0) {
+		if (mv_rename(*argv, dest, flags) < 0) {
 			struct stat source_stat;
 			int source_exists;
 
+			if ((flags & OPT_NOCLOBBER) && errno == EEXIST) {
+				/* A destination appeared after the preflight check. */
+				goto RET_0;
+			}
+			if ((flags & OPT_NOCLOBBER) && errno == EXDEV) {
+				/* The copy fallback cannot provide an atomic no-clobber publish. */
+				bb_error_msg("cannot move '%s' to '%s' across filesystems with -n", *argv, dest);
+				goto RET_1;
+			}
 			if (errno != EXDEV
 			 || (source_exists = cp_mv_stat2(*argv, &source_stat, lstat)) < 1
 			) {
