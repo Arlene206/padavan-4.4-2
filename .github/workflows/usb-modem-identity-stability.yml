@@ -675,7 +675,9 @@ jobs:
           wdm_identity = wdm.index("modem_node_file_read_identity(")
           wdm_preflight = wdm.index("modem_qmi_owner_session_preflight(")
           wdm_cleanup = wdm.index("modem_qmi_owner_hotplug_cleanup_allowed(")
-          wdm_unlink = wdm.index("unlink(QMI_CLIENT_ID)", wdm_cleanup)
+          wdm_unlink = wdm.index("config_file_unlink_staged(QMI_CLIENT_ID)", wdm_cleanup)
+          assert "unlink(QMI_CLIENT_ID)" not in wdm
+          assert '#include "config_file_sync.h"' in hotplug
           wdm_verify = wdm.index("verify_client_status = modem_qmi_status_file_read(", wdm_unlink)
           wdm_absent = wdm.index("modem_qmi_owner_markers_absent(", wdm_verify)
           wdm_owner_remove = wdm.index("modem_qmi_owner_file_remove(MODEM_NODE_DIR)", wdm_absent)

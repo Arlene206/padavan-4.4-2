@@ -1,3 +1,11 @@
+## 2026-12-06 — Align QMI hotplug source contracts with retry-safe CID removal
+
+- Exact `828e6e14` USB modem WDM/NDIS workflow #47682245504 failed only in its inline discovery/NDIS checker: line 356 still searched `unlink(QMI_CLIENT_ID)` after the WDM REMOVE path had moved to `config_file_unlink_staged(QMI_CLIENT_ID)`.
+- Exact `828e6e14` storage hotplug #47682245465 independently failed at line 103 of its embedded caller-graph checker for the same stale raw-unlink token. Updated both to require the bounded helper, reject raw CID unlink, and retain the pre-existing invalid-action guard ordering. `828e6e14` NVRAM audit #47682245559 PASS; its process inventory run #47682245480 PASS; the fail-closed process workflow is still running at this point. XY-C1 build run #47682245454 was in progress, so no hardware-level claim.
+- This is source-contract-only for the QMI implementation already committed as `828e6e14`; shared helper runtime/fault injection remains covered by the storage-host regression. Hardware L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Align process-lifecycle workflow with retry-safe printer PID cleanup
 
 - Exact `99bd5df4` process-lifecycle fail-closed run #47681809629 passed the earlier inventory steps but failed in its inline `Verify USB printer daemons require confirmed post-exec readiness` contract: it still required raw `unlink(pid_file)` and ordered the fork around that obsolete token.

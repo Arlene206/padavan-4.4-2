@@ -937,7 +937,9 @@ jobs:
           assert "safe unload was attempted" in sr_hotplug
           assert "sleep(1)" not in sg_hotplug and "sleep(1)" not in sr_hotplug
           wdm_hotplug = function_body(hotplug_usb, "mdev_wdm_main(")
-          assert wdm_hotplug.index("if (hotplug_action < 0)") < wdm_hotplug.index("unlink(QMI_CLIENT_ID)")
+          assert wdm_hotplug.index("if (hotplug_action < 0)") < wdm_hotplug.index("config_file_unlink_staged(QMI_CLIENT_ID)")
+          assert "unlink(QMI_CLIENT_ID)" not in wdm_hotplug
+          assert '#include "config_file_sync.h"' in hotplug_usb
 
           assert "tune_status = _eval(tune_argv, NULL, 0, NULL);" in sd_hotplug
           assert "disk tuning failed for %s" in sd_hotplug
