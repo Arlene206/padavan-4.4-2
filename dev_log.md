@@ -1,3 +1,13 @@
+## 2026-12-06 23:25 CST — Repair GPIO guest integration and mandatory handoff checkpoint contracts
+
+- Base main SHA: `9baaa9d6ccf4a784c590de243d88033463a430fa`. Exact-head Wireless #47666283451 passed steps 3–15, then its duplicated GPIO guest assertion block failed on the stale `return-saved_errno` expectation. The detailed checked read/write/readback ordering contract is already enforced by step 13; the GPIO-specific step now verifies both-band checked-transaction integration and retains all six button-route and radio-toggle assertions without duplicating the brittle guest ordering checks.
+- AI handoff validation #47666283396 failed because the live handoff checkpoint omitted the contract's literal mandatory checkpoint sentence, and the handoff heading used `## Cross-session execution mandate` instead of the required `# Cross-session execution mandate`. Restored both exact governance markers while retaining the anti-churn rule.
+- On this SHA, select-bounds #47666283364, MiniUPnP UDP #47666283326, and NFQUEUE #47666283309 PASS; workflow-size guard #47666283470 PASS. 802.1x #47666283412, HTTPD #47666283541 and XY-C1 #47666283478 were pending at this check; Build/TRX/artifact results are not inferred.
+- These are checker/handoff contract corrections only; no product source change or new L3/L4 claim. Physical-router L4 remains NOT VERIFIED.
+- Resulting commit: THIS COMMIT.
+
+---
+
 ## 2026-12-06 23:22 CST — Align GPIO guest contract with checked NVRAM reconciliation
 
 - Base main SHA: `6c223a6838ba81e07127b8324f80383a7ac1c353`. Product runtime behavior is unchanged by this checker-only slice.

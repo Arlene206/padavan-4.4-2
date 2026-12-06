@@ -26,9 +26,11 @@ Fetch live main and inspect THIS COMMIT's exact-head Wireless and AI docs push r
 
 ## Mandatory handoff checkpoint
 
+The checkpoint is mandatory; a document edit is conditional.
+Every session MUST perform a handoff checkpoint before ending.
 At session end compare live main, branch inventory, source baseline, exact-head Actions, verification boundary and first next action against this file. Update this checkpoint only when those facts materially change; do not create a no-op handoff commit.
 
-## Cross-session execution mandate
+# Cross-session execution mandate
 
 Each logical task must be one atomic main commit: create all blobs, one complete Git tree, one commit parented by the immediately observed main SHA, then update main non-forcibly with expected-SHA compare-and-swap. Never split multi-file work into partial commits, force-push, modify the frozen backup, or use a development branch or PR.
 
