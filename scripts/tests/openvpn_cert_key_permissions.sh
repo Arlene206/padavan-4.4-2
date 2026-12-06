@@ -398,8 +398,8 @@ fi
 rmdir "$SERVER_DIR/dh1024.pem"
 
 # A regular file that appears during DH generation must not be overwritten.
-if MOCK_MV_RACE_FILE_TARGET="$SERVER_DIR/dh1024.pem" \\
-	OPENSSL_MODE_LOG="$TMP/modes.log" OPENSSL_ARGS_LOG="$TMP/args.log" \\
+if MOCK_MV_RACE_FILE_TARGET="$SERVER_DIR/dh1024.pem" \
+	OPENSSL_MODE_LOG="$TMP/modes.log" OPENSSL_ARGS_LOG="$TMP/args.log" \
 	PATH="$TMP/bin:$PATH" bash "$TMP/openvpn-cert-test.sh" server >/dev/null 2>&1; then
 	echo "OpenVPN overwrote a regular DH target raced into dh1024.pem" >&2
 	exit 1

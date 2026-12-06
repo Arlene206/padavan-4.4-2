@@ -1,3 +1,10 @@
+## 2026-12-06 UTC — Repair DH publication branch after exact-target race guard
+
+- The initial DH destination-race patch retained the obsolete tail of the previous mv -fT error branch after inserting the new absent/existing publication split. The resulting extra else was identified during source review before the exact Action result was accepted.
+- Remove the obsolete branch tail and correct the new regression shell line continuations so the file-race case executes as one command. Re-run the OpenVPN shell syntax and full fault-injection suite on this complete tree.
+- No test result is inferred from the earlier malformed intermediate SHA.
+
+---
 ## 2026-12-06 UTC — Reject raced regular-file DH parameter destinations
 
 - `make_dh()` staged and verified generated parameters but unconditionally used `mv -fT` after its initial destination check. A regular file created at `dh1024.pem` while expensive DH generation ran could therefore be silently overwritten; the existing regression covered only a raced directory.

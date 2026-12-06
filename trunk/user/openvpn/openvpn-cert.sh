@@ -1145,12 +1145,6 @@ make_dh() {
       return "$dh_status"
     fi
   fi
-  else
-    dh_status=$?
-    func_cleanup_dh_stage || :
-    echo "Error: cannot publish DH parameters (status=$dh_status)" >&2
-    return "$dh_status"
-  fi
   if func_cleanup_dh_stage; then :
   else
     dh_status=$?
