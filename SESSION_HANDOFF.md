@@ -1,4 +1,10 @@
-## Current slice — Preserve unrelated symlinks during home-link restoration
+## Current slice — Complete exact-head home-link symlink guard and storage checker
+
+- Production source `98c188edcb2c68ed178a542bca649afba3e56c8b` now replaces `/home/admin` only when absent or an existing symlink whose readlink target is exactly `/home/root`. Unrelated symlinks, regular/special nodes, readlink errors and truncated targets are refused; deletion uses the shared EINTR-safe helper.
+- Checker follow-ups: `bb9615ad091129fc00ce059a0832521dad75d455` corrected the signed `ssize_t` bound matcher; `aea4eab544dc616e757e2491c9667d0a6265cab8` loaded both home-link policy/test sources before assertions.
+- Exact aea4 Storage hotplug regression #47680181590 PASS. Exact aea4 XY-C1 #47680181362 PASS as host-only, but firmware Build/TRX/artifact were skipped. No L3 claim. Physical router L4 NOT VERIFIED.
+
+## Previous slice — Preserve unrelated symlinks during home-link restoration
 
 - Parent: 53d3c0a71c350cfe4a173835160ce608ccb44de5; includes bounded unlink retry for home-link cleanup and corrected storage/process rollback source assertions.
 - The lstat gate still accepted every symlink at /home/admin. A dangling or file-target symlink to an unrelated path could be removed during USB eject cleanup.
@@ -16,18 +22,16 @@
 
 ## Current repository state
 
-- Main parent for this slice: 53d3c0a71c350cfe4a173835160ce608ccb44de5. Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807, unchanged/read-only.
-- Parent 8f2e66c8a5246717670a34f54c45c59e1e1fadeb Storage #47678548459 failed on a stale raw-unlink assertion after C compile/regression and caller graph passed.
-- Parent 5aef70821db4177b10182770b5fac35eb61e4686 added EINTR-safe /home/admin removal; Storage #47678807270 failed on stale checker contract. 5bce corrected media rollback checker; Storage #47679004177 then found a second raw-unlink assertion. e606 corrected that second assertion.
-- Exact 5bce XY-C1 #47679004090 PASS as host-only; firmware Build/TRX were skipped, so no L3. Parent e606 and 53d3 checker corrections now have their own Actions in progress or pending; poll exact SHA.
-- Parent f06e5348fdd4673c5b488f3afb4a1f17861e9a44 NFS #47678087103, Storage #47678086902, storage-enable #47678087078, Samba #47678086849 and NVRAM #47678087003 PASS; XY #47678086764 completed successfully.
-- New unrelated-symlink guard is pending exact Storage and XY-C1 checks. Physical router L4 remains NOT VERIFIED.
+- Live main: `aea4eab544dc616e757e2491c9667d0a6265cab8`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged/read-only.
+- Storage home-link production guard `98c188edcb2c68ed178a542bca649afba3e56c8b`; checker normalization `bb9615ad091129fc00ce059a0832521dad75d455`; source-binding correction `aea4eab544dc616e757e2491c9667d0a6265cab8`.
+- Exact aea4 Storage #47680181590 PASS. Exact aea4 XY-C1 #47680181362 is host-only PASS; Build/TRX/artifact skipped, so no L3. AI handoff #47680181376, HTTPD #47680181371, NFQUEUE #47680181461, MiniUPnP select/UDP #47680181343/#47680181401 and 802.1x #47680181338 PASS.
+- Process lifecycle #47679813731 PASS (141 steps) on predecessor `2cef8971f28898c5c937567ad459478c8ebb575a`; do not attribute it to aea4. Physical router L4 remains NOT VERIFIED.
 
 ## Active task
 
-1. Verify exact-head Storage regression/source contract for unrelated symlink targets and readlink error/oversize handling.
-2. Poll this slice's Storage, Process/NVRAM and XY-C1 runs by exact SHA. L3 requires Build, TRX verification and artifact upload on the same production SHA.
-3. Track 53d3/e606/5bce/5aef/8f workflows independently; do not transfer evidence across commits. Continue separate caller-backed work when the gates progress. Frozen backup remains untouched.
+1. Resume with one distinct caller-backed P1/P2 issue; do not repeat the completed home-link or checker audits.
+2. For production changes, inspect exact-SHA host tests and XY-C1. Host-only success is not firmware L3.
+3. Maintain main-only atomic commits with expected-SHA updates; leave backup untouched.
 
 ## Verification boundary
 
@@ -43,7 +47,7 @@
 
 ## Exact first action for the next GPT
 
-Fetch live main and inspect exact-head Storage tests/source contract. Require restore_home_dir() to accept only an existing symlink whose readlink target is exactly /home/root or a missing /home/admin path; unrelated symlinks and readlink failures must be rejected before EINTR-safe unlink. Poll this SHA's Storage, Process/NVRAM and XY-C1 Build/TRX/artifact; claim L3 only when Build, TRX and artifact all pass on one exact SHA.
+Fetch live main and choose a distinct caller-backed reliability item from the roadmap. Do not repeat storage `/home/admin` or checker work: exact aea4 Storage #47680181590 already PASS. XY-C1 #47680181362 was host-only with Build/TRX/artifact skipped; no L3 claim.
 
 ## Mandatory handoff checkpoint
 

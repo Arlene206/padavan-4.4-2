@@ -1,3 +1,10 @@
+## 2026-12-06 — Exact-head storage hotplug regression green
+
+- Exact main `aea4eab544dc616e757e2491c9667d0a6265cab8`: USB storage hotplug stability #47680181590 PASS after the checker loaded both `storage_home_link_policy.h` and `tests/storage_home_link_policy.c`. This closes the consecutive checker-only failures on 98c/bb961; the production readlink guard and GNU89 policy regression passed the full workflow.
+- Exact-head XY-C1 #47680181362 PASS as host-only; firmware Build, TRX verification and artifact upload were skipped, so this is not L3. AI handoff #47680181376, HTTPD #47680181371, NFQUEUE #47680181461, MiniUPnP select/UDP #47680181343/#47680181401 and 802.1x #47680181338 PASS. Physical router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Load home-link policy inputs in storage source checker
 
 - Exact `bb9615ad` Storage hotplug run #47679894864 passed all preceding storage regressions and the media-link source contracts, then exposed a checker-only `NameError`: the newly added home-link policy assertions referenced `storage_home_link_policy` and `home_link_test` without loading those two files.
