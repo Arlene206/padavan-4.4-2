@@ -1,3 +1,11 @@
+## 2026-12-06 UTC — Model configured sshd executable in PID lifecycle regression
+
+- Exact process lifecycle run #47609577432 on SHA `ff6067c4d2533edfc0e63e9f5e43697c87684d06` failed after `sshd_process_start_time()` began requiring `/proc/PID/exe` to match the resolved configured `sshd_bin` path.
+- The test extracts functions from `sshd.sh` without executing its top-level global assignments, so its `sshd_bin` variable was unset and its fake `/proc` tree did not contain an `exe` link. This was a fixture gap exposed by the stronger production identity check.
+- Define executable fixtures explicitly, create `/proc/PID/exe` links for fake sshd processes, and add a regression proving a root process with a spoofed `comm=sshd` but a different executable is rejected without a signal.
+- Re-run the exact process lifecycle workflow on the new main SHA; this commit changes tests only, not daemon behavior.
+
+---
 ## 2026-12-06 UTC — Include renamed DNS Forwarder processes in lifecycle snapshots
 
 - DNS Forwarder validated every PID returned by `pidof`, but treated a successful partial `pidof` result as a complete inventory. A second instance with the same executable and a changed `comm` name could be omitted from stop/restart, leaving a live daemon after success.

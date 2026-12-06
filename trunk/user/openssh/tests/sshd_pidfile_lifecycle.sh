@@ -21,7 +21,14 @@ sed -n \
 }
 
 . "$TMP_DIR/functions.sh"
-dir_storage="$TMP_DIR/hostkeys"
+
+# The extracted production functions do not include the script-level globals.
+# Model the configured daemon executable and the /proc/PID/exe symlink.
+sshd_bin="$TMP_DIR/sshd"
+sshd_other_bin="$TMP_DIR/not-sshd"
+: > "$sshd_bin"
+: > "$sshd_other_bin"
+chmod 755 "$sshd_bin" "$sshd_other_bin"dir_storage="$TMP_DIR/hostkeys"
 SSHD_STORAGE_TEST_OWNER=$(id -u)
 SSHD_STORAGE_TEST_STAT_FAIL=0
 stat()
@@ -73,6 +80,7 @@ make_sshd_process()
 	process_pid="$1"
 	process_start_time="$2"
 	mkdir -p "$SSHD_PROC_ROOT/$process_pid"
+	ln -s "$sshd_bin" "$SSHD_PROC_ROOT/$process_pid/exe"
 	printf '%s\n' sshd > "$SSHD_PROC_ROOT/$process_pid/comm"
 	printf 'Uid:\t0\t0\t0\t0\n' > "$SSHD_PROC_ROOT/$process_pid/status"
 	printf '%s\n' \
@@ -88,6 +96,21 @@ func_reload
 	echo "valid sshd PID file did not signal exactly its verified PID" >&2
 	exit 1
 }
+
+# A root process can spoof comm=sshd; its executable must also match sshd_bin.
+rm -f "$SSHD_PROC_ROOT/4242/exe"
+ln -s "$sshd_other_bin" "$SSHD_PROC_ROOT/4242/exe"
+: > "$MOCK_SIGNAL_LOG"
+if func_reload; then
+	echo "reload accepted a root process with comm=sshd but a different executable" >&2
+	exit 1
+fi
+[ ! -s "$MOCK_SIGNAL_LOG" ] || {
+	echo "reload signalled a process whose executable did not match sshd_bin" >&2
+	exit 1
+}
+rm -f "$SSHD_PROC_ROOT/4242/exe"
+ln -s "$sshd_bin" "$SSHD_PROC_ROOT/4242/exe"
 
 # A stale PID which now belongs to a different process must never be signalled.
 printf '%s\n' httpd > "$SSHD_PROC_ROOT/4242/comm"
