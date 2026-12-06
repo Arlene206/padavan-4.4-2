@@ -1,6 +1,6 @@
 ## Current repository state
 
-- Main-only continuous development; concurrent sessions may move main, so fetch live ref and exact-head Actions at every start. Parent before current AliyunDrive procfs kernel-thread/zombie inventory fix: `de57648de059d86511c421155b3a868c172c0265`; the AliDDNS retry-lock reader/test fixes are in `4a498130` and `de57648`.
+- Main-only continuous development; concurrent sessions may move main, so fetch live ref and exact-head Actions at every start. Current source baseline before DHCPv6 DUID cleanup hardening: `a67b4cb0d1dba9899ea5fada914f25140d9b50d7`. AliyunDrive procfs kernel-thread/zombie inventory fix is in `a67b4cb`; AliDDNS retry-lock reader/test fixes are in `4a498130` and `de57648`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only.
 - Storage code sequence: safe-remove swapoff errno `1ab8d64921ad7ddeac7e985c7627c3ce0fd45383`; physical eject failure errno `3a7af8c1f8756e3542d3fcef2f57032d88283e50`; per-disk errno `2e80077c41b64f1ce0775be90756d92ffb946996`; wrapper errno across unlock/retry `2872b83a8e8402d5139849c34ca017802e026edd`; safe-remove inventory normalization `91203969c54a8c43c69c39735405db40a439c5f4`; physical-eject swap/partition/mount inventory normalization `8201f145020e1e0b1f4bf44c93ca6643d3fb1744`.
 - CI order: exact 9120 storage #47638998915 and HTTPD #47638999014 failed due old assertion requiring unlock before first result test; `2be53aeb` replaced assertion but its embedded Python block had bad YAML indentation, making HTTPD #47639365212 and storage #47639364146 immediately fail with zero jobs. This follow-up replaces the entire region with uniformly YAML-indented Python lines (10 spaces); no source code changed.
@@ -8,11 +8,13 @@
 
 ## Active task
 
-1. Verify the AliyunDrive lifecycle workflow for this procfs fix: kthread/zombie skip, zombie-only pidof reconciliation, stable executable identity, and source-checker contracts. Keep AliDDNS retry-lock validation pending until its exact-head suite passes.
+1. Verify the exact-head DHCPv6 configuration publication workflow for the DUID cleanup change: compile/run the safe-file policy tests and check the source contract for checked close/unlink cleanup with primary-error preservation.
 2. Check XY-C1 Build/TRX/artifact for the newest production-source SHA; require all three stages PASS on the same SHA before claiming L3.
-3. Continue with another independent caller-backed reliability issue while any Actions are pending; do not touch the frozen backup.
+3. Continue with another independent source-backed reliability issue while Actions are pending; do not touch the frozen backup.
 
 ## Verification boundary
+
+- Exact `a67b4cb0d1dba9899ea5fada914f25140d9b50d7`: AliyunDrive lifecycle #47642662402 PASS (MIPSel daemon QEMU, lifecycle regression and source/RC integration contracts); process lifecycle inventory #47642662399 PASS; AI handoff #47642662403 PASS; HTTPD #47642662407 PASS; 802.1x #47642662408 PASS; MiniUPnP NFQUEUE #47642662362 PASS, select bounds #47642662386 PASS and UDP framing #47642662392 PASS. XY-C1 #47642662373 was still IN_PROGRESS at Build; TRX and artifact upload pending. AliDDNS exact `de57648de059d86511c421155b3a868c172c0265` #47642372114 PASS and process inventory/lifecycle #47642372179 PASS.
 
 - Exact `de57648de059d86511c421155b3a868c172c0265`: process lifecycle inventory #47642372092 PASS and AI handoff #47642372310 PASS; AliDDNS #47642372114 and process inventory/lifecycle #47642372179 were still IN_PROGRESS at last read. XY-C1 #47642051642 on production source `4a498130` remained IN_PROGRESS at Build, with TRX/artifact pending.
 
@@ -22,11 +24,11 @@
 - Exact `356d419c95acfff8a11b11e24e53b8d1fa7ecd0b`: AI handoff #47641844125 PASS; AliDDNS #47641844191 FAILED at the symlink-lock assertion because escaped parameter expansions prevented parent-path resolution. Production fix landed in `4a498130`.
 - Exact `4a4981304c91fabb089464f6bdc49ec6b3a7b787`: AliDDNS #47642051513 FAILED only after the existing symlink/oversized/multiline/valid-19 tests passed; the new-lock test incorrectly expected a `cat` call even though a missing lock is intentionally returned as MISSING without reading it. Process lifecycle/inventory #47642051554 also failed at that AliDDNS subtest. XY-C1 #47642051642 was still in progress at firmware build; TRX/artifact pending.
 - Checker-only correction `fb69c7985ce0c5225b385ff108b8230a0cc4c3e3` moves `lock_reader` extraction before first use and asserts both path expansions are live shell parameter expansions, not backslash-literals. This commit corrects the new-lock test to require zero reads before creation and relies on the final contents check to verify the complete spaced pathname. Exact-head AliDDNS validation is pending.
-- This correction's exact-head Actions are pending. MIPS/uClibc runtime and physical router L4 NOT VERIFIED. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only.
+- The next DHCPv6 DUID cleanup change's exact-head Actions are pending. AliyunDrive's bundled MIPSel daemon passed QEMU on `a67b4cb`; broader MIPS/uClibc runtime and physical router L4 remain NOT VERIFIED. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only.
 
 ## Exact first action for the next GPT
 
-Fetch live main and exact-head Actions. Verify AliyunDrive kthread/zombie inventory regressions and the source checker; inspect the exact-head process-inventory/lifecycle results. Also refresh AliDDNS after the newly-created lock test adjustment and inspect XY-C1 Build/TRX/artifact. If these remain pending, move to another independent source-backed reliability slice; never touch the frozen backup.
+Fetch live main and exact-head Actions. Verify DHCPv6 DUID cleanup contracts and exact-head Actions. Inspect XY-C1 Build/TRX/artifact for `a67b4cb` (its firmware job was still building at handoff). Then take another independent source-backed task; never touch the frozen backup.
 
 ## Mandatory handoff checkpoint
 

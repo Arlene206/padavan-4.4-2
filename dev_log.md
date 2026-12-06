@@ -1,3 +1,9 @@
+## 2026-12-06 19:18 CST (UTC+8) — Report DHCPv6 DUID cleanup failures without losing the primary error
+
+- Review of `start_dhcp6c()` found both DUID setup failure paths (`fdopen()` failure and short/failed `fwrite()`/`fclose()`) ignored the return value of cleanup `close()`/`unlink()`. A failed unlink could leave an incomplete file at `/tmp/dhcp6c_duid`; the caller did fail startup, but the leftover artifact and cleanup failure were not reported, making subsequent safe-file rejection difficult to diagnose.
+- Both branches now capture cleanup statuses/errno, report non-ENOENT removal failures, and route the result through the shared `dhcp6c_duid_failure_errno()` policy so cleanup cannot replace the original operation error. The DHCPv6 publication workflow's source contract now verifies both paths; the shared DUID policy regression already covers primary-vs-cleanup errno precedence and runs under GNU89, ASan and UBSan.
+- Parent main `a67b4cb0d1dba9899ea5fada914f25140d9b50d7`. Exact a67 AliyunDrive #47642662402 PASS (QEMU, lifecycle and source/RC); process inventory #47642662399 PASS; AI #47642662403 PASS; HTTPD #47642662407 PASS; 802.1x #47642662408 PASS; MiniUPnP NFQUEUE #47642662362, select #47642662386 and UDP #47642662392 PASS. XY-C1 #47642662373 remained IN_PROGRESS at Build, TRX/artifact pending. De576 AliDDNS #47642372114 and process inventory/lifecycle #47642372179 PASS. Exact-head DHCPv6 publication Actions pending. Router hardware L4 NOT VERIFIED.
+
 ## 2026-12-06 19:11 CST (UTC+8) — Exclude kernel threads and zombies from AliyunDrive executable inventory
 
 - The AliyunDrive procfs fallback treated every same-UID PID with an unreadable `/proc/PID/exe` as UNKNOWN. On the root-run Padavan service this includes normal Linux kernel threads (PF_KTHREAD) and zombie/dead tasks, which have no userspace executable and must not poison a userspace daemon inventory.

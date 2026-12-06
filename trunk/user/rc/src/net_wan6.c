@@ -2453,6 +2453,7 @@ int start_dhcp6c(char *wan_ifname, int *client_started)
 		} __attribute__ ((__packed__)) duid3;
 		int duid_write_status, duid_write_errno;
 		int duid_close_status, duid_close_errno;
+		int duid_unlink_status, duid_unlink_errno;
 
 		/* generate IAID from the last 20 bits of WAN MAC */
 		ia_id = ((unsigned int)(ea[3] & 0x0f) << 16) |
@@ -2486,8 +2487,21 @@ int start_dhcp6c(char *wan_ifname, int *client_started)
 		fp = fdopen(duid_fd, "wb");
 		if (!fp) {
 			duid_error = errno ? errno : EIO;
-			close(duid_fd);
-			unlink(duid_file);
+			duid_close_status = close(duid_fd);
+			duid_close_errno = duid_close_status != 0 ? (errno ? errno : EIO) : 0;
+			duid_unlink_status = unlink(duid_file);
+			duid_unlink_errno = duid_unlink_status != 0 ? (errno ? errno : EIO) : 0;
+			if (duid_close_status != 0)
+				logmessage("DHCPv6 WAN Client",
+					   "cannot close DUID descriptor after stream setup failure (errno=%d)",
+					   duid_close_errno);
+			if (duid_unlink_status != 0 && duid_unlink_errno != ENOENT)
+				logmessage("DHCPv6 WAN Client",
+					   "cannot remove incomplete DUID after stream setup failure (errno=%d)",
+					   duid_unlink_errno);
+			duid_error = dhcp6c_duid_failure_errno(
+				duid_error, duid_close_status, duid_close_errno,
+				duid_unlink_status, duid_unlink_errno);
 			logmessage("DHCPv6 WAN Client",
 				   "cannot open DUID stream (errno=%d)", duid_error);
 			errno = duid_error;
@@ -2522,7 +2536,14 @@ int start_dhcp6c(char *wan_ifname, int *client_started)
 			duid_write_status, duid_write_errno,
 			duid_close_status, duid_close_errno);
 		if (duid_error != 0) {
-			unlink(duid_file);
+			duid_unlink_status = unlink(duid_file);
+			duid_unlink_errno = duid_unlink_status != 0 ? (errno ? errno : EIO) : 0;
+			if (duid_unlink_status != 0 && duid_unlink_errno != ENOENT)
+				logmessage("DHCPv6 WAN Client",
+					   "cannot remove incomplete DUID after write failure (errno=%d)",
+					   duid_unlink_errno);
+			duid_error = dhcp6c_duid_failure_errno(
+				duid_error, 0, 0, duid_unlink_status, duid_unlink_errno);
 			logmessage("DHCPv6 WAN Client",
 				   "incomplete DUID file write (errno=%d)", duid_error);
 			errno = duid_error;
