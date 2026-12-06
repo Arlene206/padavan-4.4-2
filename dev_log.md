@@ -1,3 +1,9 @@
+## 2026-12-06 — Update networkmap socket-policy output contract
+
+- Exact-head networkmap workflow #47659373423 compiled and ran all GNU89 ASan/UBSan regressions successfully, including the new UDP request-send test. The broader lifecycle/source checks passed.
+- The final checker failed only because an existing assertion still expected the previous test PASS label, while the test now prints the expanded label including exact UDP request semantics. Updated the expected output token; no production or test behavior changed.
+- Exact-head Actions for THIS checker-only follow-up are pending at publication. Parent AI handoff #47659373393 and MiniUPnP NFQUEUE #47659373372 are PASS.
+
 ## 2026-12-06 — Retry interrupted networkmap ASUS and NBNS UDP requests
 
 - The ASUS IBOX-info and NBNS discovery paths each used a one-shot `sendto()`; a transient `EINTR` aborted the probe even though the sockets already had bounded send/receive timeouts.

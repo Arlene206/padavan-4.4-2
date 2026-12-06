@@ -1,27 +1,27 @@
 ## Current repository state
 
-- Main-only continuous development. The latest source slice retries interrupted ASUS IBOX-info and NBNS UDP discovery requests and is committed in THIS COMMIT; resolve its actual full SHA from live main before more writes.
+- Main-only continuous development. The networkmap UDP request retry change is in parent `b3a0f26e3d63a86db5340461f28a263f82f8a525`; its runtime regression passed. This follow-up updates the stale checker output string only.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only.
-- Parent `3434742e9e779cb342ba2bb9c3be9b11b6f7c21b`: networkmap signal-stability #47658929721 PASS after the previous checker assertion was repaired; AI handoff #47658929795 PASS; HTTPD #47658929836 PASS; 802.1x #47658929838 PASS; MiniUPnP select #47658929793 PASS; MiniUPnP UDP #47658929762 PASS; MiniUPnP NFQUEUE #47658929767 PASS.
-- New change: the ASUS IBOX-info and NBNS UDP request paths used single-shot `sendto()`; transient EINTR caused a local probe failure. `networkmap_socket_sendto_exact_with()` now retries up to eight interruptions, accepts only a full datagram, converts short positive sends to EIO, and preserves other errors. Both production request paths use the wrapper. AF_UNIX datagram tests cover retry, exact delivery, exhaustion, no delivery, short sends, error preservation and invalid arguments.
-- XY-C1 firmware run #47658753297 is attached to the production-source commit `e0f27b83d8146787c1c912adc691f79924f788fc`. At last poll all 47 host validation/source-contract steps had passed; production Build was still IN_PROGRESS, and TRX output verification/artifact upload had not run. The intervening checker-only commit did not modify firmware production inputs. Physical router/USB printer L4 NOT VERIFIED.
+- Parent `3434742e9e779cb342ba2bb9c3be9b11b6f7c21b`: networkmap #47658929721 PASS, AI handoff #47658929795 PASS, HTTPD #47658929836 PASS, 802.1x #47658929838 PASS, MiniUPnP select #47658929793 PASS, UDP #47658929762 PASS, NFQUEUE #47658929767 PASS.
+- Parent `b3a0f26e3d63a86db5340461f28a263f82f8a525`: networkmap #47659373423 FAILED only in source checker on the old socket-policy PASS output label. All 13 runtime regressions, including new UDP send EINTR/atomicity regression, passed; networkmap signal-deferral/lifecycle contract printed PASS before the stale output-label assertion. AI handoff #47659373393 PASS; MiniUPnP NFQUEUE #47659373372 PASS. NVRAM, HTTPD, 802.1x, MiniUPnP select/UDP and process inventory were still pending at last poll.
+- XY-C1 firmware validation #47659373398 is attached to the same production-source SHA `b3a0f26e3d63a86db5340461f28a263f82f8a525`. It was still in early checkout/setup at last poll. Physical router/USB-printer L4 NOT VERIFIED.
 
 ## Active task
 
-1. Poll the exact-head networkmap signal-stability run for THIS COMMIT; require the socket-timeout/UDP-send GNU89 ASan/UBSan test and complete source checker to PASS.
-2. Poll XY-C1 #47658753297 for unchanged production-source SHA `e0f27b83d8146787c1c912adc691f79924f788fc` through Build, TRX verification and artifact upload; do not claim L3 until all three pass.
-3. Continue independent source-backed reliability work while Actions are pending. Preserve the frozen backup.
+1. Poll the exact-head networkmap source-contract workflow for THIS checker-fix commit; require all GNU89 ASan/UBSan regressions and all checker assertions to PASS.
+2. Poll XY-C1 #47659373398 on production source SHA `b3a0f26e3d63a86db5340461f28a263f82f8a525` through Build, TRX output verification and artifact upload.
+3. Continue independent source-backed work while Actions are pending. Preserve the frozen backup.
 
 ## Verification boundary
 
-- Parent `3434742e9e779cb342ba2bb9c3be9b11b6f7c21b`: exact-head networkmap #47658929721 PASS; AI handoff #47658929795 PASS; HTTPD #47658929836 PASS; 802.1x #47658929838 PASS; MiniUPnP select/UDP/NFQUEUE #47658929793/#47658929762/#47658929767 PASS.
-- Exact-head validation for this UDP request-send change is pending at publication.
-- XY-C1 #47658753297 was still at production Build; TRX verification and upload were not verified. No L3 claim is made.
-- Physical router and USB printer hardware L4 remain NOT VERIFIED.
+- Parent `b3a0f26e3d63a86db5340461f28a263f82f8a525`: networkmap run #47659373423 failed only because checker line 928 still expected `networkmap discovery socket timeouts, bounded TCP connect and complete HTTP writes: PASS`. The test itself printed the updated exact-UDP-request PASS label and exited successfully. The stale expectation is updated in THIS commit.
+- Parent AI handoff #47659373393 PASS and MiniUPnP NFQUEUE #47659373372 PASS. Other exact-head workflows were pending at last poll.
+- XY-C1 #47659373398 was in early workflow setup; build/TRX/artifact states not verified.
+- Physical router and USB-printer L4 remain NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch live main and the frozen backup; resolve THIS COMMIT to its complete SHA. Poll the networkmap workflow for this exact commit and diagnose any compile, sanitizer or source-contract failure from its logs. Poll XY-C1 #47658753297 for production input SHA `e0f27b83d8146787c1c912adc691f79924f788fc`; require Build, TRX output verification and artifact upload all complete successfully before reporting firmware L3. Keep physical hardware L4 marked NOT VERIFIED.
+Fetch live main and frozen backup and resolve THIS checker-fix commit to its actual SHA. Poll its exact-head networkmap workflow, ensuring the stale output-label assertion is gone and all tests/checks pass. Poll XY-C1 #47659373398 for source SHA `b3a0f26e3d63a86db5340461f28a263f82f8a525` through Build, TRX verification and artifact upload. Diagnose failures from exact job logs before continuing.
 
 
 ## Mandatory handoff checkpoint

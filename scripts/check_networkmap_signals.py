@@ -923,7 +923,7 @@ for expected in (
     "fake_fail_option = SO_SNDTIMEO",
     "fake_fail_option = SO_RCVTIMEO",
     "fake_fail_errno = 0",
-    "networkmap discovery socket timeouts, bounded TCP connect and complete HTTP writes: PASS",
+    "networkmap discovery socket timeouts, bounded TCP connect, complete HTTP writes and exact UDP requests: PASS",
 ):
     assert expected in socket_timeout_test, expected
 
@@ -956,7 +956,7 @@ for token in (
     "test_immediate_connect_error_is_preserved",
     "test_fcntl_restore_failure_fails_closed",
     "test_invalid_connect_inputs_fail_before_syscalls",
-    "networkmap discovery socket timeouts, bounded TCP connect and complete HTTP writes: PASS",
+    "networkmap discovery socket timeouts, bounded TCP connect, complete HTTP writes and exact UDP requests: PASS",
 ):
     assert token in socket_timeout_test, token
 
@@ -999,6 +999,6 @@ for expected in (
     'fake_send_script[2] = 8',
     'fake_send_script[0] = 0',
     "fake_send_errno[0] = EINTR",
-    "networkmap discovery socket timeouts, bounded TCP connect and complete HTTP writes: PASS",
+    "networkmap discovery socket timeouts, bounded TCP connect, complete HTTP writes and exact UDP requests: PASS",
 ):
     assert expected in socket_timeout_test, expected
