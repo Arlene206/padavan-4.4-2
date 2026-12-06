@@ -99,7 +99,22 @@ assert "stage_path[0] = '\\0';" in stage_publish
 assert stage_publish.index("rename(stage_path, destination)") < stage_publish.index("stage_path[0] = '\\0';")
 assert stage_publish.index("stage_path[0] = '\\0';") < stage_publish.index("config_file_sync_parent(destination)")
 assert 'doSystem("rm -rf %s", stage_path)' in stage_discard
-copy_policy_compact = " ".join(copy_policy.split())
+copy_policy_compact = "".join(copy_policy.split())
+for marker in (
+    "ops->copy_into_stage(context,source,stage_path)",
+    "ops->prepare_stage(context,source,stage_path)",
+    "ops->validate_stage(context,stage_path)",
+    "ops->sync_stage(context,stage_path)",
+    "ops->publish_stage(context,stage_path,destination)",
+    "ops->discard_stage(context,stage_path)",
+    "errno=status;",
+    "config_file_open_parent_dir(directory_path,directory_name,sizeof(directory_name))",
+    "fstatat(dirfd(directory),entry->d_name,&path_stat,AT_SYMLINK_NOFOLLOW)",
+    "S_ISLNK(path_stat.st_mode)",
+    "config_file_sync_fd(entry_fd)",
+    "returnconfig_file_sync_fd(directory_fd);",
+):
+    assert marker in copy_policy_compact, marker
 for marker in (
     "ops->copy_into_stage(context, source, stage_path)",
     "ops->prepare_stage(context, source, stage_path)",
