@@ -837,6 +837,7 @@ int gen_ralink_config_5g(int disable_autoscan);
 int getPIN(void);
 int setPIN(const char *pin);
 int getBootVer(void);
+int get_apcli_connected_status(const char *ifname, int *connected);
 int get_apcli_connected(const char *ifname);
 int check_regspec_code(const char *spec);
 

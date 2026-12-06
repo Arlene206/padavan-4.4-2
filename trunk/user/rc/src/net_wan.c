@@ -8029,8 +8029,16 @@ get_wan_wisp_active_status(int *p_is_active, int *p_has_link)
 		return status;
 	}
 
-	if (*p_is_active && p_has_link)
-		*p_has_link = get_apcli_connected(man_ifname);
+	if (*p_is_active && p_has_link) {
+		status = get_apcli_connected_status(man_ifname, p_has_link);
+		if (status != 0) {
+			errno = status;
+			logmessage(LOGNAME,
+				   "cannot verify AP-client association on %s (status=%d)",
+				   man_ifname, status);
+			return status;
+		}
+	}
 	return 0;
 }
 

@@ -2852,22 +2852,46 @@ wl_ioctl(const char *ifname, int cmd, struct iwreq *pwrq)
 }
 
 int
-get_apcli_connected(const char *ifname)
+get_apcli_connected_status(const char *ifname, int *connected)
 {
 	struct iwreq wrq;
+	int ioctl_status, status;
+	size_t ifname_len;
+
+	if (!connected)
+		return EINVAL;
+	*connected = 0;
+	if (!ifname)
+		return EINVAL;
+	ifname_len = strnlen(ifname, IFNAMSIZ);
+	if (ifname_len == 0 || ifname_len >= IFNAMSIZ)
+		return EINVAL;
 
 	memset(&wrq, 0, sizeof(struct iwreq));
 	wrq.u.ap_addr.sa_family = ARPHRD_ETHER;
+	ioctl_status = wl_ioctl(ifname, SIOCGIWAP, &wrq);
+	status = wireless_apcli_connected_status(
+		ioctl_status,
+		(const unsigned char *)wrq.u.ap_addr.sa_data,
+		6, connected);
+	if (status != 0)
+		errno = status;
+	else
+		errno = 0;
+	return status;
+}
 
-	if (wl_ioctl(ifname, SIOCGIWAP, &wrq) >= 0) {
-		if (wrq.u.ap_addr.sa_data[0] ||
-		    wrq.u.ap_addr.sa_data[1] ||
-		    wrq.u.ap_addr.sa_data[2] ||
-		    wrq.u.ap_addr.sa_data[3] ||
-		    wrq.u.ap_addr.sa_data[4] ||
-		    wrq.u.ap_addr.sa_data[5])
-			return 1;
+
+int
+get_apcli_connected(const char *ifname)
+{
+	int connected = 0;
+	int status;
+
+	status = get_apcli_connected_status(ifname, &connected);
+	if (status != 0) {
+		errno = status;
+		return 0;
 	}
-
-	return 0;
+	return connected;
 }

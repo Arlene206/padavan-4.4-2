@@ -306,6 +306,7 @@ on:
       - "trunk/user/httpd/src/httpd_watchdog_stop_policy.h"
       - "trunk/user/httpd/src/aidisk.c"
       - "trunk/user/rc/src/net_wan.c"
+      - "trunk/user/rc/src/wireless_ioctl_policy.h"
       - "trunk/user/rc/src/wan_ipv4_connectivity_policy.h"
       - "trunk/user/rc/src/ppp_demand_address_policy.h"
       - "trunk/user/rc/src/dhcp_route_ownership.h"
