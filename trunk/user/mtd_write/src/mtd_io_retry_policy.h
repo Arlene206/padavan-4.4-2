@@ -170,7 +170,7 @@ mtd_io_ioctl_no_retry(mtd_io_ioctl_fn ioctl_file, int fd,
 }
 
 /* Reset only after observable positive I/O progress. */
-static void mtd_io_retry_progress(unsigned int *interruptions)
+static inline void mtd_io_retry_progress(unsigned int *interruptions)
 {
     if (interruptions) *interruptions = 0;
 }

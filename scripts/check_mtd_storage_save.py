@@ -219,7 +219,7 @@ assert "if (command_status != 0)" in main_erase
 assert "goto sync_and_exit;" in main_erase
 assert "if (mtd_erase(device) < 0)" in mtd_writer
 assert "sync_and_exit:" in mtd_writer
-assert "ioctl(context->fd, MEMERASE, &erase_info) < 0" in mtd_writer
+assert "mtd_io_ioctl_no_retry(ioctl, context->fd, MEMERASE, &erase_info) < 0" in mtd_writer
 for token in (
     "test_success_skips_bad_blocks",
     "test_erase_failure_is_reported_after_remaining_blocks",
@@ -363,6 +363,7 @@ assert "mtd_io_ioctl_no_retry(ioctl, context->fd, MEMERASE, &erase_info)" in mtd
 assert "ioctl (fd, MEMERASE" not in mtd_writer
 assert "ioctl(context->fd, MEMERASE" not in mtd_writer
 assert "mtd_io_ioctl_no_retry" in mtd_io_retry_header
+assert "static inline void mtd_io_retry_progress(unsigned int *interruptions)" in mtd_io_retry_header
 assert "errno = 0;" in mtd_io_retry_header[mtd_io_retry_header.index("mtd_io_ioctl_no_retry"):mtd_io_retry_header.index("/* Reset only after observable")]
 assert "if (result < 0 && errno == 0)" in mtd_io_retry_header
 for token in (

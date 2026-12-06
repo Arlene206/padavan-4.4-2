@@ -1,3 +1,12 @@
+## 2026-12-06 14:12 CST (UTC+8) — Fix MTD no-retry regression compile and source contract
+
+- Exact MTD workflow #47615877133 on SHA `b8c2062be01c549e632076183d3461f9f41ce684` failed at step 17, compiling the newly added host test with `-Werror`. The test includes the shared policy header in a translation unit that does not call `mtd_io_retry_progress()`; its header-local `static void` declaration triggered `-Wunused-function`. The earlier isolated harness did not include the complete policy header, so it did not reproduce this exact warning.
+- Changed the header-local utility to `static inline void`, consistent with the other header helpers. No retry behavior or production call sequence changed.
+- Also caught a stale source-check assertion that still expected raw `ioctl(context->fd, MEMERASE, ...)`; update it to require the new `mtd_io_ioctl_no_retry(...)` call. That checker had been skipped after the compile failure, so no checker PASS was claimed.
+- All earlier MTD workflow steps on `b8c2062be01c549e632076183d3461f9f41ce684` (shell syntax, save/load/restore, BusyBox archive safety, backup integrity, numeric parsing, image read/seek, erase, rollover, offset, buffer and unlock tests) passed before this first failure. The new regression compile failed as above; checker and later steps were skipped.
+- XY-C1 run #47615877138 on `b8c2062be01c549e632076183d3461f9f41ce684` was still in progress at first inspection. The correction commit triggers fresh exact-head MTD and XY-C1 validation; do not combine statuses across SHAs.
+- No local target build or hardware validation is claimed.
+
 ## 2026-12-06 14:05 CST (UTC+8) — Normalize errno for non-retryable MTD erase ioctls
 
 - Base `main` SHA: `a33656a4480600c302feec7efb7a5f06c298684d`.

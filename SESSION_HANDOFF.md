@@ -1,7 +1,7 @@
 ## Current checkpoint — 2026-12-06 UTC
 
 Live repository state at handoff:
-- `main` parent at this checkpoint: `a33656a4480600c302feec7efb7a5f06c298684d`; this atomic MTD source/test/handoff commit advances it (result SHA: THIS COMMIT). The production change adds a single-shot destructive-ioctl wrapper and replaces both `MEMERASE` call sites; the remaining firmware validation must run on this exact commit.
+- `main` parent for the MTD correction: `b8c2062be01c549e632076183d3461f9f41ce684`. The preceding source commit added the single-shot destructive-ioctl wrapper and replaced both `MEMERASE` call sites. Its exact MTD run #47615877133 failed only at the new test compilation because a header-local static helper triggered `-Werror=unused-function`; this correction makes it `static inline` and repairs the skipped stale source assertion. Re-run MTD and XY-C1 on the new main head.
 - Network interface ioctl errno normalization: production commit `91efb5d746f7d85180eb890894fd946f9e432a15`; all 27 `netutils.c` ioctl call sites clear errno before the call. Host IRQ, WAN route, IPv4, process, NVRAM, MTU and MAC checks passed on the exact SHAs recorded above (MTU/MAC on checker-only descendant `165c0763fdab3996ec19f711f0a87d3c5c88cd8c`). XY-C1 on `91efb5d` passed Build, TRX and artifact upload; no physical router was flashed.
 - HTTPD image header consumer now matches mkimage's 64-byte wire header: 23-byte product ID at offset 36, `sub_fs` at 59, `ih_ksz` at 60. C layout regression added; HTTPD tests on the later product-ID slice passed.
 - Ralink board PID parser uses anchored sed extraction, preserving multi-word values and ignoring commented-out definitions. Tests cover TX1801 ("H3C TX1801 Plus"), JDCLOUD-RE-CP-02 ("RE-CP-02"), XY-C1 and a synthetic commented definition. Producer and HTTPD round-trip regressions passed on `2aaf5e898c76676671e3dc28a1d70b9ecc265c58`.
@@ -15,7 +15,7 @@ Live repository state at handoff:
 
 ## Current repository state
 
-- Live `main` parent for this MTD slice: `a33656a4480600c302feec7efb7a5f06c298684d`; the new source/test commit is THIS COMMIT. Last completed firmware L3 gates include XY-C1 #47614740653 (SHA 2b2a02e) and network ioctl #47611464945 (SHA 91efb5d); the new MTD erase change requires its own exact-head Build/TRX/artifact result.
+- Live `main` parent for the MTD correction is `b8c2062be01c549e632076183d3461f9f41ce684`. The destructive erase production change is present in that parent; this correction only fixes a header `-Werror` issue and stale checker expectation. The host MTD workflow failed at the new compile step on #47615877133; XY-C1 #47615877138 was pending at first inspection. Re-check fresh exact-head runs after this correction.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: last verified `72f4f157a084f8184b9597ca5bf334b8080e5807`. It remains read-only and has not been updated.
 - Development remains main-only: no feature branches, PRs, force pushes, or backup writes. Build each logical change as all blobs + one complete tree + one commit, then update `main` with non-forced compare-and-swap against the exact parent SHA.
 - The GitHub data API is the active development interface. Do not claim local tests, a local toolchain build, hardware checks, or a firmware flash. Firmware and host results below are GitHub Actions evidence, each bound to its exact `head_sha`.
@@ -66,10 +66,11 @@ Live repository state at handoff:
 
 ## Active task
 
-1. Verify MTD storage regression and XY-C1 firmware Actions for THIS COMMIT. MTD host must compile and pass the new destructive-ioctl no-retry regression plus all existing storage/MTD tests; XY-C1 must complete Build, TRX verification and artifact upload on this exact source SHA.
-2. On any FAIL, inspect the first causal job/log and fix that defect with a focused regression and one atomic commit. If either run is PENDING, continue an independent source-backed roadmap task rather than waiting.
-3. The preceding NVRAM change passed XY-C1 #47614740653 on exact SHA `2b2a02e4fc55ec949d964c685bea275f5dd3916d` (artifact #15973296978, 12,952,098 bytes). Process lifecycle #47614740694 on that SHA and MTD errno cleanup #47614561874 on `5c89fb7554ba7438b245745e642ef5844f098407` also passed.
-4. Ralink `BOARD_PID` quoting has been checked and is correct: `-n "$(BOARD_PID)"`. Do not reopen this task absent new evidence. Preserve the frozen backup branch.
+1. Verify fresh MTD storage regression and XY-C1 firmware runs triggered by the MTD no-retry compile/checker correction. Require MTD to compile/run the new `mtd_destructive_ioctl_policy.c`, complete all remaining existing storage/MTD tests, and pass `scripts/check_mtd_storage_save.py`. Require XY-C1 Build, TRX verification and artifact upload on the exact same SHA.
+2. First attempt #47615877133 on `b8c2062be01c549e632076183d3461f9f41ce684` failed at the new test compile: `mtd_io_retry_progress` was `static void` and unused under `-Werror` in the test translation unit. This correction changes it to `static inline`. It also replaces a stale checker assertion that still expected raw MEMERASE rather than the wrapped call. Do not call the first attempt a production runtime failure.
+3. If fresh CI fails, inspect the first causal job log and fix it with a focused regression plus one atomic commit. If pending, continue independent source-backed work rather than waiting.
+4. On `b8c2062be01c549e632076183d3461f9f41ce684`, Process lifecycle #47615877082 and HTTPD security #47615877095 passed; AI handoff docs #47615877108 passed. XY-C1 #47615877138 was pending at first check. The prior NVRAM/MTD/network gates listed below are exact-SHA results only.
+5. Ralink `BOARD_PID` quoting is already verified as `-n "$(BOARD_PID)"`. Preserve the frozen backup branch.
 
 ## Verification boundary
 
@@ -89,7 +90,7 @@ All results below are exact-head GitHub Actions results. Do not combine statuses
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and inspect the MTD storage regression plus XY-C1 firmware runs triggered by THIS COMMIT. Verify the MTD job runs the new `mtd_destructive_ioctl_policy.c` test and the full existing suite; verify the XY-C1 job completes Build, TRX verification and artifact upload on the same exact SHA. If any step fails, inspect the first causal log and repair it atomically. If pending, continue an independent unfinished source-backed roadmap task. The previous NVRAM firmware gate (#47614740653 on `2b2a02e4fc55ec949d964c685bea275f5dd3916d`) and prior network-ioctl firmware gate (#47611464945 on `91efb5d746f7d85180eb890894fd946f9e432a15`) are now SUCCESS. No physical-router L4 validation has been performed.
+Fetch live `main` and inspect MTD storage plus XY-C1 Actions triggered by the MTD correction commit. For MTD, ensure the new `mtd_destructive_ioctl_policy.c` compile succeeds under GNU89/`-Werror`, then all remaining tests and the source checker pass. For XY-C1, require Build, TRX verification and artifact upload to succeed on the same head SHA. If any fail, inspect the first causal log and repair atomically. If pending, continue an independent unfinished source-backed roadmap task. The first attempt #47615877133 on `b8c2062be01c549e632076183d3461f9f41ce684` failed because a header-local helper was not inline; the checker also retained an outdated raw-MEMERASE assertion, both corrected in the latest main commit. No physical-router L4 validation has been performed.
 
 ## Mandatory handoff checkpoint
 
