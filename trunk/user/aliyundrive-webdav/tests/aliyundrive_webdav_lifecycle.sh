@@ -572,11 +572,14 @@ if ald_process_state; then
 else
   TEST_STATE_STATUS=$?
 fi
-[ "$TEST_STATE_STATUS" -eq 2 ] &&
-[ "$(command cat "$TEST_PRIMARY_PROCESS_UID_READS_FILE")" -eq 3 ] || {
-  echo "FAIL: procfs post-executable UID change was not rejected as UNKNOWN" >&2
+test_primary_uid_reads=$(command cat "$TEST_PRIMARY_PROCESS_UID_READS_FILE") || {
+  echo "FAIL: cannot read procfs UID race fixture counter" >&2
   exit 1
 }
+if [ "$TEST_STATE_STATUS" -ne 2 ] || [ "$test_primary_uid_reads" -ne 3 ]; then
+  echo "FAIL: procfs post-executable UID change was not rejected as UNKNOWN (status=$TEST_STATE_STATUS uid_reads=$test_primary_uid_reads pid=${ald_proc_pid-} actual_uid=${ald_proc_actual_uid-} last_uid=${ald_proc_last_uid-} scan_entries=${ald_proc_scan_entries-})" >&2
+  exit 1
+fi
 echo "AliyunDrive procfs post-executable UID recheck regression: PASS"
 TEST_PRIMARY_PROCESS_UID_MODE=inherit
 printf '0\n' > "$TEST_PRIMARY_PROCESS_UID_READS_FILE"
