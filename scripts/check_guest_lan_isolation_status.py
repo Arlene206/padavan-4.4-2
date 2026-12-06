@@ -267,7 +267,9 @@ rt_interface = function_body(wifi, "wireless_guest_rt_interface_ifname(void)")
 assert "return IFNAME_INIC_GUEST;" in rt_interface
 assert "return IFNAME_2G_GUEST;" in rt_interface
 boot_rollback = function_body(wifi, "wireless_guest_init_bridge_fail_closed(int rt_guest_was_up,")
-assert "wireless_guest_startup_rollback_candidate(" in boot_rollback
+assert boot_rollback.count("wireless_guest_bridge_startup_rollback_candidate(") == 2
+assert "guest_isolation_failed" in boot_rollback
+assert "if (!startup_failed || (!rollback_rt && !rollback_wl))" in boot_rollback
 assert "rt_guest_was_up, rt_guest_start_attempted" in boot_rollback
 assert "wl_guest_was_up, wl_guest_start_attempted" in boot_rollback
 restart_isolation = function_body(wifi, "int\nrestart_guest_lan_isolation(void)")
