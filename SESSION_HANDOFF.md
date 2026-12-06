@@ -1,35 +1,37 @@
-# Current session handoff — 2026-12-05 UTC
+# Session handoff — 2026-12-06 UTC
 
-## Current repository state
+## Repository state
 
-- Main parent before the firmware product-ID alignment slice: `b0c71ac2a308b1d10c6f6719b807ba19bfa04e3b`. Main-only development continues with complete-tree atomic commits and non-forced expected-parent compare-and-swap.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; untouched/read-only.
-- The ifconfig errno fix `cd398ede090f10051e8739e40b297e7168a279bb` has same-SHA XY-C1 #47585275982 SUCCESS: production-input detector, firmware Build, TRX verification and artifact upload all PASS. This is the first fully confirmed L3 on the current series; it does not cover later product-source commits.
-- Demand-PPP local-address fail-closed source change `ca34e46f2479a811ddaf534b312a794ada80b356` had WAN route #47586328442 fail at an outdated source-contract whitespace assertion; checker correction `b0c71ac2a308b1d10c6f6719b807ba19bfa04e3b` has exact WAN route #47586414521 PASS. XY-C1 #47586328348 for `ca34e46` was still IN_PROGRESS at last poll (Build underway, TRX/artifact pending).
-- No physical-router test has been done; hardware L4 is NOT VERIFIED.
+- Current main parent before this handoff update: `65f8a621620de088e711873a9a510fbedb6d3a14`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; untouched.
+- This session added the WAN static-MAN MTU failure-state fix and repaired HTTPD CI source contracts that incorrectly expected literal file paths despite directory-glob triggers.
+- No physical-router test was performed. Hardware L4 remains NOT VERIFIED.
 
-## Active task
+## Completed source fix
 
-- Firmware image identity was inconsistent end-to-end. HTTPD compared a 12-byte prefix, but `mkimage` defines and writes a 23-byte product field. This rejected valid 13-byte PIDs such as NETGEAR-R7450 and could accept a different product sharing a prefix.
-- More importantly, Ralink's mkimage invocation used `CONFIG_FIRMWARE_PRODUCT_ID` (the board directory name), while HTTPD checks `BOARD_PID`. The JDCLOUD-RE-CP-02 directory uses PID `RE-CP-02`, so the generated stock image and the updater's expected identity did not agree.
-- This slice derives `BOARD_PID` from the selected `board.h`, passes it to mkimage, and makes HTTPD compare the full zero-padded 23-byte field. Regression covers 13-byte and maximum-length IDs, prefix/suffix collisions, overlong IDs and empty configuration.
+- `8cb7a2c11c9c4c9c62bcf00eff1f29c66a2e93a0` (`fix(wan): publish MAN MTU failures in wanx status`) sets `man_err = 1` when the static MAN MTU ioctl fails. Previously the launch status recorded the failure, but the published `wanx_err` state could remain false.
+- The regression covers both failure and success states and verifies that address and route setup still proceed after an MTU failure.
+- Exact-SHA WAN route run #47589212830: SUCCESS; the “physical WAN initial MTU status and static override” step passed.
 
-## Exact-head verification
+## Exact-head CI and firmware validation
 
-- Inspect HTTPD security workflow on the exact new SHA; its GNU89 ASan/UBSan image-header test and production source contract must pass.
-- Inspect exact same-SHA XY-C1 run: production-input detector, Build XY-C1, TRX verification and artifact upload must all PASS. A maker change without that full L3 gate is not validated.
-- Also inspect workflow-size and AI handoff-doc checks; roadmap must stay under 131,072 bytes.
+- Current code-bearing production tree: `8cb7a2c11c9c4c9c62bcf00eff1f29c66a2e93a0`.
+- Exact-SHA XY-C1 run #47589213043: SUCCESS. Production-input detector, `Build XY-C1`, TRX verification, and artifact upload all passed.
+- Current CI-only head before this handoff update: `65f8a621620de088e711873a9a510fbedb6d3a14`.
+- Compare confirms the nine commits from `8cb7a2c` to `65f8a62` changed only `.github/workflows/httpd-security.yml` and three HTTPD CI checker scripts; no production source changed after the successful XY-C1 build.
+- Exact-SHA current-head HTTPD security run #47590475595: SUCCESS, including NFS inventory, shared NVRAM transaction, bounded stdio write and read regressions.
+- Exact-SHA AI handoff contract #47590475628: SUCCESS.
+- Exact-SHA workflow-size guard #47590475619: SUCCESS.
 
-## Verification boundary
+## CI repairs made in this session
 
-The policy tests prove byte-level matching behavior on the host and source contracts prove the maker/updater use the same selected BOARD_PID. They do not prove every board's full firmware installation or physical-router behavior. Exact XY-C1 Build/TRX/artifact remains required for this commit; L4 remains NOT VERIFIED.
+- Restored a malformed HTTPD security workflow block and removed duplicate/corrupt fragments.
+- Changed source-contract path checks to understand the actual workflow directory globs. Follow-up failures were each traced to stale exact-path assumptions (NVRAM, HTTPD request-line, netdev, trusted-interface, NFS, shared NVRAM, and stdio retry checks); the corresponding matchers were corrected without weakening the production assertions.
+- Corrected a stale Makefile assertion that assumed fixed whitespace before `:=`.
 
-## Exact first action for the next GPT
+## First task for the next session
 
-1. Fetch live main and verify the exact firmware-ID commit SHA.
-2. Inspect HTTPD image-header sanitizer/source-contract results and repair any concrete failures.
-3. Inspect exact-SHA XY-C1 production detector, Build, TRX and artifact independently.
-4. Confirm the handoff and workflow-size gates; then continue an independent P1 source defect.
+Continue a source audit of wireless radio state transitions in `trunk/user/rc/src/net_wifi.c`. Trace every use of the legacy boolean `is_radio_on_wl()` / `is_radio_on_rt()` and verify that state-changing callers use the status-bearing `wireless_radio_power_status()` path rather than treating an UNKNOWN interface probe as “off”. Existing LED callers appear display-only; do not change them unless a real state-changing bypass is found. If a concrete defect exists, add a focused GNU89 regression and source contract, run the tests, make one atomic commit, and verify that commit’s Actions.
 
 ## Cross-session execution mandate
 
@@ -37,4 +39,4 @@ Use one complete Git tree/commit per logical task, then update `main` with a non
 
 ## Mandatory handoff checkpoint
 
-The checkpoint is mandatory; a document edit is conditional. Before context exhaustion or every normal session end, compare live main, active task, exact-head Actions, validation boundary, blockers and the exact first action for the next GPT. If all are accurate, explicitly conclude with no file change and no commit.
+Before context exhaustion or every normal session end, compare live main, active task, exact-head Actions, validation boundary, blockers and the exact first action for the next GPT.
