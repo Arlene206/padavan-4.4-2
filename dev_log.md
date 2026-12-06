@@ -1,3 +1,12 @@
+## 2026-12-06 UTC — Restore mandatory end-of-session checkpoint contract
+
+- The docs-only checkpoint `7e5855b9f15743a2a835bd4f34b3acc5361874a0` triggered AI handoff documentation check #47596750000, which correctly rejected missing mandatory checkpoint wording and the missing `## Verification boundary` section.
+- The handoff is corrected with the exact required sections and governance language: inspect live repository state, capture exact-head CI transitions, keep documentation edits conditional, and use one atomic main commit with non-forced expected-SHA updates. No-op documentation commits remain prohibited.
+- The same checkpoint run also exercised MiniUPnP NFQUEUE/SSDP packet framing, select descriptor bounds, UDP receive framing, and 802.1x event-loop safety; all four regressions PASS on `7e5855b...`.
+- The active build boundary is unchanged: XY-C1 run #47596242904 is still in progress on production source SHA `0c9c048...`; MIPS build is underway and TRX/artifact checks are pending.
+
+---
+
 ## 2026-12-06 UTC — Preserve UNKNOWN WAN state and recover WAN LED after transient read failures
 
 - `989fad8452dde124751d49d9f3b3231e7a87992c` adds status-returning WAN IPv4 address and gateway queries. Address lookup failures are distinct from a confirmed missing address; checked NVRAM gateway reads distinguish missing keys from backend failures. Internet detection retries UNKNOWN before changing per-host probe state, and WAN LED updates retain the prior state on UNKNOWN.

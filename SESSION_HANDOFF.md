@@ -19,6 +19,12 @@ Validate the new tri-state WAN IPv4/AP-client reporting and recovery-safe WAN LE
 - The WAN IPv4 regression covers absent versus UNKNOWN address/gateway states and verifies that transient errors do not overwrite the WAN LED or per-host Internet result. The AP-client regression covers zero/nonzero peer MAC, errno mapping, invalid arguments and `INT_MIN`; source contracts verify error propagation through the WISP and wait paths.
 - The checked WAN getter intentionally treats a missing NVRAM key as an empty value (the existing `rc_wan_nvram_copy_value()` contract), not as a backend error. Only checked-read failures remain UNKNOWN.
 
+## Verification boundary
+
+- Host policy executables and source-contract Actions listed above passed on their exact SHAs. The production snapshot still awaiting full firmware evidence is `0c9c04834245c1a243f012d7c0e53eeed37a5132`; the test-only workflow follow-up is `63a03a834d87c9f623dbd7fcfc7249636d5cb957`.
+- XY-C1 run #47596242904 remains IN_PROGRESS: latest observation is the MIPS `Build XY-C1` step; TRX verification and artifact upload remain pending. Treat firmware build and L3 validation as NOT VERIFIED until the run completes successfully.
+- No device was flashed or tested. Hardware L4 is NOT VERIFIED.
+
 ## This session’s commit sequence
 
 - `989fad8452dde124751d49d9f3b3231e7a87992c` — `fix(rc): preserve unknown WAN IPv4 connectivity state`; 9 files, including policy/header/source changes, regression test, checker, workflow and XY-C1 path filter.
@@ -44,8 +50,12 @@ Validate the new tri-state WAN IPv4/AP-client reporting and recovery-safe WAN LE
 
 Fetch live `main`, then poll XY-C1 run #47596242904 for production SHA `0c9c04834245c1a243f012d7c0e53eeed37a5132`. Inspect the final MIPS build diagnostics, confirm TRX verification and artifact upload. If it fails, retrieve the failing job logs, fix the actual production issue in a separate atomic source/test commit, and rerun the relevant checks. In parallel, continue an independent high-value source repair; do not idle waiting on Actions and do not repeat this session’s completed repository bootstrap/audits.
 
+## Mandatory handoff checkpoint
+
+Every session MUST inspect the live repository state and checkpoint exact-head test/CI evidence before ending. This checkpoint is mandatory; a document edit is conditional. A relevant exact-head Action changing from PENDING to PASS or FAIL is checkpoint information that must be reflected in the next handoff. If the task, CI boundary and first action remain accurate, do not create a no-op commit merely to rewrite the handoff.
+
 ## Cross-session execution mandate
 
-Continue source repair, targeted regression tests, one complete Git tree/commit per logical task, and non-forced expected-SHA updates to `main`. Never create half-file commits, force-push, create branches/PRs, or touch the frozen backup. Keep all CI evidence attached to its exact `head_sha`.
+Continue source repair, targeted regression tests, and Git data API writes that create all blobs, one tree, one commit: one atomic main commit per logical task, followed by a non-forced compare-and-swap update using the expected live parent SHA. Never create half-file commits, force-push, create branches/PRs, or touch the frozen backup. Keep all CI evidence attached to its exact `head_sha`.
 
 Before context exhaustion, finish the current safe slice, commit it, inspect the exact-SHA Actions state, and leave the next GPT the concrete first task, production SHA, test results and CI boundary.
