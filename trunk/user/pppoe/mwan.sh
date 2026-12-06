@@ -80,11 +80,6 @@ mwan_command_available() {
 	mwan_lookup_path=${PATH-}
 	while :; do
 		case "$mwan_lookup_path" in
-			*:)
-				mwan_lookup_dir=${mwan_lookup_path%:*}
-				mwan_lookup_path=
-				mwan_lookup_more=1
-				;;
 			*:* )
 				mwan_lookup_dir=${mwan_lookup_path%%:*}
 				mwan_lookup_path=${mwan_lookup_path#*:}

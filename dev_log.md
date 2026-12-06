@@ -1,3 +1,11 @@
+## 2026-12-06 UTC — Preserve every PATH component when the value ends in a colon
+
+- `mwan_command_available()` checked the trailing-colon case before the general PATH split. With a valid multi-component PATH such as `/empty:/sbin:/bin:`, it treated `/empty:/sbin:/bin` as one directory, then checked only the final empty component; required applets in the middle directories could be reported missing.
+- Parse one component at a time with the general `*:* ` split. A trailing colon naturally leaves one final empty component, preserving the documented current-directory meaning without swallowing preceding entries.
+- Add a regression that places an empty directory first, the mock applet directory second, the host PATH after it, and a trailing colon, then requires the full PPPoE-MWAN launch to succeed.
+
+---
+
 ## 2026-12-06 UTC — Align WAN VLAN checker with cleared interface-probe errno
 
 - Exact WAN route status run #47611023447 on `d7f2a6cbab8f50be74db0be75e797e02073ec6b9` passed its compiled C regressions but failed in `scripts/check_wan_vlan_setup.py`: the static contract still expected the old inline `errno > 0 ? errno : EIO` assignment in `get_interface_flags()`.

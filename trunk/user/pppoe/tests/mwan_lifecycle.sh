@@ -71,6 +71,7 @@ reset() {
   export TEST_USER=normal-user TEST_PASS=normal-pass TEST_MTU=1492 TEST_MRU=1492
 }
 run() { set +e; sh "$RUN_SCRIPT" --rc-lifecycle-locked; RC=$?; set -e; }
+run_with_path() { set +e; env PATH="$1" /bin/sh "$RUN_SCRIPT" --rc-lifecycle-locked; RC=$?; set -e; }
 
 reset; run
 [ "$RC" -eq 0 ] || fail "normal start status $RC"
@@ -82,6 +83,15 @@ grep -Fqx "user 'normal-user'" "$OPTIONS/options.wan0" || fail "username quoting
 grep -Fqx "password 'normal-pass'" "$OPTIONS/options.wan0" || fail "password quoting missing"
 [ "$(grep -c '^pppd file ' "$LOG")" -eq 2 ] || fail "expected two PPPD launches"
 echo 'PPPoE-MWAN writes private per-session option files: PASS'
+
+# Split PATH components individually even when a trailing empty entry exists.
+reset
+mkdir "$T/empty-path-component"
+HOST_PATH=$PATH
+run_with_path "$T/empty-path-component:$BIN:$HOST_PATH:"
+[ "$RC" -eq 0 ] || fail "multi-component trailing-colon PATH status $RC"
+[ "$(grep -c '^pppd file ' "$LOG")" -eq 2 ] || fail "trailing-colon PATH did not resolve every required command"
+echo 'PPPoE-MWAN resolves every PATH component with a trailing empty entry: PASS'
 
 reset
 printf 'aa:bb:cc:dd:ee:11\n' > "$SYS_NET/eth3/address"
