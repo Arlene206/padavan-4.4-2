@@ -1,14 +1,31 @@
 #include <assert.h>
 #include <errno.h>
 #include <stdint.h>
+#include <stddef.h>
 #include <stdio.h>
 #include <string.h>
 
+#include "image.h"
 #include "httpd_upload_image_header.h"
 #include "httpd_upload_nvram_header.h"
 
 #define TEST_IMAGE_HEADER_SIZE 64U
 #define TEST_IMAGE_MAGIC 0x27051956U
+
+static void
+test_consumer_image_layout_matches_mkimage_wire_format(void)
+{
+	assert(MAX_STRING == HTTPD_UPLOAD_IMAGE_PRODUCT_ID_MAX);
+	assert(sizeof(image_header_t) == TEST_IMAGE_HEADER_SIZE);
+	assert(offsetof(image_header_t, tail.productid) ==
+	       HTTPD_UPLOAD_IMAGE_PRODUCT_ID_OFFSET);
+	assert(sizeof(((image_header_t *)0)->tail.productid) ==
+	       HTTPD_UPLOAD_IMAGE_PRODUCT_ID_MAX);
+	assert(offsetof(image_header_t, tail.sub_fs) ==
+	       HTTPD_UPLOAD_IMAGE_PRODUCT_ID_OFFSET +
+	       HTTPD_UPLOAD_IMAGE_PRODUCT_ID_MAX);
+	assert(offsetof(image_header_t, ih_ksz) == TEST_IMAGE_HEADER_SIZE - 4U);
+}
 
 static void
 write_be32(unsigned char *bytes, uint32_t value)
@@ -170,6 +187,7 @@ test_nvram_profile_length_must_fit_signed_long(void)
 int
 main(void)
 {
+	test_consumer_image_layout_matches_mkimage_wire_format();
 	test_image_header_parser_accepts_unaligned_buffer();
 	test_image_header_parser_matches_exact_mkimage_product_id();
 	test_nvram_profile_length_must_fit_signed_long();
