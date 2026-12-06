@@ -3457,6 +3457,7 @@ stop_dms(void)
 		return -1;
 	}
 
+	/* The locked helper owns final inventory; do not re-probe after unlock. */
 	status = stop_dms_locked();
 	file_unlock(storage_lock);
 	return status;
@@ -3861,6 +3862,7 @@ stop_itunes(void)
 		return -1;
 	}
 
+	/* The locked helper owns final inventory; do not re-probe after unlock. */
 	status = stop_itunes_locked();
 	file_unlock(storage_lock);
 	return status;
@@ -4175,6 +4177,7 @@ stop_torrent(void)
 		return -1;
 	}
 
+	/* The locked helper owns final inventory; do not re-probe after unlock. */
 	status = stop_torrent_locked();
 	file_unlock(storage_lock);
 	return status;
@@ -4519,6 +4522,7 @@ stop_aria(void)
 		return -1;
 	}
 
+	/* The locked helper owns final inventory; do not re-probe after unlock. */
 	status = stop_aria_locked();
 	file_unlock(storage_lock);
 	return status;

@@ -1,3 +1,11 @@
+## 2026-12-06 — Document storage stop lock-boundary contract in production source
+
+- Added an explicit contract comment to all four standalone MiniDLNA, Firefly, Transmission and Aria wrappers: their locked helper owns the final process inventory, so callers must not probe again after releasing `storage.lock`. This makes the race fix visible at its production call sites and ensures the storage hotplug path filter runs on the exact final source tree.
+- Checker correction in `ee94873da4b1949673259d2948514d866ab64274` now compares compacted `kill_services(` → final tri-state check → `return0;`; its standalone workflow syntax validation was pending. Prior hotplug run #47717132902 failed only because the earlier checker searched for spaced `return 0;` after whitespace removal.
+- New exact-head storage hotplug and XY-C1 Build/TRX/artifact validation required. Local tests NOT RUN; hardware L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Fix compacted storage helper return assertion
 
 - Storage hotplug run #47717132902 on `15566aa672d4d9a009653f13974a069105514f1f` reached the new stop-wrapper source contract after 57 passing checks, then failed with `ValueError: substring not found`. The cause is specific: the checker strips C whitespace before checking the final helper return, but searches for the original spaced `return 0;` token. It also unnecessarily hardcodes the `command_status=` variable name.
