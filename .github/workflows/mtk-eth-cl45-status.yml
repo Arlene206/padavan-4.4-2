@@ -1,0 +1,91 @@
+name: MediaTek Clause 45 indirect MDIO status regression
+
+on:
+  push:
+    paths:
+      - ".github/workflows/mtk-eth-cl45-status.yml"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_eth_soc.c"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_mdio_clause45_policy.h"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_mdio_clause45_policy.c"
+  pull_request:
+    paths:
+      - ".github/workflows/mtk-eth-cl45-status.yml"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_eth_soc.c"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_mdio_clause45_policy.h"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_mdio_clause45_policy.c"
+
+permissions:
+  contents: read
+
+jobs:
+  mtk-cl45-status:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and run Clause 45 MDIO transaction regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror \
+            trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_mdio_clause45_policy.c \
+            -o /tmp/mtk-mdio-cl45-policy
+          /tmp/mtk-mdio-cl45-policy
+      - name: Verify production callers preserve MDIO failures
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          root = Path("trunk/linux-4.4.x/drivers/net/ethernet/mediatek")
+          source = (root / "mtk_eth_soc.c").read_text()
+          policy = (root / "mtk_mdio_clause45_policy.h").read_text()
+          test = (root / "tests/mtk_mdio_clause45_policy.c").read_text()
+
+          def function_body(text, signature):
+              start = text.index(signature)
+              brace = text.index("{", start)
+              depth = 0
+              for pos in range(brace, len(text)):
+                  if text[pos] == "{":
+                      depth += 1
+                  elif text[pos] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          return text[brace + 1:pos]
+              raise AssertionError("unterminated function: " + signature)
+
+          checked_read = function_body(
+              source,
+              "mtk_mdio_read_checked(struct mtk_eth *eth, int phy_addr, int phy_reg,")
+          assert "return -ETIMEDOUT;" in checked_read
+          assert "mtk_r32(eth, MTK_PHY_IAC) & 0xffff" in checked_read
+
+          indirect_read = function_body(
+              source,
+              "mtk_cl45_ind_read(struct mtk_eth *eth, u32 port, u32 devad,")
+          indirect_write = function_body(
+              source,
+              "mtk_cl45_ind_write(struct mtk_eth *eth, u32 port, u32 devad,")
+          for body in (indirect_read, indirect_write):
+              assert "!eth || !eth->mii_bus" in body
+              assert "mutex_lock(&eth->mii_bus->mdio_lock)" in body
+              assert "mutex_unlock(&eth->mii_bus->mdio_lock)" in body
+              assert "return status;" in body
+          assert "mtk_mdio_clause45_indirect_read(" in indirect_read
+          assert "mtk_mdio_clause45_indirect_write(" in indirect_write
+          assert "_mtk_mdio_write(" not in indirect_read + indirect_write
+          assert "_mtk_mdio_read(" not in indirect_read + indirect_write
+
+          link_adjust = function_body(source, "mtk_phy_link_adjust(struct net_device *dev)")
+          assert "eee_status = mtk_cl45_ind_read(" in link_adjust
+          assert "if (eee_status == 0)" in link_adjust
+          assert "failed to read EEE advertisement via Clause 45 MDIO" in link_adjust
+          assert "if (eee_status == 0) {" in link_adjust
+          for marker in (
+              "test_read_stops_at_each_failed_phase_and_clears_output",
+              "test_write_stops_at_each_failed_phase",
+              "test_read_runs_one_complete_clause45_transaction",
+              "test_write_runs_one_complete_clause45_transaction",
+          ):
+              assert marker in test
+          assert "status = ops->write(context, port, data_reg, value);" in policy
+          print("MediaTek Clause 45 first-error and publication contract: PASS")
+          PY

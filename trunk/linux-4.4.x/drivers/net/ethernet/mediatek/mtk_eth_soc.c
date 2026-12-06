@@ -27,6 +27,7 @@
 
 #include "mtk_eth_soc.h"
 #include "mtk_eth_dbg.h"
+#include "mtk_mdio_clause45_policy.h"
 
 #if defined(CONFIG_NET_MEDIATEK_HNAT) || defined(CONFIG_NET_MEDIATEK_HNAT_MODULE)
 #include "mtk_hnat/nf_hnat_mtk.h"
@@ -110,12 +111,16 @@ u32 _mtk_mdio_write(struct mtk_eth *eth, u32 phy_addr,
 	return 0;
 }
 
-u32 _mtk_mdio_read(struct mtk_eth *eth, int phy_addr, int phy_reg)
+static int
+mtk_mdio_read_checked(struct mtk_eth *eth, int phy_addr, int phy_reg,
+		      u32 *read_data)
 {
-	u32 d;
+	if (!eth || !read_data)
+		return -EINVAL;
+	*read_data = 0;
 
 	if (mtk_mdio_busy_wait(eth))
-		return 0xffff;
+		return -ETIMEDOUT;
 
 	mtk_w32(eth, PHY_IAC_ACCESS | PHY_IAC_START | PHY_IAC_READ |
 		(phy_reg << PHY_IAC_REG_SHIFT) |
@@ -123,39 +128,78 @@ u32 _mtk_mdio_read(struct mtk_eth *eth, int phy_addr, int phy_reg)
 		MTK_PHY_IAC);
 
 	if (mtk_mdio_busy_wait(eth))
-		return 0xffff;
+		return -ETIMEDOUT;
 
-	d = mtk_r32(eth, MTK_PHY_IAC) & 0xffff;
-
-	return d;
-}
-
-u32 mtk_cl45_ind_read(struct mtk_eth *eth, u32 port, u32 devad, u32 reg, u32 *data)
-{
-	mutex_lock(&eth->mii_bus->mdio_lock);
-
-	_mtk_mdio_write(eth, port, MII_MMD_ACC_CTL_REG, devad);
-	_mtk_mdio_write(eth, port, MII_MMD_ADDR_DATA_REG, reg);
-	_mtk_mdio_write(eth, port, MII_MMD_ACC_CTL_REG, MMD_OP_MODE_DATA | devad);
-	*data = _mtk_mdio_read(eth, port, MII_MMD_ADDR_DATA_REG);
-
-	mutex_unlock(&eth->mii_bus->mdio_lock);
-
+	*read_data = mtk_r32(eth, MTK_PHY_IAC) & 0xffff;
 	return 0;
 }
 
-u32 mtk_cl45_ind_write(struct mtk_eth *eth, u32 port, u32 devad, u32 reg, u32 data)
+/* Preserve the legacy 0xffff sentinel for callers using the old read API. */
+u32 _mtk_mdio_read(struct mtk_eth *eth, int phy_addr, int phy_reg)
 {
+	u32 data = 0xffff;
+
+	(void)mtk_mdio_read_checked(eth, phy_addr, phy_reg, &data);
+	return data;
+}
+
+static int
+mtk_mdio_clause45_read(void *context, unsigned int port,
+		       unsigned int reg, unsigned int *value)
+{
+	return mtk_mdio_read_checked((struct mtk_eth *)context, (int)port,
+				     (int)reg, value);
+}
+
+static int
+mtk_mdio_clause45_write(void *context, unsigned int port,
+			unsigned int reg, unsigned int value)
+{
+	if (_mtk_mdio_write((struct mtk_eth *)context, port, reg, value) != 0)
+		return -ETIMEDOUT;
+	return 0;
+}
+
+static const struct mtk_mdio_clause45_ops mtk_mdio_clause45_ops = {
+	.read = mtk_mdio_clause45_read,
+	.write = mtk_mdio_clause45_write,
+};
+
+int mtk_cl45_ind_read(struct mtk_eth *eth, u32 port, u32 devad,
+		      u32 reg, u32 *data)
+{
+	int status;
+
+	if (!eth || !eth->mii_bus || !data)
+		return -EINVAL;
+	*data = 0;
+
 	mutex_lock(&eth->mii_bus->mdio_lock);
-
-	_mtk_mdio_write(eth, port, MII_MMD_ACC_CTL_REG, devad);
-	_mtk_mdio_write(eth, port, MII_MMD_ADDR_DATA_REG, reg);
-	_mtk_mdio_write(eth, port, MII_MMD_ACC_CTL_REG, MMD_OP_MODE_DATA | devad);
-	_mtk_mdio_write(eth, port, MII_MMD_ADDR_DATA_REG, data);
-
+	status = mtk_mdio_clause45_indirect_read(
+		port, devad, reg, MII_MMD_ACC_CTL_REG,
+		MII_MMD_ADDR_DATA_REG, MMD_OP_MODE_DATA,
+		&mtk_mdio_clause45_ops, eth, data);
 	mutex_unlock(&eth->mii_bus->mdio_lock);
 
-	return 0;
+	return status;
+}
+
+int mtk_cl45_ind_write(struct mtk_eth *eth, u32 port, u32 devad,
+		       u32 reg, u32 data)
+{
+	int status;
+
+	if (!eth || !eth->mii_bus)
+		return -EINVAL;
+
+	mutex_lock(&eth->mii_bus->mdio_lock);
+	status = mtk_mdio_clause45_indirect_write(
+		port, devad, reg, data, MII_MMD_ACC_CTL_REG,
+		MII_MMD_ADDR_DATA_REG, MMD_OP_MODE_DATA,
+		&mtk_mdio_clause45_ops, eth);
+	mutex_unlock(&eth->mii_bus->mdio_lock);
+
+	return status;
 }
 
 static int mtk_mdio_write(struct mii_bus *bus, int phy_addr,
@@ -319,14 +363,26 @@ static void mtk_phy_link_adjust(struct net_device *dev)
 			  flowctrl & FLOW_CTRL_RX ? "enabled" : "disabled",
 			  flowctrl & FLOW_CTRL_TX ? "enabled" : "disabled");
 	}
-	/*EEE capability*/
-	mtk_cl45_ind_read(eth, 0, MDIO_MMD_AN, MDIO_AN_EEE_ADV, &lcl_eee);
-	mtk_cl45_ind_read(eth, 0, MDIO_MMD_AN, MDIO_AN_EEE_LPABLE, &rmt_eee);
+	/* Do not advertise EEE from an incomplete Clause 45 snapshot. */
+	{
+		int eee_status;
 
-	if ((lcl_eee & rmt_eee & MDIO_EEE_1000T) == MDIO_EEE_1000T)
-		mcr |= MAC_MCR_MDIO_EEE_1000T;
-	if ((lcl_eee & rmt_eee & MDIO_EEE_100TX) == MDIO_EEE_100TX)
-		mcr |= MAC_MCR_MDIO_EEE_100TX;
+		eee_status = mtk_cl45_ind_read(
+			eth, 0, MDIO_MMD_AN, MDIO_AN_EEE_ADV, &lcl_eee);
+		if (eee_status == 0)
+			eee_status = mtk_cl45_ind_read(
+				eth, 0, MDIO_MMD_AN, MDIO_AN_EEE_LPABLE, &rmt_eee);
+		if (eee_status == 0) {
+			if ((lcl_eee & rmt_eee & MDIO_EEE_1000T) == MDIO_EEE_1000T)
+				mcr |= MAC_MCR_MDIO_EEE_1000T;
+			if ((lcl_eee & rmt_eee & MDIO_EEE_100TX) == MDIO_EEE_100TX)
+				mcr |= MAC_MCR_MDIO_EEE_100TX;
+		} else {
+			netif_dbg(mac->hw, link, dev,
+				  "failed to read EEE advertisement via Clause 45 MDIO (status=%d)\\n",
+				  eee_status);
+		}
+	}
 
 	/*Setup MCR*/
 	mtk_w32(mac->hw, mcr, MTK_MAC_MCR(mac->id));
