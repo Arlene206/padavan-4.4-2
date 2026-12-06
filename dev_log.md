@@ -1,3 +1,10 @@
+## 2026-12-06 18:31 CST (UTC+8) — Preserve physical-eject errno across lock release and retry scheduling
+
+- The storage errno series added first-error preservation to safe remove (`1ab8d649`), physical eject (`3a7af8c1`), and per-disk unmount (`2e80077c`). Review of the public `umount_ejected()` caller found one remaining boundary: `umount_ejected_locked()` correctly returned with the operation errno, but the wrapper unlocked the storage lock and queued a retry before returning, so descriptor cleanup or retry-marker NVRAM writes could overwrite errno while status stayed `-1`.
+- Snapshot the failing operation errno immediately, release the lock, schedule the retry, then restore the saved errno. Successful cleanup behavior is unchanged.
+- Extended `check_storage_safe_remove.py` to require save → unlock → retry → restore ordering. Existing GNU89/ASan/UBSan policy test still covers first-error precedence and errno-less EIO. No local firmware checkout is available to execute the host workflow locally.
+- Exact 1ab8 storage hotplug #47638261620 and process lifecycle #47638261771 passed; XY-C1 #47638261798 was still building at last inspection. On parent `2e80077c41b64f1ce0775be90756d92ffb946996`, storage hotplug #47638748383, Process lifecycle #47638748459 and XY-C1 #47638748326 were pending/in progress. This source commit's exact-head host and XY-C1 validation is pending; hardware L4 NOT VERIFIED.
+
 ## 2026-12-06 UTC — Correct the start_wan aggregation regression count after APCLI recovery
 
 - Exact SHA `8448cac09fc1e2304a167394cc3e5d3826078fbe` passed WAN-route #47637685714 (including `check_wan_firewall_status.py`'s IPoE APCLI recovery contract), WAN IPv4 #47637685485 and AI handoff #47637685546. XY-C1 #47637685527 and process-lifecycle #47637685552 both stopped at `scripts/check_modem_wan_start_status.py:702`: its literal expected aggregate call count remained 56.

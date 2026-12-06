@@ -5216,9 +5216,13 @@ umount_ejected(void)
 	}
 
 	result = umount_ejected_locked(0, 1);
-	file_unlock(storage_lock);
 	if (result != 0)
+		saved_errno = storage_ejected_first_errno(0, errno);
+	file_unlock(storage_lock);
+	if (result != 0) {
 		storage_schedule_ejected_cleanup_retry();
+		errno = saved_errno;
+	}
 	return result;
 }
 

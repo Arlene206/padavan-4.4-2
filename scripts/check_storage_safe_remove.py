@@ -724,17 +724,29 @@ require(
     "physical unplug cleanup must schedule a distinct unmount retry",
 )
 ejected_public = body(storage, "umount_ejected(void)")
+ejected_operation = ejected_public.index("result = umount_ejected_locked(0, 1);")
+ejected_error_gate = ejected_public.index("if (result != 0)", ejected_operation)
+ejected_error_snapshot = ejected_public.index(
+    "saved_errno = storage_ejected_first_errno(0, errno);",
+    ejected_error_gate,
+)
+ejected_unlock = ejected_public.index("file_unlock(storage_lock);", ejected_error_snapshot)
+ejected_retry_gate = ejected_public.index("if (result != 0)", ejected_unlock)
+ejected_retry = ejected_public.index(
+    "storage_schedule_ejected_cleanup_retry();", ejected_retry_gate
+)
+ejected_restore_errno = ejected_public.index("errno = saved_errno;", ejected_retry)
+ejected_return = ejected_public.index("return result;", ejected_restore_errno)
 require(
     "umount_ejected_locked(0, 1)" in ejected_public
     and ejected_public.count("storage_schedule_ejected_cleanup_retry();") == 2
     and ejected_public.index("storage_schedule_ejected_cleanup_retry();")
         < ejected_public.index("return -1;")
-    and ejected_public.index("file_unlock(storage_lock);")
-        < ejected_public.index("if (result != 0)")
-    and ejected_public.index("if (result != 0)")
-        < ejected_public.index("storage_schedule_ejected_cleanup_retry();",
-                               ejected_public.index("if (result != 0)")),
-    "physical unplug wrapper must retry lock and cleanup failures after releasing its lock",
+    and ejected_operation < ejected_error_gate < ejected_error_snapshot
+    < ejected_unlock < ejected_retry_gate < ejected_retry
+    < ejected_restore_errno < ejected_return
+    and "storage_ejected_first_errno" in ejected_public,
+    "physical unplug wrapper must snapshot the operation errno before unlock/retry and restore it after cleanup",
 )
 deferred_storage = body(storage, "on_deferred_hotplug_dev(void)")
 deferred_storage_code = "".join(deferred_storage.split())
