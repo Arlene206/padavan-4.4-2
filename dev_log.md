@@ -1,3 +1,11 @@
+## 2026-12-06 UTC — Stage OpenVPN CSR and CA certificate generation
+
+- `make_cert()` passed the persistent `$2` destination directly to `openssl req -out`. A failed request then unconditionally removed `$2`; a successful-but-empty response did the same. On an existing CA certificate this destroyed the last-good certificate during a failed renewal, and direct output could truncate it before the failure was reported.
+- Generate into a private sibling staging directory, verify non-empty output, preserve the prior destination mode, revalidate destination identity, and atomically publish only after successful generation. Any OpenSSL, mode, validation or rename failure leaves an existing CSR/certificate untouched and cleans the private stage.
+- Add fake-OpenSSL failure and empty-output regressions with a pre-existing CA certificate, asserting contents/mode remain intact and no staging directory leaks.
+- Exact OpenVPN certificate Actions and XY-C1 firmware validation are required.
+
+---
 ## 2026-12-06 UTC — Preserve reused OpenVPN TLS keys on chmod failure
 
 - `make_ta_tc2()` had the same destructive cleanup pattern as `make_cert()`: a failed `chmod 600` removed an already-existing TLS Auth or TLS-Crypt-v2 key.

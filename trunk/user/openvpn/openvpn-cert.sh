@@ -576,8 +576,23 @@ echo_process() {
 
 make_cert() {
   local CA_TRUE="" key_status req_status key_bits key_created=0
+  local request_stage_dir request_stage_file target_mode target_identity current_identity
   func_validate_write_target "$1" || return $?
   func_validate_write_target "$2" || return $?
+  target_mode=600
+  target_identity=absent
+  if [ -e "$2" ] || [ -L "$2" ]; then
+    target_identity=$(stat -c '%d:%i:%h:%u:%a:%s:%y:%z' "$2") || {
+      req_status=$?
+      echo "Error: cannot snapshot certificate request destination $2 (status=$req_status)" >&2
+      return "$req_status"
+    }
+    target_mode=$(stat -c '%a' "$2") || {
+      req_status=$?
+      echo "Error: cannot read certificate request destination mode $2 (status=$req_status)" >&2
+      return "$req_status"
+    }
+  fi
   [ "${7:-}" = "ca" ] && CA_TRUE="-x509"
   if [ ! -s "$1" ]; then
     echo_process "Creating private key: $1"
@@ -646,16 +661,69 @@ make_cert() {
     echo "Error: cannot protect private key $1 (status=$key_status)" >&2
     return "$key_status"
   fi
+  if func_create_certificate_stage_dir "$2"; then
+    request_stage_dir=$certificate_stage_dir
+  else
+    req_status=$?
+    echo "Error: cannot create private certificate-request staging directory (status=$req_status)" >&2
+    return "$req_status"
+  fi
+  request_stage_file="$request_stage_dir/certificate.pem"
   echo_process "Creating $2: $5"
-  if openssl req -nodes $CA_TRUE -days "$3" -new -outform PEM -out "$2" -key "$1" "$6" -subj "/CN=$5" &>/dev/null; then
+  if openssl req -nodes $CA_TRUE -days "$3" -new -outform PEM -out "$request_stage_file" -key "$1" "$6" -subj "/CN=$5" &>/dev/null; then
     :
   else
-    req_status=$?; rm -f "$2"; echo "Error: certificate request generation failed for $2 (status=$req_status)" >&2; return "$req_status"
+    req_status=$?
+    func_cleanup_certificate_stage "$request_stage_file" "$request_stage_dir" || :
+    echo "Error: certificate request generation failed for $2 (status=$req_status)" >&2
+    return "$req_status"
   fi
-  if [ ! -s "$2" ]; then
-    rm -f "$2"
+  if [ ! -s "$request_stage_file" ]; then
+    func_cleanup_certificate_stage "$request_stage_file" "$request_stage_dir" || :
     echo "Error: certificate request generator produced no output: $2" >&2
     return 1
+  fi
+  if chmod "$target_mode" "$request_stage_file"; then :; else
+    req_status=$?
+    func_cleanup_certificate_stage "$request_stage_file" "$request_stage_dir" || :
+    echo "Error: cannot preserve certificate request destination mode for $2 (status=$req_status)" >&2
+    return "$req_status"
+  fi
+  if func_validate_write_target "$2"; then :; else
+    req_status=$?
+    func_cleanup_certificate_stage "$request_stage_file" "$request_stage_dir" || :
+    echo "Error: certificate request destination became unsafe: $2" >&2
+    return "$req_status"
+  fi
+  if [ "$target_identity" = "absent" ]; then
+    if [ -e "$2" ] || [ -L "$2" ]; then
+      func_cleanup_certificate_stage "$request_stage_file" "$request_stage_dir" || :
+      echo "Error: certificate request destination appeared while generating: $2" >&2
+      return 1
+    fi
+  else
+    current_identity=$(stat -c '%d:%i:%h:%u:%a:%s:%y:%z' "$2") || {
+      req_status=$?
+      func_cleanup_certificate_stage "$request_stage_file" "$request_stage_dir" || :
+      echo "Error: cannot recheck certificate request destination $2 (status=$req_status)" >&2
+      return "$req_status"
+    }
+    if [ "$current_identity" != "$target_identity" ]; then
+      func_cleanup_certificate_stage "$request_stage_file" "$request_stage_dir" || :
+      echo "Error: certificate request destination changed while generating: $2" >&2
+      return 1
+    fi
+  fi
+  if mv -fT "$request_stage_file" "$2"; then :; else
+    req_status=$?
+    func_cleanup_certificate_stage "$request_stage_file" "$request_stage_dir" || :
+    echo "Error: cannot atomically publish certificate request $2 (status=$req_status)" >&2
+    return "$req_status"
+  fi
+  if func_cleanup_certificate_stage "" "$request_stage_dir"; then :; else
+    req_status=$?
+    echo "Error: certificate request was published but staging cleanup failed (status=$req_status)" >&2
+    return "$req_status"
   fi
   echo_done
   return 0

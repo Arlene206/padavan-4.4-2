@@ -452,6 +452,36 @@ if OPENSSL_MODE_LOG="$TMP/modes.log" OPENSSL_ARGS_LOG="$TMP/args.log" \
 fi
 [ ! -e "$SERVER_DIR" ]
 
+# A failed CA request must not truncate or remove an existing CA certificate.
+rm -rf "$SERVER_DIR"
+mkdir -p "$SERVER_DIR"
+printf 'legacy-rsa-key\n' > "$SERVER_DIR/ca.key"
+chmod 600 "$SERVER_DIR/ca.key"
+printf 'last-good-ca-certificate\n' > "$SERVER_DIR/ca.crt"
+chmod 644 "$SERVER_DIR/ca.crt"
+if MOCK_OPENSSL_FAIL_COMMAND=req run_server; then
+	echo "Expected failed CA certificate renewal to abort" >&2
+	exit 1
+fi
+[ "$(cat "$SERVER_DIR/ca.crt")" = "last-good-ca-certificate" ]
+[ "$(stat -c %a "$SERVER_DIR/ca.crt")" = "644" ]
+if find "$SERVER_DIR" -maxdepth 1 -type d -name ".ca.crt.cert.*" -print | grep -q .; then
+	echo "Certificate request stage leaked after OpenSSL failure" >&2
+	exit 1
+fi
+
+# A successful-but-empty OpenSSL response must preserve the same last-good file.
+if MOCK_OPENSSL_EMPTY_COMMAND=req run_server; then
+	echo "Expected empty CA certificate output to abort" >&2
+	exit 1
+fi
+[ "$(cat "$SERVER_DIR/ca.crt")" = "last-good-ca-certificate" ]
+[ "$(stat -c %a "$SERVER_DIR/ca.crt")" = "644" ]
+if find "$SERVER_DIR" -maxdepth 1 -type d -name ".ca.crt.cert.*" -print | grep -q .; then
+	echo "Certificate request stage leaked after empty OpenSSL output" >&2
+	exit 1
+fi
+
 # Weak or unparseable existing RSA keys are preserved and block reuse.
 rm -rf "$SERVER_DIR"
 mkdir -p "$SERVER_DIR"
