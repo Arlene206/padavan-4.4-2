@@ -1,3 +1,10 @@
+## 2026-12-06 UTC — Skip stale Optware hook staging candidates before mkdir
+
+- Exact Storage run `#47604533898` and Process lifecycle run `#47604422983` reached the generated-hook stale-stage regression but failed on the pre-created `.optware-default.$$.0` candidate. The allocator attempted `mkdir` on a known existing directory; the helper then exited before reaching the next candidate under the ash/bash test environments.
+- Check candidate existence before `mkdir`: skip only an existing real directory, reject symlinks and non-directory leaves, and retain exclusive `mkdir` for the race between the check and creation. Suppress only the expected mkdir diagnostic; unrelated mkdir errors still fail closed.
+- The stale-collision test now directly exercises the no-clobber candidate selection. Re-run exact Process, Storage (including BusyBox ash), and firmware build after this correction.
+
+---
 ## 2026-12-06 UTC — Reject mkimage product IDs that cannot fit the firmware header
 
 - Producer/consumer review found that HTTPD rejects product IDs longer than the 23-byte U-Boot tail field, but `mkimage` still used `strncpy(..., MAX_STRING)` and silently truncated an overlong `-n` value. This can make a generated image's embedded identity differ from the selected board ID. An omitted or empty `-n` also generated a blank identity.
