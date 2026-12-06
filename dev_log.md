@@ -1,3 +1,14 @@
+## 2026-12-06 23:22 CST — Align GPIO guest contract with checked NVRAM reconciliation
+
+- Base main SHA: `6c223a6838ba81e07127b8324f80383a7ac1c353`. Product runtime behavior is unchanged by this checker-only slice.
+- Exact-head Wireless push #47666057717 passed steps 3–15, including the updated dedicated guest NVRAM contract, then failed at GPIO Wi-Fi toggle step 16. Its duplicated guest marker list still expected `return-saved_errno`; current production uses checked persisted-value readback, `write_failure_errno`, explicit per-band runtime results and primary-error preservation.
+- Updated the GPIO contract to retain all six button-routing checks while requiring the current guest read/plan/write/readback/runtime/error ordering. The existing readback policy regression must be both defined and invoked.
+- On the same SHA, AI handoff #47666057632 and workflow-size guard #47666057644 PASS; iNIC, watchdog, and wireless restart-marker regressions PASS. XY-C1 #47666057634 was still in cross-build setup; other process/NVRAM/HTTPD/USB workflows remained in progress at inspection.
+- Exact-head verification of this correction is pending. No L3/L4 result is inferred; physical-router L4 remains NOT VERIFIED.
+- Resulting commit: THIS COMMIT.
+
+---
+
 ## 2026-12-06 — Match guest NVRAM readback contract to multiline C call
 
 - Exact-head Wireless #47665296351 on `6e0e8f9877d953c2641a437f9cfb6936d5294d75` passed the GNU89 policy/runtime tests and all guest dispatch ordering checks, but the final source contract raised `ValueError: substring not found` at Python line 323. The checker searched for the full readback call on one line; production formats `wireless_nvram_get_int_status(` and `&persisted_guest_on` across two lines.

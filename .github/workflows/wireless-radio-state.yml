@@ -2453,14 +2453,48 @@ jobs:
               "if(should_write){",
               "nvram_set_int(nvram_key,guest_on)",
               "if(write_status!=0)",
-              "return-saved_errno;",
-              "control_guest_wl(guest_on,1)",
+              "write_failure_errno=errno>0?errno:EIO;",
+              "wireless_nvram_get_int_status(nvram_key,&persisted_guest_on)",
+              "wireless_radio_nvram_write_allows_runtime_apply(",
+              "operation_status=control_guest_wl(guest_on,1)",
+              "operation_status=control_guest_rt(guest_on,1)",
+              "if(write_failure_errno!=0){",
           )
           for marker in guest_markers:
               assert marker in guest_compact, marker
           guest_positions = [guest_compact.index(marker) for marker in guest_markers]
           assert guest_positions == sorted(guest_positions)
           assert "if(!should_write)return0;" not in guest_compact
+          assert "return-saved_errno;" not in guest_compact
+          guest_write_error = guest_compact.index("if(write_status!=0)")
+          guest_readback = guest_compact.index(
+              "wireless_nvram_get_int_status(nvram_key,&persisted_guest_on)",
+              guest_write_error,
+          )
+          guest_readback_gate = guest_compact.index(
+              "wireless_radio_nvram_write_allows_runtime_apply(",
+              guest_readback,
+          )
+          guest_runtime_wl = guest_compact.index(
+              "operation_status=control_guest_wl(guest_on,1)", guest_readback_gate)
+          guest_runtime_rt = guest_compact.index(
+              "operation_status=control_guest_rt(guest_on,1)", guest_runtime_wl)
+          guest_preserve = guest_compact.index(
+              "if(write_failure_errno!=0){", guest_runtime_rt)
+          guest_preserve_check = guest_compact.index(
+              "if(operation_status!=0)", guest_preserve)
+          guest_preserve_errno = guest_compact.index(
+              "errno=write_failure_errno;", guest_preserve)
+          guest_preserve_return = guest_compact.index(
+              "return-write_failure_errno;", guest_preserve)
+          guest_normal_return = guest_compact.index(
+              "returnoperation_status;", guest_preserve)
+          guest_readback_fail_return = guest_compact.index(
+              "return-write_failure_errno;")
+          assert guest_write_error < guest_readback < guest_readback_gate
+          assert guest_readback_gate < guest_runtime_wl < guest_runtime_rt < guest_preserve
+          assert guest_readback_gate < guest_readback_fail_return < guest_runtime_wl
+          assert guest_preserve < guest_preserve_check < guest_preserve_errno < guest_preserve_return < guest_normal_return
 
           assert "requested_value < 0 ? !*target_value" in policy
           assert "test_manual_flag_target_status_checks_before_toggling" in tests
