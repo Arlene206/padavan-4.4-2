@@ -316,7 +316,7 @@ optware_restore_host_links "$home_link" "$home_target" "$localtime_link"
 blocked_home="$host_root/home/blocked-admin"
 mkdir "$blocked_home"
 ln -s "$opt_root/etc/localtime" "$localtime_link"
-if optware_restore_host_links "$blocked_home" "$home_target" "$localtime_link"; then
+if optware_restore_host_links "$blocked_home" "$home_target" "$localtime_link" 2>/dev/null; then
 	echo "Optware host-link restoration accepted a real directory destination" >&2
 	exit 1
 fi

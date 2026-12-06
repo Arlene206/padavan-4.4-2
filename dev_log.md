@@ -1,3 +1,11 @@
+## 2026-12-06 UTC — Anchor teardown ordering check to the actual unmount call
+
+- The exact Process-lifecycle run `#47601914390` successfully executed the new teardown regression: both successful host-link restoration and the deliberately failed home-path case passed, and the startup rollback regression also passed. The job then failed in the Python static checker because its pre-existing `stop_caller.index("optware_lifecycle_umount_opt")` search now matched the new explanatory comment before the final package-client check, rather than the actual unmount call.
+- Anchor the ordering assertion to the exact executable line `if ! optware_lifecycle_umount_opt; then`. Suppress stderr from the intentionally failing `rm -f` fixture so expected negative-path validation remains clean. No production source behavior changes.
+- Re-run exact Process lifecycle Actions on the corrected SHA; prior run remains recorded as FAIL due to the stale source-check anchor.
+
+---
+
 ## 2026-12-06 UTC — Initialize teardown host-link test globals
 
 - The extracted `optware_restore_host_links()` helper logs through the same `self_name` global that `opt-umount.sh` initializes before calling it. The teardown test runs with `set -u` and sources only the helper function, so its deliberately injected home-path failure would otherwise abort on an unset variable before validating the return path.
