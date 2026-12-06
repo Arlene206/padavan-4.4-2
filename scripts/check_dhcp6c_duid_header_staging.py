@@ -24,6 +24,9 @@ def read(relative):
 rc_source = read("trunk/user/rc/src/net_wan6.c")
 shared_header = ROOT / "trunk/user/shared/src/dhcp6c_duid_file_policy.h"
 shared_hwid_header = ROOT / "trunk/user/shared/src/dhcp6c_duid_hwid_policy.h"
+shared_duid_type_header = ROOT / "trunk/user/shared/src/dhcp6c_duid_type_policy.h"
+busybox_cli_source = read("trunk/user/busybox/busybox-1.24.x/networking/udhcp/dhcp6c.c")
+duid_type_test = read("trunk/user/shared/src/tests/dhcp6c_duid_type_policy.c")
 shared_make = read("trunk/user/shared/src/Makefile")
 shared_package = read("trunk/user/shared/Makefile")
 rc_package = read("trunk/user/rc/Makefile")
@@ -66,6 +69,19 @@ require('#include "dhcp6c_duid_file_policy.h"' in busybox_source,
         "BusyBox DHCPv6 source must include the shared DUID file policy header")
 require('#include "dhcp6c_duid_hwid_policy.h"' in busybox_source,
         "BusyBox DHCPv6 source must include the shared DUID hardware-identity policy header")
+require('#include "dhcp6c_duid_type_policy.h"' in busybox_cli_source,
+        "BusyBox DHCPv6 CLI must include the shared DUID type policy header")
+require(shared_duid_type_header.is_file(),
+        "canonical DHCPv6 DUID type policy header is missing")
+require("dhcp6c_duid_type_parse(str_D, &G.duid_type)" in busybox_cli_source and
+        'bb_error_msg_and_die("invalid DUID type (expected LL or LLT)")' in busybox_cli_source,
+        "explicit -D values outside LL/LLT must fail instead of selecting the default")
+for test_name in (
+    "test_duid_type_parse_accepts_only_ll_and_llt",
+    "test_duid_type_parse_rejects_invalid_values",
+):
+    require(test_name in duid_type_test and test_name + "();" in duid_type_test,
+            "missing DUID type argument regression: " + test_name)
 require("dhcp6c_duid_hwid_status(hwlen, errno)" in busybox_source,
         "empty or failed hardware identity discovery must block DUID publication")
 gethwid_start = busybox_source.index("static ssize_t gethwid(")
@@ -180,7 +196,9 @@ required_paths = (
     "trunk/user/busybox/Makefile",
     "trunk/user/busybox/busybox-1.24.x/networking/udhcp/dhcp6c_common.c",
     "trunk/user/shared/src/dhcp6c_duid_hwid_policy.h",
+    "trunk/user/shared/src/dhcp6c_duid_type_policy.h",
     "trunk/user/shared/src/tests/dhcp6c_duid_hwid_policy.c",
+    "trunk/user/shared/src/tests/dhcp6c_duid_type_policy.c",
     "trunk/user/shared/src/tests/dhcp6c_duid_file_policy.c",
     "scripts/check_dhcp6c_duid_header_staging.py",
 )
@@ -206,16 +224,21 @@ with tempfile.TemporaryDirectory(prefix="dhcp6c-duid-stage-") as directory:
     stage_include.mkdir(parents=True)
     shutil.copy2(shared_header, stage_include / "dhcp6c_duid_file_policy.h")
     shutil.copy2(shared_hwid_header, stage_include / "dhcp6c_duid_hwid_policy.h")
+    shutil.copy2(shared_duid_type_header, stage_include / "dhcp6c_duid_type_policy.h")
 
     staged_probe = Path(directory) / "rc_dhcp6c_duid_stage_probe.c"
     staged_probe.write_text(
         """#include <dhcp6c_duid_file_policy.h>
 #include <dhcp6c_duid_hwid_policy.h>
+#include <dhcp6c_duid_type_policy.h>
 int rc_dhcp6c_duid_stage_probe(const char *path)
 {
     int fd = dhcp6c_duid_open_existing(path);
+    int duid_type = 0;
     if (fd >= 0)
         close(fd);
+    if (dhcp6c_duid_type_parse("LL", &duid_type) != 0 || duid_type != 3)
+        return -1;
     return dhcp6c_duid_hwid_status(0, 0);
 }
 """,
@@ -231,11 +254,15 @@ int rc_dhcp6c_duid_stage_probe(const char *path)
     busybox_probe.write_text(
         """#include "dhcp6c_duid_file_policy.h"
 #include "dhcp6c_duid_hwid_policy.h"
+#include "dhcp6c_duid_type_policy.h"
 int busybox_dhcp6c_duid_source_probe(const char *path)
 {
     int fd = dhcp6c_duid_open_existing(path);
+    int duid_type = 0;
     if (fd >= 0)
         close(fd);
+    if (dhcp6c_duid_type_parse("LLT", &duid_type) != 0 || duid_type != 1)
+        return -1;
     return dhcp6c_duid_hwid_status(0, 0);
 }
 """,
@@ -250,5 +277,6 @@ int busybox_dhcp6c_duid_source_probe(const char *path)
 print("DHCPv6 DUID public header compiles through staged include/shared: PASS")
 print("RC package shared include path and shared-before-RC build order: PASS")
 print("BusyBox DUID header compiles through source include path: PASS")
+print("BusyBox DUID type argument parser and invalid-value rejection contract: PASS")
 print("BusyBox ROMFS Makefile propagates MAKE_VARS/CFLAGS: PASS")
 print("XY-C1 source and push-filter coverage: PASS")

@@ -1,3 +1,12 @@
+## 2026-12-06 — Reject unsupported explicit DHCPv6 DUID type arguments
+
+- The documented BusyBox DHCPv6 `-D LL|LLT` option silently ignored unsupported explicit values. Since DUID-LLT is the default, a typo such as `-D LLT ` unexpectedly selected a different persistent client identifier instead of failing fast.
+- Added a shared DUID-type parser that accepts LL/LLT case-insensitively, leaves the output untouched on failure, and returns `EINVAL` for null or unsupported inputs. The production applet now terminates with an explicit diagnostic when a supplied `-D` value is invalid.
+- Added GNU89 sanitizer regressions for valid, case-insensitive, empty, null and malformed values. Extended the BusyBox/RC shared-header staging probe, XY-C1 source checker and DHCPv6 DUID durability workflow to cover the new header, caller and regression test.
+- Parent `23dc4bc4e915c15b4ed5a3c86a204eb87e0c2391`: AliyunDrive lifecycle #47669807559, Process inventory #47669807489, AI docs #47669807471, MiniUPnP NFQUEUE #47669807472, select #47669807452, UDP #47669807554, HTTPD #47669807499 and 802.1x #47669807528 all PASS. XY-C1 #47669807540 remained IN_PROGRESS with Build underway; TRX and artifact steps pending. No L3 claim for the parent SHA.
+
+---
+
 ## 2026-12-06 — Recheck final no-image process snapshot after owner validation
 
 - Parent `c07ba994a1d31e3865847991dfa652208ccafdb7` corrected the AliyunDrive source-contract matcher and malformed marker expression; exact lifecycle #47669553768 was still running when this entry was written. Syntax, QEMU CLI and lifecycle shell regression had passed; source-checker result pending.

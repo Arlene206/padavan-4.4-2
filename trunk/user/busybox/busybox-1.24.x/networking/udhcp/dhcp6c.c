@@ -44,6 +44,7 @@
 #include "dhcp6c_script_retry_policy.h"
 #include "dhcp6c_option_bounds_policy.h"
 #include "dhcp6c_auth.h"
+#include "dhcp6c_duid_type_policy.h"
 
 #define DHCP6C_CONF     "/etc/dhcp6c.conf"
 #define DHCP6C_PIDFILE  "/var/run/dhcp6c.pid"
@@ -142,10 +143,8 @@ int dhcp6c_main(int argc UNUSED_PARAM, char **argv)
 			IF_UDHCP_VERBOSE(, &dhcp_verbose)
 			);
 	if (opt & OPT_D) {
-		if (strcasecmp(str_D, "LL") == 0)
-			G.duid_type = 3;
-		else if (strcasecmp(str_D, "LLT") == 0)
-			G.duid_type = 1;
+		if (dhcp6c_duid_type_parse(str_D, &G.duid_type) != 0)
+			bb_error_msg_and_die("invalid DUID type (expected LL or LLT)");
 	}
 
 	if (!(opt & OPT_FOREGROUND) && !(opt & OPT_i)) {

@@ -308,6 +308,8 @@ on:
       - "trunk/user/shared/src/dhcp6c_duid_file_policy.h"
       - "trunk/user/shared/src/dhcp6c_duid_hwid_policy.h"
       - "trunk/user/shared/src/tests/dhcp6c_duid_hwid_policy.c"
+      - "trunk/user/shared/src/dhcp6c_duid_type_policy.h"
+      - "trunk/user/shared/src/tests/dhcp6c_duid_type_policy.c"
       - "trunk/user/shared/src/tests/dhcp6c_duid_file_policy.c"
       - "trunk/user/httpd/src/httpd.c"
       - "trunk/user/httpd/src/**"

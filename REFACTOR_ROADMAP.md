@@ -1,3 +1,7 @@
+## 2026-12-06 — Reject unsupported explicit DHCPv6 DUID type arguments
+
+- BusyBox `dhcp6c -D` advertises only LL/LLT but silently retained default LLT for every unrecognized value. Extract the accepted-value mapping into a shared tested policy and fail fast on invalid explicit arguments; cover staged header lookup, GNU89 sanitizer behavior and firmware source contract.
+
 ## 2026-12-06 — DHCPv6 and single-MAC WAN readiness validation
 
 - DHCPv6 automation switches reject non-boolean values; DUID hardware probing retries read-only `SIOCGIFHWADDR` queries on `EINTR` with a four-retry per-interface bound, while preserving hard ioctl failures and expected interface churn. Single-MAC router startup also blocks WAN when its CPU VLAN2 cannot be provisioned. Focused GNU89 sanitizer regressions and production contracts cover the bounded retry; the new exact-source XY-C1 gate is pending.

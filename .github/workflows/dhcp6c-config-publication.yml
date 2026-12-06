@@ -14,6 +14,9 @@ on:
       - "trunk/user/shared/src/tests/dhcp6c_duid_hwid_policy.c"
       - "trunk/user/shared/src/tests/dhcp6c_duid_file_policy.c"
       - "trunk/user/busybox/busybox-1.24.x/networking/udhcp/dhcp6c_common.c"
+      - "trunk/user/shared/src/dhcp6c_duid_type_policy.h"
+      - "trunk/user/shared/src/tests/dhcp6c_duid_type_policy.c"
+      - "trunk/user/busybox/busybox-1.24.x/networking/udhcp/dhcp6c.c"
       - ".github/workflows/dhcp6c-config-publication.yml"
   pull_request:
     paths:
@@ -28,6 +31,9 @@ on:
       - "trunk/user/shared/src/tests/dhcp6c_duid_hwid_policy.c"
       - "trunk/user/shared/src/tests/dhcp6c_duid_file_policy.c"
       - "trunk/user/busybox/busybox-1.24.x/networking/udhcp/dhcp6c_common.c"
+      - "trunk/user/shared/src/dhcp6c_duid_type_policy.h"
+      - "trunk/user/shared/src/tests/dhcp6c_duid_type_policy.c"
+      - "trunk/user/busybox/busybox-1.24.x/networking/udhcp/dhcp6c.c"
       - ".github/workflows/dhcp6c-config-publication.yml"
   workflow_dispatch:
 
@@ -73,6 +79,16 @@ jobs:
             -o "$RUNNER_TEMP/dhcp6c-duid-hwid-policy"
           ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 UBSAN_OPTIONS=halt_on_error=1 \
             "$RUNNER_TEMP/dhcp6c-duid-hwid-policy"
+      - name: Compile and run DHCPv6 DUID type argument regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror \
+            -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -I trunk/user/shared/src \
+            trunk/user/shared/src/tests/dhcp6c_duid_type_policy.c \
+            -o "$RUNNER_TEMP/dhcp6c-duid-type-policy"
+          ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 UBSAN_OPTIONS=halt_on_error=1 \
+            "$RUNNER_TEMP/dhcp6c-duid-type-policy"
       - name: Compile and run DHCPv6 boolean autoconfiguration flag regression
         run: |
           set -eu
@@ -99,6 +115,9 @@ jobs:
           duid_file_test = Path("trunk/user/shared/src/tests/dhcp6c_duid_file_policy.c").read_text()
           hwid_policy = Path("trunk/user/shared/src/dhcp6c_duid_hwid_policy.h").read_text()
           hwid_test = Path("trunk/user/shared/src/tests/dhcp6c_duid_hwid_policy.c").read_text()
+          dhcp6c_cli = Path("trunk/user/busybox/busybox-1.24.x/networking/udhcp/dhcp6c.c").read_text()
+          duid_type_policy = Path("trunk/user/shared/src/dhcp6c_duid_type_policy.h").read_text()
+          duid_type_test = Path("trunk/user/shared/src/tests/dhcp6c_duid_type_policy.c").read_text()
           gethwid = busybox.split("static ssize_t gethwid(", 1)[1].split("\nint get_duid(", 1)[0]
           hwid_probe_loop = gethwid.split("/* search for acceptable hwaddr */", 1)[1].split("if (l > 0)", 1)[0]
           hwid_probe_loop_compact = "".join(hwid_probe_loop.split())
@@ -179,6 +198,15 @@ jobs:
           assert "test_duid_length_bounds" in duid_file_test
           assert "test_duid_open_existing_size_boundaries" in duid_file_test
           assert "DHCP6C_DUID_MAX_LENGTH - 2U" in duid_file_test
+          assert '#include "dhcp6c_duid_type_policy.h"' in dhcp6c_cli
+          assert "dhcp6c_duid_type_parse(str_D, &G.duid_type)" in dhcp6c_cli
+          assert 'bb_error_msg_and_die("invalid DUID type (expected LL or LLT)")' in dhcp6c_cli
+          assert 'strcasecmp(value, "LL") == 0' in duid_type_policy
+          assert 'strcasecmp(value, "LLT") == 0' in duid_type_policy
+          assert "errno = EINVAL;" in duid_type_policy
+          for case in ("test_duid_type_parse_accepts_only_ll_and_llt",
+                       "test_duid_type_parse_rejects_invalid_values"):
+              assert case in duid_type_test and case + "();" in duid_type_test
           for token in ("file_fsync_interruptions_remaining = 2", "file_fsync_always_eintr = 1",
                         "CONFIG_FILE_SYNC_MAX_EINTR_RETRIES + 1U", "file_fsync_error = EIO",
                         "parent_sync_error = EIO", "config_file_sync_parent(missing_parent_target)",
