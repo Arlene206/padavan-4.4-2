@@ -121,9 +121,18 @@ require(wan_bound.index("wan_dhcp_nvram_state_publish(") <
         wan_bound.index("if (!i_err)") and
         "dhcp_wan_route_transition_abort_snapshot(" in wan_bound,
         "DHCP route setup must wait for snapshot publication and roll back on failure")
-require("foreach(route, routes_rfc_parse, value)" in wan_bound and
-        "lease_routes_rfc" in wan_bound,
-        "DHCP default-gateway discovery must consume the staged classless-route value")
+gateway_discovery = body(lease_policy, "dhcp_lease_gateway_option_select(")
+classless_gateway = body(lease_policy, "dhcp_lease_classless_default_gateway(")
+require("route_result = dhcp_lease_gateway_option_select(" in wan_bound and
+        "has_routes_rfc ? lease_routes_rfc : NULL" in wan_bound and
+        "has_routes_ms ? lease_routes_ms : NULL" in wan_bound and
+        "dhcp_lease_classless_default_gateway(" in gateway_discovery and
+        "if (routes_rfc)" in gateway_discovery and
+        "if (routes_ms)" in gateway_discovery and
+        "dhcp_lease_router_option_parse(" in gateway_discovery and
+        "dhcp_lease_classless_route_list_is_valid(route_list, 128U, 1)" in classless_gateway and
+        'strcmp(destination_prefix, "0.0.0.0") == 0' in classless_gateway,
+        "DHCP default-gateway discovery must prioritize validated staged classless-route values")
 for marker in (
     'nvram_set_temp(strcat_r(prefix, "ipaddr", tmp), lease_ip)',
     'nvram_set_temp(strcat_r(prefix, "netmask", tmp), lease_netmask)',

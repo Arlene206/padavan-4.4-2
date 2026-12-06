@@ -1,9 +1,10 @@
 ## Current checkpoint — 2026-12-06 UTC
 
-Live `main` parent for the current DHCP option-precedence slice: `dda7d93a447c234b57a56cec4df68ccdae369386`.
-- The RFC3442 option 121 gateway-precedence change is in `dda7d93a447c234b57a56cec4df68ccdae369386`. Its WAN DHCP and XY-C1 Actions were launched against that exact SHA; both were in progress at the last poll. This follow-up fixes the missing-option-33 NULL case discovered in review, so the new exact-head runs will be required before closure.
-- Prior exact SHA `7a6924255685cccfacab8f4d72e23d58b1ad7bcb`: DHCP socket errno #47619316203, DHCPv6 IA publication #47619316206, WAN DHCP callback state #47619316320 and workflow-size guard #47619316215 all SUCCESS. XY-C1 #47619316238 was still IN_PROGRESS at last poll; this older result cannot validate the new route precedence source.
-- WAN/IPTV bound and renew now select a default gateway from standard option 121 first, option 249 only if 121 is absent, and Router option 3 only when neither classless option exists. A present classless list with no /0 withdraws the gateway, as required.
+Live `main` parent for the classless-route gateway precedence slice: `584890773e0f486987ff117773252e536d8af650`.
+- Source commit `dda7d93a447c234b57a56cec4df68ccdae369386` implements RFC3442 option 121 precedence over Router option 3 in WAN/IPTV bound and renew callbacks; follow-up `584890773e0f486987ff117773252e536d8af650` fixes absent legacy option-33 renewal handling.
+- WAN DHCP callback run #47619933230 on `dda7d93` completed SUCCESS. XY-C1 #47619933370 on that exact SHA failed at `scripts/check_wan_firewall_status.py`: it still required the removed inline `foreach(routes_rfc_parse)` scanner. Production selection moved to a validated shared policy helper. This commit updates the stale checker to assert option 121 > option 249 > Router option 3 and validated default-route extraction.
+- Exact-head Actions for `5848907` were running/queued at last check: WAN DHCP #47620026841 and XY-C1 #47620026787. This checker update requires a fresh exact-head run.
+- Prior exact SHA `7a6924255685cccfacab8f4d72e23d58b1ad7bcb`: DHCP socket errno #47619316203, DHCPv6 IA publication #47619316206, WAN DHCP callback #47619316320 and workflow-size guard #47619316215 all SUCCESS. XY-C1 #47619316238 remained IN_PROGRESS at last poll; no L3 result is transferred across changed source SHAs.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only. No physical-router L4 result is claimed.
 
 ## Current repository state
@@ -59,10 +60,10 @@ Live `main` parent for the current DHCP option-precedence slice: `dda7d93a447c23
 
 ## Active task
 
-1. Verify exact-head WAN DHCP callback stability for the corrected option-precedence implementation, including the missing option-33 renewal case. The source checker must verify WAN/IPTV bound and renewal ordering; GNU89/`-Werror`/ASan/UBSan tests must cover RFC3442 121 precedence, present-without-default and present-empty behavior, 249 fallback, and legacy Router fallback.
-2. Inspect exact-head XY-C1 Build, TRX verification and artifact upload. Earlier #47619316238 and the first #47619933370 run are tied to prior production SHAs and cannot validate the follow-up commit.
-3. If CI fails, inspect the first causal step and fix atomically; keep advancing independent, source-backed network lifecycle items without repeating completed audits.
-4. Preserve the frozen backup. No physical-router L4 result is verified.
+1. Verify current exact-head WAN DHCP callback stability, including DHCP option-121 precedence tests and the corrected missing option-33 renewal handling.
+2. Verify current exact-head XY-C1. The previous XY-C1 failure was a stale static assertion expecting inline classless-route scanning; this commit updates the checker to validate the new shared policy helper. Require Build XY-C1, TRX verification and artifact upload on the exact current SHA before claiming L3.
+3. If either workflow fails, inspect the first causal failure and repair atomically. Continue independent source-backed network reliability review without waiting on unrelated PENDING checks.
+4. Preserve the frozen backup. Physical-router L4 is NOT VERIFIED.
 
 ## Verification boundary
 
@@ -95,7 +96,7 @@ All results below are exact-head GitHub Actions results. Do not combine statuses
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and its exact-head Actions. Verify WAN DHCP callback state stability passes the DHCP lease policy unit test and static checker for RFC3442 option 121 > Router option 3 in WAN/IPTV bound and renew paths, and that missing option 33 remains an empty list rather than forcing a bind. Verify XY-C1 on the same exact SHA; Build, TRX verification and artifact upload must all be SUCCESS before any L3 claim.
+Fetch live `main` and inspect exact-head WAN DHCP callback and XY-C1 Actions. The callback workflow must pass DHCP lease policy tests, option 121/249/3 precedence, and WAN/IPTV bound/renew source ordering. The XY-C1 source contract must accept policy-based default-gateway selection and pass all other firewall contracts; Build, TRX verification and artifact upload must all be SUCCESS on the exact same SHA before any L3 claim.
 
 ## Mandatory handoff checkpoint
 

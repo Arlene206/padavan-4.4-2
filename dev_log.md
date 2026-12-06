@@ -1,3 +1,9 @@
+## 2026-12-06 UTC — Update XY-C1 firewall checker for policy-based DHCP gateway selection
+
+- XY-C1 run #47619933370 on exact SHA `dda7d93a447c234b57a56cec4df68ccdae369386` failed at `scripts/check_wan_firewall_status.py`, not at a compiler or firmware step. The checker asserted that `udhcpc_bound()` still had an inline `foreach(route, routes_rfc_parse, value)` scan.
+- The production scanner was intentionally replaced by `dhcp_lease_gateway_option_select()` and `dhcp_lease_classless_default_gateway()`, which validate and apply option 121/249 precedence. Updated the existing source contract to assert the shared policy, route-list validation and default-route extraction instead of requiring the removed duplicate inline parser.
+- Current exact-head WAN and XY workflows for `5848907` were running/queued when recorded; this checker-only follow-up triggers a fresh exact-head XY run. No firmware L3 or physical-router L4 result is claimed until that exact run succeeds.
+
 ## 2026-12-06 UTC — Keep absent option 33 as an empty renewal value
 
 - Follow-up review found the new renewal preflight treated a missing legacy option 33 (`routes`) as an unsafe value. Since DHCP commonly omits option 33, that would unnecessarily route every such renewal through the full bound callback.
