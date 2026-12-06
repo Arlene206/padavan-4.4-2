@@ -7,10 +7,10 @@
 
 ## 2026-12-06 — Complete errno-reset coverage for network interface ioctls
 
-- Extend the initial five-site `ifconfig()` repair to the checked flag/index/IRQ probes, checked MTU/hardware-address/IPv4 reads, and every remaining network helper ioctl in `netutils.c`. All 27 ioctl call sites are immediately preceded by `errno = 0;`; error mapping preserves a useful positive errno and uses EIO when a failed read has no errno.
-- Preserve the public positive-errno and `-1` conventions, first-error precedence across descriptor cleanup, and bridge membership/teardown ownership semantics. Extend the GNU89 sanitizer policy test and source contracts for the changed probe/error-ordering rules.
-- Exact host checks: Interface IRQ #47611464853, WAN route #47611464816 and ifconfig IPv4 #47611465074 PASS on `91efb5d`; MTU #47611513318 and hardware-address #47611513354 PASS on checker-only descendant `165c076` (same production tree). Process lifecycle and NVRAM audit also PASS on `91efb5d`.
-- Exact XY-C1 run #47611464945 on `91efb5d` is still in progress, with Build XY-C1 running and TRX/artifact pending; L3 is NOT VERIFIED until all build stages pass.
+- All 27 `netutils.c` ioctl sites now clear errno immediately before the call. This covers `ifconfig()`, checked flag/index/IRQ/MTU/MAC/IPv4 reads, MTU/MAC setters, VLAN and bridge operations; failed calls retain positive errno or fall back to EIO.
+- Preserve the public status conventions, first-error precedence, and bridge ownership semantics. GNU89 sanitizer tests and source-order contracts cover the changed paths.
+- Host checks on `91efb5d`: IRQ #47611464853, WAN route #47611464816, IPv4 #47611465074, process #47611464919 and NVRAM #47611464752 PASS. MTU #47611513318 and MAC #47611513354 PASS on checker-only descendant `165c076` (same production tree).
+- XY-C1 #47611464945 on `91efb5d` is still building; TRX/artifact pending. L3 NOT VERIFIED.
 
 ---
 
