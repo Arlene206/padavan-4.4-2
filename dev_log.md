@@ -1,3 +1,11 @@
+## 2026-12-06 — Validate AliDDNS atomic lock rename against target BusyBox mv
+
+- AliDDNS retry-lock publication uses `mv -fT -- stage target` to replace the destination pathname as one entry rather than following a raced symlink. Its shell lifecycle test runs on Ubuntu and exercises host GNU `mv`, not the router's BusyBox applet.
+- Audited the checked-in BusyBox 1.24 implementation: `CONFIG_MV=y`; `mv_main` parses short option `T` in `getopt32(argv, "finvT")`; `OPT_NO_TARGET_DIR` forces the two-argument destination path; the normal rename path calls `rename(source, dest)`. Added a source contract to keep these target semantics aligned with the AliDDNS writer.
+- Added `coreutils/mv.c` to the AliDDNS workflow push path filter so changes to the target applet rerun the contract. This is checker/workflow-only; no BusyBox or AliDDNS production source changed.
+- Existing AliDDNS injected-symlink lifecycle regression passed #47653083753 on the repaired production source. New target-BusyBox contract is pending its exact-head workflow.
+- Exact main `465b255deea8320207ccdfd69071881ce91cd27d`: Flash MTD #47654110960, EEPROM MTD #47654110949, NVRAM #47654110915, process lifecycle #47654110987, process inventory #47654111000, HTTPD #47654110910, 802.1x #47654111109, AP/router #47654111007, MiniUPnP UDP/select/NFQUEUE #47654111048/#47654110963/#47654111100 and AI handoff #47654111002 PASS. XY-C1 #47654110988 remains IN_PROGRESS at Build; TRX/artifact pending.
+
 ## 2026-12-06 — Retry interrupted MTD device opens and tighten ioctl fault coverage
 
 - The new metadata-ioctl helper passed its exact-host workflow (#47653871105), but the first commit's regression omitted one explicit errno-less failure assertion, and the new helper/test paths had not both been added to the workflow pull_request filter (push was covered).

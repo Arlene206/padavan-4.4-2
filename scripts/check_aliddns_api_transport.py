@@ -15,6 +15,7 @@ CUSTOM_SCRIPT_TEST_PATH = ROOT / "trunk/user/aliddns/tests/aliddns_custom_script
 LIFECYCLE_TEST_PATH = ROOT / "trunk/user/aliddns/tests/aliddns_lifecycle.sh"
 BUSYBOX_CONFIG_PATH = ROOT / "trunk/configs/boards/busybox.config"
 FLOCK_SOURCE_PATH = ROOT / "trunk/user/busybox/busybox-1.24.x/util-linux/flock.c"
+BUSYBOX_MV_SOURCE_PATH = ROOT / "trunk/user/busybox/busybox-1.24.x/coreutils/mv.c"
 CA_BOOTSTRAP_TEST_PATH = ROOT / "trunk/user/aliddns/tests/copyscripts_ca_bootstrap.sh"
 HMAC_TEST_PATH = ROOT / "trunk/user/aliddns/tests/aliddns_hmac_sha1.sh"
 HMAC_SOURCE_PATH = ROOT / "trunk/user/aliddns/src/aliddns-hmac-sha1.c"
@@ -46,6 +47,7 @@ custom_script_test = CUSTOM_SCRIPT_TEST_PATH.read_text()
 lifecycle_test = LIFECYCLE_TEST_PATH.read_text()
 busybox_config = BUSYBOX_CONFIG_PATH.read_text()
 flock_source = FLOCK_SOURCE_PATH.read_text()
+busybox_mv_source = BUSYBOX_MV_SOURCE_PATH.read_text()
 ca_bootstrap_test = CA_BOOTSTRAP_TEST_PATH.read_text()
 ca_status_test = CA_STATUS_TEST_PATH.read_text()
 hmac_test = HMAC_TEST_PATH.read_text()
@@ -1019,4 +1021,13 @@ require("aliddns_config_fingerprint.sh" in workflow and
         "AliDDNS unambiguous configuration fingerprint regression: PASS" in
         (ROOT / "scripts/test_aliddns_config_fingerprint.sh").read_text(),
         "workflow must run the new configuration fingerprint regression")
-print("AliDDNS HTTPS transport, firmware trust-store, API status and RC integration contracts: PASS")
+require('getopt32(argv, "finvT")' in busybox_mv_source and
+        "#define OPT_NO_TARGET_DIR (1 << 4)" in busybox_mv_source and
+        "if ((flags & OPT_NO_TARGET_DIR) || !(dest_exists & 2))" in busybox_mv_source and
+        "return rename(source, dest);" in busybox_mv_source and
+        "CONFIG_MV=y" in busybox_config and
+        'mv -fT -- "$aliddns_lock_stage_file" "$aliddns_lock_path"' in
+        function_body(source, "aliddns_restart_lock_write() {") and
+        "trunk/user/busybox/busybox-1.24.x/coreutils/mv.c" in workflow,
+        "atomic retry-lock publication requires target BusyBox mv -T exact-path rename semantics and workflow path coverage")
+print("AliDDNS HTTPS transport, firmware trust-store, API status, BusyBox atomic rename and RC integration contracts: PASS")
