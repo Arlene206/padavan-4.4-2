@@ -6,25 +6,28 @@
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; untouched.
 - Development remains main-only. No local checkout or target firmware toolchain was available; all test/build claims below come from exact GitHub Actions runs.
 
-## Active source task: fail closed on shared guest-isolation rebuild failure
+## Active task
+
+Guest AP fail-closed rollback after shared guest-isolation rebuild failures.
 
 - Production commits `78ed13fdb7fdaad35122102f6c20f9556b64d49a`, `946b363a4a35f7e2b951d37f942706eaccac2fc5`, and `1d4dff58b41ecebde6f2b2e97f62b4fd22bc1667` added guest-AP rollback for UNKNOWN link probes, isolation reapply failures during guest control, and bridge-startup isolation failure respectively.
 - New production commit `54f4d9bfbb03b482f71bb96356b402d51ba07ace` closes another shared-policy case: when a one-band wireless restart fails to rebuild guest LAN isolation, rollback all available guest AP bands, not only the band restarted. `wireless_guest_restart_isolation_rollback_mask()` computes the rollback mask; the regression covers 2.4/5 GHz availability combinations and confirms no rollback on successful isolation.
-- Wireless run #47592744213 on exact `54f4...` reached and passed the GNU89/sanitizer policy tests and source contracts through guest isolation aggregation, then failed in `scripts/check_guest_lan_isolation_status.py` because the newly added assertion used undefined name `guest_test`; this checker already loads the same file as `regression`. This checkpoint corrects that identifier only. No product C source changes in this commit.
+- Wireless #47592744213 on exact `54f4...` passed the GNU89/ASan/UBSan policy tests and guest-isolation aggregation, then failed because the standalone checker referenced undefined `guest_test` instead of its existing `regression` binding. Commit `8ed2fa4b60570ea0e26a61bc0f15b42992443daa` corrected the identifier; its exact Wireless run #47592886474 PASS. This checkpoint fixes the AI-handoff checker contract by restoring the required exact heading `## Active task`. No product C source changes in these two checker/docs commits.
 - Prior checker hardening remains: `1a460db2836782cfbf9c689ec2a9c8092f4cf313` asserts exact propagation of `guest_isolation_status != 0` through the normalized `init_bridge()` call.
 
 ## Verification boundary
 
 - Exact SHA `1a460db2836782cfbf9c689ec2a9c8092f4cf313`: Wireless #47592484264 PASS; Process inventory/lifecycle umbrella #47592484248 PASS; HTTPD #47592484292 PASS; 802.1x #47592484245 PASS; AI docs #47592484291 PASS; MiniUPnP select #47592484219 PASS; UDP framing #47592484270 PASS; MiniUPnP NFQUEUE #47592484295 PASS.
+- Exact checker-fix SHA `8ed2fa4b60570ea0e26a61bc0f15b42992443daa`: Wireless #47592886474 PASS; HTTPD #47592886435 PASS; 802.1x #47592886613 PASS; MiniUPnP select #47592886448 PASS; UDP framing #47592886495 PASS; NFQUEUE #47592886418 PASS. Process umbrella #47592886564 was IN_PROGRESS at last poll. AI docs #47592886477 failed solely because this handoff's active-task heading was descriptive rather than the exact required `## Active task`; this checkpoint fixes the heading.
 - Production SHA `946b363a4a35f7e2b951d37f942706eaccac2fc5`: XY-C1 #47591497237 COMPLETE SUCCESS through production-input detection, Build, TRX verification and artifact upload. This is L3 build evidence for that snapshot only.
 - The newer production SHA `1d4dff58b41ecebde6f2b2e97f62b4fd22bc1667` added bridge-startup rollback for already-running guest APs. XY-C1 #47592066763 remained in progress at last poll.
-- On production SHA `54f4d9bfbb03b482f71bb96356b402d51ba07ace`: Wireless #47592744213 FAILED only at the undefined checker identifier described above; Process lifecycle inventory #47592744313 PASS; AI handoff docs #47592744329 PASS; wireless restart NVRAM marker #47592744278 PASS; USB modem identity #47592744235 PASS; iNIC signal lifecycle #47592744247 PASS; AP/router checked consumer #47592744267 PASS; workflow-size guard #47592744273 PASS; watchdog signal lifecycle #47592744421 PASS. Process umbrella #47592744226, NVRAM audit #47592744237, HTTPD #47592744277 and XY-C1 #47592744220 were IN_PROGRESS at last poll.
+- On production SHA `54f4d9bfbb03b482f71bb96356b402d51ba07ace`: Wireless #47592744213 FAILED only at the undefined checker identifier described above; Process lifecycle inventory #47592744313 PASS; AI handoff docs #47592744329 PASS; wireless restart NVRAM marker #47592744278 PASS; USB modem identity #47592744235 PASS; iNIC signal lifecycle #47592744247 PASS; AP/router checked consumer #47592744267 PASS; workflow-size guard #47592744273 PASS; watchdog signal lifecycle #47592744421 PASS; NVRAM audit #47592744237 PASS; HTTPD #47592744277 PASS. Process umbrella #47592744226 failed at the same old checker `NameError`. XY-C1 #47592744220 remained IN_PROGRESS at last poll.
 - The exact `54f4...` XY-C1 run is the current L3 candidate because it includes the newest production C changes. Do not claim L3 for `54f4...` until #47592744220 completes firmware Build + TRX + artifact successfully.
 - No physical router validation was performed. Hardware L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch live `main`, inspect the new exact-head Wireless run caused by this checker correction, then reconcile the Process umbrella, NVRAM, HTTPD and XY-C1 runs using their exact `head_sha`. If Wireless still fails, inspect the first causal line and repair the checker contract without weakening the runtime policy. Do not claim L3 for `54f4...` before #47592744220 passes Build/TRX/artifact; do not claim hardware L4 without physical-router validation.
+Fetch live `main`, verify AI docs on this exact heading correction, and inspect the Process umbrella #47592886564 result. Poll production XY-C1 #47592744220 on `54f4...` for Build/TRX/artifact; continue source work while pending. All workflow conclusions must match their exact `head_sha`. Do not claim L3 for `54f4...` before #47592744220 passes Build/TRX/artifact; do not claim hardware L4 without physical-router validation.
 
 # Cross-session execution mandate
 

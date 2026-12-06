@@ -1,3 +1,11 @@
+## 2026-12-06 UTC — Restore exact AI handoff heading after contract failure
+
+- The checker-only follow-up `8ed2fa4b60570ea0e26a61bc0f15b42992443daa` corrected the Wireless standalone regression assertion from undefined `guest_test` to the already-loaded `regression` buffer. Exact Wireless #47592886474 PASS, and HTTPD #47592886435, 802.1x #47592886613, MiniUPnP select #47592886448, UDP framing #47592886495 and NFQUEUE #47592886418 also PASS.
+- AI handoff docs #47592886477 then failed because the previous handoff heading was `## Active source task: ...`, but the contract requires the exact `## Active task`. Restore the canonical heading; preserve the existing section content. No product C source changes in this docs correction.
+- Process umbrella #47592886564 remained in progress at the last poll. The current production XY-C1 candidate remains #47592744220 on `54f4d9bfbb03b482f71bb96356b402d51ba07ace`, still in progress then.
+
+---
+
 ## 2026-12-06 UTC — Fix wireless guest restart regression checker variable
 
 - Exact Wireless #47592744213 on production SHA `54f4d9bfbb03b482f71bb96356b402d51ba07ace` compiled and passed the GNU89/ASan/UBSan policy tests plus the prior source contracts, including `Wireless guest LAN isolation status aggregation: PASS`.
