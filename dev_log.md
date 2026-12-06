@@ -1,3 +1,11 @@
+## 2026-12-06 UTC — Repair guest-isolation rollback source contract after exact-head failure
+
+- Exact Wireless run #47591497238 on `946b363a4a35f7e2b951d37f942706eaccac2fc5` passed the GNU89/sanitizer wireless policy binaries and earlier source checks, then failed because `scripts/check_guest_lan_isolation_status.py` still expected the obsolete two-flag guard. Production now also rolls back after a failed guest-isolation reapply, using `rollback_on_isolation_failure`.
+- Update the checker to require the isolation-failure predicate, its initialization and the combined three-trigger rollback condition. The duplicate inline workflow contract already checks these production conditions; no product C source changed in this correction.
+- Rerun Wireless on the exact checker-fix SHA and reconcile outstanding exact-parent CI. XY-C1 must execute Build/TRX/artifact on a production-input-changing SHA before any L3 claim.
+
+---
+
 ## 2026-12-06 UTC — Roll back guest AP enable attempts after unknown link probes
 
 - In both 5 GHz and 2.4 GHz guest-control paths, an enable request could exit on an UNKNOWN main-radio or guest-VIF link probe without entering fail-closed rollback. The existing rollback gate only tracked VIFs confirmed down before startup, so a possibly active guest AP could remain outside verified isolation.

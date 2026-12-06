@@ -193,7 +193,9 @@ for signature, finish_label in (
     assert "rollback_candidate = 1;" in body
     assert body.count("wireless_guest_activation_unknown_requires_rollback(guest_on, state_status)") == 2
     assert "rollback_on_unknown = 1;" in body
-    assert "if (guest_on && (rollback_candidate || rollback_on_unknown)" in body
+    assert "wireless_guest_activation_isolation_failure_requires_rollback(guest_on, isolation_status)" in body
+    assert "rollback_on_isolation_failure = 0;" in body
+    assert "rollback_candidate || rollback_on_unknown || rollback_on_isolation_failure" in body
     assert "wireless_guest_ap_rollback(ifname_ap, bridge_ifname, NULL, &control_status);" in body
     assert "wireless_guest_isolation_control_result(is_ap_changed, &control_status)" in body
     down_gate = "if (!wif_control_success(ifname_ap, 0))"
