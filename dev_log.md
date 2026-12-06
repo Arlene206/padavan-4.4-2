@@ -1,3 +1,11 @@
+## 2026-12-06 UTC — Diagnose storage workflow runs that fail before job creation
+
+- Storage workflow runs on several successive main SHAs (including `d363f13be4d66ddbd72fe3e6d001b102473a2dbb`) are reported as immediate failures with zero jobs and no job logs, while peer workflows on those SHAs execute normally. The storage workflow is below GitHub's documented 500 KB workflow-file trigger limit, so size alone does not explain the result.
+- Add a small independent workflow that parses `.github/workflows/storage-hotplug-stability.yml` with Ruby Psych and asserts the root job map contains a valid `storage-hotplug` job with `runs-on` and a steps sequence. It triggers when either workflow file changes and can therefore diagnose YAML structure even when the large target workflow fails before creating jobs.
+- The source test has not yet identified why GitHub creates the zero-job failure; keep that status unresolved until the new validator and a fresh storage workflow run provide evidence.
+
+---
+
 ## 2026-12-06 UTC — Preserve both dollar signs in the staged-link PID suffix
 
 - The previous follow-up commit attempted to change the literal temporary suffix to `.$$`, but the Git data writer's JavaScript replacement string treated `$$` as an escape and emitted only one dollar sign. The actual committed blob was re-read and this correction uses a replacement callback so the shell receives two literal dollar signs and expands `$$` to its PID.
