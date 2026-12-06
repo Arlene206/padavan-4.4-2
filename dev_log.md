@@ -1,3 +1,11 @@
+## 2026-12-06 UTC — Align HTTPD security source contract with MTD move helper
+
+- Exact HTTPD security run on `1109ebd8a76d1c93f78cf2dccc1e2128876763f8` passed the preceding upload/auth checks and failed at the MTD restore wiring assertions.
+- Production restore now routes previous-tree backup, staged-tree publication and rollback through `func_move_directory_exact()`; the workflow still expected the old direct `mv` strings.
+- Assert the shared `mv -nT` helper, source-absence postcondition, and all three exact restore callsites. Test-only change; rerun the HTTPD security workflow on the new source SHA.
+
+---
+
 ## 2026-12-06 UTC — Finish Optware checker repair and trigger coverage
 
 - The clean Storage workflow restoration removed the invalid duplicated heredoc, and the YAML validator now passes. A redundant first `for optware_file` line remained above the new checked-publisher loop; remove it so the embedded Python block has a valid body.
