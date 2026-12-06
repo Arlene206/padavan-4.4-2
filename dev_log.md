@@ -1,3 +1,10 @@
+## 2026-12-06 UTC — Reconcile DNS executable scan with incomplete procfs names
+
+- Exact DNS Forwarder regression #47610447204 on SHA `197f17a22ed58d94d9aba334e8fe25bed1b1cff9` exposed that the executable scan could report RUNNING from one verified PID while ignoring a second same-name PID whose `/proc/PID/stat` was malformed or whose executable could not be verified. The test expected UNKNOWN but start was incorrectly allowed.
+- Always run the shared comm-based procfs completeness check after executable enumeration. If it sees a same-name process while pidof said ABSENT, treat the combined state as UNKNOWN; accept a renamed same-binary process only when the comm scan independently confirms no hidden same-name peer. A complete verified executable snapshot is RUNNING; an empty snapshot plus complete absence is ABSENT.
+- Re-run DNS host tests and firmware validation on the new exact SHA.
+
+---
 ## 2026-12-06 UTC — Repair DNS Forwarder procfs inventory shell syntax
 
 - Exact-head DNS Forwarder Action #47610250097 on `6ceea557c7b82c9bbf94320769606f9f8c83b89a` failed at the static shell syntax check: the new `DNS_FORWARDER_SCAN_TOKENS` concatenation lacked its closing double quote.

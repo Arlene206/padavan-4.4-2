@@ -337,11 +337,18 @@ dns_forwarder_process_state() {
 "
     fi
   done
+  # Reconcile the comm-based inventory too: a same-name process that could
+  # not be tied to this executable makes the complete state UNKNOWN.
+  if pl_process_state dns-forwarder; then
+    # A successful comm scan is consistent only with pidof reporting the
+    # validated same-name PIDs above. With pidof=1 it reveals a hidden peer.
+    [ "$dns_forwarder_pidof_status" -eq 0 ] || return 2
+  else
+    dns_forwarder_inventory_status=$?
+    [ "$dns_forwarder_inventory_status" -eq 1 ] || return 2
+  fi
   [ -n "$dns_forwarder_snapshot" ] && return 0
-  # Same-name processes with another/unreadable executable remain UNKNOWN.
-  if pl_process_state dns-forwarder; then return 2; else dns_forwarder_inventory_status=$?; fi
-  [ "$dns_forwarder_inventory_status" -eq 1 ] && return 1
-  return 2
+  return 1
 }
 dns_forwarder_is_running() {
   dns_forwarder_process_state
