@@ -230,7 +230,13 @@ for signature, main_if in (
     control = function_body(wifi, signature)
     assert "wireless_guest_interface_state_checked(" + main_if in control
     assert "wireless_guest_interface_state_checked(ifname_ap, &guest_is_up)" in control
-    assert "if (state_status != 0 && guest_on)" in control
+    # Both the main-radio and guest-VIF probes can be UNKNOWN. An enable
+    # request must route either uncertainty through the fail-closed rollback.
+    assert control.count(
+        "wireless_guest_activation_unknown_requires_rollback(guest_on, state_status)"
+    ) == 2
+    assert "rollback_on_unknown = 1;" in control
+    assert "if (guest_on && (rollback_candidate || rollback_on_unknown)" in control
     assert "is_interface_up(" not in control
     assert "if (state_status != 0 || guest_is_up)" in control
 
