@@ -5,10 +5,22 @@
 #include <linux/errno.h>
 #else
 #include <errno.h>
+
+static inline int
+mtk_eth_path_regmap_write_checked(const struct mtk_eth_path_regmap_ops *ops,
+				  void *context, unsigned int reg,
+				  unsigned int value)
+{
+	if (!ops || !ops->write)
+		return -EINVAL;
+	return ops->write(context, reg, value);
+}
+
 #endif
 
 struct mtk_eth_path_regmap_ops {
 	int (*read)(void *context, unsigned int reg, unsigned int *value);
+	int (*write)(void *context, unsigned int reg, unsigned int value);
 	int (*update_bits)(void *context, unsigned int reg,
 			   unsigned int mask, unsigned int value);
 };

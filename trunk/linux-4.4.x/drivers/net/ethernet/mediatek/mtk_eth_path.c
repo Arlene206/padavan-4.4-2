@@ -32,8 +32,15 @@ mtk_eth_path_regmap_update_bits(void *context, unsigned int reg,
 	return regmap_update_bits((struct regmap *)context, reg, mask, value);
 }
 
+static int
+mtk_eth_path_regmap_write(void *context, unsigned int reg, unsigned int value)
+{
+	return regmap_write((struct regmap *)context, reg, value);
+}
+
 static const struct mtk_eth_path_regmap_ops mtk_eth_path_regmap_ops = {
 	.read = mtk_eth_path_regmap_read,
+	.write = mtk_eth_path_regmap_write,
 	.update_bits = mtk_eth_path_regmap_update_bits,
 };
 

@@ -6,6 +6,7 @@ on:
       - ".github/workflows/mtk-eth-cl45-status.yml"
       - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_eth_soc.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_eth_path.c"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_sgmii.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_eth_path_regmap_policy.h"
       - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_eth_path_regmap_policy.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_mdio_clause45_policy.h"
@@ -19,6 +20,7 @@ on:
       - ".github/workflows/mtk-eth-cl45-status.yml"
       - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_eth_soc.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_eth_path.c"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_sgmii.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_eth_path_regmap_policy.h"
       - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_eth_path_regmap_policy.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_mdio_clause45_policy.h"
@@ -69,6 +71,7 @@ jobs:
           path_source = (root / "mtk_eth_path.c").read_text()
           path_policy = (root / "mtk_eth_path_regmap_policy.h").read_text()
           path_test = (root / "tests/mtk_eth_path_regmap_policy.c").read_text()
+          sgmii_source = (root / "mtk_sgmii.c").read_text()
           rgmii_policy = (root / "mtk_rgmii_clock_policy.h").read_text()
           rgmii_test = (root / "tests/mtk_rgmii_clock_policy.c").read_text()
 
@@ -255,6 +258,27 @@ jobs:
           assert "return ops->read(context, reg, value);" in path_policy
           assert "return ops->update_bits(context, reg, mask, value);" in path_policy
           assert chr(92) * 2 + "n" not in path_source
+          sgmii_init = function_body(sgmii_source, "mtk_sgmii_init(")
+          assert "if (!ss || !r)" in sgmii_init
+          assert "of_node_put(np);" in sgmii_init
+          assert "PTR_ERR(ss->regmap[i])" in sgmii_init
+
+          sgmii_an = function_body(
+              sgmii_source, "mtk_sgmii_setup_mode_an(struct mtk_sgmii *ss, int id)")
+          sgmii_force = function_body(
+              sgmii_source, "mtk_sgmii_setup_mode_force(struct mtk_sgmii *ss, int id)")
+          for body in (sgmii_an, sgmii_force):
+              assert "id < 0 || id >= MTK_MAX_DEVS" in body
+              assert "if (ret)" in body
+              assert "return ret;" in body
+              assert "regmap_read(" not in body
+              assert "regmap_write(" not in body
+          assert sgmii_an.count("mtk_eth_path_regmap_read_checked(") == 3
+          assert sgmii_an.count("mtk_eth_path_regmap_write_checked(") == 4
+          assert sgmii_force.count("mtk_eth_path_regmap_read_checked(") == 3
+          assert sgmii_force.count("mtk_eth_path_regmap_write_checked(") == 4
+          assert "return ops->write(context, reg, value);" in path_policy
+          assert "test_failed_write_status_is_preserved" in path_test
           for marker in (
               "test_failed_read_status_is_preserved_without_publishing_value",
               "test_failed_update_status_is_preserved",

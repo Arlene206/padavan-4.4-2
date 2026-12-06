@@ -25,6 +25,9 @@ int mtk_sgmii_init(struct mtk_sgmii *ss, struct device_node *r, u32 ana_rgc3)
 	const char *str;
 	int i, err;
 
+	if (!ss || !r)
+		return -EINVAL;
+
 	ss->ana_rgc3 = ana_rgc3;
 
 	for (i = 0; i < MTK_MAX_DEVS; i++) {
@@ -33,82 +36,132 @@ int mtk_sgmii_init(struct mtk_sgmii *ss, struct device_node *r, u32 ana_rgc3)
 			break;
 
 		ss->regmap[i] = syscon_node_to_regmap(np);
-		if (IS_ERR(ss->regmap[i]))
-			return PTR_ERR(ss->regmap[i]);
+		if (IS_ERR(ss->regmap[i])) {
+			err = PTR_ERR(ss->regmap[i]);
+			of_node_put(np);
+			return err;
+		}
 
 		err = of_property_read_string(np, "mediatek,physpeed", &str);
+		if (!err) {
+			if (!strcmp(str, "2500"))
+				ss->flags[i] |= MTK_SGMII_PHYSPEED_2500;
+			else if (!strcmp(str, "1000"))
+				ss->flags[i] |= MTK_SGMII_PHYSPEED_1000;
+			else if (!strcmp(str, "auto"))
+				ss->flags[i] |= MTK_SGMII_PHYSPEED_AN;
+			else
+				err = -EINVAL;
+		}
+
+		of_node_put(np);
 		if (err)
 			return err;
-
-		if (!strcmp(str, "2500"))
-			pr_info("sean debug physpeed = 2500\n");
-
-		if (!strcmp(str, "2500"))
-			ss->flags[i] |= MTK_SGMII_PHYSPEED_2500;
-		else if (!strcmp(str, "1000"))
-			ss->flags[i] |= MTK_SGMII_PHYSPEED_1000;
-		else if (!strcmp(str, "auto"))
-			ss->flags[i] |= MTK_SGMII_PHYSPEED_AN;
-		else
-			return -EINVAL;
 	}
 
 	return 0;
 }
 
+
 int mtk_sgmii_setup_mode_an(struct mtk_sgmii *ss, int id)
 {
 	unsigned int val;
+	int ret;
 
-	if (!ss->regmap[id])
+	if (!ss || id < 0 || id >= MTK_MAX_DEVS || !ss->regmap[id])
 		return -EINVAL;
 
-	/* Setup the link timer and QPHY power up inside SGMIISYS */
-	regmap_write(ss->regmap[id], SGMSYS_PCS_LINK_TIMER,
-		     SGMII_LINK_TIMER_DEFAULT);
+	/* Setup the link timer and QPHY power up inside SGMIISYS. */
+	ret = mtk_eth_path_regmap_write_checked(
+		&mtk_eth_path_regmap_ops, ss->regmap[id],
+		SGMSYS_PCS_LINK_TIMER, SGMII_LINK_TIMER_DEFAULT);
+	if (ret)
+		return ret;
 
-	regmap_read(ss->regmap[id], SGMSYS_SGMII_MODE, &val);
+	ret = mtk_eth_path_regmap_read_checked(
+		&mtk_eth_path_regmap_ops, ss->regmap[id],
+		SGMSYS_SGMII_MODE, &val);
+	if (ret)
+		return ret;
 	val |= SGMII_REMOTE_FAULT_DIS;
-	regmap_write(ss->regmap[id], SGMSYS_SGMII_MODE, val);
+	ret = mtk_eth_path_regmap_write_checked(
+		&mtk_eth_path_regmap_ops, ss->regmap[id], SGMSYS_SGMII_MODE, val);
+	if (ret)
+		return ret;
 
-	regmap_read(ss->regmap[id], SGMSYS_PCS_CONTROL_1, &val);
+	ret = mtk_eth_path_regmap_read_checked(
+		&mtk_eth_path_regmap_ops, ss->regmap[id],
+		SGMSYS_PCS_CONTROL_1, &val);
+	if (ret)
+		return ret;
 	val |= SGMII_AN_RESTART;
-	regmap_write(ss->regmap[id], SGMSYS_PCS_CONTROL_1, val);
+	ret = mtk_eth_path_regmap_write_checked(
+		&mtk_eth_path_regmap_ops, ss->regmap[id],
+		SGMSYS_PCS_CONTROL_1, val);
+	if (ret)
+		return ret;
 
-	regmap_read(ss->regmap[id], SGMSYS_QPHY_PWR_STATE_CTRL, &val);
+	ret = mtk_eth_path_regmap_read_checked(
+		&mtk_eth_path_regmap_ops, ss->regmap[id],
+		SGMSYS_QPHY_PWR_STATE_CTRL, &val);
+	if (ret)
+		return ret;
 	val &= ~SGMII_PHYA_PWD;
-	regmap_write(ss->regmap[id], SGMSYS_QPHY_PWR_STATE_CTRL, val);
-
-	return 0;
+	return mtk_eth_path_regmap_write_checked(
+		&mtk_eth_path_regmap_ops, ss->regmap[id],
+		SGMSYS_QPHY_PWR_STATE_CTRL, val);
 }
+
 
 int mtk_sgmii_setup_mode_force(struct mtk_sgmii *ss, int id)
 {
 	unsigned int val;
-	int mode;
+	int mode, ret;
 
-	if (!ss->regmap[id])
+	if (!ss || id < 0 || id >= MTK_MAX_DEVS || !ss->regmap[id])
 		return -EINVAL;
 
-	regmap_read(ss->regmap[id], ss->ana_rgc3, &val);
+	ret = mtk_eth_path_regmap_read_checked(
+		&mtk_eth_path_regmap_ops, ss->regmap[id], ss->ana_rgc3, &val);
+	if (ret)
+		return ret;
 	val &= ~GENMASK(3, 2);
 	mode = ss->flags[id] & MTK_SGMII_PHYSPEED_MASK;
 	val |= (mode == MTK_SGMII_PHYSPEED_1000) ? 0 : BIT(2);
-	regmap_write(ss->regmap[id], ss->ana_rgc3, val);
+	ret = mtk_eth_path_regmap_write_checked(
+		&mtk_eth_path_regmap_ops, ss->regmap[id], ss->ana_rgc3, val);
+	if (ret)
+		return ret;
 
-	/* disable SGMII AN */
-	regmap_read(ss->regmap[id], SGMSYS_PCS_CONTROL_1, &val);
+	/* Disable SGMII AN. */
+	ret = mtk_eth_path_regmap_read_checked(
+		&mtk_eth_path_regmap_ops, ss->regmap[id],
+		SGMSYS_PCS_CONTROL_1, &val);
+	if (ret)
+		return ret;
 	val &= ~BIT(12);
-	regmap_write(ss->regmap[id], SGMSYS_PCS_CONTROL_1, val);
+	ret = mtk_eth_path_regmap_write_checked(
+		&mtk_eth_path_regmap_ops, ss->regmap[id],
+		SGMSYS_PCS_CONTROL_1, val);
+	if (ret)
+		return ret;
 
-	/* SGMII force mode setting */
-	val = 0x31120019;
-	regmap_write(ss->regmap[id], SGMSYS_SGMII_MODE, val);
+	/* SGMII force mode setting. */
+	ret = mtk_eth_path_regmap_write_checked(
+		&mtk_eth_path_regmap_ops, ss->regmap[id],
+		SGMSYS_SGMII_MODE, 0x31120019);
+	if (ret)
+		return ret;
 
-	/* Release PHYA power down state */
-	regmap_read(ss->regmap[id], SGMSYS_QPHY_PWR_STATE_CTRL, &val);
+	/* Release PHYA power down state. */
+	ret = mtk_eth_path_regmap_read_checked(
+		&mtk_eth_path_regmap_ops, ss->regmap[id],
+		SGMSYS_QPHY_PWR_STATE_CTRL, &val);
+	if (ret)
+		return ret;
 	val &= ~SGMII_PHYA_PWD;
-	regmap_write(ss->regmap[id], SGMSYS_QPHY_PWR_STATE_CTRL, val);
-
-	return 0;
+	return mtk_eth_path_regmap_write_checked(
+		&mtk_eth_path_regmap_ops, ss->regmap[id],
+		SGMSYS_QPHY_PWR_STATE_CTRL, val);
 }
+
