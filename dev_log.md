@@ -1,3 +1,9 @@
+## 2026-12-06 18:37 CST (UTC+8) — Restore YAML indentation of errno-order assertions
+
+- The initial multi-line correction in `2be53aebefcb8a0489a17ffecca9d182ed3cc91e` replaced the stale lock-order assertion but left the continuation lines with insufficient YAML block indentation. Exact workflow runs HTTPD #47639365212 and storage-hotplug #47639364146 ended as failures with zero jobs; these are workflow parse failures, not source/test assertion failures.
+- Replaced the entire assertion region with six consistently ten-space-indented Python statements in both `.github/workflows/httpd-security.yml` and `.github/workflows/storage-hotplug-stability.yml`. The contract explicitly checks errno snapshot → unlock → retry → errno restore.
+- No firmware source changed. Exact workflow/validator reruns and XY-C1 check required on this follow-up SHA. Hardware L4 NOT VERIFIED.
+
 ## 2026-12-06 18:36 CST (UTC+8) — Align storage CI with physical-eject errno snapshot order
 
 - Exact main `91203969c54a8c43c69c39735405db40a439c5f4`: USB storage hotplug #47638998915 failed in the full caller-graph test at Python line 217; HTTPD #47638999014 failed in “Verify storage safe-eject failure gates spindown” at Python line 73. Both failed at the same stale contract: expecting `file_unlock(storage_lock)` before the first result gate.
