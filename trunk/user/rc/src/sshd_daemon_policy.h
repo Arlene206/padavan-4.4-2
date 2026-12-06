@@ -184,4 +184,26 @@ sshd_restart_mode_postcondition(int sshd_mode,
 					    openssh_state);
 }
 
+
+/*
+ * A final SSH restart snapshot is part of the security boundary. If it is
+ * unknown, or shows a running process that does not satisfy the configured
+ * backend, attempt a fail-closed stop. Also stop after a failed start even
+ * when the selected process happens to be visible: the launch result itself
+ * did not establish a trustworthy postcondition.
+ */
+static inline int
+sshd_restart_final_state_requires_stop(int start_status,
+                                       int mode_postcondition_satisfied,
+                                       enum process_presence after_state)
+{
+	if (after_state == PROCESS_PRESENCE_ABSENT)
+		return 0;
+	if (after_state == PROCESS_PRESENCE_UNKNOWN)
+		return 1;
+	if (after_state != PROCESS_PRESENCE_RUNNING)
+		return 1;
+	return start_status != 0 || !mode_postcondition_satisfied;
+}
+
 #endif

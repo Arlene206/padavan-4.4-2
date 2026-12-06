@@ -1737,20 +1737,58 @@ restart_sshd_unlocked(void)
 	/*
 	 * Recheck the selected backend after startup returns: the daemon can
 	 * exit or the alternate implementation can appear between readiness
-	 * confirmation and firewall reconciliation.
+	 * confirmation and firewall reconciliation. An unknown final inventory
+	 * is also a failed postcondition, not permission to leave a listener alone.
 	 */
-	if (after_state != PROCESS_PRESENCE_UNKNOWN &&
-	    !sshd_restart_mode_postcondition(sshd_mode, dropbear_state,
-					     openssh_state) &&
-	    start_status == 0) {
-		start_status = -1;
-		start_errno = after_state == PROCESS_PRESENCE_ABSENT ? ESRCH : EBUSY;
-		logmessage(LOGNAME,
-			   "SSH restart postcondition failed: configured backend is not the only active daemon (mode=%d, dropbear=%d, openssh=%d)",
-			   sshd_mode, dropbear_state, openssh_state);
+	{
+		int final_postcondition_satisfied;
+		int final_stop_status, final_scan_error = 0;
+
+		final_postcondition_satisfied =
+			after_state != PROCESS_PRESENCE_UNKNOWN &&
+			sshd_restart_mode_postcondition(
+				sshd_mode, dropbear_state, openssh_state);
+		if (start_status == 0 && !final_postcondition_satisfied) {
+			start_status = -1;
+			if (after_state == PROCESS_PRESENCE_UNKNOWN) {
+				start_errno = scan_error > 0 ? scan_error : EIO;
+				logmessage(LOGNAME,
+					   "SSH restart postcondition cannot be verified: final process inventory is unknown (scan_error=%d)",
+					   start_errno);
+			} else {
+				start_errno = after_state == PROCESS_PRESENCE_ABSENT ? ESRCH : EBUSY;
+				logmessage(LOGNAME,
+					   "SSH restart postcondition failed: configured backend is not the only active daemon (mode=%d, dropbear=%d, openssh=%d)",
+					   sshd_mode, dropbear_state, openssh_state);
+			}
+		}
+
+		/*
+		 * Do not merely report a failed final snapshot. A wrong, unexpected,
+		 * or unobservable listener must receive a best-effort stop followed
+		 * by a new inventory. Force firewall reconciliation after this cleanup
+		 * attempt even when the aggregate RUNNING/ABSENT state is unchanged.
+		 */
+		if (sshd_restart_final_state_requires_stop(
+			    start_status, final_postcondition_satisfied, after_state)) {
+			final_stop_status = stop_sshd_unlocked();
+			after_state = sshd_process_states_read(
+				&final_scan_error, &dropbear_state, &openssh_state);
+			scan_error = final_scan_error;
+			firewall_refresh_needed = 1;
+			if (after_state == PROCESS_PRESENCE_ABSENT) {
+				logmessage(LOGNAME,
+					   "SSH listener confirmed stopped after failed final postcondition (stop_status=%d)",
+					   final_stop_status);
+			} else {
+				logmessage(LOGNAME,
+					   "SSH listener may remain active after failed final postcondition (stop_status=%d, state=%d, scan_error=%d)",
+					   final_stop_status, after_state, scan_error);
+			}
+		}
 	}
 
-	firewall_refresh_needed =
+	firewall_refresh_needed = firewall_refresh_needed ||
 		sshd_firewall_refresh_required(before_state, after_state);
 	if (firewall_refresh_needed) {
 		firewall_config_status = service_nvram_match_status(

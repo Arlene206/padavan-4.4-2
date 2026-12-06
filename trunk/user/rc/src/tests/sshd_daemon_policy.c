@@ -78,6 +78,25 @@ static void test_restart_final_snapshot_requires_configured_backend(void)
 						PROCESS_PRESENCE_ABSENT));
 }
 
+static void
+test_restart_final_state_failure_triggers_fail_closed_stop(void)
+{
+	assert(!sshd_restart_final_state_requires_stop(
+		0, 1, PROCESS_PRESENCE_ABSENT));
+	assert(!sshd_restart_final_state_requires_stop(
+		0, 1, PROCESS_PRESENCE_RUNNING));
+	assert(sshd_restart_final_state_requires_stop(
+		0, 0, PROCESS_PRESENCE_RUNNING));
+	assert(sshd_restart_final_state_requires_stop(
+		0, 0, PROCESS_PRESENCE_UNKNOWN));
+	assert(sshd_restart_final_state_requires_stop(
+		0, 1, PROCESS_PRESENCE_UNKNOWN));
+	assert(sshd_restart_final_state_requires_stop(
+		EIO, 1, PROCESS_PRESENCE_RUNNING));
+	assert(sshd_restart_final_state_requires_stop(
+		0, 0, (enum process_presence)9));
+}
+
 static void test_direct_start_requires_confirmed_absence(void)
 {
 	assert(sshd_start_allowed(PROCESS_PRESENCE_ABSENT));
@@ -248,6 +267,7 @@ int main(void)
 	test_process_inventory_merges_both_backends_fail_closed();
 	test_start_is_idempotent_only_for_selected_backend();
 	test_restart_final_snapshot_requires_configured_backend();
+	test_restart_final_state_failure_triggers_fail_closed_stop();
 	test_direct_start_requires_confirmed_absence();
 	test_restart_initial_inventory_gates_name_based_stop();
 	test_detached_start_requires_running_child();
