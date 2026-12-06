@@ -1,3 +1,13 @@
+## 2026-12-06 — Revalidate identity before skipping a zombie/kernel-thread PID
+
+- Found a TOCTOU gap in `ald_scan_proc_executable_pids()` and the direct `pidof` path: both skipped a PID immediately using cached zombie/kernel-thread state from one `/proc/PID/stat` read. If the numeric PID was reused by a live process after that snapshot, the process could be omitted and inventory falsely return ABSENT.
+- Added `ald_confirm_no_userspace_identity()`: re-read the generation, require the fresh stat still represents no userspace image, validate UID, then re-read generation. Reuse, owner change or malformed metadata on an extant PID returns UNKNOWN; a genuinely vanished PID remains a benign procfs race.
+- Added deterministic shell fixtures for zombie→live PID reuse in both procfs-fallback and direct pidof paths, each asserting UNKNOWN after two stat reads, and strengthened the source checker for the helper/call ordering.
+- Parent `3c93b86a4bdd5004347ef8d30c79496f586d7011`: latest AliDDNS/host workflows from #476687786xx were pending at snapshot; separate AliDDNS XY-C1 #47667866384 remains Build-in-progress on product source `ae68adcf`, with TRX/artifact pending.
+- Prior AliyunDrive lifecycle #47642662402/#47642662399 and product L3 #47557828202 passed on older SHAs only. Current source requires fresh lifecycle/XY-C1 validation. Physical router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Align AliDDNS host regression markers with post-close fingerprint lifecycle
 
 - Exact AliDDNS #47668277819 on `5b877e14cc2a6f6c4f2ba49b7733fc3307b8d0d2`: all shell/API/IPv4/IPv6/DNS/custom-script/lifecycle/fingerprint/CA/boot-status/HMAC regressions PASS. Python source checker failed at its generic marker list because it still expected the superseded single fingerprint NVRAM read/write PASS message.

@@ -68,6 +68,40 @@ ald_pid_has_no_userspace_image() {
   [ $((ald_pid_flags & 2097152)) -ne 0 ]
 }
 
+# Revalidate a no-userspace snapshot before excluding its PID from inventory.
+# Reuse, owner changes or unreadable extant metadata must remain UNKNOWN.
+ald_confirm_no_userspace_identity() {
+  ald_skip_pid=$1
+  ald_skip_starttime=$2
+  ald_skip_uid=$3
+  ald_skip_proc_dir="$ALD_PROC_ROOT/$ald_skip_pid"
+
+  if ! ald_read_pid_starttime "$ald_skip_pid"; then
+    [ -d "$ald_skip_proc_dir" ] && return 2
+    return 0
+  fi
+  [ "$ald_pid_starttime" = "$ald_skip_starttime" ] || return 2
+  ald_pid_has_no_userspace_image || return 2
+
+  if ald_skip_actual_uid=$(stat -c %u "$ald_skip_proc_dir" 2>/dev/null); then
+    :
+  else
+    [ -d "$ald_skip_proc_dir" ] && return 2
+    return 0
+  fi
+  case "$ald_skip_actual_uid" in
+    ''|*[!0123456789]*) return 2 ;;
+  esac
+  [ "$ald_skip_actual_uid" = "$ald_skip_uid" ] || return 2
+
+  if ! ald_read_pid_starttime "$ald_skip_pid"; then
+    [ -d "$ald_skip_proc_dir" ] && return 2
+    return 0
+  fi
+  [ "$ald_pid_starttime" = "$ald_skip_starttime" ] || return 2
+  return 0
+}
+
 # Return 0 for the configured live inode or its exact procfs " (deleted)"
 # path, 1 for a positively different executable, and 2 for unreadable metadata.
 ald_process_exe_identity_matches() {
@@ -140,6 +174,8 @@ ald_scan_proc_executable_pids() {
     fi
     ald_proc_first_starttime=$ald_pid_starttime
     if ald_pid_has_no_userspace_image; then
+      ald_confirm_no_userspace_identity "$ald_proc_pid" \
+        "$ald_proc_first_starttime" "$ald_proc_actual_uid" || return 2
       continue
     else
       ald_proc_image_status=$?
@@ -254,13 +290,15 @@ ald_process_state() {
 
         # Bind UID/executable checks to one kernel process generation.
         ald_read_pid_starttime "$ald_pid" || return 2
+        ald_first_starttime=$ald_pid_starttime
         if ald_pid_has_no_userspace_image; then
+          ald_confirm_no_userspace_identity "$ald_pid" \
+            "$ald_first_starttime" "$ald_expected_uid" || return 2
           continue
         else
           ald_pid_image_status=$?
           [ "$ald_pid_image_status" -eq 1 ] || return 2
         fi
-        ald_first_starttime=$ald_pid_starttime
         ald_actual_uid=$(stat -c %u "$ALD_PROC_ROOT/$ald_pid" 2>/dev/null) || return 2
         case "$ald_actual_uid" in
           ''|*[!0-9]*) return 2 ;;

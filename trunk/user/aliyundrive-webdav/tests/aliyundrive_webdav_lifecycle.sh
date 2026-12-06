@@ -337,13 +337,15 @@ cat() {
     esac
     test_proc_stat_reads=$((test_proc_stat_reads + 1))
     printf '%s\n' "$test_proc_stat_reads" > "$TEST_PROC_STAT_READS_FILE" || return 1
+    test_proc_state=S
     case "$TEST_PROC_STAT_MODE" in
       valid) test_proc_starttime=123456 ;;
       inaccessible) return 1 ;;
       malformed) test_proc_starttime=not-a-number ;;
-      changing)
+      changing|zombie-reused-procfs)
         if [ "$test_proc_stat_reads" -eq 1 ]; then
           test_proc_starttime=123456
+          [ "$TEST_PROC_STAT_MODE" != zombie-reused-procfs ] || test_proc_state=Z
         else
           test_proc_starttime=123457
         fi
@@ -371,7 +373,7 @@ cat() {
         ;;
       *) return 2 ;;
     esac
-    printf '12345 (aliyundrive-webdav ) worker) S 1 1 1 0 0 0 0 0 0 0 0 0 0 0 20 0 1 0 %s\n' "$test_proc_starttime"
+    printf '12345 (aliyundrive-webdav ) worker) %s 1 1 1 0 0 0 0 0 0 0 0 0 0 0 20 0 1 0 %s\n' "$test_proc_state" "$test_proc_starttime"
     return 0
   fi
   command cat "$@"
@@ -566,6 +568,31 @@ fi
   exit 1
 }
 echo "AliyunDrive procfs kernel-thread/zombie inventory regression: PASS"
+
+# Reuse the same numeric PID between its first no-image snapshot and the skip.
+# Both pidof and procfs enumeration must return UNKNOWN for the live reuse.
+for TEST_PIDOF_MODE in false-negative partial-success; do
+  TEST_PROC_STAT_MODE=zombie-reused-procfs
+  printf '0\n' > "$TEST_PROC_STAT_READS_FILE"
+  if ald_process_state; then
+    echo "FAIL: no-image PID reuse was accepted as an absent daemon" >&2
+    exit 1
+  else
+    TEST_STATE_STATUS=$?
+  fi
+  test_proc_stat_reads=$(command cat "$TEST_PROC_STAT_READS_FILE") || exit 1
+  [ "$TEST_STATE_STATUS" -eq 2 ] && [ "$test_proc_stat_reads" -eq 2 ] || {
+    echo "FAIL: no-image PID reuse was not rejected after the fresh generation read (mode=$TEST_PIDOF_MODE status=$TEST_STATE_STATUS reads=$test_proc_stat_reads)" >&2
+    exit 1
+  }
+  case "$TEST_PIDOF_MODE" in
+    false-negative) echo "AliyunDrive procfs no-image PID-reuse generation recheck regression: PASS" ;;
+    partial-success) echo "AliyunDrive pidof no-image PID-reuse generation recheck regression: PASS" ;;
+  esac
+done
+TEST_PROC_STAT_MODE=valid
+TEST_PIDOF_MODE=false-negative
+printf '0\n' > "$TEST_PROC_STAT_READS_FILE"
 
 TEST_EXE_IDENTITY_MODE=impostor
 TEST_PIDOF_MODE=only-zombie
