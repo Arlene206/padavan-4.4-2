@@ -1,3 +1,11 @@
+## 2026-12-06 — Avoid retrying partial multi-byte stdio elements
+
+- `safe_fread()` and `safe_fwrite()` retried EINTR by advancing only by the number of complete elements reported by stdio. For item sizes above one byte, stdio can consume or emit part of an element without including it in that count; retrying at the old element boundary can discard input bytes or duplicate output bytes.
+- Restrict transparent EINTR retry to byte-sized elements, where the returned count is an exact byte offset. Multi-byte transfers now return the partial complete-element count and leave the stdio error visible to the caller rather than corrupting stream position.
+- Added a GNU89 ASan/UBSan policy regression and source-contract checks for both wrappers; wired the policy header into shared-stdio and XY-C1 path filters. No local checkout is available, so local shell/compile execution was NOT RUN. Exact-head shared-stdio and XY-C1 Build/TRX/artifact are required; physical router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Preserve fd2str allocation failure errno
 
 - fd2str returned NULL after realloc failed, but closed the descriptor before returning and did not save/restore the allocation errno. Cleanup could overwrite the caller-visible cause.

@@ -7,6 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 shared = ROOT / "trunk/user/shared/src"
 shutils = (shared / "shutils.c").read_text()
 policy = (shared / "process_io_retry_policy.h").read_text()
+stdio_policy = (shared / "shutils_stdio_retry_policy.h").read_text()
 regression = (shared / "tests/shutils_stdio_retry_policy.c").read_text()
 
 
@@ -121,11 +122,17 @@ try:
                 f"{name} must reset the retry budget after successful progress")
         require("errno = 0;" in function,
                 f"{name} must not classify a stale errno as a stream interruption")
+        require("shutils_stdio_retry_item_is_safe(size)" in function,
+                f"{name} must not retry an interrupted partial multi-byte element")
 
     require("process_io_retry_progress(" in policy,
             "shared retry policy must expose progress reset")
     require("process_io_retry_progress(&interruptions)" in regression,
             "regression must exercise retry progress reset")
+    require("return item_size == 1U;" in stdio_policy,
+            "stdio EINTR retry must only resume transfers with exact byte progress")
+    require("Shared stdio retry progress and item-boundary policy: PASS" in regression,
+            "regression must exercise the item-boundary retry policy")
     print("Shared shutils bounded stdio EINTR source contract: PASS")
 except AssertionError as exc:
     print(f"Shared shutils bounded stdio EINTR source contract: FAIL: {exc}",

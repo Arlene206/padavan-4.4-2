@@ -46,6 +46,7 @@
 #include "shutils.h"
 #include "bin_sem_asus.h"
 #include "process_io_retry_policy.h"
+#include "shutils_stdio_retry_policy.h"
 #include "ether_addr_parse_policy.h"
 #include "sysinfo_swap_policy.h"
 #include "shutils_pidfile_policy.h"
@@ -788,7 +789,8 @@ safe_fread(void *ptr, size_t size, size_t nmemb, FILE *stream)
         ret += count;
         if (count > 0)
             process_io_retry_progress(&interruptions);
-    } while (ret < nmemb && ferror(stream) && errno == EINTR &&
+    } while (shutils_stdio_retry_item_is_safe(size) &&
+             ret < nmemb && ferror(stream) && errno == EINTR &&
              process_io_retry_interrupted(&interruptions) == 0);
 
     return ret;
@@ -819,7 +821,8 @@ safe_fwrite(const void *ptr, size_t size, size_t nmemb, FILE *stream)
         ret += count;
         if (count > 0)
             process_io_retry_progress(&interruptions);
-    } while (ret < nmemb && ferror(stream) && errno == EINTR &&
+    } while (shutils_stdio_retry_item_is_safe(size) &&
+             ret < nmemb && ferror(stream) && errno == EINTR &&
              process_io_retry_interrupted(&interruptions) == 0);
 
     return ret;

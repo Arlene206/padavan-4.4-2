@@ -6,32 +6,31 @@ Recover once, then execute. Use one atomic main commit per logical slice: create
 
 ## Current repository state
 
-- Repository: Arlene206/padavan-4.4-2; parent before this slice: ce59572090bed595f6523ae6fd54082bd78a44d7.
-- Frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807; read-only.
-- Root dev_log.md has 47 records before this commit and 48 after it, below the 120-record rotation threshold.
+- Repository: Arlene206/padavan-4.4-2; parent before this slice: 091af2d0d2da209f717815f13a91e8185d3567b0.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only.
+- Root `dev_log.md` has 48 records before this commit and 49 after it, below the 120-record rotation threshold.
 
 ## Active task
 
-1. P1 — Preserve fd2str allocation failure errno across cleanup. The realloc failure branch used to call close(fd) and return NULL without restoring the original error. It now captures the allocation errno (fallback ENOMEM), frees the old buffer, closes the fd, then restores the saved errno.
-2. Extended the existing fd2str GNU89 ASan/UBSan policy test and check_shutils_io_retry.py source contract to verify error normalization and cleanup order.
-3. Previous _eval redirection fix ce59572090bed595f6523ae6fd54082bd78a44d7: dedicated run #47707447585 PASS (GNU89 sanitizer binary and Python source contract). Local equivalent GNU89 -Wall -Wextra -Werror ASan/UBSan test PASS. Exact XY-C1 run #47707447268 remained in progress at build preparation; Build/TRX/artifact had not yet completed. Other host runs on that parent were queued/in progress at last poll.
-4. Concurrent FRP credential parent-directory trust fix 345aa0db94c1af7d797edf1d18dd617d5356a482: FRP lifecycle #47707234646 PASS including new storage trust regression; AI handoff #47707234718 PASS.
-5. This slice modifies shared shutils, policy header/test and shared stdio source checker. Exact-head shared-stdio PASS and fresh exact-source XY-C1 Build/TRX/artifact remain required.
-6. Physical router L4 remains NOT VERIFIED.
-
-## Verification boundary
-
-- The new errno normalization assertion is a host policy regression; no full firmware compile was run locally.
-- Exact-head shared-stdio verifies both sanitizer test executables and check_shutils_io_retry.py; exact-source XY-C1 Build/TRX/artifact are required separately.
-- Host L2, firmware L3 and physical hardware L4 are distinct evidence levels.
+1. P2 — Make `safe_fread()` and `safe_fwrite()` retry EINTR only for byte-sized elements. The stdio API reports complete elements, not any partial final element already consumed or produced. Retrying a size>1 request from `ret * size` could discard an interrupted partial read or duplicate an interrupted partial write.
+2. Both helpers now gate EINTR retry on `size == 1`, where returned progress is an exact byte offset. For multi-byte items they return the partial complete-element count and leave the stream error visible to the caller. A GNU89 ASan/UBSan regression pins the policy; the static source contract verifies both production loops use it.
+3. Parent SHA `091af2d0d2da209f717815f13a91e8185d3567b0` added preservation of `fd2str()` realloc errno. Its shared-stdio run #47707703900 was IN_PROGRESS at last poll; XY-C1 #47707703890 and numerous host actions were also IN_PROGRESS/QUEUED. Do not transfer these results to this commit.
+4. Earlier exact-head validation: `_eval()` redirection regression on `ce59572090bed595f6523ae6fd54082bd78a44d7` passed (#47707447585). FRP storage path trust regression on `345aa0db94c1af7d797edf1d18dd617d5356a482` passed (#47707234646).
+5. No local checkout is available; local C tests and Python source checking were NOT RUN. Exact-head shared-stdio run and XY-C1 Build/TRX/artifact must pass before marking firmware L3. Physical router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch live main and exact-push Actions for this slice. Confirm the existing fd2str short-read regression and new realloc-errno regression both pass with text-comparison, chomp and bounded stdio suites; then inspect the Python source contract. Repair the first causal failure if any. Confirm exact-head XY-C1 Build, TRX verification and artifact upload all SUCCESS before marking L3. Continue independent source-backed tasks while workflows are pending.
+Fetch live main and inspect the exact-push shared-stdio run for this slice. Confirm byte-sized EINTR policy regression and `check_shutils_io_retry.py` PASS alongside fd2str allocation/short-read, text comparison and chomp suites; repair any causal failure. Then confirm exact-head XY-C1 Build, TRX verification and artifact upload all SUCCESS. Continue another source-backed task while independent workflows are pending.
+
+## Verification boundary
+
+- Host Actions L2, firmware artifact L3 and physical router L4 are separate evidence levels.
+- No local build or host test is claimed without actual execution.
+- Parent-SHA Actions do not validate this commit.
 
 ## Verification discipline
 
-Report exact SHA/run evidence only; do not transfer parent-SHA test results to this slice or infer L3/L4 from host tests.
+Report exact SHA/run evidence only; do not infer firmware L3 from host tests or hardware L4 from CI.
 
 ## Mandatory handoff checkpoint
 
