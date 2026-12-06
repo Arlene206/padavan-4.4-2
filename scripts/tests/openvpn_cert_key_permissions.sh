@@ -527,6 +527,20 @@ fi
 [ ! -e "$SERVER_DIR/ca.crt" ]
 [ ! -e "$SERVER_DIR/ca.key" ]
 
+# If an existing private key cannot be repaired to mode 0600, preserve the
+# user key rather than deleting it as though this run had generated it.
+rm -rf "$SERVER_DIR"
+mkdir -p "$SERVER_DIR"
+printf 'reused-ca-key\n' > "$SERVER_DIR/ca.key"
+chmod 644 "$SERVER_DIR/ca.key"
+if MOCK_CHMOD_FAIL_FILE=ca.key run_server; then
+	echo "Expected reused CA-key permission repair to fail" >&2
+	exit 1
+fi
+[ "$(cat "$SERVER_DIR/ca.key")" = "reused-ca-key" ]
+[ "$(stat -c %a "$SERVER_DIR/ca.key")" = "644" ]
+[ ! -e "$SERVER_DIR/ca.crt" ]
+
 # A server-key mode failure must also stop before CSR publication.
 rm -rf "$SERVER_DIR"
 if OPENSSL_MODE_LOG="$TMP/modes.log" MOCK_CHMOD_FAIL_FILE=server.key PATH="$TMP/bin:$PATH" bash "$TMP/openvpn-cert-test.sh" server >/dev/null 2>&1; then

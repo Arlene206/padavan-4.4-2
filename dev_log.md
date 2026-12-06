@@ -1,3 +1,11 @@
+## 2026-12-06 UTC — Preserve reused OpenVPN private keys on chmod failure
+
+- `make_cert()` removed `$1` whenever `chmod 600` failed, even when that path was a pre-existing CA, server or client key reused by the current invocation. The cleanup is appropriate for a newly generated partial key, but destructive for persistent key material.
+- Track whether the key was created in this invocation. On mode-protection failure remove only the newly generated key; retain an existing key and fail the action without proceeding to CSR/certificate generation.
+- Add a fake-chmod regression using a pre-existing CA key: injected chmod failure must leave its contents and original mode unchanged and must not create the CA certificate. Existing tests continue to require failed newly generated keys to be removed.
+- Exact OpenVPN certificate Actions and XY-C1 firmware validation are required.
+
+---
 ## 2026-12-06 UTC — Validate OpenVPN certificate lifetime in direct shell entry point
 
 - `vpn_openvpn.c::ovpn_server_expcli_main()` already validates profile-export lifetimes with `openvpn_cert_days_valid_parse()` (1–36500 days), but direct invocations of `openvpn-cert.sh` accepted arbitrary `-d` text and passed it to OpenSSL's `-days` arguments.

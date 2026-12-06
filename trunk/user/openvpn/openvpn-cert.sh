@@ -575,7 +575,7 @@ echo_process() {
 }
 
 make_cert() {
-  local CA_TRUE="" key_status req_status key_bits
+  local CA_TRUE="" key_status req_status key_bits key_created=0
   func_validate_write_target "$1" || return $?
   func_validate_write_target "$2" || return $?
   [ "${7:-}" = "ca" ] && CA_TRUE="-x509"
@@ -601,6 +601,7 @@ make_cert() {
       echo "Error: private key generator produced no key for $1" >&2
       return 1
     fi
+    key_created=1
   fi
   if [ ! -f "$1" ] || [ ! -s "$1" ]; then
     echo "Error: private key is missing or empty: $1" >&2
@@ -637,7 +638,11 @@ make_cert() {
   esac
   if chmod 600 "$1"; then :; else
     key_status=$?
-    rm -f "$1"
+    # Do not delete a reused CA/server/client key when permission repair fails.
+    # Only discard a key created by this invocation, which may remain exposed.
+    if [ "$key_created" -eq 1 ]; then
+      rm -f "$1"
+    fi
     echo "Error: cannot protect private key $1 (status=$key_status)" >&2
     return "$key_status"
   fi
