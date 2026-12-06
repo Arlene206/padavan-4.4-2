@@ -269,7 +269,7 @@ dns_forwarder_scan_executable_pids() {
     if dns_forwarder_read_identity "$dns_forwarder_scan_pid" ""; then
       dns_forwarder_scan_token="$dns_forwarder_scan_pid:$DNS_FORWARDER_PROCESS_START_TIME"
       case " $DNS_FORWARDER_SCAN_TOKENS " in *" $dns_forwarder_scan_token "*) dns_forwarder_scan_status=2; break ;; esac
-      DNS_FORWARDER_SCAN_TOKENS="${DNS_FORWARDER_SCAN_TOKENS}${DNS_FORWARDER_SCAN_TOKENS:+ }$dns_forwarder_scan_token
+      DNS_FORWARDER_SCAN_TOKENS="${DNS_FORWARDER_SCAN_TOKENS}${DNS_FORWARDER_SCAN_TOKENS:+ }$dns_forwarder_scan_token"
     else
       dns_forwarder_scan_identity_status=$?
       [ -d "$dns_forwarder_scan_dir" ] || continue

@@ -1,3 +1,10 @@
+## 2026-12-06 UTC — Repair DNS Forwarder procfs inventory shell syntax
+
+- Exact-head DNS Forwarder Action #47610250097 on `6ceea557c7b82c9bbf94320769606f9f8c83b89a` failed at the static shell syntax check: the new `DNS_FORWARDER_SCAN_TOKENS` concatenation lacked its closing double quote.
+- Close the assignment before the `else` branch. The workflow stopped before the source contract and lifecycle regression, so no tests are counted as passing for the faulty SHA.
+- Re-run DNS Forwarder host validation and XY-C1 firmware validation on the repaired production source SHA.
+
+---
 ## 2026-12-06 UTC — Fix SSHD executable identity fixture setup
 
 - The process-lifecycle fixture follow-up `0d61abcd694da6e44d3fb23d83a3a0a496a7411c` accidentally joined the executable `chmod` line with the `dir_storage` assignment, passing a bogus third chmod pathname and leaving `dir_storage` unset.
