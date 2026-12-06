@@ -5,11 +5,13 @@
 static off_t mock_result;
 static int mock_error, mock_calls, mock_fd, mock_whence;
 static int mock_interruptions;
+static int mock_errno_less_failure;
 static off_t mock_offset;
 static off_t mock_lseek(int fd, off_t offset, int whence)
 {
     mock_calls++; mock_fd=fd; mock_offset=offset; mock_whence=whence;
     if (mock_interruptions > 0) { --mock_interruptions; errno=EINTR; return (off_t)-1; }
+    if (mock_errno_less_failure) { mock_errno_less_failure=0; return (off_t)-1; }
     if (mock_error) { errno=mock_error; return (off_t)-1; }
     return mock_result;
 }
@@ -49,6 +51,12 @@ int main(void)
     status=mtd_seek_relative(mock_lseek,10,(off_t)65536);
     if(status!=-1||errno!=ESPIPE||mock_calls!=1||mock_whence!=SEEK_CUR||mock_offset!=(off_t)65536)
         return fail("bad-block relative seek error was ignored");
+
+    mock_calls=0; mock_error=0; mock_errno_less_failure=1; errno=EACCES;
+    status=mtd_seek_relative(mock_lseek,16,(off_t)32768);
+    if(status!=-1||errno!=EIO||mock_calls!=1||mock_whence!=SEEK_CUR)
+        return fail("relative seek failure without errno was not normalized");
+
     mock_calls=0; mock_error=0; mock_result=(off_t)81920;
     status=mtd_seek_relative(mock_lseek,11,(off_t)65536);
     if(status!=0||mock_calls!=1||mock_whence!=SEEK_CUR)

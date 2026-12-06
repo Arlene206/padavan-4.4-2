@@ -39,7 +39,14 @@ static int
 mtd_seek_relative(mtd_lseek_fn seek_file, int fd, off_t offset)
 {
     if (!seek_file || offset < 0) { errno = EINVAL; return -1; }
-    if (seek_file(fd, offset, SEEK_CUR) < 0) return -1;
+
+    /* Relative skips remain single-shot, but never leak a stale errno. */
+    errno = 0;
+    if (seek_file(fd, offset, SEEK_CUR) < 0) {
+        if (errno == 0)
+            errno = EIO;
+        return -1;
+    }
     return 0;
 }
 #endif

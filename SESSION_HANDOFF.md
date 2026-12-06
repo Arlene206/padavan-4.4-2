@@ -1,26 +1,27 @@
 ## Current repository state
 
-- Live main parent: `575c0160ad36ae97b27b0ef7b7fb886d9fd8ad06`; this change is an atomic MTD writer reliability slice. CheckPC recursive lock-directory fixes and expanded regression are ancestors; exact LPRng Checkread/Checkwrite/CheckPC run #47660874787 PASS.
-- IGMPproxy patch 103 hunk correction and parser guard are at `7c991a901b091f7e287e666254e2ee2a9ae6aab1`; exact-head run #47661584039 completed SUCCESS including patch application, production compile, GNU89 ASan/UBSan regression and source contract.
-- XY-C1 run #47661584179 targets firmware SHA `7c991a901b091f7e287e666254e2ee2a9ae6aab1`; latest observation: Build XY-C1 in progress, TRX verification and artifact upload pending. This MTD source change requires a fresh exact-head firmware run for L3.
+- Latest production MTD writer fix `8657523ea7ebda58471da154c5bf1e532b15f584`: absolute SEEK_SET retries EINTR with bounded attempts, keeps exact-offset checks, and routes the JFFS2 append absolute seek through the shared policy. Exact-head MTD storage workflow #47662505831 completed SUCCESS; MTD seek, dump and JFFS2 output regression steps passed, along with the workflow's remaining tests and source contract.
+- THIS FOLLOW-UP hardens `mtd_seek_relative()`: keep SEEK_CUR single-shot, clear inherited errno, preserve a genuine syscall errno, and map errno-less failure to EIO. Exact-head host tests and integrated Actions are pending for this commit.
+- CheckPC recursive lock-directory production/follow-up fixes remain ancestors; LPRng workflow #47660874787 PASS. IGMPproxy patch 103 plus hunk guard exact run #47661584039 PASS on SHA `7c991a901b091f7e287e666254e2ee2a9ae6aab1`.
+- XY-C1 run #47662505877 is attached to `8657523ea7ebda58471da154c5bf1e532b15f584`; it was in checkout before Build at last poll. A new exact-head XY-C1 run is needed for THIS follow-up before any L3 claim.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only.
 
 ## Active task
 
-1. Resolve THIS COMMIT to its exact main SHA and inspect its MTD storage save/retry Actions run. Require the bounded absolute-seek tests, JFFS2 output regression and source contract to PASS.
-2. Inspect XY-C1 for THIS COMMIT's exact firmware SHA. Build, TRX verification and artifact upload must all pass on that same SHA before claiming L3.
-3. Continue distinct caller-backed source fixes while CI is pending. Preserve the frozen backup.
+1. Resolve THIS COMMIT to exact main SHA and inspect MTD storage save/retry Actions. Require errno-less SEEK_CUR regression, absolute-seek regression, JFFS2 output tests and source contract to PASS.
+2. Inspect XY-C1 Build/TRX/artifact on THIS exact production source SHA before any L3 claim.
+3. Continue independent caller-backed fixes while Actions are pending; preserve frozen backup.
 
 ## Verification boundary
 
-- IGMPproxy exact-head #47661584039 on `7c991a901b091f7e287e666254e2ee2a9ae6aab1` PASS. Historical malformed-hunk attempts #47661043860 and #47661436093 were superseded by that exact successful run.
-- Local MTD absolute-seek regression passed GNU89 `-Wall -Wextra -Werror` + ASan/UBSan: transient EINTR recovers, persistent EINTR is bounded, hard errors are not retried, exact offset/overflow validation remains, and relative SEEK_CUR remains single-shot. Integrated MTD Actions for THIS COMMIT pending at publication.
-- XY-C1 #47661584179 on the parent firmware SHA `7c991a901b091f7e287e666254e2ee2a9ae6aab1` was in Build at the last poll; that parent run does not validate this source change. No L3 claim.
-- LPRng `checkpc` remains excluded from active package `TARGET` / `ALL_OBJS`; host testing is not an L3 claim. Physical-router L4 remains NOT VERIFIED.
+- Absolute MTD SEEK_SET EINTR recovery and JFFS2 append routing: local GNU89 `-Wall -Wextra -Werror` ASan/UBSan regression PASS; exact-head integrated MTD run #47662505831 SUCCESS on `8657523ea7ebda58471da154c5bf1e532b15f584`.
+- New errno-less relative SEEK_CUR behavior: no retry by design; local host regression and exact-head Actions pending for THIS COMMIT.
+- XY-C1 #47662505877 on parent SHA `8657523ea7ebda58471da154c5bf1e532b15f584` was in checkout before Build at last poll. This does not validate a descendant; no L3 claim.
+- Hardware L4 remains NOT VERIFIED. LPRng CheckPC host tests are not a firmware L3 claim because `checkpc` is excluded from active LPRng package `TARGET` / `ALL_OBJS`.
 
 ## Exact first action for the next GPT
 
-Fetch live main and frozen backup, resolve THIS COMMIT to its full SHA, and inspect exact-head MTD storage save/retry Actions. Diagnose seek sanitizer, JFFS2 regression or source-contract failures from that exact run. Inspect XY-C1 only against its own source SHA.
+Fetch live main and frozen backup, resolve THIS COMMIT to full SHA, then inspect exact-head MTD workflow results for the new errno-less relative-seek case. Diagnose sanitizer/source contract failures from the exact job. Inspect XY-C1 only on its corresponding exact source SHA.
 
 ## Mandatory handoff checkpoint
 

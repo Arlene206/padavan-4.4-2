@@ -1,3 +1,9 @@
+## 2026-12-06 — Normalize errno-less MTD relative-seek failures
+
+- Exact-head MTD writer workflow #47662505831 for `8657523ea7ebda58471da154c5bf1e532b15f584` completed SUCCESS after the absolute SEEK_SET EINTR retry and JFFS2 append integration. During follow-up review, the shared `mtd_seek_relative()` helper still returned a raw lseek failure without clearing inherited errno or supplying EIO if a callback failed without setting errno.
+- Hardened relative skips without retrying them: clear stale errno, issue exactly one SEEK_CUR, preserve a real failure errno, and normalize errno-less failure to EIO. Retrying remains intentionally disabled because repeating a relative offset could move the flash cursor twice if completion is ambiguous.
+- Added a fault-injected errno-less SEEK_CUR regression that starts with stale EACCES and requires EIO plus exactly one callback. Existing MTD storage workflow already tracks the policy, test and checker. Local host sanitizer test and exact-head integrated Actions are pending for this follow-up.
+
 ## 2026-12-06 — Retry interrupted absolute MTD writer seeks
 
 - The MTD writer routed primary partition and dump/verify absolute reposition operations through `mtd_seek_absolute()`, but that helper was single-shot. The JFFS2 append path in `mtd_write_jffs2()` bypassed it entirely with raw `lseek(outfd, mtdofs, SEEK_SET)`. EINTR could abort a recoverable flash append while positioning the existing filesystem tail.

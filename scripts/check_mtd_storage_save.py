@@ -196,6 +196,8 @@ assert "errno = 0;" in mtd_seek_header
 assert "absolute seek did not recover from transient EINTR" in mtd_seek_test
 assert "persistent absolute-seek EINTR was not bounded" in mtd_seek_test
 assert "seek_file(fd, offset, SEEK_CUR) < 0" in mtd_seek_header
+assert "Relative skips remain single-shot, but never leak a stale errno." in mtd_seek_header
+assert "relative seek failure without errno was not normalized" in mtd_seek_test
 for token in (
     "mtd_seek_absolute", "mtd_seek_relative",
     "absolute seek error was ignored",
