@@ -464,42 +464,35 @@ jobs:
           )
           manual_guest_compact = "".join(manual_guest.split())
           guest_read = "wireless_nvram_get_int_status(nvram_key,&current_enabled)"
-          guest_gate = "wireless_radio_manual_change_plan_status(read_status,current_enabled,guest_on,&target_guest_on,&should_write,&should_apply)"
-          guest_notify = "notify_watchdog_wifi(is_5g)"
-          guest_wait = "wait_wifi_watchdog_update("
+          guest_plan = "wireless_radio_manual_change_plan_status(read_status,current_enabled,guest_on,&target_guest_on,&should_write,&should_apply)"
           guest_write = "nvram_set_int(nvram_key,guest_on)"
-          guest_control = "returnis_5g?control_guest_wl(guest_on,1):control_guest_rt(guest_on,1);"
-          assert guest_read in manual_guest_compact
-          assert guest_gate in manual_guest_compact
+          guest_readback = "wireless_nvram_get_int_status(nvram_key,&persisted_guest_on)"
+          guest_readback_gate = "if(!wireless_radio_nvram_write_allows_runtime_apply("
+          assert guest_read in manual_guest_compact and guest_plan in manual_guest_compact
           assert "wl_guest_enable" in manual_guest and "rt_guest_enable" in manual_guest
           assert "if(read_status!=0)" in manual_guest_compact
           assert "return-read_status;" in manual_guest_compact
           assert "if(!should_apply)return0;" in manual_guest_compact
           assert "guest_on=target_guest_on;" in manual_guest_compact
-          assert "if(!should_write)return0;" not in manual_guest_compact
-          assert guest_notify in manual_guest_compact and guest_wait in manual_guest_compact
           assert "if(should_write){" in manual_guest_compact
           assert guest_write in manual_guest_compact
           assert "if(write_status!=0)" in manual_guest_compact
+          assert "write_failure_errno=errno>0?errno:EIO;" in manual_guest_compact
+          assert guest_readback in manual_guest_compact
+          assert guest_readback_gate in manual_guest_compact
           assert "return-write_failure_errno;" in manual_guest_compact
-          assert guest_control in manual_guest_compact
-          guest_order = (
-              manual_guest_compact.index(guest_read),
-              manual_guest_compact.index(guest_gate),
-              manual_guest_compact.index("if(read_status!=0)"),
-              manual_guest_compact.index("return-read_status;"),
-              manual_guest_compact.index("if(!should_apply)return0;"),
-              manual_guest_compact.index("guest_on=target_guest_on;"),
-              manual_guest_compact.index(guest_notify),
-              manual_guest_compact.index(guest_wait),
-              manual_guest_compact.index("if(wait_status!=0)"),
-              manual_guest_compact.index("if(should_write){"),
-              manual_guest_compact.index(guest_write),
-              manual_guest_compact.index("if(write_status!=0)"),
-              manual_guest_compact.index("return-write_failure_errno;"),
-              manual_guest_compact.index(guest_control),
-          )
-          assert guest_order == tuple(sorted(guest_order))
+          assert "operation_status=control_guest_wl(guest_on,1);" in manual_guest_compact
+          assert "operation_status=control_guest_rt(guest_on,1);" in manual_guest_compact
+          assert "returnoperation_status;" in manual_guest_compact
+          assert manual_guest_compact.index(guest_read) < manual_guest_compact.index(guest_plan)
+          assert manual_guest_compact.index(guest_plan) < manual_guest_compact.index("if(read_status!=0)")
+          assert manual_guest_compact.index("if(should_write){") < manual_guest_compact.index(guest_write)
+          assert manual_guest_compact.index(guest_write) < manual_guest_compact.index("if(write_status!=0)")
+          assert manual_guest_compact.index("if(write_status!=0)") < manual_guest_compact.index(guest_readback)
+          assert manual_guest_compact.index(guest_readback) < manual_guest_compact.index(guest_readback_gate)
+          assert manual_guest_compact.index(guest_readback_gate) < manual_guest_compact.index("operation_status=control_guest_wl")
+          assert manual_guest_compact.index("operation_status=control_guest_wl") < manual_guest_compact.index("if(write_failure_errno!=0)")
+          assert manual_guest_compact.index("if(write_failure_errno!=0)") < manual_guest_compact.index("return-write_failure_errno;")
           assert "test_manual_change_plan_reconciles_persisted_noop" in notification_test
           assert "get_enabled_guest_rt()" not in manual_guest
           assert "get_enabled_guest_wl()" not in manual_guest
