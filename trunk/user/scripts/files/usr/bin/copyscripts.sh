@@ -39,23 +39,39 @@ ensure_trusted_child_directory() {
 	return 0
 }
 
+cleanup_ca_trust_stage() {
+	copyscripts_ca_cleanup_stage=$1
+	if [ -z "$copyscripts_ca_cleanup_stage" ]; then
+		return 0
+	fi
+	if [ -L "$copyscripts_ca_cleanup_stage" ] || [ ! -d "$copyscripts_ca_cleanup_stage" ]; then
+		logger -t "启动脚本" "CA 证书暂存目录发生变化：$copyscripts_ca_cleanup_stage"
+		return 1
+	fi
+	if ! rm -rf "$copyscripts_ca_cleanup_stage"; then
+		logger -t "启动脚本" "CA 证书暂存目录清理失败：$copyscripts_ca_cleanup_stage"
+		return 1
+	fi
+	return 0
+}
+
 install_ca_trust_store() {
 	copyscripts_cert_archive="${COPYSCRIPTS_CERT_ARCHIVE:-/etc_ro/certs.tgz}"
 	copyscripts_cert_dir="${COPYSCRIPTS_CERT_DIR:-/etc/ssl}"
-	copyscripts_ca_bundle="$copyscripts_cert_dir/certs/ca-certificates.crt"
+	copyscripts_ca_certs_dir="$copyscripts_cert_dir/certs"
+	copyscripts_ca_bundle="$copyscripts_ca_certs_dir/ca-certificates.crt"
 
 	if ! ensure_trusted_child_directory "$copyscripts_cert_dir"; then
 		logger -t "启动脚本" "CA 证书目录不可信：$copyscripts_cert_dir"
 		return 1
 	fi
-	copyscripts_ca_certs_dir="$copyscripts_cert_dir/certs"
 	if ! ensure_trusted_child_directory "$copyscripts_ca_certs_dir"; then
 		logger -t "启动脚本" "CA 证书子目录不可信：$copyscripts_ca_certs_dir"
 		return 1
 	fi
-	# tar writes as root. Refuse untrusted directory metadata and an
-	# existing CA leaf that could redirect extraction through a symlink,
-	# special file or hard link to another file.
+
+	# Archive-controlled directory modes must never replace the live trust
+	# store. Only the validated CA bundle leaf is published from private stage.
 	copyscripts_ca_uid=$(id -u) || return 1
 	for copyscripts_ca_checked_dir in "$copyscripts_cert_dir" "$copyscripts_ca_certs_dir"; do
 		copyscripts_ca_dir_info=$(stat -c '%u %a' "$copyscripts_ca_checked_dir") || {
@@ -74,12 +90,12 @@ install_ca_trust_store() {
 		fi
 	done
 	if [ -L "$copyscripts_ca_bundle" ]; then
-		logger -t "启动脚本" "拒绝向符号链接 CA 证书包解压：$copyscripts_ca_bundle"
+		logger -t "启动脚本" "拒绝覆盖符号链接 CA 证书包：$copyscripts_ca_bundle"
 		return 1
 	fi
 	if [ -e "$copyscripts_ca_bundle" ]; then
 		if [ ! -f "$copyscripts_ca_bundle" ]; then
-			logger -t "启动脚本" "拒绝向非普通文件 CA 证书包解压：$copyscripts_ca_bundle"
+			logger -t "启动脚本" "拒绝覆盖非普通文件 CA 证书包：$copyscripts_ca_bundle"
 			return 1
 		fi
 		copyscripts_ca_bundle_info=$(stat -c '%u %a %h' "$copyscripts_ca_bundle") || {
@@ -97,33 +113,82 @@ install_ca_trust_store() {
 			return 1
 		fi
 	fi
-	if ! tar -xzf "$copyscripts_cert_archive" -C "$copyscripts_cert_dir"; then
+
+	# Extract into a private sibling directory. Rejected archive entries and
+	# unsafe metadata never touch the live CA bundle or its parent directory.
+	copyscripts_ca_stage_attempt=0
+	copyscripts_ca_stage_dir=
+	while [ "$copyscripts_ca_stage_attempt" -lt 16 ]; do
+		copyscripts_ca_candidate="$copyscripts_cert_dir/.ca-trust-stage.$$.$copyscripts_ca_stage_attempt"
+		if (umask 077; mkdir "$copyscripts_ca_candidate") 2>/dev/null; then
+			copyscripts_ca_stage_dir=$copyscripts_ca_candidate
+			break
+		fi
+		copyscripts_ca_stage_attempt=$((copyscripts_ca_stage_attempt + 1))
+	done
+	if [ -z "$copyscripts_ca_stage_dir" ]; then
+		logger -t "启动脚本" "无法分配私有 CA 证书暂存目录"
+		return 1
+	fi
+
+	copyscripts_ca_stage_contents="$copyscripts_ca_stage_dir/contents"
+	copyscripts_ca_stage_certs="$copyscripts_ca_stage_contents/certs"
+	copyscripts_ca_stage_bundle="$copyscripts_ca_stage_certs/ca-certificates.crt"
+	copyscripts_ca_install_status=0
+
+	if ! (umask 077; mkdir "$copyscripts_ca_stage_contents"); then
+		logger -t "启动脚本" "无法创建私有 CA 归档暂存目录"
+		copyscripts_ca_install_status=1
+	elif ! tar -xzf "$copyscripts_cert_archive" -C "$copyscripts_ca_stage_contents"; then
 		logger -t "启动脚本" "CA 证书归档解压失败：$copyscripts_cert_archive"
-		return 1
+		copyscripts_ca_install_status=1
+	elif [ -L "$copyscripts_ca_stage_certs" ] || [ ! -d "$copyscripts_ca_stage_certs" ]; then
+		logger -t "启动脚本" "CA 归档中的 certs 路径不是普通目录"
+		copyscripts_ca_install_status=1
+	elif [ -L "$copyscripts_ca_stage_bundle" ] || [ ! -f "$copyscripts_ca_stage_bundle" ] || [ ! -s "$copyscripts_ca_stage_bundle" ] || [ ! -r "$copyscripts_ca_stage_bundle" ]; then
+		logger -t "启动脚本" "CA 归档中的证书包不是可读的非空普通文件"
+		copyscripts_ca_install_status=1
+	else
+		copyscripts_ca_bundle_info=$(stat -c '%u %a %h' "$copyscripts_ca_stage_bundle") || copyscripts_ca_install_status=1
+		if [ "$copyscripts_ca_install_status" -eq 0 ]; then
+			set -- $copyscripts_ca_bundle_info
+			if [ "$#" -ne 3 ] || [ "$1" != "$copyscripts_ca_uid" ] || [ "$3" != 1 ]; then
+				logger -t "启动脚本" "暂存 CA 证书包所有者或链接数不可信"
+				copyscripts_ca_install_status=1
+			else
+				copyscripts_ca_bundle_mode=$((0$2))
+				if [ $((copyscripts_ca_bundle_mode & 0022)) -ne 0 ]; then
+					logger -t "启动脚本" "暂存 CA 证书包可被组或其他用户写入"
+					copyscripts_ca_install_status=1
+				fi
+			fi
+		fi
 	fi
-	if [ -L "$copyscripts_cert_dir" ] || [ ! -d "$copyscripts_cert_dir" ] ||
-	   [ -L "$copyscripts_ca_certs_dir" ] || [ ! -d "$copyscripts_ca_certs_dir" ]; then
-		logger -t "启动脚本" "CA 证书目录在解压后发生变化：$copyscripts_cert_dir"
-		return 1
+
+	if [ "$copyscripts_ca_install_status" -eq 0 ]; then
+		# Revalidate the live paths before atomically replacing only the leaf.
+		if [ -L "$copyscripts_cert_dir" ] || [ ! -d "$copyscripts_cert_dir" ] ||
+		   [ -L "$copyscripts_ca_certs_dir" ] || [ ! -d "$copyscripts_ca_certs_dir" ]; then
+			logger -t "启动脚本" "CA 证书 live 目录在暂存期间发生变化"
+			copyscripts_ca_install_status=1
+		elif [ -L "$copyscripts_ca_bundle" ] ||
+		     { [ -e "$copyscripts_ca_bundle" ] && [ ! -f "$copyscripts_ca_bundle" ]; }; then
+			logger -t "启动脚本" "CA 证书 live 目标在暂存期间变为不可信路径"
+			copyscripts_ca_install_status=1
+		elif ! mv -fT "$copyscripts_ca_stage_bundle" "$copyscripts_ca_bundle"; then
+			logger -t "启动脚本" "无法原子发布已验证的 CA 证书包"
+			copyscripts_ca_install_status=1
+		fi
 	fi
-	if [ -L "$copyscripts_ca_bundle" ] || [ ! -f "$copyscripts_ca_bundle" ] || [ ! -s "$copyscripts_ca_bundle" ] || [ ! -r "$copyscripts_ca_bundle" ]; then
-		logger -t "启动脚本" "CA 证书包解压后不是可读的非空普通文件：$copyscripts_ca_bundle"
-		return 1
+
+	if ! cleanup_ca_trust_stage "$copyscripts_ca_stage_dir"; then
+		copyscripts_ca_install_status=1
 	fi
-	copyscripts_ca_bundle_info=$(stat -c '%u %a %h' "$copyscripts_ca_bundle") || return 1
-	set -- $copyscripts_ca_bundle_info
-	if [ "$#" -ne 3 ] || [ "$1" != "$copyscripts_ca_uid" ] || [ "$3" != 1 ]; then
-		logger -t "启动脚本" "解压后的 CA 证书包所有者或链接数不可信：$copyscripts_ca_bundle"
-		return 1
-	fi
-	copyscripts_ca_bundle_mode=$((0$2))
-	if [ $((copyscripts_ca_bundle_mode & 0022)) -ne 0 ]; then
-		logger -t "启动脚本" "解压后的 CA 证书包可被组或其他用户写入：$copyscripts_ca_bundle"
+	if [ "$copyscripts_ca_install_status" -ne 0 ]; then
 		return 1
 	fi
 	return 0
 }
-
 # Copy a factory default only into a regular, non-symlink storage path.
 # Stage beside the target and link without replacing a concurrent destination;
 # this prevents a dangling destination symlink from redirecting a root write.

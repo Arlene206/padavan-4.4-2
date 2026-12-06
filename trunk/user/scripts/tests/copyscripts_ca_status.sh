@@ -6,6 +6,7 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' 0 HUP INT TERM
 
 sed -n -e '/^ensure_trusted_child_directory() {$/,/^}$/p' \
+	-e '/^cleanup_ca_trust_stage() {$/,/^}$/p' \
 	-e '/^install_ca_trust_store() {$/,/^}$/p' "$copyscripts" > "$tmp/ca-function.sh"
 [ -s "$tmp/ca-function.sh" ] || {
 	echo "could not extract install_ca_trust_store" >&2
@@ -27,6 +28,21 @@ install_ca_trust_store
 [ -f "$tmp/valid-dest/certs/ca-certificates.crt" ]
 [ -s "$tmp/valid-dest/certs/ca-certificates.crt" ]
 [ -r "$tmp/valid-dest/certs/ca-certificates.crt" ]
+valid_certs_mode=$(stat -c %a "$tmp/valid-dest/certs")
+
+# Permissive archive directory metadata stays private; only the validated
+# bundle leaf is published, leaving the live trust-store directory unchanged.
+mkdir -p "$tmp/permissive-root/certs"
+chmod 777 "$tmp/permissive-root/certs"
+printf 'replacement CA bundle\\n' > "$tmp/permissive-root/certs/ca-certificates.crt"
+tar -czf "$tmp/permissive.tgz" -C "$tmp/permissive-root" certs
+COPYSCRIPTS_CERT_ARCHIVE="$tmp/permissive.tgz"
+COPYSCRIPTS_CERT_DIR="$tmp/valid-dest"
+export COPYSCRIPTS_CERT_ARCHIVE COPYSCRIPTS_CERT_DIR
+install_ca_trust_store
+[ "$(cat "$tmp/valid-dest/certs/ca-certificates.crt")" = "replacement CA bundle" ]
+[ "$(stat -c %a "$tmp/valid-dest/certs")" = "$valid_certs_mode" ]
+[ "$(find "$tmp/valid-dest" -maxdepth 1 -type d -name '.ca-trust-stage.*' | wc -l)" -eq 0 ]
 
 # A symlinked CA root or certs parent must be rejected before tar extracts.
 mkdir -p "$tmp/external-ca-root" "$tmp/external-certs"
@@ -102,10 +118,31 @@ if install_ca_trust_store; then
 	echo "symlink at CA bundle path was accepted" >&2
 	exit 1
 fi
-[ -L "$tmp/symlink-dest/certs/ca-certificates.crt" ] || {
-	echo "symlink archive fixture did not preserve the link" >&2
+[ ! -e "$tmp/symlink-dest/certs/ca-certificates.crt" ] &&
+[ ! -L "$tmp/symlink-dest/certs/ca-certificates.crt" ] || {
+	echo "rejected symlink archive changed the live CA destination" >&2
 	exit 1
 }
+[ "$(find "$tmp/symlink-dest" -maxdepth 1 -type d -name '.ca-trust-stage.*' | wc -l)" -eq 0 ] || {
+	echo "rejected symlink archive left a private stage directory" >&2
+	exit 1
+}
+
+# Reject writable content before replacing a known-good live bundle.
+mkdir -p "$tmp/writable-root/certs"
+printf 'unsafe writable bundle\\n' > "$tmp/writable-root/certs/ca-certificates.crt"
+chmod 666 "$tmp/writable-root/certs/ca-certificates.crt"
+tar -czf "$tmp/writable.tgz" -C "$tmp/writable-root" certs
+known_good_bundle=$(cat "$tmp/valid-dest/certs/ca-certificates.crt")
+COPYSCRIPTS_CERT_ARCHIVE="$tmp/writable.tgz"
+COPYSCRIPTS_CERT_DIR="$tmp/valid-dest"
+export COPYSCRIPTS_CERT_ARCHIVE COPYSCRIPTS_CERT_DIR
+if install_ca_trust_store; then
+	echo "group/world-writable CA bundle was accepted" >&2
+	exit 1
+fi
+[ "$(cat "$tmp/valid-dest/certs/ca-certificates.crt")" = "$known_good_bundle" ]
+[ "$(find "$tmp/valid-dest" -maxdepth 1 -type d -name '.ca-trust-stage.*' | wc -l)" -eq 0 ]
 
 mkdir -p "$tmp/not-a-directory"
 : > "$tmp/not-a-directory/file"
@@ -119,6 +156,9 @@ fi
 
 grep -Fq 'copyscripts_ca_status=0' "$copyscripts"
 grep -Fq 'if ! install_ca_trust_store; then' "$copyscripts"
+grep -Fq 'cleanup_ca_trust_stage "$copyscripts_ca_stage_dir"' "$copyscripts"
+grep -Fq 'tar -xzf "$copyscripts_cert_archive" -C "$copyscripts_ca_stage_contents"' "$copyscripts"
+grep -Fq 'mv -fT "$copyscripts_ca_stage_bundle" "$copyscripts_ca_bundle"' "$copyscripts"
 grep -Fq 'copyscripts_ca_status=1' "$copyscripts"
 grep -Fq 'copyscripts_seed_status=0' "$copyscripts"
 grep -Fq 'if [ "$copyscripts_ca_status" -ne 0 ] || [ "$copyscripts_seed_status" -ne 0 ]; then' "$copyscripts"
