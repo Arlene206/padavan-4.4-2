@@ -5,6 +5,7 @@ on:
     paths:
       - ".github/workflows/mtk-eth-cl45-status.yml"
       - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_eth_soc.c"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_eth_soc.h"
       - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_eth_restart_policy.h"
       - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_eth_restart_policy.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_eth_mac_id_policy.h"
@@ -23,6 +24,7 @@ on:
     paths:
       - ".github/workflows/mtk-eth-cl45-status.yml"
       - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_eth_soc.c"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_eth_soc.h"
       - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_eth_restart_policy.h"
       - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_eth_restart_policy.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_eth_mac_id_policy.h"
@@ -76,6 +78,7 @@ jobs:
 
           root = Path("trunk/linux-4.4.x/drivers/net/ethernet/mediatek")
           source = (root / "mtk_eth_soc.c").read_text()
+          source_header = (root / "mtk_eth_soc.h").read_text()
           policy = (root / "mtk_mdio_clause45_policy.h").read_text()
           test = (root / "tests/mtk_mdio_clause45_policy.c").read_text()
           regmap_policy = (root / "mtk_ethsys_regmap_policy.h").read_text()
@@ -258,6 +261,14 @@ jobs:
           assert pending_body.index("mtk_eth_restart_eligible(") < pending_body.index("mtk_stop(eth->netdev[i]);")
           assert pending_body.index("mtk_stop(eth->netdev[i]);") < pending_body.index("__set_bit(i, &restart);")
           assert "return netdev_present && interface_running;" in restart_policy
+          open_body = function_body(source, "mtk_open(struct net_device *dev)")
+          stop_body = function_body(source, "mtk_stop(struct net_device *dev)")
+          mac_struct = source_header[source_header.index("struct mtk_mac {"):source_header.index("};", source_header.index("struct mtk_mac {"))]
+          assert "bool\t\t\t\tdma_refcnt_held;" in mac_struct
+          assert open_body.index("atomic_inc(&eth->dma_refcnt);") < open_body.index("mac->dma_refcnt_held = true;")
+          assert "if (dev->phydev)" in stop_body
+          assert stop_body.index("mtk_eth_dma_refcnt_release_eligible(mac->dma_refcnt_held)") < stop_body.index("atomic_dec_and_test(&eth->dma_refcnt)")
+          assert stop_body.index("mac->dma_refcnt_held = false;") < stop_body.index("atomic_dec_and_test(&eth->dma_refcnt)")
           assert "mtk_eth_restart_eligible(1, 0)" in restart_test
           pinctrl_start = pending_body.index("err = pinctrl_select_state(")
           pinctrl_failure = pending_body.index("if (err)", pinctrl_start)

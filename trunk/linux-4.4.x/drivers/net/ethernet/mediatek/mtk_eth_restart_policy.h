@@ -11,4 +11,10 @@ mtk_eth_restart_eligible(int netdev_present, int interface_running)
 	return netdev_present && interface_running;
 }
 
+static inline int
+mtk_eth_dma_refcnt_release_eligible(int refcnt_held)
+{
+	return refcnt_held != 0;
+}
+
 #endif

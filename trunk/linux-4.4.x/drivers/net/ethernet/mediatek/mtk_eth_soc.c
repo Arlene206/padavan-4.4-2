@@ -2180,6 +2180,7 @@ static int mtk_open(struct net_device *dev)
 		mtk_rx_irq_enable(eth, MTK_RX_DONE_INT);
 	}
 	atomic_inc(&eth->dma_refcnt);
+	mac->dma_refcnt_held = true;
 
 	phy_start(dev->phydev);
 	netif_start_queue(dev);
@@ -2216,7 +2217,13 @@ static int mtk_stop(struct net_device *dev)
 	struct mtk_eth *eth = mac->hw;
 
 	netif_tx_disable(dev);
-	phy_stop(dev->phydev);
+	if (dev->phydev)
+		phy_stop(dev->phydev);
+
+	/* Failed opens and duplicate closes do not own a DMA reference. */
+	if (!mtk_eth_dma_refcnt_release_eligible(mac->dma_refcnt_held))
+		return 0;
+	mac->dma_refcnt_held = false;
 
 	/* only shutdown DMA if this is the last user */
 	if (!atomic_dec_and_test(&eth->dma_refcnt))

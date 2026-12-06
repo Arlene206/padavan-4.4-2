@@ -852,6 +852,7 @@ struct mtk_mac {
 	__be32				hwlro_ip[MTK_MAX_LRO_IP_CNT];
 	int				hwlro_ip_cnt;
 	bool				trgmii;
+	bool				dma_refcnt_held;
 	struct phy_device		*phy_dev;
 	phy_interface_t			phymode;
 };

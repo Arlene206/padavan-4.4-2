@@ -14,6 +14,8 @@ static void
 test_only_present_running_interfaces_are_restarted(void)
 {
 	assert(mtk_eth_restart_eligible(1, 1));
+	assert(!mtk_eth_dma_refcnt_release_eligible(0));
+	assert(mtk_eth_dma_refcnt_release_eligible(1));
 }
 
 int
