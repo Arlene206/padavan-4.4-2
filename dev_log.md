@@ -1,3 +1,10 @@
+## 2026-12-06 — Pin storage media-link publication to its verified parent
+
+- `storage_media_link_publish()` checked `/mnt` with before/after pathname snapshots but still created, verified, renamed and removed its temporary symlink by pathname. The last snapshot and `rename()` remained separate path lookups, leaving a parent-replacement race window; rollback repeated the same path lookup.
+- Opened the destination parent via `config_file_open_parent_dir()`, validated the pinned directory with `fstat()` and the existing root-owned/non-writable policy, and then kept all staged-link creation, inspection, atomic publication and cleanup on that descriptor using `symlinkat()`, `fstatat()`, `renameat()` and identity-checked `unlinkat()`. The mount-inventory parser and removable-volume target policy are unchanged.
+- Added real filesystem host regressions for parent rename/replacement, existing regular-file preservation, existing-symlink replacement and staged-inode substitution. The storage-hotplug workflow compiles them under GNU89 + ASan/UBSan; the storage and process source-contract checkers now require descriptor-relative operations. Exact-head CI is pending.
+- Parent `68c9c9ef4b355dca7e9afc1fe67efd4297b4fe17`: DHCPv6 config/DUID #47648403808, process inventory #47648403851, AI #47648403888, NVRAM #47648403890, WAN DHCP/routes/static DNS/IA, HTTPD, 802.1x and MiniUPnP regressions PASS. XY-C1 #47648403940 remained IN_PROGRESS on the parent source; it does not validate this commit.
+
 ## 2026-12-06 — Correct Firefly errno assertion after whitespace compaction
 
 - The process-lifecycle integration checker failed on parent `491d45417fe510208f4523498ec42fb44b355fbc` at its Firefly configuration-directory error-propagation assertion. It built `itunes_config_compact = "".join(itunes_config.split())`, which removes every whitespace character, but then searched that compact string for `return config_status` (containing a space). The assertion was therefore impossible even though production correctly executes `errno = config_status; return config_status;`.

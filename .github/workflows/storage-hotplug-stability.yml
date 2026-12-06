@@ -1600,8 +1600,6 @@ jobs:
           assert "aria_run_after = is_aria_run();" in storage_start
           assert "storage_service_start_firewall_refresh_needed(" in storage_start
           storage_media_publish = function_body(storage, "static int\nstorage_media_link_publish(")
-          storage_media_parent = function_body(storage, "storage_media_link_parent_snapshot(")
-          storage_media_destination = function_body(storage, "storage_media_link_destination_check(")
           transmission_start = function_body(storage, "run_torrent_with_enable_state(int *started, int service_enabled)")
           aria_start = function_body(storage, "run_aria_with_enable_state(int *started, int service_enabled)")
           for download_start in (transmission_start, aria_start):
@@ -1614,17 +1612,25 @@ jobs:
           ):
               wrapper_body = function_body(storage, wrapper_signature)
               assert "return " + helper_name + "(NULL);" in wrapper_body
-          assert "create_mp_link_status(dest_dir, staged_path, force_first_valid)" in storage_media_publish
-          assert "rename(staged_path, link_path)" in storage_media_publish
-          assert "lstat(staged_path" in storage_media_publish
-          assert "storage_media_link_parent_snapshot(&parent_before)" in storage_media_publish
-          assert "storage_media_link_parent_snapshot(&parent_after)" in storage_media_publish
-          assert "parent_before.st_ino != parent_after.st_ino" in storage_media_publish
-          assert 'lstat("/mnt", snapshot)' in storage_media_parent
-          assert "storage_media_link_parent_status(" in storage_media_parent
-          assert "storage_media_link_destination_status(" in storage_media_destination
-          media_inventory = function_body(storage, "int create_mp_link(")
-          assert "lstat(target_path, &target_stat)" in media_inventory
+          storage_media_publish_compact = "".join(storage_media_publish.split())
+          assert "config_file_open_parent_dir(link_path,target_name,sizeof(target_name))" in storage_media_publish_compact
+          assert "fstat(directory_fd,&parent_info)" in storage_media_publish_compact
+          assert "storage_media_link_parent_status(" in storage_media_publish
+          assert "storage_media_link_destination_at_status(directory_fd,target_name)" in storage_media_publish_compact
+          assert "create_mp_link_at(dest_dir,directory_fd,staged_name,force_first_valid)" in storage_media_publish_compact
+          assert "storage_media_link_publish_staged_at(directory_fd,staged_name,target_name,&staged_info)" in storage_media_publish_compact
+          assert "storage_media_link_remove_staged_at(directory_fd,staged_name,&staged_info)" in storage_media_publish_compact
+          assert "rename(staged_path,link_path)" not in storage_media_publish_compact
+          media_inventory = function_body(storage, "static int\ncreate_mp_link_impl(")
+          media_inventory_compact = "".join(media_inventory.split())
+          assert "lstat(target_path,&target_stat)" in media_inventory_compact
+          assert "symlinkat(target_path,link_directory_fd,link_name)" in media_inventory_compact
+          assert "unlinkat(link_directory_fd,link_name,0)" in media_inventory_compact
+          assert "storage_media_link_leaf_name_status(" in storage_media_link_policy
+          assert "storage_media_link_destination_at_status(" in storage_media_link_policy
+          assert "storage_media_link_publish_staged_at(" in storage_media_link_policy
+          assert "renameat(directory_fd,staged_name,directory_fd,link_name)" in "".join(storage_media_link_policy.split())
+          assert "storage_media_link_remove_staged_at(" in storage_media_link_policy
           nfs_export_policy = (rc_dir / "storage_nfs_export_policy.h").read_text()
           nfs_export_test = (rc_dir / "tests/storage_nfs_export_policy.c").read_text()
           decode_mountpoint = function_body(nfs_export_policy, "storage_nfs_export_decode_mountpoint(")
@@ -1638,7 +1644,6 @@ jobs:
           assert "check_if_dir_exist(target_path)" not in media_inventory
           assert "storage_media_link_pair_status(dest_dir, link_path)" in storage_media_publish
           assert "force_first_valid != 0 && force_first_valid != 1" in storage_media_publish
-          assert "create_mp_link_status(dest_dir, staged_path, force_first_valid)" in storage_media_publish
           assert 'strcmp(link_path, "/mnt/transmission")' not in storage_media_publish
           for media_signature in ("run_dms_with_enable_state(int force_rescan, int service_enabled)", "run_itunes_with_enable_state(int service_enabled)",
                                    "run_torrent_with_enable_state(int *started, int service_enabled)",
@@ -1654,7 +1659,10 @@ jobs:
                          "test_symlink_and_writable_parents_are_rejected",
                          "test_only_existing_symlink_may_be_replaced",
                          "test_lookup_errors_are_preserved",
-                         "test_media_target_must_be_a_real_directory"):
+                         "test_media_target_must_be_a_real_directory",
+                         "test_pinned_parent_publication_survives_path_replacement",
+                         "test_existing_symlink_may_be_replaced_but_regular_file_may_not",
+                         "test_staged_symlink_identity_is_revalidated"):
               assert marker in storage_media_link_test
           assert "int start_stor_apps(void);" in rc_header
           assert "void start_stor_apps(void);" not in rc_header

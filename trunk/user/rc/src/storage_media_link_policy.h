@@ -2,7 +2,10 @@
 #define PADAVAN_STORAGE_MEDIA_LINK_POLICY_H
 
 #include <errno.h>
+#include <fcntl.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 /* Restrict the privileged publisher to fixed in-tree storage compatibility links. */
 static inline int
@@ -58,6 +61,122 @@ storage_media_link_target_status(int lstat_status, int saved_error,
 	if (!is_directory)
 		return ENOTDIR;
 	return 0;
+}
+
+
+/*
+ * Validate a single directory entry name before using descriptor-relative
+ * storage-link operations. These helpers never resolve a caller-supplied
+ * parent pathname after the directory descriptor is opened.
+ */
+static inline int
+storage_media_link_leaf_name_status(const char *name)
+{
+	if (!name || !name[0] || strchr(name, '/') ||
+	    strcmp(name, ".") == 0 || strcmp(name, "..") == 0)
+		return EINVAL;
+	return 0;
+}
+
+static inline int
+storage_media_link_destination_at_status(int directory_fd,
+                                         const char *link_name)
+{
+	struct stat link_info;
+	int saved_error;
+
+	if (directory_fd < 0 ||
+	    storage_media_link_leaf_name_status(link_name) != 0)
+		return EINVAL;
+
+	if (fstatat(directory_fd, link_name, &link_info,
+		    AT_SYMLINK_NOFOLLOW) == 0)
+		return S_ISLNK(link_info.st_mode) ? 0 : EEXIST;
+
+	saved_error = errno;
+	if (saved_error == ENOENT)
+		return 0;
+	return saved_error > 0 ? saved_error : EIO;
+}
+
+/*
+ * Revalidate the staged symlink inode and destination through the pinned
+ * parent descriptor immediately before the atomic renameat().
+ */
+static inline int
+storage_media_link_publish_staged_at(int directory_fd,
+                                     const char *staged_name,
+                                     const char *link_name,
+                                     const struct stat *expected_stage)
+{
+	struct stat staged_info;
+	int status;
+
+	if (directory_fd < 0 ||
+	    storage_media_link_leaf_name_status(staged_name) != 0 ||
+	    storage_media_link_leaf_name_status(link_name) != 0)
+		return EINVAL;
+
+	if (fstatat(directory_fd, staged_name, &staged_info,
+		    AT_SYMLINK_NOFOLLOW) != 0)
+		return errno > 0 ? errno : EIO;
+	if (!S_ISLNK(staged_info.st_mode))
+		return EIO;
+	if (expected_stage != NULL &&
+	    (staged_info.st_dev != expected_stage->st_dev ||
+	     staged_info.st_ino != expected_stage->st_ino))
+		return EIO;
+
+	status = storage_media_link_destination_at_status(directory_fd,
+						   link_name);
+	if (status != 0)
+		return status;
+
+	if (renameat(directory_fd, staged_name,
+		     directory_fd, link_name) != 0)
+		return errno > 0 ? errno : EIO;
+	return 0;
+}
+
+/*
+ * Rollback is pinned to the same directory and removes only the staged
+ * symlink inode created by this invocation.
+ */
+static inline int
+storage_media_link_remove_staged_at(int directory_fd,
+                                    const char *staged_name,
+                                    const struct stat *expected_stage)
+{
+	struct stat staged_info;
+	unsigned int interruptions = 0;
+	int saved_error;
+
+	if (directory_fd < 0 ||
+	    storage_media_link_leaf_name_status(staged_name) != 0 ||
+	    expected_stage == NULL)
+		return EINVAL;
+
+	if (fstatat(directory_fd, staged_name, &staged_info,
+		    AT_SYMLINK_NOFOLLOW) != 0) {
+		saved_error = errno;
+		return saved_error == ENOENT ? 0 :
+			(saved_error > 0 ? saved_error : EIO);
+	}
+	if (!S_ISLNK(staged_info.st_mode) ||
+	    staged_info.st_dev != expected_stage->st_dev ||
+	    staged_info.st_ino != expected_stage->st_ino)
+		return EIO;
+
+	for (;;) {
+		errno = 0;
+		if (unlinkat(directory_fd, staged_name, 0) == 0 ||
+		    errno == ENOENT)
+			return 0;
+		saved_error = errno > 0 ? errno : EIO;
+		if (saved_error != EINTR || interruptions >= 4U)
+			return saved_error;
+		++interruptions;
+	}
 }
 
 #endif /* PADAVAN_STORAGE_MEDIA_LINK_POLICY_H */

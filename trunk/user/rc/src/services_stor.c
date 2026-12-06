@@ -3121,18 +3121,24 @@ int restart_nfsd(void)
 }
 #endif
 
-int create_mp_link(char *search_dir, char *link_path, int force_first_valid)
+static int
+create_mp_link_impl(char *search_dir, char *link_path,
+                    int link_directory_fd, const char *link_name,
+                    int force_first_valid)
 {
 	FILE *procpt;
 	char line[512], devname[32], mpname[256], fstype[32];
 	char decoded_mpname[256], mount_options[256], target_path[512];
-	int link_created, path_len;
+	int link_created, path_len, link_result;
 	int read_error, close_error, parse_error;
 	int first_error, operation_error, close_status;
 	struct stat target_stat;
 	int target_status;
 
-	if (!search_dir || !search_dir[0] || !link_path || !link_path[0]) {
+	if (!search_dir || !search_dir[0] || link_directory_fd < -1 ||
+	    (link_directory_fd >= 0 &&
+	     storage_media_link_leaf_name_status(link_name) != 0) ||
+	    (link_directory_fd < 0 && (!link_path || !link_path[0]))) {
 		errno = EINVAL;
 		return 0;
 	}
@@ -3208,7 +3214,12 @@ int create_mp_link(char *search_dir, char *link_path, int force_first_valid)
 						-1, errno, 0, 0);
 				if (target_status == 0) {
 					errno = 0;
-					if (symlink(target_path, link_path) == 0)
+					if (link_directory_fd >= 0)
+						link_result = symlinkat(target_path, link_directory_fd,
+								link_name);
+					else
+						link_result = symlink(target_path, link_path);
+					if (link_result == 0)
 						link_created = 1;
 					else
 						first_error = storage_nfs_export_first_error(
@@ -3230,7 +3241,12 @@ int create_mp_link(char *search_dir, char *link_path, int force_first_valid)
 							-1, errno, 0, 0);
 					if (target_status == 0) {
 						errno = 0;
-						if (symlink(target_path, link_path) == 0)
+						if (link_directory_fd >= 0)
+						link_result = symlinkat(target_path, link_directory_fd,
+								link_name);
+					else
+						link_result = symlink(target_path, link_path);
+					if (link_result == 0)
 							link_created = 1;
 						else
 							first_error = storage_nfs_export_first_error(
@@ -3265,7 +3281,11 @@ int create_mp_link(char *search_dir, char *link_path, int force_first_valid)
 						   parse_error)) {
 		if (link_created) {
 			errno = 0;
-			if (unlink(link_path) != 0)
+			if (link_directory_fd >= 0)
+				link_result = unlinkat(link_directory_fd, link_name, 0);
+			else
+				link_result = unlink(link_path);
+			if (link_result != 0)
 				first_error = storage_nfs_export_first_error(
 					first_error,
 					storage_nfs_export_errno_or_eio(errno));
@@ -3282,6 +3302,36 @@ int create_mp_link(char *search_dir, char *link_path, int force_first_valid)
 
 	errno = storage_nfs_export_errno_or_eio(first_error ? first_error : ENOENT);
 	return 0;
+}
+
+
+int
+create_mp_link(char *search_dir, char *link_path, int force_first_valid)
+{
+	return create_mp_link_impl(search_dir, link_path, -1, NULL,
+				   force_first_valid);
+}
+
+static int
+create_mp_link_at(char *search_dir, int directory_fd, const char *link_name,
+		  int force_first_valid)
+{
+	int status;
+
+	if (directory_fd < 0 ||
+	    storage_media_link_leaf_name_status(link_name) != 0) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+	errno = 0;
+	if (create_mp_link_impl(search_dir, NULL, directory_fd, link_name,
+				force_first_valid)) {
+		errno = 0;
+		return 0;
+	}
+	status = storage_nfs_export_errno_or_eio(errno);
+	errno = status;
+	return status;
 }
 
 static int
@@ -4100,57 +4150,13 @@ stop_torrent(void)
 }
 
 static int
-storage_media_link_parent_snapshot(struct stat *snapshot)
-{
-	int status;
-
-	if (!snapshot) {
-		errno = EINVAL;
-		return EINVAL;
-	}
-	if (lstat("/mnt", snapshot) != 0) {
-		status = errno > 0 ? errno : EIO;
-		errno = status;
-		return status;
-	}
-	status = storage_media_link_parent_status(
-		0, 0, S_ISDIR(snapshot->st_mode), S_ISLNK(snapshot->st_mode),
-		(unsigned long)snapshot->st_uid, (unsigned long)snapshot->st_mode);
-	if (status != 0)
-		errno = status;
-	return status;
-}
-
-static int
-storage_media_link_destination_check(const char *link_path)
-{
-	struct stat link_stat;
-	int status, saved_error;
-
-	if (!link_path) {
-		errno = EINVAL;
-		return EINVAL;
-	}
-	if (lstat(link_path, &link_stat) == 0) {
-		status = storage_media_link_destination_status(
-			0, 0, S_ISLNK(link_stat.st_mode));
-	} else {
-		saved_error = errno;
-		status = storage_media_link_destination_status(
-			-1, saved_error, 0);
-	}
-	if (status != 0)
-		errno = status;
-	return status;
-}
-
-static int
 storage_media_link_publish(char *dest_dir, char *link_path, int force_first_valid)
 {
-	struct stat parent_before, parent_after, staged_stat, staged_current;
-	char staged_path[128];
-	int status, path_length, attempt, staged_created = 0;
-	int staged_identity_valid = 0;
+	struct stat parent_info, staged_info;
+	char target_name[PATH_MAX], staged_name[64];
+	int directory_fd = -1;
+	int status, path_length, attempt;
+	int staged_created = 0, staged_identity_valid = 0;
 
 	if (!dest_dir || !dest_dir[0] || !link_path) {
 		errno = EINVAL;
@@ -4166,86 +4172,93 @@ storage_media_link_publish(char *dest_dir, char *link_path, int force_first_vali
 		errno = status;
 		return status;
 	}
-	status = storage_media_link_parent_snapshot(&parent_before);
-	if (status != 0)
-		return status;
-	status = storage_media_link_destination_check(link_path);
-	if (status != 0)
-		return status;
 
-	for (attempt = 0; attempt < 8; attempt++) {
-		path_length = snprintf(staged_path, sizeof(staged_path),
-				       "/mnt/.storage-media-link.%ld.%d",
+	/*
+	 * Open every parent component without following symlinks and keep the
+	 * final /mnt directory pinned until publication and cleanup complete.
+	 */
+	directory_fd = config_file_open_parent_dir(
+		link_path, target_name, sizeof(target_name));
+	if (directory_fd < 0) {
+		status = errno > 0 ? errno : EIO;
+		errno = status;
+		return status;
+	}
+	if (fstat(directory_fd, &parent_info) != 0) {
+		status = errno > 0 ? errno : EIO;
+		goto out;
+	}
+	status = storage_media_link_parent_status(
+		0, 0, S_ISDIR(parent_info.st_mode), 0,
+		(unsigned long)parent_info.st_uid,
+		(unsigned long)parent_info.st_mode);
+	if (status != 0)
+		goto out;
+
+	status = storage_media_link_destination_at_status(
+		directory_fd, target_name);
+	if (status != 0)
+		goto out;
+
+	for (attempt = 0; attempt < 8; ++attempt) {
+		path_length = snprintf(staged_name, sizeof(staged_name),
+				       ".storage-media-link.%ld.%d",
 				       (long)getpid(), attempt);
-		if (path_length < 0 || path_length >= (int)sizeof(staged_path)) {
-			errno = ENAMETOOLONG;
-			return ENAMETOOLONG;
+		if (path_length < 0 ||
+		    path_length >= (int)sizeof(staged_name)) {
+			status = ENAMETOOLONG;
+			goto out;
 		}
-		status = create_mp_link_status(dest_dir, staged_path, force_first_valid);
+		status = create_mp_link_at(
+			dest_dir, directory_fd, staged_name, force_first_valid);
 		if (status == 0) {
 			staged_created = 1;
 			break;
 		}
-		if (status != EEXIST) {
-			errno = status;
-			return status;
-		}
+		if (status != EEXIST)
+			goto out;
 	}
 	if (!staged_created) {
-		errno = EEXIST;
-		return EEXIST;
+		status = EEXIST;
+		goto out;
 	}
 
-	if (lstat(staged_path, &staged_stat) != 0) {
+	if (fstatat(directory_fd, staged_name, &staged_info,
+		    AT_SYMLINK_NOFOLLOW) != 0) {
 		status = errno > 0 ? errno : EIO;
 		goto out;
 	}
-	if (!S_ISLNK(staged_stat.st_mode)) {
+	if (!S_ISLNK(staged_info.st_mode)) {
 		status = EIO;
 		goto out;
 	}
 	staged_identity_valid = 1;
 
-	status = storage_media_link_parent_snapshot(&parent_after);
-	if (status != 0)
-		goto out;
-	if (parent_before.st_dev != parent_after.st_dev ||
-	    parent_before.st_ino != parent_after.st_ino ||
-	    parent_before.st_uid != parent_after.st_uid ||
-	    parent_before.st_gid != parent_after.st_gid ||
-	    parent_before.st_mode != parent_after.st_mode) {
-		status = EPERM;
-		goto out;
-	}
-	status = storage_media_link_destination_check(link_path);
+	status = storage_media_link_publish_staged_at(
+		directory_fd, staged_name, target_name, &staged_info);
 	if (status != 0)
 		goto out;
 
-	if (rename(staged_path, link_path) != 0) {
-		status = errno > 0 ? errno : EIO;
-		goto out;
-	}
 	staged_created = 0;
-	errno = 0;
-	return 0;
+	status = 0;
 
 out:
-	if (status <= 0)
-		status = EIO;
 	if (staged_created && staged_identity_valid &&
-	    lstat(staged_path, &staged_current) == 0 &&
-	    S_ISLNK(staged_current.st_mode) &&
-	    staged_current.st_dev == staged_stat.st_dev &&
-	    staged_current.st_ino == staged_stat.st_ino &&
-	    unlink(staged_path) != 0)
+	    storage_media_link_remove_staged_at(
+		    directory_fd, staged_name, &staged_info) != 0)
 		logmessage("Storage media",
 			   "failed to remove staged storage link %s (status=%d)",
-			   staged_path, errno > 0 ? errno : EIO);
-	errno = status;
-	return status;
+			   staged_name, errno > 0 ? errno : EIO);
+	if (directory_fd >= 0 && close(directory_fd) != 0 && status == 0)
+		status = errno > 0 ? errno : EIO;
+	if (status != 0) {
+		errno = status;
+		return status;
+	}
+	errno = 0;
+	return 0;
 }
 
-static int
 static int
 run_torrent_with_enable_state(int *started, int service_enabled)
 {

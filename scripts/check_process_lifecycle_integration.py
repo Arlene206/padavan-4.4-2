@@ -469,10 +469,20 @@ for signature in (
     assert "storage_media_link_publish(dest_dir, link_path, 1)" not in caller
     assert "unlink(link_path)" not in caller
 media_publish = c_function_body(storage_services, "storage_media_link_publish(")
-assert "storage_media_link_pair_status(dest_dir, link_path)" in media_publish
-assert "force_first_valid != 0 && force_first_valid != 1" in media_publish
-assert "create_mp_link_status(dest_dir, staged_path, force_first_valid)" in media_publish
-assert "rename(staged_path, link_path)" in media_publish
+media_publish_compact = "".join(media_publish.split())
+assert "storage_media_link_pair_status(dest_dir,link_path)" in media_publish_compact
+assert "force_first_valid!=0&&force_first_valid!=1" in media_publish_compact
+assert "config_file_open_parent_dir(link_path,target_name,sizeof(target_name))" in media_publish_compact
+assert "fstat(directory_fd,&parent_info)" in media_publish_compact
+assert "storage_media_link_parent_status(" in media_publish
+assert "create_mp_link_at(dest_dir,directory_fd,staged_name,force_first_valid)" in media_publish_compact
+assert "storage_media_link_publish_staged_at(directory_fd,staged_name,target_name,&staged_info)" in media_publish_compact
+assert "storage_media_link_remove_staged_at(directory_fd,staged_name,&staged_info)" in media_publish_compact
+assert "rename(staged_path,link_path)" not in media_publish_compact
+media_create = c_function_body(storage_services, "create_mp_link_impl(")
+media_create_compact = "".join(media_create.split())
+assert "symlinkat(target_path,link_directory_fd,link_name)" in media_create_compact
+assert "unlinkat(link_directory_fd,link_name,0)" in media_create_compact
 print("Storage mount-link deterministic errno and media caller propagation contract: PASS")
 
 pppoe_test = (root / "trunk/user/rc/src/tests/pppoe_relay_policy.c").read_text()
