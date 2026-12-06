@@ -1,3 +1,12 @@
+## 2026-12-06 — Retry NFS exports staged-file cleanup interruptions
+
+- The production `write_nfsd_exports()` had ten raw `unlink(staged_path)` attempts spanning custom symlink setup, generated exports output and failure cleanup. One site was an immediate second unlink after the first attempt failed. Transient EINTR could cause an avoidable export-generation failure or leave a private temporary exports file.
+- Routed all nine distinct staged cleanup sites through `config_file_unlink_staged()`. The shared helper treats ENOENT as idempotent success, retries EINTR within eight interruptions and preserves non-EINTR errno. Removed the redundant second one-shot attempt because the helper already retries.
+- Extended `nfsd-start-stability.yml` to require the shared helper include, require helper-based staged cleanup, and reject raw `unlink(staged_path)` in the production writer.
+- Parent exact Samba #47677725454 PASS; its C regression covers transient EINTR recovery, bounded exhaustion with path preservation and EACCES propagation. Parent 2d XY #47677725507 and NVRAM #47677725559 were still in progress; no L3 claim. Physical router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Retry interrupted unlinks in the production Samba journal
 
 - Followed the previous passdb EINTR fix through the actual four-file transaction engine. `samba_config_transaction.h` maintained its own raw `unlink()` calls for first-run rollback, temporary journal cleanup, decision-marker removal and snapshot cleanup; therefore the new helper in `samba_passdb_policy.h` did not protect these production paths.

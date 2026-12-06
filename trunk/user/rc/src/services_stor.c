@@ -2651,25 +2651,24 @@ write_nfsd_exports(void)
 			return -1;
 		if (close(fd) != 0) {
 			saved_errno = errno;
-			unlink(staged_path);
+			config_file_unlink_staged(staged_path);
 			errno = saved_errno;
 			return -1;
 		}
-		if (unlink(staged_path) != 0) {
+		if (config_file_unlink_staged(staged_path) != 0) {
 			saved_errno = errno;
-			unlink(staged_path);
 			errno = saved_errno;
 			return -1;
 		}
 		if (symlink(exports_link, staged_path) != 0) {
 			saved_errno = errno;
-			unlink(staged_path);
+			config_file_unlink_staged(staged_path);
 			errno = saved_errno;
 			return -1;
 		}
 		if (rename(staged_path, exports_file) != 0) {
 			saved_errno = errno ? errno : EIO;
-			unlink(staged_path);
+			config_file_unlink_staged(staged_path);
 			errno = saved_errno;
 			logmessage("Storage", "cannot publish custom NFS exports link (errno %d)", saved_errno);
 			return -1;
@@ -2803,7 +2802,7 @@ write_nfsd_exports(void)
 		saved_errno = errno ? errno : EIO;
 		close(fd);
 		fclose(procpt);
-		unlink(staged_path);
+		config_file_unlink_staged(staged_path);
 		errno = saved_errno;
 		return -1;
 	}
@@ -2812,7 +2811,7 @@ write_nfsd_exports(void)
 		saved_errno = errno ? errno : EIO;
 		close(fd);
 		fclose(procpt);
-		unlink(staged_path);
+		config_file_unlink_staged(staged_path);
 		errno = saved_errno;
 		return -1;
 	}
@@ -2863,7 +2862,7 @@ write_nfsd_exports(void)
 		logmessage("Storage", "refusing to publish incomplete %s while generating NFS exports (read error=%d, close error=%d, malformed/truncated row=%d)",
 			   PROC_MOUNTS_FILE, read_error, close_error, parse_error);
 		fclose(fp);
-		unlink(staged_path);
+		config_file_unlink_staged(staged_path);
 		errno = saved_errno;
 		return -1;
 	}
@@ -2879,7 +2878,7 @@ write_nfsd_exports(void)
 	if (output_error) {
 		saved_errno = errno ? errno : EIO;
 		logmessage("Storage", "cannot complete staged NFS exports (errno %d)", saved_errno);
-		unlink(staged_path);
+		config_file_unlink_staged(staged_path);
 		errno = saved_errno;
 		return -1;
 	}
@@ -2887,7 +2886,7 @@ write_nfsd_exports(void)
 	if (rename(staged_path, exports_file) != 0) {
 		saved_errno = errno ? errno : EIO;
 		logmessage("Storage", "cannot publish generated NFS exports (errno %d)", saved_errno);
-		unlink(staged_path);
+		config_file_unlink_staged(staged_path);
 		errno = saved_errno;
 		return -1;
 	}

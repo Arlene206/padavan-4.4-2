@@ -381,6 +381,9 @@ jobs:
           assert "ENOENT, 0, 0, -1, 0) == 0" in policy_test
           assert "EACCES, 0, 0, -1, 0) == -1" in policy_test
           assert "symlink(exports_link, staged_path)" in export_writer
+          assert '#include "config_file_sync.h"' in service
+          assert "config_file_unlink_staged(staged_path)" in export_writer
+          assert "unlink(staged_path)" not in export_writer
           assert "storage_nfs_export_format_ipv4_acl" in export_writer
           assert "acl_ipv4_status < 0" in export_writer
           assert "acl_vpn_status < 0" in export_writer

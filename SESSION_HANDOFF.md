@@ -1,43 +1,37 @@
-## Current slice — Production Samba journal unlink retry
+## Current slice — Retry NFS exports staging cleanup interruptions
 
-- Source parent: `dc944a92fc2fc529f778b7e20d0e2878cc95b41d`. The latest passdb EINTR work changed only helper routines in `samba_passdb_policy.h`; the real four-file transaction engine still used raw `unlink()` for first-run rollback, journal temporary files, state markers and snapshots.
-- This commit routes all 15 deletion calls in `samba_config_transaction.h` through `config_file_unlink_staged()` (eight bounded EINTR retries, ENOENT idempotency, other errno preservation).
-- Regression exercises the production `samba_config_transaction_restore_file()` path with transient EINTR, persistent EINTR exhaustion and EACCES; source checker prohibits any raw `unlink()` in the production transaction header and enforces helper use in writer, rollback and cleanup functions.
-- Exact-head Samba host and XY-C1 Actions are pending until the new commit is pushed. Require the Samba transaction regression and source contract to PASS; XY-C1 Build, TRX and artifact must all pass on one exact SHA for L3. Physical router L4 remains NOT VERIFIED.
+- Source parent: `2d18855146fca807551208f8a36207bf24702c4e`. `write_nfsd_exports()` had ten direct `unlink(staged_path)` attempts across custom-export symlink staging, generated exports staging, read/write/close failures and failed publication. One of the ten was an immediate second one-shot retry after the first unlink failed.
+- Routed all nine distinct staged-file cleanup sites through `config_file_unlink_staged()`: ENOENT is idempotent success, EINTR is retried within the shared eight-interruption budget, and other errno values are preserved. Removed the redundant second one-shot call because the helper already performs bounded retries.
+- Extended the NFS workflow source contract to require `config_file_sync.h`, require helper-based staged cleanup, and prohibit raw `unlink(staged_path)` in `write_nfsd_exports()`.
+- Exact-head NFS and XY-C1 Actions are pending. The shared helper's existing fault-injection C regression (transient EINTR, bounded exhaustion/path preservation, EACCES) passed under exact Samba #47677725454 on the parent. Physical router L4 remains NOT VERIFIED.
 
 ## Current repository state
 
-- Parent for current HTTPD mode-read correction: `c2ae1cad139941406e0c32020bd9047c1fbc5823`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged/read-only.
-- Samba passdb cleanup `b974f63cebc9ee180b589c197e6f6c5b3f19e287`: bounded EINTR unlink retries, ENOENT idempotency and other-error preservation. Exact descendant Samba share-stability #47676668561 PASS.
-- Storage home-link protection `cf1ecf10cc25b0cff80f4f6fbfa926744b2af152`: `restore_home_dir()` uses `lstat()` and only replaces a managed symlink or missing path, refusing unrelated files/special nodes. Exact USB storage #47676668648 PASS including sanitizer and source-order regression; storage syntax #47676668628 PASS; Process #47676668787 PASS; NVRAM raw ioctl audit #47676668622 PASS.
-- XY-C1 path-filter correction `c2ae1cad139941406e0c32020bd9047c1fbc5823`: the previous narrow Samba passdb path was replaced with `trunk/user/rc/src/**`; its detector still excludes host-only `tests/` paths from firmware builds. Exact 05ca XY #47677017411 had reached Build step 44 at last poll, TRX/artifact pending; c2ae exact XY #47677220601 was queued at ccache start.
-- USB NDIS tri-state `b91bf4839a9eb12e3d000739567f4fca98e4a7ba`; only ENODEV means absent.
-- MAC converters are fixed end-to-end: `mac_conv()` compact and `mac_conv2()` colon format validate source before formatting. Exact MAC #47675817187 PASS on `1ee420a80e01dfab9fe6e04c12499b25c4fca767`.
-- HTTPD `nvram_commit_safe()` checked manual-commit preflight on `1e7ad965e9663b1cbb66fc77a44ecfca897d8dd3`; exact HTTPD security #47676347673 PASS.
-- Exact c2ae host checks at last poll: HTTPD security #47677220674 PASS, MiniUPnP select #47677220613 PASS, UDP #47677220615 PASS, 802.1x #47677220627 PASS, NFQUEUE #47677220625 PASS and workflow size guard #47677220619 PASS. Process #47677220649 and AI docs #47677220697 were running; XY #47677220601 was queued before ccache. Do not infer firmware L3 for c2ae.
-- Current follow-up closes two more HTTPD checked-read gaps: reboot handling cancels if `nvram_manual` cannot be read; `wan_nat_x` apply reads `sw_mode` before any write and fails closed on error, preserving AP mode. Regression policy tests and source assertions are in this commit; exact-SHA Actions pending.
-- Physical router L4 remains NOT VERIFIED.
+- Main parent for this slice: `2d18855146fca807551208f8a36207bf24702c4e`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged/read-only.
+- Production Samba transaction journal unlink fix on `2d18855146fca807551208f8a36207bf24702c4e`: exact Samba #47677725454 PASS, including C regression and transaction source contract.
+- Exact 2d1885 host checks PASS: AP/router #47677725419, MiniUPnP select #47677725469, UDP #47677725458, NFQUEUE #47677725444, AI docs #47677725410, 802.1x #47677725459, Process inventory #47677725457 and HTTPD security #47677725479.
+- Exact 2d1885 NVRAM audit #47677725559 remains in raw userland ioctl/kernel caller audit. XY-C1 #47677725507 remains in setup/ccache before target build, TRX and artifact. No L3 claim for 2d.
+- Established work remains: USB NDIS tri-state `b91bf4839a9eb12e3d000739567f4fca98e4a7ba`; MAC validation on `1ee420a80e01dfab9fe6e04c12499b25c4fca767` with MAC #47675817187 PASS; HTTPD checked manual-commit handling on `1e7ad965e9663b1cbb66fc77a44ecfca897d8dd3` with HTTPD #47676347673 PASS; storage home-link protection `cf1ecf10cc25b0cff80f4f6fbfa926744b2af152` with storage #47676668648 PASS; RC-source XY trigger widening `c2ae1cad139941406e0c32020bd9047c1fbc5823`.
+- This slice changes the production NFS exports staging cleanup path and its workflow contract. Exact-head NFS and XY-C1 validation are pending; physical router L4 is NOT VERIFIED.
 
 ## Active task
 
-1. Verify the exact-head Samba share-stability sanitizer regression and transaction source checker, especially the first-run rollback `config_file_unlink_staged()` path.
-2. Poll the same SHA's XY-C1 Build/TRX/artifact and Process/NVRAM checks. Do not transfer results from parent SHA `dc944a92fc2fc529f778b7e20d0e2878cc95b41d`.
-3. Continue another caller-backed reliability defect after this bounded-unlink slice; main-only atomic commits, frozen backup untouched.
+1. Verify exact-head NFS workflow source contract and all existing policy tests; require no raw `unlink(staged_path)` in the production writer.
+2. Poll exact 2d XY-C1 #47677725507 and NVRAM #47677725559 separately; then inspect this slice's exact XY-C1 Build/TRX/artifact.
+3. Continue another caller-backed reliability defect only after confirming main remains on this slice; keep the backup immutable and commits atomic.
 
 ## Verification boundary
 
-- Exact `7f689b47e9e8fe8726726706e4e87fe906d781a3`: XY-C1 #47673931116 Build/TRX/artifact PASS; L3 only for this SHA.
-- Exact `1e7ad965e9663b1cbb66fc77a44ecfca897d8dd3`: HTTPD #47676347673 PASS; associated XY did not finish Build/TRX/artifact at last poll.
-- Exact `b974f63cebc9ee180b589c197e6f6c5b3f19e287`: Samba #47676609759 PASS; b974 NVRAM/HTTPD runs cancelled.
-- Exact `cf1ecf10cc25b0cff80f4f6fbfa926744b2af152`: Samba #47676668561, storage #47676668648, storage workflow syntax #47676668628, Process #47676668787, HTTPD #47676668644, AI docs #47676668546 and NVRAM #47676668622 PASS. XY #47676668933 Build in progress at last poll; TRX/artifact pending. No L3.
-- Exact `05ca3f7ebc51898794e95ff285e185e5dc50c853`: workflow detector/XY #47677017411 had reached Build step 44, TRX/artifact pending.
-- Exact `c2ae1cad139941406e0c32020bd9047c1fbc5823`: HTTPD #47677220674, MiniUPnP select #47677220613, UDP #47677220615, 802.1x #47677220627, NFQUEUE #47677220625 and workflow guard #47677220619 PASS; XY #47677220601 queued; Process #47677220649 and AI docs #47677220697 in progress.
-- Current HTTPD reboot/WAN NAT follow-up: exact-head Actions pending. No new L3 claim.
-- Physical router L4 NOT VERIFIED.
+- Exact `7f689b47e9e8fe8726726706e4e87fe906d781a3`: XY-C1 #47673931116 Build/TRX/artifact PASS; L3 only for that SHA.
+- Exact `1ee420a80e01dfab9fe6e04c12499b25c4fca767`: MAC #47675817187 PASS.
+- Exact `1e7ad965e9663b1cbb66fc77a44ecfca897d8dd3`: HTTPD security #47676347673 PASS.
+- Exact `cf1ecf10cc25b0cff80f4f6fbfa926744b2af152`: Samba #47676668561, storage #47676668648, storage workflow syntax #47676668628, Process #47676668787, HTTPD #47676668644, AI docs #47676668546 and NVRAM #47676668622 PASS; XY #47676668933 had not completed TRX/artifact at last poll.
+- Exact `2d18855146fca807551208f8a36207bf24702c4e`: Samba #47677725454, AP/router #47677725419, MiniUPnP select #47677725469, UDP #47677725458, NFQUEUE #47677725444, AI docs #47677725410, 802.1x #47677725459, Process #47677725457 and HTTPD #47677725479 PASS. NVRAM #47677725559 was still auditing; XY #47677725507 was still before target build.
+- Current NFS staged-unlink retry fix: exact-host and XY Actions pending. Physical router L4 NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch live `main`, then inspect the exact-head Samba share-stability run for this slice. Require the injected production rollback test (transient EINTR, bounded exhaustion, EACCES) and the source checker forbidding raw transaction `unlink()` calls to pass. Poll the same SHA's XY-C1 Build/TRX/artifact and Process/NVRAM runs; claim L3 only when Build, TRX verification and artifact upload all pass on that exact production SHA.
+Fetch live main and exact-head NFS/XY runs. Require the NFS workflow's source contract to show no raw `unlink(staged_path)` remains and verify all NFS host tests. Poll 2d XY-C1/NVRAM attempts separately. Claim L3 only when one exact SHA has Build, TRX verification and artifact upload all PASS; physical L4 remains NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 
