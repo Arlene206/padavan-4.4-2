@@ -1,32 +1,29 @@
 ## Current repository state
 
-- Main parent for this checker correction: `020a0feeeb8d095000d904b40b02cb6513f9cbd0`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged and read-only.
-- USB NDIS interface-probe tri-state implementation is in `b91bf4839a9eb12e3d000739567f4fca98e4a7ba`: only ENODEV is conclusive absence; other probe failures preserve errno or normalize to EIO. The C policy regression covers present/down, ENODEV, EACCES, EIO, missing errno and invalid arguments.
-- Exact b91 WAN interface teardown workflow #47672562242 PASS, including the tri-state policy regression and production cleanup ordering.
-- Exact fc checker/docs commit restored the append-only root dev log (84 prior dated records plus its correction entry); AI handoff #47672790953 PASS. Its USB identity #47672791106, firewall #47672791037, process lifecycle #47672790944 and XY-C1 #47672791012 were blocked at the same source-contract assertion. The first string-normalization correction still mismatched spaces.
-- Follow-up `020a0feeeb8d095000d904b40b02cb6513f9cbd0` attempted a raw-source regex but doubled backslashes in a Python raw string, so it still did not represent whitespace correctly. This atomic follow-up replaces that regex with all-whitespace removal on both NDIS function bodies.
-- At last observation on exact 020a, firewall startup #47673090024 was IN_PROGRESS; process lifecycle #47673089850, AI handoff #47673089985, XY-C1 #47673089879 and USB identity #47673089958 were QUEUED. Their outcomes are unknown and must be refreshed.
-- Older XY-C1 firmware L3 evidence remains limited to exact `23dc4bc4e915c15b4ed5a3c86a204eb87e0c2391` run #47669807540 and exact `25b081cc60dda8abb70548a2eeb7fc787fab9f53` run #47670948018. Physical router L4 is NOT VERIFIED.
+- Parent of the current target-link correction: `32fb8effde2da623ef049a91bc8f581db4cd366c`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged and read-only.
+- USB NDIS interface-probe tri-state production code is in `b91bf4839a9eb12e3d000739567f4fca98e4a7ba`: only ENODEV proves absence; other ioctl errors remain UNKNOWN and are propagated. Its C policy tests cover present/down, ENODEV, EACCES, EIO, missing errno and invalid arguments.
+- Checker/CI normalization is corrected on `32fb8effde2da623ef049a91bc8f581db4cd366c`: remove all whitespace from raw NDIS launch/stop bodies before checking the exact helper argument sequence. Exact USB identity #47673182863, firewall #47673182901, Process inventory/lifecycle #47673182876, WAN route #47673182861, WAN DHCP callback #47673182850, MiniUPnP NFQUEUE #47673182826, select #47673182880, UDP #47673182864, 802.1x #47673182883, HTTPD #47673182897 and AI docs #47673182837 all PASS.
+- Exact 32fb XY-C1 #47673182818 FAIL at Build step 44 during RC link: undefined references to `usb_modem_wan_interface_presence_status` from the production `usb_modem.c` launch/stop functions. Root cause: that file used a helper defined `static inline` in `usb_modem_wan_policy.h` but omitted the include. Host policy tests included the header directly, so they passed; the firmware translation unit did not. TRX and artifact steps 45–46 were SKIPPED. The shared package's `HEADERS := $(shell ls *.h)` staging rule already installs the header; the production include is the required fix.
+- Current source correction adds the missing include and adds a source-checker assertion that `usb_modem.c` includes it. Exact head CI must confirm both the host contract and MIPS target link/build.
+- Earlier exact XY-C1 L3 evidence is limited to `23dc4bc4e915c15b4ed5a3c86a204eb87e0c2391` run #47669807540 and `25b081cc60dda8abb70548a2eeb7fc787fab9f53` run #47670948018. Neither is evidence for b91 or its descendants. Physical router L4 remains NOT VERIFIED.
 
 ## Active task
 
-1. Inspect this checker correction's exact-head USB identity, firewall, process-lifecycle and AI-doc runs. Require the NDIS raw source matcher to pass for launch and stop, along with the GNU89 ASan/UBSan tri-state policy regression.
-2. Refresh XY-C1 and distinguish host checks from actual Build/TRX/artifact execution. Do not claim L3 for this SHA unless all target steps pass.
-3. Once this shared validation contract is stable, continue another independent source-backed reliability fix; keep the backup immutable.
+1. Inspect exact-SHA USB identity and Process/firewall/WAN/AI checks for the new production include assertion.
+2. Re-run XY-C1 and require Build, TRX verification and artifact upload. The failure is at the RC link stage, so confirm the static-inline helper is now resolved from the staged shared header; do not claim L3 before all target steps pass.
+3. After the production source link is repaired, continue the next distinct caller-backed network/service reliability defect, keeping atomic main-only commits and the frozen backup immutable.
 
 ## Verification boundary
 
-- Exact `b91bf4839a9eb12e3d000739567f4fca98e4a7ba`: WAN interface teardown #47672562242 PASS; USB identity #47672562286, firewall #47672562352, process lifecycle #47672562367 and XY-C1 #47672562249 were stopped by the original source-checker mismatch; XY-C1 Build/TRX/artifact skipped.
-- Exact `fc38032d41e59a608c95ef5a34ff8beb4f48be9f`: AI docs #47672790953 PASS; WAN route #47672791013 PASS; USB identity #47672791106, firewall #47672791037 and process lifecycle #47672790944 failed at the same checker assertion; XY-C1 #47672791012 failed at host step 28 and target Build/TRX/artifact were skipped.
-- Exact `020a0feeeb8d095000d904b40b02cb6513f9cbd0`: firewall #47673090024 IN_PROGRESS; process #47673089850, AI docs #47673089985, XY-C1 #47673089879 and USB identity #47673089958 QUEUED at the last inspection. No outcome claimed.
-- The current follow-up replaces the broken regex with normalized raw-source matching; all exact-head results remain pending until fetched.
-- Exact `25b081cc60dda8abb70548a2eeb7fc787fab9f53`: XY-C1 #47670948018 Build/TRX/artifact all PASS; firmware L3 for 25b only.
-- Exact `23dc4bc4e915c15b4ed5a3c86a204eb87e0c2391`: XY-C1 #47669807540 Build/TRX/artifact all PASS; firmware L3 for 23dc only.
-- Physical router L4 remains NOT VERIFIED.
+- Exact `32fb8effde2da623ef049a91bc8f581db4cd366c`: host workflows listed above PASS; XY-C1 #47673182818 FAIL at RC link, TRX/artifact skipped.
+- Exact `b91bf4839a9eb12e3d000739567f4fca98e4a7ba`: WAN interface teardown #47672562242 PASS; firmware L3 not verified.
+- Exact `25b081cc60dda8abb70548a2eeb7fc787fab9f53`: XY-C1 #47670948018 Build/TRX/artifact PASS, L3 only for that SHA.
+- Exact `23dc4bc4e915c15b4ed5a3c86a204eb87e0c2391`: XY-C1 #47669807540 Build/TRX/artifact PASS, L3 only for that SHA.
+- New include correction: exact-SHA Actions pending. Physical-router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch live main and inspect exact-SHA USB modem identity, firewall startup, process lifecycle and AI handoff Actions for this whitespace-normalization correction. Confirm the call matcher passes both production function bodies and the tri-state C sanitizer test remains green. Then refresh XY-C1 and continue implementation.
+Read the live main SHA, then inspect the exact-SHA USB modem identity source-contract run and XY-C1 firmware validation run for the missing `usb_modem_wan_policy.h` include correction. Confirm the production `rc` target links cleanly, followed by TRX validation and artifact upload. If target build passes, move on to the next independent source-backed issue rather than re-auditing completed startup work.
 
 ## Mandatory handoff checkpoint
 

@@ -243,6 +243,7 @@ probe_contract = "usb_modem_wan_interface_presence_status(interface_flags,interf
 ndis_without_whitespace = "".join(ndis_source.split())
 ndis_stop_without_whitespace = "".join(ndis_stop_source.split())
 assert "usb_modem_wan_interface_presence_status" in USB_MODEM_WAN_POLICY_SOURCE
+assert '#include "usb_modem_wan_policy.h"' in USB_SOURCE
 assert probe_contract in ndis_without_whitespace
 assert "get_interface_flags(ndis_ifname)" in ndis
 assert "if (interface_probe_status != 0)" in ndis

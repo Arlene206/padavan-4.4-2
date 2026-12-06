@@ -1,3 +1,13 @@
+## 2026-12-06 — Include the tri-state NDIS policy in the production RC translation unit
+
+- Exact parent `32fb8effde2da623ef049a91bc8f581db4cd366c` passed host-side modem/RC regressions but XY-C1 #47673182818 failed at step 44 while linking `rc`: four undefined references to `usb_modem_wan_interface_presence_status` from `launch_wan_usbnet` and `stop_wan_usbnet`. The helper is a `static inline` implementation in `trunk/user/shared/src/usb_modem_wan_policy.h`; the production caller had not included the header, so test translation units compiled while the firmware translation unit emitted an unresolved external.
+- Added the shared policy header to `usb_modem.c`. The shared package installs all root `src/*.h` files through its `HEADERS := $(shell ls *.h)` rule, and RC already compiles with `-I$(STAGING_DIR)/include/shared`; no separate build-system manifest change is necessary.
+- Strengthened `check_modem_wan_start_status.py` to require the production include, so the host source contract catches this regression before the target link.
+- Exact 32fb host Actions: USB modem identity #47673182863 PASS; firewall startup #47673182901 PASS; process lifecycle #47673182876 PASS; WAN route #47673182861 PASS; WAN DHCP callback #47673182850 PASS; MiniUPnP NFQUEUE #47673182826, select #47673182880, UDP #47673182864, 802.1x #47673182883, HTTPD #47673182897 and AI docs #47673182837 PASS. XY-C1 #47673182818 FAIL at RC link step 44 for the missing header include; TRX verification and artifact upload were SKIPPED. The tri-state policy source change therefore has no firmware L3 claim yet.
+- Exact-head Actions for this include correction are pending. Keep physical router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Remove all source whitespace before checking NDIS probe calls
 
 - Exact parent `020a0feeeb8d095000d904b40b02cb6513f9cbd0` exposed a second checker-implementation mistake: the attempted raw regex used doubled backslashes inside a Python raw string, so it matched literal `\\s` text instead of whitespace. The earlier exact-fc failures remain attributable to this shared checker and are not product regressions.

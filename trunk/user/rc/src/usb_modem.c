@@ -38,6 +38,7 @@
 #include <nvram_linux.h>
 #include <netutils.h>
 #include "modem_wan_start_policy.h"
+#include "usb_modem_wan_policy.h"
 #include "service_start_status.h"
 #include <process_inventory.h>
 #include "ppp_options_file.h"
