@@ -1326,6 +1326,7 @@ jobs:
           ipup_dns_build = body(ipup_policy, "ppp_wan_ipup_dns_build(")
           assert "dhcp_lease_ipv4_is_valid(values[i])" in ipup_dns_build
           assert "return ENOSPC;" in ipup_dns_build
+          assert "return invalid_input ? EINVAL : 0;" in ipup_dns_build
           ipup_apply = body(ipup_policy, "ppp_wan_ipup_apply_address(")
           assert "dhcp_lease_ipv4_is_valid(ipaddr)" in ipup_apply
           assert "dhcp_lease_ipv4_is_valid(remote_ip)" in ipup_apply
@@ -1374,6 +1375,8 @@ jobs:
           assert 'if ((value = getenv("IPLOCAL")))' not in ipup
           assert 'if ((value = getenv("IPREMOTE")))' not in ipup
           assert 'ppp_wan_ipup_dns_build(\n\t\tbuf, sizeof(buf), getenv("DNS1"), getenv("DNS2"))' in ipup
+          assert "if (dns_status == EINVAL)" in ipup
+          assert "ignored malformed peer-supplied PPP DNS entry; continuing ip-up" in ipup
           assert "if (dns_status != 0)" in ipup
           ipup_dns_validation = ipup.index("ppp_wan_ipup_dns_build(")
           assert ipup_dns_validation < ipup.index("ppp_wan_ipup_apply_address(")
@@ -1406,7 +1409,7 @@ jobs:
           assert ipup.index("ppp_wan_session_state_unlock(callback_fd)") < ipup.index("return interface_status;")
           for case in (
               "test_dns_list_build_accepts_optional_values_and_deduplicates",
-              "test_dns_list_rejects_malformed_values_and_truncation",
+              "test_dns_list_drops_malformed_values_without_discarding_valid_servers",
               "test_success_applies_before_publishing",
               "test_interface_failure_preserves_published_state",
               "test_publication_failure_rolls_back_interface_and_preserves_primary_error",

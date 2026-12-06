@@ -1897,9 +1897,17 @@ ipup_main(int argc, char **argv)
 	remote_ip = getenv("IPREMOTE");
 	dns_status = ppp_wan_ipup_dns_build(
 		buf, sizeof(buf), getenv("DNS1"), getenv("DNS2"));
-	if (dns_status != 0) {
+	if (dns_status == EINVAL) {
+		/*
+		 * DNS is optional to PPP link establishment. Drop malformed peer
+		 * entries, keep any valid peer server, and let resolver fallback
+		 * policy provide an upstream if neither entry is usable.
+		 */
 		logmessage(LOGNAME,
-			   "refusing PPP ip-up because peer-supplied DNS servers are invalid or too long (status=%d)",
+			   "ignored malformed peer-supplied PPP DNS entry; continuing ip-up");
+	} else if (dns_status != 0) {
+		logmessage(LOGNAME,
+			   "refusing PPP ip-up because peer-supplied DNS list cannot be represented (status=%d)",
 			   dns_status);
 		unlock_status = ppp_wan_session_state_unlock(callback_fd);
 		if (unlock_status != 0)

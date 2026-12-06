@@ -27,6 +27,7 @@ ppp_wan_ipup_dns_build(char *output, size_t output_size,
 	const char *const values[] = { dns1, dns2 };
 	size_t used = 0;
 	unsigned int i;
+	int invalid_input = 0;
 
 	if (!output || output_size == 0)
 		return EINVAL;
@@ -38,8 +39,9 @@ ppp_wan_ipup_dns_build(char *output, size_t output_size,
 		if (!values[i] || !values[i][0])
 			continue;
 		if (!dhcp_lease_ipv4_is_valid(values[i])) {
-			output[0] = '\0';
-			return EINVAL;
+			/* Keep a valid second server when only the first is malformed. */
+			invalid_input = 1;
+			continue;
 		}
 		if (i == 1U && values[0] && values[0][0] &&
 		    strcmp(values[0], values[i]) == 0)
@@ -59,7 +61,8 @@ ppp_wan_ipup_dns_build(char *output, size_t output_size,
 		used += length;
 		output[used] = '\0';
 	}
-	return 0;
+	/* EINVAL reports dropped entries; valid entries remain usable. */
+	return invalid_input ? EINVAL : 0;
 }
 
 /*

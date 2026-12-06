@@ -137,7 +137,7 @@ test_dns_list_build_accepts_optional_values_and_deduplicates(void)
 }
 
 static void
-test_dns_list_rejects_malformed_values_and_truncation(void)
+test_dns_list_drops_malformed_values_without_discarding_valid_servers(void)
 {
 	static const char *const invalid_values[] = {
 		"not-an-ip",
@@ -155,10 +155,14 @@ test_dns_list_rejects_malformed_values_and_truncation(void)
 		assert(ppp_wan_ipup_dns_build(dns, sizeof(dns),
 					      invalid_values[i], NULL) == EINVAL);
 		assert(dns[0] == '\0');
-		memset(dns, 'x', sizeof(dns));
+
 		assert(ppp_wan_ipup_dns_build(dns, sizeof(dns),
 					      "8.8.8.8", invalid_values[i]) == EINVAL);
-		assert(dns[0] == '\0');
+		assert(strcmp(dns, "8.8.8.8") == 0);
+
+		assert(ppp_wan_ipup_dns_build(dns, sizeof(dns),
+					      invalid_values[i], "1.1.1.1") == EINVAL);
+		assert(strcmp(dns, "1.1.1.1") == 0);
 	}
 
 	assert(ppp_wan_ipup_dns_build(dns, sizeof(dns),
@@ -227,7 +231,7 @@ main(void)
 {
 	test_success_applies_before_publishing();
 	test_dns_list_build_accepts_optional_values_and_deduplicates();
-	test_dns_list_rejects_malformed_values_and_truncation();
+	test_dns_list_drops_malformed_values_without_discarding_valid_servers();
 	test_interface_failure_preserves_published_state();
 	test_publication_failure_rolls_back_interface_and_preserves_primary_error();
 	test_rollback_failure_does_not_hide_publication_error();
