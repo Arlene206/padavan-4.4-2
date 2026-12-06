@@ -1113,12 +1113,17 @@ wisp_classify_at = wisp_status_code.index("is_wisp=is_man_wisp(man_ifname);", wi
 wisp_result = "status=rc_wan_nvram_wisp_active_status(read_status,validation_status,is_wisp,p_is_active);"
 wisp_result_at = wisp_status_code.index(wisp_result, wisp_classify_at)
 wisp_error_at = wisp_status_code.index("if(status!=0)", wisp_result_at)
-wisp_link_at = wisp_status_code.index("*p_has_link=get_apcli_connected(man_ifname);", wisp_error_at)
+wisp_link = "status=get_apcli_connected_status(man_ifname,p_has_link);"
+wisp_link_at = wisp_status_code.index(wisp_link, wisp_error_at)
+wisp_link_error_at = wisp_status_code.index("if(status!=0)", wisp_link_at)
+wisp_link_return_at = wisp_status_code.index("returnstatus;", wisp_link_error_at)
 require(wisp_read_at < wisp_read_gate_at < wisp_validate_at < wisp_classify_at <
-        wisp_result_at < wisp_error_at < wisp_link_at and
+        wisp_result_at < wisp_error_at < wisp_link_at <
+        wisp_link_error_at < wisp_link_return_at and
         "*p_is_active=0;" in wisp_status_code and
-        "get_man_ifname" not in wisp_status_api,
-        "WISP classification must retain checked MAN-read errors and validate before AP-client link lookup")
+        "get_man_ifname" not in wisp_status_api and
+        "get_apcli_connected(man_ifname)" not in wisp_status_code,
+        "WISP classification must retain checked MAN-read errors and propagate AP-client association ioctl failures")
 
 legacy_wisp = "".join(body(source, "get_wan_wisp_active(int *p_has_link)").split())
 require("get_wan_wisp_active_status(&is_active,p_has_link)" in legacy_wisp and
