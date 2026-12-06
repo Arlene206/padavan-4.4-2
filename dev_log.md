@@ -1,3 +1,9 @@
+## 2026-12-06 UTC — Preserve UNKNOWN in ZeroTier WebUI status
+
+- `zerotier_status_hook()` used the legacy Boolean `pids()` adapter, so a failed process inventory appeared as a confirmed running ZeroTier daemon. `Advanced_zerotier.asp` colored all nonzero states green despite displaying Unknown for an unrecognized value.
+- The hook now maps `pids_presence("zerotier-one")` to RUNNING=1 / ABSENT=0 / UNKNOWN=-1. The page uses a neutral label for UNKNOWN and reserves green for confirmed RUNNING.
+- HTTPD Security now verifies the ZeroTier hook/page pair and workflow path coverage alongside the earlier status contracts. Exact-head Actions pending.
+
 ## 2026-12-06 UTC — Preserve UNKNOWN in Adbyby WebUI status
 
 - `adbyby_status_hook()` serialized the legacy Boolean `pids()` result, which made an unreadable process inventory look like a confirmed running daemon. `Advanced_adbyby.asp` rendered every nonzero result green despite its Unknown text fallback.

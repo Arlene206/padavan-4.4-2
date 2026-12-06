@@ -3051,7 +3051,7 @@ static int dnsproxy_status_hook(int eid, webs_t wp, int argc, char **argv)
 #if defined (APP_ZEROTIER)
 static int zerotier_status_hook(int eid, webs_t wp, int argc, char **argv)
 {
-	int zerotier_status_code = pids("zerotier-one");
+	int zerotier_status_code = httpd_process_status_code(pids_presence("zerotier-one"));
 	websWrite(wp, "function zerotier_status() { return %d;}\n", zerotier_status_code);
 	return 0;
 }

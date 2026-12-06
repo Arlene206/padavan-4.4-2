@@ -81,11 +81,15 @@ function done_validating(action){
 
 function fill_status(status_code){
 	var stext = "Unknown";
-	if (status_code == 0)
+	var label_class = "default";
+	if (status_code === 0) {
 		stext = "<#Stopped#>";
-	else if (status_code == 1)
+		label_class = "warning";
+	} else if (status_code === 1) {
 		stext = "<#Running#>";
-	$("zerotier_status").innerHTML = '<span class="label label-' + (status_code != 0 ? 'success' : 'warning') + '">' + stext + '</span>';
+		label_class = "success";
+	}
+	$("zerotier_status").innerHTML = '<span class="label label-' + label_class + '">' + stext + '</span>';
 }
 
 function markGroupRULES(o, c, b) {
