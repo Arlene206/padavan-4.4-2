@@ -1,5 +1,6 @@
 #include <assert.h>
 #include <errno.h>
+#include <stddef.h>
 
 #include "../dhcp6c_duid_type_policy.h"
 

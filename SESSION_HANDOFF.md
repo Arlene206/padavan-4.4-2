@@ -1,28 +1,30 @@
 ## Current repository state
 
-- Main parent for the current atomic DHCPv6 CLI validation task: `23dc4bc4e915c15b4ed5a3c86a204eb87e0c2391`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; it is unchanged and read-only.
-- AliyunDrive final no-image PID-generation fix is in `23dc4bc4e915c15b4ed5a3c86a204eb87e0c2391`. Exact lifecycle #47669807559, process inventory #47669807489, AI docs #47669807471, MiniUPnP NFQUEUE #47669807472, select #47669807452, UDP #47669807554, HTTPD #47669807499 and 802.1x #47669807528 all completed SUCCESS. The lifecycle job passed shell syntax, MIPSel CLI, full lifecycle suite, early private-lock and Python source/RC contract, including third-snapshot same-starttime reuse tests for both pidof and procfs paths.
-- XY-C1 run #47669807540 was IN_PROGRESS on exact product SHA `23dc4bc4e915c15b4ed5a3c86a204eb87e0c2391`; Build XY-C1 was running; DHCPv6 staged-header validation and all preceding host regressions completed SUCCESS. TRX verification and artifact upload were PENDING. Do not claim firmware L3 until the same SHA's Build, TRX and artifact upload all pass.
-- AliDDNS exact-host checks on `3c93b86a4bdd5004347ef8d30c79496f586d7011` passed. AliDDNS product SHA `ae68adcf725df08ef18308fc9a492b960291e317` passed XY-C1 #47667866384 Build/TRX/artifact; physical-router L4 remains NOT VERIFIED.
-- New source-backed issue found in BusyBox DHCPv6 CLI: documented `-D LL|LLT` silently ignored any other explicit argument and left default DUID-LLT active. A typo could therefore silently select a different stable client identifier rather than rejecting invalid configuration. The current commit extracts a strict shared parser, rejects unsupported `-D` values, and adds GNU89 sanitizer plus staged-header/source-contract coverage.
-- The current feature commit SHA is the live `main` head (fetch it rather than inferring it from the parent); its Actions must be checked on that exact SHA.
+- Main parent for this atomic correction: `25b081cc60dda8abb70548a2eeb7fc787fab9f53`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged and read-only.
+- AliyunDrive final no-image PID-generation fix is in `23dc4bc4e915c15b4ed5a3c86a204eb87e0c2391`. Exact lifecycle #47669807559, Process inventory #47669807489, AI docs #47669807471, MiniUPnP NFQUEUE #47669807472, select #47669807452, UDP #47669807554, HTTPD #47669807499 and 802.1x #47669807528 all PASS.
+- XY-C1 #47669807540 for product SHA `23dc4bc4e915c15b4ed5a3c86a204eb87e0c2391` has now completed SUCCESS. Exact job steps Build XY-C1, TRX verification and artifact upload all PASS; this qualifies firmware L3 for that precise SHA only. Physical-router L4 remains NOT VERIFIED.
+- DUID CLI strict parser implementation landed in parent `25b081cc60dda8abb70548a2eeb7fc787fab9f53`. Its DHCPv6 durability workflow #47670948156 FAILED because the new test uses `NULL` without including `<stddef.h>`; fixed by adding that include.
+- Same parent’s udhcpc workflow #47670948101 FAILED at a stale Python source assertion expecting inline `saved_errno = errno ? errno : EIO;`. Production had already moved to tested `udhcp_socket_operation_errno(result, saved_errno)` normalization and the C regression itself passed. Updated the checker to assert the actual policy call and added a unit test for preserving nonzero errno, converting missing errno to EIO, and leaving success errno-neutral.
+- Local GNU89 ASan/UBSan executions for the DUID type parser and socket errno policy passed after these corrections. Exact GitHub Actions for this correction commit are pending.
+- Exact parent `25b081cc` other observed results: XY-C1 #47670948018 IN_PROGRESS with staged-header contract PASS and Build running; NVRAM #47670948032 SUCCESS; USB hotplug #47670948005 SUCCESS; DHCPv6 IA publication #47670948266 SUCCESS; WAN DHCP callback #47670947988 SUCCESS; HTTPD security #47670948068 SUCCESS; process inventory #47670948016 SUCCESS; AP/router mode #47670947984 SUCCESS; MiniUPnP UDP #47670948040 SUCCESS; NFQUEUE #47670948063 SUCCESS; select #47670948097 SUCCESS; 802.1x #47670948035 SUCCESS; BusyBox DHCPv6 script retry #47670948152 SUCCESS; workflow-size guard #47670948195 SUCCESS. udhcpc #47670948101 and DHCPv6 config #47670948156 are the failures corrected in this follow-up.
+- AliDDNS XY-C1 #47667866384 passed Build/TRX/artifact for `ae68adcf725df08ef18308fc9a492b960291e317`; physical router L4 NOT VERIFIED.
 
 ## Active task
 
-1. Fetch live main and inspect the exact-head DHCPv6 DUID CLI regression, DUID staging checker and XY-C1 run. Require the GNU89 sanitizer test and source contract to pass.
-2. Refresh the older XY-C1 run #47669807540; it validates product SHA `23dc4bc4e915c15b4ed5a3c86a204eb87e0c2391` only, not the new CLI change.
-3. If those pass, continue another independent source-backed reliability issue. Keep the frozen backup immutable.
+1. Check exact-head DHCPv6 durability and udhcpc source-contract workflows for this correction commit. Require both to PASS.
+2. Check exact-head XY-C1 #47670948018 Build/TRX/artifact; do not infer it from the successful older 23dc image.
+3. Continue independent source-backed reliability work and resolve any new exact-head CI failures. Keep the frozen backup immutable.
 
 ## Verification boundary
 
-- Exact `23dc4bc4e915c15b4ed5a3c86a204eb87e0c2391`: AliyunDrive lifecycle #47669807559 SUCCESS; Process lifecycle inventory #47669807489 SUCCESS; AI docs #47669807471 SUCCESS; MiniUPnP NFQUEUE #47669807472 SUCCESS; select #47669807452 SUCCESS; UDP #47669807554 SUCCESS; HTTPD #47669807499 SUCCESS; 802.1x #47669807528 SUCCESS.
-- Exact `23dc4bc4e915c15b4ed5a3c86a204eb87e0c2391` XY-C1 #47669807540 remained IN_PROGRESS at last poll; Build XY-C1 running, TRX and upload pending. Its DHCPv6 staged-header contract was PASS but did not cover the new DUID type parser.
-- AliDDNS XY-C1 #47667866384 SUCCESS on `ae68adcf725df08ef18308fc9a492b960291e317`; physical L4 NOT VERIFIED.
-- Current strict DUID CLI commit's workflow results must be checked on its exact SHA.
+- Exact `23dc4bc4e915c15b4ed5a3c86a204eb87e0c2391`: AliyunDrive lifecycle/Process inventory and related host checks listed above PASS; XY-C1 #47669807540 SUCCESS with Build, TRX and upload PASS. Firmware L3 verified for this SHA; L4 NOT VERIFIED.
+- Exact parent `25b081cc60dda8abb70548a2eeb7fc787fab9f53`: DUID parser policy logic passed local GNU89 ASan/UBSan, but Actions #47670948156 exposed missing test include `<stddef.h>`. udhcpc policy test passed, but #47670948101 exposed stale checker expectations; both are corrected in current commit.
+- Exact parent `25b081cc` XY-C1 #47670948018 remained IN_PROGRESS; DHCPv6 staged-header contract PASS, Build running, TRX and artifact pending.
+- The current correction commit's exact-head test and CI results must be fetched; do not claim PASS based solely on local tests.
 
 ## Exact first action for the next GPT
 
-Fetch main, then inspect the new DHCPv6 DUID type sanitizer job and staged-header checker on that exact commit. Check matching XY-C1 Build/TRX/artifact status, then select a separate source-backed defect without revisiting the already-passing AliyunDrive fixes.
+Fetch live main, then inspect the correction commit's exact-head DHCPv6 config and udhcpc Actions logs. Confirm the NULL-header compile and errno source-contract regression pass; then check the correction commit's XY-C1 Build/TRX/artifact result before another unrelated code slice.
 
 ## Mandatory handoff checkpoint
 

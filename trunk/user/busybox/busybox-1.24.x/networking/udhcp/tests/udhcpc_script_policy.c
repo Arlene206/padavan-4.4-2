@@ -57,6 +57,17 @@ test_socket_interface_binding_normalizes_aliases_and_rejects_invalid_names(void)
 	return 0;
 }
 
+static int
+test_socket_operation_errno_normalizes_cleanup_failures(void)
+{
+	CHECK(udhcp_socket_operation_errno(-1, EACCES) == EACCES);
+	CHECK(udhcp_socket_operation_errno(-1, 0) == EIO);
+	CHECK(udhcp_socket_operation_errno(-1, -1) == EIO);
+	CHECK(udhcp_socket_operation_errno(0, EACCES) == 0);
+	CHECK(udhcp_socket_operation_errno(1, 0) == 0);
+	return 0;
+}
+
 static int test_subnet_mask_requires_contiguous_network_bits(void)
 {
 	unsigned int prefix = 99;
@@ -1241,6 +1252,7 @@ int main(void)
 {
 	if (test_select_fd_policy_rejects_out_of_range_descriptors() != 0 ||
 	    test_socket_interface_binding_normalizes_aliases_and_rejects_invalid_names() != 0 ||
+	    test_socket_operation_errno_normalizes_cleanup_failures() != 0 ||
 	    test_listener_socket_recovery_preserves_lease_deadline() != 0 ||
 	    test_raw_packet_lengths_reject_underflow_and_truncation() != 0 ||
 	    test_select_wait_clamps_elapsed_timeout_before_unsigned_subtraction() != 0 ||

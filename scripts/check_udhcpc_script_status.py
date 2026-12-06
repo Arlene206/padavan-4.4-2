@@ -89,8 +89,14 @@ send_impl = function_body(
 assert send_impl.index("udhcp_socket_interface_name(interface, device, sizeof(device))") < send_impl.index("socket(PF_INET")
 assert send_impl.index("setsockopt_bindtodevice(fd, device)") < send_impl.index("bind(fd,")
 assert send_impl.index("setsockopt_bindtodevice(fd, device)") < send_impl.index("connect(fd,")
-assert "saved_errno = errno ? errno : EIO;" in send_impl
-assert "errno = saved_errno;" in send_impl
+assert "saved_errno = errno;" in send_impl
+assert "errno = udhcp_socket_operation_errno(result, saved_errno);" in send_impl
+assert "saved_errno = udhcp_socket_operation_errno(-1, errno);" in send_impl
+socket_operation_errno = function_body(
+    socket_policy, "udhcp_socket_operation_errno(")
+assert "operation_errno > 0 ? operation_errno : EIO" in socket_operation_errno
+assert "test_socket_operation_errno_normalizes_cleanup_failures" in test
+assert "test_socket_operation_errno_normalizes_cleanup_failures() != 0" in test
 generic_send = function_body(packet_source, "int FAST_FUNC udhcp_send_kernel_packet(")
 assert "udhcp_send_kernel_packet_impl(" in generic_send
 assert "dest_port, NULL);" in generic_send

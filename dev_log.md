@@ -1,3 +1,13 @@
+## 2026-12-06 — Fix DHCPv6 DUID test include and udhcpc errno contract regression
+
+- Exact parent `25b081cc60dda8abb70548a2eeb7fc787fab9f53` DHCPv6 config workflow #47670948156 failed only while compiling the new DUID-type test: `NULL` was undeclared because the test omitted `<stddef.h>`. Added the direct standard header include.
+- Parent udhcpc status workflow #47670948101 had a second source-contract failure at the static assertion expecting `saved_errno = errno ? errno : EIO;`. Production packet code now snapshots errno before close and delegates deterministic fallback to `udhcp_socket_operation_errno`; the old assertion no longer matched the refactored implementation. Updated the checker to assert the helper contract and production call sites.
+- Added GNU89 regression coverage proving nonzero operation errors are preserved, zero/negative missing errno becomes `EIO`, and successful operations return no error. The existing full udhcpc regression executable passed before the source checker failure; focused new policy tests and DUID parser test passed locally under ASan/UBSan.
+- XY-C1 #47669807540 completed SUCCESS for exact source `23dc4bc4e915c15b4ed5a3c86a204eb87e0c2391`, including Build, TRX verification and artifact upload. Physical router L4 is NOT VERIFIED.
+- On parent `25b081cc60dda8abb70548a2eeb7fc787fab9f53`, XY-C1 #47670948018 remained IN_PROGRESS with the staged-header contract PASS and target Build running; TRX/artifact were pending. NVRAM #47670948032, USB hotplug #47670948005, DHCPv6 IA #47670948266, WAN DHCP callback #47670947988, HTTPD #47670948068, process inventory #47670948016, AP/router mode #47670947984, MiniUPnP UDP #47670948040, NFQUEUE #47670948063, select #47670948097, 802.1x #47670948035, DHCPv6 script retry #47670948152 and workflow size guard #47670948195 all PASS.
+
+---
+
 ## 2026-12-06 — Reject unsupported explicit DHCPv6 DUID type arguments
 
 - The documented BusyBox DHCPv6 `-D LL|LLT` option silently ignored unsupported explicit values. Since DUID-LLT is the default, a typo such as `-D LLT ` unexpectedly selected a different persistent client identifier instead of failing fast.
