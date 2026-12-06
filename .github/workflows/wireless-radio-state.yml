@@ -5,6 +5,7 @@ on:
     paths:
       - ".github/workflows/wireless-radio-state.yml"
       - "trunk/user/rc/src/net_wifi.c"
+      - "trunk/user/rc/src/btn_action.c"
       - "trunk/user/rc/src/wireless_guest_schedule_policy.h"
       - "trunk/user/rc/src/tests/wireless_guest_schedule_policy.c"
       - "trunk/user/rc/src/wireless_auth_mode_policy.h"
@@ -2375,6 +2376,12 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
 
+          workflow = Path(".github/workflows/wireless-radio-state.yml").read_text()
+          push_paths = workflow.split("  push:\\n    paths:\\n", 1)[1].split("\\n  pull_request:", 1)[0]
+          pull_request_paths = workflow.split("  pull_request:\\n    paths:\\n", 1)[1].split("\\njobs:", 1)[0]
+          source_path = '"trunk/user/rc/src/btn_action.c"'
+          assert source_path in push_paths, "GPIO action source must trigger push validation"
+          assert source_path in pull_request_paths, "GPIO action source must trigger PR validation"
           button = Path("trunk/user/rc/src/btn_action.c").read_text()
           source = Path("trunk/user/rc/src/net_wifi.c").read_text()
           policy = Path("trunk/user/rc/src/wireless_radio_policy.h").read_text()
