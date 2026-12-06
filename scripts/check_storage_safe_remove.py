@@ -2479,7 +2479,7 @@ require("malformed stat record" in mtd_storage_restore_test and
 
 # create_mp_link keeps its compatibility boolean API but every failure has a
 # deterministic errno; the status adapter is visible before all media callers.
-mount_link = body(storage, "static int\\ncreate_mp_link_impl(")
+mount_link = body(storage, "static int\ncreate_mp_link_impl(")
 require("errno = EINVAL;" in mount_link and "errno = 0;" in mount_link,
         "mount-link must reject invalid arguments and isolate stale errno")
 require('fopen(PROC_MOUNTS_FILE, "r")' in mount_link and
@@ -2511,7 +2511,7 @@ require("unlink(link_path)" in mount_link and
 require("return 1;" in mount_link and "return 0;" in mount_link,
          "mount-link inventory implementation must retain its boolean result")
 
-legacy_mount_wrapper = body(storage, "int\\ncreate_mp_link(")
+legacy_mount_wrapper = body(storage, "int\ncreate_mp_link(")
 require("return create_mp_link_impl(search_dir, link_path, -1, NULL," in legacy_mount_wrapper,
         "legacy create_mp_link wrapper must preserve its boolean compatibility API")
 

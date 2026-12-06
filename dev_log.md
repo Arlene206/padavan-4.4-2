@@ -1,3 +1,10 @@
+## 2026-12-06 — Correct Python newline escapes in storage mount-link checkers
+
+- Exact process umbrella #47649516620 on production/source commit `f55e73922639bfce7ad9c268ef621e0c5a7d9366` failed at `check_process_lifecycle_integration.py` because the C function selector contained two literal backslashes before `n`; Python therefore searched for the characters `\\n` instead of the newline separating `static int` and `create_mp_link_impl(`.
+- Exact storage-hotplug #47649700115 on `4622e6b8afc5b8fe0701b05e481a67eefaa76935` failed at step 58 for the same defect in `check_storage_safe_remove.py`; both the implementation signature and public-wrapper signature were over-escaped.
+- Replaced those three selectors with a single Python newline escape. Existing inventory parsing/errno/rollback assertions are retained, and the compatibility wrapper remains checked separately. No production C source changed in this checkpoint.
+- XY-C1 #47649516572 on production source `f55e7392` was still in Build at last poll; the scripts/docs-only `4622e6b8` run #47649700046 was HOST-ONLY and skipped Build/TRX/artifact.
+
 ## 2026-12-06 — Update storage safe-remove mount-inventory source contract
 
 - Parent `bccb4101c41c68ed6cc588dfb3c874ee41d835bf` storage-hotplug #47649324474 passed the fixed staged-inode media-link test, then failed later at step 58 in `scripts/check_storage_safe_remove.py`: it still extracted the old public `create_mp_link` function body, while the inventory implementation was refactored into `create_mp_link_impl`.
