@@ -1,3 +1,11 @@
+## 2026-12-06 — Load home-link policy inputs in storage source checker
+
+- Exact `bb9615ad` Storage hotplug run #47679894864 passed all preceding storage regressions and the media-link source contracts, then exposed a checker-only `NameError`: the newly added home-link policy assertions referenced `storage_home_link_policy` and `home_link_test` without loading those two files.
+- Added explicit reads for `storage_home_link_policy.h` and `tests/storage_home_link_policy.c` alongside the other storage source inputs. No production code changed.
+- Exact `bb9615ad` XY-C1 #47679894856 completed `success`, but all firmware Build/TRX/artifact steps were skipped (host-only); this is not L3. Exact `2cef8971` Process lifecycle #47679813731 PASS (141 steps). Physical router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Normalize home-link readlink length contract
 
 - Exact 98c188ed Storage run #47679591376 reached the final storage source checker; the production readlink bound, new symlink target policy and C policy regression were present, but the checker failed because it expected an uncast expression while the implementation correctly uses `(size_t)home_admin_link_length`.
