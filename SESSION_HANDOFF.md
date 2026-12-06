@@ -1,25 +1,20 @@
 ## Current checkpoint — 2026-12-06 UTC
 
-Live repository state at handoff:
-- `main` parent for the DNS Forwarder shell-state fix: `c761f0bc1d08bfd6197771b5ebcb2aa8b44b79d9`. MTD no-retry regression #47616054721, Process inventory #47616054769, NVRAM audit #47616054713 and AI docs #47616054781 all completed SUCCESS on this exact SHA. XY-C1 #47616054848 remained in progress at Build XY-C1; TRX and artifact upload were pending at last inspection. This independent DNS change restores the caller `set -f` state after procfs enumeration and adds an executable regression; exact DNS Actions are pending.
-- Network interface ioctl errno normalization: production commit `91efb5d746f7d85180eb890894fd946f9e432a15`; all 27 `netutils.c` ioctl call sites clear errno before the call. Host IRQ, WAN route, IPv4, process, NVRAM, MTU and MAC checks passed on the exact SHAs recorded above (MTU/MAC on checker-only descendant `165c0763fdab3996ec19f711f0a87d3c5c88cd8c`). XY-C1 on `91efb5d` passed Build, TRX and artifact upload; no physical router was flashed.
-- HTTPD image header consumer now matches mkimage's 64-byte wire header: 23-byte product ID at offset 36, `sub_fs` at 59, `ih_ksz` at 60. C layout regression added; HTTPD tests on the later product-ID slice passed.
-- Ralink board PID parser uses anchored sed extraction, preserving multi-word values and ignoring commented-out definitions. Tests cover TX1801 ("H3C TX1801 Plus"), JDCLOUD-RE-CP-02 ("RE-CP-02"), XY-C1 and a synthetic commented definition. Producer and HTTPD round-trip regressions passed on `2aaf5e898c76676671e3dc28a1d70b9ecc265c58`.
-- All 56 board templates were updated from obsolete 12-symbol wording to the actual 23-byte limit; mkimage regression checks every template and CI watches the template glob. Commit `2f171f3ad91339722605d6c2d75e5ef1252d5a55`. Latest mkimage: #47614037279 completed/success SHA 2f171f3ad913; latest HTTPD security: #47614740657 completed/success SHA 2b2a02e4fc55.
-- MTD metadata errno cleanup present in current source: true. Latest MTD workflow: #47614561874 completed/success SHA 5c89fb7554ba.
-- Ralink mkimage invocation reviewed: `trunk/vendors/Ralink/Makefile` passes `-n "$(BOARD_PID)"`, so multi-word board IDs are one shell argument. No production fix was needed; the existing producer regression verifies extraction and multi-word field encoding.
-- Latest completed XY-C1 firmware run: #47614740653 on exact SHA `2b2a02e4fc55ec949d964c685bea275f5dd3916d` SUCCESS; Build, TRX verification and artifact upload all passed. Artifact #15973296978, 12,952,098 bytes, unexpired at handoff.
-- No router hardware/L4 validation has been claimed.
-
----
+Live repository state at this handoff:
+- Parent `main` was `67c56a219da7b5ea81601379924f0ab8ff2fdbfa`. The CA trust-store installer now extracts into a bounded private sibling stage, validates the staged bundle and every top-level CApath file/hash link, preflights destinations, then atomically publishes regular files before relative hash links. Existing live CA directory ownership/mode is preserved.
+- The exact AliDDNS push #47618052171 on `67c56a219da7b5ea81601379924f0ab8ff2fdbfa` failed only at the final Python source contract. Shell syntax, API transport, IPv4/IPv6, DNS lookup, custom-script lifecycle, lock, fingerprint, CA bootstrap, CA/default-script status and HMAC privacy regressions all passed. The remaining stale assertion checked the live bundle variable where the production staged-bundle gate uses `$copyscripts_ca_stage_bundle`; this commit aligns the checker.
+- The previous AliDDNS run #47617783264 on `457a0bbec92423fbdc076e023c274656c3d43154` also failed only at the source contract. Checker-only commits `d7653a3acc036a2ccae2917a05305df02afaff94` and `67c56a219da7b5ea81601379924f0ab8ff2fdbfa` corrected the direct-extraction and assertion-grouping checks but left the staged-bundle variable stale.
+- HTTPD Authentication and Security #47618052133 completed SUCCESS on `67c56a2`. Process inventory #47617783240 and HTTPD #47617783273 completed SUCCESS on `457a0bb`.
+- The DNS Forwarder caller-`set -f` restoration is present from `c761f0bc1d08bfd6197771b5ebcb2aa8b44b79d9`; XY-C1 #47616054848 completed Build, TRX verification and artifact upload on that exact older SHA. Do not transfer that firmware result to the later CA changes.
+- No target MIPS/uClibc build, router flash or physical-router L4 result is claimed for the current CA installer. Frozen backup remains `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`, read-only.
 
 ## Current repository state
 
-- Live `main` parent for this DNS slice is `c761f0bc1d08bfd6197771b5ebcb2aa8b44b79d9`. The MTD production change and regression correction are both present, and the complete MTD host workflow #47616054721 passed on this exact SHA. Process #47616054769, NVRAM audit #47616054713 and AI docs #47616054781 also passed. XY-C1 #47616054848 was still compiling at the last check; no L3 PASS is claimed until Build, TRX and upload all pass on one SHA.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: last verified `72f4f157a084f8184b9597ca5bf334b8080e5807`. It remains read-only and has not been updated.
-- Development remains main-only: no feature branches, PRs, force pushes, or backup writes. Build each logical change as all blobs + one complete tree + one commit, then update `main` with non-forced compare-and-swap against the exact parent SHA.
-- The GitHub data API is the active development interface. Do not claim local tests, a local toolchain build, hardware checks, or a firmware flash. Firmware and host results below are GitHub Actions evidence, each bound to its exact `head_sha`.
-- The most recent mandatory startup recovery and backup check has already been completed for this session. Do not re-audit settled history; fetch live `main` and current Actions before any next write.
+- The source/test baseline for the isolated CA installer is in main history through `457a0bbec92423fbdc076e023c274656c3d43154`; checker-only descendants are `d7653a3acc036a2ccae2917a05305df02afaff94` and `67c56a219da7b5ea81601379924f0ab8ff2fdbfa`. This commit corrects the final staged-bundle source assertion.
+- Remote development refs remain main-only plus the frozen `backup/pre-plugin-overhaul-2026-11-14`; do not create feature branches or PRs. The backup SHA last verified is `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Use complete blobs + one tree + one commit for multi-file logical edits; move main only with a non-forced compare-and-swap against the exact parent SHA. Never force-push or touch the backup.
+- The GitHub data API is the active development interface. Do not claim local tests, a local toolchain build, hardware checks or a firmware flash. Every Actions result must be tied to its exact head SHA.
+- The previous mandatory startup recovery is complete for this session. Do not repeat settled history; refresh live main and exact-head Actions before each write.
 
 ## Completed source work — Network interface ioctl errno normalization
 
@@ -66,14 +61,18 @@ Live repository state at handoff:
 
 ## Active task
 
-1. Verify the DNS Forwarder lifecycle workflow for the current source/test/checker commit. Require the test-only `set -f` procfs scan to preserve the option, the full lifecycle suite and `scripts/check_dns_forwarder_launch.py` to pass on the exact head SHA.
-2. Separately finish checking XY-C1 #47616054848 on exact source SHA `c761f0bc1d08bfd6197771b5ebcb2aa8b44b79d9`. Build XY-C1 was running; TRX verification and artifact upload had not started at last inspection. Do not carry this state onto a later DNS commit.
-3. The DNS procfs scanner previously turned globbing back on even when the caller entered with `set -f`. The restore path now uses `set -f`; the regression invokes the actual production scan against the synthetic proc tree in a child shell and asserts that the option remains disabled. If exact CI fails, inspect the first causal step and repair atomically.
-4. MTD no-retry regression #47616054721, Process inventory #47616054769, NVRAM audit #47616054713 and AI docs #47616054781 all passed on `c761f0bc1d08bfd6197771b5ebcb2aa8b44b79d9`. Preserve the frozen backup branch.
+1. Verify the staged CA bundle checker correction in this commit on its exact main push SHA. The prior run #47618052171 failed only in `scripts/check_aliddns_api_transport.py` after every host regression passed; the corrected contract must pin both live-bundle symlink refusal and staged-bundle regular/nonempty/readable validation.
+2. Inspect the entire AliDDNS workflow log. PASS requires shell syntax, signed API byte equivalence/privacy, public IPv4, IPv6, DNS lifecycle, custom script, keeper/lock, configuration fingerprint, CA bootstrap, CA status aggregation, HMAC helper and the full semantic source/package/RC contract. On FAIL, fix the first causal assertion or test without weakening neighboring checks; PENDING must not block independent work.
+3. After exact L2 closure, rotate to an unfinished P1 network reliability item. Start with the LAN DHCP / WAN DHCP status rows in `REFACTOR_ROADMAP.md`; read the exact current production caller and regression before changing anything. Do not rework the already-covered DHCPv6 IA timer, delegated-prefix retry or DUID tests without a newly demonstrated defect.
+4. Preserve the frozen backup. Do not infer L3 from host tests or reuse the earlier XY-C1 success on `c761f0b` for the newer CA installer; no physical-router L4 validation has been performed.
+
 ## Verification boundary
 
 All results below are exact-head GitHub Actions results. Do not combine statuses from different SHAs into a single PASS claim.
 
+- Exact AliDDNS host boundary: #47618052171 on `67c56a219da7b5ea81601379924f0ab8ff2fdbfa` failed at the final source contract only; all 12 preceding runtime/syntax steps, including both CA tests and HMAC privacy, completed SUCCESS. This commit changes only the stale staged-bundle assertion; exact-head rerun is PENDING.
+- Exact HTTPD result: #47618052133 completed SUCCESS on `67c56a219da7b5ea81601379924f0ab8ff2fdbfa`. Exact Process and HTTPD results #47617783240/#47617783273 completed SUCCESS on `457a0bbec92423fbdc076e023c274656c3d43154`.
+- Exact XY-C1 result for the earlier DNS source only: #47616054848 completed Build XY-C1, TRX verification and artifact upload on `c761f0bc1d08bfd6197771b5ebcb2aa8b44b79d9`; it does not validate the later CA installer.
 - SHA `335d010c6b71e187ec4a3d4e9030ec15e89b170b`: USB storage hotplug regression #47609124421 completed SUCCESS. The BusyBox no-clobber and Optware collision suites run as part of this Storage workflow, including BusyBox ash startup regression coverage.
 - SHA `335d010c6b71e187ec4a3d4e9030ec15e89b170b`: process inventory/lifecycle regression #47609124416 completed SUCCESS.
 - SHA `335d010c6b71e187ec4a3d4e9030ec15e89b170b`: AI handoff documentation contract #47609124384 completed SUCCESS.
@@ -88,8 +87,7 @@ All results below are exact-head GitHub Actions results. Do not combine statuses
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and inspect the DNS Forwarder lifecycle workflow triggered by this source/test/checker commit. Require the isolated `set -f` procfs scan to preserve the caller option, the complete lifecycle suite and `scripts/check_dns_forwarder_launch.py` to pass on the same exact SHA. If it fails, inspect the first causal log and repair atomically. Separately recheck whether XY-C1 #47616054848 completed Build, TRX verification and artifact upload on its exact source SHA `c761f0bc1d08bfd6197771b5ebcb2aa8b44b79d9`; it was pending at last inspection and must not be conflated with this DNS commit. No physical-router L4 validation has been performed.
-`mtd_destructive_ioctl_policy.c` compile succeeds under GNU89/`-Werror`, then all remaining tests and the source checker pass. For XY-C1, require Build, TRX verification and artifact upload to succeed on the same head SHA. If any fail, inspect the first causal log and repair atomically. If pending, continue an independent unfinished source-backed roadmap task. The first attempt #47615877133 on `b8c2062be01c549e632076183d3461f9f41ce684` failed because a header-local helper was not inline; the checker also retained an outdated raw-MEMERASE assertion, both corrected in the latest main commit. No physical-router L4 validation has been performed.
+Fetch live `main` and the AliDDNS push run for this checkpoint's checker-fix SHA. Confirm the exact SHA matches the branch head, then inspect the full job log: the staged CA bundle variable assertion must pass after all shell, API, IPv4/IPv6, DNS, lock, CA, HMAC and RC checks. The preceding run #47618052171 on `67c56a2` failed only because the checker still expected the live `$copyscripts_ca_bundle` at the staged-file gate; this commit corrects it to `$copyscripts_ca_stage_bundle`. If the rerun fails, fix the first causal item atomically; if pending, move to a separate LAN DHCP / WAN DHCP source-backed P1 gap. The previous XY-C1 success #47616054848 belongs only to `c761f0b`; current CA firmware L3 and physical-router L4 are NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 

@@ -1,3 +1,10 @@
+## 2026-12-06 14:32 CST (UTC+8) — Align AliDDNS CA contract with staged bundle validation
+
+- The CA installer extracts into a bounded private sibling stage, validates the staged bundle and every top-level regular CApath file / relative hash link, preflights live destinations, then atomically publishes regular files before links. The live `/etc/ssl` directory metadata is preserved.
+- Exact AliDDNS run #47618052171 on `67c56a219da7b5ea81601379924f0ab8ff2fdbfa` passed shell syntax, signed API, IPv4/IPv6, DNS, custom-script, lifecycle lock, configuration fingerprint, CA bootstrap, CA status and HMAC privacy tests, but failed the final source contract. The remaining stale assertion checked `$copyscripts_ca_bundle` as the extracted file; production correctly validates `$copyscripts_ca_stage_bundle` before publication.
+- Update the static contract to pin the staged bundle's symlink/regular-file/nonempty/readable gate while retaining the separate live-destination symlink check and existing ownership, CApath-link, atomic-publish, cleanup and RC status assertions. Exact-head Actions for this correction are pending.
+- No local test, target firmware build, router flash or physical L4 result is claimed.
+
 ## 2026-12-06 14:20 CST (UTC+8) — Restore caller glob mode after DNS Forwarder procfs scan
 
 - Source review found `dns_forwarder_scan_executable_pids()` temporarily enables pathname expansion when its caller entered with `set -f`, but its exit path also used `set +f` instead of restoring `set -f`. This silently changed the parent service script shell options; later pathname patterns could expand against caller intent.

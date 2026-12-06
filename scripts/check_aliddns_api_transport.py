@@ -778,7 +778,7 @@ require('if [ -L "$copyscripts_child_parent" ] || [ ! -d "$copyscripts_child_par
         'mkdir -p /etc/storage/gfwlist' not in copy_scripts and
         'tar -xzf "$copyscripts_cert_archive" -C "$copyscripts_cert_dir"' not in ca_install and
         'tar -xzpf "$copyscripts_cert_archive" -C "$copyscripts_ca_stage_contents"' in ca_install and
-        'if [ -L "$copyscripts_ca_bundle" ] || [ ! -f "$copyscripts_ca_bundle" ] || [ ! -s "$copyscripts_ca_bundle" ] || [ ! -r "$copyscripts_ca_bundle" ]; then' in ca_install and
+        'if [ -L "$copyscripts_ca_stage_bundle" ] || [ ! -f "$copyscripts_ca_stage_bundle" ] || [ ! -s "$copyscripts_ca_stage_bundle" ] || [ ! -r "$copyscripts_ca_stage_bundle" ]; then' in ca_install and
         "copyscripts_ca_status=1" in copy_scripts and
         "copyscripts_seed_status=0" in copy_scripts and
         'if [ "$copyscripts_ca_status" -ne 0 ] || [ "$copyscripts_seed_status" -ne 0 ]; then' in copy_scripts and
