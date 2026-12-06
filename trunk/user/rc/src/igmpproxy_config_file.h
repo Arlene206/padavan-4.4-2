@@ -91,26 +91,61 @@ igmpproxy_config_write(FILE *stream,
 	return status;
 }
 
-/* Publish beside the live file; any failure preserves the last-good config. */
+/*
+ * Remove a failed staged config with the common bounded EINTR-aware helper.
+ * Keep the path intact on failure so the caller can log a recovery location.
+ */
+static int
+igmpproxy_config_remove_staged(char *path)
+{
+	if (path == NULL) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+	if (path[0] == '\0')
+		return 0;
+	if (config_file_unlink_staged(path) != 0)
+		return errno ? errno : EIO;
+	path[0] = '\0';
+	return 0;
+}
+
+/*
+ * Publish beside the live file; any failure preserves the last-good config.
+ * If cleanup fails, transfer ownership of the staged path to the caller.
+ */
 static int
 igmpproxy_config_publish(const char *path,
-			 const struct igmpproxy_config_values *values)
+			 const struct igmpproxy_config_values *values,
+			 char **retained_stage_path_out,
+			 int *cleanup_status_out)
 {
 	static const char suffix[] = ".tmp.XXXXXX";
 	char *temporary_path = NULL;
 	size_t path_length;
 	FILE *output = NULL;
 	int fd = -1;
-	int status = 0;
+	int status = 0, cleanup_status = 0;
 
-	if (path == NULL || path[0] == '\0' || values == NULL)
+	if (retained_stage_path_out != NULL)
+		*retained_stage_path_out = NULL;
+	if (cleanup_status_out != NULL)
+		*cleanup_status_out = 0;
+	if (path == NULL || path[0] == '\0' || values == NULL ||
+	    retained_stage_path_out == NULL) {
+		errno = EINVAL;
 		return EINVAL;
+	}
 	path_length = strlen(path);
-	if (path_length > (size_t)-1 - sizeof(suffix))
+	if (path_length > (size_t)-1 - sizeof(suffix)) {
+		errno = ENAMETOOLONG;
 		return ENAMETOOLONG;
+	}
 	temporary_path = (char *)malloc(path_length + sizeof(suffix));
-	if (temporary_path == NULL)
+	if (temporary_path == NULL) {
+		errno = ENOMEM;
 		return ENOMEM;
+	}
 	memcpy(temporary_path, path, path_length);
 	memcpy(temporary_path + path_length, suffix, sizeof(suffix));
 
@@ -147,19 +182,24 @@ igmpproxy_config_publish(const char *path,
 		else if (config_file_sync_parent(path) != 0)
 			status = errno ? errno : EIO;
 	}
-	if (status != 0)
-		unlink(temporary_path);
 
 out:
 	if (output != NULL)
 		fclose(output);
 	if (fd >= 0)
 		close(fd);
-	if (temporary_path != NULL) {
-		if (status != 0)
-			unlink(temporary_path);
-		free(temporary_path);
+	if (status != 0 && temporary_path != NULL) {
+		cleanup_status = igmpproxy_config_remove_staged(temporary_path);
+		if (cleanup_status != 0) {
+			*retained_stage_path_out = temporary_path;
+			temporary_path = NULL;
+		}
 	}
+	if (cleanup_status_out != NULL)
+		*cleanup_status_out = cleanup_status;
+	free(temporary_path);
+	if (status != 0)
+		errno = status;
 	return status;
 }
 

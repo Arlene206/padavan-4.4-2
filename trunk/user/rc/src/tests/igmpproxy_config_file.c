@@ -10,7 +10,12 @@
 #include <unistd.h>
 
 static int config_test_fsync(int fd);
+static int config_test_unlink(const char *path);
+static unsigned int config_test_unlink_calls;
+static unsigned int config_test_unlink_eintr_remaining;
+static int config_test_unlink_error;
 #define CONFIG_FILE_SYNC_FSYNC(fd) config_test_fsync(fd)
+#define CONFIG_FILE_SYNC_UNLINK(path) config_test_unlink(path)
 
 #include "igmpproxy_config_file.h"
 static unsigned int config_test_fsync_calls;
@@ -29,6 +34,22 @@ config_test_fsync(int fd)
 		return -1;
 	}
 	return fsync(fd);
+}
+
+static int
+config_test_unlink(const char *path)
+{
+	++config_test_unlink_calls;
+	if (config_test_unlink_eintr_remaining > 0U) {
+		--config_test_unlink_eintr_remaining;
+		errno = EINTR;
+		return -1;
+	}
+	if (config_test_unlink_error != 0) {
+		errno = config_test_unlink_error;
+		return -1;
+	}
+	return unlink(path);
 }
 
 
@@ -74,6 +95,21 @@ assert_no_temporary_files(const char *directory, const char *prefix)
 	assert(closedir(stream) == 0);
 }
 
+static int
+test_publish_config(const char *path,
+		    const struct igmpproxy_config_values *values)
+{
+	char *retained_stage_path = NULL;
+	int cleanup_status = 0;
+	int status;
+
+	status = igmpproxy_config_publish(path, values, &retained_stage_path,
+					  &cleanup_status);
+	assert(retained_stage_path == NULL);
+	assert(cleanup_status == 0);
+	return status;
+}
+
 int
 main(void)
 {
@@ -112,13 +148,13 @@ main(void)
 	values.altnet = "192.0.2.0/24";
 	values.downstream_interface = "br0";
 	values.quickleave = 1;
-	status = igmpproxy_config_publish(config_path, &values);
+	status = test_publish_config(config_path, &values);
 	assert(status == 0);
 
 	/* Two transient EINTRs recover; staged-file and parent fsync both run. */
 	config_test_fsync_calls = 0U;
 	config_test_fsync_eintr_remaining = 2U;
-	status = igmpproxy_config_publish(config_path, &values);
+	status = test_publish_config(config_path, &values);
 	assert(status == 0);
 	assert(config_test_fsync_eintr_remaining == 0U);
 	assert(config_test_fsync_calls == 4U);
@@ -136,16 +172,75 @@ main(void)
 	write_file(config_path, "last-good-after-fsync-interruption\n");
 	config_test_fsync_calls = 0U;
 	config_test_fsync_always_eintr = 1;
-	status = igmpproxy_config_publish(config_path, &values);
+	status = test_publish_config(config_path, &values);
 	config_test_fsync_always_eintr = 0;
 	assert(status == EINTR);
 	assert(config_test_fsync_calls == CONFIG_FILE_SYNC_MAX_EINTR_RETRIES + 1U);
 	assert_file_equals(config_path, "last-good-after-fsync-interruption\n");
 	assert_no_temporary_files(directory, "igmpproxy.conf.tmp.");
 
+	/*
+	 * A transient unlink EINTR is retried, then the failed stage is removed.
+	 * The original fsync error and last-good live configuration are retained.
+	 */
+	write_file(config_path, "last-good-after-unlink-eintr\\n");
+	config_test_fsync_always_eintr = 1;
+	config_test_unlink_calls = 0U;
+	config_test_unlink_eintr_remaining = 2U;
+	config_test_unlink_error = 0;
+	{
+		char *retained_stage_path = NULL;
+		int cleanup_status = -1;
+
+		errno = 0;
+		status = igmpproxy_config_publish(config_path, &values,
+					  &retained_stage_path, &cleanup_status);
+		assert(status == EINTR);
+		assert(errno == EINTR);
+		assert(cleanup_status == 0);
+		assert(retained_stage_path == NULL);
+		assert(config_test_unlink_calls == 3U);
+	}
+	config_test_fsync_always_eintr = 0;
+	assert_file_equals(config_path, "last-good-after-unlink-eintr\\n");
+	assert_no_temporary_files(directory, "igmpproxy.conf.tmp.");
+
+	/*
+	 * A persistent cleanup error must not mask the primary write/fsync
+	 * failure. Return the still-existing stage path for caller recovery/logging.
+	 */
+	write_file(config_path, "last-good-after-unlink-failure\\n");
+	config_test_fsync_always_eintr = 1;
+	config_test_unlink_calls = 0U;
+	config_test_unlink_eintr_remaining = 0U;
+	config_test_unlink_error = EACCES;
+	{
+		char *retained_stage_path = NULL;
+		int cleanup_status = 0;
+
+		errno = 0;
+		status = igmpproxy_config_publish(config_path, &values,
+					  &retained_stage_path, &cleanup_status);
+		assert(status == EINTR);
+		assert(errno == EINTR);
+		assert(cleanup_status == EACCES);
+		assert(retained_stage_path != NULL);
+		assert(strstr(retained_stage_path, "igmpproxy.conf.tmp.") != NULL);
+		assert(access(retained_stage_path, F_OK) == 0);
+		assert(config_test_unlink_calls == 1U);
+		assert_file_equals(config_path, "last-good-after-unlink-failure\\n");
+
+		config_test_unlink_error = 0;
+		assert(igmpproxy_config_remove_staged(retained_stage_path) == 0);
+		assert(retained_stage_path[0] == '\0');
+		free(retained_stage_path);
+	}
+	config_test_fsync_always_eintr = 0;
+	assert_no_temporary_files(directory, "igmpproxy.conf.tmp.");
+
 	/* Restore the known-good configuration for the directory barrier checks. */
 	values.quickleave = 1;
-	status = igmpproxy_config_publish(config_path, &values);
+	status = test_publish_config(config_path, &values);
 	assert(status == 0);
 	assert(config_file_sync_parent(config_path) == 0);
 	errno = 0;
@@ -174,7 +269,7 @@ main(void)
 	/* Preserve legacy default altnet and disabled quickleave output. */
 	values.altnet = (char *)igmpproxy_config_altnet_or_default("");
 	values.quickleave = 0;
-	status = igmpproxy_config_publish(config_path, &values);
+	status = test_publish_config(config_path, &values);
 	assert(status == 0);
 	assert_file_equals(config_path,
 		"# automatically generated\n"
@@ -198,7 +293,7 @@ main(void)
 	for (i = 0; i < sizeof(invalid_altnets) / sizeof(invalid_altnets[0]); ++i) {
 		values.altnet = (char *)invalid_altnets[i];
 		assert(!igmpproxy_config_altnet_token(values.altnet));
-		assert(igmpproxy_config_publish(config_path, &values) == EINVAL);
+		assert(test_publish_config(config_path, &values) == EINVAL);
 		assert_file_equals(config_path, "last-good-altnet-validation\n");
 	}
 	values.altnet = "192.0.2.0/24";
@@ -207,7 +302,7 @@ main(void)
 	/* Reject line injection and leave the live configuration untouched. */
 	write_file(config_path, "last-good-configuration\n");
 	values.altnet = "192.0.2.0/24\nquickleave";
-	assert(igmpproxy_config_publish(config_path, &values) == EINVAL);
+	assert(test_publish_config(config_path, &values) == EINVAL);
 	assert_file_equals(config_path, "last-good-configuration\n");
 	values.altnet = "192.0.2.0/24";
 	values.quickleave = 1;
@@ -215,30 +310,30 @@ main(void)
 	/* Reject whitespace/comment token injection even without a newline. */
 	write_file(config_path, "last-good-token-validation\n");
 	values.altnet = "192.0.2.0/24 quickleave";
-	assert(igmpproxy_config_publish(config_path, &values) == EINVAL);
+	assert(test_publish_config(config_path, &values) == EINVAL);
 	assert_file_equals(config_path, "last-good-token-validation\n");
 	values.altnet = "192.0.2.0/24";
 
 	values.upstream_interface = "eth0.2 #comment";
-	assert(igmpproxy_config_publish(config_path, &values) == EINVAL);
+	assert(test_publish_config(config_path, &values) == EINVAL);
 	assert_file_equals(config_path, "last-good-token-validation\n");
 	values.upstream_interface = "eth0.2";
 
 	values.downstream_interface = "br0\tphyint";
-	assert(igmpproxy_config_publish(config_path, &values) == EINVAL);
+	assert(test_publish_config(config_path, &values) == EINVAL);
 	assert_file_equals(config_path, "last-good-token-validation\n");
 	values.downstream_interface = "br0";
 	assert_no_temporary_files(directory, "igmpproxy.conf.tmp.");
 	write_file(config_path, "last-good-configuration\n");
 
 	/* Missing-parent and rename failures never replace the previous config. */
-	status = igmpproxy_config_publish(missing_path, &values);
+	status = test_publish_config(missing_path, &values);
 	assert(status != 0);
 	assert_file_equals(config_path, "last-good-configuration\n");
 	assert_no_temporary_files(directory, "igmpproxy.conf.tmp.");
 
 	assert(mkdir(directory_path, 0700) == 0);
-	status = igmpproxy_config_publish(directory_path, &values);
+	status = test_publish_config(directory_path, &values);
 	assert(status != 0);
 	assert(stat(directory_path, &st) == 0 && S_ISDIR(st.st_mode));
 	assert_no_temporary_files(directory, "target.conf.tmp.");
@@ -252,7 +347,7 @@ main(void)
 	old_sigxfsz = signal(SIGXFSZ, SIG_IGN);
 	assert(old_sigxfsz != SIG_ERR);
 	assert(setrlimit(RLIMIT_FSIZE, &constrained_limit) == 0);
-	status = igmpproxy_config_publish(config_path, &values);
+	status = test_publish_config(config_path, &values);
 	assert(setrlimit(RLIMIT_FSIZE, &saved_limit) == 0);
 	assert(signal(SIGXFSZ, old_sigxfsz) != SIG_ERR);
 	assert(status != 0);

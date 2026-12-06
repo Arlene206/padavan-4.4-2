@@ -1749,7 +1749,8 @@ start_igmpproxy_with_settings_locked(char *wan_ifname,
 	char validated_wan_ifname[IFNAMSIZ];
 	int interface_status;
 	int config_status, launch_status, scan_error = 0, saved_errno;
-	int launch_errno, vlan_exists = 0, vlan_status;
+	int launch_errno, vlan_exists = 0, vlan_status, config_cleanup_status = 0;
+	char *retained_config_path = NULL;
 	int start_status = 0;
 	enum process_presence process_state;
 
@@ -1815,7 +1816,15 @@ start_igmpproxy_with_settings_locked(char *wan_ifname,
 	config_values.altnet = (char *)altnet_mask;
 	config_values.downstream_interface = IFNAME_BR;
 	config_values.quickleave = settings->quickleave;
-	config_status = igmpproxy_config_publish(igmpproxy_conf, &config_values);
+	config_status = igmpproxy_config_publish(
+		igmpproxy_conf, &config_values, &retained_config_path,
+		&config_cleanup_status);
+	if (retained_config_path != NULL) {
+		logmessage("IPTV",
+			   "igmpproxy staged config cleanup failed (status=%d); recovery file retained at %s",
+			   config_cleanup_status, retained_config_path);
+		free(retained_config_path);
+	}
 	if (config_status != 0) {
 		logmessage("IPTV", "igmpproxy config publication failed (status=%d)",
 			   config_status);
