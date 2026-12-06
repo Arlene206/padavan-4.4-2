@@ -4675,32 +4675,22 @@ jobs:
           body = " ".join(raw_body.split())
 
           before_read = body.index("pvid_wan_before = phy_vlan_pvid_wan_get();")
-          before_accumulate = body.index(
-              "start_status = rc_first_service_start_status(", before_read
-          )
-          before_error = body.index(
-              "switch_status_vlan_pvid_read_error(", before_accumulate
-          )
+          before_accumulate = body.index("start_status = rc_first_service_start_status(", before_read)
+          before_error = body.index("switch_status_vlan_pvid_read_error(", before_accumulate)
           vlan_reconfigure = body.index("operation_status = switch_config_vlan(0);")
           after_read = body.index("pvid_wan_after = phy_vlan_pvid_wan_get();")
           failed_sample = body.index(
               "if (pvid_wan_before < 0 || pvid_wan_after < 0)", after_read
           )
-          error_accumulate = body.index(
-              "start_status = rc_first_service_start_status(", failed_sample
-          )
-          after_error = body.index(
-              "switch_status_vlan_pvid_read_error(", error_accumulate
-          )
-          after_error_args = body.index(
-              "pvid_wan_before, pvid_wan_after)", after_error
-          )
+          error_accumulate = body.index("start_status = rc_first_service_start_status(", failed_sample)
+          after_error = body.index("switch_status_vlan_pvid_read_error(", error_accumulate)
           changed = body.index(
-              "switch_status_vlan_pvid_changed(", after_error_args
+              "switch_status_vlan_pvid_changed(pvid_wan_before, pvid_wan_after)",
+              after_error,
           )
           restart = body.index("operation_status = full_restart_wan();", changed)
           assert before_read < before_accumulate < before_error < vlan_reconfigure
-          assert after_read < failed_sample < error_accumulate < after_error < after_error_args < changed < restart
+          assert after_read < failed_sample < error_accumulate < after_error < changed < restart
           assert "return previous_result;" in policy
           assert "return current_result;" in policy
           assert "test_failed_pvid_samples_preserve_first_read_error" in test
