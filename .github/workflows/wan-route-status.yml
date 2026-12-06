@@ -64,6 +64,9 @@ on:
       - "trunk/user/rc/src/bridge_ipv6_policy.h"
       - "trunk/user/rc/src/tests/bridge_ipv6_policy.c"
       - "trunk/user/rc/src/net_wan.c"
+      - "trunk/user/rc/src/ppp_demand_address_policy.h"
+      - "trunk/user/rc/src/tests/ppp_demand_address_policy.c"
+      - "scripts/check_ppp_demand_address_status.py"
       - "trunk/user/rc/src/dhcp_lease_policy.h"
       - "trunk/user/rc/src/tests/dhcp_lease_policy.c"
       - "trunk/user/rc/src/wan_vlan_vid_policy.h"
@@ -221,6 +224,9 @@ on:
       - "trunk/user/rc/src/bridge_ipv6_policy.h"
       - "trunk/user/rc/src/tests/bridge_ipv6_policy.c"
       - "trunk/user/rc/src/net_wan.c"
+      - "trunk/user/rc/src/ppp_demand_address_policy.h"
+      - "trunk/user/rc/src/tests/ppp_demand_address_policy.c"
+      - "scripts/check_ppp_demand_address_status.py"
       - "trunk/user/rc/src/dhcp_lease_policy.h"
       - "trunk/user/rc/src/tests/dhcp_lease_policy.c"
       - "trunk/user/rc/src/wan_nvram_status_policy.h"
@@ -442,6 +448,16 @@ jobs:
             trunk/user/rc/src/tests/ppp_wan_option_policy.c \
             -o /tmp/ppp-wan-option-policy
           ASAN_OPTIONS=detect_leaks=1 /tmp/ppp-wan-option-policy
+      - name: Compile and run demand PPP address probe policy regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/ppp_demand_address_policy.c \
+            -o /tmp/ppp-demand-address-policy
+          ASAN_OPTIONS=detect_leaks=1 /tmp/ppp-demand-address-policy
+      - name: Verify demand PPP address probe errors fail closed
+        run: python3 scripts/check_ppp_demand_address_status.py
 
       - name: Check PPP option reads fail closed before session changes
         run: python3 scripts/check_ppp_wan_options.py

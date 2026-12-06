@@ -47,6 +47,7 @@
 #include "udhcpc_start_readiness.h"
 #include "ppp_options_file.h"
 #include "ppp_callback_link_policy.h"
+#include "ppp_demand_address_policy.h"
 #include "vpn_server_lifecycle_lock.h"
 #include "route_status_policy.h"
 #include "wan_nvram_status_policy.h"
@@ -3554,6 +3555,8 @@ wait_ppp_up(char *ppp_ifname, int unit)
 {
 	int timeout, sockfd, route_status;
 	int interface_status, failure_status, socket_status;
+	int address_result, address_errno, address_status, address_present;
+	int peer_result, peer_errno, peer_status;
 	struct ifreq ifr;
 	struct rc_wan_nvram_value ppp_snapshot_values[3];
 	const char *ppp_mask;
@@ -3591,17 +3594,49 @@ wait_ppp_up(char *ppp_ifname, int unit)
 	ppp_gate[0] = '\0';
 	ppp_mask = "0.0.0.0";
 	strncpy(ifr.ifr_name, ppp_ifname, IFNAMSIZ);
-	if (ioctl(sockfd, SIOCGIFADDR, &ifr) == 0) {
+
+	/*
+	 * Linux 4.4 returns EADDRNOTAVAIL while demand PPP exists but IPCP has not
+	 * assigned its local IPv4 address. Preserve every other ioctl error:
+	 * treating EIO/EPERM/ENODEV as an empty address would publish false state.
+	 */
+	errno = 0;
+	address_result = ioctl(sockfd, SIOCGIFADDR, &ifr);
+	address_errno = errno;
+	address_status = ppp_demand_local_address_status(
+		address_result, address_errno, &address_present);
+	if (address_status != 0) {
+		close(sockfd);
+		errno = address_status;
+		logmessage(LOGNAME,
+			   "cannot inspect demand PPP local IPv4 address on %s (errno=%d)",
+			   ppp_ifname, address_status);
+		return address_status;
+	}
+
+	if (address_present) {
 		snprintf(ppp_addr, sizeof(ppp_addr), "%s",
 			 inet_ntoa(sin_addr(&ifr.ifr_addr)));
 		ppp_mask = "255.255.255.255";
 
-		/* Store the temporary point-to-point peer when one is available. */
-		if (ioctl(sockfd, SIOCGIFDSTADDR, &ifr) == 0)
-			snprintf(ppp_gate, sizeof(ppp_gate), "%s",
-				 inet_ntoa(sin_addr(&ifr.ifr_dstaddr)));
+		/* A failed peer probe after local-address success is an incomplete tuple. */
+		errno = 0;
+		peer_result = ioctl(sockfd, SIOCGIFDSTADDR, &ifr);
+		peer_errno = errno;
+		peer_status = ppp_demand_peer_address_status(peer_result, peer_errno);
+		if (peer_status != 0) {
+			close(sockfd);
+			errno = peer_status;
+			logmessage(LOGNAME,
+				   "cannot inspect demand PPP peer IPv4 address on %s (errno=%d)",
+				   ppp_ifname, peer_status);
+			return peer_status;
+		}
+		snprintf(ppp_gate, sizeof(ppp_gate), "%s",
+			 inet_ntoa(sin_addr(&ifr.ifr_dstaddr)));
 	} else {
-		/* Demand PPP can exist before IPCP; clear any prior local/peer tuple. */
+		/* Only confirmed EADDRNOTAVAIL keeps the pre-IPCP empty-tuple behavior. */
+		errno = 0;
 		snprintf(ppp_addr, sizeof(ppp_addr), "%s", "0.0.0.0");
 	}
 
