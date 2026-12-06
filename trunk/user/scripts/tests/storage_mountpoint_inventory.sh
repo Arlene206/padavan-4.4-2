@@ -15,6 +15,7 @@ AUTOMOUNT_TEST_STAGE_ATTEMPTS="$tmpdir/stage-attempts"
 AUTOMOUNT_TEST_FAIL_STAGE=0
 AUTOMOUNT_TEST_FAIL_FIRST_STAGE=0
 AUTOMOUNT_TEST_FAIL_MV=0
+AUTOMOUNT_TEST_RACE_MV_TARGET=
 : > "$AUTOMOUNT_TEST_STAGE_ATTEMPTS"
 mkdir()
 {
@@ -37,6 +38,10 @@ mv()
 {
 	if [ "$AUTOMOUNT_TEST_FAIL_MV" -ne 0 ]; then
 		return 74
+	fi
+	if [ -n "$AUTOMOUNT_TEST_RACE_MV_TARGET" ]; then
+		command mkdir "$AUTOMOUNT_TEST_RACE_MV_TARGET" || return 1
+		AUTOMOUNT_TEST_RACE_MV_TARGET=
 	fi
 	command mv "$@"
 }
@@ -112,6 +117,24 @@ fi
 [ -L "$directory_link" ] && [ -d "$directory_link" ]
 [ ! -e "$directory_target/file" ]
 automount_cleanup_private_log "$log_tmp"
+
+# Close the preflight-to-rename race: create a directory only after
+# automount_publish_private_log() checked the final name. BusyBox mv -T must
+# fail the direct rename rather than placing the staged log inside it.
+racing_target="$log_root/racing-result"
+log_tmp=$(automount_create_private_log "$racing_target")
+chmod 600 "$log_tmp"
+printf '%s\n' 'must-remain-in-private-stage' > "$log_tmp"
+AUTOMOUNT_TEST_RACE_MV_TARGET="$racing_target"
+if automount_publish_private_log "$log_tmp" "$racing_target"; then
+	echo "private log publisher followed a directory created during mv dispatch" >&2
+	exit 1
+fi
+[ -d "$racing_target" ]
+[ ! -e "$racing_target/file" ]
+[ -f "$log_tmp" ]
+automount_cleanup_private_log "$log_tmp"
+rmdir "$racing_target"
 
 # An attacker-created directory at the final name is also rejected. Without
 # this check mv could treat the directory as a container and change semantics.

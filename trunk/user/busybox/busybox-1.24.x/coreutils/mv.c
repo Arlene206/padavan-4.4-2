@@ -17,13 +17,14 @@
 #include "libcoreutils/coreutils.h"
 
 //usage:#define mv_trivial_usage
-//usage:       "[-fin] SOURCE DEST\n"
+//usage:       "[-finT] SOURCE DEST\n"
 //usage:       "or: mv [-fin] SOURCE... DIRECTORY"
 //usage:#define mv_full_usage "\n\n"
 //usage:       "Rename SOURCE to DEST, or move SOURCE(s) to DIRECTORY\n"
 //usage:     "\n	-f	Don't prompt before overwriting"
 //usage:     "\n	-i	Interactive, prompt before overwrite"
 //usage:     "\n	-n	Don't overwrite an existing file"
+//usage:     "\n\t-T\tDon't treat DEST as a directory"
 //usage:
 //usage:#define mv_example_usage
 //usage:       "$ mv /tmp/foo /bin/bar\n"
@@ -33,6 +34,7 @@ static const char mv_longopts[] ALIGN1 =
 	"interactive\0" No_argument "i"
 	"force\0"       No_argument "f"
 	"no-clobber\0"  No_argument "n"
+	"no-target-directory\0" No_argument "T"
 	IF_FEATURE_VERBOSE(
 	"verbose\0"     No_argument "v"
 	)
@@ -42,6 +44,7 @@ static const char mv_longopts[] ALIGN1 =
 #define OPT_FORCE       (1 << 0)
 #define OPT_INTERACTIVE (1 << 1)
 #define OPT_NOCLOBBER   (1 << 2)
+#define OPT_NO_TARGET_DIR (1 << 4)
 #define OPT_VERBOSE     ((1 << 3) * ENABLE_FEATURE_VERBOSE)
 
 
@@ -64,9 +67,11 @@ int mv_main(int argc, char **argv)
 	 * takes effect (it unsets previous options).
 	 */
 	opt_complementary = "-2:f-in:i-fn:n-fi";
-	flags = getopt32(argv, "finv");
+	flags = getopt32(argv, "finvT");
 	argc -= optind;
 	argv += optind;
+	if ((flags & OPT_NO_TARGET_DIR) && argc != 2)
+		bb_show_usage();
 	last = argv[argc - 1];
 
 	if (argc == 2) {
@@ -75,7 +80,7 @@ int mv_main(int argc, char **argv)
 			return EXIT_FAILURE;
 		}
 
-		if (!(dest_exists & 2)) { /* last is not a directory */
+		if ((flags & OPT_NO_TARGET_DIR) || !(dest_exists & 2)) { /* last is not a directory */
 			dest = last;
 			goto DO_MOVE;
 		}

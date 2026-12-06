@@ -456,6 +456,11 @@ jobs:
           export PATH="$runtime_dir/bin:$PATH"
           export OPTWARE_TEST_SHELL="$runtime_dir/bin/sh"
 
+          # The fsck-log publisher uses an explicit destination. Exercise the
+          # directory-creation race with firmware BusyBox mv, not host coreutils.
+          sh -n trunk/user/scripts/tests/storage_mountpoint_inventory.sh
+          sh trunk/user/scripts/tests/storage_mountpoint_inventory.sh
+
           # mktemp is used only to create this host-side harness directory.
           # SmartDNS staging is separately tested below with a rejecting shim.
           "$busybox_bin" ash -n trunk/user/optware/opt-mount.sh
@@ -1314,12 +1319,15 @@ jobs:
           assert 'rmdir "$automount_log_cleanup_dir"' in private_log_cleanup
           assert 'if [ -e "$automount_log_target" ] &&' in private_log
           assert '[ ! -f "$automount_log_target" ]; then' in private_log
-          assert 'if ! mv -f "$automount_log_tmp_arg" "$automount_log_target"; then' in private_log
+          assert 'if ! mv -fT "$automount_log_tmp_arg" "$automount_log_target"; then' in private_log
           assert 'rm -f "$automount_log_target"' not in private_log
           assert 'automount_cleanup_private_log "$automount_log_tmp_arg"' in private_log
           assert 'AUTOMOUNT_TEST_FAIL_MV=1' in mount_owner_test
           assert 'previous successful fsck log' in mount_owner_test
           assert 'directory_link' in mount_owner_test
+          assert 'AUTOMOUNT_TEST_RACE_MV_TARGET' in mount_owner_test
+          assert 'racing-result' in mount_owner_test
+          assert '[ ! -e "$racing_target/file" ]' in mount_owner_test
           for result_path in ("fsck_fat_result_path", "chkntfs_result_path", "e2fsck_result_path"):
               assert 'automount_create_private_log "$' + result_path + '"' in automount
           assert "automount_publish_private_log" in automount
@@ -1364,6 +1372,7 @@ jobs:
           opt_lock_test = Path("trunk/user/scripts/tests/optware_lifecycle_lock.sh").read_text()
           opt_teardown_test = Path("trunk/user/scripts/tests/optware_lifecycle_teardown.sh").read_text()
           opt_startup_test = Path("trunk/user/scripts/tests/optware_lifecycle_startup.sh").read_text()
+          busybox_mv = Path("trunk/user/busybox/busybox-1.24.x/coreutils/mv.c").read_text()
           shutils = Path("trunk/user/shared/src/shutils.h").read_text()
           busybox_package = Path("trunk/user/busybox/Makefile").read_text()
           busybox_config = Path("trunk/configs/boards/busybox.config").read_text()
@@ -2577,6 +2586,10 @@ jobs:
           assert "PKG_VERSION:=1.24" in busybox_package
           assert "SRC_DIR=./busybox-1.24.x" in busybox_package
           assert "# Busybox version: 1.24.2" in busybox_config
+          assert 'flags = getopt32(argv, "finvT");' in busybox_mv
+          assert "OPT_NO_TARGET_DIR" in busybox_mv
+          assert "no-target-directory" in busybox_mv
+          assert 'if ((flags & OPT_NO_TARGET_DIR) && argc != 2)' in busybox_mv
           # Keep the production DHCP retry call linked to its shared policy helper.
           assert '#include "udhcpc_script_policy.h"' in busybox_dhcpc
           # Six DHCPACK failure paths cover both initial acquisition and

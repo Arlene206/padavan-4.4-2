@@ -398,7 +398,7 @@ automount_publish_private_log()
 	   [ ! -f "$automount_log_target" ]; then
 		return 1
 	fi
-	if ! mv -f "$automount_log_tmp_arg" "$automount_log_target"; then
+	if ! mv -fT "$automount_log_tmp_arg" "$automount_log_target"; then
 		return 1
 	fi
 	if [ -L "$automount_log_target" ] || [ ! -f "$automount_log_target" ]; then

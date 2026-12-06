@@ -1,3 +1,11 @@
+## 2026-12-06 UTC — Close fsck log destination-directory rename race
+
+- `automount_publish_private_log()` prechecked the final path, but BusyBox 1.24.2 `mv` could treat a directory created immediately after that check as a container and move the staged diagnostic inside it. The post-move check noticed the directory but could not undo the unintended placement.
+- Add BusyBox `mv -T` / `--no-target-directory` support for a single explicit destination and use `mv -fT` for the private-log publication. The regression injects directory creation in the shell `mv` dispatch wrapper after preflight and verifies the staged file stays in its private staging directory, not in the raced directory.
+- The storage workflow now reruns this exact regression with its firmware BusyBox 1.24.2 applet first on `PATH`, in addition to host coreutils. No hardware L4 validation is claimed.
+
+---
+
 ## 2026-12-06 UTC — Repair Optware path-contract CI assertion
 
 - The follow-up storage workflow source checker contained an unterminated Python string in the loop that verifies the four generated Optware destinations. This was introduced alongside the corrected symlink-parent fixture and prevented the workflow contract from running cleanly.
