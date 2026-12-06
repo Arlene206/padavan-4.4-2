@@ -5,6 +5,9 @@ on:
     paths:
       - ".github/workflows/mtk-eth-cl45-status.yml"
       - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_eth_soc.c"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_eth_path.c"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_eth_path_regmap_policy.h"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_eth_path_regmap_policy.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_mdio_clause45_policy.h"
       - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_mdio_clause45_policy.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_ethsys_regmap_policy.h"
@@ -13,6 +16,9 @@ on:
     paths:
       - ".github/workflows/mtk-eth-cl45-status.yml"
       - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_eth_soc.c"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_eth_path.c"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_eth_path_regmap_policy.h"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_eth_path_regmap_policy.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_mdio_clause45_policy.h"
       - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_mdio_clause45_policy.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/mediatek/mtk_ethsys_regmap_policy.h"
@@ -37,6 +43,10 @@ jobs:
             trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_ethsys_regmap_policy.c \
             -o /tmp/mtk-ethsys-regmap-policy
           /tmp/mtk-ethsys-regmap-policy
+          cc -std=gnu89 -Wall -Wextra -Werror \
+            trunk/linux-4.4.x/drivers/net/ethernet/mediatek/tests/mtk_eth_path_regmap_policy.c \
+            -o /tmp/mtk-eth-path-regmap-policy
+          /tmp/mtk-eth-path-regmap-policy
       - name: Verify production callers preserve MDIO failures
         run: |
           python3 - <<'PY'
@@ -48,6 +58,9 @@ jobs:
           test = (root / "tests/mtk_mdio_clause45_policy.c").read_text()
           regmap_policy = (root / "mtk_ethsys_regmap_policy.h").read_text()
           regmap_test = (root / "tests/mtk_ethsys_regmap_policy.c").read_text()
+          path_source = (root / "mtk_eth_path.c").read_text()
+          path_policy = (root / "mtk_eth_path_regmap_policy.h").read_text()
+          path_test = (root / "tests/mtk_eth_path_regmap_policy.c").read_text()
 
           def function_body(text, signature):
               start = text.index(signature)
@@ -195,5 +208,44 @@ jobs:
 
           assert "test_checked_update_preserves_unrelated_fields" in regmap_test
 
-          print("MediaTek Clause 45/REGMAP status contract: PASS")
+          for signature in (
+              "set_mux_gmac2_gmac0_to_gephy(",
+              "set_mux_u3_gmac2_to_qphy(",
+              "set_mux_gmac1_gmac2_to_sgmii_rgmii(",
+              "set_mux_gmac12_to_gephy_sgmii(",
+          ):
+              body = function_body(path_source, signature)
+              assert "mtk_eth_path_regmap_" in body
+              assert "return ret;" in body
+          for signature in (
+              "mtk_gmac_sgmii_path_setup(struct mtk_eth *eth,",
+          ):
+              body = function_body(path_source, signature)
+              assert body.count("mtk_eth_path_regmap_read_checked(") == 1
+              assert body.count("mtk_eth_path_regmap_update_bits_checked(") == 2
+              assert "if (err)" in body
+          for adapter_signature in (
+              "mtk_eth_path_regmap_read(void *context,",
+              "mtk_eth_path_regmap_update_bits(void *context,",
+          ):
+              body = function_body(path_source, adapter_signature)
+              assert "return regmap_" in body
+
+          mux_setup = function_body(path_source, "mtk_eth_mux_setup(struct mtk_eth *eth, int path)")
+          assert "err = mtk_eth_muxc[i].set_path(eth, path);" in mux_setup
+          assert "if (err)" in mux_setup
+          link_adjust = function_body(source, "mtk_phy_link_adjust(struct net_device *dev)")
+          assert "ret = mtk_setup_hw_path(eth, mac->id, mac->phymode);" in link_adjust
+          assert "if (ret)" in link_adjust
+          assert "failed to configure GMAC%u hardware path" in link_adjust
+          assert "return ops->read(context, reg, value);" in path_policy
+          assert "return ops->update_bits(context, reg, mask, value);" in path_policy
+          for marker in (
+              "test_failed_read_status_is_preserved_without_publishing_value",
+              "test_failed_update_status_is_preserved",
+              "test_successful_update_preserves_unrelated_bits",
+          ):
+              assert marker in path_test
+
+          print("MediaTek Clause 45/REGMAP/path status contract: PASS")
           PY

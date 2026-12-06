@@ -17,6 +17,26 @@
 #include <linux/regmap.h>
 
 #include "mtk_eth_soc.h"
+#include "mtk_eth_path_regmap_policy.h"
+
+static int
+mtk_eth_path_regmap_read(void *context, unsigned int reg, unsigned int *value)
+{
+	return regmap_read((struct regmap *)context, reg, value);
+}
+
+static int
+mtk_eth_path_regmap_update_bits(void *context, unsigned int reg,
+				unsigned int mask, unsigned int value)
+{
+	return regmap_update_bits((struct regmap *)context, reg, mask, value);
+}
+
+static const struct mtk_eth_path_regmap_ops mtk_eth_path_regmap_ops = {
+	.read = mtk_eth_path_regmap_read,
+	.update_bits = mtk_eth_path_regmap_update_bits,
+};
+
 
 struct mtk_eth_muxc {
 	int (*set_path)(struct mtk_eth *eth, int path);
@@ -68,6 +88,7 @@ static int set_mux_gmac2_gmac0_to_gephy(struct mtk_eth *eth, int path)
 {
 	unsigned int val = 0;
 	bool updated = true;
+	int ret = 0;
 
 	switch (path) {
 	case MTK_ETH_PATH_GMAC2_GEPHY:
@@ -79,9 +100,13 @@ static int set_mux_gmac2_gmac0_to_gephy(struct mtk_eth *eth, int path)
 	}
 
 	if (updated)
-		regmap_update_bits(eth->infra, INFRA_MISC2, GEPHY_MAC_SEL, val);
+		ret = mtk_eth_path_regmap_update_bits_checked(
+			&mtk_eth_path_regmap_ops, eth->infra, INFRA_MISC2,
+			GEPHY_MAC_SEL, val);
+	if (ret)
+		return ret;
 
-	dev_info(eth->dev, "path %s in %s updated = %d\n",
+	dev_info(eth->dev, "path %s in %s updated = %d\\n",
 		 mtk_eth_path_name[path], __func__, updated);
 
 	return 0;
@@ -91,6 +116,7 @@ static int set_mux_u3_gmac2_to_qphy(struct mtk_eth *eth, int path)
 {
 	unsigned int val = 0;
 	bool updated = true;
+	int ret = 0;
 
 	switch (path) {
 	case MTK_ETH_PATH_GMAC2_SGMII:
@@ -102,18 +128,24 @@ static int set_mux_u3_gmac2_to_qphy(struct mtk_eth *eth, int path)
 	}
 
 	if (updated)
-		regmap_update_bits(eth->infra, INFRA_MISC2, CO_QPHY_SEL, val);
+		ret = mtk_eth_path_regmap_update_bits_checked(
+			&mtk_eth_path_regmap_ops, eth->infra, INFRA_MISC2,
+			CO_QPHY_SEL, val);
+	if (ret)
+		return ret;
 
-	dev_info(eth->dev, "path %s in %s updated = %d\n",
+	dev_info(eth->dev, "path %s in %s updated = %d\\n",
 		 mtk_eth_path_name[path], __func__, updated);
 
 	return 0;
 }
 
-static int set_mux_gmac1_gmac2_to_sgmii_rgmii(struct mtk_eth *eth, int path)
+static int set_mux_gmac1_gmac2_to_sgmii_rgmii(struct mtk_eth *eth,
+					       int path)
 {
 	unsigned int val = 0;
 	bool updated = true;
+	int ret = 0;
 
 	switch (path) {
 	case MTK_ETH_PATH_GMAC1_SGMII:
@@ -124,7 +156,11 @@ static int set_mux_gmac1_gmac2_to_sgmii_rgmii(struct mtk_eth *eth, int path)
 		break;
 	case MTK_ETH_PATH_GMAC1_RGMII:
 	case MTK_ETH_PATH_GMAC2_RGMII:
-		regmap_read(eth->ethsys, ETHSYS_SYSCFG0, &val);
+		ret = mtk_eth_path_regmap_read_checked(
+			&mtk_eth_path_regmap_ops, eth->ethsys,
+			ETHSYS_SYSCFG0, &val);
+		if (ret)
+			return ret;
 		val &= SYSCFG0_SGMII_MASK;
 
 		if ((path == MTK_GMAC1_RGMII && val == SYSCFG0_SGMII_GMAC1) ||
@@ -139,10 +175,13 @@ static int set_mux_gmac1_gmac2_to_sgmii_rgmii(struct mtk_eth *eth, int path)
 	};
 
 	if (updated)
-		regmap_update_bits(eth->ethsys, ETHSYS_SYSCFG0,
-				   SYSCFG0_SGMII_MASK, val);
+		ret = mtk_eth_path_regmap_update_bits_checked(
+			&mtk_eth_path_regmap_ops, eth->ethsys, ETHSYS_SYSCFG0,
+			SYSCFG0_SGMII_MASK, val);
+	if (ret)
+		return ret;
 
-	dev_info(eth->dev, "path %s in %s updated = %d\n",
+	dev_info(eth->dev, "path %s in %s updated = %d\\n",
 		 mtk_eth_path_name[path], __func__, updated);
 
 	return 0;
@@ -152,8 +191,12 @@ static int set_mux_gmac12_to_gephy_sgmii(struct mtk_eth *eth, int path)
 {
 	unsigned int val = 0;
 	bool updated = true;
+	int ret;
 
-	regmap_read(eth->ethsys, ETHSYS_SYSCFG0, &val);
+	ret = mtk_eth_path_regmap_read_checked(
+		&mtk_eth_path_regmap_ops, eth->ethsys, ETHSYS_SYSCFG0, &val);
+	if (ret)
+		return ret;
 
 	switch (path) {
 	case MTK_ETH_PATH_GMAC1_SGMII:
@@ -169,15 +212,19 @@ static int set_mux_gmac12_to_gephy_sgmii(struct mtk_eth *eth, int path)
 		updated = false;
 	};
 
-	if (updated)
-		regmap_update_bits(eth->ethsys, ETHSYS_SYSCFG0,
-				   SYSCFG0_SGMII_MASK, val);
+	if (updated) {
+		ret = mtk_eth_path_regmap_update_bits_checked(
+			&mtk_eth_path_regmap_ops, eth->ethsys, ETHSYS_SYSCFG0,
+			SYSCFG0_SGMII_MASK, val);
+		if (ret)
+			return ret;
+	}
 
 	if (!updated)
-		dev_info(eth->dev, "path %s no needs updatiion in %s\n",
+		dev_info(eth->dev, "path %s no needs updatiion in %s\\n",
 			 mtk_eth_path_name[path], __func__);
 
-	dev_info(eth->dev, "path %s in %s updated = %d\n",
+	dev_info(eth->dev, "path %s in %s updated = %d\\n",
 		 mtk_eth_path_name[path], __func__, updated);
 
 	return 0;
@@ -225,26 +272,30 @@ static int mtk_gmac_sgmii_path_setup(struct mtk_eth *eth, int mac_id)
 	unsigned int val = 0;
 	int sid, err, path;
 
-	path = (mac_id == 0) ?  MTK_ETH_PATH_GMAC1_SGMII :
-				MTK_ETH_PATH_GMAC2_SGMII;
+	path = (mac_id == 0) ? MTK_ETH_PATH_GMAC1_SGMII :
+			       MTK_ETH_PATH_GMAC2_SGMII;
 
-	/* Setup proper MUXes along the path */
+	/* Setup proper MUXes along the path. */
 	err = mtk_eth_mux_setup(eth, path);
 	if (err)
 		return err;
 
-	/* The path GMAC to SGMII will be enabled once the SGMIISYS is being
-	 * setup done.
-	 */
-	regmap_read(eth->ethsys, ETHSYS_SYSCFG0, &val);
+	/* Keep the link disabled until SGMIISYS has been configured. */
+	err = mtk_eth_path_regmap_read_checked(
+		&mtk_eth_path_regmap_ops, eth->ethsys, ETHSYS_SYSCFG0, &val);
+	if (err)
+		return err;
 
-	regmap_update_bits(eth->ethsys, ETHSYS_SYSCFG0,
-			   SYSCFG0_SGMII_MASK, ~(u32)SYSCFG0_SGMII_MASK);
+	err = mtk_eth_path_regmap_update_bits_checked(
+		&mtk_eth_path_regmap_ops, eth->ethsys, ETHSYS_SYSCFG0,
+		SYSCFG0_SGMII_MASK, ~(u32)SYSCFG0_SGMII_MASK);
+	if (err)
+		return err;
 
-	/* Decide how GMAC and SGMIISYS be mapped */
+	/* Decide how GMAC and SGMIISYS be mapped. */
 	sid = (MTK_HAS_CAPS(eth->soc->caps, MTK_SHARED_SGMII)) ? 0 : mac_id;
 
-	/* Setup SGMIISYS with the determined property */
+	/* Setup SGMIISYS with the determined property. */
 	if (MTK_HAS_FLAGS(eth->sgmii->flags[sid], MTK_SGMII_PHYSPEED_AN))
 		err = mtk_sgmii_setup_mode_an(eth->sgmii, sid);
 	else
@@ -253,10 +304,9 @@ static int mtk_gmac_sgmii_path_setup(struct mtk_eth *eth, int mac_id)
 	if (err)
 		return err;
 
-	regmap_update_bits(eth->ethsys, ETHSYS_SYSCFG0,
-			   SYSCFG0_SGMII_MASK, val);
-
-	return 0;
+	return mtk_eth_path_regmap_update_bits_checked(
+		&mtk_eth_path_regmap_ops, eth->ethsys, ETHSYS_SYSCFG0,
+		SYSCFG0_SGMII_MASK, val);
 }
 
 static int mtk_gmac_gephy_path_setup(struct mtk_eth *eth, int mac_id)

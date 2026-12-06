@@ -308,7 +308,13 @@ static void mtk_phy_link_adjust(struct net_device *dev)
 	if (unlikely(test_bit(MTK_RESETTING, &mac->hw->state)))
 		return;
 
-	mtk_setup_hw_path(eth, mac->id, mac->phymode);
+	ret = mtk_setup_hw_path(eth, mac->id, mac->phymode);
+	if (ret) {
+		dev_err(eth->dev, "failed to configure GMAC%u hardware path: %d\\n",
+			mac->id, ret);
+		netif_carrier_off(dev);
+		return;
+	}
 
 	mac->ge_mode = 0;
 
