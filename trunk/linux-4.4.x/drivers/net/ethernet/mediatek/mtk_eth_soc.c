@@ -2143,17 +2143,23 @@ static int mtk_stop(struct net_device *dev)
 	return 0;
 }
 
-static void ethsys_reset(struct mtk_eth *eth, u32 reset_bits)
+static int ethsys_reset(struct mtk_eth *eth, u32 reset_bits)
 {
-	regmap_update_bits(eth->ethsys, ETHSYS_RSTCTRL,
-			   reset_bits,
-			   reset_bits);
+	int ret;
+
+	ret = regmap_update_bits(eth->ethsys, ETHSYS_RSTCTRL,
+				 reset_bits, reset_bits);
+	if (ret)
+		return ret;
 
 	usleep_range(1000, 1100);
-	regmap_update_bits(eth->ethsys, ETHSYS_RSTCTRL,
-			   reset_bits,
-			   ~reset_bits);
+	ret = regmap_update_bits(eth->ethsys, ETHSYS_RSTCTRL,
+				 reset_bits, ~reset_bits);
+	if (ret)
+		return ret;
+
 	mdelay(10);
+	return 0;
 }
 
 static void mtk_clk_disable(struct mtk_eth *eth)
@@ -2185,39 +2191,78 @@ err_disable_clks:
 
 static int mtk_hw_init(struct mtk_eth *eth)
 {
-	int i, val, ret;
+	int i, ret;
+	unsigned int val;
 
 	if (test_and_set_bit(MTK_HW_INIT, &eth->state))
 		return 0;
 
 	pm_runtime_enable(eth->dev);
-	pm_runtime_get_sync(eth->dev);
+	ret = pm_runtime_get_sync(eth->dev);
+	if (ret < 0) {
+		/* get_sync increments the usage count even when it fails. */
+		pm_runtime_put_noidle(eth->dev);
+		goto err_disable_pm;
+	}
 
 	ret = mtk_clk_enable(eth);
 	if (ret)
-		goto err_disable_pm;
+		goto err_put_pm;
 
-	ethsys_reset(eth, RSTCTRL_FE);
-	ethsys_reset(eth, RSTCTRL_PPE);
+	ret = ethsys_reset(eth, RSTCTRL_FE);
+	if (ret) {
+		dev_err(eth->dev, "failed to reset FE block: %d\n", ret);
+		goto err_disable_clks;
+	}
+	ret = ethsys_reset(eth, RSTCTRL_PPE);
+	if (ret) {
+		dev_err(eth->dev, "failed to reset PPE block: %d\n", ret);
+		goto err_disable_clks;
+	}
 
-	regmap_read(eth->ethsys, ETHSYS_SYSCFG0, &val);
+	ret = regmap_read(eth->ethsys, ETHSYS_SYSCFG0, &val);
+	if (ret) {
+		dev_err(eth->dev, "failed to read GMAC interface modes: %d\n",
+			ret);
+		goto err_disable_clks;
+	}
 	for (i = 0; i < MTK_MAC_COUNT; i++) {
 		if (!eth->mac[i])
 			continue;
 		val &= ~SYSCFG0_GE_MODE(SYSCFG0_GE_MASK, eth->mac[i]->id);
 		val |= SYSCFG0_GE_MODE(eth->mac[i]->ge_mode, eth->mac[i]->id);
 	}
-	regmap_write(eth->ethsys, ETHSYS_SYSCFG0, val);
+	ret = regmap_write(eth->ethsys, ETHSYS_SYSCFG0, val);
+	if (ret) {
+		dev_err(eth->dev, "failed to publish GMAC interface modes: %d\n",
+			ret);
+		goto err_disable_clks;
+	}
 
 	if (eth->pctl) {
-		/* Set GE2 driving and slew rate */
-		regmap_write(eth->pctl, GPIO_DRV_SEL10, 0xa00);
+		/* Set GE2 driving and slew rate. */
+		ret = regmap_write(eth->pctl, GPIO_DRV_SEL10, 0xa00);
+		if (ret) {
+			dev_err(eth->dev, "failed to configure GE2 drive strength: %d\n",
+				ret);
+			goto err_disable_clks;
+		}
 
-		/* set GE2 TDSEL */
-		regmap_write(eth->pctl, GPIO_OD33_CTRL8, 0x5);
+		/* Set GE2 TDSEL. */
+		ret = regmap_write(eth->pctl, GPIO_OD33_CTRL8, 0x5);
+		if (ret) {
+			dev_err(eth->dev, "failed to configure GE2 TDSEL: %d\n",
+				ret);
+			goto err_disable_clks;
+		}
 
-		/* set GE2 TUNE */
-		regmap_write(eth->pctl, GPIO_BIAS_CTRL, 0x0);
+		/* Set GE2 TUNE. */
+		ret = regmap_write(eth->pctl, GPIO_BIAS_CTRL, 0x0);
+		if (ret) {
+			dev_err(eth->dev, "failed to configure GE2 tuning: %d\n",
+				ret);
+			goto err_disable_clks;
+		}
 	}
 
 	/* Set linkdown as the default for each GMAC. Its own MCR would be set
@@ -2255,10 +2300,13 @@ static int mtk_hw_init(struct mtk_eth *eth)
 
 	return 0;
 
-err_disable_pm:
+err_disable_clks:
+	mtk_clk_disable(eth);
+err_put_pm:
 	pm_runtime_put_sync(eth->dev);
+err_disable_pm:
 	pm_runtime_disable(eth->dev);
-
+	clear_bit(MTK_HW_INIT, &eth->state);
 	return ret;
 }
 
@@ -2354,7 +2402,11 @@ static void mtk_pending_work(struct work_struct *work)
 	if (eth->dev->pins)
 		pinctrl_select_state(eth->dev->pins->p,
 				     eth->dev->pins->default_state);
-	mtk_hw_init(eth);
+	err = mtk_hw_init(eth);
+	if (err) {
+		dev_err(eth->dev, "hardware reinitialization failed: %d\n", err);
+		goto out_unlock;
+	}
 
 	for (i = 0; i < MTK_MAC_COUNT; i++) {
 		if (!eth->mac[i] ||
@@ -2378,8 +2430,9 @@ static void mtk_pending_work(struct work_struct *work)
 		}
 	}
 
-	dev_dbg(eth->dev, "[%s][%d] reset done\n", __func__, __LINE__);
-
+out_unlock:
+	dev_dbg(eth->dev, "[%s][%d] reset complete (status=%d)\n",
+		__func__, __LINE__, err);
 	clear_bit_unlock(MTK_RESETTING, &eth->state);
 
 	rtnl_unlock();
