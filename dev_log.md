@@ -1,3 +1,11 @@
+## 2026-12-06 UTC — Fix wireless guest restart regression checker variable
+
+- Exact Wireless #47592744213 on production SHA `54f4d9bfbb03b482f71bb96356b402d51ba07ace` compiled and passed the GNU89/ASan/UBSan policy tests plus the prior source contracts, including `Wireless guest LAN isolation status aggregation: PASS`.
+- It then failed because the new static assertion referenced undefined `guest_test`; the checker already loads `trunk/user/rc/src/tests/wireless_guest_isolation_policy.c` into `regression`. Correct the assertion to use that existing binding. The workflow's duplicate inline checker has its own valid `guest_test` binding.
+- Test/checker and handoff only; the production change to roll back all available guest AP bands on shared isolation rebuild failure remains unchanged. Rerun Wireless on the exact resulting SHA.
+
+---
+
 ## 2026-12-06 UTC — Assert bridge-startup isolation-failure argument propagation
 
 - Exact Wireless #47592361176 on `364c9bb870d266c51e9dd5f8224a2591392f5969` passed after correcting two stale source-contract assertions. The production path now rolls back pre-existing guest APs if bridge-startup isolation fails.

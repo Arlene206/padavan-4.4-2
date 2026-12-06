@@ -310,7 +310,7 @@ assert "wireless_guest_ap_rollback(IFNAME_5G_GUEST" in restart_rollback
 assert "wireless_guest_rt_ap_rollback(&status)" in restart_rollback
 assert "restart_peer" not in restart_rollback
 assert "restart_guest_lan_isolation()" in restart_rollback
-assert "test_wireless_restart_isolation_failure_rolls_back_all_guest_bands" in guest_test
+assert "test_wireless_restart_isolation_failure_rolls_back_all_guest_bands" in regression
 
 for signature in ("int\nrestart_wifi_wl(int radio_on, int need_reload_conf)",
                   "int\nrestart_wifi_rt(int radio_on, int need_reload_conf)"):

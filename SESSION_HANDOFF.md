@@ -2,28 +2,29 @@
 
 ## Current repository state
 
-- This checkpoint advances `main` from `364c9bb870d266c51e9dd5f8224a2591392f5969` with one atomic regression-contract + handoff commit. Fetch live `main` before any further write or branch-sensitive action.
+- Parent `main` for this checkpoint: `54f4d9bfbb03b482f71bb96356b402d51ba07ace`; this checkpoint is a single atomic standalone-checker + handoff commit. Fetch live `main` before subsequent writes.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; untouched.
-- Development remains main-only. No local checkout or target firmware toolchain was available; test/build claims below are based on exact GitHub Actions runs.
+- Development remains main-only. No local checkout or target firmware toolchain was available; all test/build claims below come from exact GitHub Actions runs.
 
-## Active task
+## Active source task: fail closed on shared guest-isolation rebuild failure
 
-- Guest AP fail-closed behavior has progressed through three production commits: `78ed13fdb7fdaad35122102f6c20f9556b64d49a` rolls back a requested guest-AP enable after UNKNOWN radio/VIF link probes; `946b363a4a35f7e2b951d37f942706eaccac2fc5` also rolls back if guest LAN isolation cannot be reapplied during a guest control operation; `1d4dff58b41ecebde6f2b2e97f62b4fd22bc1667` extends bridge-startup rollback so an isolation failure also takes down guest APs that were already active before bridge initialization.
-- `wireless_guest_bridge_startup_rollback_candidate()` preserves the narrower startup-only rollback for unrelated bridge failures, but includes any potentially active guest AP when isolation failed. `init_bridge()` passes `guest_isolation_status != 0`; rollback requests AP down, detaches possible bridge membership, verifies down, then retries isolation.
-- Wireless #47592066787 on `1d4d...` first failed because the checker expected the old startup rollback helper. Commit `0d837d9143b985e1af0fd9d57baaff27677895a6` fixed that assertion. Wireless #47592244467 on `0d837...` then failed because the checker mixed whitespace-compacted and raw-source offsets. Commit `364c9bb870d266c51e9dd5f8224a2591392f5969` fixed the index comparison. On exact `364c9...`, Wireless #47592361176 PASS and HTTPD #47592361125 PASS. This checkpoint strengthens the static contract one step further by asserting the complete normalized `init_bridge()` call passes `guest_isolation_status != 0` to the rollback function. No product C source changes in this test-only slice.
-- Process umbrella #47592361171 on `364c9...` remained IN_PROGRESS at the last poll; inspect its exact-head result. Earlier Process inventory inventory #47592066746 on `1d4d...` passed; Process umbrella #47592066779 failed at the old checker assertion before `0d837...`.
+- Production commits `78ed13fdb7fdaad35122102f6c20f9556b64d49a`, `946b363a4a35f7e2b951d37f942706eaccac2fc5`, and `1d4dff58b41ecebde6f2b2e97f62b4fd22bc1667` added guest-AP rollback for UNKNOWN link probes, isolation reapply failures during guest control, and bridge-startup isolation failure respectively.
+- New production commit `54f4d9bfbb03b482f71bb96356b402d51ba07ace` closes another shared-policy case: when a one-band wireless restart fails to rebuild guest LAN isolation, rollback all available guest AP bands, not only the band restarted. `wireless_guest_restart_isolation_rollback_mask()` computes the rollback mask; the regression covers 2.4/5 GHz availability combinations and confirms no rollback on successful isolation.
+- Wireless run #47592744213 on exact `54f4...` reached and passed the GNU89/sanitizer policy tests and source contracts through guest isolation aggregation, then failed in `scripts/check_guest_lan_isolation_status.py` because the newly added assertion used undefined name `guest_test`; this checker already loads the same file as `regression`. This checkpoint corrects that identifier only. No product C source changes in this commit.
+- Prior checker hardening remains: `1a460db2836782cfbf9c689ec2a9c8092f4cf313` asserts exact propagation of `guest_isolation_status != 0` through the normalized `init_bridge()` call.
 
 ## Verification boundary
 
-- Exact SHA `060e62b9f9c7f08f16306cee27b37e2e5cc746d8`: Wireless #47591762758 PASS; Process inventory/lifecycle #47591762677 PASS; HTTPD security #47591762692 PASS; AI handoff docs #47591762670 PASS; MiniUPnP select #47591762699 PASS; UDP framing #47591762666 PASS; NFQUEUE #47591762647 PASS; 802.1x signal safety #47591762739 PASS; workflow-size guard #47591762619 PASS. XY-C1 #47591762715 PASS as host-only because that commit changed no firmware production inputs; it is not L3 build evidence.
-- The production-input XY-C1 run #47591497237 on `946b...` remained `completed` at last poll; no final Build/TRX/artifact result is verified.
-- On production SHA `1d4d...`: AP/router #47592066571 PASS; LAN bridge/wireless settle #47592066756 PASS; Process inventory #47592066746 PASS; Wireless #47592066787 failed at the old helper assertion; Process umbrella #47592066779 failed at that assertion; XY-C1 #47592066763 remained `in_progress`, with Build XY-C1 active at last poll.
-- On checker commits: `0d837...` Wireless #47592244467 failed on the offset assertion; `364c9...` Wireless #47592361176 and HTTPD #47592361125 PASS, and Process umbrella #47592361171 was IN_PROGRESS at last poll. Reconcile all queued/running workflow results only against exact `head_sha`.
+- Exact SHA `1a460db2836782cfbf9c689ec2a9c8092f4cf313`: Wireless #47592484264 PASS; Process inventory/lifecycle umbrella #47592484248 PASS; HTTPD #47592484292 PASS; 802.1x #47592484245 PASS; AI docs #47592484291 PASS; MiniUPnP select #47592484219 PASS; UDP framing #47592484270 PASS; MiniUPnP NFQUEUE #47592484295 PASS.
+- Production SHA `946b363a4a35f7e2b951d37f942706eaccac2fc5`: XY-C1 #47591497237 COMPLETE SUCCESS through production-input detection, Build, TRX verification and artifact upload. This is L3 build evidence for that snapshot only.
+- The newer production SHA `1d4dff58b41ecebde6f2b2e97f62b4fd22bc1667` added bridge-startup rollback for already-running guest APs. XY-C1 #47592066763 remained in progress at last poll.
+- On production SHA `54f4d9bfbb03b482f71bb96356b402d51ba07ace`: Wireless #47592744213 FAILED only at the undefined checker identifier described above; Process lifecycle inventory #47592744313 PASS; AI handoff docs #47592744329 PASS; wireless restart NVRAM marker #47592744278 PASS; USB modem identity #47592744235 PASS; iNIC signal lifecycle #47592744247 PASS; AP/router checked consumer #47592744267 PASS; workflow-size guard #47592744273 PASS; watchdog signal lifecycle #47592744421 PASS. Process umbrella #47592744226, NVRAM audit #47592744237, HTTPD #47592744277 and XY-C1 #47592744220 were IN_PROGRESS at last poll.
+- The exact `54f4...` XY-C1 run is the current L3 candidate because it includes the newest production C changes. Do not claim L3 for `54f4...` until #47592744220 completes firmware Build + TRX + artifact successfully.
 - No physical router validation was performed. Hardware L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-Fetch live `main`, then inspect Process umbrella #47592361171 and the exact-head Wireless run triggered by this contract-only change. Ensure the normalized `init_bridge()` argument assertion passes. Continue unrelated queued source work while Actions are pending. Do not claim L3 until a production-input-changing SHA completes Build + TRX + artifact successfully; do not claim hardware L4 without physical-router validation.
+Fetch live `main`, inspect the new exact-head Wireless run caused by this checker correction, then reconcile the Process umbrella, NVRAM, HTTPD and XY-C1 runs using their exact `head_sha`. If Wireless still fails, inspect the first causal line and repair the checker contract without weakening the runtime policy. Do not claim L3 for `54f4...` before #47592744220 passes Build/TRX/artifact; do not claim hardware L4 without physical-router validation.
 
 # Cross-session execution mandate
 
