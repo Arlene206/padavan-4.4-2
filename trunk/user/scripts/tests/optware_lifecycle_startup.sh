@@ -327,6 +327,8 @@ sed -n \
 	-e '/^optware_release_lifecycle_lock()/,/^}/p' \
 	-e '/^optware_abort_mount()/,/^}/p' \
 	"$opt_mount" > "$tmpdir/optware-abort-functions.sh"
+# The extracted firmware functions normally run with opt-mount.sh's globals.
+self_name="opt-mount.sh"
 . "$tmpdir/optware-abort-functions.sh"
 MOCK_SWAPOFF_STATUS=0
 MOCK_UMOUNT_STATUS=0

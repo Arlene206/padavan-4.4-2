@@ -1,3 +1,11 @@
+## 2026-12-06 UTC — Initialize Optware rollback test globals
+
+- Exact process-lifecycle run `#47601442292` passed the earlier shell and source checks, then failed when the new rollback harness exercised the swapoff-failure branch: the test sourced only selected functions from `opt-mount.sh` under `set -u` without defining that script's `self_name` global. The production caller initializes it before the functions run.
+- Initialize the same `self_name=opt-mount.sh` fixture value before sourcing the extracted functions. This is a test-harness-only repair; rollback behavior is unchanged.
+- Re-run the process-lifecycle suite and the firmware build on the new exact commit. The storage workflow's separate jobless failure remains unresolved and must be tracked independently.
+
+---
+
 ## 2026-12-06 UTC — Enforce Optware failed-setup rollback in CI source contract
 
 - Extend the Optware lifecycle source checker to verify that the bind mount is marked as owned only after a successful bind, every pre-service post-bind error takes the common rollback path, and rollback verifies swapoff before attempting unmount. The checker also protects the intentional fail-closed choice to retain /opt when service-hook rollback may be incomplete.
