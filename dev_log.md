@@ -1,3 +1,10 @@
+## 2026-12-06 — Bound interrupted cleanup retries for DHCPv6 DUID files
+
+- `net_wan6.c` still used raw one-shot `unlink(duid_file)` in three places: clearing a stale `/tmp/dhcp6c_duid` before exclusive creation, cleaning up after `fdopen()` failure, and cleaning up after a write/close failure. An `EINTR` could leave stale or incomplete state and make the next exclusive create fail.
+- Reused the existing `config_file_unlink_staged()` helper at all three sites. It treats `ENOENT` as already clean, retries `EINTR` up to the shared bound, and returns the final errno; the existing DUID error-precedence policy still preserves the primary creation/write/close error over any cleanup failure.
+- Added a direct GNU89 host regression that injects more `EINTR` results than the configured retry limit, asserts the exact `MAX_UNLINK_EINTR_RETRIES + 1` syscall attempts and preserved `EINTR`, then verifies successful cleanup on a subsequent call. Extended the DHCPv6 workflow source contract to require all three helper call sites and actual execution of the exhaustion test. Production MIPS firmware validation requires same-SHA XY-C1 Build/TRX/artifact PASS.
+- Parent main `491d45417fe510208f4523498ec42fb44b355fbc`: AI handoff #47648068012, MiniUPnP UDP #47648067992, LLTD lifecycle #47648068024, HTTPD #47648067978, NFQUEUE #47648067952, 802.1x #47648068091 and MiniUPnP select #47648067998 PASS; process inventory/lifecycle #47648068046 was IN_PROGRESS. Firefly XY-C1 #47647429825 remained IN_PROGRESS on older `328839a8`; that status does not cover this new DUID source.
+
 ## 2026-12-06 — Refresh Firefly lifecycle checker and rotate development log
 
 - The Process lifecycle integration checker still required the removed raw `mkdir(conf_path, 0755)` call after Firefly startup gained no-follow `/etc` and `/etc/storage` preflight plus validated leaf creation. Replaced that stale expectation with ordered source assertions for both parent checks, safe leaf preparation, fail-closed status propagation and publication-before-launch.

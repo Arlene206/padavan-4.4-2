@@ -141,19 +141,25 @@ jobs:
           assert "CONFIG_FILE_SYNC_UNLINK(path) injected_stage_unlink(path)" in test
           assert "test_staged_open_fdopen_failure_retries_cleanup();" in test
           assert "test_publish_failure_preserves_primary_on_staged_unlink_error();" in test
+          assert "test_staged_unlink_stops_after_bounded_eintr_retries();" in test
+          assert "CONFIG_FILE_SYNC_MAX_UNLINK_EINTR_RETRIES + 2" in test
+          assert "CONFIG_FILE_SYNC_MAX_UNLINK_EINTR_RETRIES + 1" in test
           duid_fdopen_failure = source.split("if (!fp) {", 1)[1].split(
               "duid_write_status = 0;", 1
           )[0]
           assert "duid_close_status = close(duid_fd)" in duid_fdopen_failure
-          assert "duid_unlink_status = unlink(duid_file)" in duid_fdopen_failure
+          assert "duid_unlink_status = config_file_unlink_staged(duid_file)" in duid_fdopen_failure
           assert "dhcp6c_duid_failure_errno(" in duid_fdopen_failure
           assert "cannot remove incomplete DUID after stream setup failure" in duid_fdopen_failure
           duid_write_failure = source.split("if (duid_error != 0) {", 1)[1].split(
               "errno = duid_error;", 1
           )[0]
-          assert "duid_unlink_status = unlink(duid_file)" in duid_write_failure
+          assert "duid_unlink_status = config_file_unlink_staged(duid_file)" in duid_write_failure
           assert "dhcp6c_duid_failure_errno(" in duid_write_failure
           assert "cannot remove incomplete DUID after write failure" in duid_write_failure
+          assert source.count("config_file_unlink_staged(duid_file)") == 3
+          assert "if (config_file_unlink_staged(duid_file) != 0)" in source
+          assert "unlink(duid_file)" not in source
           assert "#define DHCP6C_DUID_MIN_LENGTH 3U" in duid_policy
           assert "#define DHCP6C_DUID_MAX_LENGTH 130U" in duid_policy
           assert "dhcp6c_duid_length_valid(unsigned int duid_length)" in duid_policy

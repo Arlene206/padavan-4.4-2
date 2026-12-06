@@ -144,6 +144,37 @@ test_publish_failure_preserves_primary_on_staged_unlink_error(void)
 	assert(unlink(staged) == 0);
 	assert(rmdir(directory) == 0);
 }
+static void
+test_staged_unlink_stops_after_bounded_eintr_retries(void)
+{
+	char directory[] = "/tmp/dhcp6c-config-unlink-eintr.XXXXXX";
+	char staged[256];
+	int staged_fd;
+	int unlink_calls_before;
+
+	assert(mkdtemp(directory) != NULL);
+	assert(snprintf(staged, sizeof(staged),
+			"%s/.dhcp6c-stage.XXXXXX", directory) > 0);
+	staged_fd = mkstemp(staged);
+	assert(staged_fd >= 0);
+	assert(close(staged_fd) == 0);
+	stage_unlink_eintr_remaining =
+		(int)CONFIG_FILE_SYNC_MAX_UNLINK_EINTR_RETRIES + 2;
+	unlink_calls_before = stage_unlink_calls;
+	errno = 0;
+	assert(config_file_unlink_staged(staged) == -1);
+	assert(errno == EINTR);
+	assert(stage_unlink_calls - unlink_calls_before ==
+	       (int)CONFIG_FILE_SYNC_MAX_UNLINK_EINTR_RETRIES + 1);
+	assert(access(staged, F_OK) == 0);
+
+	stage_unlink_eintr_remaining = 0;
+	assert(config_file_unlink_staged(staged) == 0);
+	errno = 0;
+	assert(access(staged, F_OK) == -1 && errno == ENOENT);
+	assert(rmdir(directory) == 0);
+}
+
 
 int
 main(void)
@@ -181,6 +212,7 @@ main(void)
 
 	test_staged_open_fdopen_failure_retries_cleanup();
 	test_publish_failure_preserves_primary_on_staged_unlink_error();
+	test_staged_unlink_stops_after_bounded_eintr_retries();
 
 	/* Even a permissive PPP callback umask must not expose the new config. */
 	saved_umask = umask(0000);

@@ -2466,8 +2466,9 @@ int start_dhcp6c(char *wan_ifname, int *client_started)
 		duid3.hwtype = htons(1);	/* Ethernet */
 
 		/* /tmp is shared-writable: never reopen this pathname with
-		 * fopen("w"), which follows a symlink raced into place. */
-		if (unlink(duid_file) != 0 && errno != ENOENT) {
+		 * fopen("w"), which follows a symlink raced into place.  Remove stale
+		 * state with bounded EINTR retries before exclusive creation. */
+		if (config_file_unlink_staged(duid_file) != 0) {
 			duid_error = errno ? errno : EIO;
 			logmessage("DHCPv6 WAN Client",
 				   "cannot remove stale DUID file (errno=%d)", duid_error);
@@ -2489,7 +2490,7 @@ int start_dhcp6c(char *wan_ifname, int *client_started)
 			duid_error = errno ? errno : EIO;
 			duid_close_status = close(duid_fd);
 			duid_close_errno = duid_close_status != 0 ? (errno ? errno : EIO) : 0;
-			duid_unlink_status = unlink(duid_file);
+			duid_unlink_status = config_file_unlink_staged(duid_file);
 			duid_unlink_errno = duid_unlink_status != 0 ? (errno ? errno : EIO) : 0;
 			if (duid_close_status != 0)
 				logmessage("DHCPv6 WAN Client",
@@ -2536,7 +2537,7 @@ int start_dhcp6c(char *wan_ifname, int *client_started)
 			duid_write_status, duid_write_errno,
 			duid_close_status, duid_close_errno);
 		if (duid_error != 0) {
-			duid_unlink_status = unlink(duid_file);
+			duid_unlink_status = config_file_unlink_staged(duid_file);
 			duid_unlink_errno = duid_unlink_status != 0 ? (errno ? errno : EIO) : 0;
 			if (duid_unlink_status != 0 && duid_unlink_errno != ENOENT)
 				logmessage("DHCPv6 WAN Client",
