@@ -247,6 +247,19 @@ jobs:
               source, "mtk_phy_link_connect_node(struct mtk_eth *eth, struct mtk_mac *mac,")
           assert "of_phy_connect(eth->netdev[mac->id], phy_node," in link_connect_body
           assert "mtk_phy_link_adjust, 0, phy_mode" in link_connect_body
+
+          assert "mac->phymode = phy_mode;" in link_connect_body
+          assert link_connect_body.index("mac->phymode = phy_mode;") < link_connect_body.index("of_phy_connect(")
+          phy_config_body = function_body(source, "mtk_phy_configure(struct net_device *dev)")
+          assert "phydev->autoneg = AUTONEG_ENABLE;" in phy_config_body
+          assert "phydev->speed = 0;" in phy_config_body
+          assert "phydev->duplex = 0;" in phy_config_body
+          assert "phydev->advertising = phydev->supported | ADVERTISED_Autoneg;" in phy_config_body
+          assert "return phy_start_aneg(phydev);" in phy_config_body
+          assert "phy_start_aneg(dev->phydev);" not in source
+          assert "err = mtk_phy_configure(dev);" in phy_connect_body
+          assert phy_connect_body.index("mtk_phy_configure(dev)") < phy_connect_body.index("of_node_put(np);")
+          assert "if (dev->phydev)" in phy_connect_body
           assert "mtk_phy_print_status" not in source
           assert "static int mtk_phy_connect_node(" not in source
           assert "static void mtk_phy_print_status(" not in source
@@ -261,6 +274,13 @@ jobs:
           phy_start = open_body.index("phy_start(dev->phydev)")
           assert reconnect < disconnect < connect < release_node < failed_connect < failed_return < dma_start < phy_start
           assert open_body.count("of_node_put(np);") == 1
+
+          configure_runtime = open_body.index("err = mtk_phy_configure(dev);")
+          configure_error = open_body.index("if (err)", configure_runtime)
+          cleanup_runtime = open_body.index("phy_disconnect(dev->phydev)", configure_error)
+          retry_clear = open_body.index("mac->phy_init_retry = false;", cleanup_runtime)
+          assert release_node < configure_runtime < configure_error < cleanup_runtime < retry_clear < dma_start
+          assert "if (!err)" in open_body[connect:configure_runtime]
           assert "mtk_phy_link_connect_node(eth, mac, np);" in open_body
           pending_body = function_body(source, "mtk_pending_work(struct work_struct *work)")
           assert '#include "mtk_eth_restart_policy.h"' in source

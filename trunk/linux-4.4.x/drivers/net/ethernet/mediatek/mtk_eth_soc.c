@@ -521,7 +521,7 @@ static void mtk_phy_link_adjust(struct net_device *dev)
 }
 
 static int mtk_phy_link_connect_node(struct mtk_eth *eth, struct mtk_mac *mac,
-				                                     struct device_node *phy_node)
+				     struct device_node *phy_node)
 {
 	struct phy_device *phydev;
 	int phy_mode;
@@ -532,6 +532,8 @@ static int mtk_phy_link_connect_node(struct mtk_eth *eth, struct mtk_mac *mac,
 		return -EINVAL;
 	}
 
+	/* The link-adjust callback reads this on initial and runtime connects. */
+	mac->phymode = phy_mode;
 	phydev = of_phy_connect(eth->netdev[mac->id], phy_node,
 				mtk_phy_link_adjust, 0, phy_mode);
 	if (!phydev) {
@@ -545,6 +547,28 @@ static int mtk_phy_link_connect_node(struct mtk_eth *eth, struct mtk_mac *mac,
 		 phydev->drv->name);
 
 	return 0;
+}
+
+static int mtk_phy_configure(struct net_device *dev)
+{
+	struct phy_device *phydev = dev->phydev;
+
+	if (!phydev)
+		return -ENODEV;
+
+	phydev->autoneg = AUTONEG_ENABLE;
+	phydev->speed = 0;
+	phydev->duplex = 0;
+
+	if (!strncmp(phydev->drv->name, "Generic", 7))
+		phydev->supported |=
+			SUPPORTED_Pause | SUPPORTED_Asym_Pause;
+
+	phydev->supported &= PHY_GBIT_FEATURES | SUPPORTED_Pause |
+			     SUPPORTED_Asym_Pause;
+	phydev->advertising = phydev->supported | ADVERTISED_Autoneg;
+
+	return phy_start_aneg(phydev);
 }
 
 static int mtk_phy_connect(struct net_device *dev)
@@ -565,36 +589,25 @@ static int mtk_phy_connect(struct net_device *dev)
 	if (!np)
 		return -ENODEV;
 
-	mac->phymode = of_get_phy_mode(np);
-
 	/* couple phydev to net_device */
 	err = mtk_phy_link_connect_node(eth, mac, np);
 	if (err)
 		goto err_phy;
 
-	dev->phydev->autoneg = AUTONEG_ENABLE;
-	dev->phydev->speed = 0;
-	dev->phydev->duplex = 0;
-
-	if (!strncmp(dev->phydev->drv->name, "Generic", 7))
-		dev->phydev->supported |=
-			SUPPORTED_Pause | SUPPORTED_Asym_Pause;
-
-	dev->phydev->supported &= PHY_GBIT_FEATURES | SUPPORTED_Pause |
-				   SUPPORTED_Asym_Pause;
-	dev->phydev->advertising = dev->phydev->supported |
-				    ADVERTISED_Autoneg;
-	phy_start_aneg(dev->phydev);
+	err = mtk_phy_configure(dev);
+	if (err)
+		goto err_phy;
 
 	of_node_put(np);
-
 	return 0;
 
 err_phy:
+	if (dev->phydev)
+		phy_disconnect(dev->phydev);
 	if (of_phy_is_fixed_link(mac->of_node))
 		of_phy_deregister_fixed_link(mac->of_node);
 	of_node_put(np);
-	dev_err(eth->dev, "%s: invalid phy\n", __func__);
+	dev_err(eth->dev, "%s: PHY setup failed: %d\n", __func__, err);
 	return err;
 }
 
@@ -2130,8 +2143,13 @@ static int mtk_open(struct net_device *dev)
 			phy_disconnect(dev->phydev);
 		err = mtk_phy_link_connect_node(eth, mac, np);
 		of_node_put(np);
-		if (err)
+		if (!err)
+			err = mtk_phy_configure(dev);
+		if (err) {
+			if (dev->phydev)
+				phy_disconnect(dev->phydev);
 			return err;
+		}
 		/* phy_attach_direct() already initialized the replacement PHY. */
 		mac->phy_init_retry = false;
 	}
