@@ -1,3 +1,12 @@
+## 2026-12-06 — Tighten MAC text validation after the first regression exposed a gap
+
+- Exact `25861037576e4ce3315349f818bfeaa0c6e6bbfa` MAC workflow #47675230279 FAIL: the new test revealed that the first policy rejected length/sentinels but still accepted `00-11-22-33-44-55`. This is a real validation gap because `mac_conv2()` is defined for colon-separated hardware addresses and its conversion loop strips separators by fixed position.
+- Extended `mac_address_text_conversion_allowed()` to validate all 17 positions: separators must be colons and the other 12 characters must be ASCII hex digits, then reject the all-zero and broadcast sentinels. Added malformed-hex and misplaced-separator regressions and strengthened the source checker to assert syntax validation exists.
+- Other exact 258610 Actions at last refresh: process inventory #47675230080 PASS, AI docs #47675230321 PASS, workflow size guard #47675230127 PASS, MiniUPnP select #47675230101 PASS, USB modem #47675230086 PASS, PID1 mdev #47675230063 PASS, router-mode NVRAM #47675230112 PASS, crond #47675230116 PASS, EEPROM policy #47675230117 PASS, AP/router #47675230093 PASS, 802.1x #47675230106 PASS, WAN route #47675230130 PASS, WAN DHCP #47675230134, dnsmasq #47675230146 and MiniUPnP NFQUEUE #47675230172 PASS. Process lifecycle #47675230114, NVRAM audit #47675230255, USB storage #47675230266, watchdog #47675230073, MiniUPnP UDP #47675230261, firewall #47675230288 and HTTPD #47675230281 were still running/queued.
+- Exact 258610 XY-C1 #47675230276 was still in progress before target build steps 44–46; no L3 result claimed for 258610. New parser correction Actions pending. Exact 7f parent XY-C1 #47673931116 had Build/TRX/artifact PASS (L3 only for 7f); physical router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Fix mac_conv2 sentinel filtering before conversion
 
 - The legacy `mac_conv2()` helper checked `buf` for the all-zero and broadcast MAC sentinels immediately after setting `buf[0] = 0`. Those comparisons could never reject either address, so both sentinel inputs were copied into the compact hardware-address output instead of producing an empty value.

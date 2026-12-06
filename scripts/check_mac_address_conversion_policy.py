@@ -28,6 +28,9 @@ def main() -> None:
 
     assert '#include "mac_address_conversion_policy.h"' in source
     assert "mac_address_text_conversion_allowed(mac)" in body
+    policy = (ROOT / "trunk/user/rc/src/mac_address_conversion_policy.h").read_text(encoding="utf-8")
+    assert "address[i] != ':'" in policy
+    assert "mac_address_text_is_hex_digit" in policy
     assert body.index("mac_address_text_conversion_allowed(mac)") < body.index("for(i = 0")
     assert "strcasecmp(buf," not in body and "strcmp(buf," not in body
     assert "trunk/user/rc/src/tests/mac_address_conversion_policy.c" in workflow

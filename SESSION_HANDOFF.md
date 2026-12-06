@@ -1,29 +1,27 @@
 ## Current repository state
 
-- Previous main parent for the active source fix: `7f689b47e9e8fe8726726706e4e87fe906d781a3`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged and read-only.
-- USB NDIS interface-probe tri-state implementation `b91bf4839a9eb12e3d000739567f4fca98e4a7ba`: only ENODEV proves absence; other ioctl errors remain UNKNOWN and propagate. Its C policy tests cover present/down, ENODEV, EACCES, EIO, missing errno and invalid arguments.
-- The production RC include fix is `7f689b47e9e8fe8726726706e4e87fe906d781a3`: `usb_modem.c` now includes the shared `usb_modem_wan_policy.h` static-inline helper, and the source checker enforces that include. Exact 7f USB NDIS identity #47673930885, WAN teardown #47673930871, firewall #47673930922, process inventory #47673931037 and lifecycle #47673930942, WAN route #47673930867, WAN DHCP callback #47673931065, AP/router status #47673930948, NVRAM transaction audit #47673930902, HTTPD auth #47673930875, 802.1x #47673930894, PPP options #47673930958, detect_link #47673930906, MiniUPnP NFQUEUE/select/UDP #47673930913/#47673930869/#47673930923, and AI docs #47673931024 all PASS.
-- Exact 7f XY-C1 #47673931116 PASS: target Build step 44, TRX verification step 45 and artifact upload step 46 completed successfully. Firmware L3 is verified for exactly 7f; physical router L4 remains NOT VERIFIED.
-- New source defect fixed from parent 7f: `mac_conv2()` tested the zero/broadcast sentinels against its still-empty output buffer before copying from the input. A small policy now validates the source MAC and the converter leaves sentinel inputs empty. The GNU89 ASan/UBSan test and source-contract checker are added with a dedicated workflow. Exact-head validation for the new SHA is pending.
+- Parent of the MAC parser correction: `25861037576e4ce3315349f818bfeaa0c6e6bbfa`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, unchanged and read-only.
+- USB NDIS tri-state presence fix is `b91bf4839a9eb12e3d000739567f4fca98e4a7ba`: only ENODEV is conclusive absence; EACCES/EIO and other probe errors remain unknown and propagate.
+- Production RC link fix `7f689b47e9e8fe8726726706e4e87fe906d781a3`: `usb_modem.c` includes the static-inline `usb_modem_wan_policy.h`; exact USB modem, WAN, firewall, process, NVRAM, AP/router, HTTPD, DHCP callback, 802.1x, PPP, detect_link, MiniUPnP and AI docs host Actions PASS; exact XY-C1 #47673931116 Build/TRX/artifact PASS (L3 only for exact 7f).
+- MAC sentinel bugfix first pass `25861037576e4ce3315349f818bfeaa0c6e6bbfa`: `mac_conv2()` now tests source before conversion. Its dedicated host workflow exposed that the policy still allowed incorrectly hyphenated text. Exact MAC workflow #47675230279 FAIL on `00-11-22-33-44-55`; the source gate failed earlier than the checker. Other exact-SHA Actions listed as successful in dev_log; several remained running/queued at last refresh. Exact XY-C1 #47675230276 had not yet reached target Build step 44, so no L3 for 258610.
+- Current follow-up fixes the policy, test and source checker: enforce colon at positions 2/5/8/11/14, ASCII hex in the other 12 positions, then reject zero/broadcast sentinels. Exact follow-up SHA and Actions are to be recorded after commit/poll.
+- Physical router L4 remains NOT VERIFIED.
 
 ## Active task
 
-1. Fetch live main and inspect exact-SHA `mac-address-conversion` regression. Confirm the sentinel tests and source contract PASS.
-2. Inspect the exact-SHA XY-C1 workflow; because `common_ex.c` and the policy header are production inputs, require Build, TRX and artifact upload before claiming L3 for the new SHA.
-3. Continue with another clearly source-backed reliability defect only after these checks; keep atomic commits and the frozen backup immutable.
+1. Verify the strict MAC parser policy with GNU89 ASan/UBSan and the source checker on the follow-up exact SHA.
+2. Refresh exact 258610 XY-C1 run #47675230276 and subsequent follow-up XY run. Record whether Build/TRX/artifact passed for each SHA; don't claim L3 unless all three pass for one exact SHA.
+3. Continue independent caller-backed fixes; keep atomic main-only commits and frozen backup immutable.
 
 ## Verification boundary
 
-- Exact `7f689b47e9e8fe8726726706e4e87fe906d781a3`: all host workflows enumerated above PASS; XY-C1 #47673931116 Build/TRX/artifact all PASS. Firmware L3 only for this exact SHA.
-- Exact `32fb8effde2da623ef049a91bc8f581db4cd366c`: host modem/firewall/process/WAN/MiniUPnP/HTTPD/AI regressions PASS; XY-C1 #47673182818 failed at RC link because `usb_modem.c` omitted the static-inline policy header; target steps passed only after the 7f include fix.
-- Exact `b91bf4839a9eb12e3d000739567f4fca98e4a7ba`: WAN interface teardown #47672562242 PASS; no firmware L3 claim.
-- Exact `25b081cc60dda8abb70548a2eeb7fc787fab9f53`: XY-C1 #47670948018 Build/TRX/artifact PASS, L3 only for that SHA.
-- Exact `23dc4bc4e915c15b4ed5a3c86a204eb87e0c2391`: XY-C1 #47669807540 Build/TRX/artifact PASS, L3 only for that SHA.
-- Current mac_conv2 sentinel-filtering commit: exact-head MAC regression and XY-C1 Actions pending. Physical-router L4 remains NOT VERIFIED.
+- Exact `7f689b47e9e8fe8726726706e4e87fe906d781a3`: host regressions recorded above PASS; XY-C1 #47673931116 Build, TRX and artifact upload PASS; L3 only for 7f.
+- Exact `25861037576e4ce3315349f818bfeaa0c6e6bbfa`: MAC workflow #47675230279 FAIL because a hyphen-delimited address passed length-only validation. Process inventory #47675230080, AI docs #47675230321, file-size guard #47675230127, MiniUPnP select #47675230101, USB modem #47675230086, PID1 mdev #47675230063, router-mode update #47675230112, crond #47675230116, EEPROM policy #47675230117, AP/router #47675230093, 802.1x #47675230106, WAN route #47675230130, WAN DHCP #47675230134, dnsmasq #47675230146 and MiniUPnP NFQUEUE #47675230172 PASS. Process lifecycle #47675230114, NVRAM audit #47675230255, USB storage #47675230266, watchdog #47675230073, MiniUPnP UDP #47675230261, firewall #47675230288, HTTPD #47675230281 were running/queued at last refresh. XY-C1 #47675230276 in progress before Build/TRX/artifact.
+- Current strict MAC validation follow-up: pending exact-SHA Actions. Physical L4 unverified.
 
 ## Exact first action for the next GPT
 
-Read live main and refresh exact-SHA `mac-address-conversion` and XY-C1 runs. Confirm the sentinel regression passes, then ensure the XY-C1 build, TRX and artifact all pass for the same SHA. Continue only after that with a distinct caller-backed issue.
+Fetch live main SHA, then poll the strict MAC parser workflow and the current XY-C1 workflow exact to that SHA. Inspect any failures rather than only run conclusion. Confirm colon/hex validation, zero/broadcast sentinel handling, Build, TRX and artifact. Then continue another independent source-backed fix.
 
 ## Mandatory handoff checkpoint
 

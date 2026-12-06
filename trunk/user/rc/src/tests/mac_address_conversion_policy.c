@@ -17,6 +17,8 @@ main(void)
 	assert(!mac_address_text_conversion_allowed(""));
 	assert(!mac_address_text_conversion_allowed("00:11:22:33:44:5"));
 	assert(!mac_address_text_conversion_allowed("00-11-22-33-44-55"));
+	assert(!mac_address_text_conversion_allowed("00:11:22:33:44:5g"));
+	assert(!mac_address_text_conversion_allowed("00:11:22:33:44:5:"));
 
 	puts("MAC address sentinel conversion policy regression: PASS");
 	return 0;

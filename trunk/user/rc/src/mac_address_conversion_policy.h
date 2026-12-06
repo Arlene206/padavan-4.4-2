@@ -11,10 +11,29 @@
  * the destination buffer before conversion only ever tests the empty string.
  */
 static inline int
+mac_address_text_is_hex_digit(unsigned char value)
+{
+	return (value >= '0' && value <= '9') ||
+	       (value >= 'a' && value <= 'f') ||
+	       (value >= 'A' && value <= 'F');
+}
+
+static inline int
 mac_address_text_conversion_allowed(const char *address)
 {
+	unsigned int i;
+
 	if (!address || strlen(address) != 17)
 		return 0;
+	for (i = 0; i < 17; ++i) {
+		if (i % 3 == 2) {
+			if (address[i] != ':')
+				return 0;
+		} else if (!mac_address_text_is_hex_digit(
+				   (unsigned char)address[i])) {
+			return 0;
+		}
+	}
 	if (strcasecmp(address, "FF:FF:FF:FF:FF:FF") == 0 ||
 	    strcmp(address, "00:00:00:00:00:00") == 0)
 		return 0;
