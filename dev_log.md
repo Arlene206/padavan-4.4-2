@@ -1,3 +1,9 @@
+## 2026-12-06 18:43 CST (UTC+8) — Match the mandatory handoff section heading
+
+- Exact main `278bd8bc0058d6c80c307f1626e23fb546a38020`: AI handoff #47639853725 failed with `handoff missing required section: ## Exact first action for the next GPT`. The content existed, but its heading omitted the required words `the next`.
+- Corrected only the heading to the validator's exact required section title. The prior commit already restored the full-tree one-atomic-main-commit, context-exhaustion, and mandatory conditional-checkpoint clauses.
+- Exact-head AI rerun pending. USB storage #47639853769 and HTTPD #47639853777 are running; XY-C1 #47639853826 is at cache setup, Build/TRX/artifact still pending.
+
 ## 2026-12-06 18:41 CST (UTC+8) — Match the eject errno checker to the partition-header fallback
 
 - Exact SHA `736ee48be1cf292db6b9ef8ab3c644e592b0d468`: USB storage hotplug #47639503172 failed only in `scripts/check_storage_safe_remove.py`'s source-order requirement for `storage_stage_ejected_partitions()`. The checker required the literal `saved_errno = EIO;`, but the implementation correctly differentiates an absent `/proc/partitions` header as EINVAL and a malformed inventory after a valid header as EIO via `saved_errno = header_seen ? EIO : EINVAL;`.

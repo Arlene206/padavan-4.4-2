@@ -18,7 +18,7 @@
 - Exact 736ee48b: YAML validator #47639503166 PASS, HTTPD #47639503095 PASS, workflow-size guard #47639503179 PASS; storage-hotplug #47639503172 FAIL in the checker because its fallback assertion did not accept `header_seen ? EIO : EINVAL`. The checker correction is this commit. AI docs #47639503173 initially failed because the handoff lacked the mandatory checkpoint sentence; exact required checkpoint restored in 70af, and missing `one atomic main commit` / `Before context exhaustion` restored in ddd.
 - Exact ddd AI handoff #47639732377 was queued at last check; all exact-head CI for this storage checker correction is pending. MIPS/uClibc runtime and physical-router L4 NOT VERIFIED.
 
-## Exact first action for next GPT
+## Exact first action for the next GPT
 
 Fetch live main and exact-head Actions. Inspect YAML validator, HTTPD, USB storage hotplug, AI docs, and XY-C1. Confirm both updated assertions run and pass after parsing. Continue one independent source task if some checks are pending.
 
