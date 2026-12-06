@@ -621,9 +621,8 @@ else
 	echo "AliDDNS new-lock cooldown returned an error" >&2
 	exit 1
 fi
-[ "$(wc -l < "$RELOCK_CAT_LOG")" -eq 1 ] &&
-	[ "$(sed -n '1p' "$RELOCK_CAT_LOG")" = "$ALIDDNS_RELOCK_PATH" ] || {
-	echo "AliDDNS new-lock cooldown split a pathname containing spaces" >&2
+[ "$(wc -l < "$RELOCK_CAT_LOG")" -eq 0 ] || {
+	echo "AliDDNS new-lock cooldown attempted to read a lock before it existed" >&2
 	exit 1
 }
 [ "$(command cat "$ALIDDNS_RELOCK_PATH")" = "18" ] || {

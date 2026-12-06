@@ -1,3 +1,9 @@
+## 2026-12-06 19:08 CST (UTC+8) — Correct the new-lock retry test to avoid reading a missing file
+
+- Exact 4a run #47642051513 proved the symlink, secrecy, oversized, multiline and valid-19 lock-reader cases passed, then failed with `AliDDNS new-lock cooldown split a pathname containing spaces`. The implementation correctly returns the dedicated missing-lock status before calling `cat`; the test's expected one read was stale and impossible for this branch.
+- Updated the newly-created-lock case to require zero reads before creation, then retain the direct assertion that the full path containing spaces contains countdown `18`. The existing-lock branch still records exactly one `cat` invocation with one quoted path. This strengthens the expected no-read-before-create behavior without weakening path preservation.
+- Exact 4a process-lifecycle workflow #47642051554 failed at the same embedded AliDDNS assertion; 4a XY-C1 #47642051642 was still building with TRX/artifact pending. The source-checker variable-order fix is in parent `fb69c7985ce0c5225b385ff108b8230a0cc4c3e3`; this test correction needs exact-head AliDDNS and process-lifecycle reruns. Hardware L4 NOT VERIFIED.
+
 ## 2026-12-06 19:07 CST (UTC+8) — Fix AliDDNS retry-lock checker ordering and expansion contract
 
 - Main `4a4981304c91fabb089464f6bdc49ec6b3a7b787` corrected the retry-lock reader's two escaped shell parameter expansions after exact run #47641844191 failed the planted-symlink regression.
