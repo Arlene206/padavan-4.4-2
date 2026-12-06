@@ -1314,8 +1314,12 @@ restart_switch_config_vlan(void)
 
 #if !defined (USE_GMAC2_TO_GPHY) && !defined (USE_GMAC2_TO_GSW)
 	pvid_wan_before = phy_vlan_pvid_wan_get();
-	start_status = rc_first_service_start_status(
-		start_status, switch_status_vlan_pvid_read_error(pvid_wan_before, 0));
+	if (pvid_wan_before < 0) {
+		logmessage(LOGNAME,
+			   "switch VLAN restart aborted because WAN PVID cannot be read (status=%d)",
+			   pvid_wan_before);
+		return pvid_wan_before;
+	}
 #endif
 
 	notify_reset_detect_link();
@@ -1335,14 +1339,21 @@ restart_switch_config_vlan(void)
 #if !defined (USE_GMAC2_TO_GPHY) && !defined (USE_GMAC2_TO_GSW)
 	if (operation_status == 0) {
 		pvid_wan_after = phy_vlan_pvid_wan_get();
-		if (pvid_wan_before < 0 || pvid_wan_after < 0) {
+		if (pvid_wan_after < 0) {
 			start_status = rc_first_service_start_status(
 				start_status, switch_status_vlan_pvid_read_error(
 					pvid_wan_before, pvid_wan_after));
-			logmessage(LOGNAME, "unable to compare WAN switch PVID after VLAN reconfiguration (%d, %d)",
-				   pvid_wan_before, pvid_wan_after);
-		} else if (switch_status_vlan_pvid_changed(pvid_wan_before, pvid_wan_after)) {
+			logmessage(LOGNAME,
+				   "WAN PVID sample failed after VLAN reconfiguration (%d); forcing WAN restart",
+				   pvid_wan_after);
+		}
+		if (switch_status_vlan_pvid_restart_required(
+			    pvid_wan_before, pvid_wan_after)) {
 			operation_status = full_restart_wan();
+			if (operation_status != 0)
+				logmessage(LOGNAME,
+					   "WAN restart after VLAN/PVID reconciliation failed (status=%d)",
+					   operation_status);
 			start_status = rc_first_service_start_status(start_status, operation_status);
 		}
 	}

@@ -149,6 +149,17 @@ test_failed_pvid_samples_preserve_first_read_error(void)
     return 0;
 }
 
+static int
+test_unknown_pvid_after_vlan_change_requires_wan_reconciliation(void)
+{
+    CHECK(switch_status_vlan_pvid_restart_required(2, 2) == 0);
+    CHECK(switch_status_vlan_pvid_restart_required(2, 3) == 1);
+    CHECK(switch_status_vlan_pvid_restart_required(-EIO, 2) == 1);
+    CHECK(switch_status_vlan_pvid_restart_required(2, -EIO) == 1);
+    CHECK(switch_status_vlan_pvid_restart_required(-ENODEV, -EIO) == 1);
+    return 0;
+}
+
 
 static int
 test_link_refresh_retries_failed_switch_reads(void)
@@ -209,6 +220,7 @@ main(void)
     CHECK(test_vlan_fallback_rejects_failed_or_invalid_pvid() == 0);
     CHECK(test_failed_pvid_samples_do_not_signal_vlan_change() == 0);
     CHECK(test_failed_pvid_samples_preserve_first_read_error() == 0);
+    CHECK(test_unknown_pvid_after_vlan_change_requires_wan_reconciliation() == 0);
     CHECK(test_link_refresh_retries_failed_switch_reads() == 0);
     CHECK(test_igmp_static_port_mask_bounds_and_disable_sentinel() == 0);
     puts("Switch status error propagation and link-refresh retry policy: PASS");

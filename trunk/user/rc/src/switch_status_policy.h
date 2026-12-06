@@ -99,6 +99,14 @@ switch_status_vlan_pvid_changed(int previous_result, int current_result)
             previous_result != current_result);
 }
 
+/* After VLAN mutation, unknown PVID state requires conservative WAN reconciliation. */
+static inline int
+switch_status_vlan_pvid_restart_required(int previous_result, int current_result)
+{
+    return (previous_result < 0 || current_result < 0 ||
+            switch_status_vlan_pvid_changed(previous_result, current_result));
+}
+
 /* Return the first failed sample from a WAN-PVID comparison. */
 static inline int
 switch_status_vlan_pvid_read_error(int previous_result, int current_result)
