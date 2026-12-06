@@ -2963,12 +2963,17 @@ config_apcli_wisp(void)
 static int
 wait_apcli_connected(const char *ifname, int wait_sec)
 {
-	int i;
+	int i, connected, status;
 
 	for (i = 0; i <= (wait_sec * 2); i++) {
 		if (service_wait_microseconds(500000U) != 0)
 			return -1;
-		if (get_apcli_connected(ifname))
+		status = get_apcli_connected_status(ifname, &connected);
+		if (status != 0) {
+			errno = status;
+			return -1;
+		}
+		if (connected)
 			return 1;
 	}
 

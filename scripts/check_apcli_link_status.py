@@ -51,6 +51,14 @@ def main() -> None:
     assert "if (status != 0)" in wisp_body
     assert "return status;" in wisp_body
 
+    wait_body = function_body(wan, "wait_apcli_connected(const char *ifname, int wait_sec)")
+    assert "get_apcli_connected_status(ifname, &connected)" in wait_body
+    assert "if (status != 0)" in wait_body
+    assert "errno = status;" in wait_body
+    assert "return -1;" in wait_body
+    assert "get_apcli_connected(ifname)" not in wait_body
+    assert "rc_wan_apcli_wait_status(wait_apcli_connected(ifname, 3))" in wan
+
     assert "trunk/user/rc/src/ralink.c" in workflow
     assert "trunk/user/rc/src/net_wan.c" in workflow
     assert "trunk/user/rc/src/tests/wireless_ioctl_policy.c" in workflow
