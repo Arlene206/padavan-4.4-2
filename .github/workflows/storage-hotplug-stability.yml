@@ -2650,11 +2650,6 @@ jobs:
               assert push_filters.count(header_path) == 1
               assert pr_filters.count(header_path) == 1
 
-          print("USB storage hotplug full caller graph, lock ordering and teardown contracts: PASS")
-          PY
-
-      - name: Verify checked storage eject and firmware persistence gates
-        run: python3 scripts/check_storage_safe_remove.py + optware_file + '" file' in opt_mount
           assert "Optware bind tree rejects symlinked path components and output leaves: PASS" in opt_startup_test
 
           # Shutdown must honor opt-umount's nonblocking lifecycle-lock result

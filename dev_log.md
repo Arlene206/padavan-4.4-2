@@ -1,3 +1,11 @@
+## 2026-12-06 UTC — Restore the storage workflow Python heredoc boundary
+
+- Ruby Psych validation of exact SHA `a219a075c7b1f384b30d670f251069bcdf78f690` found invalid YAML at line 2658. A premature `PY` terminator and duplicated step header split roughly 550 lines of Python source-contract assertions out of the inline checker; the next `run:` command was consequently corrupted and GitHub created a failed zero-job storage workflow.
+- Keep the Optware path, asynchronous RWFS startup/shutdown, spindown, and NFS caller assertions inside the original Python heredoc, remove the premature terminator and malformed duplicate step, and retain the single final `PY` plus the separate `check_storage_safe_remove.py` step.
+- The independent YAML validator is now in place; exact-head validator and storage regression Actions must pass before treating this workflow as repaired. No firmware or hardware result is inferred from YAML parsing.
+
+---
+
 ## 2026-12-06 UTC — Diagnose storage workflow runs that fail before job creation
 
 - Storage workflow runs on several successive main SHAs (including `d363f13be4d66ddbd72fe3e6d001b102473a2dbb`) are reported as immediate failures with zero jobs and no job logs, while peer workflows on those SHAs execute normally. The storage workflow is below GitHub's documented 500 KB workflow-file trigger limit, so size alone does not explain the result.
