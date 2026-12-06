@@ -201,6 +201,16 @@ if [ -n "${MOCK_MV_RACE_TARGET:-}" ]; then
 		unset MOCK_MV_RACE_TARGET
 	fi
 fi
+if [ -n "${MOCK_MV_RACE_FILE_TARGET:-}" ]; then
+	case "$destination" in
+		/*) destination_path=$destination ;;
+		*) destination_path="$PWD/$destination" ;;
+	esac
+	if [ "$destination_path" = "$MOCK_MV_RACE_FILE_TARGET" ]; then
+		printf "%s\\n" "preserve raced DH target" > "$destination_path"
+		unset MOCK_MV_RACE_FILE_TARGET
+	fi
+fi
 exec /bin/mv "$@"
 MOCK_MV
 chmod 755 "$TMP/bin/mv"
@@ -386,6 +396,20 @@ if find "$SERVER_DIR" -maxdepth 1 -type d -name '.dh1024.pem.*' -print | grep -q
 	exit 1
 fi
 rmdir "$SERVER_DIR/dh1024.pem"
+
+# A regular file that appears during DH generation must not be overwritten.
+if MOCK_MV_RACE_FILE_TARGET="$SERVER_DIR/dh1024.pem" \\
+	OPENSSL_MODE_LOG="$TMP/modes.log" OPENSSL_ARGS_LOG="$TMP/args.log" \\
+	PATH="$TMP/bin:$PATH" bash "$TMP/openvpn-cert-test.sh" server >/dev/null 2>&1; then
+	echo "OpenVPN overwrote a regular DH target raced into dh1024.pem" >&2
+	exit 1
+fi
+[ "$(cat "$SERVER_DIR/dh1024.pem")" = "preserve raced DH target" ]
+if find "$SERVER_DIR" -maxdepth 1 -type d -name ".dh1024.pem.*" -print | grep -q .; then
+	echo "DH stage leaked after regular-file destination race" >&2
+	exit 1
+fi
+rm -f "$SERVER_DIR/dh1024.pem"
 
 run_server
 

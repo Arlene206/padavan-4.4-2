@@ -1,3 +1,11 @@
+## 2026-12-06 UTC — Reject raced regular-file DH parameter destinations
+
+- `make_dh()` staged and verified generated parameters but unconditionally used `mv -fT` after its initial destination check. A regular file created at `dh1024.pem` while expensive DH generation ran could therefore be silently overwritten; the existing regression covered only a raced directory.
+- Snapshot the original leaf identity before reading/generating. Revalidate the destination after generation; when initially absent, publish with `mv -nT` and check the stage postcondition, while weak existing parameters are replaced only if their identity is unchanged.
+- Extend the fake `mv` race injector with a regular-file case. The regression requires the concurrently created file contents to survive, the generator to fail closed, and the private stage directory to be removed.
+- Exact OpenVPN certificate Actions and XY-C1 firmware validation are required.
+
+---
 ## 2026-12-06 UTC — Clean up newly generated OpenVPN keys that fail RSA inspection
 
 - After key generation, `make_cert()` distinguishes new from reused key files for mode-hardening failures, but RSA metadata parse/strength failures still returned without discarding a newly generated untrusted key.

@@ -1005,9 +1005,17 @@ func_cleanup_dh_stage() {
 }
 
 make_dh() {
-  local dh_status dh_tmp dh_tmp_dir dh_stage_dir dh_bits
+  local dh_status dh_tmp dh_tmp_dir dh_stage_dir dh_bits dh_target_identity dh_current_identity
 
   func_validate_write_target "dh1024.pem" || return $?
+  dh_target_identity=absent
+  if [ -e dh1024.pem ] || [ -L dh1024.pem ]; then
+    dh_target_identity=$(stat -c '%d:%i:%h:%u:%a:%s:%y:%z' dh1024.pem) || {
+      dh_status=$?
+      echo "Error: cannot snapshot existing DH parameters (status=$dh_status)" >&2
+      return "$dh_status"
+    }
+  fi
   if [ -s dh1024.pem ]; then
     dh_bits=$(openssl dhparam -in dh1024.pem -text -noout 2>/dev/null |
       awk '/DH Parameters: \([0-9][0-9]* bit/ {
@@ -1093,7 +1101,50 @@ make_dh() {
     echo "Error: cannot protect temporary DH parameters (status=$dh_status)" >&2
     return "$dh_status"
   fi
-  if mv -fT "$dh_tmp" dh1024.pem; then :
+  if func_validate_write_target "dh1024.pem"; then :; else
+    dh_status=$?
+    func_cleanup_dh_stage || :
+    echo "Error: DH parameter destination became unsafe during generation (status=$dh_status)" >&2
+    return "$dh_status"
+  fi
+  if [ "$dh_target_identity" = "absent" ]; then
+    if [ -e dh1024.pem ] || [ -L dh1024.pem ]; then
+      func_cleanup_dh_stage || :
+      echo "Error: DH parameter destination appeared during generation" >&2
+      return 1
+    fi
+    if mv -nT "$dh_tmp" dh1024.pem; then :
+    else
+      dh_status=$?
+      func_cleanup_dh_stage || :
+      echo "Error: cannot publish DH parameters (status=$dh_status)" >&2
+      return "$dh_status"
+    fi
+    if [ -e "$dh_tmp" ] || [ -L "$dh_tmp" ]; then
+      func_cleanup_dh_stage || :
+      echo "Error: DH parameter destination appeared during atomic publication" >&2
+      return 1
+    fi
+  else
+    dh_current_identity=$(stat -c '%d:%i:%h:%u:%a:%s:%y:%z' dh1024.pem) || {
+      dh_status=$?
+      func_cleanup_dh_stage || :
+      echo "Error: cannot recheck existing DH parameters (status=$dh_status)" >&2
+      return "$dh_status"
+    }
+    if [ "$dh_current_identity" != "$dh_target_identity" ]; then
+      func_cleanup_dh_stage || :
+      echo "Error: DH parameter destination changed during generation" >&2
+      return 1
+    fi
+    if mv -fT "$dh_tmp" dh1024.pem; then :
+    else
+      dh_status=$?
+      func_cleanup_dh_stage || :
+      echo "Error: cannot publish DH parameters (status=$dh_status)" >&2
+      return "$dh_status"
+    fi
+  fi
   else
     dh_status=$?
     func_cleanup_dh_stage || :
