@@ -346,6 +346,58 @@ fi
 [ "$(stat -c %h "$tmp/external/frp-hardlink-target")" = 2 ]
 echo "copyscripts sensitive existing-file hard-link rejection: PASS"
 
+# Simulate a concurrent publisher winning after our initial ENOENT check but
+# before ln(2). A safe standalone regular file may win; a hard link may not.
+COPYSCRIPTS_TEST_RACE_TARGET=
+COPYSCRIPTS_TEST_RACE_KIND=
+COPYSCRIPTS_TEST_RACE_SOURCE=
+ln() {
+	if [ "$#" -eq 2 ] && [ "$2" = "$COPYSCRIPTS_TEST_RACE_TARGET" ]; then
+		case "$COPYSCRIPTS_TEST_RACE_KIND" in
+			regular)
+				printf 'concurrent FRP credentials\n' > "$2" || return 1
+				chmod 644 "$2" || return 1
+				;;
+			hardlink)
+				command ln "$COPYSCRIPTS_TEST_RACE_SOURCE" "$2" || return 1
+				;;
+			*)
+				return 1
+				;;
+		esac
+		return 1
+	fi
+	command ln "$@"
+}
+
+COPYSCRIPTS_TEST_RACE_TARGET="$tmp/storage/frp-race-regular.sh"
+COPYSCRIPTS_TEST_RACE_KIND=regular
+copyscripts_seed_status=0
+seed_storage_file "$tmp/source.sh" "$COPYSCRIPTS_TEST_RACE_TARGET" 700 1
+[ "$copyscripts_seed_status" -eq 0 ]
+[ "$(cat "$COPYSCRIPTS_TEST_RACE_TARGET")" = "concurrent FRP credentials" ]
+[ "$(stat -c %a "$COPYSCRIPTS_TEST_RACE_TARGET")" = 700 ]
+[ "$(stat -c %h "$COPYSCRIPTS_TEST_RACE_TARGET")" = 1 ]
+[ "$(find "$tmp/storage" -type d -name 'frp-race-regular.sh.stage.*' | wc -l)" -eq 0 ]
+
+printf 'outside FRP race sentinel\n' > "$tmp/external/frp-race-hardlink-target"
+chmod 644 "$tmp/external/frp-race-hardlink-target"
+COPYSCRIPTS_TEST_RACE_TARGET="$tmp/storage/frp-race-hardlink.sh"
+COPYSCRIPTS_TEST_RACE_KIND=hardlink
+COPYSCRIPTS_TEST_RACE_SOURCE="$tmp/external/frp-race-hardlink-target"
+copyscripts_seed_status=0
+if seed_storage_file "$tmp/source.sh" "$COPYSCRIPTS_TEST_RACE_TARGET" 700 1; then
+	echo "concurrently published hard-linked FRP credentials were accepted" >&2
+	exit 1
+fi
+[ "$copyscripts_seed_status" -eq 1 ]
+[ "$(cat "$tmp/external/frp-race-hardlink-target")" = "outside FRP race sentinel" ]
+[ "$(stat -c %a "$tmp/external/frp-race-hardlink-target")" = 644 ]
+[ "$(stat -c %h "$tmp/external/frp-race-hardlink-target")" = 2 ]
+[ "$(find "$tmp/storage" -type d -name 'frp-race-hardlink.sh.stage.*' | wc -l)" -eq 0 ]
+echo "copyscripts concurrent sensitive publication hard-link rejection: PASS"
+unset -f ln
+
 # A failed private-mode repair must block boot preparation.
 printf 'operator FRP credentials\n' > "$tmp/storage/frp-mode-failure.sh"
 chmod 644 "$tmp/storage/frp-mode-failure.sh"

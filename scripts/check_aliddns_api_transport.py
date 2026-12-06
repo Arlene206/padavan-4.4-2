@@ -750,6 +750,12 @@ storage_directory = function_body(copy_scripts, "ensure_storage_subdir() {")
 ca_install = function_body(copy_scripts, "install_ca_trust_store() {")
 seed_stage_cleanup = function_body(copy_scripts, "cleanup_seed_storage_stage() {")
 seed_storage = function_body(copy_scripts, "seed_storage_file() {")
+seed_race_link = seed_storage.index('if ! ln "$copyscripts_staged_path" "$copyscripts_destination_path"; then')
+seed_race_uid = seed_storage.index('copyscripts_race_uid=$(id -u)', seed_race_link)
+seed_race_stat = seed_storage.index('copyscripts_race_info=$(stat -c \'%u %h\' "$copyscripts_destination_path")', seed_race_link)
+seed_race_owner_check = seed_storage.index('[ "$1" != "$copyscripts_race_uid" ]', seed_race_stat)
+seed_race_nlink_check = seed_storage.index('[ "$2" != 1 ]', seed_race_stat)
+seed_race_chmod = seed_storage.index('! chmod "$copyscripts_file_mode" "$copyscripts_destination_path"', seed_race_link)
 rc_router = function_body(rc, "init_router(void)")
 rc_router_compact = "".join(rc_router.split())
 require('if [ -L "$copyscripts_child_parent" ] || [ ! -d "$copyscripts_child_parent" ]; then' in trusted_directory and
@@ -808,8 +814,12 @@ require("# CONFIG_MKTEMP is not set" in busybox_config and
         'copyscripts_existing_uid=$(id -u)' in seed_storage and
         'stat -c \'%u %h\' "$copyscripts_destination_path"' in seed_storage and
         '[ "$2" != 1 ]' in seed_storage and
+        seed_race_link < seed_race_uid < seed_race_stat < seed_race_owner_check < seed_race_nlink_check < seed_race_chmod and
+        '[ "$2" != 1 ]' in seed_storage[seed_race_stat:seed_race_chmod] and
         'copyscripts_seed_status=1' in seed_storage and
         "copyscripts sensitive existing-file hard-link rejection: PASS" in ca_status_test and
+        'COPYSCRIPTS_TEST_RACE_KIND=hardlink' in ca_status_test and
+        "copyscripts concurrent sensitive publication hard-link rejection: PASS" in ca_status_test and
         'rm -f "$copyscripts_cleanup_stage_file"' in seed_stage_cleanup and
         'rmdir "$copyscripts_cleanup_stage_dir"' in seed_stage_cleanup and
         "copyscripts default-file staging with BusyBox mkdir (mktemp disabled): PASS" in ca_status_test,

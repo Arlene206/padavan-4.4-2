@@ -1,3 +1,11 @@
+## 2026-12-06 — Revalidate raced FRP credential destinations before chmod
+
+- Exact main `af4caf6da09219c3823f0df60143b0845b806e06` host/source-contract Actions passed: USB modem #47683735726, Firewall Startup #47683735819, AI handoff #47683735664, HTTPD #47683735672, Process inventory #47683735703, WAN DHCP #47683735751, WAN route #47683735722, 802.1x #47683735724, MiniUPnP select #47683735704, UDP #47683735684 and NFQUEUE #47683735717. IPv6 checker had already passed on #47683532144 at `0284445c`. XY-C1 #47683735651 was still building; TRX and artifact steps had not started, so this SHA is not L3-verified.
+- P2 review found an EEXIST race in `seed_storage_file()`: after the initial absent-target check, another writer could publish a regular hard link before the exclusive `ln`; the concurrent-winner branch then called `chmod 0700` without repeating the existing owner/nlink guard. Since chmod follows hard links, this could change permissions on another inode name.
+- The concurrent-winner path now repeats current-UID and single-link checks before chmod. A fault-injected shell regression covers a safe concurrent regular file (accepted/private) and a concurrent external hard link (rejected, outside inode mode/content unchanged); the AliDDNS checker enforces validation-before-chmod ordering. Exact new-head Actions pending; router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Correct FTP checker spacing and restore mandatory handoff contract
 
 - Exact checker-sync commit `0284445c` made the IPv6 service-type workflow PASS. USB modem and Firewall Startup advanced past the previous stale helper signature, then failed because the new FTP policy assertions omitted the source's spaces after commas and around comparison operators; the checker compacts whitespace to single spaces.

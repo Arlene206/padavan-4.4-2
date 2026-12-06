@@ -877,7 +877,7 @@ Current implementation checkpoint (2026-11-23):
 
 4. **P1 — Network, wireless and router-state consistency.** Trace checked configuration snapshots through WAN transitions, wireless restart/reload, firewall and bridge operations. Backend read errors must not become “disabled”, “absent” or empty configuration; reject unsafe selectors before side effects and keep rollback errors from masking the primary failure. Existing closed slices remain closed unless new evidence identifies a regression.
 
-5. **P2 — Privileged storage and configuration boundaries.** Inspect remaining writers for symlink/hard-link substitution, unsafe path components, predictable temporary files, partial writes, durability gaps and incomplete rollback. Add focused fault-injection regressions at the production caller boundary rather than relying only on helper tests.
+5. **P2 — Privileged storage and configuration boundaries.** The FRP sensitive-default seed now repeats owner/single-link validation after a concurrent `ln` EEXIST winner and has a fault-injected hard-link race regression. Continue auditing remaining writers for symlink/hard-link substitution, unsafe path components, predictable temporary files, partial writes, durability gaps and incomplete rollback. Add focused fault-injection regressions at the production caller boundary rather than relying only on helper tests.
 
 6. **Verification discipline.** Keep the whole-repository module matrix above this queue as the status source of truth. Do not carry forward historical run states as current evidence; link claims to the exact SHA and run. L4 remains NOT VERIFIED until an actual router test is recorded.
 

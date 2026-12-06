@@ -471,16 +471,34 @@ seed_storage_file() {
 			copyscripts_seed_status=1
 			return 1
 		fi
-		# A concurrently published regular file wins; preserve its contents but
-		# still enforce a private mode for credentials when requested.
-		if [ "$copyscripts_enforce_existing_mode" = "1" ] &&
-		   ! chmod "$copyscripts_file_mode" "$copyscripts_destination_path"; then
-			if ! cleanup_seed_storage_stage "$copyscripts_stage_dir" "$copyscripts_staged_path"; then
-				logger -t "启动脚本" "无法清理并发发布后的默认文件暂存：$copyscripts_stage_dir"
+		# A concurrent regular-file publisher wins only after its inode is
+		# revalidated. chmod follows hard links, so repeat owner/nlink checks
+		# after ln reports EEXIST before changing a sensitive target's mode.
+		if [ "$copyscripts_enforce_existing_mode" = "1" ]; then
+			copyscripts_race_mode_status=0
+			copyscripts_race_uid=$(id -u) || copyscripts_race_mode_status=1
+			if [ "$copyscripts_race_mode_status" -eq 0 ]; then
+				copyscripts_race_info=$(stat -c '%u %h' "$copyscripts_destination_path") ||
+					copyscripts_race_mode_status=1
 			fi
-			logger -t "启动脚本" "默认文件权限修复失败：$copyscripts_destination_path"
-			copyscripts_seed_status=1
-			return 1
+			if [ "$copyscripts_race_mode_status" -eq 0 ]; then
+				set -- $copyscripts_race_info
+				if [ "$#" -ne 2 ] || [ "$1" != "$copyscripts_race_uid" ] || [ "$2" != 1 ]; then
+					copyscripts_race_mode_status=1
+				fi
+			fi
+			if [ "$copyscripts_race_mode_status" -eq 0 ] &&
+			   ! chmod "$copyscripts_file_mode" "$copyscripts_destination_path"; then
+				copyscripts_race_mode_status=1
+			fi
+			if [ "$copyscripts_race_mode_status" -ne 0 ]; then
+				if ! cleanup_seed_storage_stage "$copyscripts_stage_dir" "$copyscripts_staged_path"; then
+					logger -t "启动脚本" "无法清理不可信并发发布后的默认文件暂存：$copyscripts_stage_dir"
+				fi
+				logger -t "启动脚本" "拒绝所有者或硬链接状态不可信的并发敏感默认文件：$copyscripts_destination_path"
+				copyscripts_seed_status=1
+				return 1
+			fi
 		fi
 	fi
 	if ! cleanup_seed_storage_stage "$copyscripts_stage_dir" "$copyscripts_staged_path"; then
