@@ -76,6 +76,11 @@ if [ "${FAKE_PIDOF_OVERRIDE:-0}" = 1 ]; then
   [ -z "${FAKE_PIDOF_OUTPUT:-}" ] || printf '%s\n' "$FAKE_PIDOF_OUTPUT"
   exit "${FAKE_PIDOF_STATUS:-0}"
 fi
+if [ "${FAKE_PIDOF_PARTIAL:-0}" = 1 ]; then
+  [ -s "$FAKE_RUNNING_FILE" ] || exit 1
+  printf '%s\n' 123
+  exit 0
+fi
 [ -s "$FAKE_RUNNING_FILE" ] || exit 1
 for fake_pid in $(cat "$FAKE_RUNNING_FILE"); do
   case "$fake_pid" in ''|0*|*[!0-9]*) exit 2 ;; esac
@@ -246,6 +251,25 @@ run_status 0 stop
 [ "$(sed -n '2p' "$FAKE_SIGNAL_LOG")" = '-TERM 456' ]
 [ ! -s "$FAKE_STOP_LOG" ]
 [ ! -e "$FAKE_RUNNING_FILE" ]
+
+# pidof only indexes comm. Stop must also find a second process with the same
+# hidden same executable after that process changes its comm name.
+printf '%s\n' "123 456" > "$FAKE_RUNNING_FILE"
+rm -rf "$PL_PROC_ROOT/123" "$PL_PROC_ROOT/456"
+write_fake_stat 123 dns-forwarder 1100
+write_fake_stat 456 renamed-worker 1200
+ln -s "$DNS_FORWARDER_BIN" "$PL_PROC_ROOT/123/exe"
+ln -s "$DNS_FORWARDER_BIN" "$PL_PROC_ROOT/456/exe"
+FAKE_PIDOF_PARTIAL=1
+export FAKE_PIDOF_PARTIAL
+: > "$FAKE_SIGNAL_LOG"
+run_status 0 stop
+[ "$(wc -l < "$FAKE_SIGNAL_LOG" | tr -d ' ')" = 2 ]
+[ "$(sed -n '1p' "$FAKE_SIGNAL_LOG")" = '-TERM 123' ]
+[ "$(sed -n '2p' "$FAKE_SIGNAL_LOG")" = '-TERM 456' ]
+[ ! -e "$FAKE_RUNNING_FILE" ]
+[ ! -d "$PL_PROC_ROOT/123" ] && [ ! -d "$PL_PROC_ROOT/456" ]
+unset FAKE_PIDOF_PARTIAL
 
 # A failed signal must abort restart rather than launching a second daemon.
 printf '%s\n' 123 > "$FAKE_RUNNING_FILE"

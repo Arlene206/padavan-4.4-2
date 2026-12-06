@@ -1,3 +1,11 @@
+## 2026-12-06 UTC — Include renamed DNS Forwarder processes in lifecycle snapshots
+
+- DNS Forwarder validated every PID returned by `pidof`, but treated a successful partial `pidof` result as a complete inventory. A second instance with the same executable and a changed `comm` name could be omitted from stop/restart, leaving a live daemon after success.
+- Add a comm-independent procfs field-22 parser and scan numeric procfs entries for the exact configured daemon inode and service UID. Recheck PID generation, UID and executable around observations; merge the full scan with the `pidof` snapshot and reject conflicting generations or uncertain procfs.
+- Add a regression where `pidof` exposes only PID 123 while PID 456 runs the same binary as `renamed-worker`; stop must signal both exact validated PIDs and confirm both are gone.
+- Exact DNS Forwarder host Actions are required on the committed SHA. Target ash/BusyBox and router L4 remain unverified.
+
+---
 ## 2026-12-06 UTC — Bind SSH reload PID identity to the OpenSSH executable
 
 - `sshd_process_start_time()` previously accepted a PID after checking only `comm=sshd`, root UIDs and the process start time. A different root process can adopt that comm value, so a stale or replaced PID file could cause reload to send SIGHUP to the wrong daemon.

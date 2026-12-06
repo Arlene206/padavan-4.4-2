@@ -134,7 +134,34 @@ dns_forwarder_executable_matches() {
   [ "$1" -ef "$2" ]
 }
 
-# Capture a process identity only when procfs comm, executable and start_time
+# Parse procfs field 22 without requiring comm to retain the pidof name.
+# Return 0=valid, 1=gone/zombie, 2=unreadable or malformed procfs.
+dns_forwarder_read_proc_start_time() {
+  [ "$#" -eq 1 ] || return 2
+  dns_forwarder_stat_pid="$1"
+  case "$dns_forwarder_stat_pid" in ''|0*|*[!0-9]*) return 2 ;; esac
+  dns_forwarder_stat_dir="${PL_PROC_ROOT:-/proc}/$dns_forwarder_stat_pid"
+  [ -d "$dns_forwarder_stat_dir" ] || return 1
+  if IFS= read -r dns_forwarder_stat_line < "$dns_forwarder_stat_dir/stat"; then :; else
+    [ -d "$dns_forwarder_stat_dir" ] && return 2
+    return 1
+  fi
+  case "$dns_forwarder_stat_line" in "$dns_forwarder_stat_pid ("*) ;; *) return 2 ;; esac
+  dns_forwarder_stat_fields=${dns_forwarder_stat_line##*) }
+  [ "$dns_forwarder_stat_fields" != "$dns_forwarder_stat_line" ] || return 2
+  if [ "${IFS+x}" = x ]; then dns_forwarder_stat_ifs_set=1; dns_forwarder_stat_old_ifs=$IFS; else dns_forwarder_stat_ifs_set=0; fi
+  case "$-" in *f*) dns_forwarder_stat_glob_disabled=1 ;; *) dns_forwarder_stat_glob_disabled=0; set -f ;; esac
+  IFS=' '
+  set -- $dns_forwarder_stat_fields
+  if [ "$dns_forwarder_stat_ifs_set" -eq 1 ]; then IFS=$dns_forwarder_stat_old_ifs; else unset IFS; fi
+  [ "$dns_forwarder_stat_glob_disabled" -eq 1 ] || set +f
+  [ "$#" -ge 20 ] || return 2
+  case "$1" in R|S|D|T|t|K|W|P|I) ;; Z|X|x) return 1 ;; *) return 2 ;; esac
+  case "${20}" in ''|*[!0123456789]*) return 2 ;; esac
+  DNS_FORWARDER_PROCESS_START_TIME=${20}
+  return 0
+}
+# Capture a process identity only when executable and start_time
 # all identify the DNS Forwarder built for this firmware.
 # Return 0=verified identity, 1=gone/replaced, 2=UNKNOWN or wrong executable.
 dns_forwarder_read_identity() {
@@ -147,15 +174,20 @@ dns_forwarder_read_identity() {
   dns_forwarder_identity_dir="${PL_PROC_ROOT:-/proc}/$dns_forwarder_identity_pid"
   [ -d "$dns_forwarder_identity_dir" ] || return 1
 
-  if dns_forwarder_identity_start=$(pl_process_start_time \
-      "$dns_forwarder_identity_pid" dns-forwarder); then
-    :
+  if dns_forwarder_read_proc_start_time "$dns_forwarder_identity_pid"; then
+    dns_forwarder_identity_start=$DNS_FORWARDER_PROCESS_START_TIME
   else
     return $?
   fi
   case "$dns_forwarder_identity_start" in
     ''|*[!0-9]*) return 2 ;;
   esac
+  dns_forwarder_identity_uid=$(id -u 2>/dev/null) || return 2
+  dns_forwarder_identity_actual_uid=$(stat -c %u "$dns_forwarder_identity_dir" 2>/dev/null) || {
+    [ -d "$dns_forwarder_identity_dir" ] && return 2
+    return 1
+  }
+  [ "$dns_forwarder_identity_actual_uid" = "$dns_forwarder_identity_uid" ] || return 2
   if [ -n "$dns_forwarder_identity_expected_start" ] &&
      [ "$dns_forwarder_identity_start" != "$dns_forwarder_identity_expected_start" ]; then
     return 1
@@ -174,92 +206,143 @@ dns_forwarder_read_identity() {
 
   # /proc/PID/stat and /proc/PID/exe are separate lookups. Recheck start_time
   # after resolving exe so PID reuse between those observations is UNKNOWN.
-  if dns_forwarder_identity_start_after=$(pl_process_start_time \
-      "$dns_forwarder_identity_pid" dns-forwarder); then
-    :
+  if dns_forwarder_read_proc_start_time "$dns_forwarder_identity_pid"; then
+    dns_forwarder_identity_start_after=$DNS_FORWARDER_PROCESS_START_TIME
   else
     return $?
   fi
   [ "$dns_forwarder_identity_start_after" = "$dns_forwarder_identity_start" ] || return 1
+  dns_forwarder_identity_uid_after=$(stat -c %u "$dns_forwarder_identity_dir" 2>/dev/null) || {
+    [ -d "$dns_forwarder_identity_dir" ] && return 2
+    return 1
+  }
+  [ "$dns_forwarder_identity_uid_after" = "$dns_forwarder_identity_uid" ] || return 2
+  dns_forwarder_executable_matches "$dns_forwarder_identity_dir/exe" "$dns_forwarder_bin" || {
+    [ -d "$dns_forwarder_identity_dir" ] && return 2
+    return 1
+  }
+  if dns_forwarder_read_proc_start_time "$dns_forwarder_identity_pid"; then
+    dns_forwarder_identity_start_final=$DNS_FORWARDER_PROCESS_START_TIME
+  else
+    return $?
+  fi
+  [ "$dns_forwarder_identity_start_final" = "$dns_forwarder_identity_start" ] || return 1
 
-  DNS_FORWARDER_PROCESS_START_TIME="$dns_forwarder_identity_start_after"
+  DNS_FORWARDER_PROCESS_START_TIME="$dns_forwarder_identity_start_final"
   return 0
 }
 
 # Return 0=RUNNING, 1=confirmed ABSENT, 2=UNKNOWN. The snapshot is immutable
 # PID/start_time pairs; pidof output alone never authorizes a signal.
+# pidof only indexes comm names. Scan procfs for this exact executable inode too.
+dns_forwarder_scan_executable_pids() {
+  DNS_FORWARDER_SCAN_TOKENS=
+  dns_forwarder_scan_root=${PL_PROC_ROOT:-/proc}
+  [ -d "$dns_forwarder_scan_root" ] && [ -r "$dns_forwarder_scan_root" ] && [ -x "$dns_forwarder_scan_root" ] || return 2
+  dns_forwarder_scan_uid=$(id -u 2>/dev/null) || return 2
+  case "$dns_forwarder_scan_uid" in ''|*[!0123456789]*) return 2 ;; esac
+  dns_forwarder_scan_expected_exe=$(stat -L -c '%d:%i' "$dns_forwarder_bin" 2>/dev/null) || return 2
+  case "$dns_forwarder_scan_expected_exe" in ''|*[!0123456789:]*|:*|*:|*:*:*) return 2 ;; esac
+  dns_forwarder_scan_numeric_found=0
+  dns_forwarder_scan_status=0
+  case "$-" in *f*) set +f; dns_forwarder_scan_restore_glob=1 ;; *) dns_forwarder_scan_restore_glob=0 ;; esac
+  for dns_forwarder_scan_dir in "$dns_forwarder_scan_root"/[0-9]*; do
+    [ -d "$dns_forwarder_scan_dir" ] || continue
+    dns_forwarder_scan_pid=${dns_forwarder_scan_dir##*/}
+    case "$dns_forwarder_scan_pid" in ''|0*|*[!0123456789]*) continue ;; esac
+    dns_forwarder_scan_numeric_found=1
+    [ "$dns_forwarder_scan_pid" = 1 ] && continue
+    if dns_forwarder_scan_owner=$(stat -c %u "$dns_forwarder_scan_dir" 2>/dev/null); then :; else
+      [ -d "$dns_forwarder_scan_dir" ] || continue
+      dns_forwarder_scan_status=2; break
+    fi
+    case "$dns_forwarder_scan_owner" in ''|*[!0123456789]*) dns_forwarder_scan_status=2; break ;; esac
+    [ "$dns_forwarder_scan_owner" = "$dns_forwarder_scan_uid" ] || continue
+    # Kernel threads have no executable link and cannot be this daemon.
+    [ -L "$dns_forwarder_scan_dir/exe" ] || continue
+    if dns_forwarder_scan_exe=$(stat -L -c '%d:%i' "$dns_forwarder_scan_dir/exe" 2>/dev/null); then :; else
+      [ -d "$dns_forwarder_scan_dir" ] || continue
+      dns_forwarder_scan_status=2; break
+    fi
+    case "$dns_forwarder_scan_exe" in ''|*[!0123456789:]*|:*|*:|*:*:*) dns_forwarder_scan_status=2; break ;; esac
+    [ "$dns_forwarder_scan_exe" = "$dns_forwarder_scan_expected_exe" ] || continue
+    if dns_forwarder_read_identity "$dns_forwarder_scan_pid" ""; then
+      dns_forwarder_scan_token="$dns_forwarder_scan_pid:$DNS_FORWARDER_PROCESS_START_TIME"
+      case " $DNS_FORWARDER_SCAN_TOKENS " in *" $dns_forwarder_scan_token "*) dns_forwarder_scan_status=2; break ;; esac
+      DNS_FORWARDER_SCAN_TOKENS="${DNS_FORWARDER_SCAN_TOKENS}${DNS_FORWARDER_SCAN_TOKENS:+ }$dns_forwarder_scan_token
+    else
+      dns_forwarder_scan_identity_status=$?
+      [ -d "$dns_forwarder_scan_dir" ] || continue
+      dns_forwarder_scan_status=2; break
+    fi
+  done
+  [ "$dns_forwarder_scan_restore_glob" -eq 0 ] || set +f
+  [ "$dns_forwarder_scan_status" -eq 0 ] || return 2
+  [ "$dns_forwarder_scan_numeric_found" -eq 1 ] || return 2
+  dns_forwarder_scan_expected_exe_after=$(stat -L -c '%d:%i' "$dns_forwarder_bin" 2>/dev/null) || return 2
+  [ "$dns_forwarder_scan_expected_exe_after" = "$dns_forwarder_scan_expected_exe" ] || return 2
+  return 0
+}
+
 dns_forwarder_process_state() {
   dns_forwarder_snapshot=
-  if dns_forwarder_pid_output=$(pidof dns-forwarder 2>/dev/null); then
-    dns_forwarder_pidof_status=0
-  else
-    dns_forwarder_pidof_status=$?
-  fi
+  dns_forwarder_seen_identities=" "
+  if dns_forwarder_pid_output=$(pidof dns-forwarder 2>/dev/null); then dns_forwarder_pidof_status=0; else dns_forwarder_pidof_status=$?; fi
   case "$dns_forwarder_pidof_status" in
     0)
       [ -n "$dns_forwarder_pid_output" ] || return 2
-      case "$dns_forwarder_pid_output" in
-        *[!0123456789\ ]*) return 2 ;;
-      esac
-      case $- in
-        *f*) dns_forwarder_restore_noglob=0 ;;
-        *) set -f; dns_forwarder_restore_noglob=1 ;;
-      esac
+      case "$dns_forwarder_pid_output" in *[!0123456789\ ]*) return 2 ;; esac
+      case $- in *f*) dns_forwarder_restore_noglob=0 ;; *) set -f; dns_forwarder_restore_noglob=1 ;; esac
       set -- $dns_forwarder_pid_output
       [ "$dns_forwarder_restore_noglob" -eq 0 ] || set +f
       [ "$#" -gt 0 ] || return 2
       dns_forwarder_seen_pids=" "
       for dns_forwarder_pid in "$@"; do
-        case "$dns_forwarder_pid" in
-          ''|0*|*[!0-9]*) return 2 ;;
-        esac
-        case "$dns_forwarder_seen_pids" in
-          *" $dns_forwarder_pid "*) return 2 ;;
-        esac
+        case "$dns_forwarder_pid" in ''|0*|*[!0123456789]*) return 2 ;; esac
+        case "$dns_forwarder_seen_pids" in *" $dns_forwarder_pid "*) return 2 ;; esac
         dns_forwarder_seen_pids="${dns_forwarder_seen_pids}${dns_forwarder_pid} "
-
         dns_forwarder_proc_dir="${PL_PROC_ROOT:-/proc}/$dns_forwarder_pid"
-        if [ ! -d "$dns_forwarder_proc_dir" ]; then
-          continue
-        fi
+        [ -d "$dns_forwarder_proc_dir" ] || continue
         if dns_forwarder_read_identity "$dns_forwarder_pid" ""; then
+          dns_forwarder_identity_token="$dns_forwarder_pid:$DNS_FORWARDER_PROCESS_START_TIME"
+          dns_forwarder_seen_identities="${dns_forwarder_seen_identities}${dns_forwarder_seen_identities:+ }$dns_forwarder_identity_token"
           dns_forwarder_snapshot="${dns_forwarder_snapshot}${dns_forwarder_pid} ${DNS_FORWARDER_PROCESS_START_TIME}
 "
         else
           dns_forwarder_identity_status=$?
           [ -d "$dns_forwarder_proc_dir" ] || continue
-          # A live but unverified PID (including spoofed comm/executable) is
-          # UNKNOWN, never a reason to launch a duplicate or send a signal.
           return 2
         fi
       done
-      [ -n "$dns_forwarder_snapshot" ] && return 0
-      # pidof may have returned a stale PID which exited before procfs lookup.
-      if pl_process_state dns-forwarder; then
-        return 2
-      else
-        dns_forwarder_inventory_status=$?
-      fi
-      [ "$dns_forwarder_inventory_status" -eq 1 ] && return 1
-      return 2
       ;;
-    1)
-      [ -z "$dns_forwarder_pid_output" ] || return 2
-      # BusyBox pidof status 1 is ambiguous; verify absence via procfs.
-      if pl_process_state dns-forwarder; then
-        return 2
-      else
-        dns_forwarder_inventory_status=$?
-      fi
-      [ "$dns_forwarder_inventory_status" -eq 1 ] && return 1
-      return 2
-      ;;
-    *)
-      return 2
-      ;;
+    1) [ -z "$dns_forwarder_pid_output" ] || return 2 ;;
+    *) return 2 ;;
   esac
+  # Merge same-binary processes whose comm changed and pidof cannot see.
+  dns_forwarder_scan_executable_pids || return 2
+  for dns_forwarder_scan_token in $DNS_FORWARDER_SCAN_TOKENS; do
+    dns_forwarder_scan_pid=${dns_forwarder_scan_token%%:*}
+    dns_forwarder_existing_pid_seen=0
+    for dns_forwarder_existing_token in $dns_forwarder_seen_identities; do
+      dns_forwarder_existing_pid=${dns_forwarder_existing_token%%:*}
+      if [ "$dns_forwarder_existing_pid" = "$dns_forwarder_scan_pid" ]; then
+        [ "$dns_forwarder_existing_token" = "$dns_forwarder_scan_token" ] || return 2
+        dns_forwarder_existing_pid_seen=1
+        break
+      fi
+    done
+    if [ "$dns_forwarder_existing_pid_seen" -eq 0 ]; then
+      dns_forwarder_seen_identities="${dns_forwarder_seen_identities}${dns_forwarder_seen_identities:+ }$dns_forwarder_scan_token"
+      dns_forwarder_snapshot="${dns_forwarder_snapshot}${dns_forwarder_scan_pid} ${dns_forwarder_scan_token#*:}
+"
+    fi
+  done
+  [ -n "$dns_forwarder_snapshot" ] && return 0
+  # Same-name processes with another/unreadable executable remain UNKNOWN.
+  if pl_process_state dns-forwarder; then return 2; else dns_forwarder_inventory_status=$?; fi
+  [ "$dns_forwarder_inventory_status" -eq 1 ] && return 1
+  return 2
 }
-
 dns_forwarder_is_running() {
   dns_forwarder_process_state
 }

@@ -139,14 +139,25 @@ assert '. "$PROCESS_LIFECYCLE_LIB" || exit 127' in launcher_script
 process_state_body = function_body(launcher_script, "dns_forwarder_process_state()")
 assert "dns_forwarder_read_identity" in process_state_body
 assert "dns_forwarder_snapshot" in process_state_body
-assert "pl_process_start_time" in function_body(
-    launcher_script, "dns_forwarder_read_identity()"
-)
+proc_start_body = function_body(launcher_script, "dns_forwarder_read_proc_start_time()")
+assert "dns_forwarder_stat_fields=${dns_forwarder_stat_line##*) }" in proc_start_body
+assert 'case "${20}" in' in proc_start_body
+assert "Z|X|x" in proc_start_body
 identity_body = function_body(launcher_script, "dns_forwarder_read_identity()")
 assert "dns_forwarder_executable_matches" in identity_body
-assert identity_body.index("dns_forwarder_executable_matches") < identity_body.rindex(
-    "pl_process_start_time"
-)
+assert identity_body.count("dns_forwarder_read_proc_start_time") >= 2
+assert "stat -c %u" in identity_body
+assert identity_body.count("dns_forwarder_executable_matches") >= 2
+scan_body = function_body(launcher_script, "dns_forwarder_scan_executable_pids()")
+assert 'for dns_forwarder_scan_dir in "$dns_forwarder_scan_root"/[0-9]*' in scan_body
+assert "dns_forwarder_read_identity" in scan_body
+assert "DNS_FORWARDER_SCAN_TOKENS" in scan_body
+process_state_body = function_body(launcher_script, "dns_forwarder_process_state()")
+assert "dns_forwarder_scan_executable_pids" in process_state_body
+assert "dns_forwarder_scan_token" in process_state_body
+assert "FAKE_PIDOF_PARTIAL=1" in lifecycle_test
+assert "renamed-worker" in lifecycle_test
+assert "same executable" in lifecycle_test
 assert '"$dns_forwarder_identity_start_after" = "$dns_forwarder_identity_start"' in identity_body
 exe_match_body = function_body(launcher_script, "dns_forwarder_executable_matches()")
 assert '[ "$1" -ef "$2" ]' in exe_match_body
