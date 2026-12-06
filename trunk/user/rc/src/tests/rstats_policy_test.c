@@ -14,6 +14,7 @@
 #include "rstats_persistence_policy.h"
 #include "rstats_speed_ring_policy.h"
 #include "rstats_ap_mode_policy.h"
+#include "rstats_wisp_history_policy.h"
 
 static char last_temp[PATH_MAX];
 static int write_mode, write_calls;
@@ -834,7 +835,32 @@ static void test_ap_mode_cache_is_invalidated_on_read_failure(void)
   assert(cached_mode == 0 && cache_valid == 1);
 }
 
+static void test_wisp_history_skips_unknown_state(void)
+{
+  int eligible = 9;
+
+  assert(rstats_wisp_history_status(0, 1, &eligible) == 0);
+  assert(eligible == 1);
+
+  assert(rstats_wisp_history_status(0, 0, &eligible) == 0);
+  assert(eligible == 0);
+
+  eligible = 9;
+  assert(rstats_wisp_history_status(EACCES, 1, &eligible) == EACCES);
+  assert(eligible == 0);
+  assert(rstats_wisp_history_status(ENODEV, 1, &eligible) == ENODEV);
+  assert(eligible == 0);
+  assert(rstats_wisp_history_status(-1, 1, &eligible) == EIO);
+  assert(eligible == 0);
+
+  assert(rstats_wisp_history_status(0, 2, &eligible) == EINVAL);
+  assert(eligible == 0);
+  assert(rstats_wisp_history_status(0, 1, NULL) == EINVAL);
+}
+
+
 int main(void) {
+  test_wisp_history_skips_unknown_state();
   test_ap_mode_cache_is_invalidated_on_read_failure();
   test_speed_counter_delta_tracks_interface_epochs_and_rollover();
   test_speed_ring_catchup_is_bounded_and_gap_expiry_is_overflow_safe();

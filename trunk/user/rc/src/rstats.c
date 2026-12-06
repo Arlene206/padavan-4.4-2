@@ -43,6 +43,7 @@
 #include "rstats_persistence_policy.h"
 #include "rstats_speed_ring_policy.h"
 #include "rstats_ap_mode_policy.h"
+#include "rstats_wisp_history_policy.h"
 
 #define SMIN		60
 #define SHOUR		(60 * 60)
@@ -122,6 +123,7 @@ static struct history_desc_t {
 static int g_ap_mode = 0;
 static int g_ap_mode_valid = 0;
 static int g_ap_mode_error = 0;
+static int g_wisp_history_error = 0;
 static int g_history_loaded = 0;
 
 static long g_uptime_now = 0;
@@ -708,7 +710,26 @@ static int iterate_netdev(const char *ifdesc, int ifindex, int wan_no, long tick
 		history_t *ph;
 		
 		if (g_history_desc[wan_no-1].is_wisp) {
-			if (!get_wan_wisp_active(NULL))
+			int wisp_active = 0;
+			int history_eligible = 0;
+			int wisp_status;
+
+			wisp_status = get_wan_wisp_active_status(
+				&wisp_active, NULL);
+			wisp_status = rstats_wisp_history_status(
+				wisp_status, wisp_active, &history_eligible);
+			if (wisp_status != 0) {
+				if (g_wisp_history_error != wisp_status)
+					logmessage("rstats",
+						   "cannot verify WISP state; skipping WAN history update (status=%d)",
+						   wisp_status);
+				g_wisp_history_error = wisp_status;
+				return 1;
+			}
+			if (g_wisp_history_error != 0)
+				logmessage("rstats", "WISP state query recovered");
+			g_wisp_history_error = 0;
+			if (!history_eligible)
 				return 1;
 		}
 		

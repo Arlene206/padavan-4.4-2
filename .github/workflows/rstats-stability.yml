@@ -14,6 +14,7 @@ on:
       - "trunk/user/rc/src/rstats_persistence_policy.h"
       - "trunk/user/rc/src/rstats_speed_ring_policy.h"
       - "trunk/user/rc/src/rstats_ap_mode_policy.h"
+      - "trunk/user/rc/src/rstats_wisp_history_policy.h"
       - "trunk/user/rc/src/tests/rstats_policy_test.c"
       - "trunk/user/rc/src/rc.c"
       - "trunk/user/rc/src/rc.h"
@@ -32,6 +33,7 @@ on:
       - "trunk/user/rc/src/rstats_persistence_policy.h"
       - "trunk/user/rc/src/rstats_speed_ring_policy.h"
       - "trunk/user/rc/src/rstats_ap_mode_policy.h"
+      - "trunk/user/rc/src/rstats_wisp_history_policy.h"
       - "trunk/user/rc/src/tests/rstats_policy_test.c"
       - "trunk/user/rc/src/rc.c"
       - "trunk/user/rc/src/rc.h"
@@ -76,6 +78,7 @@ jobs:
           time_policy = (src / "rstats_time_policy.h").read_text()
           speed_policy = (src / "rstats_speed_ring_policy.h").read_text()
           ap_mode_policy = (src / "rstats_ap_mode_policy.h").read_text()
+          wisp_policy = (src / "rstats_wisp_history_policy.h").read_text()
           test = (src / "tests/rstats_policy_test.c").read_text()
           rstats_lock = (src / "rstats_lifecycle_lock.h").read_text()
           rstats_lock_test = (src / "tests/rstats_lifecycle_lock.c").read_text()
@@ -285,6 +288,29 @@ jobs:
           history_mutation = iterate_netdev.index("bump_history(", history_epoch_gate)
           assert interface_change < counter_delta < baseline_update
           assert baseline_update < history_epoch_gate < history_epoch_return < history_mutation
+          assert '#include "rstats_wisp_history_policy.h"' in rstats
+          assert "rstats_wisp_history_status" in wisp_policy
+          assert "test_wisp_history_skips_unknown_state" in test
+          assert "test_wisp_history_skips_unknown_state();" in test
+          wisp_query = iterate_netdev.index("get_wan_wisp_active_status(")
+          wisp_policy_check = iterate_netdev.index(
+              "rstats_wisp_history_status(", wisp_query
+          )
+          wisp_error_gate = iterate_netdev.index(
+              "if (wisp_status != 0)", wisp_policy_check
+          )
+          wisp_error_return = iterate_netdev.index("return 1;", wisp_error_gate)
+          wisp_inactive_gate = iterate_netdev.index(
+              "if (!history_eligible)", wisp_error_return
+          )
+          wisp_history_mutation = iterate_netdev.index(
+              "bump_history(", wisp_inactive_gate
+          )
+          assert (
+              wisp_query < wisp_policy_check < wisp_error_gate <
+              wisp_error_return < wisp_inactive_gate < wisp_history_mutation
+          )
+          assert "get_wan_wisp_active(" not in iterate_netdev
           assert "rstats_speed_counter_delta(" in speed_policy
           assert "(0xffffffffULL - previous) + 1U + current" in speed_policy
           assert "test_speed_counter_delta_tracks_interface_epochs_and_rollover" in test
@@ -460,6 +486,7 @@ jobs:
               "trunk/user/rc/src/rstats_persistence_policy.h",
               "trunk/user/rc/src/rstats_speed_ring_policy.h",
               "trunk/user/rc/src/rstats_ap_mode_policy.h",
+              "trunk/user/rc/src/rstats_wisp_history_policy.h",
               "trunk/user/rc/src/tests/rstats_policy_test.c",
               "trunk/user/rc/src/rc.c",
               "trunk/user/rc/src/rc.h",
