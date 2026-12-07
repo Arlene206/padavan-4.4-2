@@ -1574,25 +1574,47 @@ int get_permission(const char *account,
 		   const char *folder,
 		   const char *protocol)
 {
-char var_file[256];
+	char var_leaf[64];
 	char *target, *follow_info, *var_info;
 	int len, result, saved_errno, lookup_status;
+	int mount_directory_fd, leaf_len;
 	size_t record_offset;
 
 	if (!mount_path || !*mount_path || !is_valid_account_name(account) ||
 	    !is_valid_folder_name(folder) || !protocol)
 		return -1;
 
-	/* An absent metadata file means no explicit grant; read failures do not. */
-	if (disk_share_format_account_var_path(var_file, sizeof(var_file),
-	                                     mount_path, account) != 0)
+	/*
+	 * ACL reads must stay on the volume whose directory was opened. A hotplug
+	 * replacement between path lookup and file open must not borrow another
+	 * disk's permission records for the current share configuration.
+	 */
+	mount_directory_fd = disk_share_open_mount_directory(mount_path);
+	if (mount_directory_fd < 0)
 		return -1;
-	var_info = read_regular_file_nofollow(var_file);
-	if (!var_info) {
-		saved_errno = errno ? errno : EIO;
-		if (saved_errno == ENOENT)
-			return 0;
+	leaf_len = snprintf(var_leaf, sizeof(var_leaf), ".__%s_var.txt", account);
+	if (leaf_len < 0 || (size_t)leaf_len >= sizeof(var_leaf)) {
+		saved_errno = errno ? errno : ENAMETOOLONG;
+		(void)close(mount_directory_fd);
 		errno = saved_errno;
+		return -1;
+	}
+
+	/* An absent metadata file means no explicit grant; read failures do not. */
+	errno = 0;
+	var_info = read_regular_file_nofollow_at(mount_directory_fd, var_leaf);
+	saved_errno = errno;
+	if (close(mount_directory_fd) != 0 && var_info) {
+		saved_errno = errno ? errno : EIO;
+		free(var_info);
+		var_info = NULL;
+	}
+	if (!var_info) {
+		if (saved_errno == ENOENT) {
+			errno = ENOENT;
+			return 0;
+		}
+		errno = saved_errno ? saved_errno : EIO;
 		return -1;
 	}
 
@@ -1636,7 +1658,6 @@ char var_file[256];
 
 	return result;
 }
-
 
 /*
  * The mount root can be renamed/replaced while a share operation is in flight.
