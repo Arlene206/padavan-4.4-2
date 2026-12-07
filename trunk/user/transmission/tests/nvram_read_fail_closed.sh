@@ -74,7 +74,17 @@ check_read_failure() {
   reset_fixture
   MOCK_FAIL_KEY=$key; MOCK_FAIL_STATUS=$expected_status; export MOCK_FAIL_KEY MOCK_FAIL_STATUS
   if func_start > "$TEST_TMP/start.out" 2>&1; then fail "NVRAM read failure for $key was accepted"; else actual_status=$?; fi
-  [ "$actual_status" -eq "$expected_status" ] || fail "$key returned $actual_status, expected $expected_status"
+  if [ "$actual_status" -ne "$expected_status" ]; then
+    echo "PATH=$PATH" >&2
+    command -v nvram >&2 || :
+    command -v "$TRANSMISSION_FILE_OPS" >&2 || :
+    echo "NVRAM key trace:" >&2
+    cat "$NVRAM_LOG" >&2 || :
+    echo "launcher output:" >&2
+    cat "$TEST_TMP/start.out" >&2 || :
+    ls -la "$BIN" >&2 || :
+    fail "$key returned $actual_status, expected $expected_status"
+  fi
   [ "$(cat "$NVRAM_LOG")" = "$expected_log" ] || fail "$key read ordering changed: $(cat "$NVRAM_LOG")"
   assert_no_config_or_launch
 }
