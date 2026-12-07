@@ -176,6 +176,34 @@ grep -F "$SESSION_URI" "$TMP_DIR/config/incomplete.lst" >/dev/null ||
 [ ! -L "$TMP_DIR/config/incomplete.lst__temp" ] ||
     fail "session serializer left a stale temp symlink"
 
+# A compressed session file uses GZipFile rather than BufferedFile.
+# It must retain the same descriptor-relative no-follow guarantees.
+printf '%s\n' 'outside gzip session sentinel' > "$TMP_DIR/session-gzip-sentinel"
+ln -s "$TMP_DIR/session-gzip-sentinel" "$TMP_DIR/config/incomplete.lst.gz__temp"
+"$ARIA2C" --conf-path="$TMP_DIR/aria2.conf" --dir="$PINNED_DIR" \
+    --save-session="$PINNED_CONFIG"'incomplete.lst.gz' --save-session-interval=1 \
+    --max-download-limit=1K --console-log-level=error \
+    --out=nested/session-gzip.bin "$SESSION_URI" >"$TMP_DIR/session-gzip.log" 2>&1 &
+ARIA2_PID=$!
+sleep 3
+if ! kill -0 "$ARIA2_PID" 2>/dev/null; then
+    cat "$TMP_DIR/session-gzip.log" >&2
+    fail "Aria2 exited before the compressed-session regression ran"
+fi
+kill -INT "$ARIA2_PID" >/dev/null 2>&1 || true
+if wait "$ARIA2_PID"; then :; else :; fi
+ARIA2_PID=
+[ -f "$TMP_DIR/config/incomplete.lst.gz" ] ||
+    fail "compressed session serializer did not publish the session file"
+gzip -dc "$TMP_DIR/config/incomplete.lst.gz" > "$TMP_DIR/session-gzip.txt" ||
+    fail "compressed session file was not readable"
+grep -F "$SESSION_URI" "$TMP_DIR/session-gzip.txt" >/dev/null ||
+    fail "compressed session file did not preserve the active download"
+[ "$(cat "$TMP_DIR/session-gzip-sentinel")" = "outside gzip session sentinel" ] ||
+    fail "compressed-session temp symlink modified its external target"
+[ ! -L "$TMP_DIR/config/incomplete.lst.gz__temp" ] ||
+    fail "compressed session serializer left a stale temp symlink"
+
 # Old session files can contain per-download dir= entries. They must no
 # longer override the service's descriptor-pinned global --dir.
 mkdir -p "$TMP_DIR/legacy-external"
@@ -231,4 +259,4 @@ grep -F "Failed to save DHT routing table" "$TMP_DIR/dht.log" >/dev/null || {
 [ ! -e "$TMP_DIR/dht-external/aria2" ] ||
     fail "DHT autosave created directories through the cache symlink"
 
-echo "Aria2 download, progress-sidecar, session, legacy-resume and DHT path confinement: PASS"
+echo "Aria2 download, progress-sidecar, plain/gzip session, legacy-resume and DHT path confinement: PASS"
