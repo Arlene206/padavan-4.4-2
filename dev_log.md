@@ -1,3 +1,11 @@
+## 2026-12-07 — Align RWFS policy regression with UNKNOWN Optware result state
+
+- Exact Actions for `44ad7529e05572aea11bb1cbca96eeaf20582a49` exposed a stale assertion in `trunk/user/rc/src/tests/storage_rwfs_mount_policy.c::test_worker_result_decoder()`: it still expected a negative byte count to decode as RUNNING. Both USB storage run #47763136846 (step 32) and XY-C1 run #47763137397 (step 19) stopped on that same assertion before completing their remaining checks.
+- Corrected the shared RWFS policy regression to expect `STORAGE_OPTWARE_START_CHILD_UNKNOWN`, matching the new decoder semantics and the new dedicated EAGAIN/EWOULDBLOCK/EINTR/EIO/EBADF regression.
+- The 44ad exact-head AI handoff #47763137537, storage workflow syntax #47763137084, and workflow file-size guard #47763136976 passed. The test correction is committed separately; re-run storage and XY-C1 on its exact SHA before claiming source validation.
+
+---
+
 ## 2026-12-07 — Preserve USB and MTD Optware worker ownership on result-pipe errors
 
 - Caller-backed review found both USB-storage and MTD/RWFS asynchronous Optware result readers converted non-`EAGAIN` pipe read errors (including bounded EINTR exhaustion) into `bytes_read = 0`, then closed the result descriptor; the RWFS reader also discarded the child PID. A later deferred pass could mistake an unknown live worker for a completed failure and lose the one-worker guard.

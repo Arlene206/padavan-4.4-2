@@ -34,7 +34,7 @@ static void test_mount_errors(void) { struct mock_ops m; reset(&m); m.prepare_st
 static void test_worker_result_decoder(void)
 {
 	assert(storage_optware_start_decode_result(-1, 0) ==
-	       STORAGE_OPTWARE_START_CHILD_RUNNING);
+	       STORAGE_OPTWARE_START_CHILD_UNKNOWN);
 	assert(storage_optware_start_decode_result(1, 0) ==
 	       STORAGE_OPTWARE_START_CHILD_SUCCESS);
 	assert(storage_optware_start_decode_result(1, 1) ==

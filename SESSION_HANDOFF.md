@@ -3,13 +3,14 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- This atomic source slice is being committed on `main` with parent `15a6f712ed323f3df3944c7ae897c02d3e285602` (the parent is a documentation-only descendant of production SHA `cab29d67a40b4da6798d97be7491cc92e0831bae`). Resolve the live source SHA from the current `main` ref.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only, never update it.
+- Main now includes production fix `44ad7529e05572aea11bb1cbca96eeaf20582a49` (parent `15a6f712ed323f3df3944c7ae897c02d3e285602`) plus this follow-up test-contract correction (parent `44ad7529...`). Resolve the exact current source SHA from the live `main` ref.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only and unchanged.
 - No local firmware checkout/compiler or physical router is available. No local C/shell compile, firmware build or physical-router L4 result is claimed unless explicitly recorded from Actions.
-- Legacy PR #1 is closed/unmerged. Its old CA/HMAC work is superseded; do not port it.
-- Parent production SHA `cab29d67a40b4da6798d97be7491cc92e0831bae` now has exact XY-C1 run #47760686414 **PASS**: Build, TRX verification and artifact upload all completed successfully. This L3 result applies to `cab29d67...` only, not to the new Optware source slice.
-- The parent `cab29d67...` host regressions also passed: libdisk share-list #47760686229, NVRAM #47760686327, process inventory #47760686257, HTTPD security #47760686301, 802.1x #47760686224, MiniUPnP NFQUEUE #47760686258, select bounds #47760686295, UDP framing #47760686236 and AI handoff #47760686218. The doc-only parent `15a6f712...` AI handoff run #47761838109 also passed.
-- The previous optional-WLAN bridge cleanup source `5d9b227c4de9ce0e1a4db43c2b3862b4ec4c396c` had exact wireless/radio checks and XY-C1 Build/TRX/artifact PASS; do not repeat that task.
+- Legacy PR #1 is closed/unmerged; do not port its superseded CA/HMAC work.
+- Parent production SHA `cab29d67a40b4da6798d97be7491cc92e0831bae` exact XY-C1 #47760686414 **PASS** (Build, TRX verification, artifact upload). This does not validate the later Optware source change.
+- Exact Actions for `44ad7529...`: AI handoff #47763137537 **PASS**; storage workflow syntax #47763137084 **PASS**; workflow file-size guard #47763136976 **PASS**. USB storage host regression #47763136846 **FAIL** at step 32 and XY-C1 #47763137397 **FAIL** at step 19, both because `storage_rwfs_mount_policy.c::test_worker_result_decoder()` still expected negative decode to return RUNNING. This was a stale test expectation after the intentional UNKNOWN classification, not an independent production regression. The follow-up corrects that test.
+- Other exact-head 44ad checks observed PASS: WAN route #47763137600, Router-mode NVRAM #47763136980, Crond #47763136882, MAC conversion #47763137283, MiniUPnP UDP framing #47763136973, MiniUPnP NFQUEUE #47763137199, 802.1x #47763136885, Firefly #47763136912, NFS #47763136838, watchdog #47763137011, PID 1 mdev #47763137107, vsftpd #47763137328, EEPROM/MTD #47763136979 and process inventory #47763136937.
+- The separate prior WLAN cleanup source `5d9b227c...` remains complete; do not repeat it.
 
 ## Active task
 
@@ -34,10 +35,11 @@
 
 ## Verification boundary
 
-- Parent production SHA `cab29d67...`: exact XY-C1 run #47760686414 **PASS** (Build, TRX verification, artifact upload); libdisk share-list #47760686229 and the exact-head host checks listed above PASS. The documentation-only `15a6f712...` AI handoff run #47761838109 PASS.
-- Current Optware source slice: exact-head `storage-hotplug-stability.yml` must compile/run the GNU89 policy regression and pass both USB-storage and RWFS result-reader/caller contracts. Exact-head AI handoff contract must pass. XY-C1 L3 requires Build, TRX verification and artifact upload all PASS on this same production SHA.
-- Earlier MTD L3 was verified only on `99e0576...` by #47757528877. Earlier WLAN detach L3 was verified only on `5d9b227...` by #47759050495. Do not transfer results between SHAs.
-- Physical-router L4 remains **NOT VERIFIED**. No local build/test is available in this execution.
+- Parent production SHA `cab29d67...`: XY-C1 #47760686414 **PASS**; listed exact-head host checks PASS.
+- Production source SHA `44ad7529...`: implementation is in place, but exact USB storage #47763136846 and XY-C1 #47763137397 failed at their respective shared negative-result assertion in `storage_rwfs_mount_policy.c`. The follow-up commit changes that assertion to UNKNOWN; re-run exact-head Actions before claiming PASS.
+- `44ad7529...` AI handoff #47763137537, storage workflow syntax #47763137084 and workflow size guard #47763136976 **PASS**.
+- Exact follow-up SHA must pass the full storage host regression, AI handoff documentation, and XY-C1 Build/TRX/artifact stages. Do not transfer a previous SHA's results.
+- Physical-router L4 remains **NOT VERIFIED**. No local build/test is available.
 - Frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807` remains unchanged.
 
 # Cross-session execution mandate
@@ -50,9 +52,9 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Exact first action for the next GPT
 
-1. Fetch the live `main` ref once to resolve this source slice's exact SHA (parent `15a6f712ed323f3df3944c7ae897c02d3e285602`). Inspect exact push Actions for USB storage hotplug, AI handoff docs and XY-C1. Require the GNU89 policy test and both USB/RWFS reader/caller contracts to pass; require Build XY-C1, TRX verification and artifact upload all to pass on the same SHA for L3.
-2. For failed exact-head jobs, inspect the failing step and job log. Separate source regressions from runner/build infrastructure failures; do not infer PASS from a successful sibling workflow.
-3. Continue the confirmed removable-media trust-boundary repair. The post-mount root is mode 0777; `create_mp_link_impl()` checks a target pathname then publishes a persistent symlink; Aria performs root-side path mutations through it; Transmission's shell guard rejects the C-generated link. Do not merely allow the symlink or weaken permissions. Design and test pinned target handling and the privileged file operations.
-4. While any Actions run is PENDING, continue a distinct caller-backed P1/P2 task rather than waiting. Do not repeat completed MTD, WLAN detach, Samba ACL, WAN teardown or ZeroTier reviews without new evidence.
-5. Use complete Git trees and non-forced expected-SHA updates only. Keep `72f4f157a084f8184b9597ca5bf334b8080e5807` read-only; physical L4 remains unverified.
+1. Fetch live `main` once, then inspect exact push Actions for the latest follow-up SHA. Ensure USB storage hotplug regression compiles/runs both Optware policy tests and all caller/source contracts; require AI handoff PASS; require XY-C1 Build, TRX verification and artifact upload PASS on that same SHA.
+2. The earlier exact-head failure was specifically stale `storage_rwfs_mount_policy.c::test_worker_result_decoder()` expectation (negative read should now decode UNKNOWN, not RUNNING). Confirm that test passes on the follow-up SHA.
+3. Continue the confirmed removable-media trust-boundary repair: post-mount `chmod 777 "$dev_mount"` makes media-root children replaceable; `create_mp_link_impl()` publishes a persistent path after a pathname check; Aria performs privileged path mutations; Transmission rejects the C-generated symlink. Design a pinned-target and non-root file-operation solution with deterministic caller-level race tests. Do not merely allow symlinks or weaken checks.
+4. While Actions are PENDING, continue a distinct caller-backed task. Do not repeat completed MTD, WLAN detach, Samba ACL, WAN teardown or ZeroTier reviews without new evidence.
+5. Use complete Git trees and non-forced expected-SHA updates only. Frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807` remains read-only; physical L4 remains unverified.
 
