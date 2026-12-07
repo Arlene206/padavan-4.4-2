@@ -86,7 +86,13 @@ set -- __test__
 hexdump() {
 	[ "$1" = "-v" ] && [ "$2" = "-e" ] && [ "$3" = '1/1 "%02x"' ] || return 2
 	shift 3
-	if [ "$#" -eq 1 ]; then
+	if [ "$#" -eq 1 ] &&
+	   [ "${TEST_ZERO_SIZE_CMDLINE:-0}" = 1 ] &&
+	   [ "$1" = "$ZT_PROC_ROOT/4330/cmdline" ]; then
+		# Emulate procfs: zero st_size, but a readable exact argv byte stream.
+		printf '%s\000%s\000' "$PROG" "$config_path" |
+			/usr/bin/od -An -v -tx1 2>/dev/null | /usr/bin/tr -d ' \n'
+	elif [ "$#" -eq 1 ]; then
 		# Inject execve after the second matcher accepted its first
 		# cmdline snapshot, before its final argv/executable recheck.
 		if [ -n "${TEST_EXEC_MODE:-}" ] && [ "$1" = "$ZT_PROC_ROOT/4321/cmdline" ]; then
@@ -818,6 +824,35 @@ else
 fi
 [ "$zt_zero_cmdline_status" -eq 2 ] || fail "all-NUL cmdline returned $zt_zero_cmdline_status instead of UNKNOWN"
 echo "empty or all-NUL cmdline remains UNKNOWN: PASS"
+
+# /proc/PID/cmdline can be readable with st_size=0; never use -s as a gate.
+test_proc_reset
+test_proc_add 4330 "$PROG" "$PROG" "$config_path" 100
+IFS=' ' read -r test_zerotier_shell_pid _ < /proc/self/stat ||
+	fail "could not read the ZeroTier test shell PID from procfs"
+case "$test_zerotier_shell_pid" in
+	''|*[!0-9]*) fail "ZeroTier test shell PID from procfs is invalid" ;;
+esac
+/bin/rm -f "$ZT_PROC_ROOT/4330/cmdline"
+ln -s "/proc/$test_zerotier_shell_pid/cmdline" "$ZT_PROC_ROOT/4330/cmdline" ||
+	fail "could not create zero-size procfs cmdline fixture"
+[ -r "$ZT_PROC_ROOT/4330/cmdline" ] && [ -f "$ZT_PROC_ROOT/4330/cmdline" ] ||
+	fail "procfs cmdline fixture is not a readable regular pseudo-file"
+[ "$(/usr/bin/stat -L -c %s "$ZT_PROC_ROOT/4330/cmdline")" = 0 ] ||
+	fail "procfs cmdline fixture no longer reports zero st_size"
+if [ -s "$ZT_PROC_ROOT/4330/cmdline" ]; then
+	fail "procfs cmdline fixture unexpectedly passes the invalid -s predicate"
+fi
+TEST_ZERO_SIZE_CMDLINE=1
+export TEST_ZERO_SIZE_CMDLINE
+if zerotier_process_matches 4330; then
+	:
+else
+	zt_zero_size_cmdline_status=$?
+	fail "readable zero-size procfs cmdline was rejected with status $zt_zero_size_cmdline_status"
+fi
+unset TEST_ZERO_SIZE_CMDLINE
+echo "ZeroTier accepts a readable zero-size procfs cmdline as exact identity: PASS"
 
 # PID basename extraction must not depend on an external sed command whose
 # failure could otherwise make the procfs scan silently look empty.

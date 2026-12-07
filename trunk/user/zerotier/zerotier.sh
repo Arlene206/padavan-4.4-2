@@ -1942,7 +1942,9 @@ zerotier_process_matches() {
 		fi
 	fi
 	zt_match_cmdline="$zt_match_proc_dir/cmdline"
-	if [ ! -f "$zt_match_cmdline" ] || [ ! -r "$zt_match_cmdline" ] || [ ! -s "$zt_match_cmdline" ]; then
+	# procfs cmdline pseudo-files report st_size=0 even when argv bytes are readable.
+	# The complete NUL-delimited hexdump below distinguishes empty from valid argv.
+	if [ ! -f "$zt_match_cmdline" ] || [ ! -r "$zt_match_cmdline" ]; then
 		[ -d "$zt_match_proc_dir" ] || return 1
 		return 2
 	fi

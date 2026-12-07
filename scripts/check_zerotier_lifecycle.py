@@ -188,7 +188,10 @@ require('field[1] !~ /^[RSDZTtXxKWPI]$/' in process_start_time_body and
         '[ "$zt_match_exe_verified" = "$zt_match_expected_exe_verified" ] || return 2' in process_matches_body and
         '[ "$zt_match_cmdline_dump" = "$zt_match_expected_cmdline_dump" ] || return 1' in process_matches_body and
         '[ "$zt_match_cmdline_final" = "$zt_match_cmdline_dump" ] || return 2' in process_matches_body and
-        '[ ! -s "$zt_match_cmdline" ]' in process_matches_body and
+        '[ ! -s "$zt_match_cmdline" ]' not in process_matches_body and
+        'stat -L -c %s "$ZT_PROC_ROOT/4330/cmdline"' in test and
+        '[ -s "$ZT_PROC_ROOT/4330/cmdline" ]' in test and
+        'ZeroTier accepts a readable zero-size procfs cmdline as exact identity: PASS' in test and
         'case "$zt_match_cmdline_dump" in' in process_matches_body and
         r"printf '%s\000%s\000'" in process_matches_body and
         'hexdump -v -e' in process_matches_body and '1/1 "%02x"' in process_matches_body and

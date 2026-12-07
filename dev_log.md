@@ -1,3 +1,12 @@
+## 2026-12-07 — Remove ZeroTier procfs cmdline st_size gate
+
+- `zerotier_process_matches()` incorrectly required `[ ! -s "$zt_match_cmdline" ]` to be false before reading argv. Linux procfs reports zero `st_size` for readable `/proc/<pid>/cmdline`, so the guard classified a real ZeroTier daemon as UNKNOWN.
+- Removed only the size predicate; file/readability checks, exact NUL-delimited hexdump equality, empty/all-NUL handling, executable inode checks and pre/post start-time observations remain intact.
+- Added a live procfs regression: obtain the test shell PID through the built-in `read` of `/proc/self/stat`, symlink the fixture cmdline to `/proc/<pid>/cmdline`, assert `st_size=0` and `-s` false, then require the production matcher to accept the expected argv via the test hexdump adapter. Updated the static checker to enforce absence of the invalid size gate and presence of the regression.
+- Parent main: `296e8531ecc49a7049fbf93e40f5e74c5788d6e6`. Exact-head ZeroTier and XY-C1 validation is pending; no local full-suite or router result is claimed.
+
+---
+
 ## 2026-12-07 — Align AdGuardHome config checker with actual DNS regression label
 
 - Exact SHA `89e28900` passed the AdGuardHome process-identity workflow, including the corrected procfs zero-size fixture. The config-security workflow then failed in the source checker because its expected DNS regression marker omitted the `AdGuardHome` prefix and did not match the output emitted by the existing test.
