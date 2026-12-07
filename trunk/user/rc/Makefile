@@ -120,6 +120,7 @@ endif
 endif
 ifeq ($(STORAGE_ENABLED),y)
 	$(LN) rc $(ROMFSDIR)/sbin/ejall
+	$(LN) rc $(ROMFSDIR)/sbin/storage_tree_permissions
 endif
 ifdef CONFIG_ATA
 	$(LN) rc $(ROMFSDIR)/sbin/ejata

@@ -612,15 +612,15 @@ func_start()
 			transmission_start_fail "cannot set transmission storage directory permissions"
 			return 1
 		fi
-		if ! chown -R nobody "$DIR_CFG"; then
+		if ! /sbin/storage_tree_permissions 5 nobody -; then
 			transmission_start_fail "cannot assign config directory ownership"
 			return 1
 		fi
-		if ! chown -R nobody "$DIR_DL2"; then
+		if ! /sbin/storage_tree_permissions 7 nobody -; then
 			transmission_start_fail "cannot assign incomplete directory ownership"
 			return 1
 		fi
-		if ! chmod -R 777 "$DIR_DL1"; then
+		if ! /sbin/storage_tree_permissions 6 - 777; then
 			transmission_start_fail "cannot set download directory permissions"
 			return 1
 		fi

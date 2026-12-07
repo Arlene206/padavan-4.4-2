@@ -814,7 +814,7 @@ func_start()
 
 	if [ ! -f "$FILE_CONF" ] ; then
 		if ! aria_load_or_create_rpc_secret; then return 1; fi
-		if ! chmod -R 777 "$DIR_DL1" ; then
+		if ! /sbin/storage_tree_permissions 9 - 777 ; then
 			logger -t "$SVC_NAME" "Cannot start: unable to set downloads directory permissions" >/dev/null 2>&1
 			return 1
 		fi
@@ -911,7 +911,7 @@ EOF
 	svc_user=""
 
 	if [ $SVC_ROOT -eq 0 ] ; then
-		if ! chmod 777 "${DIR_LINK}" || ! chown -R nobody "$DIR_CFG" ; then
+		if ! chmod 777 "${DIR_LINK}" || ! /sbin/storage_tree_permissions 7 nobody - ; then
 			logger -t "$SVC_NAME" "Cannot start: unable to set service ownership/permissions" >/dev/null 2>&1
 			return 1
 		fi
