@@ -1,3 +1,11 @@
+## 2026-12-07 — Correct AdGuardHome stat-contract extraction
+
+- Exact parent `dad75ae00294172909b6333b8e692e7871f501e5`: AdGuardHome process identity #47898595733 PASS, including the optional-command-free procfs inventory after correcting the foreign-UID newline. Config shell regression also PASS, but config workflow #47898595761 failed in the static checker because its strict `/proc/PID/stat` field-20 assertion searched the caller `adg_process_scan_once()` rather than the actual parser `adg_read_process_snapshot()`. The parser validates PID prefix, process state, flags and start time; bind this assertion to the parser body rather than the caller.
+- Parent Process inventory #47898596093, MiniUPnP #47898596017/#47898596025/#47898596168, AI handoff #47898595879, 802.1x #47898596027 and XY-C1 #47898595867 PASS. HTTPD #47898596040 remained IN_PROGRESS at the last inspection. This is a static-checker-only correction; re-run config security on its exact SHA.
+- No L3 full firmware/TRX or L4 physical-router claim.
+
+---
+
 ## 2026-12-07 — Correct AdGuardHome procfs scan contract and foreign-UID fixture
 
 - Exact parent `13457f10d3e2213205289fc496d66421e0d1a2e1`: config shell regression PASSed, but static checker #47898008406 failed because it still required `comm != "AdGuardHome"`. Production intentionally does not filter by mutable `comm`; it inventories every same-UID userspace process and identifies the daemon only by executable + exact argv. Update the static contract to require this behavior and the kernel/zombie no-userspace classification instead of the stale comm filter.

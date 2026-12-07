@@ -246,6 +246,7 @@ require('if adg_process_state; then' in start and
 process_identity = function_body(script, "adg_process_identity() {")
 process_cmdline = function_body(script, "adg_process_cmdline_matches() {")
 process_start_time = function_body(script, "adg_read_process_start_time() {")
+process_snapshot = function_body(script, "adg_read_process_snapshot() {")
 process_scan = function_body(script, "adg_process_scan_once() {")
 require('pidof AdGuardHome' in process_state and 'adg_pidof_status' in process_state and
         'adg_process_scan_once "$adg_process_pid_candidates"' in process_state and
@@ -255,7 +256,8 @@ require('pidof AdGuardHome' in process_state and 'adg_pidof_status' in process_s
         'return 0' in process_scan and
         '[ -d "$ADG_PROC_ROOT" ]' in process_scan and
         'ls -1 "$ADG_PROC_ROOT"' in process_scan and
-        'field[20] !~ /^[0-9]+$/' in process_scan and
+        'field[20] !~ /^[0-9]+$/' in process_snapshot and
+        'expected_pid "("' in process_snapshot and
         'comm is mutable via PR_SET_NAME' in process_scan and
         'adg_process_has_no_userspace_image "$adg_scan_state" "$adg_scan_flags"' in process_scan and
         'adg_process_identity "$adg_scan_pid" "$adg_scan_start"' in process_scan,

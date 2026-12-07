@@ -2,24 +2,26 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; continue on `main` only. Current parent for this slice is `13457f10d3e2213205289fc496d66421e0d1a2e1`.
-- Completed startup/storage slices: `567a1f84` and `828290d9` harden factory seed paths; `a22c14fc` hardens autostart seed publication; `24adf614` hardens AP migration; `d55777f2` makes its helper executable; `5677e04e` hardens AdGuardHome default-config publication with empty-file refusal and atomic `mv -nT`. Do not repeat those implementation audits.
+- Repository: `Arlene206/padavan-4.4-2`; continue on `main` only. Current parent for this checker correction is `dad75ae00294172909b6333b8e692e7871f501e5`.
+- Completed startup/storage slices: `567a1f84` and `828290d9` harden factory seed paths; `a22c14fc` hardens autostart seed publication; `24adf614` hardens AP migration; `d55777f2` makes its helper executable; `5677e04e` hardens AdGuardHome default-config publication using private 0600 staging and `mv -nT`. Do not repeat those audits.
 - Direct production `storage_file` callers are Aria2 and Transmission; their audits are complete.
-- Frozen branch `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it. PR #1 is historical, closed and unmerged.
-- Multi-file commits use one complete tree and one parented commit, then update `main` with `force:false` and the exact expected SHA. Never make partial file commits or force-push.
+- Frozen backup branch remains `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it. PR #1 is historical, closed and unmerged.
+- Multi-file tasks require one complete Git tree and one parented commit, then an expected-SHA non-force update of `main`. Never create partial file commits or force-push.
 - L3 full MIPS/uClibc firmware/TRX and L4 physical-router/mounted-filesystem validation remain NOT VERIFIED.
 
 ## Active task
 
-### AdGuardHome static contract and procfs test fixture
+### AdGuardHome process identity static contract
 
-- `getconfig()` uses private 0600 same-directory staging and `mv -nT` no-replace publication; existing empty configs and concurrent-target races fail closed. Config shell regressions pass.
-- On parent `13457f10`, config security #47898008406 failed only because the static checker still demanded filtering `comm != "AdGuardHome"`. This conflicts with the implementation's deliberate design: `comm` is mutable by PR_SET_NAME; scan all same-UID userspace processes and identify the daemon by executable and exact argv. Update the contract to enforce that design, including kernel/zombie classification.
-- Process identity #47898008823 failed the optional-command-free procfs scan after the stat adapter was fixed. The foreign UID mock emitted literal `65534\\n` (two backslashes), which is rejected as non-numeric; change it to a real newline escape and retain diagnostic status/PID output.
-- Parent Process inventory #47898008765, MiniUPnP #47898008643/#47898008576/#47898008882 and AI handoff #47898008505 PASS; HTTPD #47898008318, 802.1x #47898008704 and XY-C1 #47898009081 were IN_PROGRESS at last inspection. Recheck exact new SHA.
+- The no-command process identity regression now passes: its test adapter calls `/usr/bin/stat`, and the synthetic foreign-UID fixture emits a valid numeric line.
+- Config shell tests for empty-config refusal, concurrent regular-file winner preservation, symlink-directory race and redirect-mode fail-closed handling pass.
+- Parent `dad75ae0` config security #47898595761 failed only in the static checker: the strict `stat` field-20 assertion was searched in `adg_process_scan_once()`, but the implementation actually parses `/proc/PID/stat` in `adg_read_process_snapshot()`. Move the assertion to the parser body; this commit is only a static-check correction.
+- Parent process identity #47898595733, Process inventory #47898596093, MiniUPnP #47898596017/#47898596025/#47898596168, AI handoff #47898595879, 802.1x #47898596027 and XY-C1 #47898595867 PASS. HTTPD #47898596040 was IN_PROGRESS at last inspection. Recheck exact-SHA Actions after the correction.
 
 
 ## Exact verification history
+- Exact head `dad75ae00294172909b6333b8e692e7871f501e5`: AdGuardHome process identity #47898595733 PASS; config shell tests PASS but config security #47898595761 failed only in the static checker because field-20 `/proc/PID/stat` validation was extracted from the wrong function body. Process inventory #47898596093, MiniUPnP #47898596017/#47898596025/#47898596168, AI handoff #47898595879, 802.1x #47898596027 and XY-C1 #47898595867 PASS; HTTPD #47898596040 remained IN_PROGRESS when checked. This commit points the assertion at `adg_read_process_snapshot()`; verify exact new SHA.
+
 - Exact head `13457f10d3e2213205289fc496d66421e0d1a2e1`: config shell suite PASS; config static contract #47898008406 failed on stale `comm != "AdGuardHome"` assertion that contradicted process identity's mutable-comm design. Process identity #47898008823 failed the no-command procfs scan; the host stat adapter no longer used `command`, but its foreign-UID fixture emitted literal backslash-n instead of a numeric UID line. Process inventory #47898008765, MiniUPnP #47898008643/#47898008576/#47898008882 and AI handoff #47898008505 PASS; HTTPD #47898008318, 802.1x #47898008704 and XY-C1 #47898009081 were IN_PROGRESS at inspection. This slice updates the stale checker and UID fixture; exact new-SHA Actions required.
 
 
@@ -82,9 +84,9 @@
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and inspect every exact-SHA push Action for this commit. Confirm AdGuardHome config security and process identity pass; the parent shell suite passed but its checker was stale, and the parent process scan's foreign UID mock was malformed.
-2. On any failure, inspect that exact job log; use the new status/PID diagnostic and fix the demonstrated issue only.
-3. After PASS, continue a distinct caller-backed service/startup task; do not repeat the completed Aria2/Transmission, factory seed, autostart, AP migration or AdGuard default-config publication work.
+1. Read the live `main` ref and inspect exact-SHA Actions for this checker correction. Confirm AdGuardHome config security passes; its parent shell tests passed but static checking attached the `stat` field-20 assertion to the wrong function body.
+2. Check the previously pending HTTPD parent run if useful, but do not carry its status to a new SHA.
+3. Once the checker passes, continue with the independent AdGuardHome DNS-resolver publication symlink-race review; do not redo default-config staging or completed storage callers.
 4. L3 full MIPS/uClibc firmware/TRX and L4 physical-router/mounted-filesystem remain NOT VERIFIED.
 
 # Cross-session execution mandate
