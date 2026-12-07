@@ -7,6 +7,8 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "wan_ifname_policy.h"
+
 typedef int (*wan6_identity_set_value_fn)(void *context, int unit,
 					  const char *param_name,
 					  const char *value);
@@ -306,28 +308,31 @@ wan6_sit_route4_ipv4_literal_is_valid(const char *text)
 }
 
 static inline int
+static inline int
 wan6_sit_route4_record_format(const char *ifname, const char *endpoint,
 			      const char *gateway, char *record,
 			      size_t record_size)
 {
+	char validated_ifname[WAN6_SIT_ROUTE4_IFNAME_SIZE];
 	const char *gateway_value = gateway ? gateway : "";
-	int written;
+	int status, written;
 
 	if (!ifname || !ifname[0] || !endpoint || !endpoint[0] ||
 	    !record || record_size == 0 ||
-	    strchr(ifname, '|') || strchr(endpoint, '|') ||
-	    strchr(gateway_value, '|') ||
+	    strchr(endpoint, '|') || strchr(gateway_value, '|') ||
 	    !wan6_sit_route4_ipv4_literal_is_valid(endpoint) ||
 	    (gateway_value[0] &&
 	     !wan6_sit_route4_ipv4_literal_is_valid(gateway_value)))
 		return EINVAL;
-	/* Keep the persisted identity parseable by WAN6_SIT_ROUTE4_IFNAME_SIZE. */
-	if (strlen(ifname) >= WAN6_SIT_ROUTE4_IFNAME_SIZE)
-		return ENAMETOOLONG;
+
+	status = wan_ifname_copy(validated_ifname, sizeof(validated_ifname),
+			 ifname);
+	if (status != 0)
+		return status;
 
 	record[0] = '\0';
 	written = snprintf(record, record_size, "%s|%s|%s",
-			   ifname, endpoint, gateway_value);
+			   validated_ifname, endpoint, gateway_value);
 	if (written < 0)
 		return EIO;
 	if ((size_t)written >= record_size) {
@@ -336,15 +341,17 @@ wan6_sit_route4_record_format(const char *ifname, const char *endpoint,
 	}
 	return 0;
 }
-
+static inline int
 static inline int
 wan6_sit_route4_record_parse(const char *record, char *ifname,
 			     size_t ifname_size, char *endpoint,
 			     size_t endpoint_size, char *gateway,
 			     size_t gateway_size)
 {
+	char validated_ifname[WAN6_SIT_ROUTE4_IFNAME_SIZE];
 	const char *first, *second;
 	size_t ifname_length, endpoint_length, gateway_length;
+	int status;
 
 	if (!record || !ifname || ifname_size == 0 ||
 	    !endpoint || endpoint_size == 0 || !gateway || gateway_size == 0)
@@ -364,12 +371,21 @@ wan6_sit_route4_record_parse(const char *record, char *ifname,
 	endpoint_length = (size_t)(second - first - 1);
 	gateway_length = strlen(second + 1);
 	if (ifname_length >= ifname_size ||
+	    ifname_length >= sizeof(validated_ifname) ||
 	    endpoint_length >= endpoint_size ||
 	    gateway_length >= gateway_size)
 		return ENAMETOOLONG;
 
 	memcpy(ifname, record, ifname_length);
 	ifname[ifname_length] = '\0';
+	status = wan_ifname_copy(validated_ifname, sizeof(validated_ifname),
+			 ifname);
+	if (status != 0) {
+		ifname[0] = '\0';
+		return status;
+	}
+	memcpy(ifname, validated_ifname, strlen(validated_ifname) + 1);
+
 	memcpy(endpoint, first + 1, endpoint_length);
 	endpoint[endpoint_length] = '\0';
 	memcpy(gateway, second + 1, gateway_length + 1);
@@ -383,7 +399,6 @@ wan6_sit_route4_record_parse(const char *record, char *ifname,
 	}
 	return 0;
 }
-
 typedef int (*wan6_sit_route4_delete_fn)(void *context,
 					 const char *ifname,
 					 const char *endpoint,

@@ -1,6 +1,6 @@
-## 2026-12-06 — Correct storage stop source-contract assertions
+## 2026-12-06 — Validate persisted SIT route interface tokens
 
-- Stop wrappers return the status from lock-held `*_locked()` helpers, which own final daemon inventory. The checker now inspects those helpers, not public wrappers; compacted C assertions use `returnstatus;`/`return0;`. Run #47717768512 passed 60 steps before exposing this stale matcher. Checker rerun pending; runtime C unchanged in this slice. L4 NOT VERIFIED.
+- WAN6 SIT route record format/parse now share canonical bounded WAN interface-name validation; malformed metadata cannot reach route deletion. GNU89 sanitizer regression and source contract added; Actions pending, L4 NOT VERIFIED.
 
 ---
 

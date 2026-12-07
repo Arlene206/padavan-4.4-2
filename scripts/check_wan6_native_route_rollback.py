@@ -60,6 +60,16 @@ def function_body(source: str, signature: str) -> str:
 
 def main() -> None:
     source = SOURCE.read_text(encoding="utf-8")
+    identity = (ROOT / "trunk/user/rc/src/wan6_identity_policy.h").read_text(encoding="utf-8")
+    identity_test = (ROOT / "trunk/user/rc/src/tests/wan6_identity_policy.c").read_text(encoding="utf-8")
+    format_record = function_body(identity, "wan6_sit_route4_record_format(")
+    parse_record = function_body(identity, "wan6_sit_route4_record_parse(")
+    assert '#include "wan_ifname_policy.h"' in identity
+    assert "wan_ifname_copy(validated_ifname, sizeof(validated_ifname)," in format_record
+    assert "wan_ifname_copy(validated_ifname, sizeof(validated_ifname)," in parse_record
+    assert "record_format_rejects_unsafe_ifname_tokens" in identity_test
+    assert "record_parse_rejects_unsafe_ifname_tokens" in identity_test
+    assert "cleanup_rejects_unsafe_ifname_without_mutation" in identity_test
     body = function_body(source, "int wan6_up(")
     rollback = body.split("native_failed:", 1)
     assert len(rollback) == 2, "native failure rollback label is missing"

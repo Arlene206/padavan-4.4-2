@@ -763,6 +763,22 @@ test_sit_route4_record_format_enforces_parser_interface_name_bound(void)
 }
 
 static void
+test_sit_route4_record_format_rejects_unsafe_ifname_tokens(void)
+{
+	char record[WAN6_SIT_ROUTE4_RECORD_SIZE];
+	const char *invalid_ifnames[] = {
+		"eth0/1", "eth0:1", "eth 0", ".", ".."
+	};
+	size_t i;
+
+	for (i = 0; i < sizeof(invalid_ifnames) / sizeof(invalid_ifnames[0]); ++i) {
+		assert(wan6_sit_route4_record_format(
+			invalid_ifnames[i], "192.0.2.1", "192.0.2.254",
+			record, sizeof(record)) == EINVAL);
+	}
+}
+
+static void
 test_sit_route4_record_format_rejects_nonliteral_ipv4_fields(void)
 {
 	char record[WAN6_SIT_ROUTE4_RECORD_SIZE];
@@ -801,6 +817,33 @@ test_sit_route4_record_parse_rejects_nonliteral_ipv4_fields(void)
 		gateway, sizeof(gateway)) == EINVAL);
 	assert(ifname[0] == '\0' && endpoint[0] == '\0' &&
 	       gateway[0] == '\0');
+}
+
+static void
+test_sit_route4_record_parse_rejects_unsafe_ifname_tokens(void)
+{
+	char ifname[WAN6_SIT_ROUTE4_IFNAME_SIZE] = "stale";
+	char endpoint[WAN6_SIT_ROUTE4_IPV4_SIZE] = "stale";
+	char gateway[WAN6_SIT_ROUTE4_IPV4_SIZE] = "stale";
+	const char *invalid_records[] = {
+		"eth0/1|192.0.2.1|192.0.2.254",
+		"eth0:1|192.0.2.1|192.0.2.254",
+		"eth 0|192.0.2.1|192.0.2.254",
+		".|192.0.2.1|192.0.2.254",
+		"..|192.0.2.1|192.0.2.254"
+	};
+	size_t i;
+
+	for (i = 0; i < sizeof(invalid_records) / sizeof(invalid_records[0]); ++i) {
+		strcpy(ifname, "stale");
+		strcpy(endpoint, "stale");
+		strcpy(gateway, "stale");
+		assert(wan6_sit_route4_record_parse(
+			invalid_records[i], ifname, sizeof(ifname),
+			endpoint, sizeof(endpoint), gateway, sizeof(gateway)) == EINVAL);
+		assert(ifname[0] == '\0' && endpoint[0] == '\0' &&
+		       gateway[0] == '\0');
+	}
 }
 
 static void
@@ -914,6 +957,18 @@ test_sit_route4_cleanup_rejects_malformed_record_without_mutation(void)
 }
 
 static void
+test_sit_route4_cleanup_rejects_unsafe_ifname_without_mutation(void)
+{
+	struct fake_sit_route4_state state = {0};
+
+	assert(wan6_sit_route4_cleanup_record(
+		0, "eth0/1|192.0.2.1|192.0.2.254",
+		fake_sit_route4_delete, fake_sit_route4_clear, &state) == EINVAL);
+	assert(state.delete_calls == 0);
+	assert(state.clear_calls == 0);
+}
+
+static void
 test_sit_route4_cleanup_empty_record_is_noop(void)
 {
 	struct fake_sit_route4_state state = {0};
@@ -939,7 +994,9 @@ main(void)
 	test_sit_route4_record_format_and_parse_round_trip();
 	test_sit_route4_record_format_enforces_parser_interface_name_bound();
 	test_sit_route4_record_format_rejects_nonliteral_ipv4_fields();
+	test_sit_route4_record_format_rejects_unsafe_ifname_tokens();
 	test_sit_route4_record_parse_rejects_nonliteral_ipv4_fields();
+	test_sit_route4_record_parse_rejects_unsafe_ifname_tokens();
 	test_sit_route4_record_allows_direct_endpoint_route();
 	test_sit_route4_record_rejects_ambiguous_delimiters();
 	test_sit_route4_cleanup_deletes_exact_owned_route_then_clears_record();
@@ -948,6 +1005,8 @@ main(void)
 	test_sit_route4_cleanup_clears_record_when_interface_is_gone();
 	test_sit_route4_cleanup_retains_record_when_clear_fails();
 	test_sit_route4_cleanup_rejects_malformed_record_without_mutation();
+	test_sit_route4_cleanup_rejects_malformed_record_without_mutation();
+	test_sit_route4_cleanup_rejects_unsafe_ifname_without_mutation();
 	test_sit_route4_cleanup_empty_record_is_noop();
 	test_wan6_address_host_read_error_fails_closed();
 	test_wan6_address_host_missing_interface_keeps_fallback_eligible();

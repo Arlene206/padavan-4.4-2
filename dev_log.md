@@ -1,3 +1,9 @@
+## 2026-12-06 — Validate persisted SIT route interface tokens
+
+- The stored WAN6 SIT endpoint-route record previously accepted arbitrary interface tokens up to its buffer bound; canonical WAN readers reject slash, colon, whitespace and dot path tokens. Format/parse now share wan_ifname_copy(), and regression proves cleanup invokes neither route-delete nor record-clear for invalid tokens. Exact-head GNU89 ASan/UBSan and source contract pending.
+
+---
+
 ## 2026-12-06 — Align storage safe-remove checks with locked stop helpers
 
 - Storage hotplug #47717768512 passed 60 steps, including the inline stop caller graph, but `check_storage_safe_remove.py` then failed because it looked for `storage_service_stop_complete()` inside public `stop_dms()`. Final tri-state inventory correctly lives in `stop_dms_locked()`; the public wrapper serializes, delegates, unlocks and returns. Corrected the four MiniDLNA/Firefly/Transmission/Aria checker assertions to inspect locked helpers. Checker-only; exact-head rerun pending.
