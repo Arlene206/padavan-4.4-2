@@ -27,9 +27,18 @@
 
 ## Verification boundary
 
-- The last full upstream validation before recursive-permission integration is SHA `0c1f72f066a6ccb1a3602446390e0a9e5da93424`: USB storage, Transmission lifecycle and XY-C1 passed there. The NVRAM sed-fixture issue was later corrected on `5dc889e655bfbf02651198e2796d7b9752fa2334`.
-- Current main contains a descriptor-relative recursive permission walker, storage-only rc applet, Transmission/Aria call sites, a sanitizer-backed host regression, static checker contracts, and CI wiring. The helper was moved to file scope and guarded with `USE_STORAGE`; POSIX interfaces are exposed via early `_GNU_SOURCE`. The path filter now includes the checker and its own workflow, so the exact current commit should trigger the storage regression.
-- Do not claim current-main CI or MIPS/uClibc until the exact SHA's runs are complete and inspected. Physical-router L4 remains **NOT VERIFIED**.
+- Prior validated base `0c1f72f066a6ccb1a3602446390e0a9e5da93424`: USB storage, Transmission executable identity/lifecycle, process lifecycle and XY-C1 Firmware Validation passed on that exact SHA. The Transmission NVRAM fixture sed delimiter was subsequently fixed on `5dc889e655bfbf02651198e2796d7b9752fa2334`; do not transfer the older XY-C1 result to later main commits.
+- Descriptor-relative recursive storage permissions are integrated through the storage-gated `rc` applet and inherited FDs 5/6/7/9. The walker uses no-follow descriptor-relative traversal, same-device/inode checks, and skips symlinks, special files and multiply-linked regular files; the host regression covers nested permission changes, symlink/hardlink containment, invalid root FDs and a deterministic directory replacement race. The applet was moved to file scope, gated by `USE_STORAGE`, and given early `_GNU_SOURCE` feature visibility.
+- Exact source SHA `dbfa106c982fc95786b980d714f7e09950fd27c0` Actions:
+- - MiniUPnP NFQUEUE SSDP packet framing regression #47782911880: completed/success
+- - 802.1x event-loop signal and descriptor safety #47782912040: completed/success
+- - AI handoff documentation contract #47782911967: completed/success
+- - MiniUPnP UDP datagram receive framing regression #47782911953: completed/success
+- - MiniUPnP select descriptor bounds regression #47782911959: completed/success
+- No completed failing run is currently reported.
+- 
+- MIPS/uClibc and physical-router behavior remain unverified. L4 is **NOT VERIFIED**.
+- Next action: check the exact source SHA above for all required storage/process/XY-C1 runs; inspect any failed job logs, repair and rerun. Then continue Aria file-leaf TOCTOU, RPC-secret staging/migration and config publication work.
 
 # Cross-session execution mandate
 
