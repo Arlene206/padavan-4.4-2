@@ -1,3 +1,12 @@
+## 2026-12-08 — Reject autostart seed traversal and raced symlink-directory replacement
+
+- Exact parent `828290d92260068bf03a5b0449bcc023f9d73fac`: `autostart_seed_storage_script()` checked only the textual `/etc/storage/*` prefix. Although current call sites publish root-level scripts, the helper also accepted nested paths and dot-segment aliases; constrain its contract to one non-empty leaf directly below the storage root.
+- The more important race was in repair of an existing non-executable script: after the no-follow preflight, a concurrent writer could replace the destination with a symlink to a directory. Plain `mv -f` then treats that symlink as a target directory and places the staged privileged script inside the external directory. Repository BusyBox 1.24.x `mv` confirms `-T` selects direct target rename, and `CONFIG_FEATURE_MV_LONG_OPTIONS=y` is enabled; switch to `mv -fT`.
+- Extend `autostart_optional_start_status.sh` with traversal/nested-path rejection and a fault-injected destination swap to a symlinked external directory immediately before `mv`. Require the symlink itself to be replaced and assert no file appears in the external directory.
+- Parent exact-head Process lifecycle #47893446228 PASSed, including `Verify optional add-on boot startup status propagation`; XY-C1 #47893445969 remained IN_PROGRESS at last inspection. Those parent results do not validate this new source SHA. No MIPS/uClibc firmware, TRX or router L3/L4 claim.
+
+---
+
 ## 2026-12-08 — Reject dot segments in storage subdirectory creation
 
 - Exact parent `567a1f84f64ac75fb67756de194d8400bbfbfa1b`: the adjacent `ensure_storage_subdir()` helper checked that the textual parent equaled `/etc/storage`, then passed the full path to a helper that follows an existing directory. Thus `/etc/storage/..` was accepted as a “child” because it resolves to the existing `/etc` parent, and `/etc/storage/.` was accepted as the storage root itself. Current call sites are static literals, but the helper's contract was weaker than its privileged caller interface.

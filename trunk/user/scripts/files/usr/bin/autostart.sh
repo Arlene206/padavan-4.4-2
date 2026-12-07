@@ -40,10 +40,21 @@ autostart_seed_storage_script()
 	_autostart_tmp=
 	_autostart_stage_dir=
 
+	_autostart_storage_root=/etc/storage
 	case "$_autostart_destination" in
-		/etc/storage/*) ;;
+		"$_autostart_storage_root"/*)
+			_autostart_destination_relative=${_autostart_destination#"$_autostart_storage_root"/}
+			;;
 		*)
 			logger -t "自动启动" "Refusing to seed script outside /etc/storage: $_autostart_destination"
+			return 1
+			;;
+	esac
+	# This helper only publishes root-level packaged scripts. A textual
+	# prefix is not a path boundary: reject traversal and nested destinations.
+	case "$_autostart_destination_relative" in
+		""|"."|".."|*/*)
+			logger -t "自动启动" "Refusing a non-leaf persistent script destination: $_autostart_destination"
 			return 1
 			;;
 	esac
@@ -106,7 +117,9 @@ autostart_seed_storage_script()
 	fi
 	if [ "$_autostart_destination_exists" = "1" ]; then
 		# Repair a pre-existing regular but non-executable default atomically.
-		if ! mv -f "$_autostart_tmp" "$_autostart_destination"; then
+		# -T replaces the destination leaf itself if it races to a symlink
+		# to a directory; without it mv would publish inside that directory.
+		if ! mv -fT "$_autostart_tmp" "$_autostart_destination"; then
 			if ! autostart_seed_cleanup_stage "$_autostart_tmp" "$_autostart_stage_dir"; then
 				logger -t "自动启动" "Cannot clean temporary script stage $_autostart_stage_dir"
 			fi

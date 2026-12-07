@@ -108,6 +108,20 @@ sh "$TMP_DIR/autostart.sh" >/dev/null 2>&1 || {
 }
 [ -x "$TMP_DIR/storage/sh_ezscript.sh" ] || fail "packaged sh_ezscript default was not seeded without mktemp"
 [ -x "$TMP_DIR/storage/ap_script.sh" ] || fail "packaged ap_script default was not seeded without mktemp"
+
+# The seed helper only accepts a single leaf directly below /etc/storage.
+sed -n '/^autostart_seed_storage_script()/,/^}/p' "$TMP_DIR/autostart.sh" > "$TMP_DIR/seed-function.sh"
+[ -s "$TMP_DIR/seed-function.sh" ] || fail "could not extract autostart seed helper"
+. "$TMP_DIR/seed-function.sh"
+mkdir -p "$TMP_DIR/external"
+if autostart_seed_storage_script "$TMP_DIR/bin/sh_ezscript.sh" "$TMP_DIR/storage/../external/escaped.sh"; then
+	fail "autostart seed helper accepted a path escaping /etc/storage"
+fi
+[ ! -e "$TMP_DIR/external/escaped.sh" ] || fail "path traversal created a file outside storage"
+if autostart_seed_storage_script "$TMP_DIR/bin/sh_ezscript.sh" "$TMP_DIR/storage/nested/../escaped.sh"; then
+	fail "autostart seed helper accepted a nested dot-segment destination"
+fi
+[ ! -e "$TMP_DIR/storage/escaped.sh" ] || fail "nested path validation created an unexpected file"
 grep -Fxq 'adguardhome:start' "$AUTOSTART_CALLS" || {
 	echo "AdGuardHome start was not attempted" >&2
 	exit 1
@@ -391,6 +405,38 @@ export AUTOSTART_REAL_LN AUTOSTART_SEED_RACE_DEST AUTOSTART_SEED_RACE_CONTENT
 sh "$TMP_DIR/autostart.sh" >/dev/null 2>&1 || fail "autostart failed while another writer published a persistent script"
 [ "$(cat "$TMP_DIR/storage/sh_ezscript.sh")" = "concurrent-user-script" ] || fail "default publication replaced a concurrent user script"
 grep -Fq 'Persistent script appeared during publication; preserving it' "$AUTOSTART_LOG" || fail "concurrent publication was not recognized"
+
+# Replacing a non-executable legacy leaf must not follow a directory symlink
+# planted after preflight. BusyBox mv -T is required for leaf-only rename.
+: > "$AUTOSTART_LOG"
+: > "$AUTOSTART_CALLS"
+rm -f "$TMP_DIR/storage/sh_ezscript.sh" "$TMP_DIR/storage/ap_script.sh"
+printf 'legacy non-executable script\n' > "$TMP_DIR/storage/sh_ezscript.sh"
+chmod 644 "$TMP_DIR/storage/sh_ezscript.sh"
+mkdir "$TMP_DIR/mv-race-target"
+AUTOSTART_REAL_MV=$(command -v mv)
+cat > "$TMP_DIR/bin/mv" <<'STUB'
+#!/bin/sh
+if [ "${AUTOSTART_SEED_MV_RACE_DEST:-}" = "${3:-}" ]; then
+	[ "${1:-}" = "-fT" ] || {
+		echo "autostart replacement did not use mv -fT" >&2
+		exit 91
+	}
+	rm -f "$3" || exit 92
+	ln -s "$AUTOSTART_SEED_MV_RACE_TARGET" "$3" || exit 93
+fi
+exec "$AUTOSTART_REAL_MV" "$@"
+STUB
+chmod 755 "$TMP_DIR/bin/mv"
+AUTOSTART_SEED_MV_RACE_DEST="$TMP_DIR/storage/sh_ezscript.sh"
+AUTOSTART_SEED_MV_RACE_TARGET="$TMP_DIR/mv-race-target"
+export AUTOSTART_REAL_MV AUTOSTART_SEED_MV_RACE_DEST AUTOSTART_SEED_MV_RACE_TARGET
+sh "$TMP_DIR/autostart.sh" >/dev/null 2>&1 || fail "autostart failed while replacing a raced directory symlink"
+[ -f "$TMP_DIR/storage/sh_ezscript.sh" ] && [ ! -L "$TMP_DIR/storage/sh_ezscript.sh" ] || fail "raced destination symlink was not replaced as a leaf"
+[ -x "$TMP_DIR/storage/sh_ezscript.sh" ] || fail "replacement script was not made executable"
+cmp -s "$TMP_DIR/bin/sh_ezscript.sh" "$TMP_DIR/storage/sh_ezscript.sh" || fail "packaged script contents were not published"
+[ ! -e "$TMP_DIR/mv-race-target/script" ] || fail "mv followed a raced directory symlink and wrote outside storage"
+unset AUTOSTART_SEED_MV_RACE_DEST AUTOSTART_SEED_MV_RACE_TARGET
 
 echo "optional add-on and SmartDNS autostart regression: PASS"
 
