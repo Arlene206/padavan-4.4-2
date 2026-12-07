@@ -121,6 +121,14 @@ cat > "$STUB_DIR/start-stop-daemon" <<'EOF'
 #!/bin/sh
 fd3_target=$(readlink -f /proc/self/fd/3 2>/dev/null) || exit 87
 [ -f /proc/self/fd/3 ] || exit 88
+aria_fd7_target=
+aria_fd9_target=
+if [ "${STORAGE_TEST_DAEMON_COMM:-}" = aria2c ]; then
+	[ -d /proc/self/fd/7 ] || exit 98
+	[ -d /proc/self/fd/9 ] || exit 99
+	aria_fd7_target=$(readlink -f /proc/self/fd/7 2>/dev/null) || exit 100
+	aria_fd9_target=$(readlink -f /proc/self/fd/9 2>/dev/null) || exit 101
+fi
 if [ "${STORAGE_TEST_HTTP_PROTO:-0}" != 0 ]; then
 	fd5_target=$(readlink -f /proc/self/fd/5 2>/dev/null) || exit 95
 	fd6_target=$(readlink -f /proc/self/fd/6 2>/dev/null) || exit 96
@@ -138,6 +146,10 @@ done
 [ -z "${STORAGE_TEST_TRACE_FILE:-}" ] || {
 	printf 'start-stop-daemon:%s\n' "$*" >> "$STORAGE_TEST_TRACE_FILE"
 	printf 'start-stop-daemon-fd3=%s\n' "$fd3_target" >> "$STORAGE_TEST_TRACE_FILE"
+	if [ -n "$aria_fd7_target" ]; then
+		printf 'start-stop-daemon-fd7=%s\n' "$aria_fd7_target" >> "$STORAGE_TEST_TRACE_FILE"
+		printf 'start-stop-daemon-fd9=%s\n' "$aria_fd9_target" >> "$STORAGE_TEST_TRACE_FILE"
+	fi
 	if [ "${STORAGE_TEST_HTTP_PROTO:-0}" != 0 ]; then
 		printf 'start-stop-daemon-fd5=%s\n' "$fd5_target" >> "$STORAGE_TEST_TRACE_FILE"
 		printf 'start-stop-daemon-fd6=%s\n' "$fd6_target" >> "$STORAGE_TEST_TRACE_FILE"
@@ -495,6 +507,10 @@ assert_success()
 		Aria)
 			[ "$(stat -c '%a' "$TMP_DIR/aria/config")" = 700 ] ||
 				{ echo "Aria config directory is not private" >&2; exit 1; }
+			grep -F 'start-stop-daemon-fd7=' "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null ||
+				{ echo "Aria daemon launcher did not inherit the pinned config directory fd 7" >&2; exit 1; }
+			grep -F 'start-stop-daemon-fd9=' "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null ||
+				{ echo "Aria daemon launcher did not inherit the pinned downloads directory fd 9" >&2; exit 1; }
 			[ "$(stat -c '%a' "$TMP_DIR/Downloads")" = 777 ] ||
 				{ echo "Aria downloads tree is not writable by the nobody daemon" >&2; exit 1; }
 			grep -F 'storage_tree_permissions fd=9 owner=- mode=777 path=' "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null ||

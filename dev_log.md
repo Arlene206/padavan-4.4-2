@@ -1,3 +1,10 @@
+## 2026-12-07 — Verify Aria directory fds survive through start-stop-daemon
+
+- Extend the Aria startup fixture beyond the storage-file helper unit test: the start-stop-daemon stub now verifies /proc/self/fd/7 and /proc/self/fd/9 are still directories at the final launcher boundary, records their resolved targets, and the success assertion requires both traces.
+- This covers the complete helper → start-stop-daemon path, proving fd7 config/session and fd9 downloads anchors remain inherited when BusyBox starts aria2 without -b/--background.
+
+---
+
 ## 2026-12-07 — Preserve Aria2 directory anchors across storage-file exec
 
 - Aria2 relies on inherited fd7 and fd9 after the storage-file helper remaps config/session/log to fd3/4/5: fd7 anchors config-relative session saves (including aria2's `__temp` plus rename sequence), and fd9 anchors the pinned download root.
