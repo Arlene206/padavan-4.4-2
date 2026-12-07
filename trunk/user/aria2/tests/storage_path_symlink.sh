@@ -215,6 +215,10 @@ grep -F -- 'util::detectDirTraversal(indexPath.second)' "$ARIA_PATCH" >/dev/null
 grep -F -- 'per-download, session, or RPC directory overrides' "$ARIA_PATCH" >/dev/null || fail "Aria2 per-download directory overrides are still enabled"
 grep -F -- 'flags |= O_NOFOLLOW;' "$ARIA_PATCH" >/dev/null || fail "Aria2 existing output leaves are not opened with O_NOFOLLOW"
 grep -F -- 'addFlags |= O_NOFOLLOW;' "$ARIA_PATCH" >/dev/null || fail "Aria2 created output leaves are not opened with O_NOFOLLOW"
+grep -F -- 'openat(dirFd, component.c_str()' "$ARIA_PATCH" >/dev/null || fail "Aria2 parent components are not opened relative to the pinned root"
+grep -F -- 'mkdirat(dirFd, component.c_str(), 0777)' "$ARIA_PATCH" >/dev/null || fail "Aria2 output directories are not created relative to the pinned root"
+grep -F -- 'O_RDONLY | O_DIRECTORY | O_NOFOLLOW' "$ARIA_PATCH" >/dev/null || fail "Aria2 parent directory symlinks are not rejected"
+grep -F -- '"/proc/self/fd/9/./"' "$ARIA_PATCH" >/dev/null || fail "Aria2 descriptor-pinned root prefix is not recognized"
 
 # aria2 1.37.0 SessionSerializer writes to <filename>__temp and renames it.
 # Saving through /proc/self/fd/4 would resolve to the nonexistent

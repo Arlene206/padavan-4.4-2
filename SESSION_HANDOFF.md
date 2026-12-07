@@ -21,25 +21,20 @@
 
 ## Active task
 
-### Validate Aria2 lexical/output confinement and leaf no-follow behavior
+### Validate descriptor-relative Aria2 parent and leaf confinement
 
-- The daemon passes fixed `--dir="$DIR_DL1"` after config parsing. The `PREF_DIR` initial/global/reserved flags are removed to prevent AddUri/AddTorrent/AddMetalink request options, session entries and runtime RPC changes from replacing the pinned root.
-- `PREF_OUT`/`PREF_INDEX_OUT` reject absolute and traversal components via upstream `util::detectDirTraversal`; safe nested relative paths are intended to remain supported.
-- The no-follow patch adds `O_NOFOLLOW` to existing-file and create/truncate output opens; the host test checks a pre-existing final-component symlink against an external sentinel. Parent-directory symlinks/races remain unaddressed.
-- Exact SHA `3af636c3c426a12fb336a30d47551e3f4c20cb45` passed patch application and compile, but host test failed before path checks because this build disables optional `file://` support. Diagnostic: `Unrecognized URI or unsupported protocol: file:///tmp/...`.
-- Current slice uses a loopback Python HTTP fixture, adds Python 3 to workflow dependencies, and guarantees fixture cleanup. Next exact-head Actions must run safe nested transfer, traversal rejection and final-leaf no-follow.
-- After those pass, continue parent-directory symlink/race review. Do not claim complete filesystem sandboxing.
+- The daemon passes fixed `--dir="$DIR_DL1"` after config parsing; `PREF_DIR` is no longer an initial/per-request/session/RPC override. `--out` and `--index-out` reject absolute and traversal components.
+- The current patch adds a POSIX descriptor-relative output walker for `/proc/self/fd/9/./`: it duplicates inherited fd9, opens every parent with `openat(O_DIRECTORY|O_NOFOLLOW)`, creates missing parents with `mkdirat`, and opens the final regular file with `openat(O_NOFOLLOW)`. Generic non-managed paths retain existing behavior plus leaf no-follow.
+- The host regression passes inherited fd9 as `--dir`, exercises creation of a missing nested directory, rejects a leaf symlink and an intermediate symlink to an external directory, and verifies that no outside file appears.
+- Next: inspect exact-head patch application, configure/build and all host regressions. If PASS, review progress/session metadata writes and legacy session resume. This descriptor walker does not prove immunity to privileged mount/rename races; do not claim a complete filesystem sandbox.
 
 ## Verification boundary
 
-- Exact SHA `b38c8d696399c408422619eb0abbbda51e72eaea`: Aria2 run #47824171977 applied patches and compiled, then safe nested test failed but the original script suppressed the aria2 log.
-- Exact SHA `f24383b019dd3ac586e8a5fc102efcf440a972df`: Aria2 run #47824941671 failed applying a broad-context `AbstractDiskWriter.cc` hunk; compile/test skipped.
-- Exact SHA `b1d28705b8aef9951386732b8ea9ee0edc4f0333`: Aria2 run #47825404756 failed patch parsing because patch lacked a final newline; compile/test skipped.
-- Exact SHA `3af636c3c426a12fb336a30d47551e3f4c20cb45`: patch application and compilation PASS, but host test FAILED before path assertions because `file://` was unsupported by this build profile. Diagnostic: `Unrecognized URI or unsupported protocol: file:///tmp/...`.
-- Exact SHA `0913f70fc951db0c9ec3e392568442785ab0009d`: Aria2 patch apply/idempotency validation and configure/compile/test were IN_PROGRESS at last poll. Its successor test switches to HTTP due the protocol limitation.
-- No Aria2 functional path regression has PASS status yet.
+- Exact SHA `743f0115802e01b6eb34e91c792c2ec4050a97aa`: Aria2 host patch application, configure/compile, safe nested HTTP transfer, traversal rejection and final-leaf symlink regression PASS (run #47826713610, job #146654829351). Its test used a path-valued `--dir`; parent symlink traversal had not yet been covered.
+- Earlier failed Aria2 iterations and the reason for each correction are retained in preceding `dev_log.md` entries. Do not treat those failed runs as current status.
+- The descriptor-relative walker and fd9-based tests in this commit have not yet run in Actions. Exact-head results must verify openat/mkdirat compilation, inherited fd9 handling, missing-parent creation, safe output, leaf symlink and parent symlink rejection.
 - L3: NOT VERIFIED — no complete current MIPS/uClibc firmware/TRX artifact evidence.
-- L4: NOT VERIFIED — no physical router validation; intermediate-directory symlinks and parent traversal races remain unresolved.
+- L4: NOT VERIFIED — no physical router validation; mount/rename races and removable-filesystem semantics remain open.
 
 # Cross-session execution mandate
 

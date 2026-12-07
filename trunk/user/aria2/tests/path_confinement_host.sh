@@ -26,7 +26,9 @@ fail()
     exit 1
 }
 
-mkdir -p "$TMP_DIR/configured-root" "$TMP_DIR/output/nested"
+mkdir -p "$TMP_DIR/configured-root" "$TMP_DIR/output"
+exec 9<"$TMP_DIR/output"
+PINNED_DIR=/proc/self/fd/9/.
 printf '%s\n' 'descriptor-pinned output regression' > "$TMP_DIR/source.bin"
 printf 'dir=%s\n' "$TMP_DIR/configured-root" > "$TMP_DIR/aria2.conf"
 
@@ -65,7 +67,7 @@ SOURCE_URI="http://127.0.0.1:$PORT/source.bin"
 
 # The CLI --dir must override the config-file directory and retain valid
 # nested relative output names under the pinned service download root.
-if ! "$ARIA2C" --conf-path="$TMP_DIR/aria2.conf" --dir="$TMP_DIR/output" \
+if ! "$ARIA2C" --conf-path="$TMP_DIR/aria2.conf" --dir="$PINNED_DIR" \
     --out=nested/result.bin --allow-overwrite=true \
     "$SOURCE_URI" >"$TMP_DIR/safe.log" 2>&1; then
     cat "$TMP_DIR/safe.log" >&2
@@ -78,7 +80,7 @@ expect_rejected()
 {
     option=$1
     expected=$2
-    if "$ARIA2C" --conf-path="$TMP_DIR/aria2.conf" --dir="$TMP_DIR/output" \
+    if "$ARIA2C" --conf-path="$TMP_DIR/aria2.conf" --dir="$PINNED_DIR" \
         "$option" "$SOURCE_URI" >"$TMP_DIR/rejected.log" 2>&1; then
         fail "aria2 accepted unsafe path option: $option"
     fi
@@ -98,7 +100,7 @@ expect_rejected '--index-out=1=../escape.bin' \
 # A pre-existing output leaf symlink must not redirect overwrite-mode writes.
 printf '%s\n' 'outside sentinel' > "$TMP_DIR/sentinel.bin"
 ln -s "$TMP_DIR/sentinel.bin" "$TMP_DIR/output/nested/linked.bin"
-if "$ARIA2C" --conf-path="$TMP_DIR/aria2.conf" --dir="$TMP_DIR/output" \
+if "$ARIA2C" --conf-path="$TMP_DIR/aria2.conf" --dir="$PINNED_DIR" \
     --out=nested/linked.bin --allow-overwrite=true \
     "$SOURCE_URI" >"$TMP_DIR/symlink.log" 2>&1; then
     fail "aria2 followed a symlink at the output leaf"
@@ -108,4 +110,17 @@ fi
 [ -L "$TMP_DIR/output/nested/linked.bin" ] ||
     fail "aria2 replaced the rejected output symlink"
 
-echo "Aria2 path confinement and output-leaf no-follow: PASS"
+# Reject an intermediate symlink pointing outside the pinned Downloads root.
+mkdir -p "$TMP_DIR/external"
+ln -s "$TMP_DIR/external" "$TMP_DIR/output/nested/escape"
+if "$ARIA2C" --conf-path="$TMP_DIR/aria2.conf" --dir="$PINNED_DIR" \
+    --out=nested/escape/escaped.bin --allow-overwrite=true \
+    "$SOURCE_URI" >"$TMP_DIR/parent-symlink.log" 2>&1; then
+    fail "aria2 followed a symlink in an output parent directory"
+fi
+[ ! -e "$TMP_DIR/external/escaped.bin" ] ||
+    fail "parent-directory symlink redirected output outside the pinned root"
+[ -L "$TMP_DIR/output/nested/escape" ] ||
+    fail "aria2 replaced the rejected parent-directory symlink"
+
+echo "Aria2 path confinement, parent traversal and no-follow: PASS"

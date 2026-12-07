@@ -1,3 +1,10 @@
+## 2026-12-07 — Walk Aria2 output parents from the pinned directory descriptor
+
+- Final-component `O_NOFOLLOW` did not prevent a symlink in a parent directory (for example `Downloads/nested -> /outside`) from redirecting a relative output outside the pinned Downloads root. The existing path-based `util::mkdirs` also followed parent symlinks before opening the output.
+- Add a Linux descriptor-relative walker for the managed `/proc/self/fd/9/./` directory. It duplicates inherited fd9, validates each component, opens parent directories with `openat(O_DIRECTORY|O_NOFOLLOW)`, creates missing parents with `mkdirat`, and opens the final regular file using `openat(O_NOFOLLOW)`. Non-managed paths retain normal Aria2 behavior plus leaf no-follow.
+- The host regression passes inherited fd9 as `--dir`, leaves the nested directory absent so the walker must create it, and rejects both final-leaf and intermediate-directory symlinks while checking that no file is written outside the pinned root.
+- Scope boundary: this is descriptor-relative and rejects symlinks at each component-open; it is not a complete mount/rename-race sandbox. Physical router validation remains separate.
+
 ## 2026-12-07 — Use an HTTP fixture in the Aria2 host regression
 
 - The exact-head host test on `3af636c3c426a12fb336a30d47551e3f4c20cb45` applied the patch and compiled successfully, then failed before exercising output-path behavior: this configure profile does not register the optional `file://` protocol. The aria2 diagnostic was `Unrecognized URI or unsupported protocol: file:///tmp/...`.
