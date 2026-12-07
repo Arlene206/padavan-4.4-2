@@ -74,9 +74,9 @@ int main(void)
 	    join_path(validate_root,sizeof(validate_root),temp,"validate-root") ||
 	    join_path(validate_nested,sizeof(validate_nested),validate_root,"nested") ||
 	    join_path(validate_file,sizeof(validate_file),validate_nested,"file") ||
-	    join_path(validate_link,sizeof(validate_link),validate_root,"symlink") ||
-	    join_path(validate_hardlink,sizeof(validate_hardlink),validate_root,"hardlink") ||
-	    join_path(validate_fifo,sizeof(validate_fifo),validate_root,"fifo") ||
+	    join_path(validate_link,sizeof(validate_link),validate_nested,"symlink") ||
+	    join_path(validate_hardlink,sizeof(validate_hardlink),validate_nested,"hardlink") ||
+	    join_path(validate_fifo,sizeof(validate_fifo),validate_nested,"fifo") ||
 	    join_path(strict_race_root,sizeof(strict_race_root),temp,"strict-race-root") ||
 	    join_path(strict_race_dir,sizeof(strict_race_dir),strict_race_root,"race")) goto out;
 	if (mkdir(root,0700) || mkdir(nested,0700) || mkdir(outside,0700) ||
