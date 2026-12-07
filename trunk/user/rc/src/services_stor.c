@@ -468,7 +468,9 @@ int
 write_vsftpd_conf(void)
 {
 	FILE *fp = NULL;
+	struct nvram_transaction transaction;
 	char staged_path[64];
+	char banner_product_value[NVRAM_MAX_VALUE_LEN + 1] = {0};
 	int i_maxuser = 0, max_user_value = 0;
 	int ftp_mode_value = 0, ftp_log_value = 0;
 	int ftp_anon_rate_value = 0, ftp_anon_rate = 0;
@@ -477,38 +479,64 @@ write_vsftpd_conf(void)
 	int max_user_status, ftp_mode_status, ftp_log_status;
 	int ftp_min_status, ftp_max_status, ftp_passive_port_status;
 	int config_status, saved_errno, i_ftp_mode, ftp_anon_rate_status;
+	int banner_product_status, transaction_end_status, transaction_end_errno;
 #if defined (USE_IPV6)
 	int ipv6_type, ipv6_type_status;
 #endif
 	const char *banner_product;
 
-	ftp_mode_status = storage_read_integer_status(
-		"st_ftp_mode", 0, &ftp_mode_value);
+	memset(&transaction, 0, sizeof(transaction));
+	transaction.lock_fd = -1;
+	if (nvram_transaction_begin(&transaction) != 0) {
+		saved_errno = errno ? errno : EIO;
+		errno = saved_errno;
+		return -1;
+	}
+
+	/*
+	 * vsftpd.conf is one publication. Read every setting from one NVRAM
+	 * generation so concurrent profile updates cannot create a mixed
+	 * configuration assembled from unrelated reads.
+	 */
+	ftp_mode_status = storage_read_transaction_integer_status(
+		&transaction, "st_ftp_mode", 0, &ftp_mode_value);
 	i_ftp_mode = ftp_share_mode_normalize(ftp_mode_value);
-	ftp_log_status = storage_read_integer_status(
-		"st_ftp_log", 0, &ftp_log_value);
+	ftp_log_status = storage_read_transaction_integer_status(
+		&transaction, "st_ftp_log", 0, &ftp_log_value);
 	ftp_anon_rate_status = 0;
 	if (ftp_transfer_rate_setting_required(i_ftp_mode)) {
-		ftp_anon_rate_status = storage_read_integer_status(
-			"st_ftp_anmr", 0, &ftp_anon_rate_value);
+		ftp_anon_rate_status = storage_read_transaction_integer_status(
+			&transaction, "st_ftp_anmr", 0, &ftp_anon_rate_value);
 		ftp_anon_rate_status = ftp_transfer_rate_value_status(
 			ftp_anon_rate_status, ftp_anon_rate_value, 10000, &ftp_anon_rate);
 	}
-	max_user_status = storage_read_integer_status(
-		"st_max_user", 0, &max_user_value);
+	max_user_status = storage_read_transaction_integer_status(
+		&transaction, "st_max_user", 0, &max_user_value);
 	max_user_status = service_connection_limit_value_status(
 		max_user_status, max_user_value, MAX_CLIENTS_NUM, &i_maxuser);
-	ftp_min_status = storage_read_integer_status(
-		"st_ftp_pmin", 50000, &ftp_min_value);
-	ftp_max_status = storage_read_integer_status(
-		"st_ftp_pmax", 50100, &ftp_max_value);
+	ftp_min_status = storage_read_transaction_integer_status(
+		&transaction, "st_ftp_pmin", 50000, &ftp_min_value);
+	ftp_max_status = storage_read_transaction_integer_status(
+		&transaction, "st_ftp_pmax", 50100, &ftp_max_value);
 	ftp_passive_port_status = ftp_passive_port_range_status(
 		ftp_min_status, ftp_min_value, ftp_max_status, ftp_max_value,
 		&ftp_min_port, &ftp_max_port);
+	banner_product_status = storage_read_transaction_string_status(
+		&transaction, "productid", banner_product_value,
+		sizeof(banner_product_value));
+
 	config_status = ftp_mode_status != 0 ? ftp_mode_status :
 		ftp_log_status != 0 ? ftp_log_status :
 		max_user_status != 0 ? max_user_status :
 		ftp_passive_port_status != 0 ? ftp_passive_port_status : ftp_anon_rate_status;
+
+	/* Release the shared snapshot before doing filesystem publication work. */
+	errno = 0;
+	transaction_end_status = nvram_transaction_end(&transaction);
+	transaction_end_errno = errno;
+	if (config_status == 0 && transaction_end_status != 0)
+		config_status = transaction_end_errno > 0 ? transaction_end_errno : EIO;
+
 	if (config_status != 0) {
 		saved_errno = config_status > 0 ? config_status : EIO;
 		logmessage("FTP server",
@@ -541,8 +569,9 @@ write_vsftpd_conf(void)
 		return -1;
 	}
 
-	banner_product = nvram_safe_get("productid");
-	if (!samba_conf_text_is_safe(banner_product) || !*banner_product)
+	banner_product = banner_product_value;
+	if (banner_product_status != 0 ||
+	    !samba_conf_text_is_safe(banner_product) || !*banner_product)
 		banner_product = "Padavan";
 
 #if defined (USE_IPV6)
@@ -598,7 +627,7 @@ write_vsftpd_conf(void)
 	fprintf(fp, "max_clients=%d\n", i_maxuser);
 	fprintf(fp, "max_per_ip=%d\n", i_maxuser);
 	fprintf(fp, "ftpd_banner=Welcome to %s FTP service.\n", banner_product);
-	
+
 	if (ftp_config_file_publish(&fp, staged_path, "/etc/vsftpd.conf") != 0) {
 		saved_errno = errno ? errno : EIO;
 		if (staged_path[0] && ftp_config_file_remove(staged_path) != 0)
@@ -611,7 +640,6 @@ write_vsftpd_conf(void)
 
 	return 0;
 }
-
 static int
 ftp_wait_for_daemon(const char *daemon)
 {

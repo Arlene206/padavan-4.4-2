@@ -368,14 +368,14 @@ jobs:
 
           config = function_body(source, "write_vsftpd_conf(")
           config_compact = "".join(config.split())
-          max_user_read = 'storage_read_integer_status("st_max_user",0,&max_user_value)'
+          max_user_read = 'storage_read_transaction_integer_status(&transaction,"st_max_user",0,&max_user_value)'
           max_user_policy = 'service_connection_limit_value_status(max_user_status,max_user_value,MAX_CLIENTS_NUM,&i_maxuser)'
-          passive_min_read = 'storage_read_integer_status("st_ftp_pmin",50000,&ftp_min_value)'
-          passive_max_read = 'storage_read_integer_status("st_ftp_pmax",50100,&ftp_max_value)'
+          passive_min_read = 'storage_read_transaction_integer_status(&transaction,"st_ftp_pmin",50000,&ftp_min_value)'
+          passive_max_read = 'storage_read_transaction_integer_status(&transaction,"st_ftp_pmax",50100,&ftp_max_value)'
           passive_range_check = 'ftp_passive_port_range_status(ftp_min_status,ftp_min_value,ftp_max_status,ftp_max_value,&ftp_min_port,&ftp_max_port)'
           ftp_config_open = 'ftp_config_file_open("/etc/vsftpd.conf"'
-          ftp_mode_read = 'storage_read_integer_status("st_ftp_mode",0,&ftp_mode_value)'
-          ftp_log_read = 'storage_read_integer_status("st_ftp_log",0,&ftp_log_value)'
+          ftp_mode_read = 'storage_read_transaction_integer_status(&transaction,"st_ftp_mode",0,&ftp_mode_value)'
+          ftp_log_read = 'storage_read_transaction_integer_status(&transaction,"st_ftp_log",0,&ftp_log_value)'
           assert ftp_mode_read in config_compact
           assert ftp_log_read in config_compact
           assert config_compact.index(ftp_mode_read) < config_compact.index(ftp_config_open)
@@ -401,9 +401,32 @@ jobs:
           assert "minimum_status != 0" in passive_port_policy
           assert "maximum_status != 0" in passive_port_policy
           anon_rate_required = "ftp_transfer_rate_setting_required(i_ftp_mode)"
-          anon_rate_read = 'storage_read_integer_status("st_ftp_anmr",0,&ftp_anon_rate_value)'
+          anon_rate_read = 'storage_read_transaction_integer_status(&transaction,"st_ftp_anmr",0,&ftp_anon_rate_value)'
           anon_rate_gate = 'ftp_transfer_rate_value_status(ftp_anon_rate_status,ftp_anon_rate_value,10000,&ftp_anon_rate)'
           mode_snapshot = "i_ftp_mode=ftp_share_mode_normalize(ftp_mode_value)"
+          transaction_begin = "nvram_transaction_begin(&transaction)"
+          transaction_end = "nvram_transaction_end(&transaction)"
+          product_read = 'storage_read_transaction_string_status(&transaction,"productid",banner_product_value,sizeof(banner_product_value))'
+          transaction_reader = function_body(source, "storage_read_transaction_integer_status(")
+          transaction_string_reader = function_body(source, "storage_read_transaction_string_status(")
+          transaction_begin_pos = config_compact.index(transaction_begin)
+          transaction_end_pos = config_compact.index(transaction_end)
+          transaction_reads = (ftp_mode_read, ftp_log_read, max_user_read,
+                               passive_min_read, passive_max_read, product_read)
+          assert config.count(transaction_begin) == 1
+          assert config.count(transaction_end) == 1
+          for read_contract in transaction_reads:
+              assert read_contract in config_compact
+              assert transaction_begin_pos < config_compact.index(read_contract) < transaction_end_pos
+          assert transaction_begin_pos < config_compact.index(anon_rate_read) < transaction_end_pos
+          assert transaction_end_pos < config_compact.index(ftp_config_open)
+          assert "storage_read_integer_status(" not in config
+          assert 'nvram_safe_get("productid")' not in config
+          assert "if(config_status==0&&transaction_end_status!=0)" in config_compact
+          assert "transaction_end_errno>0?transaction_end_errno:EIO" in config_compact
+          assert "banner_product_status!=0" in config_compact
+          assert "nvram_transaction_get(transaction,name,&text)" in "".join(transaction_reader.split())
+          assert "rc_wan_nvram_copy_value(storage_read_transaction_nvram_string,transaction,name,value,value_size)" in "".join(transaction_string_reader.split())
           assert mode_snapshot in config_compact and anon_rate_required in config_compact
           assert config_compact.index(mode_snapshot) < config_compact.index(anon_rate_required) < config_compact.index(anon_rate_read) < config_compact.index(ftp_config_open)
           assert config_compact.index(anon_rate_gate) < config_compact.index(ftp_config_open)
