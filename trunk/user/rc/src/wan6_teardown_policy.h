@@ -2,6 +2,7 @@
 #define WAN6_TEARDOWN_POLICY_H
 
 #include <errno.h>
+#include <string.h>
 
 /*
  * Select the interface that actually owns the IPv6 state being torn down.

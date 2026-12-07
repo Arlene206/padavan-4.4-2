@@ -1,9 +1,9 @@
+#include "wan6_teardown_policy.h"
+
 #include <assert.h>
 #include <errno.h>
 #include <stdio.h>
 #include <string.h>
-
-#include "wan6_teardown_policy.h"
 
 static void
 assert_ifname(char *actual, const char *expected)

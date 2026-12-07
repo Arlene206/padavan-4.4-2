@@ -2,7 +2,7 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; continue on `main` only. Parent before the ZeroTier identity cleanup status fix: `d2203fea0ef5a5fe614e01f3e3d187978de9c02e`.
+- Repository: `Arlene206/padavan-4.4-2`; continue on `main` only. Parent before the WAN6 teardown header self-containment fix: `eb77f951724449b2ca1e88964e14b2757061e3ab`.
 - Completed storage/startup work: `567a1f84` and `828290d9` factory seeding; `a22c14fc` autostart publication; `24adf614` AP script migration race; `d55777f2` executable migration helper; `5677e04e` AdGuardHome default-config no-replace publication; `5f989580` AdGuardHome DNS resolver leaf-only publication/rollback. Do not repeat those audits.
 - Direct production `storage_file` callers are Aria2 and Transmission; their path/durability audits are complete.
 - Backup branch `backup/pre-plugin-overhaul-2026-11-14` remains frozen at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it. PR #1 is historical, closed and unmerged.
@@ -11,6 +11,12 @@
 
 ## Active task
 
+### Make the WAN6 teardown policy header self-contained
+
+- `wan6_teardown_policy.h` calls `strcmp()` but did not include `<string.h>`; both current users happened to include that header first, masking the dependency and making this policy header non-self-contained.
+- Add its direct standard-library dependency and put the policy header before the test's standard-library includes. The existing `.github/workflows/ipv6-service-type-stability.yml` includes this header and test in both push and pull_request path filters and compiles/runs the teardown policy regression under GNU89, `-Werror`, ASan and UBSan.
+- This changes no runtime behavior. Exact-head IPv6 service-type regression, source integration checker, AI handoff validation and XY-C1 Build/TRX/artifact checks are required. No local build is claimed.
+
 ### ZeroTier procfs inventory completeness fail-open — completed
 
 - `f3c01055` removed the unchecked PID-basename pipeline; `31e59cbd` added the non-init PID observation guard, making an incomplete procfs inventory UNKNOWN rather than ABSENT.
@@ -18,11 +24,11 @@
 - Exact SHA `5dd0cfd92740fbfe0167f4d58bb87e5721ccc3ab`: ZeroTier lifecycle #47909756426 PASS (shell syntax, complete lifecycle regression, RC integration and WAN-up status propagation). Process inventory #47909756586, WAN route #47909756306, AI handoff #47909756234, MiniUPnP select #47909756294, UDP #47909756623, NFQUEUE #47909756218 and 802.1x #47909756290 all PASS.
 - XY-C1 #47909756268 completed SUCCESS but Build XY-C1, TRX verification and artifact upload were SKIPPED because this SHA changes tests/docs only; no new L3 firmware evidence. Physical-router L4 remains NOT VERIFIED.
 
-### ZeroTier identity stage cleanup EXIT-status propagation
+### ZeroTier identity stage cleanup EXIT-status propagation — host CI PASS; firmware pending
 
 - `zerotier_prepare_identity()` previously returned from an EXIT-trap cleanup helper that could set its local status to failure when `rm -rf` of the private staging directory failed. The trap's return value did not replace the function's explicit `exit 0`, so a failed cleanup could be reported as successful publication.
 - The EXIT trap now saves the incoming status, disables itself, runs cleanup and explicitly exits with the cleanup helper's result. The helper preserves the original nonzero status and promotes a successful transaction to failure when private-stage cleanup fails.
-- Added a fault-injected `rm -rf` failure after a successful key-pair publication; the regression requires nonzero status, confirms the published pair is intact, and confirms the private recovery/staging directory remains available. Production source, regression and source-contract checker are changed together. Exact-head ZeroTier lifecycle and XY-C1 Actions are pending; no local test or L3/L4 result is claimed.
+- Added a fault-injected `rm -rf` failure after a successful key-pair publication; the regression requires nonzero status, confirms the published pair is intact, and confirms the private recovery/staging directory remains available. Production source, regression and source-contract checker are changed together. Exact SHA `eb77f951724449b2ca1e88964e14b2757061e3ab`: ZeroTier lifecycle #47913674285 PASS; Process inventory #47913674197 PASS; WAN route #47913674748 PASS; AI handoff #47913675241 PASS; MiniUPnP UDP/select/NFQUEUE, 802.1x and HTTPD authentication also PASS. XY-C1 #47913674486 was still IN_PROGRESS: host checks and firmware-input detector passed; Build was running, TRX/artifact pending. No L3 claim yet.
 
 ### DHCP bound-callback gateway diagnostic snapshot — source fix PASS
 
@@ -33,7 +39,7 @@
 
 - The shared modem-start checker and WAN route inline checker now use the same stable compacted-comment boundary after the validated `gateway_buf` diagnostic; no stale reference to the removed `wan_gw` statement remains.
 - Exact SHA `d2203fea0ef5a5fe614e01f3e3d187978de9c02e`: USB modem #47911937871, Firewall Startup #47911938359, Process inventory/fail-closed #47911938278, WAN route #47911938246 and WAN DHCP callback #47911938370 all PASS. MiniUPnP select/UDP/NFQUEUE, 802.1x, HTTPD authentication and AI handoff also PASS.
-- XY-C1 #47911938030 was IN_PROGRESS at the latest poll, with Build XY-C1 still running and TRX/artifact pending. No L3 claim until all three steps pass on one exact production SHA.
+- XY-C1 #47911938030 subsequently completed SUCCESS: Build XY-C1, TRX verification and artifact upload all PASS on exact SHA `d2203fea0ef5a5fe614e01f3e3d187978de9c02e` (L3 verified for that source tree only).
 
 ### AliDDNS startup-cleanup PID-reuse hardening
 
@@ -49,6 +55,9 @@
 - Exact SHA `69e6859d`: ZeroTier #47904059594 SUCCESS. Exact SHA `345c6455`: ZeroTier #47904002847 SUCCESS; its XY-C1 host workflow skipped Build/TRX/artifact, so no L3 claim. Exact SHA `823c39a0` still has no ZeroTier run at last query; secret-leaf races remain NOT CI-VERIFIED.
 
 ## Exact verification history
+
+- Exact SHA `eb77f951724449b2ca1e88964e14b2757061e3ab`: ZeroTier lifecycle #47913674285, Process inventory #47913674197, WAN route #47913674748, AI handoff #47913675241, MiniUPnP UDP #47913674214, select #47913674118, NFQUEUE #47913675065, 802.1x #47913674376 and HTTPD authentication #47913675149 completed SUCCESS. XY-C1 #47913674486 was IN_PROGRESS at last inspection: host checks and firmware-input detector passed; Build was running, TRX/artifact pending.
+- Exact SHA `d2203fea0ef5a5fe614e01f3e3d187978de9c02e`: XY-C1 #47911938030 completed SUCCESS with Build XY-C1, TRX verification and artifact upload all PASS. This is L3 evidence for the d220 tree only, not the later ZeroTier production change.
 
 - Exact SHA `d2203fea0ef5a5fe614e01f3e3d187978de9c02e`: USB modem #47911937871, Firewall Startup #47911938359, Process inventory/fail-closed #47911938278, WAN route #47911938246, WAN DHCP callback #47911938370, MiniUPnP NFQUEUE/UDP/select #47911938354/#47911937968/#47911938025, 802.1x #47911937941, HTTPD Authentication #47911938253 and AI handoff #47911938066 completed SUCCESS. XY-C1 #47911938030 remained IN_PROGRESS; Build XY-C1 was running, TRX verification and artifact upload pending. No L3 claim.
 - Exact SHA `2a10e1b57353d6c6f303b02d32e20f2190f06978`: WAN route #47911551199 PASS and WAN DHCP callback #47911550879 PASS. USB modem #47911550881 and Firewall Startup #47911550929 FAILED in `check_modem_wan_start_status.py` because `compact()` collapses whitespace but the replacement boundary token had all whitespace removed; Process fail-closed #47911551160 reached the same exception. XY-C1 #47911551007 was IN_PROGRESS at latest poll; its prior `3a2725` run stopped before Build/TRX/artifact.
@@ -72,14 +81,15 @@
 ## Verification boundary
 
 - L1/L2 CI validates upstream Linux Aria2 1.37.0 patch application, compilation and the listed host regressions; the cross-link smoke checks that the published MIPS/uClibc toolchain can compile and link the pinned helper API.
-- L3 full MIPS/uClibc firmware image/TRX build: NOT VERIFIED. L4 physical router and mounted-filesystem behavior: NOT VERIFIED.
+- L3 full MIPS/uClibc firmware/TRX: NOT VERIFIED for the current `eb77f951` source tree; latest completed L3 evidence is exact SHA `d2203fea` / XY-C1 #47911938030 (Build, TRX and artifact all PASS), before the later ZeroTier source change. L4 physical router and mounted-filesystem behavior: NOT VERIFIED.
 - This implementation is a path-confinement layer, not a complete filesystem sandbox. Pre-existing multiply-linked regular-file leaves are rejected by managed fd7/fd9 read/write opens, metadata queries, and timestamp opens. Timestamp mutation is applied to the validated open inode, not a re-resolved pathname. Concurrent hardlink creation after descriptor validation, privileged mount changes and privileged filesystem replacement races remain outside this slice.
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head Actions for the ZeroTier identity cleanup status fix: shell syntax, full lifecycle regressions, RC/WAN integration, and same-SHA XY-C1 Build, TRX verification and artifact upload. Repair any exact-head failure from its job log; do not claim L3 unless all three firmware steps pass.
-2. While any independent Actions remain pending, continue a distinct caller-backed issue from the P1 network/service-lifecycle or P2 storage/configuration queue. Do not repeat the now-passed DHCP checker-boundary repair, ZeroTier procfs inventory fixture, AliDDNS keeper lifecycle or completed storage publication audits.
-4. L3 full MIPS/uClibc firmware/TRX and L4 physical-router/mounted-filesystem remain NOT VERIFIED.
+1. Inspect exact-head Actions for this WAN6 teardown header fix: require ipv6-service-type-stability.yml to compile/run the teardown policy fixture and source contract on the new main SHA. Check AI handoff and same-SHA XY-C1 Build, TRX verification and artifact upload; do not claim L3 until all three firmware steps pass.
+2. Resolve XY-C1 #47913674486 for exact parent eb77f951724449b2ca1e88964e14b2757061e3ab if it is still pending; the ZeroTier lifecycle and listed host sibling checks already passed.
+3. The corrected WAN6 SIT checker on 9dc01a1492840da9d458a20029585d7d39e1ad4b still had no exact-head WAN6 sixrd/SIT workflow run in the connector query although the workflow is active and its path filter contains the checker. Inspect why no run was produced; absence is NOT RUN, not PASS. Do not repeat completed ZeroTier, AliDDNS keeper or storage publication audits.
+4. L3 for the new main source SHA and L4 physical-router/mounted-filesystem remain NOT VERIFIED.
 
 # Cross-session execution mandate
 

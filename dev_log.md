@@ -1,3 +1,11 @@
+## 2026-12-08 — Make the WAN6 teardown policy header self-contained
+
+- `wan6_teardown_policy.h` calls `strcmp()` but relied on `net_wan6.c` and the host fixture to include `<string.h>` first. The policy header now declares its own dependency; the fixture includes the header before other standard headers so its compile verifies header self-containment.
+- The existing IPv6 service-type workflow already triggers on both changed paths in push and pull_request and compiles/runs the teardown policy regression with GNU89, `-Werror`, ASan and UBSan. The production/checker and XY-C1 exact-head Actions are required; no local tests ran.
+- Parent main: `eb77f951724449b2ca1e88964e14b2757061e3ab`. L3 for the new source SHA and physical-router L4 remain NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Propagate ZeroTier identity staging cleanup failures
 
 - `zerotier_prepare_identity()` installed an EXIT trap whose cleanup helper correctly changed its returned status to failure if removal of the private identity staging directory failed, but the trap action did not explicitly exit with that result. An earlier successful `exit 0` could therefore mask cleanup failure.
