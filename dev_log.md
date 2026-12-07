@@ -1,3 +1,11 @@
+## 2026-12-07 — Fix Aria chmod-no-op fixture sed continuation
+
+- Parent `cc3c465a50ecae6ff67cbdd26fc2a4cd5fe9a02a` USB #47809256463 failed at step 14 after the launcher test emitted `sed: can't read \\: No such file or directory`. The two new Aria fixture sed lines each carried a doubled trailing backslash; the shell passed a literal backslash as a sed input filename. The Aria no-op case had not run.
+- Remove one trailing backslash on each continuation line. Preserve both app no-op cases and IPv4/IPv6 DHT confinement assertions.
+- Parent Process inventory #47809256467, HTTPD #47809256432 and AI handoff contract #47809256448 passed; XY-C1 #47809256452 was still in progress. Test-only repair; exact-head POSIX/BusyBox Actions pending.
+
+---
+
 ## 2026-12-07 — Add Aria chmod-no-op fail-closed regression
 
 - Parent `6723889c688f8195a8c30998adbef618324acb83`: USB #47808750809 was queued; Process inventory #47808470949 and Transmission executable identity #47808470940 passed; Process lifecycle regression #47808470958 and XY-C1 #47808470803 were still in progress at last check.

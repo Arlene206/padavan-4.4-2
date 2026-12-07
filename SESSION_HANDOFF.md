@@ -2,13 +2,14 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; current main parent for this slice: `6723889c688f8195a8c30998adbef618324acb83`. All development remains on `main`.
-- Only non-main branch: frozen archival `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; sentinel checked; never modify/delete. PR #1 is closed/unmerged legacy AliDDNS work.
-- Transmission config: pinned FD5, mode-0700 effective-stat check, initial recursive owner transfer to `nobody` before strict validation, private `resume`/`torrents`/`blocklists`, no-follow settings leaf, pinned log FD3 and config-confined PID. Commit `d8dff8e...` adds a host chmod-success/no-op test for Transmission.
-- Aria commits `1c48ef4...`, `e8a105...`, `257bdee...` and `6723889c688f8195a8c30998adbef618324acb83`: pin config/download roots, enforce private mode/ownership, validate tree, use descriptor-safe config/session/log operations, pin `HOME`/`XDG_CACHE_HOME` to config FD7, and explicitly pin IPv4/IPv6 DHT files beneath `.cache/aria2`. aria2 1.37.0 creates the parent directory when saving DHT tables; do not remove the explicit protected paths.
-- Exact parent `6723889c688f8195a8c30998adbef618324acb83` Actions: USB #47808750809 queued; Process lifecycle inventory #47808470949 PASS; Transmission identity #47808470940 PASS; Process lifecycle regression #47808470958 and XY-C1 #47808470803 were pending/in progress at last check. Earlier `fc1fb05...` USB #47808470737 was still in the BusyBox ash/Optware step. Exact `d8dff8e...`: Process inventory #47808140857, HTTPD #47808141115, AI handoff #47808140996 PASS; USB #47808140921 CANCELLED.
-- Filesystem compatibility concern: `automount.sh` mounts VFAT/exFAT and NTFS-3G fallback with `umask=0`; NTFS-3G fallback does not enable `permissions` or user mapping. Retain fail-closed `stat` checks; ANTFS/UFSD behavior unverified on target.
-- No local checkout, MIPS/uClibc toolchain or physical router. Do not claim L3/L4 without exact artifact/hardware evidence.
+- Repository: `Arlene206/padavan-4.4-2`; active parent for this fix: `cc3c465a50ecae6ff67cbdd26fc2a4cd5fe9a02a`. Main-only development.
+- Frozen archive branch `backup/pre-plugin-overhaul-2026-11-14` stays at `72f4f157a084f8184b9597ca5bf334b8080e5807`; sentinel checked, do not modify/delete. PR #1 is closed/unmerged historical AliDDNS work.
+- Transmission security work includes pinned config FD5, effective mode-0700 verification, owner lock before strict tree validation, safe `resume`/`torrents`/`blocklists`, no-follow config leaves, pinned log FD3 and config-confined PID. `d8dff8e...` adds a successful-but-ineffective chmod regression for Transmission.
+- Aria security work pins config/download roots, enforces private mode/ownership, validates tree, descriptor-safe config/session/log operations, pins HOME/XDG cache to FD7, and explicitly pins IPv4/IPv6 DHT persistence under `.cache/aria2`.
+- Exact parent `cc3c465a50ecae6ff67cbdd26fc2a4cd5fe9a02a`: USB #47809256463 FAIL at step 14 because the newly added Aria fixture's two sed continuation lines ended with two backslashes, causing `sed: can't read \\: No such file or directory`. The Aria chmod-no-op case itself had not executed. Process inventory #47809256467 PASS; HTTPD #47809256432 PASS; AI handoff contract #47809256448 PASS; XY-C1 #47809256452 remained IN_PROGRESS at last inspection.
+- Previous parent `6723889...`: USB #47808750809 PASS; Aria identity #47808751272 PASS; Process lifecycle inventory #47808751255 PASS; storage-file no-follow #47808751258 PASS; HTTPD #47808751269 PASS; Process lifecycle fail-closed #47808751271 was still IN_PROGRESS at last inspection.
+- Filesystem compatibility concern remains: `automount.sh` mounts VFAT/exFAT and NTFS-3G fallback with `umask=0`; NTFS-3G fallback does not enable `permissions`/user mapping. Keep chmod+effective-stat fail-closed; ANTFS/UFSD behavior is unverified on hardware.
+- No local repo checkout, MIPS/uClibc toolchain or physical router available. Do not claim current L3/L4.
 
 ## Historical completed source slice
 
@@ -20,19 +21,18 @@
 
 ## Active task
 
-### Test chmod-no-op behavior in both Transmission and Aria
+### Repair the Aria chmod-no-op test command and rerun exact-head USB
 
-- Both launchers enforce `chmod 700 "$DIR_CFG"` and verify the effective mode using `stat`; if the storage driver leaves the directory at 0777, startup must fail before daemon launch.
-- Shared fixture simulates chmod returning success while the config directory remains 0777. Transmission coverage was committed in `d8dff8e...`; this slice adds the analogous Aria regression using the same POSIX/BusyBox runner.
-- Never relax the private-mode gate to accommodate FAT-like filesystems. `automount.sh` mounts VFAT, kernel exFAT and NTFS-3G fallback with `umask=0`; proprietary ANTFS/UFSD semantics still need target confirmation.
-- No local shell execution is available. Exact-head USB Actions must exercise both apps under POSIX sh and BusyBox ash. Then decide whether private persistent state must live outside removable FAT-like media or those services should reject unsupported filesystems.
-- Continue Transmission resume/torrent/blocklist/PID persistence and Aria session/DHT state review, including configuration-controlled path overrides.
+- The test-only Aria case mirrors Transmission: chmod exits successfully but the config directory remains 0777, and launcher must fail before aria2c daemon invocation.
+- Exact parent USB #47809256463 failed only at the combined launcher status test with `sed: can't read \\: No such file or directory`. Inspection confirmed the two multiline sed continuation lines contained two backslashes; remove one from each. No production source change is needed.
+- Current fix corrects shell continuations; structural checks confirm both no-op cases and DHT path regressions remain. No local shell execution.
+- Exact-head USB must pass POSIX sh and firmware BusyBox ash/Optware test.
 
 ## Verification boundary
 
-- L1: source review plus static fixture structure checks only; no local shell execution.
-- L2: exact-head USB test pending for the Aria no-op case; parent USB #47808750809 was queued at last inspection.
-- L3: NOT VERIFIED — no complete target MIPS/uClibc firmware/TRX result for current source.
+- L1: corrected two shell continuation characters and static fixture structure; not executed locally.
+- L2: parent USB FAIL #47809256463; this commit's exact-head USB pending. Parent inventory/HTTPD/AI docs passed.
+- L3: NOT VERIFIED — no complete current MIPS/uClibc firmware/TRX result.
 - L4: NOT VERIFIED — no physical router validation.
 
 # Cross-session execution mandate
@@ -45,7 +45,7 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head USB, Process lifecycle/inventory, Transmission identity, HTTPD and XY-C1 Actions. USB must run both chmod-no-op regressions under POSIX sh and BusyBox ash; diagnose the first causal failure from job logs.
-2. Keep permission checks fail-closed. Confirm target behavior for VFAT, exFAT, NTFS-3G, ANTFS and UFSD; determine whether private persistent state must be separated from removable media.
-3. Continue Transmission resume/torrent/blocklist/PID and Aria session/DHT persistence checks, including custom configuration paths and restart/stop. Maintain main-only atomic tree/commit updates with `force:false` and expected SHA; preserve frozen backup.
+1. Inspect exact-head USB run for this repair. It must pass the combined POSIX sh launcher test and firmware BusyBox ash/Optware test. If it fails, inspect logs and fix the first causal failure.
+2. Confirm exact-head Process inventory/lifecycle, HTTPD, AI handoff and XY-C1 status; do not overstate firmware artifact status.
+3. Continue Transmission resume/torrent/blocklist/PID persistence and Aria session/DHT state/config-path audit. Keep private permissions fail-closed on VFAT-like filesystems. Main-only atomic commits, no force push, expected-SHA updates, frozen archive untouched.
 

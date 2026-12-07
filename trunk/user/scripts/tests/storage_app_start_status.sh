@@ -1182,8 +1182,8 @@ run_aria_config_mode_noop_failure()
 	mkdir -p "$failure_root/config" "$TMP_DIR/Downloads"
 	: > "$failure_root/config/incomplete.lst"
 	chmod 777 "$failure_root/config"
-	sed -e "s|SVC_PATH=\"/usr/bin/aria2c\"|SVC_PATH=\"$STUB_DIR/aria2c\"|" \\
-	    -e "s|DIR_LINK=\"/mnt/aria\"|DIR_LINK=\"$failure_root\"|" \\
+	sed -e "s|SVC_PATH=\"/usr/bin/aria2c\"|SVC_PATH=\"$STUB_DIR/aria2c\"|" \
+	    -e "s|DIR_LINK=\"/mnt/aria\"|DIR_LINK=\"$failure_root\"|" \
 	    "$ARIA_START_STATUS_SRC" > "$TMP_DIR/aria-config-mode-noop.sh"
 	marker="$failure_root/start-invoked"
 	if run_launcher "$TMP_DIR/aria-config-mode-noop.sh" 0 0 0 0 "$marker" "" "" "" 0 0 0 "" "" "" "" 0 1 "" 0 auto 0 0 "" 1; then
@@ -1389,3 +1389,4 @@ run_aria_config_migration
 run_aria_custom_log_mode
 run_aria_config_concurrency
 echo "Transmission and Aria startup exit-status regression: PASS"
+
