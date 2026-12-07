@@ -11,7 +11,7 @@ ARIA_SRC="$ROOT_DIR/trunk/user/aria2/aria.sh"
 TMP_DIR=$(mktemp -d)
 trap 'rm -rf "$TMP_DIR"' EXIT HUP INT TERM
 ARIA_START_STATUS_SRC="$TMP_DIR/aria-start-status-source.sh"
-sed 's|if ! aria_require_storage_root; then|if false; then|' "$ARIA_START_STATUS_SRC" > "$ARIA_START_STATUS_SRC"
+sed 's|if ! aria_require_storage_root; then|if false; then|' "$ARIA_SRC" > "$ARIA_START_STATUS_SRC"
 STUB_DIR="$TMP_DIR/bin"
 prepare_transmission_root()
 {
