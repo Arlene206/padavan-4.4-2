@@ -955,12 +955,15 @@ done
 # the final identity read must reject the now-unowned invocation.
 (
   adg_test_add_proc_pid 24700 "$ADG_EXECUTABLE" "${ADG_CONFIG_FILE:-/etc/storage/adg.sh}" 2400
-  TEST_ADG_EXEC_STAT_COUNT=0
+  TEST_ADG_EXEC_STAT_COUNT="$TEST_TMP/argv-race-stat-count"
+  printf '0\n' > "$TEST_ADG_EXEC_STAT_COUNT"
   stat() {
     if [ "$1" = "-c" ] && [ "$2" = "%N" ] &&
        [ "$3" = "$ADG_PROC_ROOT/24700/exe" ]; then
-      TEST_ADG_EXEC_STAT_COUNT=$((TEST_ADG_EXEC_STAT_COUNT + 1))
-      if [ "$TEST_ADG_EXEC_STAT_COUNT" -eq 2 ]; then
+      adg_test_stat_count=$(cat "$TEST_ADG_EXEC_STAT_COUNT") || return 2
+      adg_test_stat_count=$((adg_test_stat_count + 1))
+      printf '%s\n' "$adg_test_stat_count" > "$TEST_ADG_EXEC_STAT_COUNT"
+      if [ "$adg_test_stat_count" -eq 2 ]; then
         printf 'AdGuardHome\0-c\0%s\0-w\0%s\0-v\0' \
           "$TEST_TMP/decoy.yml" "$ADG_WORKDIR" > "$ADG_PROC_ROOT/24700/cmdline"
       fi
@@ -973,7 +976,7 @@ done
     adg_test_argv_race_status=$?
   fi
   [ "$adg_test_argv_race_status" -eq 1 ] || exit 1
-  [ "$TEST_ADG_EXEC_STAT_COUNT" -eq 2 ] || exit 1
+  [ "$(cat "$TEST_ADG_EXEC_STAT_COUNT")" -eq 2 ] || exit 1
 ) || fail "same-executable execve argv change after initial read was accepted"
 
 # Matching executable with malformed proc metadata is UNKNOWN, not a reason

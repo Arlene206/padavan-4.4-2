@@ -1,3 +1,11 @@
+## 2026-12-07 — Persist AdGuardHome argv-race fixture counter
+
+- Config-security #47740511810 on `8c6323788326b60a6f797c612e47ad6996725f67` passed launcher syntax and all existing earlier regression groups, then failed because the new race shim incremented a shell variable inside the command substitution used by `stat`; the counter did not survive the subshell and the simulated argv replacement never happened.
+- Replaced the counter with a temporary file updated by each stat invocation, and assert that exactly two executable samples occurred. The source logic was not changed by this correction.
+- Parent main SHA: `9c7cfafa528734fea19d0727389bd2b6f04e6f1f`. Exact-head config-security and AI handoff Actions are triggered; the process-identity Actions on this parent were pending at last poll. No local or hardware test was run.
+
+---
+
 ## 2026-12-07 — Import AdGuardHome argv validator into process identity harness
 
 - Process-identity Actions #47740274636 on `1e6982530a17662bb8644cf871072a9a26216560` passed shell syntax but failed because the isolated test extracted `adg_process_identity()` without its new `adg_process_cmdline_matches()` dependency. The test now extracts that helper and statically asserts two invocations.

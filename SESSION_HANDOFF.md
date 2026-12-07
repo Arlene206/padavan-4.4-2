@@ -3,30 +3,32 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Live `main`: `8c6323788326b60a6f797c612e47ad6996725f67`; this process-identity harness follow-up is based on that exact SHA.
+- Live `main`: `9c7cfafa528734fea19d0727389bd2b6f04e6f1f`; this config-regression fixture correction is based on that exact SHA.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
 - No local checkout/compiler is available; local shell tests are NOT RUN. Physical-router boot/flash L4 is NOT VERIFIED.
-- Legacy PR #1 is closed/unmerged (17 commits). Its CA staging and HMAC-stdin behavior are already represented by newer expanded main implementations; no stale PR content was cherry-picked.
+- Legacy PR #1 is closed/unmerged (17 commits). Its CA staging and HMAC-stdin behavior are superseded by newer expanded current-main implementations.
 
 ## Active task
 
-- Production AdGuardHome identity validates exact `-c/-w/-v` argv on both sides of its final executable-inode observation, alongside PID start_time and executable path.
-- Config-security run #47740274478 on `1e698253...` failed at line 953 because the new test fixture retained a duplicate `done`; commit `8c632378...` removed it.
-- Process-identity run #47740274636 on `1e698253...` failed because the isolated test extraction omitted the newly factored `adg_process_cmdline_matches()` helper; its log was inspected. This follow-up imports the helper, asserts it is invoked twice and injects a same-PID/same-start_time/same-executable-inode argv mutation during the second executable stat.
+- Production AdGuardHome identity validates exact `-c/-w/-v` argv before and after the final executable-inode observation.
+- The config-security run on `1e698253...` first failed on a duplicated `done`; `8c632378...` removed it. The rerun on `8c632378...` then reached the new race test but failed because the stat shim increments an ordinary shell variable inside `$(stat ...)` command substitutions; each subshell lost the counter, so cmdline was never changed and the process was accepted.
+- This slice changes the regression to persist its stat-call counter in a temporary file. The second executable stat then changes only procfs cmdline, preserving PID/start_time/executable inode; identity must reject the new argv.
+- The process identity harness now extracts `adg_process_cmdline_matches()` and includes the same race case. Its exact-head run on `9c7cfafa...` was still pending at last poll.
 
 ## Completed engineering slices
 
 - ZeroTier Moon endpoint validation rejects loopback `127/8`; exact lifecycle #47737928673 **PASS** on `39e156e11b775fb0d736b21f8351501f7527a382`.
 - XY-C1 on `39e156e...` completed Build/TRX/artifact (**L3 PASS**); artifact #16025325558, 12,960,542 bytes, SHA-256 `17a19506a3db7429f030629bc9b92f62c80c3a71392256436a807a80fbae53ad`.
-- AI handoff docs #47740274547 and Process lifecycle inventory #47740274479 **PASS** on `1e698253...`.
-- Corrective commit `8c6323788326b60a6f797c612e47ad6996725f67` removed the duplicate test terminator. Its config-security #47740511810, process inventory #47740511882, AI handoff #47740511828 and XY-C1 #47740511845 were still pending at the last poll.
-- Legacy PR #1 is closed/unmerged and superseded by newer main implementations; no old source was imported.
+- On `1e698253...`, Process inventory #47740274479 and AI handoff #47740274547 **PASS**.
+- On `8c632378...`, Process inventory #47740511882, AI handoff #47740511828, XY-C1 #47740511845 and unrelated MiniUPnP/802.1x workflows **PASS**. AdGuardHome config-security #47740511810 **FAIL** in the race regression because of the subshell counter issue described above.
+- Process identity workflow #47740763054 on `9c7cfafa...` was still running at last poll; it includes the updated helper extraction and direct argv-race fixture.
 
 ## Verification boundary
 
-- On `1e698253...`: AdGuardHome config-security #47740274478 **FAIL** at line 953 (duplicate `done`); process identity #47740274636 **FAIL** because helper was not extracted; Process inventory #47740274479 **PASS**; AI docs #47740274547 **PASS**; HTTPD #47740274421 **PASS**; MiniUPnP UDP #47740274409, NFQUEUE #47740274456, select #47740274620 and 802.1x #47740274442 **PASS**; XY-C1 #47740274452 remained pending.
-- On `8c632378...`, the corrective commit's Actions were in progress at last poll; do not claim a result yet.
-- No local shell test, local firmware build, physical router boot or physical flash was performed. L3 applies only to the earlier `39e156e...` firmware artifact.
+- `1e698253...`: AdGuardHome config-security #47740274478 failed on extra `done`; process identity #47740274636 failed because its isolated shell fixture omitted the new helper; both failures have separate test-only corrections.
+- `8c632378...`: config-security #47740511810 failed at the argv-race assertion (counter state was lost across command-substitution subshells). Process inventory #47740511882, AI handoff #47740511828 and XY-C1 #47740511845 passed; exact XY artifact on this SHA therefore validates firmware L3 for that version (artifact information is available in the XY workflow output if needed).
+- `9c7cfafa...`: Process identity #47740763054, XY-C1 #47740763038, AI handoff #47740763095, Process inventory #47740763016 and other push workflows were in progress at last poll. Exact config-security is not rerun on this commit because its file is unchanged from the previous SHA.
+- No local shell test, local firmware build, physical router boot or physical flash was performed. L3 is only claimed for exact XY-C1 source SHAs that completed Build/TRX/artifact.
 
 # Cross-session execution mandate
 
@@ -39,7 +41,7 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 ## Exact first action for the next GPT
 
 1. Verify live `main` and frozen backup (expected `72f4f157a084f8184b9597ca5bf334b8080e5807`).
-2. Inspect exact-head AdGuardHome config-security, process-identity, Process inventory, AI handoff and XY-C1 Actions on this follow-up commit; inspect each failed job's own logs.
-3. Once AdGuardHome regressions pass, continue a caller-backed P1 service-lifecycle or state-consistency item in `REFACTOR_ROADMAP.md`; do not repeat the ZeroTier 127/8 or legacy PR #1 audits.
-4. Keep multi-file fixes as one tree/commit and update main only with a non-forced expected-SHA compare-and-swap. Checkpoint exact source/test/CI status before context exhaustion.
+2. Inspect exact-head AdGuardHome config-security, process-identity, Process inventory, AI handoff and XY-C1 workflows on this fixture-counter correction. Check each failure from its job log; pending work does not block independent tasks.
+3. Once both AdGuardHome host suites pass, continue a caller-backed P1 service-lifecycle or state-consistency defect in `REFACTOR_ROADMAP.md`; do not repeat the closed ZeroTier loopback or PR #1 audit.
+4. Use one complete tree/commit for multi-file changes, non-forced expected-SHA updates only, and record exact test/CI evidence before context exhaustion.
 
