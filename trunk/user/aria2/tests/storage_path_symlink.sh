@@ -159,6 +159,11 @@ fi
 
 
 root_guard_line=$(grep -n -F 'if ! aria_require_storage_root; then' "$SCRIPT" | cut -d: -f1)
+identity_line=$(grep -n -F 'if [ "$aria_http_proto" != "0" ]; then' "$SCRIPT" | head -n 1 | cut -d: -f1)
+pin_line=$(grep -n -F 'if ! aria_pin_start_directories; then' "$SCRIPT" | cut -d: -f1)
+config_mode_line=$(grep -n -F 'if ! chmod 700 "$DIR_CFG"; then' "$SCRIPT" | cut -d: -f1)
+config_owner_line=$(grep -n -F 'if ! /sbin/storage_tree_permissions 7 "$aria_config_owner" -; then' "$SCRIPT" | cut -d: -f1)
+tree_validate_line=$(grep -n -F 'if ! /sbin/storage_tree_permissions 7 - -; then' "$SCRIPT" | cut -d: -f1)
 ensure_line=$(grep -n -F '"$ARIA_FILE_OPS" ensure 7 incomplete.lst 0666' "$SCRIPT" | cut -d: -f1)
 config_exists_line=$(grep -n -F '"$ARIA_FILE_OPS" exists 7 aria2.conf' "$SCRIPT" | head -n 1 | cut -d: -f1)
 config_create_line=$(grep -n -F '"$ARIA_FILE_OPS" create 7 aria2.conf 600 <<EOF' "$SCRIPT" | cut -d: -f1)
@@ -187,10 +192,20 @@ for expected in \
     '--conf-path=/proc/self/fd/3' \
     '--input-file=/proc/self/fd/4' \
     '--log=/proc/self/fd/5' \
+    '/sbin/storage_tree_permissions 7 "$aria_config_owner" -' \
+    '/sbin/storage_tree_permissions 7 - -' \
+    'XDG_CACHE_HOME="$DIR_CFG/.cache"' \
+    'export XDG_CACHE_HOME' \
     '/sbin/storage_tree_permissions 9 - 777'; do
     grep -F -- "$expected" "$SCRIPT" >/dev/null || fail "missing descriptor-safe production operation: $expected"
 done
-[ -n "$root_guard_line" ] && [ "$root_guard_line" -lt "$ensure_line" ] || fail "managed root must be pinned before leaf operations"
+[ -n "$root_guard_line" ] && [ -n "$identity_line" ] && [ -n "$pin_line" ] &&
+    [ -n "$config_mode_line" ] && [ -n "$config_owner_line" ] && [ -n "$tree_validate_line" ] &&
+    [ "$root_guard_line" -lt "$identity_line" ] && [ "$identity_line" -lt "$pin_line" ] &&
+    [ "$pin_line" -lt "$config_mode_line" ] && [ "$config_mode_line" -lt "$config_owner_line" ] &&
+    [ "$config_owner_line" -lt "$tree_validate_line" ] &&
+    [ "$tree_validate_line" -lt "$ensure_line" ] ||
+    fail "Aria config must be pinned, made private, owner-locked, and strictly validated before leaf access"
 [ "$ensure_line" -lt "$config_exists_line" ] || fail "session list must be ensured before config inspection"
 [ "$config_exists_line" -lt "$config_create_line" ] || fail "config presence must be checked before atomic default creation"
 [ "$config_create_line" -lt "$secure_rpc_line" ] || fail "default config must precede RPC security migration"

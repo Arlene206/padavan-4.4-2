@@ -295,7 +295,7 @@ case "$1" in
 esac
 [ -d "/proc/self/fd/$1" ] || exit 9
 actual=$(readlink -f "/proc/self/fd/$1") || exit 9
-case "$2" in -|nobody) ;; *) exit 64 ;; esac
+case "$2" in -|nobody|root) ;; *) exit 64 ;; esac
 case "$3" in -) ;; *[!0-7]*|'') exit 64 ;; esac
 if [ "$2" != "-" ] && [ -n "${STORAGE_TEST_CHOWN_FAIL_PATH:-}" ]; then
 	expected=$(readlink -f "$STORAGE_TEST_CHOWN_FAIL_PATH" 2>/dev/null || printf '%s' "$STORAGE_TEST_CHOWN_FAIL_PATH")
@@ -454,8 +454,17 @@ assert_success()
 				{ echo "Transmission did not inherit the pinned config directory fd for pidfile creation" >&2; exit 1; }
 			;;
 		Aria)
-			grep -F 'storage_tree_permissions fd=7 owner=nobody mode=- path=' "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null ||
-				{ echo "Aria did not update config ownership through fd 7" >&2; exit 1; }
+			[ "$(stat -c '%a' "$TMP_DIR/aria/config")" = 700 ] ||
+				{ echo "Aria config directory is not private" >&2; exit 1; }
+			validate_line=$(grep -n -F 'storage_tree_permissions fd=7 owner=- mode=- path=' "$LAST_LAUNCH_STATE_DIR/trace.log" | head -n 1 | cut -d: -f1)
+			chown_count=$(grep -c -F 'storage_tree_permissions fd=7 owner=nobody mode=- path=' "$LAST_LAUNCH_STATE_DIR/trace.log")
+			chown_first_line=$(grep -n -F 'storage_tree_permissions fd=7 owner=nobody mode=- path=' "$LAST_LAUNCH_STATE_DIR/trace.log" | head -n 1 | cut -d: -f1)
+			chown_last_line=$(grep -n -F 'storage_tree_permissions fd=7 owner=nobody mode=- path=' "$LAST_LAUNCH_STATE_DIR/trace.log" | tail -n 1 | cut -d: -f1)
+			[ "$chown_count" -eq 2 ] && [ "$chown_first_line" -lt "$validate_line" ] &&
+				[ "$validate_line" -lt "$chown_last_line" ] || {
+				echo "Aria must lock config ownership before validation and reapply it after generating state" >&2
+				exit 1
+			}
 			;;
 	esac
 }
@@ -1110,6 +1119,26 @@ run_aria_config_failure()
 run_aria_config_failure "config-write" 9 0
 run_aria_config_failure "config-rename" 0 9
 run_aria_config_failure "rpc-secret-generation" 0 0 9
+run_aria_config_tree_validation_failure()
+{
+	failure_root="$TMP_DIR/aria-tree-validation-fail"
+	mkdir -p "$failure_root/config" "$failure_root/Downloads" "$TMP_DIR/Downloads"
+	: > "$failure_root/config/incomplete.lst"
+	sed -e "s|SVC_PATH=\"/usr/bin/aria2c\"|SVC_PATH=\"$STUB_DIR/aria2c\"|" \
+	    -e "s|DIR_LINK=\"/mnt/aria\"|DIR_LINK=\"$failure_root\"|" \
+	    "$ARIA_START_STATUS_SRC" > "$TMP_DIR/aria-tree-validation-fail.sh"
+	marker="$failure_root/start-invoked"
+	if run_launcher "$TMP_DIR/aria-tree-validation-fail.sh" 0 0 0 0 "$marker" "" "" "" 0 0 0 "" "" "" "" 0 1 "" 0 auto 0 0 "$failure_root/config"; then
+		echo "Aria launched after strict config-tree validation failed" >&2
+		exit 1
+	fi
+	[ ! -e "$marker" ] || { echo "Aria launched despite failed config-tree validation" >&2; exit 1; }
+	[ ! -e "$failure_root/config/aria2.conf" ] || { echo "Aria created config after strict validation failed" >&2; exit 1; }
+	[ "$(stat -c '%a' "$failure_root/config")" = 700 ] || { echo "Aria did not lock config mode before validation" >&2; exit 1; }
+	grep -F "storage_tree_permissions fd=7 owner=nobody mode=- path=$failure_root/config" "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null ||
+		{ echo "Aria did not lock config ownership before strict validation" >&2; exit 1; }
+}
+run_aria_config_tree_validation_failure
 assert_aria_rpc_secret()
 {
 	config_file=$1
@@ -1218,6 +1247,12 @@ sed -e "s|SVC_PATH=\"/usr/bin/aria2c\"|SVC_PATH=\"$STUB_DIR/aria2c\"|" \
 	fi
 	grep -F 'storage-file-exec log=- owner=current' "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null || {
 		echo "Aria HTTPS/root mode did not preserve current file ownership" >&2
+		exit 1
+	}
+	root_lock_line=$(grep -n -F "storage_tree_permissions fd=7 owner=root mode=- path=$root_custom/config" "$LAST_LAUNCH_STATE_DIR/trace.log" | head -n 1 | cut -d: -f1)
+	root_validate_line=$(grep -n -F "storage_tree_permissions fd=7 owner=- mode=- path=$root_custom/config" "$LAST_LAUNCH_STATE_DIR/trace.log" | head -n 1 | cut -d: -f1)
+	[ -n "$root_lock_line" ] && [ -n "$root_validate_line" ] && [ "$root_lock_line" -lt "$root_validate_line" ] || {
+		echo "Aria HTTPS/root mode did not lock config ownership before strict validation" >&2
 		exit 1
 	}
 	if grep -F -- '-c nobody' "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null; then

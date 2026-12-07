@@ -798,6 +798,13 @@ func_start()
 		return "$aria_nvram_status"
 	fi
 
+	# Select the final service identity before locking its persistent state.
+	if [ "$aria_http_proto" != "0" ]; then
+		SVC_ROOT=1
+	else
+		SVC_ROOT=0
+	fi
+
 	echo -n "Starting $SVC_NAME:."
 
 	if ! aria_require_storage_root; then
@@ -808,6 +815,35 @@ func_start()
 	# Pin config and download directories before any file or permission change.
 	if ! aria_pin_start_directories; then
 		echo "[FAILED]"
+		return 1
+	fi
+
+	# Aria2 reopens its DHT state by pathname below HOME. Make the pinned
+	# config root private, transfer ownership to the final daemon identity,
+	# then reject links and special files before reading or creating any leaf.
+	if ! chmod 700 "$DIR_CFG"; then
+		logger -t "$SVC_NAME" "Cannot make config directory private" >/dev/null 2>&1 || true
+		return 1
+	fi
+	aria_config_mode=$(stat -L -c '%a' "$DIR_CFG" 2>/dev/null) || {
+		logger -t "$SVC_NAME" "Cannot verify config directory permissions" >/dev/null 2>&1 || true
+		return 1
+	}
+	[ "$aria_config_mode" = "700" ] || {
+		logger -t "$SVC_NAME" "Config directory is not private (mode=$aria_config_mode)" >/dev/null 2>&1 || true
+		return 1
+	}
+	if [ "$SVC_ROOT" -eq 0 ]; then
+		aria_config_owner=nobody
+	else
+		aria_config_owner=root
+	fi
+	if ! /sbin/storage_tree_permissions 7 "$aria_config_owner" -; then
+		logger -t "$SVC_NAME" "Cannot lock config tree ownership" >/dev/null 2>&1 || true
+		return 1
+	fi
+	if ! /sbin/storage_tree_permissions 7 - -; then
+		logger -t "$SVC_NAME" "Unsafe or unavailable config tree" >/dev/null 2>&1 || true
 		return 1
 	fi
 
@@ -902,11 +938,12 @@ EOF
 		return 1
 	fi
 
-	# aria2 needed home dir
+	# Keep DHT routing-table saves beneath the pinned, owner-locked config tree.
 	export HOME="$DIR_CFG"
+	XDG_CACHE_HOME="$DIR_CFG/.cache"
+	export XDG_CACHE_HOME
 
 	if [ "$aria_http_proto" != "0" ]; then
-		SVC_ROOT=1
 		SSL_OPT="--rpc-secure=true --rpc-certificate=/etc/storage/https/server.crt --rpc-private-key=/etc/storage/https/server.key"
 	else
 		SSL_OPT=
