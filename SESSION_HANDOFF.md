@@ -1,11 +1,9 @@
-# SESSION HANDOFF
-
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; continue on `main` only. Parent before this Entware localtime compatibility follow-up: `f33f6407d12add582dee5b6038b0aa1cfce6e658`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it. Legacy PR #1 is closed and unmerged.
-- Parent exact-head CI: AI handoff #47929844511 failed because the parent removed this required `## Current repository state` heading; MiniUPnP select/UDP/NFQUEUE and 802.1x runs passed. This checkpoint restores the heading; inspect the new exact-head AI handoff run.
-- Exact source SHA `1a8ff39cf44e1ebb401252bf2056e2fc2d428e4d` XY-C1 #47928331409 completed SUCCESS, including Build, TRX verification and artifact upload. That L3 evidence applies to the pre-FRP-change source tree; the FRP production change in this checkpoint requires its own exact-SHA XY-C1 Build/TRX/artifact verification.
+- Repository: `Arlene206/padavan-4.4-2`; main before this checker repair is `65354b51161aea03c7a923e9f7760bc39ca76cef`. Continue on `main` only. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it. Legacy PR #1 is closed and unmerged.
+- Exact-head on `65354b51161aea03c7a923e9f7760bc39ca76cef`: Storage hotplug #47933380763 PASS, AI handoff #47933380933 PASS, Process inventory sibling #47933380847 PASS, HTTPD #47933380919 PASS, 802.1x #47933380792 PASS, MiniUPnP select/NFQUEUE/UDP #47933380910/#47933380744/#47933381092 PASS.
+- Process lifecycle #47933380827 failed only at `scripts/check_optware_lifecycle_lock.py:119`: the checker called undefined `function_body` (NameError). Every earlier regression and all Optware shell tests passed, including the new tri-state localtime symlink tests. This checker-only follow-up replaces that invalid extractor call with a bounded source slice; exact-head rerun is pending.
+- XY-C1 #47933380884 for production-source SHA `65354b51161aea03c7a923e9f7760bc39ca76cef` is IN_PROGRESS: firmware-input detection and host regressions passed; Build, TRX verification and artifact upload are still pending. No L3 claim until all three pass.
 - Use one complete Git tree and one parented commit per logical slice, then update `main` with `force:false` and the expected parent SHA. Never create partial commits or force-push.
 
 ## Active task
@@ -21,7 +19,7 @@
 
 - The first guard in `f33f640` would reject valid Entware layouts: its generic installer creates `/opt/etc/localtime -> /etc/localtime`, while its timezone guide also supports links into `/opt/share/zoneinfo`. The firmware BusyBox config does not include `readlink`, so do not attempt to resolve arbitrary symlinks in shell.
 - The follow-up uses a tri-state source helper: regular or legacy-missing leaf = 0 (publish as before); any symlink = 2 (leave host `/etc/localtime` untouched, avoiding both external-path exposure and a host↔Optware symlink loop); invalid non-symlink leaf/parent = 1 (abort setup safely). Optware services can continue using their managed timezone link.
-- Startup regression covers the standard `/etc/localtime` back-reference, an external symlink, a directory leaf, regular file and missing-file compatibility. The caller checker pins that only state 0 publishes the host link. Exact-head CI for the follow-up is pending.
+- Startup regression covers the standard `/etc/localtime` back-reference, an external symlink, a directory leaf, regular file and missing-file compatibility. On exact main `65354b5`, these shell tests all passed; the Process lifecycle job then failed only because the source checker referenced undefined `function_body`. That static checker call is repaired in this follow-up; the exact-head Process rerun must pass before closing this task.
 
 ### AdGuardHome procfs cmdline identity — exact host and firmware verification complete
 
@@ -190,9 +188,9 @@
 
 ## Exact first action for the next GPT
 
-1. Inspect the exact-head Process lifecycle workflow for the current Optware caller/helper/test/checker commit; require the localtime source-state regression and source contract to pass. Also inspect exact-head AI handoff and Storage hotplug siblings; do not wait on pending jobs.
-2. Poll XY-C1 #47932680304 for product SHA `f33f6407d12add582dee5b6038b0aa1cfce6e658`, then inspect the new current-main XY-C1 run. Require firmware-input detection, Build, TRX verification and artifact upload SUCCESS before claiming L3 for the latest product source.
-3. Continue a distinct caller-backed P2 privileged-storage/configuration audit. Keep the backup branch frozen; physical-router and mounted-filesystem L4 remain NOT VERIFIED.
+1. Inspect the exact-head Process lifecycle run for this checker repair; verify `scripts/check_optware_lifecycle_lock.py` no longer raises NameError and its Optware localtime source contract completes PASS.
+2. Inspect exact-head Storage hotplug and AI handoff Actions. The previous 653 SHA had Storage #47933380763 PASS and AI #47933380933 PASS; verify the new commit as well.
+3. Poll XY-C1 #47933380884 for production SHA `65354b51161aea03c7a923e9f7760bc39ca76cef`. Firmware-input detection/host checks passed; require Build, TRX verification and artifact upload SUCCESS before claiming L3. Then continue a distinct caller-backed P2 storage/configuration audit. Hardware L4 remains NOT VERIFIED.
 
 # Cross-session execution mandate
 

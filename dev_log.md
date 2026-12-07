@@ -1,3 +1,11 @@
+## 2026-12-07 — Repair Optware localtime source-contract checker
+
+- Exact main `65354b51161aea03c7a923e9f7760bc39ca76cef`: Process lifecycle #47933380827 ran the Optware startup/teardown shell regressions successfully, including the Entware-managed symlink, external symlink, directory, regular-file and missing-file cases. It failed only after those tests because `scripts/check_optware_lifecycle_lock.py` called undefined `function_body` at line 119.
+- Replaced that nonexistent extractor with a bounded slice around the named helper and retained assertions for its symlink status and delegated path validation. This follow-up changes only the checker and handoff/log records; a new exact-head run must still verify the repair.
+- Exact 653 Storage hotplug #47933380763, AI handoff #47933380933, process inventory #47933380847, HTTPD #47933380919, 802.1x #47933380792 and MiniUPnP select/NFQUEUE/UDP #47933380910/#47933380744/#47933381092 PASS. XY-C1 #47933380884 remains IN_PROGRESS after host validation/input detection; Build, TRX and artifact upload pending. No L3 claim; backup branch unchanged and hardware L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Preserve valid Entware localtime symlinks safely
 
 - Review of the strict localtime guard in `f33f640` found a compatibility problem before claiming CI: Entware's generic installer intentionally creates `/opt/etc/localtime -> /etc/localtime`, and its timezone guide also documents links into `/opt/share/zoneinfo`. The firmware BusyBox config disables the `readlink` applet, so the shell cannot safely resolve arbitrary links.

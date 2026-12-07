@@ -116,7 +116,9 @@ require('optware_lifecycle_request_mount_start' in mount_caller and
 require('optware_lifecycle_check_opt_source()' in helper and
         '[ ! -L "$1" ] || return 3' in helper,
         "Optware bind source helper must reject final-component symlinks")
-localtime_policy = function_body(helper, "optware_lifecycle_localtime_source_state()")
+localtime_helper_start = helper.index("optware_lifecycle_localtime_source_state()")
+localtime_helper_end = helper.index("\\n}\\n", localtime_helper_start)
+localtime_policy = helper[localtime_helper_start:localtime_helper_end]
 require('[ ! -L "$2" ] || return 2' in localtime_policy and
         'optware_lifecycle_validate_opt_path "$1" "$2" file' in localtime_policy,
         "Optware localtime symlinks must be distinguished from unsafe non-symlink leaves")
