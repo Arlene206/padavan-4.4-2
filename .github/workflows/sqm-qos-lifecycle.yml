@@ -7,10 +7,12 @@ on:
       - "trunk/user/rc/src/services.c"
       - "trunk/user/sqm-qos/files/usr/lib/sqm/run.sh"
       - "trunk/user/sqm-qos/files/usr/lib/sqm/start-sqm"
+      - "trunk/user/sqm-qos/files/usr/lib/sqm/functions.sh"
       - "trunk/user/sqm-qos/tests/run_status.sh"
       - "trunk/user/sqm-qos/tests/run_lifecycle.sh"
       - "trunk/user/sqm-qos/tests/start_status.sh"
       - "trunk/user/sqm-qos/tests/stop_status.sh"
+      - "trunk/user/sqm-qos/tests/state_file_quote.sh"
       - "scripts/check_sqm_qos_boot_start.py"
   pull_request:
     paths:
@@ -18,10 +20,12 @@ on:
       - "trunk/user/rc/src/services.c"
       - "trunk/user/sqm-qos/files/usr/lib/sqm/run.sh"
       - "trunk/user/sqm-qos/files/usr/lib/sqm/start-sqm"
+      - "trunk/user/sqm-qos/files/usr/lib/sqm/functions.sh"
       - "trunk/user/sqm-qos/tests/run_status.sh"
       - "trunk/user/sqm-qos/tests/run_lifecycle.sh"
       - "trunk/user/sqm-qos/tests/start_status.sh"
       - "trunk/user/sqm-qos/tests/stop_status.sh"
+      - "trunk/user/sqm-qos/tests/state_file_quote.sh"
       - "scripts/check_sqm_qos_boot_start.py"
 
 permissions:
@@ -40,6 +44,7 @@ jobs:
           sh -n trunk/user/sqm-qos/tests/run_lifecycle.sh
           sh -n trunk/user/sqm-qos/tests/start_status.sh
           sh -n trunk/user/sqm-qos/tests/stop_status.sh
+          sh -n trunk/user/sqm-qos/tests/state_file_quote.sh
       - name: Exercise SQM state inspection and stop semantics
         run: sh trunk/user/sqm-qos/tests/run_status.sh
       - name: Exercise SQM lifecycle serialization and atomic restart
@@ -48,5 +53,7 @@ jobs:
         run: sh trunk/user/sqm-qos/tests/start_status.sh
       - name: Exercise SQM stop cleanup status
         run: sh trunk/user/sqm-qos/tests/stop_status.sh
+      - name: Verify SQM state-file shell quoting
+        run: sh trunk/user/sqm-qos/tests/state_file_quote.sh
       - name: Verify enabled SQM is started during normal boot
         run: python3 scripts/check_sqm_qos_boot_start.py

@@ -97,10 +97,28 @@ do_modules() {
 write_state_file() {
     local filename=$1
     shift
+    [ -n "$filename" ] || return 1
+
+    # Variable names become shell assignments in the saved state file.
+    # Validate names before indirect expansion and single-quote every value
+    # so quotes, command substitutions, globs and newlines remain inert data.
     for var in "$@"; do
-        val=$(eval echo '$'$var)
-        echo "$var=\"$val\""
-    done > $filename
+        case "$var" in
+            ''|[!a-zA-Z_]*|*[!a-zA-Z0-9_]*) return 1 ;;
+        esac
+    done
+
+    {
+        for var in "$@"; do
+            val=$(eval "printf '%s' \"\${$var}\" || exit; printf '.'") || return 1
+            val=${val%.}
+            printf "%s='" "$var" || return 1
+            if ! printf '%s' "$val" | sed "s/'/'\\\\''/g"; then
+                return 1
+            fi
+            printf "'\n" || return 1
+        done
+    } > "$filename"
 }
 
 

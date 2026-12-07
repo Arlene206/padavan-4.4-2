@@ -23,6 +23,9 @@ def main() -> None:
                      "\nint restart_sqm(void){")
     restart_wrapper = region(source, "int restart_sqm(void){", "\n#endif")
     run_script = (ROOT / "trunk/user/sqm-qos/files/usr/lib/sqm/run.sh").read_text()
+    functions = (ROOT / "trunk/user/sqm-qos/files/usr/lib/sqm/functions.sh").read_text()
+    state_test = (ROOT / "trunk/user/sqm-qos/tests/state_file_quote.sh").read_text()
+    state_writer = region(functions, "write_state_file() {", "\n}\n")
     workflow = (ROOT / ".github/workflows/sqm-qos-lifecycle.yml").read_text()
 
     assert "#if defined(APP_SQM)" in boot
@@ -49,6 +52,12 @@ def main() -> None:
     assert "start|stop|restart)" in run_script
     assert "if sqm_stop_all; then" in run_script
     assert run_script.index('if [ "$ACTION" = "status" ]') < run_script.index("sqm_lifecycle_lock_acquire")
+    assert 'case "$var" in' in state_writer
+    assert 'val=$(eval "printf' in state_writer
+    assert 'sed "s/' in state_writer
+    assert '} > "$filename"' in state_writer
+    assert "> $filename" not in state_writer
+    assert 'SQM state writer safely quotes untrusted shell values: PASS' in state_test
     assert run_script.index("sqm_lifecycle_lock_acquire") < run_script.index("sqm_lifecycle_run_action")
 
     paths, _, remainder = workflow.partition("  pull_request:")
@@ -58,6 +67,8 @@ def main() -> None:
         "trunk/user/rc/src/services.c",
         "trunk/user/sqm-qos/files/usr/lib/sqm/run.sh",
         "trunk/user/sqm-qos/tests/run_lifecycle.sh",
+        "trunk/user/sqm-qos/tests/state_file_quote.sh",
+        "trunk/user/sqm-qos/files/usr/lib/sqm/functions.sh",
         "scripts/check_sqm_qos_boot_start.py",
     ):
         needle = '      - "' + path + '"'
