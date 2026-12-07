@@ -129,7 +129,7 @@ localtime_publish_helper_end = helper.index(
 localtime_publish_helper = helper[localtime_publish_helper_start:localtime_publish_helper_end]
 require('local optware_host_link_stage="${optware_host_link_dest}.optware-link.$$"' in
         localtime_publish_helper and
-        'ln -s "$optware_host_link_target" "$optware_host_link_stage"' in
+        'ln -sT "$optware_host_link_target" "$optware_host_link_stage"' in
         localtime_publish_helper and
         'mv -fT "$optware_host_link_stage" "$optware_host_link_dest"' in
         localtime_publish_helper and
@@ -150,7 +150,8 @@ require(localtime_call < localtime_publish < localtime_else < localtime_end and
         "optware_abort_failed_setup" in localtime_block and
         "Optware localtime source preserves managed symlinks and rejects non-regular leaves: PASS" in start_test and
         "Optware host-link publication is atomic and rejects directory races: PASS" in start_test and
-        "Optware host-link staging is PID-scoped and ignores stale shared names: PASS" in start_test,
+        "Optware host-link staging is PID-scoped and ignores stale shared names: PASS" in start_test and
+        "Optware host-link publisher rejects a raced staging directory: PASS" in start_test,
         "opt-mount must leave managed timezone symlinks alone and reject unsafe leaves before host publication")
 home_publish_start = mount_caller.index("# expand home to opt")
 home_publish_end = mount_caller.index("# Entware may intentionally", home_publish_start)

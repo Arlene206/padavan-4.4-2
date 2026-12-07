@@ -525,7 +525,7 @@ optware_lifecycle_publish_host_link()
 
 	[ -n "$optware_host_link_target" ] && [ -n "$optware_host_link_dest" ] || return 2
 	[ ! -e "$optware_host_link_stage" ] && [ ! -L "$optware_host_link_stage" ] || return 1
-	if ! ln -s "$optware_host_link_target" "$optware_host_link_stage"; then
+	if ! ln -sT "$optware_host_link_target" "$optware_host_link_stage"; then
 		return 1
 	fi
 	if ! mv -fT "$optware_host_link_stage" "$optware_host_link_dest"; then

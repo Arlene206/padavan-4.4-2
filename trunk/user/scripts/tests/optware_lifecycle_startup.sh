@@ -366,6 +366,28 @@ optware_lifecycle_publish_host_link "$host_home_source" "$host_home_dest"
 echo "Optware /home/admin publication uses the atomic host-link helper: PASS"
 
 
+# A directory raced into the private stage name must not become an ln container.
+host_stage_race_dest="$tmpdir/host-stage-race-dest"
+host_stage_race_stage="${host_stage_race_dest}.optware-link.$$"
+ln()
+{
+	ln_destination=
+	for ln_arg do ln_destination=$ln_arg; done
+	if [ "$ln_destination" = "$host_stage_race_stage" ]; then
+		mkdir "$host_stage_race_stage" || return $?
+	fi
+	command ln "$@"
+}
+if optware_lifecycle_publish_host_link "$host_localtime_source" "$host_stage_race_dest"; then
+	echo "Optware host-link publisher followed a raced stage directory" >&2
+	exit 1
+fi
+unset -f ln
+[ -d "$host_stage_race_stage" ] && [ -z "$(ls -A "$host_stage_race_stage")" ]
+[ ! -e "$host_stage_race_dest" ] && [ ! -L "$host_stage_race_dest" ]
+rmdir "$host_stage_race_stage"
+echo "Optware host-link publisher rejects a raced staging directory: PASS"
+
 # A stale process-global staging name must not block a new publication.
 host_localtime_collision_dest="$tmpdir/host-localtime-collision"
 host_localtime_legacy_stage="${host_localtime_collision_dest}.optware-link.$"

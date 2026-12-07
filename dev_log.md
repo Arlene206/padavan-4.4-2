@@ -1,3 +1,11 @@
+## 2026-12-08 06:43 CST (UTC+8) — Reject directory races at the Optware host-link staging path
+
+- The shared host-link publisher used plain `ln -s` for its predictable PID-scoped sibling stage. A directory created after the absence check could be treated as a destination container; the subsequent rename could publish that directory instead of the intended symlink.
+- Switch stage creation to BusyBox-supported `ln -sT`, matching the existing service-hook publisher. Add a deterministic injected staging-directory race and pin the target-only invocation and regression marker in the static contract.
+- Parent main: `d8fbae275b164683f21d368fb789102ef7cf58c9`. Its exact-head Process, Storage and XY-C1 runs had been dispatched but were queued/in progress at last inspection; no results are carried forward here. This GitHub-only session did not execute local tests. Exact-head regression and firmware validation are required; hardware L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-08 06:40 CST (UTC+8) — Publish Optware home link without destructive unlink
 
 - `opt-mount.sh` removed `/home/admin` before creating its replacement and then used `ln -sf` without target-only semantics. A failed link operation could discard the previous host entry; a destination directory appearing between unlink and link could make BusyBox create the link inside that directory and falsely report success.
