@@ -1,3 +1,10 @@
+## 2026-12-07 16:37 CST (UTC+8) — Correct Aria directory descriptor call sites
+
+- The first exact-head Aria directory regression exposed two issues: fd 10 is reserved by dash while executing a script, so pins moved to fds 20–23; the initial replacement then left the helper's call sites passing old descriptor values (9/10/11). Correct the config, volume-parent and downloads arguments to 21/20/22 respectively. Add direct failure messages at the root/directory pin boundary.
+- The separate safe-remove checker contract has already been corrected on b4cfc2d to require the symlinkat descriptor-relative path plus the single legacy symlink fallback and normalized errno. The USB storage rerun on this corrected tree is the authoritative result; the earlier Aria FAILs are tied to 84c1049/b4cfc2d only.
+
+---
+
 ## 2026-12-07 16:29 CST (UTC+8) — Avoid reserved shell script descriptor numbers in Aria pins
 
 - The first Aria directory-pin run (#47774128970 and repeat #47774237306) stopped in the new regression before later storage checks. Root cause: POSIX `/bin/sh` on the CI host (dash) reserves fd 10 for reading the executing script; assigning fd 10 from the launcher conflicts with that internal descriptor. The same reservation is relevant to BusyBox ash portability.

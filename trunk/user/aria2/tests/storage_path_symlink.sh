@@ -49,8 +49,8 @@ ln -s "$STORAGE_ROOT" "$MANAGED_LINK"
 # not redirect writes performed through the inherited directory descriptors.
 (
     DIR_LINK="$MANAGED_LINK"
-    aria_require_storage_root "$MEDIA_ROOT" || exit 1
-    aria_pin_start_directories || exit 1
+    aria_require_storage_root "$MEDIA_ROOT" || { echo "managed root pin failed" >&2; exit 1; }
+    aria_pin_start_directories || { echo "config/download directory pin failed" >&2; exit 1; }
     [ "$DIR_CFG" = "/proc/self/fd/21/." ] || exit 1
     [ "$DIR_DL1" = "/proc/self/fd/22/." ] || exit 1
 

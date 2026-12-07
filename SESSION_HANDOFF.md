@@ -27,7 +27,7 @@
 
 ## Verification boundary
 
-- Exact parent of the in-progress Aria directory pinning slice: `425a028fa9f17c96fb44d44124bb7d76dffd158b`.
+- Latest source repair is based on `d04008dffdc6600e0f4f3b2403aa19ff670e63f0`; exact-head validation is pending on its correction descendant.
 - The Aria shell regression has not yet run on the new directory-fd implementation. The exact-head USB storage workflow and XY-C1 Actions must be checked on the resulting commit. Host regressions do not prove MIPS/uClibc compatibility, a firmware image or physical behavior.
 - Physical-router L4 remains **NOT VERIFIED**. Frozen backup remains unchanged.
 

@@ -520,7 +520,7 @@ aria_pin_start_directories()
 
 	aria_config_path="${DIR_LINK}/config"
 	if ! aria_pin_storage_directory "$aria_config_path" \
-		"${ARIA_STORAGE_REAL_ROOT}/config" 9 8; then
+		"${ARIA_STORAGE_REAL_ROOT}/config" 21 8; then
 		exec 20<&-
 		logger -t "$SVC_NAME" "Cannot safely pin the Aria2 config directory" >/dev/null 2>&1 || true
 		return 1
@@ -536,7 +536,7 @@ aria_pin_start_directories()
 	elif [ -d "$aria_sibling_downloads" ]; then
 		aria_download_path="$aria_sibling_downloads"
 		aria_download_expected="${aria_volume_real_root}/Downloads"
-		aria_download_parent_fd=11
+		aria_download_parent_fd=20
 	else
 		aria_download_path="${DIR_LINK}/downloads"
 		aria_download_expected="${ARIA_STORAGE_REAL_ROOT}/downloads"
@@ -544,7 +544,7 @@ aria_pin_start_directories()
 	fi
 
 	if ! aria_pin_storage_directory "$aria_download_path" \
-		"$aria_download_expected" 10 "$aria_download_parent_fd"; then
+		"$aria_download_expected" 22 "$aria_download_parent_fd"; then
 		exec 21<&-
 		exec 20<&-
 		logger -t "$SVC_NAME" "Cannot safely pin the Aria2 downloads directory" >/dev/null 2>&1 || true
