@@ -1,3 +1,11 @@
+## 2026-12-07 — Synchronize USB modem NDIS identity source contracts
+
+- Exact SHA `360892ad090810bacca953381d7f42f128bcba3a` exposed two stale source contracts after the NDIS UNKNOWN-versus-ABSENT fix. USB modem #47915440585 failed because `check_modem_module_reload.py` still required the old `modem_wan_start_status(node_selection_status, identity_status)` return expression. Firewall Startup #47915440604 failed because `check_modem_wan_start_status.py` applies `compact()` and its new branch tokens did not preserve the normalized single spaces.
+- Update both checkers to verify the new order: discovery status is classified; UNKNOWN marks the WAN unit erroneous and returns the discovery error without clearing `ifname_t`; only confirmed `ENOENT` reaches the identity-clear statement.
+- The USB workflow's earlier GNU89 modem identity and checked-node regressions passed. XY-C1 #47915440494 failed before firmware-input detection/build due to the upstream static checker. No local test, firmware L3 or router L4 result is claimed.
+
+---
+
 ## 2026-12-07 — Preserve USB modem WAN identity when NDIS discovery is UNKNOWN
 
 - `get_modem_ndis_ifname()` preserves non-ENOENT failures while probing `wwan*` and `weth*` metadata. `stop_wan_usbnet()` already treats such failures as UNKNOWN and refuses to pretend the interface is absent.
@@ -8,7 +16,7 @@
 
 ---
 
-## 2026-12-08 — Make the WAN6 teardown policy header self-contained
+## 2026-12-07 — Make the WAN6 teardown policy header self-contained
 
 - `wan6_teardown_policy.h` calls `strcmp()` but relied on `net_wan6.c` and the host fixture to include `<string.h>` first. The policy header now declares its own dependency; the fixture includes the header before other standard headers so its compile verifies header self-containment.
 - The existing IPv6 service-type workflow already triggers on both changed paths in push and pull_request and compiles/runs the teardown policy regression with GNU89, `-Werror`, ASan and UBSan. The production/checker and XY-C1 exact-head Actions are required; no local tests ran.

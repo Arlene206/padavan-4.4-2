@@ -302,7 +302,17 @@ assert "if (errno != ENOENT)" in wan_config
 assert "return errno > 0 ? errno : EIO;" in wan_config
 ndis_start = body(USB, "launch_wan_usbnet(")
 assert "NDIS node metadata is unreadable" in ndis_start
-assert "modem_wan_start_status(node_selection_status, identity_status)" in ndis_start
+assert "modem_wan_ndis_node_identity_clear_allowed(node_selection_status)" in ndis_start
+ndis_start_compact = "".join(ndis_start.split())
+ndis_unknown_gate = "modem_wan_ndis_node_identity_clear_allowed(node_selection_status)"
+ndis_identity_clear = 'set_wan_unit_value_status(unit,"ifname_t","");'
+ndis_unknown_start = ndis_start_compact.index(ndis_unknown_gate)
+ndis_identity_clear_pos = ndis_start_compact.index(ndis_identity_clear)
+ndis_unknown_branch = ndis_start_compact[ndis_unknown_start:ndis_identity_clear_pos]
+assert ndis_unknown_start < ndis_identity_clear_pos
+assert "set_wan_unit_error_status(unit,1);" in ndis_unknown_branch
+assert "returnmodem_wan_start_status(node_selection_status,error_status);" in ndis_unknown_branch
+assert ndis_identity_clear not in ndis_unknown_branch
 ndis_stop = body(USB, "\nstop_wan_usbnet(")
 assert "if (errno == ENOENT)" in ndis_stop
 assert "cannot read USB modem NDIS node metadata during stop" in ndis_stop

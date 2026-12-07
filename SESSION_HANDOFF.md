@@ -2,7 +2,7 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; continue on `main` only. Parent before the USB modem NDIS UNKNOWN-versus-ABSENT identity-retention fix: `45d8efe0eee0376b18f86a7ba95e2b58756f3ae5`.
+- Repository: `Arlene206/padavan-4.4-2`; continue on `main` only. Parent before the USB modem NDIS checker-contract synchronization: `360892ad090810bacca953381d7f42f128bcba3a`.
 - Completed storage/startup work: `567a1f84` and `828290d9` factory seeding; `a22c14fc` autostart publication; `24adf614` AP script migration race; `d55777f2` executable migration helper; `5677e04e` AdGuardHome default-config no-replace publication; `5f989580` AdGuardHome DNS resolver leaf-only publication/rollback. Do not repeat those audits.
 - Direct production `storage_file` callers are Aria2 and Transmission; their path/durability audits are complete.
 - Backup branch `backup/pre-plugin-overhaul-2026-11-14` remains frozen at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it. PR #1 is historical, closed and unmerged.
@@ -11,11 +11,13 @@
 
 ## Active task
 
-### USB modem NDIS discovery: preserve identity on UNKNOWN
+### USB modem NDIS discovery: preserve identity on UNKNOWN — source committed, CI checker follow-up
 
 - `get_modem_ndis_ifname()` distinguishes explicit `ENOENT` from metadata/device discovery errors such as `EACCES` and `EIO`, and `stop_wan_usbnet()` correctly returns non-ENOENT discovery errors so teardown can fail closed.
-- `launch_wan_usbnet()` previously cleared the published `ifname_t` before checking `node_selection_status`. If discovery failed while the device/interface might still exist, startup marked the unit erroneous but erased the only interface identity needed by later teardown.
-- Add a policy gate that permits clearing only on confirmed `ENOENT`; on UNKNOWN preserve `ifname_t`, mark WAN error and return the discovery status. Add truth-table regression and source-contract assertions. Exact-head USB modem identity workflow and XY-C1 Build/TRX/artifact are required; no local test or L3/L4 result is claimed.
+- `launch_wan_usbnet()` previously cleared the published `ifname_t` before checking `node_selection_status`. A transient discovery error could erase the last known interface identity needed by later teardown.
+- Commit `360892ad` adds `modem_wan_ndis_node_identity_clear_allowed()`: only explicit `ENOENT` authorizes clearing. UNKNOWN preserves `ifname_t`, marks the WAN unit erroneous and returns the discovery status. It adds EACCES/EIO/EBUSY/ENOENT/success truth-table assertions.
+- Exact SHA `360892ad090810bacca953381d7f42f128bcba3a`: USB modem #47915440585 FAILED at the shared `check_modem_module_reload.py` contract because it still expected the pre-fix `modem_wan_start_status(node_selection_status, identity_status)` return. Firewall Startup #47915440604 FAILED in `check_modem_wan_start_status.py` because its `compact()` helper collapses whitespace to one space while the new assertions omitted those spaces. USB unit/regression steps before the static checker completed SUCCESS. XY-C1 #47915440494 stopped at the same stale checker layer before firmware-input detection/build. No L3 claim.
+- The follow-up updates both source-contract checkers to assert the UNKNOWN branch preserves identity, marks the unit erroneous and returns the original discovery error before the identity-clear statement. Exact-head reruns required; no local test or firmware L3/L4 result is claimed.
 
 ### WAN6 teardown policy header self-containment — PASS
 
@@ -61,6 +63,8 @@
 
 ## Exact verification history
 
+- Exact SHA `360892ad090810bacca953381d7f42f128bcba3a`: USB modem identity run #47915440585 FAILED in `check_modem_module_reload.py` because one old assertion expected the pre-fix NDIS return expression; Firewall Startup #47915440604 FAILED in `check_modem_wan_start_status.py` because its compacted-source token expectations contained no normalized spaces. XY-C1 #47915440494 stopped at an upstream host checker before firmware-input detection/build. The USB workflow's preceding GNU89 modem and checked device-node regression steps passed. Exact-head checker repair required; no L3 claim.
+- Exact SHA `45d8efe0eee0376b18f86a7ba95e2b58756f3ae5`: IPv6 service-type #47914997490, Process inventory #47914997696, WAN route #47914997666, WAN DHCP callback #47914997615, AI handoff #47914997652, AP/router checked-consumer #47914997786, MiniUPnP UDP/NFQUEUE/select #47914997772/#47914997717/#47914997573 and 802.1x #47914997581 PASS. HTTPD Authentication #47914997519 and NVRAM transaction audit #47914997959 were IN_PROGRESS; XY-C1 #47914997697 was still in cache setup. No L3 claim.
 - Exact SHA `45d8efe0eee0376b18f86a7ba95e2b58756f3ae5`: IPv6 service-type #47914997490, Process inventory #47914997696, WAN route #47914997666, WAN DHCP callback #47914997615, AI handoff #47914997652, AP/router checked-consumer #47914997786, MiniUPnP UDP/NFQUEUE/select #47914997772/#47914997717/#47914997573 and 802.1x #47914997581 PASS. HTTPD Authentication #47914997519 and NVRAM transaction audit #47914997959 were IN_PROGRESS; XY-C1 #47914997697 was still in cache setup with Build/TRX/artifact pending. No L3 claim.
 - Exact SHA `eb77f951724449b2ca1e88964e14b2757061e3ab`: ZeroTier lifecycle #47913674285, Process inventory #47913674197, WAN route #47913674748, AI handoff #47913675241, MiniUPnP UDP #47913674214, select #47913674118, NFQUEUE #47913675065, 802.1x #47913674376 and HTTPD authentication #47913675149 completed SUCCESS. XY-C1 #47913674486 was IN_PROGRESS at last inspection; host checks and firmware-input detector passed, Build was running and TRX/artifact were pending.
 - Exact SHA `d2203fea0ef5a5fe614e01f3e3d187978de9c02e`: XY-C1 #47911938030 completed SUCCESS with Build, TRX verification and artifact upload all PASS. This is L3 evidence for the d220 tree only, before the later ZeroTier production change.
@@ -90,14 +94,14 @@
 ## Verification boundary
 
 - L1/L2 CI validates upstream Linux Aria2 1.37.0 patch application, compilation and the listed host regressions; the cross-link smoke checks that the published MIPS/uClibc toolchain can compile and link the pinned helper API.
-- L3 full MIPS/uClibc firmware/TRX: NOT VERIFIED for the current `45d8efe0` source tree; latest completed L3 evidence is exact SHA `d2203fea` / XY-C1 #47911938030 (Build, TRX and artifact all PASS), before later ZeroTier and WAN6 source/test changes. L4 physical router and mounted-filesystem behavior: NOT VERIFIED.
+- L3 full MIPS/uClibc firmware/TRX: NOT VERIFIED for the current `360892ad` source tree; the exact-head XY-C1 run stopped during host source-contract checks before its firmware-input detector, Build, TRX or artifact. Latest completed L3 evidence remains exact SHA `d2203fea` / XY-C1 #47911938030, before later ZeroTier, WAN6 and USB modem source changes. L4 physical router and mounted-filesystem behavior: NOT VERIFIED.
 - This implementation is a path-confinement layer, not a complete filesystem sandbox. Pre-existing multiply-linked regular-file leaves are rejected by managed fd7/fd9 read/write opens, metadata queries, and timestamp opens. Timestamp mutation is applied to the validated open inode, not a re-resolved pathname. Concurrent hardlink creation after descriptor validation, privileged mount changes and privileged filesystem replacement races remain outside this slice.
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head Actions for the USB modem NDIS UNKNOWN-versus-ABSENT identity-retention fix. Require the USB modem identity policy suite, source-contract checker, and related Process/WAN siblings to pass; inspect any failure logs and repair the demonstrated defect.
-2. Inspect XY-C1 for the exact new main SHA. L3 requires Build XY-C1, TRX verification and artifact upload all PASS on that same SHA; otherwise report the actual state without claiming L3.
-3. Continue an independent caller-backed issue from the P1 network/service-lifecycle or P2 storage/configuration queue while checks are pending. WAN6 teardown header self-containment on `45d8efe0` passed its IPv6 service-type workflow; do not repeat it or the completed ZeroTier procfs fixture, AliDDNS keeper lifecycle, DHCP checker-boundary repair or storage publication audits.
+1. Inspect exact-head Actions for the USB modem NDIS checker-contract synchronization. Require USB modem identity, Firewall Startup, Process/WAN siblings and DHCP callback jobs to pass; inspect the exact failed logs if they do not.
+2. Inspect XY-C1 on the new exact SHA. Confirm the firmware-input detector reaches a successful result; because `scripts/check_modem_wan_start_status.py` is in the firmware-validation checker allowlist, its change should request the same-SHA Build, TRX verification and artifact upload. L3 requires all three to PASS.
+3. Continue a separate caller-backed issue from the P1 network/service-lifecycle or P2 storage/configuration queue while independent checks are pending. Do not repeat the now-fixed NDIS identity retention, WAN6 header self-containment, ZeroTier procfs fixture, DHCP checker-boundary repair or completed storage publication audits.
 4. L4 physical-router and mounted-filesystem behavior remains NOT VERIFIED.
 
 # Cross-session execution mandate
