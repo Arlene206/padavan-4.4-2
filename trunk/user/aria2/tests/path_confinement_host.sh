@@ -323,6 +323,14 @@ for duplicated_operation in ("openat(", "mkdirat(", "fstat(", "ftruncate(",
     if duplicated_operation in download_opener:
         raise SystemExit("download wrapper duplicates walker operation: " +
                          duplicated_operation)
+linux_pinned_guard = (
+    "#if defined(__linux__) && !defined(__MINGW32__) && "
+    "defined(O_NOFOLLOW) && defined(O_DIRECTORY)"
+)
+if disk_writer_source.count(linux_pinned_guard) != 3:
+    raise SystemExit("AbstractDiskWriter pinned opener/call sites are not Linux-guarded")
+print("Aria2 pinned download opener Linux platform guard: PASS")
+
 print("Aria2 pinned download opener shared-walker routing: PASS")
 
 print("Aria2 managed metadata accessor routing: PASS")

@@ -17,7 +17,7 @@ The firmware package builds upstream Aria2 1.37.0 with `trunk/user/aria2/storage
 
 Implemented and covered in the host workflow:
 
-- Download paths: parent components are walked from fd9 with `openat(O_DIRECTORY|O_NOFOLLOW)`; missing parents are created with `mkdirat`; final leaves must be regular files and are opened without following symlinks. Absolute and traversal outputs are rejected. The `AbstractDiskWriter` download wrapper now delegates to the shared `PinnedPath::openFile()` walker, avoiding a second weaker traversal implementation.
+- Download paths: parent components are walked from fd9 with `openat(O_DIRECTORY|O_NOFOLLOW)`; missing parents are created with `mkdirat`; final leaves must be regular files and are opened without following symlinks. Absolute and traversal outputs are rejected. The `AbstractDiskWriter` download wrapper now delegates to the shared `PinnedPath::openFile()` walker, avoiding a second weaker traversal implementation. Its definition and both call sites are restricted to Linux, matching the platform guard on the shared helper namespace; non-Linux builds retain the upstream opener.
 - Special files: managed opens are nonblocking before the regular-file check, so FIFOs are rejected without stalling the daemon.
 - Sidecars and sessions: plain `.aria2` progress files, legacy session input, gzip session output, and gzip input lists use the descriptor-rooted fd7/fd9 open path. Stale `__temp` entries are removed via descriptor-relative unlink before atomic publication.
 - DHT: managed cache paths skip path-based `File::mkdirs()`; the pinned stream opener creates missing parents beneath fd7. Unmanaged DHT paths retain their ordinary directory-creation behavior.
@@ -50,10 +50,10 @@ Implemented and covered in the host workflow:
 
 ## Exact first action for the next GPT
 
-1. Fetch live main once and inspect the exact-head Aria2 workflow for this shared-walker consolidation. Require patch application, upstream Aria2 1.37.0 compilation, the new source-contract assertion, and the full download/path-confinement integration suite.
-2. If a relevant job fails, inspect that exact job log and fix the observed cause; do not infer from a parent SHA.
-3. If PASS, continue the audit of remaining managed path operations. Do not repeat the completed fd7/fd9 metadata, hardlink, symlink, FIFO, timestamp or Android stat64 work.
-4. Preserve the frozen backup and use atomic commits on main only. L3 MIPS/uClibc firmware and L4 physical-router validation remain NOT VERIFIED.
+1. Fetch live main once and inspect exact-head Aria2 Actions for the shared-walker refactor and its Linux-only compile guards. Require host patch application/compile, the source-contract assertions, full download/path confinement tests, and the MIPS/uClibc helper link check.
+2. If a relevant job fails, inspect its exact log and correct the demonstrated issue; do not infer from a parent SHA.
+3. On PASS, continue the managed-storage audit without repeating metadata, timestamp, hardlink, symlink, FIFO or parser regressions already covered.
+4. Preserve the frozen backup and use small atomic commits on main only. Full firmware/TRX and physical-router validation remain NOT VERIFIED.
 
 # Cross-session execution mandate
 

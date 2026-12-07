@@ -42,7 +42,7 @@
 +#include "PinnedPath.h"
 @@ -233,2 +234,23 @@
  #endif   // !__MINGW32__
-+#if defined(O_NOFOLLOW) && defined(O_DIRECTORY)
++#if defined(__linux__) && !defined(__MINGW32__) && defined(O_NOFOLLOW) && defined(O_DIRECTORY)
 +int openPinnedDownloadFile(const std::string& filename, int flags,
 +                           error_code::Value errCode, bool createDirs)
 +{
@@ -65,7 +65,7 @@
 +#endif
  } // namespace
 @@ -245,1 +267,12 @@
-+#if defined(O_NOFOLLOW) && defined(O_DIRECTORY)
++#if defined(__linux__) && !defined(__MINGW32__) && defined(O_NOFOLLOW) && defined(O_DIRECTORY)
 +  int pinnedFd = openPinnedDownloadFile(
 +      filename_, flags, error_code::FILE_OPEN_ERROR, false);
 +  if (pinnedFd != -2) {
@@ -78,7 +78,7 @@
 +#endif
    fd_ = openFileWithFlags(filename_, flags, error_code::FILE_OPEN_ERROR);
 @@ -251,3 +284,15 @@
-+#if defined(O_NOFOLLOW) && defined(O_DIRECTORY)
++#if defined(__linux__) && !defined(__MINGW32__) && defined(O_NOFOLLOW) && defined(O_DIRECTORY)
 +  int pinnedFd = openPinnedDownloadFile(
 +      filename_, O_CREAT | O_RDWR | O_TRUNC | O_BINARY | addFlags,
 +      error_code::FILE_CREATE_ERROR, true);

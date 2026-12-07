@@ -1,3 +1,11 @@
+## 2026-12-07 — Guard the shared Aria2 opener on supported platforms
+
+- `PinnedPath.h` intentionally declares its helpers only on Linux, while macOS also defines `O_NOFOLLOW` and `O_DIRECTORY`. After consolidating `AbstractDiskWriter` onto `pinnedpath::openFile()`, the old broad guards would still compile the wrapper and its call sites on non-Linux systems where the namespace is absent.
+- Restricted the download wrapper and its two call sites to `__linux__ && !__MINGW32__`, matching the shared header's platform contract. Non-Linux builds continue through Aria2's ordinary open path.
+- Extended the host source-contract test to require all three Linux guards. Parent main: `345df2cd05049087833f5b44a2cfca671afb8556`; exact-head host, target-link and sibling Actions are pending. L3 full firmware and L4 router validation remain NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Reuse the shared descriptor walker for Aria2 downloads
 
 - `AbstractDiskWriter.cc:openPinnedDownloadFile()` had a second handwritten fd9 path walker alongside `PinnedPath.h::openFile()`. The duplicate used the void `util::make_fd_cloexec()` helper without failing closed on CLOEXEC setup errors and did not retry `mkdirat()` when interrupted.
