@@ -7,6 +7,8 @@
 - Interface IRQ errno workflow initially failed because the source has six guarded `if (ret < 0)` sites, while its source checker expected five. Corrected the exact structural count (not the implementation) in `78abf152542f485e5deec9236d80ecb773c5bb9a`; exact-head Interface IRQ #47721570357, HTTPD #47721570365, workflow-size #47721570419 and AI handoff #47721570478 all passed.
 - XY-C1 cross-build #47721251387 remains pending on production source SHA `6f83d50a800c923b39ce81a0ac938210164e7d37`, job `146309180266`; all setup and pre-build verification steps were green, while `Build XY-C1` was still in progress at the checkpoint. No L3 claim until Build, TRX verification and artifact upload all pass on that same production SHA. Physical router L4 remains NOT VERIFIED. No local checkout was available; local compiler, sanitizer and Python checker runs were NOT RUN.
 
+- The handoff contract run #47722308743 on `3d5c3d68962995197cedbcddacb9263830b2c61d` found the replacement handoff omitted the required end-of-session checkpoint sentence and section headings. Restored the exact checkpoint rule plus the mandatory Current repository state / Active task sections; rerun the docs contract on the repair commit.
+
 ---
 
 ## 2026-12-06 — Validate persisted SIT route interface tokens

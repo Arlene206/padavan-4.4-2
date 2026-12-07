@@ -1,6 +1,6 @@
 # SESSION HANDOFF
 
-## Current checkpoint
+## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
 - Main head at checkpoint: `78abf152542f485e5deec9236d80ecb773c5bb9a`.
@@ -28,9 +28,18 @@
 - Firmware L3 is NOT YET VERIFIED: require Build XY-C1, TRX output verification and artifact upload to all succeed on the same production SHA. Physical router L4 is NOT VERIFIED.
 - No local checkout is available in this session. Local GNU89, ASan/UBSan and Python checker executions were NOT RUN; the listed checks are GitHub Actions results only.
 
+## Active task
+
+- Poll XY-C1 run #47721251387 on source SHA `6f83d50a800c923b39ce81a0ac938210164e7d37` (job `146309180266`). Build is still in progress; earlier verification steps are green.
+- Continue an independent confirmed code defect while XY-C1 remains pending. Do not wait idle, and do not reopen already completed startup audits.
+
 ## Cross-session execution mandate
 
 Recover once, then execute. Continue in small, atomic logical slices. For a multi-file change, create every blob, one complete Git tree and one commit, then update main with `force:false` and `expected_sha` equal to the fetched parent. Never force-push, never modify the frozen backup, and never split one logical change into partial file commits. On PASS continue; on FAIL inspect logs and repair; on PENDING continue independent work.
+
+## Mandatory handoff checkpoint
+
+Every session MUST inspect the live repository state before ending: compare live main and the frozen backup ref, the production-source baseline, active task, exact-SHA Actions, validation boundaries, blockers, and the root dev-log count with this handoff. The checkpoint is mandatory; a document edit is conditional. If the current facts and exact first action are already accurate, explicitly conclude the check with no file change and do not create a no-op commit.
 
 ## Exact first action for the next GPT
 
