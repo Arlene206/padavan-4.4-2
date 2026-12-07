@@ -748,7 +748,7 @@ echo "AdGuardHome address-independent IPv4/IPv6 DNS redirects, duplicate cleanup
 (
 	TEST_ADG_START_EFFECTS="$TEST_TMP/start-selector-failure.log"
 	: > "$TEST_ADG_START_EFFECTS"
-	pidof() { return 1; }
+	adg_process_state() { return 1; }
 	getconfig() { echo getconfig >> "$TEST_ADG_START_EFFECTS"; adg_file="$TEST_CONFIG"; return 0; }
 	mkdir() { echo mkdir >> "$TEST_ADG_START_EFFECTS"; return 0; }
 	set_iptable() { echo set_iptable >> "$TEST_ADG_START_EFFECTS"; return 0; }
@@ -775,7 +775,7 @@ echo "AdGuardHome redirect selector checked-read and fail-closed validation: PAS
 (
 	TEST_ADG_START_EFFECTS="$TEST_TMP/start-firewall-failure.log"
 	: > "$TEST_ADG_START_EFFECTS"
-	pidof() { return 1; }
+	adg_process_state() { return 1; }
 	getconfig() { adg_file="$TEST_CONFIG"; return 0; }
 	mkdir() { return 0; }
 	set_iptable() { printf 'set_iptable\n' >> "$TEST_ADG_START_EFFECTS"; return 1; }
@@ -794,7 +794,7 @@ echo "AdGuardHome redirect selector checked-read and fail-closed validation: PAS
   TEST_ADG_START_LOGGER="$TEST_TMP/start-dns-failure.logger.log"
   : > "$TEST_ADG_START_EFFECTS"
   : > "$TEST_ADG_START_LOGGER"
-  pidof() { return 1; }
+  adg_process_state() { return 1; }
   getconfig() { return 0; }
   set_iptable() { echo set_iptable >> "$TEST_ADG_START_EFFECTS"; return 0; }
   change_dns() { echo change_dns >> "$TEST_ADG_START_EFFECTS"; return 1; }

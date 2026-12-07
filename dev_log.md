@@ -1,3 +1,12 @@
+## 2026-12-08 — Correct AdGuardHome process-state regression fixtures
+
+- Exact parent `5677e04e31d8be5e9b3a127147fc85ad7baf68ee`: AdGuardHome config security #47896339144 failed after the new config publication cases had passed; the failure was an older `start_adg()` ordering unit test that stubbed only `pidof()`. Production now uses the complete `adg_process_state()` procfs inventory, so the old mock no longer guaranteed the intended ABSENT precondition. Replaced that stub with a direct `adg_process_state() { return 1; }` in the three focused redirect/firewall/resolver-ordering subshells; independent procfs inventory coverage remains later in the same test.
+- AdGuardHome process identity #47896339186 failed because its mismatched-PID stat fixture wrote to `$ADG_PROC_ROOT/124/stat` before creating the fake PID directory. Added the missing directory creation. Also corrected the fixture's printf format from a literal double-backslash sequence to a real newline escape, so the case tests the PID/name mismatch rather than malformed record termination.
+- The exact-parent config log confirmed the new empty-config, concurrent regular-file winner and raced symlink-to-directory publication regressions all PASS; the failing assertion happened later in the redirect-mode ordering fixture. The process identity failure was likewise isolated to test fixture setup, not production code.
+- These are test-only corrections. All next CI claims must come from the new commit's exact SHA. Full MIPS/uClibc firmware/TRX L3 and physical-router/mounted-filesystem L4 remain NOT VERIFIED.
+
+---
+
 ## 2026-12-08 — Make AdGuardHome default-config publication no-replace
 
 - Exact parent `d55777f2389d5bc97d561b47f5f8113124caca58`: `getconfig()` generated a private same-directory stage but used plain `mv -f` after observing an absent/empty destination. A regular operator config created after preflight could be overwritten; a symlink-to-directory created in the same window could redirect the generated config into its target. The subsequent path-based `chmod 600` added another symlink-following operation.

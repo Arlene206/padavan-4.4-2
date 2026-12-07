@@ -2,9 +2,10 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; continue on `main` only. Current parent before this mode-only fix: `24adf61466d705ff69805dd953010524dce2dd9e`.
-- Recent storage/startup fixes: `567a1f84` and `828290d9` harden the factory seed helpers; `a22c14fc` hardens autostart seed publication; `24adf614` hardens AP legacy script migration against a raced directory symlink. On exact `24adf614`, Process lifecycle #47894673806 and HTTPD #47894673983 failed before the migration regression ran because the helper was stored as non-executable mode `100644`; this commit sets it to `100755`. The other checked siblings passed; XY-C1 #47894673819 was still IN_PROGRESS.
-- The broad production shell scan found direct `storage_file` callers only in Aria2 and Transmission; their path/durability work is complete. Do not repeat those audits.
+- Repository: `Arlene206/padavan-4.4-2`; continue on `main` only. Current parent before this AdGuard test-fixture correction: `5677e04e31d8be5e9b3a127147fc85ad7baf68ee`.
+- Recent storage/startup fixes: `567a1f84` and `828290d9` harden factory-default seeding; `a22c14fc` hardens autostart seed publication; `24adf614` hardens AP legacy script migration; `d55777f2` sets the AP migration helper executable; `5677e04e` hardens AdGuardHome default config publication against empty-file replacement and concurrent destination races.
+- Exact parent `5677e04e`: new AdGuardHome empty-config, concurrent regular winner and raced symlink-to-directory tests PASS; config security #47896339144 then FAILED at an older redirect-mode ordering fixture using a stale `pidof()`-only ABSENT mock. Process identity #47896339186 FAILED because fake PID 124's proc directory was not created and the stat fixture emitted a literal backslash sequence. This commit repairs those two tests only; verify all relevant Actions against its exact SHA.
+- Direct production `storage_file` caller scan found Aria2 and Transmission; their path/durability work is complete. Factory seeding uses its separate publication helper and has been hardened. Do not repeat those audits.
 - Frozen branch `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`. Never modify, force-update, or delete it.
 - PR #1 is historical, closed and unmerged. Do not resume it.
 - For every logical multi-file change: create all blobs, create one complete Git tree, create one parented commit, then update `main` only with `force:false` and the exact expected SHA. Never create partial file commits or force-push.
@@ -12,11 +13,12 @@
 
 ## Active task
 
-### AP stock-script migration helper installation mode
+### AdGuardHome test fixture correction
 
-- The migration is intentionally called directly by `autostart.sh` only when `[ -x /usr/bin/ap_script_migrate.sh ]` succeeds. The Git tree had the helper stored as `100644`, so the migration was silently skipped on an installed image and the existing regression's first `[ -x "$helper" ]` guard failed.
-- This commit changes only the helper's Git mode to `100755`; its shebang, direct caller and content remain unchanged.
-- The prior commit `24adf614` changed publication to `mv -fT` and added the symlink-to-directory race regression. Verify that test on this commit's exact-head Process lifecycle and HTTPD Actions.
+- `getconfig()` now publishes defaults with BusyBox `mv -nT`, preserves any concurrent winner, rejects existing empty config files, and avoids a post-publication pathname chmod. The newly added adversarial config publication regressions all passed on parent `5677e04e`.
+- The remaining config-security failure was a stale unit-test assumption: `start_adg()` calls `adg_process_state()` (full procfs scan), not `pidof()` alone. Three ordering-only test subshells now stub the state API to confirmed ABSENT; the real procfs inventory suite remains independently exercised.
+- The process-identity mismatch test now creates the synthetic PID directory before writing its stat record and uses an actual newline escape. No production code changed in this correction.
+- Check exact-head `.github/workflows/adguardhome-config-security.yml` and `.github/workflows/adguardhome-process-identity.yml`, plus every other triggered push workflow.
 
 ## Exact verification history
 
@@ -79,9 +81,9 @@
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head Actions for THIS COMMIT, including AdGuardHome config security, HTTPD, Process lifecycle and triggered siblings. Parent `d55777f2389d5bc97d561b47f5f8113124caca58` AP mode-only fix `d55777f` had HTTPD, Process lifecycle and XY-C1 still IN_PROGRESS at last inspection; do not transfer those results.
-2. AdGuardHome publication now uses atomic no-replace leaf rename for an absent config, rejects empty pre-existing files and preserves concurrent regular/symlink winners. Read the exact-SHA workflow log; fix only demonstrated failures.
-3. Continue with a distinct caller-backed startup or filesystem defect; do not repeat Aria2/Transmission storage, factory seeding or AP migration work.
+1. Fetch live `main` and inspect exact-SHA push Actions for THIS COMMIT. Parent `5677e04e31d8be5e9b3a127147fc85ad7baf68ee` config security #47896339144 failed only after the new publication regressions passed, at the stale `pidof()`-only start-ordering fixture; parent process identity #47896339186 failed at missing fake PID directory / malformed newline fixture. Both test fixtures are corrected here. Do not carry parent results forward.
+2. If these two targeted workflows pass, continue a separate caller-backed startup/security task without repeating the completed Aria2/Transmission, factory-seed, AP migration, or AdGuard default-config publication slices.
+3. On FAIL, inspect exact failing job logs, distinguish fixture vs production defect, fix minimally and recommit atomically. On PENDING, continue independent work.
 4. Full MIPS/uClibc firmware/TRX L3 and physical-router/mounted-filesystem L4 remain NOT VERIFIED.
 
 # Cross-session execution mandate

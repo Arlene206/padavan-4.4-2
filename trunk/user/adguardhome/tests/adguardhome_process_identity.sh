@@ -234,8 +234,9 @@ echo "AdGuardHome process identity uses BusyBox stat %N without the disabled app
 
 # The procfs PID field must agree with the directory name; do not accept a
 # stale/mismatched stat record during a PID reuse race.
-printf '%s (renamed worker) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 97\\n' \
+printf '%s (renamed worker) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 97\n' \
   > "$TMP_DIR/mismatched.stat"
+mkdir -p "$ADG_PROC_ROOT/124"
 cat "$TMP_DIR/mismatched.stat" > "$ADG_PROC_ROOT/124/stat"
 if adg_read_process_snapshot 124 >/dev/null 2>&1; then
   fail "process snapshot accepted a stat record with a mismatched PID"
