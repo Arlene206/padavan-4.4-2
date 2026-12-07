@@ -382,13 +382,16 @@ require("'/usr/bin/frpc'" in executable_path and "'/usr/bin/frps'" in executable
         "FRP process identity must bind each role to its installed executable path")
 require("FRP_PROCESS_LIFECYCLE_LIB='/usr/lib/process_lifecycle.sh'" in source and "process_lifecycle.sh" in shared_makefile and "pl_process_start_time" in shared_helper,
         "FRP must use the shared installed PID-generation validator")
+executable_match = function_body(source, "frp_proc_executable_matches()")
+for marker in ('[ -L "$1" ] || return 1',
+               '[ "$1" -ef "$2" ]',
+               '1) return 1 ;;',
+               '*) return 2 ;;'):
+    require(marker in executable_match, f"FRP executable matcher omits {marker}")
 process_match = function_body(source, "frp_process_matches()")
 for marker in ('frp_match_proc_dir="$FRP_PROC_ROOT/$frp_match_pid"',
                'frp_match_exe_path="$frp_match_proc_dir/exe"',
-               '[ "$frp_match_exe_path" -ef "$frp_match_executable" ]',
-               'frp_match_exe_status=$?',
-               '1) return 1 ;;',
-               '*) return 2 ;;',
+               'frp_proc_executable_matches "$frp_match_exe_path" "$frp_match_executable"',
                'frp_match_cmdline="$frp_match_proc_dir/cmdline"',
                'frp_match_lf_count=$(LC_ALL=C wc -l < "$frp_match_cmdline" 2>/dev/null)',
                'case "$frp_match_lf_count" in', '*) return 1 ;;',
@@ -408,7 +411,7 @@ for marker in ('frp_match_proc_dir="$FRP_PROC_ROOT/$frp_match_pid"',
     require(marker in process_match, f"FRP process identity check omits {marker}")
 require(process_match.index('. "$FRP_PROCESS_LIFECYCLE_LIB"') <
         process_match.index('frp_match_start_before=$(pl_process_start_time') <
-        process_match.index('[ "$frp_match_exe_path" -ef "$frp_match_executable" ]') <
+        process_match.index('frp_proc_executable_matches "$frp_match_exe_path"') <
         process_match.index('frp_match_euid=$(awk') <
         process_match.index('frp_match_start_after=$(pl_process_start_time') <
         process_match.index('[ "$frp_match_start_before" = "$frp_match_start_after" ]'),
@@ -430,9 +433,10 @@ require("CONFIG_WC=y" in busybox_config,
         "FRP procfs matcher requires the target BusyBox wc applet")
 require("CONFIG_TEST=y" in busybox_config and "# CONFIG_READLINK is not set" in busybox_config,
         "FRP process identity must use built-in test rather than unavailable BusyBox readlink")
-require("readlink" not in process_match and "READLINK_CALLS=0" in test and
-        "FRP process matching invoked unavailable readlink" in test,
-        "FRP process matching must not depend on the optional readlink applet")
+require("readlink" not in source and "READLINK_CALLS=0" in test and
+        "FRP process matching invoked unavailable readlink" in test and
+        "READLINK_CALLS=0" in stop_test and "FRP_MATCH_REUSE_PID" in stop_test,
+        "FRP process and stop regressions must avoid readlink and retain PID-reuse coverage")
 require("# CONFIG_MKTEMP is not set" in busybox_config and "CONFIG_MKTEMP=y" not in busybox_config,
         "target BusyBox intentionally omits mktemp; FRP runtime must not depend on it")
 require("mktemp" not in source and "mktemp" not in frp_template,

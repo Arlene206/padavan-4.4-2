@@ -21,6 +21,26 @@ logger() { :; }
 set -- __test_source__
 . "$repo_root/trunk/user/frp/frp.sh" __test_source__
 
+FRP_TEST_FRPC="$test_root/frpc"
+FRP_TEST_FRPS="$test_root/frps"
+: > "$FRP_TEST_FRPC"
+: > "$FRP_TEST_FRPS"
+chmod 700 "$FRP_TEST_FRPC" "$FRP_TEST_FRPS"
+frp_service_executable_path()
+{
+	case "$1" in
+		frpc) printf '%s\n' "$FRP_TEST_FRPC" ;;
+		frps) printf '%s\n' "$FRP_TEST_FRPS" ;;
+		*) return 1 ;;
+	esac
+}
+READLINK_CALLS=0
+readlink()
+{
+	READLINK_CALLS=$((READLINK_CALLS + 1))
+	return 127
+}
+
 FRP_CRON_ROOT="$test_root/cron"
 FRP_CRONTAB_DIR="$FRP_CRON_ROOT/crontabs"
 FRP_PROC_ROOT="$test_root/proc"
@@ -73,7 +93,11 @@ add_process()
 	mkdir -p "$FRP_PROC_ROOT/$pid"
 	printf '/usr/bin/%s\000-c\000%s\000' "$service" "$config" > "$FRP_PROC_ROOT/$pid/cmdline"
 	printf 'Name:\t%s\nUid:\t0\t%s\t0\t0\n' "$service" "$frp_effective_uid" > "$FRP_PROC_ROOT/$pid/status"
-	ln -sfn "/usr/bin/$service" "$FRP_PROC_ROOT/$pid/exe"
+	case "$service" in
+		frpc) ln -sfn "$FRP_TEST_FRPC" "$FRP_PROC_ROOT/$pid/exe" ;;
+		frps) ln -sfn "$FRP_TEST_FRPS" "$FRP_PROC_ROOT/$pid/exe" ;;
+		*) return 2 ;;
+	esac
 	frp_test_write_stat "$pid" "$service" 100
 }
 remove_process()
@@ -82,30 +106,26 @@ remove_process()
 	# explicitly in tests that model an extant process with UNKNOWN metadata.
 	rm -rf "$FRP_PROC_ROOT/$1"
 }
-READLINK_REUSE_PID=
-READLINK_REUSE_CALL=0
-READLINK_REPLACE_EXE=0
-READLINK_CALLS_FILE="$test_root/readlink-calls"
-readlink()
+FRP_MATCH_REUSE_PID=
+FRP_MATCH_REUSE_CALL=0
+FRP_MATCH_REPLACE_EXE=0
+FRP_MATCH_CALLS=0
+frp_proc_executable_matches()
 {
-	if [ -n "$READLINK_REUSE_PID" ] &&
-	   [ "$1" = "$FRP_PROC_ROOT/$READLINK_REUSE_PID/exe" ]; then
-		# Capture the old target first, then recycle the PID before returning
-		# it to the caller. This models a reuse during the metadata snapshot.
-		readlink_target=$(command readlink "$@") || return $?
-		READLINK_CALLS=$(cat "$READLINK_CALLS_FILE" 2>/dev/null || echo 0)
-		READLINK_CALLS=$((READLINK_CALLS + 1))
-		printf '%s\n' "$READLINK_CALLS" > "$READLINK_CALLS_FILE"
-		if [ "$READLINK_CALLS" -eq "$READLINK_REUSE_CALL" ]; then
-			frp_test_write_stat "$READLINK_REUSE_PID" frpc 200
-			if [ "$READLINK_REPLACE_EXE" = "1" ]; then
-				ln -sfn /bin/sleep "$FRP_PROC_ROOT/$READLINK_REUSE_PID/exe"
-			fi
+	[ "$#" -eq 2 ] || return 2
+	[ -L "$1" ] || return 1
+	[ "$1" -ef "$2" ] || return $?
+	FRP_MATCH_CALLS=$((FRP_MATCH_CALLS + 1))
+	if [ -n "$FRP_MATCH_REUSE_PID" ] &&
+	   [ "$1" = "$FRP_PROC_ROOT/$FRP_MATCH_REUSE_PID/exe" ] &&
+	   [ "$FRP_MATCH_CALLS" -eq "$FRP_MATCH_REUSE_CALL" ]; then
+		# Recycle the PID only after the old executable inode was verified.
+		frp_test_write_stat "$FRP_MATCH_REUSE_PID" frpc 200
+		if [ "$FRP_MATCH_REPLACE_EXE" = "1" ]; then
+			ln -sfn /bin/sleep "$1"
 		fi
-		printf '%s\n' "$readlink_target"
-		return 0
 	fi
-	command readlink "$@"
+	return 0
 }
 
 process_exists()
@@ -208,28 +228,28 @@ setup_crontab
 clear_processes
 add_process 101 frpc /tmp/frp/myfrpc.ini
 : > "$SIGNAL_LOG"
-READLINK_REUSE_PID=101
-READLINK_REUSE_CALL=2
-: > "$READLINK_CALLS_FILE"
+FRP_MATCH_REUSE_PID=101
+FRP_MATCH_REUSE_CALL=2
+FRP_MATCH_CALLS=0
 if frp_signal_all TERM; then :; else fail "PID reuse made FRP signal inventory UNKNOWN"; fi
-READLINK_REUSE_PID=
+FRP_MATCH_REUSE_PID=
 [ ! -s "$SIGNAL_LOG" ] || fail "reused FRP PID received the stale snapshot's signal"
 frp_process_matches 101 frpc || fail "replacement FRP fixture did not remain a valid process"
 [ "$frp_match_start_time" = 200 ] || fail "PID generation change was not injected before revalidation"
 echo "FRP identical-command PID reuse is rejected before signalling: PASS"
 
-# Reuse the PID after readlink has captured the old executable target but
-# before argv/UID collection completes. Without a before/after start-time
-# bracket, the old executable path could be combined with the replacement's
-# matching command line, root UID and new stat record.
+# Reuse the PID after the old executable inode has been checked but before
+# argv/UID collection completes. Without a before/after start-time bracket,
+# the old executable could be combined with the replacement's matching
+# command line, root UID and new stat record.
 setup_crontab
 clear_processes
 add_process 101 frpc /tmp/frp/myfrpc.ini
 : > "$SIGNAL_LOG"
-READLINK_REUSE_PID=101
-READLINK_REUSE_CALL=1
-READLINK_REPLACE_EXE=1
-: > "$READLINK_CALLS_FILE"
+FRP_MATCH_REUSE_PID=101
+FRP_MATCH_REUSE_CALL=1
+FRP_MATCH_REPLACE_EXE=1
+FRP_MATCH_CALLS=0
 if frp_process_matches 101 frpc; then
 	fail "mixed-generation executable and argv metadata was accepted"
 else
@@ -237,10 +257,10 @@ else
 	[ "$match_status" -eq 1 ] ||
 		fail "PID generation change during metadata collection was not rejected as a mismatch"
 fi
-READLINK_REUSE_PID=
-READLINK_REPLACE_EXE=0
-[ "$(command readlink "$FRP_PROC_ROOT/101/exe")" = "/bin/sleep" ] ||
-	fail "PID-reuse fixture did not replace the executable after capturing the old target"
+FRP_MATCH_REUSE_PID=
+FRP_MATCH_REPLACE_EXE=0
+[ "$FRP_PROC_ROOT/101/exe" -ef /bin/sleep ] ||
+	fail "PID-reuse fixture did not replace the executable after inode capture"
 [ ! -s "$SIGNAL_LOG" ] || fail "metadata-only PID reuse test unexpectedly signalled a process"
 echo "FRP process metadata remains bound to one PID generation: PASS"
 
@@ -261,15 +281,15 @@ setup_crontab
 clear_processes
 mkdir -p "$FRP_PROC_ROOT/201" "$FRP_PROC_ROOT/202" "$FRP_PROC_ROOT/203"
 printf '/usr/bin/frpc\000-c\000/tmp/frp/operator.ini\000' > "$FRP_PROC_ROOT/201/cmdline"
-ln -sfn /usr/bin/frpc "$FRP_PROC_ROOT/201/exe"
+ln -sfn "$FRP_TEST_FRPC" "$FRP_PROC_ROOT/201/exe"
 printf 'Uid:\t0\t0\t0\t0\n' > "$FRP_PROC_ROOT/201/status"
 frp_test_write_stat 201 frpc 100
 printf '/usr/bin/frps\000-c\000/tmp/frp/myfrps.ini\000--unexpected\000' > "$FRP_PROC_ROOT/202/cmdline"
-ln -sfn /usr/bin/frps "$FRP_PROC_ROOT/202/exe"
+ln -sfn "$FRP_TEST_FRPS" "$FRP_PROC_ROOT/202/exe"
 printf 'Uid:\t0\t0\t0\t0\n' > "$FRP_PROC_ROOT/202/status"
 frp_test_write_stat 202 frps 100
 printf '/usr/bin/frpc-wrapper\000-c\000/tmp/frp/myfrpc.ini\000' > "$FRP_PROC_ROOT/203/cmdline"
-ln -sfn /usr/bin/frpc-wrapper "$FRP_PROC_ROOT/203/exe"
+ln -sfn /bin/sleep "$FRP_PROC_ROOT/203/exe"
 printf 'Uid:\t0\t0\t0\t0\n' > "$FRP_PROC_ROOT/203/status"
 frp_test_write_stat 203 frpc-wrapper 100
 frp_close || fail "unowned same-name decoys made FRP stop fail"
@@ -282,7 +302,7 @@ process_exists 203 || fail "wrong-executable FRPC decoy was altered"
 # substitution would strip its final newline during NUL-to-text conversion.
 mkdir -p "$FRP_PROC_ROOT/205"
 printf '/usr/bin/frpc\000-c\000/tmp/frp/myfrpc.ini\000\000' > "$FRP_PROC_ROOT/205/cmdline"
-ln -sfn /usr/bin/frpc "$FRP_PROC_ROOT/205/exe"
+ln -sfn "$FRP_TEST_FRPC" "$FRP_PROC_ROOT/205/exe"
 printf 'Uid:\t0\t0\t0\t0\n' > "$FRP_PROC_ROOT/205/status"
 frp_test_write_stat 205 frpc 100
 if frp_process_matches 205 frpc; then
@@ -306,7 +326,7 @@ setup_crontab
 clear_processes
 mkdir -p "$FRP_PROC_ROOT/206"
 printf '/usr/bin/frpc\n-c\000/tmp/frp/myfrpc.ini\000' > "$FRP_PROC_ROOT/206/cmdline"
-ln -sfn /usr/bin/frpc "$FRP_PROC_ROOT/206/exe"
+ln -sfn "$FRP_TEST_FRPC" "$FRP_PROC_ROOT/206/exe"
 printf 'Uid:\t0\t0\t0\t0\n' > "$FRP_PROC_ROOT/206/status"
 frp_test_write_stat 206 frpc 100
 if frp_process_matches 206 frpc; then
@@ -377,6 +397,7 @@ if frp_close; then fail "stop accepted a failed cmdline transformation"; fi
 [ ! -s "$SIGNAL_LOG" ] || fail "failed cmdline transformation allowed a process signal"
 TR_FAIL=0
 
+[ "$READLINK_CALLS" -eq 0 ] || fail "FRP stop regression invoked unavailable readlink"
 echo "FRP procfs transformation errors remain UNKNOWN and block stop signals: PASS"
 
 # A live-looking process with missing stat metadata cannot be treated as
