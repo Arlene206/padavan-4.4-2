@@ -1,3 +1,12 @@
+## 2026-12-07 — Exercise Aria2 metadata confinement under fd7 and fd9
+
+- The metadata source path is shared by both service roots, but the preceding host probe only exercised fd7. Added fd9 fixtures for final symlink metadata, a symlinked parent, and an external hardlink.
+- The same compiled `pinned-stat` probe now binds both descriptor roots and asserts final symlink lstat behavior, parent-symlink rejection and `EPERM` for multiply-linked regular leaves under both `/proc/self/fd/7/` and `/proc/self/fd/9/./`.
+- The previous metadata probe's 21-byte fixture mismatch was corrected in parent `cf2005c89c3f2ae7550df4b4a1225c5150994de6` by removing the newline from the test payload. That commit's Aria2 Actions were still building at the time this extension was created.
+- Parent main: `cf2005c89c3f2ae7550df4b4a1225c5150994de6`. Exact-head Actions for this fd7/fd9 extension are pending. L3 MIPS/uClibc and L4 physical-router validation remain NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Correct Aria2 metadata probe file length
 
 - Exact Aria2 run #47855960893 for metadata commit `dec3401e05b33fc9fe0317a8202b543da038e79b` passed patch application and the complete Aria2 1.37.0 compile, then failed in the new host metadata probe.

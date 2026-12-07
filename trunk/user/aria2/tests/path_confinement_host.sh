@@ -195,6 +195,9 @@ ln -s "$TMP_DIR/no-such-metadata-target" "$TMP_DIR/config/metadata-dangling"
 mkdir -p "$TMP_DIR/metadata-external"
 printf '%s\n' 'outside parent metadata' > "$TMP_DIR/metadata-external/secret"
 ln -s "$TMP_DIR/metadata-external" "$TMP_DIR/config/metadata-parent-link"
+ln -s "$TMP_DIR/metadata-sentinel" "$TMP_DIR/output/metadata-link"
+ln -s "$TMP_DIR/metadata-external" "$TMP_DIR/output/metadata-parent-link"
+ln "$TMP_DIR/metadata-sentinel" "$TMP_DIR/output/metadata-hardlink"
 cat > "$TMP_DIR/pinned-stat.cc" <<'CPP'
 #include "PinnedPath.h"
 #include <cerrno>
@@ -205,13 +208,18 @@ cat > "$TMP_DIR/pinned-stat.cc" <<'CPP'
 
 int main(int argc, char** argv)
 {
-    if (argc != 8) return 2;
+    if (argc != 12) return 2;
     int root = open(argv[7], O_RDONLY | O_DIRECTORY);
     if (root < 0) return 3;
     if (dup2(root, 7) < 0) return 4;
     if (root != 7) close(root);
+    int downloadRoot = open(argv[11], O_RDONLY | O_DIRECTORY);
+    if (downloadRoot < 0) return 14;
+    if (dup2(downloadRoot, 9) < 0) return 15;
+    if (downloadRoot != 9) close(downloadRoot);
 
     struct stat linkStat, targetStat, danglingStat, regularStat, hardlinkStat, parentStat;
+    struct stat downloadLinkStat, downloadParentStat, downloadHardlinkStat;
     if (aria2::pinnedpath::statFile(argv[1], &linkStat) < 0 ||
         !S_ISLNK(linkStat.st_mode)) return 5;
     if (stat(argv[2], &targetStat) < 0 || !S_ISREG(targetStat.st_mode))
@@ -235,6 +243,19 @@ int main(int argc, char** argv)
     if (aria2::pinnedpath::statFile(argv[5], &parentStat) == 0)
         return 12;
     if (errno != ELOOP && errno != ENOTDIR) return 13;
+
+    if (aria2::pinnedpath::statFile(argv[8], &downloadLinkStat) < 0 ||
+        !S_ISLNK(downloadLinkStat.st_mode) ||
+        downloadLinkStat.st_size != static_cast<off_t>(std::strlen(argv[2])))
+        return 16;
+    errno = 0;
+    if (aria2::pinnedpath::statFile(argv[9], &downloadParentStat) == 0)
+        return 17;
+    if (errno != ELOOP && errno != ENOTDIR) return 18;
+    errno = 0;
+    if (aria2::pinnedpath::statFile(argv[10], &downloadHardlinkStat) == 0)
+        return 19;
+    if (errno != EPERM) return 20;
     return 0;
 }
 CPP
@@ -246,17 +267,22 @@ if "$TMP_DIR/pinned-stat" \
     "$PINNED_CONFIG"metadata-dangling \
     "$PINNED_CONFIG"metadata-regular \
     "$PINNED_CONFIG"metadata-parent-link/secret \
-    "$PINNED_CONFIG"metadata-hardlink "$TMP_DIR/config"; then
+    "$PINNED_CONFIG"metadata-hardlink "$TMP_DIR/config" \
+    "$PINNED_DIR"metadata-link \
+    "$PINNED_DIR"metadata-parent-link/secret \
+    "$PINNED_DIR"metadata-hardlink "$TMP_DIR/output"; then
     :
 else
     metadata_status=$?
-    fail "managed metadata probe failed (exit $metadata_status): symlink/hardlink confinement regression"
+    fail "fd7/fd9 managed metadata probe failed (exit $metadata_status): symlink/hardlink confinement regression"
 fi
 [ "$(cat "$TMP_DIR/metadata-sentinel")" = "outside metadata sentinel" ] ||
     fail "managed metadata probe modified its external hardlink sentinel"
 [ -L "$TMP_DIR/config/metadata-link" ] &&
     [ -L "$TMP_DIR/config/metadata-dangling" ] &&
-    [ -L "$TMP_DIR/config/metadata-parent-link" ] ||
+    [ -L "$TMP_DIR/config/metadata-parent-link" ] &&
+    [ -L "$TMP_DIR/output/metadata-link" ] &&
+    [ -L "$TMP_DIR/output/metadata-parent-link" ] ||
     fail "managed metadata probe changed a symlink leaf or parent"
 
 printf '%s\n' 'outside hardlink sentinel' > "$TMP_DIR/hardlink-sentinel"

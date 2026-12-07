@@ -23,7 +23,7 @@ Implemented and covered in the host workflow:
 - DHT: managed cache paths skip path-based `File::mkdirs()`; the pinned stream opener creates missing parents beneath fd7. Unmanaged DHT paths retain their ordinary directory-creation behavior.
 - Rename/removal: managed paths use `renameat`/`unlinkat` relative to pinned parent descriptors; cross-root managed rename fails closed.
 - This checkpoint adds pinnedpath::utimePath and routes managed File::utime calls through fstatat(AT_SYMLINK_NOFOLLOW) and utimensat(AT_SYMLINK_NOFOLLOW). The host probe checks regular-file timestamp updates and rejection of a symlink to an outside sentinel.
-- Managed File metadata now routes through File::fillStat to pinnedpath::statFile, which uses descriptor-rooted fstatat(AT_SYMLINK_NOFOLLOW). This covers exists(), exists(err), isFile(), isDir(), size(), mode() and getModifiedTime(); final symlink leaves are reported as symlinks, symlinked parent components fail closed, and multiply-linked regular leaves are rejected with EPERM. The host probe pins method routing, symlink behavior and hardlink rejection.
+- Managed File metadata now routes through File::fillStat to pinnedpath::statFile, which uses descriptor-rooted fstatat(AT_SYMLINK_NOFOLLOW). This covers exists(), exists(err), isFile(), isDir(), size(), mode() and getModifiedTime(); final symlink leaves are reported as symlinks, symlinked parent components fail closed, and multiply-linked regular leaves are rejected with EPERM. The host probe pins method routing, symlink behavior and hardlink rejection under both fd7 and fd9.
 - Managed fd7/fd9 opens reject pre-existing multiply-linked regular-file leaves for read-only and writable access, and managed timestamp updates reject hardlinks. Writable truncation remains deferred until after descriptor-backed regular-file and st_nlink == 1 checks. Host regressions cover read/write/utime rejection, valid single-link writes, and fd9 download overwrite against an external hardlink sentinel.
 
 ## Exact verification history
@@ -45,7 +45,7 @@ Implemented and covered in the host workflow:
 
 ## Exact first action for the next GPT
 
-1. Fetch live main once, then inspect exact-head push Actions for the latest metadata-fixture correction. Require Aria2 1.37.0 patch application/compile and the metadata accessor, final/parent symlink and EPERM hardlink probes. Previous metadata run #47855960893 had patch/build PASS but the test probe failed; its 21-byte expected size conflicted with printf adding a newline. Confirm this corrected fixture passes.
+1. Fetch live main once, then inspect exact-head push Actions for the fd7/fd9 metadata-probe extension. Require Aria2 1.37.0 patch application/compile and metadata accessor, final/parent symlink and EPERM hardlink probes under both service descriptors. The preceding metadata probe's byte-count failure was corrected by removing the fixture newline.
 2. If a relevant job fails, inspect that exact job log and repair the observed failure. Do not infer from a parent or checker-only SHA.
 3. If PASS, continue auditing remaining managed path-based filesystem operations for pathname races and descriptor escapes. Keep concurrent hardlink creation and privileged mount/filesystem replacement races explicit.
 4. Preserve the frozen backup and use small atomic commits on main only.
