@@ -193,22 +193,28 @@ if [ -d /opt/home/admin ] ; then
 	fi
 fi
 
-# The source lives on removable media. Reject a pre-existing symlink or
-# non-regular leaf before exposing it through the host's /etc/localtime.
-# A missing file remains compatible with legacy Optware layouts.
-if ! optware_lifecycle_validate_opt_path /opt /opt/etc/localtime file; then
-	logger -t "$self_name" "refusing unsafe Optware localtime path"
-	optware_abort_failed_setup
-	exit 1
+# Entware may intentionally make /opt/etc/localtime a symlink to the
+# host's existing /etc/localtime, or to a zoneinfo file inside /opt. Do not
+# turn either into a host -> /opt symlink: the former forms a cycle and the
+# latter cannot be safely distinguished from an arbitrary external target
+# without a configured readlink applet. Keep the current host timezone.
+if optware_lifecycle_localtime_source_state /opt /opt/etc/localtime; then
+	if ! ln -sf /opt/etc/localtime /etc/localtime; then
+		logger -t "$self_name" "cannot link localtime to Optware"
+		optware_abort_failed_setup
+		exit 1
+	fi
+	optware_localtime_link_changed=1
+else
+	localtime_source_status=$?
+	if [ "$localtime_source_status" -eq 2 ]; then
+		logger -t "$self_name" "keeping host localtime unchanged for Optware-managed symlink"
+	else
+		logger -t "$self_name" "refusing unsafe Optware localtime path"
+		optware_abort_failed_setup
+		exit 1
+	fi
 fi
-
-# prepare /etc/localtime
-if ! ln -sf /opt/etc/localtime /etc/localtime; then
-	logger -t "$self_name" "cannot link localtime to Optware"
-	optware_abort_failed_setup
-	exit 1
-fi
-optware_localtime_link_changed=1
 
 # prepare ssh authorized_keys
 if [ -f /etc/storage/authorized_keys ]; then

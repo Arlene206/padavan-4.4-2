@@ -116,15 +116,24 @@ require('optware_lifecycle_request_mount_start' in mount_caller and
 require('optware_lifecycle_check_opt_source()' in helper and
         '[ ! -L "$1" ] || return 3' in helper,
         "Optware bind source helper must reject final-component symlinks")
-localtime_guard = mount_caller.index(
-    "optware_lifecycle_validate_opt_path /opt /opt/etc/localtime file")
+localtime_policy = function_body(helper, "optware_lifecycle_localtime_source_state()")
+require('[ ! -L "$2" ] || return 2' in localtime_policy and
+        'optware_lifecycle_validate_opt_path "$1" "$2" file' in localtime_policy,
+        "Optware localtime symlinks must be distinguished from unsafe non-symlink leaves")
+localtime_call = mount_caller.index(
+    "if optware_lifecycle_localtime_source_state /opt /opt/etc/localtime; then")
 localtime_publish = mount_caller.index(
-    "ln -sf /opt/etc/localtime /etc/localtime")
-require(localtime_guard < localtime_publish and
-        "refusing unsafe Optware localtime path" in
-        mount_caller[localtime_guard:localtime_publish] and
-        "Optware path validator rejects symlinked and non-regular localtime sources: PASS" in start_test,
-        "opt-mount must reject redirected localtime sources before publishing the host link")
+    "ln -sf /opt/etc/localtime /etc/localtime", localtime_call)
+localtime_else = mount_caller.index("\nelse\n", localtime_call)
+localtime_end = mount_caller.index("# prepare ssh authorized_keys", localtime_call)
+localtime_block = mount_caller[localtime_call:localtime_end]
+require(localtime_call < localtime_publish < localtime_else < localtime_end and
+        "localtime_source_status=$?" in localtime_block and
+        '[ "$localtime_source_status" -eq 2 ]' in localtime_block and
+        "keeping host localtime unchanged for Optware-managed symlink" in localtime_block and
+        "optware_abort_failed_setup" in localtime_block and
+        "Optware localtime source preserves managed symlinks and rejects non-regular leaves: PASS" in start_test,
+        "opt-mount must leave managed timezone symlinks alone and reject unsafe leaves before host publication")
 opt_source_guard = mount_caller.index('optware_lifecycle_check_opt_source "$2/opt"')
 opt_source_status = mount_caller.index('opt_source_status=$?', opt_source_guard)
 opt_bind = mount_caller.index('mount -o bind "$2/opt" /opt')

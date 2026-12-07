@@ -304,24 +304,51 @@ rm "$opt_tree/etc/profile"
 printf 'existing profile\n' > "$opt_tree/etc/profile"
 optware_lifecycle_validate_opt_path "$opt_tree" "$opt_tree/etc/profile" file
 
-# /opt/etc/localtime is exposed through the host's /etc/localtime link.
-# Its existing leaf must therefore be a real file, never a symlink into the host.
+# Entware's generic setup may point /opt/etc/localtime back to /etc/localtime.
+# Never re-export a removable-media symlink through the host timezone path.
+ln -s /etc/localtime "$opt_tree/etc/localtime"
+if optware_lifecycle_localtime_source_state "$opt_tree" "$opt_tree/etc/localtime"; then
+	echo "Optware accepted a symlink for host localtime publication" >&2
+	exit 1
+else
+	localtime_state=$?
+fi
+[ "$localtime_state" -eq 2 ] || {
+	echo "Optware host-localtime symlink returned unexpected state: $localtime_state" >&2
+	exit 1
+}
+[ -L "$opt_tree/etc/localtime" ]
+rm "$opt_tree/etc/localtime"
+
+# A symlink to an unrelated host file is also left inside the removable tree;
+# the caller must not publish it as the host's /etc/localtime target.
 printf 'outside timezone sentinel\n' > "$opt_external/localtime"
 ln -s "$opt_external/localtime" "$opt_tree/etc/localtime"
-if optware_lifecycle_validate_opt_path "$opt_tree" "$opt_tree/etc/localtime" file; then
-	echo "Optware accepted a symlinked localtime source" >&2
+if optware_lifecycle_localtime_source_state "$opt_tree" "$opt_tree/etc/localtime"; then
+	echo "Optware accepted an external localtime symlink for host publication" >&2
 	exit 1
+else
+	localtime_state=$?
 fi
+[ "$localtime_state" -eq 2 ]
 [ "$(cat "$opt_external/localtime")" = "outside timezone sentinel" ]
 rm "$opt_tree/etc/localtime"
+
 mkdir "$opt_tree/etc/localtime"
-if optware_lifecycle_validate_opt_path "$opt_tree" "$opt_tree/etc/localtime" file; then
+if optware_lifecycle_localtime_source_state "$opt_tree" "$opt_tree/etc/localtime"; then
 	echo "Optware accepted a non-regular localtime source" >&2
 	exit 1
+else
+	localtime_state=$?
 fi
+[ "$localtime_state" -eq 1 ]
 rmdir "$opt_tree/etc/localtime"
-optware_lifecycle_validate_opt_path "$opt_tree" "$opt_tree/etc/localtime" file
-echo "Optware path validator rejects symlinked and non-regular localtime sources: PASS"
+printf 'regular timezone data\n' > "$opt_tree/etc/localtime"
+optware_lifecycle_localtime_source_state "$opt_tree" "$opt_tree/etc/localtime"
+rm "$opt_tree/etc/localtime"
+# Preserve legacy behavior for an absent optional timezone file.
+optware_lifecycle_localtime_source_state "$opt_tree" "$opt_tree/etc/localtime"
+echo "Optware localtime source preserves managed symlinks and rejects non-regular leaves: PASS"
 
 if optware_lifecycle_validate_opt_path "$opt_tree" "$tmpdir/outside-profile" file; then
 	echo "Optware accepted a path outside its root" >&2

@@ -1,3 +1,12 @@
+## 2026-12-07 — Preserve valid Entware localtime symlinks safely
+
+- Review of the strict localtime guard in `f33f640` found a compatibility problem before claiming CI: Entware's generic installer intentionally creates `/opt/etc/localtime -> /etc/localtime`, and its timezone guide also documents links into `/opt/share/zoneinfo`. The firmware BusyBox config disables the `readlink` applet, so the shell cannot safely resolve arbitrary links.
+- Replaced the all-symlink rejection with `optware_lifecycle_localtime_source_state()`: state 0 permits a regular or legacy-missing leaf to use the existing host-link behavior; state 2 preserves any Optware-managed symlink without changing host `/etc/localtime`; state 1 rejects invalid non-symlink leaves/parents. This avoids a host-to-Optware symlink loop and prevents an arbitrary removable-media link from becoming a host path.
+- Added source-state regressions for the standard host back-reference, an external symlink, a directory leaf, a regular file and missing-file compatibility. Updated the caller contract to require host-link publication only for state 0. Exact-head Process lifecycle, Storage hotplug, AI handoff and XY-C1 runs for this correction are pending; no new CI/L3 result is claimed.
+- The first Optware localtime-guard commit is `f33f6407d12add582dee5b6038b0aa1cfce6e658`; this follow-up supersedes its overly strict source guard. Keep the backup branch unchanged; hardware L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Validate Optware localtime before exposing host link
 
 - `opt-mount.sh` linked `/etc/localtime` directly to `/opt/etc/localtime` even when the removable-media leaf was a symlink. That could redirect host timezone readers outside the mounted tree. Validate the source as a regular file before publishing the host link; the existing helper rejects symlinks, directories and other non-regular leaves. Missing leaf remains allowed for compatibility with legacy layouts.

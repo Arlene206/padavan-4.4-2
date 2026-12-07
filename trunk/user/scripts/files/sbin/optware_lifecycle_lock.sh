@@ -514,6 +514,18 @@ optware_lifecycle_ensure_service_link()
 	return 1
 }
 
+# Return 0 when a regular/legacy-missing localtime leaf may be linked to
+# the host, 2 when an Optware-managed symlink must be left alone, and 1 when
+# the non-symlink path is unsafe. In particular, do not create a host ->
+# /opt/etc/localtime link when Entware already points that leaf back to the
+# host's /etc/localtime or to a zoneinfo symlink.
+optware_lifecycle_localtime_source_state()
+{
+	[ "$#" -eq 2 ] && [ -n "$1" ] && [ -n "$2" ] || return 3
+	[ ! -L "$2" ] || return 2
+	optware_lifecycle_validate_opt_path "$1" "$2" file
+}
+
 # Distinguish a missing optional /opt directory from an unsafe symlink.
 # Return 0 for a real directory, 1 when absent/not a directory, and 3 for a symlink.
 optware_lifecycle_check_opt_source()
