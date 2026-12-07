@@ -13,6 +13,8 @@ static unsigned int injected_read_eintr;
 static unsigned int injected_write_eintr;
 static unsigned int observed_read_eintr;
 static unsigned int observed_write_eintr;
+static unsigned int injected_unlinkat_eintr;
+static unsigned int observed_unlinkat_eintr;
 
 ssize_t storage_file_ops_test_read(int fd, void *buffer, size_t count)
 {
@@ -34,6 +36,17 @@ ssize_t storage_file_ops_test_write(int fd, const void *buffer, size_t count)
 		return -1;
 	}
 	return write(fd, buffer, count);
+}
+
+int storage_file_ops_test_unlinkat(int parent_fd, const char *name, int flags)
+{
+	if (injected_unlinkat_eintr != 0) {
+		--injected_unlinkat_eintr;
+		++observed_unlinkat_eintr;
+		errno = EINTR;
+		return -1;
+	}
+	return unlinkat(parent_fd, name, flags);
 }
 
 void storage_file_ops_test_before_open(int parent_fd, const char *name)
@@ -188,6 +201,61 @@ storage_file_ops_copy_fd_eintr_test(int root_fd)
 	return 0;
 }
 
+static int
+storage_file_ops_stage_cleanup_eintr_test(int root_fd)
+{
+	char temporary[STORAGE_FILE_OPS_TEMP_NAME_MAX];
+	struct stat status;
+	int result;
+	int saved_errno;
+
+	if (write_text_at(root_fd, "rollback-config", "stable-config") != 0 ||
+	    feed_stdin("unpublished-config") != 0 ||
+	    snprintf(temporary, sizeof(temporary), ".storage-file-%ld-0.tmp",
+		     (long)getpid()) >= (int)sizeof(temporary))
+		return -1;
+
+	injected_read_eintr = STORAGE_FILE_OPS_IO_RETRY_LIMIT + 1U;
+	injected_unlinkat_eintr = 2U;
+	observed_unlinkat_eintr = 0;
+	errno = 0;
+	result = storage_file_ops_stage(root_fd, "rollback-config", 0600, 1);
+	saved_errno = errno;
+	if (result == 0 || saved_errno != EINTR || injected_read_eintr != 0 ||
+	    injected_unlinkat_eintr != 0 || observed_unlinkat_eintr != 2U ||
+	    !file_equals_at(root_fd, "rollback-config", "stable-config"))
+		return -1;
+	errno = 0;
+	if (fstatat(root_fd, temporary, &status, AT_SYMLINK_NOFOLLOW) == 0 ||
+	    errno != ENOENT)
+		return -1;
+	return 0;
+}
+
+static int
+storage_file_ops_stage_publish_unlink_eintr_test(int root_fd)
+{
+	char temporary[STORAGE_FILE_OPS_TEMP_NAME_MAX];
+	struct stat status;
+
+	if (feed_stdin("published-config") != 0 ||
+	    snprintf(temporary, sizeof(temporary), ".storage-file-%ld-0.tmp",
+		     (long)getpid()) >= (int)sizeof(temporary))
+		return -1;
+
+	injected_unlinkat_eintr = 2U;
+	observed_unlinkat_eintr = 0;
+	if (storage_file_ops_stage(root_fd, "created-config", 0600, 0) != 0 ||
+	    injected_unlinkat_eintr != 0 || observed_unlinkat_eintr != 2U ||
+	    !file_equals_at(root_fd, "created-config", "published-config"))
+		return -1;
+	errno = 0;
+	if (fstatat(root_fd, temporary, &status, AT_SYMLINK_NOFOLLOW) == 0 ||
+	    errno != ENOENT)
+		return -1;
+	return 0;
+}
+
 int main(void)
 {
 	char temporary[] = "/tmp/storage-file-ops.XXXXXX";
@@ -211,7 +279,9 @@ int main(void)
 	if (snprintf(outside_path, sizeof(outside_path), "%s", outside) >= (int)sizeof(outside_path))
 		goto out;
 	saved_stdin = dup(STDIN_FILENO);
-	if (saved_stdin < 0 || storage_file_ops_copy_fd_eintr_test(root_fd) != 0)
+	if (saved_stdin < 0 || storage_file_ops_copy_fd_eintr_test(root_fd) != 0 ||
+	    storage_file_ops_stage_cleanup_eintr_test(root_fd) != 0 ||
+	    storage_file_ops_stage_publish_unlink_eintr_test(root_fd) != 0)
 		goto out;
 
 	if (storage_file_ops_exists(root_fd, "missing") != 1 ||

@@ -32,6 +32,7 @@ Implemented and covered in the host workflow:
 - `storage_file_ops_copy_fd()` now allows at most eight consecutive no-progress `EINTR` retries per read/write operation; successful progress resets that operation's retry budget, and exhaustion returns `EINTR` so atomic staging aborts safely.
 - The storage-file host regression injects eight/nine read and write interruptions to prove both retry success and bounded failure. The exact-head `.github/workflows/storage-file-ops.yml` passes on `34b1fdd03a6e4e57baddff18ea2138fa3500d302`.
 - Fault-injection syscall adapters are isolated behind `STORAGE_FILE_OPS_TEST_IO`, defined only by `storage_file_ops.c`; the generic CLI test retains ordinary libc I/O and does not link test-only wrapper symbols.
+- Temporary-file rollback and no-replace publication cleanup now retry transient `unlinkat(EINTR)` with an eight-interruption bound; the host regression preserves an existing destination after source-copy exhaustion and verifies the temporary hardlink is removed before publication returns success.
 
 ## Exact verification history
 
@@ -60,6 +61,8 @@ Implemented and covered in the host workflow:
 - Exact head `34b1fdd03a6e4e57baddff18ea2138fa3500d302`: bounded storage-file copy EINTR regression #47867876453 PASSed under C99/`-Werror`/ASan/UBSan, and AI handoff #47867876834 PASSed. USB storage hotplug run #47867876772 FAILED only at an Aria2 static source check that still expected the old `dirFd` local name; the actual descriptor-relative `current` walker remained intact. Process inventory, AP/router mode, 802.1x and MiniUPnP siblings passed; HTTPD, NVRAM and XY-C1 runs were in progress when inspected.
 - Exact head `e620b55657101951748627bbf0b68449759f87d3`: the USB hotplug Aria2 pinned-directory source regression passed after correcting the stale `dirFd` expectation, but the next Transmission/Aria launcher lifecycle step's CLI-test link failed because the new fault-injection wrappers were visible to the unrelated `storage_file_ops_test_cli.c` translation unit. `STORAGE_FILE_OPS_TEST_IO` now isolates that seam. AI handoff #47868459391, Process #47868459307, 802.1x #47868459396 and MiniUPnP siblings #47868459433/#47868459475/#47868459386 passed; Aria2 path run #47868459296 was still in progress at observation time.
 
+- Exact head `983e5db80d0fab0f71a5405da5bd579433e3ff15`: storage-file leaf regression #47869032834 PASS; AI handoff #47869032804 PASS; USB storage hotplug #47869032699 PASS; NVRAM transaction audit #47869032755 PASS; Process inventory #47869032946 PASS; HTTPD #47869032926 PASS; AP/router mode #47869032896 PASS; 802.1x #47869032849 PASS; MiniUPnP runs #47869032792/#47869032985/#47869032803 PASS. XY-C1 run #47869032992 was IN_PROGRESS when last checked; do not infer its final state.
+
 ## Verification boundary
 
 - L1/L2 CI validates upstream Linux Aria2 1.37.0 patch application, compilation and the listed host regressions; the cross-link smoke checks that the published MIPS/uClibc toolchain can compile and link the pinned helper API.
@@ -68,9 +71,9 @@ Implemented and covered in the host workflow:
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` once. Inspect exact-head USB storage hotplug Actions for the `STORAGE_FILE_OPS_TEST_IO` link fix and require the complete Aria2 and Transmission/Aria launcher checks to pass. Also verify exact-head storage-file ASan/UBSan, Aria2 path confinement and AI documentation checks.
-2. If any relevant job fails, inspect the exact failed step log and repair that demonstrated failure; do not transfer results between SHAs. PENDING runs do not block independent work.
-3. On PASS, continue the privileged storage/configuration audit at production callers (staging cleanup, durability and rollback), without repeating the bounded read/write EINTR or Aria2 path confinement/security checks recorded above.
+1. Fetch live `main` and inspect the exact-head storage-file ASan/UBSan, USB hotplug (including Aria2 and Transmission/Aria launcher probes), AI archive-integrity and sibling Actions for the bounded-cleanup commit.
+2. If a relevant check fails, inspect that exact failed step and repair its demonstrated cause; do not transfer results between SHAs. PENDING checks do not block independent work.
+3. Continue the production storage/configuration audit at the caller boundary: parent-directory durability after atomic rename/link, rollback/error semantics, and whether partial output writes at exec/pipe callers are fully handled. Do not repeat bounded read/write EINTR or Aria2 confinement coverage.
 4. Preserve the frozen backup and use one atomic non-forced compare-and-swap commit per logical slice. Full firmware/TRX and physical-router validation remain NOT VERIFIED.
 
 # Cross-session execution mandate

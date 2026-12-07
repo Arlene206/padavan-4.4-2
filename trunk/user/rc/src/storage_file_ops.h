@@ -26,11 +26,14 @@ extern void storage_file_ops_test_before_publish(int parent_fd, const char *name
 #ifdef STORAGE_FILE_OPS_TEST_IO
 extern ssize_t storage_file_ops_test_read(int fd, void *buffer, size_t count);
 extern ssize_t storage_file_ops_test_write(int fd, const void *buffer, size_t count);
+extern int storage_file_ops_test_unlinkat(int parent_fd, const char *name, int flags);
 #define STORAGE_FILE_OPS_READ(fd, buffer, count) storage_file_ops_test_read((fd), (buffer), (count))
 #define STORAGE_FILE_OPS_WRITE(fd, buffer, count) storage_file_ops_test_write((fd), (buffer), (count))
+#define STORAGE_FILE_OPS_UNLINKAT(fd, name, flags) storage_file_ops_test_unlinkat((fd), (name), (flags))
 #else
 #define STORAGE_FILE_OPS_READ read
 #define STORAGE_FILE_OPS_WRITE write
+#define STORAGE_FILE_OPS_UNLINKAT unlinkat
 #endif
 
 #define STORAGE_FILE_OPS_TEMP_NAME_MAX 96
@@ -106,6 +109,23 @@ storage_file_ops_open_checked(int parent_fd, const char *name, int flags,
 	return fd;
 }
 
+/* Retry transient unlink interruptions on private staging and rollback paths. */
+static inline int
+storage_file_ops_unlink_if_present(int parent_fd, const char *name)
+{
+	unsigned int interruptions = 0;
+
+	for (;;) {
+		if (STORAGE_FILE_OPS_UNLINKAT(parent_fd, name, 0) == 0)
+			return 0;
+		if (errno == ENOENT)
+			return 0;
+		if (errno != EINTR || interruptions >= STORAGE_FILE_OPS_IO_RETRY_LIMIT)
+			return -1;
+		++interruptions;
+	}
+}
+
 /* Return 0 for a safe regular file, 1 only when the leaf is absent. */
 static inline int
 storage_file_ops_exists(int parent_fd, const char *name)
@@ -147,7 +167,7 @@ storage_file_ops_ensure(int parent_fd, const char *name, mode_t mode)
 			if (storage_file_ops_check_opened(fd, parent_status.st_dev) != 0) {
 				int saved_errno = errno;
 				close(fd);
-				unlinkat(parent_fd, name, 0);
+				storage_file_ops_unlink_if_present(parent_fd, name);
 				errno = saved_errno;
 				return -1;
 			}
@@ -379,7 +399,7 @@ storage_file_ops_stage(int parent_fd, const char *name, mode_t mode,
 			saved_errno = errno;
 			goto out;
 		}
-		if (unlinkat(parent_fd, temporary, 0) != 0) {
+		if (storage_file_ops_unlink_if_present(parent_fd, temporary) != 0) {
 			saved_errno = errno;
 			goto out;
 		}
@@ -391,7 +411,7 @@ out:
 		saved_errno = errno;
 	}
 	if (result != 0)
-		(void)unlinkat(parent_fd, temporary, 0);
+		(void)storage_file_ops_unlink_if_present(parent_fd, temporary);
 	if (result != 0)
 		errno = saved_errno ? saved_errno : EIO;
 	return result;

@@ -1,3 +1,12 @@
+## 2026-12-07 — Retry interrupted staged-file cleanup
+
+- Added a bounded `unlinkat(EINTR)` helper for temporary-file removal after staged publication, rollback, and failed post-open validation. It retries eight consecutive interruptions and treats `ENOENT` as already-cleaned success.
+- Added deterministic fault injection proving an exhausted source copy preserves an existing destination while temporary cleanup survives two interruptions, and that no-replace publication removes its temporary hardlink after transient unlink interruption.
+- The change extends the shared storage-file transaction path without altering the existing `STORAGE_FILE_OPS_TEST_IO` isolation from the unrelated CLI test.
+- Exact-head storage-file ASan/UBSan, USB hotplug, AI handoff and sibling Actions are pending; full firmware/TRX L3 and physical-router L4 remain NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Scope storage-copy fault injection to its host test
 
 - USB storage hotplug run #47868459507 on exact head `e620b55657101951748627bbf0b68449759f87d3` passed the corrected Aria2 pinned-directory source check, then failed linking `storage_file_ops_test_cli.c`: the generic `STORAGE_FILE_OPS_TEST` flag exposed read/write wrapper references in a second test translation unit that did not define them.
