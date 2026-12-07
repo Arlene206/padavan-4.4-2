@@ -1,3 +1,11 @@
+## 2026-12-07 17:40 CST (UTC+8) — Export host applet hook callbacks with standalone C linkage
+
+- Static review of the new synchronization callback found its definitions used BusyBox's `UNUSED_PARAM` macro and `static` linkage, while the shared header intentionally declares externally linked test callbacks. The standalone host CLI includes no BusyBox header, so neither assumption is valid.
+- Export both test callbacks with the exact header-declared linkage and silence unused parameters explicitly. This is a compile-correctness repair for the test adapter only; the production header still compiles these hooks to no-ops.
+- Parent main: `325e7a41359bab4b3ccda7e4740a24377f997693`; USB run #47792016618 was queued when this compile fix was prepared.
+
+---
+
 ## 2026-12-07 17:39 CST (UTC+8) — Synchronize concurrent Aria file staging in the host applet adapter
 
 - USB #47791438259 on `8dfd9f0575e0fea2731217d8f4b93ff878eeb673` passed the Aria descriptor/symlink regression and all process-identity checks, then failed at the concurrent startup assertion: the old shell `cat` stub had synchronized both staged files, but the new C helper writes its unique `.storage-file-PID-attempt.tmp` files inside `storage_file_ops_stage()`, so the stub no longer intercepted that boundary.

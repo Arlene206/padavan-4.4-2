@@ -74,12 +74,14 @@ storage_file_ops_test_wait_for_markers(const char *directory,
 	_exit(failure_status);
 }
 
-static void
-storage_file_ops_test_before_open(int parent_fd UNUSED_PARAM, const char *name UNUSED_PARAM)
+void
+storage_file_ops_test_before_open(int parent_fd, const char *name)
 {
+	(void)parent_fd;
+	(void)name;
 }
 
-static void
+void
 storage_file_ops_test_before_publish(int parent_fd, const char *name)
 {
 	const char *barrier;
