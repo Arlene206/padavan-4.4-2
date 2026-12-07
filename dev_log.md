@@ -1,3 +1,12 @@
+## 2026-12-07 — Verify EINTR retry budget resets after partial writes
+
+- Extended the pipe-output regression so the first three-byte short write is preceded by eight injected `EINTR` results, then the next write is also preceded by a fresh eight-interruption burst.
+- The adapter re-arms that second burst only after the first positive short write. The test asserts all sixteen interruptions were retried, the second burst does not exceed the reset budget, and the original pipe payload remains exact.
+- Parent `39e04de8c270edada4e2f99b52945826bf238371` introduced the execvp descriptor-reuse test; exact-head storage-file, USB hotplug, AI handoff and sibling workflows were pending at observation.
+- This commit's exact-head storage-file ASan/UBSan and archive-integrity checks are pending; full firmware/TRX L3 and physical-router L4 remain NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Avoid double-close after failed storage exec
 
 - Review of the TLS-fd rollback change found that temporary high-numbered config/session/log descriptors were closed before `execvp()`, but their numeric values remained in `opened[]`. Because an `execvp()` failure now reaches common cleanup, that cleanup could close the stale numbers a second time after libc had reused one.

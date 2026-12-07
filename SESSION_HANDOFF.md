@@ -33,7 +33,7 @@ Implemented and covered in the host workflow:
 - The storage-file host regression injects eight/nine read and write interruptions to prove both retry success and bounded failure. The exact-head `.github/workflows/storage-file-ops.yml` passes on `34b1fdd03a6e4e57baddff18ea2138fa3500d302`.
 - Fault-injection syscall adapters are isolated behind `STORAGE_FILE_OPS_TEST_IO`, defined only by `storage_file_ops.c`; the generic CLI test retains ordinary libc I/O and does not link test-only wrapper symbols.
 - Temporary-file rollback and no-replace publication cleanup now retry transient `unlinkat(EINTR)` with an eight-interruption bound; the host regression preserves an existing destination after source-copy exhaustion and verifies the temporary hardlink is removed before publication returns success.
-- `storage_file_ops_read()` now has a deterministic partial-output-write regression: the test adapter caps pipe writes at three bytes and verifies the complete file arrives intact across multiple short writes. This covers the actual helper-to-pipe CLI path, not only writes to regular files.
+- `storage_file_ops_read()` now has a deterministic partial-output-write regression: the test adapter caps pipe writes at three bytes and verifies the complete file arrives intact across multiple short writes. This covers the actual helper-to-pipe CLI path, not only writes to regular files. The test now injects eight `EINTR` results before the first write and re-arms another eight after the first successful short write, proving a positive partial write resets the retry budget.
 
 - `storage_file_ops_exec(..., preserve_tls_fds=1)` snapshots fd5/fd6 flags and restores them on every returned failure, including failed `execvp()`. Host regressions cover missing config and missing executable after flag clearing; both require exact original descriptor flags and `ENOENT`. The same failure path now clears temporary fd-table entries after closing the copies passed to fd3/fd4, preventing a failed `execvp()` from double-closing a descriptor number reused in the meantime; a test shim deliberately reuses that number before returning `ENOENT`.
 
@@ -71,6 +71,8 @@ Implemented and covered in the host workflow:
 
 - Exact head `7bd88bd6a2ecb1983ffb0f4e7fe32bc9c71f3f3c`: storage-file regression #47870955018 PASS; USB hotplug #47870954821 PASS; AI handoff #47870954932 PASS; Process inventory #47870954908 PASS; NVRAM audit #47870954902 PASS; HTTPD #47870955024 PASS; AP/router #47870954850 PASS; 802.1x #47870955014 PASS; MiniUPnP #47870954927/#47870954913/#47870954982 PASS. XY-C1 firmware build #47870955009 was still IN_PROGRESS at last check.
 
+- Exact head `39e04de8c270edada4e2f99b52945826bf238371`: adds a test-only execvp shim and asserts that a descriptor allocated into a closed temporary slot remains open after failed exec cleanup. At handoff, exact-head storage-file #47872263704, USB hotplug #47872263512, AI handoff #47872263426 and sibling jobs were IN_PROGRESS; no result is carried forward from the parent SHA.
+
 ## Verification boundary
 
 - L1/L2 CI validates upstream Linux Aria2 1.37.0 patch application, compilation and the listed host regressions; the cross-link smoke checks that the published MIPS/uClibc toolchain can compile and link the pinned helper API.
@@ -79,8 +81,8 @@ Implemented and covered in the host workflow:
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and inspect exact-head storage-file ASan/UBSan, USB hotplug, and AI handoff runs for the TLS restore plus stale-descriptor close fix. Require the two TLS failure scenarios and the execvp descriptor-reuse probe to pass under `-Werror` and sanitizers.
-2. Repair only exact-SHA failures from their job logs; pending workflows do not block independent work.
+1. Fetch live `main` and inspect exact-head storage-file ASan/UBSan, USB hotplug and AI handoff runs for both the TLS restore/stale-fd close regression and the two-burst partial-write EINTR test. Require the execvp fd-reuse probe and 16 consumed write interruptions to pass under `-Werror` and sanitizers.
+2. Repair only exact-SHA failures from their own job logs; pending workflows do not block independent work.
 3. Continue the durability audit: confirm directory-fsync support/semantics across JFFS2, UBIFS, ext2, VFAT and YAFFS2 and avoid breaking external/FUSE-backed `/mnt/aria` filesystems before adding post-publication directory sync.
 4. Preserve the frozen backup and use one atomic non-forced compare-and-swap commit per logical slice. Firmware/TRX L3 and physical-router L4 remain NOT VERIFIED.
 

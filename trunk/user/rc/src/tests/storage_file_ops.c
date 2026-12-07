@@ -17,6 +17,7 @@ static unsigned int injected_unlinkat_eintr;
 static unsigned int observed_unlinkat_eintr;
 static size_t test_write_chunk_limit;
 static unsigned int observed_partial_writes;
+static int rearm_write_eintr_after_first_partial;
 static int inject_execvp_reuse_closed_fd;
 static int execvp_reused_fd = -1;
 
@@ -45,8 +46,13 @@ ssize_t storage_file_ops_test_write(int fd, const void *buffer, size_t count)
 		if (test_write_chunk_limit != 0 && count > test_write_chunk_limit)
 			count = test_write_chunk_limit;
 		written = write(fd, buffer, count);
-		if (written > 0 && (size_t)written < requested)
+		if (written > 0 && (size_t)written < requested) {
 			++observed_partial_writes;
+			if (rearm_write_eintr_after_first_partial) {
+				rearm_write_eintr_after_first_partial = 0;
+				injected_write_eintr = STORAGE_FILE_OPS_IO_RETRY_LIMIT;
+			}
+		}
 		return written;
 	}
 }
@@ -244,6 +250,9 @@ storage_file_ops_read_partial_write_test(int root_fd)
 		return -1;
 	test_write_chunk_limit = 3U;
 	observed_partial_writes = 0;
+	injected_write_eintr = STORAGE_FILE_OPS_IO_RETRY_LIMIT;
+	observed_write_eintr = 0;
+	rearm_write_eintr_after_first_partial = 1;
 	result = storage_file_ops_read(root_fd, "input", output[1], 0, 0);
 	test_write_chunk_limit = 0;
 	if (close(output[1]) != 0)
@@ -264,7 +273,9 @@ storage_file_ops_read_partial_write_test(int root_fd)
 	if (close(output[0]) != 0)
 		close_result = -1;
 	buffer[used] = '\0';
-	return result == 0 && close_result == 0 &&
+	return result == 0 && close_result == 0 && injected_write_eintr == 0 &&
+	       observed_write_eintr == 2U * STORAGE_FILE_OPS_IO_RETRY_LIMIT &&
+	       rearm_write_eintr_after_first_partial == 0 &&
 	       observed_partial_writes >= 2U && strcmp(buffer, "original\n") == 0 ? 0 : -1;
 }
 
