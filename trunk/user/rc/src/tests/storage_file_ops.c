@@ -3,6 +3,7 @@
 #include "storage_file_ops.h"
 #include <stdio.h>
 #include <stdlib.h>
+#include <sys/wait.h>
 
 static int replace_before_open;
 static int replace_before_publish;
