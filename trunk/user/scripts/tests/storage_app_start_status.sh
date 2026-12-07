@@ -395,6 +395,11 @@ assert_success()
 				[ -d "$TMP_DIR/transmission.media/volume/transmission/config/$private_dir" ] || { echo "Transmission did not prepare $private_dir directory" >&2; exit 1; }
 				[ "$(stat -c '%a' "$TMP_DIR/transmission.media/volume/transmission/config/$private_dir")" = 700 ] || { echo "Transmission $private_dir directory is not private" >&2; exit 1; }
 			done
+			grep -F 'storage_tree_permissions fd=5 owner=- mode=- path=' "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null ||
+				{ echo "Transmission did not validate the pinned config tree through fd 5" >&2; exit 1; }
+			validate_line=$(grep -n -F 'storage_tree_permissions fd=5 owner=- mode=- path=' "$LAST_LAUNCH_STATE_DIR/trace.log" | head -n 1 | cut -d: -f1)
+			chown_line=$(grep -n -F 'storage_tree_permissions fd=5 owner=nobody mode=- path=' "$LAST_LAUNCH_STATE_DIR/trace.log" | head -n 1 | cut -d: -f1)
+			[ "$validate_line" -lt "$chown_line" ] || { echo "Transmission changed config ownership before strict validation" >&2; exit 1; }
 			grep -F 'storage_tree_permissions fd=5 owner=nobody mode=- path=' "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null ||
 				{ echo "Transmission did not update config ownership through fd 5" >&2; exit 1; }
 			grep -F 'storage_tree_permissions fd=7 owner=nobody mode=- path=' "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null ||

@@ -567,6 +567,14 @@ func_start()
 		fi
 	done
 
+	# Transmission keeps reopening resume, torrent metadata and blocklist
+	# leaves by pathname. Reject links and special nodes anywhere in the
+	# existing config tree before changing ownership or starting the daemon.
+	if ! /sbin/storage_tree_permissions 5 - -; then
+		transmission_start_fail "unsafe or unavailable config tree"
+		return 1
+	fi
+
 	if ! chmod 777 "$DIR_DL3"; then
 		transmission_start_fail "cannot set watch directory permissions"
 		return 1

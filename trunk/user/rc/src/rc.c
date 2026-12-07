@@ -6290,8 +6290,13 @@ storage_tree_permissions_main(int argc, char **argv)
 		options.set_mode = 1;
 	}
 	if (!options.set_owner && !options.set_mode) {
-		errno = EINVAL;
-		return EINVAL;
+		if (storage_tree_permissions_validate(descriptor) == 0)
+			return 0;
+		status = errno ? errno : EIO;
+		logmessage("Storage",
+			   "descriptor-safe tree validation failed (fd=%d): %s",
+			   descriptor, strerror(status));
+		return status;
 	}
 
 	if (storage_tree_permissions_apply(descriptor, &options) != 0) {
