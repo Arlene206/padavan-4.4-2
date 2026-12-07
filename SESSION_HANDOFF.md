@@ -3,7 +3,7 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Current `main` head: `95b0e01dcd3b998134de303c83b947547e37002a` (checker/validation follow-up).
+- Current source/validation tree SHA: `95b0e01dcd3b998134de303c83b947547e37002a` (the latest non-documentation commit; the newer handoff checkpoint is documentation-only and leaves this tested source tree unchanged).
 - Latest production-source change under validation: `99e0576f3c0ab29d5ab9d00a08d4072d807d57df` — `Bound individual files during MTD boot archive extraction`. The `95b0...` follow-up only corrected the host-side source checker and updated the development log; it did not alter firmware production inputs.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; re-checked unchanged and must remain read-only.
 - No local firmware checkout/compiler or physical router is available. No local C/shell compile or router L4 result is claimed.
