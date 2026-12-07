@@ -133,3 +133,32 @@ Poll all still-pending/failing Actions on the current main SHA, especially the A
 3. Keep the backup branch read-only. Use complete Git trees and expected-SHA non-force updates for every multi-file atomic commit.
 
 No local firmware build or physical-router validation is claimed in this continuation.
+
+## 2026-12-06 — autonomous continuation checkpoint
+
+### Mainline checkpoint
+- Main immediately before this documentation commit: `ce644da404972e6d53eaf636238c6d2d935fade2`.
+- Backup branch remains separate and was last verified at `72f4f157a084f8184b9597ca5bf334b8080e5807` (`backup/pre-plugin-overhaul-2026-11-14`). Do not move it.
+- Use the current `main` ref and expected-SHA update for every subsequent atomic commit. Parallel ChatGPT sessions continue to advance this branch; refresh files and tree whenever the parent changes.
+
+### Source fixes completed in this continuation
+- `16c58c36ecfb14435042236da5b0fe76c577d17b`: corrected stale Adbyby process-reuse test trigger names. Follow-up test-harness initialization repair is `4cba102a2721809368f0d031928d54d03cc90980`.
+- `9808a8f696ca0a1533510f0681705cf50cea179d` plus checker correction `c2f9848dc379924b1ac4cc71e26a1f81d54ef9f2`: removed ZeroTier's dependency on disabled BusyBox `readlink`; process identity is checked using `stat -L -c '%d:%i'`, argv/config, and stable procfs start time. Added old-executable and PID/exec race regressions.
+- `c2e24c38526845258387e5facf40b07e0cc091a5` plus checker correction `08001e8b5144a40c1653925b612f542db7edd63e`: fsync the DHCP route ownership manifest's containing directory after atomic rename, in addition to syncing the file. Regression covers directory-fsync failure propagation and successful persistence.
+- `67bd22017b09facc3bad2ca870576d71cc160cfe` plus fixture correction `10e4809e7f5538cf368f2f08e8544b7c5bf73552`: reject foreign-owned AdGuardHome secret-bearing configuration before chmod; test verifies content and mode remain unchanged.
+- `f119121bce094162fd1580d8f23471640b5a853e` was an intermediate SCUTClient attempt with shell-escaping/function-boundary defects and is superseded. The corrected implementation is `3fb5e802f9db82fdb8102e74a133daaa67bf0b53`: watchdog PID validation now brackets cmdline inspection with parsed `/proc/PID/stat` start time, and a test recycles the PID after argv is read to ensure the replacement is not accepted. The test uses a controlled `tr` wrapper and valid proc-stat fixtures.
+- Other sessions also advanced mainline during this work (including WebDAV/readlink, AliyunDrive/Adbyby, and SQM-QoS changes). Review their current commits rather than assuming this checkpoint SHA is still the head.
+
+### Validation record
+- ZeroTier lifecycle regression: PASS on `c2f9848dc379924b1ac4cc71e26a1f81d54ef9f2` (Actions run `47728364491`).
+- WAN route-status / DHCP ownership regression: PASS on `08001e8b5144a40c1653925b612f542db7edd63e` (run `47728906829`).
+- HTTPD authentication/security regression: PASS on `08001e8b5144a40c1653925b612f542db7edd63e` (run `47728906855`).
+- Adbyby download/config and process-lifecycle inventory workflows: PASS on the follow-up branch head `4cba102a2721809368f0d031928d54d03cc90980` (runs `47728487362` and `47728487348`).
+- SCUTClient watchdog safety workflow passed for corrected commit `3fb5e802f9db82fdb8102e74a133daaa67bf0b53`; process-lifecycle inventory and HTTPD checks were also observed passing on that continuation head. XY-C1 firmware build was still PENDING at the last observation; do not treat it as PASS or wait idly—poll its run and continue independent work.
+- An earlier DHCP checker run at `f89df8b3329e8b7bb2adf58f7f75e904d6962918` and an early SCUTClient run at `f119121bce094162fd1580d8f23471640b5a853e` were superseded by the corrections above; do not count those failed/intermediate SHAs as validated.
+- AdGuardHome config ownership fix has the corrected numeric-UID fixture in `10e4809e7f5538cf368f2f08e8544b7c5bf73552`; re-check the exact Actions conclusion before claiming it passed.
+
+### First action for the next continuation
+1. Read the current `main` ref (it may have moved since this checkpoint), then poll Actions for the latest head, especially XY-C1 and the AdGuardHome owner-validation run.
+2. Continue from the current roadmap and process-lifecycle inventory without re-auditing the completed fixes above. Prioritize a new source-backed defect, add a focused regression, run the relevant checks, and commit one complete tree per logical task.
+3. Keep `SESSION_HANDOFF.md` current with the exact resulting SHA and truthful PASS/FAIL/PENDING state.
