@@ -54,7 +54,7 @@ OPTWARE_TEST_FAIL_FIRST_STAGE=0
 [ "$(wc -l < "$OPTWARE_TEST_STAGE_ATTEMPTS")" -eq 2 ]
 [ -d "$stage_dir" ] && [ ! -L "$stage_dir" ]
 case "$stage_dir" in
-    "$stage_prefix.stage.$".*) ;;
+    "$stage_prefix.stage.$$".*) ;;
     *)
         echo "Entware private stage name is not unique to this process: $stage_dir" >&2
         exit 1

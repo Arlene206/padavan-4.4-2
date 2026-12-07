@@ -1,3 +1,11 @@
+## 2026-12-07 — Pin the PID-specific Entware staging regression
+
+- Corrected a test-generation quoting error from the initial stage-name fix: the generated case pattern and static-checker token had each collapsed `$$` to a single literal dollar. The production helper already emitted the intended process ID, but the regression would have rejected it and the checker would not have pinned it correctly.
+- Preserve both dollar characters explicitly and have the static checker validate the regression pattern as well as the production candidate expression.
+- Parent main: `f7144ebc70a45bd3da461494f473b5eddc185d68`. Exact-head Process and XY-C1 Actions pending.
+
+---
+
 ## 2026-12-07 — Make Entware bootstrap staging unique per process
 
 - Fixed a PID interpolation typo in the bounded private-stage allocator: every invocation previously contended for the same sixteen predictable `/tmp/entware-bootstrap.stage.$.<attempt>` names instead of getting a process-specific namespace. Concurrent bootstrap attempts could exhaust the shared candidate set even when each invocation needed only one directory.
