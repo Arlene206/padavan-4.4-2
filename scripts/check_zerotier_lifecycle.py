@@ -309,6 +309,8 @@ require('zerotier_create_private_stage_dir "$config_path" identity' in identity_
         'mv -fT "$zt_identity_secret_tmp" "$config_path/identity.secret"' in identity_body and
         'mv -fT "$zt_identity_public_backup" "$config_path/identity.public"' in identity_body and
         'mv -fT "$zt_identity_secret_backup" "$config_path/identity.secret"' in identity_body and
+        'CONFIG_MV=y' in busybox_config and
+        'CONFIG_LN=y' in busybox_config and
         'getopt32(argv, "finvT")' in busybox_mv and
         'if ((flags & OPT_NO_TARGET_DIR) || !(dest_exists & 2))' in busybox_mv and
         'getopt32(argv, "sfnbS:vT", &suffix)' in busybox_ln and
@@ -339,7 +341,8 @@ require('if [ -L "$zt_identity_dest" ]' in identity_body and
         'TEST_IDENTITY_SECRET_ROLLBACK_RACE_TARGET' in test and
         'identity-secret publication did not replace a raced directory symlink' in test and
         'identity-secret rollback did not restore the previous key after a directory-symlink race' in test and
-        'identity rollback redirected the recovery key into a raced directory symlink target' in test,
+        'identity rollback redirected the recovery key into a raced directory symlink target' in test and
+        'ln -T redirected a rollback hard link into a symlink-to-directory' in test,
         "identity publication must reject symlink destinations and persist generated secrets")
 require('case "$zt_start_moon_enable" in' in start_settings_body and
         '""|0|1) ;;' in start_settings_body and
@@ -1152,6 +1155,8 @@ paths = [
     'trunk/user/rc/src/rc.h',
     'trunk/user/rc/src/rc.c',
     'trunk/configs/boards/busybox.config',
+    'trunk/user/busybox/busybox-1.24.x/coreutils/mv.c',
+    'trunk/user/busybox/busybox-1.24.x/coreutils/ln.c',
     'trunk/user/busybox/busybox-1.24.x/util-linux/flock.c',
     'trunk/user/busybox/busybox-1.24.x/coreutils/ln.c',
 ]

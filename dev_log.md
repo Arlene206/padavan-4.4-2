@@ -1,3 +1,12 @@
+## 2026-12-07 — Tie ZeroTier leaf-only moves to enabled BusyBox applets and workflow filters
+
+- The direct-destination flags are only useful if the target BusyBox actually builds both applets. Extended `check_zerotier_lifecycle.py` to require `CONFIG_MV=y` and `CONFIG_LN=y` while checking their pinned source implementations.
+- Added `coreutils/mv.c` alongside `coreutils/ln.c` to the checker’s expected path inventory and both push/pull_request workflow path filters. Added the `ln -T` hard-link race marker to the checker’s required regression tokens.
+- Concurrent main update `823c39a0` also added private identity-secret publish/rollback symlink races; this follow-up preserves those tests and adds no source behavior changes.
+- Exact parent `823c39a010fc13715f71b335e689604d5ab35f68` had no Actions run in the exact-head query. Local clone was blocked by DNS resolution; no local shell tests or target builds are claimed.
+- L3 firmware/TRX and L4 router/mounted-filesystem remain NOT VERIFIED.
+
+---
 ## 2026-12-07 — Exercise ZeroTier identity-secret publication and rollback races
 
 - The ZeroTier identity transaction already used BusyBox `mv -fT` for both identity leaves and both rollback restores, but the functional directory-symlink race fixtures exercised only `identity.public`. Added separate races at secret publication (second move) and secret restore (third move after forced NVRAM commit failure).
