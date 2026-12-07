@@ -1,3 +1,11 @@
+## 2026-12-07 — Fix AdGuardHome argv-race fixture syntax
+
+- Exact config-security run #47740274478 on `1e6982530a17662bb8644cf871072a9a26216560` passed shell syntax and the earlier config, DNS, firewall and lock regressions, then failed at test line 953 with `done` unexpected. The new execve fixture insertion had retained the existing process-case loop terminator and duplicated it.
+- Removed the single stray `done` without changing production code. AI handoff #47740274547 and Process inventory #47740274479 passed on the same parent SHA; AdGuardHome process identity #47740274636 and XY-C1 #47740274452 were still pending at last poll.
+- Parent main SHA: `1e6982530a17662bb8644cf871072a9a26216560`. Exact-head rerun of AdGuardHome config security is required; no local test or hardware test was run.
+
+---
+
 ## 2026-12-07 — Revalidate AdGuardHome argv after same-inode execve
 
 - AdGuardHome process identity already bracketed executable and argv inspection with PID start_time and rechecked the executable inode, but it did not re-read argv after that final executable observation. An `execve()` of the same executable can retain PID, start_time and inode while replacing the command-line tuple, allowing the first argv snapshot to become stale before a signal.

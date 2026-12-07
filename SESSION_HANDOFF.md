@@ -3,29 +3,30 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent live `main`: `39e156e11b775fb0d736b21f8351501f7527a382`; current slice is built on this exact parent.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable and unchanged. The branch inventory contains only `main` and this backup.
-- No local checkout or target compiler is available in this session; local shell tests are NOT RUN. Physical-router boot/flash L4 is NOT VERIFIED.
-- The legacy PR #1 is closed and unmerged (17 commits). Its CA trust-store and HMAC privacy functionality is already present on current main in newer, expanded implementations: private staged CA publication in `copyscripts.sh`, HMAC helper over stdin in `aliddns.sh`, and both HMAC/session tools in the current package Makefile. The PR versions are smaller/older; do not cherry-pick the stale branch or its historical documentation.
+- Live `main`: `1e6982530a17662bb8644cf871072a9a26216560`; this corrective test-only slice is based on that exact SHA.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; verified unchanged and must remain read-only. Branch inventory contains only `main` and this backup.
+- No local checkout/compiler is available; local tests are NOT RUN. Physical-router boot/flash L4 is NOT VERIFIED.
+- Legacy PR #1 is closed and unmerged (17 commits). Its CA staging/HMAC-stdin changes are superseded by newer, expanded implementations already on main; do not cherry-pick its older source or documentation.
 
 ## Active task
 
-- AdGuardHome process identity currently verifies PID start_time, the executable inode/path, exact `-c/-w/-v` argv, then rechecks executable and start_time before allowing a PID to be signalled.
-- A same-inode `execve()` can keep PID, start_time and executable inode unchanged while replacing argv after the first cmdline read. The previous code did not read cmdline again after the final executable stat, leaving a stale-argv authorization window.
-- This slice adds a shared exact-argv validator, invokes it both before and after the final executable observation, adds a deterministic procfs mutation regression, and extends the source checker to pin the ordering. Exact-head Actions for the new commit must establish the outcome.
+- Production AdGuardHome process identity now validates the exact `-c/-w/-v` argv both before and after its final executable-inode observation, in addition to PID start_time and executable checks.
+- First exact-head config-security run #47740274478 on `1e6982530a17662bb8644cf871072a9a26216560` passed shell syntax and the earlier runtime cases but failed at test line 953: the newly inserted execve fixture accidentally retained a duplicate `done`. This commit removes that one extra loop terminator; it does not alter production source.
+- The new fixture changes only procfs cmdline during the second executable stat, retaining PID/start_time/executable identity, and expects the identity check to reject the altered argv. The corrected test and source checker need exact-head rerun.
 
 ## Completed engineering slices
 
-- ZeroTier Moon endpoint validation rejects the full loopback `127/8` block; exact ZeroTier lifecycle #47737928673 **PASS** on `39e156e11b775fb0d736b21f8351501f7527a382`.
-- XY-C1 firmware on the same source SHA completed Build, TRX verification and artifact upload (**L3 PASS**); artifact #16025325558, 12,960,542 bytes, SHA-256 `17a19506a3db7429f030629bc9b92f62c80c3a71392256436a807a80fbae53ad`.
-- The exact-source AI handoff documentation run #47737928443 **FAILED** only because this document omitted the required end-of-session accuracy-checkpoint sentence. This replacement handoff contains that exact contract; rerun on the new SHA.
-- AdGuardHome current production/test/checker parents were `5f3b05051e65337c5eb36d2ef929eea09a560117`, `86432b1444ed351c38afcc3cae5f77899f1a0c69`, and `e04eea48c436e3ff45cc895a9b2711a74219e151`.
+- ZeroTier Moon endpoint validation rejects loopback `127/8`; exact lifecycle run #47737928673 **PASS** on parent `39e156e11b775fb0d736b21f8351501f7527a382`.
+- XY-C1 firmware on `39e156e...` completed Build/TRX/artifact (**L3 PASS**); artifact #16025325558, 12,960,542 bytes, SHA-256 `17a19506a3db7429f030629bc9b92f62c80c3a71392256436a807a80fbae53ad`.
+- AI handoff docs run #47740274547 **PASS** on exact SHA `1e698253...`; Process lifecycle inventory #47740274479 **PASS** on the same SHA.
+- AdGuardHome production/test/checker commit `1e698253...` added shared exact-argv validation before and after the final executable check and a same-inode execve race regression; its first config-security run failed only on the duplicated test terminator now removed.
+- Parent AdGuardHome source/test/checker SHAs before that change: `5f3b05051e65337c5eb36d2ef929eea09a560117`, `86432b1444ed351c38afcc3cae5f77899f1a0c69`, `e04eea48c436e3ff45cc895a9b2711a74219e151`.
 
 ## Verification boundary
 
-- Parent `39e156e11b775fb0d736b21f8351501f7527a382`: ZeroTier lifecycle #47737928673 completed SUCCESS; XY-C1 firmware #47737928649 completed SUCCESS with Build/TRX/artifact; AI handoff docs #47737928443 completed FAILURE for the missing checkpoint sentence described above.
-- The current AdGuardHome source/test/checker changes have not yet been validated by Actions. Do not infer PASS from older AdGuardHome runs on ancestor SHAs.
-- No local test, local firmware build, physical router boot, or physical flash was performed. Firmware L3 exists only for the exact parent SHA above; current slice L3 is pending until its own XY-C1 run completes.
+- On `1e6982530a17662bb8644cf871072a9a26216560`: AI handoff docs #47740274547 **PASS**; Process lifecycle inventory #47740274479 **PASS**; AdGuardHome config security #47740274478 **FAIL** at shell test line 953 due to duplicate `done`; shell syntax step itself **PASS**. The Python checker was skipped after the shell test failure.
+- AdGuardHome process identity race #47740274636 and XY-C1 #47740274452 were still in progress at the last completed poll; HTTPD security #47740274421 also remained in progress. Recheck relevant exact-head descendants where appropriate; never treat these as PASS.
+- No local shell test, local firmware build, physical router boot or physical flash was performed. The only verified firmware L3 is for parent `39e156e...`, not the newer AdGuardHome commits.
 
 # Cross-session execution mandate
 
@@ -37,8 +38,8 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Exact first action for the next GPT
 
-1. Fetch current live `main` and confirm the frozen backup still points to `72f4f157a084f8184b9597ca5bf334b8080e5807`; do this once, not as a repeated broad audit.
-2. Fetch push Actions for the exact new main SHA. Inspect AdGuardHome config security, AI handoff docs, Process lifecycle and XY-C1 results; diagnose every FAILED job from its own logs. PENDING is not a reason to wait when another independent source task is available.
-3. If the AdGuardHome regression passes, continue the next caller-backed P1 service-lifecycle or state-consistency item in `REFACTOR_ROADMAP.md`; do not reopen the already covered ZeroTier loopback or legacy PR #1 work.
-4. Use a complete Git tree and one parented commit for every multi-file logical slice, then update main with a non-forced expected-SHA compare-and-swap. Before context exhaustion, checkpoint the exact new SHA and test/CI results here.
+1. Fetch current `main` and verify the frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+2. Check exact-SHA AdGuardHome config-security and AI handoff Actions for the corrective commit; inspect the shell regression and Python checker results. Also poll the still-pending XY-C1 and AdGuardHome process identity runs for `1e698253...` as historical evidence only.
+3. If config-security passes, continue the next caller-backed P1 service-lifecycle or state-consistency defect in `REFACTOR_ROADMAP.md`; do not repeat the already closed ZeroTier loopback or stale PR #1 audit.
+4. For every multi-file change, create all blobs, one full tree and one commit, then update main only with a non-forced expected-SHA compare-and-swap. Update this handoff before context exhaustion with exact commit/test/CI results.
 

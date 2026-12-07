@@ -950,8 +950,6 @@ for TEST_ADG_PROC_CASE in wrong-exe wrong-argv; do
 	[ ! -s "$TEST_ADG_PID_LOG" ] || fail "AdGuardHome signalled a same-name unowned process: $TEST_ADG_PROC_CASE"
 done
 
-done
-
 # execve() can keep the PID generation and executable inode while replacing
 # argv. Change only the procfs cmdline during the second executable sample;
 # the final identity read must reject the now-unowned invocation.
