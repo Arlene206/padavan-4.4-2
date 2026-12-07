@@ -224,7 +224,7 @@
 
 --- /dev/null
 +++ b/src/PinnedPath.h
-@@ -0,0 +1,415 @@
+@@ -0,0 +1,419 @@
 +/* <!-- copyright */
 +/*
 + * aria2 - The high speed download utility
@@ -526,6 +526,10 @@
 +  do {
 +    rv = fstatat(parentFd, leaf.c_str(), st, AT_SYMLINK_NOFOLLOW);
 +  } while (rv < 0 && errno == EINTR);
++  if (rv == 0 && S_ISREG(st->st_mode) && st->st_nlink > 1) {
++    errno = EPERM;
++    rv = -1;
++  }
 +  const int errNum = errno;
 +  close(parentFd);
 +  errno = errNum;

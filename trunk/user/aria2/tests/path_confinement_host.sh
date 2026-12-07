@@ -204,13 +204,13 @@ cat > "$TMP_DIR/pinned-stat.cc" <<'CPP'
 
 int main(int argc, char** argv)
 {
-    if (argc != 7) return 2;
-    int root = open(argv[6], O_RDONLY | O_DIRECTORY);
+    if (argc != 8) return 2;
+    int root = open(argv[7], O_RDONLY | O_DIRECTORY);
     if (root < 0) return 3;
     if (dup2(root, 7) < 0) return 4;
     if (root != 7) close(root);
 
-    struct stat linkStat, targetStat, danglingStat, regularStat, parentStat;
+    struct stat linkStat, targetStat, danglingStat, regularStat, hardlinkStat, parentStat;
     if (aria2::pinnedpath::statFile(argv[1], &linkStat) < 0 ||
         !S_ISLNK(linkStat.st_mode)) return 5;
     if (stat(argv[2], &targetStat) < 0 || !S_ISREG(targetStat.st_mode))
@@ -226,9 +226,14 @@ int main(int argc, char** argv)
         return 9;
 
     errno = 0;
-    if (aria2::pinnedpath::statFile(argv[5], &parentStat) == 0)
+    if (aria2::pinnedpath::statFile(argv[6], &hardlinkStat) == 0)
         return 10;
-    if (errno != ELOOP && errno != ENOTDIR) return 11;
+    if (errno != EPERM) return 11;
+
+    errno = 0;
+    if (aria2::pinnedpath::statFile(argv[5], &parentStat) == 0)
+        return 12;
+    if (errno != ELOOP && errno != ENOTDIR) return 13;
     return 0;
 }
 CPP
@@ -239,9 +244,12 @@ if ! "$TMP_DIR/pinned-stat" \
     "$PINNED_CONFIG"metadata-link "$TMP_DIR/metadata-sentinel" \
     "$PINNED_CONFIG"metadata-dangling \
     "$PINNED_CONFIG"metadata-regular \
-    "$PINNED_CONFIG"metadata-parent-link/secret "$TMP_DIR/config"; then
-    fail "managed metadata followed a final or parent symlink"
+    "$PINNED_CONFIG"metadata-parent-link/secret \
+    "$PINNED_CONFIG"metadata-hardlink "$TMP_DIR/config"; then
+    fail "managed metadata followed a final or parent symlink or exposed a hardlink"
 fi
+[ "$(cat "$TMP_DIR/metadata-sentinel")" = "outside metadata sentinel" ] ||
+    fail "managed metadata probe modified its external hardlink sentinel"
 [ -L "$TMP_DIR/config/metadata-link" ] &&
     [ -L "$TMP_DIR/config/metadata-dangling" ] &&
     [ -L "$TMP_DIR/config/metadata-parent-link" ] ||

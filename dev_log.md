@@ -1,3 +1,11 @@
+## 2026-12-07 — Reject hardlinked Aria2 metadata leaves
+
+- Extended the metadata slice after noticing that descriptor-rooted `statFile()` still returned metadata for a pre-existing hardlink to a regular file outside the managed tree. This could expose the outside inode's size, mode or timestamps through File metadata accessors.
+- `statFile()` now returns `EPERM` for multiply-linked regular-file leaves while preserving normal directory link counts and final symlink lstat behavior. The host probe creates an external sentinel hardlink, requires metadata rejection and confirms the sentinel remains unchanged.
+- Parent main: `dec3401e05b33fc9fe0317a8202b543da038e79b`. Exact-head Aria2, AI handoff and project Actions are pending for this extension; the preceding metadata compile/test workflow is still being checked. No L3 MIPS/uClibc or L4 physical-router validation is claimed.
+
+---
+
 ## 2026-12-07 — Route Aria2 managed metadata through pinned no-follow stat
 
 - Exact-head read/write hardlink commit `5f8a8dcde0d10c5d6a70bee2f74a0ed62d9d3d37` passed its Aria2 1.37.0 patch/compile/host regression, AI handoff contract, process inventory, MiniUPnP and 802.1x workflows (Aria2 run #47852668740).
