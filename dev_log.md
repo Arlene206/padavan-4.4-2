@@ -1,3 +1,10 @@
+## 2026-12-07 13:05 CST (UTC+8) — Keep rc applet helper at file scope
+
+- Follow-up source review caught an integration-placement defect: the new `storage_tree_permissions_main()` helper had been inserted adjacent to the applet dispatch inside `main()`, rather than at file scope. Move the complete helper before `main()` while keeping the `storage_tree_permissions` dispatch inside the storage-enabled command chain. This is required for standard C compilation and is not a functional redesign.
+- Re-run the descriptor-permissions sanitizer regression, storage source checker, firmware build and all current-head Actions; prior CI states do not validate this corrected C translation unit.
+
+---
+
 ## 2026-12-07 12:55 CST (UTC+8) — Replace recursive removable-storage permissions with FD traversal
 
 - Transmission and Aria previously used pathname-recursive `chown -R`/`chmod -R` over writable removable-media trees. The source integration on `b888f7aa3134ac54e45c32988ba9261b6171a914` replaces those calls with the storage-enabled `rc` applet `storage_tree_permissions`, passing only the launchers' inherited pinned directory descriptors (5/6/7/9).

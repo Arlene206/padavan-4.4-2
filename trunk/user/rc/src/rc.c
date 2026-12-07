@@ -6119,6 +6119,82 @@ static const applet_rc_t applets_rc[] = {
 };
 
 
+static int
+storage_tree_permissions_main(int argc, char **argv)
+{
+	struct storage_tree_permissions_options options;
+	struct passwd *account;
+	unsigned long parsed_mode;
+	char *mode_end;
+	size_t mode_length;
+	size_t index;
+	int descriptor;
+	int status;
+
+	if (!argv || argc != 4 || !argv[1] || !argv[2] || !argv[3] ||
+	    strlen(argv[1]) != 1) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+	switch (argv[1][0]) {
+	case '5':
+	case '6':
+	case '7':
+	case '9':
+		descriptor = argv[1][0] - '0';
+		break;
+	default:
+		errno = EINVAL;
+		return EINVAL;
+	}
+
+	memset(&options, 0, sizeof(options));
+	if (strcmp(argv[2], "-") != 0) {
+		account = getpwnam(argv[2]);
+		if (!account) {
+			errno = ENOENT;
+			return ENOENT;
+		}
+		options.owner = account->pw_uid;
+		options.set_owner = 1;
+	}
+	if (strcmp(argv[3], "-") != 0) {
+		mode_length = strlen(argv[3]);
+		if (mode_length == 0 || mode_length > 4) {
+			errno = EINVAL;
+			return EINVAL;
+		}
+		for (index = 0; index < mode_length; ++index) {
+			if (argv[3][index] < '0' || argv[3][index] > '7') {
+				errno = EINVAL;
+				return EINVAL;
+			}
+		}
+		errno = 0;
+		parsed_mode = strtoul(argv[3], &mode_end, 8);
+		if (errno != 0 || !mode_end || *mode_end != '\0' ||
+		    parsed_mode > 07777UL) {
+			errno = EINVAL;
+			return EINVAL;
+		}
+		options.mode = (mode_t)parsed_mode;
+		options.set_mode = 1;
+	}
+	if (!options.set_owner && !options.set_mode) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+
+	if (storage_tree_permissions_apply(descriptor, &options) != 0) {
+		status = errno ? errno : EIO;
+		logmessage("Storage",
+			   "descriptor-safe tree permission update failed (fd=%d): %s",
+			   descriptor, strerror(status));
+		return status;
+	}
+	return 0;
+}
+
 int
 main(int argc, char **argv)
 {
@@ -6498,82 +6574,6 @@ main(int argc, char **argv)
 			ret = safe_remove_stor_device(MMC_VIRT_PORT_ID, MMC_VIRT_PORT_ID, NULL, 0);
 	}
 #endif
-
-static int
-storage_tree_permissions_main(int argc, char **argv)
-{
-	struct storage_tree_permissions_options options;
-	struct passwd *account;
-	unsigned long parsed_mode;
-	char *mode_end;
-	size_t mode_length;
-	size_t index;
-	int descriptor;
-	int status;
-
-	if (!argv || argc != 4 || !argv[1] || !argv[2] || !argv[3] ||
-	    strlen(argv[1]) != 1) {
-		errno = EINVAL;
-		return EINVAL;
-	}
-	switch (argv[1][0]) {
-	case '5':
-	case '6':
-	case '7':
-	case '9':
-		descriptor = argv[1][0] - '0';
-		break;
-	default:
-		errno = EINVAL;
-		return EINVAL;
-	}
-
-	memset(&options, 0, sizeof(options));
-	if (strcmp(argv[2], "-") != 0) {
-		account = getpwnam(argv[2]);
-		if (!account) {
-			errno = ENOENT;
-			return ENOENT;
-		}
-		options.owner = account->pw_uid;
-		options.set_owner = 1;
-	}
-	if (strcmp(argv[3], "-") != 0) {
-		mode_length = strlen(argv[3]);
-		if (mode_length == 0 || mode_length > 4) {
-			errno = EINVAL;
-			return EINVAL;
-		}
-		for (index = 0; index < mode_length; ++index) {
-			if (argv[3][index] < '0' || argv[3][index] > '7') {
-				errno = EINVAL;
-				return EINVAL;
-			}
-		}
-		errno = 0;
-		parsed_mode = strtoul(argv[3], &mode_end, 8);
-		if (errno != 0 || !mode_end || *mode_end != '\0' ||
-		    parsed_mode > 07777UL) {
-			errno = EINVAL;
-			return EINVAL;
-		}
-		options.mode = (mode_t)parsed_mode;
-		options.set_mode = 1;
-	}
-	if (!options.set_owner && !options.set_mode) {
-		errno = EINVAL;
-		return EINVAL;
-	}
-
-	if (storage_tree_permissions_apply(descriptor, &options) != 0) {
-		status = errno ? errno : EIO;
-		logmessage("Storage",
-			   "descriptor-safe tree permission update failed (fd=%d): %s",
-			   descriptor, strerror(status));
-		return status;
-	}
-	return 0;
-}
 
 #if defined (USE_STORAGE)
 	else if (!strcmp(base, "storage_tree_permissions")) {

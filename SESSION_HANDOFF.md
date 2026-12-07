@@ -27,10 +27,9 @@
 
 ## Verification boundary
 
-- Parent `0c1f72f066a6ccb1a3602446390e0a9e5da93424`: USB storage #47778412982 PASS; Transmission executable identity lifecycle #47778413213 PASS; XY-C1 Firmware Validation #47778413167 PASS; AI handoff #47778413203 PASS; MiniUPnP select #47778413158 PASS; 802.1x #47778413089 PASS; MiniUPnP UDP #47778413292 PASS; MiniUPnP NFQUEUE #47778413318 PASS; Process lifecycle #47778413289 PASS. Its separate process inventory/fail-closed run #47778413062 initially failed because the NVRAM test used `|` as sed delimiter around literal `||`; commit 5dc889e fixes the fixture, and exact-head rerun must be checked.
-- Aria fd-6/7/9 and Transmission fd-4/5/6/7/9 directory pinning passed exact-head USB storage checks on 0c. XY-C1 passed on 0c only; do not transfer that build result to later main commits. Physical-router L4 remains NOT VERIFIED.
-- The recursive permission walker is integrated into `rc` and both service launchers on `b888f7aa3134ac54e45c32988ba9261b6171a914`; source-level host regression was independently compiled with C89, `-Wall -Wextra -Werror`, ASan and UBSan and passed before firmware integration. The exact-head CI compile/run step and XY-C1/MIPS-uClibc build are pending.
-- No physical router is available. Current-main L3/L4 is **NOT VERIFIED**.
+- Previous stable storage/Transmission/XY-C1 validation applies to `0c1f72f066a6ccb1a3602446390e0a9e5da93424`, not current main. Its follow-up NVRAM test fixture delimiter was fixed on `5dc889e655bfbf02651198e2796d7b9752fa2334`.
+- A subsequent change integrated the descriptor-relative recursive permission walker, rc applet and Transmission/Aria launcher calls, with the host regression and CI wiring. Source review then caught that the helper had landed inside `main()`; the current commit moves it to file scope before `main()`. Exact-head CI must validate this corrected layout before accepting the feature.
+- MIPS/uClibc build and physical-router behavior remain unverified. L4 is **NOT VERIFIED**.
 
 # Cross-session execution mandate
 
