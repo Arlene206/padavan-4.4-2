@@ -11,6 +11,7 @@ rc_header_path = ROOT / "trunk/user/rc/src/rc.h"
 rc_path = ROOT / "trunk/user/rc/src/rc.c"
 workflow_path = ROOT / ".github/workflows/zerotier-lifecycle.yml"
 busybox_config_path = ROOT / "trunk/configs/boards/busybox.config"
+busybox_mv_path = ROOT / "trunk/user/busybox/busybox-1.24.x/coreutils/mv.c"
 zerotier_page_path = ROOT / "trunk/user/www/n56u_ribbon_fixed/Advanced_zerotier.asp"
 
 script = script_path.read_text()
@@ -21,6 +22,7 @@ rc_header = rc_header_path.read_text()
 rc = rc_path.read_text()
 workflow = workflow_path.read_text()
 busybox_config = busybox_config_path.read_text()
+busybox_mv = busybox_mv_path.read_text()
 zerotier_page = zerotier_page_path.read_text()
 
 
@@ -299,14 +301,18 @@ require('zerotier_create_private_stage_dir "$config_path" identity' in identity_
         '"$PROGIDT" getpublic "$zt_identity_secret_tmp"' in identity_body and
         'ln "$config_path/identity.secret" "$zt_identity_secret_backup"' in identity_body and
         'ln "$config_path/identity.public" "$zt_identity_public_backup"' in identity_body and
-        'mv -f "$zt_identity_public_tmp" "$config_path/identity.public"' in identity_body and
-        'mv -f "$zt_identity_secret_tmp" "$config_path/identity.secret"' in identity_body and
+        'mv -fT "$zt_identity_public_tmp" "$config_path/identity.public"' in identity_body and
+        'mv -fT "$zt_identity_secret_tmp" "$config_path/identity.secret"' in identity_body and
+        'mv -fT "$zt_identity_public_backup" "$config_path/identity.public"' in identity_body and
+        'mv -fT "$zt_identity_secret_backup" "$config_path/identity.secret"' in identity_body and
+        'getopt32(argv, "finvT")' in busybox_mv and
+        'if ((flags & OPT_NO_TARGET_DIR) || !(dest_exists & 2))' in busybox_mv and
         'zt_identity_secret_had_original' in identity_body and
         'zt_identity_public_had_original' in identity_body and
         'zt_identity_preserve_backup=1' in identity_body and
         'rm -rf "$zt_identity_tmp_dir"' in identity_body,
         "identity pair publication must retain hard-link recovery points and roll back partial renames");
-require(identity_body.index('mv -f "$zt_identity_secret_tmp" "$config_path/identity.secret"') <
+require(identity_body.index('mv -fT "$zt_identity_secret_tmp" "$config_path/identity.secret"') <
         identity_body.index('nvram set zerotier_secret="$secret"') <
         identity_body.index('nvram commit') <
         identity_body.index('zt_identity_transaction_active=0'),
@@ -318,7 +324,11 @@ require('2|3) return 1' in test and
         "identity rollback regression must cover second rename, failed recovery, and NVRAM failures")
 require('if [ -L "$zt_identity_dest" ]' in identity_body and
         'nvram set zerotier_secret="$secret"' in identity_body and
-        'nvram commit' in identity_body,
+        'nvram commit' in identity_body and
+        'identity publication retained a raced directory symlink' in test and
+        'identity rollback retained a raced directory symlink' in test and
+        'identity publication redirected the public key into a raced directory symlink target' in test and
+        'identity rollback redirected the recovery key into a raced directory symlink target' in test,
         "identity publication must reject symlink destinations and persist generated secrets")
 require('case "$zt_start_moon_enable" in' in start_settings_body and
         '""|0|1) ;;' in start_settings_body and

@@ -141,7 +141,7 @@ zerotier_prepare_identity() {
 			if [ "$zt_identity_transaction_active" = "1" ]; then
 				if [ ! -e "$zt_identity_secret_tmp" ]; then
 					if [ "$zt_identity_secret_had_original" = "1" ]; then
-						mv -f "$zt_identity_secret_backup" "$config_path/identity.secret" ||
+						mv -fT "$zt_identity_secret_backup" "$config_path/identity.secret" ||
 							zt_identity_rollback_status=1
 					else
 						rm -f "$config_path/identity.secret" ||
@@ -150,7 +150,7 @@ zerotier_prepare_identity() {
 				fi
 				if [ ! -e "$zt_identity_public_tmp" ]; then
 					if [ "$zt_identity_public_had_original" = "1" ]; then
-						mv -f "$zt_identity_public_backup" "$config_path/identity.public" ||
+						mv -fT "$zt_identity_public_backup" "$config_path/identity.public" ||
 							zt_identity_rollback_status=1
 					else
 						rm -f "$config_path/identity.public" ||
@@ -230,11 +230,11 @@ zerotier_prepare_identity() {
 			logger -t "zerotier" "无法限制ZeroTier身份文件权限"
 			exit 1
 		fi
-		if ! mv -f "$zt_identity_public_tmp" "$config_path/identity.public"; then
+		if ! mv -fT "$zt_identity_public_tmp" "$config_path/identity.public"; then
 			logger -t "zerotier" "无法发布ZeroTier公钥文件"
 			exit 1
 		fi
-		if ! mv -f "$zt_identity_secret_tmp" "$config_path/identity.secret"; then
+		if ! mv -fT "$zt_identity_secret_tmp" "$config_path/identity.secret"; then
 			logger -t "zerotier" "无法发布ZeroTier密匙文件"
 			exit 1
 		fi

@@ -1446,6 +1446,64 @@ fi
 /bin/rm -f "$TEST_CONFIG/identity.secret"
 zerotier_prepare_identity || fail "identity recovery after symlink removal failed"
 
+# A directory symlink raced into the public-key leaf must be replaced as one
+# file entry, not followed as a destination directory by mv.
+TEST_IDENTITY_PUBLISH_RACE_TARGET="$TEST_TMP/identity-publish-race-target"
+mkdir "$TEST_IDENTITY_PUBLISH_RACE_TARGET"
+ZT_IDENTITY_MV_CALLS=0
+mv() {
+	ZT_IDENTITY_MV_CALLS=$((ZT_IDENTITY_MV_CALLS + 1))
+	if [ "$ZT_IDENTITY_MV_CALLS" -eq 1 ] &&
+	   [ "$3" = "$TEST_CONFIG/identity.public" ]; then
+		/bin/rm -f "$3" || return 1
+		/bin/ln -s "$TEST_IDENTITY_PUBLISH_RACE_TARGET" "$3" || return 1
+	fi
+	command mv "$@"
+}
+secret="stored-secret"
+zerotier_prepare_identity || fail "identity publication did not replace a raced directory symlink"
+unset -f mv
+[ -f "$TEST_CONFIG/identity.public" ] && [ ! -L "$TEST_CONFIG/identity.public" ] ||
+	fail "identity publication retained a raced directory symlink"
+[ "$(cat "$TEST_CONFIG/identity.public")" = derived-public ] ||
+	fail "identity publication changed the generated public key during a directory-symlink race"
+[ -z "$(ls -A "$TEST_IDENTITY_PUBLISH_RACE_TARGET")" ] ||
+	fail "identity publication redirected the public key into a raced directory symlink target"
+
+# Rollback has the same race window: fail the second publish, then replace the
+# public-key destination with a directory symlink just before restoring backup.
+TEST_IDENTITY_ROLLBACK_RACE_TARGET="$TEST_TMP/identity-rollback-race-target"
+mkdir "$TEST_IDENTITY_ROLLBACK_RACE_TARGET"
+ZT_IDENTITY_MV_CALLS=0
+mv() {
+	ZT_IDENTITY_MV_CALLS=$((ZT_IDENTITY_MV_CALLS + 1))
+	case "$ZT_IDENTITY_MV_CALLS" in
+		2) return 1 ;;
+		3)
+			[ "$3" = "$TEST_CONFIG/identity.public" ] || return 1
+			/bin/rm -f "$3" || return 1
+			/bin/ln -s "$TEST_IDENTITY_ROLLBACK_RACE_TARGET" "$3" || return 1
+			;;
+	esac
+	command mv "$@"
+}
+secret="replacement-secret"
+if zerotier_prepare_identity; then
+	fail "identity rollback ignored a second-file publication failure"
+fi
+unset -f mv
+[ -f "$TEST_CONFIG/identity.public" ] && [ ! -L "$TEST_CONFIG/identity.public" ] ||
+	fail "identity rollback retained a raced directory symlink"
+[ "$(cat "$TEST_CONFIG/identity.public")" = derived-public ] ||
+	fail "identity rollback did not restore the previous public key after a directory-symlink race"
+[ "$(cat "$TEST_CONFIG/identity.secret")" = stored-secret ] ||
+	fail "identity rollback changed the previous secret after a directory-symlink race"
+[ -z "$(ls -A "$TEST_IDENTITY_ROLLBACK_RACE_TARGET")" ] ||
+	fail "identity rollback redirected the recovery key into a raced directory symlink target"
+set -- "$TEST_CONFIG"/.identity.*
+[ ! -e "$1" ] || fail "identity rollback race leaked its recovery directory"
+secret="stored-secret"
+
 # NVRAM planet writes must decode privately and replace the live file
 # only after successful validation; failed decoding and unsafe targets preserve
 # the previous file/referent.

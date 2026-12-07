@@ -1,3 +1,13 @@
+## 2026-12-07 — Harden ZeroTier identity publication against raced directory symlinks
+
+- `zerotier_prepare_identity()` used plain `mv -f` for both secret/public publication and their rollback restores. A directory symlink raced into a validated destination could redirect the root-owned identity key into the symlink target directory.
+- The repository's pinned BusyBox 1.24 `mv` explicitly supports `-T` through `getopt32(argv, "finvT")`; the four identity leaf moves now use `mv -fT` so rename replaces the destination entry rather than treating it as a target directory.
+- Added deterministic host fault injection at the public-key publish and rollback moves. The regressions require the destination symlink to be replaced, the external directory to stay empty, the previous key pair to survive rollback, and staging to be cleaned. Extended the source checker to assert all four direct-leaf commands and target BusyBox `-T` support.
+- Parent `48623cdb` AI handoff #47900945145 remained QUEUED; parent `c3f987f` MiniUPnP select #47900915834 and XY-C1 #47900912557 remained QUEUED. Parent `9dc01a1` HTTPD #47900749595, 802.1x #47900917185 and AI handoff #47900917205 ended `startup_failure` with empty job lists. These are not test results for this slice.
+- L3 firmware/TRX and L4 physical-router/mounted-filesystem remain NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Repair handoff checkpoint heading and main SHA
 
 - Corrected a duplicated `## Exact verification` heading introduced during the prior checkpoint update; the file now has one canonical `## Exact verification history` section.
