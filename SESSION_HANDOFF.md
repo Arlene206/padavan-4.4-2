@@ -45,7 +45,7 @@ Implemented and covered in the host workflow:
 
 ## Exact first action for the next GPT
 
-1. Fetch live main once and inspect the exact-head Aria2 1.37.0 workflow for the descriptor-bound timestamp update commit based on parent `0c857087164a2b1b7f85a44fb6da238658ab0d99`. Require patch application/compile, the full path/FIFO/symlink/hardlink and metadata regressions, plus the deterministic leaf-to-external-hardlink replacement test at the futimens boundary.
+1. Fetch live main once and inspect the exact-head Aria2 1.37.0 Actions for the latest descriptor-bound timestamp commit plus the fd9 metadata path-separator correction based on parent `e4389a192985e9eb7952ca9c5b6ede922dbbc91c`. Require patch application, compilation, full path/FIFO/symlink/hardlink metadata coverage, and the deterministic futimens-boundary hardlink-replacement regression. The preceding fd7/fd9 metadata run #47857990916 built successfully but failed its fd9 probe (exit 16): the test concatenated the fd9 prefix `/proc/self/fd/9/.` without a separator, producing `.metadata-link`; the corrected arguments now insert `/`.
 2. If a relevant job fails, inspect that exact job log and repair the observed failure. Do not infer from a parent or checker-only SHA.
 3. If PASS, continue auditing any remaining managed storage operations that cross from descriptor validation back to pathname resolution. Keep concurrent hardlink creation and privileged mount/filesystem replacement races explicit.
 4. Preserve the frozen backup and use small atomic commits on main only.

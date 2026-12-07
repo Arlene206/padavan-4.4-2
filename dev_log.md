@@ -1,3 +1,11 @@
+## 2026-12-07 — Correct the fd9 metadata regression path prefix
+
+- Exact Aria2 run #47857990916 on `0c857087164a2b1b7f85a44fb6da238658ab0d99` applied both patches and completed the upstream 1.37.0 build, then failed in the fd7/fd9 metadata probe with exit 16.
+- The fd9 test variable is `/proc/self/fd/9/.`; concatenating `"$PINNED_DIR"metadata-link` produced `/proc/self/fd/9/.metadata-link`, which did not match the managed `/proc/self/fd/9/./` prefix. Add the missing separator to all fd9 metadata probe arguments. This was a test fixture path error, not a source regression.
+- Parent main: `e4389a192985e9eb7952ca9c5b6ede922dbbc91c`. Exact-head Actions for this correction are pending; the descriptor-bound `futimens(fd)` source fix is also under exact-head validation in this line of work. L3 MIPS/uClibc and L4 physical-router validation remain NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Bind Aria2 timestamp updates to the validated file descriptor
 
 - The fd7/fd9 `utimePath` path previously checked the leaf with `fstatat(AT_SYMLINK_NOFOLLOW)` and then called `utimensat` by pathname. A replacement between those syscalls could swap in a hardlink to an outside inode after the single-link check.

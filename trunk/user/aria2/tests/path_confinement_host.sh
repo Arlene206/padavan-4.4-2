@@ -372,9 +372,9 @@ if "$TMP_DIR/pinned-stat" \
     "$PINNED_CONFIG"metadata-regular \
     "$PINNED_CONFIG"metadata-parent-link/secret \
     "$PINNED_CONFIG"metadata-hardlink "$TMP_DIR/config" \
-    "$PINNED_DIR"metadata-link \
-    "$PINNED_DIR"metadata-parent-link/secret \
-    "$PINNED_DIR"metadata-hardlink "$TMP_DIR/output"; then
+    "$PINNED_DIR"/metadata-link \
+    "$PINNED_DIR"/metadata-parent-link/secret \
+    "$PINNED_DIR"/metadata-hardlink "$TMP_DIR/output"; then
     :
 else
     metadata_status=$?
