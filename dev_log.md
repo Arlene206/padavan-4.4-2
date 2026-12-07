@@ -1,3 +1,11 @@
+## 2026-12-07 — Retarget ZeroTier execve race injection to exact-byte argv snapshots
+
+- Exact SHA `71842acccd2dbe6c154c5968a026f76ee4b5151b` proved the new bytewise matcher rejects both embedded-newline spoofing and an extra trailing empty argv. The lifecycle suite then failed at the later post-snapshot execve race because its old fixture intercepted `sed()`/`tr()`; the production path no longer calls those text-parser commands, so no mutation was injected.
+- Moved the host-only race injection into the test hexdump adapter at the fourth procfs cmdline file observation, after the second matcher’s first snapshot. This preserves three adversarial paths: argv+image replacement, argv-only replacement, and executable-only replacement with unchanged argv; the last must still reach the final executable inode check.
+- Also retained the old UNKNOWN semantics for empty cmdline and added an all-NUL cmdline test. Empty data returns UNKNOWN before hexdump; an all-zero byte dump returns UNKNOWN instead of false ABSENT. Parent main: `71842ac...`; exact-head lifecycle/AI/inventory/XY retesting required.
+
+---
+
 ## 2026-12-07 — Preserve every ZeroTier argv slot during process identity checks
 
 - The existing ZeroTier matcher first counted literal newlines, then converted NUL separators to newlines and extracted argv[0]/argv[1] through command substitution. A third empty argument (`$PROG\0$config_path\0\0`) becomes a converted trailing blank line that command substitution strips, so the current matcher can accept an extra argument even though the daemon is launched with exactly two.

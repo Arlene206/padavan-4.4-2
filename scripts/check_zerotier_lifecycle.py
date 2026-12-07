@@ -182,6 +182,8 @@ require('field[1] !~ /^[RSDZTtXxKWPI]$/' in process_start_time_body and
         '[ "$zt_match_exe_verified" = "$zt_match_expected_exe_verified" ] || return 2' in process_matches_body and
         '[ "$zt_match_cmdline_dump" = "$zt_match_expected_cmdline_dump" ] || return 1' in process_matches_body and
         '[ "$zt_match_cmdline_final" = "$zt_match_cmdline_dump" ] || return 2' in process_matches_body and
+        '[ ! -s "$zt_match_cmdline" ]' in process_matches_body and
+        'case "$zt_match_cmdline_dump" in' in process_matches_body and
         r"printf '%s\000%s\000'" in process_matches_body and
         'hexdump -v -e' in process_matches_body and '1/1 "%02x"' in process_matches_body and
         'readlink' not in script and 'readlink' not in test and
@@ -196,6 +198,8 @@ require('field[1] !~ /^[RSDZTtXxKWPI]$/' in process_start_time_body and
         "execve preserves PID/start_time" in test and
         "for TEST_EXEC_MODE in executable argv executable-same-argv" in test and
         "same-argv executable-only replacement was not injected" in test and
+        "TEST_HEXDUMP_COUNT" in test and
+        "empty or all-NUL cmdline remains UNKNOWN" in test and
         "post-snapshot $TEST_EXEC_MODE change was signalled" in test and
         "replaced on-disk executable cannot produce a false ABSENT result" in test and
         "TEST_STAT_COUNT" in test and "zerotier-stat-count" in test and

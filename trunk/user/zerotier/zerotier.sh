@@ -1942,7 +1942,7 @@ zerotier_process_matches() {
 		fi
 	fi
 	zt_match_cmdline="$zt_match_proc_dir/cmdline"
-	if [ ! -f "$zt_match_cmdline" ] || [ ! -r "$zt_match_cmdline" ]; then
+	if [ ! -f "$zt_match_cmdline" ] || [ ! -r "$zt_match_cmdline" ] || [ ! -s "$zt_match_cmdline" ]; then
 		[ -d "$zt_match_proc_dir" ] || return 1
 		return 2
 	fi
@@ -1963,6 +1963,10 @@ zerotier_process_matches() {
 	else
 		return 2
 	fi
+	case "$zt_match_cmdline_dump" in
+		*[!0]*) ;;
+		*) return 2 ;;
+	esac
 	[ "$zt_match_cmdline_dump" = "$zt_match_expected_cmdline_dump" ] || return 1
 
 	# Matching comm/argv with a different executable inode may be the old

@@ -86,6 +86,26 @@ hexdump() {
 	[ "$1" = "-v" ] && [ "$2" = "-e" ] && [ "$3" = '1/1 "%02x"' ] || return 2
 	shift 3
 	if [ "$#" -eq 1 ]; then
+		# Inject execve after the second matcher accepted its first
+		# cmdline snapshot, before its final argv/executable recheck.
+		if [ -n "${TEST_EXEC_MODE:-}" ] && [ "$1" = "$ZT_PROC_ROOT/4321/cmdline" ]; then
+			zt_test_hex_count=0
+			[ ! -f "$TEST_HEXDUMP_COUNT" ] || zt_test_hex_count=$(cat "$TEST_HEXDUMP_COUNT")
+			zt_test_hex_count=$((zt_test_hex_count + 1))
+			printf '%s\n' "$zt_test_hex_count" > "$TEST_HEXDUMP_COUNT"
+			if [ "$zt_test_hex_count" -eq 4 ] && [ -e "$TEST_EXEC_READY" ] && [ ! -e "$TEST_EXEC_TRIGGER" ]; then
+				: > "$TEST_EXEC_TRIGGER"
+				if [ "$TEST_EXEC_MODE" = executable ]; then
+					ln -sfn "$TEST_TMP/reexec-process" "$ZT_PROC_ROOT/4321/exe"
+					printf '%s\000%s\000' "$TEST_TMP/reexec-process" "$TEST_TMP/other-state" > "$ZT_PROC_ROOT/4321/cmdline"
+				elif [ "$TEST_EXEC_MODE" = argv ]; then
+					printf '%s\000%s\000' "$PROG" "$TEST_TMP/other-state" > "$ZT_PROC_ROOT/4321/cmdline"
+				elif [ "$TEST_EXEC_MODE" = executable-same-argv ]; then
+					ln -sfn "$TEST_TMP/reexec-process" "$ZT_PROC_ROOT/4321/exe"
+					: > "$TEST_FINAL_EXE_MUTATION"
+				fi
+			fi
+		fi
 		/usr/bin/od -An -v -tx1 "$1" 2>/dev/null | /usr/bin/tr -d ' \n'
 	elif [ "$#" -eq 0 ]; then
 		/usr/bin/od -An -v -tx1 2>/dev/null | /usr/bin/tr -d ' \n'
@@ -748,6 +768,25 @@ fi
 [ "$zt_extra_argv_status" -eq 1 ] || fail "trailing empty argv entry returned $zt_extra_argv_status instead of a confirmed non-match"
 echo "trailing empty argv cannot spoof exact ZeroTier process identity: PASS"
 
+# Empty and all-NUL cmdline snapshots are incomplete procfs observations.
+test_proc_reset
+test_proc_add 4329 "$PROG" "$PROG" "$config_path"
+: > "$ZT_PROC_ROOT/4329/cmdline"
+if zerotier_process_matches 4329; then
+	fail "empty cmdline was accepted as a managed process"
+else
+	zt_empty_cmdline_status=$?
+fi
+[ "$zt_empty_cmdline_status" -eq 2 ] || fail "empty cmdline returned $zt_empty_cmdline_status instead of UNKNOWN"
+printf '\000\000' > "$ZT_PROC_ROOT/4329/cmdline"
+if zerotier_process_matches 4329; then
+	fail "all-NUL cmdline was accepted as a managed process"
+else
+	zt_zero_cmdline_status=$?
+fi
+[ "$zt_zero_cmdline_status" -eq 2 ] || fail "all-NUL cmdline returned $zt_zero_cmdline_status instead of UNKNOWN"
+echo "empty or all-NUL cmdline remains UNKNOWN: PASS"
+
 # Invalid one-letter task states are not a valid procfs observation.
 : > "$TEST_KILL_LOG"
 : > "$TEST_SLEEP_LOG"
@@ -819,9 +858,10 @@ for TEST_EXEC_MODE in executable argv executable-same-argv; do
 	TEST_EXEC_READY="$TEST_TMP/zerotier-exec-ready"
 	TEST_EXEC_TRIGGER="$TEST_TMP/zerotier-exec-trigger"
 	TEST_STAT_COUNT="$TEST_TMP/zerotier-exec-stat-count"
-	TEST_TR_COUNT="$TEST_TMP/zerotier-exec-tr-count"
+	TEST_HEXDUMP_COUNT="$TEST_TMP/zerotier-exec-hexdump-count"
 	TEST_FINAL_EXE_MUTATION="$TEST_TMP/zerotier-final-exe-mutation"
-	export TEST_EXEC_MODE TEST_EXEC_READY TEST_EXEC_TRIGGER TEST_STAT_COUNT TEST_TR_COUNT TEST_FINAL_EXE_MUTATION
+	rm -f "$TEST_HEXDUMP_COUNT"
+	export TEST_EXEC_MODE TEST_EXEC_READY TEST_EXEC_TRIGGER TEST_STAT_COUNT TEST_HEXDUMP_COUNT TEST_FINAL_EXE_MUTATION
 	stat() {
 		if [ "$TEST_EXEC_MODE" != "" ] && [ "$#" -eq 4 ] &&
 		   [ "$1" = "-L" ] && [ "$2" = "-c" ] && [ "$3" = "%d:%i" ] &&
@@ -836,38 +876,12 @@ for TEST_EXEC_MODE in executable argv executable-same-argv; do
 		fi
 		/usr/bin/stat "$@"
 	}
-	sed() {
-		if [ -e "$TEST_EXEC_READY" ] && [ ! -e "$TEST_EXEC_TRIGGER" ] &&
-		   [ "$#" -eq 2 ] && [ "$1" = "-n" ] && [ "$2" = "1p" ]; then
-			: > "$TEST_EXEC_TRIGGER"
-			if [ "$TEST_EXEC_MODE" = executable ]; then
-				ln -sfn "$TEST_TMP/reexec-process" "$ZT_PROC_ROOT/4321/exe"
-				printf '%s\000%s\000' "$TEST_TMP/reexec-process" "$TEST_TMP/other-state" > "$ZT_PROC_ROOT/4321/cmdline"
-			elif [ "$TEST_EXEC_MODE" = argv ]; then
-				printf '%s\000%s\000' "$PROG" "$TEST_TMP/other-state" > "$ZT_PROC_ROOT/4321/cmdline"
-			fi
-		fi
-		/bin/sed "$@"
-	}
-	tr() {
-		if [ "$TEST_EXEC_MODE" = executable-same-argv ] &&
-		   [ "$#" -eq 2 ] && [ "$1" = '\000' ] && [ "$2" = '\n' ]; then
-			zt_test_tr_count=0
-			[ ! -f "$TEST_TR_COUNT" ] || zt_test_tr_count=$(cat "$TEST_TR_COUNT")
-			zt_test_tr_count=$((zt_test_tr_count + 1))
-			printf '%s\n' "$zt_test_tr_count" > "$TEST_TR_COUNT"
-			if [ "$zt_test_tr_count" -eq 4 ]; then
-				ln -sfn "$TEST_TMP/reexec-process" "$ZT_PROC_ROOT/4321/exe"
-				: > "$TEST_FINAL_EXE_MUTATION"
-			fi
-		fi
-		/usr/bin/tr "$@"
-	}
 	if kill_z; then
 		fail "post-snapshot $TEST_EXEC_MODE change was accepted as the managed daemon"
 	fi
 	[ -e "$TEST_EXEC_READY" ] || fail "signal-time executable matcher did not reach the post-snapshot race"
 	[ -e "$TEST_EXEC_TRIGGER" ] || fail "post-snapshot $TEST_EXEC_MODE mutation was not injected"
+	[ "$(cat "$TEST_HEXDUMP_COUNT")" -eq 4 ] || fail "final argv hexdump observation was not reached exactly once"
 	if [ "$TEST_EXEC_MODE" = executable-same-argv ]; then
 		[ "$(cat "$TEST_STAT_COUNT")" -eq 4 ] || fail "same-argv replacement did not reach the final executable probe"
 		[ -e "$TEST_FINAL_EXE_MUTATION" ] || fail "same-argv executable-only replacement was not injected after the final argv snapshot"
@@ -877,10 +891,10 @@ for TEST_EXEC_MODE in executable argv executable-same-argv; do
 	[ ! -s "$TEST_KILL_LOG" ] || fail "post-snapshot $TEST_EXEC_MODE change was signalled"
 	[ "$(awk '{print $NF}' "$ZT_PROC_ROOT/4321/stat")" = 100 ] || fail "execve fixture unexpectedly changed process start_time"
 	echo "post-snapshot $TEST_EXEC_MODE change cannot authorize a signal: PASS"
-	unset -f stat sed tr
-	rm -f "$TEST_EXEC_READY" "$TEST_EXEC_TRIGGER" "$TEST_STAT_COUNT" "$TEST_TR_COUNT" "$TEST_FINAL_EXE_MUTATION"
+	unset -f stat
+	rm -f "$TEST_EXEC_READY" "$TEST_EXEC_TRIGGER" "$TEST_STAT_COUNT" "$TEST_HEXDUMP_COUNT" "$TEST_FINAL_EXE_MUTATION"
 done
-unset TEST_EXEC_MODE TEST_EXEC_READY TEST_EXEC_TRIGGER TEST_STAT_COUNT TEST_TR_COUNT TEST_FINAL_EXE_MUTATION
+unset TEST_EXEC_MODE TEST_EXEC_READY TEST_EXEC_TRIGGER TEST_STAT_COUNT TEST_HEXDUMP_COUNT TEST_FINAL_EXE_MUTATION
 
 # A non-directory proc root is UNKNOWN and must block every signal.
 : > "$TEST_KILL_LOG"
