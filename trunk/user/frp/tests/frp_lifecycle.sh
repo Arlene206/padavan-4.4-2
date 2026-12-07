@@ -28,6 +28,28 @@ logger() { :; }
 set -- __test_source__
 . "$repo_root/trunk/user/frp/frp.sh" __test_source__
 
+# Use private executable fixtures so test -ef exercises the same exact-binary
+# check without depending on router-installed /usr/bin/frpc and /usr/bin/frps.
+FRP_TEST_FRPC="$test_root/frpc"
+FRP_TEST_FRPS="$test_root/frps"
+: > "$FRP_TEST_FRPC"
+: > "$FRP_TEST_FRPS"
+chmod 700 "$FRP_TEST_FRPC" "$FRP_TEST_FRPS"
+frp_service_executable_path()
+{
+	case "$1" in
+		frpc) printf '%s\\n' "$FRP_TEST_FRPC" ;;
+		frps) printf '%s\\n' "$FRP_TEST_FRPS" ;;
+		*) return 1 ;;
+	esac
+}
+READLINK_CALLS=0
+readlink()
+{
+	READLINK_CALLS=$((READLINK_CALLS + 1))
+	return 127
+}
+
 # The live state snapshot must preserve backend failures and stop at the
 # first unreadable selector or optional dashboard setting.
 for key in frpc_enable frps_enable http_username; do
@@ -90,7 +112,11 @@ add_process()
 	mkdir -p "$FRP_PROC_ROOT/$pid"
 	printf '/usr/bin/%s\000-c\000%s\000' "$service" "$config" > "$FRP_PROC_ROOT/$pid/cmdline"
 	printf 'Name:\t%s\nUid:\t0\t%s\t0\t0\n' "$service" "$frp_effective_uid" > "$FRP_PROC_ROOT/$pid/status"
-	ln -sfn "/usr/bin/$service" "$FRP_PROC_ROOT/$pid/exe"
+	case "$service" in
+		frpc) ln -sfn "$FRP_TEST_FRPC" "$FRP_PROC_ROOT/$pid/exe" ;;
+		frps) ln -sfn "$FRP_TEST_FRPS" "$FRP_PROC_ROOT/$pid/exe" ;;
+		*) return 2 ;;
+	esac
 	frp_test_write_stat "$pid" "$service" 100
 }
 remove_process()
@@ -197,10 +223,11 @@ add_process 302 frps /tmp/frp/myfrps.ini
 TEST_LAUNCH_MODE=immediate
 LAUNCH_CALLS=0
 expect_check_start "both services alive" 0
+[ "$READLINK_CALLS" -eq 0 ] || fail "FRP process matching invoked unavailable readlink"
 clear_processes
 mkdir -p "$FRP_PROC_ROOT/401"
 printf '/usr/bin/frpc\000-c\000/tmp/frp/other.ini\000' > "$FRP_PROC_ROOT/401/cmdline"
-ln -sfn /usr/bin/frpc "$FRP_PROC_ROOT/401/exe"
+ln -sfn "$FRP_TEST_FRPC" "$FRP_PROC_ROOT/401/exe"
 printf 'Uid:\t0\t0\t0\t0\n' > "$FRP_PROC_ROOT/401/status"
 frp_test_write_stat 401 frpc 100
 LAUNCH_CALLS=0

@@ -117,13 +117,17 @@ frp_process_matches()
 
 	frp_match_exe_path="$frp_match_proc_dir/exe"
 	[ -L "$frp_match_exe_path" ] || return 1
-	if frp_match_exe=$(readlink "$frp_match_exe_path" 2>/dev/null); then
+	# BusyBox in this firmware omits readlink. Compare the procfs executable
+	# symlink's target inode with the installed role-specific binary instead.
+	if [ "$frp_match_exe_path" -ef "$frp_match_executable" ]; then
 		:
 	else
-		[ -d "$frp_match_proc_dir" ] || return 1
-		return 2
+		frp_match_exe_status=$?
+		case "$frp_match_exe_status" in
+			1) return 1 ;;
+			*) return 2 ;;
+		esac
 	fi
-	[ "$frp_match_exe" = "$frp_match_executable" ] || return 1
 
 	frp_match_cmdline="$frp_match_proc_dir/cmdline"
 	if [ ! -f "$frp_match_cmdline" ] || [ ! -r "$frp_match_cmdline" ]; then

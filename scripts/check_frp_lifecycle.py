@@ -385,8 +385,10 @@ require("FRP_PROCESS_LIFECYCLE_LIB='/usr/lib/process_lifecycle.sh'" in source an
 process_match = function_body(source, "frp_process_matches()")
 for marker in ('frp_match_proc_dir="$FRP_PROC_ROOT/$frp_match_pid"',
                'frp_match_exe_path="$frp_match_proc_dir/exe"',
-               'readlink "$frp_match_exe_path"',
-               '[ "$frp_match_exe" = "$frp_match_executable" ]',
+               '[ "$frp_match_exe_path" -ef "$frp_match_executable" ]',
+               'frp_match_exe_status=$?',
+               '1) return 1 ;;',
+               '*) return 2 ;;',
                'frp_match_cmdline="$frp_match_proc_dir/cmdline"',
                'frp_match_lf_count=$(LC_ALL=C wc -l < "$frp_match_cmdline" 2>/dev/null)',
                'case "$frp_match_lf_count" in', '*) return 1 ;;',
@@ -406,7 +408,7 @@ for marker in ('frp_match_proc_dir="$FRP_PROC_ROOT/$frp_match_pid"',
     require(marker in process_match, f"FRP process identity check omits {marker}")
 require(process_match.index('. "$FRP_PROCESS_LIFECYCLE_LIB"') <
         process_match.index('frp_match_start_before=$(pl_process_start_time') <
-        process_match.index('readlink "$frp_match_exe_path"') <
+        process_match.index('[ "$frp_match_exe_path" -ef "$frp_match_executable" ]') <
         process_match.index('frp_match_euid=$(awk') <
         process_match.index('frp_match_start_after=$(pl_process_start_time') <
         process_match.index('[ "$frp_match_start_before" = "$frp_match_start_after" ]'),
@@ -426,6 +428,11 @@ require("tr -cd" not in process_match and "wc -c" not in process_match and
         "FRP cmdline parser must reject embedded LF before checked NUL-to-LF conversion")
 require("CONFIG_WC=y" in busybox_config,
         "FRP procfs matcher requires the target BusyBox wc applet")
+require("CONFIG_TEST=y" in busybox_config and "# CONFIG_READLINK is not set" in busybox_config,
+        "FRP process identity must use built-in test rather than unavailable BusyBox readlink")
+require("readlink" not in process_match and "READLINK_CALLS=0" in test and
+        "FRP process matching invoked unavailable readlink" in test,
+        "FRP process matching must not depend on the optional readlink applet")
 require("# CONFIG_MKTEMP is not set" in busybox_config and "CONFIG_MKTEMP=y" not in busybox_config,
         "target BusyBox intentionally omits mktemp; FRP runtime must not depend on it")
 require("mktemp" not in source and "mktemp" not in frp_template,
