@@ -1,3 +1,12 @@
+## 2026-12-07 — Cover Transmission existing-settings durability failure at startup
+
+- Exact parent \`897365701077f21c1b88e0b30cee36aca0cbdf08\` added the missing \`create\`/\`publish\`/\`ensure\` operations to \`nvram_read_fail_closed.sh\`; AI handoff, process inventory, MiniUPnP UDP/NFQUEUE/select and 802.1x passed. The broad Process lifecycle job #47883787886 was still running through the iperf3 lifecycle group when last checked.
+- Extended the NVRAM fixture's \`ensure\` stub with deterministic status injection and added an integration case with a pre-existing \`settings.json\`: an injected EIO (status 5) must propagate, preserve the original file bytes, avoid the default generator, and prevent daemon launch. The fixture also uses a PID-unique, noclobber staging path for its publish mock.
+- This closes a coverage gap at the production call site: the path-level fixture checks the helper and static order, while this startup case proves func_start actually fails closed when a previously published settings leaf cannot be re-synced.
+- Firmware/TRX L3 and physical-router L4 remain NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Update Transmission NVRAM fixture for storage-file publication
 
 - Exact parent `db02cdcd61b6b8a693bdf8005056889c95b64488`: USB storage hotplug #47882909108 PASS after the one-write Transmission ensure trace fix; AI handoff #47882909008 PASS; MiniUPnP UDP #47882909303, NFQUEUE #47882909372, select #47882909269 and 802.1x #47882909051 PASS. Process inventory snapshot #47882909180 PASS, but the broader Process lifecycle regression #47882909174 failed at the Transmission checked-NVRAM test's successful-start case with status 90.

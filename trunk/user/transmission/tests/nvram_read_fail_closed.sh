@@ -58,7 +58,7 @@ case "$1" in
     path="/proc/self/fd/$2/$3"
     [ ! -L "$path" ] && [ -f "$path" ] || exit 40
     [ "$(stat -c '%h' "$path" 2>/dev/null)" = 1 ] || exit 31
-    exit 0
+    exit "${MOCK_ENSURE_STATUS:-0}"
     ;;
   create|publish)
     [ "$#" -eq 4 ] && [ "$4" = 600 ] || exit 90
@@ -73,8 +73,8 @@ case "$1" in
       if [ -e "$path" ] || [ -L "$path" ]; then exit 17; fi
       exit 1
     fi
-    temporary="${path}.publish.$"
-    (umask 077; cat > "$temporary") || exit 1
+    temporary="${path}.publish.$$"
+    (umask 077; set -C; cat > "$temporary") 2>/dev/null || exit 1
     chmod 0600 "$temporary" || { rm -f "$temporary"; exit 1; }
     mv -f "$temporary" "$path" || { rm -f "$temporary"; exit 1; }
     exit 0
@@ -127,7 +127,8 @@ chmod 755 "$BIN/storage_file" "$BIN/storage_tree_permissions" "$BIN/transmission
 PATH="$BIN:$PATH"
 export PATH
 export MOCK_NVRAM_LOG="$NVRAM_LOG" MOCK_START_LOG="$START_LOG" MOCK_GENERATOR_ARGS="$GENERATOR_ARGS"
-MOCK_FAIL_KEY=; MOCK_FAIL_STATUS=0; export MOCK_FAIL_KEY MOCK_FAIL_STATUS
+MOCK_FAIL_KEY=; MOCK_FAIL_STATUS=0; MOCK_ENSURE_STATUS=0
+export MOCK_FAIL_KEY MOCK_FAIL_STATUS MOCK_ENSURE_STATUS
 SVC_ROOT=1; SVC_PRIORITY=5; SVC_NAME=Transmission; SVC_PATH="$BIN/transmission-daemon"; DIR_LINK="$STORAGE_LINK"
 export SVC_ROOT SVC_PRIORITY SVC_NAME SVC_PATH DIR_LINK TEST_MEDIA_ROOT="$MEDIA_ROOT"
 reset_fixture() {
@@ -172,4 +173,23 @@ grep -Fx -- '-u' "$GENERATOR_ARGS" >/dev/null || fail "RPC username option was n
 grep -Fx 'transmission-user' "$GENERATOR_ARGS" >/dev/null || fail "RPC username was not passed"
 grep -Fx -- '-v' "$GENERATOR_ARGS" >/dev/null || fail "RPC password option was not passed"
 grep -Fx 'transmission-pass' "$GENERATOR_ARGS" >/dev/null || fail "RPC password was not passed"
+# Existing settings must be re-synced before they are trusted. If the
+# directory fsync cannot be confirmed, preserve the file but do not launch.
+reset_fixture
+printf '{"umask": 0, "marker": "pre-existing"}\n' > "$STORAGE/config/settings.json"
+MOCK_ENSURE_STATUS=5; export MOCK_ENSURE_STATUS
+if func_start > "$TEST_TMP/ensure-failure.out" 2>&1; then
+  fail "existing settings with a failed durability repair were accepted"
+else
+  actual_status=$?
+fi
+[ "$actual_status" -eq 5 ] || fail "existing settings ensure returned $actual_status, expected 5"
+[ "$(cat "$STORAGE/config/settings.json")" = '{"umask": 0, "marker": "pre-existing"}' ] ||
+  fail "failed durability repair changed pre-existing settings"
+[ ! -s "$START_LOG" ] || fail "failed settings durability repair launched Transmission"
+[ ! -s "$GENERATOR_ARGS" ] || fail "existing settings unexpectedly invoked the default generator"
+[ "$(cat "$NVRAM_LOG")" = "$(printf 'trmd_pport\ntrmd_rport')" ] ||
+  fail "existing-settings durability failure read credentials or changed NVRAM ordering"
+echo "Transmission existing settings durability failure blocks daemon startup without modifying the file: PASS"
+
 echo "Transmission checked NVRAM ports and RPC credentials fail closed before config publication and daemon launch: PASS"

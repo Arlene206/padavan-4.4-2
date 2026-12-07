@@ -3,7 +3,7 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; continue on `main` only.
-- Current main at this checkpoint: `db02cdcd61b6b8a693bdf8005056889c95b64488`. Aria2 and Transmission re-sync pre-existing configs and verified EEXIST winners through `storage_file ensure`; archive part-066 preserves the 100 oldest log records. Exact-head USB #47882909108 and AI handoff #47882909008 PASS after the previous test-log/archive corrections. MiniUPnP UDP/NFQUEUE/select #47882909303/#47882909372/#47882909269, 802.1x #47882909051 and Process inventory snapshot #47882909180 PASS. The broader Process lifecycle run #47882909174 FAILS only when its Transmission checked-NVRAM success fixture reaches the new `storage_file create` call (mock exits 90 because it lacks create/ensure/publish operations); this follow-up updates that test mock.
+- Current main at this checkpoint: `897365701077f21c1b88e0b30cee36aca0cbdf08`. The Transmission checked-NVRAM fixture now supports create/publish/ensure; exact-head AI handoff, process inventory, MiniUPnP UDP/NFQUEUE/select and 802.1x passed. The broad Process lifecycle run was still traversing independent lifecycle suites. This slice adds an integration assertion that EIO while re-syncing an existing settings file prevents daemon launch and preserves its bytes.
 - Frozen branch `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`. Never modify, force-update, or delete it.
 - PR #1 is historical, closed and unmerged. Do not resume it.
 - For every logical multi-file change: create all blobs, create one complete tree, create one parented commit, then update `main` only with `force:false` and the exact expected SHA. Never create partial file commits or force-push.
@@ -96,6 +96,8 @@ Implemented and covered in the host workflow:
 
 - Exact parent `565ace90cdb01416abb3f26ccf8e8939a05c6599`: AI handoff #47882715968 PASS; MiniUPnP select #47882716086, UDP #47882715841, NFQUEUE #47882715930 and 802.1x #47882715976 were IN_PROGRESS at last observation.
 
+- Exact parent `897365701077f21c1b88e0b30cee36aca0cbdf08`: AI handoff #47883787927, process inventory snapshot #47883788088, MiniUPnP NFQUEUE #47883788104, UDP #47883788071, select #47883787745 and 802.1x #47883787742 PASS. Process lifecycle #47883787886 was IN_PROGRESS at the last check, already past the Transmission storage-path and checked-NVRAM fixture steps and running the iperf3 lifecycle group; do not infer its final conclusion.
+
 ## Verification boundary
 
 - L1/L2 CI validates upstream Linux Aria2 1.37.0 patch application, compilation and the listed host regressions; the cross-link smoke checks that the published MIPS/uClibc toolchain can compile and link the pinned helper API.
@@ -104,10 +106,10 @@ Implemented and covered in the host workflow:
 
 ## Exact first action for the next GPT
 
-1. Check the exact-head Process lifecycle workflow after extending `nvram_read_fail_closed.sh`'s storage-file mock for `create`, `publish` and `ensure`; verify its NVRAM failure cases still block config publication and daemon launch.
-2. Recheck USB hotplug, AI handoff and the focused MiniUPnP/802.1x checks on the new SHA; do not transfer parent `db02cdcd61b6b8a693bdf8005056889c95b64488` results forward.
-3. Recheck the Aria2 1.37.0 path build and XY-C1 status, then continue the caller audit for visible-but-unsynced publication recovery. Preserve fail-closed `ensure` EIO/EINTR behavior.
-4. Firmware/TRX L3 and physical-router L4 remain NOT VERIFIED.
+1. Check exact-head Process lifecycle after the `nvram_read_fail_closed.sh` storage-file mock extension and the new existing-settings ensure-EIO integration case. Confirm no settings mutation, generator invocation, or daemon launch on ensure failure.
+2. Recheck USB hotplug, AI handoff and triggered sibling workflows on the new SHA; do not transfer statuses from parent 8973657.
+3. Continue Transmission/Aria2 caller fixture audit for storage_file create/publish/ensure, retaining safe leaf checks and nonzero error propagation.
+4. Continue caller review for visible-but-unsynced publication recovery. Firmware/TRX L3 and physical-router L4 remain NOT VERIFIED.
 
 # Cross-session execution mandate
 
