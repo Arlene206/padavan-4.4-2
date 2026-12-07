@@ -977,6 +977,7 @@ done
   fi
   [ "$adg_test_argv_race_status" -eq 1 ] || exit 1
   [ "$(cat "$TEST_ADG_EXEC_STAT_COUNT")" -eq 2 ] || exit 1
+  rm -rf "$ADG_PROC_ROOT/24700"
 ) || fail "same-executable execve argv change after initial read was accepted"
 
 # A procfs cmdline read error while the PID directory remains present is
@@ -990,6 +991,7 @@ done
     adg_test_cmdline_read_status=$?
   fi
   [ "$adg_test_cmdline_read_status" -eq 2 ] || exit 1
+  rm -rf "$ADG_PROC_ROOT/24701"
 ) || fail "procfs cmdline read failure was not kept UNKNOWN"
 echo "AdGuardHome procfs cmdline read error remains UNKNOWN: PASS"
 
@@ -1005,6 +1007,7 @@ echo "AdGuardHome procfs cmdline read error remains UNKNOWN: PASS"
     adg_test_trailing_argv_status=$?
   fi
   [ "$adg_test_trailing_argv_status" -eq 1 ] || exit 1
+  rm -rf "$ADG_PROC_ROOT/24702"
 ) || fail "empty trailing argv was dropped during command-line validation"
 echo "AdGuardHome trailing empty argv is rejected: PASS"
 

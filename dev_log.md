@@ -1,3 +1,11 @@
+## 2026-12-07 — Clean AdGuardHome procfs fixtures and restore roadmap size margin
+
+- Exact SHA `56097e7a41c47b4c069c228f9c978e1153008773` passed shell syntax, the cmdline-read-error UNKNOWN case, trailing-empty-argv rejection, Process inventory and process identity. Config-security then failed at its later multi-PID assertion because three synthetic procfs PIDs remained visible after their isolated race/error tests.
+- Added cleanup for PIDs 24700, 24701 and 24702 after each isolated assertion. AI docs found the roadmap at 131,196 bytes; condensed the AdGuardHome and PID-1 status rows while retaining current outcomes and reducing the file below its hard cap.
+- Parent main SHA: `56097e7a41c47b4c069c228f9c978e1153008773`. Corrected config/AI exact-head reruns and same-source XY-C1 are required. No local or hardware test was run.
+
+---
+
 ## 2026-12-07 — Preserve AdGuardHome cmdline read errors and empty argv
 
 - The exact AdGuardHome host suite and process-identity suite passed after the previous fixture corrections; the same production source also completed XY-C1 Build/TRX/artifact on `bfb55c2fc2bc60cb75979084e3b7cdc637968b42`.

@@ -10,14 +10,11 @@
 
 ---
 
-
 ## 2026-12-06 — Journal WINS-only Samba configuration publication
 
 - `start_wins()` journals passdb/config publication under account → Samba locks with PREPARED rollback. GNU89 + source contract PASS #47716033114 on `750e4f26885993cff254bae7bbe0588e610bdfed`; XY-C1 pending, L4 NOT VERIFIED.
 
 ---
-
-
 
 ## 2026-12-06 — Reject unsupported explicit DHCPv6 DUID type arguments
 
@@ -198,7 +195,6 @@ Parent main: `8d89b59eed67f1850d47391a8316c087d8d9cb8e`. Removed the optional `c
 
 Next: validate Entware exact-SHA Process and XY-C1 Actions, then proceed to another caller-backed fix.
 
-
 ---
 
 ## 2026-12-02 — Cross-daemon identity hardening checkpoint
@@ -214,7 +210,6 @@ Next: validate Entware exact-SHA Process and XY-C1 Actions, then proceed to anot
 - AI handoff documentation contract #47013273661 PASS on latest documentation main `256f7e6e34aea530c77a1ff8b87382990f47c177` (the prior missing-heading failure was corrected and rerun #47013159504 PASS).
 
 ---
-
 
 ## 2026-12-02 — Close JFile sync and UDB record-rollback stream-pair gaps
 
@@ -507,7 +502,6 @@ Next: validate Entware exact-SHA Process and XY-C1 Actions, then proceed to anot
 
 - The shared BusyBox 1.24 board config disabled `CONFIG_ASH_CMDCMD`, but Transmission, Aria2 and the shared process helper rely on `command -v`. Firmware ash reported `command: not found`, forcing fail-closed process checks to UNKNOWN despite the `stat` applet being present. Enabled `CONFIG_ASH_CMDCMD=y`; Storage CI asserts the option is enabled/not disabled and exercises `command -v stat` plus `stat -L -c` through the exact launcher PATH. Exact SHA `25b0f34`: USB storage #46081670821, Process #46081670853 and AI docs #46081670826 PASS; XY-C1 Build/TRX/artifact pending at last poll.
 
-
 ## 2026-11-28 — Block Aria2 storage symlink redirection
 
 - Reject symlinked Aria2 config/download directories and config/session files before privileged file creation, secret migration or recursive permission changes; recheck directories created by the launcher. Host regression is wired into the USB storage workflow.
@@ -523,7 +517,6 @@ Next: validate Entware exact-SHA Process and XY-C1 Actions, then proceed to anot
 ## 2026-11-28 — iperf3 fail-closed process discovery
 
 - Replaced the pidof-only status-1/empty-output ABSENT shortcut with the shared complete-procfs tri-state scanner. Added regressions for omitted live daemons, stop postconditions, incomplete inventory refusal, and confirmed absence. Exact reruns pending after correcting the test's shell invocation.
-
 
 ## 2026-11-28 — Bind Shadowsocks watchdog health to executable identity
 
@@ -560,7 +553,6 @@ Next: validate Entware exact-SHA Process and XY-C1 Actions, then proceed to anot
 - Regression covers mode, symlink/FIFO/type and permission failures, exact argv, and persistent sentinel retention after no-process/graceful/forced stop. Exact-head AdGuardHome/Process/XY-C1 validation pending; hardware L4 NOT VERIFIED.
 
 ---
-
 
 ## 2026-11-25 — VPN DNS replace mode
 
@@ -722,7 +714,6 @@ Next: validate Entware exact-SHA Process and XY-C1 Actions, then proceed to anot
 
 - JS 输出安全基线：`51bd80e`；HTTPD 51/51、Process 5/5 PASS；XY-C1 待覆盖此 SHA。
 
-
 ---
 
 ## 2026-11-23 状态增量：DDNS JavaScript 输出上下文
@@ -771,8 +762,6 @@ Current implementation checkpoint (2026-11-23):
 
 Current implementation checkpoint (2026-11-23):
 - AP-client WISP detection now uses checked per-band NVRAM reads for mode, radio-enable, WISP flag and SSID. USB modem auto-start/device selection and AP-client WAN recovery paths propagate UNKNOWN WISP identity rather than treating it as absent. USB modem #45213624031 and #45213993738 plus Process #45213993599, Firewall #45213993561 and XY-C1 preflight #45213993569 were blocked by the same new checker expected-string whitespace mismatch; corrected literals and exact-SHA reruns pending.
-
-
 
 Current implementation checkpoint (2026-11-23):
 - Raw USB printer startup checks the detached p910nd child as `p9100d`. Exact Process #45210393886, USB storage #45210396834, Process inventory #45210393909, AI docs #45210393826, USB modem #45210393790 and NVRAM #45210393769 all PASS on `bea2a85`; XY-C1 #45210393797 was still at Build, with TRX/artifact pending.
@@ -823,7 +812,7 @@ Current implementation checkpoint (2026-11-23):
 | SmartDNS resolver / managed DNSMasq integration | L3 VERIFIED — PROCFS FALSE-NEGATIVE FIX | If pidof returns 1/empty, consult shared procfs tri-state; incomplete/unreadable inventories stay UNKNOWN, while a complete no-match scan is ABSENT. | Process #46509647242 and DNSMasq #46509646986 PASS on checker/docs descendant `cb0fd2f`; XY-C1 #46509315446 Build/TRX/artifact PASS on production helper SHA `aa3b133` (artifact `15421639088`, 12,876,727 bytes). | Target MIPS firmware/TRX L3 verified for `aa3b133`; physical router L4 remains NOT VERIFIED. |
 | Shadowsocks / DNSMasq domain integration | L3 VERIFIED — PRIVATE CONFIG/GFWLIST STAGING WITHOUT DISABLED MKTEMP | The board disables CONFIG_MKTEMP; all six production staging sites now use bounded exclusive 0700 sibling directories, caller-umask restoration, named cleanup, same-filesystem atomic publication and rollback. | Production source SHA d205e1e9381f49f48056e59099bf2fb605fbe126: Shadowsocks #46647533204, Process inventory #46647533104, AI #46647533113 and XY-C1 #46647532866 PASS; XY Build/TRX/artifact #15490046524. DNSMasq checker-only follow-up ce735fdf20550c96f083147bf9d6e98407807aaf passed #46648072599 after its predecessor exposed a stale mktemp expectation. | MIPS firmware/TRX L3 verified for the production source; physical-router L4 NOT VERIFIED. |
 | ZeroTier add-on lifecycle | L2 HOST/ACTIONS VERIFIED — EXECUTABLE-ONLY SAME-ARGV RACE CLOSED | Procfs identity checks re-read executable after the final argv snapshot, catching execve that preserves PID/start_time and argv but changes the image. Operation-wide route/firewall serialization remains in place. The exact regression logged `post-snapshot executable-same-argv change cannot authorize a signal: PASS`. | ZeroTier lifecycle #47595788098 completed SUCCESS on exact source `dc4f7c9b35942256fb685046fce6dc75a867de30`; live overlay and hardware-router L4 remain unverified. |
-| AdGuardHome add-on / config and lifecycle | PARTIAL / AUDITING — CONFIG/DNS/FIREWALL TRANSACTIONS, SERIALIZED LIFECYCLE + FINAL ARGV/READ-STATUS VALIDATION (THIS SUBSLICE PENDING) | Secret config/DNSMasq staging remain private/atomic and lifecycle transitions are serialized. Process identity validates exact `-c/-w/-v` argv on both sides of the final executable stat; cmdline read failures remain UNKNOWN and trailing empty argv is not dropped. | AdGuardHome config #47740879951, Process #47740879988, AI #47740879966 and XY-C1 #47740880021 Build/TRX/artifact PASS on exact bfb SHA; dedicated process identity #47740763054 PASS on unchanged test at 9c. This commit's read-error/empty-argv regressions pending exact-head rerun. Hardware L4 NOT VERIFIED. |
+| AdGuardHome add-on / config and lifecycle | PARTIAL / AUDITING — CONFIG/DNS/FIREWALL + PROCFS ARGV HARDENING | Private atomic config/DNS staging; serialized lifecycle; exact argv/exe/start_time checks; cmdline I/O errors UNKNOWN; empty args preserved. | bfb config/Process/AI/XY-C1 PASS; identity #47740763054 PASS on unchanged 9c test. 5609 I/O tests PASS, suite later failed on leaked fake PIDs; cleanup rerun pending. L4 unverified. |
 | AliyunDrive WebDAV add-on lifecycle | L2 / EXACT-PID LIFECYCLE — COMM-NAME-INDEPENDENT PROCFS ENUMERATION; PID-GENERATION/UID REVALIDATION ON NO-IMAGE SKIPS | Zombies/kernel threads are excluded only after fresh procfs stat still shows no userspace image and UID/starttime remain stable, preventing PID-reuse false ABSENT. | Exact #4e lifecycle shell regression PASS (including both zombie→live generation-reuse cases); Python source checker FAIL only because its matcher omitted continued lines and the new marker list was inserted as extra arguments. THIS COMMIT fixes source-call matching and marker composition; exact-head rerun pending. AliyunDrive L3 pending. Physical L4 unverified. |
 | AliDDNS dynamic DNS / AliDNS API | PARTIAL — HTTPS + HMAC EVP_MAC; CHECKED NVRAM / DNS / KEEPER LIFECYCLE; PRIVATE-STAGE CA + CApath LINKS; RETRY LOCK ATOMIC NO-FOLLOW RENAME | Config fingerprint is compared read-only and committed only after successful old-keeper shutdown; failed close/write keeps reconfiguration retryable. | Exact #5b shell/API/IPv4/IPv6/DNS/custom-script/lifecycle/CA/HMAC regression suite PASS; source contract initially failed only because its host-test marker was stale after improved lifecycle assertions. THIS COMMIT refreshes the marker and makes branch-order slicing use actual newline delimiters. Exact-head rerun pending. XY-C1 #47667866384 Build in progress against product source #ae68adcf; TRX/artifact pending. Current L3/L4 NOT VERIFIED. |
 | DNS Forwarder add-on lifecycle | PARTIAL / CWD-SAFE SERIALIZED START/STOP/RESTART + RC SHUTDOWN REGISTRATION L1/L2 VERIFIED ON `8b63b6ea` | The add-on validates lock paths, confirms ambiguous pidof absence via shared procfs inventory, and keeps start/stop fail-closed. RC `stop_services()` registers the existing stop wrapper under `APP_DNSFORWARDER`; failure reaches shutdown persistence and firmware-update abort gates. | Process `44006695435`, launch-path `44006695180`, and same-source XY-C1 `44006695535` passed through Build/TRX/artifact. XY-C1 path filter now covers DNS Forwarder; Build/TRX/artifact, BusyBox MIPS, live DNS and hardware L4 remain unverified. |
@@ -850,7 +839,7 @@ Current implementation checkpoint (2026-11-23):
 | VPN server / PPTP / L2TP / OpenVPN | L2 HOST/ACTIONS VERIFIED — PEER-NAME FAIL-CLOSED CALLBACKS + TRI-STATE TUN/TAP + OPENVPN CERTIFICATE PUBLICATION HARDENING; XY-C1 L3 PENDING | OpenVPN certificate generation now validates canonical 1–36500 day lifetimes; preserves reused private/TLS keys and last-good CSR/certificates on failed repair/renewal; rejects newly generated RSA keys that cannot be verified or are below 2048 bits; stages CSR/cert/DH material privately and revalidates target identity before publish. DH creation refuses to overwrite a raced regular-file destination. | Exact OpenVPN certificate workflow #47607787517 PASS on source SHA `49155286e9b10d2c4d38f2c2a6a1d4019bbb7623`, including shell syntax and injected destination races. Exact XY-C1 #47607787549 on the same SHA remains the firmware L3 gate; require Build, TRX verification and artifact upload. | Target BusyBox/ash runtime, MIPS/uClibc and physical router L4 remain unverified. |
 | VPN client / PPTP / L2TP / OpenVPN | L3 VERIFIED — CROSS-PROTOCOL OPENVPN OWNER PREFLIGHT | VCL1 route intents remain atomically persisted in private `/tmp/vpnc/route.lease`; authenticated callbacks apply/remove exact routes under the shared lifecycle lock. The start gate checks independent OpenVPN client PID identity regardless of selected PPTP/L2TP/OpenVPN profile before replaying PPP route state. RUNNING is an idempotent no-op, UNKNOWN blocks destructive replay/startup, and only all-ABSENT ownership permits a new client. Regression covers cross-protocol RUNNING/UNKNOWN/ABSENT outcomes. | VPN lifecycle #47501462355 PASS on main ancestor `8ddc4238895de3d2dab94832446c15ec8f1eb84f` (34 steps). Exact product-source XY-C1 #47501281765 PASS on `04d93cbcc2ea12c4560c0f51843da0aee09657ab`: Build, TRX verification and artifact upload PASS (artifact #15924893281, 12,939,294 bytes). The test tree includes this production change. Router runtime/L4 NOT VERIFIED. |
 | DDNSTO lifecycle | L3 VERIFIED — PROCFS PID-GENERATION SNAPSHOT | Start/restart retain checked NVRAM preflight, lifecycle lock, tri-state discovery, UID/executable-inode identity and immutable PID/starttime signal snapshots. UID/executable metadata is bracketed by shared procfs starttime reads; a replaced PID is skipped and cannot receive a signal. | Exact DDNSTO #47529938757, Process inventory #47529938750 and AI handoff #47529938699 PASS on `e8beac482d5cdd98976aa9548fa499b14440a0f8`; XY-C1 #47529938657 passed Build, TRX verification and artifact upload on that same SHA. Physical-router L4 remains NOT VERIFIED. |
-| PID 1 notifications / firmware update | P1 / STATUS PROPAGATION + MINIUPNPD STOP GATE + FIRST-ERROR PRESERVATION | `flash_firmware()` explicitly invokes checked `stop_upnp()` because MiniUPnPd is outside `stop_services(0)`; failure aborts before storage persistence/MTD. The process-lifecycle source contract now requires stop ordering, sticky first errno and the pre-persistence gate. | Process inventory on `721ce2f` PASS; updated source contract #46522609305 on `4f68b9e` was in progress. XY-C1 #46522108108 still building the later production source; physical flash/L4 NOT VERIFIED.  `firmware_update_restore_misc_services()` now restores watchdog, GPIO button and optional SkipDBv2 on the four post-`stop_misc()` abort paths while preserving the initiating errno. Source `4cab3a9`: GPIO #47044550919 and SkipDB #47044551419 passed; Process #47044551246 and HTTPD #47044551004 exposed stale consumers, repaired on descendant `0231906` (its affected Actions were still in progress at the last check).  Firmware abort now restores the pre-existing `detect_wan` gateway monitor via tri-state inventory and readiness-aware start (source `04b4c0b`). Exact-source XY-C1 #47048323254 is completed/success; see handoff for the head SHA. |
+| PID 1 notifications / firmware update | P1 / STATUS PROPAGATION + MINIUPNPD STOP GATE + FIRST-ERROR PRESERVATION | Firmware update checks MiniUPnPd stop before persistence/MTD and preserves the first errno. Abort paths restore watchdog/GPIO/SkipDBv2 and the prior detect_wan gateway monitor through tri-state inventory/readiness. | Source 04b4c0b contains detect_wan restore; XY-C1 #47048323254 completed successfully. Earlier GPIO/SkipDB regressions #47044550919/#47044551419 passed; hardware flash L4 unverified. |
 | Legacy RC wrappers (scutclient / mentohust) | L2 VERIFIED — PRIVATE ATOMIC MENTOHUST CONFIG + LF/CR INJECTION REJECTION PASS ON `4f54d9f0b861091c884459bd178ab4b966439719`; XY-C1 L3 PENDING | PID-file wrappers use shared tri-state lifecycle helpers. MentoHUST configuration generation now uses umask 077, fixed literal key/value serialization, mode-0600 same-directory temporary files, atomic rename, current-UID ownership validation and symlink/directory refusal; reused regular configs are restricted before launch. Exact-head legacy wrapper `44415470631`, AI handoff docs `44415470654`, process inventory `44415470822` and process lifecycle fail-closed regression `44415470569` all SUCCESS on production source SHA `4f54d9f`. | XY-C1 run `44415470536` on that exact SHA was still IN_PROGRESS at last poll; no L3 claim until Build, TRX and artifact succeed. BusyBox target runtime and physical-router L4 remain NOT VERIFIED. |
 | ttyd web terminal service | L3 VERIFIED — TRI-STATE LIFECYCLE + DETACHED-CHILD START ROLLBACK | Shared helper tri-state RUNNING/ABSENT/UNKNOWN gates duplicate starts and stop/restart. After detached launch, failed readiness triggers `pl_stop_named ttyd 3 2`; UNKNOWN is never signalled, RUNNING is stopped with a fresh ABSENT postcondition, and cleanup status is logged separately while the original readiness error is preserved. | Process lifecycle umbrella #46688427649 PASS on descendant test SHA `d8f9c95e78c9e0ef712fc7489c354864a79423e9`. Production-source XY-C1 #46686358116 PASS on exact source SHA `7638c3e328c91c106e0aeb945b69a3c7f3b36910`, including Build, TRX verification and artifact upload (12,890,676 bytes). L3 VERIFIED; BusyBox/MIPS live terminal behavior and physical L4 unverified. |
 | BusyBox archive extraction | PARTIAL / TAR SIZE + PAX SPAN HARDENED; NULL/EMPTY SYMLINK TARGET REJECTION ADDED | TAR octal/base-256 sizes are bounded by OFF_T_MAX before signed off_t conversion. PAX record lengths are checked against remaining allocated header bytes before cursor arithmetic. This source slice rejects NULL/empty symbolic-link targets before filesystem operations and before invalid %s diagnostics; GNU89 policy tests and archive fixtures cover negative sizes, malformed 4 GiB PAX spans followed by a valid member, and empty-linkname symlinks. | TAR size storage #46529490827 PASS and XY-C1 #46529788102 Build/TRX/artifact PASS (artifact 15432201817). PAX storage #46530587423 PASS and exact XY-C1 #46530587338 Build/TRX/artifact PASS (artifact 15432975651). The empty-target slice is the next exact-SHA validation. |
@@ -883,8 +872,6 @@ Current implementation checkpoint (2026-11-23):
 - Uploaded ZeroTier planet import: replaced direct `cp -f`/unconditional upload deletion and ignored NVRAM status with a private staged writer plus hard-link rollback. Symlink/nonregular input is refused; disk and NVRAM updates now roll back together on persistence failure, empty uploads remove both values, and upload deletion follows success only. Exact-host regressions cover success, empty file, symlink source, failed NVRAM commit and rename failure. Exact Actions pending.
 
 - Uploaded planet rollback: preserve the previous NVRAM value in a mode-0600 recovery snapshot and retain the transaction directory if compensation fails; regressions cover snapshot content/permissions. Parent `ab6c532` ZeroTier run `44659276399` PASS; exact checker/XY-C1 follow-up pending.
-
-
 
 - VERIFIED L2 — ZeroTier planet import: cleanup failures return nonzero; committed file/NVRAM and old snapshots preserved. ZeroTier/AI/Process/WAN PASS on `b585247`; XY-C1 pending.
 
