@@ -3,7 +3,7 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; continue on `main` only.
-- Current main at this checkpoint: `8df82b7d4719bf1aed6fbd1f53611cc24d3568ca`. Aria2 default-config creation accepts only a verified EEXIST winner; Transmission defaults use descriptor-relative fsyncing `storage_file` create/publish instead of shell `mv`. The latest commit corrected the host CLI injection allowlist so the Transmission settings publish-failure assertion reaches its intended failure path.
+- Current main at this checkpoint: `42231b78a953036faa85d74573c90d7a0b983252`. Aria2 and Transmission default-config publication fail closed on non-EEXIST errors; storage-file no-replace cleanup errors cannot masquerade as EEXIST. Exact-head storage-file, USB hotplug, AI handoff and sibling Actions passed; XY-C1 was still running at observation.
 - Frozen branch `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`. Never modify, force-update, or delete it.
 - PR #1 is historical, closed and unmerged. Do not resume it.
 - For every logical multi-file change: create all blobs, create one complete tree, create one parented commit, then update `main` only with `force:false` and the exact expected SHA. Never create partial file commits or force-push.
@@ -86,7 +86,11 @@ Implemented and covered in the host workflow:
 - Exact parent `03bcf88fb499f45410e326a01b46a01fa6871175`: Process inventory #47876729662 PASS; Aria2 path confinement #47876729409 and USB storage hotplug #47876729654 were IN_PROGRESS at the last observation.
 
 - Exact parent `778a6d745d5bc8392a64fe033b0d5792c09014ff`: storage-file #47877559761 PASS; AI handoff #47877560062 PASS; USB hotplug #47877559949 FAIL only at the Transmission publish-failure scenario. Root cause: `storage_file_ops_test_injected_status()` ignored every name except `aria2.conf`, so `STORAGE_TEST_MV_STATUS=9` was not injected for Transmission's `settings.json`; the launcher then correctly saw no simulated publish failure. This commit scopes the same fixture injection to both supported settings leaves. Process #47877559872, HTTPD #47877561233, AP/router #47877560280, 802.1x #47877562432 and MiniUPnP #47877567358/#47877560947/#47877560433 PASS; NVRAM #47877560118 and XY-C1 #47877559939 were still running at last check.
-- Exact parent `8df82b7d4719bf1aed6fbd1f53611cc24d3568ca`: AI handoff #47878202100 and Process inventory #47878202026 PASS; HTTPD #47878201967, AP/router #47878201836, 802.1x #47878201886 and MiniUPnP #47878201917/#47878201970/#47878201770 PASS. USB storage hotplug #47878201769, NVRAM #47878202103 and XY-C1 #47878201957 were IN_PROGRESS at last observation; do not carry status forward.
+- Exact parent `8df82b7d4719bf1aed6fbd1f53611cc24d3568ca`: AI handoff #47878202100, Process inventory #47878202026, USB hotplug #47878201769, NVRAM #47878202103, HTTPD #47878201967, AP/router #47878201836, 802.1x #47878201886 and MiniUPnP #47878201917/#47878201970/#47878201770 PASS; XY-C1 #47878201957 was still IN_PROGRESS at last observation.
+
+- Exact parent `42231b78a953036faa85d74573c90d7a0b983252`: storage-file #47879682633, USB hotplug #47879682540, AI handoff #47879682586, NVRAM #47879682576, Process #47879682458, HTTPD #47879682411, AP/router #47879682647, 802.1x #47879682539 and MiniUPnP #47879682515/#47879682548/#47879682621 PASS; XY-C1 #47879682421 was still IN_PROGRESS at last observation.
+
+- Exact parent `d14b2c5485beca80de54477c6ba939e5d7cbdc6a`: storage-file #47878995832, AI handoff #47878995585, USB hotplug #47878995732, NVRAM #47878995876, Process #47878995706, HTTPD #47878995648, AP/router #47878995627, 802.1x #47878995521 and MiniUPnP #47878995466/#47878995621/#47878995696 PASS; XY-C1 #47878995592 PASS.
 
 ## Verification boundary
 
@@ -96,11 +100,10 @@ Implemented and covered in the host workflow:
 
 ## Exact first action for the next GPT
 
-1. Check exact-head USB storage hotplug after the `settings.json` injection correction; recheck storage-file ASan/UBSan and AI archive-integrity if triggered. Never transfer status between SHAs.
-2. Confirm the persistent no-replace unlink-error regression on its exact new SHA. If it exposes a different state than documented, fix the helper/test before extending callers.
-3. Check the exact-head no-replace race/cleanup regression; ensure cleanup errors cannot masquerade as EEXIST and all destination/temp postconditions remain as documented.
-4. Continue caller-level review for cleanup after visible-but-unsynced publication; preserve EIO/EINTR fail-closed behavior and do not assume a reported failure rolled back the visible destination.
-4. Preserve the frozen backup and use one atomic non-forced compare-and-swap commit per logical slice. Firmware/TRX L3 and physical-router L4 remain NOT VERIFIED.
+1. Check exact-head Aria2 and Transmission caller regressions for existing-config/EEXIST-winner durability repair through `storage_file ensure`; verify EIO from repair prevents daemon launch. Recheck storage-file ASan/UBSan and AI archive-integrity on the new SHA.
+2. If a service caller test fails, inspect its exact job log and fix the production or fixture defect without weakening fail-closed behavior. Pending XY-C1 or sibling jobs do not block independent work.
+3. Continue caller audit for other files trusted after a previous visible-but-unsynced publication. Keep EIO/EINTR semantics explicit and do not assume failed publication rolled back the visible name.
+4. Preserve the frozen backup; use one atomic non-forced CAS commit per logical slice. Firmware/TRX L3 and physical-router L4 remain NOT VERIFIED.
 
 # Cross-session execution mandate
 

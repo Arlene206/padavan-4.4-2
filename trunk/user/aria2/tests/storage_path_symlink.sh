@@ -24,19 +24,29 @@ STORAGE_FILE_STUB="$TMP_DIR/storage-file-stub"
 STORAGE_FILE_STUB_LOG="$TMP_DIR/storage-file-stub.log"
 cat > "$STORAGE_FILE_STUB" <<'STUB'
 #!/bin/sh
-[ "$#" -eq 3 ] && [ "$1" = exists ] &&
-[ "$2" = 7 ] && [ "$3" = aria2.conf ] || exit 90
-printf '%s\n' "$*" >> "$ARIA_TEST_FILE_OPS_LOG" || exit 91
-exit "${ARIA_TEST_EXISTS_STATUS:-0}"
+case "$1" in
+    exists)
+        [ "$#" -eq 3 ] && [ "$2" = 7 ] && [ "$3" = aria2.conf ] || exit 90
+        printf '%s\n' "$*" >> "$ARIA_TEST_FILE_OPS_LOG" || exit 91
+        exit "${ARIA_TEST_EXISTS_STATUS:-0}"
+        ;;
+    ensure)
+        [ "$#" -eq 4 ] && [ "$2" = 7 ] && [ "$3" = aria2.conf ] && [ "$4" = 0600 ] || exit 90
+        printf '%s\n' "$*" >> "$ARIA_TEST_FILE_OPS_LOG" || exit 91
+        exit "${ARIA_TEST_ENSURE_STATUS:-0}"
+        ;;
+esac
+exit 90
 STUB
 chmod 700 "$STORAGE_FILE_STUB"
 ARIA_FILE_OPS="$STORAGE_FILE_STUB"
 ARIA_TEST_FILE_OPS_LOG="$STORAGE_FILE_STUB_LOG"
 ARIA_TEST_EXISTS_STATUS=0
-export ARIA_FILE_OPS ARIA_TEST_FILE_OPS_LOG ARIA_TEST_EXISTS_STATUS
+ARIA_TEST_ENSURE_STATUS=0
+export ARIA_FILE_OPS ARIA_TEST_FILE_OPS_LOG ARIA_TEST_EXISTS_STATUS ARIA_TEST_ENSURE_STATUS
 aria_config_create_race_is_safe 17 || fail "safe EEXIST winner was rejected"
-[ "$(cat "$STORAGE_FILE_STUB_LOG")" = "exists 7 aria2.conf" ] ||
-    fail "EEXIST did not validate the exact config leaf"
+[ "$(cat "$STORAGE_FILE_STUB_LOG")" = "$(printf 'exists 7 aria2.conf\nensure 7 aria2.conf 0600')" ] ||
+    fail "EEXIST winner was not re-synced through ensure"
 
 : > "$STORAGE_FILE_STUB_LOG"
 for failed_status in 4 5 13; do
@@ -46,6 +56,16 @@ for failed_status in 4 5 13; do
 done
 [ ! -s "$STORAGE_FILE_STUB_LOG" ] ||
     fail "non-EEXIST publication failure performed a misleading winner check"
+
+ARIA_TEST_ENSURE_STATUS=5
+: > "$STORAGE_FILE_STUB_LOG"
+if aria_config_create_race_is_safe 17; then
+    fail "EEXIST winner with failed durability repair was accepted"
+fi
+[ "$(cat "$STORAGE_FILE_STUB_LOG")" = "$(printf 'exists 7 aria2.conf\nensure 7 aria2.conf 0600')" ] ||
+    fail "EEXIST winner durability repair was not attempted"
+ARIA_TEST_ENSURE_STATUS=0
+: > "$STORAGE_FILE_STUB_LOG"
 
 ARIA_TEST_EXISTS_STATUS=1
 if aria_config_create_race_is_safe 17; then
@@ -59,7 +79,7 @@ fi
     fail "EEXIST winner validation did not run for both collision cases"
 ARIA_FILE_OPS=/sbin/storage_file
 export ARIA_FILE_OPS
-unset ARIA_TEST_FILE_OPS_LOG ARIA_TEST_EXISTS_STATUS
+unset ARIA_TEST_FILE_OPS_LOG ARIA_TEST_EXISTS_STATUS ARIA_TEST_ENSURE_STATUS
 
 MEDIA_ROOT="$TMP_DIR/media"
 VOLUME_ROOT="$MEDIA_ROOT/volume"
@@ -209,6 +229,7 @@ config_owner_line=$(grep -n -F 'if ! /sbin/storage_tree_permissions 7 "$aria_con
 tree_validate_line=$(grep -n -F 'if ! /sbin/storage_tree_permissions 7 - -; then' "$SCRIPT" | cut -d: -f1)
 ensure_line=$(grep -n -F '"$ARIA_FILE_OPS" ensure 7 incomplete.lst 0666' "$SCRIPT" | cut -d: -f1)
 config_exists_line=$(grep -n -F 'if "$ARIA_FILE_OPS" exists 7 aria2.conf' "$SCRIPT" | cut -d: -f1)
+config_ensure_line=$(grep -n -F 'if "$ARIA_FILE_OPS" ensure 7 aria2.conf 0600; then' "$SCRIPT" | cut -d: -f1)
 config_create_line=$(grep -n -F '"$ARIA_FILE_OPS" create 7 aria2.conf 600 <<EOF' "$SCRIPT" | cut -d: -f1)
 config_create_guard_line=$(grep -n -F 'if ! aria_config_create_race_is_safe "$aria_config_create_status"; then' "$SCRIPT" | cut -d: -f1)
 permissions_line=$(grep -n -F '/sbin/storage_tree_permissions 9 - 777' "$SCRIPT" | cut -d: -f1)
@@ -279,7 +300,9 @@ fi
     [ "$tree_validate_line" -lt "$ensure_line" ] ||
     fail "Aria config must be pinned, made private, owner-locked, and strictly validated before leaf access"
 [ "$ensure_line" -lt "$config_exists_line" ] || fail "session list must be ensured before config inspection"
-[ "$config_exists_line" -lt "$config_create_line" ] || fail "config presence must be checked before atomic default creation"
+[ -n "$config_ensure_line" ] && [ "$config_exists_line" -lt "$config_ensure_line" ] &&
+    [ "$config_ensure_line" -lt "$config_create_line" ] ||
+    fail "existing config must be re-synced before it is used or a default is created"
 [ -n "$config_create_guard_line" ] && [ "$config_create_line" -lt "$config_create_guard_line" ] &&
     [ "$config_create_guard_line" -lt "$secure_rpc_line" ] ||
     fail "only a verified EEXIST race may recover from default config publication"

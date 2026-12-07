@@ -30,6 +30,12 @@ case "$1" in
         [ -f "$TRANSMISSION_TEST_CONFIG_FILE" ] && exit 0
         exit 1
         ;;
+    ensure)
+        [ "$#" -eq 4 ] && [ "$2" = 5 ] && [ "$3" = settings.json ] && [ "$4" = 600 ] || exit 90
+        printf '%s\\n' "$*" >> "$TRANSMISSION_TEST_LOG" || exit 91
+        [ -f "$TRANSMISSION_TEST_CONFIG_FILE" ] || exit 1
+        exit "${TRANSMISSION_TEST_ENSURE_STATUS:-0}"
+        ;;
     create|publish)
         [ "$#" -eq 4 ] && [ "$2" = 5 ] &&
         [ "$3" = settings.json ] && [ "$4" = 600 ] || exit 90
@@ -53,9 +59,10 @@ CONFIG_FILE="$TRANSMISSION_TEST_CONFIG_FILE"
 DIR_CFG="$TRANSMISSION_TEST_DIR"
 TRANSMISSION_TEST_CREATE_STATUS=0
 TRANSMISSION_TEST_PUBLISH_STATUS=0
+TRANSMISSION_TEST_ENSURE_STATUS=0
 export TRANSMISSION_FILE_OPS CONFIG_FILE DIR_CFG
 export TRANSMISSION_TEST_CONFIG_FILE TRANSMISSION_TEST_LOG
-export TRANSMISSION_TEST_CREATE_STATUS TRANSMISSION_TEST_PUBLISH_STATUS
+export TRANSMISSION_TEST_CREATE_STATUS TRANSMISSION_TEST_PUBLISH_STATUS TRANSMISSION_TEST_ENSURE_STATUS
 
 # First-time create succeeds and removes the private generator output.
 CONFIG_TMP="$TMP_DIR/settings-create"
@@ -79,8 +86,30 @@ TRANSMISSION_TEST_CREATE_STATUS=17
 : > "$TRANSMISSION_TEST_LOG"
 transmission_publish_settings_file || fail "safe EEXIST winner was rejected"
 [ "$(cat "$CONFIG_FILE")" = "concurrent-winner" ] || fail "EEXIST race overwrote the winner"
-[ "$(cat "$TRANSMISSION_TEST_LOG")" = "$(printf 'create 5 settings.json 600\nexists 5 settings.json')" ] ||
-    fail "EEXIST did not validate the target leaf"
+[ "$(cat "$TRANSMISSION_TEST_LOG")" = "$(printf 'create 5 settings.json 600\nexists 5 settings.json\nensure 5 settings.json 600')" ] ||
+    fail "EEXIST winner was not re-synced through ensure"
+
+# Do not accept a visible EEXIST winner if its durability repair fails.
+CONFIG_TMP="$TMP_DIR/settings-race-eio"
+printf 'losing-settings\n' > "$CONFIG_TMP"
+CONFIG_TMP_OWNED=1
+transmission_settings_present=0
+TRANSMISSION_TEST_CREATE_STATUS=17
+TRANSMISSION_TEST_ENSURE_STATUS=5
+: > "$TRANSMISSION_TEST_LOG"
+if transmission_publish_settings_file; then
+    fail "EEXIST winner with failed durability repair was accepted"
+else
+    transmission_test_status=$?
+fi
+[ "$transmission_test_status" -eq 5 ] || fail "EEXIST winner ensure EIO was not preserved"
+[ "$(cat "$CONFIG_FILE")" = "concurrent-winner" ] || fail "failed EEXIST repair overwrote the winner"
+[ -f "$CONFIG_TMP" ] && [ "$CONFIG_TMP_OWNED" -eq 1 ] || fail "failed EEXIST repair discarded the private stage"
+[ "$(cat "$TRANSMISSION_TEST_LOG")" = "$(printf 'create 5 settings.json 600\nexists 5 settings.json\nensure 5 settings.json 600')" ] ||
+    fail "failed EEXIST repair skipped ensure"
+failed_config_tmp="$CONFIG_TMP"
+transmission_start_fail "test EEXIST ensure cleanup" >/dev/null 2>&1 || :
+[ ! -e "$failed_config_tmp" ] || fail "failed EEXIST repair stage was not cleaned"
 
 # A directory-fsync EIO can be reported after the destination is visible.
 # The launcher must still fail and leave its owned staging file for cleanup.
@@ -136,6 +165,13 @@ failed_config_tmp="$CONFIG_TMP"
 transmission_start_fail "test publish cleanup" >/dev/null 2>&1 || :
 [ ! -e "$failed_config_tmp" ] || fail "failed publish staging file was not cleaned"
 
+# Existing settings must be re-synced before the daemon uses them.
+: > "$TRANSMISSION_TEST_LOG"
+TRANSMISSION_TEST_ENSURE_STATUS=0
+transmission_ensure_settings_durable || fail "existing settings durability repair failed"
+[ "$(cat "$TRANSMISSION_TEST_LOG")" = "ensure 5 settings.json 600" ] ||
+    fail "existing settings durability repair used the wrong operation"
+
 # EEXIST without a safe, visible winner remains a failure.
 rm -f "$CONFIG_FILE"
 CONFIG_TMP="$TMP_DIR/settings-missing-winner"
@@ -158,7 +194,7 @@ transmission_start_fail "test missing winner cleanup" >/dev/null 2>&1 || :
 TRANSMISSION_FILE_OPS=/sbin/storage_file
 export TRANSMISSION_FILE_OPS
 unset TRANSMISSION_TEST_CONFIG_FILE TRANSMISSION_TEST_LOG
-unset TRANSMISSION_TEST_CREATE_STATUS TRANSMISSION_TEST_PUBLISH_STATUS
+unset TRANSMISSION_TEST_CREATE_STATUS TRANSMISSION_TEST_PUBLISH_STATUS TRANSMISSION_TEST_ENSURE_STATUS
 
 MEDIA_ROOT="$TMP_DIR/media"
 VOLUME_ROOT="$MEDIA_ROOT/volume1"
@@ -304,13 +340,14 @@ lock_line=$(grep -n -F 'if ! chmod 700 "$DIR_CFG"; then' "$SCRIPT" | cut -d: -f1
 owner_lock_line=$(grep -n -F 'if ! /sbin/storage_tree_permissions 5 nobody -; then' "$SCRIPT" | head -n 1 | cut -d: -f1)
 tree_validate_line=$(grep -n -F '"$TRANSMISSION_TREE_PERMISSIONS" 5 - -' "$SCRIPT" | cut -d: -f1)
 settings_line=$(grep -n -F 'if "$TRANSMISSION_FILE_OPS" exists 5 settings.json; then' "$SCRIPT" | cut -d: -f1)
+settings_ensure_call_line=$(grep -n -F 'if transmission_ensure_settings_durable; then' "$SCRIPT" | tail -n 1 | cut -d: -f1)
 settings_create_line=$(grep -n -F '"$TRANSMISSION_FILE_OPS" create 5 settings.json 600 < "$CONFIG_TMP"' "$SCRIPT" | cut -d: -f1)
 settings_publish_line=$(grep -n -F '"$TRANSMISSION_FILE_OPS" publish 5 settings.json 600 < "$CONFIG_TMP"' "$SCRIPT" | cut -d: -f1)
 settings_publish_call_line=$(grep -n -F 'if transmission_publish_settings_file; then' "$SCRIPT" | cut -d: -f1)
 log_line=$(grep -n -F '"$TRANSMISSION_FILE_OPS" exec-leaf 8 transmission.log' "$SCRIPT" | cut -d: -f1)
 grep -F 'TRANSMISSION_TREE_PERMISSIONS="/sbin/storage_tree_permissions"' "$SCRIPT" >/dev/null ||
     fail "strict config-tree validator path is not fixed to the firmware applet"
-[ -n "$pin_line" ] && [ -n "$lock_line" ] && [ -n "$owner_lock_line" ] && [ -n "$tree_validate_line" ] && [ -n "$settings_line" ] && [ -n "$settings_create_line" ] && [ -n "$settings_publish_line" ] && [ -n "$settings_publish_call_line" ] && [ -n "$log_line" ] ||
+[ -n "$pin_line" ] && [ -n "$lock_line" ] && [ -n "$owner_lock_line" ] && [ -n "$tree_validate_line" ] && [ -n "$settings_line" ] && [ -n "$settings_ensure_call_line" ] && [ -n "$settings_create_line" ] && [ -n "$settings_publish_line" ] && [ -n "$settings_publish_call_line" ] && [ -n "$log_line" ] ||
     fail "missing pinned config/tree-owner/tree-validation/atomic settings/log operations"
 grep -F 'transmission_publish_settings_file' "$SCRIPT" >/dev/null ||
     fail "settings publication bypasses the status-preserving helper"
@@ -319,7 +356,7 @@ if grep -F 'mv "$CONFIG_TMP" "$CONFIG_FILE"' "$SCRIPT" >/dev/null; then
 fi
 [ "$pin_line" -lt "$lock_line" ] && [ "$lock_line" -lt "$owner_lock_line" ] &&
     [ "$owner_lock_line" -lt "$tree_validate_line" ] && [ "$tree_validate_line" -lt "$settings_line" ] &&
-    [ "$settings_line" -lt "$log_line" ] ||
+    [ "$settings_line" -lt "$settings_ensure_call_line" ] && [ "$settings_ensure_call_line" -lt "$log_line" ] ||
     fail "config ownership must be locked before strict validation and leaf access/launch"
 grep -F "stat -L -c '%a' \"\$DIR_CFG\"" "$SCRIPT" >/dev/null ||
     fail "effective config directory mode is not verified"

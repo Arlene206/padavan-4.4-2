@@ -502,6 +502,11 @@ transmission_wait_stopped()
 	done
 }
 
+transmission_ensure_settings_durable()
+{
+	"$TRANSMISSION_FILE_OPS" ensure 5 settings.json 600
+}
+
 transmission_publish_settings_file()
 {
 	# Use the shared descriptor-relative publisher so file data is synced and
@@ -515,6 +520,12 @@ transmission_publish_settings_file()
 			# hide EIO/EINTR when publication became visible but is not durable.
 			if [ "$transmission_settings_publish_status" -ne 17 ] ||
 			   ! "$TRANSMISSION_FILE_OPS" exists 5 settings.json; then
+				return "$transmission_settings_publish_status"
+			fi
+			if transmission_ensure_settings_durable; then
+				:
+			else
+				transmission_settings_publish_status=$?
 				return "$transmission_settings_publish_status"
 			fi
 		fi
@@ -631,6 +642,13 @@ func_start()
 	transmission_settings_present=0
 	if "$TRANSMISSION_FILE_OPS" exists 5 settings.json; then
 		transmission_settings_present=1
+		if transmission_ensure_settings_durable; then
+			:
+		else
+			transmission_settings_status=$?
+			transmission_start_fail "cannot sync existing settings (status=$transmission_settings_status)"
+			return "$transmission_settings_status"
+		fi
 	else
 		transmission_settings_status=$?
 		if [ "$transmission_settings_status" -ne 1 ]; then

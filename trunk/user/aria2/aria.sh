@@ -581,7 +581,8 @@ aria_config_create_race_is_safe()
 		17) ;;
 		*) return 1 ;;
 	esac
-	"$ARIA_FILE_OPS" exists 7 aria2.conf >/dev/null 2>&1
+	"$ARIA_FILE_OPS" exists 7 aria2.conf >/dev/null 2>&1 || return 1
+	"$ARIA_FILE_OPS" ensure 7 aria2.conf 0600
 }
 
 aria_read_config_snapshot()
@@ -883,6 +884,13 @@ func_start()
 	fi
 
 	if "$ARIA_FILE_OPS" exists 7 aria2.conf >/dev/null 2>&1; then
+		if "$ARIA_FILE_OPS" ensure 7 aria2.conf 0600; then
+			:
+		else
+			aria_config_ensure_status=$?
+			logger -t "$SVC_NAME" "Cannot sync existing config (status=$aria_config_ensure_status)" >/dev/null 2>&1 || true
+			return "$aria_config_ensure_status"
+		fi
 		aria_config_present=1
 	else
 		aria_config_exists_status=$?
