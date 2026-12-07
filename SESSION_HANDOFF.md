@@ -37,6 +37,7 @@ Implemented and covered in the host workflow:
 - `storage_file_ops_stage()` now fsyncs the parent directory after successful atomic rename or no-replace link plus temporary-name unlink. Directory sync is retried up to eight consecutive `EINTR`s; any other error, or a ninth interruption, is returned because the destination is already visible and crash durability is unconfirmed. The host test covers retry success and bounded failure on both publication paths.
 - Linux 4.4 JFFS2, UBIFS, ext2, FAT/VFAT, YAFFS2 and FUSE expose directory fsync operations; FUSE delegates the request to its userspace server. Backend/device behavior under real `/mnt/aria` mounts remains unverified.
 
+- `storage_file_ops_exec_leaf()` now treats fd3 as a transactional child-only handoff: it snapshots any original fd3 with its descriptor flags, installs the managed log fd only for the attempted exec, and restores the original fd3 (or closed state) if setup or `execvp()` fails. Fork-isolated regressions cover both pre-opened and originally closed fd3, including preservation of `FD_CLOEXEC`, `ENOENT`, and a separately reused high descriptor.
 - `storage_file_ops_exec(..., preserve_tls_fds=1)` snapshots fd5/fd6 flags and restores them on every returned failure, including failed `execvp()`. Host regressions cover missing config and missing executable after flag clearing; both require exact original descriptor flags and `ENOENT`. The same failure path now clears temporary fd-table entries after closing the copies passed to fd3/fd4, preventing a failed `execvp()` from double-closing a descriptor number reused in the meantime; a test shim deliberately reuses that number before returning `ENOENT`.
 
 ## Exact verification history
@@ -83,9 +84,9 @@ Implemented and covered in the host workflow:
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and inspect this commit's exact-head storage-file ASan/UBSan and AI handoff runs. Require parent-directory fsync retry/exhaustion cases to pass for both rename and link publication: eight interruptions recover; nine return `EINTR` with the destination visible and no temporary name. Verify the execvp fd-reuse and partial-write EINTR regressions remain green.
-2. Repair only exact-SHA failures from their own job logs; PENDING workflows do not block independent work.
-3. On PASS, continue caller-level review of publication error reporting and crash recovery, including cleanup after a visible-but-unsynced destination. Do not claim `/mnt/aria` backend durability without device-level verification.
+1. Verify exact-head storage-file ASan/UBSan and AI handoff for the new exec-leaf fd3 rollback regression, while preserving both fd3-original-open/closed state and descriptor flags on failed exec.
+2. Inspect exact-head USB hotplug and sibling CI; pending jobs do not block independent development.
+3. Continue caller-level review of no-replace link publication cleanup/error semantics and visible-but-unsynced crash recovery. Do not claim `/mnt/aria` backend durability without device-level verification.
 4. Preserve the frozen backup and use one atomic non-forced compare-and-swap commit per logical slice. Firmware/TRX L3 and physical-router L4 remain NOT VERIFIED.
 
 # Cross-session execution mandate

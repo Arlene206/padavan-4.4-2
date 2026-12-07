@@ -1,3 +1,13 @@
+## 2026-12-07 — Restore fd3 after failed exec-leaf handoff
+
+- `storage_file_ops_exec_leaf()` previously returned directly after a failed `execvp()`, leaving fd3 pointed at the managed log file and its close-on-exec bit cleared. Setup failure after `dup2()` could leave the same replacement behind.
+- The helper now snapshots fd3 before opening the managed leaf, using a close-on-exec duplicate when fd3 originally existed. On any returned failure it restores the original fd3 inode and exact descriptor flags, or re-closes fd3 if the slot was originally absent. The backup stays close-on-exec so a successful child exec does not inherit an extra copy.
+- Added fork-isolated tests for both pre-existing and initially closed fd3, forcing `execvp()` to fail with `ENOENT`; the tests assert original fd identity/`FD_CLOEXEC` or `EBADF`, and verify the exec test shim's reused high fd remains open.
+- Parent `79bd8c6357819e65249cce1e8420b8f548dea004`: storage-file ASan/UBSan #47873458370 PASS, AI handoff #47873458472 PASS; Process #47873458141, HTTPD #47873458345, AP/router #47873458347, 802.1x #47873458211 and MiniUPnP #47873458231/#47873458342/#47873458474 PASS. USB #47873458545, NVRAM #47873458454 and XY-C1 #47873458196 were still in progress.
+- Exact-head sanitizer, hotplug and archive-integrity checks are pending; firmware/TRX L3 and physical-router L4 remain NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Sync storage publication directories
 
 - The staged file itself was already `fsync()`ed before `renameat()` or `linkat()`, but the containing directory was not synced after changing its entries. A power loss could therefore lose a newly published name or resurrect the private temporary link even though the file data had been flushed.

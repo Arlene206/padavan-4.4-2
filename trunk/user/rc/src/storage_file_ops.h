@@ -472,10 +472,23 @@ storage_file_ops_exec_leaf(int parent_fd, const char *name,
 {
 	int opened = -1;
 	int stable_fd = -1;
+	int fd3_backup = -1;
+	int fd3_flags = -1;
+	int fd3_changed = 0;
 
 	if (!name || !command || !command[0]) {
 		errno = EINVAL;
 		return -1;
+	}
+	/* fd 3 is replaced only for the child. Keep an exact rollback copy in
+	 * case setup or execvp fails and this process continues running. */
+	fd3_flags = fcntl(3, F_GETFD);
+	if (fd3_flags >= 0) {
+		fd3_backup = fcntl(3, F_DUPFD_CLOEXEC, 32);
+		if (fd3_backup < 0)
+			goto fail;
+	} else if (errno != EBADF) {
+		goto fail;
 	}
 	opened = storage_file_ops_open_for_exec(parent_fd, name,
 						O_WRONLY | O_APPEND | O_CREAT, 0600);
@@ -498,22 +511,38 @@ storage_file_ops_exec_leaf(int parent_fd, const char *name,
 		goto fail;
 	(void)close(opened);
 	opened = -1;
-	if (dup2(stable_fd, 3) < 0 || fcntl(3, F_SETFD, 0) != 0)
+	if (dup2(stable_fd, 3) < 0)
+		goto fail;
+	fd3_changed = 1;
+	if (fcntl(3, F_SETFD, 0) != 0)
 		goto fail;
 	(void)close(stable_fd);
 	stable_fd = -1;
 
-	execvp(command[0], command);
-	return -1;
+	STORAGE_FILE_OPS_EXECVP(command[0], command);
 
 fail:
 	{
 		int saved_errno = errno;
+		int restore_errno = 0;
+
+		if (fd3_changed) {
+			if (fd3_backup >= 0) {
+				if (dup2(fd3_backup, 3) < 0)
+					restore_errno = errno;
+				else if (fcntl(3, F_SETFD, fd3_flags) != 0)
+					restore_errno = errno;
+			} else if (close(3) != 0 && errno != EBADF) {
+				restore_errno = errno;
+			}
+		}
 		if (opened >= 0)
 			(void)close(opened);
 		if (stable_fd >= 0)
 			(void)close(stable_fd);
-		errno = saved_errno;
+		if (fd3_backup >= 0)
+			(void)close(fd3_backup);
+		errno = restore_errno ? restore_errno : saved_errno;
 	}
 	return -1;
 }

@@ -417,6 +417,95 @@ storage_file_ops_stage_directory_fsync_test(int root_fd)
 }
 
 static int
+storage_file_ops_exec_leaf_restore_case(int root_fd, int fd3_was_open)
+{
+	pid_t child = fork();
+	int child_status;
+
+	if (child < 0)
+		return -1;
+	if (child == 0) {
+		int parent_copy = fcntl(root_fd, F_DUPFD_CLOEXEC, 10);
+		int verify_fd = -1;
+		int original_flags = -1;
+		int result;
+		int saved_errno;
+		struct stat expected;
+		struct stat actual;
+		char *command[] = {
+			"/storage-file-ops-no-such-executable",
+			NULL
+		};
+
+		if (parent_copy < 0)
+			_exit(81);
+		/* The test passes a separate pinned parent, allowing fd 3 to model
+		 * either an unrelated inherited descriptor or an originally closed slot. */
+		if (close(3) != 0 && errno != EBADF)
+			_exit(82);
+		if (fd3_was_open) {
+			int original_fd = open("/dev/null", O_RDONLY | O_CLOEXEC);
+			if (original_fd < 0)
+				_exit(83);
+			verify_fd = fcntl(original_fd, F_DUPFD_CLOEXEC, 64);
+			if (verify_fd < 0 || dup2(original_fd, 3) < 0) {
+				(void)close(original_fd);
+				_exit(84);
+			}
+			if (original_fd != 3)
+				(void)close(original_fd);
+			original_flags = fcntl(3, F_GETFD);
+			if (original_flags < 0 ||
+			    fcntl(3, F_SETFD, original_flags | FD_CLOEXEC) != 0 ||
+			    fstat(verify_fd, &expected) != 0)
+				_exit(85);
+			original_flags = fcntl(3, F_GETFD);
+			if (original_flags < 0)
+				_exit(86);
+		}
+		inject_execvp_reuse_closed_fd = 1;
+		execvp_reused_fd = -1;
+		result = storage_file_ops_exec_leaf(
+			parent_copy, "single-log-exec-fail", 0, command);
+		inject_execvp_reuse_closed_fd = 0;
+		saved_errno = errno;
+		if (result != -1 || saved_errno != ENOENT)
+			_exit(87);
+		if (fd3_was_open) {
+			if (fstat(3, &actual) != 0 ||
+			    actual.st_dev != expected.st_dev ||
+			    actual.st_ino != expected.st_ino ||
+			    fcntl(3, F_GETFD) != original_flags)
+				_exit(88);
+			(void)close(verify_fd);
+		} else {
+			errno = 0;
+			if (fcntl(3, F_GETFD) >= 0 || errno != EBADF)
+				_exit(89);
+		}
+		if (execvp_reused_fd < 0 ||
+		    fcntl(execvp_reused_fd, F_GETFD) < 0)
+			_exit(90);
+		if (close(execvp_reused_fd) != 0 || close(parent_copy) != 0)
+			_exit(91);
+		_exit(0);
+	}
+	if (waitpid(child, &child_status, 0) != child ||
+	    !WIFEXITED(child_status) || WEXITSTATUS(child_status) != 0)
+		return -1;
+	return 0;
+}
+
+static int
+storage_file_ops_exec_leaf_restore_test(int root_fd)
+{
+	if (storage_file_ops_exec_leaf_restore_case(root_fd, 1) != 0 ||
+	    storage_file_ops_exec_leaf_restore_case(root_fd, 0) != 0)
+		return -1;
+	return 0;
+}
+
+static int
 storage_file_ops_tls_flags_restore_case(int root_fd, int fail_before_exec)
 {
 	pid_t child = fork();
@@ -782,6 +871,9 @@ int main(void)
 	    fstatat(root_fd, "single-log", &status, AT_SYMLINK_NOFOLLOW) != 0 ||
 	    status.st_uid != geteuid() || status.st_gid != getegid() ||
 	    (status.st_mode & 0777) != 0600)
+		goto out;
+
+	if (storage_file_ops_exec_leaf_restore_test(root_fd) != 0)
 		goto out;
 
 	if (symlinkat(outside, root_fd, "single-log-link") != 0)
