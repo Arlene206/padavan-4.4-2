@@ -1255,6 +1255,7 @@ br_del_all_ifs(const char *brname, int do_if_down, int do_if_rem)
 {
 	struct ifreq ifr;
 	int i, sockfd, ret, status = 0, saved_errno = 0;
+	int operation_errno, membership_errno, membership;
 	int ifindices[BRIDGE_PORT_LIST_CAPACITY] = {0};
 	unsigned char detached[BRIDGE_PORT_LIST_CAPACITY] = {0};
 	unsigned long args[4] = {
@@ -1290,8 +1291,29 @@ br_del_all_ifs(const char *brname, int do_if_down, int do_if_rem)
 		ifr.ifr_ifindex = ifindices[i];
 		errno = 0;
 		ret = ioctl(sockfd, SIOCBRDELIF, &ifr);
-		if (ret < 0 && status == 0)
-			saved_errno = errno > 0 ? errno : EIO;
+		if (ret < 0) {
+			operation_errno = errno > 0 ? errno : EIO;
+			/*
+			 * Another teardown may detach this port after the snapshot.
+			 * Linux 4.4 returns EINVAL for a stale ifindex; reconcile
+			 * membership before deciding that teardown failed.
+			 */
+			if (bridge_membership_race_is_idempotent(0, operation_errno)) {
+				errno = 0;
+				membership = bridge_has_ifindex(sockfd, brname, ifindices[i]);
+				membership_errno = errno > 0 ? errno : 0;
+				if (membership == 0)
+					ret = 0;
+				else
+					operation_errno = bridge_membership_retry_errno(
+						membership, operation_errno, membership_errno);
+			}
+			if (ret < 0) {
+				errno = operation_errno;
+				if (status == 0)
+					saved_errno = operation_errno;
+			}
+		}
 		status = bridge_cleanup_status_update(status, ret);
 		if (ret < 0)
 			continue;
@@ -1306,17 +1328,33 @@ br_del_all_ifs(const char *brname, int do_if_down, int do_if_rem)
 			ifr.ifr_ifindex = ifindices[i];
 			errno = 0;
 			ret = ioctl(sockfd, SIOCGIFNAME, &ifr);
-			if (ret < 0 && status == 0)
-			saved_errno = errno > 0 ? errno : EIO;
-		status = bridge_cleanup_status_update(status, ret);
+			if (ret < 0) {
+				operation_errno = errno > 0 ? errno : EIO;
+				if (bridge_cleanup_missing_interface_is_success(ret, operation_errno)) {
+					errno = 0;
+					continue;
+				}
+				if (status == 0)
+					saved_errno = operation_errno;
+				errno = operation_errno;
+			}
+			status = bridge_cleanup_status_update(status, ret);
 			if (ret < 0)
 				continue;
 			if (do_if_down) {
 				errno = 0;
 				ret = ioctl(sockfd, SIOCGIFFLAGS, &ifr);
-				if (ret < 0 && status == 0)
-			saved_errno = errno > 0 ? errno : EIO;
-		status = bridge_cleanup_status_update(status, ret);
+				if (ret < 0) {
+					operation_errno = errno > 0 ? errno : EIO;
+					if (bridge_cleanup_missing_interface_is_success(ret, operation_errno)) {
+						errno = 0;
+						continue;
+					}
+					if (status == 0)
+						saved_errno = operation_errno;
+					errno = operation_errno;
+				}
+				status = bridge_cleanup_status_update(status, ret);
 				if (ret < 0)
 					continue;
 				if (bridge_cleanup_should_set_interface_down(
@@ -1324,18 +1362,34 @@ br_del_all_ifs(const char *brname, int do_if_down, int do_if_rem)
 					ifr.ifr_flags &= ~(IFF_UP);
 					errno = 0;
 					ret = ioctl(sockfd, SIOCSIFFLAGS, &ifr);
-					if (ret < 0 && status == 0)
-			saved_errno = errno > 0 ? errno : EIO;
-		status = bridge_cleanup_status_update(status, ret);
+					if (ret < 0) {
+						operation_errno = errno > 0 ? errno : EIO;
+						if (bridge_cleanup_missing_interface_is_success(ret, operation_errno)) {
+							errno = 0;
+							continue;
+						}
+						if (status == 0)
+							saved_errno = operation_errno;
+						errno = operation_errno;
+					}
+					status = bridge_cleanup_status_update(status, ret);
 					if (ret < 0)
 						continue;
 				}
 			}
 			if (bridge_cleanup_should_remove_vlan(do_if_rem, ifr.ifr_name, IFNAME_LAN)) {
 				ret = vconfig_del_if(ifr.ifr_name);
-				if (ret < 0 && status == 0)
-			saved_errno = errno > 0 ? errno : EIO;
-		status = bridge_cleanup_status_update(status, ret);
+				if (ret < 0) {
+					operation_errno = errno > 0 ? errno : EIO;
+					if (bridge_cleanup_missing_interface_is_success(ret, operation_errno)) {
+						errno = 0;
+						continue;
+					}
+					if (status == 0)
+						saved_errno = operation_errno;
+					errno = operation_errno;
+				}
+				status = bridge_cleanup_status_update(status, ret);
 			}
 		}
 	}

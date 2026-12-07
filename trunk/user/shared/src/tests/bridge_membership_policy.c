@@ -414,6 +414,14 @@ main(void)
 		return 1;
 	}
 
+	if (!bridge_cleanup_missing_interface_is_success(-1, ENODEV) ||
+	    bridge_cleanup_missing_interface_is_success(-1, EACCES) ||
+	    bridge_cleanup_missing_interface_is_success(-1, EIO) ||
+	    bridge_cleanup_missing_interface_is_success(0, ENODEV)) {
+		fprintf(stderr, "bridge cleanup vanished-interface policy mismatch\\n");
+		return 1;
+	}
+
 	/* Rollback must not delete a VLAN unless this call created it and */
 	/* the bridge membership is known to be detached. */
 	if (!bridge_rollback_can_remove_created_vlan(1, 1) ||

@@ -127,6 +127,19 @@ bridge_cleanup_status_update(int current_status, int operation_status)
 	return (operation_status < 0) ? -1 : current_status;
 }
 
+/*
+ * A bridge port can disappear after BRCTL_GET_PORT_LIST or during detach and
+ * cleanup. Once an operation proves the netdevice is gone, no further action
+ * is required for that port; unrelated permission and I/O failures remain
+ * actionable teardown errors.
+ */
+static inline int
+bridge_cleanup_missing_interface_is_success(int operation_status,
+					    int saved_errno)
+{
+	return operation_status < 0 && saved_errno == ENODEV;
+}
+
 static inline int
 bridge_cleanup_should_remove_vlan(int do_if_rem, const char *ifname,
 				   const char *lan_ifname)
