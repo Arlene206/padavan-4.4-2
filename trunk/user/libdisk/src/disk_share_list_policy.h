@@ -387,6 +387,20 @@ disk_share_format_account_var_path(char *buffer, size_t buffer_size,
 
 
 /*
+ * Keep the ACL protocol allowlist identical for read and write requests.
+ * Reject invalid selectors before touching removable-volume metadata.
+ */
+static inline int
+disk_share_permission_protocol_is_valid(const char *protocol)
+{
+	return protocol &&
+	       (!strcmp(protocol, "cifs") ||
+		!strcmp(protocol, "ftp") ||
+		!strcmp(protocol, "dms"));
+}
+
+
+/*
  * Locate one complete ACL record by its case-insensitive "*folder=" key.
  * Returns 1 when unique, 0 when absent, and -1 for malformed/duplicate data.
  * The offset points to the record key; callers must not use substring matches

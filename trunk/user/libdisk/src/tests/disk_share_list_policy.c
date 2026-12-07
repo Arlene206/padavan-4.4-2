@@ -798,6 +798,20 @@ test_account_defaults_write_rejects_invalid_data(void)
 }
 
 static void
+test_permission_protocol_validation_is_shared_and_fail_closed(void)
+{
+	assert(disk_share_permission_protocol_is_valid("cifs"));
+	assert(disk_share_permission_protocol_is_valid("ftp"));
+	assert(disk_share_permission_protocol_is_valid("dms"));
+
+	assert(!disk_share_permission_protocol_is_valid(NULL));
+	assert(!disk_share_permission_protocol_is_valid(""));
+	assert(!disk_share_permission_protocol_is_valid("CIFS"));
+	assert(!disk_share_permission_protocol_is_valid("smb"));
+	assert(!disk_share_permission_protocol_is_valid("http"));
+}
+
+static void
 test_permission_lookup_finds_one_case_insensitive_record(void)
 {
 	const char *source = "# account ACL\n*Media=321\n*Public=103\n";
@@ -4118,6 +4132,7 @@ test_folder_name_visibility_policy();
 	test_account_service_command_status_accepts_exit_zero();
 	test_account_service_command_status_rejects_nonzero_exit_and_signal();
 	test_account_service_command_status_preserves_invocation_errno();
+	test_permission_protocol_validation_is_shared_and_fail_closed();
 	test_permission_lookup_finds_one_case_insensitive_record();
 	test_permission_lookup_reports_missing_record();
 	test_permission_lookup_rejects_duplicate_case_insensitive_records();

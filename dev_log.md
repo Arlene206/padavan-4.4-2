@@ -1,3 +1,12 @@
+## 2026-12-07 — Validate Samba permission protocol before ACL lookup
+
+- A review of the new descriptor-pinned `get_permission()` path found that it only rejected a null protocol. Unsupported non-null selectors were not rejected at entry: when the account ACL file was absent, the function returned the normal "no explicit grant" result before inspecting the selector; when the file existed, it failed later in protocol-specific parsing. The same invalid API request therefore had different outcomes depending on removable-volume contents.
+- Added one shared exact allowlist for `cifs`, `ftp` and `dms`, used by both `get_permission()` and `set_permission()`. Read requests now reject null, empty, differently-cased and unsupported selectors with `errno = EINVAL` before opening the mount directory or reading ACL data.
+- Added GNU89 policy regression coverage for all accepted and rejected protocol values, and extended the libdisk source checker to enforce early validation, EINVAL and common read/write allowlist use. Existing `libdisk-share-stability.yml` path filters and sanitizer C test command already cover all modified source, header, test and checker files.
+- Parent main: `914f7d7375b3a07c13da5e7132bb2609f4cc97b2`. Exact-head libdisk Actions must pass; no local compile or router result is claimed.
+
+---
+
 ## 2026-12-07 — Treat absent optional WLAN bridge ports as detached
 
 - Caller-backed review found an inconsistency in `net_wifi.c`: WDS startup cleanup unconditionally asks `br_add_del_if(..., is_add=0)` to detach WDS0–WDS3. The bridge helper returns `-ENODEV` when the requested netdevice no longer exists, but `wireless_bridge_membership_record()` treated every nonzero status as startup failure. These VIFs are optional; a vanished VIF cannot still be a member of the LAN bridge. The guest-isolation cleanup path already normalizes this exact `-ENODEV` case.

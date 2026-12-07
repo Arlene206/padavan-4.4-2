@@ -974,8 +974,18 @@ require("test_permission_metadata_update_stays_on_pinned_mount_directory_fd" in 
         "permission ACL path-swap regression must be compiled and invoked")
 
 
+permission_protocol_test = POLICY_TEST
+require("disk_share_permission_protocol_is_valid" in POLICY and
+        'strcmp(protocol, "cifs")' in POLICY and
+        'strcmp(protocol, "ftp")' in POLICY and
+        'strcmp(protocol, "dms")' in POLICY,
+        "Samba permission protocol allowlist must be explicit and shared")
 get_permission = function_body(DISK_SOURCE, "int get_permission(")
 get_permission_compact = " ".join(get_permission.split())
+get_protocol_validation = get_permission_compact.index(
+    "disk_share_permission_protocol_is_valid(protocol)"
+)
+get_invalid_errno = get_permission_compact.index("errno = EINVAL;")
 get_mount_open = get_permission_compact.index(
     "disk_share_open_mount_directory(mount_path)"
 )
@@ -988,10 +998,19 @@ get_read = get_permission_compact.index(
     get_leaf,
 )
 get_close = get_permission_compact.index("close(mount_directory_fd)", get_read)
-require(get_mount_open < get_leaf < get_read < get_close and
+require(get_protocol_validation < get_mount_open and
+        get_invalid_errno < get_mount_open and
+        "return -1;" in get_permission_compact[:get_mount_open] and
+        get_mount_open < get_leaf < get_read < get_close and
         "read_regular_file_nofollow(var_file)" not in get_permission_compact and
         "disk_share_format_account_var_path(" not in get_permission_compact,
-        "ACL reads used by Samba must remain on the same pinned removable-volume descriptor")
+        "Samba get_permission must validate its protocol before opening the pinned volume descriptor")
+require("disk_share_permission_protocol_is_valid(protocol)" in
+        " ".join(function_body(DISK_SOURCE, "int set_permission(const char *account,").split()),
+        "Samba permission reads and writes must share one protocol allowlist")
+require("test_permission_protocol_validation_is_shared_and_fail_closed" in permission_protocol_test and
+        "test_permission_protocol_validation_is_shared_and_fail_closed();" in permission_protocol_test,
+        "permission protocol allowlist regression must be compiled and invoked")
 require("test_permission_read_stays_on_pinned_mount_directory_fd" in POLICY_TEST and
         "test_permission_read_stays_on_pinned_mount_directory_fd();" in POLICY_TEST,
         "Samba ACL read path replacement regression must be compiled and invoked")

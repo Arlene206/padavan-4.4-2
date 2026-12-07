@@ -1581,8 +1581,11 @@ int get_permission(const char *account,
 	size_t record_offset;
 
 	if (!mount_path || !*mount_path || !is_valid_account_name(account) ||
-	    !is_valid_folder_name(folder) || !protocol)
+	    !is_valid_folder_name(folder) ||
+	    !disk_share_permission_protocol_is_valid(protocol)) {
+		errno = EINVAL;
 		return -1;
+	}
 
 	/*
 	 * ACL reads must stay on the volume whose directory was opened. A hotplug
@@ -1711,9 +1714,8 @@ int set_permission(const char *account,
 	size_t old_len, target_len, updated_len, separator_len;
 	char record_rights[5];
 
-	if (flag < 0 || flag > 3 || !protocol ||
-	    (strcmp(protocol, "cifs") && strcmp(protocol, "ftp") &&
-	     strcmp(protocol, "dms")) ||
+	if (flag < 0 || flag > 3 ||
+	    !disk_share_permission_protocol_is_valid(protocol) ||
 	    !mount_path || !*mount_path || !is_valid_account_name(account) ||
 	    !is_valid_folder_name(folder)) {
 		errno = EINVAL;
