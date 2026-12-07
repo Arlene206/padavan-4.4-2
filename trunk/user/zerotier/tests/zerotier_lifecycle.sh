@@ -966,6 +966,9 @@ fi
 : > "$TEST_KILL_LOG"
 : > "$TEST_SLEEP_LOG"
 test_proc_reset
+# The invoking shell remains visible after the daemon exits; model that complete
+# procfs view so the post-TERM inventory can prove the daemon is absent.
+test_proc_add 4320 "$TEST_OTHER_ZEROTIER_EXE" "$TEST_OTHER_ZEROTIER_EXE"
 test_proc_add 4321 "$PROG" "$PROG"
 TEST_MODE=graceful
 if ! kill_z; then
@@ -977,6 +980,8 @@ fi
 : > "$TEST_KILL_LOG"
 : > "$TEST_SLEEP_LOG"
 test_proc_reset
+# Keep an unrelated live task in view after the daemon is reaped by SIGKILL.
+test_proc_add 4320 "$TEST_OTHER_ZEROTIER_EXE" "$TEST_OTHER_ZEROTIER_EXE"
 test_proc_add 4321 "$PROG" "$PROG"
 TEST_MODE=-9-exits
 if ! kill_z; then

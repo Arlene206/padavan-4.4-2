@@ -2,7 +2,7 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; continue on `main` only. Parent before the ZeroTier procfs completeness hardening: `f3c0105504145f362006f8f92d48e8cbe46c73cc`.
+- Repository: `Arlene206/padavan-4.4-2`; continue on `main` only. Parent before the ZeroTier procfs CI fixture repair: `31e59cbd459c70e1ec1db917bbe0271a9b33d6e0`.
 - Completed storage/startup work: `567a1f84` and `828290d9` factory seeding; `a22c14fc` autostart publication; `24adf614` AP script migration race; `d55777f2` executable migration helper; `5677e04e` AdGuardHome default-config no-replace publication; `5f989580` AdGuardHome DNS resolver leaf-only publication/rollback. Do not repeat those audits.
 - Direct production `storage_file` callers are Aria2 and Transmission; their path/durability audits are complete.
 - Backup branch `backup/pre-plugin-overhaul-2026-11-14` remains frozen at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it. PR #1 is historical, closed and unmerged.
@@ -16,7 +16,8 @@
 - Prior commit `f3c01055` removed the unchecked `printf | sed` basename pipeline and its exact-SHA ZeroTier lifecycle workflow #47906976653 completed SUCCESS (shell syntax, full lifecycle regression, source/RC checker, WAN-up status checker). The same SHA Process lifecycle inventory #47906976678 completed SUCCESS.
 - Follow-up review found a second fail-open: `zerotier_process_pids()` treated a readable `/proc` root containing no non-init PID directories (for example, a partial view exposing only PID 1) as a complete empty inventory and returned success; `zerotier_process_state()` then interpreted that as ABSENT. Add a non-init numeric-directory observation guard; truly empty PID inventory remains UNKNOWN.
 - Regression now distinguishes a complete inventory with one unrelated process (legitimate ABSENT) from a PID-1-only view (UNKNOWN). Both `kill_z` and `start_zero` must fail closed in the latter case without signalling or starting.
-- No local shell suite ran; the next ZeroTier workflow exact SHA must validate this change.
+- Exact SHA `31e59cbd459c70e1ec1db917bbe0271a9b33d6e0`: ZeroTier lifecycle #47907932328 passed shell syntax and the new PID-1-only guards, then failed at graceful TERM stop. The fixture removed its only non-init task, leaving an incomplete synthetic procfs view for the post-stop ABSENT check; no production failure is established.
+- Add an unrelated visible task to the graceful TERM and TERM-resistant/SIGKILL fixtures, preserving the explicit PID-1-only UNKNOWN case. No local shell tests ran; the exact-head ZeroTier rerun must validate the correction.
 
 ### AliDDNS startup-cleanup PID-reuse hardening
 
@@ -33,6 +34,7 @@
 
 ## Exact verification history
 
+- Exact SHA `31e59cbd459c70e1ec1db917bbe0271a9b33d6e0`: ZeroTier lifecycle #47907932328 FAILED at the graceful TERM post-stop inventory; shell syntax and the new PID-1-only cases passed. Process inventory #47907932423, WAN route #47907932314 and AI handoff #47907932432 completed SUCCESS. XY-C1 #47907932528 remained IN_PROGRESS; no L3 claim.
 - Exact parent `f3c0105504145f362006f8f92d48e8cbe46c73cc`: ZeroTier #47906976653 and Process inventory #47906976678 both completed SUCCESS. ZeroTier shell syntax, lifecycle regression, source/RC contract and WAN-up status checks all passed. XY-C1 #47906976572 remained IN_PROGRESS at the latest poll; do not claim L3 until Build, TRX verification and artifact upload all pass.
 - Exact SHA `199b91c632e963a36fecd873b7177db7ca3f76fd`: AliDDNS signed API #47906769840, Process lifecycle inventory #47906769986 and Process inventory umbrella #47906769793 all completed SUCCESS.
 - Exact SHA `c177cd08e28d3677cad81310e1fa13d60a6d05da`: AI handoff, MiniUPnP select/NFQUEUE/UDP, 802.1x, Process lifecycle sibling, HTTPD and Process inventory sibling concluded SUCCESS; AliDDNS #47906153439 FAILED at the later cooperative-stop fixture because `scriptfilepath` remained set to the injected nonmatching target. Process inventory umbrella #47906153453 was still IN_PROGRESS at last poll.
@@ -52,8 +54,8 @@
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head Actions for the new ZeroTier PID-1-only procfs completeness guard. Confirm shell syntax, full lifecycle suite, source/RC and WAN-up contracts. The preceding `f3c01055` ZeroTier and process-inventory workflows passed; XY-C1 #47906976572 was still IN_PROGRESS at the last poll.
-2. After this ZeroTier slice passes, continue a distinct open roadmap item; do not repeat the completed PID-basename fix, AliDDNS keeper lifecycle, or storage publication audits.
+1. Inspect exact-head Actions for the ZeroTier CI fixture repair. Confirm shell syntax, the full lifecycle suite, source/RC contract and WAN-up propagation. The prior `31e59cbd` workflow failed only after its PID-1-only assertions passed; Process inventory, WAN route and AI handoff passed on that SHA.
+2. After the ZeroTier rerun passes, continue a distinct open roadmap item; do not repeat the completed PID-basename fix, AliDDNS keeper lifecycle, or storage publication audits.
 3. If Actions remain absent, continue independent source work while preserving the ZeroTier slice as unverified. On an actual failing job, inspect the exact log and repair the demonstrated defect.
 4. L3 full MIPS/uClibc firmware/TRX and L4 physical-router/mounted-filesystem remain NOT VERIFIED.
 

@@ -1,3 +1,10 @@
+## 2026-12-07 — Keep ZeroTier successful-stop fixtures procfs-complete
+
+- Exact-head ZeroTier lifecycle #47907932328 on `31e59cbd459c70e1ec1db917bbe0271a9b33d6e0` passed shell syntax and the new PID-1-only fail-closed regressions, then failed at graceful TERM stop. The mock removed its only non-init process, leaving no visible caller task for the post-stop inventory; that is an incomplete synthetic `/proc` view, unlike the live process table where the invoking shell remains visible.
+- Added an unrelated executable task to the graceful TERM and TERM-resistant/SIGKILL fixtures. The follow-up scan can now prove the managed daemon is absent while the explicit PID-1-only fixture continues to require UNKNOWN.
+- Test-fixture-only correction; production code is unchanged. Exact-head ZeroTier rerun required. Process inventory #47907932423, WAN route #47907932314 and AI handoff #47907932432 PASS; XY-C1 #47907932528 was IN_PROGRESS. No local test, firmware L3 or router L4 result is claimed.
+
+---
 ## 2026-12-07 — Require a non-init PID before ZeroTier can report ABSENT
 
 - After the `f3c01055` basename fix passed exact-SHA ZeroTier #47906976653 and Process inventory #47906976678, a second procfs completeness edge remained: a readable root exposing only PID 1 (or no numeric task directories) produced an empty successful inventory, which callers interpret as ABSENT.
