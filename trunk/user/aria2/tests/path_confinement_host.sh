@@ -276,6 +276,25 @@ cmp "$TMP_DIR/source.bin" "$TMP_DIR/output/legacy-session.bin" ||
 [ ! -e "$TMP_DIR/legacy-external/legacy-session.bin" ] ||
     fail "compressed legacy session dir= wrote outside the pinned service directory"
 
+# A compressed input-list symlink must not make GZipFile read outside
+# the pinned config root, even when its target contains a valid download.
+cat > "$TMP_DIR/gzip-symlink.session" <<EOF
+$SOURCE_URI
+ out=gzip-symlink.bin
+EOF
+gzip -c "$TMP_DIR/gzip-symlink.session" > "$TMP_DIR/gzip-external.list.gz"
+ln -s "$TMP_DIR/gzip-external.list.gz" "$TMP_DIR/config/gzip-symlink.list.gz"
+"$ARIA2C" --conf-path="$TMP_DIR/aria2.conf" --dir="$PINNED_DIR" \
+    --input-file="$PINNED_CONFIG"gzip-symlink.list.gz --allow-overwrite=true \
+    >"$TMP_DIR/gzip-symlink.log" 2>&1 || true
+[ ! -e "$TMP_DIR/output/gzip-symlink.bin" ] &&
+    [ ! -L "$TMP_DIR/output/gzip-symlink.bin" ] ||
+    fail "compressed input-list symlink was followed outside the pinned config root"
+[ -L "$TMP_DIR/config/gzip-symlink.list.gz" ] ||
+    fail "compressed input-list symlink was replaced"
+gzip -t "$TMP_DIR/gzip-external.list.gz" ||
+    fail "compressed input-list symlink target was modified"
+
 
 # DHT is initialized by a BitTorrent request group, not an HTTP transfer.
 # Use a metadata-only magnet so shutdown reaches DHTAutoSaveCommand without
