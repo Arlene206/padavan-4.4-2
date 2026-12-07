@@ -252,13 +252,14 @@ proc_exe_scan = function_body(launcher, "ald_scan_proc_executable_pids() {")
 proc_exe_identity = function_body(launcher, "ald_process_exe_identity_matches() {")
 proc_no_image = function_body(launcher, "ald_pid_has_no_userspace_image() {")
 proc_no_image_identity = function_body(launcher, "ald_confirm_no_userspace_identity() {")
-require('ald_identity_exe_path=$(readlink "$ALD_PROC_ROOT/$ald_identity_pid/exe" 2>/dev/null)' in proc_exe_identity and
-        '[ "$ald_identity_exe_path" = "$ald_identity_expected_path (deleted)" ] && return 0' in proc_exe_identity and
-        'ald_proc_expected_exe_path=$(readlink -f "$ALD_BIN" 2>/dev/null)' in proc_exe_scan and
+require("ald_identity_exe_links=$(stat -L -c '%h' \"$ALD_PROC_ROOT/$ald_identity_pid/exe\" 2>/dev/null)" in proc_exe_identity and
+        'case "$ald_identity_exe_links" in' in proc_exe_identity and
+        '[ "$ald_identity_exe_links" -gt 0 ] 2>/dev/null || return 2' in proc_exe_identity and
         'ald_process_exe_identity_matches "$ald_proc_pid"' in proc_exe_scan and
         'ald_process_exe_identity_matches "$ald_check_pid"' in process_state and
-        'case "$ald_identity_exe_path" in' not in proc_exe_identity,
-        "deleted executable fallback must match only the exact canonical configured path")
+        "readlink" not in launcher and
+        "# CONFIG_READLINK is not set" in busybox_config,
+        "unlinked executables must remain UNKNOWN without the disabled readlink applet")
 require('pidof "$NAME"' in process_state and
         'case "$ald_pid_status" in' in process_state and
         '[ -z "$ald_pid_output" ] || return 2' in process_state and
@@ -291,7 +292,6 @@ require('pidof "$NAME"' in process_state and
         '[ "$ald_actual_uid" = "$ald_expected_uid" ] || return 2' in process_state and
         "stat -L -c '%d:%i' \"$ALD_BIN\"" in process_state and
         "stat -L -c '%d:%i' \"$ALD_PROC_ROOT/$ald_pid/exe\"" in process_state and
-        'ald_expected_exe_path=$(readlink -f "$ALD_BIN" 2>/dev/null)' in process_state and
         'ald_process_exe_identity_matches "$ald_pid" "$ald_actual_exe"' in process_state and
         '$ald_pid:$ald_actual_starttime' in process_state and
         'return 2' in process_state,
@@ -365,11 +365,10 @@ require("TEST_PIDOF_MODE=only-zombie" in test and
         "TEST_PRIMARY_EXE_MODE=deleted" in test and
         "TEST_PRIMARY_EXE_LINK_MODE=deleted" in test and
         "TEST_PRIMARY_EXE_LINK_MODE=other-deleted" in test and
-        "AliyunDrive unrelated deleted-executable path rejection regression: PASS" in test and
-        "AliyunDrive deleted-executable procfs identity and targeted stop regression: PASS" in test and
-        "AliyunDrive pidof deleted-executable identity regression: PASS" in test and
-        "TEST_EXPECTED_EXE_PATH (deleted)" in test and
-        "TEST_REAL_READLINK=$(command -v readlink)" in test and
+        "AliyunDrive deleted-executable identity fails closed without path resolution: PASS" in test and
+        "AliyunDrive unrelated deleted-executable identity fails closed: PASS" in test and
+        "AliyunDrive pidof deleted-executable identity fails closed: PASS" in test and
+        "AliyunDrive lifecycle process identity is readlink-independent: PASS" in test and
         'test_exe_reads=$(command cat "$TEST_PRIMARY_EXE_READS_FILE")' in test and
         "same-binary process with a renamed comm" in test and
         "TEST_ALLOW_SECOND_PID=1" in test and

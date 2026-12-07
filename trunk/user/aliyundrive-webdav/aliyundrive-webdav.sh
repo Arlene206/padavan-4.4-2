@@ -105,20 +105,26 @@ ald_confirm_no_userspace_identity() {
   return 0
 }
 
-# Return 0 for the configured live inode or its exact procfs " (deleted)"
-# path, 1 for a positively different executable, and 2 for unreadable metadata.
+# Return 0 for the configured live inode, 1 for a positively different
+# linked executable, and 2 when an unlinked image cannot be identified safely.
 ald_process_exe_identity_matches() {
   ald_identity_pid=$1
   ald_identity_inode=$2
   ald_identity_expected_inode=$3
-  ald_identity_expected_path=$4
 
   [ "$ald_identity_inode" = "$ald_identity_expected_inode" ] && return 0
-  ald_identity_exe_path=$(readlink "$ALD_PROC_ROOT/$ald_identity_pid/exe" 2>/dev/null) || {
+  if ald_identity_exe_links=$(stat -L -c '%h' "$ALD_PROC_ROOT/$ald_identity_pid/exe" 2>/dev/null); then
+    :
+  else
     [ -d "$ALD_PROC_ROOT/$ald_identity_pid" ] && return 2
     return 1
-  }
-  [ "$ald_identity_exe_path" = "$ald_identity_expected_path (deleted)" ] && return 0
+  fi
+  case "$ald_identity_exe_links" in
+    ''|*[!0123456789]*) return 2 ;;
+  esac
+  # A zero link count means the image was unlinked. Its former pathname cannot
+  # be proven with stat alone, so keep the process UNKNOWN rather than signal it.
+  [ "$ald_identity_exe_links" -gt 0 ] 2>/dev/null || return 2
   return 1
 }
 
@@ -147,8 +153,6 @@ ald_scan_proc_executable_pids() {
       case "$ald_proc_expected_exe" in
         ''|*[!0-9:]*|:*|*:|*:*:*) return 2 ;;
       esac
-      ald_proc_expected_exe_path=$(readlink -f "$ALD_BIN" 2>/dev/null) || return 2
-      case "$ald_proc_expected_exe_path" in /*) ;; *) return 2 ;; esac
       ald_proc_expected_uid=$(id -u 2>/dev/null) || return 2
       case "$ald_proc_expected_uid" in
         ''|*[!0-9]*) return 2 ;;
@@ -195,7 +199,7 @@ ald_scan_proc_executable_pids() {
       ''|*[!0-9:]*|:*|*:|*:*:*) return 2 ;;
     esac
     if ald_process_exe_identity_matches "$ald_proc_pid" "$ald_proc_actual_exe" \
-       "$ald_proc_expected_exe" "$ald_proc_expected_exe_path"; then
+       "$ald_proc_expected_exe"; then
       :
     else
       ald_proc_exe_match_status=$?
@@ -238,7 +242,7 @@ ald_scan_proc_executable_pids() {
     esac
     [ "$ald_proc_final_exe" = "$ald_proc_actual_exe" ] || return 2
     ald_process_exe_identity_matches "$ald_proc_pid" "$ald_proc_final_exe" \
-      "$ald_proc_expected_exe" "$ald_proc_expected_exe_path" || return 2
+      "$ald_proc_expected_exe" || return 2
 
     # Reconfirm ownership after the final executable observation, then read
     # starttime last so PID reuse during either procfs lookup is rejected.
@@ -309,8 +313,6 @@ ald_process_state() {
         [ "$ald_actual_uid" = "$ald_expected_uid" ] || return 2
 
         ald_expected_exe=$(stat -L -c '%d:%i' "$ALD_BIN" 2>/dev/null) || return 2
-        ald_expected_exe_path=$(readlink -f "$ALD_BIN" 2>/dev/null) || return 2
-        case "$ald_expected_exe_path" in /*) ;; *) return 2 ;; esac
         case "$ald_expected_exe" in
           *:*) ;;
           *) return 2 ;;
@@ -320,7 +322,7 @@ ald_process_state() {
         esac
         ald_actual_exe=$(stat -L -c '%d:%i' "$ALD_PROC_ROOT/$ald_pid/exe" 2>/dev/null) || return 2
         ald_process_exe_identity_matches "$ald_pid" "$ald_actual_exe" \
-          "$ald_expected_exe" "$ald_expected_exe_path" || return 2
+          "$ald_expected_exe" || return 2
         ald_read_pid_starttime "$ald_pid" || return 2
         [ "$ald_pid_starttime" = "$ald_first_starttime" ] || return 2
         ald_actual_starttime=$ald_first_starttime
@@ -362,7 +364,7 @@ ald_process_state() {
         esac
         ald_check_actual_exe=$(stat -L -c '%d:%i' "$ALD_PROC_ROOT/$ald_check_pid/exe" 2>/dev/null) || return 2
         ald_process_exe_identity_matches "$ald_check_pid" "$ald_check_actual_exe" \
-          "$ald_check_expected_exe" "$ald_expected_exe_path" || return 2
+          "$ald_check_expected_exe" || return 2
         ald_read_pid_starttime "$ald_check_pid" || return 2
         [ "$ald_pid_starttime" = "$ald_check_starttime" ] || return 2
         # Recheck ownership after the generation-stability pair. A PID may
@@ -382,7 +384,7 @@ ald_process_state() {
         esac
         [ "$ald_check_final_exe" = "$ald_check_actual_exe" ] || return 2
         ald_process_exe_identity_matches "$ald_check_pid" "$ald_check_final_exe" \
-          "$ald_expected_exe" "$ald_expected_exe_path" || return 2
+          "$ald_expected_exe" || return 2
         # Keep the final UID and generation observations after the last exe
         # lookup: a PID can be recycled while stat follows /proc/PID/exe.
         ald_check_last_uid=$(stat -c %u "$ALD_PROC_ROOT/$ald_check_pid" 2>/dev/null) || return 2

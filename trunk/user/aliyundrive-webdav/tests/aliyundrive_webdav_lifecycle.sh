@@ -241,6 +241,23 @@ stat() {
     esac
   fi
   if [ "$#" -eq 4 ] && [ "$1" = "-L" ] &&
+     [ "$2" = "-c" ] && [ "$3" = "%h" ]; then
+    case "$4" in
+      "$ALD_PROC_ROOT/12345/exe")
+        case "$TEST_PRIMARY_EXE_LINK_MODE" in
+          live) printf '%s\n' '1' ;;
+          deleted|other-deleted) printf '%s\n' '0' ;;
+          *) return 2 ;;
+        esac
+        return 0
+        ;;
+      "$ALD_PROC_ROOT/23456/exe")
+        printf '%s\n' '1'
+        return 0
+        ;;
+    esac
+  fi
+  if [ "$#" -eq 4 ] && [ "$1" = "-L" ] &&
      [ "$2" = "-c" ] && [ "$3" = "%d:%i" ]; then
     case "$4" in
       "${ALD_BIN-}")
@@ -290,42 +307,14 @@ stat() {
   command stat "$@"
 }
 
-TEST_REAL_READLINK=$(command -v readlink) || {
-  echo "FAIL: readlink utility is required for executable-path identity fixtures" >&2
-  exit 1
-}
-TEST_EXPECTED_EXE_PATH="$ALD_BIN"
+TEST_READLINK_CALLS_FILE="$TEST_DIR/readlink-calls"
+printf '0\n' > "$TEST_READLINK_CALLS_FILE"
 readlink() {
-  if [ "$#" -eq 2 ] && [ "$1" = "-f" ]; then
-    "$TEST_REAL_READLINK" "$@"
-    return $?
-  fi
-  if [ "$#" -eq 1 ]; then
-    case "$1" in
-      "$ALD_PROC_ROOT/12345/exe")
-        if [ "$TEST_PRIMARY_EXE_LINK_MODE" = deleted ]; then
-          printf '%s\n' "$TEST_EXPECTED_EXE_PATH (deleted)"
-        elif [ "$TEST_PRIMARY_EXE_LINK_MODE" = other-deleted ]; then
-          printf '%s\n' "$TEST_DIR/unrelated-executable (deleted)"
-        elif [ "$TEST_PRIMARY_EXE_MODE" = inherit ] &&
-             [ "$TEST_EXE_IDENTITY_MODE" = valid ]; then
-          printf '%s\n' "$TEST_EXPECTED_EXE_PATH"
-        else
-          printf '%s\n' "$TEST_DIR/unrelated-executable"
-        fi
-        return 0
-        ;;
-      "$ALD_PROC_ROOT/23456/exe")
-        if [ "$TEST_SECOND_EXE_IDENTITY_MODE" = valid ]; then
-          printf '%s\n' "$TEST_EXPECTED_EXE_PATH"
-        else
-          printf '%s\n' "$TEST_DIR/unrelated-executable"
-        fi
-        return 0
-        ;;
-    esac
-  fi
-  "$TEST_REAL_READLINK" "$@"
+  test_readlink_calls=$(command cat "$TEST_READLINK_CALLS_FILE") || return 1
+  case "$test_readlink_calls" in ''|*[!0-9]*) return 2 ;; esac
+  test_readlink_calls=$((test_readlink_calls + 1))
+  printf '%s\n' "$test_readlink_calls" > "$TEST_READLINK_CALLS_FILE" || return 1
+  return 127
 }
 
 # Persist reads across command substitutions to model a changing PID generation.
@@ -679,67 +668,64 @@ echo "AliyunDrive procfs post-executable PID-generation recheck regression: PASS
 TEST_PROC_STAT_MODE=valid
 printf '0\n' > "$TEST_PROC_STAT_READS_FILE"
 
-# Atomic binary replacement unlinks the image held by a running daemon.
-# The exact configured path plus procfs "(deleted)" marker remains a safe
-# identity fallback, including when pidof misses a renamed comm.
+# An unlinked executable no longer exposes enough pathname identity to
+# prove it is the configured daemon without a readlink applet. Keep it UNKNOWN.
 TEST_PRIMARY_EXE_MODE=deleted
 TEST_PRIMARY_EXE_LINK_MODE=deleted
 TEST_PIDOF_MODE=false-negative
 printf '0\n' > "$TEST_PROC_STAT_READS_FILE"
 if ald_process_state; then
-  :
+  echo "FAIL: unlinked configured executable was accepted without pathname identity" >&2
+  exit 1
 else
   TEST_STATE_STATUS=$?
-  echo "FAIL: old configured executable was not found after atomic replacement (status=$TEST_STATE_STATUS)" >&2
-  exit 1
 fi
-[ "$ald_process_pids" = "12345:123456" ] || {
-  echo "FAIL: deleted executable fallback returned an unexpected PID snapshot: $ald_process_pids" >&2
+[ "$TEST_STATE_STATUS" -eq 2 ] || {
+  echo "FAIL: unlinked executable did not remain UNKNOWN (status=$TEST_STATE_STATUS)" >&2
   exit 1
 }
 : > "$TEST_SIGNAL_LOG"
 TEST_TARGETED_SIGNAL_COUNT=0
 TEST_UNEXPECTED_SIGNAL_COUNT=0
-ald_signal_validated_processes TERM || {
-  echo "FAIL: old configured executable could not be safely stopped after replacement" >&2
+if ald_signal_validated_processes TERM; then
+  echo "FAIL: unlinked executable authorized a signal" >&2
   exit 1
-}
-[ "$(command cat "$TEST_SIGNAL_LOG")" = "12345" ] &&
-[ "$TEST_TARGETED_SIGNAL_COUNT" -eq 1 ] &&
-[ "$TEST_UNEXPECTED_SIGNAL_COUNT" -eq 0 ] || {
-  echo "FAIL: deleted executable fallback signaled an unrelated process" >&2
-  exit 1
-}
-echo "AliyunDrive deleted-executable procfs identity and targeted stop regression: PASS"
-# A different executable's deleted path must not be accepted merely
-# because it carries the same procfs suffix; it must remain absent and unsignaled.
-TEST_PRIMARY_EXE_MODE=deleted
-TEST_PRIMARY_EXE_LINK_MODE=other-deleted
-TEST_PIDOF_MODE=false-negative
-if ald_process_state; then
-  echo "FAIL: unrelated deleted executable path was accepted as the configured daemon" >&2
-  exit 1
-else
-  TEST_STATE_STATUS=$?
 fi
-[ "$TEST_STATE_STATUS" -eq 1 ] || {
-  echo "FAIL: unrelated deleted executable path was not classified as ABSENT" >&2
-  exit 1
-}
-: > "$TEST_SIGNAL_LOG"
-TEST_TARGETED_SIGNAL_COUNT=0
-TEST_UNEXPECTED_SIGNAL_COUNT=0
-ald_signal_validated_processes TERM || {
-  echo "FAIL: confirmed-absent unrelated deleted executable prevented a no-op stop" >&2
-  exit 1
-}
 [ ! -s "$TEST_SIGNAL_LOG" ] &&
 [ "$TEST_TARGETED_SIGNAL_COUNT" -eq 0 ] &&
 [ "$TEST_UNEXPECTED_SIGNAL_COUNT" -eq 0 ] || {
-  echo "FAIL: unrelated deleted executable path received a signal" >&2
+  echo "FAIL: unlinked executable caused a signal" >&2
   exit 1
 }
-echo "AliyunDrive unrelated deleted-executable path rejection regression: PASS"
+echo "AliyunDrive deleted-executable identity fails closed without path resolution: PASS"
+
+# An unrelated unlinked executable is equally ambiguous without a pathname
+# readlink result; never report it absent or authorize a signal.
+TEST_PRIMARY_EXE_LINK_MODE=other-deleted
+if ald_process_state; then
+  echo "FAIL: unrelated unlinked executable was accepted as the configured daemon" >&2
+  exit 1
+else
+  TEST_STATE_STATUS=$?
+fi
+[ "$TEST_STATE_STATUS" -eq 2 ] || {
+  echo "FAIL: unrelated unlinked executable was not UNKNOWN (status=$TEST_STATE_STATUS)" >&2
+  exit 1
+}
+: > "$TEST_SIGNAL_LOG"
+TEST_TARGETED_SIGNAL_COUNT=0
+TEST_UNEXPECTED_SIGNAL_COUNT=0
+if ald_signal_validated_processes TERM; then
+  echo "FAIL: unrelated unlinked executable authorized a signal" >&2
+  exit 1
+fi
+[ ! -s "$TEST_SIGNAL_LOG" ] &&
+[ "$TEST_TARGETED_SIGNAL_COUNT" -eq 0 ] &&
+[ "$TEST_UNEXPECTED_SIGNAL_COUNT" -eq 0 ] || {
+  echo "FAIL: unrelated unlinked executable received a signal" >&2
+  exit 1
+}
+echo "AliyunDrive unrelated deleted-executable identity fails closed: PASS"
 
 TEST_PRIMARY_EXE_MODE=inherit
 TEST_PRIMARY_EXE_LINK_MODE=live
@@ -785,24 +771,23 @@ fi
   exit 1
 }
 
-# The successful-pidof branch must accept the same exact deleted-path fallback
-# during its direct validation, post-scan revalidation and procfs merge.
+# A pidof-visible process with a deleted executable remains UNKNOWN: it
+# must not be signalled or silently omitted from an incomplete PID snapshot.
 TEST_PRIMARY_EXE_MODE=deleted
 TEST_PRIMARY_EXE_LINK_MODE=deleted
 TEST_PIDOF_MODE=partial-success
 printf '0\n' > "$TEST_PROC_STAT_READS_FILE"
 if ald_process_state; then
-  :
+  echo "FAIL: pidof accepted an unlinked executable without pathname identity" >&2
+  exit 1
 else
   TEST_STATE_STATUS=$?
-  echo "FAIL: pidof-visible old executable was rejected after atomic replacement (status=$TEST_STATE_STATUS)" >&2
-  exit 1
 fi
-[ "$ald_process_pids" = "12345:123456 23456:654321" ] || {
-  echo "FAIL: pidof deleted-executable reconciliation changed the PID snapshot: $ald_process_pids" >&2
+[ "$TEST_STATE_STATUS" -eq 2 ] || {
+  echo "FAIL: pidof unlinked executable did not remain UNKNOWN (status=$TEST_STATE_STATUS)" >&2
   exit 1
 }
-echo "AliyunDrive pidof deleted-executable identity regression: PASS"
+echo "AliyunDrive pidof deleted-executable identity fails closed: PASS"
 TEST_PRIMARY_EXE_MODE=inherit
 TEST_PRIMARY_EXE_LINK_MODE=live
 TEST_PIDOF_MODE=partial-success
@@ -1635,3 +1620,9 @@ echo "AliyunDrive WebDAV private token workdir and umask regression: PASS"
 echo "AliyunDrive WebDAV bounded stop and validated-PID signaling regression: PASS"
 echo "AliyunDrive WebDAV duplicate-start guard and argv integrity regression: PASS"
 echo "AliyunDrive WebDAV serialized lifecycle lock and startup readiness regression: PASS"
+
+[ "$(command cat "$TEST_READLINK_CALLS_FILE")" -eq 0 ] || {
+  echo "FAIL: lifecycle process identity invoked the unavailable readlink applet" >&2
+  exit 1
+}
+echo "AliyunDrive lifecycle process identity is readlink-independent: PASS"
