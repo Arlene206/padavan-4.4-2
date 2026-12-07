@@ -1,3 +1,12 @@
+## 2026-12-07 — Refuse AliDDNS startup cleanup signals for an unverified reused PID
+
+- Found a caller-backed process-safety gap in `aliddns_start_keeper()`: after a newly launched session helper failed exact keeper identity or procfs group validation, cleanup fell back to `kill -0 $!` and raw numeric-PID TERM/KILL. The PID can already have exited and been reused; a positive `kill -0` does not prove it still identifies the launched keeper.
+- Removed PID-only fallback signalling. Startup cleanup now requires both `aliddns_keeper_group_isolated()` and `aliddns_keeper_pid_matches()` before TERM, and repeats both checks before KILL. Unclassifiable candidates remain untouched and produce a diagnostic.
+- Added a regression with an exited helper and a simulated reused numeric PID: `kill -0` reports occupied, exact process and group checks reject the occupant, and the test requires zero signals. The Python contract checker rejects raw-PID TERM/KILL fallbacks and requires the runtime test.
+- No local shell test ran. Exact-head AliDDNS Actions must validate this slice. L3 firmware/TRX and L4 physical-router checks remain NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Reconcile ZeroTier exact-SHA CI and de-duplicate path contract
 
 - The delayed exact-source ZeroTier run #47903306579 for `f8e4b2375d8307baf59710ce03bd7ded2bc457d0` completed SUCCESS: shell syntax, lifecycle regression, source/RC contracts and WAN-up propagation passed. AI handoff #47903306641 and WAN route #47903306559 also passed; XY-C1 #47903306595 was still in progress at the last poll. This evidence predates the later `mv -fT`/`ln -fT` publisher expansion and identity-secret race tests.

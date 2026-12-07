@@ -476,7 +476,16 @@ require('aliddns_keeper_group_isolated "$aliddns_pid" "$aliddns_proc_root"' in s
         'ALIDDNS_KEEPER_STOP_LEGACY_PIDS' in keeper_stop_refresh,
         "keeper stop must terminate the isolated worker group, preserve legacy PID-only cleanup, and retain bounded TERM/KILL postconditions")
 require('"$aliddns_session_helper" "$scriptfilepath" keep' in keeper_start and
-        'aliddns_keeper_group_isolated "$aliddns_start_pid" "$aliddns_proc_root"' in keeper_start and
+        'AliDDNS startup cleanup refuses unverified PID-reuse signals: PASS' in lifecycle_test and
+        'FAIL: startup cleanup signalled a reused/unverified PID' in lifecycle_test and
+        'aliddns_keeper_group_isolated "$aliddns_start_pid" "$aliddns_proc_root" &&' in keeper_start and
+        'aliddns_keeper_pid_matches "$aliddns_start_pid" "$aliddns_proc_root"; then' in keeper_start and
+        keeper_start.count('aliddns_keeper_pid_matches "$aliddns_start_pid" "$aliddns_proc_root"; then') >= 2 and
+        'kill -TERM "-$aliddns_start_pid"' in keeper_start and
+        'kill -KILL "-$aliddns_start_pid"' in keeper_start and
+        'kill -TERM "$aliddns_start_pid"' not in keeper_start and
+        'kill -KILL "$aliddns_start_pid"' not in keeper_start and
+        'if kill -0 "$aliddns_start_pid"' not in keeper_start and
         'setsid()' in session_source and 'getpgrp()' in session_source and
         'getsid(0)' in session_source and 'execvp(' in session_source and
         'aliddns-session' in hmac_makefile and

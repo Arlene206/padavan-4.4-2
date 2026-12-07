@@ -554,25 +554,27 @@ aliddns_start_keeper() {
 		return 0
 	fi
 
-	# Startup cleanup is scoped to this just-created process. If session
-	# isolation succeeded, terminate its entire group, not only the shell.
-	if aliddns_keeper_group_isolated "$aliddns_start_pid" "$aliddns_proc_root"; then
+	# A saved numeric $! is not signal authority: the helper can exit and
+	# its PID can be reused before cleanup. Signal only while procfs still
+	# proves the exact keeper argv/UID/generation and its private session.
+	if aliddns_keeper_group_isolated "$aliddns_start_pid" "$aliddns_proc_root" &&
+	   aliddns_keeper_pid_matches "$aliddns_start_pid" "$aliddns_proc_root"; then
 		kill -TERM "-$aliddns_start_pid" 2>/dev/null || :
-	elif kill -0 "$aliddns_start_pid" 2>/dev/null; then
-		kill -TERM "$aliddns_start_pid" 2>/dev/null || :
-	fi
-	aliddns_start_grace=0
-	while [ "$aliddns_start_grace" -lt 1 ]; do
-		if ! kill -0 "$aliddns_start_pid" 2>/dev/null; then
-			break
+		aliddns_start_grace=0
+		while [ "$aliddns_start_grace" -lt 1 ]; do
+			if ! kill -0 "-$aliddns_start_pid" 2>/dev/null; then
+				break
+			fi
+			sleep 1
+			aliddns_start_grace=$((aliddns_start_grace + 1))
+		done
+		# Revalidate session and exact process identity immediately before escalation.
+		if aliddns_keeper_group_isolated "$aliddns_start_pid" "$aliddns_proc_root" &&
+		   aliddns_keeper_pid_matches "$aliddns_start_pid" "$aliddns_proc_root"; then
+			kill -KILL "-$aliddns_start_pid" 2>/dev/null || :
 		fi
-		sleep 1
-		aliddns_start_grace=$((aliddns_start_grace + 1))
-	done
-	if aliddns_keeper_group_isolated "$aliddns_start_pid" "$aliddns_proc_root"; then
-		kill -KILL "-$aliddns_start_pid" 2>/dev/null || :
-	elif kill -0 "$aliddns_start_pid" 2>/dev/null; then
-		kill -KILL "$aliddns_start_pid" 2>/dev/null || :
+	else
+		logger -t "AliDDNS" "keeper 启动清理无法确认 PID 身份或隔离 session，拒绝发送信号 (pid=$aliddns_start_pid)"
 	fi
 	aliddns_start_exit_status=0
 	wait "$aliddns_start_pid" 2>/dev/null || aliddns_start_exit_status=$?

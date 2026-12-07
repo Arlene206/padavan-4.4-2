@@ -1435,6 +1435,38 @@ echo "AliDDNS keeper startup requires RUNNING identity and propagates launch fai
 
 . "$FUNCTIONS"
 
+# The session helper can exit before cleanup. Simulate PID reuse: kill -0 says
+# the old numeric PID is occupied, while exact argv/UID and session checks
+# prove that the new occupant is not the keeper we just launched.
+ALIDDNS_STARTUP_SIGNAL_LOG="$TEST_DIR/unverified-startup-signals"
+: > "$ALIDDNS_STARTUP_SIGNAL_LOG"
+aliddns_keeper_pid_matches() { return 1; }
+aliddns_keeper_group_isolated() { return 1; }
+kill() {
+	case "$1" in
+		-0) return 0 ;;
+		-TERM|-KILL) printf '%s %s\n' "$1" "$2" >> "$ALIDDNS_STARTUP_SIGNAL_LOG"; return 0 ;;
+		*) return 1 ;;
+	esac
+}
+sleep() { :; }
+scriptfilepath="$TEST_DIR/nonmatching-reused-pid-target"
+startup_cleanup_status=0
+if aliddns_start_keeper; then
+	echo "unverified reused PID was accepted as a running keeper" >&2
+	exit 1
+else
+	startup_cleanup_status=$?
+fi
+[ "$startup_cleanup_status" -ne 0 ] || {
+	echo "unverified startup unexpectedly returned success" >&2; exit 1;
+}
+[ ! -s "$ALIDDNS_STARTUP_SIGNAL_LOG" ] || {
+	echo "FAIL: startup cleanup signalled a reused/unverified PID" >&2; exit 1;
+}
+unset -f aliddns_keeper_pid_matches aliddns_keeper_group_isolated kill sleep
+echo "AliDDNS startup cleanup refuses unverified PID-reuse signals: PASS"
+
 kill() {
 	printf '%s %s\n' "$1" "$2" >> "$KILL_LOG"
 	case "$MOCK_KILL_BEHAVIOR:$1" in
