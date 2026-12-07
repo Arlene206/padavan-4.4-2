@@ -109,6 +109,7 @@ remove_process()
 FRP_MATCH_REUSE_PID=
 FRP_MATCH_REUSE_CALL=0
 FRP_MATCH_REPLACE_EXE=0
+FRP_MATCH_CALLS_FILE="$test_root/executable-match-calls"
 FRP_MATCH_CALLS=0
 frp_proc_executable_matches()
 {
@@ -117,7 +118,9 @@ frp_proc_executable_matches()
 	[ "$1" -ef "$2" ] || return $?
 	if [ -n "$FRP_MATCH_REUSE_PID" ] &&
 	   [ "$1" = "$FRP_PROC_ROOT/$FRP_MATCH_REUSE_PID/exe" ]; then
+		FRP_MATCH_CALLS=$(cat "$FRP_MATCH_CALLS_FILE" 2>/dev/null || echo 0)
 		FRP_MATCH_CALLS=$((FRP_MATCH_CALLS + 1))
+		printf '%s\n' "$FRP_MATCH_CALLS" > "$FRP_MATCH_CALLS_FILE"
 		if [ "$FRP_MATCH_CALLS" -eq "$FRP_MATCH_REUSE_CALL" ]; then
 			# Recycle the PID only after the old executable inode was verified.
 			frp_test_write_stat "$FRP_MATCH_REUSE_PID" frpc 200
@@ -232,6 +235,7 @@ add_process 101 frpc /tmp/frp/myfrpc.ini
 FRP_MATCH_REUSE_PID=101
 FRP_MATCH_REUSE_CALL=2
 FRP_MATCH_CALLS=0
+: > "$FRP_MATCH_CALLS_FILE"
 if frp_signal_all TERM; then :; else fail "PID reuse made FRP signal inventory UNKNOWN"; fi
 FRP_MATCH_REUSE_PID=
 [ ! -s "$SIGNAL_LOG" ] || fail "reused FRP PID received the stale snapshot's signal"
@@ -251,6 +255,7 @@ FRP_MATCH_REUSE_PID=101
 FRP_MATCH_REUSE_CALL=1
 FRP_MATCH_REPLACE_EXE=1
 FRP_MATCH_CALLS=0
+: > "$FRP_MATCH_CALLS_FILE"
 if frp_process_matches 101 frpc; then
 	fail "mixed-generation executable and argv metadata was accepted"
 else
