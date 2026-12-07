@@ -241,8 +241,8 @@ test_permission_read_stays_on_pinned_mount_directory_fd(void)
 	char mount_dir[256], moved_dir[256], redirect_dir[256];
 	char mount_acl[320], moved_acl[320], redirect_acl[320], buffer[64];
 	const char *acl_leaf = ".__alice_var.txt";
-	const char original[] = "*Share=311\\n";
-	const char redirected[] = "*Share=000\\n";
+	const char original[] = "*Share=311\n";
+	const char redirected[] = "*Share=000\n";
 	char *root;
 	int directory_fd, file_fd;
 	ssize_t length;
@@ -277,7 +277,7 @@ test_permission_read_stays_on_pinned_mount_directory_fd(void)
 	assert(file_fd >= 0);
 	length = read(file_fd, buffer, sizeof(buffer) - 1);
 	assert(length == (ssize_t)(sizeof(redirected) - 1));
-	buffer[length] = '\\0';
+	buffer[length] = '\0';
 	assert(strcmp(buffer, redirected) == 0);
 	assert(close(file_fd) == 0);
 
@@ -285,7 +285,7 @@ test_permission_read_stays_on_pinned_mount_directory_fd(void)
 	assert(file_fd >= 0);
 	length = read(file_fd, buffer, sizeof(buffer) - 1);
 	assert(length == (ssize_t)(sizeof(original) - 1));
-	buffer[length] = '\\0';
+	buffer[length] = '\0';
 	assert(strcmp(buffer, original) == 0);
 	assert(close(file_fd) == 0);
 
