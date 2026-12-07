@@ -262,6 +262,20 @@ cmp "$TMP_DIR/source.bin" "$TMP_DIR/output/legacy-session.bin" ||
 [ ! -e "$TMP_DIR/legacy-external/legacy-session.bin" ] ||
     fail "legacy session dir= wrote outside the pinned service directory"
 
+# Compressed input lists use GZipFile in READ mode. Keep the file beneath
+# the config descriptor so it exercises the same pinned openat path.
+gzip -c "$TMP_DIR/legacy.session" > "$TMP_DIR/config/legacy.session.gz"
+if ! "$ARIA2C" --conf-path="$TMP_DIR/aria2.conf" --dir="$PINNED_DIR" \
+    --input-file="$PINNED_CONFIG"legacy.session.gz --allow-overwrite=true \
+    >"$TMP_DIR/legacy-gzip.log" 2>&1; then
+    cat "$TMP_DIR/legacy-gzip.log" >&2
+    fail "aria2 could not read a compressed legacy session from the pinned config root"
+fi
+cmp "$TMP_DIR/source.bin" "$TMP_DIR/output/legacy-session.bin" ||
+    fail "compressed legacy session was not read through the pinned config root"
+[ ! -e "$TMP_DIR/legacy-external/legacy-session.bin" ] ||
+    fail "compressed legacy session dir= wrote outside the pinned service directory"
+
 
 # DHT is initialized by a BitTorrent request group, not an HTTP transfer.
 # Use a metadata-only magnet so shutdown reaches DHTAutoSaveCommand without
@@ -290,6 +304,30 @@ ARIA2_PID=
 }
 [ ! -e "$TMP_DIR/dht-valid/.cache/aria2/dht.dat__temp" ] ||
     fail "DHT autosave left its temporary file after successful publication"
+
+# Non-pinned DHT paths retain the regular user-facing behavior: create
+# missing parent directories instead of silently losing the DHT cache.
+exec 7<&-
+exec 7<"$TMP_DIR/config"
+PINNED_CONFIG=/proc/self/fd/7/
+"$ARIA2C" --conf-path="$TMP_DIR/aria2.conf" --dir="$PINNED_DIR" \
+    --enable-dht=true --enable-dht6=false --dht-listen-port=54233 \
+    --dht-file-path="$TMP_DIR/dht-unmanaged/nested/dht.dat" \
+    --bt-metadata-only=true --console-log-level=info \
+    "$MAGNET_URI" >"$TMP_DIR/dht-unmanaged.log" 2>&1 &
+ARIA2_PID=$!
+sleep 1
+if ! kill -0 "$ARIA2_PID" 2>/dev/null; then
+    cat "$TMP_DIR/dht-unmanaged.log" >&2
+    fail "Aria2 exited before the unmanaged DHT directory compatibility test"
+fi
+kill -INT "$ARIA2_PID" >/dev/null 2>&1 || true
+if wait "$ARIA2_PID"; then :; else :; fi
+ARIA2_PID=
+[ -s "$TMP_DIR/dht-unmanaged/nested/dht.dat" ] || {
+    cat "$TMP_DIR/dht-unmanaged.log" >&2
+    fail "unmanaged DHT path did not create its missing parent directories"
+}
 
 # DHT autosave previously mkdirs() its cache path through pathname resolution.
 # A symlinked cache parent must not create directories outside the pinned fd 7.
@@ -321,4 +359,4 @@ grep -F "Failed to save DHT routing table" "$TMP_DIR/dht.log" >/dev/null || {
 [ ! -e "$TMP_DIR/dht-external/aria2" ] ||
     fail "DHT autosave created directories through the cache symlink"
 
-echo "Aria2 download, progress-sidecar, plain/gzip session, legacy-resume and DHT path confinement: PASS"
+echo "Aria2 download, progress-sidecar, plain/gzip session, legacy-resume, DHT confinement and unmanaged-cache compatibility: PASS"
