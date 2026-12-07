@@ -351,6 +351,7 @@ run_case()
    esac
   }
   eval "$AP_MONITOR_LOCK_SNIPPET"
+  ap_refresh_scan_process_counts
  ' || { echo "AP lock gate failed for state: $state" >&2; exit 1; }
  [ "$(wc -c < "$ps_calls_file")" -eq 1 ] || {
   echo "AP monitor did not use exactly one ps snapshot: $state" >&2; exit 1;

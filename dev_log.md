@@ -1,3 +1,11 @@
+## 2026-12-07 — Invoke the extracted AP monitor helper in its lock regression
+
+- Process lifecycle regression #47734850971 failed on `23d0e20837d5f76dc11ba98cd8648b86a0a46b05` at `AP monitor did not use exactly one ps snapshot: script_only`. The test extracted and `eval`-defined `ap_refresh_scan_process_counts()` but never called it, so the mock ps counter remained zero and none of the lock-state cases actually exercised the helper.
+- Updated the fixture to invoke the extracted function after defining it, and strengthened `scripts/check_process_lifecycle_integration.py` to require this call immediately after `eval`. The production helper's one-snapshot/unknown-state logic was not changed.
+- Parent main SHA: `11a2231eb952c9154b3672e1481614ca31f4f04a`. The Process lifecycle regression and XY-C1 workflow are triggered by these test/checker paths; exact-head results are required. No local shell test or firmware build is claimed.
+
+---
+
 ## 2026-12-07 — Fix POSIX case-pattern continuation in AdGuardHome stat check
 
 - Exact-head AdGuardHome process-identity run #47735146836 and config-security run #47735146918 both failed at the initial `sh -n` gate: the two accepted BusyBox `stat %N` patterns had been split across lines after `|` without a POSIX line continuation.
