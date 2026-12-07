@@ -13,7 +13,7 @@
 - `aliddns_keeper_pid_matches()` previously translated NUL to LF, then used shell command substitution. POSIX command substitution strips trailing LF bytes, so a cmdline ending `scriptfilepath\0keep\0\0` (an extra empty final argument) collapsed into the same string as the valid keeper argv and could be accepted as `... keep`.
 - The matcher now translates NUL to SOH, rejects literal SOH in raw argv to keep the delimiter unique, requires non-empty procfs cmdline to retain its final separator, and only accepts `scriptfilepath` followed by final `keep`. Empty cmdline remains ABSENT because it is normal for kernel threads; embedded LF rejection and UID/start-time double-read protections remain.
 - Updated the PID-reuse test's `tr` shim to intercept NUL→SOH translation. Added fixture PID 111 with argv `sh, scriptfilepath, keep, ""` and PID 112 with empty cmdline; the test requires both to be definite non-matches and PID 101 to remain the sole keeper.
-- Exact AliDDNS API transport workflow, Process lifecycle regression (which runs this keeper test), AI handoff and XY-C1 Actions for THIS COMMIT must be checked after push. On failure inspect exact job logs. No local firmware or hardware test is claimed.
+- Exact-head source SHA `4f859e7a7cac5e58f565052cbadfe0cc85337882`: AliDDNS API transport #47751658241 **PASS**; Process lifecycle #47751658265 was **IN_PROGRESS** at the last poll, running `Exercise AliDDNS keeper status and lifecycle regression`; AI handoff #47751658255 **FAILED** only because the explicit end-of-session checkpoint sentence was missing, corrected in this documentation commit; XY-C1 #47751658180 had `Build XY-C1` **IN_PROGRESS**. Re-poll the source-sha Process and XY runs; this docs-only child does not change production source. No local firmware or hardware test is claimed.
 
 ## Previous exact-SHA verification
 
@@ -37,7 +37,7 @@ Recover once, then execute. Use one atomic main commit per logical multi-file sl
 
 ## Mandatory handoff checkpoint
 
-Every session MUST inspect live main, frozen backup, relevant exact-head Actions and the active task. Record material changes only; if this handoff remains accurate, do not rewrite it. Before context exhaustion, finish the current safe slice and leave exact source SHA/test/CI status. Never create a docs-only follow-up commit merely to chase completed CI.
+The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect live main, frozen backup, relevant exact-head Actions and the active task. Record material changes only; if this handoff remains accurate, do not rewrite it. Before context exhaustion, finish the current safe slice and leave exact source SHA/test/CI status. Never create a docs-only follow-up commit merely to chase completed CI.
 
 ## Exact first action for the next GPT
 

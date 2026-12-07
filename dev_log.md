@@ -1,3 +1,11 @@
+## 2026-12-07 — Restore the mandatory handoff checkpoint contract
+
+- The exact-head AI handoff validator for source commit `4f859e7a7cac5e58f565052cbadfe0cc85337882` found one documentation contract omission: the handoff described checkpoint work but did not include the required explicit sentence, "The checkpoint is mandatory; a document edit is conditional." The source/test slice was not implicated.
+- Added the exact rule to `SESSION_HANDOFF.md`. AliDDNS API transport regression #47751658241 passed on `4f859e7...`; Process inventory/lifecycle #47751658265 was still running its keeper regression, and XY-C1 #47751658180 was building at the last poll.
+- This is a documentation-contract repair; no production source changes, local tests or hardware L4 are claimed.
+
+---
+
 ## 2026-12-07 — Preserve trailing empty argv in AliDDNS keeper identity
 
 - A source-backed edge case showed that converting procfs NUL separators to LF and storing the result in shell command substitution loses every trailing LF. A process with argv `sh, scriptfilepath, keep, ""` therefore collapsed to the same shell string as the valid keeper `sh, scriptfilepath, keep` and could be misidentified during status/stop.
