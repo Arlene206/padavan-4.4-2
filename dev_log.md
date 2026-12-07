@@ -1,3 +1,12 @@
+## 2026-12-07 — Use BusyBox MD5SUM for sub-second ZeroTier upload race detection
+
+- The first content-version fence used BusyBox `stat %y/%z`. Source review confirmed BusyBox 1.24's `human_time()` prints timestamps at whole-second precision, so an equal-size write in the same second could evade the check.
+- The XY-C1 BusyBox configuration has `CONFIG_MD5SUM=y` and `CONFIG_CMP`/`CONFIG_CKSUM` disabled. Replace the coarse timestamp comparison with the configured `md5sum` applet while retaining device/inode/link-count/owner checks for leaf replacement.
+- Tighten the copy-race regression to change `upload-content-v1` to equal-length `upload-content-v2`, exercising a same-size update without relying on timestamp granularity. Static checker now requires the target-available checksum path.
+- Parent main: `ca88282f5722d17d2fd428a1824b82be336d22b1`. Exact-head ZeroTier and XY-C1 Actions pending; no local target run or firmware build was performed in this step.
+
+---
+
 ## 2026-12-07 — Detect in-place ZeroTier planet writes across snapshot copy
 
 - The prior upload fence compared only device/inode/link count/owner. That protected atomic leaf replacement, but a writer could modify the same inode while `cp` built the private snapshot; it could also write a newer same-inode upload after the snapshot and have privileged cleanup unlink it.

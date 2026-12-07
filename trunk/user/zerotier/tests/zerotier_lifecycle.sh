@@ -1795,12 +1795,12 @@ zerotier_import_planet_file "$TEST_TMP/planet-upload" ||
 # A same-inode write while cp builds the private snapshot must abort.
 printf 'prior-copy-race-planet\n' > "$TEST_CONFIG/planet"
 printf 'prior-copy-race-nvram' > "$TEST_NVRAM_PLANET_STATE"
-printf 'upload-before-copy-mutation\n' > "$TEST_TMP/planet-upload-copy-race"
+printf '%s' 'upload-content-v1' > "$TEST_TMP/planet-upload-copy-race"
 TEST_PLANET_MUTATE_DURING_COPY="$TEST_TMP/planet-upload-copy-race"
 cp() {
 	/bin/cp "$@" || return $?
 	if [ -n "${TEST_PLANET_MUTATE_DURING_COPY:-}" ]; then
-		printf '%s\n' 'upload-mutated-during-copy' > "$TEST_PLANET_MUTATE_DURING_COPY"
+		printf '%s' 'upload-content-v2' > "$TEST_PLANET_MUTATE_DURING_COPY"
 		TEST_PLANET_MUTATE_DURING_COPY=""
 	fi
 }
@@ -1808,7 +1808,7 @@ if zerotier_import_planet_file "$TEST_TMP/planet-upload-copy-race"; then
 	fail "planet import accepted an in-place upload mutation during snapshot copy"
 fi
 unset -f cp
-[ "$(cat "$TEST_TMP/planet-upload-copy-race")" = "upload-mutated-during-copy" ] ||
+[ "$(cat "$TEST_TMP/planet-upload-copy-race")" = "upload-content-v2" ] ||
 	fail "planet import deleted or overwrote the upload mutated during copy"
 [ "$(cat "$TEST_CONFIG/planet")" = "prior-copy-race-planet" ] ||
 	fail "planet import published a potentially torn snapshot from a changing upload"

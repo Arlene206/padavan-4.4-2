@@ -333,19 +333,23 @@ zerotier_import_planet_file() {
 			logger -t "zerotier" "无法确认上传planet文件身份"
 			exit 1
 		}
-		zt_planet_source_snapshot_identity=$(stat -c '%d:%i:%h:%u:%s:%y:%z' "$zt_planet_source") || {
-			logger -t "zerotier" "无法确认上传planet文件内容版本"
-			exit 1
-		}
-		zerotier_planet_source_snapshot_is_unchanged() {
-			[ ! -L "$zt_planet_source" ] && [ -f "$zt_planet_source" ] || return 1
-			zt_planet_source_current_snapshot=$(stat -c '%d:%i:%h:%u:%s:%y:%z' "$zt_planet_source") || return $?
-			[ "$zt_planet_source_current_snapshot" = "$zt_planet_source_snapshot_identity" ]
-		}
 		zerotier_planet_source_is_unchanged() {
 			[ ! -L "$zt_planet_source" ] && [ -f "$zt_planet_source" ] || return 1
 			zt_planet_source_current_identity=$(stat -c '%d:%i:%h:%u' "$zt_planet_source") || return $?
 			[ "$zt_planet_source_current_identity" = "$zt_planet_source_identity" ]
+		}
+		# BusyBox 1.24 stat formats %y/%z at whole-second precision. Use its
+		# configured MD5SUM applet so same-size writes in one second are seen.
+		zt_planet_source_snapshot_checksum=$(md5sum "$zt_planet_source") || {
+			logger -t "zerotier" "无法计算上传planet文件校验值"
+			exit 1
+		}
+		zt_planet_source_snapshot_checksum=${zt_planet_source_snapshot_checksum%% *}
+		zerotier_planet_source_snapshot_is_unchanged() {
+			zerotier_planet_source_is_unchanged || return $?
+			zt_planet_source_current_checksum=$(md5sum "$zt_planet_source") || return $?
+			zt_planet_source_current_checksum=${zt_planet_source_current_checksum%% *}
+			[ "$zt_planet_source_current_checksum" = "$zt_planet_source_snapshot_checksum" ]
 		}
 		if [ -L "$zt_planet_target" ] ||
 		   { [ -e "$zt_planet_target" ] && [ ! -f "$zt_planet_target" ]; }; then
