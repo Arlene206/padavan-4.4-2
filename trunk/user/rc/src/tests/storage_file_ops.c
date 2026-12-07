@@ -228,6 +228,81 @@ int main(void)
 	    status.st_uid != geteuid() || status.st_gid != getegid())
 		goto out;
 
+	/* The Transmission daemon log is outside its config directory.
+	 * Pin the leaf itself and verify that the helper rejects link aliases. */
+	child = fork();
+	if (child < 0)
+		goto out;
+	if (child == 0) {
+		char *command[] = { "sh", "-c", "printf leaf-log-write >&3", NULL };
+		(void)storage_file_ops_exec_leaf(root_fd, "single-log", 0, command);
+		_exit(127);
+	}
+	if (waitpid(child, &child_status, 0) != child ||
+	    !WIFEXITED(child_status) || WEXITSTATUS(child_status) != 0 ||
+	    !file_equals_at(root_fd, "single-log", "leaf-log-write") ||
+	    fstatat(root_fd, "single-log", &status, AT_SYMLINK_NOFOLLOW) != 0 ||
+	    status.st_uid != geteuid() || status.st_gid != getegid() ||
+	    (status.st_mode & 0777) != 0600)
+		goto out;
+
+	if (symlinkat(outside, root_fd, "single-log-link") != 0)
+		goto out;
+	child = fork();
+	if (child < 0)
+		goto out;
+	if (child == 0) {
+		char *command[] = {
+			"sh", "-c", "printf escaped-log-write >&3", NULL
+		};
+		if (storage_file_ops_exec_leaf(root_fd, "single-log-link", 0,
+					       command) < 0 && errno == ELOOP)
+			_exit(0);
+		_exit(127);
+	}
+	if (waitpid(child, &child_status, 0) != child ||
+	    !WIFEXITED(child_status) || WEXITSTATUS(child_status) != 0 ||
+	    !file_equals_at(AT_FDCWD, outside, "outside"))
+		goto out;
+
+	if (linkat(AT_FDCWD, outside, root_fd, "single-log-hardlink", 0) != 0)
+		goto out;
+	child = fork();
+	if (child < 0)
+		goto out;
+	if (child == 0) {
+		char *command[] = { "sh", "-c", "exit 42", NULL };
+		if (storage_file_ops_exec_leaf(root_fd, "single-log-hardlink", 0,
+					       command) < 0 && errno == EMLINK)
+			_exit(0);
+		_exit(127);
+	}
+	if (waitpid(child, &child_status, 0) != child ||
+	    !WIFEXITED(child_status) || WEXITSTATUS(child_status) != 0 ||
+	    !file_equals_at(AT_FDCWD, outside, "outside"))
+		goto out;
+
+	/* Test the owner policy used by the ordinary unprivileged service. */
+	if (geteuid() == 0) {
+		struct passwd *account = getpwnam("nobody");
+		if (!account)
+			goto out;
+		child = fork();
+		if (child < 0)
+			goto out;
+		if (child == 0) {
+			char *command[] = { "sh", "-c", "printf nobody-log-write >&3", NULL };
+			(void)storage_file_ops_exec_leaf(root_fd, "single-log-nobody", 1, command);
+			_exit(127);
+		}
+		if (waitpid(child, &child_status, 0) != child ||
+		    !WIFEXITED(child_status) || WEXITSTATUS(child_status) != 0 ||
+		    fstatat(root_fd, "single-log-nobody", &status, AT_SYMLINK_NOFOLLOW) != 0 ||
+		    status.st_uid != account->pw_uid || status.st_gid != account->pw_gid ||
+		    (status.st_mode & 0777) != 0600)
+			goto out;
+	}
+
 	/* Exercise the explicit unprivileged-service ownership path where the
 	 * test host has root and a resolvable nobody account. */
 	if (geteuid() == 0) {

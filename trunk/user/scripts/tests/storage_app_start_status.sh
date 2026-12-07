@@ -53,6 +53,7 @@ render_transmission_launcher()
 	sed -e "s|SVC_PATH=\"/usr/bin/transmission-daemon\"|SVC_PATH=\"$STUB_DIR/transmission-daemon\"|" \
 	    -e "s|DIR_LINK=\"/mnt/transmission\"|DIR_LINK=\"$transmission_link_root\"|" \
 	    -e "s|/sbin/storage_tree_permissions|$STUB_DIR/storage_tree_permissions|g" \
+	    -e "s|/sbin/storage_file|$STUB_DIR/storage_file|g" \
     -e "s|^    transmission_media_root=.*|    transmission_media_root=\"\${1:-$transmission_media_root}\"|" \
 	    "$TRANSMISSION_SRC" > "$transmission_output"
 }
@@ -111,7 +112,12 @@ chmod 755 "$STUB_DIR/hexdump"
 
 cat > "$STUB_DIR/start-stop-daemon" <<'EOF'
 #!/bin/sh
-[ -z "${STORAGE_TEST_TRACE_FILE:-}" ] || printf 'start-stop-daemon:%s\n' "$*" >> "$STORAGE_TEST_TRACE_FILE"
+fd3_target=$(readlink -f /proc/self/fd/3 2>/dev/null) || exit 87
+[ -f /proc/self/fd/3 ] || exit 88
+[ -z "${STORAGE_TEST_TRACE_FILE:-}" ] || {
+	printf 'start-stop-daemon:%s\n' "$*" >> "$STORAGE_TEST_TRACE_FILE"
+	printf 'start-stop-daemon-fd3=%s\n' "$fd3_target" >> "$STORAGE_TEST_TRACE_FILE"
+}
 [ -z "${STORAGE_TEST_START_MARKER:-}" ] || printf '%s\n' "$" >> "$STORAGE_TEST_START_MARKER"
 : > "$STORAGE_TEST_LAUNCH_CALLED_FILE"
 if [ "${STORAGE_TEST_START_STATUS:-23}" -ne 0 ]; then
@@ -391,6 +397,10 @@ assert_success()
 				{ echo "Transmission did not update incomplete ownership through fd 7" >&2; exit 1; }
 			grep -F 'storage_tree_permissions fd=6 owner=- mode=777 path=' "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null ||
 				{ echo "Transmission did not update downloads mode through fd 6" >&2; exit 1; }
+			grep -F -- '-e /proc/self/fd/3' "$LAST_LAUNCH_STATE_DIR/trace.log" | grep -F 'start-stop-daemon:' >/dev/null ||
+				{ echo "Transmission did not pass the pinned log descriptor to its daemon" >&2; exit 1; }
+			grep -F "start-stop-daemon-fd3=$TMP_DIR/transmission.media/volume/transmission/transmission.log" "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null ||
+				{ echo "Transmission did not inherit the pinned transmission.log leaf" >&2; exit 1; }
 			;;
 		Aria)
 			grep -F 'storage_tree_permissions fd=7 owner=nobody mode=- path=' "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null ||
@@ -528,6 +538,28 @@ run_transmission_config_failure missing-umask 0 0 0 0 1
 run_transmission_config_failure transform 0 9 0 0
 run_transmission_config_failure publish 0 0 9 0
 run_transmission_config_success
+run_transmission_log_symlink_failure()
+{
+	failure_root="$TMP_DIR/transmission-log-symlink"
+	prepare_transmission_root "$failure_root"
+	storage_root="$failure_root.media/volume/transmission"
+	config_dir="$storage_root/config"
+	mkdir -p "$config_dir" "$storage_root/incomplete" "$storage_root/watch" "$TMP_DIR/Downloads"
+	printf '%s\n' '{"umask": 0, "download-dir": "/existing"}' > "$config_dir/settings.json"
+	outside_log="$TMP_DIR/outside-transmission.log"
+	printf '%s\n' 'preserve-outside-log' > "$outside_log"
+	ln -s "$outside_log" "$storage_root/transmission.log"
+	render_transmission_launcher "$TMP_DIR/transmission-log-symlink.sh" "$failure_root"
+	marker="$failure_root/start-invoked"
+	if run_launcher "$TMP_DIR/transmission-log-symlink.sh" 0 0 0 0 "$marker" "" "$config_dir" ""; then
+		echo "Transmission followed a symlinked log leaf" >&2
+		exit 1
+	fi
+	[ ! -e "$marker" ] || { echo "Transmission launched after rejecting a symlinked log" >&2; exit 1; }
+	[ -L "$storage_root/transmission.log" ] || { echo "Transmission replaced the symlinked log leaf" >&2; exit 1; }
+	[ "$(cat "$outside_log")" = "preserve-outside-log" ] || { echo "Transmission modified the symlink target" >&2; exit 1; }
+}
+run_transmission_log_symlink_failure
 run_transmission_staging_collision()
 {
 	collision_root="$TMP_DIR/transmission-stage-collision"

@@ -328,6 +328,60 @@ storage_file_ops_open_for_exec(int parent_fd, const char *name, int flags,
 					     flags | O_CREAT, mode);
 }
 
+/* Open one writable leaf under pinned parent_fd and pass it as fd 3.
+ * fd 3 is reserved by this operation; other inherited service descriptors
+ * remain untouched. */
+static inline int
+storage_file_ops_exec_leaf(int parent_fd, const char *name,
+			   int chown_to_nobody, char **command)
+{
+	int opened = -1;
+	int stable_fd = -1;
+
+	if (!name || !command || !command[0]) {
+		errno = EINVAL;
+		return -1;
+	}
+	opened = storage_file_ops_open_for_exec(parent_fd, name,
+						O_WRONLY | O_APPEND | O_CREAT, 0666);
+	if (opened < 0)
+		goto fail;
+	if (chown_to_nobody && geteuid() == 0) {
+		struct passwd *account = getpwnam("nobody");
+		if (!account) {
+			errno = ENOENT;
+			goto fail;
+		}
+		if (fchown(opened, account->pw_uid, account->pw_gid) != 0)
+			goto fail;
+	}
+	if (fchmod(opened, 0600) != 0)
+		goto fail;
+	stable_fd = fcntl(opened, F_DUPFD_CLOEXEC, 32);
+	if (stable_fd < 0)
+		goto fail;
+	(void)close(opened);
+	opened = -1;
+	if (dup2(stable_fd, 3) < 0 || fcntl(3, F_SETFD, 0) != 0)
+		goto fail;
+	(void)close(stable_fd);
+	stable_fd = -1;
+
+	execvp(command[0], command);
+	return -1;
+
+fail:
+	{
+		int saved_errno = errno;
+		if (opened >= 0)
+			(void)close(opened);
+		if (stable_fd >= 0)
+			(void)close(stable_fd);
+		errno = saved_errno;
+	}
+	return -1;
+}
+
 /* Open all writable/readable leaves under pinned parent_fd, then pass only
  * those already-open objects into the launcher. The /proc/self/fd paths used
  * by the child never resolve attacker-controlled directory entries. */

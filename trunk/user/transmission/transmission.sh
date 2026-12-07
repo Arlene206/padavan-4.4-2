@@ -12,6 +12,7 @@ SVC_PRIORITY=5
 SVC_NAME="Transmission"
 SVC_PATH="/usr/bin/transmission-daemon"
 DIR_LINK="/mnt/transmission"
+TRANSMISSION_FILE_OPS="/sbin/storage_file"
 
 # Transmission 3.00 verifies HTTPS tracker certificates by default. Clear an
 # inherited opt-out so no caller can silently disable certificate validation.
@@ -627,7 +628,17 @@ func_start()
 		svc_user=" -c nobody"
 	fi
 	
-	if start-stop-daemon -S -N $SVC_PRIORITY$svc_user -x $SVC_PATH -- -g "$DIR_CFG" -P "$tr_pport" -p "$tr_rport" -e "${DIR_LINK}/transmission.log" ; then
+	if [ "$SVC_ROOT" -eq 0 ]; then
+		transmission_file_owner=nobody
+	else
+		transmission_file_owner=current
+	fi
+
+	# The removable-media log leaf is untrusted. Open it relative to pinned
+	# fd 8 without following symlinks, then let the daemon inherit that fd.
+	if "$TRANSMISSION_FILE_OPS" exec-leaf 8 transmission.log "$transmission_file_owner" -- \
+		start-stop-daemon -S -N $SVC_PRIORITY$svc_user -x "$SVC_PATH" -- \
+		-g "$DIR_CFG" -P "$tr_pport" -p "$tr_rport" -e /proc/self/fd/3; then
 		if ! transmission_wait_started; then
 			echo "[FAILED]"
 			return 1

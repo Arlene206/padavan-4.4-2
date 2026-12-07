@@ -271,6 +271,19 @@ main(int argc, char **argv)
 			return 0;
 		return errno ? errno : EIO;
 	}
+	if (strcmp(argv[1], "exec-leaf") == 0 && argc >= 7 &&
+	    (strcmp(argv[4], "nobody") == 0 ||
+	     strcmp(argv[4], "current") == 0) &&
+	    strcmp(argv[5], "--") == 0) {
+		int chown_to_nobody = strcmp(argv[4], "nobody") == 0;
+		status = storage_file_ops_test_trace_exec(argv[3], argv[4]);
+		if (status != 0)
+			return status;
+		if (storage_file_ops_exec_leaf(parent_fd, argv[3],
+					       chown_to_nobody, &argv[6]) == 0)
+			return 0;
+		return errno ? errno : EIO;
+	}
 	if (strcmp(argv[1], "exec") == 0 && argc >= 9 &&
 	    (strcmp(argv[6], "nobody") == 0 ||
 	     strcmp(argv[6], "current") == 0) &&
