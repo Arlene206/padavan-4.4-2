@@ -1920,17 +1920,21 @@ static int mtk_set_features(struct net_device *dev, netdev_features_t features)
 static int mtk_dma_busy_wait(struct mtk_eth *eth)
 {
 	unsigned long t_start = jiffies;
+	u32 qdma_cfg, pdma_cfg;
 
 	while (1) {
-		if (!(mtk_r32(eth, MTK_QDMA_GLO_CFG) &
+		qdma_cfg = mtk_r32(eth, MTK_QDMA_GLO_CFG);
+		pdma_cfg = mtk_r32(eth, MTK_PDMA_GLO_CFG);
+		if (!((qdma_cfg | pdma_cfg) &
 		      (MTK_RX_DMA_BUSY | MTK_TX_DMA_BUSY)))
 			return 0;
 		if (time_after(jiffies, t_start + MTK_DMA_BUSY_TIMEOUT))
 			break;
 	}
 
-	dev_err(eth->dev, "DMA init timeout\n");
-	return -1;
+	dev_err(eth->dev, "DMA quiesce timeout (QDMA=%08x PDMA=%08x)\n",
+		qdma_cfg, pdma_cfg);
+	return -EBUSY;
 }
 
 static int mtk_dma_init(struct mtk_eth *eth)
@@ -2005,6 +2009,7 @@ static void mtk_dma_free(struct mtk_eth *eth)
 	}
 
 	kfree(eth->scratch_head);
+	eth->dma_resources_allocated = false;
 }
 
 static void mtk_tx_timeout(struct net_device *dev)
@@ -2088,11 +2093,24 @@ static int mtk_start_dma(struct mtk_eth *eth)
 {
 	int err;
 
+	/*
+	 * A previous stop may have retained rings after a busy timeout.
+	 * Reclaim them only after both DMA engines report idle.
+	 */
+	if (eth->dma_resources_allocated) {
+		err = mtk_dma_busy_wait(eth);
+		if (!mtk_eth_dma_resources_reusable(
+				eth->dma_resources_allocated, err))
+			return err;
+		mtk_dma_free(eth);
+	}
+
 	err = mtk_dma_init(eth);
 	if (err) {
 		mtk_dma_free(eth);
 		return err;
 	}
+	eth->dma_resources_allocated = true;
 
 	mtk_w32(eth,
 		MTK_TX_WB_DDONE | MTK_TX_DMA_EN |
@@ -2210,9 +2228,9 @@ static int mtk_open(struct net_device *dev)
 	return 0;
 }
 
-static void mtk_stop_dma(struct mtk_eth *eth, u32 glo_cfg)
+static int mtk_stop_dma(struct mtk_eth *eth, u32 glo_cfg)
 {
-	u32 val;
+	u32 val = 0;
 	int i;
 
 	/* stop the dma engine */
@@ -2222,21 +2240,24 @@ static void mtk_stop_dma(struct mtk_eth *eth, u32 glo_cfg)
 		glo_cfg);
 	spin_unlock_bh(&eth->page_lock);
 
-	/* wait for dma stop */
+	/* A timeout must not be mistaken for a safely stopped engine. */
 	for (i = 0; i < 10; i++) {
 		val = mtk_r32(eth, glo_cfg);
-		if (val & (MTK_TX_DMA_BUSY | MTK_RX_DMA_BUSY)) {
-			msleep(20);
-			continue;
-		}
-		break;
+		if (!(val & (MTK_TX_DMA_BUSY | MTK_RX_DMA_BUSY)))
+			return 0;
+		msleep(20);
 	}
+
+	dev_err(eth->dev, "DMA stop timeout at %#x (status=%08x)\n",
+		glo_cfg, val);
+	return -ETIMEDOUT;
 }
 
 static int mtk_stop(struct net_device *dev)
 {
 	struct mtk_mac *mac = netdev_priv(dev);
 	struct mtk_eth *eth = mac->hw;
+	int qdma_status, pdma_status, recovery_status = -EBUSY;
 
 	netif_tx_disable(dev);
 	if (dev->phydev)
@@ -2258,8 +2279,16 @@ static int mtk_stop(struct net_device *dev)
 	napi_disable(&eth->tx_napi);
 	napi_disable(&eth->rx_napi);
 
-	mtk_stop_dma(eth, MTK_QDMA_GLO_CFG);
-	mtk_stop_dma(eth, MTK_PDMA_GLO_CFG);
+	qdma_status = mtk_stop_dma(eth, MTK_QDMA_GLO_CFG);
+	pdma_status = mtk_stop_dma(eth, MTK_PDMA_GLO_CFG);
+	if (qdma_status || pdma_status)
+		recovery_status = mtk_dma_busy_wait(eth);
+	if (!mtk_eth_dma_resources_can_release(qdma_status, pdma_status,
+					       recovery_status)) {
+		dev_err(eth->dev,
+			"DMA did not quiesce; retaining descriptor memory for retry\n");
+		return -ETIMEDOUT;
+	}
 
 	mtk_dma_free(eth);
 
@@ -2521,6 +2550,17 @@ static void mtk_pending_work(struct work_struct *work)
 		__set_bit(i, &restart);
 	}
 	dev_dbg(eth->dev, "[%s][%d] mtk_stop ends\n", __func__, __LINE__);
+
+	if (eth->dma_resources_allocated) {
+		err = mtk_dma_busy_wait(eth);
+		if (err) {
+			dev_err(eth->dev,
+				"DMA remains active after stop; preserving clocks and descriptor memory\n");
+			first_error = mtk_eth_restart_record_error(first_error, err);
+			goto out_unlock;
+		}
+		mtk_dma_free(eth);
+	}
 
 	/* restart underlying hardware such as power, clock, pin mux
 	 * and the connected phy
@@ -3102,13 +3142,25 @@ err_deinit_hw:
 static int mtk_remove(struct platform_device *pdev)
 {
 	struct mtk_eth *eth = platform_get_drvdata(pdev);
-	int i;
+	int i, err;
 
+	/* Do not let a pending reset race the final DMA resource release. */
+	cancel_work_sync(&eth->pending_work);
 	/* stop all devices to make sure that dma is properly shut down */
 	for (i = 0; i < MTK_MAC_COUNT; i++) {
 		if (!eth->netdev[i])
 			continue;
 		mtk_stop(eth->netdev[i]);
+	}
+
+	if (eth->dma_resources_allocated) {
+		err = mtk_dma_busy_wait(eth);
+		if (err) {
+			dev_err(eth->dev,
+				"cannot remove Ethernet device while DMA is active; retaining descriptor memory\n");
+			return -EBUSY;
+		}
+		mtk_dma_free(eth);
 	}
 
 	mtk_hw_deinit(eth);

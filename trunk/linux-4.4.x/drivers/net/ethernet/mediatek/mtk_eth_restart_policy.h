@@ -61,4 +61,20 @@ mtk_eth_hw_init_required(int hw_init_complete)
 	return !hw_init_complete;
 }
 
+/* Do not release DMA descriptor memory until both engines are confirmed idle. */
+static inline int
+mtk_eth_dma_resources_can_release(int qdma_stop_status, int pdma_stop_status,
+				  int recovery_wait_status)
+{
+	return (!qdma_stop_status && !pdma_stop_status) ||
+	       !recovery_wait_status;
+}
+
+/* Retained rings are reusable only after the hardware has become quiescent. */
+static inline int
+mtk_eth_dma_resources_reusable(int resources_allocated, int quiesce_status)
+{
+	return !resources_allocated || quiesce_status == 0;
+}
+
 #endif

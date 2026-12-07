@@ -59,6 +59,24 @@ test_manual_open_retries_failed_hardware_initialization_before_dma(void)
 	assert(mtk_eth_hw_init_required(0));
 	assert(!mtk_eth_hw_init_required(1));
 }
+
+static void
+test_dma_ring_release_requires_both_engines_to_be_idle(void)
+{
+	assert(mtk_eth_dma_resources_can_release(0, 0, -EBUSY));
+	assert(mtk_eth_dma_resources_can_release(-ETIMEDOUT, 0, 0));
+	assert(mtk_eth_dma_resources_can_release(0, -ETIMEDOUT, 0));
+	assert(!mtk_eth_dma_resources_can_release(-ETIMEDOUT, -ETIMEDOUT,
+						  -EBUSY));
+}
+
+static void
+test_retained_dma_rings_are_reused_only_after_quiescence(void)
+{
+	assert(mtk_eth_dma_resources_reusable(0, -EBUSY));
+	assert(mtk_eth_dma_resources_reusable(1, 0));
+	assert(!mtk_eth_dma_resources_reusable(1, -EBUSY));
+}
 int
 main(void)
 {
@@ -68,6 +86,8 @@ main(void)
 	test_missing_phy_device_returns_enodev();
 	test_manual_open_retries_failed_phy_initialization_before_dma();
 	test_manual_open_retries_failed_hardware_initialization_before_dma();
+	test_dma_ring_release_requires_both_engines_to_be_idle();
+	test_retained_dma_rings_are_reused_only_after_quiescence();
 	test_restart_first_error_keeps_the_first_failure();
 	return 0;
 }

@@ -331,6 +331,45 @@ jobs:
           assert "return retry_pending ? retry_status : 0;" in restart_policy
           assert "return !hw_init_complete;" in restart_policy
           assert "test_manual_open_retries_failed_hardware_initialization_before_dma" in restart_test
+
+          assert "bool\\t\\t\\t\\tdma_resources_allocated;" in source_header
+          dma_wait_body = function_body(source, "mtk_dma_busy_wait(struct mtk_eth *eth)")
+          assert "MTK_QDMA_GLO_CFG" in dma_wait_body
+          assert "MTK_PDMA_GLO_CFG" in dma_wait_body
+          assert "return -EBUSY;" in dma_wait_body
+          stop_dma_body = function_body(source, "mtk_stop_dma(struct mtk_eth *eth, u32 glo_cfg)")
+          assert "return -ETIMEDOUT;" in stop_dma_body
+          assert "if (!(val & (MTK_TX_DMA_BUSY | MTK_RX_DMA_BUSY)))" in stop_dma_body
+          start_dma_body = function_body(source, "mtk_start_dma(struct mtk_eth *eth)")
+          assert "if (eth->dma_resources_allocated)" in start_dma_body
+          assert "mtk_eth_dma_resources_reusable(" in start_dma_body
+          assert start_dma_body.index("mtk_dma_busy_wait(eth)") < start_dma_body.index("mtk_dma_free(eth)")
+          assert "eth->dma_resources_allocated = true;" in start_dma_body
+          dma_free_body = function_body(source, "mtk_dma_free(struct mtk_eth *eth)")
+          assert "eth->dma_resources_allocated = false;" in dma_free_body
+          assert "mtk_eth_dma_resources_can_release(" in stop_body
+          assert "retaining descriptor memory for retry" in stop_body
+          assert stop_body.index("mtk_stop_dma(eth, MTK_QDMA_GLO_CFG)") < stop_body.index("mtk_dma_free(eth)")
+          assert stop_body.index("mtk_stop_dma(eth, MTK_PDMA_GLO_CFG)") < stop_body.index("mtk_dma_free(eth)")
+          reset_release = pending_body.index("if (eth->dma_resources_allocated)")
+          reset_wait = pending_body.index("mtk_dma_busy_wait(eth)", reset_release)
+          reset_free = pending_body.index("mtk_dma_free(eth)", reset_wait)
+          reset_deinit = pending_body.index("mtk_hw_deinit(eth)")
+          assert reset_release < reset_wait < reset_free < reset_deinit
+          remove_body = function_body(source, "mtk_remove(struct platform_device *pdev)")
+          remove_release = remove_body.index("if (eth->dma_resources_allocated)")
+          remove_wait = remove_body.index("mtk_dma_busy_wait(eth)", remove_release)
+          remove_free = remove_body.index("mtk_dma_free(eth)", remove_wait)
+          remove_deinit = remove_body.index("mtk_hw_deinit(eth)")
+          assert remove_release < remove_wait < remove_free < remove_deinit
+          assert "return -EBUSY;" in remove_body
+          assert "mtk_eth_dma_resources_can_release" in restart_policy
+          assert "mtk_eth_dma_resources_reusable" in restart_policy
+          for marker in (
+              "test_dma_ring_release_requires_both_engines_to_be_idle",
+              "test_retained_dma_rings_are_reused_only_after_quiescence",
+          ):
+              assert marker in restart_test
           assert "test_phy_reinitialization_gates_only_requested_interfaces" in restart_test
           assert "return restart_requested && phy_present && phy_init_status == 0;" in restart_policy
 

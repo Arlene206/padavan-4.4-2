@@ -813,6 +813,7 @@ struct mtk_eth {
 	struct mtk_sgmii		*sgmii;
 	struct regmap			*pctl;
 	bool				hwlro;
+	bool				dma_resources_allocated;
 	atomic_t			dma_refcnt;
 	struct mtk_tx_ring		tx_ring;
 	struct mtk_rx_ring		rx_ring[MTK_MAX_RX_RING_NUM];
