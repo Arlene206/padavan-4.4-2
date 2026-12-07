@@ -453,6 +453,13 @@ storage_file_ops_stage(int parent_fd, const char *name, mode_t mode,
 			saved_errno = errno;
 			goto out;
 		}
+		/*
+		 * linkat makes the destination visible before the private staging
+		 * name is removed. If that unlink still fails after bounded EINTR
+		 * retries, the helper returns the error; cleanup below retries once.
+		 * A persistent error can leave both hardlinks visible (st_nlink=2),
+		 * which checked readers reject rather than treating as a safe file.
+		 */
 		if (storage_file_ops_unlink_if_present(parent_fd, temporary) != 0) {
 			saved_errno = errno;
 			goto out;

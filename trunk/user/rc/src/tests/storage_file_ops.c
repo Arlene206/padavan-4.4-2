@@ -15,6 +15,8 @@ static unsigned int observed_read_eintr;
 static unsigned int observed_write_eintr;
 static unsigned int injected_unlinkat_eintr;
 static unsigned int observed_unlinkat_eintr;
+static unsigned int injected_unlinkat_eio;
+static unsigned int observed_unlinkat_eio;
 static unsigned int injected_directory_fsync_eintr;
 static unsigned int observed_directory_fsync_eintr;
 static unsigned int observed_directory_fsync_calls;
@@ -73,6 +75,12 @@ int storage_file_ops_test_unlinkat(int parent_fd, const char *name, int flags)
 		--injected_unlinkat_eintr;
 		++observed_unlinkat_eintr;
 		errno = EINTR;
+		return -1;
+	}
+	if (injected_unlinkat_eio != 0) {
+		--injected_unlinkat_eio;
+		++observed_unlinkat_eio;
+		errno = EIO;
 		return -1;
 	}
 	return unlinkat(parent_fd, name, flags);
@@ -377,6 +385,63 @@ storage_file_ops_stage_publish_unlink_eintr_test(int root_fd)
 	errno = 0;
 	if (fstatat(root_fd, temporary, &status, AT_SYMLINK_NOFOLLOW) == 0 ||
 	    errno != ENOENT)
+		return -1;
+	return 0;
+}
+
+static int
+storage_file_ops_stage_publish_unlink_error_test(int root_fd)
+{
+	char temporary[STORAGE_FILE_OPS_TEMP_NAME_MAX];
+	struct stat destination_status;
+	struct stat temporary_status;
+	int result;
+	int saved_errno;
+
+	if (feed_stdin("visible-after-unlink-eio") != 0 ||
+	    snprintf(temporary, sizeof(temporary), ".storage-file-%ld-0.tmp",
+		     (long)getpid()) >= (int)sizeof(temporary))
+		return -1;
+
+	/*
+	 * The first unlink follows successful linkat(); the second is the
+	 * best-effort cleanup in storage_file_ops_stage(). Keep both failing
+	 * to model a persistent filesystem error rather than transient EINTR.
+	 */
+	injected_unlinkat_eio = 2U;
+	observed_unlinkat_eio = 0;
+	errno = 0;
+	result = storage_file_ops_stage(root_fd, "created-config-unlink-eio",
+					0600, 0);
+	saved_errno = errno;
+	injected_unlinkat_eio = 0;
+	if (result == 0 || saved_errno != EIO ||
+	    observed_unlinkat_eio != 2U ||
+	    !file_equals_at(root_fd, "created-config-unlink-eio",
+			    "visible-after-unlink-eio") ||
+	    fstatat(root_fd, "created-config-unlink-eio", &destination_status,
+		    AT_SYMLINK_NOFOLLOW) != 0 ||
+	    fstatat(root_fd, temporary, &temporary_status,
+		    AT_SYMLINK_NOFOLLOW) != 0 ||
+	    !S_ISREG(destination_status.st_mode) ||
+	    !S_ISREG(temporary_status.st_mode) ||
+	    destination_status.st_dev != temporary_status.st_dev ||
+	    destination_status.st_ino != temporary_status.st_ino ||
+	    destination_status.st_nlink != 2 || temporary_status.st_nlink != 2)
+		return -1;
+
+	/* The multiply-linked visible leaf must not be accepted as safe. */
+	errno = 0;
+	if (storage_file_ops_exists(root_fd, "created-config-unlink-eio") == 0 ||
+	    errno != EMLINK)
+		return -1;
+
+	/* Remove the injected fault, then prove the retained alias is recoverable. */
+	if (unlinkat(root_fd, temporary, 0) != 0 ||
+	    storage_file_ops_exists(root_fd, "created-config-unlink-eio") != 0 ||
+	    !file_equals_at(root_fd, "created-config-unlink-eio",
+			    "visible-after-unlink-eio") ||
+	    unlinkat(root_fd, "created-config-unlink-eio", 0) != 0)
 		return -1;
 	return 0;
 }
@@ -909,6 +974,7 @@ int main(void)
 	    storage_file_ops_ensure_dir_fsync_test(root_fd) != 0 ||
 	    storage_file_ops_stage_cleanup_eintr_test(root_fd) != 0 ||
 	    storage_file_ops_stage_publish_unlink_eintr_test(root_fd) != 0 ||
+	    storage_file_ops_stage_publish_unlink_error_test(root_fd) != 0 ||
 	    storage_file_ops_stage_directory_fsync_test(root_fd) != 0 ||
 	    storage_file_ops_stage_directory_fsync_error_test(root_fd) != 0)
 		goto out;
