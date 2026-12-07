@@ -819,11 +819,16 @@ func_cleanup_certificate_stage() {
 
 sign_cert() {
   local sign_status cleanup_status target_mode target_identity current_identity
-  local certificate_stage_file
+  local input_identity current_input_identity certificate_stage_file
 
   func_protect_private_key "$1" || return $?
   func_validate_existing_file "$2" input || return $?
   func_validate_existing_file "$3" input || return $?
+  input_identity=$(stat -c '%d:%i:%h:%u:%a:%s:%y:%z' "$3") || {
+    sign_status=$?
+    echo "Error: cannot snapshot signing-request identity $3 (status=$sign_status)" >&2
+    return "$sign_status"
+  }
   func_validate_write_target "$4" || return $?
   # OpenSSL updates this persistent CA serial file while signing.
   func_validate_write_target ca.srl || return $?
@@ -873,6 +878,17 @@ sign_cert() {
     func_cleanup_certificate_stage "$certificate_stage_file" "$certificate_stage_dir" || :
     echo "Error: certificate signing failed for $4 (status=$sign_status)" >&2
     return "$sign_status"
+  fi
+  current_input_identity=$(stat -c '%d:%i:%h:%u:%a:%s:%y:%z' "$3") || {
+    sign_status=$?
+    func_cleanup_certificate_stage "$certificate_stage_file" "$certificate_stage_dir" || :
+    echo "Error: cannot recheck signing-request identity after signing $3 (status=$sign_status)" >&2
+    return "$sign_status"
+  }
+  if [ "$current_input_identity" != "$input_identity" ]; then
+    func_cleanup_certificate_stage "$certificate_stage_file" "$certificate_stage_dir" || :
+    echo "Error: signing request changed while OpenVPN was signing: $3" >&2
+    return 1
   fi
   if [ ! -s "$certificate_stage_file" ]; then
     func_cleanup_certificate_stage "$certificate_stage_file" "$certificate_stage_dir" || :
@@ -931,6 +947,15 @@ sign_cert() {
     return "$cleanup_status"
   fi
 
+  current_input_identity=$(stat -c '%d:%i:%h:%u:%a:%s:%y:%z' "$3") || {
+    cleanup_status=$?
+    echo "Error: certificate was published but signing-request identity could not be rechecked (status=$cleanup_status): $3" >&2
+    return "$cleanup_status"
+  }
+  if [ "$current_input_identity" != "$input_identity" ]; then
+    echo "Error: certificate was published but signing request changed before cleanup; preserving $3" >&2
+    return 1
+  fi
   if rm -f "$3"; then :; else
     cleanup_status=$?
     echo "Error: certificate generated but signing-request cleanup failed (status=$cleanup_status)" >&2

@@ -1008,6 +1008,22 @@ fi
 [ -s "$SERVER_DIR/preserve-client.csr" ]
 assert_no_certificate_stage_leak
 
+# A CSR replaced while OpenSSL is running must not be signed/published over
+# the last-good certificate and, critically, the replacement must not be
+# unlinked by the privileged post-sign cleanup.
+reset_client_sign_fixture
+if MOCK_OPENSSL_REPLACE_TARGET="$SERVER_DIR/preserve-client.csr" \
+   OPENSSL_ARGS_LOG="$TMP/args.log" OPENSSL_MODE_LOG="$TMP/modes.log" \
+   PATH="$TMP/bin:$PATH" bash "$TMP/openvpn-cert-test.sh" client_sign \
+   -f "$SERVER_DIR/preserve-client.csr" >/dev/null 2>&1; then
+  echo "OpenVPN accepted a signing-request replacement during certificate signing" >&2
+  exit 1
+fi
+[ "$(cat "$SERVER_DIR/preserve-client.csr")" = "concurrent replacement" ]
+[ "$(cat "$SERVER_DIR/preserve-client.crt")" = "last-good certificate" ]
+assert_no_certificate_stage_leak
+echo "OpenVPN preserves replaced signing requests and last-good certificates: PASS"
+
 # Successful replacement is a sibling-file rename, preserves the old mode,
 # and does not pass the live destination directly to OpenSSL.
 reset_client_sign_fixture

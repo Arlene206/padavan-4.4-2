@@ -1,3 +1,12 @@
+## 2026-12-08 — Preserve OpenVPN signing-request identity during certificate publication
+
+- `sign_cert()` validated the caller-supplied CSR, ran OpenSSL, then unconditionally removed the original pathname. A CSR leaf replaced while signing could therefore be deleted by the privileged cleanup even though it was not the request that had been validated.
+- Snapshot the request's device/inode/link-count/owner/mode/size/timestamp identity before signing. Recheck it after OpenSSL before publishing the generated certificate, and again immediately before unlink. A changed request aborts publication while preserving the last-good certificate; a later replacement is preserved and reported rather than removed.
+- Add a caller-level fake-OpenSSL race that replaces the CSR during signing. The regression requires the replacement content to survive, the last-good certificate to remain unchanged, and the private stage to be cleaned.
+- Parent main: `9a236446c818c470b82751755c774d19aab0743b`. Exact-head OpenVPN certificate Actions and XY-C1 firmware-input/build/TRX/artifact validation are pending for the resulting source SHA. No local shell tests or firmware build were run in this GitHub-only session. Hardware L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-08 07:04 CST (UTC+8) — Align FRP checker with the caller-level directory-race regression
 
 - Exact-head FRP run #47940362029 on `6a3c45e9ae765d56f1f89821e48b46a001f9b367` ran every shell syntax check and functional regression successfully, including `Run FRP managed crontab regression`. It then failed only in `scripts/check_frp_lifecycle.py`: the generic marker list required the literal phrase `target directory race`, while the strong exact marker `FRP crontab publisher rejects a directory race: PASS` and the production `mv -fT` assertion were already present.
