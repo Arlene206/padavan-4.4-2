@@ -1465,6 +1465,7 @@ fi
 	echo "FAIL: startup cleanup signalled a reused/unverified PID" >&2; exit 1;
 }
 unset -f aliddns_keeper_pid_matches aliddns_keeper_group_isolated kill sleep
+. "$FUNCTIONS"
 echo "AliDDNS startup cleanup refuses unverified PID-reuse signals: PASS"
 
 kill() {

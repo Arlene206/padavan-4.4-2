@@ -1,3 +1,12 @@
+## 2026-12-07 — Restore AliDDNS lifecycle functions after PID-reuse fixture
+
+- Exact SHA `3881a8f96913ec534a31f53deff667ab6e93b6f1` ran AliDDNS #47905478309 and Process inventory #47905478510. Both failed only after the new PID-reuse assertions printed PASS: the fixture's `unset -f aliddns_keeper_pid_matches ...` removed the sourced production helper, and the next case failed at line 957 with `aliddns_keeper_pid_matches: not found`.
+- The fixture now re-sources the production function file after clearing mocks, so later cases execute with the original process-identity implementation. The static source contract requires the restore step as well as the no-signal assertion.
+- On exact SHA `3881a8f`, AI handoff, MiniUPnP select/NFQUEUE/UDP, 802.1x, Process inventory sibling, and HTTPD workflows succeeded; XY-C1 remained in progress at last poll. AliDDNS/Process failures have the same test-fixture root cause, not two separate source defects.
+- No local tests ran; exact-head reruns are required. L3 firmware/TRX and L4 physical-router/filesystem remain NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Refuse AliDDNS startup cleanup signals for an unverified reused PID
 
 - Found a caller-backed process-safety gap in `aliddns_start_keeper()`: after a newly launched session helper failed exact keeper identity or procfs group validation, cleanup fell back to `kill -0 $!` and raw numeric-PID TERM/KILL. The PID can already have exited and been reused; a positive `kill -0` does not prove it still identifies the launched keeper.

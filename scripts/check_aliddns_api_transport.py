@@ -478,6 +478,8 @@ require('aliddns_keeper_group_isolated "$aliddns_pid" "$aliddns_proc_root"' in s
 require('"$aliddns_session_helper" "$scriptfilepath" keep' in keeper_start and
         'AliDDNS startup cleanup refuses unverified PID-reuse signals: PASS' in lifecycle_test and
         'FAIL: startup cleanup signalled a reused/unverified PID' in lifecycle_test and
+        'unset -f aliddns_keeper_pid_matches aliddns_keeper_group_isolated kill sleep' in lifecycle_test and
+        '. "$FUNCTIONS"' in lifecycle_test and
         'aliddns_keeper_group_isolated "$aliddns_start_pid" "$aliddns_proc_root" &&' in keeper_start and
         'aliddns_keeper_pid_matches "$aliddns_start_pid" "$aliddns_proc_root"; then' in keeper_start and
         keeper_start.count('aliddns_keeper_pid_matches "$aliddns_start_pid" "$aliddns_proc_root"; then') >= 2 and
