@@ -186,7 +186,10 @@ storage_file_ops_test_injected_status(const char *operation, const char *name)
 {
 	int status;
 
-	if (!name || strcmp(name, "aria2.conf") != 0)
+	/* The shared host CLI serves both Aria2 and Transmission tests.
+	 * Keep failure injection scoped to their respective settings leaves. */
+	if (!name || (strcmp(name, "aria2.conf") != 0 &&
+		      strcmp(name, "settings.json") != 0))
 		return 0;
 	if (strcmp(operation, "create") == 0) {
 		/* The old fixture separated stream-write and final-publication

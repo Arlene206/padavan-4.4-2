@@ -1,3 +1,12 @@
+## 2026-12-07 — Correct Transmission publish-failure test injection
+
+- The exact-head USB hotplug job failed at `run_transmission_config_failure publish`: the test expected `STORAGE_TEST_MV_STATUS=9` to make the Transmission settings publisher fail, but the shared host CLI's injection adapter returned early for every leaf except `aria2.conf`.
+- Updated the adapter allowlist to accept both `aria2.conf` and `settings.json`, keeping all injected failures scoped to those two settings files. The existing lifecycle regression now reaches the real Transmission failure-handling branch instead of accidentally running with an uninjected success path.
+- Parent `778a6d745d5bc8392a64fe033b0d5792c09014ff`: storage-file #47877559761 PASS and AI handoff #47877560062 PASS; USB hotplug #47877559949 failed at the test-harness mismatch described above. The exact-head USB rerun must pass before treating this contract as verified.
+- Full firmware/TRX L3 and physical-router L4 remain NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Make ensure and ensure-dir creations durable
 
 - Audited direct callers: Aria2 uses `storage_file_ops ensure` for `incomplete.lst`, and Transmission uses `ensure-dir` for its private runtime directory. Both creation paths previously returned success without syncing the created inode/directory entry.

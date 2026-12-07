@@ -3,7 +3,7 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; continue on `main` only.
-- This checkpoint starts from main `03bcf88fb499f45410e326a01b46a01fa6871175`, with storage-file publication and transactional exec descriptor rollback in place. This slice extends directory durability to Aria2's `ensure` file and Transmission's `ensure-dir` callers; file-data fsync remains strict, and directory-only CIFS/FUSE unsupported statuses remain narrowly tolerated.
+- This checkpoint starts from main `778a6d745d5bc8392a64fe033b0d5792c09014ff`. Exact-head storage-file sanitizer and AI handoff passed; USB hotplug exposed a test-harness injection filter that accepted only `aria2.conf` even though its Transmission publish-failure case targets `settings.json`. This commit corrects that fixture so the failure assertion actually exercises Transmission's publisher.
 - Frozen branch `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`. Never modify, force-update, or delete it.
 - PR #1 is historical, closed and unmerged. Do not resume it.
 - For every logical multi-file change: create all blobs, create one complete tree, create one parented commit, then update `main` only with `force:false` and the exact expected SHA. Never create partial file commits or force-push.
@@ -81,6 +81,8 @@ Implemented and covered in the host workflow:
 
 - Exact parent `03bcf88fb499f45410e326a01b46a01fa6871175`: Process inventory #47876729662 PASS; Aria2 path confinement #47876729409 and USB storage hotplug #47876729654 were IN_PROGRESS at the last observation.
 
+- Exact parent `778a6d745d5bc8392a64fe033b0d5792c09014ff`: storage-file #47877559761 PASS; AI handoff #47877560062 PASS; USB hotplug #47877559949 FAIL only at the Transmission publish-failure scenario. Root cause: `storage_file_ops_test_injected_status()` ignored every name except `aria2.conf`, so `STORAGE_TEST_MV_STATUS=9` was not injected for Transmission's `settings.json`; the launcher then correctly saw no simulated publish failure. This commit scopes the same fixture injection to both supported settings leaves. Process #47877559872, HTTPD #47877561233, AP/router #47877560280, 802.1x #47877562432 and MiniUPnP #47877567358/#47877560947/#47877560433 PASS; NVRAM #47877560118 and XY-C1 #47877559939 were still running at last check.
+
 ## Verification boundary
 
 - L1/L2 CI validates upstream Linux Aria2 1.37.0 patch application, compilation and the listed host regressions; the cross-link smoke checks that the published MIPS/uClibc toolchain can compile and link the pinned helper API.
@@ -89,9 +91,9 @@ Implemented and covered in the host workflow:
 
 ## Exact first action for the next GPT
 
-1. Check exact-head storage-file ASan/UBSan and AI handoff Actions for the new `ensure`/`ensure-dir` durability tests. Require regular-file fsync EINTR retries, parent-directory sync after ensure, child plus parent sync after ensure-dir, and hard EIO propagation followed by successful retry.
-2. Check parent `afa8236aad042432f9442b9641376fbcc97e5fa7` Actions independently: only explicit unsupported directory sync (`EINVAL`, `EOPNOTSUPP`, `ENOSYS`) should be tolerated; genuine I/O errors and exhausted EINTR must still fail. Never transfer results across SHAs.
-3. Continue caller-level review of no-replace link publication cleanup/error semantics and the visible-but-unsynced destination state. Do not claim real `/mnt/aria` backend durability without device-level verification.
+1. Check exact-head USB storage hotplug after the test-adapter correction: the Transmission `settings.json` publish-failure injection must now reach the shared storage-file CLI and prevent daemon launch. Recheck exact-head storage-file ASan/UBSan and AI archive-integrity too; never transfer status between SHAs.
+2. If USB still fails, inspect its exact failed step and fix the demonstrated production or test defect; do not weaken the lifecycle assertion. Pending NVRAM/XY-C1 jobs do not block independent work.
+3. Continue the storage-file caller audit at no-replace hardlink publication: document and test the visible destination plus possible retained private temp alias if unlink fails with a persistent non-EINTR error. Keep durability error semantics explicit.
 4. Preserve the frozen backup and use one atomic non-forced compare-and-swap commit per logical slice. Firmware/TRX L3 and physical-router L4 remain NOT VERIFIED.
 
 # Cross-session execution mandate
