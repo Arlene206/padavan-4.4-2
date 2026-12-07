@@ -122,23 +122,23 @@ localtime_policy = helper[localtime_helper_start:localtime_helper_end]
 require('[ ! -L "$2" ] || return 2' in localtime_policy and
         'optware_lifecycle_validate_opt_path "$1" "$2" file' in localtime_policy,
         "Optware localtime symlinks must be distinguished from unsafe non-symlink leaves")
-localtime_publish_helper_start = helper.index("optware_lifecycle_publish_localtime_link()")
+localtime_publish_helper_start = helper.index("optware_lifecycle_publish_host_link()")
 localtime_publish_helper_end = helper.index(
     "# Return 0 when a regular/legacy-missing localtime leaf may be linked to",
     localtime_publish_helper_start)
 localtime_publish_helper = helper[localtime_publish_helper_start:localtime_publish_helper_end]
-require('local optware_localtime_stage="${optware_localtime_dest}.optware-link.$$"' in
+require('local optware_host_link_stage="${optware_host_link_dest}.optware-link.$$"' in
         localtime_publish_helper and
-        'ln -s "$optware_localtime_source" "$optware_localtime_stage"' in
+        'ln -s "$optware_host_link_target" "$optware_host_link_stage"' in
         localtime_publish_helper and
-        'mv -fT "$optware_localtime_stage" "$optware_localtime_dest"' in
+        'mv -fT "$optware_host_link_stage" "$optware_host_link_dest"' in
         localtime_publish_helper and
-        'rm -f "$optware_localtime_stage"' in localtime_publish_helper,
+        'rm -f "$optware_host_link_stage"' in localtime_publish_helper,
         "Optware host localtime publication must stage beside the destination and rename without following directories")
 localtime_call = mount_caller.index(
     "if optware_lifecycle_localtime_source_state /opt /opt/etc/localtime; then")
 localtime_publish = mount_caller.index(
-    "optware_lifecycle_publish_localtime_link /opt/etc/localtime /etc/localtime",
+    "optware_lifecycle_publish_host_link /opt/etc/localtime /etc/localtime",
     localtime_call)
 localtime_else = mount_caller.index("\nelse\n", localtime_call)
 localtime_end = mount_caller.index("# prepare ssh authorized_keys", localtime_call)
@@ -149,9 +149,28 @@ require(localtime_call < localtime_publish < localtime_else < localtime_end and
         "keeping host localtime unchanged for Optware-managed symlink" in localtime_block and
         "optware_abort_failed_setup" in localtime_block and
         "Optware localtime source preserves managed symlinks and rejects non-regular leaves: PASS" in start_test and
-        "Optware localtime host-link publication is atomic and rejects directory races: PASS" in start_test and
-        "Optware localtime host-link staging is PID-scoped and ignores stale shared names: PASS" in start_test,
+        "Optware host-link publication is atomic and rejects directory races: PASS" in start_test and
+        "Optware host-link staging is PID-scoped and ignores stale shared names: PASS" in start_test,
         "opt-mount must leave managed timezone symlinks alone and reject unsafe leaves before host publication")
+home_publish_start = mount_caller.index("# expand home to opt")
+home_publish_end = mount_caller.index("# Entware may intentionally", home_publish_start)
+home_publish_block = mount_caller[home_publish_start:home_publish_end]
+home_publish_call = "optware_lifecycle_publish_host_link /opt/home/admin /home/admin"
+require(home_publish_call in home_publish_block and
+        "rm -f /home/admin" not in home_publish_block and
+        "ln -sf /opt/home/admin /home/admin" not in home_publish_block and
+        home_publish_block.index(home_publish_call) < home_publish_block.index("optware_home_link_changed=1"),
+        "Optware home startup must atomically publish before marking the host link changed")
+abort_start = mount_caller.index("optware_abort_mount()")
+abort_end = mount_caller.index("optware_abort_failed_setup()", abort_start)
+abort_block = mount_caller[abort_start:abort_end]
+require('optware_lifecycle_publish_host_link "$home_target" "$home_link"' in abort_block and
+        'rm -f "$home_link"' not in abort_block and
+        'ln -sf "$home_target" "$home_link"' not in abort_block and
+        "Optware home-link rollback preserves the live link when atomic restore fails: PASS" in start_test and
+        "Optware /home/admin publication uses the atomic host-link helper: PASS" in start_test,
+        "Optware home startup and rollback must preserve last-good host links through atomic replacement")
+
 opt_source_guard = mount_caller.index('optware_lifecycle_check_opt_source "$2/opt"')
 opt_source_status = mount_caller.index('opt_source_status=$?', opt_source_guard)
 opt_bind = mount_caller.index('mount -o bind "$2/opt" /opt')

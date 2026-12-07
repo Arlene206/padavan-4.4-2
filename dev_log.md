@@ -1,3 +1,12 @@
+## 2026-12-08 06:40 CST (UTC+8) — Publish Optware home link without destructive unlink
+
+- `opt-mount.sh` removed `/home/admin` before creating its replacement and then used `ln -sf` without target-only semantics. A failed link operation could discard the previous host entry; a destination directory appearing between unlink and link could make BusyBox create the link inside that directory and falsely report success.
+- Generalize the existing same-directory staged publisher as `optware_lifecycle_publish_host_link()`. Use it for initial `/home/admin -> /opt/home/admin` publication and for rollback to `/home/root`; set the changed flag only after successful publication. A failed rollback rename now preserves the existing link and reports rollback failure instead of unlinking it.
+- Add startup regression coverage for directory-valued home targets and injected rollback rename failure; extend the semantic source contract to require atomic caller use and forbid remove-first replacement. Exact-head parent evidence: Storage hotplug #47936105880 PASS, including the firmware BusyBox 1.24.2 ash Optware startup/teardown regressions; Process lifecycle Optware step #47936106503 PASS (the broader Process workflow was still running). AI handoff #47936106114 PASS. XY-C1 #47936105929 is still IN_PROGRESS before Build, so no L3 claim.
+- Parent main: `c1c9793974c1fd3a7813a958d5a0b10d78b6aaaa` (the intervening RWFS/UBI erase-safety commit is retained unchanged). This GitHub-only session did not execute local tests. Exact-head Process, Storage and XY-C1 Actions for this commit must be checked; L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-08 06:34 CST (UTC+8) — Scope Optware host localtime staging by process
 
 - `optware_lifecycle_publish_localtime_link()` used the same literal `.optware-link.$` staging path for every invocation. A stale path or concurrent caller could block a later mount's timezone publication. Scope the sibling stage to the shell PID (`.$$`) to match the existing Optware host-link publisher convention.

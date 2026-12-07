@@ -44,10 +44,10 @@ optware_abort_mount()
 	fi
 
 	if [ "$optware_home_link_changed" = "1" ]; then
-		if rm -f "$home_link" && ln -sf "$home_target" "$home_link"; then
+		if optware_lifecycle_publish_host_link "$home_target" "$home_link"; then
 			optware_home_link_changed=0
 		else
-			logger -t "$self_name" "cannot restore home link after failed Optware setup"
+			logger -t "$self_name" "cannot atomically restore home link after failed Optware setup"
 			abort_status=1
 		fi
 	fi
@@ -175,17 +175,12 @@ if ! optware_lifecycle_validate_opt_path /opt /opt/home/admin directory; then
 	exit 1
 fi
 if [ -d /opt/home/admin ] ; then
-	if ! rm -f /home/admin; then
-		logger -t "$self_name" "cannot detach existing home link before Optware setup"
+	if ! optware_lifecycle_publish_host_link /opt/home/admin /home/admin; then
+		logger -t "$self_name" "cannot atomically link home directory to Optware"
 		optware_abort_failed_setup
 		exit 1
 	fi
 	optware_home_link_changed=1
-	if ! ln -sf /opt/home/admin /home/admin; then
-		logger -t "$self_name" "cannot link home directory to Optware"
-		optware_abort_failed_setup
-		exit 1
-	fi
 	if ! chmod 700 /opt/home/admin; then
 		logger -t "$self_name" "cannot protect Optware home directory"
 		optware_abort_failed_setup
@@ -199,7 +194,7 @@ fi
 # latter cannot be safely distinguished from an arbitrary external target
 # without a configured readlink applet. Keep the current host timezone.
 if optware_lifecycle_localtime_source_state /opt /opt/etc/localtime; then
-	if ! optware_lifecycle_publish_localtime_link /opt/etc/localtime /etc/localtime; then
+	if ! optware_lifecycle_publish_host_link /opt/etc/localtime /etc/localtime; then
 		logger -t "$self_name" "cannot atomically link localtime to Optware"
 		optware_abort_failed_setup
 		exit 1

@@ -353,26 +353,36 @@ host_localtime_source="$tmpdir/host-localtime-source"
 host_localtime_dest="$tmpdir/host-localtime-dest"
 printf 'new timezone data\n' > "$host_localtime_source"
 printf 'old timezone data\n' > "$host_localtime_dest"
-optware_lifecycle_publish_localtime_link "$host_localtime_source" "$host_localtime_dest"
+optware_lifecycle_publish_host_link "$host_localtime_source" "$host_localtime_dest"
 [ -L "$host_localtime_dest" ] && [ "$(readlink "$host_localtime_dest")" = "$host_localtime_source" ]
+# Exercise the same atomic publisher with a directory-valued home target.
+host_home_source="$tmpdir/host-home-source"
+host_home_dest="$tmpdir/host-home-dest"
+mkdir "$host_home_source"
+printf "old home target\n" > "$tmpdir/old-home-target"
+ln -s "$tmpdir/old-home-target" "$host_home_dest"
+optware_lifecycle_publish_host_link "$host_home_source" "$host_home_dest"
+[ -L "$host_home_dest" ] && [ "$(readlink "$host_home_dest")" = "$host_home_source" ]
+echo "Optware /home/admin publication uses the atomic host-link helper: PASS"
+
 
 # A stale process-global staging name must not block a new publication.
 host_localtime_collision_dest="$tmpdir/host-localtime-collision"
 host_localtime_legacy_stage="${host_localtime_collision_dest}.optware-link.$"
 printf 'stale shared stage sentinel\n' > "$host_localtime_legacy_stage"
-optware_lifecycle_publish_localtime_link "$host_localtime_source" "$host_localtime_collision_dest"
+optware_lifecycle_publish_host_link "$host_localtime_source" "$host_localtime_collision_dest"
 [ -L "$host_localtime_collision_dest" ] &&
 [ "$(readlink "$host_localtime_collision_dest")" = "$host_localtime_source" ]
 [ "$(cat "$host_localtime_legacy_stage")" = "stale shared stage sentinel" ]
 rm -f "$host_localtime_legacy_stage"
-echo "Optware localtime host-link staging is PID-scoped and ignores stale shared names: PASS"
+echo "Optware host-link staging is PID-scoped and ignores stale shared names: PASS"
 
 # A rename failure must preserve the previous host timezone file and clean staging.
 host_localtime_fail="$tmpdir/host-localtime-fail"
 printf 'last-good timezone data\n' > "$host_localtime_fail"
 if (
 	mv() { return 74; }
-	optware_lifecycle_publish_localtime_link "$host_localtime_source" "$host_localtime_fail"
+	optware_lifecycle_publish_host_link "$host_localtime_source" "$host_localtime_fail"
 ); then
 	echo "Optware localtime publisher accepted a failed rename" >&2
 	exit 1
@@ -396,7 +406,7 @@ mv()
 	fi
 	command mv "$@"
 }
-if optware_lifecycle_publish_localtime_link "$host_localtime_source" "$host_localtime_race"; then
+if optware_lifecycle_publish_host_link "$host_localtime_source" "$host_localtime_race"; then
 	echo "Optware localtime publisher followed a raced destination directory" >&2
 	exit 1
 fi
@@ -407,7 +417,7 @@ host_localtime_race_stage="${host_localtime_race}.optware-link.$$"
 [ ! -e "$host_localtime_race_stage" ] && [ ! -L "$host_localtime_race_stage" ]
 rm -f "$host_localtime_race/race-marker"
 rmdir "$host_localtime_race"
-echo "Optware localtime host-link publication is atomic and rejects directory races: PASS"
+echo "Optware host-link publication is atomic and rejects directory races: PASS"
 
 echo "Optware localtime source preserves managed symlinks and rejects non-regular leaves: PASS"
 
@@ -682,6 +692,31 @@ fi
 [ ! -L "$abort_localtime_link" ]
 [ "$(cat "$EVENTS_FILE")" = "$(printf 'swapoff /opt/.swap\numount /opt\nrelease lock')" ]
 . "$helper"
+recreate_abort_links
+: > "$EVENTS_FILE"
+MOCK_SWAPOFF_STATUS=0
+MOCK_UMOUNT_STATUS=0
+optware_lifecycle_locked=1
+optware_mount_owned=1
+optware_home_link_changed=1
+optware_localtime_link_changed=1
+mv()
+{
+	return 74
+}
+if optware_abort_mount "$abort_home_link" "$abort_home_target" "$abort_localtime_link"; then
+	echo "Optware rollback accepted a failed atomic home-link restore" >&2
+	exit 1
+fi
+unset -f mv
+[ "$optware_mount_owned" = 0 ] && [ "$optware_lifecycle_locked" = 0 ]
+[ "$optware_home_link_changed" = 1 ]
+[ -L "$abort_home_link" ] && [ "$(readlink "$abort_home_link")" = "$abort_root/opt/home/admin" ]
+[ ! -L "$abort_localtime_link" ]
+abort_home_stage="${abort_home_link}.optware-link.$$"
+[ ! -e "$abort_home_stage" ] && [ ! -L "$abort_home_stage" ]
+[ "$(cat "$EVENTS_FILE")" = "$(printf "swapoff /opt/.swap\numount /opt\nrelease lock")" ]
+echo "Optware home-link rollback preserves the live link when atomic restore fails: PASS"
 echo "Optware failed-setup rollback preserves swap, mount and host-link invariants: PASS"
 
 # Package updaters must run without inheriting the lock and their failures

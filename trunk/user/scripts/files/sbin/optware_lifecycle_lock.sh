@@ -514,22 +514,22 @@ optware_lifecycle_ensure_service_link()
 	return 1
 }
 
-# Atomically publish a localtime symlink without following or entering a
+# Atomically publish a host symlink without following or entering a
 # destination directory that appears after validation.
-optware_lifecycle_publish_localtime_link()
+optware_lifecycle_publish_host_link()
 {
 	[ "$#" -eq 2 ] || return 2
-	local optware_localtime_source=$1
-	local optware_localtime_dest=$2
-	local optware_localtime_stage="${optware_localtime_dest}.optware-link.$$"
+	local optware_host_link_target=$1
+	local optware_host_link_dest=$2
+	local optware_host_link_stage="${optware_host_link_dest}.optware-link.$$"
 
-	[ -n "$optware_localtime_source" ] && [ -n "$optware_localtime_dest" ] || return 2
-	[ ! -e "$optware_localtime_stage" ] && [ ! -L "$optware_localtime_stage" ] || return 1
-	if ! ln -s "$optware_localtime_source" "$optware_localtime_stage"; then
+	[ -n "$optware_host_link_target" ] && [ -n "$optware_host_link_dest" ] || return 2
+	[ ! -e "$optware_host_link_stage" ] && [ ! -L "$optware_host_link_stage" ] || return 1
+	if ! ln -s "$optware_host_link_target" "$optware_host_link_stage"; then
 		return 1
 	fi
-	if ! mv -fT "$optware_localtime_stage" "$optware_localtime_dest"; then
-		if ! rm -f "$optware_localtime_stage"; then
+	if ! mv -fT "$optware_host_link_stage" "$optware_host_link_dest"; then
+		if ! rm -f "$optware_host_link_stage"; then
 			return 1
 		fi
 		return 1
