@@ -645,11 +645,12 @@ aria_load_or_create_rpc_secret()
 
 aria_last_config_value()
 {
-	# aria2 1.37.0 applies the last occurrence of a repeated option. A grep for
-	# any non-empty occurrence can mistake an overwritten credential for auth.
+	# aria2 1.37.0 splits at the first '=' and matches the option name exactly.
+	# Do not trim keys or whitespace: a line such as " rpc-secret=x" is ignored
+	# by aria2 and must never be mistaken for an effective RPC credential.
 	aria_config_key="$1"
 	printf '%s\n' "$aria_config_contents" |
-		sed -n "s/^[[:space:]]*${aria_config_key}[[:space:]]*=[[:space:]]*//p" |
+		sed -n "s/^${aria_config_key}=//p" |
 		tail -n 1
 }
 
@@ -661,8 +662,6 @@ aria_secure_rpc_config()
 	fi
 
 	aria_rpc_listener_setting=$(aria_last_config_value rpc-listen-all) || return 1
-	aria_rpc_listener_setting=$(printf '%s\n' "$aria_rpc_listener_setting" |
-		sed 's/[[:space:]]*#.*$//' | sed 's/[[:space:]]*$//') || return 1
 	case "$aria_rpc_listener_setting" in
 		true) aria_rpc_listener_all=1 ;;
 		false|'') aria_rpc_listener_all=0 ;;

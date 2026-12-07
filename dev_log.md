@@ -1,3 +1,11 @@
+## 2026-12-07 — Match aria2's exact config-key parsing for RPC credentials
+
+- Follow-up review of upstream aria2 1.37.0 `OptionParser::parse` found it splits each config line at the first '=' and matches the key exactly; it does not trim leading key whitespace or spaces before '='. The initial RPC last-value helper was more permissive and could accept ignored lines such as ` rpc-secret=fake` or `rpc-secret =fake` as credentials, leaving a real `rpc-listen-all=true` listener unauthenticated.
+- Make the RPC key extractor match aria2's exact key syntax, retain exact values, and keep unknown listener values fail-closed. Extend startup tests for indented secret/user credentials, spaced key syntax, and ignored listener override.
+- This follow-up is directly security-relevant: only values aria2 itself will apply may satisfy the launcher authentication check.
+
+---
+
 ## 2026-12-07 — Respect the effective last RPC directives in Aria2 config
 
 - Aria2 1.37.0 applies the last occurrence of a repeated option. The launcher previously used grep-any-match checks, so an earlier non-empty rpc-secret/user/password could falsely satisfy authentication even when a later empty value overrode it; an earlier rpc-listen-all=true could also override the launcher's assessment of the effective listener.

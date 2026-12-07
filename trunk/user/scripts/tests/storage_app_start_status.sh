@@ -1280,7 +1280,7 @@ run_aria_config_migration()
 }
 run_aria_rpc_last_value_semantics()
 {
-	for duplicate_case in secret user passwd listener; do
+	for duplicate_case in secret user passwd listener secret-leading-space secret-spaced-key user-leading-space listener-leading-space; do
 		case_root="$TMP_DIR/aria-rpc-last-$duplicate_case"
 		case_config="$case_root/config/aria2.conf"
 		mkdir -p "$case_root/config" "$case_root/Downloads" "$TMP_DIR/Downloads"
@@ -1297,6 +1297,18 @@ run_aria_rpc_last_value_semantics()
 				;;
 			listener)
 				printf '%s\n' 'rpc-listen-all=true' 'rpc-listen-all=false' > "$case_config"
+				;;
+			secret-leading-space)
+				printf '%s\n' 'rpc-listen-all=true' ' rpc-secret=ignored-token' > "$case_config"
+				;;
+			secret-spaced-key)
+				printf '%s\n' 'rpc-listen-all=true' 'rpc-secret =ignored-token' > "$case_config"
+				;;
+			user-leading-space)
+				printf '%s\n' 'rpc-listen-all=true' ' rpc-user=ignored-user' ' rpc-passwd=ignored-password' > "$case_config"
+				;;
+			listener-leading-space)
+				printf '%s\n' 'rpc-listen-all=true' ' rpc-listen-all=false' > "$case_config"
 				;;
 		esac
 		sed -e "s|SVC_PATH=\"/usr/bin/aria2c\"|SVC_PATH=\"$STUB_DIR/aria2c\"|" \
