@@ -1,3 +1,11 @@
+## 2026-12-07 — Fix AdGuardHome PID-prefix parser contract
+
+- Exact parent `c55cffd8a1e857bba5d28a3bdf1930175e94180c`: all AdGuardHome config shell regressions passed, but config security #47899147251 failed in the Python static checker. The checker moved the field-20 assertion into `adg_read_process_snapshot()`, but its added PID-prefix assertion searched for `expected_pid "("`; production uses `index($0, expected_pid " (") != 1`, including the separating space. Correct the checker to assert the exact source expression; no production code change is needed.
+- On that SHA, AI handoff #47899146950, 802.1x #47899147127, MiniUPnP UDP #47899147469, NFQUEUE #47899147095 and select #47899147327 PASS. HTTPD #47899147416 was IN_PROGRESS at the last inspection. Process identity was not triggered by this checker-only commit. Recheck Actions on the next exact SHA.
+- L3 full MIPS/uClibc firmware/TRX and L4 physical-router/mounted-filesystem remain NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Correct AdGuardHome stat-contract extraction
 
 - Exact parent `dad75ae00294172909b6333b8e692e7871f501e5`: AdGuardHome process identity #47898595733 PASS, including the optional-command-free procfs inventory after correcting the foreign-UID newline. Config shell regression also PASS, but config workflow #47898595761 failed in the static checker because its strict `/proc/PID/stat` field-20 assertion searched the caller `adg_process_scan_once()` rather than the actual parser `adg_read_process_snapshot()`. The parser validates PID prefix, process state, flags and start time; bind this assertion to the parser body rather than the caller.

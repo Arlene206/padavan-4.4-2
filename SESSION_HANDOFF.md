@@ -2,7 +2,7 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; continue on `main` only. Current parent for this checker correction is `dad75ae00294172909b6333b8e692e7871f501e5`.
+- Repository: `Arlene206/padavan-4.4-2`; continue on `main` only. Current main before this parser-contract correction: `c55cffd8a1e857bba5d28a3bdf1930175e94180c`.
 - Completed startup/storage slices: `567a1f84` and `828290d9` harden factory seed paths; `a22c14fc` hardens autostart seed publication; `24adf614` hardens AP migration; `d55777f2` makes its helper executable; `5677e04e` hardens AdGuardHome default-config publication using private 0600 staging and `mv -nT`. Do not repeat those audits.
 - Direct production `storage_file` callers are Aria2 and Transmission; their audits are complete.
 - Frozen backup branch remains `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it. PR #1 is historical, closed and unmerged.
@@ -15,8 +15,8 @@
 
 - The no-command process identity regression now passes: its test adapter calls `/usr/bin/stat`, and the synthetic foreign-UID fixture emits a valid numeric line.
 - Config shell tests for empty-config refusal, concurrent regular-file winner preservation, symlink-directory race and redirect-mode fail-closed handling pass.
-- Parent `dad75ae0` config security #47898595761 failed only in the static checker: the strict `stat` field-20 assertion was searched in `adg_process_scan_once()`, but the implementation actually parses `/proc/PID/stat` in `adg_read_process_snapshot()`. Move the assertion to the parser body; this commit is only a static-check correction.
-- Parent process identity #47898595733, Process inventory #47898596093, MiniUPnP #47898596017/#47898596025/#47898596168, AI handoff #47898595879, 802.1x #47898596027 and XY-C1 #47898595867 PASS. HTTPD #47898596040 was IN_PROGRESS at last inspection. Recheck exact-SHA Actions after the correction.
+- Parent `c55cffd8` config shell regressions all PASS, but config security #47899147251 failed in the static checker. The checker now correctly locates the parser, but its PID-prefix assertion expected `expected_pid "("`; the production awk expression is `index($0, expected_pid " (") != 1` (including the space before the opening parenthesis). Assert that exact expression; production code is unchanged.
+- On `c55cffd8`, AI handoff #47899146950, 802.1x #47899147127 and MiniUPnP UDP/NFQUEUE #47899147469/#47899147095 PASS. HTTPD #47899147416 remained IN_PROGRESS; config security #47899147251 FAILed only at the stale PID-prefix contract. MiniUPnP select #47899147327 PASS. Recheck the exact new SHA; process identity was not triggered by this commit.
 
 
 ## Exact verification history
@@ -84,9 +84,9 @@
 
 ## Exact first action for the next GPT
 
-1. Read the live `main` ref and inspect exact-SHA Actions for this checker correction. Confirm AdGuardHome config security passes; its parent shell tests passed but static checking attached the `stat` field-20 assertion to the wrong function body.
-2. Check the previously pending HTTPD parent run if useful, but do not carry its status to a new SHA.
-3. Once the checker passes, continue with the independent AdGuardHome DNS-resolver publication symlink-race review; do not redo default-config staging or completed storage callers.
+1. Check exact-head AdGuardHome config security for the next commit. This correction changes the parser PID-prefix contract from the stale `expected_pid "("` fragment to the source's exact `index($0, expected_pid " (") != 1` expression.
+2. Check HTTPD #47899147416 only as the parent run's own status; do not carry it to a new SHA.
+3. Once config security passes, continue with the independent AdGuardHome DNS-resolver publication symlink-race review; do not redo default-config staging or completed storage callers.
 4. L3 full MIPS/uClibc firmware/TRX and L4 physical-router/mounted-filesystem remain NOT VERIFIED.
 
 # Cross-session execution mandate
