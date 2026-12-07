@@ -118,6 +118,11 @@ readlink() {
   return 127
 }
 stat() {
+  if [ "$#" -eq 3 ] && [ "$1" = "-c" ] && [ "$2" = "%u" ] &&
+     [ "$3" = "$ADG_PROC_ROOT/127" ]; then
+    printf '65534\\n'
+    return 0
+  fi
   if [ "$#" -eq 3 ] && [ "$1" = "-c" ] && [ "$2" = "%u" ]; then
     /usr/bin/stat "$@"
     return $?
@@ -245,13 +250,14 @@ write_stat_named 124 'renamed worker)' S 6 94
 # A daemon may change its task comm (PR_SET_NAME). It must still be
 # discovered by executable identity and exact argv, while zombies/kernel
 # threads are excluded only after a stable no-userspace procfs snapshot.
-mkdir -p "$ADG_PROC_ROOT/124" "$ADG_PROC_ROOT/125" "$ADG_PROC_ROOT/126"
+mkdir -p "$ADG_PROC_ROOT/124" "$ADG_PROC_ROOT/125" "$ADG_PROC_ROOT/126" "$ADG_PROC_ROOT/127"
 write_stat_named 124 'renamed worker)' S 6 94
 ln -s "$ADG_EXECUTABLE" "$ADG_PROC_ROOT/124/exe"
 printf '%s\000-c\000%s\000-w\000%s\000-v\000' \
   "AdGuardHome" "$ADG_CONFIG_FILE" "$ADG_WORKDIR" > "$ADG_PROC_ROOT/124/cmdline"
 write_stat_named 125 'kworker/0:1' S 2097152 95
 write_stat_named 126 'retired service' Z 6 96
+write_stat_named 127 'foreign user task' S 6 97
 (
   command() { return 127; }
   adg_process_scan_once 123 || fail "process scan required the optional command builtin"

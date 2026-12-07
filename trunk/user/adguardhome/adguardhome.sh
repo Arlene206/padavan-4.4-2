@@ -1007,6 +1007,11 @@ adg_process_scan_once() {
     fi
   done
 
+  adg_scan_owner_uid=$(id -u) || return 2
+  case "$adg_scan_owner_uid" in
+    ''|*[!0-9]*) return 2 ;;
+  esac
+
   adg_scan_numeric_found=0
   while IFS= read -r adg_scan_pid; do
     case "$adg_scan_pid" in
@@ -1016,6 +1021,20 @@ adg_process_scan_once() {
     adg_scan_dir="$ADG_PROC_ROOT/$adg_scan_pid"
     [ -d "$adg_scan_dir" ] || continue
     adg_scan_numeric_found=1
+
+    # The service is launched by this user and its private config/workdir
+    # belong to the same account. Ignore other users' tasks before touching
+    # /proc/PID/exe, which may be unreadable under host procfs permissions.
+    if adg_scan_pid_uid=$(stat -c %u "$adg_scan_dir" 2>/dev/null); then
+      :
+    else
+      [ -d "$adg_scan_dir" ] && return 2
+      continue
+    fi
+    case "$adg_scan_pid_uid" in
+      ''|*[!0-9]*) return 2 ;;
+    esac
+    [ "$adg_scan_pid_uid" = "$adg_scan_owner_uid" ] || continue
 
     # comm is mutable via PR_SET_NAME. Inspect every userspace process and
     # identify this daemon only by executable plus exact NUL-delimited argv.
@@ -1037,6 +1056,8 @@ adg_process_scan_once() {
     if adg_process_has_no_userspace_image "$adg_scan_state" "$adg_scan_flags"; then
       if adg_confirm_no_userspace_identity "$adg_scan_pid" \
          "$adg_scan_state" "$adg_scan_flags" "$adg_scan_start"; then
+        adg_scan_final_uid=$(stat -c %u "$adg_scan_dir" 2>/dev/null) || return 2
+        [ "$adg_scan_final_uid" = "$adg_scan_pid_uid" ] || return 2
         continue
       else
         adg_no_image_status=$?
@@ -1050,21 +1071,30 @@ adg_process_scan_once() {
       [ "$adg_no_image_status" -eq 1 ] || return 2
     fi
     if adg_candidate_start=$(adg_process_identity "$adg_scan_pid" "$adg_scan_start"); then
-      [ "$adg_candidate_start" = "$adg_scan_start" ] || return 2
-      if [ -n "$adg_process_pids" ]; then
-        adg_process_pids="$adg_process_pids $adg_scan_pid"
-        adg_process_ids="$adg_process_ids $adg_scan_pid:$adg_candidate_start"
-      else
-        adg_process_pids="$adg_scan_pid"
-        adg_process_ids="$adg_scan_pid:$adg_candidate_start"
-      fi
+      adg_candidate_status=0
     else
       adg_candidate_status=$?
-      case "$adg_candidate_status" in
-        1) ;; # exited, PID reused, or not the configured daemon
-        *) return 2 ;; # unreadable/invalid identity metadata is UNKNOWN
-      esac
     fi
+    if adg_scan_final_uid=$(stat -c %u "$adg_scan_dir" 2>/dev/null); then
+      [ "$adg_scan_final_uid" = "$adg_scan_pid_uid" ] || return 2
+    else
+      [ -d "$adg_scan_dir" ] && return 2
+      continue
+    fi
+    case "$adg_candidate_status" in
+      0)
+        [ "$adg_candidate_start" = "$adg_scan_start" ] || return 2
+        if [ -n "$adg_process_pids" ]; then
+          adg_process_pids="$adg_process_pids $adg_scan_pid"
+          adg_process_ids="$adg_process_ids $adg_scan_pid:$adg_candidate_start"
+        else
+          adg_process_pids="$adg_scan_pid"
+          adg_process_ids="$adg_scan_pid:$adg_candidate_start"
+        fi
+        ;;
+      1) ;; # exited, PID reused, or not the configured daemon
+      *) return 2 ;; # unreadable/invalid identity metadata is UNKNOWN
+    esac
   done <<EOF_ADGUARD_PIDS
 $adg_scan_entries
 EOF_ADGUARD_PIDS
