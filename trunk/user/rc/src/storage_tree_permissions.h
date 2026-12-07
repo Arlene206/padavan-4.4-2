@@ -119,20 +119,32 @@ storage_tree_permissions_walk(int directory_fd, dev_t root_device, const struct 
 			saved_errno = errno == ENOENT ? ESTALE : errno;
 			break;
 		}
-		if (fstat(child_fd, &opened) != 0 ||
-		    opened.st_dev != before.st_dev ||
-		    opened.st_ino != before.st_ino ||
-		    (opened.st_mode & S_IFMT) != (before.st_mode & S_IFMT) ||
-		    opened.st_dev != root_device ||
-		    (is_directory && !S_ISDIR(opened.st_mode)) ||
-		    (!is_directory && !S_ISREG(opened.st_mode))) {
-			saved_errno = errno ? errno : ESTALE;
+		if (fstat(child_fd, &opened) != 0) {
+			saved_errno = errno;
 			close(child_fd);
 			result = -1;
 			break;
 		}
-		if (!is_directory && opened.st_nlink > 1 && reject_unsafe) {
-			saved_errno = EMLINK;
+		if (opened.st_dev != root_device) {
+			saved_errno = EXDEV;
+			close(child_fd);
+			result = -1;
+			break;
+		}
+		if (opened.st_dev != before.st_dev ||
+		    opened.st_ino != before.st_ino ||
+		    (opened.st_mode & S_IFMT) != (before.st_mode & S_IFMT) ||
+		    (is_directory && !S_ISDIR(opened.st_mode)) ||
+		    (!is_directory && !S_ISREG(opened.st_mode))) {
+			/* fstat succeeded, so errno may still contain an unrelated
+			 * earlier value. Report the descriptor/name race explicitly. */
+			saved_errno = ESTALE;
+			close(child_fd);
+			result = -1;
+			break;
+		}
+		if (!is_directory && opened.st_nlink > 1) {
+			saved_errno = reject_unsafe ? EMLINK : ESTALE;
 			close(child_fd);
 			result = -1;
 			break;

@@ -7,6 +7,7 @@
 #include <string.h>
 static int race_enabled;
 static int race_done;
+static int race_replace_directory;
 static char race_target[PATH_MAX];
 void storage_tree_permissions_test_before_open(int parent_fd, const char *name)
 {
@@ -14,8 +15,12 @@ void storage_tree_permissions_test_before_open(int parent_fd, const char *name)
 		return;
 	if (renameat(parent_fd, "race", parent_fd, "race-original") != 0)
 		return;
-	if (symlinkat(race_target, parent_fd, "race") != 0)
+	if (race_replace_directory) {
+		if (mkdirat(parent_fd, "race", 0700) != 0)
+			return;
+	} else if (symlinkat(race_target, parent_fd, "race") != 0) {
 		return;
+	}
 	race_done = 1;
 }
 static int join_path(char *dst, size_t size, const char *base, const char *leaf)
@@ -119,16 +124,27 @@ int main(void)
 	if (mkdir(strict_race_root,0700) || mkdir(strict_race_dir,0700)) goto out;
 	strict_race_fd=open(strict_race_root,O_RDONLY|O_DIRECTORY);
 	if (strict_race_fd<0 || snprintf(race_target,sizeof(race_target),"%s",outside)>=(int)sizeof(race_target)) goto out;
-	race_enabled=1; race_done=0; errno=0;
+	race_enabled=1; race_done=0; race_replace_directory=0; errno=0;
 	if (storage_tree_permissions_validate(strict_race_fd)==0 || !race_done ||
 	    (errno!=ELOOP && errno!=ENOTDIR && errno!=ESTALE)) goto out;
 	race_enabled=0;
+	if (unlinkat(strict_race_fd,"race",0)!=0 ||
+	    unlinkat(strict_race_fd,"race-original",AT_REMOVEDIR)!=0 ||
+	    mkdirat(strict_race_fd,"race",0700)!=0) goto out;
+	/* A successful open of a different same-device directory must report
+	 * ESTALE, not leak an errno left behind by an earlier filesystem call. */
+	race_enabled=1; race_done=0; race_replace_directory=1; errno=EACCES;
+	if (storage_tree_permissions_validate(strict_race_fd)==0 || !race_done ||
+	    errno!=ESTALE) goto out;
+	race_enabled=0; race_replace_directory=0;
 	if (check_mode(sentinel,0600)) goto out;
 
 	invalid_fd=open(file,O_RDONLY);
 	if (invalid_fd<0) goto out;
 	errno=0;
 	if (storage_tree_permissions_apply(invalid_fd,&options)==0 || errno!=ENOTDIR) goto out;
+	errno=0;
+	if (storage_tree_permissions_validate(invalid_fd)==0 || errno!=ENOTDIR) goto out;
 	puts("storage tree permissions descriptor regression: PASS");
 	result=0;
 out:
