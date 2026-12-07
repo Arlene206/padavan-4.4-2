@@ -848,12 +848,29 @@
 
 --- a/src/DHTAutoSaveCommand.cc
 +++ b/src/DHTAutoSaveCommand.cc
-@@ -90,9 +90,8 @@
+@@ -39,6 +39,7 @@
+ #include "DHTRoutingTable.h"
+ #include "DHTNode.h"
+ #include "File.h"
++#include "PinnedPath.h"
+ #include "DHTRoutingTableSerializer.h"
+ #include "RecoverableException.h"
+ #include "DownloadEngine.h"
+@@ -90,9 +90,17 @@
    // first remove it here.
    File tempFile(dhtFile + "__temp");
    tempFile.remove();
  
 -  File(File(dhtFile).getDirname()).mkdirs();
++#if defined(__linux__) && !defined(__MINGW32__) && defined(O_NOFOLLOW) && defined(O_DIRECTORY)
++  int pinnedRootFd;
++  std::string pinnedRelativePath;
++  if (pinnedpath::decodePath(dhtFile, pinnedRootFd, pinnedRelativePath) != 0) {
++    File(File(dhtFile).getDirname()).mkdirs();
++  }
++#else
++  File(File(dhtFile).getDirname()).mkdirs();
++#endif
    std::vector<std::shared_ptr<DHTNode>> nodes;
    std::vector<std::shared_ptr<DHTBucket>> buckets;
    routingTable_->getBuckets(buckets);
@@ -909,29 +926,3 @@
 +    return;
 +  }
 +#endif
---- a/src/DHTAutoSaveCommand.cc
-+++ b/src/DHTAutoSaveCommand.cc
-@@ -39,6 +39,7 @@
- #include "DHTRoutingTable.h"
- #include "DHTNode.h"
- #include "File.h"
-+#include "PinnedPath.h"
- #include "DHTRoutingTableSerializer.h"
- #include "RecoverableException.h"
- #include "DownloadEngine.h"
-@@ -91,5 +91,14 @@
-   File tempFile(dhtFile + "__temp");
-   tempFile.remove();
- 
--  File(File(dhtFile).getDirname()).mkdirs();
-+#if defined(__linux__) && !defined(__MINGW32__) && defined(O_NOFOLLOW) && defined(O_DIRECTORY)
-+  int pinnedRootFd;
-+  std::string pinnedRelativePath;
-+  if (pinnedpath::decodePath(dhtFile, pinnedRootFd, pinnedRelativePath) != 0) {
-+    File(File(dhtFile).getDirname()).mkdirs();
-+  }
-+#else
-+  File(File(dhtFile).getDirname()).mkdirs();
-+#endif
-+
-   std::vector<std::shared_ptr<DHTNode>> nodes;
