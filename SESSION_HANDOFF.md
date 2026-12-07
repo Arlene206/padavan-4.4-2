@@ -1,40 +1,47 @@
 # SESSION HANDOFF
 
-## Latest engineering slice — Validate persisted WAN6 SIT route interface identity
+## Current checkpoint
 
-- Main/source parent: 6d87f43fbbecfbbaa623a6933df62b1df5f757b9. The saved WAN6 SIT endpoint-route record previously checked its interface field only for delimiters and buffer length, while cleanup passes the parsed interface to the kernel route-delete path. Malformed tokens that the normal WAN config reader rejects were still accepted by the persisted-record parser.
-- Updated wan6_sit_route4_record_format() and wan6_sit_route4_record_parse() to share wan_ifname_copy() validation with WAN/NVRAM readers. Invalid saved metadata fails closed before the route-delete or record-clear callbacks; valid interface names such as eth2 keep existing behavior.
-- Added regression cases for format/parse rejection of slash, colon, whitespace and dot path tokens, output clearing, and cleanup refusing to invoke either callback. Extended wan6-native-route-rollback.yml to compile/run the full wan6_identity_policy.c GNU89 ASan/UBSan test and updated the Python source contract.
-- No local checkout is available. Local compiler, sanitizer and Python checker execution were NOT RUN. Exact-head Actions are required.
+- Repository: `Arlene206/padavan-4.4-2`.
+- Main head at checkpoint: `78abf152542f485e5deec9236d80ecb773c5bb9a`.
+- Latest production-source baseline: `6f83d50a800c923b39ce81a0ac938210164e7d37`. The two commits after it on main only adjust the Interface IRQ workflow assertion; they do not change production source.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
+- Root `dev_log.md` now has 2 entries after this checkpoint; remain below 120. Roadmap maximum size is 131072 bytes.
 
-# Cross-session execution mandate
+## Completed engineering slices
 
-Recover once, then execute. Use one atomic main commit per logical slice: create all changed blobs, one complete Git tree and one commit; update main only with force:false and expected_sha equal to its parent head. Never force-push, create a working branch or modify the frozen backup. Close each safe slice with exact commit SHA, tests and CI state. Do not repeat the completed startup audit. Before context exhaustion, finish the active safe slice and record the precise first next action, source SHA, tests and CI state.
+1. WAN6 SIT route-record validation compile fix: `047c577624445491598709c9f8470250e8a3a3d8` removes duplicate `static inline int` declarations from the format and parse helpers.
+2. DHCPv6 detached-launch postcondition and rollback: `fed9ca408edae62aa60c668694d2e03575e739a6`. BusyBox dhcp6c forks before validating its configuration, DUID and interface socket; the RC caller now waits for a bounded process-inventory postcondition, fails closed on UNKNOWN, fences callbacks before rollback, and only relinquishes ownership when absence is confirmed.
+3. DHCPv6 regression/checker follow-ups: `8cdaabed5c223d40479e3ff009cc991d15df10c9`, `0c0cfa05e3bc6c48a45795d18468f75bb2dc27a6`, `8255d69ed0783caf140a25181df9d32eaed1e7cd`, `baf322733249633ea8a4bbd8c54e575ce6062b22`.
+4. Bridge hotplug teardown race fix: `6f83d50a800c923b39ce81a0ac938210164e7d37`; cleanup tolerates an interface/bridge port that disappeared during teardown without treating unrelated errors as success.
+5. Interface IRQ checker correction: `78abf152542f485e5deec9236d80ecb773c5bb9a`; the source has six guarded negative-return branches, so the workflow's exact count assertion was updated from five to six.
 
-## Current repository state
+## Exact-SHA verification
 
-- Repository: Arlene206/padavan-4.4-2; product source parent 6d87f43fbbecfbbaa623a6933df62b1df5f757b9.
-- Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains immutable at 72f4f157a084f8184b9597ca5bf334b8080e5807.
-- Prior validated production slices include Samba WINS journaling 750e4f26885993cff254bae7bbe0588e610bdfed, storage stop synchronization 4da9883d919e8695c47d7b21f6e62248345f92f5, AdGuardHome no-MKTEMP compatibility 8c6ddc8b3ba1b48ae57d4668733a3486c86b09f4, and AliyunDrive process revalidation 23dc4bc4e915c15b4ed5a3c86a204eb87e0c2391.
-- Storage stop/checker workflow #47718140355 passed on 6d87f43fbbecfbbaa623a6933df62b1df5f757b9. Earlier AliyunDrive #47669807559 and XY-C1 #47669807540 passed on that older source SHA only; this is not current firmware evidence.
-- Root dev_log.md had 86 dated entries before this note; remain below 120. Roadmap max size is 131072 bytes. Physical router L4 NOT VERIFIED.
+- WAN DHCP callback stability: PASS on `6f83d50a800c923b39ce81a0ac938210164e7d37`, run #47721251222.
+- Process lifecycle inventory: PASS on `6f83d50a800c923b39ce81a0ac938210164e7d37`, run #47721251427.
+- Interface IRQ errno: PASS on main `78abf152542f485e5deec9236d80ecb773c5bb9a`, run #47721570357.
+- HTTPD authentication/security: PASS on main `78abf152542f485e5deec9236d80ecb773c5bb9a`, run #47721570365.
+- Workflow file-size guard: PASS on main `78abf152542f485e5deec9236d80ecb773c5bb9a`, run #47721570419.
+- AI handoff documentation contract: PASS on main `78abf152542f485e5deec9236d80ecb773c5bb9a`, run #47721570478.
+- XY-C1 Firmware Validation: run #47721251387 is still `in_progress` on production SHA `6f83d50a800c923b39ce81a0ac938210164e7d37`; job `146309180266` (`Cross-build XY-C1 firmware`) had reached `Build XY-C1`, still running at last inspection. Pre-build verification steps completed successfully.
+- Firmware L3 is NOT YET VERIFIED: require Build XY-C1, TRX output verification and artifact upload to all succeed on the same production SHA. Physical router L4 is NOT VERIFIED.
+- No local checkout is available in this session. Local GNU89, ASan/UBSan and Python checker executions were NOT RUN; the listed checks are GitHub Actions results only.
 
-## Active task
+## Cross-session execution mandate
 
-1. Verify this WAN6 persisted-interface validation slice: require the new identity regression, existing native route regression, and Python source contract all PASS on the exact new SHA.
-2. Inspect exact-head AI handoff and XY-C1 workflows; only claim L3 if Build XY-C1, TRX verification and artifact upload all pass on one identical production SHA.
-3. Continue an independent caller-backed defect while any Actions are pending; do not wait idle.
-
-## Verification boundary
-
-- The route record validator now rejects malformed interface-name tokens using canonical WAN policy and fails before route deletion and metadata clear. Source, regression and CI changes are committed together; validation requires exact-head Actions.
-- GNU89 -Wall -Wextra -Werror and ASan/UBSan runs are configured in GitHub Actions but have NOT yet executed for this commit. Local build/test and Python checker NOT RUN because there is no checkout.
-- Earlier test evidence remains tied to its own SHA. No L3 or L4 claim is made for this commit.
+Recover once, then execute. Continue in small, atomic logical slices. For a multi-file change, create every blob, one complete Git tree and one commit, then update main with `force:false` and `expected_sha` equal to the fetched parent. Never force-push, never modify the frozen backup, and never split one logical change into partial file commits. On PASS continue; on FAIL inspect logs and repair; on PENDING continue independent work.
 
 ## Exact first action for the next GPT
 
-Fetch live main and inspect exact-head WAN IPv6 native route rollback regression and AI handoff documentation contract runs. Inspect the new WAN IPv6 persisted identity regression step for format/parse/cleanup invalid-ifname cases and the Python source contract. If a check fails, read its job log and repair the underlying defect without weakening assertions. Then verify XY-C1 Build/TRX/artifact on the exact product SHA before making an L3 claim.
+1. Fetch live main and the frozen backup ref; confirm neither moved unexpectedly.
+2. Poll XY-C1 run #47721251387 (head SHA `6f83d50a800c923b39ce81a0ac938210164e7d37`, job `146309180266`). Inspect the Build XY-C1 result, then verify TRX output and artifact upload on that exact same production SHA. If still pending, continue an independent caller-backed task rather than waiting idle.
+3. If any step fails, fetch its job log and fix the cause without weakening the production or regression assertions. Do not claim L3 unless all three build/TRX/artifact stages pass on one exact production SHA.
+4. Resume with a distinct, demonstrable code defect. Do not repeat the completed startup audit or re-audit already validated slices. Record local/hardware validation boundaries accurately.
 
-## Mandatory handoff checkpoint
+## Verification boundary
 
-Every session MUST compare live main, the engineering/source baseline, active task, exact-SHA Actions, validation boundaries, blockers, root dev-log count and frozen backup ref against this handoff before ending. The checkpoint is mandatory; a document edit is conditional. Record the precise first next action and actual SHA/result state. If all facts and the first action remain accurate, do not create a no-op commit.
+- Source fixes and their exact-head regressions are recorded above; the pending XY-C1 run is the remaining firmware-level gate.
+- Physical-router behavior has not been exercised in this session. L4 remains NOT VERIFIED.
+- Preserve chronological first-error handling, tri-state process discovery, exact PID identity before signalling, bounded waits, and fail-closed behavior on unreadable state.
+- Before context exhaustion, close the active safe slice, check the exact SHA's Actions, and leave the next task and its evidence here.

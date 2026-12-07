@@ -1,3 +1,14 @@
+## 2026-12-06 — Verify DHCPv6 detached-client startup and close bridge/IRQ CI follow-ups
+
+- Fixed a real WAN6 startup blind spot: BusyBox dhcp6c daemonizes before its child validates configuration, DUID state and interface-bound sockets, so a successful launcher return did not prove the client remained present. Production commit `fed9ca408edae62aa60c668694d2e03575e739a6` adds a bounded, fail-closed process-inventory postcondition and generation-fenced targeted rollback; `client_started` remains owned unless a follow-up scan proves the daemon absent. WAN DHCP callback regression passed on exact descendant production SHA `6f83d50a800c923b39ce81a0ac938210164e7d37` (#47721251222); the detached-daemon generic regression also passed earlier on `baf322733249633ea8a4bbd8c54e575ce6062b22` (#47720793199).
+- Fixed duplicate `static inline int` declarations introduced in WAN6 SIT route-record validation: `047c577624445491598709c9f8470250e8a3a3d8`.
+- DHCPv6 checker assertions were corrected in `8cdaabed5c223d40479e3ff009cc991d15df10c9`, `0c0cfa05e3bc6c48a45795d18468f75bb2dc27a6`, `8255d69ed0783caf140a25181df9d32eaed1e7cd` and `baf322733249633ea8a4bbd8c54e575ce6062b22`; the source-backed WAN DHCP workflow ultimately passed on `6f83...`.
+- Concurrent development commit `6f83d50a800c923b39ce81a0ac938210164e7d37` hardened bridge-port teardown when a hotplugged interface disappears during cleanup. Its process-inventory and WAN DHCP callback workflows passed on that exact SHA.
+- Interface IRQ errno workflow initially failed because the source has six guarded `if (ret < 0)` sites, while its source checker expected five. Corrected the exact structural count (not the implementation) in `78abf152542f485e5deec9236d80ecb773c5bb9a`; exact-head Interface IRQ #47721570357, HTTPD #47721570365, workflow-size #47721570419 and AI handoff #47721570478 all passed.
+- XY-C1 cross-build #47721251387 remains pending on production source SHA `6f83d50a800c923b39ce81a0ac938210164e7d37`, job `146309180266`; all setup and pre-build verification steps were green, while `Build XY-C1` was still in progress at the checkpoint. No L3 claim until Build, TRX verification and artifact upload all pass on that same production SHA. Physical router L4 remains NOT VERIFIED. No local checkout was available; local compiler, sanitizer and Python checker runs were NOT RUN.
+
+---
+
 ## 2026-12-06 — Validate persisted SIT route interface tokens
 
 - The stored WAN6 SIT endpoint-route record previously accepted arbitrary interface tokens up to its buffer bound; canonical WAN readers reject slash, colon, whitespace and dot path tokens. Format/parse now share wan_ifname_copy(), and regression proves cleanup invokes neither route-delete nor record-clear for invalid tokens. Exact-head GNU89 ASan/UBSan and source contract pending.
