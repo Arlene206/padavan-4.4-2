@@ -1363,8 +1363,8 @@ jobs:
           from pathlib import Path
 
           source = Path("trunk/user/libdisk/src/disk_initial.c").read_text()
-          start = source.index("int\\numount_all_storage(void)")
-          body = source[start:source.index("\\n}\\n", start)]
+          start = source.index("int\numount_all_storage(void)")
+          body = source[start:source.index("\n}\n", start)]
           assert "disk_inventory_mountpoint_precedes_unmount(" in body
           assert "insert_position = &mount_head;" in body
           assert body.index("disk_inventory_mountpoint_precedes_unmount(") < body.index(
