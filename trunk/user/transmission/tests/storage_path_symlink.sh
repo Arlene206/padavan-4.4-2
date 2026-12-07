@@ -9,72 +9,74 @@ fail() { echo "Transmission storage path symlink regression: FAIL: $*" >&2; exit
 sed '/^case "$1" in/,$d' "$SCRIPT" > "$TMP_DIR/functions.sh"
 [ -s "$TMP_DIR/functions.sh" ] || fail "could not extract lifecycle functions"
 logger() { :; }
+SVC_NAME=transmission
 CONFIG_TMP=
 CONFIG_TMP_OWNED=0
 . "$TMP_DIR/functions.sh"
-REAL_DIR="$TMP_DIR/real-config"
-NEW_DIR="$TMP_DIR/new-config"
-LINK_DIR="$TMP_DIR/config-link"
+
+MEDIA_ROOT="$TMP_DIR/media"
+VOLUME_ROOT="$MEDIA_ROOT/volume1"
+REAL_DIR="$VOLUME_ROOT/transmission"
+OUTSIDE_DIR="$TMP_DIR/outside"
+LINK_DIR="$TMP_DIR/transmission-link"
 DANGLING_LINK="$TMP_DIR/dangling-link"
-mkdir -p "$REAL_DIR"
+mkdir -p "$REAL_DIR" "$OUTSIDE_DIR"
 printf 'preserve\n' > "$REAL_DIR/marker"
 ln -s "$REAL_DIR" "$LINK_DIR"
-ln -s "$TMP_DIR/missing-target" "$DANGLING_LINK"
-transmission_require_dir "$REAL_DIR" || fail "real directory was rejected"
-DIR_LINK="$REAL_DIR"
-transmission_require_storage_root || fail "real storage root was rejected"
+ln -s "$MEDIA_ROOT/missing-volume/transmission" "$DANGLING_LINK"
+
+# Only the manager's exact /media/<single-volume>/transmission link is accepted.
 DIR_LINK="$LINK_DIR"
-if transmission_require_storage_root > "$TMP_DIR/root-symlink.out" 2>&1; then
-    fail "symlinked storage root was accepted"
-else
-    status=$?
-fi
-[ "$status" -eq 1 ] || fail "symlinked storage root returned status $status"
-[ "$(cat "$REAL_DIR/marker")" = preserve ] || fail "symlinked root validation changed target content"
+transmission_require_storage_root "$MEDIA_ROOT" || fail "managed removable-media link was rejected"
+[ "$DIR_LINK" = "/proc/self/fd/8/." ] || fail "storage root was not replaced by its pinned descriptor path"
+[ -f "$DIR_LINK/marker" ] || fail "pinned root cannot read the original marker"
+[ "$(cat "$DIR_LINK/marker")" = preserve ] || fail "pinned root marker content changed"
 
-PARENT_REAL="$TMP_DIR/parent-real"
-PARENT_LINK="$TMP_DIR/parent-link"
-mkdir -p "$PARENT_REAL/transmission"
-ln -s "$PARENT_REAL" "$PARENT_LINK"
-DIR_LINK="$PARENT_LINK/transmission"
-if transmission_require_storage_root > "$TMP_DIR/parent-symlink.out" 2>&1; then
-    fail "storage root beneath a symlinked parent was accepted"
-else
-    status=$?
-fi
-[ "$status" -eq 1 ] || fail "symlinked storage parent returned status $status"
-[ -d "$PARENT_REAL/transmission" ] || fail "symlinked parent validation damaged the real path"
+# Replacing the public leaf after open must not redirect subsequent service paths.
+mv "$REAL_DIR" "$VOLUME_ROOT/transmission-original"
+ln -s "$OUTSIDE_DIR" "$REAL_DIR"
+printf 'pinned\n' > "$DIR_LINK/pinned-marker"
+[ -f "$VOLUME_ROOT/transmission-original/pinned-marker" ] || fail "write escaped the pinned directory"
+[ ! -e "$OUTSIDE_DIR/pinned-marker" ] || fail "replacement symlink received a privileged write"
 
-DIR_LINK="$TMP_DIR/missing-root"
-if transmission_require_storage_root > "$TMP_DIR/missing-root.out" 2>&1; then
-    fail "missing storage root was accepted"
+# A link to an arbitrary location and a symlinked volume parent must fail closed.
+DIR_LINK="$TMP_DIR/arbitrary-link"
+ln -s "$OUTSIDE_DIR" "$DIR_LINK"
+if transmission_require_storage_root "$MEDIA_ROOT" > "$TMP_DIR/arbitrary.out" 2>&1; then
+    fail "arbitrary storage symlink was accepted"
 else
     status=$?
 fi
-[ "$status" -eq 1 ] || fail "missing storage root returned status $status"
-[ ! -e "$DIR_LINK" ] || fail "missing storage root was unexpectedly created"
+[ "$status" -eq 1 ] || fail "arbitrary storage symlink returned status $status"
+
+REAL_VOLUME="$TMP_DIR/real-volume"
+mkdir -p "$REAL_VOLUME/transmission"
+ln -s "$REAL_VOLUME" "$MEDIA_ROOT/alias-volume"
+DIR_LINK="$MEDIA_ROOT/alias-volume/transmission"
+if transmission_require_storage_root "$MEDIA_ROOT" > "$TMP_DIR/parent-symlink.out" 2>&1; then
+    fail "storage root beneath a symlinked volume parent was accepted"
+else
+    status=$?
+fi
+[ "$status" -eq 1 ] || fail "symlinked volume parent returned status $status"
+
+DIR_LINK="$DANGLING_LINK"
+if transmission_require_storage_root "$MEDIA_ROOT" > "$TMP_DIR/dangling.out" 2>&1; then
+    fail "dangling managed storage link was accepted"
+else
+    status=$?
+fi
+[ "$status" -eq 1 ] || fail "dangling storage link returned status $status"
+
+DIR_LINK="$REAL_VOLUME/transmission"
+if transmission_require_storage_root "$MEDIA_ROOT" > "$TMP_DIR/direct.out" 2>&1; then
+    fail "non-symlink storage root was accepted"
+else
+    status=$?
+fi
+[ "$status" -eq 1 ] || fail "non-symlink storage root returned status $status"
+[ ! -e "$TMP_DIR/missing-volume/transmission" ] || fail "missing volume was unexpectedly created"
+
 grep -F 'transmission_require_storage_root || return 1' "$SCRIPT" >/dev/null ||
-    fail "func_start bypasses the storage-root symlink guard"
-
-transmission_require_dir "$NEW_DIR" || fail "new directory could not be created"
-[ -d "$NEW_DIR" ] || fail "new directory was not published"
-if transmission_require_dir "$LINK_DIR" > "$TMP_DIR/symlink.out" 2>&1; then
-    fail "directory symlink was accepted"
-else
-    status=$?
-fi
-[ "$status" -eq 1 ] || fail "directory symlink returned status $status"
-[ -f "$REAL_DIR/marker" ] || fail "symlink target marker disappeared"
-[ "$(cat "$REAL_DIR/marker")" = preserve ] || fail "symlink target content changed"
-if transmission_require_dir "$DANGLING_LINK" > "$TMP_DIR/dangling.out" 2>&1; then
-    fail "dangling directory symlink was accepted"
-else
-    status=$?
-fi
-[ "$status" -eq 1 ] || fail "dangling symlink returned status $status"
-[ ! -e "$TMP_DIR/missing-target" ] || fail "dangling symlink target was created"
-for directory in DIR_CFG DIR_DL1 DIR_DL2 DIR_DL3; do
-    grep -F "transmission_require_dir \"\$$directory\"" "$SCRIPT" >/dev/null ||
-        fail "$directory bypasses the checked directory helper"
-done
-echo "Transmission storage and parent directory symlinks fail closed: PASS"
+    fail "func_start bypasses the managed storage-root check"
+echo "Transmission managed media link validation and descriptor pinning: PASS"

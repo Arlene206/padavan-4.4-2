@@ -130,6 +130,8 @@ on:
       - "trunk/user/aria2/aria.sh"
       - "trunk/user/aria2/tests/aria2_process_identity.sh"
       - "trunk/user/aria2/tests/storage_path_symlink.sh"
+      - "trunk/user/transmission/transmission.sh"
+      - "trunk/user/transmission/tests/storage_path_symlink.sh"
       - "trunk/user/scripts/tests/storage_app_start_status.sh"
       - "trunk/user/smartdns/**"
       - "trunk/user/rc/src/storage_optware_start_policy.h"
@@ -282,6 +284,8 @@ on:
       - "trunk/user/aria2/aria.sh"
       - "trunk/user/aria2/tests/aria2_process_identity.sh"
       - "trunk/user/aria2/tests/storage_path_symlink.sh"
+      - "trunk/user/transmission/transmission.sh"
+      - "trunk/user/transmission/tests/storage_path_symlink.sh"
       - "trunk/user/scripts/tests/storage_app_start_status.sh"
       - "trunk/user/smartdns/**"
       - "trunk/user/rc/src/storage_optware_start_policy.h"
@@ -387,6 +391,8 @@ jobs:
           sh -n trunk/user/aria2/aria.sh
           sh -n trunk/user/aria2/tests/storage_path_symlink.sh
           sh trunk/user/aria2/tests/storage_path_symlink.sh
+          sh -n trunk/user/transmission/tests/storage_path_symlink.sh
+          sh trunk/user/transmission/tests/storage_path_symlink.sh
       - name: Check Transmission and Aria launcher syntax and startup status propagation
         run: |
           set -eu
@@ -1695,7 +1701,6 @@ jobs:
           assert "rename(staged_path,link_path)" not in storage_media_publish_compact
           media_inventory = function_body(storage, "static int\ncreate_mp_link_impl(")
           media_inventory_compact = "".join(media_inventory.split())
-          assert "lstat(target_path,&target_stat)" in media_inventory_compact
           assert "symlinkat(target_path,link_directory_fd,link_name)" in media_inventory_compact
           assert "config_file_unlink_staged_at(link_directory_fd,link_name)" in media_inventory_compact
           assert "config_file_unlink_staged(link_path)" in media_inventory_compact

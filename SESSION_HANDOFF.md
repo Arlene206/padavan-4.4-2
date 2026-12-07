@@ -3,7 +3,7 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Live main at handoff start: `dd46d835d392afdcce5c4910342af7a0869fbc9f` (removable-media target descriptor slice). Exact AI docs #47768189019 failed only because the required `## Active task` heading had been renamed; corrected here. USB storage #47768189488 failed the new C regression's cleanup assertion (`unlink()` was used for a directory); corrected to `rmdir()` here. XY-C1 #47768189238 was still building at last poll. Preserve exact-SHA attribution; these runs are for dd46d only.
+- Live main at handoff start: `1f991e50f2c400434e318567ce06e167cb0a471f` (C removable-media descriptor slice plus host regression cleanup and active-task heading correction). The earlier dd46d Actions are tied only to dd46d: AI docs #47768189019 failed for the renamed heading; USB storage #47768189488 failed because test cleanup used `unlink()` on a directory; both defects were corrected in 1f991e5. No exact-head result for 1f991e5 was confirmed before this slice. Frozen backup remains unchanged.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
 - No local firmware checkout/compiler or physical router is available. The standalone GNU89 child-signal regression passed locally with `-Wall -Wextra -Werror`; removable-media C regression is validated by the exact-head CI job, which exposed the directory-cleanup assertion now fixed in this commit. No firmware build or router L4 result is claimed locally.
 - On `419fc8c...`, AI handoff #47765956706, storage workflow syntax #47765956428 and workflow-size guard #47765956488 passed. USB storage #47765956545 was at Optware lifecycle testing and XY-C1 #47765956775 was at Build. Samba #47765956443 failed a static include check due to a malformed header spelling/order, corrected in `d03222e...`.
@@ -51,9 +51,11 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Exact first action for the next GPT
 
-1. Inspect exact push Actions for this removable-media descriptor slice; require the USB-storage host source checker and `storage_media_link_policy.c` regression to pass, then verify XY-C1 Build/TRX/artifact on the same SHA.
-2. Finish caller-level pinning of `/mnt/aria` and `/mnt/transmission`: validate `/media/<volume>/<leaf>`, hold root/config/download directory descriptors, and route privileged file, ownership and permission operations through `/proc/self/fd/N` or `*at()` calls. Add rename/replacement race tests for both service scripts.
-3. Audit Aria RPC secret/config file operations for descriptor pinning too; they live on removable media and currently use pathname chmod/read/rename sequences.
+1. Verify exact-head Actions for the C media-target descriptor regression and repaired `## Active task` docs contract. Do not transfer dd46d failures to 1f991e5.
+2. This slice makes Transmission accept only the C-published `/media/<single-volume>/transmission` symlink, verifies its resolved physical path and pins the directory on fd 8; a rename/replacement regression is now wired into the storage workflow. Confirm this exact CI test passes.
+3. Apply the same root pinning to Aria, then pin config/download/incomplete/watch directories individually and audit recursive `chown`/`chmod` so privileged traversal cannot follow attacker-controlled descendants.
+4. Audit Aria RPC secret/config file operations for no-follow file opens and safe atomic replacement. Preserve Transmission's current file staging/cleanup contract.
+5. Do not claim L3 until Build, TRX verification and artifact upload all pass on one exact production SHA; physical-router L4 remains unverified.
 4. Continue independent caller-backed work while Actions are pending; do not repeat completed MTD, WLAN detach, Samba ACL, WAN teardown or ZeroTier reviews without new evidence.
 5. Do not claim L3 until Build, TRX verification and artifact upload all pass on one exact production SHA; physical-router L4 remains unverified.
 6. Use complete Git trees and non-forced expected-SHA updates only. Frozen backup unchanged.

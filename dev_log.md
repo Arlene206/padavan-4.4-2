@@ -1,3 +1,12 @@
+## 2026-12-07 — Validate and pin Transmission's managed removable-media link
+
+- Resolved the integration contradiction: the C publisher intentionally creates `/mnt/transmission -> /media/<volume>/transmission`, while the service guard previously rejected every symlink and therefore refused its own managed link.
+- The new guard accepts only an absolute target matching `/media/<single-volume>/transmission` (or the test-supplied media root), rejects a symlinked/missing volume parent and non-canonical target paths, then opens the resolved directory as fd 8 and changes all subsequent `DIR_LINK` paths to `/proc/self/fd/8/.`.
+- The shell regression verifies managed-link acceptance, pinning across a directory rename/replacement symlink, and rejection of arbitrary, dangling, direct-directory and symlink-parent cases. The storage workflow now runs this regression on push/PR, and the source checker asserts the new contract.
+- This slice does not yet pin Transmission's child directories or make its recursive ownership traversal descriptor-safe; Aria caller pinning remains pending. Exact-head Actions have not yet been observed for this commit.
+
+---
+
 ## 2026-12-07 — Pin removable-media target selection during compatibility-link publication
 
 - Replaced privileged media-link target lookup/creation by pathname `lstat()` and `mkdir_if_none()` with `/media` and mount-relative `openat(O_NOFOLLOW)` descriptors. The target leaf is opened or conditionally created relative to the pinned mount, and different-device children are rejected.

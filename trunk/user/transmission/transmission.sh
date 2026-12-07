@@ -31,18 +31,77 @@ transmission_start_fail()
 }
 transmission_require_storage_root()
 {
-    # DIR_LINK itself and its immediate parent are on removable storage.
-    # Reject a symlink at either level before any descendant chmod/chown.
+    # The C storage publisher deliberately exposes /mnt/transmission as a
+    # symlink to one fixed leaf on a mounted removable volume. Accept only
+    # that exact shape; do not permit an arbitrary path or symlinked parent.
+    transmission_media_root=${1:-/media}
     transmission_storage_root="$DIR_LINK"
-    transmission_storage_parent=${transmission_storage_root%/*}
-    [ -n "$transmission_storage_parent" ] || transmission_storage_parent=/
-    if [ -L "$transmission_storage_parent" ] ||
-       [ ! -d "$transmission_storage_parent" ] ||
-       [ -L "$transmission_storage_root" ] ||
-       [ ! -d "$transmission_storage_root" ]; then
-        transmission_start_fail "storage root or its parent is missing or symlinked: $transmission_storage_root"
+    if [ ! -L "$transmission_storage_root" ]; then
+        transmission_start_fail "storage root is not the managed media link: $transmission_storage_root"
         return 1
     fi
+    transmission_storage_target=$(readlink "$transmission_storage_root") || {
+        transmission_start_fail "cannot read managed storage link: $transmission_storage_root"
+        return 1
+    }
+    case "$transmission_storage_target" in
+        "$transmission_media_root"/*/transmission) ;;
+        *)
+            transmission_start_fail "storage link target is outside the managed media layout: $transmission_storage_target"
+            return 1
+            ;;
+    esac
+    transmission_volume=${transmission_storage_target#"$transmission_media_root"/}
+    transmission_volume=${transmission_volume%/transmission}
+    case "$transmission_volume" in
+        ""|.|..|*/*)
+            transmission_start_fail "storage link contains an invalid volume name: $transmission_storage_target"
+            return 1
+            ;;
+    esac
+    transmission_volume_path="$transmission_media_root/$transmission_volume"
+    if [ -L "$transmission_volume_path" ] || [ ! -d "$transmission_volume_path" ]; then
+        transmission_start_fail "storage volume root is missing or symlinked: $transmission_volume_path"
+        return 1
+    fi
+
+    # Resolve the target before opening it. The physical path must be exactly
+    # the managed path, which rejects symlinks in the target or its parents.
+    if ! cd -P "$transmission_storage_target"; then
+        transmission_start_fail "cannot enter managed storage target: $transmission_storage_target"
+        return 1
+    fi
+    transmission_storage_real_root=$(pwd -P) || {
+        transmission_start_fail "cannot resolve managed storage target"
+        return 1
+    }
+    if [ "$transmission_storage_real_root" != "$transmission_storage_target" ]; then
+        transmission_start_fail "managed storage target resolves through another path: $transmission_storage_target"
+        return 1
+    fi
+
+    # Opening '.' pins the exact directory inode. The daemon inherits this
+    # non-CLOEXEC fd across its normal daemon fork; all later paths use it.
+    if ! exec 8< .; then
+        transmission_start_fail "cannot pin managed storage directory"
+        return 1
+    fi
+    transmission_fd_identity=$(stat -L -c '%d:%i' /proc/self/fd/8) || {
+        transmission_start_fail "cannot stat pinned storage directory"
+        return 1
+    }
+    transmission_path_identity=$(stat -L -c '%d:%i' "$transmission_storage_target") || {
+        transmission_start_fail "managed storage target disappeared while pinning"
+        return 1
+    }
+    if [ "$transmission_fd_identity" != "$transmission_path_identity" ] ||
+       [ "$(readlink "$transmission_storage_root")" != "$transmission_storage_target" ]; then
+        transmission_start_fail "managed storage target changed while pinning"
+        return 1
+    fi
+
+    DIR_LINK="/proc/self/fd/8/."
+    TRANSMISSION_STORAGE_REAL_ROOT="$transmission_storage_real_root"
     return 0
 }
 

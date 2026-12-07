@@ -2499,6 +2499,22 @@ require("malformed stat record" in mtd_storage_restore_test and
         "storage restore regression must cover UNKNOWN procfs state and failed daemon stop")
 
 
+# Transmission consumes the C-published removable-media symlink. It must accept
+# only the fixed /media/<single-volume>/transmission target and pin its inode.
+transmission_script = read("trunk/user/transmission/transmission.sh")
+transmission_storage_test = read("trunk/user/transmission/tests/storage_path_symlink.sh")
+require('transmission_storage_target=$(readlink "$transmission_storage_root")' in transmission_script and
+        '"$transmission_media_root"/*/transmission' in transmission_script and
+        'exec 8< .' in transmission_script and
+        'DIR_LINK="/proc/self/fd/8/."' in transmission_script and
+        "stat -L -c '%d:%i' /proc/self/fd/8" in transmission_script,
+        "Transmission must accept only the managed removable-media link and pin its target directory")
+require('transmission_require_storage_root "$MEDIA_ROOT"' in transmission_storage_test and
+        '"$DIR_LINK" = "/proc/self/fd/8/."' in transmission_storage_test and
+        'pinned-marker' in transmission_storage_test and
+        'arbitrary storage symlink was accepted' in transmission_storage_test,
+        "Transmission storage regression must cover managed-link acceptance, fd pinning and arbitrary-link rejection")
+
 # create_mp_link keeps its compatibility boolean API but every failure has a
 # deterministic errno; the status adapter is visible before all media callers.
 mount_link = body(storage, "static int\ncreate_mp_link_impl(")
