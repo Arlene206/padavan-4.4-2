@@ -440,7 +440,7 @@ require('aliddns_expected_uid="$(id -u 2>/dev/null)" || return 2' in keeper_pid_
         'keep' in keeper_pid_matches and
         'case "' + chr(10) + '$aliddns_process_args' + chr(10) + '" in' in keeper_pid_matches and
         'keep' + chr(10) + '") return 0 ;;' in keeper_pid_matches and
-        '"$aliddns_pid" != "$"' in keeper_pid_matches and
+        '"$aliddns_pid" != "$$"' in keeper_pid_matches and
         'aliddns_proc_root' in keeper_pid_matches and
         'return 2' in keeper_pid_matches and
         'if [ -d "$aliddns_proc_root/$aliddns_pid" ]; then' in keeper_pid_matches and
