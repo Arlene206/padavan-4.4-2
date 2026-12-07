@@ -1466,6 +1466,7 @@ fi
 }
 unset -f aliddns_keeper_pid_matches aliddns_keeper_group_isolated kill sleep
 . "$FUNCTIONS"
+scriptfilepath="$TEST_DIR/aliddns.sh"
 echo "AliDDNS startup cleanup refuses unverified PID-reuse signals: PASS"
 
 kill() {

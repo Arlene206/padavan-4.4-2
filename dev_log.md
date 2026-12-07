@@ -1,3 +1,12 @@
+## 2026-12-07 — Restore AliDDNS shared path state after PID-reuse fixture
+
+- Exact SHA `c177cd08e28d3677cad81310e1fa13d60a6d05da` corrected the missing helper problem but its AliDDNS lifecycle rerun #47906153439 exposed a second fixture-isolation issue: the new case changed the shared `scriptfilepath` to a nonmatching fake executable and did not restore it. The later cooperative-stop case consequently could not match/remove its fake keeper and failed at `TERM did not remove the cooperative keeper fixture`.
+- Restore `scriptfilepath="$TEST_DIR/aliddns.sh"` after the PID-reuse test and make the Python checker require it. The PID-reuse assertion itself remained PASS; no production process stop logic failure was demonstrated by this run.
+- Process inventory #47906153453 on `c177cd08` was still in progress at last poll. The sibling inventory job completed SUCCESS. Exact SHA reruns must establish the repaired lifecycle fixture.
+- No local shell tests ran. L3 firmware/TRX and L4 physical-router/filesystem remain NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Restore AliDDNS lifecycle functions after PID-reuse fixture
 
 - Exact SHA `3881a8f96913ec534a31f53deff667ab6e93b6f1` ran AliDDNS #47905478309 and Process inventory #47905478510. Both failed only after the new PID-reuse assertions printed PASS: the fixture's `unset -f aliddns_keeper_pid_matches ...` removed the sourced production helper, and the next case failed at line 957 with `aliddns_keeper_pid_matches: not found`.

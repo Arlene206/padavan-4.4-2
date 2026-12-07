@@ -2,7 +2,7 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; continue on `main` only. Parent for the current AliDDNS test-harness repair: `3881a8f96913ec534a31f53deff667ab6e93b6f1`.
+- Repository: `Arlene206/padavan-4.4-2`; continue on `main` only. Parent for the current AliDDNS shared-test-state repair: `c177cd08e28d3677cad81310e1fa13d60a6d05da`.
 - Completed storage/startup work: `567a1f84` and `828290d9` factory seeding; `a22c14fc` autostart publication; `24adf614` AP script migration race; `d55777f2` executable migration helper; `5677e04e` AdGuardHome default-config no-replace publication; `5f989580` AdGuardHome DNS resolver leaf-only publication/rollback. Do not repeat those audits.
 - Direct production `storage_file` callers are Aria2 and Transmission; their path/durability audits are complete.
 - Backup branch `backup/pre-plugin-overhaul-2026-11-14` remains frozen at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it. PR #1 is historical, closed and unmerged.
@@ -14,8 +14,8 @@
 ### AliDDNS startup-cleanup PID-reuse guard
 
 - Source fix committed as `3881a8f96913ec534a31f53deff667ab6e93b6f1`: startup cleanup no longer signals a raw numeric `$!` fallback. TERM and KILL each require fresh exact keeper argv/UID/start-time identity plus the private SID/PGID; ambiguous candidates are left untouched.
-- The new PID-reuse fixture in `trunk/user/aliddns/tests/aliddns_lifecycle.sh` passed its own assertions, but then its mocks leaked: it unset the production `aliddns_keeper_pid_matches` function without re-sourcing the function file, so a later fixture failed at line 957 with “not found”. This follow-up re-sources `$FUNCTIONS` immediately after clearing mocks and makes the static checker require that restoration.
-- Exact SHA `3881a8f96913ec534a31f53deff667ab6e93b6f1`: AliDDNS #47905478309 FAILED only at the lifecycle harness teardown after all prior AliDDNS subtests passed; Process inventory #47905478510 failed at its embedded AliDDNS lifecycle step for the same line-957 error. The PID-reuse assertions themselves printed PASS. Fix this fixture issue and rerun both exact-SHA workflows.
+- The first PID-reuse fixture passed its own no-signal assertion, but changed the shared `scriptfilepath` global to its deliberate non-matching target. The subsequent cooperative-stop regression therefore could not match its fake keeper at line 1495. This follow-up restores `scriptfilepath="$TEST_DIR/aliddns.sh"` after the fixture and requires that cleanup in the static checker (the production helper functions are also re-sourced after mocks are cleared).
+- Exact SHA `3881a8f96913ec534a31f53deff667ab6e93b6f1`: AliDDNS #47905478309 FAILED in the later cooperative-stop assertion because the PID-reuse fixture had left `scriptfilepath` pointing at a deliberate non-match; the PID-reuse no-signal assertion itself passed. Process inventory #47905478510 failed at the same embedded AliDDNS fixture. The first follow-up `c177cd08` re-sourced functions but did not restore that global, so AliDDNS #47906153439 failed again at the same cooperative-stop fixture. This commit restores it.
 - No local shell run was possible in this connector-only session. L3 firmware/TRX and L4 physical-router/filesystem validation remain NOT VERIFIED.
 
 ### ZeroTier destination-leaf publication and rollback (prior slice)
@@ -45,8 +45,8 @@
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head Actions for this AliDDNS test-harness repair. Confirm both `aliddns-api-transport.yml` and the Process inventory workflow rerun the lifecycle fixture; all steps must pass, including the PID-reuse no-signal case and subsequent process tests. Missing exact-head runs are NOT RUN, not PASS.
-2. After both reruns pass, continue an independent open roadmap item without repeating the completed keeper stop/group, exact argv/NUL framing, signed transport, CA trust or HMAC audits.
+1. Inspect exact-head Actions for this AliDDNS shared-test-state repair. Confirm AliDDNS and Process inventory run the lifecycle fixture; all steps must pass, including the PID-reuse no-signal case and the subsequent cooperative-stop test. Missing exact-head runs are NOT RUN, not PASS.
+2. Once both reruns pass, continue a distinct open roadmap item. The ZeroTier procfs inventory still derives the PID basename through an unchecked external `sed` pipeline; inspect whether that command failure can be mistaken for an empty inventory.
 3. If Actions remain absent, continue independent source work while preserving the ZeroTier slice as unverified. On an actual failing job, inspect the exact log and repair the demonstrated defect.
 4. L3 full MIPS/uClibc firmware/TRX and L4 physical-router/mounted-filesystem remain NOT VERIFIED.
 
