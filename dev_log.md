@@ -1,3 +1,11 @@
+## 2026-12-07 — Fix Aria2 no-follow patch termination and exercise patch idempotency
+
+- Exact SHA `b1d28705b8aef9951386732b8ea9ee0edc4f0333` failed during patch application with `patch unexpectedly ends in middle of line`; the no-follow patch blob had no final newline. Append the required newline so both `AbstractDiskWriter.cc` hunks are parseable.
+- Add a host workflow check that a second forward dry-run fails and the reverse dry-run succeeds after first application. This mirrors the firmware extraction recipe's already-applied handling.
+- Keep the previous host-test diagnostic that prints `safe.log` if the safe nested output command fails; the earlier b38 run compiled successfully but its test output was hidden, so no cause is guessed.
+
+---
+
 ## 2026-12-07 — Terminate Aria2 patch with a final newline
 
 - The exact-head workflow for `b1d28705b8aef9951386732b8ea9ee0edc4f0333` failed before compilation: patch reported `unexpectedly ends in middle of line` at the final no-follow hunk. The narrow hunk anchors themselves were not evaluated because the patch file lacked its terminating newline.

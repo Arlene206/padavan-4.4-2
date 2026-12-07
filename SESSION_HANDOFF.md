@@ -21,20 +21,20 @@
 
 ## Active task
 
-### Finish Aria2 host regressions, then continue symlink-aware review
+### Validate Aria2 lexical/output confinement and leaf no-follow behavior
 
-- The fixed daemon `--dir="$DIR_DL1"` is passed after config loading; `PREF_DIR` initial/global/reserved flags are removed so AddUri/AddTorrent/AddMetalink options, sessions and RPC changes cannot replace the pinned root.
-- `PREF_OUT`/`PREF_INDEX_OUT` reject absolute and traversal components while preserving safe nested relative output paths.
-- Host build #47824171977 on b38c8d696399c408422619eb0abbbda51e72eaea successfully applied patches and compiled Aria2, but the safe nested download test failed. f24383b019dd3ac586e8a5fc102efcf440a972df then failed applying the first broad-context `AbstractDiskWriter.cc` no-follow hunk.
-- Current slice narrows O_NOFOLLOW insertions to single-line anchors and prints `safe.log` on host-test failure. The next exact-head run must establish patch application, compilation and safe nested output before claiming no-follow behavior.
-- When validated, no-follow should reject final-component symlinks in existing and create/truncate opens. Intermediate directory symlinks and races during parent traversal remain separate unresolved risks. Preserve torrent nested paths and session resume; do not claim full sandboxing.
+- The fixed daemon `--dir="$DIR_DL1"` is passed after config parsing. The `PREF_DIR` initial/global/reserved flags are removed so AddUri/AddTorrent/AddMetalink request options, session entries and runtime RPC changes cannot replace the pinned root.
+- `PREF_OUT`/`PREF_INDEX_OUT` reject absolute paths and traversal components via upstream `util::detectDirTraversal`; safe nested relative output paths are intended to remain supported.
+- The no-follow patch adds `O_NOFOLLOW` to existing-file and create/truncate output opens, plus an external-sentinel regression for a pre-existing final-component symlink. Parent-directory symlinks/races remain unaddressed.
+- The exact b38 host build compiled, but safe nested `--out` failed; diagnostics now print aria2's log. The f243 patch failed on a broad AbstractDiskWriter hunk; b1d narrowed the hunk but the patch file lacked its final newline and was rejected as malformed. This slice appends it and adds explicit patch re-application validation.
+- Next inspect exact-head patch apply/idempotency, build and the now-visible nested-output diagnostics. Do not claim complete filesystem sandboxing.
 
 ## Verification boundary
 
 - Exact SHA `d3b2dda123c283ac3bd95806253f6eecc9a48b22`: Aria2 build #47823598200 FAILED at patch apply because the first `OptionHandlerFactory.cc` hunk metadata was 9/8 instead of 11/10; corrected later.
 - Exact SHA `b38c8d696399c408422619eb0abbbda51e72eaea`: Aria2 run #47824171977 applied patches and compiled successfully, then failed the safe nested output test. The original test did not print `safe.log`.
 - Exact SHA `f24383b019dd3ac586e8a5fc102efcf440a972df`: Aria2 run #47824941671 failed applying the broad-context `AbstractDiskWriter.cc` no-follow hunk; configure/compile/test skipped.
-- Exact SHA `b1d28705b8aef9951386732b8ea9ee0edc4f0333`: Aria2 run #47825404756 failed at patch parsing because the patch file lacked a final newline. The diagnostic-enhanced safe output test did not run.
+- Exact SHA `b1d28705b8aef9951386732b8ea9ee0edc4f0333`: Aria2 run #47825404756 FAILED during patch application with `patch unexpectedly ends in middle of line` at the end of the `AbstractDiskWriter.cc` hunk; configure/compile/host regression skipped. AI handoff #47825405642, 802.1x #47825405460, MiniUPnP UDP #47825404718, NFQUEUE #47825404778, select #47825404976 and process lifecycle #47825404733 PASS.
 - No Aria2 host build or functional regression has PASS status yet. The next exact-head run must demonstrate patch apply, compile and real local-file tests.
 - L3: NOT VERIFIED — no complete current MIPS/uClibc firmware/TRX artifact evidence.
 - L4: NOT VERIFIED — no physical router validation; intermediate-directory symlinks and parent traversal races remain unresolved.
@@ -49,6 +49,6 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and inspect every push Actions run for that exact SHA, especially the Aria2 host patch/build/path regression and USB storage launcher regression. Inspect failure logs; do not assume success.
-2. If host build passes, continue Aria2 runtime symlink/race review for safe relative subdirectories and remaining session, metadata and state-file writes. Keep the fixed global root and preserve resume.
-3. Keep commits atomic on main with expected SHA and `force:false`. Do not modify the frozen backup; do not claim firmware/TRX or physical-router validation when production build inputs were skipped.
+1. Check exact-head Aria2 path-confinement workflow. It must parse/apply the full patch, prove the forward second-apply dry-run is rejected and reverse dry-run accepted, compile, and reach the safe nested output and final-leaf-symlink tests.
+2. If nested output still fails, use the newly printed `safe.log` to identify the actual option/path behavior; do not assume the validator caused it without evidence.
+3. After the host regression passes, continue parent-directory symlink/race review. Main-only atomic commits with expected SHA and `force:false`; frozen backup untouched. No physical router validation.

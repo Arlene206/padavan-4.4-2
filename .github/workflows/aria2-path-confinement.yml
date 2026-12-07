@@ -41,6 +41,15 @@ jobs:
           patch --batch --forward -d aria2-1.37.0 -p1 \
             -i "$GITHUB_WORKSPACE/trunk/user/aria2/storage-path-confinement.patch"
 
+          # Verify the exact same already-applied guard used in the firmware recipe.
+          if patch --batch --forward --dry-run -d aria2-1.37.0 -p1 \
+              -i "$GITHUB_WORKSPACE/trunk/user/aria2/storage-path-confinement.patch"; then
+            echo "Aria2 confinement patch unexpectedly applied twice" >&2
+            exit 1
+          fi
+          patch --batch --reverse --dry-run -d aria2-1.37.0 -p1 \
+            -i "$GITHUB_WORKSPACE/trunk/user/aria2/storage-path-confinement.patch"
+
       - name: Configure and compile patched Aria2
         run: |
           cd aria2-1.37.0
