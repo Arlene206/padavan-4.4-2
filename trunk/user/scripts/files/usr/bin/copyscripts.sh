@@ -290,8 +290,20 @@ ensure_storage_subdir() {
 			;;
 	esac
 	copyscripts_parent_dir=${copyscripts_directory_path%/*}
-	if [ "$copyscripts_parent_dir" != "$copyscripts_storage_root" ] ||
-	   ! ensure_trusted_child_directory "$copyscripts_directory_path"; then
+	copyscripts_directory_name=${copyscripts_directory_path##*/}
+	if [ "$copyscripts_parent_dir" != "$copyscripts_storage_root" ]; then
+		logger -t "启动脚本" "存储子目录必须是存储根的直接子目录：$copyscripts_directory_path"
+		copyscripts_seed_status=1
+		return 1
+	fi
+	case "$copyscripts_directory_name" in
+		""|"."|"..")
+			logger -t "启动脚本" "存储子目录名称无效：$copyscripts_directory_path"
+			copyscripts_seed_status=1
+			return 1
+			;;
+	esac
+	if ! ensure_trusted_child_directory "$copyscripts_directory_path"; then
 		logger -t "启动脚本" "存储子目录创建失败或路径不可信：$copyscripts_directory_path"
 		copyscripts_seed_status=1
 		return 1

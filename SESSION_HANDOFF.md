@@ -108,9 +108,9 @@ Implemented and covered in the host workflow:
 
 ## Exact first action for the next GPT
 
-1. Inspect `process-lifecycle-regression.yml` on THIS COMMIT's exact `head_sha`. It is triggered by both `copyscripts.sh` and `copyscripts_ca_status.sh`, and runs the complete host regression. The previous Aria2/USB/Process/MiniUPnP/802.1x siblings are green on `a9c5f9562f4d8ddc63e0ec9a0769cbfadd89d22b`; do not transfer those results to this new SHA.
-2. If the path-containment regression passes, continue the independent review of the boot-time seed publisher's filesystem race behavior and factory-default callers. Its destination validation now intentionally supports only `/etc/storage/<leaf>` and `/etc/storage/<one-child>/<leaf>`, which covers every current packaged default.
-3. Do not repeat Aria2 descriptor confinement, Transmission settings durability, or the completed broad direct-`storage_file` caller scan. `copyscripts.sh`'s `seed_storage_file()` is a separate publisher and remains the next focused area.
+1. Inspect exact-head Actions for THIS COMMIT. Parent `567a1f84f64ac75fb67756de194d8400bbfbfa1b` Process inventory/lifecycle #47892434241 PASSed the earlier seed-file path traversal correction. This slice additionally rejects `/etc/storage/..` and `/etc/storage/.` in `ensure_storage_subdir()`; both have explicit host regressions. The same process-lifecycle workflow runs the full shell test.
+2. After the direct-child validator passes, continue the factory seed publisher audit for remaining concrete trust-boundary defects. The supported packaged destinations are root-level or one directory deep, and the current seed calls were inventoried on main.
+3. Do not repeat Aria2 descriptor confinement, Transmission settings durability, or the broad direct-`storage_file` caller scan.
 4. Full MIPS/uClibc firmware/TRX L3 and physical-router/mounted-filesystem L4 remain NOT VERIFIED.
 
 # Cross-session execution mandate

@@ -254,6 +254,24 @@ ensure_storage_subdir "$tmp/storage/dnsmasq.oversea"
 [ "$copyscripts_seed_status" -eq 0 ]
 [ -d "$tmp/storage/dnsmasq.oversea" ]
 
+# The apparent parent /etc/storage is not enough: the direct child name
+# must not normalize to the storage root or its parent.
+copyscripts_seed_status=0
+if ensure_storage_subdir "$tmp/storage/.."; then
+	echo "parent traversal was accepted as a storage child" >&2
+	exit 1
+fi
+[ "$copyscripts_seed_status" -eq 1 ]
+[ -d "$tmp" ]
+
+copyscripts_seed_status=0
+if ensure_storage_subdir "$tmp/storage/."; then
+	echo "the storage root itself was accepted as a child" >&2
+	exit 1
+fi
+[ "$copyscripts_seed_status" -eq 1 ]
+[ -d "$tmp/storage" ]
+
 mv "$tmp/storage" "$tmp/storage-real"
 ln -s "$tmp/external" "$tmp/storage"
 copyscripts_seed_status=0

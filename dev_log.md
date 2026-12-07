@@ -1,3 +1,11 @@
+## 2026-12-08 — Reject dot segments in storage subdirectory creation
+
+- Exact parent `567a1f84f64ac75fb67756de194d8400bbfbfa1b`: the adjacent `ensure_storage_subdir()` helper checked that the textual parent equaled `/etc/storage`, then passed the full path to a helper that follows an existing directory. Thus `/etc/storage/..` was accepted as a “child” because it resolves to the existing `/etc` parent, and `/etc/storage/.` was accepted as the storage root itself. Current call sites are static literals, but the helper's contract was weaker than its privileged caller interface.
+- Require a non-empty direct-child component other than `.` or `..` before calling the directory validator. Add regressions for both paths and assert they fail without changing or creating either directory.
+- The exact-head process lifecycle workflow covers this source and test. Its previous-head #47892434241 PASS proved the prior default-file traversal slice; verify the corresponding run for THIS commit before treating this helper's additional gate as green.
+
+---
+
 ## 2026-12-08 — Reject traversal in privileged default-file destinations
 
 - Exact parent `a9c5f9562f4d8ddc63e0ec9a0769cbfadd89d22b`: the boot-time `seed_storage_file()` checked only the textual `/etc/storage/*` prefix. A destination such as `/etc/storage/../tmp/escaped.sh` passed that check; shell path resolution then placed its private stage and published leaf outside `/etc/storage`. Existing tests rejected fully external absolute paths but did not exercise dot-segment aliases.
