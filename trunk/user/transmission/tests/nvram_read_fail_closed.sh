@@ -45,7 +45,7 @@ cat > "$BIN/storage_file" <<'STUB'
 #!/bin/sh
 case "$1" in
   exists)
-    [ "$#" -eq 3 ] || exit 90
+    [ "$#" -eq 3 ] && [ "$2" = 5 ] && [ "$3" = settings.json ] || exit 90
     path="/proc/self/fd/$2/$3"
     [ -e "$path" ] || exit 1
     [ ! -L "$path" ] || exit 40
@@ -54,14 +54,14 @@ case "$1" in
     exit 0
     ;;
   ensure)
-    [ "$#" -eq 4 ] && [ "$4" = 600 ] || exit 90
+    [ "$#" -eq 4 ] && [ "$2" = 5 ] && [ "$3" = settings.json ] && [ "$4" = 600 ] || exit 90
     path="/proc/self/fd/$2/$3"
     [ ! -L "$path" ] && [ -f "$path" ] || exit 40
     [ "$(stat -c '%h' "$path" 2>/dev/null)" = 1 ] || exit 31
     exit "${MOCK_ENSURE_STATUS:-0}"
     ;;
   create|publish)
-    [ "$#" -eq 4 ] && [ "$4" = 600 ] || exit 90
+    [ "$#" -eq 4 ] && [ "$2" = 5 ] && [ "$3" = settings.json ] && [ "$4" = 600 ] || exit 90
     path="/proc/self/fd/$2/$3"
     [ ! -L "$path" ] || exit 40
     if [ "$1" = create ]; then
@@ -80,7 +80,8 @@ case "$1" in
     exit 0
     ;;
   ensure-dir)
-    [ "$#" -eq 4 ] && [ "$4" = 0700 ] || exit 90
+    [ "$#" -eq 4 ] && [ "$2" = 5 ] && [ "$4" = 0700 ] || exit 90
+    case "$3" in resume|torrents|blocklists) ;; *) exit 90 ;; esac
     path="/proc/self/fd/$2/$3"
     [ ! -L "$path" ] || exit 40
     if [ -e "$path" ]; then
@@ -96,7 +97,7 @@ case "$1" in
     exit 0
     ;;
   exec-leaf)
-    [ "$#" -ge 6 ] && [ "$5" = -- ] || exit 90
+    [ "$#" -ge 6 ] && [ "$2" = 8 ] && [ "$3" = transmission.log ] && [ "$4" = current ] && [ "$5" = -- ] || exit 90
     exec 3>>"/proc/self/fd/$2/$3" || exit 1
     shift 5
     exec "$@"

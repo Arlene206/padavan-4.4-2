@@ -1,3 +1,10 @@
+## 2026-12-07 — Pin Transmission NVRAM fixture operations to expected descriptors and leaves
+
+- Exact parent `0dbae2b5d05cdaa20d70c34d0a59f3caca585c6f`: the new NVRAM integration regression and `nvram_read_fail_closed.sh` storage-file mock are in place. AI handoff #47884538072 and process inventory #47884538007 PASS; Process lifecycle #47884537810 was still running, already through Transmission storage/NVRAM cases and compiling the checked WLAN NVRAM publication test. MiniUPnP UDP/NFQUEUE/select and 802.1x also passed.
+- Tightened every storage-file operation stub in the Transmission NVRAM fixture to require the exact pinned descriptor and permitted leaf (`fd5/settings.json`, `fd5/{resume,torrents,blocklists}`, `fd8/transmission.log`). This prevents the fixture from silently accepting a wrong descriptor or arbitrary leaf while testing startup fail-closed behavior.
+- No production behavior changes in this slice. Firmware/TRX L3 and physical-router L4 remain NOT VERIFIED.
+
+---
 ## 2026-12-07 — Cover Transmission existing-settings durability failure at startup
 
 - Exact parent \`897365701077f21c1b88e0b30cee36aca0cbdf08\` added the missing \`create\`/\`publish\`/\`ensure\` operations to \`nvram_read_fail_closed.sh\`; AI handoff, process inventory, MiniUPnP UDP/NFQUEUE/select and 802.1x passed. The broad Process lifecycle job #47883787886 was still running through the iperf3 lifecycle group when last checked.

@@ -3,7 +3,7 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; continue on `main` only.
-- Current main at this checkpoint: `897365701077f21c1b88e0b30cee36aca0cbdf08`. The Transmission checked-NVRAM fixture now supports create/publish/ensure; exact-head AI handoff, process inventory, MiniUPnP UDP/NFQUEUE/select and 802.1x passed. The broad Process lifecycle run was still traversing independent lifecycle suites. This slice adds an integration assertion that EIO while re-syncing an existing settings file prevents daemon launch and preserves its bytes.
+- Current main at this checkpoint: `0dbae2b5d05cdaa20d70c34d0a59f3caca585c6f`. The Transmission NVRAM fixture now models create/publish/ensure, verifies existing-settings ensure EIO prevents daemon launch, preserves file contents, and uses PID-unique publication staging. Exact-head AI handoff, process inventory, MiniUPnP UDP/NFQUEUE/select and 802.1x passed; Process lifecycle remained in progress through the checked WLAN NVRAM regression.
 - Frozen branch `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`. Never modify, force-update, or delete it.
 - PR #1 is historical, closed and unmerged. Do not resume it.
 - For every logical multi-file change: create all blobs, create one complete tree, create one parented commit, then update `main` only with `force:false` and the exact expected SHA. Never create partial file commits or force-push.
@@ -98,6 +98,8 @@ Implemented and covered in the host workflow:
 
 - Exact parent `897365701077f21c1b88e0b30cee36aca0cbdf08`: AI handoff #47883787927, process inventory snapshot #47883788088, MiniUPnP NFQUEUE #47883788104, UDP #47883788071, select #47883787745 and 802.1x #47883787742 PASS. Process lifecycle #47883787886 was IN_PROGRESS at the last check, already past the Transmission storage-path and checked-NVRAM fixture steps and running the iperf3 lifecycle group; do not infer its final conclusion.
 
+- Exact parent `0dbae2b5d05cdaa20d70c34d0a59f3caca585c6f`: AI handoff #47884538072 and process inventory #47884538007 PASS; MiniUPnP UDP #47884537858, NFQUEUE #47884538026, select #47884538039 and 802.1x #47884537947 PASS. Process lifecycle #47884537810 was IN_PROGRESS at last observation, already beyond Transmission checked-NVRAM and running the checked WLAN NVRAM publication regression; final conclusion not inferred.
+
 ## Verification boundary
 
 - L1/L2 CI validates upstream Linux Aria2 1.37.0 patch application, compilation and the listed host regressions; the cross-link smoke checks that the published MIPS/uClibc toolchain can compile and link the pinned helper API.
@@ -106,10 +108,10 @@ Implemented and covered in the host workflow:
 
 ## Exact first action for the next GPT
 
-1. Check exact-head Process lifecycle after the `nvram_read_fail_closed.sh` storage-file mock extension and the new existing-settings ensure-EIO integration case. Confirm no settings mutation, generator invocation, or daemon launch on ensure failure.
-2. Recheck USB hotplug, AI handoff and triggered sibling workflows on the new SHA; do not transfer statuses from parent 8973657.
-3. Continue Transmission/Aria2 caller fixture audit for storage_file create/publish/ensure, retaining safe leaf checks and nonzero error propagation.
-4. Continue caller review for visible-but-unsynced publication recovery. Firmware/TRX L3 and physical-router L4 remain NOT VERIFIED.
+1. Check exact-head Process lifecycle after the Transmission existing-settings ensure-EIO integration case and descriptor/leaf-pinned NVRAM mock; inspect the checked WLAN NVRAM step result too.
+2. Recheck USB hotplug, AI handoff and any triggered siblings on the new SHA. Never transfer statuses from parent 0dbae2b.
+3. Continue auditing storage_file caller fixtures and lifecycle error propagation; preserve exact fd/name constraints and fail-closed behavior.
+4. Continue review of visible-but-unsynced publication recovery. Firmware/TRX L3 and physical-router L4 remain NOT VERIFIED.
 
 # Cross-session execution mandate
 
