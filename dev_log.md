@@ -1,3 +1,12 @@
+## 2026-12-07 — Record passing Aria2 descriptor-confinement verification
+
+- Exact-head Aria2 run #47859314769 on `f11287f428b64f14f7ba209ab8b62ed1ece325c7` passed upstream 1.37.0 patch application, compilation and the complete host path-confinement suite. This includes the descriptor-bound `futimens(fd)` race regression and corrected fd7/fd9 metadata probes.
+- Exact-head run #47859844692 on `0853834e22b2049d3ac444aee0dbaa2ea735320a` passed after Android stat64 guards and source-contract assertions were added; all six sibling project workflows on that SHA also passed. This is not an Android SDK or MIPS firmware build.
+- The intermediate `e4389a1` commit compiled but failed the later fd9 metadata case because the test omitted a separator after `/proc/self/fd/9/.`; `f11287f` fixed the fixture and its exact-head suite passed.
+- Parent main: `0853834e22b2049d3ac444aee0dbaa2ea735320a`. L3 MIPS/uClibc and L4 physical-router validation remain NOT VERIFIED. Next audit: consolidate the duplicated fd9 opener in `AbstractDiskWriter.cc` with `PinnedPath.h::openFile()` without changing behavior.
+
+---
+
 ## 2026-12-07 — Preserve Aria2 Android stat64 compatibility
 
 - Upstream Aria2 1.37.0 `src/a2io.h` defines `a2_struct_stat` as `struct stat64` on Android, while ordinary Linux uses `struct stat`. The new managed metadata branch passed `&a2_struct_stat` to `pinnedpath::statFile(struct stat*)`, which is not type-compatible on Android.

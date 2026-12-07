@@ -3,7 +3,7 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; continue on `main` only.
-- This checkpoint is based on parent `f11287f428b64f14f7ba209ab8b62ed1ece325c7` and is committed atomically with the Android stat64 compatibility guard and its source-contract regression. At the next session start, read this file and fetch the live `main` ref once before acting.
+- This checkpoint is based on parent `0853834e22b2049d3ac444aee0dbaa2ea735320a`; it records passing exact-head Aria2 host-CI coverage for fd7/fd9 confinement, descriptor-bound timestamp updates, fd9 fixture correction, and Android stat64 guards. At the next session start, read this file and fetch live `main` once before acting.
 - Frozen branch `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`. Never modify, force-update, or delete it.
 - PR #1 is historical, closed and unmerged. Do not resume it.
 - For every logical multi-file change: create all blobs, create one complete tree, create one parented commit, then update `main` only with `force:false` and the exact expected SHA. Never create partial file commits or force-push.
@@ -35,6 +35,10 @@ Implemented and covered in the host workflow:
 - `a585f77959d9b3635026adfa2fc3acbacc56fc4d`: merged DHT patch section and unmanaged-cache compatibility PASS (run #47841486854). The earlier `c92b9c3c24ac21c0b1b9d15ad70e15c6e6fd4910` failed at patch application due a duplicate DHT hunk; this was corrected in `a585...`.
 - Parent `6d7beca8e517a82af08c8788f0e5df0d47ddc989`: added a compressed input-list symlink regression; Aria2 run #47842008526 was still running at checkpoint creation (process lifecycle workflow #47842008497 passed).
 - Source baseline for the writable-hardlink slice: ba1e1c00d3604765d8b113ed46a68eabf3c67f01. Its exact-head Aria2, handoff-contract, process inventory and related project Actions all passed. This extension rejects hardlinks on read-only as well as writable managed opens and adds a read-only regression; check its own exact-head Actions.
+- `e4389a192985e9eb7952ca9c5b6ede922dbbc91c`: Aria2 patch application and upstream 1.37.0 compilation passed; the host suite then failed only at the fd9 metadata fixture (run #47858965867, job #146767543739). The deterministic futimens-boundary hardlink-replacement probe runs before that later metadata case and passed.
+- `f11287f428b64f14f7ba209ab8b62ed1ece325c7`: corrected fd9 metadata arguments by inserting the missing separator after `/proc/self/fd/9/.`. Exact-head Aria2 run #47859314769 (job #146768788623) passed patch application, compilation and the complete host suite. All six sibling exact-head workflows passed: #47859315058, #47859315236, #47859315087, #47859315253, #47859315182, #47859315172.
+- `0853834e22b2049d3ac444aee0dbaa2ea735320a`: added Android stat64 guards and source-contract assertions. Exact-head Aria2 host run #47859844692 passed; all six sibling workflows passed: #47859844675, #47859845306, #47859844813, #47859844795, #47859845068, #47859844838. This was Linux host CI/source-contract validation, not an Android SDK or MIPS target build.
+- The earlier run #47857990916 on `0c857087164a2b1b7f85a44fb6da238658ab0d99` had the same missing fd9 separator and is superseded by the passing `f11287f` exact-head run.
 - L3 MIPS/uClibc firmware build: NOT VERIFIED. L4 physical router and mounted-filesystem behavior: NOT VERIFIED.
 
 ## Verification boundary
@@ -45,10 +49,10 @@ Implemented and covered in the host workflow:
 
 ## Exact first action for the next GPT
 
-1. Fetch live main once, then inspect exact-head Aria2 Actions for this Android stat64 compatibility guard. Also verify descriptor-bound timestamp commit `e4389a192985e9eb7952ca9c5b6ede922dbbc91c` (run #47858965867) and fd9 test correction `f11287f428b64f14f7ba209ab8b62ed1ece325c7` (run #47859314769); both Aria2 jobs were pending at handoff. Require patch application, Aria2 1.37.0 compilation, the full fd7/fd9 metadata regressions and deterministic futimens-boundary hardlink replacement test. The earlier fd9 metadata probe failed with exit 16 due a missing slash; f11287f fixes the test path.
-2. If a relevant job fails, inspect that exact job log and repair the observed failure. Do not infer from a parent or checker-only SHA.
-3. If PASS, continue auditing any remaining managed storage operations that cross from descriptor validation back to pathname resolution. Keep concurrent hardlink creation and privileged mount/filesystem replacement races explicit.
-4. Preserve the frozen backup and use small atomic commits on main only.
+1. Fetch live main once and inspect exact-head Actions for this documentation checkpoint.
+2. Audit `AbstractDiskWriter.cc:openPinnedDownloadFile()`, which duplicates `PinnedPath.h::openFile()`. Consolidate only while retaining fd9-only path matching, exception/error-code behavior, and all existing download/path-confinement tests; the duplicated implementation ignores checked CLOEXEC failures and lacks the generic helper's mkdirat EINTR retry.
+3. Do not repeat the completed metadata, fd9-prefix, timestamp or Android stat64 checks. Continue with another concrete managed path operation if the consolidation is not behavior-preserving.
+4. Preserve the frozen backup and use small atomic commits on main only. Concurrent hardlink creation and privileged mount/filesystem replacement races remain explicit limitations; L3 MIPS/uClibc and L4 router validation remain unverified.
 
 # Cross-session execution mandate
 
