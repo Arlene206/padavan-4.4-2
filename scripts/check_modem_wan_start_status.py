@@ -259,6 +259,21 @@ assert ndis_stop.index("if (interface_probe_status != 0)") < ndis_stop.index("if
 assert "is_interface_exist(ndis_ifname)" not in ndis_stop
 assert "test_interface_presence_distinguishes_absent_from_unknown" in USB_MODEM_WAN_POLICY_TEST
 assert "test_interface_presence_distinguishes_absent_from_unknown();" in USB_MODEM_WAN_POLICY_TEST
+assert "modem_wan_ndis_node_identity_clear_allowed" in POLICY_SOURCE
+assert "test_ndis_node_identity_clear_requires_confirmed_absence" in WAN_TEST
+assert "test_ndis_node_identity_clear_requires_confirmed_absence();" in WAN_TEST
+node_identity_clear_gate = "if(!modem_wan_ndis_node_identity_clear_allowed(node_selection_status))"
+node_identity_clear = 'identity_status=set_wan_unit_value_status(unit,"ifname_t","");'
+assert node_identity_clear_gate in ndis
+assert "node_selection_status=errno>0?errno:EIO;" in ndis
+node_identity_clear_pos = ndis.index(node_identity_clear)
+node_identity_gate_pos = ndis.index(node_identity_clear_gate)
+assert node_identity_gate_pos < node_identity_clear_pos
+node_identity_unknown = ndis[node_identity_gate_pos:node_identity_clear_pos]
+assert "set_wan_unit_error_status(unit,1);" in node_identity_unknown
+assert "node metadata is unreadable" in node_identity_unknown
+assert "return modem_wan_start_status(node_selection_status,error_status);" in node_identity_unknown
+assert 'set_wan_unit_value_status(unit,"ifname_t","")' not in node_identity_unknown
 migration = "migration_status = check_upnp_wanif_changed(ndis_ifname);"
 identity_publish = "identity_status = modem_wan_publish_ndis_identity("
 identity_gate = "if (identity_status != 0)"

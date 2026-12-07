@@ -1,3 +1,13 @@
+## 2026-12-07 — Preserve USB modem WAN identity when NDIS discovery is UNKNOWN
+
+- `get_modem_ndis_ifname()` preserves non-ENOENT failures while probing `wwan*` and `weth*` metadata. `stop_wan_usbnet()` already treats such failures as UNKNOWN and refuses to pretend the interface is absent.
+- `launch_wan_usbnet()` cleared the published WAN `ifname_t` before branching on the saved discovery status. A transient metadata/read error could therefore erase the last known interface identity even though the device might still be active, preventing later teardown from locating it.
+- Added `modem_wan_ndis_node_identity_clear_allowed()`: only explicit `ENOENT` authorizes clearing. UNKNOWN now preserves the existing `ifname_t`, marks the WAN unit erroneous, logs the discovery status and returns the primary error. Confirmed absence retains the legacy identity-clear behavior.
+- Added a truth-table regression for ENOENT/EACCES/EIO/EBUSY/success and source-contract checks enforcing the branch order and retention behavior. Exact-head USB modem workflow, siblings and XY-C1 Build/TRX/artifact are pending. No local test, firmware L3 or router L4 result is claimed.
+- Parent main: `45d8efe0eee0376b18f86a7ba95e2b58756f3ae5`.
+
+---
+
 ## 2026-12-08 — Make the WAN6 teardown policy header self-contained
 
 - `wan6_teardown_policy.h` calls `strcmp()` but relied on `net_wan6.c` and the host fixture to include `<string.h>` first. The policy header now declares its own dependency; the fixture includes the header before other standard headers so its compile verifies header self-containment.

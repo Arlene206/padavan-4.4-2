@@ -602,6 +602,16 @@ test_ndis_firewall_failure_blocks_control_and_dhcp(void)
 }
 
 static void
+test_ndis_node_identity_clear_requires_confirmed_absence(void)
+{
+	assert(modem_wan_ndis_node_identity_clear_allowed(ENOENT));
+	assert(!modem_wan_ndis_node_identity_clear_allowed(EACCES));
+	assert(!modem_wan_ndis_node_identity_clear_allowed(EIO));
+	assert(!modem_wan_ndis_node_identity_clear_allowed(EBUSY));
+	assert(!modem_wan_ndis_node_identity_clear_allowed(0));
+}
+
+static void
 test_ndis_rollback_only_clears_identity_after_ifdown(void)
 {
 	assert(modem_wan_ndis_rollback_identity_clear_allowed(0));
@@ -1288,6 +1298,7 @@ main(void)
 	test_ndis_identity_first_write_failure_still_clears_stale_fields();
 	test_ndis_identity_rejects_invalid_arguments_before_writes();
 	test_ndis_firewall_failure_blocks_control_and_dhcp();
+	test_ndis_node_identity_clear_requires_confirmed_absence();
 	test_ndis_rollback_only_clears_identity_after_ifdown();
 	test_ndis_control_failure_cleanup_preserves_primary_error();
 	test_ndis_dhcp_failure_cleanup_stops_required_session();

@@ -2195,19 +2195,22 @@ launch_wan_usbnet(int unit)
 	if (errno == 0)
 		errno = ENOENT;
 	node_selection_status = errno > 0 ? errno : EIO;
+	if (!modem_wan_ndis_node_identity_clear_allowed(node_selection_status)) {
+		/* Keep the last known interface identity when discovery is UNKNOWN. */
+		error_status = set_wan_unit_error_status(unit, 1);
+		logmessage(LOGNAME,
+			   "USB modem WAN startup failed: NDIS node metadata is unreadable (status=%d)",
+			   node_selection_status);
+		return modem_wan_start_status(node_selection_status, error_status);
+	}
+
+	/* Only confirmed absence makes the previously published identity stale. */
 	identity_status = set_wan_unit_value_status(unit, "ifname_t", "");
 	error_status = set_wan_unit_error_status(unit, 1);
 	if (identity_status != 0)
 		logmessage(LOGNAME,
 			   "cannot clear unavailable USB modem WAN interface identity for unit %d (status=%d)",
 			   unit, identity_status);
-	if (node_selection_status != ENOENT) {
-		logmessage(LOGNAME,
-			   "USB modem WAN startup failed: NDIS node metadata is unreadable (status=%d)",
-			   node_selection_status);
-		result_status = modem_wan_start_status(node_selection_status, identity_status);
-		return modem_wan_start_status(result_status, error_status);
-	}
 	logmessage(LOGNAME, "USB modem WAN startup failed: selected NDIS interface is unavailable");
 	return -1;
 }

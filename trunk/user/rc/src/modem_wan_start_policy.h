@@ -306,6 +306,16 @@ modem_wan_mtu_read_status(int api_result, int saved_errno,
 }
 
 /*
+ * A node-discovery error is UNKNOWN, not proof that the previous WAN interface
+ * disappeared. Clear the published identity only after explicit absence.
+ */
+static inline int
+modem_wan_ndis_node_identity_clear_allowed(int node_selection_status)
+{
+	return node_selection_status == ENOENT;
+}
+
+/*
  * An NDIS interface is safe to forget only after rollback confirmed it down.
  * ENODEV is an already-removed interface; other failures retain its published
  * identity so later teardown can still find and recover the interface.
