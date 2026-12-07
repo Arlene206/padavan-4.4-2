@@ -1,16 +1,11 @@
-# SESSION HANDOFF
-
 ## Current repository state
 
-- Repository: Arlene206/padavan-4.4-2; active development remains on main.
-- Current main is `2ed7b22e72213ca286b863f292fd1fbb372cdfb3`. Aria lifecycle source-checker fixes are in progress: `b80fd5772efa89a736737e71336fac5832ed48f6` updated the old staging-path assertion; `2ed7b22e72213ca286b863f292fd1fbb372cdfb3` updated the subsequent missing-session-file assertion. Process inventory #47796282484 and HTTPD security #47796282576 were still in progress at the last check. On previous code SHA `437464716d6cac3512d868a44a8495d153c36301`, USB #47795411836, Storage file leaf #47795411907 and Transmission identity #47795411919 passed. Frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains at 72f4f157a084f8184b9597ca5bf334b8080e5807, unchanged. PR #1 remains closed; do not use the backup as a development branch.
-- The descriptor-relative storage_tree_permissions walker and its storage-gated rc applet are integrated. The applet helper is at file scope before main(); the launchers call it through inherited directory descriptors. Its host regression covers nested permission updates, symlink/hardlink containment, invalid roots and a deterministic directory-to-symlink race.
-- This slice corrects stale CI source contracts: Aria's test now locates the descriptor-safe permissions call rather than the removed recursive chmod -R; RC-main checkers now match the complete int\nmain(...) signature so they do not mistake storage_tree_permissions_main(...) for the actual entry point.
-- Exact source SHA `ed9ca716512539bf722acc63bf7c0f3a63ff0d11`: Storage file leaf no-follow #47789326930 failed compile because the C regression omitted `<sys/wait.h>`; fixed in `b2ef4ae6bb3ff620c0e95eba92c2156859f46302`. USB #47789326908 then exposed a stale Aria shell test invoking deleted `aria_validate_file_path`.
-- Exact source SHA `b2ef4ae6bb3ff620c0e95eba92c2156859f46302`: focused file-leaf sanitizer #47789495936, Process inventory #47789495976, HTTPD #47789496016, NVRAM transaction #47789496120 and XY-C1 host validation #47789495977 passed.
-- Subsequent USB test-contract failures: #47790160318 selected the post-create config-presence check; #47790501883 asserted textual order between a function body and its later runtime invocation; #47790710446 lacked the `/sbin/storage_file` host applet adapter; #47791438259 then reached the startup integration suite and failed only its concurrent staging observation because the adapter did not implement the shell fixture barrier. The first three were corrected in the `d3f76f...`, `e70d13...` and `e141a341...` follow-ups; the new C test hook is required to establish both staged temp files before either no-replace link is published.
-- No physical router or local MIPS/uClibc firmware toolchain is available. Do not claim router L4 or a production firmware build without exact evidence.
+- Repository: `Arlene206/padavan-4.4-2`; all development remains on `main`. Current parent for this slice: `e8a105804177b8dfaf45cb7b779ce3a0bc104c70` (`Correct Aria startup test ordering for identity selection`).
+- Only non-main branch: immutable archival `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; sentinel checked; never modify/delete. PR #1 is closed/unmerged historical AliDDNS work.
+- Transmission config uses pinned FD5, mode-0700 enforcement with effective `stat`, initial recursive owner transfer to `nobody` before strict tree validation, safe `resume`/`torrents`/`blocklists` creation, no-follow settings leaf, pinned log FD3, and config-confined PID file. On exact previous main `6b2a81...`: USB #47805928712, Transmission identity #47805928804, Process lifecycle #47805928682, Process inventory #47805928597 and HTTPD #47805928574 passed; XY-C1 #47805928564 was still building at last inspection.
+- Aria latest concurrent work `1c48ef4...` + `e8a105804177b8dfaf45cb7b779ce3a0bc104c70`: pin config/download directories, enforce config mode/owner, strictly validate config tree, migrate settings/session/log operations to descriptor-based applet, and repair its source-order test so identity selection precedes managed-root validation. Exact-head USB #47807736292 and Process inventory #47807736192 were in progress at last inspection.
+- Filesystem compatibility concern: `automount.sh` mounts VFAT/exFAT and NTFS-3G fallback with `umask=0`; this may not permit per-directory 0700 ownership/mode semantics. NTFS-3G fallback does not enable `permissions` or user-mapping. Keep runtime `stat` fail-closed; ANTFS/UFSD semantics are unverified.
+- No local repository checkout, target MIPS/uClibc toolchain or physical router is available. No current L3/L4 firmware claims.
 
 ## Historical completed source slice
 
@@ -22,23 +17,20 @@
 
 ## Active task
 
-### Transmission settings.json containment
+### Verify removable-filesystem config privacy and preserve fail-closed behavior
 
-- Transmission pins config on fd5 and log on fd3 through the storage file applet. The daemon still reopens `settings.json` by pathname during startup/shutdown and saves it under `DIR_CFG`.
-- Lock the pinned config directory to mode 0700 immediately after directory pinning and verify effective mode. Fail closed if the removable filesystem cannot enforce the permission boundary; this protects the settings leaf while Transmission later reopens it.
-- Validate `settings.json` through `storage_file exists 5 settings.json`; status 1 means absent, while symlink, hardlink, non-regular or unreadable errors fail closed. Default-config staging and runtime writes remain inside the private directory.
-- Transmission's log leaf is already opened without following links and inherited through fd3; the daemon receives `-e /proc/self/fd/3`. Current slice adds positive mode verification, symlink/hardlink rejection and chmod-failure regressions. Resume/session, torrent metadata, blocklist and PID-file leaves remain separate audit items.
-- Frozen backup remains unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`. No target MIPS/uClibc build or physical-router validation is claimed.
+- Parent main: `e8a105804177b8dfaf45cb7b779ce3a0bc104c70`. Current Transmission and Aria code rejects config directories unless `chmod 700` is reflected by `stat`. Do not remove or relax this gate.
+- `automount.sh` uses `umask=0` for VFAT, kernel exFAT, and NTFS-3G fallback. These mount-wide permission models may make chmod a successful no-op; proprietary ANTFS/UFSD behavior needs target confirmation.
+- This slice extends `storage_app_start_status.sh`: a chmod stub reports success but leaves the Transmission config directory at 0777; Transmission must fail before daemon launch. Both POSIX sh and optional BusyBox ash use the same fixture. Test-only; production behavior remains unchanged.
+- No local shell execution is available. Exact-head USB Actions are the acceptance gate. After this regression, decide how Transmission/Aria persistent private state can work on non-POSIX media (e.g. separate persistent private config storage) without weakening the trust boundary.
+- Continue the Transmission persistence audit: resume/session files, torrent metadata, blocklists and PID-file lifecycle, including restart/stop and settings overrides that may redirect security-sensitive paths.
 
 ## Verification boundary
 
-- Product-source baseline remains `950e1b019d240d55297c12e08a7de456b71148dd`: descriptor-relative storage-tree walker and storage-gated rc applet are present. No product C source changes are part of the current workflow-filter repair.
-- Exact source SHA `8a56c3c1a8f4d711ae8efcf99eef58e226e3bb0b`: wireless #47783704407, WAN route #47783704400, HTTPD security #47783704423, Process inventory #47783704231 and Process lifecycle #47783704354 passed. USB #47783704744 exposed a missing POSIX shell line continuation in the Aria guard list; fixed in `27d26c568da8872408b63974242124d1aae332c1`.
-- Exact source SHA `27d26c568da8872408b63974242124d1aae332c1`: Aria and Transmission directory/symlink regressions passed; launcher startup test exposed missing test adapter for the new absolute `storage_tree_permissions` applet.
-- Exact source SHA `5b8b505bfbef9f291c989fa171ecf21281839ca3`: USB #47784702053 failed because the Aria lifecycle fixture bypassed production pinning without opening fds 7/9. Fixed in `918f900932b1186e39b2815d146f349ddb3db15b`.
-- Exact source SHA `918f900932b1186e39b2815d146f349ddb3db15b`: USB #47784826460 passed walker sanitizer, storage/NFS and Aria/Transmission symlink tests, then failed because the existing-config Aria success assertion expected a default-config-only fd9 permission call. The assertion was moved into missing-config tests in `75ddd30563ebb9caa1a3b0620dae02cc2a12bb43`. On 918f, HTTPD #47784826411, process lifecycle #47784826519, host-only XY-C1 #47784826626, AI handoff #47784826495, MiniUPnP UDP #47784826453, select #47784826463, NFQUEUE #47784826467 and 802.1x #47784826359 passed. XY-C1 Build, TRX verification and artifact upload were skipped; not L3.
-- Exact source SHA `75ddd30563ebb9caa1a3b0620dae02cc2a12bb43`: USB #47785470290 reached `Verify whole storage caller graph, operation locks and failure propagation` and failed at the workflow's own path-filter uniqueness assertion. The trigger lists include `trunk/user/rc/src/rc.c` twice in both push and pull_request filters (old and newly added entries); this follow-up removes the duplicate while preserving the path once in each filter. Earlier USB steps, including descriptor walker sanitizer, storage/NFS tests, Aria/Transmission symlink tests and startup status tests, completed successfully. HTTPD #47785470300 and Process lifecycle #47785470234 passed. XY-C1 #47785470257 passed host validation; Build/TRX/artifact remained skipped by the input detector.
-- No physical router or local MIPS/uClibc firmware toolchain is available. No production firmware L3 or physical-router L4 result is claimed.
+- L1: source review and static fixture-structure validation only; no local shell execution.
+- L2: exact-head USB test pending; parent USB #47807736292 and Process inventory #47807736192 were in progress at last inspection.
+- L3: NOT VERIFIED — no complete target MIPS/uClibc firmware/TRX for current source.
+- L4: NOT VERIFIED — no physical-router validation.
 
 # Cross-session execution mandate
 
@@ -50,6 +42,7 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-SHA USB hotplug, Storage file no-follow and Transmission identity Actions for this commit. Verify config lock and settings symlink/hardlink cases in both POSIX sh and BusyBox ash; inspect any failed job logs.
-2. Confirm that supported removable-filesystem mounts enforce directory mode 0700. The new check intentionally fails closed when chmod does not change effective mode; do not silently weaken the settings directory boundary.
-3. Continue reviewing Transmission resume/session, torrent metadata, blocklist and PID-file paths. The Aria source checker had two successive stale assumptions (old `CONFIG_TMP` assignment and `touch "$FILE_LIST"`); the latest checker uses `storage_file ensure`/ `exists`, but its current Actions run is still pending. Do not claim L3/L4 without evidence.
+1. Inspect exact-head USB storage and Process inventory runs for this slice. If USB fails, read the failed job log and repair the first causal failure; verify both POSIX sh and BusyBox ash paths.
+2. Revisit VFAT, kernel exFAT, NTFS-3G, ANTFS and UFSD permission semantics on target. Maintain fail-closed mode enforcement; determine whether private persistent configuration must live outside removable FAT-like media.
+3. Finish Transmission resume/session, torrent metadata, blocklist and PID-file persistence audit. Verify restart/stop and custom-setting path behavior; add focused regressions for confirmed gaps. Keep main-only, one complete tree/commit per slice, `force:false` plus expected SHA, and frozen backup unchanged.
+

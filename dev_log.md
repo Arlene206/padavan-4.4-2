@@ -1,3 +1,11 @@
+## 2026-12-07 — Test Transmission fail-closed behavior when chmod is ineffective
+
+- Main parent `e8a105804177b8dfaf45cb7b779ce3a0bc104c70` includes Aria persistent-state hardening and its source-order repair. Exact-head USB #47807736292 and Process inventory #47807736192 were in progress; previous `6b2a81...` USB, Transmission identity, Process lifecycle/inventory and HTTPD runs passed.
+- `automount.sh` mounts VFAT/exFAT and NTFS-3G fallback with `umask=0`; a successful chmod does not prove POSIX per-directory mode semantics. Keep Transmission's mode-0700 + effective-stat gate fail-closed.
+- Extend the shared launcher fixture to simulate chmod returning success while the config directory remains 0777. Assert no daemon launch occurs. Test-only regression; exact-head USB/POSIX sh and BusyBox ash are pending after commit. No L3/L4 claims.
+
+---
+
 ## 2026-12-07 — Lock Transmission settings directory and validate settings leaf through storage_file
 
 - Main `2ed7b22e72213ca286b863f292fd1fbb372cdfb3` contains the Transmission log-leaf hardening through `storage_file exec-leaf`, which opens the no-follow log inode and passes it to the daemon via fd3. Aria checker follow-ups `b80fd5772efa89a736737e71336fac5832ed48f6` and `2ed7b22e72213ca286b863f292fd1fbb372cdfb3` replaced stale pathname-only expectations with descriptor applet assertions; their exact-SHA Process inventory and HTTPD runs were still in progress.
