@@ -24,16 +24,16 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Live `main` immediately before the AP empty-snapshot process-count fix: `cf651f4dc4404f7b5cdec568f0091aa16e853d99`.
+- Live `main` immediately before the ZeroTier Moon endpoint validation fix: `f15397580cc7bb6bf808d429bf7626b3f03a930e`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (unchanged; do not modify).
-- Root `dev_log.md` had 98 dated records before this commit and will have 99 after it.
+- Root `dev_log.md` had 99 dated records before this commit and will have 100 after it.
 - No local checkout/compiler is available; local shell tests and firmware builds are NOT RUN.
 
 ## Active task
 
-- AP monitor empty-snapshot bug: a successful `ps` with no output became a synthetic blank line through `printf '%s\\n'`, so both `wc -l` process counts were nonzero and the stale lock was retained. Production now counts captured bytes with `printf '%s'`; `scripts/check_process_lifecycle_integration.py` requires both pipelines to avoid the synthetic newline. The existing `run_case none remove` regression exercises the empty result.
-- AdGuardHome checker quoting predicate was corrected in `c43aedd55a3018d2f6dcb3a2c18936c5888037df`; exact config-security run #47736068657 passed on that SHA.
-- Main `cf651f4` includes a preceding test-isolation correction that redirects all AP lock-path observations into the fixture's private temporary directory. Its Process/XY regressions are the current in-progress checks for the resulting base SHA.
+- ZeroTier Moon IPv4 validation accepted a single quoted input containing multiple newline-separated valid IPv4 records because AWK only validated each record's four octets. The validator now requires exactly one record; lifecycle regression and source checker cover the same multi-line input.
+- AP monitor empty-snapshot production fix on `f15397580cc7bb6bf808d429bf7626b3f03a930e` passed the Process lifecycle regression (#47736305408); exact XY-C1 firmware build remained in progress at last inspection.
+- AdGuardHome process-identity runtime passed on `11a2231`; its config-security checker fix on `c43aedd55a3018d2f6dcb3a2c18936c5888037df` passed #47736068657.
 
 ## Completed engineering slices
 
@@ -49,10 +49,10 @@
 
 ## Verification boundary
 
-- AdGuardHome process identity #47735337619 **PASS** on `11a2231`; AdGuardHome config security #47736068657 **PASS** on exact SHA `c43aedd55a3018d2f6dcb3a2c18936c5888037df`.
-- AP process lifecycle regression #47735441172 on `2f42b1d`: **FAIL** at the empty-process stale-lock case; root cause was synthetic blank-line counting. This commit fixes both production pipelines and the source checker; exact-head Process/XY validation is pending.
-- Latest base SHA `cf651f4dc4404f7b5cdec568f0091aa16e853d99`: Process inventory #47736163852 **PASS**; Process lifecycle #47736163715 and XY-C1 #47736163766 were **IN_PROGRESS** at last inspection.
-- No local shell execution, MIPS build or physical-router test was performed. L4 remains NOT VERIFIED; firmware L3 requires Build, TRX and non-empty artifact on the same exact SHA.
+- Exact main SHA `f15397580cc7bb6bf808d429bf7626b3f03a930e`: Process inventory and lifecycle regression #47736305408 **PASS**; AI handoff #47736305350 **PASS**; HTTPD #47736305385, LLTD #47736305397, MiniUPnP and 802.1x regression workflows **PASS**.
+- XY-C1 Firmware Validation #47736305420 remained **IN_PROGRESS** on `f15397580cc7bb6bf808d429bf7626b3f03a930e`: Build running, TRX verification and artifact upload pending at last inspection. This is not yet an L3 PASS.
+- ZeroTier Moon multiline-input fix in this commit requires exact-head ZeroTier lifecycle workflow validation.
+- No local shell test, MIPS build or physical-router test was performed. Firmware L3 requires successful Build + TRX + non-empty artifact upload on one exact production SHA; L4 remains NOT VERIFIED.
 
 ## Cross-session execution mandate
 
@@ -65,15 +65,15 @@ The checkpoint is mandatory; a document edit is conditional. Before context exha
 ## Exact first action for the next GPT
 
 1. Fetch live `main` and frozen backup; verify backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-2. Inspect Process lifecycle and XY-C1 exact-SHA Actions triggered by this AP fix. Verify `run_case none remove`, the one-`ps` snapshot check, and the new source checker.
-3. Recheck AdGuardHome config-security #47736068657 on `c43aedd` (**PASS**) and preserve its corrected checker predicate.
-4. Continue a separate caller-backed issue if these validations complete; keep one complete tree/commit per logical task.
-5. No local shell, firmware L3, or router L4 claims without actual evidence.
+2. Inspect exact-head ZeroTier lifecycle Actions for the single-record Moon endpoint validator and regression. Fix any deterministic mismatch from its logs.
+3. Revisit XY-C1 #47736305420 for final Build, TRX and non-empty artifact status on `f15397580cc7bb6bf808d429bf7626b3f03a930e`; do not infer L3 while any gate remains pending.
+4. Continue a distinct caller-backed stability issue after these checks, using complete atomic trees and non-forced expected-SHA updates.
+5. No local shell, firmware L3 or router L4 claims without actual evidence.
 
 ## Recent main-branch Actions
 
+#47736305408 Process inventory and lifecycle fail-closed regression: completed/success on `f15397580cc7bb6bf808d429bf7626b3f03a930e`.
+#47736305350 AI handoff documentation contract: completed/success on `f15397580cc7bb6bf808d429bf7626b3f03a930e`.
+#47736305385 HTTPD, #47736305397 LLTD, MiniUPnP UDP/NFQUEUE/select, and 802.1x workflows: completed/success on `f15397580cc7bb6bf808d429bf7626b3f03a930e`.
+#47736305420 XY-C1 Firmware Validation: in_progress on `f15397580cc7bb6bf808d429bf7626b3f03a930e`; Build running, TRX and artifact upload pending.
 #47736068657 AdGuardHome config security: completed/success on `c43aedd55a3018d2f6dcb3a2c18936c5888037df`.
-#47736163852 Process lifecycle inventory: completed/success on `cf651f4dc4404f7b5cdec568f0091aa16e853d99`.
-#47736163715 Process inventory and lifecycle fail-closed regression: in_progress on `cf651f4`; AP empty-snapshot production fix follows.
-#47736163766 XY-C1 Firmware Validation: in_progress on `cf651f4`.
-#47735441172 earlier Process regression: failed on `2f42b1d` at empty ps snapshot; diagnosis and production correction in current commit.

@@ -1,3 +1,11 @@
+## 2026-12-07 — Reject multi-line ZeroTier Moon IPv4 endpoints
+
+- `zerotier_moon_ipv4_is_valid()` parsed AWK records independently and checked only `NF == 4`. A single NVRAM string containing two newline-separated, individually valid IPv4 addresses therefore passed a function whose contract is one stable endpoint; later Moon JSON generation could embed multiple records into the endpoint field.
+- The validator now requires `NR == 1` as well as four octets, while preserving the existing numeric, range, leading-zero and unicast checks. Added a regression passing two valid addresses as one quoted argument and a Python source contract for both the record-count guard and fixture.
+- Parent main SHA: `f15397580cc7bb6bf808d429bf7626b3f03a930e`. Exact ZeroTier lifecycle workflow validation is pending. No local shell test, MIPS build or hardware test was run; L3/L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Count empty AP process snapshots without a synthetic line
 
 - Process lifecycle run #47735441172 on `2f42b1dab54b57c67a17f29a69c054d1c63654a2` passed the one-`ps` assertion after the fixture began invoking `ap_refresh_scan_process_counts()`, then failed `run_case none remove`: a successful `ps` returning no processes left the stale lock behind.

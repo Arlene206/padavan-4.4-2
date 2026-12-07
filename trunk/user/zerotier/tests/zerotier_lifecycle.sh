@@ -476,13 +476,17 @@ for setting in zerotiermoon_ip zerotiermoon_id; do
 	[ ! -s "$TEST_ACTION_LOG" ] || fail "Moon selector $setting read error changed network state"
 done
 TEST_NVRAM_READ_FAIL_KEY=""
-# A Moon stable endpoint is a unicast destination, never multicast or
+# A Moon stable endpoint is one unicast destination, never multicast or
 # reserved class-D/E space (including the limited-broadcast address).
 for invalid_moon_ip in 224.0.0.1 239.255.255.250 240.0.0.1 255.255.255.255; do
 	if zerotier_moon_ipv4_is_valid "$invalid_moon_ip"; then
 		fail "Moon IPv4 validator accepted non-unicast endpoint $invalid_moon_ip"
 	fi
 done
+invalid_moon_ip="$(printf '%s\n' 192.0.2.10 198.51.100.20)"
+if zerotier_moon_ipv4_is_valid "$invalid_moon_ip"; then
+	fail "Moon IPv4 validator accepted multiple newline-separated endpoint records"
+fi
 TEST_NVRAM_MOON_IP_STATE="192.0.2.999"
 : > "$TEST_KILL_LOG"
 : > "$TEST_ACTION_LOG"

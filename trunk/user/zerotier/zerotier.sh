@@ -2262,7 +2262,9 @@ stop_zero() {
 zerotier_moon_ipv4_is_valid() {
 	[ "$#" -eq 1 ] || return 1
 	printf '%s\n' "$1" | awk -F. '
-		NF != 4 { exit 1 }
+		# A stable endpoint is exactly one address, not multiple newline-
+		# separated records accepted independently by the remaining checks.
+		NR != 1 || NF != 4 { exit 1 }
 		{
 			for (i = 1; i <= 4; ++i) {
 				if ($i !~ /^[0-9][0-9]?[0-9]?$/ || $i + 0 > 255 ||
