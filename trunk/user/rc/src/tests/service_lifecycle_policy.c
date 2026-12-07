@@ -872,6 +872,20 @@ test_notification_api_rejects_stop_and_unsupported_signals(void)
 }
 
 static void
+test_result_errno_mapping(void)
+{
+	assert(service_lifecycle_result_errno(SERVICE_LIFECYCLE_STOPPED, EIO) == 0);
+	assert(service_lifecycle_result_errno(SERVICE_LIFECYCLE_FAILED, 0) == EINVAL);
+	assert(service_lifecycle_result_errno(SERVICE_LIFECYCLE_FAILED, EACCES) == EACCES);
+	assert(service_lifecycle_result_errno(SERVICE_LIFECYCLE_UNKNOWN, 0) == EIO);
+	assert(service_lifecycle_result_errno(SERVICE_LIFECYCLE_UNKNOWN, ENOMEM) == ENOMEM);
+	assert(service_lifecycle_result_errno(SERVICE_LIFECYCLE_CHANGED, 0) == EAGAIN);
+	assert(service_lifecycle_result_errno(SERVICE_LIFECYCLE_CHANGED, EBUSY) == EBUSY);
+	assert(service_lifecycle_result_errno(SERVICE_LIFECYCLE_TIMEOUT, 0) == ETIMEDOUT);
+	assert(service_lifecycle_result_errno(SERVICE_LIFECYCLE_TIMEOUT, EINTR) == EINTR);
+}
+
+static void
 test_absent_pidfile_does_not_block_service_stop(void)
 {
 	struct fake_service services[2];
@@ -927,5 +941,6 @@ main(void)
 	test_unknown_identity_preflight_sends_zero_notification_signals();
 	test_notification_api_rejects_stop_and_unsupported_signals();
 	test_absent_pidfile_does_not_block_service_stop();
+	test_result_errno_mapping();
 	return 0;
 }

@@ -1818,13 +1818,7 @@ signal_services_by_identity(char *svc_name[], int signal_number)
 
 	errno = 0;
 	result = service_lifecycle_notify(svc_name, signal_number, &ops, NULL);
-	if (result == SERVICE_LIFECYCLE_UNKNOWN && errno == 0)
-		errno = EIO;
-	else if (result == SERVICE_LIFECYCLE_CHANGED)
-		errno = EAGAIN;
-	else if (result == SERVICE_LIFECYCLE_FAILED && errno == 0)
-		errno = EINVAL;
-	saved_errno = errno;
+	saved_errno = service_lifecycle_result_errno(result, errno);
 	if (result != SERVICE_LIFECYCLE_STOPPED) {
 		for (i = 0; svc_name && svc_name[i] && *svc_name[i]; i++)
 			logmessage(LOGNAME,
@@ -1858,8 +1852,10 @@ signal_services_with_pidfiles(const char *pidfile_paths[],
 	}
 	while (pidfile_paths[count])
 		count++;
-	if (count == 0)
+	if (count == 0) {
+		errno = 0;
 		return SERVICE_LIFECYCLE_STOPPED;
+	}
 	if (count > (size_t)-1 / sizeof(*targets)) {
 		errno = EOVERFLOW;
 		return SERVICE_LIFECYCLE_FAILED;
@@ -1882,13 +1878,7 @@ signal_services_with_pidfiles(const char *pidfile_paths[],
 	errno = 0;
 	result = service_lifecycle_notify_targets(targets, count, &ops, NULL,
 						  signal_number);
-	if (result == SERVICE_LIFECYCLE_UNKNOWN && errno == 0)
-		errno = EIO;
-	else if (result == SERVICE_LIFECYCLE_CHANGED && errno == 0)
-		errno = EAGAIN;
-	else if (result == SERVICE_LIFECYCLE_FAILED && errno == 0)
-		errno = EINVAL;
-	saved_errno = errno;
+	saved_errno = service_lifecycle_result_errno(result, errno);
 	if (result != SERVICE_LIFECYCLE_STOPPED) {
 		for (i = 0; i < count; i++)
 			logmessage(LOGNAME,
@@ -1913,8 +1903,9 @@ kill_services(char* svc_name[], int wtimeout, int forcekill)
 	};
 	int i, result, saved_errno;
 
+	errno = 0;
 	result = service_lifecycle_stop(svc_name, wtimeout, forcekill, &ops, NULL);
-	saved_errno = errno;
+	saved_errno = service_lifecycle_result_errno(result, errno);
 	if (result != SERVICE_LIFECYCLE_STOPPED) {
 		for (i = 0; svc_name && svc_name[i] && *svc_name[i]; i++) {
 			struct process_snapshot snapshot;
@@ -1951,24 +1942,36 @@ kill_services_with_pidfiles(char *svc_name[], const char *pidfile_paths[],
 	enum service_lifecycle_result result;
 	int saved_errno;
 
-	if (!svc_name && !pidfile_paths)
+	if (!svc_name && !pidfile_paths) {
+		errno = EINVAL;
 		return SERVICE_LIFECYCLE_FAILED;
+	}
 	while (svc_name && svc_name[service_count] && *svc_name[service_count])
 		service_count++;
 	while (pidfile_paths && pidfile_paths[pidfile_count])
 		pidfile_count++;
-	if (pidfile_count && (!pidfile_process_name || !*pidfile_process_name))
+	if (pidfile_count && (!pidfile_process_name || !*pidfile_process_name)) {
+		errno = EINVAL;
 		return SERVICE_LIFECYCLE_FAILED;
-	if (service_count > (size_t)-1 - pidfile_count)
+	}
+	if (service_count > (size_t)-1 - pidfile_count) {
+		errno = EOVERFLOW;
 		return SERVICE_LIFECYCLE_FAILED;
+	}
 	count = service_count + pidfile_count;
-	if (count == 0)
+	if (count == 0) {
+		errno = 0;
 		return SERVICE_LIFECYCLE_STOPPED;
-	if (count > (size_t)-1 / sizeof(*targets))
+	}
+	if (count > (size_t)-1 / sizeof(*targets)) {
+		errno = EOVERFLOW;
 		return SERVICE_LIFECYCLE_FAILED;
+	}
 	targets = (struct service_lifecycle_target *)calloc(count, sizeof(*targets));
-	if (!targets)
+	if (!targets) {
+		errno = ENOMEM;
 		return SERVICE_LIFECYCLE_UNKNOWN;
+	}
 	for (i = 0; i < service_count; i++)
 		targets[i].name = svc_name[i];
 	for (i = 0; i < pidfile_count; i++) {
@@ -1977,12 +1980,14 @@ kill_services_with_pidfiles(char *svc_name[], const char *pidfile_paths[],
 		targets[service_count + i].force_only = pidfile_force_only;
 		if (!pidfile_paths[i] || !*pidfile_paths[i]) {
 			service_lifecycle_release_targets(targets, count);
+			errno = EINVAL;
 			return SERVICE_LIFECYCLE_FAILED;
 		}
 	}
+	errno = 0;
 	result = service_lifecycle_stop_targets(targets, count, &ops, NULL,
 						wtimeout, forcekill);
-	saved_errno = errno;
+	saved_errno = service_lifecycle_result_errno(result, errno);
 	if (result != SERVICE_LIFECYCLE_STOPPED)
 		logmessage(LOGNAME, "service/PID-file stop transaction incomplete (status=%d)", result);
 	service_lifecycle_release_targets(targets, count);

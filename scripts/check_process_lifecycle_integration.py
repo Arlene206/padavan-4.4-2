@@ -147,8 +147,9 @@ assert "signal_services_with_pidfiles" in rc_header
 assert "service_lifecycle_notify(svc_name, signal_number, &ops, NULL)" in common_ex
 identity_notification = c_function_body(common_ex, "signal_services_by_identity(")
 identity_notification_compact = " ".join(identity_notification.split())
-assert "if (result == SERVICE_LIFECYCLE_UNKNOWN && errno == 0) errno = EIO;" in identity_notification_compact
-assert "if (result == SERVICE_LIFECYCLE_UNKNOWN) errno = EIO;" not in identity_notification_compact
+assert "service_lifecycle_result_errno(result, errno)" in identity_notification_compact
+assert "service_lifecycle_result_errno" in policy
+assert "test_result_errno_mapping" in lifecycle_test
 scan_target = c_function_body(policy, "service_lifecycle_scan_target(")
 scan_target_compact = " ".join(scan_target.split())
 assert "errno = 0; state = ops->scan(context, target->name, snapshot);" in scan_target_compact
@@ -166,9 +167,19 @@ assert "service_lifecycle_notification_allowed(signal_number)" in common_ex
 pidfile_notification = c_function_body(common_ex, "signal_services_with_pidfiles(")
 pidfile_notification_compact = " ".join(pidfile_notification.split())
 assert "service_lifecycle_notify_targets(targets, count, &ops, NULL, signal_number)" in pidfile_notification_compact
+assert "service_lifecycle_result_errno(result, errno)" in pidfile_notification_compact
 assert "targets[i].pidfile = pidfile_paths[i]" in pidfile_notification
 assert "service_lifecycle_notify_targets" in policy
 assert "errno = 0;\n\tstate = ops->read_pidfile" in policy
+const service_stopper = c_function_body(common_ex, "kill_services(");
+const service_stopper_compact = " ".join(service_stopper.split());
+assert "service_lifecycle_result_errno(result, errno)" in service_stopper_compact
+const pidfile_stopper = c_function_body(common_ex, "kill_services_with_pidfiles(");
+const pidfile_stopper_compact = " ".join(pidfile_stopper.split());
+assert "errno = EINVAL;" in pidfile_stopper_compact
+assert "errno = EOVERFLOW;" in pidfile_stopper_compact
+assert "errno = ENOMEM;" in pidfile_stopper_compact
+assert "service_lifecycle_result_errno(result, errno)" in pidfile_stopper_compact
 assert "signal_services_by_identity(httpd_services, SIGUSR1)" in net_lan_notification
 assert 'doSystem("killall %s %s", "-SIGUSR1", "httpd")' not in net_lan_notification
 assert "test_identity_bound_notification_preflights_all_targets" in lifecycle_test

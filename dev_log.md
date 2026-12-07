@@ -1,3 +1,11 @@
+## 2026-12-07 — Normalize errno across service lifecycle stop/notify wrappers
+
+- The service lifecycle policy returns explicit STOPPED/FAILED/UNKNOWN/TIMEOUT/CHANGED results, but public wrappers did not share one errno mapping. In particular, `kill_services_with_pidfiles()` left errno unchanged for invalid pointers, invalid empty pidfile paths and size overflows, so a caller inspecting both return status and errno could receive an unrelated stale error. Stop and notify wrappers also handled missing errno inconsistently.
+- Add `service_lifecycle_result_errno()`: STOPPED clears errno; existing syscall errors are preserved; otherwise FAILED maps to EINVAL, UNKNOWN to EIO, CHANGED to EAGAIN and TIMEOUT to ETIMEDOUT. PID-file stop/notify wrappers now set explicit EINVAL/EOVERFLOW/ENOMEM on validation, size and allocation failures.
+- Add GNU89-compatible policy regression coverage for the complete mapping and source integration assertions for the public wrappers. Parent main: `3097c6a4a5bd6bd5fe116bbc18ba59690ce6f6b7`. Exact-head Process/WAN/XY-C1 validation pending; no local test or L3/L4 result is claimed.
+
+---
+
 ## 2026-12-07 — Synchronize USB modem NDIS identity source contracts
 
 - Exact SHA `360892ad090810bacca953381d7f42f128bcba3a` exposed two stale source contracts after the NDIS UNKNOWN-versus-ABSENT fix. USB modem #47915440585 failed because `check_modem_module_reload.py` still required the old `modem_wan_start_status(node_selection_status, identity_status)` return expression. Firewall Startup #47915440604 failed because `check_modem_wan_start_status.py` applies `compact()` and its new branch tokens did not preserve the normalized single spaces.

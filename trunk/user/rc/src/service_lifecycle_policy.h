@@ -19,6 +19,28 @@ enum service_lifecycle_result {
 	SERVICE_LIFECYCLE_CHANGED = -4
 };
 
+/* Keep the public errno contract deterministic for every lifecycle result. */
+static inline int
+service_lifecycle_result_errno(enum service_lifecycle_result result,
+			       int operation_errno)
+{
+	if (result == SERVICE_LIFECYCLE_STOPPED)
+		return 0;
+	if (operation_errno > 0)
+		return operation_errno;
+	switch (result) {
+	case SERVICE_LIFECYCLE_UNKNOWN:
+		return EIO;
+	case SERVICE_LIFECYCLE_CHANGED:
+		return EAGAIN;
+	case SERVICE_LIFECYCLE_TIMEOUT:
+		return ETIMEDOUT;
+	case SERVICE_LIFECYCLE_FAILED:
+	default:
+		return EINVAL;
+	}
+}
+
 struct service_lifecycle_ops {
 	enum process_presence (*scan)(void *context, const char *service_name,
 				      struct process_snapshot *snapshot);
