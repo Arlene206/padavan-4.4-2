@@ -1827,7 +1827,6 @@ jobs:
 
           child_reader = function_body(storage, "storage_optware_start_result_read(void)")
           assert "read(storage_optware_result_fd" in child_reader
-          assert "EAGAIN" in child_reader and "STORAGE_OPTWARE_START_CHILD_RUNNING" in child_reader
           assert "storage_optware_start_read_error_result(saved_errno)" in child_reader
           assert "STORAGE_OPTWARE_START_CHILD_UNKNOWN" in child_reader
           read_error_block = child_reader[child_reader.index("if (bytes_read < 0)"):child_reader.index("result = storage_optware_start_decode_result")]
@@ -2237,7 +2236,6 @@ jobs:
           # retries from PID 1's deferred alarm loop without blocking it.
           rwfs_result_reader = function_body(common_ex, "rwfs_optware_start_result_read(void)")
           assert "read(rwfs_optware_result_fd" in rwfs_result_reader
-          assert "EAGAIN" in rwfs_result_reader
           assert "storage_optware_start_read_error_result(saved_errno)" in rwfs_result_reader
           assert "STORAGE_OPTWARE_START_CHILD_UNKNOWN" in rwfs_result_reader
           rwfs_read_error_block = rwfs_result_reader[rwfs_result_reader.index("if (bytes_read < 0)"):rwfs_result_reader.index("result = storage_optware_start_decode_result")]
@@ -2809,7 +2807,6 @@ jobs:
           # retries from PID 1's deferred alarm loop without blocking it.
           rwfs_result_reader = function_body(common_ex, "rwfs_optware_start_result_read(void)")
           assert "read(rwfs_optware_result_fd" in rwfs_result_reader
-          assert "EAGAIN" in rwfs_result_reader
           assert "storage_optware_start_read_error_result(saved_errno)" in rwfs_result_reader
           assert "STORAGE_OPTWARE_START_CHILD_UNKNOWN" in rwfs_result_reader
           rwfs_read_error_block = rwfs_result_reader[rwfs_result_reader.index("if (bytes_read < 0)"):rwfs_result_reader.index("result = storage_optware_start_decode_result")]

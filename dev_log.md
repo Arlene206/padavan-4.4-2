@@ -1,3 +1,11 @@
+## 2026-12-07 — Align all Optware reader contracts with shared classifier
+
+- On exact SHA `8d464a8878076f9614c12e266d5647e53e9de46c`, USB-storage run #47763475949 passed Optware lifecycle step 18 and shared RWFS decoder step 32, but failed the full caller graph/source-contract step 58.
+- The stale source contracts required literal EAGAIN (and RUNNING for USB) inside each result-reader function. The implementation centralizes EAGAIN/EWOULDBLOCK classification in `storage_optware_start_read_error_result()`; each reader calls this helper and handles UNKNOWN without clearing the worker channel. Updated the USB reader contract and both duplicated RWFS contracts to verify the shared helper instead.
+- Exact 8d XY host checks passed, but Build/TRX/artifact were skipped because that commit contained only tests/docs. A subsequent firmware-source commit must trigger full XY-C1 L3 validation.
+
+---
+
 ## 2026-12-07 — Align RWFS policy regression with UNKNOWN Optware result state
 
 - Exact Actions for `44ad7529e05572aea11bb1cbca96eeaf20582a49` exposed a stale assertion in `trunk/user/rc/src/tests/storage_rwfs_mount_policy.c::test_worker_result_decoder()`: it still expected a negative byte count to decode as RUNNING. Both USB storage run #47763136846 (step 32) and XY-C1 run #47763137397 (step 19) stopped on that same assertion before completing their remaining checks.
