@@ -150,6 +150,11 @@ require('if [ -L "$adg_file" ]; then' in config,
         "symlink config destinations must be rejected before writes")
 require('if [ -e "$adg_file" ] && [ ! -f "$adg_file" ]; then' in config,
         "non-regular config destinations must be rejected")
+require('id -u' in config and "stat -c '%u'" in config and
+        'if [ "$adg_config_owner" != "$adg_config_uid" ]; then' in config and
+        'foreign-owned secret configuration was accepted or modified' in test and
+        'secret config owner validation rejects foreign writers: PASS' in test,
+        "secret-bearing config must belong to the privileged launcher so a foreign owner cannot rewrite it")
 require('stat -c \'%h\' "$adg_file"' in config and
         'if [ "$adg_config_links" != 1 ]; then' in config,
         "hardlinked secret-bearing config files must be rejected before chmod")

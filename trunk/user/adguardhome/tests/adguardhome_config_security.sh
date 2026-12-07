@@ -62,6 +62,29 @@ getconfig || fail "existing config permission repair failed"
 cmp "$TEST_TMP/expected.yml" "$TEST_CONFIG" || fail "existing config content changed"
 [ "$(mode_of "$TEST_CONFIG")" = 600 ] || fail "existing config was left world-readable"
 
+# A foreign-owned config remains mutable by that owner even after chmod 600.
+# Simulate a different owner and require rejection before permissions change.
+(
+  ADG_CONFIG_FILE="$TEST_TMP/config-owner-mismatch"
+  export ADG_CONFIG_FILE
+  printf '%s\\n' 'auth_name: foreign-owner' 'auth_pass: unchanged' > "$ADG_CONFIG_FILE"
+  chmod 644 "$ADG_CONFIG_FILE"
+  cp "$ADG_CONFIG_FILE" "$TEST_TMP/owner-mismatch.expected"
+  stat() {
+    if [ "$1" = "-c" ] && [ "$2" = "%u" ]; then
+      printf '4294967294\\n'
+    else
+      command stat "$@"
+    fi
+  }
+  if getconfig; then
+    exit 1
+  fi
+  [ "$(command stat -c '%a' "$ADG_CONFIG_FILE")" = 644 ] || exit 1
+  cmp "$TEST_TMP/owner-mismatch.expected" "$ADG_CONFIG_FILE" || exit 1
+) || fail "foreign-owned secret configuration was accepted or modified"
+echo "AdGuardHome secret config owner validation rejects foreign writers: PASS"
+
 # Reject hardlinked configuration files before chmod can change the alias.
 printf '%s\n' 'outside-hardlink-secret: unchanged' > "$TEST_TMP/hardlink-target.yml"
 chmod 644 "$TEST_TMP/hardlink-target.yml"

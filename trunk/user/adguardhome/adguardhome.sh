@@ -486,9 +486,37 @@ getconfig(){
     return 1
   fi
 
-  # chmod on a hardlinked config also changes the permissions of every alias.
-  # Refuse shared inodes rather than applying privileged mode changes elsewhere.
+  # Existing secret-bearing files must belong to the account that runs
+  # this privileged launcher. chmod 600 does not stop a foreign owner from
+  # changing the file again after validation.
   if [ -f "$adg_file" ]; then
+    adg_config_uid="$(id -u)" || {
+      logger -t "AdGuardHome" "无法确认配置文件运行账户，拒绝启动"
+      return 1
+    }
+    case "$adg_config_uid" in
+      ''|*[!0-9]*)
+        logger -t "AdGuardHome" "配置文件运行账户无效，拒绝启动"
+        return 1
+        ;;
+    esac
+    adg_config_owner="$(stat -c '%u' "$adg_file")" || {
+      logger -t "AdGuardHome" "无法确认配置文件所有者，拒绝启动"
+      return 1
+    }
+    case "$adg_config_owner" in
+      ''|*[!0-9]*)
+        logger -t "AdGuardHome" "配置文件所有者无效，拒绝启动"
+        return 1
+        ;;
+    esac
+    if [ "$adg_config_owner" != "$adg_config_uid" ]; then
+      logger -t "AdGuardHome" "配置文件不属于当前运行账户，拒绝启动"
+      return 1
+    fi
+
+    # chmod on a hardlinked config also changes the permissions of every alias.
+    # Refuse shared inodes rather than applying privileged mode changes elsewhere.
     adg_config_links="$(stat -c '%h' "$adg_file")" || {
       logger -t "AdGuardHome" "无法确认配置文件硬链接数量，拒绝启动"
       return 1
