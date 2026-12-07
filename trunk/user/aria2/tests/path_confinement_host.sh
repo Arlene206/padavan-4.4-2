@@ -193,4 +193,40 @@ cmp "$TMP_DIR/source.bin" "$TMP_DIR/output/legacy-session.bin" ||
 [ ! -e "$TMP_DIR/legacy-external/legacy-session.bin" ] ||
     fail "legacy session dir= wrote outside the pinned service directory"
 
-echo "Aria2 download, progress-sidecar, session and legacy-resume confinement: PASS"
+
+# DHT autosave previously mkdirs() its cache path through pathname resolution.
+# A symlinked cache parent must not create directories outside the pinned fd 7.
+mkdir -p "$TMP_DIR/dht-config" "$TMP_DIR/dht-external"
+ln -s "$TMP_DIR/dht-external" "$TMP_DIR/dht-config/.cache"
+exec 7<&-
+exec 7<"$TMP_DIR/dht-config"
+PINNED_CONFIG=/proc/self/fd/7/
+"$ARIA2C" --conf-path="$TMP_DIR/aria2.conf" --dir="$PINNED_DIR" \
+    --enable-dht=true --enable-dht6=false --dht-listen-port=54231 \
+    --dht-file-path="$PINNED_CONFIG".cache/aria2/dht.dat \
+    --console-log-level=info >"$TMP_DIR/dht.log" 2>&1 &
+ARIA2_PID=$!
+attempt=0
+while ! grep -F "Failed to save DHT routing table" "$TMP_DIR/dht.log" >/dev/null 2>&1; do
+    if ! kill -0 "$ARIA2_PID" 2>/dev/null; then
+        break
+    fi
+    attempt=$((attempt + 1))
+    [ "$attempt" -lt 50 ] || break
+    sleep 0.1
+done
+if [ -n "$ARIA2_PID" ]; then
+    kill -INT "$ARIA2_PID" >/dev/null 2>&1 || true
+    if wait "$ARIA2_PID"; then :; else :; fi
+    ARIA2_PID=
+fi
+grep -F "Failed to save DHT routing table" "$TMP_DIR/dht.log" >/dev/null || {
+    cat "$TMP_DIR/dht.log" >&2
+    fail "DHT autosave did not exercise the pinned-cache symlink path"
+}
+[ -L "$TMP_DIR/dht-config/.cache" ] ||
+    fail "DHT autosave replaced its rejected cache symlink"
+[ ! -e "$TMP_DIR/dht-external/aria2" ] ||
+    fail "DHT autosave created directories through the cache symlink"
+
+echo "Aria2 download, progress-sidecar, session, legacy-resume and DHT path confinement: PASS"
