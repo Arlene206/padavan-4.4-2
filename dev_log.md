@@ -1,3 +1,11 @@
+## 2026-12-07 — Do not mask failed stage cleanup as EEXIST
+
+- A second no-replace edge case remained: if another publisher creates the destination after the precheck, `linkat()` returns `EEXIST`. If removing this process's private stage then fails, preserving `EEXIST` lets Aria2/Transmission treat the operation as a verified concurrent-start race while silently leaking the stage file.
+- The helper now returns the cleanup error instead of `EEXIST` when cleanup itself fails. The host regression injects the destination race as a symlink, forces staging unlink to return EIO, asserts EIO (not EEXIST), verifies the foreign symlink remains untouched and the single-link temporary file is the only leftover, then removes both test entries and checks the outside sentinel.
+- Parent `d14b2c5485beca80de54477c6ba939e5d7cbdc6a`: storage-file leaf/no-follow #47878995832, AI handoff #47878995585, Process inventory #47878995706, HTTPD #47878995648, AP/router #47878995627, 802.1x #47878995521 and MiniUPnP #47878995466/#47878995621/#47878995696 PASS. USB hotplug #47878995732, NVRAM #47878995876 and XY-C1 #47878995592 were still running at last observation.
+- Firmware/TRX L3 and physical-router L4 remain NOT VERIFIED.
+
+---
 ## 2026-12-07 — Exercise persistent no-replace staging unlink failures
 
 - `storage_file_ops_stage()` publishes create-only leaves with `linkat()` and then removes the private staging hardlink. A persistent unlink error can occur after the destination is visible; the helper returns the original error, retries cleanup once, and may leave both names linked to the same inode.

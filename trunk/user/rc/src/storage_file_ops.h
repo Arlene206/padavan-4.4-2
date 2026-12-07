@@ -481,8 +481,16 @@ out:
 		result = -1;
 		saved_errno = errno;
 	}
-	if (result != 0)
-		(void)storage_file_ops_unlink_if_present(parent_fd, temporary);
+	if (result != 0 &&
+	    storage_file_ops_unlink_if_present(parent_fd, temporary) != 0 &&
+	    saved_errno == EEXIST) {
+		/*
+		 * Callers may interpret EEXIST as a concurrent creator that won.
+		 * Do not report that status if our private stage could not be
+		 * removed: the publication attempt did not finish cleanly.
+		 */
+		saved_errno = errno;
+	}
 	if (result != 0)
 		errno = saved_errno ? saved_errno : EIO;
 	return result;

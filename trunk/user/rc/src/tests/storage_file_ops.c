@@ -447,6 +447,57 @@ storage_file_ops_stage_publish_unlink_error_test(int root_fd)
 }
 
 static int
+storage_file_ops_stage_exists_cleanup_error_test(int root_fd)
+{
+	char temporary[STORAGE_FILE_OPS_TEMP_NAME_MAX];
+	struct stat destination_status;
+	struct stat temporary_status;
+	int result;
+	int saved_errno;
+
+	if (feed_stdin("losing-stage-content") != 0 ||
+	    snprintf(temporary, sizeof(temporary), ".storage-file-%ld-0.tmp",
+		     (long)getpid()) >= (int)sizeof(temporary))
+		return -1;
+
+	/*
+	 * Simulate a concurrent publisher winning after the initial absent-leaf
+	 * check. linkat() then reports EEXIST, but the private stage also fails
+	 * its cleanup with EIO. Returning EEXIST here would let callers accept
+	 * the winner while silently leaking our staging file.
+	 */
+	replace_before_publish = 1;
+	injected_unlinkat_eio = 1U;
+	observed_unlinkat_eio = 0;
+	errno = 0;
+	result = storage_file_ops_stage(root_fd, "publish-race", 0600, 0);
+	saved_errno = errno;
+	injected_unlinkat_eio = 0;
+	if (result == 0 || saved_errno != EIO ||
+	    observed_unlinkat_eio != 1U ||
+	    !file_equals_at(AT_FDCWD, outside_path, "outside") ||
+	    fstatat(root_fd, "publish-race", &destination_status,
+		    AT_SYMLINK_NOFOLLOW) != 0 ||
+	    fstatat(root_fd, temporary, &temporary_status,
+		    AT_SYMLINK_NOFOLLOW) != 0 ||
+	    !S_ISLNK(destination_status.st_mode) ||
+	    !S_ISREG(temporary_status.st_mode) ||
+	    temporary_status.st_nlink != 1)
+		return -1;
+
+	/* The foreign symlink winner remains rejected; it was not followed. */
+	errno = 0;
+	if (storage_file_ops_exists(root_fd, "publish-race") == 0 ||
+	    errno != ELOOP)
+		return -1;
+
+	if (unlinkat(root_fd, temporary, 0) != 0 ||
+	    unlinkat(root_fd, "publish-race", 0) != 0 ||
+	    !file_equals_at(AT_FDCWD, outside_path, "outside"))
+		return -1;
+	return 0;
+}
+static int
 storage_file_ops_stage_directory_fsync_case(int root_fd, const char *name,
 					    int publish,
 					    unsigned int interruptions,
@@ -975,6 +1026,7 @@ int main(void)
 	    storage_file_ops_stage_cleanup_eintr_test(root_fd) != 0 ||
 	    storage_file_ops_stage_publish_unlink_eintr_test(root_fd) != 0 ||
 	    storage_file_ops_stage_publish_unlink_error_test(root_fd) != 0 ||
+	    storage_file_ops_stage_exists_cleanup_error_test(root_fd) != 0 ||
 	    storage_file_ops_stage_directory_fsync_test(root_fd) != 0 ||
 	    storage_file_ops_stage_directory_fsync_error_test(root_fd) != 0)
 		goto out;
