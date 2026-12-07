@@ -2056,7 +2056,7 @@ for token in ('load_storage=$(func_mk_private_stage_dir "${storage_parent}/.${st
               'local load_max_blocks=16384',
               'if ! (ulimit -f "$load_max_blocks" && bzcat "$mtd_part_dev" > "$tmp") 2>/dev/null; then',
               'if [ -L "$load_storage/start_script.sh" ] || [ ! -f "$load_storage/start_script.sh" ]; then',
-              'if ! tar xf "$tmp" -C "$load_storage" 2>/dev/null; then',
+              'if ! (ulimit -f "$load_max_blocks" && tar xf "$tmp" -C "$load_storage" 2>/dev/null); then',
               'if ! md5sum "$tmp" > "$hash_tmp"; then',
               'func_move_directory_exact "$dir_storage" "$backup_storage"',
               'func_move_directory_exact "$load_storage" "$dir_storage"',
@@ -2075,7 +2075,7 @@ require(blank_helper.count(lock_cleanup_check) == 1 and
 require(mtd_load.count("func_mark_blank_storage") == 2 and
         mtd_load.count(lock_cleanup_check) == 1,
         "MTD load must classify both empty streams through the shared blank helper and retain checked successful-load cleanup")
-require(mtd_load.index('if ! (ulimit -f "$load_max_blocks"') < mtd_load.index('if ! tar xf') <
+require(mtd_load.index('if ! (ulimit -f "$load_max_blocks"') < mtd_load.index('if ! (ulimit -f "$load_max_blocks" && tar xf') <
         mtd_load.index('if [ -L "$load_storage/start_script.sh" ]') <
         mtd_load.index('if ! md5sum') < mtd_load.index('func_move_directory_exact "$dir_storage" "$backup_storage"') <
         mtd_load.index('func_move_directory_exact "$load_storage" "$dir_storage"') <

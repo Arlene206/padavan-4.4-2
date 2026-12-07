@@ -1,3 +1,12 @@
+## 2026-12-07 — Align the MTD extraction contract with bounded tar execution
+
+- The production change on parent `99e0576f3c0ab29d5ab9d00a08d4072d807d57df` correctly runs boot-time `tar xf` under the same 8 MiB `RLIMIT_FSIZE` as decompression and HTTP restore, closing the sparse/oversized archive-member gap.
+- Exact-parent USB storage workflow #47757528884 passed the shell-level MTD load/fill regression but then failed in `scripts/check_storage_safe_remove.py:2066`: its static contract still required the old unbounded `if ! tar xf` command. This was a stale checker expectation, not a production regression.
+- Updated the source contract to require the production `ulimit -f "$load_max_blocks" && tar xf ...` subshell and to verify that this bounded extraction precedes startup-script validation and publication. The runtime regression already asserts that tar inherits the 16,384-block limit and that an oversized member cannot replace the previous storage tree.
+- This follow-up changes the host-side source checker only; parent main was `99e0576f3c0ab29d5ab9d00a08d4072d807d57df`. Exact-head USB storage and XY-C1 Actions must validate the correction. No local shell run or target-router result is claimed.
+
+---
+
 ## 2026-12-07 — Bound individual files during MTD boot archive extraction
 
 - A caller-backed comparison found an asymmetry in `mtd_storage.sh`: HTTP restore already ran `tar xf` under an 8 MiB `RLIMIT_FSIZE`, because a compact tar header can declare a sparse/oversized member even when the decompressed archive itself is small. MTD boot load limited `bzcat` output to 8 MiB but invoked `tar xf` without a per-file limit, so a small/corrupt flash archive could still cause a very large staged file to be created on the RAM-backed filesystem before the storage tree was validated and published.
