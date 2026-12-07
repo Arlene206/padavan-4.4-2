@@ -1,3 +1,10 @@
+## 2026-12-07 — Match DHCP checker boundary to compacted C comments
+
+- Exact SHA `2a10e1b57353d6c6f303b02d32e20f2190f06978` confirmed WAN route #47911551199 PASS and WAN DHCP callback #47911550879 PASS. USB modem #47911550881 and Firewall Startup #47911550929 failed in the shared checker; Process fail-closed #47911551160 reached the same failure.
+- Root cause: `check_modem_wan_start_status.py` applies `compact()`, which collapses whitespace runs to one space, while the previous repair incorrectly expected a whitespace-free comment. Match the actual compacted comment text instead. This updates only the checker; production C is unchanged.
+- XY-C1 #47911551007 was IN_PROGRESS at last poll. The earlier `3a2725` XY-C1 run stopped in host checks before Build/TRX/artifact, so no L3 claim is made.
+
+---
 ## 2026-12-07 — Synchronize DHCP gateway callback checker boundaries
 
 - Exact SHA `3a27250414ea84f6831a030272e36b2dd4857c37` passed WAN DHCP callback #47910711697, but three independent source-contract jobs and XY-C1 stopped at a stale boundary: after `udhcpc_bound()` stopped re-reading `wan_gw = nvram_safe_get(...)`, the shared modem-start checker and WAN route workflow still used that removed line as the end of the MTU-failure slice.

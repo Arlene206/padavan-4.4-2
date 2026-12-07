@@ -2,7 +2,7 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; continue on `main` only. Parent before the DHCP gateway-log checker-boundary synchronization: `3a27250414ea84f6831a030272e36b2dd4857c37`.
+- Repository: `Arlene206/padavan-4.4-2`; continue on `main` only. Parent before the compacted-comment boundary correction: `2a10e1b57353d6c6f303b02d32e20f2190f06978`.
 - Completed storage/startup work: `567a1f84` and `828290d9` factory seeding; `a22c14fc` autostart publication; `24adf614` AP script migration race; `d55777f2` executable migration helper; `5677e04e` AdGuardHome default-config no-replace publication; `5f989580` AdGuardHome DNS resolver leaf-only publication/rollback. Do not repeat those audits.
 - Direct production `storage_file` callers are Aria2 and Transmission; their path/durability audits are complete.
 - Backup branch `backup/pre-plugin-overhaul-2026-11-14` remains frozen at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it. PR #1 is historical, closed and unmerged.
@@ -25,9 +25,9 @@
 
 ### DHCP bound-callback checker boundary synchronization
 
-- Exact SHA `3a27250414ea84f6831a030272e36b2dd4857c37` exposed stale source-contract delimiters after the validated-gateway log fix. USB modem #47910711382, Firewall Startup #47910711470, Process inventory/fail-closed #47910711829 and XY-C1 #47910711722 failed inside `scripts/check_modem_wan_start_status.py`: its MTU-failure slice still searched for the removed `wan_gw = nvram_safe_get` statement. XY-C1 stopped during host checks; Build/TRX/artifact were not reached.
-- WAN route #47910712053 independently failed in `.github/workflows/wan-route-status.yml` for the same stale endpoint. These are checker failures, not evidence of a production DHCP or route regression; the actual WAN DHCP callback workflow #47910711697 passed.
-- Use the new stable comment immediately before the validated-gateway log as the MTU-check slice boundary in both consumers. Re-run exact-head USB modem, Firewall Startup, Process inventory, WAN route, XY-C1 and the DHCP callback workflows. No local test or firmware L3 result is claimed.
+- The first follow-up moved the shared checker and WAN route inline checker off the deleted `wan_gw` statement. Exact SHA `2a10e1b57353d6c6f303b02d32e20f2190f06978` then confirmed WAN route #47911551199 PASS, but the shared checker still failed USB modem #47911550881, Firewall Startup #47911550929 and Process fail-closed #47911551160: its `compact()` helper collapses whitespace to a single space, so the first replacement incorrectly expected a comment with all whitespace removed.
+- Correct the expected comment token to its compacted one-space spelling (`/* Log ... */`). The actual source comment is stable and immediately follows the MTU failure diagnostic; no production code is changed in this repair.
+- Exact `2a10e1b5` WAN DHCP callback #47911550879 PASS; XY-C1 #47911551007 remained IN_PROGRESS at last poll. The earlier `3a272504` XY-C1 stopped before Build/TRX/artifact because the shared checker raised the stale-token exception. After the host checker passes, a later production-source commit is still needed to obtain fresh same-SHA firmware Build/TRX/artifact evidence.
 
 ### AliDDNS startup-cleanup PID-reuse hardening
 
@@ -44,6 +44,7 @@
 
 ## Exact verification history
 
+- Exact SHA `2a10e1b57353d6c6f303b02d32e20f2190f06978`: WAN route #47911551199 PASS and WAN DHCP callback #47911550879 PASS. USB modem #47911550881 and Firewall Startup #47911550929 FAILED in `check_modem_wan_start_status.py` because `compact()` collapses whitespace but the replacement boundary token had all whitespace removed; Process fail-closed #47911551160 reached the same exception. XY-C1 #47911551007 was IN_PROGRESS at latest poll; its prior `3a2725` run stopped before Build/TRX/artifact.
 - Exact SHA `3a27250414ea84f6831a030272e36b2dd4857c37`: WAN DHCP callback #47910711697 PASS; WAN IPv4 connectivity #47910711490, gateway ARP #47910711053, WAN teardown #47910711358, ZeroTier #47910711901, Process inventory #47910711301, AI handoff #47910710996, DNSMasq #47910711406, AP/router checked-consumer #47910711945, MiniUPnP select/UDP/NFQUEUE #47910711474/#47910711955/#47910711951, 802.1x #47910711744, Wireless radio #47910711015 and watchdog #47910711823 PASS. USB modem #47910711382, Firewall Startup #47910711470 and Process fail-closed #47910711829 failed on the stale `check_modem_wan_start_status.py` boundary; WAN route #47910712053 failed on the duplicate stale boundary in its inline checker. XY-C1 #47910711722 also stopped at the shared host checker before Build/TRX/artifact. NVRAM transaction audit #47910711740 was still IN_PROGRESS at last poll.
 - Exact SHA `5dd0cfd92740fbfe0167f4d58bb87e5721ccc3ab`: ZeroTier #47909756426, Process inventory #47909756586, WAN route #47909756306, AI handoff #47909756234, MiniUPnP select #47909756294, UDP #47909756623, NFQUEUE #47909756218 and 802.1x #47909756290 PASS. XY-C1 #47909756268 workflow SUCCESS with Build/TRX/artifact steps SKIPPED (host-only validation); no L3 claim.
 - Exact SHA `248a71a9f467673bd2389f01eb3a31abaa94a722`: ZeroTier lifecycle #47909142851 FAILED at the later graceful-stop success case after shell syntax and early process-identity regressions passed. Process inventory #47909142760, WAN route #47909142772, AI handoff #47909142678, 802.1x #47909142683 and MiniUPnP select #47909142730, UDP #47909142588, NFQUEUE #47909142798 completed SUCCESS. XY-C1 #47909142795 remained IN_PROGRESS at last poll.
@@ -69,7 +70,7 @@
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head Actions for the DHCP checker-boundary synchronization. Confirm USB modem, Firewall Startup, Process inventory/fail-closed, WAN route and DHCP callback all pass; then inspect XY-C1 to ensure Build, TRX verification and artifact upload execute and pass on the same production SHA.
+1. Inspect exact-head Actions for the compact-comment boundary correction. Confirm USB modem, Firewall Startup, Process inventory/fail-closed, WAN route and DHCP callback all pass. XY-C1 may run host-only for this checker change; the next production-source commit must obtain same-SHA Build/TRX/artifact evidence.
 2. Continue a distinct unreviewed caller or reproducible defect from the P1 network/service-lifecycle queue while unrelated checks are pending. Do not repeat the now-passed ZeroTier procfs inventory fixture, AliDDNS keeper lifecycle or completed storage publication audits.
 4. L3 full MIPS/uClibc firmware/TRX and L4 physical-router/mounted-filesystem remain NOT VERIFIED.
 

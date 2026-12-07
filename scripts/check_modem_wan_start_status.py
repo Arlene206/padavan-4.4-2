@@ -696,7 +696,7 @@ assert static_config.index("mtu_status = set_interface_mtu(wan_ifname, wan_mtu);
 wan_dhcp_bound = compact(body(WAN_SOURCE, "udhcpc_bound(char *wan_ifname, int is_renew_mode)"))
 assert "mtu_status = set_interface_mtu(wan_ifname, dhcp_mtu);" in wan_dhcp_bound
 assert 'logmessage(log_prefix, "%s (%s) MTU setup incomplete (status=%d)"' in wan_dhcp_bound
-wan_mtu_failure_end = "/*Logthegatewayselectedfromthiscallback'svalidatedleasesnapshot.*/"
+wan_mtu_failure_end = "/* Log the gateway selected from this callback's validated lease snapshot. */"
 wan_mtu_failure_start = wan_dhcp_bound.index("if (mtu_status != 0)")
 wan_mtu_failure = wan_dhcp_bound[wan_mtu_failure_start:wan_dhcp_bound.index(wan_mtu_failure_end, wan_mtu_failure_start)]
 assert "i_err =" not in wan_mtu_failure and "route_setup_status =" not in wan_mtu_failure and "return " not in wan_mtu_failure
