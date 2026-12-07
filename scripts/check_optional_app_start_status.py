@@ -1582,7 +1582,13 @@ def check_aria2_reload():
     assert "aria2.rpc-secret" in source
     assert "rpc-secret=$aria_rpc_secret" in source
     assert "mktemp" not in source
-    assert 'CONFIG_TMP="${FILE_CONF}.tmp.$$"' in source
+    assert "ARIA_FILE_OPS=/sbin/storage_file" in source
+    assert '"$ARIA_FILE_OPS" exists 7 aria2.conf' in source
+    assert '"$ARIA_FILE_OPS" read 7 aria2.conf' in source
+    assert '"$ARIA_FILE_OPS" create 7 aria2.conf 600' in source
+    assert '"$ARIA_FILE_OPS" publish 7 aria2.conf 600' in source
+    assert '"$ARIA_FILE_OPS" create 7 aria2.rpc-secret 600' in source
+    assert 'CONFIG_TMP=' not in source
     assert "nvram get http_passwd" not in source
     assert "check-certificate=true" in source
     assert "check-certificate=false" not in source
