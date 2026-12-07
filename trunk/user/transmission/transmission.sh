@@ -560,7 +560,17 @@ func_start()
 	fi
 
 	# Transmission 3.00 reopens these config-relative directories by pathname.
-	# Validate each direct child before the daemon can follow a planted symlink.
+	# Lock the config tree to the daemon account before strict validation.
+	# The permission walker changes each directory owner before scanning its
+	# children, closing the media-owner race left by chmod 0700 alone.
+	if [ "$SVC_ROOT" -eq 0 ]; then
+		if ! /sbin/storage_tree_permissions 5 nobody -; then
+			transmission_start_fail "cannot lock config tree ownership"
+			return 1
+		fi
+	fi
+
+	# Validate every existing config entry before the daemon can follow links.
 	for transmission_private_dir in resume torrents blocklists; do
 		if ! "$TRANSMISSION_FILE_OPS" ensure-dir 5 "$transmission_private_dir" 0700; then
 			transmission_start_fail "unsafe or unavailable config subdirectory: $transmission_private_dir"

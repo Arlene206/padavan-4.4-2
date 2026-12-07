@@ -427,8 +427,14 @@ assert_success()
 			grep -F 'storage_tree_permissions fd=5 owner=- mode=- path=' "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null ||
 				{ echo "Transmission did not validate the pinned config tree through fd 5" >&2; exit 1; }
 			validate_line=$(grep -n -F 'storage_tree_permissions fd=5 owner=- mode=- path=' "$LAST_LAUNCH_STATE_DIR/trace.log" | head -n 1 | cut -d: -f1)
-			chown_line=$(grep -n -F 'storage_tree_permissions fd=5 owner=nobody mode=- path=' "$LAST_LAUNCH_STATE_DIR/trace.log" | head -n 1 | cut -d: -f1)
-			[ "$validate_line" -lt "$chown_line" ] || { echo "Transmission changed config ownership before strict validation" >&2; exit 1; }
+			chown_count=$(grep -c -F 'storage_tree_permissions fd=5 owner=nobody mode=- path=' "$LAST_LAUNCH_STATE_DIR/trace.log")
+			chown_first_line=$(grep -n -F 'storage_tree_permissions fd=5 owner=nobody mode=- path=' "$LAST_LAUNCH_STATE_DIR/trace.log" | head -n 1 | cut -d: -f1)
+			chown_last_line=$(grep -n -F 'storage_tree_permissions fd=5 owner=nobody mode=- path=' "$LAST_LAUNCH_STATE_DIR/trace.log" | tail -n 1 | cut -d: -f1)
+			[ "$chown_count" -eq 2 ] && [ "$chown_first_line" -lt "$validate_line" ] &&
+				[ "$validate_line" -lt "$chown_last_line" ] || {
+				echo "Transmission must lock config ownership before strict validation and reapply it after generating settings" >&2
+				exit 1
+			}
 			grep -F 'storage_tree_permissions fd=5 owner=nobody mode=- path=' "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null ||
 				{ echo "Transmission did not update config ownership through fd 5" >&2; exit 1; }
 			grep -F 'storage_tree_permissions fd=7 owner=nobody mode=- path=' "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null ||
