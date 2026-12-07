@@ -2,7 +2,7 @@
 
 ## Current repository state
 
-- Repository: Arlene206/padavan-4.4-2; current main parent for this slice: 69dcd4b0104a50f8109771227877a2f313a40a07. Main-only development.
+- Repository: Arlene206/padavan-4.4-2; main parent inspected for this slice: a01a00b901c407dbfabafa00436589e0dc2fbe05. Main-only development.
 - Frozen archive branch backup/pre-plugin-overhaul-2026-11-14 remains at 72f4f157a084f8184b9597ca5bf334b8080e5807; sentinel checked previously, do not modify/delete. PR #1 is closed/unmerged historical AliDDNS work.
 - Latest parent hardens descriptor inheritance: do not pass BusyBox start-stop-daemon -b/--background through storage_file_ops_exec, because its background path closes extra descriptors. The shared launcher fixture rejects those flags.
 - Exact-parent Actions on 69dcd4b0104a50f8109771227877a2f313a40a07: USB storage #47810807871 PASS; storage-file no-follow #47810807802 PASS; process inventory #47810807736 PASS; HTTPD #47810807684 PASS; AP/router mode #47810807780 PASS; NVRAM transaction boundary #47810807731 PASS. XY-C1 #47810807685 was IN_PROGRESS at last inspection.
@@ -21,17 +21,17 @@
 
 ## Active task
 
-### Remove Aria2's HTTPS root execution requirement
+### Correct effective RPC authentication detection in Aria2 config
 
-- HTTPS was the only reason the launcher selected `SVC_ROOT=1`: it needed to read `/etc/storage/https/server.crt` and `server.key`. The daemon can keep its normal unprivileged identity by opening those fixed credentials before launch and passing inherited read-only descriptors 5/6 to aria2.
-- HTTPS and HTTP modes now both use `nobody`; root opens the TLS material before `start-stop-daemon -c nobody` execs aria2. The explicit `storage_file exec-keep-fds` mode preserves caller-opened fd 5/6 while it installs fd 3/4 for config/session; HTTPS deliberately does not reserve fd5 for the optional log leaf. This avoids having to trust removable-media config/session path settings while root.
-- Regressions must prove HTTPS still launches with all six configured hooks under nobody, descriptors 5/6 reach the daemon launcher, and a missing private key fails before daemon invocation. Existing config/session descriptor and no-follow tests remain mandatory.
-- After this slice, review remaining Aria configuration/input-file path behavior and Transmission persistence paths; do not claim all path controls are constrained merely because the daemon is unprivileged.
+- Aria2 1.37.0 uses the last occurrence of a repeated option. The old launcher grepped for any non-empty `rpc-secret`, `rpc-user` or `rpc-passwd` line, so a later empty duplicate could silently override the only credential while the launcher incorrectly considered the all-interface RPC listener authenticated. The listener check also treated any earlier `rpc-listen-all=true` as effective.
+- The parser now needs to extract the last values and require the effective secret or both effective username and password. Unknown listener values fail closed; add regression coverage for duplicate/cleared fields.
+- The HTTPS-root issue is implemented: both HTTP/HTTPS launch under `nobody`; fd 5/6 carry the fixed root-opened TLS credential files, `storage_file exec-keep-fds` preserves them while installing config/session on fd 3/4, and the daemon receives the credentials using `/proc/self/fd/5` and `/proc/self/fd/6`. Missing-key, six-hook, custom-log and descriptor tests are present.
+- After the RPC parser repair, audit Aria's persistent input/session path controls. In particular, aria2 1.37.0 input-file entries accept per-download `dir` values that override the global download directory; assess confinement to the pinned downloads root without breaking supported session behavior. Continue the Transmission resume/torrents/blocklists/settings path review.
 
 ## Verification boundary
 
 - L1: the c7 USB failure was a stale source-order assertion and was repaired in 13119eb0117696bb2e78919e2d7d5ee0337341c3; exact-head USB #47812324899 and process inventory #47812324902 passed. cb340 TLS descriptor/drop-privileges slice failed in the shell fixture because fd 10/11 redirections are not POSIX; this fix switches to fd 5/6 and an explicit keep-fds mode. No local shell execution is available.
-- L2: parent 69dcd4b0104a50f8109771227877a2f313a40a07 USB #47810807871, storage-file #47810807802, process inventory #47810807736, HTTPD #47810807684, AP/router #47810807780 and NVRAM #47810807731 passed; XY-C1 #47810807685 was still in progress. 13119eb0117696bb2e78919e2d7d5ee0337341c3 exact-head USB #47812324899 passed all storage-hotplug steps including combined POSIX/BusyBox ash launcher tests, process inventory #47812324902 passed, and MiniUPnP UDP/select/NFQUEUE, 802.1x and AI handoff checks passed. cb340eb97a49b1810c3cdd4c71243ce5be8b89cf HTTPS TLS change failed the USB launcher at `exec: 10: not found`; the 24025450 follow-up moved to POSIX fd 5/6 but USB #47814555970 exposed a stale source matcher and storage-file #47814556104 exposed an fd 5/6 collision in the new unit fixture. Both test defects were corrected in b911dfd3523e96884a6a7e21d50d461846a4f3fb; a final review also corrected the fixture's temporary-fd cleanup ordering. Rerun both exact-SHA workflows.
+- L2: historical gates remain as recorded above. On b911dfd3523e96884a6a7e21d50d461846a4f3fb, USB storage #47814818954 passed the full storage-hotplug workflow, including Aria storage symlink and app startup status checks; the storage-file unit initially failed on that SHA, then its follow-up fixture ordering fix passed on a01a00b901c407dbfabafa00436589e0dc2fbe05 as #47814931260. Exact-a01 process inventory #47814931343, MiniUPnP UDP #47814931310/NFQUEUE #47814931306/select #47814931356, 802.1x #47814931297, HTTPD #47814931332, AP/router #47814931270 and AI handoff #47814931454 passed. XY-C1 #47814931346 passed host validation, but firmware Build/TRX/artifact steps were skipped because no production firmware inputs changed; this is not L3. NVRAM transaction audit #47814931398 was still IN_PROGRESS at last poll.
 - L3: NOT VERIFIED — no complete current MIPS/uClibc firmware/TRX result.
 - L4: NOT VERIFIED — no physical router validation.
 
@@ -45,6 +45,6 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Exact first action for the next GPT
 
-1. Check exact-head USB and storage-file runs. USB must pass the updated Aria dynamic exec-mode source contract and the combined POSIX/BusyBox ash launcher tests. Storage-file no-follow must pass its ASan/UBSan unit test, including TLS fd 5/6 preservation with FD_CLOEXEC initially set.
-2. Confirm Aria HTTPS runs as `nobody`, carries certificate/key descriptors 5/6 into start-stop-daemon, retains hooks, and fails closed if the private key is missing.
-3. Continue Aria input-file/config path audit and Transmission resume/torrents/blocklists/settings persistence. Main-only atomic commits, `force:false`, expected SHA; frozen archive untouched.
+1. Inspect the exact-head Actions for the RPC last-value parser commit. The storage-hotplug workflow must execute all duplicate-secret/user/password/listener fixtures, and the storage-file, process inventory, HTTPD, AP/router, MiniUPnP, 802.1x and XY-C1 host gates must remain green. Recheck the NVRAM audit status; do not wait on PENDING jobs.
+2. Continue Aria input/session path confinement review. The official 1.37.0 manual permits a per-download `dir` option in the input file, so check session restoration and runtime RPC behavior against the pinned downloads directory.
+3. Finish the Transmission persistence audit (resume, torrents, blocklists and settings), retaining the pinned config tree, no-follow leaf checks and firmware compatibility. Main-only atomic commits, `force:false`, expected SHA; frozen archive untouched.

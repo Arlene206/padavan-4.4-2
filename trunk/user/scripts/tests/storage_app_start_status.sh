@@ -1278,6 +1278,54 @@ run_aria_config_migration()
 		}
 	done
 }
+run_aria_rpc_last_value_semantics()
+{
+	for duplicate_case in secret user passwd listener; do
+		case_root="$TMP_DIR/aria-rpc-last-$duplicate_case"
+		case_config="$case_root/config/aria2.conf"
+		mkdir -p "$case_root/config" "$case_root/Downloads" "$TMP_DIR/Downloads"
+		: > "$case_root/config/incomplete.lst"
+		case "$duplicate_case" in
+			secret)
+				printf '%s\n' 'rpc-listen-all=true' 'rpc-secret=old-token' 'rpc-secret=' > "$case_config"
+				;;
+			user)
+				printf '%s\n' 'rpc-listen-all=true' 'rpc-user=old-user' 'rpc-passwd=old-password' 'rpc-user=' > "$case_config"
+				;;
+			passwd)
+				printf '%s\n' 'rpc-listen-all=true' 'rpc-user=old-user' 'rpc-passwd=old-password' 'rpc-passwd=' > "$case_config"
+				;;
+			listener)
+				printf '%s\n' 'rpc-listen-all=true' 'rpc-listen-all=false' > "$case_config"
+				;;
+		esac
+		sed -e "s|SVC_PATH=\"/usr/bin/aria2c\"|SVC_PATH=\"$STUB_DIR/aria2c\"|" \
+		    -e "s|DIR_LINK=\"/mnt/aria\"|DIR_LINK=\"$case_root\"|" \
+		    "$ARIA_START_STATUS_SRC" > "$TMP_DIR/aria-rpc-last-$duplicate_case.sh"
+		marker="$case_root/start-invoked"
+		if ! run_launcher "$TMP_DIR/aria-rpc-last-$duplicate_case.sh" 0 0 0 0 "$marker"; then
+			echo "Aria failed to start for last-value RPC config case: $duplicate_case" >&2
+			cat "$LAST_LAUNCH_OUTPUT" >&2 || :
+			exit 1
+		fi
+		[ -e "$marker" ] || {
+			echo "Aria did not reach daemon launch for RPC config case: $duplicate_case" >&2
+			exit 1
+		}
+		if [ "$duplicate_case" = listener ]; then
+			[ ! -e "$case_root/config/aria2.rpc-secret" ] || {
+				echo "Aria treated an overwritten rpc-listen-all=true as the effective listener setting" >&2
+				exit 1
+			}
+		else
+			assert_aria_rpc_secret "$case_config" "$case_root/config/aria2.rpc-secret"
+			[ "$(grep -c '^rpc-secret=' "$case_config")" -eq 1 ] || {
+				echo "Aria did not collapse overwritten RPC secret directives during migration: $duplicate_case" >&2
+				exit 1
+			}
+		fi
+	done
+}
 run_aria_custom_log_mode()
 {
 	custom_root="$TMP_DIR/aria-custom-log"
@@ -1473,6 +1521,7 @@ run_aria_config_concurrency()
 	done
 }
 run_aria_config_migration
+run_aria_rpc_last_value_semantics
 run_aria_custom_log_mode
 run_aria_https_missing_key_fails_closed
 run_aria_https_unprivileged_hook_compatibility

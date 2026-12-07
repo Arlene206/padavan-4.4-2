@@ -1,3 +1,11 @@
+## 2026-12-07 — Respect the effective last RPC directives in Aria2 config
+
+- Aria2 1.37.0 applies the last occurrence of a repeated option. The launcher previously used grep-any-match checks, so an earlier non-empty rpc-secret/user/password could falsely satisfy authentication even when a later empty value overrode it; an earlier rpc-listen-all=true could also override the launcher's assessment of the effective listener.
+- Parse the last rpc-listen-all, rpc-secret, rpc-user and rpc-passwd values. Unknown listener values fail closed; authentication requires the effective secret or both effective user and password.
+- Add startup regressions for duplicate/cleared secret, user, password and listener directives. Existing RPC migration continues to generate/publish a private token when the effective credentials are absent.
+
+---
+
 ## 2026-12-07 — Close temporary TLS descriptors before assigning inherited slots
 
 - A follow-up review of the new unit fixture found that its original key source could occupy descriptor 5. Although stable copies were created above fd 32, closing the old source after `dup2(cert, 5)` would then close the newly installed certificate descriptor. Close source descriptors before installing the stable copies into fd 5/6.

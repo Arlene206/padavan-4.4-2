@@ -643,6 +643,16 @@ aria_load_or_create_rpc_secret()
 	return 0
 }
 
+aria_last_config_value()
+{
+	# aria2 1.37.0 applies the last occurrence of a repeated option. A grep for
+	# any non-empty occurrence can mistake an overwritten credential for auth.
+	aria_config_key="$1"
+	printf '%s\n' "$aria_config_contents" |
+		sed -n "s/^[[:space:]]*${aria_config_key}[[:space:]]*=[[:space:]]*//p" |
+		tail -n 1
+}
+
 aria_secure_rpc_config()
 {
 	if ! aria_read_config_snapshot; then
@@ -650,45 +660,29 @@ aria_secure_rpc_config()
 		return 1
 	fi
 
-	aria_rpc_listener_all=0
-	if printf '%s' "$aria_config_contents" | grep -Eq '^[[:space:]]*rpc-listen-all[[:space:]]*=[[:space:]]*true([[:space:]]*(#.*)?)?$'; then
-		aria_rpc_listener_all=1
-	else
-		aria_grep_status=$?
-		[ "$aria_grep_status" -eq 1 ] || {
-			logger -t "$SVC_NAME" "Cannot inspect RPC listener config (status=$aria_grep_status)" >/dev/null 2>&1 || true
-			return 1
-		}
-	fi
+	aria_rpc_listener_setting=$(aria_last_config_value rpc-listen-all) || return 1
+	aria_rpc_listener_setting=$(printf '%s\n' "$aria_rpc_listener_setting" |
+		sed 's/[[:space:]]*#.*$//' | sed 's/[[:space:]]*$//') || return 1
+	case "$aria_rpc_listener_setting" in
+		true) aria_rpc_listener_all=1 ;;
+		false|'') aria_rpc_listener_all=0 ;;
+		*) aria_rpc_listener_all=1 ;; # Unknown values must not bypass auth.
+	esac
 
+	aria_rpc_secret_setting=$(aria_last_config_value rpc-secret) || return 1
+	aria_rpc_user_setting=$(aria_last_config_value rpc-user) || return 1
+	aria_rpc_passwd_setting=$(aria_last_config_value rpc-passwd) || return 1
 	aria_rpc_authenticated=0
-	if printf '%s' "$aria_config_contents" | grep -Eq '^[[:space:]]*rpc-secret[[:space:]]*=[[:space:]]*[^[:space:]]'; then
+	aria_rpc_secret_nonempty=0
+	aria_rpc_user_nonempty=0
+	aria_rpc_passwd_nonempty=0
+	case "$aria_rpc_secret_setting" in *[![:space:]]*) aria_rpc_secret_nonempty=1 ;; esac
+	case "$aria_rpc_user_setting" in *[![:space:]]*) aria_rpc_user_nonempty=1 ;; esac
+	case "$aria_rpc_passwd_setting" in *[![:space:]]*) aria_rpc_passwd_nonempty=1 ;; esac
+	if [ "$aria_rpc_secret_nonempty" -eq 1 ] ||
+	   { [ "$aria_rpc_user_nonempty" -eq 1 ] &&
+	     [ "$aria_rpc_passwd_nonempty" -eq 1 ]; }; then
 		aria_rpc_authenticated=1
-	else
-		aria_grep_status=$?
-		[ "$aria_grep_status" -eq 1 ] || {
-			logger -t "$SVC_NAME" "Cannot inspect RPC secret config (status=$aria_grep_status)" >/dev/null 2>&1 || true
-			return 1
-		}
-	fi
-	if [ "$aria_rpc_authenticated" -eq 0 ]; then
-		if printf '%s' "$aria_config_contents" | grep -Eq '^[[:space:]]*rpc-user[[:space:]]*=[[:space:]]*[^[:space:]]'; then
-			if printf '%s' "$aria_config_contents" | grep -Eq '^[[:space:]]*rpc-passwd[[:space:]]*=[[:space:]]*[^[:space:]]'; then
-				aria_rpc_authenticated=1
-			else
-				aria_grep_status=$?
-				[ "$aria_grep_status" -eq 1 ] || {
-					logger -t "$SVC_NAME" "Cannot inspect RPC password config (status=$aria_grep_status)" >/dev/null 2>&1 || true
-					return 1
-				}
-			fi
-		else
-			aria_grep_status=$?
-			[ "$aria_grep_status" -eq 1 ] || {
-				logger -t "$SVC_NAME" "Cannot inspect RPC user config (status=$aria_grep_status)" >/dev/null 2>&1 || true
-				return 1
-			}
-		fi
 	fi
 
 	if [ "$aria_rpc_authenticated" -eq 1 ]; then
