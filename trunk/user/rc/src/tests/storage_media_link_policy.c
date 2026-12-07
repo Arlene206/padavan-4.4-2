@@ -285,7 +285,7 @@ test_media_target_directory_fd_survives_leaf_replacement(void)
 	assert(unlinkat(mount_fd, "aria", 0) == 0);
 	assert(unlinkat(mount_fd, "regular", 0) == 0);
 	assert(snprintf(marker_path, sizeof(marker_path), "%s/marker", moved_path) > 0);
-	assert(unlink(marker_path) == 0);
+	assert(rmdir(marker_path) == 0);
 	assert(rmdir(moved_path) == 0);
 	assert(close(mount_fd) == 0);
 	assert(rmdir(mount_path) == 0);

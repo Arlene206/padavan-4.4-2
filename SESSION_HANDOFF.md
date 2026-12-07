@@ -3,14 +3,14 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Main HEAD before this removable-media slice: `b11deaacf4f0ca17eecaa1ce76ff897be9ba7167`. The preceding `43056b3` source includes PID 1 signal reset in USB/MTD Optware and USB printer daemon forks; USB storage #47766507142 and NVRAM audit #47766507020 passed on that SHA. XY-C1 #47766507079 remained in progress at the last poll. Two later commits on `main` only adjusted mount-order inventory logic and its XY-C1 checker.
+- Live main at handoff start: `dd46d835d392afdcce5c4910342af7a0869fbc9f` (removable-media target descriptor slice). Exact AI docs #47768189019 failed only because the required `## Active task` heading had been renamed; corrected here. USB storage #47768189488 failed the new C regression's cleanup assertion (`unlink()` was used for a directory); corrected to `rmdir()` here. XY-C1 #47768189238 was still building at last poll. Preserve exact-SHA attribution; these runs are for dd46d only.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
-- No local firmware checkout/compiler or physical router is available. The standalone GNU89 signal regression passed locally with `-Wall -Wextra -Werror`; no firmware build or router L4 result is claimed locally.
+- No local firmware checkout/compiler or physical router is available. The standalone GNU89 child-signal regression passed locally with `-Wall -Wextra -Werror`; removable-media C regression is validated by the exact-head CI job, which exposed the directory-cleanup assertion now fixed in this commit. No firmware build or router L4 result is claimed locally.
 - On `419fc8c...`, AI handoff #47765956706, storage workflow syntax #47765956428 and workflow-size guard #47765956488 passed. USB storage #47765956545 was at Optware lifecycle testing and XY-C1 #47765956775 was at Build. Samba #47765956443 failed a static include check due to a malformed header spelling/order, corrected in `d03222e...`.
 - Exact push Actions on `d03222e...` have started: USB storage #47766269329, Samba #47766269120 and XY-C1 #47766269303 are among current in-progress/queued workflows; AI handoff #47766269198 is queued. Check exact final states before attributing PASS.
 - Other earlier host results remain tied to their own SHAs; no result should be transferred to a later commit.
 
-## Completed source slice
+## Historical completed source slice
 
 ### Clear PID 1's inherited signal mask/dispositions in every deferred USB storage worker child
 
@@ -19,7 +19,9 @@
 - Caller review found the same uncorrected fork/exec path in `services_usb.c::start_usb_printer_daemon()`, which launches u2ec/lpd/p910nd children from deferred USB-printer startup. This commit applies the same helper before `execv()`; a reset failure is reported through the existing close-on-exec status pipe and the daemon is not launched.
 - Added a standalone GNU89 fork regression that simulates PID 1's blocked mask plus a caught SIGTERM handler and verifies default SIGTERM termination. Local compile/run passed with `-Wall -Wextra -Werror`. Exact USB storage, Samba, AI docs and XY-C1 Build/TRX/artifact Actions for the final source slice remain to be checked.
 
-## Confirmed follow-up: removable-media target trust boundary
+## Active task
+
+### Removable-media target trust boundary
 
 - The P2 hypothesis is confirmed: `automount.sh` makes removable-volume roots writable (mode 0777), and the media-link publisher had checked the target leaf by pathname before publishing a persistent symlink. Aria and Transmission then perform root-side config/permission operations under those links.
 - This source slice now opens `/media`, the exact mountpoint and the fixed service-directory leaf using `openat(O_NOFOLLOW)` descriptors. It preserves the existing `force_first_valid` semantics (only forced calls create missing leaves), rejects a target on another device, and verifies that the visible target name still matches the pinned inode after compatibility-link publication.
@@ -52,7 +54,7 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 1. Inspect exact push Actions for this removable-media descriptor slice; require the USB-storage host source checker and `storage_media_link_policy.c` regression to pass, then verify XY-C1 Build/TRX/artifact on the same SHA.
 2. Finish caller-level pinning of `/mnt/aria` and `/mnt/transmission`: validate `/media/<volume>/<leaf>`, hold root/config/download directory descriptors, and route privileged file, ownership and permission operations through `/proc/self/fd/N` or `*at()` calls. Add rename/replacement race tests for both service scripts.
 3. Audit Aria RPC secret/config file operations for descriptor pinning too; they live on removable media and currently use pathname chmod/read/rename sequences.
-4. Do not claim L3 until Build, TRX verification and artifact upload all pass on one exact production SHA; physical-router L4 remains unverified.
-4. While Actions are pending, continue a distinct caller-backed task. Do not repeat completed MTD, WLAN detach, Samba ACL, WAN teardown or ZeroTier reviews without new evidence.
-5. Use complete Git trees and non-forced expected-SHA updates only. Frozen backup unchanged; physical L4 remains unverified.
+4. Continue independent caller-backed work while Actions are pending; do not repeat completed MTD, WLAN detach, Samba ACL, WAN teardown or ZeroTier reviews without new evidence.
+5. Do not claim L3 until Build, TRX verification and artifact upload all pass on one exact production SHA; physical-router L4 remains unverified.
+6. Use complete Git trees and non-forced expected-SHA updates only. Frozen backup unchanged.
 
