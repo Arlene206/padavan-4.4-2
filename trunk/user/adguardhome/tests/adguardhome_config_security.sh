@@ -67,12 +67,12 @@ cmp "$TEST_TMP/expected.yml" "$TEST_CONFIG" || fail "existing config content cha
 (
   ADG_CONFIG_FILE="$TEST_TMP/config-owner-mismatch"
   export ADG_CONFIG_FILE
-  printf '%s\\n' 'auth_name: foreign-owner' 'auth_pass: unchanged' > "$ADG_CONFIG_FILE"
+  printf '%s\n' 'auth_name: foreign-owner' 'auth_pass: unchanged' > "$ADG_CONFIG_FILE"
   chmod 644 "$ADG_CONFIG_FILE"
   cp "$ADG_CONFIG_FILE" "$TEST_TMP/owner-mismatch.expected"
   stat() {
     if [ "$1" = "-c" ] && [ "$2" = "%u" ]; then
-      printf '4294967294\\n'
+      printf '4294967294\n'
     else
       command stat "$@"
     fi
