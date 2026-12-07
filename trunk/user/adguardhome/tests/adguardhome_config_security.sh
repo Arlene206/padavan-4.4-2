@@ -152,7 +152,7 @@ fi
 (
 	ADG_CONFIG_FILE="$TEST_TMP/chmod-fail.yml"
 	export ADG_CONFIG_FILE
-	chmhexdump() { return 1; }
+	chmod() { return 1; }
 	set -- __test__
 	. "$SCRIPT" >/dev/null 2>&1
 	if getconfig; then
@@ -195,7 +195,7 @@ echo "AdGuardHome secret config mode, symlink rejection and atomic publication: 
   if adg_prepare_workdir; then exit 1; fi
   ADG_WORKDIR="$TEST_TMP/workdir-chmod-failure"
   mkdir -p "$ADG_WORKDIR"
-  chmhexdump() { return 1; }
+  chmod() { return 1; }
   if adg_prepare_workdir; then exit 1; fi
   ADG_WORKDIR="$TEST_TMP/workdir-owner-mismatch"
   mkdir -p "$ADG_WORKDIR"

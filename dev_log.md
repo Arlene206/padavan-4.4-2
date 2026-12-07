@@ -1,3 +1,11 @@
+## 2026-12-07 — Repair AdGuardHome argv test fixtures and preserve roadmap dashboard contract
+
+- Exact SHA `3392a3e591ffe01ca667721b8949826d312b9b85` host jobs found two test fixture errors: a broad `od()` replacement had changed two `chmod()` test stubs to `chmhexdump()`, and the standalone identity fixture stored the full binary path in argv[0] although the production launcher executes the `AdGuardHome` basename. Restore the chmod stubs and use the real argv[0] value in all identity fixture resets.
+- AI handoff validation also requires both the `## Whole-repository module status` dashboard and the `AUDITING` marker. Preserve that status marker in the AdGuardHome row rather than replacing it with a non-dashboard status label.
+- Parent main SHA: `3392a3e...`. Exact-head config-security, process-identity, AI handoff and XY-C1 checks remain required. No local or hardware tests are claimed.
+
+---
+
 ## 2026-12-07 — Use target-available hexdump for exact AdGuardHome argv identity
 
 - Exact-head AdGuardHome checks on parent `407a55cec225193bfa74810bd4a13aefe8415220` exposed two defects in the NUL-boundary implementation: `CONFIG_OD` is disabled on the target board, and doubled `\\000` escapes made the expected argv contain literal backslash text instead of NUL bytes. Config-security #47743219607 and process identity #47743219509 failed because valid managed processes were rejected; AI docs #47743219603 failed its mandatory atomic-commit phrase check.

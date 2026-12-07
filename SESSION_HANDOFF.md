@@ -3,17 +3,17 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Live `main`: `407a55cec225193bfa74810bd4a13aefe8415220` is the parent SHA for this atomic repair; verify the resulting main HEAD before continuing.
+- Live `main`: `3392a3e591ffe01ca667721b8949826d312b9b85`; the next exact task repairs two test-fixture regressions and restores the mandatory roadmap dashboard marker.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
 - No local checkout/compiler is available; local shell tests are NOT RUN. Physical-router boot/flash L4 is NOT VERIFIED.
 - Legacy PR #1 is closed/unmerged; its CA/HMAC behavior is superseded by newer current-main implementations.
 
 ## Active task
 
-- AdGuardHome process identity binds PID start_time, executable identity and the exact NUL-delimited `-c/-w/-v` argv before and after the final executable observation.
-- The `407a55c` implementation was not target-compatible: `CONFIG_OD` is disabled, so its `od -An -v -tx1` command could not run on firmware. Its expected-argv `printf` also contained doubled backslashes and emitted literal `\\000` text instead of NUL bytes. Exact config-security #47743219607 and process-identity #47743219509 therefore failed: valid managed daemons were misclassified as absent. AI handoff #47743219603 also failed because the execution mandate lacked the exact `one atomic main commit` contract phrase.
-- The repair uses the already-enabled BusyBox `hexdump -v -e '1/1 "%02x"'` applet for lossless byte encoding, fixes the `printf` NUL escapes, and corrects the embedded-newline fixture. Host tests use an `od`-backed hexdump adapter while asserting target `CONFIG_HEXDUMP=y` and `# CONFIG_OD is not set`.
-- XY-C1 #47743219586 on `407a55c` was in progress at repair start. The current repair requires exact-head config-security, process-identity, AI docs and XY-C1 verification; no local checkout or physical router test is available.
+- AdGuardHome procfs identity now compares the complete NUL-delimited argv byte sequence using target-enabled BusyBox hexdump, rejecting embedded newlines and extra/trailing arguments without relying on line splitting.
+- Exact SHA `3392a3e...` exposed test-fixture defects, not a production parser failure: the config suite's `chmod()` fault injector was accidentally renamed `chmhexdump()` by a text replacement; the standalone identity fixture wrote the full executable path into argv[0], while production correctly launches the `AdGuardHome` basename. Both are corrected in the current test-only follow-up.
+- AI docs #47744131819 also failed because the AdGuardHome roadmap row had replaced the required `AUDITING` marker. Keep the whole-repository module dashboard and its marker while updating the AdGuardHome status.
+- Exact SHA `3392a3e...`: workflow-size guard #47744131780 and process inventory #47744131892 PASS; config security #47744131831 and process identity #47744131757 FAIL on the above fixtures; AI handoff #47744131819 FAIL on the missing dashboard marker; XY-C1 #47744131839 was IN_PROGRESS at last check. Re-run exact-head Actions after this repair; no local shell test or hardware L4 is claimed.
 ## Completed engineering slices
 
 - ZeroTier Moon endpoint validation rejects loopback `127/8`; exact lifecycle #47737928673 **PASS** on `39e156e...`.
@@ -22,9 +22,8 @@
 - Backup branch `backup/pre-plugin-overhaul-2026-11-14` remains read-only at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
 ## Verification boundary
 
-- Parent `407a55cec225193bfa74810bd4a13aefe8415220`: AdGuardHome config-security #47743219607 **FAIL** (duplicate start treated as absent); process identity #47743219509 **FAIL** (valid argv rejected); AI handoff #47743219603 **FAIL** (missing exact atomic-commit wording). Their logs identify the unusable `od` dependency/doubled NUL escapes and the missing contract phrase.
-- XY-C1 #47743219586 was **IN_PROGRESS** on `407a55c` when this repair was prepared. The previous production build on `56097e7...` passed Build/TRX/artifact but predates this NUL-safe argv implementation.
-- This repair's tests and target-available hexdump contract require exact-head CI. No local shell run, local firmware build or physical-router boot/flash was performed. Hardware L4 remains NOT VERIFIED.
+- Prior source commit `3392a3e591ffe01ca667721b8949826d312b9b85`: process inventory #47744131892 and workflow-size #47744131780 **PASS**; config security #47744131831 **FAIL** at the chmod failure-injection test because of the malformed test function name; process identity #47744131757 **FAIL** because argv[0] fixture used the executable path rather than the launch basename; AI docs #47744131819 **FAIL** because the module-dashboard row lost `AUDITING`.
+- XY-C1 #47744131839 was **IN_PROGRESS** on `3392a3e...` at last poll. The new test/docs correction needs exact-head checks. No local shell run, local firmware build or physical-router boot/flash has been performed in this session.
 # Cross-session execution mandate
 
 Recover once, then execute. Use one atomic main commit for each logical multi-file slice: create all blobs, one complete Git tree and one parented commit, then update main with `force:false` and `expected_sha` equal to the fetched parent. Never force-push or modify the frozen backup. On PASS continue; on FAIL inspect the job log and repair; on PENDING continue independent tasks. Do not ask what to do next.

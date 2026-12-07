@@ -30,7 +30,7 @@ write_stat() {
 write_stat 123 90
 ln -s "$ADG_EXECUTABLE" "$ADG_PROC_ROOT/123/exe"
 printf '%s\000-c\000%s\000-w\000%s\000-v\000' \
-  "$ADG_EXECUTABLE" "$ADG_CONFIG_FILE" "$ADG_WORKDIR" > "$ADG_PROC_ROOT/123/cmdline"
+  "${ADG_EXECUTABLE##*/}" "$ADG_CONFIG_FILE" "$ADG_WORKDIR" > "$ADG_PROC_ROOT/123/cmdline"
 
 # Import the exact argv validator together with the identity and procfs helpers.
 sed -n \
@@ -177,7 +177,7 @@ ADG_TEST_EXEC_CHANGE_AFTER_FIRST=0
 write_stat 123 93
 ln -sfn "$ADG_EXECUTABLE" "$ADG_PROC_ROOT/123/exe"
 printf '%s\000-c\000%s\000-w\000%s\000-v\000' \
-  "$ADG_EXECUTABLE" "$ADG_CONFIG_FILE" "$ADG_WORKDIR" > "$ADG_PROC_ROOT/123/cmdline"
+  "${ADG_EXECUTABLE##*/}" "$ADG_CONFIG_FILE" "$ADG_WORKDIR" > "$ADG_PROC_ROOT/123/cmdline"
 ADG_TEST_ARGV_CHANGE_AFTER_SECOND=1
 export ADG_TEST_ARGV_CHANGE_AFTER_SECOND
 printf '0\n' > "$ADG_TEST_EXE_LOOKUP_COUNT"
@@ -195,7 +195,7 @@ grep -Fq "$TMP_DIR/decoy.yml" "$ADG_PROC_ROOT/123/cmdline" ||
 ADG_TEST_ARGV_CHANGE_AFTER_SECOND=0
 export ADG_TEST_ARGV_CHANGE_AFTER_SECOND
 printf '%s\000-c\000%s\000-w\000%s\000-v\000' \
-  "$ADG_EXECUTABLE" "$ADG_CONFIG_FILE" "$ADG_WORKDIR" > "$ADG_PROC_ROOT/123/cmdline"
+  "${ADG_EXECUTABLE##*/}" "$ADG_CONFIG_FILE" "$ADG_WORKDIR" > "$ADG_PROC_ROOT/123/cmdline"
 write_stat 123 93
 echo "AdGuardHome same-inode execve argv replacement is rejected: PASS"
 
