@@ -410,7 +410,7 @@ jobs:
               assert "mtk_eth_phy_device_status(" in body
           assert "if (!dev->phydev)" in get_link_body
           assert "return ethtool_op_get_link(dev);" in get_link_body
-          assert pending_body.count("first_error = mtk_eth_restart_record_error(first_error, err);") == 2
+          assert pending_body.count("first_error = mtk_eth_restart_record_error(first_error, err);") == 3
           assert "if (first_error)" in pending_body and "err = first_error;" in pending_body
           assert "mtk_open(" not in pending_body
           assert "dev_close(eth->netdev[i]);" not in pending_body[reopen:]
