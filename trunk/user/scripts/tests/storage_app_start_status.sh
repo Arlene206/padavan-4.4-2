@@ -406,8 +406,8 @@ assert_success()
 				{ echo "Transmission did not update incomplete ownership through fd 7" >&2; exit 1; }
 			grep -F 'storage_tree_permissions fd=6 owner=- mode=777 path=' "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null ||
 				{ echo "Transmission did not update downloads mode through fd 6" >&2; exit 1; }
-			grep -F -- '-e /proc/self/fd/3' "$LAST_LAUNCH_STATE_DIR/trace.log" | grep -F 'start-stop-daemon:' >/dev/null ||
-				{ echo "Transmission did not pass the pinned log descriptor to its daemon" >&2; exit 1; }
+			grep -F -- '-e /proc/self/fd/3 -x /var/run/transmission.pid' "$LAST_LAUNCH_STATE_DIR/trace.log" | grep -F 'start-stop-daemon:' >/dev/null ||
+				{ echo "Transmission did not pass the pinned log descriptor and fixed pidfile override to its daemon" >&2; exit 1; }
 			grep -F "start-stop-daemon-fd3=$TMP_DIR/transmission.media/volume/transmission/transmission.log" "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null ||
 				{ echo "Transmission did not inherit the pinned transmission.log leaf" >&2; exit 1; }
 			;;

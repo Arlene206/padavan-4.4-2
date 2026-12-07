@@ -131,6 +131,8 @@ MOCK_FAIL_KEY=; MOCK_FAIL_STATUS=0; export MOCK_FAIL_KEY MOCK_FAIL_STATUS
 if func_start > "$TEST_TMP/success.out" 2>&1; then :; else status=$?; fail "valid settings failed to start (status=$status)"; fi
 [ "$(cat "$NVRAM_LOG")" = "$(printf 'trmd_pport\ntrmd_rport\nhttp_username\nhttp_passwd')" ] || fail "expected checked NVRAM reads were not completed"
 [ -s "$START_LOG" ] || fail "successful settings did not launch Transmission"
+grep -F -- '-x /var/run/transmission.pid' "$START_LOG" >/dev/null ||
+  fail "daemon pidfile path was not overridden after loading removable settings"
 [ -s "$STORAGE/config/settings.json" ] || fail "default settings were not published"
 grep -F '"umask": 0,' "$STORAGE/config/settings.json" >/dev/null || fail "default settings transform was not applied"
 grep -Fx -- '-u' "$GENERATOR_ARGS" >/dev/null || fail "RPC username option was not passed"

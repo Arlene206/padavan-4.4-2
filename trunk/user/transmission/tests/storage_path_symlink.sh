@@ -165,8 +165,8 @@ log_line=$(grep -n -F '"$TRANSMISSION_FILE_OPS" exec-leaf 8 transmission.log' "$
     fail "config tree must be validated after locking and before leaf access/launch"
 grep -F "stat -L -c '%a' \"\$DIR_CFG\"" "$SCRIPT" >/dev/null ||
     fail "effective config directory mode is not verified"
-grep -F -- '-e /proc/self/fd/3' "$SCRIPT" >/dev/null ||
-    fail "Transmission log is not opened through its inherited descriptor"
+grep -F -- '-e /proc/self/fd/3 -x /var/run/transmission.pid' "$SCRIPT" >/dev/null ||
+    fail "Transmission daemon does not override an untrusted settings pidfile"
 if grep -F 'if [ -L "$CONFIG_FILE" ]' "$SCRIPT" >/dev/null ||
    grep -F '"${DIR_LINK}/transmission.log"' "$SCRIPT" >/dev/null; then
     fail "path-only Transmission settings/log leaf access returned"
