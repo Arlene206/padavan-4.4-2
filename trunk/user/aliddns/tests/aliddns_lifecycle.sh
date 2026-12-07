@@ -1047,6 +1047,92 @@ aliddns_find_keeper_pids
 }
 echo "AliDDNS keeper process identity matches exact script/keep argv: PASS"
 
+# An unprivileged process can copy the keeper's argv exactly. Its procfs owner
+# must not enter the keeper inventory or become a privileged signal target.
+mkdir -p "$PROC_ROOT/105" "$PROC_ROOT/110"
+write_proc_stat 105 1050
+write_proc_stat 110 1100
+printf 'sh\000%s\000keep\000' "$scriptfilepath" > "$PROC_ROOT/105/cmdline"
+printf 'sh\000%s\000keep\000' "$scriptfilepath" > "$PROC_ROOT/110/cmdline"
+ALIDDNS_TEST_REAL_STAT="$(command -v stat)" || {
+	echo "stat utility is unavailable for procfs owner fixtures" >&2
+	exit 1
+}
+TEST_EXPECTED_UID="$(id -u)"
+TEST_FOREIGN_UID=$((TEST_EXPECTED_UID + 1))
+TEST_UID_MODE=foreign
+TEST_UID_READS_FILE="$TEST_DIR/proc-uid-reads"
+printf '0\n' > "$TEST_UID_READS_FILE"
+stat() {
+	if [ "$#" -eq 3 ] && [ "$1" = "-c" ] && [ "$2" = "%u" ]; then
+		case "$3" in
+			"$PROC_ROOT/105")
+				printf '%s\n' "$TEST_FOREIGN_UID"
+				return 0
+				;;
+			"$PROC_ROOT/110")
+				case "$TEST_UID_MODE" in
+					foreign)
+						printf '%s\n' "$TEST_FOREIGN_UID"
+						return 0
+						;;
+					change-after-first)
+						test_uid_reads=$(command cat "$TEST_UID_READS_FILE") || return 1
+						case "$test_uid_reads" in ''|*[!0-9]*) return 2 ;; esac
+						test_uid_reads=$((test_uid_reads + 1))
+						printf '%s\n' "$test_uid_reads" > "$TEST_UID_READS_FILE" || return 1
+						if [ "$test_uid_reads" -eq 1 ]; then
+							printf '%s\n' "$TEST_EXPECTED_UID"
+						else
+							printf '%s\n' "$TEST_FOREIGN_UID"
+						fi
+						return 0
+						;;
+				esac
+					;;
+		esac
+	fi
+	"$ALIDDNS_TEST_REAL_STAT" "$@"
+}
+foreign_uid_status=0
+if aliddns_keeper_pid_matches 105 "$PROC_ROOT"; then
+	echo "foreign-UID process impersonated the exact keeper argv" >&2
+	exit 1
+else
+	foreign_uid_status=$?
+fi
+[ "$foreign_uid_status" -eq 1 ] || {
+	echo "foreign-UID process was not classified as a stable non-match (status=$foreign_uid_status)" >&2
+	exit 1
+}
+aliddns_find_keeper_pids
+[ "$ALIDDNS_KEEPER_PIDS" = "101" ] || {
+	echo "foreign-UID process entered the privileged keeper inventory: $ALIDDNS_KEEPER_PIDS" >&2
+	exit 1
+}
+echo "AliDDNS foreign-UID process cannot impersonate keeper identity: PASS"
+
+# A UID change while argv is sampled is not a stable non-match or a keeper.
+# It must invalidate the observation as UNKNOWN.
+TEST_UID_MODE=change-after-first
+printf '0\n' > "$TEST_UID_READS_FILE"
+owner_race_status=0
+if aliddns_keeper_pid_matches 110 "$PROC_ROOT"; then
+	echo "PID owner change during argv sampling was accepted as keeper" >&2
+	exit 1
+else
+	owner_race_status=$?
+fi
+owner_race_reads=$(command cat "$TEST_UID_READS_FILE") || exit 1
+[ "$owner_race_status" -eq 2 ] && [ "$owner_race_reads" -eq 2 ] || {
+	echo "PID owner change did not remain UNKNOWN (status=$owner_race_status uid_reads=$owner_race_reads)" >&2
+	exit 1
+}
+unset -f stat
+rm -rf "$PROC_ROOT/105" "$PROC_ROOT/110"
+echo "AliDDNS PID owner change during argv sampling remains UNKNOWN: PASS"
+
+
 # Firmware status is a read-only, lock-serialized view of the exact keeper set.
 : > "$ACTION_LOG"
 aliddns_lifecycle_locked_action status || {

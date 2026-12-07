@@ -428,20 +428,25 @@ require('return eval("/usr/bin/aliddns.sh","restart");' in restart_service and
         'start_aliddns();' not in restart_service,
         "RC restart must be one atomic launcher operation rather than separate stop/start calls")
 
-require('aliddns_process_args="$(tr ' in keeper_pid_matches and
+require('aliddns_expected_uid="$(id -u 2>/dev/null)" || return 2' in keeper_pid_matches and
+        'aliddns_actual_uid="$(stat -c %u "$aliddns_proc_root/$aliddns_pid" 2>/dev/null)"' in keeper_pid_matches and
+        'aliddns_final_uid="$(stat -c %u "$aliddns_proc_root/$aliddns_pid" 2>/dev/null)"' in keeper_pid_matches and
+        '[ "$aliddns_final_uid" = "$aliddns_expected_uid" ] || return 2' in keeper_pid_matches and
+        'aliddns_start_time_after="$(aliddns_keeper_read_start_time' in keeper_pid_matches and
+        'aliddns_process_args="$(tr ' in keeper_pid_matches and
         'case "' in keeper_pid_matches and
         '$aliddns_process_args' in keeper_pid_matches and
         '$scriptfilepath' in keeper_pid_matches and
         'keep' in keeper_pid_matches and
         'case "' + chr(10) + '$aliddns_process_args' + chr(10) + '" in' in keeper_pid_matches and
         'keep' + chr(10) + '") return 0 ;;' in keeper_pid_matches and
-        '"$aliddns_pid" != "$$"' in keeper_pid_matches and
+        '"$aliddns_pid" != "$"' in keeper_pid_matches and
         'aliddns_proc_root' in keeper_pid_matches and
         'return 2' in keeper_pid_matches and
         'if [ -d "$aliddns_proc_root/$aliddns_pid" ]; then' in keeper_pid_matches and
         'wc -l < "$aliddns_proc_root/$aliddns_pid/cmdline"' in keeper_pid_matches and
         'case "$aliddns_process_line_count" in' in keeper_pid_matches,
-        "keeper identity must compare exact NUL-delimited argv and distinguish metadata errors from non-matches")
+        "keeper identity must bind exact NUL-delimited argv to a stable service-UID process generation")
 require('for aliddns_cmdline_file in "$aliddns_proc_root"/[0-9]*/cmdline' in find_keeper_pids and
         'aliddns_keeper_pid_matches "$aliddns_pid" "$aliddns_proc_root"' in find_keeper_pids and
         'ALIDDNS_KEEPER_PIDS' in find_keeper_pids and
@@ -502,6 +507,8 @@ for marker in (
     "AliDDNS keeper discovery refuses incomplete /proc visibility: PASS",
         "AliDDNS cmdline read errors remain UNKNOWN and block false ABSENT stop results: PASS",
         "AliDDNS newline-containing argv cannot spoof NUL-separated keeper arguments: PASS",
+        "AliDDNS foreign-UID process cannot impersonate keeper identity: PASS",
+        "AliDDNS PID owner change during argv sampling remains UNKNOWN: PASS",
     "AliDDNS stop/status bypass configuration NVRAM bootstrap: PASS",
     "AliDDNS polling interval rejects invalid/zero values and bounds normalization: PASS",
     "AliDDNS enable and interval NVRAM read failures do not overwrite configured values: PASS",

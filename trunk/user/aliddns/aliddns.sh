@@ -688,9 +688,39 @@ aliddns_keeper_pid_matches() {
 	[ "$aliddns_pid" != "$$" ] || return 1
 	[ -n "$scriptfilepath" ] || return 1
 
-	# Bracket cmdline reads with start_time; otherwise a recycled PID can
-	# combine the old keeper argv with a replacement process generation.
+	# Only the service's effective runtime UID may own a keeper. An exact
+	# argv string is not authentication: another user can execute this script
+	# with the same arguments and must never become a privileged stop target.
+	aliddns_expected_uid="$(id -u 2>/dev/null)" || return 2
+	case "$aliddns_expected_uid" in ''|*[!0-9]*) return 2 ;; esac
+
+	# Bind owner and argv observations to one process generation. Check the
+	# owner twice so UID changes/reuse during cmdline sampling remain UNKNOWN.
 	aliddns_start_time_before="$(aliddns_keeper_read_start_time "$aliddns_pid" "$aliddns_proc_root")" || return $?
+	if aliddns_actual_uid="$(stat -c %u "$aliddns_proc_root/$aliddns_pid" 2>/dev/null)"; then
+		:
+	else
+		[ -d "$aliddns_proc_root/$aliddns_pid" ] && return 2
+		return 1
+	fi
+	case "$aliddns_actual_uid" in ''|*[!0-9]*) return 2 ;; esac
+
+	# A different owner is a confirmed non-match only when both its UID and
+	# process-generation observations remain stable across the check.
+	if [ "$aliddns_actual_uid" != "$aliddns_expected_uid" ]; then
+		if aliddns_final_uid="$(stat -c %u "$aliddns_proc_root/$aliddns_pid" 2>/dev/null)"; then
+			:
+		else
+			[ -d "$aliddns_proc_root/$aliddns_pid" ] && return 2
+			return 1
+		fi
+		case "$aliddns_final_uid" in ''|*[!0-9]*) return 2 ;; esac
+		[ "$aliddns_final_uid" = "$aliddns_actual_uid" ] || return 2
+		aliddns_start_time_after="$(aliddns_keeper_read_start_time "$aliddns_pid" "$aliddns_proc_root")" || return $?
+		[ "$aliddns_start_time_after" = "$aliddns_start_time_before" ] || return 2
+		return 1
+	fi
+
 	# Distinguish a confirmed non-match/process-exit from a live PID whose
 	# command-line metadata could not be read. Callers must fail closed on 2.
 	if [ ! -r "$aliddns_proc_root/$aliddns_pid/cmdline" ]; then
@@ -729,6 +759,15 @@ aliddns_keeper_pid_matches() {
 		fi
 		return 1
 	}
+	if aliddns_final_uid="$(stat -c %u "$aliddns_proc_root/$aliddns_pid" 2>/dev/null)"; then
+		:
+	else
+		[ -d "$aliddns_proc_root/$aliddns_pid" ] && return 2
+		return 1
+	fi
+	case "$aliddns_final_uid" in ''|*[!0-9]*) return 2 ;; esac
+	[ "$aliddns_final_uid" = "$aliddns_actual_uid" ] || return 2
+	[ "$aliddns_final_uid" = "$aliddns_expected_uid" ] || return 2
 	aliddns_start_time_after="$(aliddns_keeper_read_start_time "$aliddns_pid" "$aliddns_proc_root")" || return $?
 	[ "$aliddns_start_time_after" = "$aliddns_start_time_before" ] || return 2
 	# Command substitution strips trailing newlines, so append one here
