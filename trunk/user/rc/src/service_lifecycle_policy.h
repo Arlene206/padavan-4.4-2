@@ -217,6 +217,7 @@ service_lifecycle_preflight(struct service_lifecycle_target *targets,
 			if (!service_lifecycle_target_contains(&targets[i],
 							       &current.items[j])) {
 				process_snapshot_release(&current);
+				errno = EAGAIN;
 				return SERVICE_LIFECYCLE_CHANGED;
 			}
 		}
@@ -362,6 +363,7 @@ service_lifecycle_probe_targets(struct service_lifecycle_target *targets,
 			if (!service_lifecycle_target_contains(&targets[i],
 							       &current.items[j])) {
 				process_snapshot_release(&current);
+				errno = EAGAIN;
 				return SERVICE_LIFECYCLE_CHANGED;
 			}
 			*any_running = 1;
@@ -388,8 +390,10 @@ service_lifecycle_wait_for_exit(struct service_lifecycle_target *targets,
 			return result;
 		if (!any_running)
 			return SERVICE_LIFECYCLE_STOPPED;
-		if (waited >= timeout_seconds)
+		if (waited >= timeout_seconds) {
+			errno = ETIMEDOUT;
 			return SERVICE_LIFECYCLE_TIMEOUT;
+		}
 		errno = 0;
 		if (ops->sleep_seconds(context, 1) != 0) {
 			if (errno <= 0)
@@ -464,6 +468,7 @@ service_lifecycle_stop(char *service_names[], int wait_timeout, int forcekill,
 	struct service_lifecycle_target *targets;
 	size_t count = 0, i;
 	enum service_lifecycle_result result;
+	int saved_errno;
 
 	if (!service_names || !ops || !ops->scan || !ops->validate ||
 	    !ops->send_signal || !ops->sleep_seconds)
@@ -482,7 +487,10 @@ service_lifecycle_stop(char *service_names[], int wait_timeout, int forcekill,
 		targets[i].name = service_names[i];
 	result = service_lifecycle_stop_targets(targets, count, ops, context,
 						wait_timeout, forcekill);
+	saved_errno = errno;
 	service_lifecycle_release_targets(targets, count);
+	if (result != SERVICE_LIFECYCLE_STOPPED)
+		errno = saved_errno;
 	return result;
 }
 #endif

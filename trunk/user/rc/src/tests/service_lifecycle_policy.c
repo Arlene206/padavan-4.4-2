@@ -17,6 +17,8 @@ struct fake_service {
 	int unknown_after_term;
 	int validate_unknown_after_term;
 	int change_identity_after_term;
+	int add_unexpected_after_first_scan;
+	struct process_identity unexpected_identity;
 	int disappear_on_validate;
 	int validate_unknown_initial;
 	int validate_error;
@@ -83,6 +85,8 @@ fake_scan(void *opaque, const char *name, struct process_snapshot *snapshot)
 	}
 	if (service->present)
 		count++;
+	if (service->add_unexpected_after_first_scan && context->scans > 1)
+		count++;
 	if (strcmp(name, "pppd") == 0 && context->unrelated_pppd_present)
 		count++;
 	if (count == 0) {
@@ -97,6 +101,8 @@ fake_scan(void *opaque, const char *name, struct process_snapshot *snapshot)
 		if (service->change_identity_after_term && context->term_signals > 0)
 			snapshot->items[0].start_time++;
 	}
+	if (service->add_unexpected_after_first_scan && context->scans > 1)
+		snapshot->items[snapshot->count++] = service->unexpected_identity;
 	if (strcmp(name, "pppd") == 0 && context->unrelated_pppd_present)
 		snapshot->items[snapshot->count++] = context->unrelated_pppd_identity;
 	snapshot->state = PROCESS_PRESENCE_RUNNING;
@@ -337,10 +343,34 @@ test_pid_start_time_change_blocks_escalation(void)
 	service.present = 1;
 	service.change_identity_after_term = 1;
 	fake_setup(&context, &service, 1);
+	errno = EINTR;
 	assert(service_lifecycle_stop(names, 1, 1, &fake_ops, &context) ==
 	       SERVICE_LIFECYCLE_CHANGED);
+	assert(errno == EAGAIN);
 	assert(context.term_signals == 1);
 	assert(context.kill_signals == 0);
+}
+
+static void
+test_new_pid_during_preflight_is_eagain(void)
+{
+	struct fake_service service;
+	struct fake_context context;
+	char *names[] = { "dnsmasq", NULL };
+
+	memset(&service, 0, sizeof(service));
+	service.name = "dnsmasq";
+	service.present = 1;
+	service.add_unexpected_after_first_scan = 1;
+	fake_setup(&context, &service, 1);
+	service.unexpected_identity = service.identity;
+	service.unexpected_identity.pid = 200;
+	service.unexpected_identity.start_time = 2000;
+	errno = EINTR;
+	assert(service_lifecycle_stop(names, 1, 1, &fake_ops, &context) ==
+	       SERVICE_LIFECYCLE_CHANGED);
+	assert(errno == EAGAIN);
+	assert(context.term_signals == 0 && context.kill_signals == 0);
 }
 
 static void
@@ -406,8 +436,10 @@ test_nonforced_timeout_blocks_followup(void)
 	service.name = "ntpd";
 	service.present = 1;
 	fake_setup(&context, &service, 1);
+	errno = EINTR;
 	assert(service_lifecycle_stop(names, 1, 0, &fake_ops, &context) ==
 	       SERVICE_LIFECYCLE_TIMEOUT);
+	assert(errno == ETIMEDOUT);
 	assert(context.kill_signals == 0);
 	assert(!service_lifecycle_allows_followup(SERVICE_LIFECYCLE_TIMEOUT));
 	assert(service_lifecycle_allows_followup(SERVICE_LIFECYCLE_STOPPED));
@@ -836,6 +868,7 @@ main(void)
 	test_unknown_during_term_wait_blocks_kill_and_followup();
 	test_unknown_before_kill_blocks_kill();
 	test_pid_start_time_change_blocks_escalation();
+	test_new_pid_during_preflight_is_eagain();
 	test_disappearance_before_signal_is_not_signalled();
 	test_identity_unknown_in_preflight_sends_zero();
 	test_force_kill_revalidates_and_waits_for_exit();

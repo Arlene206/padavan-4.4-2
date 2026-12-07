@@ -3841,3 +3841,20 @@ stop_misc_compact = "".join(stop_misc_body.split())
 assert stop_misc_compact.index("stop_status=kill_services(") < stop_misc_compact.index("stop_errno=stop_status!=0?(errno>0?errno:EIO):0;")
 assert stop_misc_compact.rindex("errno=stop_errno;") < stop_misc_compact.rindex("returnstop_status;")
 print("RC service-stop aggregators preserve the first failing errno: PASS")
+
+# Process-set changes and bounded stop timeouts expose deterministic errno.
+lifecycle_policy_source = (root / "trunk/user/rc/src/service_lifecycle_policy.h").read_text()
+preflight_func = c_function_body(lifecycle_policy_source, "service_lifecycle_preflight(")
+probe_func = c_function_body(lifecycle_policy_source, "service_lifecycle_probe_targets(")
+wait_func = c_function_body(lifecycle_policy_source, "service_lifecycle_wait_for_exit(")
+stop_wrapper = c_function_body(lifecycle_policy_source, "service_lifecycle_stop(char *service_names[]")
+assert "errno = EAGAIN;" in preflight_func
+assert "errno = EAGAIN;" in probe_func
+assert "errno = ETIMEDOUT;" in wait_func
+assert stop_wrapper.index("saved_errno = errno;") < stop_wrapper.index("service_lifecycle_release_targets(targets, count);")
+assert stop_wrapper.index("service_lifecycle_release_targets(targets, count);") < stop_wrapper.index("errno = saved_errno;")
+policy_errno_test = (root / "trunk/user/rc/src/tests/service_lifecycle_policy.c").read_text()
+assert "test_new_pid_during_preflight_is_eagain" in policy_errno_test
+assert "assert(errno == EAGAIN);" in policy_errno_test
+assert "assert(errno == ETIMEDOUT);" in policy_errno_test
+print("RC lifecycle CHANGED/TIMEOUT results provide deterministic errno: PASS")

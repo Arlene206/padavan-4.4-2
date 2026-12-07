@@ -2,6 +2,15 @@
 
 - Do not gate `/proc/PID/cmdline` on `test -s`: procfs reports zero stat size even when data is readable. All process identity code must classify from actual bytes.
 
+## 2026-12-07 — Make lifecycle CHANGED and TIMEOUT errno deterministic
+
+- Source review found three result paths in `service_lifecycle_policy.h` could return a failure status with errno unset or stale: a new PID during preflight, a new/replaced identity while waiting after TERM, and a stop wait that reached its deadline.
+- Both changed-inventory exits now return `EAGAIN`; exhausted waits return `ETIMEDOUT`. The public `service_lifecycle_stop()` wrapper snapshots errno and restores it after releasing captured targets, so allocator cleanup cannot hide the intended failure cause.
+- Added injected regressions for a PID appearing during preflight, start-time identity changing after TERM, and non-forced timeout; each seeds `EINTR` and asserts the deterministic errno. Process integration source contracts pin both internal errno assignments and wrapper cleanup ordering.
+- Parent main: `0a56ebbf47b6eef7a6993e72fba455d8432a8708`. Exact-head Process/AI/XY-C1 checks pending. No local compile or hardware L4 is claimed.
+
+---
+
 ## 2026-12-07 — Align service-stop checkers with first-errno aggregation and rotate the log
 
 - Exact parent SHA: `f2ab3f1b85d60982a24a8ba46552b176aadc60dd`. The aggregate service-stop errno change is present in `services.c`; its first-head CI exposed stale source-contract expectations in networkmap, detect_link, detect_internet, GPIO/SkipDBv2, ZeroTier, VPN server, AliyunDrive, optional-app DNS Forwarder, HTTPD, and storage-hotplug checkers. Their assertions now expect the additional `&stop_errno` argument and require that the first errno is restored before return. Failed checker steps did not report a production C compiler/runtime failure.
