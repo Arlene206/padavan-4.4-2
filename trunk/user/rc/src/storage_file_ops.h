@@ -343,8 +343,11 @@ storage_file_ops_exec_leaf(int parent_fd, const char *name,
 		return -1;
 	}
 	opened = storage_file_ops_open_for_exec(parent_fd, name,
-						O_WRONLY | O_APPEND | O_CREAT, 0666);
+						O_WRONLY | O_APPEND | O_CREAT, 0600);
 	if (opened < 0)
+		goto fail;
+	/* Make the inode private before an ownership transition that can fail. */
+	if (fchmod(opened, 0600) != 0)
 		goto fail;
 	if (chown_to_nobody && geteuid() == 0) {
 		struct passwd *account = getpwnam("nobody");
@@ -355,8 +358,6 @@ storage_file_ops_exec_leaf(int parent_fd, const char *name,
 		if (fchown(opened, account->pw_uid, account->pw_gid) != 0)
 			goto fail;
 	}
-	if (fchmod(opened, 0600) != 0)
-		goto fail;
 	stable_fd = fcntl(opened, F_DUPFD_CLOEXEC, 32);
 	if (stable_fd < 0)
 		goto fail;
@@ -405,16 +406,21 @@ storage_file_ops_exec(int parent_fd, const char *config_name,
 	if (opened[0] < 0)
 		goto fail;
 	opened[1] = storage_file_ops_open_for_exec(parent_fd, session_name,
-						   O_RDWR | O_CREAT, 0666);
+						   O_RDWR | O_CREAT, 0600);
 	if (opened[1] < 0)
 		goto fail;
 	if (strcmp(log_name, "-") != 0) {
 		opened[2] = storage_file_ops_open_for_exec(parent_fd, log_name,
-							   O_WRONLY | O_APPEND | O_CREAT, 0666);
+							   O_WRONLY | O_APPEND | O_CREAT, 0600);
 		if (opened[2] < 0)
 			goto fail;
 		file_count = 3;
 	}
+	/* Keep new files private from creation and harden existing leaves before
+	 * attempting ownership changes, so a failed fchown cannot expose data. */
+	if (fchmod(opened[1], 0600) != 0 ||
+	    (file_count == 3 && fchmod(opened[2], 0600) != 0))
+		goto fail;
 	if (chown_to_nobody && geteuid() == 0) {
 		struct passwd *account = getpwnam("nobody");
 		if (!account) {
@@ -426,9 +432,6 @@ storage_file_ops_exec(int parent_fd, const char *config_name,
 		     fchown(opened[2], account->pw_uid, account->pw_gid) != 0))
 			goto fail;
 	}
-	if (fchmod(opened[1], 0600) != 0 ||
-	    (file_count == 3 && fchmod(opened[2], 0600) != 0))
-		goto fail;
 
 	/* Duplicate above the fixed inherited slots before installing them. */
 	for (index = 0; index < file_count; ++index) {
