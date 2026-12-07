@@ -786,7 +786,14 @@ require('if [ -L "$copyscripts_child_parent" ] || [ ! -d "$copyscripts_child_par
         'stat -c \'%u %a %h\' "$copyscripts_ca_entry"' in ca_install and
         '[ "$3" != 1 ]' in ca_install and
         '[ $((copyscripts_ca_entry_mode & 0022)) -ne 0 ]' in ca_install and
-        'copyscripts_ca_link_target=$(readlink "$copyscripts_ca_entry")' in ca_install and
+        "copyscripts_ca_link_target_found=0" in ca_install and
+        '[ -L "$copyscripts_ca_candidate" ] && continue' in ca_install and
+        '[ -f "$copyscripts_ca_candidate" ] || continue' in ca_install and
+        '"$copyscripts_ca_entry" -ef "$copyscripts_ca_candidate"' in ca_install and
+        "readlink" not in ca_install and
+        "COPYSCRIPTS_TEST_READLINK_CALLS=0" in ca_status_test and
+        '"$tmp/valid-dest/certs/12345678.0" -ef "$tmp/valid-dest/certs/hash-target.pem"' in ca_status_test and
+        '"$COPYSCRIPTS_TEST_READLINK_CALLS" -eq 0' in ca_status_test and
         'mv -fT "$copyscripts_ca_entry" "$copyscripts_ca_destination"' in ca_install and
         '[ -L "$copyscripts_ca_certs_dir" ] || [ ! -d "$copyscripts_ca_certs_dir" ]' in ca_install and
         'if [ "$copyscripts_parent_dir" != "$copyscripts_storage_root" ]' in storage_directory and

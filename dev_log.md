@@ -732,3 +732,14 @@
 - Adbyby identity patch present: source=true, test=true, checker=true, PID-race fixtures=3.
 - Next implementation: remove ZeroTier's disabled BusyBox readlink dependency with stat device:inode identity and race regressions.
 - No local build or hardware test result is claimed.
+
+
+---
+
+## 2026-12-07 — Align AliDDNS CA trust contract with readlink-free installer
+
+- Base main/product-source SHA: `fd7766e941b4995d0880ea8f198aa7854cc8fa63`; resulting commit SHA: THIS COMMIT. Changed paths: `scripts/check_aliddns_api_transport.py`, `SESSION_HANDOFF.md`, `dev_log.md`.
+- The CA installer on the base SHA already avoids the disabled BusyBox `readlink` applet: it resolves each staged hash link against staged non-symlink regular files using BusyBox-compatible `test -ef`. The shell regression verifies the published link resolves to the staged certificate and traps any readlink invocation.
+- Exact-head AliDDNS run #47733021456 failed only in the final Python source contract because it still required the removed `copyscripts_ca_link_target=$(readlink ...)` expression. All prior shell syntax and runtime regression steps passed, including CA trust-store bootstrap, CA/default-seed status, and the readlink-call counter. Updated the checker to require regular-file candidate filtering, inode-equivalence validation, no installer readlink call, and the zero-call regression assertion.
+- Local checkout/shell execution was unavailable and NOT RUN. The updated checker and documentation require exact-SHA Actions validation on the resulting commit; no firmware build or hardware result is inferred.
+- At handoff: Process lifecycle regression #47733021380 was in progress on `fd7766e941b4995d0880ea8f198aa7854cc8fa63`; XY-C1 #47733021412 was building on the same SHA with TRX/artifact stages pending. HTTPD #47733021453, FRP #47733021468, Adbyby #47733021350 and Process inventory #47733021478 were completed/success on `fd7766e941b4995d0880ea8f198aa7854cc8fa63`.
