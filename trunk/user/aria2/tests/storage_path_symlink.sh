@@ -167,7 +167,10 @@ if aria_load_or_create_rpc_secret; then
 else
     secret_status=$?
     secret_trace=$(tr '\n' ',' < "$ARIA_SECRET_TEST_LOG")
-    fail "visible RPC secret was not recovered on the next startup (status=$secret_status trace=$secret_trace)"
+    secret_file_bytes=$(wc -c < "$ARIA_SECRET_TEST_FILE" | tr -d ' ')
+    secret_hex_bytes=$(LC_ALL=C tr -cd '0123456789abcdef' < "$ARIA_SECRET_TEST_FILE" | wc -c | tr -d ' ')
+    secret_last_byte=$(tail -c 1 "$ARIA_SECRET_TEST_FILE" | od -An -tu1 | tr -d ' ')
+    fail "visible RPC secret was not recovered on the next startup (status=$secret_status trace=$secret_trace bytes=$secret_file_bytes hex_bytes=$secret_hex_bytes last_byte=$secret_last_byte)"
 fi
 [ "$(cat "$ARIA_SECRET_TEST_LOG")" = "$(printf 'exists 7 aria2.rpc-secret\nensure 7 aria2.rpc-secret 0600\nread 7 aria2.rpc-secret 600')" ] ||
     fail "existing RPC secret was read before durability was repaired"

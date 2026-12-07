@@ -1,3 +1,11 @@
+## 2026-12-08 — Inspect Aria2 RPC secret fixture byte shape on read failure
+
+- Exact parent `982dc137ebbd76cc5729ea82cd432c32f100518c`: USB hotplug #47888434908 passed the prior heredoc expansion defect but next-start recovery still returned status 1 after `exists → ensure → read`. The production parser therefore rejected the mock secret bytes after the helper read; this is beyond the original quoting defect.
+- Added non-secret diagnostics to that regression failure: total file bytes, count of lowercase-hex bytes, and final byte value. It never prints the secret itself and does not alter the fail-closed assertion. Use the next exact-head failure output to distinguish malformed fixture data from a production parser issue.
+- Parent Aria2 build/path #47888435114 was still IN_PROGRESS at last check; USB hotplug #47888434908 FAILED at recovery; AI handoff #47888435044, Process inventory #47888435109, MiniUPnP UDP/NFQUEUE/select and 802.1x passed on exact parent SHA. No L3/L4 claim.
+
+---
+
 ## 2026-12-08 — Add Aria2 RPC secret recovery failure diagnostics
 
 - Exact parent `286976d96bbb9c488fa86bb872a649e1ebc306f7`: after fixing the quoted-heredoc expansion, exact-head USB hotplug #47887839259 progressed further but still failed at “visible RPC secret was not recovered on the next startup”; the dedicated Aria2 workflow #47887839331 was still running at observation.
