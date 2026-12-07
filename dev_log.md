@@ -1,3 +1,11 @@
+## 2026-12-07 — Correct SIT test-registration checker regex escaping
+
+- Review caught that the newly added Python raw regex patterns used doubled backslashes, which would match literal backslashes instead of whitespace and could not find the newline in `int\\nmain(void)`. Corrected the patterns to single-backslash escapes before claiming the guard verified.
+- Exact parent `dbabc53de604ae8a3f6e7f66af9eeb300d995a7e` had AI handoff #47900226989 and NVRAM transaction audit #47900226930 queued; no WAN6 workflow run was returned. This commit still requires exact-SHA workflow validation.
+- L3 full MIPS/uClibc firmware/TRX and L4 physical-router/mounted-filesystem remain NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Guard WAN6 SIT regression test registration
 
 - The SIT identity test runner invoked `test_sit_route4_cleanup_rejects_malformed_record_without_mutation()` twice. Removed the duplicate call and extended `check_wan6_sit_identity_rollback.py` to require every `test_*` definition to be invoked exactly once from `main()`, catching both duplicates and omissions.

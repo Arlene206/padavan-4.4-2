@@ -83,10 +83,10 @@ def main() -> None:
     assert "publish_address(context, previous_address)" in POLICY
     assert "fake_sit_lan_addr6_publish" in TEST
     assert "test_sit_lan_addr6_publish_failure_is_reported" in TEST
-    test_definitions = re.findall(r"(?m)^static void\\s+(test_[A-Za-z0-9_]+)\\s*\\(", TEST)
-    test_main = function_body(TEST, "int\\nmain(void)")
+    test_definitions = re.findall(r"(?m)^static void\s+(test_[A-Za-z0-9_]+)\s*\(", TEST)
+    test_main = function_body(TEST, "int\nmain(void)")
     test_invocations = re.findall(
-        r"(?m)^\\s*(test_[A-Za-z0-9_]+)\\s*\\(\\s*\\)\\s*;",
+        r"(?m)^\s*(test_[A-Za-z0-9_]+)\s*\(\s*\)\s*;",
         test_main,
     )
     assert test_definitions, "SIT identity regression file must define test cases"

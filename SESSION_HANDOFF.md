@@ -2,7 +2,7 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; continue on `main` only. Current main before the WAN6 SIT regression-registration guard: `3c592a76a5029e886604c675043c3513cc81874a`.
+- Repository: `Arlene206/padavan-4.4-2`; continue on `main` only. Current parent before the Python regex escaping correction: `dbabc53de604ae8a3f6e7f66af9eeb300d995a7e`.
 - Completed storage/startup tasks: `567a1f84` and `828290d9` factory seeding; `a22c14fc` autostart publication; `24adf614` AP script migration race; `d55777f2` executable migration helper; `5677e04e` AdGuardHome default config no-replace publication. Do not repeat these audits.
 - Direct production `storage_file` callers are Aria2 and Transmission; those audits are complete.
 - Backup branch `backup/pre-plugin-overhaul-2026-11-14` remains frozen at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it. PR #1 is historical, closed and unmerged.
@@ -11,15 +11,20 @@
 
 ## Active task
 
-### WAN6 SIT regression registration and AdGuardHome CI follow-up
+### Verify WAN6 SIT test-registration contract
 
-- The AdGuardHome resolver implementation in `5f989580` uses BusyBox `mv -fT` for both candidate publication and rollback, with injected symlink-to-directory races. Commit `3c592a76` corrected the two static-checker ordering lookups to match those exact commands.
-- Exact `3c592a76` AdGuardHome config #47899916845 and MiniUPnP NFQUEUE #47899914906 ended `startup_failure` with no jobs. This is runner startup failure, not a source/test FAIL or PASS.
-- Runs from parent `5f989580` remained queued at the last check: config #47899793002, AI handoff #47899793065, MiniUPnP select #47899793115 and XY-C1 #47899793042. They are not results for current main and must not be carried forward.
-- This slice removes a duplicate call to `test_sit_route4_cleanup_rejects_malformed_record_without_mutation()` and adds a source-contract guard requiring every `test_*` function in `wan6_identity_policy.c` to be invoked exactly once from `main()`.
-- Exact new-SHA WAN6 native-route, WAN6 sixrd/SIT identity, WAN route-status and AI handoff Actions must be checked. L3 full MIPS/uClibc firmware/TRX and L4 router/mounted-filesystem validation remain NOT VERIFIED.
+- Commit `dbabc53d` removed the duplicate invocation of `test_sit_route4_cleanup_rejects_malformed_record_without_mutation()` and added a static check that all `test_*` definitions are invoked exactly once.
+- Review of the committed checker found its Python raw regex patterns were accidentally written with doubled backslashes, so the intended whitespace and newline patterns would not match. This follow-up changes them to single-backslash regex escapes; the previous checker version has not been validated by a CI job.
+- Exact `dbabc53d` Actions returned AI handoff #47900226989 and NVRAM transaction audit #47900226930 as QUEUED. No WAN6 workflow result appeared in the exact-commit query; do not infer compilation or test status from that absence.
+- AdGuardHome config #47899916845 and MiniUPnP NFQUEUE #47899914906 on `3c592a76` ended `startup_failure` with no jobs. Older `5f989580` workflows #47899793002/#47899793065/#47899793115/#47899793042 were still queued at the last inspection; they are not results for current main.
+- Verify exact new-SHA WAN6 native-route, sixrd/SIT identity, WAN route-status and AI handoff Actions. L3 firmware/TRX and L4 physical-router/mounted-filesystem validation remain NOT VERIFIED.
 
 ## Exact verification history
+
+- Exact parent `dbabc53de604ae8a3f6e7f66af9eeb300d995a7e`: AI handoff #47900226989 and NVRAM transaction audit #47900226930 were QUEUED. The commit query returned no WAN6 workflow runs, so the new C test-registration guard and its checker were not verified on that SHA. The checker initially contained doubled Python regex backslashes; this commit corrects the raw regexes to the intended single escapes.
+- Exact parent `3c592a76a5029e886604c675043c3513cc81874a`: AdGuardHome config #47899916845 and MiniUPnP NFQUEUE #47899914906 concluded `startup_failure` with empty job lists; no test steps executed. Parent `5f9895800d8d3028040bc6e3d1c0fc0239e462cb` config #47899793002, AI handoff #47899793065, MiniUPnP select #47899793115 and XY-C1 #47899793042 were still queued at the last observation.
+- The preceding commit removes a duplicate SIT regression invocation and adds an exact-once test-registration guard. The WAN6 compile/sanitizer workflows on the corrected checker SHA are the verification gate; no local cross-compiler or router test is claimed.
+
 
 - Exact parent `3c592a76a5029e886604c675043c3513cc81874a`: AdGuardHome config #47899916845 and MiniUPnP NFQUEUE #47899914906 concluded `startup_failure` with empty job lists; no test steps executed. Parent `5f9895800d8d3028040bc6e3d1c0fc0239e462cb` config #47899793002, AI handoff #47899793065, MiniUPnP select #47899793115 and XY-C1 #47899793042 were still queued at the last observation. These statuses do not verify the current head.
 - This commit fixes a duplicated test invocation and makes the SIT integration checker reject duplicate or missing `test_*` registrations. The WAN6 compile/sanitizer workflows on this commit are the verification gate; no local cross-compiler or router test is claimed.
