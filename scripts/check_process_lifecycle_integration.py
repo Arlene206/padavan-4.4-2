@@ -3510,6 +3510,8 @@ ap_monitor_start = ap_script.index(ap_monitor_signature)
 ap_monitor_end = ap_script.index("\n}\n", ap_monitor_start) + 2
 ap_monitor_gate = ap_script[ap_monitor_start:ap_monitor_end]
 assert "if ap_process_snapshot=$(ps); then" in ap_monitor_gate
+assert ap_monitor_gate.count("printf '%s' \"$ap_process_snapshot\"") == 2
+assert "printf '%s\\n' \"$ap_process_snapshot\"" not in ap_monitor_gate
 assert '[ -e /tmp/apc.lock ] || [ -L /tmp/apc.lock ]' in ap_monitor_gate
 assert "ap_script_num=unknown" in ap_monitor_gate
 assert "sh_ezscript_num=unknown" in ap_monitor_gate

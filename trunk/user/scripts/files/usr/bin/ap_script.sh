@@ -470,8 +470,8 @@ ap_refresh_scan_process_counts() {
 	fi
 
 	if ap_process_snapshot=$(ps); then
-		ap_script_num=$(printf '%s\n' "$ap_process_snapshot" | grep -E "[a]p_script.sh" | wc -l)
-		sh_ezscript_num=$(printf '%s\n' "$ap_process_snapshot" | grep -E "[s]h_ezscript.sh" | wc -l)
+		ap_script_num=$(printf '%s' "$ap_process_snapshot" | grep -E "[a]p_script.sh" | wc -l)
+		sh_ezscript_num=$(printf '%s' "$ap_process_snapshot" | grep -E "[s]h_ezscript.sh" | wc -l)
 		case "$ap_script_num:$sh_ezscript_num" in
 			*[!0-9:]*)
 				ap_script_num=unknown

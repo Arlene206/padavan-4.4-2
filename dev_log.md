@@ -1,3 +1,11 @@
+## 2026-12-07 — Count empty AP process snapshots without a synthetic line
+
+- Process lifecycle run #47735441172 on `2f42b1dab54b57c67a17f29a69c054d1c63654a2` passed the one-`ps` assertion after the fixture began invoking `ap_refresh_scan_process_counts()`, then failed `run_case none remove`: a successful `ps` returning no processes left the stale lock behind.
+- Root cause: both process-count pipelines used `printf '%s\\n' "$ap_process_snapshot"`. When the captured snapshot was empty, printf manufactured one blank line and `wc -l` reported 1 for both process types, so the lock could not be classified stale. Changed both pipelines to `printf '%s'`, preserving actual `ps` records while making a truly empty snapshot count as zero. The source contract now requires both non-synthetic pipelines; the existing empty-`ps` regression validates lock removal.
+- Parent main SHA: `cf651f4dc4404f7b5cdec568f0091aa16e853d99`. Exact-head Process lifecycle and XY-C1 Actions are required to validate this production fix. No local shell test or firmware build is claimed.
+
+---
+
 ## 2026-12-07 — Correct AdGuardHome stat target checker quoting
 
 - AdGuardHome process-identity run #47735337619 passed on `11a2231eb952c9154b3672e1481614ca31f4f04a`. Config-security run #47735566636 on `f65e79a574c3da98a0eff5c0b78d190b1a153af6` passed shell syntax and all runtime regressions but failed one final Python source-contract predicate.

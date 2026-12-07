@@ -24,16 +24,16 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Live `main` immediately before this AdGuardHome source-contract predicate repair: `6ce9b7555ec9a2ca0166cf8a29092ea004eaff91`.
+- Live `main` immediately before the AP empty-snapshot process-count fix: `cf651f4dc4404f7b5cdec568f0091aa16e853d99`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (unchanged; do not modify).
-- Root `dev_log.md` had 97 dated entries before this commit and will have 98 after it.
+- Root `dev_log.md` had 98 dated records before this commit and will have 99 after it.
 - No local checkout/compiler is available; local shell tests and firmware builds are NOT RUN.
 
 ## Active task
 
-- AdGuardHome process identity uses BusyBox `stat -c '%N'` twice, preserving exact `/proc/PID/exe` path/target validation, deleted-image handling, argv binding, start_time PID-reuse detection and execve race recheck.
-- Exact process-identity runtime workflow #47735337619 **PASS** on `11a2231eb952c9154b3672e1481614ca31f4f04a`. Config-security workflow #47735566636 on `f65e79a574c3da98a0eff5c0b78d190b1a153af6` passed shell syntax and all runtime tests but failed its final Python matcher because it looked for a double-quoted executable token; this commit fixes that predicate.
-- The AP lock regression invokes its extracted monitor function, but Process workflow #47735441172 exposed a second issue: an empty successful `ps` snapshot is converted into a synthetic blank line by `printf '%s\\n'`, so `wc -l` reports a nonzero process count and the stale lock is retained. Next, remove the synthetic newline in both count pipelines.
+- AP monitor empty-snapshot bug: a successful `ps` with no output became a synthetic blank line through `printf '%s\\n'`, so both `wc -l` process counts were nonzero and the stale lock was retained. Production now counts captured bytes with `printf '%s'`; `scripts/check_process_lifecycle_integration.py` requires both pipelines to avoid the synthetic newline. The existing `run_case none remove` regression exercises the empty result.
+- AdGuardHome checker quoting predicate was corrected in `c43aedd55a3018d2f6dcb3a2c18936c5888037df`; exact config-security run #47736068657 passed on that SHA.
+- Main `cf651f4` includes a preceding test-isolation correction that redirects all AP lock-path observations into the fixture's private temporary directory. Its Process/XY regressions are the current in-progress checks for the resulting base SHA.
 
 ## Completed engineering slices
 
@@ -49,11 +49,10 @@
 
 ## Verification boundary
 
-- AdGuardHome identity runtime #47735337619 **PASS** on `11a2231eb952c9154b3672e1481614ca31f4f04a`.
-- AdGuardHome config security #47735566636: shell syntax and all runtime regressions **PASS**; final Python source contract **FAIL** due a false double-quote matcher. The checker predicate is corrected in this commit; exact-head rerun pending.
-- AP/process regression #47735441172 on `2f42b1dab54b57c67a17f29a69c054d1c63654a2` **FAIL** at the stale-lock-empty-process case; root cause is helper `printf '%s\\n'` producing one synthetic line for an empty `ps` snapshot. The source fix remains pending.
-- Process inventory #47735441159 and XY-C1 #47735441190 concluded **success** on `2f42b1d`, but the XY job skipped Build, TRX verification and artifact upload; this is NOT an L3 firmware validation.
-- No local shell test, MIPS build or physical-router test was performed. L4 remains NOT VERIFIED.
+- AdGuardHome process identity #47735337619 **PASS** on `11a2231`; AdGuardHome config security #47736068657 **PASS** on exact SHA `c43aedd55a3018d2f6dcb3a2c18936c5888037df`.
+- AP process lifecycle regression #47735441172 on `2f42b1d`: **FAIL** at the empty-process stale-lock case; root cause was synthetic blank-line counting. This commit fixes both production pipelines and the source checker; exact-head Process/XY validation is pending.
+- Latest base SHA `cf651f4dc4404f7b5cdec568f0091aa16e853d99`: Process inventory #47736163852 **PASS**; Process lifecycle #47736163715 and XY-C1 #47736163766 were **IN_PROGRESS** at last inspection.
+- No local shell execution, MIPS build or physical-router test was performed. L4 remains NOT VERIFIED; firmware L3 requires Build, TRX and non-empty artifact on the same exact SHA.
 
 ## Cross-session execution mandate
 
@@ -66,15 +65,15 @@ The checkpoint is mandatory; a document edit is conditional. Before context exha
 ## Exact first action for the next GPT
 
 1. Fetch live `main` and frozen backup; verify backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-2. Inspect exact-head AdGuardHome config-security workflow for this source-matcher repair. The prior run passed all shell/runtime steps; only the final checker predicate failed.
-3. Fix the AP empty-snapshot bug: change both monitor process-count pipelines from `printf '%s\\n' "$ap_process_snapshot"` to `printf '%s' "$ap_process_snapshot"` so an empty successful `ps` output produces zero records, not one synthetic blank line. Extend the Process source contract; existing `run_case none remove` covers stale-lock removal.
-4. Check Process/XY Actions on the exact AP source SHA. The earlier XY workflow skipped Build/TRX/artifact and must not be called L3.
-5. Continue source-backed tasks in atomic complete trees; do not claim local shell or hardware validation without evidence.
+2. Inspect Process lifecycle and XY-C1 exact-SHA Actions triggered by this AP fix. Verify `run_case none remove`, the one-`ps` snapshot check, and the new source checker.
+3. Recheck AdGuardHome config-security #47736068657 on `c43aedd` (**PASS**) and preserve its corrected checker predicate.
+4. Continue a separate caller-backed issue if these validations complete; keep one complete tree/commit per logical task.
+5. No local shell, firmware L3, or router L4 claims without actual evidence.
 
 ## Recent main-branch Actions
 
-#47735337619 AdGuardHome process identity: completed/success on `11a2231eb952c9154b3672e1481614ca31f4f04a`.
-#47735566636 AdGuardHome config security: completed/failure on `f65e79a574c3da98a0eff5c0b78d190b1a153af6`; shell/runtime PASS, final source matcher fixed in current commit.
-#47735441172 Process lifecycle regression: completed/failure on `2f42b1dab54b57c67a17f29a69c054d1c63654a2`; AP empty-ps snapshot falsely counted as one line.
-#47735441159 Process inventory: completed/success on `2f42b1d`.
-#47735441190 XY-C1: completed/success on `2f42b1d`, but Build, TRX and artifact steps were skipped (not L3).
+#47736068657 AdGuardHome config security: completed/success on `c43aedd55a3018d2f6dcb3a2c18936c5888037df`.
+#47736163852 Process lifecycle inventory: completed/success on `cf651f4dc4404f7b5cdec568f0091aa16e853d99`.
+#47736163715 Process inventory and lifecycle fail-closed regression: in_progress on `cf651f4`; AP empty-snapshot production fix follows.
+#47736163766 XY-C1 Firmware Validation: in_progress on `cf651f4`.
+#47735441172 earlier Process regression: failed on `2f42b1d` at empty ps snapshot; diagnosis and production correction in current commit.
