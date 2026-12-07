@@ -35,7 +35,7 @@ Implemented and covered in the host workflow:
 - Temporary-file rollback and no-replace publication cleanup now retry transient `unlinkat(EINTR)` with an eight-interruption bound; the host regression preserves an existing destination after source-copy exhaustion and verifies the temporary hardlink is removed before publication returns success.
 - `storage_file_ops_read()` now has a deterministic partial-output-write regression: the test adapter caps pipe writes at three bytes and verifies the complete file arrives intact across multiple short writes. This covers the actual helper-to-pipe CLI path, not only writes to regular files.
 
-- `storage_file_ops_exec(..., preserve_tls_fds=1)` snapshots fd5/fd6 flags and restores them on every returned failure, including failed `execvp()`. Host regressions cover missing config and missing executable after flag clearing; both require exact original descriptor flags and `ENOENT`.
+- `storage_file_ops_exec(..., preserve_tls_fds=1)` snapshots fd5/fd6 flags and restores them on every returned failure, including failed `execvp()`. Host regressions cover missing config and missing executable after flag clearing; both require exact original descriptor flags and `ENOENT`. The same failure path now clears temporary fd-table entries after closing the copies passed to fd3/fd4, preventing a failed `execvp()` from double-closing a descriptor number reused in the meantime; a test shim deliberately reuses that number before returning `ENOENT`.
 
 ## Exact verification history
 
@@ -69,6 +69,8 @@ Implemented and covered in the host workflow:
 - Exact head `f4d1332e5eee344f73e18a50a7d89e3eb428d4a4`: storage-file leaf no-follow regression #47869971853 PASS; USB storage hotplug #47869971904 PASS including all 61 test/build steps (Aria2, Transmission, Optware, MTD rollback and storage caller audits); AI handoff #47869971876 PASS; Process inventory #47869971793 PASS; HTTPD #47869971770 PASS; AP/router #47869971821 PASS; 802.1x #47869972018 PASS; MiniUPnP #47869971846/#47869971710/#47869971954 PASS. XY-C1 #47869971749 and NVRAM #47869971816 were IN_PROGRESS when checked; their final results are not inferred.
 - Exact head `80e330ff6fd0eebb6ed41b795b7af477d1c27e18`: added partial-output-write coverage to the storage-file host suite. Storage-file ASan/UBSan #47870553662, AI handoff #47870553610, Process #47870553531 and sibling workflows were still IN_PROGRESS at observation time; the full USB hotplug workflow did not appear in this exact-head run list.
 
+- Exact head `7bd88bd6a2ecb1983ffb0f4e7fe32bc9c71f3f3c`: storage-file regression #47870955018 PASS; USB hotplug #47870954821 PASS; AI handoff #47870954932 PASS; Process inventory #47870954908 PASS; NVRAM audit #47870954902 PASS; HTTPD #47870955024 PASS; AP/router #47870954850 PASS; 802.1x #47870955014 PASS; MiniUPnP #47870954927/#47870954913/#47870954982 PASS. XY-C1 firmware build #47870955009 was still IN_PROGRESS at last check.
+
 ## Verification boundary
 
 - L1/L2 CI validates upstream Linux Aria2 1.37.0 patch application, compilation and the listed host regressions; the cross-link smoke checks that the published MIPS/uClibc toolchain can compile and link the pinned helper API.
@@ -77,9 +79,9 @@ Implemented and covered in the host workflow:
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` once and inspect exact-head storage-file/USB/AI Actions for the TLS descriptor rollback change. Require both child-process failure cases (missing config before descriptor installation; missing executable after fd3/fd4 installation) to prove fd5/fd6 regain their original `FD_CLOEXEC` flags and preserve `ENOENT`. Also require C99/`-Werror`/ASan/UBSan and the complete USB storage hotplug suite to pass.
-2. If any exact-head job fails, inspect its failed step log and fix the demonstrated issue; do not transfer results between SHAs. PENDING checks do not block independent work.
-3. On PASS, continue the production storage/configuration audit at the caller boundary: parent-directory durability after atomic rename/link, and rollback/error semantics. Partial output writes are now covered on the helper-to-pipe path.
+1. Fetch live `main` and inspect exact-head storage-file ASan/UBSan, USB hotplug, and AI handoff runs for the TLS restore plus stale-descriptor close fix. Require the two TLS failure scenarios and the execvp descriptor-reuse probe to pass under `-Werror` and sanitizers.
+2. Repair only exact-SHA failures from their job logs; pending workflows do not block independent work.
+3. Continue the durability audit: confirm directory-fsync support/semantics across JFFS2, UBIFS, ext2, VFAT and YAFFS2 and avoid breaking external/FUSE-backed `/mnt/aria` filesystems before adding post-publication directory sync.
 4. Preserve the frozen backup and use one atomic non-forced compare-and-swap commit per logical slice. Firmware/TRX L3 and physical-router L4 remain NOT VERIFIED.
 
 # Cross-session execution mandate

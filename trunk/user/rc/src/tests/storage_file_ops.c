@@ -17,6 +17,8 @@ static unsigned int injected_unlinkat_eintr;
 static unsigned int observed_unlinkat_eintr;
 static size_t test_write_chunk_limit;
 static unsigned int observed_partial_writes;
+static int inject_execvp_reuse_closed_fd;
+static int execvp_reused_fd = -1;
 
 ssize_t storage_file_ops_test_read(int fd, void *buffer, size_t count)
 {
@@ -58,6 +60,22 @@ int storage_file_ops_test_unlinkat(int parent_fd, const char *name, int flags)
 		return -1;
 	}
 	return unlinkat(parent_fd, name, flags);
+}
+
+int storage_file_ops_test_execvp(const char *file, char *const argv[])
+{
+	int temporary_fd;
+
+	if (!inject_execvp_reuse_closed_fd)
+		return execvp(file, argv);
+	temporary_fd = open("/dev/null", O_RDONLY | O_CLOEXEC);
+	if (temporary_fd < 0)
+		return -1;
+	execvp_reused_fd = fcntl(temporary_fd, F_DUPFD_CLOEXEC, 32);
+	if (close(temporary_fd) != 0 || execvp_reused_fd < 0)
+		return -1;
+	errno = ENOENT;
+	return -1;
 }
 
 void storage_file_ops_test_before_open(int parent_fd, const char *name)
@@ -359,6 +377,8 @@ storage_file_ops_tls_flags_restore_case(int root_fd, int fail_before_exec)
 		    (key_flags & FD_CLOEXEC) == 0)
 			_exit(75);
 
+		execvp_reused_fd = -1;
+		inject_execvp_reuse_closed_fd = !fail_before_exec;
 		if (fail_before_exec) {
 			result = storage_file_ops_exec(
 				root_fd, "missing-tls-config", "session-tls-fail",
@@ -368,12 +388,20 @@ storage_file_ops_tls_flags_restore_case(int root_fd, int fail_before_exec)
 				root_fd, "input", "session-tls-exec-fail", "-",
 				0, 1, command);
 		}
+		inject_execvp_reuse_closed_fd = 0;
 		saved_errno = errno;
 		if (result != -1 || saved_errno != ENOENT)
 			_exit(76);
 		if (fcntl(5, F_GETFD) != cert_flags ||
 		    fcntl(6, F_GETFD) != key_flags)
 			_exit(77);
+		if (!fail_before_exec) {
+			if (execvp_reused_fd < 0 ||
+			    fcntl(execvp_reused_fd, F_GETFD) < 0)
+				_exit(78);
+			if (close(execvp_reused_fd) != 0)
+				_exit(79);
+		}
 		_exit(0);
 	}
 	if (waitpid(child, &child_status, 0) != child ||

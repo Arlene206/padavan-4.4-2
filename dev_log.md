@@ -1,3 +1,12 @@
+## 2026-12-07 — Avoid double-close after failed storage exec
+
+- Review of the TLS-fd rollback change found that temporary high-numbered config/session/log descriptors were closed before `execvp()`, but their numeric values remained in `opened[]`. Because an `execvp()` failure now reaches common cleanup, that cleanup could close the stale numbers a second time after libc had reused one.
+- The handoff loop now sets each `opened[]` slot to `-1` immediately after closing it. A test-only `execvp` shim deliberately allocates a fresh descriptor at the released high-numbered slot and returns `ENOENT`; the regression verifies that descriptor remains open while fd5/fd6 TLS flags are restored.
+- Parent `7bd88bd6a2ecb1983ffb0f4e7fe32bc9c71f3f3c`: storage-file, USB hotplug, AI handoff, NVRAM, Process, HTTPD, AP/router, 802.1x and MiniUPnP workflows PASS. XY-C1 firmware build remained IN_PROGRESS at observation time.
+- Exact-head storage-file ASan/UBSan, USB hotplug and AI handoff checks are pending; full firmware/TRX L3 and physical-router L4 remain NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Restore TLS descriptor flags when storage exec fails
 
 - Audited `storage_file_ops_exec(..., preserve_tls_fds=1)`: it cleared `FD_CLOEXEC` on inherited TLS certificate/key descriptors 5/6 before opening the managed config/session. If either open, permission change, descriptor installation, or the final execvp failed, the function returned with those original descriptors still inheritable. A caller that continued or launched another child could unintentionally disclose certificate/key handles.

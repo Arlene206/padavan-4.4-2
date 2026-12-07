@@ -27,13 +27,16 @@ extern void storage_file_ops_test_before_publish(int parent_fd, const char *name
 extern ssize_t storage_file_ops_test_read(int fd, void *buffer, size_t count);
 extern ssize_t storage_file_ops_test_write(int fd, const void *buffer, size_t count);
 extern int storage_file_ops_test_unlinkat(int parent_fd, const char *name, int flags);
+extern int storage_file_ops_test_execvp(const char *file, char *const argv[]);
 #define STORAGE_FILE_OPS_READ(fd, buffer, count) storage_file_ops_test_read((fd), (buffer), (count))
 #define STORAGE_FILE_OPS_WRITE(fd, buffer, count) storage_file_ops_test_write((fd), (buffer), (count))
 #define STORAGE_FILE_OPS_UNLINKAT(fd, name, flags) storage_file_ops_test_unlinkat((fd), (name), (flags))
+#define STORAGE_FILE_OPS_EXECVP(file, argv) storage_file_ops_test_execvp((file), (argv))
 #else
 #define STORAGE_FILE_OPS_READ read
 #define STORAGE_FILE_OPS_WRITE write
 #define STORAGE_FILE_OPS_UNLINKAT unlinkat
+#define STORAGE_FILE_OPS_EXECVP execvp
 #endif
 
 #define STORAGE_FILE_OPS_TEMP_NAME_MAX 96
@@ -574,10 +577,14 @@ storage_file_ops_exec(int parent_fd, const char *config_name,
 	}
 	if (file_count == 2 && !preserve_tls_fds)
 		(void)close(inherited[2]);
-	for (index = 0; index < file_count; ++index)
-		close(opened[index]);
+	for (index = 0; index < file_count; ++index) {
+		/* Clear the slot after closing: execvp failure returns here, and the
+		 * descriptor number may already have been reused by libc or a hook. */
+		(void)close(opened[index]);
+		opened[index] = -1;
+	}
 
-	execvp(command[0], command);
+	STORAGE_FILE_OPS_EXECVP(command[0], command);
 
 fail:
 	{
