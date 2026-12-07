@@ -433,13 +433,13 @@ require('aliddns_expected_uid="$(id -u 2>/dev/null)" || return 2' in keeper_pid_
         'aliddns_final_uid="$(stat -c %u "$aliddns_proc_root/$aliddns_pid" 2>/dev/null)"' in keeper_pid_matches and
         '[ "$aliddns_final_uid" = "$aliddns_expected_uid" ] || return 2' in keeper_pid_matches and
         'aliddns_start_time_after="$(aliddns_keeper_read_start_time' in keeper_pid_matches and
-        'aliddns_process_args="$(tr ' in keeper_pid_matches and
-        'case "' in keeper_pid_matches and
-        '$aliddns_process_args' in keeper_pid_matches and
-        '$scriptfilepath' in keeper_pid_matches and
-        'keep' in keeper_pid_matches and
-        'case "' + chr(10) + '$aliddns_process_args' + chr(10) + '" in' in keeper_pid_matches and
-        'keep' + chr(10) + '") return 0 ;;' in keeper_pid_matches and
+        'aliddns_process_separator_bytes="$(LC_ALL=C tr -cd ' in keeper_pid_matches and
+        'aliddns_process_separator="$(printf ' in keeper_pid_matches and
+        'aliddns_process_args="$(LC_ALL=C tr ' in keeper_pid_matches and
+        '[ -n "$aliddns_process_args" ] || return 1' in keeper_pid_matches and
+        'case "$aliddns_process_args" in' in keeper_pid_matches and
+        '$aliddns_process_separator$scriptfilepath' in keeper_pid_matches and
+        'keep$aliddns_process_separator") return 0 ;;' in keeper_pid_matches and
         '"$aliddns_pid" != "$$"' in keeper_pid_matches and
         'aliddns_proc_root' in keeper_pid_matches and
         'return 2' in keeper_pid_matches and
@@ -507,6 +507,8 @@ for marker in (
     "AliDDNS keeper discovery refuses incomplete /proc visibility: PASS",
         "AliDDNS cmdline read errors remain UNKNOWN and block false ABSENT stop results: PASS",
         "AliDDNS newline-containing argv cannot spoof NUL-separated keeper arguments: PASS",
+        "AliDDNS trailing empty argv cannot impersonate the final keep token: PASS",
+        "AliDDNS empty kernel-thread cmdline remains a definite non-match: PASS",
         "AliDDNS foreign-UID process cannot impersonate keeper identity: PASS",
         "AliDDNS PID owner change during argv sampling remains UNKNOWN: PASS",
     "AliDDNS stop/status bypass configuration NVRAM bootstrap: PASS",

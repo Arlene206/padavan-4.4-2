@@ -1,3 +1,11 @@
+## 2026-12-07 — Preserve trailing empty argv in AliDDNS keeper identity
+
+- A source-backed edge case showed that converting procfs NUL separators to LF and storing the result in shell command substitution loses every trailing LF. A process with argv `sh, scriptfilepath, keep, ""` therefore collapsed to the same shell string as the valid keeper `sh, scriptfilepath, keep` and could be misidentified during status/stop.
+- Map NUL to a non-whitespace SOH separator instead, reject literal SOH in raw argv so the delimiter remains unambiguous, require a non-empty cmdline to retain its final NUL, and match the exact final `scriptfilepath` + `keep` arguments. Empty cmdline remains a definite non-match because it is normal for kernel threads. Update the PID-reuse test shim for NUL→SOH and add regressions for trailing-empty argv and empty cmdline while preserving PID 101 as the sole keeper.
+- Parent main: `0be704de7840081b42c9a8dee3015fa386282955`. Exact AliDDNS transport/lifecycle, Process and XY-C1 Actions will verify this slice. No local target-router result is claimed.
+
+---
+
 ## Procfs cmdline read semantics
 
 - Do not gate `/proc/PID/cmdline` on `test -s`: procfs reports zero stat size even when data is readable. All process identity code must classify from actual bytes.

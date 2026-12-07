@@ -1285,6 +1285,47 @@ rm -rf "$PROC_ROOT/107"
 echo "AliDDNS newline-containing argv cannot spoof NUL-separated keeper arguments: PASS"
 
 
+# Command substitution must not erase an empty trailing argv after "keep".
+# A real keeper has exactly one NUL terminating the final non-empty argument.
+mkdir -p "$PROC_ROOT/111"
+write_proc_stat 111 1110
+printf 'sh\000%s\000keep\000\000' "$scriptfilepath" > "$PROC_ROOT/111/cmdline"
+trailing_empty_status=0
+if aliddns_keeper_pid_matches 111 "$PROC_ROOT"; then
+	echo "keeper matcher accepted an extra empty argument after keep" >&2
+	exit 1
+else
+	trailing_empty_status=$?
+fi
+[ "$trailing_empty_status" -eq 1 ] || {
+	echo "extra trailing argv returned $trailing_empty_status instead of a confirmed non-match" >&2
+	exit 1
+}
+
+# Empty cmdline is normal for kernel threads and must not poison the full scan.
+mkdir -p "$PROC_ROOT/112"
+write_proc_stat 112 1120
+: > "$PROC_ROOT/112/cmdline"
+empty_cmdline_status=0
+if aliddns_keeper_pid_matches 112 "$PROC_ROOT"; then
+	echo "empty cmdline was accepted as a keeper" >&2
+	exit 1
+else
+	empty_cmdline_status=$?
+fi
+[ "$empty_cmdline_status" -eq 1 ] || {
+	echo "empty cmdline returned $empty_cmdline_status instead of a definite non-match" >&2
+	exit 1
+}
+aliddns_find_keeper_pids
+[ "$ALIDDNS_KEEPER_PIDS" = "101" ] || {
+	echo "empty/trailing-empty argv fixture changed the exact keeper PID set" >&2
+	exit 1
+}
+rm -rf "$PROC_ROOT/111" "$PROC_ROOT/112"
+echo "AliDDNS trailing empty argv cannot impersonate the final keep token: PASS"
+echo "AliDDNS empty kernel-thread cmdline remains a definite non-match: PASS"
+
 # PID reuse during cmdline sampling must not combine one process generation's
 # argv with the replacement process's start_time.
 mkdir -p "$PROC_ROOT/108"
@@ -1294,7 +1335,7 @@ ALIDDNS_TEST_REAL_TR="$(command -v tr)" || { echo "tr utility is unavailable" >&
 ALIDDNS_RACE_TRIGGER="$TEST_DIR/aliddns-race-trigger"
 rm -f "$ALIDDNS_RACE_TRIGGER"
 tr() {
-	if [ "$#" -eq 2 ] && [ "$1" = '\000' ] && [ "$2" = '\n' ] &&
+	if [ "$#" -eq 2 ] && [ "$1" = '\000' ] && [ "$2" = '\001' ] &&
 	   [ ! -e "$ALIDDNS_RACE_TRIGGER" ]; then
 		ALIDDNS_RACE_OLD_ARGS=$("$ALIDDNS_TEST_REAL_TR" "$@") || return $?
 		: > "$ALIDDNS_RACE_TRIGGER"

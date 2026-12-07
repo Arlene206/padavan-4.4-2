@@ -753,12 +753,34 @@ aliddns_keeper_pid_matches() {
 			;;
 		*) return 1 ;;
 	esac
-	aliddns_process_args="$(tr '\000' '\n' < "$aliddns_proc_root/$aliddns_pid/cmdline" 2>/dev/null)" || {
+	# Command substitution strips trailing LF bytes. Map NUL separators to
+	# SOH instead, and reject literal SOH in argv so the encoding stays unique.
+	aliddns_process_separator_bytes="$(LC_ALL=C tr -cd '\001' < "$aliddns_proc_root/$aliddns_pid/cmdline" 2>/dev/null)" || {
 		if [ -d "$aliddns_proc_root/$aliddns_pid" ]; then
 			return 2
 		fi
 		return 1
 	}
+	[ -z "$aliddns_process_separator_bytes" ] || return 1
+	aliddns_process_separator="$(printf '\001')"
+	aliddns_process_args="$(LC_ALL=C tr '\000' '\001' < "$aliddns_proc_root/$aliddns_pid/cmdline" 2>/dev/null)" || {
+		if [ -d "$aliddns_proc_root/$aliddns_pid" ]; then
+			return 2
+		fi
+		return 1
+	}
+	# Empty cmdline is normal for kernel threads and is a definite non-match.
+	[ -n "$aliddns_process_args" ] || return 1
+	# A non-empty procfs cmdline read must retain its final NUL terminator.
+	case "$aliddns_process_args" in
+		*"$aliddns_process_separator") ;;
+		*)
+			if [ -d "$aliddns_proc_root/$aliddns_pid" ]; then
+				return 2
+			fi
+			return 1
+			;;
+	esac
 	if aliddns_final_uid="$(stat -c %u "$aliddns_proc_root/$aliddns_pid" 2>/dev/null)"; then
 		:
 	else
@@ -770,16 +792,10 @@ aliddns_keeper_pid_matches() {
 	[ "$aliddns_final_uid" = "$aliddns_expected_uid" ] || return 2
 	aliddns_start_time_after="$(aliddns_keeper_read_start_time "$aliddns_pid" "$aliddns_proc_root")" || return $?
 	[ "$aliddns_start_time_after" = "$aliddns_start_time_before" ] || return 2
-	# Command substitution strips trailing newlines, so append one here
-	# to preserve the final argv boundary when matching the "keep" token.
-	# "keep" must be the final argument, not merely a substring prefix.
-	case "
-$aliddns_process_args
-" in
-		*"
-$scriptfilepath
-keep
-") return 0 ;;
+	# The non-whitespace separator survives command substitution, so a
+	# trailing empty argv remains visible and cannot impersonate final "keep".
+	case "$aliddns_process_args" in
+		*"$aliddns_process_separator$scriptfilepath${aliddns_process_separator}keep$aliddns_process_separator") return 0 ;;
 	esac
 	return 1
 }
