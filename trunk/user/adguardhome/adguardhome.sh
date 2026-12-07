@@ -747,6 +747,42 @@ start_adg(){
   return 1
 }
 
+# Revalidate the exact service argv independently of executable identity.
+# execve() can preserve PID/start_time and even reuse the same executable inode
+# while replacing argv; the signal gate therefore needs a final cmdline sample.
+adg_process_cmdline_matches() {
+  adg_cmdline_pid="$1"
+  adg_cmdline_dir="$ADG_PROC_ROOT/$adg_cmdline_pid"
+  [ -r "$adg_cmdline_dir/cmdline" ] &&
+    [ -f "$adg_cmdline_dir/cmdline" ] &&
+    [ -s "$adg_cmdline_dir/cmdline" ] || {
+      [ -d "$adg_cmdline_dir" ] || return 1
+      return 2
+    }
+  adg_cmdline_config="${ADG_CONFIG_FILE:-/etc/storage/adg.sh}"
+  tr '\000' '\n' < "$adg_cmdline_dir/cmdline" 2>/dev/null |
+    awk -v config="$adg_cmdline_config" -v workdir="$ADG_WORKDIR" '
+      NR == 1 {
+        executable = $0
+        sub(/^.*\//, "", executable)
+        if (executable != "AdGuardHome")
+          invalid = 1
+        next
+      }
+      NR == 2 { if ($0 != "-c") invalid = 1; next }
+      NR == 3 { if ($0 != config) invalid = 1; next }
+      NR == 4 { if ($0 != "-w") invalid = 1; next }
+      NR == 5 { if ($0 != workdir) invalid = 1; next }
+      NR == 6 { if ($0 != "-v") invalid = 1; next }
+      { invalid = 1 }
+      END {
+        if (NR == 6 && !invalid)
+          exit 0
+        exit 1
+      }
+    '
+}
+
 # pidof only enumerates candidates. Bind each one to the installed binary,
 # the service's exact argument tuple and the kernel PID start_time.
 adg_read_process_start_time() {
@@ -807,32 +843,11 @@ adg_process_identity() {
     *) return 1 ;;
   esac
 
-  [ -r "$adg_identity_dir/cmdline" ] &&
-    [ -f "$adg_identity_dir/cmdline" ] &&
-    [ -s "$adg_identity_dir/cmdline" ] || return 2
-  adg_identity_config="${ADG_CONFIG_FILE:-/etc/storage/adg.sh}"
-  if ! tr '\000' '\n' < "$adg_identity_dir/cmdline" 2>/dev/null |
-    awk -v config="$adg_identity_config" -v workdir="$ADG_WORKDIR" '
-      NR == 1 {
-        executable = $0
-        sub(/^.*\//, "", executable)
-        if (executable != "AdGuardHome")
-          invalid = 1
-        next
-      }
-      NR == 2 { if ($0 != "-c") invalid = 1; next }
-      NR == 3 { if ($0 != config) invalid = 1; next }
-      NR == 4 { if ($0 != "-w") invalid = 1; next }
-      NR == 5 { if ($0 != workdir) invalid = 1; next }
-      NR == 6 { if ($0 != "-v") invalid = 1; next }
-      { invalid = 1 }
-      END {
-        if (NR == 6 && !invalid)
-          exit 0
-        exit 1
-      }
-    '; then
-    return 1
+  if adg_process_cmdline_matches "$adg_identity_pid"; then
+    :
+  else
+    adg_identity_cmdline_status=$?
+    return "$adg_identity_cmdline_status"
   fi
 
   # start_time is unchanged by execve(); confirm /proc/PID/exe still names
@@ -842,6 +857,15 @@ adg_process_identity() {
     return 1
   }
   [ "$adg_identity_recheck_exe" = "$adg_identity_exe" ] || return 1
+
+  # Confirm argv still names this exact service after the final executable
+  # observation. PID/start_time alone cannot detect same-inode execve argv swaps.
+  if adg_process_cmdline_matches "$adg_identity_pid"; then
+    :
+  else
+    adg_identity_cmdline_status=$?
+    return "$adg_identity_cmdline_status"
+  fi
 
   adg_identity_recheck_start=$(adg_read_process_start_time "$adg_identity_pid") || return $?
   [ "$adg_identity_recheck_start" = "$adg_identity_start" ] || return 1

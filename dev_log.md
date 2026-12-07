@@ -1,3 +1,13 @@
+## 2026-12-07 — Revalidate AdGuardHome argv after same-inode execve
+
+- AdGuardHome process identity already bracketed executable and argv inspection with PID start_time and rechecked the executable inode, but it did not re-read argv after that final executable observation. An `execve()` of the same executable can retain PID, start_time and inode while replacing the command-line tuple, allowing the first argv snapshot to become stale before a signal.
+- Added `adg_process_cmdline_matches()` and require exact `-c/-w/-v` argv both before and after the final executable stat. Added a deterministic test that mutates only `/proc/PID/cmdline` during the second `stat -c '%N'` observation while retaining the same PID/start_time and executable target; the identity must then be rejected. The Python source checker pins both argv validations and their order.
+- Also repaired the exact-source AI handoff validator failure from parent `39e156e11b775fb0d736b21f8351501f7527a382` by restoring the mandatory end-of-session checkpoint contract in `SESSION_HANDOFF.md`.
+- Legacy PR #1 (17 commits, closed/unmerged) was audited: its CA staging and HMAC-stdin functionality are already represented by newer expanded current-main implementations; no stale commits were cherry-picked.
+- Parent main SHA: `39e156e11b775fb0d736b21f8351501f7527a382`. No local shell test or hardware test was run; AdGuardHome, AI handoff and XY-C1 exact-head Actions are required.
+
+---
+
 ## 2026-12-07 — Reject loopback addresses as ZeroTier Moon endpoints
 
 - The Moon stable-endpoint validator already rejected unspecified `0/8`, multicast/reserved `224/4` and `240/4`, and host values with a zero final octet, but accepted the entire `127/8` loopback block. A Moon endpoint is published for remote peers; loopback addresses are not remotely routable and therefore cannot serve as a stable endpoint.

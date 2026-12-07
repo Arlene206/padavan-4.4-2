@@ -950,6 +950,34 @@ for TEST_ADG_PROC_CASE in wrong-exe wrong-argv; do
 	[ ! -s "$TEST_ADG_PID_LOG" ] || fail "AdGuardHome signalled a same-name unowned process: $TEST_ADG_PROC_CASE"
 done
 
+done
+
+# execve() can keep the PID generation and executable inode while replacing
+# argv. Change only the procfs cmdline during the second executable sample;
+# the final identity read must reject the now-unowned invocation.
+(
+  adg_test_add_proc_pid 24700 "$ADG_EXECUTABLE" "${ADG_CONFIG_FILE:-/etc/storage/adg.sh}" 2400
+  TEST_ADG_EXEC_STAT_COUNT=0
+  stat() {
+    if [ "$1" = "-c" ] && [ "$2" = "%N" ] &&
+       [ "$3" = "$ADG_PROC_ROOT/24700/exe" ]; then
+      TEST_ADG_EXEC_STAT_COUNT=$((TEST_ADG_EXEC_STAT_COUNT + 1))
+      if [ "$TEST_ADG_EXEC_STAT_COUNT" -eq 2 ]; then
+        printf 'AdGuardHome\0-c\0%s\0-w\0%s\0-v\0' \
+          "$TEST_TMP/decoy.yml" "$ADG_WORKDIR" > "$ADG_PROC_ROOT/24700/cmdline"
+      fi
+    fi
+    /usr/bin/stat "$@"
+  }
+  if adg_process_identity 24700; then
+    exit 1
+  else
+    adg_test_argv_race_status=$?
+  fi
+  [ "$adg_test_argv_race_status" -eq 1 ] || exit 1
+  [ "$TEST_ADG_EXEC_STAT_COUNT" -eq 2 ] || exit 1
+) || fail "same-executable execve argv change after initial read was accepted"
+
 # Matching executable with malformed proc metadata is UNKNOWN, not a reason
 # to signal or clear the managed work directory.
 : > "$TEST_ADG_KILL_LOG"
@@ -1211,6 +1239,7 @@ fi
   TEST_ADG_SLEEP_FAIL=0
 ) || fail "AdGuardHome detached startup postcondition or fail-closed rollback failed"
 
+echo "AdGuardHome same-executable execve argv revalidation: PASS"
 echo "AdGuardHome command argv quoting and metacharacter safety: PASS"
 echo "AdGuardHome stop signals only validated PID snapshots: PASS"
 echo "AdGuardHome detached startup RUNNING postcondition, timeout rollback and UNKNOWN preservation: PASS"

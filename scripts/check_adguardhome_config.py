@@ -241,6 +241,7 @@ require('if adg_process_state; then' in start and
         start.index('AdGuardHome -c "$adg_file"'),
         "duplicate start must require a validated process inventory before side effects")
 process_identity = function_body(script, "adg_process_identity() {")
+process_cmdline = function_body(script, "adg_process_cmdline_matches() {")
 process_start_time = function_body(script, "adg_read_process_start_time() {")
 process_scan = function_body(script, "adg_process_scan_once() {")
 require('pidof AdGuardHome' in process_state and 'adg_pidof_status' in process_state and
@@ -262,7 +263,12 @@ identity_initial_stat = process_identity.index(
 )
 identity_exe = process_identity.index("stat -c '%N'")
 identity_recheck_exe = process_identity.rindex("stat -c '%N'")
-identity_cmdline = process_identity.index('"$adg_identity_dir/cmdline"')
+identity_initial_cmdline = process_identity.index(
+    'adg_process_cmdline_matches "$adg_identity_pid"'
+)
+identity_recheck_cmdline = process_identity.rindex(
+    'adg_process_cmdline_matches "$adg_identity_pid"'
+)
 identity_recheck_stat = process_identity.rindex(
     'adg_read_process_start_time "$adg_identity_pid"'
 )
@@ -270,17 +276,18 @@ require('start_time = $20' in process_start_time and
         '"$adg_stat_dir/stat"' in process_start_time and
         process_identity.count('adg_read_process_start_time "$adg_identity_pid"') == 2 and
         process_identity.count("stat -c '%N'") == 2 and
-        identity_initial_stat < identity_exe < identity_cmdline <
-        identity_recheck_exe < identity_recheck_stat and
+        process_identity.count('adg_process_cmdline_matches "$adg_identity_pid"') == 2 and
+        identity_initial_stat < identity_exe < identity_initial_cmdline <
+        identity_recheck_exe < identity_recheck_cmdline < identity_recheck_stat and
         '[ "$adg_identity_recheck_start" = "$adg_identity_start" ]' in process_identity and
         "'$adg_identity_dir/exe' -> '$ADG_EXECUTABLE'" in process_identity and
         "'$ADG_EXECUTABLE (deleted)'" in process_identity and
         "'$ADG_EXECUTABLE'" in process_identity and
-        '"$adg_identity_dir/cmdline"' in process_identity and
-        'config="$adg_identity_config"' in process_identity and
-        'workdir="$ADG_WORKDIR"' in process_identity and
-        'NR == 6' in process_identity and
-        'readlink' not in process_identity,
+        '"$adg_cmdline_dir/cmdline"' in process_cmdline and
+        'config="$adg_cmdline_config"' in process_cmdline and
+        'workdir="$ADG_WORKDIR"' in process_cmdline and
+        'NR == 6' in process_cmdline and
+        'readlink' not in process_identity and 'readlink' not in process_cmdline,
         "AdGuardHome identity must bind BusyBox stat %N executable target, config/workdir argv and matching pre/post procfs start_time samples")
 require('while [ "$adg_wait" -lt 5 ]; do' in wait_stopped and
         'adg_process_state' in wait_stopped and 'sleep 1' in wait_stopped and
@@ -446,6 +453,8 @@ require('{"adg_enable", "", NULL, EVM_RESTART_ADGUARDHOME}' in variables and
 
 for marker in (
     "world-readable mode is repaired",
+    "same-executable execve argv change after initial read was accepted",
+    "same-executable execve argv revalidation: PASS",
     "symlink config destination was accepted",
     "FIFO config destination was accepted",
     "rename failure did not clean the private stage",
