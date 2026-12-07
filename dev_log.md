@@ -1,3 +1,11 @@
+## 2026-12-07 — Reject privileged Aria2 event hooks from removable config
+
+- Parent main 69dcd4b0104a50f8109771227877a2f313a40a07 retained Aria2's removable-volume config as the source of startup options while selecting root execution whenever HTTPS mode is enabled. aria2 1.37.0 supports startup event hooks (on-download-start/pause/stop/complete/error and on-bt-download-complete) that execute configured commands; a removable config could therefore make the HTTPS/root daemon run attacker-selected code.
+- Fail closed on non-empty event-hook directives only when Aria2 runs as root. Preserve the same settings in nobody mode and keep custom log-path compatibility unchanged.
+- Add a POSIX/BusyBox launcher regression for all six hook keys, verifies rejection before daemon invocation, and checks that an unprivileged configured hook remains accepted. Exact-head USB/BusyBox Actions are the execution gate; no local shell, firmware artifact or router test is claimed.
+
+---
+
 ## 2026-12-07 — Fix Aria chmod-no-op fixture sed continuation
 
 - Parent `cc3c465a50ecae6ff67cbdd26fc2a4cd5fe9a02a` USB #47809256463 failed at step 14 after the launcher test emitted `sed: can't read \\: No such file or directory`. The two new Aria fixture sed lines each carried a doubled trailing backslash; the shell passed a literal backslash as a sed input filename. The Aria no-op case had not run.

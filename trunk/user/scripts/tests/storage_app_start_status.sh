@@ -1336,6 +1336,55 @@ sed -e "s|SVC_PATH=\"/usr/bin/aria2c\"|SVC_PATH=\"$STUB_DIR/aria2c\"|" \
 	fi
 }
 
+run_aria_privileged_hook_rejections()
+{
+	hook_index=0
+	for hook_option in on-download-start on-download-pause on-download-stop on-download-complete on-download-error on-bt-download-complete; do
+		hook_index=$((hook_index + 1))
+		hook_root="$TMP_DIR/aria-root-hook-$hook_index"
+		mkdir -p "$hook_root/config"
+		: > "$hook_root/config/incomplete.lst"
+		printf '%s\n' 'rpc-listen-all=true' 'rpc-secret=root-token' \
+			"$hook_option=/media/aria/hook.sh" > "$hook_root/config/aria2.conf"
+		sed "s|$TMP_DIR/aria|$hook_root|g" "$TMP_DIR/aria.sh" > "$TMP_DIR/aria-root-hook-$hook_index.sh"
+		marker="$hook_root/start-invoked"
+		if run_launcher "$TMP_DIR/aria-root-hook-$hook_index.sh" 0 0 0 0 "$marker" "" "" "" 0 0 0 "" "" "" "" 0 1 "" 0 auto 0 1; then
+			echo "Aria root mode accepted removable-config event hook: $hook_option" >&2
+			exit 1
+		fi
+		[ ! -e "$marker" ] && [ ! -e "$LAST_LAUNCH_STATE_DIR/called" ] || {
+			echo "Aria root-mode event hook reached daemon launch: $hook_option" >&2
+			exit 1
+		}
+		grep -F "Refusing privileged Aria2 event hooks from removable config in root mode" "$LAST_LAUNCH_STATE_DIR/trace.log.logger" >/dev/null || {
+			echo "Aria root-mode rejection did not report the event-hook policy: $hook_option" >&2
+			exit 1
+		}
+	done
+
+	# Preserve configured hooks when Aria2 is confined to the unprivileged
+	# nobody account; this is an intentional compatibility boundary.
+	unprivileged_root="$TMP_DIR/aria-unprivileged-hook"
+	mkdir -p "$unprivileged_root/config"
+	: > "$unprivileged_root/config/incomplete.lst"
+	printf '%s\n' 'rpc-listen-all=true' 'rpc-secret=unprivileged-token' \
+		'on-download-complete=/media/aria/hook.sh' > "$unprivileged_root/config/aria2.conf"
+	sed "s|$TMP_DIR/aria|$unprivileged_root|g" "$TMP_DIR/aria.sh" > "$TMP_DIR/aria-unprivileged-hook.sh"
+	marker="$unprivileged_root/start-invoked"
+	if ! run_launcher "$TMP_DIR/aria-unprivileged-hook.sh" 0 0 0 0 "$marker"; then
+		echo "Aria nobody mode rejected a configured event hook" >&2
+		exit 1
+	fi
+	[ -e "$marker" ] || {
+		echo "Aria nobody-mode event-hook compatibility fixture did not launch" >&2
+		exit 1
+	}
+	grep -F -- '-c nobody' "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null || {
+		echo "Aria event-hook compatibility fixture did not use the nobody identity" >&2
+		exit 1
+	}
+}
+
 run_aria_config_concurrency()
 {
 	concurrency_root="$TMP_DIR/aria-concurrency"
@@ -1396,6 +1445,7 @@ run_aria_config_concurrency()
 }
 run_aria_config_migration
 run_aria_custom_log_mode
+run_aria_privileged_hook_rejections
 run_aria_config_concurrency
 echo "Transmission and Aria startup exit-status regression: PASS"
 

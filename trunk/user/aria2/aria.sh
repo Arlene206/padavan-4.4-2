@@ -747,6 +747,30 @@ aria_select_log_file_descriptor()
 	return 0
 }
 
+# An Aria2 config file lives on removable media. In HTTPS mode the daemon
+# runs as root, so never let that untrusted config select an event-hook command.
+# The same hooks remain available when the daemon is confined to nobody.
+aria_reject_privileged_event_hooks()
+{
+	[ "$SVC_ROOT" -eq 1 ] || return 0
+	if ! aria_read_config_snapshot; then
+		logger -t "$SVC_NAME" "Cannot inspect privileged Aria2 event hooks" >/dev/null 2>&1 || true
+		return 1
+	fi
+	if printf '%s\n' "$aria_config_contents" |
+		grep -Eq '^[[:space:]]*on-(download-(start|pause|stop|complete|error)|bt-download-complete)[[:space:]]*=[[:space:]]*[^[:space:]]'; then
+		logger -t "$SVC_NAME" "Refusing privileged Aria2 event hooks from removable config in root mode" >/dev/null 2>&1 || true
+		return 1
+	else
+		aria_hook_grep_status=$?
+	fi
+	[ "$aria_hook_grep_status" -eq 1 ] || {
+		logger -t "$SVC_NAME" "Cannot inspect privileged Aria2 event hooks (grep status=$aria_hook_grep_status)" >/dev/null 2>&1 || true
+		return 1
+	}
+	return 0
+}
+
 aria_read_start_settings()
 {
 	if aria_pport=$(nvram get_checked aria_pport); then
@@ -932,9 +956,11 @@ EOF
 		fi
 	fi
 
-	if ! aria_secure_rpc_config || ! aria_select_log_file_descriptor; then
+	if ! aria_secure_rpc_config ||
+	   ! aria_reject_privileged_event_hooks ||
+	   ! aria_select_log_file_descriptor; then
 		echo "[FAILED]"
-		logger -t "$SVC_NAME" "Cannot determine a safe Aria2 log destination" >/dev/null 2>&1 || true
+		logger -t "$SVC_NAME" "Cannot validate a safe Aria2 config/log destination" >/dev/null 2>&1 || true
 		return 1
 	fi
 
