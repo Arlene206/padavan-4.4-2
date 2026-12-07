@@ -161,7 +161,7 @@ log_line=$(grep -n -F '"$TRANSMISSION_FILE_OPS" exec-leaf 8 transmission.log' "$
     fail "missing pinned config/settings/log operations"
 [ "$pin_line" -lt "$lock_line" ] && [ "$lock_line" -lt "$settings_line" ] && [ "$settings_line" -lt "$log_line" ] ||
     fail "config directory must be locked after pinning and before leaf validation/launch"
-grep -F "stat -L -c '%a' \"$DIR_CFG\"" "$SCRIPT" >/dev/null ||
+grep -F "stat -L -c '%a' \"\$DIR_CFG\"" "$SCRIPT" >/dev/null ||
     fail "effective config directory mode is not verified"
 grep -F -- '-e /proc/self/fd/3' "$SCRIPT" >/dev/null ||
     fail "Transmission log is not opened through its inherited descriptor"
