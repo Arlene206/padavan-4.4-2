@@ -650,12 +650,32 @@ test_seed_firewall_rules() {
 : > "$TEST_SLEEP_LOG"
 : > "$TEST_ACTION_LOG"
 test_proc_reset
+# A complete non-empty inventory containing only an unrelated executable
+# proves the managed daemon is absent without treating an empty /proc as proof.
+test_proc_add 4320 "$TEST_OTHER_ZEROTIER_EXE" "$TEST_OTHER_ZEROTIER_EXE"
 echo stopped > "$TEST_STATE"
 TEST_MODE=none
 export TEST_MODE
 kill_z || fail "no-process stop returned failure"
 [ ! -s "$TEST_KILL_LOG" ] || fail "stop signalled a process when exact procfs inventory found none"
 [ ! -s "$TEST_SLEEP_LOG" ] || fail "no-process stop waited unnecessarily"
+echo "complete procfs inventory with unrelated task remains ABSENT: PASS"
+
+# A procfs view exposing only PID 1 is incomplete; it must not authorize
+# either a successful stop or a duplicate daemon launch.
+test_proc_reset
+test_proc_add 1 "$PROG" "$PROG" "$config_path"
+if kill_z; then
+	fail "procfs inventory containing only PID 1 was accepted as ABSENT"
+fi
+[ ! -s "$TEST_KILL_LOG" ] || fail "PID-1-only procfs inventory triggered a signal"
+[ ! -s "$TEST_SLEEP_LOG" ] || fail "PID-1-only procfs inventory triggered a stop wait"
+: > "$TEST_ACTION_LOG"
+if start_zero; then
+	fail "start proceeded with a PID-1-only incomplete procfs inventory"
+fi
+[ ! -s "$TEST_ACTION_LOG" ] || fail "PID-1-only procfs inventory reached start_instance"
+echo "PID 1 alone does not prove a complete procfs inventory: PASS"
 
 # pidof/killall used to match the mutable comm name and could kill an impostor.
 # A same-name process with another executable must be treated as ABSENT.

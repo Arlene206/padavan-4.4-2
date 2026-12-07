@@ -214,9 +214,13 @@ require('field[1] !~ /^[RSDZTtXxKWPI]$/' in process_start_time_body and
 require('"$ZT_PROC_ROOT"/[0-9]*' in process_pids_body and
         'zt_scan_pid="${zt_proc_dir##*/}"' in process_pids_body and
         "sed 's|.*/||'" not in process_pids_body and
+        'zt_numeric_found=0' in process_pids_body and
+        'zt_numeric_found=1' in process_pids_body and
+        '[ "$zt_numeric_found" -eq 1 ] || return 2' in process_pids_body and
         'zerotier_process_matches "$zt_scan_pid"' in process_pids_body and
         'procfs inventory derives PID names without external sed: PASS' in test and
-        'return 2' in process_pids_body and
+        'complete procfs inventory with unrelated task remains ABSENT: PASS' in test and
+        'PID 1 alone does not prove a complete procfs inventory: PASS' in test and
         '[ -r "$ZT_PROC_ROOT" ]' in process_pids_body,
         "process inventory must scan procfs and preserve UNKNOWN on incomplete metadata")
 require('zt_process_pids=$(zerotier_process_pids)' in process_state_body and

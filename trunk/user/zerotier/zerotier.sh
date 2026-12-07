@@ -2010,6 +2010,9 @@ zerotier_process_matches() {
 zerotier_process_pids() {
 	[ -d "$ZT_PROC_ROOT" ] && [ ! -L "$ZT_PROC_ROOT" ] &&
 		[ -r "$ZT_PROC_ROOT" ] && [ -x "$ZT_PROC_ROOT" ] || return 2
+	# A readable but empty/partial procfs root (for example only PID 1)
+	# cannot prove ABSENT. Require at least one non-init task directory.
+	zt_numeric_found=0
 	for zt_proc_dir in "$ZT_PROC_ROOT"/[0-9]*; do
 		[ -d "$zt_proc_dir" ] || continue
 		zt_scan_pid="${zt_proc_dir##*/}"
@@ -2017,6 +2020,7 @@ zerotier_process_pids() {
 			''|*[!0-9]*) continue ;;
 		esac
 		[ "$zt_scan_pid" -gt 1 ] 2>/dev/null || continue
+		zt_numeric_found=1
 		if zerotier_process_matches "$zt_scan_pid"; then
 			printf '%s\n' "$zt_scan_pid"
 		else
@@ -2027,6 +2031,7 @@ zerotier_process_pids() {
 			esac
 		fi
 	done
+	[ "$zt_numeric_found" -eq 1 ] || return 2
 	return 0
 }
 

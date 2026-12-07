@@ -1,3 +1,12 @@
+## 2026-12-07 — Require a non-init PID before ZeroTier can report ABSENT
+
+- After the `f3c01055` basename fix passed exact-SHA ZeroTier #47906976653 and Process inventory #47906976678, a second procfs completeness edge remained: a readable root exposing only PID 1 (or no numeric task directories) produced an empty successful inventory, which callers interpret as ABSENT.
+- `zerotier_process_pids()` now requires at least one non-init numeric process directory before returning success. If the process view is empty/partial, it returns UNKNOWN (2), preventing duplicate start and false successful stop.
+- The test's ordinary ABSENT case now uses a complete fixture containing an unrelated executable, while a PID-1-only fixture must block both stop and start without signals. Static checker requires the count/guard and both runtime markers.
+- No local tests ran. New exact-SHA ZeroTier CI is required; XY-C1 #47906976572 for the previous SHA was still IN_PROGRESS at last poll. L3/L4 are NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Remove ZeroTier procfs PID scan dependency on sed
 
 - `zerotier_process_pids()` derived procfs directory basenames using an unchecked `printf | sed` pipeline. A failed BusyBox sed invocation could leave `zt_scan_pid` empty, skip a live managed daemon and let the inventory return success with no PIDs; callers could mistake this for confirmed ABSENT.
