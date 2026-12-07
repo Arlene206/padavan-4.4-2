@@ -1,3 +1,10 @@
+## 2026-12-07 — Close temporary TLS descriptors before assigning inherited slots
+
+- A follow-up review of the new unit fixture found that its original key source could occupy descriptor 5. Although stable copies were created above fd 32, closing the old source after `dup2(cert, 5)` would then close the newly installed certificate descriptor. Close source descriptors before installing the stable copies into fd 5/6.
+- This is a test-fixture correction to make the inherited-FD regression exercise the intended production ordering; rerun the storage-file and USB actions on the new SHA.
+
+---
+
 ## 2026-12-07 — Repair TLS descriptor regression test call-site and Aria source matcher
 
 - Exact-head USB #47814555970 failed only the Aria source-order check: `storage_path_symlink.sh` still searched for the pre-fix literal `storage_file exec` invocation, so its `exec_line` variable was empty after the launcher switched to the dynamic `$aria_exec_mode`.

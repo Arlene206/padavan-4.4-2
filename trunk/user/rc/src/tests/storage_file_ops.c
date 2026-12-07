@@ -286,13 +286,14 @@ int main(void)
 			NULL
 		};
 		if (cert_fd < 0 || key_fd < 0 ||
-		    cert_stable_fd < 0 || key_stable_fd < 0 ||
-		    dup2(cert_stable_fd, 5) < 0 || dup2(key_stable_fd, 6) < 0 ||
-		    fcntl(5, F_SETFD, FD_CLOEXEC) != 0 ||
-		    fcntl(6, F_SETFD, FD_CLOEXEC) != 0)
+		    cert_stable_fd < 0 || key_stable_fd < 0)
 			_exit(127);
 		close(cert_fd);
 		close(key_fd);
+		if (dup2(cert_stable_fd, 5) < 0 || dup2(key_stable_fd, 6) < 0 ||
+		    fcntl(5, F_SETFD, FD_CLOEXEC) != 0 ||
+		    fcntl(6, F_SETFD, FD_CLOEXEC) != 0)
+			_exit(127);
 		close(cert_stable_fd);
 		close(key_stable_fd);
 		(void)storage_file_ops_exec(root_fd, "input", "session-tls", "-",
