@@ -11,6 +11,7 @@ test = (root / "trunk/user/smartdns/tests/smartdns_process_lifecycle.sh").read_t
 launch_test = (root / "trunk/user/smartdns/tests/smartdns_launch_arguments.sh").read_text()
 autostart_test = (root / "trunk/user/scripts/tests/autostart_optional_start_status.sh").read_text()
 makefile = (root / "trunk/user/smartdns/Makefile").read_text()
+busybox_config = (root / "trunk/configs/boards/busybox.config").read_text()
 process_workflow = (root / ".github/workflows/process-lifecycle-regression.yml").read_text()
 dnsmasq_workflow = (root / ".github/workflows/dnsmasq-lifecycle.yml").read_text()
 storage_workflow = (root / ".github/workflows/storage-hotplug-stability.yml").read_text()
@@ -35,6 +36,7 @@ assert 'smartdns_temp_file_create' in config_test
 named_state = body(helper, 'smartdns_named_process_state()\n{', '\n}\n\n# Return start_time')
 process_state = body(helper, 'smartdns_process_state()\n{', '\n}\n\n# Return 0 when absent')
 process_identity = body(helper, 'smartdns_process_identity()\n{', '\n}\n\n# Confirm ABSENT')
+executable_match = body(helper, 'smartdns_process_executable_matches()\n{', '\n}\n\n# Return start_time')
 process_start_time = body(helper, 'smartdns_read_process_start_time()\n{', '\n}\n\n# Return start_time')
 stop_state = body(helper, 'smartdns_stop_process()\n{', '\n}')
 assert '[ "$#" -eq 1 ] || return 2' in named_state
@@ -69,7 +71,16 @@ assert 'smartdns_read_process_start_time "$_smartdns_identity_pid"' in process_i
 assert 'prefix = expected_pid " ("' in process_start_time
 assert '$1 !~ /^[RSDZTtXxKWPI]$/' in process_start_time
 assert 'smartdns_process_confirm_absent()' in helper
-assert process_identity.index('smartdns_read_process_start_time "$_smartdns_identity_pid"') < process_identity.index('readlink "$_smartdns_proc_dir/exe"') < process_identity.rindex('smartdns_read_process_start_time "$_smartdns_identity_pid"')
+assert "# CONFIG_READLINK is not set" in busybox_config
+assert "CONFIG_TEST=y" in busybox_config
+assert '[ "$1" -ef "$2" ]' in executable_match
+assert '[ -L "$1" ] && [ -e "$1" ] || return 2' in executable_match
+assert 'smartdns_process_executable_matches "$_smartdns_proc_dir/exe" "$_smartdns_expected_exe"' in process_identity
+assert 'readlink "$_smartdns_proc_dir/exe"' not in process_identity
+assert process_identity.index('smartdns_read_process_start_time "$_smartdns_identity_pid"') < process_identity.index('smartdns_process_executable_matches "$_smartdns_proc_dir/exe"') < process_identity.rindex('smartdns_read_process_start_time "$_smartdns_identity_pid"')
+assert "readlink() {" in test
+assert "READLINK_CALLS=0" in test
+assert "process identity works without BusyBox readlink" in test
 assert '[ "$_smartdns_start_time_after" = "$_smartdns_start_time_before" ] || return 2' in process_identity
 assert "PID identity rejects mixed procfs reads across start_time change" in test
 assert process_identity.index('wc -l < "$_smartdns_proc_dir/cmdline"') < process_identity.index("if ! tr '\\000' '\\n'")

@@ -89,6 +89,17 @@ smartdns_read_process_start_time()
     printf '%s\n' "$_smartdns_start_time"
 }
 
+# Compare /proc/PID/exe with the configured binary without depending on the
+# optional BusyBox readlink applet (disabled by this firmware configuration).
+# Return 1 for a different executable and 2 when identity cannot be checked.
+smartdns_process_executable_matches()
+{
+    [ "$#" -eq 2 ] || return 2
+    [ -L "$1" ] && [ -e "$1" ] || return 2
+    [ -f "$2" ] && [ -x "$2" ] || return 2
+    [ "$1" -ef "$2" ]
+}
+
 # Return start_time only when /proc proves this PID is the configured SmartDNS
 # executable with the complete argv tuple used by Start_smartdns().
 # Status 1 means absent/non-matching; 2 means identity unknown.
@@ -104,11 +115,15 @@ smartdns_process_identity()
     _smartdns_start_time_before=$(smartdns_read_process_start_time "$_smartdns_identity_pid") || return 2
     _smartdns_expected_exe=$smartdns_Bin
     [ -n "$_smartdns_expected_exe" ] || _smartdns_expected_exe=/usr/bin/smartdns
-    _smartdns_actual_exe=$(readlink "$_smartdns_proc_dir/exe" 2>/dev/null) || return 2
-    case "$_smartdns_actual_exe" in
-        "$_smartdns_expected_exe"|"$_smartdns_expected_exe (deleted)") ;;
-        *) return 1 ;;
-    esac
+    if smartdns_process_executable_matches "$_smartdns_proc_dir/exe" "$_smartdns_expected_exe"; then
+        :
+    else
+        _smartdns_executable_status=$?
+        case "$_smartdns_executable_status" in
+            1) return 1 ;;
+            *) return 2 ;;
+        esac
+    fi
 
     [ -r "$_smartdns_proc_dir/cmdline" ] &&
         [ -f "$_smartdns_proc_dir/cmdline" ] &&

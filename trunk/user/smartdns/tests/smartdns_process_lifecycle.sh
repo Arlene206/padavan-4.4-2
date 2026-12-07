@@ -35,6 +35,9 @@ killall() {
     return 1
 }
 sleep() { :; }
+# This test intentionally makes readlink unusable, matching the firmware build.
+READLINK_CALLS=0
+readlink() { READLINK_CALLS=$((READLINK_CALLS + 1)); return 127; }
 expect_state() {
     expected=$1; label=$2
     smartdns_named_process_state "$PIDOF_EXPECTED_NAME"; actual=$?
@@ -115,6 +118,7 @@ write_proc_stat()
 mkdir -p "$SMARTDNS_PROC_ROOT/1"
 write_proc_stat 1 init 1
 : > "$smartdns_Bin"
+chmod +x "$smartdns_Bin"
 : > "$smartdns_Conf"
 : > "$SMARTDNS_IMPOSTOR"
 PIDOF_EXPECTED_NAME=smartdns
@@ -145,6 +149,8 @@ create_smartdns_proc 2346 "$SMARTDNS_IMPOSTOR" "$smartdns_Conf" "" 12346
 PIDOF_STATUS=0; PIDOF_OUTPUT="2345 2346"
 expect_smartdns_state 0 "exact executable and argv exclude same-name impostors"
 [ "$smartdns_process_ids" = "2345:12345" ] || fail "inventory included a same-name impostor"
+[ "$READLINK_CALLS" -eq 0 ] || fail "process identity called unavailable readlink"
+pass "process identity works without BusyBox readlink"
 rm -rf "$SMARTDNS_PROC_ROOT/2345"
 PIDOF_OUTPUT=2346
 expect_smartdns_state 1 "wrong executable is confirmed non-SmartDNS"
@@ -325,26 +331,23 @@ pass "PID-scoped stop revalidates executable and start_time before signalling"
 # executable link with the replacement process's stat/cmdline into one identity.
 : > "$KILL_LOG"
 create_smartdns_proc 2345 "$smartdns_Bin" "$smartdns_Conf" "" 62345
-SMARTDNS_TEST_REAL_READLINK=$(command -v readlink) || fail "readlink utility is unavailable"
 SMARTDNS_RACE_TRIGGER="$tmpdir/smartdns-race-trigger"
 rm -f "$SMARTDNS_RACE_TRIGGER"
-readlink()
+smartdns_process_executable_matches()
 {
-    if [ "$#" -eq 1 ] &&
-       [ "$1" = "$SMARTDNS_PROC_ROOT/2345/exe" ] &&
+    [ "$#" -eq 2 ] || return 2
+    [ "$1" -ef "$2" ] || return $?
+    if [ "$1" = "$SMARTDNS_PROC_ROOT/2345/exe" ] &&
        [ ! -e "$SMARTDNS_RACE_TRIGGER" ]; then
-        SMARTDNS_RACE_OLD_EXE=$("$SMARTDNS_TEST_REAL_READLINK" "$1") || return $?
         : > "$SMARTDNS_RACE_TRIGGER"
-        # Recycle the PID immediately after returning the old executable path.
+        # Recycle the PID immediately after the executable inode is checked.
         write_proc_stat 2345 smartdns 72345
         rm -f "$SMARTDNS_PROC_ROOT/2345/exe"
         ln -s "$SMARTDNS_IMPOSTOR" "$SMARTDNS_PROC_ROOT/2345/exe"
         printf '%s\000%s\000%s\000%s\000%s\000' \
             "$smartdns_Bin" "-f" "-c" "$smartdns_Conf" "" > "$SMARTDNS_PROC_ROOT/2345/cmdline"
-        printf '%s\n' "$SMARTDNS_RACE_OLD_EXE"
-        return 0
     fi
-    "$SMARTDNS_TEST_REAL_READLINK" "$@"
+    return 0
 }
 if smartdns_process_identity 2345; then
     fail "mixed old executable and replacement PID metadata were accepted"
@@ -354,7 +357,8 @@ fi
 [ -e "$SMARTDNS_RACE_TRIGGER" ] || fail "PID reuse during procfs sampling was not injected"
 [ "$identity_race_status" -eq 2 ] || fail "mixed procfs identity returned status $identity_race_status instead of UNKNOWN"
 [ ! -s "$KILL_LOG" ] || fail "mixed procfs identity caused a process signal"
-unset -f readlink
+unset -f smartdns_process_executable_matches
+. "$SMARTDNS_TEST_DIR/../smartdns_process_lifecycle.sh"
 rm -rf "$SMARTDNS_PROC_ROOT/2345"
 pass "PID identity rejects mixed procfs reads across start_time change"
 
