@@ -1,3 +1,11 @@
+## 2026-12-07 — Preserve primary errno through service-stop diagnostics
+
+- A caller-backed review found that `kill_services()` retained the stop result but then performed a second procfs inventory scan for logging. That diagnostic scan and snapshot release could overwrite the errno from the actual stop transaction, so callers such as FTP stop could report the wrong cause. `kill_services_with_pidfiles()` likewise logged and freed target snapshots before returning without restoring the stop errno.
+- Both wrappers now snapshot errno immediately after the lifecycle stop operation and restore it after all diagnostics and cleanup. Added the Process workflow source regression to pin call → errno snapshot → diagnostic/log/release → errno restore → return ordering. Exact-head Process/AI/XY-C1 checks pending for the production source SHA.
+- Parent main: `3f6dacbe1931f81a3d9bf97f875ff563ea95034d`. No local C build or physical-router L4 is claimed.
+
+---
+
 ## 2026-12-07 — Fix process identity source-checker function boundary
 
 - On exact SHA `676158f07f64c09472e335691104244f6ae8586e`, the GNU89/ASan/UBSan production scanner compiled and its full injected regression executable passed, including both new empty-cmdline/empty-argv UNKNOWN cases. The Process inventory workflow and AI handoff contract also passed.

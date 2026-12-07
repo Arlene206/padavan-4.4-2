@@ -3,31 +3,34 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Live `main`: THIS COMMIT, created from `676158f07f64c09472e335691104244f6ae8586e`. The process scanner change and two GNU89 regressions are present; this follow-up repairs only the workflow's Python source-function boundary, which used a literal escaped newline and failed with `ValueError: substring not found`.
+- Live `main`: THIS COMMIT, parent `3f6dacbe1931f81a3d9bf97f875ff563ea95034d`. It preserves the primary errno across post-stop diagnostics and snapshot cleanup in `kill_services()` and `kill_services_with_pidfiles()`, with a source-contract regression in the Process lifecycle integration checker.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
 - No local checkout/compiler is available. Local C compilation/execution is NOT RUN. Physical-router boot/flash L4 is NOT VERIFIED.
 - Legacy PR #1 is closed/unmerged; do not port its superseded CA/HMAC work.
 
-## Active task
+## Active task — primary errno preservation in service-stop wrappers
 
-- The production scanner now returns UNKNOWN/EPROTO when a matching short `comm` is accompanied by an empty `/proc/PID/cmdline` or empty argv[0]. A nonmatching comm with empty argv remains ABSENT.
-- Exact SHA `676158f07f64c09472e335691104244f6ae8586e`: production C compilation and the injected scanner regression executable **PASS**, including both new UNKNOWN cases. The Process inventory workflow #47747249548 **PASS** and AI handoff #47747249551 **PASS**. The broader Process lifecycle regression #47747249521 **FAIL** only in its Python source-contract step: `source.index("enum process_presence\\nprocess_inventory_scan_with_ops", ...)` searched for a literal backslash-n and raised `ValueError`. Job log confirms the C test step passed; later dependent checks were skipped. This follow-up uses a brace-bounded function body instead.
-- Exact-head Actions for THIS COMMIT must be checked: Process lifecycle regression, Process inventory, AI handoff and XY-C1. Repair any checker failures from logs. Do not claim L3 until Build XY-C1, TRX verification and artifact upload all pass on the same production-source SHA.
-- Parent for this checker repair: `676158f07f64c09472e335691104244f6ae8586e`.
+- `kill_services()` called `service_lifecycle_stop()` and then performed additional `process_inventory_scan()` calls for diagnostics. Those scans and snapshot release could overwrite errno from the original stop transaction, misleading callers even while the service-lifecycle result code stayed unchanged.
+- `kill_services_with_pidfiles()` likewise logged and released allocated targets after `service_lifecycle_stop_targets()` without restoring the original errno.
+- THIS COMMIT snapshots errno immediately after each stop transaction and restores it after diagnostics/cleanup. The Process integration checker pins the ordering. Exact-head Process lifecycle, AI handoff, file-size and XY-C1 runs must be inspected; repair any checker regression from its job log. A firmware L3 claim requires Build, TRX verification and artifact upload all PASS on this exact production-source SHA.
 
-## Completed engineering slices
+## Completed engineering slices in this development session
 
-- Empty procfs argv identity hardening was introduced in `676158f07f64c09472e335691104244f6ae8586e`; runtime injected regression PASS and Process inventory #47747249548 PASS.
-- Shadowsocks procfs completeness guard: exact SHA `a832177c57532bed2a44c047866f58573b944dbb` has corrected single-backslash NUL translation and empty/all-NUL regressions. Exact-head Shadowsocks lifecycle #47746074028, AI handoff #47746074030 and Process inventory #47746074072 **PASS**.
-- ZeroTier exact-byte argv matching and hexdump-based execve race coverage: exact lifecycle #47745252733, AI handoff #47745252741 and Process inventory #47745252726 **PASS**.
-- AdGuardHome exact NUL-byte argv matching and embedded-newline rejection: exact config-security #47744575891, process identity #47744575787 and AI handoff #47744575785 **PASS**.
+- Empty procfs argv identity hardening: commit `676158f07f64c09472e335691104244f6ae8586e` makes matching-comm empty `/proc/PID/cmdline` and empty argv[0] UNKNOWN/EPROTO, while nonmatching comm remains ABSENT. Two injected GNU89 regressions were added.
+- The first broad Process workflow on `676158f...` passed the GNU89/ASan/UBSan production compile and scanner C regressions but exposed a Python source-contract bug: a substring boundary used a literal escaped newline and raised ValueError. Commit `3f6dacbe1931f81a3d9bf97f875ff563ea95034d` changed the source boundary to brace/function matching.
+- Exact `3f6dac...` Process lifecycle umbrella #47747623529 **PASS** (141 steps, zero failed/skipped), AI handoff #47747623496 **PASS**, workflow-size guard #47747623457 **PASS**. MiniUPnP, HTTPD auth/security and 802.1x validation workflows on the same checker-fix SHA also **PASS**.
+- Exact XY-C1 for the product-source commit `676158f...`, run #47747249534/job #146391775078: input detection and prerequisites passed; at the last poll Build XY-C1 was IN_PROGRESS and TRX/artifact steps were PENDING. Re-poll this run before stating its final result. It is NOT L3 until Build, TRX and artifact all pass on the same source SHA.
+- Shadowsocks procfs completeness guard at `a832177c57532bed2a44c047866f58573b944dbb`: exact-head lifecycle #47746074028, AI #47746074030 and Process inventory #47746074072 **PASS**.
+- ZeroTier exact-byte argv matching and hexdump execve race coverage: lifecycle #47745252733, AI #47745252741 and Process inventory #47745252726 **PASS**.
+- AdGuardHome exact NUL-byte argv matching and embedded-newline rejection: config-security #47744575891, process identity #47744575787 and AI #47744575785 **PASS**.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
 
 ## Verification boundary
 
-- Exact SHA `676158f07f64c09472e335691104244f6ae8586e`: Process inventory host workflow and AI documentation contract **PASS**; Process lifecycle regression **FAIL** at a Python source-checker boundary, not the production C compile/runtime step. This commit's XY-C1 run #47747249534 was in progress at last inspection: production input detector passed, Build XY-C1 was running, TRX/artifact pending.
-- Parent SHA `a832177c57532bed2a44c047866f58573b944dbb`: Shadowsocks lifecycle/AI/Process host checks **PASS**; XY-C1 #47746074134 later completed SUCCESS, but inspect its job steps before asserting Build/TRX/artifact.
-- No local tests, physical-router boot/flash or hardware L4 are claimed. Exact commit and job SHA are mandatory for all CI claims.
+- THIS COMMIT: source/checker/docs are pushed atomically; exact-head Actions are pending. No local C test, firmware/TRX/artifact result or hardware L4 is claimed.
+- Commit `676158f...`: the process host C compile/runtime and Process inventory/AI contracts passed; Process lifecycle's first run failed only in the Python checker and was corrected on the following commit. Its XY-C1 #47747249534 last known state was Build IN_PROGRESS, TRX/artifact PENDING.
+- Commit `3f6dac...`: Process lifecycle/AI/size checks all PASS; this commit does not itself prove the production source's firmware build.
+- Do not transfer CI evidence between SHAs or claim L3 from host-only checks. Physical-router L4 remains NOT VERIFIED.
 
 # Cross-session execution mandate
 
@@ -39,7 +42,7 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Exact first action for the next GPT
 
-1. Fetch current `main`; confirm backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-2. Resolve THIS COMMIT's exact-head Process lifecycle, Process inventory, AI handoff and XY-C1 Actions. Inspect failing job logs and distinguish the C runtime tests from source-contract failures.
-3. When the host regression is green and XY-C1 is pending, continue an independent caller-backed firmware issue; do not wait idly. Keep incomplete process identity UNKNOWN.
-4. Commit every logical source/test/checker/doc slice as one complete tree, using non-forced expected-SHA ref updates only.
+1. Fetch THIS COMMIT's exact-head Actions and inspect Process lifecycle, AI handoff, file-size guard and XY-C1. Check whether the old XY-C1 run #47747249534 for `676158f...` eventually completed; separate Build, TRX and artifact outcomes.
+2. If the Process source-contract regression fails, fetch the failing job log and repair it; otherwise continue caller-backed service lifecycle error-path review.
+3. Keep incomplete procfs identity UNKNOWN and preserve stop errno across all diagnostic/cleanup code.
+4. Use one complete Git tree and one parented commit per logical slice; update main only with non-forced expected-SHA protection.

@@ -3788,3 +3788,26 @@ assert "return stop_status;" in vpn_client_locked_wrapper
 vpn_client_restart = c_function_body(vpn_client, "restart_vpn_client_locked(void)")
 assert "stop_vpn_client_force()" in vpn_client_restart
 assert "start_vpn_client_locked()" in vpn_client_restart
+
+
+# Diagnostic inventory scans and snapshot destruction must not replace the
+# primary errno returned by the stop transaction.
+common_lifecycle_source = Path("trunk/user/rc/src/common_ex.c").read_text()
+kill_services_body = c_function_body(
+    common_lifecycle_source, "kill_services(char* svc_name[]"
+)
+kill_services_compact = "".join(kill_services_body.split())
+assert kill_services_compact.index("result=service_lifecycle_stop(") < kill_services_compact.index("saved_errno=errno;")
+assert kill_services_compact.index("saved_errno=errno;") < kill_services_compact.index("process_inventory_scan(")
+assert kill_services_compact.index("process_snapshot_release(") < kill_services_compact.rindex("errno=saved_errno;")
+assert kill_services_compact.rindex("errno=saved_errno;") < kill_services_compact.rindex("returnresult;")
+
+kill_services_pidfile_body = c_function_body(
+    common_lifecycle_source, "kill_services_with_pidfiles(char *svc_name[]"
+)
+kill_services_pidfile_compact = "".join(kill_services_pidfile_body.split())
+assert kill_services_pidfile_compact.index("result=service_lifecycle_stop_targets(") < kill_services_pidfile_compact.index("saved_errno=errno;")
+assert kill_services_pidfile_compact.index("saved_errno=errno;") < kill_services_pidfile_compact.index("logmessage(")
+assert kill_services_pidfile_compact.index("service_lifecycle_release_targets(") < kill_services_pidfile_compact.rindex("errno=saved_errno;")
+assert kill_services_pidfile_compact.rindex("errno=saved_errno;") < kill_services_pidfile_compact.rindex("returnresult;")
+print("RC service stop wrappers preserve the primary errno across diagnostics and cleanup: PASS")

@@ -1909,9 +1909,10 @@ kill_services(char* svc_name[], int wtimeout, int forcekill)
 		service_lifecycle_sleep,
 		service_lifecycle_read_pidfile
 	};
-	int i, result;
+	int i, result, saved_errno;
 
 	result = service_lifecycle_stop(svc_name, wtimeout, forcekill, &ops, NULL);
+	saved_errno = errno;
 	if (result != SERVICE_LIFECYCLE_STOPPED) {
 		for (i = 0; svc_name && svc_name[i] && *svc_name[i]; i++) {
 			struct process_snapshot snapshot;
@@ -1927,6 +1928,7 @@ kill_services(char* svc_name[], int wtimeout, int forcekill)
 			process_snapshot_release(&snapshot);
 		}
 	}
+	errno = saved_errno;
 	return result;
 }
 
@@ -1945,6 +1947,7 @@ kill_services_with_pidfiles(char *svc_name[], const char *pidfile_paths[],
 	struct service_lifecycle_target *targets;
 	size_t service_count = 0, pidfile_count = 0, count, i;
 	enum service_lifecycle_result result;
+	int saved_errno;
 
 	if (!svc_name && !pidfile_paths)
 		return SERVICE_LIFECYCLE_FAILED;
@@ -1977,9 +1980,11 @@ kill_services_with_pidfiles(char *svc_name[], const char *pidfile_paths[],
 	}
 	result = service_lifecycle_stop_targets(targets, count, &ops, NULL,
 						wtimeout, forcekill);
+	saved_errno = errno;
 	if (result != SERVICE_LIFECYCLE_STOPPED)
 		logmessage(LOGNAME, "service/PID-file stop transaction incomplete (status=%d)", result);
 	service_lifecycle_release_targets(targets, count);
+	errno = saved_errno;
 	return result;
 }
 
