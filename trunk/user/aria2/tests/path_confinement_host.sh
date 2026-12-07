@@ -69,6 +69,44 @@ while [ ! -s "$TMP_DIR/server.port" ]; do
     [ "$attempt" -lt 50 ] || fail "local HTTP fixture did not become ready"
     sleep 0.1
 done
+# Opening a FIFO through a pinned file path must fail instead of waiting
+# for an unrelated reader. Regular files remain the only accepted leaf type.
+ARIA2_SOURCE_DIR=$(dirname "$ARIA2C")
+mkdir -p "$TMP_DIR/fifo-root"
+cat > "$TMP_DIR/pinned-fifo-open.cc" <<'CPP'
+#include "PinnedPath.h"
+#include <cerrno>
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+int main(int argc, char** argv)
+{
+    if (argc != 2) return 2;
+    int root = open(argv[1], O_RDONLY | O_DIRECTORY);
+    if (root < 0) return 3;
+    if (dup2(root, 7) < 0) return 4;
+    if (root != 7) close(root);
+    if (mkfifoat(7, "special", 0600) < 0) return 5;
+
+    errno = 0;
+    int fd = aria2::pinnedpath::openFile(
+        "/proc/self/fd/7/special", O_RDONLY, 0600, false);
+    const int saved_errno = errno;
+    if (fd >= 0) {
+        close(fd);
+        return 6;
+    }
+    return saved_errno == EINVAL ? 0 : 7;
+}
+CPP
+g++ -std=c++11 -I "$ARIA2_SOURCE_DIR" \
+    "$TMP_DIR/pinned-fifo-open.cc" -o "$TMP_DIR/pinned-fifo-open" || \
+    fail "could not build the pinned FIFO-open regression probe"
+if ! timeout 5 "$TMP_DIR/pinned-fifo-open" "$TMP_DIR/fifo-root"; then
+    fail "pinned path open followed or blocked on a non-regular FIFO leaf"
+fi
+
 PORT=$(cat "$TMP_DIR/server.port")
 case "$PORT" in ''|*[!0-9]*) fail "local HTTP fixture returned an invalid port" ;; esac
 SOURCE_URI="http://127.0.0.1:$PORT/source.bin"

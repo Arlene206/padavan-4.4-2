@@ -151,7 +151,7 @@
 +  }
 +  int fd;
 +  do {
-+    fd = openat(dirFd, leaf.c_str(), flags | O_NOFOLLOW, OPEN_MODE);
++    fd = openat(dirFd, leaf.c_str(), flags | O_NOFOLLOW | O_NONBLOCK, OPEN_MODE);
 +  } while (fd < 0 && errno == EINTR);
 +  if (fd < 0) {
 +    fail(errno);
@@ -418,7 +418,7 @@
 +
 +  int fd;
 +  do {
-+    fd = openat(parentFd, leaf.c_str(), flags | O_NOFOLLOW, mode);
++    fd = openat(parentFd, leaf.c_str(), flags | O_NOFOLLOW | O_NONBLOCK, mode);
 +  } while (fd < 0 && errno == EINTR);
 +  if (fd < 0) {
 +    const int errNum = errno;
