@@ -2551,8 +2551,12 @@ require("test_media_target_directory_fd_survives_leaf_replacement" in media_link
 require("ENOTDIR" in media_link_policy and "EEXIST" in media_link_policy and
         "if (is_symlink)" in media_link_policy,
         "media target policy must reject symlinks/non-directories and preserve collisions")
-require(mount_link.count("symlink(target_path, link_path)") == 2,
-        "both mount-link symlink paths must preserve creation errno")
+mount_link_compact = "".join(mount_link.split())
+require("symlinkat(target_path,link_directory_fd,link_name)" in mount_link_compact and
+        "symlink(target_path,link_path)" in mount_link_compact and
+        "errno=0;" in mount_link_compact and
+        "storage_nfs_export_errno_or_eio(errno)" in mount_link_compact,
+        "both descriptor-relative and legacy mount-link creation paths must preserve normalized errno")
 require("ferror(procpt)" in mount_link and "fclose(procpt)" in mount_link and
         "storage_nfs_export_inventory_complete(read_error, close_error," in mount_link,
         "mount inventory read/parse/close failures must invalidate the link")

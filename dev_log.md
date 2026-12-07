@@ -1,3 +1,10 @@
+## 2026-12-07 16:17 CST (UTC+8) — Align media-link errno checker with descriptor-relative creation
+
+- Exact USB storage run #47773861998 on `425a028fa9f17c96fb44d44124bb7d76dffd158b` passed all host regressions and the full storage caller-graph checker, then failed at `check_storage_safe_remove.py`. Its assertion still required two pathname `symlink()` calls even though `create_mp_link_impl()` now uses `symlinkat()` for the pinned-parent path and retains one pathname fallback for the legacy wrapper.
+- Replace the obsolete count with explicit assertions for both call forms, the errno reset and normalized errno propagation. This checks both production branches without weakening descriptor-relative creation or the compatibility API. Exact-head validation remains pending on the checker-fix descendant.
+
+---
+
 ## 2026-12-07 16:02 CST (UTC+8) — Pin Aria config and download directories
 
 - Aria already pinned the C-published `/mnt/aria` root on fd 8, but then returned to pathname-based `config` and `Downloads` children. A removable-volume writer could replace those leaf names after validation and redirect privileged file/permission operations.
