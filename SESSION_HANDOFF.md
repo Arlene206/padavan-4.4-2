@@ -27,8 +27,8 @@
 
 ## Verification boundary
 
-- Aria directory pinning now uses POSIX-compatible fds 6/7/9 on `c42a7a1e80c8cd233b730a069e4b60f0c4ff435c`; latest change only corrects the final regression fixture.
-- On c42a7a1, Aria's fd-6/7/9 directory pinning and rename/replacement writes passed; the storage job then exposed a test-fixture mistake in the final symlink-child case (ln -s wrote inside an existing directory). The fixture now moves the real config directory before creating the symlink; exact-head rerun pending. The exact-head USB storage workflow and XY-C1 Actions must be checked on the resulting commit. Host regressions do not prove MIPS/uClibc compatibility, a firmware image or physical behavior.
+- Aria directory pinning now uses POSIX-compatible fds 6/7/9 on `c42a7a1e80c8cd233b730a069e4b60f0c4ff435c`; the latest commit adapts the launch-status test harness to stub only this separate pin boundary.
+- On c42a7a1, Aria's fd-6/7/9 directory pinning and rename/replacement writes passed; the final symlink-child test fixture was fixed in 19fdba2. The 19fdba2 storage run then passed the full Aria path/symlink step and failed later because storage_app_start_status.sh bypassed root pinning but not the new directory-pin helper; the test-only adapter now preserves its original scope. The exact-head USB storage workflow and XY-C1 Actions must be checked on the resulting commit. Host regressions do not prove MIPS/uClibc compatibility, a firmware image or physical behavior.
 - Physical-router L4 remains **NOT VERIFIED**. Frozen backup remains unchanged.
 
 # Cross-session execution mandate

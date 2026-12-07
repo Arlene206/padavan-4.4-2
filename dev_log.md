@@ -1,3 +1,10 @@
+## 2026-12-07 17:18 CST (UTC+8) — Adapt Aria launch-status harness to pinned directory setup
+
+- On exact SHA `19fdba25fa2da561a22542893fdcdc71ca519cab`, USB storage run #47775690856 passed the complete Aria storage path symlink regression, including fd-7/fd-9 rename-and-replacement writes and fallback behavior. It then failed later at the general Transmission/Aria startup-status test: that fixture intentionally disables `aria_require_storage_root`, but did not stub the newly required `aria_pin_start_directories`; its synthetic roots therefore lacked the C-published fd-8 context and Aria never reached the daemon-launch status assertions.
+- Add an explicit test-only storage-pin adapter in `storage_app_start_status.sh` that preserves the old fixture paths while bypassing only the pin operation. The dedicated `aria2/tests/storage_path_symlink.sh` continues to exercise the production descriptor trust boundary. Transmission test behavior is unchanged. Exact-head Actions are pending.
+
+---
+
 ## 2026-12-07 17:04 CST (UTC+8) — Correct Aria symlink-child test fixture
 
 - USB run #47775508218 on `c42a7a1e80c8cd233b730a069e4b60f0c4ff435c` reached the final pre-existing-config-symlink assertion after the new descriptor pinning, rename/replacement writes through fd 7/fd 9, and Downloads fallback setup had completed. The fixture's `ln -s` command targeted an existing real `config` directory; POSIX ln therefore created a symlink inside that directory instead of replacing the directory entry, so the test did not construct its stated adversarial case.

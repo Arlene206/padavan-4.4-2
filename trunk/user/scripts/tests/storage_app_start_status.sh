@@ -10,8 +10,27 @@ ARIA_SRC="$ROOT_DIR/trunk/user/aria2/aria.sh"
 }
 TMP_DIR=$(mktemp -d)
 trap 'rm -rf "$TMP_DIR"' EXIT HUP INT TERM
+ARIA_START_STATUS_SOURCE="$TMP_DIR/aria-start-status-source.sh"
+sed -e 's|if ! aria_require_storage_root; then|if false; then|' \
+    -e 's|if ! aria_pin_start_directories; then|if ! aria_test_storage_pin; then|' \
+    "$ARIA_SRC" > "$ARIA_START_STATUS_SOURCE"
 ARIA_START_STATUS_SRC="$TMP_DIR/aria-start-status-source.sh"
-sed 's|if ! aria_require_storage_root; then|if false; then|' "$ARIA_SRC" > "$ARIA_START_STATUS_SRC"
+{
+	cat <<'ARIA_TEST_STORAGE_PIN'
+# This suite tests daemon launch/readiness status, not the managed-media trust
+# boundary. Use the legacy fixture paths after replacing the production pin
+# call; descriptor/symlink behavior is covered by storage_path_symlink.sh.
+aria_test_storage_pin()
+{
+	aria_test_root=$(cd -P "$DIR_LINK" && pwd -P) || return 1
+	DIR_CFG="${DIR_LINK}/config"
+	DIR_DL1="$(dirname "$aria_test_root")/Downloads"
+	[ -d "$DIR_DL1" ] || DIR_DL1="${DIR_LINK}/downloads"
+	return 0
+}
+ARIA_TEST_STORAGE_PIN
+	cat "$ARIA_START_STATUS_SOURCE"
+} > "$ARIA_START_STATUS_SRC"
 STUB_DIR="$TMP_DIR/bin"
 prepare_transmission_root()
 {
