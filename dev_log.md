@@ -1,3 +1,11 @@
+## 2026-12-07 16:52 CST (UTC+8) — Use POSIX-shell-compatible descriptors for Aria directory pins
+
+- Exact USB run #47774773057 on bd3dea2 failed the new Aria directory test. The previous correction still used multi-digit redirection descriptors (20–23); dash parses these as a command token and fails before the guarded redirection can return. fd 10 is also reserved for script input.
+- Rework the pinning helpers to use one-digit fds 6 (temporary volume root), 7 (config) and 9 (downloads), preserving fd 8 as the already-pinned service root. Remove the temporary cwd descriptor and restore cwd through the fd-8 path, so no fd 10+ syntax is needed. Update the rename-and-replacement tests to assert fd 7/fd 9.
+- A standalone dash smoke check confirms `exec 6<.`, `exec 7<.` and `exec 9<.` work. Full fixture and exact-head CI remain pending; no firmware build or router L4 claim.
+
+---
+
 ## 2026-12-07 16:37 CST (UTC+8) — Correct Aria directory descriptor call sites
 
 - The first exact-head Aria directory regression exposed two issues: fd 10 is reserved by dash while executing a script, so pins moved to fds 20–23; the initial replacement then left the helper's call sites passing old descriptor values (9/10/11). Correct the config, volume-parent and downloads arguments to 21/20/22 respectively. Add direct failure messages at the root/directory pin boundary.

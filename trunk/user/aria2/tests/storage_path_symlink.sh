@@ -51,8 +51,8 @@ ln -s "$STORAGE_ROOT" "$MANAGED_LINK"
     DIR_LINK="$MANAGED_LINK"
     aria_require_storage_root "$MEDIA_ROOT" || { echo "managed root pin failed" >&2; exit 1; }
     aria_pin_start_directories || { echo "config/download directory pin failed" >&2; exit 1; }
-    [ "$DIR_CFG" = "/proc/self/fd/21/." ] || exit 1
-    [ "$DIR_DL1" = "/proc/self/fd/22/." ] || exit 1
+    [ "$DIR_CFG" = "/proc/self/fd/7/." ] || exit 1
+    [ "$DIR_DL1" = "/proc/self/fd/9/." ] || exit 1
 
     mv "$STORAGE_ROOT/config" "$STORAGE_ROOT/config-original" || exit 1
     ln -s "$OUTSIDE" "$STORAGE_ROOT/config" || exit 1
@@ -78,7 +78,7 @@ rm -rf "$VOLUME_ROOT/Downloads"
     DIR_LINK="$MANAGED_LINK"
     aria_require_storage_root "$MEDIA_ROOT" || exit 1
     aria_pin_start_directories || exit 1
-    [ "$DIR_DL1" = "/proc/self/fd/22/." ] || exit 1
+    [ "$DIR_DL1" = "/proc/self/fd/9/." ] || exit 1
     [ -d "$STORAGE_ROOT/downloads" ] || exit 1
     printf '%s\\n' fallback > "$DIR_DL1/fallback-marker" || exit 1
     [ -f "$STORAGE_ROOT/downloads/fallback-marker" ] || exit 1
@@ -184,8 +184,8 @@ for expected in \
     'aria_pin_start_directories' \
     'aria_validate_file_path "$FILE_CONF"' \
     'aria_validate_file_path "$FILE_LIST"' \
-    'DIR_CFG="/proc/self/fd/21/."' \
-    'DIR_DL1="/proc/self/fd/22/."'; do
+    'DIR_CFG="/proc/self/fd/7/."' \
+    'DIR_DL1="/proc/self/fd/9/."'; do
     grep -F "$expected" "$SCRIPT" >/dev/null || fail "missing production guard: $expected"
 done
 config_guard_line=$(grep -n -F 'aria_validate_file_path "$FILE_CONF"' "$SCRIPT" | cut -d: -f1)

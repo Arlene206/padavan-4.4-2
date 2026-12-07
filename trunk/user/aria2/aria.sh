@@ -375,12 +375,8 @@ aria_pin_volume_root()
 	   [ "$aria_volume_real_root" = "$ARIA_STORAGE_REAL_ROOT" ]; then
 		return 1
 	fi
-	if ! exec 23< . 2>/dev/null; then
-		return 1
-	fi
-	aria_volume_pin_status=0
-	aria_volume_fd_opened=0
 
+	aria_volume_pin_status=0
 	if cd -P "$aria_volume_real_root"; then
 		aria_volume_canonical=$(pwd -P) || aria_volume_pin_status=1
 		[ "$aria_volume_canonical" = "$aria_volume_real_root" ] ||
@@ -390,21 +386,24 @@ aria_pin_volume_root()
 	fi
 
 	if [ "$aria_volume_pin_status" -eq 0 ]; then
-		if exec 20< . 2>/dev/null; then
+		if exec 6< . 2>/dev/null; then
 			aria_volume_fd_opened=1
 		else
+			aria_volume_fd_opened=0
 			aria_volume_pin_status=1
 		fi
+	else
+		aria_volume_fd_opened=0
 	fi
 
 	if [ "$aria_volume_pin_status" -eq 0 ]; then
-		aria_volume_fd_identity=$(stat -L -c '%d:%i' /proc/self/fd/20 2>/dev/null) ||
+		aria_volume_fd_identity=$(stat -L -c '%d:%i' /proc/self/fd/6 2>/dev/null) ||
 			aria_volume_pin_status=1
 		aria_volume_path_identity=$(stat -L -c '%d:%i' "$aria_volume_real_root" 2>/dev/null) ||
 			aria_volume_pin_status=1
 		aria_root_fd_identity=$(stat -L -c '%d:%i' /proc/self/fd/8 2>/dev/null) ||
 			aria_volume_pin_status=1
-		aria_root_child_identity=$(stat -L -c '%d:%i' /proc/self/fd/20/aria 2>/dev/null) ||
+		aria_root_child_identity=$(stat -L -c '%d:%i' /proc/self/fd/6/aria 2>/dev/null) ||
 			aria_volume_pin_status=1
 		if [ "$aria_volume_pin_status" -eq 0 ]; then
 			aria_volume_device=${aria_volume_fd_identity%%:*}
@@ -417,20 +416,21 @@ aria_pin_volume_root()
 		fi
 	fi
 
-	if ! cd /proc/self/fd/23/.; then
+	# fd 8 pins the service root, so it is the stable cwd restoration anchor.
+	if ! cd "$DIR_LINK"; then
 		aria_volume_pin_status=1
 	fi
-	exec 23<&-
 	if [ "$aria_volume_pin_status" -ne 0 ]; then
-		[ "$aria_volume_fd_opened" -eq 0 ] || exec 20<&-
+		[ "$aria_volume_fd_opened" -eq 0 ] || exec 6<&-
 		logger -t "$SVC_NAME" "Cannot pin the managed storage volume root" >/dev/null 2>&1 || true
 		return 1
 	fi
 	return 0
 }
 
-# Open one existing or newly-created directory and keep its inode pinned for
-# all daemon-side operations. The path is checked again after restoring cwd.
+# Open a single child directory and retain its descriptor for daemon-side work.
+# Only one-digit descriptors are used: dash/ash reserve fd 10 for script input
+# and do not parse multi-digit descriptor redirections as POSIX shell syntax.
 aria_pin_storage_directory()
 {
 	aria_pin_path="$1"
@@ -438,7 +438,7 @@ aria_pin_storage_directory()
 	aria_pin_fd="$3"
 	aria_pin_parent_fd="$4"
 	case "$aria_pin_fd:$aria_pin_parent_fd" in
-		21:8|22:8|22:20) ;;
+		7:8|9:8|9:6) ;;
 		*) return 1 ;;
 	esac
 
@@ -452,9 +452,6 @@ aria_pin_storage_directory()
 		fi
 	fi
 
-	if ! exec 23< . 2>/dev/null; then
-		return 1
-	fi
 	aria_pin_status=0
 	aria_pin_fd_opened=0
 	if cd -P "$aria_pin_path"; then
@@ -466,8 +463,8 @@ aria_pin_storage_directory()
 
 	if [ "$aria_pin_status" -eq 0 ]; then
 		case "$aria_pin_fd" in
-			21) if exec 21< . 2>/dev/null; then aria_pin_fd_opened=1; else aria_pin_status=1; fi ;;
-			22) if exec 22< . 2>/dev/null; then aria_pin_fd_opened=1; else aria_pin_status=1; fi ;;
+			7) if exec 7< . 2>/dev/null; then aria_pin_fd_opened=1; else aria_pin_status=1; fi ;;
+			9) if exec 9< . 2>/dev/null; then aria_pin_fd_opened=1; else aria_pin_status=1; fi ;;
 		esac
 	fi
 
@@ -488,10 +485,9 @@ aria_pin_storage_directory()
 		fi
 	fi
 
-	if ! cd /proc/self/fd/23/.; then
+	if ! cd "$DIR_LINK"; then
 		aria_pin_status=1
 	fi
-	exec 23<&-
 	if [ "$aria_pin_status" -eq 0 ]; then
 		if [ -L "$aria_pin_path" ] || [ ! -d "$aria_pin_path" ]; then
 			aria_pin_status=1
@@ -505,7 +501,7 @@ aria_pin_storage_directory()
 
 	if [ "$aria_pin_status" -ne 0 ]; then
 		if [ "$aria_pin_fd_opened" -eq 1 ]; then
-			case "$aria_pin_fd" in 21) exec 21<&- ;; 22) exec 22<&- ;; esac
+			case "$aria_pin_fd" in 7) exec 7<&- ;; 9) exec 9<&- ;; esac
 		fi
 		return 1
 	fi
@@ -520,23 +516,23 @@ aria_pin_start_directories()
 
 	aria_config_path="${DIR_LINK}/config"
 	if ! aria_pin_storage_directory "$aria_config_path" \
-		"${ARIA_STORAGE_REAL_ROOT}/config" 21 8; then
-		exec 20<&-
+		"${ARIA_STORAGE_REAL_ROOT}/config" 7 8; then
+		exec 6<&-
 		logger -t "$SVC_NAME" "Cannot safely pin the Aria2 config directory" >/dev/null 2>&1 || true
 		return 1
 	fi
-	DIR_CFG="/proc/self/fd/21/."
+	DIR_CFG="/proc/self/fd/7/."
 
-	aria_sibling_downloads="/proc/self/fd/20/Downloads"
+	aria_sibling_downloads="/proc/self/fd/6/Downloads"
 	if [ -L "$aria_sibling_downloads" ]; then
-		exec 21<&-
-		exec 20<&-
+		exec 7<&-
+		exec 6<&-
 		logger -t "$SVC_NAME" "Cannot use a symlinked removable-media Downloads directory" >/dev/null 2>&1 || true
 		return 1
 	elif [ -d "$aria_sibling_downloads" ]; then
 		aria_download_path="$aria_sibling_downloads"
 		aria_download_expected="${aria_volume_real_root}/Downloads"
-		aria_download_parent_fd=20
+		aria_download_parent_fd=6
 	else
 		aria_download_path="${DIR_LINK}/downloads"
 		aria_download_expected="${ARIA_STORAGE_REAL_ROOT}/downloads"
@@ -544,16 +540,17 @@ aria_pin_start_directories()
 	fi
 
 	if ! aria_pin_storage_directory "$aria_download_path" \
-		"$aria_download_expected" 22 "$aria_download_parent_fd"; then
-		exec 21<&-
-		exec 20<&-
+		"$aria_download_expected" 9 "$aria_download_parent_fd"; then
+		exec 7<&-
+		exec 6<&-
 		logger -t "$SVC_NAME" "Cannot safely pin the Aria2 downloads directory" >/dev/null 2>&1 || true
 		return 1
 	fi
-	DIR_DL1="/proc/self/fd/22/."
-	exec 20<&-
+	DIR_DL1="/proc/self/fd/9/."
+	exec 6<&-
 	return 0
 }
+
 
 # Storage-volume entries are not trusted. Reject symlinked child directories
 # before creating files below them or applying recursive permissions.
