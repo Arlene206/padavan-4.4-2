@@ -758,10 +758,11 @@ umount_all_storage(void)
 	int mount_read_error, mount_close_error, mount_parse_error;
 	int swapoff_status, result;
 	struct storage_cleanup_swap_entry *swap_head, *swap_tail, *swap_entry;
-	struct storage_cleanup_mount_entry *mount_head, *mount_tail, *mount_entry;
+	struct storage_cleanup_mount_entry *mount_head, *mount_entry;
+	struct storage_cleanup_mount_entry **insert_position;
 
 	swap_head = swap_tail = NULL;
-	mount_head = mount_tail = NULL;
+	mount_head = NULL;
 
 	/* First stage a complete active-swap inventory. */
 	fp = fopen(PROC_SWAPS_FILE, "r");
@@ -827,12 +828,19 @@ umount_all_storage(void)
 		}
 		strcpy(mount_entry->device, devname);
 		strcpy(mount_entry->mountpoint, mpname);
-		mount_entry->next = NULL;
-		if (mount_tail)
-			mount_tail->next = mount_entry;
-		else
-			mount_head = mount_entry;
-		mount_tail = mount_entry;
+		/*
+		 * Keep the staged inventory in deepest-first order. A parent mount
+		 * is commonly listed before its nested mounts in /proc/mounts; trying
+		 * the parent first leaves it busy and turns a complete eject into a
+		 * partial failure.
+		 */
+		insert_position = &mount_head;
+		while (*insert_position &&
+		       !disk_inventory_mountpoint_precedes_unmount(
+			       mpname, (*insert_position)->mountpoint))
+			insert_position = &(*insert_position)->next;
+		mount_entry->next = *insert_position;
+		*insert_position = mount_entry;
 	}
 	mount_read_error = ferror(fp);
 	mount_close_error = (fclose(fp) != 0);

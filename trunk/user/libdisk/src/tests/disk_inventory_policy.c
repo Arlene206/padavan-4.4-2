@@ -149,6 +149,27 @@ test_usb_mount_source_to_whole_disk_name_is_exact(void)
         "/dev/sda1x", disk_name, sizeof(disk_name)) == -1);
 }
 
+static void
+test_nested_mountpoints_unmount_before_parents(void)
+{
+	assert(disk_inventory_mountpoint_depth("/") == 0);
+	assert(disk_inventory_mountpoint_depth("/media/usb") == 2);
+	assert(disk_inventory_mountpoint_depth("/media/usb/nested") == 3);
+	assert(disk_inventory_mountpoint_depth("/media//usb///nested/") == 3);
+	assert(disk_inventory_mountpoint_depth("relative/path") == 0);
+
+	assert(disk_inventory_mountpoint_precedes_unmount(
+		"/media/usb/nested", "/media/usb"));
+	assert(disk_inventory_mountpoint_precedes_unmount(
+		"/media/usb/nested/deep", "/media/usb/nested"));
+	assert(!disk_inventory_mountpoint_precedes_unmount(
+		"/media/usb", "/media/usb/nested"));
+	assert(!disk_inventory_mountpoint_precedes_unmount(
+		"/media/usb", "/media/other"));
+	assert(!disk_inventory_mountpoint_precedes_unmount(
+		"/media/usb", "/media/usb"));
+}
+
 int
 main(void)
 {
@@ -182,6 +203,7 @@ main(void)
 	assert(disk_inventory_parse_partition_line("8 1 10 sda\nextra\n", &major, &minor, &blocks, device, sizeof(device)) != 0);
 	assert(disk_inventory_parse_partition_line("4294967295 4294967295 18446744073709551615 sda\n", &major, &minor, &blocks, device, sizeof(device)) == 1);
 	assert(major == UINT_MAX && minor == UINT_MAX && blocks == ULLONG_MAX);
+	test_nested_mountpoints_unmount_before_parents();
 	test_usb_mount_inventory_requires_complete_rows();
 	test_usb_mount_source_to_whole_disk_name_is_exact();
 	puts("Strict /proc inventory parsers and fail-closed USB mount scan: PASS");

@@ -58,6 +58,7 @@ on:
       - "trunk/user/libdisk/src/*.h"
       # Host-side policy checks run when libdisk regression tests change.
       - "trunk/user/libdisk/src/tests/usb_inventory_policy.c"
+      - "trunk/user/libdisk/src/tests/disk_inventory_policy.c"
       - "trunk/user/rc/src/rc.c"
       - "trunk/user/rc/src/firmware_update_service_snapshot_policy.h"
       - "trunk/user/rc/src/tests/firmware_update_service_snapshot_policy.c"
@@ -1350,6 +1351,27 @@ jobs:
           set -eu
           cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -I trunk/user/rc/src trunk/user/rc/src/tests/detect_internet_nvram_policy.c -o /tmp/detect-internet-nvram-policy
           ASAN_OPTIONS=detect_leaks=1 /tmp/detect-internet-nvram-policy
+      - name: Compile and run nested storage mount unmount ordering regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/libdisk/src \
+            trunk/user/libdisk/src/tests/disk_inventory_policy.c \
+            -o "$RUNNER_TEMP/disk-inventory-policy"
+          ASAN_OPTIONS=detect_leaks=1 "$RUNNER_TEMP/disk-inventory-policy"
+          python3 - <<'PY'
+          from pathlib import Path
+
+          source = Path("trunk/user/libdisk/src/disk_initial.c").read_text()
+          start = source.index("int\\numount_all_storage(void)")
+          body = source[start:source.index("\\n}\\n", start)]
+          assert "disk_inventory_mountpoint_precedes_unmount(" in body
+          assert "insert_position = &mount_head;" in body
+          assert body.index("disk_inventory_mountpoint_precedes_unmount(") < body.index(
+              "umount(mount_entry->mountpoint)"
+          )
+          print("Bulk storage eject stages deepest mountpoints before parent unmounts: PASS")
+          PY
       - name: Test XY-C1 firmware input detector
         run: python3 scripts/tests/test_xy_c1_firmware_inputs.py
       - name: Verify atomic musl sys/queue.h installation

@@ -260,4 +260,39 @@ disk_inventory_scan_usb_mounts(FILE *mounts,
     return ports;
 }
 
+/*
+ * /proc/mounts preserves mount creation order. Unmount nested storage
+ * mountpoints before their parents so the parent is not left busy by a
+ * child mount that has not yet been released.
+ */
+static inline unsigned int
+disk_inventory_mountpoint_depth(const char *mountpoint)
+{
+	const char *cursor;
+	unsigned int depth = 0;
+
+	if (!mountpoint || mountpoint[0] != '/')
+		return 0;
+
+	cursor = mountpoint + 1;
+	while (*cursor) {
+		while (*cursor == '/')
+			++cursor;
+		if (!*cursor)
+			break;
+		++depth;
+		while (*cursor && *cursor != '/')
+			++cursor;
+	}
+	return depth;
+}
+
+static inline int
+disk_inventory_mountpoint_precedes_unmount(const char *candidate,
+                                           const char *current)
+{
+	return disk_inventory_mountpoint_depth(candidate) >
+	       disk_inventory_mountpoint_depth(current);
+}
+
 #endif
