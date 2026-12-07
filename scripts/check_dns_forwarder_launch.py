@@ -134,7 +134,8 @@ assert restart_case.index("dns_forwarder_read_enable_state") < restart_case.inde
 assert "dns_forwarder_enable_snapshot=1" in restart_case
 assert "FAKE_ENABLED=" in lifecycle_test
 assert "FAKE_ENABLED=2" in lifecycle_test
-assert "FAKE_ENABLED=invalid" in lifecycle_test
+assert "for invalid_enable in 2 invalid; do" in lifecycle_test
+assert "run_status 22 start" in lifecycle_test
 assert "run_status 22 restart" in lifecycle_test
 
 # The package installs the exact absolute script path used by the RC service.
