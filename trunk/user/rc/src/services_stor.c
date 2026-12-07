@@ -48,9 +48,9 @@
 #include "usb_hotplug_event_policy.h"
 #include "process_inventory.h"
 #include "service_wait_policy.h"
-#include "rc_io_retry_policy.h"
 #include "rc_child_signal_reset_policy.h"
-#include "samba_child_wait_policy.h
+#include "rc_io_retry_policy.h"
+#include "samba_child_wait_policy.h"
 #include "service_daemon_wait_policy.h"
 #include "storage_operation_lock.h"
 #include "samba_share_policy.h"

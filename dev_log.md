@@ -1,3 +1,11 @@
+## 2026-12-07 — Restore Samba child-wait include contract after signal-helper integration
+
+- Exact Samba run #47765956443 on `419fc8c6d13b4f13859f85c8558c10e74564f57a` failed only at `check_samba_child_wait.py`, which requires the adjacent `rc_io_retry_policy.h` and `samba_child_wait_policy.h` includes.
+- The new signal helper include had been inserted between them and the child-wait include accidentally lost its closing quote. Corrected the quote and placed `rc_child_signal_reset_policy.h` before the adjacent pair, restoring the exact checker contract.
+- The standalone fork signal-reset regression passed locally with GNU89, `-Wall -Wextra -Werror`. On 419fc8c, AI handoff, storage workflow syntax and workflow-size guard passed; USB storage and XY-C1 were still running at the previous poll and need an exact-head check after this correction.
+
+---
+
 ## 2026-12-07 — Align all Optware reader contracts with shared classifier
 
 - On exact SHA `8d464a8878076f9614c12e266d5647e53e9de46c`, USB-storage run #47763475949 passed Optware lifecycle step 18 and shared RWFS decoder step 32, but failed the full caller graph/source-contract step 58.

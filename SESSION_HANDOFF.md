@@ -3,15 +3,24 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Main contains production fix `44ad7529e05572aea11bb1cbca96eeaf20582a49`, shared RWFS test correction `8d464a8878076f9614c12e266d5647e53e9de46c`, and this workflow source-contract correction. Resolve the exact tip from live `main`.
+- Current source tip before this small compatibility correction: `419fc8c6d13b4f13859f85c8558c10e74564f57a`; parent `f2c880f6869aa89963dce230b3abab7ce001a7fc`. This correction only restores the Samba child-wait include spelling/order in `services_stor.c` and records exact CI status.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
-- No local firmware checkout/compiler or physical router is available. No local compile, firmware build or router L4 result is claimed.
-- Legacy PR #1 is closed/unmerged; do not port its superseded CA/HMAC work.
-- Parent production SHA `cab29d67...` exact XY-C1 #47760686414 **PASS**, including Build, TRX verification and artifact upload.
-- Exact checks on `44ad7529...`: AI handoff #47763137537 PASS, storage workflow syntax #47763137084 PASS, workflow-size guard #47763136976 PASS. USB storage #47763136846 failed step 32 and XY-C1 #47763137397 failed step 19 because the shared RWFS mount regression expected negative decode=RUNNING; corrected in `8d464a88...`.
-- Exact checks on `8d464a88...`: AI handoff #47763475749 PASS; storage Optware ash lifecycle step 18 PASS and shared decoder test step 32 PASS; XY host checks step 19 and readiness integration step 23 PASS. XY run #47763475735 succeeded as host-only validation; firmware Build/TRX/artifact were **SKIPPED** because that follow-up changed only tests/docs. Storage run #47763475949 failed at step 58 because the USB and two duplicated RWFS reader source contracts still required literal EAGAIN handling inside reader bodies. The implementation intentionally centralizes classification in `storage_optware_start_read_error_result()`; this commit updates all three contracts to check that helper.
-- Other 8d exact-head checks passed: AP/router consumer #47763475746, MiniUPnP UDP #47763475701, 802.1x #47763475803, NVRAM #47763475763, HTTPD #47763475864, MiniUPnP NFQUEUE #47763475829, process lifecycle #47763475714 and MiniUPnP select #47763475675.
-- The prior WLAN detach source `5d9b227c...` is complete; do not repeat it.
+- No local firmware checkout/compiler or physical router is available. The new standalone C signal regression was compiled and executed locally with `cc -std=gnu89 -Wall -Wextra -Werror`: **PASS**. No firmware build or router L4 result is claimed locally.
+- Legacy PR #1 remains closed/unmerged; do not port superseded CA/HMAC work.
+- Exact push Actions on parent `f2c880f...`: USB storage #47764042902 PASS; AI handoff #47764042923 PASS; storage workflow syntax #47764042982 PASS; workflow-size guard #47764042944 PASS. MiniUPnP select #47764042987, 802.1x #47764043002, MiniUPnP NFQUEUE #47764042931, MiniUPnP UDP #47764043022 and HTTPD security #47764043005 also PASS.
+- Exact push Actions on `419fc8c...` at last poll: AI handoff #47765956706 PASS; storage workflow syntax #47765956428 PASS; workflow-size guard #47765956488 PASS. USB storage #47765956545 was in progress at the BusyBox/ash Optware lifecycle step; XY-C1 #47765956775 was in progress at Build XY-C1. NVRAM transaction #47765956638 and process inventory #47765956387 were also running.
+- Samba share configuration #47765956443 failed its source-check step 8 because the new child-signal include edit accidentally removed the closing quote from `samba_child_wait_policy.h` and broke the adjacent `rc_io_retry_policy.h` / child-wait include contract. This is a source-edit typo, not a Samba runtime regression; the include spelling and ordering are corrected in this follow-up.
+- Exact host checks on earlier SHAs remain SHA-specific. Do not transfer their PASS states to the current source tip.
+
+## Active task
+
+### Ensure asynchronous Optware workers do not inherit PID 1's blocked event-loop mask
+
+- PID 1 blocks SIGCHLD, SIGALRM, SIGUSR1 and shutdown signals while processing deferred work, then forks USB Optware startup. The child inherits this mask; caught dispositions reset on exec, but the blocked mask persists into the shell and descendants. Shutdown SIGTERM can remain pending instead of terminating the worker.
+- The MTD/RWFS worker already had a private disposition reset plus mask clear, but ignored `sigaction()` errors; the USB worker had no reset. Both paths now use shared `rc_child_signal_reset_status()`: restore SIG_DFL for catchable signals (skip libc-reserved EINVAL numbers), clear the inherited mask, preserve errno on success, and fail closed before entering the shell hook.
+- The child reports a startup failure through the existing result pipe if reset fails. The old unchecked RWFS helper is removed.
+- Added a GNU89 fork regression that blocks the full signal set, installs a custom SIGTERM handler, invokes the reset, and asserts the child terminates via default SIGTERM. The standalone regression passed locally with `-Wall -Wextra -Werror`.
+- The 419fc8c exact USB storage host and XY-C1 Build/TRX/artifact Actions must be rechecked after the include correction. No current L3 or physical-router L4 claim yet.
 
 ## Active task
 
@@ -36,9 +45,9 @@
 
 ## Verification boundary
 
-- `44ad7529...`: production implementation present; exact USB/XY jobs initially stopped on a stale shared RWFS decoder assertion.
-- `8d464a88...`: shared RWFS decoder test step 32 PASS; XY host checks pass, but firmware Build/TRX/artifact were skipped because this commit changed only tests/docs. USB storage run #47763475949 failed at step 58 because source contracts required EAGAIN/RUNNING literals directly in the USB and RWFS result-reader bodies instead of the shared classifier.
-- This commit updates all three stale reader contracts. Re-run exact-head storage hotplug; the full caller graph must pass. A subsequent legitimate firmware-source change touching an XY-C1 build input is required for full Build/TRX/artifact L3 on the updated production code.
+- Parent `f2c880f...`: exact USB storage #47764042902, AI handoff #47764042923, storage workflow syntax #47764042982 and workflow-size guard #47764042944 PASS.
+- Source SHA `419fc8c...`: local standalone GNU89 fork regression PASS; exact AI handoff #47765956706, storage workflow syntax #47765956428 and workflow-size guard #47765956488 PASS. Samba child-wait source check #47765956443 FAILED due to the malformed include introduced by this source edit and is corrected in this follow-up. At last poll exact USB storage #47765956545 was at BusyBox/ash lifecycle tests and XY-C1 #47765956775 was at Build XY-C1; neither had completed.
+- Recheck the exact push Actions triggered by this include correction. Require storage source contracts, AI handoff and XY-C1 Build, TRX verification and artifact upload to pass on one exact SHA for L3.
 - Physical-router L4 remains **NOT VERIFIED**. Frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807` remains unchanged.
 
 # Cross-session execution mandate
@@ -51,9 +60,9 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` once, then inspect exact push Actions for the latest source-contract correction. Require USB storage hotplug's shared Optware policy test, USB/RWFS reader contracts, full caller graph and AI handoff to pass.
-2. XY-C1 host-only validation on `8d464a88...` passed but Build/TRX/artifact were skipped because it changed only tests/docs. The next legitimate firmware-source change should touch a path in `.github/workflows/xy-c1-firmware-validation.yml` so Build, TRX verification and artifact upload run against the current production source tree.
-3. Continue the confirmed removable-media trust-boundary repair: `automount.sh` applies mode 0777 to the mounted volume root; C publishes a persistent pathname symlink after an `lstat`; Aria performs root-side path operations; Transmission's shell guard rejects the C-generated symlink. Design pinned-target handling and safe privilege boundaries; do not simply remove the guard.
-4. While Actions are pending, continue independent caller-backed work. Do not repeat completed MTD, WLAN detach, Samba ACL, WAN teardown or ZeroTier reviews without new evidence.
+1. Fetch live `main` once and inspect exact Actions for the include correction. Confirm Samba child-wait source checker now passes, USB storage full regression passes, and XY-C1 Build, TRX verification and artifact upload all pass on that exact production SHA.
+2. The standalone signal-reset test passed locally, but do not infer firmware success from it. Inspect any XY compile/build failure logs against the new helper header and both production callers.
+3. Continue the confirmed removable-media trust-boundary repair: automount applies mode 0777 to the mounted volume root; C publishes a persistent pathname symlink after an `lstat`; Aria performs root-side path operations; Transmission's shell guard rejects the C-generated symlink. Design pinned-target handling and safe privilege boundaries; do not simply remove the guard.
+4. While Actions are pending, continue independent caller-backed work. Do not repeat completed MTD, WLAN detach, Samba ACL, WAN teardown or ZeroTier work without new evidence.
 5. Use complete Git trees and non-forced expected-SHA updates only. Keep the frozen backup unchanged; physical L4 remains unverified.
 
