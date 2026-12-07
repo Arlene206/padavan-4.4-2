@@ -3,11 +3,11 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; continue on `main` only.
-- This checkpoint is based on parent `0853834e22b2049d3ac444aee0dbaa2ea735320a`; it records passing exact-head Aria2 host-CI coverage for fd7/fd9 confinement, descriptor-bound timestamp updates, fd9 fixture correction, and Android stat64 guards. At the next session start, read this file and fetch live `main` once before acting.
+- This checkpoint is based on parent `53a4571cd05935156cc7b6731f0a465fbe349bb6`; it adds a cross-link smoke test against the repository's published MIPS/uClibc toolchain. At the next session start, read this file and fetch live `main` once before acting.
 - Frozen branch `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`. Never modify, force-update, or delete it.
 - PR #1 is historical, closed and unmerged. Do not resume it.
 - For every logical multi-file change: create all blobs, create one complete tree, create one parented commit, then update `main` only with `force:false` and the exact expected SHA. Never create partial file commits or force-push.
-- No local MIPS/uClibc cross-toolchain or physical router is available. Do not claim firmware/TRX or router validation.
+- The Aria2 CI downloads the repository's published `mipsel-linux-uclibc` toolchain and link-checks the pinned helper. This is not a full firmware/TRX build or router execution; physical hardware and mounted-filesystem validation remain unavailable.
 
 ## Active task
 
@@ -38,21 +38,22 @@ Implemented and covered in the host workflow:
 - `e4389a192985e9eb7952ca9c5b6ede922dbbc91c`: Aria2 patch application and upstream 1.37.0 compilation passed; the host suite then failed only at the fd9 metadata fixture (run #47858965867, job #146767543739). The deterministic futimens-boundary hardlink-replacement probe runs before that later metadata case and passed.
 - `f11287f428b64f14f7ba209ab8b62ed1ece325c7`: corrected fd9 metadata arguments by inserting the missing separator after `/proc/self/fd/9/.`. Exact-head Aria2 run #47859314769 (job #146768788623) passed patch application, compilation and the complete host suite. All six sibling exact-head workflows passed: #47859315058, #47859315236, #47859315087, #47859315253, #47859315182, #47859315172.
 - `0853834e22b2049d3ac444aee0dbaa2ea735320a`: added Android stat64 guards and source-contract assertions. Exact-head Aria2 host run #47859844692 passed; all six sibling workflows passed: #47859844675, #47859845306, #47859844813, #47859844795, #47859845068, #47859844838. This was Linux host CI/source-contract validation, not an Android SDK or MIPS target build.
+- Toolchain audit: the checked-in `toolchain/samples/mipsel-linux-uclibc/crosstool.config` selects uClibc-ng 1.0.51, MIPS32r2 little-endian and Linux 4.4 headers. uClibc-ng 1.0.51 implements `futimens()` through `utimensat(fd, NULL, times, 0)`; the MIPS 4.4 syscall header defines `__NR_utimensat`. Aria2's `AC_USE_SYSTEM_EXTENSIONS` enables the X/Open 2008 declaration. The new cross-link job checks these symbols against the published toolchain artifact.
 - The earlier run #47857990916 on `0c857087164a2b1b7f85a44fb6da238658ab0d99` had the same missing fd9 separator and is superseded by the passing `f11287f` exact-head run.
 - L3 MIPS/uClibc firmware build: NOT VERIFIED. L4 physical router and mounted-filesystem behavior: NOT VERIFIED.
 
 ## Verification boundary
 
-- L1/L2 host CI validates upstream Linux Aria2 1.37.0 patch application, compilation and the listed host regressions.
-- L3 MIPS/uClibc firmware build: NOT VERIFIED. L4 physical router and mounted-filesystem behavior: NOT VERIFIED.
+- L1/L2 CI validates upstream Linux Aria2 1.37.0 patch application, compilation and the listed host regressions; the cross-link smoke checks that the published MIPS/uClibc toolchain can compile and link the pinned helper API.
+- L3 full MIPS/uClibc firmware image/TRX build: NOT VERIFIED. L4 physical router and mounted-filesystem behavior: NOT VERIFIED.
 - This implementation is a path-confinement layer, not a complete filesystem sandbox. Pre-existing multiply-linked regular-file leaves are rejected by managed fd7/fd9 read/write opens, metadata queries, and timestamp opens. Timestamp mutation is applied to the validated open inode, not a re-resolved pathname. Concurrent hardlink creation after descriptor validation, privileged mount changes and privileged filesystem replacement races remain outside this slice.
 
 ## Exact first action for the next GPT
 
-1. Fetch live main once and inspect exact-head Actions for this documentation checkpoint.
-2. Audit `AbstractDiskWriter.cc:openPinnedDownloadFile()`, which duplicates `PinnedPath.h::openFile()`. Consolidate only while retaining fd9-only path matching, exception/error-code behavior, and all existing download/path-confinement tests; the duplicated implementation ignores checked CLOEXEC failures and lacks the generic helper's mkdirat EINTR retry.
-3. Do not repeat the completed metadata, fd9-prefix, timestamp or Android stat64 checks. Continue with another concrete managed path operation if the consolidation is not behavior-preserving.
-4. Preserve the frozen backup and use small atomic commits on main only. Concurrent hardlink creation and privileged mount/filesystem replacement races remain explicit limitations; L3 MIPS/uClibc and L4 router validation remain unverified.
+1. Inspect exact-head Actions for this cross-toolchain smoke-test commit. Require the Aria2 host suite and a successful link of the descriptor helper with the repository's published `mipsel-linux-uclibc` compiler. This confirms helper API/symbol availability only; it is not a firmware image or router test.
+2. If the cross-link fails, inspect the exact compiler/linker error and make the smallest compatibility fix without weakening host regressions.
+3. Once it passes, audit `AbstractDiskWriter.cc::openPinnedDownloadFile()`, which duplicates `PinnedPath.h::openFile()`. Consolidate only while retaining fd9-only matching, error-code semantics and download/path tests; the duplicate currently has weaker CLOEXEC failure handling and no mkdirat EINTR retry.
+4. Preserve the frozen backup and use small atomic commits on main only. Concurrent hardlink creation and privileged mount/filesystem replacement races remain explicit limitations; full L3 firmware/TRX and L4 router validation remain unverified.
 
 # Cross-session execution mandate
 

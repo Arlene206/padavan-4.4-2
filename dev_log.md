@@ -1,3 +1,13 @@
+## 2026-12-07 — Add a real MIPS/uClibc pinned-helper link check
+
+- Exact-head `0853834e22b2049d3ac444aee0dbaa2ea735320a` completed successfully: Aria2 patch application, upstream 1.37.0 compile and full host confinement suite passed (run #47859844692); AI handoff, process inventory, 802.1x and all three MiniUPnP regressions also passed.
+- Audited the actual cross-toolchain configuration rather than relying on the README summary. `toolchain/samples/mipsel-linux-uclibc/crosstool.config` selects uClibc-ng 1.0.51, MIPS32r2 little-endian and Linux 4.4 headers; the MIPS board libc config enables LFS and has stubs/time64 disabled.
+- Verified uClibc-ng v1.0.51 source: `futimens()` is implemented through `utimensat(fd, NULL, times, 0)`, is declared under X/Open 2008, and is compiled when `__NR_utimensat` exists. Aria2's `AC_USE_SYSTEM_EXTENSIONS` enables that declaration. The repository's MIPS Linux 4.4 `arch/mips/include/uapi/asm/unistd.h` defines `__NR_utimensat` for o32/n32/n64.
+- Added a link-only C++ smoke source that references `statFile`, `openFile`, `utimePath`, `renamePath` and `removePath`; the Aria2 workflow downloads the published `mipsel-linux-uclibc` toolchain and links the helper. This catches missing target declarations or symbols, especially `futimens`, without claiming a complete firmware build.
+- Parent main: `53a4571cd05935156cc7b6731f0a465fbe349bb6`. New Aria2 host + MIPS/uClibc cross-link workflow and sibling checks are pending. Full firmware/TRX and physical-router validation remain NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Record passing Aria2 descriptor-confinement verification
 
 - Exact-head Aria2 run #47859314769 on `f11287f428b64f14f7ba209ab8b62ed1ece325c7` passed upstream 1.37.0 patch application, compilation and the complete host path-confinement suite. This includes the descriptor-bound `futimens(fd)` race regression and corrected fd7/fd9 metadata probes.

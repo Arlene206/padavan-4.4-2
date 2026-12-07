@@ -72,3 +72,23 @@ jobs:
         run: |
           sh "$GITHUB_WORKSPACE/trunk/user/aria2/tests/path_confinement_host.sh" \
             "$GITHUB_WORKSPACE/aria2-1.37.0/src/aria2c"
+
+      - name: Link-check pinned helpers with the shipped MIPS/uClibc toolchain
+        run: |
+          TOOLCHAIN_ARCHIVE="$RUNNER_TEMP/mipsel-linux-uclibc.tar.xz"
+          TOOLCHAIN_DIR="$RUNNER_TEMP/mipsel-linux-uclibc"
+          curl --fail --location --retry 3 --retry-delay 2 \
+            https://github.com/Arlene206/padavan-4.4-2/releases/download/toolchain/mipsel-linux-uclibc.tar.xz \
+            -o "$TOOLCHAIN_ARCHIVE"
+          mkdir -p "$TOOLCHAIN_DIR"
+          tar -xJf "$TOOLCHAIN_ARCHIVE" -C "$TOOLCHAIN_DIR"
+
+          CXX="$TOOLCHAIN_DIR/bin/mipsel-linux-uclibc-g++"
+          test -x "$CXX" || {
+            echo "mipsel-linux-uclibc-g++ is missing from the published toolchain" >&2
+            exit 1
+          }
+          "$CXX" -std=c++11 -D_GNU_SOURCE -D_FILE_OFFSET_BITS=64 \
+            -I "$GITHUB_WORKSPACE/aria2-1.37.0/src" \
+            "$GITHUB_WORKSPACE/trunk/user/aria2/tests/pinnedpath_mipsel_uclibc_smoke.cc" \
+            -o "$RUNNER_TEMP/pinnedpath-mipsel-uclibc-smoke"
