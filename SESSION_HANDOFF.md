@@ -27,9 +27,9 @@
 
 ## Verification boundary
 
-- Last fully verified storage/Transmission/XY-C1 base: `0c1f72f066a6ccb1a3602446390e0a9e5da93424`; USB, process lifecycle and XY-C1 passed on that exact SHA. The separate NVRAM fixture sed collision was repaired on `5dc889e655bfbf02651198e2796d7b9752fa2334`.
-- The new recursive descriptor-permission walker is integrated with rc dispatch, the service scripts and CI host regression. Follow-up corrections moved its helper to file scope, fixed whitespace-normalized source assertions, and gated the applet/includes to `USE_STORAGE` with `_GNU_SOURCE` set before system headers. Exact-head CI results for current main must still be inspected.
-- MIPS/uClibc and physical-router L4 remain **NOT VERIFIED**.
+- The last full upstream validation before recursive-permission integration is SHA `0c1f72f066a6ccb1a3602446390e0a9e5da93424`: USB storage, Transmission lifecycle and XY-C1 passed there. The NVRAM sed-fixture issue was later corrected on `5dc889e655bfbf02651198e2796d7b9752fa2334`.
+- Current main contains a descriptor-relative recursive permission walker, storage-only rc applet, Transmission/Aria call sites, a sanitizer-backed host regression, static checker contracts, and CI wiring. The helper was moved to file scope and guarded with `USE_STORAGE`; POSIX interfaces are exposed via early `_GNU_SOURCE`. The path filter now includes the checker and its own workflow, so the exact current commit should trigger the storage regression.
+- Do not claim current-main CI or MIPS/uClibc until the exact SHA's runs are complete and inspected. Physical-router L4 remains **NOT VERIFIED**.
 
 # Cross-session execution mandate
 

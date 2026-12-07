@@ -1,3 +1,10 @@
+## 2026-12-07 13:40 CST (UTC+8) — Ensure checker and workflow edits trigger storage CI
+
+- Include `scripts/check_storage_safe_remove.py` and `.github/workflows/storage-hotplug-stability.yml` in both storage workflow path filters. This ensures changes to the static trust-boundary checker and the test workflow itself are not silently skipped by the push/PR path filter.
+- The applet integration, file-scope correction, feature-gated POSIX includes, host regression and checker normalization are now committed; the exact resulting main SHA remains the only valid CI acceptance target.
+
+---
+
 ## 2026-12-07 13:28 CST (UTC+8) — Gate storage applet and expose POSIX interfaces explicitly
 
 - Guard the descriptor-walker include and applet helper with `USE_STORAGE` so storage-disabled firmware variants do not acquire unused applet code. Place feature-gated includes after `rc.h` so build configuration macros are already available, and define `_GNU_SOURCE` before all system headers to expose the required `openat/fstatat/fdopendir` interfaces under the legacy GNU89 build.
