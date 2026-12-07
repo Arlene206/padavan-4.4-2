@@ -3,7 +3,7 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; continue on `main` only.
-- Current main at this checkpoint: `42231b78a953036faa85d74573c90d7a0b983252`. Aria2 and Transmission default-config publication fail closed on non-EEXIST errors; storage-file no-replace cleanup errors cannot masquerade as EEXIST. Exact-head storage-file, USB hotplug, AI handoff and sibling Actions passed; XY-C1 was still running at observation.
+- Current main at this checkpoint: `b7deabd8e0041c752b0950e4cd950a60425dae03`. Aria2 and Transmission now re-sync pre-existing configs and verified EEXIST winners through `storage_file ensure` before use. Storage-file and Transmission identity passed; USB and Process failed on the same duplicate-logged ensure test assertion; AI docs failed because the root dev log had 143 records. The oldest 100 records are now preserved in archive part-066, retaining 43 active records.
 - Frozen branch `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`. Never modify, force-update, or delete it.
 - PR #1 is historical, closed and unmerged. Do not resume it.
 - For every logical multi-file change: create all blobs, create one complete tree, create one parented commit, then update `main` only with `force:false` and the exact expected SHA. Never create partial file commits or force-push.
@@ -92,6 +92,8 @@ Implemented and covered in the host workflow:
 
 - Exact parent `d14b2c5485beca80de54477c6ba939e5d7cbdc6a`: storage-file #47878995832, AI handoff #47878995585, USB hotplug #47878995732, NVRAM #47878995876, Process #47878995706, HTTPD #47878995648, AP/router #47878995627, 802.1x #47878995521 and MiniUPnP #47878995466/#47878995621/#47878995696 PASS; XY-C1 #47878995592 PASS.
 
+- Exact parent `b7deabd8e0041c752b0950e4cd950a60425dae03`: storage-file #47881861150 and Transmission process identity #47881861422 PASS; USB hotplug #47881861166 and Process lifecycle #47881860974 FAIL only at the Transmission EEXIST fixture's duplicate ensure log; AI handoff #47881861453 FAIL because `dev_log.md` had 143 records (fixed by part-066 rotation in this commit). 802.1x #47881861161, MiniUPnP NFQUEUE #47881861046, UDP #47881861102, select #47881861221 and Aria2 process identity #47881861194 PASS. Aria2 path build #47881860917 and XY-C1 #47881861098 were IN_PROGRESS at observation.
+
 ## Verification boundary
 
 - L1/L2 CI validates upstream Linux Aria2 1.37.0 patch application, compilation and the listed host regressions; the cross-link smoke checks that the published MIPS/uClibc toolchain can compile and link the pinned helper API.
@@ -100,10 +102,10 @@ Implemented and covered in the host workflow:
 
 ## Exact first action for the next GPT
 
-1. Check exact-head Aria2 and Transmission caller regressions for existing-config/EEXIST-winner durability repair through `storage_file ensure`; verify EIO from repair prevents daemon launch. Recheck storage-file ASan/UBSan and AI archive-integrity on the new SHA.
-2. If a service caller test fails, inspect its exact job log and fix the production or fixture defect without weakening fail-closed behavior. Pending XY-C1 or sibling jobs do not block independent work.
-3. Continue caller audit for other files trusted after a previous visible-but-unsynced publication. Keep EIO/EINTR semantics explicit and do not assume failed publication rolled back the visible name.
-4. Preserve the frozen backup; use one atomic non-forced CAS commit per logical slice. Firmware/TRX L3 and physical-router L4 remain NOT VERIFIED.
+1. Correct the Transmission storage-path fixture so the `ensure` stub logs each invocation exactly once; rerun the exact-head USB hotplug and Process lifecycle workflows, which both failed at this same assertion.
+2. Verify the exact-head AI handoff validator after the part-066 rotation, then check Aria2 path build and XY-C1 results without transferring status between SHAs.
+3. Keep the `storage_file ensure` calls fail-closed: a sync error for an existing config or verified EEXIST winner must block daemon startup. Add/retain tests for ensure EIO.
+4. Continue the caller audit for visible-but-unsynced publication recovery. Firmware/TRX L3 and physical-router L4 remain NOT VERIFIED.
 
 # Cross-session execution mandate
 

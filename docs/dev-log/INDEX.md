@@ -1,3 +1,9 @@
+## 2026-12-07 rolling-window recovery
+
+- [part-066.md](2026/12/part-066.md) — 100 complete records preserved verbatim in chronological order, from **2026-12-07 22:55 CST (UTC+8) — Reject hard-linked Aria2 managed storage leaves** through **2026-12-07 — Verify EINTR retry budget resets after partial writes**; 108022 UTF-8 bytes; Git blob `2a8d97c6f617c8f08eb8250d27397004a0142dd6`.
+- The pre-rotation root contained 143 dated records (source blob `7703a621c2269a9b244a06dee0f14509e72bae45`). The oldest 100 were archived; the newest 43 existing records remain in root `dev_log.md`, followed by this rotation checkpoint (44 root records total).
+
+| `docs/dev-log/2026/12/part-066.md` | 100 | 2026-12-07 22:55 CST (UTC+8) — Reject hard-linked Aria2 managed storage leaves → 2026-12-07 — Verify EINTR retry budget resets after partial writes | 108022 | `2a8d97c6f617c8f08eb8250d27397004a0142dd6` |
 ## 2026-12-07 rolling-window rotation
 
 - [part-065.md](2026/12/part-065.md) — 100 complete records preserved in chronological order, from **2026-12-07 — Reject loopback addresses as ZeroTier Moon endpoints** through **2026-12-07 — Correct the managed-utime patch hunk and mandatory handoff contract**; 96838 UTF-8 bytes; Git blob `ec8d1e0b26f1766eb2b8bc36028a198e82c4699a`.
