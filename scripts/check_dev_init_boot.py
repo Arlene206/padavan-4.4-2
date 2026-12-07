@@ -246,11 +246,13 @@ symlink_parent_policy = shell_function("required_symlink_parent_is_safe")
 assert 'case "$symlink_target" in' in symlink_parent_policy
 assert '[ -L "$symlink_current_parent" ]' in symlink_parent_policy
 assert '[ ! -d "$symlink_current_parent" ]' in symlink_parent_policy
+symlink_move_policy = shell_function("required_symlink_move")
+assert 'command mv -fT "$1" "$2"' in symlink_move_policy
 symlink_policy = shell_function("required_symlink")
 for token in (
     'command mkdir "$symlink_candidate"',
     'command ln -s "$symlink_source" "$symlink_stage_link"',
-    'command mv -fT "$symlink_stage_link" "$symlink_target"',
+    'required_symlink_move "$symlink_stage_link" "$symlink_target"',
     'command stat -c %i "$symlink_stage_link"',
     'command stat -c %i "$symlink_target"',
     '[ "$symlink_published_inode" != "$symlink_stage_inode" ]',

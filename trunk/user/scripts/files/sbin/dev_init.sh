@@ -69,6 +69,11 @@ required_symlink_parent_is_safe()
 	return 0
 }
 
+required_symlink_move()
+{
+	command mv -fT "$1" "$2"
+}
+
 required_symlink()
 {
 	local symlink_source symlink_target symlink_parent symlink_leaf
@@ -151,7 +156,7 @@ required_symlink()
 			return 1
 			;;
 	esac
-	if ! command mv -fT "$symlink_stage_link" "$symlink_target"; then
+	if ! required_symlink_move "$symlink_stage_link" "$symlink_target"; then
 		command rm -f "$symlink_stage_link" 2>/dev/null || :
 		command rmdir "$symlink_stage_dir" 2>/dev/null || :
 		echo "dev_init: required symlink creation failed: $symlink_source -> $symlink_target" >&2

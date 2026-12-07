@@ -2,7 +2,7 @@
 set -eu
 
 repo_root=$(CDPATH= cd -- "$(dirname "$0")/../../../.." && pwd)
-policy=$(sed -n '/^required_mount()/,/^}/p; /^required_dir()/,/^}/p; /^required_symlink_parent_is_safe()/,/^}/p; /^required_symlink()/,/^}/p; /^required_lock_file()/,/^}/p; /^required_storage_load()/,/^}/p; /^required_storage_fill()/,/^}/p' \
+policy=$(sed -n '/^required_mount()/,/^}/p; /^required_dir()/,/^}/p; /^required_symlink_move()/,/^}/p; /^required_symlink_parent_is_safe()/,/^}/p; /^required_symlink()/,/^}/p; /^required_lock_file()/,/^}/p; /^required_storage_load()/,/^}/p; /^required_storage_fill()/,/^}/p' \
 	"$repo_root/trunk/user/scripts/files/sbin/dev_init.sh")
 [ -n "$policy" ] || {
 	echo "could not extract dev_init required setup helpers" >&2
@@ -228,25 +228,18 @@ fi
 
 # A failed final rename must leave an existing symlink and its referent intact.
 command ln -s "$symlink_referent" "$tmpdir/failed-link"
-command mkdir "$tmpdir/mv-fail-bin"
-cat > "$tmpdir/mv-fail-bin/mv" <<'EOF_MV_FAIL'
-#!/bin/sh
-exit 1
-EOF_MV_FAIL
-chmod 755 "$tmpdir/mv-fail-bin/mv"
-PATH="$tmpdir/mv-fail-bin:$saved_path"
-export PATH
-hash -r 2>/dev/null || :
+required_symlink_move()
+{
+	return 1
+}
 if required_symlink "$symlink_source" "$tmpdir/failed-link"; then
-	PATH=$saved_path
-	export PATH
-	hash -r 2>/dev/null || :
 	echo "required symlink accepted an injected rename failure" >&2
 	exit 35
 fi
-PATH=$saved_path
-export PATH
-hash -r 2>/dev/null || :
+required_symlink_move()
+{
+	command mv -fT "$1" "$2"
+}
 [ -L "$tmpdir/failed-link" ] || exit 36
 [ "$(command readlink "$tmpdir/failed-link")" = "$symlink_referent" ] || {
 	echo "failed symlink publication changed the existing target" >&2
@@ -261,31 +254,21 @@ for scratch in "$tmpdir"/.failed-link.dev-init-link.*; do
 done
 
 # A real directory created at rename dispatch must not receive the staged link.
-command mkdir "$tmpdir/mv-race-bin"
-cat > "$tmpdir/mv-race-bin/mv" <<'EOF_MV_RACE'
-#!/bin/sh
-if [ "$2" = "$RACE_TARGET" ]; then
-	/bin/mkdir "$2" || exit 71
-	printf '%s\n' 'preserve raced directory' > "$2/marker" || exit 72
-fi
-exec /bin/mv "$@"
-EOF_MV_RACE
-chmod 755 "$tmpdir/mv-race-bin/mv"
 race_target="$tmpdir/raced-link"
 RACE_TARGET="$race_target"
-PATH="$tmpdir/mv-race-bin:$saved_path"
-export RACE_TARGET PATH
-hash -r 2>/dev/null || :
+export RACE_TARGET
+required_symlink_move()
+{
+	if [ "$2" = "$RACE_TARGET" ]; then
+		command mkdir "$2" || return 71
+		printf '%s\n' 'preserve raced directory' > "$2/marker" || return 72
+	fi
+	command mv -fT "$1" "$2"
+}
 if required_symlink "$symlink_source" "$race_target"; then
-	PATH=$saved_path
-	export PATH
-	hash -r 2>/dev/null || :
 	echo "symlink publication accepted a destination-directory race" >&2
 	exit 40
 fi
-PATH=$saved_path
-export PATH
-hash -r 2>/dev/null || :
 [ -d "$race_target" ] || exit 41
 [ "$(cat "$race_target/marker")" = "preserve raced directory" ] || exit 42
 [ ! -e "$race_target/link" ] || exit 43
