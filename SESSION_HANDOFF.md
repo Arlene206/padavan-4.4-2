@@ -3,7 +3,7 @@
 ## Current repository state
 
 - Repository: Arlene206/padavan-4.4-2; active development remains on main.
-- Main baseline before the current Aria startup integration-test repair: `e70d13bbf607a1c8ac7a563eee7ef814b2289c3a`. Aria's no-follow leaf implementation is already integrated through the storage-gated `/sbin/storage_file` applet; this slice brings the broader launcher startup fixture forward to execute that same C helper instead of relying on the removed pathname-only operations.
+- Main now includes the Aria startup integration-test adapter (baseline `e141a3412d38241e870af9daf5acb458dc5c5746`) and a follow-up preserving separate staged-write/publication failure injection for the default config. The broad USB run for the adapter is the required acceptance gate.
 - Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains at 72f4f157a084f8184b9597ca5bf334b8080e5807, unchanged. PR #1 remains closed; do not use the backup as a development branch.
 - The descriptor-relative storage_tree_permissions walker and its storage-gated rc applet are integrated. The applet helper is at file scope before main(); the launchers call it through inherited directory descriptors. Its host regression covers nested permission updates, symlink/hardlink containment, invalid roots and a deterministic directory-to-symlink race.
 - This slice corrects stale CI source contracts: Aria's test now locates the descriptor-safe permissions call rather than the removed recursive chmod -R; RC-main checkers now match the complete int\nmain(...) signature so they do not mistake storage_tree_permissions_main(...) for the actual entry point.

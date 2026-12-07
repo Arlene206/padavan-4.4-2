@@ -1,3 +1,11 @@
+## 2026-12-07 17:36 CST (UTC+8) — Preserve Aria atomic-create failure injection in the host applet adapter
+
+- Review of the new host CLI adapter caught a test-fixture compatibility gap before CI completion: the startup suite's `config-rename` case injects the old `mv` failure on a newly created default config, while the new C helper publishes a default config through the `create` operation (not the separate RPC `publish` operation).
+- Make the adapter map the existing stream-write injection to create staging and the existing move/publication injection to the create's final link publication as well as RPC config replacement. This retains the two distinct failure cases while exercising the shared C file operations.
+- Main parent: `e141a3412d38241e870af9daf5acb458dc5c5746`; USB run #47791310300 for that parent was still in progress when this small follow-up was prepared. The adapter must be rerun on the resulting commit SHA.
+
+---
+
 ## 2026-12-07 17:34 CST (UTC+8) — Run Aria startup regression through the descriptor file applet
 
 - USB storage #47790710446 on `e70d13bbf607a1c8ac7a563eee7ef814b2289c3a` passed directory/symlink and Aria process-identity checks, then failed in the shared startup-status suite: its fixture rewrote the permission applet path but still left `/sbin/storage_file` unresolved. The new Aria launcher correctly uses this C applet for session/config/secret/log file leaves, so pathname-only stubs are no longer a valid integration fixture.

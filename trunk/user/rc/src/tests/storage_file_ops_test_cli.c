@@ -37,18 +37,12 @@ storage_file_ops_test_mode(const char *text, mode_t *mode)
 }
 
 static int
-storage_file_ops_test_injected_status(const char *operation, const char *name)
+storage_file_ops_test_environment_status(const char *name)
 {
-	const char *value = NULL;
+	const char *value = getenv(name);
 	char *end;
 	long status;
 
-	if (!name || strcmp(name, "aria2.conf") != 0)
-		return 0;
-	if (strcmp(operation, "create") == 0)
-		value = getenv("STORAGE_TEST_CAT_STATUS");
-	else if (strcmp(operation, "publish") == 0)
-		value = getenv("STORAGE_TEST_MV_STATUS");
 	if (!value || !value[0])
 		return 0;
 	errno = 0;
@@ -56,6 +50,26 @@ storage_file_ops_test_injected_status(const char *operation, const char *name)
 	if (errno || !end || *end || status < 0 || status > 255)
 		return 0;
 	return (int)status;
+}
+
+static int
+storage_file_ops_test_injected_status(const char *operation, const char *name)
+{
+	int status;
+
+	if (!name || strcmp(name, "aria2.conf") != 0)
+		return 0;
+	if (strcmp(operation, "create") == 0) {
+		/* The old fixture separated stream-write and final-publication
+		 * failures. Preserve both cases around the applet's staged create. */
+		status = storage_file_ops_test_environment_status("STORAGE_TEST_CAT_STATUS");
+		if (status)
+			return status;
+		return storage_file_ops_test_environment_status("STORAGE_TEST_MV_STATUS");
+	}
+	if (strcmp(operation, "publish") == 0)
+		return storage_file_ops_test_environment_status("STORAGE_TEST_MV_STATUS");
+	return 0;
 }
 
 int
