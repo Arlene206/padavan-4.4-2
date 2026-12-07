@@ -84,7 +84,7 @@ cat > "$tmp/bin/nvram" <<'STUB'
 [ "$1" = get_checked ] || exit 2
 [ "${FAKE_NVRAM_FAIL_KEY:-}" = "$2" ] && exit "${FAKE_NVRAM_FAIL_STATUS:-73}"
 case "$2" in
-  dns_forwarder_enable) printf '%s\n' "${FAKE_ENABLED:-1}" ;;
+  dns_forwarder_enable) printf '%s\n' "${FAKE_ENABLED-1}" ;;
   dns_forwarder_bind) printf '%s\n' "127.0.0.1" ;;
   dns_forwarder_port) printf '%s\n' "5353" ;;
   dns_forwarder_server) printf '%s\n' "8.8.8.8" ;;
@@ -354,6 +354,38 @@ run_status 0 restart
 [ "$(launch_count)" = 2 ]
 
 # Restore the enabled state after the preceding disabled-restart scenario.
+FAKE_ENABLED=1
+export FAKE_ENABLED
+
+# An empty legacy selector remains disabled; malformed non-empty values
+# must be reported as invalid instead of silently disabling the service.
+FAKE_ENABLED=
+export FAKE_ENABLED
+launches_before=$(launch_count)
+run_status 0 start
+[ "$(launch_count)" = "$launches_before" ]
+
+for invalid_enable in 2 invalid; do
+  FAKE_ENABLED="$invalid_enable"
+  export FAKE_ENABLED
+  run_status 22 start
+  [ "$(launch_count)" = "$launches_before" ] || {
+    echo "invalid enable selector launched DNS Forwarder: $invalid_enable" >&2
+    exit 1
+  }
+done
+
+# restart must validate the selector before stopping a healthy daemon.
+printf '%s\n' 123 > "$FAKE_RUNNING_FILE"
+: > "$FAKE_SIGNAL_LOG"
+FAKE_ENABLED=2
+export FAKE_ENABLED
+run_status 22 restart
+[ -s "$FAKE_RUNNING_FILE" ]
+[ ! -s "$FAKE_SIGNAL_LOG" ]
+[ "$(launch_count)" = "$launches_before" ]
+run_status 0 stop
+[ ! -e "$FAKE_RUNNING_FILE" ]
 FAKE_ENABLED=1
 export FAKE_ENABLED
 

@@ -476,13 +476,29 @@ dns_forwarder_read_nvram_checked() {
   return 0
 }
 
-func_start() {
+# The UI exposes a binary selector. Preserve the legacy missing-key value as
+# disabled, but never collapse a malformed non-empty value into "off".
+dns_forwarder_read_enable_state() {
   if dns_forwarder_read_nvram_checked dns_forwarder_enable; then
-    enabled="$dns_forwarder_nvram_value"
+    dns_forwarder_enable_value="$dns_forwarder_nvram_value"
   else
     return $?
   fi
-  [ "$enabled" = "1" ] || return 0
+  case "$dns_forwarder_enable_value" in
+    ''|0|1) return 0 ;;
+    *)
+      logger -t "DNS Forwarder" "invalid dns_forwarder_enable selector; expected 0 or 1"
+      return 22
+      ;;
+  esac
+}
+
+func_start() {
+  # restart pins the checked selector before stopping the existing daemon.
+  if [ "${dns_forwarder_enable_snapshot:-0}" != 1 ]; then
+    dns_forwarder_read_enable_state || return $?
+  fi
+  [ "$dns_forwarder_enable_value" = "1" ] || return 0
 
   if dns_forwarder_read_nvram_checked dns_forwarder_bind; then
     bind_address="$dns_forwarder_nvram_value"
@@ -555,6 +571,9 @@ dns_forwarder_locked_action() {
       func_stop
       ;;
     restart)
+      # Validate and pin the enable selector before the destructive stop.
+      dns_forwarder_read_enable_state || return $?
+      dns_forwarder_enable_snapshot=1
       # Never launch a replacement over a process which failed to stop.
       if ! func_stop; then
         logger -t "DNS Forwarder" "restart aborted because stop did not complete"

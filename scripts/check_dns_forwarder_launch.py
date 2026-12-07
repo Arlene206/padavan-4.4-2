@@ -86,6 +86,7 @@ timeout_source = read(core_dir + "hev-event-source-timeout.c")
 signal_source = read(core_dir + "hev-event-source-signal.c")
 signal_test_hooks = read("trunk/user/dns-forwarder/tests/hev_event_source_signal_test_hooks.h")
 lifecycle_test = read("trunk/user/dns-forwarder/tests/dns_forwarder_lifecycle.sh")
+dns_forwarder_ui = read("trunk/user/www/n56u_ribbon_fixed/dns-forwarder.asp")
 shared_process_helper = read("trunk/user/shared/scripts/process_lifecycle.sh")
 shared_makefile = read("trunk/user/shared/Makefile")
 assert r"*[!0123456789\ ]*" in launcher_script
@@ -113,6 +114,27 @@ assert "RCN_RESTART_DNSFORWARDER" in notify
 assert "int start_dnsforwarder(void);" in rc_header
 assert "int stop_dnsforwarder(void);" in rc_header
 assert "int restart_dnsforwarder(void);" in rc_header
+
+# The UI is a binary selector. Missing remains legacy-disabled, while corrupt
+# values must fail closed; restart pins that checked value before stopping.
+assert '<input type="radio" value="1" name="dns_forwarder_enable"' in dns_forwarder_ui
+assert '<input type="radio" value="0" name="dns_forwarder_enable"' in dns_forwarder_ui
+enable_state_body = function_body(launcher_script, "dns_forwarder_read_enable_state()")
+assert "dns_forwarder_read_nvram_checked dns_forwarder_enable" in enable_state_body
+assert 'case "$dns_forwarder_enable_value" in' in enable_state_body
+assert "''|0|1)" in enable_state_body
+assert "return 22" in enable_state_body
+start_body = function_body(launcher_script, "func_start()")
+assert "dns_forwarder_read_enable_state" in start_body
+assert '[ "$dns_forwarder_enable_value" = "1" ] || return 0' in start_body
+assert 'dns_forwarder_enable_snapshot' in start_body
+restart_body = function_body(launcher_script, "dns_forwarder_locked_action()")
+assert restart_body.index("dns_forwarder_read_enable_state") < restart_body.index("func_stop")
+assert "dns_forwarder_enable_snapshot=1" in restart_body
+assert "FAKE_ENABLED=" in lifecycle_test
+assert "FAKE_ENABLED=2" in lifecycle_test
+assert "FAKE_ENABLED=invalid" in lifecycle_test
+assert "run_status 22 restart" in lifecycle_test
 
 # The package installs the exact absolute script path used by the RC service.
 assert (
@@ -287,6 +309,7 @@ paths = (
     "trunk/user/dns-forwarder/Makefile",
     "trunk/user/dns-forwarder/dns-forwarder.sh",
     "trunk/user/dns-forwarder/tests/dns_forwarder_lifecycle.sh",
+    "trunk/user/www/n56u_ribbon_fixed/dns-forwarder.asp",
     "trunk/configs/boards/busybox.config",
     "scripts/check_dns_forwarder_launch.py",
     "trunk/user/dns-forwarder/dns-forwarder-1.2.1/hev-event-loop.c",
