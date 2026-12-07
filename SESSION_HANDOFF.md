@@ -2,24 +2,27 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; continue on `main` only. Current parent before the Python regex escaping correction: `dbabc53de604ae8a3f6e7f66af9eeb300d995a7e`.
-- Completed storage/startup tasks: `567a1f84` and `828290d9` factory seeding; `a22c14fc` autostart publication; `24adf614` AP script migration race; `d55777f2` executable migration helper; `5677e04e` AdGuardHome default config no-replace publication. Do not repeat these audits.
-- Direct production `storage_file` callers are Aria2 and Transmission; those audits are complete.
+- Repository: `Arlene206/padavan-4.4-2`; continue on `main` only. Current parent for this checker repair is `e2355cbda73644039a1bc932dd746da6d0158699`.
+- Completed storage/startup work: `567a1f84` and `828290d9` factory seeding; `a22c14fc` autostart publication; `24adf614` AP script migration race; `d55777f2` executable migration helper; `5677e04e` AdGuardHome default-config no-replace publication; `5f989580` AdGuardHome DNS resolver leaf-only publication/rollback. Do not repeat those audits.
+- Direct production `storage_file` callers are Aria2 and Transmission; their path/durability audits are complete.
 - Backup branch `backup/pre-plugin-overhaul-2026-11-14` remains frozen at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it. PR #1 is historical, closed and unmerged.
-- Atomic multi-file commits require one complete tree and one parented commit, then an expected-SHA update of `main` with `force:false`. Never create partial commits or force-push.
+- Multi-file commits require one complete Git tree and one parented commit, then an expected-SHA update of `main` with `force:false`. Never create partial commits or force-push.
 - L3 full MIPS/uClibc firmware/TRX and L4 router/mounted-filesystem validation remain NOT VERIFIED.
 
 ## Active task
 
-### Verify WAN6 SIT test-registration contract
+### WAN6 SIT integration checker
 
-- Commit `dbabc53d` removed the duplicate invocation of `test_sit_route4_cleanup_rejects_malformed_record_without_mutation()` and added a static check that all `test_*` definitions are invoked exactly once.
-- Review of the committed checker found its Python raw regex patterns were accidentally written with doubled backslashes, so the intended whitespace and newline patterns would not match. This follow-up changes them to single-backslash regex escapes; the previous checker version has not been validated by a CI job.
-- Exact `dbabc53d` Actions returned AI handoff #47900226989 and NVRAM transaction audit #47900226930 as QUEUED. No WAN6 workflow result appeared in the exact-commit query; do not infer compilation or test status from that absence.
-- AdGuardHome config #47899916845 and MiniUPnP NFQUEUE #47899914906 on `3c592a76` ended `startup_failure` with no jobs. Older `5f989580` workflows #47899793002/#47899793065/#47899793115/#47899793042 were still queued at the last inspection; they are not results for current main.
-- Verify exact new-SHA WAN6 native-route, sixrd/SIT identity, WAN route-status and AI handoff Actions. L3 firmware/TRX and L4 physical-router/mounted-filesystem validation remain NOT VERIFIED.
+- `dbabc53d` added exact-once C test registration and removed a duplicate test invocation. `e2355cbd` corrected the regex literals but did not complete checker validation.
+- The checker at parent `e2355cbd` still lacked `import re` although `main()` invokes `re.findall`, and its function-body scanner compared newline and escape characters against over-escaped Python string values. This could break C brace parsing around comments and escaped literals.
+- This slice fixes those runtime defects and adds a scanner self-regression covering braces in string/comment content, escaped quotes, a character literal and a following function.
+- Exact workflow: `.github/workflows/wan6-sixrd-relay-stability.yml`, which includes `scripts/check_wan6_sit_identity_rollback.py` in its push path filter and invokes it after GNU89 ASan/UBSan builds/runs for the sixrd and SIT policy C tests.
+- Parent exact run #47900299081 (MiniUPnP select) ended `startup_failure`; no WAN6 workflow run appeared in the parent exact-SHA query. This provides no test result. Verify the new exact SHA. No firmware/TRX L3 or router L4 claim.
+
 
 ## Exact verification history
+- Exact parent `e2355cbda73644039a1bc932dd746da6d0158699`: MiniUPnP select #47900299081 concluded `startup_failure`; no WAN6 sixrd/SIT workflow run was returned in the exact-head push query. Source inspection then found missing `re` import and over-escaped newline/backslash literals in the checker scanner. This commit adds the import, repairs those literals, and adds scanner self-tests; only exact-new-SHA Actions can validate it.
+
 
 - Exact parent `dbabc53de604ae8a3f6e7f66af9eeb300d995a7e`: AI handoff #47900226989 and NVRAM transaction audit #47900226930 were QUEUED. The commit query returned no WAN6 workflow runs, so the new C test-registration guard and its checker were not verified on that SHA. The checker initially contained doubled Python regex backslashes; this commit corrects the raw regexes to the intended single escapes.
 - Exact parent `3c592a76a5029e886604c675043c3513cc81874a`: AdGuardHome config #47899916845 and MiniUPnP NFQUEUE #47899914906 concluded `startup_failure` with empty job lists; no test steps executed. Parent `5f9895800d8d3028040bc6e3d1c0fc0239e462cb` config #47899793002, AI handoff #47899793065, MiniUPnP select #47899793115 and XY-C1 #47899793042 were still queued at the last observation.
@@ -95,14 +98,14 @@
 
 ## Exact first action for the next GPT
 
-1. Inspect live `main` and exact-SHA Actions for this WAN6 regression-registration commit. Confirm the WAN6 native-route and sixrd/SIT identity workflows execute and pass their GNU89 ASan/UBSan suites plus source contracts.
-2. Inspect the corresponding WAN route-status and AI handoff Actions; distinguish runner `startup_failure` with empty jobs from actual test FAIL/PASS.
-3. For pending checks, continue an independent caller-backed defect rather than waiting. Do not repeat completed AdGuardHome default-config staging, storage seeding, or direct Aria2/Transmission storage caller audits.
+1. Inspect live `main` and ## Exact first action for the next GPT
+
+1. Read live `main` and inspect exact-SHA Actions for this checker repair. Confirm `WAN 6rd multiple border-relay stability regression` executes both GNU89 ASan/UBSan test binaries and the Python SIT integration checker.
+2. If the workflow is absent, inspect its enabled state and exact path-filter behavior; do not treat a missing run as PASS. If it fails, inspect the job log and repair only the demonstrated cause.
+3. After validation, continue with a separate caller-backed service/storage issue. Do not repeat completed Aria2/Transmission, AdGuardHome publication, factory seed, autostart or AP migration audits.
 4. L3 full MIPS/uClibc firmware/TRX and L4 physical-router/mounted-filesystem remain NOT VERIFIED.
 
-# Cross-session execution mandate
-
-Recover once, then execute. Do not repeat completed audits, do not ask what to do next, and do not stop at planning. On PASS continue; on FAIL investigate and repair; on PENDING continue independent work. Never claim local MIPS/uClibc or physical-router validation without corresponding evidence.
+ot repeat completed audits, do not ask what to do next, and do not stop at planning. On PASS continue; on FAIL investigate and repair; on PENDING continue independent work. Never claim local MIPS/uClibc or physical-router validation without corresponding evidence.
 
 
 ## Mandatory handoff checkpoint

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Guard atomic SIT tunnel, identity and derived LAN address publication."""
 
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -19,19 +20,19 @@ def function_body(source: str, signature: str) -> str:
         char = source[index]
         next_char = source[index + 1] if index + 1 < len(source) else ""
         if state == "line-comment":
-            if char == "\\n":
+            if char == "\n":
                 state = "code"
         elif state == "block-comment":
             if char == "*" and next_char == "/":
                 state = "code"
                 index += 1
         elif state == "string":
-            if char == "\\\\":
+            if char == "\\":
                 index += 1
             elif char == '"':
                 state = "code"
         elif state == "character":
-            if char == "\\\\":
+            if char == "\\":
                 index += 1
             elif char == "'":
                 state = "code"
@@ -56,7 +57,25 @@ def function_body(source: str, signature: str) -> str:
     raise AssertionError(f"unterminated function: {signature}")
 
 
+def verify_function_body_scanner() -> None:
+    fixture = r'''int sample(void) {
+    const char *message = "brace } and escaped \" quote";
+    char quote = '\'';
+    // ignored closing brace }
+    /* ignored opening brace { */
+    if (1) {
+        return 0;
+    }
+}
+int after(void) { return 1; }
+'''
+    body = function_body(fixture, "int sample(void)")
+    assert "return 0;" in body
+    assert "int after" not in body
+
+
 def main() -> None:
+    verify_function_body_scanner()
     sit = function_body(SOURCE, "int start_sit_tunnel(")
     wan_up = function_body(SOURCE, "int wan6_up(")
     assert "identity_publish_attempted = 1;" in sit

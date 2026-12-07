@@ -1,3 +1,12 @@
+## 2026-12-07 — Repair WAN6 SIT checker imports and C scanner escapes
+
+- Exact parent `e2355cbda73644039a1bc932dd746da6d0158699` still had two independent runtime defects in `check_wan6_sit_identity_rollback.py`: the new test-registration guard called `re.findall` without importing `re`; and the C function-body scanner compared newline against the two-character string `\\n`, while its C string/character escape branches compared a character against a two-backslash string. Consequently it could remain stuck in line-comment state or terminate on an escaped quote and miscount braces.
+- Add the missing standard-library import; compare against actual Python newline and single-backslash literals; add an in-script scanner regression containing braces inside a string, escaped quotes, a character literal and braces inside line/block comments, with a second function after the target to detect premature termination.
+- Exact parent `e2355cb` had MiniUPnP select #47900299081 conclude `startup_failure`; no WAN6 sixrd/SIT workflow run was returned despite the checker path being in its push filter. That is not a test PASS or source FAIL. Verify the new exact SHA and inspect the WAN6 workflow dispatch/result independently.
+- L3 full MIPS/uClibc firmware/TRX and L4 physical-router/mounted-filesystem remain NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Correct SIT test-registration checker regex escaping
 
 - Review caught that the newly added Python raw regex patterns used doubled backslashes, which would match literal backslashes instead of whitespace and could not find the newline in `int\\nmain(void)`. Corrected the patterns to single-backslash escapes before claiming the guard verified.
