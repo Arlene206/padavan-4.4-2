@@ -37,10 +37,10 @@
        std::string err;
 --- a/src/AbstractDiskWriter.cc
 +++ b/src/AbstractDiskWriter.cc
-@@ -41,1 +41,2 @@
- #include <fcntl.h>
-+#include <sys/stat.h>
-@@ -233,2 +234,152 @@
+@@ -51,1 +51,2 @@
+ #include "a2io.h"
++#include "PinnedPath.h"
+@@ -233,2 +234,23 @@
  #endif   // !__MINGW32__
 +#if defined(O_NOFOLLOW) && defined(O_DIRECTORY)
 +int openPinnedDownloadFile(const std::string& filename, int flags,
@@ -51,149 +51,20 @@
 +    return -2;
 +  }
 +
-+  const std::string relativePath = filename.substr(prefix.size());
-+  int rootFd;
-+  do {
-+    rootFd = dup(9);
-+  } while (rootFd == -1 && errno == EINTR);
-+  if (rootFd == -1) {
-+    int errNum = errno;
-+    throw DL_ABORT_EX3(
-+        errNum,
-+        fmt("Cannot access download path %s: %s", filename.c_str(),
-+            util::safeStrerror(errNum).c_str()),
-+        errCode);
++  const int fd = pinnedpath::openFile(filename, flags, OPEN_MODE, createDirs);
++  if (fd >= 0) {
++    return fd;
 +  }
-+  util::make_fd_cloexec(rootFd);
-+  int dirFd = rootFd;
-+  auto fail = [&](int errNum) {
-+    if (dirFd != rootFd) {
-+      close(dirFd);
-+    }
-+    close(rootFd);
-+    throw DL_ABORT_EX3(
-+        errNum,
-+        fmt("Cannot access download path %s: %s", filename.c_str(),
-+            util::safeStrerror(errNum).c_str()),
-+        errCode);
-+  };
-+
-+  struct stat rootStat;
-+  if (fstat(rootFd, &rootStat) < 0) {
-+    fail(errno);
-+  }
-+  if (!S_ISDIR(rootStat.st_mode)) {
-+    fail(ENOTDIR);
-+  }
-+
-+  auto invalidComponent = [](const std::string& component) {
-+    if (component.empty() || component == "." || component == "..") {
-+      return true;
-+    }
-+    for (auto c : component) {
-+      unsigned char ch = c;
-+      if (ch < 0x20 || ch == 0x7f) {
-+        return true;
-+      }
-+    }
-+    return false;
-+  };
-+
-+  size_t componentBegin = 0;
-+  for (;;) {
-+    auto separator = relativePath.find('/', componentBegin);
-+    if (separator == std::string::npos) {
-+      break;
-+    }
-+    const auto component =
-+        relativePath.substr(componentBegin, separator - componentBegin);
-+    if (invalidComponent(component)) {
-+      fail(EINVAL);
-+    }
-+    int nextFd;
-+    do {
-+      nextFd = openat(dirFd, component.c_str(),
-+                      O_RDONLY | O_DIRECTORY | O_NOFOLLOW);
-+    } while (nextFd < 0 && errno == EINTR);
-+    if (nextFd < 0 && errno == ENOENT && createDirs) {
-+      if (mkdirat(dirFd, component.c_str(), 0777) < 0 && errno != EEXIST) {
-+        fail(errno);
-+      }
-+      do {
-+        nextFd = openat(dirFd, component.c_str(),
-+                        O_RDONLY | O_DIRECTORY | O_NOFOLLOW);
-+      } while (nextFd < 0 && errno == EINTR);
-+    }
-+    if (nextFd < 0) {
-+      fail(errno);
-+    }
-+    util::make_fd_cloexec(nextFd);
-+    struct stat directoryStat;
-+    if (fstat(nextFd, &directoryStat) < 0) {
-+      int errNum = errno;
-+      close(nextFd);
-+      fail(errNum);
-+    }
-+    if (!S_ISDIR(directoryStat.st_mode)) {
-+      close(nextFd);
-+      fail(ENOTDIR);
-+    }
-+    if (dirFd != rootFd) {
-+      close(dirFd);
-+    }
-+    dirFd = nextFd;
-+    componentBegin = separator + 1;
-+  }
-+
-+  const auto leaf = relativePath.substr(componentBegin);
-+  if (invalidComponent(leaf)) {
-+    fail(EINVAL);
-+  }
-+  const bool truncateAfterOpen = (flags & O_TRUNC) != 0;
-+  const int openFlags = flags & ~O_TRUNC;
-+  int fd;
-+  do {
-+    fd = openat(dirFd, leaf.c_str(),
-+                openFlags | O_NOFOLLOW | O_NONBLOCK, OPEN_MODE);
-+  } while (fd < 0 && errno == EINTR);
-+  if (fd < 0) {
-+    fail(errno);
-+  }
-+  util::make_fd_cloexec(fd);
-+  struct stat fileStat;
-+  if (fstat(fd, &fileStat) < 0) {
-+    int errNum = errno;
-+    close(fd);
-+    fail(errNum);
-+  }
-+  if (!S_ISREG(fileStat.st_mode)) {
-+    close(fd);
-+    fail(EINVAL);
-+  }
-+  if (fileStat.st_nlink > 1) {
-+    close(fd);
-+    fail(EPERM);
-+  }
-+  if (truncateAfterOpen) {
-+    int truncateResult;
-+    do {
-+      truncateResult = ftruncate(fd, 0);
-+    } while (truncateResult < 0 && errno == EINTR);
-+    if (truncateResult < 0) {
-+      int errNum = errno;
-+      close(fd);
-+      fail(errNum);
-+    }
-+  }
-+  if (dirFd != rootFd) {
-+    close(dirFd);
-+  }
-+  close(rootFd);
-+  return fd;
++  const int errNum = errno;
++  throw DL_ABORT_EX3(
++      errNum,
++      fmt("Cannot access download path %s: %s", filename.c_str(),
++          util::safeStrerror(errNum).c_str()),
++      errCode);
 +}
 +#endif
  } // namespace
-@@ -245,1 +378,12 @@
+@@ -245,1 +267,12 @@
 +#if defined(O_NOFOLLOW) && defined(O_DIRECTORY)
 +  int pinnedFd = openPinnedDownloadFile(
 +      filename_, flags, error_code::FILE_OPEN_ERROR, false);
@@ -206,7 +77,7 @@
 +  flags |= O_NOFOLLOW;
 +#endif
    fd_ = openFileWithFlags(filename_, flags, error_code::FILE_OPEN_ERROR);
-@@ -251,3 +395,15 @@
+@@ -251,3 +284,15 @@
 +#if defined(O_NOFOLLOW) && defined(O_DIRECTORY)
 +  int pinnedFd = openPinnedDownloadFile(
 +      filename_, O_CREAT | O_RDWR | O_TRUNC | O_BINARY | addFlags,

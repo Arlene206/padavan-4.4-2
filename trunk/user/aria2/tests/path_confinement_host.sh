@@ -249,7 +249,7 @@ fi
 
 # All File metadata accessors share fillStat(). Keep managed metadata on the
 # descriptor-rooted fstatat(AT_SYMLINK_NOFOLLOW) path rather than stat(2).
-python3 - "$ARIA2_SOURCE_DIR/File.cc" <<'PY'
+python3 - "$ARIA2_SOURCE_DIR/File.cc" "$ARIA2_SOURCE_DIR/AbstractDiskWriter.cc" <<'PY'
 import sys
 
 source = open(sys.argv[1], encoding="utf-8").read()
@@ -295,6 +295,36 @@ methods = (
 for signature in methods:
     if "fillStat(fstat)" not in function_body(signature):
         raise SystemExit("metadata method bypasses fillStat: " + signature)
+disk_writer_source = open(sys.argv[2], encoding="utf-8").read()
+def disk_function_body(signature):
+    start = disk_writer_source.find(signature)
+    if start < 0:
+        raise SystemExit("missing disk-writer helper: " + signature)
+    opening = disk_writer_source.find("{", start)
+    if opening < 0:
+        raise SystemExit("missing disk-writer helper body: " + signature)
+    depth = 0
+    for index in range(opening, len(disk_writer_source)):
+        if disk_writer_source[index] == "{":
+            depth += 1
+        elif disk_writer_source[index] == "}":
+            depth -= 1
+            if depth == 0:
+                return disk_writer_source[opening:index + 1]
+    raise SystemExit("unterminated disk-writer helper: " + signature)
+
+download_opener = disk_function_body("int openPinnedDownloadFile(")
+if '"/proc/self/fd/9/./"' not in download_opener:
+    raise SystemExit("pinned download wrapper lost its fd9-only path prefix")
+if "pinnedpath::openFile(filename, flags, OPEN_MODE, createDirs)" not in download_opener:
+    raise SystemExit("pinned download wrapper bypasses the shared descriptor walker")
+for duplicated_operation in ("openat(", "mkdirat(", "fstat(", "ftruncate(",
+                             "util::make_fd_cloexec("):
+    if duplicated_operation in download_opener:
+        raise SystemExit("download wrapper duplicates walker operation: " +
+                         duplicated_operation)
+print("Aria2 pinned download opener shared-walker routing: PASS")
+
 print("Aria2 managed metadata accessor routing: PASS")
 PY
 

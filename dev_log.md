@@ -1,3 +1,12 @@
+## 2026-12-07 — Reuse the shared descriptor walker for Aria2 downloads
+
+- `AbstractDiskWriter.cc:openPinnedDownloadFile()` had a second handwritten fd9 path walker alongside `PinnedPath.h::openFile()`. The duplicate used the void `util::make_fd_cloexec()` helper without failing closed on CLOEXEC setup errors and did not retry `mkdirat()` when interrupted.
+- Retain the wrapper's exact fd9 prefix check and `DL_ABORT_EX3` error-code mapping, but delegate all traversal, parent creation, no-follow leaf opening, regular/single-link validation, deferred truncation and checked CLOEXEC handling to `pinnedpath::openFile()`.
+- Extend the host source-contract check to ensure the wrapper delegates to the shared helper and contains no duplicated low-level traversal calls. The existing Aria2 download integration regressions exercise the wrapper end-to-end.
+- Parent main: `911586b41aeacf6faa0eb05a0d5ac11722dedd87`. Exact-head patch application, compile and host regression are pending. L3 MIPS/uClibc and L4 physical-router validation remain NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Add a real MIPS/uClibc pinned-helper link check
 
 - Exact-head `0853834e22b2049d3ac444aee0dbaa2ea735320a` completed successfully: Aria2 patch application, upstream 1.37.0 compile and full host confinement suite passed (run #47859844692); AI handoff, process inventory, 802.1x and all three MiniUPnP regressions also passed.

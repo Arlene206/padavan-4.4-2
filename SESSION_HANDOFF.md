@@ -17,7 +17,7 @@ The firmware package builds upstream Aria2 1.37.0 with `trunk/user/aria2/storage
 
 Implemented and covered in the host workflow:
 
-- Download paths: parent components are walked from fd9 with `openat(O_DIRECTORY|O_NOFOLLOW)`; missing parents are created with `mkdirat`; final leaves must be regular files and are opened without following symlinks. Absolute and traversal outputs are rejected.
+- Download paths: parent components are walked from fd9 with `openat(O_DIRECTORY|O_NOFOLLOW)`; missing parents are created with `mkdirat`; final leaves must be regular files and are opened without following symlinks. Absolute and traversal outputs are rejected. The `AbstractDiskWriter` download wrapper now delegates to the shared `PinnedPath::openFile()` walker, avoiding a second weaker traversal implementation.
 - Special files: managed opens are nonblocking before the regular-file check, so FIFOs are rejected without stalling the daemon.
 - Sidecars and sessions: plain `.aria2` progress files, legacy session input, gzip session output, and gzip input lists use the descriptor-rooted fd7/fd9 open path. Stale `__temp` entries are removed via descriptor-relative unlink before atomic publication.
 - DHT: managed cache paths skip path-based `File::mkdirs()`; the pinned stream opener creates missing parents beneath fd7. Unmanaged DHT paths retain their ordinary directory-creation behavior.
@@ -50,10 +50,10 @@ Implemented and covered in the host workflow:
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head Actions for this cross-toolchain smoke-test commit. Require the Aria2 host suite and a successful link of the descriptor helper with the repository's published `mipsel-linux-uclibc` compiler. This confirms helper API/symbol availability only; it is not a firmware image or router test.
-2. If the cross-link fails, inspect the exact compiler/linker error and make the smallest compatibility fix without weakening host regressions.
-3. Once it passes, audit `AbstractDiskWriter.cc::openPinnedDownloadFile()`, which duplicates `PinnedPath.h::openFile()`. Consolidate only while retaining fd9-only matching, error-code semantics and download/path tests; the duplicate currently has weaker CLOEXEC failure handling and no mkdirat EINTR retry.
-4. Preserve the frozen backup and use small atomic commits on main only. Concurrent hardlink creation and privileged mount/filesystem replacement races remain explicit limitations; full L3 firmware/TRX and L4 router validation remain unverified.
+1. Fetch live main once and inspect the exact-head Aria2 workflow for this shared-walker consolidation. Require patch application, upstream Aria2 1.37.0 compilation, the new source-contract assertion, and the full download/path-confinement integration suite.
+2. If a relevant job fails, inspect that exact job log and fix the observed cause; do not infer from a parent SHA.
+3. If PASS, continue the audit of remaining managed path operations. Do not repeat the completed fd7/fd9 metadata, hardlink, symlink, FIFO, timestamp or Android stat64 work.
+4. Preserve the frozen backup and use atomic commits on main only. L3 MIPS/uClibc firmware and L4 physical-router validation remain NOT VERIFIED.
 
 # Cross-session execution mandate
 
