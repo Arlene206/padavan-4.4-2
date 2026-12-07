@@ -2012,7 +2012,7 @@ zerotier_process_pids() {
 		[ -r "$ZT_PROC_ROOT" ] && [ -x "$ZT_PROC_ROOT" ] || return 2
 	for zt_proc_dir in "$ZT_PROC_ROOT"/[0-9]*; do
 		[ -d "$zt_proc_dir" ] || continue
-		zt_scan_pid=$(printf '%s\n' "$zt_proc_dir" | sed 's|.*/||')
+		zt_scan_pid="${zt_proc_dir##*/}"
 		case "$zt_scan_pid" in
 			''|*[!0-9]*) continue ;;
 		esac

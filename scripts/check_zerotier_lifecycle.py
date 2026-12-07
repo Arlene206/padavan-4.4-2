@@ -212,7 +212,10 @@ require('field[1] !~ /^[RSDZTtXxKWPI]$/' in process_start_time_body and
         "TEST_ZEROTIER_EXE" in test,
         "process identity must validate executable device/inode across pre/post procfs observations and fail closed after on-disk replacement")
 require('"$ZT_PROC_ROOT"/[0-9]*' in process_pids_body and
+        'zt_scan_pid="${zt_proc_dir##*/}"' in process_pids_body and
+        "sed 's|.*/||'" not in process_pids_body and
         'zerotier_process_matches "$zt_scan_pid"' in process_pids_body and
+        'procfs inventory derives PID names without external sed: PASS' in test and
         'return 2' in process_pids_body and
         '[ -r "$ZT_PROC_ROOT" ]' in process_pids_body,
         "process inventory must scan procfs and preserve UNKNOWN on incomplete metadata")

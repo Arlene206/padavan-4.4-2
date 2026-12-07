@@ -787,6 +787,28 @@ fi
 [ "$zt_zero_cmdline_status" -eq 2 ] || fail "all-NUL cmdline returned $zt_zero_cmdline_status instead of UNKNOWN"
 echo "empty or all-NUL cmdline remains UNKNOWN: PASS"
 
+# PID basename extraction must not depend on an external sed command whose
+# failure could otherwise make the procfs scan silently look empty.
+test_proc_reset
+test_proc_add 4328 "$PROG" "$PROG" "$config_path" 100
+TEST_PROC_SCAN_SED_LOG="$TEST_TMP/proc-scan-sed.log"
+: > "$TEST_PROC_SCAN_SED_LOG"
+sed() {
+	printf 'called\n' >> "$TEST_PROC_SCAN_SED_LOG"
+	return 127
+}
+if zt_proc_scan_pids="$(zerotier_process_pids)"; then
+	:
+else
+	fail "process inventory failed despite a complete procfs fixture"
+fi
+[ "$zt_proc_scan_pids" = 4328 ] ||
+	fail "process inventory silently skipped a managed PID when sed was unavailable"
+[ ! -s "$TEST_PROC_SCAN_SED_LOG" ] ||
+	fail "process inventory still invoked external sed for PID extraction"
+unset -f sed
+echo "procfs inventory derives PID names without external sed: PASS"
+
 # Invalid one-letter task states are not a valid procfs observation.
 : > "$TEST_KILL_LOG"
 : > "$TEST_SLEEP_LOG"

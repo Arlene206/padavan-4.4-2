@@ -1,3 +1,12 @@
+## 2026-12-07 — Remove ZeroTier procfs PID scan dependency on sed
+
+- `zerotier_process_pids()` derived procfs directory basenames using an unchecked `printf | sed` pipeline. A failed BusyBox sed invocation could leave `zt_scan_pid` empty, skip a live managed daemon and let the inventory return success with no PIDs; callers could mistake this for confirmed ABSENT.
+- Switched to shell parameter expansion `${zt_proc_dir##*/}`, retaining numeric checks and the existing UNKNOWN path for incomplete procfs metadata.
+- Added a runtime regression with one valid managed proc entry and a `sed` function that records calls and fails. The inventory must still return the PID and must not invoke sed. Static contract rejects the old external basename pipeline.
+- No local shell test ran. Exact-head ZeroTier lifecycle and Process inventory checks must validate the change; firmware L3 and physical-router L4 remain NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Restore AliDDNS shared path state after PID-reuse fixture
 
 - Exact SHA `c177cd08e28d3677cad81310e1fa13d60a6d05da` corrected the missing helper problem but its AliDDNS lifecycle rerun #47906153439 exposed a second fixture-isolation issue: the new case changed the shared `scriptfilepath` to a nonmatching fake executable and did not restore it. The later cooperative-stop case consequently could not match/remove its fake keeper and failed at `TERM did not remove the cooperative keeper fixture`.
