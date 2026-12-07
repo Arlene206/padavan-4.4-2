@@ -25,7 +25,7 @@ render_transmission_launcher()
 	transmission_media_root="${transmission_link_root}.media"
 	sed -e "s|SVC_PATH=\"/usr/bin/transmission-daemon\"|SVC_PATH=\"$STUB_DIR/transmission-daemon\"|" \
 	    -e "s|DIR_LINK=\"/mnt/transmission\"|DIR_LINK=\"$transmission_link_root\"|" \
-	    -e "s|^    transmission_media_root=.*|    transmission_media_root=\"${1:-$transmission_media_root}\"|" \
+	    -e "s|^    transmission_media_root=.*|    transmission_media_root=\"\${1:-$transmission_media_root}\"|" \
 	    "$TRANSMISSION_SRC" > "$transmission_output"
 }
 mkdir -p "$STUB_DIR" "$TMP_DIR/aria/config" "$TMP_DIR/Downloads"
