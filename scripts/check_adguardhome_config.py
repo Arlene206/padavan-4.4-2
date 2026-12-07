@@ -499,7 +499,7 @@ for marker in (
     "stop reported success after firewall cleanup failed",
     "start_adg ignored a firewall setup failure",
     "AdGuardHome redirect selector checked-read and fail-closed validation: PASS",
-    "dnsmasq resolver publication, status and rollback: PASS",
+    "AdGuardHome dnsmasq resolver publication, status, rollback and raced symlink leaves: PASS",
     "dnsmasq resolver update did not preserve the previous config on failure",
     "start continued after resolver reload failure",
     "stop reported success after resolver removal failed",

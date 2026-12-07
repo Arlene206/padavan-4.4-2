@@ -1,3 +1,10 @@
+## 2026-12-07 — Align AdGuardHome config checker with actual DNS regression label
+
+- Exact SHA `89e28900` passed the AdGuardHome process-identity workflow, including the corrected procfs zero-size fixture. The config-security workflow then failed in the source checker because its expected DNS regression marker omitted the `AdGuardHome` prefix and did not match the output emitted by the existing test.
+- Updated only the static checker's expected marker to the actual test output. No production source or test behavior changed; exact-head config-security rerun required.
+
+---
+
 ## 2026-12-07 — Correct AdGuardHome procfs regression fixture and align source checker
 
 - Exact SHA `e591cf8d` revealed the new zero-size procfs test symlink target had lost one dollar sign during generated-text insertion, yielding `/proc/$/cmdline`; the test now gets its own PID using the shell builtin reading `/proc/self/stat`.

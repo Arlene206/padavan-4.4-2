@@ -11,30 +11,25 @@
 
 ## Active task
 
-### AdGuardHome procfs cmdline size check — correction in progress
+### AdGuardHome procfs cmdline fix — process test passes; config checker needs one marker update
 
-- The production fix removes the invalid `-s` precondition: `/proc/<pid>/cmdline` can be readable while `st_size=0`; exact NUL-delimited argv comparison remains the authority.
-- Exact SHA `e591cf8d627a2d9681ca39ee263371ad81f4ec4d` exposed two follow-up issues. AdGuardHome process identity #47927196405 failed because the new fixture path was emitted as `/proc/$/cmdline` (missing PID); use shell-builtin `read` from `/proc/self/stat` to obtain the test shell PID without relying on the fragile escaped `$$` text. AdGuardHome config-security #47927196524 failed because its source checker still expected the older inline start-time parser, while the current helper delegates to `adg_read_process_snapshot()`; synchronize it with the actual snapshot parser and assert that the invalid `-s` check stays absent.
-- Exact e591 failures are checker/test-fixture failures, not a demonstrated product regression beyond the procfs size issue. The corrected test and checker are committed as the next atomic slice; exact-head Actions must pass before closing this item. No local full-suite result is claimed.
-
-### ZeroTier counterpart — same procfs st_size trap still needs repair
-
-- `trunk/user/zerotier/zerotier.sh` has the same `[ ! -s "$zt_match_cmdline" ]` guard before its bytewise hexdump comparison. Apply the same narrow fix and a zero-size procfs regression after the AdGuardHome exact-SHA workflow passes.
+- Removed the invalid `[ -s /proc/PID/cmdline ]` gate; procfs reports `st_size=0` while its argv bytes remain readable. The exact NUL-delimited hexdump comparison remains the authoritative identity check.
+- Exact SHA `89e28900e2aa7c0947bd887071c365e0e6be5436`: AdGuardHome process identity #47927690205 completed SUCCESS, including the corrected live-procfs fixture. AdGuardHome config-security #47927690252 passed lifecycle regressions but failed the host source checker at a stale expected test label: checker expected `dnsmasq resolver publication, status and rollback: PASS`; the test emits `AdGuardHome dnsmasq resolver publication, status, rollback and raced symlink leaves: PASS`. The corrected checker now matches the actual test output.
+- Exact-head config-security validation is pending. XY-C1 #47927690288 was IN_PROGRESS at last poll; it builds the e591 production tree, while this follow-up changes only checker/docs.
 
 ### ZeroTier counterpart — same procfs st_size trap still needs repair
 
-- `trunk/user/zerotier/zerotier.sh` has the same `[ ! -s "$zt_match_cmdline" ]` guard before its bytewise hexdump comparison. Apply the same narrow fix and a zero-size procfs regression after the AdGuardHome exact-SHA workflow passes.
+- `trunk/user/zerotier/zerotier.sh` also rejects every readable procfs cmdline with `[ ! -s "$zt_match_cmdline" ]` before its full bytewise hexdump. Remove only that size precondition and add a live `/proc/self/stat`-resolved zero-size cmdline regression while retaining UNKNOWN for empty/all-NUL contents.
 
 ### Zerocd CLI source contract — normalized assertions pass
 
-- Production behavior in `827a7be` is correct: `zerocd_main()` returns `EINVAL` for `argc != 3`. Checker tokens now match `tight()`: `Usage:%s[vid][pid]`, `returnEINVAL;`, and absence of `return0;`.
+- Production behavior in `827a7be` is correct: `zerocd_main()` returns `EINVAL` for `argc != 3`. Checker tokens match `tight()`: `Usage:%s[vid][pid]`, `returnEINVAL;`, and absence of `return0;`.
 - Exact SHA `c2a6877a55fe03d000aec9a56b1d9ca8fa4df4bc`: USB modem #47924704895, Firewall Startup #47924704766, Process fail-closed #47924704545, WAN route #47924704476, WAN DHCP #47924704629, AI handoff #47924704550, 802.1x #47924704482 and MiniUPnP siblings completed SUCCESS. HTTPD #47924704649 failed only at the stale banner locator; commit `44d791b` repaired it and exact-head HTTPD #47925214513 passed.
-- XY-C1 #47924704917 was still IN_PROGRESS at last poll (host stages and firmware-input detector passed; Build XY-C1 was still running, TRX/artifact pending). No L3 claim.
 
 ### HTTPD FTP banner source contract — checker repair verified
 
 - Exact SHA `c2a6877a55fe03d000aec9a56b1d9ca8fa4df4bc` failed HTTPD #47924704649 only at the stale standalone banner-guard locator, after Samba/share and FTP regressions passed.
-- Commit `44d791baf029f32f99c66f45b8c55ff8cf54294c` updates the workflow to require NVRAM-status, unsafe-text and empty-product guards before the banner write. Exact-head HTTPD #47925214513 completed SUCCESS. Other exact-`44d791b` workflows: MiniUPnP select #47925214456, UDP #47925214465, NFQUEUE #47925214475, 802.1x #47925214490, workflow size guard #47925214486 and AI handoff #47925214492 all SUCCESS.
+- Commit `44d791baf029f32f99c66f45b8c55ff8cf54294c` updates the workflow to require NVRAM-status, unsafe-text and empty-product guards before the banner write. Exact-head HTTPD #47925214513 and the six other 44 sibling workflows completed SUCCESS.
 
 ### Make zerocd SIGTERM handling async-signal-safe — USB host CI PASS; firmware pending
 
@@ -102,6 +97,11 @@
 
 ## Exact verification history
 
+- Exact SHA `89e28900e2aa7c0947bd887071c365e0e6be5436`: AdGuardHome process identity #47927690205 completed SUCCESS; AdGuardHome config-security #47927690252 failed only at the stale expected output label in the source checker. HTTPD #47927690258, MiniUPnP select #47927690284, NFQUEUE #47927690337, UDP #47927690207, 802.1x #47927690218, AI handoff #47927690255 and Process lifecycle inventory #47927690230 completed SUCCESS. XY-C1 #47927690288 was IN_PROGRESS at last poll.
+- Exact SHA `e591cf8d627a2d9681ca39ee263371ad81f4ec4d`: the original AdGuardHome test had the malformed `/proc/$/cmdline` fixture and the config checker had an outdated inline-parser assumption; both were repaired on 89. XY-C1 #47927196555 was still IN_PROGRESS at last poll.
+- Exact SHA `c2a6877a55fe03d000aec9a56b1d9ca8fa4df4bc`: XY-C1 #47924704917 completed SUCCESS with Build, TRX verification and artifact #16106174778 (12,964,694 bytes). This does not cover e591's AdGuardHome production change.
+
+
 - Exact SHA `e591cf8d627a2d9681ca39ee263371ad81f4ec4d`: AdGuardHome process identity #47927196405 FAILED because the test symlink target was malformed as `/proc/$/cmdline`; shell syntax passed. AdGuardHome config security #47927196524 passed its lifecycle subtests, then failed the checker because the checker expected the obsolete inline `start_time = $20` parser instead of validating the current `adg_read_process_snapshot()` delegation. Process lifecycle inventory #47927196828, MiniUPnP UDP #47927196597, AI handoff #47927196549, MiniUPnP NFQUEUE #47927198978, 802.1x #47927196570 and MiniUPnP select #47927196266 passed. XY-C1 #47927196555 was IN_PROGRESS at last poll.
 - Prior production SHA `c2a6877a55fe03d000aec9a56b1d9ca8fa4df4bc`: XY-C1 #47924704917 subsequently completed SUCCESS, including Build XY-C1, TRX verification and artifact upload (artifact #16106174778, 12,964,694 bytes). This L3 result is for the exact c2 source tree only; e591 contains the additional AdGuardHome production fix and requires its own build/verification.
 
@@ -166,10 +166,10 @@
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-main AdGuardHome process-identity and config-security Actions for the corrected zero-size procfs fixture and snapshot-backed checker. Require both regressions to PASS; diagnose exact job logs if not.
-2. Fix the same `[ ! -s "$zt_match_cmdline" ]` procfs defect in ZeroTier in a separate atomic source+test commit, and verify its lifecycle workflow.
-3. Poll XY-C1 #47927196555 for exact product SHA `e591cf8d627a2d9681ca39ee263371ad81f4ec4d`; firmware-input detection, Build, TRX verification and artifact upload must all succeed before claiming L3. The prior c2 L3 artifact does not cover e591's production change.
-4. Keep the backup branch frozen and physical-router/mounted-filesystem L4 NOT VERIFIED.
+1. Inspect the exact-main AdGuardHome config-security run after the corrected checker marker; require both config-security and process-identity workflows to PASS.
+2. Continue the ZeroTier procfs cmdline fix as a separate atomic source+test commit, then inspect its exact-SHA lifecycle workflow.
+3. Poll XY-C1 #47927690288 for the e591 production source carried by main; require firmware-input detection, Build, TRX verification and artifact upload to all PASS before claiming L3.
+4. Keep the backup branch frozen; physical-router/mounted-filesystem L4 remains NOT VERIFIED.
 
 # Cross-session execution mandate
 
