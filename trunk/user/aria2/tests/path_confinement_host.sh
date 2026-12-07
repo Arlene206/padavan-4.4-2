@@ -345,6 +345,73 @@ print("Aria2 pinned helper atomic CLOEXEC source contract: PASS")
 print("Aria2 managed metadata accessor routing: PASS")
 PY
 
+# Inject one interrupted mkdirat to exercise the retry path in openParent().
+cat > "$TMP_DIR/pinned-mkdirat-eintr.cc" <<'CPP'
+#include <cerrno>
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <sys/types.h>
+#include <unistd.h>
+
+static int mkdirat_calls = 0;
+static int injectedMkdirat(int dirfd, const char* path, mode_t mode);
+
+#define mkdirat injectedMkdirat
+#include "PinnedPath.h"
+#undef mkdirat
+
+static int injectedMkdirat(int dirfd, const char* path, mode_t mode)
+{
+    ++mkdirat_calls;
+    if (mkdirat_calls == 1) {
+        errno = EINTR;
+        return -1;
+    }
+    return ::mkdirat(dirfd, path, mode);
+}
+
+int main(int argc, char** argv)
+{
+    if (argc != 3) return 2;
+    int root = open(argv[2], O_RDONLY | O_DIRECTORY);
+    if (root < 0) return 3;
+    if (dup2(root, 7) < 0) return 4;
+    if (root != 7) close(root);
+
+    int fd = aria2::pinnedpath::openFile(
+        argv[1], O_CREAT | O_WRONLY, 0600, true);
+    if (fd < 0) return 5;
+    if (mkdirat_calls != 2) {
+        close(fd);
+        return 6;
+    }
+
+    struct stat st;
+    if (fstat(fd, &st) < 0 || !S_ISREG(st.st_mode) ||
+        st.st_nlink != 1 || st.st_size != 0) {
+        close(fd);
+        return 7;
+    }
+    if (write(fd, "ok", 2) != 2) {
+        close(fd);
+        return 8;
+    }
+    if (fstat(fd, &st) < 0 || st.st_size != 2) {
+        close(fd);
+        return 9;
+    }
+    return close(fd) == 0 ? 0 : 10;
+}
+CPP
+g++ -std=c++11 -I "$ARIA2_SOURCE_DIR" \
+    "$TMP_DIR/pinned-mkdirat-eintr.cc" -o "$TMP_DIR/pinned-mkdirat-eintr" ||
+    fail "could not build the mkdirat EINTR regression probe"
+if ! "$TMP_DIR/pinned-mkdirat-eintr" \
+    "$PINNED_CONFIG"mkdirat-eintr/created.bin "$TMP_DIR/config"; then
+    fail "managed parent creation did not retry mkdirat after EINTR"
+fi
+printf '%s\n' 'Aria2 pinned mkdirat EINTR retry: PASS'
+
 printf '%s\n' 'outside metadata sentinel' > "$TMP_DIR/metadata-sentinel"
 printf '%s' 'metadata regular file' > "$TMP_DIR/config/metadata-regular"
 ln "$TMP_DIR/metadata-sentinel" "$TMP_DIR/config/metadata-hardlink"

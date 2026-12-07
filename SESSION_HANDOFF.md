@@ -3,7 +3,7 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; continue on `main` only.
-- This checkpoint continues from parent `472d02d5a00f5eec934605faba2d9da38aa0a935`, which corrects the pinned-root patch hunk count after the fd7/fd9 alias change. This slice removes the non-atomic CLOEXEC window from transient pinned-helper descriptors. At the next session start, read this file and fetch live `main` once before acting.
+- This checkpoint is based on parent `29314362c9a26cad81caba57cca7789b18e7ad0c`. It adds a deterministic host regression that injects one `mkdirat(EINTR)` and verifies the fd7-rooted walker retries, creates the parent and returns a singly-linked regular file. At the next session start, read this file and fetch live `main` once before acting.
 - Frozen branch `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`. Never modify, force-update, or delete it.
 - PR #1 is historical, closed and unmerged. Do not resume it.
 - For every logical multi-file change: create all blobs, create one complete tree, create one parented commit, then update `main` only with `force:false` and the exact expected SHA. Never create partial file commits or force-push.
@@ -17,7 +17,7 @@ The firmware package builds upstream Aria2 1.37.0 with `trunk/user/aria2/storage
 
 Implemented and covered in the host workflow:
 
-- Download paths: parent components are walked from fd9 with `openat(O_DIRECTORY|O_NOFOLLOW)`; missing parents are created with `mkdirat`; final leaves must be regular files and are opened without following symlinks. Absolute and traversal outputs are rejected. The `AbstractDiskWriter` download wrapper now delegates to the shared `PinnedPath::openFile()` walker, avoiding a second weaker traversal implementation. Its definition and both call sites are restricted to Linux, matching the platform guard on the shared helper namespace; non-Linux builds retain the upstream opener. The shared decoder also canonicalizes descriptor-root aliases such as `/proc/self/fd/7/.` and `/proc/self/fd/9/.` to an empty relative path for root metadata queries.
+- Download paths: parent components are walked from fd9 with `openat(O_DIRECTORY|O_NOFOLLOW)`; missing parents are created with `mkdirat` (retrying `EINTR`); final leaves must be regular files and are opened without following symlinks. Absolute and traversal outputs are rejected. The `AbstractDiskWriter` download wrapper now delegates to the shared `PinnedPath::openFile()` walker, avoiding a second weaker traversal implementation. Its definition and both call sites are restricted to Linux, matching the platform guard on the shared helper namespace; non-Linux builds retain the upstream opener. The shared decoder also canonicalizes descriptor-root aliases such as `/proc/self/fd/7/.` and `/proc/self/fd/9/.` to an empty relative path for root metadata queries.
 - Special files: managed opens are nonblocking before the regular-file check, so FIFOs are rejected without stalling the daemon.
 - Sidecars and sessions: plain `.aria2` progress files, legacy session input, gzip session output, and gzip input lists use the descriptor-rooted fd7/fd9 open path. Stale `__temp` entries are removed via descriptor-relative unlink before atomic publication.
 - DHT: managed cache paths skip path-based `File::mkdirs()`; the pinned stream opener creates missing parents beneath fd7. Unmanaged DHT paths retain their ordinary directory-creation behavior.
@@ -42,9 +42,11 @@ Implemented and covered in the host workflow:
 - Toolchain audit: the checked-in `toolchain/samples/mipsel-linux-uclibc/crosstool.config` selects uClibc-ng 1.0.51, MIPS32r2 little-endian and Linux 4.4 headers. uClibc-ng 1.0.51 implements `futimens()` through `utimensat(fd, NULL, times, 0)`; the MIPS 4.4 syscall header defines `__NR_utimensat`. Aria2's `AC_USE_SYSTEM_EXTENSIONS` enables the X/Open 2008 declaration. The new cross-link job checks these symbols against the published toolchain artifact.
 - The earlier run #47857990916 on `0c857087164a2b1b7f85a44fb6da238658ab0d99` had the same missing fd9 separator and is superseded by the passing `f11287f` exact-head run.
 - Exact head `f17ec0fd9050fa4652e53eea69e7f43037ac8ab5`: Aria2 run #47862450164 PASS (patch application, upstream 1.37.0 compile, full host download/path-confinement suite, and the published MIPS/uClibc helper link); Process inventory #47862450078 and AI handoff #47862450158 PASS, as did the MiniUPnP and 802.1x siblings.
-- Exact head `f2207cbc85f7d367b1454e35603e7b66e34983cd`: root-alias normalization; Aria2 run #47863606899 remained IN_PROGRESS at checkpoint preparation.
-- Exact head `944a7a693d92382ba752db046a1c153598b250d0`: Aria2 run #47863798915 FAILED at compile because the new-file hunk count was short; main `472d02d5a00f5eec934605faba2d9da38aa0a935` corrects it. Its exact-head Aria2 run #47864256676 was IN_PROGRESS during this checkpoint; Process inventory #47864256670 was also pending, while AI #47864256533 and the MiniUPnP/802.1x siblings had passed.
-- Atomic CLOEXEC follow-up is the current source/test slice based on `472d02d5a00f5eec934605faba2d9da38aa0a935`; inspect its own exact-head Actions before treating the change as validated.
+- Exact head `f2207cbc85f7d367b1454e35603e7b66e34983cd`: root-alias normalization; Aria2 run #47863606899 FAILED in the fd7/fd9 managed metadata probe with exit 22. The exact `/proc/self/fd/9/.` spelling did not match the slash-terminated descendant prefix; the explicit fd9 root-alias case was added in `944a7a6`.
+- Exact head `944a7a693d92382ba752db046a1c153598b250d0`: Aria2 run #47863798915 FAILED at compile because `PinnedPath.h` contained 421 added lines but the new-file hunk declared 419; corrected by `472d02d5a00f5eec934605faba2d9da38aa0a935`.
+- Exact head `472d02d5a00f5eec934605faba2d9da38aa0a935`: corrected the hunk count; Aria2 run #47864256676 PASS (patch application, upstream 1.37.0 compile, full host confinement suite and published MIPS/uClibc helper link). All six sibling workflows passed (#47864256511, #47864257022, #47864256655, #47864256533, #47864256567, #47864256670).
+- Exact head `745f811a11d5076435b74bd9c0d9d4469caa3a56`: atomic `O_CLOEXEC` / `F_DUPFD_CLOEXEC` conversion; Aria2 run #47864871945 remained IN_PROGRESS during the following regression extension. All six sibling workflows passed (#47864872158, #47864872074, #47864872007, #47864872176, #47864872075, #47864872036).
+- Exact head `29314362c9a26cad81caba57cca7789b18e7ad0c`: extended the CLOEXEC regression to check the directory fd returned by `openParent()`; Aria2 run #47865243077 remained IN_PROGRESS at this checkpoint. All six sibling workflows passed (#47865243358, #47865243241, #47865243142, #47865242937, #47865243323, #47865243029). This commit adds the independent `mkdirat(EINTR)` retry regression.
 - L3 MIPS/uClibc firmware build: NOT VERIFIED. L4 physical router and mounted-filesystem behavior: NOT VERIFIED.
 
 ## Verification boundary
@@ -55,9 +57,9 @@ Implemented and covered in the host workflow:
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head Actions for the expanded CLOEXEC regression, which now checks both a managed file fd and an `openParent()` directory fd. Require host compile/full confinement tests and the MIPS/uClibc link check; inspect exact logs rather than assuming the in-progress parent run covers this added assertion.
-2. If a relevant job fails, inspect its exact log and correct the demonstrated issue; do not infer from a parent SHA.
-3. On PASS, continue the managed-storage audit without repeating metadata, timestamp, hardlink, symlink, FIFO or parser regressions already covered.
+1. Inspect this commit's exact-head Aria2 Actions for the deterministic `mkdirat(EINTR)` injection. Require patch application, upstream 1.37.0 compile, a successful single-retry creation of the missing parent/file, fd7/fd9 metadata and root-alias checks, file and parent-descriptor CLOEXEC assertions, the full confinement suite, and MIPS/uClibc helper link.
+2. If a relevant job fails, inspect that exact job log and repair the demonstrated cause; do not infer from a parent SHA.
+3. On PASS, continue the Aria2 storage audit without repeating the completed metadata, timestamp, hardlink, symlink, FIFO, download-wrapper, root-alias or CLOEXEC work.
 4. Preserve the frozen backup and use small atomic commits on main only. Full firmware/TRX and physical-router validation remain NOT VERIFIED.
 
 # Cross-session execution mandate
