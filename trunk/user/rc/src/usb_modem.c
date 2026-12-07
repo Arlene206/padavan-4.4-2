@@ -2376,7 +2376,7 @@ catch_sig_zerocd(int sig)
 {
 	if (sig == SIGTERM)
 	{
-		exit(0);
+		_exit(0);
 	}
 }
 

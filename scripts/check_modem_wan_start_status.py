@@ -2086,6 +2086,11 @@ assert "modem_qmi_owner_markers_absent(" in qmi_stop
 assert "modem_qmi_owner_file_remove(MODEM_NODE_DIR)" in qmi_stop
 assert "test_qmi_stop_preflight_uses_only_the_persisted_wds_client_id" in WAN_TEST
 assert "modem_qmi_stop_preflight" in POLICY_SOURCE
+
+# SIGTERM may interrupt zerocd at any point; do not run stdio/atexit from a handler.
+zerocd_sigterm = tight(body(USB_SOURCE, "catch_sig_zerocd(int sig)"))
+assert zerocd_sigterm == "if(sig==SIGTERM){_exit(0);}"
+
 print("QMI stop reuses the persisted WDS CID and fails closed without session ownership: PASS")
 
 print("detect_link bounded modem reconnect retry and status propagation: PASS")

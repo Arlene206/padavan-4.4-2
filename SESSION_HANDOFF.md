@@ -2,29 +2,36 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; continue on `main` only. Parent before the service-lifecycle errno source-check boundary repair: `1ab45df8ba7b984d37093664ee2a600563ebe056`.
+- Repository: `Arlene206/padavan-4.4-2`; continue on `main` only. Parent before the zerocd SIGTERM async-signal-safety fix: `5925d1647993b2fb354781f0b396e1d5646345fa`.
 - Completed storage/startup work: `567a1f84` and `828290d9` factory seeding; `a22c14fc` autostart publication; `24adf614` AP script migration race; `d55777f2` executable migration helper; `5677e04e` AdGuardHome default-config no-replace publication; `5f989580` AdGuardHome DNS resolver leaf-only publication/rollback. Do not repeat those audits.
 - Direct production `storage_file` callers are Aria2 and Transmission; their path/durability audits are complete.
 - Backup branch `backup/pre-plugin-overhaul-2026-11-14` remains frozen at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it. PR #1 is historical, closed and unmerged.
 - Multi-file commits require one complete Git tree and one parented commit, then an expected-SHA update of `main` with `force:false`. Never create partial commits or force-push.
-- L3 full MIPS/uClibc firmware/TRX and L4 router/mounted-filesystem validation remain NOT VERIFIED.
+- Parent product-source tree `4baa4bb4874d200d5d3d0e51cc6756fb577f2840` has L3 evidence: XY-C1 #47916581247 completed firmware-input detection, Build XY-C1, TRX verification and artifact upload successfully. This new zerocd C-source change needs its own exact-SHA L3 run. L4 physical-router and mounted-filesystem validation remains NOT VERIFIED.
 
 ## Active task
 
-### Service lifecycle public errno contract — source-check boundary repair
+### Make zerocd SIGTERM handling async-signal-safe
+
+- `catch_sig_zerocd()` ran `exit(0)` from a SIGTERM handler. `exit()` may execute stdio flushing and registered `atexit` handlers, neither of which is safe to call from an asynchronous signal handler; interruption while a libc lock is held can deadlock.
+- Replace it with `_exit(0)`, which is async-signal-safe and preserves the handler's intended immediate process termination. `<unistd.h>` is already included by `usb_modem.c`.
+- Extend the existing USB modem WAN source-contract checker to require the complete handler body to be exactly the SIGTERM gate plus `_exit(0)`, preventing unsafe calls from being reintroduced. The existing USB modem workflow runs this checker and already path-filters both changed files.
+- Parent main: `5925d1647993b2fb354781f0b396e1d5646345fa`. No local compile/test claimed; exact-head USB modem/Firewall/Process and XY-C1 Build/TRX/artifact Actions required.
+
+### Service lifecycle public errno contract — exact-head host CI PASS
 
 - The C policy, GNU89 regression and wrappers use one deterministic errno contract: STOPPED clears errno; syscall errno is preserved; otherwise FAILED maps to EINVAL, UNKNOWN to EIO, CHANGED to EAGAIN and TIMEOUT to ETIMEDOUT. Invalid PID-file paths, overflow and allocation failures are explicit.
 - The first exact-head Process run on `4baa4bb` never reached wrapper assertions because the Python checker contained JavaScript-style `const` declarations; commit `1ab45df8` repaired its syntax.
 - Exact SHA `1ab45df8ba7b984d37093664ee2a600563ebe056`: MiniUPnP select #47916845109, HTTPD authentication #47916844854, MiniUPnP UDP #47916844851, MiniUPnP NFQUEUE #47916844813, AI handoff #47916844802, 802.1x #47916844739 and LLTD #47916844701 completed SUCCESS. Process inventory/lifecycle #47916844756 FAILED at the final integration checker because it expected obsolete `saved_errno=errno;` instead of the wrapper's deterministic `service_lifecycle_result_errno()` mapping (ValueError at checker line 3811). All preceding Process workflow regression steps passed.
-- The follow-up now requires errno reset before the lifecycle call, mapped errno capture after the operation and before diagnostic scans/logging, and restoration after snapshot release. Exact-head Process rerun required; no local test or L3 claim.
+- Commit `5925d164` synchronized the source checker with that contract. Exact main SHA `5925d1647993b2fb354781f0b396e1d5646345fa`: Process inventory/lifecycle #47917569534 completed SUCCESS; all regression steps, including the lifecycle errno contract, passed. No local test was run.
 
-### USB modem NDIS discovery: preserve identity on UNKNOWN — source and checker committed
+### USB modem NDIS discovery: preserve identity on UNKNOWN — exact-SHA CI PASS
 
 - `get_modem_ndis_ifname()` distinguishes explicit `ENOENT` from metadata/device discovery errors such as `EACCES` and `EIO`, and `stop_wan_usbnet()` correctly returns non-ENOENT discovery errors so teardown can fail closed.
 - `launch_wan_usbnet()` previously cleared the published `ifname_t` before checking `node_selection_status`. A transient discovery error could erase the last known interface identity needed by later teardown.
 - Commit `360892ad` adds `modem_wan_ndis_node_identity_clear_allowed()`: only explicit `ENOENT` authorizes clearing. UNKNOWN preserves `ifname_t`, marks the WAN unit erroneous and returns the discovery status. It adds EACCES/EIO/EBUSY/ENOENT/success truth-table assertions.
 - Exact SHA `360892ad090810bacca953381d7f42f128bcba3a`: USB modem #47915440585 FAILED at the shared `check_modem_module_reload.py` contract because it still expected the pre-fix `modem_wan_start_status(node_selection_status, identity_status)` return. Firewall Startup #47915440604 FAILED in `check_modem_wan_start_status.py` because its `compact()` helper collapses whitespace to one space while the new assertions omitted those spaces. USB unit/regression steps before the static checker completed SUCCESS. XY-C1 #47915440494 stopped at the same stale checker layer before firmware-input detection/build. No L3 claim.
-- Commit `3097c6a4` updates both source-contract checkers to assert the UNKNOWN branch preserves identity, marks the unit erroneous and returns the original discovery error before the identity-clear statement. Exact SHA `3097c6a4a5bd6bd5fe116bbc18ba59690ce6f6b7` rerun workflows were in progress at last poll; no new PASS/L3 claim is made yet.
+- Commit `3097c6a4` updates both source-contract checkers to assert UNKNOWN preserves identity, marks the WAN unit erroneous and returns the discovery error before any identity clear. Exact SHA `3097c6a4a5bd6bd5fe116bbc18ba59690ce6f6b7`: USB modem #47916071461, Firewall Startup #47916071524, Process lifecycle #47916071425 and XY-C1 #47916071551 all completed SUCCESS. XY-C1 firmware-input detection, Build, TRX verification and artifact upload all passed.
 
 ### WAN6 teardown policy header self-containment — PASS
 
@@ -70,6 +77,10 @@
 
 ## Exact verification history
 
+- Exact SHA `5925d1647993b2fb354781f0b396e1d5646345fa`: Process inventory/lifecycle #47917569534, 802.1x #47917569294, MiniUPnP UDP #47917569236, AI handoff #47917569342, LLTD #47917569489, MiniUPnP select #47917569333, HTTPD Authentication #47917569219 and MiniUPnP NFQUEUE #47917569351 completed SUCCESS.
+- Exact SHA `4baa4bb4874d200d5d3d0e51cc6756fb577f2840`: XY-C1 #47916581247 completed SUCCESS; firmware-input detection, Build XY-C1, TRX verification and artifact upload all PASS. This is L3 evidence for the parent production-source tree; the zerocd C change in the current slice requires new exact-SHA evidence.
+- Exact SHA `3097c6a4a5bd6bd5fe116bbc18ba59690ce6f6b7`: USB modem #47916071461, Firewall Startup #47916071524, Process lifecycle #47916071425 and XY-C1 #47916071551 completed SUCCESS. The XY-C1 firmware detector, Build, TRX and artifact upload all PASS.
+
 - Exact SHA `3097c6a4a5bd6bd5fe116bbc18ba59690ce6f6b7`: USB modem #47916071461, Firewall Startup #47916071524, Process lifecycle #47916071425, WAN DHCP callback #47916071470, WAN route #47916071435, AI handoff #47916071465 and XY-C1 #47916071551 were IN_PROGRESS at last poll; 802.1x #47916071358, MiniUPnP select #47916071412, UDP #47916071494 completed SUCCESS. No L3 claim.
 - Exact SHA `360892ad090810bacca953381d7f42f128bcba3a`: USB modem #47915440585, Process lifecycle #47915440508 and Firewall Startup #47915440604 FAILED at stale checker assertions, while the related unit tests and firmware inputs preceding those assertions passed. XY-C1 #47915440494 stopped before firmware-input detection/build. Checker synchronization is in `3097c6a4`; rerun state is listed above.
 
@@ -104,14 +115,14 @@
 ## Verification boundary
 
 - L1/L2 CI validates upstream Linux Aria2 1.37.0 patch application, compilation and the listed host regressions; the cross-link smoke checks that the published MIPS/uClibc toolchain can compile and link the pinned helper API.
-- L3 full MIPS/uClibc firmware/TRX: NOT VERIFIED for the current `3097c6a4` source tree; exact-head XY-C1 #47916071551 was IN_PROGRESS at last poll. Latest completed L3 evidence remains exact SHA `d2203fea` / XY-C1 #47911938030, before later ZeroTier, WAN6 and USB modem source changes. L4 physical router and mounted-filesystem behavior: NOT VERIFIED.
+- Parent source SHA `5925d1647993b2fb354781f0b396e1d5646345fa` is covered by the same production source tree as `4baa4bb`; XY-C1 #47916581247 passed detector, Build, TRX verification and artifact upload on `4baa4bb`. The new zerocd `usb_modem.c` change requires fresh exact-SHA XY-C1 validation. L4 physical-router and mounted-filesystem behavior remains NOT VERIFIED.
 - This implementation is a path-confinement layer, not a complete filesystem sandbox. Pre-existing multiply-linked regular-file leaves are rejected by managed fd7/fd9 read/write opens, metadata queries, and timestamp opens. Timestamp mutation is applied to the validated open inode, not a re-resolved pathname. Concurrent hardlink creation after descriptor validation, privileged mount changes and privileged filesystem replacement races remain outside this slice.
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head Process lifecycle regression for the mapped-errno checker boundary repair. Require the C policy fixture and full `check_process_lifecycle_integration.py` to PASS; inspect any exact failing assertion or compiler log if not.
-2. Check same-SHA XY-C1 Build, TRX verification and artifact upload. L3 requires all three to PASS on that exact source SHA; no current L3/L4 claim.
-3. Continue an independent caller-backed issue from P1 network/service lifecycle or P2 storage/configuration while other exact-SHA Actions are pending. Do not repeat the USB modem identity/contract, WAN6 header, ZeroTier procfs, DHCP checker-boundary or completed storage publication audits.
+1. Inspect exact-head USB modem identity-stability Actions for the zerocd handler change. Require the WAN startup/source-contract checker to pass and confirm the assertion sees exactly `if(SIGTERM){_exit(0);}`; also inspect USB modem, Firewall Startup and Process sibling jobs.
+2. Inspect exact-SHA XY-C1 #<new-run>: firmware-input detection, Build XY-C1, TRX verification and artifact upload must all PASS before claiming L3 for this source change. Do not infer L3 from the parent SHA.
+3. Continue a distinct caller-backed defect from the network/service-lifecycle or storage/configuration queue while independent Actions are pending. Do not repeat the completed service-lifecycle errno, USB NDIS identity, WAN6 header, ZeroTier procfs, DHCP checker-boundary or storage publication audits.
 4. L4 physical-router and mounted-filesystem behavior remains NOT VERIFIED.
 
 # Cross-session execution mandate

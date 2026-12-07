@@ -1,3 +1,12 @@
+## 2026-12-07 — Use async-signal-safe termination in zerocd SIGTERM handler
+
+- `catch_sig_zerocd()` called `exit(0)` from a SIGTERM handler. The stdio flush and `atexit` execution performed by `exit()` are not async-signal-safe and can deadlock if the signal interrupts libc while one of those locks is held.
+- Replace the handler's `exit(0)` with `_exit(0)`; `usb_modem.c` already includes `<unistd.h>`. This retains immediate successful termination without invoking unsafe userspace cleanup.
+- Extend `check_modem_wan_start_status.py` to require the complete handler body to be exactly the SIGTERM guard and `_exit(0)`. The existing USB modem identity workflow path-filters and executes this checker.
+- Parent main: `5925d1647993b2fb354781f0b396e1d5646345fa`. No local test or compile was run; exact-SHA USB modem/Process and XY-C1 checks remain pending.
+
+---
+
 ## 2026-12-07 — Align service-lifecycle source checker with errno mapping
 
 - Exact SHA `1ab45df8ba7b984d37093664ee2a600563ebe056` completed all Process lifecycle regression steps before failing in the final `check_process_lifecycle_integration.py` source boundary. The traceback was `ValueError: substring not found` at line 3811 because the checker still looked for `saved_errno=errno;` in `kill_services()`.
