@@ -677,7 +677,7 @@ func_start()
 	# fd 8 without following symlinks, then let the daemon inherit that fd.
 	if "$TRANSMISSION_FILE_OPS" exec-leaf 8 transmission.log "$transmission_file_owner" -- \
 		start-stop-daemon -S -N $SVC_PRIORITY$svc_user -x "$SVC_PATH" -- \
-		-g "$DIR_CFG" -P "$tr_pport" -p "$tr_rport" -e /proc/self/fd/3 -x /var/run/transmission.pid; then
+		-g "$DIR_CFG" -P "$tr_pport" -p "$tr_rport" -e /proc/self/fd/3 -x "$DIR_CFG/transmission.pid"; then
 		if ! transmission_wait_started; then
 			echo "[FAILED]"
 			return 1
