@@ -162,11 +162,17 @@ cat > "$TMP/bin/openvpn" <<'MOCK_OPENVPN'
 [ "$1" = "--genkey" ] || exit 64
 key_type=$2
 output=$3
+if [ -n "${MOCK_OPENVPN_REPLACE_TARGET:-}" ] &&
+   [ ! -e "${MOCK_OPENVPN_REPLACE_TARGET}.injected" ]; then
+	: > "${MOCK_OPENVPN_REPLACE_TARGET}.injected"
+	printf 'concurrent replacement\\n' > "${MOCK_OPENVPN_REPLACE_TARGET}.replacement"
+	/bin/mv -f "${MOCK_OPENVPN_REPLACE_TARGET}.replacement" "$MOCK_OPENVPN_REPLACE_TARGET"
+fi
 if [ "${MOCK_OPENVPN_FAIL_TYPE:-}" = "$key_type" ]; then
 	printf 'partial-secret\\n' > "$output"
 	exit 73
 fi
-printf 'mock-secret-%s\n' "$key_type" > "$output"
+
 mode=$(stat -c '%a' "$output")
 printf '%s %s %s\n' "$key_type" "$output" "$mode" >> "$OPENSSL_MODE_LOG"
 MOCK_OPENVPN
@@ -444,7 +450,26 @@ if OPENSSL_MODE_LOG="$TMP/modes.log" MOCK_OPENVPN_FAIL_TYPE=tls-crypt-v2-server 
 	exit 1
 fi
 [ ! -e "$SERVER_DIR/stc2.key" ]
+# Static TLS secrets must be staged: a failed generator may emit partial
+# bytes, but must not leave a truncated live key or leak its private stage.
+rm -f "$SERVER_DIR/ta.key"
+if MOCK_OPENVPN_FAIL_TYPE=secret run_server; then
+  echo "Expected partial TLS Auth key generation to fail" >&2
+  exit 1
+fi
+[ ! -e "$SERVER_DIR/ta.key" ]
+assert_no_certificate_stage_leak
 
+# A destination created while a staged secret is generated must win; do not
+# overwrite it with the generated key and remove every staging artifact.
+: > "$SERVER_DIR/ta.key"
+if MOCK_OPENVPN_REPLACE_TARGET="$SERVER_DIR/ta.key" run_server; then
+  echo "OpenVPN overwrote a TLS Auth key destination replaced during generation" >&2
+  exit 1
+fi
+[ "$(cat "$SERVER_DIR/ta.key")" = "concurrent replacement" ]
+assert_no_certificate_stage_leak
+rm -f "$SERVER_DIR/ta.key.injected"
 
 # Reject weak, malformed and out-of-range RSA sizes before creating storage.
 # Named EC/Ed algorithms remain accepted through the same -b option.

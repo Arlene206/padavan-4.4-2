@@ -1181,14 +1181,122 @@ make_dh() {
   echo_done
   return 0
 }
+# Generate one OpenVPN static secret into a private sibling directory and
+# publish it only after the complete output has been protected.
+func_generate_openvpn_secret() {
+  local destination key_type label secret_status target_identity current_identity
+  local secret_stage_dir secret_stage_file
+
+  destination=$1
+  key_type=$2
+  label=$3
+  func_validate_write_target "$destination" || return $?
+  target_identity=absent
+  if [ -e "$destination" ] || [ -L "$destination" ]; then
+    target_identity=$(stat -c '%d:%i:%h:%u:%a:%s:%y:%z' "$destination") || {
+      secret_status=$?
+      echo "Error: cannot snapshot $label destination (status=$secret_status): $destination" >&2
+      return "$secret_status"
+    }
+  fi
+
+  if func_create_certificate_stage_dir "$destination"; then
+    secret_stage_dir=$certificate_stage_dir
+  else
+    secret_status=$?
+    echo "Error: cannot create private $label staging directory (status=$secret_status)" >&2
+    return "$secret_status"
+  fi
+  secret_stage_file="$secret_stage_dir/secret"
+
+  if "$OPENVPN" --genkey "$key_type" "$secret_stage_file" &>/dev/null; then
+    :
+  else
+    secret_status=$?
+    func_cleanup_certificate_stage "$secret_stage_file" "$secret_stage_dir" || :
+    echo "Error: $label generation failed (status=$secret_status)" >&2
+    return "$secret_status"
+  fi
+  if [ ! -s "$secret_stage_file" ]; then
+    func_cleanup_certificate_stage "$secret_stage_file" "$secret_stage_dir" || :
+    echo "Error: $label generator produced no key" >&2
+    return 1
+  fi
+  if chmod 600 "$secret_stage_file"; then
+    :
+  else
+    secret_status=$?
+    func_cleanup_certificate_stage "$secret_stage_file" "$secret_stage_dir" || :
+    echo "Error: cannot protect staged $label (status=$secret_status)" >&2
+    return "$secret_status"
+  fi
+
+  if func_validate_write_target "$destination"; then
+    :
+  else
+    secret_status=$?
+    func_cleanup_certificate_stage "$secret_stage_file" "$secret_stage_dir" || :
+    echo "Error: $label destination became unsafe during generation (status=$secret_status)" >&2
+    return "$secret_status"
+  fi
+
+  if [ "$target_identity" = "absent" ]; then
+    if [ -e "$destination" ] || [ -L "$destination" ]; then
+      func_cleanup_certificate_stage "$secret_stage_file" "$secret_stage_dir" || :
+      echo "Error: $label destination appeared during generation: $destination" >&2
+      return 1
+    fi
+    if mv -nT "$secret_stage_file" "$destination"; then
+      :
+    else
+      secret_status=$?
+      func_cleanup_certificate_stage "$secret_stage_file" "$secret_stage_dir" || :
+      echo "Error: cannot publish $label (status=$secret_status)" >&2
+      return "$secret_status"
+    fi
+    if [ -e "$secret_stage_file" ] || [ -L "$secret_stage_file" ]; then
+      func_cleanup_certificate_stage "$secret_stage_file" "$secret_stage_dir" || :
+      echo "Error: $label destination appeared during atomic publication" >&2
+      return 1
+    fi
+  else
+    current_identity=$(stat -c '%d:%i:%h:%u:%a:%s:%y:%z' "$destination") || {
+      secret_status=$?
+      func_cleanup_certificate_stage "$secret_stage_file" "$secret_stage_dir" || :
+      echo "Error: cannot recheck $label destination (status=$secret_status)" >&2
+      return "$secret_status"
+    }
+    if [ "$current_identity" != "$target_identity" ]; then
+      func_cleanup_certificate_stage "$secret_stage_file" "$secret_stage_dir" || :
+      echo "Error: $label destination changed during generation: $destination" >&2
+      return 1
+    fi
+    if mv -fT "$secret_stage_file" "$destination"; then
+      :
+    else
+      secret_status=$?
+      func_cleanup_certificate_stage "$secret_stage_file" "$secret_stage_dir" || :
+      echo "Error: cannot publish $label (status=$secret_status)" >&2
+      return "$secret_status"
+    fi
+  fi
+
+  if func_cleanup_certificate_stage "" "$secret_stage_dir"; then
+    :
+  else
+    secret_status=$?
+    echo "Error: $label was published but staging cleanup failed (status=$secret_status)" >&2
+    return "$secret_status"
+  fi
+  return 0
+}
+
 make_ta_tc2() {
   #
   # $1 --> ta key name
   #
   # $2 --> server tc2 key name
   #
-  local ta_created=0 tc2_created=0
-
   func_validate_write_target "$1" || return $?
   func_validate_write_target "$2" || return $?
   if [ ! -x "$OPENVPN" ] ; then
@@ -1199,63 +1307,27 @@ make_ta_tc2() {
 
   if [ -s "$1" ] ; then
     echo_process "Skipping TLS Auth key. File exists"
-  else
-    echo_process "Creating TLS Auth key"
-    if "$OPENVPN" --genkey secret "$1" &>/dev/null; then
-      :
-    else
+    if chmod 600 "$1"; then :; else
       key_status=$?
-      rm -f "$1"
-      echo "Error: TLS Auth key generation failed (status=$key_status)" >&2
+      echo "Error: cannot protect TLS Auth key (status=$key_status)" >&2
       return "$key_status"
     fi
-    if [ ! -s "$1" ] ; then
-      rm -f "$1"
-      echo "Error: TLS Auth key generator produced no key" >&2
-      return 1
-    fi
-    ta_created=1
-  fi
-  if chmod 600 "$1"; then
-    :
   else
-    key_status=$?
-    if [ "$ta_created" -eq 1 ]; then
-      rm -f "$1"
-    fi
-    echo "Error: cannot protect TLS Auth key (status=$key_status)" >&2
-    return "$key_status"
+    echo_process "Creating TLS Auth key"
+    func_generate_openvpn_secret "$1" secret "TLS Auth key" || return $?
   fi
   echo_done
 
   if [ -s "$2" ] ; then
     echo_process "Skipping TLS Crypt v2 server key. File exists"
-  else
-    echo_process "Creating TLS Crypt v2 server key"
-    if "$OPENVPN" --genkey tls-crypt-v2-server "$2" &>/dev/null; then
-      :
-    else
+    if chmod 600 "$2"; then :; else
       key_status=$?
-      rm -f "$2"
-      echo "Error: TLS Crypt v2 server key generation failed (status=$key_status)" >&2
+      echo "Error: cannot protect TLS Crypt v2 server key (status=$key_status)" >&2
       return "$key_status"
     fi
-    if [ ! -s "$2" ] ; then
-      rm -f "$2"
-      echo "Error: TLS Crypt v2 server key generator produced no key" >&2
-      return 1
-    fi
-    tc2_created=1
-  fi
-  if chmod 600 "$2"; then
-    :
   else
-    key_status=$?
-    if [ "$tc2_created" -eq 1 ]; then
-      rm -f "$2"
-    fi
-    echo "Error: cannot protect TLS Crypt v2 server key (status=$key_status)" >&2
-    return "$key_status"
+    echo_process "Creating TLS Crypt v2 server key"
+    func_generate_openvpn_secret "$2" tls-crypt-v2-server "TLS Crypt v2 server key" || return $?
   fi
   echo_done
 }

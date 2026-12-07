@@ -1,3 +1,12 @@
+## 2026-12-08 — Stage OpenVPN TLS Auth and TLS-Crypt v2 secret keys atomically
+
+- `make_ta_tc2()` previously let OpenVPN write directly to the final `ta.key` / `stc2.key` path. A process termination or power loss during generation could leave a non-empty truncated key that later startups treat as a valid existing key.
+- Generate each new static secret in an exclusive private sibling directory, require non-empty output, set mode 0600 before publication, revalidate the destination identity, and publish using target-only rename. A concurrently created destination is retained; failed/partial output is removed with the stage.
+- Add caller-level regressions for partial generator output and a destination replacement during generation, asserting the raced file survives and no certificate staging directory leaks.
+- Parent main: `176ed084630dbc512c89303c05976584b331fa5e`. Exact-head OpenVPN Actions and XY-C1 firmware Build/TRX/artifact validation remain pending for this source change. No local shell tests or firmware build were run in this GitHub-only session. Hardware L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-08 — Preserve OpenVPN signing-request identity during certificate publication
 
 - `sign_cert()` validated the caller-supplied CSR, ran OpenSSL, then unconditionally removed the original pathname. A CSR leaf replaced while signing could therefore be deleted by the privileged cleanup even though it was not the request that had been validated.
