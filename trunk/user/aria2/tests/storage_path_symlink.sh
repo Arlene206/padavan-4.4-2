@@ -181,7 +181,7 @@ for expected in \
     '--input-file=/proc/self/fd/4' \
     '--log=/proc/self/fd/5' \
     '/sbin/storage_tree_permissions 9 - 777'; do
-    grep -F "$expected" "$SCRIPT" >/dev/null || fail "missing descriptor-safe production operation: $expected"
+    grep -F -- "$expected" "$SCRIPT" >/dev/null || fail "missing descriptor-safe production operation: $expected"
 done
 [ -n "$root_guard_line" ] && [ "$root_guard_line" -lt "$ensure_line" ] || fail "managed root must be pinned before leaf operations"
 [ "$ensure_line" -lt "$config_exists_line" ] || fail "session list must be ensured before config inspection"
