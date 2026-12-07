@@ -1,3 +1,11 @@
+## 2026-12-07 — Validate Optware localtime before exposing host link
+
+- `opt-mount.sh` linked `/etc/localtime` directly to `/opt/etc/localtime` even when the removable-media leaf was a symlink. That could redirect host timezone readers outside the mounted tree. Validate the source as a regular file before publishing the host link; the existing helper rejects symlinks, directories and other non-regular leaves. Missing leaf remains allowed for compatibility with legacy layouts.
+- Extended the helper regression with an external sentinel and directory leaf, and pinned check-before-link ordering in `check_optware_lifecycle_lock.py`. Exact-head Process lifecycle/Optware Actions are pending; no CI result is claimed in this record.
+- FRP exact host checks #47931520050 and AI handoff #47931519876 on main `670b2a9b168c50450b9c482577e0a8ff9b9bce43` PASS. XY-C1 #47931159829 on unchanged FRP product-source SHA `d8457e6eee1298a6b1fc78628214395c4cee7c44` remains IN_PROGRESS after firmware-input detection/host validation; Build, TRX and artifact upload pending. Backup branch unchanged; hardware L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Synchronize FRP static contract with target-only rename
 
 - Exact main `d8457e6eee1298a6b1fc78628214395c4cee7c44`: FRP #47931159905 passed the paired config destination-directory race regression and every shell/caller test, then failed only because `scripts/check_frp_lifecycle.py` still required `mv -f` while production correctly uses BusyBox `mv -fT`. Corrected that stale assertion; the new exact-head FRP run must confirm the checker and complete workflow.

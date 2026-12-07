@@ -2,7 +2,7 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; continue on `main` only. Parent before this checker repair: `d8457e6eee1298a6b1fc78628214395c4cee7c44`; this follow-up changes only the static contract checker and handoff record, not firmware product sources.
+- Repository: `Arlene206/padavan-4.4-2`; continue on `main` only. Parent before this Optware caller fix: `670b2a9b168c50450b9c482577e0a8ff9b9bce43`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it. Legacy PR #1 is closed and unmerged.
 - Parent exact-head CI: AI handoff #47929844511 failed because the parent removed this required `## Current repository state` heading; MiniUPnP select/UDP/NFQUEUE and 802.1x runs passed. This checkpoint restores the heading; inspect the new exact-head AI handoff run.
 - Exact source SHA `1a8ff39cf44e1ebb401252bf2056e2fc2d428e4d` XY-C1 #47928331409 completed SUCCESS, including Build, TRX verification and artifact upload. That L3 evidence applies to the pre-FRP-change source tree; the FRP production change in this checkpoint requires its own exact-SHA XY-C1 Build/TRX/artifact verification.
@@ -10,12 +10,18 @@
 
 ## Active task
 
-### FRP runtime config publication — reject destination-directory substitution
+### FRP runtime config publication — source regression and exact host CI PASS; XY-C1 pending
 
-- `frp_publish_staged_config()` and paired-config rollback used plain `mv -f` after checking a leaf path. If a directory appeared at the destination after validation, `mv` could treat it as a container, move the config inside it, and return success; rollback could similarly move a recovery file into the directory and then delete the backup.
-- Use BusyBox-supported `mv -fT` for staged publication and both recovery restores, so a directory target is a hard failure. The FRP config regression injects a directory at the second paired destination after preflight and verifies first-file rollback plus retention of the only remaining backup.
-- Exact SHA `d8457e6eee1298a6b1fc78628214395c4cee7c44`: FRP #47931159905 ran every shell and caller regression successfully, including the destination-directory race test, then failed only because the source-contract checker still expected the old `mv -f` spelling. This checker-only follow-up changes that assertion to `mv -fT`; recheck its exact-head FRP run. AI handoff #47931159738 PASS. XY-C1 #47931159829 remains IN_PROGRESS; do not claim L3 until Build, TRX verification and artifact upload all pass for the unchanged FRP product-source tree.
+- Replaced plain `mv -f` with BusyBox `mv -fT` for staged publication and both recovery restores. The paired-publish regression injects a destination directory after preflight and verifies first-file rollback plus retention of the only remaining backup.
+- Product source/test commit: `d8457e6eee1298a6b1fc78628214395c4cee7c44`. The subsequent checker-only repair is `670b2a9b168c50450b9c482577e0a8ff9b9bce43`. Exact FRP #47931520050 and AI handoff #47931519876 PASS on 670b2a9.
+- XY-C1 #47931159829 for product SHA d8457e remains IN_PROGRESS: firmware-input detection and all host regressions passed; Build, TRX verification and artifact upload remain pending. No L3 claim until those three steps pass.
 
+
+### Optware removable localtime source validation
+
+- `opt-mount.sh` previously linked host `/etc/localtime` directly to `/opt/etc/localtime` without validating the leaf on the removable filesystem. A pre-existing symlink there could redirect host timezone readers outside the mounted tree.
+- The caller now invokes `optware_lifecycle_validate_opt_path /opt /opt/etc/localtime file` before publishing the host link. Existing symlink/non-regular leaves fail through the normal mount rollback; an absent leaf remains allowed to preserve legacy Optware behavior. The startup regression uses an external sentinel and a directory leaf; the caller checker pins validation ordering.
+- Exact-head process-lifecycle workflow for this commit is pending; no new test result is claimed yet.
 
 ### AdGuardHome procfs cmdline identity — exact host and firmware verification complete
 
@@ -179,14 +185,14 @@
 ## Verification boundary
 
 - L1/L2 CI validates upstream Linux Aria2 1.37.0 patch application, compilation and the listed host regressions; the cross-link smoke checks that the published MIPS/uClibc toolchain can compile and link the pinned helper API.
-- Exact pre-FRP-change production SHA `1a8ff39cf44e1ebb401252bf2056e2fc2d428e4d` passed XY-C1 #47928331409, including detector, Build, TRX verification and artifact upload. The FRP runtime config publication change recorded above must receive fresh exact-SHA XY-C1 validation. L4 physical-router and mounted-filesystem behavior remains NOT VERIFIED.
+- FRP product-source SHA `d8457e6eee1298a6b1fc78628214395c4cee7c44` is covered by XY-C1 #47931159829, still IN_PROGRESS at handoff: firmware-input detection and host validation passed; Build, TRX verification and artifact upload are pending. The later `670b2a9` and this Optware change do not alter the FRP product source. L4 physical-router and mounted-filesystem behavior remains NOT VERIFIED.
 - This implementation is a path-confinement layer, not a complete filesystem sandbox. Pre-existing multiply-linked regular-file leaves are rejected by managed fd7/fd9 read/write opens, metadata queries, and timestamp opens. Timestamp mutation is applied to the validated open inode, not a re-resolved pathname. Concurrent hardlink creation after descriptor validation, privileged mount changes and privileged filesystem replacement races remain outside this slice.
 
 ## Exact first action for the next GPT
 
-1. Inspect the exact-head FRP lifecycle rerun after the checker assertion repair; its previous #47931159905 passed all shell/caller regressions, including the injected directory race, but failed at the obsolete static `mv -f` assertion. AI handoff #47931159738 already PASS.
-2. Poll XY-C1 #47931159829 for source SHA `d8457e6eee1298a6b1fc78628214395c4cee7c44`. Require firmware-input detection, Build, TRX verification and artifact upload all SUCCESS before claiming L3 for the FRP product-source change.
-3. Continue a distinct caller-backed P2 privileged-storage/configuration audit. Keep backup `backup/pre-plugin-overhaul-2026-11-14` frozen at `72f4f157a084f8184b9597ca5bf334b8080e5807`; physical-router and mounted-filesystem L4 remain NOT VERIFIED.
+1. Inspect the exact-head process-lifecycle workflow for the Optware localtime caller/test/checker change; run logs must show the symlink and non-regular leaf regression plus source-contract checker PASS.
+2. Poll XY-C1 #47931159829 for product SHA `d8457e6eee1298a6b1fc78628214395c4cee7c44`. Firmware-input detection and host regressions passed; require Build, TRX verification and artifact upload SUCCESS before claiming L3 for the FRP production change.
+3. Continue a distinct caller-backed P2 privileged-storage/configuration audit. Keep the backup branch frozen; physical-router and mounted-filesystem L4 remain NOT VERIFIED.
 
 # Cross-session execution mandate
 

@@ -193,6 +193,15 @@ if [ -d /opt/home/admin ] ; then
 	fi
 fi
 
+# The source lives on removable media. Reject a pre-existing symlink or
+# non-regular leaf before exposing it through the host's /etc/localtime.
+# A missing file remains compatible with legacy Optware layouts.
+if ! optware_lifecycle_validate_opt_path /opt /opt/etc/localtime file; then
+	logger -t "$self_name" "refusing unsafe Optware localtime path"
+	optware_abort_failed_setup
+	exit 1
+fi
+
 # prepare /etc/localtime
 if ! ln -sf /opt/etc/localtime /etc/localtime; then
 	logger -t "$self_name" "cannot link localtime to Optware"
