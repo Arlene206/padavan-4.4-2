@@ -354,6 +354,7 @@ proc_read_identity(const char *process_name, pid_t pid,
 	size_t argv0_length, argv1_length;
 	int path_length;
 	int matched = 0;
+	int comm_matches;
 
 	path_length = snprintf(path, sizeof(path), "/proc/%ld/stat", (long)pid);
 	if (path_length < 0 || path_length >= (int)sizeof(path)) {
@@ -391,6 +392,17 @@ proc_read_identity(const char *process_name, pid_t pid,
 
 	identity->argv0_hash = 0;
 	identity->argv1_hash = 0;
+	comm_matches = identity->comm_truncated ?
+		!strncmp(identity->comm, process_name, sizeof(identity->comm) - 1) :
+		!strcmp(identity->comm, process_name);
+	if (cmdline_length == 0) {
+		/* Empty cmdline cannot establish a userspace daemon identity. */
+		if (comm_matches) {
+			*error = EPROTO;
+			return PROCESS_PRESENCE_UNKNOWN;
+		}
+		return PROCESS_PRESENCE_ABSENT;
+	}
 	if (cmdline_length > 0) {
 		first_end = (char *)memchr(cmdline, '\0', cmdline_length);
 		if (!first_end) {
@@ -398,6 +410,14 @@ proc_read_identity(const char *process_name, pid_t pid,
 			return PROCESS_PRESENCE_UNKNOWN;
 		}
 		argv0_length = (size_t)(first_end - cmdline);
+		if (argv0_length == 0) {
+			/* A matching comm cannot replace the missing argv[0] evidence. */
+			if (comm_matches) {
+				*error = EPROTO;
+				return PROCESS_PRESENCE_UNKNOWN;
+			}
+			return PROCESS_PRESENCE_ABSENT;
+		}
 		argv0 = (char *)ops->allocate(context, argv0_length + 1);
 		if (!argv0) {
 			*error = ENOMEM;

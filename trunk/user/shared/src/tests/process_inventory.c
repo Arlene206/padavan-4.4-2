@@ -677,6 +677,43 @@ test_malformed_stat_and_missing_cmdline_are_unknown(void)
 }
 
 static void
+test_empty_cmdline_with_matching_comm_is_unknown(void)
+{
+	const char *entries[] = { "123" };
+	struct fake_context context;
+	struct process_snapshot snapshot;
+
+	fake_init(&context, entries, 1);
+	fake_add(&context, 123, "dnsmasq", "/usr/sbin/dnsmasq");
+	context.processes[0].cmdline_length = 0;
+	assert(run_scan(&context, &snapshot) == PROCESS_PRESENCE_UNKNOWN);
+	assert(snapshot.error == EPROTO);
+	assert(snapshot.count == 0 && snapshot.items == NULL);
+
+	/* Empty metadata on a differently named task is a definite non-match. */
+	fake_init(&context, entries, 1);
+	fake_add(&context, 123, "unrelated", "");
+	assert(process_inventory_scan_with_ops("dnsmasq", &snapshot,
+						&fake_ops, &context) ==
+	       PROCESS_PRESENCE_ABSENT);
+	assert(snapshot.count == 0 && snapshot.items == NULL);
+}
+
+static void
+test_empty_argv0_with_matching_comm_is_unknown(void)
+{
+	const char *entries[] = { "123" };
+	struct fake_context context;
+	struct process_snapshot snapshot;
+
+	fake_init(&context, entries, 1);
+	fake_add(&context, 123, "dnsmasq", "");
+	assert(run_scan(&context, &snapshot) == PROCESS_PRESENCE_UNKNOWN);
+	assert(snapshot.error == EPROTO);
+	assert(snapshot.count == 0 && snapshot.items == NULL);
+}
+
+static void
 test_proc_state_codes_are_validated(void)
 {
 	const char *entries[] = { "123" };
@@ -1082,6 +1119,8 @@ main(void)
 	test_permission_and_io_failures_are_unknown();
 	test_identity_validation_preserves_procfs_errno();
 	test_malformed_stat_and_missing_cmdline_are_unknown();
+	test_empty_cmdline_with_matching_comm_is_unknown();
+	test_empty_argv0_with_matching_comm_is_unknown();
 	test_proc_state_codes_are_validated();
 	test_proc_start_time_requires_unsigned_decimal();
 	test_argv0_allocation_failure_is_unknown();

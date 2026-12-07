@@ -951,7 +951,7 @@ jobs:
         env:
           ASAN_OPTIONS: detect_leaks=1
         run: "$RUNNER_TEMP/process-inventory-regression"
-      - name: Verify bounded procfs read interruption handling
+      - name: Verify procfs identity completeness and bounded read interruption handling
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -960,6 +960,15 @@ jobs:
           assert "comm_length >= sizeof(identity->comm) - 1" in source
           assert "identity->comm_truncated && argv1_length > 0" in source
           assert "(!identity->comm_truncated &&" in source
+          identity_start = source.index("proc_read_identity(")
+          identity_end = source.index("enum process_presence\\nprocess_inventory_scan_with_ops", identity_start)
+          identity_body = source[identity_start:identity_end]
+          assert "if (cmdline_length == 0)" in identity_body
+          assert "if (argv0_length == 0)" in identity_body
+          assert "comm_matches" in identity_body and "EPROTO" in identity_body
+          test = Path("trunk/user/shared/src/tests/process_inventory.c").read_text()
+          assert "test_empty_cmdline_with_matching_comm_is_unknown" in test
+          assert "test_empty_argv0_with_matching_comm_is_unknown" in test
           start = source.index("proc_default_read_file(")
           opening = source.index("{", start)
           depth = 0

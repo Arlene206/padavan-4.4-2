@@ -1,3 +1,11 @@
+## 2026-12-07 — Keep incomplete shared process argv metadata UNKNOWN
+
+- A source-backed review of `process_inventory.c` found that an empty `/proc/PID/cmdline` (including an empty first argv record) could still be classified RUNNING through an exact, short `comm` match. Empty cmdline is also exposed by kernel threads, and `comm` alone cannot establish a userspace service identity.
+- Treat matching-comm empty cmdline and empty argv[0] as UNKNOWN/EPROTO before snapshot publication. Empty metadata with a nonmatching comm remains ABSENT. Add separate injected C regressions for both ambiguous cases and pin the production guards/test names in the Process workflow.
+- Parent main: `a832177c57532bed2a44c047866f58573b944dbb`; production source/test/checker/docs are in THIS COMMIT. Exact-head Process/AI/XY-C1 checks are pending after push. No local compile, firmware build, artifact or hardware result is claimed.
+
+---
+
 ## 2026-12-07 — Correct literal NUL escapes in Shadowsocks cmdline completeness guard
 
 - Exact SHA `3c8c67b9b8a855c3268b2484f336a6ca39db0132` passed shell syntax and earlier lifecycle regressions, then failed the all-NUL test: the fixture used two-backslash text and the source `tr` command likewise contained doubled backslashes. The guard therefore did not observe actual NUL bytes.
