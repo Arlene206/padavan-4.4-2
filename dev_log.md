@@ -1,3 +1,12 @@
+## 2026-12-07 — Detect in-place ZeroTier planet writes across snapshot copy
+
+- The prior upload fence compared only device/inode/link count/owner. That protected atomic leaf replacement, but a writer could modify the same inode while `cp` built the private snapshot; it could also write a newer same-inode upload after the snapshot and have privileged cleanup unlink it.
+- Capture source size/mtime/ctime together with leaf identity. Recheck immediately after `cp` so mutation during copy aborts and rolls back. After a successful copy, continue importing the private snapshot, but compare the complete source version before cleanup and preserve any later same-inode write or replacement for the next import.
+- Add caller regressions for mutation during copy (abort, retain upload, preserve last-good file/NVRAM) and mutation after snapshot (commit the captured version but preserve the newer source). Extend static workflow contract.
+- Parent main: `f047aca00553be64920dc59f810816c5d07b8b81`. Exact-head ZeroTier Actions pending; no local shell tests or firmware build were run. Firmware L3 and hardware L4 remain unverified.
+
+---
+
 ## 2026-12-08 — Publish NFS recovery-table resets without following aliases
 
 - `func_start()` directly redirected into `etab`, `rmtab` and `xtab`. A pre-existing symlink could make privileged startup truncate an unrelated file; a hard link could truncate another pathname to the same inode.

@@ -1792,6 +1792,31 @@ zerotier_import_planet_file "$TEST_TMP/planet-upload" ||
 [ ! -e "$TEST_TMP/planet-upload" ] ||
 	fail "successfully imported planet upload was not removed"
 
+# A same-inode write while cp builds the private snapshot must abort.
+printf 'prior-copy-race-planet\n' > "$TEST_CONFIG/planet"
+printf 'prior-copy-race-nvram' > "$TEST_NVRAM_PLANET_STATE"
+printf 'upload-before-copy-mutation\n' > "$TEST_TMP/planet-upload-copy-race"
+TEST_PLANET_MUTATE_DURING_COPY="$TEST_TMP/planet-upload-copy-race"
+cp() {
+	/bin/cp "$@" || return $?
+	if [ -n "${TEST_PLANET_MUTATE_DURING_COPY:-}" ]; then
+		printf '%s\n' 'upload-mutated-during-copy' > "$TEST_PLANET_MUTATE_DURING_COPY"
+		TEST_PLANET_MUTATE_DURING_COPY=""
+	fi
+}
+if zerotier_import_planet_file "$TEST_TMP/planet-upload-copy-race"; then
+	fail "planet import accepted an in-place upload mutation during snapshot copy"
+fi
+unset -f cp
+[ "$(cat "$TEST_TMP/planet-upload-copy-race")" = "upload-mutated-during-copy" ] ||
+	fail "planet import deleted or overwrote the upload mutated during copy"
+[ "$(cat "$TEST_CONFIG/planet")" = "prior-copy-race-planet" ] ||
+	fail "planet import published a potentially torn snapshot from a changing upload"
+[ "$(cat "$TEST_NVRAM_PLANET_STATE")" = "prior-copy-race-nvram" ] ||
+	fail "planet import changed NVRAM after detecting in-place copy mutation"
+set -- "$TEST_CONFIG"/.planet-import.*
+[ ! -e "$1" ] || fail "in-place copy mutation leaked the private import stage"
+
 # A concurrent upload replacement after the private snapshot is created must
 # not split the disk file from the Base64 value persisted in NVRAM.
 printf 'snapshot-before-mutation\n' > "$TEST_TMP/planet-upload-race"
@@ -1813,8 +1838,8 @@ TEST_PLANET_MUTATE_AFTER_BASE64=0
 	fail "planet import published a file that differs from the pre-encoding upload snapshot"
 [ "$(cat "$TEST_NVRAM_PLANET_STATE")" = "$expected_race_planet_nvram" ] ||
 	fail "planet import NVRAM does not encode the published snapshot"
-[ ! -e "$TEST_PLANET_RACE_SOURCE" ] ||
-	fail "successful snapshot import did not remove the upload source"
+[ "$(cat "$TEST_PLANET_RACE_SOURCE")" = "changed-after-snapshot" ] ||
+	fail "successful snapshot import deleted a same-inode upload update that arrived after the snapshot"
 
 # Replacing the upload leaf during the private snapshot must abort
 # before publication and leave the prior file/NVRAM pair intact.

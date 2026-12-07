@@ -416,7 +416,9 @@ for marker in ("uploaded planet contents were not published",
                "cleanup failure did not preserve the previous NVRAM snapshot",
                "failed NVRAM read leaked the private import directory",
                "planet import published a file that differs from the pre-encoding upload snapshot",
-               "planet import NVRAM does not encode the published snapshot"):
+               "planet import NVRAM does not encode the published snapshot",
+               "planet import accepted an in-place upload mutation during snapshot copy",
+               "successful snapshot import deleted a same-inode upload update that arrived after the snapshot"):
     require(marker in test, f"uploaded planet import regression omits {marker}")
 require('zerotier_create_private_stage_dir "$config_path" planet' in planet_body and
         'zt_planet_tmp="$zt_planet_stage_dir/planet"' in planet_body and

@@ -333,6 +333,15 @@ zerotier_import_planet_file() {
 			logger -t "zerotier" "无法确认上传planet文件身份"
 			exit 1
 		}
+		zt_planet_source_snapshot_identity=$(stat -c '%d:%i:%h:%u:%s:%y:%z' "$zt_planet_source") || {
+			logger -t "zerotier" "无法确认上传planet文件内容版本"
+			exit 1
+		}
+		zerotier_planet_source_snapshot_is_unchanged() {
+			[ ! -L "$zt_planet_source" ] && [ -f "$zt_planet_source" ] || return 1
+			zt_planet_source_current_snapshot=$(stat -c '%d:%i:%h:%u:%s:%y:%z' "$zt_planet_source") || return $?
+			[ "$zt_planet_source_current_snapshot" = "$zt_planet_source_snapshot_identity" ]
+		}
 		zerotier_planet_source_is_unchanged() {
 			[ ! -L "$zt_planet_source" ] && [ -f "$zt_planet_source" ] || return 1
 			zt_planet_source_current_identity=$(stat -c '%d:%i:%h:%u' "$zt_planet_source") || return $?
@@ -409,6 +418,12 @@ zerotier_import_planet_file() {
 				logger -t "zerotier" "无法暂存上传的planet文件"
 				exit 1
 			fi
+			# Detect same-inode writes while cp is constructing the private
+			# snapshot; a torn or ambiguous copy must never be published.
+			if ! zerotier_planet_source_snapshot_is_unchanged; then
+				logger -t "zerotier" "上传planet内容在快照复制期间发生变化，拒绝发布"
+				exit 1
+			fi
 			if ! base64 "$zt_planet_stage" > "$zt_planet_encoded" ||
 			   [ ! -s "$zt_planet_encoded" ]; then
 				logger -t "zerotier" "无法编码暂存的planet文件"
@@ -434,8 +449,8 @@ zerotier_import_planet_file() {
 			fi
 			zt_planet_new_value="$(cat "$zt_planet_encoded")" || exit 1
 		else
-			if ! zerotier_planet_source_is_unchanged; then
-				logger -t "zerotier" "空planet上传路径在处理期间发生替换，拒绝清除配置"
+			if ! zerotier_planet_source_snapshot_is_unchanged; then
+				logger -t "zerotier" "空planet上传内容在处理期间发生变化，拒绝清除配置"
 				exit 1
 			fi
 			zt_planet_delete_pending=1
@@ -470,12 +485,14 @@ zerotier_import_planet_file() {
 		zt_planet_transaction_active=0
 		# A newer upload can arrive while NVRAM commits. Preserve that leaf
 		# after this snapshot has committed instead of deleting its pathname.
-		if zerotier_planet_source_is_unchanged; then
+		if zerotier_planet_source_snapshot_is_unchanged; then
 			if ! rm -f "$zt_planet_source"; then
 				logger -t "zerotier" "planet已导入，但无法删除上传暂存文件: $zt_planet_source"
 			fi
 		else
-			logger -t "zerotier" "planet已导入；上传路径已被新文件替换，保留新上传: $zt_planet_source"
+			# A new same-inode write or replacement may arrive after the
+			# snapshot. Preserve it for the next import instead of unlinking.
+			logger -t "zerotier" "planet已导入；上传源在快照后发生变化，保留后续上传: $zt_planet_source"
 		fi
 		exit 0
 	)
