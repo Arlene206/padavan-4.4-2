@@ -2,7 +2,7 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; continue on `main` only. Current main before the AdGuardHome lock-fixture correction: `9dc01a1492840da9d458a20029585d7d39e1ad4b`.
+- Repository: `Arlene206/padavan-4.4-2`; continue on `main` only. Current main at this checkpoint (parent for the next work slice): `c3f987f877b29d285706ecac49be04ee01d23747`.
 - Completed storage/startup work: `567a1f84` and `828290d9` factory seeding; `a22c14fc` autostart publication; `24adf614` AP script migration race; `d55777f2` executable migration helper; `5677e04e` AdGuardHome default-config no-replace publication; `5f989580` AdGuardHome DNS resolver leaf-only publication/rollback. Do not repeat those audits.
 - Direct production `storage_file` callers are Aria2 and Transmission; their path/durability audits are complete.
 - Backup branch `backup/pre-plugin-overhaul-2026-11-14` remains frozen at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it. PR #1 is historical, closed and unmerged.
@@ -19,7 +19,7 @@
 - Parent `9dc01a1` repaired the WAN6 SIT checker import and C function-body scanner (including scanner self-tests); no exact-head Actions run was returned when checked. Continue to verify its sixrd/SIT workflow independently, and do not interpret a missing run as PASS.
 - L3 full MIPS/uClibc firmware/TRX and L4 physical-router/mounted-filesystem remain NOT VERIFIED.
 
-## Exact verification ## Exact verification history
+## Exact verification history
 
 - Exact parent `9dc01a1492840da9d458a20029585d7d39e1ad4b`: the exact-head Actions query returned no runs when inspected. The WAN6 SIT checker repair adds its missing Python `re` import, fixes newline/single-backslash parsing in the C function-body scanner and adds scanner self-tests; the declared sixrd/SIT workflow still needs an exact-SHA result.
 - Exact parent `e2355cbda73644039a1bc932dd746da6d0158699`: MiniUPnP select #47900299081 concluded `startup_failure` with an empty job list; no WAN6 sixrd/SIT run was returned. Neither is a test PASS.

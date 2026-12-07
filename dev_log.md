@@ -1,3 +1,11 @@
+## 2026-12-07 — Repair handoff checkpoint heading and main SHA
+
+- Corrected a duplicated `## Exact verification` heading introduced during the prior checkpoint update; the file now has one canonical `## Exact verification history` section.
+- Updated the repository-state line to the actual main SHA `c3f987f877b29d285706ecac49be04ee01d23747`. The AdGuardHome lifecycle lock fixture correction is committed there; its exact-head process-identity workflow had not appeared in the Actions query at the last check.
+- No source/test behavior changed in this documentation repair; L3 firmware/TRX and L4 physical-router validation remain NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Correct AdGuardHome lifecycle lock test path fixture
 
 - The process-identity regression over-escaped its mocked `adg_lifecycle_lock_path()` formatter with two literal backslashes before `n`. Command substitution therefore returned a path ending in literal `\\n`, so the smoke test opened a different pathname from `ADG_TEST_LOCK`.
