@@ -117,6 +117,8 @@ fd3_target=$(readlink -f /proc/self/fd/3 2>/dev/null) || exit 87
 [ -z "${STORAGE_TEST_TRACE_FILE:-}" ] || {
 	printf 'start-stop-daemon:%s\n' "$*" >> "$STORAGE_TEST_TRACE_FILE"
 	printf 'start-stop-daemon-fd3=%s\n' "$fd3_target" >> "$STORAGE_TEST_TRACE_FILE"
+	printf 'start-stop-daemon-home=%s\n' "${HOME:-}" >> "$STORAGE_TEST_TRACE_FILE"
+	printf 'start-stop-daemon-xdg-cache=%s\n' "${XDG_CACHE_HOME:-}" >> "$STORAGE_TEST_TRACE_FILE"
 }
 pidfile=""
 after_daemon_separator=0
@@ -461,6 +463,10 @@ assert_success()
 		Aria)
 			[ "$(stat -c '%a' "$TMP_DIR/aria/config")" = 700 ] ||
 				{ echo "Aria config directory is not private" >&2; exit 1; }
+			grep -F 'start-stop-daemon-home=/proc/self/fd/7/.' "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null ||
+				{ echo "Aria daemon did not inherit the pinned config directory as HOME" >&2; exit 1; }
+			grep -F 'start-stop-daemon-xdg-cache=/proc/self/fd/7/./.cache' "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null ||
+				{ echo "Aria DHT cache is not confined beneath the pinned config directory" >&2; exit 1; }
 			validate_line=$(grep -n -F 'storage_tree_permissions fd=7 owner=- mode=- path=' "$LAST_LAUNCH_STATE_DIR/trace.log" | head -n 1 | cut -d: -f1)
 			chown_count=$(grep -c -F 'storage_tree_permissions fd=7 owner=nobody mode=- path=' "$LAST_LAUNCH_STATE_DIR/trace.log")
 			chown_first_line=$(grep -n -F 'storage_tree_permissions fd=7 owner=nobody mode=- path=' "$LAST_LAUNCH_STATE_DIR/trace.log" | head -n 1 | cut -d: -f1)
@@ -1280,6 +1286,10 @@ sed -e "s|SVC_PATH=\"/usr/bin/aria2c\"|SVC_PATH=\"$STUB_DIR/aria2c\"|" \
 	root_validate_line=$(grep -n -F "storage_tree_permissions fd=7 owner=- mode=- path=$root_custom/config" "$LAST_LAUNCH_STATE_DIR/trace.log" | head -n 1 | cut -d: -f1)
 	[ -n "$root_lock_line" ] && [ -n "$root_validate_line" ] && [ "$root_lock_line" -lt "$root_validate_line" ] || {
 		echo "Aria HTTPS/root mode did not lock config ownership before strict validation" >&2
+		exit 1
+	}
+	grep -F 'start-stop-daemon-xdg-cache=/proc/self/fd/7/./.cache' "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null || {
+		echo "Aria HTTPS/root mode did not keep DHT cache beneath pinned config" >&2
 		exit 1
 	}
 	if grep -F -- '-c nobody' "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null; then
