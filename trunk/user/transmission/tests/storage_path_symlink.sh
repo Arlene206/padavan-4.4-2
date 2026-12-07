@@ -158,8 +158,8 @@ lock_line=$(grep -n -F 'if ! chmod 700 "$DIR_CFG"; then' "$SCRIPT" | cut -d: -f1
 tree_validate_line=$(grep -n -F '"$TRANSMISSION_TREE_PERMISSIONS" 5 - -' "$SCRIPT" | cut -d: -f1)
 settings_line=$(grep -n -F '"$TRANSMISSION_FILE_OPS" exists 5 settings.json' "$SCRIPT" | head -n 1 | cut -d: -f1)
 log_line=$(grep -n -F '"$TRANSMISSION_FILE_OPS" exec-leaf 8 transmission.log' "$SCRIPT" | cut -d: -f1)
-grep -F 'TRANSMISSION_TREE_PERMISSIONS="${TRANSMISSION_TREE_PERMISSIONS:-/sbin/storage_tree_permissions}"' "$SCRIPT" >/dev/null ||
-    fail "strict config-tree validator does not default to the firmware applet"
+grep -F 'TRANSMISSION_TREE_PERMISSIONS="/sbin/storage_tree_permissions"' "$SCRIPT" >/dev/null ||
+    fail "strict config-tree validator path is not fixed to the firmware applet"
 [ -n "$pin_line" ] && [ -n "$lock_line" ] && [ -n "$tree_validate_line" ] && [ -n "$settings_line" ] && [ -n "$log_line" ] ||
     fail "missing pinned config/tree/settings/log operations"
 [ "$pin_line" -lt "$lock_line" ] && [ "$lock_line" -lt "$tree_validate_line" ] &&

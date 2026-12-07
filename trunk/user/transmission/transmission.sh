@@ -13,7 +13,7 @@ SVC_NAME="Transmission"
 SVC_PATH="/usr/bin/transmission-daemon"
 DIR_LINK="/mnt/transmission"
 TRANSMISSION_FILE_OPS="/sbin/storage_file"
-TRANSMISSION_TREE_PERMISSIONS="${TRANSMISSION_TREE_PERMISSIONS:-/sbin/storage_tree_permissions}"
+TRANSMISSION_TREE_PERMISSIONS="/sbin/storage_tree_permissions"
 
 # Transmission 3.00 verifies HTTPS tracker certificates by default. Clear an
 # inherited opt-out so no caller can silently disable certificate validation.
