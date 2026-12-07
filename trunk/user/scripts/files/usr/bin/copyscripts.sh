@@ -361,6 +361,39 @@ seed_storage_file() {
 			return 1
 			;;
 	esac
+
+	# A string prefix alone is not a path boundary: /etc/storage/../tmp is
+	# still under the textual prefix but resolves outside the trusted root.
+	# Only root-level leaves and one validated direct-child directory are used
+	# by the packaged defaults; reject dot segments and deeper parent paths.
+	copyscripts_destination_leaf=${copyscripts_destination_path##*/}
+	case "$copyscripts_destination_leaf" in
+		""|"."|"..")
+			logger -t "启动脚本" "默认文件目标叶名称无效：$copyscripts_destination_path"
+			copyscripts_seed_status=1
+			return 1
+			;;
+	esac
+	copyscripts_parent_dir=${copyscripts_destination_path%/*}
+	if [ "$copyscripts_parent_dir" != "$copyscripts_storage_root" ]; then
+		case "$copyscripts_parent_dir" in
+			"$copyscripts_storage_root"/*)
+				copyscripts_parent_component=${copyscripts_parent_dir#"$copyscripts_storage_root"/}
+				;;
+			*)
+				logger -t "启动脚本" "默认文件父路径逃逸存储目录：$copyscripts_parent_dir"
+				copyscripts_seed_status=1
+				return 1
+				;;
+		esac
+		case "$copyscripts_parent_component" in
+			""|"."|".."|*/*)
+				logger -t "启动脚本" "默认文件父路径必须是存储根或其直接子目录：$copyscripts_parent_dir"
+				copyscripts_seed_status=1
+				return 1
+				;;
+		esac
+	fi
 	if [ -L "$copyscripts_storage_root" ] || [ ! -d "$copyscripts_storage_root" ]; then
 		logger -t "启动脚本" "存储目录不是可信目录：$copyscripts_storage_root"
 		copyscripts_seed_status=1
@@ -403,7 +436,6 @@ seed_storage_file() {
 		done
 	fi
 
-	copyscripts_parent_dir=${copyscripts_destination_path%/*}
 	if [ -L "$copyscripts_parent_dir" ] || [ ! -d "$copyscripts_parent_dir" ]; then
 		logger -t "启动脚本" "拒绝非目录或符号链接父路径：$copyscripts_parent_dir"
 		copyscripts_seed_status=1

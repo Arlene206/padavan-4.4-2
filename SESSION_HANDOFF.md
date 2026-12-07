@@ -3,7 +3,7 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; continue on `main` only.
-- Previous broader lifecycle checkpoint: `0dbae2b5d05cdaa20d70c34d0a59f3caca585c6f`; the latest source baseline before this test-fixture repair was `f38be6fa43f85149f500c22298ddb002003a46c3`. That source commit adds durable re-sync of pre-existing and concurrent-winner Aria2 RPC secrets. Its exact-head Aria2 build/path run #47886721760 PASSed and AI handoff #47886721679 PASSed; USB hotplug #47886721865 FAILED only in the new Aria2 shell regression fixture because three quoted-heredoc parameter expansions retained literal backslashes (the failure and fix are recorded in the newest dev-log entry). XY-C1 #47886721685 was IN_PROGRESS at last inspection. The fixture correction and this checkpoint are THIS COMMIT; verify all Actions against its live SHA.
+- Previous broader lifecycle checkpoint: `0dbae2b5d05cdaa20d70c34d0a59f3caca585c6f`. Aria2 durable RPC-secret recovery and its corrected host regression are now at `a9c5f9562f4d8ddc63e0ec9a0769cbfadd89d22b`; exact-head Aria2 path/build #47889237095, USB hotplug #47889236890, AI handoff #47889237223, Process inventory #47889237021, MiniUPnP UDP/NFQUEUE/select #47889236837/#47889237048/#47889236984 and 802.1x #47889236876 all completed PASS. This session also completed a bounded audit of production shell launchers for shared `storage_file` callers: the direct service consumers found were Aria2 and Transmission, whose durability/leaf paths were already addressed; `copyscripts.sh` uses a separate seed publisher and is being reviewed independently. The current change closes a dot-segment path escape in that publisher; verify its exact-head CI before transferring status.
 - Frozen branch `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`. Never modify, force-update, or delete it.
 - PR #1 is historical, closed and unmerged. Do not resume it.
 - For every logical multi-file change: create all blobs, create one complete tree, create one parented commit, then update `main` only with `force:false` and the exact expected SHA. Never create partial file commits or force-push.
@@ -108,9 +108,9 @@ Implemented and covered in the host workflow:
 
 ## Exact first action for the next GPT
 
-1. Check exact-head `push` Actions for THIS COMMIT. Parent `9d33ad2c1b0f649f36e9f927bc52543073299399` USB hotplug #47888793444 failed in the fixture's successful read path: after emitting valid 33-byte secret data, the mock fell through to its terminal `exit 90`. This commit returns status 0 after successful `cat`; the POSIX reproduction passed.
-2. Verify exact-head USB hotplug and Aria2 path/host Actions, then triggered AI handoff, Process inventory/lifecycle and relevant siblings. Parent Aria2 build/path #47888793551 was still IN_PROGRESS; do not transfer that state to the new SHA.
-3. After the RPC secret regression is green, continue auditing remaining `storage_file` publication/read callers; preserve descriptor/leaf restrictions and error-propagating post-publication recovery. Do not repeat completed Transmission settings or Aria2 path confinement work.
+1. Inspect `process-lifecycle-regression.yml` on THIS COMMIT's exact `head_sha`. It is triggered by both `copyscripts.sh` and `copyscripts_ca_status.sh`, and runs the complete host regression. The previous Aria2/USB/Process/MiniUPnP/802.1x siblings are green on `a9c5f9562f4d8ddc63e0ec9a0769cbfadd89d22b`; do not transfer those results to this new SHA.
+2. If the path-containment regression passes, continue the independent review of the boot-time seed publisher's filesystem race behavior and factory-default callers. Its destination validation now intentionally supports only `/etc/storage/<leaf>` and `/etc/storage/<one-child>/<leaf>`, which covers every current packaged default.
+3. Do not repeat Aria2 descriptor confinement, Transmission settings durability, or the completed broad direct-`storage_file` caller scan. `copyscripts.sh`'s `seed_storage_file()` is a separate publisher and remains the next focused area.
 4. Full MIPS/uClibc firmware/TRX L3 and physical-router/mounted-filesystem L4 remain NOT VERIFIED.
 
 # Cross-session execution mandate

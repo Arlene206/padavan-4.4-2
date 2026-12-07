@@ -1,3 +1,12 @@
+## 2026-12-08 — Reject traversal in privileged default-file destinations
+
+- Exact parent `a9c5f9562f4d8ddc63e0ec9a0769cbfadd89d22b`: the boot-time `seed_storage_file()` checked only the textual `/etc/storage/*` prefix. A destination such as `/etc/storage/../tmp/escaped.sh` passed that check; shell path resolution then placed its private stage and published leaf outside `/etc/storage`. Existing tests rejected fully external absolute paths but did not exercise dot-segment aliases.
+- Added strict path-shape validation: a destination must be a non-empty leaf under `/etc/storage`, with its parent equal to the root or one direct child; empty, `.`, `..`, repeated separators and deeper parent paths are rejected before filesystem access. Existing packaged paths are root-level or one directory deep.
+- Added host regressions for a sibling-directory escape and an in-root dot-segment alias. Both require a failure status and verify that no destination is created. The existing `process-lifecycle-regression.yml` workflow already triggers on both modified paths and runs `copyscripts_ca_status.sh`; verify that workflow against THIS COMMIT's exact SHA.
+- This is a privileged shell path-containment correction. No firmware build or router/mounted-filesystem L3/L4 claim is made.
+
+---
+
 ## 2026-12-08 — Return success from Aria2 RPC secret read fixture
 
 - Exact parent `9d33ad2c1b0f649f36e9f927bc52543073299399`: USB hotplug #47888793444 failed the secret-recovery regression after the diagnostic confirmed the file was structurally valid (33 bytes, 32 lowercase-hex bytes, trailing LF) and the operation trace reached `read`. The bug was in the test mock: after `cat "$ARIA_SECRET_TEST_FILE"`, its case arm fell through to the script's terminal `exit 90`, so the production parser correctly treated the mock's nonzero read status as an I/O failure.

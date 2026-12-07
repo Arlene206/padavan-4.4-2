@@ -506,6 +506,25 @@ if seed_storage_file "$tmp/source.sh" "$tmp/outside.sh" 755; then
 	exit 1
 fi
 
+# Reject traversal even when the textual path begins with the storage root.
+# The first path resolves into a sibling directory; the second normalizes
+# back to the storage root but still uses an ambiguous parent path.
+copyscripts_seed_status=0
+if seed_storage_file "$tmp/source.sh" "$tmp/storage/../external/escaped.sh" 755; then
+	echo "parent traversal escaped the storage root" >&2
+	exit 1
+fi
+[ "$copyscripts_seed_status" -eq 1 ]
+[ ! -e "$tmp/external/escaped.sh" ]
+
+copyscripts_seed_status=0
+if seed_storage_file "$tmp/source.sh" "$tmp/storage/gfwlist/../escaped-in-root.sh" 755; then
+	echo "dot-segment parent path was accepted" >&2
+	exit 1
+fi
+[ "$copyscripts_seed_status" -eq 1 ]
+[ ! -e "$tmp/storage/escaped-in-root.sh" ]
+
 grep -Fq 'seed_storage_file "/etc_ro/koolproxy_rules_script.sh" "/etc/storage/koolproxy_rules_script.sh" 755' "$copyscripts"
 grep -Fq 'ensure_storage_subdir "/etc/storage/dnsmasq.oversea"' "$copyscripts"
 grep -Fq 'ensure_storage_subdir "/etc/storage/gfwlist"' "$copyscripts"
