@@ -349,6 +349,14 @@ assert_private()
 		exit 1
 	fi
 }
+assert_no_static_key_stage_leak()
+{
+	if find "$SERVER_DIR" -maxdepth 1 -type d \
+	   \( -name '.ta.key.cert.*' -o -name '.stc2.key.cert.*' \) -print | grep -q .; then
+		echo "OpenVPN static-key staging directory leaked" >&2
+		exit 1
+	fi
+}
 
 : > "$TMP/args.log"
 printf 'outside lock sentinel\n' > "$TMP/lock-sentinel"
@@ -462,7 +470,7 @@ if MOCK_OPENVPN_FAIL_TYPE=secret run_server; then
   exit 1
 fi
 [ ! -e "$SERVER_DIR/ta.key" ]
-assert_no_certificate_stage_leak
+assert_no_static_key_stage_leak
 
 # A destination created while a staged secret is generated must win; do not
 # overwrite it with the generated key and remove every staging artifact.
@@ -472,7 +480,7 @@ if MOCK_OPENVPN_REPLACE_TARGET="$SERVER_DIR/ta.key" run_server; then
   exit 1
 fi
 [ "$(cat "$SERVER_DIR/ta.key")" = "concurrent replacement" ]
-assert_no_certificate_stage_leak
+assert_no_static_key_stage_leak
 rm -f "$SERVER_DIR/ta.key.injected"
 
 # Reject weak, malformed and out-of-range RSA sizes before creating storage.
