@@ -1502,6 +1502,68 @@ unset -f mv
 	fail "identity rollback redirected the recovery key into a raced directory symlink target"
 set -- "$TEST_CONFIG"/.identity.*
 [ ! -e "$1" ] || fail "identity rollback race leaked its recovery directory"
+# The private secret leaf is the second rename; race it independently of
+# the public leaf so key material cannot be redirected into a directory.
+TEST_IDENTITY_SECRET_PUBLISH_RACE_TARGET="$TEST_TMP/identity-secret-publish-race-target"
+mkdir "$TEST_IDENTITY_SECRET_PUBLISH_RACE_TARGET"
+ZT_IDENTITY_MV_CALLS=0
+mv() {
+	ZT_IDENTITY_MV_CALLS=$((ZT_IDENTITY_MV_CALLS + 1))
+	if [ "$ZT_IDENTITY_MV_CALLS" -eq 2 ] &&
+	   [ "$3" = "$TEST_CONFIG/identity.secret" ]; then
+		/bin/rm -f "$3" || return 1
+		/bin/ln -s "$TEST_IDENTITY_SECRET_PUBLISH_RACE_TARGET" "$3" || return 1
+	fi
+	command mv "$@"
+}
+secret="stored-secret"
+zerotier_prepare_identity || fail "identity-secret publication did not replace a raced directory symlink"
+unset -f mv
+[ -f "$TEST_CONFIG/identity.secret" ] && [ ! -L "$TEST_CONFIG/identity.secret" ] ||
+	fail "identity-secret publication retained a raced directory symlink"
+[ "$(cat "$TEST_CONFIG/identity.secret")" = stored-secret ] ||
+	fail "identity-secret publication changed the private key during a directory-symlink race"
+[ -z "$(ls -A "$TEST_IDENTITY_SECRET_PUBLISH_RACE_TARGET")" ] ||
+	fail "identity-secret publication redirected the private key into a raced symlink target"
+
+# Force NVRAM commit failure after both files publish. The third move restores
+# the secret; race that exact path and verify that the complete old pair returns.
+TEST_IDENTITY_SECRET_ROLLBACK_RACE_TARGET="$TEST_TMP/identity-secret-rollback-race-target"
+mkdir "$TEST_IDENTITY_SECRET_ROLLBACK_RACE_TARGET"
+printf '%s\n' previous-secret-key > "$TEST_CONFIG/identity.secret"
+printf '%s\n' previous-public-key > "$TEST_CONFIG/identity.public"
+: > "$TEST_NVRAM_SECRET_STATE"
+TEST_NVRAM_COMMIT_FAIL=1
+export TEST_NVRAM_COMMIT_FAIL
+ZT_IDENTITY_MV_CALLS=0
+mv() {
+	ZT_IDENTITY_MV_CALLS=$((ZT_IDENTITY_MV_CALLS + 1))
+	if [ "$ZT_IDENTITY_MV_CALLS" -eq 3 ]; then
+		[ "$3" = "$TEST_CONFIG/identity.secret" ] || return 1
+		/bin/rm -f "$3" || return 1
+		/bin/ln -s "$TEST_IDENTITY_SECRET_ROLLBACK_RACE_TARGET" "$3" || return 1
+	fi
+	command mv "$@"
+}
+secret=""
+if zerotier_prepare_identity; then
+	fail "identity-secret rollback ignored the forced NVRAM commit failure"
+fi
+unset -f mv
+TEST_NVRAM_COMMIT_FAIL=0
+export TEST_NVRAM_COMMIT_FAIL
+[ -f "$TEST_CONFIG/identity.secret" ] && [ ! -L "$TEST_CONFIG/identity.secret" ] ||
+	fail "identity-secret rollback retained a raced directory symlink"
+[ "$(cat "$TEST_CONFIG/identity.secret")" = previous-secret-key ] ||
+	fail "identity-secret rollback did not restore the previous key after a directory-symlink race"
+[ "$(cat "$TEST_CONFIG/identity.public")" = previous-public-key ] ||
+	fail "identity-secret rollback did not restore the matching previous public key"
+[ -z "$(ls -A "$TEST_IDENTITY_SECRET_ROLLBACK_RACE_TARGET")" ] ||
+	fail "identity-secret rollback redirected the private key into a raced symlink target"
+set -- "$TEST_CONFIG"/.identity.*
+[ ! -e "$1" ] || fail "identity-secret rollback race leaked its recovery directory"
+[ ! -s "$TEST_NVRAM_SECRET_STATE" ] ||
+	fail "identity-secret rollback retained the uncommitted NVRAM secret"
 secret="stored-secret"
 
 # NVRAM planet writes must decode privately and replace the live file

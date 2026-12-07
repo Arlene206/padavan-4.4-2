@@ -1,3 +1,12 @@
+## 2026-12-07 — Exercise ZeroTier identity-secret publication and rollback races
+
+- The ZeroTier identity transaction already used BusyBox `mv -fT` for both identity leaves and both rollback restores, but the functional directory-symlink race fixtures exercised only `identity.public`. Added separate races at secret publication (second move) and secret restore (third move after forced NVRAM commit failure).
+- The new cases require direct-leaf replacement, an empty external referent, exact restoration of the previous secret/public pair, no leaked staging directory, and restoration of the empty NVRAM value. The source checker now requires both secret-race fixtures.
+- Exact parent `345c645596d317e3a5443c1436b4da2223b5b39e` had no ZeroTier workflow run in its exact-head query. Exact parents `69e6859` and `f8e4b237` also had no run when queried. These are NOT RUN, not PASS.
+- No local shell suite was executed in this connector-only session. Exact new-SHA ZeroTier and AI handoff Actions must be inspected. Full MIPS/uClibc firmware/TRX L3 and physical-router/mounted-filesystem L4 remain NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Correct ZeroTier hard-link fixture formatting and CI path inventory
 
 - Corrected the added `ln -fT` regression’s `printf` format from two literal backslashes before `n` to the intended single newline escape; the source test fixture now contains the same shell format convention used by the rest of the suite.

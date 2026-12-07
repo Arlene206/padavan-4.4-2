@@ -335,6 +335,10 @@ require('if [ -L "$zt_identity_dest" ]' in identity_body and
         'identity publication retained a raced directory symlink' in test and
         'identity rollback retained a raced directory symlink' in test and
         'identity publication redirected the public key into a raced directory symlink target' in test and
+        'TEST_IDENTITY_SECRET_PUBLISH_RACE_TARGET' in test and
+        'TEST_IDENTITY_SECRET_ROLLBACK_RACE_TARGET' in test and
+        'identity-secret publication did not replace a raced directory symlink' in test and
+        'identity-secret rollback did not restore the previous key after a directory-symlink race' in test and
         'identity rollback redirected the recovery key into a raced directory symlink target' in test,
         "identity publication must reject symlink destinations and persist generated secrets")
 require('case "$zt_start_moon_enable" in' in start_settings_body and
