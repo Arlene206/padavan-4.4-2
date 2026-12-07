@@ -1,3 +1,11 @@
+## 2026-12-07 17:16 CST (UTC+8) — Remove duplicate storage workflow path filters
+
+- USB storage #47785470290 on exact SHA 75ddd30563ebb9caa1a3b0620dae02cc2a12bb43 passed descriptor walker sanitizer, storage/NFS, Aria and Transmission directory/symlink and launcher status tests, then failed the workflow's own watched-path contract at its 499th Python line. The validator requires every watched path exactly once in both push and pull_request filters; rc.c appeared twice in each filter after an earlier insertion, so the assertion failed before the caller-graph checks.
+- Remove the duplicate rc.c entry from each trigger list, preserving a single entry in both. This repairs a real workflow contract defect and does not change product source.
+- On exact SHA 75ddd, HTTPD #47785470300 and Process lifecycle #47785470234 passed. XY-C1 #47785470257 passed host validation, while Build XY-C1, TRX output verification and artifact upload were skipped because no production firmware inputs changed.
+
+---
+
 ## 2026-12-07 17:08 CST (UTC+8) — Align Aria permission assertions with default-config path
 
 - USB #47784826460 on exact SHA 918f900932b1186e39b2815d146f349ddb3db15b passed the permission walker and storage/NFS regressions, Aria and Transmission symlink tests, and Aria process identity checks. It failed on the new success-case assertion expecting fd 9 mode 777, but that test has a pre-existing config; production correctly invokes the downloads permission helper only while creating a default config.
