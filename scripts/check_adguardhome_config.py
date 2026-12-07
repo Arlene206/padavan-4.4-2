@@ -275,7 +275,7 @@ require('start_time = $20' in process_start_time and
         '[ "$adg_identity_recheck_start" = "$adg_identity_start" ]' in process_identity and
         "'$adg_identity_dir/exe' -> '$ADG_EXECUTABLE'" in process_identity and
         "'$ADG_EXECUTABLE (deleted)'" in process_identity and
-        '"$ADG_EXECUTABLE"' in process_identity and
+        "'$ADG_EXECUTABLE'" in process_identity and
         '"$adg_identity_dir/cmdline"' in process_identity and
         'config="$adg_identity_config"' in process_identity and
         'workdir="$ADG_WORKDIR"' in process_identity and

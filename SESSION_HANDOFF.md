@@ -24,16 +24,16 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Live `main` immediately before the AdGuardHome checker repair: `2f42b1dab54b57c67a17f29a69c054d1c63654a2`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (unchanged; never modify).
-- Root `dev_log.md` had 96 dated records before this commit and will have 97 after it.
+- Live `main` immediately before this AdGuardHome source-contract predicate repair: `6ce9b7555ec9a2ca0166cf8a29092ea004eaff91`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (unchanged; do not modify).
+- Root `dev_log.md` had 97 dated entries before this commit and will have 98 after it.
 - No local checkout/compiler is available; local shell tests and firmware builds are NOT RUN.
 
 ## Active task
 
-- AdGuardHome runtime process-identity regression passed on `11a2231eb952c9154b3672e1481614ca31f4f04a`; the POSIX pattern syntax correction worked, including PID reuse and execve symlink-switch cases.
-- The AdGuardHome config-security suite on that same SHA passed all shell/runtime steps but its Python source checker still required the removed `readlink` call. This commit updates the checker to require exactly two BusyBox `stat -c '%N'` samples in the correct order around argv verification, validates exact procfs path/target matching including `(deleted)`, and rejects any readlink use in the identity function.
-- AP test fixture now invokes its extracted process-snapshot helper after eval; Process/XY exact-head reruns for that AP correction were running at last check.
+- AdGuardHome process identity uses BusyBox `stat -c '%N'` twice, preserving exact `/proc/PID/exe` path/target validation, deleted-image handling, argv binding, start_time PID-reuse detection and execve race recheck.
+- Exact process-identity runtime workflow #47735337619 **PASS** on `11a2231eb952c9154b3672e1481614ca31f4f04a`. Config-security workflow #47735566636 on `f65e79a574c3da98a0eff5c0b78d190b1a153af6` passed shell syntax and all runtime tests but failed its final Python matcher because it looked for a double-quoted executable token; this commit fixes that predicate.
+- The AP lock regression invokes its extracted monitor function, but Process workflow #47735441172 exposed a second issue: an empty successful `ps` snapshot is converted into a synthetic blank line by `printf '%s\\n'`, so `wc -l` reports a nonzero process count and the stale lock is retained. Next, remove the synthetic newline in both count pipelines.
 
 ## Completed engineering slices
 
@@ -49,11 +49,11 @@
 
 ## Verification boundary
 
-- AdGuardHome process identity #47735337619: **PASS** on exact SHA `11a2231eb952c9154b3672e1481614ca31f4f04a`.
-- AdGuardHome config security #47735337613: shell/runtime regressions passed; the final Python checker failed only because it still expected readlink. The checker is corrected here; exact-head rerun pending.
-- AP test/checker fix #2f42b1d has Process lifecycle #47735441172 and XY-C1 #47735441190 in progress; verify their final conclusions on that exact SHA.
-- Process inventory #47735146830 and AI handoff #47735147040 **PASS** on `de3bd7a`; SQM dedicated workflow #47734468453 **PASS** on `e4378e8`. Earlier Process/XY failures were diagnosed as stale source/test assertions and corrected in later commits.
-- No local shell execution, MIPS firmware build or physical-router validation was performed. Firmware L3 requires Build + TRX verification + non-empty artifact on one exact source SHA; L4 remains NOT VERIFIED.
+- AdGuardHome identity runtime #47735337619 **PASS** on `11a2231eb952c9154b3672e1481614ca31f4f04a`.
+- AdGuardHome config security #47735566636: shell syntax and all runtime regressions **PASS**; final Python source contract **FAIL** due a false double-quote matcher. The checker predicate is corrected in this commit; exact-head rerun pending.
+- AP/process regression #47735441172 on `2f42b1dab54b57c67a17f29a69c054d1c63654a2` **FAIL** at the stale-lock-empty-process case; root cause is helper `printf '%s\\n'` producing one synthetic line for an empty `ps` snapshot. The source fix remains pending.
+- Process inventory #47735441159 and XY-C1 #47735441190 concluded **success** on `2f42b1d`, but the XY job skipped Build, TRX verification and artifact upload; this is NOT an L3 firmware validation.
+- No local shell test, MIPS build or physical-router test was performed. L4 remains NOT VERIFIED.
 
 ## Cross-session execution mandate
 
@@ -66,14 +66,15 @@ The checkpoint is mandatory; a document edit is conditional. Before context exha
 ## Exact first action for the next GPT
 
 1. Fetch live `main` and frozen backup; verify backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-2. Inspect the new exact-head AdGuardHome config-security workflow; the preceding run passed all runtime steps and failed only on its obsolete readlink source matcher.
-3. Poll Process #47735441172 and XY-C1 #47735441190 on `2f42b1d`; diagnose any failed step from exact job logs.
-4. Continue with a separate source-backed defect. Keep each logical task atomic and check its Actions on the exact resulting SHA.
-5. Do not claim local tests, L3 firmware, or L4 hardware without actual evidence.
+2. Inspect exact-head AdGuardHome config-security workflow for this source-matcher repair. The prior run passed all shell/runtime steps; only the final checker predicate failed.
+3. Fix the AP empty-snapshot bug: change both monitor process-count pipelines from `printf '%s\\n' "$ap_process_snapshot"` to `printf '%s' "$ap_process_snapshot"` so an empty successful `ps` output produces zero records, not one synthetic blank line. Extend the Process source contract; existing `run_case none remove` covers stale-lock removal.
+4. Check Process/XY Actions on the exact AP source SHA. The earlier XY workflow skipped Build/TRX/artifact and must not be called L3.
+5. Continue source-backed tasks in atomic complete trees; do not claim local shell or hardware validation without evidence.
 
 ## Recent main-branch Actions
 
-#47735337619 AdGuardHome process identity race regression: completed/success on `11a2231eb952c9154b3672e1481614ca31f4f04a`.
-#47735337613 AdGuardHome config security: completed/failure on `11a2231`; only the final Python checker still expected readlink; repaired here.
-#47735441172 Process lifecycle regression: in_progress on `2f42b1dab54b57c67a17f29a69c054d1c63654a2` after AP fixture invocation fix.
-#47735441190 XY-C1 Firmware Validation: in_progress on `2f42b1d`; build/TRX/artifact pending.
+#47735337619 AdGuardHome process identity: completed/success on `11a2231eb952c9154b3672e1481614ca31f4f04a`.
+#47735566636 AdGuardHome config security: completed/failure on `f65e79a574c3da98a0eff5c0b78d190b1a153af6`; shell/runtime PASS, final source matcher fixed in current commit.
+#47735441172 Process lifecycle regression: completed/failure on `2f42b1dab54b57c67a17f29a69c054d1c63654a2`; AP empty-ps snapshot falsely counted as one line.
+#47735441159 Process inventory: completed/success on `2f42b1d`.
+#47735441190 XY-C1: completed/success on `2f42b1d`, but Build, TRX and artifact steps were skipped (not L3).

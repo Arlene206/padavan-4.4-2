@@ -1,3 +1,11 @@
+## 2026-12-07 — Correct AdGuardHome stat target checker quoting
+
+- AdGuardHome process-identity run #47735337619 passed on `11a2231eb952c9154b3672e1481614ca31f4f04a`. Config-security run #47735566636 on `f65e79a574c3da98a0eff5c0b78d190b1a153af6` passed shell syntax and all runtime regressions but failed one final Python source-contract predicate.
+- The production case pattern correctly stores BusyBox `stat -c '%N'` output as a single-quoted procfs symlink target, but the checker mistakenly searched for a double-quoted `"$ADG_EXECUTABLE"` token that is not present in that pattern. Changed the predicate to match the actual single-quoted target; separate assertions still enforce both stat samples, ordering, deleted-image support and absence of readlink.
+- Parent main SHA: `6ce9b7555ec9a2ca0166cf8a29092ea004eaff91`. Exact-head AdGuardHome config-security rerun is required. No local shell execution or firmware build is claimed.
+
+---
+
 ## 2026-12-07 — Align AdGuardHome config checker with BusyBox stat identity
 
 - AdGuardHome process identity regression #47735337619 **PASS** on exact SHA `11a2231eb952c9154b3672e1481614ca31f4f04a`, including the `sh -n` gate, PID reuse and execve executable-path replacement cases.
