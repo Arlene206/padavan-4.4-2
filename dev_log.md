@@ -1,3 +1,12 @@
+## 2026-12-07 — Scope storage-copy fault injection to its host test
+
+- USB storage hotplug run #47868459507 on exact head `e620b55657101951748627bbf0b68449759f87d3` passed the corrected Aria2 pinned-directory source check, then failed linking `storage_file_ops_test_cli.c`: the generic `STORAGE_FILE_OPS_TEST` flag exposed read/write wrapper references in a second test translation unit that did not define them.
+- Split test hook selection: existing before-open/before-publish hooks remain under `STORAGE_FILE_OPS_TEST`, while syscall fault injection uses the narrower `STORAGE_FILE_OPS_TEST_IO` flag enabled only by `storage_file_ops.c`. The CLI test keeps real libc `read/write` and no longer gains unresolved wrapper symbols.
+- This follows the bounded read/write EINTR fix and preserves its four runtime injection cases. Exact-head USB storage, Aria2 path confinement and AI handoff Actions must be verified on this follow-up SHA.
+- Parent main: `e620b55657101951748627bbf0b68449759f87d3`. Full firmware/TRX and physical-router L3/L4 remain NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Align Aria2 storage symlink contract with pinned walker
 
 - Exact-head USB storage hotplug run #47867876772 on `34b1fdd03a6e4e57baddff18ea2138fa3500d302` failed at its Aria2 static source contract after all preceding hotplug/storage probes passed. The test still required `openat(dirFd, ...)` and `mkdirat(dirFd, ...)`, but the current hardened helper advances `current` from `duplicateCloseOnExec(rootFd)` and performs both operations relative to that descriptor.

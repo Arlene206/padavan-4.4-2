@@ -15,15 +15,20 @@
 #ifdef STORAGE_FILE_OPS_TEST
 extern void storage_file_ops_test_before_open(int parent_fd, const char *name);
 extern void storage_file_ops_test_before_publish(int parent_fd, const char *name);
-extern ssize_t storage_file_ops_test_read(int fd, void *buffer, size_t count);
-extern ssize_t storage_file_ops_test_write(int fd, const void *buffer, size_t count);
 #define STORAGE_FILE_OPS_BEFORE_OPEN(fd, name) storage_file_ops_test_before_open((fd), (name))
 #define STORAGE_FILE_OPS_BEFORE_PUBLISH(fd, name) storage_file_ops_test_before_publish((fd), (name))
-#define STORAGE_FILE_OPS_READ(fd, buffer, count) storage_file_ops_test_read((fd), (buffer), (count))
-#define STORAGE_FILE_OPS_WRITE(fd, buffer, count) storage_file_ops_test_write((fd), (buffer), (count))
 #else
 #define STORAGE_FILE_OPS_BEFORE_OPEN(fd, name) ((void)0)
 #define STORAGE_FILE_OPS_BEFORE_PUBLISH(fd, name) ((void)0)
+#endif
+
+/* Only the fault-injection host-test translation unit overrides these calls. */
+#ifdef STORAGE_FILE_OPS_TEST_IO
+extern ssize_t storage_file_ops_test_read(int fd, void *buffer, size_t count);
+extern ssize_t storage_file_ops_test_write(int fd, const void *buffer, size_t count);
+#define STORAGE_FILE_OPS_READ(fd, buffer, count) storage_file_ops_test_read((fd), (buffer), (count))
+#define STORAGE_FILE_OPS_WRITE(fd, buffer, count) storage_file_ops_test_write((fd), (buffer), (count))
+#else
 #define STORAGE_FILE_OPS_READ read
 #define STORAGE_FILE_OPS_WRITE write
 #endif

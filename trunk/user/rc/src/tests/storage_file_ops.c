@@ -1,5 +1,6 @@
 #define _GNU_SOURCE 1
 #define STORAGE_FILE_OPS_TEST 1
+#define STORAGE_FILE_OPS_TEST_IO 1
 #include "storage_file_ops.h"
 #include <stdio.h>
 #include <stdlib.h>
