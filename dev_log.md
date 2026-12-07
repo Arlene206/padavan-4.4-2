@@ -1,3 +1,12 @@
+## 2026-12-06 — Preserve exact NUL boundaries in AdGuardHome argv identity
+
+- The existing procfs validator mapped NUL delimiters to newlines before parsing. A single argv value containing embedded newlines could therefore be interpreted as several separate flags/values, despite the new trailing-empty-argv sentinel.
+- Replaced text splitting with hex encoding of the raw `/proc/PID/cmdline` bytes and exact comparison against the expected NUL-delimited `AdGuardHome -c CONFIG -w WORKDIR -v` tuple. Read errors still map to UNKNOWN; mismatch remains a confirmed identity rejection.
+- Added a regression whose one argument embeds the entire apparent flag sequence with newlines; it must not be accepted. Updated the source checker to pin bytewise comparison.
+- Parent main SHA: `3b41632fcbde7470b6108b18ed7549ea9884bd11`. Config/AI and source XY-C1 evidence for the previous hardening is recorded in SESSION_HANDOFF; this new byte-boundary slice requires exact-head CI. No local or hardware test was run.
+
+---
+
 ## 2026-12-07 — Correct AdGuardHome source checker escaping and handoff contract
 
 - After fixture cleanup on `cd2e3576bfaf2c1a098289b120570ff793c3be6c`, the full AdGuardHome shell regression passed. The Python source checker then failed because its new assertion expected two literal backslashes for the `tr` invocation although the production shell source correctly contains one.

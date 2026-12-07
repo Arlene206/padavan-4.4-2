@@ -284,13 +284,13 @@ require('start_time = $20' in process_start_time and
         "'$ADG_EXECUTABLE (deleted)'" in process_identity and
         "'$ADG_EXECUTABLE'" in process_identity and
         '"$adg_cmdline_dir/cmdline"' in process_cmdline and
-        "adg_cmdline_args=$(tr " in process_cmdline and
-        "adg_cmdline_args=${adg_cmdline_args%.}" in process_cmdline and
-        'adg_cmdline_parse_status=$?' in process_cmdline and
-        '1) return 1 ;;' in process_cmdline and '*) return 2 ;;' in process_cmdline and
-        'config="$adg_cmdline_config"' in process_cmdline and
-        'workdir="$ADG_WORKDIR"' in process_cmdline and
-        'NR == 6' in process_cmdline and
+        'od -An -v -tx1 "$adg_cmdline_dir/cmdline"' in process_cmdline and
+        'adg_cmdline_executable=${ADG_EXECUTABLE##*/}' in process_cmdline and
+        "printf '%s\\\\000-c\\\\000%s\\\\000-w\\\\000%s\\\\000-v\\\\000'" in process_cmdline and
+        'adg_cmdline_hex=$(printf' in process_cmdline and
+        'adg_expected_cmdline_hex=$(printf' in process_cmdline and
+        '[ "$adg_cmdline_hex" = "$adg_expected_cmdline_hex" ]' in process_cmdline and
+        "tr -d ' \\n'" in process_cmdline and
         'readlink' not in process_identity and 'readlink' not in process_cmdline,
         "AdGuardHome identity must bind BusyBox stat %N executable target, config/workdir argv and matching pre/post procfs start_time samples")
 require('while [ "$adg_wait" -lt 5 ]; do' in wait_stopped and
@@ -463,6 +463,8 @@ for marker in (
     "AdGuardHome procfs cmdline read error remains UNKNOWN: PASS",
     "empty trailing argv was dropped during command-line validation",
     "AdGuardHome trailing empty argv is rejected: PASS",
+    "embedded newline in one argv value was treated as an argument separator",
+    "AdGuardHome argv boundaries survive embedded newlines: PASS",
     "symlink config destination was accepted",
     "FIFO config destination was accepted",
     "rename failure did not clean the private stage",

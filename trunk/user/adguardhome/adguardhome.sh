@@ -760,45 +760,39 @@ adg_process_cmdline_matches() {
       return 2
     }
   adg_cmdline_config="${ADG_CONFIG_FILE:-/etc/storage/adg.sh}"
-  # Capture tr's exit status instead of masking a procfs read error behind
-  # awk's mismatch status. The dot sentinel preserves trailing empty argv
-  # entries because command substitution otherwise strips trailing newlines.
-  if adg_cmdline_args=$(tr '\000' '\n' < "$adg_cmdline_dir/cmdline" 2>/dev/null && printf '.'); then
-    adg_cmdline_args=${adg_cmdline_args%.}
+  adg_cmdline_executable=${ADG_EXECUTABLE##*/}
+
+  # /proc/PID/cmdline is a NUL-delimited byte sequence, not newline-delimited
+  # text. Hex-encode both sides so an embedded newline inside one argv value
+  # cannot impersonate several argument boundaries.
+  if adg_cmdline_dump=$(od -An -v -tx1 "$adg_cmdline_dir/cmdline" 2>/dev/null); then
+    :
   else
     [ -d "$adg_cmdline_dir" ] && return 2
     return 1
   fi
-
-  if printf '%s' "$adg_cmdline_args" |
-    awk -v config="$adg_cmdline_config" -v workdir="$ADG_WORKDIR" '
-      NR == 1 {
-        executable = $0
-        sub(/^.*\//, "", executable)
-        if (executable != "AdGuardHome")
-          invalid = 1
-        next
-      }
-      NR == 2 { if ($0 != "-c") invalid = 1; next }
-      NR == 3 { if ($0 != config) invalid = 1; next }
-      NR == 4 { if ($0 != "-w") invalid = 1; next }
-      NR == 5 { if ($0 != workdir) invalid = 1; next }
-      NR == 6 { if ($0 != "-v") invalid = 1; next }
-      { invalid = 1 }
-      END {
-        if (NR == 6 && !invalid)
-          exit 0
-        exit 1
-      }
-    '; then
-    return 0
+  if adg_cmdline_hex=$(printf '%s' "$adg_cmdline_dump" | tr -d ' \n'); then
+    :
   else
-    adg_cmdline_parse_status=$?
+    return 2
   fi
-  case "$adg_cmdline_parse_status" in
-    1) return 1 ;;
-    *) return 2 ;;
-  esac
+
+  if adg_expected_cmdline_dump=$(
+    printf '%s\\000-c\\000%s\\000-w\\000%s\\000-v\\000' \\
+      "$adg_cmdline_executable" "$adg_cmdline_config" "$ADG_WORKDIR" |
+      od -An -v -tx1 2>/dev/null
+  ); then
+    :
+  else
+    return 2
+  fi
+  if adg_expected_cmdline_hex=$(printf '%s' "$adg_expected_cmdline_dump" | tr -d ' \n'); then
+    :
+  else
+    return 2
+  fi
+
+  [ "$adg_cmdline_hex" = "$adg_expected_cmdline_hex" ]
 }
 
 # pidof only enumerates candidates. Bind each one to the installed binary,
