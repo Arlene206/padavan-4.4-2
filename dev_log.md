@@ -1,3 +1,10 @@
+## 2026-12-07 13:28 CST (UTC+8) — Gate storage applet and expose POSIX interfaces explicitly
+
+- Guard the descriptor-walker include and applet helper with `USE_STORAGE` so storage-disabled firmware variants do not acquire unused applet code. Place feature-gated includes after `rc.h` so build configuration macros are already available, and define `_GNU_SOURCE` before all system headers to expose the required `openat/fstatat/fdopendir` interfaces under the legacy GNU89 build.
+- The helper remains at file scope before `main()`; the applet dispatch stays inside the existing storage-only branch. Exact-head firmware and host CI remain the acceptance gate.
+
+---
+
 ## 2026-12-07 13:18 CST (UTC+8) — Correct normalized C checker expressions
 
 - Static-review follow-up: the new storage permission checker normalizes header whitespace into `tree_permissions_compact`, but two inode/device assertions still searched that compact string with embedded spaces. Those expressions could never match and would fail the checker even when source code was correct. Match the normalized tokens (`opened.st_ino!=before.st_ino` and `opened.st_dev!=before.st_dev`) instead.

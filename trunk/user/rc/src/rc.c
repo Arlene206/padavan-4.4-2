@@ -1,8 +1,6 @@
-#include <errno.h>
-#include <pwd.h>
-#include <stdlib.h>
-#include <string.h>
-#include "storage_tree_permissions.h"
+#ifndef _GNU_SOURCE
+#define _GNU_SOURCE
+#endif
 
 /*
  * This program is free software; you can redistribute it and/or
@@ -49,6 +47,13 @@
 #endif
 
 #include "rc.h"
+#if defined(USE_STORAGE)
+#include <errno.h>
+#include <pwd.h>
+#include <stdlib.h>
+#include <string.h>
+#include "storage_tree_permissions.h"
+#endif
 #include "rc_eeprom_mac_cli_policy.h"
 #include "rc_led_cli_policy.h"
 #include "rc_led_nvram_policy.h"
@@ -6119,6 +6124,7 @@ static const applet_rc_t applets_rc[] = {
 };
 
 
+#if defined(USE_STORAGE)
 static int
 storage_tree_permissions_main(int argc, char **argv)
 {
@@ -6194,6 +6200,8 @@ storage_tree_permissions_main(int argc, char **argv)
 	}
 	return 0;
 }
+
+#endif
 
 int
 main(int argc, char **argv)
