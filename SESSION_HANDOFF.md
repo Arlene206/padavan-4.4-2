@@ -3,16 +3,16 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Live `main` immediately before the AP monitor regression correction: `11a2231eb952c9154b3672e1481614ca31f4f04a`.
+- Live `main` immediately before the AdGuardHome checker repair: `2f42b1dab54b57c67a17f29a69c054d1c63654a2`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (unchanged; never modify).
-- Root `dev_log.md` had 95 dated records before this commit and will have 96 after it.
+- Root `dev_log.md` had 96 dated records before this commit and will have 97 after it.
 - No local checkout/compiler is available; local shell tests and firmware builds are NOT RUN.
 
 ## Active task
 
-- AP relay monitor lock regression had a false failure: it extracted and defined `ap_refresh_scan_process_counts()` in a subshell but forgot to invoke the function, so each case observed zero mock ps calls. The test now invokes it, and the Python source contract requires that invocation after `eval`.
-- AdGuardHome now uses BusyBox `stat -c '%N'` instead of the firmware-disabled readlink applet. Its first exact Actions failed at shell syntax because the POSIX case alternatives were split after a pipe; `11a2231eb952c9154b3672e1481614ca31f4f04a` repairs that syntax, and the AdGuardHome process/config Actions on that SHA were queued.
-- SQM lifecycle change `e4378e8440519a4de3d24ec61c94d481f4702d86` passed its dedicated workflow; shared firmware update checker repair `23d0e20837d5f76dc11ba98cd8648b86a0a46b05` corrected the stale rollback matcher.
+- AdGuardHome runtime process-identity regression passed on `11a2231eb952c9154b3672e1481614ca31f4f04a`; the POSIX pattern syntax correction worked, including PID reuse and execve symlink-switch cases.
+- The AdGuardHome config-security suite on that same SHA passed all shell/runtime steps but its Python source checker still required the removed `readlink` call. This commit updates the checker to require exactly two BusyBox `stat -c '%N'` samples in the correct order around argv verification, validates exact procfs path/target matching including `(deleted)`, and rejects any readlink use in the identity function.
+- AP test fixture now invokes its extracted process-snapshot helper after eval; Process/XY exact-head reruns for that AP correction were running at last check.
 
 ## Completed engineering slices
 
@@ -28,11 +28,11 @@
 
 ## Verification boundary
 
-- SQM QoS lifecycle #47734468453, AI handoff #47734468501 and Process inventory #47734468472: **PASS** on `e4378e8`.
-- AdGuardHome process identity #47735146836 and config security #47735146918 failed on `de3bd7a` due the initial POSIX case-pattern syntax error. The source syntax correction is on `11a2231`; AdGuardHome process #47735337619 and config #47735337613 were queued at last inspection.
-- Process lifecycle #47734850971 failed on `23d0e20` because AP test's extracted monitor helper was not called. This commit adds the invocation and checker coverage; exact Process/XY runs are pending.
-- Process inventory #47735146830 and AI handoff #47735147040 passed on `de3bd7a`. XY-C1 #47735146828 was still in progress; older #47734851999 on `23d0e20` also in progress. No L3 claim until same-SHA build/TRX/artifact passes.
-- No local shell test, MIPS build or physical-router test was run. L4 remains NOT VERIFIED.
+- AdGuardHome process identity #47735337619: **PASS** on exact SHA `11a2231eb952c9154b3672e1481614ca31f4f04a`.
+- AdGuardHome config security #47735337613: shell/runtime regressions passed; the final Python checker failed only because it still expected readlink. The checker is corrected here; exact-head rerun pending.
+- AP test/checker fix #2f42b1d has Process lifecycle #47735441172 and XY-C1 #47735441190 in progress; verify their final conclusions on that exact SHA.
+- Process inventory #47735146830 and AI handoff #47735147040 **PASS** on `de3bd7a`; SQM dedicated workflow #47734468453 **PASS** on `e4378e8`. Earlier Process/XY failures were diagnosed as stale source/test assertions and corrected in later commits.
+- No local shell execution, MIPS firmware build or physical-router validation was performed. Firmware L3 requires Build + TRX verification + non-empty artifact on one exact source SHA; L4 remains NOT VERIFIED.
 
 ## Cross-session execution mandate
 
@@ -45,15 +45,14 @@ The checkpoint is mandatory; a document edit is conditional. Before context exha
 ## Exact first action for the next GPT
 
 1. Fetch live `main` and frozen backup; verify backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-2. Inspect exact-head Process lifecycle and XY-C1 runs triggered by this AP fixture/checker fix. Verify the one-ps lock cases truly run.
-3. Inspect AdGuardHome process/config results for the POSIX correction `11a2231`; fix any identity fixture or BusyBox `stat %N` mismatch.
-4. Recheck XY-C1 on latest exact source SHA; build/TRX/artifact must all pass on one SHA for L3.
-5. Continue source-backed fixes in atomic commits; do not report local tests or router validation unless obtained.
+2. Inspect the new exact-head AdGuardHome config-security workflow; the preceding run passed all runtime steps and failed only on its obsolete readlink source matcher.
+3. Poll Process #47735441172 and XY-C1 #47735441190 on `2f42b1d`; diagnose any failed step from exact job logs.
+4. Continue with a separate source-backed defect. Keep each logical task atomic and check its Actions on the exact resulting SHA.
+5. Do not claim local tests, L3 firmware, or L4 hardware without actual evidence.
 
 ## Recent main-branch Actions
 
-#47735146836 AdGuardHome process identity: failed shell syntax on `de3bd7a`; POSIX case syntax corrected in `11a2231`, exact rerun queued.
-#47735146918 AdGuardHome config security: same shell syntax gate failure on `de3bd7a`; exact rerun queued on `11a2231`.
-#47735146830 Process inventory: PASS on `de3bd7a`; #47735147040 AI handoff: PASS on `de3bd7a`.
-#47734850971 Process lifecycle regression: failed on `23d0e20` because AP fixture defined but did not invoke extracted monitor helper; fixed in current commit.
-#47735146828 XY-C1: in progress on `de3bd7a`; #47734851999 XY-C1: in progress on `23d0e20`.
+#47735337619 AdGuardHome process identity race regression: completed/success on `11a2231eb952c9154b3672e1481614ca31f4f04a`.
+#47735337613 AdGuardHome config security: completed/failure on `11a2231`; only the final Python checker still expected readlink; repaired here.
+#47735441172 Process lifecycle regression: in_progress on `2f42b1dab54b57c67a17f29a69c054d1c63654a2` after AP fixture invocation fix.
+#47735441190 XY-C1 Firmware Validation: in_progress on `2f42b1d`; build/TRX/artifact pending.

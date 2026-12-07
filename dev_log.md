@@ -1,3 +1,11 @@
+## 2026-12-07 — Align AdGuardHome config checker with BusyBox stat identity
+
+- AdGuardHome process identity regression #47735337619 **PASS** on exact SHA `11a2231eb952c9154b3672e1481614ca31f4f04a`, including the `sh -n` gate, PID reuse and execve executable-path replacement cases.
+- AdGuardHome config security run #47735337613 reached and passed its shell/runtime regressions, then failed in `scripts/check_adguardhome_config.py` because the source checker still searched for the old `readlink "$adg_identity_dir/exe"` expression. Replaced that stale matcher with exact two-sample `stat -c '%N'` ordering, symlink-path/target matching (including `(deleted)`), and an explicit no-readlink contract.
+- Parent main SHA: `2f42b1dab54b57c67a17f29a69c054d1c63654a2`. Exact-head config-security, process identity and Process/XY Actions must validate the checker change. No local shell run or firmware build is claimed.
+
+---
+
 ## 2026-12-07 — Invoke the extracted AP monitor helper in its lock regression
 
 - Process lifecycle regression #47734850971 failed on `23d0e20837d5f76dc11ba98cd8648b86a0a46b05` at `AP monitor did not use exactly one ps snapshot: script_only`. The test extracted and `eval`-defined `ap_refresh_scan_process_counts()` but never called it, so the mock ps counter remained zero and none of the lock-state cases actually exercised the helper.
