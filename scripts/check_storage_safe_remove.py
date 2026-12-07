@@ -3026,7 +3026,8 @@ require("tests/usb_inventory_policy.c" in storage_workflow and
         "ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/usb-inventory-policy" in storage_workflow,
         "storage workflow must execute the USB inventory sanitizer regression")
 
-# Directory-presence inspection must fail closed before /home/admin is replaced.
+# General directory-presence callers must retain missing-vs-error semantics. /home/admin
+# itself is classified with lstat so symlink targets cannot masquerade as real directories.
 directory_helper = body(common_ex_source, "check_if_dir_exist_status(const char *dirpath, int *exists)")
 home_restore = body(storage, "restore_home_dir(void)")
 require("rc_directory_presence_status(" in directory_helper and
@@ -3037,31 +3038,43 @@ require("rc_directory_presence_status(" in directory_helper and
 require("int check_if_dir_exist_status(const char *dirpath, int *exists);" in rc_header and
         "rc_directory_presence_status" in directory_presence_policy,
         "checked directory-presence API must be exposed and backed by policy")
-directory_inspect = home_restore.index("check_if_dir_exist_status(")
-directory_error = home_restore.index("if (directory_check_status != 0)", directory_inspect)
-directory_return = home_restore.index("return directory_check_status;", directory_error)
-directory_present = home_restore.index("if (home_admin_is_dir)", directory_return)
-home_lstat = home_restore.index('lstat("/home/admin", &home_admin_stat)', directory_present)
+home_lstat = home_restore.index('lstat("/home/admin", &home_admin_stat)')
 home_readlink = home_restore.index("readlink(", home_lstat)
-home_target_argument = home_restore.index('"/home/admin", home_admin_target, sizeof(home_admin_target)', home_readlink)
-home_managed_compare = home_restore.index('strcmp(home_admin_target, "/home/root") == 0', home_target_argument)
-home_replace_gate = home_restore.index("storage_home_link_replace_status(", home_managed_compare)
-home_unlink = home_restore.index('config_file_unlink_staged("/home/admin")', home_replace_gate)
+home_target_argument = home_restore.index(
+    '"/home/admin", home_admin_target, sizeof(home_admin_target)', home_readlink)
+home_managed_compare = home_restore.index(
+    'strcmp(home_admin_target, "/home/root") == 0', home_target_argument)
+home_inspect_gate = home_restore.index(
+    "storage_home_link_inspect_status(", home_managed_compare)
+home_create = home_restore.index('symlink("/home/root", "/home/admin")', home_inspect_gate)
 home_restore_compact = "".join(home_restore.split())
-require('unlink("/home/admin")' not in home_restore and
-        directory_inspect < directory_error < directory_return < directory_present <
+require("S_ISDIR(home_admin_stat.st_mode)" in home_restore and
+        "S_ISLNK(home_admin_stat.st_mode)" in home_restore and
+        "storage_home_link_inspect_status(" in home_restore and
         home_lstat < home_readlink < home_target_argument < home_managed_compare <
-        home_replace_gate < home_unlink and
-        'check_if_dir_exist("/home/admin")' not in home_restore and
+        home_inspect_gate < home_create and
+        "check_if_dir_exist_status(" not in home_restore and
+        "config_file_unlink_staged(" not in home_restore and
+        'unlink("/home/admin")' not in home_restore and
         "refusing to replace unexpected /home/admin entry" in home_restore and
         "(size_t)home_admin_link_length>=sizeof(home_admin_target)" in home_restore_compact,
-        "home link restore must preserve unrelated symlinks and require the exact /home/root target")
-require("readlink_error > 0" in storage_home_link_policy and
-        "return is_managed_symlink ? 0 : EEXIST;" in storage_home_link_policy,
-        "home link policy must propagate readlink failures and reject unrelated symlinks")
-require("int directory_check_status, home_admin_is_dir = 0;" in home_restore and
-        r"\tint directory_check_status" not in home_restore,
-        "home restore declaration must contain real indentation, not a literal escaped tab")
+        "home link restore must use lstat, preserve real directories/exact managed links and reject unrelated symlinks")
+require("storage_home_link_inspect_status" in storage_home_link_policy and
+        "if (!is_managed_symlink)" in storage_home_link_policy and
+        "lstat_error == ENOENT" in storage_home_link_policy and
+        "storage_home_link_create_status" in storage_home_link_policy,
+        "home link policy must reject unrelated symlinks and distinguish confirmed absence")
+for marker in ("test_real_directory_is_preserved",
+               "test_only_the_exact_managed_symlink_is_accepted",
+               "test_unrelated_symlink_to_directory_is_not_mistaken_for_a_directory",
+               "test_missing_path_is_distinct_from_inspection_errors",
+               "test_non_directory_nodes_and_readlink_failures_are_rejected",
+               "test_create_result_preserves_the_symlink_error",
+               "test_inspection_rejects_invalid_inputs_and_results"):
+    require(marker in home_link_test and marker + "();" in home_link_test,
+            "home link inspection regression missing " + marker)
+require("storage home-directory link restoration status: PASS" in home_link_test,
+        "home link policy regression must expose its PASS marker")
 for marker in ("test_existing_directory_is_reported_present", "test_non_directory_path_is_reported_absent", "test_missing_directory_paths_are_optional_absence", "test_unexpected_directory_stat_errors_are_propagated", "test_directory_presence_rejects_invalid_inputs_and_results"):
     require(marker in directory_presence_test and marker + "();" in directory_presence_test,
             "directory presence regression missing " + marker)

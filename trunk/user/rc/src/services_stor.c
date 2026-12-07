@@ -5020,30 +5020,18 @@ storage_ejected_swap_file_is_on_ejected_mount(
 static int
 restore_home_dir(void)
 {
-	int unlink_status, unlink_error, symlink_status = 0, symlink_error = 0;
-	int status;
-	int directory_check_status, home_admin_is_dir = 0;
 	int lstat_status, lstat_error, readlink_error = 0;
-	int managed_symlink = 0;
+	int managed_symlink = 0, path_present = 0;
+	int symlink_status, symlink_error, status;
 	ssize_t home_admin_link_length;
 	char home_admin_target[sizeof("/home/root")];
 	struct stat home_admin_stat;
 
-	directory_check_status = check_if_dir_exist_status(
-		"/home/admin", &home_admin_is_dir);
-	if (directory_check_status != 0) {
-		if (directory_check_status < 0)
-			directory_check_status = errno > 0 ? errno : EIO;
-		errno = directory_check_status;
-		logmessage("Storage",
-			   "cannot inspect /home/admin before link restoration; refusing to replace it (status=%d)",
-			   directory_check_status);
-		return directory_check_status;
-	}
-	if (home_admin_is_dir)
-		return 0;
-
-	/* Replace only our exact managed link or a confirmed-missing path. */
+	/*
+	 * Use lstat before classifying the path. stat() follows symlinks, so an
+	 * unrelated symlink to any existing directory would otherwise look like
+	 * a legitimate /home/admin directory and bypass the managed-target gate.
+	 */
 	errno = 0;
 	lstat_status = lstat("/home/admin", &home_admin_stat);
 	lstat_error = errno;
@@ -5063,29 +5051,27 @@ restore_home_dir(void)
 				strcmp(home_admin_target, "/home/root") == 0;
 		}
 	}
-	status = storage_home_link_replace_status(
+
+	status = storage_home_link_inspect_status(
 		lstat_status, lstat_error,
+		lstat_status == 0 && S_ISDIR(home_admin_stat.st_mode),
 		lstat_status == 0 && S_ISLNK(home_admin_stat.st_mode),
-		readlink_error, managed_symlink);
+		readlink_error, managed_symlink, &path_present);
 	if (status != 0) {
 		errno = status;
 		logmessage("Storage",
-			   "refusing to replace unexpected /home/admin entry (not the managed link; status=%d)",
+			   "refusing to replace unexpected /home/admin entry (not the managed link or a real directory; status=%d)",
 			   status);
 		return status;
 	}
+	if (path_present)
+		return 0;
 
+	/* lstat confirmed ENOENT; create without unlinking a path that may race in. */
 	errno = 0;
-	unlink_status = config_file_unlink_staged("/home/admin");
-	unlink_error = unlink_status == 0 ? 0 : errno;
-	if (unlink_status == 0 || unlink_error == ENOENT) {
-		errno = 0;
-		symlink_status = symlink("/home/root", "/home/admin");
-		symlink_error = errno;
-	}
-
-	status = storage_home_link_restore_status(
-		0, unlink_status, unlink_error, symlink_status, symlink_error);
+	symlink_status = symlink("/home/root", "/home/admin");
+	symlink_error = errno;
+	status = storage_home_link_create_status(symlink_status, symlink_error);
 	if (status != 0) {
 		errno = status;
 		logmessage("Storage",

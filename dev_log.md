@@ -1,3 +1,12 @@
+## 2026-12-07 — Reject unrelated directory symlinks during home-link restoration
+
+- A caller-backed review found that `restore_home_dir()` first used stat-based `check_if_dir_exist_status()`. Because `stat()` follows symlinks, an unrelated `/home/admin` symlink whose target was a directory was treated as an ordinary existing directory; the later exact-`/home/root` managed-link check never ran, and cleanup incorrectly reported success.
+- Replaced that preflight with a single `lstat()` classification: preserve a real directory or the exact managed symlink, reject an unrelated symlink/file without modifying it, and create the managed symlink only when `lstat()` confirms ENOENT. Removing the unlink-after-absence step also avoids deleting a new entry that races into the path after the inspection.
+- Added C policy regressions for unrelated symlinks to directories, managed links, real directories, missing paths, readlink failures, non-directory nodes and symlink creation errors. Updated both the Python source checker and the workflow's inline source contract.
+- Parent main SHA: `a96bbabf56dd0aeecce28eb82af2cd1906d16244`. Exact-head storage-hotplug and XY-C1 Actions must verify this atomic source/test/checker slice. No local compile, firmware result or physical-router L4 is claimed.
+
+---
+
 ## 2026-12-07 — Restore the mandatory handoff checkpoint contract
 
 - The exact-head AI handoff validator for source commit `4f859e7a7cac5e58f565052cbadfe0cc85337882` found one documentation contract omission: the handoff described checkpoint work but did not include the required explicit sentence, "The checkpoint is mandatory; a document edit is conditional." The source/test slice was not implicated.

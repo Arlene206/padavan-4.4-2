@@ -981,15 +981,15 @@ jobs:
           assert "free_storage_ejected_partitions(head)" in stage
 
           home_restore = function_body(storage, "restore_home_dir(void)")
-          assert "storage_home_link_restore_status(" in home_restore
+          assert "storage_home_link_inspect_status(" in home_restore
           assert 'lstat("/home/admin", &home_admin_stat)' in home_restore
           assert '"/home/admin", home_admin_target, sizeof(home_admin_target)' in home_restore
           assert 'strcmp(home_admin_target, "/home/root") == 0' in home_restore
-          assert "storage_home_link_replace_status(" in home_restore
+          assert "S_ISDIR(home_admin_stat.st_mode)" in home_restore
           assert "S_ISLNK(home_admin_stat.st_mode)" in home_restore
-          assert "readlink_error = errno > 0 ? errno : EIO" in home_restore
+          assert "storage_home_link_create_status(" in home_restore
           assert "refusing to replace unexpected /home/admin entry" in home_restore
-          assert 'config_file_unlink_staged("/home/admin")' in home_restore
+          assert 'config_file_unlink_staged("/home/admin")' not in home_restore
           assert 'unlink("/home/admin")' not in home_restore
           config_sync_test = (rc_dir / "tests/config_file_sync_parent_path.c").read_text()
           assert "test_staged_unlink_retries_eintr_and_preserves_errors" in config_sync_test
@@ -1004,15 +1004,23 @@ jobs:
           lstat_preflight = home_restore.index('lstat("/home/admin", &home_admin_stat)')
           readlink_preflight = home_restore.index("readlink(", lstat_preflight)
           managed_target = home_restore.index('strcmp(home_admin_target, "/home/root") == 0', readlink_preflight)
-          replace_gate = home_restore.index("storage_home_link_replace_status(", managed_target)
-          unlink_home = home_restore.index('config_file_unlink_staged("/home/admin")')
-          symlink_home = home_restore.index('symlink("/home/root", "/home/admin")')
-          assert lstat_preflight < readlink_preflight < managed_target < replace_gate < unlink_home < symlink_home
-          assert "storage_home_link_replace_status" in home_link_policy
-          assert "return is_managed_symlink ? 0 : EEXIST;" in home_link_policy
-          assert "readlink_error > 0" in home_link_policy
+          inspect_gate = home_restore.index("storage_home_link_inspect_status(", managed_target)
+          create_link = home_restore.index('symlink("/home/root", "/home/admin")', inspect_gate)
+          assert lstat_preflight < readlink_preflight < managed_target < inspect_gate < create_link
+          assert "storage_home_link_inspect_status" in home_link_policy
+          assert "if (!is_managed_symlink)" in home_link_policy
           assert "lstat_error == ENOENT" in home_link_policy
-          assert "test_only_missing_or_managed_symlink_entries_are_replaceable" in home_link_test
+          assert "storage_home_link_create_status" in home_link_policy
+          for marker in (
+              "test_real_directory_is_preserved",
+              "test_only_the_exact_managed_symlink_is_accepted",
+              "test_unrelated_symlink_to_directory_is_not_mistaken_for_a_directory",
+              "test_missing_path_is_distinct_from_inspection_errors",
+              "test_non_directory_nodes_and_readlink_failures_are_rejected",
+              "test_create_result_preserves_the_symlink_error",
+              "test_inspection_rejects_invalid_inputs_and_results",
+          ):
+              assert marker in home_link_test and marker + "();" in home_link_test
           assert "storage home-directory link restoration status: PASS" in home_link_test
 
           eject = function_body(storage, "umount_ejected_locked(int storage_apps_stopped, int restart_storage_apps)")
