@@ -3,55 +3,71 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Current main head before this checkpoint correction: `ba908e959e0839ddc1c611194c7c34eb797c52b1`.
-- Production-source SHA for the bridge/DHCPv6 network changes: `6f83d50a800c923b39ce81a0ac938210164e7d37`. Commits after it are docs/checker-only, so no firmware production input changed after the validated product tree.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; keep it read-only.
-- Root `dev_log.md` has 88 dated records, within the 20–119 retention window; it is 90890 bytes. `REFACTOR_ROADMAP.md` is 127,530 bytes, below the 131,072-byte limit.
-- No local checkout was available. Local build/test and Python checker execution NOT RUN. Physical-router L4 NOT VERIFIED.
-
-## Completed engineering slices
-
-1. WAN6 SIT persisted route-record declaration correction: `047c577624445491598709c9f8470250e8a3a3d8`.
-2. DHCPv6 detached-launch process-presence postcondition and generation-fenced rollback: `fed9ca408edae62aa60c668694d2e03575e739a6`; checker follow-ups `8cdaabed`, `0c0cfa0`, `8255d69`, `baf3227`.
-3. Bridge bulk teardown race/hotplug fix: `6f83d50a800c923b39ce81a0ac938210164e7d37`. Stale-ifindex EINVAL is reconciled against a fresh bridge membership snapshot; only confirmed absent membership is success. ENODEV after detach is idempotent for interface-name/flags/VLAN cleanup, while other errors remain visible and first-error aggregation is preserved.
-4. Interface IRQ workflow source-contract corrections: `39d5ac2a69c83c55641b30b854c6512faaaa223d` and `78abf152542f485e5deec9236d80ecb773c5bb9a`.
-
-## Exact-SHA verification
-
-- Bridge hotplug teardown #47721251300: PASS on production SHA `6f83d50`.
-- WAN DHCP callback #47721251222 and Process lifecycle inventory #47721251427: PASS on `6f83d50`.
-- Selected USB storage #47721251301, ifconfig IPv4 #47721251278, wireless #47721251370 and Ethernet parser #47721251369: PASS on `6f83d50`.
-- XY-C1 firmware run #47721251387: SUCCESS on exact production SHA `6f83d50a800c923b39ce81a0ac938210164e7d37`. Build XY-C1, TRX verification and artifact upload all completed successfully. Firmware L3 is VERIFIED for this production-input tree; it does not imply physical-router L4.
-- Interface IRQ errno #47721570357, HTTPD auth #47721570365, workflow-size guard #47721570419 and AI handoff docs #47721570478: PASS on `78abf15`.
-- MiniUPnP UDP datagram #47722308726, select descriptor bounds #47722308741, NFQUEUE SSDP framing #47722308722 and 802.1x event-loop signal/descriptor #47722308681: PASS on `3d5c3d6`.
-- AI handoff contract #47722308743 FAILED on `3d5c3d6` because exact mandatory checkpoint wording and headings were removed. They were restored in `ba908e959e0839ddc1c611194c7c34eb797c52b1`; exact-main rerun #47722474864 was IN_PROGRESS at this checkpoint. This handoff correction also restores the literal `one atomic main commit` phrase required by the checker.
-- The latest MiniUPnP/802.1x runs on main `ba908e9` were queued/in progress at the last poll. Recheck exact-SHA outcomes; do not report PENDING as PASS.
-- Local tests NOT RUN; physical-router L4 NOT VERIFIED.
+- Main head at this checkpoint: `6c1a9fcba0f420f3e485000d890efd1c6a5ab0d5`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Do not modify this branch.
+- Root `dev_log.md`: 88 existing entries before this checkpoint; retain the 120-entry ceiling.
+- `REFACTOR_ROADMAP.md` must stay below 131072 bytes.
+- All repository changes in this session are remote GitHub API commits. No local checkout/compiler was available; local compilation, sanitizer runs and shell execution were NOT RUN.
 
 ## Active task
 
-The production bridge/WAN6 slice is complete, and its exact production-source Build/TRX/artifact workflow now passes. The remaining current-main CI task is to close the AI handoff documentation checker rerun after correcting the checkpoint language. Continue independent source review while Actions are pending.
+- Reconcile exact-SHA CI after the latest lifecycle fixes and continue the next independent, source-backed defect.
+- Most recent XY-C1 check: Run #47725613590, source SHA 6c1a9fcba0f420f3e485000d890efd1c6a5ab0d5, status in_progress/pending. Build XY-C1: pending; TRX verification: pending; artifact upload: pending; non-empty unexpired artifact: no.
+- The recent FRP lifecycle failure on an earlier SHA was traced to the regression fixture/checker path, then corrected in the later main commit. Confirm the latest exact-head FRP workflow before declaring it green.
+- BusyBox `test -ef` is present in BusyBox 1.24.x `coreutils/test.c`; the ash shell builtin routes through the same test implementation. BusyBox `stat` includes the symlink-dereference option needed by the new stat-based process identity checks. Do not revert the readlink compatibility fixes.
 
-Samba lifecycle review has begun but has NOT identified a confirmed defect. `run_samba()` takes a single checked NVRAM credential snapshot, journals passwd/group/passdb/config together, and uses checked tri-state daemon inventory. Its final startup sequence calls `samba_ensure_daemon("nmbd")` and `samba_ensure_daemon("smbd")`; whether partial success is intentional and safely converges on retry still needs caller-backed review. Do not change it speculatively.
+## Completed engineering slices
 
-## Cross-session execution mandate
-
-Recover once, then execute. One logical slice must produce one atomic main commit: create every changed blob, one complete Git tree and one commit, then update `main` with `force:false` and `expected_sha` equal to the fetched parent. Never force-push, never modify the frozen backup, and never split a multi-file logical change into partial commits. On PASS continue; on FAIL inspect the job log and repair; on PENDING continue independent work rather than waiting idle. Do not repeat completed startup audits or re-audit already validated slices.
-
-## Exact first action for the next GPT
-
-1. Fetch live `main` and the frozen backup ref; check they match this handoff.
-2. Inspect AI handoff docs run #47722474864 on `ba908e9`. The checker requires the exact `one atomic main commit` wording in addition to the end-of-session checkpoint sections. If it fails, inspect its log and correct the missing contract without weakening the script.
-3. Check queued/in-progress MiniUPnP and 802.1x runs on `ba908e9`; resolve failures from their logs. Continue independent work while pending.
-4. Continue `trunk/user/rc/src/services_stor.c::run_samba()` and `samba_ensure_daemon()` call-path review. Confirm whether partial required-daemon start is a valid state or a reproducible inconsistency, and only then add a focused regression/source fix.
-5. L3 is already verified for production source `6f83d50`; do not claim L4 without actual router validation.
+1. WAN6 SIT route-record validation compile fix: `047c577624445491598709c9f8470250e8a3a3d8`.
+2. DHCPv6 detached-launch readiness/rollback: `fed9ca408edae62aa60c668694d2e03575e739a6`, with checker repairs `8cdaabed5c223d40479e3ff009cc991d15df10c9`, `0c0cfa05e3bc6c48a45795d18468f75bb2dc27a6`, `8255d69ed0783caf140a25181df9d32eaed1e7cd`, `baf322733249633ea8a4bbd8c54e575ce6062b22`.
+3. Bridge hotplug teardown race fix: `6f83d50a800c923b39ce81a0ac938210164e7d37`.
+4. WAN teardown / IRQ / docs contract follow-ups: `78abf152542f485e5deec9236d80ecb773c5bb9a`, `3d5c3d68962995197cedbcddacb9263830b2c61d`, `ba908e959e0839ddc1c611194c7c34eb797c52b1`, `5bd1449e68ec919045f9a33c32e62e7667b5497b`.
+5. DNS Forwarder strict NVRAM enable-selector validation and regression coverage: `2b0542f4d756e164471fd3f23ea1fe2ffa42ad95`, checker-scope correction `e4258f8cae4199a32542783b2d24ba60a3b914d4`, and exact loop-assertion correction `b5d12a981eca7bbd97d4d7227f9109464cbf9a2c`.
+6. Mediatek Ethernet DMA teardown safety: `6d3a61eccd09ec14fa7de6752cbcc21d6f64032d`; if reset plus quiescence cannot be proven, DMA backing memory is not freed. The matching workflow checker count was corrected in `719a405616e7c81428e1646136d9de92ddae8982`.
+7. SmartDNS process identity no longer depends on the unavailable BusyBox readlink applet: `9763c70a65dd931711924a06b63fa01506e1e2c9`, followed by checker/test updates `183a64805a75f935da56150b9b00df82a4d6bc4b`.
+8. Wing/ipt2socks process identity now uses BusyBox-compatible stat-based executable identity rather than readlink: `fe39854e6c992ac0f53568e67eeaea7f331f7a85`.
+9. FRP lifecycle implementation and regression follow-up: inspect the latest exact-head workflow for commit `bbd1df33c914244100ed18558ce606beaea2eb6c`; its subsequent fixture repair is `0b57b01ea7d12dc95955787e848ccc731490cf54`.
 
 ## Verification boundary
 
-- XY-C1 Build/TRX/artifact all PASS on production source SHA `6f83d50a800c923b39ce81a0ac938210164e7d37`; this is the current firmware L3 evidence.
-- Descendant main commits have so far changed documentation and validation contracts only; re-check changed-file lists before extending the L3 statement to any future production commit.
-- Local build/tests NOT RUN; physical-router L4 NOT VERIFIED.
+- Previously observed exact-SHA PASS: WAN DHCP callback and process-inventory workflows on `6f83d50a800c923b39ce81a0ac938210164e7d37`; Interface IRQ, HTTPD, file-size and AI handoff contract checks on `78abf152542f485e5deec9236d80ecb773c5bb9a` or descendants; MiniUPnP UDP/select/NFQUEUE/802.1x lifecycle checks on `3d5c3d68962995197cedbcddacb9263830b2c61d`.
+- Confirm exact latest statuses before relying on any inherited PASS. The recent FRP failure on an earlier commit was a workflow regression test failure; later main contains a fixture correction.
+- XY-C1 L3 is only VERIFIED when Build XY-C1, TRX verification and non-empty artifact upload all succeed on one firmware-source SHA. Current check is summarized above; do not infer a newer L3 result from an older build.
+- Physical router validation L4 remains NOT VERIFIED.
+
+## Cross-session execution mandate
+
+Recover once, then execute. Use one atomic main commit per logical slice. For a multi-file change, create every blob, one complete Git tree and one commit, then update main with `force:false` and `expected_sha` equal to the fetched parent. Never force-push, never modify the frozen backup, and never split one logical change into partial file commits. On PASS continue; on FAIL inspect logs and repair; on PENDING continue independent work.
 
 ## Mandatory handoff checkpoint
 
-Every session MUST compare live main, the engineering/source baseline, active task, exact-SHA Actions, validation boundaries, blockers, root dev-log count and frozen backup ref against this handoff before ending. The checkpoint is mandatory; a document edit is conditional. Before context exhaustion, leave the next GPT the precise first action, source SHA, tests and CI state. If all facts and the first action remain accurate, do not create a no-op commit.
+The checkpoint is mandatory; a document edit is conditional. Before context exhaustion, inspect live main and the frozen backup, current production-source baseline, active task, exact-SHA Actions, validation boundaries and blockers. If the current facts and exact first action are already accurate, explicitly conclude the check with no file change and do not create a no-op commit.
+
+## Exact first action for the next GPT
+
+1. Fetch main and the frozen backup ref; confirm no unexpected branch movement.
+2. Check the XY-C1 run and exact SHA above; inspect Build, TRX and artifact stages. If pending, do not wait idle.
+3. Re-check exact-head FRP, DNS Forwarder, MTK, SmartDNS/Wing and relevant lifecycle workflows.
+4. Select a distinct confirmed code defect, implement a bounded fix plus regression coverage, commit one complete tree with a lease-protected main update, and inspect Actions for the exact resulting SHA.
+5. Update `SESSION_HANDOFF.md` and `dev_log.md` before context exhaustion. L4 remains unverified until tested on physical hardware.
+
+## Recent main-branch Actions
+
+#47725613630 Process lifecycle inventory - 6c1a9fcba0f420f3e485000d890efd1c6a5ab0d5: in_progress/pending (6c1a9fcba0f4)
+#47725613729 FRP asynchronous startup lifecycle regression: in_progress/pending (6c1a9fcba0f4)
+#47725613590 XY-C1 Firmware Validation: in_progress/pending (6c1a9fcba0f4)
+#47725613645 HTTPD Authentication and Security Regression: in_progress/pending (6c1a9fcba0f4)
+#47725280695 FRP asynchronous startup lifecycle regression: completed/failure (0b57b01ea7d1)
+#47725280868 Process lifecycle inventory - 0b57b01ea7d12dc95955787e848ccc731490cf54: completed/success (0b57b01ea7d1)
+#47725139202 FRP asynchronous startup lifecycle regression: completed/failure (bbd1df33c914)
+#47725139174 XY-C1 Firmware Validation: in_progress/pending (bbd1df33c914)
+#47725139219 Process lifecycle inventory - bbd1df33c914244100ed18558ce606beaea2eb6c: completed/success (bbd1df33c914)
+#47725139189 HTTPD Authentication and Security Regression: completed/success (bbd1df33c914)
+#47724960932 XY-C1 Firmware Validation: in_progress/pending (fe39854e6c99)
+#47724960959 DNSMasq lifecycle stability regression: completed/success (fe39854e6c99)
+#47724960907 GitHub Actions Workflow File Size Guard: completed/success (fe39854e6c99)
+#47724960902 HTTPD Authentication and Security Regression: completed/success (fe39854e6c99)
+#47724960951 AI handoff documentation contract: completed/success (fe39854e6c99)
+#47724960931 Process lifecycle inventory - fe39854e6c992ac0f53568e67eeaea7f331f7a85: completed/success (fe39854e6c99)
+#47724542632 DNSMasq lifecycle stability regression: completed/success (183a64805a75)
+#47724542564 HTTPD Authentication and Security Regression: completed/success (183a64805a75)

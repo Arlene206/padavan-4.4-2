@@ -1,3 +1,13 @@
+## 2026-12-06 — Reconcile lifecycle fixes and current CI
+
+- Checkpoint main `6c1a9fcba0f420f3e485000d890efd1c6a5ab0d5`; frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- SmartDNS and Wing process identity checks were reviewed against bundled BusyBox 1.24.x: `test -ef` is implemented by coreutils/test and the ash builtin routes through that test command; `stat -L` is available in the bundled stat applet. The readlink compatibility change remains valid.
+- FRP lifecycle regression had failed on an earlier SHA with a fake process-executable fixture mismatch; main later includes `0b57b01ea7d12dc95955787e848ccc731490cf54` as the fixture correction. Re-check exact-head Actions.
+- XY-C1 evidence at checkpoint: Run #47725613590, source SHA 6c1a9fcba0f420f3e485000d890efd1c6a5ab0d5, status in_progress/pending. Build XY-C1: pending; TRX verification: pending; artifact upload: pending; non-empty unexpired artifact: no.
+- No local build/test execution was performed. Firmware L3 is not claimed unless all Build/TRX/artifact stages pass on the same source SHA; physical L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Verify DHCPv6 detached-client startup and close bridge/IRQ CI follow-ups
 
 - Fixed a real WAN6 startup blind spot: BusyBox dhcp6c daemonizes before its child validates configuration, DUID state and interface-bound sockets, so a successful launcher return did not prove the client remained present. Production commit `fed9ca408edae62aa60c668694d2e03575e739a6` adds a bounded, fail-closed process-inventory postcondition and generation-fenced targeted rollback; `client_started` remains owned unless a follow-up scan proves the daemon absent. WAN DHCP callback regression passed on exact descendant production SHA `6f83d50a800c923b39ce81a0ac938210164e7d37` (#47721251222); the detached-daemon generic regression also passed earlier on `baf322733249633ea8a4bbd8c54e575ce6062b22` (#47720793199).
