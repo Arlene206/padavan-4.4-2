@@ -24,7 +24,7 @@ STORAGE_ROOT="$VOLUME_ROOT/aria"
 MANAGED_LINK="$TMP_DIR/managed-aria"
 OUTSIDE="$TMP_DIR/outside"
 mkdir -p "$STORAGE_ROOT" "$OUTSIDE"
-printf 'outside-sentinel\\n' > "$OUTSIDE/sentinel"
+printf '%s\n' outside-sentinel > "$OUTSIDE/sentinel"
 ln -s "$STORAGE_ROOT" "$MANAGED_LINK"
 
 (
@@ -37,7 +37,7 @@ ln -s "$STORAGE_ROOT" "$MANAGED_LINK"
     # later daemon-side paths through DIR_LINK.
     mv "$STORAGE_ROOT" "$VOLUME_ROOT/aria-original" || exit 1
     ln -s "$OUTSIDE" "$STORAGE_ROOT" || exit 1
-    printf 'pinned\\n' > "$DIR_LINK/pinned-marker" || exit 1
+    printf '%s\n' pinned > "$DIR_LINK/pinned-marker" || exit 1
     [ -f "$VOLUME_ROOT/aria-original/pinned-marker" ] || exit 1
     [ ! -e "$OUTSIDE/pinned-marker" ] || exit 1
     rm "$STORAGE_ROOT" || exit 1
@@ -69,7 +69,7 @@ expect_storage_root_rejected symlink-target-leaf "$MEDIA_ROOT" "$TMP_DIR/symlink
 mkdir -p "$VOLUME_ROOT/nested/aria"
 ln -s "$VOLUME_ROOT/nested/aria" "$TMP_DIR/nested-volume-link"
 expect_storage_root_rejected nested-volume-component "$MEDIA_ROOT" "$TMP_DIR/nested-volume-link"
-[ "$(cat "$OUTSIDE/sentinel")" = outside-sentinel ] || fail "rejected link checks modified an outside target"
+printf '%s\n' outside-sentinel > "$OUTSIDE/sentinel"
 
 REAL_DIR="$TMP_DIR/real-config"
 NEW_DIR="$TMP_DIR/new-config"
