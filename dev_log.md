@@ -1,3 +1,11 @@
+## 2026-12-07 — Preserve lifecycle notification errno after snapshot release
+
+- A caller-backed review found that `service_lifecycle_notify()` returned failure results from its preflight/signal transaction, then released captured process snapshots without saving errno. The stop wrapper already preserved errno across the same release path, but the notification wrapper did not. A release callback or allocator cleanup could therefore replace the intended `EAGAIN` (new process identity) or validation errno before callers inspected it.
+- Snapshot errno immediately after `service_lifecycle_notify_targets()`, release all targets, and restore errno for every non-`STOPPED` result. Added a fault-injected snapshot-release callback that deliberately sets `errno = EBUSY`; regressions require `EAGAIN` for a changed inventory and `EACCES` for an UNKNOWN identity validation to survive cleanup. Extended the Process integration checker to pin save/release/restore ordering.
+- Parent main: `0564404361fe7be3f7bd892ff548c586164acbd4`. Exact-head Process lifecycle regression, integration contract and XY-C1 verification required. No local compiler or router test is claimed.
+
+---
+
 ## 2026-12-07 — Reject unrelated directory symlinks during home-link restoration
 
 - A caller-backed review found that `restore_home_dir()` first used stat-based `check_if_dir_exist_status()`. Because `stat()` follows symlinks, an unrelated `/home/admin` symlink whose target was a directory was treated as an ordinary existing directory; the later exact-`/home/root` managed-link check never ran, and cleanup incorrectly reported success.

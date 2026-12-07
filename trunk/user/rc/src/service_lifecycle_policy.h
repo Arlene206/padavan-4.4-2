@@ -309,6 +309,7 @@ service_lifecycle_notify(char *service_names[], int signal_number,
 	struct service_lifecycle_target *targets;
 	size_t count = 0, i;
 	enum service_lifecycle_result result;
+	int saved_errno;
 
 	if (!service_names || !service_lifecycle_notification_allowed(signal_number) ||
 	    !ops || !ops->scan || !ops->validate || !ops->send_signal)
@@ -329,8 +330,11 @@ service_lifecycle_notify(char *service_names[], int signal_number,
 
 	result = service_lifecycle_notify_targets(targets, count, ops, context,
 						  signal_number);
+	saved_errno = errno;
 	/* release_targets owns and frees the target array. */
 	service_lifecycle_release_targets(targets, count);
+	if (result != SERVICE_LIFECYCLE_STOPPED)
+		errno = saved_errno;
 	return result;
 }
 

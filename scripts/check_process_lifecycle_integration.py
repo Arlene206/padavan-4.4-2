@@ -3848,6 +3848,12 @@ preflight_func = c_function_body(lifecycle_policy_source, "service_lifecycle_pre
 probe_func = c_function_body(lifecycle_policy_source, "service_lifecycle_probe_targets(")
 wait_func = c_function_body(lifecycle_policy_source, "service_lifecycle_wait_for_exit(")
 stop_wrapper = c_function_body(lifecycle_policy_source, "service_lifecycle_stop(char *service_names[]")
+notify_wrapper = c_function_body(lifecycle_policy_source, "service_lifecycle_notify(char *service_names[]")
+notify_wrapper_compact = "".join(notify_wrapper.split())
+assert notify_wrapper_compact.index("result=service_lifecycle_notify_targets(") < notify_wrapper_compact.index("saved_errno=errno;")
+assert notify_wrapper_compact.index("saved_errno=errno;") < notify_wrapper_compact.index("service_lifecycle_release_targets(targets,count);")
+assert notify_wrapper_compact.index("service_lifecycle_release_targets(targets,count);") < notify_wrapper_compact.index("errno=saved_errno;")
+assert notify_wrapper_compact.index("errno=saved_errno;") < notify_wrapper_compact.index("returnresult;")
 assert "errno = EAGAIN;" in preflight_func
 assert "errno = EAGAIN;" in probe_func
 assert "errno = ETIMEDOUT;" in wait_func
@@ -3855,6 +3861,9 @@ assert stop_wrapper.index("saved_errno = errno;") < stop_wrapper.index("service_
 assert stop_wrapper.index("service_lifecycle_release_targets(targets, count);") < stop_wrapper.index("errno = saved_errno;")
 policy_errno_test = (root / "trunk/user/rc/src/tests/service_lifecycle_policy.c").read_text()
 assert "test_new_pid_during_preflight_is_eagain" in policy_errno_test
+assert "test_changed_notification_preserves_eagain_after_snapshot_release" in policy_errno_test
+assert "snapshot->release_items = fake_release;" in policy_errno_test
+assert "context.release_errno = EBUSY;" in policy_errno_test
 assert "assert(errno == EAGAIN);" in policy_errno_test
 assert "assert(errno == ETIMEDOUT);" in policy_errno_test
 print("RC lifecycle CHANGED/TIMEOUT results provide deterministic errno: PASS")

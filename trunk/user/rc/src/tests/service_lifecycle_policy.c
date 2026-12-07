@@ -46,6 +46,7 @@ struct fake_context {
 	unsigned int scans_before_first_signal;
 	int sleep_status;
 	int sleep_error;
+	int release_errno;
 };
 
 static struct fake_service *
@@ -59,6 +60,16 @@ fake_find(struct fake_context *context, const char *name)
 	return NULL;
 }
 
+static void
+fake_release(void *opaque, void *pointer)
+{
+	struct fake_context *context = (struct fake_context *)opaque;
+
+	free(pointer);
+	if (context->release_errno > 0)
+		errno = context->release_errno;
+}
+
 static enum process_presence
 fake_scan(void *opaque, const char *name, struct process_snapshot *snapshot)
 {
@@ -68,6 +79,8 @@ fake_scan(void *opaque, const char *name, struct process_snapshot *snapshot)
 
 	context->scans++;
 	memset(snapshot, 0, sizeof(*snapshot));
+	snapshot->release_items = fake_release;
+	snapshot->release_context = context;
 	if (!service) {
 		snapshot->state = PROCESS_PRESENCE_UNKNOWN;
 		snapshot->error = EIO;
@@ -745,6 +758,31 @@ test_unknown_notification_inventory_sends_zero_signals(void)
 }
 
 static void
+test_changed_notification_preserves_eagain_after_snapshot_release(void)
+{
+	struct fake_service service;
+	struct fake_context context;
+	char *names[] = { "httpd", NULL };
+
+	memset(&service, 0, sizeof(service));
+	service.name = "httpd";
+	service.present = 1;
+	service.add_unexpected_after_first_scan = 1;
+	fake_setup(&context, &service, 1);
+	service.unexpected_identity = service.identity;
+	service.unexpected_identity.pid = 200;
+	service.unexpected_identity.start_time = 2000;
+	context.release_errno = EBUSY;
+
+	errno = EINTR;
+	assert(service_lifecycle_notify(names, SIGUSR1, &fake_ops, &context) ==
+	       SERVICE_LIFECYCLE_CHANGED);
+	assert(errno == EAGAIN);
+	assert(context.notification_signals == 0);
+	assert(context.term_signals == 0 && context.kill_signals == 0);
+}
+
+static void
 test_unknown_notification_preserves_inventory_errno(void)
 {
 	struct fake_service service;
@@ -779,6 +817,7 @@ test_unknown_notification_preserves_validation_errno(void)
 	service.validate_unknown_initial = 1;
 	service.validate_error = EACCES;
 	fake_setup(&context, &service, 1);
+	context.release_errno = EBUSY;
 
 	errno = EBADF;
 	assert(service_lifecycle_notify(names, SIGHUP, &fake_ops, &context) ==
@@ -882,6 +921,7 @@ main(void)
 	test_identity_bound_notification_preflights_all_targets();
 	test_pidfile_notification_preflights_all_targets();
 	test_unknown_notification_inventory_sends_zero_signals();
+	test_changed_notification_preserves_eagain_after_snapshot_release();
 	test_unknown_notification_preserves_inventory_errno();
 	test_unknown_notification_preserves_validation_errno();
 	test_unknown_identity_preflight_sends_zero_notification_signals();
