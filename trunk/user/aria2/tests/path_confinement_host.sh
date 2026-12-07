@@ -188,7 +188,7 @@ print("Aria2 managed metadata accessor routing: PASS")
 PY
 
 printf '%s\n' 'outside metadata sentinel' > "$TMP_DIR/metadata-sentinel"
-printf '%s\n' 'metadata regular file' > "$TMP_DIR/config/metadata-regular"
+printf '%s' 'metadata regular file' > "$TMP_DIR/config/metadata-regular"
 ln "$TMP_DIR/metadata-sentinel" "$TMP_DIR/config/metadata-hardlink"
 ln -s "$TMP_DIR/metadata-sentinel" "$TMP_DIR/config/metadata-link"
 ln -s "$TMP_DIR/no-such-metadata-target" "$TMP_DIR/config/metadata-dangling"
@@ -241,13 +241,16 @@ CPP
 g++ -std=c++11 -I "$ARIA2_SOURCE_DIR" \
     "$TMP_DIR/pinned-stat.cc" -o "$TMP_DIR/pinned-stat" ||
     fail "could not build the pinned metadata regression probe"
-if ! "$TMP_DIR/pinned-stat" \
+if "$TMP_DIR/pinned-stat" \
     "$PINNED_CONFIG"metadata-link "$TMP_DIR/metadata-sentinel" \
     "$PINNED_CONFIG"metadata-dangling \
     "$PINNED_CONFIG"metadata-regular \
     "$PINNED_CONFIG"metadata-parent-link/secret \
     "$PINNED_CONFIG"metadata-hardlink "$TMP_DIR/config"; then
-    fail "managed metadata followed a final or parent symlink or exposed a hardlink"
+    :
+else
+    metadata_status=$?
+    fail "managed metadata probe failed (exit $metadata_status): symlink/hardlink confinement regression"
 fi
 [ "$(cat "$TMP_DIR/metadata-sentinel")" = "outside metadata sentinel" ] ||
     fail "managed metadata probe modified its external hardlink sentinel"

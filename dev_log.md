@@ -1,3 +1,11 @@
+## 2026-12-07 — Correct Aria2 metadata probe file length
+
+- Exact Aria2 run #47855960893 for metadata commit `dec3401e05b33fc9fe0317a8202b543da038e79b` passed patch application and the complete Aria2 1.37.0 compile, then failed in the new host metadata probe.
+- Root cause: the fixture used `printf '%s\\n' 'metadata regular file'`, producing 22 bytes, while the C++ probe correctly expected 21. Changed the fixture to `printf '%s'` so its content length matches the assertion. Also propagate the probe's actual exit code in future failure messages to avoid hiding the failing assertion.
+- Parent main: `5c124515d98ec7f6418cb6a65a81efac84aa049c`. Exact-head Actions for this correction are pending. L3 MIPS/uClibc firmware and L4 physical-router validation remain NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Complete the Aria2 metadata-hardlink regression fixture
 
 - A final source-to-test audit found the new `pinned-stat` probe already asserted `EPERM` for a metadata hardlink but its shell fixture had not created the `metadata-hardlink` path. Added the missing hardlink from the external metadata sentinel before invoking the probe.
