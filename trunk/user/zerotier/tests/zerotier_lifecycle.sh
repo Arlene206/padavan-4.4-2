@@ -2553,6 +2553,8 @@ TEST_IFCONFIG_MODE=none
 : > "$TEST_IPTABLES_STATE_FILE"
 : > "$TEST_IPTABLES_LOG"
 test_proc_reset
+# Preserve a visible caller task while the configured route is verified absent.
+test_proc_add 4320 "$TEST_OTHER_ZEROTIER_EXE" "$TEST_OTHER_ZEROTIER_EXE"
 TEST_IFCONFIG_MODE=none
 TEST_ROUTE_MODE=none
 TEST_NAT_ENABLE=0

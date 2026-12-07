@@ -1,3 +1,10 @@
+## 2026-12-07 — Keep ZeroTier absent-route fixture procfs-complete
+
+- Static review of all `test_proc_reset` call sites found a later already-absent-route idempotence test that reset the fake procfs root but did not model the still-running caller shell or another task. Its subsequent `stop_zero()` would therefore receive UNKNOWN from the intentional non-init PID guard rather than reach route cleanup.
+- Add an unrelated visible task to that fixture. This is test-only, preserves the explicit empty/PID-1 incomplete-inventory regressions, and does not modify production ZeroTier code.
+- Exact SHA `31ee43696f9d8ffb21650843e2ce2202ce694fe2`: ZeroTier #47908799347, Process inventory #47908799209, WAN route #47908799521, AI docs #47908799397, 802.1x #47908799381, MiniUPnP UDP #47908799598, NFQUEUE #47908799743, select #47908799318 and XY-C1 #47908799415 were all IN_PROGRESS at latest poll. No exact-head result, local test, L3 or L4 result is claimed.
+
+---
 ## 2026-12-07 — Keep ZeroTier launcher-status fixture procfs-complete
 
 - Exact-head ZeroTier lifecycle #47908444731 on `e4bcd6451772c8243f953dedec9253ec1a037e20` passed the graceful TERM and TERM-resistant/SIGKILL cases after the prior fixture repair, then failed at the later configured-launcher status assertion. The preceding unavailable-proc-root regression reset the fake procfs root to an empty directory; the next test attempted `start_zero()` without restoring an unrelated caller task, so the new completeness guard correctly returned UNKNOWN rather than reaching `start_instance()`.

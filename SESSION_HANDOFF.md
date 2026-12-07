@@ -2,7 +2,7 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; continue on `main` only. Parent before the ZeroTier procfs CI fixture repair: `31e59cbd459c70e1ec1db917bbe0271a9b33d6e0`.
+- Repository: `Arlene206/padavan-4.4-2`; continue on `main` only. Parent before the ZeroTier no-process route fixture adjustment: `31ee43696f9d8ffb21650843e2ce2202ce694fe2`.
 - Completed storage/startup work: `567a1f84` and `828290d9` factory seeding; `a22c14fc` autostart publication; `24adf614` AP script migration race; `d55777f2` executable migration helper; `5677e04e` AdGuardHome default-config no-replace publication; `5f989580` AdGuardHome DNS resolver leaf-only publication/rollback. Do not repeat those audits.
 - Direct production `storage_file` callers are Aria2 and Transmission; their path/durability audits are complete.
 - Backup branch `backup/pre-plugin-overhaul-2026-11-14` remains frozen at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it. PR #1 is historical, closed and unmerged.
@@ -20,6 +20,8 @@
 - Add an unrelated visible task to the graceful TERM and TERM-resistant/SIGKILL fixtures, preserving the explicit PID-1-only UNKNOWN case. No local shell tests ran; the exact-head ZeroTier rerun must validate the correction.
 - Exact SHA `e4bcd6451772c8243f953dedec9253ec1a037e20`: follow-up #47908444731 passed graceful TERM and TERM-resistant/SIGKILL, then failed at the configured-launcher status assertion. The unavailable-proc-root test had reset the synthetic procfs to an empty directory; this next fixture must restore a non-init caller task so the inventory is complete and launcher-status propagation can be tested.
 - This commit adds that unrelated task only to the configured-launcher fixture; production ZeroTier source remains unchanged. Exact-head rerun is required.
+- A further pass over all `test_proc_reset` sites found the later already-absent-route idempotence case also reset procfs to empty before `stop_zero()`. It needs the same unrelated live caller task; without it, the new inventory contract correctly returns UNKNOWN before route cleanup is exercised.
+- Add that task only to the route fixture. The `31ee4369` ZeroTier workflow #47908799347 and its siblings were IN_PROGRESS at the latest poll; no result is claimed.
 
 ### AliDDNS startup-cleanup PID-reuse hardening
 
@@ -36,6 +38,7 @@
 
 ## Exact verification history
 
+- Exact SHA `31ee43696f9d8ffb21650843e2ce2202ce694fe2`: ZeroTier lifecycle #47908799347, Process inventory #47908799209, WAN route #47908799521, AI handoff #47908799397, 802.1x #47908799381, MiniUPnP UDP #47908799598, NFQUEUE #47908799743, select #47908799318 and XY-C1 #47908799415 were IN_PROGRESS at latest poll. No exact-head conclusion yet.
 - Exact SHA `e4bcd6451772c8243f953dedec9253ec1a037e20`: ZeroTier lifecycle #47908444731 FAILED at the configured-launcher status assertion after the graceful TERM/SIGKILL cases passed. Root cause is an empty synthetic procfs view after the preceding unavailable-root test reset; this fixture needs an unrelated caller task. Process inventory #47908444713, WAN route #47908444579, AI handoff #47908444959 and MiniUPnP/802.1x siblings passed. XY-C1 #47908444479 was IN_PROGRESS.
 - Exact SHA `31e59cbd459c70e1ec1db917bbe0271a9b33d6e0`: ZeroTier lifecycle #47907932328 FAILED at the graceful TERM post-stop inventory; shell syntax and the new PID-1-only cases passed. Process inventory #47907932423, WAN route #47907932314 and AI handoff #47907932432 completed SUCCESS. XY-C1 #47907932528 remained IN_PROGRESS; no L3 claim.
 - Exact parent `f3c0105504145f362006f8f92d48e8cbe46c73cc`: ZeroTier #47906976653 and Process inventory #47906976678 both completed SUCCESS. ZeroTier shell syntax, lifecycle regression, source/RC contract and WAN-up status checks all passed. XY-C1 #47906976572 remained IN_PROGRESS at the latest poll; do not claim L3 until Build, TRX verification and artifact upload all pass.
@@ -57,7 +60,7 @@
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head Actions for the ZeroTier CI fixture follow-up. Confirm shell syntax, the full lifecycle suite, source/RC contract and WAN-up propagation. The `e4bcd645` attempt fixed graceful stop, then exposed an empty synthetic procfs setup in the later launcher-status test; the exact-head siblings passed.
+1. Inspect exact-head Actions for the ZeroTier fixture adjustments. The `31ee4369` run was in progress; this commit also adds an unrelated task to the already-absent-route test, which otherwise starts with an empty fake procfs root.
 2. After the ZeroTier rerun passes, continue a distinct open roadmap item; do not repeat the completed PID-basename fix, AliDDNS keeper lifecycle, or storage publication audits.
 3. If Actions remain absent, continue independent source work while preserving the ZeroTier slice as unverified. On an actual failing job, inspect the exact log and repair the demonstrated defect.
 4. L3 full MIPS/uClibc firmware/TRX and L4 physical-router/mounted-filesystem remain NOT VERIFIED.
