@@ -80,6 +80,130 @@ fi
 ARIA_FILE_OPS=/sbin/storage_file
 export ARIA_FILE_OPS
 unset ARIA_TEST_FILE_OPS_LOG ARIA_TEST_EXISTS_STATUS ARIA_TEST_ENSURE_STATUS
+ARIA_SECRET_TEST_DIR="$TMP_DIR/aria-secret"
+mkdir -p "$ARIA_SECRET_TEST_DIR"
+ARIA_SECRET_TEST_FILE="$ARIA_SECRET_TEST_DIR/aria2.rpc-secret"
+ARIA_SECRET_TEST_LOG="$TMP_DIR/aria-secret-file-ops.log"
+ARIA_SECRET_FILE_OPS_STUB="$TMP_DIR/aria-secret-file-ops"
+cat > "$ARIA_SECRET_FILE_OPS_STUB" <<'STUB'
+#!/bin/sh
+printf '%s\n' "$*" >> "$ARIA_SECRET_TEST_LOG" || exit 91
+case "$1" in
+    exists)
+        [ "$#" -eq 3 ] && [ "$2" = 7 ] && [ "$3" = aria2.rpc-secret ] || exit 90
+        [ -e "$ARIA_SECRET_TEST_FILE" ] && [ ! -L "$ARIA_SECRET_TEST_FILE" ] &&
+        [ -f "$ARIA_SECRET_TEST_FILE" ] &&
+        [ "$(stat -c '%h' "$ARIA_SECRET_TEST_FILE" 2>/dev/null)" = 1 ] || exit 1
+        exit 0
+        ;;
+    ensure)
+        [ "$#" -eq 4 ] && [ "$2" = 7 ] && [ "$3" = aria2.rpc-secret ] && [ "$4" = 0600 ] || exit 90
+        [ -e "$ARIA_SECRET_TEST_FILE" ] && [ ! -L "$ARIA_SECRET_TEST_FILE" ] &&
+        [ -f "$ARIA_SECRET_TEST_FILE" ] &&
+        [ "$(stat -c '%h' "$ARIA_SECRET_TEST_FILE" 2>/dev/null)" = 1 ] || exit 40
+        exit "\${ARIA_SECRET_ENSURE_STATUS:-0}"
+        ;;
+    read)
+        [ "$#" -eq 4 ] && [ "$2" = 7 ] && [ "$3" = aria2.rpc-secret ] && [ "$4" = 600 ] || exit 90
+        [ -f "$ARIA_SECRET_TEST_FILE" ] && [ ! -L "$ARIA_SECRET_TEST_FILE" ] || exit 40
+        cat "$ARIA_SECRET_TEST_FILE"
+        ;;
+    create)
+        [ "$#" -eq 4 ] && [ "$2" = 7 ] && [ "$3" = aria2.rpc-secret ] && [ "$4" = 600 ] || exit 90
+        [ ! -e "$ARIA_SECRET_TEST_FILE" ] && [ ! -L "$ARIA_SECRET_TEST_FILE" ] || exit 17
+        aria_secret_create_status="\${ARIA_SECRET_CREATE_STATUS:-0}"
+        case "$aria_secret_create_status" in
+            17)
+                cat >/dev/null || exit 92
+                if [ "\${ARIA_SECRET_RACE_WINNER:-__missing__}" != "__missing__" ]; then
+                    printf '%s\n' "$ARIA_SECRET_RACE_WINNER" > "$ARIA_SECRET_TEST_FILE" || exit 93
+                    chmod 600 "$ARIA_SECRET_TEST_FILE" || exit 94
+                fi
+                exit 17
+                ;;
+            5)
+                cat > "$ARIA_SECRET_TEST_FILE" || exit 92
+                chmod 600 "$ARIA_SECRET_TEST_FILE" || exit 94
+                exit 5
+                ;;
+            0)
+                (umask 077; set -C; cat > "$ARIA_SECRET_TEST_FILE") 2>/dev/null || exit 1
+                chmod 600 "$ARIA_SECRET_TEST_FILE" || exit 94
+                exit 0
+                ;;
+            *)
+                cat >/dev/null || exit 92
+                exit "$aria_secret_create_status"
+                ;;
+        esac
+        ;;
+esac
+exit 90
+STUB
+chmod 700 "$ARIA_SECRET_FILE_OPS_STUB"
+ARIA_FILE_OPS="$ARIA_SECRET_FILE_OPS_STUB"
+export ARIA_FILE_OPS
+export ARIA_SECRET_TEST_FILE ARIA_SECRET_TEST_LOG
+ARIA_SECRET_ENSURE_STATUS=0
+ARIA_SECRET_CREATE_STATUS=0
+ARIA_SECRET_RACE_WINNER=__missing__
+export ARIA_SECRET_ENSURE_STATUS ARIA_SECRET_CREATE_STATUS ARIA_SECRET_RACE_WINNER
+
+# EIO can be reported after a secret becomes visible. The first start fails;
+# the next start must re-sync the leaf before accepting its contents.
+rm -f "$ARIA_SECRET_TEST_FILE"
+: > "$ARIA_SECRET_TEST_LOG"
+ARIA_SECRET_CREATE_STATUS=5
+if aria_load_or_create_rpc_secret; then
+    fail "post-publication RPC secret create EIO was accepted"
+fi
+[ -s "$ARIA_SECRET_TEST_FILE" ] || fail "RPC secret EIO fixture did not expose the leaf"
+[ "$(cat "$ARIA_SECRET_TEST_LOG")" = "$(printf 'exists 7 aria2.rpc-secret\ncreate 7 aria2.rpc-secret 600')" ] ||
+    fail "RPC secret create EIO incorrectly attempted winner recovery"
+ARIA_SECRET_CREATE_STATUS=0
+: > "$ARIA_SECRET_TEST_LOG"
+aria_load_or_create_rpc_secret || fail "visible RPC secret was not recovered on the next startup"
+[ "$(cat "$ARIA_SECRET_TEST_LOG")" = "$(printf 'exists 7 aria2.rpc-secret\nensure 7 aria2.rpc-secret 0600\nread 7 aria2.rpc-secret 600')" ] ||
+    fail "existing RPC secret was read before durability was repaired"
+
+# A concurrent EEXIST winner also needs a successful durability repair.
+rm -f "$ARIA_SECRET_TEST_FILE"
+ARIA_SECRET_CREATE_STATUS=17
+ARIA_SECRET_RACE_WINNER=0123456789abcdef0123456789abcdef
+ARIA_SECRET_ENSURE_STATUS=5
+: > "$ARIA_SECRET_TEST_LOG"
+if aria_load_or_create_rpc_secret; then
+    fail "EEXIST RPC secret winner with ensure EIO was accepted"
+else
+    secret_status=$?
+fi
+[ "$secret_status" -eq 5 ] || fail "RPC secret EEXIST ensure EIO status was not preserved"
+[ "$(cat "$ARIA_SECRET_TEST_LOG")" = "$(printf 'exists 7 aria2.rpc-secret\ncreate 7 aria2.rpc-secret 600\nensure 7 aria2.rpc-secret 0600')" ] ||
+    fail "EEXIST RPC secret winner was read before failed durability repair"
+
+ARIA_SECRET_ENSURE_STATUS=0
+rm -f "$ARIA_SECRET_TEST_FILE"
+: > "$ARIA_SECRET_TEST_LOG"
+aria_load_or_create_rpc_secret || fail "safe EEXIST RPC secret winner was rejected"
+[ "$aria_rpc_secret" = "$ARIA_SECRET_RACE_WINNER" ] || fail "RPC secret EEXIST winner bytes were not loaded"
+[ "$(cat "$ARIA_SECRET_TEST_LOG")" = "$(printf 'exists 7 aria2.rpc-secret\ncreate 7 aria2.rpc-secret 600\nensure 7 aria2.rpc-secret 0600\nread 7 aria2.rpc-secret 600')" ] ||
+    fail "RPC secret EEXIST winner was not re-synced before read"
+
+ARIA_SECRET_ENSURE_STATUS=5
+: > "$ARIA_SECRET_TEST_LOG"
+if aria_load_or_create_rpc_secret; then
+    fail "existing RPC secret with ensure EIO was accepted"
+else
+    secret_status=$?
+fi
+[ "$secret_status" -eq 5 ] || fail "existing RPC secret ensure EIO status was not preserved"
+[ "$(cat "$ARIA_SECRET_TEST_LOG")" = "$(printf 'exists 7 aria2.rpc-secret\nensure 7 aria2.rpc-secret 0600')" ] ||
+    fail "existing RPC secret was read despite failed durability repair"
+
+ARIA_FILE_OPS=/sbin/storage_file
+export ARIA_FILE_OPS
+unset ARIA_SECRET_TEST_FILE ARIA_SECRET_TEST_LOG
+unset ARIA_SECRET_ENSURE_STATUS ARIA_SECRET_CREATE_STATUS ARIA_SECRET_RACE_WINNER
 
 MEDIA_ROOT="$TMP_DIR/media"
 VOLUME_ROOT="$MEDIA_ROOT/volume"

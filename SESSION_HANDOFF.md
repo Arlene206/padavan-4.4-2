@@ -108,10 +108,10 @@ Implemented and covered in the host workflow:
 
 ## Exact first action for the next GPT
 
-1. Check exact-head Process lifecycle after the Transmission existing-settings ensure-EIO integration case and descriptor/leaf-pinned NVRAM mock; inspect the checked WLAN NVRAM step result too.
-2. Recheck USB hotplug, AI handoff and any triggered siblings on the new SHA. Never transfer statuses from parent 0dbae2b.
-3. Continue auditing storage_file caller fixtures and lifecycle error propagation; preserve exact fd/name constraints and fail-closed behavior.
-4. Continue review of visible-but-unsynced publication recovery. Firmware/TRX L3 and physical-router L4 remain NOT VERIFIED.
+1. Check the exact-head Aria2 storage-path/host regression for the RPC secret recovery fix: a create EIO that leaves the secret visible must fail that start; the next start and a concurrent EEXIST winner must run `storage_file ensure` before reading.
+2. Check exact-head Process lifecycle, USB hotplug, AI handoff and triggered sibling Actions; do not transfer parent results to the new SHA.
+3. Continue caller audit for other files that may be read after visible-but-unsynced storage publication. Preserve fail-closed behavior and exact descriptor/leaf checks.
+4. Firmware/TRX L3 and physical-router L4 remain NOT VERIFIED.
 
 # Cross-session execution mandate
 

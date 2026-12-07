@@ -1,3 +1,12 @@
+## 2026-12-07 — Re-sync Aria2 RPC secrets after uncertain publication
+
+- The Aria2 RPC secret is also published with `storage_file create`, but `aria_load_or_create_rpc_secret()` previously read an already-visible secret immediately after `exists`, including a file left visible by an earlier create that returned EIO after publication or by a concurrent creator that won with EEXIST. The config-file caller had been repaired, but this separate secret leaf had not.
+- Added `aria_ensure_rpc_secret_durable()`; both the pre-existing-secret path and the verified EEXIST-winner path now run `storage_file ensure 7 aria2.rpc-secret 0600` before reading. Ensure errors propagate and block accepting the secret.
+- Added regressions for post-publication create EIO followed by next-start recovery, EEXIST winner ensure EIO, successful EEXIST recovery, and pre-existing secret ensure EIO. The test asserts exact operation order and that no read occurs before successful durability repair.
+- Parent main: `6af3f813e15eedaa2c2ae5bd54c0f35e9f9425f1`. New Actions are triggered by this source/test slice; firmware/TRX L3 and physical-router L4 remain NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Pin Transmission NVRAM fixture operations to expected descriptors and leaves
 
 - Exact parent `0dbae2b5d05cdaa20d70c34d0a59f3caca585c6f`: the new NVRAM integration regression and `nvram_read_fail_closed.sh` storage-file mock are in place. AI handoff #47884538072 and process inventory #47884538007 PASS; Process lifecycle #47884537810 was still running, already through Transmission storage/NVRAM cases and compiling the checked WLAN NVRAM publication test. MiniUPnP UDP/NFQUEUE/select and 802.1x also passed.

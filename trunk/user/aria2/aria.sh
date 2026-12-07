@@ -616,9 +616,21 @@ aria_read_rpc_secret()
 	[ "${#aria_rpc_secret}" -eq 32 ]
 }
 
+aria_ensure_rpc_secret_durable()
+{
+	"$ARIA_FILE_OPS" ensure 7 aria2.rpc-secret 0600
+}
+
 aria_load_or_create_rpc_secret()
 {
 	if "$ARIA_FILE_OPS" exists 7 aria2.rpc-secret >/dev/null 2>&1; then
+		if aria_ensure_rpc_secret_durable; then
+			:
+		else
+			aria_secret_ensure_status=$?
+			logger -t "$SVC_NAME" "Cannot sync stored RPC secret (status=$aria_secret_ensure_status)" >/dev/null 2>&1 || true
+			return "$aria_secret_ensure_status"
+		fi
 		if ! aria_read_rpc_secret; then
 			logger -t "$SVC_NAME" "Cannot start: stored RPC secret is invalid" >/dev/null 2>&1 || true
 			return 1
@@ -648,6 +660,13 @@ aria_load_or_create_rpc_secret()
 		logger -t "$SVC_NAME" "Cannot safely publish private RPC secret" >/dev/null 2>&1 || true
 		return 1
 	}
+	if aria_ensure_rpc_secret_durable; then
+		:
+	else
+		aria_secret_ensure_status=$?
+		logger -t "$SVC_NAME" "Cannot sync concurrent RPC secret (status=$aria_secret_ensure_status)" >/dev/null 2>&1 || true
+		return "$aria_secret_ensure_status"
+	fi
 	if ! aria_read_rpc_secret; then
 		logger -t "$SVC_NAME" "Cannot publish or read the private RPC secret" >/dev/null 2>&1 || true
 		return 1
