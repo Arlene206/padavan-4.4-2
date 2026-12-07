@@ -1,3 +1,11 @@
+## 2026-12-07 — Publish Optware host localtime link with atomic rename
+
+- `opt-mount.sh` called `ln -sf /opt/etc/localtime /etc/localtime` directly. BusyBox `ln` can interpret an existing/raced destination directory as a container when `-T` is absent, and `-f` unlinks the previous destination before the symlink syscall succeeds. This leaves the host timezone path with weaker destination semantics than the already-hardened Optware service-link and teardown publishers.
+- Added `optware_lifecycle_publish_localtime_link()`: create the symlink beside the destination, then publish using BusyBox `mv -fT`; a failed rename removes only its private stage and leaves the previous host timezone file intact. The mount caller now uses this helper only for a regular or legacy-missing Optware source; managed symlinks remain untouched.
+- Added regression cases for successful replacement, injected rename failure preserving the last-good file, and a directory created at the destination between staging and rename. The static checker pins same-directory staging, `mv -fT` and production-caller use. Exact-head Process/Storage/XY CI for this commit remains pending; no L3 claim. Backup branch unchanged; hardware L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Make Optware checker helper slicing delimiter-independent
 
 - Review of the checker-only commit `4e6bb05aa56e88aa635702615dda05fa628b62e9` caught that its Python string searched for a double-escaped newline delimiter; the next exact-head run was still in progress, so no result was assumed. Replaced that search with the stable following helper comment, preserving bounded extraction without newline-escape ambiguity.

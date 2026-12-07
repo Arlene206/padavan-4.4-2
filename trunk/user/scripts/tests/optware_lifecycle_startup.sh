@@ -348,6 +348,54 @@ optware_lifecycle_localtime_source_state "$opt_tree" "$opt_tree/etc/localtime"
 rm "$opt_tree/etc/localtime"
 # Preserve legacy behavior for an absent optional timezone file.
 optware_lifecycle_localtime_source_state "$opt_tree" "$opt_tree/etc/localtime"
+# The host link must be replaced by a same-directory staged symlink.
+host_localtime_source="$tmpdir/host-localtime-source"
+host_localtime_dest="$tmpdir/host-localtime-dest"
+printf 'new timezone data\n' > "$host_localtime_source"
+printf 'old timezone data\n' > "$host_localtime_dest"
+optware_lifecycle_publish_localtime_link "$host_localtime_source" "$host_localtime_dest"
+[ -L "$host_localtime_dest" ] && [ "$(readlink "$host_localtime_dest")" = "$host_localtime_source" ]
+
+# A rename failure must preserve the previous host timezone file and clean staging.
+host_localtime_fail="$tmpdir/host-localtime-fail"
+printf 'last-good timezone data\n' > "$host_localtime_fail"
+if (
+	mv() { return 74; }
+	optware_lifecycle_publish_localtime_link "$host_localtime_source" "$host_localtime_fail"
+); then
+	echo "Optware localtime publisher accepted a failed rename" >&2
+	exit 1
+fi
+[ -f "$host_localtime_fail" ] && [ "$(cat "$host_localtime_fail")" = "last-good timezone data" ]
+[ ! -e "${host_localtime_fail}.optware-link.$" ] && [ ! -L "${host_localtime_fail}.optware-link.$" ]
+
+# Inject a directory at the destination after the staging symlink is created.
+host_localtime_race="$tmpdir/host-localtime-race"
+host_localtime_race_created=0
+mv()
+{
+	mv_destination=
+	for mv_arg do mv_destination=$mv_arg; done
+	if [ "$mv_destination" = "$host_localtime_race" ] &&
+	   [ "$host_localtime_race_created" -eq 0 ]; then
+		mkdir "$host_localtime_race" || return $?
+		printf 'raced destination directory\n' > "$host_localtime_race/race-marker"
+		host_localtime_race_created=1
+	fi
+	command mv "$@"
+}
+if optware_lifecycle_publish_localtime_link "$host_localtime_source" "$host_localtime_race"; then
+	echo "Optware localtime publisher followed a raced destination directory" >&2
+	exit 1
+fi
+unset -f mv
+[ "$host_localtime_race_created" -eq 1 ]
+[ -d "$host_localtime_race" ] && [ "$(cat "$host_localtime_race/race-marker")" = "raced destination directory" ]
+[ ! -e "${host_localtime_race}.optware-link.$" ] && [ ! -L "${host_localtime_race}.optware-link.$" ]
+rm -f "$host_localtime_race/race-marker"
+rmdir "$host_localtime_race"
+echo "Optware localtime host-link publication is atomic and rejects directory races: PASS"
+
 echo "Optware localtime source preserves managed symlinks and rejects non-regular leaves: PASS"
 
 if optware_lifecycle_validate_opt_path "$opt_tree" "$tmpdir/outside-profile" file; then

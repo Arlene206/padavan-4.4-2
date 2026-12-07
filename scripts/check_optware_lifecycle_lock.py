@@ -122,10 +122,22 @@ localtime_policy = helper[localtime_helper_start:localtime_helper_end]
 require('[ ! -L "$2" ] || return 2' in localtime_policy and
         'optware_lifecycle_validate_opt_path "$1" "$2" file' in localtime_policy,
         "Optware localtime symlinks must be distinguished from unsafe non-symlink leaves")
+localtime_publish_helper_start = helper.index("optware_lifecycle_publish_localtime_link()")
+localtime_publish_helper_end = helper.index(
+    "# Return 0 when a regular/legacy-missing localtime leaf may be linked to",
+    localtime_publish_helper_start)
+localtime_publish_helper = helper[localtime_publish_helper_start:localtime_publish_helper_end]
+require('ln -s "$optware_localtime_source" "$optware_localtime_stage"' in
+        localtime_publish_helper and
+        'mv -fT "$optware_localtime_stage" "$optware_localtime_dest"' in
+        localtime_publish_helper and
+        'rm -f "$optware_localtime_stage"' in localtime_publish_helper,
+        "Optware host localtime publication must stage beside the destination and rename without following directories")
 localtime_call = mount_caller.index(
     "if optware_lifecycle_localtime_source_state /opt /opt/etc/localtime; then")
 localtime_publish = mount_caller.index(
-    "ln -sf /opt/etc/localtime /etc/localtime", localtime_call)
+    "optware_lifecycle_publish_localtime_link /opt/etc/localtime /etc/localtime",
+    localtime_call)
 localtime_else = mount_caller.index("\nelse\n", localtime_call)
 localtime_end = mount_caller.index("# prepare ssh authorized_keys", localtime_call)
 localtime_block = mount_caller[localtime_call:localtime_end]
@@ -134,7 +146,8 @@ require(localtime_call < localtime_publish < localtime_else < localtime_end and
         '[ "$localtime_source_status" -eq 2 ]' in localtime_block and
         "keeping host localtime unchanged for Optware-managed symlink" in localtime_block and
         "optware_abort_failed_setup" in localtime_block and
-        "Optware localtime source preserves managed symlinks and rejects non-regular leaves: PASS" in start_test,
+        "Optware localtime source preserves managed symlinks and rejects non-regular leaves: PASS" in start_test and
+        "Optware localtime host-link publication is atomic and rejects directory races: PASS" in start_test,
         "opt-mount must leave managed timezone symlinks alone and reject unsafe leaves before host publication")
 opt_source_guard = mount_caller.index('optware_lifecycle_check_opt_source "$2/opt"')
 opt_source_status = mount_caller.index('opt_source_status=$?', opt_source_guard)

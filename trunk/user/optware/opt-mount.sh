@@ -199,8 +199,8 @@ fi
 # latter cannot be safely distinguished from an arbitrary external target
 # without a configured readlink applet. Keep the current host timezone.
 if optware_lifecycle_localtime_source_state /opt /opt/etc/localtime; then
-	if ! ln -sf /opt/etc/localtime /etc/localtime; then
-		logger -t "$self_name" "cannot link localtime to Optware"
+	if ! optware_lifecycle_publish_localtime_link /opt/etc/localtime /etc/localtime; then
+		logger -t "$self_name" "cannot atomically link localtime to Optware"
 		optware_abort_failed_setup
 		exit 1
 	fi

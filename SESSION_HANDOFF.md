@@ -1,9 +1,9 @@
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; main before this follow-up is `4e6bb05aa56e88aa635702615dda05fa628b62e9`. Continue on `main` only. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it. Legacy PR #1 is closed and unmerged.
-- Exact-head on `65354b51161aea03c7a923e9f7760bc39ca76cef`: Storage hotplug #47933380763, AI handoff #47933380933, Process inventory #47933380847, HTTPD #47933380919, 802.1x #47933380792, and MiniUPnP select/NFQUEUE/UDP #47933380910/#47933380744/#47933381092 PASS.
-- Process lifecycle #47933380827 failed only after all Optware shell regressions passed, because the checker called undefined `function_body`. Follow-up #47933931693 is running on `4e6bb05`; review of its source revealed the slice delimiter was over-escaped before results were available. This commit removes the delimiter dependency by ending the helper slice at the following stable comment. Verify the new exact-head Process run before closing the checker task.
-- XY-C1 #47933380884 for product SHA `65354b51161aea03c7a923e9f7760bc39ca76cef` remains IN_PROGRESS after firmware-input detection and host regressions; Build, TRX verification and artifact upload pending. No L3 claim until all three pass.
+- Repository: `Arlene206/padavan-4.4-2`; main before this host-link publication slice is `a8d7e4897b28e2ca24fbe3af8737eea314c84df3`. Continue on `main` only. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it. Legacy PR #1 is closed and unmerged.
+- The 653 production-source SHA passed Storage hotplug #47933380763 and all listed sibling workflows; XY-C1 #47933380884 remains IN_PROGRESS at firmware Build with TRX/artifact pending.
+- The Optware checker repairs are now validated by exact Process run `47934086964`: the Optware lifecycle step passed after the stable-comment slice change (the overall broad Process job was still running at handoff preparation). AI handoff #47934086971, HTTPD #47934086852, 802.1x #47934086908, MiniUPnP select/NFQUEUE/UDP #47934086786/#47934086937/#47934086917 passed on `a8d7e4897b28e2ca24fbe3af8737eea314c84df3`.
+- Storage hotplug #47934086951 reached the BusyBox 1.24.2 ash build and Optware lifecycle regressions successfully; its MTD/RWFS checks were still running. This new source slice adds a staged host-localtime publisher and a destination-directory race regression; exact-head CI and XY-C1 validation for the changed product source are pending.
 - Use one complete Git tree and one parented commit per logical slice, then update `main` with `force:false` and the expected parent SHA. Never create partial commits or force-push.
 
 ## Active task
@@ -19,7 +19,8 @@
 
 - The first guard in `f33f640` would reject valid Entware layouts: its generic installer creates `/opt/etc/localtime -> /etc/localtime`, while its timezone guide also supports links into `/opt/share/zoneinfo`. The firmware BusyBox config does not include `readlink`, so do not attempt to resolve arbitrary symlinks in shell.
 - The follow-up uses a tri-state source helper: regular or legacy-missing leaf = 0 (publish as before); any symlink = 2 (leave host `/etc/localtime` untouched, avoiding both external-path exposure and a host↔Optware symlink loop); invalid non-symlink leaf/parent = 1 (abort setup safely). Optware services can continue using their managed timezone link.
-- Startup regression covers the standard `/etc/localtime` back-reference, an external symlink, a directory leaf, regular file and missing-file compatibility. On exact main `65354b5`, these shell tests all passed; the Process lifecycle job then failed only because the source checker referenced undefined `function_body`. That static checker call is repaired in this follow-up; the exact-head Process rerun must pass before closing this task.
+- Startup regression covers the standard `/etc/localtime` back-reference, an external symlink, a directory leaf, regular file and missing-file compatibility. The exact Process run `47934086964` passed the Optware shell/checker step after the stable-slice repair. This slice further replaces direct `ln -sf` with a same-directory temporary symlink and `mv -fT`, preserving an existing timezone file on rename failure and rejecting a destination directory injected between staging and rename.
+- The new regression checks the production helper's rename failure and raced-directory paths; exact-head Process, Storage hotplug and XY-C1 workflows for this slice are pending.
 
 ### AdGuardHome procfs cmdline identity — exact host and firmware verification complete
 
@@ -188,9 +189,9 @@
 
 ## Exact first action for the next GPT
 
-1. Inspect the exact-head Process lifecycle run after this stable-comment checker slice. Verify shell regressions plus `check_optware_lifecycle_lock.py` complete successfully, with no NameError or missing-delimiter exception.
-2. Inspect the exact-head AI handoff, HTTPD and other siblings for this checker/handoff change; prior 653 Storage hotplug and AI handoff runs passed.
-3. Poll XY-C1 #47933380884 for production SHA `65354b51161aea03c7a923e9f7760bc39ca76cef`. Require Build, TRX verification and artifact upload SUCCESS before claiming L3. Continue a distinct caller-backed P2 storage/configuration audit; hardware L4 remains NOT VERIFIED.
+1. Inspect exact-head Process lifecycle and Storage hotplug for the staged Optware host-localtime publisher. Require both the rename-failure preservation and injected destination-directory race regressions, plus the source checker, to pass.
+2. Inspect the exact-head AI handoff and sibling workflows; the previous `a8d7e48` Process Optware step and AI/HTTPD/802.1x/MiniUPnP sibling checks passed.
+3. Require XY-C1 firmware-input detection, Build, TRX verification and artifact upload to pass on the exact production-source SHA containing this host-link change before claiming L3. Continue distinct caller-backed P2 storage/configuration work; hardware L4 remains NOT VERIFIED.
 
 # Cross-session execution mandate
 
