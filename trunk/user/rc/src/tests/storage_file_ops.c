@@ -270,6 +270,10 @@ int main(void)
 	if (child == 0) {
 		int cert_fd = openat(root_fd, "tls-cert", O_RDONLY | O_CLOEXEC);
 		int key_fd = openat(root_fd, "tls-key", O_RDONLY | O_CLOEXEC);
+		int cert_stable_fd = cert_fd >= 0 ?
+			fcntl(cert_fd, F_DUPFD_CLOEXEC, 32) : -1;
+		int key_stable_fd = key_fd >= 0 ?
+			fcntl(key_fd, F_DUPFD_CLOEXEC, 32) : -1;
 		char *command[] = {
 			"sh", "-c",
 			"IFS= read -r cert <&5 || exit 41; "
@@ -282,12 +286,15 @@ int main(void)
 			NULL
 		};
 		if (cert_fd < 0 || key_fd < 0 ||
-		    dup2(cert_fd, 5) < 0 || dup2(key_fd, 6) < 0 ||
+		    cert_stable_fd < 0 || key_stable_fd < 0 ||
+		    dup2(cert_stable_fd, 5) < 0 || dup2(key_stable_fd, 6) < 0 ||
 		    fcntl(5, F_SETFD, FD_CLOEXEC) != 0 ||
 		    fcntl(6, F_SETFD, FD_CLOEXEC) != 0)
 			_exit(127);
 		close(cert_fd);
 		close(key_fd);
+		close(cert_stable_fd);
+		close(key_stable_fd);
 		(void)storage_file_ops_exec(root_fd, "input", "session-tls", "-",
 					    0, 1, command);
 		_exit(127);

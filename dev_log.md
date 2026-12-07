@@ -1,3 +1,11 @@
+## 2026-12-07 — Repair TLS descriptor regression test call-site and Aria source matcher
+
+- Exact-head USB #47814555970 failed only the Aria source-order check: `storage_path_symlink.sh` still searched for the pre-fix literal `storage_file exec` invocation, so its `exec_line` variable was empty after the launcher switched to the dynamic `$aria_exec_mode`.
+- Exact-head storage-file #47814556104 compiled successfully but its sanitizer test exited early. The new test opened the second TLS file directly on fd 5, then overwrote fd 5 with the certificate before duplicating the key; use stable temporary descriptors >=32 before installing fd 5/6.
+- Update the source contract to require both exec modes, and correct the C fixture's temporary-FD collision. Rerun both workflows on the resulting SHA.
+
+---
+
 ## 2026-12-07 — Cover the new storage helper signature and TLS descriptor contract
 
 - Review found three direct unit-test calls to `storage_file_ops_exec()` that still used the old function signature. Those call sites now pass the default `preserve_tls_fds=0`.

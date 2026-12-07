@@ -169,7 +169,7 @@ config_exists_line=$(grep -n -F '"$ARIA_FILE_OPS" exists 7 aria2.conf' "$SCRIPT"
 config_create_line=$(grep -n -F '"$ARIA_FILE_OPS" create 7 aria2.conf 600 <<EOF' "$SCRIPT" | cut -d: -f1)
 permissions_line=$(grep -n -F '/sbin/storage_tree_permissions 9 - 777' "$SCRIPT" | cut -d: -f1)
 	secure_rpc_line=$(grep -n -F 'if ! aria_secure_rpc_config ||' "$SCRIPT" | cut -d: -f1)
-exec_line=$(grep -n -F '"$ARIA_FILE_OPS" exec 7 aria2.conf incomplete.lst "$aria_log_leaf" "$aria_file_owner" -- start-stop-daemon "$@"' "$SCRIPT" | cut -d: -f1)
+exec_line=$(grep -n -F '"$ARIA_FILE_OPS" "$aria_exec_mode" 7 aria2.conf incomplete.lst "$aria_log_leaf" "$aria_file_owner" -- start-stop-daemon "$@"' "$SCRIPT" | cut -d: -f1)
 
 for expected in \
     'ARIA_FILE_OPS=/sbin/storage_file' \
@@ -180,6 +180,8 @@ for expected in \
     'aria_use_log_fd=1' \
     'aria_log_leaf=-' \
     'aria_log_leaf=aria2.log' \
+    'aria_exec_mode=exec' \
+    'aria_exec_mode=exec-keep-fds' \
     'aria_file_owner=nobody' \
     'aria_file_owner=current' \
     'DIR_CFG="/proc/self/fd/7/."' \
