@@ -77,3 +77,33 @@ The checkpoint is mandatory; a document edit is conditional. Before context exha
 #47736305385 HTTPD, #47736305397 LLTD, MiniUPnP UDP/NFQUEUE/select, and 802.1x workflows: completed/success on `f15397580cc7bb6bf808d429bf7626b3f03a930e`.
 #47736305420 XY-C1 Firmware Validation: in_progress on `f15397580cc7bb6bf808d429bf7626b3f03a930e`; Build running, TRX and artifact upload pending.
 #47736068657 AdGuardHome config security: completed/success on `c43aedd55a3018d2f6dcb3a2c18936c5888037df`.
+
+
+## 2026-12-06 GPT handoff checkpoint — AP lock regression
+
+- Current `main`: `74ba211b8511cbed766dd9cbcd87a70876182fb7` (exact SHA at this checkpoint).
+- Backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify this branch.
+- Actions for this exact main HEAD:
+- XY-C1 Firmware Validation: **in_progress** (run 47736900153)
+- MiniUPnP UDP datagram receive framing regression: **completed/success** (run 47736900147)
+- AI handoff documentation contract: **completed/success** (run 47736900123)
+- ZeroTier lifecycle stability regression: **completed/success** (run 47736900101)
+- MiniUPnP select descriptor bounds regression: **completed/success** (run 47736900097)
+- WAN route operation status regression: **completed/success** (run 47736900080)
+- MiniUPnP NFQUEUE SSDP packet framing regression: **completed/success** (run 47736900074)
+- HTTPD Authentication and Security Regression: **completed/success** (run 47736900067)
+- Process lifecycle inventory - 74ba211b8511cbed766dd9cbcd87a70876182fb7: **completed/success** (run 47736900056)
+- 802.1x event-loop signal and descriptor safety: **completed/success** (run 47736900022)
+- Latest main commits:
+- `74ba211b8511cbed766dd9cbcd87a70876182fb7` — fix(zerotier): reject multiline Moon IPv4 endpoints
+- `f15397580cc7bb6bf808d429bf7626b3f03a930e` — fix(ap): count empty process snapshots as zero
+- `cf651f4dc4404f7b5cdec568f0091aa16e853d99` — test(ap): isolate process snapshot lock path consistently
+- `c43aedd55a3018d2f6dcb3a2c18936c5888037df` — test(adguardhome): match BusyBox stat target quoting
+- `6ce9b7555ec9a2ca0166cf8a29092ea004eaff91` — docs: checkpoint ongoing development session
+- `f65e79a574c3da98a0eff5c0b78d190b1a153af6` — test(adguardhome): enforce BusyBox stat identity contract
+- `2f42b1dab54b57c67a17f29a69c054d1c63654a2` — test(ap): invoke monitor snapshot helper in lock regression
+- `11a2231eb952c9154b3672e1481614ca31f4f04a` — fix(adguardhome): keep stat identity patterns POSIX compliant
+- Completed slice: `cf651f4dc4404f7b5cdec568f0091aa16e853d99` corrected the AP relay monitor regression fixture. Root cause: the fixture redirected only `rm -f /tmp/apc.lock` to its temporary lock path but left the helper's `[ -e /tmp/apc.lock ] || [ -L /tmp/apc.lock ]` probe targeting the real path; the helper therefore believed the test lock did not pre-exist and correctly retained it. The fixture now rewrites every `/tmp/apc.lock` occurrence to the isolated `$APC_LOCK_FILE` path, and the Python source checker asserts the rewrite. The helper's actual one-snapshot/fail-closed behavior is unchanged by this test-only correction.
+- Previously submitted independent fixes remain in main: AliyunDrive unlinked executable identity handling; AliDDNS keeper UID/generation binding; SQM state serialization/atomic persistence; BusyBox-readlink-free CApath validation; FRP unlinked executable identity; AP checked process snapshot lock cleanup; AdGuardHome POSIX stat identity patterns. Do not redo these audits without a new failing test or defect.
+- First next task: inspect the exact-HEAD Actions above, particularly process-lifecycle regression and XY-C1; if AP regression fails, inspect the failing job logs on this exact SHA rather than earlier runs. Then continue ZeroTier/Adbyby lifecycle hardening, starting from their current tests and only changing behavior when there is a reproducible defect.
+- Verification boundary: GitHub Actions are the available automated validation; no physical router/firmware flash test was performed in this session.
