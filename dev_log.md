@@ -1,3 +1,11 @@
+## 2026-12-07 — Reject FRP config publication into raced directories
+
+- `frp_publish_staged_config()` and `frp_rollback_config_pair()` used plain `mv -f` after validating a configuration leaf. A directory created between validation and rename could be treated as a destination container; publication/rollback could falsely succeed with the config nested inside it and discard the last-good backup.
+- Changed staged publication and both client/server backup restores to BusyBox-supported `mv -fT`. Extended `frp_config.sh` with a production-caller paired-publication race: inject a directory at the second target after preflight, require failure, restore the first target, preserve the second recovery backup, then complete recovery. The FRP source checker pins these guards.
+- Parent main SHA: `77da88d68f314e2ec83ba56d17474e5645492eb1`. Its AI handoff workflow #47929844511 failed because the parent removed the required `## Current repository state` section; this checkpoint restores the heading and updates the exact ZeroTier firmware result. FRP lifecycle, AI handoff and XY-C1 checks for the commit containing this entry must be inspected on that exact HEAD. No L3 claim for the changed FRP source until XY-C1 Build, TRX and artifact upload all pass.
+
+---
+
 ## 2026-12-07 — Verify procfs identity fixes, WAN teardown L3 and current XY-C1 boundary
 
 - AdGuardHome's invalid `-s /proc/PID/cmdline` gate is removed; exact host checks passed after the live zero-size procfs fixture and checker synchronization. Exact production SHA `e591cf8d627a2d9681ca39ee263371ad81f4ec4d` XY-C1 #47927196555 completed Build, TRX verification and artifact upload; artifact #16108761373 (12,964,448 bytes). L3 applies to e591.

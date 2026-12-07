@@ -1,4 +1,21 @@
+# SESSION HANDOFF
+
+## Current repository state
+
+- Repository: `Arlene206/padavan-4.4-2`; continue on `main` only. Parent before this checkpoint: `77da88d68f314e2ec83ba56d17474e5645492eb1`; it is a documentation-only update over production source SHA `1a8ff39cf44e1ebb401252bf2056e2fc2d428e4d`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it. Legacy PR #1 is closed and unmerged.
+- Parent exact-head CI: AI handoff #47929844511 failed because the parent removed this required `## Current repository state` heading; MiniUPnP select/UDP/NFQUEUE and 802.1x runs passed. This checkpoint restores the heading; inspect the new exact-head AI handoff run.
+- Exact source SHA `1a8ff39cf44e1ebb401252bf2056e2fc2d428e4d` XY-C1 #47928331409 completed SUCCESS, including Build, TRX verification and artifact upload. That L3 evidence applies to the pre-FRP-change source tree; the FRP production change in this checkpoint requires its own exact-SHA XY-C1 Build/TRX/artifact verification.
+- Use one complete Git tree and one parented commit per logical slice, then update `main` with `force:false` and the expected parent SHA. Never create partial commits or force-push.
+
 ## Active task
+
+### FRP runtime config publication — reject destination-directory substitution
+
+- `frp_publish_staged_config()` and paired-config rollback used plain `mv -f` after checking a leaf path. If a directory appeared at the destination after validation, `mv` could treat it as a container, move the config inside it, and return success; rollback could similarly move a recovery file into the directory and then delete the backup.
+- Use BusyBox-supported `mv -fT` for staged publication and both recovery restores, so a directory target is a hard failure. The FRP config regression injects a directory at the second paired destination after preflight and verifies first-file rollback plus retention of the only remaining backup.
+- Exact-head FRP lifecycle and XY-C1 checks for the commit containing this checkpoint are pending. Do not claim L3 until Build, TRX verification and artifact upload all pass on that exact source SHA.
+
 
 ### AdGuardHome procfs cmdline identity — exact host and firmware verification complete
 
@@ -6,11 +23,11 @@
 - Exact SHA `89e28900e2aa7c0947bd887071c365e0e6be5436`: process-identity #47927690205 PASS and config-security #47927690252 initially failed only at a stale checker output label; checker marker was corrected in `296e8531`. Exact config-security rerun #47928109369 PASS.
 - Exact production SHA `e591cf8d627a2d9681ca39ee263371ad81f4ec4d`: XY-C1 #47927196555 completed SUCCESS including Build, TRX verification and artifact upload #16108761373 (12,964,448 bytes). L3 verified for e591.
 
-### ZeroTier procfs cmdline identity — source, test and host CI PASS; current firmware pending
+### ZeroTier procfs cmdline identity — exact host and firmware validation PASS
 
 - Removed the invalid `[ ! -s "$zt_match_cmdline" ]` precondition while preserving readability/file checks, exact NUL-delimited hexdump matching, empty/all-NUL rejection, executable identity and pre/post start-time revalidation.
 - Added a live procfs regression using the test shell PID from `/proc/self/stat`; it asserts that the symlinked `/proc/PID/cmdline` is readable, has zero `st_size`, fails `-s`, and is accepted by the production matcher only when the expected argv bytes match.
-- Exact main `1a8ff39cf44e1ebb401252bf2056e2fc2d428e4d`: ZeroTier lifecycle #47928330947 PASS; Process inventory #47928331331 PASS; host sibling checks all PASS. XY-C1 #47928331409 is IN_PROGRESS at Build XY-C1; TRX verification and artifact upload are pending. Do not claim current-main L3 until all three pass on this SHA.
+- Exact main `1a8ff39cf44e1ebb401252bf2056e2fc2d428e4d`: ZeroTier lifecycle #47928330947 PASS; Process inventory #47928331331 PASS; host sibling checks all PASS. XY-C1 #47928331409 completed SUCCESS: Build, TRX verification and artifact upload all passed. L3 is verified for this production source tree; hardware L4 remains NOT VERIFIED.
 
 ### WAN teardown empty management-interface regression — exact L2/L3 PASS
 
@@ -162,14 +179,14 @@
 ## Verification boundary
 
 - L1/L2 CI validates upstream Linux Aria2 1.37.0 patch application, compilation and the listed host regressions; the cross-link smoke checks that the published MIPS/uClibc toolchain can compile and link the pinned helper API.
-- Parent source SHA `5925d1647993b2fb354781f0b396e1d5646345fa` is covered by the same production source tree as `4baa4bb`; XY-C1 #47916581247 passed detector, Build, TRX verification and artifact upload on `4baa4bb`. The new zerocd `usb_modem.c` change requires fresh exact-SHA XY-C1 validation. L4 physical-router and mounted-filesystem behavior remains NOT VERIFIED.
+- Exact pre-FRP-change production SHA `1a8ff39cf44e1ebb401252bf2056e2fc2d428e4d` passed XY-C1 #47928331409, including detector, Build, TRX verification and artifact upload. The FRP runtime config publication change recorded above must receive fresh exact-SHA XY-C1 validation. L4 physical-router and mounted-filesystem behavior remains NOT VERIFIED.
 - This implementation is a path-confinement layer, not a complete filesystem sandbox. Pre-existing multiply-linked regular-file leaves are rejected by managed fd7/fd9 read/write opens, metadata queries, and timestamp opens. Timestamp mutation is applied to the validated open inode, not a re-resolved pathname. Concurrent hardlink creation after descriptor validation, privileged mount changes and privileged filesystem replacement races remain outside this slice.
 
 ## Exact first action for the next GPT
 
-1. Poll exact-main XY-C1 #47928331409 for SHA `1a8ff39cf44e1ebb401252bf2056e2fc2d428e4d`. Require Build XY-C1, TRX verification and artifact upload all SUCCESS before claiming L3; inspect job logs if any fail.
-2. Continue the P2 privileged storage/configuration audit on a distinct caller; do not revisit completed AdGuardHome/ZeroTier procfs or WAN teardown slices absent new regression evidence.
-3. Keep backup `backup/pre-plugin-overhaul-2026-11-14` frozen at `72f4f157a084f8184b9597ca5bf334b8080e5807`; physical-router and mounted-filesystem L4 remain NOT VERIFIED.
+1. Query live `main` HEAD and inspect that exact commit's push Actions. Require the FRP lifecycle workflow and AI handoff documentation workflow to pass; inspect logs and repair any failure. Other checks may remain pending while independent work proceeds.
+2. Require XY-C1 firmware-input detection, Build, TRX verification and artifact upload to pass for the FRP production-source commit before claiming L3. The prior L3 at `1a8ff39cf44e1ebb401252bf2056e2fc2d428e4d` does not cover the changed FRP source.
+3. Continue a distinct caller-backed P2 privileged-storage/configuration audit. Keep backup `backup/pre-plugin-overhaul-2026-11-14` frozen at `72f4f157a084f8184b9597ca5bf334b8080e5807`; physical-router and mounted-filesystem L4 remain NOT VERIFIED.
 
 # Cross-session execution mandate
 

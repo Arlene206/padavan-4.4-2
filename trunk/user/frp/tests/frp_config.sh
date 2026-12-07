@@ -188,6 +188,67 @@ frp_cleanup_config_stages
 [ -z "$frp_client_stage_dir" ] && [ -z "$frp_server_stage_dir" ] ||
 	fail "successful config publication leaked private staging directories"
 
+# A destination directory can appear after pair preflight. Plain mv would
+# treat it as a container and report successful publication; rollback must
+# also refuse to move a recovery file into that directory.
+printf 'last-good client before destination race\n' > "$frp_runtime_dir/myfrpc.ini"
+printf 'last-good server before destination race\n' > "$frp_runtime_dir/myfrps.ini"
+frp_client_tmp=
+frp_server_tmp=
+frp_stage_client_config || fail "destination-race client staging failed"
+frp_stage_server_config || fail "destination-race server staging failed"
+FRP_RACE_TARGET="$frp_runtime_dir/myfrps.ini"
+MV_RACE_CREATED=0
+mv()
+{
+	mv_destination=
+	for mv_arg do mv_destination=$mv_arg; done
+	if [ "$mv_destination" = "$FRP_RACE_TARGET" ] &&
+	   [ "$MV_RACE_CREATED" -eq 0 ]; then
+		command mkdir "$FRP_RACE_TARGET" || return $?
+		printf 'raced destination directory\n' > "$FRP_RACE_TARGET/race-marker"
+		MV_RACE_CREATED=1
+	fi
+	command mv "$@"
+}
+if frp_publish_enabled_configs; then
+	fail "paired config publication accepted a destination directory created after preflight"
+fi
+unset -f mv
+[ "$MV_RACE_CREATED" -eq 1 ] || fail "destination-directory race was not injected"
+[ "$(cat "$frp_runtime_dir/myfrpc.ini")" = "last-good client before destination race" ] ||
+	fail "rollback did not restore the first config after the second destination race"
+[ -d "$FRP_RACE_TARGET" ] || fail "raced destination directory was replaced"
+[ "$(cat "$FRP_RACE_TARGET/race-marker")" = "raced destination directory" ] ||
+	fail "raced destination directory contents were modified"
+[ -f "$frp_server_backup" ] ||
+	fail "failed rollback discarded the only previous server config"
+[ "$(cat "$frp_server_backup")" = "last-good server before destination race" ] ||
+	fail "failed rollback changed the retained server recovery config"
+[ "$frp_preserve_config_backups" = "1" ] ||
+	fail "failed rollback did not retain its private recovery directory"
+frp_recovery_backup="$frp_server_backup"
+frp_recovery_dir="$frp_backup_dir"
+frp_cleanup_config_stages
+[ -f "$frp_recovery_backup" ] ||
+	fail "stage cleanup removed the only server recovery config"
+rm -f "$FRP_RACE_TARGET/race-marker"
+rmdir "$FRP_RACE_TARGET" || fail "could not remove injected destination directory"
+command mv -fT "$frp_recovery_backup" "$FRP_RACE_TARGET" ||
+	fail "manual recovery could not restore the retained server config"
+[ "$(cat "$FRP_RACE_TARGET")" = "last-good server before destination race" ] ||
+	fail "manual recovery restored incorrect server config"
+rm -rf "$frp_recovery_dir"
+frp_backup_dir=
+frp_client_backup=
+frp_server_backup=
+frp_preserve_config_backups=0
+frp_client_tmp=
+frp_server_tmp=
+frpc_enable=1
+frps_enable=1
+echo "FRP config publication rejects destination-directory races and preserves rollback backup: PASS"
+
 # A private-directory allocation failure must preserve the last-good config.
 printf 'last-good client config\n' > "$frp_runtime_dir/myfrpc.ini"
 mkdir()

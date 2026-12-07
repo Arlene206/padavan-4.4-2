@@ -231,6 +231,17 @@ require('frpc -c "$frp_runtime_dir/myfrpc.ini"' in frp_template and
         "persistent FRP script must retain both client and server launch paths")
 
 pair_publish = function_body(frp_template, "frp_publish_enabled_configs()")
+staged_publish = function_body(frp_template, "frp_publish_staged_config()")
+rollback_pair = function_body(frp_template, "frp_rollback_config_pair()")
+require('mv -fT "$frp_stage_path" "$frp_config_target"' in staged_publish,
+        "FRP staged config publication must reject a destination-directory race")
+for marker in (
+        'mv -fT "$frp_client_backup" "$frp_client_target"',
+        'mv -fT "$frp_server_backup" "$frp_server_target"'):
+    require(marker in rollback_pair,
+            "FRP config rollback must not move a recovery file inside a raced destination directory")
+require("FRP config publication rejects destination-directory races and preserves rollback backup: PASS" in frp_config_test,
+        "FRP config regression must inject the production paired-publish destination race")
 pair_transaction_start = pair_publish.index("frp_pair_transaction_active=1")
 for marker in (
         '[ -n "$frp_client_tmp" ]',

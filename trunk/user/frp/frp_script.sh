@@ -200,7 +200,7 @@ frp_publish_staged_config()
 	[ -n "$frp_stage_path" ] && [ -f "$frp_stage_path" ] &&
 		[ ! -L "$frp_stage_path" ] || return 1
 	frp_validate_config_target "$frp_config_target" || return 1
-	mv -f "$frp_stage_path" "$frp_config_target" || return 1
+	mv -fT "$frp_stage_path" "$frp_config_target" || return 1
 	return 0
 }
 
@@ -213,7 +213,7 @@ frp_rollback_config_pair()
 	# A backup exists only after the old target was moved. If there was no old
 	# target, a consumed stage plus a new target identifies an interrupted publish.
 	if [ -n "$frp_client_backup" ] && [ -e "$frp_client_backup" ]; then
-		mv -f "$frp_client_backup" "$frp_client_target" || frp_rollback_status=1
+		mv -fT "$frp_client_backup" "$frp_client_target" || frp_rollback_status=1
 	else
 		if { [ "$frp_client_published" = "1" ] ||
 		     { [ -n "$frp_client_tmp" ] && [ ! -e "$frp_client_tmp" ] && [ -e "$frp_client_target" ]; }; } &&
@@ -223,7 +223,7 @@ frp_rollback_config_pair()
 	fi
 
 	if [ -n "$frp_server_backup" ] && [ -e "$frp_server_backup" ]; then
-		mv -f "$frp_server_backup" "$frp_server_target" || frp_rollback_status=1
+		mv -fT "$frp_server_backup" "$frp_server_target" || frp_rollback_status=1
 	else
 		if { [ "$frp_server_published" = "1" ] ||
 		     { [ -n "$frp_server_tmp" ] && [ ! -e "$frp_server_tmp" ] && [ -e "$frp_server_target" ]; }; } &&
