@@ -46,6 +46,7 @@
 #include "wan6_sixrd_option_policy.h"
 #include "wan6_dhcp_flags_policy.h"
 #include "dhcp6c_callback_generation_policy.h"
+#include "detached_daemon_start_policy.h"
 #include <process_inventory.h>
 #include "service_wait_policy.h"
 
@@ -2322,6 +2323,95 @@ int dhcp6c_main(int argc, char **argv)
 	return 0;
 }
 
+
+/*
+ * dhcp6c daemonizes before its child validates configuration, DUID state and
+ * interface-bound sockets. A successful eval() confirms only the launcher.
+ */
+static enum process_presence
+dhcp6c_start_process_scan(void *context, int *scan_error)
+{
+	struct process_snapshot snapshot;
+	enum process_presence presence;
+	int saved_error;
+
+	(void)context;
+	presence = process_inventory_scan("dhcp6c", &snapshot);
+	saved_error = snapshot.error > 0 ? snapshot.error : EIO;
+	if (presence != PROCESS_PRESENCE_RUNNING &&
+	    presence != PROCESS_PRESENCE_ABSENT)
+		presence = PROCESS_PRESENCE_UNKNOWN;
+	process_snapshot_release(&snapshot);
+	if (scan_error)
+		*scan_error = presence == PROCESS_PRESENCE_UNKNOWN ? saved_error : 0;
+	if (presence == PROCESS_PRESENCE_UNKNOWN)
+		errno = saved_error;
+	return presence;
+}
+
+static int
+dhcp6c_start_wait(void *context, unsigned int seconds)
+{
+	(void)context;
+	return service_wait_seconds(seconds);
+}
+
+static int
+dhcp6c_start_rollback_stop(void *context)
+{
+	char *service_names[] = { "dhcp6c", NULL };
+
+	(void)context;
+	return kill_services(service_names, 16, 0);
+}
+
+static int
+dhcp6c_start_postcondition(void)
+{
+	int status;
+
+	status = detached_daemon_start_postcondition_with_ops(
+		0, dhcp6c_start_process_scan, dhcp6c_start_wait, NULL,
+		PROCESS_PRESENCE_START_INITIAL_WAIT_SECONDS,
+		PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS,
+		PROCESS_PRESENCE_START_PROBE_ATTEMPTS);
+	if (status != 0) {
+		if (status < 0)
+			status = errno > 0 ? errno : EIO;
+		errno = status;
+		logmessage("DHCPv6 WAN Client",
+			   "dhcp6c launcher succeeded but daemon readiness was not confirmed (status=%d)",
+			   status);
+	}
+	return status;
+}
+
+static int
+dhcp6c_start_failure_recover(int start_status, int start_errno,
+			     enum process_presence *final_state_out)
+{
+	int stop_status = 0, scan_error = 0, saved_errno, result;
+	enum process_presence final_state = PROCESS_PRESENCE_UNKNOWN;
+
+	result = detached_daemon_start_rollback_with_ops(
+		start_status, start_errno, dhcp6c_start_rollback_stop,
+		dhcp6c_start_process_scan, NULL,
+		&stop_status, &final_state, &scan_error);
+	saved_errno = errno > 0 ? errno : EIO;
+	if (final_state == PROCESS_PRESENCE_ABSENT)
+		logmessage("DHCPv6 WAN Client",
+			   "startup rollback confirmed dhcp6c absent (stop_status=%d)",
+			   stop_status);
+	else
+		logmessage("DHCPv6 WAN Client",
+			   "startup rollback incomplete (primary_status=%d, stop_status=%d, process_state=%d, scan_error=%d)",
+			   start_status, stop_status, final_state, scan_error);
+	if (final_state_out)
+		*final_state_out = final_state;
+	errno = saved_errno;
+	return result;
+}
+
 int start_dhcp6c(char *wan_ifname, int *client_started)
 {
 	char wan6_hwaddr_snapshot[32] = {0};
@@ -2329,13 +2419,12 @@ int start_dhcp6c(char *wan_ifname, int *client_started)
 	struct rc_wan_nvram_snapshot_field wan6_hwaddr_field;
 	int wan6_hwaddr_status;
 
-	char *svcs[] = { "dhcp6c", NULL };
 	static const char *const setting_names[] = {
 		"ip6_wan_dhcp", "ip6_dns_auto", "ip6_lan_auto"
 	};
 	FILE *fp;
 	int duid_fd, session_fd, start_status, unlock_status;
-	int client_stop_required, client_stop_status = 0;
+	int client_stop_required;
 	int launch_status;
 	int wan6_dhcp, dns6_auto, lan6_auto, setting_values[3], settings_status;
 	int sla_id, sla_len;
@@ -2344,6 +2433,7 @@ int start_dhcp6c(char *wan_ifname, int *client_started)
 	int process_scan_error, presence_status, unlock_errno;
 	struct process_snapshot process_snapshot;
 	enum process_presence client_presence;
+	enum process_presence client_final_presence = PROCESS_PRESENCE_UNKNOWN;
 	unsigned int ia_id;
 	unsigned long generation;
 	unsigned char ea[ETHER_ADDR_LEN];
@@ -2636,19 +2726,27 @@ int start_dhcp6c(char *wan_ifname, int *client_started)
 			   "cannot clear temporary callback environment after client start (errno=%d)",
 			   cleanup_errno);
 	}
+	if (start_status == 0) {
+		start_status = dhcp6c_start_postcondition();
+		if (start_status != 0) {
+			saved_errno = errno > 0 ? errno :
+				(start_status > 0 ? start_status : EIO);
+			client_stop_required = 1;
+		}
+	}
 	if (start_status != 0) {
 		if (dhcp6c_callback_session_advance(session_fd, &generation) != 0)
 			logmessage("DHCPv6 WAN Client",
 				   "cannot invalidate failed client start (errno=%d)", errno ? errno : EIO);
 		if (client_stop_required) {
-			client_stop_status = kill_services(svcs, 16, 0);
-			if (client_stop_status != 0)
-				logmessage("DHCPv6 WAN Client",
-					   "failed to stop client after callback environment cleanup failure (status=%d)",
-					   client_stop_status);
+			(void)dhcp6c_start_failure_recover(
+				start_status, saved_errno, &client_final_presence);
+			*client_started =
+				client_final_presence != PROCESS_PRESENCE_ABSENT;
+		} else {
+			*client_started = dhcp6c_callback_start_owns_client(
+				launch_status, 0, 0);
 		}
-		*client_started = dhcp6c_callback_start_owns_client(
-			launch_status, client_stop_required, client_stop_status);
 		unlock_status = dhcp6c_callback_session_unlock(session_fd);
 		if (unlock_status != 0)
 			logmessage("DHCPv6 WAN Client",

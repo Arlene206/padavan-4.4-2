@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check the serialized DHCPv6 client start preflight contract."""
+"""Check DHCPv6 daemon launch, readiness and rollback contracts."""
 
 from pathlib import Path
 
@@ -8,26 +8,55 @@ SOURCE = (ROOT / "trunk/user/rc/src/net_wan6.c").read_text(encoding="utf-8")
 HEADER = (ROOT / "trunk/user/rc/src/rc.h").read_text(encoding="utf-8")
 POLICY = (ROOT / "trunk/user/rc/src/dhcp6c_callback_generation_policy.h").read_text(encoding="utf-8")
 TEST = (ROOT / "trunk/user/rc/src/tests/dhcp6c_callback_generation.c").read_text(encoding="utf-8")
+DETACHED_POLICY = (ROOT / "trunk/user/rc/src/detached_daemon_start_policy.h").read_text(encoding="utf-8")
+DETACHED_TEST = (ROOT / "trunk/user/rc/src/tests/detached_daemon_start_policy.c").read_text(encoding="utf-8")
 
 start = SOURCE.index("int start_dhcp6c(char *wan_ifname, int *client_started)")
 end = SOURCE.index("int stop_dhcp6c(void)", start)
 body = SOURCE[start:end]
 
+assert '#include "detached_daemon_start_policy.h"' in SOURCE
+assert '#include <process_inventory.h>' in SOURCE
+assert '#include "service_wait_policy.h"' in SOURCE
+assert 'process_inventory_scan("dhcp6c", &snapshot)' in SOURCE
+assert "snapshot.error > 0 ? snapshot.error : EIO" in SOURCE
+assert "process_snapshot_release(&snapshot)" in SOURCE
+assert "return service_wait_seconds(seconds);" in SOURCE
+assert "detached_daemon_start_postcondition_with_ops(" in SOURCE
+assert "detached_daemon_start_rollback_with_ops(" in SOURCE
+assert "PROCESS_PRESENCE_START_INITIAL_WAIT_SECONDS" in SOURCE
+assert "PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS" in SOURCE
+assert "PROCESS_PRESENCE_START_PROBE_ATTEMPTS" in SOURCE
+assert "PROCESS_PRESENCE_ABSENT" in SOURCE[SOURCE.index("dhcp6c_start_failure_recover("):]
+
+assert "detached_daemon_start_postcondition_with_ops(" in DETACHED_POLICY
+assert "detached_daemon_start_rollback_with_ops(" in DETACHED_POLICY
+for case in ("test_running_process_is_required_after_launcher",
+             "test_delayed_daemon_appearance_is_accepted",
+             "test_absent_child_times_out",
+             "test_unknown_inventory_fails_closed",
+             "test_running_child_after_failed_cleanup_keeps_primary_status"):
+    assert case in DETACHED_TEST and case + "();" in DETACHED_TEST
+
 assert body.index("if (!client_started)") < body.index("*client_started = 0;")
-assert body.index("*client_started = 0;") < body.index('process_inventory_scan("dhcp6c", &process_snapshot)')
 lock = body.index("dhcp6c_callback_session_lock(")
 scan = body.index('process_inventory_scan("dhcp6c", &process_snapshot)')
 release = body.index("process_snapshot_release(&process_snapshot)", scan)
 decision = body.index("dhcp6c_start_presence_status(", release)
 generation = body.index("dhcp6c_callback_session_advance(session_fd, &generation)", decision)
 launch = body.index('launch_status = eval("/sbin/dhcp6c", "-D", "LL", wan_ifname)', generation)
-owned_after_cleanup = body.index("*client_started = dhcp6c_callback_start_owns_client(", launch)
-assert body.index("client_stop_status = kill_services(svcs, 16, 0);", launch) < owned_after_cleanup
-assert lock < scan < release < decision < generation < launch
-assert "*client_started = 0;" in body
-compact_body = " ".join(body.split())
-assert "*client_started = dhcp6c_callback_start_owns_client( launch_status, 0, 0);" in compact_body
-assert "launch_status, client_stop_required, client_stop_status" in body
+env_cleanup = body.index("dhcp6c_callback_environment_clear(", launch)
+readiness = body.index("start_status = dhcp6c_start_postcondition();", env_cleanup)
+failure_gate = body.index("if (start_status != 0)", readiness)
+invalidate = body.index("dhcp6c_callback_session_advance(session_fd, &generation)", failure_gate)
+rollback = body.index("dhcp6c_start_failure_recover(", failure_gate)
+unlock = body.index("unlock_status = dhcp6c_callback_session_unlock(session_fd);", failure_gate)
+assert lock < scan < release < decision < generation < launch < env_cleanup < readiness < failure_gate < invalidate < rollback < unlock
+assert "client_stop_required = 1;" in body[readiness:failure_gate]
+assert "client_final_presence != PROCESS_PRESENCE_ABSENT" in body[rollback:unlock]
+assert "*client_started = dhcp6c_callback_start_owns_client( launch_status, 0, 0);" in " ".join(body.split())
+assert "dhcp6c_callback_start_owns_client(launch_status, 0, 0)" in body
+assert "client_stop_status = kill_services" not in body
 assert "PROCESS_PRESENCE_RUNNING" in body[decision:generation]
 assert "refusing duplicate client start" in body[decision:generation]
 assert "is_absent == 1 && is_running == 0" in POLICY
@@ -50,4 +79,4 @@ assert "dhcp6_client_started = 1" not in wan_body
 assert "int start_dhcp6c(char *wan_ifname, int *client_started);" in HEADER
 assert "int start_dhcp6c(char *wan_ifname);" not in HEADER
 
-print("DHCPv6 start process-presence preflight contract: PASS")
+print("DHCPv6 start readiness and rollback contract: PASS")
