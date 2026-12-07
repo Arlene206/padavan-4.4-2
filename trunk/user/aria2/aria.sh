@@ -885,10 +885,6 @@ func_start()
 
 	if [ "$aria_config_present" -eq 0 ] ; then
 		if ! aria_load_or_create_rpc_secret; then return 1; fi
-		if ! /sbin/storage_tree_permissions 9 - 777 ; then
-			logger -t "$SVC_NAME" "Cannot start: unable to set downloads directory permissions" >/dev/null 2>&1
-			return 1
-		fi
 		if ! "$ARIA_FILE_OPS" create 7 aria2.conf 600 <<EOF
 
 ### XML-RPC
@@ -948,6 +944,14 @@ EOF
 				return 1
 			fi
 		fi
+	fi
+
+	# The daemon always runs as nobody. The downloads tree may be a pre-existing
+	# sibling or a freshly created fallback, so prepare its writable modes on
+	# every start, not only when aria2.conf is first generated.
+	if ! /sbin/storage_tree_permissions 9 - 777; then
+		logger -t "$SVC_NAME" "Cannot start: unable to set downloads directory permissions" >/dev/null 2>&1
+		return 1
 	fi
 
 	if ! aria_secure_rpc_config ||

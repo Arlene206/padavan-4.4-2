@@ -64,6 +64,7 @@ render_transmission_launcher()
 	    "$TRANSMISSION_SRC" > "$transmission_output"
 }
 mkdir -p "$STUB_DIR" "$TMP_DIR/aria/config" "$TMP_DIR/Downloads"
+/bin/chmod 755 "$TMP_DIR/Downloads"
 "${CC:-cc}" -std=gnu89 -Wall -Wextra -Werror \
     -I "$ROOT_DIR/trunk/user/rc/src" \
     "$ROOT_DIR/trunk/user/rc/src/tests/storage_file_ops_test_cli.c" \
@@ -339,6 +340,9 @@ if [ "$2" = "-" ] && [ "$3" = "-" ] && [ -n "${STORAGE_TEST_VALIDATE_FAIL_PATH:-
 	expected=$(readlink -f "$STORAGE_TEST_VALIDATE_FAIL_PATH" 2>/dev/null || printf '%s' "$STORAGE_TEST_VALIDATE_FAIL_PATH")
 	[ "$actual" = "$expected" ] && exit 10
 fi
+if [ "$3" != "-" ]; then
+	/bin/chmod "$3" "/proc/self/fd/$1" || exit 9
+fi
 [ -z "${STORAGE_TEST_TRACE_FILE:-}" ] ||
 	printf 'storage_tree_permissions fd=%s owner=%s mode=%s path=%s\n' "$1" "$2" "$3" "$actual" >> "$STORAGE_TEST_TRACE_FILE"
 exit 0
@@ -487,6 +491,14 @@ assert_success()
 		Aria)
 			[ "$(stat -c '%a' "$TMP_DIR/aria/config")" = 700 ] ||
 				{ echo "Aria config directory is not private" >&2; exit 1; }
+			[ "$(stat -c '%a' "$TMP_DIR/Downloads")" = 777 ] ||
+				{ echo "Aria downloads tree is not writable by the nobody daemon" >&2; exit 1; }
+			grep -F 'storage_tree_permissions fd=9 owner=- mode=777 path=' "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null ||
+				{ echo "Aria did not prepare the pinned downloads tree for its nobody daemon" >&2; exit 1; }
+			download_mode_line=$(grep -n -F 'storage_tree_permissions fd=9 owner=- mode=777 path=' "$LAST_LAUNCH_STATE_DIR/trace.log" | head -n 1 | cut -d: -f1)
+			exec_line=$(grep -n -F 'storage-file-exec' "$LAST_LAUNCH_STATE_DIR/trace.log" | head -n 1 | cut -d: -f1)
+			[ -n "$download_mode_line" ] && [ -n "$exec_line" ] && [ "$download_mode_line" -lt "$exec_line" ] ||
+				{ echo "Aria did not prepare downloads permissions before daemon exec" >&2; exit 1; }
 			grep -F 'start-stop-daemon-home=/proc/self/fd/7/.' "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null ||
 				{ echo "Aria daemon did not inherit the pinned config directory as HOME" >&2; exit 1; }
 			grep -F 'start-stop-daemon-xdg-cache=/proc/self/fd/7/./.cache' "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null ||
@@ -1157,13 +1169,10 @@ run_aria_config_failure()
 		echo "Aria published a config after $phase failure" >&2
 		exit 1
 	}
-	case "$phase" in
-		rpc-secret-generation) ;;
-		*)
-			grep -F 'storage_tree_permissions fd=9 owner=- mode=777 path=' "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null ||
-				{ echo "Aria did not set default downloads mode through fd 9 before $phase failure" >&2; exit 1; }
-			;;
-	esac
+	if grep -F 'storage_tree_permissions fd=9 owner=- mode=777 path=' "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null; then
+		echo "Aria changed downloads permissions even though default config setup failed: $phase" >&2
+		exit 1
+	fi
 	for tmp_config in "$failure_root"/config/aria2.conf.tmp.*; do
 		[ ! -e "$tmp_config" ] || {
 			echo "Aria left a temporary config after $phase failure" >&2

@@ -1,3 +1,11 @@
+## 2026-12-07 — Apply Aria2 downloads permissions when config already exists
+
+- Found a startup gap: the storage_tree_permissions fd9 mode-777 call was inside the aria2.conf-missing branch. An existing config (including the normal restart path) skipped it, even when the pinned sibling Downloads directory or newly created downloads fallback was mode 0755/root-owned. The daemon always runs as nobody, so it could start successfully but fail to create or resume download files.
+- Move the permission preparation after successful config presence/creation so every start applies the same writable-download-tree policy before daemon launch. This mirrors Transmission's unconditional fd6 downloads permission handling.
+- Extend the startup harness: the pre-existing-config fixture starts with Downloads mode 0755, the tree-permissions adapter applies the mode to the pinned fd root, and the test requires mode 0777 plus permission preparation before exec. Config-publication failures must not change the downloads tree.
+
+---
+
 ## 2026-12-07 — Keep Aria2 session saves on a pinned directory path
 
 - Auditing the pinned fd launcher against aria2 1.37.0's `SessionSerializer::save` found that it appends `__temp` to the configured filename, writes that sibling file, and renames it over the destination. Passing `--save-session=/proc/self/fd/4` therefore makes aria2 try to create `/proc/self/fd/4__temp`, not a temporary file beside the already-open session inode; periodic/final session persistence cannot complete.
