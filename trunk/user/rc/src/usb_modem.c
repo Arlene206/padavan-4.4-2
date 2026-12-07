@@ -2387,7 +2387,7 @@ zerocd_main(int argc, char **argv)
 
 	if (argc != 3) {
 		printf("Usage: %s [vid] [pid]\n", argv[0]);
-		return 0;
+		return EINVAL;
 	}
 
 	signal(SIGPIPE, SIG_IGN);

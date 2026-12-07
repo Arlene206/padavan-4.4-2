@@ -1,3 +1,11 @@
+## 2026-12-07 — Return EINVAL for invalid zerocd arguments
+
+- `zerocd_main()` printed its usage when called with an argument count other than three but returned zero, so the RC applet dispatcher reported success for a rejected invocation.
+- Return `EINVAL` from the argument guard and extend the existing modem WAN startup source checker to assert the guard contains the usage diagnostic and nonzero error return.
+- Parent main: `238b7a97ce8217950d1828c1243f15e63943c1fc`. Exact-head CI pending; no local compile or test is claimed.
+
+---
+
 ## 2026-12-07 — Use async-signal-safe termination in zerocd SIGTERM handler
 
 - `catch_sig_zerocd()` called `exit(0)` from a SIGTERM handler. The stdio flush and `atexit` execution performed by `exit()` are not async-signal-safe and can deadlock if the signal interrupts libc while one of those locks is held.

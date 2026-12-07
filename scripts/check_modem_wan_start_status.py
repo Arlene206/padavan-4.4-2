@@ -2091,6 +2091,14 @@ assert "modem_qmi_stop_preflight" in POLICY_SOURCE
 zerocd_sigterm = tight(body(USB_SOURCE, "catch_sig_zerocd(int sig)"))
 assert zerocd_sigterm == "if(sig==SIGTERM){_exit(0);}"
 
+# Invalid zerocd CLI invocation is a usage failure, not a successful no-op.
+zerocd_main = tight(body(USB_SOURCE, "zerocd_main(int argc, char **argv)"))
+zerocd_arg_guard = zerocd_main[:zerocd_main.index("signal(SIGPIPE")]
+assert "if(argc!=3){" in zerocd_arg_guard
+assert 'printf("Usage: %s [vid] [pid]\\n", argv[0]);' in zerocd_arg_guard
+assert "return EINVAL;" in zerocd_arg_guard
+assert "return 0;" not in zerocd_arg_guard
+
 print("QMI stop reuses the persisted WDS CID and fails closed without session ownership: PASS")
 
 print("detect_link bounded modem reconnect retry and status propagation: PASS")

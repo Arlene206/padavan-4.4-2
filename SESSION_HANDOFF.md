@@ -2,7 +2,7 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; continue on `main` only. Parent before the zerocd SIGTERM async-signal-safety fix: `5925d1647993b2fb354781f0b396e1d5646345fa`.
+- Repository: `Arlene206/padavan-4.4-2`; continue on `main` only. Parent before the zerocd CLI usage-status fix: `238b7a97ce8217950d1828c1243f15e63943c1fc`.
 - Completed storage/startup work: `567a1f84` and `828290d9` factory seeding; `a22c14fc` autostart publication; `24adf614` AP script migration race; `d55777f2` executable migration helper; `5677e04e` AdGuardHome default-config no-replace publication; `5f989580` AdGuardHome DNS resolver leaf-only publication/rollback. Do not repeat those audits.
 - Direct production `storage_file` callers are Aria2 and Transmission; their path/durability audits are complete.
 - Backup branch `backup/pre-plugin-overhaul-2026-11-14` remains frozen at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it. PR #1 is historical, closed and unmerged.
@@ -11,12 +11,17 @@
 
 ## Active task
 
-### Make zerocd SIGTERM handling async-signal-safe
+### Return a failure status for invalid zerocd CLI arguments
+
+- `zerocd_main()` printed its usage on `argc != 3` but returned zero, making a rejected invocation look successful to the applet caller. Return `EINVAL` and add a source-contract regression for the complete argument guard.
+- Parent main: `238b7a97ce8217950d1828c1243f15e63943c1fc`. No local test/compile claimed; exact-head USB modem, Firewall/Process siblings and XY-C1 Build/TRX/artifact validation are required.
+
+### Make zerocd SIGTERM handling async-signal-safe — USB host CI PASS; firmware pending
 
 - `catch_sig_zerocd()` ran `exit(0)` from a SIGTERM handler. `exit()` may execute stdio flushing and registered `atexit` handlers, neither of which is safe to call from an asynchronous signal handler; interruption while a libc lock is held can deadlock.
 - Replace it with `_exit(0)`, which is async-signal-safe and preserves the handler's intended immediate process termination. `<unistd.h>` is already included by `usb_modem.c`.
 - Extend the existing USB modem WAN source-contract checker to require the complete handler body to be exactly the SIGTERM gate plus `_exit(0)`, preventing unsafe calls from being reintroduced. The existing USB modem workflow runs this checker and already path-filters both changed files.
-- Parent main: `5925d1647993b2fb354781f0b396e1d5646345fa`. No local compile/test claimed; exact-head USB modem/Firewall/Process and XY-C1 Build/TRX/artifact Actions required.
+- Exact SHA `238b7a97ce8217950d1828c1243f15e63943c1fc`: USB modem #47919378669 and Firewall Startup #47919378788 completed SUCCESS; the USB workflow's `Verify WAN startup and firewall result propagation` step passed with the new handler assertion. WAN route #47919378716, WAN teardown #47919378712, detect_link #47919378770, Process lifecycle #47919378943, NVRAM #47919378971 and AI handoff #47919378775 also completed SUCCESS. XY-C1 #47919378701 remains IN_PROGRESS at Build XY-C1; TRX/artifact not yet complete. No L3 claim for this SHA yet.
 
 ### Service lifecycle public errno contract — exact-head host CI PASS
 
@@ -77,6 +82,7 @@
 
 ## Exact verification history
 
+- Exact SHA `238b7a97ce8217950d1828c1243f15e63943c1fc`: USB modem #47919378669, Firewall Startup #47919378788, WAN route #47919378716, WAN teardown #47919378712, detect_link #47919378770, Process lifecycle #47919378943, NVRAM #47919378971, AI handoff #47919378775, HTTPD #47919378914, PPP options #47919378771, 802.1x #47919378897, AP/router #47919378743 and MiniUPnP select/UDP/NFQUEUE #47919378779/#47919378674/#47919378677 completed SUCCESS. XY-C1 #47919378701 remained at Build at last poll; TRX verification and artifact upload were pending.
 - Exact SHA `5925d1647993b2fb354781f0b396e1d5646345fa`: Process inventory/lifecycle #47917569534, 802.1x #47917569294, MiniUPnP UDP #47917569236, AI handoff #47917569342, LLTD #47917569489, MiniUPnP select #47917569333, HTTPD Authentication #47917569219 and MiniUPnP NFQUEUE #47917569351 completed SUCCESS.
 - Exact SHA `4baa4bb4874d200d5d3d0e51cc6756fb577f2840`: XY-C1 #47916581247 completed SUCCESS; firmware-input detection, Build XY-C1, TRX verification and artifact upload all PASS. This is L3 evidence for the parent production-source tree; the zerocd C change in the current slice requires new exact-SHA evidence.
 - Exact SHA `3097c6a4a5bd6bd5fe116bbc18ba59690ce6f6b7`: USB modem #47916071461, Firewall Startup #47916071524, Process lifecycle #47916071425 and XY-C1 #47916071551 completed SUCCESS. The XY-C1 firmware detector, Build, TRX and artifact upload all PASS.
@@ -120,9 +126,9 @@
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head USB modem identity-stability Actions for the zerocd handler change. Require the WAN startup/source-contract checker to pass and confirm the assertion sees exactly `if(SIGTERM){_exit(0);}`; also inspect USB modem, Firewall Startup and Process sibling jobs.
-2. Inspect exact-SHA XY-C1 #<new-run>: firmware-input detection, Build XY-C1, TRX verification and artifact upload must all PASS before claiming L3 for this source change. Do not infer L3 from the parent SHA.
-3. Continue a distinct caller-backed defect from the network/service-lifecycle or storage/configuration queue while independent Actions are pending. Do not repeat the completed service-lifecycle errno, USB NDIS identity, WAN6 header, ZeroTier procfs, DHCP checker-boundary or storage publication audits.
+1. Inspect exact-head Actions for the zerocd CLI usage-status fix. Require the USB modem source-contract checker to assert that invalid arguments return `EINVAL`, and confirm the existing SIGTERM `_exit(0)` assertion still passes.
+2. Check exact-SHA XY-C1 firmware-input detection, Build XY-C1, TRX verification and artifact upload. L3 requires all three firmware steps to pass on the same production SHA; do not infer it from parent SHA `238b7a97`.
+3. Continue a distinct caller-backed network/service-lifecycle or storage/configuration defect while independent Actions are pending. Do not repeat the completed zerocd signal-safety, service errno, USB NDIS identity, WAN6 header, ZeroTier procfs or storage publication audits.
 4. L4 physical-router and mounted-filesystem behavior remains NOT VERIFIED.
 
 # Cross-session execution mandate
