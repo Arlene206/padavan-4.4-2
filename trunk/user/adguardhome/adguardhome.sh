@@ -791,9 +791,13 @@ adg_read_process_snapshot() {
   adg_stat_dir="$ADG_PROC_ROOT/$adg_stat_pid"
   [ -d "$adg_stat_dir" ] || return 1
   [ -r "$adg_stat_dir/stat" ] && [ -f "$adg_stat_dir/stat" ] || return 2
-  awk '
+  awk -v expected_pid="$adg_stat_pid" '
     NR != 1 { invalid = 1 }
     NR == 1 {
+      if (index($0, expected_pid " (") != 1) {
+        invalid = 1
+        next
+      }
       stat_line = $0
       if (sub(/^.*\) /, "", stat_line) != 1) {
         invalid = 1

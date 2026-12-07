@@ -227,6 +227,19 @@ export ADG_TEST_EXEC_CHANGE_AFTER_FIRST
 [ ! -e "$TMP_DIR/readlink-called" ] || fail "production process identity invoked readlink"
 echo "AdGuardHome process identity uses BusyBox stat %N without the disabled applet: PASS"
 
+# The procfs PID field must agree with the directory name; do not accept a
+# stale/mismatched stat record during a PID reuse race.
+printf '%s (renamed worker) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 97\\n' \
+  > "$TMP_DIR/mismatched.stat"
+cat "$TMP_DIR/mismatched.stat" > "$ADG_PROC_ROOT/124/stat"
+if adg_read_process_snapshot 124 >/dev/null 2>&1; then
+  fail "process snapshot accepted a stat record with a mismatched PID"
+else
+  snapshot_status=$?
+fi
+[ "$snapshot_status" -eq 2 ] || fail "mismatched stat PID returned status $snapshot_status"
+write_stat_named 124 'renamed worker)' S 6 94
+
 # Process inventory must work when ash omits CONFIG_ASH_CMDCMD. ls, awk and
 # grep remain external applets and are validated by their real invocations.
 # A daemon may change its task comm (PR_SET_NAME). It must still be
