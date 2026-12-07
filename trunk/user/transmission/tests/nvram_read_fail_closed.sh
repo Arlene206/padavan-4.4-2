@@ -53,6 +53,32 @@ case "$1" in
     [ "$(stat -c '%h' "$path" 2>/dev/null)" = 1 ] || exit 31
     exit 0
     ;;
+  ensure)
+    [ "$#" -eq 4 ] && [ "$4" = 600 ] || exit 90
+    path="/proc/self/fd/$2/$3"
+    [ ! -L "$path" ] && [ -f "$path" ] || exit 40
+    [ "$(stat -c '%h' "$path" 2>/dev/null)" = 1 ] || exit 31
+    exit 0
+    ;;
+  create|publish)
+    [ "$#" -eq 4 ] && [ "$4" = 600 ] || exit 90
+    path="/proc/self/fd/$2/$3"
+    [ ! -L "$path" ] || exit 40
+    if [ "$1" = create ]; then
+      if [ -e "$path" ] || [ -L "$path" ]; then exit 17; fi
+      if (umask 077; set -C; cat > "$path"); then
+        chmod 0600 "$path" || exit 1
+        exit 0
+      fi
+      if [ -e "$path" ] || [ -L "$path" ]; then exit 17; fi
+      exit 1
+    fi
+    temporary="${path}.publish.$"
+    (umask 077; cat > "$temporary") || exit 1
+    chmod 0600 "$temporary" || { rm -f "$temporary"; exit 1; }
+    mv -f "$temporary" "$path" || { rm -f "$temporary"; exit 1; }
+    exit 0
+    ;;
   ensure-dir)
     [ "$#" -eq 4 ] && [ "$4" = 0700 ] || exit 90
     path="/proc/self/fd/$2/$3"

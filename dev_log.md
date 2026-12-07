@@ -1,3 +1,11 @@
+## 2026-12-07 — Update Transmission NVRAM fixture for storage-file publication
+
+- Exact parent `db02cdcd61b6b8a693bdf8005056889c95b64488`: USB storage hotplug #47882909108 PASS after the one-write Transmission ensure trace fix; AI handoff #47882909008 PASS; MiniUPnP UDP #47882909303, NFQUEUE #47882909372, select #47882909269 and 802.1x #47882909051 PASS. Process inventory snapshot #47882909180 PASS, but the broader Process lifecycle regression #47882909174 failed at the Transmission checked-NVRAM test's successful-start case with status 90.
+- Root cause: `transmission_publish_settings_file()` now uses descriptor-relative `storage_file create` and existing-config recovery uses `ensure`, but `nvram_read_fail_closed.sh`'s storage-file mock only implemented `exists`, `ensure-dir` and `exec-leaf`. Extend the test-only mock to cover `create`, `publish` and `ensure`, preserving no-clobber EEXIST and safe regular-file checks. The four injected NVRAM failure assertions remain unchanged.
+- The fixture update has not yet been validated on its own commit SHA. Firmware/TRX L3 and physical-router L4 remain NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Log Transmission ensure calls once in the test stub
 
 - Exact parent `b7deabd8e0041c752b0950e4cd950a60425dae03` failed both USB hotplug #47881861166 and Process lifecycle #47881860974 at the same Transmission EEXIST assertion. The fixture logged every helper invocation at the top of the stub and then logged `ensure` a second time inside its case arm, so the runtime behavior was correct but the expected call trace was duplicated.

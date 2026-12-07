@@ -3,7 +3,7 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; continue on `main` only.
-- Current main at this checkpoint: `565ace90cdb01416abb3f26ccf8e8939a05c6599`. Aria2 and Transmission re-sync pre-existing configs and verified EEXIST winners through `storage_file ensure` before use. The root dev log was rotated without loss into archive part-066 (100 oldest records; 43 prior active records). Exact-head AI handoff #47882715968 PASS; sibling CI was still running. This slice fixes the Transmission test fixture's duplicate ensure log write from the prior USB/Process failure.
+- Current main at this checkpoint: `db02cdcd61b6b8a693bdf8005056889c95b64488`. Aria2 and Transmission re-sync pre-existing configs and verified EEXIST winners through `storage_file ensure`; archive part-066 preserves the 100 oldest log records. Exact-head USB #47882909108 and AI handoff #47882909008 PASS after the previous test-log/archive corrections. MiniUPnP UDP/NFQUEUE/select #47882909303/#47882909372/#47882909269, 802.1x #47882909051 and Process inventory snapshot #47882909180 PASS. The broader Process lifecycle run #47882909174 FAILS only when its Transmission checked-NVRAM success fixture reaches the new `storage_file create` call (mock exits 90 because it lacks create/ensure/publish operations); this follow-up updates that test mock.
 - Frozen branch `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`. Never modify, force-update, or delete it.
 - PR #1 is historical, closed and unmerged. Do not resume it.
 - For every logical multi-file change: create all blobs, create one complete tree, create one parented commit, then update `main` only with `force:false` and the exact expected SHA. Never create partial file commits or force-push.
@@ -104,9 +104,9 @@ Implemented and covered in the host workflow:
 
 ## Exact first action for the next GPT
 
-1. Check exact-head Transmission storage path regression on USB hotplug and Process lifecycle after removing the duplicate `ensure` log write; both previously failed only on that assertion.
-2. Verify Aria2 path build and XY-C1 results on their exact SHAs, and inspect all exact-head results for the `storage_file ensure` caller changes.
-3. Preserve fail-closed behavior: an EIO during existing-config or EEXIST-winner `ensure` must prevent daemon startup. Continue the caller audit for visible-but-unsynced publication recovery.
+1. Check the exact-head Process lifecycle workflow after extending `nvram_read_fail_closed.sh`'s storage-file mock for `create`, `publish` and `ensure`; verify its NVRAM failure cases still block config publication and daemon launch.
+2. Recheck USB hotplug, AI handoff and the focused MiniUPnP/802.1x checks on the new SHA; do not transfer parent `db02cdcd61b6b8a693bdf8005056889c95b64488` results forward.
+3. Recheck the Aria2 1.37.0 path build and XY-C1 status, then continue the caller audit for visible-but-unsynced publication recovery. Preserve fail-closed `ensure` EIO/EINTR behavior.
 4. Firmware/TRX L3 and physical-router L4 remain NOT VERIFIED.
 
 # Cross-session execution mandate
