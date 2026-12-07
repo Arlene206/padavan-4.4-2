@@ -385,7 +385,10 @@ require("FRP_PROCESS_LIFECYCLE_LIB='/usr/lib/process_lifecycle.sh'" in source an
 executable_match = function_body(source, "frp_proc_executable_matches()")
 for marker in ('[ -L "$1" ] || return 1',
                '[ "$1" -ef "$2" ]',
-               '1) return 1 ;;',
+               'frp_proc_exe_links=$(stat -L -c \'%h\' "$1" 2>/dev/null)',
+               '[ -d "${1%/exe}" ] && return 2',
+               '[ "$frp_proc_exe_links" -gt 0 ] 2>/dev/null || return 2',
+               'return 1',
                '*) return 2 ;;'):
     require(marker in executable_match, f"FRP executable matcher omits {marker}")
 process_match = function_body(source, "frp_process_matches()")
@@ -434,6 +437,7 @@ require("CONFIG_WC=y" in busybox_config,
 require("CONFIG_TEST=y" in busybox_config and "# CONFIG_READLINK is not set" in busybox_config,
         "FRP process identity must use built-in test rather than unavailable BusyBox readlink")
 require("readlink" not in source and "READLINK_CALLS=0" in test and
+        "FRP unlinked executable identity remains UNKNOWN: PASS" in stop_test and
         "FRP process matching invoked unavailable readlink" in test and
         "READLINK_CALLS=0" in stop_test and "FRP_MATCH_REUSE_PID" in stop_test,
         "FRP process and stop regressions must avoid readlink and retain PID-reuse coverage")

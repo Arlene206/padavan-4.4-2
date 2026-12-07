@@ -34,6 +34,51 @@ frp_service_executable_path()
 		*) return 1 ;;
 	esac
 }
+# The production executable matcher must distinguish an ordinary
+# different binary from an unlinked process image. A deleted /proc/PID/exe
+# target cannot be identified safely and must remain UNKNOWN, not ABSENT.
+FRP_TEST_EXE_PROC="$test_root/exe-link-proc"
+mkdir -p "$FRP_TEST_EXE_PROC/999"
+ln -s /bin/sleep "$FRP_TEST_EXE_PROC/999/exe"
+FRP_TEST_EXE_LINKS=0
+stat()
+{
+	if [ "$#" -eq 4 ] && [ "$1" = "-L" ] && [ "$2" = "-c" ] &&
+	   [ "$3" = "%h" ] && [ "$4" = "$FRP_TEST_EXE_PROC/999/exe" ]; then
+		case "$FRP_TEST_EXE_LINKS" in
+			0|1) printf '%s\n' "$FRP_TEST_EXE_LINKS"; return 0 ;;
+			fail) return 1 ;;
+		esac
+	fi
+	command stat "$@"
+}
+if frp_proc_executable_matches "$FRP_TEST_EXE_PROC/999/exe" "$FRP_TEST_FRPC"; then
+	fail "unlinked executable image was accepted as the installed FRP binary"
+else
+	FRP_TEST_EXE_STATUS=$?
+fi
+[ "$FRP_TEST_EXE_STATUS" -eq 2 ] ||
+	fail "unlinked executable image was treated as ABSENT (status=$FRP_TEST_EXE_STATUS)"
+FRP_TEST_EXE_LINKS=1
+if frp_proc_executable_matches "$FRP_TEST_EXE_PROC/999/exe" "$FRP_TEST_FRPC"; then
+	fail "different linked executable was accepted as the FRP binary"
+else
+	FRP_TEST_EXE_STATUS=$?
+fi
+[ "$FRP_TEST_EXE_STATUS" -eq 1 ] ||
+	fail "different linked executable was not a definite non-match (status=$FRP_TEST_EXE_STATUS)"
+FRP_TEST_EXE_LINKS=fail
+if frp_proc_executable_matches "$FRP_TEST_EXE_PROC/999/exe" "$FRP_TEST_FRPC"; then
+	fail "unreadable executable metadata was accepted as the FRP binary"
+else
+	FRP_TEST_EXE_STATUS=$?
+fi
+[ "$FRP_TEST_EXE_STATUS" -eq 2 ] ||
+	fail "unreadable executable metadata was not UNKNOWN (status=$FRP_TEST_EXE_STATUS)"
+unset -f stat
+rm -rf "$FRP_TEST_EXE_PROC"
+echo "FRP unlinked executable identity remains UNKNOWN: PASS"
+
 READLINK_CALLS=0
 readlink()
 {

@@ -96,7 +96,21 @@ frp_proc_executable_matches()
 	else
 		frp_proc_exe_status=$?
 		case "$frp_proc_exe_status" in
-			1) return 1 ;;
+			1)
+				# /proc/PID/exe can keep referring to the old process image after
+				# the installed binary is atomically replaced or removed. A zero
+				# target link count means its former path cannot be proven; never
+				# classify that running process as definitely absent.
+				frp_proc_exe_links=$(stat -L -c '%h' "$1" 2>/dev/null) || {
+					[ -d "${1%/exe}" ] && return 2
+					return 1
+				}
+				case "$frp_proc_exe_links" in
+					''|*[!0-9]*) return 2 ;;
+				esac
+				[ "$frp_proc_exe_links" -gt 0 ] 2>/dev/null || return 2
+				return 1
+				;;
 			*) return 2 ;;
 		esac
 	fi
