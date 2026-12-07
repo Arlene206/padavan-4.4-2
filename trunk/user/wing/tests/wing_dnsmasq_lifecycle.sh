@@ -39,6 +39,12 @@ _WING_RESTART_DHCPD="$TEST_DIR/restart_dhcpd"
 WING_TEST_STATUS=0
 export WING_TEST_LOG WING_TEST_STATUS
 . "$TEST_DIR/restart-function.sh"
+READLINK_CALLS=0
+readlink()
+{
+	READLINK_CALLS=$((READLINK_CALLS + 1))
+	return 127
+}
 wing_restart_dnsmasq_config
 [ "$(wc -l < "$WING_TEST_LOG")" -eq 1 ] || {
 	echo "successful DNSMasq restart request was not delivered exactly once" >&2
@@ -358,6 +364,8 @@ proxy 1 socks5 192.0.2.10 1080 || fail "Wing successful SOCKS proxy setup failed
 proxy_pid=$(cat "$WING_IPT2SOCKS_PID_FILE")
 kill -0 "$proxy_pid" 2>/dev/null || fail "Wing successful setup did not retain its listener"
 wing_capture_ipt2socks_identity "$proxy_pid" || fail "Wing could not capture its test listener identity"
+[[ "$READLINK_CALLS" == 0 ]] || fail "Wing process identity invoked unavailable readlink"
+[[ "$WING_IPT2SOCKS_IDENTITY_EXE" =~ ^[0-9]+:[0-9]+$ ]] || fail "Wing did not retain a device:inode executable identity"
 wing_terminate_ipt2socks "$proxy_pid" "$WING_IPT2SOCKS_IDENTITY_START_TIME" "$WING_IPT2SOCKS_IDENTITY_COMM" "$WING_IPT2SOCKS_IDENTITY_EXE" ||
 	fail "Wing failed to reap its own ipt2socks child"
 if kill -0 "$proxy_pid" 2>/dev/null; then fail "Wing listener cleanup left the child alive"; fi

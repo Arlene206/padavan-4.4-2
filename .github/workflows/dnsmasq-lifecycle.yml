@@ -83,6 +83,7 @@ on:
       - "scripts/check_smartdns_dnsmasq_config.py"
       - "trunk/user/wing/wing"
       - "trunk/user/wing/tests/wing_dnsmasq_lifecycle.sh"
+      - "trunk/configs/boards/busybox.config"
       - "scripts/check_wing_dnsmasq_lifecycle.py"
   pull_request:
     paths:
@@ -166,6 +167,7 @@ on:
       - "scripts/check_smartdns_dnsmasq_config.py"
       - "trunk/user/wing/wing"
       - "trunk/user/wing/tests/wing_dnsmasq_lifecycle.sh"
+      - "trunk/configs/boards/busybox.config"
       - "scripts/check_wing_dnsmasq_lifecycle.py"
   workflow_dispatch:
 

@@ -383,6 +383,8 @@ wing_ipt2socks_read_stat()
 	return 0
 }
 
+# Capture the executable's device/inode, not its symlink text. BusyBox's
+# readlink applet is disabled in the firmware; stat follows /proc/PID/exe.
 wing_ipt2socks_read_identity()
 {
 	local pid="$1" first_comm first_start first_exe second_exe status
@@ -394,13 +396,15 @@ wing_ipt2socks_read_identity()
 	fi
 	first_comm="$WING_IPT2SOCKS_STAT_COMM"
 	first_start="$WING_IPT2SOCKS_STAT_START_TIME"
-	if first_exe=$(readlink "/proc/$pid/exe" 2>/dev/null); then
+	if first_exe=$(stat -L -c '%d:%i' "/proc/$pid/exe" 2>/dev/null); then
 		:
 	else
 		[ -d "/proc/$pid" ] && return 2
 		return 1
 	fi
-	[ -n "$first_exe" ] || return 2
+	case "$first_exe" in
+		''|*[!0-9:]*|:*|*:|*:*:*) return 2 ;;
+	esac
 
 	if wing_ipt2socks_read_stat "$pid"; then
 		:
@@ -410,12 +414,15 @@ wing_ipt2socks_read_identity()
 	fi
 	[ "$WING_IPT2SOCKS_STAT_COMM" = "$first_comm" ] &&
 		[ "$WING_IPT2SOCKS_STAT_START_TIME" = "$first_start" ] || return 2
-	if second_exe=$(readlink "/proc/$pid/exe" 2>/dev/null); then
+	if second_exe=$(stat -L -c '%d:%i' "/proc/$pid/exe" 2>/dev/null); then
 		:
 	else
 		[ -d "/proc/$pid" ] && return 2
 		return 1
 	fi
+	case "$second_exe" in
+		''|*[!0-9:]*|:*|*:|*:*:*) return 2 ;;
+	esac
 	[ "$second_exe" = "$first_exe" ] || return 2
 	WING_IPT2SOCKS_IDENTITY_COMM="$first_comm"
 	WING_IPT2SOCKS_IDENTITY_START_TIME="$first_start"
