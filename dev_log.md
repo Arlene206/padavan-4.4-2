@@ -1,3 +1,12 @@
+## 2026-12-07 — Confine Aria2 Last-Modified timestamp updates to pinned roots
+
+- `DirectDiskAdaptor::utime` and `MultiDiskAdaptor::utime` call `File::utime` after an `isFile()` check. The previous pathname-based `utimes()` implementation resolved the path again and followed a final symlink if it was swapped after that check, potentially changing an external target's timestamps.
+- Add `pinnedpath::utimePath`: resolve the parent beneath inherited fd7/fd9, reject non-regular leaves with `fstatat(AT_SYMLINK_NOFOLLOW)`, and update timestamps with `utimensat(AT_SYMLINK_NOFOLLOW)`. Managed paths use this helper; unmanaged paths keep upstream behavior.
+- Extend the host regression to compile the helper, prove an ordinary managed file receives the requested timestamp, and verify a symlink to an external sentinel is rejected without changing the sentinel mtime.
+- Parent `6d7beca8e517a82af08c8788f0e5df0d47ddc989` already has the compressed-input symlink regression; its Aria2 workflow #47842008526 was PENDING when this slice began. This commit's new exact-SHA Actions result must be checked independently.
+
+---
+
 ## 2026-12-07 — Walk Aria2 output parents from the pinned directory descriptor
 
 - Final-component `O_NOFOLLOW` did not prevent a symlink in a parent directory (for example `Downloads/nested -> /outside`) from redirecting a relative output outside the pinned Downloads root. The existing path-based `util::mkdirs` also followed parent symlinks before opening the output.

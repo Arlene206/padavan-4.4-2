@@ -206,7 +206,7 @@
 
 --- /dev/null
 +++ b/src/PinnedPath.h
-@@ -0,0 +1,352 @@
+@@ -0,0 +1,389 @@
 +/* <!-- copyright */
 +/*
 + * aria2 - The high speed download utility
@@ -226,6 +226,7 @@
 +#include <sys/types.h>
 +#include <sys/stat.h>
 +#include <fcntl.h>
++#include <time.h>
 +#include <unistd.h>
 +
 +#if defined(O_NOFOLLOW) && defined(O_DIRECTORY)
@@ -554,11 +555,48 @@
 +  return rv;
 +}
 +
++inline int utimePath(const std::string& path, time_t accessTime,
++                    time_t modificationTime)
++{
++  int parentFd;
++  std::string leaf;
++  const int parentResult = openParent(path, false, parentFd, leaf);
++  if (parentResult != 0) {
++    return parentResult;
++  }
++
++  struct stat st;
++  int rv;
++  do {
++    rv = fstatat(parentFd, leaf.c_str(), &st, AT_SYMLINK_NOFOLLOW);
++  } while (rv < 0 && errno == EINTR);
++  if (rv == 0 && !S_ISREG(st.st_mode)) {
++    errno = EINVAL;
++    rv = -1;
++  }
++  if (rv == 0) {
++    struct timespec times[2];
++    times[0].tv_sec = accessTime;
++    times[0].tv_nsec = 0;
++    times[1].tv_sec = modificationTime;
++    times[1].tv_nsec = 0;
++    do {
++      rv = utimensat(parentFd, leaf.c_str(), times, AT_SYMLINK_NOFOLLOW);
++    } while (rv < 0 && errno == EINTR);
++  }
++
++  const int errNum = errno;
++  close(parentFd);
++  errno = errNum;
++  return rv;
++}
++
 +} // namespace pinnedpath
 +} // namespace aria2
 +#endif // O_NOFOLLOW && O_DIRECTORY
 +#endif // __linux__ && !__MINGW32__
 +#endif // D_PINNED_PATH_H
+
 --- a/src/BufferedFile.cc
 +++ b/src/BufferedFile.cc
 @@ -38,7 +38,8 @@
@@ -809,6 +847,18 @@
  bool File::utime(const Time& actime, const Time& modtime) const
  {
  #if defined(HAVE_UTIMES) && !defined(__MINGW32__)
+@@ -314,3 +337,9 @@
+ bool File::utime(const Time& actime, const Time& modtime) const
+ {
++#if defined(__linux__) && !defined(__MINGW32__) && defined(O_NOFOLLOW) && defined(O_DIRECTORY)
++  const int pinnedResult = pinnedpath::utimePath(
++      name_, actime.getTimeFromEpoch(), modtime.getTimeFromEpoch());
++  if (pinnedResult != -2) {
++    return pinnedResult == 0;
++  }
++#endif
+ #if defined(HAVE_UTIMES) && !defined(__MINGW32__)
+
 --- a/src/SessionSerializer.cc
 +++ b/src/SessionSerializer.cc
 @@ -75,2 +75,3 @@

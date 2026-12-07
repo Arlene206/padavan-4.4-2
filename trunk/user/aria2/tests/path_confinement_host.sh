@@ -107,6 +107,42 @@ if ! timeout 5 "$TMP_DIR/pinned-fifo-open" "$TMP_DIR/fifo-root"; then
     fail "pinned path open followed or blocked on a non-regular FIFO leaf"
 fi
 
+printf '%s\n' 'outside timestamp sentinel' > "$TMP_DIR/utime-sentinel"
+printf '%s\n' 'pinned timestamp target' > "$TMP_DIR/config/utime-regular"
+ln -s "$TMP_DIR/utime-sentinel" "$TMP_DIR/config/utime-link"
+cat > "$TMP_DIR/pinned-utime.cc" <<'CPP'
+#include "PinnedPath.h"
+#include <cerrno>
+#include <sys/stat.h>
+
+int main(int argc, char** argv)
+{
+    if (argc != 4) return 2;
+    struct stat before, after, regular;
+    if (stat(argv[2], &before) < 0) return 3;
+
+    errno = 0;
+    if (aria2::pinnedpath::utimePath(argv[1], 1, 1) == 0 ||
+        errno != EINVAL) return 4;
+    if (stat(argv[2], &after) < 0 ||
+        before.st_mtime != after.st_mtime) return 5;
+
+    if (aria2::pinnedpath::utimePath(argv[3], 1, 1) != 0) return 6;
+    if (stat(argv[3], &regular) < 0 || regular.st_mtime != 1) return 7;
+    return 0;
+}
+CPP
+g++ -std=c++11 -I "$ARIA2_SOURCE_DIR" \
+    "$TMP_DIR/pinned-utime.cc" -o "$TMP_DIR/pinned-utime" ||
+    fail "could not build the pinned utime regression probe"
+if ! "$TMP_DIR/pinned-utime" \
+    "$PINNED_CONFIG"utime-link "$TMP_DIR/utime-sentinel" \
+    "$PINNED_CONFIG"utime-regular; then
+    fail "pinned utime followed a symlink or failed to update a regular file"
+fi
+[ -L "$TMP_DIR/config/utime-link" ] ||
+    fail "pinned utime removed or replaced the symlink leaf"
+
 PORT=$(cat "$TMP_DIR/server.port")
 case "$PORT" in ''|*[!0-9]*) fail "local HTTP fixture returned an invalid port" ;; esac
 SOURCE_URI="http://127.0.0.1:$PORT/source.bin"

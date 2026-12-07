@@ -2,50 +2,44 @@
 
 ## Current repository state
 
-- Repository: Arlene206/padavan-4.4-2; this slice resumes from the current live main parent `07fde2771e041bb7d6c5f8c2080c782ad531cb45`. Main-only development.
-- Frozen archive branch backup/pre-plugin-overhaul-2026-11-14 remains at 72f4f157a084f8184b9597ca5bf334b8080e5807; sentinel checked previously, do not modify/delete. PR #1 is closed/unmerged historical AliDDNS work.
-- Latest parent hardens descriptor inheritance: do not pass BusyBox start-stop-daemon -b/--background through storage_file_ops_exec, because its background path closes extra descriptors. The shared launcher fixture rejects those flags.
-- Exact-parent Actions on 69dcd4b0104a50f8109771227877a2f313a40a07: USB storage #47810807871 PASS; storage-file no-follow #47810807802 PASS; process inventory #47810807736 PASS; HTTPD #47810807684 PASS; AP/router mode #47810807780 PASS; NVRAM transaction boundary #47810807731 PASS. XY-C1 #47810807685 was IN_PROGRESS at last inspection.
-- On c7ccb26854efabc4560a09e8455faa5090563fd0, Aria process identity, 802.1x, MiniUPnP UDP/select/NFQUEUE, HTTPD, process lifecycle/inventory, storage-file no-follow and AI handoff checks passed. USB #47811720328 failed only at a stale Aria storage source-order assertion; the combined launcher/BusyBox ash checks were skipped. XY-C1 #47811720036 was still in progress at last poll.
-- The Aria launcher runs as nobody (SVC_ROOT=0) in HTTP and HTTPS modes. HTTPS reserves inherited fds5/6 for TLS material; it does not switch the daemon to root. Keep event-hook validation fail-closed.
-- Filesystem compatibility concern remains: automount uses umask=0 for VFAT/exFAT and NTFS-3G fallback; effective chmod semantics on ANTFS/UFSD are unverified. Keep private-mode checks fail-closed.
-- No local MIPS/uClibc toolchain or physical router is available. Do not claim L3/L4 without exact artifact/hardware evidence.
+- Repository: `Arlene206/padavan-4.4-2`; continue on `main` only.
+- This checkpoint is based on parent `6d7beca8e517a82af08c8788f0e5df0d47ddc989` and is committed atomically with the Aria2 timestamp-confinement source and host regression. At the next session start, read this file and fetch the live `main` ref once before acting.
+- Frozen branch `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`. Never modify, force-update, or delete it.
+- PR #1 is historical, closed and unmerged. Do not resume it.
+- For every logical multi-file change: create all blobs, create one complete tree, create one parented commit, then update `main` only with `force:false` and the exact expected SHA. Never create partial file commits or force-push.
+- No local MIPS/uClibc cross-toolchain or physical router is available. Do not claim firmware/TRX or router validation.
 
-## Historical completed source slice
+## Active source slice — Aria2 descriptor-rooted storage I/O
 
-### Removable-media target publication and service-root pinning
+The firmware package builds upstream Aria2 1.37.0 with `trunk/user/aria2/storage-path-confinement.patch`. Service descriptors fd7 and fd9 anchor config/session state and the download root.
 
-- The C media-link publisher now opens `/media`, the exact mountpoint and the fixed service-directory leaf using `openat(O_NOFOLLOW)` descriptors; it preserves `force_first_valid`, rejects cross-device targets and verifies that the visible target name still resolves to the pinned inode when publishing the compatibility link.
-- Transmission validates only the C-managed `/mnt/transmission -> /media/<single-volume>/transmission` link, rejects arbitrary/symlinked volume parents and pins its resolved target on fd 8 for its daemon lifetime.
-- Aria implements the equivalent managed-root check for `/mnt/aria`, pins the resolved root on fd 8, and keeps that descriptor inherited by its daemon. Existing Aria lifecycle and root-symlink regression coverage passed on the b4be storage run before its final checker failure.
+Implemented and covered in the host workflow:
 
-## Active task
+- Download paths: parent components are walked from fd9 with `openat(O_DIRECTORY|O_NOFOLLOW)`; missing parents are created with `mkdirat`; final leaves must be regular files and are opened without following symlinks. Absolute and traversal outputs are rejected.
+- Special files: managed opens are nonblocking before the regular-file check, so FIFOs are rejected without stalling the daemon.
+- Sidecars and sessions: plain `.aria2` progress files, legacy session input, gzip session output, and gzip input lists use the descriptor-rooted fd7/fd9 open path. Stale `__temp` entries are removed via descriptor-relative unlink before atomic publication.
+- DHT: managed cache paths skip path-based `File::mkdirs()`; the pinned stream opener creates missing parents beneath fd7. Unmanaged DHT paths retain their ordinary directory-creation behavior.
+- Rename/removal: managed paths use `renameat`/`unlinkat` relative to pinned parent descriptors; cross-root managed rename fails closed.
+- This checkpoint adds `pinnedpath::utimePath` and routes managed `File::utime` calls through `fstatat(AT_SYMLINK_NOFOLLOW)` and `utimensat(AT_SYMLINK_NOFOLLOW)`. This closes the Last-Modified timestamp path that previously re-resolved a managed download path and could follow a symlink after the preceding `isFile()` check. The host probe checks both successful regular-file timestamp updates and rejection of a symlink to an outside sentinel.
 
-### Validate descriptor-relative Aria2 parent and leaf confinement
+## Exact verification history
 
-- The daemon passes fixed `--dir="$DIR_DL1"` after config parsing; `PREF_DIR` is no longer an initial/per-request/session/RPC override. `--out` and `--index-out` reject absolute and traversal components.
-- The current patch adds a POSIX descriptor-relative output walker for `/proc/self/fd/9/./`: it duplicates inherited fd9, opens every parent with `openat(O_DIRECTORY|O_NOFOLLOW)`, creates missing parents with `mkdirat`, and opens the final regular file with `openat(O_NOFOLLOW)`. Generic non-managed paths retain existing behavior plus leaf no-follow.
-- The host regression passes inherited fd9 as `--dir`, exercises creation of a missing nested directory, rejects a leaf symlink and an intermediate symlink to an external directory, and verifies that no outside file appears.
-- Next: inspect exact-head patch application, configure/build and all host regressions. If PASS, review progress/session metadata writes and legacy session resume. This descriptor walker does not prove immunity to privileged mount/rename races; do not claim a complete filesystem sandbox.
+- `79b0f5830f4592c22039e4f5671af62c72485a02`: parent-directory walker and nested output host regression PASS (Aria2 run #47829475481).
+- `adaf4dde9a4e71da6a778dc24109a6ae43905923`: fixed global `::close(fd)` call; Aria2 build and progress/session metadata symlink tests PASS (run #47835397466).
+- `177aee26dbd03ae220fd1afbf1f3964b133ed406`: plain/gzip sessions, legacy resume, progress metadata and BitTorrent-triggered DHT confinement PASS (run #47839891882, job #146700449151).
+- `24afc226cc975ee9fda6c2d2d3cbde7082270268`: nonblocking FIFO leaf regression and build PASS (run #47840405646).
+- `a585f77959d9b3635026adfa2fc3acbacc56fc4d`: merged DHT patch section and unmanaged-cache compatibility PASS (run #47841486854). The earlier `c92b9c3c24ac21c0b1b9d15ad70e15c6e6fd4910` failed at patch application due a duplicate DHT hunk; this was corrected in `a585...`.
+- Parent `6d7beca8e517a82af08c8788f0e5df0d47ddc989`: added a compressed input-list symlink regression; Aria2 run #47842008526 was still running at checkpoint creation (process lifecycle workflow #47842008497 passed).
+- This checkpoint's Actions are triggered by its own new commit SHA. Check that exact SHA; do not transfer a result from its parent.
+- L3 MIPS/uClibc firmware build: NOT VERIFIED. L4 physical router and mounted-filesystem behavior: NOT VERIFIED.
 
-## Verification boundary
+## Next GPT first task
 
-- Exact SHA `743f0115802e01b6eb34e91c792c2ec4050a97aa`: Aria2 host patch application, configure/compile, safe nested HTTP transfer, traversal rejection and final-leaf symlink regression PASS (run #47826713610, job #146654829351). Its test used a path-valued `--dir`; parent symlink traversal had not yet been covered.
-- Earlier failed Aria2 iterations and the reason for each correction are retained in preceding `dev_log.md` entries. Do not treat those failed runs as current status.
-- The descriptor-relative walker and fd9-based tests in this commit have not yet run in Actions. Exact-head results must verify openat/mkdirat compilation, inherited fd9 handling, missing-parent creation, safe output, leaf symlink and parent symlink rejection.
-- L3: NOT VERIFIED — no complete current MIPS/uClibc firmware/TRX artifact evidence.
-- L4: NOT VERIFIED — no physical router validation; mount/rename races and removable-filesystem semantics remain open.
+1. Fetch live `main` once, then inspect the exact-SHA Actions runs for this checkpoint commit. Require patch application, Aria2 1.37.0 compilation, and the HTTP download/path, FIFO, timestamp-symlink, progress-sidecar, plain/gzip session, legacy input, gzip input symlink, and managed/unmanaged DHT regressions to pass.
+2. If a job fails, inspect that exact job log and repair the observed failure. Do not infer from a different SHA.
+3. If PASS, continue auditing remaining filesystem mutations on managed paths. Keep hardlink and privileged mount/rename race limitations explicit; this is not a complete filesystem sandbox.
+4. Preserve the frozen backup and use small atomic commits on main only.
 
-# Cross-session execution mandate
+## Cross-session execution mandate
 
-Recover once, then execute. Use one atomic main commit per logical multi-file slice: create all blobs, one complete Git tree and one parented commit, then update main with `force:false` and `expected_sha` equal to the fetched parent. Never force-push or modify the frozen backup. On PASS continue; on FAIL inspect the job log and repair; on PENDING continue independent work. Do not ask what to do next.
-
-## Mandatory handoff checkpoint
-
-The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect live main, frozen backup, relevant exact-head Actions and the active task. Record material changes only; if this handoff remains accurate, do not rewrite it. Before context exhaustion, finish the current safe slice and leave exact source SHA/test/CI status. Never create a docs-only follow-up commit merely to chase completed CI.
-
-## Exact first action for the next GPT
-
-1. Check exact-head Aria2 path-confinement workflow. It must parse/apply the full patch, prove the forward second-apply dry-run is rejected and reverse dry-run accepted, compile, and reach the safe nested output and final-leaf-symlink tests.
-2. If nested output still fails, use the newly printed `safe.log` to identify the actual option/path behavior; do not assume the validator caused it without evidence.
-3. After the host regression passes, continue parent-directory symlink/race review. Main-only atomic commits with expected SHA and `force:false`; frozen backup untouched. No physical router validation.
+Recover once, then execute. Do not repeat completed audits, do not ask what to do next, and do not stop at planning. On PASS continue; on FAIL investigate and repair; on PENDING continue independent work. Never claim local MIPS/uClibc or physical-router validation without corresponding evidence.
