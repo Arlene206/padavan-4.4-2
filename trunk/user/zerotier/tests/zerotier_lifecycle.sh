@@ -81,6 +81,18 @@ fail() {
 set -- __test__
 . "$SCRIPT"
 
+TEST_ZEROTIER_EXE="$TEST_TMP/zerotier-one"
+TEST_OTHER_ZEROTIER_EXE="$TEST_TMP/not-zerotier-one"
+TEST_REPLACED_ZEROTIER_EXE="$TEST_TMP/replaced-zerotier-one"
+TEST_REUSED_EXE="$TEST_TMP/reused-process"
+printf '#!/bin/sh\nexit 0\n' > "$TEST_ZEROTIER_EXE"
+printf '#!/bin/sh\nexit 0\n' > "$TEST_OTHER_ZEROTIER_EXE"
+printf '#!/bin/sh\nexit 0\n' > "$TEST_REPLACED_ZEROTIER_EXE"
+printf '#!/bin/sh\nexit 0\n' > "$TEST_REUSED_EXE"
+chmod 700 "$TEST_ZEROTIER_EXE" "$TEST_OTHER_ZEROTIER_EXE" \
+	"$TEST_REPLACED_ZEROTIER_EXE" "$TEST_REUSED_EXE"
+PROG="$TEST_ZEROTIER_EXE"
+
 # Keep a separately callable copy of the production launcher for focused
 # post-readiness failure tests; start_zero() below still uses its test hook.
 sed -n '/^start_instance() {$/,/^}$/p' "$SCRIPT" |
@@ -613,12 +625,31 @@ kill_z || fail "no-process stop returned failure"
 : > "$TEST_KILL_LOG"
 : > "$TEST_SLEEP_LOG"
 test_proc_reset
-test_proc_add 4322 "$TEST_TMP/not-zerotier-one" "$PROG"
+test_proc_add 4322 "$TEST_OTHER_ZEROTIER_EXE" "$TEST_OTHER_ZEROTIER_EXE"
 if ! kill_z; then
 	fail "same-name impostor prevented a confirmed-absent result"
 fi
 [ ! -s "$TEST_KILL_LOG" ] || fail "same-name impostor executable was signalled"
 [ ! -s "$TEST_SLEEP_LOG" ] || fail "same-name impostor caused an unnecessary wait"
+
+# A matching comm/argv with an older executable inode is UNKNOWN, not ABSENT.
+# This covers a daemon whose on-disk binary was replaced while it was running.
+: > "$TEST_KILL_LOG"
+: > "$TEST_SLEEP_LOG"
+test_proc_reset
+test_proc_add 4327 "$TEST_REPLACED_ZEROTIER_EXE" "$PROG" "$config_path"
+if zerotier_process_matches 4327; then
+	fail "replaced executable inode was accepted as the installed daemon"
+else
+	zt_replaced_exe_status=$?
+fi
+[ "$zt_replaced_exe_status" -eq 2 ] || fail "replaced executable inode returned $zt_replaced_exe_status instead of UNKNOWN"
+if kill_z; then
+	fail "stop treated a possibly running replaced ZeroTier image as ABSENT"
+fi
+[ ! -s "$TEST_KILL_LOG" ] || fail "possibly running replaced ZeroTier image was signalled"
+[ ! -s "$TEST_SLEEP_LOG" ] || fail "stop waited after detecting an unknown replaced executable"
+echo "replaced on-disk executable cannot produce a false ABSENT result: PASS"
 
 # An executable match with an unexpected argv[0] is not owned by this launcher.
 : > "$TEST_KILL_LOG"
@@ -710,38 +741,38 @@ echo "invalid procfs task-state bytes fail closed without signalling: PASS"
 test_proc_reset
 test_proc_add 4321 "$PROG" "$PROG" "$config_path" 100
 TEST_REUSE_TRIGGER="$TEST_TMP/zerotier-reuse-trigger"
-TEST_READLINK_COUNT="$TEST_TMP/zerotier-readlink-count"
-export TEST_REUSE_TRIGGER TEST_READLINK_COUNT
+TEST_STAT_COUNT="$TEST_TMP/zerotier-stat-count"
+export TEST_REUSE_TRIGGER TEST_STAT_COUNT
 TEST_REUSE_DURING_SIGNAL_CHECK=1
 export TEST_REUSE_DURING_SIGNAL_CHECK
-readlink() {
+stat() {
 	if [ "$TEST_REUSE_DURING_SIGNAL_CHECK" = 1 ] &&
-	   [ "$#" -eq 1 ] &&
-	   [ "$1" = "$ZT_PROC_ROOT/4321/exe" ]; then
-		zt_test_readlink_count=0
-		[ ! -f "$TEST_READLINK_COUNT" ] || zt_test_readlink_count=$(cat "$TEST_READLINK_COUNT")
-		zt_test_readlink_count=$((zt_test_readlink_count + 1))
-		printf '%s\n' "$zt_test_readlink_count" > "$TEST_READLINK_COUNT"
-		if [ "$zt_test_readlink_count" -eq 3 ] && [ ! -e "$TEST_REUSE_TRIGGER" ]; then
-			zt_test_original_exe=$(/usr/bin/readlink "$1") || return $?
+	   [ "$#" -eq 4 ] && [ "$1" = "-L" ] && [ "$2" = "-c" ] &&
+	   [ "$3" = "%d:%i" ] && [ "$4" = "$ZT_PROC_ROOT/4321/exe" ]; then
+		zt_test_stat_count=0
+		[ ! -f "$TEST_STAT_COUNT" ] || zt_test_stat_count=$(cat "$TEST_STAT_COUNT")
+		zt_test_stat_count=$((zt_test_stat_count + 1))
+		printf '%s\n' "$zt_test_stat_count" > "$TEST_STAT_COUNT"
+		if [ "$zt_test_stat_count" -eq 3 ] && [ ! -e "$TEST_REUSE_TRIGGER" ]; then
+			zt_test_original_exe=$(/usr/bin/stat -L -c '%d:%i' "$4") || return $?
 			: > "$TEST_REUSE_TRIGGER"
 			printf '4321 (zerotier-one) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 101\n' > "$ZT_PROC_ROOT/4321/stat"
-			ln -sfn "$TEST_TMP/reused-process" "$1"
+			ln -sfn "$TEST_REUSED_EXE" "$4"
 			printf '%s\n' "$zt_test_original_exe"
 			return 0
 		fi
 	fi
-	/usr/bin/readlink "$@"
+	/usr/bin/stat "$@"
 }
 if kill_z; then
 	fail "PID reuse during signal-time executable lookup was accepted"
 fi
 [ -e "$TEST_REUSE_TRIGGER" ] || fail "PID reuse was not injected during signal-time executable lookup"
-[ "$(cat "$TEST_READLINK_COUNT")" -eq 3 ] || fail "signal-time matcher was not reached exactly once"
+[ "$(cat "$TEST_STAT_COUNT")" -eq 3 ] || fail "signal-time executable stat probe was not reached exactly once"
 [ ! -s "$TEST_KILL_LOG" ] || fail "reused PID received TERM or KILL after mixed procfs observations"
 [ "$(awk '{print $NF}' "$ZT_PROC_ROOT/4321/stat")" = 101 ] || fail "replacement start_time was not installed"
-unset -f readlink
-unset TEST_REUSE_DURING_SIGNAL_CHECK TEST_REUSE_TRIGGER TEST_READLINK_COUNT
+unset -f stat
+unset TEST_REUSE_DURING_SIGNAL_CHECK TEST_REUSE_TRIGGER TEST_STAT_COUNT
 
 # execve preserves PID/start_time. Change executable and argv after the
 # first cmdline snapshot but before the matcher returns; the second procfs
@@ -752,24 +783,26 @@ for TEST_EXEC_MODE in executable argv executable-same-argv; do
 	test_proc_reset
 	test_proc_add 4321 "$PROG" "$PROG" "$config_path" 100
 	printf 'replacement image\n' > "$TEST_TMP/reexec-process"
+	chmod 700 "$TEST_TMP/reexec-process"
 	TEST_EXEC_READY="$TEST_TMP/zerotier-exec-ready"
 	TEST_EXEC_TRIGGER="$TEST_TMP/zerotier-exec-trigger"
-	TEST_READLINK_COUNT="$TEST_TMP/zerotier-exec-readlink-count"
+	TEST_STAT_COUNT="$TEST_TMP/zerotier-exec-stat-count"
 	TEST_TR_COUNT="$TEST_TMP/zerotier-exec-tr-count"
 	TEST_FINAL_EXE_MUTATION="$TEST_TMP/zerotier-final-exe-mutation"
-	export TEST_EXEC_MODE TEST_EXEC_READY TEST_EXEC_TRIGGER TEST_READLINK_COUNT TEST_TR_COUNT TEST_FINAL_EXE_MUTATION
-	readlink() {
-		if [ "$TEST_EXEC_MODE" != "" ] && [ "$#" -eq 1 ] &&
-		   [ "$1" = "$ZT_PROC_ROOT/4321/exe" ]; then
-			zt_test_readlink_count=0
-			[ ! -f "$TEST_READLINK_COUNT" ] || zt_test_readlink_count=$(cat "$TEST_READLINK_COUNT")
-			zt_test_readlink_count=$((zt_test_readlink_count + 1))
-			printf '%s\n' "$zt_test_readlink_count" > "$TEST_READLINK_COUNT"
-			if [ "$zt_test_readlink_count" -eq 3 ]; then
+	export TEST_EXEC_MODE TEST_EXEC_READY TEST_EXEC_TRIGGER TEST_STAT_COUNT TEST_TR_COUNT TEST_FINAL_EXE_MUTATION
+	stat() {
+		if [ "$TEST_EXEC_MODE" != "" ] && [ "$#" -eq 4 ] &&
+		   [ "$1" = "-L" ] && [ "$2" = "-c" ] && [ "$3" = "%d:%i" ] &&
+		   [ "$4" = "$ZT_PROC_ROOT/4321/exe" ]; then
+			zt_test_stat_count=0
+			[ ! -f "$TEST_STAT_COUNT" ] || zt_test_stat_count=$(cat "$TEST_STAT_COUNT")
+			zt_test_stat_count=$((zt_test_stat_count + 1))
+			printf '%s\n' "$zt_test_stat_count" > "$TEST_STAT_COUNT"
+			if [ "$zt_test_stat_count" -eq 3 ]; then
 				: > "$TEST_EXEC_READY"
 			fi
 		fi
-		/usr/bin/readlink "$@"
+		/usr/bin/stat "$@"
 	}
 	sed() {
 		if [ -e "$TEST_EXEC_READY" ] && [ ! -e "$TEST_EXEC_TRIGGER" ] &&
@@ -804,18 +837,18 @@ for TEST_EXEC_MODE in executable argv executable-same-argv; do
 	[ -e "$TEST_EXEC_READY" ] || fail "signal-time executable matcher did not reach the post-snapshot race"
 	[ -e "$TEST_EXEC_TRIGGER" ] || fail "post-snapshot $TEST_EXEC_MODE mutation was not injected"
 	if [ "$TEST_EXEC_MODE" = executable-same-argv ]; then
-		[ "$(cat "$TEST_READLINK_COUNT")" -eq 4 ] || fail "same-argv replacement did not reach the final executable probe"
+		[ "$(cat "$TEST_STAT_COUNT")" -eq 4 ] || fail "same-argv replacement did not reach the final executable probe"
 		[ -e "$TEST_FINAL_EXE_MUTATION" ] || fail "same-argv executable-only replacement was not injected after the final argv snapshot"
 	else
-		[ "$(cat "$TEST_READLINK_COUNT")" -eq 3 ] || fail "argv replacement should stop before the final executable probe"
+		[ "$(cat "$TEST_STAT_COUNT")" -eq 3 ] || fail "argv replacement should stop before the final executable probe"
 	fi
 	[ ! -s "$TEST_KILL_LOG" ] || fail "post-snapshot $TEST_EXEC_MODE change was signalled"
 	[ "$(awk '{print $NF}' "$ZT_PROC_ROOT/4321/stat")" = 100 ] || fail "execve fixture unexpectedly changed process start_time"
 	echo "post-snapshot $TEST_EXEC_MODE change cannot authorize a signal: PASS"
-	unset -f readlink sed tr
-	rm -f "$TEST_EXEC_READY" "$TEST_EXEC_TRIGGER" "$TEST_READLINK_COUNT" "$TEST_TR_COUNT" "$TEST_FINAL_EXE_MUTATION"
+	unset -f stat sed tr
+	rm -f "$TEST_EXEC_READY" "$TEST_EXEC_TRIGGER" "$TEST_STAT_COUNT" "$TEST_TR_COUNT" "$TEST_FINAL_EXE_MUTATION"
 done
-unset TEST_EXEC_MODE TEST_EXEC_READY TEST_EXEC_TRIGGER TEST_READLINK_COUNT TEST_TR_COUNT TEST_FINAL_EXE_MUTATION
+unset TEST_EXEC_MODE TEST_EXEC_READY TEST_EXEC_TRIGGER TEST_STAT_COUNT TEST_TR_COUNT TEST_FINAL_EXE_MUTATION
 
 # A non-directory proc root is UNKNOWN and must block every signal.
 : > "$TEST_KILL_LOG"

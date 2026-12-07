@@ -1883,6 +1883,16 @@ zerotier_read_process_start_time() {
 	printf '%s\n' "$2"
 }
 
+# Read a stable filesystem identity with formatted stat dereference output.
+zerotier_read_file_identity() {
+	[ "$#" -eq 1 ] || return 2
+	zt_file_identity=$(stat -L -c '%d:%i' "$1" 2>/dev/null) || return 2
+	case "$zt_file_identity" in
+		''|*[!0-9:]*|:*|*:|*:*:*) return 2 ;;
+	esac
+	printf '%s\n' "$zt_file_identity"
+}
+
 # Match only the daemon executable started by this launcher. pidof/killall
 # operate on the mutable comm name and can signal unrelated same-name processes.
 zerotier_process_matches() {
@@ -1894,7 +1904,7 @@ zerotier_process_matches() {
 	[ -d "$zt_match_proc_dir" ] || return 1
 
 	# /proc/PID/stat, exe and cmdline are separate observations. Capture
-	# start_time before either link/argv lookup and reject a mixed PID identity.
+	# start_time before executable/argv lookup and reject a mixed PID identity.
 	zt_match_start_before=$(zerotier_read_process_start_time "$zt_match_pid") || return $?
 
 	zt_match_exe_path="$zt_match_proc_dir/exe"
@@ -1906,16 +1916,31 @@ zerotier_process_matches() {
 		fi
 		return 2
 	fi
-	if zt_match_exe=$(readlink "$zt_match_exe_path" 2>/dev/null); then
+	if zt_match_exe=$(zerotier_read_file_identity "$zt_match_exe_path"); then
 		:
 	else
 		[ -d "$zt_match_proc_dir" ] || return 1
 		return 2
 	fi
-	case "$zt_match_exe" in
-		"$PROG"|"$PROG (deleted)") ;;
-		*) return 1 ;;
-	esac
+	zt_match_exe_matches=0
+	if zt_match_expected_exe=$(zerotier_read_file_identity "$PROG"); then
+		:
+	else
+		return 2
+	fi
+	if [ "$zt_match_exe" = "$zt_match_expected_exe" ]; then
+		zt_match_exe_matches=1
+	else
+		# A daemon may still be running from an executable that was replaced
+		# or unlinked on disk. If comm still identifies ZeroTier, inspect argv
+		# and return UNKNOWN rather than falsely claiming it is absent.
+		if zt_match_comm=$(cat "$zt_match_proc_dir/comm" 2>/dev/null); then
+			[ "$zt_match_comm" = "zerotier-one" ] || return 1
+		else
+			[ -d "$zt_match_proc_dir" ] || return 1
+			return 2
+		fi
+	fi
 	zt_match_cmdline="$zt_match_proc_dir/cmdline"
 	if [ ! -f "$zt_match_cmdline" ] || [ ! -r "$zt_match_cmdline" ]; then
 		[ -d "$zt_match_proc_dir" ] || return 1
@@ -1948,6 +1973,9 @@ zerotier_process_matches() {
 	zt_match_argv0=$(printf '%s\n' "$zt_match_cmdline_text" | sed -n '1p') || return 2
 	zt_match_argv1=$(printf '%s\n' "$zt_match_cmdline_text" | sed -n '2p') || return 2
 	[ "$zt_match_argv0" = "$PROG" ] && [ "$zt_match_argv1" = "$config_path" ] || return 1
+	# Matching comm/argv with a different executable inode may be the old
+	# daemon after an on-disk update. It is unsafe to signal or call absent.
+	[ "$zt_match_exe_matches" -eq 1 ] || return 2
 
 	zt_match_start_after=$(zerotier_read_process_start_time "$zt_match_pid") || return $?
 	[ "$zt_match_start_after" = "$zt_match_start_before" ] || return 2
@@ -1971,13 +1999,19 @@ zerotier_process_matches() {
 	[ "$zt_match_cmdline_final" = "$zt_match_cmdline_text" ] || return 2
 	# Recheck the image after argv: execve may preserve PID/start_time and argv
 	# while replacing only the executable between procfs observations.
-	if zt_match_exe_verified=$(readlink "$zt_match_exe_path" 2>/dev/null); then
+	if zt_match_exe_verified=$(zerotier_read_file_identity "$zt_match_exe_path"); then
 		:
 	else
 		[ -d "$zt_match_proc_dir" ] || return 1
 		return 2
 	fi
+	if zt_match_expected_exe_verified=$(zerotier_read_file_identity "$PROG"); then
+		:
+	else
+		return 2
+	fi
 	[ "$zt_match_exe_verified" = "$zt_match_exe" ] || return 2
+	[ "$zt_match_exe_verified" = "$zt_match_expected_exe_verified" ] || return 2
 	zt_match_start_final=$(zerotier_read_process_start_time "$zt_match_pid") || return $?
 	[ "$zt_match_start_final" = "$zt_match_start_after" ] || return 2
 	return 0

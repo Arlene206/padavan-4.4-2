@@ -136,6 +136,7 @@ route_state_clear_body = function_body(script, "zerotier_static_route_state_clea
 route_replay_body = function_body(script, "zerotier_replay_firewall_state()")
 
 process_start_time_body = function_body(script, "zerotier_read_process_start_time()")
+process_file_identity_body = function_body(script, "zerotier_read_file_identity()")
 process_matches_body = function_body(script, "zerotier_process_matches()")
 process_pids_body = function_body(script, "zerotier_process_pids()")
 process_state_body = function_body(script, "zerotier_process_state()")
@@ -146,30 +147,44 @@ require('while [ "$zerotier_wait" -lt 5 ]; do' in wait_body and
 identity_initial_stat = process_matches_body.index(
         'zerotier_read_process_start_time "$zt_match_pid"'
 )
-identity_exe = process_matches_body.index('readlink "$zt_match_exe_path"')
-identity_cmdline = process_matches_body.index('"$zt_match_cmdline"')
+identity_exe = process_matches_body.index(
+        'zt_match_exe=$(zerotier_read_file_identity "$zt_match_exe_path")'
+)
+identity_expected_exe = process_matches_body.index(
+        'zt_match_expected_exe=$(zerotier_read_file_identity "$PROG")'
+)
+identity_cmdline = process_matches_body.index('zt_match_cmdline="$zt_match_proc_dir/cmdline"')
 identity_middle_stat = process_matches_body.index(
         'zt_match_start_after=$(zerotier_read_process_start_time'
 )
 identity_final_cmdline = process_matches_body.index('zt_match_cmdline_final=$(tr')
-identity_final_exe = process_matches_body.index('zt_match_exe_verified=$(readlink')
+identity_final_exe = process_matches_body.index(
+        'zt_match_exe_verified=$(zerotier_read_file_identity "$zt_match_exe_path")'
+)
+identity_final_expected_exe = process_matches_body.index(
+        'zt_match_expected_exe_verified=$(zerotier_read_file_identity "$PROG")'
+)
 identity_final_stat = process_matches_body.rindex(
         'zerotier_read_process_start_time "$zt_match_pid"'
 )
 require('field[1] !~ /^[RSDZTtXxKWPI]$/' in process_start_time_body and
         'field[20] !~ /^[0-9]+$/' in process_start_time_body and
+        "stat -L -c '%d:%i'" in process_file_identity_body and
+        'case "$zt_file_identity" in' in process_file_identity_body and
         process_matches_body.count('zerotier_read_process_start_time "$zt_match_pid"') == 3 and
-        identity_initial_stat < identity_exe < identity_cmdline < identity_middle_stat <
-        identity_final_cmdline < identity_final_exe < identity_final_stat and
+        identity_initial_stat < identity_exe < identity_expected_exe < identity_cmdline <
+        identity_middle_stat < identity_final_cmdline < identity_final_exe <
+        identity_final_expected_exe < identity_final_stat and
         '[ "$zt_match_start_after" = "$zt_match_start_before" ] || return 2' in process_matches_body and
+        '[ "$zt_match_exe" = "$zt_match_expected_exe" ]' in process_matches_body and
+        '[ "$zt_match_exe_matches" -eq 1 ] || return 2' in process_matches_body and
         '[ "$zt_match_exe_verified" = "$zt_match_exe" ] || return 2' in process_matches_body and
+        '[ "$zt_match_exe_verified" = "$zt_match_expected_exe_verified" ] || return 2' in process_matches_body and
         '[ "$zt_match_cmdline_final" = "$zt_match_cmdline_text" ] || return 2' in process_matches_body and
-        'readlink "$zt_match_exe_path"' in process_matches_body and
-        'case "$zt_match_exe" in' in process_matches_body and
-        '"$PROG"' in process_matches_body and
+        'readlink' not in script and 'readlink' not in test and
         'wc -l < "$zt_match_cmdline"' in process_matches_body and
         'case "$zt_match_newline_count" in' in process_matches_body and
-        r"tr '\000' '\n'" in process_matches_body and
+        r"tr '\\000' '\\n'" in process_matches_body and
         '[ "$zt_match_argv0" = "$PROG" ]' in process_matches_body and
         '[ "$zt_match_argv1" = "$config_path" ]' in process_matches_body and
         'zt_match_comm=$(cat "$zt_match_proc_dir/comm" 2>/dev/null)' in process_matches_body and
@@ -178,8 +193,11 @@ require('field[1] !~ /^[RSDZTtXxKWPI]$/' in process_start_time_body and
         "execve preserves PID/start_time" in test and
         "for TEST_EXEC_MODE in executable argv executable-same-argv" in test and
         "same-argv executable-only replacement was not injected" in test and
-        "post-snapshot $TEST_EXEC_MODE change was signalled" in test,
-        "process identity must reject mixed pre/post procfs observations and embedded-newline argv spoofing")
+        "post-snapshot $TEST_EXEC_MODE change was signalled" in test and
+        "replaced on-disk executable cannot produce a false ABSENT result" in test and
+        "TEST_STAT_COUNT" in test and "zerotier-stat-count" in test and
+        "TEST_ZEROTIER_EXE" in test,
+        "process identity must validate executable device/inode across pre/post procfs observations and fail closed after on-disk replacement")
 require('"$ZT_PROC_ROOT"/[0-9]*' in process_pids_body and
         'zerotier_process_matches "$zt_scan_pid"' in process_pids_body and
         'return 2' in process_pids_body and
@@ -1025,8 +1043,10 @@ lock_run = shell_function_body(script, "zerotier_lifecycle_lock_run()")
 locked_action = shell_function_body(script, "zerotier_lifecycle_locked_action()")
 read_enable = shell_function_body(script, "zerotier_read_enable_state()")
 start_instance = shell_function_body(script, "start_instance()")
-require("CONFIG_FLOCK=y" in busybox_config and "CONFIG_STAT=y" in busybox_config,
-        "the target BusyBox build must include flock and stat for fail-closed lifecycle locking")
+require("CONFIG_FLOCK=y" in busybox_config and "CONFIG_STAT=y" in busybox_config and
+        "CONFIG_FEATURE_STAT_FORMAT=y" in busybox_config and
+        "# CONFIG_READLINK is not set" in busybox_config,
+        "the target BusyBox build must include formatted stat, omit readlink and retain fail-closed lifecycle locking")
 require("ZT_LIFECYCLE_LOCK_FILE=${ZT_LIFECYCLE_LOCK_FILE:-/tmp/.zerotier.lifecycle.lock}" in script,
         "ZeroTier must use the stable /tmp lifecycle lock path")
 require('(umask 077; set -C; : > "$zt_lock_file")' in lock_prepare and
