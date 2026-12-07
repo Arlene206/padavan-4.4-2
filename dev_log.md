@@ -1,3 +1,11 @@
+## 2026-12-07 — Fix POSIX case-pattern continuation in AdGuardHome stat check
+
+- Exact-head AdGuardHome process-identity run #47735146836 and config-security run #47735146918 both failed at the initial `sh -n` gate: the two accepted BusyBox `stat %N` patterns had been split across lines after `|` without a POSIX line continuation.
+- Consolidated the two case alternatives onto one valid POSIX shell pattern line. The underlying BusyBox-stat conversion and PID-reuse/exec-race regression remain unchanged.
+- Parent main SHA: `de3bd7a4c5c0395275ae10866d2f16dc8a859fb3`. Exact-head shell syntax and process-identity Actions must pass before treating the compatibility fix as verified. No local shell test or firmware build is claimed.
+
+---
+
 ## 2026-12-07 — Remove disabled BusyBox readlink dependency from AdGuardHome identity
 
 - The XY-C1 BusyBox configuration explicitly sets `# CONFIG_READLINK is not set`, while `CONFIG_STAT=y` and `CONFIG_FEATURE_STAT_FORMAT=y` are enabled. AdGuardHome's process-identity helper still invoked the missing external `readlink` applet twice for `/proc/PID/exe`, making a live daemon appear UNKNOWN on target firmware.

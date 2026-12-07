@@ -803,8 +803,7 @@ adg_process_identity() {
     return 2
   }
   case "$adg_identity_exe" in
-    "'$adg_identity_dir/exe' -> '$ADG_EXECUTABLE'"|
-    "'$adg_identity_dir/exe' -> '$ADG_EXECUTABLE (deleted)'") ;;
+    "'$adg_identity_dir/exe' -> '$ADG_EXECUTABLE'"|"'$adg_identity_dir/exe' -> '$ADG_EXECUTABLE (deleted)'") ;;
     *) return 1 ;;
   esac
 

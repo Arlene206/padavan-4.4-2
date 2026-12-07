@@ -3,16 +3,16 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Live `main` immediately before this AdGuardHome compatibility fix: `23d0e20837d5f76dc11ba98cd8648b86a0a46b05`.
+- Live `main` immediately before this POSIX syntax repair: `de3bd7a4c5c0395275ae10866d2f16dc8a859fb3`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (unchanged; never modify).
-- Root `dev_log.md` had 93 dated records before this commit and will have 94 after it.
+- Root `dev_log.md` had 94 dated records before this commit and will have 95 after it.
 - No local checkout/compiler is available; local shell tests and firmware builds are NOT RUN.
 
 ## Active task
 
-- AdGuardHome process identity had two external `readlink /proc/PID/exe` calls despite the XY-C1 BusyBox configuration disabling `CONFIG_READLINK`; this makes otherwise-live daemon identity checks UNKNOWN on firmware. Replaced them with enabled BusyBox `stat -c '%N'`, preserving exact procfs link path/target matching and second-sample execve race detection.
-- Updated the host regression to simulate BusyBox stat output, assert the applet config, fail if production calls shell readlink, and cover PID reuse plus executable-symlink replacement between samples. Exact-head validation is pending.
-- The preceding SQM lifecycle change `e4378e8440519a4de3d24ec61c94d481f4702d86` passed its dedicated SQM run #47734468453. A checker-only SQM contract repair `23d0e20837d5f76dc11ba98cd8648b86a0a46b05` fixed the stale rollback-order assertion; Process #47734850971 and XY-C1 #47734851999 reruns were in progress at last inspection.
+- AdGuardHome process identity no longer calls the disabled BusyBox `readlink` applet. It uses the enabled `stat -c '%N'` format to validate both the procfs symlink path and executable target, with a second sample to reject execve races. The test simulates BusyBox output, asserts the XY-C1 applet config, and injects PID reuse and symlink changes.
+- The first exact run exposed a POSIX syntax error in the new `case` alternatives: the line break after `|` had no continuation. This checker-only source syntax correction keeps both alternatives together; rerun of the AdGuardHome shell syntax and process identity Actions is required.
+- SQM state preservation is covered by exact-SHA dedicated workflow PASS on `e4378e8440519a4de3d24ec61c94d481f4702d86`; a follow-up corrected the shared firmware-update/SQM checker in `23d0e20837d5f76dc11ba98cd8648b86a0a46b05`.
 
 ## Completed engineering slices
 
@@ -28,9 +28,11 @@
 
 ## Verification boundary
 
-- SQM QoS lifecycle #47734468453, AI handoff #47734468501 and Process lifecycle inventory #47734468472: **PASS** on `e4378e8440519a4de3d24ec61c94d481f4702d86`.
-- Process lifecycle #47734468502 and XY-C1 #47734468538 failed on `e4378e8` because a shared firmware-update checker expected a standalone `sqm_stop` call. Checker-only follow-up `23d0e20837d5f76dc11ba98cd8648b86a0a46b05` updated the assertion; Process #47734850971 and XY-C1 #47734851999 were running on that SHA at the last check.
-- The AdGuardHome BusyBox-stat identity replacement needs exact-head process-identity validation. No local shell test, MIPS build or physical-router test was run. Firmware L3 requires same-SHA Build + TRX + non-empty artifact; L4 remains NOT VERIFIED.
+- SQM QoS lifecycle #47734468453, AI handoff #47734468501 and Process inventory #47734468472: **PASS** on exact SHA `e4378e8440519a4de3d24ec61c94d481f4702d86`.
+- The shared firmware-update checker follow-up `23d0e20837d5f76dc11ba98cd8648b86a0a46b05` has Process #47734850971 **FAIL** on the AP monitor test (the test defined but never invoked its extracted snapshot function); XY-C1 #47734851999 was still running at last check.
+- AdGuardHome process identity #47735146836 and config security #47735146918 **FAIL** on `de3bd7a` at POSIX shell syntax check; this commit repairs the invalid multiline case pattern and must be verified by exact-head reruns.
+- Process inventory run #47735146830 **PASS** on `de3bd7a`; AI handoff #47735147040 and unrelated MiniUPnP/802.1x workflows also passed. XY-C1 #47735146828 was still running; do not claim L3 until build/TRX/artifact gates all pass on one SHA.
+- No local shell test, MIPS build or physical-router test was run. L4 remains NOT VERIFIED.
 
 ## Cross-session execution mandate
 
@@ -42,15 +44,17 @@ The checkpoint is mandatory; a document edit is conditional. Before context exha
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and frozen backup; verify backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-2. Inspect exact-head AdGuardHome process-identity, Process lifecycle and XY-C1 Actions for this commit; diagnose any deterministic failure from the logs.
-3. Check Process #47734850971 and XY-C1 #47734851999 on `23d0e208`; they were still running at last inspection.
-4. Continue another distinct caller-backed stability/security defect with a full atomic Git tree/commit and expected-SHA non-forced update.
-5. Do not claim local tests, firmware L3 or router L4 without evidence.
+1. Fetch live `main` and the frozen backup; confirm backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+2. Inspect AdGuardHome process-identity and config-security exact-head Actions after the POSIX case correction; repair any deterministic failure from their job logs.
+3. Continue fixing the AP monitor regression-test invocation: the extracted `ap_refresh_scan_process_counts` function must be explicitly invoked inside the simulated bash subshell so the one-`ps` assertion measures an actual scan, then rerun Process lifecycle regression.
+4. Check XY-C1 #47735146828 and #47734851999 for same-SHA build/TRX/artifact completion; do not wait idle for pending builds.
+5. Keep later work source-backed, atomic, and validated on exact SHAs; no L3/L4 claims without evidence.
 
 ## Recent main-branch Actions
 
-#47734468453 SQM QoS lifecycle: PASS on `e4378e8440519a4de3d24ec61c94d481f4702d86`.
-#47734468501 AI handoff docs and #47734468472 Process inventory: PASS on `e4378e8440519a4de3d24ec61c94d481f4702d86`.
-#47734468502 Process lifecycle and #47734468538 XY-C1: stale firmware-update/SQM checker assertion failed on `e4378e8`; XY build gate was not reached.
-#23d0e208 checker-only SQM assertion repair: Process #47734850971 and XY-C1 #47734851999 were in progress at last check.
+#47735146836 AdGuardHome process identity: completed/failure on `de3bd7a4c5c0395275ae10866d2f16dc8a859fb3`; POSIX shell syntax issue in case alternatives, corrected in this commit.
+#47735146918 AdGuardHome config security: completed/failure on `de3bd7a4c5c0395275ae10866d2f16dc8a859fb3`; same initial shell syntax gate.
+#47735146830 Process inventory: completed/success on `de3bd7a4c5c0395275ae10866d2f16dc8a859fb3`.
+#47735147040 AI handoff documentation: completed/success on `de3bd7a4c5c0395275ae10866d2f16dc8a859fb3`.
+#47735146828 XY-C1 Firmware Validation: in_progress on `de3bd7a4c5c0395275ae10866d2f16dc8a859fb3`; build/TRX/artifact not yet confirmed.
+#47734850971 Process lifecycle regression: completed/failure on `23d0e20837d5f76dc11ba98cd8648b86a0a46b05`; AP one-ps snapshot test failed because extracted helper was not invoked.
