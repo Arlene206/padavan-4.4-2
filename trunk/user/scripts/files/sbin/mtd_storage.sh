@@ -505,11 +505,14 @@ func_load()
 		logger -t "Storage load" "Cannot allocate private storage load directory"
 		return 1
 	fi
-	if ! tar xf "$tmp" -C "$load_storage" 2>/dev/null; then
+	# A bounded tar stream can still declare a sparse/oversized member.
+	# Apply the same 8 MiB file-size ceiling used by HTTP restore to every
+	# extracted regular file before the staged tree can be published.
+	if ! (ulimit -f "$load_max_blocks" && tar xf "$tmp" -C "$load_storage" 2>/dev/null); then
 		result=1
 		rm -rf "$load_storage"
 		rm -f "$tmp"
-		logger -t "Storage load" "Unable to extract storage archive from MTD partition: $mtd_part_dev"
+		logger -t "Storage load" "Unable to extract bounded storage archive from MTD partition: $mtd_part_dev"
 		return 1
 	fi
 	# MTD boot snapshots and HTTP restore archives share the same required

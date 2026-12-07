@@ -62,6 +62,21 @@ EOF
 cat > "$sandbox/bin/tar" <<'EOF'
 #!/bin/sh
 printf '%s\n' "$*" >> "$TAR_LOG"
+printf '%s\n' "$(ulimit -f)" >> "$TAR_LIMIT_LOG"
+if [ "${TAR_OVERSIZE:-0}" = 1 ]; then
+	target=
+	want_target=0
+	for arg do
+		if [ "$want_target" = 1 ]; then target=$arg; want_target=0
+		elif [ "$arg" = "-C" ]; then want_target=1
+		fi
+	done
+	[ -n "$target" ] || exit 99
+	printf '%s\n' '#!/bin/sh' > "$target/start_script.sh"
+	chmod 755 "$target/start_script.sh" || exit 98
+	dd if=/dev/zero of="$target/oversized.conf" bs=8388609 count=1 2>/dev/null
+	exit $?
+fi
 if [ "${TAR_FAIL:-0}" = 1 ]; then
 	target=
 	want_target=0
@@ -94,9 +109,10 @@ exec /bin/mv "$@"
 EOF
 chmod +x "$sandbox/bin/logger" "$sandbox/bin/rm" "$sandbox/bin/bzcat" "$sandbox/bin/tar" "$sandbox/bin/mv"
 export REAL_RM="$real_rm" PATH="$sandbox/bin:$PATH" BZCAT_FIXTURE="$sandbox/full.tar"
-export TAR_LOG="$sandbox/tar.log" REAL_TAR="$real_tar" MV_COUNT_FILE="$sandbox/mv-count"
+export TAR_LOG="$sandbox/tar.log" TAR_LIMIT_LOG="$sandbox/tar-limit.log" REAL_TAR="$real_tar" MV_COUNT_FILE="$sandbox/mv-count"
 export BZCAT_LOG="$sandbox/bzcat.log"
 : > "$BZCAT_LOG"
+: > "$TAR_LIMIT_LOG"
 
 run_load()
 {
@@ -251,6 +267,16 @@ if run_load; then echo "MTD archive with symlinked start_script.sh unexpectedly 
 assert_old_storage
 
 export BZCAT_FIXTURE="$sandbox/full.tar"
+# A tiny archive can declare a regular file larger than the decompressed tar.
+# The extraction child must inherit the same 8 MiB RLIMIT_FSIZE as HTTP restore.
+export TAR_FAIL=0 TAR_OVERSIZE=1 BZCAT_STATUS=0 BZCAT_EMPTY=0
+if run_load; then
+	echo "MTD load extracted a tar member larger than the per-file limit" >&2
+	exit 1
+fi
+assert_old_storage
+unset TAR_OVERSIZE
+
 # A storage directory reappearing at publish time must not capture the extracted tree.
 : > "$MV_COUNT_FILE"
 MV_RACE_DEST="$sandbox/etc/storage"
@@ -296,6 +322,16 @@ done < "$BZCAT_LOG"
 	echo "MTD index >=100 was truncated: $(cat "$BZCAT_LOG")" >&2
 	exit 1
 }
+[ -s "$TAR_LIMIT_LOG" ] || {
+	echo "MTD tar extraction did not record its inherited file-size limit" >&2
+	exit 1
+}
+while IFS= read -r tar_file_limit; do
+	[ "$tar_file_limit" = "16384" ] || {
+		echo "MTD tar extraction inherited unexpected file-size limit: $tar_file_limit" >&2
+		exit 1
+	}
+done < "$TAR_LIMIT_LOG"
 # A symlinked /etc/storage path must not redirect privileged fill writes.
 mkdir -p "$sandbox/outside-storage"
 "$real_rm" -rf "$sandbox/etc/storage"

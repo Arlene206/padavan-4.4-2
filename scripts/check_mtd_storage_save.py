@@ -89,6 +89,8 @@ assert load_match is not None, "func_load() definition missing"
 load = load_match.group(1)
 assert "local load_max_blocks=16384" in load
 assert 'ulimit -f "$load_max_blocks"' in load
+assert 'if ! (ulimit -f "$load_max_blocks" && tar xf "$tmp" -C "$load_storage" 2>/dev/null); then' in load
+assert "Unable to extract bounded storage archive" in load
 assert load.count("func_mtd_partition_is_erased") == 2
 assert '[ -L "$load_storage/start_script.sh" ] || [ ! -f "$load_storage/start_script.sh" ];' in load
 assert "Invalid start_script.sh in MTD storage archive" in load
@@ -97,6 +99,10 @@ assert "MTD archive with symlinked start_script.sh unexpectedly loaded" in load_
 assert 'cmp -s "$mtd_part_dev" "$erased_tmp"' in source
 assert 'bs="$mtd_part_size" count=1' in source
 assert "BZCAT_OVERSIZE=1" in load_test
+assert "TAR_OVERSIZE=1" in load_test
+assert "TAR_LIMIT_LOG" in load_test
+assert "MTD load extracted a tar member larger than the per-file limit" in load_test
+assert '[ "$tar_file_limit" = "16384" ]' in load_test
 assert "corrupt non-empty MTD unexpectedly loaded" in load_test
 assert "only this exact state may release the lock" in load_test
 assert 'while IFS= read -r mtd_read_arg; do' in load_test

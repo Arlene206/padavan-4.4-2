@@ -1,3 +1,12 @@
+## 2026-12-07 — Bound individual files during MTD boot archive extraction
+
+- A caller-backed comparison found an asymmetry in `mtd_storage.sh`: HTTP restore already ran `tar xf` under an 8 MiB `RLIMIT_FSIZE`, because a compact tar header can declare a sparse/oversized member even when the decompressed archive itself is small. MTD boot load limited `bzcat` output to 8 MiB but invoked `tar xf` without a per-file limit, so a small/corrupt flash archive could still cause a very large staged file to be created on the RAM-backed filesystem before the storage tree was validated and published.
+- Wrapped MTD boot extraction in the same `ulimit -f "$load_max_blocks"` (16,384 512-byte blocks) used for decompression. Extraction failure cleans the private staging directory and leaves the previous live storage tree, hash checkpoint and save lock intact.
+- Extended `mtd_storage_load_transaction.sh` with a fake tar member that creates a required `start_script.sh` plus an 8 MiB + 1 byte regular file. The test asserts tar inherits the 16,384-block limit and that oversized extraction fails without replacing the old storage tree. Updated `check_mtd_storage_save.py` to pin both source and regression contract. Existing MTD workflow path filters already include all four changed files.
+- Parent main: `f5c6829a2aca991b01d21e4511682cf6aa85e98f`. Exact-head MTD workflow and XY-C1 firmware Actions must verify this slice; no local shell test or target-router result is claimed.
+
+---
+
 ## 2026-12-07 — Preserve lifecycle notification errno after snapshot release
 
 - A caller-backed review found that `service_lifecycle_notify()` returned failure results from its preflight/signal transaction, then released captured process snapshots without saving errno. The stop wrapper already preserved errno across the same release path, but the notification wrapper did not. A release callback or allocator cleanup could therefore replace the intended `EAGAIN` (new process identity) or validation errno before callers inspected it.
