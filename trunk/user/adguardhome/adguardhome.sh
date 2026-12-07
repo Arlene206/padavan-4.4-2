@@ -762,37 +762,26 @@ adg_process_cmdline_matches() {
   adg_cmdline_config="${ADG_CONFIG_FILE:-/etc/storage/adg.sh}"
   adg_cmdline_executable=${ADG_EXECUTABLE##*/}
 
-  # /proc/PID/cmdline is a NUL-delimited byte sequence, not newline-delimited
-  # text. Hex-encode both sides so an embedded newline inside one argv value
-  # cannot impersonate several argument boundaries.
-  if adg_cmdline_dump=$(od -An -v -tx1 "$adg_cmdline_dir/cmdline" 2>/dev/null); then
+  # BusyBox hexdump is enabled on this board; od is deliberately omitted.
+  # A one-byte format preserves every NUL delimiter and embedded newline.
+  if adg_cmdline_dump=$(hexdump -v -e '1/1 "%02x"' "$adg_cmdline_dir/cmdline" 2>/dev/null); then
     :
   else
     [ -d "$adg_cmdline_dir" ] && return 2
     return 1
   fi
-  if adg_cmdline_hex=$(printf '%s' "$adg_cmdline_dump" | tr -d ' \n'); then
-    :
-  else
-    return 2
-  fi
 
   if adg_expected_cmdline_dump=$(
-    printf '%s\\000-c\\000%s\\000-w\\000%s\\000-v\\000' \\
+    printf '%s\000-c\000%s\000-w\000%s\000-v\000' \
       "$adg_cmdline_executable" "$adg_cmdline_config" "$ADG_WORKDIR" |
-      od -An -v -tx1 2>/dev/null
+      hexdump -v -e '1/1 "%02x"' 2>/dev/null
   ); then
     :
   else
     return 2
   fi
-  if adg_expected_cmdline_hex=$(printf '%s' "$adg_expected_cmdline_dump" | tr -d ' \n'); then
-    :
-  else
-    return 2
-  fi
 
-  [ "$adg_cmdline_hex" = "$adg_expected_cmdline_hex" ]
+  [ "$adg_cmdline_dump" = "$adg_expected_cmdline_dump" ]
 }
 
 # pidof only enumerates candidates. Bind each one to the installed binary,

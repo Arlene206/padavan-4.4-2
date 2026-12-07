@@ -46,6 +46,18 @@ sed -n \
 [ -s "$TMP_DIR/functions.sh" ] || fail "production helper extraction returned no functions"
 . "$TMP_DIR/functions.sh"
 
+# Host-side test adapter for the target's enabled BusyBox hexdump applet.
+# The minimal runner has od/tr; match the target's bytewise -e output exactly.
+hexdump() {
+  [ "$1" = "-v" ] && [ "$2" = "-e" ] && [ "$3" = '1/1 "%02x"' ] || return 2
+  shift 3
+  if [ "$#" -eq 1 ]; then
+    /usr/bin/od -An -v -tx1 "$1" 2>/dev/null | /usr/bin/tr -d ' \n'
+  elif [ "$#" -eq 0 ]; then
+    /usr/bin/od -An -v -tx1 2>/dev/null | /usr/bin/tr -d ' \n'
+  else return 2; fi
+}
+
 readlink() {
   if [ "${ADG_TEST_REUSE_DURING_EXE_LOOKUP:-0}" = 1 ] &&
      [ "$1" = "$ADG_PROC_ROOT/123/exe" ] &&
@@ -66,13 +78,17 @@ readlink() {
   /usr/bin/readlink "$@"
 }
 
-# The firmware deliberately omits the readlink applet but includes stat -c %N.
+# The firmware enables hexdump (with -e) and stat -c %N, but omits od/readlink.
 grep -qx '# CONFIG_READLINK is not set' "$ROOT/trunk/configs/boards/busybox.config" ||
   fail "test no longer targets firmware without the readlink applet"
 grep -qx 'CONFIG_STAT=y' "$ROOT/trunk/configs/boards/busybox.config" ||
   fail "firmware stat applet is not enabled"
 grep -qx 'CONFIG_FEATURE_STAT_FORMAT=y' "$ROOT/trunk/configs/boards/busybox.config" ||
   fail "firmware stat format support is not enabled"
+grep -qx 'CONFIG_HEXDUMP=y' "$ROOT/trunk/configs/boards/busybox.config" ||
+  fail "firmware hexdump applet is not enabled"
+grep -qx '# CONFIG_OD is not set' "$ROOT/trunk/configs/boards/busybox.config" ||
+  fail "firmware od-disabled compatibility fixture changed"
 identity_source=$(sed -n '/^adg_process_identity() {$/,/^}/p' "$SCRIPT")
 [ "$(printf '%s\n' "$identity_source" | grep -Fc 'adg_process_cmdline_matches "$adg_identity_pid"')" -eq 2 ] ||
   fail "process identity does not revalidate exact argv on both sides of final executable check"

@@ -284,13 +284,12 @@ require('start_time = $20' in process_start_time and
         "'$ADG_EXECUTABLE (deleted)'" in process_identity and
         "'$ADG_EXECUTABLE'" in process_identity and
         '"$adg_cmdline_dir/cmdline"' in process_cmdline and
-        'od -An -v -tx1 "$adg_cmdline_dir/cmdline"' in process_cmdline and
+        'hexdump -v -e' in process_cmdline and
+        '1/1 "%02x"' in process_cmdline and
         'adg_cmdline_executable=${ADG_EXECUTABLE##*/}' in process_cmdline and
-        "printf '%s\\\\000-c\\\\000%s\\\\000-w\\\\000%s\\\\000-v\\\\000'" in process_cmdline and
-        'adg_cmdline_hex=$(printf' in process_cmdline and
-        'adg_expected_cmdline_hex=$(printf' in process_cmdline and
-        '[ "$adg_cmdline_hex" = "$adg_expected_cmdline_hex" ]' in process_cmdline and
-        "tr -d ' \\n'" in process_cmdline and
+        r"printf '%s\000-c\000%s\000-w\000%s\000-v\000'" in process_cmdline and
+        'adg_expected_cmdline_dump=$(' in process_cmdline and
+        '[ "$adg_cmdline_dump" = "$adg_expected_cmdline_dump" ]' in process_cmdline and
         'readlink' not in process_identity and 'readlink' not in process_cmdline,
         "AdGuardHome identity must bind BusyBox stat %N executable target, config/workdir argv and matching pre/post procfs start_time samples")
 require('while [ "$adg_wait" -lt 5 ]; do' in wait_stopped and

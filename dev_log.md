@@ -1,3 +1,11 @@
+## 2026-12-07 — Use target-available hexdump for exact AdGuardHome argv identity
+
+- Exact-head AdGuardHome checks on parent `407a55cec225193bfa74810bd4a13aefe8415220` exposed two defects in the NUL-boundary implementation: `CONFIG_OD` is disabled on the target board, and doubled `\\000` escapes made the expected argv contain literal backslash text instead of NUL bytes. Config-security #47743219607 and process identity #47743219509 failed because valid managed processes were rejected; AI docs #47743219603 failed its mandatory atomic-commit phrase check.
+- Switched production encoding to the already-enabled BusyBox `hexdump -v -e '1/1 "%02x"'`, which emits every byte including NUL and embedded newlines without newline-based tokenization. Restored single-backslash `printf` octal escapes; corrected the newline-in-argv fixture; adapted host tests to emulate the target applet and assert `CONFIG_HEXDUMP=y` with `CONFIG_OD` disabled. The process-identity workflow now also watches the BusyBox board config.
+- Exact-head config-security, process-identity, AI handoff and XY-C1 runs for this correction are required. XY-C1 #47743219586 on `407a55c` was still running when the repair was prepared. No local or hardware test is claimed.
+
+---
+
 ## 2026-12-06 — Preserve exact NUL boundaries in AdGuardHome argv identity
 
 - The existing procfs validator mapped NUL delimiters to newlines before parsing. A single argv value containing embedded newlines could therefore be interpreted as several separate flags/values, despite the new trailing-empty-argv sentinel.

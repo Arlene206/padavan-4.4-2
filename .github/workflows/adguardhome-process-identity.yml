@@ -5,11 +5,13 @@ on:
     paths:
       - ".github/workflows/adguardhome-process-identity.yml"
       - "trunk/user/adguardhome/adguardhome.sh"
+      - "trunk/configs/boards/busybox.config"
       - "trunk/user/adguardhome/tests/adguardhome_process_identity.sh"
   pull_request:
     paths:
       - ".github/workflows/adguardhome-process-identity.yml"
       - "trunk/user/adguardhome/adguardhome.sh"
+      - "trunk/configs/boards/busybox.config"
       - "trunk/user/adguardhome/tests/adguardhome_process_identity.sh"
 
 permissions:

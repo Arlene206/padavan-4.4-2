@@ -14,6 +14,18 @@ fail() {
 	exit 1
 }
 
+# Host-side test adapter for the target's enabled BusyBox hexdump applet.
+# The minimal runner has od/tr; match the target's bytewise -e output exactly.
+hexdump() {
+  [ "$1" = "-v" ] && [ "$2" = "-e" ] && [ "$3" = '1/1 "%02x"' ] || return 2
+  shift 3
+  if [ "$#" -eq 1 ]; then
+    /usr/bin/od -An -v -tx1 "$1" 2>/dev/null | /usr/bin/tr -d ' \n'
+  elif [ "$#" -eq 0 ]; then
+    /usr/bin/od -An -v -tx1 2>/dev/null | /usr/bin/tr -d ' \n'
+  else return 2; fi
+}
+
 mode_of() {
 	stat -c '%a' "$1"
 }
@@ -140,7 +152,7 @@ fi
 (
 	ADG_CONFIG_FILE="$TEST_TMP/chmod-fail.yml"
 	export ADG_CONFIG_FILE
-	chmod() { return 1; }
+	chmhexdump() { return 1; }
 	set -- __test__
 	. "$SCRIPT" >/dev/null 2>&1
 	if getconfig; then
@@ -183,7 +195,7 @@ echo "AdGuardHome secret config mode, symlink rejection and atomic publication: 
   if adg_prepare_workdir; then exit 1; fi
   ADG_WORKDIR="$TEST_TMP/workdir-chmod-failure"
   mkdir -p "$ADG_WORKDIR"
-  chmod() { return 1; }
+  chmhexdump() { return 1; }
   if adg_prepare_workdir; then exit 1; fi
   ADG_WORKDIR="$TEST_TMP/workdir-owner-mismatch"
   mkdir -p "$ADG_WORKDIR"
@@ -984,7 +996,7 @@ done
 # UNKNOWN, not a positively different argv or confirmed absence.
 (
   adg_test_add_proc_pid 24701 "$ADG_EXECUTABLE" "${ADG_CONFIG_FILE:-/etc/storage/adg.sh}" 2401
-  od() { return 1; }
+  hexdump() { return 1; }
   if adg_process_identity 24701; then
     exit 1
   else
@@ -1015,7 +1027,7 @@ echo "AdGuardHome trailing empty argv is rejected: PASS"
 # argument must never be treated as several argv entries.
 (
   adg_test_add_proc_pid 24703 "$ADG_EXECUTABLE" "${ADG_CONFIG_FILE:-/etc/storage/adg.sh}" 2403
-  printf 'AdGuardHome\\0-c\\n%s\\n-w\\n%s\\n-v\\0' \\
+  printf 'AdGuardHome\000-c\n%s\n-w\n%s\n-v\000' \
     "${ADG_CONFIG_FILE:-/etc/storage/adg.sh}" "$ADG_WORKDIR" > "$ADG_PROC_ROOT/24703/cmdline"
   if adg_process_identity 24703; then
     exit 1
@@ -1026,7 +1038,6 @@ echo "AdGuardHome trailing empty argv is rejected: PASS"
   rm -rf "$ADG_PROC_ROOT/24703"
 ) || fail "embedded newline in one argv value was treated as an argument separator"
 echo "AdGuardHome argv boundaries survive embedded newlines: PASS"
-
 # Matching executable with malformed proc metadata is UNKNOWN, not a reason
 # to signal or clear the managed work directory.
 : > "$TEST_ADG_KILL_LOG"
