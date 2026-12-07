@@ -71,3 +71,23 @@ The checkpoint is mandatory; a document edit is conditional. Before context exha
 #47724960931 Process lifecycle inventory - fe39854e6c992ac0f53568e67eeaea7f331f7a85: completed/success (fe39854e6c99)
 #47724542632 DNSMasq lifecycle stability regression: completed/success (183a64805a75)
 #47724542564 HTTPD Authentication and Security Regression: completed/success (183a64805a75)
+
+ 
+## 2026-12-06 Autonomous continuation
+
+Current main at handoff preparation: `07478b0a94acb35525f8318a3cfdabb1d6108acf` (`fix(adbyby): avoid unavailable BusyBox readlink in process checks`).
+Backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only; unchanged by this work).
+
+### Completed source/test slices
+- DNS Forwarder: strict enable-state parsing (legacy empty remains disabled; malformed values fail closed before stop), regression coverage and CI checker updates. Relevant commits include `2b0542f`, `e4258fc`, `b5d12a9`; DNS Forwarder workflow for `b5d12a9` passed.
+- SmartDNS: process executable identity no longer uses BusyBox `readlink` (disabled in target config); uses validated executable identity and includes missing-applet/PID-reuse regression. Commit `9763c70`; second checker was aligned in `183a648`. Exact DNSMasq stability run #47724542632 passed.
+- Wing: procfs executable snapshots changed to BusyBox `stat -L -c '%d:%i'` identity; checker and test updated; DNSMasq workflow now watches the BusyBox config. Commit `fe39854`; exact DNSMasq stability run #47724960959 passed.
+- FRP: process executable verification now uses inode comparison instead of unavailable `readlink`; tests include no-readlink fixture and PID-reuse checks. Follow-up commits: `bbd1df3`, `0b57b01`, `6c1a9fc`, `969689a`, `73dd05a`. Exact Actions state for `73dd05a`: FRP asynchronous startup lifecycle regression: completed/success (#47725875102); Process lifecycle inventory - 73dd05aa42be5cfed19d34f868133d5130c4c9eb: completed/success (#47725875087).
+- Adbyby source/test/checker readlink removal: the three changes are present on main; daemon and memory-helper executable/cwd checks use validated device:inode data; tests stub readlink with a persistent call counter and inject PID reuse at the identity-read boundary.
+
+### Exact-SHA Actions state
+Current main push workflows: XY-C1 Firmware Validation: in_progress (#47727177599); Adbyby download and dnsmasq configuration stability regression: completed/failure (#47727177538); HTTPD Authentication and Security Regression: completed/success (#47727177588); Process inventory and lifecycle fail-closed regression: completed/failure (#47727177507); Process lifecycle inventory - 07478b0a94acb35525f8318a3cfdabb1d6108acf: completed/success (#47727177683); DNSMasq lifecycle stability regression: completed/success (#47727177547).
+Do not infer hardware validation from CI firmware builds; no physical router result is claimed here. No local firmware build or local shell regression was claimed; rely on the repository Actions jobs and inspect their logs.
+
+### First task for the next session
+Poll all still-pending/failing Actions on the current main SHA, especially the Adbyby process-stop regression and the FRP process lifecycle regression. Fix any deterministic regression before proceeding. Then inspect the remaining ZeroTier `/proc/PID/exe` `readlink` dependency (the target BusyBox config disables the applet): migrate its process identity to the already-validated device:inode approach, update the ZeroTier race tests/checker/workflow path filters, and check Actions for the resulting SHA. Keep the backup branch untouched and continue using complete Git trees plus expected-SHA non-force main updates.

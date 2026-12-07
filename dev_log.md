@@ -715,3 +715,12 @@
 
 ---
 
+
+ 
+## 2026-12-06 Continuation
+- Main snapshot before this documentation commit: `07478b0a94acb35525f8318a3cfdabb1d6108acf`.
+- Backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- DNS Forwarder / SmartDNS / Wing / FRP slices and the CI evidence are recorded in `SESSION_HANDOFF.md`.
+- Adbyby source/test/checker identity migration present: yes.
+- Current-main Actions: XY-C1 Firmware Validation: in_progress (#47727177599); Adbyby download and dnsmasq configuration stability regression: completed/failure (#47727177538); HTTPD Authentication and Security Regression: completed/success (#47727177588); Process inventory and lifecycle fail-closed regression: completed/failure (#47727177507); Process lifecycle inventory - 07478b0a94acb35525f8318a3cfdabb1d6108acf: completed/success (#47727177683); DNSMasq lifecycle stability regression: completed/success (#47727177547).
+- FRP `73dd05a` Actions: FRP asynchronous startup lifecycle regression: completed/success (#47725875102); Process lifecycle inventory - 73dd05aa42be5cfed19d34f868133d5130c4c9eb: completed/success (#47725875087).
