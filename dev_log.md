@@ -1,3 +1,12 @@
+## 2026-12-07 — Route Aria2 managed metadata through pinned no-follow stat
+
+- Exact-head read/write hardlink commit `5f8a8dcde0d10c5d6a70bee2f74a0ed62d9d3d37` passed its Aria2 1.37.0 patch/compile/host regression, AI handoff contract, process inventory, MiniUPnP and 802.1x workflows (Aria2 run #47852668740).
+- Found `File::exists()`, `exists(err)`, `isDir()`, `size()`, `mode()` and `getModifiedTime()` still reached pathname-following `a2stat()` through `fillStat()`; final symlinks could therefore expose an outside target's metadata.
+- Routed managed `fillStat()` through `pinnedpath::statFile()`; unmanaged paths retain `a2stat()`. Added accessor-routing source checks and host regressions for final symlink, dangling symlink, regular-file metadata and parent-symlink rejection.
+- Parent main: `5f8a8dcde0d10c5d6a70bee2f74a0ed62d9d3d37`. Exact-head Actions for this slice will be recorded in SESSION_HANDOFF after validation. L3 MIPS/uClibc and L4 physical-router validation remain NOT VERIFIED.
+
+---
+
 ## 2026-12-07 23:20 CST (UTC+8) — Reject hardlinks on read-only managed opens
 
 - The preceding writable-hardlink slice `55ed3b421104464b3c936cba2dd4efeaff52e853` passed its exact-SHA Actions: Aria2 patch application, 1.37.0 compilation and full host regression; AI handoff contract; process inventory; MiniUPnP and 802.1x checks.

@@ -23,7 +23,8 @@ Implemented and covered in the host workflow:
 - DHT: managed cache paths skip path-based `File::mkdirs()`; the pinned stream opener creates missing parents beneath fd7. Unmanaged DHT paths retain their ordinary directory-creation behavior.
 - Rename/removal: managed paths use `renameat`/`unlinkat` relative to pinned parent descriptors; cross-root managed rename fails closed.
 - This checkpoint adds pinnedpath::utimePath and routes managed File::utime calls through fstatat(AT_SYMLINK_NOFOLLOW) and utimensat(AT_SYMLINK_NOFOLLOW). The host probe checks regular-file timestamp updates and rejection of a symlink to an outside sentinel.
-- The prior commit rejects pre-existing hard-linked managed leaves on fd7/fd9 writable-open paths and managed timestamp updates. This extension rejects multiply-linked leaves for read-only as well as writable managed opens. O_TRUNC is deferred until after descriptor-backed regular-file and st_nlink == 1 checks. Host regressions cover fd7 read/write/utime rejection, valid single-link writes, and fd9 download overwrite against an external hardlink sentinel.
+- Managed File metadata now routes through File::fillStat to pinnedpath::statFile, which uses descriptor-rooted fstatat(AT_SYMLINK_NOFOLLOW). This covers exists(), exists(err), isFile(), isDir(), size(), mode() and getModifiedTime(); final symlink leaves are reported as symlinks, while symlinked parent components fail closed. The host probe pins both the method routing and final/parent symlink behavior.
+- Managed fd7/fd9 opens reject pre-existing multiply-linked regular-file leaves for read-only and writable access, and managed timestamp updates reject hardlinks. Writable truncation remains deferred until after descriptor-backed regular-file and st_nlink == 1 checks. Host regressions cover read/write/utime rejection, valid single-link writes, and fd9 download overwrite against an external hardlink sentinel.
 
 ## Exact verification history
 
@@ -44,9 +45,9 @@ Implemented and covered in the host workflow:
 
 ## Exact first action for the next GPT
 
-1. Fetch live main once, then inspect exact-head push Actions for this read/write hardlink commit. Require Aria2 1.37.0 patch application, compilation, path/FIFO/symlink/hardlink regressions, progress/session metadata, gzip/session/input-list and DHT checks, plus the handoff contract.
+1. Fetch live main once, then inspect exact-head push Actions for the latest Aria2 metadata slice. Require patch application, Aria2 1.37.0 compilation, metadata accessor routing and final/parent symlink regressions, plus the existing path/FIFO/symlink/hardlink, progress/session, gzip/input-list, DHT and handoff checks.
 2. If a relevant job fails, inspect that exact job log and repair the observed failure. Do not infer from a parent or checker-only SHA.
-3. If PASS, continue auditing the managed File metadata methods exists, exists(err), isDir, size, mode and getModifiedTime for remaining stat-following behavior; add a symlink metadata regression. Keep concurrent hardlink creation and privileged mount/filesystem replacement races explicit.
+3. If PASS, continue auditing remaining managed path-based filesystem operations for pathname races and descriptor escapes. Keep concurrent hardlink creation and privileged mount/filesystem replacement races explicit.
 4. Preserve the frozen backup and use small atomic commits on main only.
 
 # Cross-session execution mandate

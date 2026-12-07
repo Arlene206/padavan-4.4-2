@@ -143,6 +143,110 @@ fi
 [ -L "$TMP_DIR/config/utime-link" ] ||
     fail "pinned utime removed or replaced the symlink leaf"
 
+# All File metadata accessors share fillStat(). Keep managed metadata on the
+# descriptor-rooted fstatat(AT_SYMLINK_NOFOLLOW) path rather than stat(2).
+python3 - "$ARIA2_SOURCE_DIR/File.cc" <<'PY'
+import sys
+
+source = open(sys.argv[1], encoding="utf-8").read()
+
+def function_body(signature):
+    start = source.find(signature)
+    if start < 0:
+        raise SystemExit("missing metadata method: " + signature)
+    opening = source.find("{", start)
+    if opening < 0:
+        raise SystemExit("missing function body: " + signature)
+    depth = 0
+    for index in range(opening, len(source)):
+        if source[index] == "{":
+            depth += 1
+        elif source[index] == "}":
+            depth -= 1
+            if depth == 0:
+                return source[opening:index + 1]
+    raise SystemExit("unterminated function body: " + signature)
+
+fill_stat = function_body("int File::fillStat(")
+pinned_call = "pinnedpath::statFile(name_, &fstat)"
+if pinned_call not in fill_stat or fill_stat.find(pinned_call) > fill_stat.find("a2stat("):
+    raise SystemExit("managed fillStat does not use pinned no-follow metadata")
+
+methods = (
+    "bool File::exists()",
+    "bool File::exists(std::string& err)",
+    "bool File::isFile()",
+    "bool File::isDir()",
+    "int64_t File::size()",
+    "mode_t File::mode()",
+    "Time File::getModifiedTime()",
+)
+for signature in methods:
+    if "fillStat(fstat)" not in function_body(signature):
+        raise SystemExit("metadata method bypasses fillStat: " + signature)
+print("Aria2 managed metadata accessor routing: PASS")
+PY
+
+printf '%s\n' 'outside metadata sentinel' > "$TMP_DIR/metadata-sentinel"
+printf '%s\n' 'metadata regular file' > "$TMP_DIR/config/metadata-regular"
+ln -s "$TMP_DIR/metadata-sentinel" "$TMP_DIR/config/metadata-link"
+ln -s "$TMP_DIR/no-such-metadata-target" "$TMP_DIR/config/metadata-dangling"
+mkdir -p "$TMP_DIR/metadata-external"
+printf '%s\n' 'outside parent metadata' > "$TMP_DIR/metadata-external/secret"
+ln -s "$TMP_DIR/metadata-external" "$TMP_DIR/config/metadata-parent-link"
+cat > "$TMP_DIR/pinned-stat.cc" <<'CPP'
+#include "PinnedPath.h"
+#include <cerrno>
+#include <cstring>
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+int main(int argc, char** argv)
+{
+    if (argc != 7) return 2;
+    int root = open(argv[6], O_RDONLY | O_DIRECTORY);
+    if (root < 0) return 3;
+    if (dup2(root, 7) < 0) return 4;
+    if (root != 7) close(root);
+
+    struct stat linkStat, targetStat, danglingStat, regularStat, parentStat;
+    if (aria2::pinnedpath::statFile(argv[1], &linkStat) < 0 ||
+        !S_ISLNK(linkStat.st_mode)) return 5;
+    if (stat(argv[2], &targetStat) < 0 || !S_ISREG(targetStat.st_mode))
+        return 6;
+    if (linkStat.st_ino == targetStat.st_ino ||
+        linkStat.st_size != static_cast<off_t>(std::strlen(argv[2])))
+        return 7;
+
+    if (aria2::pinnedpath::statFile(argv[3], &danglingStat) < 0 ||
+        !S_ISLNK(danglingStat.st_mode)) return 8;
+    if (aria2::pinnedpath::statFile(argv[4], &regularStat) < 0 ||
+        !S_ISREG(regularStat.st_mode) || regularStat.st_size != 21)
+        return 9;
+
+    errno = 0;
+    if (aria2::pinnedpath::statFile(argv[5], &parentStat) == 0)
+        return 10;
+    if (errno != ELOOP && errno != ENOTDIR) return 11;
+    return 0;
+}
+CPP
+g++ -std=c++11 -I "$ARIA2_SOURCE_DIR" \
+    "$TMP_DIR/pinned-stat.cc" -o "$TMP_DIR/pinned-stat" ||
+    fail "could not build the pinned metadata regression probe"
+if ! "$TMP_DIR/pinned-stat" \
+    "$PINNED_CONFIG"metadata-link "$TMP_DIR/metadata-sentinel" \
+    "$PINNED_CONFIG"metadata-dangling \
+    "$PINNED_CONFIG"metadata-regular \
+    "$PINNED_CONFIG"metadata-parent-link/secret "$TMP_DIR/config"; then
+    fail "managed metadata followed a final or parent symlink"
+fi
+[ -L "$TMP_DIR/config/metadata-link" ] &&
+    [ -L "$TMP_DIR/config/metadata-dangling" ] &&
+    [ -L "$TMP_DIR/config/metadata-parent-link" ] ||
+    fail "managed metadata probe changed a symlink leaf or parent"
+
 printf '%s\n' 'outside hardlink sentinel' > "$TMP_DIR/hardlink-sentinel"
 ln "$TMP_DIR/hardlink-sentinel" "$TMP_DIR/config/hardlink-target"
 printf '%s\n' 'regular hardlink-probe target' > "$TMP_DIR/config/hardlink-regular"
