@@ -18,6 +18,59 @@ sed '/^case "$1" in/,$d' "$SCRIPT" > "$TMP_DIR/functions.sh"
 logger() { :; }
 . "$TMP_DIR/functions.sh"
 
+MEDIA_ROOT="$TMP_DIR/media"
+VOLUME_ROOT="$MEDIA_ROOT/volume"
+STORAGE_ROOT="$VOLUME_ROOT/aria"
+MANAGED_LINK="$TMP_DIR/managed-aria"
+OUTSIDE="$TMP_DIR/outside"
+mkdir -p "$STORAGE_ROOT" "$OUTSIDE"
+printf 'outside-sentinel\\n' > "$OUTSIDE/sentinel"
+ln -s "$STORAGE_ROOT" "$MANAGED_LINK"
+
+(
+    DIR_LINK="$MANAGED_LINK"
+    aria_require_storage_root "$MEDIA_ROOT" || exit 1
+    [ "$DIR_LINK" = "/proc/self/fd/8/." ] || exit 1
+    [ "$ARIA_STORAGE_REAL_ROOT" = "$STORAGE_ROOT" ] || exit 1
+
+    # Replacing the writable volume's leaf after pinning must not redirect
+    # later daemon-side paths through DIR_LINK.
+    mv "$STORAGE_ROOT" "$VOLUME_ROOT/aria-original" || exit 1
+    ln -s "$OUTSIDE" "$STORAGE_ROOT" || exit 1
+    printf 'pinned\\n' > "$DIR_LINK/pinned-marker" || exit 1
+    [ -f "$VOLUME_ROOT/aria-original/pinned-marker" ] || exit 1
+    [ ! -e "$OUTSIDE/pinned-marker" ] || exit 1
+    rm "$STORAGE_ROOT" || exit 1
+    mv "$VOLUME_ROOT/aria-original" "$STORAGE_ROOT" || exit 1
+) || fail "pinned media root followed a replaced storage leaf"
+
+expect_storage_root_rejected()
+{
+    name=$1
+    media_root=$2
+    link_path=$3
+    if (DIR_LINK="$link_path"; aria_require_storage_root "$media_root"); then
+        fail "$name storage root was accepted"
+    fi
+}
+
+mkdir -p "$TMP_DIR/direct-root"
+expect_storage_root_rejected direct-directory "$MEDIA_ROOT" "$TMP_DIR/direct-root"
+ln -s "$OUTSIDE" "$TMP_DIR/unrelated-link"
+expect_storage_root_rejected unrelated-symlink "$MEDIA_ROOT" "$TMP_DIR/unrelated-link"
+ln -s "$MEDIA_ROOT/missing/aria" "$TMP_DIR/dangling-link"
+expect_storage_root_rejected dangling-volume "$MEDIA_ROOT" "$TMP_DIR/dangling-link"
+ln -s "$VOLUME_ROOT" "$MEDIA_ROOT/volume-alias"
+ln -s "$MEDIA_ROOT/volume-alias/aria" "$TMP_DIR/symlink-parent-link"
+expect_storage_root_rejected symlink-volume-parent "$MEDIA_ROOT" "$TMP_DIR/symlink-parent-link"
+ln -s "$OUTSIDE" "$STORAGE_ROOT"
+ln -s "$STORAGE_ROOT" "$TMP_DIR/symlink-leaf-link"
+expect_storage_root_rejected symlink-target-leaf "$MEDIA_ROOT" "$TMP_DIR/symlink-leaf-link"
+mkdir -p "$VOLUME_ROOT/nested/aria"
+ln -s "$VOLUME_ROOT/nested/aria" "$TMP_DIR/nested-volume-link"
+expect_storage_root_rejected nested-volume-component "$MEDIA_ROOT" "$TMP_DIR/nested-volume-link"
+[ "$(cat "$OUTSIDE/sentinel")" = outside-sentinel ] || fail "rejected link checks modified an outside target"
+
 REAL_DIR="$TMP_DIR/real-config"
 NEW_DIR="$TMP_DIR/new-config"
 LINK_DIR="$TMP_DIR/config-link"
@@ -71,6 +124,10 @@ else
 fi
 [ "$status" -eq 1 ] || fail "dangling file symlink returned status $status"
 [ ! -e "$TMP_DIR/missing-file" ] || fail "dangling file symlink target was created"
+
+root_guard_line=$(grep -n -F 'if ! aria_require_storage_root; then' "$SCRIPT" | cut -d: -f1)
+config_guard_line=$(grep -n -F 'aria_validate_file_path "$FILE_CONF"' "$SCRIPT" | cut -d: -f1)
+[ -n "$root_guard_line" ] && [ "$root_guard_line" -lt "$config_guard_line" ] || fail "managed root must be pinned before storage config operations"
 
 for expected in \
     'aria_require_dir "$DIR_CFG"' \

@@ -10,6 +10,8 @@ ARIA_SRC="$ROOT_DIR/trunk/user/aria2/aria.sh"
 }
 TMP_DIR=$(mktemp -d)
 trap 'rm -rf "$TMP_DIR"' EXIT HUP INT TERM
+ARIA_START_STATUS_SRC="$TMP_DIR/aria-start-status-source.sh"
+sed 's|if ! aria_require_storage_root; then|if false; then|' "$ARIA_START_STATUS_SRC" > "$ARIA_START_STATUS_SRC"
 STUB_DIR="$TMP_DIR/bin"
 prepare_transmission_root()
 {
@@ -243,7 +245,7 @@ render_transmission_launcher "$TMP_DIR/transmission.sh" "$TMP_DIR/transmission"
 sed \
 	-e "s|SVC_PATH=\"/usr/bin/aria2c\"|SVC_PATH=\"$STUB_DIR/aria2c\"|" \
 	-e "s|DIR_LINK=\"/mnt/aria\"|DIR_LINK=\"$TMP_DIR/aria\"|" \
-	"$ARIA_SRC" > "$TMP_DIR/aria.sh"
+	"$ARIA_START_STATUS_SRC" > "$TMP_DIR/aria.sh"
 run_launcher()
 {
 	launcher=$1
@@ -793,7 +795,7 @@ run_aria_config_failure()
 	: > "$failure_root/config/incomplete.lst"
 	sed -e "s|SVC_PATH=\"/usr/bin/aria2c\"|SVC_PATH=\"$STUB_DIR/aria2c\"|" \
 	    -e "s|DIR_LINK=\"/mnt/aria\"|DIR_LINK=\"$failure_root\"|" \
-	    "$ARIA_SRC" > "$TMP_DIR/aria-$phase.sh"
+	    "$ARIA_START_STATUS_SRC" > "$TMP_DIR/aria-$phase.sh"
 	marker="$failure_root/start-invoked"
 	if run_launcher "$TMP_DIR/aria-$phase.sh" 0 0 "$cat_status" "$mv_status" "$marker" "" "" "" 0 0 0 "" "" "" "" 0 1 "" 0 auto "$hexdump_status"; then
 		echo "Aria started despite $phase failure while publishing default config" >&2
@@ -842,7 +844,7 @@ run_aria_config_migration()
 	chmod 644 "$migration_config_dir/aria2.conf"
 	sed -e "s|SVC_PATH=\"/usr/bin/aria2c\"|SVC_PATH=\"$STUB_DIR/aria2c\"|" \
 	    -e "s|DIR_LINK=\"/mnt/aria\"|DIR_LINK=\"$migration_root\"|" \
-	    "$ARIA_SRC" > "$TMP_DIR/aria-legacy-rpc.sh"
+	    "$ARIA_START_STATUS_SRC" > "$TMP_DIR/aria-legacy-rpc.sh"
 	marker="$migration_root/start-invoked"
 	if ! run_launcher "$TMP_DIR/aria-legacy-rpc.sh" 0 0 0 0 "$marker"; then
 		echo "Aria failed to migrate an existing unauthenticated all-interface RPC config" >&2
@@ -877,7 +879,7 @@ run_aria_config_concurrency()
 	: > "$config_dir/incomplete.lst"
 	sed -e "s|SVC_PATH=\"/usr/bin/aria2c\"|SVC_PATH=\"$STUB_DIR/aria2c\"|" \
 	    -e "s|DIR_LINK=\"/mnt/aria\"|DIR_LINK=\"$concurrency_root\"|" \
-	    "$ARIA_SRC" > "$TMP_DIR/aria-concurrency.sh"
+	    "$ARIA_START_STATUS_SRC" > "$TMP_DIR/aria-concurrency.sh"
 	marker="$concurrency_root/start-invoked"
 	temp_count="$concurrency_root/temp-counts"
 	: > "$temp_count"

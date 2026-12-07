@@ -281,6 +281,89 @@ aria_wait_stopped()
 	done
 }
 
+
+# The C publisher exposes only /mnt/aria -> /media/<single-volume>/aria.
+# Pin that managed target for the full daemon lifetime; removable-volume
+# roots are writable by their owner, so pathname checks alone are insufficient.
+aria_storage_root_fail()
+{
+	logger -t "$SVC_NAME" "Cannot start: $1" >/dev/null 2>&1 || true
+	return 1
+}
+
+aria_require_storage_root()
+{
+	aria_media_root=${1:-/media}
+	aria_storage_root="$DIR_LINK"
+
+	if [ ! -L "$aria_storage_root" ]; then
+		aria_storage_root_fail "storage root is not the managed media link: $aria_storage_root"
+		return 1
+	fi
+	aria_storage_target=$(readlink "$aria_storage_root") || {
+		aria_storage_root_fail "cannot read managed storage link: $aria_storage_root"
+		return 1
+	}
+	case "$aria_storage_target" in
+		"$aria_media_root"/*/aria) ;;
+		*)
+			aria_storage_root_fail "storage link target is outside the managed media layout: $aria_storage_target"
+			return 1
+			;;
+	esac
+
+	aria_volume=${aria_storage_target#"$aria_media_root"/}
+	aria_volume=${aria_volume%/aria}
+	case "$aria_volume" in
+		""|.|..|*/*)
+			aria_storage_root_fail "storage link contains an invalid volume name: $aria_storage_target"
+			return 1
+			;;
+	esac
+	aria_volume_path="$aria_media_root/$aria_volume"
+	if [ -L "$aria_volume_path" ] || [ ! -d "$aria_volume_path" ]; then
+		aria_storage_root_fail "storage volume root is missing or symlinked: $aria_volume_path"
+		return 1
+	fi
+
+	# Reject symlinks in the target leaf or its parents before pinning.
+	if ! cd -P "$aria_storage_target"; then
+		aria_storage_root_fail "cannot enter managed storage target: $aria_storage_target"
+		return 1
+	fi
+	aria_storage_real_root=$(pwd -P) || {
+		aria_storage_root_fail "cannot resolve managed storage target"
+		return 1
+	}
+	if [ "$aria_storage_real_root" != "$aria_storage_target" ]; then
+		aria_storage_root_fail "managed storage target resolves through another path: $aria_storage_target"
+		return 1
+	fi
+
+	# fd 8 is intentionally inherited by aria2 and its daemon child.
+	if ! exec 8< .; then
+		aria_storage_root_fail "cannot pin managed storage directory"
+		return 1
+	fi
+	aria_fd_identity=$(stat -L -c '%d:%i' /proc/self/fd/8) || {
+		aria_storage_root_fail "cannot stat pinned storage directory"
+		return 1
+	}
+	aria_path_identity=$(stat -L -c '%d:%i' "$aria_storage_target") || {
+		aria_storage_root_fail "managed storage target disappeared while pinning"
+		return 1
+	}
+	if [ "$aria_fd_identity" != "$aria_path_identity" ] ||
+	   [ "$(readlink "$aria_storage_root")" != "$aria_storage_target" ]; then
+		aria_storage_root_fail "managed storage target changed while pinning"
+		return 1
+	fi
+
+	DIR_LINK="/proc/self/fd/8/."
+	ARIA_STORAGE_REAL_ROOT="$aria_storage_real_root"
+	return 0
+}
+
 # Storage-volume entries are not trusted. Reject symlinked child directories
 # before creating files below them or applying recursive permissions.
 aria_require_dir()
@@ -519,9 +602,8 @@ func_start()
 
 	echo -n "Starting $SVC_NAME:."
 
-	if [ ! -d "${DIR_LINK}" ] ; then
+	if ! aria_require_storage_root; then
 		echo "[FAILED]"
-		logger -t "$SVC_NAME" "Cannot start: unable to find target dir!"
 		return 1
 	fi
 
