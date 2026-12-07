@@ -2,7 +2,7 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; continue on `main` only. Parent before the ZeroTier no-process route fixture adjustment: `31ee43696f9d8ffb21650843e2ce2202ce694fe2`.
+- Repository: `Arlene206/padavan-4.4-2`; continue on `main` only. Parent before the generalized ZeroTier post-stop caller-process fixture: `248a71a9f467673bd2389f01eb3a31abaa94a722`.
 - Completed storage/startup work: `567a1f84` and `828290d9` factory seeding; `a22c14fc` autostart publication; `24adf614` AP script migration race; `d55777f2` executable migration helper; `5677e04e` AdGuardHome default-config no-replace publication; `5f989580` AdGuardHome DNS resolver leaf-only publication/rollback. Do not repeat those audits.
 - Direct production `storage_file` callers are Aria2 and Transmission; their path/durability audits are complete.
 - Backup branch `backup/pre-plugin-overhaul-2026-11-14` remains frozen at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it. PR #1 is historical, closed and unmerged.
@@ -13,15 +13,11 @@
 
 ### ZeroTier procfs inventory completeness fail-open
 
-- Prior commit `f3c01055` removed the unchecked `printf | sed` basename pipeline and its exact-SHA ZeroTier lifecycle workflow #47906976653 completed SUCCESS (shell syntax, full lifecycle regression, source/RC checker, WAN-up status checker). The same SHA Process lifecycle inventory #47906976678 completed SUCCESS.
-- Follow-up review found a second fail-open: `zerotier_process_pids()` treated a readable `/proc` root containing no non-init PID directories (for example, a partial view exposing only PID 1) as a complete empty inventory and returned success; `zerotier_process_state()` then interpreted that as ABSENT. Add a non-init numeric-directory observation guard; truly empty PID inventory remains UNKNOWN.
-- Regression now distinguishes a complete inventory with one unrelated process (legitimate ABSENT) from a PID-1-only view (UNKNOWN). Both `kill_z` and `start_zero` must fail closed in the latter case without signalling or starting.
-- Exact SHA `31e59cbd459c70e1ec1db917bbe0271a9b33d6e0`: ZeroTier lifecycle #47907932328 passed shell syntax and the new PID-1-only guards, then failed at graceful TERM stop. The fixture removed its only non-init task, leaving an incomplete synthetic procfs view for the post-stop ABSENT check; no production failure is established.
-- Add an unrelated visible task to the graceful TERM and TERM-resistant/SIGKILL fixtures, preserving the explicit PID-1-only UNKNOWN case. No local shell tests ran; the exact-head ZeroTier rerun must validate the correction.
-- Exact SHA `e4bcd6451772c8243f953dedec9253ec1a037e20`: follow-up #47908444731 passed graceful TERM and TERM-resistant/SIGKILL, then failed at the configured-launcher status assertion. The unavailable-proc-root test had reset the synthetic procfs to an empty directory; this next fixture must restore a non-init caller task so the inventory is complete and launcher-status propagation can be tested.
-- This commit adds that unrelated task only to the configured-launcher fixture; production ZeroTier source remains unchanged. Exact-head rerun is required.
-- A further pass over all `test_proc_reset` sites found the later already-absent-route idempotence case also reset procfs to empty before `stop_zero()`. It needs the same unrelated live caller task; without it, the new inventory contract correctly returns UNKNOWN before route cleanup is exercised.
-- Add that task only to the route fixture. The `31ee4369` ZeroTier workflow #47908799347 and its siblings were IN_PROGRESS at the latest poll; no result is claimed.
+- `f3c01055` removed the unchecked `printf | sed` PID-basename parser; exact-SHA ZeroTier #47906976653 and Process inventory #47906976678 passed.
+- `31e59cbd` added a non-init numeric PID observation guard: a procfs view containing only PID 1, or no visible process tasks, is UNKNOWN rather than proof that the managed daemon is ABSENT. Regression coverage verifies PID-1-only views block both stop and start without signalling or launching.
+- Exact SHA `31e59cbd459c70e1ec1db917bbe0271a9b33d6e0` then failed after the PID-1-only tests, because a successful-stop fixture removed its only synthetic process. `e4bcd6451772c8243f953dedec9253ec1a037e20` fixed graceful TERM/SIGKILL fixtures but exposed the same fake-procfs gap after an unavailable-root test reset. `31ee43696f9d8ffb21650843e2ce2202ce694fe2` added a caller task to the configured-launcher case and `248a71a9f467673bd2389f01eb3a31abaa94a722` added one to the absent-route case.
+- Exact SHA `248a71a9f467673bd2389f01eb3a31abaa94a722`: ZeroTier lifecycle #47909142851 FAILED at a later successful graceful-stop case (`stop failed after a confirmed graceful daemon exit`). The daemon was removed from the fake procfs, leaving no non-init task even though the real invoking shell remains visible. This is test-model incompleteness, not evidence of a production stop failure. AI handoff, Process inventory, WAN route, 802.1x, MiniUPnP select/UDP/NFQUEUE passed; XY-C1 #47909142795 remained IN_PROGRESS.
+- Generalize the mock `kill()` behavior: after successful TERM or KILL removal, retain one unrelated synthetic caller task (PID 4399) for every subsequent procfs inventory. Keep PID-1-only and genuinely unavailable-root fixtures intact. Production source remains unchanged; exact-head ZeroTier rerun required. No local shell test ran.
 
 ### AliDDNS startup-cleanup PID-reuse hardening
 
@@ -38,6 +34,7 @@
 
 ## Exact verification history
 
+- Exact SHA `248a71a9f467673bd2389f01eb3a31abaa94a722`: ZeroTier lifecycle #47909142851 FAILED at the later graceful-stop success case after shell syntax and early process-identity regressions passed. Process inventory #47909142760, WAN route #47909142772, AI handoff #47909142678, 802.1x #47909142683 and MiniUPnP select #47909142730, UDP #47909142588, NFQUEUE #47909142798 completed SUCCESS. XY-C1 #47909142795 remained IN_PROGRESS at last poll.
 - Exact SHA `31ee43696f9d8ffb21650843e2ce2202ce694fe2`: ZeroTier lifecycle #47908799347, Process inventory #47908799209, WAN route #47908799521, AI handoff #47908799397, 802.1x #47908799381, MiniUPnP UDP #47908799598, NFQUEUE #47908799743, select #47908799318 and XY-C1 #47908799415 were IN_PROGRESS at latest poll. No exact-head conclusion yet.
 - Exact SHA `e4bcd6451772c8243f953dedec9253ec1a037e20`: ZeroTier lifecycle #47908444731 FAILED at the configured-launcher status assertion after the graceful TERM/SIGKILL cases passed. Root cause is an empty synthetic procfs view after the preceding unavailable-root test reset; this fixture needs an unrelated caller task. Process inventory #47908444713, WAN route #47908444579, AI handoff #47908444959 and MiniUPnP/802.1x siblings passed. XY-C1 #47908444479 was IN_PROGRESS.
 - Exact SHA `31e59cbd459c70e1ec1db917bbe0271a9b33d6e0`: ZeroTier lifecycle #47907932328 FAILED at the graceful TERM post-stop inventory; shell syntax and the new PID-1-only cases passed. Process inventory #47907932423, WAN route #47907932314 and AI handoff #47907932432 completed SUCCESS. XY-C1 #47907932528 remained IN_PROGRESS; no L3 claim.
@@ -60,7 +57,7 @@
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head Actions for the ZeroTier fixture adjustments. The `31ee4369` run was in progress; this commit also adds an unrelated task to the already-absent-route test, which otherwise starts with an empty fake procfs root.
+1. Inspect exact-head Actions for the generalized ZeroTier caller-process fixture. Confirm the complete lifecycle test plus source/RC and WAN-up contracts; #47909142851 failed because other successful-stop fixtures also left fake procfs empty after the managed PID exited.
 2. After the ZeroTier rerun passes, continue a distinct open roadmap item; do not repeat the completed PID-basename fix, AliDDNS keeper lifecycle, or storage publication audits.
 3. If Actions remain absent, continue independent source work while preserving the ZeroTier slice as unverified. On an actual failing job, inspect the exact log and repair the demonstrated defect.
 4. L3 full MIPS/uClibc firmware/TRX and L4 physical-router/mounted-filesystem remain NOT VERIFIED.

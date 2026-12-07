@@ -138,6 +138,12 @@ kill() {
 	case "$TEST_MODE:$1" in
 		graceful:-TERM|-9-exits:-KILL)
 			/bin/rm -rf "$ZT_PROC_ROOT/$2"
+			# The caller shell remains visible after the daemon exits. Keep one
+			# unrelated task in the fake procfs so post-stop scans model a complete
+			# process table rather than an impossible empty /proc snapshot.
+			if [ ! -d "$ZT_PROC_ROOT/4399" ]; then
+				test_proc_add 4399 "$TEST_OTHER_ZEROTIER_EXE" "$TEST_OTHER_ZEROTIER_EXE"
+			fi
 			echo stopped > "$TEST_STATE"
 			;;
 		unknown-after-term:-TERM)

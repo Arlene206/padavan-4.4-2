@@ -1,3 +1,10 @@
+## 2026-12-07 — Model the surviving caller in every ZeroTier successful-stop fixture
+
+- Exact SHA `248a71a9f467673bd2389f01eb3a31abaa94a722` ZeroTier lifecycle #47909142851 passed shell syntax and early process-identity regressions, then failed at a later successful graceful-stop case. The mock removed the only synthetic non-init task, so the post-stop inventory correctly returned UNKNOWN; unlike the fixture, the real caller shell remains visible in `/proc`.
+- Generalize the successful `kill()` mock branch: after it removes the managed PID for TERM or SIGKILL, add a single unrelated process (PID 4399) unless it already exists. This models the caller task across all successful stop cases and avoids repeated one-off fixture patches. Explicit PID-1-only and unavailable-root tests remain untouched.
+- Test-only change; production ZeroTier code is unchanged. On `248a71a9`, AI handoff #47909142678, Process inventory #47909142760, WAN route #47909142772, 802.1x #47909142683, MiniUPnP select #47909142730, UDP #47909142588 and NFQUEUE #47909142798 PASS; XY-C1 #47909142795 was IN_PROGRESS. No local test, firmware L3 or router L4 result is claimed.
+
+---
 ## 2026-12-07 — Keep ZeroTier absent-route fixture procfs-complete
 
 - Static review of all `test_proc_reset` call sites found a later already-absent-route idempotence test that reset the fake procfs root but did not model the still-running caller shell or another task. Its subsequent `stop_zero()` would therefore receive UNKNOWN from the intentional non-init PID guard rather than reach route cleanup.
