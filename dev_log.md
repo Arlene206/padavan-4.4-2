@@ -1,3 +1,13 @@
+## 2026-12-07 — Verify the bounded MTD extraction checker correction
+
+- Production source SHA `99e0576f3c0ab29d5ab9d00a08d4072d807d57df` passed exact-head MTD storage workflow #47757528905. Its exact-parent USB storage workflow #47757528884 failed only because `check_storage_safe_remove.py` still asserted the old unbounded tar command; the shell/runtime MTD checks had passed before that stale assertion.
+- Atomic checker correction commit `95b0e01dcd3b998134de303c83b947547e37002a` updated `scripts/check_storage_safe_remove.py` and this log in one tree. Exact-head USB storage workflow #47758041721 passed all 59 regression/check steps on `95b0e01...`.
+- Exact-head XY-C1 workflow #47758041745 on `95b0e01...` completed successfully as a host-only validation; the firmware detector skipped Build/TRX/artifact because the commit changed only a source checker and documentation. This is not L3 firmware evidence.
+- Exact production-SHA XY-C1 workflow #47757528877 on `99e0576...` remains pending at Build XY-C1 (step 44); firmware detector passed, TRX verification and artifact upload are pending. Require all three on this exact SHA for L3.
+- Other exact-head #95b0 checks passed: 802.1x, MiniUPnP select/UDP/NFQUEUE, AI handoff documentation and HTTPD security. No local compile or physical-router L4 result is claimed.
+
+---
+
 ## 2026-12-07 — Align the MTD extraction contract with bounded tar execution
 
 - The production change on parent `99e0576f3c0ab29d5ab9d00a08d4072d807d57df` correctly runs boot-time `tar xf` under the same 8 MiB `RLIMIT_FSIZE` as decompression and HTTP restore, closing the sparse/oversized archive-member gap.
