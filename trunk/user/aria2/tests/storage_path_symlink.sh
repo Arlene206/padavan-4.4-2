@@ -163,7 +163,7 @@ ensure_line=$(grep -n -F '"$ARIA_FILE_OPS" ensure 7 incomplete.lst 0666' "$SCRIP
 config_exists_line=$(grep -n -F '"$ARIA_FILE_OPS" exists 7 aria2.conf' "$SCRIPT" | head -n 1 | cut -d: -f1)
 config_create_line=$(grep -n -F '"$ARIA_FILE_OPS" create 7 aria2.conf 600 <<EOF' "$SCRIPT" | cut -d: -f1)
 permissions_line=$(grep -n -F '/sbin/storage_tree_permissions 9 - 777' "$SCRIPT" | cut -d: -f1)
-publish_line=$(grep -n -F '"$ARIA_FILE_OPS" publish 7 aria2.conf 600' "$SCRIPT" | cut -d: -f1)
+secure_rpc_line=$(grep -n -F 'if ! aria_secure_rpc_config;' "$SCRIPT" | cut -d: -f1)
 exec_line=$(grep -n -F '"$ARIA_FILE_OPS" exec 7 aria2.conf incomplete.lst aria2.log -- start-stop-daemon "$@"' "$SCRIPT" | cut -d: -f1)
 
 for expected in \
@@ -186,8 +186,8 @@ done
 [ -n "$root_guard_line" ] && [ "$root_guard_line" -lt "$ensure_line" ] || fail "managed root must be pinned before leaf operations"
 [ "$ensure_line" -lt "$config_exists_line" ] || fail "session list must be ensured before config inspection"
 [ "$config_exists_line" -lt "$config_create_line" ] || fail "config presence must be checked before atomic default creation"
-[ "$config_create_line" -lt "$publish_line" ] || fail "default config must precede RPC migration publication"
-[ "$publish_line" -lt "$exec_line" ] || fail "RPC migration must complete before daemon launch"
+[ "$config_create_line" -lt "$secure_rpc_line" ] || fail "default config must precede RPC security migration"
+[ "$secure_rpc_line" -lt "$exec_line" ] || fail "RPC security migration must complete before daemon launch"
 [ "$ensure_line" -lt "$permissions_line" ] || fail "session list must be ensured before download permission updates"
 
 if grep -E 'aria_validate_file_path|touch "\$FILE_LIST"|CONFIG_TMP|aria_secret_tmp' "$SCRIPT" >/dev/null; then
