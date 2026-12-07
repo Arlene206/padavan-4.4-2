@@ -12,10 +12,16 @@ TMP_DIR=$(mktemp -d)
 trap 'rm -rf "$TMP_DIR"' EXIT HUP INT TERM
 STUB_DIR="$TMP_DIR/bin"
 ARIA_START_STATUS_SOURCE="$TMP_DIR/aria-start-status-source.sh"
+ARIA_TLS_CERT_FIXTURE="$TMP_DIR/https-server.crt"
+ARIA_TLS_KEY_FIXTURE="$TMP_DIR/https-server.key"
+printf '%s\n' "test certificate" > "$ARIA_TLS_CERT_FIXTURE"
+printf '%s\n' "test private key" > "$ARIA_TLS_KEY_FIXTURE"
 sed -e 's|if ! aria_require_storage_root; then|if false; then|' \
     -e 's|if ! aria_pin_start_directories; then|if ! aria_test_storage_pin; then|' \
     -e "s|/sbin/storage_tree_permissions|$STUB_DIR/storage_tree_permissions|g" \
     -e "s|/sbin/storage_file|$STUB_DIR/storage_file|g" \
+    -e "s|/etc/storage/https/server.crt|$ARIA_TLS_CERT_FIXTURE|g" \
+    -e "s|/etc/storage/https/server.key|$ARIA_TLS_KEY_FIXTURE|g" \
     "$ARIA_SRC" > "$ARIA_START_STATUS_SOURCE"
 ARIA_START_STATUS_SRC="$TMP_DIR/aria-start-status-full.sh"
 {
@@ -114,6 +120,11 @@ cat > "$STUB_DIR/start-stop-daemon" <<'EOF'
 #!/bin/sh
 fd3_target=$(readlink -f /proc/self/fd/3 2>/dev/null) || exit 87
 [ -f /proc/self/fd/3 ] || exit 88
+if [ "${STORAGE_TEST_HTTP_PROTO:-0}" != 0 ]; then
+	fd10_target=$(readlink -f /proc/self/fd/10 2>/dev/null) || exit 95
+	fd11_target=$(readlink -f /proc/self/fd/11 2>/dev/null) || exit 96
+	[ -r /proc/self/fd/10 ] && [ -r /proc/self/fd/11 ] || exit 97
+fi
 for start_option do
 	case "$start_option" in
 		--) break ;;
@@ -126,6 +137,10 @@ done
 [ -z "${STORAGE_TEST_TRACE_FILE:-}" ] || {
 	printf 'start-stop-daemon:%s\n' "$*" >> "$STORAGE_TEST_TRACE_FILE"
 	printf 'start-stop-daemon-fd3=%s\n' "$fd3_target" >> "$STORAGE_TEST_TRACE_FILE"
+	if [ "${STORAGE_TEST_HTTP_PROTO:-0}" != 0 ]; then
+		printf 'start-stop-daemon-fd10=%s\\n' "$fd10_target" >> "$STORAGE_TEST_TRACE_FILE"
+		printf 'start-stop-daemon-fd11=%s\\n' "$fd11_target" >> "$STORAGE_TEST_TRACE_FILE"
+	fi
 	printf 'start-stop-daemon-home=%s\n' "${HOME:-}" >> "$STORAGE_TEST_TRACE_FILE"
 	printf 'start-stop-daemon-xdg-cache=%s\n' "${XDG_CACHE_HOME:-}" >> "$STORAGE_TEST_TRACE_FILE"
 }
@@ -1308,81 +1323,91 @@ sed -e "s|SVC_PATH=\"/usr/bin/aria2c\"|SVC_PATH=\"$STUB_DIR/aria2c\"|" \
 	    "$ARIA_START_STATUS_SRC" > "$TMP_DIR/aria-custom-log-root.sh"
 	marker="$root_custom/start-invoked"
 	if ! run_launcher "$TMP_DIR/aria-custom-log-root.sh" 0 0 0 0 "$marker" "" "" "" 0 0 0 "" "" "" "" 0 1 "" 0 auto 0 1; then
-		echo "Aria failed to start in HTTPS/root mode with a custom log" >&2
+		echo "Aria failed to start in HTTPS/unprivileged mode with a custom log" >&2
 		cat "$LAST_LAUNCH_OUTPUT" >&2 || :
 		exit 1
 	fi
-	grep -F 'storage-file-exec log=- owner=current' "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null || {
-		echo "Aria HTTPS/root mode did not preserve current file ownership" >&2
+	grep -F 'storage-file-exec log=- owner=nobody' "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null || {
+		echo "Aria HTTPS mode did not keep the session/log owner unprivileged" >&2
 		exit 1
 	}
-	root_lock_line=$(grep -n -F "storage_tree_permissions fd=7 owner=root mode=- path=$root_custom/config" "$LAST_LAUNCH_STATE_DIR/trace.log" | head -n 1 | cut -d: -f1)
+	root_lock_line=$(grep -n -F "storage_tree_permissions fd=7 owner=nobody mode=- path=$root_custom/config" "$LAST_LAUNCH_STATE_DIR/trace.log" | head -n 1 | cut -d: -f1)
 	root_validate_line=$(grep -n -F "storage_tree_permissions fd=7 owner=- mode=- path=$root_custom/config" "$LAST_LAUNCH_STATE_DIR/trace.log" | head -n 1 | cut -d: -f1)
 	[ -n "$root_lock_line" ] && [ -n "$root_validate_line" ] && [ "$root_lock_line" -lt "$root_validate_line" ] || {
-		echo "Aria HTTPS/root mode did not lock config ownership before strict validation" >&2
+		echo "Aria HTTPS mode did not lock config ownership before strict validation" >&2
 		exit 1
 	}
 	grep -F 'start-stop-daemon-xdg-cache=/proc/self/fd/7/./.cache' "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null || {
-		echo "Aria HTTPS/root mode did not keep DHT cache beneath pinned config" >&2
+		echo "Aria HTTPS mode did not keep DHT cache beneath pinned config" >&2
 		exit 1
 	}
-	if grep -F -- '-c nobody' "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null; then
-		echo "Aria HTTPS/root mode unexpectedly dropped to nobody" >&2
+	grep -F -- '-c nobody' "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null || {
+		echo "Aria HTTPS mode did not drop privileges before daemon exec" >&2
 		exit 1
-	fi
+	}
+	grep -F "start-stop-daemon-fd10=$ARIA_TLS_CERT_FIXTURE" "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null || {
+		echo "Aria HTTPS mode did not inherit its opened certificate descriptor" >&2
+		exit 1
+	}
+	grep -F "start-stop-daemon-fd11=$ARIA_TLS_KEY_FIXTURE" "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null || {
+		echo "Aria HTTPS mode did not inherit its opened private-key descriptor" >&2
+		exit 1
+	}
 	if grep -F -- '--log=/proc/self/fd/5' "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null; then
-		echo "Aria HTTPS/root mode overwrote the custom log setting" >&2
+		echo "Aria HTTPS mode overwrote the custom log setting" >&2
 		exit 1
 	fi
 }
 
-run_aria_privileged_hook_rejections()
+run_aria_https_missing_key_fails_closed()
+{
+	missing_script="$TMP_DIR/aria-https-missing-key.sh"
+	sed "s|$ARIA_TLS_KEY_FIXTURE|$TMP_DIR/missing-private-key.pem|g" "$TMP_DIR/aria.sh" > "$missing_script"
+	marker="$TMP_DIR/aria-https-missing-key-started"
+	if run_launcher "$missing_script" 0 0 0 0 "$marker" "" "" "" 0 0 0 "" "" "" "" 0 1 "" 0 auto 0 1; then
+		echo "Aria HTTPS started without its configured private key" >&2
+		exit 1
+	fi
+	[ ! -e "$marker" ] && [ ! -e "$LAST_LAUNCH_STATE_DIR/called" ] || {
+		echo "Aria attempted daemon launch after TLS private-key open failed" >&2
+		exit 1
+	}
+}
+
+run_aria_https_unprivileged_hook_compatibility()
 {
 	hook_index=0
 	for hook_option in on-download-start on-download-pause on-download-stop on-download-complete on-download-error on-bt-download-complete; do
 		hook_index=$((hook_index + 1))
-		hook_root="$TMP_DIR/aria-root-hook-$hook_index"
+		hook_root="$TMP_DIR/aria-https-hook-$hook_index"
 		mkdir -p "$hook_root/config"
 		: > "$hook_root/config/incomplete.lst"
-		printf '%s\n' 'rpc-listen-all=true' 'rpc-secret=root-token' \
+		printf '%s\n' 'rpc-listen-all=true' 'rpc-secret=fixture-token' \
 			"$hook_option=/media/aria/hook.sh" > "$hook_root/config/aria2.conf"
-		sed "s|$TMP_DIR/aria|$hook_root|g" "$TMP_DIR/aria.sh" > "$TMP_DIR/aria-root-hook-$hook_index.sh"
+		sed "s|$TMP_DIR/aria|$hook_root|g" "$TMP_DIR/aria.sh" > "$TMP_DIR/aria-https-hook-$hook_index.sh"
 		marker="$hook_root/start-invoked"
-		if run_launcher "$TMP_DIR/aria-root-hook-$hook_index.sh" 0 0 0 0 "$marker" "" "" "" 0 0 0 "" "" "" "" 0 1 "" 0 auto 0 1; then
-			echo "Aria root mode accepted removable-config event hook: $hook_option" >&2
+		if ! run_launcher "$TMP_DIR/aria-https-hook-$hook_index.sh" 0 0 0 0 "$marker" "" "" "" 0 0 0 "" "" "" "" 0 1 "" 0 auto 0 1; then
+			echo "Aria HTTPS mode failed with an unprivileged event hook: $hook_option" >&2
+			cat "$LAST_LAUNCH_OUTPUT" >&2 || :
 			exit 1
 		fi
-		[ ! -e "$marker" ] && [ ! -e "$LAST_LAUNCH_STATE_DIR/called" ] || {
-			echo "Aria root-mode event hook reached daemon launch: $hook_option" >&2
+		[ -e "$marker" ] || {
+			echo "Aria HTTPS event-hook fixture did not launch: $hook_option" >&2
 			exit 1
 		}
-		grep -F "Refusing privileged Aria2 event hooks from removable config in root mode" "$LAST_LAUNCH_STATE_DIR/trace.log.logger" >/dev/null || {
-			echo "Aria root-mode rejection did not report the event-hook policy: $hook_option" >&2
+		grep -F -- '-c nobody' "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null || {
+			echo "Aria HTTPS event hook was not isolated to nobody: $hook_option" >&2
+			exit 1
+		}
+		grep -F "start-stop-daemon-fd10=$ARIA_TLS_CERT_FIXTURE" "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null || {
+			echo "Aria HTTPS event-hook fixture lost certificate fd: $hook_option" >&2
+			exit 1
+		}
+		grep -F "start-stop-daemon-fd11=$ARIA_TLS_KEY_FIXTURE" "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null || {
+			echo "Aria HTTPS event-hook fixture lost private-key fd: $hook_option" >&2
 			exit 1
 		}
 	done
-
-	# Preserve configured hooks when Aria2 is confined to the unprivileged
-	# nobody account; this is an intentional compatibility boundary.
-	unprivileged_root="$TMP_DIR/aria-unprivileged-hook"
-	mkdir -p "$unprivileged_root/config"
-	: > "$unprivileged_root/config/incomplete.lst"
-	printf '%s\n' 'rpc-listen-all=true' 'rpc-secret=unprivileged-token' \
-		'on-download-complete=/media/aria/hook.sh' > "$unprivileged_root/config/aria2.conf"
-	sed "s|$TMP_DIR/aria|$unprivileged_root|g" "$TMP_DIR/aria.sh" > "$TMP_DIR/aria-unprivileged-hook.sh"
-	marker="$unprivileged_root/start-invoked"
-	if ! run_launcher "$TMP_DIR/aria-unprivileged-hook.sh" 0 0 0 0 "$marker"; then
-		echo "Aria nobody mode rejected a configured event hook" >&2
-		exit 1
-	fi
-	[ -e "$marker" ] || {
-		echo "Aria nobody-mode event-hook compatibility fixture did not launch" >&2
-		exit 1
-	}
-	grep -F -- '-c nobody' "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null || {
-		echo "Aria event-hook compatibility fixture did not use the nobody identity" >&2
-		exit 1
-	}
 }
 
 run_aria_config_concurrency()
@@ -1445,7 +1470,8 @@ run_aria_config_concurrency()
 }
 run_aria_config_migration
 run_aria_custom_log_mode
-run_aria_privileged_hook_rejections
+run_aria_https_missing_key_fails_closed
+run_aria_https_unprivileged_hook_compatibility
 run_aria_config_concurrency
 echo "Transmission and Aria startup exit-status regression: PASS"
 

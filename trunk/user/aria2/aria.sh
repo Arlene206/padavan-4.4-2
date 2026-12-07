@@ -822,11 +822,12 @@ func_start()
 		return "$aria_nvram_status"
 	fi
 
-	# Select the final service identity before locking its persistent state.
+	# HTTPS only selects TLS credentials. Keep aria2 unprivileged in both modes.
+	SVC_ROOT=0
 	if [ "$aria_http_proto" != "0" ]; then
-		SVC_ROOT=1
+		aria_https_enabled=1
 	else
-		SVC_ROOT=0
+		aria_https_enabled=0
 	fi
 
 	echo -n "Starting $SVC_NAME:."
@@ -969,8 +970,21 @@ EOF
 	XDG_CACHE_HOME="$DIR_CFG/.cache"
 	export XDG_CACHE_HOME
 
-	if [ "$aria_http_proto" != "0" ]; then
-		SSL_OPT="--rpc-secure=true --rpc-certificate=/etc/storage/https/server.crt --rpc-private-key=/etc/storage/https/server.key"
+	if [ "$aria_https_enabled" -eq 1 ]; then
+		# Open the root-owned TLS credentials before dropping to nobody. The
+		# inherited descriptors let aria2 read them without running as root.
+		if ! exec 10< /etc/storage/https/server.crt; then
+			echo "[FAILED]"
+			logger -t "$SVC_NAME" "Cannot open HTTPS server certificate" >/dev/null 2>&1 || true
+			return 1
+		fi
+		if ! exec 11< /etc/storage/https/server.key; then
+			exec 10<&-
+			echo "[FAILED]"
+			logger -t "$SVC_NAME" "Cannot open HTTPS server private key" >/dev/null 2>&1 || true
+			return 1
+		fi
+		SSL_OPT="--rpc-secure=true --rpc-certificate=/proc/self/fd/10 --rpc-private-key=/proc/self/fd/11"
 	else
 		SSL_OPT=
 	fi

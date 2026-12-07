@@ -21,17 +21,17 @@
 
 ## Active task
 
-### Prevent root-mode Aria2 event-hook execution from removable configuration
+### Remove Aria2's HTTPS root execution requirement
 
-- HTTPS mode sets SVC_ROOT=1, and aria2c reads aria2.conf from the managed removable-volume config directory. aria2 1.37.0 supports startup command hooks: on-download-start, on-download-pause, on-download-stop, on-download-complete, on-download-error and on-bt-download-complete. A crafted config can therefore select a command that runs with the daemon's root privileges.
-- Reject non-empty hook directives before daemon launch only in root mode. Retain hook compatibility when the service runs as nobody; do not change the established custom-log behavior.
-- The regression exercises all six hook names in root mode and asserts no daemon launch, then checks a configured hook is still accepted in nobody mode. New exact-head USB must pass both POSIX sh and firmware BusyBox ash/Optware execution.
-- Review the Aria session-input/save-session and pinned DHT paths after this fix. Do not redirect persistence outside the protected config descriptor without a concrete compatibility analysis.
+- HTTPS was the only reason the launcher selected `SVC_ROOT=1`: it needed to read `/etc/storage/https/server.crt` and `server.key`. The daemon can keep its normal unprivileged identity by opening those fixed credentials before launch and passing inherited read-only descriptors 10/11 to aria2.
+- HTTPS and HTTP modes now both use `nobody`; root opens the TLS material before `start-stop-daemon -c nobody` execs aria2. The storage helper preserves 10/11 while it installs 3/4/5 for config/session/log. This avoids having to trust removable-media config/session path settings while root.
+- Regressions must prove HTTPS still launches with all six configured hooks under nobody, descriptors 10/11 reach the daemon launcher, and a missing private key fails before daemon invocation. Existing config/session descriptor and no-follow tests remain mandatory.
+- After this slice, review remaining Aria configuration/input-file path behavior and Transmission persistence paths; do not claim all path controls are constrained merely because the daemon is unprivileged.
 
 ## Verification boundary
 
-- L1: c7 production hook guard is implemented, but test acceptance is incomplete because USB #47811720328 stopped at an outdated source-order assertion. This follow-up aligns the test contract; no local shell execution is available.
-- L2: parent 69dcd4b0104a50f8109771227877a2f313a40a07 USB #47810807871, storage-file #47810807802, process inventory #47810807736, HTTPD #47810807684, AP/router #47810807780 and NVRAM #47810807731 passed; XY-C1 #47810807685 was still in progress. New commit's exact-SHA workflows are pending.
+- L1: the c7 USB failure was a stale source-order assertion and was repaired in 13119eb0117696bb2e78919e2d7d5ee0337341c3; exact-head USB #47812324899 and process inventory #47812324902 passed. This new TLS descriptor/drop-privileges slice requires exact-head regression reruns; no local shell execution is available.
+- L2: parent 69dcd4b0104a50f8109771227877a2f313a40a07 USB #47810807871, storage-file #47810807802, process inventory #47810807736, HTTPD #47810807684, AP/router #47810807780 and NVRAM #47810807731 passed; XY-C1 #47810807685 was still in progress. 13119eb0117696bb2e78919e2d7d5ee0337341c3 exact-head USB #47812324899 passed all storage-hotplug steps including combined POSIX/BusyBox ash launcher tests, process inventory #47812324902 passed, and MiniUPnP UDP/select/NFQUEUE, 802.1x and AI handoff checks passed. New TLS descriptor/drop-privileges commit pending.
 - L3: NOT VERIFIED — no complete current MIPS/uClibc firmware/TRX result.
 - L4: NOT VERIFIED — no physical router validation.
 
@@ -45,6 +45,6 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Exact first action for the next GPT
 
-1. Inspect the new exact-head USB run after the Aria source-contract fix. It must execute all six privileged Aria2 hook rejections and the unprivileged compatibility case under POSIX sh and firmware BusyBox ash/Optware. On failure, inspect the first causal log and repair it.
-2. Check exact-head process inventory, HTTPD, AP/router, NVRAM and XY-C1 status; distinguish host validation from firmware/TRX artifacts.
-3. Continue Aria session-input/save-session and DHT persistence review, plus Transmission resume/torrents/blocklists/settings path behavior. Preserve private-mode fail-closed checks and nobody compatibility. Main-only atomic tree/commit updates, force:false, expected SHA; frozen backup untouched.
+1. Inspect exact-head USB storage regression. Confirm HTTPS runs as `nobody`, TLS certificate/key descriptors 10/11 survive into the start-stop-daemon exec, all six event hooks still work without root, and missing-key failure prevents launch. Investigate the first failing log if any.
+2. Confirm exact-SHA process inventory, HTTPD, AP/router, NVRAM, and XY-C1 statuses; distinguish host tests from firmware/TRX artifacts.
+3. Continue Aria2 input-file/config path audit and Transmission resume/torrents/blocklists/settings persistence. Main-only atomic tree/commit updates, `force:false`, expected SHA; frozen backup untouched.

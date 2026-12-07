@@ -1,3 +1,11 @@
+## 2026-12-07 — Keep HTTPS Aria2 unprivileged with inherited TLS descriptors
+
+- Aria2 entered root mode solely when HTTPS was enabled so it could read the root-owned server certificate and private key. That left removable-media aria2.conf and incomplete.lst capable of selecting root-level hooks and path writes. Aria2 1.37.0 documents per-download `dir` entries in its input file, which override the global download directory.
+- Keep the daemon as `nobody` in both HTTP and HTTPS modes. Open the fixed HTTPS certificate/key as descriptors 10/11 before launch and pass `/proc/self/fd/10` and `/proc/self/fd/11` to aria2; the existing descriptor-safe exec helper preserves these descriptors while reserving 3–5 for pinned config/session/log and 7–9 for pinned directories.
+- Update launcher regressions to require `-c nobody` in HTTPS mode, prove both TLS descriptors survive to start-stop-daemon, preserve all six configured event hooks without privilege, and fail before daemon launch when the key cannot be opened. The host/BusyBox Actions are the test gate; no local shell or router run is claimed.
+
+---
+
 ## 2026-12-07 — Align Aria storage source contract with root hook validation
 
 - USB #47811720328 on `c7ccb26854efabc4560a09e8455faa5090563fd0` passed earlier hotplug/storage regressions, then the Aria path symlink test failed its source-order assertion with an empty line number. The c7 production change split the previous one-line RPC/log condition across multiple lines and inserted the privileged event-hook guard, while this older test still searched for the obsolete exact string.
