@@ -1602,8 +1602,11 @@ def check_aria2_reload():
     assert "nvram get http_proto" not in source
     assert 'if [ "$aria_http_proto" != "0" ]; then' in source
     start_body = source[source.index("func_start()"):source.index("\nfunc_stop()", source.index("func_start()"))]
-    assert start_body.index("if aria_read_start_settings; then") < start_body.index("DIR_CFG=")
-    assert start_body.index("if aria_read_start_settings; then") < start_body.index('touch "$FILE_LIST"')
+    pin_call = "if ! aria_pin_start_directories; then"
+    assert pin_call in start_body
+    assert start_body.index("if aria_read_start_settings; then") < start_body.index(pin_call)
+    assert start_body.index(pin_call) < start_body.index("FILE_CONF=")
+    assert start_body.index(pin_call) < start_body.index('touch "$FILE_LIST"')
 
     syntax = run(["/bin/sh", "-n", str(ARIA2_SCRIPT)], os.environ.copy())
     assert syntax.returncode == 0, syntax.stderr

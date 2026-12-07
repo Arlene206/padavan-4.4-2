@@ -1,3 +1,11 @@
+## 2026-12-07 16:05 CST (UTC+8) — Align Aria startup checker with descriptor-pinned directories
+
+- Exact Process lifecycle push run #47776569403 on `4f62356d809ff2e38cbd1b700bd52f07273559cb` passed its inventory, process lifecycle, procfs and preceding module regressions, then failed in `scripts/check_optional_app_start_status.py::check_aria2_reload` with `ValueError: substring not found`. The checker still searched for `DIR_CFG=` inside `func_start()`, but the Aria descriptor hardening correctly moved that assignment into `aria_pin_start_directories()`.
+- Replace the obsolete placement assumption with explicit call-order assertions: checked NVRAM settings must be read before directory pinning; pinning must occur before `FILE_CONF` selection and session-list mutation. This preserves the fail-closed storage ordering and tests the current helper boundary rather than weakening the contract.
+- This is a checker-only correction; no production firmware source changed. The exact-head Process lifecycle regression on the new main commit is required. L3/L4 remain NOT VERIFIED.
+ 
+---
+
 ## 2026-12-07 17:43 CST (UTC+8) — Pin Transmission service child directories
 
 - Extend the descriptor trust boundary below the C-published Transmission root (fd 8): pin the volume parent temporarily on fd 4, config on fd 5, selected sibling/fallback Downloads on fd 6, incomplete on fd 7, and watch on fd 9. Require canonical path, matching post-open inode, matching parent device and post-open no-symlink checks; close fd 4 after all selected directories are pinned. All held descriptors remain inherited by the daemon.
