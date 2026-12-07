@@ -2,7 +2,7 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; continue on `main` only. Current parent for the DNS resolver checker correction is `5f9895800d8d3028040bc6e3d1c0fc0239e462cb`.
+- Repository: `Arlene206/padavan-4.4-2`; continue on `main` only. Current main before the WAN6 SIT regression-registration guard: `3c592a76a5029e886604c675043c3513cc81874a`.
 - Completed storage/startup tasks: `567a1f84` and `828290d9` factory seeding; `a22c14fc` autostart publication; `24adf614` AP script migration race; `d55777f2` executable migration helper; `5677e04e` AdGuardHome default config no-replace publication. Do not repeat these audits.
 - Direct production `storage_file` callers are Aria2 and Transmission; those audits are complete.
 - Backup branch `backup/pre-plugin-overhaul-2026-11-14` remains frozen at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it. PR #1 is historical, closed and unmerged.
@@ -11,14 +11,19 @@
 
 ## Active task
 
-### AdGuardHome DNS resolver publication checker
+### WAN6 SIT regression registration and AdGuardHome CI follow-up
 
-- Commit `5f989580` changed both resolver publish and rollback commands to BusyBox-supported `mv -fT`, and added injected symlink-to-directory races at both rename points. The destination leaf is replaced; the external directory must remain untouched.
-- Its static checker still contains two stale order assertions using `dns_update.index('mv -f ...')` even though the source now uses `mv -fT`. The earlier containment checks were updated, but these order assertions would raise `ValueError`; update them to search for the exact `mv -fT` expressions.
-- Exact parent `0091b055` Actions did not execute jobs: AdGuardHome config #47899594199, AI handoff #47899595531 and MiniUPnP UDP/select/NFQUEUE runs reported `startup_failure` with empty job lists. 802.1x #47899474995 passed; HTTPD #47899474727 was queued. Treat the startup failures as CI infrastructure, not test results. Check actual jobs for this SHA.
-- Exact new-SHA AdGuardHome config-security and process-identity workflows must be verified after this checker correction. L3 firmware/TRX and L4 physical-router/mounted-filesystem validation remain NOT VERIFIED.
+- The AdGuardHome resolver implementation in `5f989580` uses BusyBox `mv -fT` for both candidate publication and rollback, with injected symlink-to-directory races. Commit `3c592a76` corrected the two static-checker ordering lookups to match those exact commands.
+- Exact `3c592a76` AdGuardHome config #47899916845 and MiniUPnP NFQUEUE #47899914906 ended `startup_failure` with no jobs. This is runner startup failure, not a source/test FAIL or PASS.
+- Runs from parent `5f989580` remained queued at the last check: config #47899793002, AI handoff #47899793065, MiniUPnP select #47899793115 and XY-C1 #47899793042. They are not results for current main and must not be carried forward.
+- This slice removes a duplicate call to `test_sit_route4_cleanup_rejects_malformed_record_without_mutation()` and adds a source-contract guard requiring every `test_*` function in `wan6_identity_policy.c` to be invoked exactly once from `main()`.
+- Exact new-SHA WAN6 native-route, WAN6 sixrd/SIT identity, WAN route-status and AI handoff Actions must be checked. L3 full MIPS/uClibc firmware/TRX and L4 router/mounted-filesystem validation remain NOT VERIFIED.
 
 ## Exact verification history
+
+- Exact parent `3c592a76a5029e886604c675043c3513cc81874a`: AdGuardHome config #47899916845 and MiniUPnP NFQUEUE #47899914906 concluded `startup_failure` with empty job lists; no test steps executed. Parent `5f9895800d8d3028040bc6e3d1c0fc0239e462cb` config #47899793002, AI handoff #47899793065, MiniUPnP select #47899793115 and XY-C1 #47899793042 were still queued at the last observation. These statuses do not verify the current head.
+- This commit fixes a duplicated test invocation and makes the SIT integration checker reject duplicate or missing `test_*` registrations. The WAN6 compile/sanitizer workflows on this commit are the verification gate; no local cross-compiler or router test is claimed.
+
 - Exact head `0091b055c3be1036f8a6722d9290abb324cd360e`: static checker now matches production's exact PID-prefix expression `index($0, expected_pid " (") != 1`. Initial push-run listing showed NFQUEUE #47899475165, 802.1x #47899474995 and HTTPD #47899474727 queued; the config-security run was not returned. Verify current exact-head Actions.
 
 - Exact head `dad75ae00294172909b6333b8e692e7871f501e5`: AdGuardHome process identity #47898595733 PASS; config shell tests PASS but config security #47898595761 failed only in the static checker because field-20 `/proc/PID/stat` validation was extracted from the wrong function body. Process inventory #47898596093, MiniUPnP #47898596017/#47898596025/#47898596168, AI handoff #47898595879, 802.1x #47898596027 and XY-C1 #47898595867 PASS; HTTPD #47898596040 remained IN_PROGRESS when checked. This commit points the assertion at `adg_read_process_snapshot()`; verify exact new SHA.
@@ -81,15 +86,13 @@
 
 - L1/L2 CI validates upstream Linux Aria2 1.37.0 patch application, compilation and the listed host regressions; the cross-link smoke checks that the published MIPS/uClibc toolchain can compile and link the pinned helper API.
 - L3 full MIPS/uClibc firmware image/TRX build: NOT VERIFIED. L4 physical router and mounted-filesystem behavior: NOT VERIFIED.
-- This implementation is a path-confinement layer, not a complete filesystem sandbox. Pre-existing multiply-linked regular-file leaves are rejected by managed fd7/fd9 read/## Exact first action for the next GPT
+- This implementation is a path-confinement layer, not a complete filesystem sandbox. Pre-existing multiply-linked regular-file leaves are rejected by managed fd7/fd9 read/write opens, metadata queries, and timestamp opens. Timestamp mutation is applied to the validated open inode, not a re-resolved pathname. Concurrent hardlink creation after descriptor validation, privileged mount changes and privileged filesystem replacement races remain outside this slice.
 
-1. Verify exact-head Actions for the checker correction. Confirm AdGuardHome config-security executes and passes the resolver order assertions plus both symlink race fixtures; confirm process identity on the same SHA.
-2. For `startup_failure` runs, distinguish runner startup failure from test FAIL and do not claim either as PASS.
-3. After both AdGuardHome workflows pass, continue with another caller-backed service/startup security slice; do not repeat default-config or completed storage-seeding audits.
-4. L3 firmware/TRX and L4 physical-router/mounted-filesystem validation remain NOT VERIFIED.
+## Exact first action for the next GPT
 
-new SHA.
-3. Once config security passes, continue with the independent AdGuardHome DNS-resolver publication symlink-race review; do not redo default-config staging or completed storage callers.
+1. Inspect live `main` and exact-SHA Actions for this WAN6 regression-registration commit. Confirm the WAN6 native-route and sixrd/SIT identity workflows execute and pass their GNU89 ASan/UBSan suites plus source contracts.
+2. Inspect the corresponding WAN route-status and AI handoff Actions; distinguish runner `startup_failure` with empty jobs from actual test FAIL/PASS.
+3. For pending checks, continue an independent caller-backed defect rather than waiting. Do not repeat completed AdGuardHome default-config staging, storage seeding, or direct Aria2/Transmission storage caller audits.
 4. L3 full MIPS/uClibc firmware/TRX and L4 physical-router/mounted-filesystem remain NOT VERIFIED.
 
 # Cross-session execution mandate

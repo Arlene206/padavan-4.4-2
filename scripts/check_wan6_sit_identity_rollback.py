@@ -83,7 +83,23 @@ def main() -> None:
     assert "publish_address(context, previous_address)" in POLICY
     assert "fake_sit_lan_addr6_publish" in TEST
     assert "test_sit_lan_addr6_publish_failure_is_reported" in TEST
-    print("WAN SIT startup rolls back tunnel identity and both LAN IPv6 representations atomically")
+    test_definitions = re.findall(r"(?m)^static void\\s+(test_[A-Za-z0-9_]+)\\s*\\(", TEST)
+    test_main = function_body(TEST, "int\\nmain(void)")
+    test_invocations = re.findall(
+        r"(?m)^\\s*(test_[A-Za-z0-9_]+)\\s*\\(\\s*\\)\\s*;",
+        test_main,
+    )
+    assert test_definitions, "SIT identity regression file must define test cases"
+    assert len(test_definitions) == len(set(test_definitions)), (
+        "SIT identity regression contains duplicate test definitions"
+    )
+    assert len(test_invocations) == len(set(test_invocations)), (
+        "SIT identity main() invokes a test more than once"
+    )
+    assert set(test_invocations) == set(test_definitions), (
+        "SIT identity main() must invoke every defined test exactly once"
+    )
+    print("WAN SIT rollback integration and unique test registration: PASS")
 
 
 if __name__ == "__main__":

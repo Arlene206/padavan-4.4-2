@@ -1005,7 +1005,6 @@ main(void)
 	test_sit_route4_cleanup_clears_record_when_interface_is_gone();
 	test_sit_route4_cleanup_retains_record_when_clear_fails();
 	test_sit_route4_cleanup_rejects_malformed_record_without_mutation();
-	test_sit_route4_cleanup_rejects_malformed_record_without_mutation();
 	test_sit_route4_cleanup_rejects_unsafe_ifname_without_mutation();
 	test_sit_route4_cleanup_empty_record_is_noop();
 	test_wan6_address_host_read_error_fails_closed();

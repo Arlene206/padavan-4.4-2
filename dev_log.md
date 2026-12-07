@@ -1,3 +1,11 @@
+## 2026-12-07 — Guard WAN6 SIT regression test registration
+
+- The SIT identity test runner invoked `test_sit_route4_cleanup_rejects_malformed_record_without_mutation()` twice. Removed the duplicate call and extended `check_wan6_sit_identity_rollback.py` to require every `test_*` definition to be invoked exactly once from `main()`, catching both duplicates and omissions.
+- Exact parent `3c592a76a5029e886604c675043c3513cc81874a` AdGuardHome config #47899916845 and MiniUPnP NFQUEUE #47899914906 reported `startup_failure` with no jobs, so no test conclusion was produced. Parent `5f989580` config #47899793002, AI handoff #47899793065, MiniUPnP select #47899793115 and XY-C1 #47899793042 were still queued.
+- Restored the complete verification-boundary paragraph in `SESSION_HANDOFF.md` and replaced stale first-action text with exact-SHA CI follow-up. No local MIPS/uClibc build or hardware validation is claimed.
+
+---
+
 ## 2026-12-07 — Align AdGuardHome resolver checker order with leaf-only moves
 
 - Exact parent `5f9895800d8d3028040bc6e3d1c0fc0239e462cb` correctly changes resolver publication and rollback to `mv -fT`, with injected directory-symlink races at both rename points. Review found the static checker updated its containment assertions to `mv -fT` but left its two order-index lookups using plain `mv -f`; the missing substring would raise `ValueError` before the contract could pass. Update both ordered lookups to the exact new commands.
