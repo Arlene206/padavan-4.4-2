@@ -23,7 +23,7 @@ Implemented and covered in the host workflow:
 - DHT: managed cache paths skip path-based `File::mkdirs()`; the pinned stream opener creates missing parents beneath fd7. Unmanaged DHT paths retain their ordinary directory-creation behavior.
 - Rename/removal: managed paths use `renameat`/`unlinkat` relative to pinned parent descriptors; cross-root managed rename fails closed.
 - This checkpoint adds pinnedpath::utimePath and routes managed File::utime calls through fstatat(AT_SYMLINK_NOFOLLOW) and utimensat(AT_SYMLINK_NOFOLLOW). The host probe checks regular-file timestamp updates and rejection of a symlink to an outside sentinel.
-- THIS COMMIT rejects pre-existing hard-linked managed leaves on fd7/fd9 writable-open paths and managed timestamp updates. It defers O_TRUNC until after descriptor-backed regular-file and st_nlink == 1 checks. Host regressions cover fd7 write/utime rejection, valid single-link writes, and fd9 download overwrite against an external hardlink sentinel.
+- The prior commit rejects pre-existing hard-linked managed leaves on fd7/fd9 writable-open paths and managed timestamp updates. This extension rejects multiply-linked leaves for read-only as well as writable managed opens. O_TRUNC is deferred until after descriptor-backed regular-file and st_nlink == 1 checks. Host regressions cover fd7 read/write/utime rejection, valid single-link writes, and fd9 download overwrite against an external hardlink sentinel.
 
 ## Exact verification history
 
@@ -33,20 +33,20 @@ Implemented and covered in the host workflow:
 - `24afc226cc975ee9fda6c2d2d3cbde7082270268`: nonblocking FIFO leaf regression and build PASS (run #47840405646).
 - `a585f77959d9b3635026adfa2fc3acbacc56fc4d`: merged DHT patch section and unmanaged-cache compatibility PASS (run #47841486854). The earlier `c92b9c3c24ac21c0b1b9d15ad70e15c6e6fd4910` failed at patch application due a duplicate DHT hunk; this was corrected in `a585...`.
 - Parent `6d7beca8e517a82af08c8788f0e5df0d47ddc989`: added a compressed input-list symlink regression; Aria2 run #47842008526 was still running at checkpoint creation (process lifecycle workflow #47842008497 passed).
-- Source baseline before this hardlink slice: ba1e1c00d3604765d8b113ed46a68eabf3c67f01. THIS COMMIT adds fd7/fd9 hardlink guards and host regressions. Its exact-head Aria2 and AI handoff Actions must be checked after push; do not transfer a result from its parent.
+- Source baseline for the writable-hardlink slice: ba1e1c00d3604765d8b113ed46a68eabf3c67f01. Its exact-head Aria2, handoff-contract, process inventory and related project Actions all passed. This extension rejects hardlinks on read-only as well as writable managed opens and adds a read-only regression; check its own exact-head Actions.
 - L3 MIPS/uClibc firmware build: NOT VERIFIED. L4 physical router and mounted-filesystem behavior: NOT VERIFIED.
 
 ## Verification boundary
 
 - L1/L2 host CI validates upstream Linux Aria2 1.37.0 patch application, compilation and the listed host regressions.
 - L3 MIPS/uClibc firmware build: NOT VERIFIED. L4 physical router and mounted-filesystem behavior: NOT VERIFIED.
-- This implementation is a path-confinement layer, not a complete filesystem sandbox. Pre-existing multiply-linked regular files are rejected on managed write and timestamp paths, but read-only hardlink access and hardlink creation races after validation are not a complete sandbox guarantee. Privileged mount changes and privileged filesystem replacement races remain outside this slice.
+- This implementation is a path-confinement layer, not a complete filesystem sandbox. Pre-existing multiply-linked regular-file leaves are rejected by managed fd7/fd9 read and write opens and managed timestamp updates. Hardlink creation races after descriptor validation, privileged mount changes and privileged filesystem replacement races remain outside this slice.
 
 ## Exact first action for the next GPT
 
-1. Fetch live main once, then inspect exact-SHA push Actions for THIS COMMIT. Require the Aria2 workflow patch application, Aria2 1.37.0 compilation, regular-file and hardlink/symlink/FIFO regressions, HTTP download/path checks, progress/session metadata, plain/gzip session and input-list checks, managed/unmanaged DHT checks, and the AI handoff documentation contract.
+1. Fetch live main once, then inspect exact-head push Actions for this read/write hardlink commit. Require Aria2 1.37.0 patch application, compilation, path/FIFO/symlink/hardlink regressions, progress/session metadata, gzip/session/input-list and DHT checks, plus the handoff contract.
 2. If a relevant job fails, inspect that exact job log and repair the observed failure. Do not infer from a parent or checker-only SHA.
-3. If PASS, continue auditing remaining Aria2 filesystem metadata/path operations and privileged mount/rename-race boundaries. Do not repeat completed write/open hardlink checks; retain the limitation that this is not a complete filesystem sandbox.
+3. If PASS, continue auditing the managed File metadata methods exists, exists(err), isDir, size, mode and getModifiedTime for remaining stat-following behavior; add a symlink metadata regression. Keep concurrent hardlink creation and privileged mount/filesystem replacement races explicit.
 4. Preserve the frozen backup and use small atomic commits on main only.
 
 # Cross-session execution mandate

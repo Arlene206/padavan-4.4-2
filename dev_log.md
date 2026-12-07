@@ -1,9 +1,17 @@
+## 2026-12-07 23:20 CST (UTC+8) — Reject hardlinks on read-only managed opens
+
+- The preceding writable-hardlink slice `55ed3b421104464b3c936cba2dd4efeaff52e853` passed its exact-SHA Actions: Aria2 patch application, 1.37.0 compilation and full host regression; AI handoff contract; process inventory; MiniUPnP and 802.1x checks.
+- The first hardlink fix rejected st_nlink > 1 only on writable opens, leaving read-only managed torrent/input readers able to access an outside pathname through a pre-existing same-filesystem hardlink.
+- Both fd7 and fd9 managed open helpers now reject multiply-linked regular files for every access mode. The fd7 host probe explicitly verifies O_RDONLY rejection before write/truncate and utime rejection. Normal single-link managed files remain supported.
+- Parent main: `821bb64b42adbbb8cdf0a850c182c81b71df3957`. The new Aria2 and handoff checks are pending for this commit's exact SHA; no MIPS/uClibc firmware build or physical-router L4 is claimed.
+
+---
 ## 2026-12-07 22:55 CST (UTC+8) — Reject hard-linked Aria2 managed storage leaves
 
 - Continued the Aria2 descriptor-rooted filesystem audit after exact SHA ba1e1c00d3604765d8b113ed46a68eabf3c67f01 passed the path-confinement host job. O_NOFOLLOW prevented symbolic-link traversal but did not reject a pre-existing hard link beneath fd7/fd9 that aliases a second pathname on the same filesystem.
 - Both managed write-open paths now remove O_TRUNC before openat, verify the opened inode is regular and singly linked, and only then perform ftruncate. Writable opens reject st_nlink > 1 with EPERM; managed utimePath also rejects multiply-linked leaves before changing timestamps.
 - Added descriptor-level regressions for fd7 hardlink write/truncate and timestamp rejection, a valid single-link write, and an fd9 download-overwrite attempt against an external sentinel. The existing Aria2 host workflow compiles upstream 1.37.0 and runs these cases.
-- Parent main: ba1e1c00d3604765d8b113ed46a68eabf3c67f01; source/test/doc changes are in THIS COMMIT. Exact-head Aria2 path-confinement and AI handoff documentation Actions are pending after push. No local MIPS/uClibc build or hardware L4 is claimed.
+- Parent main: ba1e1c00d3604765d8b113ed46a68eabf3c67f01; the exact-head Aria2, AI handoff, process inventory, MiniUPnP and 802.1x Actions all passed. No local MIPS/uClibc build or hardware L4 is claimed.
 
 ---
 ## 2026-12-07 — Correct the managed-utime patch hunk and mandatory handoff contract

@@ -170,7 +170,7 @@
 +    close(fd);
 +    fail(EINVAL);
 +  }
-+  if ((flags & O_ACCMODE) != O_RDONLY && fileStat.st_nlink > 1) {
++  if (fileStat.st_nlink > 1) {
 +    close(fd);
 +    fail(EPERM);
 +  }
@@ -470,7 +470,7 @@
 +    errno = EINVAL;
 +    return -1;
 +  }
-+  if ((flags & O_ACCMODE) != O_RDONLY && st.st_nlink > 1) {
++  if (st.st_nlink > 1) {
 +    close(fd);
 +    close(parentFd);
 +    errno = EPERM;

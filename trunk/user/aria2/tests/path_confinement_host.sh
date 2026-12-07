@@ -169,6 +169,15 @@ int main(int argc, char** argv)
     if (errno != EPERM) return 5;
 
     errno = 0;
+    int readFd = aria2::pinnedpath::openFile(
+        argv[1], O_RDONLY, 0600, false);
+    if (readFd >= 0) {
+        close(readFd);
+        return 12;
+    }
+    if (errno != EPERM) return 13;
+
+    errno = 0;
     if (aria2::pinnedpath::utimePath(argv[1], 1, 1) == 0 ||
         errno != EPERM) return 6;
     if (stat(argv[2], &after) < 0 ||
@@ -193,7 +202,7 @@ g++ -std=c++11 -I "$ARIA2_SOURCE_DIR" \
 if ! "$TMP_DIR/pinned-hardlink" \
     "$PINNED_CONFIG"hardlink-target "$TMP_DIR/hardlink-sentinel" \
     "$PINNED_CONFIG"hardlink-regular; then
-    fail "managed descriptor writes or utime accepted a multiply-linked file"
+    fail "managed descriptor reads, writes or utime accepted a multiply-linked file"
 fi
 [ "$(cat "$TMP_DIR/hardlink-sentinel")" = "outside hardlink sentinel" ] ||
     fail "managed hardlink operation modified its external sentinel"
