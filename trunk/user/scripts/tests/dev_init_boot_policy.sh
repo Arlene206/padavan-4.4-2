@@ -234,10 +234,19 @@ cat > "$tmpdir/mv-fail-bin/mv" <<'EOF_MV_FAIL'
 exit 1
 EOF_MV_FAIL
 chmod 755 "$tmpdir/mv-fail-bin/mv"
-if PATH="$tmpdir/mv-fail-bin:$saved_path" required_symlink "$symlink_source" "$tmpdir/failed-link"; then
+PATH="$tmpdir/mv-fail-bin:$saved_path"
+export PATH
+hash -r 2>/dev/null || :
+if required_symlink "$symlink_source" "$tmpdir/failed-link"; then
+	PATH=$saved_path
+	export PATH
+	hash -r 2>/dev/null || :
 	echo "required symlink accepted an injected rename failure" >&2
 	exit 35
 fi
+PATH=$saved_path
+export PATH
+hash -r 2>/dev/null || :
 [ -L "$tmpdir/failed-link" ] || exit 36
 [ "$(command readlink "$tmpdir/failed-link")" = "$symlink_referent" ] || {
 	echo "failed symlink publication changed the existing target" >&2
@@ -263,10 +272,20 @@ exec /bin/mv "$@"
 EOF_MV_RACE
 chmod 755 "$tmpdir/mv-race-bin/mv"
 race_target="$tmpdir/raced-link"
-if RACE_TARGET="$race_target" PATH="$tmpdir/mv-race-bin:$saved_path" required_symlink "$symlink_source" "$race_target"; then
+RACE_TARGET="$race_target"
+PATH="$tmpdir/mv-race-bin:$saved_path"
+export RACE_TARGET PATH
+hash -r 2>/dev/null || :
+if required_symlink "$symlink_source" "$race_target"; then
+	PATH=$saved_path
+	export PATH
+	hash -r 2>/dev/null || :
 	echo "symlink publication accepted a destination-directory race" >&2
 	exit 40
 fi
+PATH=$saved_path
+export PATH
+hash -r 2>/dev/null || :
 [ -d "$race_target" ] || exit 41
 [ "$(cat "$race_target/marker")" = "preserve raced directory" ] || exit 42
 [ ! -e "$race_target/link" ] || exit 43
