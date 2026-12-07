@@ -182,6 +182,9 @@ chmod 755 "$TMP/bin/openvpn"
 cat > "$TMP/bin/chmod" <<'MOCK_CHMOD'
 #!/bin/sh
 if [ "${MOCK_CHMOD_FAIL_FILE:-}" = "${2##*/}" ]; then exit 75; fi
+case "${MOCK_CHMOD_FAIL_FILE:-}:$2" in
+	ta.key:*/.ta.key.cert.*/secret|stc2.key:*/.stc2.key.cert.*/secret) exit 75 ;;
+esac
 exec /bin/chmod "$@"
 MOCK_CHMOD
 chmod 755 "$TMP/bin/chmod"
