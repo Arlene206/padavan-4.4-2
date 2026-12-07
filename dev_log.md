@@ -1,3 +1,10 @@
+## 2026-12-07 — Keep DHCP bound diagnostics on the validated gateway snapshot
+
+- `udhcpc_bound()` selects and validates its effective gateway into `gateway_buf` through `dhcp_lease_gateway_option_select()`, then publishes that value in the same DHCP lease transaction.
+- The success log previously re-read `wanN_gateway` through `nvram_safe_get()` after publication. That unchecked read was redundant and could print an empty/stale gateway after a transient NVRAM read failure or a concurrent lease writer, obscuring the actual accepted lease tuple.
+- Remove the second read and log the already-validated `gateway_buf`. The WAN DHCP callback workflow now asserts that the callback logs this snapshot and does not reintroduce the unchecked post-commit lookup. Production source/checker change; exact-head Actions required. No local test or L3/L4 result is claimed.
+
+---
 ## 2026-12-07 — Model the surviving caller in every ZeroTier successful-stop fixture
 
 - Exact SHA `248a71a9f467673bd2389f01eb3a31abaa94a722` ZeroTier lifecycle #47909142851 passed shell syntax and early process-identity regressions, then failed at a later successful graceful-stop case. The mock removed the only synthetic non-init task, so the post-stop inventory correctly returned UNKNOWN; unlike the fixture, the real caller shell remains visible in `/proc`.

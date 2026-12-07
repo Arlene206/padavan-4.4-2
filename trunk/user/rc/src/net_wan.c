@@ -8595,7 +8595,7 @@ wan_dhcp_bound_snapshot_add(struct dhcp_lease_nvram_value *values,
 static int
 udhcpc_bound(char *wan_ifname, int is_renew_mode)
 {
-	char *value, *lan_ip, *lan_nm, *wan_ip, *wan_nm, *wan_gw;
+	char *value, *lan_ip, *lan_nm, *wan_ip, *wan_nm;
 	char tmp[100], prefix[16], log_prefix[32], *udhcpc_state;
 	char gateway_buf[INET_ADDRSTRLEN], old_gateway[INET_ADDRSTRLEN];
 	char old_ip[INET_ADDRSTRLEN], old_mask[INET_ADDRSTRLEN];
@@ -9093,10 +9093,10 @@ udhcpc_bound(char *wan_ifname, int is_renew_mode)
 					   udhcpc_state, wan_ifname, mtu_status);
 		}
 
-		wan_gw = nvram_safe_get(strcat_r(prefix, "gateway", tmp));
+		/* Log the gateway selected from this callback's validated lease snapshot. */
 		logmessage(log_prefix,
 			"%s (%s), IP: %s, GW: %s, lease time: %d",
-			udhcpc_state, wan_ifname, wan_ip, wan_gw, lease_dur);
+			udhcpc_state, wan_ifname, wan_ip, gateway_buf, lease_dur);
 
 		if (is_man)
 			(void)man_up_internal_with_route_status(

@@ -2,7 +2,7 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; continue on `main` only. Parent before the generalized ZeroTier post-stop caller-process fixture: `248a71a9f467673bd2389f01eb3a31abaa94a722`.
+- Repository: `Arlene206/padavan-4.4-2`; continue on `main` only. Parent before the DHCP bound-callback gateway-log snapshot correction: `5dd0cfd92740fbfe0167f4d58bb87e5721ccc3ab`.
 - Completed storage/startup work: `567a1f84` and `828290d9` factory seeding; `a22c14fc` autostart publication; `24adf614` AP script migration race; `d55777f2` executable migration helper; `5677e04e` AdGuardHome default-config no-replace publication; `5f989580` AdGuardHome DNS resolver leaf-only publication/rollback. Do not repeat those audits.
 - Direct production `storage_file` callers are Aria2 and Transmission; their path/durability audits are complete.
 - Backup branch `backup/pre-plugin-overhaul-2026-11-14` remains frozen at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it. PR #1 is historical, closed and unmerged.
@@ -11,13 +11,18 @@
 
 ## Active task
 
-### ZeroTier procfs inventory completeness fail-open
+### ZeroTier procfs inventory completeness fail-open — completed
 
-- `f3c01055` removed the unchecked `printf | sed` PID-basename parser; exact-SHA ZeroTier #47906976653 and Process inventory #47906976678 passed.
-- `31e59cbd` added a non-init numeric PID observation guard: a procfs view containing only PID 1, or no visible process tasks, is UNKNOWN rather than proof that the managed daemon is ABSENT. Regression coverage verifies PID-1-only views block both stop and start without signalling or launching.
-- Exact SHA `31e59cbd459c70e1ec1db917bbe0271a9b33d6e0` then failed after the PID-1-only tests, because a successful-stop fixture removed its only synthetic process. `e4bcd6451772c8243f953dedec9253ec1a037e20` fixed graceful TERM/SIGKILL fixtures but exposed the same fake-procfs gap after an unavailable-root test reset. `31ee43696f9d8ffb21650843e2ce2202ce694fe2` added a caller task to the configured-launcher case and `248a71a9f467673bd2389f01eb3a31abaa94a722` added one to the absent-route case.
-- Exact SHA `248a71a9f467673bd2389f01eb3a31abaa94a722`: ZeroTier lifecycle #47909142851 FAILED at a later successful graceful-stop case (`stop failed after a confirmed graceful daemon exit`). The daemon was removed from the fake procfs, leaving no non-init task even though the real invoking shell remains visible. This is test-model incompleteness, not evidence of a production stop failure. AI handoff, Process inventory, WAN route, 802.1x, MiniUPnP select/UDP/NFQUEUE passed; XY-C1 #47909142795 remained IN_PROGRESS.
-- Generalize the mock `kill()` behavior: after successful TERM or KILL removal, retain one unrelated synthetic caller task (PID 4399) for every subsequent procfs inventory. Keep PID-1-only and genuinely unavailable-root fixtures intact. Production source remains unchanged; exact-head ZeroTier rerun required. No local shell test ran.
+- `f3c01055` removed the unchecked PID-basename pipeline; `31e59cbd` added the non-init PID observation guard, making an incomplete procfs inventory UNKNOWN rather than ABSENT.
+- The successful-stop test double now models the surviving caller shell after TERM/KILL. Follow-up fixes preserve a second unrelated process in later fixtures after test resets; production ZeroTier source was not changed in this fixture series.
+- Exact SHA `5dd0cfd92740fbfe0167f4d58bb87e5721ccc3ab`: ZeroTier lifecycle #47909756426 PASS (shell syntax, complete lifecycle regression, RC integration and WAN-up status propagation). Process inventory #47909756586, WAN route #47909756306, AI handoff #47909756234, MiniUPnP select #47909756294, UDP #47909756623, NFQUEUE #47909756218 and 802.1x #47909756290 all PASS.
+- XY-C1 #47909756268 completed SUCCESS but Build XY-C1, TRX verification and artifact upload were SKIPPED because this SHA changes tests/docs only; no new L3 firmware evidence. Physical-router L4 remains NOT VERIFIED.
+
+### DHCP bound-callback gateway diagnostic snapshot
+
+- `udhcpc_bound()` already obtains and validates the effective gateway into `gateway_buf` through `dhcp_lease_gateway_option_select()` before publishing the lease snapshot.
+- After the transaction succeeds, its diagnostic log performed a second unchecked `nvram_safe_get()` for `wanN_gateway`. A transient read failure or concurrent writer could make the log print an empty or different gateway than the lease actually accepted.
+- Remove the redundant read and log the exact validated `gateway_buf`; extend the WAN DHCP callback workflow source contract to prevent reintroducing the post-commit unchecked lookup. Exact-head WAN DHCP callback and XY-C1 checks required; this does not claim local tests or L3.
 
 ### AliDDNS startup-cleanup PID-reuse hardening
 
@@ -34,6 +39,7 @@
 
 ## Exact verification history
 
+- Exact SHA `5dd0cfd92740fbfe0167f4d58bb87e5721ccc3ab`: ZeroTier #47909756426, Process inventory #47909756586, WAN route #47909756306, AI handoff #47909756234, MiniUPnP select #47909756294, UDP #47909756623, NFQUEUE #47909756218 and 802.1x #47909756290 PASS. XY-C1 #47909756268 workflow SUCCESS with Build/TRX/artifact steps SKIPPED (host-only validation); no L3 claim.
 - Exact SHA `248a71a9f467673bd2389f01eb3a31abaa94a722`: ZeroTier lifecycle #47909142851 FAILED at the later graceful-stop success case after shell syntax and early process-identity regressions passed. Process inventory #47909142760, WAN route #47909142772, AI handoff #47909142678, 802.1x #47909142683 and MiniUPnP select #47909142730, UDP #47909142588, NFQUEUE #47909142798 completed SUCCESS. XY-C1 #47909142795 remained IN_PROGRESS at last poll.
 - Exact SHA `31ee43696f9d8ffb21650843e2ce2202ce694fe2`: ZeroTier lifecycle #47908799347, Process inventory #47908799209, WAN route #47908799521, AI handoff #47908799397, 802.1x #47908799381, MiniUPnP UDP #47908799598, NFQUEUE #47908799743, select #47908799318 and XY-C1 #47908799415 were IN_PROGRESS at latest poll. No exact-head conclusion yet.
 - Exact SHA `e4bcd6451772c8243f953dedec9253ec1a037e20`: ZeroTier lifecycle #47908444731 FAILED at the configured-launcher status assertion after the graceful TERM/SIGKILL cases passed. Root cause is an empty synthetic procfs view after the preceding unavailable-root test reset; this fixture needs an unrelated caller task. Process inventory #47908444713, WAN route #47908444579, AI handoff #47908444959 and MiniUPnP/802.1x siblings passed. XY-C1 #47908444479 was IN_PROGRESS.
@@ -57,9 +63,8 @@
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head Actions for the generalized ZeroTier caller-process fixture. Confirm the complete lifecycle test plus source/RC and WAN-up contracts; #47909142851 failed because other successful-stop fixtures also left fake procfs empty after the managed PID exited.
-2. After the ZeroTier rerun passes, continue a distinct open roadmap item; do not repeat the completed PID-basename fix, AliDDNS keeper lifecycle, or storage publication audits.
-3. If Actions remain absent, continue independent source work while preserving the ZeroTier slice as unverified. On an actual failing job, inspect the exact log and repair the demonstrated defect.
+1. Inspect exact-head Actions for the DHCP bound-callback gateway diagnostic snapshot correction. Confirm WAN DHCP callback source contract and the XY-C1 run; the parent `5dd0cfd9` host workflows all passed, while its XY-C1 run intentionally skipped Build/TRX/artifact because there were no product-input changes.
+2. Continue a distinct unreviewed caller or reproducible defect from the P1 network/service-lifecycle queue. Do not repeat the now-passed ZeroTier procfs inventory fixture, AliDDNS keeper lifecycle, or completed storage publication audits.
 4. L3 full MIPS/uClibc firmware/TRX and L4 physical-router/mounted-filesystem remain NOT VERIFIED.
 
 # Cross-session execution mandate

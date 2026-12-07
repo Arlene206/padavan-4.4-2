@@ -1978,6 +1978,8 @@ jobs:
           man_wrapper = body(source, "void" + chr(10) + "man_up(char *man_ifname, int unit, int is_static)")
           assert "man_up_internal(man_ifname, unit, is_static, NULL)" in man_wrapper
           bound_callback = body(source, "udhcpc_bound(char *wan_ifname, int is_renew_mode)")
+          assert 'gateway_buf, lease_dur)' in bound_callback
+          assert 'nvram_safe_get(strcat_r(prefix, "gateway", tmp))' not in bound_callback
           assert "(void)man_up_internal_with_route_status(" in bound_callback
           assert "wan_ifname, unit, 0, NULL, &route_setup_status" in bound_callback
           assert "route_setup_status = man_up_internal(man_ifname, unit, 0, NULL);" in source
