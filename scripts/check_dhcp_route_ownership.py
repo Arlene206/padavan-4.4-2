@@ -49,6 +49,16 @@ assert "DHCP_ROUTE_OWNERSHIP_MAGIC" in policy
 assert "EEXIST" in policy
 assert "entries[count++] = *entry;" in policy
 assert "dhcp_route_ownership_save(path, entries, count)" in policy
+assert '#include "config_file_sync.h"' in policy
+save_body = policy.split("dhcp_route_ownership_save(", 1)[1].split(
+    "/*\\n * Record only routes", 1
+)[0]
+assert "config_file_sync_fd(fileno(stream))" in save_body
+assert save_body.index("rename(staged_path, path)") < save_body.index(
+    "config_file_sync_parent(path)"
+)
+assert "test_manifest_directory_fsync_after_rename" in test
+assert "dhcp_ownership_directory_fsync_error = EIO" in test
 add_ex = policy.split("dhcp_route_ownership_add_ex(", 1)[1].split(
     "dhcp_route_ownership_add(", 1
 )[0]

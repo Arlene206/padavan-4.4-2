@@ -9,6 +9,9 @@
 
 static unsigned int dhcp_ownership_flock_eintr_remaining;
 static unsigned int dhcp_ownership_flock_calls;
+static unsigned int dhcp_ownership_file_fsync_calls;
+static unsigned int dhcp_ownership_directory_fsync_calls;
+static int dhcp_ownership_directory_fsync_error;
 
 static int
 dhcp_ownership_test_flock(int fd, int operation)
@@ -22,6 +25,26 @@ dhcp_ownership_test_flock(int fd, int operation)
 	return flock(fd, operation);
 }
 
+static int
+dhcp_ownership_test_fsync(int fd)
+{
+	struct stat st;
+
+	if (fstat(fd, &st) != 0)
+		return -1;
+	if (S_ISDIR(st.st_mode)) {
+		++dhcp_ownership_directory_fsync_calls;
+		if (dhcp_ownership_directory_fsync_error != 0) {
+			errno = dhcp_ownership_directory_fsync_error;
+			return -1;
+		}
+	} else {
+		++dhcp_ownership_file_fsync_calls;
+	}
+	return fsync(fd);
+}
+
+#define CONFIG_FILE_SYNC_FSYNC dhcp_ownership_test_fsync
 #define DHCP_ROUTE_OWNERSHIP_FLOCK dhcp_ownership_test_flock
 #include "dhcp_route_ownership.h"
 
@@ -70,6 +93,40 @@ make_entry(struct dhcp_route_ownership_entry *entry,
 	strncpy(entry->destination, destination, sizeof(entry->destination) - 1);
 	strncpy(entry->gateway, gateway, sizeof(entry->gateway) - 1);
 	strncpy(entry->netmask, netmask, sizeof(entry->netmask) - 1);
+}
+
+static void
+test_manifest_directory_fsync_after_rename(
+	const char *path, const struct dhcp_route_ownership_entry *entry)
+{
+	struct dhcp_route_ownership_entry loaded[1];
+	struct stat st;
+	size_t count = 0;
+
+	dhcp_ownership_file_fsync_calls = 0;
+	dhcp_ownership_directory_fsync_calls = 0;
+	dhcp_ownership_directory_fsync_error = EIO;
+	errno = 0;
+	assert(dhcp_route_ownership_save(path, entry, 1U) == EIO);
+	assert(errno == EIO);
+	assert(dhcp_ownership_file_fsync_calls == 1U);
+	assert(dhcp_ownership_directory_fsync_calls == 1U);
+
+	/* rename has published the complete manifest, but failed directory
+	 * fsync must be reported rather than claiming crash durability. */
+	assert(lstat(path, &st) == 0 && S_ISREG(st.st_mode));
+	assert(dhcp_route_ownership_load(path, loaded, 1U, &count) == 0);
+	assert(count == 1U);
+	assert(dhcp_route_ownership_entry_matches(&loaded[0], entry));
+	assert(unlink(path) == 0);
+
+	dhcp_ownership_file_fsync_calls = 0;
+	dhcp_ownership_directory_fsync_calls = 0;
+	dhcp_ownership_directory_fsync_error = 0;
+	assert(dhcp_route_ownership_save(path, entry, 1U) == 0);
+	assert(dhcp_ownership_file_fsync_calls == 1U);
+	assert(dhcp_ownership_directory_fsync_calls == 1U);
+	assert(unlink(path) == 0);
 }
 
 static void
@@ -192,7 +249,7 @@ int
 main(void)
 {
 	char directory[] = "/tmp/dhcp-route-ownership.XXXXXX";
-	char path[320], victim[320], link_path[320];
+	char path[320], directory_sync_path[320], victim[320], link_path[320];
 	char lock_state[320], lock_state_lock[340];
 	char full_path[320], full_lock_path[340];
 	char rollback_path[320], rollback_lock_path[340];
@@ -215,6 +272,8 @@ main(void)
 	assert(mkdtemp(directory) != NULL);
 	test_lock_eintr_retry_budget(directory);
 	assert(snprintf(path, sizeof(path), "%s/owned.routes", directory) > 0);
+	assert(snprintf(directory_sync_path, sizeof(directory_sync_path),
+			"%s/directory-sync.routes", directory) > 0);
 	assert(snprintf(victim, sizeof(victim), "%s/victim", directory) > 0);
 	assert(snprintf(link_path, sizeof(link_path), "%s/routes-link", directory) > 0);
 	assert(snprintf(full_path, sizeof(full_path), "%s/full.routes", directory) > 0);
@@ -224,6 +283,7 @@ main(void)
 	assert(snprintf(shared_path, sizeof(shared_path), "%s/shared.routes", directory) > 0);
 	assert(snprintf(shared_lock_path, sizeof(shared_lock_path), "%s.lock", shared_path) > 0);
 	make_entry(&route, "wan0_", "eth2", 0, "198.51.100.0", "192.0.2.1", "255.255.255.0");
+	test_manifest_directory_fsync_after_rename(directory_sync_path, &route);
 	test_manifest_parent_directory_security(directory, &route);
 	make_entry(&other, "manv_", "eth2", 0, "203.0.113.0", "192.0.2.2", "255.255.255.0");
 	make_entry(&stale_route, "wan0_", "ppp0", 7, "198.51.100.0", "192.0.2.3", "255.255.255.0");

@@ -16,6 +16,7 @@
 #include <unistd.h>
 
 #include "rc_io_retry_policy.h"
+#include "config_file_sync.h"
 
 #ifndef DHCP_ROUTE_OWNERSHIP_FLOCK
 #define DHCP_ROUTE_OWNERSHIP_FLOCK flock
@@ -487,13 +488,18 @@ dhcp_route_ownership_save(
 	}
 	if (status == 0 && fflush(stream) != 0)
 		status = errno ? errno : EIO;
-	if (status == 0 && fsync(fileno(stream)) != 0)
+	if (status == 0 && config_file_sync_fd(fileno(stream)) != 0)
 		status = errno ? errno : EIO;
 	if (fclose(stream) != 0 && status == 0)
 		status = errno ? errno : EIO;
 	if (status != 0)
 		goto out;
 	if (rename(staged_path, path) != 0) {
+		status = errno ? errno : EIO;
+		goto out;
+	}
+	/* Persist the directory entry as well as the manifest's file contents. */
+	if (config_file_sync_parent(path) != 0) {
 		status = errno ? errno : EIO;
 		goto out;
 	}
