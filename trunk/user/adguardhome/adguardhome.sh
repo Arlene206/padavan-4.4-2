@@ -489,7 +489,20 @@ getconfig(){
   # Existing secret-bearing files must belong to the account that runs
   # this privileged launcher. chmod 600 does not stop a foreign owner from
   # changing the file again after validation.
+  adg_config_exists=0
+  adg_config_published=0
+  if [ -L "$adg_file" ]; then
+    logger -t "AdGuardHome" "配置文件在校验期间变成符号链接，拒绝启动"
+    return 1
+  fi
   if [ -f "$adg_file" ]; then
+    adg_config_exists=1
+    # An empty existing file may be an operator-created placeholder or a
+    # damaged config. Do not replace it: ask the operator to inspect/remove it.
+    if [ ! -s "$adg_file" ]; then
+      logger -t "AdGuardHome" "现有配置文件为空，拒绝自动覆盖；请检查后手动删除"
+      return 1
+    fi
     adg_config_uid="$(id -u)" || {
       logger -t "AdGuardHome" "无法确认配置文件运行账户，拒绝启动"
       return 1
@@ -527,7 +540,7 @@ getconfig(){
     fi
   fi
 
-  if [ ! -f "$adg_file" ] || [ ! -s "$adg_file" ]; then
+  if [ "$adg_config_exists" -eq 0 ]; then
     # Publish a complete default file from a private same-directory stage.
     adg_config_parent="${adg_file%/*}"
     [ "$adg_config_parent" != "$adg_file" ] || adg_config_parent=.
@@ -614,18 +627,32 @@ EEE
       logger -t "AdGuardHome" "无法设置默认配置权限"
       return 1
     fi
-    if ! mv -f "$adg_tmp" "$adg_file"; then
+    # The path was absent during preflight. Publish with an atomic
+    # no-replace rename and force leaf semantics: a concurrent regular file,
+    # symlink, directory or other entry must never be overwritten or followed.
+    if ! mv -nT "$adg_tmp" "$adg_file"; then
       rm -f "$adg_tmp"
       rmdir "$adg_config_stage_dir" 2>/dev/null || :
-      logger -t "AdGuardHome" "无法发布默认配置"
+      logger -t "AdGuardHome" "无法安全发布默认配置"
       return 1
     fi
+    # BusyBox mv -n may return success when it declines an existing target.
+    # A remaining stage therefore means a concurrent destination won the race.
+    if [ -e "$adg_tmp" ] || [ -L "$adg_tmp" ]; then
+      rm -f "$adg_tmp"
+      rmdir "$adg_config_stage_dir" 2>/dev/null || logger -t "AdGuardHome" "无法清理并发配置暂存目录"
+      logger -t "AdGuardHome" "默认配置发布期间已有目标出现，拒绝覆盖并取消启动"
+      return 1
+    fi
+    adg_config_published=1
     rmdir "$adg_config_stage_dir" 2>/dev/null || logger -t "AdGuardHome" "无法清理默认配置暂存目录"
   fi
 
   # Existing configurations can also contain secrets; repair permissive modes
   # on every start and fail closed if confidentiality cannot be enforced.
-  if ! chmod 600 "$adg_file"; then
+  # The freshly published stage was chmod 600 before rename. Avoid
+  # resolving the destination pathname a second time after publication.
+  if [ "$adg_config_published" -ne 1 ] && ! chmod 600 "$adg_file"; then
     logger -t "AdGuardHome" "无法保护配置文件权限，拒绝启动"
     return 1
   fi

@@ -1,3 +1,12 @@
+## 2026-12-08 — Make AdGuardHome default-config publication no-replace
+
+- Exact parent `d55777f2389d5bc97d561b47f5f8113124caca58`: `getconfig()` generated a private same-directory stage but used plain `mv -f` after observing an absent/empty destination. A regular operator config created after preflight could be overwritten; a symlink-to-directory created in the same window could redirect the generated config into its target. The subsequent path-based `chmod 600` added another symlink-following operation.
+- Empty existing config files now fail closed with an explicit recovery message instead of being silently replaced. For an initially absent destination, publish with BusyBox's verified atomic `mv -nT` (RENAME_NOREPLACE plus direct-leaf semantics). When the move command reports success but the private stage still exists, a concurrent destination won; remove only our stage and abort startup without changing the winner.
+- The staged YAML is already mode 0600 before rename, so the new-file path no longer re-resolves the destination with a post-publication chmod. Existing validated non-empty configs retain their existing permission-repair behavior.
+- Added host regressions for empty-file preservation, a concurrently-created regular operator config, and a raced symlink-to-directory. Each asserts fail-closed behavior, preserved winner bytes/mode, no redirected config and no leaked private stage. Exact workflow `.github/workflows/adguardhome-config-security.yml` runs syntax, shell regressions and the integration checker on this commit.
+
+---
+
 ## 2026-12-08 — Install the AP stock-script migration helper as executable
 
 - Exact parent `24adf61466d705ff69805dd953010524dce2dd9e`: Process lifecycle #47894673806 and HTTPD Authentication/Security #47894673983 both failed at the `ap_script_migration.sh` regression step. The test's first guard, `[ -x "$helper" ]`, failed before exercising migration. Git tree inspection confirmed `trunk/user/scripts/files/usr/bin/ap_script_migrate.sh` was mode `100644`, while `autostart.sh` explicitly checks `[ -x /usr/bin/ap_script_migrate.sh ]` and invokes it directly.

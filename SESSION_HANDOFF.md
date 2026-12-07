@@ -79,9 +79,9 @@
 
 ## Exact first action for the next GPT
 
-1. Read live `main` and inspect exact-SHA push Actions for THIS COMMIT. Parent `24adf61466d705ff69805dd953010524dce2dd9e` Process lifecycle #47894673806 and HTTPD #47894673983 failed at the AP migration regression's initial executable guard because the helper was mode `100644`; this commit changes it to `100755`. Do not carry parent conclusions to this SHA.
-2. Once the migration test passes, continue with AdGuardHome default-config publication. `getconfig()` currently uses plain `mv -f` after an absent/empty preflight; a raced regular file can be overwritten and a raced symlink-to-directory can redirect the staged config. Use BusyBox's verified atomic `mv -nT` no-clobber leaf publish for an absent destination, preserve concurrent winners, and add host regressions; handle pre-existing empty config fail-closed rather than overwrite it.
-3. Do not repeat Aria2/Transmission storage audits or the completed factory-seed path scan.
+1. Inspect exact-head Actions for THIS COMMIT, including AdGuardHome config security, HTTPD, Process lifecycle and triggered siblings. Parent `d55777f2389d5bc97d561b47f5f8113124caca58` AP mode-only fix `d55777f` had HTTPD, Process lifecycle and XY-C1 still IN_PROGRESS at last inspection; do not transfer those results.
+2. AdGuardHome publication now uses atomic no-replace leaf rename for an absent config, rejects empty pre-existing files and preserves concurrent regular/symlink winners. Read the exact-SHA workflow log; fix only demonstrated failures.
+3. Continue with a distinct caller-backed startup or filesystem defect; do not repeat Aria2/Transmission storage, factory seeding or AP migration work.
 4. Full MIPS/uClibc firmware/TRX L3 and physical-router/mounted-filesystem L4 remain NOT VERIFIED.
 
 # Cross-session execution mandate

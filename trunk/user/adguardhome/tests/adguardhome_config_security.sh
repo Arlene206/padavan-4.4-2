@@ -66,7 +66,81 @@ for stage in "$TEST_TMP"/.adg-config.*; do
 done
 echo "AdGuardHome default config generation succeeds when BusyBox mktemp is unavailable: PASS"
 
+# An existing empty file is ambiguous state, not permission to overwrite it.
+(
+  ADG_CONFIG_FILE="$TEST_TMP/empty-config"
+  export ADG_CONFIG_FILE
+  : > "$ADG_CONFIG_FILE"
+  if getconfig; then
+    exit 1
+  fi
+  [ -f "$ADG_CONFIG_FILE" ] || exit 1
+  [ ! -s "$ADG_CONFIG_FILE" ] || exit 1
+  for stage in "$TEST_TMP"/.adg-config.*; do
+    [ ! -e "$stage" ] || exit 1
+  done
+) || fail "empty operator config was silently replaced or leaked a stage"
+echo "AdGuardHome refuses to overwrite an existing empty config: PASS"
+
+# A regular config created after the absent-path preflight must win atomically.
+(
+  ADG_CONFIG_FILE="$TEST_TMP/config-race-winner"
+  export ADG_CONFIG_FILE
+  ADG_CONFIG_RACE_DEST="$ADG_CONFIG_FILE"
+  ADG_REAL_MV="$(command -v mv)"
+  export ADG_CONFIG_RACE_DEST ADG_REAL_MV
+  mv() {
+    if [ "${ADG_CONFIG_RACE_DEST:-}" = "${3:-}" ]; then
+      [ "${1:-}" = "-nT" ] || exit 91
+      printf '%s\n' 'auth_name: concurrent-operator' 'auth_pass: keep-raced-secret' > "$3"
+      chmod 640 "$3" || exit 92
+    fi
+    command "$ADG_REAL_MV" "$@"
+  }
+  if getconfig; then
+    exit 1
+  fi
+  grep -Fqx 'auth_name: concurrent-operator' "$ADG_CONFIG_FILE" || exit 1
+  grep -Fqx 'auth_pass: keep-raced-secret' "$ADG_CONFIG_FILE" || exit 1
+  [ "$(mode_of "$ADG_CONFIG_FILE")" = 640 ] || exit 1
+  for stage in "$TEST_TMP"/.adg-config.*; do
+    [ ! -e "$stage" ] || exit 1
+  done
+) || fail "concurrent operator config was overwritten or private staging leaked"
+echo "AdGuardHome no-replace publication preserves a concurrent config winner: PASS"
+
+# A symlink-to-directory raced into the absent destination must remain a link;
+# the private default config must not be moved inside its external target.
+(
+  ADG_CONFIG_FILE="$TEST_TMP/config-directory-race"
+  ADG_CONFIG_RACE_DEST="$ADG_CONFIG_FILE"
+  ADG_CONFIG_RACE_TARGET="$TEST_TMP/config-directory-race-target"
+  mkdir "$ADG_CONFIG_RACE_TARGET"
+  chmod 755 "$ADG_CONFIG_RACE_TARGET"
+  ADG_REAL_MV="$(command -v mv)"
+  export ADG_CONFIG_FILE ADG_CONFIG_RACE_DEST ADG_CONFIG_RACE_TARGET ADG_REAL_MV
+  mv() {
+    if [ "${ADG_CONFIG_RACE_DEST:-}" = "${3:-}" ]; then
+      [ "${1:-}" = "-nT" ] || exit 91
+      ln -s "$ADG_CONFIG_RACE_TARGET" "$3" || exit 92
+    fi
+    command "$ADG_REAL_MV" "$@"
+  }
+  if getconfig; then
+    exit 1
+  fi
+  [ -L "$ADG_CONFIG_FILE" ] || exit 1
+  [ ! -e "$ADG_CONFIG_RACE_TARGET/config" ] || exit 1
+  [ "$(mode_of "$ADG_CONFIG_RACE_TARGET")" = 755 ] || exit 1
+  for stage in "$TEST_TMP"/.adg-config.*; do
+    [ ! -e "$stage" ] || exit 1
+  done
+) || fail "raced config symlink-to-directory was followed or staging leaked"
+echo "AdGuardHome no-replace publication rejects a raced directory symlink: PASS"
+
 # Existing operator config content is preserved while world-readable mode is repaired.
+ADG_CONFIG_FILE="$TEST_CONFIG"
+export ADG_CONFIG_FILE
 printf '%s\n' 'auth_name: operator' 'auth_pass: keep-this-secret' > "$TEST_CONFIG"
 chmod 644 "$TEST_CONFIG"
 cp "$TEST_CONFIG" "$TEST_TMP/expected.yml"
