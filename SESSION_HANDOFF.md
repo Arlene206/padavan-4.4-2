@@ -2,7 +2,7 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; continue on `main` only. Parent before the compacted-comment boundary correction: `2a10e1b57353d6c6f303b02d32e20f2190f06978`.
+- Repository: `Arlene206/padavan-4.4-2`; continue on `main` only. Parent before the ZeroTier identity cleanup status fix: `d2203fea0ef5a5fe614e01f3e3d187978de9c02e`.
 - Completed storage/startup work: `567a1f84` and `828290d9` factory seeding; `a22c14fc` autostart publication; `24adf614` AP script migration race; `d55777f2` executable migration helper; `5677e04e` AdGuardHome default-config no-replace publication; `5f989580` AdGuardHome DNS resolver leaf-only publication/rollback. Do not repeat those audits.
 - Direct production `storage_file` callers are Aria2 and Transmission; their path/durability audits are complete.
 - Backup branch `backup/pre-plugin-overhaul-2026-11-14` remains frozen at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it. PR #1 is historical, closed and unmerged.
@@ -18,16 +18,22 @@
 - Exact SHA `5dd0cfd92740fbfe0167f4d58bb87e5721ccc3ab`: ZeroTier lifecycle #47909756426 PASS (shell syntax, complete lifecycle regression, RC integration and WAN-up status propagation). Process inventory #47909756586, WAN route #47909756306, AI handoff #47909756234, MiniUPnP select #47909756294, UDP #47909756623, NFQUEUE #47909756218 and 802.1x #47909756290 all PASS.
 - XY-C1 #47909756268 completed SUCCESS but Build XY-C1, TRX verification and artifact upload were SKIPPED because this SHA changes tests/docs only; no new L3 firmware evidence. Physical-router L4 remains NOT VERIFIED.
 
+### ZeroTier identity stage cleanup EXIT-status propagation
+
+- `zerotier_prepare_identity()` previously returned from an EXIT-trap cleanup helper that could set its local status to failure when `rm -rf` of the private staging directory failed. The trap's return value did not replace the function's explicit `exit 0`, so a failed cleanup could be reported as successful publication.
+- The EXIT trap now saves the incoming status, disables itself, runs cleanup and explicitly exits with the cleanup helper's result. The helper preserves the original nonzero status and promotes a successful transaction to failure when private-stage cleanup fails.
+- Added a fault-injected `rm -rf` failure after a successful key-pair publication; the regression requires nonzero status, confirms the published pair is intact, and confirms the private recovery/staging directory remains available. Production source, regression and source-contract checker are changed together. Exact-head ZeroTier lifecycle and XY-C1 Actions are pending; no local test or L3/L4 result is claimed.
+
 ### DHCP bound-callback gateway diagnostic snapshot — source fix PASS
 
 - `udhcpc_bound()` now logs the already validated `gateway_buf` from its committed DHCP lease snapshot and no longer re-reads `wanN_gateway` through `nvram_safe_get()`.
 - Exact SHA `3a27250414ea84f6831a030272e36b2dd4857c37`: WAN DHCP callback #47910711697 PASS, including its source contract; WAN IPv4 connectivity #47910711490, WAN gateway ARP #47910711053 and WAN teardown #47910711358 PASS. The follow-up audit found stale consumers of the deleted `wan_gw` statement in shared checker scripts, which are tracked below.
 
-### DHCP bound-callback checker boundary synchronization
+### DHCP bound-callback checker boundary synchronization — verified
 
-- The first follow-up moved the shared checker and WAN route inline checker off the deleted `wan_gw` statement. Exact SHA `2a10e1b57353d6c6f303b02d32e20f2190f06978` then confirmed WAN route #47911551199 PASS, but the shared checker still failed USB modem #47911550881, Firewall Startup #47911550929 and Process fail-closed #47911551160: its `compact()` helper collapses whitespace to a single space, so the first replacement incorrectly expected a comment with all whitespace removed.
-- Correct the expected comment token to its compacted one-space spelling (`/* Log ... */`). The actual source comment is stable and immediately follows the MTU failure diagnostic; no production code is changed in this repair.
-- Exact `2a10e1b5` WAN DHCP callback #47911550879 PASS; XY-C1 #47911551007 remained IN_PROGRESS at last poll. The earlier `3a272504` XY-C1 stopped before Build/TRX/artifact because the shared checker raised the stale-token exception. After the host checker passes, a later production-source commit is still needed to obtain fresh same-SHA firmware Build/TRX/artifact evidence.
+- The shared modem-start checker and WAN route inline checker now use the same stable compacted-comment boundary after the validated `gateway_buf` diagnostic; no stale reference to the removed `wan_gw` statement remains.
+- Exact SHA `d2203fea0ef5a5fe614e01f3e3d187978de9c02e`: USB modem #47911937871, Firewall Startup #47911938359, Process inventory/fail-closed #47911938278, WAN route #47911938246 and WAN DHCP callback #47911938370 all PASS. MiniUPnP select/UDP/NFQUEUE, 802.1x, HTTPD authentication and AI handoff also PASS.
+- XY-C1 #47911938030 was IN_PROGRESS at the latest poll, with Build XY-C1 still running and TRX/artifact pending. No L3 claim until all three steps pass on one exact production SHA.
 
 ### AliDDNS startup-cleanup PID-reuse hardening
 
@@ -44,6 +50,7 @@
 
 ## Exact verification history
 
+- Exact SHA `d2203fea0ef5a5fe614e01f3e3d187978de9c02e`: USB modem #47911937871, Firewall Startup #47911938359, Process inventory/fail-closed #47911938278, WAN route #47911938246, WAN DHCP callback #47911938370, MiniUPnP NFQUEUE/UDP/select #47911938354/#47911937968/#47911938025, 802.1x #47911937941, HTTPD Authentication #47911938253 and AI handoff #47911938066 completed SUCCESS. XY-C1 #47911938030 remained IN_PROGRESS; Build XY-C1 was running, TRX verification and artifact upload pending. No L3 claim.
 - Exact SHA `2a10e1b57353d6c6f303b02d32e20f2190f06978`: WAN route #47911551199 PASS and WAN DHCP callback #47911550879 PASS. USB modem #47911550881 and Firewall Startup #47911550929 FAILED in `check_modem_wan_start_status.py` because `compact()` collapses whitespace but the replacement boundary token had all whitespace removed; Process fail-closed #47911551160 reached the same exception. XY-C1 #47911551007 was IN_PROGRESS at latest poll; its prior `3a2725` run stopped before Build/TRX/artifact.
 - Exact SHA `3a27250414ea84f6831a030272e36b2dd4857c37`: WAN DHCP callback #47910711697 PASS; WAN IPv4 connectivity #47910711490, gateway ARP #47910711053, WAN teardown #47910711358, ZeroTier #47910711901, Process inventory #47910711301, AI handoff #47910710996, DNSMasq #47910711406, AP/router checked-consumer #47910711945, MiniUPnP select/UDP/NFQUEUE #47910711474/#47910711955/#47910711951, 802.1x #47910711744, Wireless radio #47910711015 and watchdog #47910711823 PASS. USB modem #47910711382, Firewall Startup #47910711470 and Process fail-closed #47910711829 failed on the stale `check_modem_wan_start_status.py` boundary; WAN route #47910712053 failed on the duplicate stale boundary in its inline checker. XY-C1 #47910711722 also stopped at the shared host checker before Build/TRX/artifact. NVRAM transaction audit #47910711740 was still IN_PROGRESS at last poll.
 - Exact SHA `5dd0cfd92740fbfe0167f4d58bb87e5721ccc3ab`: ZeroTier #47909756426, Process inventory #47909756586, WAN route #47909756306, AI handoff #47909756234, MiniUPnP select #47909756294, UDP #47909756623, NFQUEUE #47909756218 and 802.1x #47909756290 PASS. XY-C1 #47909756268 workflow SUCCESS with Build/TRX/artifact steps SKIPPED (host-only validation); no L3 claim.
@@ -70,8 +77,8 @@
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head Actions for the compact-comment boundary correction. Confirm USB modem, Firewall Startup, Process inventory/fail-closed, WAN route and DHCP callback all pass. XY-C1 may run host-only for this checker change; the next production-source commit must obtain same-SHA Build/TRX/artifact evidence.
-2. Continue a distinct unreviewed caller or reproducible defect from the P1 network/service-lifecycle queue while unrelated checks are pending. Do not repeat the now-passed ZeroTier procfs inventory fixture, AliDDNS keeper lifecycle or completed storage publication audits.
+1. Inspect exact-head Actions for the ZeroTier identity cleanup status fix: shell syntax, full lifecycle regressions, RC/WAN integration, and same-SHA XY-C1 Build, TRX verification and artifact upload. Repair any exact-head failure from its job log; do not claim L3 unless all three firmware steps pass.
+2. While any independent Actions remain pending, continue a distinct caller-backed issue from the P1 network/service-lifecycle or P2 storage/configuration queue. Do not repeat the now-passed DHCP checker-boundary repair, ZeroTier procfs inventory fixture, AliDDNS keeper lifecycle or completed storage publication audits.
 4. L3 full MIPS/uClibc firmware/TRX and L4 physical-router/mounted-filesystem remain NOT VERIFIED.
 
 # Cross-session execution mandate

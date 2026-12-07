@@ -34,6 +34,7 @@ TEST_NVRAM_MOON_COMMIT_FAIL_ONCE=0
 TEST_NVRAM_MOON_RM_FAIL_ONCE=0
 TEST_MOON_REMOVE_STAGE_RM_FAIL=0
 TEST_PLANET_IMPORT_RM_FAIL=0
+TEST_IDENTITY_RM_FAIL=0
 export TEST_NVRAM_SECRET_STATE TEST_NVRAM_PLANET_STATE TEST_NVRAM_GET_FAIL TEST_NVRAM_READ_FAIL_KEY TEST_NVRAM_MOONID_STATE TEST_NVRAM_MOON_ENABLE_STATE TEST_NVRAM_MOON_IP_STATE TEST_NVRAM_MOON_ID_STATE TEST_NVRAM_ID_STATE TEST_NVRAM_SET_FAIL TEST_NVRAM_COMMIT_FAIL
 TEST_KILL_LOG="$TEST_TMP/killall.log"
 TEST_SLEEP_LOG="$TEST_TMP/sleep.log"
@@ -217,6 +218,11 @@ rm() {
 	if [ "${TEST_PLANET_IMPORT_RM_FAIL:-0}" = 1 ] && [ "$1" = "-rf" ]; then
 		case "$2" in
 			"$TEST_CONFIG"/.planet-import.*) return 1 ;;
+		esac
+	fi
+	if [ "${TEST_IDENTITY_RM_FAIL:-0}" = 1 ] && [ "$1" = "-rf" ]; then
+		case "$2" in
+			"$TEST_CONFIG"/.identity.*) return 1 ;;
 		esac
 	fi
 	if [ "$1" = "-rf" ]; then
@@ -1400,6 +1406,21 @@ zerotier_prepare_identity || fail "stored identity preparation failed"
 [ "$(cat "$TEST_CONFIG/identity.public")" = derived-public ] || fail "stored identity public key mismatch"
 [ "$(stat -c '%a' "$TEST_CONFIG/identity.secret")" = 600 ] || fail "stored identity secret was not mode 600"
 [ "$(stat -c '%a' "$TEST_CONFIG/identity.public")" = 600 ] || fail "stored identity public key was not mode 600"
+
+# The EXIT trap must turn a successful identity publication into failure when
+# its private staging directory cannot be removed.
+TEST_IDENTITY_RM_FAIL=1
+if zerotier_prepare_identity; then
+	fail "identity preparation reported success after private stage cleanup failed"
+fi
+TEST_IDENTITY_RM_FAIL=0
+set -- "$TEST_CONFIG"/.identity.*
+[ -d "$1" ] || fail "identity cleanup failure did not retain the private staging directory"
+[ "$(cat "$TEST_CONFIG/identity.secret")" = stored-secret ] ||
+	fail "identity cleanup failure changed the published secret"
+[ "$(cat "$TEST_CONFIG/identity.public")" = derived-public ] ||
+	fail "identity cleanup failure changed the published public key"
+/bin/rm -rf "$1"
 
 TEST_IDTOOL_FAIL_PUBLIC=1
 export TEST_IDTOOL_FAIL_PUBLIC

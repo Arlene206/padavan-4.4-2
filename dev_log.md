@@ -1,3 +1,12 @@
+## 2026-12-07 — Propagate ZeroTier identity staging cleanup failures
+
+- `zerotier_prepare_identity()` installed an EXIT trap whose cleanup helper correctly changed its returned status to failure if removal of the private identity staging directory failed, but the trap action did not explicitly exit with that result. An earlier successful `exit 0` could therefore mask cleanup failure.
+- The EXIT trap now captures the original shell status, disables itself to prevent recursion, invokes `zerotier_identity_cleanup`, captures its status and explicitly exits with it. Existing rollback/error statuses remain preserved; a successful publication with failed private-stage cleanup now returns failure.
+- Added a regression that injects `rm -rf` failure for the identity stage after publication, verifies nonzero status and the intact published key pair, and checks that the recovery directory is retained. Updated the ZeroTier lifecycle source-contract checker to require the new trap and regression.
+- Exact parent: `d2203fea0ef5a5fe614e01f3e3d187978de9c02e`. Exact-head ZeroTier lifecycle and XY-C1 firmware Actions are pending. No local shell test, firmware L3 or physical-router L4 result is claimed.
+
+---
+
 ## 2026-12-07 — Match DHCP checker boundary to compacted C comments
 
 - Exact SHA `2a10e1b57353d6c6f303b02d32e20f2190f06978` confirmed WAN route #47911551199 PASS and WAN DHCP callback #47911550879 PASS. USB modem #47911550881 and Firewall Startup #47911550929 failed in the shared checker; Process fail-closed #47911551160 reached the same failure.

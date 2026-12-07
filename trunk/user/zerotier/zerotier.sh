@@ -171,7 +171,7 @@ zerotier_prepare_identity() {
 			fi
 			return "$zt_identity_exit_status"
 		}
-		trap 'zerotier_identity_cleanup "$?"' EXIT
+		trap 'zt_identity_exit_status=$?; trap - EXIT; zerotier_identity_cleanup "$zt_identity_exit_status"; zt_identity_exit_status=$?; exit "$zt_identity_exit_status"' EXIT
 		trap 'exit 1' HUP INT TERM
 
 		if [ -z "$secret" ]; then

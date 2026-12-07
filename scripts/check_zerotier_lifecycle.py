@@ -307,7 +307,7 @@ require('if [ -L "$config_path" ]' in config_dir_body and
         "ZeroTier configuration directories must reject symlinks and be private")
 require('zerotier_create_private_stage_dir "$config_path" identity' in identity_body and
         'zt_identity_tmp_dir="$ZT_PRIVATE_STAGE_DIR"' in identity_body and
-        'trap \'zerotier_identity_cleanup "$?"\' EXIT' in identity_body and
+        'trap \'zt_identity_exit_status=$?; trap - EXIT; zerotier_identity_cleanup "$zt_identity_exit_status"; zt_identity_exit_status=$?; exit "$zt_identity_exit_status"\' EXIT' in identity_body and
         '"$PROGIDT" generate "$zt_identity_secret_tmp" "$zt_identity_public_tmp"' in identity_body and
         '"$PROGIDT" getpublic "$zt_identity_secret_tmp"' in identity_body and
         'ln "$config_path/identity.secret" "$zt_identity_secret_backup"' in identity_body and
@@ -338,6 +338,9 @@ require('2|3) return 1' in test and
         'NVRAM commit failure was reported as success' in test and
         'NVRAM set failure was reported as success' in test,
         "identity rollback regression must cover second rename, failed recovery, and NVRAM failures")
+require('identity preparation reported success after private stage cleanup failed' in test and
+        'TEST_IDENTITY_RM_FAIL' in test,
+        "identity stage cleanup failure must be fault-injected and propagated")
 require('if [ -L "$zt_identity_dest" ]' in identity_body and
         'nvram set zerotier_secret="$secret"' in identity_body and
         'nvram commit' in identity_body and
