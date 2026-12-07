@@ -3,7 +3,7 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; continue on `main` only.
-- Current main at this checkpoint: `b7deabd8e0041c752b0950e4cd950a60425dae03`. Aria2 and Transmission now re-sync pre-existing configs and verified EEXIST winners through `storage_file ensure` before use. Storage-file and Transmission identity passed; USB and Process failed on the same duplicate-logged ensure test assertion; AI docs failed because the root dev log had 143 records. The oldest 100 records are now preserved in archive part-066, retaining 43 active records.
+- Current main at this checkpoint: `565ace90cdb01416abb3f26ccf8e8939a05c6599`. Aria2 and Transmission re-sync pre-existing configs and verified EEXIST winners through `storage_file ensure` before use. The root dev log was rotated without loss into archive part-066 (100 oldest records; 43 prior active records). Exact-head AI handoff #47882715968 PASS; sibling CI was still running. This slice fixes the Transmission test fixture's duplicate ensure log write from the prior USB/Process failure.
 - Frozen branch `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`. Never modify, force-update, or delete it.
 - PR #1 is historical, closed and unmerged. Do not resume it.
 - For every logical multi-file change: create all blobs, create one complete tree, create one parented commit, then update `main` only with `force:false` and the exact expected SHA. Never create partial file commits or force-push.
@@ -94,6 +94,8 @@ Implemented and covered in the host workflow:
 
 - Exact parent `b7deabd8e0041c752b0950e4cd950a60425dae03`: storage-file #47881861150 and Transmission process identity #47881861422 PASS; USB hotplug #47881861166 and Process lifecycle #47881860974 FAIL only at the Transmission EEXIST fixture's duplicate ensure log; AI handoff #47881861453 FAIL because `dev_log.md` had 143 records (fixed by part-066 rotation in this commit). 802.1x #47881861161, MiniUPnP NFQUEUE #47881861046, UDP #47881861102, select #47881861221 and Aria2 process identity #47881861194 PASS. Aria2 path build #47881860917 and XY-C1 #47881861098 were IN_PROGRESS at observation.
 
+- Exact parent `565ace90cdb01416abb3f26ccf8e8939a05c6599`: AI handoff #47882715968 PASS; MiniUPnP select #47882716086, UDP #47882715841, NFQUEUE #47882715930 and 802.1x #47882715976 were IN_PROGRESS at last observation.
+
 ## Verification boundary
 
 - L1/L2 CI validates upstream Linux Aria2 1.37.0 patch application, compilation and the listed host regressions; the cross-link smoke checks that the published MIPS/uClibc toolchain can compile and link the pinned helper API.
@@ -102,10 +104,10 @@ Implemented and covered in the host workflow:
 
 ## Exact first action for the next GPT
 
-1. Correct the Transmission storage-path fixture so the `ensure` stub logs each invocation exactly once; rerun the exact-head USB hotplug and Process lifecycle workflows, which both failed at this same assertion.
-2. Verify the exact-head AI handoff validator after the part-066 rotation, then check Aria2 path build and XY-C1 results without transferring status between SHAs.
-3. Keep the `storage_file ensure` calls fail-closed: a sync error for an existing config or verified EEXIST winner must block daemon startup. Add/retain tests for ensure EIO.
-4. Continue the caller audit for visible-but-unsynced publication recovery. Firmware/TRX L3 and physical-router L4 remain NOT VERIFIED.
+1. Check exact-head Transmission storage path regression on USB hotplug and Process lifecycle after removing the duplicate `ensure` log write; both previously failed only on that assertion.
+2. Verify Aria2 path build and XY-C1 results on their exact SHAs, and inspect all exact-head results for the `storage_file ensure` caller changes.
+3. Preserve fail-closed behavior: an EIO during existing-config or EEXIST-winner `ensure` must prevent daemon startup. Continue the caller audit for visible-but-unsynced publication recovery.
+4. Firmware/TRX L3 and physical-router L4 remain NOT VERIFIED.
 
 # Cross-session execution mandate
 

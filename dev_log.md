@@ -1,3 +1,11 @@
+## 2026-12-07 — Log Transmission ensure calls once in the test stub
+
+- Exact parent `b7deabd8e0041c752b0950e4cd950a60425dae03` failed both USB hotplug #47881861166 and Process lifecycle #47881860974 at the same Transmission EEXIST assertion. The fixture logged every helper invocation at the top of the stub and then logged `ensure` a second time inside its case arm, so the runtime behavior was correct but the expected call trace was duplicated.
+- Removed the nested `ensure` log write; each stub operation is now recorded exactly once. No production behavior changed. Exact-head regression results are pending.
+- Parent main `565ace90cdb01416abb3f26ccf8e8939a05c6599`: AI handoff #47882715968 PASS after the 100-record rolling-window archive rotation. MiniUPnP select #47882716086, UDP #47882715841, NFQUEUE #47882715930 and 802.1x #47882715976 were IN_PROGRESS at observation.
+- Firmware/TRX L3 and physical-router L4 remain NOT VERIFIED.
+
+---
 ## 2026-12-07 — Rotate the root development log
 
 - The exact parent `b7deabd8e0041c752b0950e4cd950a60425dae03` reached 143 dated root-log records after the current settings durability work. Preserved the oldest 100 complete records byte-for-byte in chronological order in `docs/dev-log/2026/12/part-066.md`; the newest 43 existing records remain active. Source root blob: `7703a621c2269a9b244a06dee0f14509e72bae45`.

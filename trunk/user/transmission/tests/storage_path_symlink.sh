@@ -32,7 +32,6 @@ case "$1" in
         ;;
     ensure)
         [ "$#" -eq 4 ] && [ "$2" = 5 ] && [ "$3" = settings.json ] && [ "$4" = 600 ] || exit 90
-        printf '%s\\n' "$*" >> "$TRANSMISSION_TEST_LOG" || exit 91
         [ -f "$TRANSMISSION_TEST_CONFIG_FILE" ] || exit 1
         exit "${TRANSMISSION_TEST_ENSURE_STATUS:-0}"
         ;;
