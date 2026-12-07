@@ -457,13 +457,40 @@ trap 'exit 0' HUP INT TERM
 [ "$1" = "crontabs" ] && sleep 15
 logger -t "【AP 中继】" "连接守护启动"
 while [ -s /tmp/ap2g5g ]; do
-# [2023-1-11] check if ap_script.sh / sh_ezscript.sh exists
-ap_script_num=$(ps | grep -E "[a]p_script.sh" | wc -l)
-sh_ezscript_num=$(ps | grep -E "[s]h_ezscript.sh" | wc -l)
-if [[ $ap_script_num == "0" && $sh_ezscript_num == "0" ]]; then
-  #logger -t "【移除apc.lock】" "没有找到中继检查进程"
-  rm -f /tmp/apc.lock
-fi
+# Use one checked process snapshot. A failing ps piped through
+# grep|wc used to look like an empty process list and could delete a live lock.
+ap_refresh_scan_process_counts() {
+	local ap_process_snapshot ap_lock_existed
+
+	# A worker that creates a new lock after the snapshot must not have that
+	# lock removed using the snapshot's stale zero-process result.
+	ap_lock_existed=0
+	if [ -e /tmp/apc.lock ] || [ -L /tmp/apc.lock ]; then
+		ap_lock_existed=1
+	fi
+
+	if ap_process_snapshot=$(ps); then
+		ap_script_num=$(printf '%s\n' "$ap_process_snapshot" | grep -E "[a]p_script.sh" | wc -l)
+		sh_ezscript_num=$(printf '%s\n' "$ap_process_snapshot" | grep -E "[s]h_ezscript.sh" | wc -l)
+		case "$ap_script_num:$sh_ezscript_num" in
+			*[!0-9:]*)
+				ap_script_num=unknown
+				sh_ezscript_num=unknown
+				return 0
+				;;
+		esac
+		if [ "$ap_lock_existed" = "1" ] &&
+		   [ "$ap_script_num" = "0" ] &&
+		   [ "$sh_ezscript_num" = "0" ]; then
+			rm -f /tmp/apc.lock
+		fi
+	else
+		# Unknown process state is never evidence that the lock is stale.
+		ap_script_num=unknown
+		sh_ezscript_num=unknown
+	fi
+}
+ap_refresh_scan_process_counts
 
 radio2_apcli=`nvram get radio2_apcli`
 [ -z $radio2_apcli ] && radio2_apcli="apcli0"

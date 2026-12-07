@@ -3505,14 +3505,22 @@ assert "refreshed profile" in ap_test
 assert "must not replace" in ap_test
 assert "publisher followed a planted AP config symlink" in ap_test
 assert "publisher accepted a failed content producer" in ap_test
-ap_monitor_start = ap_script.index("ap_script_num=$(ps")
-ap_monitor_end = ap_script.index("\nfi\n", ap_monitor_start) + len("\nfi")
+ap_monitor_signature = "ap_refresh_scan_process_counts() {"
+ap_monitor_start = ap_script.index(ap_monitor_signature)
+ap_monitor_end = ap_script.index("\n}\n", ap_monitor_start) + 2
 ap_monitor_gate = ap_script[ap_monitor_start:ap_monitor_end]
-assert 'if [[ $ap_script_num == "0" && $sh_ezscript_num == "0" ]]; then' in ap_monitor_gate
-assert 'if [[ $ap_script_num == "0" && $ap_script_num == "0" ]]; then' not in ap_monitor_gate
+assert "if ap_process_snapshot=$(ps); then" in ap_monitor_gate
+assert '[ -e /tmp/apc.lock ] || [ -L /tmp/apc.lock ]' in ap_monitor_gate
+assert "ap_script_num=unknown" in ap_monitor_gate
+assert "sh_ezscript_num=unknown" in ap_monitor_gate
+assert ap_monitor_gate.count("$(ps)") == 1
+assert ap_monitor_gate.index("ap_lock_existed=0") < ap_monitor_gate.index("$(ps)")
+assert ap_monitor_gate.index("$(ps)") < ap_monitor_gate.index("rm -f /tmp/apc.lock")
 for test_case in ("run_case helper_only keep", "run_case script_only keep",
-                  "run_case both keep", "run_case none remove"):
+                  "run_case both keep", "run_case none remove",
+                  "run_case ps_failure keep", "run_case late_lock keep absent"):
     assert test_case in ap_test
+assert "AP relay lock cleanup uses one checked snapshot and preserves live locks: PASS" in ap_test
 process_workflow = Path(".github/workflows/process-lifecycle-regression.yml").read_text()
 xy_workflow = Path(".github/workflows/xy-c1-firmware-validation.yml").read_text()
 for changed_path in ("trunk/user/scripts/files/usr/bin/ap_script.sh",

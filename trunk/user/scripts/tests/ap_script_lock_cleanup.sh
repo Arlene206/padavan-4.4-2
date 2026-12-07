@@ -312,38 +312,52 @@ fi
 printf '%s\n' "AP relay private config publication, atomic refresh and symlink rejection: PASS"
 
 SNIPPET=$(awk '
- /^ap_script_num=/ { if (found != 0) exit 1; found=1; capture=1 }
+ /^ap_refresh_scan_process_counts\(\) \{$/ { if (found != 0) exit 1; found=1; capture=1 }
  capture { print }
- capture && /^fi$/ { complete=1; exit }
+ capture && /^}$/ { complete=1; exit }
  END { if (found != 1 || complete != 1) exit 1 }
-' "$SOURCE") || { echo "could not extract one complete AP monitor gate" >&2; exit 1; }
-EXPECTED='if [[ $ap_script_num == "0" && $sh_ezscript_num == "0" ]]; then'
-printf '%s\n' "$SNIPPET" | grep -Fqx "$EXPECTED" || {
- echo "AP lock gate must independently check both process counts" >&2; exit 1;
+' "$SOURCE") || { echo "could not extract AP process snapshot helper" >&2; exit 1; }
+printf '%s\n' "$SNIPPET" | grep -Fq 'if ap_process_snapshot=$(ps); then' || {
+ echo "AP monitor must check the process snapshot command status" >&2; exit 1;
 }
-[ "$(printf '%s\n' "$SNIPPET" | grep -Ec '^[[:space:]]*rm -f /tmp/apc\.lock[[:space:]]*$')" -eq 1 ] || {
+printf '%s\n' "$SNIPPET" | grep -Fq '[ -e /tmp/apc.lock ] || [ -L /tmp/apc.lock ]' || {
+ echo "AP monitor must capture lock presence before checking processes" >&2; exit 1;
+}
+[ "$(printf '%s\n' "$SNIPPET" | grep -Fc 'rm -f /tmp/apc.lock')" -eq 1 ] || {
  echo "AP lock removal must remain a single guarded operation" >&2; exit 1;
+}
+[ "$(printf '%s\n' "$SNIPPET" | grep -Fc '$(ps)')" -eq 1 ] || {
+ echo "AP monitor must use one process snapshot for both worker counts" >&2; exit 1;
 }
 SNIPPET=$(printf '%s\n' "$SNIPPET" | sed 's|rm -f /tmp/apc.lock|rm -f "$APC_LOCK_FILE"|')
 run_case()
 {
- state=$1; expected=$2; lock_file="$TMP_DIR/$state.lock"; : > "$lock_file"
- APC_LOCK_FILE="$lock_file" MOCK_PS_STATE="$state" AP_MONITOR_LOCK_SNIPPET="$SNIPPET" bash -c '
+ state=$1; expected=$2; initial_lock=${3:-present}; lock_file="$TMP_DIR/$state.lock"
+ [ "$initial_lock" = "present" ] && : > "$lock_file"
+ ps_calls_file="$TMP_DIR/$state.ps.calls"
+ : > "$ps_calls_file"
+ APC_LOCK_FILE="$lock_file" MOCK_PS_STATE="$state" MOCK_PS_CALLS_FILE="$ps_calls_file" AP_MONITOR_LOCK_SNIPPET="$SNIPPET" bash -c '
   ps()
   {
+   printf "x" >> "$MOCK_PS_CALLS_FILE"
    case "$MOCK_PS_STATE" in
     script_only) printf "%s\n" "123 ap_script.sh" ;;
     helper_only) printf "%s\n" "124 sh_ezscript.sh connAPSite_scan" ;;
     both) printf "%s\n" "123 ap_script.sh"; printf "%s\n" "124 sh_ezscript.sh connAPSite_scan" ;;
     none) : ;;
+    ps_failure) printf "%s\n" "124 sh_ezscript.sh connAPSite_scan"; return 2 ;;
+    late_lock) (set -C; : > "$APC_LOCK_FILE") 2>/dev/null || : ;;
     *) return 2 ;;
    esac
   }
   eval "$AP_MONITOR_LOCK_SNIPPET"
  ' || { echo "AP lock gate failed for state: $state" >&2; exit 1; }
+ [ "$(wc -c < "$ps_calls_file")" -eq 1 ] || {
+  echo "AP monitor did not use exactly one ps snapshot: $state" >&2; exit 1;
+ }
  case "$expected" in
-  keep) [ -f "$lock_file" ] || { echo "lock removed while process remained: $state" >&2; exit 1; } ;;
-  remove) [ ! -e "$lock_file" ] || { echo "lock retained after both processes exited" >&2; exit 1; } ;;
+  keep) [ -f "$lock_file" ] || { echo "lock removed unexpectedly: $state" >&2; exit 1; } ;;
+  remove) [ ! -e "$lock_file" ] || { echo "stale lock retained after both processes exited" >&2; exit 1; } ;;
   *) exit 1 ;;
  esac
 }
@@ -351,7 +365,9 @@ run_case script_only keep
 run_case helper_only keep
 run_case both keep
 run_case none remove
-printf '%s\n' "AP relay lock cleanup process-presence regression: PASS"
+run_case ps_failure keep
+run_case late_lock keep absent
+printf '%s\n' "AP relay lock cleanup uses one checked snapshot and preserves live locks: PASS"
 
 # Exercise the firmware worker's scan-config publisher and exclusive lock
 # acquisition with an isolated /tmp tree; never touch the host's real paths.
