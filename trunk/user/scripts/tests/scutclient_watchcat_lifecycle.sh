@@ -78,7 +78,7 @@ cat > "$TEST_BIN/tr" <<'MOCK'
 tr_status=$?
 if [ "$tr_status" -eq 0 ] &&
    [ "${SCUTCLIENT_WATCHCAT_TEST_REUSE_PID:-0}" = "1" ]; then
-	printf '53535353 (ash) S 1 1 1 0 -1 0 0 0 0 0 0 0 0 0 20 0 1 0 444\\n' \\
+	printf '53535353 (ash) S 1 1 1 0 -1 0 0 0 0 0 0 0 0 0 20 0 1 0 444\n' \
 		> "$SCUTCLIENT_WATCHCAT_PROC_ROOT/53535353/stat"
 fi
 exit "$tr_status"
@@ -130,7 +130,7 @@ write_proc_stat()
 	stat_pid=$1
 	stat_comm=$2
 	stat_start=$3
-	printf '%s (%s) S 1 1 1 0 -1 0 0 0 0 0 0 0 0 0 20 0 1 0 %s\\n' \\
+	printf '%s (%s) S 1 1 1 0 -1 0 0 0 0 0 0 0 0 0 20 0 1 0 %s\n' \
 		"$stat_pid" "$stat_comm" "$stat_start" > "$PROC_ROOT/$stat_pid/stat"
 }
 
@@ -191,8 +191,8 @@ run_watchcat 0
 # start-time check must reject the new task even though its argv looked valid.
 mkdir -p "$PROC_ROOT/53535353"
 write_proc_stat 53535353 ash 333
-printf '/bin/sh\\000/usr/bin/scutclient_watchcat.sh\\000' > "$PROC_ROOT/53535353/cmdline"
-printf '53535353\\n' > "$PIDFILE"
+printf '/bin/sh\000/usr/bin/scutclient_watchcat.sh\000' > "$PROC_ROOT/53535353/cmdline"
+printf '53535353\n' > "$PIDFILE"
 : > "$NVRAM_LOG"
 : > "$KILL_LOG"
 SCUTCLIENT_WATCHCAT_TEST_REUSE_PID=1

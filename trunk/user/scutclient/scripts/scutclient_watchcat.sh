@@ -31,7 +31,7 @@ watchcat_read_process_start_time()
 				malformed = 1
 			count = split(tail, fields, / +/)
 			if (count < 20 || fields[1] !~ /^[RSDZTtXxKWPI]$/ ||
-			    fields[20] !~ /^[1-9][0-9]*$/)
+			    fields[20] !~ /^[0-9]+$/)
 				malformed = 1
 			else {
 				state = fields[1]
@@ -56,7 +56,7 @@ watchcat_read_process_start_time()
 		esac
 	fi
 	[ -n "$watchcat_identity_start" ] || return 2
-	printf '%s\\n' "$watchcat_identity_start"
+	printf '%s\n' "$watchcat_identity_start"
 }
 
 # Return 0 only when the PID still identifies this exact watchdog script,
@@ -79,7 +79,7 @@ watchcat_pid_status()
 		return $?
 	fi
 	[ -r "$proc_root/$watchcat_pid/cmdline" ] || return 2
-	process_argv=$(tr '\\000' '\\n' < "$proc_root/$watchcat_pid/cmdline" 2>/dev/null) || return 2
+	process_argv=$(tr '\000' '\n' < "$proc_root/$watchcat_pid/cmdline" 2>/dev/null) || return 2
 	[ -n "$process_argv" ] || return 2
 	watchcat_newline='
 '
@@ -104,7 +104,7 @@ watchcat_pid_status()
 	fi
 	[ "$watchcat_start_before" = "$watchcat_start_after" ] || return 1
 	return 0
-}}
+}
 
 # Resolve external applets from PATH without relying on ash's optional
 # CONFIG_ASH_CMDCMD command builtin.
