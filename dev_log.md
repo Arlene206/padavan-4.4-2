@@ -1,3 +1,11 @@
+## 2026-12-07 — Synchronize vsftpd transaction source contract in HTTPD workflow
+
+- Exact SHA `b7709a70` exposed a stale assertion in `.github/workflows/httpd-security.yml`: the checker expected the older per-key `storage_read_integer_status()` call, while `write_vsftpd_conf()` already reads configuration from one NVRAM transaction via `storage_read_transaction_integer_status()`.
+- Updated the workflow source contract to require the transaction-backed mode read and explicit transaction begin/end. The production source is unchanged; this is a checker-only repair.
+- Exact-head HTTPD validation is required; no local run or firmware result is claimed.
+
+---
+
 ## 2026-12-07 — Correct zerocd usage assertion after whitespace compaction
 
 - The checker-only correction at `b7709a70` replaced the newline-sensitive C string assertion with a prefix containing spaces, but `tight()` removes all whitespace; the exact-SHA USB modem, Firewall and Process runs therefore still failed at the same checker line.

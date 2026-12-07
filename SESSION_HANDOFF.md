@@ -19,6 +19,12 @@
 - Exact SHA `b7709a70d1684e765313c5c9fe257dcc2cf07ff8`: USB modem #47921422164, Firewall Startup #47921422065 and Process fail-closed #47921422285 failed at this shared assertion. XY-C1 #47921422145 did not reach firmware-input detection/Build/TRX/artifact; its host-stage log also shows this assertion. HTTPD Authentication #47921422056 failed separately in the Samba share-configuration source contract (stdin line 40); do not conflate it with this checker. WAN route #47921421629 and WAN DHCP callback #47921421953 passed. No L3 claim.
 - Parent main for this checker correction: `b7709a70d1684e765313c5c9fe257dcc2cf07ff8`. No local test/compile claimed.
 
+### HTTPD workflow — synchronize vsftpd transaction source contract
+
+- Exact SHA `b7709a70d1684e765313c5c9fe257dcc2cf07ff8`, HTTPD Authentication #47921422056 failed at line 40 of the Samba/share contract heredoc. The source checker still expected `storage_read_integer_status(...)`, but the parent `926fb886` correctly changed `write_vsftpd_conf()` to read the entire configuration through one `nvram_transaction` using `storage_read_transaction_integer_status()`.
+- The production source is consistent with the one-generation snapshot contract; the stale workflow assertion was the defect. Update it to assert the transaction-read call plus transaction begin/end, while retaining the other FTP mode and publication assertions.
+- This checker-only synchronization requires exact-SHA HTTPD workflow validation; no product-source change or firmware result is claimed.
+
 ### Make zerocd SIGTERM handling async-signal-safe — USB host CI PASS; firmware pending
 
 - `catch_sig_zerocd()` ran `exit(0)` from a SIGTERM handler. `exit()` may execute stdio flushing and registered `atexit` handlers, neither of which is safe to call from an asynchronous signal handler; interruption while a libc lock is held can deadlock.
@@ -135,10 +141,10 @@
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head Actions for the whitespace-normalized usage assertion. Require USB modem, Firewall Startup and Process fail-closed to pass the shared checker, including invalid argc => `EINVAL`, no success return, and the SIGTERM `_exit(0)` assertion.
-2. Check XY-C1 on the new exact SHA: firmware-input detection, Build XY-C1, TRX verification and artifact upload must all PASS before L3 can be claimed. The prior exact-head run #47921422145 stopped before firmware-input detection/build and provides no L3 evidence.
-3. Triage HTTPD Authentication #47921422056 separately if its Samba share-configuration source-contract failure reproduces; it is distinct from the zerocd checker mismatch. Continue other independent caller-backed network/service-lifecycle or storage/configuration work while Actions are pending.
-4. NVRAM transaction boundary #47920786984 on parent `926fb886` subsequently completed SUCCESS; no longer pending. The same parent’s VSFTPD configuration-publication regression #47920786892 passed.
+1. Inspect the exact-head Actions for the normalized zerocd usage assertion and the HTTPD vsftpd transaction-checker correction. Require the USB modem, Firewall Startup, Process fail-closed and HTTPD regressions to pass their shared/source-contract checks.
+2. Check XY-C1 on the latest product-source SHA: firmware-input detection, Build XY-C1, TRX verification and artifact upload must all PASS before L3 can be claimed. The prior exact-head run #47921422145 stopped before firmware-input detection/build and provides no L3 evidence.
+3. Investigate any distinct failures from their job logs; continue other independent caller-backed network/service-lifecycle or storage/configuration work while Actions are pending.
+4. NVRAM transaction boundary #47920786984 on parent `926fb886` completed SUCCESS. The same parent’s VSFTPD configuration-publication regression #47920786892 passed.
 5. L4 physical-router and mounted-filesystem behavior remains NOT VERIFIED.
 
 # Cross-session execution mandate
