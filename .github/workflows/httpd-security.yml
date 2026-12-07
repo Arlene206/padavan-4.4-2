@@ -735,7 +735,7 @@ jobs:
           rwfs_status_merge = router_init.index("boot_services_status, rwfs_mount_status)", restore_status_merge)
           module_status_merge = router_init.index("boot_services_status, boot_modules_status)", rwfs_status_merge)
           assert restore_status_merge < rwfs_status_merge < module_status_merge
-          main = body(rc, "main(int argc, char **argv)")
+          main = body(rc, "int\nmain(int argc, char **argv)")
           main_loop = body(init, "init_main_loop(void)")
 
           assert "extern int nvram_get_checked(const char *name, char **value);" in nvram_header

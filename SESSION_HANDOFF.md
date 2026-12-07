@@ -2,11 +2,12 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`.
-- The previous recovery checkpoint referenced `bc5dabb79630bd1f62d379248a722a38ef2307d`; later live main history is authoritative. Exact-head host runs exposed two source-contract false failures and both are fixed on main: USB storage #47771145292 failed at the whole-caller-graph checker on a line-wrapped `open("/media", ...)` assertion, repaired by `b4be97c9a6504c3a9a23e1a13832f830db41b826`; the same USB run on b4be passed that graph but exposed the equivalent literal-format assumption in `scripts/check_storage_safe_remove.py`, repaired by `425a028fa9f17c96fb44d44124bb7d76dffd158b`. No firmware behavior or security assertion was weakened.
-- USB storage #47773293788 on b4be failed only at the final safe-remove checker due to that same wrapped-source assertion; all prior runtime regressions passed, including Aria process identity, Aria storage-root symlink regression, Transmission syntax/start-status, BusyBox ash Optware lifecycle, MTD storage regressions and the complete storage caller-graph checker. Storage workflow syntax #47773293784, AI handoff #47773293847, workflow-size guard #47773293841, MiniUPnP select #47773293798, 802.1x #47773293854, HTTPD #47773293776, MiniUPnP NFQUEUE #47773293757 and MiniUPnP UDP #47773293699 all PASS on exact b4be. Re-run USB storage on the checker-fix descendant; do not transfer the b4be failure to later SHAs.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`, immutable and read-only. PR #1 is closed; its valid changes were already ported to main.
-- There is no local firmware checkout/toolchain or physical router. No production MIPS image or hardware result is claimed. XY-C1 L3 and router L4 remain NOT VERIFIED unless exact-head Actions prove otherwise.
+- Repository: Arlene206/padavan-4.4-2; active development remains on main.
+- Latest reviewed main parent for this checker-repair slice: 950e1b019d240d55297c12e08a7de456b71148dd. This handoff is included in the same atomic commit as the source-contract fixes; obtain the resulting live SHA from the main ref rather than assuming the parent remains HEAD.
+- Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains at 72f4f157a084f8184b9597ca5bf334b8080e5807, unchanged. PR #1 remains closed; do not use the backup as a development branch.
+- The descriptor-relative storage_tree_permissions walker and its storage-gated rc applet are integrated. The applet helper is at file scope before main(); the launchers call it through inherited directory descriptors. Its host regression covers nested permission updates, symlink/hardlink containment, invalid roots and a deterministic directory-to-symlink race.
+- This slice corrects stale CI source contracts: Aria's test now locates the descriptor-safe permissions call rather than the removed recursive chmod -R; RC-main checkers now match the complete int\nmain(...) signature so they do not mistake storage_tree_permissions_main(...) for the actual entry point.
+- No physical router or local MIPS/uClibc firmware toolchain is available. Do not claim router L4 or a production firmware build without exact evidence.
 
 ## Historical completed source slice
 
@@ -18,27 +19,21 @@
 
 ## Active task
 
-### Continue Aria storage path and permission hardening
+### Continue Aria no-follow file-leaf hardening
 
-- This commit adds independent descriptors for the volume root, Aria config directory and download directory. The volume root is fd 6 while checked; config is fd 7; downloads is fd 9. fd 8 remains the C-published root. fd 10 is reserved by dash/ash script execution; multi-digit fd redirections are not POSIX-shell syntax. The publisher's fd-8 service root must match the `aria` child under fd 6, and all child directory opens require a canonical path, stable post-open identity and same-device check.
-- Existing sibling `/media/<volume>/Downloads` selection remains supported; when absent or not a directory, the legacy `/mnt/aria/downloads` fallback is created and pinned. A symlinked sibling Downloads folder is rejected.
-- Regression additions rename the original config/Downloads directories and replace the visible names with symlinks to an outside directory; writes through fd 7/fd 9 must remain in the original inodes. It also checks fallback selection and pre-existing config symlink rejection.
-- Still open: file-leaf TOCTOU in `aria_validate_file_path()`, `touch`, RPC-secret staging/migration and config publication; preserve restrictive RPC-secret permissions. Recursive chmod/chown traversal is now replaced by the shared descriptor-safe `storage_tree_permissions` applet; verify its exact-head CI compile/test and MIPS/uClibc build before closing that item. There is no watch directory variable in the current launcher. Transmission's per-child path/permission traversal remains a separate follow-up.
+- Aria's managed root is pinned on fd 8; its config directory is pinned on fd 7 and downloads directory on fd 9. The volume root is checked through fd 6. POSIX-shell-compatible descriptor numbers are intentional; fd 10 is reserved by dash/ash script execution.
+- The shared recursive permission operation is now /sbin/storage_tree_permissions 9 - 777 for Aria downloads, with equivalent descriptor-relative helper calls integrated for Transmission. Do not reintroduce pathname-recursive chmod -R or chown -R.
+- Remaining production issue: Aria file-leaf check-then-use races for aria2.conf, incomplete.lst, aria2.rpc-secret, staging files and log paths. Replace unsafe leaf operations with no-follow, descriptor-relative open/create and atomic publication while preserving existing defaults, RPC authentication behavior and mode-0600 secret handling. Add symlink-replacement and daemon read/write regressions.
+- Transmission's remaining file-leaf usage should be audited separately after the Aria slice. Physical-router behavior remains unverified.
 
 ## Verification boundary
 
-- Prior validated base `0c1f72f066a6ccb1a3602446390e0a9e5da93424`: USB storage, Transmission executable identity/lifecycle, process lifecycle and XY-C1 Firmware Validation passed on that exact SHA. The Transmission NVRAM fixture sed delimiter was subsequently fixed on `5dc889e655bfbf02651198e2796d7b9752fa2334`; do not transfer the older XY-C1 result to later main commits.
-- Descriptor-relative recursive storage permissions are integrated through the storage-gated `rc` applet and inherited FDs 5/6/7/9. The walker uses no-follow descriptor-relative traversal, same-device/inode checks, and skips symlinks, special files and multiply-linked regular files; the host regression covers nested permission changes, symlink/hardlink containment, invalid root FDs and a deterministic directory replacement race. The applet was moved to file scope, gated by `USE_STORAGE`, and given early `_GNU_SOURCE` feature visibility.
-- Exact source SHA `dbfa106c982fc95786b980d714f7e09950fd27c0` Actions:
-- - MiniUPnP NFQUEUE SSDP packet framing regression #47782911880: completed/success
-- - 802.1x event-loop signal and descriptor safety #47782912040: completed/success
-- - AI handoff documentation contract #47782911967: completed/success
-- - MiniUPnP UDP datagram receive framing regression #47782911953: completed/success
-- - MiniUPnP select descriptor bounds regression #47782911959: completed/success
-- No completed failing run is currently reported.
-- 
-- MIPS/uClibc and physical-router behavior remain unverified. L4 is **NOT VERIFIED**.
-- Next action: check the exact source SHA above for all required storage/process/XY-C1 runs; inspect any failed job logs, repair and rerun. Then continue Aria file-leaf TOCTOU, RPC-secret staging/migration and config publication work.
+- Parent source SHA 950e1b019d240d55297c12e08a7de456b71148dd contains the descriptor-walker and file-scope applet. Its immediate source ancestor dbfa106c982fc95786b980d714f7e09950fd27c0 carried documentation-only changes; the exact dbfa push Actions (AI handoff, MiniUPnP UDP/NFQUEUE/select and 802.1x) passed.
+- USB storage run #47782456020 on source SHA 735518b2491931a5482be15e2b9a4e5612900fd4 failed at the Aria path test because the checker still searched for the removed chmod -R 777 command. Earlier steps completed; subsequent steps were skipped. This slice updates the locator to the actual /sbin/storage_tree_permissions 9 - 777 invocation.
+- Wireless radio run #47782286443 and Process inventory/fail-closed run #47782286444 on source SHA 36b0b19e8c207f83581156ae80a6df93eb2e9d4b failed at the guest-LAN checker: its substring lookup selected storage_tree_permissions_main() instead of main(). WAN route run #47782286550 failed for the same reason in check_wan_detect_wan_status.py. HTTPD security run #47782456123 on 735518b2491931a5482be15e2b9a4e5612900fd4 likewise extracted the helper instead of the actual main(). This slice anchors all three checks to the full C signature; no production logic changes.
+- Process lifecycle inventory #47782286893 passed on exact source SHA 36b. USB storage #47782286854 on that SHA was cancelled during checkout before tests ran; it is not a test failure.
+- XY-C1 Firmware Validation #47782455976 on exact source SHA 735 completed successfully in host-only mode, but Build XY-C1, TRX verification and artifact upload were skipped because the production-input detector found no firmware changes. This is not L3 verification. No physical-router L4 result exists.
+- Exact-head runs for this checker-repair commit remain pending after the ref update. Do not transfer earlier workflow results to its SHA.
 
 # Cross-session execution mandate
 
@@ -50,8 +45,6 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Exact first action for the next GPT
 
-1. Check the exact push-triggered USB storage run for the newest main SHA and inspect all failed job steps/logs; also check XY-C1 on that exact production SHA.
-2. If Aria directory pinning passes, continue with no-follow file-leaf publication for `aria2.conf`, `incomplete.lst`, `aria2.rpc-secret` and log paths, preserving compatibility and the RPC secret's restrictive mode. Then replace/limit recursive permission operations, with tests for nested symlink races and daemon readability/writability.
-3. Transmission child-directory pinning is implemented using fd 4 for the volume parent and fds 5/6/7/9 for config/Downloads/incomplete/watch. The process/lifecycle run on 5859 exposed a regression because pinning preceded checked NVRAM port reads; the latest correction moves pinning after both ports are successfully read. Validate exact-head Actions, then audit recursive ownership/permission traversal.
-4. Do not claim L3 until Build, TRX verification and artifact upload all pass on one exact production SHA; physical-router L4 remains unverified.
-5. Use complete Git trees and non-forced expected-SHA updates only. Frozen backup unchanged.
+1. Read the live main ref and inspect exact-SHA push Actions for USB storage, wireless radio, WAN route, HTTPD security, process inventory/lifecycle and XY-C1. Confirm all repaired checker steps reach PASS; inspect any new failure logs instead of assuming these fixes are sufficient.
+2. Continue Aria file-leaf hardening: inventory every read/create/replace path for aria2.conf, incomplete.lst, aria2.rpc-secret and log files, then implement no-follow descriptor-relative operations and race regressions.
+3. Keep the backup branch unchanged. Do not claim L3 until Build, TRX verification and artifact upload all pass on one exact production SHA; physical-router L4 remains unverified.

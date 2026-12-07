@@ -189,15 +189,16 @@ for expected in \
     'aria_validate_file_path "$FILE_CONF"' \
     'aria_validate_file_path "$FILE_LIST"' \
     'DIR_CFG="/proc/self/fd/7/."' \
-    'DIR_DL1="/proc/self/fd/9/."'; do
+    'DIR_DL1="/proc/self/fd/9/."',
+    '/sbin/storage_tree_permissions 9 - 777'; do
     grep -F "$expected" "$SCRIPT" >/dev/null || fail "missing production guard: $expected"
 done
 config_guard_line=$(grep -n -F 'aria_validate_file_path "$FILE_CONF"' "$SCRIPT" | cut -d: -f1)
 list_guard_line=$(grep -n -F 'aria_validate_file_path "$FILE_LIST"' "$SCRIPT" | cut -d: -f1)
 touch_line=$(grep -n -F 'touch "$FILE_LIST"' "$SCRIPT" | cut -d: -f1)
-chmod_line=$(grep -n -F 'chmod -R 777 "$DIR_DL1"' "$SCRIPT" | cut -d: -f1)
+permissions_line=$(grep -n -F '/sbin/storage_tree_permissions 9 - 777' "$SCRIPT" | cut -d: -f1)
 [ "$config_guard_line" -lt "$touch_line" ] || fail "config guard must precede session-list touch"
 [ "$list_guard_line" -lt "$touch_line" ] || fail "session-list guard must precede touch"
-[ "$list_guard_line" -lt "$chmod_line" ] || fail "session-list guard must precede recursive chmod"
+[ "$list_guard_line" -lt "$permissions_line" ] || fail "session-list guard must precede descriptor-safe download permission update"
 
 echo "Aria2 storage directory and file symlinks fail closed: PASS"

@@ -1,3 +1,11 @@
+## 2026-12-07 16:44 CST (UTC+8) — Repair storage and RC main source-contract regressions
+
+- Exact USB storage run #47782456020 on source SHA 735518b2491931a5482be15e2b9a4e5612900fd4 passed earlier checks but stopped at the Aria symlink step: the regression still searched for chmod -R 777 after production had moved to /sbin/storage_tree_permissions 9 - 777. The test now asserts the descriptor-safe call and verifies it follows the session-list validation.
+- Wireless #47782286443 and process fail-closed #47782286444 on 36b0b19e8c207f83581156ae80a6df93eb2e9d4b, WAN route #47782286550 on the same SHA, and HTTPD #47782456123 on 735518b2491931a5482be15e2b9a4e5612900fd4 failed because text extractors matched storage_tree_permissions_main() as the main() entry point. Anchor each checker to the complete int\nmain(...) signature. No production C behavior changes in this slice.
+- XY-C1 #47782455976 on exact source SHA 735 passed its host-only checks, but Build, TRX verification and artifact upload were skipped; L3 remains NOT VERIFIED. Re-run all affected workflows on this commit's exact SHA.
+
+---
+
 ## 2026-12-07 13:40 CST (UTC+8) — Ensure checker and workflow edits trigger storage CI
 
 - Include `scripts/check_storage_safe_remove.py` and `.github/workflows/storage-hotplug-stability.yml` in both storage workflow path filters. This ensures changes to the static trust-boundary checker and the test workflow itself are not silently skipped by the push/PR path filter.

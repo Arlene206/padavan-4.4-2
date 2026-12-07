@@ -456,7 +456,7 @@ for command, status_assignment in guest_commands.items():
     if next_branch < 0:
         next_branch = len(rc_source)
     assert status_assignment in rc_source[branch:next_branch], command
-assert "return ret;" in function_body(rc_source, "main(int argc, char **argv)")
+assert "return ret;" in function_body(rc_source, "int\nmain(int argc, char **argv)")
 # AP-client radio restart must surface any dependent WAN recovery failure.
 apcli_wan = function_body(wifi, "static int\ncheck_apcli_wan(int is_5g, int radio_on)")
 assert "ap_mode_status = get_ap_mode_status(&is_ap_mode);" in apcli_wan

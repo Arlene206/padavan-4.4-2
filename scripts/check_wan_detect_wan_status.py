@@ -439,7 +439,7 @@ require(
     "the GNU89/ASan/UBSan first-error aggregation regression must remain enabled",
 )
 
-rc_main = body(RC_SOURCE, "main(int argc, char **argv)")
+rc_main = body(RC_SOURCE, "int\nmain(int argc, char **argv)")
 stop_wan_command = rc_main.split(
     'else if (!strcmp(base, "stop_wan"))', 1
 )[1].split('else if (!strcmp(base, "restart_wan"))', 1)[0]
