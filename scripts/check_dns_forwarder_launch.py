@@ -129,8 +129,9 @@ assert "dns_forwarder_read_enable_state" in start_body
 assert '[ "$dns_forwarder_enable_value" = "1" ] || return 0' in start_body
 assert 'dns_forwarder_enable_snapshot' in start_body
 restart_body = function_body(launcher_script, "dns_forwarder_locked_action()")
-assert restart_body.index("dns_forwarder_read_enable_state") < restart_body.index("func_stop")
-assert "dns_forwarder_enable_snapshot=1" in restart_body
+restart_case = restart_body[restart_body.index("restart)"):]
+assert restart_case.index("dns_forwarder_read_enable_state") < restart_case.index("func_stop")
+assert "dns_forwarder_enable_snapshot=1" in restart_case
 assert "FAKE_ENABLED=" in lifecycle_test
 assert "FAKE_ENABLED=2" in lifecycle_test
 assert "FAKE_ENABLED=invalid" in lifecycle_test
