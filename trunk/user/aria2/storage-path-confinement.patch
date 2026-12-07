@@ -95,7 +95,7 @@
 
 --- /dev/null
 +++ b/src/PinnedPath.h
-@@ -0,0 +1,419 @@
+@@ -0,0 +1,421 @@
 +/* <!-- copyright */
 +/*
 + * aria2 - The high speed download utility

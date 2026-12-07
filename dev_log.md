@@ -1,3 +1,12 @@
+## 2026-12-07 — Correct the PinnedPath new-file hunk length
+
+- Exact-head Aria2 run `#47863798915` for `944a7a693d92382ba752db046a1c153598b250d0` failed during compilation, before any host regressions ran. The compiler reported an unterminated `#if` / include guard in generated `PinnedPath.h`.
+- Root cause was the unified diff new-file header: after adding the exact fd9 root alias, the patch contained 421 added lines but declared `+1,419`. Corrected the hunk header to `+1,421` and verified programmatically that the declared line count equals the actual added-line count.
+- The preceding fd7/fd9 root normalization commit `f2207cbc85f7d367b1454e35603e7b66e34983cd` is still awaiting its exact-head compile/host run; this follow-up makes the helper hunk complete.
+- Parent main: `944a7a693d92382ba752db046a1c153598b250d0`. New exact-head workflow pending; full firmware/TRX and router validation remain NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Recognize the exact fd9 download-root alias
 
 - The new fd9 root regression exposed an important distinction: service variable `PINNED_DIR=/proc/self/fd/9/.` is the directory object itself, while the file prefix is `/proc/self/fd/9/./`. The initial normalization fixed the suffix after the per-file prefix but did not recognize the exact root spelling because it has no trailing slash.

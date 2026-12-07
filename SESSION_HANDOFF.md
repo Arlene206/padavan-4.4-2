@@ -50,7 +50,7 @@ Implemented and covered in the host workflow:
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head Aria2 Actions for the fd7/fd9 root-alias metadata regression. The exact download-root alias `/proc/self/fd/9/.` now decodes directly to fd9 (the per-file prefix includes a trailing slash); require patch/compile, both root `fstat` comparisons, both EISDIR parent checks, all existing confinement tests and the MIPS/uClibc helper link check.
+1. Inspect exact-head Aria2 Actions for the pinned-root metadata fix. The immediate parent `944a7a693d92382ba752db046a1c153598b250d0` failed at compile because the new-file patch hunk declared 419 lines but contains 421; this commit corrects the hunk count. Require patch/compile, fd7/fd9 root `fstat` checks, EISDIR parent checks, all confinement tests and MIPS/uClibc link.
 2. If a relevant job fails, inspect its exact log and correct the demonstrated issue; do not infer from a parent SHA.
 3. On PASS, continue the managed-storage audit without repeating metadata, timestamp, hardlink, symlink, FIFO or parser regressions already covered.
 4. Preserve the frozen backup and use small atomic commits on main only. Full firmware/TRX and physical-router validation remain NOT VERIFIED.
