@@ -63,6 +63,7 @@ expect_storage_root_rejected dangling-volume "$MEDIA_ROOT" "$TMP_DIR/dangling-li
 ln -s "$VOLUME_ROOT" "$MEDIA_ROOT/volume-alias"
 ln -s "$MEDIA_ROOT/volume-alias/aria" "$TMP_DIR/symlink-parent-link"
 expect_storage_root_rejected symlink-volume-parent "$MEDIA_ROOT" "$TMP_DIR/symlink-parent-link"
+mv "$STORAGE_ROOT" "$VOLUME_ROOT/aria-real"
 ln -s "$OUTSIDE" "$STORAGE_ROOT"
 ln -s "$STORAGE_ROOT" "$TMP_DIR/symlink-leaf-link"
 expect_storage_root_rejected symlink-target-leaf "$MEDIA_ROOT" "$TMP_DIR/symlink-leaf-link"
