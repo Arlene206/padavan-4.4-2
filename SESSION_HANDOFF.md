@@ -2,24 +2,26 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; continue on `main` only. Current main before this parser-contract correction: `c55cffd8a1e857bba5d28a3bdf1930175e94180c`.
-- Completed startup/storage slices: `567a1f84` and `828290d9` harden factory seed paths; `a22c14fc` hardens autostart seed publication; `24adf614` hardens AP migration; `d55777f2` makes its helper executable; `5677e04e` hardens AdGuardHome default-config publication using private 0600 staging and `mv -nT`. Do not repeat those audits.
-- Direct production `storage_file` callers are Aria2 and Transmission; their audits are complete.
-- Frozen backup branch remains `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it. PR #1 is historical, closed and unmerged.
-- Multi-file tasks require one complete Git tree and one parented commit, then an expected-SHA non-force update of `main`. Never create partial file commits or force-push.
-- L3 full MIPS/uClibc firmware/TRX and L4 physical-router/mounted-filesystem validation remain NOT VERIFIED.
+- Repository: `Arlene206/padavan-4.4-2`; continue on `main` only. Current parent for the DNS resolver hardening slice is `0091b055c3be1036f8a6722d9290abb324cd360e`.
+- Completed storage/startup tasks: `567a1f84` and `828290d9` factory seeding; `a22c14fc` autostart publication; `24adf614` AP script migration race; `d55777f2` executable migration helper; `5677e04e` AdGuardHome default config no-replace publication. Do not repeat these audits.
+- Direct production `storage_file` callers are Aria2 and Transmission; those audits are complete.
+- Backup branch `backup/pre-plugin-overhaul-2026-11-14` remains frozen at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it. PR #1 is historical, closed and unmerged.
+- Atomic multi-file commits require one complete tree and one parented commit, then an expected-SHA update of `main` with `force:false`. Never create partial commits or force-push.
+- L3 full MIPS/uClibc firmware/TRX and L4 router/mounted-filesystem validation remain NOT VERIFIED.
 
 ## Active task
 
-### AdGuardHome process identity static contract
+### AdGuardHome DNS resolver publication and rollback
 
-- The no-command process identity regression now passes: its test adapter calls `/usr/bin/stat`, and the synthetic foreign-UID fixture emits a valid numeric line.
-- Config shell tests for empty-config refusal, concurrent regular-file winner preservation, symlink-directory race and redirect-mode fail-closed handling pass.
-- Parent `c55cffd8` config shell regressions all PASS, but config security #47899147251 failed in the static checker. The checker now correctly locates the parser, but its PID-prefix assertion expected `expected_pid "("`; the production awk expression is `index($0, expected_pid " (") != 1` (including the space before the opening parenthesis). Assert that exact expression; production code is unchanged.
-- On `c55cffd8`, AI handoff #47899146950, 802.1x #47899147127 and MiniUPnP UDP/NFQUEUE #47899147469/#47899147095 PASS. HTTPD #47899147416 remained IN_PROGRESS; config security #47899147251 FAILed only at the stale PID-prefix contract. MiniUPnP select #47899147327 PASS. Recheck the exact new SHA; process identity was not triggered by this commit.
+- Default config publication is already fixed separately. `adg_update_dns_config()` still uses plain `mv -f` for both staging publication and rollback after a prior regular-file check. A raced symlink-to-directory can redirect the root-owned resolver config outside its intended leaf.
+- This slice changes both operations to BusyBox-supported `mv -fT` and adds injected race regressions for publication and rollback. Assertions require the destination symlink to be replaced, expected config bytes at the intended leaf, and no staged child file in the linked external directory.
+- The preceding `0091b055` commit corrects the static checker to match the exact PID-prefix expression in `adg_read_process_snapshot()`. Its config-security result must be checked on exact SHA.
+- Parent `c55cffd8` config security #47899147251 failed on the PID-prefix static assertion; the new `0091b055` commit corrects that assertion. On `c55cffd8`, AI handoff #47899146950, 802.1x #47899147127, HTTPD #47899147416, MiniUPnP UDP #47899147469, NFQUEUE #47899147095 and select #47899147327 PASS.
 
 
 ## Exact verification history
+- Exact head `0091b055c3be1036f8a6722d9290abb324cd360e`: static checker now matches production's exact PID-prefix expression `index($0, expected_pid " (") != 1`. Initial push-run listing showed NFQUEUE #47899475165, 802.1x #47899474995 and HTTPD #47899474727 queued; the config-security run was not returned. Verify current exact-head Actions.
+
 - Exact head `dad75ae00294172909b6333b8e692e7871f501e5`: AdGuardHome process identity #47898595733 PASS; config shell tests PASS but config security #47898595761 failed only in the static checker because field-20 `/proc/PID/stat` validation was extracted from the wrong function body. Process inventory #47898596093, MiniUPnP #47898596017/#47898596025/#47898596168, AI handoff #47898595879, 802.1x #47898596027 and XY-C1 #47898595867 PASS; HTTPD #47898596040 remained IN_PROGRESS when checked. This commit points the assertion at `adg_read_process_snapshot()`; verify exact new SHA.
 
 - Exact head `13457f10d3e2213205289fc496d66421e0d1a2e1`: config shell suite PASS; config static contract #47898008406 failed on stale `comm != "AdGuardHome"` assertion that contradicted process identity's mutable-comm design. Process identity #47898008823 failed the no-command procfs scan; the host stat adapter no longer used `command`, but its foreign-UID fixture emitted literal backslash-n instead of a numeric UID line. Process inventory #47898008765, MiniUPnP #47898008643/#47898008576/#47898008882 and AI handoff #47898008505 PASS; HTTPD #47898008318, 802.1x #47898008704 and XY-C1 #47898009081 were IN_PROGRESS at inspection. This slice updates the stale checker and UID fixture; exact new-SHA Actions required.
@@ -80,12 +82,14 @@
 
 - L1/L2 CI validates upstream Linux Aria2 1.37.0 patch application, compilation and the listed host regressions; the cross-link smoke checks that the published MIPS/uClibc toolchain can compile and link the pinned helper API.
 - L3 full MIPS/uClibc firmware image/TRX build: NOT VERIFIED. L4 physical router and mounted-filesystem behavior: NOT VERIFIED.
-- This implementation is a path-confinement layer, not a complete filesystem sandbox. Pre-existing multiply-linked regular-file leaves are rejected by managed fd7/fd9 read/write opens, metadata queries, and timestamp opens. Timestamp mutation is applied to the validated open inode, not a re-resolved pathname. Concurrent hardlink creation after descriptor validation, privileged mount changes and privileged filesystem replacement races remain outside this slice.
+- This implementation is a path-confinement layer, not a complete filesystem sandbox. Pre-existing multiply-linked regular-file leaves are rejected by managed fd7/fd9 read/## Exact first action for the next GPT
 
-## Exact first action for the next GPT
+1. Read live `main` and inspect exact-SHA Actions for the DNS resolver transaction commit. Verify AdGuardHome config security including the static checker and both injected symlink races, plus process identity and all triggered siblings.
+2. On any failure, inspect exact job logs and correct the demonstrated cause; never transfer status from an earlier SHA.
+3. After this passes, continue with a separate caller-backed startup/service task without repeating completed default-config or storage-seeding audits.
+4. L3 firmware/TRX and L4 physical-router/mounted-filesystem validation remain NOT VERIFIED.
 
-1. Check exact-head AdGuardHome config security for the next commit. This correction changes the parser PID-prefix contract from the stale `expected_pid "("` fragment to the source's exact `index($0, expected_pid " (") != 1` expression.
-2. Check HTTPD #47899147416 only as the parent run's own status; do not carry it to a new SHA.
+new SHA.
 3. Once config security passes, continue with the independent AdGuardHome DNS-resolver publication symlink-race review; do not redo default-config staging or completed storage callers.
 4. L3 full MIPS/uClibc firmware/TRX and L4 physical-router/mounted-filesystem remain NOT VERIFIED.
 

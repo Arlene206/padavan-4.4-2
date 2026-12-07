@@ -1,3 +1,12 @@
+## 2026-12-07 — Make AdGuardHome DNS resolver replacement symlink-safe
+
+- The resolver transaction `adg_update_dns_config()` checked that its existing dnsmasq leaf was a regular file, staged new/previous copies privately, then used plain `mv -f` for both publication and rollback. A directory symlink swapped into the checked destination between validation and either rename could redirect a root-owned configuration into the symlink target directory.
+- Use BusyBox-supported `mv -fT` for both operations so the destination is treated as a leaf even when concurrently replaced by a directory symlink.
+- Extend the host transaction regression with deterministic `mv` interposition for both the initial publish and rollback: replace the target with a symlink-to-directory immediately before rename, then assert the symlink itself is replaced, expected config bytes occupy the intended leaf, and no staged `new` or `previous` file appears in either external target. Update the source-contract checker accordingly.
+- Parent `0091b055` corrected the PID-prefix parser assertion in the AdGuardHome static checker; the exact config-security run for that SHA was not present in the initial run listing. Verify all relevant workflows on the new SHA. L3/L4 remain NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Fix AdGuardHome PID-prefix parser contract
 
 - Exact parent `c55cffd8a1e857bba5d28a3bdf1930175e94180c`: all AdGuardHome config shell regressions passed, but config security #47899147251 failed in the Python static checker. The checker moved the field-20 assertion into `adg_read_process_snapshot()`, but its added PID-prefix assertion searched for `expected_pid "("`; production uses `index($0, expected_pid " (") != 1`, including the separating space. Correct the checker to assert the exact source expression; no production code change is needed.

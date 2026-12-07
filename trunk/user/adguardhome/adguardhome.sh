@@ -305,7 +305,7 @@ adg_update_dns_config() {
       ;;
   esac
 
-  if ! mv -f "$adg_dns_tmp" "$adg_dns_conf"; then
+  if ! mv -fT "$adg_dns_tmp" "$adg_dns_conf"; then
     rm -f "$adg_dns_tmp" "$adg_dns_backup"
     rmdir "$adg_dns_stage_dir" 2>/dev/null || :
     logger -t "AdGuardHome" "发布DNSMasq配置失败"
@@ -322,7 +322,7 @@ adg_update_dns_config() {
   fi
 
   logger -t "AdGuardHome" "DNSMasq重载失败，恢复原配置"
-  if ! mv -f "$adg_dns_backup" "$adg_dns_conf"; then
+  if ! mv -fT "$adg_dns_backup" "$adg_dns_conf"; then
     logger -t "AdGuardHome" "恢复DNSMasq原配置失败，保留回滚副本: $adg_dns_backup"
     rm -f "$adg_dns_tmp"
     return 1

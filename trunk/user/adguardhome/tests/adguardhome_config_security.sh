@@ -291,6 +291,26 @@ echo "AdGuardHome persistent work directory symlink, type, ownership and mode po
   TEST_DNS_RESTART_CALLS=0
   TEST_DNS_RESTART_MODE=success
   adg_dnsmasq_config_path() { echo "$TEST_ADG_DNS_CONFIG"; }
+  TEST_DNS_REAL_MV=$(command -v mv) || exit 1
+  TEST_DNS_RACE_PHASE=
+  TEST_DNS_RACE_TARGET=
+  TEST_DNS_RACE_HIT=
+  mv() {
+    if [ "$#" -eq 3 ] && [ "$3" = "$TEST_ADG_DNS_CONFIG" ]; then
+      [ "$1" = "-fT" ] || {
+        echo "DNS transaction did not use mv -fT for its destination leaf" >&2
+        return 91
+      }
+      case "$TEST_DNS_RACE_PHASE:$2" in
+        publish:*/new|rollback:*/previous)
+          rm -f "$3" || return 92
+          ln -s "$TEST_DNS_RACE_TARGET" "$3" || return 93
+          TEST_DNS_RACE_HIT=$TEST_DNS_RACE_PHASE
+          ;;
+      esac
+    fi
+    "$TEST_DNS_REAL_MV" "$@"
+  }
   adg_restart_dhcpd() {
     TEST_DNS_RESTART_CALLS=$((TEST_DNS_RESTART_CALLS + 1))
     case "$TEST_DNS_RESTART_MODE:$TEST_DNS_RESTART_CALLS" in
@@ -352,12 +372,46 @@ echo "AdGuardHome persistent work directory symlink, type, ownership and mode po
   cmp "$TEST_TMP/dns-before-disable-failure" "$TEST_ADG_DNS_CONFIG" || exit 1
   [ "$TEST_DNS_RESTART_CALLS" = 2 ] || exit 1
 
+  # A directory symlink raced into the existing destination immediately
+  # before publication must be replaced as a leaf, never followed.
+  printf '%s\n' 'domain-needed' 'no-resolv' 'server=7.7.7.7' > "$TEST_ADG_DNS_CONFIG"
+  mkdir -p "$TEST_TMP/dns-publish-outside"
+  TEST_DNS_RACE_PHASE=publish
+  TEST_DNS_RACE_TARGET="$TEST_TMP/dns-publish-outside"
+  TEST_DNS_RACE_HIT=
+  TEST_DNS_RESTART_CALLS=0
+  TEST_DNS_RESTART_MODE=success
+  if ! change_dns; then exit 1; fi
+  [ "$TEST_DNS_RACE_HIT" = publish ] || exit 1
+  [ -f "$TEST_ADG_DNS_CONFIG" ] && [ ! -L "$TEST_ADG_DNS_CONFIG" ] || exit 1
+  [ ! -e "$TEST_TMP/dns-publish-outside/new" ] || exit 1
+  grep -Fqx 'server=127.0.0.1#5335' "$TEST_ADG_DNS_CONFIG" || exit 1
+  TEST_DNS_RACE_PHASE=
+
+  # Rollback must also replace a raced directory symlink rather than write
+  # the previous resolver configuration into the linked external directory.
+  printf '%s\n' 'domain-needed' 'no-resolv' 'server=8.8.4.4' > "$TEST_ADG_DNS_CONFIG"
+  cp "$TEST_ADG_DNS_CONFIG" "$TEST_TMP/dns-before-raced-rollback"
+  mkdir -p "$TEST_TMP/dns-rollback-outside"
+  TEST_DNS_RACE_PHASE=rollback
+  TEST_DNS_RACE_TARGET="$TEST_TMP/dns-rollback-outside"
+  TEST_DNS_RACE_HIT=
+  TEST_DNS_RESTART_CALLS=0
+  TEST_DNS_RESTART_MODE=fail-first
+  if change_dns; then exit 1; fi
+  [ "$TEST_DNS_RACE_HIT" = rollback ] || exit 1
+  [ -f "$TEST_ADG_DNS_CONFIG" ] && [ ! -L "$TEST_ADG_DNS_CONFIG" ] || exit 1
+  cmp "$TEST_TMP/dns-before-raced-rollback" "$TEST_ADG_DNS_CONFIG" || exit 1
+  [ ! -e "$TEST_TMP/dns-rollback-outside/previous" ] || exit 1
+  [ "$TEST_DNS_RESTART_CALLS" = 2 ] || exit 1
+  TEST_DNS_RACE_PHASE=
+
   for stage in "$TEST_TMP"/.adg-dns-config.*; do
     [ ! -e "$stage" ] || exit 1
   done
 ) || fail "dnsmasq resolver update did not preserve the previous config on failure"
 
-echo "AdGuardHome dnsmasq resolver publication, status and rollback: PASS"
+echo "AdGuardHome dnsmasq resolver publication, status, rollback and raced symlink leaves: PASS"
 echo "AdGuardHome DNS resolver staging succeeds when BusyBox mktemp is unavailable: PASS"
 
 # Exercise the same stable-inode flock protocol used by RC/UI service actions.

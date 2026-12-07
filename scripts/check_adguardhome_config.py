@@ -211,9 +211,10 @@ require('adg_create_private_stage_dir "$adg_dns_parent" "adg-dns-config"' in dns
         'adg_dns_backup="$adg_dns_stage_dir/previous"' in dns_update and
         'cp -p "$adg_dns_conf" "$adg_dns_tmp"' in dns_update and
         'cp -p "$adg_dns_conf" "$adg_dns_backup"' in dns_update and
-        'mv -f "$adg_dns_tmp" "$adg_dns_conf"' in dns_update and
+        'mv -fT "$adg_dns_tmp" "$adg_dns_conf"' in dns_update and
         'if adg_restart_dhcpd; then' in dns_update and
-        'mv -f "$adg_dns_backup" "$adg_dns_conf"' in dns_update and
+        'mv -fT "$adg_dns_backup" "$adg_dns_conf"' in dns_update and
+        'AdGuardHome dnsmasq resolver publication, status, rollback and raced symlink leaves: PASS' in test and
         'rmdir "$adg_dns_stage_dir"' in dns_update and
         'mktemp' not in dns_update and
         dns_update.index('mv -f "$adg_dns_tmp" "$adg_dns_conf"') <
