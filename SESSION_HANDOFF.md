@@ -3,14 +3,14 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Main includes the shared child signal reset helper/test and the Optware caller integrations; latest preceding source SHA: `d03222e1b06872dac27a150be2895420bd75aa07`. This follow-up extends the same PID 1 inheritance fix to USB printer daemon exec children.
+- Main HEAD before this removable-media slice: `b11deaacf4f0ca17eecaa1ce76ff897be9ba7167`. The preceding `43056b3` source includes PID 1 signal reset in USB/MTD Optware and USB printer daemon forks; USB storage #47766507142 and NVRAM audit #47766507020 passed on that SHA. XY-C1 #47766507079 remained in progress at the last poll. Two later commits on `main` only adjusted mount-order inventory logic and its XY-C1 checker.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
 - No local firmware checkout/compiler or physical router is available. The standalone GNU89 signal regression passed locally with `-Wall -Wextra -Werror`; no firmware build or router L4 result is claimed locally.
 - On `419fc8c...`, AI handoff #47765956706, storage workflow syntax #47765956428 and workflow-size guard #47765956488 passed. USB storage #47765956545 was at Optware lifecycle testing and XY-C1 #47765956775 was at Build. Samba #47765956443 failed a static include check due to a malformed header spelling/order, corrected in `d03222e...`.
 - Exact push Actions on `d03222e...` have started: USB storage #47766269329, Samba #47766269120 and XY-C1 #47766269303 are among current in-progress/queued workflows; AI handoff #47766269198 is queued. Check exact final states before attributing PASS.
 - Other earlier host results remain tied to their own SHAs; no result should be transferred to a later commit.
 
-## Active task
+## Completed source slice
 
 ### Clear PID 1's inherited signal mask/dispositions in every deferred USB storage worker child
 
@@ -21,9 +21,10 @@
 
 ## Confirmed follow-up: removable-media target trust boundary
 
-- The prior P2 hypothesis is confirmed as a mutable-path boundary. `automount.sh` runs `chmod 777 "$dev_mount"` after mounting, so an unprivileged process can rename or replace children of the removable-volume root. In `create_mp_link_impl()`, the target leaf is checked with pathname `lstat()` and a persistent symlink under `/mnt` is then published; the target inode/path is not pinned after the check.
-- The compatibility links are consumed by storage daemons. Aria's startup script follows `/mnt/aria` and performs privileged path operations including `chown -R nobody "$DIR_CFG"` and `chmod -R 777 "$DIR_DL1"`; a replacement race can redirect those root-side operations. Treat media entries as hostile.
-- There is also an integration contradiction: C publishes `/mnt/transmission` as a symlink, while `transmission_require_storage_root()` rejects any symlink at `DIR_LINK`. Do not simply allow the symlink or weaken the guard; a correct repair must reconcile the compatibility link with a pinned-target/privileged-operation design and a caller-level race regression. This follow-up remains unmodified in this commit.
+- The P2 hypothesis is confirmed: `automount.sh` makes removable-volume roots writable (mode 0777), and the media-link publisher had checked the target leaf by pathname before publishing a persistent symlink. Aria and Transmission then perform root-side config/permission operations under those links.
+- This source slice now opens `/media`, the exact mountpoint and the fixed service-directory leaf using `openat(O_NOFOLLOW)` descriptors. It preserves the existing `force_first_valid` semantics (only forced calls create missing leaves), rejects a target on another device, and verifies that the visible target name still matches the pinned inode after compatibility-link publication.
+- A new C regression proves a non-forced lookup does not create a missing leaf, and proves that after an opened leaf is renamed and replaced with a symlink, descriptor-relative work still reaches only the original directory.
+- Residual caller boundary: the published link still contains an absolute pathname and can be redirected after the C publisher exits. Aria/Transmission still need to validate and pin their resolved targets for the entire startup and route privileged config/ownership/permission operations through pinned descriptors. Do not simply accept arbitrary symlinks or remove the existing guard.
 
 ## Historical completed source slices
 
@@ -48,9 +49,10 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` once and inspect exact push Actions for the USB-printer signal-reset integration. Require storage workflow source contracts (USB printer, USB Optware and RWFS), fork regression, Samba, AI docs, and XY-C1 Build/TRX/artifact to pass on the exact commit.
-2. If a checker fails, inspect its precise assertion rather than assuming a runtime failure. If XY Build fails, inspect the cross-compile logs for the shared signal policy header and all three child callers.
-3. Continue the confirmed removable-media trust-boundary repair: automount applies mode 0777 to the mounted volume root; C publishes a persistent pathname symlink after an `lstat`; Aria performs root-side path operations; Transmission's shell guard rejects the C-generated symlink. Design pinned-target handling and safe privilege boundaries; do not simply remove the guard.
+1. Inspect exact push Actions for this removable-media descriptor slice; require the USB-storage host source checker and `storage_media_link_policy.c` regression to pass, then verify XY-C1 Build/TRX/artifact on the same SHA.
+2. Finish caller-level pinning of `/mnt/aria` and `/mnt/transmission`: validate `/media/<volume>/<leaf>`, hold root/config/download directory descriptors, and route privileged file, ownership and permission operations through `/proc/self/fd/N` or `*at()` calls. Add rename/replacement race tests for both service scripts.
+3. Audit Aria RPC secret/config file operations for descriptor pinning too; they live on removable media and currently use pathname chmod/read/rename sequences.
+4. Do not claim L3 until Build, TRX verification and artifact upload all pass on one exact production SHA; physical-router L4 remains unverified.
 4. While Actions are pending, continue a distinct caller-backed task. Do not repeat completed MTD, WLAN detach, Samba ACL, WAN teardown or ZeroTier reviews without new evidence.
 5. Use complete Git trees and non-forced expected-SHA updates only. Frozen backup unchanged; physical L4 remains unverified.
 

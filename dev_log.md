@@ -1,3 +1,12 @@
+## 2026-12-07 — Pin removable-media target selection during compatibility-link publication
+
+- Replaced privileged media-link target lookup/creation by pathname `lstat()` and `mkdir_if_none()` with `/media` and mount-relative `openat(O_NOFOLLOW)` descriptors. The target leaf is opened or conditionally created relative to the pinned mount, and different-device children are rejected.
+- Retain the target descriptor until after compatibility-link creation; compare `fstat()` against `fstatat(AT_SYMLINK_NOFOLLOW)` so a leaf replaced during publication causes the link to be rolled back and the operation to fail.
+- Preserved `force_first_valid`: non-forced calls never create missing media folders. Added a C regression for this behavior and for a renamed target whose visible name is replaced by an outside symlink; work through the open descriptor still reaches only the original inode.
+- Updated the host source checker and storage workflow contract. No local firmware checkout/compiler is available; exact-head host and XY-C1 Actions are the authoritative validation. Residual: the persistent compatibility link is still pathname-based after the publisher exits, so Aria/Transmission caller lifetime pinning and safe privileged file operations remain the next task.
+
+---
+
 ## 2026-12-07 — Extend PID 1 signal reset to USB printer daemon forks
 
 - Further caller inspection found `services_usb.c::start_usb_printer_daemon()` also forks directly from PID 1's deferred USB-printer startup path and immediately execs u2ec/lpd/p910nd. Like the Optware workers, that child inherited PID 1's blocked signal mask, so shutdown signals could remain pending in the daemon.

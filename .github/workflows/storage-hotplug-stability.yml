@@ -1722,9 +1722,18 @@ jobs:
           assert "storage_nfs_export_decode_mountpoint(" in media_inventory
           assert "decoded_mpname, search_dir" in media_inventory
           assert "test_proc_mountpoint_escapes_are_decoded_for_filesystem_paths" in nfs_export_test
-          assert "storage_media_link_target_status(" in media_inventory
-          assert "S_ISLNK(target_stat.st_mode)" in media_inventory
-          assert "check_if_dir_exist(target_path)" not in media_inventory
+          assert 'open("/media", O_RDONLY | O_DIRECTORY | O_NOFOLLOW)' in media_inventory
+          assert "openat(media_directory_fd, mount_name," in media_inventory
+          assert "storage_media_link_open_target_directory_at(" in media_inventory
+          assert "storage_media_link_target_directory_matches_at(" in media_inventory
+          assert "target_stat.st_dev != mount_stat.st_dev" in media_inventory
+          assert "force_first_valid," in media_inventory and "&target_directory_fd" in media_inventory
+          assert "lstat(target_path, &target_stat)" not in media_inventory
+          assert 'mkdir_if_none(target_path, "777")' not in media_inventory
+          media_target_test = (rc_dir / "tests/storage_media_link_policy.c").read_text()
+          assert "test_media_target_directory_fd_survives_leaf_replacement" in media_target_test
+          assert 'mount_fd, "aria", 0, &target_fd' in media_target_test
+          assert 'mkdirat(target_fd, "marker", 0700)' in media_target_test
           assert "storage_media_link_pair_status(dest_dir, link_path)" in storage_media_publish
           assert "force_first_valid != 0 && force_first_valid != 1" in storage_media_publish
           assert 'strcmp(link_path, "/mnt/transmission")' not in storage_media_publish

@@ -179,4 +179,81 @@ storage_media_link_remove_staged_at(int directory_fd,
 	}
 }
 
+
+/*
+ * Open a fixed child directory beneath an already-open mount directory.
+ * O_NOFOLLOW plus the returned descriptor pins the selected inode; callers
+ * must not return to the removable-volume pathname for privileged I/O.
+ */
+static inline int
+storage_media_link_open_target_directory_at(int mount_directory_fd,
+                                             const char *target_name,
+                                             int create_if_missing,
+                                             int *target_directory_fd)
+{
+	struct stat target_info;
+	int opened_fd;
+
+	if (mount_directory_fd < 0 || !target_directory_fd ||
+	    (create_if_missing != 0 && create_if_missing != 1) ||
+	    storage_media_link_leaf_name_status(target_name) != 0)
+		return EINVAL;
+	*target_directory_fd = -1;
+
+	opened_fd = openat(mount_directory_fd, target_name,
+			   O_RDONLY | O_DIRECTORY | O_NOFOLLOW);
+	if (opened_fd < 0 && errno == ENOENT) {
+		if (!create_if_missing)
+			return ENOENT;
+		if (mkdirat(mount_directory_fd, target_name, 0777) != 0 &&
+		    errno != EEXIST)
+			return errno > 0 ? errno : EIO;
+		opened_fd = openat(mount_directory_fd, target_name,
+				   O_RDONLY | O_DIRECTORY | O_NOFOLLOW);
+	}
+	if (opened_fd < 0)
+		return errno > 0 ? errno : EIO;
+
+	if (fstat(opened_fd, &target_info) != 0) {
+		int saved_error = errno;
+		close(opened_fd);
+		return saved_error > 0 ? saved_error : EIO;
+	}
+	if (!S_ISDIR(target_info.st_mode)) {
+		close(opened_fd);
+		return ENOTDIR;
+	}
+
+	*target_directory_fd = opened_fd;
+	return 0;
+}
+
+/*
+ * Verify that a directory entry still names the inode held by the caller's
+ * descriptor. A removable-volume user may rename the name after openat().
+ */
+static inline int
+storage_media_link_target_directory_matches_at(int mount_directory_fd,
+                                                const char *target_name,
+                                                int target_directory_fd)
+{
+	struct stat pinned_info;
+	struct stat named_info;
+
+	if (mount_directory_fd < 0 || target_directory_fd < 0 ||
+	    storage_media_link_leaf_name_status(target_name) != 0)
+		return EINVAL;
+	if (fstat(target_directory_fd, &pinned_info) != 0)
+		return errno > 0 ? errno : EIO;
+	if (fstatat(mount_directory_fd, target_name, &named_info,
+		    AT_SYMLINK_NOFOLLOW) != 0)
+		return errno > 0 ? errno : EIO;
+	if (S_ISLNK(named_info.st_mode) || !S_ISDIR(named_info.st_mode))
+		return EPERM;
+	if (pinned_info.st_dev != named_info.st_dev ||
+	    pinned_info.st_ino != named_info.st_ino)
+		return EIO;
+	return 0;
+}
+
 #endif /* PADAVAN_STORAGE_MEDIA_LINK_POLICY_H */

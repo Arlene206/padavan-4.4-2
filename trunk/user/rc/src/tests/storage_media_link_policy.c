@@ -223,6 +223,76 @@ test_staged_symlink_identity_is_revalidated(void)
 	assert(rmdir(root) == 0);
 }
 
+
+static void
+test_media_target_directory_fd_survives_leaf_replacement(void)
+{
+	char root_template[] = "/tmp/storage-media-target-fd.XXXXXX";
+	char *root;
+	char mount_path[PATH_MAX], outside_path[PATH_MAX];
+	char moved_path[PATH_MAX], marker_path[PATH_MAX];
+	struct stat marker_info;
+	int mount_fd, target_fd, file_fd;
+
+	root = mkdtemp(root_template);
+	assert(root != NULL);
+	assert(snprintf(mount_path, sizeof(mount_path), "%s/volume", root) > 0);
+	assert(snprintf(outside_path, sizeof(outside_path), "%s/outside", root) > 0);
+	assert(snprintf(moved_path, sizeof(moved_path), "%s/aria-original", mount_path) > 0);
+	assert(mkdir(mount_path, 0700) == 0);
+	assert(mkdir(outside_path, 0700) == 0);
+	mount_fd = open(mount_path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW);
+	assert(mount_fd >= 0);
+
+	/* Non-forced media-link discovery must not create a missing target. */
+	assert(storage_media_link_open_target_directory_at(
+		       mount_fd, "aria", 0, &target_fd) == ENOENT);
+	assert(target_fd == -1);
+	assert(fstatat(mount_fd, "aria", &marker_info, AT_SYMLINK_NOFOLLOW) != 0);
+	assert(errno == ENOENT);
+
+	assert(storage_media_link_open_target_directory_at(
+		       mount_fd, "aria", 1, &target_fd) == 0);
+	assert(target_fd >= 0);
+	assert(storage_media_link_target_directory_matches_at(
+		       mount_fd, "aria", target_fd) == 0);
+
+	/* Replace the visible child name with a symlink after its fd is pinned. */
+	assert(renameat(mount_fd, "aria", mount_fd, "aria-original") == 0);
+	assert(symlinkat(outside_path, mount_fd, "aria") == 0);
+	assert(storage_media_link_target_directory_matches_at(
+		       mount_fd, "aria", target_fd) == EPERM);
+
+	/* Relative operations through the pinned fd still reach the original inode. */
+	assert(mkdirat(target_fd, "marker", 0700) == 0);
+	assert(snprintf(marker_path, sizeof(marker_path), "%s/marker", moved_path) > 0);
+	assert(lstat(marker_path, &marker_info) == 0 && S_ISDIR(marker_info.st_mode));
+	assert(snprintf(marker_path, sizeof(marker_path), "%s/marker", outside_path) > 0);
+	assert(lstat(marker_path, &marker_info) != 0 && errno == ENOENT);
+
+	/* Symlink and regular-file children must never be accepted as target dirs. */
+	assert(storage_media_link_open_target_directory_at(
+		       mount_fd, "aria", 1, &file_fd) != 0);
+	assert(file_fd == -1);
+	file_fd = openat(mount_fd, "regular", O_WRONLY | O_CREAT | O_EXCL, 0600);
+	assert(file_fd >= 0);
+	assert(close(file_fd) == 0);
+	assert(storage_media_link_open_target_directory_at(
+		       mount_fd, "regular", 1, &file_fd) == ENOTDIR);
+	assert(file_fd == -1);
+
+	assert(close(target_fd) == 0);
+	assert(unlinkat(mount_fd, "aria", 0) == 0);
+	assert(unlinkat(mount_fd, "regular", 0) == 0);
+	assert(snprintf(marker_path, sizeof(marker_path), "%s/marker", moved_path) > 0);
+	assert(unlink(marker_path) == 0);
+	assert(rmdir(moved_path) == 0);
+	assert(close(mount_fd) == 0);
+	assert(rmdir(mount_path) == 0);
+	assert(rmdir(outside_path) == 0);
+	assert(rmdir(root) == 0);
+}
+
 int
 main(void)
 {
@@ -235,6 +305,7 @@ main(void)
 	test_pinned_parent_publication_survives_path_replacement();
 	test_existing_symlink_may_be_replaced_but_regular_file_may_not();
 	test_staged_symlink_identity_is_revalidated();
+	test_media_target_directory_fd_survives_leaf_replacement();
 	puts("Storage media-link publication policy: PASS");
 	return 0;
 }

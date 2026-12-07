@@ -3158,10 +3158,14 @@ create_mp_link_impl(char *search_dir, char *link_path,
 	int link_created, path_len, link_result;
 	int read_error, close_error, parse_error;
 	int first_error, operation_error, close_status;
-	struct stat target_stat;
+	struct stat mount_stat, target_stat;
 	int target_status;
+	int media_directory_fd, mount_directory_fd, target_directory_fd;
+	const char *mount_name;
 
-	if (!search_dir || !search_dir[0] || link_directory_fd < -1 ||
+	if (!search_dir || !search_dir[0] ||
+	    (force_first_valid != 0 && force_first_valid != 1) ||
+	    link_directory_fd < -1 ||
 	    (link_directory_fd >= 0 &&
 	     storage_media_link_leaf_name_status(link_name) != 0) ||
 	    (link_directory_fd < 0 && (!link_path || !link_path[0]))) {
@@ -3174,6 +3178,7 @@ create_mp_link_impl(char *search_dir, char *link_path,
 	close_error = 0;
 	parse_error = 0;
 	first_error = 0;
+	media_directory_fd = -1;
 
 	errno = 0;
 	procpt = fopen(PROC_MOUNTS_FILE, "r");
@@ -3229,67 +3234,94 @@ create_mp_link_impl(char *search_dir, char *link_path,
 				continue;
 			}
 
-			if (!force_first_valid) {
-				errno = 0;
-				if (lstat(target_path, &target_stat) == 0)
-					target_status = storage_media_link_target_status(
-						0, 0, S_ISDIR(target_stat.st_mode),
-						S_ISLNK(target_stat.st_mode));
-				else
-					target_status = storage_media_link_target_status(
-						-1, errno, 0, 0);
-				if (target_status == 0) {
-					errno = 0;
-					if (link_directory_fd >= 0)
-						link_result = symlinkat(target_path, link_directory_fd,
-								link_name);
-					else
-						link_result = symlink(target_path, link_path);
-					if (link_result == 0)
-						link_created = 1;
-					else
-						first_error = storage_nfs_export_first_error(
-							first_error,
-							storage_nfs_export_errno_or_eio(errno));
-				} else {
-					first_error = storage_nfs_export_first_error(
-							first_error, target_status);
-				}
-			} else {
-				errno = 0;
-				if (mkdir_if_none(target_path, "777")) {
-					if (lstat(target_path, &target_stat) == 0)
-						target_status = storage_media_link_target_status(
-							0, 0, S_ISDIR(target_stat.st_mode),
-							S_ISLNK(target_stat.st_mode));
-					else
-						target_status = storage_media_link_target_status(
-							-1, errno, 0, 0);
-					if (target_status == 0) {
-						errno = 0;
-						if (link_directory_fd >= 0)
-						link_result = symlinkat(target_path, link_directory_fd,
-								link_name);
-					else
-						link_result = symlink(target_path, link_path);
-					if (link_result == 0)
-							link_created = 1;
-						else
+			/*
+		 * Automount exposes the removable-volume root to untrusted writers.
+		 * Open the mount root and target leaf without following symlinks;
+		 * retain both descriptors until after the compatibility link has
+		 * been published and the leaf name has been revalidated.
+		 */
+		mount_name = decoded_mpname + 7;
+		if (storage_media_link_leaf_name_status(mount_name) != 0 ||
+		    storage_media_link_leaf_name_status(search_dir) != 0) {
+			first_error = storage_nfs_export_first_error(first_error, EINVAL);
+			continue;
+		}
+		if (media_directory_fd < 0) {
+			media_directory_fd = open("/media",
+						  O_RDONLY | O_DIRECTORY | O_NOFOLLOW);
+			if (media_directory_fd < 0) {
+				first_error = storage_nfs_export_first_error(
+					first_error, storage_nfs_export_errno_or_eio(errno));
+				continue;
+			}
+		}
+		mount_directory_fd = openat(media_directory_fd, mount_name,
+					    O_RDONLY | O_DIRECTORY | O_NOFOLLOW);
+		if (mount_directory_fd < 0) {
+			first_error = storage_nfs_export_first_error(
+				first_error, storage_nfs_export_errno_or_eio(errno));
+			continue;
+		}
+		target_directory_fd = -1;
+		if (fstat(mount_directory_fd, &mount_stat) != 0)
+			target_status = storage_nfs_export_errno_or_eio(errno);
+		else if (!S_ISDIR(mount_stat.st_mode))
+			target_status = ENOTDIR;
+		else
+			target_status = storage_media_link_open_target_directory_at(
+				mount_directory_fd, search_dir, force_first_valid,
+				&target_directory_fd);
+		if (target_status == 0 &&
+		    fstat(target_directory_fd, &target_stat) != 0)
+			target_status = storage_nfs_export_errno_or_eio(errno);
+		if (target_status == 0 &&
+		    target_stat.st_dev != mount_stat.st_dev)
+			target_status = EXDEV;
+		if (target_status == 0) {
+			errno = 0;
+			if (link_directory_fd >= 0)
+				link_result = symlinkat(target_path, link_directory_fd,
+							link_name);
+			else
+				link_result = symlink(target_path, link_path);
+			if (link_result == 0) {
+				link_created = 1;
+				target_status = storage_media_link_target_directory_matches_at(
+					mount_directory_fd, search_dir, target_directory_fd);
+				if (target_status != 0) {
+					/* Remove only the link just staged by this invocation. */
+					if (link_directory_fd >= 0) {
+						if (config_file_unlink_staged_at(
+							    link_directory_fd, link_name) != 0)
 							first_error = storage_nfs_export_first_error(
 								first_error,
 								storage_nfs_export_errno_or_eio(errno));
-					} else {
+					} else if (config_file_unlink_staged(link_path) != 0) {
 						first_error = storage_nfs_export_first_error(
-								first_error, target_status);
+							first_error,
+							storage_nfs_export_errno_or_eio(errno));
 					}
-				} else {
-					operation_error = errno ? errno : EEXIST;
-					first_error = storage_nfs_export_first_error(
-							first_error, operation_error);
+					link_created = 0;
 				}
+			} else {
+				first_error = storage_nfs_export_first_error(
+					first_error, storage_nfs_export_errno_or_eio(errno));
 			}
+		} else {
+			first_error = storage_nfs_export_first_error(first_error,
+							     target_status);
+		}
+		if (target_directory_fd >= 0)
+			close(target_directory_fd);
+		if (close(mount_directory_fd) != 0)
+			first_error = storage_nfs_export_first_error(
+				first_error, storage_nfs_export_errno_or_eio(errno));
+
 		}
 	}
+
+	if (media_directory_fd >= 0)
+		close(media_directory_fd);
 
 	read_error = ferror(procpt) ? 1 : 0;
 	operation_error = read_error ? errno : 0;

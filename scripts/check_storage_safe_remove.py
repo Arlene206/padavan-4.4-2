@@ -139,6 +139,7 @@ require('strcmp(type, "partition") != 0' in cleanup_swap_parser and
 
 mount_link_policy = read("trunk/user/rc/src/storage_nfs_export_policy.h")
 media_link_policy = read("trunk/user/rc/src/storage_media_link_policy.h")
+media_link_policy_test = read("trunk/user/rc/src/tests/storage_media_link_policy.c")
 mount_link_policy_test = read("trunk/user/rc/src/tests/storage_nfs_export_policy.c")
 services = read("trunk/user/rc/src/services.c")
 zerotier_script = read("trunk/user/zerotier/zerotier.sh")
@@ -2512,12 +2513,25 @@ require("storage_nfs_export_parse_mount_line(" in mount_link and
 require("path_len >= (int)sizeof(target_path)" in mount_link and
         "ENAMETOOLONG" in mount_link,
         "overlong media database paths must produce ENAMETOOLONG")
-require("lstat(target_path, &target_stat)" in mount_link and
-        "storage_media_link_target_status(" in mount_link and
-        "S_ISDIR(target_stat.st_mode)" in mount_link and
-        "S_ISLNK(target_stat.st_mode)" in mount_link and
-        'mkdir_if_none(target_path, "777")' in mount_link,
-        "media target discovery must use no-follow type checks before publication")
+require('open("/media", O_RDONLY | O_DIRECTORY | O_NOFOLLOW)' in mount_link and
+        "openat(media_directory_fd, mount_name," in mount_link and
+        "O_RDONLY | O_DIRECTORY | O_NOFOLLOW" in mount_link and
+        "storage_media_link_open_target_directory_at(" in mount_link and
+        "storage_media_link_target_directory_matches_at(" in mount_link and
+        "target_stat.st_dev != mount_stat.st_dev" in mount_link and
+        "force_first_valid," in mount_link and "&target_directory_fd" in mount_link,
+        "media target selection must pin the mount and child directory with no-follow descriptors")
+require("storage_media_link_open_target_directory_at(" in media_link_policy and
+        "mkdirat(mount_directory_fd, target_name, 0777)" in media_link_policy and
+        "create_if_missing != 0 && create_if_missing != 1" in media_link_policy and
+        "storage_media_link_target_directory_matches_at(" in media_link_policy and
+        "AT_SYMLINK_NOFOLLOW" in media_link_policy,
+        "media target descriptor policy must preserve create semantics and detect name replacement")
+require("test_media_target_directory_fd_survives_leaf_replacement" in media_link_policy_test and
+        'mount_fd, "aria", 0, &target_fd' in media_link_policy_test and
+        'mkdirat(target_fd, "marker", 0700)' in media_link_policy_test and
+        "storage_media_link_target_directory_matches_at(" in media_link_policy_test,
+        "media target regression must cover non-forced absence and prove replacement symlink cannot redirect a pinned fd")
 require("ENOTDIR" in media_link_policy and "EEXIST" in media_link_policy and
         "if (is_symlink)" in media_link_policy,
         "media target policy must reject symlinks/non-directories and preserve collisions")
