@@ -31,8 +31,9 @@
 
 ## Verification boundary
 
-- Parent `07fde2771e041bb7d6c5f8c2080c782ad531cb45`: check exact-head results captured for this SHA in this session. The immediately preceding parent `07fde2771e041bb7d6c5f8c2080c782ad531cb45` had 802.1x #47822601466, AI handoff #47822601414, MiniUPnP select/NFQUEUE/UDP #47822601319/#47822601323/#47822601335, HTTPD #47822601437, process lifecycle #47822601390 and XY-C1 #47822601432 PASS; USB #47822601328 was IN_PROGRESS at last poll.
-- The new source commit's Aria2 host-build workflow and USB storage launcher regression must be checked against its exact SHA; do not infer PASS from parent runs.
+- Exact SHA `d3b2dda123c283ac3bd95806253f6eecc9a48b22`: Aria2 path confinement build #47823598200 FAILED at the patch-application step before configure/compile/test. The `OptionHandlerFactory.cc` hunk header declared 9 old/8 new lines but actually contained 11 old/10 new lines; corrected in the next commit. USB #47823598175 PASS, storage-file no-follow #47823598146 PASS, HTTPD #47823598151 PASS, AI handoff #47823598202 PASS, Aria executable identity #47823598267 PASS, process lifecycle #47823598143 PASS, MiniUPnP UDP/select/NFQUEUE #47823598176/#47823598231/#47823598254 PASS, 802.1x #47823598208 PASS and workflow size guard #47823598168 PASS. Process inventory #47823598183 and XY-C1 #47823598253 were IN_PROGRESS at last poll.
+- Previous parent `07fde2771e041bb7d6c5f8c2080c782ad531cb45`: 802.1x #47822601466, AI handoff #47822601414, MiniUPnP select/NFQUEUE/UDP #47822601319/#47822601323/#47822601335, HTTPD #47822601437, process lifecycle #47822601390 and XY-C1 #47822601432 PASS; USB #47822601328 was IN_PROGRESS at last poll.
+- The corrected patch's exact-head workflow must still verify patch application, compilation and real local transfers; do not infer PASS from the failed parent run.
 - L3: NOT VERIFIED — no complete current MIPS/uClibc firmware/TRX artifact evidence.
 - L4: NOT VERIFIED — no physical router validation. USB/exFAT/NTFS-3G permission semantics and runtime symlink races still need device/filesystem validation.
 

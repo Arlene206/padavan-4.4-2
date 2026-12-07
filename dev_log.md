@@ -1,3 +1,9 @@
+## 2026-12-07 — Correct Aria2 confinement patch hunk metadata
+
+- The exact-SHA host build #47823598200 failed before compilation: the `OptionHandlerFactory.cc` hunk declared 9/8 old/new lines but contained 11/10. The source context itself matched upstream aria2 1.37.0; `patch` rejected the malformed hunk metadata.
+- Correct the unified-diff counts to 11/10. The next exact-head workflow must proceed through both patch applications, compilation and the local transfer/traversal tests before this source slice can be considered validated.
+- On parent d3b2dda123c283ac3bd95806253f6eecc9a48b22, USB #47823598175, storage-file #47823598146, HTTPD #47823598151, AI handoff #47823598202, Aria executable identity #47823598267, process lifecycle #47823598143, MiniUPnP UDP/select/NFQUEUE #47823598176/#47823598231/#47823598254, 802.1x #47823598208 and workflow-size guard #47823598168 passed. Process inventory #47823598183 and XY-C1 #47823598253 remained in progress at last poll.
+
 ## 2026-12-07 — Confine Aria2 download and output paths to the pinned storage root
 
 - Upstream Aria2 1.37.0 accepts `dir` as an initial per-download option, saves it in session records, and permits global/reserved RPC changes. AddUri/AddTorrent/AddMetalink also use the per-request `dir` while writing uploaded metadata. In the managed daemon, RPC or restored session options could redirect downloads and metadata outside the pinned Downloads tree.

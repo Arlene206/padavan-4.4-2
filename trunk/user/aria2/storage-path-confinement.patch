@@ -1,6 +1,6 @@
 --- a/src/OptionHandlerFactory.cc
 +++ b/src/OptionHandlerFactory.cc
-@@ -204,9 +204,8 @@
+@@ -204,11 +204,10 @@
          PREF_DIR, TEXT_DIR, File::getCurrentDir(), /* acceptStdin = */ false,
          'd',
          /* mustExist = */ false, PATH_TO_DIR));
