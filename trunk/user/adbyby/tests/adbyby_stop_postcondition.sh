@@ -232,7 +232,7 @@ ADBYBY_TEST_LINK_RACE_START_TIME=4051
 export ADBYBY_TEST_LINK_RACE_PID ADBYBY_TEST_LINK_RACE_TRIGGER ADBYBY_TEST_LINK_RACE_START_TIME
 : > "$events_file"
 if adbyby_stop_mem_helper; then fail "mixed memory-helper PID/executable observations were accepted"; fi
-[ -e "$ADBYBY_MEM_RACE_TRIGGER" ] || fail "memory-helper PID-reuse injection did not run"
+[ -e "$ADBYBY_TEST_LINK_RACE_TRIGGER" ] || fail "memory-helper PID-reuse injection did not run"
 [ "$(event_count 'mem_helper_kill:329')" -eq 0 ] || fail "reused memory-helper PID received SIGKILL"
 [ "$(stat -L -c '%d:%i' "$ADBYBY_PROC_ROOT/329/exe")" = "$(stat -L -c '%d:%i' /bin/sleep)" ] || fail "memory-helper replacement executable was not installed"
 unset ADBYBY_TEST_LINK_RACE_PID ADBYBY_TEST_LINK_RACE_TRIGGER ADBYBY_TEST_LINK_RACE_START_TIME
@@ -353,7 +353,7 @@ ADBYBY_TEST_LINK_RACE_START_TIME=6001
 export ADBYBY_TEST_LINK_RACE_PID ADBYBY_TEST_LINK_RACE_TRIGGER ADBYBY_TEST_LINK_RACE_START_TIME
 : > "$events_file"
 if adbyby_close; then fail "mixed PID/executable observations were accepted"; fi
-[ -e "$ADBYBY_TEST_RACE_TRIGGER" ] || fail "PID-reuse injection did not run during executable lookup"
+[ -e "$ADBYBY_TEST_LINK_RACE_TRIGGER" ] || fail "PID-reuse injection did not run during executable lookup"
 [ "$(awk '{print $NF}' "$ADBYBY_PROC_ROOT/791/stat")" = 6001 ] || fail "replacement start_time was not installed"
 [ "$(stat -L -c '%d:%i' "$ADBYBY_PROC_ROOT/791/exe")" = "$(stat -L -c '%d:%i' /bin/sleep)" ] || fail "replacement executable was not installed"
 [ "$(event_count 'kill:-TERM 791')" -eq 0 ] || fail "replacement PID received TERM"
