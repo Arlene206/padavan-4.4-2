@@ -34,6 +34,7 @@ TEST_NVRAM_MOON_COMMIT_FAIL_ONCE=0
 TEST_NVRAM_MOON_RM_FAIL_ONCE=0
 TEST_MOON_REMOVE_STAGE_RM_FAIL=0
 TEST_PLANET_IMPORT_RM_FAIL=0
+TEST_PLANET_REPLACE_UPLOAD_ON_COMMIT=""
 TEST_IDENTITY_RM_FAIL=0
 export TEST_NVRAM_SECRET_STATE TEST_NVRAM_PLANET_STATE TEST_NVRAM_GET_FAIL TEST_NVRAM_READ_FAIL_KEY TEST_NVRAM_MOONID_STATE TEST_NVRAM_MOON_ENABLE_STATE TEST_NVRAM_MOON_IP_STATE TEST_NVRAM_MOON_ID_STATE TEST_NVRAM_ID_STATE TEST_NVRAM_SET_FAIL TEST_NVRAM_COMMIT_FAIL
 TEST_KILL_LOG="$TEST_TMP/killall.log"
@@ -397,6 +398,11 @@ nvram() {
 				return 1
 			fi
 			[ "${TEST_NVRAM_COMMIT_FAIL:-0}" != 1 ] || return 1
+			if [ -n "${TEST_PLANET_REPLACE_UPLOAD_ON_COMMIT:-}" ]; then
+				printf '%s\n' 'new upload after commit' > "$TEST_PLANET_REPLACE_UPLOAD_ON_COMMIT.replacement"
+				/bin/mv -f "$TEST_PLANET_REPLACE_UPLOAD_ON_COMMIT.replacement" "$TEST_PLANET_REPLACE_UPLOAD_ON_COMMIT"
+				TEST_PLANET_REPLACE_UPLOAD_ON_COMMIT=""
+			fi
 			;;
 	esac
 	return 0
@@ -1809,6 +1815,48 @@ TEST_PLANET_MUTATE_AFTER_BASE64=0
 	fail "planet import NVRAM does not encode the published snapshot"
 [ ! -e "$TEST_PLANET_RACE_SOURCE" ] ||
 	fail "successful snapshot import did not remove the upload source"
+
+# Replacing the upload leaf during the private snapshot must abort
+# before publication and leave the prior file/NVRAM pair intact.
+printf 'upload-before-leaf-replacement\n' > "$TEST_TMP/planet-upload-path-race"
+printf 'old-path-race-nvram' > "$TEST_NVRAM_PLANET_STATE"
+printf 'prior-path-race-planet\n' > "$TEST_CONFIG/planet"
+expected_path_race_nvram="$(command base64 "$TEST_TMP/planet-upload-path-race")"
+TEST_PLANET_REPLACE_AFTER_BASE64_SOURCE="$TEST_TMP/planet-upload-path-race"
+base64() {
+	command base64 "$@" || return $?
+	if [ -n "${TEST_PLANET_REPLACE_AFTER_BASE64_SOURCE:-}" ]; then
+		printf '%s\n' 'new upload during snapshot' > "$TEST_PLANET_REPLACE_AFTER_BASE64_SOURCE.replacement"
+		/bin/mv -f "$TEST_PLANET_REPLACE_AFTER_BASE64_SOURCE.replacement" "$TEST_PLANET_REPLACE_AFTER_BASE64_SOURCE"
+		TEST_PLANET_REPLACE_AFTER_BASE64_SOURCE=""
+	fi
+}
+if zerotier_import_planet_file "$TEST_TMP/planet-upload-path-race"; then
+	fail "planet import accepted a replaced upload pathname during snapshot"
+fi
+unset -f base64
+[ "$(cat "$TEST_TMP/planet-upload-path-race")" = "new upload during snapshot" ] ||
+	fail "planet import deleted or overwrote the replacement upload"
+[ "$(cat "$TEST_CONFIG/planet")" = "prior-path-race-planet" ] ||
+	fail "planet import published a snapshot after detecting a replaced upload path"
+[ "$(cat "$TEST_NVRAM_PLANET_STATE")" = "old-path-race-nvram" ] ||
+	fail "planet import changed NVRAM after detecting a replaced upload path"
+set -- "$TEST_CONFIG"/.planet-import.*
+[ ! -e "$1" ] || fail "pre-publish upload path race leaked its private stage"
+
+# A new upload can arrive during the NVRAM flash commit. Preserve that leaf
+# instead of unlinking it after the current snapshot has committed.
+printf 'committed-upload-snapshot\n' > "$TEST_TMP/planet-upload-commit-race"
+expected_commit_race_nvram="$(command base64 "$TEST_TMP/planet-upload-commit-race")"
+TEST_PLANET_REPLACE_UPLOAD_ON_COMMIT="$TEST_TMP/planet-upload-commit-race"
+zerotier_import_planet_file "$TEST_TMP/planet-upload-commit-race" ||
+	fail "planet import failed while a later upload replaced the source after commit"
+[ "$(cat "$TEST_CONFIG/planet")" = "committed-upload-snapshot" ] ||
+	fail "planet import did not publish its snapshotted content before the later upload"
+[ "$(cat "$TEST_NVRAM_PLANET_STATE")" = "$expected_commit_race_nvram" ] ||
+	fail "planet import NVRAM did not match the committed upload snapshot"
+[ "$(cat "$TEST_TMP/planet-upload-commit-race")" = "new upload after commit" ] ||
+	fail "planet import deleted a later upload that replaced the source pathname"
 
 # Empty uploads clear both the disk file and the NVRAM value.
 : > "$TEST_TMP/planet-upload-empty"

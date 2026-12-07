@@ -1,3 +1,12 @@
+## 2026-12-08 — Preserve replacement uploads during ZeroTier planet import
+
+- `zerotier_import_planet_file()` staged an uploaded planet and committed matching file/NVRAM values, then unconditionally removed the original pathname. A newer upload that replaced that leaf during the flash commit could be deleted by privileged cleanup.
+- Snapshot device/inode/link-count/owner identity, recheck after the private snapshot and before NVRAM commit, then check again immediately before unlink. A pre-commit replacement aborts and rolls back; a post-commit replacement is preserved for the next import. In-place content mutation continues to import only the private snapshot.
+- Add caller regressions for a leaf replacement during Base64 snapshotting and a newer upload arriving during NVRAM commit. Check prior state/rollback in the first case and verify the replacement survives in the second.
+- Parent main: `daedc71231f9c4e213502bfda0c6baadad221956`. Exact-head ZeroTier lifecycle Actions pending; no local shell tests/builds were run. Firmware L3 and physical-router L4 remain unverified.
+
+---
+
 ## 2026-12-08 — Stage OpenVPN TLS Auth and TLS-Crypt v2 secret keys atomically
 
 - `make_ta_tc2()` previously let OpenVPN write directly to the final `ta.key` / `stc2.key` path. A process termination or power loss during generation could leave a non-empty truncated key that later startups treat as a valid existing key.

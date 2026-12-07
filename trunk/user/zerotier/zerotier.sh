@@ -327,6 +327,17 @@ zerotier_import_planet_file() {
 			logger -t "zerotier" "上传的planet必须是普通文件，且不能是符号链接"
 			exit 1
 		fi
+		# Pin the uploaded leaf identity so privileged cleanup cannot unlink a
+		# later upload that replaced this pathname during the import.
+		zt_planet_source_identity=$(stat -c '%d:%i:%h:%u' "$zt_planet_source") || {
+			logger -t "zerotier" "无法确认上传planet文件身份"
+			exit 1
+		}
+		zerotier_planet_source_is_unchanged() {
+			[ ! -L "$zt_planet_source" ] && [ -f "$zt_planet_source" ] || return 1
+			zt_planet_source_current_identity=$(stat -c '%d:%i:%h:%u' "$zt_planet_source") || return $?
+			[ "$zt_planet_source_current_identity" = "$zt_planet_source_identity" ]
+		}
 		if [ -L "$zt_planet_target" ] ||
 		   { [ -e "$zt_planet_target" ] && [ ! -f "$zt_planet_target" ]; }; then
 			logger -t "zerotier" "持久planet目标不是安全普通文件"
@@ -403,6 +414,10 @@ zerotier_import_planet_file() {
 				logger -t "zerotier" "无法编码暂存的planet文件"
 				exit 1
 			fi
+			if ! zerotier_planet_source_is_unchanged; then
+				logger -t "zerotier" "上传planet路径在快照期间发生替换，拒绝发布"
+				exit 1
+			fi
 			if ! chmod 600 "$zt_planet_stage"; then
 				logger -t "zerotier" "无法限制planet暂存文件权限"
 				exit 1
@@ -419,12 +434,23 @@ zerotier_import_planet_file() {
 			fi
 			zt_planet_new_value="$(cat "$zt_planet_encoded")" || exit 1
 		else
+			if ! zerotier_planet_source_is_unchanged; then
+				logger -t "zerotier" "空planet上传路径在处理期间发生替换，拒绝清除配置"
+				exit 1
+			fi
 			zt_planet_delete_pending=1
 			if ! rm -f "$zt_planet_target"; then
 				logger -t "zerotier" "无法删除旧planet文件"
 				exit 1
 			fi
 			zt_planet_new_value=""
+		fi
+
+		# Recheck at the transaction boundary. A replaced upload aborts and
+		# the EXIT trap restores the last-good planet file.
+		if ! zerotier_planet_source_is_unchanged; then
+			logger -t "zerotier" "上传planet路径在提交前发生替换，回滚本次导入"
+			exit 1
 		fi
 
 		# Keep NVRAM and the file in sync; a failed set/commit restores both.
@@ -442,8 +468,14 @@ zerotier_import_planet_file() {
 		fi
 
 		zt_planet_transaction_active=0
-		if ! rm -f "$zt_planet_source"; then
-			logger -t "zerotier" "planet已导入，但无法删除上传暂存文件: $zt_planet_source"
+		# A newer upload can arrive while NVRAM commits. Preserve that leaf
+		# after this snapshot has committed instead of deleting its pathname.
+		if zerotier_planet_source_is_unchanged; then
+			if ! rm -f "$zt_planet_source"; then
+				logger -t "zerotier" "planet已导入，但无法删除上传暂存文件: $zt_planet_source"
+			fi
+		else
+			logger -t "zerotier" "planet已导入；上传路径已被新文件替换，保留新上传: $zt_planet_source"
 		fi
 		exit 0
 	)
