@@ -1,3 +1,11 @@
+## 2026-12-07 12:55 CST (UTC+8) — Replace recursive removable-storage permissions with FD traversal
+
+- Transmission and Aria previously used pathname-recursive `chown -R`/`chmod -R` over writable removable-media trees. The source integration on `b888f7aa3134ac54e45c32988ba9261b6171a914` replaces those calls with the storage-enabled `rc` applet `storage_tree_permissions`, passing only the launchers' inherited pinned directory descriptors (5/6/7/9).
+- The shared walker duplicates the supplied root FD, applies ownership/mode through `fchown`/`fchmod`, enumerates with `fdopendir`, checks children using `fstatat(AT_SYMLINK_NOFOLLOW)`, and opens relative to the pinned parent with `openat(O_NOFOLLOW)`. It verifies post-open inode/type/device, stays on the root filesystem, skips symlink/special/hard-linked files and bounds recursion depth.
+- Add sanitizer-backed host regression for nested permissions, symlink/hardlink containment, non-directory rejection and deterministic directory-to-symlink replacement between stat/open. CI wiring, static source contract and exact-head Actions validation are now being added; MIPS/uClibc and physical-router L4 are not yet verified.
+
+---
+
 ## 2026-12-07 16:38 CST (UTC+8) — Fix Transmission NVRAM fixture sed delimiter
 
 - Exact current-main process/lifecycle run #47778413062 failed only at `Verify Transmission startup fails closed on NVRAM read errors`. The source-order repair itself was present; the test fixture's sed expression used `|` as delimiter while the search text contains the shell token `||`, causing GNU sed to report `unknown option to 's'` before the assertions ran.

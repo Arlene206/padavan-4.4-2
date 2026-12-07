@@ -2515,6 +2515,66 @@ require('transmission_require_storage_root "$MEDIA_ROOT"' in transmission_storag
         'arbitrary storage symlink was accepted' in transmission_storage_test,
         "Transmission storage regression must cover managed-link acceptance, fd pinning and arbitrary-link rejection")
 
+
+# Recursive removable-storage permissions must use inherited pinned directory FDs.
+tree_permissions = read("trunk/user/rc/src/storage_tree_permissions.h")
+tree_permissions_test = read("trunk/user/rc/src/tests/storage_tree_permissions.c")
+tree_permissions_compact = "".join(tree_permissions.split())
+require("fstatat(directory_fd, entry->d_name, &before" in tree_permissions and
+        "AT_SYMLINK_NOFOLLOW" in tree_permissions and
+        "openat(directory_fd, entry->d_name, flags)" in tree_permissions and
+        "O_NOFOLLOW" in tree_permissions and
+        "fstat(child_fd, &opened)" in tree_permissions and
+        "opened.st_ino != before.st_ino" in tree_permissions_compact and
+        "opened.st_dev != before.st_dev" in tree_permissions_compact and
+        "S_ISLNK(before.st_mode)" in tree_permissions and
+        "before.st_nlink > 1" in tree_permissions and
+        "opened.st_nlink > 1" in tree_permissions and
+        "STORAGE_TREE_PERMISSIONS_MAX_DEPTH" in tree_permissions and
+        "fdopendir(scan_fd)" in tree_permissions,
+        "recursive storage permissions must pin and verify each child without following symlinks")
+require('renameat(parent_fd, "race"' in tree_permissions_test and
+        'symlinkat(race_target' in tree_permissions_test and
+        "hardlink_file" in tree_permissions_test and
+        "symlink_file" in tree_permissions_test and
+        "storage tree permissions descriptor regression: PASS" in tree_permissions_test,
+        "recursive permission regression must cover symlink, hardlink and directory replacement races")
+
+permission_rc = read("trunk/user/rc/src/rc.c")
+permission_make = read("trunk/user/rc/Makefile")
+permission_tx = read("trunk/user/transmission/transmission.sh")
+permission_aria = read("trunk/user/aria2/aria.sh")
+require('!strcmp(base, "storage_tree_permissions")' in permission_rc and
+        "storage_tree_permissions_main(argc, argv)" in permission_rc and
+        '$(LN) rc $(ROMFSDIR)/sbin/storage_tree_permissions' in permission_make,
+        "storage permission command must be dispatched and installed in storage-enabled firmware")
+for command in (
+    "/sbin/storage_tree_permissions 5 nobody -",
+    "/sbin/storage_tree_permissions 7 nobody -",
+    "/sbin/storage_tree_permissions 6 - 777",
+):
+    require(command in permission_tx, "Transmission must use pinned fd permission command: " + command)
+for command in (
+    "/sbin/storage_tree_permissions 7 nobody -",
+    "/sbin/storage_tree_permissions 9 - 777",
+):
+    require(command in permission_aria, "Aria must use pinned fd permission command: " + command)
+require("chown -R" not in permission_tx and "chmod -R" not in permission_tx and
+        "chown -R" not in permission_aria and "chmod -R" not in permission_aria,
+        "removable-storage launchers must not use pathname-recursive permissions")
+
+storage_workflow = read(".github/workflows/storage-hotplug-stability.yml")
+for tracked in (
+    "trunk/user/rc/Makefile",
+    "trunk/user/rc/src/rc.c",
+    "trunk/user/rc/src/storage_tree_permissions.h",
+    "trunk/user/rc/src/tests/storage_tree_permissions.c",
+):
+    require('"' + tracked + '"' in storage_workflow,
+            "storage workflow path filter is missing " + tracked)
+require("Compile and run descriptor-safe recursive storage permissions regression" in storage_workflow,
+        "storage workflow must compile and execute descriptor-safe recursive permissions regression")
+
 # create_mp_link keeps its compatibility boolean API but every failure has a
 # deterministic errno; the status adapter is visible before all media callers.
 mount_link = body(storage, "static int\ncreate_mp_link_impl(")
