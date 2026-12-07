@@ -52,6 +52,22 @@ case "$1" in
     [ "$(stat -c '%h' "$path" 2>/dev/null)" = 1 ] || exit 31
     exit 0
     ;;
+  ensure-dir)
+    [ "$#" -eq 4 ] && [ "$4" = 0700 ] || exit 90
+    path="/proc/self/fd/$2/$3"
+    [ ! -L "$path" ] || exit 40
+    if [ -e "$path" ]; then
+      [ -d "$path" ] || exit 40
+    else
+      mkdir "$path" || {
+        [ ! -L "$path" ] && [ -d "$path" ] || exit 1
+      }
+    fi
+    [ ! -L "$path" ] && [ -d "$path" ] || exit 40
+    chmod 0700 "$path" || exit 1
+    [ "$(stat -c '%a' "$path" 2>/dev/null)" = 700 ] || exit 1
+    exit 0
+    ;;
   exec-leaf)
     [ "$#" -ge 6 ] && [ "$5" = -- ] || exit 90
     exec 3>>"/proc/self/fd/$2/$3" || exit 1
