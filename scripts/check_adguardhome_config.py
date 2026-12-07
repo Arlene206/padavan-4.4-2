@@ -284,7 +284,7 @@ require('start_time = $20' in process_start_time and
         "'$ADG_EXECUTABLE (deleted)'" in process_identity and
         "'$ADG_EXECUTABLE'" in process_identity and
         '"$adg_cmdline_dir/cmdline"' in process_cmdline and
-        "adg_cmdline_args=$(tr '\\\\000' '\\\\n'" in process_cmdline and
+        "adg_cmdline_args=$(tr " in process_cmdline and
         "adg_cmdline_args=${adg_cmdline_args%.}" in process_cmdline and
         'adg_cmdline_parse_status=$?' in process_cmdline and
         '1) return 1 ;;' in process_cmdline and '*) return 2 ;;' in process_cmdline and

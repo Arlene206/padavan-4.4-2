@@ -1,3 +1,11 @@
+## 2026-12-07 — Correct AdGuardHome source checker escaping and handoff contract
+
+- After fixture cleanup on `cd2e3576bfaf2c1a098289b120570ff793c3be6c`, the full AdGuardHome shell regression passed. The Python source checker then failed because its new assertion expected two literal backslashes for the `tr` invocation although the production shell source correctly contains one.
+- Simplified the assertion to pin the `adg_cmdline_args=$(tr ` prefix while retaining independent checks for the sentinel, captured status, error mapping and argv parser. AI docs also required the exact-case phrase `Before context exhaustion`; added it to SESSION_HANDOFF.md.
+- Parent main SHA: `cd2e3576bfaf2c1a098289b120570ff793c3be6c`. Exact-head config/AI/XY-C1 reruns are required; Process inventory #47741648374 already passed. No local or hardware test was run.
+
+---
+
 ## 2026-12-07 — Clean AdGuardHome procfs fixtures and restore roadmap size margin
 
 - Exact SHA `56097e7a41c47b4c069c228f9c978e1153008773` passed shell syntax, the cmdline-read-error UNKNOWN case, trailing-empty-argv rejection, Process inventory and process identity. Config-security then failed at its later multi-PID assertion because three synthetic procfs PIDs remained visible after their isolated race/error tests.
