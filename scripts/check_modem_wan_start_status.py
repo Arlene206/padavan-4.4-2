@@ -2096,8 +2096,8 @@ zerocd_main = tight(body(USB_SOURCE, "zerocd_main(int argc, char **argv)"))
 zerocd_arg_guard = zerocd_main[:zerocd_main.index("signal(SIGPIPE")]
 assert "if(argc!=3){" in zerocd_arg_guard
 assert 'Usage:%s[vid][pid]' in zerocd_arg_guard
-assert "return EINVAL;" in zerocd_arg_guard
-assert "return 0;" not in zerocd_arg_guard
+assert "returnEINVAL;" in zerocd_arg_guard
+assert "return0;" not in zerocd_arg_guard
 
 print("QMI stop reuses the persisted WDS CID and fails closed without session ownership: PASS")
 

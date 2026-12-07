@@ -1,3 +1,11 @@
+## 2026-12-07 — Normalize zerocd return assertions after tight() compaction
+
+- On exact SHA `d181a880`, the shared checker advanced past the normalized usage-prefix assertion but USB modem, Firewall and Process runs then failed at `return EINVAL;`. The checker’s `tight()` helper removes all whitespace, including whitespace between tokens.
+- Correct the source contract to require `returnEINVAL;` and reject `return0;`. The production C source is unchanged; earlier regression steps passed.
+- Exact parent main: `f57d0a1c4cff9dd0e49ab70fd296c0c04a962da6`. Exact-SHA CI is required; no local test or firmware result is claimed.
+
+---
+
 ## 2026-12-07 — Synchronize vsftpd transaction source contract in HTTPD workflow
 
 - Exact SHA `b7709a70` exposed a stale assertion in `.github/workflows/httpd-security.yml`: the checker expected the older per-key `storage_read_integer_status()` call, while `write_vsftpd_conf()` already reads configuration from one NVRAM transaction via `storage_read_transaction_integer_status()`.

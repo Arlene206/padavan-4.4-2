@@ -11,13 +11,13 @@
 
 ## Active task
 
-### Repair zerocd CLI usage checker — whitespace-compaction mismatch isolated
+### Repair zerocd CLI checker — normalize every source token to tight() output
 
-- The production fix in `827a7be` is correct: `zerocd_main()` returns `EINVAL` after printing usage when `argc != 3`, rather than reporting success.
-- The checker calls `tight()`, which removes all whitespace. The C usage literal therefore normalizes to `Usage:%s[vid][pid]`; the previous checker-only correction in `b7709a70` still expected spaces and failed at line 2098.
-- Assert the normalized token `Usage:%s[vid][pid]` while retaining independent checks for the `argc` guard, `return EINVAL;`, absence of `return 0;`, and the exact SIGTERM handler.
-- Exact SHA `b7709a70d1684e765313c5c9fe257dcc2cf07ff8`: USB modem #47921422164, Firewall Startup #47921422065 and Process fail-closed #47921422285 failed at this shared assertion. XY-C1 #47921422145 did not reach firmware-input detection/Build/TRX/artifact; its host-stage log also shows this assertion. HTTPD Authentication #47921422056 failed separately in the Samba share-configuration source contract (stdin line 40); do not conflate it with this checker. WAN route #47921421629 and WAN DHCP callback #47921421953 passed. No L3 claim.
-- Parent main for this checker correction: `b7709a70d1684e765313c5c9fe257dcc2cf07ff8`. No local test/compile claimed.
+- The production fix in `827a7be` is correct: `zerocd_main()` returns `EINVAL` after printing usage when `argc != 3`.
+- `tight()` removes all whitespace, including whitespace inside C string literals and between C tokens. The usage literal normalizes to `Usage:%s[vid][pid]`, and the return statements normalize to `returnEINVAL;` / `return0;`.
+- The first checker repair fixed only the usage prefix. Exact-SHA runs on `d181a880` then passed that assertion but failed at line 2099 because the checker still expected spaced `return EINVAL;`; update both return assertions to the normalized tokens.
+- Exact SHA `d181a880e9fa08870435a628e3e4147f3f1d22e2`: USB modem #47924312137, Firewall Startup #47924312278 and Process fail-closed #47924312260 failed at the same `return EINVAL;` assertion. Their earlier unit/regression steps passed. HTTPD #47924312252 still ran the pre-f57 workflow and failed its stale FTP transaction assertion; f57 updates that workflow. XY-C1 #47924312316 was IN_PROGRESS at last poll; no L3 claim.
+- Parent main for this checker correction: `f57d0a1c4cff9dd0e49ab70fd296c0c04a962da6`. No local test/compile claimed.
 
 ### HTTPD workflow — synchronize vsftpd transaction source contract
 
@@ -91,6 +91,9 @@
 
 ## Exact verification history
 
+- Exact SHA `d181a880e9fa08870435a628e3e4147f3f1d22e2`: USB modem #47924312137, Firewall Startup #47924312278 and Process fail-closed #47924312260 failed at `check_modem_wan_start_status.py:2099` because the checker compared spaced tokens after `tight()` had removed whitespace; the normalized usage-prefix assertion had passed. HTTPD #47924312252 still used the prior workflow version and failed its stale FTP NVRAM-read assertion; workflow correction is in `f57d0a1c`. XY-C1 #47924312316 was IN_PROGRESS at last poll; no L3 evidence yet.
+
+
 - Exact SHA `b7709a70d1684e765313c5c9fe257dcc2cf07ff8`: USB modem #47921422164, Firewall Startup #47921422065 and Process fail-closed #47921422285 failed at the shared `check_modem_wan_start_status.py:2098` assertion because `tight()` removes whitespace but the expected usage prefix retained spaces. XY-C1 #47921422145 stopped in host validation before firmware-input detection, Build, TRX verification or artifact upload; no L3 evidence. HTTPD Authentication #47921422056 separately failed its Samba source-contract assertion (stdin line 40). WAN route #47921421629, WAN DHCP callback #47921421953 and the NVRAM transaction boundary run #47920786984 on parent `926fb886` completed SUCCESS. No local test/build or L3 result is claimed for `b7709a70`.
 
 
@@ -141,9 +144,9 @@
 
 ## Exact first action for the next GPT
 
-1. Inspect the exact-head Actions for the normalized zerocd usage assertion and the HTTPD vsftpd transaction-checker correction. Require the USB modem, Firewall Startup, Process fail-closed and HTTPD regressions to pass their shared/source-contract checks.
-2. Check XY-C1 on the latest product-source SHA: firmware-input detection, Build XY-C1, TRX verification and artifact upload must all PASS before L3 can be claimed. The prior exact-head run #47921422145 stopped before firmware-input detection/build and provides no L3 evidence.
-3. Investigate any distinct failures from their job logs; continue other independent caller-backed network/service-lifecycle or storage/configuration work while Actions are pending.
+1. Inspect exact-head Actions for the normalized zerocd source-contract tokens (`Usage:%s[vid][pid]`, `returnEINVAL;`, no `return0;`) and the HTTPD vsftpd transaction-checker update. Require USB modem, Firewall Startup, Process fail-closed and HTTPD regressions to pass.
+2. Check XY-C1 on the latest product-source SHA: firmware-input detection, Build XY-C1, TRX verification and artifact upload must all PASS before L3 can be claimed. The prior exact-head run #47924312316 was IN_PROGRESS at the last poll; do not infer L3.
+3. Investigate any distinct failures from exact-SHA job logs; continue other independent caller-backed network/service-lifecycle or storage/configuration work while Actions are pending.
 4. NVRAM transaction boundary #47920786984 on parent `926fb886` completed SUCCESS. The same parent’s VSFTPD configuration-publication regression #47920786892 passed.
 5. L4 physical-router and mounted-filesystem behavior remains NOT VERIFIED.
 
