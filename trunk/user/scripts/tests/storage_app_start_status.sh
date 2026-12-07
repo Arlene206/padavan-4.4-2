@@ -581,7 +581,14 @@ run_transmission_settings_symlink_failure()
 		exit 1
 	fi
 	[ ! -e "$marker" ] || { echo "Transmission launched after rejecting a symlinked settings leaf" >&2; exit 1; }
-	[ -L "$config_dir/settings.json" ] || { echo "Transmission replaced a symlinked settings leaf" >&2; exit 1; }
+	if [ ! -L "$config_dir/settings.json" ]; then
+		echo "Transmission replaced a symlinked settings leaf" >&2
+		cat "$LAST_LAUNCH_OUTPUT" >&2 || :
+		cat "$LAST_LAUNCH_STATE_DIR/trace.log" >&2 || :
+		echo "config directory listing:" >&2
+		ls -la "$config_dir" >&2 || :
+		exit 1
+	fi
 	[ "$(cat "$outside_settings")" = '{"umask": 0, "download-dir": "/outside"}' ] || {
 		echo "Transmission modified the settings symlink target" >&2
 		exit 1
