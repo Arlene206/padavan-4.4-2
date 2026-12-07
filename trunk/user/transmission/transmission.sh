@@ -13,6 +13,7 @@ SVC_NAME="Transmission"
 SVC_PATH="/usr/bin/transmission-daemon"
 DIR_LINK="/mnt/transmission"
 TRANSMISSION_FILE_OPS="/sbin/storage_file"
+TRANSMISSION_TREE_PERMISSIONS="${TRANSMISSION_TREE_PERMISSIONS:-/sbin/storage_tree_permissions}"
 
 # Transmission 3.00 verifies HTTPS tracker certificates by default. Clear an
 # inherited opt-out so no caller can silently disable certificate validation.
@@ -570,7 +571,7 @@ func_start()
 	# Transmission keeps reopening resume, torrent metadata and blocklist
 	# leaves by pathname. Reject links and special nodes anywhere in the
 	# existing config tree before changing ownership or starting the daemon.
-	if ! /sbin/storage_tree_permissions 5 - -; then
+	if ! "$TRANSMISSION_TREE_PERMISSIONS" 5 - -; then
 		transmission_start_fail "unsafe or unavailable config tree"
 		return 1
 	fi

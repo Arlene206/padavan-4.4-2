@@ -19,6 +19,7 @@ ln -s "$STORAGE" "$STORAGE_LINK"
 fail() { echo "Transmission checked-NVRAM regression: FAIL: $*" >&2; exit 1; }
 sed -e 's#transmission_require_storage_root || return 1#transmission_require_storage_root "$TEST_MEDIA_ROOT" || return 1#' \
     -e "s#^TRANSMISSION_FILE_OPS=.*#TRANSMISSION_FILE_OPS=\"$BIN/storage_file\"#" \
+    -e "s#^TRANSMISSION_TREE_PERMISSIONS=.*#TRANSMISSION_TREE_PERMISSIONS=\"$BIN/storage_tree_permissions\"#" \
     -e '/^case "$1" in/,$d' "$ROOT/trunk/user/transmission/transmission.sh" > "$FUNC_FILE"
 [ -s "$FUNC_FILE" ] || fail "could not extract Transmission functions"
 . "$FUNC_FILE"
@@ -79,6 +80,12 @@ case "$1" in
     ;;
 esac
 STUB
+cat > "$BIN/storage_tree_permissions" <<'STUB'
+#!/bin/sh
+[ "$#" -eq 3 ] && [ "$1" = 5 ] && [ "$2" = - ] && [ "$3" = - ] || exit 90
+[ -d "/proc/self/fd/$1" ] || exit 9
+exit 0
+STUB
 cat > "$BIN/transmission-daemon" <<'STUB'
 #!/bin/sh
 printf '%s\n' "$@" > "$MOCK_GENERATOR_ARGS"
@@ -90,7 +97,7 @@ printf '%s\n' "$*" >> "$MOCK_START_LOG"
 exit 0
 STUB
 mkdir -p "$BIN" "$STORAGE/config" "$STORAGE/downloads" "$STORAGE/incomplete" "$STORAGE/watch"
-chmod 755 "$BIN/storage_file" "$BIN/transmission-daemon" "$BIN/start-stop-daemon"
+chmod 755 "$BIN/storage_file" "$BIN/storage_tree_permissions" "$BIN/transmission-daemon" "$BIN/start-stop-daemon"
 PATH="$BIN:$PATH"
 export PATH
 export MOCK_NVRAM_LOG="$NVRAM_LOG" MOCK_START_LOG="$START_LOG" MOCK_GENERATOR_ARGS="$GENERATOR_ARGS"
