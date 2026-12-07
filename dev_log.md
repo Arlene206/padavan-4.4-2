@@ -1,3 +1,11 @@
+## 2026-12-08 06:44 CST (UTC+8) — Keep Optware rollback test doubles active
+
+- Exact-head Storage #47936823281 and Process #47936823235 failed in `optware_lifecycle_startup.sh` after the prior home-link regression was added. The test re-sourced the production helper immediately before the new injected-rename case, overwriting its `optware_lifecycle_umount_opt()` stub; the test then invoked real `umount /opt` and failed because the fixture has no mounted `/opt`.
+- Move the helper reload after the injected rollback case so the test retains its mocked swap/unmount/lock functions; reload still occurs before subsequent updater assertions. This corrects the regression harness, not production behavior.
+- Exact SHA `752f0baa714a71aee38cc23138d249450c7dd448` has Process and Storage runs in progress, with XY-C1 at firmware Build when last checked. The `ln -sT` staging-race correction and this mock-order repair require fresh exact-head validation. No local test was run; L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-08 06:43 CST (UTC+8) — Reject directory races at the Optware host-link staging path
 
 - The shared host-link publisher used plain `ln -s` for its predictable PID-scoped sibling stage. A directory created after the absence check could be treated as a destination container; the subsequent rename could publish that directory instead of the intended symlink.

@@ -713,7 +713,6 @@ fi
 [ -L "$abort_home_link" ] && [ "$(readlink "$abort_home_link")" = "$abort_home_target" ]
 [ ! -L "$abort_localtime_link" ]
 [ "$(cat "$EVENTS_FILE")" = "$(printf 'swapoff /opt/.swap\numount /opt\nrelease lock')" ]
-. "$helper"
 recreate_abort_links
 : > "$EVENTS_FILE"
 MOCK_SWAPOFF_STATUS=0
@@ -739,6 +738,7 @@ abort_home_stage="${abort_home_link}.optware-link.$$"
 [ ! -e "$abort_home_stage" ] && [ ! -L "$abort_home_stage" ]
 [ "$(cat "$EVENTS_FILE")" = "$(printf "swapoff /opt/.swap\numount /opt\nrelease lock")" ]
 echo "Optware home-link rollback preserves the live link when atomic restore fails: PASS"
+. "$helper"
 echo "Optware failed-setup rollback preserves swap, mount and host-link invariants: PASS"
 
 # Package updaters must run without inheriting the lock and their failures
