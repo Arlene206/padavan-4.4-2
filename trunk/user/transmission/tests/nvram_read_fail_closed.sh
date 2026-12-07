@@ -24,19 +24,21 @@ sed -e 's#transmission_require_storage_root || return 1#transmission_require_sto
 logger() { :; }
 transmission_process_state() { return 1; }
 transmission_wait_started() { return 0; }
-cat > "$BIN/nvram" <<'STUB'
-#!/bin/sh
-[ "$1" = get_checked ] && [ "$#" -eq 2 ] || exit 90
-printf '%s\n' "$2" >> "$MOCK_NVRAM_LOG"
-[ "$2" = "$MOCK_FAIL_KEY" ] && exit "$MOCK_FAIL_STATUS"
-case "$2" in
- trmd_pport) printf '%s\n' 51413 ;;
- trmd_rport) printf '%s\n' 9091 ;;
- http_username) printf '%s\n' transmission-user ;;
- http_passwd) printf '%s\n' transmission-pass ;;
- *) exit 91 ;;
-esac
-STUB
+nvram()
+{
+  [ "$1" = get_checked ] && [ "$#" -eq 2 ] || return 90
+  printf '%s\n' "$2" >> "$MOCK_NVRAM_LOG"
+  if [ "$2" = "$MOCK_FAIL_KEY" ]; then
+    return "$MOCK_FAIL_STATUS"
+  fi
+  case "$2" in
+    trmd_pport) printf '%s\n' 51413 ;;
+    trmd_rport) printf '%s\n' 9091 ;;
+    http_username) printf '%s\n' transmission-user ;;
+    http_passwd) printf '%s\n' transmission-pass ;;
+    *) return 91 ;;
+  esac
+}
 cat > "$BIN/transmission-daemon" <<'STUB'
 #!/bin/sh
 printf '%s\n' "$@" > "$MOCK_GENERATOR_ARGS"
@@ -48,7 +50,7 @@ printf '%s\n' "$*" >> "$MOCK_START_LOG"
 exit 0
 STUB
 mkdir -p "$BIN" "$STORAGE/config" "$STORAGE/downloads" "$STORAGE/incomplete" "$STORAGE/watch"
-chmod 755 "$BIN/nvram" "$BIN/transmission-daemon" "$BIN/start-stop-daemon"
+chmod 755 "$BIN/transmission-daemon" "$BIN/start-stop-daemon"
 PATH="$BIN:$PATH"
 export PATH
 export MOCK_NVRAM_LOG="$NVRAM_LOG" MOCK_START_LOG="$START_LOG" MOCK_GENERATOR_ARGS="$GENERATOR_ARGS"
@@ -74,17 +76,7 @@ check_read_failure() {
   reset_fixture
   MOCK_FAIL_KEY=$key; MOCK_FAIL_STATUS=$expected_status; export MOCK_FAIL_KEY MOCK_FAIL_STATUS
   if func_start > "$TEST_TMP/start.out" 2>&1; then fail "NVRAM read failure for $key was accepted"; else actual_status=$?; fi
-  if [ "$actual_status" -ne "$expected_status" ]; then
-    echo "PATH=$PATH" >&2
-    command -v nvram >&2 || :
-    command -v "$TRANSMISSION_FILE_OPS" >&2 || :
-    echo "NVRAM key trace:" >&2
-    cat "$NVRAM_LOG" >&2 || :
-    echo "launcher output:" >&2
-    cat "$TEST_TMP/start.out" >&2 || :
-    ls -la "$BIN" >&2 || :
-    fail "$key returned $actual_status, expected $expected_status"
-  fi
+  [ "$actual_status" -eq "$expected_status" ] || fail "$key returned $actual_status, expected $expected_status"
   [ "$(cat "$NVRAM_LOG")" = "$expected_log" ] || fail "$key read ordering changed: $(cat "$NVRAM_LOG")"
   assert_no_config_or_launch
 }
