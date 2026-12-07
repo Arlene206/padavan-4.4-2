@@ -235,7 +235,6 @@ if adbyby_stop_mem_helper; then fail "mixed memory-helper PID/executable observa
 [ -e "$ADBYBY_TEST_LINK_RACE_TRIGGER" ] || fail "memory-helper PID-reuse injection did not run"
 [ "$(event_count 'mem_helper_kill:329')" -eq 0 ] || fail "reused memory-helper PID received SIGKILL"
 [ "$(stat -L -c '%d:%i' "$ADBYBY_PROC_ROOT/329/exe")" = "$(stat -L -c '%d:%i' /bin/sleep)" ] || fail "memory-helper replacement executable was not installed"
-unset ADBYBY_TEST_LINK_RACE_PID ADBYBY_TEST_LINK_RACE_TRIGGER ADBYBY_TEST_LINK_RACE_START_TIME
 rm -rf "$ADBYBY_PROC_ROOT/329"
 echo "Adbyby memory-helper revalidates PID identity across argv/exe reads: PASS"
 
