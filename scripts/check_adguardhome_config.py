@@ -217,9 +217,9 @@ require('adg_create_private_stage_dir "$adg_dns_parent" "adg-dns-config"' in dns
         'AdGuardHome dnsmasq resolver publication, status, rollback and raced symlink leaves: PASS' in test and
         'rmdir "$adg_dns_stage_dir"' in dns_update and
         'mktemp' not in dns_update and
-        dns_update.index('mv -f "$adg_dns_tmp" "$adg_dns_conf"') <
+        dns_update.index('mv -fT "$adg_dns_tmp" "$adg_dns_conf"') <
         dns_update.index('if adg_restart_dhcpd; then') <
-        dns_update.index('mv -f "$adg_dns_backup" "$adg_dns_conf"') and
+        dns_update.index('mv -fT "$adg_dns_backup" "$adg_dns_conf"') and
         'AdGuardHome DNS resolver staging succeeds when BusyBox mktemp is unavailable: PASS' in test,
         "resolver transaction must use private sibling staging, verify reload, rollback and work without mktemp")
 require("/^server=127\.0\.0\.1$/d" in dns_update and

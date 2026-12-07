@@ -2,7 +2,7 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; continue on `main` only. Current parent for the DNS resolver hardening slice is `0091b055c3be1036f8a6722d9290abb324cd360e`.
+- Repository: `Arlene206/padavan-4.4-2`; continue on `main` only. Current parent for the DNS resolver checker correction is `5f9895800d8d3028040bc6e3d1c0fc0239e462cb`.
 - Completed storage/startup tasks: `567a1f84` and `828290d9` factory seeding; `a22c14fc` autostart publication; `24adf614` AP script migration race; `d55777f2` executable migration helper; `5677e04e` AdGuardHome default config no-replace publication. Do not repeat these audits.
 - Direct production `storage_file` callers are Aria2 and Transmission; those audits are complete.
 - Backup branch `backup/pre-plugin-overhaul-2026-11-14` remains frozen at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it. PR #1 is historical, closed and unmerged.
@@ -11,13 +11,12 @@
 
 ## Active task
 
-### AdGuardHome DNS resolver publication and rollback
+### AdGuardHome DNS resolver publication checker
 
-- Default config publication is already fixed separately. `adg_update_dns_config()` still uses plain `mv -f` for both staging publication and rollback after a prior regular-file check. A raced symlink-to-directory can redirect the root-owned resolver config outside its intended leaf.
-- This slice changes both operations to BusyBox-supported `mv -fT` and adds injected race regressions for publication and rollback. Assertions require the destination symlink to be replaced, expected config bytes at the intended leaf, and no staged child file in the linked external directory.
-- The preceding `0091b055` commit corrects the static checker to match the exact PID-prefix expression in `adg_read_process_snapshot()`. Its config-security result must be checked on exact SHA.
-- Parent `c55cffd8` config security #47899147251 failed on the PID-prefix static assertion; the new `0091b055` commit corrects that assertion. On `c55cffd8`, AI handoff #47899146950, 802.1x #47899147127, HTTPD #47899147416, MiniUPnP UDP #47899147469, NFQUEUE #47899147095 and select #47899147327 PASS.
-
+- Commit `5f989580` changed both resolver publish and rollback commands to BusyBox-supported `mv -fT`, and added injected symlink-to-directory races at both rename points. The destination leaf is replaced; the external directory must remain untouched.
+- Its static checker still contains two stale order assertions using `dns_update.index('mv -f ...')` even though the source now uses `mv -fT`. The earlier containment checks were updated, but these order assertions would raise `ValueError`; update them to search for the exact `mv -fT` expressions.
+- Exact parent `0091b055` Actions did not execute jobs: AdGuardHome config #47899594199, AI handoff #47899595531 and MiniUPnP UDP/select/NFQUEUE runs reported `startup_failure` with empty job lists. 802.1x #47899474995 passed; HTTPD #47899474727 was queued. Treat the startup failures as CI infrastructure, not test results. Check actual jobs for this SHA.
+- Exact new-SHA AdGuardHome config-security and process-identity workflows must be verified after this checker correction. L3 firmware/TRX and L4 physical-router/mounted-filesystem validation remain NOT VERIFIED.
 
 ## Exact verification history
 - Exact head `0091b055c3be1036f8a6722d9290abb324cd360e`: static checker now matches production's exact PID-prefix expression `index($0, expected_pid " (") != 1`. Initial push-run listing showed NFQUEUE #47899475165, 802.1x #47899474995 and HTTPD #47899474727 queued; the config-security run was not returned. Verify current exact-head Actions.
@@ -84,9 +83,9 @@
 - L3 full MIPS/uClibc firmware image/TRX build: NOT VERIFIED. L4 physical router and mounted-filesystem behavior: NOT VERIFIED.
 - This implementation is a path-confinement layer, not a complete filesystem sandbox. Pre-existing multiply-linked regular-file leaves are rejected by managed fd7/fd9 read/## Exact first action for the next GPT
 
-1. Read live `main` and inspect exact-SHA Actions for the DNS resolver transaction commit. Verify AdGuardHome config security including the static checker and both injected symlink races, plus process identity and all triggered siblings.
-2. On any failure, inspect exact job logs and correct the demonstrated cause; never transfer status from an earlier SHA.
-3. After this passes, continue with a separate caller-backed startup/service task without repeating completed default-config or storage-seeding audits.
+1. Verify exact-head Actions for the checker correction. Confirm AdGuardHome config-security executes and passes the resolver order assertions plus both symlink race fixtures; confirm process identity on the same SHA.
+2. For `startup_failure` runs, distinguish runner startup failure from test FAIL and do not claim either as PASS.
+3. After both AdGuardHome workflows pass, continue with another caller-backed service/startup security slice; do not repeat default-config or completed storage-seeding audits.
 4. L3 firmware/TRX and L4 physical-router/mounted-filesystem validation remain NOT VERIFIED.
 
 new SHA.

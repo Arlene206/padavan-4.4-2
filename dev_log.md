@@ -1,3 +1,11 @@
+## 2026-12-07 — Align AdGuardHome resolver checker order with leaf-only moves
+
+- Exact parent `5f9895800d8d3028040bc6e3d1c0fc0239e462cb` correctly changes resolver publication and rollback to `mv -fT`, with injected directory-symlink races at both rename points. Review found the static checker updated its containment assertions to `mv -fT` but left its two order-index lookups using plain `mv -f`; the missing substring would raise `ValueError` before the contract could pass. Update both ordered lookups to the exact new commands.
+- Exact parent `0091b055` Actions reported `startup_failure` and had empty job lists for AdGuardHome config #47899594199, AI handoff #47899595531 and MiniUPnP UDP/select/NFQUEUE. These are runner-startup failures, not source/test FAIL or PASS. 802.1x #47899474995 passed; HTTPD #47899474727 was queued at inspection.
+- Verify both AdGuardHome workflows and all actual triggered siblings against the next exact SHA. L3 firmware/TRX and L4 hardware/filesystem validation remain NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Make AdGuardHome DNS resolver replacement symlink-safe
 
 - The resolver transaction `adg_update_dns_config()` checked that its existing dnsmasq leaf was a regular file, staged new/previous copies privately, then used plain `mv -f` for both publication and rollback. A directory symlink swapped into the checked destination between validation and either rename could redirect a root-owned configuration into the symlink target directory.
