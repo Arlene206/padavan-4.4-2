@@ -15,6 +15,8 @@ static unsigned int observed_read_eintr;
 static unsigned int observed_write_eintr;
 static unsigned int injected_unlinkat_eintr;
 static unsigned int observed_unlinkat_eintr;
+static size_t test_write_chunk_limit;
+static unsigned int observed_partial_writes;
 
 ssize_t storage_file_ops_test_read(int fd, void *buffer, size_t count)
 {
@@ -35,7 +37,16 @@ ssize_t storage_file_ops_test_write(int fd, const void *buffer, size_t count)
 		errno = EINTR;
 		return -1;
 	}
-	return write(fd, buffer, count);
+	{
+		size_t requested = count;
+		ssize_t written;
+		if (test_write_chunk_limit != 0 && count > test_write_chunk_limit)
+			count = test_write_chunk_limit;
+		written = write(fd, buffer, count);
+		if (written > 0 && (size_t)written < requested)
+			++observed_partial_writes;
+		return written;
+	}
 }
 
 int storage_file_ops_test_unlinkat(int parent_fd, const char *name, int flags)
@@ -202,6 +213,44 @@ storage_file_ops_copy_fd_eintr_test(int root_fd)
 }
 
 static int
+storage_file_ops_read_partial_write_test(int root_fd)
+{
+	int output[2] = { -1, -1 };
+	char buffer[64];
+	size_t used = 0;
+	ssize_t count;
+	int result;
+	int close_result = 0;
+
+	if (pipe(output) != 0)
+		return -1;
+	test_write_chunk_limit = 3U;
+	observed_partial_writes = 0;
+	result = storage_file_ops_read(root_fd, "input", output[1], 0, 0);
+	test_write_chunk_limit = 0;
+	if (close(output[1]) != 0)
+		close_result = -1;
+	output[1] = -1;
+	while (used < sizeof(buffer) - 1U) {
+		count = read(output[0], buffer + used, sizeof(buffer) - 1U - used);
+		if (count < 0) {
+			if (errno == EINTR)
+				continue;
+			close_result = -1;
+			break;
+		}
+		if (count == 0)
+			break;
+		used += (size_t)count;
+	}
+	if (close(output[0]) != 0)
+		close_result = -1;
+	buffer[used] = '\0';
+	return result == 0 && close_result == 0 &&
+	       observed_partial_writes >= 2U && strcmp(buffer, "original\n") == 0 ? 0 : -1;
+}
+
+static int
 storage_file_ops_stage_cleanup_eintr_test(int root_fd)
 {
 	char temporary[STORAGE_FILE_OPS_TEMP_NAME_MAX];
@@ -280,6 +329,7 @@ int main(void)
 		goto out;
 	saved_stdin = dup(STDIN_FILENO);
 	if (saved_stdin < 0 || storage_file_ops_copy_fd_eintr_test(root_fd) != 0 ||
+	    storage_file_ops_read_partial_write_test(root_fd) != 0 ||
 	    storage_file_ops_stage_cleanup_eintr_test(root_fd) != 0 ||
 	    storage_file_ops_stage_publish_unlink_eintr_test(root_fd) != 0)
 		goto out;

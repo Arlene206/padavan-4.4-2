@@ -1,3 +1,12 @@
+## 2026-12-07 — Cover partial writes in storage-file pipe output
+
+- Added a dedicated host-test adapter option that caps each helper output write to three bytes and counts actual short writes.
+- Exercised `storage_file_ops_read()` against a pipe, drained the complete stream, and asserted that multiple short writes reproduce the original file byte-for-byte. This covers the descriptor-safe file-to-stdout path used by the storage CLI.
+- Parent `f4d1332e5eee344f73e18a50a7d89e3eb428d4a4`: storage-file #47869971853 PASS; USB hotplug #47869971904 PASS, including Aria2, Transmission, Optware and MTD checks; AI handoff #47869971876 PASS. XY-C1 and NVRAM were in progress at observation time.
+- Exact-head storage-file ASan/UBSan, USB hotplug and archive-integrity checks are pending; full firmware/TRX L3 and physical-router L4 remain NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Retry interrupted staged-file cleanup
 
 - Added a bounded `unlinkat(EINTR)` helper for temporary-file removal after staged publication, rollback, and failed post-open validation. It retries eight consecutive interruptions and treats `ENOENT` as already-cleaned success.

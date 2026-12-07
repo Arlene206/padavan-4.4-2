@@ -33,6 +33,7 @@ Implemented and covered in the host workflow:
 - The storage-file host regression injects eight/nine read and write interruptions to prove both retry success and bounded failure. The exact-head `.github/workflows/storage-file-ops.yml` passes on `34b1fdd03a6e4e57baddff18ea2138fa3500d302`.
 - Fault-injection syscall adapters are isolated behind `STORAGE_FILE_OPS_TEST_IO`, defined only by `storage_file_ops.c`; the generic CLI test retains ordinary libc I/O and does not link test-only wrapper symbols.
 - Temporary-file rollback and no-replace publication cleanup now retry transient `unlinkat(EINTR)` with an eight-interruption bound; the host regression preserves an existing destination after source-copy exhaustion and verifies the temporary hardlink is removed before publication returns success.
+- `storage_file_ops_read()` now has a deterministic partial-output-write regression: the test adapter caps pipe writes at three bytes and verifies the complete file arrives intact across multiple short writes. This covers the actual helper-to-pipe CLI path, not only writes to regular files.
 
 ## Exact verification history
 
@@ -63,6 +64,8 @@ Implemented and covered in the host workflow:
 
 - Exact head `983e5db80d0fab0f71a5405da5bd579433e3ff15`: storage-file leaf regression #47869032834 PASS; AI handoff #47869032804 PASS; USB storage hotplug #47869032699 PASS; NVRAM transaction audit #47869032755 PASS; Process inventory #47869032946 PASS; HTTPD #47869032926 PASS; AP/router mode #47869032896 PASS; 802.1x #47869032849 PASS; MiniUPnP runs #47869032792/#47869032985/#47869032803 PASS. XY-C1 run #47869032992 was IN_PROGRESS when last checked; do not infer its final state.
 
+- Exact head `f4d1332e5eee344f73e18a50a7d89e3eb428d4a4`: storage-file leaf no-follow regression #47869971853 PASS; USB storage hotplug #47869971904 PASS including all 61 test/build steps (Aria2, Transmission, Optware, MTD rollback and storage caller audits); AI handoff #47869971876 PASS; Process inventory #47869971793 PASS; HTTPD #47869971770 PASS; AP/router #47869971821 PASS; 802.1x #47869972018 PASS; MiniUPnP #47869971846/#47869971710/#47869971954 PASS. XY-C1 #47869971749 and NVRAM #47869971816 were IN_PROGRESS when checked; their final results are not inferred.
+
 ## Verification boundary
 
 - L1/L2 CI validates upstream Linux Aria2 1.37.0 patch application, compilation and the listed host regressions; the cross-link smoke checks that the published MIPS/uClibc toolchain can compile and link the pinned helper API.
@@ -71,9 +74,9 @@ Implemented and covered in the host workflow:
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and inspect the exact-head storage-file ASan/UBSan, USB hotplug (including Aria2 and Transmission/Aria launcher probes), AI archive-integrity and sibling Actions for the bounded-cleanup commit.
+1. Fetch live `main` and inspect the exact-head storage-file ASan/UBSan, USB hotplug, AI archive-integrity and sibling Actions for the partial-output-write regression. The bounded cleanup commit `f4d1332e5eee344f73e18a50a7d89e3eb428d4a4` already passed storage-file #47869971853, USB hotplug #47869971904 (including the entire MTD and launcher suite), AI handoff #47869971876, Process #47869971793 and all completed siblings; XY-C1 #47869971749 and NVRAM #47869971816 were still running at the last check.
 2. If a relevant check fails, inspect that exact failed step and repair its demonstrated cause; do not transfer results between SHAs. PENDING checks do not block independent work.
-3. Continue the production storage/configuration audit at the caller boundary: parent-directory durability after atomic rename/link, rollback/error semantics, and whether partial output writes at exec/pipe callers are fully handled. Do not repeat bounded read/write EINTR or Aria2 confinement coverage.
+3. Continue the production storage/configuration audit at the caller boundary: parent-directory durability after atomic rename/link and rollback/error semantics. Partial output writes are now covered on the helper-to-pipe path.
 4. Preserve the frozen backup and use one atomic non-forced compare-and-swap commit per logical slice. Full firmware/TRX and physical-router validation remain NOT VERIFIED.
 
 # Cross-session execution mandate
