@@ -31,12 +31,13 @@
 
 ## Verification boundary
 
-- Exact SHA `d3b2dda123c283ac3bd95806253f6eecc9a48b22`: Aria2 build #47823598200 FAILED at patch apply (the first `OptionHandlerFactory.cc` hunk metadata was 9/8 instead of 11/10); other exact-head checks passed except process inventory #47823598183 and XY-C1 #47823598253 still pending at the last poll.
-- Exact SHA `b38c8d696399c408422619eb0abbbda51e72eaea`: Aria2 run #47824171977 applied patches and compiled successfully, then failed in the safe nested output test; `safe.log` was not printed. MiniUPnP UDP/select/NFQUEUE #47824171995/#47824172014/#47824172008, AI handoff #47824172010, process lifecycle #47824172042 and 802.1x #47824171896 PASS.
-- Exact SHA `f24383b019dd3ac586e8a5fc102efcf440a972df`: Aria2 run #47824941671 FAILED during patch application at the first `AbstractDiskWriter.cc` hunk; configure/compile/test were skipped. Other exact-head jobs were still in progress at last poll.
-- Current head run must be inspected against its exact SHA. No Aria2 host regression is PASS yet.
+- Exact SHA `d3b2dda123c283ac3bd95806253f6eecc9a48b22`: Aria2 build #47823598200 FAILED at patch apply because the first `OptionHandlerFactory.cc` hunk metadata was 9/8 instead of 11/10; corrected later.
+- Exact SHA `b38c8d696399c408422619eb0abbbda51e72eaea`: Aria2 run #47824171977 applied patches and compiled successfully, then failed the safe nested output test. The original test did not print `safe.log`.
+- Exact SHA `f24383b019dd3ac586e8a5fc102efcf440a972df`: Aria2 run #47824941671 failed applying the broad-context `AbstractDiskWriter.cc` no-follow hunk; configure/compile/test skipped.
+- Exact SHA `b1d28705b8aef9951386732b8ea9ee0edc4f0333`: Aria2 run #47825404756 failed at patch parsing because the patch file lacked a final newline. The diagnostic-enhanced safe output test did not run.
+- No Aria2 host build or functional regression has PASS status yet. The next exact-head run must demonstrate patch apply, compile and real local-file tests.
 - L3: NOT VERIFIED — no complete current MIPS/uClibc firmware/TRX artifact evidence.
-- L4: NOT VERIFIED — no physical router validation; intermediate-directory symlink and parent traversal races are not addressed.
+- L4: NOT VERIFIED — no physical router validation; intermediate-directory symlinks and parent traversal races remain unresolved.
 
 # Cross-session execution mandate
 

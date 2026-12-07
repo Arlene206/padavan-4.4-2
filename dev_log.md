@@ -1,3 +1,8 @@
+## 2026-12-07 — Terminate Aria2 patch with a final newline
+
+- The exact-head workflow for `b1d28705b8aef9951386732b8ea9ee0edc4f0333` failed before compilation: patch reported `unexpectedly ends in middle of line` at the final no-follow hunk. The narrow hunk anchors themselves were not evaluated because the patch file lacked its terminating newline.
+- Restore the final newline in the patch file. The next exact-head workflow must validate patch application, compile and emit the safe-output diagnostic added in the prior commit.
+
 ## 2026-12-07 — Narrow the Aria2 no-follow patch and expose host-test diagnostics
 
 - The host build on b38c8d696399c408422619eb0abbbda51e72eaea applied all patches and compiled Aria2 successfully, but the safe nested local-file download regression failed. The helper deleted the temporary directory without printing the captured aria2 error; print `safe.log` before failing.
