@@ -1,3 +1,11 @@
+## 2026-12-07 17:08 CST (UTC+8) — Align Aria permission assertions with default-config path
+
+- USB #47784826460 on exact SHA 918f900932b1186e39b2815d146f349ddb3db15b passed the permission walker and storage/NFS regressions, Aria and Transmission symlink tests, and Aria process identity checks. It failed on the new success-case assertion expecting fd 9 mode 777, but that test has a pre-existing config; production correctly invokes the downloads permission helper only while creating a default config.
+- Move the fd 9 assertion to dedicated missing-config failure fixtures (config-write/config-rename), where production default-config setup is reached. Keep the existing-config Aria success case checking only fd 7 ownership. No production code changes.
+- On exact SHA 918f, HTTPD security, process lifecycle, host-only XY-C1 validation, AI handoff, MiniUPnP UDP/select/NFQUEUE, and 802.1x workflows all passed. Build XY-C1, TRX verification and artifact upload were skipped by the input detector, so no L3 claim is made.
+
+---
+
 ## 2026-12-07 17:01 CST (UTC+8) — Pin Aria lifecycle fixture descriptors for applet tests
 
 - Follow-up test review found the Aria lifecycle fixture replaces production directory pinning with a legacy path-only helper. The newly added applet adapter correctly requires inherited directory FDs, so the test helper must open config/download directories on fd 7/fd 9 and pass the same /proc/self/fd paths as production.

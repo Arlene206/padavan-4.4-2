@@ -387,8 +387,6 @@ assert_success()
 				{ echo "Transmission did not update downloads mode through fd 6" >&2; exit 1; }
 			;;
 		Aria)
-			grep -F 'storage_tree_permissions fd=9 owner=- mode=777 path=' "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null ||
-				{ echo "Aria did not update downloads mode through fd 9" >&2; exit 1; }
 			grep -F 'storage_tree_permissions fd=7 owner=nobody mode=- path=' "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null ||
 				{ echo "Aria did not update config ownership through fd 7" >&2; exit 1; }
 			;;
@@ -875,6 +873,13 @@ run_aria_config_failure()
 		echo "Aria published a config after $phase failure" >&2
 		exit 1
 	}
+	case "$phase" in
+		rpc-secret-generation) ;;
+		*)
+			grep -F 'storage_tree_permissions fd=9 owner=- mode=777 path=' "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null ||
+				{ echo "Aria did not set default downloads mode through fd 9 before $phase failure" >&2; exit 1; }
+			;;
+	esac
 	for tmp_config in "$failure_root"/config/aria2.conf.tmp.*; do
 		[ ! -e "$tmp_config" ] || {
 			echo "Aria left a temporary config after $phase failure" >&2
