@@ -156,49 +156,42 @@ fi
 [ "$status" -eq 1 ] || fail "dangling directory symlink returned status $status"
 [ ! -e "$TMP_DIR/missing-target" ] || fail "dangling target directory was created"
 
-REAL_FILE="$REAL_DIR/session.list"
-LINK_FILE="$TMP_DIR/session-link"
-DANGLING_FILE="$TMP_DIR/session-dangling"
-printf 'sentinel\n' > "$REAL_FILE"
-ln -s "$REAL_FILE" "$LINK_FILE"
-ln -s "$TMP_DIR/missing-file" "$DANGLING_FILE"
 
-aria_validate_file_path "$REAL_FILE" || fail "regular file was rejected"
-aria_validate_file_path "$TMP_DIR/absent-file" || fail "missing file path was rejected"
-if aria_validate_file_path "$LINK_FILE" > "$TMP_DIR/file-link.out" 2>&1; then
-    fail "symlinked config/session file was accepted"
-else
-    status=$?
-fi
-[ "$status" -eq 1 ] || fail "symlinked file path returned status $status"
-[ "$(cat "$REAL_FILE")" = sentinel ] || fail "symlink target file was modified"
-if aria_validate_file_path "$DANGLING_FILE" > "$TMP_DIR/file-dangling.out" 2>&1; then
-    fail "dangling config/session file symlink was accepted"
-else
-    status=$?
-fi
-[ "$status" -eq 1 ] || fail "dangling file symlink returned status $status"
-[ ! -e "$TMP_DIR/missing-file" ] || fail "dangling file symlink target was created"
 
 root_guard_line=$(grep -n -F 'if ! aria_require_storage_root; then' "$SCRIPT" | cut -d: -f1)
-config_guard_line=$(grep -n -F 'aria_validate_file_path "$FILE_CONF"' "$SCRIPT" | cut -d: -f1)
-[ -n "$root_guard_line" ] && [ "$root_guard_line" -lt "$config_guard_line" ] || fail "managed root must be pinned before storage config operations"
+ensure_line=$(grep -n -F '"$ARIA_FILE_OPS" ensure 7 incomplete.lst 0666' "$SCRIPT" | cut -d: -f1)
+config_exists_line=$(grep -n -F '"$ARIA_FILE_OPS" exists 7 aria2.conf' "$SCRIPT" | cut -d: -f1)
+config_create_line=$(grep -n -F '"$ARIA_FILE_OPS" create 7 aria2.conf 600 <<EOF' "$SCRIPT" | cut -d: -f1)
+permissions_line=$(grep -n -F '/sbin/storage_tree_permissions 9 - 777' "$SCRIPT" | cut -d: -f1)
+publish_line=$(grep -n -F '"$ARIA_FILE_OPS" publish 7 aria2.conf 600' "$SCRIPT" | cut -d: -f1)
+exec_line=$(grep -n -F '"$ARIA_FILE_OPS" exec 7 aria2.conf incomplete.lst aria2.log -- start-stop-daemon "$@"' "$SCRIPT" | cut -d: -f1)
 
 for expected in \
+    'ARIA_FILE_OPS=/sbin/storage_file' \
     'aria_pin_start_directories' \
-    'aria_validate_file_path "$FILE_CONF"' \
-    'aria_validate_file_path "$FILE_LIST"' \
     'DIR_CFG="/proc/self/fd/7/."' \
     'DIR_DL1="/proc/self/fd/9/."' \
+    '"$ARIA_FILE_OPS" read 7 aria2.conf' \
+    '"$ARIA_FILE_OPS" read 7 aria2.rpc-secret 600' \
+    '"$ARIA_FILE_OPS" create 7 aria2.rpc-secret 600' \
+    '"$ARIA_FILE_OPS" ensure 7 incomplete.lst 0666' \
+    '"$ARIA_FILE_OPS" create 7 aria2.conf 600 <<EOF' \
+    '"$ARIA_FILE_OPS" publish 7 aria2.conf 600' \
+    '--conf-path=/proc/self/fd/3' \
+    '--input-file=/proc/self/fd/4' \
+    '--log=/proc/self/fd/5' \
     '/sbin/storage_tree_permissions 9 - 777'; do
-    grep -F "$expected" "$SCRIPT" >/dev/null || fail "missing production guard: $expected"
+    grep -F "$expected" "$SCRIPT" >/dev/null || fail "missing descriptor-safe production operation: $expected"
 done
-config_guard_line=$(grep -n -F 'aria_validate_file_path "$FILE_CONF"' "$SCRIPT" | cut -d: -f1)
-list_guard_line=$(grep -n -F 'aria_validate_file_path "$FILE_LIST"' "$SCRIPT" | cut -d: -f1)
-touch_line=$(grep -n -F 'touch "$FILE_LIST"' "$SCRIPT" | cut -d: -f1)
-permissions_line=$(grep -n -F '/sbin/storage_tree_permissions 9 - 777' "$SCRIPT" | cut -d: -f1)
-[ "$config_guard_line" -lt "$touch_line" ] || fail "config guard must precede session-list touch"
-[ "$list_guard_line" -lt "$touch_line" ] || fail "session-list guard must precede touch"
-[ "$list_guard_line" -lt "$permissions_line" ] || fail "session-list guard must precede descriptor-safe download permission update"
+[ -n "$root_guard_line" ] && [ "$root_guard_line" -lt "$ensure_line" ] || fail "managed root must be pinned before leaf operations"
+[ "$ensure_line" -lt "$config_exists_line" ] || fail "session list must be ensured before config inspection"
+[ "$config_exists_line" -lt "$config_create_line" ] || fail "config presence must be checked before atomic default creation"
+[ "$config_create_line" -lt "$publish_line" ] || fail "default config must precede RPC migration publication"
+[ "$publish_line" -lt "$exec_line" ] || fail "RPC migration must complete before daemon launch"
+[ "$ensure_line" -lt "$permissions_line" ] || fail "session list must be ensured before download permission updates"
 
-echo "Aria2 storage directory and file symlinks fail closed: PASS"
+if grep -E 'aria_validate_file_path|touch "\$FILE_LIST"|CONFIG_TMP|aria_secret_tmp' "$SCRIPT" >/dev/null; then
+    fail "legacy pathname check-and-use or shell staging remains in Aria launcher"
+fi
+
+echo "Aria2 pinned directories and descriptor-safe file leaves: PASS"
