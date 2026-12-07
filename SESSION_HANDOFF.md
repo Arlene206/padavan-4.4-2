@@ -2,7 +2,7 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; continue on `main` only. Parent before the service-lifecycle errno checker syntax repair: `4baa4bb4874d200d5d3d0e51cc6756fb577f2840`.
+- Repository: `Arlene206/padavan-4.4-2`; continue on `main` only. Parent before the service-lifecycle errno source-check boundary repair: `1ab45df8ba7b984d37093664ee2a600563ebe056`.
 - Completed storage/startup work: `567a1f84` and `828290d9` factory seeding; `a22c14fc` autostart publication; `24adf614` AP script migration race; `d55777f2` executable migration helper; `5677e04e` AdGuardHome default-config no-replace publication; `5f989580` AdGuardHome DNS resolver leaf-only publication/rollback. Do not repeat those audits.
 - Direct production `storage_file` callers are Aria2 and Transmission; their path/durability audits are complete.
 - Backup branch `backup/pre-plugin-overhaul-2026-11-14` remains frozen at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it. PR #1 is historical, closed and unmerged.
@@ -11,11 +11,12 @@
 
 ## Active task
 
-### Service lifecycle public errno contract — checker syntax repair
+### Service lifecycle public errno contract — source-check boundary repair
 
-- The public wrappers `kill_services()`, `kill_services_with_pidfiles()`, `signal_services_by_identity()` and `signal_services_with_pidfiles()` returned enum results but did not all guarantee a useful `errno`. Invalid arguments/overflow in the PID-file stop wrapper could leave a stale errno; allocation failure and UNKNOWN/CHANGED/TIMEOUT outcomes were not consistently normalized across stop/notify wrappers.
-- Add one shared status-to-errno policy, preserve syscall-specific errors, clear errno on STOPPED, and assign EINVAL/EOVERFLOW/ENOMEM for invalid input/size/allocation cases. The regression must cover default and preserved errno values; the Process lifecycle workflow already compiles the policy fixture and runs `check_process_lifecycle_integration.py` for these paths.
-- Implementation and GNU89 regression were committed in `4baa4bb`; immediate review found the two source-checker variable declarations had accidentally been emitted with JavaScript `const`, making the Python checker syntactically invalid. This follow-up uses valid Python assignments. No local test is claimed; exact-head Process lifecycle and XY-C1 checks are required.
+- The C policy, GNU89 regression and wrappers use one deterministic errno contract: STOPPED clears errno; syscall errno is preserved; otherwise FAILED maps to EINVAL, UNKNOWN to EIO, CHANGED to EAGAIN and TIMEOUT to ETIMEDOUT. Invalid PID-file paths, overflow and allocation failures are explicit.
+- The first exact-head Process run on `4baa4bb` never reached wrapper assertions because the Python checker contained JavaScript-style `const` declarations; commit `1ab45df8` repaired its syntax.
+- Exact SHA `1ab45df8ba7b984d37093664ee2a600563ebe056`: MiniUPnP select #47916845109, HTTPD authentication #47916844854, MiniUPnP UDP #47916844851, MiniUPnP NFQUEUE #47916844813, AI handoff #47916844802, 802.1x #47916844739 and LLTD #47916844701 completed SUCCESS. Process inventory/lifecycle #47916844756 FAILED at the final integration checker because it expected obsolete `saved_errno=errno;` instead of the wrapper's deterministic `service_lifecycle_result_errno()` mapping (ValueError at checker line 3811). All preceding Process workflow regression steps passed.
+- The follow-up now requires errno reset before the lifecycle call, mapped errno capture after the operation and before diagnostic scans/logging, and restoration after snapshot release. Exact-head Process rerun required; no local test or L3 claim.
 
 ### USB modem NDIS discovery: preserve identity on UNKNOWN — source and checker committed
 
@@ -108,7 +109,7 @@
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head Process lifecycle regression for the errno-contract checker syntax repair; require the C policy fixture and `check_process_lifecycle_integration.py` to complete. Investigate any exact failing assertion or compiler log rather than treating unrelated skips as failures.
+1. Inspect exact-head Process lifecycle regression for the mapped-errno checker boundary repair. Require the C policy fixture and full `check_process_lifecycle_integration.py` to PASS; inspect any exact failing assertion or compiler log if not.
 2. Check same-SHA XY-C1 Build, TRX verification and artifact upload. L3 requires all three to PASS on that exact source SHA; no current L3/L4 claim.
 3. Continue an independent caller-backed issue from P1 network/service lifecycle or P2 storage/configuration while other exact-SHA Actions are pending. Do not repeat the USB modem identity/contract, WAN6 header, ZeroTier procfs, DHCP checker-boundary or completed storage publication audits.
 4. L4 physical-router and mounted-filesystem behavior remains NOT VERIFIED.

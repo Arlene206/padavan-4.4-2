@@ -1,3 +1,11 @@
+## 2026-12-07 — Align service-lifecycle source checker with errno mapping
+
+- Exact SHA `1ab45df8ba7b984d37093664ee2a600563ebe056` completed all Process lifecycle regression steps before failing in the final `check_process_lifecycle_integration.py` source boundary. The traceback was `ValueError: substring not found` at line 3811 because the checker still looked for `saved_errno=errno;` in `kill_services()`.
+- The wrapper correctly computes `saved_errno=service_lifecycle_result_errno(result, errno)` after the stop transaction, then preserves that normalized errno across diagnostic process scans and snapshot release. The PID-file stop wrapper follows the same contract.
+- Updated the integration checker to require errno reset before the operation, mapped errno capture before diagnostics, and restoration after release. C policy/source unchanged in this checker-only repair. Exact-head Process rerun required; no local test or L3/L4 result is claimed.
+
+---
+
 ## 2026-12-07 — Correct Python syntax in service-lifecycle errno source checker
 
 - Review of the new exact-head source checker found that the inserted wrapper assertions had accidentally used JavaScript `const` declarations inside a Python script. The lifecycle C helper and regression are unchanged; replace those declarations with valid Python assignments before the checker can run.
