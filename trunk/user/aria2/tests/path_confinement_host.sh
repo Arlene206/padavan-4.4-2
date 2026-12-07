@@ -189,6 +189,7 @@ PY
 
 printf '%s\n' 'outside metadata sentinel' > "$TMP_DIR/metadata-sentinel"
 printf '%s\n' 'metadata regular file' > "$TMP_DIR/config/metadata-regular"
+ln "$TMP_DIR/metadata-sentinel" "$TMP_DIR/config/metadata-hardlink"
 ln -s "$TMP_DIR/metadata-sentinel" "$TMP_DIR/config/metadata-link"
 ln -s "$TMP_DIR/no-such-metadata-target" "$TMP_DIR/config/metadata-dangling"
 mkdir -p "$TMP_DIR/metadata-external"

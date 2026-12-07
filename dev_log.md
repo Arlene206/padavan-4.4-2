@@ -1,3 +1,11 @@
+## 2026-12-07 — Complete the Aria2 metadata-hardlink regression fixture
+
+- A final source-to-test audit found the new `pinned-stat` probe already asserted `EPERM` for a metadata hardlink but its shell fixture had not created the `metadata-hardlink` path. Added the missing hardlink from the external metadata sentinel before invoking the probe.
+- Updated the next-session exact-head check to require this hardlink-metadata rejection in addition to symlink metadata and the existing storage regressions.
+- Parent main: `0ebde8dff20f457024570d25c863a7f0b3ee0ddb`. Exact-head Actions for this fixture correction are pending. The previous metadata build run is tracked separately; L3 firmware and L4 router validation remain NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Reject hardlinked Aria2 metadata leaves
 
 - Extended the metadata slice after noticing that descriptor-rooted `statFile()` still returned metadata for a pre-existing hardlink to a regular file outside the managed tree. This could expose the outside inode's size, mode or timestamps through File metadata accessors.

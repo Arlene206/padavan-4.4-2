@@ -45,7 +45,7 @@ Implemented and covered in the host workflow:
 
 ## Exact first action for the next GPT
 
-1. Fetch live main once, then inspect exact-head push Actions for the latest Aria2 metadata slice. Require patch application, Aria2 1.37.0 compilation, metadata accessor routing and final/parent symlink regressions, plus the existing path/FIFO/symlink/hardlink, progress/session, gzip/input-list, DHT and handoff checks.
+1. Fetch live main once, then inspect exact-head push Actions for the latest Aria2 metadata slice. Require patch application, Aria2 1.37.0 compilation, metadata accessor routing, final/parent symlink regressions and EPERM rejection of metadata hardlinks, plus the existing path/FIFO/symlink/hardlink, progress/session, gzip/input-list, DHT and handoff checks.
 2. If a relevant job fails, inspect that exact job log and repair the observed failure. Do not infer from a parent or checker-only SHA.
 3. If PASS, continue auditing remaining managed path-based filesystem operations for pathname races and descriptor escapes. Keep concurrent hardlink creation and privileged mount/filesystem replacement races explicit.
 4. Preserve the frozen backup and use small atomic commits on main only.
