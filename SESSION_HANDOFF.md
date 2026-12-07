@@ -3,7 +3,7 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; continue on `main` only.
-- This checkpoint starts from main `786787b1e486617d8a13e3084b80bfd4fb8a63a5`, which extends transactional rollback to all fixed exec child slots fd3/fd4/fd5. Parent-directory fsync is already applied after atomic rename/link, but CIFS lacks a directory `.fsync` callback and some FUSE servers report unsupported; this slice tolerates only EINVAL/EOPNOTSUPP/ENOSYS while keeping staged-file sync and real parent I/O errors strict.
+- This checkpoint starts from main `03bcf88fb499f45410e326a01b46a01fa6871175`, with storage-file publication and transactional exec descriptor rollback in place. This slice extends directory durability to Aria2's `ensure` file and Transmission's `ensure-dir` callers; file-data fsync remains strict, and directory-only CIFS/FUSE unsupported statuses remain narrowly tolerated.
 - Frozen branch `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`. Never modify, force-update, or delete it.
 - PR #1 is historical, closed and unmerged. Do not resume it.
 - For every logical multi-file change: create all blobs, create one complete tree, create one parented commit, then update `main` only with `force:false` and the exact expected SHA. Never create partial file commits or force-push.
@@ -34,6 +34,7 @@ Implemented and covered in the host workflow:
 - Fault-injection syscall adapters are isolated behind `STORAGE_FILE_OPS_TEST_IO`, defined only by `storage_file_ops.c`; the generic CLI test retains ordinary libc I/O and does not link test-only wrapper symbols.
 - Temporary-file rollback and no-replace publication cleanup now retry transient `unlinkat(EINTR)` with an eight-interruption bound; the host regression preserves an existing destination after source-copy exhaustion and verifies the temporary hardlink is removed before publication returns success.
 - `storage_file_ops_read()` now has a deterministic partial-output-write regression: the test adapter caps pipe writes at three bytes and verifies the complete file arrives intact across multiple short writes. This covers the actual helper-to-pipe CLI path, not only writes to regular files. The test now injects eight `EINTR` results before the first write and re-arms another eight after the first successful short write, proving a positive partial write resets the retry budget.
+- `storage_file_ops_ensure()` now fsyncs the checked regular file and its pinned parent directory on both new and existing paths, so a retry can repair a prior unconfirmed parent sync. `storage_file_ops_ensure_dir()` syncs the mode-hardened child directory and its parent. Directory-only unsupported statuses use the narrow CIFS/FUSE fallback; regular-file fsync remains strict. An EIO after create returns failure while leaving the name visible; a subsequent call re-syncs it.
 - `storage_file_ops_stage()` syncs the parent directory after successful atomic rename or no-replace link plus temporary-name unlink. Directory sync retries up to eight consecutive `EINTR`s. Explicit unsupported-directory errors (`EINVAL`, `EOPNOTSUPP`, `ENOSYS`) are best-effort compatibility success for CIFS/FUSE backends; staged-file fsync remains mandatory, and genuine I/O errors or exhausted `EINTR` propagate because the destination is already visible and crash durability is unconfirmed. Host tests cover both publication modes and the unsupported/error split.
 - Linux 4.4 JFFS2, UBIFS, ext2, FAT/VFAT, NTFS, NFS and YAFFS2 expose directory sync operations; FUSE implements `fuse_dir_fsync()` and forwards to userspace. CIFS directory operations have no `.fsync` callback, so VFS returns `EINVAL`; FUSE servers may report `ENOSYS`/`EOPNOTSUPP`. These unsupported statuses are tolerated only for the parent directory after publication; file fsync and genuine directory I/O errors remain strict. Backend/device behavior under real `/mnt/aria` mounts remains unverified.
 
@@ -78,6 +79,8 @@ Implemented and covered in the host workflow:
 
 - Exact head `39e04de8c270edada4e2f99b52945826bf238371`: adds a test-only execvp shim and asserts that a descriptor allocated into a closed temporary slot remains open after failed exec cleanup. At handoff, exact-head storage-file #47872263704, USB hotplug #47872263512, AI handoff #47872263426 and sibling jobs were IN_PROGRESS; no result is carried forward from the parent SHA.
 
+- Exact parent `03bcf88fb499f45410e326a01b46a01fa6871175`: Process inventory #47876729662 PASS; Aria2 path confinement #47876729409 and USB storage hotplug #47876729654 were IN_PROGRESS at the last observation.
+
 ## Verification boundary
 
 - L1/L2 CI validates upstream Linux Aria2 1.37.0 patch application, compilation and the listed host regressions; the cross-link smoke checks that the published MIPS/uClibc toolchain can compile and link the pinned helper API.
@@ -86,9 +89,9 @@ Implemented and covered in the host workflow:
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` once and inspect exact-head storage-file ASan/UBSan and AI handoff Actions for the directory-fsync compatibility change. Require `EINVAL` (link), `ENOSYS` (rename), and `EOPNOTSUPP` (link) to be tolerated; require `EIO` after rename and the ninth directory-sync `EINTR` to fail while preserving the visible destination and leaving no private temp name. Verify the eight-interruption retry cases still pass for both link and rename.
-2. If any exact-head job fails, inspect its exact failed-step log and fix the demonstrated issue; do not transfer results between SHAs. PENDING jobs do not block independent work.
-3. On PASS, continue caller-level review of publication error reporting and crash recovery, including cleanup after a visible-but-unsynced destination. Do not claim real `/mnt/aria` backend durability without device-level verification.
+1. Check exact-head storage-file ASan/UBSan and AI handoff Actions for the new `ensure`/`ensure-dir` durability tests. Require regular-file fsync EINTR retries, parent-directory sync after ensure, child plus parent sync after ensure-dir, and hard EIO propagation followed by successful retry.
+2. Check parent `afa8236aad042432f9442b9641376fbcc97e5fa7` Actions independently: only explicit unsupported directory sync (`EINVAL`, `EOPNOTSUPP`, `ENOSYS`) should be tolerated; genuine I/O errors and exhausted EINTR must still fail. Never transfer results across SHAs.
+3. Continue caller-level review of no-replace link publication cleanup/error semantics and the visible-but-unsynced destination state. Do not claim real `/mnt/aria` backend durability without device-level verification.
 4. Preserve the frozen backup and use one atomic non-forced compare-and-swap commit per logical slice. Firmware/TRX L3 and physical-router L4 remain NOT VERIFIED.
 
 # Cross-session execution mandate

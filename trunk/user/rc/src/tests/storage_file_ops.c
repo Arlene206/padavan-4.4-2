@@ -17,6 +17,12 @@ static unsigned int injected_unlinkat_eintr;
 static unsigned int observed_unlinkat_eintr;
 static unsigned int injected_directory_fsync_eintr;
 static unsigned int observed_directory_fsync_eintr;
+static unsigned int observed_directory_fsync_calls;
+static unsigned int directory_fsync_fail_on_call;
+static unsigned int injected_file_fsync_eintr;
+static unsigned int observed_file_fsync_eintr;
+static unsigned int observed_file_fsync_calls;
+static int injected_file_fsync_error;
 static int injected_directory_fsync_error;
 static unsigned int observed_directory_fsync_error;
 static size_t test_write_chunk_limit;
@@ -79,15 +85,30 @@ int storage_file_ops_test_fsync(int fd)
 	if (fstat(fd, &status) != 0)
 		return -1;
 	if (S_ISDIR(status.st_mode)) {
+		++observed_directory_fsync_calls;
 		if (injected_directory_fsync_eintr != 0) {
 			--injected_directory_fsync_eintr;
 			++observed_directory_fsync_eintr;
 			errno = EINTR;
 			return -1;
 		}
-		if (injected_directory_fsync_error != 0) {
+		if (injected_directory_fsync_error != 0 &&
+		    (directory_fsync_fail_on_call == 0 ||
+		     observed_directory_fsync_calls == directory_fsync_fail_on_call)) {
 			++observed_directory_fsync_error;
 			errno = injected_directory_fsync_error;
+			return -1;
+		}
+	} else if (S_ISREG(status.st_mode)) {
+		++observed_file_fsync_calls;
+		if (injected_file_fsync_eintr != 0) {
+			--injected_file_fsync_eintr;
+			++observed_file_fsync_eintr;
+			errno = EINTR;
+			return -1;
+		}
+		if (injected_file_fsync_error != 0) {
+			errno = injected_file_fsync_error;
 			return -1;
 		}
 	}
@@ -402,6 +423,105 @@ storage_file_ops_stage_directory_fsync_case(int root_fd, const char *name,
 	errno = 0;
 	if (fstatat(root_fd, temporary, &status, AT_SYMLINK_NOFOLLOW) == 0 ||
 	    errno != ENOENT)
+		return -1;
+	return 0;
+}
+
+static int
+storage_file_ops_ensure_fsync_test(int root_fd)
+{
+	struct stat status;
+	int result;
+	int saved_errno;
+
+	injected_file_fsync_eintr = 2U;
+	observed_file_fsync_eintr = 0;
+	observed_file_fsync_calls = 0;
+	injected_directory_fsync_eintr = 2U;
+	observed_directory_fsync_eintr = 0;
+	observed_directory_fsync_calls = 0;
+	if (storage_file_ops_ensure(root_fd, "ensure-sync-file", 0600) != 0 ||
+	    injected_file_fsync_eintr != 0 ||
+	    observed_file_fsync_eintr != 2U || observed_file_fsync_calls != 3U ||
+	    injected_directory_fsync_eintr != 0 ||
+	    observed_directory_fsync_eintr != 2U ||
+	    observed_directory_fsync_calls != 3U ||
+	    fstatat(root_fd, "ensure-sync-file", &status, AT_SYMLINK_NOFOLLOW) != 0 ||
+	    !S_ISREG(status.st_mode))
+		return -1;
+
+	observed_file_fsync_calls = 0;
+	observed_directory_fsync_calls = 0;
+	if (storage_file_ops_ensure(root_fd, "ensure-sync-file", 0600) != 0 ||
+	    observed_file_fsync_calls != 1U ||
+	    observed_directory_fsync_calls != 1U)
+		return -1;
+
+	/* A failed file fsync leaves the name visible but never reports success;
+	 * calling ensure again re-syncs the already-created inode. */
+	injected_file_fsync_error = EIO;
+	errno = 0;
+	result = storage_file_ops_ensure(root_fd, "ensure-file-eio", 0600);
+	saved_errno = errno;
+	injected_file_fsync_error = 0;
+	if (result == 0 || saved_errno != EIO ||
+	    fstatat(root_fd, "ensure-file-eio", &status, AT_SYMLINK_NOFOLLOW) != 0 ||
+	    !S_ISREG(status.st_mode) ||
+	    storage_file_ops_ensure(root_fd, "ensure-file-eio", 0600) != 0)
+		return -1;
+
+	observed_directory_fsync_calls = 0;
+	injected_directory_fsync_error = EIO;
+	directory_fsync_fail_on_call = 1U;
+	errno = 0;
+	result = storage_file_ops_ensure(root_fd, "ensure-sync-file", 0600);
+	saved_errno = errno;
+	injected_directory_fsync_error = 0;
+	directory_fsync_fail_on_call = 0;
+	if (result == 0 || saved_errno != EIO ||
+	    observed_directory_fsync_calls != 1U ||
+	    fstatat(root_fd, "ensure-sync-file", &status, AT_SYMLINK_NOFOLLOW) != 0 ||
+	    storage_file_ops_ensure(root_fd, "ensure-sync-file", 0600) != 0)
+		return -1;
+	return 0;
+}
+
+static int
+storage_file_ops_ensure_dir_fsync_test(int root_fd)
+{
+	struct stat status;
+	int result;
+	int saved_errno;
+
+	injected_directory_fsync_eintr = 2U;
+	observed_directory_fsync_eintr = 0;
+	observed_directory_fsync_calls = 0;
+	if (storage_file_ops_ensure_dir(root_fd, "ensure-sync-directory", 0700) != 0 ||
+	    injected_directory_fsync_eintr != 0 ||
+	    observed_directory_fsync_eintr != 2U ||
+	    observed_directory_fsync_calls != 4U ||
+	    fstatat(root_fd, "ensure-sync-directory", &status, AT_SYMLINK_NOFOLLOW) != 0 ||
+	    !S_ISDIR(status.st_mode) || (status.st_mode & 0777) != 0700)
+		return -1;
+
+	observed_directory_fsync_calls = 0;
+	if (storage_file_ops_ensure_dir(root_fd, "ensure-sync-directory", 0700) != 0 ||
+	    observed_directory_fsync_calls != 2U)
+		return -1;
+
+	observed_directory_fsync_calls = 0;
+	injected_directory_fsync_error = EIO;
+	directory_fsync_fail_on_call = 2U;
+	errno = 0;
+	result = storage_file_ops_ensure_dir(root_fd, "ensure-sync-directory", 0700);
+	saved_errno = errno;
+	injected_directory_fsync_error = 0;
+	directory_fsync_fail_on_call = 0;
+	if (result == 0 || saved_errno != EIO ||
+	    observed_directory_fsync_calls != 2U ||
+	    fstatat(root_fd, "ensure-sync-directory", &status, AT_SYMLINK_NOFOLLOW) != 0 ||
+	    !S_ISDIR(status.st_mode) ||
+	    storage_file_ops_ensure_dir(root_fd, "ensure-sync-directory", 0700) != 0)
 		return -1;
 	return 0;
 }
@@ -785,6 +905,8 @@ int main(void)
 	saved_stdin = dup(STDIN_FILENO);
 	if (saved_stdin < 0 || storage_file_ops_copy_fd_eintr_test(root_fd) != 0 ||
 	    storage_file_ops_read_partial_write_test(root_fd) != 0 ||
+	    storage_file_ops_ensure_fsync_test(root_fd) != 0 ||
+	    storage_file_ops_ensure_dir_fsync_test(root_fd) != 0 ||
 	    storage_file_ops_stage_cleanup_eintr_test(root_fd) != 0 ||
 	    storage_file_ops_stage_publish_unlink_eintr_test(root_fd) != 0 ||
 	    storage_file_ops_stage_directory_fsync_test(root_fd) != 0 ||

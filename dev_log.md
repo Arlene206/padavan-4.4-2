@@ -1,3 +1,13 @@
+## 2026-12-07 — Make ensure and ensure-dir creations durable
+
+- Audited direct callers: Aria2 uses `storage_file_ops ensure` for `incomplete.lst`, and Transmission uses `ensure-dir` for its private runtime directory. Both creation paths previously returned success without syncing the created inode/directory entry.
+- `ensure` now fsyncs the validated regular file and pinned parent directory on both new and existing paths. Existing-path calls re-attempt parent sync after a prior unconfirmed result.
+- `ensure-dir` now fsyncs the mode-hardened child directory and its parent; repeated calls re-sync both to make transient sync failures recoverable. Directory-only unsupported statuses use the explicit `EINVAL`/`EOPNOTSUPP`/`ENOSYS` CIFS/FUSE compatibility policy; file-data fsync remains strict.
+- Added host fault injection for file and directory fsync EINTR retries, existing-path resync, file/parent EIO propagation and retry, and child/parent directory sync with EIO recovery.
+- Parent `03bcf88fb499f45410e326a01b46a01fa6871175` Process inventory #47876729662 PASS; Aria2 path confinement #47876729409 and USB hotplug #47876729654 were in progress when observed; exact-head sanitizer and AI handoff Actions must be checked. Full firmware/TRX L3 and physical-router L4 remain NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Preserve storage compatibility without directory fsync
 
 - Kernel 4.4 inspection found CIFS directory operations have no `.fsync` callback; VFS `vfs_fsync_range()` returns `EINVAL` when the callback is absent. FUSE provides `fuse_dir_fsync()`, but a userspace server may report that directory sync is unsupported with `ENOSYS` or `EOPNOTSUPP`.

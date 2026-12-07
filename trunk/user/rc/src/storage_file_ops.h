@@ -132,6 +132,38 @@ storage_file_ops_unlink_if_present(int parent_fd, const char *name)
 	}
 }
 
+/* Bound interrupted file and directory syncs; successful fsync means durable
+ * completion was reported by the mounted filesystem. */
+static inline int
+storage_file_ops_fsync(int fd)
+{
+	unsigned int interruptions = 0;
+
+	for (;;) {
+		if (STORAGE_FILE_OPS_FSYNC(fd) == 0)
+			return 0;
+		if (errno != EINTR ||
+		    interruptions >= STORAGE_FILE_OPS_IO_RETRY_LIMIT)
+			return -1;
+		++interruptions;
+	}
+}
+
+/*
+ * Some filesystems (notably CIFS) do not implement directory fsync, and FUSE
+ * servers may report ENOSYS/EOPNOTSUPP. Keep file-data fsync mandatory, but
+ * treat only explicit lack of directory-sync support as best effort.
+ */
+static inline int
+storage_file_ops_fsync_directory(int directory_fd)
+{
+	if (storage_file_ops_fsync(directory_fd) == 0)
+		return 0;
+	if (errno == EINVAL || errno == EOPNOTSUPP || errno == ENOSYS)
+		return 0;
+	return -1;
+}
+
 /* Return 0 for a safe regular file, 1 only when the leaf is absent. */
 static inline int
 storage_file_ops_exists(int parent_fd, const char *name)
@@ -153,15 +185,22 @@ storage_file_ops_ensure(int parent_fd, const char *name, mode_t mode)
 	struct stat parent_status;
 	int fd;
 	int attempt;
+
 	if (!storage_file_ops_valid_leaf(name) ||
 	    storage_file_ops_parent_status(parent_fd, &parent_status) != 0)
 		return -1;
 	for (attempt = 0; attempt < 2; ++attempt) {
 		fd = storage_file_ops_open_checked(parent_fd, name, O_RDWR, 0);
 		if (fd >= 0) {
+			if (storage_file_ops_fsync(fd) != 0) {
+				int saved_errno = errno;
+				(void)close(fd);
+				errno = saved_errno;
+				return -1;
+			}
 			if (close(fd) != 0)
 				return -1;
-			return 0;
+			return storage_file_ops_fsync_directory(parent_fd);
 		}
 		if (errno != ENOENT)
 			return -1;
@@ -172,14 +211,20 @@ storage_file_ops_ensure(int parent_fd, const char *name, mode_t mode)
 		if (fd >= 0) {
 			if (storage_file_ops_check_opened(fd, parent_status.st_dev) != 0) {
 				int saved_errno = errno;
-				close(fd);
-				storage_file_ops_unlink_if_present(parent_fd, name);
+				(void)close(fd);
+				(void)storage_file_ops_unlink_if_present(parent_fd, name);
+				errno = saved_errno;
+				return -1;
+			}
+			if (storage_file_ops_fsync(fd) != 0) {
+				int saved_errno = errno;
+				(void)close(fd);
 				errno = saved_errno;
 				return -1;
 			}
 			if (close(fd) != 0)
 				return -1;
-			return 0;
+			return storage_file_ops_fsync_directory(parent_fd);
 		}
 		if (errno != EEXIST)
 			return -1;
@@ -225,6 +270,9 @@ storage_file_ops_ensure_dir(int parent_fd, const char *name, mode_t mode)
 				errno = EPERM;
 				goto fail;
 			}
+			if (storage_file_ops_fsync_directory(fd) != 0 ||
+			    storage_file_ops_fsync_directory(parent_fd) != 0)
+				goto fail;
 			if (close(fd) != 0)
 				return -1;
 			return 0;
@@ -289,38 +337,6 @@ storage_file_ops_copy_fd(int input_fd, int output_fd)
 			}
 		}
 	}
-}
-
-/* Bound interrupted file and directory syncs; successful fsync means durable
- * completion was reported by the mounted filesystem. */
-static inline int
-storage_file_ops_fsync(int fd)
-{
-	unsigned int interruptions = 0;
-
-	for (;;) {
-		if (STORAGE_FILE_OPS_FSYNC(fd) == 0)
-			return 0;
-		if (errno != EINTR ||
-		    interruptions >= STORAGE_FILE_OPS_IO_RETRY_LIMIT)
-			return -1;
-		++interruptions;
-	}
-}
-
-/*
- * Some filesystems (notably CIFS) do not implement directory fsync, and FUSE
- * servers may report ENOSYS/EOPNOTSUPP. Keep file-data fsync mandatory, but
- * treat only explicit lack of directory-sync support as best effort.
- */
-static inline int
-storage_file_ops_fsync_parent(int parent_fd)
-{
-	if (storage_file_ops_fsync(parent_fd) == 0)
-		return 0;
-	if (errno == EINVAL || errno == EOPNOTSUPP || errno == ENOSYS)
-		return 0;
-	return -1;
 }
 
 static inline int
@@ -448,7 +464,7 @@ storage_file_ops_stage(int parent_fd, const char *name, mode_t mode,
 	 * fails, the published name is already visible; return an error because
 	 * crash durability could not be confirmed, but do not try to roll it back.
 	 */
-	if (storage_file_ops_fsync_parent(parent_fd) != 0) {
+	if (storage_file_ops_fsync_directory(parent_fd) != 0) {
 		saved_errno = errno;
 		goto out;
 	}
