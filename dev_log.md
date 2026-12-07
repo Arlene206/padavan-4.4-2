@@ -1,3 +1,11 @@
+## 2026-12-07 — Import AdGuardHome argv validator into process identity harness
+
+- Process-identity Actions #47740274636 on `1e6982530a17662bb8644cf871072a9a26216560` passed shell syntax but failed because the isolated test extracted `adg_process_identity()` without its new `adg_process_cmdline_matches()` dependency. The test now extracts that helper and statically asserts two invocations.
+- Added a same-PID/same-start_time/same-executable-inode fixture that changes only procfs cmdline during the second executable stat; identity must reject the altered argv. This directly covers the race the production fix closes.
+- Parent main SHA: `8c6323788326b60a6f797c612e47ad6996725f67`. Exact-head process-identity, config-security, AI handoff and XY-C1 validation is required; no local or hardware test was run.
+
+---
+
 ## 2026-12-07 — Fix AdGuardHome argv-race fixture syntax
 
 - Exact config-security run #47740274478 on `1e6982530a17662bb8644cf871072a9a26216560` passed shell syntax and the earlier config, DNS, firewall and lock regressions, then failed at test line 953 with `done` unexpected. The new execve fixture insertion had retained the existing process-case loop terminator and duplicated it.

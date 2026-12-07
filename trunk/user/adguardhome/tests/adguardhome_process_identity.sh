@@ -32,8 +32,9 @@ ln -s "$ADG_EXECUTABLE" "$ADG_PROC_ROOT/123/exe"
 printf '%s\000-c\000%s\000-w\000%s\000-v\000' \
   "$ADG_EXECUTABLE" "$ADG_CONFIG_FILE" "$ADG_WORKDIR" > "$ADG_PROC_ROOT/123/cmdline"
 
-# Import only the two production functions under test.
+# Import the exact argv validator together with the identity and procfs helpers.
 sed -n \
+  -e '/^adg_process_cmdline_matches() {$/,/^}/p' \
   -e '/^adg_read_process_start_time() {$/,/^}/p' \
   -e '/^adg_process_identity() {$/,/^}/p' \
   -e '/^adg_process_scan_once() {$/,/^}/p' \
@@ -73,6 +74,8 @@ grep -qx 'CONFIG_STAT=y' "$ROOT/trunk/configs/boards/busybox.config" ||
 grep -qx 'CONFIG_FEATURE_STAT_FORMAT=y' "$ROOT/trunk/configs/boards/busybox.config" ||
   fail "firmware stat format support is not enabled"
 identity_source=$(sed -n '/^adg_process_identity() {$/,/^}/p' "$SCRIPT")
+[ "$(printf '%s\n' "$identity_source" | grep -Fc 'adg_process_cmdline_matches "$adg_identity_pid"')" -eq 2 ] ||
+  fail "process identity does not revalidate exact argv on both sides of final executable check"
 printf '%s\n' "$identity_source" | grep -Fq "stat -c '%N'" ||
   fail "process identity does not use BusyBox stat symlink rendering"
 if printf '%s\n' "$identity_source" | grep -q readlink; then
@@ -96,6 +99,11 @@ stat() {
        [ ! -e "$ADG_TEST_REUSE_TRIGGERED" ]; then
       : > "$ADG_TEST_REUSE_TRIGGERED"
       write_stat 123 91
+    fi
+    if [ "${ADG_TEST_ARGV_CHANGE_AFTER_SECOND:-0}" = 1 ] &&
+       [ "$adg_exe_lookups" -eq 2 ]; then
+      printf '%s\000-c\000%s\000-w\000%s\000-v\000' \
+        "$ADG_EXECUTABLE" "$TMP_DIR/decoy.yml" "$ADG_WORKDIR" > "$ADG_PROC_ROOT/123/cmdline"
     fi
     if [ "${ADG_TEST_EXEC_CHANGE_AFTER_FIRST:-0}" = 1 ] &&
        [ "$adg_exe_lookups" -gt 1 ]; then
@@ -147,6 +155,34 @@ fi
 [ "$(awk '{print $NF}' "$ADG_PROC_ROOT/123/stat")" = 92 ] ||
   fail "execve-race start_time fixture was not installed"
 ADG_TEST_EXEC_CHANGE_AFTER_FIRST=0
+# execve() may keep the same PID generation and executable inode while
+# replacing only argv. Mutate cmdline at the second executable sample; the
+# final argv revalidation must reject the stale invocation snapshot.
+write_stat 123 93
+ln -sfn "$ADG_EXECUTABLE" "$ADG_PROC_ROOT/123/exe"
+printf '%s\000-c\000%s\000-w\000%s\000-v\000' \
+  "$ADG_EXECUTABLE" "$ADG_CONFIG_FILE" "$ADG_WORKDIR" > "$ADG_PROC_ROOT/123/cmdline"
+ADG_TEST_ARGV_CHANGE_AFTER_SECOND=1
+export ADG_TEST_ARGV_CHANGE_AFTER_SECOND
+printf '0\n' > "$ADG_TEST_EXE_LOOKUP_COUNT"
+if adg_process_identity 123 >/dev/null; then
+  fail "same-inode execve argv replacement after final executable stat was accepted"
+else
+  status=$?
+fi
+[ "$status" -eq 1 ] || fail "argv replacement returned $status instead of identity mismatch status 1"
+[ "$(cat "$ADG_TEST_EXE_LOOKUP_COUNT")" -eq 2 ] || fail "final executable stat did not precede argv replacement"
+[ "$(/usr/bin/readlink "$ADG_PROC_ROOT/123/exe")" = "$ADG_EXECUTABLE" ] ||
+  fail "same-inode argv race unexpectedly changed the executable target"
+grep -Fq "$TMP_DIR/decoy.yml" "$ADG_PROC_ROOT/123/cmdline" ||
+  fail "same-inode argv race did not replace the command line"
+ADG_TEST_ARGV_CHANGE_AFTER_SECOND=0
+export ADG_TEST_ARGV_CHANGE_AFTER_SECOND
+printf '%s\000-c\000%s\000-w\000%s\000-v\000' \
+  "$ADG_EXECUTABLE" "$ADG_CONFIG_FILE" "$ADG_WORKDIR" > "$ADG_PROC_ROOT/123/cmdline"
+write_stat 123 93
+echo "AdGuardHome same-inode execve argv replacement is rejected: PASS"
+
 ln -sfn "$ADG_EXECUTABLE" "$ADG_PROC_ROOT/123/exe"
 write_stat 123 91
 export ADG_TEST_EXEC_CHANGE_AFTER_FIRST
