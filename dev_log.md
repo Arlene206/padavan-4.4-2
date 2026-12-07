@@ -1,3 +1,12 @@
+## 2026-12-07 — Correct the dated-record count for dev-log archive part 065
+
+- Exact-head AI handoff run #47866370323 on `ce0dea19e8006744a8457e957558bd5f69f82acd` failed at archive integrity validation: the index said 101 records but the validator counted 100 date-stamped entries.
+- Inspection found 100 records matching the archive's required `^## YYYY-MM-DD` heading contract, plus one undated `## Procfs cmdline read semantics` subheading nested in a dated process-identity record. The shard byte count and Git blob SHA were already correct; no archive content was lost.
+- Corrected both count fields in `docs/dev-log/INDEX.md` to 100. Aria2 run #47866370326 was still in progress at the time of this correction; its independent exact-head result remains to be checked.
+- Parent main: `ce0dea19e8006744a8457e957558bd5f69f82acd`. Full firmware/TRX and physical-router validation remain NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Verify Aria2 mkdirat retry after EINTR
 
 - Added a host C++ probe that interposes `mkdirat()`, injects exactly one `EINTR`, then calls the real syscall. It drives `pinnedpath::openFile(createParents=true)` under fd7 and requires the helper to retry once, create the missing directory, and return a regular singly-linked file descriptor.

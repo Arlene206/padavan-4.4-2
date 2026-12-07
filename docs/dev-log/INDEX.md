@@ -1,9 +1,9 @@
 ## 2026-12-07 rolling-window rotation
 
-- [part-065.md](2026/12/part-065.md) — 101 complete records preserved in chronological order, from **2026-12-07 — Reject loopback addresses as ZeroTier Moon endpoints** through **2026-12-07 — Correct the managed-utime patch hunk and mandatory handoff contract**; 96838 UTF-8 bytes; Git blob `ec8d1e0b26f1766eb2b8bc36028a198e82c4699a`.
+- [part-065.md](2026/12/part-065.md) — 100 complete records preserved in chronological order, from **2026-12-07 — Reject loopback addresses as ZeroTier Moon endpoints** through **2026-12-07 — Correct the managed-utime patch hunk and mandatory handoff contract**; 96838 UTF-8 bytes; Git blob `ec8d1e0b26f1766eb2b8bc36028a198e82c4699a`.
 - The pre-rotation root contained 121 dated records (source blob `ae15433563a443d430fd2c441e6eeb44727673c4`). The oldest 101 were archived; the newest 20 remain in `dev_log.md`.
 
-| `docs/dev-log/2026/12/part-065.md` | 101 | 2026-12-07 — Reject loopback addresses as ZeroTier Moon endpoints → 2026-12-07 — Correct the managed-utime patch hunk and mandatory handoff contract | 96838 | `ec8d1e0b26f1766eb2b8bc36028a198e82c4699a` |
+| `docs/dev-log/2026/12/part-065.md` | 100 | 2026-12-07 — Reject loopback addresses as ZeroTier Moon endpoints → 2026-12-07 — Correct the managed-utime patch hunk and mandatory handoff contract | 96838 | `ec8d1e0b26f1766eb2b8bc36028a198e82c4699a` |
 
 # Development log archive index
 

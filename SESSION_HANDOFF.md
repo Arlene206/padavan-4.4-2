@@ -3,7 +3,7 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; continue on `main` only.
-- This checkpoint is based on parent `29314362c9a26cad81caba57cca7789b18e7ad0c`. It adds a deterministic host regression that injects one `mkdirat(EINTR)` and verifies the fd7-rooted walker retries, creates the parent and returns a singly-linked regular file. At the next session start, read this file and fetch live `main` once before acting.
+- This checkpoint is based on parent `ce0dea19e8006744a8457e957558bd5f69f82acd`. It adds a deterministic host regression that injects one `mkdirat(EINTR)` and verifies the fd7-rooted walker retries, creates the parent and returns a singly-linked regular file. The archive index count correction for `part-065.md` is being applied because its 100 dated records were indexed as 101 after one undated subheading was included in the manual count.
 - Frozen branch `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`. Never modify, force-update, or delete it.
 - PR #1 is historical, closed and unmerged. Do not resume it.
 - For every logical multi-file change: create all blobs, create one complete tree, create one parented commit, then update `main` only with `force:false` and the exact expected SHA. Never create partial file commits or force-push.
@@ -47,6 +47,7 @@ Implemented and covered in the host workflow:
 - Exact head `472d02d5a00f5eec934605faba2d9da38aa0a935`: corrected the hunk count; Aria2 run #47864256676 PASS (patch application, upstream 1.37.0 compile, full host confinement suite and published MIPS/uClibc helper link). All six sibling workflows passed (#47864256511, #47864257022, #47864256655, #47864256533, #47864256567, #47864256670).
 - Exact head `745f811a11d5076435b74bd9c0d9d4469caa3a56`: atomic `O_CLOEXEC` / `F_DUPFD_CLOEXEC` conversion; Aria2 run #47864871945 remained IN_PROGRESS during the following regression extension. All six sibling workflows passed (#47864872158, #47864872074, #47864872007, #47864872176, #47864872075, #47864872036).
 - Exact head `29314362c9a26cad81caba57cca7789b18e7ad0c`: extended the CLOEXEC regression to check the directory fd returned by `openParent()`; Aria2 run #47865243077 remained IN_PROGRESS at this checkpoint. All six sibling workflows passed (#47865243358, #47865243241, #47865243142, #47865242937, #47865243323, #47865243029). This commit adds the independent `mkdirat(EINTR)` retry regression.
+- Exact head `ce0dea19e8006744a8457e957558bd5f69f82acd`: added a deterministic one-shot `mkdirat(EINTR)` injection and asserted retry/creation under fd7. AI handoff run #47866370323 FAILED only on archive index mismatch: `part-065.md` has 100 date-stamped records; the index counted 101 by including the undated `## Procfs cmdline read semantics` subheading. The index correction is in this follow-up. Aria2 run #47866370326 was IN_PROGRESS at checkpoint.
 - L3 MIPS/uClibc firmware build: NOT VERIFIED. L4 physical router and mounted-filesystem behavior: NOT VERIFIED.
 
 ## Verification boundary
@@ -57,7 +58,7 @@ Implemented and covered in the host workflow:
 
 ## Exact first action for the next GPT
 
-1. Inspect this commit's exact-head Aria2 Actions for the deterministic `mkdirat(EINTR)` injection. Require patch application, upstream 1.37.0 compile, a successful single-retry creation of the missing parent/file, fd7/fd9 metadata and root-alias checks, file and parent-descriptor CLOEXEC assertions, the full confinement suite, and MIPS/uClibc helper link.
+1. Recheck the failed AI handoff workflow on this archive-index correction and confirm the `part-065.md` indexed count is 100 dated records. Then inspect the exact-head Aria2 workflow for `mkdirat(EINTR)` injection, successful one-retry parent/file creation, fd7/fd9 metadata/root aliases, both CLOEXEC assertions, full confinement suite and MIPS/uClibc helper link.
 2. If a relevant job fails, inspect that exact job log and repair the demonstrated cause; do not infer from a parent SHA.
 3. On PASS, continue the Aria2 storage audit without repeating the completed metadata, timestamp, hardlink, symlink, FIFO, download-wrapper, root-alias or CLOEXEC work.
 4. Preserve the frozen backup and use small atomic commits on main only. Full firmware/TRX and physical-router validation remain NOT VERIFIED.
