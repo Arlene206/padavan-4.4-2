@@ -1,3 +1,11 @@
+## 2026-12-07 — Correct zerocd usage assertion after whitespace compaction
+
+- The checker-only correction at `b7709a70` replaced the newline-sensitive C string assertion with a prefix containing spaces, but `tight()` removes all whitespace; the exact-SHA USB modem, Firewall and Process runs therefore still failed at the same checker line.
+- Assert the normalized C usage token `Usage:%s[vid][pid]`, retaining the independent invalid-argc, `EINVAL`, no-success-return and SIGTERM handler checks. Product source is unchanged.
+- Exact parent main: `b7709a70d1684e765313c5c9fe257dcc2cf07ff8`. Exact-SHA validation is required; no local test or firmware/TRX result is claimed.
+
+---
+
 ## 2026-12-07 — Fix over-escaped zerocd usage assertion in shared source checker
 
 - Exact-SHA failures on `827a7be` and its documentation-only child all stopped at the same `check_modem_wan_start_status.py:2098` assertion. The checker tried to compare the C usage diagnostic including its escaped newline; after source compaction that fragile expectation did not match. Firewall and Process regressions also execute this shared checker, so one assertion caused several workflows (including the XY-C1 host stage) to fail before their later checks.

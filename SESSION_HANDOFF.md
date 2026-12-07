@@ -11,12 +11,13 @@
 
 ## Active task
 
-### Repair the zerocd CLI usage checker — exact failure root cause isolated
+### Repair zerocd CLI usage checker — whitespace-compaction mismatch isolated
 
-- The production fix in `827a7be` is correct: `zerocd_main()` now returns `EINVAL` after printing usage when `argc != 3`, rather than reporting success. Exact-SHA CI revealed the Python source-contract check over-escaped the C `\\n` literal; it compared against two backslashes after function compaction, so the assertion failed even though the source contained the intended one-backslash C escape.
-- Change the checker to assert the stable usage prefix (`Usage: %s [vid] [pid]`) and retain the independent checks for the `argc` guard, `return EINVAL;`, and absence of `return 0;`.
-- Exact SHA `827a7be052405f11f0fdb99452e635271510021a`: USB modem #47920426947, Firewall Startup #47920427341 and Process fail-closed #47920427003 failed at this same assertion; XY-C1 #47920426913 also failed before firmware-input detection/build. The failing jobs' logs identify the same checker assertion, not a production C or compiler failure. No L3 claim.
-- Parent main for this checker-only correction: `926fb886dd48ff906e5f0095224fbee729f2dfd9`. No local test/compile claimed.
+- The production fix in `827a7be` is correct: `zerocd_main()` returns `EINVAL` after printing usage when `argc != 3`, rather than reporting success.
+- The checker calls `tight()`, which removes all whitespace. The C usage literal therefore normalizes to `Usage:%s[vid][pid]`; the previous checker-only correction in `b7709a70` still expected spaces and failed at line 2098.
+- Assert the normalized token `Usage:%s[vid][pid]` while retaining independent checks for the `argc` guard, `return EINVAL;`, absence of `return 0;`, and the exact SIGTERM handler.
+- Exact SHA `b7709a70d1684e765313c5c9fe257dcc2cf07ff8`: USB modem #47921422164, Firewall Startup #47921422065 and Process fail-closed #47921422285 failed at this shared assertion. XY-C1 #47921422145 did not reach firmware-input detection/Build/TRX/artifact; its host-stage log also shows this assertion. HTTPD Authentication #47921422056 failed separately in the Samba share-configuration source contract (stdin line 40); do not conflate it with this checker. WAN route #47921421629 and WAN DHCP callback #47921421953 passed. No L3 claim.
+- Parent main for this checker correction: `b7709a70d1684e765313c5c9fe257dcc2cf07ff8`. No local test/compile claimed.
 
 ### Make zerocd SIGTERM handling async-signal-safe — USB host CI PASS; firmware pending
 
@@ -84,6 +85,9 @@
 
 ## Exact verification history
 
+- Exact SHA `b7709a70d1684e765313c5c9fe257dcc2cf07ff8`: USB modem #47921422164, Firewall Startup #47921422065 and Process fail-closed #47921422285 failed at the shared `check_modem_wan_start_status.py:2098` assertion because `tight()` removes whitespace but the expected usage prefix retained spaces. XY-C1 #47921422145 stopped in host validation before firmware-input detection, Build, TRX verification or artifact upload; no L3 evidence. HTTPD Authentication #47921422056 separately failed its Samba source-contract assertion (stdin line 40). WAN route #47921421629, WAN DHCP callback #47921421953 and the NVRAM transaction boundary run #47920786984 on parent `926fb886` completed SUCCESS. No local test/build or L3 result is claimed for `b7709a70`.
+
+
 - Exact SHA `926fb886dd48ff906e5f0095224fbee729f2dfd9`: USB modem #47920786800, Firewall Startup #47920786684, HTTPD Authentication #47920786585 and Process fail-closed #47920786843 all failed at `scripts/check_modem_wan_start_status.py:2098`, the same over-escaped `printf(...\\n...)` assertion. XY-C1 #47920787364 hit the same assertion in the host stage, before firmware-input detection/Build/TRX/artifact. Logs show no production compilation failure in these jobs. VSFTPD configuration publication #47920786892 and Process inventory #47920786635 passed; USB storage hotplug #47920786571 passed; AI handoff #47920787354 passed. NVRAM transaction boundary #47920786984 was IN_PROGRESS at last poll.
 - Exact SHA `827a7be052405f11f0fdb99452e635271510021a`: USB modem #47920426947, Firewall Startup #47920427341 and Process fail-closed #47920427003 failed at the same checker assertion. XY-C1 #47920426913 failed in the host regression stage before firmware-input detection/build. The exact job logs identify one shared Python assertion failure; the source-side invalid-argument behavior is independently source-checked by the revised checker on the next SHA.
 
@@ -131,10 +135,10 @@
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head Actions for this checker repair. Require `check_modem_wan_start_status.py` to pass its invalid-argc guard and SIGTERM handler assertions, including the usage prefix, `return EINVAL;`, no `return 0;`, and `_exit(0)`.
-2. Check USB modem #<new-run>, Firewall Startup, HTTPD and Process fail-closed siblings on the new exact SHA. Investigate any distinct failure from its job log; do not assume every downstream failure is the same checker issue.
-3. Check XY-C1 on the new exact SHA: firmware-input detection, Build XY-C1, TRX verification and artifact upload must all PASS before L3 can be claimed. Parent `926fb886` XY-C1 #47920787364 stopped in the host checker and provides no L3 evidence. Also resolve pending NVRAM transaction #47920786984 for parent `926fb886` if it has not completed.
-4. Continue an independent caller-backed network/service-lifecycle or storage/configuration task while Actions are pending. The latest parent commit `926fb886` also changed vsftpd to read configuration from one NVRAM transaction; its exact-head VSFTPD regression #47920786892 passed. Do not repeat the completed service errno, USB NDIS identity, WAN6 header, ZeroTier procfs, storage publication or already-validated FTP snapshot audits.
+1. Inspect exact-head Actions for the whitespace-normalized usage assertion. Require USB modem, Firewall Startup and Process fail-closed to pass the shared checker, including invalid argc => `EINVAL`, no success return, and the SIGTERM `_exit(0)` assertion.
+2. Check XY-C1 on the new exact SHA: firmware-input detection, Build XY-C1, TRX verification and artifact upload must all PASS before L3 can be claimed. The prior exact-head run #47921422145 stopped before firmware-input detection/build and provides no L3 evidence.
+3. Triage HTTPD Authentication #47921422056 separately if its Samba share-configuration source-contract failure reproduces; it is distinct from the zerocd checker mismatch. Continue other independent caller-backed network/service-lifecycle or storage/configuration work while Actions are pending.
+4. NVRAM transaction boundary #47920786984 on parent `926fb886` subsequently completed SUCCESS; no longer pending. The same parent’s VSFTPD configuration-publication regression #47920786892 passed.
 5. L4 physical-router and mounted-filesystem behavior remains NOT VERIFIED.
 
 # Cross-session execution mandate
