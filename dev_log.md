@@ -1,3 +1,10 @@
+## 2026-12-07 16:29 CST (UTC+8) — Avoid reserved shell script descriptor numbers in Aria pins
+
+- The first Aria directory-pin run (#47774128970 and repeat #47774237306) stopped in the new regression before later storage checks. Root cause: POSIX `/bin/sh` on the CI host (dash) reserves fd 10 for reading the executing script; assigning fd 10 from the launcher conflicts with that internal descriptor. The same reservation is relevant to BusyBox ash portability.
+- Move the temporary cwd, volume, config and downloads descriptors to fd 23, 20, 21 and 22 respectively; retain the established C-published root on fd 8. Update the rename/replacement regression and source assertions. Exact-head syntax, storage, ash and firmware Actions must validate this corrected numbering; no hardware/L3 claim.
+
+---
+
 ## 2026-12-07 16:17 CST (UTC+8) — Align media-link errno checker with descriptor-relative creation
 
 - Exact USB storage run #47773861998 on `425a028fa9f17c96fb44d44124bb7d76dffd158b` passed all host regressions and the full storage caller-graph checker, then failed at `check_storage_safe_remove.py`. Its assertion still required two pathname `symlink()` calls even though `create_mp_link_impl()` now uses `symlinkat()` for the pinned-parent path and retains one pathname fallback for the legacy wrapper.

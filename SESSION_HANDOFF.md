@@ -20,9 +20,9 @@
 
 ### Continue Aria storage path and permission hardening
 
-- This commit adds independent descriptors for the volume root, Aria config directory and download directory. The volume root is fd 11 while checked; config is fd 9; downloads is fd 10. The publisher's fd-8 service root must match the `aria` child under fd 11, and all child directory opens require a canonical path, stable post-open identity and same-device check.
+- This commit adds independent descriptors for the volume root, Aria config directory and download directory. The volume root is fd 20 while checked; config is fd 21; downloads is fd 22. fd 10 is reserved by dash/ash script execution and must not be reused. The publisher's fd-8 service root must match the `aria` child under fd 20, and all child directory opens require a canonical path, stable post-open identity and same-device check.
 - Existing sibling `/media/<volume>/Downloads` selection remains supported; when absent or not a directory, the legacy `/mnt/aria/downloads` fallback is created and pinned. A symlinked sibling Downloads folder is rejected.
-- Regression additions rename the original config/Downloads directories and replace the visible names with symlinks to an outside directory; writes through fd 9/fd 10 must remain in the original inodes. It also checks fallback selection and pre-existing config symlink rejection.
+- Regression additions rename the original config/Downloads directories and replace the visible names with symlinks to an outside directory; writes through fd 21/fd 22 must remain in the original inodes. It also checks fallback selection and pre-existing config symlink rejection.
 - Still open: file-leaf TOCTOU in `aria_validate_file_path()`, `touch`, RPC-secret staging/migration and config publication; audit and remove unsafe recursive `chmod -R`/`chown -R` traversal without weakening daemon access or RPC credential permissions. There is no watch directory variable in the current launcher. Transmission's per-child path/permission traversal remains a separate follow-up.
 
 ## Verification boundary

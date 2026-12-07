@@ -365,8 +365,9 @@ aria_require_storage_root()
 }
 
 
-# Pin the containing removable-volume directory after Aria's service root is
-# pinned on fd 8. Verify that its "aria" child is still the exact pinned root.
+# Keep these descriptors above the shell's internal script fd (10): ash and
+# dash may use fd 10 to read this launcher. fd 8 remains the C-published root.
+# Pin the volume root and verify its "aria" child is the exact pinned inode.
 aria_pin_volume_root()
 {
 	aria_volume_real_root=${ARIA_STORAGE_REAL_ROOT%/aria}
@@ -374,7 +375,7 @@ aria_pin_volume_root()
 	   [ "$aria_volume_real_root" = "$ARIA_STORAGE_REAL_ROOT" ]; then
 		return 1
 	fi
-	if ! exec 12< . 2>/dev/null; then
+	if ! exec 23< . 2>/dev/null; then
 		return 1
 	fi
 	aria_volume_pin_status=0
@@ -389,7 +390,7 @@ aria_pin_volume_root()
 	fi
 
 	if [ "$aria_volume_pin_status" -eq 0 ]; then
-		if exec 11< . 2>/dev/null; then
+		if exec 20< . 2>/dev/null; then
 			aria_volume_fd_opened=1
 		else
 			aria_volume_pin_status=1
@@ -397,13 +398,13 @@ aria_pin_volume_root()
 	fi
 
 	if [ "$aria_volume_pin_status" -eq 0 ]; then
-		aria_volume_fd_identity=$(stat -L -c '%d:%i' /proc/self/fd/11 2>/dev/null) ||
+		aria_volume_fd_identity=$(stat -L -c '%d:%i' /proc/self/fd/20 2>/dev/null) ||
 			aria_volume_pin_status=1
 		aria_volume_path_identity=$(stat -L -c '%d:%i' "$aria_volume_real_root" 2>/dev/null) ||
 			aria_volume_pin_status=1
 		aria_root_fd_identity=$(stat -L -c '%d:%i' /proc/self/fd/8 2>/dev/null) ||
 			aria_volume_pin_status=1
-		aria_root_child_identity=$(stat -L -c '%d:%i' /proc/self/fd/11/aria 2>/dev/null) ||
+		aria_root_child_identity=$(stat -L -c '%d:%i' /proc/self/fd/20/aria 2>/dev/null) ||
 			aria_volume_pin_status=1
 		if [ "$aria_volume_pin_status" -eq 0 ]; then
 			aria_volume_device=${aria_volume_fd_identity%%:*}
@@ -416,12 +417,12 @@ aria_pin_volume_root()
 		fi
 	fi
 
-	if ! cd /proc/self/fd/12/.; then
+	if ! cd /proc/self/fd/23/.; then
 		aria_volume_pin_status=1
 	fi
-	exec 12<&-
+	exec 23<&-
 	if [ "$aria_volume_pin_status" -ne 0 ]; then
-		[ "$aria_volume_fd_opened" -eq 0 ] || exec 11<&-
+		[ "$aria_volume_fd_opened" -eq 0 ] || exec 20<&-
 		logger -t "$SVC_NAME" "Cannot pin the managed storage volume root" >/dev/null 2>&1 || true
 		return 1
 	fi
@@ -437,7 +438,7 @@ aria_pin_storage_directory()
 	aria_pin_fd="$3"
 	aria_pin_parent_fd="$4"
 	case "$aria_pin_fd:$aria_pin_parent_fd" in
-		9:8|10:8|10:11) ;;
+		21:8|22:8|22:20) ;;
 		*) return 1 ;;
 	esac
 
@@ -451,7 +452,7 @@ aria_pin_storage_directory()
 		fi
 	fi
 
-	if ! exec 12< . 2>/dev/null; then
+	if ! exec 23< . 2>/dev/null; then
 		return 1
 	fi
 	aria_pin_status=0
@@ -465,8 +466,8 @@ aria_pin_storage_directory()
 
 	if [ "$aria_pin_status" -eq 0 ]; then
 		case "$aria_pin_fd" in
-			9) if exec 9< . 2>/dev/null; then aria_pin_fd_opened=1; else aria_pin_status=1; fi ;;
-			10) if exec 10< . 2>/dev/null; then aria_pin_fd_opened=1; else aria_pin_status=1; fi ;;
+			21) if exec 21< . 2>/dev/null; then aria_pin_fd_opened=1; else aria_pin_status=1; fi ;;
+			22) if exec 22< . 2>/dev/null; then aria_pin_fd_opened=1; else aria_pin_status=1; fi ;;
 		esac
 	fi
 
@@ -487,10 +488,10 @@ aria_pin_storage_directory()
 		fi
 	fi
 
-	if ! cd /proc/self/fd/12/.; then
+	if ! cd /proc/self/fd/23/.; then
 		aria_pin_status=1
 	fi
-	exec 12<&-
+	exec 23<&-
 	if [ "$aria_pin_status" -eq 0 ]; then
 		if [ -L "$aria_pin_path" ] || [ ! -d "$aria_pin_path" ]; then
 			aria_pin_status=1
@@ -504,7 +505,7 @@ aria_pin_storage_directory()
 
 	if [ "$aria_pin_status" -ne 0 ]; then
 		if [ "$aria_pin_fd_opened" -eq 1 ]; then
-			case "$aria_pin_fd" in 9) exec 9<&- ;; 10) exec 10<&- ;; esac
+			case "$aria_pin_fd" in 21) exec 21<&- ;; 22) exec 22<&- ;; esac
 		fi
 		return 1
 	fi
@@ -520,16 +521,16 @@ aria_pin_start_directories()
 	aria_config_path="${DIR_LINK}/config"
 	if ! aria_pin_storage_directory "$aria_config_path" \
 		"${ARIA_STORAGE_REAL_ROOT}/config" 9 8; then
-		exec 11<&-
+		exec 20<&-
 		logger -t "$SVC_NAME" "Cannot safely pin the Aria2 config directory" >/dev/null 2>&1 || true
 		return 1
 	fi
-	DIR_CFG="/proc/self/fd/9/."
+	DIR_CFG="/proc/self/fd/21/."
 
-	aria_sibling_downloads="/proc/self/fd/11/Downloads"
+	aria_sibling_downloads="/proc/self/fd/20/Downloads"
 	if [ -L "$aria_sibling_downloads" ]; then
-		exec 9<&-
-		exec 11<&-
+		exec 21<&-
+		exec 20<&-
 		logger -t "$SVC_NAME" "Cannot use a symlinked removable-media Downloads directory" >/dev/null 2>&1 || true
 		return 1
 	elif [ -d "$aria_sibling_downloads" ]; then
@@ -544,13 +545,13 @@ aria_pin_start_directories()
 
 	if ! aria_pin_storage_directory "$aria_download_path" \
 		"$aria_download_expected" 10 "$aria_download_parent_fd"; then
-		exec 9<&-
-		exec 11<&-
+		exec 21<&-
+		exec 20<&-
 		logger -t "$SVC_NAME" "Cannot safely pin the Aria2 downloads directory" >/dev/null 2>&1 || true
 		return 1
 	fi
-	DIR_DL1="/proc/self/fd/10/."
-	exec 11<&-
+	DIR_DL1="/proc/self/fd/22/."
+	exec 20<&-
 	return 0
 }
 
