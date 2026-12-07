@@ -1,3 +1,10 @@
+## 2026-12-07 — Synchronize DHCP gateway callback checker boundaries
+
+- Exact SHA `3a27250414ea84f6831a030272e36b2dd4857c37` passed WAN DHCP callback #47910711697, but three independent source-contract jobs and XY-C1 stopped at a stale boundary: after `udhcpc_bound()` stopped re-reading `wan_gw = nvram_safe_get(...)`, the shared modem-start checker and WAN route workflow still used that removed line as the end of the MTU-failure slice.
+- Updated `scripts/check_modem_wan_start_status.py` and `.github/workflows/wan-route-status.yml` to delimit the same MTU section at the stable comment immediately preceding the log of the validated `gateway_buf`. The production source is unchanged in this follow-up.
+- Exact-head failures being repaired: USB modem #47910711382, Firewall Startup #47910711470, Process fail-closed #47910711829 and WAN route #47910712053; XY-C1 #47910711722 failed at the shared host checker before Build/TRX/artifact. WAN DHCP callback #47910711697 and the other listed source regressions passed. No local test, firmware L3 or router L4 result is claimed.
+
+---
 ## 2026-12-07 — Keep DHCP bound diagnostics on the validated gateway snapshot
 
 - `udhcpc_bound()` selects and validates its effective gateway into `gateway_buf` through `dhcp_lease_gateway_option_select()`, then publishes that value in the same DHCP lease transaction.
