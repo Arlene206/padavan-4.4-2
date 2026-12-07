@@ -1612,7 +1612,12 @@ def check_aria2_reload():
     assert pin_call in start_body
     assert start_body.index("if aria_read_start_settings; then") < start_body.index(pin_call)
     assert start_body.index(pin_call) < start_body.index("FILE_CONF=")
-    assert start_body.index(pin_call) < start_body.index('touch "$FILE_LIST"')
+    ensure_call = '"$ARIA_FILE_OPS" ensure 7 incomplete.lst 0666'
+    config_check = '"$ARIA_FILE_OPS" exists 7 aria2.conf'
+    assert ensure_call in start_body
+    assert config_check in start_body
+    assert start_body.index(pin_call) < start_body.index(ensure_call)
+    assert start_body.index(ensure_call) < start_body.index(config_check)
 
     syntax = run(["/bin/sh", "-n", str(ARIA2_SCRIPT)], os.environ.copy())
     assert syntax.returncode == 0, syntax.stderr
