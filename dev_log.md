@@ -1,3 +1,10 @@
+## 2026-12-07 15:45 CST (UTC+8) — Normalize storage-safe-remove descriptor contract
+
+- USB storage exact-head run #47773293788 on `b4be97c9a6504c3a9a23e1a13832f830db41b826` passed the complete storage caller-graph checker but failed the final `check_storage_safe_remove.py` guard. The production `create_mp_link_impl()` correctly opens `/media` with `O_NOFOLLOW`; only the checker expected all arguments on one physical line.
+- Normalize whitespace for that single descriptor-open expression. This preserves the no-follow, directory-only and read-only assertions and does not modify firmware source or weaken coverage. The exact-head rerun and dependent checks are pending on THIS COMMIT.
+
+---
+
 ## 2026-12-07 15:34 CST (UTC+8) — Normalize removable-media root source contract
 
 - Exact main push USB storage workflow #47771145292 failed in the whole-caller-graph checker after all preceding storage, Aria, Transmission, Optware, MTD and hotplug regressions passed. The failing assertion compared a multi-line `open("/media", ...)` call as a contiguous literal; the production call was correct and only differed by line wrapping.

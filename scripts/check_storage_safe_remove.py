@@ -2529,7 +2529,7 @@ require("storage_nfs_export_parse_mount_line(" in mount_link and
 require("path_len >= (int)sizeof(target_path)" in mount_link and
         "ENAMETOOLONG" in mount_link,
         "overlong media database paths must produce ENAMETOOLONG")
-require('open("/media", O_RDONLY | O_DIRECTORY | O_NOFOLLOW)' in mount_link and
+require('open("/media",O_RDONLY|O_DIRECTORY|O_NOFOLLOW)' in "".join(mount_link.split()) and
         "openat(media_directory_fd, mount_name," in mount_link and
         "O_RDONLY | O_DIRECTORY | O_NOFOLLOW" in mount_link and
         "storage_media_link_open_target_directory_at(" in mount_link and
