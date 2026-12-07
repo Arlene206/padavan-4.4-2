@@ -2525,8 +2525,8 @@ require("fstatat(directory_fd, entry->d_name, &before" in tree_permissions and
         "openat(directory_fd, entry->d_name, flags)" in tree_permissions and
         "O_NOFOLLOW" in tree_permissions and
         "fstat(child_fd, &opened)" in tree_permissions and
-        "opened.st_ino != before.st_ino" in tree_permissions_compact and
-        "opened.st_dev != before.st_dev" in tree_permissions_compact and
+        "opened.st_ino!=before.st_ino" in tree_permissions_compact and
+        "opened.st_dev!=before.st_dev" in tree_permissions_compact and
         "S_ISLNK(before.st_mode)" in tree_permissions and
         "before.st_nlink > 1" in tree_permissions and
         "opened.st_nlink > 1" in tree_permissions and

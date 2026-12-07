@@ -27,8 +27,8 @@
 
 ## Verification boundary
 
-- Previous stable storage/Transmission/XY-C1 validation applies to `0c1f72f066a6ccb1a3602446390e0a9e5da93424`, not current main. Its follow-up NVRAM test fixture delimiter was fixed on `5dc889e655bfbf02651198e2796d7b9752fa2334`.
-- A subsequent change integrated the descriptor-relative recursive permission walker, rc applet and Transmission/Aria launcher calls, with the host regression and CI wiring. Source review then caught that the helper had landed inside `main()`; the current commit moves it to file scope before `main()`. Exact-head CI must validate this corrected layout before accepting the feature.
+- Parent `0c1f72f066a6ccb1a3602446390e0a9e5da93424`: USB storage #47778412982 PASS; Transmission executable identity lifecycle #47778413213 PASS; XY-C1 Firmware Validation #47778413167 PASS; AI handoff #47778413203 PASS; MiniUPnP select #47778413158 PASS; 802.1x #47778413089 PASS; MiniUPnP UDP #47778413292 PASS; MiniUPnP NFQUEUE #47778413318 PASS; Process lifecycle #47778413289 PASS. NVRAM fixture sed delimiter fixed on `5dc889e655bfbf02651198e2796d7b9752fa2334`; exact-head rerun after later changes remains to be checked.
+- A descriptor-relative recursive permission walker, rc applet and Transmission/Aria call sites have been integrated with a host regression and CI step. Follow-up code review moved the applet helper to file scope before `main()`; the checker was then corrected to compare whitespace-normalized inode/device tokens. Current-head Actions are not yet accepted until their exact SHA is inspected.
 - MIPS/uClibc build and physical-router behavior remain unverified. L4 is **NOT VERIFIED**.
 
 # Cross-session execution mandate

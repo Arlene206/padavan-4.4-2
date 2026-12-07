@@ -1,3 +1,10 @@
+## 2026-12-07 13:18 CST (UTC+8) — Correct normalized C checker expressions
+
+- Static-review follow-up: the new storage permission checker normalizes header whitespace into `tree_permissions_compact`, but two inode/device assertions still searched that compact string with embedded spaces. Those expressions could never match and would fail the checker even when source code was correct. Match the normalized tokens (`opened.st_ino!=before.st_ino` and `opened.st_dev!=before.st_dev`) instead.
+- This is checker-only; exact current-head workflow must confirm it and the file-scope rc applet layout.
+
+---
+
 ## 2026-12-07 13:05 CST (UTC+8) — Keep rc applet helper at file scope
 
 - Follow-up source review caught an integration-placement defect: the new `storage_tree_permissions_main()` helper had been inserted adjacent to the applet dispatch inside `main()`, rather than at file scope. Move the complete helper before `main()` while keeping the `storage_tree_permissions` dispatch inside the storage-enabled command chain. This is required for standard C compilation and is not a functional redesign.
