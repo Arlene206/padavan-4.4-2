@@ -95,7 +95,7 @@
 
 --- /dev/null
 +++ b/src/PinnedPath.h
-@@ -0,0 +1,405 @@
+@@ -0,0 +1,414 @@
 +/* <!-- copyright */
 +/*
 + * aria2 - The high speed download utility
@@ -132,14 +132,23 @@
 +  if (path.compare(0, configPrefix.size(), configPrefix) == 0) {
 +    rootFd = 7;
 +    relative = path.substr(configPrefix.size());
-+    if (relative.compare(0, 2, "./") == 0) {
++    while (relative.compare(0, 2, "./") == 0) {
 +      relative.erase(0, 2);
++    }
++    if (relative == ".") {
++      relative.clear();
 +    }
 +    return 0;
 +  }
 +  if (path.compare(0, downloadPrefix.size(), downloadPrefix) == 0) {
 +    rootFd = 9;
 +    relative = path.substr(downloadPrefix.size());
++    while (relative.compare(0, 2, "./") == 0) {
++      relative.erase(0, 2);
++    }
++    if (relative == ".") {
++      relative.clear();
++    }
 +    return 0;
 +  }
 +  return -2;

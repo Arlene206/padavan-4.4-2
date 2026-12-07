@@ -1,3 +1,12 @@
+## 2026-12-07 — Normalize pinned descriptor-root aliases
+
+- Auditing Aria2's actual service path variables found the config and download roots are represented as `/proc/self/fd/7/.` and `/proc/self/fd/9/.`, while `decodePath()` only stripped a leading `./` when followed by another component. For the exact root path, the decoded relative string remained `.`, so `statFile()` fell into `openParent()` and rejected it as an invalid component instead of returning the pinned directory's metadata.
+- Normalize leading current-directory components in both fd7 and fd9 paths, and map a remaining `.` to an empty relative path. `statFile()` then fstats the pinned root; mutation/open-parent APIs continue to reject the root itself with `EISDIR`.
+- Added regression checks against both actual descriptor roots, comparing device/inode metadata to `fstat(7/9)`, plus an assertion that `openParent(root)` fails closed with `EISDIR`.
+- Parent main: `f17ec0fd9050fa4652e53eea69e7f43037ac8ab5`. At the last exact-head check, Aria2 patch application had passed and upstream compile was still in progress (run #47862450164); root-alias regression and MIPS/uClibc cross-link are pending on the new commit. L3 firmware/TRX and L4 physical-router validation remain NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Guard the shared Aria2 opener on supported platforms
 
 - `PinnedPath.h` intentionally declares its helpers only on Linux, while macOS also defines `O_NOFOLLOW` and `O_DIRECTORY`. After consolidating `AbstractDiskWriter` onto `pinnedpath::openFile()`, the old broad guards would still compile the wrapper and its call sites on non-Linux systems where the namespace is absent.

@@ -369,6 +369,38 @@ int main(int argc, char** argv)
 
     struct stat linkStat, targetStat, danglingStat, regularStat, hardlinkStat, parentStat;
     struct stat downloadLinkStat, downloadParentStat, downloadHardlinkStat;
+    struct stat configRootStat, configPathStat, downloadRootStat, downloadPathStat;
+    if (fstat(7, &configRootStat) < 0 ||
+        aria2::pinnedpath::statFile("/proc/self/fd/7/.", &configPathStat) < 0 ||
+        !S_ISDIR(configPathStat.st_mode) ||
+        configRootStat.st_dev != configPathStat.st_dev ||
+        configRootStat.st_ino != configPathStat.st_ino)
+        return 21;
+    if (fstat(9, &downloadRootStat) < 0 ||
+        aria2::pinnedpath::statFile("/proc/self/fd/9/.", &downloadPathStat) < 0 ||
+        !S_ISDIR(downloadPathStat.st_mode) ||
+        downloadRootStat.st_dev != downloadPathStat.st_dev ||
+        downloadRootStat.st_ino != downloadPathStat.st_ino)
+        return 22;
+
+    int rootParentFd = -1;
+    std::string rootLeaf;
+    errno = 0;
+    if (aria2::pinnedpath::openParent("/proc/self/fd/7/.", false,
+                                      rootParentFd, rootLeaf) == 0) {
+        close(rootParentFd);
+        return 23;
+    }
+    if (errno != EISDIR) return 24;
+
+    errno = 0;
+    if (aria2::pinnedpath::openParent("/proc/self/fd/9/.", false,
+                                      rootParentFd, rootLeaf) == 0) {
+        close(rootParentFd);
+        return 25;
+    }
+    if (errno != EISDIR) return 26;
+
     if (aria2::pinnedpath::statFile(argv[1], &linkStat) < 0 ||
         !S_ISLNK(linkStat.st_mode)) return 5;
     if (stat(argv[2], &targetStat) < 0 || !S_ISREG(targetStat.st_mode))
