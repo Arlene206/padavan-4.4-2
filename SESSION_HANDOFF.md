@@ -3,7 +3,7 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Live `main`: THIS COMMIT, parent `f2ab3f1b85d60982a24a8ba46552b176aadc60dd`. The previous commit adds first-errno propagation to the RC service-stop aggregators; this follow-up synchronizes affected source-contract assertions and rotates the root development log.
+- Live `main` at handoff parent: `9c40aabc626ad118e1aa88dde43d54f2cfb6d42d`; frozen `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
 - No local checkout/compiler is available. Local C compilation/execution is NOT RUN. Physical-router boot/flash L4 is NOT VERIFIED.
 - Legacy PR #1 is closed/unmerged; do not port its superseded CA/HMAC work.
@@ -40,6 +40,8 @@
 - On `f2ab3f1b85d60982a24a8ba46552b176aadc60dd`, Process inventory #47748802363 passed. The dependent Process/source workflows recorded checker-only failures for stale call strings; XY-C1 #47748802488 was last observed with Build in progress and TRX/artifact pending. Re-poll the parent run, but never transfer its result to THIS COMMIT.
 - Preserve the exact source SHA for all Build/TRX/artifact claims. Physical-router L4 remains NOT VERIFIED.
 
+- Latest current-head Actions (9c40aabc626ad118e1aa88dde43d54f2cfb6d42d): AI handoff documentation contract #47749930236: completed/success; XY-C1 Firmware Validation #47749930560: completed/success.
+- No local firmware build or physical-router boot/flash is claimed for the latest source changes.
 # Cross-session execution mandate
 
 Recover once, then execute. Use one atomic main commit for each logical multi-file slice: create all blobs, one complete Git tree and one parented commit, then update main with `force:false` and `expected_sha` equal to the fetched parent. Never force-push or modify the frozen backup. On PASS continue; on FAIL inspect the job log and repair; on PENDING continue independent tasks. Do not ask what to do next.
@@ -50,8 +52,7 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Exact first action for the next GPT
 
-1. Confirm the new main SHA and unchanged frozen backup; fetch exact-head runs for Process lifecycle, AI handoff, networkmap, detect_link, detect_internet, GPIO, ZeroTier, VPN, HTTPD, AliyunDrive, storage-hotplug and XY-C1.
-2. Inspect every failed job's final traceback; correct remaining stale source assertions or genuine C/test regressions.
-3. Re-poll the parent `f2ab3f1b85d60982a24a8ba46552b176aadc60dd` XY-C1 run #47748802488. Build, TRX verification and artifact upload must all pass on the same production-source SHA before claiming L3.
-4. After these contracts pass, continue a distinct source-backed service lifecycle error-path review or the pending AliDDNS keeper argv/same-PID execve slice; inspect current main before acting to avoid duplicate work.
-5. Keep the frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807` read-only. Use complete-tree commits with non-forced expected-SHA updates only.
+1. Re-read live main and frozen backup; the last verified main parent for this handoff is `9c40aabc626ad118e1aa88dde43d54f2cfb6d42d`, and backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+2. Check exact-SHA AliDDNS, SCUT watchcat, process-lifecycle inventory, AI handoff and XY-C1 Actions; inspect failed logs and distinguish host-only success from firmware Build/TRX/artifact.
+3. Continue concrete process-identity defects; never use `test -s` as a procfs cmdline content check; preserve UNKNOWN for incomplete metadata.
+4. Use one complete tree/commit per multi-file slice, expected-SHA non-forced updates to main, and keep backup read-only.
