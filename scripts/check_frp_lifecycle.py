@@ -437,6 +437,13 @@ require("readlink" not in source and "READLINK_CALLS=0" in test and
         "FRP process matching invoked unavailable readlink" in test and
         "READLINK_CALLS=0" in stop_test and "FRP_MATCH_REUSE_PID" in stop_test,
         "FRP process and stop regressions must avoid readlink and retain PID-reuse coverage")
+require("readlink" not in copy_scripts and
+        "copyscripts_ca_link_target_found=0" in copy_scripts and
+        '"$copyscripts_ca_entry" -ef "$copyscripts_ca_candidate"' in copy_scripts and
+        "COPYSCRIPTS_TEST_READLINK_CALLS=0" in copy_scripts_test and
+        '"$tmp/valid-dest/certs/12345678.0" -ef "$tmp/valid-dest/certs/hash-target.pem"' in copy_scripts_test and
+        '"$COPYSCRIPTS_TEST_READLINK_CALLS" -eq 0' in copy_scripts_test,
+        "CApath validation must avoid disabled BusyBox readlink and prove links resolve to staged regular files")
 require("# CONFIG_MKTEMP is not set" in busybox_config and "CONFIG_MKTEMP=y" not in busybox_config,
         "target BusyBox intentionally omits mktemp; FRP runtime must not depend on it")
 require("mktemp" not in source and "mktemp" not in frp_template,

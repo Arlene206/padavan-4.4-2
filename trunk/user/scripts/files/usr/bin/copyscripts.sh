@@ -154,20 +154,21 @@ install_ca_trust_store() {
 		for copyscripts_ca_entry in "$copyscripts_ca_stage_certs"/* "$copyscripts_ca_stage_certs"/.[!.]* "$copyscripts_ca_stage_certs"/..?*; do
 			[ -e "$copyscripts_ca_entry" ] || [ -L "$copyscripts_ca_entry" ] || continue
 			if [ -L "$copyscripts_ca_entry" ]; then
-				copyscripts_ca_link_target=$(readlink "$copyscripts_ca_entry") || {
-					logger -t "启动脚本" "无法读取 CA 哈希链接目标：$copyscripts_ca_entry"
-					copyscripts_ca_install_status=1
-					break
-				}
-				case "$copyscripts_ca_link_target" in
-					""|/*|*/*|.|..)
-						logger -t "启动脚本" "拒绝指向 CA 目录外部的哈希链接：$copyscripts_ca_entry"
-						copyscripts_ca_install_status=1
+				# BusyBox READLINK is disabled in this firmware. Resolve identity
+				# without reading link text: a CApath link must refer to one of
+				# the staged, non-symlink regular certificate files.
+				copyscripts_ca_link_target_found=0
+				for copyscripts_ca_candidate in "$copyscripts_ca_stage_certs"/* "$copyscripts_ca_stage_certs"/.[!.]* "$copyscripts_ca_stage_certs"/..?*; do
+					[ -e "$copyscripts_ca_candidate" ] || continue
+					[ -L "$copyscripts_ca_candidate" ] && continue
+					[ -f "$copyscripts_ca_candidate" ] || continue
+					if [ "$copyscripts_ca_entry" -ef "$copyscripts_ca_candidate" ]; then
+						copyscripts_ca_link_target_found=1
 						break
-						;;
-				esac
-				if [ -L "$copyscripts_ca_stage_certs/$copyscripts_ca_link_target" ] || [ ! -f "$copyscripts_ca_stage_certs/$copyscripts_ca_link_target" ]; then
-					logger -t "启动脚本" "CA 哈希链接目标不是目录内的普通文件：$copyscripts_ca_entry"
+					fi
+				done
+				if [ "$copyscripts_ca_link_target_found" -ne 1 ]; then
+					logger -t "启动脚本" "CA 哈希链接必须指向暂存目录内的普通证书文件：$copyscripts_ca_entry"
 					copyscripts_ca_install_status=1
 					break
 				fi

@@ -16,6 +16,12 @@ logger()
 {
 	:
 }
+COPYSCRIPTS_TEST_READLINK_CALLS=0
+readlink()
+{
+	COPYSCRIPTS_TEST_READLINK_CALLS=$((COPYSCRIPTS_TEST_READLINK_CALLS + 1))
+	return 127
+}
 . "$tmp/ca-function.sh"
 
 mkdir -p "$tmp/valid-root/certs"
@@ -45,7 +51,7 @@ install_ca_trust_store
 [ "$(cat "$tmp/valid-dest/certs/ca-certificates.crt")" = "replacement CA bundle" ]
 [ -f "$tmp/valid-dest/certs/hash-target.pem" ]
 [ -L "$tmp/valid-dest/certs/12345678.0" ]
-[ "$(readlink "$tmp/valid-dest/certs/12345678.0")" = "hash-target.pem" ]
+[ "$tmp/valid-dest/certs/12345678.0" -ef "$tmp/valid-dest/certs/hash-target.pem" ]
 [ "$(stat -c %a "$tmp/valid-dest/certs")" = "$valid_certs_mode" ]
 [ "$(find "$tmp/valid-dest" -maxdepth 1 -type d -name '.ca-trust-stage.*' | wc -l)" -eq 0 ]
 
@@ -181,7 +187,12 @@ grep -Fq 'if ! install_ca_trust_store; then' "$copyscripts"
 grep -Fq 'cleanup_ca_trust_stage "$copyscripts_ca_stage_dir"' "$copyscripts"
 grep -Fq 'tar -xzpf "$copyscripts_cert_archive" -C "$copyscripts_ca_stage_contents"' "$copyscripts"
 grep -Fq 'mv -fT "$copyscripts_ca_entry" "$copyscripts_ca_destination"' "$copyscripts"
-grep -Fq 'copyscripts_ca_link_target=$(readlink "$copyscripts_ca_entry")' "$copyscripts"
+grep -Fq 'copyscripts_ca_link_target_found=0' "$copyscripts"
+grep -Fq '"$copyscripts_ca_entry" -ef "$copyscripts_ca_candidate"' "$copyscripts"
+[ "$COPYSCRIPTS_TEST_READLINK_CALLS" -eq 0 ] || {
+	echo "CA trust-store installer invoked unavailable BusyBox readlink" >&2
+	exit 1
+}
 grep -Fq 'mv -fT "$copyscripts_ca_entry" "$copyscripts_ca_destination"' "$copyscripts"
 grep -Fq 'copyscripts_ca_status=1' "$copyscripts"
 grep -Fq 'copyscripts_seed_status=0' "$copyscripts"
