@@ -1,3 +1,11 @@
+## 2026-12-07 — Align Aria storage source contract with root hook validation
+
+- USB #47811720328 on `c7ccb26854efabc4560a09e8455faa5090563fd0` passed earlier hotplug/storage regressions, then the Aria path symlink test failed its source-order assertion with an empty line number. The c7 production change split the previous one-line RPC/log condition across multiple lines and inserted the privileged event-hook guard, while this older test still searched for the obsolete exact string.
+- Match the new first condition line and explicitly require the privileged-hook validator in the expected operation list. This updates the stale test contract; it does not relax the production policy.
+- USB #47811720328 did not reach the combined launcher/BusyBox ash step. Re-run storage CI on this follow-up SHA before treating the event-hook tests as accepted.
+
+---
+
 ## 2026-12-07 — Reject privileged Aria2 event hooks from removable config
 
 - Parent main 69dcd4b0104a50f8109771227877a2f313a40a07 retained Aria2's removable-volume config as the source of startup options while selecting root execution whenever HTTPS mode is enabled. aria2 1.37.0 supports startup event hooks (on-download-start/pause/stop/complete/error and on-bt-download-complete) that execute configured commands; a removable config could therefore make the HTTPS/root daemon run attacker-selected code.

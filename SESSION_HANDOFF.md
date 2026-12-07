@@ -6,6 +6,7 @@
 - Frozen archive branch backup/pre-plugin-overhaul-2026-11-14 remains at 72f4f157a084f8184b9597ca5bf334b8080e5807; sentinel checked previously, do not modify/delete. PR #1 is closed/unmerged historical AliDDNS work.
 - Latest parent hardens descriptor inheritance: do not pass BusyBox start-stop-daemon -b/--background through storage_file_ops_exec, because its background path closes extra descriptors. The shared launcher fixture rejects those flags.
 - Exact-parent Actions on 69dcd4b0104a50f8109771227877a2f313a40a07: USB storage #47810807871 PASS; storage-file no-follow #47810807802 PASS; process inventory #47810807736 PASS; HTTPD #47810807684 PASS; AP/router mode #47810807780 PASS; NVRAM transaction boundary #47810807731 PASS. XY-C1 #47810807685 was IN_PROGRESS at last inspection.
+- On c7ccb26854efabc4560a09e8455faa5090563fd0, Aria process identity, 802.1x, MiniUPnP UDP/select/NFQUEUE, HTTPD, process lifecycle/inventory, storage-file no-follow and AI handoff checks passed. USB #47811720328 failed only at a stale Aria storage source-order assertion; the combined launcher/BusyBox ash checks were skipped. XY-C1 #47811720036 was still in progress at last poll.
 - Aria2 1.37.0 configuration supports command event hooks. HTTPS mode selects SVC_ROOT=1; its config is stored on the removable-media tree. The active slice rejects configured hook commands in root mode only, retaining nobody-mode compatibility.
 - Filesystem compatibility concern remains: automount uses umask=0 for VFAT/exFAT and NTFS-3G fallback; effective chmod semantics on ANTFS/UFSD are unverified. Keep private-mode checks fail-closed.
 - No local MIPS/uClibc toolchain or physical router is available. Do not claim L3/L4 without exact artifact/hardware evidence.
@@ -29,7 +30,7 @@
 
 ## Verification boundary
 
-- L1: parent source reviewed; new shell/test changes require exact-head Actions. No local shell execution is available.
+- L1: c7 production hook guard is implemented, but test acceptance is incomplete because USB #47811720328 stopped at an outdated source-order assertion. This follow-up aligns the test contract; no local shell execution is available.
 - L2: parent 69dcd4b0104a50f8109771227877a2f313a40a07 USB #47810807871, storage-file #47810807802, process inventory #47810807736, HTTPD #47810807684, AP/router #47810807780 and NVRAM #47810807731 passed; XY-C1 #47810807685 was still in progress. New commit's exact-SHA workflows are pending.
 - L3: NOT VERIFIED — no complete current MIPS/uClibc firmware/TRX result.
 - L4: NOT VERIFIED — no physical router validation.
@@ -44,6 +45,6 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Exact first action for the next GPT
 
-1. Read live main and inspect the exact-head USB run. It must execute all six privileged Aria2 hook rejections and the unprivileged compatibility case under POSIX sh and firmware BusyBox ash/Optware. On failure, inspect the first causal log and repair it.
+1. Inspect the new exact-head USB run after the Aria source-contract fix. It must execute all six privileged Aria2 hook rejections and the unprivileged compatibility case under POSIX sh and firmware BusyBox ash/Optware. On failure, inspect the first causal log and repair it.
 2. Check exact-head process inventory, HTTPD, AP/router, NVRAM and XY-C1 status; distinguish host validation from firmware/TRX artifacts.
 3. Continue Aria session-input/save-session and DHT persistence review, plus Transmission resume/torrents/blocklists/settings path behavior. Preserve private-mode fail-closed checks and nobody compatibility. Main-only atomic tree/commit updates, force:false, expected SHA; frozen backup untouched.
