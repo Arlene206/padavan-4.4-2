@@ -1,3 +1,13 @@
+## 2026-12-07 — Pin Samba ACL reads to the selected removable volume
+
+- Caller review found `get_permission()` was the remaining pathname-based ACL reader while the surrounding libdisk mutation path already pinned the mounted directory descriptor. A mountpoint replacement between path resolution and ACL open could therefore make a share decision from another volume's metadata.
+- Production commit `c872e40cf9d90cdaee90327fd3add5a9633d939e` now opens the volume directory once and reads `.__<account>_var.txt` with `read_regular_file_nofollow_at()`; missing metadata remains no explicit grant, while other read failures fail closed. The GNU89 regression demonstrates the old pathname following a replacement symlink while the pinned descriptor reads the original ACL.
+- `fc9891a9` corrected C regression escapes; `914f7d7` synchronized the reader-count source contract. Production commit `cab29d67a40b4da6798d97be7491cc92e0831bae` then added an exact shared protocol allowlist and validates `cifs`/`ftp`/`dms` before any mount or ACL lookup.
+- Exact-head libdisk workflow #47760686229 passed the sanitizer regression, disk I/O reader regression and API/source cleanup contract. Exact-head AI handoff #47760686218 and the 802.1x, MiniUPnP, Process, NVRAM and HTTPD checks also passed on `cab29d6...`.
+- Exact-head XY-C1 run #47760686414 remains pending at Build XY-C1 (step 44); detector step 43 passed, TRX verification and artifact upload are pending. No firmware L3 is claimed for this SHA. No local build or physical-router L4 is claimed.
+
+---
+
 ## 2026-12-07 — Validate Samba permission protocol before ACL lookup
 
 - A review of the new descriptor-pinned `get_permission()` path found that it only rejected a null protocol. Unsupported non-null selectors were not rejected at entry: when the account ACL file was absent, the function returned the normal "no explicit grant" result before inspecting the selector; when the file existed, it failed later in protocol-specific parsing. The same invalid API request therefore had different outcomes depending on removable-volume contents.
