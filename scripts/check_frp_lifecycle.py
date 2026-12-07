@@ -659,7 +659,7 @@ require('frp_create_private_stage_dir "$frp_runtime_dir" "frp-config-backup"' in
         "FRP paired-config rollback directory must use the bounded private mkdir allocator")
 publish = function_body(frp_template, "frp_publish_staged_config()")
 require("frp_validate_config_target" in publish and
-        'mv -f "$frp_stage_path" "$frp_config_target"' in publish and
+        'mv -fT "$frp_stage_path" "$frp_config_target"' in publish and
         '[ ! -L "$frp_stage_path" ]' in publish,
         "FRP config publication must reject unsafe targets and atomically rename a private staged file")
 publish_pair = function_body(frp_template, "frp_publish_enabled_configs()")

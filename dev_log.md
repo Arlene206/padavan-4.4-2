@@ -1,3 +1,11 @@
+## 2026-12-07 — Synchronize FRP static contract with target-only rename
+
+- Exact main `d8457e6eee1298a6b1fc78628214395c4cee7c44`: FRP #47931159905 passed the paired config destination-directory race regression and every shell/caller test, then failed only because `scripts/check_frp_lifecycle.py` still required `mv -f` while production correctly uses BusyBox `mv -fT`. Corrected that stale assertion; the new exact-head FRP run must confirm the checker and complete workflow.
+- AI handoff #47931159738 PASS. XY-C1 #47931159829 remains IN_PROGRESS on the unchanged FRP product-source tree; L3 remains pending until Build, TRX verification and artifact upload finish successfully. Other exact-head host siblings (HTTPD, Process inventory, MiniUPnP and 802.1x) have passed or are recorded separately.
+- This is a checker/handoff follow-up only; it does not alter firmware production sources. Backup branch remains frozen and hardware L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Reject FRP config publication into raced directories
 
 - `frp_publish_staged_config()` and `frp_rollback_config_pair()` used plain `mv -f` after validating a configuration leaf. A directory created between validation and rename could be treated as a destination container; publication/rollback could falsely succeed with the config nested inside it and discard the last-good backup.

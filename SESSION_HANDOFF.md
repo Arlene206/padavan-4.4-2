@@ -2,7 +2,7 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; continue on `main` only. Parent before this checkpoint: `77da88d68f314e2ec83ba56d17474e5645492eb1`; it is a documentation-only update over production source SHA `1a8ff39cf44e1ebb401252bf2056e2fc2d428e4d`.
+- Repository: `Arlene206/padavan-4.4-2`; continue on `main` only. Parent before this checker repair: `d8457e6eee1298a6b1fc78628214395c4cee7c44`; this follow-up changes only the static contract checker and handoff record, not firmware product sources.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it. Legacy PR #1 is closed and unmerged.
 - Parent exact-head CI: AI handoff #47929844511 failed because the parent removed this required `## Current repository state` heading; MiniUPnP select/UDP/NFQUEUE and 802.1x runs passed. This checkpoint restores the heading; inspect the new exact-head AI handoff run.
 - Exact source SHA `1a8ff39cf44e1ebb401252bf2056e2fc2d428e4d` XY-C1 #47928331409 completed SUCCESS, including Build, TRX verification and artifact upload. That L3 evidence applies to the pre-FRP-change source tree; the FRP production change in this checkpoint requires its own exact-SHA XY-C1 Build/TRX/artifact verification.
@@ -14,7 +14,7 @@
 
 - `frp_publish_staged_config()` and paired-config rollback used plain `mv -f` after checking a leaf path. If a directory appeared at the destination after validation, `mv` could treat it as a container, move the config inside it, and return success; rollback could similarly move a recovery file into the directory and then delete the backup.
 - Use BusyBox-supported `mv -fT` for staged publication and both recovery restores, so a directory target is a hard failure. The FRP config regression injects a directory at the second paired destination after preflight and verifies first-file rollback plus retention of the only remaining backup.
-- Exact-head FRP lifecycle and XY-C1 checks for the commit containing this checkpoint are pending. Do not claim L3 until Build, TRX verification and artifact upload all pass on that exact source SHA.
+- Exact SHA `d8457e6eee1298a6b1fc78628214395c4cee7c44`: FRP #47931159905 ran every shell and caller regression successfully, including the destination-directory race test, then failed only because the source-contract checker still expected the old `mv -f` spelling. This checker-only follow-up changes that assertion to `mv -fT`; recheck its exact-head FRP run. AI handoff #47931159738 PASS. XY-C1 #47931159829 remains IN_PROGRESS; do not claim L3 until Build, TRX verification and artifact upload all pass for the unchanged FRP product-source tree.
 
 
 ### AdGuardHome procfs cmdline identity — exact host and firmware verification complete
@@ -184,8 +184,8 @@
 
 ## Exact first action for the next GPT
 
-1. Query live `main` HEAD and inspect that exact commit's push Actions. Require the FRP lifecycle workflow and AI handoff documentation workflow to pass; inspect logs and repair any failure. Other checks may remain pending while independent work proceeds.
-2. Require XY-C1 firmware-input detection, Build, TRX verification and artifact upload to pass for the FRP production-source commit before claiming L3. The prior L3 at `1a8ff39cf44e1ebb401252bf2056e2fc2d428e4d` does not cover the changed FRP source.
+1. Inspect the exact-head FRP lifecycle rerun after the checker assertion repair; its previous #47931159905 passed all shell/caller regressions, including the injected directory race, but failed at the obsolete static `mv -f` assertion. AI handoff #47931159738 already PASS.
+2. Poll XY-C1 #47931159829 for source SHA `d8457e6eee1298a6b1fc78628214395c4cee7c44`. Require firmware-input detection, Build, TRX verification and artifact upload all SUCCESS before claiming L3 for the FRP product-source change.
 3. Continue a distinct caller-backed P2 privileged-storage/configuration audit. Keep backup `backup/pre-plugin-overhaul-2026-11-14` frozen at `72f4f157a084f8184b9597ca5bf334b8080e5807`; physical-router and mounted-filesystem L4 remain NOT VERIFIED.
 
 # Cross-session execution mandate
