@@ -23,7 +23,7 @@ VOLUME_ROOT="$MEDIA_ROOT/volume"
 STORAGE_ROOT="$VOLUME_ROOT/aria"
 MANAGED_LINK="$TMP_DIR/managed-aria"
 OUTSIDE="$TMP_DIR/outside"
-mkdir -p "$STORAGE_ROOT" "$OUTSIDE"
+mkdir -p "$STORAGE_ROOT" "$OUTSIDE" "$VOLUME_ROOT/Downloads"
 printf '%s\n' outside-sentinel > "$OUTSIDE/sentinel"
 ln -s "$STORAGE_ROOT" "$MANAGED_LINK"
 
@@ -43,6 +43,56 @@ ln -s "$STORAGE_ROOT" "$MANAGED_LINK"
     rm "$STORAGE_ROOT" || exit 1
     mv "$VOLUME_ROOT/aria-original" "$STORAGE_ROOT" || exit 1
 ) || fail "pinned media root followed a replaced storage leaf"
+
+# The config and sibling Downloads folders are pinned independently from the
+# C-published service root. Replacing either visible name after pinning must
+# not redirect writes performed through the inherited directory descriptors.
+(
+    DIR_LINK="$MANAGED_LINK"
+    aria_require_storage_root "$MEDIA_ROOT" || exit 1
+    aria_pin_start_directories || exit 1
+    [ "$DIR_CFG" = "/proc/self/fd/9/." ] || exit 1
+    [ "$DIR_DL1" = "/proc/self/fd/10/." ] || exit 1
+
+    mv "$STORAGE_ROOT/config" "$STORAGE_ROOT/config-original" || exit 1
+    ln -s "$OUTSIDE" "$STORAGE_ROOT/config" || exit 1
+    printf '%s\\n' pinned-config > "$DIR_CFG/pinned-marker" || exit 1
+    [ -f "$STORAGE_ROOT/config-original/pinned-marker" ] || exit 1
+    [ ! -e "$OUTSIDE/pinned-marker" ] || exit 1
+    rm "$STORAGE_ROOT/config" || exit 1
+    mv "$STORAGE_ROOT/config-original" "$STORAGE_ROOT/config" || exit 1
+
+    mv "$VOLUME_ROOT/Downloads" "$VOLUME_ROOT/Downloads-original" || exit 1
+    ln -s "$OUTSIDE" "$VOLUME_ROOT/Downloads" || exit 1
+    printf '%s\\n' pinned-download > "$DIR_DL1/pinned-marker" || exit 1
+    [ -f "$VOLUME_ROOT/Downloads-original/pinned-marker" ] || exit 1
+    [ ! -e "$OUTSIDE/pinned-marker" ] || exit 1
+    rm "$VOLUME_ROOT/Downloads" || exit 1
+    mv "$VOLUME_ROOT/Downloads-original" "$VOLUME_ROOT/Downloads" || exit 1
+) || fail "pinned config/download descriptors followed replaced directory names"
+
+# A missing sibling Downloads directory retains the legacy private fallback
+# below /mnt/aria, but that fallback must also be pinned.
+rm -rf "$VOLUME_ROOT/Downloads"
+(
+    DIR_LINK="$MANAGED_LINK"
+    aria_require_storage_root "$MEDIA_ROOT" || exit 1
+    aria_pin_start_directories || exit 1
+    [ "$DIR_DL1" = "/proc/self/fd/10/." ] || exit 1
+    [ -d "$STORAGE_ROOT/downloads" ] || exit 1
+    printf '%s\\n' fallback > "$DIR_DL1/fallback-marker" || exit 1
+    [ -f "$STORAGE_ROOT/downloads/fallback-marker" ] || exit 1
+) || fail "pinned downloads fallback was not safely provisioned"
+
+# A pre-existing symlinked child directory is rejected rather than followed.
+ln -s "$OUTSIDE" "$STORAGE_ROOT/config"
+if (
+    DIR_LINK="$MANAGED_LINK"
+    aria_require_storage_root "$MEDIA_ROOT" && aria_pin_start_directories
+); then
+    fail "symlinked config directory was accepted"
+fi
+rm "$STORAGE_ROOT/config"
 
 expect_storage_root_rejected()
 {
@@ -131,10 +181,11 @@ config_guard_line=$(grep -n -F 'aria_validate_file_path "$FILE_CONF"' "$SCRIPT" 
 [ -n "$root_guard_line" ] && [ "$root_guard_line" -lt "$config_guard_line" ] || fail "managed root must be pinned before storage config operations"
 
 for expected in \
-    'aria_require_dir "$DIR_CFG"' \
-    'aria_require_dir "$DIR_DL1"' \
+    'aria_pin_start_directories' \
     'aria_validate_file_path "$FILE_CONF"' \
-    'aria_validate_file_path "$FILE_LIST"'; do
+    'aria_validate_file_path "$FILE_LIST"' \
+    'DIR_CFG="/proc/self/fd/9/."' \
+    'DIR_DL1="/proc/self/fd/10/."'; do
     grep -F "$expected" "$SCRIPT" >/dev/null || fail "missing production guard: $expected"
 done
 config_guard_line=$(grep -n -F 'aria_validate_file_path "$FILE_CONF"' "$SCRIPT" | cut -d: -f1)

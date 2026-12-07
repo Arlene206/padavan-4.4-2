@@ -1,3 +1,11 @@
+## 2026-12-07 16:02 CST (UTC+8) — Pin Aria config and download directories
+
+- Aria already pinned the C-published `/mnt/aria` root on fd 8, but then returned to pathname-based `config` and `Downloads` children. A removable-volume writer could replace those leaf names after validation and redirect privileged file/permission operations.
+- Open and retain the volume-root descriptor, verify its `aria` child is the exact fd-8 inode, then independently pin the config directory on fd 9 and the selected sibling-Downloads or in-root fallback directory on fd 10. Require canonical path, post-open inode identity and same-device checks; reject symlinked Downloads/config directories. Legacy selection of an existing sibling `Downloads` folder and fallback creation under `/mnt/aria/downloads` is preserved.
+- Extended `storage_path_symlink.sh` with rename-and-replacement-symlink regressions for both descriptors, fallback provisioning and a pre-existing config symlink. Exact-head USB storage and XY-C1 Actions are pending; no local firmware/toolchain or router is available, so L3/L4 are NOT VERIFIED.
+
+---
+
 ## 2026-12-07 15:45 CST (UTC+8) — Normalize storage-safe-remove descriptor contract
 
 - USB storage exact-head run #47773293788 on `b4be97c9a6504c3a9a23e1a13832f830db41b826` passed the complete storage caller-graph checker but failed the final `check_storage_safe_remove.py` guard. The production `create_mp_link_impl()` correctly opens `/media` with `O_NOFOLLOW`; only the checker expected all arguments on one physical line.
