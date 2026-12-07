@@ -4162,10 +4162,20 @@ jobs:
           assert "samba_config_value_is_safe(p_workgroup)" in service_config
           assert "samba_config_value_is_safe(p_computer_name)" in service_config
 
-          # The FTP banner is emitted only after rejecting line controls/escapes.
-          banner_guard = source.index("if (!samba_conf_text_is_safe(banner_product)")
-          banner_write = source.index('fprintf(fp, "ftpd_banner=Welcome to %s FTP service.')
-          assert banner_guard < banner_write
+          # The FTP banner is emitted only after rejecting line controls/escapes
+          # and falling back when the checked NVRAM product value is empty.
+          banner_status_guard = ftp_config.index("if (banner_product_status != 0 ||")
+          banner_safety_guard = ftp_config.index(
+              "!samba_conf_text_is_safe(banner_product)", banner_status_guard
+          )
+          banner_empty_guard = ftp_config.index("!*banner_product", banner_safety_guard)
+          banner_write = ftp_config.index(
+              'fprintf(fp, "ftpd_banner=Welcome to %s FTP service.'
+          )
+          assert (
+              banner_status_guard < banner_safety_guard <
+              banner_empty_guard < banner_write
+          )
           print("Samba share/ACL and FTP configuration trust-boundary contracts: OK")
           PY
 

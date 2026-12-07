@@ -1,3 +1,11 @@
+## 2026-12-07 — Repair HTTPD FTP banner source-contract locator
+
+- Exact SHA c2a6877a passed the Samba share-policy, FTP share-mode and passdb regressions, then HTTPD #47924704649 failed because the workflow searched for a standalone safety-predicate if statement.
+- The production writer uses a combined NVRAM-status, unsafe-text and empty-value guard before emitting the banner. The workflow checker now validates that exact guard ordering and the final write within the existing FTP function slice.
+- Workflow/checker-only change; production source is unchanged. Exact-head HTTPD validation required; no local or firmware result is claimed.
+
+---
+
 ## 2026-12-07 — Normalize zerocd return assertions after tight() compaction
 
 - On exact SHA `d181a880`, the shared checker advanced past the normalized usage-prefix assertion but USB modem, Firewall and Process runs then failed at `return EINVAL;`. The checker’s `tight()` helper removes all whitespace, including whitespace between tokens.

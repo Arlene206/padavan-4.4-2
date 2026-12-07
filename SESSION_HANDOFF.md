@@ -11,19 +11,18 @@
 
 ## Active task
 
-### Repair zerocd CLI checker — normalize every source token to tight() output
+### Zerocd CLI source contract — normalized assertions now pass USB/Firewall siblings
 
-- The production fix in `827a7be` is correct: `zerocd_main()` returns `EINVAL` after printing usage when `argc != 3`.
-- `tight()` removes all whitespace, including whitespace inside C string literals and between C tokens. The usage literal normalizes to `Usage:%s[vid][pid]`, and the return statements normalize to `returnEINVAL;` / `return0;`.
-- The first checker repair fixed only the usage prefix. Exact-SHA runs on `d181a880` then passed that assertion but failed at line 2099 because the checker still expected spaced `return EINVAL;`; update both return assertions to the normalized tokens.
-- Exact SHA `d181a880e9fa08870435a628e3e4147f3f1d22e2`: USB modem #47924312137, Firewall Startup #47924312278 and Process fail-closed #47924312260 failed at the same `return EINVAL;` assertion. Their earlier unit/regression steps passed. HTTPD #47924312252 still ran the pre-f57 workflow and failed its stale FTP transaction assertion; f57 updates that workflow. XY-C1 #47924312316 was IN_PROGRESS at last poll; no L3 claim.
-- Parent main for this checker correction: `f57d0a1c4cff9dd0e49ab70fd296c0c04a962da6`. No local test/compile claimed.
+- Production behavior in 827a7be is correct: zerocd_main() returns EINVAL for argc != 3. Checker tokens now match the output of tight(): Usage:%s[vid][pid], returnEINVAL;, and absence of return0;.
+- Exact SHA c2a6877a55fe03d000aec9a56b1d9ca8fa4df4bc: USB modem #47924704895 and Firewall Startup #47924704766 completed SUCCESS; WAN route #47924704476, WAN DHCP #47924704629, AI handoff #47924704550, 802.1x #47924704482 and MiniUPnP select/NFQUEUE also passed. Process fail-closed #47924704545 and XY-C1 #47924704917 were still IN_PROGRESS at checkpoint.
+- HTTPD Authentication #47924704649 FAILED only in the final Samba/FTP source-contract heredoc at line 212: its standalone safety-guard locator was stale. write_vsftpd_conf() actually guards banner_product_status, then the unsafe-text predicate and empty string, before writing ftpd_banner. Workflow checker fix is being committed; production source is unchanged.
+- The separate vsftpd NVRAM transaction-read checker now expects storage_read_transaction_integer_status() and verifies transaction begin/end. No local workflow run or firmware L3 result is claimed.
 
-### HTTPD workflow — synchronize vsftpd transaction source contract
+### HTTPD workflow banner guard source contract — repair stale locator
 
-- Exact SHA `b7709a70d1684e765313c5c9fe257dcc2cf07ff8`, HTTPD Authentication #47921422056 failed at line 40 of the Samba/share contract heredoc. The source checker still expected `storage_read_integer_status(...)`, but the parent `926fb886` correctly changed `write_vsftpd_conf()` to read the entire configuration through one `nvram_transaction` using `storage_read_transaction_integer_status()`.
-- The production source is consistent with the one-generation snapshot contract; the stale workflow assertion was the defect. Update it to assert the transaction-read call plus transaction begin/end, while retaining the other FTP mode and publication assertions.
-- This checker-only synchronization requires exact-SHA HTTPD workflow validation; no product-source change or firmware result is claimed.
+- Exact SHA c2a6877a55fe03d000aec9a56b1d9ca8fa4df4bc, HTTPD Authentication #47924704649 passed the Samba share-policy, FTP share-mode and passdb GNU89 regressions, then failed the source-contract heredoc at line 212 because the old locator expected a standalone safety-predicate if statement.
+- Current write_vsftpd_conf() uses one combined guard: banner_product_status != 0 || !samba_conf_text_is_safe(banner_product) || !*banner_product, followed by the fallback assignment, and only then the banner write. The workflow checker now asserts this full ordering within the already extracted ftp_config slice.
+- This is a workflow-checker-only repair; product source remains unchanged. The next exact-SHA HTTPD run must validate it.
 
 ### Make zerocd SIGTERM handling async-signal-safe — USB host CI PASS; firmware pending
 
@@ -91,6 +90,9 @@
 
 ## Exact verification history
 
+- Exact SHA c2a6877a55fe03d000aec9a56b1d9ca8fa4df4bc: USB modem #47924704895 and Firewall Startup #47924704766 completed SUCCESS; WAN route #47924704476, WAN DHCP #47924704629, AI handoff #47924704550, 802.1x #47924704482 and MiniUPnP select/NFQUEUE also passed. HTTPD Authentication #47924704649 FAILED at the stale banner source locator in the final source-contract heredoc. Process fail-closed #47924704545 and XY-C1 #47924704917 were IN_PROGRESS at checkpoint; no L3 conclusion is available yet.
+
+
 - Exact SHA `d181a880e9fa08870435a628e3e4147f3f1d22e2`: USB modem #47924312137, Firewall Startup #47924312278 and Process fail-closed #47924312260 failed at `check_modem_wan_start_status.py:2099` because the checker compared spaced tokens after `tight()` had removed whitespace; the normalized usage-prefix assertion had passed. HTTPD #47924312252 still used the prior workflow version and failed its stale FTP NVRAM-read assertion; workflow correction is in `f57d0a1c`. XY-C1 #47924312316 was IN_PROGRESS at last poll; no L3 evidence yet.
 
 
@@ -144,10 +146,10 @@
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head Actions for the normalized zerocd source-contract tokens (`Usage:%s[vid][pid]`, `returnEINVAL;`, no `return0;`) and the HTTPD vsftpd transaction-checker update. Require USB modem, Firewall Startup, Process fail-closed and HTTPD regressions to pass.
-2. Check XY-C1 on the latest product-source SHA: firmware-input detection, Build XY-C1, TRX verification and artifact upload must all PASS before L3 can be claimed. The prior exact-head run #47924312316 was IN_PROGRESS at the last poll; do not infer L3.
-3. Investigate any distinct failures from exact-SHA job logs; continue other independent caller-backed network/service-lifecycle or storage/configuration work while Actions are pending.
-4. NVRAM transaction boundary #47920786984 on parent `926fb886` completed SUCCESS. The same parent’s VSFTPD configuration-publication regression #47920786892 passed.
+1. Check Process fail-closed #47924704545 and XY-C1 #47924704917 for the exact c2a6877a55fe03d000aec9a56b1d9ca8fa4df4bc; inspect job logs rather than inferring from in-progress status.
+2. Verify the new HTTPD banner-guard source contract and normalized zerocd tokens on the latest exact-main SHA. USB modem #47924704895 and Firewall Startup #47924704766 passed; HTTPD #47924704649 failed only at the stale banner locator, now corrected in the next main commit.
+3. For XY-C1, require firmware-input detection, Build XY-C1, TRX verification and artifact upload to all PASS on a production-source SHA before claiming L3. The latest c2a6877 run had Build/TRX/artifact still in progress at checkpoint; if the detector skips them because this commit only changes CI/checker/docs, record no L3.
+4. Continue a distinct caller-backed network/service-lifecycle or storage/configuration source fix while independent Actions are pending. NVRAM transaction boundary #47920786984 on parent 926fb886 completed SUCCESS; VSFTPD publication #47920786892 on that parent passed.
 5. L4 physical-router and mounted-filesystem behavior remains NOT VERIFIED.
 
 # Cross-session execution mandate
