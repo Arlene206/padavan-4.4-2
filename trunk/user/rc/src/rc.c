@@ -6215,13 +6215,18 @@ storage_file_ops_main(int argc, char **argv)
 			return 0;
 		return errno ? errno : EIO;
 	}
-	if (strcmp(argv[1], "exec") == 0 && argc >= 9 &&
+	if ((strcmp(argv[1], "exec") == 0 ||
+	     strcmp(argv[1], "exec-keep-fds") == 0) && argc >= 9 &&
 	    (strcmp(argv[6], "nobody") == 0 ||
 	     strcmp(argv[6], "current") == 0) &&
 	    strcmp(argv[7], "--") == 0) {
 		int chown_to_nobody = strcmp(argv[6], "nobody") == 0;
+		int preserve_tls_fds = strcmp(argv[1], "exec-keep-fds") == 0;
+		if (preserve_tls_fds && strcmp(argv[5], "-") != 0)
+			return EINVAL;
 		if (storage_file_ops_exec(parent_fd, argv[3], argv[4], argv[5],
-					  chown_to_nobody, &argv[8]) == 0)
+					  chown_to_nobody, preserve_tls_fds,
+					  &argv[8]) == 0)
 			return 0;
 		return errno ? errno : EIO;
 	}

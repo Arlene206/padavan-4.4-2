@@ -452,7 +452,8 @@ fail:
 static inline int
 storage_file_ops_exec(int parent_fd, const char *config_name,
 		      const char *session_name, const char *log_name,
-		      int chown_to_nobody, char **command)
+		      int chown_to_nobody, int preserve_tls_fds,
+		      char **command)
 {
 	int opened[3] = { -1, -1, -1 };
 	int inherited[3] = { 3, 4, 5 };
@@ -460,9 +461,19 @@ storage_file_ops_exec(int parent_fd, const char *config_name,
 	int index;
 
 	if (!config_name || !session_name || !log_name || !command ||
-	    !command[0]) {
+	    !command[0] || (preserve_tls_fds && strcmp(log_name, "-") != 0)) {
 		errno = EINVAL;
 		return -1;
+	}
+	if (preserve_tls_fds) {
+		int flags;
+		int tls_fd;
+		for (tls_fd = 5; tls_fd <= 6; ++tls_fd) {
+			flags = fcntl(tls_fd, F_GETFD);
+			if (flags < 0 ||
+			    fcntl(tls_fd, F_SETFD, flags & ~FD_CLOEXEC) != 0)
+				return -1;
+		}
 	}
 	opened[0] = storage_file_ops_open_for_exec(parent_fd, config_name,
 						   O_RDONLY, 0);
@@ -510,7 +521,7 @@ storage_file_ops_exec(int parent_fd, const char *config_name,
 		if (fcntl(inherited[index], F_SETFD, 0) != 0)
 			goto fail;
 	}
-	if (file_count == 2)
+	if (file_count == 2 && !preserve_tls_fds)
 		(void)close(inherited[2]);
 	for (index = 0; index < file_count; ++index)
 		close(opened[index]);

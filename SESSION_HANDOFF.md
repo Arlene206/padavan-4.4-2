@@ -23,15 +23,15 @@
 
 ### Remove Aria2's HTTPS root execution requirement
 
-- HTTPS was the only reason the launcher selected `SVC_ROOT=1`: it needed to read `/etc/storage/https/server.crt` and `server.key`. The daemon can keep its normal unprivileged identity by opening those fixed credentials before launch and passing inherited read-only descriptors 10/11 to aria2.
+- HTTPS was the only reason the launcher selected `SVC_ROOT=1`: it needed to read `/etc/storage/https/server.crt` and `server.key`. The daemon can keep its normal unprivileged identity by opening those fixed credentials before launch and passing inherited read-only descriptors 5/6 to aria2.
 - HTTPS and HTTP modes now both use `nobody`; root opens the TLS material before `start-stop-daemon -c nobody` execs aria2. The storage helper preserves 10/11 while it installs 3/4/5 for config/session/log. This avoids having to trust removable-media config/session path settings while root.
-- Regressions must prove HTTPS still launches with all six configured hooks under nobody, descriptors 10/11 reach the daemon launcher, and a missing private key fails before daemon invocation. Existing config/session descriptor and no-follow tests remain mandatory.
+- Regressions must prove HTTPS still launches with all six configured hooks under nobody, descriptors 5/6 reach the daemon launcher, and a missing private key fails before daemon invocation. Existing config/session descriptor and no-follow tests remain mandatory.
 - After this slice, review remaining Aria configuration/input-file path behavior and Transmission persistence paths; do not claim all path controls are constrained merely because the daemon is unprivileged.
 
 ## Verification boundary
 
-- L1: the c7 USB failure was a stale source-order assertion and was repaired in 13119eb0117696bb2e78919e2d7d5ee0337341c3; exact-head USB #47812324899 and process inventory #47812324902 passed. This new TLS descriptor/drop-privileges slice requires exact-head regression reruns; no local shell execution is available.
-- L2: parent 69dcd4b0104a50f8109771227877a2f313a40a07 USB #47810807871, storage-file #47810807802, process inventory #47810807736, HTTPD #47810807684, AP/router #47810807780 and NVRAM #47810807731 passed; XY-C1 #47810807685 was still in progress. 13119eb0117696bb2e78919e2d7d5ee0337341c3 exact-head USB #47812324899 passed all storage-hotplug steps including combined POSIX/BusyBox ash launcher tests, process inventory #47812324902 passed, and MiniUPnP UDP/select/NFQUEUE, 802.1x and AI handoff checks passed. New TLS descriptor/drop-privileges commit pending.
+- L1: the c7 USB failure was a stale source-order assertion and was repaired in 13119eb0117696bb2e78919e2d7d5ee0337341c3; exact-head USB #47812324899 and process inventory #47812324902 passed. cb340 TLS descriptor/drop-privileges slice failed in the shell fixture because fd 10/11 redirections are not POSIX; this fix switches to fd 5/6 and an explicit keep-fds mode. No local shell execution is available.
+- L2: parent 69dcd4b0104a50f8109771227877a2f313a40a07 USB #47810807871, storage-file #47810807802, process inventory #47810807736, HTTPD #47810807684, AP/router #47810807780 and NVRAM #47810807731 passed; XY-C1 #47810807685 was still in progress. 13119eb0117696bb2e78919e2d7d5ee0337341c3 exact-head USB #47812324899 passed all storage-hotplug steps including combined POSIX/BusyBox ash launcher tests, process inventory #47812324902 passed, and MiniUPnP UDP/select/NFQUEUE, 802.1x and AI handoff checks passed. cb340eb97a49b1810c3cdd4c71243ce5be8b89cf HTTPS TLS change failed only the USB launcher step at `exec: 10: not found`; all preceding USB steps, Aria executable identity, storage no-follow, HTTPD, MiniUPnP UDP/NFQUEUE/select, process inventory and 802.1x checks passed. The L2 exact-SHA USB test must rerun after fd 5/6 fix.
 - L3: NOT VERIFIED — no complete current MIPS/uClibc firmware/TRX result.
 - L4: NOT VERIFIED — no physical router validation.
 
@@ -45,6 +45,6 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head USB storage regression. Confirm HTTPS runs as `nobody`, TLS certificate/key descriptors 10/11 survive into the start-stop-daemon exec, all six event hooks still work without root, and missing-key failure prevents launch. Investigate the first failing log if any.
+1. Inspect exact-head USB storage regression. Confirm HTTPS runs as `nobody`, TLS certificate/key descriptors 5/6 survive into the start-stop-daemon exec, all six event hooks still work without root, and missing-key failure prevents launch. Confirm the firmware BusyBox ash path executes the POSIX fd 5/6 redirections and the new storage-file CLI mode. Investigate the first failing log if any.
 2. Confirm exact-SHA process inventory, HTTPD, AP/router, NVRAM, and XY-C1 statuses; distinguish host tests from firmware/TRX artifacts.
 3. Continue Aria2 input-file/config path audit and Transmission resume/torrents/blocklists/settings persistence. Main-only atomic tree/commit updates, `force:false`, expected SHA; frozen backup untouched.

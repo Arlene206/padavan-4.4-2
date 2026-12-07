@@ -970,24 +970,28 @@ EOF
 	XDG_CACHE_HOME="$DIR_CFG/.cache"
 	export XDG_CACHE_HOME
 
-	if [ "$aria_https_enabled" -eq 1 ]; then
-		# Open the root-owned TLS credentials before dropping to nobody. The
-		# inherited descriptors let aria2 read them without running as root.
-		if ! exec 10< /etc/storage/https/server.crt; then
-			echo "[FAILED]"
-			logger -t "$SVC_NAME" "Cannot open HTTPS server certificate" >/dev/null 2>&1 || true
-			return 1
-		fi
-		if ! exec 11< /etc/storage/https/server.key; then
-			exec 10<&-
-			echo "[FAILED]"
-			logger -t "$SVC_NAME" "Cannot open HTTPS server private key" >/dev/null 2>&1 || true
-			return 1
-		fi
-		SSL_OPT="--rpc-secure=true --rpc-certificate=/proc/self/fd/10 --rpc-private-key=/proc/self/fd/11"
-	else
-		SSL_OPT=
+	aria_exec_mode=exec
+if [ "$aria_https_enabled" -eq 1 ]; then
+	# Reserve POSIX-shell descriptor slots 5 and 6 for root-opened TLS files.
+	# The storage-file helper explicitly preserves them while it installs
+	# config/session on fd 3/4. fd 5 is not used for logging in HTTPS mode.
+	aria_use_log_fd=0
+	if ! exec 5< /etc/storage/https/server.crt; then
+		echo "[FAILED]"
+		logger -t "$SVC_NAME" "Cannot open HTTPS server certificate" >/dev/null 2>&1 || true
+		return 1
 	fi
+	if ! exec 6< /etc/storage/https/server.key; then
+		exec 5<&-
+		echo "[FAILED]"
+		logger -t "$SVC_NAME" "Cannot open HTTPS server private key" >/dev/null 2>&1 || true
+		return 1
+	fi
+	SSL_OPT="--rpc-secure=true --rpc-certificate=/proc/self/fd/5 --rpc-private-key=/proc/self/fd/6"
+	aria_exec_mode=exec-keep-fds
+else
+	SSL_OPT=
+fi
 
 	if [ "$SVC_ROOT" -eq 0 ] ; then
 		if ! chmod 777 "${DIR_LINK}" || ! /sbin/storage_tree_permissions 7 nobody - ; then
@@ -1020,7 +1024,7 @@ EOF
 		aria_file_owner=current
 	fi
 
-	if "$ARIA_FILE_OPS" exec 7 aria2.conf incomplete.lst "$aria_log_leaf" "$aria_file_owner" -- start-stop-daemon "$@"; then
+	if "$ARIA_FILE_OPS" "$aria_exec_mode" 7 aria2.conf incomplete.lst "$aria_log_leaf" "$aria_file_owner" -- start-stop-daemon "$@"; then
 		if ! aria_wait_started; then
 			echo "[FAILED]"
 			return 1

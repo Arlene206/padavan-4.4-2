@@ -1,3 +1,11 @@
+## 2026-12-07 — Use POSIX descriptor slots for Aria2 HTTPS credentials
+
+- USB run #47813302105 on `cb340eb97a49b1810c3cdd4c71243ce5be8b89cf` reached the launcher regression and failed because Debian `dash` interprets redirections such as `exec 10<file` as an argument to `exec`; POSIX shell redirection numbers are limited to one digit. This was a real production startup defect, not a flaky assertion.
+- Move TLS certificate/key descriptors to fd 5 and fd 6. HTTPS deliberately leaves the ordinary log descriptor unused (custom/default log paths continue through aria2 config); a new explicit `storage_file exec-keep-fds` mode preserves caller-opened fd 5/6 while pinning config/session to fd 3/4. Ordinary `exec` retains its prior close-fd-5 behavior.
+- The HTTPD, storage-file no-follow, process identity, MiniUPnP and 802.1x exact-SHA checks passed on the failed parent run. The full USB launcher and BusyBox ash matrix must rerun on this repair SHA. No local shell or router test is claimed.
+
+---
+
 ## 2026-12-07 — Keep HTTPS Aria2 unprivileged with inherited TLS descriptors
 
 - Aria2 entered root mode solely when HTTPS was enabled so it could read the root-owned server certificate and private key. That left removable-media aria2.conf and incomplete.lst capable of selecting root-level hooks and path writes. Aria2 1.37.0 documents per-download `dir` entries in its input file, which override the global download directory.

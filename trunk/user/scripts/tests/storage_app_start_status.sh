@@ -121,9 +121,9 @@ cat > "$STUB_DIR/start-stop-daemon" <<'EOF'
 fd3_target=$(readlink -f /proc/self/fd/3 2>/dev/null) || exit 87
 [ -f /proc/self/fd/3 ] || exit 88
 if [ "${STORAGE_TEST_HTTP_PROTO:-0}" != 0 ]; then
-	fd10_target=$(readlink -f /proc/self/fd/10 2>/dev/null) || exit 95
-	fd11_target=$(readlink -f /proc/self/fd/11 2>/dev/null) || exit 96
-	[ -r /proc/self/fd/10 ] && [ -r /proc/self/fd/11 ] || exit 97
+	fd5_target=$(readlink -f /proc/self/fd/5 2>/dev/null) || exit 95
+	fd6_target=$(readlink -f /proc/self/fd/6 2>/dev/null) || exit 96
+	[ -r /proc/self/fd/5 ] && [ -r /proc/self/fd/6 ] || exit 97
 fi
 for start_option do
 	case "$start_option" in
@@ -138,8 +138,8 @@ done
 	printf 'start-stop-daemon:%s\n' "$*" >> "$STORAGE_TEST_TRACE_FILE"
 	printf 'start-stop-daemon-fd3=%s\n' "$fd3_target" >> "$STORAGE_TEST_TRACE_FILE"
 	if [ "${STORAGE_TEST_HTTP_PROTO:-0}" != 0 ]; then
-		printf 'start-stop-daemon-fd10=%s\\n' "$fd10_target" >> "$STORAGE_TEST_TRACE_FILE"
-		printf 'start-stop-daemon-fd11=%s\\n' "$fd11_target" >> "$STORAGE_TEST_TRACE_FILE"
+		printf 'start-stop-daemon-fd5=%s\n' "$fd5_target" >> "$STORAGE_TEST_TRACE_FILE"
+		printf 'start-stop-daemon-fd6=%s\n' "$fd6_target" >> "$STORAGE_TEST_TRACE_FILE"
 	fi
 	printf 'start-stop-daemon-home=%s\n' "${HOME:-}" >> "$STORAGE_TEST_TRACE_FILE"
 	printf 'start-stop-daemon-xdg-cache=%s\n' "${XDG_CACHE_HOME:-}" >> "$STORAGE_TEST_TRACE_FILE"
@@ -1345,11 +1345,11 @@ sed -e "s|SVC_PATH=\"/usr/bin/aria2c\"|SVC_PATH=\"$STUB_DIR/aria2c\"|" \
 		echo "Aria HTTPS mode did not drop privileges before daemon exec" >&2
 		exit 1
 	}
-	grep -F "start-stop-daemon-fd10=$ARIA_TLS_CERT_FIXTURE" "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null || {
+	grep -F "start-stop-daemon-fd5=$ARIA_TLS_CERT_FIXTURE" "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null || {
 		echo "Aria HTTPS mode did not inherit its opened certificate descriptor" >&2
 		exit 1
 	}
-	grep -F "start-stop-daemon-fd11=$ARIA_TLS_KEY_FIXTURE" "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null || {
+	grep -F "start-stop-daemon-fd6=$ARIA_TLS_KEY_FIXTURE" "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null || {
 		echo "Aria HTTPS mode did not inherit its opened private-key descriptor" >&2
 		exit 1
 	}
@@ -1399,11 +1399,11 @@ run_aria_https_unprivileged_hook_compatibility()
 			echo "Aria HTTPS event hook was not isolated to nobody: $hook_option" >&2
 			exit 1
 		}
-		grep -F "start-stop-daemon-fd10=$ARIA_TLS_CERT_FIXTURE" "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null || {
+		grep -F "start-stop-daemon-fd5=$ARIA_TLS_CERT_FIXTURE" "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null || {
 			echo "Aria HTTPS event-hook fixture lost certificate fd: $hook_option" >&2
 			exit 1
 		}
-		grep -F "start-stop-daemon-fd11=$ARIA_TLS_KEY_FIXTURE" "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null || {
+		grep -F "start-stop-daemon-fd6=$ARIA_TLS_KEY_FIXTURE" "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null || {
 			echo "Aria HTTPS event-hook fixture lost private-key fd: $hook_option" >&2
 			exit 1
 		}
