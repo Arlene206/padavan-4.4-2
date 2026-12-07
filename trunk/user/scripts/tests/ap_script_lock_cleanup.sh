@@ -329,7 +329,7 @@ printf '%s\n' "$SNIPPET" | grep -Fq '[ -e /tmp/apc.lock ] || [ -L /tmp/apc.lock 
 [ "$(printf '%s\n' "$SNIPPET" | grep -Fc '$(ps)')" -eq 1 ] || {
  echo "AP monitor must use one process snapshot for both worker counts" >&2; exit 1;
 }
-SNIPPET=$(printf '%s\n' "$SNIPPET" | sed 's|rm -f /tmp/apc.lock|rm -f "$APC_LOCK_FILE"|')
+SNIPPET=$(printf '%s\n' "$SNIPPET" | sed 's|/tmp/apc.lock|"$APC_LOCK_FILE"|g')
 run_case()
 {
  state=$1; expected=$2; initial_lock=${3:-present}; lock_file="$TMP_DIR/$state.lock"

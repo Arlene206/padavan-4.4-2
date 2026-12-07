@@ -3521,6 +3521,7 @@ for test_case in ("run_case helper_only keep", "run_case script_only keep",
                   "run_case ps_failure keep", "run_case late_lock keep absent"):
     assert test_case in ap_test
 assert '  eval "$AP_MONITOR_LOCK_SNIPPET"\n  ap_refresh_scan_process_counts' in ap_test
+assert 's|/tmp/apc.lock|"$APC_LOCK_FILE"|g' in ap_test
 assert "AP relay lock cleanup uses one checked snapshot and preserves live locks: PASS" in ap_test
 process_workflow = Path(".github/workflows/process-lifecycle-regression.yml").read_text()
 xy_workflow = Path(".github/workflows/xy-c1-firmware-validation.yml").read_text()
