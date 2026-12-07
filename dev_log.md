@@ -1,3 +1,11 @@
+## 2026-12-07 — Align Transmission startup-status fixtures with managed media root
+
+- The exact-head USB storage workflow on `bc5dabb` reached all Aria process-identity tests and the Aria symlink test successfully, then failed when the existing Transmission startup-status fixture injected a plain temporary directory. Production now correctly requires the C-managed `/media/<single-volume>/transmission` symlink, so the old fixture no longer represented the supported layout.
+- Updated the lifecycle harness to create a managed removable-media symlink for every Transmission fixture, render its test media root explicitly, and compare injected mkdir/chmod/chown failures by canonical path so `/proc/self/fd/8/.` is tested against the same inode path. No production guard was weakened.
+- Exact source/test validation is pending on the follow-up SHA; the failure on `bc5dabb` is a test-fixture mismatch, not a passing runtime result.
+
+---
+
 ## 2026-12-07 — Validate and pin Transmission's managed removable-media link
 
 - Resolved the integration contradiction: the C publisher intentionally creates `/mnt/transmission -> /media/<volume>/transmission`, while the service guard previously rejected every symlink and therefore refused its own managed link.

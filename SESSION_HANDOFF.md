@@ -3,7 +3,7 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Live main at handoff start: `1f991e50f2c400434e318567ce06e167cb0a471f` (C removable-media descriptor slice plus host regression cleanup and active-task heading correction). The earlier dd46d Actions are tied only to dd46d: AI docs #47768189019 failed for the renamed heading; USB storage #47768189488 failed because test cleanup used `unlink()` on a directory; both defects were corrected in 1f991e5. No exact-head result for 1f991e5 was confirmed before this slice. Frozen backup remains unchanged.
+- Live main at handoff start: `bc5dabb79630bd1f62d379d248a722a38ef2307d` (Transmission managed-media link validation and fd 8 pin). Exact Actions: AI docs #47769790826 PASS, Transmission lifecycle #47769790828 PASS, workflow syntax #47769790934 PASS, workflow size #47769790838 PASS; USB storage #47769790922 FAILED only in `storage_app_start_status.sh` because its fixture still used a direct temp directory instead of the now-required managed `/media/<volume>/transmission` symlink (log says `storage root is not the managed media link`). XY-C1 #47769790906 and process lifecycle #47769791009 were pending. The fixture is being corrected to use the production symlink shape; do not attribute the test-fixture failure to firmware behavior.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
 - No local firmware checkout/compiler or physical router is available. The standalone GNU89 child-signal regression passed locally with `-Wall -Wextra -Werror`; removable-media C regression is validated by the exact-head CI job, which exposed the directory-cleanup assertion now fixed in this commit. No firmware build or router L4 result is claimed locally.
 - On `419fc8c...`, AI handoff #47765956706, storage workflow syntax #47765956428 and workflow-size guard #47765956488 passed. USB storage #47765956545 was at Optware lifecycle testing and XY-C1 #47765956775 was at Build. Samba #47765956443 failed a static include check due to a malformed header spelling/order, corrected in `d03222e...`.
@@ -51,8 +51,8 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Exact first action for the next GPT
 
-1. Verify exact-head Actions for the C media-target descriptor regression and repaired `## Active task` docs contract. Do not transfer dd46d failures to 1f991e5.
-2. This slice makes Transmission accept only the C-published `/media/<single-volume>/transmission` symlink, verifies its resolved physical path and pins the directory on fd 8; a rename/replacement regression is now wired into the storage workflow. Confirm this exact CI test passes.
+1. Re-run USB storage on the corrected managed-media test fixture; confirm the Transmission storage-path regression and startup-status regression both pass on the same exact SHA. Poll XY-C1 #47769790906 and process inventory #47769791009 without transferring old results.
+2. The Transmission caller accepts only the C-published `/media/<single-volume>/transmission` link and pins the target on fd 8. Child paths and recursive ownership traversal remain a separate security task.
 3. Apply the same root pinning to Aria, then pin config/download/incomplete/watch directories individually and audit recursive `chown`/`chmod` so privileged traversal cannot follow attacker-controlled descendants.
 4. Audit Aria RPC secret/config file operations for no-follow file opens and safe atomic replacement. Preserve Transmission's current file staging/cleanup contract.
 5. Do not claim L3 until Build, TRX verification and artifact upload all pass on one exact production SHA; physical-router L4 remains unverified.

@@ -11,10 +11,27 @@ ARIA_SRC="$ROOT_DIR/trunk/user/aria2/aria.sh"
 TMP_DIR=$(mktemp -d)
 trap 'rm -rf "$TMP_DIR"' EXIT HUP INT TERM
 STUB_DIR="$TMP_DIR/bin"
-mkdir -p "$STUB_DIR" \
-	"$TMP_DIR/transmission/config" "$TMP_DIR/transmission/incomplete" \
-	"$TMP_DIR/transmission/watch" "$TMP_DIR/aria/config" \
-	"$TMP_DIR/Downloads"
+prepare_transmission_root()
+{
+	transmission_link_root=$1
+	transmission_media_root="${transmission_link_root}.media"
+	mkdir -p "$transmission_media_root/volume/transmission"
+	ln -s "$transmission_media_root/volume/transmission" "$transmission_link_root"
+}
+render_transmission_launcher()
+{
+	transmission_output=$1
+	transmission_link_root=$2
+	transmission_media_root="${transmission_link_root}.media"
+	sed -e "s|SVC_PATH=\"/usr/bin/transmission-daemon\"|SVC_PATH=\"$STUB_DIR/transmission-daemon\"|" \
+	    -e "s|DIR_LINK=\"/mnt/transmission\"|DIR_LINK=\"$transmission_link_root\"|" \
+	    -e "s|transmission_media_root=\$\{1:-/media\}|transmission_media_root=\$\{1:-$transmission_media_root\}|" \
+	    "$TRANSMISSION_SRC" > "$transmission_output"
+}
+mkdir -p "$STUB_DIR" "$TMP_DIR/aria/config" "$TMP_DIR/Downloads"
+prepare_transmission_root "$TMP_DIR/transmission"
+mkdir -p "$TMP_DIR/transmission/config" "$TMP_DIR/transmission/incomplete" \
+	"$TMP_DIR/transmission/watch"
 printf '%s\n' '{"umask": 0, "download-dir": "/existing"}' > "$TMP_DIR/transmission/config/settings.json"
 : > "$TMP_DIR/aria/config/aria2.conf"
 : > "$TMP_DIR/aria/config/incomplete.lst"
@@ -173,8 +190,11 @@ EOF
 cat > "$STUB_DIR/mkdir" <<'EOF'
 #!/bin/sh
 if [ -n "${STORAGE_TEST_MKDIR_FAIL_PATH:-}" ]; then
+	expected=$(readlink -f "$STORAGE_TEST_MKDIR_FAIL_PATH" 2>/dev/null || printf '%s' "$STORAGE_TEST_MKDIR_FAIL_PATH")
 	for path in "$@"; do
-		[ "$path" = "$STORAGE_TEST_MKDIR_FAIL_PATH" ] && exit 9
+		[ "$path" = -p ] && continue
+		candidate=$(readlink -f "$path" 2>/dev/null || printf '%s' "$path")
+		[ "$candidate" = "$expected" ] && exit 9
 	done
 fi
 exec /bin/mkdir "$@"
@@ -182,8 +202,11 @@ EOF
 cat > "$STUB_DIR/chown" <<'EOF'
 #!/bin/sh
 if [ -n "${STORAGE_TEST_CHOWN_FAIL_PATH:-}" ]; then
+	expected=$(readlink -f "$STORAGE_TEST_CHOWN_FAIL_PATH" 2>/dev/null || printf '%s' "$STORAGE_TEST_CHOWN_FAIL_PATH")
 	for path in "$@"; do
-		[ "$path" = "$STORAGE_TEST_CHOWN_FAIL_PATH" ] && exit 9
+		case "$path" in -*) continue ;; esac
+		candidate=$(readlink -f "$path" 2>/dev/null || printf '%s' "$path")
+		[ "$candidate" = "$expected" ] && exit 9
 	done
 fi
 exit 0
@@ -193,7 +216,9 @@ cat > "$STUB_DIR/chmod" <<'EOF'
 if [ -n "${STORAGE_TEST_CHMOD_FAIL_PATH:-}" ]; then
 	last=""
 	for path in "$@"; do last="$path"; done
-	[ "$last" = "$STORAGE_TEST_CHMOD_FAIL_PATH" ] && exit 9
+	expected=$(readlink -f "$STORAGE_TEST_CHMOD_FAIL_PATH" 2>/dev/null || printf '%s' "$STORAGE_TEST_CHMOD_FAIL_PATH")
+	candidate=$(readlink -f "$last" 2>/dev/null || printf '%s' "$last")
+	[ "$candidate" = "$expected" ] && exit 9
 fi
 exec /bin/chmod "$@"
 EOF
@@ -214,10 +239,7 @@ if [ -n "${BUSYBOX_BIN:-}" ]; then
 		exit 1
 	}
 fi
-sed \
-	-e "s|SVC_PATH=\"/usr/bin/transmission-daemon\"|SVC_PATH=\"$STUB_DIR/transmission-daemon\"|" \
-	-e "s|DIR_LINK=\"/mnt/transmission\"|DIR_LINK=\"$TMP_DIR/transmission\"|" \
-	"$TRANSMISSION_SRC" > "$TMP_DIR/transmission.sh"
+render_transmission_launcher "$TMP_DIR/transmission.sh" "$TMP_DIR/transmission"
 sed \
 	-e "s|SVC_PATH=\"/usr/bin/aria2c\"|SVC_PATH=\"$STUB_DIR/aria2c\"|" \
 	-e "s|DIR_LINK=\"/mnt/aria\"|DIR_LINK=\"$TMP_DIR/aria\"|" \
@@ -392,11 +414,10 @@ run_transmission_config_failure()
 	generator_empty=$5
 	generator_no_umask=${6:-0}
 	failure_root="$TMP_DIR/transmission-$phase"
+	prepare_transmission_root "$failure_root"
 	config_dir="$failure_root/config"
 	mkdir -p "$config_dir" "$failure_root/incomplete" "$failure_root/watch" "$TMP_DIR/Downloads"
-	sed -e "s|SVC_PATH=\"/usr/bin/transmission-daemon\"|SVC_PATH=\"$STUB_DIR/transmission-daemon\"|" \
-	    -e "s|DIR_LINK=\"/mnt/transmission\"|DIR_LINK=\"$failure_root\"|" \
-	    "$TRANSMISSION_SRC" > "$TMP_DIR/transmission-$phase.sh"
+	render_transmission_launcher "$TMP_DIR/transmission-$phase.sh" "$failure_root"
 	marker="$failure_root/start-invoked"
 	if run_launcher "$TMP_DIR/transmission-$phase.sh" 0 0 0 "$mv_status" "$marker" "" "$config_dir" "" "$generator_status" "$sed_status" "$generator_empty" "" "" "" "" "$generator_no_umask"; then
 		echo "Transmission started despite $phase failure while publishing default settings" >&2
@@ -411,12 +432,11 @@ run_transmission_config_failure()
 run_transmission_config_success()
 {
 	success_root="$TMP_DIR/transmission-config-success"
+	prepare_transmission_root "$success_root"
 	config_dir="$success_root/config"
 	mkdir -p "$config_dir" "$success_root/incomplete" "$success_root/watch" "$TMP_DIR/Downloads"
 	: > "$config_dir/settings.json"
-	sed -e "s|SVC_PATH=\"/usr/bin/transmission-daemon\"|SVC_PATH=\"$STUB_DIR/transmission-daemon\"|" \
-	    -e "s|DIR_LINK=\"/mnt/transmission\"|DIR_LINK=\"$success_root\"|" \
-	    "$TRANSMISSION_SRC" > "$TMP_DIR/transmission-config-success.sh"
+	render_transmission_launcher "$TMP_DIR/transmission-config-success.sh" "$success_root"
 	marker="$success_root/start-invoked"
 	if ! run_launcher "$TMP_DIR/transmission-config-success.sh" 0 9 0 0 "$marker" "" "$config_dir" ""; then
 		echo "Transmission failed despite successful default settings publication" >&2
@@ -439,14 +459,13 @@ run_transmission_config_success
 run_transmission_staging_collision()
 {
 	collision_root="$TMP_DIR/transmission-stage-collision"
+	prepare_transmission_root "$collision_root"
 	config_dir="$collision_root/config"
 	mkdir -p "$config_dir" "$collision_root/incomplete" "$collision_root/watch" "$TMP_DIR/Downloads"
 	collision_file="$config_dir/settings.json.tmp.collision-test"
 	printf '%s\n' 'preserve-existing-stage' > "$collision_file"
-	sed -e "s|SVC_PATH=\"/usr/bin/transmission-daemon\"|SVC_PATH=\"$STUB_DIR/transmission-daemon\"|" \
-	    -e "s|DIR_LINK=\"/mnt/transmission\"|DIR_LINK=\"$collision_root\"|" \
-	    -e 's|tmp\.\$\$|tmp.collision-test|' \
-	    "$TRANSMISSION_SRC" > "$TMP_DIR/transmission-stage-collision.sh"
+	render_transmission_launcher "$TMP_DIR/transmission-stage-collision.sh" "$collision_root"
+	sed -i -e 's|tmp\.\$\$|tmp.collision-test|' "$TMP_DIR/transmission-stage-collision.sh"
 	marker="$collision_root/start-invoked"
 	if run_launcher "$TMP_DIR/transmission-stage-collision.sh" 0 0 0 0 "$marker" "" "$config_dir" ""; then
 		echo "Transmission started despite a pre-existing settings staging collision" >&2
@@ -467,7 +486,7 @@ run_transmission_setup_failure()
 	inherited_tmp=${4:-}
 	setup_root="$TMP_DIR/transmission-setup-$phase"
 	link_root="$setup_root/mount"
-	mkdir -p "$link_root"
+	prepare_transmission_root "$link_root"
 	if [ -n "$inherited_tmp" ]; then printf "preserve-me\n" > "$inherited_tmp"; fi
 	mkdir_fail_path=""
 	chmod_fail_path=""
@@ -478,9 +497,7 @@ run_transmission_setup_failure()
 		chown) chown_fail_path="$fail_path" ;;
 		*) echo "Unknown setup failure mode: $mode" >&2; exit 1 ;;
 	esac
-	sed -e "s|SVC_PATH=\"/usr/bin/transmission-daemon\"|SVC_PATH=\"$STUB_DIR/transmission-daemon\"|" \
-	    -e "s|DIR_LINK=\"/mnt/transmission\"|DIR_LINK=\"$link_root\"|" \
-	    "$TRANSMISSION_SRC" > "$TMP_DIR/transmission-setup-$phase.sh"
+	render_transmission_launcher "$TMP_DIR/transmission-setup-$phase.sh" "$link_root"
 	marker="$link_root/start-invoked"
 	if run_launcher "$TMP_DIR/transmission-setup-$phase.sh" 0 0 0 0 "$marker" "" "" "" 0 0 0 "$mkdir_fail_path" "$chmod_fail_path" "$chown_fail_path" "$inherited_tmp"; then
 		echo "Transmission started despite $phase setup failure" >&2
