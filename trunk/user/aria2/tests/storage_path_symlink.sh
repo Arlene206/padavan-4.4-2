@@ -191,6 +191,8 @@ for expected in \
     '"$ARIA_FILE_OPS" publish 7 aria2.conf 600' \
     '--conf-path=/proc/self/fd/3' \
     '--input-file=/proc/self/fd/4' \
+    '--dht-file-path="$DIR_CFG/.cache/aria2/dht.dat"' \
+    '--dht-file-path6="$DIR_CFG/.cache/aria2/dht6.dat"' \
     '--log=/proc/self/fd/5' \
     '/sbin/storage_tree_permissions 7 "$aria_config_owner" -' \
     '/sbin/storage_tree_permissions 7 - -' \

@@ -467,6 +467,10 @@ assert_success()
 				{ echo "Aria daemon did not inherit the pinned config directory as HOME" >&2; exit 1; }
 			grep -F 'start-stop-daemon-xdg-cache=/proc/self/fd/7/./.cache' "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null ||
 				{ echo "Aria DHT cache is not confined beneath the pinned config directory" >&2; exit 1; }
+			grep -F -- '--dht-file-path=/proc/self/fd/7/./.cache/aria2/dht.dat' "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null ||
+				{ echo "Aria DHT state path can be redirected by config" >&2; exit 1; }
+			grep -F -- '--dht-file-path6=/proc/self/fd/7/./.cache/aria2/dht6.dat' "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null ||
+				{ echo "Aria IPv6 DHT state path can be redirected by config" >&2; exit 1; }
 			validate_line=$(grep -n -F 'storage_tree_permissions fd=7 owner=- mode=- path=' "$LAST_LAUNCH_STATE_DIR/trace.log" | head -n 1 | cut -d: -f1)
 			chown_count=$(grep -c -F 'storage_tree_permissions fd=7 owner=nobody mode=- path=' "$LAST_LAUNCH_STATE_DIR/trace.log")
 			chown_first_line=$(grep -n -F 'storage_tree_permissions fd=7 owner=nobody mode=- path=' "$LAST_LAUNCH_STATE_DIR/trace.log" | head -n 1 | cut -d: -f1)
