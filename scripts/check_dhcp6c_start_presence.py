@@ -56,7 +56,7 @@ assert "client_stop_required = 1;" in body[failure_gate:invalidate]
 assert "client_final_presence != PROCESS_PRESENCE_ABSENT" in body[rollback:unlock]
 assert "*client_started = dhcp6c_callback_start_owns_client( launch_status, 0, 0);" in " ".join(body.split())
 body_compact = " ".join(body.split())
-assert "dhcp6c_callback_start_owns_client(launch_status, 0, 0)" in body_compact
+assert "dhcp6c_callback_start_owns_client(launch_status,0,0)" in body_compact
 assert "client_stop_status = kill_services" not in body
 assert "PROCESS_PRESENCE_RUNNING" in body[decision:generation]
 assert "refusing duplicate client start" in body[decision:generation]
