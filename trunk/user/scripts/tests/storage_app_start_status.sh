@@ -134,21 +134,21 @@ while [ "$#" -gt 0 ]; do
 	fi
 	shift
 done
-if [ -n "$pidfile" ]; then
+[ -z "${STORAGE_TEST_START_MARKER:-}" ] || printf '%s\n' 123 >> "$STORAGE_TEST_START_MARKER"
+: > "$STORAGE_TEST_LAUNCH_CALLED_FILE"
+if [ "${STORAGE_TEST_START_STATUS:-23}" -ne 0 ]; then
+	exit "$STORAGE_TEST_START_STATUS"
+fi
+if [ "${STORAGE_TEST_START_NO_PID:-0}" = 0 ] && [ -n "$pidfile" ]; then
 	[ -d /proc/self/fd/5 ] || exit 90
 	case "$pidfile" in
 		/proc/self/fd/5/./transmission.pid) ;;
 		*) exit 91 ;;
 	esac
 	fd5_target=$(readlink -f /proc/self/fd/5) || exit 92
-	printf '%s\n' "$" > "$pidfile" || exit 93
+	printf '%s\n' 123 > "$pidfile" || exit 93
 	[ -z "${STORAGE_TEST_TRACE_FILE:-}" ] ||
 		printf 'start-stop-daemon-fd5=%s\n' "$fd5_target" >> "$STORAGE_TEST_TRACE_FILE"
-fi
-[ -z "${STORAGE_TEST_START_MARKER:-}" ] || printf '%s\n' "$" >> "$STORAGE_TEST_START_MARKER"
-: > "$STORAGE_TEST_LAUNCH_CALLED_FILE"
-if [ "${STORAGE_TEST_START_STATUS:-23}" -ne 0 ]; then
-	exit "$STORAGE_TEST_START_STATUS"
 fi
 if [ "${STORAGE_TEST_START_NO_PID:-0}" = 0 ]; then
 	: > "$STORAGE_TEST_PENDING_FILE"
