@@ -173,6 +173,7 @@ if [ "${MOCK_OPENVPN_FAIL_TYPE:-}" = "$key_type" ]; then
 	exit 73
 fi
 
+printf 'mock-secret-%s\n' "$key_type" > "$output"
 mode=$(stat -c '%a' "$output")
 printf '%s %s %s\n' "$key_type" "$output" "$mode" >> "$OPENSSL_MODE_LOG"
 MOCK_OPENVPN
