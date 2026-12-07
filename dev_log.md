@@ -1,3 +1,10 @@
+## 2026-12-07 16:13 CST (UTC+8) — Point Transmission NVRAM fixture at its managed-link endpoint
+
+- Review immediately after the fixture adapter commit found its initial exported `DIR_LINK` still pointed at the real storage directory instead of the new `STORAGE_LINK` symlink. The per-case reset already restored the managed symlink, but the first invocation would fail before reaching NVRAM.
+- Correct the initial fixture value so every invocation starts from the same realistic `/media/<volume>/transmission` trust boundary. No production code changed; exact-head regression remains pending.
+ 
+---
+
 ## 2026-12-07 16:11 CST (UTC+8) — Restore Transmission NVRAM regression under managed-root pinning
 
 - Exact Process lifecycle push run #47777618526 on `5859d7e5ebddc672829cc3e43aa158e2ff662b00` verified the corrected Aria startup source contract but then failed in `transmission/tests/nvram_read_fail_closed.sh`: the fixture still passed a plain temporary directory through `DIR_LINK`, while production now correctly accepts only the C-published `/media/<volume>/transmission` link. The first NVRAM read was therefore never reached (status 1 instead of the injected 41).
