@@ -39,6 +39,7 @@ for token in (
     require(token in updater, "missing secure Entware bootstrap control: " + token)
 require("mktemp" not in updater and
         'while [ "$ob_stage_attempt" -lt 16 ]; do' in policy and
+        'ob_stage_candidate="${ob_stage_prefix}.stage.$.$ob_stage_attempt"' in policy and
         '[ "$ob_stage_parent" != "/tmp" ]' in policy and
         '[ "$ob_cleanup_parent" != "/tmp" ]' in policy and
         '(umask 077; mkdir "$ob_stage_candidate")' in policy and

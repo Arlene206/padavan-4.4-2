@@ -1,3 +1,12 @@
+## 2026-12-07 — Make Entware bootstrap staging unique per process
+
+- Fixed a PID interpolation typo in the bounded private-stage allocator: every invocation previously contended for the same sixteen predictable `/tmp/entware-bootstrap.stage.$.<attempt>` names instead of getting a process-specific namespace. Concurrent bootstrap attempts could exhaust the shared candidate set even when each invocation needed only one directory.
+- Include `$$` in each candidate name while retaining exclusive `mkdir`, mode 0700, the sixteen-attempt bound, and cleanup path restrictions.
+- Extend the shell regression to require the allocated path to contain the current shell PID; extend the static checker to pin the implementation. Existing Process and XY-C1 workflow path filters already cover the helper/test/checker.
+- Parent main: `97afba6672a34eab2b20935a1a34c6d8f097cea7`. No local target-shell test or firmware build performed in this step; exact-head Actions pending.
+
+---
+
 ## 2026-12-07 — Bind ZeroTier checksum contract to the importer
 
 - Exact-head ZeroTier run #47948038716 passed shell syntax and the full bounded lifecycle suite, including both new same-inode mutation regressions, but its static contract failed because the two MD5 source assertions were accidentally placed against the separate NVRAM payload publisher body instead of `zerotier_import_planet_file()`.

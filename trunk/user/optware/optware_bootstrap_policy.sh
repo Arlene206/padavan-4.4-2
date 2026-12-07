@@ -12,7 +12,7 @@ optware_bootstrap_create_stage_dir()
     if [ "$ob_stage_parent" != "/tmp" ] || [ -L "$ob_stage_parent" ] || [ ! -d "$ob_stage_parent" ]; then return 1; fi
     ob_stage_attempt=0
     while [ "$ob_stage_attempt" -lt 16 ]; do
-        ob_stage_candidate="${ob_stage_prefix}.stage.$.$ob_stage_attempt"
+        ob_stage_candidate="${ob_stage_prefix}.stage.$$.$ob_stage_attempt"
         if (umask 077; mkdir "$ob_stage_candidate") 2>/dev/null; then
             if [ -L "$ob_stage_candidate" ] || [ ! -d "$ob_stage_candidate" ]; then return 1; fi
             printf '%s\n' "$ob_stage_candidate"
