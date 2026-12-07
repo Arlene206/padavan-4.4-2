@@ -1,3 +1,11 @@
+## 2026-12-07 16:55 CST (UTC+8) — Bring launcher status fixtures forward to descriptor applet
+
+- USB storage on exact SHA 27d26c568da8872408b63974242124d1aae332c1 passed the Aria and Transmission directory-symlink regressions, then failed in storage_app_start_status.sh because its launcher fixture still expected pathname chmod/chown commands and provided no stub for the new absolute /sbin/storage_tree_permissions applet.
+- Add a test-only adapter at the rewritten absolute applet path. It verifies that the requested inherited fd is open and resolves to a directory; preserves setup-failure injection for config/incomplete ownership and download mode; and records expected descriptor/mode calls for both launchers. Adapt no production code and keep old chmod/chown stubs for remaining pathname operations.
+- On exact SHA 8a56c3c1a8f4d711ae8efcf99eef58e226e3bb0b, wireless #47783704407, WAN route #47783704400, HTTPD security #47783704423, process inventory #47783704231 and process lifecycle #47783704354 all passed. USB #47783704744 failed only at the earlier shell continuation typo, superseded by 27d's syntax fix.
+
+---
+
 ## 2026-12-07 16:48 CST (UTC+8) — Fix shell continuation in Aria storage regression
 
 - The first checker-repair commit's USB run #47783704744 reached the Aria regression and reported a POSIX syntax error at the expected-guard list: the newly added descriptor-safe command was split onto a second line without a trailing continuation on the previous item.

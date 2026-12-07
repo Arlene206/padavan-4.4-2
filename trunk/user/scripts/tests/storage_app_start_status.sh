@@ -10,9 +10,11 @@ ARIA_SRC="$ROOT_DIR/trunk/user/aria2/aria.sh"
 }
 TMP_DIR=$(mktemp -d)
 trap 'rm -rf "$TMP_DIR"' EXIT HUP INT TERM
+STUB_DIR="$TMP_DIR/bin"
 ARIA_START_STATUS_SOURCE="$TMP_DIR/aria-start-status-source.sh"
 sed -e 's|if ! aria_require_storage_root; then|if false; then|' \
     -e 's|if ! aria_pin_start_directories; then|if ! aria_test_storage_pin; then|' \
+    -e "s|/sbin/storage_tree_permissions|$STUB_DIR/storage_tree_permissions|g" \
     "$ARIA_SRC" > "$ARIA_START_STATUS_SOURCE"
 ARIA_START_STATUS_SRC="$TMP_DIR/aria-start-status-full.sh"
 {
@@ -31,7 +33,6 @@ aria_test_storage_pin()
 ARIA_TEST_STORAGE_PIN
 	cat "$ARIA_START_STATUS_SOURCE"
 } > "$ARIA_START_STATUS_SRC"
-STUB_DIR="$TMP_DIR/bin"
 prepare_transmission_root()
 {
 	transmission_link_root=$1
@@ -46,7 +47,8 @@ render_transmission_launcher()
 	transmission_media_root="${transmission_link_root}.media"
 	sed -e "s|SVC_PATH=\"/usr/bin/transmission-daemon\"|SVC_PATH=\"$STUB_DIR/transmission-daemon\"|" \
 	    -e "s|DIR_LINK=\"/mnt/transmission\"|DIR_LINK=\"$transmission_link_root\"|" \
-	    -e "s|^    transmission_media_root=.*|    transmission_media_root=\"\${1:-$transmission_media_root}\"|" \
+	    -e "s|/sbin/storage_tree_permissions|$STUB_DIR/storage_tree_permissions|g" \
+    -e "s|^    transmission_media_root=.*|    transmission_media_root=\"\${1:-$transmission_media_root}\"|" \
 	    "$TRANSMISSION_SRC" > "$transmission_output"
 }
 mkdir -p "$STUB_DIR" "$TMP_DIR/aria/config" "$TMP_DIR/Downloads"
@@ -243,6 +245,31 @@ if [ -n "${STORAGE_TEST_CHMOD_FAIL_PATH:-}" ]; then
 fi
 exec /bin/chmod "$@"
 EOF
+
+cat > "$STUB_DIR/storage_tree_permissions" <<'EOF'
+#!/bin/sh
+# Test adapter for the rc applet: check the launcher's inherited directory fd.
+[ "$#" -eq 3 ] || exit 64
+case "$1" in
+	5|6|7|9) ;;
+	*) exit 64 ;;
+esac
+[ -d "/proc/self/fd/$1" ] || exit 9
+actual=$(readlink -f "/proc/self/fd/$1") || exit 9
+case "$2" in -|nobody) ;; *) exit 64 ;; esac
+case "$3" in -) ;; *[!0-7]*|'') exit 64 ;; esac
+if [ "$2" != "-" ] && [ -n "${STORAGE_TEST_CHOWN_FAIL_PATH:-}" ]; then
+	expected=$(readlink -f "$STORAGE_TEST_CHOWN_FAIL_PATH" 2>/dev/null || printf '%s' "$STORAGE_TEST_CHOWN_FAIL_PATH")
+	[ "$actual" = "$expected" ] && exit 9
+fi
+if [ "$3" != "-" ] && [ -n "${STORAGE_TEST_CHMOD_FAIL_PATH:-}" ]; then
+	expected=$(readlink -f "$STORAGE_TEST_CHMOD_FAIL_PATH" 2>/dev/null || printf '%s' "$STORAGE_TEST_CHMOD_FAIL_PATH")
+	[ "$actual" = "$expected" ] && exit 9
+fi
+[ -z "${STORAGE_TEST_TRACE_FILE:-}" ] ||
+	printf 'storage_tree_permissions fd=%s owner=%s mode=%s path=%s\n' "$1" "$2" "$3" "$actual" >> "$STORAGE_TEST_TRACE_FILE"
+exit 0
+EOF
 if [ -n "${BUSYBOX_BIN:-}" ]; then
 	# BusyBox ash launchers prepend STUB_DIR to PATH for command stubs.
 	# Put the real firmware stat applet in that first directory.
@@ -346,6 +373,22 @@ assert_success()
 		echo "$name did not wait for its daemonized child" >&2
 		exit 1
 	}
+	case "$name" in
+		Transmission)
+			grep -F 'storage_tree_permissions fd=5 owner=nobody mode=- path=' "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null ||
+				{ echo "Transmission did not update config ownership through fd 5" >&2; exit 1; }
+			grep -F 'storage_tree_permissions fd=7 owner=nobody mode=- path=' "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null ||
+				{ echo "Transmission did not update incomplete ownership through fd 7" >&2; exit 1; }
+			grep -F 'storage_tree_permissions fd=6 owner=- mode=777 path=' "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null ||
+				{ echo "Transmission did not update downloads mode through fd 6" >&2; exit 1; }
+			;;
+		Aria)
+			grep -F 'storage_tree_permissions fd=9 owner=- mode=777 path=' "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null ||
+				{ echo "Aria did not update downloads mode through fd 9" >&2; exit 1; }
+			grep -F 'storage_tree_permissions fd=7 owner=nobody mode=- path=' "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null ||
+				{ echo "Aria did not update config ownership through fd 7" >&2; exit 1; }
+			;;
+	esac
 }
 assert_failure Transmission "$TMP_DIR/transmission.sh"
 assert_failure Aria "$TMP_DIR/aria.sh"
