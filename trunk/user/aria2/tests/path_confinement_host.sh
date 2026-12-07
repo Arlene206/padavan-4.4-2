@@ -138,10 +138,12 @@ fi
 mkdir -p "$TMP_DIR/external"
 ln -s "$TMP_DIR/external" "$TMP_DIR/output/nested/escape"
 if "$ARIA2C" --conf-path="$TMP_DIR/aria2.conf" --dir="$PINNED_DIR" \
-    --out=nested/escape/escaped.bin --allow-overwrite=true \
+    --out=nested/escape/newdir/escaped.bin --allow-overwrite=true \
     "$SOURCE_URI" >"$TMP_DIR/parent-symlink.log" 2>&1; then
     fail "aria2 followed a symlink in an output parent directory"
 fi
+[ ! -e "$TMP_DIR/external/newdir" ] ||
+    fail "parent-directory symlink created a nested directory outside the pinned root"
 [ ! -e "$TMP_DIR/external/escaped.bin" ] ||
     fail "parent-directory symlink redirected output outside the pinned root"
 [ -L "$TMP_DIR/output/nested/escape" ] ||
