@@ -160,7 +160,7 @@ fi
 
 root_guard_line=$(grep -n -F 'if ! aria_require_storage_root; then' "$SCRIPT" | cut -d: -f1)
 ensure_line=$(grep -n -F '"$ARIA_FILE_OPS" ensure 7 incomplete.lst 0666' "$SCRIPT" | cut -d: -f1)
-config_exists_line=$(grep -n -F '"$ARIA_FILE_OPS" exists 7 aria2.conf' "$SCRIPT" | tail -n 1 | cut -d: -f1)
+config_exists_line=$(grep -n -F '"$ARIA_FILE_OPS" exists 7 aria2.conf' "$SCRIPT" | head -n 1 | cut -d: -f1)
 config_create_line=$(grep -n -F '"$ARIA_FILE_OPS" create 7 aria2.conf 600 <<EOF' "$SCRIPT" | cut -d: -f1)
 permissions_line=$(grep -n -F '/sbin/storage_tree_permissions 9 - 777' "$SCRIPT" | cut -d: -f1)
 publish_line=$(grep -n -F '"$ARIA_FILE_OPS" publish 7 aria2.conf 600' "$SCRIPT" | cut -d: -f1)
