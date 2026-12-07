@@ -1,3 +1,11 @@
+## 2026-12-07 17:39 CST (UTC+8) — Synchronize concurrent Aria file staging in the host applet adapter
+
+- USB #47791438259 on `8dfd9f0575e0fea2731217d8f4b93ff878eeb673` passed the Aria descriptor/symlink regression and all process-identity checks, then failed at the concurrent startup assertion: the old shell `cat` stub had synchronized both staged files, but the new C helper writes its unique `.storage-file-PID-attempt.tmp` files inside `storage_file_ops_stage()`, so the stub no longer intercepted that boundary.
+- Add a test-only callback immediately before both atomic create/link and replace/rename publication. The CLI fixture waits until both writers have staged their own temp file, records the exact simultaneous count, and only then permits publication. Production builds compile the callback to a no-op. Ensure the broad USB workflow watches the helper header as well as the adapter.
+- Parent main: `8dfd9f0575e0fea2731217d8f4b93ff878eeb673`; USB result for the new exact SHA is pending. No product behavior is changed by the test-only hook; target build and router behavior remain unverified.
+
+---
+
 ## 2026-12-07 17:36 CST (UTC+8) — Preserve Aria atomic-create failure injection in the host applet adapter
 
 - Review of the new host CLI adapter caught a test-fixture compatibility gap before CI completion: the startup suite's `config-rename` case injects the old `mv` failure on a newly created default config, while the new C helper publishes a default config through the `create` operation (not the separate RPC `publish` operation).

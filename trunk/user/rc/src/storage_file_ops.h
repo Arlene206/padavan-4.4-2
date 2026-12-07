@@ -291,6 +291,8 @@ storage_file_ops_stage(int parent_fd, const char *name, mode_t mode,
 			goto out;
 		}
 	} else {
+		/* Keep the same post-staging test hook around no-replace publication. */
+		STORAGE_FILE_OPS_BEFORE_PUBLISH(parent_fd, name);
 		if (linkat(parent_fd, temporary, parent_fd, name, 0) != 0) {
 			saved_errno = errno;
 			goto out;

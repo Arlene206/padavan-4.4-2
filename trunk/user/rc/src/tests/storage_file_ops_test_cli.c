@@ -1,7 +1,134 @@
 #define _GNU_SOURCE 1
+#define STORAGE_FILE_OPS_TEST 1
 #include "storage_file_ops.h"
 
+#include <dirent.h>
 #include <stdio.h>
+
+static int
+storage_file_ops_test_count_names(const char *directory, const char *prefix)
+{
+	DIR *stream;
+	struct dirent *entry;
+	int count = 0;
+	size_t prefix_length;
+
+	if (!directory || !prefix)
+		return -1;
+	prefix_length = strlen(prefix);
+	stream = opendir(directory);
+	if (!stream)
+		return -1;
+	while ((entry = readdir(stream)) != NULL) {
+		if (strncmp(entry->d_name, prefix, prefix_length) == 0)
+			++count;
+	}
+	if (closedir(stream) != 0)
+		return -1;
+	return count;
+}
+
+static int
+storage_file_ops_test_count_staging(int parent_fd)
+{
+	DIR *stream;
+	struct dirent *entry;
+	int duplicate;
+	int count = 0;
+
+	duplicate = fcntl(parent_fd, F_DUPFD_CLOEXEC, 10);
+	if (duplicate < 0)
+		return -1;
+	stream = fdopendir(duplicate);
+	if (!stream) {
+		close(duplicate);
+		return -1;
+	}
+	while ((entry = readdir(stream)) != NULL) {
+		size_t length = strlen(entry->d_name);
+		if (strncmp(entry->d_name, ".storage-file-",
+			    sizeof(".storage-file-") - 1) == 0 &&
+		    length >= sizeof(".tmp") - 1 &&
+		    strcmp(entry->d_name + length - (sizeof(".tmp") - 1),
+			   ".tmp") == 0)
+			++count;
+	}
+	if (closedir(stream) != 0)
+		return -1;
+	return count;
+}
+
+static void
+storage_file_ops_test_wait_for_markers(const char *directory,
+				       const char *prefix, int failure_status)
+{
+	int attempt;
+	for (attempt = 0; attempt < 30; ++attempt) {
+		int count = storage_file_ops_test_count_names(directory, prefix);
+		if (count >= 2)
+			return;
+		if (count < 0)
+			_exit(failure_status);
+		(void)sleep(1);
+	}
+	_exit(failure_status);
+}
+
+static void
+storage_file_ops_test_before_open(int parent_fd UNUSED_PARAM, const char *name UNUSED_PARAM)
+{
+}
+
+static void
+storage_file_ops_test_before_publish(int parent_fd, const char *name)
+{
+	const char *barrier;
+	const char *count_path;
+	char marker[PATH_MAX];
+	char count_text[32];
+	int marker_fd;
+	int count_fd;
+	int count;
+	int length;
+	ssize_t written;
+
+	if (!name || strcmp(name, "aria2.conf") != 0)
+		return;
+	barrier = getenv("STORAGE_TEST_CAT_BARRIER");
+	if (!barrier || !barrier[0])
+		return;
+	length = snprintf(marker, sizeof(marker), "%s/entered.%ld",
+			  barrier, (long)getpid());
+	if (length < 0 || (size_t)length >= sizeof(marker))
+		_exit(93);
+	marker_fd = open(marker, O_WRONLY | O_CREAT | O_EXCL, 0600);
+	if (marker_fd < 0 || close(marker_fd) != 0)
+		_exit(93);
+
+	storage_file_ops_test_wait_for_markers(barrier, "entered.", 91);
+	count = storage_file_ops_test_count_staging(parent_fd);
+	count_path = getenv("STORAGE_TEST_TEMP_COUNT");
+	if (count < 0 || !count_path || !count_path[0])
+		_exit(94);
+	length = snprintf(count_text, sizeof(count_text), "%d\n", count);
+	if (length < 0 || (size_t)length >= sizeof(count_text))
+		_exit(94);
+	count_fd = open(count_path, O_WRONLY | O_CREAT | O_APPEND, 0600);
+	if (count_fd < 0)
+		_exit(94);
+	written = write(count_fd, count_text, (size_t)length);
+	if (written != length || close(count_fd) != 0)
+		_exit(94);
+
+	length = snprintf(marker, sizeof(marker), "%s/checked.%ld",
+			  barrier, (long)getpid());
+	if (length < 0 || (size_t)length >= sizeof(marker))
+		_exit(95);
+	marker_fd = open(marker, O_WRONLY | O_CREAT | O_EXCL, 0600);
+	if (marker_fd < 0 || close(marker_fd) != 0)
+		_exit(95);
+	storage_file_ops_test_wait_for_markers(barrier, "checked.", 92);
+}
 
 static int
 storage_file_ops_test_fd(const char *text)
