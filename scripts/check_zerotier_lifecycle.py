@@ -1149,6 +1149,7 @@ paths = [
     'trunk/user/rc/src/rc.c',
     'trunk/configs/boards/busybox.config',
     'trunk/user/busybox/busybox-1.24.x/util-linux/flock.c',
+    'trunk/user/busybox/busybox-1.24.x/coreutils/ln.c',
 ]
 push = workflow.split('  push:', 1)[1].split('  pull_request:', 1)[0]
 pull = workflow.split('  pull_request:', 1)[1].split('permissions:', 1)[0]

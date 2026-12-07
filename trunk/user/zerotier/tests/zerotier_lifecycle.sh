@@ -1540,7 +1540,7 @@ unset -f mv
 # a symlink-to-directory. Either safe rejection or leaf replacement is valid.
 TEST_LINK_T_SOURCE="$TEST_TMP/link-t-source"
 TEST_LINK_T_TARGET="$TEST_TMP/link-t-target"
-printf '%s\\n' link-source > "$TEST_LINK_T_SOURCE"
+printf '%s\n' link-source > "$TEST_LINK_T_SOURCE"
 mkdir "$TEST_LINK_T_TARGET"
 ln -s "$TEST_LINK_T_TARGET" "$TEST_TMP/link-t-destination"
 ln -fT "$TEST_LINK_T_SOURCE" "$TEST_TMP/link-t-destination" >/dev/null 2>&1 || :

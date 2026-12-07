@@ -1,3 +1,11 @@
+## 2026-12-07 — Correct ZeroTier hard-link fixture formatting and CI path inventory
+
+- Corrected the added `ln -fT` regression’s `printf` format from two literal backslashes before `n` to the intended single newline escape; the source test fixture now contains the same shell format convention used by the rest of the suite.
+- Added the pinned BusyBox `coreutils/ln.c` file to the Python checker’s expected push/PR path inventory, matching the workflow’s path filters and ensuring changes to the `-T` implementation are covered.
+- Exact parent `69e6859d738ceecc81512c8d960c4c773328dbfd` had no Actions run at the last exact-head query. No local test or CI pass is claimed.
+- L3 firmware/TRX and L4 physical-router/mounted-filesystem remain NOT VERIFIED.
+
+---
 ## 2026-12-07 — Confine all remaining ZeroTier file publication and rollback destinations
 
 - Extended the identity-only leaf-rename hardening to the remaining ZeroTier staged file writers: NVRAM/uploaded planet data, firewall state, all three static-route state rewrites, and Moon signature/JSON publication now use BusyBox-supported `mv -fT`.
