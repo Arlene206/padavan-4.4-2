@@ -1,3 +1,11 @@
+## 2026-12-07 — Correct literal NUL escapes in Shadowsocks cmdline completeness guard
+
+- Exact SHA `3c8c67b9b8a855c3268b2484f336a6ca39db0132` passed shell syntax and earlier lifecycle regressions, then failed the all-NUL test: the fixture used two-backslash text and the source `tr` command likewise contained doubled backslashes. The guard therefore did not observe actual NUL bytes.
+- Replaced generated literals with single-backslash POSIX escapes: `tr '\000' '\n'` and `printf '\000\000'`. Extended `check_shadowsocks_lifecycle.py` to assert this exact conversion contract as well as nonempty cmdline/argv[0] and UNKNOWN regression markers.
+- Parent main: `3c8c67b9b8a855c3268b2484f336a6ca39db0132`. Exact-head lifecycle, AI docs, inventory and XY-C1 checks are required; no local or hardware test is claimed.
+
+---
+
 ## 2026-12-07 — Keep empty Shadowsocks procfs argv metadata UNKNOWN
 
 - A process-lifecycle inventory review found `ss_cmdline_has_no_embedded_newline()` in `trunk/user/shadowsocks/scripts/shadowsocks_process_lifecycle.sh` only checked file existence/readability and embedded LF. Its callers then convert NUL to LF and use command substitution. An empty cmdline or all-NUL cmdline therefore produces an empty parsed string and is returned as a definite non-match, even when `/proc/PID/exe` already matches the installed daemon. This can incorrectly turn an executable-backed candidate into ABSENT.

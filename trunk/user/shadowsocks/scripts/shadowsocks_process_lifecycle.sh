@@ -434,7 +434,7 @@ ss_cmdline_has_no_embedded_newline() {
 	esac
 	# An empty argv[0] (including an all-NUL cmdline) is malformed/incomplete.
 	# Do not let command substitution turn that state into confirmed ABSENT.
-	if LC_ALL=C tr '\\000' '\\n' < "$ss_cmdline_file" 2>/dev/null |
+	if LC_ALL=C tr '\000' '\n' < "$ss_cmdline_file" 2>/dev/null |
 		awk 'NR == 1 { first_nonempty = (length($0) > 0) }
 		     END { if (!first_nonempty) exit 1 }'; then
 		:

@@ -188,6 +188,7 @@ argv_match = shell_function(helper, "ss_process_argv_has_exact")
 require('wc -l < "$ss_cmdline_file"' in cmdline_validator and
         '[ -s "$ss_cmdline_file" ]' in cmdline_validator and
         'NR == 1 { first_nonempty = (length($0) > 0) }' in cmdline_validator and
+        r"if LC_ALL=C tr '\000' '\n'" in cmdline_validator and
         'case "$ss_cmdline_lf_count" in' in cmdline_validator and
         'return 1' in cmdline_validator and 'return 2' in cmdline_validator and
         'ss_cmdline_has_no_embedded_newline "$ss_script_dir/cmdline"' in script_argv_match and

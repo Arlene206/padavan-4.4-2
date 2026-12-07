@@ -315,7 +315,7 @@ reset_proc_fixture
 add_stop_proc_fixture 5207 ssr-redir /usr/bin/ssr-redir /usr/bin/ssr-redir exit_on_term 4007 -c /tmp/shadowsocksr.json
 : > "$SS_PROC_ROOT/5207/cmdline"
 expect_status 2 "empty executable-backed cmdline remains UNKNOWN" ss_process_identity_count ssr-redir /tmp/shadowsocksr.json
-printf '\\000\\000' > "$SS_PROC_ROOT/5207/cmdline"
+printf '\000\000' > "$SS_PROC_ROOT/5207/cmdline"
 expect_status 2 "all-NUL argv with empty argv[0] remains UNKNOWN" ss_process_identity_count ssr-redir /tmp/shadowsocksr.json
 echo "empty and all-NUL process cmdline remain UNKNOWN: PASS"
 
