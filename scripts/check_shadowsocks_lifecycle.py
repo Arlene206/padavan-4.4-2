@@ -186,6 +186,8 @@ cmdline_validator = shell_function(helper, "ss_cmdline_has_no_embedded_newline")
 script_argv_match = shell_function(helper, "ss_script_argv_matches")
 argv_match = shell_function(helper, "ss_process_argv_has_exact")
 require('wc -l < "$ss_cmdline_file"' in cmdline_validator and
+        '[ -s "$ss_cmdline_file" ]' in cmdline_validator and
+        'NR == 1 { first_nonempty = (length($0) > 0) }' in cmdline_validator and
         'case "$ss_cmdline_lf_count" in' in cmdline_validator and
         'return 1' in cmdline_validator and 'return 2' in cmdline_validator and
         'ss_cmdline_has_no_embedded_newline "$ss_script_dir/cmdline"' in script_argv_match and
@@ -197,7 +199,8 @@ require('wc -l < "$ss_cmdline_file"' in cmdline_validator and
         'grep -F -x -q -- "$ss_argv_token"' in argv_match,
         "exact script and role argv matching must reject embedded-LF ambiguity before NUL conversion")
 require("Shadowsocks newline-containing argv cannot spoof monitor script identity: PASS" in test and
-        "Shadowsocks newline-containing argv cannot spoof exact role argument: PASS" in test,
+        "Shadowsocks newline-containing argv cannot spoof exact role argument: PASS" in test and
+        "empty and all-NUL process cmdline remain UNKNOWN: PASS" in test,
         "regression suite must cover LF spoofing of exact script and role argv")
 identity_count = shell_function(helper, "ss_process_identity_count")
 identity_snapshot = shell_function(helper, "ss_process_identity_snapshot")

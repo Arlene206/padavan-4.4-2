@@ -419,7 +419,7 @@ ss_cmdline_has_no_embedded_newline() {
 	local ss_cmdline_lf_count
 
 	[ -d "$ss_cmdline_dir" ] || return 1
-	[ -f "$ss_cmdline_file" ] && [ -r "$ss_cmdline_file" ] || return 2
+	[ -f "$ss_cmdline_file" ] && [ -r "$ss_cmdline_file" ] && [ -s "$ss_cmdline_file" ] || return 2
 	if ss_cmdline_lf_count=$(LC_ALL=C wc -l < "$ss_cmdline_file" 2>/dev/null); then
 		:
 	else
@@ -428,10 +428,21 @@ ss_cmdline_has_no_embedded_newline() {
 	fi
 	ss_cmdline_lf_count=$(printf '%s' "$ss_cmdline_lf_count" | LC_ALL=C tr -d '[:space:]') || return 2
 	case "$ss_cmdline_lf_count" in
-		0) return 0 ;;
+		0) ;;
 		''|*[!0-9]*) return 2 ;;
 		*) return 1 ;;
 	esac
+	# An empty argv[0] (including an all-NUL cmdline) is malformed/incomplete.
+	# Do not let command substitution turn that state into confirmed ABSENT.
+	if LC_ALL=C tr '\\000' '\\n' < "$ss_cmdline_file" 2>/dev/null |
+		awk 'NR == 1 { first_nonempty = (length($0) > 0) }
+		     END { if (!first_nonempty) exit 1 }'; then
+		:
+	else
+		[ -d "$ss_cmdline_dir" ] || return 1
+		return 2
+	fi
+	return 0
 }
 
 # True only when argv[1] is the exact monitor script path. A loose pgrep

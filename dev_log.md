@@ -1,3 +1,11 @@
+## 2026-12-07 — Keep empty Shadowsocks procfs argv metadata UNKNOWN
+
+- A process-lifecycle inventory review found `ss_cmdline_has_no_embedded_newline()` in `trunk/user/shadowsocks/scripts/shadowsocks_process_lifecycle.sh` only checked file existence/readability and embedded LF. Its callers then convert NUL to LF and use command substitution. An empty cmdline or all-NUL cmdline therefore produces an empty parsed string and is returned as a definite non-match, even when `/proc/PID/exe` already matches the installed daemon. This can incorrectly turn an executable-backed candidate into ABSENT.
+- Tightened the shared preflight for both monitor-script and named-role argv matching: cmdline must be non-empty, and the first argv record must contain at least one byte before NUL conversion. Empty and all-NUL fixtures are expected to remain UNKNOWN (2); normal exact/nonmatching argv semantics are unchanged. Added a source-checker assertion and two bounded regression cases.
+- Parent main: `74331e5ae2cb4652ad4486fd48d739e2e0ac6a2d`. Exact-head Shadowsocks lifecycle/AI/inventory/XY-C1 checks are required. The preceding ZeroTier exact-head lifecycle, AI and process-inventory Actions pass; XY-C1 Build was still in progress at handoff update. No local/hardware test claimed.
+
+---
+
 ## 2026-12-07 — Retarget ZeroTier execve race injection to exact-byte argv snapshots
 
 - Exact SHA `71842acccd2dbe6c154c5968a026f76ee4b5151b` proved the new bytewise matcher rejects both embedded-newline spoofing and an extra trailing empty argv. The lifecycle suite then failed at the later post-snapshot execve race because its old fixture intercepted `sed()`/`tr()`; the production path no longer calls those text-parser commands, so no mutation was injected.

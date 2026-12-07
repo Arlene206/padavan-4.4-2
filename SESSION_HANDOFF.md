@@ -3,29 +3,30 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Live `main`: `71842acccd2dbe6c154c5968a026f76ee4b5151b`; ZeroTier now compares exact procfs argv bytes and rejects extra empty trailing arguments. Its first exact-head run exposed stale race-injection hooks in the test harness; this follow-up retargets them to the hexdump snapshot boundary and preserves UNKNOWN for empty/all-NUL cmdline data.
+- Live `main`: `74331e5ae2cb4652ad4486fd48d739e2e0ac6a2d`; ZeroTier now compares complete procfs argv bytes and rejects extra empty trailing arguments. Exact-head lifecycle, AI handoff and process inventory Actions pass; XY-C1 production Build is currently running.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
 - No local checkout/compiler is available; local shell tests are NOT RUN. Physical-router boot/flash L4 is NOT VERIFIED.
 - Legacy PR #1 is closed/unmerged; its CA/HMAC behavior is superseded by newer current-main implementations.
 
 ## Active task
 
-- AdGuardHome exact NUL-byte argv matching uses target-enabled BusyBox hexdump; source commit `3392a3e...` and test/docs correction `5e54be9...` both pass exact-head AdGuardHome config-security, process-identity and AI handoff Actions.
-- ZeroTier source commit `71842ac...` replaced newline conversion with exact bytewise hexdump comparisons for initial and final cmdline observations. Its new trailing-empty-argv and existing embedded-newline tests both passed, but the full lifecycle workflow #47744824173 **FAIL** later because the old execve race fixtures still injected mutation by overriding `sed()`/`tr()`; the production parser no longer calls either. The correction moves the mutation hook into the host hexdump adapter at the fourth cmdline file observation, after the second matcher’s first snapshot.
-- The same follow-up preserves prior tri-state handling: an empty cmdline remains UNKNOWN, and a nonempty all-NUL cmdline remains UNKNOWN instead of being misclassified as a confirmed non-match. Existing PID/start_time and executable identity observations are unchanged.
-- Exact `71842ac...` AI docs #47744824240 **PASS**. ZeroTier lifecycle #47744824173 **FAIL** only at stale race injection after shell syntax and earlier identity regressions passed; process inventory #47744824285 and XY-C1 #47744824177 were still running at last check. The correction requires new exact-head ZeroTier/AI/inventory/XY checks; no local shell or physical L4 claim.
+- Shadowsocks role-specific process identity uses a shared cmdline preflight before both shell-script argv matching and exact daemon-argument matching. The preflight rejected embedded LF but accepted an empty `/proc/PID/cmdline` or all-NUL data as a definite mismatch. For an executable-backed candidate this became ABSENT, although procfs metadata was incomplete; duplicate start decisions could therefore be authorized.
+- The current fix requires a non-empty cmdline and a non-empty first argv record before either parser converts NUL delimiters to LF. Empty and all-NUL fixtures must return UNKNOWN (2), while an ordinary nonmatching argv remains ABSENT (1). The shared source checker now enforces both preconditions.
+- ZeroTier bytewise argv matching and the hexdump-based execve race regression are committed at `74331e5...`; exact SHA lifecycle #47745252733 **PASS**, AI docs #47745252741 **PASS**, process inventory #47745252726 **PASS**. XY-C1 #47745252763 was still in progress at last poll: all host regressions and production-input detection passed; `Build XY-C1` was running, TRX/artifact not yet reported.
+- Parent main SHA for the Shadowsocks slice: `74331e5ae2cb4652ad4486fd48d739e2e0ac6a2d`. Exact-head Shadowsocks lifecycle, AI docs, process inventory and XY-C1 checks are required. No local shell run or physical-router L4 is claimed.
 ## Completed engineering slices
 
 - ZeroTier Moon endpoint validation rejects loopback `127/8`; exact lifecycle #47737928673 **PASS** on `39e156e...`.
 - AdGuardHome exact NUL-byte argv matching uses enabled BusyBox hexdump and rejects embedded-newline impersonation. Source commit `3392a3e...`; corrected chmod/argv test fixtures and restored dashboard `AUDITING` marker in `5e54be9...`. Exact-head config-security #47744575891, process-identity #47744575787 and AI docs #47744575785 **PASS**.
-- Earlier AdGuardHome production build `56097e7...` passed XY-C1 Build/TRX/artifact upload. XY-C1 #47744575755 on `5e54be9...` reported host-only validation success with firmware Build/TRX/artifact skipped because no production build inputs changed; do not treat this as a new firmware build.
+- Earlier AdGuardHome production build `56097e7...` passed XY-C1 Build/TRX/artifact upload. XY-C1 #47744575755 on `5e54be9...` was HOST-ONLY SUCCESS; firmware Build/TRX/artifact steps were skipped because no production inputs changed.
+- ZeroTier process identity now compares initial and final cmdline bytes with target-enabled BusyBox hexdump; trailing-empty argv and three execve mutation races are covered. Exact SHA `74331e5...`: lifecycle #47745252733, AI docs #47745252741 and process inventory #47745252726 **PASS**.
 - Wireless radio state suite #47693984313 **PASS** and XY-C1 #47693984348 **PASS** on `2c33f393...`; AliyunDrive lifecycle #47730423145 and XY-C1 #47730423126 **PASS**; AliDDNS regression #47733391480 and XY-C1 #47730887886 **PASS** on their recorded SHAs.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
 ## Verification boundary
 
-- AdGuardHome exact `5e54be9...`: config security #47744575891 **PASS**; process identity #47744575787 **PASS**; AI docs #47744575785 **PASS**. XY-C1 #47744575755 completed HOST-ONLY SUCCESS; firmware Build/TRX/artifact steps were skipped because no production build inputs changed.
-- ZeroTier exact `71842acccd2dbe6c154c5968a026f76ee4b5151b`: shell syntax **PASS**; lifecycle #47744824173 **FAIL** because post-snapshot race injection still intercepted old `sed`/`tr` operations. Earlier replacement-executable, embedded-newline, trailing-empty-argv and invalid-task-state test cases passed. AI docs #47744824240 **PASS**.
-- Process inventory #47744824285 and XY-C1 #47744824177 were **IN_PROGRESS** at last poll. Current ZeroTier follow-up fixes race-hook placement and keeps empty/all-NUL cmdline as UNKNOWN; exact-head retest remains mandatory. No local shell or hardware L4 test is claimed.
+- AdGuardHome exact `5e54be9...`: config security #47744575891 **PASS**; process identity #47744575787 **PASS**; AI docs #47744575785 **PASS**. XY-C1 #47744575755 completed HOST-ONLY SUCCESS; Build/TRX/artifact were skipped because no firmware production inputs changed. Full L3 Build/TRX/artifact evidence remains `56097e7...`.
+- ZeroTier exact `74331e5ae2cb4652ad4486fd48d739e2e0ac6a2d`: lifecycle #47745252733 **PASS** (syntax, bounded regression, RC integration and WAN-up propagation); AI docs #47745252741 **PASS**; process lifecycle inventory #47745252726 **PASS**. XY-C1 #47745252763 was **IN_PROGRESS** at last poll; host regression steps and production-input detection passed, Build XY-C1 was running, TRX/artifact pending.
+- Shadowsocks empty/all-NUL cmdline tri-state correction is prepared against parent `74331e...`; exact-head CI remains pending. No local shell test, local firmware build for the current parent, or physical-router boot/flash was performed. Hardware L4 remains NOT VERIFIED.
 # Cross-session execution mandate
 
 Recover once, then execute. Use one atomic main commit for each logical multi-file slice: create all blobs, one complete Git tree and one parented commit, then update main with `force:false` and `expected_sha` equal to the fetched parent. Never force-push or modify the frozen backup. On PASS continue; on FAIL inspect the job log and repair; on PENDING continue independent tasks. Do not ask what to do next.
@@ -36,7 +37,7 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Exact first action for the next GPT
 
-1. Verify live `main` and the frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-2. Check exact-head ZeroTier lifecycle and source-checker runs for the updated hexdump race hook and empty-cmdline tri-state tests; inspect any failure logs and confirm process inventory and XY-C1 results.
-3. Continue the process-lifecycle audit only where a concrete caller-backed identity ambiguity is found; preserve full argv byte boundaries and UNKNOWN semantics.
+1. Verify live `main` and frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+2. Check exact-head Shadowsocks lifecycle, AI docs, process inventory and XY-C1 Actions for the empty/all-NUL cmdline UNKNOWN regression; inspect every failure log and record Build/TRX/artifact separately.
+3. Continue process-lifecycle audit only for concrete caller-backed identity ambiguities. Preserve exact argv boundaries, UNKNOWN semantics and existing executable/start_time revalidation.
 4. Preserve one complete tree/commit per multi-file slice, non-forced expected-SHA main updates and the read-only backup.

@@ -308,6 +308,17 @@ watch_count=$(ss_process_identity_count v2ray /tmp/v2-redir.json) ||
 [ ! -s "$KILL_LOG" ] || fail "role inventory unexpectedly signalled the config decoy"
 echo "Shadowsocks newline-containing argv cannot spoof exact role argument: PASS"
 
+# Empty cmdline and an empty argv[0] are incomplete procfs observations.
+# An executable-backed candidate must stay UNKNOWN rather than becoming
+# a confirmed ABSENT result that can authorize duplicate startup.
+reset_proc_fixture
+add_stop_proc_fixture 5207 ssr-redir /usr/bin/ssr-redir /usr/bin/ssr-redir exit_on_term 4007 -c /tmp/shadowsocksr.json
+: > "$SS_PROC_ROOT/5207/cmdline"
+expect_status 2 "empty executable-backed cmdline remains UNKNOWN" ss_process_identity_count ssr-redir /tmp/shadowsocksr.json
+printf '\\000\\000' > "$SS_PROC_ROOT/5207/cmdline"
+expect_status 2 "all-NUL argv with empty argv[0] remains UNKNOWN" ss_process_identity_count ssr-redir /tmp/shadowsocksr.json
+echo "empty and all-NUL process cmdline remain UNKNOWN: PASS"
+
 # A same-name process from another executable makes the inventory UNKNOWN.
 add_stop_proc_fixture 5204 ssr-redir /usr/bin/ssr-redir /usr/bin/untrusted-daemon exit_on_term 4004 -c /tmp/shadowsocksr.json
 if ss_process_identity_count ssr-redir /tmp/shadowsocksr.json >/dev/null; then
