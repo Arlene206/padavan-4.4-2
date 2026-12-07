@@ -8,6 +8,12 @@
 - No local firmware checkout/compiler or physical router is available. No local C/shell compilation or hardware L4 is claimed.
 - Legacy PR #1 is closed/unmerged. Do not port its superseded CA/HMAC work.
 
+## Active task
+
+- The latest production-source head is `e46099e19e6e7b6cda5fab332450f2c5998343cd`. Its Process inventory and lifecycle regression, Process lifecycle inventory, AI handoff docs and NVRAM audit are PASS.
+- Exact-head XY-C1 run `47755906086` is still at `Build XY-C1`; TRX verification and artifact upload are pending. Continue independent review while it runs; require all three firmware steps on the same SHA for L3.
+- No additional actionable WAN or MTD defect was confirmed in this slice of review. Next code change must be grounded in another concrete caller path, not speculative hardening.
+
 ## Completed source slice A — storage home-link restoration rejects unrelated symlinks
 
 - `trunk/user/rc/src/services_stor.c::restore_home_dir()` previously called stat-based `check_if_dir_exist_status("/home/admin", ...)` before validating the exact managed symlink. Because `stat()` follows symlinks, an unrelated symlink to an existing directory looked like a real directory and incorrectly returned success.
