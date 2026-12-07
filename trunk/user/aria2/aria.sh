@@ -573,6 +573,17 @@ aria_require_dir()
 
 ARIA_FILE_OPS=/sbin/storage_file
 
+# A failed no-replace create is a startup race only when the destination
+# collision itself is confirmed and the winner is still a safe regular file.
+aria_config_create_race_is_safe()
+{
+	case "${1-}" in
+		17) ;;
+		*) return 1 ;;
+	esac
+	"$ARIA_FILE_OPS" exists 7 aria2.conf >/dev/null 2>&1
+}
+
 aria_read_config_snapshot()
 {
 	aria_config_record=$("$ARIA_FILE_OPS" read 7 aria2.conf && printf '.')
@@ -884,7 +895,7 @@ func_start()
 
 	if [ "$aria_config_present" -eq 0 ] ; then
 		if ! aria_load_or_create_rpc_secret; then return 1; fi
-		if ! "$ARIA_FILE_OPS" create 7 aria2.conf 600 <<EOF
+		if "$ARIA_FILE_OPS" create 7 aria2.conf 600 <<EOF
 
 ### XML-RPC
 rpc-listen-all=true
@@ -938,7 +949,10 @@ log-level=notice
 
 EOF
 		then
-			if ! "$ARIA_FILE_OPS" exists 7 aria2.conf >/dev/null 2>&1; then
+			:
+		else
+			aria_config_create_status=$?
+			if ! aria_config_create_race_is_safe "$aria_config_create_status"; then
 				logger -t "$SVC_NAME" "Cannot safely create or open default config" >/dev/null 2>&1 || true
 				return 1
 			fi
