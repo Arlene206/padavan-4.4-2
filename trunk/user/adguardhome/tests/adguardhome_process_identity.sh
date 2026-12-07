@@ -275,7 +275,9 @@ echo "AdGuardHome procfs inventory ignores mutable comm and safely excludes no-i
 # Lifecycle locking also invokes flock directly and reports a genuinely
 # missing applet immediately instead of waiting through the contention timeout.
 ADG_TEST_LOCK="$TMP_DIR/.adguardhome.lifecycle.lock"
-adg_lifecycle_lock_path() { printf '%s\\n' "$ADG_TEST_LOCK"; }
+adg_lifecycle_lock_path() { printf '%s\n' "$ADG_TEST_LOCK"; }
+[ "$(adg_lifecycle_lock_path)" = "$ADG_TEST_LOCK" ] ||
+  fail "lifecycle lock path fixture did not return the exact path"
 adg_lifecycle_lock_prepare() { :; }
 adg_lifecycle_locked_action() { [ "$1" = start ]; }
 (

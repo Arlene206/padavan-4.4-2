@@ -1,3 +1,12 @@
+## 2026-12-07 — Correct AdGuardHome lifecycle lock test path fixture
+
+- The process-identity regression over-escaped its mocked `adg_lifecycle_lock_path()` formatter with two literal backslashes before `n`. Command substitution therefore returned a path ending in literal `\\n`, so the smoke test opened a different pathname from `ADG_TEST_LOCK`.
+- Changed the fixture to emit one newline and added an exact returned-path assertion so this fixture error cannot silently recur.
+- Parent `9dc01a1492840da9d458a20029585d7d39e1ad4b` had no exact-head Actions runs returned at inspection; its WAN6 checker repair still requires exact-SHA validation. This test-file change triggers AdGuardHome process-identity workflow.
+- L3 full MIPS/uClibc firmware/TRX and L4 physical-router/mounted-filesystem remain NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Repair WAN6 SIT checker imports and C scanner escapes
 
 - Exact parent `e2355cbda73644039a1bc932dd746da6d0158699` still had two independent runtime defects in `check_wan6_sit_identity_rollback.py`: the new test-registration guard called `re.findall` without importing `re`; and the C function-body scanner compared newline against the two-character string `\\n`, while its C string/character escape branches compared a character against a two-backslash string. Consequently it could remain stuck in line-comment state or terminate on an escaped quote and miscount braces.
