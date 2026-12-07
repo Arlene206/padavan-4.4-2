@@ -524,6 +524,22 @@ int main(int argc, char** argv)
         close(fd);
         return 14;
     }
+    close(fd);
+
+    int parentFd = -1;
+    std::string leaf;
+    if (aria2::pinnedpath::openParent(argv[3], false, parentFd, leaf) != 0)
+        return 15;
+    const int parentFlags = fcntl(parentFd, F_GETFD);
+    if (parentFlags < 0 || (parentFlags & FD_CLOEXEC) == 0) {
+        close(parentFd);
+        return 16;
+    }
+    close(parentFd);
+
+    fd = aria2::pinnedpath::openFile(
+        argv[3], O_WRONLY | O_TRUNC, 0600, false);
+    if (fd < 0) return 17;
     if (write(fd, "ok", 2) != 2) {
         close(fd);
         return 9;

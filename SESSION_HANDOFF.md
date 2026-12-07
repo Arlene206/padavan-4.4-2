@@ -25,7 +25,7 @@ Implemented and covered in the host workflow:
 - Managed File::utime opens the leaf through the fd7/fd9 descriptor walker, validates a regular singly-linked inode, and updates that same opened inode with futimens(fd). It no longer re-resolves the leaf pathname between validation and mutation. A deterministic host probe replaces the checked pathname with an external hardlink at the futimens boundary and verifies only the original opened inode receives the timestamp.
 - On non-Android Linux, managed File metadata routes through File::fillStat to pinnedpath::statFile, which uses descriptor-rooted fstatat(AT_SYMLINK_NOFOLLOW). This covers exists(), exists(err), isFile(), isDir(), size(), mode() and getModifiedTime(); final symlink leaves are reported as symlinks, symlinked parent components fail closed, and multiply-linked regular leaves are rejected with EPERM. Android retains upstream stat64 metadata behavior because its a2_struct_stat is struct stat64; the helper accepts struct stat and is intentionally excluded there. The host probe pins method routing, symlink behavior and hardlink rejection under both fd7 and fd9. Descriptor-root aliases ending in `/.` are normalized to the pinned root for metadata queries; writable parent walks reject the root itself with EISDIR.
 - Managed fd7/fd9 opens reject pre-existing multiply-linked regular-file leaves for read-only and writable access, and managed timestamp updates reject hardlinks. Writable truncation remains deferred until after descriptor-backed regular-file and st_nlink == 1 checks. Host regressions cover read/write/utime rejection, valid single-link writes, and fd9 download overwrite against an external hardlink sentinel.
-- Transient helper descriptors use atomic `O_CLOEXEC` on `openat()` and `F_DUPFD_CLOEXEC` when duplicating fd7/fd9; the original service roots remain inherited intentionally. This closes the fork/exec window created by post-open `fcntl(F_SETFD)`.
+- Transient helper descriptors use atomic `O_CLOEXEC` on `openat()` and `F_DUPFD_CLOEXEC` when duplicating fd7/fd9; the original service roots remain inherited intentionally. This closes the fork/exec window created by post-open `fcntl(F_SETFD)`. The host probe verifies `FD_CLOEXEC` on both returned file and parent-directory descriptors.
 
 ## Exact verification history
 
@@ -55,7 +55,7 @@ Implemented and covered in the host workflow:
 
 ## Exact first action for the next GPT
 
-1. Fetch live main once and inspect exact-head Aria2 Actions for atomic CLOEXEC creation and the fd7/fd9 root-alias regression. Require patch application/compile, the `O_CLOEXEC`/`F_DUPFD_CLOEXEC` source contract, returned-fd `FD_CLOEXEC` regression, root metadata identity/EISDIR checks, all existing confinement tests, and the MIPS/uClibc helper link check.
+1. Inspect exact-head Actions for the expanded CLOEXEC regression, which now checks both a managed file fd and an `openParent()` directory fd. Require host compile/full confinement tests and the MIPS/uClibc link check; inspect exact logs rather than assuming the in-progress parent run covers this added assertion.
 2. If a relevant job fails, inspect its exact log and correct the demonstrated issue; do not infer from a parent SHA.
 3. On PASS, continue the managed-storage audit without repeating metadata, timestamp, hardlink, symlink, FIFO or parser regressions already covered.
 4. Preserve the frozen backup and use small atomic commits on main only. Full firmware/TRX and physical-router validation remain NOT VERIFIED.

@@ -1,3 +1,11 @@
+## 2026-12-07 — Verify CLOEXEC on returned parent descriptors too
+
+- The shared walker now uses atomic `O_CLOEXEC` for both nested-directory opens and final-file opens, and `F_DUPFD_CLOEXEC` for the root descriptor copy. The first regression checked only the final managed file descriptor.
+- Extended the host probe to call `openParent()` on a managed regular-file path and assert the returned directory fd has `FD_CLOEXEC` before it is closed. Reopen the file for the existing truncation/write assertion after that descriptor test.
+- Parent main: `745f811a11d5076435b74bd9c0d9d4469caa3a56`; its exact-head Aria2 host + MIPS/uClibc link workflow #47864871945 is in progress. This test-only extension will run against its own commit SHA. Full firmware/TRX and router validation remain NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Create Aria2 helper descriptors atomically with CLOEXEC
 
 - The pinned walker previously opened or duplicated transient directory/file descriptors and then set `FD_CLOEXEC` with a separate `fcntl(F_SETFD)`. A concurrent fork/exec in that window could inherit an internal descriptor, leak a service-root traversal handle into a child, or prolong access to a storage inode.
