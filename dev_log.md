@@ -1,3 +1,12 @@
+## 2026-12-07 — Reconcile ZeroTier exact-SHA CI and de-duplicate path contract
+
+- The delayed exact-source ZeroTier run #47903306579 for `f8e4b2375d8307baf59710ce03bd7ded2bc457d0` completed SUCCESS: shell syntax, lifecycle regression, source/RC contracts and WAN-up propagation passed. AI handoff #47903306641 and WAN route #47903306559 also passed; XY-C1 #47903306595 was still in progress at the last poll. This evidence predates the later `mv -fT`/`ln -fT` publisher expansion and identity-secret race tests.
+- Exact-head queries for descendants `69e6859d`, `345c6455`, `823c39a0` and `1986b6c7` returned no ZeroTier runs; none is marked PASS.
+- Removed a redundant second `coreutils/ln.c` entry from the checker’s expected workflow path inventory. The workflow itself lists `mv.c` and `ln.c` once each in both push and pull-request filters; the target BusyBox config confirms `CONFIG_MV=y` and `CONFIG_LN=y`.
+- No local shell run or MIPS firmware/TRX result is claimed. L3/L4 remain NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Tie ZeroTier leaf-only moves to enabled BusyBox applets and workflow filters
 
 - The direct-destination flags are only useful if the target BusyBox actually builds both applets. Extended `check_zerotier_lifecycle.py` to require `CONFIG_MV=y` and `CONFIG_LN=y` while checking their pinned source implementations.

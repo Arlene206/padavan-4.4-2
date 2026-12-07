@@ -2,7 +2,7 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; continue on `main` only. Parent for the BusyBox applet build/filter contract follow-up: `823c39a010fc13715f71b335e689604d5ab35f68`.
+- Repository: `Arlene206/padavan-4.4-2`; continue on `main` only. Baseline before this handoff/contract cleanup: `1986b6c7b591294a4a4ab4343ee9037b5cef394d`.
 - Completed storage/startup work: `567a1f84` and `828290d9` factory seeding; `a22c14fc` autostart publication; `24adf614` AP script migration race; `d55777f2` executable migration helper; `5677e04e` AdGuardHome default-config no-replace publication; `5f989580` AdGuardHome DNS resolver leaf-only publication/rollback. Do not repeat those audits.
 - Direct production `storage_file` callers are Aria2 and Transmission; their path/durability audits are complete.
 - Backup branch `backup/pre-plugin-overhaul-2026-11-14` remains frozen at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it. PR #1 is historical, closed and unmerged.
@@ -16,15 +16,17 @@
 - `69e6859d` changed all remaining ZeroTier staged-file rename sites to BusyBox `mv -fT` and rollback hard-link restore sites to `ln -fT`.
 - `345c6455` corrected the direct-link regression's printf escape. `823c39a0` added separate directory-symlink races for the private `identity.secret` publication and secret rollback restore, including forced NVRAM commit failure and full old key-pair restoration.
 - `check_zerotier_lifecycle.py` reads the pinned BusyBox `mv.c`/`ln.c` implementations. This follow-up requires `CONFIG_MV=y` and `CONFIG_LN=y`, and ensures both implementation files are in the checker path inventory and the workflow push/PR path filters.
-- Exact-head Actions queries for `f8e4b237`, `69e6859d`, `345c6455` and `823c39a0` returned zero ZeroTier workflow runs. The ZeroTier workflow is enabled, but those source changes are NOT CI-VERIFIED; no PASS is claimed.
+- Exact SHA `f8e4b2375d8307baf59710ce03bd7ded2bc457d0` later received ZeroTier workflow #47903306579 SUCCESS: shell syntax, the full then-current lifecycle suite, the static source contract and WAN-up status contract all passed. That run predates the broader `mv -fT`/`ln -fT` conversion and secret-leaf race additions; it does not validate descendants.
+- Exact-head queries for `69e6859d`, `345c6455`, `823c39a0` and current main `1986b6c7` returned no ZeroTier run at the latest check. Those descendant changes remain NOT CI-VERIFIED. The ZeroTier workflow is active; absence is NOT RUN, not PASS.
 - A local shallow clone failed because the execution environment could not resolve `github.com`; no local shell tests ran. L3 full MIPS/uClibc firmware/TRX and L4 router/mounted-filesystem remain NOT VERIFIED.
 
 ## Exact verification history
 
+- Exact parent `1986b6c7b591294a4a4ab4343ee9037b5cef394d`: exact-head push/commit workflow queries returned zero runs. The `mv.c`/`ln.c` path-filter and enabled-applet checker changes are NOT CI-VERIFIED.
 - Exact parent `823c39a010fc13715f71b335e689604d5ab35f68`: exact-head Actions query returned zero runs. The new secret-leaf publication and rollback fixtures plus source contracts have not executed in CI.
 - Exact parent `345c645596d317e3a5443c1436b4da2223b5b39e`: exact-head Actions query returned zero runs; the planet publication race and hard-link target guard remained untested by Actions.
 - Exact parent `69e6859d738ceecc81512c8d960c4c773328dbfd`: exact-head Actions query returned zero runs.
-- Exact parent `f8e4b2375d8307baf59710ce03bd7ded2bc457d0`: exact-head Actions query returned zero runs.
+- Exact source `f8e4b2375d8307baf59710ce03bd7ded2bc457d0`: ZeroTier run #47903306579 SUCCESS (all six substantive steps passed: shell syntax, lifecycle regression, source/RC contracts and WAN-up propagation). AI handoff #47903306641 and WAN route status #47903306559 also SUCCESS. XY-C1 #47903306595 was still IN_PROGRESS at last poll; do not claim firmware L3.
 - Older `c3f987f877b29d285706ecac49be04ee01d23747`: MiniUPnP NFQUEUE/UDP, Process lifecycle, MiniUPnP select, XY-C1 and AdGuardHome process-identity regressions eventually completed successfully.
 - Older `9dc01a1492840da9d458a20029585d7d39e1ad4b`: HTTPD #47900749595, 802.1x #47900917185 and AI handoff #47900917205 ended `startup_failure` with empty job lists; no test steps ran.
 - Earlier exact SHA `dbabc53de604ae8a3f6e7f66af9eeb300d995a7e`: NVRAM transaction audit #47900226930 completed SUCCESS with all 25 steps PASS, including raw ioctl/kernel caller audit. WAN route #47900323955 was queued; WAN DHCP callback #47900326468 and AI handoff #47900226989 ended `startup_failure`.
@@ -38,7 +40,7 @@
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head Actions for the live `main` SHA. Confirm whether the active `zerotier-lifecycle.yml` workflow creates a run; zero runs means NOT RUN, not PASS.
+1. Inspect exact-head Actions for the live `main` SHA. Confirm whether the active `zerotier-lifecycle.yml` workflow creates a run; zero runs means NOT RUN, not PASS. The last successful ZeroTier L2 run was #47903306579 on older source `f8e4b237`, before the direct-target publisher expansion and secret-key races.
 2. The current source scope covers all ZeroTier staged-file publication and rollback destinations, with public- and secret-key symlink races, planet publication race and a hard-link target guard. Check that the static contract also verifies `CONFIG_MV=y`, `CONFIG_LN=y`, and both pinned BusyBox applet implementations.
 3. If Actions remain absent, continue independent source work while preserving the ZeroTier slice as unverified. On an actual failing job, inspect the exact log and repair the demonstrated defect.
 4. L3 full MIPS/uClibc firmware/TRX and L4 physical-router/mounted-filesystem remain NOT VERIFIED.
