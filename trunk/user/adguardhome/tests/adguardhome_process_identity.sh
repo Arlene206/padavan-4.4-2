@@ -177,7 +177,12 @@ export ADG_TEST_REUSE_TRIGGERED ADG_TEST_EXE_LOOKUP_COUNT
 # A size predicate must not reject it before the NUL-delimited bytes are read.
 write_stat 123 90
 rm -f "$ADG_PROC_ROOT/123/cmdline"
-ln -s "/proc/$/cmdline" "$ADG_PROC_ROOT/123/cmdline" ||
+IFS=' ' read -r adg_test_self_pid _ < /proc/self/stat ||
+  fail "could not read the test shell PID from procfs"
+case "$adg_test_self_pid" in
+  ''|*[!0-9]*) fail "test shell PID from procfs is invalid" ;;
+esac
+ln -s "/proc/$adg_test_self_pid/cmdline" "$ADG_PROC_ROOT/123/cmdline" ||
   fail "could not create zero-size procfs cmdline fixture"
 [ -r "$ADG_PROC_ROOT/123/cmdline" ] && [ -f "$ADG_PROC_ROOT/123/cmdline" ] ||
   fail "procfs cmdline fixture is not a readable regular pseudo-file"

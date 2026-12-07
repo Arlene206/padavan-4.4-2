@@ -1,3 +1,11 @@
+## 2026-12-07 — Correct AdGuardHome procfs regression fixture and align source checker
+
+- Exact SHA `e591cf8d` revealed the new zero-size procfs test symlink target had lost one dollar sign during generated-text insertion, yielding `/proc/$/cmdline`; the test now gets its own PID using the shell builtin reading `/proc/self/stat`.
+- The AdGuardHome config checker also retained an obsolete assumption that start-time parsing lived directly in `adg_read_process_start_time()`. It now checks that function's snapshot delegation and validates field 20 plus the procfs stat path in `adg_read_process_snapshot()`, while asserting that the invalid cmdline `-s` predicate remains absent.
+- Exact e591 Actions: process identity #47927196405 failed at the malformed fixture; config-security #47927196524 failed at that stale source-contract assertion. The other sibling regressions passed. This correction has no product-source delta; exact-head Actions are required to close it.
+
+---
+
 ## 2026-12-07 — Remove invalid procfs cmdline size check from AdGuardHome identity
 
 - Linux `/proc/<pid>/cmdline` can be readable while its pseudo-file `st_size` remains zero. The production identity helper incorrectly required `[ -s ]` before running its existing exact NUL-delimited hexdump comparison, causing real AdGuardHome instances to be classified as UNKNOWN.

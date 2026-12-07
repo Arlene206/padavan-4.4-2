@@ -279,8 +279,13 @@ identity_recheck_cmdline = process_identity.rindex(
 identity_recheck_stat = process_identity.rindex(
     'adg_read_process_start_time "$adg_identity_pid"'
 )
-require('start_time = $20' in process_start_time and
-        '"$adg_stat_dir/stat"' in process_start_time and
+require('adg_read_process_snapshot "$1"' in process_start_time and
+        'set -- $adg_stat_summary' in process_start_time and
+        '[ "$#" -eq 3 ] || return 2' in process_start_time and
+        '"$adg_stat_dir/stat"' in process_snapshot and
+        'field[20] !~ /^[0-9]+$/' in process_snapshot and
+        'field[20]' in process_snapshot and
+        '[ -s "$adg_cmdline_dir/cmdline" ]' not in process_cmdline and
         process_identity.count('adg_read_process_start_time "$adg_identity_pid"') == 2 and
         process_identity.count("stat -c '%N'") == 2 and
         process_identity.count('adg_process_cmdline_matches "$adg_identity_pid"') == 2 and
