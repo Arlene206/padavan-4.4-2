@@ -1,3 +1,10 @@
+## 2026-12-07 17:27 CST (UTC+8) — Separate Aria test harness source and generated output
+
+- Exact USB run #47775949040 on `19fdba25fa2da561a22542893fdcdc71ca519cab` passed Aria's descriptor/symlink regression and Transmission media-link path checks, then failed when the revised launch-status harness wrote the generated script onto the same pathname used as its cat input (`cat: input file is output file`). This was a test-harness path collision, not a production launcher failure.
+- Keep the sed-transformed source as `aria-start-status-source.sh` and write the prepended test adapter to a distinct `aria-start-status-full.sh`. Exact-head rerun pending.
+
+---
+
 ## 2026-12-07 17:18 CST (UTC+8) — Adapt Aria launch-status harness to pinned directory setup
 
 - On exact SHA `19fdba25fa2da561a22542893fdcdc71ca519cab`, USB storage run #47775690856 passed the complete Aria storage path symlink regression, including fd-7/fd-9 rename-and-replacement writes and fallback behavior. It then failed later at the general Transmission/Aria startup-status test: that fixture intentionally disables `aria_require_storage_root`, but did not stub the newly required `aria_pin_start_directories`; its synthetic roots therefore lacked the C-published fd-8 context and Aria never reached the daemon-launch status assertions.

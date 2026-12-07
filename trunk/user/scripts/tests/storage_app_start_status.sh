@@ -14,7 +14,7 @@ ARIA_START_STATUS_SOURCE="$TMP_DIR/aria-start-status-source.sh"
 sed -e 's|if ! aria_require_storage_root; then|if false; then|' \
     -e 's|if ! aria_pin_start_directories; then|if ! aria_test_storage_pin; then|' \
     "$ARIA_SRC" > "$ARIA_START_STATUS_SOURCE"
-ARIA_START_STATUS_SRC="$TMP_DIR/aria-start-status-source.sh"
+ARIA_START_STATUS_SRC="$TMP_DIR/aria-start-status-full.sh"
 {
 	cat <<'ARIA_TEST_STORAGE_PIN'
 # This suite tests daemon launch/readiness status, not the managed-media trust
