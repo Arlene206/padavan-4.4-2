@@ -308,6 +308,21 @@ storage_file_ops_fsync(int fd)
 	}
 }
 
+/*
+ * Some filesystems (notably CIFS) do not implement directory fsync, and FUSE
+ * servers may report ENOSYS/EOPNOTSUPP. Keep file-data fsync mandatory, but
+ * treat only explicit lack of directory-sync support as best effort.
+ */
+static inline int
+storage_file_ops_fsync_parent(int parent_fd)
+{
+	if (storage_file_ops_fsync(parent_fd) == 0)
+		return 0;
+	if (errno == EINVAL || errno == EOPNOTSUPP || errno == ENOSYS)
+		return 0;
+	return -1;
+}
+
 static inline int
 storage_file_ops_read(int parent_fd, const char *name, int output_fd,
 		      int set_mode, mode_t mode)
@@ -433,7 +448,7 @@ storage_file_ops_stage(int parent_fd, const char *name, mode_t mode,
 	 * fails, the published name is already visible; return an error because
 	 * crash durability could not be confirmed, but do not try to roll it back.
 	 */
-	if (storage_file_ops_fsync(parent_fd) != 0) {
+	if (storage_file_ops_fsync_parent(parent_fd) != 0) {
 		saved_errno = errno;
 		goto out;
 	}

@@ -1,3 +1,13 @@
+## 2026-12-07 — Preserve storage compatibility without directory fsync
+
+- Kernel 4.4 inspection found CIFS directory operations have no `.fsync` callback; VFS `vfs_fsync_range()` returns `EINVAL` when the callback is absent. FUSE provides `fuse_dir_fsync()`, but a userspace server may report that directory sync is unsupported with `ENOSYS` or `EOPNOTSUPP`.
+- Keep staged-file `fsync()` mandatory, and keep the bounded eight-`EINTR` parent sync. Only after publication, treat explicit unsupported-directory statuses (`EINVAL`, `EOPNOTSUPP`, `ENOSYS`) as best-effort compatibility success. Real errors such as `EIO` and exhausted `EINTR` still propagate because the destination is already visible and crash durability is uncertain.
+- Added deterministic host cases: unsupported `EINVAL` after link, `ENOSYS` after rename, and `EOPNOTSUPP` after link are tolerated; `EIO` after rename remains a reported failure while the destination stays visible and the private temporary name is absent. Existing eight/nine-`EINTR` retry/exhaustion cases remain for both link and rename.
+- Exact parent `786787b1e486617d8a13e3084b80bfd4fb8a63a5`: storage-file leaf/no-follow run #47875238776 PASS and AI handoff #47875238826 PASS. USB storage hotplug #47875238681, XY-C1 #47875238566, NVRAM #47875238651, HTTPD #47875238601 and Process #47875238774 were still in progress/pending at inspection; AP/router #47875238700, 802.1x #47875238617 and MiniUPnP #47875238920/#47875238677/#47875238564 PASS.
+- This commit's exact-head storage-file sanitizer and AI handoff workflows remain to be checked. Firmware/TRX L3 and physical-router L4 remain NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Roll back all fixed child descriptors after exec failure
 
 - Extended the transactional descriptor handoff from fd3-only `exec_leaf` to `storage_file_ops_exec()`: before opening managed files, it duplicates only the inherited slots the selected mode will replace or close (fd3/fd4 always; fd5 for an explicit log or non-TLS no-log mode).
