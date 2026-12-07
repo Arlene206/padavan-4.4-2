@@ -284,6 +284,10 @@ require('start_time = $20' in process_start_time and
         "'$ADG_EXECUTABLE (deleted)'" in process_identity and
         "'$ADG_EXECUTABLE'" in process_identity and
         '"$adg_cmdline_dir/cmdline"' in process_cmdline and
+        "adg_cmdline_args=$(tr '\\\\000' '\\\\n'" in process_cmdline and
+        "adg_cmdline_args=${adg_cmdline_args%.}" in process_cmdline and
+        'adg_cmdline_parse_status=$?' in process_cmdline and
+        '1) return 1 ;;' in process_cmdline and '*) return 2 ;;' in process_cmdline and
         'config="$adg_cmdline_config"' in process_cmdline and
         'workdir="$ADG_WORKDIR"' in process_cmdline and
         'NR == 6' in process_cmdline and
@@ -455,6 +459,10 @@ for marker in (
     "world-readable mode is repaired",
     "same-executable execve argv change after initial read was accepted",
     "same-executable execve argv revalidation: PASS",
+    "procfs cmdline read failure was not kept UNKNOWN",
+    "AdGuardHome procfs cmdline read error remains UNKNOWN: PASS",
+    "empty trailing argv was dropped during command-line validation",
+    "AdGuardHome trailing empty argv is rejected: PASS",
     "symlink config destination was accepted",
     "FIFO config destination was accepted",
     "rename failure did not clean the private stage",

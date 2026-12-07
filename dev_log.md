@@ -1,3 +1,11 @@
+## 2026-12-07 — Preserve AdGuardHome cmdline read errors and empty argv
+
+- The exact AdGuardHome host suite and process-identity suite passed after the previous fixture corrections; the same production source also completed XY-C1 Build/TRX/artifact on `bfb55c2fc2bc60cb75979084e3b7cdc637968b42`.
+- Tightened `adg_process_cmdline_matches()`: capture `tr` status instead of hiding it in a pipeline, keep a procfs read failure UNKNOWN while the PID directory exists, and preserve trailing empty argv records with a sentinel around command substitution. Added regressions for a failed `tr` read and an extra empty trailing argument; checker now pins both.
+- Parent main SHA: `bfb55c2fc2bc60cb75979084e3b7cdc637968b42`. Exact-head AdGuardHome config, Process inventory, AI and XY-C1 runs are required for this new slice; no local or hardware test was run.
+
+---
+
 ## 2026-12-07 — Persist AdGuardHome argv-race fixture counter
 
 - Config-security #47740511810 on `8c6323788326b60a6f797c612e47ad6996725f67` passed launcher syntax and all existing earlier regression groups, then failed because the new race shim incremented a shell variable inside the command substitution used by `stat`; the counter did not survive the subshell and the simulated argv replacement never happened.

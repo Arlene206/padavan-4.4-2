@@ -979,6 +979,35 @@ done
   [ "$(cat "$TEST_ADG_EXEC_STAT_COUNT")" -eq 2 ] || exit 1
 ) || fail "same-executable execve argv change after initial read was accepted"
 
+# A procfs cmdline read error while the PID directory remains present is
+# UNKNOWN, not a positively different argv or confirmed absence.
+(
+  adg_test_add_proc_pid 24701 "$ADG_EXECUTABLE" "${ADG_CONFIG_FILE:-/etc/storage/adg.sh}" 2401
+  tr() { return 1; }
+  if adg_process_identity 24701; then
+    exit 1
+  else
+    adg_test_cmdline_read_status=$?
+  fi
+  [ "$adg_test_cmdline_read_status" -eq 2 ] || exit 1
+) || fail "procfs cmdline read failure was not kept UNKNOWN"
+echo "AdGuardHome procfs cmdline read error remains UNKNOWN: PASS"
+
+# An extra empty trailing argv item is still an argument. Preserve the final
+# newline through command substitution and reject this malformed invocation.
+(
+  adg_test_add_proc_pid 24702 "$ADG_EXECUTABLE" "${ADG_CONFIG_FILE:-/etc/storage/adg.sh}" 2402
+  printf 'AdGuardHome\0-c\0%s\0-w\0%s\0-v\0\0' \
+    "${ADG_CONFIG_FILE:-/etc/storage/adg.sh}" "$ADG_WORKDIR" > "$ADG_PROC_ROOT/24702/cmdline"
+  if adg_process_identity 24702; then
+    exit 1
+  else
+    adg_test_trailing_argv_status=$?
+  fi
+  [ "$adg_test_trailing_argv_status" -eq 1 ] || exit 1
+) || fail "empty trailing argv was dropped during command-line validation"
+echo "AdGuardHome trailing empty argv is rejected: PASS"
+
 # Matching executable with malformed proc metadata is UNKNOWN, not a reason
 # to signal or clear the managed work directory.
 : > "$TEST_ADG_KILL_LOG"

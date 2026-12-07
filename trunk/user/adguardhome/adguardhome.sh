@@ -760,7 +760,17 @@ adg_process_cmdline_matches() {
       return 2
     }
   adg_cmdline_config="${ADG_CONFIG_FILE:-/etc/storage/adg.sh}"
-  tr '\000' '\n' < "$adg_cmdline_dir/cmdline" 2>/dev/null |
+  # Capture tr's exit status instead of masking a procfs read error behind
+  # awk's mismatch status. The dot sentinel preserves trailing empty argv
+  # entries because command substitution otherwise strips trailing newlines.
+  if adg_cmdline_args=$(tr '\000' '\n' < "$adg_cmdline_dir/cmdline" 2>/dev/null && printf '.'); then
+    adg_cmdline_args=${adg_cmdline_args%.}
+  else
+    [ -d "$adg_cmdline_dir" ] && return 2
+    return 1
+  fi
+
+  if printf '%s' "$adg_cmdline_args" |
     awk -v config="$adg_cmdline_config" -v workdir="$ADG_WORKDIR" '
       NR == 1 {
         executable = $0
@@ -780,7 +790,15 @@ adg_process_cmdline_matches() {
           exit 0
         exit 1
       }
-    '
+    '; then
+    return 0
+  else
+    adg_cmdline_parse_status=$?
+  fi
+  case "$adg_cmdline_parse_status" in
+    1) return 1 ;;
+    *) return 2 ;;
+  esac
 }
 
 # pidof only enumerates candidates. Bind each one to the installed binary,
