@@ -239,8 +239,12 @@ jobs:
           inventory_restore = bridge_cleanup.index(
               "errno = netutils_errno_after_close(-1, saved_errno);", inventory_close)
           assert inventory_save < inventory_close < inventory_restore
-          assert bridge_cleanup.count("if (ret < 0 && status == 0)") == 5
+          assert bridge_cleanup.count("if (ret < 0) {") == 5
+          assert bridge_cleanup.count("if (status == 0)") == 5
           assert bridge_cleanup.count("status = bridge_cleanup_status_update(status, ret);") == 5
+          assert "bridge_membership_race_is_idempotent(0, operation_errno)" in bridge_cleanup
+          assert bridge_cleanup.count(
+              "bridge_cleanup_missing_interface_is_success(ret, operation_errno)") == 4
           final_close = bridge_cleanup.rindex("close(sockfd);")
           final_restore = bridge_cleanup.index(
               "errno = netutils_errno_after_close(status, saved_errno);", final_close)
