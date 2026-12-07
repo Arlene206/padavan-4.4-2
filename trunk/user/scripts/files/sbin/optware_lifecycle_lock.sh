@@ -521,7 +521,7 @@ optware_lifecycle_publish_localtime_link()
 	[ "$#" -eq 2 ] || return 2
 	local optware_localtime_source=$1
 	local optware_localtime_dest=$2
-	local optware_localtime_stage="${optware_localtime_dest}.optware-link.$"
+	local optware_localtime_stage="${optware_localtime_dest}.optware-link.$$"
 
 	[ -n "$optware_localtime_source" ] && [ -n "$optware_localtime_dest" ] || return 2
 	[ ! -e "$optware_localtime_stage" ] && [ ! -L "$optware_localtime_stage" ] || return 1

@@ -1,3 +1,11 @@
+## 2026-12-08 06:34 CST (UTC+8) — Scope Optware host localtime staging by process
+
+- `optware_lifecycle_publish_localtime_link()` used the same literal `.optware-link.$` staging path for every invocation. A stale path or concurrent caller could block a later mount's timezone publication. Scope the sibling stage to the shell PID (`.$$`) to match the existing Optware host-link publisher convention.
+- Extend the startup regression with a stale legacy-name sentinel, and verify rename-failure and raced-directory cleanup against the PID-scoped staging path. The static source contract pins the process-scoped name and regression marker.
+- Parent main: `24ba334e73a76d191cf81d7b0d85d86c76e2380b`. No local checkout/test execution is available through this GitHub-only session. Exact-head Process lifecycle, Storage hotplug and XY-C1 push Actions must validate this commit; prior XY-C1 #47934652422 is still IN_PROGRESS at Build on the parent SHA and does not validate this correction. Hardware L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Publish Optware host localtime link with atomic rename
 
 - `opt-mount.sh` called `ln -sf /opt/etc/localtime /etc/localtime` directly. BusyBox `ln` can interpret an existing/raced destination directory as a container when `-T` is absent, and `-f` unlinks the previous destination before the symlink syscall succeeds. This leaves the host timezone path with weaker destination semantics than the already-hardened Optware service-link and teardown publishers.

@@ -356,6 +356,17 @@ printf 'old timezone data\n' > "$host_localtime_dest"
 optware_lifecycle_publish_localtime_link "$host_localtime_source" "$host_localtime_dest"
 [ -L "$host_localtime_dest" ] && [ "$(readlink "$host_localtime_dest")" = "$host_localtime_source" ]
 
+# A stale process-global staging name must not block a new publication.
+host_localtime_collision_dest="$tmpdir/host-localtime-collision"
+host_localtime_legacy_stage="${host_localtime_collision_dest}.optware-link.$"
+printf 'stale shared stage sentinel\n' > "$host_localtime_legacy_stage"
+optware_lifecycle_publish_localtime_link "$host_localtime_source" "$host_localtime_collision_dest"
+[ -L "$host_localtime_collision_dest" ] &&
+[ "$(readlink "$host_localtime_collision_dest")" = "$host_localtime_source" ]
+[ "$(cat "$host_localtime_legacy_stage")" = "stale shared stage sentinel" ]
+rm -f "$host_localtime_legacy_stage"
+echo "Optware localtime host-link staging is PID-scoped and ignores stale shared names: PASS"
+
 # A rename failure must preserve the previous host timezone file and clean staging.
 host_localtime_fail="$tmpdir/host-localtime-fail"
 printf 'last-good timezone data\n' > "$host_localtime_fail"
@@ -367,7 +378,8 @@ if (
 	exit 1
 fi
 [ -f "$host_localtime_fail" ] && [ "$(cat "$host_localtime_fail")" = "last-good timezone data" ]
-[ ! -e "${host_localtime_fail}.optware-link.$" ] && [ ! -L "${host_localtime_fail}.optware-link.$" ]
+host_localtime_fail_stage="${host_localtime_fail}.optware-link.$$"
+[ ! -e "$host_localtime_fail_stage" ] && [ ! -L "$host_localtime_fail_stage" ]
 
 # Inject a directory at the destination after the staging symlink is created.
 host_localtime_race="$tmpdir/host-localtime-race"
@@ -391,7 +403,8 @@ fi
 unset -f mv
 [ "$host_localtime_race_created" -eq 1 ]
 [ -d "$host_localtime_race" ] && [ "$(cat "$host_localtime_race/race-marker")" = "raced destination directory" ]
-[ ! -e "${host_localtime_race}.optware-link.$" ] && [ ! -L "${host_localtime_race}.optware-link.$" ]
+host_localtime_race_stage="${host_localtime_race}.optware-link.$$"
+[ ! -e "$host_localtime_race_stage" ] && [ ! -L "$host_localtime_race_stage" ]
 rm -f "$host_localtime_race/race-marker"
 rmdir "$host_localtime_race"
 echo "Optware localtime host-link publication is atomic and rejects directory races: PASS"

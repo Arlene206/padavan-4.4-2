@@ -127,7 +127,9 @@ localtime_publish_helper_end = helper.index(
     "# Return 0 when a regular/legacy-missing localtime leaf may be linked to",
     localtime_publish_helper_start)
 localtime_publish_helper = helper[localtime_publish_helper_start:localtime_publish_helper_end]
-require('ln -s "$optware_localtime_source" "$optware_localtime_stage"' in
+require('local optware_localtime_stage="${optware_localtime_dest}.optware-link.$$"' in
+        localtime_publish_helper and
+        'ln -s "$optware_localtime_source" "$optware_localtime_stage"' in
         localtime_publish_helper and
         'mv -fT "$optware_localtime_stage" "$optware_localtime_dest"' in
         localtime_publish_helper and
@@ -147,7 +149,8 @@ require(localtime_call < localtime_publish < localtime_else < localtime_end and
         "keeping host localtime unchanged for Optware-managed symlink" in localtime_block and
         "optware_abort_failed_setup" in localtime_block and
         "Optware localtime source preserves managed symlinks and rejects non-regular leaves: PASS" in start_test and
-        "Optware localtime host-link publication is atomic and rejects directory races: PASS" in start_test,
+        "Optware localtime host-link publication is atomic and rejects directory races: PASS" in start_test and
+        "Optware localtime host-link staging is PID-scoped and ignores stale shared names: PASS" in start_test,
         "opt-mount must leave managed timezone symlinks alone and reject unsafe leaves before host publication")
 opt_source_guard = mount_caller.index('optware_lifecycle_check_opt_source "$2/opt"')
 opt_source_status = mount_caller.index('opt_source_status=$?', opt_source_guard)
