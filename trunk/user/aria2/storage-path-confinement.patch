@@ -95,7 +95,7 @@
 
 --- /dev/null
 +++ b/src/PinnedPath.h
-@@ -0,0 +1,414 @@
+@@ -0,0 +1,419 @@
 +/* <!-- copyright */
 +/*
 + * aria2 - The high speed download utility
@@ -129,6 +129,13 @@
 +  static const std::string configPrefix = "/proc/self/fd/7/";
 +  static const std::string downloadPrefix = "/proc/self/fd/9/./";
 +
++  // The daemon also stores the download root itself as fd9/. (without the
++  // trailing slash that starts the per-file prefix above).
++  if (path == "/proc/self/fd/9/.") {
++    rootFd = 9;
++    relative.clear();
++    return 0;
++  }
 +  if (path.compare(0, configPrefix.size(), configPrefix) == 0) {
 +    rootFd = 7;
 +    relative = path.substr(configPrefix.size());

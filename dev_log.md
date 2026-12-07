@@ -1,3 +1,11 @@
+## 2026-12-07 — Recognize the exact fd9 download-root alias
+
+- The new fd9 root regression exposed an important distinction: service variable `PINNED_DIR=/proc/self/fd/9/.` is the directory object itself, while the file prefix is `/proc/self/fd/9/./`. The initial normalization fixed the suffix after the per-file prefix but did not recognize the exact root spelling because it has no trailing slash.
+- Added an explicit exact-path mapping for `/proc/self/fd/9/.` to root fd9 with an empty relative path. File descendants continue to match the slash-terminated prefix; paths outside that spelling remain unmanaged.
+- Parent main: `f2207cbc85f7d367b1454e35603e7b66e34983cd`. The previous commit's exact-head workflow is running; its root probe is expected to expose this missing exact-root mapping. This follow-up includes the correction and will be validated on its own SHA.
+
+---
+
 ## 2026-12-07 — Normalize pinned descriptor-root aliases
 
 - Auditing Aria2's actual service path variables found the config and download roots are represented as `/proc/self/fd/7/.` and `/proc/self/fd/9/.`, while `decodePath()` only stripped a leading `./` when followed by another component. For the exact root path, the decoded relative string remained `.`, so `statFile()` fell into `openParent()` and rejected it as an invalid component instead of returning the pinned directory's metadata.
