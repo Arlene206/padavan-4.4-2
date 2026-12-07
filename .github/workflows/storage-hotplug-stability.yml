@@ -1781,10 +1781,16 @@ jobs:
           assert "test_each_pending_trigger_starts_services" in dispatch_test
           child_result_read = deferred_start.index("child_result = storage_optware_start_result_read();")
           worker_running_gate = deferred_start.index("if (child_result == STORAGE_OPTWARE_START_CHILD_RUNNING)")
+          worker_unknown_gate = deferred_start.index("if (child_result == STORAGE_OPTWARE_START_CHILD_UNKNOWN)")
           integrated_start = deferred_start.index("integrated_start_status = start_stor_apps();")
-          assert child_result_read < worker_running_gate < integrated_start
+          assert child_result_read < worker_running_gate < worker_unknown_gate < integrated_start
           assert deferred_start.count("storage_optware_start_result_read()") == 1
           assert worker_running_gate < deferred_start.index("if (mounted_devices == 0)")
+          unknown_result_block = deferred_start[worker_unknown_gate:deferred_start.index("if (mounted_devices == 0)", worker_unknown_gate)]
+          assert "optware_error = errno > 0 ? errno : EIO;" in unknown_result_block
+          assert "file_unlock(storage_lock);" in unknown_result_block
+          assert "errno = optware_error;" in unknown_result_block
+          assert "return -1;" in unknown_result_block
           assert "preserving USB storage startup event for retry" in storage_event
           assert "return integrated_start_status;" in deferred_start
           assert "return rc_first_service_start_status(integrated_start_status, 1);" in deferred_start
@@ -1822,6 +1828,11 @@ jobs:
           child_reader = function_body(storage, "storage_optware_start_result_read(void)")
           assert "read(storage_optware_result_fd" in child_reader
           assert "EAGAIN" in child_reader and "STORAGE_OPTWARE_START_CHILD_RUNNING" in child_reader
+          assert "storage_optware_start_read_error_result(saved_errno)" in child_reader
+          assert "STORAGE_OPTWARE_START_CHILD_UNKNOWN" in child_reader
+          read_error_block = child_reader[child_reader.index("if (bytes_read < 0)"):child_reader.index("result = storage_optware_start_decode_result")]
+          assert "return result;" in read_error_block
+          assert "storage_optware_result_fd = -1" not in read_error_block
           assert "storage_optware_start_decode_result" in child_reader
           child_launcher = function_body(storage, "storage_optware_start_async(void)")
           assert "storage_optware_result_fd >= 0" in child_launcher
@@ -1834,6 +1845,7 @@ jobs:
           assert "O_NONBLOCK" in pipe_policy
           assert "test_result_pipe_descriptors_are_nonblocking_and_cloexec" in optware_policy_test
           assert "test_result_pipe_configuration_rejects_invalid_descriptors" in optware_policy_test
+          assert "test_result_pipe_read_errors_preserve_worker_ownership" in optware_policy_test
           assert "child = fork();" in child_launcher
           assert 'system("/usr/bin/opt-start.sh")' in child_launcher
           assert "WIFEXITED(command_status)" in child_launcher
@@ -1859,10 +1871,13 @@ jobs:
           assert "alarm(5);" in deferred_event
 
           assert "STORAGE_OPTWARE_START_CHILD_RUNNING" in optware_policy
+          assert "STORAGE_OPTWARE_START_CHILD_UNKNOWN" in optware_policy
           assert "STORAGE_OPTWARE_START_CHILD_SUCCESS" in optware_policy
           assert "STORAGE_OPTWARE_START_CHILD_FAILURE" in optware_policy
+          assert "storage_optware_start_read_error_result" in optware_policy
           assert "bytes_read != 1" in optware_policy
           assert "decode_result(-1, 0)" in optware_policy_test
+          assert "EINTR" in optware_policy_test and "EIO" in optware_policy_test
           assert "decode_result(1, 0)" in optware_policy_test
           assert "decode_result(1, 1)" in optware_policy_test
           assert "decode_result(0, 0)" in optware_policy_test
@@ -2223,6 +2238,12 @@ jobs:
           rwfs_result_reader = function_body(common_ex, "rwfs_optware_start_result_read(void)")
           assert "read(rwfs_optware_result_fd" in rwfs_result_reader
           assert "EAGAIN" in rwfs_result_reader
+          assert "storage_optware_start_read_error_result(saved_errno)" in rwfs_result_reader
+          assert "STORAGE_OPTWARE_START_CHILD_UNKNOWN" in rwfs_result_reader
+          rwfs_read_error_block = rwfs_result_reader[rwfs_result_reader.index("if (bytes_read < 0)"):rwfs_result_reader.index("result = storage_optware_start_decode_result")]
+          assert "return result;" in rwfs_read_error_block
+          assert "rwfs_optware_result_fd = -1" not in rwfs_read_error_block
+          assert "rwfs_optware_worker_pid = -1" not in rwfs_read_error_block
           assert "storage_optware_start_decode_result" in rwfs_result_reader
           rwfs_worker = function_body(common_ex, "rwfs_optware_start_worker(void)")
           assert "pipe(pipe_fd)" in rwfs_worker and "O_NONBLOCK" in rwfs_worker
@@ -2251,6 +2272,14 @@ jobs:
           assert 'doSystem("/usr/bin/opt-mount.sh %s %s &"' not in rwfs_start
           rwfs_retry = function_body(common_ex, "retry_rwfs_optware(void)")
           assert "STORAGE_OPTWARE_START_CHILD_RUNNING" in rwfs_retry
+          assert "STORAGE_OPTWARE_START_CHILD_UNKNOWN" in rwfs_retry
+          rwfs_unknown_gate = rwfs_retry.index("if (child_result == STORAGE_OPTWARE_START_CHILD_UNKNOWN)")
+          rwfs_unknown_block = rwfs_retry[rwfs_unknown_gate:rwfs_retry.index("if (child_result == STORAGE_OPTWARE_START_CHILD_SUCCESS)", rwfs_unknown_gate)]
+          assert "saved_errno = errno > 0 ? errno : EIO;" in rwfs_unknown_block
+          assert "rwfs_optware_schedule_retry();" in rwfs_unknown_block
+          assert "errno = saved_errno;" in rwfs_unknown_block
+          assert "return 1;" in rwfs_unknown_block
+          assert "rwfs_optware_start_worker()" not in rwfs_unknown_block
           assert "rwfs_optware_schedule_retry()" in rwfs_retry
           assert "uptime() < rwfs_optware_retry_at" in rwfs_retry
           assert "rwfs_optware_retry_delay = STORAGE_OPTWARE_RETRY_INITIAL_SECONDS" in rwfs_retry
@@ -2781,6 +2810,12 @@ jobs:
           rwfs_result_reader = function_body(common_ex, "rwfs_optware_start_result_read(void)")
           assert "read(rwfs_optware_result_fd" in rwfs_result_reader
           assert "EAGAIN" in rwfs_result_reader
+          assert "storage_optware_start_read_error_result(saved_errno)" in rwfs_result_reader
+          assert "STORAGE_OPTWARE_START_CHILD_UNKNOWN" in rwfs_result_reader
+          rwfs_read_error_block = rwfs_result_reader[rwfs_result_reader.index("if (bytes_read < 0)"):rwfs_result_reader.index("result = storage_optware_start_decode_result")]
+          assert "return result;" in rwfs_read_error_block
+          assert "rwfs_optware_result_fd = -1" not in rwfs_read_error_block
+          assert "rwfs_optware_worker_pid = -1" not in rwfs_read_error_block
           assert "storage_optware_start_decode_result" in rwfs_result_reader
           rwfs_worker = function_body(common_ex, "rwfs_optware_start_worker(void)")
           assert "pipe(pipe_fd)" in rwfs_worker and "O_NONBLOCK" in rwfs_worker
@@ -2809,6 +2844,14 @@ jobs:
           assert 'doSystem("/usr/bin/opt-mount.sh %s %s &"' not in rwfs_start
           rwfs_retry = function_body(common_ex, "retry_rwfs_optware(void)")
           assert "STORAGE_OPTWARE_START_CHILD_RUNNING" in rwfs_retry
+          assert "STORAGE_OPTWARE_START_CHILD_UNKNOWN" in rwfs_retry
+          rwfs_unknown_gate = rwfs_retry.index("if (child_result == STORAGE_OPTWARE_START_CHILD_UNKNOWN)")
+          rwfs_unknown_block = rwfs_retry[rwfs_unknown_gate:rwfs_retry.index("if (child_result == STORAGE_OPTWARE_START_CHILD_SUCCESS)", rwfs_unknown_gate)]
+          assert "saved_errno = errno > 0 ? errno : EIO;" in rwfs_unknown_block
+          assert "rwfs_optware_schedule_retry();" in rwfs_unknown_block
+          assert "errno = saved_errno;" in rwfs_unknown_block
+          assert "return 1;" in rwfs_unknown_block
+          assert "rwfs_optware_start_worker()" not in rwfs_unknown_block
           assert "rwfs_optware_schedule_retry()" in rwfs_retry
           assert "uptime() < rwfs_optware_retry_at" in rwfs_retry
           assert "rwfs_optware_retry_delay = STORAGE_OPTWARE_RETRY_INITIAL_SECONDS" in rwfs_retry

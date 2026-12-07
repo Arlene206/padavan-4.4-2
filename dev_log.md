@@ -1,3 +1,12 @@
+## 2026-12-07 — Preserve USB and MTD Optware worker ownership on result-pipe errors
+
+- Caller-backed review found both USB-storage and MTD/RWFS asynchronous Optware result readers converted non-`EAGAIN` pipe read errors (including bounded EINTR exhaustion) into `bytes_read = 0`, then closed the result descriptor; the RWFS reader also discarded the child PID. A later deferred pass could mistake an unknown live worker for a completed failure and lose the one-worker guard.
+- Added an explicit UNKNOWN result state: EAGAIN/EWOULDBLOCK remains RUNNING, unexpected errors preserve errno and the same result channel, and RWFS keeps its child identity. Both callers defer and retry the existing channel before replacement startup. Terminal results still close and clear the channel normally.
+- Added GNU89 policy cases for EAGAIN, EWOULDBLOCK, EINTR, EIO, EBADF and negative decode. Extended the exact-source storage-hotplug workflow contracts for both production readers and deferred caller gates.
+- Parent main: `15a6f712ed323f3df3944c7ae897c02d3e285602` (documentation-only descendant of production SHA `cab29d67...`; the latter's exact XY-C1 Build/TRX/artifact run #47760686414 is PASS). Exact-head storage-hotplug, AI handoff and XY-C1 Actions must validate this source slice. No local compile or router result is claimed.
+
+---
+
 ## 2026-12-07 — Pin Samba ACL reads to the selected removable volume
 
 - Caller review found `get_permission()` was the remaining pathname-based ACL reader while the surrounding libdisk mutation path already pinned the mounted directory descriptor. A mountpoint replacement between path resolution and ACL open could therefore make a share decision from another volume's metadata.

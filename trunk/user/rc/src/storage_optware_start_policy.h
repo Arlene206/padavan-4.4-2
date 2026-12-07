@@ -30,6 +30,7 @@ storage_optware_configure_result_pipe(int read_fd, int write_fd)
 }
 
 enum storage_optware_start_child_result {
+	STORAGE_OPTWARE_START_CHILD_UNKNOWN = -2,
 	STORAGE_OPTWARE_START_CHILD_FAILURE = -1,
 	STORAGE_OPTWARE_START_CHILD_RUNNING = 0,
 	STORAGE_OPTWARE_START_CHILD_SUCCESS = 1,
@@ -41,12 +42,25 @@ static int
 storage_optware_start_decode_result(int bytes_read, int child_status)
 {
 	if (bytes_read < 0)
-		return STORAGE_OPTWARE_START_CHILD_RUNNING;
+		return STORAGE_OPTWARE_START_CHILD_UNKNOWN;
 	if (bytes_read != 1)
 		return STORAGE_OPTWARE_START_CHILD_FAILURE;
 
 	return child_status == 0 ? STORAGE_OPTWARE_START_CHILD_SUCCESS :
 		STORAGE_OPTWARE_START_CHILD_FAILURE;
+}
+
+/*
+ * EAGAIN means the worker still owns the write end and has not published a
+ * result yet. Other read errors leave completion unknown: callers retain the
+ * result channel and retry it rather than launching a replacement worker.
+ */
+static inline int
+storage_optware_start_read_error_result(int read_errno)
+{
+	if (read_errno == EAGAIN || read_errno == EWOULDBLOCK)
+		return STORAGE_OPTWARE_START_CHILD_RUNNING;
+	return STORAGE_OPTWARE_START_CHILD_UNKNOWN;
 }
 
 #define STORAGE_OPTWARE_RETRY_INITIAL_SECONDS 5U

@@ -36,13 +36,31 @@ test_result_pipe_configuration_rejects_invalid_descriptors(void)
 	assert(close(descriptors[1]) == 0);
 }
 
+static void
+test_result_pipe_read_errors_preserve_worker_ownership(void)
+{
+	assert(storage_optware_start_read_error_result(EAGAIN) ==
+	       STORAGE_OPTWARE_START_CHILD_RUNNING);
+	assert(storage_optware_start_read_error_result(EWOULDBLOCK) ==
+	       STORAGE_OPTWARE_START_CHILD_RUNNING);
+	assert(storage_optware_start_read_error_result(EINTR) ==
+	       STORAGE_OPTWARE_START_CHILD_UNKNOWN);
+	assert(storage_optware_start_read_error_result(EIO) ==
+	       STORAGE_OPTWARE_START_CHILD_UNKNOWN);
+	assert(storage_optware_start_read_error_result(EBADF) ==
+	       STORAGE_OPTWARE_START_CHILD_UNKNOWN);
+	assert(storage_optware_start_decode_result(-1, 0) ==
+	       STORAGE_OPTWARE_START_CHILD_UNKNOWN);
+}
+
 int
 main(void)
 {
 	test_result_pipe_descriptors_are_nonblocking_and_cloexec();
 	test_result_pipe_configuration_rejects_invalid_descriptors();
+	test_result_pipe_read_errors_preserve_worker_ownership();
 	assert(storage_optware_start_decode_result(-1, 0) ==
-	       STORAGE_OPTWARE_START_CHILD_RUNNING);
+	       STORAGE_OPTWARE_START_CHILD_UNKNOWN);
 	assert(storage_optware_start_decode_result(1, 0) ==
 	       STORAGE_OPTWARE_START_CHILD_SUCCESS);
 	assert(storage_optware_start_decode_result(1, 1) ==

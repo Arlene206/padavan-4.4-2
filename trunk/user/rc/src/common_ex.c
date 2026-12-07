@@ -1413,7 +1413,7 @@ rwfs_optware_start_result_read(void)
 	unsigned char child_status = 1;
 	ssize_t bytes_read;
 	unsigned int interruptions = 0;
-	int result;
+	int result, saved_errno;
 
 	if (rwfs_optware_result_fd < 0)
 		return STORAGE_OPTWARE_START_CHILD_NONE;
@@ -1425,10 +1425,16 @@ rwfs_optware_start_result_read(void)
 		 rc_io_retry_on_eintr(errno, &interruptions));
 
 	if (bytes_read < 0) {
-		if (errno == EAGAIN || errno == EWOULDBLOCK)
-			return STORAGE_OPTWARE_START_CHILD_RUNNING;
-		logmessage(LOGNAME, "cannot read MTD Optware startup result (errno %d)", errno);
-		bytes_read = 0;
+		saved_errno = errno > 0 ? errno : EIO;
+		result = storage_optware_start_read_error_result(saved_errno);
+		if (result == STORAGE_OPTWARE_START_CHILD_UNKNOWN) {
+			logmessage(LOGNAME,
+				   "cannot read MTD Optware startup result; retaining worker identity and result channel (errno %d)",
+				   saved_errno);
+			errno = saved_errno;
+		}
+		/* Preserve the child PID and descriptor until its result is readable. */
+		return result;
 	}
 
 	result = storage_optware_start_decode_result((int)bytes_read,
@@ -1542,7 +1548,7 @@ failed:
 int
 retry_rwfs_optware(void)
 {
-	int child_result;
+	int child_result, saved_errno;
 
 	if (!rwfs_optware_start_pending)
 		return 0;
@@ -1550,6 +1556,15 @@ retry_rwfs_optware(void)
 	child_result = rwfs_optware_start_result_read();
 	if (child_result == STORAGE_OPTWARE_START_CHILD_RUNNING)
 		return 1;
+	if (child_result == STORAGE_OPTWARE_START_CHILD_UNKNOWN) {
+		saved_errno = errno > 0 ? errno : EIO;
+		logmessage(LOGNAME,
+			   "MTD Optware worker result is unreadable; retaining its channel and scheduling another read (status=%d)",
+			   saved_errno);
+		rwfs_optware_schedule_retry();
+		errno = saved_errno;
+		return 1;
+	}
 	if (child_result == STORAGE_OPTWARE_START_CHILD_SUCCESS) {
 		rwfs_optware_start_pending = 0;
 		rwfs_optware_retry_at = 0;

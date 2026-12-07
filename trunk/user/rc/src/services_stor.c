@@ -5992,10 +5992,17 @@ storage_optware_start_result_read(void)
 		 rc_io_retry_on_eintr(errno, &interruptions));
 
 	if (bytes_read < 0) {
-		if (errno == EAGAIN || errno == EWOULDBLOCK)
-			return STORAGE_OPTWARE_START_CHILD_RUNNING;
-		logmessage("Storage", "cannot read deferred Optware startup result (errno %d)", errno);
-		bytes_read = 0;
+		int saved_errno = errno > 0 ? errno : EIO;
+
+		result = storage_optware_start_read_error_result(saved_errno);
+		if (result == STORAGE_OPTWARE_START_CHILD_UNKNOWN) {
+			logmessage("Storage",
+				   "cannot read deferred Optware startup result; retaining worker channel for retry (errno %d)",
+				   saved_errno);
+			errno = saved_errno;
+		}
+		/* Close the descriptor only after a terminal result or EOF. */
+		return result;
 	}
 
 	result = storage_optware_start_decode_result((int)bytes_read,
@@ -6129,6 +6136,15 @@ try_start_stor_apps(void)
 	if (child_result == STORAGE_OPTWARE_START_CHILD_RUNNING) {
 		file_unlock(storage_lock);
 		return 1;
+	}
+	if (child_result == STORAGE_OPTWARE_START_CHILD_UNKNOWN) {
+		optware_error = errno > 0 ? errno : EIO;
+		logmessage("Storage",
+			   "Optware worker result is unreadable; preserving its channel and pending request (status=%d)",
+			   optware_error);
+		file_unlock(storage_lock);
+		errno = optware_error;
+		return -1;
 	}
 
 	if (mounted_devices == 0) {
