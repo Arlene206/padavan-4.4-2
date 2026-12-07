@@ -1,3 +1,12 @@
+## 2026-12-08 — Make AP stock-script migration replace the destination leaf
+
+- Exact parent `a22c14fcc9acc0c07466245230376b51e89a52a9`: after verifying the persistent AP script is executable, non-symlinked and byte-identical to the legacy ROM fixture, `ap_script_migrate.sh` staged the replacement beside it but used plain `mv -f`. A destination swapped to a symlink-to-directory between preflight and rename could therefore receive the staged script inside the external directory.
+- Switch the final replacement to `mv -fT`. The repository's BusyBox 1.24.x implementation supports `-T` under the enabled `CONFIG_FEATURE_MV_LONG_OPTIONS`; this makes rename target the destination leaf itself.
+- Add a deterministic migration regression that interposes `mv`, swaps the checked destination to a symlink to an external directory, and requires the symlink to be replaced, the ROM script to occupy the intended leaf with mode 0700, no external `ap_script.sh` to appear, and no staging directory to remain.
+- Parent exact-head Process lifecycle #47894307323 and XY-C1 #47894307229 were IN_PROGRESS at last inspection. The new migration and regression require their own exact-SHA Actions; no MIPS/uClibc firmware/TRX or router L3/L4 claim.
+
+---
+
 ## 2026-12-08 — Reject autostart seed traversal and raced symlink-directory replacement
 
 - Exact parent `828290d92260068bf03a5b0449bcc023f9d73fac`: `autostart_seed_storage_script()` checked only the textual `/etc/storage/*` prefix. Although current call sites publish root-level scripts, the helper also accepted nested paths and dot-segment aliases; constrain its contract to one non-empty leaf directly below the storage root.

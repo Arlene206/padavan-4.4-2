@@ -2,23 +2,22 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; continue on `main` only. This slice starts from `828290d92260068bf03a5b0449bcc023f9d73fac`.
-- Recent privileged storage fixes: `567a1f84` rejects dot-segment default-file targets in `copyscripts.sh`; exact Process lifecycle #47892434241 and FRP #47892434017 PASS. `828290d9` rejects `.` / `..` in `ensure_storage_subdir()`; exact Process lifecycle #47893446228 PASSed, including the autostart regression step, while XY-C1 #47893445969 remained IN_PROGRESS. FRP #47893446175 and AI handoff #47893446049 PASS. Do not carry any parent state to a new SHA.
+- Repository: `Arlene206/padavan-4.4-2`; continue on `main` only. This slice starts from `a22c14fcc9acc0c07466245230376b51e89a52a9`.
+- Recent storage fixes: `567a1f84` hardens `copyscripts.sh` leaf destinations; `828290d9` hardens direct-child creation in `ensure_storage_subdir()`; `a22c14fc` hardens autostart seed destinations and uses `mv -fT` for raced symlink-to-directory replacement. Parent `a22c14fc` Process lifecycle #47894307323 and XY-C1 #47894307229 were IN_PROGRESS at last inspection. Do not transfer either status to a new SHA.
 - The broad production shell scan found direct `storage_file` callers only in Aria2 and Transmission; their path/durability work is complete. Do not repeat those audits.
 - Frozen branch `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`. Never modify, force-update, or delete it.
 - PR #1 is historical, closed and unmerged. Do not resume it.
 - For every logical multi-file change: create all blobs, create one complete Git tree, create one parented commit, then update `main` only with `force:false` and the exact expected SHA. Never create partial file commits or force-push.
-- Full MIPS/uClibc firmware/TRX L3 and physical-router/mounted-filesystem L4 are separate gates and remain NOT VERIFIED unless the exact evidence exists.
+- Full MIPS/uClibc firmware/TRX L3 and physical-router/mounted-filesystem L4 remain NOT VERIFIED unless exact evidence is available.
 
 ## Active task
 
-### Autostart persistent-script publication
+### AP legacy stock-script migration
 
-- `autostart_seed_storage_script()` in `trunk/user/scripts/files/usr/bin/autostart.sh` is a privileged helper with two current root-level call sites: `/etc/storage/sh_ezscript.sh` and `/etc/storage/ap_script.sh`. Its former prefix-only check accepted traversal and nested destinations; this slice constrains it to a single non-empty leaf.
-- Repairing an existing non-executable script used `mv -f`. If the leaf changed to a symlink-to-directory after preflight, BusyBox mv followed the directory target and published the staged file outside storage. The implementation and configuration confirm `mv -T` support; this slice uses `mv -fT` so rename replaces the leaf itself.
-- Host regression additions: reject an escaping dot-segment and nested destination; interpose `mv` to replace the destination with a symlink to an external directory immediately before publication; assert the link is replaced and no external child is created.
-- Exact workflow: `.github/workflows/process-lifecycle-regression.yml`, step `Verify optional add-on boot startup status propagation`, runs `autostart_optional_start_status.sh`. Verify it on the new commit SHA before transferring status.
-- The existing factory seed fixes in `copyscripts.sh` and Aria2/Transmission storage changes are closed; do not repeat them unless new evidence identifies a distinct regression.
+- `autostart.sh` calls `ap_script_migrate.sh` only for an executable persistent `/etc/storage/ap_script.sh`; the migration helper replaces it only when its digest matches the exact legacy stock fixture. User modifications and symlinks are otherwise preserved.
+- The final migration replacement had the same directory-symlink race as the autostart seed repair: a checked regular destination could become a symlink to a directory before plain `mv -f`, causing the staged ROM script to be moved outside the intended storage leaf. This slice changes that operation to `mv -fT`.
+- `ap_script_migration.sh` now injects the symlink swap immediately before `mv` and verifies that the intended leaf contains the current ROM script (mode 0700), the link was not followed, no external child was written, and staging was cleaned.
+- Exact workflow: `.github/workflows/process-lifecycle-regression.yml`, step `Verify AP stock-script migration without optional ash command builtin`, runs the migration regression. Verify the new exact-head run.
 
 ## Exact verification history
 
@@ -81,9 +80,9 @@
 
 ## Exact first action for the next GPT
 
-1. Read the live `main` ref, then inspect `push` Actions for that exact SHA. The Process lifecycle workflow must run the updated `autostart_optional_start_status.sh`; parent `828290d9` run #47893446228 PASSed but does not validate the new commit.
-2. Continue only with a distinct caller-backed privileged-storage or autostart migration defect. Do not repeat the seed path audit, `ensure_storage_subdir` check, direct-`storage_file` scan, Aria2, or Transmission reviews already recorded above.
-3. Pending CI is not a reason to wait; continue independent review and inspect failed-job logs before changing code.
+1. Read the live `main` ref and inspect `push` Actions for that exact SHA. The Process lifecycle workflow must run both `autostart_optional_start_status.sh` and `ap_script_migration.sh`; parent #47894307323 was still IN_PROGRESS and is not evidence for the new commit.
+2. Continue with a distinct, caller-backed privileged storage or startup migration defect; do not repeat Aria2, Transmission, the direct-`storage_file` caller scan, or completed seed-path checks.
+3. A pending workflow does not block independent review. Inspect any failed job's logs and repair only demonstrated failures.
 4. Full MIPS/uClibc firmware/TRX L3 and physical-router/mounted-filesystem L4 remain NOT VERIFIED.
 
 # Cross-session execution mandate

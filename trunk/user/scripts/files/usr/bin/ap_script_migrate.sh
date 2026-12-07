@@ -99,7 +99,9 @@ if ! cp "$rom_script" "$tmp_script" || ! chmod 700 "$tmp_script"; then
 	exit 0
 fi
 
-if ! mv -f "$tmp_script" "$stored_script"; then
+# The destination can become a symlink to a directory after preflight.
+# -T forces rename of the leaf itself instead of moving inside that directory.
+if ! mv -fT "$tmp_script" "$stored_script"; then
 	logger -t "AP script migration" "atomic replacement failed; preserving old script" 2>/dev/null || :
 	exit 0
 fi
