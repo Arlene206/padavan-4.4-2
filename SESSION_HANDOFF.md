@@ -2,8 +2,8 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; continue on `main` only. This slice starts from `a22c14fcc9acc0c07466245230376b51e89a52a9`.
-- Recent storage fixes: `567a1f84` hardens `copyscripts.sh` leaf destinations; `828290d9` hardens direct-child creation in `ensure_storage_subdir()`; `a22c14fc` hardens autostart seed destinations and uses `mv -fT` for raced symlink-to-directory replacement. Parent `a22c14fc` Process lifecycle #47894307323 and XY-C1 #47894307229 were IN_PROGRESS at last inspection. Do not transfer either status to a new SHA.
+- Repository: `Arlene206/padavan-4.4-2`; continue on `main` only. Current parent before this mode-only fix: `24adf61466d705ff69805dd953010524dce2dd9e`.
+- Recent storage/startup fixes: `567a1f84` and `828290d9` harden the factory seed helpers; `a22c14fc` hardens autostart seed publication; `24adf614` hardens AP legacy script migration against a raced directory symlink. On exact `24adf614`, Process lifecycle #47894673806 and HTTPD #47894673983 failed before the migration regression ran because the helper was stored as non-executable mode `100644`; this commit sets it to `100755`. The other checked siblings passed; XY-C1 #47894673819 was still IN_PROGRESS.
 - The broad production shell scan found direct `storage_file` callers only in Aria2 and Transmission; their path/durability work is complete. Do not repeat those audits.
 - Frozen branch `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`. Never modify, force-update, or delete it.
 - PR #1 is historical, closed and unmerged. Do not resume it.
@@ -12,12 +12,11 @@
 
 ## Active task
 
-### AP legacy stock-script migration
+### AP stock-script migration helper installation mode
 
-- `autostart.sh` calls `ap_script_migrate.sh` only for an executable persistent `/etc/storage/ap_script.sh`; the migration helper replaces it only when its digest matches the exact legacy stock fixture. User modifications and symlinks are otherwise preserved.
-- The final migration replacement had the same directory-symlink race as the autostart seed repair: a checked regular destination could become a symlink to a directory before plain `mv -f`, causing the staged ROM script to be moved outside the intended storage leaf. This slice changes that operation to `mv -fT`.
-- `ap_script_migration.sh` now injects the symlink swap immediately before `mv` and verifies that the intended leaf contains the current ROM script (mode 0700), the link was not followed, no external child was written, and staging was cleaned.
-- Exact workflow: `.github/workflows/process-lifecycle-regression.yml`, step `Verify AP stock-script migration without optional ash command builtin`, runs the migration regression. Verify the new exact-head run.
+- The migration is intentionally called directly by `autostart.sh` only when `[ -x /usr/bin/ap_script_migrate.sh ]` succeeds. The Git tree had the helper stored as `100644`, so the migration was silently skipped on an installed image and the existing regression's first `[ -x "$helper" ]` guard failed.
+- This commit changes only the helper's Git mode to `100755`; its shebang, direct caller and content remain unchanged.
+- The prior commit `24adf614` changed publication to `mv -fT` and added the symlink-to-directory race regression. Verify that test on this commit's exact-head Process lifecycle and HTTPD Actions.
 
 ## Exact verification history
 
@@ -80,9 +79,9 @@
 
 ## Exact first action for the next GPT
 
-1. Read the live `main` ref and inspect `push` Actions for that exact SHA. The Process lifecycle workflow must run both `autostart_optional_start_status.sh` and `ap_script_migration.sh`; parent #47894307323 was still IN_PROGRESS and is not evidence for the new commit.
-2. Continue with a distinct, caller-backed privileged storage or startup migration defect; do not repeat Aria2, Transmission, the direct-`storage_file` caller scan, or completed seed-path checks.
-3. A pending workflow does not block independent review. Inspect any failed job's logs and repair only demonstrated failures.
+1. Read live `main` and inspect exact-SHA push Actions for THIS COMMIT. Parent `24adf61466d705ff69805dd953010524dce2dd9e` Process lifecycle #47894673806 and HTTPD #47894673983 failed at the AP migration regression's initial executable guard because the helper was mode `100644`; this commit changes it to `100755`. Do not carry parent conclusions to this SHA.
+2. Once the migration test passes, continue with AdGuardHome default-config publication. `getconfig()` currently uses plain `mv -f` after an absent/empty preflight; a raced regular file can be overwritten and a raced symlink-to-directory can redirect the staged config. Use BusyBox's verified atomic `mv -nT` no-clobber leaf publish for an absent destination, preserve concurrent winners, and add host regressions; handle pre-existing empty config fail-closed rather than overwrite it.
+3. Do not repeat Aria2/Transmission storage audits or the completed factory-seed path scan.
 4. Full MIPS/uClibc firmware/TRX L3 and physical-router/mounted-filesystem L4 remain NOT VERIFIED.
 
 # Cross-session execution mandate

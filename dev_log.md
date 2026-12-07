@@ -1,3 +1,11 @@
+## 2026-12-08 — Install the AP stock-script migration helper as executable
+
+- Exact parent `24adf61466d705ff69805dd953010524dce2dd9e`: Process lifecycle #47894673806 and HTTPD Authentication/Security #47894673983 both failed at the `ap_script_migration.sh` regression step. The test's first guard, `[ -x "$helper" ]`, failed before exercising migration. Git tree inspection confirmed `trunk/user/scripts/files/usr/bin/ap_script_migrate.sh` was mode `100644`, while `autostart.sh` explicitly checks `[ -x /usr/bin/ap_script_migrate.sh ]` and invokes it directly.
+- Change only the tracked file mode to `100755`; the source already has a POSIX shebang and the direct-execution call site requires an executable helper. This closes both a test blocker and a real packaging/runtime condition that otherwise silently skipped legacy stock-script migration.
+- On parent `24adf61466d705ff69805dd953010524dce2dd9e`, Process inventory #47894673965, MiniUPnP UDP/NFQUEUE/select #47894674800/#47894673961/#47894673844, 802.1x #47894674078 and AI handoff #47894673848 passed. XY-C1 #47894673819 remained IN_PROGRESS. The two failures above are recorded as caused by the missing executable bit; this commit requires fresh exact-SHA Actions. No L3/L4 claim.
+
+---
+
 ## 2026-12-08 — Make AP stock-script migration replace the destination leaf
 
 - Exact parent `a22c14fcc9acc0c07466245230376b51e89a52a9`: after verifying the persistent AP script is executable, non-symlinked and byte-identical to the legacy ROM fixture, `ap_script_migrate.sh` staged the replacement beside it but used plain `mv -f`. A destination swapped to a symlink-to-directory between preflight and rename could therefore receive the staged script inside the external directory.
