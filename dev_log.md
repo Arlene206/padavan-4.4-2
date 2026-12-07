@@ -1,3 +1,11 @@
+## 2026-12-07 — Correct the managed-utime patch hunk and mandatory handoff contract
+
+- Exact-SHA run for `44b8f286176c2562cd94ef77d0b9597382039705` failed before Aria2 compilation: the new `File::utime` hunk declared 9 new lines but contained 10. Correct the hunk count to 10; the previous Actions run did not validate the implementation.
+- The same commit's handoff contract check failed because the refreshed checkpoint had dropped required canonical headings and the explicit mandatory-checkpoint wording. Restore `## Active task`, `## Verification boundary`, `## Exact first action for the next GPT`, and the required checkpoint/continuous-execution contract.
+- Re-run exact-SHA Actions on the correction commit. Do not treat the timestamp helper as validated until patch application, Aria2 compile, and the new symlink/regular-file timestamp probe all pass.
+
+---
+
 ## 2026-12-07 — Confine Aria2 Last-Modified timestamp updates to pinned roots
 
 - `DirectDiskAdaptor::utime` and `MultiDiskAdaptor::utime` call `File::utime` after an `isFile()` check. The previous pathname-based `utimes()` implementation resolved the path again and followed a final symlink if it was swapped after that check, potentially changing an external target's timestamps.

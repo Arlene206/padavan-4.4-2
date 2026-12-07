@@ -9,7 +9,9 @@
 - For every logical multi-file change: create all blobs, create one complete tree, create one parented commit, then update `main` only with `force:false` and the exact expected SHA. Never create partial file commits or force-push.
 - No local MIPS/uClibc cross-toolchain or physical router is available. Do not claim firmware/TRX or router validation.
 
-## Active source slice — Aria2 descriptor-rooted storage I/O
+## Active task
+
+### Aria2 descriptor-rooted storage I/O
 
 The firmware package builds upstream Aria2 1.37.0 with `trunk/user/aria2/storage-path-confinement.patch`. Service descriptors fd7 and fd9 anchor config/session state and the download root.
 
@@ -33,13 +35,26 @@ Implemented and covered in the host workflow:
 - This checkpoint's Actions are triggered by its own new commit SHA. Check that exact SHA; do not transfer a result from its parent.
 - L3 MIPS/uClibc firmware build: NOT VERIFIED. L4 physical router and mounted-filesystem behavior: NOT VERIFIED.
 
-## Next GPT first task
+## Verification boundary
+
+- L1/L2 host CI validates upstream Linux Aria2 1.37.0 patch application, compilation and the listed host regressions.
+- L3 MIPS/uClibc firmware build: NOT VERIFIED. L4 physical router and mounted-filesystem behavior: NOT VERIFIED.
+- This implementation is a path-confinement layer, not a complete filesystem sandbox. Hardlinks, privileged mount changes and privileged filesystem replacement races remain outside this slice.
+
+## Exact first action for the next GPT
 
 1. Fetch live `main` once, then inspect the exact-SHA Actions runs for this checkpoint commit. Require patch application, Aria2 1.37.0 compilation, and the HTTP download/path, FIFO, timestamp-symlink, progress-sidecar, plain/gzip session, legacy input, gzip input symlink, and managed/unmanaged DHT regressions to pass.
 2. If a job fails, inspect that exact job log and repair the observed failure. Do not infer from a different SHA.
 3. If PASS, continue auditing remaining filesystem mutations on managed paths. Keep hardlink and privileged mount/rename race limitations explicit; this is not a complete filesystem sandbox.
 4. Preserve the frozen backup and use small atomic commits on main only.
 
-## Cross-session execution mandate
+# Cross-session execution mandate
 
 Recover once, then execute. Do not repeat completed audits, do not ask what to do next, and do not stop at planning. On PASS continue; on FAIL investigate and repair; on PENDING continue independent work. Never claim local MIPS/uClibc or physical-router validation without corresponding evidence.
+
+
+## Mandatory handoff checkpoint
+
+The checkpoint is mandatory; a document edit is conditional. Before context exhaustion, inspect live main and the exact-head Actions for the latest commit, then verify that this handoff still names the correct first action and CI state. If those facts remain accurate, make no documentation edit and no no-op commit; otherwise update the checkpoint in the same atomic commit as useful work where possible. Complete this check before context exhaustion.
+
+This work uses one atomic main commit per logical source/test slice. Before context exhaustion, the next GPT must check the new exact-SHA CI and continue independent fixes while unrelated checks are pending.
