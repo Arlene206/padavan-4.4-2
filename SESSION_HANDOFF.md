@@ -3,7 +3,7 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; continue on `main` only.
-- This checkpoint starts from main `80e330ff6fd0eebb6ed41b795b7af477d1c27e18`. The shared storage-file path now has bounded read/write and unlink EINTR handling, partial-output-write coverage, the Aria2 pinned-walker source contract, and the corrected test-only I/O link seam. This slice fixes failure-path leakage of TLS descriptors 5/6 in exec-keep-fds.
+- This checkpoint starts from main `1fbb3d2993b1ae8819760002b33cabd0773ccc73`, after the execvp stale-descriptor close fix and partial-write EINTR budget-reset regression. This slice closes the storage-publication durability gap by syncing the containing directory after rename/link and bounding directory-fsync EINTR retries.
 - Frozen branch `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`. Never modify, force-update, or delete it.
 - PR #1 is historical, closed and unmerged. Do not resume it.
 - For every logical multi-file change: create all blobs, create one complete tree, create one parented commit, then update `main` only with `force:false` and the exact expected SHA. Never create partial file commits or force-push.
@@ -34,6 +34,8 @@ Implemented and covered in the host workflow:
 - Fault-injection syscall adapters are isolated behind `STORAGE_FILE_OPS_TEST_IO`, defined only by `storage_file_ops.c`; the generic CLI test retains ordinary libc I/O and does not link test-only wrapper symbols.
 - Temporary-file rollback and no-replace publication cleanup now retry transient `unlinkat(EINTR)` with an eight-interruption bound; the host regression preserves an existing destination after source-copy exhaustion and verifies the temporary hardlink is removed before publication returns success.
 - `storage_file_ops_read()` now has a deterministic partial-output-write regression: the test adapter caps pipe writes at three bytes and verifies the complete file arrives intact across multiple short writes. This covers the actual helper-to-pipe CLI path, not only writes to regular files. The test now injects eight `EINTR` results before the first write and re-arms another eight after the first successful short write, proving a positive partial write resets the retry budget.
+- `storage_file_ops_stage()` now fsyncs the parent directory after successful atomic rename or no-replace link plus temporary-name unlink. Directory sync is retried up to eight consecutive `EINTR`s; any other error, or a ninth interruption, is returned because the destination is already visible and crash durability is unconfirmed. The host test covers retry success and bounded failure on both publication paths.
+- Linux 4.4 JFFS2, UBIFS, ext2, FAT/VFAT, YAFFS2 and FUSE expose directory fsync operations; FUSE delegates the request to its userspace server. Backend/device behavior under real `/mnt/aria` mounts remains unverified.
 
 - `storage_file_ops_exec(..., preserve_tls_fds=1)` snapshots fd5/fd6 flags and restores them on every returned failure, including failed `execvp()`. Host regressions cover missing config and missing executable after flag clearing; both require exact original descriptor flags and `ENOENT`. The same failure path now clears temporary fd-table entries after closing the copies passed to fd3/fd4, preventing a failed `execvp()` from double-closing a descriptor number reused in the meantime; a test shim deliberately reuses that number before returning `ENOENT`.
 
@@ -81,9 +83,9 @@ Implemented and covered in the host workflow:
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and inspect exact-head storage-file ASan/UBSan, USB hotplug and AI handoff runs for both the TLS restore/stale-fd close regression and the two-burst partial-write EINTR test. Require the execvp fd-reuse probe and 16 consumed write interruptions to pass under `-Werror` and sanitizers.
-2. Repair only exact-SHA failures from their own job logs; pending workflows do not block independent work.
-3. Continue the durability audit: confirm directory-fsync support/semantics across JFFS2, UBIFS, ext2, VFAT and YAFFS2 and avoid breaking external/FUSE-backed `/mnt/aria` filesystems before adding post-publication directory sync.
+1. Fetch live `main` and inspect this commit's exact-head storage-file ASan/UBSan and AI handoff runs. Require parent-directory fsync retry/exhaustion cases to pass for both rename and link publication: eight interruptions recover; nine return `EINTR` with the destination visible and no temporary name. Verify the execvp fd-reuse and partial-write EINTR regressions remain green.
+2. Repair only exact-SHA failures from their own job logs; PENDING workflows do not block independent work.
+3. On PASS, continue caller-level review of publication error reporting and crash recovery, including cleanup after a visible-but-unsynced destination. Do not claim `/mnt/aria` backend durability without device-level verification.
 4. Preserve the frozen backup and use one atomic non-forced compare-and-swap commit per logical slice. Firmware/TRX L3 and physical-router L4 remain NOT VERIFIED.
 
 # Cross-session execution mandate

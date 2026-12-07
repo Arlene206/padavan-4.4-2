@@ -1,3 +1,14 @@
+## 2026-12-07 — Sync storage publication directories
+
+- The staged file itself was already `fsync()`ed before `renameat()` or `linkat()`, but the containing directory was not synced after changing its entries. A power loss could therefore lose a newly published name or resurrect the private temporary link even though the file data had been flushed.
+- Added a bounded `storage_file_ops_fsync()` helper (eight consecutive `EINTR` retries) and use it for the staged file plus the parent directory after successful rename or link-and-temp-unlink. Non-`EINTR` sync errors are propagated.
+- Once rename/link succeeds, the requested destination is already visible. If parent-directory fsync then fails, return its error and explicitly report durability as unknown; do not pretend the publication rolled back. The regression asserts that destination visibility is retained and the private temporary name is absent.
+- Deterministic directory-only fsync injection covers eight interruptions then success and nine interruptions then bounded `EINTR`, separately for both replace/rename and no-replace link/unlink publication.
+- Kernel 4.4 source inspection confirms directory fsync operations for JFFS2, UBIFS, ext2, FAT/VFAT and YAFFS2; FUSE implements `fuse_dir_fsync()` and forwards directory sync to its userspace server. An FUSE/network backend that reports a sync error remains an error (no silent downgrade); actual `/mnt/aria` mount/backend behavior still requires device-level verification.
+- Parent main: `1fbb3d2993b1ae8819760002b33cabd0773ccc73`. Exact-head storage-file sanitizer and AI handoff Actions are pending. Full firmware/TRX L3 and physical-router L4 remain NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Verify EINTR retry budget resets after partial writes
 
 - Extended the pipe-output regression so the first three-byte short write is preceded by eight injected `EINTR` results, then the next write is also preceded by a fresh eight-interruption burst.

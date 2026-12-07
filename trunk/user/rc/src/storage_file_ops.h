@@ -27,15 +27,18 @@ extern void storage_file_ops_test_before_publish(int parent_fd, const char *name
 extern ssize_t storage_file_ops_test_read(int fd, void *buffer, size_t count);
 extern ssize_t storage_file_ops_test_write(int fd, const void *buffer, size_t count);
 extern int storage_file_ops_test_unlinkat(int parent_fd, const char *name, int flags);
+extern int storage_file_ops_test_fsync(int fd);
 extern int storage_file_ops_test_execvp(const char *file, char *const argv[]);
 #define STORAGE_FILE_OPS_READ(fd, buffer, count) storage_file_ops_test_read((fd), (buffer), (count))
 #define STORAGE_FILE_OPS_WRITE(fd, buffer, count) storage_file_ops_test_write((fd), (buffer), (count))
 #define STORAGE_FILE_OPS_UNLINKAT(fd, name, flags) storage_file_ops_test_unlinkat((fd), (name), (flags))
+#define STORAGE_FILE_OPS_FSYNC(fd) storage_file_ops_test_fsync((fd))
 #define STORAGE_FILE_OPS_EXECVP(file, argv) storage_file_ops_test_execvp((file), (argv))
 #else
 #define STORAGE_FILE_OPS_READ read
 #define STORAGE_FILE_OPS_WRITE write
 #define STORAGE_FILE_OPS_UNLINKAT unlinkat
+#define STORAGE_FILE_OPS_FSYNC fsync
 #define STORAGE_FILE_OPS_EXECVP execvp
 #endif
 
@@ -288,6 +291,23 @@ storage_file_ops_copy_fd(int input_fd, int output_fd)
 	}
 }
 
+/* Bound interrupted file and directory syncs; successful fsync means durable
+ * completion was reported by the mounted filesystem. */
+static inline int
+storage_file_ops_fsync(int fd)
+{
+	unsigned int interruptions = 0;
+
+	for (;;) {
+		if (STORAGE_FILE_OPS_FSYNC(fd) == 0)
+			return 0;
+		if (errno != EINTR ||
+		    interruptions >= STORAGE_FILE_OPS_IO_RETRY_LIMIT)
+			return -1;
+		++interruptions;
+	}
+}
+
 static inline int
 storage_file_ops_read(int parent_fd, const char *name, int output_fd,
 		      int set_mode, mode_t mode)
@@ -374,7 +394,7 @@ storage_file_ops_stage(int parent_fd, const char *name, mode_t mode,
 		return -1;
 	}
 	if (storage_file_ops_copy_fd(STDIN_FILENO, fd) != 0 ||
-	    fchmod(fd, mode) != 0 || fsync(fd) != 0) {
+	    fchmod(fd, mode) != 0 || storage_file_ops_fsync(fd) != 0) {
 		saved_errno = errno ? errno : EIO;
 		goto out;
 	}
@@ -406,6 +426,16 @@ storage_file_ops_stage(int parent_fd, const char *name, mode_t mode,
 			saved_errno = errno;
 			goto out;
 		}
+	}
+	/*
+	 * The file contents are synced before publication. Sync the parent too so
+	 * the rename/link and temporary-name removal reach stable storage. If this
+	 * fails, the published name is already visible; return an error because
+	 * crash durability could not be confirmed, but do not try to roll it back.
+	 */
+	if (storage_file_ops_fsync(parent_fd) != 0) {
+		saved_errno = errno;
+		goto out;
 	}
 	result = 0;
 out:

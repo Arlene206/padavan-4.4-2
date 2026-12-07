@@ -15,6 +15,8 @@ static unsigned int observed_read_eintr;
 static unsigned int observed_write_eintr;
 static unsigned int injected_unlinkat_eintr;
 static unsigned int observed_unlinkat_eintr;
+static unsigned int injected_directory_fsync_eintr;
+static unsigned int observed_directory_fsync_eintr;
 static size_t test_write_chunk_limit;
 static unsigned int observed_partial_writes;
 static int rearm_write_eintr_after_first_partial;
@@ -66,6 +68,21 @@ int storage_file_ops_test_unlinkat(int parent_fd, const char *name, int flags)
 		return -1;
 	}
 	return unlinkat(parent_fd, name, flags);
+}
+
+int storage_file_ops_test_fsync(int fd)
+{
+	struct stat status;
+
+	if (fstat(fd, &status) != 0)
+		return -1;
+	if (S_ISDIR(status.st_mode) && injected_directory_fsync_eintr != 0) {
+		--injected_directory_fsync_eintr;
+		++observed_directory_fsync_eintr;
+		errno = EINTR;
+		return -1;
+	}
+	return fsync(fd);
 }
 
 int storage_file_ops_test_execvp(const char *file, char *const argv[])
@@ -335,6 +352,71 @@ storage_file_ops_stage_publish_unlink_eintr_test(int root_fd)
 }
 
 static int
+storage_file_ops_stage_directory_fsync_case(int root_fd, const char *name,
+					    int publish,
+					    unsigned int interruptions,
+					    int expect_success)
+{
+	static const char payload[] = "directory-synced-content";
+	char temporary[STORAGE_FILE_OPS_TEMP_NAME_MAX];
+	struct stat status;
+	int result;
+	int saved_errno;
+
+	if ((publish && write_text_at(root_fd, name, "previous-content") != 0) ||
+	    feed_stdin(payload) != 0 ||
+	    snprintf(temporary, sizeof(temporary), ".storage-file-%ld-0.tmp",
+		     (long)getpid()) >= (int)sizeof(temporary))
+		return -1;
+
+	injected_directory_fsync_eintr = interruptions;
+	observed_directory_fsync_eintr = 0;
+	errno = 0;
+	result = storage_file_ops_stage(root_fd, name, 0600, publish);
+	saved_errno = errno;
+	if (injected_directory_fsync_eintr != 0 ||
+	    observed_directory_fsync_eintr != interruptions)
+		return -1;
+	if (expect_success) {
+		if (result != 0)
+			return -1;
+	} else if (result == 0 || saved_errno != EINTR) {
+		return -1;
+	}
+
+	/*
+	 * A failed directory fsync is reported after publication has become
+	 * visible. The caller must treat durability as unknown, not as rollback.
+	 */
+	if (!file_equals_at(root_fd, name, payload))
+		return -1;
+	errno = 0;
+	if (fstatat(root_fd, temporary, &status, AT_SYMLINK_NOFOLLOW) == 0 ||
+	    errno != ENOENT)
+		return -1;
+	return 0;
+}
+
+static int
+storage_file_ops_stage_directory_fsync_test(int root_fd)
+{
+	if (storage_file_ops_stage_directory_fsync_case(
+		    root_fd, "dirsync-link-retry", 0,
+		    STORAGE_FILE_OPS_IO_RETRY_LIMIT, 1) != 0 ||
+	    storage_file_ops_stage_directory_fsync_case(
+		    root_fd, "dirsync-rename-retry", 1,
+		    STORAGE_FILE_OPS_IO_RETRY_LIMIT, 1) != 0 ||
+	    storage_file_ops_stage_directory_fsync_case(
+		    root_fd, "dirsync-link-exhausted", 0,
+		    STORAGE_FILE_OPS_IO_RETRY_LIMIT + 1U, 0) != 0 ||
+	    storage_file_ops_stage_directory_fsync_case(
+		    root_fd, "dirsync-rename-exhausted", 1,
+		    STORAGE_FILE_OPS_IO_RETRY_LIMIT + 1U, 0) != 0)
+		return -1;
+	return 0;
+}
+
+static int
 storage_file_ops_tls_flags_restore_case(int root_fd, int fail_before_exec)
 {
 	pid_t child = fork();
@@ -456,7 +538,8 @@ int main(void)
 	if (saved_stdin < 0 || storage_file_ops_copy_fd_eintr_test(root_fd) != 0 ||
 	    storage_file_ops_read_partial_write_test(root_fd) != 0 ||
 	    storage_file_ops_stage_cleanup_eintr_test(root_fd) != 0 ||
-	    storage_file_ops_stage_publish_unlink_eintr_test(root_fd) != 0)
+	    storage_file_ops_stage_publish_unlink_eintr_test(root_fd) != 0 ||
+	    storage_file_ops_stage_directory_fsync_test(root_fd) != 0)
 		goto out;
 
 	if (storage_file_ops_exists(root_fd, "missing") != 1 ||
