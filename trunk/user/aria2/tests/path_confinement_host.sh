@@ -143,6 +143,68 @@ fi
 [ -L "$TMP_DIR/config/utime-link" ] ||
     fail "pinned utime removed or replaced the symlink leaf"
 
+# Torrent and Metalink file parsers use direct open(2), not BufferedFile.
+# Verify their managed inputs use fd7 too, for both regular files and symlinks.
+printf '%s' 'd8:announce20:http://127.0.0.1:1/a4:infod6:lengthi0e4:name8:safe.bin12:piece lengthi16384e6:pieces0:ee' \
+    > "$TMP_DIR/config/managed.torrent"
+"$ARIA2C" --conf-path="$TMP_DIR/aria2.conf" --dir="$PINNED_DIR" \
+    --show-files=true "$PINNED_CONFIG"managed.torrent \
+    >"$TMP_DIR/managed-torrent.log" 2>&1 || {
+    cat "$TMP_DIR/managed-torrent.log" >&2
+    fail "Aria2 could not parse a regular torrent beneath pinned fd 7"
+}
+grep -F "safe.bin" "$TMP_DIR/managed-torrent.log" >/dev/null ||
+    fail "managed torrent parser did not list its regular input file"
+
+printf '%s' 'd8:announce20:http://127.0.0.1:1/a4:infod6:lengthi0e4:name11:outside.bin12:piece lengthi16384e6:pieces0:ee' \
+    > "$TMP_DIR/outside.torrent"
+ln -s "$TMP_DIR/outside.torrent" "$TMP_DIR/config/torrent-link.torrent"
+"$ARIA2C" --conf-path="$TMP_DIR/aria2.conf" --dir="$PINNED_DIR" \
+    --show-files=true "$PINNED_CONFIG"torrent-link.torrent \
+    >"$TMP_DIR/torrent-link.log" 2>&1 || true
+if grep -F "outside.bin" "$TMP_DIR/torrent-link.log" >/dev/null; then
+    cat "$TMP_DIR/torrent-link.log" >&2
+    fail "torrent parser followed a symlink out of the pinned config root"
+fi
+[ -L "$TMP_DIR/config/torrent-link.torrent" ] ||
+    fail "torrent parser replaced its rejected symlink"
+
+cat > "$TMP_DIR/config/managed.meta4" <<'EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<metalink xmlns="urn:ietf:params:xml:ns:metalink">
+  <file name="safe-meta.bin">
+    <url>http://127.0.0.1:1/not-requested</url>
+  </file>
+</metalink>
+EOF
+"$ARIA2C" --conf-path="$TMP_DIR/aria2.conf" --dir="$PINNED_DIR" \
+    --show-files=true "$PINNED_CONFIG"managed.meta4 \
+    >"$TMP_DIR/managed-metalink.log" 2>&1 || {
+    cat "$TMP_DIR/managed-metalink.log" >&2
+    fail "Aria2 could not parse a regular Metalink beneath pinned fd 7"
+}
+grep -F "safe-meta.bin" "$TMP_DIR/managed-metalink.log" >/dev/null ||
+    fail "managed Metalink parser did not list its regular input file"
+
+cat > "$TMP_DIR/outside.meta4" <<'EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<metalink xmlns="urn:ietf:params:xml:ns:metalink">
+  <file name="outside-meta.bin">
+    <url>http://127.0.0.1:1/not-requested</url>
+  </file>
+</metalink>
+EOF
+ln -s "$TMP_DIR/outside.meta4" "$TMP_DIR/config/metalink-link.meta4"
+"$ARIA2C" --conf-path="$TMP_DIR/aria2.conf" --dir="$PINNED_DIR" \
+    --show-files=true "$PINNED_CONFIG"metalink-link.meta4 \
+    >"$TMP_DIR/metalink-link.log" 2>&1 || true
+if grep -F "outside-meta.bin" "$TMP_DIR/metalink-link.log" >/dev/null; then
+    cat "$TMP_DIR/metalink-link.log" >&2
+    fail "Metalink parser followed a symlink out of the pinned config root"
+fi
+[ -L "$TMP_DIR/config/metalink-link.meta4" ] ||
+    fail "Metalink parser replaced its rejected symlink"
+
 PORT=$(cat "$TMP_DIR/server.port")
 case "$PORT" in ''|*[!0-9]*) fail "local HTTP fixture returned an invalid port" ;; esac
 SOURCE_URI="http://127.0.0.1:$PORT/source.bin"
@@ -414,4 +476,4 @@ grep -F "Failed to save DHT routing table" "$TMP_DIR/dht.log" >/dev/null || {
 [ ! -e "$TMP_DIR/dht-external/aria2" ] ||
     fail "DHT autosave created directories through the cache symlink"
 
-echo "Aria2 download, progress-sidecar, plain/gzip session, legacy-resume, DHT confinement and unmanaged-cache compatibility: PASS"
+echo "Aria2 download, torrent/Metalink input confinement, progress/session metadata, gzip input, DHT and unmanaged-cache compatibility: PASS"

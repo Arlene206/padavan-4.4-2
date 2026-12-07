@@ -976,3 +976,52 @@
 +    return;
 +  }
 +#endif
+
+--- a/src/GenericParser.h
++++ b/src/GenericParser.h
+@@ -38,5 +38,6 @@
+ #include <array>
+ #include "common.h"
+ #include "a2io.h"
++#include "PinnedPath.h"
+ #include "util.h"
+ 
+@@ -95,9 +96,12 @@
+   int fd;
++#if defined(__linux__) && !defined(__MINGW32__) && defined(O_NOFOLLOW) && defined(O_DIRECTORY)
++  fd = pinnedpath::openFile(filename, O_BINARY | O_RDONLY, OPEN_MODE, false);
++  if (fd == -2)
++#endif
+   // TODO Overrode a2open(const char*,..) and a2open(const std::wstring&,..)
+   while ((fd = a2open(utf8ToWChar(filename).c_str(), O_BINARY | O_RDONLY,
+                       OPEN_MODE)) == -1 &&
+          errno == EINTR)
+     ;
+   if (fd == -1) {
+     return Parser::ParserStateMachineType::noResult();
+   }
+
+--- a/src/XmlParser.cc
++++ b/src/XmlParser.cc
+@@ -37,5 +37,6 @@
+ #include <array>
+ 
+ #include "a2io.h"
++#include "PinnedPath.h"
+ #include "util.h"
+ 
+@@ -52,9 +53,12 @@
+   }
+   else {
++#if defined(__linux__) && !defined(__MINGW32__) && defined(O_NOFOLLOW) && defined(O_DIRECTORY)
++    fd = pinnedpath::openFile(filename, O_BINARY | O_RDONLY, OPEN_MODE, false);
++    if (fd == -2)
++#endif
+     while ((fd = a2open(utf8ToWChar(filename).c_str(), O_BINARY | O_RDONLY,
+                         OPEN_MODE)) == -1 &&
+            errno == EINTR)
+       ;
+     if (fd == -1) {
+       return false;
+     }
+   }
