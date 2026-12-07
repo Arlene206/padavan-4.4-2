@@ -448,7 +448,9 @@ fail:
  * Do not pass BusyBox start-stop-daemon -b/--background to this function:
  * that path uses DAEMON_CLOSE_EXTRA_FDS before execvp(), which silently closes
  * the pinned descriptors. Managed daemons detach themselves and inherit fds
- * 3, 4 and 5 directly. */
+ * 3, 4 and 5 directly; caller-pinned directory descriptors outside those
+ * slots (Aria2 uses fd 7 for config/session state and fd 9 for downloads)
+ * must remain open for /proc/self/fd paths and atomic session-file renames. */
 static inline int
 storage_file_ops_exec(int parent_fd, const char *config_name,
 		      const char *session_name, const char *log_name,

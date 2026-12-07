@@ -23,16 +23,16 @@
 
 ### Continue Aria2 per-download/session path confinement review
 
-- The log-file selector now follows aria2 1.37.0's exact config-key parser, just like the RPC parser. Only exact `log=` directives can select custom log behavior; ignored whitespace-prefixed keys can no longer disable the no-follow `aria2.log` descriptor. A startup regression covers valid descriptor-backed logging followed by an ignored indented key.
-- Aria session saves use the directory-relative `/proc/self/fd/7/incomplete.lst` target because aria2 appends `__temp` and renames a sibling; session input remains on no-follow fd4.
-- Aria downloads directory mode 0777 is now applied on every start, not only when the default config is created; the existing-config mode-0755 fixture passes on both host shell and BusyBox ash.
-- RPC auth parsing matches upstream exact-key/last-value semantics and tests duplicate/cleared credentials plus ignored whitespace keys.
-- Next audit per-download/session and runtime RPC paths (`dir`, `out`, `index-out`, metadata writes) without breaking supported resume behavior. Transmission's pinned persistence paths were reviewed; no additional concrete defect has been proved.
+- The exact-key log selector and ignored-indented-log regression are committed in `ccb56e766344cd4de1e4f33119e611c8b67b7cb0`; its USB startup suite passed in host sh and BusyBox ash.
+- Aria session saves use `/proc/self/fd/7/incomplete.lst`, because aria2 1.37.0 appends `__temp` and renames a sibling. The storage-file exec helper remaps fds3/4/5 but intentionally leaves caller-pinned directories fd7 (config/session) and fd9 (downloads) open; a new C regression now guards these inherited directory anchors and simulates session temp+rename and download creation through them.
+- Downloads permissions are applied on every start; RPC credentials and log selection both use upstream-exact key matching and last-value semantics.
+- Next audit per-download/session and runtime RPC paths (`dir`, `out`, `index-out`, metadata writes). These can override the global download root, but a naive session filter would break resume; only implement confinement if it can preserve the supported RPC and resume behavior.
+- Transmission's pinned persistence paths were reviewed; no additional concrete defect has been proved.
 
 ## Verification boundary
 
 - L1: the c7 USB failure was a stale source-order assertion and was repaired in 13119eb0117696bb2e78919e2d7d5ee0337341c3; exact-head USB #47812324899 and process inventory #47812324902 passed. cb340 TLS descriptor/drop-privileges slice failed in the shell fixture because fd 10/11 redirections are not POSIX; this fix switches to fd 5/6 and an explicit keep-fds mode. No local shell execution is available.
-- L2: exact SHA 6a5e2c110186f907074fbe4bfa3c2cd7992625c1: USB storage #47819932541 PASS (startup regression passed in host sh and BusyBox ash), HTTPD #47819932306 PASS, process lifecycle inventory #47819932421 PASS, XY-C1 #47819932498 SUCCESS for host validation. XY-C1 production Build and TRX output were skipped because no production firmware inputs changed; this is not a full firmware/TRX/L3 result. Prior exact SHA 9390f091e06ed031bd68c8522db0aab5cf8559a0: storage-file #47819764497 PASS, AI handoff #47819764518 PASS, but USB #47819764326 was cancelled by the subsequent push while compiling BusyBox/ash; superseded by full 6a USB PASS. Frozen backup last verified at 72f4f157a084f8184b9597ca5bf334b8080e5807; untouched.
+- L2: exact SHA ccb56e766344cd4de1e4f33119e611c8b67b7cb0: USB storage #47821006514 PASS (the Aria/Transmission startup regression passed in host sh and BusyBox ash, including ignored malformed log-key case), storage-file no-follow #47821006475 PASS, process lifecycle/inventory #47821013724/#47821006455 PASS, HTTPD #47821006603 PASS, AI handoff #47821006508 PASS, Aria executable identity #47821006692 PASS, MiniUPnP UDP/NFQUEUE/select #47821006580/#47821006541/#47821006586 PASS, 802.1x #47821006595 PASS. XY-C1 #47821006491 was still building at last poll; the previous 6a SHA had host validation PASS with production firmware Build/TRX skipped because no production firmware inputs changed.
 - L3: NOT VERIFIED — no complete current MIPS/uClibc firmware/TRX result.
 - L4: NOT VERIFIED — no physical router validation.
 
@@ -46,6 +46,6 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Exact first action for the next GPT
 
-1. Check exact-head Actions for the exact-key log-selector regression. USB storage should pass the new ignored-indented-log fixture in host sh and BusyBox ash, while retaining custom log compatibility.
-2. Continue the Aria per-download/session and RPC path audit: `dir`, `out`, `index-out`, metadata writes and per-GID session options. Verify upstream option semantics before proposing confinement; do not break resume behavior.
-3. Keep commits atomic on main with expected SHA and force:false. Do not modify the frozen backup; do not claim a firmware/TRX or physical-router result when the workflow skips production build inputs.
+1. Check exact-head Actions for the fd7/fd9 inherited-directory regression. Storage-file no-follow and USB hotplug should pass on the latest commit; inspect the sanitizer job and USB workflow's host/BusyBox ash runs.
+2. Continue the Aria per-download/session and runtime RPC path audit (`dir`, `out`, `index-out`, metadata writes and per-GID options). Establish an enforceable boundary without breaking session resume or authenticated RPC compatibility before changing behavior.
+3. Recheck XY-C1 status. Do not claim a production firmware/TRX artifact when the workflow skips the build because production inputs were unchanged. Main-only atomic commits, expected SHA, force:false; frozen backup untouched.

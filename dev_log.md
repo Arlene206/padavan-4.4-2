@@ -1,3 +1,11 @@
+## 2026-12-07 — Preserve Aria2 directory anchors across storage-file exec
+
+- Aria2 relies on inherited fd7 and fd9 after the storage-file helper remaps config/session/log to fd3/4/5: fd7 anchors config-relative session saves (including aria2's `__temp` plus rename sequence), and fd9 anchors the pinned download root.
+- The helper currently leaves unrelated service descriptors untouched, but the unit test previously covered only fds3/4/5 and TLS fds5/6. Document the contract and add a regression that opens directory slots 7/9 before exec, creates/renames a session temp via fd7, and creates a download leaf via fd9.
+- This protects the descriptor-relative session-save fix from a future descriptor-cleanup change that could silently break persistence.
+
+---
+
 ## 2026-12-07 — Match Aria2's exact parser when selecting the log descriptor
 
 - Follow-up review found `aria_select_log_file_descriptor` still used a permissive whitespace-trimming grep/sed parser even after RPC credential parsing was aligned with upstream. An ignored config line such as ` log=/tmp/other.log` could be mistaken for an effective custom log path, disabling the helper's no-follow `aria2.log` descriptor while aria2 itself ignored that line and continued using the valid configured log.

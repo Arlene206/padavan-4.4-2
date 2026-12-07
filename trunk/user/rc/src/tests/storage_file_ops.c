@@ -233,6 +233,34 @@ int main(void)
 	    (status.st_mode & 0777) != 0600)
 		goto out;
 
+	/* Aria2 also inherits pinned config/download directory descriptors in
+	 * slots 7 and 9. Its SessionSerializer creates <name>__temp and renames
+	 * it, so preserving fd 7 must support both child creation and rename. */
+	child = fork();
+	if (child < 0)
+		goto out;
+	if (child == 0) {
+		char *command[] = {
+			"sh", "-c",
+			"[ -d /proc/self/fd/7 ] || exit 51; "
+			"[ -d /proc/self/fd/9 ] || exit 52; "
+			"printf saved-session >/proc/self/fd/7/session-save__temp || exit 53; "
+			"mv /proc/self/fd/7/session-save__temp /proc/self/fd/7/session-save || exit 54; "
+			"printf download-data >/proc/self/fd/9/download-file || exit 55",
+			NULL
+		};
+		if (dup2(root_fd, 7) < 0 || dup2(root_fd, 9) < 0)
+			_exit(127);
+		(void)storage_file_ops_exec(root_fd, "input", "session-dir-fd",
+					    "log-dir-fd", 0, 0, command);
+		_exit(127);
+	}
+	if (waitpid(child, &child_status, 0) != child ||
+	    !WIFEXITED(child_status) || WEXITSTATUS(child_status) != 0 ||
+	    !file_equals_at(root_fd, "session-save", "saved-session") ||
+	    !file_equals_at(root_fd, "download-file", "download-data"))
+		goto out;
+
 	/* A custom log path is handled by aria2 itself; the helper must not
 	 * reserve or leak descriptor 5 when the caller passes the "-" sentinel. */
 	child = fork();
