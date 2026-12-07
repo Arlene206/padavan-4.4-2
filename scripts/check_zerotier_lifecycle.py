@@ -157,7 +157,7 @@ identity_cmdline = process_matches_body.index('zt_match_cmdline="$zt_match_proc_
 identity_middle_stat = process_matches_body.index(
         'zt_match_start_after=$(zerotier_read_process_start_time'
 )
-identity_final_cmdline = process_matches_body.index('zt_match_cmdline_final=$(tr')
+identity_final_cmdline = process_matches_body.index('zt_match_cmdline_final=$(hexdump')
 identity_final_exe = process_matches_body.index(
         'zt_match_exe_verified=$(zerotier_read_file_identity "$zt_match_exe_path")'
 )
@@ -180,13 +180,16 @@ require('field[1] !~ /^[RSDZTtXxKWPI]$/' in process_start_time_body and
         '[ "$zt_match_exe_matches" -eq 1 ] || return 2' in process_matches_body and
         '[ "$zt_match_exe_verified" = "$zt_match_exe" ] || return 2' in process_matches_body and
         '[ "$zt_match_exe_verified" = "$zt_match_expected_exe_verified" ] || return 2' in process_matches_body and
-        '[ "$zt_match_cmdline_final" = "$zt_match_cmdline_text" ] || return 2' in process_matches_body and
+        '[ "$zt_match_cmdline_dump" = "$zt_match_expected_cmdline_dump" ] || return 1' in process_matches_body and
+        '[ "$zt_match_cmdline_final" = "$zt_match_cmdline_dump" ] || return 2' in process_matches_body and
+        r"printf '%s\000%s\000'" in process_matches_body and
+        'hexdump -v -e' in process_matches_body and '1/1 "%02x"' in process_matches_body and
         'readlink' not in script and 'readlink' not in test and
-        'wc -l < "$zt_match_cmdline"' in process_matches_body and
-        'case "$zt_match_newline_count" in' in process_matches_body and
-        r"tr '\000' '\n'" in process_matches_body and
-        '[ "$zt_match_argv0" = "$PROG" ]' in process_matches_body and
-        '[ "$zt_match_argv1" = "$config_path" ]' in process_matches_body and
+        'wc -l < "$zt_match_cmdline"' not in process_matches_body and
+        r"tr '\000' '\n'" not in process_matches_body and
+        'trailing empty argv cannot spoof exact ZeroTier process identity' in test and
+        'CONFIG_HEXDUMP=y' in busybox_config and '# CONFIG_OD is not set' in busybox_config and
+        'hexdump() {' in test and
         'zt_match_comm=$(cat "$zt_match_proc_dir/comm" 2>/dev/null)' in process_matches_body and
         "Recycle a PID during signal-time executable lookup" in test and
         "reused PID received TERM or KILL" in test and
@@ -1051,7 +1054,7 @@ start_instance = shell_function_body(script, "start_instance()")
 require("CONFIG_FLOCK=y" in busybox_config and "CONFIG_STAT=y" in busybox_config and
         "CONFIG_FEATURE_STAT_FORMAT=y" in busybox_config and
         "# CONFIG_READLINK is not set" in busybox_config,
-        "the target BusyBox build must include formatted stat, omit readlink and retain fail-closed lifecycle locking")
+        "the target BusyBox build must include formatted stat/hexdump, omit readlink/od and retain fail-closed lifecycle locking")
 require("ZT_LIFECYCLE_LOCK_FILE=${ZT_LIFECYCLE_LOCK_FILE:-/tmp/.zerotier.lifecycle.lock}" in script,
         "ZeroTier must use the stable /tmp lifecycle lock path")
 require('(umask 077; set -C; : > "$zt_lock_file")' in lock_prepare and

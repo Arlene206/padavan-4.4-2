@@ -1946,33 +1946,25 @@ zerotier_process_matches() {
 		[ -d "$zt_match_proc_dir" ] || return 1
 		return 2
 	fi
-	# /proc/PID/cmdline uses NUL separators. An embedded newline in argv
-	# would become indistinguishable from those separators after tr, allowing
-	# one argument to spoof both argv[0] and argv[1] in the line-based parser.
-	zt_match_newline_count=$(wc -l < "$zt_match_cmdline") || {
+	# Compare the complete procfs argv byte stream. Line conversion and shell
+	# command substitution can erase a trailing empty argv element, allowing
+	# an extra NUL-delimited argument to masquerade as the expected two args.
+	if zt_match_cmdline_dump=$(hexdump -v -e '1/1 "%02x"' "$zt_match_cmdline" 2>/dev/null); then
+		:
+	else
 		[ -d "$zt_match_proc_dir" ] || return 1
 		return 2
-	}
-	zt_match_newline_count=$(printf '%s' "$zt_match_newline_count" | tr -d '[:space:]') || {
-		[ -d "$zt_match_proc_dir" ] || return 1
+	fi
+	if zt_match_expected_cmdline_dump=$(
+		printf '%s\000%s\000' "$PROG" "$config_path" |
+			hexdump -v -e '1/1 "%02x"' 2>/dev/null
+	); then
+		:
+	else
 		return 2
-	}
-	case "$zt_match_newline_count" in
-		0) ;;
-		''|*[!0-9]*)
-			[ -d "$zt_match_proc_dir" ] || return 1
-			return 2
-			;;
-		*) return 1 ;;
-	esac
-	zt_match_cmdline_text=$(tr '\000' '\n' < "$zt_match_cmdline" 2>/dev/null) || {
-		[ -d "$zt_match_proc_dir" ] || return 1
-		return 2
-	}
-	[ -n "$zt_match_cmdline_text" ] || return 2
-	zt_match_argv0=$(printf '%s\n' "$zt_match_cmdline_text" | sed -n '1p') || return 2
-	zt_match_argv1=$(printf '%s\n' "$zt_match_cmdline_text" | sed -n '2p') || return 2
-	[ "$zt_match_argv0" = "$PROG" ] && [ "$zt_match_argv1" = "$config_path" ] || return 1
+	fi
+	[ "$zt_match_cmdline_dump" = "$zt_match_expected_cmdline_dump" ] || return 1
+
 	# Matching comm/argv with a different executable inode may be the old
 	# daemon after an on-disk update. It is unsafe to signal or call absent.
 	[ "$zt_match_exe_matches" -eq 1 ] || return 2
@@ -1980,23 +1972,15 @@ zerotier_process_matches() {
 	zt_match_start_after=$(zerotier_read_process_start_time "$zt_match_pid") || return $?
 	[ "$zt_match_start_after" = "$zt_match_start_before" ] || return 2
 
-	# execve keeps PID and start_time unchanged. Re-read executable and argv
-	# after the first identity bracket so an image change cannot be combined
-	# with the prior process stat/cmdline observations.
-	zt_match_final_newline_count=$(wc -l < "$zt_match_cmdline") || {
+	# execve keeps PID and start_time unchanged. Re-read the exact argv bytes
+	# after the first identity bracket before checking the executable again.
+	if zt_match_cmdline_final=$(hexdump -v -e '1/1 "%02x"' "$zt_match_cmdline" 2>/dev/null); then
+		:
+	else
 		[ -d "$zt_match_proc_dir" ] || return 1
 		return 2
-	}
-	zt_match_final_newline_count=$(printf '%s' "$zt_match_final_newline_count" | tr -d '[:space:]') || return 2
-	case "$zt_match_final_newline_count" in
-		0) ;;
-		*) return 2 ;;
-	esac
-	zt_match_cmdline_final=$(tr '\000' '\n' < "$zt_match_cmdline" 2>/dev/null) || {
-		[ -d "$zt_match_proc_dir" ] || return 1
-		return 2
-	}
-	[ "$zt_match_cmdline_final" = "$zt_match_cmdline_text" ] || return 2
+	fi
+	[ "$zt_match_cmdline_final" = "$zt_match_cmdline_dump" ] || return 2
 	# Recheck the image after argv: execve may preserve PID/start_time and argv
 	# while replacing only the executable between procfs observations.
 	if zt_match_exe_verified=$(zerotier_read_file_identity "$zt_match_exe_path"); then

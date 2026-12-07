@@ -3,27 +3,29 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Live `main`: `3392a3e591ffe01ca667721b8949826d312b9b85`; the next exact task repairs two test-fixture regressions and restores the mandatory roadmap dashboard marker.
+- Live `main`: `5e54be9c130747c9cc52e8e55f7a460e03eba595`; AdGuardHome exact-byte argv source and its corrected regression fixtures now pass exact-head host CI. The next safe slice closes a ZeroTier trailing-empty-argv identity gap.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
 - No local checkout/compiler is available; local shell tests are NOT RUN. Physical-router boot/flash L4 is NOT VERIFIED.
 - Legacy PR #1 is closed/unmerged; its CA/HMAC behavior is superseded by newer current-main implementations.
 
 ## Active task
 
-- AdGuardHome procfs identity now compares the complete NUL-delimited argv byte sequence using target-enabled BusyBox hexdump, rejecting embedded newlines and extra/trailing arguments without relying on line splitting.
-- Exact SHA `3392a3e...` exposed test-fixture defects, not a production parser failure: the config suite's `chmod()` fault injector was accidentally renamed `chmhexdump()` by a text replacement; the standalone identity fixture wrote the full executable path into argv[0], while production correctly launches the `AdGuardHome` basename. Both are corrected in the current test-only follow-up.
-- AI docs #47744131819 also failed because the AdGuardHome roadmap row had replaced the required `AUDITING` marker. Keep the whole-repository module dashboard and its marker while updating the AdGuardHome status.
-- Exact SHA `3392a3e...`: workflow-size guard #47744131780 and process inventory #47744131892 PASS; config security #47744131831 and process identity #47744131757 FAIL on the above fixtures; AI handoff #47744131819 FAIL on the missing dashboard marker; XY-C1 #47744131839 was IN_PROGRESS at last check. Re-run exact-head Actions after this repair; no local shell test or hardware L4 is claimed.
+- AdGuardHome procfs identity now compares the complete NUL-delimited argv byte sequence using target-enabled BusyBox hexdump. The source fix is `3392a3e...`; the regression-fixture and dashboard-contract correction is `5e54be9...`.
+- Exact `5e54be9...` Actions: AdGuardHome config security #47744575891 **PASS**; process identity #47744575787 **PASS**; AI handoff #47744575785 **PASS**. XY-C1 #47744575755 succeeded in **host-only** mode; Build XY-C1, TRX verification and artifact upload were skipped because no firmware production inputs changed. Existing production firmware L3 evidence from `56097e7...` remains the latest full Build/TRX/artifact PASS.
+- Follow-up audit found a second exact-argv ambiguity in ZeroTier: the current `tr` + command-substitution parser accepts `$PROG\0$config_path\0\0` as the intended two arguments because command substitution strips all trailing newlines created from NUL separators. The source already rejects embedded LF spoofing, but it does not preserve an extra trailing empty argv slot. Replace both initial and final text parsing with target-enabled BusyBox hexdump byte comparisons; add a trailing-empty-argv regression and keep PID/start_time/executable revalidation unchanged.
+- Main-parent for the ZeroTier slice: `5e54be9c130747c9cc52e8e55f7a460e03eba595`. The exact-head ZeroTier lifecycle, AI docs, process inventory and XY-C1 actions must be checked after commit. Local shell execution and physical-router L4 are unavailable.
 ## Completed engineering slices
 
 - ZeroTier Moon endpoint validation rejects loopback `127/8`; exact lifecycle #47737928673 **PASS** on `39e156e...`.
-- AdGuardHome same-inode execve argv revalidation and cmdline read-error handling: config-security #47741861264 and AI handoff #47741861154 **PASS** on `3b41632...`; process identity #47741332568 **PASS** on `56097e7...`; XY-C1 #47741332607 **PASS** on `56097e...` through Build/TRX/artifact upload.
-- Wireless radio state suite #47693984313 **PASS** and XY-C1 #47693984348 **PASS** on `2c33f393...`; AliyunDrive lifecycle #47730423145 and XY-C1 #47730423126 **PASS**; AliDDNS regression #47733391480 and XY-C1 #47730887886 **PASS** on their recorded source/checker SHAs.
-- Backup branch `backup/pre-plugin-overhaul-2026-11-14` remains read-only at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- AdGuardHome exact NUL-byte argv matching uses enabled BusyBox hexdump and rejects embedded-newline impersonation. Source commit `3392a3e...`; corrected chmod/argv test fixtures and restored dashboard `AUDITING` marker in `5e54be9...`. Exact-head config-security #47744575891, process-identity #47744575787 and AI docs #47744575785 **PASS**.
+- Earlier AdGuardHome production build `56097e7...` passed XY-C1 Build/TRX/artifact upload. XY-C1 #47744575755 on `5e54be9...` reported host-only validation success with firmware Build/TRX/artifact skipped because no production build inputs changed; do not treat this as a new firmware build.
+- Wireless radio state suite #47693984313 **PASS** and XY-C1 #47693984348 **PASS** on `2c33f393...`; AliyunDrive lifecycle #47730423145 and XY-C1 #47730423126 **PASS**; AliDDNS regression #47733391480 and XY-C1 #47730887886 **PASS** on their recorded SHAs.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
 ## Verification boundary
 
-- Prior source commit `3392a3e591ffe01ca667721b8949826d312b9b85`: process inventory #47744131892 and workflow-size #47744131780 **PASS**; config security #47744131831 **FAIL** at the chmod failure-injection test because of the malformed test function name; process identity #47744131757 **FAIL** because argv[0] fixture used the executable path rather than the launch basename; AI docs #47744131819 **FAIL** because the module-dashboard row lost `AUDITING`.
-- XY-C1 #47744131839 was **IN_PROGRESS** on `3392a3e...` at last poll. The new test/docs correction needs exact-head checks. No local shell run, local firmware build or physical-router boot/flash has been performed in this session.
+- Exact source/test SHA `5e54be9c130747c9cc52e8e55f7a460e03eba595`: AdGuardHome config-security #47744575891 **PASS**; process-identity #47744575787 **PASS**; AI docs #47744575785 **PASS**. The previous `3392a3e...` failures were test fixture/name and dashboard-marker issues, fixed by this commit.
+- XY-C1 #47744575755 on `5e54be9...` completed **SUCCESS / HOST-ONLY**. The `Detect firmware production input changes` step found no firmware inputs changed, so Build XY-C1, TRX verification and artifact upload were **SKIPPED**. Latest full production L3 Build/TRX/artifact proof remains `56097e7...`; hardware L4 remains NOT VERIFIED.
+- Current ZeroTier bytewise-argv follow-up is not yet committed/verified. No local shell test or physical router boot/flash has been performed.
 # Cross-session execution mandate
 
 Recover once, then execute. Use one atomic main commit for each logical multi-file slice: create all blobs, one complete Git tree and one parented commit, then update main with `force:false` and `expected_sha` equal to the fetched parent. Never force-push or modify the frozen backup. On PASS continue; on FAIL inspect the job log and repair; on PENDING continue independent tasks. Do not ask what to do next.
@@ -35,6 +37,6 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 ## Exact first action for the next GPT
 
 1. Verify live `main` and frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-2. Check exact-head AdGuardHome config-security, process-identity, AI handoff and XY-C1 Actions for the target-compatible hexdump repair; inspect each failed job log and confirm XY-C1 Build, TRX and artifact.
-3. Once this repair is verified, inspect other service procfs identity helpers for proven NUL-to-newline ambiguity and continue with a caller-backed regression; do not make speculative broad changes.
-4. Preserve atomic main commits, non-forced expected-SHA updates and the read-only backup.
+2. Check exact-head ZeroTier lifecycle and source-checker results for the hexdump bytewise argv change; inspect failures rather than weakening identity checks. Confirm process-inventory, AI docs and XY-C1 outcomes.
+3. Continue the repository-wide service lifecycle audit only where a caller-backed procfs identity ambiguity is proven; keep extra/trailing argv rejection exact.
+4. Preserve one complete tree/commit per multi-file slice, non-forced expected-SHA main updates and the read-only backup.

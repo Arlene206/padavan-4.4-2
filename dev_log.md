@@ -1,3 +1,11 @@
+## 2026-12-07 — Preserve every ZeroTier argv slot during process identity checks
+
+- The existing ZeroTier matcher first counted literal newlines, then converted NUL separators to newlines and extracted argv[0]/argv[1] through command substitution. A third empty argument (`$PROG\0$config_path\0\0`) becomes a converted trailing blank line that command substitution strips, so the current matcher can accept an extra argument even though the daemon is launched with exactly two.
+- Replaced the initial and final procfs command-line observations with exact bytewise hexdump comparisons using BusyBox `CONFIG_HEXDUMP=y`; this preserves embedded LF and trailing NUL slots and rejects any extra argument without relying on text splitting. Added a host hexdump adapter and a dedicated trailing-empty-argv regression. The existing PID/start_time and executable identity brackets remain intact.
+- Parent main: `5e54be9c130747c9cc52e8e55f7a460e03eba595`. Exact-head ZeroTier lifecycle, AI docs, process inventory and XY-C1 verification are required; no local shell or hardware test is claimed.
+
+---
+
 ## 2026-12-07 — Repair AdGuardHome argv test fixtures and preserve roadmap dashboard contract
 
 - Exact SHA `3392a3e591ffe01ca667721b8949826d312b9b85` host jobs found two test fixture errors: a broad `od()` replacement had changed two `chmod()` test stubs to `chmhexdump()`, and the standalone identity fixture stored the full binary path in argv[0] although the production launcher executes the `AdGuardHome` basename. Restore the chmod stubs and use the real argv[0] value in all identity fixture resets.

@@ -81,6 +81,19 @@ fail() {
 set -- __test__
 . "$SCRIPT"
 
+# Host adapter for the target-enabled BusyBox hexdump applet.
+hexdump() {
+	[ "$1" = "-v" ] && [ "$2" = "-e" ] && [ "$3" = '1/1 "%02x"' ] || return 2
+	shift 3
+	if [ "$#" -eq 1 ]; then
+		/usr/bin/od -An -v -tx1 "$1" 2>/dev/null | /usr/bin/tr -d ' \n'
+	elif [ "$#" -eq 0 ]; then
+		/usr/bin/od -An -v -tx1 2>/dev/null | /usr/bin/tr -d ' \n'
+	else
+		return 2
+	fi
+}
+
 TEST_ZEROTIER_EXE="$TEST_TMP/zerotier-one"
 TEST_OTHER_ZEROTIER_EXE="$TEST_TMP/not-zerotier-one"
 TEST_REPLACED_ZEROTIER_EXE="$TEST_TMP/replaced-zerotier-one"
@@ -719,6 +732,21 @@ fi
 [ ! -s "$TEST_KILL_LOG" ] || fail "stop signalled a process whose argv only spoofed the ZeroTier identity"
 [ ! -s "$TEST_SLEEP_LOG" ] || fail "stop waited for a non-matching newline-containing process"
 echo "newline-containing argv cannot spoof exact ZeroTier process identity: PASS"
+
+# An extra empty argv entry is still an argument. Command substitution used
+# to strip its converted trailing newline and falsely accept this cmdline.
+: > "$TEST_KILL_LOG"
+: > "$TEST_SLEEP_LOG"
+test_proc_reset
+test_proc_add 4328 "$PROG" "$PROG" "$config_path"
+printf '%s\000%s\000\000' "$PROG" "$config_path" > "$ZT_PROC_ROOT/4328/cmdline"
+if zerotier_process_matches 4328; then
+	fail "trailing empty argv entry was accepted as the exact ZeroTier command"
+else
+	zt_extra_argv_status=$?
+fi
+[ "$zt_extra_argv_status" -eq 1 ] || fail "trailing empty argv entry returned $zt_extra_argv_status instead of a confirmed non-match"
+echo "trailing empty argv cannot spoof exact ZeroTier process identity: PASS"
 
 # Invalid one-letter task states are not a valid procfs observation.
 : > "$TEST_KILL_LOG"
