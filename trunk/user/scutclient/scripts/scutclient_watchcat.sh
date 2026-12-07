@@ -8,8 +8,61 @@ auth_flag="${SCUTCLIENT_WATCHCAT_AUTH_FLAG:-/tmp/scutclient_status}"
 watchcat_ping_bin="${SCUTCLIENT_WATCHCAT_PING_BIN:-/bin/ping}"
 scutclient_client_bin="${SCUTCLIENT_WATCHCAT_CLIENT_BIN:-/usr/bin/scutclient.sh}"
 
+# Return the kernel start-time generation for a numeric procfs PID.
+# Status 1 means the task disappeared or is already a zombie; 2 means stat
+# was unreadable, malformed, truncated or otherwise unsafe to interpret.
+watchcat_read_process_start_time()
+{
+	[ "$#" -eq 1 ] || return 2
+	watchcat_identity_pid="$1"
+	case "$watchcat_identity_pid" in
+		''|0|*[!0-9]*) return 2 ;;
+	esac
+	watchcat_identity_dir="$proc_root/$watchcat_identity_pid"
+	[ -d "$watchcat_identity_dir" ] || return 1
+	[ -r "$watchcat_identity_dir/stat" ] || return 2
+	if watchcat_identity_start=$(awk -v expected_pid="$watchcat_identity_pid" '
+		NR != 1 { malformed = 1 }
+		NR == 1 {
+			if (index($0, expected_pid " (") != 1)
+				malformed = 1
+			tail = $0
+			if (sub(/^.*[)] /, "", tail) == 0)
+				malformed = 1
+			count = split(tail, fields, / +/)
+			if (count < 20 || fields[1] !~ /^[RSDZTtXxKWPI]$/ ||
+			    fields[20] !~ /^[1-9][0-9]*$/)
+				malformed = 1
+			else {
+				state = fields[1]
+				start_time = fields[20]
+			}
+		}
+		END {
+			if (NR != 1 || malformed)
+				exit 2
+			if (state == "Z" || state == "X" || state == "x")
+				exit 1
+			print start_time
+		}
+	' "$watchcat_identity_dir/stat" 2>/dev/null); then
+		:
+	else
+		watchcat_identity_status=$?
+		case "$watchcat_identity_status" in
+			1) return 1 ;;
+			*) [ -d "$watchcat_identity_dir" ] || return 1
+			   return 2 ;;
+		esac
+	fi
+	[ -n "$watchcat_identity_start" ] || return 2
+	printf '%s\\n' "$watchcat_identity_start"
+}
+
 # Return 0 only when the PID still identifies this exact watchdog script,
 # 1 when it is stale/another process, and 2 when procfs cannot decide.
+# Bracket cmdline inspection with kernel start time: a PID may be recycled
+# while /proc/PID/cmdline is read, even when the replacement argv looks alike.
 watchcat_pid_status()
 {
 	watchcat_pid="$1"
@@ -20,25 +73,38 @@ watchcat_pid_status()
 	esac
 
 	[ -d "$proc_root" ] && [ -r "$proc_root" ] || return 2
-	[ -d "$proc_root/$watchcat_pid" ] || return 1
+	if watchcat_start_before=$(watchcat_read_process_start_time "$watchcat_pid"); then
+		:
+	else
+		return $?
+	fi
 	[ -r "$proc_root/$watchcat_pid/cmdline" ] || return 2
-	process_argv=$(tr '\000' '\n' < "$proc_root/$watchcat_pid/cmdline" 2>/dev/null) || return 2
+	process_argv=$(tr '\\000' '\\n' < "$proc_root/$watchcat_pid/cmdline" 2>/dev/null) || return 2
 	[ -n "$process_argv" ] || return 2
 	watchcat_newline='
 '
 	process_argv0=${process_argv%%"$watchcat_newline"*}
+	watchcat_matches=0
 	if [ "$process_argv0" = "$script_path" ]; then
-		return 0
+		watchcat_matches=1
+	else
+		case "${process_argv0##*/}" in
+			sh|ash|dash|bash)
+				process_argv1=${process_argv#*"$watchcat_newline"}
+				process_argv1=${process_argv1%%"$watchcat_newline"*}
+				[ "$process_argv1" = "$script_path" ] && watchcat_matches=1
+				;;
+		esac
 	fi
-	case "${process_argv0##*/}" in
-		sh|ash|dash|bash)
-			process_argv1=${process_argv#*"$watchcat_newline"}
-			process_argv1=${process_argv1%%"$watchcat_newline"*}
-			[ "$process_argv1" = "$script_path" ] && return 0
-			;;
-	esac
-	return 1
-}
+	[ "$watchcat_matches" -eq 1 ] || return 1
+	if watchcat_start_after=$(watchcat_read_process_start_time "$watchcat_pid"); then
+		:
+	else
+		return $?
+	fi
+	[ "$watchcat_start_before" = "$watchcat_start_after" ] || return 1
+	return 0
+}}
 
 # Resolve external applets from PATH without relying on ash's optional
 # CONFIG_ASH_CMDCMD command builtin.

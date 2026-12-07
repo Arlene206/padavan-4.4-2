@@ -72,6 +72,17 @@ if [ "${BLOCK_FIRST_RM:-0}" = "1" ] && [ "$#" -eq 2 ] && \
 fi
 exec /bin/rm "$@"
 MOCK
+cat > "$TEST_BIN/tr" <<'MOCK'
+#!/bin/sh
+/usr/bin/tr "$@"
+tr_status=$?
+if [ "$tr_status" -eq 0 ] &&
+   [ "${SCUTCLIENT_WATCHCAT_TEST_REUSE_PID:-0}" = "1" ]; then
+	printf '53535353 (ash) S 1 1 1 0 -1 0 0 0 0 0 0 0 0 0 20 0 1 0 444\\n' \\
+		> "$SCUTCLIENT_WATCHCAT_PROC_ROOT/53535353/stat"
+fi
+exit "$tr_status"
+MOCK
 chmod 755 "$TEST_BIN/"*
 
 export PATH="$TEST_BIN:$PATH"
@@ -114,6 +125,15 @@ WATCHCAT_SOURCE="$ROOT/trunk/user/scutclient/scripts/scutclient_watchcat.sh"
 	echo "firmware watchdog depends on optional ash command builtin" >&2; exit 1;
 }
 
+write_proc_stat()
+{
+	stat_pid=$1
+	stat_comm=$2
+	stat_start=$3
+	printf '%s (%s) S 1 1 1 0 -1 0 0 0 0 0 0 0 0 0 20 0 1 0 %s\\n' \\
+		"$stat_pid" "$stat_comm" "$stat_start" > "$PROC_ROOT/$stat_pid/stat"
+}
+
 run_watchcat()
 {
 	expected_status=$1
@@ -140,6 +160,7 @@ run_watchcat()
 # A second watchdog must leave a verified instance alone and must not run
 # another health check or send it a signal.
 mkdir -p "$PROC_ROOT/42424242"
+write_proc_stat 42424242 ash 101
 printf '/bin/sh\000/usr/bin/scutclient_watchcat.sh\000' > "$PROC_ROOT/42424242/cmdline"
 printf '42424242\n' > "$PIDFILE"
 : > "$NVRAM_LOG"
@@ -154,6 +175,7 @@ run_watchcat 0 no-command
 
 # A recycled PID now belonging to another process is stale; never kill it.
 mkdir -p "$PROC_ROOT/51515151"
+write_proc_stat 51515151 other-service 202
 printf '/usr/sbin/other-service\000' > "$PROC_ROOT/51515151/cmdline"
 printf '51515151\n' > "$PIDFILE"
 : > "$NVRAM_LOG"
@@ -165,9 +187,29 @@ run_watchcat 0
 [ ! -s "$KILL_LOG" ] || {
 	echo "watchdog signalled a recycled PID owned by another process" >&2; exit 1;
 }
+# Recycle the PID after its watchdog cmdline has been read. The post-read
+# start-time check must reject the new task even though its argv looked valid.
+mkdir -p "$PROC_ROOT/53535353"
+write_proc_stat 53535353 ash 333
+printf '/bin/sh\\000/usr/bin/scutclient_watchcat.sh\\000' > "$PROC_ROOT/53535353/cmdline"
+printf '53535353\\n' > "$PIDFILE"
+: > "$NVRAM_LOG"
+: > "$KILL_LOG"
+SCUTCLIENT_WATCHCAT_TEST_REUSE_PID=1
+export SCUTCLIENT_WATCHCAT_TEST_REUSE_PID
+run_watchcat 0
+unset SCUTCLIENT_WATCHCAT_TEST_REUSE_PID
+[ ! -e "$PIDFILE" ] && [ "$(wc -l < "$NVRAM_LOG")" -eq 1 ] || {
+	echo "watchdog accepted a PID reused during cmdline inspection" >&2; exit 1;
+}
+[ ! -s "$KILL_LOG" ] || {
+	echo "watchdog signalled a recycled PID" >&2; exit 1;
+}
+
 # A command whose later argument merely names the watchdog script is
 # not the watchdog executable. Substring matching could pin a stale PID file.
 mkdir -p "$PROC_ROOT/52525252"
+write_proc_stat 52525252 other-service 303
 printf '/usr/sbin/other-service\000--script\000/usr/bin/scutclient_watchcat.sh\000' > "$PROC_ROOT/52525252/cmdline"
 printf '52525252\n' > "$PIDFILE"
 : > "$KILL_LOG"
@@ -183,6 +225,7 @@ run_watchcat 0
 # Race the stale-PID equality check against unlink. The first process pauses
 # inside rm after validation; a second invocation must be excluded by flock.
 mkdir -p "$PROC_ROOT/81818181"
+write_proc_stat 81818181 other-service 404
 printf '/usr/sbin/other-service\000' > "$PROC_ROOT/81818181/cmdline"
 printf '81818181\n' > "$PIDFILE"
 : > "$NVRAM_LOG"
@@ -231,6 +274,7 @@ run_watchcat 0
 # If a numeric PID exists but its cmdline is unreadable, identity is UNKNOWN.
 # Preserve the existing lock and skip this run rather than guessing.
 mkdir -p "$PROC_ROOT/61616161"
+write_proc_stat 61616161 ash 505
 printf '61616161\n' > "$PIDFILE"
 : > "$NVRAM_LOG"
 run_watchcat 1
