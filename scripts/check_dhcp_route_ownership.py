@@ -50,8 +50,8 @@ assert "EEXIST" in policy
 assert "entries[count++] = *entry;" in policy
 assert "dhcp_route_ownership_save(path, entries, count)" in policy
 assert '#include "config_file_sync.h"' in policy
-save_start = policy.index("static inline int\\ndhcp_route_ownership_save(")
-save_end = policy.index("\\n/*\\n * Record only routes", save_start)
+save_start = policy.index("static inline int" + chr(10) + "dhcp_route_ownership_save(")
+save_end = policy.index(chr(10) + "/*" + chr(10) + " * Record only routes", save_start)
 save_body = policy[save_start:save_end]
 assert "config_file_sync_fd(fileno(stream))" in save_body
 assert save_body.index("rename(staged_path, path)") < save_body.index(
