@@ -173,8 +173,8 @@ int main(void)
 	    !file_equals_at(AT_FDCWD, outside, "outside"))
 		goto out;
 
-	/* The daemon must inherit pinned config/session/log file objects, not
-	 * reopen their mutable names after the launcher drops privileges. */
+	/* The daemon must inherit pinned config/session/log file objects.
+	 * Root-mode launches must keep the caller's ownership unchanged. */
 	child = fork();
 	if (child < 0)
 		goto out;
@@ -188,14 +188,72 @@ int main(void)
 			NULL
 		};
 		(void)storage_file_ops_exec(root_fd, "input", "session", "log",
-					    command);
+					    0, command);
 		_exit(127);
 	}
 	if (waitpid(child, &child_status, 0) != child ||
 	    !WIFEXITED(child_status) || WEXITSTATUS(child_status) != 0 ||
 	    !file_equals_at(root_fd, "session", "session-write") ||
-	    !file_equals_at(root_fd, "log", "log-write"))
+	    !file_equals_at(root_fd, "log", "log-write") ||
+	    fstatat(root_fd, "session", &status, AT_SYMLINK_NOFOLLOW) != 0 ||
+	    status.st_uid != geteuid() || status.st_gid != getegid() ||
+	    (status.st_mode & 0777) != 0600 ||
+	    fstatat(root_fd, "log", &status, AT_SYMLINK_NOFOLLOW) != 0 ||
+	    status.st_uid != geteuid() || status.st_gid != getegid() ||
+	    (status.st_mode & 0777) != 0600)
 		goto out;
+
+	/* A custom log path is handled by aria2 itself; the helper must not
+	 * reserve or leak descriptor 5 when the caller passes the "-" sentinel. */
+	child = fork();
+	if (child < 0)
+		goto out;
+	if (child == 0) {
+		char *command[] = {
+			"sh", "-c",
+			"IFS= read -r config <&3 || exit 31; "
+			"[ \"$config\" = \"new-config\" ] || exit 32; "
+			"printf session-no-log >&4 || exit 33; "
+			"[ ! -e /proc/self/fd/5 ] || exit 34",
+			NULL
+		};
+		(void)storage_file_ops_exec(root_fd, "input", "session-no-log", "-",
+					    0, command);
+		_exit(127);
+	}
+	if (waitpid(child, &child_status, 0) != child ||
+	    !WIFEXITED(child_status) || WEXITSTATUS(child_status) != 0 ||
+	    !file_equals_at(root_fd, "session-no-log", "session-no-log") ||
+	    fstatat(root_fd, "session-no-log", &status, AT_SYMLINK_NOFOLLOW) != 0 ||
+	    status.st_uid != geteuid() || status.st_gid != getegid())
+		goto out;
+
+	/* Exercise the explicit unprivileged-service ownership path where the
+	 * test host has root and a resolvable nobody account. */
+	if (geteuid() == 0) {
+		struct passwd *account = getpwnam("nobody");
+		if (!account)
+			goto out;
+		child = fork();
+		if (child < 0)
+			goto out;
+		if (child == 0) {
+			char *command[] = {
+				"sh", "-c", "printf nobody-session >&4; printf nobody-log >&5",
+				NULL
+			};
+			(void)storage_file_ops_exec(root_fd, "input", "session-nobody",
+						    "log-nobody", 1, command);
+			_exit(127);
+		}
+		if (waitpid(child, &child_status, 0) != child ||
+		    !WIFEXITED(child_status) || WEXITSTATUS(child_status) != 0 ||
+		    fstatat(root_fd, "session-nobody", &status, AT_SYMLINK_NOFOLLOW) != 0 ||
+		    status.st_uid != account->pw_uid || status.st_gid != account->pw_gid ||
+		    fstatat(root_fd, "log-nobody", &status, AT_SYMLINK_NOFOLLOW) != 0 ||
+		    status.st_uid != account->pw_uid || status.st_gid != account->pw_gid)
+			goto out;
+	}
 
 	puts("storage file leaf no-follow and atomic publication regression: PASS");
 	result = 0;

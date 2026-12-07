@@ -721,6 +721,32 @@ aria_secure_rpc_config()
 	return 0
 }
 
+aria_select_log_file_descriptor()
+{
+	aria_use_log_fd=1
+	if printf '%s\n' "$aria_config_contents" |
+		grep -Eq '^[[:space:]]*log[[:space:]]*='; then
+		aria_log_setting=$(printf '%s\n' "$aria_config_contents" |
+			sed -n 's/^[[:space:]]*log[[:space:]]*=[[:space:]]*//p' |
+			tail -n 1) || return 1
+		case "$aria_log_setting" in
+			"$DIR_CFG/aria2.log"|"$DIR_LINK/config/aria2.log"|\
+			"/proc/self/fd/7/aria2.log"|"/proc/self/fd/7/./aria2.log")
+				aria_use_log_fd=1
+				;;
+			*)
+				# Preserve explicitly configured paths, including an empty log=
+				# setting which intentionally disables file logging.
+				aria_use_log_fd=0
+				;;
+		esac
+	else
+		aria_log_grep_status=$?
+		[ "$aria_log_grep_status" -eq 1 ] || return 1
+	fi
+	return 0
+}
+
 aria_read_start_settings()
 {
 	if aria_pport=$(nvram get_checked aria_pport); then
@@ -870,8 +896,9 @@ EOF
 		fi
 	fi
 
-	if ! aria_secure_rpc_config; then
+	if ! aria_secure_rpc_config || ! aria_select_log_file_descriptor; then
 		echo "[FAILED]"
+		logger -t "$SVC_NAME" "Cannot determine a safe Aria2 log destination" >/dev/null 2>&1 || true
 		return 1
 	fi
 
@@ -898,14 +925,23 @@ EOF
 	fi
 	set -- "$@" -x "$SVC_PATH" -- \
 		-D --enable-rpc=true --conf-path=/proc/self/fd/3 \
-		--input-file=/proc/self/fd/4 --save-session=/proc/self/fd/4 \
-		--log=/proc/self/fd/5 \
-		--rpc-listen-port="$aria_rport" --listen-port="$aria_pport" --dht-listen-port="$aria_pport"
+		--input-file=/proc/self/fd/4 --save-session=/proc/self/fd/4
+	aria_log_leaf=-
+	if [ "$aria_use_log_fd" -eq 1 ]; then
+		aria_log_leaf=aria2.log
+		set -- "$@" --log=/proc/self/fd/5
+	fi
+	set -- "$@" --rpc-listen-port="$aria_rport" --listen-port="$aria_pport" --dht-listen-port="$aria_pport"
 	if [ -n "$SSL_OPT" ]; then
 		set -- "$@" $SSL_OPT
 	fi
+	if [ "$SVC_ROOT" -eq 0 ]; then
+		aria_file_owner=nobody
+	else
+		aria_file_owner=current
+	fi
 
-	if "$ARIA_FILE_OPS" exec 7 aria2.conf incomplete.lst aria2.log -- start-stop-daemon "$@"; then
+	if "$ARIA_FILE_OPS" exec 7 aria2.conf incomplete.lst "$aria_log_leaf" "$aria_file_owner" -- start-stop-daemon "$@"; then
 		if ! aria_wait_started; then
 			echo "[FAILED]"
 			return 1

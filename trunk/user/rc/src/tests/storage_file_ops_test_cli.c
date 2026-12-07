@@ -201,6 +201,32 @@ storage_file_ops_test_injected_status(const char *operation, const char *name)
 	return 0;
 }
 
+static int
+storage_file_ops_test_trace_exec(const char *log_name, const char *owner_mode)
+{
+	const char *path = getenv("STORAGE_TEST_TRACE_FILE");
+	char line[PATH_MAX + 96];
+	int fd;
+	int length;
+	ssize_t written;
+
+	if (!path || !path[0])
+		return 0;
+	length = snprintf(line, sizeof(line),
+			  "storage-file-exec log=%s owner=%s\n",
+			  log_name ? log_name : "(null)",
+			  owner_mode ? owner_mode : "(null)");
+	if (length < 0 || (size_t)length >= sizeof(line))
+		return EOVERFLOW;
+	fd = open(path, O_WRONLY | O_APPEND | O_CREAT | O_CLOEXEC, 0600);
+	if (fd < 0)
+		return errno ? errno : EIO;
+	written = write(fd, line, (size_t)length);
+	if (close(fd) != 0 && written == length)
+		return errno ? errno : EIO;
+	return written == length ? 0 : (errno ? errno : EIO);
+}
+
 int
 main(int argc, char **argv)
 {
@@ -245,10 +271,16 @@ main(int argc, char **argv)
 			return 0;
 		return errno ? errno : EIO;
 	}
-	if (strcmp(argv[1], "exec") == 0 && argc >= 8 &&
-	    strcmp(argv[6], "--") == 0) {
+	if (strcmp(argv[1], "exec") == 0 && argc >= 9 &&
+	    (strcmp(argv[6], "nobody") == 0 ||
+	     strcmp(argv[6], "current") == 0) &&
+	    strcmp(argv[7], "--") == 0) {
+		int chown_to_nobody = strcmp(argv[6], "nobody") == 0;
+		status = storage_file_ops_test_trace_exec(argv[5], argv[6]);
+		if (status != 0)
+			return status;
 		if (storage_file_ops_exec(parent_fd, argv[3], argv[4], argv[5],
-					  &argv[7]) == 0)
+					  chown_to_nobody, &argv[8]) == 0)
 			return 0;
 		return errno ? errno : EIO;
 	}

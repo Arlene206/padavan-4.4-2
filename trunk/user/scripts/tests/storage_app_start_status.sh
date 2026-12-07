@@ -96,7 +96,7 @@ case "$2" in
 	aria_rport) echo 6800 ;;
 	http_username) echo admin ;;
 	http_passwd) echo unused ;;
-	http_proto) echo 0 ;;
+	http_proto) echo "${STORAGE_TEST_HTTP_PROTO:-0}" ;;
 	*) exit 1 ;;
 esac
 EOF
@@ -111,7 +111,7 @@ chmod 755 "$STUB_DIR/hexdump"
 
 cat > "$STUB_DIR/start-stop-daemon" <<'EOF'
 #!/bin/sh
-[ -z "${STORAGE_TEST_TRACE_FILE:-}" ] || echo start-stop-daemon >> "$STORAGE_TEST_TRACE_FILE"
+[ -z "${STORAGE_TEST_TRACE_FILE:-}" ] || printf 'start-stop-daemon:%s\n' "$*" >> "$STORAGE_TEST_TRACE_FILE"
 [ -z "${STORAGE_TEST_START_MARKER:-}" ] || printf '%s\n' "$" >> "$STORAGE_TEST_START_MARKER"
 : > "$STORAGE_TEST_LAUNCH_CALLED_FILE"
 if [ "${STORAGE_TEST_START_STATUS:-23}" -ne 0 ]; then
@@ -325,6 +325,7 @@ run_launcher()
 	start_no_pid=${20:-0}
 	post_pidof_status=${21:-auto}
 	hexdump_status=${22:-0}
+	http_proto=${23:-0}
 	launch_state_dir=$(mktemp -d "$TMP_DIR/launch-state.XXXXXX")
 	launch_called_file="$launch_state_dir/called"
 	pending_file="$launch_state_dir/pending"
@@ -343,10 +344,10 @@ run_launcher()
 	LAST_LAUNCH_STATE_DIR=$launch_state_dir
 	LAST_LAUNCH_OUTPUT=$output_file
 	if [ -n "${BUSYBOX_BIN:-}" ]; then
-		PATH="$STUB_DIR:$PATH" STORAGE_TEST_START_STATUS="$start_status" STORAGE_TEST_LOGGER_STATUS="$logger_status" STORAGE_TEST_CAT_STATUS="$cat_status" STORAGE_TEST_MV_STATUS="$mv_status" STORAGE_TEST_START_MARKER="$start_marker" STORAGE_TEST_START_PIDOF_STATUS="$pidof_status" STORAGE_TEST_START_PIDOF_OUTPUT="$pidof_output" STORAGE_TEST_POST_PIDOF_STATUS="$post_pidof_status" STORAGE_TEST_START_NO_PID="$start_no_pid" STORAGE_TEST_LAUNCH_CALLED_FILE="$launch_called_file" STORAGE_TEST_PENDING_FILE="$pending_file" STORAGE_TEST_RUNNING_FILE="$running_file" STORAGE_TEST_SLEEP_LOG="$sleep_log" STORAGE_TEST_TRACE_FILE="$trace_file" STORAGE_TEST_LOGGER_TRACE_FILE="$trace_file.logger" STORAGE_TEST_PROC_ROOT="$proc_root" STORAGE_TEST_DAEMON_EXE="$daemon_exe" STORAGE_TEST_DAEMON_COMM="$daemon_comm" TRANSMISSION_PROC_ROOT="$proc_root" ARIA_PROC_ROOT="$proc_root" STORAGE_TEST_CAT_BARRIER="$cat_barrier" STORAGE_TEST_CONFIG_DIR="$config_dir" STORAGE_TEST_TEMP_COUNT="$temp_count" STORAGE_TEST_GENERATOR_STATUS="$generator_status" STORAGE_TEST_SED_STATUS="$sed_status" STORAGE_TEST_GENERATOR_EMPTY="$generator_empty" STORAGE_TEST_GENERATOR_NO_UMASK="$generator_no_umask" STORAGE_TEST_MKDIR_FAIL_PATH="$mkdir_fail_path" STORAGE_TEST_CHMOD_FAIL_PATH="$chmod_fail_path" STORAGE_TEST_CHOWN_FAIL_PATH="$chown_fail_path" STORAGE_TEST_HEXDUMP_STATUS="$hexdump_status" CONFIG_TMP="$inherited_config_tmp" \
+		PATH="$STUB_DIR:$PATH" STORAGE_TEST_START_STATUS="$start_status" STORAGE_TEST_LOGGER_STATUS="$logger_status" STORAGE_TEST_CAT_STATUS="$cat_status" STORAGE_TEST_MV_STATUS="$mv_status" STORAGE_TEST_START_MARKER="$start_marker" STORAGE_TEST_START_PIDOF_STATUS="$pidof_status" STORAGE_TEST_START_PIDOF_OUTPUT="$pidof_output" STORAGE_TEST_POST_PIDOF_STATUS="$post_pidof_status" STORAGE_TEST_START_NO_PID="$start_no_pid" STORAGE_TEST_LAUNCH_CALLED_FILE="$launch_called_file" STORAGE_TEST_PENDING_FILE="$pending_file" STORAGE_TEST_RUNNING_FILE="$running_file" STORAGE_TEST_SLEEP_LOG="$sleep_log" STORAGE_TEST_TRACE_FILE="$trace_file" STORAGE_TEST_LOGGER_TRACE_FILE="$trace_file.logger" STORAGE_TEST_PROC_ROOT="$proc_root" STORAGE_TEST_DAEMON_EXE="$daemon_exe" STORAGE_TEST_DAEMON_COMM="$daemon_comm" TRANSMISSION_PROC_ROOT="$proc_root" ARIA_PROC_ROOT="$proc_root" STORAGE_TEST_CAT_BARRIER="$cat_barrier" STORAGE_TEST_CONFIG_DIR="$config_dir" STORAGE_TEST_TEMP_COUNT="$temp_count" STORAGE_TEST_GENERATOR_STATUS="$generator_status" STORAGE_TEST_SED_STATUS="$sed_status" STORAGE_TEST_GENERATOR_EMPTY="$generator_empty" STORAGE_TEST_GENERATOR_NO_UMASK="$generator_no_umask" STORAGE_TEST_MKDIR_FAIL_PATH="$mkdir_fail_path" STORAGE_TEST_CHMOD_FAIL_PATH="$chmod_fail_path" STORAGE_TEST_CHOWN_FAIL_PATH="$chown_fail_path" STORAGE_TEST_HEXDUMP_STATUS="$hexdump_status" STORAGE_TEST_HTTP_PROTO="$http_proto" CONFIG_TMP="$inherited_config_tmp" \
 "$BUSYBOX_BIN" ash -x "$launcher" start >"$output_file" 2>&1
 	else
-		PATH="$STUB_DIR:$PATH" STORAGE_TEST_START_STATUS="$start_status" STORAGE_TEST_LOGGER_STATUS="$logger_status" STORAGE_TEST_CAT_STATUS="$cat_status" STORAGE_TEST_MV_STATUS="$mv_status" STORAGE_TEST_START_MARKER="$start_marker" STORAGE_TEST_START_PIDOF_STATUS="$pidof_status" STORAGE_TEST_START_PIDOF_OUTPUT="$pidof_output" STORAGE_TEST_POST_PIDOF_STATUS="$post_pidof_status" STORAGE_TEST_START_NO_PID="$start_no_pid" STORAGE_TEST_LAUNCH_CALLED_FILE="$launch_called_file" STORAGE_TEST_PENDING_FILE="$pending_file" STORAGE_TEST_RUNNING_FILE="$running_file" STORAGE_TEST_SLEEP_LOG="$sleep_log" STORAGE_TEST_TRACE_FILE="$trace_file" STORAGE_TEST_LOGGER_TRACE_FILE="$trace_file.logger" STORAGE_TEST_PROC_ROOT="$proc_root" STORAGE_TEST_DAEMON_EXE="$daemon_exe" STORAGE_TEST_DAEMON_COMM="$daemon_comm" TRANSMISSION_PROC_ROOT="$proc_root" ARIA_PROC_ROOT="$proc_root" STORAGE_TEST_CAT_BARRIER="$cat_barrier" STORAGE_TEST_CONFIG_DIR="$config_dir" STORAGE_TEST_TEMP_COUNT="$temp_count" STORAGE_TEST_GENERATOR_STATUS="$generator_status" STORAGE_TEST_SED_STATUS="$sed_status" STORAGE_TEST_GENERATOR_EMPTY="$generator_empty" STORAGE_TEST_GENERATOR_NO_UMASK="$generator_no_umask" STORAGE_TEST_MKDIR_FAIL_PATH="$mkdir_fail_path" STORAGE_TEST_CHMOD_FAIL_PATH="$chmod_fail_path" STORAGE_TEST_CHOWN_FAIL_PATH="$chown_fail_path" STORAGE_TEST_HEXDUMP_STATUS="$hexdump_status" CONFIG_TMP="$inherited_config_tmp" \
+		PATH="$STUB_DIR:$PATH" STORAGE_TEST_START_STATUS="$start_status" STORAGE_TEST_LOGGER_STATUS="$logger_status" STORAGE_TEST_CAT_STATUS="$cat_status" STORAGE_TEST_MV_STATUS="$mv_status" STORAGE_TEST_START_MARKER="$start_marker" STORAGE_TEST_START_PIDOF_STATUS="$pidof_status" STORAGE_TEST_START_PIDOF_OUTPUT="$pidof_output" STORAGE_TEST_POST_PIDOF_STATUS="$post_pidof_status" STORAGE_TEST_START_NO_PID="$start_no_pid" STORAGE_TEST_LAUNCH_CALLED_FILE="$launch_called_file" STORAGE_TEST_PENDING_FILE="$pending_file" STORAGE_TEST_RUNNING_FILE="$running_file" STORAGE_TEST_SLEEP_LOG="$sleep_log" STORAGE_TEST_TRACE_FILE="$trace_file" STORAGE_TEST_LOGGER_TRACE_FILE="$trace_file.logger" STORAGE_TEST_PROC_ROOT="$proc_root" STORAGE_TEST_DAEMON_EXE="$daemon_exe" STORAGE_TEST_DAEMON_COMM="$daemon_comm" TRANSMISSION_PROC_ROOT="$proc_root" ARIA_PROC_ROOT="$proc_root" STORAGE_TEST_CAT_BARRIER="$cat_barrier" STORAGE_TEST_CONFIG_DIR="$config_dir" STORAGE_TEST_TEMP_COUNT="$temp_count" STORAGE_TEST_GENERATOR_STATUS="$generator_status" STORAGE_TEST_SED_STATUS="$sed_status" STORAGE_TEST_GENERATOR_EMPTY="$generator_empty" STORAGE_TEST_GENERATOR_NO_UMASK="$generator_no_umask" STORAGE_TEST_MKDIR_FAIL_PATH="$mkdir_fail_path" STORAGE_TEST_CHMOD_FAIL_PATH="$chmod_fail_path" STORAGE_TEST_CHOWN_FAIL_PATH="$chown_fail_path" STORAGE_TEST_HEXDUMP_STATUS="$hexdump_status" STORAGE_TEST_HTTP_PROTO="$http_proto" CONFIG_TMP="$inherited_config_tmp" \
 sh "$launcher" start >"$output_file" 2>&1
 	fi
 }
@@ -958,6 +959,69 @@ run_aria_config_migration()
 		}
 	done
 }
+run_aria_custom_log_mode()
+{
+	custom_root="$TMP_DIR/aria-custom-log"
+	custom_config="$custom_root/config/aria2.conf"
+	mkdir -p "$custom_root/config" "$custom_root/Downloads" "$TMP_DIR/Downloads"
+	: > "$custom_root/config/incomplete.lst"
+	printf '%s\n' 'rpc-listen-all=true' 'rpc-secret=custom-token' 'log=/var/log/aria-custom.log' > "$custom_config"
+	chmod 600 "$custom_config"
+sed -e "s|SVC_PATH=\"/usr/bin/aria2c\"|SVC_PATH=\"$STUB_DIR/aria2c\"|" \
+	    -e "s|DIR_LINK=\"/mnt/aria\"|DIR_LINK=\"$custom_root\"|" \
+	    "$ARIA_START_STATUS_SRC" > "$TMP_DIR/aria-custom-log.sh"
+	marker="$custom_root/start-invoked"
+	if ! run_launcher "$TMP_DIR/aria-custom-log.sh" 0 0 0 0 "$marker"; then
+		echo "Aria failed to preserve a custom log setting in unprivileged mode" >&2
+		cat "$LAST_LAUNCH_OUTPUT" >&2 || :
+		exit 1
+	fi
+	grep -F 'storage-file-exec log=- owner=nobody' "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null || {
+		echo "Aria custom log did not disable the helper's aria2.log descriptor or select nobody ownership" >&2
+		exit 1
+	}
+	grep -F 'start-stop-daemon:' "$LAST_LAUNCH_STATE_DIR/trace.log" | grep -F -- '-c nobody' >/dev/null || {
+		echo "Aria custom log unprivileged mode did not retain nobody execution" >&2
+		exit 1
+	}
+	if grep -F -- '--log=/proc/self/fd/5' "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null; then
+		echo "Aria overwrote a custom log path with the storage log descriptor" >&2
+		exit 1
+	fi
+	grep -F 'log=/var/log/aria-custom.log' "$custom_config" >/dev/null || {
+		echo "Aria modified the user's custom log setting" >&2
+		exit 1
+	}
+
+	root_custom="$TMP_DIR/aria-custom-log-root"
+	root_config="$root_custom/config/aria2.conf"
+	mkdir -p "$root_custom/config" "$root_custom/Downloads"
+	: > "$root_custom/config/incomplete.lst"
+	printf '%s\n' 'rpc-listen-all=true' 'rpc-secret=root-token' 'log=/var/log/aria-root.log' > "$root_config"
+	chmod 600 "$root_config"
+sed -e "s|SVC_PATH=\"/usr/bin/aria2c\"|SVC_PATH=\"$STUB_DIR/aria2c\"|" \
+	    -e "s|DIR_LINK=\"/mnt/aria\"|DIR_LINK=\"$root_custom\"|" \
+	    "$ARIA_START_STATUS_SRC" > "$TMP_DIR/aria-custom-log-root.sh"
+	marker="$root_custom/start-invoked"
+	if ! run_launcher "$TMP_DIR/aria-custom-log-root.sh" 0 0 0 0 "$marker" "" "" "" 0 0 0 "" "" "" "" 0 1 "" 0 auto 0 1; then
+		echo "Aria failed to start in HTTPS/root mode with a custom log" >&2
+		cat "$LAST_LAUNCH_OUTPUT" >&2 || :
+		exit 1
+	fi
+	grep -F 'storage-file-exec log=- owner=current' "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null || {
+		echo "Aria HTTPS/root mode did not preserve current file ownership" >&2
+		exit 1
+	}
+	if grep -F -- '-c nobody' "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null; then
+		echo "Aria HTTPS/root mode unexpectedly dropped to nobody" >&2
+		exit 1
+	fi
+	if grep -F -- '--log=/proc/self/fd/5' "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null; then
+		echo "Aria HTTPS/root mode overwrote the custom log setting" >&2
+		exit 1
+	fi
+}
+
 run_aria_config_concurrency()
 {
 	concurrency_root="$TMP_DIR/aria-concurrency"
@@ -1017,5 +1081,6 @@ run_aria_config_concurrency()
 	done
 }
 run_aria_config_migration
+run_aria_custom_log_mode
 run_aria_config_concurrency
 echo "Transmission and Aria startup exit-status regression: PASS"

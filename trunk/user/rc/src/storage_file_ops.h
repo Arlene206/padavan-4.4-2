@@ -334,11 +334,18 @@ storage_file_ops_open_for_exec(int parent_fd, const char *name, int flags,
 static inline int
 storage_file_ops_exec(int parent_fd, const char *config_name,
 		      const char *session_name, const char *log_name,
-		      char **command)
+		      int chown_to_nobody, char **command)
 {
 	int opened[3] = { -1, -1, -1 };
 	int inherited[3] = { 3, 4, 5 };
+	int file_count = 2;
 	int index;
+
+	if (!config_name || !session_name || !log_name || !command ||
+	    !command[0]) {
+		errno = EINVAL;
+		return -1;
+	}
 	opened[0] = storage_file_ops_open_for_exec(parent_fd, config_name,
 						   O_RDONLY, 0);
 	if (opened[0] < 0)
@@ -347,39 +354,50 @@ storage_file_ops_exec(int parent_fd, const char *config_name,
 						   O_RDWR | O_CREAT, 0666);
 	if (opened[1] < 0)
 		goto fail;
-	opened[2] = storage_file_ops_open_for_exec(parent_fd, log_name,
-						   O_WRONLY | O_APPEND | O_CREAT, 0666);
-	if (opened[2] < 0)
-		goto fail;
-	if (geteuid() == 0) {
+	if (strcmp(log_name, "-") != 0) {
+		opened[2] = storage_file_ops_open_for_exec(parent_fd, log_name,
+							   O_WRONLY | O_APPEND | O_CREAT, 0666);
+		if (opened[2] < 0)
+			goto fail;
+		file_count = 3;
+	}
+	if (chown_to_nobody && geteuid() == 0) {
 		struct passwd *account = getpwnam("nobody");
-		if (!account || fchown(opened[1], account->pw_uid, account->pw_gid) != 0 ||
-		    fchown(opened[2], account->pw_uid, account->pw_gid) != 0)
+		if (!account) {
+			errno = ENOENT;
+			goto fail;
+		}
+		if (fchown(opened[1], account->pw_uid, account->pw_gid) != 0 ||
+		    (file_count == 3 &&
+		     fchown(opened[2], account->pw_uid, account->pw_gid) != 0))
 			goto fail;
 	}
-	if (fchmod(opened[1], 0600) != 0 || fchmod(opened[2], 0600) != 0)
+	if (fchmod(opened[1], 0600) != 0 ||
+	    (file_count == 3 && fchmod(opened[2], 0600) != 0))
 		goto fail;
-	for (index = 0; index < 3; ++index) {
+
+	/* Duplicate above the fixed inherited slots before installing them. */
+	for (index = 0; index < file_count; ++index) {
 		int stable_fd = fcntl(opened[index], F_DUPFD_CLOEXEC, 32);
 		if (stable_fd < 0)
 			goto fail;
 		close(opened[index]);
 		opened[index] = stable_fd;
 	}
-	for (index = 0; index < 3; ++index) {
+	for (index = 0; index < file_count; ++index) {
 		if (dup2(opened[index], inherited[index]) < 0)
 			goto fail;
 		if (fcntl(inherited[index], F_SETFD, 0) != 0)
 			goto fail;
 	}
-	for (index = 0; index < 3; ++index)
+	if (file_count == 2)
+		(void)close(inherited[2]);
+	for (index = 0; index < file_count; ++index)
 		close(opened[index]);
-	if (!command || !command[0]) {
-		errno = EINVAL;
-		return -1;
-	}
+
 	execvp(command[0], command);
 	return -1;
+
 fail:
 	{
 		int saved_errno = errno;
