@@ -1,3 +1,13 @@
+## 2026-12-07 — Roll back all fixed child descriptors after exec failure
+
+- Extended the transactional descriptor handoff from fd3-only `exec_leaf` to `storage_file_ops_exec()`: before opening managed files, it duplicates only the inherited slots the selected mode will replace or close (fd3/fd4 always; fd5 for an explicit log or non-TLS no-log mode).
+- Each successful `dup2()` and the optional no-log fd5 close is tracked. If setup or `execvp()` returns, the helper restores prior descriptor identity and exact `FD_CLOEXEC` flags, or restores originally closed slots to EBADF. Backups are CLOEXEC, so successful exec does not leak them.
+- Added fork-isolated tests for both a three-file handoff that replaces fd3/fd4/fd5 and a two-file no-log handoff that closes fd5; both inject execvp failure and verify all three original descriptors and flags survive, while the high-fd reuse probe remains open.
+- Parent `be25afc1a1387cfb982581855c3a4073836fe61e`: storage-file ASan/UBSan #47874290010 PASS and AI archive-integrity #47874290550 PASS; Process #47874290033, HTTPD #47874290083, AP/router #47874290167, 802.1x #47874290018 and MiniUPnP #47874290139/#47874290013/#47874290712 PASS. USB #47874290210 and XY-C1 #47874290253 were in progress at last observation; NVRAM #47874290100 later completed PASS.
+- Exact-head sanitizer, USB hotplug and archive-integrity checks are pending; firmware/TRX L3 and physical-router L4 remain NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Restore fd3 after failed exec-leaf handoff
 
 - `storage_file_ops_exec_leaf()` previously returned directly after a failed `execvp()`, leaving fd3 pointed at the managed log file and its close-on-exec bit cleared. Setup failure after `dup2()` could leave the same replacement behind.

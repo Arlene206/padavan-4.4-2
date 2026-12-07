@@ -506,6 +506,97 @@ storage_file_ops_exec_leaf_restore_test(int root_fd)
 }
 
 static int
+storage_file_ops_exec_slots_restore_case(int root_fd, int has_log)
+{
+	pid_t child = fork();
+	int child_status;
+
+	if (child < 0)
+		return -1;
+	if (child == 0) {
+		static const char *const originals[3] = {
+			"input", "tls-cert", "tls-key"
+		};
+		int parent_copy = fcntl(root_fd, F_DUPFD_CLOEXEC, 10);
+		int verify_fd[3] = { -1, -1, -1 };
+		int original_flags[3] = {
+			FD_CLOEXEC, 0, FD_CLOEXEC
+		};
+		struct stat expected[3];
+		char *command[] = {
+			"/storage-file-ops-no-such-executable",
+			NULL
+		};
+		int result;
+		int saved_errno;
+		int index;
+
+		if (parent_copy < 0)
+			_exit(92);
+		for (index = 3; index <= 5; ++index) {
+			if (close(index) != 0 && errno != EBADF)
+				_exit(93);
+		}
+		for (index = 0; index < 3; ++index) {
+			int original_fd = openat(parent_copy, originals[index],
+						O_RDONLY | O_CLOEXEC);
+			int target_fd = index + 3;
+			if (original_fd < 0)
+				_exit(94);
+			verify_fd[index] = fcntl(
+				original_fd, F_DUPFD_CLOEXEC, 64 + index * 4);
+			if (verify_fd[index] < 0 ||
+			    dup2(original_fd, target_fd) < 0) {
+				(void)close(original_fd);
+				_exit(95);
+			}
+			if (original_fd != target_fd)
+				(void)close(original_fd);
+			if (fcntl(target_fd, F_SETFD, original_flags[index]) != 0 ||
+			    fstat(verify_fd[index], &expected[index]) != 0)
+				_exit(96);
+		}
+		inject_execvp_reuse_closed_fd = 1;
+		execvp_reused_fd = -1;
+		result = storage_file_ops_exec(
+			parent_copy, "input", "exec-slot-session-fail",
+			has_log ? "exec-slot-log-fail" : "-", 0, 0, command);
+		inject_execvp_reuse_closed_fd = 0;
+		saved_errno = errno;
+		if (result != -1 || saved_errno != ENOENT)
+			_exit(97);
+		for (index = 0; index < 3; ++index) {
+			struct stat actual;
+			if (fstat(index + 3, &actual) != 0 ||
+			    actual.st_dev != expected[index].st_dev ||
+			    actual.st_ino != expected[index].st_ino ||
+			    fcntl(index + 3, F_GETFD) != original_flags[index])
+				_exit(98);
+			(void)close(verify_fd[index]);
+		}
+		if (execvp_reused_fd < 0 ||
+		    fcntl(execvp_reused_fd, F_GETFD) < 0 ||
+		    close(execvp_reused_fd) != 0 ||
+		    close(parent_copy) != 0)
+			_exit(99);
+		_exit(0);
+	}
+	if (waitpid(child, &child_status, 0) != child ||
+	    !WIFEXITED(child_status) || WEXITSTATUS(child_status) != 0)
+		return -1;
+	return 0;
+}
+
+static int
+storage_file_ops_exec_slots_restore_test(int root_fd)
+{
+	if (storage_file_ops_exec_slots_restore_case(root_fd, 1) != 0 ||
+	    storage_file_ops_exec_slots_restore_case(root_fd, 0) != 0)
+		return -1;
+	return 0;
+}
+
+static int
 storage_file_ops_tls_flags_restore_case(int root_fd, int fail_before_exec)
 {
 	pid_t child = fork();
@@ -873,7 +964,8 @@ int main(void)
 	    (status.st_mode & 0777) != 0600)
 		goto out;
 
-	if (storage_file_ops_exec_leaf_restore_test(root_fd) != 0)
+	if (storage_file_ops_exec_leaf_restore_test(root_fd) != 0 ||
+	    storage_file_ops_exec_slots_restore_test(root_fd) != 0)
 		goto out;
 
 	if (symlinkat(outside, root_fd, "single-log-link") != 0)

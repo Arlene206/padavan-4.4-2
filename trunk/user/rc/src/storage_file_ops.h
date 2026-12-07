@@ -565,6 +565,10 @@ storage_file_ops_exec(int parent_fd, const char *config_name,
 {
 	int opened[3] = { -1, -1, -1 };
 	int inherited[3] = { 3, 4, 5 };
+	int inherited_backup[3] = { -1, -1, -1 };
+	int inherited_flags[3] = { -1, -1, -1 };
+	int inherited_changed[3] = { 0, 0, 0 };
+	int inherited_count = 2;
 	int file_count = 2;
 	int index;
 	int tls_fd_flags[2] = { -1, -1 };
@@ -574,6 +578,21 @@ storage_file_ops_exec(int parent_fd, const char *config_name,
 	    !command[0] || (preserve_tls_fds && strcmp(log_name, "-") != 0)) {
 		errno = EINVAL;
 		return -1;
+	}
+	/* fd3/fd4 always become child inputs. fd5 is either the child log or is
+	 * deliberately closed when no log is requested and TLS fds are not kept.
+	 * Snapshot every affected slot before opening files can reuse closed slots. */
+	inherited_count = (strcmp(log_name, "-") != 0 || !preserve_tls_fds) ? 3 : 2;
+	for (index = 0; index < inherited_count; ++index) {
+		inherited_flags[index] = fcntl(inherited[index], F_GETFD);
+		if (inherited_flags[index] >= 0) {
+			inherited_backup[index] = fcntl(
+				inherited[index], F_DUPFD_CLOEXEC, 32);
+			if (inherited_backup[index] < 0)
+				goto fail;
+		} else if (errno != EBADF) {
+			goto fail;
+		}
 	}
 	if (preserve_tls_fds) {
 		for (index = 0; index < 2; ++index) {
@@ -631,11 +650,15 @@ storage_file_ops_exec(int parent_fd, const char *config_name,
 	for (index = 0; index < file_count; ++index) {
 		if (dup2(opened[index], inherited[index]) < 0)
 			goto fail;
+		inherited_changed[index] = 1;
 		if (fcntl(inherited[index], F_SETFD, 0) != 0)
 			goto fail;
 	}
-	if (file_count == 2 && !preserve_tls_fds)
-		(void)close(inherited[2]);
+	if (file_count == 2 && !preserve_tls_fds) {
+		inherited_changed[2] = 1;
+		if (close(inherited[2]) != 0 && errno != EBADF)
+			goto fail;
+	}
 	for (index = 0; index < file_count; ++index) {
 		/* Clear the slot after closing: execvp failure returns here, and the
 		 * descriptor number may already have been reused by libc or a hook. */
@@ -657,9 +680,33 @@ fail:
 			    restore_errno == 0)
 				restore_errno = errno;
 		}
+		/* Restore fixed child slots in reverse order after any partial dup2
+		 * sequence or failed execvp. The backup duplicates are CLOEXEC, so
+		 * successful execs never leak an extra reference to the child. */
+		for (index = inherited_count - 1; index >= 0; --index) {
+			if (!inherited_changed[index])
+				continue;
+			if (inherited_backup[index] >= 0) {
+				if (dup2(inherited_backup[index], inherited[index]) < 0) {
+					if (restore_errno == 0)
+						restore_errno = errno;
+				} else if (fcntl(inherited[index], F_SETFD,
+						 inherited_flags[index]) != 0 &&
+					   restore_errno == 0) {
+					restore_errno = errno;
+				}
+			} else if (close(inherited[index]) != 0 && errno != EBADF &&
+				   restore_errno == 0) {
+				restore_errno = errno;
+			}
+		}
+		for (index = 0; index < inherited_count; ++index) {
+			if (inherited_backup[index] >= 0)
+				(void)close(inherited_backup[index]);
+		}
 		for (index = 0; index < 3; ++index) {
 			if (opened[index] >= 0)
-				close(opened[index]);
+				(void)close(opened[index]);
 		}
 		errno = restore_errno ? restore_errno : saved_errno;
 	}
