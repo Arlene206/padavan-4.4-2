@@ -1,3 +1,10 @@
+## 2026-12-07 16:38 CST (UTC+8) — Fix Transmission NVRAM fixture sed delimiter
+
+- Exact current-main process/lifecycle run #47778413062 failed only at `Verify Transmission startup fails closed on NVRAM read errors`. The source-order repair itself was present; the test fixture's sed expression used `|` as delimiter while the search text contains the shell token `||`, causing GNU sed to report `unknown option to 's'` before the assertions ran.
+- Change only that expression's delimiter to `#`, preserving the exact replacement behavior and expected injected exit statuses 41–44. Current-main USB storage, Transmission executable identity lifecycle, XY-C1 firmware validation, AI handoff, MiniUPnP and 802.1x runs all passed on `0c1f72f066a6ccb1a3602446390e0a9e5da93424`; rerun the repaired NVRAM test on this commit.
+
+---
+
 ## 2026-12-07 16:20 CST (UTC+8) — Preserve Transmission NVRAM read ordering
 
 - Process/lifecycle run #47777618526 on `5859d7e5ebddc672829cc3e43aa158e2ff662b00` passed all other lifecycle checks but failed `transmission/tests/nvram_read_fail_closed.sh`: the injected `trmd_pport` failure returned 1 instead of 41. The new child-directory pin helper ran before checked NVRAM port reads and short-circuited the established error path.

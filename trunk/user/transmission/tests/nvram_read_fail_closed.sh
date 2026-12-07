@@ -17,7 +17,7 @@ trap 'exit 1' HUP INT TERM
 mkdir -p "$BIN" "$STORAGE/config" "$STORAGE/downloads" "$STORAGE/incomplete" "$STORAGE/watch"
 ln -s "$STORAGE" "$STORAGE_LINK"
 fail() { echo "Transmission checked-NVRAM regression: FAIL: $*" >&2; exit 1; }
-sed -e 's|transmission_require_storage_root || return 1|transmission_require_storage_root "$TEST_MEDIA_ROOT" || return 1|' \
+sed -e 's#transmission_require_storage_root || return 1#transmission_require_storage_root "$TEST_MEDIA_ROOT" || return 1#' \
     -e '/^case "$1" in/,$d' "$ROOT/trunk/user/transmission/transmission.sh" > "$FUNC_FILE"
 [ -s "$FUNC_FILE" ] || fail "could not extract Transmission functions"
 . "$FUNC_FILE"

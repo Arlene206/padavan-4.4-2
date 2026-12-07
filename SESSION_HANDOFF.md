@@ -27,9 +27,10 @@
 
 ## Verification boundary
 
-- Aria directory pinning uses POSIX-compatible fds 6/7/9 on `c42a7a1e80c8cd233b730a069e4b60f0c4ff435c`. USB storage and Transmission lifecycle passed on 4f62356; XY-C1 firmware validation on that production SHA subsequently completed successfully. The later 5859 process/lifecycle run failed only the Transmission checked-NVRAM regression because new child pinning ran before injected port-read errors could be returned; the latest source correction restores that ordering.
-- Aria fd-6/7/9 directory pinning and rename/replacement writes passed; USB storage and Transmission lifecycle also passed on 4f62356, and XY-C1 firmware validation #47776569173 completed successfully on that exact production SHA. The subsequent process/lifecycle run #47777618526 on 5859 exposed Transmission's NVRAM ordering regression; the latest change moves child pinning after both required port reads. Exact-head validation remains pending on this correction. Host regressions do not prove physical-router behavior.
-- Physical-router L4 remains **NOT VERIFIED**. Frozen backup remains unchanged.
+- Exact SHA `0c1f72f066a6ccb1a3602446390e0a9e5da93424`: USB storage #47778412982 PASS; Transmission executable identity lifecycle #47778413213 PASS; XY-C1 Firmware Validation #47778413167 PASS; AI handoff #47778413203 PASS; MiniUPnP select #47778413158 PASS; 802.1x #47778413089 PASS; MiniUPnP UDP #47778413292 PASS; MiniUPnP NFQUEUE #47778413318 PASS. Process lifecycle #47778413289 PASS. The separate "Process inventory and lifecycle fail-closed regression" #47778413062 failed only because its Transmission NVRAM test's sed delimiter collided with the literal `||`; source ordering is already fixed on 0c, and the fixture delimiter is corrected in the current follow-up commit. Exact-head rerun pending.
+- Aria fd-6/7/9 and Transmission fd-4/5/6/7/9 child directory pinning passed the exact-head USB storage tests on 0c. The earlier XY-C1 pass on 0c demonstrates the firmware build/artifact checks for that SHA; physical-router L4 remains NOT VERIFIED.
+- The descriptor-safe recursive permissions helper is still an uncommitted local host-tested implementation; it has not yet been integrated into rc/firmware. Do not claim it exists in main.
+- There is no physical-router validation. L4 remains **NOT VERIFIED**.
 
 # Cross-session execution mandate
 
