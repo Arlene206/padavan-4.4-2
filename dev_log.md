@@ -1,3 +1,10 @@
+## 2026-12-07 — Keep ZeroTier launcher-status fixture procfs-complete
+
+- Exact-head ZeroTier lifecycle #47908444731 on `e4bcd6451772c8243f953dedec9253ec1a037e20` passed the graceful TERM and TERM-resistant/SIGKILL cases after the prior fixture repair, then failed at the later configured-launcher status assertion. The preceding unavailable-proc-root regression reset the fake procfs root to an empty directory; the next test attempted `start_zero()` without restoring an unrelated caller task, so the new completeness guard correctly returned UNKNOWN rather than reaching `start_instance()`.
+- Add an unrelated visible proc entry to the configured-launcher fixture after the unavailable-root reset. This models the caller shell remaining in a real process table; no production ZeroTier source changes.
+- Exact SHA siblings: Process inventory #47908444713, WAN route #47908444579, AI handoff #47908444959, MiniUPnP NFQUEUE #47908444494, UDP #47908444528, select #47908444631 and 802.1x #47908445290 PASS. XY-C1 #47908444479 was IN_PROGRESS. No local test, firmware L3 or router L4 result is claimed.
+
+---
 ## 2026-12-07 — Keep ZeroTier successful-stop fixtures procfs-complete
 
 - Exact-head ZeroTier lifecycle #47907932328 on `31e59cbd459c70e1ec1db917bbe0271a9b33d6e0` passed shell syntax and the new PID-1-only fail-closed regressions, then failed at graceful TERM stop. The mock removed its only non-init process, leaving no visible caller task for the post-stop inventory; that is an incomplete synthetic `/proc` view, unlike the live process table where the invoking shell remains visible.

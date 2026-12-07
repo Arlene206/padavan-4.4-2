@@ -1026,6 +1026,9 @@ fi
 test_proc_reset
 
 # A configured launcher must preserve the start_instance failure status.
+# Model the caller shell still present in the complete procfs view after the
+# unavailable-root regression has been reset.
+test_proc_add 4320 "$TEST_OTHER_ZEROTIER_EXE" "$TEST_OTHER_ZEROTIER_EXE"
 : > "$TEST_ACTION_LOG"
 echo stopped > "$TEST_STATE"
 TEST_MODE=none
