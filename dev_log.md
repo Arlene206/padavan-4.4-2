@@ -1,3 +1,10 @@
+## 2026-12-07 17:01 CST (UTC+8) — Pin Aria lifecycle fixture descriptors for applet tests
+
+- Follow-up test review found the Aria lifecycle fixture replaces production directory pinning with a legacy path-only helper. The newly added applet adapter correctly requires inherited directory FDs, so the test helper must open config/download directories on fd 7/fd 9 and pass the same /proc/self/fd paths as production.
+- This changes only test fixture behavior, not Aria production code. USB run #47784702053 on SHA 5b8b505bfbef9f291c989fa171ecf21281839ca3 was in progress at the time this correction was prepared.
+
+---
+
 ## 2026-12-07 16:55 CST (UTC+8) — Bring launcher status fixtures forward to descriptor applet
 
 - USB storage on exact SHA 27d26c568da8872408b63974242124d1aae332c1 passed the Aria and Transmission directory-symlink regressions, then failed in storage_app_start_status.sh because its launcher fixture still expected pathname chmod/chown commands and provided no stub for the new absolute /sbin/storage_tree_permissions applet.

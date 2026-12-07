@@ -28,6 +28,10 @@ aria_test_storage_pin()
 	DIR_CFG="${DIR_LINK}/config"
 	DIR_DL1="$(dirname "$aria_test_root")/Downloads"
 	[ -d "$DIR_DL1" ] || DIR_DL1="${DIR_LINK}/downloads"
+	exec 7< "$DIR_CFG" || return 1
+	exec 9< "$DIR_DL1" || return 1
+	DIR_CFG="/proc/self/fd/7/."
+	DIR_DL1="/proc/self/fd/9/."
 	return 0
 }
 ARIA_TEST_STORAGE_PIN

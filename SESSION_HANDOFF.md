@@ -3,7 +3,7 @@
 ## Current repository state
 
 - Repository: Arlene206/padavan-4.4-2; active development remains on main.
-- Latest reviewed main parent for this test-harness repair slice: 27d26c568da8872408b63974242124d1aae332c1. This commit changes only test infrastructure and handoff records; production code is unchanged.
+- Latest reviewed main parent for this test-harness refinement: 5b8b505bfbef9f291c989fa171ecf21281839ca3. The commit only changes test fixtures and handoff records; production source is unchanged.
 - Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains at 72f4f157a084f8184b9597ca5bf334b8080e5807, unchanged. PR #1 remains closed; do not use the backup as a development branch.
 - The descriptor-relative storage_tree_permissions walker and its storage-gated rc applet are integrated. The applet helper is at file scope before main(); the launchers call it through inherited directory descriptors. Its host regression covers nested permission updates, symlink/hardlink containment, invalid roots and a deterministic directory-to-symlink race.
 - This slice corrects stale CI source contracts: Aria's test now locates the descriptor-safe permissions call rather than the removed recursive chmod -R; RC-main checkers now match the complete int\nmain(...) signature so they do not mistake storage_tree_permissions_main(...) for the actual entry point.
@@ -35,7 +35,8 @@
 - XY-C1 Firmware Validation #47782455976 on exact source SHA 735 completed successfully in host-only mode, but Build XY-C1, TRX verification and artifact upload were skipped because the production-input detector found no firmware changes. This is not L3 verification. No physical-router L4 result exists.
 - Exact source SHA 8a56c3c1a8f4d711ae8efcf99eef58e226e3bb0b: USB storage #47783704744 first failed at shell parsing of the Aria expected-guard list; that syntax issue was repaired in commit 27d26c568da8872408b63974242124d1aae332c1. Wireless #47783704407, WAN route #47783704400, HTTPD security #47783704423, Process inventory #47783704231 and Process lifecycle inventory #47783704354 all subsequently passed on exact SHA 8a56.
 - Exact source SHA 27d26c568da8872408b63974242124d1aae332c1: Aria and Transmission managed-directory/symlink regressions passed. The following launcher status step failed because storage_app_start_status.sh did not stub the new absolute /sbin/storage_tree_permissions applet. This follow-up adds a test-only adapter that validates inherited directory FDs, supports owner/mode failure injection against the pinned directory, and asserts expected descriptor calls for both launchers. No production code is changed.
-- Exact-source Actions for this test-harness follow-up remain pending; verify the USB storage workflow on its exact SHA.
+- On exact SHA 5b8b505bfbef9f291c989fa171ecf21281839ca3, USB storage run #47784702053 was still in progress when inspected. Review its eventual exact-head result. The descriptor-app test adapter has since been tightened so the Aria lifecycle fixture also opens and pins fd 7/fd 9 before invoking the adapter; earlier fixtures that skipped production directory pinning would otherwise fail the adapter's descriptor contract.
+- Exact-source Actions for this refinement remain pending.
 
 # Cross-session execution mandate
 
