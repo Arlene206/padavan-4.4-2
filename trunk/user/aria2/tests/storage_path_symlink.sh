@@ -70,7 +70,7 @@ expect_storage_root_rejected symlink-target-leaf "$MEDIA_ROOT" "$TMP_DIR/symlink
 mkdir -p "$VOLUME_ROOT/nested/aria"
 ln -s "$VOLUME_ROOT/nested/aria" "$TMP_DIR/nested-volume-link"
 expect_storage_root_rejected nested-volume-component "$MEDIA_ROOT" "$TMP_DIR/nested-volume-link"
-printf '%s\n' outside-sentinel > "$OUTSIDE/sentinel"
+[ "$(cat "$OUTSIDE/sentinel")" = outside-sentinel ] || fail "rejected link checks modified an outside target"
 
 REAL_DIR="$TMP_DIR/real-config"
 NEW_DIR="$TMP_DIR/new-config"
