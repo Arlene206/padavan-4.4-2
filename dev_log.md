@@ -1,3 +1,12 @@
+## 2026-12-08 — Publish NFS recovery-table resets without following aliases
+
+- `func_start()` directly redirected into `etab`, `rmtab` and `xtab`. A pre-existing symlink could make privileged startup truncate an unrelated file; a hard link could truncate another pathname to the same inode.
+- Stage each empty state file in a private sibling directory and atomically rename it into place using the firmware's BusyBox `mv -T` implementation. Reject symlink/non-regular leaves and hard-linked files, snapshot existing identity and recheck before publication. The previous state survives preflight or staging failures.
+- Add caller regressions for symlink and hard-link aliases, verifying that the aliased sentinel stays intact and startup fails closed; extend the NFS Actions source contract.
+- Parent main: `1eb772b3277e23868708174f9e5816dcc6287833`. Exact-head NFS and XY-C1 firmware Actions pending. No local shell tests/builds were run; physical-router L4 remains unverified.
+
+---
+
 ## 2026-12-08 — Preserve replacement uploads during ZeroTier planet import
 
 - `zerotier_import_planet_file()` staged an uploaded planet and committed matching file/NVRAM values, then unconditionally removed the original pathname. A newer upload that replaced that leaf during the flash commit could be deleted by privileged cleanup.

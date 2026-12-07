@@ -390,6 +390,49 @@ assert_no_command rpcbind
 assert_no_command mount
 assert_no_command exportfs
 
+# NFS recovery tables are root-managed leaves. Never truncate through
+# a pre-existing symlink or hard link that aliases an unrelated file.
+reset_fixture
+mark_running_process rpcbind
+: > "$tmp_dir/etc/exports"
+printf 'symlink-sentinel\n' > "$tmp_dir/etc/etab-sentinel"
+ln -s "$tmp_dir/etc/etab-sentinel" "$tmp_dir/var/lib/nfs/etab"
+printf 'preserve-rmtab\n' > "$tmp_dir/var/lib/nfs/rmtab"
+printf 'preserve-xtab\n' > "$tmp_dir/var/lib/nfs/xtab"
+status=$(run_command "" "" start)
+assert_failed "$status" "NFS start with symlinked etab"
+[ -L "$tmp_dir/var/lib/nfs/etab" ] || {
+	echo "NFS start replaced or followed a pre-existing etab symlink" >&2
+	exit 1
+}
+[ "$(cat "$tmp_dir/etc/etab-sentinel")" = "symlink-sentinel" ] || {
+	echo "NFS start truncated the target of a symlinked etab" >&2
+	exit 1
+}
+[ "$(cat "$tmp_dir/var/lib/nfs/rmtab")" = "preserve-rmtab" ]
+[ "$(cat "$tmp_dir/var/lib/nfs/xtab")" = "preserve-xtab" ]
+assert_no_command exportfs
+assert_no_command mount
+
+reset_fixture
+mark_running_process rpcbind
+: > "$tmp_dir/etc/exports"
+printf 'hardlink-sentinel\n' > "$tmp_dir/etc/etab-hardlink-sentinel"
+ln "$tmp_dir/etc/etab-hardlink-sentinel" "$tmp_dir/var/lib/nfs/etab"
+status=$(run_command "" "" start)
+assert_failed "$status" "NFS start with hard-linked etab"
+[ "$(cat "$tmp_dir/etc/etab-hardlink-sentinel")" = "hardlink-sentinel" ] || {
+	echo "NFS start truncated the unrelated target of a hard-linked etab" >&2
+	exit 1
+}
+[ -f "$tmp_dir/var/lib/nfs/etab" ] && [ ! -L "$tmp_dir/var/lib/nfs/etab" ] || {
+	echo "NFS start removed the original hard-linked etab" >&2
+	exit 1
+}
+assert_no_command exportfs
+assert_no_command mount
+echo "NFS state reset rejects symlink and hard-link leaves without modifying aliases: PASS"
+
 # An unknown process scan must not reset an existing recovery/export database.
 reset_fixture
 mark_running_process rpcbind

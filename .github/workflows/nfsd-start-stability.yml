@@ -193,11 +193,20 @@ jobs:
           start_inventory = function_body(script, "func_start_mount_inventory_valid()")
           assert "func_mount_status /proc/fs/nfsd nfsd nfsd" in start_inventory
           assert "func_mount_status /var/lib/nfs/rpc_pipefs rpc_pipefs rpc_pipefs" in start_inventory
+          reset_state = function_body(script, "func_reset_nfs_state_file()")
+          assert '[ -L "$destination" ]' in reset_state
+          assert "stat -c '%h' \"$destination\"" in reset_state
+          assert '[ "$target_links" != "1" ]' in reset_state
+          assert 'mv -fT "$stage_file" "$destination"' in reset_state
           for state_file in ("etab", "rmtab", "xtab"):
-              reset_pos = start.index(": > /var/lib/nfs/" + state_file)
+              reset_call = "func_reset_nfs_state_file /var/lib/nfs/" + state_file
+              reset_pos = start.index(reset_call)
               guard_pos = start.rfind("func_start_mount_inventory_valid ||", 0, reset_pos)
               assert guard_pos > start.index("mkdir -p /var/lib/nfs/sm")
               assert guard_pos < reset_pos
+          assert "NFS start with symlinked etab" in lifecycle_test
+          assert "NFS start with hard-linked etab" in lifecycle_test
+          assert "NFS state reset rejects symlink and hard-link leaves without modifying aliases: PASS" in lifecycle_test
           assert "NFS start when mount ownership changes before state reset" in lifecycle_test
           assert "MUTATE_MOUNT_ON_TOUCH" in lifecycle_test
           assert "does not inspect the injected mount table" in lifecycle_test

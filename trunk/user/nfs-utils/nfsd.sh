@@ -378,6 +378,101 @@ func_wait_process_running()
 	return 1
 }
 
+# Reset NFS recovery tables without following symlinks or truncating
+# hard-linked files. Stage in a private sibling directory and rename the leaf.
+func_reset_nfs_state_file()
+{
+	local destination state_dir state_name stage_dir stage_file
+	local target_identity current_identity target_links
+
+	destination=$1
+	state_dir=${destination%/*}
+	state_name=${destination##*/}
+	case "$state_name" in
+		etab|rmtab|xtab) ;;
+		*) logger -t "NFS server" "refusing unexpected NFS state path: $destination"; return 1 ;;
+	esac
+	if [ -L "$state_dir" ] || [ ! -d "$state_dir" ]; then
+		logger -t "NFS server" "refusing unsafe NFS state directory: $state_dir"
+		return 1
+	fi
+	if [ -L "$destination" ] || { [ -e "$destination" ] && [ ! -f "$destination" ]; }; then
+		logger -t "NFS server" "refusing non-regular NFS state file: $destination"
+		return 1
+	fi
+
+	target_identity=absent
+	if [ -e "$destination" ]; then
+		target_links=$(stat -c '%h' "$destination") || {
+			logger -t "NFS server" "cannot inspect NFS state link count: $destination"
+			return 1
+		}
+		if [ "$target_links" != "1" ]; then
+			logger -t "NFS server" "refusing hard-linked NFS state file: $destination"
+			return 1
+		fi
+		target_identity=$(stat -c '%d:%i:%h:%u:%a:%s:%y:%z' "$destination") || {
+			logger -t "NFS server" "cannot snapshot NFS state file: $destination"
+			return 1
+		}
+	fi
+
+	stage_dir="$state_dir/.$state_name.reset.$$"
+	stage_file="$stage_dir/$state_name"
+	if ! (umask 077; mkdir "$stage_dir"); then
+		logger -t "NFS server" "cannot create private NFS state stage: $stage_dir"
+		return 1
+	fi
+	if ! : > "$stage_file" || ! chmod 600 "$stage_file"; then
+		rm -f "$stage_file"
+		rmdir "$stage_dir" || logger -t "NFS server" "cannot remove failed NFS state stage: $stage_dir"
+		logger -t "NFS server" "cannot prepare NFS state stage for $destination"
+		return 1
+	fi
+
+	# Recheck before publication. mv -T uses rename semantics on the firmware
+	# BusyBox applet, replacing the leaf itself rather than following a link.
+	if [ -L "$destination" ] || { [ -e "$destination" ] && [ ! -f "$destination" ]; }; then
+		rm -f "$stage_file"
+		rmdir "$stage_dir" || logger -t "NFS server" "cannot remove rejected NFS state stage: $stage_dir"
+		logger -t "NFS server" "NFS state target became unsafe before publication: $destination"
+		return 1
+	fi
+	if [ "$target_identity" = "absent" ]; then
+		if [ -e "$destination" ] || [ -L "$destination" ]; then
+			rm -f "$stage_file"
+			rmdir "$stage_dir" || logger -t "NFS server" "cannot remove raced NFS state stage: $stage_dir"
+			logger -t "NFS server" "NFS state target appeared before publication: $destination"
+			return 1
+		fi
+	else
+		current_identity=$(stat -c '%d:%i:%h:%u:%a:%s:%y:%z' "$destination") || {
+			rm -f "$stage_file"
+			rmdir "$stage_dir" || logger -t "NFS server" "cannot remove stale NFS state stage: $stage_dir"
+			logger -t "NFS server" "cannot recheck NFS state target: $destination"
+			return 1
+		}
+		if [ "$current_identity" != "$target_identity" ]; then
+			rm -f "$stage_file"
+			rmdir "$stage_dir" || logger -t "NFS server" "cannot remove replaced NFS state stage: $stage_dir"
+			logger -t "NFS server" "NFS state target changed before publication: $destination"
+			return 1
+		fi
+	fi
+	if ! mv -fT "$stage_file" "$destination"; then
+		rm -f "$stage_file"
+		rmdir "$stage_dir" || logger -t "NFS server" "cannot remove failed NFS state stage: $stage_dir"
+		logger -t "NFS server" "cannot atomically reset NFS state file: $destination"
+		return 1
+	fi
+	if ! rmdir "$stage_dir"; then
+		logger -t "NFS server" "NFS state reset succeeded but stage cleanup failed: $stage_dir"
+		return 1
+	fi
+	return 0
+}
+
+
 func_start()
 {
 	# Validate both reserved pseudo-filesystem mountpoints before touching
@@ -466,7 +561,7 @@ func_start()
 		logger -t "NFS server" "reserved mountpoints changed before resetting etab; refusing NFS startup"
 		return 1
 	}
-	: > /var/lib/nfs/etab || {
+	func_reset_nfs_state_file /var/lib/nfs/etab || {
 		logger -t "NFS server" "cannot initialize NFS export state"
 		return 1
 	}
@@ -474,7 +569,7 @@ func_start()
 		logger -t "NFS server" "reserved mountpoints changed before resetting rmtab; refusing NFS startup"
 		return 1
 	}
-	: > /var/lib/nfs/rmtab || {
+	func_reset_nfs_state_file /var/lib/nfs/rmtab || {
 		logger -t "NFS server" "cannot initialize NFS client state"
 		return 1
 	}
@@ -482,7 +577,7 @@ func_start()
 		logger -t "NFS server" "reserved mountpoints changed before resetting xtab; refusing NFS startup"
 		return 1
 	}
-	: > /var/lib/nfs/xtab || {
+	func_reset_nfs_state_file /var/lib/nfs/xtab || {
 		logger -t "NFS server" "cannot initialize NFS export compatibility state"
 		return 1
 	}
