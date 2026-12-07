@@ -1,0 +1,37 @@
+--- a/src/OptionHandlerFactory.cc
++++ b/src/OptionHandlerFactory.cc
+@@ -204,9 +204,8 @@
+         PREF_DIR, TEXT_DIR, File::getCurrentDir(), /* acceptStdin = */ false,
+         'd',
+         /* mustExist = */ false, PATH_TO_DIR));
+     op->addTag(TAG_BASIC);
+     op->addTag(TAG_FILE);
+-    op->setInitialOption(true);
+-    op->setChangeGlobalOption(true);
+-    op->setChangeOptionForReserved(true);
++    // The daemon's --dir is set to a pinned directory descriptor at startup.
++    // Do not allow per-download, session, or RPC directory overrides.
+     handlers.push_back(op);
+   }
+   {
+--- a/src/OptionHandlerImpl.cc
++++ b/src/OptionHandlerImpl.cc
+@@ -348,6 +348,9 @@
+ {
+   // See optarg is in the format of "INDEX=PATH"
+-  util::parseIndexPath(optarg);
++  auto indexPath = util::parseIndexPath(optarg);
++  if (util::detectDirTraversal(indexPath.second)) {
++    throw DL_ABORT_EX("The path for --index-out must stay inside --dir.");
++  }
+   std::string value = option.get(pref_);
+   value += optarg;
+   value += "\n";
+@@ -551,4 +554,7 @@
+     auto path = util::replace(optarg, "${HOME}", util::getHomeDir());
++    if (pref_ == PREF_OUT && util::detectDirTraversal(path)) {
++      throw DL_ABORT_EX("The path for --out must stay inside --dir.");
++    }
+     if (mustExist_) {
+       File f(path);
+       std::string err;

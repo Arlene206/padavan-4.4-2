@@ -31,6 +31,11 @@ extract_test:
 	( if [ ! -d $(SRC_NAME) ]; then \
 		tar xf $(SRC_NAME).tar.xz; \
 		patch -d $(SRC_NAME) -p1 -i ../disable-doc-test.patch; \
+	fi; \
+	if patch -N -d $(SRC_NAME) -p1 -i ../storage-path-confinement.patch; then \
+		:; \
+	else \
+		patch -R --dry-run -d $(SRC_NAME) -p1 -i ../storage-path-confinement.patch; \
 	fi )
 
 config_test:

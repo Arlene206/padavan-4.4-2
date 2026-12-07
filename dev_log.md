@@ -1,3 +1,11 @@
+## 2026-12-07 — Confine Aria2 download and output paths to the pinned storage root
+
+- Upstream Aria2 1.37.0 accepts `dir` as an initial per-download option, saves it in session records, and permits global/reserved RPC changes. AddUri/AddTorrent/AddMetalink also use the per-request `dir` while writing uploaded metadata. In the managed daemon, RPC or restored session options could redirect downloads and metadata outside the pinned Downloads tree.
+- Pin effective daemon `--dir` to `$DIR_DL1` on the command line; Aria2 parses command-line options after config values, so this overrides config-file `dir`. Remove the `PREF_DIR` initial/global-change/reserved-change flags so RPC per-download options, session records and runtime option APIs cannot replace the pinned root. Legacy session entries with per-download `dir` are ignored and resume beneath the current global root.
+- Upstream `--out` and `--index-out` handlers previously accepted absolute and traversal paths, then joined them to `dir`. Validate both with the existing `util::detectDirTraversal` before storing them. Safe nested relative output names remain supported; direct absolute and `..` escapes are rejected.
+- Add a host workflow that applies the exact firmware patches to pristine upstream 1.37.0, compiles the patched source and runs a real local-file regression covering a safe nested output, CLI-over-config root selection, and unsafe `out`/`index-out` rejection. Firmware patch application is idempotent for already extracted source trees.
+- This closes lexical path escapes for the managed Aria2 service. It does not prove protection from runtime symlink races beneath an otherwise safe relative component; keep that as a separate filesystem-confinement review item.
+
 ## 2026-12-07 — Verify Aria directory fds survive through start-stop-daemon
 
 - Extend the Aria startup fixture beyond the storage-file helper unit test: the start-stop-daemon stub now verifies /proc/self/fd/7 and /proc/self/fd/9 are still directories at the final launcher boundary, records their resolved targets, and the success assertion requires both traces.

@@ -193,6 +193,7 @@ for expected in \
     '"$ARIA_FILE_OPS" create 7 aria2.conf 600 <<EOF' \
     '"$ARIA_FILE_OPS" publish 7 aria2.conf 600' \
     '--conf-path=/proc/self/fd/3' \
+    '--dir="$DIR_DL1"' \
     '--input-file=/proc/self/fd/4' \
     '--save-session=/proc/self/fd/7/incomplete.lst' \
     '--dht-file-path="$DIR_CFG/.cache/aria2/dht.dat"' \
@@ -205,6 +206,14 @@ for expected in \
     '/sbin/storage_tree_permissions 9 - 777'; do
     grep -F -- "$expected" "$SCRIPT" >/dev/null || fail "missing descriptor-safe production operation: $expected"
 done
+
+ARIA_MAKEFILE="$TEST_DIR/../Makefile"
+ARIA_PATCH="$TEST_DIR/../storage-path-confinement.patch"
+grep -F -- 'storage-path-confinement.patch' "$ARIA_MAKEFILE" >/dev/null || fail "firmware build does not apply the Aria2 confinement patch"
+grep -F -- 'util::detectDirTraversal(path)' "$ARIA_PATCH" >/dev/null || fail "Aria2 --out path validation is missing"
+grep -F -- 'util::detectDirTraversal(indexPath.second)' "$ARIA_PATCH" >/dev/null || fail "Aria2 --index-out path validation is missing"
+grep -F -- 'per-download, session, or RPC directory overrides' "$ARIA_PATCH" >/dev/null || fail "Aria2 per-download directory overrides are still enabled"
+
 # aria2 1.37.0 SessionSerializer writes to <filename>__temp and renames it.
 # Saving through /proc/self/fd/4 would resolve to the nonexistent
 # /proc/self/fd/4__temp; the output must be a path beneath pinned directory fd 7.
