@@ -1,3 +1,10 @@
+## 2026-12-07 17:04 CST (UTC+8) — Correct Aria symlink-child test fixture
+
+- USB run #47775508218 on `c42a7a1e80c8cd233b730a069e4b60f0c4ff435c` reached the final pre-existing-config-symlink assertion after the new descriptor pinning, rename/replacement writes through fd 7/fd 9, and Downloads fallback setup had completed. The fixture's `ln -s` command targeted an existing real `config` directory; POSIX ln therefore created a symlink inside that directory instead of replacing the directory entry, so the test did not construct its stated adversarial case.
+- Move the real config directory aside before installing the symlink, then restore it after the assertion. Production code is unchanged in this test-only correction. Exact-head USB and XY-C1 validation are pending on the new commit.
+
+---
+
 ## 2026-12-07 16:52 CST (UTC+8) — Use POSIX-shell-compatible descriptors for Aria directory pins
 
 - Exact USB run #47774773057 on bd3dea2 failed the new Aria directory test. The previous correction still used multi-digit redirection descriptors (20–23); dash parses these as a command token and fails before the guarded redirection can return. fd 10 is also reserved for script input.

@@ -85,6 +85,9 @@ rm -rf "$VOLUME_ROOT/Downloads"
 ) || fail "pinned downloads fallback was not safely provisioned"
 
 # A pre-existing symlinked child directory is rejected rather than followed.
+# Move the real directory aside first; otherwise ln -s treats an existing
+# destination directory as a container and creates the link inside it.
+mv "$STORAGE_ROOT/config" "$STORAGE_ROOT/config-real"
 ln -s "$OUTSIDE" "$STORAGE_ROOT/config"
 if (
     DIR_LINK="$MANAGED_LINK"
@@ -93,6 +96,7 @@ if (
     fail "symlinked config directory was accepted"
 fi
 rm "$STORAGE_ROOT/config"
+mv "$STORAGE_ROOT/config-real" "$STORAGE_ROOT/config"
 
 expect_storage_root_rejected()
 {
