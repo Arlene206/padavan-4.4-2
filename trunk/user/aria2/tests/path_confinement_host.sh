@@ -73,6 +73,7 @@ PORT=$(cat "$TMP_DIR/server.port")
 case "$PORT" in ''|*[!0-9]*) fail "local HTTP fixture returned an invalid port" ;; esac
 SOURCE_URI="http://127.0.0.1:$PORT/source.bin"
 SESSION_URI="http://127.0.0.1:$PORT/session-large.bin"
+MAGNET_URI='magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567&dn=aria2-dht-confinement-test'
 
 # The CLI --dir must override the config-file directory and retain valid
 # nested relative output names under the pinned service download root.
@@ -224,6 +225,34 @@ cmp "$TMP_DIR/source.bin" "$TMP_DIR/output/legacy-session.bin" ||
     fail "legacy session dir= wrote outside the pinned service directory"
 
 
+# DHT is initialized by a BitTorrent request group, not an HTTP transfer.
+# Use a metadata-only magnet so shutdown reaches DHTAutoSaveCommand without
+# requiring a tracker, peer or successful metadata exchange.
+mkdir -p "$TMP_DIR/dht-valid"
+exec 7<&-
+exec 7<"$TMP_DIR/dht-valid"
+PINNED_CONFIG=/proc/self/fd/7/
+"$ARIA2C" --conf-path="$TMP_DIR/aria2.conf" --dir="$PINNED_DIR" \
+    --enable-dht=true --enable-dht6=false --dht-listen-port=54232 \
+    --dht-file-path="$PINNED_CONFIG".cache/aria2/dht.dat \
+    --bt-metadata-only=true --console-log-level=info \
+    "$MAGNET_URI" >"$TMP_DIR/dht-valid.log" 2>&1 &
+ARIA2_PID=$!
+sleep 1
+if ! kill -0 "$ARIA2_PID" 2>/dev/null; then
+    cat "$TMP_DIR/dht-valid.log" >&2
+    fail "Aria2 exited before the pinned DHT cache creation regression ran"
+fi
+kill -INT "$ARIA2_PID" >/dev/null 2>&1 || true
+if wait "$ARIA2_PID"; then :; else :; fi
+ARIA2_PID=
+[ -s "$TMP_DIR/dht-valid/.cache/aria2/dht.dat" ] || {
+    cat "$TMP_DIR/dht-valid.log" >&2
+    fail "DHT autosave did not create its absent cache parents beneath fd 7"
+}
+[ ! -e "$TMP_DIR/dht-valid/.cache/aria2/dht.dat__temp" ] ||
+    fail "DHT autosave left its temporary file after successful publication"
+
 # DHT autosave previously mkdirs() its cache path through pathname resolution.
 # A symlinked cache parent must not create directories outside the pinned fd 7.
 mkdir -p "$TMP_DIR/dht-config" "$TMP_DIR/dht-external"
@@ -234,8 +263,8 @@ PINNED_CONFIG=/proc/self/fd/7/
 "$ARIA2C" --conf-path="$TMP_DIR/aria2.conf" --dir="$PINNED_DIR" \
     --enable-dht=true --enable-dht6=false --dht-listen-port=54231 \
     --dht-file-path="$PINNED_CONFIG".cache/aria2/dht.dat \
-    --max-download-limit=1K --out=dht-trigger.bin \
-    --console-log-level=info "$SESSION_URI" >"$TMP_DIR/dht.log" 2>&1 &
+    --bt-metadata-only=true --console-log-level=info \
+    "$MAGNET_URI" >"$TMP_DIR/dht.log" 2>&1 &
 ARIA2_PID=$!
 sleep 1
 if ! kill -0 "$ARIA2_PID" 2>/dev/null; then
