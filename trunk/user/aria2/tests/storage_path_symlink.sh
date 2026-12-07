@@ -201,7 +201,7 @@ for expected in \
 done
 [ -n "$root_guard_line" ] && [ -n "$identity_line" ] && [ -n "$pin_line" ] &&
     [ -n "$config_mode_line" ] && [ -n "$config_owner_line" ] && [ -n "$tree_validate_line" ] &&
-    [ "$root_guard_line" -lt "$identity_line" ] && [ "$identity_line" -lt "$pin_line" ] &&
+    [ "$identity_line" -lt "$root_guard_line" ] && [ "$root_guard_line" -lt "$pin_line" ] &&
     [ "$pin_line" -lt "$config_mode_line" ] && [ "$config_mode_line" -lt "$config_owner_line" ] &&
     [ "$config_owner_line" -lt "$tree_validate_line" ] &&
     [ "$tree_validate_line" -lt "$ensure_line" ] ||
