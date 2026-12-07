@@ -393,7 +393,8 @@ jobs:
           assert "notify_reset_detect_link();" in lan
           assert "int stop_detect_link(void);" in header
           lan_wan_stop = body(services, "stop_services_lan_wan(void)")
-          assert 'record_service_stop_status(&stop_status, "detect_link", stop_detect_link())' in lan_wan_stop
+          assert 'record_service_stop_status(&stop_status, &stop_errno, "detect_link", stop_detect_link())' in lan_wan_stop
+          assert "errno = stop_errno;" in lan_wan_stop
           assert "return stop_status;" in lan_wan_stop
           shutdown = body(dispatcher, "shutdown_router(int level)")
           assert "lan_wan_stop_status = stop_services_lan_wan();" in shutdown

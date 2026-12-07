@@ -129,7 +129,8 @@ def check_dns_forwarder_rc_shutdown_registration():
     stop_guard = stop_body.index("#if defined(APP_DNSFORWARDER)")
     stop_end = stop_body.index("#endif", stop_guard)
     stop_block = stop_body[stop_guard:stop_end]
-    assert 'record_service_stop_status(&stop_status, "DNS Forwarder", stop_dnsforwarder());' in stop_block
+    assert 'record_service_stop_status(&stop_status, &stop_errno, "DNS Forwarder", stop_dnsforwarder());' in stop_block
+    assert "errno = stop_errno;" in stop_body
     assert stop_body.index("return stop_status;") > stop_guard
 
     stop_wrapper = extract_c_function_body(services, "stop_dnsforwarder(void)")
@@ -176,7 +177,7 @@ def check_ralink_iappd_rc_shutdown_registration():
     assert 'system("/usr/bin/iappd.sh test")' in start_body
 
     stop_call = (
-        'record_service_stop_status(&stop_status, "Ralink IAPP", '
+        'record_service_stop_status(&stop_status, &stop_errno, "Ralink IAPP", '
         'system("/usr/bin/iappd.sh stop"));'
     )
     assert stop_call in " ".join(stop_body.split())

@@ -1099,8 +1099,10 @@ require('int restart_zerotier(void);' in rc_header and
         'action_result = rc_notify_merge_action_result(action_result, restart_zerotier());' in rc,
         "RC ZeroTier restart status must reach the notification result")
 stop_services = function_body(services, "int\nstop_services(int stopall)")
-require('record_service_stop_status(&stop_status, "ZeroTier", stop_zerotier())' in stop_services,
+require('record_service_stop_status(&stop_status, &stop_errno, "ZeroTier", stop_zerotier())' in stop_services,
         "stop_services must aggregate ZeroTier stop status")
+require("errno = stop_errno;" in stop_services,
+        "stop_services must restore the first stop errno")
 
 for token in ['graceful', '-9-exits', 'stuck', 'start_zero', 'stop_zero',
               'identity.secret', 'same-name impostor executable was signalled',

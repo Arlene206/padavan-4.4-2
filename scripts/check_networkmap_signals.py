@@ -541,7 +541,8 @@ for token in ("test_rejects_symlink", "test_rejects_hard_link",
     assert token in lifecycle_lock_test
 
 stop_services = function_body(services, "stop_services(int stopall)")
-assert 'record_service_stop_status(&stop_status, "networkmap", stop_networkmap());' in stop_services
+assert 'record_service_stop_status(&stop_status, &stop_errno, "networkmap", stop_networkmap());' in stop_services
+assert "errno = stop_errno;" in stop_services
 assert "return stop_status;" in stop_services
 assert "ret = restart_networkmap();" in rc
 assert "int start_networkmap(int first_call);" in rc_header

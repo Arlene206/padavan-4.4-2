@@ -325,8 +325,10 @@ button_signal_handler = function_body(gpio_source, "static void sig_handle(int s
 
 assert 'char *svcs[] = { "ntpd", "detect_wan", "watchdog", "gpio_btn", NULL };' in misc_stop
 assert "int stop_status = kill_services(svcs, 4, 1);" in misc_stop
-assert 'record_service_stop_status(&stop_status, "SkipDBv2", stop_skipdbv2())' in misc_stop
+assert 'record_service_stop_status(&stop_status, &stop_errno, "SkipDBv2", stop_skipdbv2())' in misc_stop
 assert misc_stop.index("kill_services(svcs, 4, 1)") < misc_stop.index("stop_skipdbv2()")
+assert "stop_errno = stop_status != 0 ? (errno > 0 ? errno : EIO) : 0;" in misc_stop
+assert "errno = stop_errno;" in misc_stop
 assert "return stop_status;" in misc_stop
 assert '#if defined(APP_SKIPDBV2)\nint start_skipdbv2(void);\n#endif' in header
 assert 'optional_daemon_start_status("SkipDBv2", "skipd")' in skipdb_start

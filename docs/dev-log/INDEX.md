@@ -1,4 +1,12 @@
 # Development log archive index
+
+## 2026-12-07 rolling-window rotation
+
+- [part-064.md](2026/12/part-064.md) — 100 complete records preserved in chronological order, from **2026-12-07 — Align AliDDNS CA trust contract with readlink-free installer** through **2026-12-07 — Reject multi-line ZeroTier Moon IPv4 endpoints**; 103569 UTF-8 bytes; Git blob `a82a6368afa679ba00883c01576e1212602cbddd`.
+- The pre-rotation root contained 120 dated records (source blob `824d7562acd390eeb0f72915063ba33ed53e9f36`). The oldest 100 were archived; the newest 20 remain in `dev_log.md`, followed by this repair checkpoint (21 root records total).
+
+| `docs/dev-log/2026/12/part-064.md` | 100 | 2026-12-07 — Align AliDDNS CA trust contract with readlink-free installer → 2026-12-07 — Reject multi-line ZeroTier Moon IPv4 endpoints | 103569 | `a82a6368afa679ba00883c01576e1212602cbddd` |
+
 ## 2026-12-06 rolling-window catch-up rotation
 
 - [part-063.md](2026/12/part-063.md) — 101 complete records preserved verbatim in chronological order, from **2026-12-06 19:18 CST (UTC+8) — Report DHCPv6 DUID cleanup failures without losing the primary error** through **2026-12-06 — Retry managed home-link removal after EINTR**; 122424 UTF-8 bytes; Git blob `d8588f8d8f00d0e087c1a3f01d43d4d22851241d`.
