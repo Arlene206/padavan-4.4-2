@@ -421,8 +421,8 @@ for marker in ("uploaded planet contents were not published",
                "successful snapshot import deleted a same-inode upload update that arrived after the snapshot"):
     require(marker in test, f"uploaded planet import regression omits {marker}")
 require('zerotier_create_private_stage_dir "$config_path" planet' in planet_body and
-        'zt_planet_source_snapshot_checksum=$(md5sum "$zt_planet_source")' in planet_body and
-        'zt_planet_source_current_checksum=$(md5sum "$zt_planet_source")' in planet_body and
+        'zt_planet_source_snapshot_checksum=$(md5sum "$zt_planet_source")' in planet_import_body and
+        'zt_planet_source_current_checksum=$(md5sum "$zt_planet_source")' in planet_import_body and
         'zt_planet_tmp="$zt_planet_stage_dir/planet"' in planet_body and
         'printf \'%s\' "$1" | base64 -d > "$zt_planet_tmp"' in planet_body and
         'chmod 600 "$zt_planet_tmp"' in planet_body and

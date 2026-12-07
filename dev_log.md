@@ -1,3 +1,11 @@
+## 2026-12-07 — Bind ZeroTier checksum contract to the importer
+
+- Exact-head ZeroTier run #47948038716 passed shell syntax and the full bounded lifecycle suite, including both new same-inode mutation regressions, but its static contract failed because the two MD5 source assertions were accidentally placed against the separate NVRAM payload publisher body instead of `zerotier_import_planet_file()`.
+- Move those assertions to `planet_import_body`; this is a checker-only correction, not a source or regression change.
+- Failed run: `e5d761fe26e7fb7c38ebe26749dfd5c579365b90`. New exact-head contract rerun pending. Firmware L3 remains separate.
+
+---
+
 ## 2026-12-07 — Use BusyBox MD5SUM for sub-second ZeroTier upload race detection
 
 - The first content-version fence used BusyBox `stat %y/%z`. Source review confirmed BusyBox 1.24's `human_time()` prints timestamps at whole-second precision, so an equal-size write in the same second could evade the check.
