@@ -52,7 +52,7 @@ invalidate = body.index("dhcp6c_callback_session_advance(session_fd, &generation
 rollback = body.index("dhcp6c_start_failure_recover(", failure_gate)
 unlock = body.index("unlock_status = dhcp6c_callback_session_unlock(session_fd);", failure_gate)
 assert lock < scan < release < decision < generation < launch < env_cleanup < readiness < failure_gate < invalidate < rollback < unlock
-assert "client_stop_required = 1;" in body[readiness:failure_gate]
+assert "client_stop_required = 1;" in body[failure_gate:invalidate]
 assert "client_final_presence != PROCESS_PRESENCE_ABSENT" in body[rollback:unlock]
 assert "*client_started = dhcp6c_callback_start_owns_client( launch_status, 0, 0);" in " ".join(body.split())
 assert "dhcp6c_callback_start_owns_client(launch_status, 0, 0)" in body
