@@ -15,6 +15,8 @@ on:
       - "trunk/user/rc/src/tests/usb_printer_exec_pipe_policy.c"
       - "trunk/user/rc/src/rc_io_retry_policy.h"
       - "trunk/user/rc/src/tests/rc_io_retry_policy.c"
+      - "trunk/user/rc/src/rc_child_signal_reset_policy.h"
+      - "trunk/user/rc/src/tests/rc_child_signal_reset_policy.c"
       - "trunk/user/rc/src/usb_printer_p910nd_policy.h"
       - "trunk/user/rc/src/tests/usb_printer_p910nd_policy.c"
       - "trunk/user/rc/src/tests/process_presence_start_policy.c"
@@ -170,6 +172,8 @@ on:
       - "trunk/user/rc/src/tests/usb_printer_exec_pipe_policy.c"
       - "trunk/user/rc/src/rc_io_retry_policy.h"
       - "trunk/user/rc/src/tests/rc_io_retry_policy.c"
+      - "trunk/user/rc/src/rc_child_signal_reset_policy.h"
+      - "trunk/user/rc/src/tests/rc_child_signal_reset_policy.c"
       - "trunk/user/rc/src/usb_printer_p910nd_policy.h"
       - "trunk/user/rc/src/tests/usb_printer_p910nd_policy.c"
       - "trunk/user/rc/src/tests/process_presence_start_policy.c"
@@ -317,6 +321,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Compile and run PID 1 child signal reset regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror \
+            -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/rc_child_signal_reset_policy.c \
+            -o /tmp/rc-child-signal-reset-policy
+          /tmp/rc-child-signal-reset-policy
+
       - name: Compile and run exact add/remove hotplug action regression
         run: |
           set -eu
@@ -867,6 +880,8 @@ jobs:
           nfs_script = Path("trunk/user/nfs-utils/nfsd.sh").read_text()
           rc_header = (rc_dir / "rc.h").read_text()
           common_ex = (rc_dir / "common_ex.c").read_text()
+          child_signal_policy = (rc_dir / "rc_child_signal_reset_policy.h").read_text()
+          child_signal_test = (rc_dir / "tests/rc_child_signal_reset_policy.c").read_text()
           hotplug_usb = (rc_dir / "hotplug_usb.c").read_text()
           action_policy = (rc_dir / "hotplug_action_policy.h").read_text()
           action_policy_test = (rc_dir / "tests/hotplug_action_policy.c").read_text()
@@ -1846,6 +1861,8 @@ jobs:
           assert "test_result_pipe_configuration_rejects_invalid_descriptors" in optware_policy_test
           assert "test_result_pipe_read_errors_preserve_worker_ownership" in optware_policy_test
           assert "child = fork();" in child_launcher
+          assert "rc_child_signal_reset_status()" in child_launcher
+          assert child_launcher.index("rc_child_signal_reset_status()") < child_launcher.index('system("/usr/bin/opt-start.sh")')
           assert 'system("/usr/bin/opt-start.sh")' in child_launcher
           assert "WIFEXITED(command_status)" in child_launcher
           assert "write(pipe_fd[1]" in child_launcher
@@ -2247,15 +2264,20 @@ jobs:
           assert "pipe(pipe_fd)" in rwfs_worker and "O_NONBLOCK" in rwfs_worker
           assert "setpgid(0, 0)" in rwfs_worker
           assert rwfs_worker.index("setpgid(0, 0)") < rwfs_worker.index("system(command)")
-          assert "rwfs_optware_start_reset_child_signals()" in rwfs_worker
+          assert "rc_child_signal_reset_status()" in rwfs_worker
+          assert rwfs_worker.index("rc_child_signal_reset_status()") < rwfs_worker.index("system(command)")
+          assert "rwfs_optware_start_reset_child_signals" not in common_ex
+          assert "sigprocmask(SIG_SETMASK, &child_signal_mask, NULL)" not in rwfs_worker
           assert "setpgid(child, child)" in rwfs_worker
           assert "rwfs_optware_worker_pid = child" in rwfs_worker
-          assert "sigprocmask(SIG_SETMASK, &child_signal_mask, NULL)" in rwfs_worker
-          reset_signals = function_body(common_ex, "rwfs_optware_start_reset_child_signals(void)")
-          assert "SIG_DFL" in reset_signals
-          assert "signal_number < _NSIG" in reset_signals
-          assert "signal_number == SIGKILL || signal_number == SIGSTOP" in reset_signals
-          assert "sigaction(signal_number, &action, NULL)" in reset_signals
+          assert "SIG_DFL" in child_signal_policy
+          assert "signal_number < _NSIG" in child_signal_policy
+          assert "signal_number == SIGKILL || signal_number == SIGSTOP" in child_signal_policy
+          assert "sigaction(signal_number, &action, NULL)" in child_signal_policy
+          assert "sigprocmask(SIG_SETMASK, &empty_mask, NULL)" in child_signal_policy
+          assert "test_child_resets_inherited_blocked_signals_and_handlers" in child_signal_test
+          assert "WIFSIGNALED(status)" in child_signal_test
+          assert "WTERMSIG(status) == SIGTERM" in child_signal_test
           assert "FD_CLOEXEC" in rwfs_worker
           assert "child = fork();" in rwfs_worker
           assert "system(command)" in rwfs_worker
@@ -2818,15 +2840,20 @@ jobs:
           assert "pipe(pipe_fd)" in rwfs_worker and "O_NONBLOCK" in rwfs_worker
           assert "setpgid(0, 0)" in rwfs_worker
           assert rwfs_worker.index("setpgid(0, 0)") < rwfs_worker.index("system(command)")
-          assert "rwfs_optware_start_reset_child_signals()" in rwfs_worker
+          assert "rc_child_signal_reset_status()" in rwfs_worker
+          assert rwfs_worker.index("rc_child_signal_reset_status()") < rwfs_worker.index("system(command)")
+          assert "rwfs_optware_start_reset_child_signals" not in common_ex
+          assert "sigprocmask(SIG_SETMASK, &child_signal_mask, NULL)" not in rwfs_worker
           assert "setpgid(child, child)" in rwfs_worker
           assert "rwfs_optware_worker_pid = child" in rwfs_worker
-          assert "sigprocmask(SIG_SETMASK, &child_signal_mask, NULL)" in rwfs_worker
-          reset_signals = function_body(common_ex, "rwfs_optware_start_reset_child_signals(void)")
-          assert "SIG_DFL" in reset_signals
-          assert "signal_number < _NSIG" in reset_signals
-          assert "signal_number == SIGKILL || signal_number == SIGSTOP" in reset_signals
-          assert "sigaction(signal_number, &action, NULL)" in reset_signals
+          assert "SIG_DFL" in child_signal_policy
+          assert "signal_number < _NSIG" in child_signal_policy
+          assert "signal_number == SIGKILL || signal_number == SIGSTOP" in child_signal_policy
+          assert "sigaction(signal_number, &action, NULL)" in child_signal_policy
+          assert "sigprocmask(SIG_SETMASK, &empty_mask, NULL)" in child_signal_policy
+          assert "test_child_resets_inherited_blocked_signals_and_handlers" in child_signal_test
+          assert "WIFSIGNALED(status)" in child_signal_test
+          assert "WTERMSIG(status) == SIGTERM" in child_signal_test
           assert "FD_CLOEXEC" in rwfs_worker
           assert "child = fork();" in rwfs_worker
           assert "system(command)" in rwfs_worker

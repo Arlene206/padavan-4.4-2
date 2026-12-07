@@ -49,7 +49,8 @@
 #include "process_inventory.h"
 #include "service_wait_policy.h"
 #include "rc_io_retry_policy.h"
-#include "samba_child_wait_policy.h"
+#include "rc_child_signal_reset_policy.h"
+#include "samba_child_wait_policy.h
 #include "service_daemon_wait_policy.h"
 #include "storage_operation_lock.h"
 #include "samba_share_policy.h"
@@ -6016,7 +6017,7 @@ storage_optware_start_result_read(void)
 static int
 storage_optware_start_async(void)
 {
-	int pipe_fd[2], command_status;
+	int pipe_fd[2], command_status, signal_reset_status;
 	unsigned char child_result;
 	ssize_t written;
 	unsigned int interruptions = 0;
@@ -6040,6 +6041,20 @@ storage_optware_start_async(void)
 
 	if (child == 0) {
 		close(pipe_fd[0]);
+		signal_reset_status = rc_child_signal_reset_status();
+		if (signal_reset_status != 0) {
+			logmessage("Storage",
+				   "cannot reset inherited signal state for Optware worker (status %d)",
+				   signal_reset_status);
+			child_result = 1;
+			do {
+				written = write(pipe_fd[1], &child_result, sizeof(child_result));
+			} while (written < 0 &&
+				 rc_io_retry_on_eintr(errno, &interruptions));
+			close(pipe_fd[1]);
+			(void)kill(1, SIGALRM);
+			_exit(1);
+		}
 		command_status = system("/usr/bin/opt-start.sh");
 		child_result = (command_status != -1 &&
 				WIFEXITED(command_status) &&

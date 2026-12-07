@@ -59,6 +59,7 @@
 #include "service_lifecycle_policy.h"
 #include "service_wait_policy.h"
 #include "rc_io_retry_policy.h"
+#include "rc_child_signal_reset_policy.h"
 #include <process_pidfile.h>
 #include <file_write_status.h>
 #include "create_file_policy.h"
@@ -1391,22 +1392,6 @@ rwfs_optware_schedule_retry(void)
 		storage_optware_retry_next_delay(rwfs_optware_retry_delay);
 }
 
-static void
-rwfs_optware_start_reset_child_signals(void)
-{
-	int signal_number;
-	struct sigaction action;
-
-	memset(&action, 0, sizeof(action));
-	action.sa_handler = SIG_DFL;
-	sigemptyset(&action.sa_mask);
-	for (signal_number = 1; signal_number < _NSIG; signal_number++) {
-		if (signal_number == SIGKILL || signal_number == SIGSTOP)
-			continue;
-		(void)sigaction(signal_number, &action, NULL);
-	}
-}
-
 static int
 rwfs_optware_start_result_read(void)
 {
@@ -1485,7 +1470,7 @@ rwfs_optware_start_worker(void)
 		goto failed;
 
 	if (child == 0) {
-		sigset_t child_signal_mask;
+		int signal_reset_status;
 
 		close(pipe_fd[0]);
 		if (setpgid(0, 0) != 0) {
@@ -1498,9 +1483,11 @@ rwfs_optware_start_worker(void)
 			(void)kill(1, SIGALRM);
 			_exit(1);
 		}
-		rwfs_optware_start_reset_child_signals();
-		sigemptyset(&child_signal_mask);
-		if (sigprocmask(SIG_SETMASK, &child_signal_mask, NULL) != 0) {
+		signal_reset_status = rc_child_signal_reset_status();
+		if (signal_reset_status != 0) {
+			logmessage(LOGNAME,
+				   "cannot reset inherited signal state for MTD Optware worker (status %d)",
+				   signal_reset_status);
 			child_result = 1;
 			do {
 				written = write(pipe_fd[1], &child_result, sizeof(child_result));
