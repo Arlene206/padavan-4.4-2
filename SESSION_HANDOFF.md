@@ -1,9 +1,9 @@
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; main before this checker repair is `65354b51161aea03c7a923e9f7760bc39ca76cef`. Continue on `main` only. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it. Legacy PR #1 is closed and unmerged.
-- Exact-head on `65354b51161aea03c7a923e9f7760bc39ca76cef`: Storage hotplug #47933380763 PASS, AI handoff #47933380933 PASS, Process inventory sibling #47933380847 PASS, HTTPD #47933380919 PASS, 802.1x #47933380792 PASS, MiniUPnP select/NFQUEUE/UDP #47933380910/#47933380744/#47933381092 PASS.
-- Process lifecycle #47933380827 failed only at `scripts/check_optware_lifecycle_lock.py:119`: the checker called undefined `function_body` (NameError). Every earlier regression and all Optware shell tests passed, including the new tri-state localtime symlink tests. This checker-only follow-up replaces that invalid extractor call with a bounded source slice; exact-head rerun is pending.
-- XY-C1 #47933380884 for production-source SHA `65354b51161aea03c7a923e9f7760bc39ca76cef` is IN_PROGRESS: firmware-input detection and host regressions passed; Build, TRX verification and artifact upload are still pending. No L3 claim until all three pass.
+- Repository: `Arlene206/padavan-4.4-2`; main before this follow-up is `4e6bb05aa56e88aa635702615dda05fa628b62e9`. Continue on `main` only. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it. Legacy PR #1 is closed and unmerged.
+- Exact-head on `65354b51161aea03c7a923e9f7760bc39ca76cef`: Storage hotplug #47933380763, AI handoff #47933380933, Process inventory #47933380847, HTTPD #47933380919, 802.1x #47933380792, and MiniUPnP select/NFQUEUE/UDP #47933380910/#47933380744/#47933381092 PASS.
+- Process lifecycle #47933380827 failed only after all Optware shell regressions passed, because the checker called undefined `function_body`. Follow-up #47933931693 is running on `4e6bb05`; review of its source revealed the slice delimiter was over-escaped before results were available. This commit removes the delimiter dependency by ending the helper slice at the following stable comment. Verify the new exact-head Process run before closing the checker task.
+- XY-C1 #47933380884 for product SHA `65354b51161aea03c7a923e9f7760bc39ca76cef` remains IN_PROGRESS after firmware-input detection and host regressions; Build, TRX verification and artifact upload pending. No L3 claim until all three pass.
 - Use one complete Git tree and one parented commit per logical slice, then update `main` with `force:false` and the expected parent SHA. Never create partial commits or force-push.
 
 ## Active task
@@ -188,9 +188,9 @@
 
 ## Exact first action for the next GPT
 
-1. Inspect the exact-head Process lifecycle run for this checker repair; verify `scripts/check_optware_lifecycle_lock.py` no longer raises NameError and its Optware localtime source contract completes PASS.
-2. Inspect exact-head Storage hotplug and AI handoff Actions. The previous 653 SHA had Storage #47933380763 PASS and AI #47933380933 PASS; verify the new commit as well.
-3. Poll XY-C1 #47933380884 for production SHA `65354b51161aea03c7a923e9f7760bc39ca76cef`. Firmware-input detection/host checks passed; require Build, TRX verification and artifact upload SUCCESS before claiming L3. Then continue a distinct caller-backed P2 storage/configuration audit. Hardware L4 remains NOT VERIFIED.
+1. Inspect the exact-head Process lifecycle run after this stable-comment checker slice. Verify shell regressions plus `check_optware_lifecycle_lock.py` complete successfully, with no NameError or missing-delimiter exception.
+2. Inspect the exact-head AI handoff, HTTPD and other siblings for this checker/handoff change; prior 653 Storage hotplug and AI handoff runs passed.
+3. Poll XY-C1 #47933380884 for production SHA `65354b51161aea03c7a923e9f7760bc39ca76cef`. Require Build, TRX verification and artifact upload SUCCESS before claiming L3. Continue a distinct caller-backed P2 storage/configuration audit; hardware L4 remains NOT VERIFIED.
 
 # Cross-session execution mandate
 

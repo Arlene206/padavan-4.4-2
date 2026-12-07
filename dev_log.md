@@ -1,3 +1,11 @@
+## 2026-12-07 — Make Optware checker helper slicing delimiter-independent
+
+- Review of the checker-only commit `4e6bb05aa56e88aa635702615dda05fa628b62e9` caught that its Python string searched for a double-escaped newline delimiter; the next exact-head run was still in progress, so no result was assumed. Replaced that search with the stable following helper comment, preserving bounded extraction without newline-escape ambiguity.
+- The previous exact-head 653 process job #47933380827 had all Optware shell regressions PASS, including the tri-state Entware timezone symlink cases, and failed only at the checker NameError from the undefined `function_body`. Exact-head Process run #47933931693 for the first checker repair is in progress at last poll; this commit triggers a fresh run that must be checked.
+- XY-C1 #47933380884 for production SHA `65354b51161aea03c7a923e9f7760bc39ca76cef` remains IN_PROGRESS at Build stage; TRX/artifact pending. No L3 claim. Backup branch unchanged; hardware L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Repair Optware localtime source-contract checker
 
 - Exact main `65354b51161aea03c7a923e9f7760bc39ca76cef`: Process lifecycle #47933380827 ran the Optware startup/teardown shell regressions successfully, including the Entware-managed symlink, external symlink, directory, regular-file and missing-file cases. It failed only after those tests because `scripts/check_optware_lifecycle_lock.py` called undefined `function_body` at line 119.
