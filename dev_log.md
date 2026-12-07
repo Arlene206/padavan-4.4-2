@@ -1,3 +1,11 @@
+## 2026-12-07 — Preserve Aria2 Android stat64 compatibility
+
+- Upstream Aria2 1.37.0 `src/a2io.h` defines `a2_struct_stat` as `struct stat64` on Android, while ordinary Linux uses `struct stat`. The new managed metadata branch passed `&a2_struct_stat` to `pinnedpath::statFile(struct stat*)`, which is not type-compatible on Android.
+- Excluded Android from the `File::fillStat` and `File::isFile` metadata callsite guards. Android therefore retains the upstream stat64 metadata behavior; Padavan's non-Android Linux target continues to use descriptor-rooted no-follow metadata. Added a host source-contract assertion for both guards.
+- Parent main: `f11287f428b64f14f7ba209ab8b62ed1ece325c7`. Exact-head fd9 path-fix run #47859314769 and timestamp-source run #47858965867 are still being checked; this compatibility slice has not run yet. MIPS/uClibc and physical-router validation remain NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Correct the fd9 metadata regression path prefix
 
 - Exact Aria2 run #47857990916 on `0c857087164a2b1b7f85a44fb6da238658ab0d99` applied both patches and completed the upstream 1.37.0 build, then failed in the fd7/fd9 metadata probe with exit 16.

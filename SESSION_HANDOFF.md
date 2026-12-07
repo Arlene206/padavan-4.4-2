@@ -3,7 +3,7 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; continue on `main` only.
-- This checkpoint is based on parent `0c857087164a2b1b7f85a44fb6da238658ab0d99` and is committed atomically with descriptor-stable Aria2 timestamp updates and a deterministic pathname-replacement race regression. At the next session start, read this file and fetch the live `main` ref once before acting.
+- This checkpoint is based on parent `f11287f428b64f14f7ba209ab8b62ed1ece325c7` and is committed atomically with the Android stat64 compatibility guard and its source-contract regression. At the next session start, read this file and fetch the live `main` ref once before acting.
 - Frozen branch `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`. Never modify, force-update, or delete it.
 - PR #1 is historical, closed and unmerged. Do not resume it.
 - For every logical multi-file change: create all blobs, create one complete tree, create one parented commit, then update `main` only with `force:false` and the exact expected SHA. Never create partial file commits or force-push.
@@ -23,7 +23,7 @@ Implemented and covered in the host workflow:
 - DHT: managed cache paths skip path-based `File::mkdirs()`; the pinned stream opener creates missing parents beneath fd7. Unmanaged DHT paths retain their ordinary directory-creation behavior.
 - Rename/removal: managed paths use `renameat`/`unlinkat` relative to pinned parent descriptors; cross-root managed rename fails closed.
 - Managed File::utime opens the leaf through the fd7/fd9 descriptor walker, validates a regular singly-linked inode, and updates that same opened inode with futimens(fd). It no longer re-resolves the leaf pathname between validation and mutation. A deterministic host probe replaces the checked pathname with an external hardlink at the futimens boundary and verifies only the original opened inode receives the timestamp.
-- Managed File metadata now routes through File::fillStat to pinnedpath::statFile, which uses descriptor-rooted fstatat(AT_SYMLINK_NOFOLLOW). This covers exists(), exists(err), isFile(), isDir(), size(), mode() and getModifiedTime(); final symlink leaves are reported as symlinks, symlinked parent components fail closed, and multiply-linked regular leaves are rejected with EPERM. The host probe pins method routing, symlink behavior and hardlink rejection under both fd7 and fd9.
+- On non-Android Linux, managed File metadata routes through File::fillStat to pinnedpath::statFile, which uses descriptor-rooted fstatat(AT_SYMLINK_NOFOLLOW). This covers exists(), exists(err), isFile(), isDir(), size(), mode() and getModifiedTime(); final symlink leaves are reported as symlinks, symlinked parent components fail closed, and multiply-linked regular leaves are rejected with EPERM. Android retains upstream stat64 metadata behavior because its a2_struct_stat is struct stat64; the helper accepts struct stat and is intentionally excluded there. The host probe pins method routing, symlink behavior and hardlink rejection under both fd7 and fd9.
 - Managed fd7/fd9 opens reject pre-existing multiply-linked regular-file leaves for read-only and writable access, and managed timestamp updates reject hardlinks. Writable truncation remains deferred until after descriptor-backed regular-file and st_nlink == 1 checks. Host regressions cover read/write/utime rejection, valid single-link writes, and fd9 download overwrite against an external hardlink sentinel.
 
 ## Exact verification history
@@ -45,7 +45,7 @@ Implemented and covered in the host workflow:
 
 ## Exact first action for the next GPT
 
-1. Fetch live main once and inspect the exact-head Aria2 1.37.0 Actions for the latest descriptor-bound timestamp commit plus the fd9 metadata path-separator correction based on parent `e4389a192985e9eb7952ca9c5b6ede922dbbc91c`. Require patch application, compilation, full path/FIFO/symlink/hardlink metadata coverage, and the deterministic futimens-boundary hardlink-replacement regression. The preceding fd7/fd9 metadata run #47857990916 built successfully but failed its fd9 probe (exit 16): the test concatenated the fd9 prefix `/proc/self/fd/9/.` without a separator, producing `.metadata-link`; the corrected arguments now insert `/`.
+1. Fetch live main once, then inspect exact-head Aria2 Actions for this Android stat64 compatibility guard. Also verify descriptor-bound timestamp commit `e4389a192985e9eb7952ca9c5b6ede922dbbc91c` (run #47858965867) and fd9 test correction `f11287f428b64f14f7ba209ab8b62ed1ece325c7` (run #47859314769); both Aria2 jobs were pending at handoff. Require patch application, Aria2 1.37.0 compilation, the full fd7/fd9 metadata regressions and deterministic futimens-boundary hardlink replacement test. The earlier fd9 metadata probe failed with exit 16 due a missing slash; f11287f fixes the test path.
 2. If a relevant job fails, inspect that exact job log and repair the observed failure. Do not infer from a parent or checker-only SHA.
 3. If PASS, continue auditing any remaining managed storage operations that cross from descriptor validation back to pathname resolution. Keep concurrent hardlink creation and privileged mount/filesystem replacement races explicit.
 4. Preserve the frozen backup and use small atomic commits on main only.

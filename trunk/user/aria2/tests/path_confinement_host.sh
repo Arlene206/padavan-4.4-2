@@ -275,6 +275,13 @@ fill_stat = function_body("int File::fillStat(")
 pinned_call = "pinnedpath::statFile(name_, &fstat)"
 if pinned_call not in fill_stat or fill_stat.find(pinned_call) > fill_stat.find("a2stat("):
     raise SystemExit("managed fillStat does not use pinned no-follow metadata")
+android_compat_guard = "!defined(__ANDROID__) && !defined(ANDROID)"
+if android_compat_guard not in fill_stat:
+    raise SystemExit("Android stat64 compatibility guard missing from File::fillStat")
+
+is_file = function_body("bool File::isFile()")
+if android_compat_guard not in is_file:
+    raise SystemExit("Android stat64 compatibility guard missing from File::isFile")
 
 methods = (
     "bool File::exists()",
