@@ -784,9 +784,9 @@ adg_process_cmdline_matches() {
   [ "$adg_cmdline_dump" = "$adg_expected_cmdline_dump" ]
 }
 
-# pidof only enumerates candidates. Bind each one to the installed binary,
-# the service's exact argument tuple and the kernel PID start_time.
-adg_read_process_start_time() {
+# Read state, flags and start_time from one validated /proc/PID/stat record.
+# The comm field is mutable through PR_SET_NAME and is not process identity.
+adg_read_process_snapshot() {
   adg_stat_pid="$1"
   adg_stat_dir="$ADG_PROC_ROOT/$adg_stat_pid"
   [ -d "$adg_stat_dir" ] || return 1
@@ -794,24 +794,124 @@ adg_read_process_start_time() {
   awk '
     NR != 1 { invalid = 1 }
     NR == 1 {
-      sub(/^.*\) /, "")
-      if (NF < 20 || $1 !~ /^[A-Za-z]$/ ||
-          $20 !~ /^[0-9]+$/ ||
-          $1 == "Z" || $1 == "X" || $1 == "x")
+      stat_line = $0
+      if (sub(/^.*\) /, "", stat_line) != 1) {
         invalid = 1
-      else
-        start_time = $20
+        next
+      }
+      count = split(stat_line, field, /[[:space:]]+/)
+      if (count < 20 ||
+          field[1] !~ /^[RSDZTtXxKWPI]$/ ||
+          field[7] !~ /^[0-9]+$/ ||
+          field[20] !~ /^[0-9]+$/) {
+        invalid = 1
+        next
+      }
+      printf "%s %s %s\n", field[1], field[7], field[20]
     }
     END {
       if (invalid || NR != 1)
         exit 1
-      print start_time
     }
   ' "$adg_stat_dir/stat" 2>/dev/null || {
     [ -d "$adg_stat_dir" ] || return 1
     return 2
   }
 }
+
+# Z/X tasks and PF_KTHREAD processes have no userspace executable image.
+# The target is Linux 4.4; PF_KTHREAD is 0x00200000.
+adg_process_has_no_userspace_image() {
+  adg_no_image_state="$1"
+  adg_no_image_flags="$2"
+  case "$adg_no_image_state" in
+    Z|X|x) return 0 ;;
+  esac
+  case "$adg_no_image_flags" in
+    ''|*[!0-9]*) return 2 ;;
+  esac
+  [ $((adg_no_image_flags & 2097152)) -ne 0 ]
+}
+
+# Revalidate a no-image observation before excluding a PID from inventory.
+# A reused PID, changed state/flags, or unreadable owner remains UNKNOWN.
+adg_confirm_no_userspace_identity() {
+  adg_confirm_pid="$1"
+  adg_confirm_state="$2"
+  adg_confirm_flags="$3"
+  adg_confirm_start="$4"
+  adg_confirm_dir="$ADG_PROC_ROOT/$adg_confirm_pid"
+  adg_confirm_snapshot="$adg_confirm_state $adg_confirm_flags $adg_confirm_start"
+
+  if adg_confirm_current=$(adg_read_process_snapshot "$adg_confirm_pid"); then
+    :
+  else
+    [ -d "$adg_confirm_dir" ] && return 2
+    return 1
+  fi
+  [ "$adg_confirm_current" = "$adg_confirm_snapshot" ] || return 2
+  if adg_process_has_no_userspace_image "$adg_confirm_state" "$adg_confirm_flags"; then
+    :
+  else
+    return 2
+  fi
+
+  if adg_confirm_uid=$(stat -c %u "$adg_confirm_dir" 2>/dev/null); then
+    :
+  else
+    [ -d "$adg_confirm_dir" ] && return 2
+    return 1
+  fi
+  case "$adg_confirm_uid" in
+    ''|*[!0-9]*) return 2 ;;
+  esac
+
+  if adg_confirm_final=$(adg_read_process_snapshot "$adg_confirm_pid"); then
+    :
+  else
+    [ -d "$adg_confirm_dir" ] && return 2
+    return 1
+  fi
+  [ "$adg_confirm_final" = "$adg_confirm_snapshot" ] || return 2
+  if adg_confirm_final_uid=$(stat -c %u "$adg_confirm_dir" 2>/dev/null); then
+    :
+  else
+    [ -d "$adg_confirm_dir" ] && return 2
+    return 1
+  fi
+  [ "$adg_confirm_final_uid" = "$adg_confirm_uid" ] || return 2
+
+  if adg_confirm_last=$(adg_read_process_snapshot "$adg_confirm_pid"); then
+    :
+  else
+    [ -d "$adg_confirm_dir" ] && return 2
+    return 1
+  fi
+  [ "$adg_confirm_last" = "$adg_confirm_snapshot" ] || return 2
+  if adg_process_has_no_userspace_image "$adg_confirm_state" "$adg_confirm_flags"; then
+    return 0
+  fi
+  return 2
+}
+
+# pidof only enumerates candidates. Bind each one to the installed binary,
+# the service's exact argument tuple and the kernel PID start_time.
+adg_read_process_start_time() {
+  adg_stat_summary=$(adg_read_process_snapshot "$1") || return $?
+  set -- $adg_stat_summary
+  [ "$#" -eq 3 ] || return 2
+  case "$1" in
+    Z|X|x) return 2 ;;
+  esac
+  if adg_process_has_no_userspace_image "$1" "$2"; then
+    return 2
+  else
+    adg_stat_image_status=$?
+    [ "$adg_stat_image_status" -eq 1 ] || return 2
+  fi
+  printf '%s\n' "$3"
+}
+
 
 adg_process_identity() {
   adg_identity_pid="$1"
@@ -913,57 +1013,38 @@ adg_process_scan_once() {
     [ -d "$adg_scan_dir" ] || continue
     adg_scan_numeric_found=1
 
-    # /proc/PID/stat has a parenthesized comm field that may contain spaces
-    # or ')'. Parse from the final ") " delimiter and validate fixed fields.
-    adg_scan_summary=$(awk -v expected_pid="$adg_scan_pid" '
-      NR != 1 { invalid = 1; next }
-      NR == 1 {
-        prefix = expected_pid " ("
-        if (index($0, prefix) != 1) {
-          invalid = 1
-          next
-        }
-        tail = substr($0, length(prefix) + 1)
-        close_pos = 0
-        for (i = length(tail); i >= 1; i--) {
-          if (substr(tail, i, 2) == ") ") {
-            close_pos = i
-            break
-          }
-        }
-        if (!close_pos) {
-          invalid = 1
-          next
-        }
-        comm = substr(tail, 1, close_pos - 1)
-        rest = substr(tail, close_pos + 2)
-        count = split(rest, field, /[[:space:]]+/)
-        if (count < 20 ||
-            field[1] !~ /^[RSDZTtXxKWPI]$/ ||
-            field[20] !~ /^[0-9]+$/) {
-          invalid = 1
-          next
-        }
-        if (comm != "AdGuardHome" || field[1] ~ /^[ZXx]$/)
-          print "OTHER"
-        else
-          print field[1], field[20]
-      }
-      END {
-        if (invalid || NR != 1)
-          exit 1
-      }
-    ' "$adg_scan_dir/stat" 2>/dev/null) || {
-      [ -d "$adg_scan_dir" ] || continue
-      return 2
-    }
-    case "$adg_scan_summary" in
-      OTHER) continue ;;
-      '') return 2 ;;
-    esac
-
+    # comm is mutable via PR_SET_NAME. Inspect every userspace process and
+    # identify this daemon only by executable plus exact NUL-delimited argv.
+    if adg_scan_summary=$(adg_read_process_snapshot "$adg_scan_pid"); then
+      :
+    else
+      adg_scan_stat_status=$?
+      case "$adg_scan_stat_status" in
+        1) continue ;;
+        *) return 2 ;;
+      esac
+    fi
     set -- $adg_scan_summary
-    adg_scan_start="$2"
+    [ "$#" -eq 3 ] || return 2
+    adg_scan_state="$1"
+    adg_scan_flags="$2"
+    adg_scan_start="$3"
+
+    if adg_process_has_no_userspace_image "$adg_scan_state" "$adg_scan_flags"; then
+      if adg_confirm_no_userspace_identity "$adg_scan_pid" \
+         "$adg_scan_state" "$adg_scan_flags" "$adg_scan_start"; then
+        continue
+      else
+        adg_no_image_status=$?
+        case "$adg_no_image_status" in
+          1) continue ;;
+          *) return 2 ;;
+        esac
+      fi
+    else
+      adg_no_image_status=$?
+      [ "$adg_no_image_status" -eq 1 ] || return 2
+    fi
     if adg_candidate_start=$(adg_process_identity "$adg_scan_pid" "$adg_scan_start"); then
       [ "$adg_candidate_start" = "$adg_scan_start" ] || return 2
       if [ -n "$adg_process_pids" ]; then

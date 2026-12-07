@@ -22,10 +22,19 @@ fail() {
   exit 1
 }
 
-write_stat() {
-  printf '%s (AdGuardHome) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 %s\n' \
-    "$1" "${2:-90}" > "$ADG_PROC_ROOT/$1/stat"
+write_stat_named() {
+  printf '%s (%s) %s 1 2 3 4 5 %s 7 8 9 10 11 12 13 14 15 16 17 18 %s\n' \
+    "$1" "$2" "$3" "$4" "$5" > "$ADG_PROC_ROOT/$1/stat"
 }
+
+write_stat() {
+  if [ "$#" -ge 2 ]; then
+    write_stat_named "$1" AdGuardHome S 6 "$2"
+  else
+    write_stat_named "$1" AdGuardHome S 6 90
+  fi
+}
+
 
 write_stat 123 90
 ln -s "$ADG_EXECUTABLE" "$ADG_PROC_ROOT/123/exe"
@@ -35,6 +44,9 @@ printf '%s\000-c\000%s\000-w\000%s\000-v\000' \
 # Import the exact argv validator together with the identity and procfs helpers.
 sed -n \
   -e '/^adg_process_cmdline_matches() {$/,/^}/p' \
+  -e '/^adg_read_process_snapshot() {$/,/^}/p' \
+  -e '/^adg_process_has_no_userspace_image() {$/,/^}/p' \
+  -e '/^adg_confirm_no_userspace_identity() {$/,/^}/p' \
   -e '/^adg_read_process_start_time() {$/,/^}/p' \
   -e '/^adg_process_identity() {$/,/^}/p' \
   -e '/^adg_process_scan_once() {$/,/^}/p' \
@@ -106,6 +118,16 @@ readlink() {
   return 127
 }
 stat() {
+  if [ "$#" -eq 3 ] && [ "$1" = "-c" ] && [ "$2" = "%u" ]; then
+    /usr/bin/stat "$@"
+    return $?
+  fi
+  if [ "$#" -eq 3 ] && [ "$1" = "-c" ] && [ "$2" = "%N" ] &&
+     [ "$3" = "$ADG_PROC_ROOT/124/exe" ]; then
+    adg_exe_target=$(/usr/bin/readlink "$3") || return 2
+    printf "'%s' -> '%s'\n" "$3" "$adg_exe_target"
+    return 0
+  fi
   if [ "$#" -eq 3 ] && [ "$1" = "-c" ] && [ "$2" = "%N" ] &&
      [ "$3" = "$ADG_PROC_ROOT/123/exe" ]; then
     adg_exe_lookups=$(cat "$ADG_TEST_EXE_LOOKUP_COUNT") || return 2
@@ -207,11 +229,23 @@ echo "AdGuardHome process identity uses BusyBox stat %N without the disabled app
 
 # Process inventory must work when ash omits CONFIG_ASH_CMDCMD. ls, awk and
 # grep remain external applets and are validated by their real invocations.
+# A daemon may change its task comm (PR_SET_NAME). It must still be
+# discovered by executable identity and exact argv, while zombies/kernel
+# threads are excluded only after a stable no-userspace procfs snapshot.
+mkdir -p "$ADG_PROC_ROOT/124" "$ADG_PROC_ROOT/125" "$ADG_PROC_ROOT/126"
+write_stat_named 124 'renamed worker)' S 6 94
+ln -s "$ADG_EXECUTABLE" "$ADG_PROC_ROOT/124/exe"
+printf '%s\000-c\000%s\000-w\000%s\000-v\000' \
+  "AdGuardHome" "$ADG_CONFIG_FILE" "$ADG_WORKDIR" > "$ADG_PROC_ROOT/124/cmdline"
+write_stat_named 125 'kworker/0:1' S 2097152 95
+write_stat_named 126 'retired service' Z 6 96
 (
   command() { return 127; }
   adg_process_scan_once 123 || fail "process scan required the optional command builtin"
-  [ "$adg_process_pids" = 123 ] || fail "process scan lost the exact daemon PID without command builtin"
+  [ "$adg_process_pids" = "123 124" ] ||
+    fail "procfs scan trusted mutable comm or failed to skip validated kernel/zombie tasks: $adg_process_pids"
 )
+echo "AdGuardHome procfs inventory ignores mutable comm and safely excludes no-image tasks: PASS"
 
 # Lifecycle locking also invokes flock directly and reports a genuinely
 # missing applet immediately instead of waiting through the contention timeout.
