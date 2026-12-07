@@ -1,3 +1,12 @@
+## 2026-12-07 — Create Aria2 helper descriptors atomically with CLOEXEC
+
+- The pinned walker previously opened or duplicated transient directory/file descriptors and then set `FD_CLOEXEC` with a separate `fcntl(F_SETFD)`. A concurrent fork/exec in that window could inherit an internal descriptor, leak a service-root traversal handle into a child, or prolong access to a storage inode.
+- Use `O_CLOEXEC` on each `openat()` and `F_DUPFD_CLOEXEC` for fd7/fd9 duplication. The service's original fd7/fd9 descriptors remain intentionally inherited; only short-lived helper descriptors are atomically close-on-exec.
+- Extend the host source contract to reject the non-atomic pattern and inspect `FD_CLOEXEC` on a returned managed file descriptor. The exact-head Aria2 workflow also cross-links the helper against the shipped MIPS/uClibc toolchain.
+- Parent main: `472d02d5a00f5eec934605faba2d9da38aa0a935`. Exact-head Aria2 host and MIPS/uClibc Actions are pending. Full firmware/TRX and physical-router validation remain NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Correct the PinnedPath new-file hunk length
 
 - Exact-head Aria2 run `#47863798915` for `944a7a693d92382ba752db046a1c153598b250d0` failed during compilation, before any host regressions ran. The compiler reported an unterminated `#if` / include guard in generated `PinnedPath.h`.

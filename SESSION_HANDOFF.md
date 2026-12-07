@@ -3,7 +3,7 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; continue on `main` only.
-- This checkpoint is based on parent `53a4571cd05935156cc7b6731f0a465fbe349bb6`; it adds a cross-link smoke test against the repository's published MIPS/uClibc toolchain. At the next session start, read this file and fetch live `main` once before acting.
+- This checkpoint continues from parent `472d02d5a00f5eec934605faba2d9da38aa0a935`, which corrects the pinned-root patch hunk count after the fd7/fd9 alias change. This slice removes the non-atomic CLOEXEC window from transient pinned-helper descriptors. At the next session start, read this file and fetch live `main` once before acting.
 - Frozen branch `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`. Never modify, force-update, or delete it.
 - PR #1 is historical, closed and unmerged. Do not resume it.
 - For every logical multi-file change: create all blobs, create one complete tree, create one parented commit, then update `main` only with `force:false` and the exact expected SHA. Never create partial file commits or force-push.
@@ -25,6 +25,7 @@ Implemented and covered in the host workflow:
 - Managed File::utime opens the leaf through the fd7/fd9 descriptor walker, validates a regular singly-linked inode, and updates that same opened inode with futimens(fd). It no longer re-resolves the leaf pathname between validation and mutation. A deterministic host probe replaces the checked pathname with an external hardlink at the futimens boundary and verifies only the original opened inode receives the timestamp.
 - On non-Android Linux, managed File metadata routes through File::fillStat to pinnedpath::statFile, which uses descriptor-rooted fstatat(AT_SYMLINK_NOFOLLOW). This covers exists(), exists(err), isFile(), isDir(), size(), mode() and getModifiedTime(); final symlink leaves are reported as symlinks, symlinked parent components fail closed, and multiply-linked regular leaves are rejected with EPERM. Android retains upstream stat64 metadata behavior because its a2_struct_stat is struct stat64; the helper accepts struct stat and is intentionally excluded there. The host probe pins method routing, symlink behavior and hardlink rejection under both fd7 and fd9. Descriptor-root aliases ending in `/.` are normalized to the pinned root for metadata queries; writable parent walks reject the root itself with EISDIR.
 - Managed fd7/fd9 opens reject pre-existing multiply-linked regular-file leaves for read-only and writable access, and managed timestamp updates reject hardlinks. Writable truncation remains deferred until after descriptor-backed regular-file and st_nlink == 1 checks. Host regressions cover read/write/utime rejection, valid single-link writes, and fd9 download overwrite against an external hardlink sentinel.
+- Transient helper descriptors use atomic `O_CLOEXEC` on `openat()` and `F_DUPFD_CLOEXEC` when duplicating fd7/fd9; the original service roots remain inherited intentionally. This closes the fork/exec window created by post-open `fcntl(F_SETFD)`.
 
 ## Exact verification history
 
@@ -40,6 +41,10 @@ Implemented and covered in the host workflow:
 - `0853834e22b2049d3ac444aee0dbaa2ea735320a`: added Android stat64 guards and source-contract assertions. Exact-head Aria2 host run #47859844692 passed; all six sibling workflows passed: #47859844675, #47859845306, #47859844813, #47859844795, #47859845068, #47859844838. This was Linux host CI/source-contract validation, not an Android SDK or MIPS target build.
 - Toolchain audit: the checked-in `toolchain/samples/mipsel-linux-uclibc/crosstool.config` selects uClibc-ng 1.0.51, MIPS32r2 little-endian and Linux 4.4 headers. uClibc-ng 1.0.51 implements `futimens()` through `utimensat(fd, NULL, times, 0)`; the MIPS 4.4 syscall header defines `__NR_utimensat`. Aria2's `AC_USE_SYSTEM_EXTENSIONS` enables the X/Open 2008 declaration. The new cross-link job checks these symbols against the published toolchain artifact.
 - The earlier run #47857990916 on `0c857087164a2b1b7f85a44fb6da238658ab0d99` had the same missing fd9 separator and is superseded by the passing `f11287f` exact-head run.
+- Exact head `f17ec0fd9050fa4652e53eea69e7f43037ac8ab5`: Aria2 run #47862450164 PASS (patch application, upstream 1.37.0 compile, full host download/path-confinement suite, and the published MIPS/uClibc helper link); Process inventory #47862450078 and AI handoff #47862450158 PASS, as did the MiniUPnP and 802.1x siblings.
+- Exact head `f2207cbc85f7d367b1454e35603e7b66e34983cd`: root-alias normalization; Aria2 run #47863606899 remained IN_PROGRESS at checkpoint preparation.
+- Exact head `944a7a693d92382ba752db046a1c153598b250d0`: Aria2 run #47863798915 FAILED at compile because the new-file hunk count was short; main `472d02d5a00f5eec934605faba2d9da38aa0a935` corrects it. Its exact-head Aria2 run #47864256676 was IN_PROGRESS during this checkpoint; Process inventory #47864256670 was also pending, while AI #47864256533 and the MiniUPnP/802.1x siblings had passed.
+- Atomic CLOEXEC follow-up is the current source/test slice based on `472d02d5a00f5eec934605faba2d9da38aa0a935`; inspect its own exact-head Actions before treating the change as validated.
 - L3 MIPS/uClibc firmware build: NOT VERIFIED. L4 physical router and mounted-filesystem behavior: NOT VERIFIED.
 
 ## Verification boundary
@@ -50,7 +55,7 @@ Implemented and covered in the host workflow:
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head Aria2 Actions for the pinned-root metadata fix. The immediate parent `944a7a693d92382ba752db046a1c153598b250d0` failed at compile because the new-file patch hunk declared 419 lines but contains 421; this commit corrects the hunk count. Require patch/compile, fd7/fd9 root `fstat` checks, EISDIR parent checks, all confinement tests and MIPS/uClibc link.
+1. Fetch live main once and inspect exact-head Aria2 Actions for atomic CLOEXEC creation and the fd7/fd9 root-alias regression. Require patch application/compile, the `O_CLOEXEC`/`F_DUPFD_CLOEXEC` source contract, returned-fd `FD_CLOEXEC` regression, root metadata identity/EISDIR checks, all existing confinement tests, and the MIPS/uClibc helper link check.
 2. If a relevant job fails, inspect its exact log and correct the demonstrated issue; do not infer from a parent SHA.
 3. On PASS, continue the managed-storage audit without repeating metadata, timestamp, hardlink, symlink, FIFO or parser regressions already covered.
 4. Preserve the frozen backup and use small atomic commits on main only. Full firmware/TRX and physical-router validation remain NOT VERIFIED.

@@ -249,7 +249,7 @@ fi
 
 # All File metadata accessors share fillStat(). Keep managed metadata on the
 # descriptor-rooted fstatat(AT_SYMLINK_NOFOLLOW) path rather than stat(2).
-python3 - "$ARIA2_SOURCE_DIR/File.cc" "$ARIA2_SOURCE_DIR/AbstractDiskWriter.cc" <<'PY'
+python3 - "$ARIA2_SOURCE_DIR/File.cc" "$ARIA2_SOURCE_DIR/AbstractDiskWriter.cc" "$ARIA2_SOURCE_DIR/PinnedPath.h" <<'PY'
 import sys
 
 source = open(sys.argv[1], encoding="utf-8").read()
@@ -332,6 +332,15 @@ if disk_writer_source.count(linux_pinned_guard) != 3:
 print("Aria2 pinned download opener Linux platform guard: PASS")
 
 print("Aria2 pinned download opener shared-walker routing: PASS")
+
+pinned_path_source = open(sys.argv[3], encoding="utf-8").read()
+if pinned_path_source.count("O_CLOEXEC") != 3:
+    raise SystemExit("managed openat descriptors are not created atomically CLOEXEC")
+if pinned_path_source.count("F_DUPFD_CLOEXEC") != 1:
+    raise SystemExit("managed root descriptor duplication is not atomically CLOEXEC")
+if "setCloseOnExec" in pinned_path_source or "dup(rootFd)" in pinned_path_source:
+    raise SystemExit("non-atomic managed descriptor CLOEXEC setup remains")
+print("Aria2 pinned helper atomic CLOEXEC source contract: PASS")
 
 print("Aria2 managed metadata accessor routing: PASS")
 PY
@@ -510,6 +519,11 @@ int main(int argc, char** argv)
     fd = aria2::pinnedpath::openFile(
         argv[3], O_WRONLY | O_TRUNC, 0600, false);
     if (fd < 0) return 8;
+    const int descriptorFlags = fcntl(fd, F_GETFD);
+    if (descriptorFlags < 0 || (descriptorFlags & FD_CLOEXEC) == 0) {
+        close(fd);
+        return 14;
+    }
     if (write(fd, "ok", 2) != 2) {
         close(fd);
         return 9;
