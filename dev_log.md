@@ -1,3 +1,11 @@
+## 2026-12-07 — Align Aria storage source contract with optional log descriptor
+
+- USB #47793655425 on `7e6aacbe166754290ccfa29b6ac534a33d90f202` reached the Aria storage shell regression after the descriptor helper, process identity and other preceding storage tests passed. The static test failed because its exec-line selector still required a literal `aria2.log`, while the launcher now passes `aria_log_leaf` and `aria_file_owner`. A separate adjacent assertion was updated in #753c0eb, but this stale exec contract remained.
+- Update the exec source assertion and expected token list for `aria_select_log_file_descriptor`, optional `aria_log_leaf` and owner mode. The broad USB workflow already watches this test file.
+- Parent `753c0eb3f0bb7962cc72b6e2cbfb6f76bb645d3d`; USB #47794184151 was still running. No implementation behavior changes in this test-only follow-up, and no target build/router validation is claimed.
+
+---
+
 ## 2026-12-07 17:40 CST (UTC+8) — Export host applet hook callbacks with standalone C linkage
 
 - Static review of the new synchronization callback found its definitions used BusyBox's `UNUSED_PARAM` macro and `static` linkage, while the shared header intentionally declares externally linked test callbacks. The standalone host CLI includes no BusyBox header, so neither assumption is valid.
