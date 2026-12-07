@@ -3,10 +3,13 @@
 ## Current repository state
 
 - Repository: Arlene206/padavan-4.4-2; active development remains on main.
-- Latest reviewed main parent for this workflow-contract repair: 75ddd30563ebb9caa1a3b0620dae02cc2a12bb43. This commit fixes duplicated push/pull-request path filters and records the exact-head CI outcome; no product C source changed.
+- Main baseline before the current Aria startup integration-test repair: `e70d13bbf607a1c8ac7a563eee7ef814b2289c3a`. Aria's no-follow leaf implementation is already integrated through the storage-gated `/sbin/storage_file` applet; this slice brings the broader launcher startup fixture forward to execute that same C helper instead of relying on the removed pathname-only operations.
 - Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains at 72f4f157a084f8184b9597ca5bf334b8080e5807, unchanged. PR #1 remains closed; do not use the backup as a development branch.
 - The descriptor-relative storage_tree_permissions walker and its storage-gated rc applet are integrated. The applet helper is at file scope before main(); the launchers call it through inherited directory descriptors. Its host regression covers nested permission updates, symlink/hardlink containment, invalid roots and a deterministic directory-to-symlink race.
 - This slice corrects stale CI source contracts: Aria's test now locates the descriptor-safe permissions call rather than the removed recursive chmod -R; RC-main checkers now match the complete int\nmain(...) signature so they do not mistake storage_tree_permissions_main(...) for the actual entry point.
+- Exact source SHA `ed9ca716512539bf722acc63bf7c0f3a63ff0d11`: Storage file leaf no-follow #47789326930 failed compile because the C regression omitted `<sys/wait.h>`; fixed in `b2ef4ae6bb3ff620c0e95eba92c2156859f46302`. USB #47789326908 then exposed a stale Aria shell test invoking deleted `aria_validate_file_path`.
+- Exact source SHA `b2ef4ae6bb3ff620c0e95eba92c2156859f46302`: focused file-leaf sanitizer #47789495936, Process inventory #47789495976, HTTPD #47789496016, NVRAM transaction #47789496120 and XY-C1 host validation #47789495977 passed.
+- Subsequent USB failures were isolated to stale test contracts: #47790160318 selected the post-create config-presence check; #47790501883 asserted textual order between a function body and its later runtime invocation; #47790710446 reached launcher startup and failed because the fixture lacked the new `/sbin/storage_file` applet adapter. The first two were corrected by main commits `d3f76f4765118518b5b89c3d52f72f00559a3658` and `e70d13bbf607a1c8ac7a563eee7ef814b2289c3a`; the third is the current test-integration fix and must be retested on its resulting SHA.
 - No physical router or local MIPS/uClibc firmware toolchain is available. Do not claim router L4 or a production firmware build without exact evidence.
 
 ## Historical completed source slice
@@ -23,7 +26,7 @@
 
 - Aria's managed root is pinned on fd 8; its config directory is pinned on fd 7 and downloads directory on fd 9. The volume root is checked through fd 6. POSIX-shell-compatible descriptor numbers are intentional; fd 10 is reserved by dash/ash script execution.
 - The shared recursive permission operation is now /sbin/storage_tree_permissions 9 - 777 for Aria downloads, with equivalent descriptor-relative helper calls integrated for Transmission. Do not reintroduce pathname-recursive chmod -R or chown -R.
-- Remaining production issue: Aria file-leaf check-then-use races for aria2.conf, incomplete.lst, aria2.rpc-secret, staging files and log paths. Replace unsafe leaf operations with no-follow, descriptor-relative open/create and atomic publication while preserving existing defaults, RPC authentication behavior and mode-0600 secret handling. Add symlink-replacement and daemon read/write regressions.
+- The Aria file-leaf hardening implementation is in main: config/session/secret/log leaves use the storage-gated C applet with no-follow descriptor-relative opens, atomic create/publish and inherited config/session/log descriptors 3–5. The C regression covers symlink/hard-link refusal, open and publication races, and child FD read/write. The startup integration fixture is being moved to the same C helper in this slice; its Actions result is the acceptance gate.
 - Transmission's remaining file-leaf usage should be audited separately after the Aria slice. Physical-router behavior remains unverified.
 
 ## Verification boundary
@@ -46,6 +49,6 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Exact first action for the next GPT
 
-1. Read the live main ref and inspect exact-SHA push Actions for USB storage, wireless radio, WAN route, HTTPD security, process inventory/lifecycle and XY-C1. Confirm all repaired checker steps reach PASS; inspect any new failure logs instead of assuming these fixes are sufficient.
-2. Continue Aria file-leaf hardening: inventory every read/create/replace path for aria2.conf, incomplete.lst, aria2.rpc-secret and log files, then implement no-follow descriptor-relative operations and race regressions.
-3. Keep the backup branch unchanged. Do not claim L3 until Build, TRX verification and artifact upload all pass on one exact production SHA; physical-router L4 remains unverified.
+1. Inspect exact-head USB storage and Process inventory Actions for the latest main. The previous USB run #47790710446 failed because `storage_app_start_status.sh` still expected the old pathname helper and did not provide `/sbin/storage_file`; the current commit adds a host CLI wrapper around the same `storage_file_ops.h` functions. Do not mark this repaired until the full USB workflow reaches PASS.
+2. After integration tests pass, correct the production compatibility gap: `aria.sh` unconditionally forces `--log=/proc/self/fd/5` and the C exec helper always opens/chowns `aria2.log`, which can override a custom `log=` setting and change ownership in HTTPS root mode. Preserve configured logging and root-mode owner semantics with focused regressions.
+3. Audit that start-stop-daemon preserves fds 3–5 after `-c nobody`; validate target GNU89/uClibc compilation only with a real configured cross toolchain. The frozen backup stays unchanged; no L3/L4 claim without evidence.

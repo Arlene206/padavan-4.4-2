@@ -15,6 +15,7 @@ ARIA_START_STATUS_SOURCE="$TMP_DIR/aria-start-status-source.sh"
 sed -e 's|if ! aria_require_storage_root; then|if false; then|' \
     -e 's|if ! aria_pin_start_directories; then|if ! aria_test_storage_pin; then|' \
     -e "s|/sbin/storage_tree_permissions|$STUB_DIR/storage_tree_permissions|g" \
+    -e "s|/sbin/storage_file|$STUB_DIR/storage_file|g" \
     "$ARIA_SRC" > "$ARIA_START_STATUS_SOURCE"
 ARIA_START_STATUS_SRC="$TMP_DIR/aria-start-status-full.sh"
 {
@@ -56,6 +57,10 @@ render_transmission_launcher()
 	    "$TRANSMISSION_SRC" > "$transmission_output"
 }
 mkdir -p "$STUB_DIR" "$TMP_DIR/aria/config" "$TMP_DIR/Downloads"
+"${CC:-cc}" -std=gnu89 -Wall -Wextra -Werror \
+    -I "$ROOT_DIR/trunk/user/rc/src" \
+    "$ROOT_DIR/trunk/user/rc/src/tests/storage_file_ops_test_cli.c" \
+    -o "$STUB_DIR/storage_file"
 prepare_transmission_root "$TMP_DIR/transmission"
 mkdir -p "$TMP_DIR/transmission/config" "$TMP_DIR/transmission/incomplete" \
 	"$TMP_DIR/transmission/watch"
@@ -886,6 +891,12 @@ run_aria_config_failure()
 			exit 1
 		}
 	done
+	for storage_tmp in "$failure_root"/config/.storage-file-*.tmp; do
+		[ ! -e "$storage_tmp" ] || {
+			echo "Aria left a descriptor-relative storage staging file after $phase failure" >&2
+			exit 1
+		}
+	done
 }
 run_aria_config_failure "config-write" 9 0
 run_aria_config_failure "config-rename" 0 9
@@ -940,6 +951,12 @@ run_aria_config_migration()
 			exit 1
 		}
 	done
+	for storage_tmp in "$migration_config_dir"/.storage-file-*.tmp; do
+		[ ! -e "$storage_tmp" ] || {
+			echo "Aria left a descriptor-relative RPC staging file" >&2
+			exit 1
+		}
+	done
 }
 run_aria_config_concurrency()
 {
@@ -989,6 +1006,12 @@ run_aria_config_concurrency()
 	for tmp_config in "$config_dir"/aria2.conf.tmp.*; do
 		[ ! -e "$tmp_config" ] || {
 			echo "Concurrent Aria start left a temporary config" >&2
+			exit 1
+		}
+	done
+	for storage_tmp in "$config_dir"/.storage-file-*.tmp; do
+		[ ! -e "$storage_tmp" ] || {
+			echo "Concurrent Aria start left a descriptor-relative staging file" >&2
 			exit 1
 		}
 	done

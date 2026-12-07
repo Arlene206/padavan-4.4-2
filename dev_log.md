@@ -1,3 +1,11 @@
+## 2026-12-07 17:34 CST (UTC+8) — Run Aria startup regression through the descriptor file applet
+
+- USB storage #47790710446 on `e70d13bbf607a1c8ac7a563eee7ef814b2289c3a` passed directory/symlink and Aria process-identity checks, then failed in the shared startup-status suite: its fixture rewrote the permission applet path but still left `/sbin/storage_file` unresolved. The new Aria launcher correctly uses this C applet for session/config/secret/log file leaves, so pathname-only stubs are no longer a valid integration fixture.
+- Add a host CLI adapter that calls the production `storage_file_ops.h` functions, rewrite the launcher applet path in the fixture, retain explicit create/publish failure injection, and assert no `.storage-file-*.tmp` staging artifacts survive failures or concurrent startup. Add the adapter source to both USB workflow path filters.
+- Parent main: `e70d13bbf607a1c8ac7a563eee7ef814b2289c3a`. The focused C helper sanitizer passed on `b2ef4ae6bb3ff620c0e95eba92c2156859f46302`; the full USB workflow for this correction is pending after commit. No local target build or physical-router result is claimed.
+
+---
+
 ## 2026-12-07 17:16 CST (UTC+8) — Remove duplicate storage workflow path filters
 
 - USB storage #47785470290 on exact SHA 75ddd30563ebb9caa1a3b0620dae02cc2a12bb43 passed descriptor walker sanitizer, storage/NFS, Aria and Transmission directory/symlink and launcher status tests, then failed the workflow's own watched-path contract at its 499th Python line. The validator requires every watched path exactly once in both push and pull_request filters; rc.c appeared twice in each filter after an earlier insertion, so the assertion failed before the caller-graph checks.
