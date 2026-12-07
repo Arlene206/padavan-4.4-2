@@ -45,6 +45,7 @@
 #include <disk_share.h>
 
 #include "rc.h"
+#include "rc_child_signal_reset_policy.h"
 #include "config_file_sync.h"
 #include "service_start_status.h"
 #include "detached_daemon_start_policy.h"
@@ -497,7 +498,7 @@ start_usb_printer_daemon(char *const argv[], const char *process_name,
 {
 	int exec_pipe[2];
 	int pipe_flags, exec_error = 0, read_error = 0, saved_error;
-	int scan_error = 0, start_status;
+	int scan_error = 0, start_status, signal_reset_status;
 	pid_t child;
 	size_t received = 0, written = 0;
 	enum process_presence presence;
@@ -566,6 +567,14 @@ start_usb_printer_daemon(char *const argv[], const char *process_name,
 	}
 	if (child == 0) {
 		close(exec_pipe[0]);
+		signal_reset_status = rc_child_signal_reset_status();
+		if (signal_reset_status != 0) {
+			exec_error = signal_reset_status;
+			(void)usb_printer_exec_pipe_write_status(
+				exec_pipe[1], &exec_error, sizeof(exec_error), &written,
+				usb_printer_exec_pipe_write_syscall, NULL);
+			_exit(127);
+		}
 		execv(argv[0], argv);
 		exec_error = errno;
 		(void)usb_printer_exec_pipe_write_status(

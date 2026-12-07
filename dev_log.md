@@ -1,3 +1,11 @@
+## 2026-12-07 — Extend PID 1 signal reset to USB printer daemon forks
+
+- Further caller inspection found `services_usb.c::start_usb_printer_daemon()` also forks directly from PID 1's deferred USB-printer startup path and immediately execs u2ec/lpd/p910nd. Like the Optware workers, that child inherited PID 1's blocked signal mask, so shutdown signals could remain pending in the daemon.
+- Added the shared `rc_child_signal_reset_status()` call before `execv()`. If reset fails, the child reports the errno through the existing close-on-exec pipe and exits; the parent follows its existing failed-exec reaping/rollback path.
+- Extended the USB storage source contract to require the reset before exec and the shared policy include. The fork regression still covers inherited blocked mask and custom SIGTERM disposition; its local GNU89 compile/run passed. Exact storage/XY actions for the combined source tree are required.
+
+---
+
 ## 2026-12-07 — Restore Samba child-wait include contract after signal-helper integration
 
 - Exact Samba run #47765956443 on `419fc8c6d13b4f13859f85c8558c10e74564f57a` failed only at `check_samba_child_wait.py`, which requires the adjacent `rc_io_retry_policy.h` and `samba_child_wait_policy.h` includes.
