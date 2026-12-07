@@ -153,4 +153,20 @@ grep -F 'transmission_require_storage_root || return 1' "$SCRIPT" >/dev/null ||
     fail "func_start bypasses the managed storage-root check"
 grep -F 'transmission_pin_start_directories || return 1' "$SCRIPT" >/dev/null ||
     fail "func_start bypasses child directory descriptor pinning"
-echo "Transmission managed media link validation and descriptor pinning: PASS"
+pin_line=$(grep -n -F 'transmission_pin_start_directories || return 1' "$SCRIPT" | cut -d: -f1)
+lock_line=$(grep -n -F 'if ! chmod 700 "$DIR_CFG"; then' "$SCRIPT" | cut -d: -f1)
+settings_line=$(grep -n -F '"$TRANSMISSION_FILE_OPS" exists 5 settings.json' "$SCRIPT" | head -n 1 | cut -d: -f1)
+log_line=$(grep -n -F '"$TRANSMISSION_FILE_OPS" exec-leaf 8 transmission.log' "$SCRIPT" | cut -d: -f1)
+[ -n "$pin_line" ] && [ -n "$lock_line" ] && [ -n "$settings_line" ] && [ -n "$log_line" ] ||
+    fail "missing pinned config/settings/log operations"
+[ "$pin_line" -lt "$lock_line" ] && [ "$lock_line" -lt "$settings_line" ] && [ "$settings_line" -lt "$log_line" ] ||
+    fail "config directory must be locked after pinning and before leaf validation/launch"
+grep -F "stat -L -c '%a' \"$DIR_CFG\"" "$SCRIPT" >/dev/null ||
+    fail "effective config directory mode is not verified"
+grep -F -- '-e /proc/self/fd/3' "$SCRIPT" >/dev/null ||
+    fail "Transmission log is not opened through its inherited descriptor"
+if grep -F 'if [ -L "$CONFIG_FILE" ]' "$SCRIPT" >/dev/null ||
+   grep -F '"${DIR_LINK}/transmission.log"' "$SCRIPT" >/dev/null; then
+    fail "path-only Transmission settings/log leaf access returned"
+fi
+echo "Transmission managed root, settings leaf and log descriptor validation: PASS"

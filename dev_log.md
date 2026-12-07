@@ -1,3 +1,12 @@
+## 2026-12-07 — Lock Transmission settings directory and validate settings leaf through storage_file
+
+- Main `2ed7b22e72213ca286b863f292fd1fbb372cdfb3` contains the Transmission log-leaf hardening through `storage_file exec-leaf`, which opens the no-follow log inode and passes it to the daemon via fd3. Aria checker follow-ups `b80fd5772efa89a736737e71336fac5832ed48f6` and `2ed7b22e72213ca286b863f292fd1fbb372cdfb3` replaced stale pathname-only expectations with descriptor applet assertions; their exact-SHA Process inventory and HTTPD runs were still in progress.
+- Transmission still reopens `settings.json` by pathname. Lock the pinned config directory to mode 0700 before any settings leaf access; verify effective mode with `stat -L` and fail closed if the medium ignores chmod. Replace path-based `-L/-f` validation with no-follow, single-link `storage_file exists 5 settings.json`, treating only status 1 as absence.
+- Add host integration coverage for settings symlink/hardlink refusal, a config-directory chmod failure and successful mode retention, plus source-order assertions. This closes the external directory replacement window around Transmission's later pathname open.
+- No production MIPS/uClibc target build or physical-router result is claimed.
+
+---
+
 ## 2026-12-07 — Align Aria storage source contract with optional log descriptor
 
 - USB #47793655425 on `7e6aacbe166754290ccfa29b6ac534a33d90f202` reached the Aria storage shell regression after the descriptor helper, process identity and other preceding storage tests passed. The static test failed because its exec-line selector still required a literal `aria2.log`, while the launcher now passes `aria_log_leaf` and `aria_file_owner`. A separate adjacent assertion was updated in #753c0eb, but this stale exec contract remained.

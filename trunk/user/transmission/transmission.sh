@@ -542,6 +542,22 @@ func_start()
 	# been read successfully; failed NVRAM must not mutate storage paths.
 	transmission_pin_start_directories || return 1
 
+	# Transmission reopens settings.json during startup and shutdown. Lock the
+	# pinned config directory before checking or generating that leaf so an
+	# untrusted volume user cannot replace it between validation and open.
+	if ! chmod 700 "$DIR_CFG"; then
+		transmission_start_fail "cannot lock config directory"
+		return 1
+	fi
+	transmission_config_mode=$(stat -L -c '%a' "$DIR_CFG") || {
+		transmission_start_fail "cannot verify config directory permissions"
+		return 1
+	}
+	if [ "$transmission_config_mode" != 700 ]; then
+		transmission_start_fail "config directory is not private (mode=$transmission_config_mode)"
+		return 1
+	fi
+
 	if ! chmod 777 "$DIR_DL3"; then
 		transmission_start_fail "cannot set watch directory permissions"
 		return 1
@@ -551,11 +567,17 @@ func_start()
 	
 	# Generate default settings into a private same-directory file, then publish atomically.
 	CONFIG_FILE="$DIR_CFG/settings.json"
-	if [ -L "$CONFIG_FILE" ] || { [ -e "$CONFIG_FILE" ] && [ ! -f "$CONFIG_FILE" ]; }; then
-		transmission_start_fail "settings path is not a regular file"
-		return 1
+	transmission_settings_present=0
+	if "$TRANSMISSION_FILE_OPS" exists 5 settings.json; then
+		transmission_settings_present=1
+	else
+		transmission_settings_status=$?
+		if [ "$transmission_settings_status" -ne 1 ]; then
+			transmission_start_fail "settings leaf is unsafe or unreadable"
+			return "$transmission_settings_status"
+		fi
 	fi
-	if [ ! -s "$CONFIG_FILE" ]; then
+	if [ "$transmission_settings_present" -eq 0 ] || [ ! -s "$CONFIG_FILE" ]; then
 		CONFIG_TMP="${CONFIG_FILE}.tmp.$$"
 		CONFIG_TMP_OWNED=0
 		if ! (umask 077; set -C; : > "$CONFIG_TMP") 2>/dev/null; then
@@ -600,8 +622,8 @@ func_start()
 		CONFIG_TMP=""
 		CONFIG_TMP_OWNED=0
 	fi
-	if [ -L "$CONFIG_FILE" ] || [ ! -f "$CONFIG_FILE" ] || [ ! -s "$CONFIG_FILE" ]; then
-		transmission_start_fail "published settings are missing or empty"
+	if ! "$TRANSMISSION_FILE_OPS" exists 5 settings.json || [ ! -s "$CONFIG_FILE" ]; then
+		transmission_start_fail "published settings are missing, unsafe or empty"
 		return 1
 	fi
 	

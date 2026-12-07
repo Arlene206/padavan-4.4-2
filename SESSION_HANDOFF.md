@@ -3,7 +3,7 @@
 ## Current repository state
 
 - Repository: Arlene206/padavan-4.4-2; active development remains on main.
-- Current main is `753c0eb3f0bb7962cc72b6e2cbfb6f76bb645d3d`. Aria now selects FD5 only for managed default log destinations and passes an explicit `nobody`/`current` ownership policy so HTTPS/root mode does not chown files to `nobody`. Focused Storage file leaf #47793655341, Aria executable identity #47793654881, Process inventory #47793655217 and NVRAM transaction #47793654933 passed on parent `7e6aacbe166754290ccfa29b6ac534a33d90f202`. USB #47793655425 failed only at a stale source assertion: the test still expected the old fixed `aria2.log` exec argument; #753c0eb updated the adjacent security-selector assertion but left this second old line. This commit aligns the exec assertion and expected-source list. USB #47794184151 for #753c0eb was in progress at the last check; do not infer its final result.
+- Current main is `2ed7b22e72213ca286b863f292fd1fbb372cdfb3`. Aria lifecycle source-checker fixes are in progress: `b80fd5772efa89a736737e71336fac5832ed48f6` updated the old staging-path assertion; `2ed7b22e72213ca286b863f292fd1fbb372cdfb3` updated the subsequent missing-session-file assertion. Process inventory #47796282484 and HTTPD security #47796282576 were still in progress at the last check. On previous code SHA `437464716d6cac3512d868a44a8495d153c36301`, USB #47795411836, Storage file leaf #47795411907 and Transmission identity #47795411919 passed. Frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
 - Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains at 72f4f157a084f8184b9597ca5bf334b8080e5807, unchanged. PR #1 remains closed; do not use the backup as a development branch.
 - The descriptor-relative storage_tree_permissions walker and its storage-gated rc applet are integrated. The applet helper is at file scope before main(); the launchers call it through inherited directory descriptors. Its host regression covers nested permission updates, symlink/hardlink containment, invalid roots and a deterministic directory-to-symlink race.
 - This slice corrects stale CI source contracts: Aria's test now locates the descriptor-safe permissions call rather than the removed recursive chmod -R; RC-main checkers now match the complete int\nmain(...) signature so they do not mistake storage_tree_permissions_main(...) for the actual entry point.
@@ -22,12 +22,13 @@
 
 ## Active task
 
-### Continue Aria no-follow file-leaf hardening
+### Transmission settings.json containment
 
-- Aria's managed root is pinned on fd 8; its config directory is pinned on fd 7 and downloads directory on fd 9. The volume root is checked through fd 6. POSIX-shell-compatible descriptor numbers are intentional; fd 10 is reserved by dash/ash script execution.
-- The shared recursive permission operation is now /sbin/storage_tree_permissions 9 - 777 for Aria downloads, with equivalent descriptor-relative helper calls integrated for Transmission. Do not reintroduce pathname-recursive chmod -R or chown -R.
-- The Aria file-leaf hardening implementation is in main: config/session/secret/log leaves use the storage-gated C applet with no-follow descriptor-relative opens, atomic create/publish and inherited descriptors 3–5. The exec applet accepts an optional log leaf and explicit `nobody`/`current` owner mode; custom `log=` paths are preserved and FD5 is closed when not needed. C tests cover optional FD5, owner/group/mode semantics and the nobody path when host root is available; startup tests cover custom logs in unprivileged and HTTPS/root modes.
-- Transmission's remaining file-leaf usage should be audited separately after the Aria slice. Physical-router behavior remains unverified.
+- Transmission pins config on fd5 and log on fd3 through the storage file applet. The daemon still reopens `settings.json` by pathname during startup/shutdown and saves it under `DIR_CFG`.
+- Lock the pinned config directory to mode 0700 immediately after directory pinning and verify effective mode. Fail closed if the removable filesystem cannot enforce the permission boundary; this protects the settings leaf while Transmission later reopens it.
+- Validate `settings.json` through `storage_file exists 5 settings.json`; status 1 means absent, while symlink, hardlink, non-regular or unreadable errors fail closed. Default-config staging and runtime writes remain inside the private directory.
+- Transmission's log leaf is already opened without following links and inherited through fd3; the daemon receives `-e /proc/self/fd/3`. Current slice adds positive mode verification, symlink/hardlink rejection and chmod-failure regressions. Resume/session, torrent metadata, blocklist and PID-file leaves remain separate audit items.
+- Frozen backup remains unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`. No target MIPS/uClibc build or physical-router validation is claimed.
 
 ## Verification boundary
 
@@ -49,6 +50,6 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head USB storage, Storage file leaf and XY-C1 Actions on the latest main. USB #47794184151 for parent `753c0eb3f0bb7962cc72b6e2cbfb6f76bb645d3d` must be checked after completion; the current commit corrects the second stale static assertion for the new Aria `aria_log_leaf`/`aria_file_owner` applet arguments. Require a fresh exact-SHA USB PASS before accepting the Aria compatibility work.
-2. After the Aria regression is green, continue the Transmission storage-leaf review. `transmission.sh` still performs path-based `settings.json` checks and shell staging/rename, then lets the daemon reopen that leaf by name. Review config, resume/session and log leaves and find a descriptor-safe solution without weakening Transmission runtime writes.
-3. Audit that start-stop-daemon preserves fds 3–5 after `-c nobody`; validate target GNU89/uClibc compilation only with a real configured cross toolchain. The frozen backup stays unchanged; no L3/L4 claim without evidence.
+1. Inspect exact-SHA USB hotplug, Storage file no-follow and Transmission identity Actions for this commit. Verify config lock and settings symlink/hardlink cases in both POSIX sh and BusyBox ash; inspect any failed job logs.
+2. Confirm that supported removable-filesystem mounts enforce directory mode 0700. The new check intentionally fails closed when chmod does not change effective mode; do not silently weaken the settings directory boundary.
+3. Continue reviewing Transmission resume/session, torrent metadata, blocklist and PID-file paths. The Aria source checker had two successive stale assumptions (old `CONFIG_TMP` assignment and `touch "$FILE_LIST"`); the latest checker uses `storage_file ensure`/ `exists`, but its current Actions run is still pending. Do not claim L3/L4 without evidence.

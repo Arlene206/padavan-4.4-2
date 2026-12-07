@@ -525,6 +525,10 @@ run_transmission_config_success()
 		exit 1
 	fi
 	[ -s "$config_dir/settings.json" ] || { echo "Transmission did not publish nonempty settings" >&2; exit 1; }
+	[ "$(stat -L -c '%a' "$config_dir")" = 700 ] || {
+		echo "Transmission config directory did not retain private mode 0700" >&2
+		exit 1
+	}
 	grep -q '"umask": 0,' "$config_dir/settings.json" || { echo "Transmission did not apply the umask transform" >&2; exit 1; }
 	grep -q '"umask": 18,' "$config_dir/settings.json" && { echo "Transmission published untransformed settings" >&2; exit 1; }
 	[ -f "$marker" ] || { echo "Transmission did not reach daemon launch after settings publication" >&2; exit 1; }
@@ -560,6 +564,74 @@ run_transmission_log_symlink_failure()
 	[ "$(cat "$outside_log")" = "preserve-outside-log" ] || { echo "Transmission modified the symlink target" >&2; exit 1; }
 }
 run_transmission_log_symlink_failure
+run_transmission_settings_symlink_failure()
+{
+	failure_root="$TMP_DIR/transmission-settings-symlink"
+	prepare_transmission_root "$failure_root"
+	storage_root="$failure_root.media/volume/transmission"
+	config_dir="$storage_root/config"
+	mkdir -p "$config_dir" "$storage_root/incomplete" "$storage_root/watch" "$TMP_DIR/Downloads"
+	outside_settings="$TMP_DIR/outside-transmission-settings.json"
+	printf '%s\\n' '{"umask": 0, "download-dir": "/outside"}' > "$outside_settings"
+	ln -s "$outside_settings" "$config_dir/settings.json"
+	render_transmission_launcher "$TMP_DIR/transmission-settings-symlink.sh" "$failure_root"
+	marker="$failure_root/start-invoked"
+	if run_launcher "$TMP_DIR/transmission-settings-symlink.sh" 0 0 0 0 "$marker"; then
+		echo "Transmission accepted a symlinked settings leaf" >&2
+		exit 1
+	fi
+	[ ! -e "$marker" ] || { echo "Transmission launched after rejecting a symlinked settings leaf" >&2; exit 1; }
+	[ -L "$config_dir/settings.json" ] || { echo "Transmission replaced a symlinked settings leaf" >&2; exit 1; }
+	[ "$(cat "$outside_settings")" = '{"umask": 0, "download-dir": "/outside"}' ] || {
+		echo "Transmission modified the settings symlink target" >&2
+		exit 1
+	}
+}
+run_transmission_settings_hardlink_failure()
+{
+	failure_root="$TMP_DIR/transmission-settings-hardlink"
+	prepare_transmission_root "$failure_root"
+	storage_root="$failure_root.media/volume/transmission"
+	config_dir="$storage_root/config"
+	mkdir -p "$config_dir" "$storage_root/incomplete" "$storage_root/watch" "$TMP_DIR/Downloads"
+	outside_settings="$TMP_DIR/outside-transmission-hardlink.json"
+	printf '%s\\n' '{"umask": 0, "download-dir": "/outside-hardlink"}' > "$outside_settings"
+	ln "$outside_settings" "$config_dir/settings.json"
+	render_transmission_launcher "$TMP_DIR/transmission-settings-hardlink.sh" "$failure_root"
+	marker="$failure_root/start-invoked"
+	if run_launcher "$TMP_DIR/transmission-settings-hardlink.sh" 0 0 0 0 "$marker"; then
+		echo "Transmission accepted a hard-linked settings leaf" >&2
+		exit 1
+	fi
+	[ ! -e "$marker" ] || { echo "Transmission launched after rejecting a hard-linked settings leaf" >&2; exit 1; }
+	[ "$(stat -c '%h' "$outside_settings")" -eq 2 ] || {
+		echo "Transmission replaced the hard-linked settings inode" >&2
+		exit 1
+	}
+	[ "$(cat "$outside_settings")" = '{"umask": 0, "download-dir": "/outside-hardlink"}' ] || {
+		echo "Transmission modified the hard-linked settings target" >&2
+		exit 1
+	}
+}
+run_transmission_config_lock_failure()
+{
+	failure_root="$TMP_DIR/transmission-config-lock-failure"
+	prepare_transmission_root "$failure_root"
+	storage_root="$failure_root.media/volume/transmission"
+	config_dir="$storage_root/config"
+	mkdir -p "$config_dir" "$storage_root/incomplete" "$storage_root/watch" "$TMP_DIR/Downloads"
+	printf '%s\\n' '{"umask": 0}' > "$config_dir/settings.json"
+	render_transmission_launcher "$TMP_DIR/transmission-config-lock-failure.sh" "$failure_root"
+	marker="$failure_root/start-invoked"
+	if run_launcher "$TMP_DIR/transmission-config-lock-failure.sh" 0 0 0 0 "$marker" "" "" "" 0 0 0 "" "$config_dir"; then
+		echo "Transmission continued after config directory chmod failed" >&2
+		exit 1
+	fi
+	[ ! -e "$marker" ] || { echo "Transmission launched with an unlocked config directory" >&2; exit 1; }
+}
+run_transmission_settings_symlink_failure
+run_transmission_settings_hardlink_failure
+run_transmission_config_lock_failure
 run_transmission_staging_collision()
 {
 	collision_root="$TMP_DIR/transmission-stage-collision"
