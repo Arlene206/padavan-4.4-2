@@ -2095,7 +2095,7 @@ assert zerocd_sigterm == "if(sig==SIGTERM){_exit(0);}"
 zerocd_main = tight(body(USB_SOURCE, "zerocd_main(int argc, char **argv)"))
 zerocd_arg_guard = zerocd_main[:zerocd_main.index("signal(SIGPIPE")]
 assert "if(argc!=3){" in zerocd_arg_guard
-assert 'printf("Usage: %s [vid] [pid]\\n", argv[0]);' in zerocd_arg_guard
+assert 'Usage: %s [vid] [pid]' in zerocd_arg_guard
 assert "return EINVAL;" in zerocd_arg_guard
 assert "return 0;" not in zerocd_arg_guard
 

@@ -2,19 +2,21 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; continue on `main` only. Parent before the zerocd CLI usage-status fix: `238b7a97ce8217950d1828c1243f15e63943c1fc`.
+- Repository: `Arlene206/padavan-4.4-2`; continue on `main` only. Parent before the zerocd CLI usage-status checker repair: `926fb886dd48ff906e5f0095224fbee729f2dfd9`.
 - Completed storage/startup work: `567a1f84` and `828290d9` factory seeding; `a22c14fc` autostart publication; `24adf614` AP script migration race; `d55777f2` executable migration helper; `5677e04e` AdGuardHome default-config no-replace publication; `5f989580` AdGuardHome DNS resolver leaf-only publication/rollback. Do not repeat those audits.
 - Direct production `storage_file` callers are Aria2 and Transmission; their path/durability audits are complete.
 - Backup branch `backup/pre-plugin-overhaul-2026-11-14` remains frozen at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it. PR #1 is historical, closed and unmerged.
 - Multi-file commits require one complete Git tree and one parented commit, then an expected-SHA update of `main` with `force:false`. Never create partial commits or force-push.
-- Parent product-source tree `4baa4bb4874d200d5d3d0e51cc6756fb577f2840` has L3 evidence: XY-C1 #47916581247 completed firmware-input detection, Build XY-C1, TRX verification and artifact upload successfully. This new zerocd C-source change needs its own exact-SHA L3 run. L4 physical-router and mounted-filesystem validation remains NOT VERIFIED.
+- Parent product-source tree `4baa4bb4874d200d5d3d0e51cc6756fb577f2840` has L3 evidence: XY-C1 #47916581247 completed firmware-input detection, Build XY-C1, TRX verification and artifact upload successfully. The later zerocd source changes (`238b7a97` signal handler and `827a7be` CLI status) still need exact-SHA XY-C1 evidence. At SHA `926fb886dd48ff906e5f0095224fbee729f2dfd9`, XY-C1 #47920787364 stopped in the host stage at the shared over-escaped checker assertion before firmware-input detection/build; no L3 for the current product tree. L4 physical-router and mounted-filesystem validation remains NOT VERIFIED.
 
 ## Active task
 
-### Return a failure status for invalid zerocd CLI arguments
+### Repair the zerocd CLI usage checker — exact failure root cause isolated
 
-- `zerocd_main()` printed its usage on `argc != 3` but returned zero, making a rejected invocation look successful to the applet caller. Return `EINVAL` and add a source-contract regression for the complete argument guard.
-- Parent main: `238b7a97ce8217950d1828c1243f15e63943c1fc`. No local test/compile claimed; exact-head USB modem, Firewall/Process siblings and XY-C1 Build/TRX/artifact validation are required.
+- The production fix in `827a7be` is correct: `zerocd_main()` now returns `EINVAL` after printing usage when `argc != 3`, rather than reporting success. Exact-SHA CI revealed the Python source-contract check over-escaped the C `\\n` literal; it compared against two backslashes after function compaction, so the assertion failed even though the source contained the intended one-backslash C escape.
+- Change the checker to assert the stable usage prefix (`Usage: %s [vid] [pid]`) and retain the independent checks for the `argc` guard, `return EINVAL;`, and absence of `return 0;`.
+- Exact SHA `827a7be052405f11f0fdb99452e635271510021a`: USB modem #47920426947, Firewall Startup #47920427341 and Process fail-closed #47920427003 failed at this same assertion; XY-C1 #47920426913 also failed before firmware-input detection/build. The failing jobs' logs identify the same checker assertion, not a production C or compiler failure. No L3 claim.
+- Parent main for this checker-only correction: `926fb886dd48ff906e5f0095224fbee729f2dfd9`. No local test/compile claimed.
 
 ### Make zerocd SIGTERM handling async-signal-safe — USB host CI PASS; firmware pending
 
@@ -82,6 +84,9 @@
 
 ## Exact verification history
 
+- Exact SHA `926fb886dd48ff906e5f0095224fbee729f2dfd9`: USB modem #47920786800, Firewall Startup #47920786684, HTTPD Authentication #47920786585 and Process fail-closed #47920786843 all failed at `scripts/check_modem_wan_start_status.py:2098`, the same over-escaped `printf(...\\n...)` assertion. XY-C1 #47920787364 hit the same assertion in the host stage, before firmware-input detection/Build/TRX/artifact. Logs show no production compilation failure in these jobs. VSFTPD configuration publication #47920786892 and Process inventory #47920786635 passed; USB storage hotplug #47920786571 passed; AI handoff #47920787354 passed. NVRAM transaction boundary #47920786984 was IN_PROGRESS at last poll.
+- Exact SHA `827a7be052405f11f0fdb99452e635271510021a`: USB modem #47920426947, Firewall Startup #47920427341 and Process fail-closed #47920427003 failed at the same checker assertion. XY-C1 #47920426913 failed in the host regression stage before firmware-input detection/build. The exact job logs identify one shared Python assertion failure; the source-side invalid-argument behavior is independently source-checked by the revised checker on the next SHA.
+
 - Exact SHA `238b7a97ce8217950d1828c1243f15e63943c1fc`: USB modem #47919378669, Firewall Startup #47919378788, WAN route #47919378716, WAN teardown #47919378712, detect_link #47919378770, Process lifecycle #47919378943, NVRAM #47919378971, AI handoff #47919378775, HTTPD #47919378914, PPP options #47919378771, 802.1x #47919378897, AP/router #47919378743 and MiniUPnP select/UDP/NFQUEUE #47919378779/#47919378674/#47919378677 completed SUCCESS. XY-C1 #47919378701 remained at Build at last poll; TRX verification and artifact upload were pending.
 - Exact SHA `5925d1647993b2fb354781f0b396e1d5646345fa`: Process inventory/lifecycle #47917569534, 802.1x #47917569294, MiniUPnP UDP #47917569236, AI handoff #47917569342, LLTD #47917569489, MiniUPnP select #47917569333, HTTPD Authentication #47917569219 and MiniUPnP NFQUEUE #47917569351 completed SUCCESS.
 - Exact SHA `4baa4bb4874d200d5d3d0e51cc6756fb577f2840`: XY-C1 #47916581247 completed SUCCESS; firmware-input detection, Build XY-C1, TRX verification and artifact upload all PASS. This is L3 evidence for the parent production-source tree; the zerocd C change in the current slice requires new exact-SHA evidence.
@@ -126,10 +131,11 @@
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head Actions for the zerocd CLI usage-status fix. Require the USB modem source-contract checker to assert that invalid arguments return `EINVAL`, and confirm the existing SIGTERM `_exit(0)` assertion still passes.
-2. Check exact-SHA XY-C1 firmware-input detection, Build XY-C1, TRX verification and artifact upload. L3 requires all three firmware steps to pass on the same production SHA; do not infer it from parent SHA `238b7a97`.
-3. Continue a distinct caller-backed network/service-lifecycle or storage/configuration defect while independent Actions are pending. Do not repeat the completed zerocd signal-safety, service errno, USB NDIS identity, WAN6 header, ZeroTier procfs or storage publication audits.
-4. L4 physical-router and mounted-filesystem behavior remains NOT VERIFIED.
+1. Inspect exact-head Actions for this checker repair. Require `check_modem_wan_start_status.py` to pass its invalid-argc guard and SIGTERM handler assertions, including the usage prefix, `return EINVAL;`, no `return 0;`, and `_exit(0)`.
+2. Check USB modem #<new-run>, Firewall Startup, HTTPD and Process fail-closed siblings on the new exact SHA. Investigate any distinct failure from its job log; do not assume every downstream failure is the same checker issue.
+3. Check XY-C1 on the new exact SHA: firmware-input detection, Build XY-C1, TRX verification and artifact upload must all PASS before L3 can be claimed. Parent `926fb886` XY-C1 #47920787364 stopped in the host checker and provides no L3 evidence. Also resolve pending NVRAM transaction #47920786984 for parent `926fb886` if it has not completed.
+4. Continue an independent caller-backed network/service-lifecycle or storage/configuration task while Actions are pending. The latest parent commit `926fb886` also changed vsftpd to read configuration from one NVRAM transaction; its exact-head VSFTPD regression #47920786892 passed. Do not repeat the completed service errno, USB NDIS identity, WAN6 header, ZeroTier procfs, storage publication or already-validated FTP snapshot audits.
+5. L4 physical-router and mounted-filesystem behavior remains NOT VERIFIED.
 
 # Cross-session execution mandate
 

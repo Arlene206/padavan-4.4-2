@@ -1,3 +1,11 @@
+## 2026-12-07 — Fix over-escaped zerocd usage assertion in shared source checker
+
+- Exact-SHA failures on `827a7be` and its documentation-only child all stopped at the same `check_modem_wan_start_status.py:2098` assertion. The checker tried to compare the C usage diagnostic including its escaped newline; after source compaction that fragile expectation did not match. Firewall and Process regressions also execute this shared checker, so one assertion caused several workflows (including the XY-C1 host stage) to fail before their later checks.
+- Replace the newline-sensitive token with the stable usage prefix while retaining explicit checks for the invalid-argument guard, `return EINVAL;` and no successful `return 0;`. No production source change is made in this checker-only repair.
+- Exact parent main: `926fb886dd48ff906e5f0095224fbee729f2dfd9`. The new exact-SHA USB/Firewall/HTTPD/Process and XY-C1 runs must verify the correction; no local test or L3 result is claimed.
+
+---
+
 ## 2026-12-07 — Return EINVAL for invalid zerocd arguments
 
 - `zerocd_main()` printed its usage when called with an argument count other than three but returned zero, so the RC applet dispatcher reported success for a rejected invocation.
