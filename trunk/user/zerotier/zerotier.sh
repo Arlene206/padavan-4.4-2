@@ -307,7 +307,7 @@ zerotier_publish_planet_base64() {
 			logger -t "zerotier" "无法限制planet文件权限"
 			exit 1
 		fi
-		if ! mv -f "$zt_planet_tmp" "$zt_planet_target"; then
+		if ! mv -fT "$zt_planet_tmp" "$zt_planet_target"; then
 			logger -t "zerotier" "planet文件原子发布失败"
 			exit 1
 		fi
@@ -350,7 +350,7 @@ zerotier_import_planet_file() {
 			   [ "$zt_planet_delete_pending" = "1" ]; then
 				if [ "$zt_planet_had_original" = "1" ]; then
 					if [ -e "$zt_planet_backup" ]; then
-						ln -f "$zt_planet_backup" "$zt_planet_target" ||
+						ln -fT "$zt_planet_backup" "$zt_planet_target" ||
 							zt_planet_rollback_status=1
 					else
 						zt_planet_rollback_status=1
@@ -413,7 +413,7 @@ zerotier_import_planet_file() {
 				exit 1
 			fi
 			zt_planet_delete_pending=1
-			if ! mv -f "$zt_planet_stage" "$zt_planet_target"; then
+			if ! mv -fT "$zt_planet_stage" "$zt_planet_target"; then
 				logger -t "zerotier" "上传的planet文件发布失败"
 				exit 1
 			fi
@@ -907,7 +907,7 @@ zerotier_firewall_state_save() {
 		zerotier_cleanup_private_stage_file "$zt_state_tmp" "$zt_state_stage_dir" || logger -t "zerotier" "无法清理防火墙状态暂存目录"
 		return 1
 	fi
-	if ! chmod 600 "$zt_state_tmp" || ! mv -f "$zt_state_tmp" "$zt_state_file"; then
+	if ! chmod 600 "$zt_state_tmp" || ! mv -fT "$zt_state_tmp" "$zt_state_file"; then
 		zerotier_cleanup_private_stage_file "$zt_state_tmp" "$zt_state_stage_dir" || logger -t "zerotier" "无法清理防火墙状态暂存目录"
 		return 1
 	fi
@@ -1357,7 +1357,7 @@ zerotier_static_route_state_save() {
 		done
 	fi
 	if ! chmod 600 "$zt_route_state_tmp" ||
-	   ! mv -f "$zt_route_state_tmp" "$zt_route_state_file"; then
+	   ! mv -fT "$zt_route_state_tmp" "$zt_route_state_file"; then
 		zerotier_cleanup_private_stage_file "$zt_route_state_tmp" "$zt_route_state_stage_dir" || logger -t "zerotier" "无法清理静态路由暂存目录"
 		return 1
 	fi
@@ -1396,7 +1396,7 @@ zerotier_static_route_state_mark_owned() {
 		return 1
 	fi
 	if ! chmod 600 "$zt_route_state_tmp" ||
-	   ! mv -f "$zt_route_state_tmp" "$zt_route_state_file"; then
+	   ! mv -fT "$zt_route_state_tmp" "$zt_route_state_file"; then
 		zerotier_cleanup_private_stage_file "$zt_route_state_tmp" "$zt_route_state_stage_dir" || logger -t "zerotier" "无法清理静态路由暂存目录"
 		return 1
 	fi
@@ -1427,7 +1427,7 @@ zerotier_static_route_state_remove_pending() {
 		return 1
 	fi
 	if ! chmod 600 "$zt_route_state_tmp" ||
-	   ! mv -f "$zt_route_state_tmp" "$zt_route_state_file"; then
+	   ! mv -fT "$zt_route_state_tmp" "$zt_route_state_file"; then
 		zerotier_cleanup_private_stage_file "$zt_route_state_tmp" "$zt_route_state_stage_dir" || logger -t "zerotier" "无法清理静态路由暂存目录"
 		return 1
 	fi
@@ -2271,14 +2271,14 @@ zerotier_rollback_moon_create() {
 	zt_moon_create_rollback_status=0
 	if [ "$zt_moon_create_moon_publish_attempted" -eq 1 ]; then
 		if [ "$zt_moon_create_old_moon_present" -eq 1 ]; then
-			ln -f "$zt_moon_create_moon_backup" "$zt_moon_create_moon_file" || zt_moon_create_rollback_status=1
+			ln -fT "$zt_moon_create_moon_backup" "$zt_moon_create_moon_file" || zt_moon_create_rollback_status=1
 		else
 			rm -f "$zt_moon_create_moon_file" || zt_moon_create_rollback_status=1
 		fi
 	fi
 	if [ "$zt_moon_create_json_publish_attempted" -eq 1 ]; then
 		if [ "$zt_moon_create_old_json_present" -eq 1 ]; then
-			ln -f "$zt_moon_create_json_backup" "$zt_moon_create_json_file" || zt_moon_create_rollback_status=1
+			ln -fT "$zt_moon_create_json_backup" "$zt_moon_create_json_file" || zt_moon_create_rollback_status=1
 		else
 			rm -f "$zt_moon_create_json_file" || zt_moon_create_rollback_status=1
 		fi
@@ -2423,13 +2423,13 @@ creat_moon() {
 	fi
 
 	zt_moon_create_moon_publish_attempted=1
-	if ! mv -f "$zt_moon_create_moon_stage" "$zt_moon_create_moon_file"; then
+	if ! mv -fT "$zt_moon_create_moon_stage" "$zt_moon_create_moon_file"; then
 		logger -t "zerotier" "ZeroTier Moon签名发布失败"
 		zerotier_rollback_moon_create
 		return 1
 	fi
 	zt_moon_create_json_publish_attempted=1
-	if ! mv -f "$zt_moon_create_json_stage" "$zt_moon_create_json_file"; then
+	if ! mv -fT "$zt_moon_create_json_stage" "$zt_moon_create_json_file"; then
 		logger -t "zerotier" "ZeroTier Moon JSON发布失败"
 		zerotier_rollback_moon_create
 		return 1
@@ -2452,12 +2452,12 @@ creat_moon() {
 zerotier_rollback_moon_remove() {
 	zt_moon_remove_rollback_status=0
 	if [ "$zt_moon_remove_old_file_present" -eq 1 ]; then
-		ln -f "$zt_moon_remove_file_backup" "$zt_moon_remove_file" || zt_moon_remove_rollback_status=1
+		ln -fT "$zt_moon_remove_file_backup" "$zt_moon_remove_file" || zt_moon_remove_rollback_status=1
 	else
 		rm -f "$zt_moon_remove_file" || zt_moon_remove_rollback_status=1
 	fi
 	if [ "$zt_moon_remove_old_json_present" -eq 1 ]; then
-		ln -f "$zt_moon_remove_json_backup" "$zt_moon_remove_json" || zt_moon_remove_rollback_status=1
+		ln -fT "$zt_moon_remove_json_backup" "$zt_moon_remove_json" || zt_moon_remove_rollback_status=1
 	else
 		rm -f "$zt_moon_remove_json" || zt_moon_remove_rollback_status=1
 	fi

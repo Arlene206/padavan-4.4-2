@@ -12,6 +12,7 @@ rc_path = ROOT / "trunk/user/rc/src/rc.c"
 workflow_path = ROOT / ".github/workflows/zerotier-lifecycle.yml"
 busybox_config_path = ROOT / "trunk/configs/boards/busybox.config"
 busybox_mv_path = ROOT / "trunk/user/busybox/busybox-1.24.x/coreutils/mv.c"
+busybox_ln_path = ROOT / "trunk/user/busybox/busybox-1.24.x/coreutils/ln.c"
 zerotier_page_path = ROOT / "trunk/user/www/n56u_ribbon_fixed/Advanced_zerotier.asp"
 
 script = script_path.read_text()
@@ -23,6 +24,7 @@ rc = rc_path.read_text()
 workflow = workflow_path.read_text()
 busybox_config = busybox_config_path.read_text()
 busybox_mv = busybox_mv_path.read_text()
+busybox_ln = busybox_ln_path.read_text()
 zerotier_page = zerotier_page_path.read_text()
 
 
@@ -134,6 +136,8 @@ static_route_body = script.split("\nzero_route() {", 1)[1].split("\n}\nstart_zer
 route_match_body = function_body(script, "zero_route_entry_matches()")
 route_state_load_body = function_body(script, "zerotier_static_route_state_load()")
 route_state_save_body = function_body(script, "zerotier_static_route_state_save()")
+route_state_owned_body = function_body(script, "zerotier_static_route_state_mark_owned()")
+route_state_pending_body = function_body(script, "zerotier_static_route_state_remove_pending()")
 route_state_clear_body = function_body(script, "zerotier_static_route_state_clear()")
 route_replay_body = function_body(script, "zerotier_replay_firewall_state()")
 
@@ -307,6 +311,9 @@ require('zerotier_create_private_stage_dir "$config_path" identity' in identity_
         'mv -fT "$zt_identity_secret_backup" "$config_path/identity.secret"' in identity_body and
         'getopt32(argv, "finvT")' in busybox_mv and
         'if ((flags & OPT_NO_TARGET_DIR) || !(dest_exists & 2))' in busybox_mv and
+        'getopt32(argv, "sfnbS:vT", &suffix)' in busybox_ln and
+        'if (opts & LN_LINKFILE)' in busybox_ln and
+        'bb_error_msg_and_die' in busybox_ln and
         'zt_identity_secret_had_original' in identity_body and
         'zt_identity_public_had_original' in identity_body and
         'zt_identity_preserve_backup=1' in identity_body and
@@ -345,7 +352,7 @@ require('[ -n "$zt_network_id" ] || return 0' in add_join_body and
         "network join writer must validate 16 hex digits and refuse path/symlink abuse")
 planet_snapshot_copy = planet_import_body.index('! cp "$zt_planet_source" "$zt_planet_stage"')
 planet_snapshot_encode = planet_import_body.index('! base64 "$zt_planet_stage" > "$zt_planet_encoded"')
-planet_snapshot_publish = planet_import_body.index('mv -f "$zt_planet_stage" "$zt_planet_target"')
+planet_snapshot_publish = planet_import_body.index('mv -fT "$zt_planet_stage" "$zt_planet_target"')
 planet_snapshot_nvram = planet_import_body.index('zt_planet_new_value="$(cat "$zt_planet_encoded")"')
 require(planet_snapshot_copy < planet_snapshot_encode < planet_snapshot_publish <
         planet_snapshot_nvram and
@@ -359,14 +366,14 @@ require('zerotier_create_private_stage_dir "$config_path" planet-import' in plan
         '[ "$zt_planet_delete_pending" = "1" ]; then' in planet_import_body and
         '[ -L "$zt_planet_source" ] || [ ! -f "$zt_planet_source" ]' in planet_import_body and
         'ln "$zt_planet_target" "$zt_planet_backup"' in planet_import_body and
-        'mv -f "$zt_planet_stage" "$zt_planet_target"' in planet_import_body and
+        'mv -fT "$zt_planet_stage" "$zt_planet_target"' in planet_import_body and
         'zt_planet_delete_pending=1' in planet_import_body and
         'nvram set zerotier_planet="$zt_planet_new_value"' in planet_import_body and
         'nvram set zerotier_planet="$zt_planet_old_value"' in planet_import_body and
         'planet.nvram.previous' in planet_import_body and
         'printf \'%s\' "$zt_planet_old_value" > "$zt_planet_import_dir/planet.nvram.previous"' in planet_import_body and
         'zt_planet_preserve_backup=1' in planet_import_body and
-        'ln -f "$zt_planet_backup" "$zt_planet_target"' in planet_import_body and
+        'ln -fT "$zt_planet_backup" "$zt_planet_target"' in planet_import_body and
         'exit "$zt_planet_exit_status"' in planet_import_body and
         'return "$zt_planet_exit_status"' not in planet_import_body,
         "uploaded planet import must retain rollback state and propagate EXIT-trap cleanup failures")
@@ -395,7 +402,7 @@ require('zerotier_create_private_stage_dir "$config_path" planet' in planet_body
         'zt_planet_tmp="$zt_planet_stage_dir/planet"' in planet_body and
         'printf \'%s\' "$1" | base64 -d > "$zt_planet_tmp"' in planet_body and
         'chmod 600 "$zt_planet_tmp"' in planet_body and
-        'mv -f "$zt_planet_tmp" "$zt_planet_target"' in planet_body and
+        'mv -fT "$zt_planet_tmp" "$zt_planet_target"' in planet_body and
         '[ -L "$zt_planet_target" ]' in planet_body and
         'if ! zerotier_publish_planet_base64 "$planet"; then' in start_instance_body and
         'echo "$planet" >$config_path/planet.tmp' not in start_instance_body,
@@ -403,7 +410,9 @@ require('zerotier_create_private_stage_dir "$config_path" planet' in planet_body
 for marker in ("valid NVRAM planet payload was not published",
                "invalid planet payload damaged the last-good file",
                "planet symlink referent was modified",
-               "directory planet destination was accepted"):
+               "directory planet destination was accepted",
+               "planet publication retained a raced directory symlink",
+               "planet publication redirected its staged file into a raced symlink target"):
     require(marker in test, f"planet publication regression omits {marker}")
 startup_settings = (
     ("zerotier_moonid", "moonid", "moonid"),
@@ -631,12 +640,12 @@ require('if ! "$PROGIDT" initmoon "$zt_moon_create_identity_public" > "$zt_moon_
         "Moon creation must check every generation/edit step before publication")
 require('ln "$zt_moon_create_moon_file" "$zt_moon_create_moon_backup"' in creat_moon_body and
         'ln "$zt_moon_create_json_file" "$zt_moon_create_json_backup"' in creat_moon_body and
-        'if ! mv -f "$zt_moon_create_moon_stage" "$zt_moon_create_moon_file"; then' in creat_moon_body and
-        'if ! mv -f "$zt_moon_create_json_stage" "$zt_moon_create_json_file"; then' in creat_moon_body and
+        'if ! mv -fT "$zt_moon_create_moon_stage" "$zt_moon_create_moon_file"; then' in creat_moon_body and
+        'if ! mv -fT "$zt_moon_create_json_stage" "$zt_moon_create_json_file"; then' in creat_moon_body and
         'if ! nvram set zerotiermoon_id="$zt_moon_create_id" || ! nvram commit; then' in creat_moon_body,
         "Moon JSON/signature and persistent ID must be published as a checked transaction")
-require('ln -f "$zt_moon_create_moon_backup" "$zt_moon_create_moon_file"' in moon_create_rollback_body and
-        'ln -f "$zt_moon_create_json_backup" "$zt_moon_create_json_file"' in moon_create_rollback_body and
+require('ln -fT "$zt_moon_create_moon_backup" "$zt_moon_create_moon_file"' in moon_create_rollback_body and
+        'ln -fT "$zt_moon_create_json_backup" "$zt_moon_create_json_file"' in moon_create_rollback_body and
         'nvram set zerotiermoon_id="$zt_moon_create_old_id"' in moon_create_rollback_body,
         "Moon creation rollback must restore both file snapshots and the prior identity")
 require('nvram get_checked zerotiermoon_id' not in remove_moon_body and
@@ -651,8 +660,8 @@ require('nvram get_checked zerotiermoon_id' not in remove_moon_body and
         remove_moon_body.index('if ! nvram set zerotiermoon_id="" || ! nvram commit; then') <
         remove_moon_body.index('if ! rm -f "$zt_moon_remove_file" "$zt_moon_remove_json"; then'),
         "Moon removal must back up files and persist ID clear before destructive cleanup")
-require('ln -f "$zt_moon_remove_file_backup" "$zt_moon_remove_file"' in moon_remove_rollback_body and
-        'ln -f "$zt_moon_remove_json_backup" "$zt_moon_remove_json"' in moon_remove_rollback_body and
+require('ln -fT "$zt_moon_remove_file_backup" "$zt_moon_remove_file"' in moon_remove_rollback_body and
+        'ln -fT "$zt_moon_remove_json_backup" "$zt_moon_remove_json"' in moon_remove_rollback_body and
         'nvram set zerotiermoon_id="$zt_moon_remove_old_id"' in moon_remove_rollback_body,
         "Moon removal rollback must restore both files and original NVRAM ID")
 require('if ! rm -rf "$zt_moon_remove_stage_dir"; then' in remove_moon_body and
@@ -718,7 +727,7 @@ require('1) return 0' in delete_rule_body and
 require('zerotier_create_private_stage_dir "$config_path" firewall-state' in state_save_body and
         'zt_state_tmp="$zt_state_stage_dir/state"' in state_save_body and
         'chmod 600' in state_save_body and
-        'mv -f "$zt_state_tmp" "$zt_state_file"' in state_save_body,
+        'mv -fT "$zt_state_tmp" "$zt_state_file"' in state_save_body,
         "firewall retry identity must be atomically published with private permissions")
 require('[ -f "$zt_state_file" ] && [ ! -L "$zt_state_file" ]' in state_load_body and
         'zt_state_saved_interface' in state_load_body and
@@ -972,7 +981,9 @@ require('nvram get_checked zero_staticnum_x' in route_state_save_body and
         'zero_route_entry_matches "$zt_route_ip" "$zt_route_gateway" "$zt0"' in route_state_save_body and
         'continue' in route_state_save_body and
         'chmod 600 "$zt_route_state_tmp"' in route_state_save_body and
-        'mv -f "$zt_route_state_tmp" "$zt_route_state_file"' in route_state_save_body,
+        'mv -fT "$zt_route_state_tmp" "$zt_route_state_file"' in route_state_save_body and
+        'mv -fT "$zt_route_state_tmp" "$zt_route_state_file"' in route_state_owned_body and
+        'mv -fT "$zt_route_state_tmp" "$zt_route_state_file"' in route_state_pending_body,
         "route manifest must be checked, private and atomically published before route additions")
 require('zerotier_static_route_tuple_is_valid "$zt_route_saved_ip" "$zt_route_saved_gateway"' in route_state_load_body and
         'zt_route_saved_interface' in route_state_load_body and
@@ -1145,5 +1156,15 @@ for path in paths:
     token = f'      - "{path}"'
     require(push.count(token) == 1 and pull.count(token) == 1,
             f"{path} must appear exactly once in push and pull_request path filters")
+
+
+require('mv -f "' not in script and 'ln -f "' not in script,
+        "all ZeroTier staged-file publications and rollback hard links must use direct-target -T mode")
+require('mv -fT "$zt_planet_tmp" "$zt_planet_target"' in planet_body and
+        'mv -fT "$zt_planet_stage" "$zt_planet_target"' in planet_import_body and
+        'mv -fT "$zt_state_tmp" "$zt_state_file"' in state_save_body and
+        'mv -fT "$zt_route_state_tmp" "$zt_route_state_file"' in route_state_owned_body and
+        'mv -fT "$zt_route_state_tmp" "$zt_route_state_file"' in route_state_pending_body,
+        "planet and durable network-state publishers must all replace only the validated destination leaf")
 
 print("ZeroTier bounded lifecycle, persistent-config and RC integration contracts: PASS")

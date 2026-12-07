@@ -1,3 +1,11 @@
+## 2026-12-07 — Confine all remaining ZeroTier file publication and rollback destinations
+
+- Extended the identity-only leaf-rename hardening to the remaining ZeroTier staged file writers: NVRAM/uploaded planet data, firewall state, all three static-route state rewrites, and Moon signature/JSON publication now use BusyBox-supported `mv -fT`.
+- Converted planet and Moon hard-link rollback restores to `ln -fT`, whose pinned BusyBox implementation rejects directory destinations rather than resolving them as destination directories. The checker now reads and verifies the actual BusyBox `ln.c` parser/guard and the workflow path filters include that implementation file.
+- Added a deterministic symlink-to-directory race to the NVRAM planet publisher and a hard-link target safety regression. The existing identity publish/rollback race tests remain in the suite.
+- Parent `f8e4b2375d8307baf59710ce03bd7ded2bc457d0` had no exact-head Actions runs when queried; no test execution is claimed. L3 firmware/TRX and L4 router/filesystem behavior remain NOT VERIFIED.
+
+---
 ## 2026-12-07 — Harden ZeroTier identity publication against raced directory symlinks
 
 - `zerotier_prepare_identity()` used plain `mv -f` for both secret/public publication and their rollback restores. A directory symlink raced into a validated destination could redirect the root-owned identity key into the symlink target directory.

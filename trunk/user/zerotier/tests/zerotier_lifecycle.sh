@@ -1515,6 +1515,38 @@ zerotier_publish_planet_base64 'cGxhbmV0LWRhdGE=' ||
 [ "$(stat -c '%a' "$TEST_CONFIG/planet")" = 600 ] ||
 	fail "published planet file was not private"
 
+# A directory symlink inserted after the preflight must be replaced as one
+# destination entry; it must never turn into a write inside the referent.
+TEST_PLANET_PUBLISH_RACE_TARGET="$TEST_TMP/planet-publish-race-target"
+mkdir "$TEST_PLANET_PUBLISH_RACE_TARGET"
+mv() {
+	if [ "$#" -eq 3 ] && [ "$3" = "$TEST_CONFIG/planet" ]; then
+		/bin/rm -f "$3" || return 1
+		/bin/ln -s "$TEST_PLANET_PUBLISH_RACE_TARGET" "$3" || return 1
+	fi
+	command mv "$@"
+}
+zerotier_publish_planet_base64 'cGxhbmV0LXJhY2U=' ||
+	fail "planet publisher failed to replace a raced directory symlink"
+unset -f mv
+[ -f "$TEST_CONFIG/planet" ] && [ ! -L "$TEST_CONFIG/planet" ] ||
+	fail "planet publication retained a raced directory symlink"
+[ "$(cat "$TEST_CONFIG/planet")" = "planet-race" ] ||
+	fail "planet publication did not publish the staged contents after a directory-symlink race"
+[ -z "$(ls -A "$TEST_PLANET_PUBLISH_RACE_TARGET")" ] ||
+	fail "planet publication redirected its staged file into a raced symlink target"
+
+# BusyBox ln -T rejects directory targets instead of creating a file inside
+# a symlink-to-directory. Either safe rejection or leaf replacement is valid.
+TEST_LINK_T_SOURCE="$TEST_TMP/link-t-source"
+TEST_LINK_T_TARGET="$TEST_TMP/link-t-target"
+printf '%s\\n' link-source > "$TEST_LINK_T_SOURCE"
+mkdir "$TEST_LINK_T_TARGET"
+ln -s "$TEST_LINK_T_TARGET" "$TEST_TMP/link-t-destination"
+ln -fT "$TEST_LINK_T_SOURCE" "$TEST_TMP/link-t-destination" >/dev/null 2>&1 || :
+[ -z "$(ls -A "$TEST_LINK_T_TARGET")" ] ||
+	fail "ln -T redirected a rollback hard link into a symlink-to-directory"
+
 printf 'last-good-planet\n' > "$TEST_CONFIG/planet"
 if zerotier_publish_planet_base64 'not base64 !!!'; then
 	fail "invalid NVRAM planet payload was accepted"
