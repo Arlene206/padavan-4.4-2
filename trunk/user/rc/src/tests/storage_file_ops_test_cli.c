@@ -227,52 +227,6 @@ storage_file_ops_test_trace_exec(const char *log_name, const char *owner_mode)
 	return written == length ? 0 : (errno ? errno : EIO);
 }
 
-static void
-storage_file_ops_test_trace_exists(int parent_fd, const char *name,
-				   int status, int saved_errno)
-{
-	const char *trace_path = getenv("STORAGE_TEST_TRACE_FILE");
-	char parent_path[PATH_MAX];
-	char line[PATH_MAX + 256];
-	struct stat parent_status;
-	struct stat leaf_status;
-	ssize_t path_length = -1;
-	int leaf_status_code;
-	int trace_fd;
-	int length;
-
-	if (!trace_path || !trace_path[0])
-		return;
-	parent_path[0] = '\0';
-	path_length = readlink("/proc/self/fd/5", parent_path,
-			       sizeof(parent_path) - 1);
-	if (path_length >= 0)
-		parent_path[path_length] = '\0';
-	leaf_status_code = fstatat(parent_fd, name, &leaf_status,
-				   AT_SYMLINK_NOFOLLOW);
-	if (fstat(parent_fd, &parent_status) != 0) {
-		parent_status.st_dev = 0;
-		parent_status.st_ino = 0;
-	}
-	length = snprintf(line, sizeof(line),
-			  "storage-file-exists fd=%d name=%s status=%d errno=%d parent=%s dev=%llu ino=%llu leaf_lstat=%d leaf_mode=%o leaf_nlink=%llu\n",
-			  parent_fd, name, status, saved_errno,
-			  parent_path[0] ? parent_path : "(unresolved)",
-			  (unsigned long long)parent_status.st_dev,
-			  (unsigned long long)parent_status.st_ino,
-			  leaf_status_code,
-			  leaf_status_code == 0 ? (unsigned int)(leaf_status.st_mode & 07777) : 0,
-			  (unsigned long long)(leaf_status_code == 0 ? leaf_status.st_nlink : 0));
-	if (length < 0 || (size_t)length >= sizeof(line))
-		return;
-	trace_fd = open(trace_path, O_WRONLY | O_APPEND | O_CREAT | O_CLOEXEC, 0600);
-	if (trace_fd < 0)
-		return;
-	(void)write(trace_fd, line, (size_t)length);
-	(void)close(trace_fd);
-	errno = saved_errno;
-}
-
 int
 main(int argc, char **argv)
 {
@@ -288,12 +242,6 @@ main(int argc, char **argv)
 
 	if (strcmp(argv[1], "exists") == 0 && argc == 4) {
 		status = storage_file_ops_exists(parent_fd, argv[3]);
-		{
-			int saved_errno = errno;
-			storage_file_ops_test_trace_exists(parent_fd, argv[3],
-						   status, saved_errno);
-			errno = saved_errno;
-		}
 		return status == 0 || status == 1 ? status : (errno ? errno : EIO);
 	}
 	if (strcmp(argv[1], "read") == 0 && (argc == 4 || argc == 5)) {

@@ -576,19 +576,12 @@ run_transmission_settings_symlink_failure()
 	ln -s "$outside_settings" "$config_dir/settings.json"
 	render_transmission_launcher "$TMP_DIR/transmission-settings-symlink.sh" "$failure_root"
 	marker="$failure_root/start-invoked"
-	if run_launcher "$TMP_DIR/transmission-settings-symlink.sh" 0 0 0 0 "$marker"; then
+	if run_launcher "$TMP_DIR/transmission-settings-symlink.sh" 0 0 0 0 "$marker" "" "$config_dir"; then
 		echo "Transmission accepted a symlinked settings leaf" >&2
 		exit 1
 	fi
 	[ ! -e "$marker" ] || { echo "Transmission launched after rejecting a symlinked settings leaf" >&2; exit 1; }
-	if [ ! -L "$config_dir/settings.json" ]; then
-		echo "Transmission replaced a symlinked settings leaf" >&2
-		cat "$LAST_LAUNCH_OUTPUT" >&2 || :
-		cat "$LAST_LAUNCH_STATE_DIR/trace.log" >&2 || :
-		echo "config directory listing:" >&2
-		ls -la "$config_dir" >&2 || :
-		exit 1
-	fi
+	[ -L "$config_dir/settings.json" ] || { echo "Transmission replaced a symlinked settings leaf" >&2; exit 1; }
 	[ "$(cat "$outside_settings")" = '{"umask": 0, "download-dir": "/outside"}' ] || {
 		echo "Transmission modified the settings symlink target" >&2
 		exit 1
@@ -606,7 +599,7 @@ run_transmission_settings_hardlink_failure()
 	ln "$outside_settings" "$config_dir/settings.json"
 	render_transmission_launcher "$TMP_DIR/transmission-settings-hardlink.sh" "$failure_root"
 	marker="$failure_root/start-invoked"
-	if run_launcher "$TMP_DIR/transmission-settings-hardlink.sh" 0 0 0 0 "$marker"; then
+	if run_launcher "$TMP_DIR/transmission-settings-hardlink.sh" 0 0 0 0 "$marker" "" "$config_dir"; then
 		echo "Transmission accepted a hard-linked settings leaf" >&2
 		exit 1
 	fi
