@@ -218,7 +218,7 @@ int main(void)
 			NULL
 		};
 		(void)storage_file_ops_exec(root_fd, "input", "session", "log",
-					    0, command);
+					    0, 0, command);
 		_exit(127);
 	}
 	if (waitpid(child, &child_status, 0) != child ||
@@ -248,7 +248,7 @@ int main(void)
 			NULL
 		};
 		(void)storage_file_ops_exec(root_fd, "input", "session-no-log", "-",
-					    0, command);
+					    0, 0, command);
 		_exit(127);
 	}
 	if (waitpid(child, &child_status, 0) != child ||
@@ -256,6 +256,45 @@ int main(void)
 	    !file_equals_at(root_fd, "session-no-log", "session-no-log") ||
 	    fstatat(root_fd, "session-no-log", &status, AT_SYMLINK_NOFOLLOW) != 0 ||
 	    status.st_uid != geteuid() || status.st_gid != getegid())
+		goto out;
+
+	/* HTTPS Aria2 reserves fd 5/6 for root-opened TLS files. The
+	 * helper must preserve them and clear close-on-exec while installing
+	 * config/session on fd 3/4. */
+	if (write_text_at(root_fd, "tls-cert", "certificate-content\n") != 0 ||
+	    write_text_at(root_fd, "tls-key", "private-key-content\n") != 0)
+		goto out;
+	child = fork();
+	if (child < 0)
+		goto out;
+	if (child == 0) {
+		int cert_fd = openat(root_fd, "tls-cert", O_RDONLY | O_CLOEXEC);
+		int key_fd = openat(root_fd, "tls-key", O_RDONLY | O_CLOEXEC);
+		char *command[] = {
+			"sh", "-c",
+			"IFS= read -r cert <&5 || exit 41; "
+			"[ \"$cert\" = certificate-content ] || exit 42; "
+			"IFS= read -r key <&6 || exit 43; "
+			"[ \"$key\" = private-key-content ] || exit 44; "
+			"IFS= read -r config <&3 || exit 45; "
+			"[ \"$config\" = new-config ] || exit 46; "
+			"printf tls-session-write >&4",
+			NULL
+		};
+		if (cert_fd < 0 || key_fd < 0 ||
+		    dup2(cert_fd, 5) < 0 || dup2(key_fd, 6) < 0 ||
+		    fcntl(5, F_SETFD, FD_CLOEXEC) != 0 ||
+		    fcntl(6, F_SETFD, FD_CLOEXEC) != 0)
+			_exit(127);
+		close(cert_fd);
+		close(key_fd);
+		(void)storage_file_ops_exec(root_fd, "input", "session-tls", "-",
+					    0, 1, command);
+		_exit(127);
+	}
+	if (waitpid(child, &child_status, 0) != child ||
+	    !WIFEXITED(child_status) || WEXITSTATUS(child_status) != 0 ||
+	    !file_equals_at(root_fd, "session-tls", "tls-session-write"))
 		goto out;
 
 	/* The Transmission daemon log is outside its config directory.
@@ -348,7 +387,7 @@ int main(void)
 				NULL
 			};
 			(void)storage_file_ops_exec(root_fd, "input", "session-nobody",
-						    "log-nobody", 1, command);
+						    "log-nobody", 1, 0, command);
 			_exit(127);
 		}
 		if (waitpid(child, &child_status, 0) != child ||

@@ -24,7 +24,7 @@
 ### Remove Aria2's HTTPS root execution requirement
 
 - HTTPS was the only reason the launcher selected `SVC_ROOT=1`: it needed to read `/etc/storage/https/server.crt` and `server.key`. The daemon can keep its normal unprivileged identity by opening those fixed credentials before launch and passing inherited read-only descriptors 5/6 to aria2.
-- HTTPS and HTTP modes now both use `nobody`; root opens the TLS material before `start-stop-daemon -c nobody` execs aria2. The storage helper preserves 10/11 while it installs 3/4/5 for config/session/log. This avoids having to trust removable-media config/session path settings while root.
+- HTTPS and HTTP modes now both use `nobody`; root opens the TLS material before `start-stop-daemon -c nobody` execs aria2. The explicit `storage_file exec-keep-fds` mode preserves caller-opened fd 5/6 while it installs fd 3/4 for config/session; HTTPS deliberately does not reserve fd5 for the optional log leaf. This avoids having to trust removable-media config/session path settings while root.
 - Regressions must prove HTTPS still launches with all six configured hooks under nobody, descriptors 5/6 reach the daemon launcher, and a missing private key fails before daemon invocation. Existing config/session descriptor and no-follow tests remain mandatory.
 - After this slice, review remaining Aria configuration/input-file path behavior and Transmission persistence paths; do not claim all path controls are constrained merely because the daemon is unprivileged.
 

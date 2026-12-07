@@ -1284,7 +1284,7 @@ run_aria_custom_log_mode()
 	custom_config="$custom_root/config/aria2.conf"
 	mkdir -p "$custom_root/config" "$custom_root/Downloads" "$TMP_DIR/Downloads"
 	: > "$custom_root/config/incomplete.lst"
-	printf '%s\n' 'rpc-listen-all=true' 'rpc-secret=custom-token' 'log=/var/log/aria-custom.log' > "$custom_config"
+	printf '%s\n' 'rpc-listen-all=true' 'rpc-secret=custom-token' "log=$custom_root/config/aria-custom.log" > "$custom_config"
 	chmod 600 "$custom_config"
 sed -e "s|SVC_PATH=\"/usr/bin/aria2c\"|SVC_PATH=\"$STUB_DIR/aria2c\"|" \
 	    -e "s|DIR_LINK=\"/mnt/aria\"|DIR_LINK=\"$custom_root\"|" \
@@ -1307,7 +1307,7 @@ sed -e "s|SVC_PATH=\"/usr/bin/aria2c\"|SVC_PATH=\"$STUB_DIR/aria2c\"|" \
 		echo "Aria overwrote a custom log path with the storage log descriptor" >&2
 		exit 1
 	fi
-	grep -F 'log=/var/log/aria-custom.log' "$custom_config" >/dev/null || {
+	grep -F "log=$custom_root/config/aria-custom.log" "$custom_config" >/dev/null || {
 		echo "Aria modified the user's custom log setting" >&2
 		exit 1
 	}
@@ -1316,7 +1316,7 @@ sed -e "s|SVC_PATH=\"/usr/bin/aria2c\"|SVC_PATH=\"$STUB_DIR/aria2c\"|" \
 	root_config="$root_custom/config/aria2.conf"
 	mkdir -p "$root_custom/config" "$root_custom/Downloads"
 	: > "$root_custom/config/incomplete.lst"
-	printf '%s\n' 'rpc-listen-all=true' 'rpc-secret=root-token' 'log=/var/log/aria-root.log' > "$root_config"
+	printf '%s\n' 'rpc-listen-all=true' 'rpc-secret=root-token' "log=$root_custom/config/aria-custom.log" > "$root_config"
 	chmod 600 "$root_config"
 sed -e "s|SVC_PATH=\"/usr/bin/aria2c\"|SVC_PATH=\"$STUB_DIR/aria2c\"|" \
 	    -e "s|DIR_LINK=\"/mnt/aria\"|DIR_LINK=\"$root_custom\"|" \
@@ -1357,6 +1357,10 @@ sed -e "s|SVC_PATH=\"/usr/bin/aria2c\"|SVC_PATH=\"$STUB_DIR/aria2c\"|" \
 		echo "Aria HTTPS mode overwrote the custom log setting" >&2
 		exit 1
 	fi
+	grep -F "log=$root_custom/config/aria-custom.log" "$root_config" >/dev/null || {
+		echo "Aria HTTPS mode modified the configured custom log path" >&2
+		exit 1
+	}
 }
 
 run_aria_https_missing_key_fails_closed()

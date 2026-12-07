@@ -1,3 +1,11 @@
+## 2026-12-07 — Cover the new storage helper signature and TLS descriptor contract
+
+- Review found three direct unit-test calls to `storage_file_ops_exec()` that still used the old function signature. Those call sites now pass the default `preserve_tls_fds=0`.
+- Add a unit regression that marks TLS fds 5/6 `FD_CLOEXEC`, calls the opt-in helper path, and verifies both credentials plus config/session remain readable after exec. This proves the helper explicitly clears close-on-exec rather than relying on shell defaults.
+- Keep both HTTP and HTTPS custom-log fixtures inside their respective config trees so unprivileged Aria2 is not expected to write beneath root-only `/var/log`.
+
+---
+
 ## 2026-12-07 — Use POSIX descriptor slots for Aria2 HTTPS credentials
 
 - USB run #47813302105 on `cb340eb97a49b1810c3cdd4c71243ce5be8b89cf` reached the launcher regression and failed because Debian `dash` interprets redirections such as `exec 10<file` as an argument to `exec`; POSIX shell redirection numbers are limited to one digit. This was a real production startup defect, not a flaky assertion.
