@@ -39,6 +39,78 @@ printf 'pinned\n' > "$DIR_LINK/pinned-marker"
 [ -f "$VOLUME_ROOT/transmission-original/pinned-marker" ] || fail "write escaped the pinned directory"
 [ ! -e "$OUTSIDE_DIR/pinned-marker" ] || fail "replacement symlink received a privileged write"
 
+# Every writable service child must remain attached to its opened inode.
+CHILD_MEDIA="$TMP_DIR/child-media"
+CHILD_VOLUME="$CHILD_MEDIA/volume2"
+CHILD_REAL="$CHILD_VOLUME/transmission"
+CHILD_LINK="$TMP_DIR/child-transmission-link"
+mkdir -p "$CHILD_REAL/config" "$CHILD_REAL/incomplete" "$CHILD_REAL/watch" "$CHILD_VOLUME/Downloads"
+ln -s "$CHILD_REAL" "$CHILD_LINK"
+(
+    DIR_LINK="$CHILD_LINK"
+    transmission_require_storage_root "$CHILD_MEDIA" || exit 1
+    transmission_pin_start_directories || exit 1
+    [ "$DIR_CFG" = "/proc/self/fd/5/." ] || exit 1
+    [ "$DIR_DL1" = "/proc/self/fd/6/." ] || exit 1
+    [ "$DIR_DL2" = "/proc/self/fd/7/." ] || exit 1
+    [ "$DIR_DL3" = "/proc/self/fd/9/." ] || exit 1
+
+    for child in config incomplete watch; do
+        mv "$CHILD_REAL/$child" "$CHILD_REAL/$child-original" || exit 1
+        ln -s "$OUTSIDE_DIR" "$CHILD_REAL/$child" || exit 1
+        case "$child" in
+            config) child_fd="$DIR_CFG" ;;
+            incomplete) child_fd="$DIR_DL2" ;;
+            watch) child_fd="$DIR_DL3" ;;
+        esac
+        printf '%s\n' pinned > "$child_fd/pinned-marker" || exit 1
+        [ -f "$CHILD_REAL/$child-original/pinned-marker" ] || exit 1
+        [ ! -e "$OUTSIDE_DIR/pinned-marker" ] || exit 1
+        rm "$CHILD_REAL/$child" || exit 1
+        mv "$CHILD_REAL/$child-original" "$CHILD_REAL/$child" || exit 1
+    done
+
+    mv "$CHILD_VOLUME/Downloads" "$CHILD_VOLUME/Downloads-original" || exit 1
+    ln -s "$OUTSIDE_DIR" "$CHILD_VOLUME/Downloads" || exit 1
+    printf '%s\n' pinned > "$DIR_DL1/pinned-marker" || exit 1
+    [ -f "$CHILD_VOLUME/Downloads-original/pinned-marker" ] || exit 1
+    [ ! -e "$OUTSIDE_DIR/pinned-marker" ] || exit 1
+    rm "$CHILD_VOLUME/Downloads" || exit 1
+    mv "$CHILD_VOLUME/Downloads-original" "$CHILD_VOLUME/Downloads" || exit 1
+) || fail "pinned Transmission child descriptors followed replaced directory names"
+
+# Missing sibling Downloads uses the in-root fallback, which is also pinned.
+rm -rf "$CHILD_VOLUME/Downloads"
+(
+    DIR_LINK="$CHILD_LINK"
+    transmission_require_storage_root "$CHILD_MEDIA" || exit 1
+    transmission_pin_start_directories || exit 1
+    [ "$DIR_DL1" = "/proc/self/fd/6/." ] || exit 1
+    [ -d "$CHILD_REAL/downloads" ] || exit 1
+) || fail "Transmission downloads fallback was not pinned"
+
+# A symlinked child must fail before any service permissions or writes.
+for child in config incomplete watch; do
+    mv "$CHILD_REAL/$child" "$CHILD_REAL/$child-original"
+    ln -s "$OUTSIDE_DIR" "$CHILD_REAL/$child"
+    if (
+        DIR_LINK="$CHILD_LINK"
+        transmission_require_storage_root "$CHILD_MEDIA" && transmission_pin_start_directories
+    ); then
+        fail "symlinked Transmission $child directory was accepted"
+    fi
+    rm "$CHILD_REAL/$child"
+    mv "$CHILD_REAL/$child-original" "$CHILD_REAL/$child"
+done
+ln -s "$OUTSIDE_DIR" "$CHILD_VOLUME/Downloads"
+if (
+    DIR_LINK="$CHILD_LINK"
+    transmission_require_storage_root "$CHILD_MEDIA" && transmission_pin_start_directories
+); then
+    fail "symlinked sibling Downloads directory was accepted"
+fi
+rm "$CHILD_VOLUME/Downloads"
+
 # A link to an arbitrary location and a symlinked volume parent must fail closed.
 DIR_LINK="$TMP_DIR/arbitrary-link"
 ln -s "$OUTSIDE_DIR" "$DIR_LINK"
@@ -79,4 +151,6 @@ fi
 
 grep -F 'transmission_require_storage_root || return 1' "$SCRIPT" >/dev/null ||
     fail "func_start bypasses the managed storage-root check"
+grep -F 'transmission_pin_start_directories || return 1' "$SCRIPT" >/dev/null ||
+    fail "func_start bypasses child directory descriptor pinning"
 echo "Transmission managed media link validation and descriptor pinning: PASS"

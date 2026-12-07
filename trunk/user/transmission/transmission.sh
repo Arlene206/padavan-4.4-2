@@ -122,6 +122,158 @@ transmission_require_dir()
 	return 0
 }
 
+# Pin the volume parent while selecting a sibling Downloads directory.
+transmission_pin_volume_root()
+{
+	transmission_volume_real_root=${TRANSMISSION_STORAGE_REAL_ROOT%/transmission}
+	if [ -z "$transmission_volume_real_root" ] ||
+	   [ "$transmission_volume_real_root" = "$TRANSMISSION_STORAGE_REAL_ROOT" ]; then
+		return 1
+	fi
+	transmission_volume_status=0
+	if cd -P "$transmission_volume_real_root"; then
+		transmission_volume_canonical=$(pwd -P) || transmission_volume_status=1
+		[ "$transmission_volume_canonical" = "$transmission_volume_real_root" ] || transmission_volume_status=1
+	else
+		transmission_volume_status=1
+	fi
+	if [ "$transmission_volume_status" -eq 0 ]; then
+		if exec 4< . 2>/dev/null; then transmission_volume_opened=1; else transmission_volume_opened=0; transmission_volume_status=1; fi
+	else
+		transmission_volume_opened=0
+	fi
+	if [ "$transmission_volume_status" -eq 0 ]; then
+		transmission_volume_fd_id=$(stat -L -c '%d:%i' /proc/self/fd/4 2>/dev/null) || transmission_volume_status=1
+		transmission_volume_path_id=$(stat -L -c '%d:%i' "$transmission_volume_real_root" 2>/dev/null) || transmission_volume_status=1
+		transmission_root_fd_id=$(stat -L -c '%d:%i' /proc/self/fd/8 2>/dev/null) || transmission_volume_status=1
+		transmission_root_child_id=$(stat -L -c '%d:%i' /proc/self/fd/4/transmission 2>/dev/null) || transmission_volume_status=1
+		if [ "$transmission_volume_status" -eq 0 ]; then
+			[ "$transmission_volume_fd_id" = "$transmission_volume_path_id" ] || transmission_volume_status=1
+			[ "$transmission_root_fd_id" = "$transmission_root_child_id" ] || transmission_volume_status=1
+			[ "${transmission_volume_fd_id%%:*}" = "${transmission_root_fd_id%%:*}" ] || transmission_volume_status=1
+		fi
+	fi
+	if ! cd "$DIR_LINK"; then transmission_volume_status=1; fi
+	if [ "$transmission_volume_status" -ne 0 ]; then
+		[ "$transmission_volume_opened" -eq 0 ] || exec 4<&-
+		transmission_start_fail "cannot safely pin managed volume parent"
+		return 1
+	fi
+	return 0
+}
+
+# Pin a direct child directory by canonical path, inode identity and device.
+# fd 8 is the service root; fd 4 is the temporary volume parent.
+transmission_pin_storage_directory()
+{
+	transmission_pin_path="$1"
+	transmission_pin_expected="$2"
+	transmission_pin_fd="$3"
+	transmission_pin_parent="$4"
+	case "$transmission_pin_fd:$transmission_pin_parent" in
+		5:8|6:8|6:4|7:8|9:8) ;;
+		*) return 1 ;;
+	esac
+	if [ -L "$transmission_pin_path" ]; then return 1; fi
+	if [ ! -d "$transmission_pin_path" ]; then
+		[ -e "$transmission_pin_path" ] && return 1
+		if ! mkdir "$transmission_pin_path"; then
+			[ ! -L "$transmission_pin_path" ] && [ -d "$transmission_pin_path" ] || return 1
+		fi
+	fi
+	transmission_pin_status=0
+	transmission_pin_opened=0
+	if cd -P "$transmission_pin_path"; then
+		transmission_pin_canonical=$(pwd -P) || transmission_pin_status=1
+		[ "$transmission_pin_canonical" = "$transmission_pin_expected" ] || transmission_pin_status=1
+	else
+		transmission_pin_status=1
+	fi
+	if [ "$transmission_pin_status" -eq 0 ]; then
+		case "$transmission_pin_fd" in
+			5) if exec 5< . 2>/dev/null; then transmission_pin_opened=1; else transmission_pin_status=1; fi ;;
+			6) if exec 6< . 2>/dev/null; then transmission_pin_opened=1; else transmission_pin_status=1; fi ;;
+			7) if exec 7< . 2>/dev/null; then transmission_pin_opened=1; else transmission_pin_status=1; fi ;;
+			9) if exec 9< . 2>/dev/null; then transmission_pin_opened=1; else transmission_pin_status=1; fi ;;
+		esac
+	fi
+	if [ "$transmission_pin_status" -eq 0 ]; then
+		transmission_pin_fd_id=$(stat -L -c '%d:%i' "/proc/self/fd/$transmission_pin_fd" 2>/dev/null) || transmission_pin_status=1
+		transmission_pin_path_id=$(stat -L -c '%d:%i' "$transmission_pin_path" 2>/dev/null) || transmission_pin_status=1
+		transmission_pin_parent_id=$(stat -L -c '%d:%i' "/proc/self/fd/$transmission_pin_parent" 2>/dev/null) || transmission_pin_status=1
+		if [ "$transmission_pin_status" -eq 0 ]; then
+			[ "$transmission_pin_fd_id" = "$transmission_pin_path_id" ] || transmission_pin_status=1
+			[ "${transmission_pin_fd_id%%:*}" = "${transmission_pin_parent_id%%:*}" ] || transmission_pin_status=1
+		fi
+	fi
+	if ! cd "$DIR_LINK"; then transmission_pin_status=1; fi
+	if [ "$transmission_pin_status" -eq 0 ]; then
+		if [ -L "$transmission_pin_path" ] || [ ! -d "$transmission_pin_path" ]; then
+			transmission_pin_status=1
+		else
+			transmission_pin_recheck=$(stat -L -c '%d:%i' "$transmission_pin_path" 2>/dev/null) || transmission_pin_status=1
+			[ "$transmission_pin_recheck" = "$transmission_pin_fd_id" ] || transmission_pin_status=1
+		fi
+	fi
+	if [ "$transmission_pin_status" -ne 0 ]; then
+		if [ "$transmission_pin_opened" -eq 1 ]; then
+			case "$transmission_pin_fd" in 5) exec 5<&- ;; 6) exec 6<&- ;; 7) exec 7<&- ;; 9) exec 9<&- ;; esac
+		fi
+		return 1
+	fi
+	return 0
+}
+
+transmission_pin_start_directories()
+{
+	if ! transmission_pin_volume_root; then return 1; fi
+	transmission_config_path="${DIR_LINK}/config"
+	if ! transmission_pin_storage_directory "$transmission_config_path" "${TRANSMISSION_STORAGE_REAL_ROOT}/config" 5 8; then
+		exec 4<&-
+		transmission_start_fail "cannot safely pin config directory"
+		return 1
+	fi
+	DIR_CFG="/proc/self/fd/5/."
+
+	transmission_sibling_downloads="/proc/self/fd/4/Downloads"
+	if [ -L "$transmission_sibling_downloads" ]; then
+		exec 5<&-; exec 4<&-
+		transmission_start_fail "refusing symlinked sibling Downloads directory"
+		return 1
+	elif [ -d "$transmission_sibling_downloads" ]; then
+		transmission_download_path="$transmission_sibling_downloads"
+		transmission_download_expected="${transmission_volume_real_root}/Downloads"
+		transmission_download_parent=4
+	else
+		transmission_download_path="${DIR_LINK}/downloads"
+		transmission_download_expected="${TRANSMISSION_STORAGE_REAL_ROOT}/downloads"
+		transmission_download_parent=8
+	fi
+	if ! transmission_pin_storage_directory "$transmission_download_path" "$transmission_download_expected" 6 "$transmission_download_parent"; then
+		exec 5<&-; exec 4<&-
+		transmission_start_fail "cannot safely pin downloads directory"
+		return 1
+	fi
+	DIR_DL1="/proc/self/fd/6/."
+
+	if ! transmission_pin_storage_directory "${DIR_LINK}/incomplete" "${TRANSMISSION_STORAGE_REAL_ROOT}/incomplete" 7 8; then
+		exec 6<&-; exec 5<&-; exec 4<&-
+		transmission_start_fail "cannot safely pin incomplete directory"
+		return 1
+	fi
+	DIR_DL2="/proc/self/fd/7/."
+
+	if ! transmission_pin_storage_directory "${DIR_LINK}/watch" "${TRANSMISSION_STORAGE_REAL_ROOT}/watch" 9 8; then
+		exec 7<&-; exec 6<&-; exec 5<&-; exec 4<&-
+		transmission_start_fail "cannot safely pin watch directory"
+		return 1
+	fi
+	DIR_DL3="/proc/self/fd/9/."
+	exec 4<&-
+	return 0
+}
+
+
 # Match Transmission only when its procfs executable and start time agree.
 # Linux truncates TASK_COMM_LEN to 15 bytes ("transmission-da").
 transmission_proc_stat()
@@ -370,17 +522,8 @@ func_start()
 	transmission_require_storage_root || return 1
 
 	
-	DIR_CFG="${DIR_LINK}/config"
-	DIR_DL1="`cd \"$DIR_LINK\"; dirname \"$(pwd -P)\"`/Downloads"
-	[ ! -d "$DIR_DL1" ] && DIR_DL1="${DIR_LINK}/downloads"
-	DIR_DL2="${DIR_LINK}/incomplete"
-	DIR_DL3="${DIR_LINK}/watch"
-	
-	# Do not start with missing storage directories or failed watch permissions.
-	transmission_require_dir "$DIR_CFG" || return 1
-	transmission_require_dir "$DIR_DL1" || return 1
-	transmission_require_dir "$DIR_DL2" || return 1
-	transmission_require_dir "$DIR_DL3" || return 1
+	# Pin every writable service directory before permission changes or I/O.
+	transmission_pin_start_directories || return 1
 	if tr_pport=$(nvram get_checked trmd_pport); then
 		:
 	else

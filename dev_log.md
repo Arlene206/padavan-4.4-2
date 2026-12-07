@@ -1,3 +1,11 @@
+## 2026-12-07 17:43 CST (UTC+8) — Pin Transmission service child directories
+
+- Extend the descriptor trust boundary below the C-published Transmission root (fd 8): pin the volume parent temporarily on fd 4, config on fd 5, selected sibling/fallback Downloads on fd 6, incomplete on fd 7, and watch on fd 9. Require canonical path, matching post-open inode, matching parent device and post-open no-symlink checks; close fd 4 after all selected directories are pinned. All held descriptors remain inherited by the daemon.
+- Preserve existing sibling `/media/<volume>/Downloads` selection and `/mnt/transmission/downloads` fallback. Replace pathname-only `transmission_require_dir` calls in startup with the multi-child pin operation. Add regression coverage for rename-plus-outside-symlink replacement at all pinned children, fallback creation, and pre-existing child symlink rejection.
+- Exact-head USB storage, startup status and XY-C1 Actions are pending; recursive chown/chmod traversal and file-leaf operations remain separate follow-up work. No production build/router L4 claim.
+
+---
+
 ## 2026-12-07 17:27 CST (UTC+8) — Separate Aria test harness source and generated output
 
 - Exact USB run #47775949040 on `19fdba25fa2da561a22542893fdcdc71ca519cab` passed Aria's descriptor/symlink regression and Transmission media-link path checks, then failed when the revised launch-status harness wrote the generated script onto the same pathname used as its cat input (`cat: input file is output file`). This was a test-harness path collision, not a production launcher failure.

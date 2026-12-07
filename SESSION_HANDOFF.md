@@ -43,6 +43,6 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 1. Check the exact push-triggered USB storage run for the newest main SHA and inspect all failed job steps/logs; also check XY-C1 on that exact production SHA.
 2. If Aria directory pinning passes, continue with no-follow file-leaf publication for `aria2.conf`, `incomplete.lst`, `aria2.rpc-secret` and log paths, preserving compatibility and the RPC secret's restrictive mode. Then replace/limit recursive permission operations, with tests for nested symlink races and daemon readability/writability.
-3. After Aria, continue the Transmission caller trust boundary: pin any child directories during the full privileged operation and audit recursive ownership/permission traversal.
+3. Transmission child-directory pinning is now implemented on the active source slice using fd 4 for the volume parent and fds 5/6/7/9 for config/Downloads/incomplete/watch; validate exact-head Actions, then audit recursive ownership/permission traversal.
 4. Do not claim L3 until Build, TRX verification and artifact upload all pass on one exact production SHA; physical-router L4 remains unverified.
 5. Use complete Git trees and non-forced expected-SHA updates only. Frozen backup unchanged.
