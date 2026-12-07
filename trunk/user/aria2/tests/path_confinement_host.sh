@@ -9,8 +9,13 @@ ARIA2C=${1:?usage: path_confinement_host.sh /path/to/aria2c}
 
 TMP_DIR=$(mktemp -d "${TMPDIR:-/tmp}/aria2-path-confinement.XXXXXX")
 SERVER_PID=
+ARIA2_PID=
 cleanup()
 {
+    if [ -n "$ARIA2_PID" ]; then
+        kill -INT "$ARIA2_PID" >/dev/null 2>&1 || true
+        wait "$ARIA2_PID" 2>/dev/null || true
+    fi
     if [ -n "$SERVER_PID" ]; then
         kill "$SERVER_PID" >/dev/null 2>&1 || true
         wait "$SERVER_PID" 2>/dev/null || true
@@ -26,10 +31,13 @@ fail()
     exit 1
 }
 
-mkdir -p "$TMP_DIR/configured-root" "$TMP_DIR/output"
+mkdir -p "$TMP_DIR/configured-root" "$TMP_DIR/output" "$TMP_DIR/config"
+exec 7<"$TMP_DIR/config"
 exec 9<"$TMP_DIR/output"
 PINNED_DIR=/proc/self/fd/9/.
+PINNED_CONFIG=/proc/self/fd/7/
 printf '%s\n' 'descriptor-pinned output regression' > "$TMP_DIR/source.bin"
+dd if=/dev/zero of="$TMP_DIR/session-large.bin" bs=1024 count=256 2>/dev/null
 printf 'dir=%s\n' "$TMP_DIR/configured-root" > "$TMP_DIR/aria2.conf"
 
 # Avoid relying on Aria2 builds that disable the optional file:// protocol.
@@ -64,6 +72,7 @@ done
 PORT=$(cat "$TMP_DIR/server.port")
 case "$PORT" in ''|*[!0-9]*) fail "local HTTP fixture returned an invalid port" ;; esac
 SOURCE_URI="http://127.0.0.1:$PORT/source.bin"
+SESSION_URI="http://127.0.0.1:$PORT/session-large.bin"
 
 # The CLI --dir must override the config-file directory and retain valid
 # nested relative output names under the pinned service download root.
@@ -75,6 +84,21 @@ if ! "$ARIA2C" --conf-path="$TMP_DIR/aria2.conf" --dir="$PINNED_DIR" \
 fi
 cmp "$TMP_DIR/source.bin" "$TMP_DIR/output/nested/result.bin" ||
     fail "safe nested --out did not write beneath the CLI --dir"
+# Progress sidecars also use temp+rename. A pre-planted temp symlink must
+# not redirect Aria2's metadata write outside the pinned download root.
+printf '%s\n' 'outside progress sentinel' > "$TMP_DIR/progress-sentinel"
+ln -s "$TMP_DIR/progress-sentinel" "$TMP_DIR/output/nested/progress.bin.aria2__temp"
+if ! "$ARIA2C" --conf-path="$TMP_DIR/aria2.conf" --dir="$PINNED_DIR" \
+    --out=nested/progress.bin --allow-overwrite=true --force-save=true \
+    "$SOURCE_URI" >"$TMP_DIR/progress.log" 2>&1; then
+    cat "$TMP_DIR/progress.log" >&2
+    fail "aria2 failed the progress-sidecar symlink regression transfer"
+fi
+[ "$(cat "$TMP_DIR/progress-sentinel")" = "outside progress sentinel" ] ||
+    fail "progress-sidecar temp symlink modified its external target"
+[ -L "$TMP_DIR/output/nested/progress.bin.aria2__temp" ] ||
+    fail "progress-sidecar writer replaced the rejected temp symlink"
+
 
 expect_rejected()
 {
@@ -123,4 +147,31 @@ fi
 [ -L "$TMP_DIR/output/nested/escape" ] ||
     fail "aria2 replaced the rejected parent-directory symlink"
 
-echo "Aria2 path confinement, parent traversal and no-follow: PASS"
+
+# SessionSerializer publishes <session-file>__temp before its final rename.
+# Keep a transfer active so its periodic save exercises the pinned config root.
+printf '%s\n' 'outside session sentinel' > "$TMP_DIR/session-sentinel"
+ln -s "$TMP_DIR/session-sentinel" "$TMP_DIR/config/incomplete.lst__temp"
+"$ARIA2C" --conf-path="$TMP_DIR/aria2.conf" --dir="$PINNED_DIR" \
+    --save-session="$PINNED_CONFIG"'incomplete.lst' --save-session-interval=1 \
+    --max-download-limit=1K --console-log-level=error \
+    --out=nested/session.bin "$SESSION_URI" >"$TMP_DIR/session.log" 2>&1 &
+ARIA2_PID=$!
+sleep 3
+if ! kill -0 "$ARIA2_PID" 2>/dev/null; then
+    cat "$TMP_DIR/session.log" >&2
+    fail "Aria2 exited before the session temp-path regression ran"
+fi
+kill -INT "$ARIA2_PID" >/dev/null 2>&1 || true
+if wait "$ARIA2_PID"; then :; else :; fi
+ARIA2_PID=
+grep -F "Failed to serialize session" "$TMP_DIR/session.log" >/dev/null || {
+    cat "$TMP_DIR/session.log" >&2
+    fail "session serializer did not report the rejected temp symlink"
+}
+[ "$(cat "$TMP_DIR/session-sentinel")" = "outside session sentinel" ] ||
+    fail "session temp symlink modified its external target"
+[ -L "$TMP_DIR/config/incomplete.lst__temp" ] ||
+    fail "session serializer replaced the rejected temp symlink"
+
+echo "Aria2 download, progress-sidecar and session path confinement: PASS"

@@ -203,3 +203,609 @@
 +  addFlags |= O_NOFOLLOW;
 +#endif
    fd_ = openFileWithFlags(filename_,
+
+--- /dev/null
++++ b/src/PinnedPath.h
+@@ -0,0 +1,352 @@
++/* <!-- copyright */
++/*
++ * aria2 - The high speed download utility
++ *
++ * This program is free software; you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License as published by
++ * the Free Software Foundation; either version 2 of the License, or
++ * (at your option) any later version.
++ */
++/* copyright --> */
++#ifndef D_PINNED_PATH_H
++#define D_PINNED_PATH_H
++
++#if defined(__linux__) && !defined(__MINGW32__)
++#include <cerrno>
++#include <string>
++#include <sys/types.h>
++#include <sys/stat.h>
++#include <fcntl.h>
++#include <unistd.h>
++
++#if defined(O_NOFOLLOW) && defined(O_DIRECTORY)
++namespace aria2 {
++namespace pinnedpath {
++
++// fd 7 anchors config/session state; fd 9 anchors the download directory.
++inline int decodePath(const std::string& path, int& rootFd,
++                      std::string& relative)
++{
++  static const std::string configPrefix = "/proc/self/fd/7/";
++  static const std::string downloadPrefix = "/proc/self/fd/9/./";
++
++  if (path.compare(0, configPrefix.size(), configPrefix) == 0) {
++    rootFd = 7;
++    relative = path.substr(configPrefix.size());
++    if (relative.compare(0, 2, "./") == 0) {
++      relative.erase(0, 2);
++    }
++    return 0;
++  }
++  if (path.compare(0, downloadPrefix.size(), downloadPrefix) == 0) {
++    rootFd = 9;
++    relative = path.substr(downloadPrefix.size());
++    return 0;
++  }
++  return -2;
++}
++
++inline bool validComponent(const std::string& component)
++{
++  if (component.empty() || component == "." || component == "..") {
++    return false;
++  }
++  for (auto c : component) {
++    const unsigned char ch = static_cast<unsigned char>(c);
++    if (ch < 0x20 || ch == 0x7f) {
++      return false;
++    }
++  }
++  return true;
++}
++
++inline bool setCloseOnExec(int fd)
++{
++  int flags;
++  do {
++    flags = fcntl(fd, F_GETFD);
++  } while (flags < 0 && errno == EINTR);
++  if (flags < 0) {
++    return false;
++  }
++  int rv;
++  do {
++    rv = fcntl(fd, F_SETFD, flags | FD_CLOEXEC);
++  } while (rv < 0 && errno == EINTR);
++  return rv == 0;
++}
++
++// Walk managed parents from an already-open root; never follow symlink components.
++// Returns -2 for unmanaged paths, 0 on success, or -1 with errno set.
++inline int openParent(const std::string& path, bool createParents,
++                      int& parentFd, std::string& leaf)
++{
++  int rootFd;
++  std::string relative;
++  int decoded = decodePath(path, rootFd, relative);
++  if (decoded != 0) {
++    return decoded;
++  }
++  if (relative.empty()) {
++    errno = EISDIR;
++    return -1;
++  }
++
++  int current;
++  do {
++    current = dup(rootFd);
++  } while (current < 0 && errno == EINTR);
++  if (current < 0) {
++    return -1;
++  }
++  if (!setCloseOnExec(current)) {
++    const int errNum = errno;
++    close(current);
++    errno = errNum;
++    return -1;
++  }
++
++  struct stat st;
++  if (fstat(current, &st) < 0) {
++    const int errNum = errno;
++    close(current);
++    errno = errNum;
++    return -1;
++  }
++  if (!S_ISDIR(st.st_mode)) {
++    close(current);
++    errno = ENOTDIR;
++    return -1;
++  }
++
++  size_t begin = 0;
++  for (;;) {
++    const size_t slash = relative.find('/', begin);
++    if (slash == std::string::npos) {
++      break;
++    }
++    const std::string component = relative.substr(begin, slash - begin);
++    if (!validComponent(component)) {
++      close(current);
++      errno = EINVAL;
++      return -1;
++    }
++
++    int next;
++    do {
++      next = openat(current, component.c_str(),
++                    O_RDONLY | O_DIRECTORY | O_NOFOLLOW);
++    } while (next < 0 && errno == EINTR);
++
++    if (next < 0 && errno == ENOENT && createParents) {
++      int mkdirResult;
++      do {
++        mkdirResult = mkdirat(current, component.c_str(), 0777);
++      } while (mkdirResult < 0 && errno == EINTR);
++      if (mkdirResult < 0 && errno != EEXIST) {
++        const int errNum = errno;
++        close(current);
++        errno = errNum;
++        return -1;
++      }
++      do {
++        next = openat(current, component.c_str(),
++                      O_RDONLY | O_DIRECTORY | O_NOFOLLOW);
++      } while (next < 0 && errno == EINTR);
++    }
++    if (next < 0) {
++      const int errNum = errno;
++      close(current);
++      errno = errNum;
++      return -1;
++    }
++    if (!setCloseOnExec(next)) {
++      const int errNum = errno;
++      close(next);
++      close(current);
++      errno = errNum;
++      return -1;
++    }
++    if (fstat(next, &st) < 0) {
++      const int errNum = errno;
++      close(next);
++      close(current);
++      errno = errNum;
++      return -1;
++    }
++    if (!S_ISDIR(st.st_mode)) {
++      close(next);
++      close(current);
++      errno = ENOTDIR;
++      return -1;
++    }
++
++    close(current);
++    current = next;
++    begin = slash + 1;
++  }
++
++  leaf = relative.substr(begin);
++  if (!validComponent(leaf)) {
++    close(current);
++    errno = EINVAL;
++    return -1;
++  }
++  parentFd = current;
++  return 0;
++}
++
++inline int openFile(const std::string& path, int flags, mode_t mode,
++                    bool createParents)
++{
++  int parentFd;
++  std::string leaf;
++  const int parentResult =
++      openParent(path, createParents, parentFd, leaf);
++  if (parentResult != 0) {
++    return parentResult;
++  }
++
++  int fd;
++  do {
++    fd = openat(parentFd, leaf.c_str(), flags | O_NOFOLLOW, mode);
++  } while (fd < 0 && errno == EINTR);
++  if (fd < 0) {
++    const int errNum = errno;
++    close(parentFd);
++    errno = errNum;
++    return -1;
++  }
++  if (!setCloseOnExec(fd)) {
++    const int errNum = errno;
++    close(fd);
++    close(parentFd);
++    errno = errNum;
++    return -1;
++  }
++
++  struct stat st;
++  if (fstat(fd, &st) < 0) {
++    const int errNum = errno;
++    close(fd);
++    close(parentFd);
++    errno = errNum;
++    return -1;
++  }
++  if (!S_ISREG(st.st_mode)) {
++    close(fd);
++    close(parentFd);
++    errno = EINVAL;
++    return -1;
++  }
++  close(parentFd);
++  return fd;
++}
++
++inline int statFile(const std::string& path, struct stat* st)
++{
++  int rootFd;
++  std::string relative;
++  const int decoded = decodePath(path, rootFd, relative);
++  if (decoded != 0) {
++    return decoded;
++  }
++  if (relative.empty()) {
++    int fd;
++    do {
++      fd = dup(rootFd);
++    } while (fd < 0 && errno == EINTR);
++    if (fd < 0) {
++      return -1;
++    }
++    const int rv = fstat(fd, st);
++    const int errNum = errno;
++    close(fd);
++    errno = errNum;
++    return rv;
++  }
++
++  int parentFd;
++  std::string leaf;
++  const int parentResult = openParent(path, false, parentFd, leaf);
++  if (parentResult != 0) {
++    return parentResult;
++  }
++  int rv;
++  do {
++    rv = fstatat(parentFd, leaf.c_str(), st, AT_SYMLINK_NOFOLLOW);
++  } while (rv < 0 && errno == EINTR);
++  const int errNum = errno;
++  close(parentFd);
++  errno = errNum;
++  return rv;
++}
++
++inline int removePath(const std::string& path)
++{
++  int parentFd;
++  std::string leaf;
++  const int parentResult = openParent(path, false, parentFd, leaf);
++  if (parentResult != 0) {
++    return parentResult;
++  }
++
++  struct stat st;
++  int rv;
++  do {
++    rv = fstatat(parentFd, leaf.c_str(), &st, AT_SYMLINK_NOFOLLOW);
++  } while (rv < 0 && errno == EINTR);
++  if (rv == 0) {
++    const int flags = S_ISDIR(st.st_mode) ? AT_REMOVEDIR : 0;
++    do {
++      rv = unlinkat(parentFd, leaf.c_str(), flags);
++    } while (rv < 0 && errno == EINTR);
++  }
++  const int errNum = errno;
++  close(parentFd);
++  errno = errNum;
++  return rv;
++}
++
++inline int renamePath(const std::string& from, const std::string& to)
++{
++  int fromRoot, toRoot;
++  std::string fromRelative, toRelative;
++  const int fromKind = decodePath(from, fromRoot, fromRelative);
++  const int toKind = decodePath(to, toRoot, toRelative);
++  if (fromKind == -2 && toKind == -2) {
++    return -2;
++  }
++  if (fromKind != 0 || toKind != 0 || fromRoot != toRoot) {
++    errno = EXDEV;
++    return -1;
++  }
++
++  int fromFd, toFd;
++  std::string fromLeaf, toLeaf;
++  int rv = openParent(from, false, fromFd, fromLeaf);
++  if (rv != 0) {
++    return rv;
++  }
++  rv = openParent(to, false, toFd, toLeaf);
++  if (rv != 0) {
++    const int errNum = errno;
++    close(fromFd);
++    errno = errNum;
++    return rv;
++  }
++  do {
++    rv = renameat(fromFd, fromLeaf.c_str(), toFd, toLeaf.c_str());
++  } while (rv < 0 && errno == EINTR);
++  const int errNum = errno;
++  close(fromFd);
++  close(toFd);
++  errno = errNum;
++  return rv;
++}
++
++} // namespace pinnedpath
++} // namespace aria2
++#endif // O_NOFOLLOW && O_DIRECTORY
++#endif // __linux__ && !__MINGW32__
++#endif // D_PINNED_PATH_H
+--- a/src/BufferedFile.cc
++++ b/src/BufferedFile.cc
+@@ -38,7 +38,8 @@
+ #include <cstdarg>
+ #include <ostream>
+ 
+-#include "a2io.h"
++#include "a2io.h"
++#include "PinnedPath.h"
+ #include "util.h"
+ 
+ namespace aria2 {
+@@ -43,20 +44,76 @@
+ 
+ namespace aria2 {
+ 
+-BufferedFile::BufferedFile(const char* filename, const char* mode)
+-    : fp_(strcmp(DEV_STDIN, filename) == 0
+-              ? stdin
+-              :
+-#ifdef __MINGW32__
+-              a2fopen(utf8ToWChar(filename).c_str(), utf8ToWChar(mode).c_str())
+-#else  // !__MINGW32__
+-              a2fopen(filename, mode)
+-#endif // !__MINGW32__
+-              ),
+-      supportsColor_(fp_ ? isatty(fileno(fp_)) : false)
+-{
+-}
+-
++BufferedFile::BufferedFile(const char* filename, const char* mode)
++    : fp_(nullptr), supportsColor_(false)
++{
++  if (strcmp(DEV_STDIN, filename) == 0) {
++    fp_ = stdin;
++  }
++#ifdef __MINGW32__
++  else {
++    fp_ = a2fopen(utf8ToWChar(filename).c_str(), utf8ToWChar(mode).c_str());
++  }
++#else  // !__MINGW32__
++#if defined(__linux__) && defined(O_NOFOLLOW) && defined(O_DIRECTORY)
++  else {
++    int flags = -1;
++    bool createParents = false;
++    if (strcmp(mode, "rb") == 0) {
++      flags = O_RDONLY;
++    }
++    else if (strcmp(mode, "wb") == 0) {
++      flags = O_WRONLY | O_CREAT | O_TRUNC;
++      createParents = true;
++    }
++    else if (strcmp(mode, "ab") == 0) {
++      flags = O_WRONLY | O_CREAT | O_APPEND;
++      createParents = true;
++    }
++    else if (strcmp(mode, "r+b") == 0 || strcmp(mode, "rb+") == 0) {
++      flags = O_RDWR;
++    }
++    else if (strcmp(mode, "w+b") == 0 || strcmp(mode, "wb+") == 0) {
++      flags = O_RDWR | O_CREAT | O_TRUNC;
++      createParents = true;
++    }
++    else if (strcmp(mode, "a+b") == 0 || strcmp(mode, "ab+") == 0) {
++      flags = O_RDWR | O_CREAT | O_APPEND;
++      createParents = true;
++    }
++
++    int rootFd;
++    std::string relativePath;
++    if (pinnedpath::decodePath(filename, rootFd, relativePath) == 0) {
++      if (flags < 0) {
++        errno = EINVAL;
++      }
++      else {
++        const int fd = pinnedpath::openFile(filename, flags, OPEN_MODE,
++                                            createParents);
++        if (fd >= 0) {
++          fp_ = fdopen(fd, mode);
++          if (!fp_) {
++            const int errNum = errno;
++            close(fd);
++            errno = errNum;
++          }
++        }
++      }
++    }
++    else {
++      fp_ = a2fopen(filename, mode);
++    }
++  }
++#else
++  else {
++    fp_ = a2fopen(filename, mode);
++  }
++#endif // __linux__ && O_NOFOLLOW && O_DIRECTORY
++#endif // !__MINGW32__
++  supportsColor_ = fp_ ? isatty(fileno(fp_)) : false;
++}
++
+ BufferedFile::BufferedFile(FILE* fp)
+     : fp_(fp), supportsColor_(fp_ ? isatty(fileno(fp_)) : false)
+ {
+--- a/src/File.cc
++++ b/src/File.cc
+@@ -50,7 +50,8 @@
+ #include "array_fun.h"
+ #include "Logger.h"
+ #include "LogFactory.h"
+-#include "fmt.h"
++#include "fmt.h"
++#include "PinnedPath.h"
+ 
+ namespace aria2 {
+ 
+@@ -89,15 +90,22 @@
+   return true;
+ }
+ 
+-bool File::isFile()
+-{
+-  a2_struct_stat fstat;
+-  if (fillStat(fstat) < 0) {
+-    return false;
+-  }
+-  return S_ISREG(fstat.st_mode) == 1;
+-}
+-
++bool File::isFile()
++{
++#if defined(__linux__) && !defined(__MINGW32__) && defined(O_NOFOLLOW) && defined(O_DIRECTORY)
++  struct stat pinnedStat;
++  const int pinnedResult = pinnedpath::statFile(name_, &pinnedStat);
++  if (pinnedResult != -2) {
++    return pinnedResult == 0 && S_ISREG(pinnedStat.st_mode) == 1;
++  }
++#endif
++  a2_struct_stat fstat;
++  if (fillStat(fstat) < 0) {
++    return false;
++  }
++  return S_ISREG(fstat.st_mode) == 1;
++}
++
+ bool File::isDir()
+ {
+   a2_struct_stat fstat;
+@@ -107,19 +115,25 @@
+   return S_ISDIR(fstat.st_mode) == 1;
+ }
+ 
+-bool File::remove()
+-{
+-  if (isFile()) {
+-    return a2unlink(utf8ToWChar(name_).c_str()) == 0;
+-  }
+-  else if (isDir()) {
+-    return a2rmdir(utf8ToWChar(name_).c_str()) == 0;
+-  }
+-  else {
+-    return false;
+-  }
+-}
+-
++bool File::remove()
++{
++#if defined(__linux__) && !defined(__MINGW32__) && defined(O_NOFOLLOW) && defined(O_DIRECTORY)
++  const int pinnedResult = pinnedpath::removePath(name_);
++  if (pinnedResult != -2) {
++    return pinnedResult == 0;
++  }
++#endif
++  if (isFile()) {
++    return a2unlink(utf8ToWChar(name_).c_str()) == 0;
++  }
++  else if (isDir()) {
++    return a2rmdir(utf8ToWChar(name_).c_str()) == 0;
++  }
++  else {
++    return false;
++  }
++}
++
+ #ifdef __MINGW32__
+ namespace {
+ HANDLE openFile(const std::string& filename, bool readOnly = true)
+@@ -287,30 +301,39 @@
+ 
+ bool File::isDir(const std::string& filename) { return File(filename).isDir(); }
+ 
+-bool File::renameTo(const std::string& dest)
+-{
+-#ifdef __MINGW32__
+-  // MinGW's rename() doesn't delete an existing destination.  Better
+-  // to use MoveFileEx, which usually provides atomic move in aria2
+-  // usecase.
+-  if (MoveFileExW(utf8ToWChar(name_).c_str(), utf8ToWChar(dest).c_str(),
+-                  MOVEFILE_COPY_ALLOWED | MOVEFILE_REPLACE_EXISTING)) {
+-    name_ = dest;
+-    return true;
+-  }
+-
+-  return false;
+-#else  // !__MINGW32__
+-  if (rename(name_.c_str(), dest.c_str()) == 0) {
+-    name_ = dest;
+-    return true;
+-  }
+-  else {
+-    return false;
+-  }
+-#endif // !__MINGW32__
+-}
+-
++bool File::renameTo(const std::string& dest)
++{
++#if defined(__linux__) && !defined(__MINGW32__) && defined(O_NOFOLLOW) && defined(O_DIRECTORY)
++  const int pinnedResult = pinnedpath::renamePath(name_, dest);
++  if (pinnedResult != -2) {
++    if (pinnedResult == 0) {
++      name_ = dest;
++    }
++    return pinnedResult == 0;
++  }
++#endif
++#ifdef __MINGW32__
++  // MinGW's rename() doesn't delete an existing destination.  Better
++  // to use MoveFileEx, which usually provides atomic move in aria2
++  // usecase.
++  if (MoveFileExW(utf8ToWChar(name_).c_str(), utf8ToWChar(dest).c_str(),
++                  MOVEFILE_COPY_ALLOWED | MOVEFILE_REPLACE_EXISTING)) {
++    name_ = dest;
++    return true;
++  }
++
++  return false;
++#else  // !__MINGW32__
++  if (rename(name_.c_str(), dest.c_str()) == 0) {
++    name_ = dest;
++    return true;
++  }
++  else {
++    return false;
++  }
++#endif // !__MINGW32__
++}
++
+ bool File::utime(const Time& actime, const Time& modtime) const
+ {
+ #if defined(HAVE_UTIMES) && !defined(__MINGW32__)
