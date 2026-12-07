@@ -15,14 +15,21 @@
 #ifdef STORAGE_FILE_OPS_TEST
 extern void storage_file_ops_test_before_open(int parent_fd, const char *name);
 extern void storage_file_ops_test_before_publish(int parent_fd, const char *name);
+extern ssize_t storage_file_ops_test_read(int fd, void *buffer, size_t count);
+extern ssize_t storage_file_ops_test_write(int fd, const void *buffer, size_t count);
 #define STORAGE_FILE_OPS_BEFORE_OPEN(fd, name) storage_file_ops_test_before_open((fd), (name))
 #define STORAGE_FILE_OPS_BEFORE_PUBLISH(fd, name) storage_file_ops_test_before_publish((fd), (name))
+#define STORAGE_FILE_OPS_READ(fd, buffer, count) storage_file_ops_test_read((fd), (buffer), (count))
+#define STORAGE_FILE_OPS_WRITE(fd, buffer, count) storage_file_ops_test_write((fd), (buffer), (count))
 #else
 #define STORAGE_FILE_OPS_BEFORE_OPEN(fd, name) ((void)0)
 #define STORAGE_FILE_OPS_BEFORE_PUBLISH(fd, name) ((void)0)
+#define STORAGE_FILE_OPS_READ read
+#define STORAGE_FILE_OPS_WRITE write
 #endif
 
 #define STORAGE_FILE_OPS_TEMP_NAME_MAX 96
+#define STORAGE_FILE_OPS_IO_RETRY_LIMIT 8U
 
 static inline int
 storage_file_ops_valid_leaf(const char *name)
@@ -212,29 +219,41 @@ static inline int
 storage_file_ops_copy_fd(int input_fd, int output_fd)
 {
 	char buffer[8192];
+	unsigned int read_interruptions = 0;
+
 	for (;;) {
-		ssize_t count = read(input_fd, buffer, sizeof(buffer));
+		ssize_t count = STORAGE_FILE_OPS_READ(input_fd, buffer, sizeof(buffer));
 		if (count == 0)
 			return 0;
 		if (count < 0) {
-			if (errno == EINTR)
+			if (errno == EINTR &&
+			    read_interruptions < STORAGE_FILE_OPS_IO_RETRY_LIMIT) {
+				++read_interruptions;
 				continue;
+			}
 			return -1;
 		}
+		read_interruptions = 0;
 		{
 			ssize_t offset = 0;
+			unsigned int write_interruptions = 0;
+
 			while (offset < count) {
-				ssize_t written = write(output_fd, buffer + offset,
-							(size_t)(count - offset));
+				ssize_t written = STORAGE_FILE_OPS_WRITE(
+					output_fd, buffer + offset, (size_t)(count - offset));
 				if (written < 0) {
-					if (errno == EINTR)
+					if (errno == EINTR &&
+					    write_interruptions < STORAGE_FILE_OPS_IO_RETRY_LIMIT) {
+						++write_interruptions;
 						continue;
+					}
 					return -1;
 				}
 				if (written == 0) {
 					errno = EIO;
 					return -1;
 				}
+				write_interruptions = 0;
 				offset += written;
 			}
 		}

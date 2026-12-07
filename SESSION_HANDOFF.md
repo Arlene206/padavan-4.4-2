@@ -3,7 +3,7 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; continue on `main` only.
-- This checkpoint is based on parent `ce0dea19e8006744a8457e957558bd5f69f82acd`. It adds a deterministic host regression that injects one `mkdirat(EINTR)` and verifies the fd7-rooted walker retries, creates the parent and returns a singly-linked regular file. The archive index count correction for `part-065.md` is being applied because its 100 dated records were indexed as 101 after one undated subheading was included in the manual count.
+- This checkpoint starts from main `373f3f0124190c4ef1218e8df9c52d9e252d2bca`, which corrected the part-065 archive index record count from 101 to 100. The preceding Aria2 `mkdirat(EINTR)` regression passed on `ce0dea19e8006744a8457e957558bd5f69f82acd`; this slice now bounds the shared privileged storage-file copy loop against repeated read/write `EINTR`.
 - Frozen branch `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`. Never modify, force-update, or delete it.
 - PR #1 is historical, closed and unmerged. Do not resume it.
 - For every logical multi-file change: create all blobs, create one complete tree, create one parented commit, then update `main` only with `force:false` and the exact expected SHA. Never create partial file commits or force-push.
@@ -27,6 +27,11 @@ Implemented and covered in the host workflow:
 - Managed fd7/fd9 opens reject pre-existing multiply-linked regular-file leaves for read-only and writable access, and managed timestamp updates reject hardlinks. Writable truncation remains deferred until after descriptor-backed regular-file and st_nlink == 1 checks. Host regressions cover read/write/utime rejection, valid single-link writes, and fd9 download overwrite against an external hardlink sentinel.
 - Transient helper descriptors use atomic `O_CLOEXEC` on `openat()` and `F_DUPFD_CLOEXEC` when duplicating fd7/fd9; the original service roots remain inherited intentionally. This closes the fork/exec window created by post-open `fcntl(F_SETFD)`. The host probe verifies `FD_CLOEXEC` on both returned file and parent-directory descriptors.
 
+### Shared privileged storage-file publication
+
+- `storage_file_ops_copy_fd()` now allows at most eight consecutive no-progress `EINTR` retries per read/write operation; successful progress resets that operation's retry budget, and exhaustion returns `EINTR` so atomic staging aborts safely.
+- The storage-file host regression injects eight/nine read and write interruptions to prove both retry success and bounded failure. The exact-head `.github/workflows/storage-file-ops.yml` must pass its C99/Werror/ASan/UBSan build and runtime suite.
+
 ## Exact verification history
 
 - `79b0f5830f4592c22039e4f5671af62c72485a02`: parent-directory walker and nested output host regression PASS (Aria2 run #47829475481).
@@ -47,7 +52,8 @@ Implemented and covered in the host workflow:
 - Exact head `472d02d5a00f5eec934605faba2d9da38aa0a935`: corrected the hunk count; Aria2 run #47864256676 PASS (patch application, upstream 1.37.0 compile, full host confinement suite and published MIPS/uClibc helper link). All six sibling workflows passed (#47864256511, #47864257022, #47864256655, #47864256533, #47864256567, #47864256670).
 - Exact head `745f811a11d5076435b74bd9c0d9d4469caa3a56`: atomic `O_CLOEXEC` / `F_DUPFD_CLOEXEC` conversion; Aria2 run #47864871945 remained IN_PROGRESS during the following regression extension. All six sibling workflows passed (#47864872158, #47864872074, #47864872007, #47864872176, #47864872075, #47864872036).
 - Exact head `29314362c9a26cad81caba57cca7789b18e7ad0c`: extended the CLOEXEC regression to check the directory fd returned by `openParent()`; Aria2 run #47865243077 remained IN_PROGRESS at this checkpoint. All six sibling workflows passed (#47865243358, #47865243241, #47865243142, #47865242937, #47865243323, #47865243029). This commit adds the independent `mkdirat(EINTR)` retry regression.
-- Exact head `ce0dea19e8006744a8457e957558bd5f69f82acd`: added a deterministic one-shot `mkdirat(EINTR)` injection and asserted retry/creation under fd7. AI handoff run #47866370323 FAILED only on archive index mismatch: `part-065.md` has 100 date-stamped records; the index counted 101 by including the undated `## Procfs cmdline read semantics` subheading. The index correction is in this follow-up. Aria2 run #47866370326 was IN_PROGRESS at checkpoint.
+- Exact head `ce0dea19e8006744a8457e957558bd5f69f82acd`: added a deterministic one-shot `mkdirat(EINTR)` injection and asserted retry/creation under fd7. AI handoff run #47866370323 FAILED on the part-065 archive count; correction commit `373f3f0124190c4ef1218e8df9c52d9e252d2bca` fixed the count and its AI run #47867160672 PASSed. Aria2 run #47866370326 completed PASS on the exact ce0dea SHA.
+- Exact parent `373f3f0124190c4ef1218e8df9c52d9e252d2bca` also passed MiniUPnP select/UDP/NFQUEUE and 802.1x siblings (#47867160628, #47867160777, #47867160674, #47867160724). It repaired only the incorrect part-065 record count; the indexed byte count and Git blob SHA were already correct.
 - L3 MIPS/uClibc firmware build: NOT VERIFIED. L4 physical router and mounted-filesystem behavior: NOT VERIFIED.
 
 ## Verification boundary
@@ -58,10 +64,10 @@ Implemented and covered in the host workflow:
 
 ## Exact first action for the next GPT
 
-1. Recheck the failed AI handoff workflow on this archive-index correction and confirm the `part-065.md` indexed count is 100 dated records. Then inspect the exact-head Aria2 workflow for `mkdirat(EINTR)` injection, successful one-retry parent/file creation, fd7/fd9 metadata/root aliases, both CLOEXEC assertions, full confinement suite and MIPS/uClibc helper link.
-2. If a relevant job fails, inspect that exact job log and repair the demonstrated cause; do not infer from a parent SHA.
-3. On PASS, continue the Aria2 storage audit without repeating the completed metadata, timestamp, hardlink, symlink, FIFO, download-wrapper, root-alias or CLOEXEC work.
-4. Preserve the frozen backup and use small atomic commits on main only. Full firmware/TRX and physical-router validation remain NOT VERIFIED.
+1. Fetch live `main` once, then inspect exact-head `.github/workflows/storage-file-ops.yml` and AI handoff documentation Actions for the bounded-copy commit. Require the four injected cases (eight EINTR then success and nine then fail with EINTR on both read and write), C99/`-Werror`/ASan/UBSan compilation and the full storage-file regression, plus archive-integrity validation.
+2. If any relevant job fails, inspect its exact failed step log and repair the demonstrated cause; do not infer from a parent SHA. A PENDING run does not block independent work.
+3. On PASS, continue the privileged storage/configuration audit at production callers (partial writes, durability, cleanup/rollback) without repeating the Aria2 symlink/hardlink/FIFO/metadata/timestamp/CLOEXEC coverage above.
+4. Preserve the frozen backup and use one atomic non-forced compare-and-swap commit per logical slice. Full firmware/TRX and physical-router validation remain NOT VERIFIED.
 
 # Cross-session execution mandate
 

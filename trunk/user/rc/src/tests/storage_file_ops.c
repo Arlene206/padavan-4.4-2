@@ -8,6 +8,32 @@
 static int replace_before_open;
 static int replace_before_publish;
 static char outside_path[PATH_MAX];
+static unsigned int injected_read_eintr;
+static unsigned int injected_write_eintr;
+static unsigned int observed_read_eintr;
+static unsigned int observed_write_eintr;
+
+ssize_t storage_file_ops_test_read(int fd, void *buffer, size_t count)
+{
+	if (injected_read_eintr != 0) {
+		--injected_read_eintr;
+		++observed_read_eintr;
+		errno = EINTR;
+		return -1;
+	}
+	return read(fd, buffer, count);
+}
+
+ssize_t storage_file_ops_test_write(int fd, const void *buffer, size_t count)
+{
+	if (injected_write_eintr != 0) {
+		--injected_write_eintr;
+		++observed_write_eintr;
+		errno = EINTR;
+		return -1;
+	}
+	return write(fd, buffer, count);
+}
 
 void storage_file_ops_test_before_open(int parent_fd, const char *name)
 {
@@ -84,6 +110,83 @@ static int remove_test_tree(const char *path)
 	return length > 0 && (size_t)length < sizeof(command) ? system(command) : -1;
 }
 
+static int
+storage_file_ops_copy_fd_eintr_case(int root_fd, const char *name,
+				    unsigned int read_eintr,
+				    unsigned int write_eintr,
+				    unsigned int expected_read_eintr,
+				    unsigned int expected_write_eintr,
+				    int expect_success)
+{
+	static const char payload[] = "copy-data";
+	int input[2] = { -1, -1 };
+	int output = -1;
+	int result;
+	int saved_errno;
+	int close_result = 0;
+
+	if (pipe(input) != 0)
+		return -1;
+	if (write(input[1], payload, sizeof(payload) - 1) !=
+	    (ssize_t)(sizeof(payload) - 1)) {
+		close(input[0]);
+		close(input[1]);
+		return -1;
+	}
+	if (close(input[1]) != 0) {
+		close(input[0]);
+		return -1;
+	}
+	input[1] = -1;
+	output = openat(root_fd, name,
+			O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW | O_CLOEXEC, 0600);
+	if (output < 0) {
+		close(input[0]);
+		return -1;
+	}
+
+	injected_read_eintr = read_eintr;
+	injected_write_eintr = write_eintr;
+	observed_read_eintr = 0;
+	observed_write_eintr = 0;
+	errno = 0;
+	result = storage_file_ops_copy_fd(input[0], output);
+	saved_errno = errno;
+	if (close(input[0]) != 0)
+		close_result = -1;
+	if (close(output) != 0)
+		close_result = -1;
+	if (close_result != 0 || injected_read_eintr != 0 ||
+	    injected_write_eintr != 0 ||
+	    observed_read_eintr != expected_read_eintr ||
+	    observed_write_eintr != expected_write_eintr)
+		return -1;
+
+	if (expect_success)
+		return result == 0 && file_equals_at(root_fd, name, payload) ? 0 : -1;
+	return result < 0 && saved_errno == EINTR &&
+	       file_equals_at(root_fd, name, "") ? 0 : -1;
+}
+
+static int
+storage_file_ops_copy_fd_eintr_test(int root_fd)
+{
+	if (storage_file_ops_copy_fd_eintr_case(
+		    root_fd, "copy-read-retry", STORAGE_FILE_OPS_IO_RETRY_LIMIT, 0,
+		    STORAGE_FILE_OPS_IO_RETRY_LIMIT, 0, 1) != 0 ||
+	    storage_file_ops_copy_fd_eintr_case(
+		    root_fd, "copy-read-exhausted", STORAGE_FILE_OPS_IO_RETRY_LIMIT + 1U, 0,
+		    STORAGE_FILE_OPS_IO_RETRY_LIMIT + 1U, 0, 0) != 0 ||
+	    storage_file_ops_copy_fd_eintr_case(
+		    root_fd, "copy-write-retry", 0, STORAGE_FILE_OPS_IO_RETRY_LIMIT,
+		    0, STORAGE_FILE_OPS_IO_RETRY_LIMIT, 1) != 0 ||
+	    storage_file_ops_copy_fd_eintr_case(
+		    root_fd, "copy-write-exhausted", 0, STORAGE_FILE_OPS_IO_RETRY_LIMIT + 1U,
+		    0, STORAGE_FILE_OPS_IO_RETRY_LIMIT + 1U, 0) != 0)
+		return -1;
+	return 0;
+}
+
 int main(void)
 {
 	char temporary[] = "/tmp/storage-file-ops.XXXXXX";
@@ -107,7 +210,7 @@ int main(void)
 	if (snprintf(outside_path, sizeof(outside_path), "%s", outside) >= (int)sizeof(outside_path))
 		goto out;
 	saved_stdin = dup(STDIN_FILENO);
-	if (saved_stdin < 0)
+	if (saved_stdin < 0 || storage_file_ops_copy_fd_eintr_test(root_fd) != 0)
 		goto out;
 
 	if (storage_file_ops_exists(root_fd, "missing") != 1 ||

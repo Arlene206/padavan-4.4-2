@@ -1,3 +1,13 @@
+## 2026-12-07 — Bound storage file-copy EINTR retries
+
+- `storage_file_ops_copy_fd()` feeds atomic config and secret publication through `storage_file_ops_stage()`. Both source reads and destination writes previously retried `EINTR` forever, so repeated signal interruption could pin a privileged startup/configuration worker indefinitely.
+- Bound consecutive no-progress interruptions to eight independently for reads and writes; successful byte progress resets the relevant retry budget. Exhaustion returns the original `EINTR`, allowing the staging caller to abort and remove its unpublished temporary file.
+- Added deterministic syscall adapters to the existing storage-file host test. It injects eight interruptions then proves success, and injects nine then proves fail-closed `EINTR`, for both read and write paths.
+- Archive-index correction parent `373f3f0124190c4ef1218e8df9c52d9e252d2bca` fixes the record count for part-065. Its AI handoff run #47867160672 and five relevant sibling workflows all PASS; Aria2's independent mkdirat regression on parent `ce0dea19e8006744a8457e957558bd5f69f82acd` passed run #47866370326.
+- Exact-head storage-file and AI handoff checks for this slice are pending. Full firmware/TRX L3 and physical-router L4 remain NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Correct the dated-record count for dev-log archive part 065
 
 - Exact-head AI handoff run #47866370323 on `ce0dea19e8006744a8457e957558bd5f69f82acd` failed at archive integrity validation: the index said 101 records but the validator counted 100 date-stamped entries.
