@@ -1394,6 +1394,22 @@ test_guest_flag_change_gate_fails_closed_and_detects_changes(void)
 }
 
 static int
+test_optional_bridge_port_detach_is_idempotent(void)
+{
+	if (wireless_radio_bridge_membership_status(0, 0) != 0 ||
+	    wireless_radio_bridge_membership_status(0, -ENODEV) != 0)
+		return 1;
+
+	/* Adding an absent VIF and non-absence detach failures remain fatal. */
+	if (wireless_radio_bridge_membership_status(1, -ENODEV) != -ENODEV ||
+	    wireless_radio_bridge_membership_status(0, -EIO) != -EIO ||
+	    wireless_radio_bridge_membership_status(0, -EACCES) != -EACCES)
+		return 1;
+
+	return 0;
+}
+
+static int
 test_radio_interface_stop_accepts_absent_vifs_only(void)
 {
 	if (!wireless_radio_interface_stop_succeeded(0) ||
@@ -1550,6 +1566,7 @@ main(void)
 	    test_manual_change_plan_reconciles_persisted_noop() ||
 	    test_radio_nvram_write_runtime_reconciliation_requires_readback() ||
 	    test_guest_flag_change_gate_fails_closed_and_detects_changes() ||
+	    test_optional_bridge_port_detach_is_idempotent() ||
 	    test_radio_interface_stop_accepts_absent_vifs_only() ||
 	    test_radio_interface_state_preserves_probe_errors() ||
 	    test_radio_interface_aggregate_preserves_or_semantics_and_probe_errors() ||

@@ -1,3 +1,12 @@
+## 2026-12-07 — Treat absent optional WLAN bridge ports as detached
+
+- Caller-backed review found an inconsistency in `net_wifi.c`: WDS startup cleanup unconditionally asks `br_add_del_if(..., is_add=0)` to detach WDS0–WDS3. The bridge helper returns `-ENODEV` when the requested netdevice no longer exists, but `wireless_bridge_membership_record()` treated every nonzero status as startup failure. These VIFs are optional; a vanished VIF cannot still be a member of the LAN bridge. The guest-isolation cleanup path already normalizes this exact `-ENODEV` case.
+- Added `wireless_radio_bridge_membership_status()` at the shared wireless bridge-membership call site. It treats `-ENODEV` as success only for detach; attaching an absent interface and all other errors remain fail-closed. This prevents ordinary radio-off / non-WDS startup cleanup from failing solely because an optional WDS interface is absent.
+- Added GNU89 regression coverage for successful detach, absent detach, absent attach, EIO and EACCES. Updated the wireless Actions inline source contract. No local compiler or router result is claimed.
+- Parent main: `560ca49201476c0797db9362143d5c213ce69a94`. Exact-head `wireless-radio-state.yml` Actions must pass.
+
+---
+
 ## 2026-12-07 — Verify the bounded MTD extraction checker correction
 
 - Production source SHA `99e0576f3c0ab29d5ab9d00a08d4072d807d57df` passed exact-head MTD storage workflow #47757528905. Its exact-parent USB storage workflow #47757528884 failed only because `check_storage_safe_remove.py` still asserted the old unbounded tar command; the shell/runtime MTD checks had passed before that stale assertion.

@@ -449,7 +449,8 @@ wireless_apcli_start_fail(const char *ifname, int bridge_managed,
 static void
 wireless_bridge_membership_record(int *all_started, const char *ifname, int is_add)
 {
-	int status = br_add_del_if(IFNAME_BR, ifname, is_add);
+	int status = wireless_radio_bridge_membership_status(
+		is_add, br_add_del_if(IFNAME_BR, ifname, is_add));
 
 	if (status != 0)
 		logmessage(LOGNAME, "%s: failed to %s wireless interface %s %s (status=%d)",

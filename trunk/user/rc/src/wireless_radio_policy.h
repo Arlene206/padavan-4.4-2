@@ -352,6 +352,19 @@ wireless_radio_status_success(int operation_status)
 }
 
 /*
+ * A missing optional WLAN VIF cannot remain a bridge member. Treat its
+ * detach as already complete, but never hide ENODEV on an attach request or
+ * any other bridge error.
+ */
+static inline int
+wireless_radio_bridge_membership_status(int is_add, int operation_status)
+{
+	if (!is_add && operation_status == -ENODEV)
+		return 0;
+	return operation_status;
+}
+
+/*
  * A VIF that has already disappeared is down for shutdown purposes. Keep
  * every other ioctl/socket error visible so incomplete teardown stays fatal.
  */

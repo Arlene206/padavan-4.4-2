@@ -1475,8 +1475,15 @@ jobs:
           bridge_record = function_body(
               source,
               "wireless_bridge_membership_record(int *all_started, const char *ifname, int is_add)")
-          assert "status = br_add_del_if(IFNAME_BR, ifname, is_add);" in bridge_record
+          bridge_record_compact = "".join(bridge_record.split())
+          assert "wireless_radio_bridge_membership_status(" in bridge_record
+          assert "wireless_radio_bridge_membership_status(is_add,br_add_del_if(IFNAME_BR,ifname,is_add))" in bridge_record_compact
           assert 'is_add ? "attach" : "detach"' in bridge_record
+          assert "*all_started = wireless_radio_startup_status(" in bridge_record
+          assert "wireless_radio_status_success(status)" in bridge_record
+          assert "wireless_radio_bridge_membership_status" in notification_policy
+          assert "if (!is_add && operation_status == -ENODEV)" in notification_policy
+          assert "test_optional_bridge_port_detach_is_idempotent" in notification_test
           assert "*all_started = wireless_radio_startup_status(" in bridge_record
           assert "wireless_radio_status_success(status)" in bridge_record
           for name in (
