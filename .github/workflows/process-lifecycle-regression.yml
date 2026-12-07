@@ -960,9 +960,10 @@ jobs:
           assert "comm_length >= sizeof(identity->comm) - 1" in source
           assert "identity->comm_truncated && argv1_length > 0" in source
           assert "(!identity->comm_truncated &&" in source
-          identity_start = source.index("proc_read_identity(")
-          identity_end = source.index("enum process_presence\\nprocess_inventory_scan_with_ops", identity_start)
-          identity_body = source[identity_start:identity_end]
+          identity_start = source.index("proc_read_identity(const char *process_name")
+          identity_body_start = source.index("{", identity_start)
+          identity_body_end = source.index("process_inventory_scan_with_ops(", identity_body_start)
+          identity_body = source[identity_body_start:identity_body_end]
           assert "if (cmdline_length == 0)" in identity_body
           assert "if (argv0_length == 0)" in identity_body
           assert "comm_matches" in identity_body and "EPROTO" in identity_body

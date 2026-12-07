@@ -1,3 +1,11 @@
+## 2026-12-07 — Fix process identity source-checker function boundary
+
+- On exact SHA `676158f07f64c09472e335691104244f6ae8586e`, the GNU89/ASan/UBSan production scanner compiled and its full injected regression executable passed, including both new empty-cmdline/empty-argv UNKNOWN cases. The Process inventory workflow and AI handoff contract also passed.
+- The broader Process lifecycle regression then failed in its Python source contract before later dependent checks: a newly added substring boundary searched for the two literal characters `\\n` instead of a newline, raising `ValueError: substring not found`. The production code and C runtime test were not the failure.
+- Reuse the source-checker's existing brace/function-boundary approach to isolate `proc_read_identity`; keep both exact guard and test-name assertions. Parent main: `676158f07f64c09472e335691104244f6ae8586e`. Re-run the exact-head Process regression, Process inventory, AI contract and XY-C1. No local test or firmware result is claimed.
+
+---
+
 ## 2026-12-07 — Keep incomplete shared process argv metadata UNKNOWN
 
 - A source-backed review of `process_inventory.c` found that an empty `/proc/PID/cmdline` (including an empty first argv record) could still be classified RUNNING through an exact, short `comm` match. Empty cmdline is also exposed by kernel threads, and `comm` alone cannot establish a userspace service identity.
