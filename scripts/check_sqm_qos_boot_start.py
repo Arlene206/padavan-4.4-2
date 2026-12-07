@@ -24,8 +24,11 @@ def main() -> None:
     restart_wrapper = region(source, "int restart_sqm(void){", "\n#endif")
     run_script = (ROOT / "trunk/user/sqm-qos/files/usr/lib/sqm/run.sh").read_text()
     functions = (ROOT / "trunk/user/sqm-qos/files/usr/lib/sqm/functions.sh").read_text()
+    start_script = (ROOT / "trunk/user/sqm-qos/files/usr/lib/sqm/start-sqm").read_text()
     state_test = (ROOT / "trunk/user/sqm-qos/tests/state_file_quote.sh").read_text()
+    start_test = (ROOT / "trunk/user/sqm-qos/tests/start_status.sh").read_text()
     state_writer = region(functions, "write_state_file() {", "\n}\n")
+    start_rollback = region(start_script, "if sqm_stop; then", '\nexit "${start_status}"')
     workflow = (ROOT / ".github/workflows/sqm-qos-lifecycle.yml").read_text()
 
     assert "#if defined(APP_SQM)" in boot
@@ -55,9 +58,17 @@ def main() -> None:
     assert 'case "$var" in' in state_writer
     assert 'val=$(eval "printf' in state_writer
     assert 'sed "s/' in state_writer
-    assert '} > "$filename"' in state_writer
-    assert "> $filename" not in state_writer
-    assert 'SQM state writer safely quotes untrusted shell values: PASS' in state_test
+    assert '(umask 077; set -C; : > "$temp_file")' in state_writer
+    assert 'chmod 600 "$temp_file"' in state_writer
+    assert 'mv -fT "$temp_file" "$filename"' in state_writer
+    assert ') > "$temp_file"; then' in state_writer
+    assert '> "$filename"' not in state_writer
+    assert start_script.index('if write_state_file "${STATE_FILE}" ${ALL_SQM_VARS}; then') < start_script.index('if sqm_start; then')
+    assert 'if sqm_stop; then' in start_script
+    assert 'if rm -f "${STATE_FILE}"; then' in start_rollback
+    assert 'retaining recovery marker' in start_rollback
+    assert 'SQM state writer safely quotes, atomically publishes and preserves last-good snapshots: PASS' in state_test
+    assert 'SQM failed-start rollback preserves recovery state when cleanup fails: PASS' in start_test
     assert run_script.index("sqm_lifecycle_lock_acquire") < run_script.index("sqm_lifecycle_run_action")
 
     paths, _, remainder = workflow.partition("  pull_request:")
@@ -67,6 +78,7 @@ def main() -> None:
         "trunk/user/rc/src/services.c",
         "trunk/user/sqm-qos/files/usr/lib/sqm/run.sh",
         "trunk/user/sqm-qos/tests/run_lifecycle.sh",
+        "trunk/user/sqm-qos/tests/start_status.sh",
         "trunk/user/sqm-qos/tests/state_file_quote.sh",
         "trunk/user/sqm-qos/files/usr/lib/sqm/functions.sh",
         "scripts/check_sqm_qos_boot_start.py",

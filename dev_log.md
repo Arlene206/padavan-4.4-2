@@ -1,3 +1,12 @@
+## 2026-12-07 — Preserve SQM recovery state across partial startup failure
+
+- SQM previously ran `sqm_start()` before writing its stop-state snapshot. If startup partially changed qdiscs and returned failure, a failed `sqm_stop()` was ignored and the state file was still deleted, leaving residual shaping state without the metadata required by later stop/restart operations.
+- State snapshots now use a bounded exclusive sibling temp file, mode 0600 and atomic rename before any qdisc mutation. A failed state write aborts before `sqm_start()`. After a failed start, the marker is deleted only when rollback succeeds; cleanup failure is logged and retains the recovery marker for a later serialized stop/restart.
+- Added regressions for write-before-start ordering, failed rollback retaining IFACE/SCRIPT recovery data, serialization/rename failure preserving the previous complete snapshot, mode 0600 and temporary-name collision handling. The SQM source contract now enforces the new writer/start ordering and existing push/PR workflow paths.
+- Parent main SHA: `83247cda9e3e5c32a3a9bebb4ddd5ca82d1ef362`. No local shell execution or firmware build was available; exact-head SQM, Process and XY-C1 Actions are required before claiming validation. L3/L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-06 — Reconcile lifecycle fixes and current CI
 
 - Checkpoint main `6c1a9fcba0f420f3e485000d890efd1c6a5ab0d5`; frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.

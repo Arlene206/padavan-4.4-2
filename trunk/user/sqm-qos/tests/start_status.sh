@@ -36,6 +36,7 @@ ifb_name() {
 }
 write_state_file() {
     state_file=$1
+    printf 'STATE_WRITE:%s\n' "$state_file" >> "$EVENT_LOG"
     case "${WRITE_STATE_MODE:-success}" in
         partial-fail)
             printf 'partial\n' > "$state_file"
@@ -45,7 +46,7 @@ write_state_file() {
             return 23
             ;;
         success)
-            printf 'IFACE=%s\n' "$IFACE" > "$state_file"
+            printf 'IFACE=%s\nSCRIPT=%s\n' "$IFACE" "$SCRIPT" > "$state_file"
             ;;
         *)
             return 24
@@ -110,13 +111,26 @@ run_start() {
         fail "start status=$actual_status expected=$expected_status"
 }
 
-# A failed shaper startup must not be converted into a successful start.
+# State is durable before qdisc changes. If rollback fails, keep the snapshot
+# so the next serialized stop/restart can still identify the shaper.
 run_start 17 fail success 31 found
+grep -q '^STATE_WRITE:' "$EVENT_LOG" || fail "recovery snapshot was not written"
 grep -q '^START$' "$EVENT_LOG" || fail "shaper start was not invoked"
+write_line=$(grep -n '^STATE_WRITE:' "$EVENT_LOG" | cut -d: -f1)
+start_line=$(grep -n '^START$' "$EVENT_LOG" | cut -d: -f1)
+[ "$write_line" -lt "$start_line" ] || fail "state snapshot was written after qdisc mutation"
 grep -q '^CLEANUP:ifb4lo$' "$EVENT_LOG" || fail "cleanup lost the IFB selected by the shaper"
 grep -q 'Failed to start SQM on lo (status=17)' "$EVENT_LOG" || \
     fail "original shaper failure status was not recorded"
-[ ! -e "$SQM_STATE_DIR/lo.state" ] || fail "failed start published a state file"
+grep -q 'retaining recovery marker' "$EVENT_LOG" || fail "cleanup failure was not reported"
+[ -f "$SQM_STATE_DIR/lo.state" ] || fail "failed cleanup discarded the recovery state"
+grep -q '^IFACE=lo$' "$SQM_STATE_DIR/lo.state" || fail "recovery marker lost IFACE"
+grep -q '^SCRIPT=test.qos$' "$SQM_STATE_DIR/lo.state" || fail "recovery marker lost SCRIPT"
+
+# Successful cleanup removes the pre-published snapshot.
+run_start 17 fail success 0 found
+grep -q '^CLEANUP:ifb4lo$' "$EVENT_LOG" || fail "successful rollback was not attempted"
+[ ! -e "$SQM_STATE_DIR/lo.state" ] || fail "successful rollback retained an inactive marker"
 
 # If the shaper failed before selecting DEV, discover an existing IFB.
 run_start 17 fail-no-dev success 0 found
@@ -126,20 +140,23 @@ grep -q '^CLEANUP:ifb-existing$' "$EVENT_LOG" || fail "cleanup did not discover 
 run_start 17 fail-no-dev success 0 missing
 grep -q '^CLEANUP:ifb4lo$' "$EVENT_LOG" || fail "cleanup did not derive the fallback IFB name"
 
-# A failed state-file write also rolls back the already-started shaper.
+# Failure to prepare a state snapshot aborts before invoking the shaper.
 run_start 23 success partial-fail 0 found
-grep -q '^START$' "$EVENT_LOG" || fail "shaper start was not invoked before state write"
-grep -q '^CLEANUP:ifb4lo$' "$EVENT_LOG" || fail "state-write failure lost the shaper-selected IFB"
-grep -q 'Failed to write SQM state file on lo (status=23)' "$EVENT_LOG" || \
-    fail "state-file write failure was not recorded"
-[ ! -e "$SQM_STATE_DIR/lo.state" ] || fail "partial state file survived rollback"
+! grep -q '^START$' "$EVENT_LOG" || fail "state-write failure still changed qdiscs"
+! grep -q '^CLEANUP:' "$EVENT_LOG" || fail "state-write failure ran unnecessary shaper rollback"
+grep -q 'Failed to prepare SQM state file on lo (status=23)' "$EVENT_LOG" || \
+    fail "pre-start state-file write failure was not recorded"
+[ ! -e "$SQM_STATE_DIR/lo.state" ] || fail "partial state file survived failed preparation"
 
-# A successful start still publishes its state and does not run rollback.
+# A successful start has its recovery snapshot before the shaper runs.
 run_start 0 success success 0 found
-grep -q '^START$' "$EVENT_LOG" || fail "successful shaper start was not invoked"
+grep -q '^START$' "$EVENT_LOG" || fail "shaper start was not invoked"
 ! grep -q '^CLEANUP:' "$EVENT_LOG" || fail "successful start unexpectedly ran rollback"
 [ -f "$SQM_STATE_DIR/lo.state" ] || fail "successful start did not publish state"
+write_line=$(grep -n '^STATE_WRITE:' "$EVENT_LOG" | cut -d: -f1)
+start_line=$(grep -n '^START$' "$EVENT_LOG" | cut -d: -f1)
+[ "$write_line" -lt "$start_line" ] || fail "successful start did not pre-publish state"
 grep -q 'was started on lo successfully' "$EVENT_LOG" || \
     fail "successful start message missing"
 
-echo "SQM failed-start IFB rollback regression: PASS"
+echo "SQM failed-start rollback preserves recovery state when cleanup fails: PASS"

@@ -96,6 +96,9 @@ do_modules() {
 # variable names that should be written to the state file.
 write_state_file() {
     local filename=$1
+    local temp_file=""
+    local temp_attempt=0
+    local temp_status=1
     shift
     [ -n "$filename" ] || return 1
 
@@ -108,17 +111,54 @@ write_state_file() {
         esac
     done
 
-    {
+    # Keep the last-good state intact if serialization or publication fails.
+    # Firmware omits mktemp, so reserve a unique sibling with noclobber.
+    while [ "$temp_attempt" -lt 16 ]; do
+        temp_file="${filename}.tmp.$$.$temp_attempt"
+        if (umask 077; set -C; : > "$temp_file") 2>/dev/null; then
+            break
+        fi
+        if [ ! -e "$temp_file" ] && [ ! -L "$temp_file" ]; then
+            return 1
+        fi
+        temp_attempt=$((temp_attempt + 1))
+    done
+    [ "$temp_attempt" -lt 16 ] || return 1
+
+    if (
         for var in "$@"; do
-            val=$(eval "printf '%s' \"\${$var}\" || exit; printf '.'") || return 1
+            val=$(eval "printf '%s' \"\${$var}\" || exit; printf '.'") || exit 1
             val=${val%.}
-            printf "%s='" "$var" || return 1
-            if ! printf '%s' "$val" | sed "s/'/'\\\\''/g"; then
-                return 1
+            printf "%s='" "$var" || exit 1
+            if printf '%s' "$val" | sed "s/'/'\\\\''/g"; then
+                :
+            else
+                exit 1
             fi
-            printf "'\n" || return 1
+            printf "'\n" || exit 1
         done
-    } > "$filename"
+    ) > "$temp_file"; then
+        :
+    else
+        temp_status=$?
+        rm -f "$temp_file" || :
+        return "$temp_status"
+    fi
+
+    if chmod 600 "$temp_file"; then
+        :
+    else
+        temp_status=$?
+        rm -f "$temp_file" || :
+        return "$temp_status"
+    fi
+    if mv -fT "$temp_file" "$filename"; then
+        return 0
+    else
+        temp_status=$?
+        rm -f "$temp_file" || :
+        return "$temp_status"
+    fi
 }
 
 
