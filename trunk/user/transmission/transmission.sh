@@ -502,6 +502,39 @@ transmission_wait_stopped()
 	done
 }
 
+transmission_publish_settings_file()
+{
+	# Use the shared descriptor-relative publisher so file data is synced and
+	# the directory entry is synced after atomic publication.
+	if [ "$transmission_settings_present" -eq 0 ]; then
+		if "$TRANSMISSION_FILE_OPS" create 5 settings.json 600 < "$CONFIG_TMP"; then
+			:
+		else
+			transmission_settings_publish_status=$?
+			# Only EEXIST can be a concurrent creator. In particular, do not
+			# hide EIO/EINTR when publication became visible but is not durable.
+			if [ "$transmission_settings_publish_status" -ne 17 ] ||
+			   ! "$TRANSMISSION_FILE_OPS" exists 5 settings.json; then
+				return "$transmission_settings_publish_status"
+			fi
+		fi
+	else
+		if "$TRANSMISSION_FILE_OPS" publish 5 settings.json 600 < "$CONFIG_TMP"; then
+			:
+		else
+			return $?
+		fi
+	fi
+
+	[ -s "$CONFIG_FILE" ] || return 1
+	if ! rm -f "$CONFIG_TMP"; then
+		return 1
+	fi
+	CONFIG_TMP=""
+	CONFIG_TMP_OWNED=0
+	return 0
+}
+
 func_start()
 {
 	# Avoid treating an inherited environment variable as our cleanup target.
@@ -643,12 +676,13 @@ func_start()
 			transmission_start_fail "default settings transform output is empty or has an invalid umask"
 			return 1
 		fi
-		if ! mv "$CONFIG_TMP" "$CONFIG_FILE"; then
-			transmission_start_fail "default settings publication failed"
-			return 1
+		if transmission_publish_settings_file; then
+			:
+		else
+			transmission_settings_publish_status=$?
+			transmission_start_fail "default settings publication failed (status=$transmission_settings_publish_status)"
+			return "$transmission_settings_publish_status"
 		fi
-		CONFIG_TMP=""
-		CONFIG_TMP_OWNED=0
 	fi
 	if ! "$TRANSMISSION_FILE_OPS" exists 5 settings.json || [ ! -s "$CONFIG_FILE" ]; then
 		transmission_start_fail "published settings are missing, unsafe or empty"
