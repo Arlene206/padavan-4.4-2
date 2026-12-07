@@ -582,8 +582,10 @@ require('nvram get_checked zerotiermoon_ip' in moon_settings_body and
         'zt_moon_remove_old_id_snapshot' in remove_moon_body,
         "Moon inputs must be checked and cached before service shutdown, then consumed without late NVRAM reads")
 require('NR != 1 || NF != 4 { exit 1 }' in moon_ip_body and
+        '$1 + 0 == 127' in moon_ip_body and
+        '127.0.0.1' in test and '127.255.255.254' in test and
         'invalid_moon_ip="$(printf \'%s\\n\' 192.0.2.10 198.51.100.20)"' in test,
-        "Moon IPv4 endpoints must contain exactly one unicast address record")
+        "Moon IPv4 endpoints must contain exactly one routable unicast address record")
 require('return 0' in moon_id_body and
         '*[!0123456789abcdefABCDEF]*' in moon_id_body and
         '[ "${#1}" -eq 10 ]' in moon_id_body,

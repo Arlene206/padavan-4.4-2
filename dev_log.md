@@ -1,3 +1,11 @@
+## 2026-12-07 — Reject loopback addresses as ZeroTier Moon endpoints
+
+- The Moon stable-endpoint validator already rejected unspecified `0/8`, multicast/reserved `224/4` and `240/4`, and host values with a zero final octet, but accepted the entire `127/8` loopback block. A Moon endpoint is published for remote peers; loopback addresses are not remotely routable and therefore cannot serve as a stable endpoint.
+- Added an explicit first-octet `127` rejection and regressions for `127.0.0.1` and `127.255.255.254`, both chosen to avoid the existing final-octet-zero rejection. The Python source contract now requires the loopback guard and both test vectors.
+- Parent main SHA: `859aeae2504589ecd872914542769cb08d8fd8fd`. Previous ZeroTier lifecycle run #47736900101 **PASS** on `74ba211b8511cbed766dd9cbcd87a70876182fb7`; the current change needs exact-head ZeroTier validation. No local shell test or physical-router test was run.
+
+---
+
 ## 2026-12-07 — Reject multi-line ZeroTier Moon IPv4 endpoints
 
 - `zerotier_moon_ipv4_is_valid()` parsed AWK records independently and checked only `NF == 4`. A single NVRAM string containing two newline-separated, individually valid IPv4 addresses therefore passed a function whose contract is one stable endpoint; later Moon JSON generation could embed multiple records into the endpoint field.

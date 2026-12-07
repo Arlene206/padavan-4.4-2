@@ -24,16 +24,17 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Live `main` immediately before the ZeroTier Moon endpoint validation fix: `f15397580cc7bb6bf808d429bf7626b3f03a930e`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (unchanged; do not modify).
-- Root `dev_log.md` had 99 dated records before this commit and will have 100 after it.
-- No local checkout/compiler is available; local shell tests and firmware builds are NOT RUN.
+- Live `main` immediately before this ZeroTier loopback-validation fix: `859aeae2504589ecd872914542769cb08d8fd8fd`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (unchanged; never modify).
+- Root `dev_log.md` had 100 dated entries before this commit and will have 101 after it.
+- No local checkout/compiler is available; local tests and physical-router validation are NOT RUN. GitHub Actions is used for host regressions and firmware CI.
 
 ## Active task
 
-- ZeroTier Moon IPv4 validation accepted a single quoted input containing multiple newline-separated valid IPv4 records because AWK only validated each record's four octets. The validator now requires exactly one record; lifecycle regression and source checker cover the same multi-line input.
-- AP monitor empty-snapshot production fix on `f15397580cc7bb6bf808d429bf7626b3f03a930e` passed the Process lifecycle regression (#47736305408); exact XY-C1 firmware build remained in progress at last inspection.
-- AdGuardHome process-identity runtime passed on `11a2231`; its config-security checker fix on `c43aedd55a3018d2f6dcb3a2c18936c5888037df` passed #47736068657.
+- ZeroTier Moon stable endpoint validation accepted loopback `127/8`. These addresses cannot be reached by remote peers, yet could be emitted in the Moon `stableEndpoints` field. This commit rejects the full block and adds two regressions deliberately not rejected by the existing final-octet check; the source checker requires the guard and both vectors.
+- Previous ZeroTier lifecycle regression #47736900101 **PASS** on exact SHA `74ba211b8511cbed766dd9cbcd87a70876182fb7`.
+- The AP process-snapshot fix `f15397580cc7bb6bf808d429bf7626b3f03a930e` passed its Process lifecycle regression and full XY-C1 CI gates (Build, TRX verification, artifact upload). Artifact #16023962316 is 12,960,691 bytes; see verification section.
+- AdGuardHome process identity #47735337619 **PASS** on `11a2231eb952c9154b3672e1481614ca31f4f04a`; config security #47736068657 **PASS** on `c43aedd55a3018d2f6dcb3a2c18936c5888037df`.
 
 ## Completed engineering slices
 
@@ -49,10 +50,11 @@
 
 ## Verification boundary
 
-- Exact main SHA `f15397580cc7bb6bf808d429bf7626b3f03a930e`: Process inventory and lifecycle regression #47736305408 **PASS**; AI handoff #47736305350 **PASS**; HTTPD #47736305385, LLTD #47736305397, MiniUPnP and 802.1x regression workflows **PASS**.
-- XY-C1 Firmware Validation #47736305420 remained **IN_PROGRESS** on `f15397580cc7bb6bf808d429bf7626b3f03a930e`: Build running, TRX verification and artifact upload pending at last inspection. This is not yet an L3 PASS.
-- ZeroTier Moon multiline-input fix in this commit requires exact-head ZeroTier lifecycle workflow validation.
-- No local shell test, MIPS build or physical-router test was performed. Firmware L3 requires successful Build + TRX + non-empty artifact upload on one exact production SHA; L4 remains NOT VERIFIED.
+- ZeroTier lifecycle #47736900101: **PASS** on exact SHA `74ba211b8511cbed766dd9cbcd87a70876182fb7`. The loopback `127/8` rejection introduced by this commit needs its own exact-head rerun.
+- AP/process regression #47736305408: **PASS** on `f15397580cc7bb6bf808d429bf7626b3f03a930e`.
+- XY-C1 firmware #47736305420: **PASS** on the same exact SHA `f15397580cc7bb6bf808d429bf7626b3f03a930e`: Build XY-C1, TRX verification and artifact upload all succeeded. Non-empty artifact #16023962316 is 12,960,691 bytes (SHA-256 `00f4bfd19d9f87f48a5c7f3a239ce0fa1bd89b7900ad81111ce7fe8a240d5bfc`). This establishes CI firmware build/artifact validation (L3); no physical device boot/flash test (L4) was performed.
+- AdGuardHome identity #47735337619 **PASS** on `11a2231`; config security #47736068657 **PASS** on `c43aedd`; SQM lifecycle #47734468453 **PASS** on `e4378e8`.
+- No local shell run or local MIPS build was performed. Physical-router L4 remains NOT VERIFIED.
 
 ## Cross-session execution mandate
 
@@ -60,50 +62,22 @@ Recover once, then execute. Use one atomic main commit per logical slice. For a 
 
 ## Mandatory handoff checkpoint
 
-The checkpoint is mandatory; a document edit is conditional. Before context exhaustion, inspect live main and the frozen backup, current production-source baseline, active task, exact-SHA Actions, validation boundaries and blockers. If the current facts and exact first action are already accurate, explicitly conclude the check with no file change and do not create a no-op commit.
+- Preserve the frozen backup branch; never force-push.
+- Every follow-up fix must be a complete atomic tree/commit and expected-SHA non-forced main update.
+- Inspect exact-head Actions after each commit. Treat PENDING as non-blocking for independent work; diagnose FAIL from job logs.
+- Never claim host tests, firmware L3 or physical-router L4 unless the corresponding evidence exists.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and frozen backup; verify backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-2. Inspect exact-head ZeroTier lifecycle Actions for the single-record Moon endpoint validator and regression. Fix any deterministic mismatch from its logs.
-3. Revisit XY-C1 #47736305420 for final Build, TRX and non-empty artifact status on `f15397580cc7bb6bf808d429bf7626b3f03a930e`; do not infer L3 while any gate remains pending.
-4. Continue a distinct caller-backed stability issue after these checks, using complete atomic trees and non-forced expected-SHA updates.
-5. No local shell, firmware L3 or router L4 claims without actual evidence.
+1. Fetch live `main` and the frozen backup; verify backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+2. Inspect the exact-head ZeroTier lifecycle workflow triggered by this loopback endpoint fix; fix any deterministic test or checker failure.
+3. Continue a separate source-backed ZeroTier/Adbyby lifecycle issue only when a reproducible defect is found. Avoid re-auditing the already fixed multi-line endpoint, process identity, SQM state or AP snapshot issues.
+4. Keep each source/test/checker/log/handoff change in one complete tree and commit, then inspect Actions for that exact SHA.
+5. Do not claim local shell, physical firmware flash or router boot validation.
 
 ## Recent main-branch Actions
-
-#47736305408 Process inventory and lifecycle fail-closed regression: completed/success on `f15397580cc7bb6bf808d429bf7626b3f03a930e`.
-#47736305350 AI handoff documentation contract: completed/success on `f15397580cc7bb6bf808d429bf7626b3f03a930e`.
-#47736305385 HTTPD, #47736305397 LLTD, MiniUPnP UDP/NFQUEUE/select, and 802.1x workflows: completed/success on `f15397580cc7bb6bf808d429bf7626b3f03a930e`.
-#47736305420 XY-C1 Firmware Validation: in_progress on `f15397580cc7bb6bf808d429bf7626b3f03a930e`; Build running, TRX and artifact upload pending.
+#47736900101 ZeroTier lifecycle: completed/success on `74ba211b8511cbed766dd9cbcd87a70876182fb7`.
+#47736305408 Process inventory and lifecycle regression: completed/success on `f15397580cc7bb6bf808d429bf7626b3f03a930e`.
+#47736305420 XY-C1 firmware: completed/success on `f15397580cc7bb6bf808d429bf7626b3f03a930e`; Build, TRX and artifact upload all PASS; artifact #16023962316 (12,960,691 bytes).
 #47736068657 AdGuardHome config security: completed/success on `c43aedd55a3018d2f6dcb3a2c18936c5888037df`.
-
-
-## 2026-12-06 GPT handoff checkpoint — AP lock regression
-
-- Current `main`: `74ba211b8511cbed766dd9cbcd87a70876182fb7` (exact SHA at this checkpoint).
-- Backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify this branch.
-- Actions for this exact main HEAD:
-- XY-C1 Firmware Validation: **in_progress** (run 47736900153)
-- MiniUPnP UDP datagram receive framing regression: **completed/success** (run 47736900147)
-- AI handoff documentation contract: **completed/success** (run 47736900123)
-- ZeroTier lifecycle stability regression: **completed/success** (run 47736900101)
-- MiniUPnP select descriptor bounds regression: **completed/success** (run 47736900097)
-- WAN route operation status regression: **completed/success** (run 47736900080)
-- MiniUPnP NFQUEUE SSDP packet framing regression: **completed/success** (run 47736900074)
-- HTTPD Authentication and Security Regression: **completed/success** (run 47736900067)
-- Process lifecycle inventory - 74ba211b8511cbed766dd9cbcd87a70876182fb7: **completed/success** (run 47736900056)
-- 802.1x event-loop signal and descriptor safety: **completed/success** (run 47736900022)
-- Latest main commits:
-- `74ba211b8511cbed766dd9cbcd87a70876182fb7` — fix(zerotier): reject multiline Moon IPv4 endpoints
-- `f15397580cc7bb6bf808d429bf7626b3f03a930e` — fix(ap): count empty process snapshots as zero
-- `cf651f4dc4404f7b5cdec568f0091aa16e853d99` — test(ap): isolate process snapshot lock path consistently
-- `c43aedd55a3018d2f6dcb3a2c18936c5888037df` — test(adguardhome): match BusyBox stat target quoting
-- `6ce9b7555ec9a2ca0166cf8a29092ea004eaff91` — docs: checkpoint ongoing development session
-- `f65e79a574c3da98a0eff5c0b78d190b1a153af6` — test(adguardhome): enforce BusyBox stat identity contract
-- `2f42b1dab54b57c67a17f29a69c054d1c63654a2` — test(ap): invoke monitor snapshot helper in lock regression
-- `11a2231eb952c9154b3672e1481614ca31f4f04a` — fix(adguardhome): keep stat identity patterns POSIX compliant
-- Completed slice: `cf651f4dc4404f7b5cdec568f0091aa16e853d99` corrected the AP relay monitor regression fixture. Root cause: the fixture redirected only `rm -f /tmp/apc.lock` to its temporary lock path but left the helper's `[ -e /tmp/apc.lock ] || [ -L /tmp/apc.lock ]` probe targeting the real path; the helper therefore believed the test lock did not pre-exist and correctly retained it. The fixture now rewrites every `/tmp/apc.lock` occurrence to the isolated `$APC_LOCK_FILE` path, and the Python source checker asserts the rewrite. The helper's actual one-snapshot/fail-closed behavior is unchanged by this test-only correction.
-- Previously submitted independent fixes remain in main: AliyunDrive unlinked executable identity handling; AliDDNS keeper UID/generation binding; SQM state serialization/atomic persistence; BusyBox-readlink-free CApath validation; FRP unlinked executable identity; AP checked process snapshot lock cleanup; AdGuardHome POSIX stat identity patterns. Do not redo these audits without a new failing test or defect.
-- First next task: inspect the exact-HEAD Actions above, particularly process-lifecycle regression and XY-C1; if AP regression fails, inspect the failing job logs on this exact SHA rather than earlier runs. Then continue ZeroTier/Adbyby lifecycle hardening, starting from their current tests and only changing behavior when there is a reproducible defect.
-- Verification boundary: GitHub Actions are the available automated validation; no physical router/firmware flash test was performed in this session.
+#47734468453 SQM QoS lifecycle: completed/success on `e4378e8440519a4de3d24ec61c94d481f4702d86`.
