@@ -38,8 +38,8 @@ chmod 700 "$FRP_TEST_FRPC" "$FRP_TEST_FRPS"
 frp_service_executable_path()
 {
 	case "$1" in
-		frpc) printf '%s\\n' "$FRP_TEST_FRPC" ;;
-		frps) printf '%s\\n' "$FRP_TEST_FRPS" ;;
+		frpc) printf '%s\n' "$FRP_TEST_FRPC" ;;
+		frps) printf '%s\n' "$FRP_TEST_FRPS" ;;
 		*) return 1 ;;
 	esac
 }
