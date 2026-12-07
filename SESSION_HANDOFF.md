@@ -27,8 +27,8 @@
 
 ## Verification boundary
 
-- Aria directory pinning now uses POSIX-compatible fds 6/7/9 on `c42a7a1e80c8cd233b730a069e4b60f0c4ff435c`; the latest commit adapts the launch-status test harness to stub only this separate pin boundary.
-- On c42a7a1, Aria's fd-6/7/9 directory pinning and rename/replacement writes passed; the final symlink-child test fixture was fixed in 19fdba2. The 19fdba2 storage run then passed the full Aria path/symlink step and failed later because storage_app_start_status.sh bypassed root pinning but not the new directory-pin helper; the test-only adapter now preserves its original scope. The exact-head USB storage workflow and XY-C1 Actions must be checked on the resulting commit. Host regressions do not prove MIPS/uClibc compatibility, a firmware image or physical behavior.
+- Aria directory pinning uses POSIX-compatible fds 6/7/9 on `c42a7a1e80c8cd233b730a069e4b60f0c4ff435c`. USB storage and Transmission lifecycle passed on 4f62356; XY-C1 firmware validation on that production SHA subsequently completed successfully. The later 5859 process/lifecycle run failed only the Transmission checked-NVRAM regression because new child pinning ran before injected port-read errors could be returned; the latest source correction restores that ordering.
+- Aria fd-6/7/9 directory pinning and rename/replacement writes passed; USB storage and Transmission lifecycle also passed on 4f62356, and XY-C1 firmware validation #47776569173 completed successfully on that exact production SHA. The subsequent process/lifecycle run #47777618526 on 5859 exposed Transmission's NVRAM ordering regression; the latest change moves child pinning after both required port reads. Exact-head validation remains pending on this correction. Host regressions do not prove physical-router behavior.
 - Physical-router L4 remains **NOT VERIFIED**. Frozen backup remains unchanged.
 
 # Cross-session execution mandate
@@ -43,6 +43,6 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 1. Check the exact push-triggered USB storage run for the newest main SHA and inspect all failed job steps/logs; also check XY-C1 on that exact production SHA.
 2. If Aria directory pinning passes, continue with no-follow file-leaf publication for `aria2.conf`, `incomplete.lst`, `aria2.rpc-secret` and log paths, preserving compatibility and the RPC secret's restrictive mode. Then replace/limit recursive permission operations, with tests for nested symlink races and daemon readability/writability.
-3. Transmission child-directory pinning is now implemented on the active source slice using fd 4 for the volume parent and fds 5/6/7/9 for config/Downloads/incomplete/watch; validate exact-head Actions, then audit recursive ownership/permission traversal.
+3. Transmission child-directory pinning is implemented using fd 4 for the volume parent and fds 5/6/7/9 for config/Downloads/incomplete/watch. The process/lifecycle run on 5859 exposed a regression because pinning preceded checked NVRAM port reads; the latest correction moves pinning after both ports are successfully read. Validate exact-head Actions, then audit recursive ownership/permission traversal.
 4. Do not claim L3 until Build, TRX verification and artifact upload all pass on one exact production SHA; physical-router L4 remains unverified.
 5. Use complete Git trees and non-forced expected-SHA updates only. Frozen backup unchanged.

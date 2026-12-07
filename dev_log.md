@@ -1,3 +1,11 @@
+## 2026-12-07 16:20 CST (UTC+8) — Preserve Transmission NVRAM read ordering
+
+- Process/lifecycle run #47777618526 on `5859d7e5ebddc672829cc3e43aa158e2ff662b00` passed all other lifecycle checks but failed `transmission/tests/nvram_read_fail_closed.sh`: the injected `trmd_pport` failure returned 1 instead of 41. The new child-directory pin helper ran before checked NVRAM port reads and short-circuited the established error path.
+- Move `transmission_pin_start_directories` to immediately after both required port reads succeed. This keeps child opens before permission/config mutation and daemon use, while guaranteeing required NVRAM port failures retain their exact status and happen before storage-side work.
+- The separate NVRAM test fixture was corrected on `34c53f1372c467cff7485f9ae6888cfbc5913b00` to start from its C-managed media-link symlink; rerun the exact-head regression after this production ordering fix.
+
+---
+
 ## 2026-12-07 16:13 CST (UTC+8) — Point Transmission NVRAM fixture at its managed-link endpoint
 
 - Review immediately after the fixture adapter commit found its initial exported `DIR_LINK` still pointed at the real storage directory instead of the new `STORAGE_LINK` symlink. The per-case reset already restored the managed symlink, but the first invocation would fail before reaching NVRAM.

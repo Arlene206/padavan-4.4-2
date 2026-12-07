@@ -522,8 +522,6 @@ func_start()
 	transmission_require_storage_root || return 1
 
 	
-	# Pin every writable service directory before permission changes or I/O.
-	transmission_pin_start_directories || return 1
 	if tr_pport=$(nvram get_checked trmd_pport); then
 		:
 	else
@@ -538,6 +536,10 @@ func_start()
 		transmission_start_fail "cannot read NVRAM setting trmd_rport (status=$tr_nvram_status)"
 		return "$tr_nvram_status"
 	fi
+
+	# Pin writable service directories only after required port settings have
+	# been read successfully; failed NVRAM must not mutate storage paths.
+	transmission_pin_start_directories || return 1
 
 	if ! chmod 777 "$DIR_DL3"; then
 		transmission_start_fail "cannot set watch directory permissions"
