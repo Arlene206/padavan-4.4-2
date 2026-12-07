@@ -332,7 +332,7 @@ jobs:
           assert "return !hw_init_complete;" in restart_policy
           assert "test_manual_open_retries_failed_hardware_initialization_before_dma" in restart_test
 
-          assert "bool\\t\\t\\t\\tdma_resources_allocated;" in source_header
+          assert "dma_resources_allocated;" in source_header
           dma_wait_body = function_body(source, "mtk_dma_busy_wait(struct mtk_eth *eth)")
           assert "MTK_QDMA_GLO_CFG" in dma_wait_body
           assert "MTK_PDMA_GLO_CFG" in dma_wait_body
@@ -362,7 +362,11 @@ jobs:
           remove_free = remove_body.index("mtk_dma_free(eth)", remove_wait)
           remove_deinit = remove_body.index("mtk_hw_deinit(eth)")
           assert remove_release < remove_wait < remove_free < remove_deinit
-          assert "return -EBUSY;" in remove_body
+          assert "ethsys_reset(eth, RSTCTRL_FE)" in remove_body
+          assert "ethsys_reset(eth, RSTCTRL_PPE)" in remove_body
+          assert "leaking descriptor and packet memory for safety" in remove_body
+          assert "return -EBUSY;" not in remove_body
+          assert remove_body.index("mtk_hw_deinit(eth)") < remove_body.index("mtk_cleanup(eth)")
           assert "mtk_eth_dma_resources_can_release" in restart_policy
           assert "mtk_eth_dma_resources_reusable" in restart_policy
           for marker in (

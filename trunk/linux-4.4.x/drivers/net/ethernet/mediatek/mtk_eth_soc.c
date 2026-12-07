@@ -3156,11 +3156,30 @@ static int mtk_remove(struct platform_device *pdev)
 	if (eth->dma_resources_allocated) {
 		err = mtk_dma_busy_wait(eth);
 		if (err) {
-			dev_err(eth->dev,
-				"cannot remove Ethernet device while DMA is active; retaining descriptor memory\n");
-			return -EBUSY;
+			int reset_err;
+
+			/*
+			 * The driver core ignores bus remove callback errors. Try
+			 * the same FE/PPE reset sequence as normal hardware init
+			 * before deciding whether descriptor memory can be freed.
+			 */
+			reset_err = ethsys_reset(eth, RSTCTRL_FE);
+			reset_err = mtk_eth_restart_record_error(
+				reset_err, ethsys_reset(eth, RSTCTRL_PPE));
+			if (!reset_err)
+				err = mtk_dma_busy_wait(eth);
 		}
-		mtk_dma_free(eth);
+		if (err) {
+			/*
+			 * A wedged bus master may still hold the coherent ring
+			 * addresses. Do not free rings or their skb backing; leak
+			 * them rather than expose freed pages to DMA.
+			 */
+			dev_emerg(eth->dev,
+				  "DMA remained active after FE/PPE reset; leaking descriptor and packet memory for safety\n");
+		} else {
+			mtk_dma_free(eth);
+		}
 	}
 
 	mtk_hw_deinit(eth);
