@@ -1,3 +1,11 @@
+## 2026-12-07 — Match Aria2's exact parser when selecting the log descriptor
+
+- Follow-up review found `aria_select_log_file_descriptor` still used a permissive whitespace-trimming grep/sed parser even after RPC credential parsing was aligned with upstream. An ignored config line such as ` log=/tmp/other.log` could be mistaken for an effective custom log path, disabling the helper's no-follow `aria2.log` descriptor while aria2 itself ignored that line and continued using the valid configured log.
+- Parse only exact `log=` keys and use the same last-exact-value helper as the RPC settings. Preserve deliberate `log=` empty value behavior and custom log paths.
+- Add an end-to-end startup fixture with a valid descriptor-backed log path followed by an indented ignored key. Assert the launcher still passes `--log=/proc/self/fd/5` and invokes the helper with `log=aria2.log`.
+
+---
+
 ## 2026-12-07 — Apply Aria2 downloads permissions when config already exists
 
 - Found a startup gap: the storage_tree_permissions fd9 mode-777 call was inside the aria2.conf-missing branch. An existing config (including the normal restart path) skipped it, even when the pinned sibling Downloads directory or newly created downloads fallback was mode 0755/root-owned. The daemon always runs as nobody, so it could start successfully but fail to create or resume download files.

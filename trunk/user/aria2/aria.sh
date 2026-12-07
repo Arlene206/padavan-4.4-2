@@ -717,11 +717,10 @@ aria_secure_rpc_config()
 aria_select_log_file_descriptor()
 {
 	aria_use_log_fd=1
-	if printf '%s\n' "$aria_config_contents" |
-		grep -Eq '^[[:space:]]*log[[:space:]]*='; then
-		aria_log_setting=$(printf '%s\n' "$aria_config_contents" |
-			sed -n 's/^[[:space:]]*log[[:space:]]*=[[:space:]]*//p' |
-			tail -n 1) || return 1
+	# Match aria2's exact option-key parser: leading whitespace and whitespace
+	# before '=' make a line an ignored unknown option, not an effective log.
+	if printf '%s\n' "$aria_config_contents" | grep -Eq '^log='; then
+		aria_log_setting=$(aria_last_config_value log) || return 1
 		case "$aria_log_setting" in
 			"$DIR_CFG/aria2.log"|"$DIR_LINK/config/aria2.log"|\
 			"/proc/self/fd/7/aria2.log"|"/proc/self/fd/7/./aria2.log")

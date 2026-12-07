@@ -1385,6 +1385,37 @@ sed -e "s|SVC_PATH=\"/usr/bin/aria2c\"|SVC_PATH=\"$STUB_DIR/aria2c\"|" \
 		exit 1
 	}
 
+	# An indented log key is ignored by aria2's parser. It must not override a
+	# valid descriptor-backed log setting or disable the no-follow log fd.
+	ignored_root="$TMP_DIR/aria-ignored-log-key"
+	ignored_config="$ignored_root/config/aria2.conf"
+	mkdir -p "$ignored_root/config" "$ignored_root/Downloads"
+	: > "$ignored_root/config/incomplete.lst"
+	printf '%s\n' 'rpc-listen-all=true' 'rpc-secret=ignored-log-fixture-token' \
+		'log=/proc/self/fd/7/./aria2.log' ' log=/tmp/ignored-log-key.log' > "$ignored_config"
+	chmod 600 "$ignored_config"
+	sed -e "s|SVC_PATH=\"/usr/bin/aria2c\"|SVC_PATH=\"$STUB_DIR/aria2c\"|" \
+	    -e "s|DIR_LINK=\"/mnt/aria\"|DIR_LINK=\"$ignored_root\"|" \
+	    "$ARIA_START_STATUS_SRC" > "$TMP_DIR/aria-ignored-log-key.sh"
+	marker="$ignored_root/start-invoked"
+	if ! run_launcher "$TMP_DIR/aria-ignored-log-key.sh" 0 0 0 0 "$marker"; then
+		echo "Aria failed to retain descriptor logging with an ignored malformed log key" >&2
+		cat "$LAST_LAUNCH_OUTPUT" >&2 || :
+		exit 1
+	fi
+	grep -F 'storage-file-exec log=aria2.log owner=nobody' "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null || {
+		echo "Aria treated an ignored indented log key as an effective custom log path" >&2
+		exit 1
+	}
+	grep -F -- '--log=/proc/self/fd/5' "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null || {
+		echo "Aria did not retain its no-follow log descriptor for the effective log setting" >&2
+		exit 1
+	}
+	grep -F ' log=/tmp/ignored-log-key.log' "$ignored_config" >/dev/null || {
+		echo "Aria unexpectedly rewrote the ignored malformed log key" >&2
+		exit 1
+	}
+
 	root_custom="$TMP_DIR/aria-custom-log-root"
 	root_config="$root_custom/config/aria2.conf"
 	mkdir -p "$root_custom/config" "$root_custom/Downloads"
