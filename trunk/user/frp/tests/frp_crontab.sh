@@ -226,6 +226,27 @@ ln -s "$target" "$crontab"
 if frp_manage_watchdog_cron add; then fail "symlink crontab was accepted"; fi
 [ "$(cat "$target")" = 'keep-this-data' ] || fail "symlink referent was modified"
 rm -f "$crontab"
+
+# A directory appearing at the validated leaf before publication must not
+# become a destination container for the staged entry.
+mv()
+{
+	mv_destination=
+	for mv_arg do mv_destination=$mv_arg; done
+	if [ "$mv_destination" = "$crontab" ]; then
+		command mkdir "$crontab" || return $?
+	fi
+	command mv "$@"
+}
+if frp_manage_watchdog_cron add; then fail "crontab publication accepted a raced destination directory"; fi
+unset -f mv
+[ -d "$crontab" ] || fail "target-only publication removed or replaced the raced directory"
+[ ! -e "$crontab/entry" ] && [ -z "$(ls -A "$crontab")" ] ||
+	fail "crontab stage was published inside the raced target directory"
+rmdir "$crontab" || fail "raced target directory was not left empty"
+expect_no_stage
+echo "FRP crontab publisher rejects a directory race: PASS"
+
 printf '*/5 * * * * /usr/local/sbin/frp-maintenance\n' > "$crontab"
 
 # Inject a rename failure. The published file must remain byte-for-byte intact.

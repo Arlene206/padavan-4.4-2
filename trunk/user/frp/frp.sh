@@ -408,7 +408,7 @@ frp_manage_watchdog_cron()
 			printf '%s\n' "$FRP_WATCHDOG_CRON" >> "$frp_cron_tmp" || exit 1
 		fi
 		chmod 0600 "$frp_cron_tmp" || exit 1
-		mv -f "$frp_cron_tmp" "$frp_cron_file" || {
+		mv -fT "$frp_cron_tmp" "$frp_cron_file" || {
 			logger -t "frp" "原子更新FRP crontab失败。"
 			exit 1
 		}

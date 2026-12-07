@@ -1,3 +1,12 @@
+## 2026-12-08 07:00 CST (UTC+8) — Reject FRP watchdog publication into a raced directory
+
+- `frp_manage_watchdog_cron()` validated that the crontab leaf was absent or a safe regular file, but published its private staged entry with plain `mv -f`. A directory appearing at the leaf between validation and rename is treated as a destination container: the command can return success after moving `entry` inside the directory, leaving the watchdog absent at its configured path.
+- Use BusyBox-compatible `mv -fT` for the final publication. Add a caller-level race regression that creates a directory at the crontab leaf inside the injected `mv` immediately before the real command; require failure, no nested `entry`, an empty surviving directory, and no leaked private stage. Pin both the exact target-only source invocation and the regression marker in `check_frp_lifecycle.py`.
+- Parent main: `e31fc31243ee16069dddafebde8fa23dca96fcb0`. AI handoff #47939448753 passed on the parent. Storage hotplug #47939449015 completed SUCCESS after the entry timestamp; its exact-head Optware/BusyBox checks passed. XY-C1 #47938650432 remained in progress on product-source SHA `d00fd1c23afac201f87169f303d71e0ad11a7bba`; Build/TRX/artifact were not yet all confirmed. Exact-head FRP and XY-C1 actions for this source change are required.
+- This GitHub-only session did not execute the shell regression locally. Do not claim an FRP test pass until the exact-head workflow completes. Hardware L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-08 06:55 CST (UTC+8) — Repair Optware teardown contract and rotate the development log
 
 - Base main: `d00fd1c23afac201f87169f303d71e0ad11a7bba`; resulting commit: THIS COMMIT (resolve on next recovery).

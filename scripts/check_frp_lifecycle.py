@@ -148,7 +148,7 @@ for marker in ("client-only configuration", "server-only configuration",
 cron = function_body(source, "frp_manage_watchdog_cron()")
 for marker in ("add|remove", "A-Za-z0-9_.-", "FRP_CRONTAB_DIR", "FRP_CRON_ROOT",
                "frp_create_private_stage_dir", "frp_cron_stage_dir", "set -C", "umask 077",
-               "awk -v managed=", "chmod 0600", "mv -f", "rmdir",
+               "awk -v managed=", "chmod 0600", 'mv -fT "$frp_cron_tmp" "$frp_cron_file"', "rmdir",
                "frp_validate_cron_directory", "stat -c '%u %a'",
                "stat -c '%u %a %h'", "frp_cron_uid", "0022",
                '[ "$3" = 1 ]'):
@@ -264,7 +264,8 @@ for marker in ("missing client stage", "missing server stage",
             f"FRP config regression omits invalid-stage rollback guard ({marker})")
 cron_test = (ROOT / "trunk/user/frp/tests/frp_crontab.sh").read_text()
 for marker in ("frp_start", "frp_close", "operator", "path-traversal",
-               "symlink crontab", "atomic rename failure", "mode 0600",
+               "symlink crontab", "atomic rename failure", "target directory race", "mode 0600",
+                "FRP crontab publisher rejects a directory race: PASS",
                "FRP script runner rejects symlink and non-regular targets: PASS",
                "failed start script", "overlong username", "Removing a missing watchdog",
                "disabled start executed the custom FRP script",
@@ -477,7 +478,8 @@ cron_stage = function_body(source, "frp_manage_watchdog_cron()")
 require('frp_create_private_stage_dir "$FRP_CRON_ROOT" "frp-crontab"' in cron_stage and
         'frp_cron_tmp="$frp_cron_stage_dir/entry"' in cron_stage and
         'rmdir "$frp_cron_stage_dir"' in cron_stage and
-        '( set -C; : > "$frp_cron_tmp" )' in cron_stage,
+        '( set -C; : > "$frp_cron_tmp" )' in cron_stage and
+        'mv -fT "$frp_cron_tmp" "$frp_cron_file"' in cron_stage,
         "managed crontab must use an exclusive private same-filesystem stage and clean it on exit")
 require("private crontab stage allocation failure" in frp_cron_test and
         "occupied PID/attempt candidate" in frp_cron_test and
