@@ -163,7 +163,7 @@ ensure_line=$(grep -n -F '"$ARIA_FILE_OPS" ensure 7 incomplete.lst 0666' "$SCRIP
 config_exists_line=$(grep -n -F '"$ARIA_FILE_OPS" exists 7 aria2.conf' "$SCRIPT" | head -n 1 | cut -d: -f1)
 config_create_line=$(grep -n -F '"$ARIA_FILE_OPS" create 7 aria2.conf 600 <<EOF' "$SCRIPT" | cut -d: -f1)
 permissions_line=$(grep -n -F '/sbin/storage_tree_permissions 9 - 777' "$SCRIPT" | cut -d: -f1)
-secure_rpc_line=$(grep -n -F 'if ! aria_secure_rpc_config;' "$SCRIPT" | cut -d: -f1)
+secure_rpc_line=$(grep -n -F 'if ! aria_secure_rpc_config || ! aria_select_log_file_descriptor; then' "$SCRIPT" | cut -d: -f1)
 exec_line=$(grep -n -F '"$ARIA_FILE_OPS" exec 7 aria2.conf incomplete.lst aria2.log -- start-stop-daemon "$@"' "$SCRIPT" | cut -d: -f1)
 
 for expected in \
