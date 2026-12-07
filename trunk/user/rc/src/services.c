@@ -104,13 +104,20 @@ service_nvram_match_status(const char *param_name, const char *expected,
 }
 
 static void
-record_service_stop_status(int *first_status, const char *service_name, int status)
+record_service_stop_status(int *first_status, int *first_errno,
+			   const char *service_name, int status)
 {
-	if (status == 0)
-		return;
-	logmessage(LOGNAME, "%s stop failed (status=%d)", service_name, status);
-	if (*first_status == 0)
-		*first_status = status;
+	int operation_errno = errno;
+
+	if (status != 0) {
+		if (*first_status == 0) {
+			*first_status = status;
+			*first_errno = operation_errno > 0 ? operation_errno : EIO;
+		}
+		logmessage(LOGNAME, "%s stop failed (status=%d)", service_name, status);
+	}
+	if (*first_status != 0)
+		errno = *first_errno;
 }
 
 static enum process_presence
@@ -3927,86 +3934,89 @@ int
 stop_services(int stopall)
 {
 	int stop_status = 0;
+	int stop_errno = 0;
 
 	if (stopall) {
-		record_service_stop_status(&stop_status, "telnetd", stop_telnetd());
+		record_service_stop_status(&stop_status, &stop_errno, "telnetd", stop_telnetd());
 #if defined (APP_SSHD)
-		record_service_stop_status(&stop_status, "sshd", stop_sshd());
+		record_service_stop_status(&stop_status, &stop_errno, "sshd", stop_sshd());
 #endif
-		record_service_stop_status(&stop_status, "httpd", stop_httpd());
-		record_service_stop_status(&stop_status, "VPN server", stop_vpn_server());
+		record_service_stop_status(&stop_status, &stop_errno, "httpd", stop_httpd());
+		record_service_stop_status(&stop_status, &stop_errno, "VPN server", stop_vpn_server());
 	}
 #if defined (USE_USB_SUPPORT)
-	record_service_stop_status(&stop_status, "p910nd", stop_p910nd());
+	record_service_stop_status(&stop_status, &stop_errno, "p910nd", stop_p910nd());
 #if defined (SRV_LPRD)
-	record_service_stop_status(&stop_status, "lpd", stop_lpd());
+	record_service_stop_status(&stop_status, &stop_errno, "lpd", stop_lpd());
 #endif
 #if defined (SRV_U2EC)
-	record_service_stop_status(&stop_status, "u2ec", stop_u2ec());
+	record_service_stop_status(&stop_status, &stop_errno, "u2ec", stop_u2ec());
 #endif
 #endif
 #if defined(APP_SCUT)
-	record_service_stop_status(&stop_status, "scutclient", stop_scutclient());
+	record_service_stop_status(&stop_status, &stop_errno, "scutclient", stop_scutclient());
 #endif
 #if defined(APP_MENTOHUST)
-	record_service_stop_status(&stop_status, "mentohust", stop_mentohust());
+	record_service_stop_status(&stop_status, &stop_errno, "mentohust", stop_mentohust());
 #endif
-	record_service_stop_status(&stop_status, "Ralink IAPP",
+	record_service_stop_status(&stop_status, &stop_errno, "Ralink IAPP",
 				    system("/usr/bin/iappd.sh stop"));
 #if defined(APP_VLMCSD)
-	record_service_stop_status(&stop_status, "vlmcsd", stop_vlmcsd());
+	record_service_stop_status(&stop_status, &stop_errno, "vlmcsd", stop_vlmcsd());
 #endif
 #if defined(APP_IPERF3)
-	record_service_stop_status(&stop_status, "iperf3", stop_iperf3());
+	record_service_stop_status(&stop_status, &stop_errno, "iperf3", stop_iperf3());
 #endif
 #if defined(APP_DNSFORWARDER)
-	record_service_stop_status(&stop_status, "DNS Forwarder", stop_dnsforwarder());
+	record_service_stop_status(&stop_status, &stop_errno, "DNS Forwarder", stop_dnsforwarder());
 #endif
 #if defined(APP_ADGUARDHOME)
-	record_service_stop_status(&stop_status, "AdGuardHome", stop_adguardhome());
+	record_service_stop_status(&stop_status, &stop_errno, "AdGuardHome", stop_adguardhome());
 #endif
 #if defined(APP_SHADOWSOCKS)
-	record_service_stop_status(&stop_status, "Shadowsocks", stop_ss());
-	record_service_stop_status(&stop_status, "Shadowsocks tunnel", stop_ss_tunnel());
+	record_service_stop_status(&stop_status, &stop_errno, "Shadowsocks", stop_ss());
+	record_service_stop_status(&stop_status, &stop_errno, "Shadowsocks tunnel", stop_ss_tunnel());
 #endif
 #if defined(APP_ADBYBY)
-	record_service_stop_status(&stop_status, "Adbyby", stop_adbyby());
+	record_service_stop_status(&stop_status, &stop_errno, "Adbyby", stop_adbyby());
 #endif
 #if defined(APP_DDNSTO)
-	record_service_stop_status(&stop_status, "DDNSTO", stop_ddnsto());
+	record_service_stop_status(&stop_status, &stop_errno, "DDNSTO", stop_ddnsto());
 #endif
 #if defined(APP_SQM)
-	record_service_stop_status(&stop_status, "SQM", stop_sqm());
+	record_service_stop_status(&stop_status, &stop_errno, "SQM", stop_sqm());
 #endif
 #if defined(APP_ALDRIVER)
-	record_service_stop_status(&stop_status, "AliyunDrive WebDAV", stop_aldriver());
+	record_service_stop_status(&stop_status, &stop_errno, "AliyunDrive WebDAV", stop_aldriver());
 #endif
 #if defined(APP_WIREGUARD)
-	record_service_stop_status(&stop_status, "WireGuard", stop_wireguard());
+	record_service_stop_status(&stop_status, &stop_errno, "WireGuard", stop_wireguard());
 #endif
 #if defined(APP_ZEROTIER)
-	record_service_stop_status(&stop_status, "ZeroTier", stop_zerotier());
+	record_service_stop_status(&stop_status, &stop_errno, "ZeroTier", stop_zerotier());
 #endif
 #if defined(APP_SMARTDNS)
-	record_service_stop_status(&stop_status, "SmartDNS", stop_smartdns());
+	record_service_stop_status(&stop_status, &stop_errno, "SmartDNS", stop_smartdns());
 #endif
 #if defined(APP_ALIDDNS)
-	record_service_stop_status(&stop_status, "AliDDNS", stop_aliddns());
+	record_service_stop_status(&stop_status, &stop_errno, "AliDDNS", stop_aliddns());
 #endif
 #if defined(APP_TTYD)
-	record_service_stop_status(&stop_status, "ttyd", stop_ttyd());
+	record_service_stop_status(&stop_status, &stop_errno, "ttyd", stop_ttyd());
 #endif
 #if defined(APP_FRP)
-	record_service_stop_status(&stop_status, "FRP", stop_frp());
+	record_service_stop_status(&stop_status, &stop_errno, "FRP", stop_frp());
 #endif
-	record_service_stop_status(&stop_status, "networkmap", stop_networkmap());
-	record_service_stop_status(&stop_status, "lld2d", stop_lltd());
-	record_service_stop_status(&stop_status, "detect_internet", stop_detect_internet());
-	record_service_stop_status(&stop_status, "rstats", stop_rstats());
-	record_service_stop_status(&stop_status, "infosvr", stop_infosvr());
-	record_service_stop_status(&stop_status, "crond", stop_crond());
-	record_service_stop_status(&stop_status, "IPTV proxies", stop_igmpproxy(NULL));
+	record_service_stop_status(&stop_status, &stop_errno, "networkmap", stop_networkmap());
+	record_service_stop_status(&stop_status, &stop_errno, "lld2d", stop_lltd());
+	record_service_stop_status(&stop_status, &stop_errno, "detect_internet", stop_detect_internet());
+	record_service_stop_status(&stop_status, &stop_errno, "rstats", stop_rstats());
+	record_service_stop_status(&stop_status, &stop_errno, "infosvr", stop_infosvr());
+	record_service_stop_status(&stop_status, &stop_errno, "crond", stop_crond());
+	record_service_stop_status(&stop_status, &stop_errno, "IPTV proxies", stop_igmpproxy(NULL));
 	/* All invoked stop hooks report status; preserve the first failure after all attempts. */
+	if (stop_status != 0)
+		errno = stop_errno;
 	return stop_status;
 }
 
@@ -4014,12 +4024,15 @@ int
 stop_services_lan_wan(void)
 {
 	int stop_status = 0;
-	record_service_stop_status(&stop_status, "DNS/DHCP", stop_dns_dhcpd());
-	record_service_stop_status(&stop_status, "UPnP", stop_upnp());
-	record_service_stop_status(&stop_status, "detect_link", stop_detect_link());
+	int stop_errno = 0;
+	record_service_stop_status(&stop_status, &stop_errno, "DNS/DHCP", stop_dns_dhcpd());
+	record_service_stop_status(&stop_status, &stop_errno, "UPnP", stop_upnp());
+	record_service_stop_status(&stop_status, &stop_errno, "detect_link", stop_detect_link());
 #if defined (APP_SMBD) || defined (APP_NMBD)
-	record_service_stop_status(&stop_status, "nmbd", stop_nmbd());
+	record_service_stop_status(&stop_status, &stop_errno, "nmbd", stop_nmbd());
 #endif
+	if (stop_status != 0)
+		errno = stop_errno;
 	return stop_status;
 }
 
@@ -4042,10 +4055,13 @@ stop_misc(void)
 {
 	char *svcs[] = { "ntpd", "detect_wan", "watchdog", "gpio_btn", NULL };
 	int stop_status = kill_services(svcs, 4, 1);
+	int stop_errno = stop_status != 0 ? (errno > 0 ? errno : EIO) : 0;
 
 #if defined(APP_SKIPDBV2)
 	/* stop_misc is part of reboot, power-off and firmware-update teardown. */
-	record_service_stop_status(&stop_status, "SkipDBv2", stop_skipdbv2());
+	record_service_stop_status(&stop_status, &stop_errno, "SkipDBv2", stop_skipdbv2());
 #endif
+	if (stop_status != 0)
+		errno = stop_errno;
 	return stop_status;
 }

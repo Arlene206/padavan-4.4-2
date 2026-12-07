@@ -1,3 +1,11 @@
+## 2026-12-07 — Preserve the first errno across service-stop aggregation
+
+- Firmware preparation explicitly clears errno, calls `stop_services(0)`, then captures errno as the first service-stop failure. However, `record_service_stop_status()` only preserved the first status code: later stop calls and its own `logmessage()` could overwrite the original errno. Thus the firmware abort log could pair the first failure status with a later operation's errno.
+- Added a first-errno accumulator to `record_service_stop_status()` and all `stop_services()` / `stop_services_lan_wan()` call sites. `stop_misc()` now snapshots errno from its initial grouped stop before running its optional SkipDBv2 stop. Missing errno on a failed stop is normalized to EIO. The Process workflow integration checker pins first-failure capture, subsequent log/stop restoration, and public return ordering.
+- Parent main: `0d89221b6c1dbed5faa98bbb4c70bf8ad42dba01`. Exact-head Process/AI/XY-C1 checks pending; no local compiler or hardware L4 is claimed.
+
+---
+
 ## 2026-12-07 — AliDDNS exact keeper argv and same-PID execve verification
 
 - Re-read current main at `40a73d556c5dcc846d64587b10303583b353e063` and kept the protected backup branch unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.

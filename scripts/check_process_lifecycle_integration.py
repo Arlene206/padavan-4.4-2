@@ -3811,3 +3811,33 @@ assert kill_services_pidfile_compact.index("saved_errno=errno;") < kill_services
 assert kill_services_pidfile_compact.index("service_lifecycle_release_targets(") < kill_services_pidfile_compact.rindex("errno=saved_errno;")
 assert kill_services_pidfile_compact.rindex("errno=saved_errno;") < kill_services_pidfile_compact.rindex("returnresult;")
 print("RC service stop wrappers preserve the primary errno across diagnostics and cleanup: PASS")
+
+
+# stop_services() is consumed by firmware update, which explicitly retains the
+# first stop errno while continuing independent teardown attempts. Later stops
+# and their log writes must not replace that first failure.
+services_stop_source = Path("trunk/user/rc/src/services.c").read_text()
+record_stop_body = c_function_body(
+    services_stop_source,
+    "record_service_stop_status(int *first_status, int *first_errno"
+)
+record_stop_compact = "".join(record_stop_body.split())
+assert "operation_errno=errno;" in record_stop_compact
+assert "if(*first_status==0){*first_status=status;*first_errno=operation_errno>0?operation_errno:EIO;}" in record_stop_compact
+assert record_stop_compact.index("logmessage(") < record_stop_compact.index("errno=*first_errno;")
+
+stop_services_body = c_function_body(services_stop_source, "stop_services(int stopall)")
+stop_services_compact = "".join(stop_services_body.split())
+assert stop_services_compact.count("record_service_stop_status(&stop_status,&stop_errno,") >= 25
+assert stop_services_compact.rindex("errno=stop_errno;") < stop_services_compact.rindex("returnstop_status;")
+
+stop_services_lan_wan_body = c_function_body(services_stop_source, "stop_services_lan_wan(void)")
+stop_services_lan_wan_compact = "".join(stop_services_lan_wan_body.split())
+assert stop_services_lan_wan_compact.count("record_service_stop_status(&stop_status,&stop_errno,") >= 3
+assert stop_services_lan_wan_compact.rindex("errno=stop_errno;") < stop_services_lan_wan_compact.rindex("returnstop_status;")
+
+stop_misc_body = c_function_body(services_stop_source, "stop_misc(void)")
+stop_misc_compact = "".join(stop_misc_body.split())
+assert stop_misc_compact.index("stop_status=kill_services(") < stop_misc_compact.index("stop_errno=stop_status!=0?(errno>0?errno:EIO):0;")
+assert stop_misc_compact.rindex("errno=stop_errno;") < stop_misc_compact.rindex("returnstop_status;")
+print("RC service-stop aggregators preserve the first failing errno: PASS")
