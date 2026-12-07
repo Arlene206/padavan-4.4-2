@@ -51,4 +51,17 @@ expect_rejected '--out=/tmp/escape.bin' \
 expect_rejected '--index-out=1=../escape.bin' \
     'The path for --index-out must stay inside --dir.'
 
-echo "Aria2 --dir, --out and --index-out confinement: PASS"
+# A pre-existing output leaf symlink must not redirect overwrite-mode writes.
+printf '%s\n' 'outside sentinel' > "$TMP_DIR/sentinel.bin"
+ln -s "$TMP_DIR/sentinel.bin" "$TMP_DIR/output/nested/linked.bin"
+if "$ARIA2C" --conf-path="$TMP_DIR/aria2.conf" --dir="$TMP_DIR/output" \
+    --out=nested/linked.bin --allow-overwrite=true \
+    "file://$TMP_DIR/source.bin" >"$TMP_DIR/symlink.log" 2>&1; then
+    fail "aria2 followed a symlink at the output leaf"
+fi
+[ "$(cat "$TMP_DIR/sentinel.bin")" = "outside sentinel" ] ||
+    fail "output symlink modified its external target"
+[ -L "$TMP_DIR/output/nested/linked.bin" ] ||
+    fail "aria2 replaced the rejected output symlink"
+
+echo "Aria2 path confinement and output-leaf no-follow: PASS"

@@ -1,3 +1,9 @@
+## 2026-12-07 — Reject symlinked Aria2 output leaves
+
+- Upstream `AbstractDiskWriter::openExistingFile` used plain `open(O_RDWR)`; `createFile` used `O_CREAT|O_TRUNC`. Both followed a symlink at the final output filename, so a pre-created download target could redirect aria2 writes outside the pinned download tree even after lexical `--out` validation.
+- Add `O_NOFOLLOW` to both disk-writer open paths when the platform exposes it. This rejects a symlink as the final output component, including the create/truncate path. Extend the host regression to use overwrite mode against a symlink to a sentinel and verify the target and symlink remain unchanged.
+- Scope boundary: this protects the leaf component, not symlinks in intermediate parent directories or races while traversing those directories. Keep the nested-directory/openat audit active; do not describe this as a complete filesystem sandbox.
+
 ## 2026-12-07 — Correct Aria2 confinement patch hunk metadata
 
 - The exact-SHA host build #47823598200 failed before compilation: the `OptionHandlerFactory.cc` hunk declared 9/8 old/new lines but contained 11/10. The source context itself matched upstream aria2 1.37.0; `patch` rejected the malformed hunk metadata.

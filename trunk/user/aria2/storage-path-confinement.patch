@@ -35,3 +35,32 @@
      if (mustExist_) {
        File f(path);
        std::string err;
+--- a/src/AbstractDiskWriter.cc
++++ b/src/AbstractDiskWriter.cc
+@@ -236,11 +236,14 @@
+ void AbstractDiskWriter::openExistingFile(int64_t totalLength)
+ {
+   int flags = O_BINARY;
+   if (readOnly_) {
+     flags |= O_RDONLY;
+   }
+   else {
+     flags |= O_RDWR;
+   }
++#ifdef O_NOFOLLOW
++  flags |= O_NOFOLLOW;
++#endif
+   fd_ = openFileWithFlags(filename_, flags, error_code::FILE_OPEN_ERROR);
+ }
+@@ -248,8 +251,11 @@
+ void AbstractDiskWriter::createFile(int addFlags)
+ {
+   assert(!filename_.empty());
+   util::mkdirs(File(filename_).getDirname());
++#ifdef O_NOFOLLOW
++  addFlags |= O_NOFOLLOW;
++#endif
+   fd_ = openFileWithFlags(filename_,
+                           O_CREAT | O_RDWR | O_TRUNC | O_BINARY | addFlags,
+                           error_code::FILE_CREATE_ERROR);
+ }

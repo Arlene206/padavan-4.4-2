@@ -213,6 +213,8 @@ grep -F -- 'storage-path-confinement.patch' "$ARIA_MAKEFILE" >/dev/null || fail 
 grep -F -- 'util::detectDirTraversal(path)' "$ARIA_PATCH" >/dev/null || fail "Aria2 --out path validation is missing"
 grep -F -- 'util::detectDirTraversal(indexPath.second)' "$ARIA_PATCH" >/dev/null || fail "Aria2 --index-out path validation is missing"
 grep -F -- 'per-download, session, or RPC directory overrides' "$ARIA_PATCH" >/dev/null || fail "Aria2 per-download directory overrides are still enabled"
+grep -F -- 'flags |= O_NOFOLLOW;' "$ARIA_PATCH" >/dev/null || fail "Aria2 existing output leaves are not opened with O_NOFOLLOW"
+grep -F -- 'addFlags |= O_NOFOLLOW;' "$ARIA_PATCH" >/dev/null || fail "Aria2 created output leaves are not opened with O_NOFOLLOW"
 
 # aria2 1.37.0 SessionSerializer writes to <filename>__temp and renames it.
 # Saving through /proc/self/fd/4 would resolve to the nonexistent

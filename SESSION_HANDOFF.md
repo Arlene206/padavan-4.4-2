@@ -21,21 +21,21 @@
 
 ## Active task
 
-### Validate Aria2 per-download/session path confinement and continue symlink-aware review
+### Finish Aria2 path confinement and continue symlink-aware review
 
-- Pin effective daemon `--dir` to `$DIR_DL1` on the command line after config loading; upstream `option_processing.cc` parses CLI options after config values, so this overrides any config-file `dir`.
-- Remove the upstream `PREF_DIR` initial-option, global-RPC-change and reserved-download-RPC-change flags. This prevents AddUri/AddTorrent/AddMetalink request options, serialized session entries and runtime option APIs from replacing the fixed root. Legacy session entries carrying per-download `dir` are ignored and resume beneath the current global root.
-- Upstream `PREF_OUT` and `PREF_INDEX_OUT` reject absolute paths, controls and traversal components via `util::detectDirTraversal`; safe nested relative output names remain valid. Config, CLI, RPC and session option parsing all use these handlers.
-- The firmware Makefile applies `storage-path-confinement.patch` idempotently to Aria2 1.37.0, including already extracted trees. The new host workflow applies the same patches to pristine upstream, compiles them and tests a real local-file transfer plus traversal-option rejection.
-- Next: inspect this slice's exact-head Actions. Then continue reviewing symlink/race behavior of safe relative subdirectories and remaining Aria2 filesystem writes. Do not claim lexical validation is a complete syscall-level sandbox. Preserve normal resume under the global pinned root.
+- The fixed daemon `--dir="$DIR_DL1"` is passed after config loading. The `PREF_DIR` initial/global/reserved flags are removed so AddUri/AddTorrent/AddMetalink request options, session restore and RPC option changes cannot replace it.
+- `PREF_OUT` and `PREF_INDEX_OUT` reject absolute paths and traversal components using `util::detectDirTraversal`; safe nested relative output names remain supported.
+- The firmware package and host workflow both use `storage-path-confinement.patch`. The malformed first hunk header was corrected to 11/10 in commit `b38c8d696399c408422619eb0abbbda51e72eaea`; its exact-head host job #47824171977 had patch application PASS and was compiling at last poll.
+- This slice adds POSIX `O_NOFOLLOW` to both `AbstractDiskWriter::openExistingFile` and `createFile`, rejecting final-component symlinks even when overwriting. Host regression writes through a pre-created output symlink to an external sentinel and expects refusal.
+- Residual scope: intermediate directory symlinks and races during parent traversal remain unaddressed. Next, inspect the exact-head host compile/download test result, then continue a careful parent-directory confinement design. Preserve torrent nested paths and session resume; do not claim full sandboxing.
 
 ## Verification boundary
 
-- Exact SHA `d3b2dda123c283ac3bd95806253f6eecc9a48b22`: Aria2 path confinement build #47823598200 FAILED at the patch-application step before configure/compile/test. The `OptionHandlerFactory.cc` hunk header declared 9 old/8 new lines but actually contained 11 old/10 new lines; corrected in the next commit. USB #47823598175 PASS, storage-file no-follow #47823598146 PASS, HTTPD #47823598151 PASS, AI handoff #47823598202 PASS, Aria executable identity #47823598267 PASS, process lifecycle #47823598143 PASS, MiniUPnP UDP/select/NFQUEUE #47823598176/#47823598231/#47823598254 PASS, 802.1x #47823598208 PASS and workflow size guard #47823598168 PASS. Process inventory #47823598183 and XY-C1 #47823598253 were IN_PROGRESS at last poll.
-- Previous parent `07fde2771e041bb7d6c5f8c2080c782ad531cb45`: 802.1x #47822601466, AI handoff #47822601414, MiniUPnP select/NFQUEUE/UDP #47822601319/#47822601323/#47822601335, HTTPD #47822601437, process lifecycle #47822601390 and XY-C1 #47822601432 PASS; USB #47822601328 was IN_PROGRESS at last poll.
-- The corrected patch's exact-head workflow must still verify patch application, compilation and real local transfers; do not infer PASS from the failed parent run.
+- Exact SHA `d3b2dda123c283ac3bd95806253f6eecc9a48b22`: Aria2 build #47823598200 FAILED during patch apply because the first `OptionHandlerFactory.cc` hunk declared 9/8 lines but contained 11/10; corrected in commit `b38c8d696399c408422619eb0abbbda51e72eaea`. Other exact-head results: USB #47823598175 PASS, storage-file #47823598146 PASS, HTTPD #47823598151 PASS, AI handoff #47823598202 PASS, Aria identity #47823598267 PASS, process lifecycle #47823598143 PASS, MiniUPnP UDP/select/NFQUEUE #47823598176/#47823598231/#47823598254 PASS, 802.1x #47823598208 PASS and size guard #47823598168 PASS; process inventory #47823598183 and XY-C1 #47823598253 were IN_PROGRESS.
+- Exact SHA `b38c8d696399c408422619eb0abbbda51e72eaea`: Aria2 patch-application step PASS; configure/compile was IN_PROGRESS at last poll. MiniUPnP UDP/select/NFQUEUE #47824171995/#47824172014/#47824172008, AI handoff #47824172010, process lifecycle #47824172042 and 802.1x #47824171896 PASS.
+- Current head host build and leaf-symlink regression must be checked against its exact SHA; no build/test result is inferred from earlier commits.
 - L3: NOT VERIFIED — no complete current MIPS/uClibc firmware/TRX artifact evidence.
-- L4: NOT VERIFIED — no physical router validation. USB/exFAT/NTFS-3G permission semantics and runtime symlink races still need device/filesystem validation.
+- L4: NOT VERIFIED — no physical router validation. USB/exFAT/NTFS-3G permission semantics and intermediate-directory symlink races remain open.
 
 # Cross-session execution mandate
 
