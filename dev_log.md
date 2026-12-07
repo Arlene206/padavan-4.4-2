@@ -3,7 +3,7 @@
 - `func_start()` directly redirected into `etab`, `rmtab` and `xtab`. A pre-existing symlink could make privileged startup truncate an unrelated file; a hard link could truncate another pathname to the same inode.
 - Stage each empty state file in a private sibling directory and atomically rename it into place using the firmware's BusyBox `mv -T` implementation. Reject symlink/non-regular leaves and hard-linked files, snapshot existing identity and recheck before publication. The previous state survives preflight or staging failures.
 - Add caller regressions for symlink and hard-link aliases, verifying that the aliased sentinel stays intact and startup fails closed; extend the NFS Actions source contract.
-- Parent main: `1eb772b3277e23868708174f9e5816dcc6287833`. Exact-head NFS and XY-C1 firmware Actions pending. No local shell tests/builds were run; physical-router L4 remains unverified.
+- Parent main: `1eb772b3277e23868708174f9e5816dcc6287833`. NFS lifecycle Actions #47945571934 PASS on exact source SHA `7ee4dfc75a0c9850df8aa5c63393255f16247a70`, including shell syntax, start/reload regression, export ACL and service-wait tests. Current XY-C1 #47945571375 is still building on that same source SHA; Build/TRX/artifact are not yet verified. No local tests/builds were run; physical-router L4 remains unverified.
 
 ---
 
@@ -12,7 +12,7 @@
 - `zerotier_import_planet_file()` staged an uploaded planet and committed matching file/NVRAM values, then unconditionally removed the original pathname. A newer upload that replaced that leaf during the flash commit could be deleted by privileged cleanup.
 - Snapshot device/inode/link-count/owner identity, recheck after the private snapshot and before NVRAM commit, then check again immediately before unlink. A pre-commit replacement aborts and rolls back; a post-commit replacement is preserved for the next import. In-place content mutation continues to import only the private snapshot.
 - Add caller regressions for a leaf replacement during Base64 snapshotting and a newer upload arriving during NVRAM commit. Check prior state/rollback in the first case and verify the replacement survives in the second.
-- Parent main: `daedc71231f9c4e213502bfda0c6baadad221956`. Exact-head ZeroTier lifecycle Actions pending; no local shell tests/builds were run. Firmware L3 and physical-router L4 remain unverified.
+- Parent main: `daedc71231f9c4e213502bfda0c6baadad221956`. ZeroTier lifecycle Actions #47944637220 PASS on exact source SHA `1eb772b3277e23868708174f9e5816dcc6287833`, including the two new upload-leaf race regressions. Firmware L3 awaits the later current-source run; physical-router L4 remains unverified. No local shell tests/builds were run.
 
 ---
 
@@ -21,7 +21,7 @@
 - `make_ta_tc2()` previously let OpenVPN write directly to the final `ta.key` / `stc2.key` path. A process termination or power loss during generation could leave a non-empty truncated key that later startups treat as a valid existing key.
 - Generate each new static secret in an exclusive private sibling directory, require non-empty output, set mode 0600 before publication, revalidate the destination identity, and publish using target-only rename. A concurrently created destination is retained; failed/partial output is removed with the stage.
 - Add caller-level regressions for partial generator output and a destination replacement during generation, asserting the raced file survives and no certificate staging directory leaks.
-- Parent main: `176ed084630dbc512c89303c05976584b331fa5e`. OpenVPN certificate workflow #47943429362 PASS on exact validation SHA `9514dc8bf8f8811c70db9bbc7794efc5a4cf72ef`, covering partial generator output and raced destination replacement. XY-C1 #47942816604 remains pending Build/TRX/artifact on product-source SHA `d93193f9f4d77175233f36ac01748b3b69b1b132`. No local shell tests or firmware build were run in this GitHub-only session. Hardware L4 remains NOT VERIFIED.
+- Parent main: `176ed084630dbc512c89303c05976584b331fa5e`. OpenVPN certificate workflow #47943429362 PASS on exact validation SHA `9514dc8bf8f8811c70db9bbc7794efc5a4cf72ef`, covering CSR identity, partial generator output and raced destination replacement. Current firmware L3 is being rechecked by XY-C1 #47945571375 on product-source SHA `7ee4dfc75a0c9850df8aa5c63393255f16247a70`. No local tests/builds were run. Hardware L4 remains NOT VERIFIED.
 
 ---
 
