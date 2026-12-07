@@ -1,3 +1,11 @@
+## 2026-12-07 — Correct Python syntax in service-lifecycle errno source checker
+
+- Review of the new exact-head source checker found that the inserted wrapper assertions had accidentally used JavaScript `const` declarations inside a Python script. The lifecycle C helper and regression are unchanged; replace those declarations with valid Python assignments before the checker can run.
+- Parent main: `4baa4bb4874d200d5d3d0e51cc6756fb577f2840`. The exact-parent Process lifecycle run #47916580920 and XY-C1 #47916581247 were in progress at last poll; no test or L3 result is inferred from that state.
+- This is a checker-only follow-up. Exact SHA Actions must pass before the service-lifecycle errno slice is marked complete.
+
+---
+
 ## 2026-12-07 — Normalize errno across service lifecycle stop/notify wrappers
 
 - The service lifecycle policy returns explicit STOPPED/FAILED/UNKNOWN/TIMEOUT/CHANGED results, but public wrappers did not share one errno mapping. In particular, `kill_services_with_pidfiles()` left errno unchanged for invalid pointers, invalid empty pidfile paths and size overflows, so a caller inspecting both return status and errno could receive an unrelated stale error. Stop and notify wrappers also handled missing errno inconsistently.

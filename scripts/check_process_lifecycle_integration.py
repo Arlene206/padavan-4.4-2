@@ -171,11 +171,11 @@ assert "service_lifecycle_result_errno(result, errno)" in pidfile_notification_c
 assert "targets[i].pidfile = pidfile_paths[i]" in pidfile_notification
 assert "service_lifecycle_notify_targets" in policy
 assert "errno = 0;\n\tstate = ops->read_pidfile" in policy
-const service_stopper = c_function_body(common_ex, "kill_services(");
-const service_stopper_compact = " ".join(service_stopper.split());
+service_stopper = c_function_body(common_ex, "kill_services(")
+service_stopper_compact = " ".join(service_stopper.split())
 assert "service_lifecycle_result_errno(result, errno)" in service_stopper_compact
-const pidfile_stopper = c_function_body(common_ex, "kill_services_with_pidfiles(");
-const pidfile_stopper_compact = " ".join(pidfile_stopper.split());
+pidfile_stopper = c_function_body(common_ex, "kill_services_with_pidfiles(")
+pidfile_stopper_compact = " ".join(pidfile_stopper.split())
 assert "errno = EINVAL;" in pidfile_stopper_compact
 assert "errno = EOVERFLOW;" in pidfile_stopper_compact
 assert "errno = ENOMEM;" in pidfile_stopper_compact
