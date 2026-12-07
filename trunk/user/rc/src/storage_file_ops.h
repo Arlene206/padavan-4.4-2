@@ -150,6 +150,64 @@ storage_file_ops_ensure(int parent_fd, const char *name, mode_t mode)
 	return -1;
 }
 
+/* Ensure a private direct child directory under a pinned parent.
+ * O_NOFOLLOW|O_DIRECTORY rejects symlink leaves; the device check prevents
+ * a mount point from escaping the managed storage volume. */
+static inline int
+storage_file_ops_ensure_dir(int parent_fd, const char *name, mode_t mode)
+{
+	struct stat parent_status;
+	struct stat child_status;
+	int fd;
+	int attempt;
+
+	if (!storage_file_ops_valid_leaf(name) ||
+	    storage_file_ops_parent_status(parent_fd, &parent_status) != 0)
+		return -1;
+	if ((mode & 0077) != 0) {
+		errno = EINVAL;
+		return -1;
+	}
+
+	for (attempt = 0; attempt < 2; ++attempt) {
+		fd = openat(parent_fd, name,
+			    O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+		if (fd >= 0) {
+			if (fstat(fd, &child_status) != 0)
+				goto fail;
+			if (!S_ISDIR(child_status.st_mode) ||
+			    child_status.st_dev != parent_status.st_dev) {
+				errno = child_status.st_dev != parent_status.st_dev ?
+					EXDEV : ENOTDIR;
+				goto fail;
+			}
+			if (fchmod(fd, mode) != 0 || fstat(fd, &child_status) != 0)
+				goto fail;
+			if ((child_status.st_mode & 07777) != (mode & 07777)) {
+				errno = EPERM;
+				goto fail;
+			}
+			if (close(fd) != 0)
+				return -1;
+			return 0;
+fail:
+			{
+				int saved_errno = errno;
+				(void)close(fd);
+				errno = saved_errno;
+			}
+			return -1;
+		}
+		if (errno != ENOENT)
+			return -1;
+		if (mkdirat(parent_fd, name, mode) == 0 || errno == EEXIST)
+			continue;
+		return -1;
+	}
+	errno = EAGAIN;
+	return -1;
+}
+
 static inline int
 storage_file_ops_copy_fd(int input_fd, int output_fd)
 {

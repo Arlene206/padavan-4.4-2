@@ -133,6 +133,36 @@ int main(void)
 	if (storage_file_ops_ensure(root_fd, "incomplete.lst", 0666) != 0 ||
 	    storage_file_ops_exists(root_fd, "incomplete.lst") != 0)
 		goto out;
+	{
+		struct stat parent_status;
+		if (storage_file_ops_ensure_dir(root_fd, "resume", 0700) != 0 ||
+		    fstatat(root_fd, "resume", &status, AT_SYMLINK_NOFOLLOW) != 0 ||
+		    fstat(root_fd, &parent_status) != 0 ||
+		    !S_ISDIR(status.st_mode) || (status.st_mode & 07777) != 0700 ||
+		    status.st_dev != parent_status.st_dev)
+			goto out;
+	}
+	{
+		int directory_fd = openat(root_fd, "resume", O_RDONLY | O_DIRECTORY);
+		if (directory_fd < 0 || fchmod(directory_fd, 0777) != 0 ||
+		    close(directory_fd) != 0 ||
+		    storage_file_ops_ensure_dir(root_fd, "resume", 0700) != 0 ||
+		    fstatat(root_fd, "resume", &status, AT_SYMLINK_NOFOLLOW) != 0 ||
+		    (status.st_mode & 07777) != 0700)
+			goto out;
+	}
+	if (symlinkat(".", root_fd, "resume-link") != 0)
+		goto out;
+	errno = 0;
+	if (storage_file_ops_ensure_dir(root_fd, "resume-link", 0700) == 0 ||
+	    fstatat(root_fd, "resume-link", &status, AT_SYMLINK_NOFOLLOW) != 0 ||
+	    !S_ISLNK(status.st_mode))
+		goto out;
+	if (storage_file_ops_ensure_dir(root_fd, "input", 0700) == 0 ||
+	    storage_file_ops_ensure_dir(root_fd, "../escape", 0700) == 0 ||
+	    storage_file_ops_ensure_dir(root_fd, "unsafe-mode", 0755) == 0 ||
+	    fstatat(root_fd, "unsafe-mode", &status, AT_SYMLINK_NOFOLLOW) == 0)
+		goto out;
 
 	if (feed_stdin("token\n") != 0 ||
 	    storage_file_ops_stage(root_fd, "rpc-secret", 0600, 0) != 0 ||

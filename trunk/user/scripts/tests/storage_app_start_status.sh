@@ -391,6 +391,10 @@ assert_success()
 	}
 	case "$name" in
 		Transmission)
+			for private_dir in resume torrents blocklists; do
+				[ -d "$TMP_DIR/transmission.media/volume/transmission/config/$private_dir" ] || { echo "Transmission did not prepare $private_dir directory" >&2; exit 1; }
+				[ "$(stat -c '%a' "$TMP_DIR/transmission.media/volume/transmission/config/$private_dir")" = 700 ] || { echo "Transmission $private_dir directory is not private" >&2; exit 1; }
+			done
 			grep -F 'storage_tree_permissions fd=5 owner=nobody mode=- path=' "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null ||
 				{ echo "Transmission did not update config ownership through fd 5" >&2; exit 1; }
 			grep -F 'storage_tree_permissions fd=7 owner=nobody mode=- path=' "$LAST_LAUNCH_STATE_DIR/trace.log" >/dev/null ||
@@ -564,6 +568,31 @@ run_transmission_log_symlink_failure()
 	[ "$(cat "$outside_log")" = "preserve-outside-log" ] || { echo "Transmission modified the symlink target" >&2; exit 1; }
 }
 run_transmission_log_symlink_failure
+run_transmission_private_directory_symlink_failure()
+{
+	failure_root="$TMP_DIR/transmission-private-dir-symlink"
+	prepare_transmission_root "$failure_root"
+	storage_root="$failure_root.media/volume/transmission"
+	config_dir="$storage_root/config"
+	mkdir -p "$config_dir" "$storage_root/incomplete" "$storage_root/watch" "$TMP_DIR/Downloads"
+	printf '%s\n' '{"umask": 0, "download-dir": "/existing"}' > "$config_dir/settings.json"
+	for private_dir in resume torrents blocklists; do
+		outside_dir="$TMP_DIR/outside-$private_dir"
+		mkdir -p "$outside_dir"
+		ln -s "$outside_dir" "$config_dir/$private_dir"
+		render_transmission_launcher "$TMP_DIR/transmission-private-$private_dir.sh" "$failure_root"
+		marker="$failure_root/start-$private_dir-invoked"
+		if run_launcher "$TMP_DIR/transmission-private-$private_dir.sh" 0 0 0 0 "$marker" "" "$config_dir" ""; then
+			echo "Transmission followed a symlinked $private_dir directory" >&2
+			exit 1
+		fi
+		[ ! -e "$marker" ] || { echo "Transmission launched with symlinked $private_dir directory" >&2; exit 1; }
+		[ -L "$config_dir/$private_dir" ] || { echo "Transmission replaced the $private_dir symlink" >&2; exit 1; }
+		[ -z "$(ls -A "$outside_dir")" ] || { echo "Transmission wrote outside through $private_dir symlink" >&2; exit 1; }
+		rm "$config_dir/$private_dir"
+	done
+}
+run_transmission_private_directory_symlink_failure
 run_transmission_settings_symlink_failure()
 {
 	failure_root="$TMP_DIR/transmission-settings-symlink"

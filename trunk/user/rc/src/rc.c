@@ -6189,6 +6189,13 @@ storage_file_ops_main(int argc, char **argv)
 			return 0;
 		return errno ? errno : EIO;
 	}
+	if (strcmp(argv[1], "ensure-dir") == 0 && argc == 5) {
+		if (storage_file_ops_parse_mode(argv[4], &mode) != 0)
+			return EINVAL;
+		if (storage_file_ops_ensure_dir(parent_fd, argv[3], mode) == 0)
+			return 0;
+		return errno ? errno : EIO;
+	}
 	if ((strcmp(argv[1], "create") == 0 ||
 	     strcmp(argv[1], "publish") == 0) && argc == 5) {
 		int publish = strcmp(argv[1], "publish") == 0;

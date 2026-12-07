@@ -259,6 +259,13 @@ main(int argc, char **argv)
 			return 0;
 		return errno ? errno : EIO;
 	}
+	if (strcmp(argv[1], "ensure-dir") == 0 && argc == 5) {
+		if (storage_file_ops_test_mode(argv[4], &mode) != 0)
+			return EINVAL;
+		if (storage_file_ops_ensure_dir(parent_fd, argv[3], mode) == 0)
+			return 0;
+		return errno ? errno : EIO;
+	}
 	if ((strcmp(argv[1], "create") == 0 ||
 	     strcmp(argv[1], "publish") == 0) && argc == 5) {
 		int injected = storage_file_ops_test_injected_status(argv[1], argv[3]);

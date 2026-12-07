@@ -558,6 +558,15 @@ func_start()
 		return 1
 	fi
 
+	# Transmission 3.00 reopens these config-relative directories by pathname.
+	# Validate each direct child before the daemon can follow a planted symlink.
+	for transmission_private_dir in resume torrents blocklists; do
+		if ! "$TRANSMISSION_FILE_OPS" ensure-dir 5 "$transmission_private_dir" 0700; then
+			transmission_start_fail "unsafe or unavailable config subdirectory: $transmission_private_dir"
+			return 1
+		fi
+	done
+
 	if ! chmod 777 "$DIR_DL3"; then
 		transmission_start_fail "cannot set watch directory permissions"
 		return 1
