@@ -308,7 +308,6 @@ wan6_sit_route4_ipv4_literal_is_valid(const char *text)
 }
 
 static inline int
-static inline int
 wan6_sit_route4_record_format(const char *ifname, const char *endpoint,
 			      const char *gateway, char *record,
 			      size_t record_size)
@@ -341,7 +340,6 @@ wan6_sit_route4_record_format(const char *ifname, const char *endpoint,
 	}
 	return 0;
 }
-static inline int
 static inline int
 wan6_sit_route4_record_parse(const char *record, char *ifname,
 			     size_t ifname_size, char *endpoint,
