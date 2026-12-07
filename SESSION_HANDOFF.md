@@ -1,36 +1,26 @@
-# SESSION HANDOFF
-
-## Current repository state
-
-- Repository: `Arlene206/padavan-4.4-2`; continue on `main` only. Parent before the zerocd CLI usage-status checker repair: `926fb886dd48ff906e5f0095224fbee729f2dfd9`.
-- Completed storage/startup work: `567a1f84` and `828290d9` factory seeding; `a22c14fc` autostart publication; `24adf614` AP script migration race; `d55777f2` executable migration helper; `5677e04e` AdGuardHome default-config no-replace publication; `5f989580` AdGuardHome DNS resolver leaf-only publication/rollback. Do not repeat those audits.
-- Direct production `storage_file` callers are Aria2 and Transmission; their path/durability audits are complete.
-- Backup branch `backup/pre-plugin-overhaul-2026-11-14` remains frozen at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it. PR #1 is historical, closed and unmerged.
-- Multi-file commits require one complete Git tree and one parented commit, then an expected-SHA update of `main` with `force:false`. Never create partial commits or force-push.
-- Parent product-source tree `4baa4bb4874d200d5d3d0e51cc6756fb577f2840` has L3 evidence: XY-C1 #47916581247 completed firmware-input detection, Build XY-C1, TRX verification and artifact upload successfully. The later zerocd source changes (`238b7a97` signal handler and `827a7be` CLI status) still need exact-SHA XY-C1 evidence. At SHA `926fb886dd48ff906e5f0095224fbee729f2dfd9`, XY-C1 #47920787364 stopped in the host stage at the shared over-escaped checker assertion before firmware-input detection/build; no L3 for the current product tree. L4 physical-router and mounted-filesystem validation remains NOT VERIFIED.
-
 ## Active task
 
-### AdGuardHome procfs cmdline fix — process regression PASS; config checker rerun pending
+### AdGuardHome procfs cmdline identity — exact host and firmware verification complete
 
-- Removed the invalid `[ -s /proc/PID/cmdline ]` gate; procfs reports `st_size=0` while its argv bytes remain readable. The exact NUL-delimited hexdump comparison remains the authoritative identity check.
-- Exact SHA `89e28900e2aa7c0947bd887071c365e0e6be5436`: AdGuardHome process identity #47927690205 completed SUCCESS, including the corrected live-procfs fixture. Config-security #47927690252 passed lifecycle regressions but failed the checker on a stale DNS-output label. Commit `296e8531` synchronizes the checker with the actual test label; exact-head config-security #47928109369 was IN_PROGRESS at last poll.
+- Removed the invalid `[ -s /proc/PID/cmdline ]` gate. Readable procfs cmdline pseudo-files report `st_size=0`; the exact NUL-delimited argv comparison remains authoritative.
+- Exact SHA `89e28900e2aa7c0947bd887071c365e0e6be5436`: process-identity #47927690205 PASS and config-security #47927690252 initially failed only at a stale checker output label; checker marker was corrected in `296e8531`. Exact config-security rerun #47928109369 PASS.
+- Exact production SHA `e591cf8d627a2d9681ca39ee263371ad81f4ec4d`: XY-C1 #47927196555 completed SUCCESS including Build, TRX verification and artifact upload #16108761373 (12,964,448 bytes). L3 verified for e591.
 
-### ZeroTier procfs cmdline size check — source and live-procfs regression committed
+### ZeroTier procfs cmdline identity — source, test and host CI PASS; current firmware pending
 
-- Removed the invalid `[ ! -s "$zt_match_cmdline" ]` precondition while retaining `-f`, `-r`, full hexdump equality, all-NUL/empty rejection and pre/post executable/start-time revalidation.
-- Added a regression with `/proc/self/stat` PID discovery and a symlink to the current test shell's real `/proc/PID/cmdline`; it asserts readable regular-file semantics, `st_size=0`, failure of `-s`, and acceptance of the exact expected argv byte stream through the host hexdump adapter.
-- Parent main: `296e8531ecc49a7049fbf93e40f5e74c5788d6e6`. Exact ZeroTier lifecycle and XY-C1 workflows for the new main SHA are pending.
+- Removed the invalid `[ ! -s "$zt_match_cmdline" ]` precondition while preserving readability/file checks, exact NUL-delimited hexdump matching, empty/all-NUL rejection, executable identity and pre/post start-time revalidation.
+- Added a live procfs regression using the test shell PID from `/proc/self/stat`; it asserts that the symlinked `/proc/PID/cmdline` is readable, has zero `st_size`, fails `-s`, and is accepted by the production matcher only when the expected argv bytes match.
+- Exact main `1a8ff39cf44e1ebb401252bf2056e2fc2d428e4d`: ZeroTier lifecycle #47928330947 PASS; Process inventory #47928331331 PASS; host sibling checks all PASS. XY-C1 #47928331409 is IN_PROGRESS at Build XY-C1; TRX verification and artifact upload are pending. Do not claim current-main L3 until all three pass on this SHA.
 
-### Zerocd CLI source contract — normalized assertions pass
+### WAN teardown empty management-interface regression — exact L2/L3 PASS
 
-- Production behavior in `827a7be` is correct: `zerocd_main()` returns `EINVAL` for `argc != 3`. Checker tokens match `tight()`: `Usage:%s[vid][pid]`, `returnEINVAL;`, and absence of `return0;`.
-- Exact SHA `c2a6877a55fe03d000aec9a56b1d9ca8fa4df4bc`: USB modem #47924704895, Firewall Startup #47924704766, Process fail-closed #47924704545, WAN route #47924704476, WAN DHCP #47924704629, AI handoff #47924704550, 802.1x #47924704482 and MiniUPnP siblings completed SUCCESS. HTTPD #47924704649 failed only at the stale banner locator; commit `44d791b` repaired it and exact-head HTTPD #47925214513 passed.
+- `wan_teardown_ifdown_interfaces()` now tolerates an absent/empty legacy management name but still requires and attempts canonical `IFNAME_WAN` and optional NDIS teardown; tests cover NULL and empty management names and invalid required arguments.
+- Exact SHA `822a448a0ee89b2614fefbae368eb6f7138180e0`: WAN teardown #47686180522 PASS; XY-C1 #47686180396 completed Build, TRX verification and artifact upload successfully. L3 is verified for that source SHA; L4 remains NOT VERIFIED.
 
-### HTTPD FTP banner source contract — checker repair verified
+### Next independent work
 
-- Exact SHA `c2a6877a55fe03d000aec9a56b1d9ca8fa4df4bc` failed HTTPD #47924704649 only at the stale standalone banner-guard locator, after Samba/share and FTP regressions passed.
-- Commit `44d791baf029f32f99c66f45b8c55ff8cf54294c` updates the workflow to require NVRAM-status, unsafe-text and empty-product guards before the banner write. Exact-head HTTPD #47925214513 and the six other 44 sibling workflows completed SUCCESS.
+- Current priority queue P1 startup/lifecycle reviews have no confirmed remaining defect in the previously closed call paths. Continue a new caller-backed P2 privileged storage/configuration audit; favor a reproducible race/rollback issue with production-boundary regression, not broad speculative rewrites.
+- Keep the backup branch frozen. No physical-router or mounted-filesystem L4 claim.
 
 ### Make zerocd SIGTERM handling async-signal-safe — USB host CI PASS; firmware pending
 
@@ -97,6 +87,12 @@
 - Exact SHA `69e6859d`: ZeroTier #47904059594 SUCCESS. Exact SHA `345c6455`: ZeroTier #47904002847 SUCCESS; its XY-C1 host workflow skipped Build/TRX/artifact, so no L3 claim. Exact SHA `823c39a0` still has no ZeroTier run at last query; secret-leaf races remain NOT CI-VERIFIED.
 
 ## Exact verification history
+
+- Current main exact SHA `1a8ff39cf44e1ebb401252bf2056e2fc2d428e4d`: ZeroTier lifecycle #47928330947 and Process lifecycle inventory #47928331331 completed SUCCESS. WAN route #47928330927, AI handoff #47928330931, 802.1x #47928330832, MiniUPnP select #47928331120, UDP #47928331086, NFQUEUE #47928331067, HTTPD #47928331091 and the other host siblings completed SUCCESS. XY-C1 #47928331409 remains IN_PROGRESS at Build XY-C1; TRX verification and artifact upload have not completed. No current-main L3 claim.
+- AdGuardHome exact production SHA `e591cf8d627a2d9681ca39ee263371ad81f4ec4d`: process identity #47927690205 PASS; config-security #47928109369 PASS after the checker-label correction. XY-C1 #47927196555 SUCCESS; Build, TRX verification and artifact upload all PASS; artifact #16108761373 (12,964,448 bytes). L3 applies to e591 only.
+- WAN teardown source SHA `822a448a0ee89b2614fefbae368eb6f7138180e0`: WAN teardown #47686180522 PASS; XY-C1 #47686180396 SUCCESS with Build, TRX verification and artifact upload PASS. L3 applies to 822a only.
+- Frozen backup branch remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+
 
 - Exact SHA `296e8531ecc49a7049fbf93e40f5e74c5788d6e6`: AdGuardHome config-security #47928109369 was IN_PROGRESS at last poll. This is a checker/docs-only follow-up to `89e28900`; on 89, AdGuardHome process identity #47927690205 and the other host siblings passed, while config-security #47927690252 failed at the stale test-output marker.
 - Exact SHA `89e28900e2aa7c0947bd887071c365e0e6be5436`: XY-C1 #47927690288 was IN_PROGRESS at last poll and includes the AdGuardHome production source change. The current ZeroTier product-source change requires a fresh exact-SHA XY build, TRX verification and artifact upload before L3 can be claimed.
@@ -171,10 +167,9 @@
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-main ZeroTier lifecycle regression and source-contract Actions for the readable zero-size procfs cmdline case; require shell syntax, full lifecycle tests and static contract PASS.
-2. Check AdGuardHome config-security #47928109369 for completion after the marker synchronization; process identity #47927690205 already passed.
-3. Poll XY-C1 for the newest main SHA: its firmware-input detection, Build, TRX verification and artifact upload must all PASS on that exact source commit before L3 is claimed.
-4. Continue another independent caller-backed repair while Actions are pending. Keep backup frozen; L4 physical-router/mounted-filesystem remains NOT VERIFIED.
+1. Poll exact-main XY-C1 #47928331409 for SHA `1a8ff39cf44e1ebb401252bf2056e2fc2d428e4d`. Require Build XY-C1, TRX verification and artifact upload all SUCCESS before claiming L3; inspect job logs if any fail.
+2. Continue the P2 privileged storage/configuration audit on a distinct caller; do not revisit completed AdGuardHome/ZeroTier procfs or WAN teardown slices absent new regression evidence.
+3. Keep backup `backup/pre-plugin-overhaul-2026-11-14` frozen at `72f4f157a084f8184b9597ca5bf334b8080e5807`; physical-router and mounted-filesystem L4 remain NOT VERIFIED.
 
 # Cross-session execution mandate
 

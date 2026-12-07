@@ -1,3 +1,12 @@
+## 2026-12-07 — Verify procfs identity fixes, WAN teardown L3 and current XY-C1 boundary
+
+- AdGuardHome's invalid `-s /proc/PID/cmdline` gate is removed; exact host checks passed after the live zero-size procfs fixture and checker synchronization. Exact production SHA `e591cf8d627a2d9681ca39ee263371ad81f4ec4d` XY-C1 #47927196555 completed Build, TRX verification and artifact upload; artifact #16108761373 (12,964,448 bytes). L3 applies to e591.
+- ZeroTier's equivalent `[ ! -s "$zt_match_cmdline" ]` gate is removed with a live procfs zero-size regression. Exact main `1a8ff39cf44e1ebb401252bf2056e2fc2d428e4d`: lifecycle #47928330947 and Process inventory #47928331331 PASS; WAN route #47928330927, AI handoff #47928330931, 802.1x #47928330832, MiniUPnP select/UDP/NFQUEUE #47928331120/#47928331086/#47928331067 and HTTPD #47928331091 also PASS. XY-C1 #47928331409 remains IN_PROGRESS at Build XY-C1; TRX/artifact pending, so current-main L3 is not yet verified.
+- WAN teardown's empty legacy management-name fix is no longer awaiting CI: exact WAN teardown #47686180522 PASS and exact-source XY-C1 #47686180396 passed Build, TRX and artifact upload on `822a448a0ee89b2614fefbae368eb6f7138180e0`. L3 for that source SHA; hardware L4 remains NOT VERIFIED.
+- Main at this checkpoint: `1a8ff39cf44e1ebb401252bf2056e2fc2d428e4d`; frozen backup unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+
+---
+
 ## 2026-12-07 — Remove ZeroTier procfs cmdline st_size gate
 
 - `zerotier_process_matches()` incorrectly required `[ ! -s "$zt_match_cmdline" ]` to be false before reading argv. Linux procfs reports zero `st_size` for readable `/proc/<pid>/cmdline`, so the guard classified a real ZeroTier daemon as UNKNOWN.
