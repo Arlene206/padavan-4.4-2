@@ -1,3 +1,13 @@
+## 2026-12-07 — Restore TLS descriptor flags when storage exec fails
+
+- Audited `storage_file_ops_exec(..., preserve_tls_fds=1)`: it cleared `FD_CLOEXEC` on inherited TLS certificate/key descriptors 5/6 before opening the managed config/session. If either open, permission change, descriptor installation, or the final execvp failed, the function returned with those original descriptors still inheritable. A caller that continued or launched another child could unintentionally disclose certificate/key handles.
+- Snapshot both original descriptor flags before changing either descriptor, then restore every successfully modified flag through the common failure path. A restore failure takes precedence over the earlier operation error so the caller is not told only about the less serious initial failure.
+- Added fork-isolated regressions for both a missing config (failure after TLS flags are temporarily cleared) and a missing executable (failure after all descriptor installation and execvp). Both assert that fd5/fd6 retain their original FD_CLOEXEC flags and the original ENOENT.
+- Parent `80e330ff6fd0eebb6ed41b795b7af477d1c27e18`: the partial-output-write regression was added to the storage-file host suite. Its exact-head storage-file ASan/UBSan #47870553662, AI handoff #47870553610 and sibling Actions were in progress at checkpoint preparation; the preceding cleanup parent `f4d1332e5eee344f73e18a50a7d89e3eb428d4a4` passed storage-file #47869971853, USB #47869971904 and AI #47869971876.
+- This follow-up's exact-head storage-file, USB hotplug and AI handoff checks are pending. Firmware/TRX L3 and physical-router L4 remain NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Cover partial writes in storage-file pipe output
 
 - Added a dedicated host-test adapter option that caps each helper output write to three bytes and counts actual short writes.

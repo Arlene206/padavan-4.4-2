@@ -305,6 +305,92 @@ storage_file_ops_stage_publish_unlink_eintr_test(int root_fd)
 	return 0;
 }
 
+static int
+storage_file_ops_tls_flags_restore_case(int root_fd, int fail_before_exec)
+{
+	pid_t child = fork();
+	int child_status;
+
+	if (child < 0)
+		return -1;
+	if (child == 0) {
+		int cert_fd = -1;
+		int key_fd = -1;
+		int cert_stable_fd = -1;
+		int key_stable_fd = -1;
+		int cert_flags;
+		int key_flags;
+		int saved_errno;
+		int result;
+		char *command[] = {
+			"/storage-file-ops-no-such-executable",
+			NULL
+		};
+
+		cert_fd = openat(root_fd, "tls-cert", O_RDONLY | O_CLOEXEC);
+		key_fd = openat(root_fd, "tls-key", O_RDONLY | O_CLOEXEC);
+		if (cert_fd < 0 || key_fd < 0)
+			_exit(71);
+		cert_stable_fd = fcntl(cert_fd, F_DUPFD_CLOEXEC, 32);
+		key_stable_fd = fcntl(key_fd, F_DUPFD_CLOEXEC, 32);
+		close(cert_fd);
+		close(key_fd);
+		if (cert_stable_fd < 0 || key_stable_fd < 0)
+			_exit(72);
+		if (dup2(cert_stable_fd, 5) < 0 ||
+		    dup2(key_stable_fd, 6) < 0) {
+			close(cert_stable_fd);
+			close(key_stable_fd);
+			_exit(73);
+		}
+		close(cert_stable_fd);
+		close(key_stable_fd);
+
+		cert_flags = fcntl(5, F_GETFD);
+		key_flags = fcntl(6, F_GETFD);
+		if (cert_flags < 0 || key_flags < 0 ||
+		    fcntl(5, F_SETFD, cert_flags | FD_CLOEXEC) != 0 ||
+		    fcntl(6, F_SETFD, key_flags | FD_CLOEXEC) != 0)
+			_exit(74);
+		cert_flags = fcntl(5, F_GETFD);
+		key_flags = fcntl(6, F_GETFD);
+		if (cert_flags < 0 || key_flags < 0 ||
+		    (cert_flags & FD_CLOEXEC) == 0 ||
+		    (key_flags & FD_CLOEXEC) == 0)
+			_exit(75);
+
+		if (fail_before_exec) {
+			result = storage_file_ops_exec(
+				root_fd, "missing-tls-config", "session-tls-fail",
+				"-", 0, 1, command);
+		} else {
+			result = storage_file_ops_exec(
+				root_fd, "input", "session-tls-exec-fail", "-",
+				0, 1, command);
+		}
+		saved_errno = errno;
+		if (result != -1 || saved_errno != ENOENT)
+			_exit(76);
+		if (fcntl(5, F_GETFD) != cert_flags ||
+		    fcntl(6, F_GETFD) != key_flags)
+			_exit(77);
+		_exit(0);
+	}
+	if (waitpid(child, &child_status, 0) != child ||
+	    !WIFEXITED(child_status) || WEXITSTATUS(child_status) != 0)
+		return -1;
+	return 0;
+}
+
+static int
+storage_file_ops_tls_flags_restore_test(int root_fd)
+{
+	if (storage_file_ops_tls_flags_restore_case(root_fd, 1) != 0 ||
+	    storage_file_ops_tls_flags_restore_case(root_fd, 0) != 0)
+		return -1;
+	return 0;
+}
+
 int main(void)
 {
 	char temporary[] = "/tmp/storage-file-ops.XXXXXX";
@@ -514,7 +600,8 @@ int main(void)
 	 * helper must preserve them and clear close-on-exec while installing
 	 * config/session on fd 3/4. */
 	if (write_text_at(root_fd, "tls-cert", "certificate-content\n") != 0 ||
-	    write_text_at(root_fd, "tls-key", "private-key-content\n") != 0)
+	    write_text_at(root_fd, "tls-key", "private-key-content\n") != 0 ||
+	    storage_file_ops_tls_flags_restore_test(root_fd) != 0)
 		goto out;
 	child = fork();
 	if (child < 0)

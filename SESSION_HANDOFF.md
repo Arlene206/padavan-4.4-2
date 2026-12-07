@@ -3,7 +3,7 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; continue on `main` only.
-- This checkpoint starts from main `e620b55657101951748627bbf0b68449759f87d3`, which aligned the Aria2 source contract with the descriptor-relative `current` walker. The shared privileged storage-file copy loop now has bounded read/write `EINTR` retries; this slice confines the fault-injection macro to the dedicated host-test translation unit after USB hotplug CI found an unresolved CLI-test symbol.
+- This checkpoint starts from main `80e330ff6fd0eebb6ed41b795b7af477d1c27e18`. The shared storage-file path now has bounded read/write and unlink EINTR handling, partial-output-write coverage, the Aria2 pinned-walker source contract, and the corrected test-only I/O link seam. This slice fixes failure-path leakage of TLS descriptors 5/6 in exec-keep-fds.
 - Frozen branch `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`. Never modify, force-update, or delete it.
 - PR #1 is historical, closed and unmerged. Do not resume it.
 - For every logical multi-file change: create all blobs, create one complete tree, create one parented commit, then update `main` only with `force:false` and the exact expected SHA. Never create partial file commits or force-push.
@@ -35,6 +35,8 @@ Implemented and covered in the host workflow:
 - Temporary-file rollback and no-replace publication cleanup now retry transient `unlinkat(EINTR)` with an eight-interruption bound; the host regression preserves an existing destination after source-copy exhaustion and verifies the temporary hardlink is removed before publication returns success.
 - `storage_file_ops_read()` now has a deterministic partial-output-write regression: the test adapter caps pipe writes at three bytes and verifies the complete file arrives intact across multiple short writes. This covers the actual helper-to-pipe CLI path, not only writes to regular files.
 
+- `storage_file_ops_exec(..., preserve_tls_fds=1)` snapshots fd5/fd6 flags and restores them on every returned failure, including failed `execvp()`. Host regressions cover missing config and missing executable after flag clearing; both require exact original descriptor flags and `ENOENT`.
+
 ## Exact verification history
 
 - `79b0f5830f4592c22039e4f5671af62c72485a02`: parent-directory walker and nested output host regression PASS (Aria2 run #47829475481).
@@ -65,6 +67,7 @@ Implemented and covered in the host workflow:
 - Exact head `983e5db80d0fab0f71a5405da5bd579433e3ff15`: storage-file leaf regression #47869032834 PASS; AI handoff #47869032804 PASS; USB storage hotplug #47869032699 PASS; NVRAM transaction audit #47869032755 PASS; Process inventory #47869032946 PASS; HTTPD #47869032926 PASS; AP/router mode #47869032896 PASS; 802.1x #47869032849 PASS; MiniUPnP runs #47869032792/#47869032985/#47869032803 PASS. XY-C1 run #47869032992 was IN_PROGRESS when last checked; do not infer its final state.
 
 - Exact head `f4d1332e5eee344f73e18a50a7d89e3eb428d4a4`: storage-file leaf no-follow regression #47869971853 PASS; USB storage hotplug #47869971904 PASS including all 61 test/build steps (Aria2, Transmission, Optware, MTD rollback and storage caller audits); AI handoff #47869971876 PASS; Process inventory #47869971793 PASS; HTTPD #47869971770 PASS; AP/router #47869971821 PASS; 802.1x #47869972018 PASS; MiniUPnP #47869971846/#47869971710/#47869971954 PASS. XY-C1 #47869971749 and NVRAM #47869971816 were IN_PROGRESS when checked; their final results are not inferred.
+- Exact head `80e330ff6fd0eebb6ed41b795b7af477d1c27e18`: added partial-output-write coverage to the storage-file host suite. Storage-file ASan/UBSan #47870553662, AI handoff #47870553610, Process #47870553531 and sibling workflows were still IN_PROGRESS at observation time; the full USB hotplug workflow did not appear in this exact-head run list.
 
 ## Verification boundary
 
@@ -74,10 +77,10 @@ Implemented and covered in the host workflow:
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and inspect the exact-head storage-file ASan/UBSan, USB hotplug, AI archive-integrity and sibling Actions for the partial-output-write regression. The bounded cleanup commit `f4d1332e5eee344f73e18a50a7d89e3eb428d4a4` already passed storage-file #47869971853, USB hotplug #47869971904 (including the entire MTD and launcher suite), AI handoff #47869971876, Process #47869971793 and all completed siblings; XY-C1 #47869971749 and NVRAM #47869971816 were still running at the last check.
-2. If a relevant check fails, inspect that exact failed step and repair its demonstrated cause; do not transfer results between SHAs. PENDING checks do not block independent work.
-3. Continue the production storage/configuration audit at the caller boundary: parent-directory durability after atomic rename/link and rollback/error semantics. Partial output writes are now covered on the helper-to-pipe path.
-4. Preserve the frozen backup and use one atomic non-forced compare-and-swap commit per logical slice. Full firmware/TRX and physical-router validation remain NOT VERIFIED.
+1. Fetch live `main` once and inspect exact-head storage-file/USB/AI Actions for the TLS descriptor rollback change. Require both child-process failure cases (missing config before descriptor installation; missing executable after fd3/fd4 installation) to prove fd5/fd6 regain their original `FD_CLOEXEC` flags and preserve `ENOENT`. Also require C99/`-Werror`/ASan/UBSan and the complete USB storage hotplug suite to pass.
+2. If any exact-head job fails, inspect its failed step log and fix the demonstrated issue; do not transfer results between SHAs. PENDING checks do not block independent work.
+3. On PASS, continue the production storage/configuration audit at the caller boundary: parent-directory durability after atomic rename/link, and rollback/error semantics. Partial output writes are now covered on the helper-to-pipe path.
+4. Preserve the frozen backup and use one atomic non-forced compare-and-swap commit per logical slice. Firmware/TRX L3 and physical-router L4 remain NOT VERIFIED.
 
 # Cross-session execution mandate
 

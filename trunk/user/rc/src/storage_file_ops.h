@@ -505,6 +505,8 @@ storage_file_ops_exec(int parent_fd, const char *config_name,
 	int inherited[3] = { 3, 4, 5 };
 	int file_count = 2;
 	int index;
+	int tls_fd_flags[2] = { -1, -1 };
+	int tls_flags_cleared = 0;
 
 	if (!config_name || !session_name || !log_name || !command ||
 	    !command[0] || (preserve_tls_fds && strcmp(log_name, "-") != 0)) {
@@ -512,13 +514,16 @@ storage_file_ops_exec(int parent_fd, const char *config_name,
 		return -1;
 	}
 	if (preserve_tls_fds) {
-		int flags;
-		int tls_fd;
-		for (tls_fd = 5; tls_fd <= 6; ++tls_fd) {
-			flags = fcntl(tls_fd, F_GETFD);
-			if (flags < 0 ||
-			    fcntl(tls_fd, F_SETFD, flags & ~FD_CLOEXEC) != 0)
-				return -1;
+		for (index = 0; index < 2; ++index) {
+			tls_fd_flags[index] = fcntl(5 + index, F_GETFD);
+			if (tls_fd_flags[index] < 0)
+				goto fail;
+		}
+		for (index = 0; index < 2; ++index) {
+			if (fcntl(5 + index, F_SETFD,
+				  tls_fd_flags[index] & ~FD_CLOEXEC) != 0)
+				goto fail;
+			++tls_flags_cleared;
 		}
 	}
 	opened[0] = storage_file_ops_open_for_exec(parent_fd, config_name,
@@ -573,16 +578,24 @@ storage_file_ops_exec(int parent_fd, const char *config_name,
 		close(opened[index]);
 
 	execvp(command[0], command);
-	return -1;
 
 fail:
 	{
 		int saved_errno = errno;
+		int restore_errno = 0;
+
+		while (tls_flags_cleared > 0) {
+			--tls_flags_cleared;
+			if (fcntl(5 + tls_flags_cleared, F_SETFD,
+				  tls_fd_flags[tls_flags_cleared]) != 0 &&
+			    restore_errno == 0)
+				restore_errno = errno;
+		}
 		for (index = 0; index < 3; ++index) {
 			if (opened[index] >= 0)
 				close(opened[index]);
 		}
-		errno = saved_errno;
+		errno = restore_errno ? restore_errno : saved_errno;
 	}
 	return -1;
 }
