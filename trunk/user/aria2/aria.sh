@@ -571,16 +571,13 @@ aria_require_dir()
 	return 0
 }
 
-# Config and session paths must be absent or regular files. In particular,
-# touch and chmod would otherwise follow a pre-existing symlink as root.
-aria_validate_file_path()
+ARIA_FILE_OPS=/sbin/storage_file
+
+aria_read_config_snapshot()
 {
-	aria_checked_file="$1"
-	if [ -L "$aria_checked_file" ] ||
-	   { [ -e "$aria_checked_file" ] && [ ! -f "$aria_checked_file" ]; }; then
-		logger -t "$SVC_NAME" "Cannot start: storage file path is not a regular file: $aria_checked_file" >/dev/null 2>&1 || true
-		return 1
-	fi
+	aria_config_record=$("$ARIA_FILE_OPS" read 7 aria2.conf && printf '.')
+	[ "$?" -eq 0 ] || return 1
+	aria_config_contents=${aria_config_record%.}
 	return 0
 }
 
@@ -595,16 +592,12 @@ aria_generate_rpc_secret()
 
 aria_read_rpc_secret()
 {
-	if [ -L "$aria_rpc_secret_file" ] || [ ! -f "$aria_rpc_secret_file" ] || [ ! -r "$aria_rpc_secret_file" ]; then
-		return 1
-	fi
-	if ! chmod 600 "$aria_rpc_secret_file"; then
-		return 1
-	fi
-	aria_secret_bytes=$(wc -c < "$aria_rpc_secret_file" 2>/dev/null) || return 1
-	aria_secret_lines=$(wc -l < "$aria_rpc_secret_file" 2>/dev/null) || return 1
-	[ "$aria_secret_bytes" -eq 33 ] && [ "$aria_secret_lines" -eq 1 ] || return 1
-	IFS= read -r aria_rpc_secret < "$aria_rpc_secret_file" || return 1
+	aria_secret_record=$("$ARIA_FILE_OPS" read 7 aria2.rpc-secret 600 && printf '.') || return 1
+	aria_secret_contents=${aria_secret_record%.}
+	aria_newline='
+'
+	case "$aria_secret_contents" in *"$aria_newline") ;; *) return 1 ;; esac
+	aria_rpc_secret=${aria_secret_contents%"$aria_newline"}
 	case "$aria_rpc_secret" in
 		''|*[!0123456789abcdef]*) return 1 ;;
 	esac
@@ -613,42 +606,36 @@ aria_read_rpc_secret()
 
 aria_load_or_create_rpc_secret()
 {
-	aria_rpc_secret_file="${DIR_CFG}/aria2.rpc-secret"
-	if [ -L "$aria_rpc_secret_file" ]; then
-		logger -t "$SVC_NAME" "Cannot start: RPC secret path is a symlink" >/dev/null 2>&1 || true
-		return 1
-	fi
-	if [ -e "$aria_rpc_secret_file" ]; then
+	if "$ARIA_FILE_OPS" exists 7 aria2.rpc-secret >/dev/null 2>&1; then
 		if ! aria_read_rpc_secret; then
 			logger -t "$SVC_NAME" "Cannot start: stored RPC secret is invalid" >/dev/null 2>&1 || true
 			return 1
 		fi
 		return 0
+	else
+		aria_secret_exists_status=$?
 	fi
+	[ "$aria_secret_exists_status" -eq 1 ] || {
+		logger -t "$SVC_NAME" "Cannot start: RPC secret leaf is unsafe or unreadable" >/dev/null 2>&1 || true
+		return 1
+	}
 
 	if ! aria_generate_rpc_secret; then
 		logger -t "$SVC_NAME" "Cannot start: cannot generate a random RPC secret" >/dev/null 2>&1 || true
 		return 1
 	fi
 	aria_generated_secret=$aria_rpc_secret
-	aria_secret_tmp="${aria_rpc_secret_file}.tmp.$$"
-	if ! (umask 077; set -C; : > "$aria_secret_tmp") 2>/dev/null; then
-		logger -t "$SVC_NAME" "Cannot create private RPC secret staging file" >/dev/null 2>&1 || true
-		return 1
-	fi
-	if ! printf '%s\n' "$aria_generated_secret" > "$aria_secret_tmp" ||
-	   ! chmod 600 "$aria_secret_tmp"; then
-		rm -f "$aria_secret_tmp"
-		logger -t "$SVC_NAME" "Cannot stage private RPC secret" >/dev/null 2>&1 || true
-		return 1
-	fi
-
-	if ln "$aria_secret_tmp" "$aria_rpc_secret_file" 2>/dev/null; then
-		rm -f "$aria_secret_tmp"
+	if printf '%s\n' "$aria_generated_secret" | "$ARIA_FILE_OPS" create 7 aria2.rpc-secret 600; then
 		aria_rpc_secret=$aria_generated_secret
 		return 0
+	else
+		aria_secret_create_status=$?
 	fi
-	rm -f "$aria_secret_tmp"
+	# Concurrent startup may have atomically created the same leaf first.
+	[ "$aria_secret_create_status" -eq 17 ] || {
+		logger -t "$SVC_NAME" "Cannot safely publish private RPC secret" >/dev/null 2>&1 || true
+		return 1
+	}
 	if ! aria_read_rpc_secret; then
 		logger -t "$SVC_NAME" "Cannot publish or read the private RPC secret" >/dev/null 2>&1 || true
 		return 1
@@ -658,13 +645,13 @@ aria_load_or_create_rpc_secret()
 
 aria_secure_rpc_config()
 {
-	if [ -L "$FILE_CONF" ] || [ ! -f "$FILE_CONF" ] || [ ! -r "$FILE_CONF" ]; then
-		logger -t "$SVC_NAME" "Cannot start: RPC config is not a readable regular file" >/dev/null 2>&1 || true
+	if ! aria_read_config_snapshot; then
+		logger -t "$SVC_NAME" "Cannot start: RPC config is not a safe readable regular file" >/dev/null 2>&1 || true
 		return 1
 	fi
 
 	aria_rpc_listener_all=0
-	if grep -Eq '^[[:space:]]*rpc-listen-all[[:space:]]*=[[:space:]]*true([[:space:]]*(#.*)?)?$' "$FILE_CONF"; then
+	if printf '%s' "$aria_config_contents" | grep -Eq '^[[:space:]]*rpc-listen-all[[:space:]]*=[[:space:]]*true([[:space:]]*(#.*)?)?$'; then
 		aria_rpc_listener_all=1
 	else
 		aria_grep_status=$?
@@ -675,7 +662,7 @@ aria_secure_rpc_config()
 	fi
 
 	aria_rpc_authenticated=0
-	if grep -Eq '^[[:space:]]*rpc-secret[[:space:]]*=[[:space:]]*[^[:space:]]' "$FILE_CONF"; then
+	if printf '%s' "$aria_config_contents" | grep -Eq '^[[:space:]]*rpc-secret[[:space:]]*=[[:space:]]*[^[:space:]]'; then
 		aria_rpc_authenticated=1
 	else
 		aria_grep_status=$?
@@ -685,8 +672,8 @@ aria_secure_rpc_config()
 		}
 	fi
 	if [ "$aria_rpc_authenticated" -eq 0 ]; then
-		if grep -Eq '^[[:space:]]*rpc-user[[:space:]]*=[[:space:]]*[^[:space:]]' "$FILE_CONF"; then
-			if grep -Eq '^[[:space:]]*rpc-passwd[[:space:]]*=[[:space:]]*[^[:space:]]' "$FILE_CONF"; then
+		if printf '%s' "$aria_config_contents" | grep -Eq '^[[:space:]]*rpc-user[[:space:]]*=[[:space:]]*[^[:space:]]'; then
+			if printf '%s' "$aria_config_contents" | grep -Eq '^[[:space:]]*rpc-passwd[[:space:]]*=[[:space:]]*[^[:space:]]'; then
 				aria_rpc_authenticated=1
 			else
 				aria_grep_status=$?
@@ -705,7 +692,7 @@ aria_secure_rpc_config()
 	fi
 
 	if [ "$aria_rpc_authenticated" -eq 1 ]; then
-		if ! chmod 600 "$FILE_CONF"; then
+		if ! "$ARIA_FILE_OPS" read 7 aria2.conf 600 >/dev/null; then
 			logger -t "$SVC_NAME" "Cannot protect existing RPC credentials" >/dev/null 2>&1 || true
 			return 1
 		fi
@@ -718,25 +705,22 @@ aria_secure_rpc_config()
 	if ! aria_load_or_create_rpc_secret; then
 		return 1
 	fi
-	CONFIG_TMP="${FILE_CONF}.rpc-auth.tmp.$$"
-	if ! (umask 077; set -C; : > "$CONFIG_TMP") 2>/dev/null; then
-		logger -t "$SVC_NAME" "Cannot create private RPC config staging file" >/dev/null 2>&1 || true
+	aria_config_without_secret=$(printf '%s' "$aria_config_contents" |
+		sed '/^[[:space:]]*rpc-secret[[:space:]]*=/d') || {
+		logger -t "$SVC_NAME" "Cannot prepare authenticated RPC config" >/dev/null 2>&1 || true
 		return 1
-	fi
-	if ! sed '/^[[:space:]]*rpc-secret[[:space:]]*=/d' "$FILE_CONF" > "$CONFIG_TMP" ||
-	   ! printf '\n# Migrated by Aria2 launcher: use the token in aria2.rpc-secret for AriaNg.\nrpc-secret=%s\n' "$aria_rpc_secret" >> "$CONFIG_TMP"; then
-		rm -f "$CONFIG_TMP"
-		logger -t "$SVC_NAME" "Cannot stage authenticated RPC config" >/dev/null 2>&1 || true
+	}
+	{
+		printf '%s' "$aria_config_without_secret"
+		printf '\n# Migrated by Aria2 launcher: use the token in aria2.rpc-secret for AriaNg.\nrpc-secret=%s\n' "$aria_rpc_secret"
+	} | "$ARIA_FILE_OPS" publish 7 aria2.conf 600 || {
+		logger -t "$SVC_NAME" "Cannot atomically publish protected RPC config" >/dev/null 2>&1 || true
 		return 1
-	fi
-	if ! chmod 600 "$CONFIG_TMP" || ! mv -f "$CONFIG_TMP" "$FILE_CONF"; then
-		rm -f "$CONFIG_TMP"
-		logger -t "$SVC_NAME" "Cannot publish protected RPC config" >/dev/null 2>&1 || true
-		return 1
-	fi
+	}
 	logger -t "$SVC_NAME" "Migrated unauthenticated all-interface RPC config; set AriaNg RPC Secret Token from aria2.rpc-secret" >/dev/null 2>&1 || true
 	return 0
 }
+
 aria_read_start_settings()
 {
 	if aria_pport=$(nvram get_checked aria_pport); then
@@ -803,27 +787,29 @@ func_start()
 
 	FILE_CONF="$DIR_CFG/aria2.conf"
 	FILE_LIST="$DIR_CFG/incomplete.lst"
-	aria_validate_file_path "$FILE_CONF" || return 1
-	aria_validate_file_path "$FILE_LIST" || return 1
-
-	if ! touch "$FILE_LIST" ; then
-		logger -t "$SVC_NAME" "Cannot start: unable to create session list" >/dev/null 2>&1
+	if ! "$ARIA_FILE_OPS" ensure 7 incomplete.lst 0666; then
+		logger -t "$SVC_NAME" "Cannot safely create session list" >/dev/null 2>&1 || true
 		return 1
 	fi
 
+	if "$ARIA_FILE_OPS" exists 7 aria2.conf >/dev/null 2>&1; then
+		aria_config_present=1
+	else
+		aria_config_exists_status=$?
+		[ "$aria_config_exists_status" -eq 1 ] || {
+			logger -t "$SVC_NAME" "Cannot start: config leaf is unsafe or unreadable" >/dev/null 2>&1 || true
+			return 1
+		}
+		aria_config_present=0
+	fi
 
-	if [ ! -f "$FILE_CONF" ] ; then
+	if [ "$aria_config_present" -eq 0 ] ; then
 		if ! aria_load_or_create_rpc_secret; then return 1; fi
 		if ! /sbin/storage_tree_permissions 9 - 777 ; then
 			logger -t "$SVC_NAME" "Cannot start: unable to set downloads directory permissions" >/dev/null 2>&1
 			return 1
 		fi
-		CONFIG_TMP="${FILE_CONF}.tmp.$$"
-		if ! (umask 077; set -C; : > "$CONFIG_TMP") 2>/dev/null; then
-			logger -t "$SVC_NAME" "Cannot create private default config staging file" >/dev/null 2>&1 || true
-			return 1
-		fi
-		if ! cat > "$CONFIG_TMP" <<EOF
+		if ! "$ARIA_FILE_OPS" create 7 aria2.conf 600 <<EOF
 
 ### XML-RPC
 rpc-listen-all=true
@@ -877,19 +863,10 @@ log-level=notice
 
 EOF
 		then
-			rm -f "$CONFIG_TMP"
-			logger -t "$SVC_NAME" "Cannot start: failed to write default config" >/dev/null 2>&1
-			return 1
-		fi
-		if ! chmod 600 "$CONFIG_TMP"; then
-			rm -f "$CONFIG_TMP"
-			logger -t "$SVC_NAME" "Cannot protect default RPC config" >/dev/null 2>&1 || true
-			return 1
-		fi
-		if ! mv -f "$CONFIG_TMP" "$FILE_CONF"; then
-			rm -f "$CONFIG_TMP"
-			logger -t "$SVC_NAME" "Cannot publish default config" >/dev/null 2>&1 || true
-			return 1
+			if ! "$ARIA_FILE_OPS" exists 7 aria2.conf >/dev/null 2>&1; then
+				logger -t "$SVC_NAME" "Cannot safely create or open default config" >/dev/null 2>&1 || true
+				return 1
+			fi
 		fi
 	fi
 
@@ -908,19 +885,27 @@ EOF
 		SSL_OPT=
 	fi
 
-	svc_user=""
-
-	if [ $SVC_ROOT -eq 0 ] ; then
+	if [ "$SVC_ROOT" -eq 0 ] ; then
 		if ! chmod 777 "${DIR_LINK}" || ! /sbin/storage_tree_permissions 7 nobody - ; then
 			logger -t "$SVC_NAME" "Cannot start: unable to set service ownership/permissions" >/dev/null 2>&1
 			return 1
 		fi
-		svc_user=" -c nobody"
 	fi
 
-	if start-stop-daemon -S -N $SVC_PRIORITY$svc_user -x $SVC_PATH -- \
-		-D --enable-rpc=true --conf-path="$FILE_CONF" --input-file="$FILE_LIST" --save-session="$FILE_LIST" \
-		--rpc-listen-port="$aria_rport" --listen-port="$aria_pport" --dht-listen-port="$aria_pport" $SSL_OPT ; then
+	set -- -S -N "$SVC_PRIORITY"
+	if [ "$SVC_ROOT" -eq 0 ]; then
+		set -- "$@" -c nobody
+	fi
+	set -- "$@" -x "$SVC_PATH" -- \
+		-D --enable-rpc=true --conf-path=/proc/self/fd/3 \
+		--input-file=/proc/self/fd/4 --save-session=/proc/self/fd/4 \
+		--log=/proc/self/fd/5 \
+		--rpc-listen-port="$aria_rport" --listen-port="$aria_pport" --dht-listen-port="$aria_pport"
+	if [ -n "$SSL_OPT" ]; then
+		set -- "$@" $SSL_OPT
+	fi
+
+	if "$ARIA_FILE_OPS" exec 7 aria2.conf incomplete.lst aria2.log -- start-stop-daemon "$@"; then
 		if ! aria_wait_started; then
 			echo "[FAILED]"
 			return 1

@@ -53,6 +53,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "storage_tree_permissions.h"
+#include "storage_file_ops.h"
 #endif
 #include "rc_eeprom_mac_cli_policy.h"
 #include "rc_led_cli_policy.h"
@@ -6126,6 +6127,88 @@ static const applet_rc_t applets_rc[] = {
 
 #if defined(USE_STORAGE)
 static int
+storage_file_ops_parse_mode(const char *text, mode_t *mode)
+{
+	unsigned long parsed;
+	char *end;
+	size_t length;
+	size_t index;
+	if (!text || !mode)
+		return EINVAL;
+	length = strlen(text);
+	if (length == 0 || length > 4)
+		return EINVAL;
+	for (index = 0; index < length; ++index) {
+		if (text[index] < '0' || text[index] > '7')
+			return EINVAL;
+	}
+	errno = 0;
+	parsed = strtoul(text, &end, 8);
+	if (errno != 0 || !end || *end != '\0' || parsed > 07777UL)
+		return EINVAL;
+	*mode = (mode_t)parsed;
+	return 0;
+}
+
+static int
+storage_file_ops_parse_fd(const char *text)
+{
+	if (!text || strlen(text) != 1 || text[0] < '5' || text[0] > '9')
+		return -1;
+	return text[0] - '0';
+}
+
+static int
+storage_file_ops_main(int argc, char **argv)
+{
+	int parent_fd;
+	int status;
+	mode_t mode = 0;
+	if (!argv || argc < 4 || !argv[1] || !argv[2] || !argv[3])
+		return EINVAL;
+	parent_fd = storage_file_ops_parse_fd(argv[2]);
+	if (parent_fd < 0)
+		return EINVAL;
+
+	if (strcmp(argv[1], "exists") == 0 && argc == 4) {
+		status = storage_file_ops_exists(parent_fd, argv[3]);
+		return status == 0 || status == 1 ? status : (errno ? errno : EIO);
+	}
+	if (strcmp(argv[1], "read") == 0 && (argc == 4 || argc == 5)) {
+		if (argc == 5 && storage_file_ops_parse_mode(argv[4], &mode) != 0)
+			return EINVAL;
+		if (storage_file_ops_read(parent_fd, argv[3], STDOUT_FILENO,
+					  argc == 5, mode) == 0)
+			return 0;
+		return errno ? errno : EIO;
+	}
+	if (strcmp(argv[1], "ensure") == 0 && argc == 5) {
+		if (storage_file_ops_parse_mode(argv[4], &mode) != 0)
+			return EINVAL;
+		if (storage_file_ops_ensure(parent_fd, argv[3], mode) == 0)
+			return 0;
+		return errno ? errno : EIO;
+	}
+	if ((strcmp(argv[1], "create") == 0 ||
+	     strcmp(argv[1], "publish") == 0) && argc == 5) {
+		int publish = strcmp(argv[1], "publish") == 0;
+		if (storage_file_ops_parse_mode(argv[4], &mode) != 0)
+			return EINVAL;
+		if (storage_file_ops_stage(parent_fd, argv[3], mode, publish) == 0)
+			return 0;
+		return errno ? errno : EIO;
+	}
+	if (strcmp(argv[1], "exec") == 0 && argc >= 8 &&
+	    strcmp(argv[6], "--") == 0) {
+		if (storage_file_ops_exec(parent_fd, argv[3], argv[4], argv[5],
+					  &argv[7]) == 0)
+			return 0;
+		return errno ? errno : EIO;
+	}
+	return EINVAL;
+}
+
+static int
 storage_tree_permissions_main(int argc, char **argv)
 {
 	struct storage_tree_permissions_options options;
@@ -6586,6 +6669,9 @@ main(int argc, char **argv)
 #if defined (USE_STORAGE)
 	else if (!strcmp(base, "storage_tree_permissions")) {
 		ret = storage_tree_permissions_main(argc, argv);
+	}
+	else if (!strcmp(base, "storage_file")) {
+		ret = storage_file_ops_main(argc, argv);
 	}
 	else if (!strcmp(base, "ejall")) {
 		ret = storage_bulk_eject_cli_argument_status(argc);

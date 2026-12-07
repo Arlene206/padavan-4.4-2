@@ -1,0 +1,210 @@
+#define _GNU_SOURCE 1
+#define STORAGE_FILE_OPS_TEST 1
+#include "storage_file_ops.h"
+#include <stdio.h>
+#include <stdlib.h>
+
+static int replace_before_open;
+static int replace_before_publish;
+static char outside_path[PATH_MAX];
+
+void storage_file_ops_test_before_open(int parent_fd, const char *name)
+{
+	if (replace_before_open && strcmp(name, "open-race") == 0) {
+		replace_before_open = 0;
+		(void)unlinkat(parent_fd, name, 0);
+		(void)symlinkat(outside_path, parent_fd, name);
+	}
+}
+
+void storage_file_ops_test_before_publish(int parent_fd, const char *name)
+{
+	if (replace_before_publish && strcmp(name, "publish-race") == 0) {
+		replace_before_publish = 0;
+		(void)unlinkat(parent_fd, name, 0);
+		(void)symlinkat(outside_path, parent_fd, name);
+	}
+}
+
+static int feed_stdin(const char *text)
+{
+	int descriptors[2];
+	size_t length = strlen(text);
+	if (pipe(descriptors) != 0)
+		return -1;
+	if (write(descriptors[1], text, length) != (ssize_t)length) {
+		close(descriptors[0]);
+		close(descriptors[1]);
+		return -1;
+	}
+	if (close(descriptors[1]) != 0 || dup2(descriptors[0], STDIN_FILENO) < 0) {
+		close(descriptors[0]);
+		return -1;
+	}
+	return close(descriptors[0]);
+}
+
+static int write_text_at(int dir_fd, const char *name, const char *value)
+{
+	int fd = openat(dir_fd, name, O_WRONLY | O_CREAT | O_EXCL, 0600);
+	size_t length = strlen(value);
+	ssize_t written;
+	if (fd < 0)
+		return -1;
+	written = write(fd, value, length);
+	if (written != (ssize_t)length) {
+		int saved_errno = errno ? errno : EIO;
+		close(fd);
+		errno = saved_errno;
+		return -1;
+	}
+	return close(fd);
+}
+
+static int file_equals_at(int dir_fd, const char *name, const char *expected)
+{
+	char buffer[128];
+	ssize_t count;
+	int fd = openat(dir_fd, name, O_RDONLY | O_NOFOLLOW);
+	if (fd < 0)
+		return 0;
+	count = read(fd, buffer, sizeof(buffer) - 1);
+	close(fd);
+	if (count < 0)
+		return 0;
+	buffer[count] = '\0';
+	return strcmp(buffer, expected) == 0;
+}
+
+static int remove_test_tree(const char *path)
+{
+	char command[PATH_MAX + 32];
+	int length = snprintf(command, sizeof(command), "rm -rf -- '%s'", path);
+	return length > 0 && (size_t)length < sizeof(command) ? system(command) : -1;
+}
+
+int main(void)
+{
+	char temporary[] = "/tmp/storage-file-ops.XXXXXX";
+	char root[PATH_MAX], outside[PATH_MAX];
+	struct stat status;
+	int root_fd = -1, saved_stdin = -1, result = 1;
+	pid_t child;
+	int child_status;
+
+	if (!mkdtemp(temporary))
+		return 1;
+	if (snprintf(root, sizeof(root), "%s/root", temporary) >= (int)sizeof(root) ||
+	    snprintf(outside, sizeof(outside), "%s/outside", temporary) >= (int)sizeof(outside))
+		goto out;
+	if (mkdir(root, 0700) != 0 ||
+	    write_text_at(AT_FDCWD, outside, "outside") != 0)
+		goto out;
+	root_fd = open(root, O_RDONLY | O_DIRECTORY);
+	if (root_fd < 0 || write_text_at(root_fd, "input", "original\n") != 0)
+		goto out;
+	if (snprintf(outside_path, sizeof(outside_path), "%s", outside) >= (int)sizeof(outside_path))
+		goto out;
+	saved_stdin = dup(STDIN_FILENO);
+	if (saved_stdin < 0)
+		goto out;
+
+	if (storage_file_ops_exists(root_fd, "missing") != 1 ||
+	    storage_file_ops_read(root_fd, "input", STDOUT_FILENO, 0, 0) != 0)
+		goto out;
+	if (symlinkat(outside, root_fd, "link") != 0)
+		goto out;
+	errno = 0;
+	if (storage_file_ops_read(root_fd, "link", STDOUT_FILENO, 0, 0) == 0 ||
+	    errno != ELOOP || !file_equals_at(AT_FDCWD, outside, "outside"))
+		goto out;
+	errno = 0;
+	if (storage_file_ops_ensure(root_fd, "link", 0600) == 0 || errno != ELOOP)
+		goto out;
+
+	if (linkat(AT_FDCWD, outside, root_fd, "hardlink", 0) != 0)
+		goto out;
+	errno = 0;
+	if (storage_file_ops_read(root_fd, "hardlink", STDOUT_FILENO, 0, 0) == 0 ||
+	    errno != EMLINK)
+		goto out;
+
+	if (storage_file_ops_ensure(root_fd, "incomplete.lst", 0666) != 0 ||
+	    storage_file_ops_exists(root_fd, "incomplete.lst") != 0)
+		goto out;
+
+	if (feed_stdin("token\n") != 0 ||
+	    storage_file_ops_stage(root_fd, "rpc-secret", 0600, 0) != 0 ||
+	    !file_equals_at(root_fd, "rpc-secret", "token\n"))
+		goto out;
+	if (fstatat(root_fd, "rpc-secret", &status, AT_SYMLINK_NOFOLLOW) != 0 ||
+	    (status.st_mode & 0777) != 0600)
+		goto out;
+	if (feed_stdin("replace\n") != 0) {
+		goto out;
+	}
+	errno = 0;
+	if (storage_file_ops_stage(root_fd, "rpc-secret", 0600, 0) == 0 ||
+	    errno != EEXIST || !file_equals_at(root_fd, "rpc-secret", "token\n"))
+		goto out;
+
+	if (feed_stdin("new-config\n") != 0 ||
+	    storage_file_ops_stage(root_fd, "input", 0600, 1) != 0 ||
+	    !file_equals_at(root_fd, "input", "new-config\n"))
+		goto out;
+
+	if (write_text_at(root_fd, "publish-race", "old") != 0)
+		goto out;
+	replace_before_publish = 1;
+	if (feed_stdin("safe-replace") != 0 ||
+	    storage_file_ops_stage(root_fd, "publish-race", 0600, 1) != 0 ||
+	    replace_before_publish ||
+	    !file_equals_at(AT_FDCWD, outside, "outside") ||
+	    !file_equals_at(root_fd, "publish-race", "safe-replace"))
+		goto out;
+
+	if (write_text_at(root_fd, "open-race", "regular") != 0)
+		goto out;
+	replace_before_open = 1;
+	errno = 0;
+	if (storage_file_ops_read(root_fd, "open-race", STDOUT_FILENO, 0, 0) == 0 ||
+	    replace_before_open || errno != ELOOP ||
+	    !file_equals_at(AT_FDCWD, outside, "outside"))
+		goto out;
+
+	/* The daemon must inherit pinned config/session/log file objects, not
+	 * reopen their mutable names after the launcher drops privileges. */
+	child = fork();
+	if (child < 0)
+		goto out;
+	if (child == 0) {
+		char *command[] = {
+			"sh", "-c",
+			"IFS= read -r config <&3 || exit 21; "
+			"[ \"$config\" = \"new-config\" ] || exit 22; "
+			"printf session-write >&4 || exit 23; "
+			"printf log-write >&5 || exit 24",
+			NULL
+		};
+		(void)storage_file_ops_exec(root_fd, "input", "session", "log",
+					    command);
+		_exit(127);
+	}
+	if (waitpid(child, &child_status, 0) != child ||
+	    !WIFEXITED(child_status) || WEXITSTATUS(child_status) != 0 ||
+	    !file_equals_at(root_fd, "session", "session-write") ||
+	    !file_equals_at(root_fd, "log", "log-write"))
+		goto out;
+
+	puts("storage file leaf no-follow and atomic publication regression: PASS");
+	result = 0;
+out:
+	if (saved_stdin >= 0)
+		(void)dup2(saved_stdin, STDIN_FILENO);
+	if (saved_stdin >= 0)
+		close(saved_stdin);
+	if (root_fd >= 0)
+		close(root_fd);
+	(void)remove_test_tree(temporary);
+	return result;
+}

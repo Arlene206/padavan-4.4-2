@@ -1,0 +1,393 @@
+#ifndef PADAVAN_STORAGE_FILE_OPS_H
+#define PADAVAN_STORAGE_FILE_OPS_H
+
+#include <errno.h>
+#include <fcntl.h>
+#include <limits.h>
+#include <pwd.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <sys/types.h>
+#include <unistd.h>
+
+#ifdef STORAGE_FILE_OPS_TEST
+extern void storage_file_ops_test_before_open(int parent_fd, const char *name);
+extern void storage_file_ops_test_before_publish(int parent_fd, const char *name);
+#define STORAGE_FILE_OPS_BEFORE_OPEN(fd, name) storage_file_ops_test_before_open((fd), (name))
+#define STORAGE_FILE_OPS_BEFORE_PUBLISH(fd, name) storage_file_ops_test_before_publish((fd), (name))
+#else
+#define STORAGE_FILE_OPS_BEFORE_OPEN(fd, name) ((void)0)
+#define STORAGE_FILE_OPS_BEFORE_PUBLISH(fd, name) ((void)0)
+#endif
+
+#define STORAGE_FILE_OPS_TEMP_NAME_MAX 96
+
+static inline int
+storage_file_ops_valid_leaf(const char *name)
+{
+	size_t length;
+	if (!name || !name[0] || strcmp(name, ".") == 0 ||
+	    strcmp(name, "..") == 0 || strchr(name, '/') != NULL) {
+		errno = EINVAL;
+		return 0;
+	}
+	length = strlen(name);
+	if (length >= NAME_MAX) {
+		errno = ENAMETOOLONG;
+		return 0;
+	}
+	return 1;
+}
+
+static inline int
+storage_file_ops_parent_status(int parent_fd, struct stat *status)
+{
+	if (parent_fd < 0 || !status) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (fstat(parent_fd, status) != 0)
+		return -1;
+	if (!S_ISDIR(status->st_mode)) {
+		errno = ENOTDIR;
+		return -1;
+	}
+	return 0;
+}
+
+static inline int
+storage_file_ops_check_opened(int fd, dev_t device)
+{
+	struct stat status;
+	if (fstat(fd, &status) != 0)
+		return -1;
+	if (!S_ISREG(status.st_mode) || status.st_dev != device ||
+	    status.st_nlink != 1) {
+		errno = status.st_dev != device ? EXDEV : EMLINK;
+		return -1;
+	}
+	return 0;
+}
+
+static inline int
+storage_file_ops_open_checked(int parent_fd, const char *name, int flags,
+			      mode_t mode)
+{
+	struct stat parent_status;
+	int fd;
+	if (!storage_file_ops_valid_leaf(name) ||
+	    storage_file_ops_parent_status(parent_fd, &parent_status) != 0)
+		return -1;
+	STORAGE_FILE_OPS_BEFORE_OPEN(parent_fd, name);
+	fd = openat(parent_fd, name, flags | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC,
+		    mode);
+	if (fd < 0)
+		return -1;
+	if (storage_file_ops_check_opened(fd, parent_status.st_dev) != 0) {
+		int saved_errno = errno;
+		close(fd);
+		errno = saved_errno;
+		return -1;
+	}
+	return fd;
+}
+
+/* Return 0 for a safe regular file, 1 only when the leaf is absent. */
+static inline int
+storage_file_ops_exists(int parent_fd, const char *name)
+{
+	int fd = storage_file_ops_open_checked(parent_fd, name, O_RDONLY, 0);
+	if (fd < 0) {
+		if (errno == ENOENT)
+			return 1;
+		return -1;
+	}
+	if (close(fd) != 0)
+		return -1;
+	return 0;
+}
+
+static inline int
+storage_file_ops_ensure(int parent_fd, const char *name, mode_t mode)
+{
+	struct stat parent_status;
+	int fd;
+	int attempt;
+	if (!storage_file_ops_valid_leaf(name) ||
+	    storage_file_ops_parent_status(parent_fd, &parent_status) != 0)
+		return -1;
+	for (attempt = 0; attempt < 2; ++attempt) {
+		fd = storage_file_ops_open_checked(parent_fd, name, O_RDWR, 0);
+		if (fd >= 0) {
+			if (close(fd) != 0)
+				return -1;
+			return 0;
+		}
+		if (errno != ENOENT)
+			return -1;
+		STORAGE_FILE_OPS_BEFORE_OPEN(parent_fd, name);
+		fd = openat(parent_fd, name,
+			    O_RDWR | O_CREAT | O_EXCL | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC,
+			    mode);
+		if (fd >= 0) {
+			if (storage_file_ops_check_opened(fd, parent_status.st_dev) != 0) {
+				int saved_errno = errno;
+				close(fd);
+				unlinkat(parent_fd, name, 0);
+				errno = saved_errno;
+				return -1;
+			}
+			if (close(fd) != 0)
+				return -1;
+			return 0;
+		}
+		if (errno != EEXIST)
+			return -1;
+	}
+	errno = EAGAIN;
+	return -1;
+}
+
+static inline int
+storage_file_ops_copy_fd(int input_fd, int output_fd)
+{
+	char buffer[8192];
+	for (;;) {
+		ssize_t count = read(input_fd, buffer, sizeof(buffer));
+		if (count == 0)
+			return 0;
+		if (count < 0) {
+			if (errno == EINTR)
+				continue;
+			return -1;
+		}
+		{
+			ssize_t offset = 0;
+			while (offset < count) {
+				ssize_t written = write(output_fd, buffer + offset,
+							(size_t)(count - offset));
+				if (written < 0) {
+					if (errno == EINTR)
+						continue;
+					return -1;
+				}
+				if (written == 0) {
+					errno = EIO;
+					return -1;
+				}
+				offset += written;
+			}
+		}
+	}
+}
+
+static inline int
+storage_file_ops_read(int parent_fd, const char *name, int output_fd,
+		      int set_mode, mode_t mode)
+{
+	int fd = storage_file_ops_open_checked(parent_fd, name, O_RDONLY, 0);
+	int result;
+	int saved_errno;
+	if (fd < 0)
+		return -1;
+	if (set_mode && fchmod(fd, mode) != 0) {
+		saved_errno = errno;
+		close(fd);
+		errno = saved_errno;
+		return -1;
+	}
+	result = storage_file_ops_copy_fd(fd, output_fd);
+	saved_errno = errno;
+	if (close(fd) != 0 && result == 0) {
+		result = -1;
+		saved_errno = errno;
+	}
+	if (result != 0)
+		errno = saved_errno;
+	return result;
+}
+
+static inline int
+storage_file_ops_destination_safe(int parent_fd, const char *name,
+				  dev_t device, int allow_existing)
+{
+	struct stat status;
+	if (fstatat(parent_fd, name, &status, AT_SYMLINK_NOFOLLOW) == 0) {
+		if (!allow_existing) {
+			errno = EEXIST;
+			return -1;
+		}
+		if (!S_ISREG(status.st_mode) || status.st_dev != device ||
+		    status.st_nlink != 1) {
+			errno = status.st_dev != device ? EXDEV : EMLINK;
+			return -1;
+		}
+		return 0;
+	}
+	if (errno == ENOENT)
+		return 0;
+	return -1;
+}
+
+/* create uses linkat for atomic no-replace publication; publish uses renameat. */
+static inline int
+storage_file_ops_stage(int parent_fd, const char *name, mode_t mode,
+		       int publish)
+{
+	struct stat parent_status;
+	char temporary[STORAGE_FILE_OPS_TEMP_NAME_MAX];
+	unsigned int attempt;
+	int fd = -1;
+	int result = -1;
+	int saved_errno = 0;
+	if (!storage_file_ops_valid_leaf(name) ||
+	    storage_file_ops_parent_status(parent_fd, &parent_status) != 0)
+		return -1;
+	if (storage_file_ops_destination_safe(parent_fd, name,
+					      parent_status.st_dev, publish) != 0)
+		return -1;
+	for (attempt = 0; attempt < 32; ++attempt) {
+		int length = snprintf(temporary, sizeof(temporary),
+				      ".storage-file-%ld-%u.tmp",
+				      (long)getpid(), attempt);
+		if (length < 0 || (size_t)length >= sizeof(temporary)) {
+			errno = ENAMETOOLONG;
+			return -1;
+		}
+		fd = openat(parent_fd, temporary,
+			    O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC,
+			    0600);
+		if (fd >= 0)
+			break;
+		if (errno != EEXIST)
+			return -1;
+	}
+	if (fd < 0) {
+		errno = EEXIST;
+		return -1;
+	}
+	if (storage_file_ops_copy_fd(STDIN_FILENO, fd) != 0 ||
+	    fchmod(fd, mode) != 0 || fsync(fd) != 0) {
+		saved_errno = errno ? errno : EIO;
+		goto out;
+	}
+	if (close(fd) != 0) {
+		fd = -1;
+		saved_errno = errno;
+		goto out;
+	}
+	fd = -1;
+	if (publish) {
+		if (storage_file_ops_destination_safe(parent_fd, name,
+						      parent_status.st_dev, 1) != 0) {
+			saved_errno = errno;
+			goto out;
+		}
+		STORAGE_FILE_OPS_BEFORE_PUBLISH(parent_fd, name);
+		if (renameat(parent_fd, temporary, parent_fd, name) != 0) {
+			saved_errno = errno;
+			goto out;
+		}
+	} else {
+		if (linkat(parent_fd, temporary, parent_fd, name, 0) != 0) {
+			saved_errno = errno;
+			goto out;
+		}
+		if (unlinkat(parent_fd, temporary, 0) != 0) {
+			saved_errno = errno;
+			goto out;
+		}
+	}
+	result = 0;
+out:
+	if (fd >= 0 && close(fd) != 0 && result == 0) {
+		result = -1;
+		saved_errno = errno;
+	}
+	if (result != 0)
+		(void)unlinkat(parent_fd, temporary, 0);
+	if (result != 0)
+		errno = saved_errno ? saved_errno : EIO;
+	return result;
+}
+
+static inline int
+storage_file_ops_open_for_exec(int parent_fd, const char *name, int flags,
+			       mode_t mode)
+{
+	int fd = storage_file_ops_open_checked(parent_fd, name, flags, mode);
+	if (fd >= 0)
+		return fd;
+	if (errno != ENOENT || !(flags & O_CREAT))
+		return -1;
+	return storage_file_ops_open_checked(parent_fd, name,
+					     flags | O_CREAT, mode);
+}
+
+/* Open all writable/readable leaves under pinned parent_fd, then pass only
+ * those already-open objects into the launcher. The /proc/self/fd paths used
+ * by the child never resolve attacker-controlled directory entries. */
+static inline int
+storage_file_ops_exec(int parent_fd, const char *config_name,
+		      const char *session_name, const char *log_name,
+		      char **command)
+{
+	int opened[3] = { -1, -1, -1 };
+	int inherited[3] = { 3, 4, 5 };
+	int index;
+	opened[0] = storage_file_ops_open_for_exec(parent_fd, config_name,
+						   O_RDONLY, 0);
+	if (opened[0] < 0)
+		goto fail;
+	opened[1] = storage_file_ops_open_for_exec(parent_fd, session_name,
+						   O_RDWR | O_CREAT, 0666);
+	if (opened[1] < 0)
+		goto fail;
+	opened[2] = storage_file_ops_open_for_exec(parent_fd, log_name,
+						   O_WRONLY | O_APPEND | O_CREAT, 0666);
+	if (opened[2] < 0)
+		goto fail;
+	if (geteuid() == 0) {
+		struct passwd *account = getpwnam("nobody");
+		if (!account || fchown(opened[1], account->pw_uid, account->pw_gid) != 0 ||
+		    fchown(opened[2], account->pw_uid, account->pw_gid) != 0)
+			goto fail;
+	}
+	if (fchmod(opened[1], 0600) != 0 || fchmod(opened[2], 0600) != 0)
+		goto fail;
+	for (index = 0; index < 3; ++index) {
+		int stable_fd = fcntl(opened[index], F_DUPFD_CLOEXEC, 32);
+		if (stable_fd < 0)
+			goto fail;
+		close(opened[index]);
+		opened[index] = stable_fd;
+	}
+	for (index = 0; index < 3; ++index) {
+		if (dup2(opened[index], inherited[index]) < 0)
+			goto fail;
+		if (fcntl(inherited[index], F_SETFD, 0) != 0)
+			goto fail;
+	}
+	for (index = 0; index < 3; ++index)
+		close(opened[index]);
+	if (!command || !command[0]) {
+		errno = EINVAL;
+		return -1;
+	}
+	execvp(command[0], command);
+	return -1;
+fail:
+	{
+		int saved_errno = errno;
+		for (index = 0; index < 3; ++index) {
+			if (opened[index] >= 0)
+				close(opened[index]);
+		}
+		errno = saved_errno;
+	}
+	return -1;
+}
+
+#endif
