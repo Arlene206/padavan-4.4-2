@@ -132,7 +132,7 @@ genrsa|ecparam|genpkey|req|x509)
 		[ "$(stat -c '%a' "${output%/*}")" = "700" ] || exit 67
 	fi
 	if [ "$command_name" = "x509" ] && [ -n "${MOCK_OPENSSL_REPLACE_TARGET:-}" ]; then
-		printf 'concurrent replacement\n' > "${MOCK_OPENSSL_REPLACE_TARGET}.replacement"
+	printf '%s\n' 'concurrent replacement' > "${MOCK_OPENVPN_REPLACE_TARGET}.replacement"
 		mv -f "${MOCK_OPENSSL_REPLACE_TARGET}.replacement" "$MOCK_OPENSSL_REPLACE_TARGET"
 	fi
 	if [ "$command_name" = "x509" ] && [ "$serial_signing" = "1" ]; then
@@ -169,7 +169,7 @@ if [ -n "${MOCK_OPENVPN_REPLACE_TARGET:-}" ] &&
 	/bin/mv -f "${MOCK_OPENVPN_REPLACE_TARGET}.replacement" "$MOCK_OPENVPN_REPLACE_TARGET"
 fi
 if [ "${MOCK_OPENVPN_FAIL_TYPE:-}" = "$key_type" ]; then
-	printf 'partial-secret\\n' > "$output"
+	printf '%s\n' 'partial-secret' > "$output"
 	exit 73
 fi
 
