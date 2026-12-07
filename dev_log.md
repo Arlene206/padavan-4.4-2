@@ -1,3 +1,12 @@
+## 2026-12-07 — Align Aria2 storage symlink contract with pinned walker
+
+- Exact-head USB storage hotplug run #47867876772 on `34b1fdd03a6e4e57baddff18ea2138fa3500d302` failed at its Aria2 static source contract after all preceding hotplug/storage probes passed. The test still required `openat(dirFd, ...)` and `mkdirat(dirFd, ...)`, but the current hardened helper advances `current` from `duplicateCloseOnExec(rootFd)` and performs both operations relative to that descriptor.
+- Updated the contract to require the actual `current` calls and explicitly require initialization from the pinned root, preserving the descriptor-relative security check instead of weakening it.
+- On the same exact head, the bounded storage-copy ASan/UBSan regression #47867876453 and AI archive/handoff check #47867876834 passed; Process, AP/router, 802.1x, and MiniUPnP siblings also passed. HTTPD, NVRAM inventory and XY-C1 firmware workflows were still in progress at observation time.
+- Parent main: `34b1fdd03a6e4e57baddff18ea2138fa3500d302`. This follow-up's USB hotplug and relevant sibling Actions must be checked on its own exact SHA. Full firmware/TRX and physical-router L3/L4 remain NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Bound storage file-copy EINTR retries
 
 - `storage_file_ops_copy_fd()` feeds atomic config and secret publication through `storage_file_ops_stage()`. Both source reads and destination writes previously retried `EINTR` forever, so repeated signal interruption could pin a privileged startup/configuration worker indefinitely.

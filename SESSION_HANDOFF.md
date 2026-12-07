@@ -56,6 +56,8 @@ Implemented and covered in the host workflow:
 - Exact parent `373f3f0124190c4ef1218e8df9c52d9e252d2bca` also passed MiniUPnP select/UDP/NFQUEUE and 802.1x siblings (#47867160628, #47867160777, #47867160674, #47867160724). It repaired only the incorrect part-065 record count; the indexed byte count and Git blob SHA were already correct.
 - L3 MIPS/uClibc firmware build: NOT VERIFIED. L4 physical router and mounted-filesystem behavior: NOT VERIFIED.
 
+- Exact head `34b1fdd03a6e4e57baddff18ea2138fa3500d302`: bounded storage-file copy EINTR regression #47867876453 PASSed under C99/`-Werror`/ASan/UBSan, and AI handoff #47867876834 PASSed. USB storage hotplug run #47867876772 FAILED only at an Aria2 static source check that still expected the old `dirFd` local name; the actual descriptor-relative `current` walker remained intact. Process inventory, AP/router mode, 802.1x and MiniUPnP siblings passed; HTTPD, NVRAM and XY-C1 runs were in progress when inspected.
+
 ## Verification boundary
 
 - L1/L2 CI validates upstream Linux Aria2 1.37.0 patch application, compilation and the listed host regressions; the cross-link smoke checks that the published MIPS/uClibc toolchain can compile and link the pinned helper API.
@@ -64,9 +66,9 @@ Implemented and covered in the host workflow:
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` once, then inspect exact-head `.github/workflows/storage-file-ops.yml` and AI handoff documentation Actions for the bounded-copy commit. Require the four injected cases (eight EINTR then success and nine then fail with EINTR on both read and write), C99/`-Werror`/ASan/UBSan compilation and the full storage-file regression, plus archive-integrity validation.
-2. If any relevant job fails, inspect its exact failed step log and repair the demonstrated cause; do not infer from a parent SHA. A PENDING run does not block independent work.
-3. On PASS, continue the privileged storage/configuration audit at production callers (partial writes, durability, cleanup/rollback) without repeating the Aria2 symlink/hardlink/FIFO/metadata/timestamp/CLOEXEC coverage above.
+1. Fetch live `main` once, then inspect exact-head USB storage hotplug Actions for this Aria2 source-contract correction. Require the hotplug job to reach its descriptor-safe Aria2 path regression after the prior storage, NFS, hotplug, and permissions probes. Also verify the bounded storage-copy run and AI archive-integrity run for this same SHA.
+2. If any relevant job fails, inspect the exact failed step and repair the demonstrated cause; do not transfer a parent SHA result. PENDING checks do not block independent work.
+3. On PASS, continue the privileged storage/configuration audit at production callers (staging cleanup, durability and rollback); do not repeat the read/write EINTR or Aria2 symlink/hardlink/FIFO/metadata/timestamp/CLOEXEC coverage already recorded.
 4. Preserve the frozen backup and use one atomic non-forced compare-and-swap commit per logical slice. Full firmware/TRX and physical-router validation remain NOT VERIFIED.
 
 # Cross-session execution mandate
