@@ -114,6 +114,15 @@ cat > "$STUB_DIR/start-stop-daemon" <<'EOF'
 #!/bin/sh
 fd3_target=$(readlink -f /proc/self/fd/3 2>/dev/null) || exit 87
 [ -f /proc/self/fd/3 ] || exit 88
+for start_option do
+	case "$start_option" in
+		--) break ;;
+		-b|--background)
+			echo "start-stop-daemon background mode would close pinned storage descriptors" >&2
+			exit 94
+			;;
+	esac
+done
 [ -z "${STORAGE_TEST_TRACE_FILE:-}" ] || {
 	printf 'start-stop-daemon:%s\n' "$*" >> "$STORAGE_TEST_TRACE_FILE"
 	printf 'start-stop-daemon-fd3=%s\n' "$fd3_target" >> "$STORAGE_TEST_TRACE_FILE"

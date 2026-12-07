@@ -443,7 +443,12 @@ fail:
 
 /* Open all writable/readable leaves under pinned parent_fd, then pass only
  * those already-open objects into the launcher. The /proc/self/fd paths used
- * by the child never resolve attacker-controlled directory entries. */
+ * by the child never resolve attacker-controlled directory entries.
+ *
+ * Do not pass BusyBox start-stop-daemon -b/--background to this function:
+ * that path uses DAEMON_CLOSE_EXTRA_FDS before execvp(), which silently closes
+ * the pinned descriptors. Managed daemons detach themselves and inherit fds
+ * 3, 4 and 5 directly. */
 static inline int
 storage_file_ops_exec(int parent_fd, const char *config_name,
 		      const char *session_name, const char *log_name,
