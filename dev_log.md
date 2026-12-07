@@ -1,3 +1,11 @@
+## 2026-12-08 — Align AdGuardHome tests with no-replace publication and absent command builtin
+
+- Exact parent `37c6da1fd609943875ec1fd0556efc0910941339`: config security #47897434141 passed every shell regression, including empty-config fail-closed handling, concurrent regular-file preservation, raced symlink-to-directory rejection, and the repaired redirect-ordering unit cases. It then failed the Python source-contract checker because the checker still required the old `mv -f` implementation. Updated the contract to require `mv -nT`, the retained-stage concurrent-winner test, successful-publication state, and empty-config rejection.
+- Process identity #47897434212 passed the repaired mismatched-PID fixture and its early identity checks, then failed the “optional command builtin” inventory test. The production process scan contains no `command` builtin invocation; the test's `stat()` adapter itself fell through to `command stat`, while the test deliberately shadows `command()` as unavailable. The adapter now invokes the host test runner's absolute `/usr/bin/stat`, keeping the no-command-builtin probe meaningful.
+- No firmware production source changed. Re-run both exact-head workflows and the related triggered siblings on the new commit; do not carry statuses from `37c6da1fd609943875ec1fd0556efc0910941339`. L3/L4 remain NOT VERIFIED.
+
+---
+
 ## 2026-12-08 — Correct AdGuardHome process-state regression fixtures
 
 - Exact parent `5677e04e31d8be5e9b3a127147fc85ad7baf68ee`: AdGuardHome config security #47896339144 failed after the new config publication cases had passed; the failure was an older `start_adg()` ordering unit test that stubbed only `pidof()`. Production now uses the complete `adg_process_state()` procfs inventory, so the old mock no longer guaranteed the intended ABSENT precondition. Replaced that stub with a direct `adg_process_state() { return 1; }` in the three focused redirect/firewall/resolver-ordering subshells; independent procfs inventory coverage remains later in the same test.

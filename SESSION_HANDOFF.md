@@ -2,9 +2,9 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; continue on `main` only. Current parent before this AdGuard test-fixture correction: `5677e04e31d8be5e9b3a127147fc85ad7baf68ee`.
-- Recent storage/startup fixes: `567a1f84` and `828290d9` harden factory-default seeding; `a22c14fc` hardens autostart seed publication; `24adf614` hardens AP legacy script migration; `d55777f2` sets the AP migration helper executable; `5677e04e` hardens AdGuardHome default config publication against empty-file replacement and concurrent destination races.
-- Exact parent `5677e04e`: new AdGuardHome empty-config, concurrent regular winner and raced symlink-to-directory tests PASS; config security #47896339144 then FAILED at an older redirect-mode ordering fixture using a stale `pidof()`-only ABSENT mock. Process identity #47896339186 FAILED because fake PID 124's proc directory was not created and the stat fixture emitted a literal backslash sequence. This commit repairs those two tests only; verify all relevant Actions against its exact SHA.
+- Repository: `Arlene206/padavan-4.4-2`; continue on `main` only. Current parent before this AdGuard contract/test-adapter correction: `37c6da1fd609943875ec1fd0556efc0910941339`.
+- Recent storage/startup fixes: `567a1f84` and `828290d9` harden factory-default seeding; `a22c14fc` hardens autostart seed publication; `24adf614` hardens AP legacy script migration; `d55777f2` sets the AP migration helper executable; `5677e04e` hardens AdGuardHome default-config publication against empty-file replacement and concurrent destination races.
+- Exact parent `37c6da1f`: config security #47897434141 passed the full shell regression (including all new no-replace publication tests) and failed only because the Python source-contract checker still required the superseded `mv -f` spelling. Process identity #47897434212 passed the new mismatched-PID fixture, then failed because its test-only stat adapter invoked the deliberately shadowed `command` builtin. This commit updates the checker to the new contract and makes the adapter invoke `/usr/bin/stat` directly; verify the new exact SHA.
 - Direct production `storage_file` caller scan found Aria2 and Transmission; their path/durability work is complete. Factory seeding uses its separate publication helper and has been hardened. Do not repeat those audits.
 - Frozen branch `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`. Never modify, force-update, or delete it.
 - PR #1 is historical, closed and unmerged. Do not resume it.
@@ -13,12 +13,11 @@
 
 ## Active task
 
-### AdGuardHome test fixture correction
+### AdGuardHome config contract and process test adapter
 
-- `getconfig()` now publishes defaults with BusyBox `mv -nT`, preserves any concurrent winner, rejects existing empty config files, and avoids a post-publication pathname chmod. The newly added adversarial config publication regressions all passed on parent `5677e04e`.
-- The remaining config-security failure was a stale unit-test assumption: `start_adg()` calls `adg_process_state()` (full procfs scan), not `pidof()` alone. Three ordering-only test subshells now stub the state API to confirmed ABSENT; the real procfs inventory suite remains independently exercised.
-- The process-identity mismatch test now creates the synthetic PID directory before writing its stat record and uses an actual newline escape. No production code changed in this correction.
-- Check exact-head `.github/workflows/adguardhome-config-security.yml` and `.github/workflows/adguardhome-process-identity.yml`, plus every other triggered push workflow.
+- Production default config creation uses private same-directory staging plus BusyBox `mv -nT`; empty existing config and concurrent target races fail closed. All associated shell regression cases now pass, but the source-contract checker still described the old overwrite move.
+- The process inventory test deliberately shadows `command()` to prove compatibility with ash builds that omit CONFIG_ASH_CMDCMD. Its own `stat()` test adapter accidentally used that shadowed helper; change it to absolute host `/usr/bin/stat` rather than weakening the production probe.
+- Verify exact-head config-security and process-identity workflows plus all siblings after the next atomic commit.
 
 ## Exact verification history
 
@@ -81,9 +80,9 @@
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and inspect exact-SHA push Actions for THIS COMMIT. Parent `5677e04e31d8be5e9b3a127147fc85ad7baf68ee` config security #47896339144 failed only after the new publication regressions passed, at the stale `pidof()`-only start-ordering fixture; parent process identity #47896339186 failed at missing fake PID directory / malformed newline fixture. Both test fixtures are corrected here. Do not carry parent results forward.
-2. If these two targeted workflows pass, continue a separate caller-backed startup/security task without repeating the completed Aria2/Transmission, factory-seed, AP migration, or AdGuard default-config publication slices.
-3. On FAIL, inspect exact failing job logs, distinguish fixture vs production defect, fix minimally and recommit atomically. On PENDING, continue independent work.
+1. Inspect exact-head push Actions for THIS COMMIT. Parent `37c6da1fd609943875ec1fd0556efc0910941339` config shell regression passed all tests but its static checker still expected `mv -f`; parent process identity passed its corrected stat fixture but the test shim used its deliberately shadowed `command` function. Both mismatches are corrected here.
+2. If the two targeted workflows pass, proceed with a different caller-backed startup/security defect. Do not repeat Aria2/Transmission, factory-seed, AP migration, or AdGuard config publication work.
+3. On FAIL inspect only the exact failing job logs, distinguish checker/test-shim defect from production defect, and recommit one complete atomic slice. PENDING workflows do not block independent work.
 4. Full MIPS/uClibc firmware/TRX L3 and physical-router/mounted-filesystem L4 remain NOT VERIFIED.
 
 # Cross-session execution mandate

@@ -172,9 +172,12 @@ require('adg_create_private_stage_dir "$adg_config_parent" "adg-config"' in conf
         'adg_tmp="$adg_config_stage_dir/config"' in config and
         'cat > "$adg_tmp" <<-' in config and 'umask 077' in config,
         "default config must use an exclusive private sibling directory for its staging file")
-require('chmod 600 "$adg_tmp"' in config and 'mv -f "$adg_tmp" "$adg_file"' in config and
+require('chmod 600 "$adg_tmp"' in config and 'mv -nT "$adg_tmp" "$adg_file"' in config and
+        'if [ -e "$adg_tmp" ] || [ -L "$adg_tmp" ]; then' in config and
+        'adg_config_published=1' in config and
+        'if [ ! -s "$adg_file" ]; then' in config and
         'rmdir "$adg_config_stage_dir"' in config and 'mktemp' not in config,
-        "default config must be private, atomically published and independent of mktemp")
+        "default config must be private, atomically no-replace published, preserve concurrent winners and reject ambiguous empty configs")
 require('mktemp() { return 127; }' in test and
         'AdGuardHome default config generation succeeds when BusyBox mktemp is unavailable: PASS' in test and
         'exclusive private mkdir allocator collision and mode policy: PASS' in test,

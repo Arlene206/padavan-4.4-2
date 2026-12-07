@@ -156,7 +156,7 @@ stat() {
     printf "'%s' -> '%s'\n" "$3" "$adg_exe_target"
     return 0
   fi
-  command stat "$@"
+  /usr/bin/stat "$@"
 }
 
 ADG_TEST_REUSE_TRIGGERED="$TMP_DIR/reuse-triggered"
