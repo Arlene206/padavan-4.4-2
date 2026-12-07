@@ -999,7 +999,7 @@ fi
 	fi
 	set -- "$@" -x "$SVC_PATH" -- \
 		-D --enable-rpc=true --conf-path=/proc/self/fd/3 \
-		--input-file=/proc/self/fd/4 --save-session=/proc/self/fd/4 \
+		--input-file=/proc/self/fd/4 --save-session=/proc/self/fd/7/incomplete.lst \
 		--dht-file-path="$DIR_CFG/.cache/aria2/dht.dat" \
 		--dht-file-path6="$DIR_CFG/.cache/aria2/dht6.dat"
 	aria_log_leaf=-

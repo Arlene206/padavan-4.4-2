@@ -194,6 +194,7 @@ for expected in \
     '"$ARIA_FILE_OPS" publish 7 aria2.conf 600' \
     '--conf-path=/proc/self/fd/3' \
     '--input-file=/proc/self/fd/4' \
+    '--save-session=/proc/self/fd/7/incomplete.lst' \
     '--dht-file-path="$DIR_CFG/.cache/aria2/dht.dat"' \
     '--dht-file-path6="$DIR_CFG/.cache/aria2/dht6.dat"' \
     '--log=/proc/self/fd/5' \
@@ -204,6 +205,12 @@ for expected in \
     '/sbin/storage_tree_permissions 9 - 777'; do
     grep -F -- "$expected" "$SCRIPT" >/dev/null || fail "missing descriptor-safe production operation: $expected"
 done
+# aria2 1.37.0 SessionSerializer writes to <filename>__temp and renames it.
+# Saving through /proc/self/fd/4 would resolve to the nonexistent
+# /proc/self/fd/4__temp; the output must be a path beneath pinned directory fd 7.
+if grep -F -- '--save-session=/proc/self/fd/4' "$SCRIPT" >/dev/null; then
+    fail "save-session target cannot be a file-descriptor path because aria2 atomically renames a suffixed temporary file"
+fi
 [ -n "$root_guard_line" ] && [ -n "$identity_line" ] && [ -n "$pin_line" ] &&
     [ -n "$config_mode_line" ] && [ -n "$config_owner_line" ] && [ -n "$tree_validate_line" ] &&
     [ "$identity_line" -lt "$root_guard_line" ] && [ "$root_guard_line" -lt "$pin_line" ] &&

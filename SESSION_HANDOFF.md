@@ -21,16 +21,17 @@
 
 ## Active task
 
-### Align Aria2 RPC authentication parsing with upstream config semantics
+### Finish Aria2 session persistence and per-download path confinement review
 
-- Aria2 1.37.0's `OptionParser::parse` splits each config line at the first '=' and matches the option key exactly; it does not trim leading key whitespace or whitespace before '='. The initial last-value helper was too permissive and could accept ignored lines like ` rpc-secret=fake` or `rpc-secret =fake` as credentials while the effective `rpc-listen-all=true` remained unauthenticated.
-- The follow-up now matches exact keys and retains exact values; regressions cover indented secret/user/password credentials and an indented listener override. The previous duplicate-value cases remain.
-- Once this exact-head validation passes, continue the Aria per-download/session and runtime RPC path confinement review. Transmission's config/download/incomplete/watch directories are pinned by fd and config-tree leaves are strictly validated; no additional specific defect was confirmed in that slice.
+- Fixed the session-save target in the current slice: aria2 1.37.0 `SessionSerializer::save` appends `__temp` to the filename and atomically renames the sibling temp file. The old `--save-session=/proc/self/fd/4` target attempted to create `/proc/self/fd/4__temp` and could not persist sessions. The launcher now uses `/proc/self/fd/7/incomplete.lst` for saves while retaining the no-follow opened fd4 for `--input-file`.
+- The exact-key RPC authentication parser follow-up is committed; its exact-head USB storage startup test is in flight at the time of this handoff update.
+- Next, evaluate Aria per-download/session and RPC-supplied `dir`, `out` and `index-out` paths. Aria2 1.37.0 allows per-download `dir` to override the global download directory and serializes initial per-download options into session state. Do not use a naïve text filter that breaks legitimate resume/output semantics; find an enforceable and tested boundary.
+- Transmission config/download/incomplete/watch directories are pinned by fd and strict no-follow config-tree validation. The review has not yet established another concrete defect there.
 
 ## Verification boundary
 
 - L1: the c7 USB failure was a stale source-order assertion and was repaired in 13119eb0117696bb2e78919e2d7d5ee0337341c3; exact-head USB #47812324899 and process inventory #47812324902 passed. cb340 TLS descriptor/drop-privileges slice failed in the shell fixture because fd 10/11 redirections are not POSIX; this fix switches to fd 5/6 and an explicit keep-fds mode. No local shell execution is available.
-- L2: latest parent a01a00b901c407dbfabafa00436589e0dc2fbe05 had USB storage #47814818954 PASS, storage-file follow-up #47814931260 PASS, process inventory #47814931343 PASS, MiniUPnP UDP/NFQUEUE/select #47814931310/#47814931306/#47814931356 PASS, 802.1x #47814931297 PASS, HTTPD #47814931332 PASS, AP/router #47814931270 PASS, AI handoff #47814931454 PASS, XY-C1 host validation #47814931346 PASS (firmware Build/TRX skipped; not L3), and NVRAM transaction audit #47814931398 PASS. Exact SHA 17a595499f58a3fc5f007619b192dd6e6e0abe8d: USB storage #47816195253 PASS (including host sh and BusyBox ash startup tests), storage-file #47816195313 PASS, process inventory #47816195335 and #47816195243 PASS, MiniUPnP UDP/select/NFQUEUE #47816195276/#47816195432/#47816195341 PASS, 802.1x #47816195280 PASS, Aria2 identity #47816195214 PASS, HTTPD #47816195259 PASS, AI handoff #47816195320 PASS. XY-C1 #47816195294 still in progress at last poll (host checks passed; Build XY-C1 active).
+- L2: on exact SHA 36debae641efd86903df67a9a4a7094e36d44b25, storage-file no-follow #47818125966 PASS, process lifecycle #47818126117 PASS, HTTPD #47818126155 PASS, MiniUPnP NFQUEUE #47818127000 PASS, select #47818126092 PASS, MiniUPnP UDP #47818126062 PASS, 802.1x #47818126148 PASS, AI handoff #47818126024 PASS. USB storage #47818126072, process inventory #47818125935, Aria identity #47818126044 and XY-C1 firmware #47818126032 were IN_PROGRESS at last poll. Earlier exact SHA 17a595499f58a3fc5f007619b192dd6e6e0abe8d had all host regression runs PASS, including USB startup tests in host sh and BusyBox ash; its XY-C1 build #47816195294 remained IN_PROGRESS.
 - L3: NOT VERIFIED — no complete current MIPS/uClibc firmware/TRX result.
 - L4: NOT VERIFIED — no physical router validation.
 
@@ -44,6 +45,6 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Exact first action for the next GPT
 
-1. Check exact-head Actions for the exact-key RPC parser follow-up, especially USB storage hotplug. All prior 17a gates above were green; XY-C1 #47816195294 was building at last poll, so inspect its final result before treating L3 as verified.
-2. Continue Aria per-download/session and runtime RPC path confinement review. The official 1.37.0 parser persists per-download `dir` and accepts `dir` in input/session entries; any confinement needs to preserve supported resume semantics and should not rely on a naive text filter.
-3. Revisit Transmission persistence only if a concrete unsafe path or regression is identified. Keep commits atomic on main, use force:false plus expected SHA, and leave the frozen backup untouched.
+1. Check exact-head USB storage run and Aria2 source contract for the session-save path change. The new check must prove `--input-file` stays on no-follow fd4 while `--save-session` uses the directory-relative path beneath inherited fd7.
+2. Continue the Aria per-download/session and runtime RPC path confinement investigation; specifically cover `dir`, `out`, `index-out` and metadata writes without breaking supported resume behavior.
+3. Check the still-running XY-C1 workflow IDs above for final outcome. No complete production MIPS firmware/TRX or physical router validation may be claimed until actually completed. Main-only atomic commits, expected SHA, force:false; frozen backup untouched.

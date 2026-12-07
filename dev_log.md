@@ -1,3 +1,11 @@
+## 2026-12-07 — Keep Aria2 session saves on a pinned directory path
+
+- Auditing the pinned fd launcher against aria2 1.37.0's `SessionSerializer::save` found that it appends `__temp` to the configured filename, writes that sibling file, and renames it over the destination. Passing `--save-session=/proc/self/fd/4` therefore makes aria2 try to create `/proc/self/fd/4__temp`, not a temporary file beside the already-open session inode; periodic/final session persistence cannot complete.
+- Keep `--input-file=/proc/self/fd/4` for the no-follow opened session input, but pass `--save-session=/proc/self/fd/7/incomplete.lst` so aria2's temp+rename stays within the pinned, owner-locked config directory. Descriptor 7 is inherited by the daemon and is already the anchor for config-relative state.
+- Add a source contract regression that requires the directory-relative save target and rejects the invalid fd-file target. Upstream source checked: aria2 tag `release-1.37.0`, `src/SessionSerializer.cc` and `src/File.cc`.
+
+---
+
 ## 2026-12-07 — Match aria2's exact config-key parsing for RPC credentials
 
 - Follow-up review of upstream aria2 1.37.0 `OptionParser::parse` found it splits each config line at the first '=' and matches the key exactly; it does not trim leading key whitespace or spaces before '='. The initial RPC last-value helper was more permissive and could accept ignored lines such as ` rpc-secret=fake` or `rpc-secret =fake` as credentials, leaving a real `rpc-listen-all=true` listener unauthenticated.
