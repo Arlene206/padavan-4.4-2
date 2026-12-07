@@ -1,3 +1,9 @@
+## 2026-12-08 rolling-window rotation
+
+- [part-067.md](2026/12/part-067.md) — 100 complete records preserved verbatim in chronological order, from **2026-12-07 — Sync storage publication directories** through **2026-12-07 — Correct zerocd usage assertion after whitespace compaction**; 110716 UTF-8 bytes; Git blob `55e4c1934c727b5c2b2554fd32c000e2ee8a0aab`.
+- The pre-rotation root contained 120 complete records (source blob `d952ebb7ebfdb6505e2fe633efc1c7b9d5616628`). The oldest 100 were archived verbatim; the newest 20 remain in root `dev_log.md`.
+
+| `docs/dev-log/2026/12/part-067.md` | 100 | 2026-12-07 — Sync storage publication directories → 2026-12-07 — Correct zerocd usage assertion after whitespace compaction | 110716 | `55e4c1934c727b5c2b2554fd32c000e2ee8a0aab` |
 ## 2026-12-07 rolling-window recovery
 
 - [part-066.md](2026/12/part-066.md) — 100 complete records preserved verbatim in chronological order, from **2026-12-07 22:55 CST (UTC+8) — Reject hard-linked Aria2 managed storage leaves** through **2026-12-07 — Verify EINTR retry budget resets after partial writes**; 108022 UTF-8 bytes; Git blob `2a8d97c6f617c8f08eb8250d27397004a0142dd6`.
