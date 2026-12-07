@@ -23,10 +23,12 @@ printf 'dir=%s\n' "$TMP_DIR/configured-root" > "$TMP_DIR/aria2.conf"
 
 # The CLI --dir must override the config-file directory and retain valid
 # nested relative output names under the pinned service download root.
-"$ARIA2C" --conf-path="$TMP_DIR/aria2.conf" --dir="$TMP_DIR/output" \
+if ! "$ARIA2C" --conf-path="$TMP_DIR/aria2.conf" --dir="$TMP_DIR/output" \
     --out=nested/result.bin --allow-overwrite=true \
-    "file://$TMP_DIR/source.bin" >"$TMP_DIR/safe.log" 2>&1 ||
+    "file://$TMP_DIR/source.bin" >"$TMP_DIR/safe.log" 2>&1; then
+    cat "$TMP_DIR/safe.log" >&2
     fail "aria2 rejected a safe nested --out path"
+fi
 cmp "$TMP_DIR/source.bin" "$TMP_DIR/output/nested/result.bin" ||
     fail "safe nested --out did not write beneath the CLI --dir"
 

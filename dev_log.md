@@ -1,3 +1,9 @@
+## 2026-12-07 — Narrow the Aria2 no-follow patch and expose host-test diagnostics
+
+- The host build on b38c8d696399c408422619eb0abbbda51e72eaea applied all patches and compiled Aria2 successfully, but the safe nested local-file download regression failed. The helper deleted the temporary directory without printing the captured aria2 error; print `safe.log` before failing.
+- Exact-head f24383b019dd3ac586e8a5fc102efcf440a972df rejected the broad-context `AbstractDiskWriter.cc` no-follow hunk during patch application. The same old context matches the upstream raw tag source, so narrow the two insertions to single-line anchors and retain strict unified-diff hunk-count validation.
+- Neither host workflow has established PASS. Safe nested output and symlink-sentinel tests remain unvalidated; use the next exact-head logs to diagnose them.
+
 ## 2026-12-07 — Reject symlinked Aria2 output leaves
 
 - Upstream `AbstractDiskWriter::openExistingFile` used plain `open(O_RDWR)`; `createFile` used `O_CREAT|O_TRUNC`. Both followed a symlink at the final output filename, so a pre-created download target could redirect aria2 writes outside the pinned download tree even after lexical `--out` validation.

@@ -21,21 +21,22 @@
 
 ## Active task
 
-### Finish Aria2 path confinement and continue symlink-aware review
+### Finish Aria2 host regressions, then continue symlink-aware review
 
-- The fixed daemon `--dir="$DIR_DL1"` is passed after config loading. The `PREF_DIR` initial/global/reserved flags are removed so AddUri/AddTorrent/AddMetalink request options, session restore and RPC option changes cannot replace it.
-- `PREF_OUT` and `PREF_INDEX_OUT` reject absolute paths and traversal components using `util::detectDirTraversal`; safe nested relative output names remain supported.
-- The firmware package and host workflow both use `storage-path-confinement.patch`. The malformed first hunk header was corrected to 11/10 in commit `b38c8d696399c408422619eb0abbbda51e72eaea`; its exact-head host job #47824171977 had patch application PASS and was compiling at last poll.
-- This slice adds POSIX `O_NOFOLLOW` to both `AbstractDiskWriter::openExistingFile` and `createFile`, rejecting final-component symlinks even when overwriting. Host regression writes through a pre-created output symlink to an external sentinel and expects refusal.
-- Residual scope: intermediate directory symlinks and races during parent traversal remain unaddressed. Next, inspect the exact-head host compile/download test result, then continue a careful parent-directory confinement design. Preserve torrent nested paths and session resume; do not claim full sandboxing.
+- The fixed daemon `--dir="$DIR_DL1"` is passed after config loading; `PREF_DIR` initial/global/reserved flags are removed so AddUri/AddTorrent/AddMetalink options, sessions and RPC changes cannot replace the pinned root.
+- `PREF_OUT`/`PREF_INDEX_OUT` reject absolute and traversal components while preserving safe nested relative output paths.
+- Host build #47824171977 on b38c8d696399c408422619eb0abbbda51e72eaea successfully applied patches and compiled Aria2, but the safe nested download test failed. f24383b019dd3ac586e8a5fc102efcf440a972df then failed applying the first broad-context `AbstractDiskWriter.cc` no-follow hunk.
+- Current slice narrows O_NOFOLLOW insertions to single-line anchors and prints `safe.log` on host-test failure. The next exact-head run must establish patch application, compilation and safe nested output before claiming no-follow behavior.
+- When validated, no-follow should reject final-component symlinks in existing and create/truncate opens. Intermediate directory symlinks and races during parent traversal remain separate unresolved risks. Preserve torrent nested paths and session resume; do not claim full sandboxing.
 
 ## Verification boundary
 
-- Exact SHA `d3b2dda123c283ac3bd95806253f6eecc9a48b22`: Aria2 build #47823598200 FAILED during patch apply because the first `OptionHandlerFactory.cc` hunk declared 9/8 lines but contained 11/10; corrected in commit `b38c8d696399c408422619eb0abbbda51e72eaea`. Other exact-head results: USB #47823598175 PASS, storage-file #47823598146 PASS, HTTPD #47823598151 PASS, AI handoff #47823598202 PASS, Aria identity #47823598267 PASS, process lifecycle #47823598143 PASS, MiniUPnP UDP/select/NFQUEUE #47823598176/#47823598231/#47823598254 PASS, 802.1x #47823598208 PASS and size guard #47823598168 PASS; process inventory #47823598183 and XY-C1 #47823598253 were IN_PROGRESS.
-- Exact SHA `b38c8d696399c408422619eb0abbbda51e72eaea`: Aria2 patch-application step PASS; configure/compile was IN_PROGRESS at last poll. MiniUPnP UDP/select/NFQUEUE #47824171995/#47824172014/#47824172008, AI handoff #47824172010, process lifecycle #47824172042 and 802.1x #47824171896 PASS.
-- Current head host build and leaf-symlink regression must be checked against its exact SHA; no build/test result is inferred from earlier commits.
+- Exact SHA `d3b2dda123c283ac3bd95806253f6eecc9a48b22`: Aria2 build #47823598200 FAILED at patch apply (the first `OptionHandlerFactory.cc` hunk metadata was 9/8 instead of 11/10); other exact-head checks passed except process inventory #47823598183 and XY-C1 #47823598253 still pending at the last poll.
+- Exact SHA `b38c8d696399c408422619eb0abbbda51e72eaea`: Aria2 run #47824171977 applied patches and compiled successfully, then failed in the safe nested output test; `safe.log` was not printed. MiniUPnP UDP/select/NFQUEUE #47824171995/#47824172014/#47824172008, AI handoff #47824172010, process lifecycle #47824172042 and 802.1x #47824171896 PASS.
+- Exact SHA `f24383b019dd3ac586e8a5fc102efcf440a972df`: Aria2 run #47824941671 FAILED during patch application at the first `AbstractDiskWriter.cc` hunk; configure/compile/test were skipped. Other exact-head jobs were still in progress at last poll.
+- Current head run must be inspected against its exact SHA. No Aria2 host regression is PASS yet.
 - L3: NOT VERIFIED — no complete current MIPS/uClibc firmware/TRX artifact evidence.
-- L4: NOT VERIFIED — no physical router validation. USB/exFAT/NTFS-3G permission semantics and intermediate-directory symlink races remain open.
+- L4: NOT VERIFIED — no physical router validation; intermediate-directory symlink and parent traversal races are not addressed.
 
 # Cross-session execution mandate
 
