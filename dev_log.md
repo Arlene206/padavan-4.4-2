@@ -3,7 +3,7 @@
 - `make_ta_tc2()` previously let OpenVPN write directly to the final `ta.key` / `stc2.key` path. A process termination or power loss during generation could leave a non-empty truncated key that later startups treat as a valid existing key.
 - Generate each new static secret in an exclusive private sibling directory, require non-empty output, set mode 0600 before publication, revalidate the destination identity, and publish using target-only rename. A concurrently created destination is retained; failed/partial output is removed with the stage.
 - Add caller-level regressions for partial generator output and a destination replacement during generation, asserting the raced file survives and no certificate staging directory leaks.
-- Parent main: `176ed084630dbc512c89303c05976584b331fa5e`. Exact-head OpenVPN Actions and XY-C1 firmware Build/TRX/artifact validation remain pending for this source change. No local shell tests or firmware build were run in this GitHub-only session. Hardware L4 remains NOT VERIFIED.
+- Parent main: `176ed084630dbc512c89303c05976584b331fa5e`. OpenVPN certificate workflow #47943429362 PASS on exact validation SHA `9514dc8bf8f8811c70db9bbc7794efc5a4cf72ef`, covering partial generator output and raced destination replacement. XY-C1 #47942816604 remains pending Build/TRX/artifact on product-source SHA `d93193f9f4d77175233f36ac01748b3b69b1b132`. No local shell tests or firmware build were run in this GitHub-only session. Hardware L4 remains NOT VERIFIED.
 
 ---
 
