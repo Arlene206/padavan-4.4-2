@@ -640,7 +640,7 @@
 +          fp_ = fdopen(fd, mode);
 +          if (!fp_) {
 +            const int errNum = errno;
-+            close(fd);
++            ::close(fd);
 +            errno = errNum;
 +          }
 +        }
