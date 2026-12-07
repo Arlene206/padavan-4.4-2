@@ -264,7 +264,7 @@ for marker in ("missing client stage", "missing server stage",
             f"FRP config regression omits invalid-stage rollback guard ({marker})")
 cron_test = (ROOT / "trunk/user/frp/tests/frp_crontab.sh").read_text()
 for marker in ("frp_start", "frp_close", "operator", "path-traversal",
-               "symlink crontab", "atomic rename failure", "target directory race", "mode 0600",
+               "symlink crontab", "atomic rename failure", "mode 0600",
                 "FRP crontab publisher rejects a directory race: PASS",
                "FRP script runner rejects symlink and non-regular targets: PASS",
                "failed start script", "overlong username", "Removing a missing watchdog",

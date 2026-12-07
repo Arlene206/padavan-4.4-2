@@ -1,6 +1,6 @@
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`. Develop on `main` only. Parent main: `e31fc31243ee16069dddafebde8fa23dca96fcb0`; the current FRP target-only publication change is not yet committed at handoff authoring time.
+- Repository: `Arlene206/padavan-4.4-2`. Develop on `main` only. Main before this checker-contract repair: `6a3c45e9ae765d56f1f89821e48b46a001f9b367`; the FRP target-only publisher and its caller-level regression are already committed on that parent. This follow-up changes only the static checker, development log and handoff.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify or develop from it. Legacy PR #1 is closed and unmerged.
 - Recent source slices on main: `ef8b517c` PID-scoped Optware stage; `c1c97939` fail-closed RWFS erase while UBI remains attached; `d8fbae27` atomic `/home/admin` publication/rollback; `752f0baa` staged-link directory-race guard; `6e0624e1` rollback-test mock repair; `d00fd1c2` original host localtime restoration across Optware lifecycle.
 - `e31fc312` is a docs/CI-only successor: it repaired the Storage workflow's stale teardown assertion and rotated 100 old development-log records to part-067. Product source remains `d00fd1c2`.
@@ -8,7 +8,7 @@
 
 ## Active task
 
-### FRP managed-crontab target-only publication — implemented in this slice; exact-head CI pending
+### FRP managed-crontab target-only publication — caller regression PASS; static-checker contract repaired; exact-head rerun pending
 
 `frp_manage_watchdog_cron()` validated its crontab destination, built a private same-filesystem stage, then published with plain `mv -f "$frp_cron_tmp" "$frp_cron_file"`. If a directory appears at the destination after preflight, `mv` treats it as a destination container and can succeed by moving the staged cron content inside it. The function would report success while the managed watchdog line is absent at the configured crontab path.
 
@@ -21,12 +21,12 @@ Files changed:
 - `dev_log.md`
 - this handoff
 
-Parent exact-head verification:
-- AI handoff #47939448753 completed SUCCESS on `e31fc31243ee16069dddafebde8fa23dca96fcb0`.
-- Storage hotplug #47939449015 completed SUCCESS on `e31fc31243ee16069dddafebde8fa23dca96fcb0`, including the repaired Optware teardown caller contract and BusyBox 1.24.2 ash startup/teardown checks.
-- Process inventory/lifecycle #47938650435 completed SUCCESS on product-source SHA `d00fd1c23afac201f87169f303d71e0ad11a7bba`.
-- XY-C1 firmware validation #47938650432 was still IN_PROGRESS on product-source SHA `d00fd1c23afac201f87169f303d71e0ad11a7bba`. RWFS integration checks passed; Build, TRX verification and artifact upload had not all been confirmed. L3 remains unclaimed.
-- Earlier Storage check #47938650343 on `d00fd1c2` passed Optware shell syntax, host regressions and BusyBox 1.24.2 ash build/lifecycle checks, then failed in a stale broad workflow assertion expecting `rm -f "$localtime_link"`. The corrected workflow in `e31fc312` passed in #47939449015.
+Exact-head verification:
+- AI handoff #47940362035 completed SUCCESS on `6a3c45e9ae765d56f1f89821e48b46a001f9b367`.
+- Process inventory/lifecycle #47940362154 completed SUCCESS on `6a3c45e9ae765d56f1f89821e48b46a001f9b367`.
+- FRP lifecycle #47940362029 on `6a3c45e9ae765d56f1f89821e48b46a001f9b367`: every shell syntax check and functional regression passed, including the new managed-crontab directory-race test. The final source checker failed only because it redundantly required the generic words `target directory race`; it already checks the exact pass marker `FRP crontab publisher rejects a directory race: PASS` and the production `mv -fT` call. This checker-only follow-up removes the stale generic marker; rerun FRP on this new SHA.
+- XY-C1 firmware validation #47940362230 is IN_PROGRESS on `6a3c45e9ae765d56f1f89821e48b46a001f9b367`, currently during ccache setup. Firmware integration checks, Build XY-C1, TRX verification and artifact upload have not completed. L3 remains unclaimed.
+- Storage hotplug #47939449015 completed SUCCESS on docs/CI SHA `e31fc31243ee16069dddafebde8fa23dca96fcb0`, including the repaired Optware teardown caller contract and BusyBox 1.24.2 ash startup/teardown checks. Product source remains `d00fd1c23afac201f87169f303d71e0ad11a7bba`.
 
 ### Optware host localtime lifecycle preservation — implemented; L2 Actions pass; firmware L3 pending
 
@@ -65,9 +65,9 @@ The target is BusyBox ash/uClibc on XY-C1. Check applet options against the repo
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and exact-head Actions attached to the new commit. Inspect FRP lifecycle steps for the `frp_crontab.sh` directory-race regression and `check_frp_lifecycle.py`; fix any real failure.
-2. Poll XY-C1 #47938650432 on product source `d00fd1c2` for Build, TRX and artifact completion. Record the exact source SHA. Do not claim L3 while any required step is pending or failed.
-3. Continue P2 review on distinct privileged storage/configuration writers. Do not repeat the FRP paired-config race fix or this cron-leaf fix.
+1. Fetch live main and the exact-head FRP/AI/Process Actions for this checker-only commit. Confirm FRP #47940362029 no longer fails on the obsolete generic marker and all existing caller tests remain PASS.
+2. Poll XY-C1 #47940362230 on product-source SHA `6a3c45e9ae765d56f1f89821e48b46a001f9b367` for firmware integration, Build, TRX and artifact completion. Record exact source SHA; do not claim L3 while any required step is pending or failed.
+3. Continue P2 review on distinct privileged storage/configuration writers. Do not repeat the FRP paired-config race fix or the current cron-leaf fix.
 
 ## Cross-session execution mandate
 

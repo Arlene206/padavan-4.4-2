@@ -1,3 +1,12 @@
+## 2026-12-08 07:04 CST (UTC+8) — Align FRP checker with the caller-level directory-race regression
+
+- Exact-head FRP run #47940362029 on `6a3c45e9ae765d56f1f89821e48b46a001f9b367` ran every shell syntax check and functional regression successfully, including `Run FRP managed crontab regression`. It then failed only in `scripts/check_frp_lifecycle.py`: the generic marker list required the literal phrase `target directory race`, while the strong exact marker `FRP crontab publisher rejects a directory race: PASS` and the production `mv -fT` assertion were already present.
+- Remove the redundant generic phrase from the checker list; retain the exact caller-level PASS marker and exact `mv -fT "$frp_cron_tmp" "$frp_cron_file"` source contract. No production code or regression behavior changes in this checker-only repair.
+- On parent SHA `6a3c45e9ae765d56f1f89821e48b46a001f9b367`: AI handoff #47940362035 PASS; Process inventory/lifecycle #47940362154 SUCCESS; FRP #47940362029 FAIL only at the stale checker marker above. XY-C1 #47940362230 remains IN_PROGRESS during cache setup; RWFS checks, Build, TRX verification and artifact upload are still pending. Exact-head FRP rerun and XY-C1 completion remain required; L3 is not claimed.
+- This GitHub-only session did not execute shell tests locally. Hardware L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-08 07:00 CST (UTC+8) — Reject FRP watchdog publication into a raced directory
 
 - `frp_manage_watchdog_cron()` validated that the crontab leaf was absent or a safe regular file, but published its private staged entry with plain `mv -f`. A directory appearing at the leaf between validation and rename is treated as a destination container: the command can return success after moving `entry` inside the directory, leaving the watchdog absent at its configured path.
