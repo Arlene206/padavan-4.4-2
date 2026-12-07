@@ -1,11 +1,14 @@
+# SESSION HANDOFF
+
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; all development remains on `main`. Current parent for this slice: `e8a105804177b8dfaf45cb7b779ce3a0bc104c70` (`Correct Aria startup test ordering for identity selection`).
-- Only non-main branch: immutable archival `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; sentinel checked; never modify/delete. PR #1 is closed/unmerged historical AliDDNS work.
-- Transmission config uses pinned FD5, mode-0700 enforcement with effective `stat`, initial recursive owner transfer to `nobody` before strict tree validation, safe `resume`/`torrents`/`blocklists` creation, no-follow settings leaf, pinned log FD3, and config-confined PID file. On exact previous main `6b2a81...`: USB #47805928712, Transmission identity #47805928804, Process lifecycle #47805928682, Process inventory #47805928597 and HTTPD #47805928574 passed; XY-C1 #47805928564 was still building at last inspection.
-- Aria latest concurrent work `1c48ef4...` + `e8a105804177b8dfaf45cb7b779ce3a0bc104c70`: pin config/download directories, enforce config mode/owner, strictly validate config tree, migrate settings/session/log operations to descriptor-based applet, and repair its source-order test so identity selection precedes managed-root validation. Exact-head USB #47807736292 and Process inventory #47807736192 were in progress at last inspection.
-- Filesystem compatibility concern: `automount.sh` mounts VFAT/exFAT and NTFS-3G fallback with `umask=0`; this may not permit per-directory 0700 ownership/mode semantics. NTFS-3G fallback does not enable `permissions` or user-mapping. Keep runtime `stat` fail-closed; ANTFS/UFSD semantics are unverified.
-- No local repository checkout, target MIPS/uClibc toolchain or physical router is available. No current L3/L4 firmware claims.
+- Repository: `Arlene206/padavan-4.4-2`; current main parent for this slice: `6723889c688f8195a8c30998adbef618324acb83`. All development remains on `main`.
+- Only non-main branch: frozen archival `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; sentinel checked; never modify/delete. PR #1 is closed/unmerged legacy AliDDNS work.
+- Transmission config: pinned FD5, mode-0700 effective-stat check, initial recursive owner transfer to `nobody` before strict validation, private `resume`/`torrents`/`blocklists`, no-follow settings leaf, pinned log FD3 and config-confined PID. Commit `d8dff8e...` adds a host chmod-success/no-op test for Transmission.
+- Aria commits `1c48ef4...`, `e8a105...`, `257bdee...` and `6723889c688f8195a8c30998adbef618324acb83`: pin config/download roots, enforce private mode/ownership, validate tree, use descriptor-safe config/session/log operations, pin `HOME`/`XDG_CACHE_HOME` to config FD7, and explicitly pin IPv4/IPv6 DHT files beneath `.cache/aria2`. aria2 1.37.0 creates the parent directory when saving DHT tables; do not remove the explicit protected paths.
+- Exact parent `6723889c688f8195a8c30998adbef618324acb83` Actions: USB #47808750809 queued; Process lifecycle inventory #47808470949 PASS; Transmission identity #47808470940 PASS; Process lifecycle regression #47808470958 and XY-C1 #47808470803 were pending/in progress at last check. Earlier `fc1fb05...` USB #47808470737 was still in the BusyBox ash/Optware step. Exact `d8dff8e...`: Process inventory #47808140857, HTTPD #47808141115, AI handoff #47808140996 PASS; USB #47808140921 CANCELLED.
+- Filesystem compatibility concern: `automount.sh` mounts VFAT/exFAT and NTFS-3G fallback with `umask=0`; NTFS-3G fallback does not enable `permissions` or user mapping. Retain fail-closed `stat` checks; ANTFS/UFSD behavior unverified on target.
+- No local checkout, MIPS/uClibc toolchain or physical router. Do not claim L3/L4 without exact artifact/hardware evidence.
 
 ## Historical completed source slice
 
@@ -17,20 +20,20 @@
 
 ## Active task
 
-### Verify removable-filesystem config privacy and preserve fail-closed behavior
+### Test chmod-no-op behavior in both Transmission and Aria
 
-- Parent main: `e8a105804177b8dfaf45cb7b779ce3a0bc104c70`. Current Transmission and Aria code rejects config directories unless `chmod 700` is reflected by `stat`. Do not remove or relax this gate.
-- `automount.sh` uses `umask=0` for VFAT, kernel exFAT, and NTFS-3G fallback. These mount-wide permission models may make chmod a successful no-op; proprietary ANTFS/UFSD behavior needs target confirmation.
-- This slice extends `storage_app_start_status.sh`: a chmod stub reports success but leaves the Transmission config directory at 0777; Transmission must fail before daemon launch. Both POSIX sh and optional BusyBox ash use the same fixture. Test-only; production behavior remains unchanged.
-- No local shell execution is available. Exact-head USB Actions are the acceptance gate. After this regression, decide how Transmission/Aria persistent private state can work on non-POSIX media (e.g. separate persistent private config storage) without weakening the trust boundary.
-- Continue the Transmission persistence audit: resume/session files, torrent metadata, blocklists and PID-file lifecycle, including restart/stop and settings overrides that may redirect security-sensitive paths.
+- Both launchers enforce `chmod 700 "$DIR_CFG"` and verify the effective mode using `stat`; if the storage driver leaves the directory at 0777, startup must fail before daemon launch.
+- Shared fixture simulates chmod returning success while the config directory remains 0777. Transmission coverage was committed in `d8dff8e...`; this slice adds the analogous Aria regression using the same POSIX/BusyBox runner.
+- Never relax the private-mode gate to accommodate FAT-like filesystems. `automount.sh` mounts VFAT, kernel exFAT and NTFS-3G fallback with `umask=0`; proprietary ANTFS/UFSD semantics still need target confirmation.
+- No local shell execution is available. Exact-head USB Actions must exercise both apps under POSIX sh and BusyBox ash. Then decide whether private persistent state must live outside removable FAT-like media or those services should reject unsupported filesystems.
+- Continue Transmission resume/torrent/blocklist/PID persistence and Aria session/DHT state review, including configuration-controlled path overrides.
 
 ## Verification boundary
 
-- L1: source review and static fixture-structure validation only; no local shell execution.
-- L2: exact-head USB test pending; parent USB #47807736292 and Process inventory #47807736192 were in progress at last inspection.
-- L3: NOT VERIFIED — no complete target MIPS/uClibc firmware/TRX for current source.
-- L4: NOT VERIFIED — no physical-router validation.
+- L1: source review plus static fixture structure checks only; no local shell execution.
+- L2: exact-head USB test pending for the Aria no-op case; parent USB #47808750809 was queued at last inspection.
+- L3: NOT VERIFIED — no complete target MIPS/uClibc firmware/TRX result for current source.
+- L4: NOT VERIFIED — no physical router validation.
 
 # Cross-session execution mandate
 
@@ -42,7 +45,7 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head USB storage and Process inventory runs for this slice. If USB fails, read the failed job log and repair the first causal failure; verify both POSIX sh and BusyBox ash paths.
-2. Revisit VFAT, kernel exFAT, NTFS-3G, ANTFS and UFSD permission semantics on target. Maintain fail-closed mode enforcement; determine whether private persistent configuration must live outside removable FAT-like media.
-3. Finish Transmission resume/session, torrent metadata, blocklist and PID-file persistence audit. Verify restart/stop and custom-setting path behavior; add focused regressions for confirmed gaps. Keep main-only, one complete tree/commit per slice, `force:false` plus expected SHA, and frozen backup unchanged.
+1. Inspect exact-head USB, Process lifecycle/inventory, Transmission identity, HTTPD and XY-C1 Actions. USB must run both chmod-no-op regressions under POSIX sh and BusyBox ash; diagnose the first causal failure from job logs.
+2. Keep permission checks fail-closed. Confirm target behavior for VFAT, exFAT, NTFS-3G, ANTFS and UFSD; determine whether private persistent state must be separated from removable media.
+3. Continue Transmission resume/torrent/blocklist/PID and Aria session/DHT persistence checks, including custom configuration paths and restart/stop. Maintain main-only atomic tree/commit updates with `force:false` and expected SHA; preserve frozen backup.
 

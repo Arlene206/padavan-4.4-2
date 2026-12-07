@@ -1,3 +1,11 @@
+## 2026-12-07 — Add Aria chmod-no-op fail-closed regression
+
+- Parent `6723889c688f8195a8c30998adbef618324acb83`: USB #47808750809 was queued; Process inventory #47808470949 and Transmission executable identity #47808470940 passed; Process lifecycle regression #47808470958 and XY-C1 #47808470803 were still in progress at last check.
+- Extend the shared host launcher test with an Aria case where chmod returns success while config mode remains 0777. Aria must fail before invoking aria2c, complementing the Transmission regression already committed in `d8dff8e...`.
+- Test-only change; exact-head USB/POSIX sh and BusyBox ash validation pending. No firmware L3 or router L4 claim.
+
+---
+
 ## 2026-12-07 — Test Transmission fail-closed behavior when chmod is ineffective
 
 - Main parent `e8a105804177b8dfaf45cb7b779ce3a0bc104c70` includes Aria persistent-state hardening and its source-order repair. Exact-head USB #47807736292 and Process inventory #47807736192 were in progress; previous `6b2a81...` USB, Transmission identity, Process lifecycle/inventory and HTTPD runs passed.

@@ -1176,6 +1176,27 @@ run_aria_config_tree_validation_failure()
 		{ echo "Aria did not lock config ownership before strict validation" >&2; exit 1; }
 }
 run_aria_config_tree_validation_failure
+run_aria_config_mode_noop_failure()
+{
+	failure_root="$TMP_DIR/aria-config-mode-noop"
+	mkdir -p "$failure_root/config" "$TMP_DIR/Downloads"
+	: > "$failure_root/config/incomplete.lst"
+	chmod 777 "$failure_root/config"
+	sed -e "s|SVC_PATH=\"/usr/bin/aria2c\"|SVC_PATH=\"$STUB_DIR/aria2c\"|" \\
+	    -e "s|DIR_LINK=\"/mnt/aria\"|DIR_LINK=\"$failure_root\"|" \\
+	    "$ARIA_START_STATUS_SRC" > "$TMP_DIR/aria-config-mode-noop.sh"
+	marker="$failure_root/start-invoked"
+	if run_launcher "$TMP_DIR/aria-config-mode-noop.sh" 0 0 0 0 "$marker" "" "" "" 0 0 0 "" "" "" "" 0 1 "" 0 auto 0 0 "" 1; then
+		echo "Aria started although the mounted config directory remained mode 0777 after chmod 0700" >&2
+		exit 1
+	fi
+	[ ! -e "$marker" ] || { echo "Aria launched when the removable filesystem ignored config chmod" >&2; exit 1; }
+	[ "$(stat -c '%a' "$failure_root/config")" = 777 ] || {
+		echo "The Aria chmod-noop fixture did not preserve the simulated mount-wide directory mode" >&2
+		exit 1
+	}
+}
+run_aria_config_mode_noop_failure
 assert_aria_rpc_secret()
 {
 	config_file=$1
