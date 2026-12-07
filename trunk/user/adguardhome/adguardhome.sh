@@ -796,12 +796,15 @@ adg_process_identity() {
   fi
 
   [ -L "$adg_identity_dir/exe" ] || return 2
-  adg_identity_exe=$(readlink "$adg_identity_dir/exe" 2>/dev/null) || {
+  # BusyBox builds this firmware with STAT and %N enabled but no READLINK applet.
+  # stat renders both the procfs symlink path and its target.
+  adg_identity_exe=$(stat -c '%N' "$adg_identity_dir/exe" 2>/dev/null) || {
     [ -d "$adg_identity_dir" ] || return 1
     return 2
   }
   case "$adg_identity_exe" in
-    "$ADG_EXECUTABLE"|"$ADG_EXECUTABLE (deleted)") ;;
+    "'$adg_identity_dir/exe' -> '$ADG_EXECUTABLE'"|
+    "'$adg_identity_dir/exe' -> '$ADG_EXECUTABLE (deleted)'") ;;
     *) return 1 ;;
   esac
 
@@ -835,7 +838,7 @@ adg_process_identity() {
 
   # start_time is unchanged by execve(); confirm /proc/PID/exe still names
   # the same image after argv validation, not merely the same process generation.
-  adg_identity_recheck_exe=$(readlink "$adg_identity_dir/exe" 2>/dev/null) || {
+  adg_identity_recheck_exe=$(stat -c '%N' "$adg_identity_dir/exe" 2>/dev/null) || {
     [ -d "$adg_identity_dir" ] && return 2
     return 1
   }

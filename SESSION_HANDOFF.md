@@ -3,17 +3,16 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Live `main` immediately before this atomic SQM state-lifecycle fix: `83247cda9e3e5c32a3a9bebb4ddd5ca82d1ef362`; the current product-source baseline includes the concurrent FRP executable-identity correction.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (verified unchanged; never modify).
-- Root `dev_log.md` had 92 dated entries before this commit and will have 93 after it; the 120-entry rotation ceiling is not near.
-- All changes use the GitHub Git data API. No local checkout/compiler is available; local shell tests and firmware compilation are NOT RUN.
+- Live `main` immediately before this AdGuardHome compatibility fix: `23d0e20837d5f76dc11ba98cd8648b86a0a46b05`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (unchanged; never modify).
+- Root `dev_log.md` had 93 dated records before this commit and will have 94 after it.
+- No local checkout/compiler is available; local shell tests and firmware builds are NOT RUN.
 
 ## Active task
 
-- SQM QoS startup had a confirmed recovery-state gap: `start-sqm` changed qdiscs before persisting the stop-state snapshot; if partial startup cleanup failed, its status was ignored and the marker was deleted.
-- This atomic slice changes `write_state_file()` to write a complete mode-0600 snapshot through a bounded exclusive sibling temp + `mv -fT`, and publish it before `sqm_start()`. A failed state write now aborts before kernel changes. Failed-start rollback deletes the marker only on successful cleanup; failed cleanup retains it for later serialized stop/restart.
-- Regressions cover atomic write/rename failures preserving the previous complete snapshot, temp-name collisions, write-before-start ordering, failed rollback marker retention, and production source contracts. Exact-SHA Actions for the resulting commit are pending; no local execution is claimed.
-- AliDDNS checker correction `9b6f1d54607ae26b8b9ffcbb0924667d491254d8` passed AliDDNS run #47733391480 and AI handoff run #47733391374. Its older stale-checker failure on `fd7766e` is superseded.
+- AdGuardHome process identity had two external `readlink /proc/PID/exe` calls despite the XY-C1 BusyBox configuration disabling `CONFIG_READLINK`; this makes otherwise-live daemon identity checks UNKNOWN on firmware. Replaced them with enabled BusyBox `stat -c '%N'`, preserving exact procfs link path/target matching and second-sample execve race detection.
+- Updated the host regression to simulate BusyBox stat output, assert the applet config, fail if production calls shell readlink, and cover PID reuse plus executable-symlink replacement between samples. Exact-head validation is pending.
+- The preceding SQM lifecycle change `e4378e8440519a4de3d24ec61c94d481f4702d86` passed its dedicated SQM run #47734468453. A checker-only SQM contract repair `23d0e20837d5f76dc11ba98cd8648b86a0a46b05` fixed the stale rollback-order assertion; Process #47734850971 and XY-C1 #47734851999 reruns were in progress at last inspection.
 
 ## Completed engineering slices
 
@@ -29,10 +28,9 @@
 
 ## Verification boundary
 
-- AliDDNS signed API transport #47733391480 and AI handoff docs #47733391374: **PASS** on exact SHA `9b6f1d54607ae26b8b9ffcbb0924667d491254d8`.
-- On exact source SHA `83247cda9e3e5c32a3a9bebb4ddd5ca82d1ef362`: Process lifecycle inventory #47733538894 **PASS**; FRP asynchronous startup #47733538809 **PASS**; HTTPD #47733538773 **PASS**.
-- XY-C1 Firmware Validation #47733538788 was **IN_PROGRESS** on `83247cda9e3e5c32a3a9bebb4ddd5ca82d1ef362` at last inspection; Build was still running and TRX/artifact completion was not confirmed. This is not an L3 PASS.
-- The new SQM source/checker/test commit needs exact-head SQM QoS and applicable Process/AI/XY validation. No local shell run or local MIPS build was performed. Firmware L3 requires Build, TRX and non-empty artifact upload on one exact production SHA; physical-router L4 remains NOT VERIFIED.
+- SQM QoS lifecycle #47734468453, AI handoff #47734468501 and Process lifecycle inventory #47734468472: **PASS** on `e4378e8440519a4de3d24ec61c94d481f4702d86`.
+- Process lifecycle #47734468502 and XY-C1 #47734468538 failed on `e4378e8` because a shared firmware-update checker expected a standalone `sqm_stop` call. Checker-only follow-up `23d0e20837d5f76dc11ba98cd8648b86a0a46b05` updated the assertion; Process #47734850971 and XY-C1 #47734851999 were running on that SHA at the last check.
+- The AdGuardHome BusyBox-stat identity replacement needs exact-head process-identity validation. No local shell test, MIPS build or physical-router test was run. Firmware L3 requires same-SHA Build + TRX + non-empty artifact; L4 remains NOT VERIFIED.
 
 ## Cross-session execution mandate
 
@@ -44,17 +42,15 @@ The checkpoint is mandatory; a document edit is conditional. Before context exha
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and frozen backup refs; verify the backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-2. Inspect the exact-head SQM QoS and AI handoff Actions for the resulting commit. Diagnose any failed state-writer, startup-order or source-contract step from job logs.
-3. Revisit XY-C1 #47733538788 and any Process run attached to `83247cda9e3e5c32a3a9bebb4ddd5ca82d1ef362`; pending firmware work does not block independent changes.
-4. Continue a distinct caller-backed defect from the live roadmap. Use one complete Git tree + commit and non-forced expected-SHA main update per logical slice, then inspect Actions for the exact resulting SHA.
-5. Update handoff facts only when materially changed; do not claim local shell/firmware or physical-router results without evidence.
+1. Fetch live `main` and frozen backup; verify backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+2. Inspect exact-head AdGuardHome process-identity, Process lifecycle and XY-C1 Actions for this commit; diagnose any deterministic failure from the logs.
+3. Check Process #47734850971 and XY-C1 #47734851999 on `23d0e208`; they were still running at last inspection.
+4. Continue another distinct caller-backed stability/security defect with a full atomic Git tree/commit and expected-SHA non-forced update.
+5. Do not claim local tests, firmware L3 or router L4 without evidence.
 
 ## Recent main-branch Actions
 
-#47733391480 AliDDNS signed API transport security regression: completed/success on `9b6f1d54607ae26b8b9ffcbb0924667d491254d8`.
-#47733391374 AI handoff documentation contract: completed/success on `9b6f1d54607ae26b8b9ffcbb0924667d491254d8`.
-#47733538894 Process lifecycle inventory: completed/success on `83247cda9e3e5c32a3a9bebb4ddd5ca82d1ef362`.
-#47733538809 FRP asynchronous startup lifecycle regression: completed/success on `83247cda9e3e5c32a3a9bebb4ddd5ca82d1ef362`.
-#47733538773 HTTPD Authentication and Security Regression: completed/success on `83247cda9e3e5c32a3a9bebb4ddd5ca82d1ef362`.
-#47733538788 XY-C1 Firmware Validation: in_progress on `83247cda9e3e5c32a3a9bebb4ddd5ca82d1ef362`; Build still running, TRX/artifact not verified.
+#47734468453 SQM QoS lifecycle: PASS on `e4378e8440519a4de3d24ec61c94d481f4702d86`.
+#47734468501 AI handoff docs and #47734468472 Process inventory: PASS on `e4378e8440519a4de3d24ec61c94d481f4702d86`.
+#47734468502 Process lifecycle and #47734468538 XY-C1: stale firmware-update/SQM checker assertion failed on `e4378e8`; XY build gate was not reached.
+#23d0e208 checker-only SQM assertion repair: Process #47734850971 and XY-C1 #47734851999 were in progress at last check.

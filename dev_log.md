@@ -1,3 +1,12 @@
+## 2026-12-07 — Remove disabled BusyBox readlink dependency from AdGuardHome identity
+
+- The XY-C1 BusyBox configuration explicitly sets `# CONFIG_READLINK is not set`, while `CONFIG_STAT=y` and `CONFIG_FEATURE_STAT_FORMAT=y` are enabled. AdGuardHome's process-identity helper still invoked the missing external `readlink` applet twice for `/proc/PID/exe`, making a live daemon appear UNKNOWN on target firmware.
+- Replaced both executable-path samples with BusyBox `stat -c '%N'` and strict matching of the procfs symlink name plus executable target, including the existing `(deleted)` image case. The second sample still rejects execve races, and start_time samples still reject PID reuse.
+- Reworked the host regression to emulate BusyBox's `%N` output, assert the firmware applet configuration, fail if production calls shell `readlink`, and inject PID-reuse and executable-symlink changes between the two samples.
+- Parent main SHA: `23d0e20837d5f76dc11ba98cd8648b86a0a46b05`. Exact-head AdGuardHome process-identity, Process and XY validation are required. No local shell execution or firmware build was available; L3/L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Preserve SQM recovery state across partial startup failure
 
 - SQM previously ran `sqm_start()` before writing its stop-state snapshot. If startup partially changed qdiscs and returned failure, a failed `sqm_stop()` was ignored and the state file was still deleted, leaving residual shaping state without the metadata required by later stop/restart operations.

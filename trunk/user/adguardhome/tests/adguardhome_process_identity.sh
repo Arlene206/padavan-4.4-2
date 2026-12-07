@@ -65,44 +65,93 @@ readlink() {
   /usr/bin/readlink "$@"
 }
 
-[ "$(adg_process_identity 123)" = 90 ] || fail "stable process identity was not accepted"
-write_stat 123 90
+# The firmware deliberately omits the readlink applet but includes stat -c %N.
+grep -qx '# CONFIG_READLINK is not set' "$ROOT/trunk/configs/boards/busybox.config" ||
+  fail "test no longer targets firmware without the readlink applet"
+grep -qx 'CONFIG_STAT=y' "$ROOT/trunk/configs/boards/busybox.config" ||
+  fail "firmware stat applet is not enabled"
+grep -qx 'CONFIG_FEATURE_STAT_FORMAT=y' "$ROOT/trunk/configs/boards/busybox.config" ||
+  fail "firmware stat format support is not enabled"
+identity_source=$(sed -n '/^adg_process_identity() {$/,/^}/p' "$SCRIPT")
+printf '%s\n' "$identity_source" | grep -Fq "stat -c '%N'" ||
+  fail "process identity does not use BusyBox stat symlink rendering"
+if printf '%s\n' "$identity_source" | grep -q readlink; then
+  fail "production identity function still depends on the disabled readlink applet"
+fi
+
+# Host GNU stat formats %N differently; emulate the firmware BusyBox output.
+# This test shim resolves only the fixture symlink; production must not invoke
+# the disabled applet.
+readlink() {
+  : > "$TMP_DIR/readlink-called"
+  return 127
+}
+stat() {
+  if [ "$#" -eq 3 ] && [ "$1" = "-c" ] && [ "$2" = "%N" ] &&
+     [ "$3" = "$ADG_PROC_ROOT/123/exe" ]; then
+    adg_exe_lookups=$(cat "$ADG_TEST_EXE_LOOKUP_COUNT") || return 2
+    adg_exe_lookups=$((adg_exe_lookups + 1))
+    printf '%s\n' "$adg_exe_lookups" > "$ADG_TEST_EXE_LOOKUP_COUNT"
+    if [ "${ADG_TEST_REUSE_DURING_EXE_LOOKUP:-0}" = 1 ] &&
+       [ ! -e "$ADG_TEST_REUSE_TRIGGERED" ]; then
+      : > "$ADG_TEST_REUSE_TRIGGERED"
+      write_stat 123 91
+    fi
+    if [ "${ADG_TEST_EXEC_CHANGE_AFTER_FIRST:-0}" = 1 ] &&
+       [ "$adg_exe_lookups" -gt 1 ]; then
+      ln -sfn "$TMP_DIR/replacement/AdGuardHome" "$ADG_PROC_ROOT/123/exe" || return 2
+    fi
+    adg_exe_target=$(/usr/bin/readlink "$3") || return 2
+    printf "'%s' -> '%s'\n" "$3" "$adg_exe_target"
+    return 0
+  fi
+  command stat "$@"
+}
+
 ADG_TEST_REUSE_TRIGGERED="$TMP_DIR/reuse-triggered"
 ADG_TEST_EXE_LOOKUP_COUNT="$TMP_DIR/exe-lookup-count"
 printf '0\n' > "$ADG_TEST_EXE_LOOKUP_COUNT"
+mkdir -p "$TMP_DIR/replacement"
+: > "$TMP_DIR/replacement/AdGuardHome"
 export ADG_TEST_REUSE_TRIGGERED ADG_TEST_EXE_LOOKUP_COUNT
+
+[ "$(adg_process_identity 123)" = 90 ] || fail "stable process identity was not accepted"
+write_stat 123 90
 ADG_TEST_REUSE_DURING_EXE_LOOKUP=1
 export ADG_TEST_REUSE_DURING_EXE_LOOKUP
+printf '0\n' > "$ADG_TEST_EXE_LOOKUP_COUNT"
 if adg_process_identity 123 >/dev/null; then
-  fail "PID reuse during executable lookup was accepted"
+  fail "PID reuse during executable stat was accepted"
 else
   status=$?
 fi
 [ "$status" -eq 1 ] || fail "PID reuse returned $status instead of replaced-identity status 1"
 [ -e "$ADG_TEST_REUSE_TRIGGERED" ] || fail "PID reuse injection did not run"
-[ "$(cat "$ADG_PROC_ROOT/123/stat" | awk '{print $NF}')" = 91 ] ||
+[ "$(awk '{print $NF}' "$ADG_PROC_ROOT/123/stat")" = 91 ] ||
   fail "PID-reuse start_time fixture was not installed"
 
-# execve() keeps PID start_time constant. Switch the reported executable only
-# for the final readlink after argv validation and require the mixed scan to fail.
+# execve() retains PID start_time. Change the procfs symlink before its second
+# stat sample and require the identity recheck to reject the replacement image.
 write_stat 123 92
 ADG_TEST_REUSE_DURING_EXE_LOOKUP=0
 ADG_TEST_EXEC_CHANGE_AFTER_FIRST=1
 export ADG_TEST_REUSE_DURING_EXE_LOOKUP ADG_TEST_EXEC_CHANGE_AFTER_FIRST
 printf '0\n' > "$ADG_TEST_EXE_LOOKUP_COUNT"
 if adg_process_identity 123 >/dev/null; then
-  fail "execve during argv validation was accepted with an unchanged start_time"
+  fail "execve during argv validation was accepted with unchanged start_time"
 else
   status=$?
 fi
 [ "$status" -eq 1 ] || fail "execve race returned $status instead of identity mismatch status 1"
-[ "$(cat "$ADG_TEST_EXE_LOOKUP_COUNT")" -eq 2 ] || fail "final executable recheck did not run"
-echo "AdGuardHome rechecks executable path after argv validation to reject execve races: PASS"
-[ "$(cat "$ADG_PROC_ROOT/123/stat" | awk '{print $NF}')" = 92 ] ||
+[ "$(cat "$ADG_TEST_EXE_LOOKUP_COUNT")" -eq 2 ] || fail "final executable stat recheck did not run"
+[ "$(awk '{print $NF}' "$ADG_PROC_ROOT/123/stat")" = 92 ] ||
   fail "execve-race start_time fixture was not installed"
 ADG_TEST_EXEC_CHANGE_AFTER_FIRST=0
+ln -sfn "$ADG_EXECUTABLE" "$ADG_PROC_ROOT/123/exe"
 write_stat 123 91
 export ADG_TEST_EXEC_CHANGE_AFTER_FIRST
+[ ! -e "$TMP_DIR/readlink-called" ] || fail "production process identity invoked readlink"
+echo "AdGuardHome process identity uses BusyBox stat %N without the disabled applet: PASS"
 
 # Process inventory must work when ash omits CONFIG_ASH_CMDCMD. ls, awk and
 # grep remain external applets and are validated by their real invocations.
