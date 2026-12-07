@@ -115,14 +115,15 @@ frp_proc_executable_matches()
 	[ "$#" -eq 2 ] || return 2
 	[ -L "$1" ] || return 1
 	[ "$1" -ef "$2" ] || return $?
-	FRP_MATCH_CALLS=$((FRP_MATCH_CALLS + 1))
 	if [ -n "$FRP_MATCH_REUSE_PID" ] &&
-	   [ "$1" = "$FRP_PROC_ROOT/$FRP_MATCH_REUSE_PID/exe" ] &&
-	   [ "$FRP_MATCH_CALLS" -eq "$FRP_MATCH_REUSE_CALL" ]; then
-		# Recycle the PID only after the old executable inode was verified.
-		frp_test_write_stat "$FRP_MATCH_REUSE_PID" frpc 200
-		if [ "$FRP_MATCH_REPLACE_EXE" = "1" ]; then
-			ln -sfn /bin/sleep "$1"
+	   [ "$1" = "$FRP_PROC_ROOT/$FRP_MATCH_REUSE_PID/exe" ]; then
+		FRP_MATCH_CALLS=$((FRP_MATCH_CALLS + 1))
+		if [ "$FRP_MATCH_CALLS" -eq "$FRP_MATCH_REUSE_CALL" ]; then
+			# Recycle the PID only after the old executable inode was verified.
+			frp_test_write_stat "$FRP_MATCH_REUSE_PID" frpc 200
+			if [ "$FRP_MATCH_REPLACE_EXE" = "1" ]; then
+				ln -sfn /bin/sleep "$1"
+			fi
 		fi
 	fi
 	return 0
