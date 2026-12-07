@@ -1,3 +1,12 @@
+## 2026-12-08 — Repair Aria2 RPC secret regression fixture expansion
+
+- Exact parent main `f38be6fa43f85149f500c22298ddb002003a46c3`: USB storage hotplug run #47886721865 failed in the Aria2 path regression, not in production code. The quoted `STUB` heredoc contained literal backslashes before three `ARIA_SECRET_*` parameter expansions; the generated helper then attempted `exit ${ARIA_SECRET_CREATE_STATUS:-0}` and failed with “Illegal number”, so the post-publication EIO fixture never created its visible leaf.
+- Removed the three unnecessary backslashes. The quoted heredoc delimiter already prevents expansion by the outer test shell; the generated POSIX helper now expands the exported controls when it runs. An isolated POSIX-shell fixture check for create-EIO visibility and ensure-EIO propagation passed.
+- Parent exact-head Aria2 build/path run #47886721760 PASS and AI handoff #47886721679 PASS; USB hotplug #47886721865 FAIL at this test fixture; XY-C1 #47886721685 remained IN_PROGRESS at last observation. The corrected regression is covered by THIS COMMIT's exact-head Actions; no L3/L4 claim.
+- This is a test-only correction; no firmware production source changed.
+
+---
+
 ## 2026-12-07 — Re-sync Aria2 RPC secrets after uncertain publication
 
 - The Aria2 RPC secret is also published with `storage_file create`, but `aria_load_or_create_rpc_secret()` previously read an already-visible secret immediately after `exists`, including a file left visible by an earlier create that returned EIO after publication or by a concurrent creator that won with EEXIST. The config-file caller had been repaired, but this separate secret leaf had not.

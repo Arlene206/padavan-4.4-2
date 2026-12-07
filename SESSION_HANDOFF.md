@@ -3,7 +3,7 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; continue on `main` only.
-- Current main at this checkpoint: `0dbae2b5d05cdaa20d70c34d0a59f3caca585c6f`. The Transmission NVRAM fixture now models create/publish/ensure, verifies existing-settings ensure EIO prevents daemon launch, preserves file contents, and uses PID-unique publication staging. Exact-head AI handoff, process inventory, MiniUPnP UDP/NFQUEUE/select and 802.1x passed; Process lifecycle remained in progress through the checked WLAN NVRAM regression.
+- Previous broader lifecycle checkpoint: `0dbae2b5d05cdaa20d70c34d0a59f3caca585c6f`; the latest source baseline before this test-fixture repair was `f38be6fa43f85149f500c22298ddb002003a46c3`. That source commit adds durable re-sync of pre-existing and concurrent-winner Aria2 RPC secrets. Its exact-head Aria2 build/path run #47886721760 PASSed and AI handoff #47886721679 PASSed; USB hotplug #47886721865 FAILED only in the new Aria2 shell regression fixture because three quoted-heredoc parameter expansions retained literal backslashes (the failure and fix are recorded in the newest dev-log entry). XY-C1 #47886721685 was IN_PROGRESS at last inspection. The fixture correction and this checkpoint are THIS COMMIT; verify all Actions against its live SHA.
 - Frozen branch `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`. Never modify, force-update, or delete it.
 - PR #1 is historical, closed and unmerged. Do not resume it.
 - For every logical multi-file change: create all blobs, create one complete tree, create one parented commit, then update `main` only with `force:false` and the exact expected SHA. Never create partial file commits or force-push.
@@ -108,10 +108,10 @@ Implemented and covered in the host workflow:
 
 ## Exact first action for the next GPT
 
-1. Check the exact-head Aria2 storage-path/host regression for the RPC secret recovery fix: a create EIO that leaves the secret visible must fail that start; the next start and a concurrent EEXIST winner must run `storage_file ensure` before reading.
-2. Check exact-head Process lifecycle, USB hotplug, AI handoff and triggered sibling Actions; do not transfer parent results to the new SHA.
-3. Continue caller audit for other files that may be read after visible-but-unsynced storage publication. Preserve fail-closed behavior and exact descriptor/leaf checks.
-4. Firmware/TRX L3 and physical-router L4 remain NOT VERIFIED.
+1. Fetch live `main`, then inspect exact-SHA `push` Actions for the test-only RPC-secret fixture correction in THIS COMMIT. Parent `f38be6fa43f85149f500c22298ddb002003a46c3` USB hotplug run #47886721865 failed at `trunk/user/aria2/tests/storage_path_symlink.sh` because three backslashes prevented the generated quoted-heredoc stub from expanding its exported `ARIA_SECRET_*` controls; the dedicated Aria2 build/path run #47886721760 passed. Do not transfer any parent result to the new SHA.
+2. Verify the new exact-head Aria2 path/host suite and USB hotplug suite, plus AI handoff, Process inventory/lifecycle and other triggered siblings. XY-C1 parent run #47886721685 was still IN_PROGRESS at the last check; inspect only if its result is relevant to the current firmware-input classification.
+3. After the regression slice is green, continue the caller audit for files that may be read after visible-but-unsynced `storage_file` publication. Preserve descriptor/leaf checks and fail-closed recovery; do not repeat completed Aria2 path or Transmission settings audits.
+4. Full MIPS/uClibc firmware/TRX L3 and physical-router/mounted-filesystem L4 remain NOT VERIFIED.
 
 # Cross-session execution mandate
 

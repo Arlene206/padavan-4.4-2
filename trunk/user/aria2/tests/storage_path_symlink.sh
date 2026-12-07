@@ -101,7 +101,7 @@ case "$1" in
         [ -e "$ARIA_SECRET_TEST_FILE" ] && [ ! -L "$ARIA_SECRET_TEST_FILE" ] &&
         [ -f "$ARIA_SECRET_TEST_FILE" ] &&
         [ "$(stat -c '%h' "$ARIA_SECRET_TEST_FILE" 2>/dev/null)" = 1 ] || exit 40
-        exit "\${ARIA_SECRET_ENSURE_STATUS:-0}"
+        exit "${ARIA_SECRET_ENSURE_STATUS:-0}"
         ;;
     read)
         [ "$#" -eq 4 ] && [ "$2" = 7 ] && [ "$3" = aria2.rpc-secret ] && [ "$4" = 600 ] || exit 90
@@ -111,11 +111,11 @@ case "$1" in
     create)
         [ "$#" -eq 4 ] && [ "$2" = 7 ] && [ "$3" = aria2.rpc-secret ] && [ "$4" = 600 ] || exit 90
         [ ! -e "$ARIA_SECRET_TEST_FILE" ] && [ ! -L "$ARIA_SECRET_TEST_FILE" ] || exit 17
-        aria_secret_create_status="\${ARIA_SECRET_CREATE_STATUS:-0}"
+        aria_secret_create_status="${ARIA_SECRET_CREATE_STATUS:-0}"
         case "$aria_secret_create_status" in
             17)
                 cat >/dev/null || exit 92
-                if [ "\${ARIA_SECRET_RACE_WINNER:-__missing__}" != "__missing__" ]; then
+                if [ "${ARIA_SECRET_RACE_WINNER:-__missing__}" != "__missing__" ]; then
                     printf '%s\n' "$ARIA_SECRET_RACE_WINNER" > "$ARIA_SECRET_TEST_FILE" || exit 93
                     chmod 600 "$ARIA_SECRET_TEST_FILE" || exit 94
                 fi
