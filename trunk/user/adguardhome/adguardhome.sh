@@ -780,9 +780,10 @@ start_adg(){
 adg_process_cmdline_matches() {
   adg_cmdline_pid="$1"
   adg_cmdline_dir="$ADG_PROC_ROOT/$adg_cmdline_pid"
+  # procfs cmdline pseudo-files report st_size=0 even when bytes are readable.
+  # The exact bytewise comparison below determines whether argv is empty/matching.
   [ -r "$adg_cmdline_dir/cmdline" ] &&
-    [ -f "$adg_cmdline_dir/cmdline" ] &&
-    [ -s "$adg_cmdline_dir/cmdline" ] || {
+    [ -f "$adg_cmdline_dir/cmdline" ] || {
       [ -d "$adg_cmdline_dir" ] || return 1
       return 2
     }

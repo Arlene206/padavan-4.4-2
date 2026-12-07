@@ -11,18 +11,26 @@
 
 ## Active task
 
-### Zerocd CLI source contract — normalized assertions now pass USB/Firewall siblings
+### AdGuardHome process identity — do not use -s on procfs cmdline
 
-- Production behavior in 827a7be is correct: zerocd_main() returns EINVAL for argc != 3. Checker tokens now match the output of tight(): Usage:%s[vid][pid], returnEINVAL;, and absence of return0;.
-- Exact SHA c2a6877a55fe03d000aec9a56b1d9ca8fa4df4bc: USB modem #47924704895 and Firewall Startup #47924704766 completed SUCCESS; WAN route #47924704476, WAN DHCP #47924704629, AI handoff #47924704550, 802.1x #47924704482 and MiniUPnP select/NFQUEUE also passed. Process fail-closed #47924704545 and XY-C1 #47924704917 were still IN_PROGRESS at checkpoint.
-- HTTPD Authentication #47924704649 FAILED only in the final Samba/FTP source-contract heredoc at line 212: its standalone safety-guard locator was stale. write_vsftpd_conf() actually guards banner_product_status, then the unsafe-text predicate and empty string, before writing ftpd_banner. Workflow checker fix is being committed; production source is unchanged.
-- The separate vsftpd NVRAM transaction-read checker now expects storage_read_transaction_integer_status() and verifies transaction begin/end. No local workflow run or firmware L3 result is claimed.
+- Linux `/proc/<pid>/cmdline` is a readable procfs pseudo-file but reports `st_size=0`; `[ -s ]` therefore rejects a real service process before reading its argv. The helper already compares the complete NUL-delimited bytes using BusyBox `hexdump`, so the size predicate is both invalid and redundant.
+- Removed only the `-s` precondition while retaining readability/regular-file checks and the exact argv byte comparison. Added a host regression using a symlink to the live `/proc/$$/cmdline`, asserting its reported size is zero and that the production identity function still accepts the exact argv via the hexdump adapter.
+- Parent main: `44d791baf029f32f99c66f45b8c55ff8cf54294c`. Commit includes the production shell helper, regression test and handoff/log updates. Exact-SHA AdGuardHome Actions are pending; no local test or router claim is made.
 
-### HTTPD workflow banner guard source contract — repair stale locator
+### ZeroTier counterpart — same procfs st_size trap still needs repair
 
-- Exact SHA c2a6877a55fe03d000aec9a56b1d9ca8fa4df4bc, HTTPD Authentication #47924704649 passed the Samba share-policy, FTP share-mode and passdb GNU89 regressions, then failed the source-contract heredoc at line 212 because the old locator expected a standalone safety-predicate if statement.
-- Current write_vsftpd_conf() uses one combined guard: banner_product_status != 0 || !samba_conf_text_is_safe(banner_product) || !*banner_product, followed by the fallback assignment, and only then the banner write. The workflow checker now asserts this full ordering within the already extracted ftp_config slice.
-- This is a workflow-checker-only repair; product source remains unchanged. The next exact-SHA HTTPD run must validate it.
+- `trunk/user/zerotier/zerotier.sh` has the same `[ ! -s "$zt_match_cmdline" ]` guard before its bytewise hexdump comparison. Apply the same narrow fix and a zero-size procfs regression after the AdGuardHome exact-SHA workflow passes.
+
+### Zerocd CLI source contract — normalized assertions pass
+
+- Production behavior in `827a7be` is correct: `zerocd_main()` returns `EINVAL` for `argc != 3`. Checker tokens now match `tight()`: `Usage:%s[vid][pid]`, `returnEINVAL;`, and absence of `return0;`.
+- Exact SHA `c2a6877a55fe03d000aec9a56b1d9ca8fa4df4bc`: USB modem #47924704895, Firewall Startup #47924704766, Process fail-closed #47924704545, WAN route #47924704476, WAN DHCP #47924704629, AI handoff #47924704550, 802.1x #47924704482 and MiniUPnP siblings completed SUCCESS. HTTPD #47924704649 failed only at the stale banner locator; commit `44d791b` repaired it and exact-head HTTPD #47925214513 passed.
+- XY-C1 #47924704917 was still IN_PROGRESS at last poll (host stages and firmware-input detector passed; Build XY-C1 was still running, TRX/artifact pending). No L3 claim.
+
+### HTTPD FTP banner source contract — checker repair verified
+
+- Exact SHA `c2a6877a55fe03d000aec9a56b1d9ca8fa4df4bc` failed HTTPD #47924704649 only at the stale standalone banner-guard locator, after Samba/share and FTP regressions passed.
+- Commit `44d791baf029f32f99c66f45b8c55ff8cf54294c` updates the workflow to require NVRAM-status, unsafe-text and empty-product guards before the banner write. Exact-head HTTPD #47925214513 completed SUCCESS. Other exact-`44d791b` workflows: MiniUPnP select #47925214456, UDP #47925214465, NFQUEUE #47925214475, 802.1x #47925214490, workflow size guard #47925214486 and AI handoff #47925214492 all SUCCESS.
 
 ### Make zerocd SIGTERM handling async-signal-safe — USB host CI PASS; firmware pending
 
@@ -90,6 +98,10 @@
 
 ## Exact verification history
 
+- Exact SHA `44d791baf029f32f99c66f45b8c55ff8cf54294c`: HTTPD Authentication #47925214513, MiniUPnP select #47925214456, MiniUPnP UDP #47925214465, MiniUPnP NFQUEUE #47925214475, 802.1x #47925214490, workflow size guard #47925214486 and AI handoff #47925214492 all completed SUCCESS. Exact c2 Process fail-closed #47924704545 subsequently completed SUCCESS. XY-C1 #47924704917 remained IN_PROGRESS at last poll: host checks and firmware-input detection passed, Build XY-C1 was still running; TRX/artifact pending. No L3 claim.
+- AdGuardHome procfs cmdline fix is committed on the next main SHA; its exact-head workflow is pending. The regression exercises a live procfs pseudo-file reporting zero size and verifies full argv bytes through the test hexdump adapter.
+
+
 - Exact SHA c2a6877a55fe03d000aec9a56b1d9ca8fa4df4bc: USB modem #47924704895 and Firewall Startup #47924704766 completed SUCCESS; WAN route #47924704476, WAN DHCP #47924704629, AI handoff #47924704550, 802.1x #47924704482 and MiniUPnP select/NFQUEUE also passed. HTTPD Authentication #47924704649 FAILED at the stale banner source locator in the final source-contract heredoc. Process fail-closed #47924704545 and XY-C1 #47924704917 were IN_PROGRESS at checkpoint; no L3 conclusion is available yet.
 
 
@@ -146,11 +158,10 @@
 
 ## Exact first action for the next GPT
 
-1. Check Process fail-closed #47924704545 and XY-C1 #47924704917 for the exact c2a6877a55fe03d000aec9a56b1d9ca8fa4df4bc; inspect job logs rather than inferring from in-progress status.
-2. Verify the new HTTPD banner-guard source contract and normalized zerocd tokens on the latest exact-main SHA. USB modem #47924704895 and Firewall Startup #47924704766 passed; HTTPD #47924704649 failed only at the stale banner locator, now corrected in the next main commit.
-3. For XY-C1, require firmware-input detection, Build XY-C1, TRX verification and artifact upload to all PASS on a production-source SHA before claiming L3. The latest c2a6877 run had Build/TRX/artifact still in progress at checkpoint; if the detector skips them because this commit only changes CI/checker/docs, record no L3.
-4. Continue a distinct caller-backed network/service-lifecycle or storage/configuration source fix while independent Actions are pending. NVRAM transaction boundary #47920786984 on parent 926fb886 completed SUCCESS; VSFTPD publication #47920786892 on that parent passed.
-5. L4 physical-router and mounted-filesystem behavior remains NOT VERIFIED.
+1. Inspect the exact-main AdGuardHome process-identity workflow for the new zero-size procfs regression; require shell syntax and lifecycle test PASS and investigate any failing step from its log.
+2. Then fix the same `[ -s /proc/PID/cmdline ]` defect in ZeroTier in a separate atomic source+test commit; run its exact-SHA lifecycle workflow.
+3. Check whether the XY-C1 run for the c2 production SHA #47924704917 has completed; it was still at Build when last polled. Do not claim L3 without successful Build, TRX verification and artifact upload on one production-source SHA.
+4. Continue a separate caller-backed task while any Actions remain pending. Keep the backup branch frozen and L4 physical-router/mounted-filesystem behavior NOT VERIFIED.
 
 # Cross-session execution mandate
 

@@ -63,7 +63,14 @@ sed -n \
 hexdump() {
   [ "$1" = "-v" ] && [ "$2" = "-e" ] && [ "$3" = '1/1 "%02x"' ] || return 2
   shift 3
-  if [ "$#" -eq 1 ]; then
+  if [ "$#" -eq 1 ] &&
+     [ "${ADG_TEST_ZERO_SIZE_CMDLINE:-0}" = 1 ] &&
+     [ "$1" = "$ADG_PROC_ROOT/123/cmdline" ]; then
+    # Emulate procfs: st_size is zero, but the read returns the target argv.
+    printf '%s\000-c\000%s\000-w\000%s\000-v\000' \
+      "${ADG_EXECUTABLE##*/}" "$ADG_CONFIG_FILE" "$ADG_WORKDIR" |
+      /usr/bin/od -An -v -tx1 2>/dev/null | /usr/bin/tr -d ' \n'
+  elif [ "$#" -eq 1 ]; then
     /usr/bin/od -An -v -tx1 "$1" 2>/dev/null | /usr/bin/tr -d ' \n'
   elif [ "$#" -eq 0 ]; then
     /usr/bin/od -An -v -tx1 2>/dev/null | /usr/bin/tr -d ' \n'
@@ -165,6 +172,30 @@ printf '0\n' > "$ADG_TEST_EXE_LOOKUP_COUNT"
 mkdir -p "$TMP_DIR/replacement"
 : > "$TMP_DIR/replacement/AdGuardHome"
 export ADG_TEST_REUSE_TRIGGERED ADG_TEST_EXE_LOOKUP_COUNT
+
+# Linux procfs cmdline is a readable pseudo-file whose st_size is zero.
+# A size predicate must not reject it before the NUL-delimited bytes are read.
+write_stat 123 90
+rm -f "$ADG_PROC_ROOT/123/cmdline"
+ln -s "/proc/$/cmdline" "$ADG_PROC_ROOT/123/cmdline" ||
+  fail "could not create zero-size procfs cmdline fixture"
+[ -r "$ADG_PROC_ROOT/123/cmdline" ] && [ -f "$ADG_PROC_ROOT/123/cmdline" ] ||
+  fail "procfs cmdline fixture is not a readable regular pseudo-file"
+[ "$(/usr/bin/stat -L -c %s "$ADG_PROC_ROOT/123/cmdline")" = 0 ] ||
+  fail "procfs cmdline fixture no longer reports zero st_size"
+if [ -s "$ADG_PROC_ROOT/123/cmdline" ]; then
+  fail "procfs cmdline fixture unexpectedly passes the invalid -s predicate"
+fi
+ADG_TEST_ZERO_SIZE_CMDLINE=1
+export ADG_TEST_ZERO_SIZE_CMDLINE
+printf '0\n' > "$ADG_TEST_EXE_LOOKUP_COUNT"
+[ "$(adg_process_identity 123)" = 90 ] ||
+  fail "readable zero-size procfs cmdline was rejected"
+unset ADG_TEST_ZERO_SIZE_CMDLINE
+rm -f "$ADG_PROC_ROOT/123/cmdline"
+printf '%s\000-c\000%s\000-w\000%s\000-v\000' \
+  "${ADG_EXECUTABLE##*/}" "$ADG_CONFIG_FILE" "$ADG_WORKDIR" > "$ADG_PROC_ROOT/123/cmdline"
+echo "AdGuardHome accepts readable zero-size procfs cmdline pseudo-files: PASS"
 
 [ "$(adg_process_identity 123)" = 90 ] || fail "stable process identity was not accepted"
 write_stat 123 90

@@ -1,3 +1,11 @@
+## 2026-12-07 — Remove invalid procfs cmdline size check from AdGuardHome identity
+
+- Linux `/proc/<pid>/cmdline` can be readable while its pseudo-file `st_size` remains zero. The production identity helper incorrectly required `[ -s ]` before running its existing exact NUL-delimited hexdump comparison, causing real AdGuardHome instances to be classified as UNKNOWN.
+- Removed only the size test; readability, file-type, procfs disappearance handling and full argv comparison remain. Added a test fixture symlinked to live `/proc/$$/cmdline`, verifies `stat -L -c %s` is zero, and proves the identity helper accepts the expected byte stream without the invalid size gate.
+- Parent main: `44d791baf029f32f99c66f45b8c55ff8cf54294c`. The test runs in the repository's AdGuardHome identity workflow; no local test result is claimed pending exact-SHA Actions.
+
+---
+
 ## 2026-12-07 — Repair HTTPD FTP banner source-contract locator
 
 - Exact SHA c2a6877a passed the Samba share-policy, FTP share-mode and passdb regressions, then HTTPD #47924704649 failed because the workflow searched for a standalone safety-predicate if statement.
