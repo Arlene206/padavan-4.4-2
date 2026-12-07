@@ -809,3 +809,56 @@
  bool File::utime(const Time& actime, const Time& modtime) const
  {
  #if defined(HAVE_UTIMES) && !defined(__MINGW32__)
+--- a/src/SessionSerializer.cc
++++ b/src/SessionSerializer.cc
+@@ -72,5 +72,6 @@
+ bool SessionSerializer::save(const std::string& filename) const
+ {
+   std::string tempFilename = filename;
+   tempFilename += "__temp";
++  File(tempFilename).remove();
+   {
+--- a/src/DefaultBtProgressInfoFile.cc
++++ b/src/DefaultBtProgressInfoFile.cc
+@@ -207,5 +207,6 @@
+   A2_LOG_INFO(fmt(MSG_SAVING_SEGMENT_FILE, filename_.c_str()));
+   std::string filenameTemp = filename_;
+   filenameTemp += "__temp";
++  File(filenameTemp).remove();
+   {
+--- a/src/DHTRoutingTableSerializer.cc
++++ b/src/DHTRoutingTableSerializer.cc
+@@ -81,5 +81,6 @@
+ {
+   A2_LOG_INFO(fmt("Saving DHT routing table to %s.", filename.c_str()));
+   std::string filenameTemp = filename;
+   filenameTemp += "__temp";
++  File(filenameTemp).remove();
+   BufferedFile fp(filenameTemp.c_str(), BufferedFile::WRITE);
+--- a/src/util.cc
++++ b/src/util.cc
+@@ -2079,5 +2079,6 @@
+     return false;
+   }
+   std::string tempFilename = filename;
+   tempFilename += "__temp";
++  File(tempFilename).remove();
+   {
+--- a/src/ServerStatMan.cc
++++ b/src/ServerStatMan.cc
+@@ -85,5 +85,6 @@
+ bool ServerStatMan::save(const std::string& filename) const
+ {
+   std::string tempfile = filename;
+   tempfile += "__temp";
++  File(tempfile).remove();
+   {
+--- a/src/CookieStorage.cc
++++ b/src/CookieStorage.cc
+@@ -483,5 +483,6 @@
+ bool CookieStorage::saveNsFormat(const std::string& filename)
+ {
+   auto tempfilename = filename;
+   tempfilename += "__temp";
++  File(tempfilename).remove();
+   {

@@ -96,8 +96,8 @@ if ! "$ARIA2C" --conf-path="$TMP_DIR/aria2.conf" --dir="$PINNED_DIR" \
 fi
 [ "$(cat "$TMP_DIR/progress-sentinel")" = "outside progress sentinel" ] ||
     fail "progress-sidecar temp symlink modified its external target"
-[ -L "$TMP_DIR/output/nested/progress.bin.aria2__temp" ] ||
-    fail "progress-sidecar writer replaced the rejected temp symlink"
+[ ! -L "$TMP_DIR/output/nested/progress.bin.aria2__temp" ] ||
+    fail "progress-sidecar writer left a stale temp symlink"
 
 
 expect_rejected()
@@ -165,13 +165,32 @@ fi
 kill -INT "$ARIA2_PID" >/dev/null 2>&1 || true
 if wait "$ARIA2_PID"; then :; else :; fi
 ARIA2_PID=
-grep -F "Failed to serialize session" "$TMP_DIR/session.log" >/dev/null || {
-    cat "$TMP_DIR/session.log" >&2
-    fail "session serializer did not report the rejected temp symlink"
-}
+[ -f "$TMP_DIR/config/incomplete.lst" ] ||
+    fail "session serializer did not publish the session file"
+grep -F "$SESSION_URI" "$TMP_DIR/config/incomplete.lst" >/dev/null ||
+    fail "session serializer did not preserve the active download"
 [ "$(cat "$TMP_DIR/session-sentinel")" = "outside session sentinel" ] ||
     fail "session temp symlink modified its external target"
-[ -L "$TMP_DIR/config/incomplete.lst__temp" ] ||
-    fail "session serializer replaced the rejected temp symlink"
+[ ! -L "$TMP_DIR/config/incomplete.lst__temp" ] ||
+    fail "session serializer left a stale temp symlink"
 
-echo "Aria2 download, progress-sidecar and session path confinement: PASS"
+# Old session files can contain per-download dir= entries. They must no
+# longer override the service's descriptor-pinned global --dir.
+mkdir -p "$TMP_DIR/legacy-external"
+cat > "$TMP_DIR/legacy.session" <<EOF
+$SOURCE_URI
+ dir=$TMP_DIR/legacy-external
+ out=legacy-session.bin
+EOF
+if ! "$ARIA2C" --conf-path="$TMP_DIR/aria2.conf" --dir="$PINNED_DIR" \
+    --input-file="$TMP_DIR/legacy.session" --allow-overwrite=true \
+    >"$TMP_DIR/legacy-session.log" 2>&1; then
+    cat "$TMP_DIR/legacy-session.log" >&2
+    fail "aria2 could not resume a legacy session entry"
+fi
+cmp "$TMP_DIR/source.bin" "$TMP_DIR/output/legacy-session.bin" ||
+    fail "legacy session dir= escaped the pinned service directory"
+[ ! -e "$TMP_DIR/legacy-external/legacy-session.bin" ] ||
+    fail "legacy session dir= wrote outside the pinned service directory"
+
+echo "Aria2 download, progress-sidecar, session and legacy-resume confinement: PASS"
