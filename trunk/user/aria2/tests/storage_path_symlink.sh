@@ -162,7 +162,13 @@ fi
     fail "RPC secret create EIO incorrectly attempted winner recovery"
 ARIA_SECRET_CREATE_STATUS=0
 : > "$ARIA_SECRET_TEST_LOG"
-aria_load_or_create_rpc_secret || fail "visible RPC secret was not recovered on the next startup"
+if aria_load_or_create_rpc_secret; then
+    :
+else
+    secret_status=$?
+    secret_trace=$(tr '\n' ',' < "$ARIA_SECRET_TEST_LOG")
+    fail "visible RPC secret was not recovered on the next startup (status=$secret_status trace=$secret_trace)"
+fi
 [ "$(cat "$ARIA_SECRET_TEST_LOG")" = "$(printf 'exists 7 aria2.rpc-secret\nensure 7 aria2.rpc-secret 0600\nread 7 aria2.rpc-secret 600')" ] ||
     fail "existing RPC secret was read before durability was repaired"
 

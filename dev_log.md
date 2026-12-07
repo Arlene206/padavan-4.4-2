@@ -1,3 +1,11 @@
+## 2026-12-08 — Add Aria2 RPC secret recovery failure diagnostics
+
+- Exact parent `286976d96bbb9c488fa86bb872a649e1ebc306f7`: after fixing the quoted-heredoc expansion, exact-head USB hotplug #47887839259 progressed further but still failed at “visible RPC secret was not recovered on the next startup”; the dedicated Aria2 workflow #47887839331 was still running at observation.
+- Expanded that assertion to report the exact return status and the operation trace from the storage-file stub. This isolates whether the failing gate is exists, ensure, or read without weakening the fail-closed assertion; use the new exact-head workflow log to choose the production or fixture correction.
+- Parent exact-head AI handoff #47887839471, Process inventory #47887839427, MiniUPnP UDP/NFQUEUE/select and 802.1x passed; the new Aria2/USB exact-head validations remain pending after this diagnostic commit. L3/L4 remain NOT VERIFIED.
+
+---
+
 ## 2026-12-08 — Repair Aria2 RPC secret regression fixture expansion
 
 - Exact parent main `f38be6fa43f85149f500c22298ddb002003a46c3`: USB storage hotplug run #47886721865 failed in the Aria2 path regression, not in production code. The quoted `STUB` heredoc contained literal backslashes before three `ARIA_SECRET_*` parameter expansions; the generated helper then attempted `exit ${ARIA_SECRET_CREATE_STATUS:-0}` and failed with “Illegal number”, so the post-publication EIO fixture never created its visible leaf.

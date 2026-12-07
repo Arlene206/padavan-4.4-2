@@ -108,9 +108,9 @@ Implemented and covered in the host workflow:
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main`, then inspect exact-SHA `push` Actions for the test-only RPC-secret fixture correction in THIS COMMIT. Parent `f38be6fa43f85149f500c22298ddb002003a46c3` USB hotplug run #47886721865 failed at `trunk/user/aria2/tests/storage_path_symlink.sh` because three backslashes prevented the generated quoted-heredoc stub from expanding its exported `ARIA_SECRET_*` controls; the dedicated Aria2 build/path run #47886721760 passed. Do not transfer any parent result to the new SHA.
-2. Verify the new exact-head Aria2 path/host suite and USB hotplug suite, plus AI handoff, Process inventory/lifecycle and other triggered siblings. XY-C1 parent run #47886721685 was still IN_PROGRESS at the last check; inspect only if its result is relevant to the current firmware-input classification.
-3. After the regression slice is green, continue the caller audit for files that may be read after visible-but-unsynced `storage_file` publication. Preserve descriptor/leaf checks and fail-closed recovery; do not repeat completed Aria2 path or Transmission settings audits.
+1. Inspect the exact-SHA USB hotplug run for THIS COMMIT. Its parent `286976d96bbb9c488fa86bb872a649e1ebc306f7` run #47887839259 passed the original heredoc expansion point but failed during next-start RPC secret recovery. This commit adds return-status and storage-operation trace diagnostics to that assertion; follow the evidence to the precise gate before changing code.
+2. Inspect the exact-SHA Aria2 path/host workflow and all relevant sibling push Actions; do not transfer statuses from parent `286976d`. The Aria2 run #47887839331 was in progress at the diagnostic checkpoint.
+3. Once the secret recovery regression is green, continue auditing other callers that read after visible-but-unsynced `storage_file` publication. Preserve descriptor/leaf checks and fail-closed recovery; do not repeat completed Transmission settings or Aria2 path-confinement audits.
 4. Full MIPS/uClibc firmware/TRX L3 and physical-router/mounted-filesystem L4 remain NOT VERIFIED.
 
 # Cross-session execution mandate
