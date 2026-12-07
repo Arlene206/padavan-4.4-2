@@ -61,6 +61,37 @@ STUB
 chmod 755 "$tmp/bin/fake_kill"
 . "$tmp/adbyby.sh"
 
+READLINK_CALLS_FILE="$tmp/readlink-calls"
+printf '0\n' > "$READLINK_CALLS_FILE"
+readlink()
+{
+	adbyby_test_readlink_calls=$(cat "$READLINK_CALLS_FILE" 2>/dev/null) || return 127
+	case "$adbyby_test_readlink_calls" in ''|*[!0-9]*) return 127 ;; esac
+	adbyby_test_readlink_calls=$((adbyby_test_readlink_calls + 1))
+	printf '%s\n' "$adbyby_test_readlink_calls" > "$READLINK_CALLS_FILE"
+	return 127
+}
+ADBYBY_TEST_LINK_RACE_PID=
+ADBYBY_TEST_LINK_RACE_TRIGGER=
+ADBYBY_TEST_LINK_RACE_START_TIME=
+adbyby_read_file_identity()
+{
+	[ "$#" -eq 1 ] || return 2
+	adbyby_test_file_identity=$(stat -L -c '%d:%i' "$1" 2>/dev/null) || return 2
+	case "$adbyby_test_file_identity" in
+		''|*[!0-9:]*|:*|*:|*:*:*) return 2 ;;
+	esac
+	if [ -n "$ADBYBY_TEST_LINK_RACE_PID" ] &&
+	   [ "$1" = "$ADBYBY_PROC_ROOT/$ADBYBY_TEST_LINK_RACE_PID/exe" ] &&
+	   [ ! -e "$ADBYBY_TEST_LINK_RACE_TRIGGER" ]; then
+		: > "$ADBYBY_TEST_LINK_RACE_TRIGGER"
+		printf '%s (adbyby) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 %s\n' \
+			"$ADBYBY_TEST_LINK_RACE_PID" "$ADBYBY_TEST_LINK_RACE_START_TIME" > "$ADBYBY_PROC_ROOT/$ADBYBY_TEST_LINK_RACE_PID/stat"
+		ln -sfn /bin/sleep "$1"
+	fi
+	printf '%s\n' "$adbyby_test_file_identity"
+}
+
 ADBYBY_PROC_ROOT="$tmp/proc"
 mkdir -p "$ADBYBY_PROC_ROOT/1"
 : > "$ADBYBY_PROC_ROOT/1/cmdline"
@@ -151,10 +182,10 @@ if grep -E '^mem_helper_kill:' "$events_file" >/dev/null; then
 fi
 echo "Adbyby memory-helper ignores empty non-candidate cmdline without exe: PASS"
 
-adbyby_test_add_mem_process 321 /bin/busybox "$PROG_PATH/admem.sh" 4000
-adbyby_test_add_mem_process 322 /bin/busybox /tmp/unrelated/admem.sh 4001
+adbyby_test_add_mem_process 321 /bin/sh "$PROG_PATH/admem.sh" 4000
+adbyby_test_add_mem_process 322 /bin/sh /tmp/unrelated/admem.sh 4001
 adbyby_test_add_mem_process 323 /bin/sleep "$PROG_PATH/admem.sh" 4002
-adbyby_test_add_mem_process 324 /bin/ash admem.sh 4003 "$PROG_PATH"
+adbyby_test_add_mem_process 324 /bin/sh admem.sh 4003 "$PROG_PATH"
 : > "$events_file"
 adbyby_stop_mem_helper || fail "exact memory-helper cleanup failed"
 [ "$(event_count 'mem_helper_kill:321')" -eq 1 ] || fail "absolute-path memory helper was not signalled"
@@ -166,7 +197,7 @@ adbyby_stop_mem_helper || fail "exact memory-helper cleanup failed"
 echo "Adbyby memory-helper exact argv/executable identity and decoy rejection: PASS"
 # An embedded LF is part of one argv item, not an argv separator. It must
 # not let an unrelated shell argument impersonate the exact admem.sh path.
-adbyby_test_add_mem_process 328 /bin/busybox "$PROG_PATH/admem.sh
+adbyby_test_add_mem_process 328 /bin/sh "$PROG_PATH/admem.sh
 untrusted-argument" 4040
 : > "$events_file"
 adbyby_stop_mem_helper || fail "newline-containing argv decoy blocked helper cleanup"
@@ -174,7 +205,7 @@ adbyby_stop_mem_helper || fail "newline-containing argv decoy blocked helper cle
 [ -d "$ADBYBY_PROC_ROOT/328" ] || fail "newline-containing argv decoy fixture was removed"
 rm -rf "$ADBYBY_PROC_ROOT/328"
 echo "Adbyby memory-helper newline-containing argv cannot spoof exact path: PASS"
-adbyby_test_add_mem_process 327 /bin/busybox "$PROG_PATH/admem.sh" 4030
+adbyby_test_add_mem_process 327 /bin/sh "$PROG_PATH/admem.sh" 4030
 rm -f "$ADBYBY_PROC_ROOT/327/exe"
 : > "$events_file"
 if adbyby_stop_mem_helper; then fail "matching helper argv without executable identity was accepted"; fi
@@ -184,7 +215,7 @@ echo "Adbyby memory-helper matching argv with missing exe metadata fails closed:
 
 
 # A matching argv with malformed proc metadata is UNKNOWN and blocks signal.
-adbyby_test_add_mem_process 325 /bin/busybox "$PROG_PATH/admem.sh" 4010
+adbyby_test_add_mem_process 325 /bin/sh "$PROG_PATH/admem.sh" 4010
 printf 'truncated\n' > "$ADBYBY_PROC_ROOT/325/stat"
 : > "$events_file"
 if adbyby_stop_mem_helper; then fail "malformed memory-helper identity was accepted"; fi
@@ -194,38 +225,22 @@ echo "Adbyby memory-helper malformed proc metadata fails closed: PASS"
 
 # Recycle a candidate PID between the memory-helper start_time and exe reads.
 # The mixed observations must be UNKNOWN rather than a signalable helper.
-adbyby_test_add_mem_process 329 /bin/busybox "$PROG_PATH/admem.sh" 4050
-ADBYBY_MEM_RACE_TRIGGER="$tmp/mem-exe-race-trigger"
-export ADBYBY_MEM_RACE_TRIGGER
-ADBYBY_MEM_RACE_DURING_EXE_LOOKUP=1
-export ADBYBY_MEM_RACE_DURING_EXE_LOOKUP
-readlink()
-{
-	if [ "${ADBYBY_MEM_RACE_DURING_EXE_LOOKUP:-0}" = 1 ] &&
-	   [ "$#" -eq 1 ] &&
-	   [ "$1" = "$ADBYBY_PROC_ROOT/329/exe" ] &&
-	   [ ! -e "$ADBYBY_MEM_RACE_TRIGGER" ]; then
-		adbyby_test_old_mem_exe=$(/usr/bin/readlink "$1") || return $?
-		: > "$ADBYBY_MEM_RACE_TRIGGER"
-		printf '329 (sh) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 4051\n' > "$ADBYBY_PROC_ROOT/329/stat"
-		ln -sfn /bin/sleep "$1"
-		printf '%s\n' "$adbyby_test_old_mem_exe"
-		return 0
-	fi
-	/usr/bin/readlink "$@"
-}
+adbyby_test_add_mem_process 329 /bin/sh "$PROG_PATH/admem.sh" 4050
+ADBYBY_TEST_LINK_RACE_PID=329
+ADBYBY_TEST_LINK_RACE_TRIGGER="$tmp/mem-exe-race-trigger"
+ADBYBY_TEST_LINK_RACE_START_TIME=4051
+export ADBYBY_TEST_LINK_RACE_PID ADBYBY_TEST_LINK_RACE_TRIGGER ADBYBY_TEST_LINK_RACE_START_TIME
 : > "$events_file"
 if adbyby_stop_mem_helper; then fail "mixed memory-helper PID/executable observations were accepted"; fi
 [ -e "$ADBYBY_MEM_RACE_TRIGGER" ] || fail "memory-helper PID-reuse injection did not run"
 [ "$(event_count 'mem_helper_kill:329')" -eq 0 ] || fail "reused memory-helper PID received SIGKILL"
-[ "$(/usr/bin/readlink "$ADBYBY_PROC_ROOT/329/exe")" = /bin/sleep ] || fail "memory-helper replacement executable was not installed"
-unset -f readlink
-unset ADBYBY_MEM_RACE_TRIGGER ADBYBY_MEM_RACE_DURING_EXE_LOOKUP
+[ "$(stat -L -c '%d:%i' "$ADBYBY_PROC_ROOT/329/exe")" = "$(stat -L -c '%d:%i' /bin/sleep)" ] || fail "memory-helper replacement executable was not installed"
+unset ADBYBY_TEST_LINK_RACE_PID ADBYBY_TEST_LINK_RACE_TRIGGER ADBYBY_TEST_LINK_RACE_START_TIME
 rm -rf "$ADBYBY_PROC_ROOT/329"
 echo "Adbyby memory-helper revalidates PID identity across argv/exe reads: PASS"
 
 # Replace the PID start_time after inventory but before the pre-signal check.
-adbyby_test_add_mem_process 326 /bin/busybox "$PROG_PATH/admem.sh" 4020
+adbyby_test_add_mem_process 326 /bin/sh "$PROG_PATH/admem.sh" 4020
 reuse_trigger="$tmp/mem-reuse-once"
 : > "$reuse_trigger"
 awk() {
@@ -332,34 +347,18 @@ echo running > "$state_file"
 ADBYBY_TEST_PID_OUTPUT=791
 export ADBYBY_TEST_PID_OUTPUT
 adbyby_test_add_process 791 "$PROG_PATH/adbyby" 6000
-ADBYBY_TEST_RACE_TRIGGER="$tmp/exe-race-trigger"
-export ADBYBY_TEST_RACE_TRIGGER
-ADBYBY_TEST_RACE_DURING_EXE_LOOKUP=1
-export ADBYBY_TEST_RACE_DURING_EXE_LOOKUP
-readlink()
-{
-	if [ "${ADBYBY_TEST_RACE_DURING_EXE_LOOKUP:-0}" = 1 ] &&
-	   [ "$#" -eq 1 ] &&
-	   [ "$1" = "$ADBYBY_PROC_ROOT/791/exe" ] &&
-	   [ ! -e "$ADBYBY_TEST_RACE_TRIGGER" ]; then
-		adbyby_test_old_exe=$(/usr/bin/readlink "$1") || return $?
-		: > "$ADBYBY_TEST_RACE_TRIGGER"
-		printf '791 (adbyby) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 6001\n' > "$ADBYBY_PROC_ROOT/791/stat"
-		ln -sfn /bin/sleep "$1"
-		printf '%s\n' "$adbyby_test_old_exe"
-		return 0
-	fi
-	/usr/bin/readlink "$@"
-}
+ADBYBY_TEST_LINK_RACE_PID=791
+ADBYBY_TEST_LINK_RACE_TRIGGER="$tmp/exe-race-trigger"
+ADBYBY_TEST_LINK_RACE_START_TIME=6001
+export ADBYBY_TEST_LINK_RACE_PID ADBYBY_TEST_LINK_RACE_TRIGGER ADBYBY_TEST_LINK_RACE_START_TIME
 : > "$events_file"
 if adbyby_close; then fail "mixed PID/executable observations were accepted"; fi
 [ -e "$ADBYBY_TEST_RACE_TRIGGER" ] || fail "PID-reuse injection did not run during executable lookup"
 [ "$(awk '{print $NF}' "$ADBYBY_PROC_ROOT/791/stat")" = 6001 ] || fail "replacement start_time was not installed"
-[ "$(/usr/bin/readlink "$ADBYBY_PROC_ROOT/791/exe")" = /bin/sleep ] || fail "replacement executable was not installed"
+[ "$(stat -L -c '%d:%i' "$ADBYBY_PROC_ROOT/791/exe")" = "$(stat -L -c '%d:%i' /bin/sleep)" ] || fail "replacement executable was not installed"
 [ "$(event_count 'kill:-TERM 791')" -eq 0 ] || fail "replacement PID received TERM"
 assert_no_cleanup mixed-pid-executable-snapshot
-unset -f readlink
-unset ADBYBY_TEST_RACE_TRIGGER ADBYBY_TEST_RACE_DURING_EXE_LOOKUP
+unset ADBYBY_TEST_LINK_RACE_PID ADBYBY_TEST_LINK_RACE_TRIGGER ADBYBY_TEST_LINK_RACE_START_TIME
 rm -rf "$ADBYBY_PROC_ROOT/791"
 ADBYBY_TEST_PID_OUTPUT=123
 export ADBYBY_TEST_PID_OUTPUT
@@ -439,4 +438,5 @@ if grep -E '^(addscripts|add_rules|launch|add_dns|add_rule|hosts_ads|restart_dhc
 	fail "rule update continued after Adbyby stop failure"
 fi
 
+[ "$(cat "$READLINK_CALLS_FILE")" -eq 0 ] || fail "Adbyby process identity called unavailable readlink"
 echo "Adbyby stop postcondition and fail-closed cleanup regression: PASS"

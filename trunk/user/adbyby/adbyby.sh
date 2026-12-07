@@ -106,6 +106,18 @@ adbyby_read_process_start_time()
 	printf '%s\n' "$adbyby_stat_start"
 }
 
+# Read a stable filesystem identity without BusyBox's optional readlink applet.
+# The target BusyBox build includes stat -L and format support.
+adbyby_read_file_identity()
+{
+	[ "$#" -eq 1 ] || return 2
+	adbyby_file_identity=$(stat -L -c '%d:%i' "$1" 2>/dev/null) || return 2
+	case "$adbyby_file_identity" in
+		''|*[!0-9:]*|:*|*:|*:*:*) return 2 ;;
+	esac
+	printf '%s\n' "$adbyby_file_identity"
+}
+
 adbyby_process_identity()
 {
 	adbyby_identity_pid="$1"
@@ -123,16 +135,15 @@ adbyby_process_identity()
 	fi
 
 	[ -L "$adbyby_identity_dir/exe" ] || return 2
-	if adbyby_identity_exe=$(readlink "$adbyby_identity_dir/exe" 2>/dev/null); then
+	if adbyby_identity_exe=$(adbyby_read_file_identity "$adbyby_identity_dir/exe"); then
 		:
 	else
 		[ -d "$adbyby_identity_dir" ] || return 1
 		return 2
 	fi
-	case "$adbyby_identity_exe" in
-		"$PROG_PATH/adbyby"|"$PROG_PATH/adbyby (deleted)") ;;
-		*) return 1 ;;
-	esac
+	[ -f "$PROG_PATH/adbyby" ] && [ -x "$PROG_PATH/adbyby" ] || return 2
+	adbyby_expected_exe=$(adbyby_read_file_identity "$PROG_PATH/adbyby") || return 2
+	[ "$adbyby_identity_exe" = "$adbyby_expected_exe" ] || return 1
 
 	adbyby_identity_recheck_start=$(adbyby_read_process_start_time "$adbyby_identity_pid") || return $?
 	[ "$adbyby_identity_recheck_start" = "$adbyby_identity_start" ] || return 2
@@ -422,6 +433,28 @@ adbyby_stop_daemon()
 }
 # Identify only the optional Adbyby memory script, not arbitrary processes whose
 # ps command line happens to contain the same basename. Pin argv, shell exe and
+# Accept only shell executables shipped/selected by the firmware. Inode
+# comparison handles /bin/sh -> BusyBox symlinks without an external applet.
+adbyby_mem_shell_executable_matches()
+{
+	[ "$#" -eq 1 ] || return 2
+	[ -L "$1" ] || return 2
+	adbyby_mem_actual_exe=$(adbyby_read_file_identity "$1") || return 2
+	adbyby_mem_candidate_unknown=0
+	for adbyby_mem_shell in \
+		/bin/sh /bin/ash /bin/bash /bin/dash /bin/busybox \
+		/usr/bin/sh /usr/bin/ash /usr/bin/bash /usr/bin/dash /usr/bin/busybox; do
+		[ -f "$adbyby_mem_shell" ] && [ -x "$adbyby_mem_shell" ] || continue
+		if adbyby_mem_candidate_exe=$(adbyby_read_file_identity "$adbyby_mem_shell"); then
+			[ "$adbyby_mem_candidate_exe" = "$adbyby_mem_actual_exe" ] && return 0
+		else
+			adbyby_mem_candidate_unknown=1
+		fi
+	done
+	[ "$adbyby_mem_candidate_unknown" -eq 0 ] && return 1
+	return 2
+}
+
 # procfs start_time, then revalidate the identity immediately before SIGKILL.
 adbyby_mem_process_identity()
 {
@@ -475,21 +508,20 @@ adbyby_mem_process_identity()
 		return 1
 	fi
 
-	[ -L "$adbyby_mem_identity_dir/exe" ] || return 2
-	if adbyby_mem_exe=$(readlink "$adbyby_mem_identity_dir/exe" 2>/dev/null); then
+	if adbyby_mem_shell_executable_matches "$adbyby_mem_identity_dir/exe"; then
 		:
 	else
-		[ -d "$adbyby_mem_identity_dir" ] || return 1
-		return 2
+		adbyby_mem_exe_status=$?
+		case "$adbyby_mem_exe_status" in
+			1) return 1 ;;
+			*) [ -d "$adbyby_mem_identity_dir" ] || return 1; return 2 ;;
+		esac
 	fi
-	case "$adbyby_mem_exe" in
-		*/sh|*/ash|*/bash|*/dash|*/busybox|*/sh\ \(deleted\)|*/ash\ \(deleted\)|*/bash\ \(deleted\)|*/dash\ \(deleted\)|*/busybox\ \(deleted\)) ;;
-		*) return 1 ;;
-	esac
 	if [ "$adbyby_mem_relative" -eq 1 ]; then
 		[ -L "$adbyby_mem_identity_dir/cwd" ] || return 2
-		adbyby_mem_cwd=$(readlink "$adbyby_mem_identity_dir/cwd" 2>/dev/null) || return 2
-		[ "$adbyby_mem_cwd" = "$PROG_PATH" ] || return 1
+		adbyby_mem_cwd=$(adbyby_read_file_identity "$adbyby_mem_identity_dir/cwd") || return 2
+		adbyby_mem_expected_cwd=$(adbyby_read_file_identity "$PROG_PATH") || return 2
+		[ "$adbyby_mem_cwd" = "$adbyby_mem_expected_cwd" ] || return 1
 	fi
 	adbyby_mem_start_after=$(adbyby_read_process_start_time "$adbyby_mem_pid") || return $?
 	[ "$adbyby_mem_start_after" = "$adbyby_mem_start_before" ] || return 2

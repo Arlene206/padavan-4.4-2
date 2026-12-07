@@ -309,6 +309,9 @@ require("adbyby_del_dns_step_status=$?" in del_dns and
 busybox_config = BUSYBOX_CONFIG.read_text()
 require("CONFIG_WC=y" in busybox_config and "CONFIG_TR=y" in busybox_config,
         "target BusyBox must provide wc and tr for unambiguous /proc cmdline matching")
+require("CONFIG_STAT=y" in busybox_config and "CONFIG_FEATURE_STAT_FORMAT=y" in busybox_config and
+        "# CONFIG_READLINK is not set" in busybox_config,
+        "Adbyby identity checks must use available BusyBox stat rather than disabled readlink")
 require("# CONFIG_MKTEMP is not set" in busybox_config and
         not re.search(r"\bmktemp\s+", source),
         "Adbyby runtime must not depend on the target-disabled temporary-file applet")
@@ -322,6 +325,8 @@ require("adbyby_create_private_stage_dir /tmp adbyby-blockip" in blockip_refresh
         '"$adbyby_blockip_stage_dir/blockip.restore"' in blockip_refresh,
         "blockip replacement must stage its restore stream in a private directory")
 
+file_identity = function_body(source, "adbyby_read_file_identity")
+mem_shell_identity = function_body(source, "adbyby_mem_shell_executable_matches")
 process_start_time = function_body(source, "adbyby_read_process_start_time")
 mem_identity = function_body(source, "adbyby_mem_process_identity")
 mem_snapshot = function_body(source, "adbyby_mem_process_snapshot")
@@ -353,13 +358,21 @@ require('grep -Fqx "$PROG_PATH/admem.sh"' in mem_identity and
         mem_identity.count('adbyby_read_process_start_time "$adbyby_mem_pid"') == 2 and
         mem_identity.index('adbyby_mem_start_before=$(adbyby_read_process_start_time "$adbyby_mem_pid")') <
         mem_identity.rindex('adbyby_mem_arguments=$(tr') <
-        mem_identity.index('readlink "$adbyby_mem_identity_dir/exe"') <
+        mem_identity.index('adbyby_mem_shell_executable_matches "$adbyby_mem_identity_dir/exe"') <
         mem_identity.index('adbyby_mem_start_after=$(adbyby_read_process_start_time "$adbyby_mem_pid")') and
         '[ "$adbyby_mem_start_after" = "$adbyby_mem_start_before" ] || return 2' in mem_identity and
-        'readlink "$adbyby_mem_identity_dir/exe"' in mem_identity and
-        'start_time = $20' in process_start_time and "*/busybox" in mem_identity and
-        "adbyby_mem_relative=1" in mem_identity,
-        "memory-helper identity must bind argv, shell executable and cwd between matching procfs start_time samples")
+        'adbyby_read_file_identity "$adbyby_mem_identity_dir/cwd"' in mem_identity and
+        'adbyby_read_file_identity "$PROG_PATH"' in mem_identity and
+        'start_time = $20' in process_start_time and
+        "adbyby_mem_relative=1" in mem_identity and
+        "readlink" not in mem_identity,
+        "memory-helper identity must bind argv, shell executable inode and cwd between matching procfs start_time samples")
+require("for adbyby_mem_shell in" in mem_shell_identity and
+        "/bin/sh /bin/ash /bin/bash /bin/dash /bin/busybox" in mem_shell_identity and
+        'adbyby_read_file_identity "$1"' in mem_shell_identity and
+        'adbyby_read_file_identity "$adbyby_mem_shell"' in mem_shell_identity and
+        "readlink" not in mem_shell_identity,
+        "memory-helper executable allowlist must compare shell inode identities without readlink")
 require("adbyby_mem_process_identity" in mem_snapshot and
         "ADBYBY_PROC_ROOT" in mem_snapshot and
         "adbyby_mem_process_ids" in mem_snapshot,
@@ -607,7 +620,7 @@ require("if adbyby_pid_output=$(pidof adbyby 2>/dev/null); then" in process_snap
 identity_initial_stat = process_identity.index(
         'adbyby_read_process_start_time "$adbyby_identity_pid"'
 )
-identity_exe = process_identity.index('readlink "$adbyby_identity_dir/exe"')
+identity_exe = process_identity.index('adbyby_read_file_identity "$adbyby_identity_dir/exe"')
 identity_recheck_stat = process_identity.rindex(
         'adbyby_read_process_start_time "$adbyby_identity_pid"'
 )
@@ -615,11 +628,21 @@ require('start_time = $20' in process_start_time and
         process_identity.count('adbyby_read_process_start_time "$adbyby_identity_pid"') == 2 and
         identity_initial_stat < identity_exe < identity_recheck_stat and
         '[ "$adbyby_identity_recheck_start" = "$adbyby_identity_start" ] || return 2' in process_identity and
-        'readlink "$adbyby_identity_dir/exe"' in process_identity and
-        '"$PROG_PATH/adbyby"' in process_identity and
-        '"$PROG_PATH/adbyby (deleted)"' in process_identity and
+        'adbyby_read_file_identity "$PROG_PATH/adbyby"' in process_identity and
+        '[ "$adbyby_identity_exe" = "$adbyby_expected_exe" ] || return 1' in process_identity and
+        "readlink" not in process_identity and
         'ADBYBY_PROC_ROOT' in source,
-        "Adbyby process identity must bind the executable between matching pre/post procfs start_time samples")
+        "Adbyby process identity must bind executable inode between matching pre/post procfs start_time samples")
+require("stat -L -c '%d:%i'" in file_identity and
+        'case "$adbyby_file_identity" in' in file_identity and
+        not re.search(r'\breadlink\s+["$]', source),
+        "Adbyby identity must use validated device/inode tokens and not invoke readlink")
+require("READLINK_CALLS_FILE" in stop_test and
+        "ADBYBY_TEST_LINK_RACE_PID=791" in stop_test and
+        "ADBYBY_TEST_LINK_RACE_PID=329" in stop_test and
+        "stat -L -c '%d:%i'" in stop_test and
+        "/usr/bin/readlink" not in stop_test,
+        "Adbyby process-stop regression must cover missing readlink and PID reuse during executable identity reads")
 require('adbyby_process_ids="$adbyby_process_ids' in process_snapshot and
         'adbyby_stop_process_ids="$adbyby_process_ids"' in stop_daemon and
         'adbyby_process_identity "$adbyby_stop_pid"' in stop_daemon and
