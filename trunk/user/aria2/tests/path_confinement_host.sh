@@ -143,6 +143,65 @@ fi
 [ -L "$TMP_DIR/config/utime-link" ] ||
     fail "pinned utime removed or replaced the symlink leaf"
 
+printf '%s\n' 'outside hardlink sentinel' > "$TMP_DIR/hardlink-sentinel"
+ln "$TMP_DIR/hardlink-sentinel" "$TMP_DIR/config/hardlink-target"
+printf '%s\n' 'regular hardlink-probe target' > "$TMP_DIR/config/hardlink-regular"
+cat > "$TMP_DIR/pinned-hardlink.cc" <<'CPP'
+#include "PinnedPath.h"
+#include <cerrno>
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+int main(int argc, char** argv)
+{
+    if (argc != 4) return 2;
+    struct stat before, after, regular;
+    if (stat(argv[2], &before) < 0) return 3;
+
+    errno = 0;
+    int fd = aria2::pinnedpath::openFile(
+        argv[1], O_WRONLY | O_TRUNC, 0600, false);
+    if (fd >= 0) {
+        close(fd);
+        return 4;
+    }
+    if (errno != EPERM) return 5;
+
+    errno = 0;
+    if (aria2::pinnedpath::utimePath(argv[1], 1, 1) == 0 ||
+        errno != EPERM) return 6;
+    if (stat(argv[2], &after) < 0 ||
+        before.st_mtime != after.st_mtime ||
+        before.st_size != after.st_size) return 7;
+
+    fd = aria2::pinnedpath::openFile(
+        argv[3], O_WRONLY | O_TRUNC, 0600, false);
+    if (fd < 0) return 8;
+    if (write(fd, "ok", 2) != 2) {
+        close(fd);
+        return 9;
+    }
+    if (close(fd) < 0) return 10;
+    if (stat(argv[3], &regular) < 0 || regular.st_size != 2) return 11;
+    return 0;
+}
+CPP
+g++ -std=c++11 -I "$ARIA2_SOURCE_DIR" \
+    "$TMP_DIR/pinned-hardlink.cc" -o "$TMP_DIR/pinned-hardlink" || \
+    fail "could not build the pinned hardlink regression probe"
+if ! "$TMP_DIR/pinned-hardlink" \
+    "$PINNED_CONFIG"hardlink-target "$TMP_DIR/hardlink-sentinel" \
+    "$PINNED_CONFIG"hardlink-regular; then
+    fail "managed descriptor writes or utime accepted a multiply-linked file"
+fi
+[ "$(cat "$TMP_DIR/hardlink-sentinel")" = "outside hardlink sentinel" ] ||
+    fail "managed hardlink operation modified its external sentinel"
+[ "$(cat "$TMP_DIR/config/hardlink-regular")" = "ok" ] ||
+    fail "managed single-link regular-file write regressed"
+[ -f "$TMP_DIR/config/hardlink-target" ] ||
+    fail "managed hardlink rejection removed its link entry"
+
 # Torrent and Metalink file parsers use direct open(2), not BufferedFile.
 # Verify their managed inputs use fd7 too, for both regular files and symlinks.
 printf '%s' 'd8:announce20:http://127.0.0.1:1/a4:infod6:lengthi0e4:name8:safe.bin12:piece lengthi16384e6:pieces0:ee' \
@@ -270,6 +329,20 @@ fi
     fail "output symlink modified its external target"
 [ -L "$TMP_DIR/output/nested/linked.bin" ] ||
     fail "aria2 replaced the rejected output symlink"
+
+# A hard link inside the pinned download tree must not let an overwrite
+# truncate a second pathname that points at the same inode.
+printf '%s\n' 'outside download hardlink sentinel' > "$TMP_DIR/download-hardlink-sentinel"
+ln "$TMP_DIR/download-hardlink-sentinel" "$TMP_DIR/output/nested/hardlinked.bin"
+if "$ARIA2C" --conf-path="$TMP_DIR/aria2.conf" --dir="$PINNED_DIR" \
+    --out=nested/hardlinked.bin --allow-overwrite=true \
+    "$SOURCE_URI" >"$TMP_DIR/hardlink-download.log" 2>&1; then
+    fail "aria2 overwrote a multiply-linked managed download leaf"
+fi
+[ "$(cat "$TMP_DIR/download-hardlink-sentinel")" = "outside download hardlink sentinel" ] ||
+    fail "download hardlink overwrite modified its external sentinel"
+[ -f "$TMP_DIR/output/nested/hardlinked.bin" ] ||
+    fail "download hardlink rejection removed its managed link"
 
 # Reject an intermediate symlink pointing outside the pinned Downloads root.
 mkdir -p "$TMP_DIR/external"
@@ -476,4 +549,4 @@ grep -F "Failed to save DHT routing table" "$TMP_DIR/dht.log" >/dev/null || {
 [ ! -e "$TMP_DIR/dht-external/aria2" ] ||
     fail "DHT autosave created directories through the cache symlink"
 
-echo "Aria2 download, torrent/Metalink input confinement, progress/session metadata, gzip input, DHT and unmanaged-cache compatibility: PASS"
+echo "Aria2 download, torrent/Metalink input confinement, hardlink/symlink rejection, progress/session metadata, gzip input, DHT and unmanaged-cache compatibility: PASS"

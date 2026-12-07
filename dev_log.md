@@ -1,3 +1,11 @@
+## 2026-12-07 22:55 CST (UTC+8) — Reject hard-linked Aria2 managed storage leaves
+
+- Continued the Aria2 descriptor-rooted filesystem audit after exact SHA ba1e1c00d3604765d8b113ed46a68eabf3c67f01 passed the path-confinement host job. O_NOFOLLOW prevented symbolic-link traversal but did not reject a pre-existing hard link beneath fd7/fd9 that aliases a second pathname on the same filesystem.
+- Both managed write-open paths now remove O_TRUNC before openat, verify the opened inode is regular and singly linked, and only then perform ftruncate. Writable opens reject st_nlink > 1 with EPERM; managed utimePath also rejects multiply-linked leaves before changing timestamps.
+- Added descriptor-level regressions for fd7 hardlink write/truncate and timestamp rejection, a valid single-link write, and an fd9 download-overwrite attempt against an external sentinel. The existing Aria2 host workflow compiles upstream 1.37.0 and runs these cases.
+- Parent main: ba1e1c00d3604765d8b113ed46a68eabf3c67f01; source/test/doc changes are in THIS COMMIT. Exact-head Aria2 path-confinement and AI handoff documentation Actions are pending after push. No local MIPS/uClibc build or hardware L4 is claimed.
+
+---
 ## 2026-12-07 — Correct the managed-utime patch hunk and mandatory handoff contract
 
 - Exact-SHA run for `44b8f286176c2562cd94ef77d0b9597382039705` failed before Aria2 compilation: the new `File::utime` hunk declared 9 new lines but contained 10. Correct the hunk count to 10; the previous Actions run did not validate the implementation.

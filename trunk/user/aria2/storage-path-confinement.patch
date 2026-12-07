@@ -40,7 +40,7 @@
 @@ -41,1 +41,2 @@
  #include <fcntl.h>
 +#include <sys/stat.h>
-@@ -233,2 +234,134 @@
+@@ -233,2 +234,152 @@
  #endif   // !__MINGW32__
 +#if defined(O_NOFOLLOW) && defined(O_DIRECTORY)
 +int openPinnedDownloadFile(const std::string& filename, int flags,
@@ -149,9 +149,12 @@
 +  if (invalidComponent(leaf)) {
 +    fail(EINVAL);
 +  }
++  const bool truncateAfterOpen = (flags & O_TRUNC) != 0;
++  const int openFlags = flags & ~O_TRUNC;
 +  int fd;
 +  do {
-+    fd = openat(dirFd, leaf.c_str(), flags | O_NOFOLLOW | O_NONBLOCK, OPEN_MODE);
++    fd = openat(dirFd, leaf.c_str(),
++                openFlags | O_NOFOLLOW | O_NONBLOCK, OPEN_MODE);
 +  } while (fd < 0 && errno == EINTR);
 +  if (fd < 0) {
 +    fail(errno);
@@ -166,6 +169,21 @@
 +  if (!S_ISREG(fileStat.st_mode)) {
 +    close(fd);
 +    fail(EINVAL);
++  }
++  if ((flags & O_ACCMODE) != O_RDONLY && fileStat.st_nlink > 1) {
++    close(fd);
++    fail(EPERM);
++  }
++  if (truncateAfterOpen) {
++    int truncateResult;
++    do {
++      truncateResult = ftruncate(fd, 0);
++    } while (truncateResult < 0 && errno == EINTR);
++    if (truncateResult < 0) {
++      int errNum = errno;
++      close(fd);
++      fail(errNum);
++    }
 +  }
 +  if (dirFd != rootFd) {
 +    close(dirFd);
@@ -188,7 +206,7 @@
 +  flags |= O_NOFOLLOW;
 +#endif
    fd_ = openFileWithFlags(filename_, flags, error_code::FILE_OPEN_ERROR);
-@@ -251,2 +395,14 @@
+@@ -251,3 +395,15 @@
 +#if defined(O_NOFOLLOW) && defined(O_DIRECTORY)
 +  int pinnedFd = openPinnedDownloadFile(
 +      filename_, O_CREAT | O_RDWR | O_TRUNC | O_BINARY | addFlags,
@@ -206,7 +224,7 @@
 
 --- /dev/null
 +++ b/src/PinnedPath.h
-@@ -0,0 +1,389 @@
+@@ -0,0 +1,415 @@
 +/* <!-- copyright */
 +/*
 + * aria2 - The high speed download utility
@@ -417,9 +435,12 @@
 +    return parentResult;
 +  }
 +
++  const bool truncateAfterOpen = (flags & O_TRUNC) != 0;
++  const int openFlags = flags & ~O_TRUNC;
 +  int fd;
 +  do {
-+    fd = openat(parentFd, leaf.c_str(), flags | O_NOFOLLOW | O_NONBLOCK, mode);
++    fd = openat(parentFd, leaf.c_str(),
++                openFlags | O_NOFOLLOW | O_NONBLOCK, mode);
 +  } while (fd < 0 && errno == EINTR);
 +  if (fd < 0) {
 +    const int errNum = errno;
@@ -448,6 +469,25 @@
 +    close(parentFd);
 +    errno = EINVAL;
 +    return -1;
++  }
++  if ((flags & O_ACCMODE) != O_RDONLY && st.st_nlink > 1) {
++    close(fd);
++    close(parentFd);
++    errno = EPERM;
++    return -1;
++  }
++  if (truncateAfterOpen) {
++    int truncateResult;
++    do {
++      truncateResult = ftruncate(fd, 0);
++    } while (truncateResult < 0 && errno == EINTR);
++    if (truncateResult < 0) {
++      const int errNum = errno;
++      close(fd);
++      close(parentFd);
++      errno = errNum;
++      return -1;
++    }
 +  }
 +  close(parentFd);
 +  return fd;
@@ -572,6 +612,10 @@
 +  } while (rv < 0 && errno == EINTR);
 +  if (rv == 0 && !S_ISREG(st.st_mode)) {
 +    errno = EINVAL;
++    rv = -1;
++  }
++  if (rv == 0 && st.st_nlink > 1) {
++    errno = EPERM;
 +    rv = -1;
 +  }
 +  if (rv == 0) {
@@ -1010,7 +1054,7 @@
 +#include "PinnedPath.h"
  #include "util.h"
  
-@@ -52,9 +53,13 @@
+@@ -52,10 +53,14 @@
    }
    else {
 +#if defined(__linux__) && !defined(__MINGW32__) && defined(O_NOFOLLOW) && defined(O_DIRECTORY)
