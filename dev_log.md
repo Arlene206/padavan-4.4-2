@@ -1,3 +1,11 @@
+## 2026-12-08 — Return success from Aria2 RPC secret read fixture
+
+- Exact parent `9d33ad2c1b0f649f36e9f927bc52543073299399`: USB hotplug #47888793444 failed the secret-recovery regression after the diagnostic confirmed the file was structurally valid (33 bytes, 32 lowercase-hex bytes, trailing LF) and the operation trace reached `read`. The bug was in the test mock: after `cat "$ARIA_SECRET_TEST_FILE"`, its case arm fell through to the script's terminal `exit 90`, so the production parser correctly treated the mock's nonzero read status as an I/O failure.
+- Added explicit `exit 0` after successful fixture reads. A local POSIX `dash` reproduction of the production read/parse function with the corrected stub passed; it preserved fail-closed status behavior and validated a 32-byte lowercase-hex token with exactly one LF.
+- Parent exact-head AI handoff #47888793231, Process inventory #47888793719, MiniUPnP UDP/NFQUEUE/select and 802.1x passed; USB hotplug #47888793444 failed only because of the mock exit status. Aria2 build/path #47888793551 remained IN_PROGRESS at last check. The corrected full regression is covered by THIS COMMIT's exact-head Actions; no L3/L4 claim.
+
+---
+
 ## 2026-12-08 — Inspect Aria2 RPC secret fixture byte shape on read failure
 
 - Exact parent `982dc137ebbd76cc5729ea82cd432c32f100518c`: USB hotplug #47888434908 passed the prior heredoc expansion defect but next-start recovery still returned status 1 after `exists → ensure → read`. The production parser therefore rejected the mock secret bytes after the helper read; this is beyond the original quoting defect.

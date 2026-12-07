@@ -107,6 +107,7 @@ case "$1" in
         [ "$#" -eq 4 ] && [ "$2" = 7 ] && [ "$3" = aria2.rpc-secret ] && [ "$4" = 600 ] || exit 90
         [ -f "$ARIA_SECRET_TEST_FILE" ] && [ ! -L "$ARIA_SECRET_TEST_FILE" ] || exit 40
         cat "$ARIA_SECRET_TEST_FILE"
+        exit 0
         ;;
     create)
         [ "$#" -eq 4 ] && [ "$2" = 7 ] && [ "$3" = aria2.rpc-secret ] && [ "$4" = 600 ] || exit 90

@@ -108,9 +108,9 @@ Implemented and covered in the host workflow:
 
 ## Exact first action for the next GPT
 
-1. Inspect the exact-SHA USB hotplug run for THIS COMMIT. Parent `286976d96bbb9c488fa86bb872a649e1ebc306f7` #47887839259 passed the heredoc expansion point but failed during next-start recovery after `exists → ensure → read`. Parent diagnostic SHA `982dc137ebbd76cc5729ea82cd432c32f100518c` run #47888434908 failed at the same point and emitted safe byte-shape diagnostics; this commit adds total bytes, lowercase-hex count and final-byte value without logging the secret. Use the new result to isolate malformed mock data vs parser defect.
-2. Inspect the exact-SHA Aria2 path/host workflow and sibling push Actions; do not transfer statuses from parent `982dc13`. Aria2 #47888435114 was IN_PROGRESS at the last checkpoint.
-3. Once the secret recovery regression is green, continue auditing other callers that read after visible-but-unsynced `storage_file` publication. Preserve descriptor/leaf checks and fail-closed recovery; do not repeat completed Transmission settings or Aria2 path-confinement audits.
+1. Check exact-head `push` Actions for THIS COMMIT. Parent `9d33ad2c1b0f649f36e9f927bc52543073299399` USB hotplug #47888793444 failed in the fixture's successful read path: after emitting valid 33-byte secret data, the mock fell through to its terminal `exit 90`. This commit returns status 0 after successful `cat`; the POSIX reproduction passed.
+2. Verify exact-head USB hotplug and Aria2 path/host Actions, then triggered AI handoff, Process inventory/lifecycle and relevant siblings. Parent Aria2 build/path #47888793551 was still IN_PROGRESS; do not transfer that state to the new SHA.
+3. After the RPC secret regression is green, continue auditing remaining `storage_file` publication/read callers; preserve descriptor/leaf restrictions and error-propagating post-publication recovery. Do not repeat completed Transmission settings or Aria2 path confinement work.
 4. Full MIPS/uClibc firmware/TRX L3 and physical-router/mounted-filesystem L4 remain NOT VERIFIED.
 
 # Cross-session execution mandate
