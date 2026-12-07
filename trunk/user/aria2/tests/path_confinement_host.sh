@@ -234,22 +234,17 @@ PINNED_CONFIG=/proc/self/fd/7/
 "$ARIA2C" --conf-path="$TMP_DIR/aria2.conf" --dir="$PINNED_DIR" \
     --enable-dht=true --enable-dht6=false --dht-listen-port=54231 \
     --dht-file-path="$PINNED_CONFIG".cache/aria2/dht.dat \
-    --console-log-level=info >"$TMP_DIR/dht.log" 2>&1 &
+    --max-download-limit=1K --out=dht-trigger.bin \
+    --console-log-level=info "$SESSION_URI" >"$TMP_DIR/dht.log" 2>&1 &
 ARIA2_PID=$!
-attempt=0
-while ! grep -F "Failed to save DHT routing table" "$TMP_DIR/dht.log" >/dev/null 2>&1; do
-    if ! kill -0 "$ARIA2_PID" 2>/dev/null; then
-        break
-    fi
-    attempt=$((attempt + 1))
-    [ "$attempt" -lt 50 ] || break
-    sleep 0.1
-done
-if [ -n "$ARIA2_PID" ]; then
-    kill -INT "$ARIA2_PID" >/dev/null 2>&1 || true
-    if wait "$ARIA2_PID"; then :; else :; fi
-    ARIA2_PID=
+sleep 1
+if ! kill -0 "$ARIA2_PID" 2>/dev/null; then
+    cat "$TMP_DIR/dht.log" >&2
+    fail "Aria2 exited before its DHT shutdown save"
 fi
+kill -INT "$ARIA2_PID" >/dev/null 2>&1 || true
+if wait "$ARIA2_PID"; then :; else :; fi
+ARIA2_PID=
 grep -F "Failed to save DHT routing table" "$TMP_DIR/dht.log" >/dev/null || {
     cat "$TMP_DIR/dht.log" >&2
     fail "DHT autosave did not exercise the pinned-cache symlink path"
