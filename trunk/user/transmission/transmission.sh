@@ -570,7 +570,7 @@ func_start()
 		fi
 	fi
 
-	# Validate every existing config entry before the daemon can follow links.
+	# Create the required private config directories without following symlinks.
 	for transmission_private_dir in resume torrents blocklists; do
 		if ! "$TRANSMISSION_FILE_OPS" ensure-dir 5 "$transmission_private_dir" 0700; then
 			transmission_start_fail "unsafe or unavailable config subdirectory: $transmission_private_dir"
@@ -580,7 +580,7 @@ func_start()
 
 	# Transmission keeps reopening resume, torrent metadata and blocklist
 	# leaves by pathname. Reject links and special nodes anywhere in the
-	# existing config tree before changing ownership or starting the daemon.
+	# existing config tree before reading settings or starting the daemon.
 	if ! "$TRANSMISSION_TREE_PERMISSIONS" 5 - -; then
 		transmission_start_fail "unsafe or unavailable config tree"
 		return 1
