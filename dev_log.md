@@ -1,3 +1,11 @@
+## 2026-12-07 15:34 CST (UTC+8) — Normalize removable-media root source contract
+
+- Exact main push USB storage workflow #47771145292 failed in the whole-caller-graph checker after all preceding storage, Aria, Transmission, Optware, MTD and hotplug regressions passed. The failing assertion compared a multi-line `open("/media", ...)` call as a contiguous literal; the production call was correct and only differed by line wrapping.
+- Normalize whitespace in the existing `media_inventory` body contract before matching the descriptor-relative `/media` open. Verified the normalized assertion against the exact `services_stor.c` body at parent `f4716318cf1ffca01aba91010adc934279dd8e7c`; no product source or regression was changed.
+- Process lifecycle inventory #47771145294 PASS on the same parent SHA. The corrected USB storage workflow and all relevant exact-head checks are pending on THIS COMMIT; no L3/L4 claim.
+
+---
+
 ## 2026-12-07 — Align Transmission startup-status fixtures with managed media root
 
 - The exact-head USB storage workflow on `bc5dabb` reached all Aria process-identity tests and the Aria symlink test successfully, then failed when the existing Transmission startup-status fixture injected a plain temporary directory. Production now correctly requires the C-managed `/media/<single-volume>/transmission` symlink, so the old fixture no longer represented the supported layout.

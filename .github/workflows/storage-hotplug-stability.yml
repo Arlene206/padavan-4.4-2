@@ -1727,7 +1727,7 @@ jobs:
           assert "storage_nfs_export_decode_mountpoint(" in media_inventory
           assert "decoded_mpname, search_dir" in media_inventory
           assert "test_proc_mountpoint_escapes_are_decoded_for_filesystem_paths" in nfs_export_test
-          assert 'open("/media", O_RDONLY | O_DIRECTORY | O_NOFOLLOW)' in media_inventory
+          assert 'open("/media",O_RDONLY|O_DIRECTORY|O_NOFOLLOW)' in media_inventory_compact
           assert "openat(media_directory_fd, mount_name," in media_inventory
           assert "storage_media_link_open_target_directory_at(" in media_inventory
           assert "storage_media_link_target_directory_matches_at(" in media_inventory
