@@ -352,6 +352,31 @@ optware_lifecycle_localtime_source_state "$opt_tree" "$opt_tree/etc/localtime"
 host_localtime_source="$tmpdir/host-localtime-source"
 host_localtime_dest="$tmpdir/host-localtime-dest"
 printf 'new timezone data\n' > "$host_localtime_source"
+# Preserve the exact original symlink object across a complete host-link cycle.
+host_localtime_saved="$tmpdir/host-localtime-saved"
+host_localtime_saved_target="$tmpdir/host-localtime-original-target"
+printf "original host timezone\n" > "$host_localtime_saved_target"
+ln -s "$host_localtime_saved_target" "$host_localtime_saved"
+optware_lifecycle_save_host_localtime "$host_localtime_saved"
+[ ! -e "$host_localtime_saved" ] && [ ! -L "$host_localtime_saved" ]
+[ -L "$host_localtime_saved.optware-backup" ]
+optware_lifecycle_publish_host_link "$host_localtime_source" "$host_localtime_saved"
+optware_lifecycle_restore_host_localtime "$host_localtime_saved"
+[ -L "$host_localtime_saved" ] && [ "$(cat "$host_localtime_saved")" = "original host timezone" ]
+[ ! -e "$host_localtime_saved.optware-backup" ] && [ ! -L "$host_localtime_saved.optware-backup" ]
+echo "Optware host localtime rollback restores the original symlink object: PASS"
+
+# An originally absent host path is represented explicitly and remains absent after restore.
+host_localtime_absent="$tmpdir/host-localtime-absent"
+optware_lifecycle_save_host_localtime "$host_localtime_absent"
+[ -f "$host_localtime_absent.optware-absent" ] && [ ! -L "$host_localtime_absent.optware-absent" ]
+optware_lifecycle_publish_host_link "$host_localtime_source" "$host_localtime_absent"
+optware_lifecycle_restore_host_localtime "$host_localtime_absent"
+[ ! -e "$host_localtime_absent" ] && [ ! -L "$host_localtime_absent" ]
+[ ! -e "$host_localtime_absent.optware-absent" ] && [ ! -L "$host_localtime_absent.optware-absent" ]
+echo "Optware host localtime rollback preserves prior absence: PASS"
+
+
 printf 'old timezone data\n' > "$host_localtime_dest"
 optware_lifecycle_publish_host_link "$host_localtime_source" "$host_localtime_dest"
 [ -L "$host_localtime_dest" ] && [ "$(readlink "$host_localtime_dest")" = "$host_localtime_source" ]
@@ -656,8 +681,10 @@ abort_home_target="$abort_root/home/root"
 abort_localtime_link="$abort_root/etc/localtime"
 recreate_abort_links()
 {
-	rm -f "$abort_home_link" "$abort_localtime_link"
+	rm -f "$abort_home_link" "$abort_localtime_link" "$abort_localtime_link.optware-backup" "$abort_localtime_link.optware-absent"
 	ln -s "$abort_root/opt/home/admin" "$abort_home_link"
+	printf "original abort timezone\n" > "$abort_localtime_link"
+	optware_lifecycle_save_host_localtime "$abort_localtime_link"
 	ln -s "$abort_root/opt/etc/localtime" "$abort_localtime_link"
 }
 recreate_abort_links
@@ -669,7 +696,8 @@ optware_localtime_link_changed=1
 optware_abort_mount "$abort_home_link" "$abort_home_target" "$abort_localtime_link"
 [ "$optware_mount_owned" = 0 ] && [ "$optware_lifecycle_locked" = 0 ]
 [ -L "$abort_home_link" ] && [ "$(readlink "$abort_home_link")" = "$abort_home_target" ]
-[ ! -L "$abort_localtime_link" ]
+[ -f "$abort_localtime_link" ] && [ "$(cat "$abort_localtime_link")" = "original abort timezone" ]
+[ ! -e "$abort_localtime_link.optware-backup" ] && [ ! -L "$abort_localtime_link.optware-backup" ]
 [ "$(cat "$EVENTS_FILE")" = "$(printf 'swapoff /opt/.swap\numount /opt\nrelease lock')" ]
 
 recreate_abort_links
@@ -685,6 +713,7 @@ if optware_abort_mount "$abort_home_link" "$abort_home_target" "$abort_localtime
 fi
 [ "$optware_mount_owned" = 1 ] && [ "$optware_lifecycle_locked" = 0 ]
 [ -L "$abort_home_link" ] && [ -L "$abort_localtime_link" ]
+[ -f "$abort_localtime_link.optware-backup" ] && [ "$(cat "$abort_localtime_link.optware-backup")" = "original abort timezone" ]
 [ "$(cat "$EVENTS_FILE")" = "$(printf 'swapoff /opt/.swap\nrelease lock')" ]
 
 : > "$EVENTS_FILE"
@@ -700,6 +729,7 @@ if optware_abort_mount "$abort_home_link" "$abort_home_target" "$abort_localtime
 fi
 [ "$optware_mount_owned" = 1 ] && [ "$optware_lifecycle_locked" = 0 ]
 [ -L "$abort_home_link" ] && [ -L "$abort_localtime_link" ]
+[ -f "$abort_localtime_link.optware-backup" ] && [ "$(cat "$abort_localtime_link.optware-backup")" = "original abort timezone" ]
 [ "$(cat "$EVENTS_FILE")" = "$(printf 'swapoff /opt/.swap\numount /opt\nrelease lock')" ]
 
 : > "$EVENTS_FILE"
@@ -711,7 +741,8 @@ if ! optware_abort_mount "$abort_home_link" "$abort_home_target" "$abort_localti
 fi
 [ "$optware_mount_owned" = 0 ] && [ "$optware_lifecycle_locked" = 0 ]
 [ -L "$abort_home_link" ] && [ "$(readlink "$abort_home_link")" = "$abort_home_target" ]
-[ ! -L "$abort_localtime_link" ]
+[ -f "$abort_localtime_link" ] && [ "$(cat "$abort_localtime_link")" = "original abort timezone" ]
+[ ! -e "$abort_localtime_link.optware-backup" ] && [ ! -L "$abort_localtime_link.optware-backup" ]
 [ "$(cat "$EVENTS_FILE")" = "$(printf 'swapoff /opt/.swap\numount /opt\nrelease lock')" ]
 recreate_abort_links
 : > "$EVENTS_FILE"
@@ -733,7 +764,8 @@ unset -f mv
 [ "$optware_mount_owned" = 0 ] && [ "$optware_lifecycle_locked" = 0 ]
 [ "$optware_home_link_changed" = 1 ]
 [ -L "$abort_home_link" ] && [ "$(readlink "$abort_home_link")" = "$abort_root/opt/home/admin" ]
-[ ! -L "$abort_localtime_link" ]
+[ -L "$abort_localtime_link" ]
+[ -f "$abort_localtime_link.optware-backup" ] && [ "$(cat "$abort_localtime_link.optware-backup")" = "original abort timezone" ]
 abort_home_stage="${abort_home_link}.optware-link.$$"
 [ ! -e "$abort_home_stage" ] && [ ! -L "$abort_home_stage" ]
 [ "$(cat "$EVENTS_FILE")" = "$(printf "swapoff /opt/.swap\numount /opt\nrelease lock")" ]

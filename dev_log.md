@@ -1,3 +1,12 @@
+## 2026-12-08 06:49 CST (UTC+8) — Preserve the original host localtime across Optware lifecycle
+
+- The host timezone path was atomically replaced with `/opt/etc/localtime`, but failed-setup rollback and normal teardown removed `/etc/localtime` instead of restoring its pre-mount file or symlink. When the Optware source was an Entware-managed symlink (which startup deliberately leaves alone), teardown still unconditionally deleted the untouched host path.
+- Add a stable same-directory `.optware-backup` for an existing regular file/symlink and an exclusive `.optware-absent` marker for an originally missing path. Recover interrupted prior transactions before a new mount, restore the original entry on failed setup and only after confirmed unmount, and leave unmanaged localtime entries untouched when no Optware state exists. Backup paths remain in tmpfs `/etc` for the lifetime of the mount and are shared across separate mount/teardown processes.
+- Add regressions for symlink-object preservation, initially absent paths, failed mount rollback, normal teardown, failed restore retry, and unmanaged localtime preservation. Static contracts pin the save/restore helpers and both caller paths.
+- Parent main: `6e0624e17d19059f86cca2f3a462a7df1606f538`. Exact-head Storage hotplug #47937285239 had all Optware host and firmware BusyBox 1.24.2 ash steps PASS; its deferred child-result step was pending. Process inventory/lifecycle #47937285150 had its Optware shell/checker step PASS and RWFS checks pending. No local tests were run; exact-head CI is required for this transaction. Hardware L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-08 06:44 CST (UTC+8) — Keep Optware rollback test doubles active
 
 - Exact-head Storage #47936823281 and Process #47936823235 failed in `optware_lifecycle_startup.sh` after the prior home-link regression was added. The test re-sourced the production helper immediately before the new injected-rename case, overwriting its `optware_lifecycle_umount_opt()` stub; the test then invoked real `umount /opt` and failed because the fixture has no mounted `/opt`.

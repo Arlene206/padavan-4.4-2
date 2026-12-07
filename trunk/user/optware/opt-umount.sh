@@ -129,8 +129,8 @@ optware_restore_host_links()
 		logger -t "$self_name" "cannot atomically restore home link [$home_link]"
 		return 1
 	fi
-	if ! rm -f "$localtime_link"; then
-		logger -t "$self_name" "cannot remove Optware localtime link [$localtime_link]"
+	if ! optware_lifecycle_restore_host_localtime "$localtime_link"; then
+		logger -t "$self_name" "cannot restore original host localtime [$localtime_link]"
 		return 1
 	fi
 	return 0

@@ -307,20 +307,45 @@ home_link="$host_root/home/admin"
 home_target="$host_root/home/root"
 localtime_link="$host_root/etc/localtime"
 ln -s "$opt_root/home/admin" "$home_link"
+printf "original host timezone\n" > "$localtime_link"
+optware_lifecycle_save_host_localtime "$localtime_link"
 ln -s "$opt_root/etc/localtime" "$localtime_link"
 optware_restore_host_links "$home_link" "$home_target" "$localtime_link"
 [ -L "$home_link" ] && [ "$(readlink "$home_link")" = "$home_target" ]
-[ ! -e "$localtime_link" ] && [ ! -L "$localtime_link" ]
+[ -f "$localtime_link" ] && [ "$(cat "$localtime_link")" = "original host timezone" ]
+[ ! -e "$localtime_link.optware-backup" ] && [ ! -L "$localtime_link.optware-backup" ]
+echo "Optware localtime original host entry is restored on teardown: PASS"
+
+# With no Optware backup state, teardown must leave an untouched host entry alone.
+unmanaged_target="$host_root/etc/unmanaged-timezone"
+unmanaged_link="$host_root/etc/unmanaged-localtime"
+printf "unmanaged timezone\n" > "$unmanaged_target"
+ln -s "$unmanaged_target" "$unmanaged_link"
+optware_lifecycle_restore_host_localtime "$unmanaged_link"
+[ -L "$unmanaged_link" ] && [ "$(cat "$unmanaged_link")" = "unmanaged timezone" ]
+echo "Optware teardown leaves unmanaged localtime entries untouched: PASS"
+
+# If host localtime was absent before Optware, restore that absence.
+absent_link="$host_root/etc/absent-localtime"
+optware_lifecycle_save_host_localtime "$absent_link"
+ln -s "$opt_root/etc/localtime" "$absent_link"
+optware_lifecycle_restore_host_localtime "$absent_link"
+[ ! -e "$absent_link" ] && [ ! -L "$absent_link" ]
+[ ! -e "$absent_link.optware-absent" ] && [ ! -L "$absent_link.optware-absent" ]
+echo "Optware localtime absence is restored on teardown: PASS"
 
 # A failed home-path update must not continue deleting the localtime link.
 blocked_home="$host_root/home/blocked-admin"
 mkdir "$blocked_home"
+printf "original host timezone\n" > "$localtime_link"
+optware_lifecycle_save_host_localtime "$localtime_link"
 ln -s "$opt_root/etc/localtime" "$localtime_link"
 if optware_restore_host_links "$blocked_home" "$home_target" "$localtime_link" 2>/dev/null; then
 	echo "Optware host-link restoration accepted a real directory destination" >&2
 	exit 1
 fi
 [ -d "$blocked_home" ] && [ -L "$localtime_link" ]
+[ -f "$localtime_link.optware-backup" ] && [ "$(cat "$localtime_link.optware-backup")" = "original host timezone" ]
 
 # If the atomic rename fails, retain the original Optware link and localtime.
 rm -f "$home_link"
@@ -338,7 +363,33 @@ if (
 fi
 [ -L "$home_link" ] && [ "$(readlink "$home_link")" = "$opt_root/home/admin" ]
 [ -L "$localtime_link" ]
+[ -f "$localtime_link.optware-backup" ] && [ "$(cat "$localtime_link.optware-backup")" = "original host timezone" ]
 [ ! -e "$home_link_tmp" ] && [ ! -L "$home_link_tmp" ]
+# Fail only the localtime backup rename after the home link has been restored.
+rm -f "$home_link"
+ln -s "$opt_root/home/admin" "$home_link"
+mv()
+{
+	mv_destination=
+	for mv_arg do mv_destination=$mv_arg; done
+	if [ "$mv_destination" = "$localtime_link" ]; then
+		return 74
+	fi
+	command mv "$@"
+}
+if optware_restore_host_links "$home_link" "$home_target" "$localtime_link" 2>/dev/null; then
+	echo "Optware teardown accepted a failed localtime backup restore" >&2
+	exit 1
+fi
+unset -f mv
+[ -L "$home_link" ] && [ "$(readlink "$home_link")" = "$home_target" ]
+[ -L "$localtime_link" ]
+[ -f "$localtime_link.optware-backup" ] && [ "$(cat "$localtime_link.optware-backup")" = "original host timezone" ]
+optware_restore_host_links "$home_link" "$home_target" "$localtime_link"
+[ -f "$localtime_link" ] && [ "$(cat "$localtime_link")" = "original host timezone" ]
+[ ! -e "$localtime_link.optware-backup" ] && [ ! -L "$localtime_link.optware-backup" ]
+echo "Optware localtime restoration preserves backup on rename failure: PASS"
+
 echo "Optware host-link replacement remains atomic on rename failure: PASS"
 echo "Optware host links are restored only after a confirmed /opt unmount: PASS"
 

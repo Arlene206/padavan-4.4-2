@@ -52,10 +52,10 @@ optware_abort_mount()
 		fi
 	fi
 	if [ "$optware_localtime_link_changed" = "1" ]; then
-		if rm -f "$localtime_link"; then
+		if optware_lifecycle_restore_host_localtime "$localtime_link"; then
 			optware_localtime_link_changed=0
 		else
-			logger -t "$self_name" "cannot restore localtime after failed Optware setup"
+			logger -t "$self_name" "cannot restore original host localtime after failed Optware setup"
 			abort_status=1
 		fi
 	fi
@@ -188,18 +188,31 @@ if [ -d /opt/home/admin ] ; then
 	fi
 fi
 
+# Recover any interrupted prior setup/teardown before evaluating the mounted source.
+if ! optware_lifecycle_restore_host_localtime /etc/localtime; then
+	logger -t "$self_name" "cannot recover the original host localtime; refusing Optware setup"
+	optware_abort_failed_setup
+	exit 1
+fi
+
 # Entware may intentionally make /opt/etc/localtime a symlink to the
 # host's existing /etc/localtime, or to a zoneinfo file inside /opt. Do not
-# turn either into a host -> /opt symlink: the former forms a cycle and the
+# turn either into a host -> Optware symlink: the former forms a cycle and the
 # latter cannot be safely distinguished from an arbitrary external target
 # without a configured readlink applet. Keep the current host timezone.
 if optware_lifecycle_localtime_source_state /opt /opt/etc/localtime; then
+	# Retain the exact host entry (or prior absence) until confirmed unmount.
+	optware_localtime_link_changed=1
+	if ! optware_lifecycle_save_host_localtime /etc/localtime; then
+		logger -t "$self_name" "cannot preserve original host localtime before Optware publication"
+		optware_abort_failed_setup
+		exit 1
+	fi
 	if ! optware_lifecycle_publish_host_link /opt/etc/localtime /etc/localtime; then
 		logger -t "$self_name" "cannot atomically link localtime to Optware"
 		optware_abort_failed_setup
 		exit 1
 	fi
-	optware_localtime_link_changed=1
 else
 	localtime_source_status=$?
 	if [ "$localtime_source_status" -eq 2 ]; then
@@ -210,7 +223,6 @@ else
 		exit 1
 	fi
 fi
-
 # prepare ssh authorized_keys
 if [ -f /etc/storage/authorized_keys ]; then
 	if ! optware_lifecycle_validate_opt_path /opt /opt/home/admin/.ssh directory; then

@@ -537,6 +537,69 @@ optware_lifecycle_publish_host_link()
 	return 0
 }
 
+# Preserve the host localtime entry across separate Optware mount/teardown processes.
+# A sibling backup retains the exact file or symlink; an exclusive marker represents prior absence.
+optware_lifecycle_save_host_localtime()
+{
+	[ "$#" -eq 1 ] && [ -n "$1" ] || return 2
+	local optware_localtime_path=$1
+	local optware_localtime_backup="${1}.optware-backup"
+	local optware_localtime_absent="${1}.optware-absent"
+	local optware_localtime_old_umask
+
+	if [ -e "$optware_localtime_backup" ] || [ -L "$optware_localtime_backup" ] ||
+	   [ -e "$optware_localtime_absent" ] || [ -L "$optware_localtime_absent" ]; then
+		return 1
+	fi
+	if [ -L "$optware_localtime_path" ] || [ -f "$optware_localtime_path" ]; then
+		mv -fT "$optware_localtime_path" "$optware_localtime_backup"
+		return $?
+	fi
+	[ ! -e "$optware_localtime_path" ] || return 1
+	optware_localtime_old_umask=$(umask) || return 1
+	umask 077 || return 1
+	if ! (set -C; : > "$optware_localtime_absent"); then
+		umask "$optware_localtime_old_umask" || :
+		return 1
+	fi
+	umask "$optware_localtime_old_umask" || return 1
+	return 0
+}
+
+optware_lifecycle_restore_host_localtime()
+{
+	[ "$#" -eq 1 ] && [ -n "$1" ] || return 2
+	local optware_localtime_path=$1
+	local optware_localtime_backup="${1}.optware-backup"
+	local optware_localtime_absent="${1}.optware-absent"
+	local optware_localtime_has_backup=0
+	local optware_localtime_has_absent=0
+
+	if [ -e "$optware_localtime_backup" ] || [ -L "$optware_localtime_backup" ]; then
+		optware_localtime_has_backup=1
+	fi
+	if [ -e "$optware_localtime_absent" ] || [ -L "$optware_localtime_absent" ]; then
+		optware_localtime_has_absent=1
+	fi
+	[ "$optware_localtime_has_backup" -eq 0 ] || [ "$optware_localtime_has_absent" -eq 0 ] || return 1
+
+	if [ "$optware_localtime_has_backup" -eq 1 ]; then
+		[ -f "$optware_localtime_backup" ] || [ -L "$optware_localtime_backup" ] || return 1
+		mv -fT "$optware_localtime_backup" "$optware_localtime_path" || return 1
+		return 0
+	fi
+	if [ "$optware_localtime_has_absent" -eq 1 ]; then
+		[ -f "$optware_localtime_absent" ] && [ ! -L "$optware_localtime_absent" ] || return 1
+		if [ -L "$optware_localtime_path" ]; then
+			rm -f "$optware_localtime_path" || return 1
+		elif [ -e "$optware_localtime_path" ]; then
+			return 1
+		fi
+		rm -f "$optware_localtime_absent" || return 1
+	fi
+	return 0
+}
+
 # Return 0 when a regular/legacy-missing localtime leaf may be linked to
 # the host, 2 when an Optware-managed symlink must be left alone, and 1 when
 # the non-symlink path is unsafe. In particular, do not create a host ->

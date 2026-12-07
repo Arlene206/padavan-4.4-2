@@ -117,8 +117,17 @@ require('optware_lifecycle_check_opt_source()' in helper and
         '[ ! -L "$1" ] || return 3' in helper,
         "Optware bind source helper must reject final-component symlinks")
 localtime_helper_start = helper.index("optware_lifecycle_localtime_source_state()")
+localtime_save_start = helper.index("optware_lifecycle_save_host_localtime()")
+localtime_restore_start = helper.index("optware_lifecycle_restore_host_localtime()")
 localtime_helper_end = helper.index("# Distinguish a missing optional /opt directory", localtime_helper_start)
 localtime_policy = helper[localtime_helper_start:localtime_helper_end]
+localtime_save_helper = helper[localtime_save_start:localtime_restore_start]
+localtime_restore_helper = helper[localtime_restore_start:localtime_helper_end]
+require('mv -fT "$optware_localtime_path" "$optware_localtime_backup"' in localtime_save_helper and
+        '(set -C; : > "$optware_localtime_absent")' in localtime_save_helper and
+        'mv -fT "$optware_localtime_backup" "$optware_localtime_path"' in localtime_restore_helper and
+        'rm -f "$optware_localtime_absent"' in localtime_restore_helper,
+        "Optware localtime backup must preserve existing files/symlinks and prior absence across mount/unmount")
 require('[ ! -L "$2" ] || return 2' in localtime_policy and
         'optware_lifecycle_validate_opt_path "$1" "$2" file' in localtime_policy,
         "Optware localtime symlinks must be distinguished from unsafe non-symlink leaves")
@@ -135,6 +144,7 @@ require('local optware_host_link_stage="${optware_host_link_dest}.optware-link.$
         localtime_publish_helper and
         'rm -f "$optware_host_link_stage"' in localtime_publish_helper,
         "Optware host localtime publication must stage beside the destination and rename without following directories")
+localtime_recover = mount_caller.index("optware_lifecycle_restore_host_localtime /etc/localtime")
 localtime_call = mount_caller.index(
     "if optware_lifecycle_localtime_source_state /opt /opt/etc/localtime; then")
 localtime_publish = mount_caller.index(
@@ -142,8 +152,9 @@ localtime_publish = mount_caller.index(
     localtime_call)
 localtime_else = mount_caller.index("\nelse\n", localtime_call)
 localtime_end = mount_caller.index("# prepare ssh authorized_keys", localtime_call)
-localtime_block = mount_caller[localtime_call:localtime_end]
-require(localtime_call < localtime_publish < localtime_else < localtime_end and
+localtime_block = mount_caller[localtime_recover:localtime_end]
+localtime_save = mount_caller.index("optware_lifecycle_save_host_localtime /etc/localtime", localtime_call)
+require(localtime_recover < localtime_call < localtime_save < localtime_publish < localtime_else < localtime_end and
         "localtime_source_status=$?" in localtime_block and
         '[ "$localtime_source_status" -eq 2 ]' in localtime_block and
         "keeping host localtime unchanged for Optware-managed symlink" in localtime_block and
@@ -166,6 +177,8 @@ abort_start = mount_caller.index("optware_abort_mount()")
 abort_end = mount_caller.index("optware_abort_failed_setup()", abort_start)
 abort_block = mount_caller[abort_start:abort_end]
 require('optware_lifecycle_publish_host_link "$home_target" "$home_link"' in abort_block and
+        'optware_lifecycle_restore_host_localtime "$localtime_link"' in abort_block and
+        'rm -f "$localtime_link"' not in abort_block and
         'rm -f "$home_link"' not in abort_block and
         'ln -sf "$home_target" "$home_link"' not in abort_block and
         "Optware home-link rollback preserves the live link when atomic restore fails: PASS" in start_test and
@@ -318,12 +331,17 @@ restore_function = stop_caller[restore_function_start:restore_function_end]
 for token in ('local home_link_tmp="${home_link}.optware-restore.$$"',
               'ln -s "$home_target" "$home_link_tmp"',
               'mv -fT "$home_link_tmp" "$home_link"',
-              'rm -f "$home_link_tmp"', 'rm -f "$localtime_link"', 'return 1'):
+              'rm -f "$home_link_tmp"', 'optware_lifecycle_restore_host_localtime "$localtime_link"', 'return 1'):
     require(token in restore_function,
             "Optware host-link restoration must preserve atomic replacement: " + token)
 require('rm -f "$home_link"' not in restore_function and
         'ln -sf "$home_target" "$home_link"' not in restore_function,
         "Optware home-link replacement must not unlink the live link before rename")
+require('Optware localtime original host entry is restored on teardown: PASS' in stop_test and
+        'Optware localtime absence is restored on teardown: PASS' in stop_test and
+        'Optware teardown leaves unmanaged localtime entries untouched: PASS' in stop_test and
+        'Optware localtime restoration preserves backup on rename failure: PASS' in stop_test,
+        "Optware teardown must restore the exact pre-mount timezone entry or prior absence without deleting unmanaged host state")
 require('Optware host links are restored only after a confirmed /opt unmount: PASS' in stop_test,
         "missing Optware host-link teardown ordering regression")
 require('Optware host-link replacement remains atomic on rename failure: PASS' in stop_test,
@@ -453,7 +471,7 @@ restore_function = stop_caller[restore_function_start:restore_function_end]
 for token in ('local home_link_tmp="${home_link}.optware-restore.$$"',
               'ln -s "$home_target" "$home_link_tmp"',
               'mv -fT "$home_link_tmp" "$home_link"',
-              'rm -f "$home_link_tmp"', 'rm -f "$localtime_link"', 'return 1'):
+              'rm -f "$home_link_tmp"', 'optware_lifecycle_restore_host_localtime "$localtime_link"', 'return 1'):
     require(token in restore_function,
             "Optware host-link restoration must preserve atomic replacement: " + token)
 require('rm -f "$home_link"' not in restore_function and
@@ -597,7 +615,7 @@ restore_function = stop_caller[restore_function_start:restore_function_end]
 for token in ('local home_link_tmp="${home_link}.optware-restore.$$"',
               'ln -s "$home_target" "$home_link_tmp"',
               'mv -fT "$home_link_tmp" "$home_link"',
-              'rm -f "$home_link_tmp"', 'rm -f "$localtime_link"', 'return 1'):
+              'rm -f "$home_link_tmp"', 'optware_lifecycle_restore_host_localtime "$localtime_link"', 'return 1'):
     require(token in restore_function,
             "Optware host-link restoration must preserve atomic replacement: " + token)
 require('rm -f "$home_link"' not in restore_function and
