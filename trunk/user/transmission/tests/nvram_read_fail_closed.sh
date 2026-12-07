@@ -4,7 +4,10 @@ TEST_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 ROOT=$(CDPATH= cd -- "$TEST_DIR/../../../.." && pwd)
 TEST_TMP=$(mktemp -d "${TMPDIR:-/tmp}/transmission-nvram.XXXXXX")
 BIN="$TEST_TMP/bin"
-STORAGE="$TEST_TMP/storage"
+MEDIA_ROOT="$TEST_TMP/media"
+VOLUME_ROOT="$MEDIA_ROOT/volume1"
+STORAGE="$VOLUME_ROOT/transmission"
+STORAGE_LINK="$TEST_TMP/transmission-link"
 NVRAM_LOG="$TEST_TMP/nvram.log"
 START_LOG="$TEST_TMP/start.log"
 GENERATOR_ARGS="$TEST_TMP/generator.args"
@@ -12,8 +15,10 @@ FUNC_FILE="$TEST_TMP/functions.sh"
 trap 'rm -rf "$TEST_TMP"' 0
 trap 'exit 1' HUP INT TERM
 mkdir -p "$BIN" "$STORAGE/config" "$STORAGE/downloads" "$STORAGE/incomplete" "$STORAGE/watch"
+ln -s "$STORAGE" "$STORAGE_LINK"
 fail() { echo "Transmission checked-NVRAM regression: FAIL: $*" >&2; exit 1; }
-sed '/^case "$1" in/,$d' "$ROOT/trunk/user/transmission/transmission.sh" > "$FUNC_FILE"
+sed -e 's|transmission_require_storage_root || return 1|transmission_require_storage_root "$TEST_MEDIA_ROOT" || return 1|' \
+    -e '/^case "$1" in/,$d' "$ROOT/trunk/user/transmission/transmission.sh" > "$FUNC_FILE"
 [ -s "$FUNC_FILE" ] || fail "could not extract Transmission functions"
 . "$FUNC_FILE"
 logger() { :; }
@@ -49,8 +54,9 @@ export PATH
 export MOCK_NVRAM_LOG="$NVRAM_LOG" MOCK_START_LOG="$START_LOG" MOCK_GENERATOR_ARGS="$GENERATOR_ARGS"
 MOCK_FAIL_KEY=; MOCK_FAIL_STATUS=0; export MOCK_FAIL_KEY MOCK_FAIL_STATUS
 SVC_ROOT=1; SVC_PRIORITY=5; SVC_NAME=Transmission; SVC_PATH="$BIN/transmission-daemon"; DIR_LINK="$STORAGE"
-export SVC_ROOT SVC_PRIORITY SVC_NAME SVC_PATH DIR_LINK
+export SVC_ROOT SVC_PRIORITY SVC_NAME SVC_PATH DIR_LINK TEST_MEDIA_ROOT="$MEDIA_ROOT"
 reset_fixture() {
+  DIR_LINK="$STORAGE_LINK"
   : > "$NVRAM_LOG"; : > "$START_LOG"; : > "$GENERATOR_ARGS"
   rm -f "$STORAGE/config/settings.json" "$STORAGE/config"/settings.json.tmp.*
   mkdir -p "$STORAGE/config" "$STORAGE/downloads" "$STORAGE/incomplete" "$STORAGE/watch"

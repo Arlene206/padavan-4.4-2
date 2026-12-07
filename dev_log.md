@@ -1,3 +1,11 @@
+## 2026-12-07 16:11 CST (UTC+8) — Restore Transmission NVRAM regression under managed-root pinning
+
+- Exact Process lifecycle push run #47777618526 on `5859d7e5ebddc672829cc3e43aa158e2ff662b00` verified the corrected Aria startup source contract but then failed in `transmission/tests/nvram_read_fail_closed.sh`: the fixture still passed a plain temporary directory through `DIR_LINK`, while production now correctly accepts only the C-published `/media/<volume>/transmission` link. The first NVRAM read was therefore never reached (status 1 instead of the injected 41).
+- Update the test fixture to create a temporary managed media volume plus symlink, pass that fixture's media root through a narrow sed adapter, and restore the symlink before each independent start attempt because the production root-pin helper rewrites `DIR_LINK` to fd 8. Keep the production guard unchanged and continue asserting exact NVRAM error status/order and absence of config publication/daemon launch.
+- Test-only correction; production source unchanged. Exact-head Process lifecycle run required. L3/L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-07 16:05 CST (UTC+8) — Align Aria startup checker with descriptor-pinned directories
 
 - Exact Process lifecycle push run #47776569403 on `4f62356d809ff2e38cbd1b700bd52f07273559cb` passed its inventory, process lifecycle, procfs and preceding module regressions, then failed in `scripts/check_optional_app_start_status.py::check_aria2_reload` with `ValueError: substring not found`. The checker still searched for `DIR_CFG=` inside `func_start()`, but the Aria descriptor hardening correctly moved that assignment into `aria_pin_start_directories()`.
