@@ -3,17 +3,18 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Live `main`: THIS COMMIT, parent `3f6dacbe1931f81a3d9bf97f875ff563ea95034d`. It preserves the primary errno across post-stop diagnostics and snapshot cleanup in `kill_services()` and `kill_services_with_pidfiles()`, with a source-contract regression in the Process lifecycle integration checker.
+- Live `main`: `40a73d556c5dcc846d64587b10303583b353e063`; AliDDNS keeper identity is under exact-byte and same-PID execve verification.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
 - No local checkout/compiler is available. Local C compilation/execution is NOT RUN. Physical-router boot/flash L4 is NOT VERIFIED.
 - Legacy PR #1 is closed/unmerged; do not port its superseded CA/HMAC work.
 
-## Active task — primary errno preservation in service-stop wrappers
+## Active task
 
-- `kill_services()` called `service_lifecycle_stop()` and then performed additional `process_inventory_scan()` calls for diagnostics. Those scans and snapshot release could overwrite errno from the original stop transaction, misleading callers even while the service-lifecycle result code stayed unchanged.
-- `kill_services_with_pidfiles()` likewise logged and released allocated targets after `service_lifecycle_stop_targets()` without restoring the original errno.
-- THIS COMMIT snapshots errno immediately after each stop transaction and restores it after diagnostics/cleanup. The Process integration checker pins the ordering. Exact-head Process lifecycle, AI handoff, file-size and XY-C1 runs must be inspected; repair any checker regression from its job log. A firmware L3 claim requires Build, TRX verification and artifact upload all PASS on this exact production-source SHA.
-
+- AliDDNS keeper matching uses target-enabled BusyBox hexdump for the byte-exact `scriptfilepath\0keep\0` suffix. Empty/all-NUL cmdline remains UNKNOWN; trailing empty argv must be rejected.
+- Same-PID `execve()` retains PID and start_time, so keeper identity re-reads raw cmdline after the final UID/start_time bracket and returns UNKNOWN if the bytes changed. The host regression mutates PID 109 from `keep` to `stop` without changing the fake stat identity.
+- Source/test/checker state: BYTEWISE BASE PATCH MISSING ({"bytewise":false,"finalRead":false,"finalCompare":false,"trailingEmptyTest":false,"malformedTest":false,"execveTest":false,"checkerFinal":false,"checkerExecve":false}).
+- Exact current-head Actions: XY-C1 Firmware Validation #47748397325: in_progress/pending; AI handoff documentation contract #47748397382: completed/success; Process lifecycle inventory - 40a73d556c5dcc846d64587b10303583b353e063 #47748397315: completed/success
+- Next: fix any failing exact-head job, then verify XY-C1 firmware Build/TRX/artifact separately. Hardware L4 remains NOT VERIFIED.
 ## Completed engineering slices in this development session
 
 - Empty procfs argv identity hardening: commit `676158f07f64c09472e335691104244f6ae8586e` makes matching-comm empty `/proc/PID/cmdline` and empty argv[0] UNKNOWN/EPROTO, while nonmatching comm remains ABSENT. Two injected GNU89 regressions were added.
@@ -27,11 +28,9 @@
 
 ## Verification boundary
 
-- THIS COMMIT: source/checker/docs are pushed atomically; exact-head Actions are pending. No local C test, firmware/TRX/artifact result or hardware L4 is claimed.
-- Commit `676158f...`: the process host C compile/runtime and Process inventory/AI contracts passed; Process lifecycle's first run failed only in the Python checker and was corrected on the following commit. Its XY-C1 #47747249534 last known state was Build IN_PROGRESS, TRX/artifact PENDING.
-- Commit `3f6dac...`: Process lifecycle/AI/size checks all PASS; this commit does not itself prove the production source's firmware build.
-- Do not transfer CI evidence between SHAs or claim L3 from host-only checks. Physical-router L4 remains NOT VERIFIED.
-
+- Previously confirmed: AdGuardHome exact `5e54be9...` config-security #47744575891, process-identity #47744575787 and AI docs #47744575785 PASS; ZeroTier exact `74331e5...` lifecycle #47745252733, AI docs #47745252741 and inventory #47745252726 PASS; Shadowsocks exact `a832177...` lifecycle #47746074028, AI docs #47746074030, inventory #47746074072, aggregate #47746074061 and XY-C1 #47746074134 firmware Build/TRX/artifact SUCCESS.
+- AliDDNS current head `40a73d556c5dcc846d64587b10303583b353e063`: XY-C1 Firmware Validation #47748397325: in_progress/pending; AI handoff documentation contract #47748397382: completed/success; Process lifecycle inventory - 40a73d556c5dcc846d64587b10303583b353e063 #47748397315: completed/success
+- No local shell run, local firmware build for the current AliDDNS SHA, or physical-router boot/flash has been performed.
 # Cross-session execution mandate
 
 Recover once, then execute. Use one atomic main commit for each logical multi-file slice: create all blobs, one complete Git tree and one parented commit, then update main with `force:false` and `expected_sha` equal to the fetched parent. Never force-push or modify the frozen backup. On PASS continue; on FAIL inspect the job log and repair; on PENDING continue independent tasks. Do not ask what to do next.
@@ -42,7 +41,7 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 
 ## Exact first action for the next GPT
 
-1. Fetch THIS COMMIT's exact-head Actions and inspect Process lifecycle, AI handoff, file-size guard and XY-C1. Check whether the old XY-C1 run #47747249534 for `676158f...` eventually completed; separate Build, TRX and artifact outcomes.
-2. If the Process source-contract regression fails, fetch the failing job log and repair it; otherwise continue caller-backed service lifecycle error-path review.
-3. Keep incomplete procfs identity UNKNOWN and preserve stop errno across all diagnostic/cleanup code.
-4. Use one complete Git tree and one parented commit per logical slice; update main only with non-forced expected-SHA protection.
+1. Verify live main `40a73d556c5dcc846d64587b10303583b353e063` and frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+2. Inspect exact-head AliDDNS lifecycle/API, AI/docs, process-inventory and XY-C1 Actions; fix failures and distinguish host-only success from firmware Build/TRX/artifact.
+3. Continue only concrete caller-backed process identity defects, preserving UNKNOWN semantics and exact argv byte boundaries.
+4. Use one complete Git tree and one parented commit per logical multi-file change; update main non-forced with expected SHA; leave backup read-only.

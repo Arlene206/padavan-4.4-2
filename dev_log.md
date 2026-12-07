@@ -1,3 +1,12 @@
+## 2026-12-07 — AliDDNS exact keeper argv and same-PID execve verification
+
+- Re-read current main at `40a73d556c5dcc846d64587b10303583b353e063` and kept the protected backup branch unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Audited the AliDDNS keeper matcher and its regression/checker state: {"bytewise":false,"finalRead":false,"finalCompare":false,"trailingEmptyTest":false,"malformedTest":false,"execveTest":false,"checkerFinal":false,"checkerExecve":false}.
+- Exact-head CI: XY-C1 Firmware Validation #47748397325: in_progress/pending; AI handoff documentation contract #47748397382: completed/success; Process lifecycle inventory - 40a73d556c5dcc846d64587b10303583b353e063 #47748397315: completed/success.
+- Hardware L4 is not verified; no local shell/build or physical-router test is claimed.
+
+---
+
 ## 2026-12-07 — Preserve primary errno through service-stop diagnostics
 
 - A caller-backed review found that `kill_services()` retained the stop result but then performed a second procfs inventory scan for logging. That diagnostic scan and snapshot release could overwrite the errno from the actual stop transaction, so callers such as FTP stop could report the wrong cause. `kill_services_with_pidfiles()` likewise logged and freed target snapshots before returning without restoring the stop errno.
