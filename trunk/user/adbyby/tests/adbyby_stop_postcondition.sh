@@ -357,7 +357,9 @@ if adbyby_close; then fail "mixed PID/executable observations were accepted"; fi
 [ "$(stat -L -c '%d:%i' "$ADBYBY_PROC_ROOT/791/exe")" = "$(stat -L -c '%d:%i' /bin/sleep)" ] || fail "replacement executable was not installed"
 [ "$(event_count 'kill:-TERM 791')" -eq 0 ] || fail "replacement PID received TERM"
 assert_no_cleanup mixed-pid-executable-snapshot
-unset ADBYBY_TEST_LINK_RACE_PID ADBYBY_TEST_LINK_RACE_TRIGGER ADBYBY_TEST_LINK_RACE_START_TIME
+ADBYBY_TEST_LINK_RACE_PID=
+ADBYBY_TEST_LINK_RACE_TRIGGER=
+ADBYBY_TEST_LINK_RACE_START_TIME=
 rm -rf "$ADBYBY_PROC_ROOT/791"
 ADBYBY_TEST_PID_OUTPUT=123
 export ADBYBY_TEST_PID_OUTPUT
