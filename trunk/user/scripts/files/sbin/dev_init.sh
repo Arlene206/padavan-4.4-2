@@ -23,10 +23,153 @@ required_dir()
 	return 0
 }
 
+required_symlink_parent_is_safe()
+{
+	local symlink_target symlink_parent symlink_components symlink_component symlink_current_parent
+
+	symlink_target=$1
+	case "$symlink_target" in
+		/*) ;;
+		*) return 1 ;;
+	esac
+	case "$symlink_target" in
+		*/) return 1 ;;
+	esac
+	symlink_parent=${symlink_target%/*}
+	[ -n "$symlink_parent" ] || symlink_parent=/
+
+	# Walk each existing parent with -L before trusting it as a directory.
+	# Reject empty, dot and dot-dot components so aliases cannot escape the
+	# validated absolute parent path.
+	symlink_components=${symlink_parent#/}
+	symlink_current_parent=/
+	while [ -n "$symlink_components" ]; do
+		case "$symlink_components" in
+			*/*)
+				symlink_component=${symlink_components%%/*}
+				symlink_components=${symlink_components#*/}
+				;;
+			*)
+				symlink_component=$symlink_components
+				symlink_components=
+				;;
+		esac
+		case "$symlink_component" in
+			''|.|..) return 1 ;;
+		esac
+		if [ "$symlink_current_parent" = "/" ]; then
+			symlink_current_parent="/$symlink_component"
+		else
+			symlink_current_parent="$symlink_current_parent/$symlink_component"
+		fi
+		if [ -L "$symlink_current_parent" ] || [ ! -d "$symlink_current_parent" ]; then
+			return 1
+		fi
+	done
+	return 0
+}
+
 required_symlink()
 {
-	if ! ln -sf "$1" "$2"; then
-		echo "dev_init: required symlink creation failed: $1 -> $2" >&2
+	local symlink_source symlink_target symlink_parent symlink_leaf
+	local symlink_stage_dir symlink_stage_link symlink_candidate symlink_attempt
+	local symlink_stage_inode symlink_published_inode
+
+	if [ "$#" -ne 2 ] || [ -z "$1" ] || [ -z "$2" ]; then
+		echo "dev_init: invalid required symlink arguments" >&2
+		return 1
+	fi
+	symlink_source=$1
+	symlink_target=$2
+	if ! required_symlink_parent_is_safe "$symlink_target"; then
+		echo "dev_init: unsafe required symlink parent: $symlink_target" >&2
+		return 1
+	fi
+
+	symlink_parent=${symlink_target%/*}
+	[ -n "$symlink_parent" ] || symlink_parent=/
+	symlink_leaf=${symlink_target##*/}
+	case "$symlink_leaf" in
+		''|.|..)
+			echo "dev_init: unsafe required symlink target: $symlink_target" >&2
+			return 1
+			;;
+	esac
+	if [ -d "$symlink_target" ] && [ ! -L "$symlink_target" ]; then
+		echo "dev_init: required symlink target is a directory: $symlink_target" >&2
+		return 1
+	fi
+	if [ -e "$symlink_target" ] && [ ! -L "$symlink_target" ] && [ ! -f "$symlink_target" ]; then
+		echo "dev_init: required symlink target is not a regular file: $symlink_target" >&2
+		return 1
+	fi
+
+	# Build the replacement in a private sibling directory. The final mv -T
+	# atomically replaces the link entry itself, never a target directory's
+	# contents and never a symlink's referent.
+	symlink_stage_dir=
+	symlink_attempt=0
+	while [ "$symlink_attempt" -lt 16 ]; do
+		symlink_candidate="$symlink_parent/.$symlink_leaf.dev-init-link.$symlink_attempt"
+		if (umask 077; command mkdir "$symlink_candidate") 2>/dev/null; then
+			symlink_stage_dir=$symlink_candidate
+			break
+		fi
+		if [ -e "$symlink_candidate" ] || [ -L "$symlink_candidate" ]; then
+			symlink_attempt=$((symlink_attempt + 1))
+			continue
+		fi
+		echo "dev_init: cannot allocate required symlink stage: $symlink_candidate" >&2
+		return 1
+	done
+	if [ -z "$symlink_stage_dir" ]; then
+		echo "dev_init: cannot allocate required symlink stage in $symlink_parent" >&2
+		return 1
+	fi
+
+	symlink_stage_link="$symlink_stage_dir/link"
+	if ! command ln -s "$symlink_source" "$symlink_stage_link" || [ ! -L "$symlink_stage_link" ]; then
+		command rm -f "$symlink_stage_link" 2>/dev/null || :
+		command rmdir "$symlink_stage_dir" 2>/dev/null || :
+		echo "dev_init: required symlink creation failed: $symlink_source -> $symlink_target" >&2
+		return 1
+	fi
+	if ! required_symlink_parent_is_safe "$symlink_target" ||
+	   { [ -d "$symlink_target" ] && [ ! -L "$symlink_target" ]; } ||
+	   { [ -e "$symlink_target" ] && [ ! -L "$symlink_target" ] && [ ! -f "$symlink_target" ]; }; then
+		command rm -f "$symlink_stage_link" 2>/dev/null || :
+		command rmdir "$symlink_stage_dir" 2>/dev/null || :
+		echo "dev_init: required symlink destination changed during publication: $symlink_target" >&2
+		return 1
+	fi
+	symlink_stage_inode=$(command stat -c %i "$symlink_stage_link" 2>/dev/null) || symlink_stage_inode=
+	case "$symlink_stage_inode" in
+		''|*[!0-9]*)
+			command rm -f "$symlink_stage_link" 2>/dev/null || :
+			command rmdir "$symlink_stage_dir" 2>/dev/null || :
+			echo "dev_init: cannot inspect staged required symlink: $symlink_stage_link" >&2
+			return 1
+			;;
+	esac
+	if ! command mv -fT "$symlink_stage_link" "$symlink_target"; then
+		command rm -f "$symlink_stage_link" 2>/dev/null || :
+		command rmdir "$symlink_stage_dir" 2>/dev/null || :
+		echo "dev_init: required symlink creation failed: $symlink_source -> $symlink_target" >&2
+		return 1
+	fi
+
+	if [ -e "$symlink_stage_link" ] || [ -L "$symlink_stage_link" ]; then
+		echo "dev_init: required symlink stage still exists after publication: $symlink_stage_link" >&2
+		return 1
+	fi
+	symlink_published_inode=$(command stat -c %i "$symlink_target" 2>/dev/null) || symlink_published_inode=
+	if [ "$symlink_published_inode" != "$symlink_stage_inode" ]; then
+		echo "dev_init: required symlink publication identity changed: $symlink_target" >&2
+		command rmdir "$symlink_stage_dir" 2>/dev/null || :
+		return 1
+	fi
+	if ! command rmdir "$symlink_stage_dir"; then
+		echo "dev_init: published required symlink but cannot remove stage directory: $symlink_stage_dir" >&2
 		return 1
 	fi
 	return 0
@@ -191,15 +334,15 @@ if [ -f /etc_ro/openssl.cnf ]; then
 fi
 
 # create symlinks
-ln -sf /home/root /home/admin
-ln -sf /proc/mounts /etc/mtab
-ln -sf /etc_ro/ethertypes /etc/ethertypes
-ln -sf /etc_ro/protocols /etc/protocols
-ln -sf /etc_ro/services /etc/services
-ln -sf /etc_ro/shells /etc/shells
-ln -sf /etc_ro/profile /etc/profile
-ln -sf /etc_ro/e2fsck.conf /etc/e2fsck.conf
-ln -sf /etc_ro/ipkg.conf /etc/ipkg.conf
+required_symlink /home/root /home/admin
+required_symlink /proc/mounts /etc/mtab
+required_symlink /etc_ro/ethertypes /etc/ethertypes
+required_symlink /etc_ro/protocols /etc/protocols
+required_symlink /etc_ro/services /etc/services
+required_symlink /etc_ro/shells /etc/shells
+required_symlink /etc_ro/profile /etc/profile
+required_symlink /etc_ro/e2fsck.conf /etc/e2fsck.conf
+required_symlink /etc_ro/ipkg.conf /etc/ipkg.conf
 
 # tune linux kernel
 echo 65536        > /proc/sys/fs/file-max

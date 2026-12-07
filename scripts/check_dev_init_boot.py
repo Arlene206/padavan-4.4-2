@@ -242,10 +242,44 @@ assert mtd_load.count("func_mark_blank_storage") == 2
 assert mtd_load.count("return 2") == 2
 assert "func_mtd_partition_is_erased" in mtd_load
 assert "return 1" in mtd_load
+symlink_parent_policy = shell_function("required_symlink_parent_is_safe")
+assert 'case "$symlink_target" in' in symlink_parent_policy
+assert '[ -L "$symlink_current_parent" ]' in symlink_parent_policy
+assert '[ ! -d "$symlink_current_parent" ]' in symlink_parent_policy
 symlink_policy = shell_function("required_symlink")
-assert 'if ! ln -sf "$1" "$2"; then' in symlink_policy
-assert 'required symlink creation failed:' in symlink_policy
-assert "return 1" in symlink_policy
+for token in (
+    'command mkdir "$symlink_candidate"',
+    'command ln -s "$symlink_source" "$symlink_stage_link"',
+    'command mv -fT "$symlink_stage_link" "$symlink_target"',
+    'command stat -c %i "$symlink_stage_link"',
+    'command stat -c %i "$symlink_target"',
+    '[ "$symlink_published_inode" != "$symlink_stage_inode" ]',
+    '[ -d "$symlink_target" ] && [ ! -L "$symlink_target" ]',
+    'command rmdir "$symlink_stage_dir"',
+    'required symlink creation failed:',
+):
+    assert token in symlink_policy, token
+assert "ln -sf" not in script, "PID 1 must not publish boot aliases with direct ln -sf"
+for link_call in (
+    "required_symlink /home/root /home/admin",
+    "required_symlink /proc/mounts /etc/mtab",
+    "required_symlink /etc_ro/ethertypes /etc/ethertypes",
+    "required_symlink /etc_ro/protocols /etc/protocols",
+    "required_symlink /etc_ro/services /etc/services",
+    "required_symlink /etc_ro/shells /etc/shells",
+    "required_symlink /etc_ro/profile /etc/profile",
+    "required_symlink /etc_ro/e2fsck.conf /etc/e2fsck.conf",
+    "required_symlink /etc_ro/ipkg.conf /etc/ipkg.conf",
+):
+    assert link_call in script, link_call
+for case in (
+    "hard-link alias changed during atomic symlink replacement",
+    "atomic symlink replacement modified the previous symlink referent",
+    "symlink parent validation followed a symlink directory",
+    "failed symlink publication changed the existing target",
+    "symlink publication accepted a destination-directory race",
+):
+    assert case in shell_test, case
 
 lock_policy = shell_function("required_lock_file")
 assert "( set -C; : > \"$lock_path\" )" in lock_policy

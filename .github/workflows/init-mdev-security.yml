@@ -12,6 +12,8 @@ on:
       - "trunk/user/rc/src/init_router_result_policy.h"
       - "trunk/user/rc/src/tests/init_router_result_policy.c"
       - "scripts/check_dev_init_boot.py"
+      - "trunk/user/scripts/files/sbin/dev_init.sh"
+      - "trunk/user/scripts/tests/dev_init_boot_policy.sh"
       - "trunk/user/rc/src/init_mdev_config_file.h"
       - "trunk/user/rc/src/config_file_sync.h"
       - "trunk/user/rc/src/init_mdev_retry_policy.h"
@@ -39,6 +41,8 @@ on:
       - "trunk/user/rc/src/init_router_result_policy.h"
       - "trunk/user/rc/src/tests/init_router_result_policy.c"
       - "scripts/check_dev_init_boot.py"
+      - "trunk/user/scripts/files/sbin/dev_init.sh"
+      - "trunk/user/scripts/tests/dev_init_boot_policy.sh"
       - "trunk/user/rc/src/init_mdev_config_file.h"
       - "trunk/user/rc/src/config_file_sync.h"
       - "trunk/user/rc/src/init_mdev_retry_policy.h"
@@ -143,6 +147,8 @@ jobs:
 
       - name: Check PID 1 boot initialization status contract
         run: python3 scripts/check_dev_init_boot.py
+      - name: Run PID 1 required boot setup shell regression
+        run: sh trunk/user/scripts/tests/dev_init_boot_policy.sh
       - name: Check PID 1 hotplug policy publication contract
         run: |
           python3 - <<'PY'

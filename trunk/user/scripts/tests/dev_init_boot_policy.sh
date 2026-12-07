@@ -2,7 +2,7 @@
 set -eu
 
 repo_root=$(CDPATH= cd -- "$(dirname "$0")/../../../.." && pwd)
-policy=$(sed -n '/^required_mount()/,/^}/p; /^required_dir()/,/^}/p; /^required_symlink()/,/^}/p; /^required_lock_file()/,/^}/p; /^required_storage_load()/,/^}/p; /^required_storage_fill()/,/^}/p' \
+policy=$(sed -n '/^required_mount()/,/^}/p; /^required_dir()/,/^}/p; /^required_symlink_parent_is_safe()/,/^}/p; /^required_symlink()/,/^}/p; /^required_lock_file()/,/^}/p; /^required_storage_load()/,/^}/p; /^required_storage_fill()/,/^}/p' \
 	"$repo_root/trunk/user/scripts/files/sbin/dev_init.sh")
 [ -n "$policy" ] || {
 	echo "could not extract dev_init required setup helpers" >&2
@@ -174,25 +174,107 @@ fi
 PATH=$saved_path
 export PATH
 
-# The initial mdev coldplug scan depends on this exact configuration link.
-ln_calls=0
-ln_status=0
-ln()
-{
-	ln_calls=$((ln_calls + 1))
-	[ "$#" -eq 3 ] || return 90
-	[ "$1" = "-sf" ] || return 91
-	[ "$2" = "/etc_ro/mdev.conf" ] || return 92
-	[ "$3" = "/etc/mdev.conf" ] || return 93
-	return "$ln_status"
+# Required symlinks are published from a same-parent private stage. Replacing
+# a regular hard link must not modify the other name for the original inode.
+symlink_source="$tmpdir/required-link-source"
+printf '%s\n' 'new required link target' > "$symlink_source"
+symlink_target="$tmpdir/required-link-target"
+symlink_alias="$tmpdir/required-link-alias"
+printf '%s\n' 'preserve hard-link inode' > "$symlink_target"
+command ln "$symlink_target" "$symlink_alias"
+required_symlink "$symlink_source" "$symlink_target"
+[ -L "$symlink_target" ] || exit 24
+[ "$(command readlink "$symlink_target")" = "$symlink_source" ] || exit 25
+[ "$(cat "$symlink_alias")" = "preserve hard-link inode" ] || {
+	echo "hard-link alias changed during atomic symlink replacement" >&2
+	exit 26
 }
-required_symlink /etc_ro/mdev.conf /etc/mdev.conf
-[ "$ln_calls" -eq 1 ] || exit 14
-ln_status=1
-if required_symlink /etc_ro/mdev.conf /etc/mdev.conf; then
-	echo "required_symlink accepted a failed mdev config link" >&2
-	exit 15
-fi
-[ "$ln_calls" -eq 2 ] || exit 16
 
-echo "dev_init required mounts/directories, pre-coldplug private locks, mdev link and storage-fill gates: PASS"
+# Replacing an existing symlink must replace the link entry, not write through.
+symlink_referent="$tmpdir/required-link-referent"
+command rm -f "$symlink_target"
+printf '%s\n' 'preserve old symlink referent' > "$symlink_referent"
+command ln -s "$symlink_referent" "$symlink_target"
+required_symlink "$symlink_source" "$symlink_target"
+[ -L "$symlink_target" ] || exit 27
+[ "$(command readlink "$symlink_target")" = "$symlink_source" ] || exit 28
+[ "$(cat "$symlink_referent")" = "preserve old symlink referent" ] || {
+	echo "atomic symlink replacement modified the previous symlink referent" >&2
+	exit 29
+}
+
+# A directory destination must never capture the new link as a child.
+directory_target="$tmpdir/required-link-directory"
+command mkdir "$directory_target"
+printf '%s\n' 'preserve directory destination' > "$directory_target/marker"
+if required_symlink "$symlink_source" "$directory_target"; then
+	echo "required symlink accepted a directory destination" >&2
+	exit 30
+fi
+[ "$(cat "$directory_target/marker")" = "preserve directory destination" ] || exit 31
+[ ! -e "$directory_target/link" ] || exit 32
+
+# No parent component may be a symlink, even when it resolves to a directory.
+command mkdir "$tmpdir/real-parent"
+command ln -s "$tmpdir/real-parent" "$tmpdir/parent-link"
+if required_symlink "$symlink_source" "$tmpdir/parent-link/new-link"; then
+	echo "required symlink followed a symlinked parent directory" >&2
+	exit 33
+fi
+[ ! -e "$tmpdir/real-parent/new-link" ] || {
+	echo "symlink parent validation followed a symlink directory" >&2
+	exit 34
+}
+
+# A failed final rename must leave an existing symlink and its referent intact.
+command ln -s "$symlink_referent" "$tmpdir/failed-link"
+command mkdir "$tmpdir/mv-fail-bin"
+cat > "$tmpdir/mv-fail-bin/mv" <<'EOF_MV_FAIL'
+#!/bin/sh
+exit 1
+EOF_MV_FAIL
+chmod 755 "$tmpdir/mv-fail-bin/mv"
+if PATH="$tmpdir/mv-fail-bin:$saved_path" required_symlink "$symlink_source" "$tmpdir/failed-link"; then
+	echo "required symlink accepted an injected rename failure" >&2
+	exit 35
+fi
+[ -L "$tmpdir/failed-link" ] || exit 36
+[ "$(command readlink "$tmpdir/failed-link")" = "$symlink_referent" ] || {
+	echo "failed symlink publication changed the existing target" >&2
+	exit 37
+}
+[ "$(cat "$symlink_referent")" = "preserve old symlink referent" ] || exit 38
+for scratch in "$tmpdir"/.failed-link.dev-init-link.*; do
+	[ ! -e "$scratch" ] && [ ! -L "$scratch" ] || {
+		echo "failed symlink publication leaked stage: $scratch" >&2
+		exit 39
+	}
+done
+
+# A real directory created at rename dispatch must not receive the staged link.
+command mkdir "$tmpdir/mv-race-bin"
+cat > "$tmpdir/mv-race-bin/mv" <<'EOF_MV_RACE'
+#!/bin/sh
+if [ "$2" = "$RACE_TARGET" ]; then
+	/bin/mkdir "$2" || exit 71
+	printf '%s\n' 'preserve raced directory' > "$2/marker" || exit 72
+fi
+exec /bin/mv "$@"
+EOF_MV_RACE
+chmod 755 "$tmpdir/mv-race-bin/mv"
+race_target="$tmpdir/raced-link"
+if RACE_TARGET="$race_target" PATH="$tmpdir/mv-race-bin:$saved_path" required_symlink "$symlink_source" "$race_target"; then
+	echo "symlink publication accepted a destination-directory race" >&2
+	exit 40
+fi
+[ -d "$race_target" ] || exit 41
+[ "$(cat "$race_target/marker")" = "preserve raced directory" ] || exit 42
+[ ! -e "$race_target/link" ] || exit 43
+for scratch in "$tmpdir"/.raced-link.dev-init-link.*; do
+	[ ! -e "$scratch" ] && [ ! -L "$scratch" ] || {
+		echo "directory-race failure leaked symlink stage: $scratch" >&2
+		exit 44
+	}
+done
+
+echo "dev_init required mounts/directories, atomic symlink publication, pre-coldplug locks and storage-fill gates: PASS"
