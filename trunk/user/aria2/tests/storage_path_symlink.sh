@@ -26,7 +26,7 @@ cat > "$STORAGE_FILE_STUB" <<'STUB'
 #!/bin/sh
 [ "$#" -eq 3 ] && [ "$1" = exists ] &&
 [ "$2" = 7 ] && [ "$3" = aria2.conf ] || exit 90
-printf '%s\\n' "$*" >> "$ARIA_TEST_FILE_OPS_LOG" || exit 91
+printf '%s\n' "$*" >> "$ARIA_TEST_FILE_OPS_LOG" || exit 91
 exit "${ARIA_TEST_EXISTS_STATUS:-0}"
 STUB
 chmod 700 "$STORAGE_FILE_STUB"
@@ -55,7 +55,7 @@ ARIA_TEST_EXISTS_STATUS=13
 if aria_config_create_race_is_safe 17; then
     fail "EEXIST with an unsafe config winner was accepted"
 fi
-[ "$(cat "$STORAGE_FILE_STUB_LOG")" = "$(printf 'exists 7 aria2.conf\\nexists 7 aria2.conf')" ] ||
+[ "$(cat "$STORAGE_FILE_STUB_LOG")" = "$(printf 'exists 7 aria2.conf\nexists 7 aria2.conf')" ] ||
     fail "EEXIST winner validation did not run for both collision cases"
 ARIA_FILE_OPS=/sbin/storage_file
 export ARIA_FILE_OPS
@@ -99,7 +99,7 @@ ln -s "$STORAGE_ROOT" "$MANAGED_LINK"
 
     mv "$STORAGE_ROOT/config" "$STORAGE_ROOT/config-original" || exit 1
     ln -s "$OUTSIDE" "$STORAGE_ROOT/config" || exit 1
-    printf '%s\\n' pinned-config > "$DIR_CFG/pinned-marker" || exit 1
+    printf '%s\n' pinned-config > "$DIR_CFG/pinned-marker" || exit 1
     [ -f "$STORAGE_ROOT/config-original/pinned-marker" ] || exit 1
     [ ! -e "$OUTSIDE/pinned-marker" ] || exit 1
     rm "$STORAGE_ROOT/config" || exit 1
@@ -107,7 +107,7 @@ ln -s "$STORAGE_ROOT" "$MANAGED_LINK"
 
     mv "$VOLUME_ROOT/Downloads" "$VOLUME_ROOT/Downloads-original" || exit 1
     ln -s "$OUTSIDE" "$VOLUME_ROOT/Downloads" || exit 1
-    printf '%s\\n' pinned-download > "$DIR_DL1/pinned-marker" || exit 1
+    printf '%s\n' pinned-download > "$DIR_DL1/pinned-marker" || exit 1
     [ -f "$VOLUME_ROOT/Downloads-original/pinned-marker" ] || exit 1
     [ ! -e "$OUTSIDE/pinned-marker" ] || exit 1
     rm "$VOLUME_ROOT/Downloads" || exit 1
@@ -123,7 +123,7 @@ rm -rf "$VOLUME_ROOT/Downloads"
     aria_pin_start_directories || exit 1
     [ "$DIR_DL1" = "/proc/self/fd/9/." ] || exit 1
     [ -d "$STORAGE_ROOT/downloads" ] || exit 1
-    printf '%s\\n' fallback > "$DIR_DL1/fallback-marker" || exit 1
+    printf '%s\n' fallback > "$DIR_DL1/fallback-marker" || exit 1
     [ -f "$STORAGE_ROOT/downloads/fallback-marker" ] || exit 1
 ) || fail "pinned downloads fallback was not safely provisioned"
 
