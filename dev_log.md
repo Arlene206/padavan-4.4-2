@@ -1,3 +1,10 @@
+## 2026-12-07 16:48 CST (UTC+8) — Fix shell continuation in Aria storage regression
+
+- The first checker-repair commit's USB run #47783704744 reached the Aria regression and reported a POSIX syntax error at the expected-guard list: the newly added descriptor-safe command was split onto a second line without a trailing continuation on the previous item.
+- Restore the backslash continuation so the for-list remains valid shell. The failure is in the regression script itself; no production Aria behavior or C permission code was reached. Re-run storage CI on this exact follow-up SHA and inspect the other 8a56 checker jobs that were still running.
+
+---
+
 ## 2026-12-07 16:44 CST (UTC+8) — Repair storage and RC main source-contract regressions
 
 - Exact USB storage run #47782456020 on source SHA 735518b2491931a5482be15e2b9a4e5612900fd4 passed earlier checks but stopped at the Aria symlink step: the regression still searched for chmod -R 777 after production had moved to /sbin/storage_tree_permissions 9 - 777. The test now asserts the descriptor-safe call and verifies it follows the session-list validation.

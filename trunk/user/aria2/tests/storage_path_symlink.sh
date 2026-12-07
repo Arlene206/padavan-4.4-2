@@ -189,7 +189,7 @@ for expected in \
     'aria_validate_file_path "$FILE_CONF"' \
     'aria_validate_file_path "$FILE_LIST"' \
     'DIR_CFG="/proc/self/fd/7/."' \
-    'DIR_DL1="/proc/self/fd/9/."',
+    'DIR_DL1="/proc/self/fd/9/."' \
     '/sbin/storage_tree_permissions 9 - 777'; do
     grep -F "$expected" "$SCRIPT" >/dev/null || fail "missing production guard: $expected"
 done
