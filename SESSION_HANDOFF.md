@@ -3,7 +3,7 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`; continue on `main` only.
-- This checkpoint is based on parent `6d7beca8e517a82af08c8788f0e5df0d47ddc989` and is committed atomically with the Aria2 timestamp-confinement source and host regression. At the next session start, read this file and fetch the live `main` ref once before acting.
+- This checkpoint is based on parent `0c857087164a2b1b7f85a44fb6da238658ab0d99` and is committed atomically with descriptor-stable Aria2 timestamp updates and a deterministic pathname-replacement race regression. At the next session start, read this file and fetch the live `main` ref once before acting.
 - Frozen branch `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`. Never modify, force-update, or delete it.
 - PR #1 is historical, closed and unmerged. Do not resume it.
 - For every logical multi-file change: create all blobs, create one complete tree, create one parented commit, then update `main` only with `force:false` and the exact expected SHA. Never create partial file commits or force-push.
@@ -22,7 +22,7 @@ Implemented and covered in the host workflow:
 - Sidecars and sessions: plain `.aria2` progress files, legacy session input, gzip session output, and gzip input lists use the descriptor-rooted fd7/fd9 open path. Stale `__temp` entries are removed via descriptor-relative unlink before atomic publication.
 - DHT: managed cache paths skip path-based `File::mkdirs()`; the pinned stream opener creates missing parents beneath fd7. Unmanaged DHT paths retain their ordinary directory-creation behavior.
 - Rename/removal: managed paths use `renameat`/`unlinkat` relative to pinned parent descriptors; cross-root managed rename fails closed.
-- This checkpoint adds pinnedpath::utimePath and routes managed File::utime calls through fstatat(AT_SYMLINK_NOFOLLOW) and utimensat(AT_SYMLINK_NOFOLLOW). The host probe checks regular-file timestamp updates and rejection of a symlink to an outside sentinel.
+- Managed File::utime opens the leaf through the fd7/fd9 descriptor walker, validates a regular singly-linked inode, and updates that same opened inode with futimens(fd). It no longer re-resolves the leaf pathname between validation and mutation. A deterministic host probe replaces the checked pathname with an external hardlink at the futimens boundary and verifies only the original opened inode receives the timestamp.
 - Managed File metadata now routes through File::fillStat to pinnedpath::statFile, which uses descriptor-rooted fstatat(AT_SYMLINK_NOFOLLOW). This covers exists(), exists(err), isFile(), isDir(), size(), mode() and getModifiedTime(); final symlink leaves are reported as symlinks, symlinked parent components fail closed, and multiply-linked regular leaves are rejected with EPERM. The host probe pins method routing, symlink behavior and hardlink rejection under both fd7 and fd9.
 - Managed fd7/fd9 opens reject pre-existing multiply-linked regular-file leaves for read-only and writable access, and managed timestamp updates reject hardlinks. Writable truncation remains deferred until after descriptor-backed regular-file and st_nlink == 1 checks. Host regressions cover read/write/utime rejection, valid single-link writes, and fd9 download overwrite against an external hardlink sentinel.
 
@@ -41,13 +41,13 @@ Implemented and covered in the host workflow:
 
 - L1/L2 host CI validates upstream Linux Aria2 1.37.0 patch application, compilation and the listed host regressions.
 - L3 MIPS/uClibc firmware build: NOT VERIFIED. L4 physical router and mounted-filesystem behavior: NOT VERIFIED.
-- This implementation is a path-confinement layer, not a complete filesystem sandbox. Pre-existing multiply-linked regular-file leaves are rejected by managed fd7/fd9 read and write opens and managed timestamp updates. Hardlink creation races after descriptor validation, privileged mount changes and privileged filesystem replacement races remain outside this slice.
+- This implementation is a path-confinement layer, not a complete filesystem sandbox. Pre-existing multiply-linked regular-file leaves are rejected by managed fd7/fd9 read/write opens, metadata queries, and timestamp opens. Timestamp mutation is applied to the validated open inode, not a re-resolved pathname. Concurrent hardlink creation after descriptor validation, privileged mount changes and privileged filesystem replacement races remain outside this slice.
 
 ## Exact first action for the next GPT
 
-1. Fetch live main once, then inspect exact-head push Actions for the fd7/fd9 metadata-probe extension. Require Aria2 1.37.0 patch application/compile and metadata accessor, final/parent symlink and EPERM hardlink probes under both service descriptors. The preceding metadata probe's byte-count failure was corrected by removing the fixture newline.
+1. Fetch live main once and inspect the exact-head Aria2 1.37.0 workflow for the descriptor-bound timestamp update commit based on parent `0c857087164a2b1b7f85a44fb6da238658ab0d99`. Require patch application/compile, the full path/FIFO/symlink/hardlink and metadata regressions, plus the deterministic leaf-to-external-hardlink replacement test at the futimens boundary.
 2. If a relevant job fails, inspect that exact job log and repair the observed failure. Do not infer from a parent or checker-only SHA.
-3. If PASS, continue auditing remaining managed path-based filesystem operations for pathname races and descriptor escapes. Keep concurrent hardlink creation and privileged mount/filesystem replacement races explicit.
+3. If PASS, continue auditing any remaining managed storage operations that cross from descriptor validation back to pathname resolution. Keep concurrent hardlink creation and privileged mount/filesystem replacement races explicit.
 4. Preserve the frozen backup and use small atomic commits on main only.
 
 # Cross-session execution mandate

@@ -224,7 +224,7 @@
 
 --- /dev/null
 +++ b/src/PinnedPath.h
-@@ -0,0 +1,419 @@
+@@ -0,0 +1,405 @@
 +/* <!-- copyright */
 +/*
 + * aria2 - The high speed download utility
@@ -600,41 +600,27 @@
 +}
 +
 +inline int utimePath(const std::string& path, time_t accessTime,
-+                    time_t modificationTime)
++                     time_t modificationTime)
 +{
-+  int parentFd;
-+  std::string leaf;
-+  const int parentResult = openParent(path, false, parentFd, leaf);
-+  if (parentResult != 0) {
-+    return parentResult;
++  // Pin and validate the inode once. Re-resolving the leaf with utimensat()
++  // after a link-count check would permit a replacement hardlink to escape.
++  const int fd = openFile(path, O_RDONLY, 0600, false);
++  if (fd < 0) {
++    return fd;
 +  }
 +
-+  struct stat st;
++  struct timespec times[2];
++  times[0].tv_sec = accessTime;
++  times[0].tv_nsec = 0;
++  times[1].tv_sec = modificationTime;
++  times[1].tv_nsec = 0;
 +  int rv;
 +  do {
-+    rv = fstatat(parentFd, leaf.c_str(), &st, AT_SYMLINK_NOFOLLOW);
++    rv = futimens(fd, times);
 +  } while (rv < 0 && errno == EINTR);
-+  if (rv == 0 && !S_ISREG(st.st_mode)) {
-+    errno = EINVAL;
-+    rv = -1;
-+  }
-+  if (rv == 0 && st.st_nlink > 1) {
-+    errno = EPERM;
-+    rv = -1;
-+  }
-+  if (rv == 0) {
-+    struct timespec times[2];
-+    times[0].tv_sec = accessTime;
-+    times[0].tv_nsec = 0;
-+    times[1].tv_sec = modificationTime;
-+    times[1].tv_nsec = 0;
-+    do {
-+      rv = utimensat(parentFd, leaf.c_str(), times, AT_SYMLINK_NOFOLLOW);
-+    } while (rv < 0 && errno == EINTR);
-+  }
 +
 +  const int errNum = errno;
-+  close(parentFd);
++  close(fd);
 +  errno = errNum;
 +  return rv;
 +}

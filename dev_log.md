@@ -1,3 +1,12 @@
+## 2026-12-07 — Bind Aria2 timestamp updates to the validated file descriptor
+
+- The fd7/fd9 `utimePath` path previously checked the leaf with `fstatat(AT_SYMLINK_NOFOLLOW)` and then called `utimensat` by pathname. A replacement between those syscalls could swap in a hardlink to an outside inode after the single-link check.
+- Reuse the descriptor-rooted `openFile` walker to open and validate the regular singly-linked inode once, then call `futimens(fd)` on that exact descriptor. Unmanaged paths retain upstream `utimes()` behavior through the existing `-2` fallback.
+- Add a deterministic host regression that interposes the timestamp syscall, replaces the managed leaf with an external hardlink at the mutation boundary, and proves the previously opened inode receives the timestamp while the external inode remains unchanged.
+- Parent main: `0c857087164a2b1b7f85a44fb6da238658ab0d99`. Exact-head Aria2 patch application, compilation and full host regression are pending for this slice. L3 MIPS/uClibc and L4 physical-router validation remain NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Exercise Aria2 metadata confinement under fd7 and fd9
 
 - The metadata source path is shared by both service roots, but the preceding host probe only exercised fd7. Added fd9 fixtures for final symlink metadata, a symlinked parent, and an external hardlink.

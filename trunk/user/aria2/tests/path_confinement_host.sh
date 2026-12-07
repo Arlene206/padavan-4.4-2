@@ -123,7 +123,7 @@ int main(int argc, char** argv)
 
     errno = 0;
     if (aria2::pinnedpath::utimePath(argv[1], 1, 1) == 0 ||
-        errno != EINVAL) return 4;
+        (errno != ELOOP && errno != EINVAL)) return 4;
     if (stat(argv[2], &after) < 0 ||
         before.st_mtime != after.st_mtime) return 5;
 
@@ -142,6 +142,110 @@ if ! "$TMP_DIR/pinned-utime" \
 fi
 [ -L "$TMP_DIR/config/utime-link" ] ||
     fail "pinned utime removed or replaced the symlink leaf"
+
+printf '%s\n' 'descriptor timestamp race origin' > "$TMP_DIR/config/utime-race"
+printf '%s\n' 'outside timestamp race sentinel' > "$TMP_DIR/utime-race-sentinel"
+cat > "$TMP_DIR/pinned-utime-race.cc" <<'CPP'
+#include <cerrno>
+#include <fcntl.h>
+#include <string>
+#include <sys/stat.h>
+#include <time.h>
+#include <unistd.h>
+
+static int race_parent_fd = -1;
+static std::string race_leaf;
+static const char* race_external = nullptr;
+static bool race_enabled = false;
+static bool race_replaced = false;
+
+static int injectedUtimensat(int dirfd, const char* path,
+                             const struct timespec times[2], int flags);
+static int injectedFutimens(int fd, const struct timespec times[2]);
+
+#define utimensat injectedUtimensat
+#define futimens injectedFutimens
+#include "PinnedPath.h"
+#undef futimens
+#undef utimensat
+
+static int replaceLeafWithExternalHardlink()
+{
+    if (!race_enabled || race_replaced) {
+        errno = EALREADY;
+        return -1;
+    }
+    if (unlinkat(race_parent_fd, race_leaf.c_str(), 0) < 0) {
+        return -1;
+    }
+    if (linkat(AT_FDCWD, race_external, race_parent_fd,
+               race_leaf.c_str(), 0) < 0) {
+        return -1;
+    }
+    race_replaced = true;
+    return 0;
+}
+
+static int injectedUtimensat(int dirfd, const char* path,
+                             const struct timespec times[2], int flags)
+{
+    if (path && replaceLeafWithExternalHardlink() < 0) {
+        return -1;
+    }
+    return ::utimensat(dirfd, path, times, flags);
+}
+
+static int injectedFutimens(int fd, const struct timespec times[2])
+{
+    if (replaceLeafWithExternalHardlink() < 0) {
+        return -1;
+    }
+    return ::futimens(fd, times);
+}
+
+int main(int argc, char** argv)
+{
+    if (argc != 4) return 2;
+    int root = open(argv[3], O_RDONLY | O_DIRECTORY);
+    if (root < 0) return 3;
+    if (dup2(root, 7) < 0) return 4;
+    if (root != 7) close(root);
+
+    if (aria2::pinnedpath::openParent(argv[1], false, race_parent_fd,
+                                      race_leaf) != 0) return 5;
+    int original = aria2::pinnedpath::openFile(
+        argv[1], O_RDONLY, 0600, false);
+    if (original < 0) return 6;
+
+    struct stat sentinelBefore, sentinelAfter, originalAfter, linkedPath;
+    if (stat(argv[2], &sentinelBefore) < 0) return 7;
+    race_external = argv[2];
+    race_enabled = true;
+    const int updateResult = aria2::pinnedpath::utimePath(argv[1], 1, 1);
+    race_enabled = false;
+    if (updateResult != 0 || !race_replaced) return 8;
+
+    if (fstat(original, &originalAfter) < 0 ||
+        originalAfter.st_mtime != 1) return 9;
+    if (stat(argv[2], &sentinelAfter) < 0 ||
+        sentinelAfter.st_mtime != sentinelBefore.st_mtime ||
+        sentinelAfter.st_size != sentinelBefore.st_size) return 10;
+    if (stat(argv[1], &linkedPath) < 0 ||
+        !S_ISREG(linkedPath.st_mode) || linkedPath.st_nlink != 2) return 11;
+
+    close(original);
+    close(race_parent_fd);
+    return 0;
+}
+CPP
+g++ -std=c++11 -I "$ARIA2_SOURCE_DIR" \
+    "$TMP_DIR/pinned-utime-race.cc" -o "$TMP_DIR/pinned-utime-race" ||
+    fail "could not build the pinned utime race regression probe"
+if ! "$TMP_DIR/pinned-utime-race" \
+    "$PINNED_CONFIG"utime-race "$TMP_DIR/utime-race-sentinel" \
+    "$TMP_DIR/config"; then
+    fail "managed utime followed a replaced leaf instead of updating its opened inode"
+fi
 
 # All File metadata accessors share fillStat(). Keep managed metadata on the
 # descriptor-rooted fstatat(AT_SYMLINK_NOFOLLOW) path rather than stat(2).
