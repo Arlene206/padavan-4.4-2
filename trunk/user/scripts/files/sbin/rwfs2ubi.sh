@@ -3,6 +3,7 @@
 sbin_dir=/sbin
 proc_mtd=/proc/mtd
 dev_dir=/dev
+ubi_sysfs_dir=/sys/class/ubi
 
 fail()
 {
@@ -119,6 +120,45 @@ if [ ! -e "$mtd_device" ]; then
 	fail "RWFS MTD device does not exist: $mtd_device"
 fi
 
+# Return 0 when exactly one UBI device is attached to rwfs_idx, 1 when
+# none is attached, and 2 when sysfs is missing or its mapping is ambiguous.
+# Linux 4.4 exports the backing MTD index as /sys/class/ubi/ubiN/mtd_num;
+# do not infer MTD identity from the UBI instance number.
+rwfs_ubi_attachment_state()
+{
+	[ -n "$ubi_sysfs_dir" ] && [ -d "$ubi_sysfs_dir" ] || return 2
+	rwfs_ubi_attachment_count=0
+
+	for rwfs_ubi_path in "$ubi_sysfs_dir"/ubi[0-9]*; do
+		if [ ! -e "$rwfs_ubi_path" ] && [ ! -L "$rwfs_ubi_path" ]; then
+			continue
+		fi
+		[ -d "$rwfs_ubi_path" ] || return 2
+		rwfs_ubi_name=${rwfs_ubi_path##*/}
+		case "$rwfs_ubi_name" in
+			ubi[0-9]*) rwfs_ubi_number=${rwfs_ubi_name#ubi} ;;
+			*) continue ;;
+		esac
+		case "$rwfs_ubi_number" in
+			''|*[!0-9]*) continue ;;
+		esac
+
+		rwfs_ubi_mtd_file="$rwfs_ubi_path/mtd_num"
+		[ -r "$rwfs_ubi_mtd_file" ] || return 2
+		IFS= read -r rwfs_ubi_mtd_number < "$rwfs_ubi_mtd_file" || return 2
+		case "$rwfs_ubi_mtd_number" in
+			''|*[!0-9]*) return 2 ;;
+		esac
+		if [ "$rwfs_ubi_mtd_number" = "$rwfs_idx" ]; then
+			rwfs_ubi_attachment_count=$((rwfs_ubi_attachment_count + 1))
+		fi
+	done
+
+	[ "$rwfs_ubi_attachment_count" -le 1 ] || return 2
+	[ "$rwfs_ubi_attachment_count" -eq 1 ] && return 0
+	return 1
+}
+
 # Reject only exact devices/volumes belonging to this MTD index. Prefix grep
 # would confuse ubi5 with ubi50, while also missing ubiblock-backed mounts.
 if ! mount_inventory=$(mount 2>/dev/null); then
@@ -156,10 +196,29 @@ case "$mount_check_status" in
 	*) fail "Unable to parse mounted filesystem inventory" ;;
 esac
 
-# The partition may not currently be attached; that expected case is harmless.
-# ubiformat below remains the authoritative guard against an attached/busy MTD.
-if ! "$sbin_dir/ubidetach" -p "$mtd_device" >/dev/null 2>&1; then
-	printf '%s\n' "No existing UBI attachment could be detached; proceeding to checked format" >&2
+# Distinguish "not attached" from a failed detach. Continuing after a
+# failed detach would run raw mtd_write erase against a still-attached device
+# before ubiformat gets a chance to reject the busy MTD.
+if rwfs_ubi_attachment_state; then
+	if ! "$sbin_dir/ubidetach" -p "$mtd_device"; then
+		fail "Unable to detach the existing UBI device for $mtd_device; refusing to erase it"
+	fi
+else
+	rwfs_attach_status=$?
+	if [ "$rwfs_attach_status" -ne 1 ]; then
+		fail "Unable to verify UBI attachment state for $mtd_device"
+	fi
+fi
+
+# Recheck after detach. A failed or ineffective detach must never fall through
+# to raw erase; malformed or unreadable sysfs state is also fail-closed.
+if rwfs_ubi_attachment_state; then
+	fail "UBI remains attached to $mtd_device; refusing to erase it"
+else
+	rwfs_attach_status=$?
+	if [ "$rwfs_attach_status" -ne 1 ]; then
+		fail "Unable to verify that UBI detached from $mtd_device"
+	fi
 fi
 
 if ! mtd_write erase "$mtd_device"; then
@@ -173,8 +232,15 @@ fi
 if ! "$sbin_dir/ubiattach" -p "$mtd_device" -d "$rwfs_idx"; then
 	printf '%s\n' "Attach UBIFS ($mtd_device) FAILED!" >&2
 	# An attach command can fail after partially publishing an attachment.
-	if ! "$sbin_dir/ubidetach" -p "$mtd_device" >/dev/null 2>&1; then
-		printf '%s\n' "Cleanup detach also failed after UBI attach error" >&2
+	if rwfs_ubi_attachment_state; then
+		if ! "$sbin_dir/ubidetach" -p "$mtd_device"; then
+			printf '%s\n' "Cleanup detach also failed after UBI attach error" >&2
+		fi
+	else
+		rwfs_attach_status=$?
+		if [ "$rwfs_attach_status" -ne 1 ]; then
+			printf '%s\n' "Unable to verify UBI cleanup state after attach error" >&2
+		fi
 	fi
 	exit 1
 fi
