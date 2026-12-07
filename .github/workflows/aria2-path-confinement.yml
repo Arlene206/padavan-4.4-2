@@ -25,7 +25,7 @@ jobs:
       - name: Install host build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential curl libssl-dev libxml2-dev pkg-config xz-utils zlib1g-dev
+          sudo apt-get install -y build-essential curl libssl-dev libxml2-dev pkg-config python3 xz-utils zlib1g-dev
 
       - name: Download upstream Aria2 1.37.0
         run: |

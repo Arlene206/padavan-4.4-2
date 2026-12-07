@@ -8,7 +8,16 @@ ARIA2C=${1:?usage: path_confinement_host.sh /path/to/aria2c}
 }
 
 TMP_DIR=$(mktemp -d "${TMPDIR:-/tmp}/aria2-path-confinement.XXXXXX")
-trap 'rm -rf "$TMP_DIR"' 0
+SERVER_PID=
+cleanup()
+{
+    if [ -n "$SERVER_PID" ]; then
+        kill "$SERVER_PID" >/dev/null 2>&1 || true
+        wait "$SERVER_PID" 2>/dev/null || true
+    fi
+    rm -rf "$TMP_DIR"
+}
+trap cleanup 0
 trap 'exit 1' HUP INT TERM
 
 fail()
@@ -21,11 +30,44 @@ mkdir -p "$TMP_DIR/configured-root" "$TMP_DIR/output/nested"
 printf '%s\n' 'descriptor-pinned output regression' > "$TMP_DIR/source.bin"
 printf 'dir=%s\n' "$TMP_DIR/configured-root" > "$TMP_DIR/aria2.conf"
 
+# Avoid relying on Aria2 builds that disable the optional file:// protocol.
+python3 -u - "$TMP_DIR" "$TMP_DIR/server.port" >"$TMP_DIR/server.log" 2>&1 <<'PY' &
+import http.server
+import os
+import sys
+
+root, port_file = sys.argv[1:]
+os.chdir(root)
+
+class QuietHandler(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, fmt, *args):
+        pass
+
+server = http.server.HTTPServer(("127.0.0.1", 0), QuietHandler)
+with open(port_file, "w", encoding="ascii") as output:
+    output.write(str(server.server_address[1]))
+server.serve_forever()
+PY
+SERVER_PID=$!
+attempt=0
+while [ ! -s "$TMP_DIR/server.port" ]; do
+    if ! kill -0 "$SERVER_PID" 2>/dev/null; then
+        cat "$TMP_DIR/server.log" >&2
+        fail "local HTTP fixture exited before becoming ready"
+    fi
+    attempt=$((attempt + 1))
+    [ "$attempt" -lt 50 ] || fail "local HTTP fixture did not become ready"
+    sleep 0.1
+done
+PORT=$(cat "$TMP_DIR/server.port")
+case "$PORT" in ''|*[!0-9]*) fail "local HTTP fixture returned an invalid port" ;; esac
+SOURCE_URI="http://127.0.0.1:$PORT/source.bin"
+
 # The CLI --dir must override the config-file directory and retain valid
 # nested relative output names under the pinned service download root.
 if ! "$ARIA2C" --conf-path="$TMP_DIR/aria2.conf" --dir="$TMP_DIR/output" \
     --out=nested/result.bin --allow-overwrite=true \
-    "file://$TMP_DIR/source.bin" >"$TMP_DIR/safe.log" 2>&1; then
+    "$SOURCE_URI" >"$TMP_DIR/safe.log" 2>&1; then
     cat "$TMP_DIR/safe.log" >&2
     fail "aria2 rejected a safe nested --out path"
 fi
@@ -37,7 +79,7 @@ expect_rejected()
     option=$1
     expected=$2
     if "$ARIA2C" --conf-path="$TMP_DIR/aria2.conf" --dir="$TMP_DIR/output" \
-        "$option" "file://$TMP_DIR/source.bin" >"$TMP_DIR/rejected.log" 2>&1; then
+        "$option" "$SOURCE_URI" >"$TMP_DIR/rejected.log" 2>&1; then
         fail "aria2 accepted unsafe path option: $option"
     fi
     grep -F -- "$expected" "$TMP_DIR/rejected.log" >/dev/null || {
@@ -58,7 +100,7 @@ printf '%s\n' 'outside sentinel' > "$TMP_DIR/sentinel.bin"
 ln -s "$TMP_DIR/sentinel.bin" "$TMP_DIR/output/nested/linked.bin"
 if "$ARIA2C" --conf-path="$TMP_DIR/aria2.conf" --dir="$TMP_DIR/output" \
     --out=nested/linked.bin --allow-overwrite=true \
-    "file://$TMP_DIR/source.bin" >"$TMP_DIR/symlink.log" 2>&1; then
+    "$SOURCE_URI" >"$TMP_DIR/symlink.log" 2>&1; then
     fail "aria2 followed a symlink at the output leaf"
 fi
 [ "$(cat "$TMP_DIR/sentinel.bin")" = "outside sentinel" ] ||

@@ -23,19 +23,21 @@
 
 ### Validate Aria2 lexical/output confinement and leaf no-follow behavior
 
-- The fixed daemon `--dir="$DIR_DL1"` is passed after config parsing. The `PREF_DIR` initial/global/reserved flags are removed so AddUri/AddTorrent/AddMetalink request options, session entries and runtime RPC changes cannot replace the pinned root.
-- `PREF_OUT`/`PREF_INDEX_OUT` reject absolute paths and traversal components via upstream `util::detectDirTraversal`; safe nested relative output paths are intended to remain supported.
-- The no-follow patch adds `O_NOFOLLOW` to existing-file and create/truncate output opens, plus an external-sentinel regression for a pre-existing final-component symlink. Parent-directory symlinks/races remain unaddressed.
-- The exact b38 host build compiled, but safe nested `--out` failed; diagnostics now print aria2's log. The f243 patch failed on a broad AbstractDiskWriter hunk; b1d narrowed the hunk but the patch file lacked its final newline and was rejected as malformed. This slice appends it and adds explicit patch re-application validation.
-- Next inspect exact-head patch apply/idempotency, build and the now-visible nested-output diagnostics. Do not claim complete filesystem sandboxing.
+- The daemon passes fixed `--dir="$DIR_DL1"` after config parsing. The `PREF_DIR` initial/global/reserved flags are removed to prevent AddUri/AddTorrent/AddMetalink request options, session entries and runtime RPC changes from replacing the pinned root.
+- `PREF_OUT`/`PREF_INDEX_OUT` reject absolute and traversal components via upstream `util::detectDirTraversal`; safe nested relative paths are intended to remain supported.
+- The no-follow patch adds `O_NOFOLLOW` to existing-file and create/truncate output opens; the host test checks a pre-existing final-component symlink against an external sentinel. Parent-directory symlinks/races remain unaddressed.
+- Exact SHA `3af636c3c426a12fb336a30d47551e3f4c20cb45` passed patch application and compile, but host test failed before path checks because this build disables optional `file://` support. Diagnostic: `Unrecognized URI or unsupported protocol: file:///tmp/...`.
+- Current slice uses a loopback Python HTTP fixture, adds Python 3 to workflow dependencies, and guarantees fixture cleanup. Next exact-head Actions must run safe nested transfer, traversal rejection and final-leaf no-follow.
+- After those pass, continue parent-directory symlink/race review. Do not claim complete filesystem sandboxing.
 
 ## Verification boundary
 
-- Exact SHA `d3b2dda123c283ac3bd95806253f6eecc9a48b22`: Aria2 build #47823598200 FAILED at patch apply because the first `OptionHandlerFactory.cc` hunk metadata was 9/8 instead of 11/10; corrected later.
-- Exact SHA `b38c8d696399c408422619eb0abbbda51e72eaea`: Aria2 run #47824171977 applied patches and compiled successfully, then failed the safe nested output test. The original test did not print `safe.log`.
-- Exact SHA `f24383b019dd3ac586e8a5fc102efcf440a972df`: Aria2 run #47824941671 failed applying the broad-context `AbstractDiskWriter.cc` no-follow hunk; configure/compile/test skipped.
-- Exact SHA `b1d28705b8aef9951386732b8ea9ee0edc4f0333`: Aria2 run #47825404756 FAILED during patch application with `patch unexpectedly ends in middle of line` at the end of the `AbstractDiskWriter.cc` hunk; configure/compile/host regression skipped. AI handoff #47825405642, 802.1x #47825405460, MiniUPnP UDP #47825404718, NFQUEUE #47825404778, select #47825404976 and process lifecycle #47825404733 PASS.
-- No Aria2 host build or functional regression has PASS status yet. The next exact-head run must demonstrate patch apply, compile and real local-file tests.
+- Exact SHA `b38c8d696399c408422619eb0abbbda51e72eaea`: Aria2 run #47824171977 applied patches and compiled, then safe nested test failed but the original script suppressed the aria2 log.
+- Exact SHA `f24383b019dd3ac586e8a5fc102efcf440a972df`: Aria2 run #47824941671 failed applying a broad-context `AbstractDiskWriter.cc` hunk; compile/test skipped.
+- Exact SHA `b1d28705b8aef9951386732b8ea9ee0edc4f0333`: Aria2 run #47825404756 failed patch parsing because patch lacked a final newline; compile/test skipped.
+- Exact SHA `3af636c3c426a12fb336a30d47551e3f4c20cb45`: patch application and compilation PASS, but host test FAILED before path assertions because `file://` was unsupported by this build profile. Diagnostic: `Unrecognized URI or unsupported protocol: file:///tmp/...`.
+- Exact SHA `0913f70fc951db0c9ec3e392568442785ab0009d`: Aria2 patch apply/idempotency validation and configure/compile/test were IN_PROGRESS at last poll. Its successor test switches to HTTP due the protocol limitation.
+- No Aria2 functional path regression has PASS status yet.
 - L3: NOT VERIFIED — no complete current MIPS/uClibc firmware/TRX artifact evidence.
 - L4: NOT VERIFIED — no physical router validation; intermediate-directory symlinks and parent traversal races remain unresolved.
 

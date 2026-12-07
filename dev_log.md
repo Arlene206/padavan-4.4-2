@@ -1,3 +1,9 @@
+## 2026-12-07 — Use an HTTP fixture in the Aria2 host regression
+
+- The exact-head host test on `3af636c3c426a12fb336a30d47551e3f4c20cb45` applied the patch and compiled successfully, then failed before exercising output-path behavior: this configure profile does not register the optional `file://` protocol. The aria2 diagnostic was `Unrecognized URI or unsupported protocol: file:///tmp/...`.
+- Replace the fixture with a short-lived loopback-only Python HTTP server and use its local URL for the safe nested output, traversal rejection and final-leaf symlink cases. Explicitly install Python 3 and stop/reap the fixture process during cleanup.
+- This failure was in the test transport choice, not evidence that `--out` validation or the no-follow patch is faulty. The next exact-head run must reach all path assertions before the slice can be marked PASS.
+
 ## 2026-12-07 — Fix Aria2 no-follow patch termination and exercise patch idempotency
 
 - Exact SHA `b1d28705b8aef9951386732b8ea9ee0edc4f0333` failed during patch application with `patch unexpectedly ends in middle of line`; the no-follow patch blob had no final newline. Append the required newline so both `AbstractDiskWriter.cc` hunks are parseable.
