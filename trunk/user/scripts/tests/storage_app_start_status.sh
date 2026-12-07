@@ -438,6 +438,10 @@ assert_success()
 {
 	name=$1
 	launcher=$2
+	# The preceding failed-start cases also execute the pre-launch permission
+	# preparation. Restore the restrictive fixture mode to prove this start
+	# independently applies the required mode when aria2.conf already exists.
+	if [ "$name" = "Aria" ]; then /bin/chmod 755 "$TMP_DIR/Downloads"; fi
 	if ! run_launcher "$launcher" 0 9; then
 		echo "$name reported failure because logger failed after successful launch" >&2
 		cat "$LAST_LAUNCH_OUTPUT" >&2 || :
