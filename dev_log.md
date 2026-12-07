@@ -1,3 +1,11 @@
+## 2026-12-07 — Correct AdGuardHome procfs scan contract and foreign-UID fixture
+
+- Exact parent `13457f10d3e2213205289fc496d66421e0d1a2e1`: config shell regression PASSed, but static checker #47898008406 failed because it still required `comm != "AdGuardHome"`. Production intentionally does not filter by mutable `comm`; it inventories every same-UID userspace process and identifies the daemon only by executable + exact argv. Update the static contract to require this behavior and the kernel/zombie no-userspace classification instead of the stale comm filter.
+- Process identity #47898008823 still failed at the synthetic scan even after the test stat adapter stopped using the deliberately disabled `command` builtin. Inspection found the foreign-UID fixture prints `65534\\n` (two backslashes), so the shell emits a literal backslash-n and the production numeric UID validator correctly returns UNKNOWN. Reduce it to one newline escape and surface scan status/PID diagnostics if it fails again.
+- Exact parent Process inventory #47898008765, MiniUPnP #47898008643/#47898008576/#47898008882, and AI handoff #47898008505 PASS. HTTPD #47898008318, 802.1x #47898008704 and XY-C1 #47898009081 were IN_PROGRESS at last inspection. Verify all on the new exact SHA; no L3 firmware/TRX or L4 router claim.
+
+---
+
 ## 2026-12-08 — Align AdGuardHome tests with no-replace publication and absent command builtin
 
 - Exact parent `37c6da1fd609943875ec1fd0556efc0910941339`: config security #47897434141 passed every shell regression, including empty-config fail-closed handling, concurrent regular-file preservation, raced symlink-to-directory rejection, and the repaired redirect-ordering unit cases. It then failed the Python source-contract checker because the checker still required the old `mv -f` implementation. Updated the contract to require `mv -nT`, the retained-stage concurrent-winner test, successful-publication state, and empty-config rejection.

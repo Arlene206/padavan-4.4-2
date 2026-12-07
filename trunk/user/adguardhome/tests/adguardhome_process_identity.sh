@@ -120,7 +120,7 @@ readlink() {
 stat() {
   if [ "$#" -eq 3 ] && [ "$1" = "-c" ] && [ "$2" = "%u" ] &&
      [ "$3" = "$ADG_PROC_ROOT/127" ]; then
-    printf '65534\\n'
+    printf '65534\n'
     return 0
   fi
   if [ "$#" -eq 3 ] && [ "$1" = "-c" ] && [ "$2" = "%u" ]; then
@@ -261,7 +261,12 @@ write_stat_named 126 'retired service' Z 6 96
 write_stat_named 127 'foreign user task' S 6 97
 (
   command() { return 127; }
-  adg_process_scan_once 123 || fail "process scan required the optional command builtin"
+  if adg_process_scan_once 123; then
+    :
+  else
+    scan_status=$?
+    fail "procfs inventory failed without command builtin (status=$scan_status, pids=$adg_process_pids)"
+  fi
   [ "$adg_process_pids" = "123 124" ] ||
     fail "procfs scan trusted mutable comm or failed to skip validated kernel/zombie tasks: $adg_process_pids"
 )

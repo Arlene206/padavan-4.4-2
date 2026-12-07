@@ -256,7 +256,8 @@ require('pidof AdGuardHome' in process_state and 'adg_pidof_status' in process_s
         '[ -d "$ADG_PROC_ROOT" ]' in process_scan and
         'ls -1 "$ADG_PROC_ROOT"' in process_scan and
         'field[20] !~ /^[0-9]+$/' in process_scan and
-        'comm != "AdGuardHome"' in process_scan and
+        'comm is mutable via PR_SET_NAME' in process_scan and
+        'adg_process_has_no_userspace_image "$adg_scan_state" "$adg_scan_flags"' in process_scan and
         'adg_process_identity "$adg_scan_pid" "$adg_scan_start"' in process_scan,
         "AdGuardHome ABSENT requires two complete procfs scans with strict per-PID stat and executable/argv identity checks")
 require('if [ -n "${2:-}" ] && [ "$adg_identity_start" != "$2" ]; then' in process_identity,

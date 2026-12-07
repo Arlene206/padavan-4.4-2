@@ -2,24 +2,26 @@
 
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`; continue on `main` only. Current parent before this AdGuard contract/test-adapter correction: `37c6da1fd609943875ec1fd0556efc0910941339`.
-- Recent storage/startup fixes: `567a1f84` and `828290d9` harden factory-default seeding; `a22c14fc` hardens autostart seed publication; `24adf614` hardens AP legacy script migration; `d55777f2` sets the AP migration helper executable; `5677e04e` hardens AdGuardHome default-config publication against empty-file replacement and concurrent destination races.
-- Exact parent `37c6da1f`: config security #47897434141 passed the full shell regression (including all new no-replace publication tests) and failed only because the Python source-contract checker still required the superseded `mv -f` spelling. Process identity #47897434212 passed the new mismatched-PID fixture, then failed because its test-only stat adapter invoked the deliberately shadowed `command` builtin. This commit updates the checker to the new contract and makes the adapter invoke `/usr/bin/stat` directly; verify the new exact SHA.
-- Direct production `storage_file` caller scan found Aria2 and Transmission; their path/durability work is complete. Factory seeding uses its separate publication helper and has been hardened. Do not repeat those audits.
-- Frozen branch `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`. Never modify, force-update, or delete it.
-- PR #1 is historical, closed and unmerged. Do not resume it.
-- For every logical multi-file change: create all blobs, create one complete Git tree, create one parented commit, then update `main` only with `force:false` and the exact expected SHA. Never create partial file commits or force-push.
-- Full MIPS/uClibc firmware/TRX L3 and physical-router/mounted-filesystem L4 remain NOT VERIFIED unless exact evidence is available.
+- Repository: `Arlene206/padavan-4.4-2`; continue on `main` only. Current parent for this slice is `13457f10d3e2213205289fc496d66421e0d1a2e1`.
+- Completed startup/storage slices: `567a1f84` and `828290d9` harden factory seed paths; `a22c14fc` hardens autostart seed publication; `24adf614` hardens AP migration; `d55777f2` makes its helper executable; `5677e04e` hardens AdGuardHome default-config publication with empty-file refusal and atomic `mv -nT`. Do not repeat those implementation audits.
+- Direct production `storage_file` callers are Aria2 and Transmission; their audits are complete.
+- Frozen branch `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it. PR #1 is historical, closed and unmerged.
+- Multi-file commits use one complete tree and one parented commit, then update `main` with `force:false` and the exact expected SHA. Never make partial file commits or force-push.
+- L3 full MIPS/uClibc firmware/TRX and L4 physical-router/mounted-filesystem validation remain NOT VERIFIED.
 
 ## Active task
 
-### AdGuardHome config contract and process test adapter
+### AdGuardHome static contract and procfs test fixture
 
-- Production default config creation uses private same-directory staging plus BusyBox `mv -nT`; empty existing config and concurrent target races fail closed. All associated shell regression cases now pass, but the source-contract checker still described the old overwrite move.
-- The process inventory test deliberately shadows `command()` to prove compatibility with ash builds that omit CONFIG_ASH_CMDCMD. Its own `stat()` test adapter accidentally used that shadowed helper; change it to absolute host `/usr/bin/stat` rather than weakening the production probe.
-- Verify exact-head config-security and process-identity workflows plus all siblings after the next atomic commit.
+- `getconfig()` uses private 0600 same-directory staging and `mv -nT` no-replace publication; existing empty configs and concurrent-target races fail closed. Config shell regressions pass.
+- On parent `13457f10`, config security #47898008406 failed only because the static checker still demanded filtering `comm != "AdGuardHome"`. This conflicts with the implementation's deliberate design: `comm` is mutable by PR_SET_NAME; scan all same-UID userspace processes and identify the daemon by executable and exact argv. Update the contract to enforce that design, including kernel/zombie classification.
+- Process identity #47898008823 failed the optional-command-free procfs scan after the stat adapter was fixed. The foreign UID mock emitted literal `65534\\n` (two backslashes), which is rejected as non-numeric; change it to a real newline escape and retain diagnostic status/PID output.
+- Parent Process inventory #47898008765, MiniUPnP #47898008643/#47898008576/#47898008882 and AI handoff #47898008505 PASS; HTTPD #47898008318, 802.1x #47898008704 and XY-C1 #47898009081 were IN_PROGRESS at last inspection. Recheck exact new SHA.
+
 
 ## Exact verification history
+- Exact head `13457f10d3e2213205289fc496d66421e0d1a2e1`: config shell suite PASS; config static contract #47898008406 failed on stale `comm != "AdGuardHome"` assertion that contradicted process identity's mutable-comm design. Process identity #47898008823 failed the no-command procfs scan; the host stat adapter no longer used `command`, but its foreign-UID fixture emitted literal backslash-n instead of a numeric UID line. Process inventory #47898008765, MiniUPnP #47898008643/#47898008576/#47898008882 and AI handoff #47898008505 PASS; HTTPD #47898008318, 802.1x #47898008704 and XY-C1 #47898009081 were IN_PROGRESS at inspection. This slice updates the stale checker and UID fixture; exact new-SHA Actions required.
+
 
 - `79b0f5830f4592c22039e4f5671af62c72485a02`: parent-directory walker and nested output host regression PASS (Aria2 run #47829475481).
 - `adaf4dde9a4e71da6a778dc24109a6ae43905923`: fixed global `::close(fd)` call; Aria2 build and progress/session metadata symlink tests PASS (run #47835397466).
@@ -80,10 +82,10 @@
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head push Actions for THIS COMMIT. Parent `37c6da1fd609943875ec1fd0556efc0910941339` config shell regression passed all tests but its static checker still expected `mv -f`; parent process identity passed its corrected stat fixture but the test shim used its deliberately shadowed `command` function. Both mismatches are corrected here.
-2. If the two targeted workflows pass, proceed with a different caller-backed startup/security defect. Do not repeat Aria2/Transmission, factory-seed, AP migration, or AdGuard config publication work.
-3. On FAIL inspect only the exact failing job logs, distinguish checker/test-shim defect from production defect, and recommit one complete atomic slice. PENDING workflows do not block independent work.
-4. Full MIPS/uClibc firmware/TRX L3 and physical-router/mounted-filesystem L4 remain NOT VERIFIED.
+1. Fetch live `main` and inspect every exact-SHA push Action for this commit. Confirm AdGuardHome config security and process identity pass; the parent shell suite passed but its checker was stale, and the parent process scan's foreign UID mock was malformed.
+2. On any failure, inspect that exact job log; use the new status/PID diagnostic and fix the demonstrated issue only.
+3. After PASS, continue a distinct caller-backed service/startup task; do not repeat the completed Aria2/Transmission, factory seed, autostart, AP migration or AdGuard default-config publication work.
+4. L3 full MIPS/uClibc firmware/TRX and L4 physical-router/mounted-filesystem remain NOT VERIFIED.
 
 # Cross-session execution mandate
 
