@@ -2,9 +2,143 @@
 #include <errno.h>
 #include <limits.h>
 #include <stdio.h>
+#include <stdlib.h>
 
 #include "procps_pidlist_policy.h"
 #include "timeout_parent_policy.h"
+
+struct pidlist_realloc_test_state {
+	int calls;
+	size_t requested_bytes;
+	void *expected_items;
+	int fail;
+	int failure_errno;
+};
+
+static struct pidlist_realloc_test_state pidlist_realloc_state;
+
+static void
+reset_pidlist_realloc(void *expected_items, int fail, int failure_errno)
+{
+	pidlist_realloc_state.calls = 0;
+	pidlist_realloc_state.requested_bytes = 0;
+	pidlist_realloc_state.expected_items = expected_items;
+	pidlist_realloc_state.fail = fail;
+	pidlist_realloc_state.failure_errno = failure_errno;
+}
+
+static void *
+scripted_pidlist_realloc(void *items, size_t bytes)
+{
+	pidlist_realloc_state.calls++;
+	pidlist_realloc_state.requested_bytes = bytes;
+	assert(items == pidlist_realloc_state.expected_items);
+	if (pidlist_realloc_state.fail) {
+		if (pidlist_realloc_state.failure_errno != 0)
+			errno = pidlist_realloc_state.failure_errno;
+		return NULL;
+	}
+	return realloc(items, bytes);
+}
+
+static void
+test_pidlist_vector_growth_and_zero_fill(void)
+{
+	int *items = NULL;
+	size_t i;
+
+	reset_pidlist_realloc(NULL, 0, 0);
+	errno = EDOM;
+	items = procps_pidlist_vector_grow_with(
+		items, 0, sizeof(*items), 4U, scripted_pidlist_realloc);
+	assert(items != NULL);
+	assert(pidlist_realloc_state.calls == 1);
+	assert(pidlist_realloc_state.requested_bytes == 5U * sizeof(*items));
+	assert(errno == EDOM);
+	for (i = 0; i < 5U; i++)
+		assert(items[i] == 0);
+
+	items[0] = 123;
+	pidlist_realloc_state.expected_items = items;
+	errno = EBUSY;
+	assert(procps_pidlist_vector_grow_with(
+		items, 1, sizeof(*items), 4U, scripted_pidlist_realloc) == items);
+	assert(pidlist_realloc_state.calls == 1);
+	assert(errno == EBUSY);
+	free(items);
+}
+
+static void
+test_pidlist_vector_growth_failure_preserves_old_buffer(void)
+{
+	int *items = malloc(5U * sizeof(*items));
+	void *grown;
+
+	assert(items != NULL);
+	items[0] = 456;
+	reset_pidlist_realloc(items, 1, ENOMEM);
+	grown = procps_pidlist_vector_grow_with(
+		items, 4, sizeof(*items), 4U, scripted_pidlist_realloc);
+	assert(grown == NULL);
+	assert(errno == ENOMEM);
+	assert(pidlist_realloc_state.calls == 1);
+	assert(pidlist_realloc_state.requested_bytes == 9U * sizeof(*items));
+	assert(items[0] == 456);
+	free(items);
+}
+
+static void
+test_pidlist_vector_growth_failure_without_errno_uses_enomem(void)
+{
+	int *items = malloc(5U * sizeof(*items));
+
+	assert(items != NULL);
+	items[0] = 789;
+	reset_pidlist_realloc(items, 1, 0);
+	errno = EBUSY;
+	assert(procps_pidlist_vector_grow_with(
+		items, 4, sizeof(*items), 4U, scripted_pidlist_realloc) == NULL);
+	assert(errno == ENOMEM);
+	assert(items[0] == 789);
+	free(items);
+}
+
+static void
+test_pidlist_vector_growth_rejects_overflow(void)
+{
+	reset_pidlist_realloc(NULL, 0, 0);
+	errno = 0;
+	assert(procps_pidlist_vector_grow_with(
+		NULL, 0, (size_t)-1 / 4U, 4U,
+		scripted_pidlist_realloc) == NULL);
+	assert(errno == EOVERFLOW);
+	assert(pidlist_realloc_state.calls == 0);
+
+	assert(procps_pidlist_vector_grow_with(
+		NULL, 0, 1U, (size_t)-1,
+		scripted_pidlist_realloc) == NULL);
+	assert(errno == EOVERFLOW);
+	assert(pidlist_realloc_state.calls == 0);
+}
+
+static void
+test_pidlist_vector_growth_rejects_invalid_arguments(void)
+{
+	reset_pidlist_realloc(NULL, 0, 0);
+	assert(procps_pidlist_vector_grow_with(
+		NULL, 0, 0, 4U, scripted_pidlist_realloc) == NULL);
+	assert(errno == EINVAL);
+	assert(procps_pidlist_vector_grow_with(
+		NULL, 0, sizeof(pid_t), 0, scripted_pidlist_realloc) == NULL);
+	assert(errno == EINVAL);
+	assert(procps_pidlist_vector_grow_with(
+		NULL, 0, sizeof(pid_t), 4U, NULL) == NULL);
+	assert(errno == EINVAL);
+	assert(procps_pidlist_vector_grow_with(
+		NULL, 1, sizeof(pid_t), 4U, scripted_pidlist_realloc) == NULL);
+	assert(errno == EINVAL);
+	assert(pidlist_realloc_state.calls == 0);
+}
 
 static void
 test_scan_error_is_not_an_empty_result(void)
@@ -103,6 +237,11 @@ test_timeout_parent_start_time_parse(void)
 int
 main(void)
 {
+	test_pidlist_vector_growth_and_zero_fill();
+	test_pidlist_vector_growth_failure_preserves_old_buffer();
+	test_pidlist_vector_growth_failure_without_errno_uses_enomem();
+	test_pidlist_vector_growth_rejects_overflow();
+	test_pidlist_vector_growth_rejects_invalid_arguments();
 	test_scan_error_is_not_an_empty_result();
 	test_pid_generation_decisions();
 	test_timeout_parent_reuse_before_signal_is_skipped();

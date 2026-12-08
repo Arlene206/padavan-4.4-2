@@ -2,7 +2,60 @@
 #define PROCPS_PIDLIST_POLICY_H
 
 #include <errno.h>
+#include <stddef.h>
+#include <string.h>
 #include <sys/types.h>
+
+typedef void *(*procps_pidlist_realloc_fn)(void *items, size_t bytes);
+
+/*
+ * Match xrealloc_vector's four-entry growth scheme without losing the old
+ * allocation on failure. The caller keeps its original pointer until the
+ * returned pointer is known to be valid.
+ */
+static inline void *
+procps_pidlist_vector_grow_with(void *items, size_t index,
+                                size_t item_size, size_t chunk_size,
+                                procps_pidlist_realloc_fn realloc_fn)
+{
+	const size_t max_size = (size_t)-1;
+	size_t new_count;
+	int saved_errno;
+	void *grown;
+
+	if (item_size == 0 || chunk_size == 0 || realloc_fn == NULL) {
+		errno = EINVAL;
+		return NULL;
+	}
+	if (index % chunk_size != 0) {
+		if (!items)
+			errno = EINVAL;
+		return items;
+	}
+	if (chunk_size >= max_size ||
+	    index > max_size - chunk_size - 1) {
+		errno = EOVERFLOW;
+		return NULL;
+	}
+	new_count = index + chunk_size + 1;
+	if (new_count > max_size / item_size) {
+		errno = EOVERFLOW;
+		return NULL;
+	}
+
+	saved_errno = errno;
+	errno = 0;
+	grown = realloc_fn(items, new_count * item_size);
+	if (!grown) {
+		if (errno == 0)
+			errno = ENOMEM;
+		return NULL;
+	}
+	errno = saved_errno;
+	memset((char *)grown + index * item_size, 0,
+	       (chunk_size + 1) * item_size);
+	return grown;
+}
 
 enum procps_pid_generation_decision {
 	PROCPS_PID_GENERATION_ERROR = -1,

@@ -74,19 +74,49 @@ find_pid = body(FIND_PID, "pid_t* FAST_FUNC find_pid_by_name(")
 name_matcher = body(FIND_PID, "int FAST_FUNC procps_status_matches_name(")
 find_scan_errno_reset = find_pid.index("errno = 0;")
 find_scan = find_pid.index("while ((p = procps_scan(")
-find_stage_pid = find_pid.index("pending[pending_count].pid = p->pid", find_scan)
+find_pending_grow = find_pid.index("grown_pending = procps_pidlist_vector_grow_with(")
+find_pending_failure = find_pid.index("if (!grown_pending)", find_pending_grow)
+find_pending_cleanup = find_pid.index("free_procps_scan(p)", find_pending_failure)
+find_stage_pid = find_pid.index("pending[pending_count].pid = p->pid", find_pending_failure)
 find_stage_generation = find_pid.index("pending[pending_count].start_time = p->start_time", find_stage_pid)
 find_scan_complete = find_pid.index("if (errno != 0)", find_stage_generation)
-find_revalidate = find_pid.index("procps_pid_name_matches(", find_scan_complete)
+find_pidlist_alloc = find_pid.index("pidList = xzalloc(sizeof(*pidList));", find_scan_complete)
+find_pidlist_initial_failure = find_pid.index("if (!pidList)", find_pidlist_alloc)
+find_revalidate = find_pid.index("procps_pid_name_matches(", find_pidlist_initial_failure)
 find_revalidate_error = find_pid.index("if (status < 0)", find_revalidate)
-find_append = find_pid.index("pidList[matched_count++] = pending[i].pid", find_revalidate_error)
-require(find_scan_errno_reset < find_scan and
+find_pidlist_grow = find_pid.index("grown_pid_list = procps_pidlist_vector_grow_with(", find_revalidate_error)
+find_pidlist_failure = find_pid.index("if (!grown_pid_list)", find_pidlist_grow)
+find_append = find_pid.index("pidList[matched_count++] = pending[i].pid", find_pidlist_failure)
+pending_failure_body = find_pid[find_pending_failure:find_stage_pid]
+initial_failure_body = find_pid[find_pidlist_initial_failure:find_revalidate]
+pidlist_failure_body = find_pid[find_pidlist_failure:find_append]
+require(find_scan_errno_reset < find_scan < find_pending_grow <
+        find_pending_failure < find_pending_cleanup < find_stage_pid <
+        find_stage_generation < find_scan_complete < find_pidlist_alloc <
+        find_pidlist_initial_failure < find_revalidate < find_revalidate_error <
+        find_pidlist_grow < find_pidlist_failure < find_append and
         "PSSCAN_START_TIME" in find_pid and
         "procps_status_matches_name(p, procName)" in find_pid and
-        find_scan < find_stage_pid < find_stage_generation < find_scan_complete <
-        find_revalidate < find_revalidate_error < find_append and
-        "free(pending);" in find_pid and "return NULL;" in find_pid,
-        "find_pid_by_name must stage PID generations, finish the full scan and revalidate each name before returning any PID")
+        "free(pending);" in pending_failure_body and
+        "free_procps_scan(p);" in pending_failure_body and
+        "errno = alloc_error;" in pending_failure_body and
+        "free(pending);" in initial_failure_body and
+        "free(pidList);" in pidlist_failure_body and
+        "free(pending);" in pidlist_failure_body and
+        "errno = alloc_error;" in pidlist_failure_body,
+        "find_pid_by_name must fail closed and release its scan and both staged arrays on allocation failure")
+require("procps_pidlist_vector_grow_with" in POLICY and
+        "new_count > max_size / item_size" in POLICY and
+        "errno = ENOMEM" in POLICY and
+        "test_pidlist_vector_growth_and_zero_fill" in TEST and
+        "test_pidlist_vector_growth_failure_preserves_old_buffer" in TEST and
+        "test_pidlist_vector_growth_failure_without_errno_uses_enomem" in TEST and
+        "test_pidlist_vector_growth_rejects_overflow" in TEST and
+        "test_pidlist_vector_growth_rejects_invalid_arguments" in TEST,
+        "PID-list vector growth must be overflow-checked and fault-tested for allocation failures")
+require("procps_pidlist_vector_grow_with" in FIND_PID and
+        '#include "procps_pidlist_policy.h"' in FIND_PID,
+        "find_pid_by_name must include and use the tested checked-growth policy")
 require("comm_match(p, procName)" in name_matcher and
         "bb_basename(p->argv0)" in name_matcher,
         "the shared process-name matcher must preserve comm and argv0 matching semantics")

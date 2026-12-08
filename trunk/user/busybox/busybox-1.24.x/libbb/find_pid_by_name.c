@@ -11,6 +11,7 @@
 #include "procps_io_policy.h"
 #include "procps_stat_policy.h"
 #include "procps_name_policy.h"
+#include "procps_pidlist_policy.h"
 
 #define PROCPS_NAME_PROCFS_CAPACITY 4096U
 
@@ -409,14 +410,23 @@ struct procps_pid_candidate {
 	unsigned long start_time;
 };
 
+static void *
+procps_pidlist_realloc(void *items, size_t bytes)
+{
+	return xrealloc(items, bytes);
+}
+
 pid_t* FAST_FUNC find_pid_by_name(const char *procName)
 {
 	struct procps_pid_candidate *pending = NULL;
+	struct procps_pid_candidate *grown_pending;
 	pid_t* pidList;
+	pid_t *grown_pid_list;
 	procps_status_t* p = NULL;
 	int pending_count = 0;
 	int matched_count = 0;
 	int i, status;
+	int alloc_error;
 
 	/*
 	 * Enumeration results are only candidates: execve() preserves PID and
@@ -427,7 +437,17 @@ pid_t* FAST_FUNC find_pid_by_name(const char *procName)
 	while ((p = procps_scan(p,
 			PSSCAN_PID|PSSCAN_COMM|PSSCAN_ARGVN|PSSCAN_START_TIME))) {
 		if (procps_status_matches_name(p, procName)) {
-			pending = xrealloc_vector(pending, 2, pending_count);
+			grown_pending = procps_pidlist_vector_grow_with(
+				pending, (size_t)pending_count, sizeof(*pending), 4U,
+				procps_pidlist_realloc);
+			if (!grown_pending) {
+				alloc_error = errno ? errno : ENOMEM;
+				free(pending);
+				free_procps_scan(p);
+				errno = alloc_error;
+				return NULL;
+			}
+			pending = grown_pending;
 			pending[pending_count].pid = p->pid;
 			pending[pending_count].start_time = p->start_time;
 			pending_count++;
@@ -440,6 +460,12 @@ pid_t* FAST_FUNC find_pid_by_name(const char *procName)
 	}
 
 	pidList = xzalloc(sizeof(*pidList));
+	if (!pidList) {
+		alloc_error = errno ? errno : ENOMEM;
+		free(pending);
+		errno = alloc_error;
+		return NULL;
+	}
 	for (i = 0; i < pending_count; i++) {
 		status = procps_pid_name_matches(
 			pending[i].pid, pending[i].start_time, procName);
@@ -449,7 +475,17 @@ pid_t* FAST_FUNC find_pid_by_name(const char *procName)
 			return NULL;
 		}
 		if (status > 0) {
-			pidList = xrealloc_vector(pidList, 2, matched_count);
+			grown_pid_list = procps_pidlist_vector_grow_with(
+				pidList, (size_t)matched_count, sizeof(*pidList), 4U,
+				procps_pidlist_realloc);
+			if (!grown_pid_list) {
+				alloc_error = errno ? errno : ENOMEM;
+				free(pidList);
+				free(pending);
+				errno = alloc_error;
+				return NULL;
+			}
+			pidList = grown_pid_list;
 			pidList[matched_count++] = pending[i].pid;
 		}
 	}
