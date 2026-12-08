@@ -1,3 +1,11 @@
+## 2026-12-08 — Correct completed procfs snapshot read count
+
+- The first test-only correction changed the baseline false-negative procfs fixture from three to four `stat` reads, but the new final snapshot deliberately reads starttime both before and after its UID/executable bracket. The completed stable-candidate path therefore performs five total reads.
+- Corrected the fixture's expected count to five. The separate late-generation race still changes at the first post-enumeration read (four) and remains independently asserted as UNKNOWN.
+- Exact AliyunDrive workflow #48009576969 on `07d328bffada3e933ff048af8d9c142b893f2ab0` failed only at that baseline read-count assertion; syntax and QEMU CLI checks passed. This commit reruns the exact-host lifecycle gate. No product source changed.
+
+---
+
 ## 2026-12-08 — Align procfs fallback fixture with final inventory pass
 
 - The first exact-head AliyunDrive lifecycle run for `c35b308288592d75de2711989f9cd02e706c9e6b` passed shell syntax and bundled MIPSel QEMU CLI compatibility, then failed the baseline false-negative procfs fixture. The implementation now deliberately adds one final `/proc/PID/stat` generation read after full enumeration; the older fixture still expected the pre-change three-read count.

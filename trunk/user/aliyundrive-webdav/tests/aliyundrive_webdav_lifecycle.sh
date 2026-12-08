@@ -565,7 +565,7 @@ else
   exit 1
 fi
 [ "$ald_process_pids" = "12345:123456" ] &&
-[ "$(command cat "$TEST_PROC_STAT_READS_FILE")" -eq 4 ] &&
+[ "$(command cat "$TEST_PROC_STAT_READS_FILE")" -eq 5 ] &&
 [ "$ald_proc_scan_entries" -ge 4 ] || {
   echo "FAIL: pidof false-negative fallback did not retain stable identity while excluding kernel threads/zombies" >&2
   exit 1
