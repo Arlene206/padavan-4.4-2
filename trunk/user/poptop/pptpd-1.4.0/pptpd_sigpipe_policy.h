@@ -2,11 +2,47 @@
 #define PPTPD_SIGPIPE_POLICY_H
 
 #include <errno.h>
+#include <fcntl.h>
 #include <signal.h>
 #include <stddef.h>
 #include <sys/types.h>
 
 typedef ssize_t (*pptpd_sigpipe_write_fn)(int, const void *, size_t);
+
+typedef int (*pptpd_sigpipe_fcntl_fn)(int, int, int);
+
+/*
+ * Make a signal-pipe descriptor close-on-exec, and optionally nonblocking.
+ * Preserve existing descriptor/status flags; stop on the first fcntl error.
+ */
+static inline int
+pptpd_sigpipe_configure_descriptor(int fd, int nonblock_flag,
+                                   pptpd_sigpipe_fcntl_fn fcntl_fn)
+{
+    int flags;
+
+    if (fd < 0 || fcntl_fn == NULL) {
+        errno = EINVAL;
+        return -1;
+    }
+
+    flags = fcntl_fn(fd, F_GETFD, 0);
+    if (flags < 0)
+        return -1;
+    if (fcntl_fn(fd, F_SETFD, flags | FD_CLOEXEC) < 0)
+        return -1;
+
+    if (nonblock_flag == 0)
+        return 0;
+
+    flags = fcntl_fn(fd, F_GETFL, 0);
+    if (flags < 0)
+        return -1;
+    if (fcntl_fn(fd, F_SETFL, flags | nonblock_flag) < 0)
+        return -1;
+
+    return 0;
+}
 
 /*
  * Write one atomic signal-number record without leaking changes to errno

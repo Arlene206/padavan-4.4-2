@@ -131,21 +131,21 @@ void my_setproctitle(int argc, char **argv, const char *format, ...) {
 #include <signal.h>
 
 /* pipe private to process */
-static int sigpipe[2];
+static int sigpipe[2] = {-1, -1};
 static volatile sig_atomic_t sigpipe_termination_pending;
+
+/* Adapt fcntl's varargs API to the fixed test-policy callback. */
+static int sigpipe_fcntl(int fd, int command, int argument)
+{
+  return fcntl(fd, command, argument);
+}
 
 /* create a signal pipe, returns 0 for success, -1 with errno for failure */
 int sigpipe_create()
 {
   int rc;
-  
-  sigpipe_termination_pending = 0;
-  rc = pipe(sigpipe);
-  if (rc < 0) return rc;
-  
-  fcntl(sigpipe[0], F_SETFD, FD_CLOEXEC);
-  fcntl(sigpipe[1], F_SETFD, FD_CLOEXEC);
-  
+  int saved_errno;
+
 #ifdef O_NONBLOCK
 #define FLAG_TO_SET O_NONBLOCK
 #else
@@ -155,13 +155,32 @@ int sigpipe_create()
 #define FLAG_TO_SET FNDELAY
 #endif
 #endif
-  
-  rc = fcntl(sigpipe[1], F_GETFL);
-  if (rc != -1)
-    rc = fcntl(sigpipe[1], F_SETFL, rc | FLAG_TO_SET);
-  if (rc < 0) return rc;
+
+  if (sigpipe[0] >= 0 || sigpipe[1] >= 0) {
+    errno = EBUSY;
+    return -1;
+  }
+
+  sigpipe_termination_pending = 0;
+  rc = pipe(sigpipe);
+  if (rc < 0)
+    return rc;
+
+  if (pptpd_sigpipe_configure_descriptor(sigpipe[0], 0,
+                                         sigpipe_fcntl) < 0)
+    goto fail;
+  if (pptpd_sigpipe_configure_descriptor(sigpipe[1], FLAG_TO_SET,
+                                         sigpipe_fcntl) < 0)
+    goto fail;
+
   return 0;
+
+fail:
+  saved_errno = errno;
+  sigpipe_close();
+  errno = saved_errno;
 #undef FLAG_TO_SET
+  return -1;
 }
 
 /* generic handler for signals, writes signal number to pipe */
@@ -212,7 +231,12 @@ int sigpipe_read()
 
 void sigpipe_close()
 {
-  close(sigpipe[0]);
-  close(sigpipe[1]);
+  if (sigpipe[0] >= 0)
+    close(sigpipe[0]);
+  if (sigpipe[1] >= 0)
+    close(sigpipe[1]);
+  sigpipe[0] = -1;
+  sigpipe[1] = -1;
+  sigpipe_termination_pending = 0;
 }
 

@@ -2,10 +2,17 @@
 
 ## Current repository state
 
-- Live `main` before this PoPToP source-contract correction: `ec4174d7f55b156f54436f230d916374fafbdead`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- Firefly configure guard commit `ec4174d` corrects the static test to expect the fifth `[-lz]` argument for the ID3 probe; exact-head XY-C1 result is pending.
-- PoPToP self-pipe implementation `a28c214`: exact-head Actions run `#48179942413` passed the existing signal-pipe select/FD_SETSIZE runtime regression; source checker then failed only because it expected the basename to be quoted directly, while the runner correctly quotes the complete `$SCRIPT_DIR/pptpd_sigpipe_policy_test.c` path. This correction matches the actual compile command; it does not weaken test execution checks.
-- On `a28c214`, HTTPD, MiniUPnP select/NFQUEUE/UDP, process inventory, AI handoff and workflow-size guard PASS. NVRAM and XY-C1 were still running at last poll. L3 firmware and physical-router L4 remain NOT VERIFIED.
+- Live `main` before this PoPToP descriptor-setup hardening: `5063ed890ff202eabe6dc8c517df71121fa06566`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Firefly static configure test fix `ec4174d` expects the fifth `[-lz]` ID3 link argument; exact-head XY-C1 run `#48180471650` on `5063ed8` was still in progress at last poll. Host AI, MiniUPnP select/NFQUEUE/UDP, HTTPD and PoPToP control-select checks on `5063ed8` passed; XY Build/TRX/artifact not yet confirmed.
+- PoPToP async-signal-safe self-pipe implementation and its source contract passed exact-head Actions run `#48180471557` on `5063ed8`.
+- Follow-up source review found `sigpipe_create()` silently ignored both `F_SETFD(FD_CLOEXEC)` failures and returned directly if setting the write end nonblocking failed, leaking both pipe descriptors. This slice makes each fcntl transition checked, preserves existing flags, fails closed with both descriptors closed/reset, and prevents duplicate pipe creation from overwriting live descriptors.
+- No firmware TRX/artifact success or L3 claim. Physical-router L4 remains NOT VERIFIED.
+
+## Active task — Validate PoPToP signal-pipe descriptor setup
+
+- Parent main: `5063ed890ff202eabe6dc8c517df71121fa06566`. New GNU89 policy tests cover both descriptor flag preservation and every fcntl failure stage; source contract checks setup failure cleanup.
+- Next: inspect exact-head PoPToP control-select run. Independently poll XY-C1 and inspect the Firefly configure/Build result.
+
 
 ## Active task — Validate Firefly configure and PoPToP self-pipe regressions
 
@@ -359,6 +366,6 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 Recover once, then continue the same authorized engineering task across conversations. Use one atomic main commit per logical slice: create all blobs, one complete tree and one commit, then update main with a non-forced expected-SHA compare-and-swap. Inspect exact-head Actions, continue independent tasks while checks are pending, and finish a safe slice before context exhaustion. Before context exhaustion, leave an accurate first action and verification record. Do not ask the user what to do next.
 ## Exact first action for the next GPT
 
-1. Refresh `refs/heads/main`; poll exact-head PoPToP control-select run and verify both ASan/UBSan test binaries execute followed by source-contract PASS.
-2. Poll exact-head XY-C1 run after the ID3 static-guard correction. If Build reaches actual ID3 linking and fails, inspect configure diagnostics and staged archive/symbols; no disabling ID3. L3 requires Build, TRX verification and artifact upload all PASS on one SHA.
-3. Continue source-backed independent work while checks are pending; keep frozen backup unchanged and use complete Git trees with non-forced expected-SHA updates. Physical-router L4 remains NOT VERIFIED.
+1. Refresh `refs/heads/main`; inspect exact-head PoPToP control-select workflow for descriptor setup/failure cleanup tests and full source contract.
+2. Poll XY-C1 exact run `#48180471650` on `5063ed8`; verify Firefly static guard, Build, TRX and artifact upload. If ID3 fails, inspect actual configure link command/staged archive; preserve feature support.
+3. Continue any independent source-backed lifecycle defect while Actions run. Keep frozen backup unchanged and use complete Git tree commits with non-forced expected-SHA updates. No physical-router L4 claim.

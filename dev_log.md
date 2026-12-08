@@ -1,3 +1,11 @@
+## 2026-12-08 — Fail PoPToP self-pipe setup closed on fcntl errors
+
+- Parent main: 5063ed890ff202eabe6dc8c517df71121fa06566. `sigpipe_create()` ignored both `F_SETFD(FD_CLOEXEC)` results; a failure to make the write end nonblocking returned without closing either pipe descriptor.
+- Added a testable descriptor configuration helper that preserves existing descriptor/status flags, requires FD_CLOEXEC on both endpoints and O_NONBLOCK on the write endpoint, and stops at the first fcntl error. Creation now rejects duplicate initialization; any configuration failure closes both descriptors, resets them to -1, and restores the original errno. `sigpipe_close()` is idempotent for invalidated endpoints.
+- Added GNU89/ASan/UBSan cases for read/write descriptor flags, each of F_GETFD/F_SETFD/F_GETFL/F_SETFL failures, and invalid descriptor input. Extended the source-contract checks. Exact-head Actions pending.
+
+---
+
 ## 2026-12-08 — Match PoPToP checker to quoted signal-policy test path
 
 - Parent main: ec4174d7f55b156f54436f230d916374fafbdead. PoPToP run #48179942413 passed the signal-pipe select/FD_SETSIZE sanitizer regression, then failed static source contract because the checker required the basename to appear as a separately quoted token.

@@ -122,4 +122,26 @@ require('"$SCRIPT_DIR/pptpd_sigpipe_policy_test.c"' in test_runner,
 require('"$TMP_DIR/pptpd-sigpipe-policy"' in test_runner,
         "SIGPIPE policy test is not executed by the host runner")
 
+create_start = compat_source.index("int sigpipe_create()")
+create_end = compat_source.index("\n}", create_start) + 2
+create_fn = compat_source[create_start:create_end]
+require("pptpd_sigpipe_configure_descriptor(sigpipe[0], 0," in create_fn,
+        "signal read descriptor must be close-on-exec")
+require("pptpd_sigpipe_configure_descriptor(sigpipe[1], FLAG_TO_SET," in create_fn,
+        "signal write descriptor must be close-on-exec and nonblocking")
+require("goto fail;" in create_fn and "sigpipe_close();" in create_fn and
+        "errno = saved_errno;" in create_fn,
+        "signal-pipe setup failure must close both descriptors and preserve errno")
+close_start = compat_source.index("void sigpipe_close()")
+close_end = compat_source.index("\n}", close_start) + 2
+close_fn = compat_source[close_start:close_end]
+require("sigpipe[0] = -1" in close_fn and "sigpipe[1] = -1" in close_fn,
+        "closed signal-pipe descriptors must be invalidated")
+for marker in ("F_GETFD", "F_SETFD", "FD_CLOEXEC", "F_GETFL", "F_SETFL"):
+    require(marker in sigpipe_policy, f"descriptor configuration policy missing {marker}")
+for marker in ("test_pipe_descriptor_flags_are_preserved",
+               "test_pipe_descriptor_configuration_stops_on_fcntl_failure",
+               "test_invalid_pipe_descriptor_is_rejected"):
+    require(marker in sigpipe_test, f"descriptor setup regression missing {marker}")
+
 print("PoPToP signal-pipe/select and XY-C1 integration: PASS")
