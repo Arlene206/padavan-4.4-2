@@ -1,0 +1,125 @@
+#include <assert.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <stdio.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#include "../pptpd_pidfile_policy.h"
+
+struct writer_state {
+    char data[32];
+    size_t used;
+    unsigned int calls;
+    unsigned int retries;
+    int fail_truncate;
+};
+static struct writer_state state;
+
+static int fake_truncate(int fd, off_t length)
+{
+    (void)fd;
+    assert(length == 0);
+    if (state.fail_truncate) {
+        errno = EIO;
+        return -1;
+    }
+    state.used = 0;
+    ++state.calls;
+    return 0;
+}
+
+static ssize_t partial_writer(int fd, const void *data, size_t length)
+{
+    size_t n;
+    (void)fd;
+    if (state.retries) {
+        --state.retries;
+        errno = EINTR;
+        return -1;
+    }
+    n = length > 2 ? 2 : length;
+    memcpy(state.data + state.used, data, n);
+    state.used += n;
+    ++state.calls;
+    return (ssize_t)n;
+}
+
+static ssize_t endless_eintr(int fd, const void *data, size_t length)
+{
+    (void)fd; (void)data; (void)length;
+    ++state.calls;
+    errno = EINTR;
+    return -1;
+}
+
+static void test_fd_policy(void)
+{
+    char path[] = "/tmp/pptpd-pidfile-XXXXXX";
+    char linkpath[128];
+    int fd, pipes[2];
+
+    fd = mkstemp(path);
+    assert(fd >= 0);
+    assert(pptpd_pidfile_fd_is_safe(fd, geteuid()) == 0);
+    assert(fchmod(fd, 0660) == 0);
+    errno = 0;
+    assert(pptpd_pidfile_fd_is_safe(fd, geteuid()) == -1 && errno == EPERM);
+    assert(fchmod(fd, 0600) == 0);
+    assert(snprintf(linkpath, sizeof(linkpath), "%s.link", path) > 0);
+    assert(link(path, linkpath) == 0);
+    errno = 0;
+    assert(pptpd_pidfile_fd_is_safe(fd, geteuid()) == -1 && errno == EPERM);
+    close(fd); unlink(path); unlink(linkpath);
+
+    assert(pipe(pipes) == 0);
+    errno = 0;
+    assert(pptpd_pidfile_fd_is_safe(pipes[0], geteuid()) == -1 && errno == EINVAL);
+    close(pipes[0]); close(pipes[1]);
+}
+
+static void test_partial_and_interrupted_writes(void)
+{
+    char path[] = "/tmp/pptpd-pid-write-XXXXXX";
+    char output[16];
+    int fd;
+    ssize_t n;
+
+    memset(&state, 0, sizeof(state));
+    state.retries = 3;
+    assert(pptpd_pidfile_write_record_with(12, 431, fake_truncate,
+                                           partial_writer) == 0);
+    assert(state.used == 4 && memcmp(state.data, "431\n", 4) == 0);
+
+    fd = mkstemp(path);
+    assert(fd >= 0);
+    assert(pptpd_pidfile_write_record(fd, 8765) == 0);
+    assert(lseek(fd, 0, SEEK_SET) == 0);
+    n = read(fd, output, sizeof(output));
+    assert(n == 5 && memcmp(output, "8765\n", 5) == 0);
+    close(fd); unlink(path);
+}
+
+static void test_bounded_eintr_and_truncate_failure(void)
+{
+    memset(&state, 0, sizeof(state));
+    assert(pptpd_pidfile_write_record_with(12, 431, fake_truncate,
+                                           endless_eintr) == -1);
+    assert(errno == EINTR);
+    assert(state.calls == PPTPD_PIDFILE_MAX_EINTR + 1U);
+
+    memset(&state, 0, sizeof(state));
+    state.fail_truncate = 1;
+    assert(pptpd_pidfile_write_record_with(12, 431, fake_truncate,
+                                           partial_writer) == -1);
+    assert(errno == EIO);
+}
+
+int main(void)
+{
+    test_fd_policy();
+    test_partial_and_interrupted_writes();
+    test_bounded_eintr_and_truncate_failure();
+    puts("PoPToP pidfile policy regression: PASS");
+    return 0;
+}
