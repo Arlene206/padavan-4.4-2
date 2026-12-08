@@ -1,3 +1,12 @@
+## 2026-12-08 — Handle getpriority() failure before start-stop-daemon exec
+
+- Base main: `0ea657e8951ceb1e492635b712b1b272040f3720`; resulting commit: THIS COMMIT.
+- The `-m` startup path checked `setpriority()` but ignored errors from the preceding `getpriority()`. Because `getpriority()` can legitimately return -1, it now resets errno before the call and classifies only `-1` plus nonzero errno as failure. A real read failure rolls back the just-published pidfile and preserves the original errno.
+- Added GNU89 policy tests for valid nice value -1 and error returns, plus a source-order/rollback contract. The dedicated BusyBox workflow already compiles the extended policy test.
+- Exact-head Actions pending at commit creation; no full target firmware build or router result claimed.
+
+---
+
 ## 2026-12-08 — Fix source-checker quoting in pidfile rollback assertion
 
 - Base main: `94145b0b7fea2e81fc3c2a3cf370c7c9b7e4204b`; resulting commit: THIS COMMIT.

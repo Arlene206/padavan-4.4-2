@@ -88,4 +88,11 @@ static inline int start_stop_daemon_pidfile_write_result(long written,
 	return -1;
 }
 
+
+/* getpriority() may return -1 as a valid nice value; errno disambiguates it. */
+static inline int start_stop_daemon_getpriority_error(int priority, int error)
+{
+	return priority == -1 ? error : 0;
+}
+
 #endif /* START_STOP_DAEMON_PID_POLICY_H */

@@ -44,6 +44,16 @@ static void test_pidfile_parser_boundaries(void)
 }
 
 
+static void test_getpriority_error_classification(void)
+{
+	assert(start_stop_daemon_getpriority_error(-1, 0) == 0);
+	assert(start_stop_daemon_getpriority_error(-1, EACCES) == EACCES);
+	assert(start_stop_daemon_getpriority_error(-1, EPERM) == EPERM);
+	assert(start_stop_daemon_getpriority_error(-1, EIO) == EIO);
+	assert(start_stop_daemon_getpriority_error(0, EACCES) == 0);
+	assert(start_stop_daemon_getpriority_error(7, 0) == 0);
+}
+
 static void test_pidfile_write_result(void)
 {
 	assert(start_stop_daemon_pidfile_write_result(4, 4, 0) == 0);
@@ -102,6 +112,7 @@ static void test_generation_result_clears_expected_races(void)
 int main(void)
 {
 	test_pidfile_parser_boundaries();
+	test_getpriority_error_classification();
 	test_pidfile_write_result();
 	test_metadata_error_classification();
 	test_generation_error_classification();

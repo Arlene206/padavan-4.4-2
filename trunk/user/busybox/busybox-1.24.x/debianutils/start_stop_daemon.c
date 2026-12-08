@@ -824,8 +824,20 @@ int start_stop_daemon_main(int argc UNUSED_PARAM, char **argv)
 	}
 #if ENABLE_FEATURE_START_STOP_DAEMON_FANCY
 	if (opt & OPT_NICELEVEL) {
-		/* Set process priority */
-		int prio = getpriority(PRIO_PROCESS, 0) + nicelevel;
+		int current_priority, prio, priority_error;
+
+		/* A nice value of -1 is valid, so clear errno before the call. */
+		errno = 0;
+		current_priority = getpriority(PRIO_PROCESS, 0);
+		priority_error = start_stop_daemon_getpriority_error(
+			current_priority, errno);
+		if (priority_error != 0) {
+			remove_pidfile(pidfile);
+			errno = priority_error;
+			bb_perror_msg_and_die("getpriority");
+		}
+
+		prio = current_priority + nicelevel;
 		if (setpriority(PRIO_PROCESS, 0, prio) < 0) {
 			int saved_error = errno ? errno : EIO;
 			remove_pidfile(pidfile);

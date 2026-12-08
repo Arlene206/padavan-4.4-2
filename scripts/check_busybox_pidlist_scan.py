@@ -590,19 +590,30 @@ parse_nice = start_stop_start.index("nicelevel = xatoi_range", parse_chuid)
 publish_pid = start_stop_start.index("start_stop_daemon_write_pidfile(pidfile)", parse_nice)
 setgid_start = start_stop_start.index("setgid(ugid.gid)", publish_pid)
 setuid_start = start_stop_start.index("setuid(ugid.uid)", setgid_start)
-nice_apply = start_stop_start.index("setpriority(PRIO_PROCESS, 0, prio)", setuid_start)
+nice_read = start_stop_start.index("current_priority = getpriority(PRIO_PROCESS, 0)", setuid_start)
+nice_classify = start_stop_start.index("start_stop_daemon_getpriority_error(", nice_read)
+nice_cleanup = start_stop_start.index("remove_pidfile(pidfile)", nice_classify)
+nice_failure = start_stop_start.index('bb_perror_msg_and_die("getpriority")', nice_cleanup)
+nice_apply = start_stop_start.index("setpriority(PRIO_PROCESS, 0, prio)", nice_failure)
 exec_call = start_stop_start.index("execvp(startas, argv)", nice_apply)
+require("errno = 0;" in start_stop_start[nice_read - 100:nice_read] and
+        "current_priority + nicelevel" in start_stop_start[nice_apply - 100:nice_apply],
+        "start-stop-daemon must disambiguate getpriority's valid -1 return before applying the requested nice value")
 exec_cleanup = start_stop_start.index("remove_pidfile(pidfile)", exec_call)
 exec_failure = start_stop_start.index("bb_perror_msg_and_die(\"can't execute", exec_cleanup)
 require(parse_chuid < parse_nice < publish_pid < setgid_start < setuid_start <
-        nice_apply < exec_call < exec_cleanup < exec_failure,
+        nice_read < nice_classify < nice_cleanup < nice_failure < nice_apply <
+        exec_call < exec_cleanup < exec_failure,
         "start-stop-daemon must validate start options before pidfile publication and roll back post-publication failures")
-for operation in ("setgid", "setuid", "setpriority"):
+for operation in ("setgid", "setuid", "getpriority", "setpriority"):
     failure = start_stop_start.index(f'bb_perror_msg_and_die("{operation}')
     require("remove_pidfile(pidfile)" in start_stop_start[failure - 220:failure],
             f"start-stop-daemon must attempt pidfile cleanup when {operation} fails")
 require("start_stop_daemon_pidfile_write_result" in SSDD_PID_POLICY and
-        "written >= 0 && written == expected" in SSDD_PID_POLICY,
+        "written >= 0 && written == expected" in SSDD_PID_POLICY and
+        "start_stop_daemon_getpriority_error" in SSDD_PID_POLICY and
+        "start_stop_daemon_getpriority_error(-1, EACCES) == EACCES" in SSDD_PID_TEST and
+        "start_stop_daemon_getpriority_error(-1, 0) == 0" in SSDD_PID_TEST,
         "pidfile writer must reject short writes and normalize error-less failures")
 
 start_stop_lookup = body(START_STOP_DAEMON, "static struct pid_list *find_current_proc(")
