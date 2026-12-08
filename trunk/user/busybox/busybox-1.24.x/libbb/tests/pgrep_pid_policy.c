@@ -57,8 +57,21 @@ static void test_candidate_result(void)
 	assert(errno == EACCES);
 }
 
+
+static void test_scan_error_signal_gate(void)
+{
+	assert(pgrep_pid_scan_error_blocks_signal(0, 0, 0) == 0);
+	assert(pgrep_pid_scan_error_blocks_signal(0, 0, 1) == 0);
+	assert(pgrep_pid_scan_error_blocks_signal(EIO, 0, 0) == 1);
+	assert(pgrep_pid_scan_error_blocks_signal(EIO, 0, 1) == 1);
+	assert(pgrep_pid_scan_error_blocks_signal(EACCES, 1, 0) == 1);
+	/* -o stops after its first match; no incomplete tail was required. */
+	assert(pgrep_pid_scan_error_blocks_signal(EIO, 1, 1) == 0);
+}
+
 int main(void)
 {
+	test_scan_error_signal_gate();
 	test_stat_identity_parser();
 	test_candidate_result();
 	puts("BusyBox pkill current-command and PID-generation policy regression: PASS");

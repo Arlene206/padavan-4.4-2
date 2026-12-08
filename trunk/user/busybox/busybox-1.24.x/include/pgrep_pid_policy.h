@@ -120,4 +120,16 @@ pgrep_pid_candidate_result(int stat_before_status, int cmdline_before_status,
 	return 1;
 }
 
+/* Do not let later successful PID rechecks erase an incomplete inventory. */
+static inline int
+pgrep_pid_scan_error_blocks_signal(int scan_error, int oldest_early_stop,
+                                   int matched_pid)
+{
+	if (scan_error == 0)
+		return 0;
+	if (oldest_early_stop && matched_pid)
+		return 0;
+	return 1;
+}
+
 #endif /* BB_PGREP_PID_POLICY_H */

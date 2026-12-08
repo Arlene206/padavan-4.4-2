@@ -340,13 +340,22 @@ require("procps_pidlist_policy.c" in WORKFLOW and
 # Direct procps_scan clients must not report a partial process inventory as complete.
 pgrep = body(PGREP, "int pgrep_main(")
 pgrep_loop = pgrep.index("while ((proc = procps_scan(")
-pgrep_guard = pgrep.index("if (identity_error || (errno != 0", pgrep_loop)
+pgrep_scan_snapshot = pgrep.index("scan_error = errno;", pgrep_loop)
+pgrep_preflight = pgrep.index("if (pkill && pending_count != 0", pgrep_scan_snapshot)
+pgrep_guard = pgrep.index("pgrep_pid_scan_error_blocks_signal(", pgrep_preflight)
 pgrep_cleanup = pgrep.index("if (cmd_last)", pgrep_guard)
-require(pgrep_loop < pgrep_guard < pgrep_cleanup and
-        "identity_error || (errno != 0 && !(OPT_FIRST && matched_pid != 0))" in
+require(pgrep_loop < pgrep_scan_snapshot < pgrep_preflight < pgrep_guard < pgrep_cleanup and
+        "pgrep_pid_scan_error_blocks_signal(scan_error, OPT_FIRST != 0," in
         pgrep[pgrep_guard:pgrep_cleanup] and
-        "scan_error = errno ? errno : EIO;" in pgrep[pgrep_guard:pgrep_cleanup],
-        "pgrep/pkill must surface scan and PID-generation errors but preserve intentional -o early-stop semantics")
+        "if (identity_error && errno != 0)" in pgrep[pgrep_guard:pgrep_cleanup] and
+        "if (scan_error == 0)" in pgrep[pgrep_guard:pgrep_cleanup] and
+        "errno != 0 && !(OPT_FIRST && matched_pid != 0)" not in
+        pgrep[pgrep_guard:pgrep_cleanup],
+        "pgrep/pkill must preserve procps_scan errno before rechecks and block signals on incomplete inventories except intentional -o early stop")
+require("test_scan_error_signal_gate" in PGREP_POLICY_TEST and
+        "pgrep_pid_scan_error_blocks_signal(EIO, 1, 1) == 0" in PGREP_POLICY_TEST and
+        "pgrep_pid_scan_error_blocks_signal(EIO, 0, 1) == 1" in PGREP_POLICY_TEST,
+        "pgrep scan-error gate must retain tests for fail-closed -n/default and intentional -o behavior")
 require('bb_perror_msg("can\'t scan /proc")' in pgrep,
         "pgrep/pkill must report process-list read failures")
 

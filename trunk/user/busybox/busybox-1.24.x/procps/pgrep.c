@@ -406,6 +406,8 @@ int pgrep_main(int argc UNUSED_PARAM, char **argv)
 		}
 	}
 
+	scan_error = errno;
+
 	/* Validate every staged PID before the first destructive action. */
 	if (pkill && pending_count != 0 && !identity_error) {
 		int kept = 0;
@@ -437,8 +439,13 @@ int pgrep_main(int argc UNUSED_PARAM, char **argv)
 
 	/* -n needs a complete inventory before selecting the newest PID.
 	 * -o may stop early by definition once its first match is found. */
-	if (identity_error || (errno != 0 && !(OPT_FIRST && matched_pid != 0))) {
-		scan_error = errno ? errno : EIO;
+	if (identity_error ||
+	    pgrep_pid_scan_error_blocks_signal(scan_error, OPT_FIRST != 0,
+	                                       matched_pid != 0)) {
+		if (identity_error && errno != 0)
+			scan_error = errno;
+		if (scan_error == 0)
+			scan_error = EIO;
 		if (ENABLE_FEATURE_CLEAN_UP) {
 			free(cmd_last);
 			free(pending_pids);
