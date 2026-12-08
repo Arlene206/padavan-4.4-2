@@ -1,3 +1,12 @@
+## 2026-12-08 — Revalidate ZeroTier PID generations after complete procfs enumeration
+
+- `zerotier_process_pids()` previously emitted each matched PID immediately after `zerotier_process_matches()` accepted it. A later PID's executable/argv inspection could overlap reuse of an earlier PID, while the caller retained an already-published stale PID.
+- The scanner now stages each `PID:start_time` from the matcher, then revalidates every captured process after the complete first pass. Output is withheld until the full second pass succeeds; only vanished directories can be dropped, while an extant changed/unreadable candidate returns UNKNOWN with no partial output.
+- Added deterministic PID 4321/4322 regression: the later PID's executable stat hook recycles PID 4321 to a new generation and different executable. `kill_z` must fail before TERM/KILL and must not wait on a mixed snapshot. Existing ZeroTier workflow covers source, lifecycle test and static checker on push/PR.
+- Parent main: `533787c5f1521266f22206b22ceac041cb53c8a6`. On that exact SHA Adbyby config #48020500720, AI docs #48020500801, HTTPD security #48020500757, 802.1x #48020500836 and MiniUPnP #48020500742/#48020500735/#48020500663 all passed. XY-C1 #48019893845 remained in progress at last poll. ZeroTier exact-head CI pending at commit creation; no local or target build/router validation claimed.
+
+---
+
 ## 2026-12-08 — CI follow-up for Adbyby full-scan PID fence
 
 - The Adbyby stop-postcondition shell regression passed on initial source SHA `091fe1584cc32d663a3c1a32326df1a45a809614`, including the new PID 123/456 late-reuse injection and proof that neither PID is signalled and DNS/firewall/cron cleanup is not run.

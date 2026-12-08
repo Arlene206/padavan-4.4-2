@@ -2,13 +2,13 @@
 
 ## Current repository state
 
-- Main before the current Adbyby slice: `ebdb160c4b677f655eb9025264d8cc3d06657356`, which includes post-enumeration process-generation fixes for AliyunDrive WebDAV, AdGuardHome, AliDDNS, DNS Forwarder, DDNSTO, Aria2, Transmission, Dropbear, FRP, iperf3, Ralink IAPP and Redsocks.
+- Main before the current ZeroTier slice: `533787c5f1521266f22206b22ceac041cb53c8a6`, which includes full-scan PID-generation fixes for AliyunDrive WebDAV, AdGuardHome, AliDDNS, DNS Forwarder, DDNSTO, Aria2, Transmission, Dropbear, FRP, iperf3, Ralink IAPP, Redsocks and Adbyby.
 - Develop on main only. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it. PR #1 remains closed/unmerged; review its unique patch for target OpenSSL/API compatibility before any port.
 - No local checkout is available in this session. Do not claim local shell tests, MIPS firmware builds, target runtime or router validation.
 
 ## Active task
 
-Complete Adbyby post-scan PID-generation validation and exact-head CI, then select the next uncovered add-on process scanner from the newest exact-source inventory artifact.
+Complete ZeroTier post-scan PID-generation validation and exact-head CI, then select the next uncovered process scanner from a fresh exact-source inventory artifact.
 
 Completed source slices:
 - AliyunDrive WebDAV: `c35b308288592d75de2711989f9cd02e706c9e6b`, tests through `55d6e76f88ba18c9888f1b831852658f1130bd19`.
@@ -36,27 +36,34 @@ The process scanner audit has since advanced through Redsocks and into Adbyby. T
 - Existing `.github/workflows/redsocks-lifecycle.yml` includes the source, lifecycle test and checker for push/pull_request.
 - Exact Redsocks lifecycle #48018944016, Process lifecycle inventory #48018943898 (artifact #16149260801, revision `ebdb160c4b677f655eb9025264d8cc3d06657356`) and AI handoff #48018943890 passed on that exact SHA. HTTPD Authentication/Security #48018943916 also passed; XY-C1 #48018943906 remained in progress at last poll.
 
-## Current Adbyby slice
+## Completed Adbyby slice
 
-- Inventory artifact #16149260801 records revision `ebdb160c4b677f655eb9025264d8cc3d06657356`. Inspection confirms `adbyby_process_snapshot()` validates each `pidof` PID independently and immediately appends it to public `adbyby_pids`/`adbyby_process_ids`; a later candidate executable lookup can reuse an earlier PID before the set is consumed.
-- This slice stages the first-pass `PID:start_time` records privately, performs a complete second identity pass, drops only vanished PIDs and returns UNKNOWN for any still-existing candidate whose executable/generation no longer matches. Public arrays are published only after the full set succeeds.
-- The stop-postcondition regression injects PID 123 reuse while PID 456's executable is inspected and requires UNKNOWN, no TERM/killall, and no DNS/firewall/cron cleanup. The existing process-lifecycle umbrella already runs both Adbyby start/stop tests on changes to these files.
+- Inventory artifact #16149260801 records source SHA `ebdb160c4b677f655eb9025264d8cc3d06657356`. The scanner now stages `PID:start_time` records and publishes only after complete second-pass identity validation; extant changed/unreadable candidates remain UNKNOWN with empty public arrays.
+- Stop regression on source SHA `091fe1584cc32d663a3c1a32326df1a45a809614` proved PID 123 reuse while PID 456 was inspected blocks TERM/killall and DNS/firewall/cron cleanup. Checker and roadmap follow-up corrected the static contract and size cap.
+- Exact follow-up SHA `533787c5f1521266f22206b22ceac041cb53c8a6`: Adbyby config #48020500720 and AI handoff #48020500801 PASS; 802.1x #48020500836, HTTPD security #48020500757 and MiniUPnP #48020500742/#48020500735/#48020500663 also PASS.
+- Process lifecycle umbrella #48019893732 and inventory #48019893784 passed on Adbyby source SHA `091fe1584cc32d663a3c1a32326df1a45a809614`. XY-C1 #48019893845 remained in progress at the last poll; check separately and do not infer L3.
+
+## Current ZeroTier slice
+
+- Inventory artifact #16147989998 is tied to source revision `091fe1584cc32d663a3c1a32326df1a45a809614`. It identifies `trunk/user/zerotier/zerotier.sh:zerotier_process_pids()` as still emitting each PID immediately after its individual identity check.
+- This slice buffers each matched PID and `zt_match_start_final`, then performs a second complete identity pass before emitting any PID. Only a vanished original candidate can be dropped; a still-present changed/unreadable generation returns UNKNOWN without a partial PID list.
+- A deterministic test mutates earlier PID 4321's `stat` generation and executable while later PID 4322 is inspected; `kill_z` must refuse to signal either PID or wait/escalate from a mixed snapshot. Existing `.github/workflows/zerotier-lifecycle.yml` covers source/test/checker on push and pull_request.
 
 
 ## Verification boundary
 
 - Ralink IAPP lifecycle #48017784661, Process inventory #48017784347 (artifact #16147384085), process fail-closed umbrella #48017784704 and AI docs #48017784565 passed on exact SHA `fc1cd4dc31c6b17c5847b73dc33f7305959a4ebc`.
 - Redsocks lifecycle #48018944016, Process inventory #48018943898 (artifact #16149260801), AI handoff #48018943890 and HTTPD Authentication/Security #48018943916 passed on exact SHA `ebdb160c4b677f655eb9025264d8cc3d06657356`.
-- On Adbyby SHA `091fe1584cc32d663a3c1a32326df1a45a809614`, the Adbyby stop lifecycle regression itself passed (including full-scan PID reuse and no-signal/no-cleanup assertions); Process inventory #48019893784 passed and produced artifact #16147989998.
-- That Adbyby SHA's config workflow #48019893822 failed only at its static source contract, which still expected direct PID publication inside `adbyby_process_snapshot()`; the scanner now publishes from `adbyby_validate_process_candidates()`, and this follow-up updates the checker to enforce that contract. AI docs #48019893895 failed because the roadmap was 131758 UTF-8 bytes against its 131072-byte hard limit; this follow-up compacts the two overlapping newest entries.
-- Process lifecycle umbrella #48019893732 and XY-C1 #48019893845 were still in progress at the latest poll. The next commit's exact-head checks must close the checker and documentation failures.
-- No local checkout or local shell test was available. No full firmware/TRX build or physical-router L4 is claimed except the optional IAPP event-log host/MIPS compile step that passed in the IAPP workflow.
+- Adbyby lifecycle/fail-closed umbrella #48019893732 and Process inventory #48019893784 (artifact #16147989998) passed on exact source SHA `091fe1584cc32d663a3c1a32326df1a45a809614`; checker/roadmap follow-up Adbyby config #48020500720 and AI docs #48020500801 passed on exact SHA `533787c5f1521266f22206b22ceac041cb53c8a6`.
+- HTTPD security #48020500757, 802.1x #48020500836, MiniUPnP select #48020500742, NFQUEUE #48020500735 and UDP framing #48020500663 also passed on exact SHA `533787c5f1521266f22206b22ceac041cb53c8a6`.
+- XY-C1 #48019893845 remained in progress on Adbyby SHA `091fe1584cc32d663a3c1a32326df1a45a809614` at last poll; inspect its final state separately.
+- ZeroTier lifecycle, Process inventory/fail-closed and AI docs checks are pending for the current source/test/checker/docs commit. No local checkout/shell test, full firmware/TRX build or physical-router L4 is claimed.
 
 ## Exact first action for the next GPT
 
-1. Verify exact-head Adbyby config/checker, process lifecycle umbrella, Process inventory and AI docs for the checker/roadmap follow-up commit; inspect logs if any fail.
-2. Confirm the inventory artifact #16147989998 is recorded against revision `091fe1584cc32d663a3c1a32326df1a45a809614`; after current Adbyby CI closes, use the latest exact-SHA inventory to pick the next uncovered scanner.
-3. Check pending XY-C1 #48019893845 for the prior SHA separately; preserve frozen backup and do not claim target validation that was not performed.
+1. Fetch live main and inspect exact-head ZeroTier lifecycle, Process inventory/umbrella and AI docs; inspect failed job logs and fix any exact-SHA failure.
+2. If ZeroTier passes, generate or inspect a process inventory artifact tied to the latest main SHA and select the next uncovered concrete process-discovery race; do not rely on lexical hits alone.
+3. Check XY-C1 #48019893845 separately. Preserve the frozen backup and do not claim local, firmware image or physical-router validation that was not performed.
 
 ## Mandatory handoff checkpoint
 

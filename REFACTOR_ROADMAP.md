@@ -1,8 +1,7 @@
-## 2026-12-08 — Close cross-candidate PID reuse in Redsocks and Adbyby
+## 2026-12-08 — Revalidate PID generations after full daemon scans
 
-- Both scanners previously exposed PID/start_time matches before later candidates were fully inspected, allowing a late executable lookup to overlap reuse of an earlier PID.
-- Both now stage candidate identities and revalidate after complete discovery; extant changed/unreadable candidates return UNKNOWN with no partial public snapshot.
-- Regressions cover Redsocks pidof/procfs paths and Adbyby PID 123 reuse during PID 456 inspection, proving no signal or cleanup from a mixed snapshot. Redsocks exact lifecycle/inventory/AI checks passed; Adbyby shell regression passed while its stale static contract and roadmap-size gates are being corrected.
+- IAPP, Redsocks, Adbyby and ZeroTier now stage PID/start_time identities and revalidate complete candidate sets before publishing. Extant changed/unreadable candidates return UNKNOWN with no partial snapshot.
+- Deterministic late-PID reuse regressions block signals and cleanup; IAPP/Redsocks/Adbyby host CI passed. ZeroTier exact-head checks pending. Firmware L3 and physical-router L4 remain separately unverified.
 
 ---
 

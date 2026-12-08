@@ -214,18 +214,31 @@ require('field[1] !~ /^[RSDZTtXxKWPI]$/' in process_start_time_body and
         "TEST_STAT_COUNT" in test and "zerotier-stat-count" in test and
         "TEST_ZEROTIER_EXE" in test,
         "process identity must validate executable device/inode across pre/post procfs observations and fail closed after on-disk replacement")
+candidate_match = process_pids_body.index('zerotier_process_matches "$zt_scan_pid"')
+candidate_recheck = process_pids_body.index('zerotier_process_matches "$zt_validation_pid"')
+candidate_emit_start = process_pids_body.index('for zt_verified_pid in $zt_verified_pids')
+candidate_emit = process_pids_body.index('printf', candidate_emit_start)
 require('"$ZT_PROC_ROOT"/[0-9]*' in process_pids_body and
         'zt_scan_pid="${zt_proc_dir##*/}"' in process_pids_body and
         "sed 's|.*/||'" not in process_pids_body and
         'zt_numeric_found=0' in process_pids_body and
         'zt_numeric_found=1' in process_pids_body and
         '[ "$zt_numeric_found" -eq 1 ] || return 2' in process_pids_body and
-        'zerotier_process_matches "$zt_scan_pid"' in process_pids_body and
+        'zt_candidate_records=' in process_pids_body and
+        'zt_candidate_start="$zt_match_start_final"' in process_pids_body and
+        'zt_candidate_records="$zt_candidate_records $zt_scan_pid:$zt_candidate_start"' in process_pids_body and
+        candidate_match < candidate_recheck < candidate_emit and
+        '[ "$zt_match_start_final" = "$zt_saved_start" ] || return 2' in process_pids_body and
+        '[ -d "$ZT_PROC_ROOT/$zt_validation_pid" ] || continue' in process_pids_body and
+        'zt_verified_pids=' in process_pids_body and
         'procfs inventory derives PID names without external sed: PASS' in test and
         'complete procfs inventory with unrelated task remains ABSENT: PASS' in test and
         'PID 1 alone does not prove a complete procfs inventory: PASS' in test and
+        'ZeroTier full-scan PID generation revalidation blocks mixed snapshots: PASS' in test and
+        'TEST_FULL_SCAN_REUSE_LOOKUP_PID=4322' in test and
+        'TEST_FULL_SCAN_REUSE_TARGET_PID=4321' in test and
         '[ -r "$ZT_PROC_ROOT" ]' in process_pids_body,
-        "process inventory must scan procfs and preserve UNKNOWN on incomplete metadata")
+        "process inventory must revalidate all PID generations after complete enumeration and publish no partial list")
 require('zt_process_pids=$(zerotier_process_pids)' in process_state_body and
         '[ -n "$zt_process_pids" ] && return 0' in process_state_body and
         'return 1' in process_state_body,

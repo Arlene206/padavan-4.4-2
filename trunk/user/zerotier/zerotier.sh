@@ -2075,11 +2075,17 @@ zerotier_process_matches() {
 # Return newline-separated exact executable PIDs. Incomplete procfs metadata
 # is UNKNOWN (2), never proof that the managed daemon is absent.
 zerotier_process_pids() {
+	local zt_proc_dir zt_scan_pid zt_scan_status zt_candidate_records
+	local zt_candidate_record zt_candidate_start zt_validation_pid
+	local zt_saved_start zt_validation_status zt_verified_pids zt_verified_pid
+
 	[ -d "$ZT_PROC_ROOT" ] && [ ! -L "$ZT_PROC_ROOT" ] &&
 		[ -r "$ZT_PROC_ROOT" ] && [ -x "$ZT_PROC_ROOT" ] || return 2
 	# A readable but empty/partial procfs root (for example only PID 1)
 	# cannot prove ABSENT. Require at least one non-init task directory.
 	zt_numeric_found=0
+	zt_candidate_records=
+	zt_verified_pids=
 	for zt_proc_dir in "$ZT_PROC_ROOT"/[0-9]*; do
 		[ -d "$zt_proc_dir" ] || continue
 		zt_scan_pid="${zt_proc_dir##*/}"
@@ -2089,7 +2095,15 @@ zerotier_process_pids() {
 		[ "$zt_scan_pid" -gt 1 ] 2>/dev/null || continue
 		zt_numeric_found=1
 		if zerotier_process_matches "$zt_scan_pid"; then
-			printf '%s\n' "$zt_scan_pid"
+			zt_candidate_start="$zt_match_start_final"
+			case " $zt_candidate_records " in
+				*" $zt_scan_pid:"*) return 2 ;;
+			esac
+			if [ -n "$zt_candidate_records" ]; then
+				zt_candidate_records="$zt_candidate_records $zt_scan_pid:$zt_candidate_start"
+			else
+				zt_candidate_records="$zt_scan_pid:$zt_candidate_start"
+			fi
 		else
 			zt_scan_status=$?
 			case "$zt_scan_status" in
@@ -2099,9 +2113,47 @@ zerotier_process_pids() {
 		fi
 	done
 	[ "$zt_numeric_found" -eq 1 ] || return 2
+
+	# Later PID executable/argv reads may overlap reuse of an earlier match.
+	# Revalidate every captured generation before emitting any PID.
+	for zt_candidate_record in $zt_candidate_records; do
+		case "$zt_candidate_record" in
+			*:* )
+				zt_validation_pid=${zt_candidate_record%%:*}
+				zt_saved_start=${zt_candidate_record#*:}
+				;;
+			*) return 2 ;;
+		esac
+		case "$zt_validation_pid" in ''|0|1|*[!0-9]*) return 2 ;; esac
+		case "$zt_saved_start" in ''|*[!0-9]*) return 2 ;; esac
+
+		if zerotier_process_matches "$zt_validation_pid"; then
+			[ "$zt_match_start_final" = "$zt_saved_start" ] || return 2
+			[ -d "$ZT_PROC_ROOT/$zt_validation_pid" ] || continue
+			if [ -n "$zt_verified_pids" ]; then
+				zt_verified_pids="$zt_verified_pids $zt_validation_pid"
+			else
+				zt_verified_pids="$zt_validation_pid"
+			fi
+		else
+			zt_validation_status=$?
+			[ -d "$ZT_PROC_ROOT/$zt_validation_pid" ] || continue
+			# An extant candidate that no longer proves its original identity
+			# makes the complete process snapshot UNKNOWN.
+			return 2
+		fi
+	done
+
+	# A non-empty first pass followed only by vanished candidates is not
+	# proof of ABSENT for this sample.
+	if [ -n "$zt_candidate_records" ]; then
+		[ -n "$zt_verified_pids" ] || return 2
+	fi
+	for zt_verified_pid in $zt_verified_pids; do
+		printf '%s\n' "$zt_verified_pid" || return 2
+	done
 	return 0
 }
-
 zerotier_process_state() {
 	if zt_process_pids=$(zerotier_process_pids); then
 		:

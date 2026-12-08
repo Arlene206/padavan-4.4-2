@@ -882,6 +882,51 @@ fi
 unset -f sed
 echo "procfs inventory derives PID names without external sed: PASS"
 
+# A later candidate's executable lookup may recycle a PID accepted earlier
+# in the same full scan. The post-scan generation pass must reject the mixed
+# inventory before kill_z can signal either process.
+: > "$TEST_KILL_LOG"
+: > "$TEST_SLEEP_LOG"
+test_proc_reset
+test_proc_add 4321 "$PROG" "$PROG" "$config_path" 100
+test_proc_add 4322 "$PROG" "$PROG" "$config_path" 200
+TEST_FULL_SCAN_REUSE_LOOKUP_PID=4322
+TEST_FULL_SCAN_REUSE_TARGET_PID=4321
+TEST_FULL_SCAN_REUSE_TRIGGER="$TEST_TMP/zerotier-full-scan-reuse-trigger"
+TEST_FULL_SCAN_REUSE_START_TIME=101
+export TEST_FULL_SCAN_REUSE_LOOKUP_PID TEST_FULL_SCAN_REUSE_TARGET_PID
+export TEST_FULL_SCAN_REUSE_TRIGGER TEST_FULL_SCAN_REUSE_START_TIME
+stat() {
+	if [ "$#" -eq 4 ] && [ "$1" = "-L" ] && [ "$2" = "-c" ] &&
+	   [ "$3" = "%d:%i" ] &&
+	   [ "$4" = "$ZT_PROC_ROOT/$TEST_FULL_SCAN_REUSE_LOOKUP_PID/exe" ] &&
+	   [ ! -e "$TEST_FULL_SCAN_REUSE_TRIGGER" ]; then
+		zt_test_late_exe_identity=$(/usr/bin/stat -L -c '%d:%i' "$4") || return $?
+		: > "$TEST_FULL_SCAN_REUSE_TRIGGER"
+		printf '4321 (zerotier-one) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 %s\n' \
+			"$TEST_FULL_SCAN_REUSE_START_TIME" > "$ZT_PROC_ROOT/$TEST_FULL_SCAN_REUSE_TARGET_PID/stat"
+		ln -sfn "$TEST_OTHER_ZEROTIER_EXE" "$ZT_PROC_ROOT/$TEST_FULL_SCAN_REUSE_TARGET_PID/exe"
+		printf '%s\n' "$zt_test_late_exe_identity"
+		return 0
+	fi
+	/usr/bin/stat "$@"
+}
+if kill_z; then
+	fail "late-candidate PID reuse was accepted as a stable process inventory"
+fi
+[ -e "$TEST_FULL_SCAN_REUSE_TRIGGER" ] || fail "late-candidate PID reuse was not injected"
+[ "$(awk '{print $NF}' "$ZT_PROC_ROOT/4321/stat")" = "$TEST_FULL_SCAN_REUSE_START_TIME" ] ||
+	fail "the earlier PID generation was not replaced during the later lookup"
+[ "$(/usr/bin/stat -L -c '%d:%i' "$ZT_PROC_ROOT/4321/exe")" = \
+  "$(/usr/bin/stat -L -c '%d:%i' "$TEST_OTHER_ZEROTIER_EXE")" ] ||
+	fail "the earlier PID's replacement executable was not installed"
+[ ! -s "$TEST_KILL_LOG" ] || fail "a PID from a mixed-generation scan received TERM or KILL"
+[ ! -s "$TEST_SLEEP_LOG" ] || fail "UNKNOWN full-scan inventory triggered stop waits"
+unset -f stat
+unset TEST_FULL_SCAN_REUSE_LOOKUP_PID TEST_FULL_SCAN_REUSE_TARGET_PID
+unset TEST_FULL_SCAN_REUSE_TRIGGER TEST_FULL_SCAN_REUSE_START_TIME
+echo "ZeroTier full-scan PID generation revalidation blocks mixed snapshots: PASS"
+
 # Invalid one-letter task states are not a valid procfs observation.
 : > "$TEST_KILL_LOG"
 : > "$TEST_SLEEP_LOG"
