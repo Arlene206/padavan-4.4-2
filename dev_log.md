@@ -1,3 +1,12 @@
+## 2026-12-08 — Add negative-PID LPRng cancellation regression
+
+- Parent main: `1ad0ad4d2f56d7839f3ca91a98cfcc47fe59f4c0`; its exact-head LPRng run #48129599349 passed all host policy executables and failed only the source-checker lookup of the multiline reservation condition.
+- The checker locator fix is now in main, but no LPRng workflow run was returned for that checker-only commit despite the checker path filter. Added explicit regression coverage for a negative `pid_t` passed to `lpd_child_remove_signal_decision()`; it must fail with `EINVAL`. The source checker now requires this assertion, and the changed LPRng test path exercises the full workflow against the latest checker.
+- This commit changes test/checker/handoff/log only; production behavior is unchanged. Exact-head Actions must verify both the new negative-PID case and the reservation-order source contract.
+- XY-C1 on the prior source SHA was HOST-ONLY, with Build/TRX/artifact skipped; L3 and L4 remain NOT VERIFIED.
+
+---
+
 ## 2026-12-08 — Match multiline LPRng reservation condition in source checker
 
 - Parent main: `b0d322537f9216dbe66cd2bd7d886bb0f24c2747`; exact-head LPRng run #48129599349 passed all GNU89/ASan/UBSan policy executables, then failed only the source checker at line 682.

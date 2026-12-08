@@ -218,6 +218,9 @@ test_remove_signal_rejects_unverified_worker_identity(void)
     assert(errno == EINVAL);
     errno = 0;
     assert(lpd_child_remove_signal_decision(1, (pid_t)1, 987654ULL) == -1);
+    errno = 0;
+    assert(lpd_child_remove_signal_decision(1, (pid_t)-1, 987654ULL) == -1);
+    assert(errno == EINVAL);
     assert(errno == EINVAL);
 }
 

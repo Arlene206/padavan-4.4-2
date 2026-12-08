@@ -663,6 +663,7 @@ assert "lpd_child_remove_signal_action(int worker_fork_pending, pid_t owner_pid)
 assert "LPD_CHILD_REMOVE_SIGNAL_DEFERRED" in remove_policy
 assert "LPD_CHILD_REMOVE_SIGNAL_IMMEDIATE" in remove_policy
 assert "lpd_child_remove_signal_decision(int pending, pid_t child," in remove_policy
+assert "lpd_child_remove_signal_decision(1, (pid_t)-1, 987654ULL) == -1" in remove_test
 for marker in ("test_remove_signal_is_deferred_for_the_entire_worker_admission_window",
                "test_remove_signal_without_a_pending_request_is_a_noop",
                "test_remove_signal_rejects_unverified_worker_identity"):
