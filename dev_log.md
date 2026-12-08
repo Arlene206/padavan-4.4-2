@@ -1,3 +1,11 @@
+## 2026-12-07 — Verify current production firmware tree and close DHCP workflow gates
+
+- Base main `c45569ba5444c114c056f86d86c6fb7fc691b4db`. WAN DHCP callback #47970457549 on `edd54dc` and HTTPD Authentication/Security #47970728561 on `c45569b` both PASS. The exact c45569b AI handoff #47970728795, workflow file-size guard #47970728501, MiniUPnP select #47970728560, UDP #47970728943, NFQUEUE #47970728707, and 802.1x #47970728951 also PASS.
+- XY-C1 #47969723488 on `42587e8f485e5a6c6922fe07d805b19fdc3995b1` completed Build XY-C1, TRX verification, and artifact upload (steps 45–47 all SUCCESS). Git compare from 42587e8 to c45569b shows only workflow, checker and documentation paths changed; no production firmware input changed after that successful build. Current production-source L3 is therefore VERIFIED.
+- Physical-router L4 remains NOT VERIFIED. The next source review is wireless radio/restart caller error propagation, not another round of the now-green DHCP workflow source assertions.
+
+---
+
 ## 2026-12-07 — Align HTTPD workflow DHCP teardown source markers
 
 - Base main SHA: `edd54dc5289f48780bc937fecf6f9a5f870b235b`; result: THIS COMMIT. Path: `.github/workflows/httpd-security.yml`.
