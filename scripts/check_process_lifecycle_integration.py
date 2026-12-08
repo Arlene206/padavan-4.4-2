@@ -81,6 +81,7 @@ pids_source = (root / "trunk/user/shared/src/pids.c").read_text()
 process_readdir_policy = (root / "trunk/user/shared/src/process_readdir_policy.h").read_text()
 process_readdir_test = (root / "trunk/user/shared/src/tests/process_readdir_policy.c").read_text()
 process_inventory = (root / "trunk/user/shared/src/process_inventory.c").read_text()
+process_inventory_header = (root / "trunk/user/shared/src/process_inventory.h").read_text()
 process_inventory_test = (root / "trunk/user/shared/src/tests/process_inventory.c").read_text()
 pids_presence_policy = (root / "trunk/user/shared/src/pids_presence_policy.h").read_text()
 pids_presence_test = (root / "trunk/user/shared/src/tests/pids_presence_policy.c").read_text()
@@ -1846,6 +1847,16 @@ inadyn_presence_body = c_function_body(
 samba_presence_body = c_function_body(
     lifecycle_services_ex, "samba_ex_daemon_is_running(void *context, const char *daemon)"
 )
+for function_name in (
+    "samba_ex_daemon_is_running",
+    "miniupnpd_process_presence",
+    "inadyn_process_presence",
+):
+    duplicated_declaration = (
+        "static enum process_presence\\n"
+        "static enum process_presence\\n" + function_name
+    )
+    assert duplicated_declaration not in lifecycle_services_ex
 for presence_body in (miniupnpd_presence_body, inadyn_presence_body, samba_presence_body):
     assert "process_inventory_presence_errno(" in presence_body
     assert presence_body.index("process_inventory_presence_errno(") < presence_body.index(
@@ -1922,7 +1933,6 @@ assert 'get_wan_unit_value(0, "dns6")' not in resolver_body
 print("DNSMasq resolver notification tri-state integration: PASS")
 
 presence_policy = (root / "trunk/user/rc/src/process_presence_start_policy.h").read_text()
-process_inventory_header = (root / "trunk/user/shared/src/process_inventory.h").read_text()
 presence_test = (root / "trunk/user/rc/src/tests/process_presence_start_policy.c").read_text()
 assert "process_presence_start_postcondition" in presence_policy
 assert "PROCESS_PRESENCE_START_PROBE_ATTEMPTS 4" in presence_policy

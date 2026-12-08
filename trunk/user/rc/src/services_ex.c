@@ -2216,7 +2216,6 @@ restart_dns(void)
 
 #if defined(APP_SMBD) || defined(APP_NMBD)
 static enum process_presence
-static enum process_presence
 samba_ex_daemon_is_running(void *context, const char *daemon)
 {
 	struct process_snapshot snapshot;
@@ -2939,7 +2938,6 @@ miniupnpd_lifecycle_lock_finish(int lock_fd, int operation_status,
 	return operation_status != 0 ? operation_status : lock_errno;
 }
 
-static enum process_presence
 static enum process_presence
 miniupnpd_process_presence(int *scan_error)
 {
@@ -4521,7 +4519,6 @@ inadyn_process_inventory_scan(struct process_snapshot *snapshot)
 	return snapshot->state;
 }
 
-static enum process_presence
 static enum process_presence
 inadyn_process_presence(int *scan_error)
 {
