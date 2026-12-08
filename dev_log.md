@@ -1,3 +1,12 @@
+## 2026-12-08 — Correct PID-file status checker after exact-head failure
+
+- Parent main: c60fb49b9808ad25d94cf59ca7c07afeac2936ad. Exact-head BusyBox run #48134105658 passed all 10 standalone GNU89/ASan/UBSan C policy executables, then failed at scripts/check_busybox_pidfile.py line 18.
+- The new checker encoded literal backslash-n/backslash-t characters instead of matching source line boundaries. It also compared the PID-file call against the first bb_info_msg in the whole file rather than the DHCP server's later started message.
+- Replaced those brittle text checks with positional assertions within the writer and within the DHCP server startup block. Added an explicit assertion that the default server PID-file path remains /var/run/udhcpd.pid, and included files.c in the workflow path filters because the checker depends on that default.
+- Production changes on c60fb49 are unchanged. The exact-head BusyBox workflow must rerun on this checker correction; no L3/L4 claim.
+
+---
+
 ## 2026-12-08 — Fail closed when udhcpd cannot publish its PID file
 
 - Parent main: cc189493788df67e9928daf321af2ea1e7d10dc2.

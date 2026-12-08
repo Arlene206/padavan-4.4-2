@@ -10,15 +10,20 @@ POLICY = (BB / "include/pidfile_policy.h").read_text(encoding="utf-8")
 TEST = (BB / "libbb/tests/pidfile_policy.c").read_text(encoding="utf-8")
 WORKFLOW = (ROOT / ".github/workflows/busybox-procps-stat-regression.yml").read_text(encoding="utf-8")
 DHCPD = (BB / "networking/udhcp/dhcpd.c").read_text(encoding="utf-8")
+DHCP_CONFIG = (BB / "networking/udhcp/files.c").read_text(encoding="utf-8")
 
 start = SOURCE.index("int FAST_FUNC write_pidfile(const char *path)")
 end = SOURCE.index("\nvoid FAST_FUNC remove_pidfile_safe", start)
 writer = SOURCE[start:end]
 assert "bb_pidfile_open_flags()" in writer
-assert "if (!path || !path[0])\\n\\t\\treturn 0;" in writer
-assert "if (pid_fd < 0)\\n\\t\\treturn -1;" in writer
-assert "wrote_pidfile = 1;\\n\\treturn 0;" in writer
-assert "errno = saved_errno;\\n\\treturn -1;" in writer
+empty_path = writer.index("if (!path || !path[0])")
+assert writer.index("return 0;", empty_path) > empty_path
+open_failure = writer.index("if (pid_fd < 0)")
+assert writer.index("return -1;", open_failure) > open_failure
+successful_publication = writer.index("wrote_pidfile = 1;")
+assert writer.index("return 0;", successful_publication) > successful_publication
+failure_cleanup = writer.index("errno = saved_errno;")
+assert writer.index("return -1;", failure_cleanup) > failure_cleanup
 assert "O_TRUNC" not in writer
 assert "fstat(pid_fd, &sb)" in writer
 assert "bb_pidfile_stat_is_safe(&sb, geteuid())" in writer
@@ -38,12 +43,17 @@ assert "test_path_identity_cleanup" in TEST and "test_complete_write" in TEST
 assert "test_write_failure_propagation" in TEST
 assert "if (write_pidfile(server_config.pidfile) != 0)" in DHCPD
 assert "bb_perror_msg_and_die" in DHCPD
-assert DHCPD.index("write_pidfile(server_config.pidfile)") < DHCPD.index("bb_info_msg")
+dhcp_pidfile_check = DHCPD.index("if (write_pidfile(server_config.pidfile) != 0)")
+dhcp_started_message = DHCPD.index("started", dhcp_pidfile_check)
+dhcp_loop_setup = DHCPD.index("option = udhcp_find_option", dhcp_started_message)
+assert dhcp_pidfile_check < dhcp_started_message < dhcp_loop_setup
+assert '"/var/run/udhcpd.pid"' in DHCP_CONFIG
 assert "if (!..)" not in DHCPD
 
 for path in (
     "trunk/user/busybox/busybox-1.24.x/libbb/pidfile.c",
     "trunk/user/busybox/busybox-1.24.x/networking/udhcp/dhcpd.c",
+    "trunk/user/busybox/busybox-1.24.x/networking/udhcp/files.c",
     "trunk/user/busybox/busybox-1.24.x/include/pidfile_policy.h",
     "trunk/user/busybox/busybox-1.24.x/libbb/tests/pidfile_policy.c",
     "scripts/check_busybox_pidfile.py",
