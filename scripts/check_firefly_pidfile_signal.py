@@ -31,7 +31,9 @@ assert "case S_FULL:" in signal and "signal_number = SIGUSR2;" in signal
 assert "case S_STOP:" in signal and "signal_number = SIGTERM;" in signal
 assert signal.index("switch (what)") < signal.index("open(_os_pidfile")
 assert "O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC" in signal
-assert "firefly_pidfile_fd_is_safe(pid_fd, geteuid())" in signal
+assert "firefly_pidfile_fd_is_safe_with_stat(" in signal
+assert "pid_fd, geteuid(), &pidfile_stat" in signal
+assert "realpath(_os_pidfile, pidfile_path)" in signal
 assert "firefly_pidfile_read_record(pid_fd, pidbuf, sizeof(pidbuf), &used)" in signal
 assert "while (used < sizeof(pidbuf) - 1)" not in signal
 assert "errno == EINTR" not in signal
@@ -41,6 +43,9 @@ assert "consecutive_interrupts = 0" in POLICY
 assert "count = read(pid_fd" not in signal
 assert "firefly_pidfile_parse_pid(pidbuf, used, &pid)" in signal
 assert 'firefly_pidfile_owner_matches(pid, getpid(), "/proc")' in signal
+assert signal.count("firefly_pidfile_path_is_same(pidfile_path, &pidfile_stat)") == 1
+assert signal.index("firefly_pidfile_parse_pid(") < signal.index("firefly_pidfile_owner_matches(") < signal.index("firefly_pidfile_path_is_same(") < signal.index("kill(pid, signal_number)")
+assert "if (saved_errno == ENOENT)" in signal
 assert signal.count("kill(pid, signal_number)") == 1
 assert "kill(pid,SIGTERM)" not in signal
 assert "fscanf(" not in signal
@@ -68,6 +73,8 @@ assert "firefly_pidfile_fd_is_safe(linked_fd, geteuid()) == -1" in TEST
 assert "firefly_pidfile_owner_matches(4242, getpid(), proc_root) == 1" in TEST
 assert "test_pidfile_path_cleanup" in TEST
 assert "firefly_pidfile_path_is_same(remove_path, &original_status) == 1" in TEST
+assert "firefly_pidfile_parse_pid(pidbuf, pid_length, &parsed_pid)" in TEST
+assert "assert(parsed_pid == 4242);" in TEST
 assert "firefly_pidfile_path_is_same(original_path, &original_status) == 0" in TEST
 
 rollback = body(SOURCE, "static void _os_rollback_pidfile(")

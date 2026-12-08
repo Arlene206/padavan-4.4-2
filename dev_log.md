@@ -1,3 +1,12 @@
+## 2026-12-08 — Fence Firefly stop signals against PID-path replacement
+
+- Parent main: 9cb35f6cf2d84b1f4ba19d4c1440c776d3683842. The package-local libav linker-driver fix is committed at 9cb35f6cf2d84b1f4ba19d4c1440c776d3683842. Its exact-head XY-C1 run #48150795621 passed the firmware-input detector and is currently building the target; Process inventory #48150795583 was still running at the last poll.
+- Review found that os_signal_server() pinned and validated a PID-file descriptor, read a PID, checked /proc/<pid>/exe, then sent the signal without confirming that the configured pathname still named the descriptor inode. A concurrent rename/replacement could make the request use a detached PID record.
+- The signal path now captures descriptor identity during the safe-fd check, resolves the configured path, and revalidates that it still names the same inode immediately before kill(). Missing/replaced paths fail closed; process executable identity validation remains in force.
+- Extended the replacement regression to read and parse a valid PID from the pinned descriptor before replacing its pathname, then verify the identity predicate rejects the replacement. The static integration checker enforces parse → process identity → path identity → kill ordering.
+- This production-source change triggers the conditional Firefly-enabled XY-C1 build. Exact-head Firefly host and MIPS/TRX/artifact Actions are pending; no L3 or L4 claim.
+
+---
 ## 2026-12-08 — Pass the compiler driver through libav recursive make
 
 - Parent main: ea7ba9c1d7a01f7fefab92a52f4f62de3a7a6335. The preceding configure-only `--ld="$(CC)"` fix is on that SHA; its exact-head XY-C1 run #48150436224 was still pending when this correction was prepared.

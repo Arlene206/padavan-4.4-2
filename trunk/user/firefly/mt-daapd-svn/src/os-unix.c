@@ -340,6 +340,8 @@ int os_signal_server(int what) {
     int pid_fd;
     int signal_number;
     int identity_status;
+    char pidfile_path[PATH_MAX];
+    struct stat pidfile_stat;
     pid_t pid;
 
     switch (what) {
@@ -365,11 +367,21 @@ int os_signal_server(int what) {
         return FALSE;
     }
 
-    if (firefly_pidfile_fd_is_safe(pid_fd, geteuid()) != 0) {
+    if (firefly_pidfile_fd_is_safe_with_stat(
+                pid_fd, geteuid(), &pidfile_stat) != 0) {
         int saved_errno = errno ? errno : EIO;
         close(pid_fd);
         errno = saved_errno;
         DPRINTF(E_LOG,L_MAIN,"os_signal_server: unsafe pidfile %s: %s\n",
+                _os_pidfile,strerror(errno));
+        return FALSE;
+    }
+
+    if (realpath(_os_pidfile, pidfile_path) == NULL) {
+        int saved_errno = errno ? errno : EIO;
+        close(pid_fd);
+        errno = saved_errno;
+        DPRINTF(E_LOG,L_MAIN,"os_signal_server: resolve pidfile %s failed: %s\n",
                 _os_pidfile,strerror(errno));
         return FALSE;
     }
@@ -402,6 +414,17 @@ int os_signal_server(int what) {
             errno = EIO;
         DPRINTF(E_LOG,L_MAIN,"os_signal_server: pidfile %s does not identify a live mt-daapd process: %s\n",
                 _os_pidfile,strerror(errno));
+        return FALSE;
+    }
+
+    if (firefly_pidfile_path_is_same(pidfile_path, &pidfile_stat) != 1) {
+        int saved_errno = errno ? errno : ESTALE;
+        if (saved_errno == ENOENT)
+            saved_errno = ESTALE;
+        errno = saved_errno;
+        DPRINTF(E_LOG,L_MAIN,"os_signal_server: pidfile %s changed while reading: %s\n",
+                _os_pidfile,strerror(errno));
+        errno = saved_errno;
         return FALSE;
     }
 

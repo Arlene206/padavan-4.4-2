@@ -303,7 +303,10 @@ test_pidfile_path_cleanup(void)
     char original_path[] = "/tmp/firefly-pidfile-original-XXXXXX";
     char replacement_path[] = "/tmp/firefly-pidfile-replacement-XXXXXX";
     char output[8] = {0};
+    char pidbuf[32];
     struct stat original_status;
+    size_t pid_length = 0;
+    pid_t parsed_pid = 0;
     int original_fd;
     int replacement_fd;
     int current_fd;
@@ -325,6 +328,13 @@ test_pidfile_path_cleanup(void)
     original_fd = mkstemp(original_path);
     assert(original_fd >= 0);
     assert(fstat(original_fd, &original_status) == 0);
+    assert(write(original_fd, "4242\n", 5) == 5);
+    assert(lseek(original_fd, 0, SEEK_SET) == 0);
+    assert(firefly_pidfile_read_record(original_fd, pidbuf, sizeof(pidbuf),
+                                       &pid_length) == 0);
+    assert(firefly_pidfile_parse_pid(pidbuf, pid_length, &parsed_pid) == 0);
+    assert(parsed_pid == 4242);
+
     replacement_fd = mkstemp(replacement_path);
     assert(replacement_fd >= 0);
     assert(write(replacement_fd, "keep", 4) == 4);

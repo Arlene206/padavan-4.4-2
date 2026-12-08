@@ -2,29 +2,28 @@
 
 ## Current repository state
 
-- Main parent for this correction: ea7ba9c1d7a01f7fefab92a52f4f62de3a7a6335. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains an immutable archive; do not touch it.
-- Firefly post-publication PID-path identity validation at d03dce6849d0ba31e2b16d904773c183ae011607 passed exact Firefly host workflow #48148772300.
-- Firefly-enabled XY-C1 run #48148772287 on d03 confirmed the temporary Firefly configuration was enabled, but failed while linking libav 0.11 because raw `mipsel-linux-musl-ld.bfd` received GCC-driver `-Wl` flags.
-- Commit ea7ba9c1 added FFmpeg's `--ld="$(CC)"`, but review of the shared package rules found `MAKE_FLAGS` passes `LD="$(TARGET_LD)"` to recursive make on the command line. That assignment overrides FFmpeg's generated config and leaves the original failure in place.
-- This correction makes `TARGET_LD` package-local to libav and sets it to `$(TARGET_CC)`; it also adds the full libav subtree to XY-C1 path triggers and causes libav production changes to select the Firefly-enabled validation configuration.
-- Exact-head XY-C1 run #48150436224 for ea7ba9c1 was in progress when this follow-up was prepared. L4 remains NOT VERIFIED.
-
-## Active task — Verify package-local libav linker-driver fix
-
-- Base main: ea7ba9c1d7a01f7fefab92a52f4f62de3a7a6335; resulting checkpoint: THIS COMMIT.
-- Files: `trunk/libs/libav/Makefile`, `scripts/check_xy_c1_firmware_inputs.py`, `scripts/tests/test_xy_c1_firmware_inputs.py`, `.github/workflows/xy-c1-firmware-validation.yml`.
-- FFmpeg shared-library make rules invoke `$(LD) $(SHFLAGS) $(LDFLAGS)`; `SHFLAGS` contains `-Wl,-soname,...`. The package-level `TARGET_LD:=$(TARGET_CC)` is set after the generic rules are loaded but before package.mk derives `MAKE_FLAGS`, so both configure and child make receive the compiler driver. Other packages retain the raw linker.
-- Regression asserts the package-local override ordering, the generic LD propagation contract, the XY path filter, and the detector's Firefly dependency classification for libav production inputs. The XY-C1 job runs the complete detector host test before attempting the MIPS build.
-- Next: inspect exact-head push Actions for this commit. Verify detector reports Firefly changed, Build XY-C1 reaches and completes the Firefly/libav compile, TRX verification and artifact upload all PASS. If it fails, inspect the first causal linker/build error before another change. Do not claim L3 before all target steps pass.
+- Main before this Firefly signal-path hardening slice: 9cb35f6cf2d84b1f4ba19d4c1440c776d3683842. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains immutable; do not modify it.
+- Firefly startup PID-file rollback 07380aff6b20b96b2f3898f1ea713d61aca18a35 and post-write identity validation d03dce6849d0ba31e2b16d904773c183ae011607 passed their exact-head Firefly host workflows (#48147004539 and #48148772300).
+- Firefly-enabled XY-C1 run #48148772287 confirmed the optional package was enabled but failed before Firefly compile because raw `ld.bfd` received GCC `-Wl` flags.
+- `ea7ba9c1d7a01f7fefab92a52f4f62de3a7a6335` passed `--ld="$(CC)"` to FFmpeg configure, but generic command-line `LD="$(TARGET_LD)"` overrode it. Follow-up 9cb35f6cf2d84b1f4ba19d4c1440c776d3683842 makes `TARGET_LD:=$(TARGET_CC)` local to libav and adds `trunk/libs/libav/**` to XY-C1 triggers and Firefly dependency detection.
+- On 9cb35f6, XY-C1 run #48150795621 passed detector and is building the target. Process inventory #48150795583 was still pending at the last poll. Other host workflows #48150795485, #48150795687, #48150795494, #48150795545, #48150795419, #48150795471, #48150795555 passed.
 - Physical-router L4 remains NOT VERIFIED.
+
+## Active task — Verify Firefly signal PID-path replacement fence
+
+- Base main: 9cb35f6cf2d84b1f4ba19d4c1440c776d3683842; resulting checkpoint: THIS COMMIT.
+- `os_signal_server()` previously validated an opened PID descriptor, parsed its PID and checked `/proc/<pid>/exe`, but did not verify the configured path still named that descriptor inode immediately before `kill()`. A rename/replacement could leave the signal request operating on a detached PID record.
+- The implementation captures `struct stat` from the validated descriptor, resolves the configured PID path, then checks `firefly_pidfile_path_is_same()` after PID/executable validation and immediately before signaling. Missing or replaced paths fail closed.
+- Regression reads/parses a valid PID from an open descriptor, atomically replaces the path, and verifies the identity predicate rejects the replacement. The source checker locks parse → executable identity → pathname identity → kill order.
+- Exact-head Firefly host workflow runs GNU89/ASan/UBSan policy regressions and the source checker. This production change also triggers the optional Firefly-enabled MIPS build. Require Build XY-C1, TRX verification and artifact upload all PASS before recording L3 for the exact SHA.
+- Next: inspect exact-head Firefly and XY-C1 Actions for this commit; fix the first causal failure. If the build remains pending, continue independent source review rather than waiting.
 
 ## Verification boundary
 
-- Firefly host workflow #48148772300 PASS on d03dce6.
-- First Firefly-enabled XY-C1 build #48148772287 FAIL on d03dce6 at the libav raw-linker invocation; cause identified.
-- XY-C1 run #48150436224 for ea7ba9c1 was PENDING at this checkpoint; it is superseded by the package-local make-variable correction. Its eventual result does not validate the current correction.
-- New commit's exact-host and XY-C1 validation: PENDING at commit creation. No L3/L4 claim.
-
+- Libav package-local linker-driver commit 9cb35f6cf2d84b1f4ba19d4c1440c776d3683842: detector step in XY-C1 #48150795621 PASS; target build PENDING. Process inventory #48150795583 PENDING. Other listed host checks PASS.
+- Firefly PID startup rollback and post-write path identity host tests PASS on their earlier exact SHAs; this signal-path race fix has no validation result yet.
+- Prior LPRng firmware L3 result is scoped only to source SHA d642b5543583a1aef2fce0f71b25e0dcc5dfa0dd and artifact ID 16205509215.
+- Physical-router L4 NOT VERIFIED.
 ## Current BusyBox pkill generation-fence checker correction
 
 - Base main: `e021038b9b8281c49051195c0b8b4f0dbd1fb962`; resulting checkpoint: THIS COMMIT.
