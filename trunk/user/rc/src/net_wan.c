@@ -66,6 +66,7 @@
 #include "dhcp_wan_interface_policy.h"
 #include "wan_ifname_policy.h"
 #include "wan_ipv4_connectivity_policy.h"
+#include "wan_ipv4_endpoint_policy.h"
 #include "lan_kernel_name_policy.h"
 #include "dhcp_wan_route_transition_policy.h"
 #include "wan_viptv_static_policy.h"
@@ -5363,6 +5364,23 @@ add_man_gateway_routes(char *man_ifname, int unit, int metric, int *gateway_rout
 	}
 	if (!is_valid_ipv4(man_gate))
 		return 0;
+
+	/*
+	 * A syntactically accepted inet_aton() value is not necessarily a usable
+	 * next hop. Reject loopback, multicast, reserved and legacy alias forms
+	 * before creating host, default or DNS routes through this gateway.
+	 */
+	if (!wan_ipv4_literal_is_usable_unicast(man_gate)) {
+		status = route_status_accumulate(status, EINVAL);
+		if (gateway_route_status)
+			*gateway_route_status = route_status_accumulate(
+				*gateway_route_status, EINVAL);
+		errno = EINVAL;
+		logmessage(LOGNAME,
+			   "refusing non-unicast or non-literal MAN gateway %s on %s",
+			   man_gate, man_ifname);
+		return status;
+	}
 
 	man_address_valid = dhcp_lease_ipv4_is_valid(man_addr);
 	man_netmask_valid = dhcp_lease_netmask_is_valid(man_mask);

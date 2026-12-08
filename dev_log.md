@@ -1,3 +1,12 @@
+## 2026-12-07 — Reject unsafe static MAN WAN gateways before route creation
+
+- Parent main: `9617666a35703db6290c3c34a584d9b41bdf6a1b`; production caller: `trunk/user/rc/src/net_wan.c:add_man_gateway_routes()`; shared policy: `wan_ipv4_endpoint_policy.h`; source contract: `scripts/check_wan_manual_gateway.py`.
+- A second caller-backed route path used `is_valid_ipv4()` (`inet_aton` + nonzero) before installing a static MAN WAN gateway host/default route and optional DNS routes. Loopback, multicast, reserved class-E and inet_aton-only aliases passed that check. The path now preserves the prior empty/zero no-gateway behavior, but returns `EINVAL`, records the route error and sets errno before any route attempt when a configured value is not a strict usable-unicast literal.
+- Reused the tested shared IPv4 endpoint policy; the integration checker proves validation and error propagation precede all route additions. Exact WAN-route, XY-C1 and companion workflows are pending at commit creation; no local compiler is available.
+- Manual LAN slice `9617666a35703db6290c3c34a584d9b41bdf6a1b`: manual-LAN route policy #47982444026, watchdog #47982444152, AI handoff #47982444111, workflow-size #47982444181, IPv6 service-type #47982444071, wireless #47982444004, WAN route status #47982444041 and DNSMasq #47982444375 PASSED. Process inventory #47982444058 PASSED; umbrella Process #47982444147 remained in progress. XY-C1 #47982444027 remained in progress; L3 requires Build, TRX and artifact upload on one exact source SHA. Physical-router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Reject unsafe manual LAN next-hop gateways before route or resolver changes
 
 - Parent main: `2b7251205a2f92271e4c6638045f285089067442`; source and regression: `trunk/user/rc/src/net_lan.c`, `manual_lan_resolver_policy.h`, `tests/manual_lan_resolver_policy.c`, and `scripts/check_manual_lan_resolver_route.py`.
