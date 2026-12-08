@@ -1,3 +1,10 @@
+## 2026-12-08 — Restore roadmap below the handoff size limit
+
+- AI handoff run #47954040550 on `547278c6f8d3a3a195c461872ba5cf9d941e4475` failed its size guard: `REFACTOR_ROADMAP.md` was 131305 bytes versus the 131072-byte hard limit, a 233-byte overrun. The documented source state remained intact; the BusyBox archive matrix row had grown during validation reconciliation.
+- Shortened only that row while preserving descriptor-pinned extraction status and exact tar/MTD/HTTPD host evidence. No source code changed.
+- HTTPD security #47954040301 and workflow file-size guard #47954040172 passed on `547278c`. AI docs must be rechecked on this exact correction commit.
+
+---
 ## 2026-12-08 — Align HTTPD archive gate with descriptor-pinned extractor
 
 - Exact-head HTTPD security run #47953667579 on parent `527c8da744cd5c40805210bfc5099854606b246b` reached the embedded Python source gate and failed with `ValueError: substring not found`: its BusyBox tar assertions still looked for the removed `bb_archive_path_has_unsafe_component`, pathname `link()` and `lstat` walk. This was a stale consumer contract, not a reported HTTPD runtime regression.
