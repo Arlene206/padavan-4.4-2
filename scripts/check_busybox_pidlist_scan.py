@@ -198,7 +198,7 @@ require("if (pkill && !OPT_FIRST)" in pgrep_main and
         "pending_pids = xrealloc_vector(pending_pids, 2, pending_count);" in pgrep_main and
         "if (OPT_FIRST)\n\t\t\t\t\tbreak;" in pgrep_main,
         "normal pkill must grow a PID vector while preserving the intentional -o early-stop path")
-require("if (ENABLE_FEATURE_CLEAN_UP)" in pgrep_main[discard_stage:scan_failure_return] and
+require("if (ENABLE_FEATURE_CLEAN_UP)" in pgrep_main[scan_error:discard_stage] and
         "free(pending_pids);" in pgrep_main[discard_stage:scan_failure_return],
         "failed scans must release staged PID storage when cleanup is enabled")
 require("if (ENABLE_FEATURE_CLEAN_UP)\n\t\tfree(pending_pids);" in pgrep_main[commit_action:],
