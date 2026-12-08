@@ -111,12 +111,69 @@ redsocks_read_identity()
 }
 
 
+# Revalidate the complete candidate set only after every initial candidate has
+# been inspected. A later PID's procfs reads can overlap reuse of an earlier
+# PID; keep the public snapshot empty until all saved generations still match.
+redsocks_validate_candidates()
+{
+	local candidate pid saved_start status
+	local -a verified_pids=()
+	local -A verified_starts=()
+
+	redsocks_pids=()
+	redsocks_identity_start=()
+	for candidate in "$@"; do
+		case "$candidate" in
+			*:* )
+				pid=${candidate%%:*}
+				saved_start=${candidate#*:}
+				;;
+			*) return 2 ;;
+		esac
+		case "$pid" in ''|0*|1|*[!0-9]*) return 2 ;; esac
+		[ "${#pid}" -le 10 ] || return 2
+		case "$saved_start" in ''|*[!0-9]*) return 2 ;; esac
+
+		if redsocks_read_identity "$pid"; then
+			[ "$redsocks_identity_start_time" = "$saved_start" ] || {
+				redsocks_pids=()
+				redsocks_identity_start=()
+				return 2
+			}
+			verified_pids+=("$pid")
+			verified_starts["$pid"]="$redsocks_identity_start_time"
+		else
+			status=$?
+			[ -d "$RED_SOCKS_PROC_ROOT/$pid" ] || continue
+			case "$status" in
+				1)
+					case "$redsocks_stat_state" in Z|X|x) continue ;; esac
+					;;
+			esac
+			return 2
+		fi
+	done
+
+	redsocks_pids=( "${verified_pids[@]}" )
+	for pid in "${verified_pids[@]}"; do
+		redsocks_identity_start["$pid"]="${verified_starts[$pid]}"
+	done
+	[ "${#redsocks_pids[@]}" -gt 0 ] && return 0
+	return 1
+}
+
+
 # pidof status 1 is ambiguous on BusyBox. Confirm absence from a complete
 # procfs snapshot before allowing a new daemon to start or a stop to succeed.
 redsocks_procfs_state()
 {
 	local pid proc_dir proc_listing numeric_found=0 status postscan_output
+	local candidate_start
+	local -a candidate_ids=()
+	local -A seen_pids=()
 
+	redsocks_pids=()
+	redsocks_identity_start=()
 	[ -d "$RED_SOCKS_PROC_ROOT" ] &&
 		[ -r "$RED_SOCKS_PROC_ROOT" ] &&
 		[ -x "$RED_SOCKS_PROC_ROOT" ] || return 2
@@ -155,9 +212,10 @@ redsocks_procfs_state()
 		fi
 		case "$status" in
 			0)
-				[ -z "${redsocks_identity_start[$pid]+present}" ] || return 2
-				redsocks_pids+=("$pid")
-				redsocks_identity_start["$pid"]="$redsocks_identity_start_time"
+				[ -z "${seen_pids[$pid]+present}" ] || return 2
+				seen_pids["$pid"]=1
+				candidate_start="$redsocks_identity_start_time"
+				candidate_ids+=("$pid:$candidate_start")
 				;;
 			1) continue ;;
 			*)
@@ -170,12 +228,17 @@ $proc_listing
 EOF
 
 	[ "$numeric_found" -eq 1 ] || return 2
-	# A matching process found in the snapshot is RUNNING. Its PID/start-time
-	# identity is retained for the existing signal-time revalidation.
-	[ "${#redsocks_pids[@]}" -gt 0 ] && return 0
+	if [ "${#candidate_ids[@]}" -gt 0 ]; then
+		if redsocks_validate_candidates "${candidate_ids[@]}"; then
+			return 0
+		else
+			status=$?
+			[ "$status" -eq 1 ] || return 2
+		fi
+	fi
 
-	# Close the start race: if a matching process appears after the snapshot,
-	# do not publish ABSENT based on the older directory listing.
+	# Close the start race, including candidates that vanished during the
+	# second pass: ABSENT is valid only when a fresh pidof also proves absence.
 	if postscan_output=$(pidof "$BINARY_NAME" 2>/dev/null); then
 		return 2
 	else
@@ -187,8 +250,10 @@ EOF
 
 redsocks_process_state()
 {
-	local pid status
-	local -a parsed_pids=()
+	local pid status candidate_start
+	local -a parsed_pids=() candidate_ids=()
+	local -A seen_pids=()
+
 	redsocks_pids=()
 	redsocks_identity_start=()
 	if redsocks_pid_output=$(pidof "$BINARY_NAME" 2>/dev/null); then
@@ -205,14 +270,23 @@ redsocks_process_state()
 		for pid in "${parsed_pids[@]}"; do
 			case "$pid" in ''|0*|1|*[!0-9]*) return 2 ;; esac
 			[ "${#pid}" -le 10 ] || return 2
-			[ -z "${redsocks_identity_start[$pid]+present}" ] || return 2
+			[ -z "${seen_pids[$pid]+present}" ] || return 2
+			seen_pids["$pid"]=1
 			redsocks_read_identity "$pid"
 			status=$?
 			[ "$status" -eq 0 ] || return 2
-			redsocks_pids+=("$pid")
-			redsocks_identity_start["$pid"]="$redsocks_identity_start_time"
+			candidate_start="$redsocks_identity_start_time"
+			candidate_ids+=("$pid:$candidate_start")
 		done
-		return 0
+		if redsocks_validate_candidates "${candidate_ids[@]}"; then
+			return 0
+		else
+			status=$?
+		fi
+		# pidof initially claimed a live candidate; if it vanished while the
+		# full set was being revalidated, keep this sample UNKNOWN and retry on
+		# the next lifecycle poll rather than authorizing a new start/cleanup.
+		return 2
 		;;
 	1)
 		[ -z "$redsocks_pid_output" ] || return 2

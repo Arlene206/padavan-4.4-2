@@ -22,6 +22,7 @@ def body(signature):
 
 state = body("redsocks_process_state()")
 procfs_state = body("redsocks_procfs_state()")
+validate_candidates = body("redsocks_validate_candidates()")
 marker_parent = body("redsocks_set_marker_parent_validate()")
 marker_validate = body("redsocks_set_marker_validate()")
 marker_ensure = body("redsocks_set_marker_ensure()")
@@ -49,6 +50,17 @@ require('redsocks_procfs_state' in state and
         'numeric_found' in procfs_state and
         'postscan_output' in procfs_state,
         "pidof status 1 must be resolved through a complete, identity-checked procfs inventory before ABSENT")
+require('redsocks_validate_candidates' in state and
+        'redsocks_validate_candidates' in procfs_state and
+        'candidate_ids+=("$pid:$candidate_start")' in procfs_state and
+        'candidate_ids+=("$pid:$candidate_start")' in state and
+        'redsocks_read_identity "$pid"' in validate_candidates and
+        '[ "$redsocks_identity_start_time" = "$saved_start" ]' in validate_candidates and
+        'redsocks_pids=()' in validate_candidates and
+        'redsocks_identity_start=()' in validate_candidates and
+        'redsocks_pids=( "${verified_pids[@]}" )' in validate_candidates,
+        "both pidof and procfs paths must publish only complete post-scan PID/start-time revalidation")
+
 require(re.search(r"(?m)^[ \t]*command[ \t]+-v(?:[ \t]|$)", source) is None and
         "TEST_COMMAND_CALLS" in test and
         "command builtin" in test,
@@ -164,6 +176,7 @@ for marker in ("non-sticky Redsocks marker parent", "dangling Redsocks set-marke
                "PID reuse between TERM and KILL", "same-comm foreign executable",
                "Redsocks accepts exact configured executable path after unlink for safe stop",
                "Redsocks revalidates executable path after start-time check to reject execve races",
+               "Redsocks full-scan identity revalidation rejects PID reuse in pidof and procfs paths",
                "exclusive staging reservation rejects symlinks",
                "atomic config publication refuses destination symlink races"):
     require(marker in test, f"missing regression marker {marker}")

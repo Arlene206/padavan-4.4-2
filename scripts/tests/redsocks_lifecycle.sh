@@ -30,7 +30,7 @@ sync_test_proc() {
   local state start_time exe_target
   state=$(cat "$TEST_STATE")
   case "$state" in
-    running|stuck|replaced|false-negative-running)
+    running|stuck|replaced|false-negative-running|multi-running|false-negative-multi)
       start_time=4000
       [[ "$state" == replaced ]] && start_time=5000
       mkdir -p "$TEST_PROC_ROOT/12345"
@@ -42,8 +42,15 @@ sync_test_proc() {
         *) exe_target="$TEST_TMP/not-redsocks" ;;
       esac
       ln -s "$exe_target" "$TEST_PROC_ROOT/12345/exe"
+      if [[ "$state" == multi-running || "$state" == false-negative-multi ]]; then
+        mkdir -p "$TEST_PROC_ROOT/23456"
+        printf '%s\n' "23456 (redsocks) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 4100" > "$TEST_PROC_ROOT/23456/stat"
+        ln -s "$BINARY_PATH" "$TEST_PROC_ROOT/23456/exe"
+      else
+        rm -rf "$TEST_PROC_ROOT/23456"
+      fi
       ;;
-    *) rm -rf "$TEST_PROC_ROOT/12345" ;;
+    *) rm -rf "$TEST_PROC_ROOT/12345" "$TEST_PROC_ROOT/23456" ;;
   esac
 }
 pidof() {
@@ -51,7 +58,8 @@ pidof() {
   sync_test_proc
   case "$(cat "$TEST_STATE")" in
     running|stuck|replaced) echo 12345; return 0 ;;
-    false-negative-running) return 1 ;;
+    multi-running) echo "12345 23456"; return 0 ;;
+    false-negative-running|false-negative-multi) return 1 ;;
     error) return 2 ;;
     malformed) echo "12345 nope"; return 0 ;;
     empty-success) return 0 ;;
@@ -116,6 +124,12 @@ TEST_EXE_LINK_LOOKUPS="$TEST_TMP/exe-link-lookups"
 printf '0\n' > "$TEST_EXE_LINK_LOOKUPS"
 TEST_EXE_LINK_SWITCH_AFTER_FIRST=0
 readlink() {
+  if [[ "$#" == 1 && "$1" == "$RED_SOCKS_PROC_ROOT/23456/exe" &&
+        "${TEST_REUSE_DURING_FULL_SCAN:-0}" == 1 &&
+        ! -e "$TEST_FULL_SCAN_REUSE_TRIGGERED" ]]; then
+    : > "$TEST_FULL_SCAN_REUSE_TRIGGERED"
+    printf '%s\n' '12345 (redsocks) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 5000' > "$RED_SOCKS_PROC_ROOT/12345/stat"
+  fi
   if [[ "$#" == 1 && "$1" == "$RED_SOCKS_PROC_ROOT/12345/exe" &&
         "$TEST_EXE_LINK_SWITCH_AFTER_FIRST" == 1 ]]; then
     local lookup_count
@@ -167,7 +181,9 @@ reset() {
   TEST_SAVE_STATUS=0
   TEST_EXE_LINK_SWITCH_AFTER_FIRST=0
   printf '0\n' > "$TEST_EXE_LINK_LOOKUPS"
-  unset TEST_SLEEP_FAIL TEST_TERM_MODE TEST_KILL_MODE TEST_EXE_MODE TEST_REPLACE_AFTER_SLEEP
+  unset TEST_SLEEP_FAIL TEST_TERM_MODE TEST_KILL_MODE TEST_EXE_MODE TEST_REPLACE_AFTER_SLEEP TEST_REUSE_DURING_FULL_SCAN
+  TEST_FULL_SCAN_REUSE_TRIGGERED="$TEST_TMP/full-scan-reuse-triggered"
+  rm -f "$TEST_FULL_SCAN_REUSE_TRIGGERED"
   TEST_LAUNCH_STATUS=0
   TEST_LAUNCH_STATE=running
   TEST_READY_AFTER_SLEEP=0
@@ -206,6 +222,21 @@ func_stop || fail "procfs fallback did not find a live Redsocks process hidden b
 [[ "$(cat "$TEST_SIGNALS")" == "-TERM 12345" ]] || fail "procfs fallback did not signal the captured daemon"
 [[ "$(cat "$TEST_STATE")" == absent ]] || fail "procfs fallback stop did not observe final absence"
 echo "Redsocks procfs fallback catches pidof false-negative before stop: PASS"
+
+# A later candidate's executable lookup can recycle an earlier PID after its
+# first identity check. Both pidof and procfs-fallback paths must reject the
+# mixed-generation inventory and leave the public snapshot entirely empty.
+for mode in multi-running false-negative-multi; do
+  reset "$mode"
+  TEST_REUSE_DURING_FULL_SCAN=1
+  if redsocks_process_state; then scan_status=0; else scan_status=$?; fi
+  [[ "$scan_status" == 2 ]] || fail "full-scan PID reuse was accepted: $mode (status=$scan_status)"
+  [[ -e "$TEST_FULL_SCAN_REUSE_TRIGGERED" ]] || fail "later-PID reuse injection did not run: $mode"
+  grep -Fq '18 5000' "$TEST_PROC_ROOT/12345/stat" || fail "earlier PID generation was not replaced: $mode"
+  [[ "${#redsocks_pids[@]}" == 0 ]] || fail "UNKNOWN process snapshot exposed partial PIDs: $mode"
+  [[ "${#redsocks_identity_start[@]}" == 0 ]] || fail "UNKNOWN process snapshot exposed partial identities: $mode"
+done
+echo "Redsocks full-scan identity revalidation rejects PID reuse in pidof and procfs paths: PASS"
 
 # An unavailable procfs root cannot be treated as a complete empty inventory.
 reset absent

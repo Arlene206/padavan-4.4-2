@@ -1,3 +1,11 @@
+## 2026-12-08 — Revalidate Redsocks PID generations after complete process scan
+
+- Redsocks accepted PID/start_time matches one by one before later candidates had been inspected. A later executable lookup could recycle an earlier accepted PID, while the public snapshot still retained the earlier generation.
+- Stage candidate pairs privately and revalidate all captured identities after the complete pidof/procfs candidate scan. Publish only a complete verified set; return UNKNOWN with empty public arrays on extant generation changes or unreadable identities.
+- Add same-binary PID-reuse injection to both pidof-success and procfs-fallback regressions. Exact-head Redsocks CI pending at commit creation; no local or router validation claimed.
+
+---
+
 ## 2026-12-07 — Reject non-unicast IPv6 SIT tunnel addresses and 6rd prefixes
 
 - Reuse the shared IPv6 unicast policy in both 6IN4/6RD preflight and direct SIT startup. 6RD masks ignored host bits before classifying its canonical delegated prefix; invalid values are rejected before stopping the previous DHCPv6 client.

@@ -1,3 +1,12 @@
+## 2026-12-08 — Revalidate Redsocks PID generations after complete candidate enumeration
+
+- `redsocks_process_state()` validated pidof candidates independently, while `redsocks_procfs_state()` exposed candidates as it walked procfs. A later executable lookup could overlap reuse of an earlier PID, leaving a stale generation in the published process snapshot.
+- Both paths now stage candidate `PID:start_time` pairs privately and use a shared post-scan identity pass. The public PID and identity arrays are published only after every extant candidate still matches; changed/unreadable identities return UNKNOWN with no partial snapshot, while vanished/zombie candidates can be dropped.
+- Added deterministic late-PID reuse regressions for pidof-success and pidof-false-negative/procfs fallback: inspecting PID 23456's executable changes PID 12345's start_time and must force UNKNOWN with empty public arrays. The existing Redsocks lifecycle workflow already runs the source, test and checker on push/pull_request.
+- Parent main: `fc1cd4dc31c6b17c5847b73dc33f7305959a4ebc`. On that exact SHA, IAPP lifecycle #48017784661, Process inventory #48017784347, Process fail-closed umbrella #48017784704 and AI docs #48017784565 passed. XY-C1 #48017784405 remained in progress at last poll. Redsocks exact-head Actions pending at commit creation. No local shell, full firmware/TRX build or physical-router validation claimed.
+
+---
+
 ## 2026-12-08 — Revalidate Ralink IAPP PID generations after full procfs scan
 
 - `process_state()` previously appended each matching `PID:start_time` to the public `iapp_process_ids` while continuing to enumerate `/proc`. A later executable lookup could overlap reuse of an earlier PID, while an ensuing UNKNOWN return could leave a misleading partial list.

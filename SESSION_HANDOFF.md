@@ -2,13 +2,13 @@
 
 ## Current repository state
 
-- Parent main before this Ralink IAPP slice: 645b73f4d2613434f3173069d8b02842b4ce359e. The tree includes completed post-enumeration PID-generation fixes for AliyunDrive WebDAV, AdGuardHome, AliDDNS, DNS Forwarder, DDNSTO, Aria2, Transmission, Dropbear, FRP and iperf3.
+- Main before the current Redsocks slice: `fc1cd4dc31c6b17c5847b73dc33f7305959a4ebc`, which includes post-enumeration process-generation fixes for AliyunDrive WebDAV, AdGuardHome, AliDDNS, DNS Forwarder, DDNSTO, Aria2, Transmission, Dropbear, FRP, iperf3 and Ralink IAPP.
 - Develop on main only. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it. PR #1 remains closed/unmerged; review its unique patch for target OpenSSL/API compatibility before any port.
 - No local checkout is available in this session. Do not claim local shell tests, MIPS firmware builds, target runtime or router validation.
 
 ## Active task
 
-Continue the add-on daemon process-inventory audit: a PID accepted early in procfs enumeration must be revalidated after later entries are inspected, before any public snapshot can be trusted.
+Complete Redsocks post-scan PID-generation validation and exact-head CI, then continue with the next uncovered add-on process scanner from the newest exact-source inventory artifact.
 
 Completed source slices:
 - AliyunDrive WebDAV: `c35b308288592d75de2711989f9cd02e706c9e6b`, tests through `55d6e76f88ba18c9888f1b831852658f1130bd19`.
@@ -29,18 +29,25 @@ Current Ralink IAPP slice:
 
 After IAPP passes, continue from the Process lifecycle inventory artifact on SHA `645b73f4d2613434f3173069d8b02842b4ce359e`; inspect remaining add-on daemons (for example redsocks/adbyby) for a proven full-scan race. Do not repeat completed scanners.
 
+## Current Redsocks slice
+
+- `trunk/user/redsocks/redsocks.sh` previously published each validated PID/start_time immediately, so later pidof/procfs candidate inspection could recycle an earlier PID after its first check. Both pidof-success and procfs-fallback paths now stage candidate pairs and share a complete second identity pass before publishing.
+- Any extant changed/unreadable generation returns UNKNOWN with empty public PID arrays; only vanished/zombie candidates can be dropped. The regression deliberately changes PID 12345 while PID 23456's executable is inspected in both inventory paths and requires UNKNOWN with no partial arrays.
+- Existing `.github/workflows/redsocks-lifecycle.yml` includes the source, lifecycle test and checker for push/pull_request.
+
 ## Verification boundary
 
-- Exact iperf3 lifecycle #48016875477, Process inventory #48016875407, Process fail-closed #48016875221 and AI docs #48016875211 passed on `645b73f4d2613434f3173069d8b02842b4ce359e`.
-- XY-C1 #48016875675 on `645b73f4d2613434f3173069d8b02842b4ce359e` was `in_progress` (conclusion: `pending`) at this checkpoint. No L3 claim until Build, TRX verification and artifact upload all pass on the same current product-source SHA.
-- FRP exact lifecycle #48016634234, AI docs #48016633907 and Process inventory #48016633842 passed on `e85ec2f285a0cb18dd8fd4ba550204ee3c9d6b0d`.
-- This IAPP commit's lifecycle, Process inventory/fail-closed, AI docs and XY-C1 runs are pending at commit creation. No local IAPP shell execution, firmware build, target BusyBox/MIPS runtime or physical-router L4 was performed.
+- IAPP exact lifecycle #48017784661 passed on `fc1cd4dc31c6b17c5847b73dc33f7305959a4ebc`, including shell syntax, the complete PID-generation regression, header dependency checks and optional IAPP event-log host/MIPS compile.
+- Process lifecycle inventory #48017784347 (artifact #16147384085), process inventory/fail-closed umbrella #48017784704 and AI handoff documentation #48017784565 passed on exact IAPP SHA `fc1cd4dc31c6b17c5847b73dc33f7305959a4ebc`.
+- XY-C1 full firmware validation #48017784405 on that exact SHA was still `in_progress` at the latest poll. Do not claim L3 until the exact-SHA build, TRX verification and artifact upload all conclude successfully.
+- Redsocks lifecycle, process inventory/umbrella and AI docs are pending for the current source/test commit at commit creation; its existing workflow covers source, regression and checker on push/pull_request.
+- No local checkout or local shell run was available. No full firmware/TRX build or physical-router L4 is claimed except the optional IAPP event-log MIPS source compile performed by the IAPP workflow.
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and inspect exact-head push Actions for this IAPP commit: Ralink IAPP lifecycle, Process inventory, Process fail-closed, AI docs and XY-C1. Diagnose the first causal failure from its job log; PENDING is not PASS.
-2. If IAPP's exact lifecycle passes, continue the next proven scanner from the process inventory artifact (redsocks/adbyby are candidates) and add a deterministic late-PID reuse regression.
-3. Preserve the backup branch and UNKNOWN/fail-closed semantics.
+1. Fetch live main and inspect exact-head push Actions for the Redsocks source/test/checker commit: Redsocks lifecycle, Process inventory, Process fail-closed umbrella and AI docs; inspect job logs on any failure. Check XY-C1 only if the production-input detector schedules it.
+2. If Redsocks passes, inspect the inventory artifact generated for that exact SHA and continue with Adbyby: `adbyby_process_snapshot()` currently exposes matched PIDs during the pidof loop without a post-scan PID-generation recheck.
+3. Preserve the frozen backup and UNKNOWN/fail-closed semantics. Do not claim local, MIPS firmware image or router validation that has not been run.
 
 ## Mandatory handoff checkpoint
 
