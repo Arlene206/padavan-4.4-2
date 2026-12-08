@@ -1,3 +1,13 @@
+## 2026-12-08 — Harden UDPXY and UDPXREC PID-file lifecycle
+
+- Base main: `ed298171d34b3b8e7424a52d9754e0a4ad1044ce`; resulting commit: THIS COMMIT.
+- `make_pidfile()` followed symlinks, could block opening FIFOs, and truncated a path without validating the opened descriptor. UDPXY unconditionally unlinked the configured path after setup errors; UDPXREC cleaned up only on normal `record()` completion.
+- Added `O_NOFOLLOW|O_NONBLOCK|O_NOCTTY|O_CLOEXEC`, exclusive-create/fallback-open semantics, effective-owner/regular-file/single-link/no-group-or-world-write checks before lock/truncate, post-lock/path-inode revalidation and inode-checked rollback after partial writes.
+- Added `make_pidfile_with_stat()` while retaining the old API wrapper. UDPXY and UDPXREC now clean up only a successfully published inode; UDPXREC cleanup runs on every finalization path.
+- Added GNU89/ASan/UBSan policy cases for symlink/FIFO/nonregular/hardlink/mode/owner and replacement-file protection, expanded the production short-write test for partial-write rollback, and updated both source checkers/workflow path filters. Exact-head Actions pending at commit creation; no L3/L4 claim.
+
+---
+
 ## 2026-12-08 — Fix PPTPD stat-pointer source-contract matcher
 
 - Base main: `7f0d5740763f21dbcc7a721b7f0e655142437334`; resulting commit: THIS COMMIT.

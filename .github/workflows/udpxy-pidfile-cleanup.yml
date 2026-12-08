@@ -6,6 +6,9 @@ on:
     paths:
       - ".github/workflows/udpxy-pidfile-cleanup.yml"
       - "trunk/user/udpxy/src/util.c"
+      - "trunk/user/udpxy/src/util.h"
+      - "trunk/user/udpxy/src/udpxy.c"
+      - "trunk/user/udpxy/src/udpxrec.c"
       - "trunk/user/udpxy/src/udpxy_pidfile_policy.h"
       - "trunk/user/udpxy/src/test/udpxy_pidfile_policy.c"
       - "scripts/check_udpxy_pidfile_cleanup.py"
@@ -13,6 +16,9 @@ on:
     paths:
       - ".github/workflows/udpxy-pidfile-cleanup.yml"
       - "trunk/user/udpxy/src/util.c"
+      - "trunk/user/udpxy/src/util.h"
+      - "trunk/user/udpxy/src/udpxy.c"
+      - "trunk/user/udpxy/src/udpxrec.c"
       - "trunk/user/udpxy/src/udpxy_pidfile_policy.h"
       - "trunk/user/udpxy/src/test/udpxy_pidfile_policy.c"
       - "scripts/check_udpxy_pidfile_cleanup.py"

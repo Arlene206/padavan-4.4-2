@@ -6,12 +6,16 @@ on:
     paths:
       - ".github/workflows/udpxy-pidfile-write.yml"
       - "trunk/user/udpxy/src/util.c"
+      - "trunk/user/udpxy/src/util.h"
+      - "trunk/user/udpxy/src/udpxy_pidfile_policy.h"
       - "trunk/user/udpxy/src/test/udpxy_pidfile_write.c"
       - "scripts/check_udpxy_pidfile_write.py"
   pull_request:
     paths:
       - ".github/workflows/udpxy-pidfile-write.yml"
       - "trunk/user/udpxy/src/util.c"
+      - "trunk/user/udpxy/src/util.h"
+      - "trunk/user/udpxy/src/udpxy_pidfile_policy.h"
       - "trunk/user/udpxy/src/test/udpxy_pidfile_write.c"
       - "scripts/check_udpxy_pidfile_write.py"
 

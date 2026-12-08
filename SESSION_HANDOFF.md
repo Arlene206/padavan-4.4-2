@@ -2,19 +2,19 @@
 
 ## Current repository state
 
-- Main at start of this slice: `7f0d5740763f21dbcc7a721b7f0e655142437334`. PPTPD now rolls back partial PID-file publication by inode identity and terminates the optional BCRELAY child when PID-file startup fails, while retaining the primary PID-file error.
-- Exact-head PoPToP #48065697566 on `7f0d574`: GNU89/ASan/UBSan policy regression PASS; integration checker failed at the PID-file hard-link assertion because the policy helper receives `struct stat *st` and the checker incorrectly searched for `st.st_nlink` instead of `st->st_nlink`. Fix is checker-only; no production/test failure was reported.
-- Exact-head Process inventory #48065697373 and AI docs #48065697452 PASS. MiniUPnP select #48065697277, UDP #48065697239, NFQUEUE #48065697279, 802.1x #48065697468 and PoPToP control signal #48065697485 PASS. XY-C1 #48065697481 completed all host policy checks but skipped Build XY-C1/TRX/artifact because no firmware production inputs changed; this is host-only, not L3. NVRAM #48065697671 was still running at last poll.
-- BusyBox inode-trust change on parent `b4103a5`: host regression #48065267149, Process inventory #48065267214, AI docs #48065267308 and companion select/UDP/NFQUEUE/802.1x/HTTPD/USB checks PASS. Its NVRAM run #48065267291 was cancelled when a newer run superseded it.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807` and must not be modified. Develop on `main` only. No firmware L3 build or physical-router L4 validation is claimed.
+- Main at start of this slice: `ed298171d34b3b8e7424a52d9754e0a4ad1044ce`. PPTPD partial PID-file rollback and BCRELAY cleanup on PID-file startup failure are committed; exact-head PoPToP PID-file workflow #48066144869 PASS.
+- Exact-head AI docs #48066144975, HTTPD #48066144938, 802.1x #48066144949, MiniUPnP select #48066144879, UDP #48066144932 and NFQUEUE #48066145034 passed on `ed29817`.
+- Exact-head UDpxy source inspection found `make_pidfile()` followed symlinks, could block on FIFOs, and truncated without validating the opened descriptor. UDPXY's unconditional exit unlink could remove an unowned/replaced path; UDPXREC only unlinked on normal recording completion, leaving stale PID files after later setup failures.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it. No firmware L3 build or physical-router L4 validation is claimed.
 
 ## Active task
 
-Correct the PPTPD stat-pointer checker, then audit UDpxy PID-file handling.
+Harden UDPXY and UDPXREC PID-file creation and cleanup.
 
-- The host C regression already passed. The source-contract checker used dot-member syntax for a `struct stat *`, even though production correctly accesses `st->st_nlink`; replace the matcher with pointer syntax and re-run exact-head PPTPD Actions.
-- Next source candidate: `trunk/user/udpxy/src/udpxy.c` and `udpxrec.c`. Inspect `set_pidfile()` / `make_pidfile()`, open flags, descriptor validation, partial-write behavior and cleanup-on-failure; only implement a concrete unsafe path with a focused regression.
-- First next action: inspect exact-head PPTPD policy and integration steps, and current NVRAM/XY-C1 statuses. Do not infer L3/L4 from host tests.
+- Added no-follow/nonblocking/no-controlling-terminal/cloexec opens, exclusive-create/fallback-open semantics, effective-owner/regular-file/single-link/no-group-or-world-write validation before lock/truncate, post-lock/path-inode revalidation, inode-checked rollback after partial writes and ownership-gated shutdown cleanup.
+- Retained the three-argument `make_pidfile()` API as a wrapper around `make_pidfile_with_stat()`. Both applications retain the opened inode identity; UDPXREC cleanup now runs in common finalization.
+- GNU89/ASan/UBSan policy tests cover symlink/FIFO/nonregular/hardlink/mode/owner and replacement-inode cases; the production write test covers partial-write rollback and preservation of symlink referents/hardlinked files. Static contracts pin both frontend lifecycle paths.
+- First next action: inspect exact-head UDPXY cleanup/write Actions and cross-check production build results; repair failures before the next process-lifecycle slice. Do not claim L3/L4 from host-only tests.
 
 
 Completed source slices:

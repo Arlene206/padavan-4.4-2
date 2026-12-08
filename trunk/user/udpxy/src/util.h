@@ -22,6 +22,7 @@
 #define UTILH_UDPXY_200712181853
 
 #include <sys/types.h>
+#include <sys/stat.h>
 #include <stdio.h>
 
 struct timeval;
@@ -60,6 +61,10 @@ mperror( FILE* fp, int err, const char* format, ... );
  */
 int
 make_pidfile( const char* fpath, pid_t pid, FILE* log );
+
+int
+make_pidfile_with_stat( const char* fpath, pid_t pid, FILE* log,
+                        struct stat* opened_stat );
 
 
 /* write path to application's pidfile into the the buffer

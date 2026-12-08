@@ -66,6 +66,7 @@
 #include "udpxy_waitpid_retry_policy.h"
 #include "udpxy_http_request_buffer_policy.h"
 #include "udpxy_wait_children_policy.h"
+#include "udpxy_pidfile_policy.h"
 
 /* external globals */
 
@@ -1272,7 +1273,8 @@ int
 udpxy_main( int argc, char* const argv[] )
 {
     int rc = 0, ch = 0, port = -1,
-        custom_log = 0, no_daemon = 0;
+        custom_log = 0, no_daemon = 0, pidfile_owned = 0;
+    struct stat pidfile_stat;
 
     char ipaddr[IPADDR_STR_SIZE] = "\0",
          mcast_addr[IPADDR_STR_SIZE] = "\0";
@@ -1504,8 +1506,10 @@ udpxy_main( int argc, char* const argv[] )
                 rc = ERR_INTERNAL; break;
             }
 
-            if( 0 != (rc = make_pidfile( pidfile, getpid(), g_flog )) )
+            if( 0 != (rc = make_pidfile_with_stat(
+                            pidfile, getpid(), g_flog, &pidfile_stat )) )
                 break;
+            pidfile_owned = 1;
         }
 
         qact.sa_handler = handle_quitsigs;
@@ -1549,10 +1553,10 @@ udpxy_main( int argc, char* const argv[] )
         TRACE( printcmdln( g_flog, g_app_info, argc, argv ) );
     } while(0);
 
-    if( '\0' != pidfile[0] ) {
-        if( -1 == unlink(pidfile) ) {
-            mperror( g_flog, errno, "unlink [%s]", pidfile );
-        }
+    if( pidfile_owned ) {
+        if( 0 != udpxy_pidfile_unlink_if_same(
+                    pidfile, pidfile_stat.st_dev, pidfile_stat.st_ino ) )
+            mperror( g_flog, errno, "unlink owned pidfile [%s]", pidfile );
     }
 
     if( g_flog && (stderr != g_flog) ) {

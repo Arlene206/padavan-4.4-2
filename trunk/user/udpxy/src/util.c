@@ -292,68 +292,120 @@ wlock_file( int fd )
 /* create and lock file with process's ID
  */
 int
-make_pidfile( const char* fpath, pid_t pid, FILE* log )
+make_pidfile_with_stat( const char* fpath, pid_t pid, FILE* log,
+                        struct stat* created_stat )
 {
-    int fd = -1, rc = 0, n = -1;
+    int fd = -1, rc = EXIT_FAILURE, n = -1;
+    int created_by_us = 0, have_stat = 0, lock_acquired = 0;
+    int did_truncate = 0, saved_errno = 0;
     ssize_t nwr = -1;
-
+    struct stat opened_stat;
     #define LLONG_MAX_DIGITS 21
     char buf[ LLONG_MAX_DIGITS + 1 ];
-
     mode_t fmode = S_IRUSR | S_IWUSR | S_IRGRP | S_IROTH;
+    int open_flags = udpxy_pidfile_open_flags();
 
-    assert( (NULL != fpath) && pid );
-
-    errno = 0;
-    do {
-        fd = open( fpath, O_CREAT | O_WRONLY | O_NOCTTY, fmode );
-        if( -1 == fd ) {
-            mperror(log, errno, "make_pidfile - open");
-            rc = EXIT_FAILURE;
-            break;
-        }
-
-        rc = wlock_file( fd );
-        if( 0 != rc ) {
-            if( (EACCES == errno) || (EAGAIN == errno) ) {
-                (void) fprintf( stderr, "File [%s] is locked "
-                    "(another instance of daemon must be running)\n",
-                    fpath );
-                exit(EXIT_FAILURE);
-            }
-
-            mperror(log, errno, "wlock_file");
-            break;
-        }
-
-        rc = ftruncate( fd, 0 );
-        if( 0 != rc ) {
-            mperror(log, errno, "make_pidfile - ftruncate");
-            break;
-        }
-
-        n = snprintf( buf, sizeof(buf) - 1, "%d", pid );
-        if( n < 0 ) {
-            mperror(log, errno, "make_pidfile - snprintf");
-            rc = EXIT_FAILURE;
-            break;
-        }
-
-        nwr = write_buf( fd, buf, n, NULL );
-        if( (ssize_t)n != nwr ) {
-            if (nwr >= 0) errno = EIO;
-            mperror( log, errno, "make_pidfile - write");
-            rc = EXIT_FAILURE;
-            break;
-        }
-
-    } while(0);
-
-    if( udpxy_pidfile_close_on_error(rc, fd) ) {
-        (void)close( fd );
+    if (!fpath || !fpath[0] || pid <= 1) {
+        errno = EINVAL;
+        return EXIT_FAILURE;
     }
 
-    return rc;
+    /* Exclusive creation identifies files created by this invocation. */
+    fd = open(fpath, open_flags | O_CREAT | O_EXCL, fmode);
+    if (fd >= 0)
+        created_by_us = 1;
+    else if (errno == EEXIST)
+        fd = open(fpath, open_flags);
+
+    if (fd < 0) {
+        saved_errno = errno ? errno : EIO;
+        mperror(log, saved_errno, "make_pidfile - open");
+        errno = saved_errno;
+        return EXIT_FAILURE;
+    }
+
+    if (fstat(fd, &opened_stat) != 0) {
+        saved_errno = errno ? errno : EIO;
+        mperror(log, saved_errno, "make_pidfile - fstat");
+        goto failed;
+    }
+    have_stat = 1;
+    if (udpxy_pidfile_stat_is_safe(&opened_stat, geteuid()) != 0) {
+        saved_errno = errno ? errno : EIO;
+        mperror(log, saved_errno, "make_pidfile - unsafe target");
+        goto failed;
+    }
+
+    rc = wlock_file(fd);
+    if (rc != 0) {
+        saved_errno = errno ? errno : EIO;
+        if (saved_errno == EACCES || saved_errno == EAGAIN)
+            (void)fprintf(stderr, "File [%s] is locked (another instance of daemon must be running)\n", fpath);
+        else
+            mperror(log, saved_errno, "wlock_file");
+        goto failed;
+    }
+    lock_acquired = 1;
+
+    /* Revalidate after locking and immediately before destructive truncation. */
+    if (fstat(fd, &opened_stat) != 0) {
+        saved_errno = errno ? errno : EIO;
+        mperror(log, saved_errno, "make_pidfile - revalidate descriptor");
+        goto failed;
+    }
+    if (udpxy_pidfile_stat_is_safe(&opened_stat, geteuid()) != 0) {
+        saved_errno = errno ? errno : EIO;
+        mperror(log, saved_errno, "make_pidfile - revalidate policy");
+        goto failed;
+    }
+    if (udpxy_pidfile_path_is_same(fpath, opened_stat.st_dev, opened_stat.st_ino) != 0) {
+        saved_errno = errno ? errno : ESTALE;
+        mperror(log, saved_errno, "make_pidfile - pathname changed");
+        goto failed;
+    }
+
+    if (ftruncate(fd, 0) != 0) {
+        saved_errno = errno ? errno : EIO;
+        mperror(log, saved_errno, "make_pidfile - ftruncate");
+        goto failed;
+    }
+    did_truncate = 1;
+
+    n = snprintf(buf, sizeof(buf), "%d", (int)pid);
+    if (n <= 0 || (size_t)n >= sizeof(buf)) {
+        saved_errno = EOVERFLOW;
+        mperror(log, saved_errno, "make_pidfile - snprintf");
+        goto failed;
+    }
+
+    nwr = write_buf(fd, buf, n, NULL);
+    if (nwr != (ssize_t)n) {
+        saved_errno = (nwr >= 0 || errno == 0) ? EIO : errno;
+        mperror(log, saved_errno, "make_pidfile - write");
+        goto failed;
+    }
+
+    if (created_stat)
+        *created_stat = opened_stat;
+    /* Keep fd open: its fcntl write lock protects the PID file for daemon life. */
+    return 0;
+
+failed:
+    rc = EXIT_FAILURE;
+    if (!saved_errno)
+        saved_errno = errno ? errno : EIO;
+    if (have_stat && (did_truncate || (created_by_us && lock_acquired)))
+        (void)udpxy_pidfile_unlink_if_same(fpath, opened_stat.st_dev, opened_stat.st_ino);
+    if (udpxy_pidfile_close_on_error(rc, fd))
+        (void)close(fd);
+    errno = saved_errno;
+    return EXIT_FAILURE;
+}
+
+int
+make_pidfile(const char* fpath, pid_t pid, FILE* log)
+{
+    return make_pidfile_with_stat(fpath, pid, log, NULL);
 }
 
 

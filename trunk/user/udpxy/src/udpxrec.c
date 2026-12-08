@@ -51,6 +51,7 @@
 #include "mtrace.h"
 #include "netop.h"
 #include "udpxy_fd_presence_policy.h"
+#include "udpxy_pidfile_policy.h"
 #include "ifaddr.h"
 
 
@@ -572,6 +573,8 @@ extern int udpxrec_main( int argc, char* const argv[] );
 int udpxrec_main( int argc, char* const argv[] )
 {
     int rc = 0, ch = 0, custom_log = 0, no_daemon = 0;
+    int pidfile_owned = 0;
+    struct stat pidfile_stat;
     static const char OPTMASK[] = "vb:e:M:p:B:n:m:l:c:s:i:R:u:T";
     time_t now = time(NULL);
     char now_buf[ 32 ] = {0}, sel_buf[ 32 ] = {0}, app_finfo[80] = {0};
@@ -841,8 +844,10 @@ int udpxrec_main( int argc, char* const argv[] )
         } /* 0 == geteuid() */
 
         if( NULL != g_recopt.pidfile ) {
-            rc = make_pidfile( g_recopt.pidfile, getpid(), g_flog );
+            rc = make_pidfile_with_stat( g_recopt.pidfile, getpid(), g_flog,
+                                          &pidfile_stat );
             if( 0 != rc ) break;
+            pidfile_owned = 1;
         }
 
         (void) set_nice( g_recopt.nice_incr, g_flog );
@@ -863,13 +868,17 @@ int udpxrec_main( int argc, char* const argv[] )
 
         rc = record();
 
-        if( NULL != g_recopt.pidfile ) {
-            if( -1 == unlink(g_recopt.pidfile) ) {
-                mperror( g_flog, errno, "unlink [%s]", g_recopt.pidfile );
-            }
-        }
+
     }
     while(0);
+    if( pidfile_owned ) {
+        if( 0 != udpxy_pidfile_unlink_if_same(
+                    g_recopt.pidfile, pidfile_stat.st_dev, pidfile_stat.st_ino ) )
+            mperror( g_flog, errno, "unlink owned pidfile [%s]",
+                     g_recopt.pidfile );
+    }
+
+
 
     if( g_flog ) {
         (void)tmfprintf( g_flog, "%s is exiting with rc=[%d]\n",
