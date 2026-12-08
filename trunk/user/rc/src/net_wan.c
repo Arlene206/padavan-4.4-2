@@ -7831,7 +7831,8 @@ control_dhcp_routes(char *owner,
 				    parsed_bits < 0 || parsed_bits > 32 ||
 				    !gateway || !*gateway ||
 				    !dhcp_lease_route_destination_is_valid(ipaddr, (unsigned int)parsed_bits) ||
-				    !dhcp_lease_ipv4_is_valid(gateway))
+				    !dhcp_lease_classless_route_next_hop_is_valid(
+					    gateway, (unsigned int)parsed_bits))
 					continue;
 				/* LAN /0 is managed by its dedicated gateway transaction. */
 				if (dhcp_lease_classless_route_is_lan_default(

@@ -31,6 +31,18 @@ dhcp_lease_ipv4_gateway_is_valid(const char *value)
 	return wan_ipv4_literal_is_usable_unicast(value);
 }
 
+/* RFC3442 uses 0.0.0.0 to identify a destination directly attached to
+ * the link. It is valid only for non-default classless routes; it is not
+ * a usable Router option or a legacy option-33 next hop. */
+static inline int
+dhcp_lease_classless_route_next_hop_is_valid(const char *gateway,
+                                             unsigned int prefix_length)
+{
+	if (gateway && strcmp(gateway, "0.0.0.0") == 0)
+		return prefix_length > 0U && prefix_length <= 32U;
+	return dhcp_lease_ipv4_gateway_is_valid(gateway);
+}
+
 /* Reject truncation of corrupt prior lease values into other IPv4 addresses. */
 static inline int
 dhcp_lease_text_fits_buffer(const char *value, size_t buffer_size)
@@ -1053,7 +1065,7 @@ dhcp_lease_classless_route_list_is_valid(const char *value,
 			&cursor, gateway, sizeof(gateway));
 		if (status != 1 ||
 		    !dhcp_lease_route_destination_is_valid(destination_prefix, bits) ||
-		    !dhcp_lease_ipv4_gateway_is_valid(gateway))
+		    !dhcp_lease_classless_route_next_hop_is_valid(gateway, bits))
 			return 0;
 		if (++count > max_routes)
 			return 0;

@@ -1190,6 +1190,15 @@ test_dhcp_gateway_options_require_unicast_next_hops(void)
 		"192.0.2.0/24 224.0.0.1", 128U, 1));
 	assert(dhcp_lease_classless_route_list_is_valid(
 		"0.0.0.0/0 169.254.10.1", 128U, 1));
+	/* RFC3442 permits a zero next hop for directly connected subnets. */
+	assert(dhcp_lease_classless_route_list_is_valid(
+		"192.0.2.0/24 0.0.0.0", 128U, 1));
+	assert(dhcp_lease_classless_route_list_is_valid(
+		"10.0.0.0/8 0.0.0.0", 128U, 1));
+	assert(!dhcp_lease_classless_route_list_is_valid(
+		"0.0.0.0/0 0.0.0.0", 128U, 1));
+	assert(!dhcp_lease_legacy_route_list_is_valid(
+		"192.0.2.0/24 0.0.0.0", 128U, 1));
 
 	strcpy(gateway, "192.0.2.99");
 	assert(dhcp_lease_classless_default_gateway(
