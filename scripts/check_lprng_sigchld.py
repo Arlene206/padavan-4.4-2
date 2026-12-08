@@ -674,7 +674,12 @@ assert main_body.index("lpd_process_pending_children();", loop_start) < main_bod
     "lpd_process_pending_remove();", loop_start)
 fork_marker = main_body.index("lpd_worker_fork_pending = 1;")
 reservation_publish = main_body.index("lpd_printer_reservation_publish(")
-reservation_failure = main_body.index("if (lpd_printer_reservation_publish(", reservation_publish)
+# The if-condition starts before its callee token. Locate that exact condition
+# backwards from the call instead of searching forward from inside the token.
+reservation_failure = main_body.rfind(
+    "if (lpd_printer_reservation_publish(", 0, reservation_publish
+)
+assert reservation_failure >= 0
 reservation_failure_clear = main_body.index("lpd_worker_fork_pending = 0;", reservation_failure)
 reservation_pending_clear = main_body.index("lpd_sigusr2_pending = 0;", reservation_failure)
 fork_call = main_body.index("childpid = fork();", reservation_publish)

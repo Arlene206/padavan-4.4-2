@@ -2,26 +2,26 @@
 
 ## Current repository state
 
-- Active branch: `main`; source/test baseline before this correction: `f0061c566873a0150fef52dca65ff233ae2568ba`.
+- Active branch: `main`; current source/test baseline: `d2a4df02c12077e5e78a6a4dacbefe76d2b59734`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only. Develop only on `main`.
-- Current source slice moves the LPD deferred-SIGUSR2 marker before `lpd_printer_reservation_publish()`, so the latch covers the busy reservation, unlock, fork and PID/start_time capture. The handler uses an async-safe action classifier to defer during that entire interval and only signal an already-published direct child outside it.
-- Exact-head regression #48128647654 on `f0061c566873a0150fef52dca65ff233ae2568ba` failed before executing C tests: `lpd_child_reap_policy.c:202` had a leftover standalone block after the previous test function was renamed. THIS COMMIT removes that orphaned block and moves its two policy assertions into the new test; production source and assertions remain unchanged.
-- Parent AI handoff contract #48128647780 PASS. At last poll XY-C1 #48128647601, process inventory #48128647660, process fail-closed #48128647765 and NVRAM #48128647922 were IN_PROGRESS. No current-source L3 or L4 result is claimed.
-- Frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`. Previous LPRng include-order fix remains in main: `lp.h` precedes `child.h` to provide portable typedefs.
-- L3 firmware/TRX validation remains NOT VERIFIED until exact-head XY-C1 build and output checks pass. L4 physical-router validation remains NOT VERIFIED.
+- The active source fix defers SIGUSR2 from before `lpd_printer_reservation_publish()` through unlock, fork and worker PID/start_time capture. Deferred cancellation is replayed in the main loop after SIGCHLD reaping and exact PID-generation validation.
+- The test declaration issue on parent `f0061c566873a0150fef52dca65ff233ae2568ba` was corrected in `d2a4df02c12077e5e78a6a4dacbefe76d2b59734`. Its exact-head LPRng run #48129138080 passed GNU89 compile and all preceding host policy tests, then failed in `scripts/check_lprng_sigchld.py:677`: the source checker searched for the `if (lpd_printer_reservation_publish(` prefix after the callee token, so `str.index` could not find it. The current checker repair locates the condition before its call token.
+- Exact-head XY-C1 #48129138433, process inventory #48129138149, NVRAM #48129138181 and AI handoff #48129138160 were still running at the last poll. L3 remains NOT VERIFIED; L4 remains NOT VERIFIED.
+- Frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`. The earlier LPRng include-order fix remains in main: `lp.h` precedes `child.h` to provide portable typedefs.
+- No local full MIPS cross-build was available. Do not infer firmware L3 or physical-router L4 without exact-source evidence.
 
-## Active task — LPD SIGUSR2 cancellation during reservation and worker publication
+## Active task — Repair LPRng reservation-order source checker
 
-- The follow-up fix on parent `a9956bec5a30d0d5332b8071e0b3b067ddb2f88a` identified a second hole: the previous signal marker began only after reservation publication and unlock. A cancellation after NVRAM busy became visible but before the marker could be dropped.
-- The marker is now set immediately before `lpd_printer_reservation_publish()`. It spans reservation publication, unlock, fork and worker PID/start_time capture. During the interval the SIGUSR2 handler latches instead of killing an unpublished PID. The parent main loop reaps first, then validates the generation before replaying SIGKILL.
-- Failed reservation and failed fork paths clear both marker and latch; the child clears inherited private copies. The signal action classifier is pure and does not perform non-async-safe work in the handler.
-- Exact-head LPRng regression #48128647654 failed to compile due to a leftover standalone test block. THIS COMMIT merges its still-required PID-zero/published-generation assertions into the new admission-window test. Re-run the exact-head GNU89 ASan/UBSan regression and source checker before treating this slice as validated.
-- Do not revisit disabled `#ifdef REMOVE` status/control functions or the unlinked `lpd_lisa.c`. The reviewed inventory artifact #16197257696 applies only to source SHA `44a5427a90b2379571fad4997c23f592b8ce8058` and is lexical, not runtime proof.
+- The production fix on `d2a4df02c12077e5e78a6a4dacbefe76d2b59734` keeps the deferred SIGUSR2 marker active before reservation publication and through fork/PID generation capture. The handler is async-safe; replay happens in the main loop after child reaping and process-generation validation.
+- Exact-head LPRng run #48129138080 compiled and ran the GNU89 ASan/UBSan reaper, PID-file, read-length, socket, printer, child-wait, child-identity, busy-session, queue-name, printer-status, file-transfer, lock, printer-fd, printer-lock and reservation tests successfully.
+- The same run then failed in `check_lprng_sigchld.py:677`: `reservation_publish` points at the callee identifier, but the checker tried to find the enclosing `if (...)` prefix after that identifier. The repair now uses a bounded backwards search to locate the condition before the callee; the remaining ordering assertions stay intact.
+- Next: inspect exact-head LPRng run for the checker fix and use the job log if another locator/assertion fails. Do not treat the production slice as validated until the source checker also passes.
 
 ## Verification boundary
 
-- Parent SHA `f0061c566873a0150fef52dca65ff233ae2568ba`: AI handoff contract #48128647780 PASS; LPRng SIGCHLD #48128647654 FAIL at C compilation line 202 (fixed in THIS COMMIT). XY-C1 #48128647601, inventory #48128647660, process fail-closed #48128647765 and NVRAM #48128647922 were in progress at last poll.
-- No full MIPS cross-build was run locally. L3 remains NOT VERIFIED; L4 remains NOT VERIFIED.
+- Parent SHA `f0061c566873a0150fef52dca65ff233ae2568ba`: AI handoff #48128647780 PASS; LPRng #48128647654 failed at initial C compile (repaired in descendant `d2a4df0`).
+- Exact SHA `d2a4df02c12077e5e78a6a4dacbefe76d2b59734`: LPRng #48129138080 passed all GNU89 host tests but failed at source-checker condition lookup (fixed in THIS COMMIT). AI handoff #48129138160, XY-C1 #48129138433, inventory #48129138149 and NVRAM #48129138181 were in progress at last poll.
+- No local full MIPS cross-build was run. L3 remains NOT VERIFIED; L4 remains NOT VERIFIED.
 
 Completed source slices:
 - AliyunDrive WebDAV: `c35b308288592d75de2711989f9cd02e706c9e6b`, tests through `55d6e76f88ba18c9888f1b831852658f1130bd19`.
@@ -265,10 +265,10 @@ The process scanner audit has since advanced through Redsocks and into Adbyby. T
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and inspect the exact-head LPRng SIGCHLD regression for the deferred-SIGUSR2 worker-publication slice. Fix any real failure using the exact job log; do not infer PASS from parent SHA runs.
-2. Inspect exact-head XY-C1 for the same SHA, specifically `lpd.o` compilation and TRX verification. L3 remains NOT VERIFIED until both pass; L4 remains NOT VERIFIED without physical-router evidence.
-3. Continue the active LPRng lifecycle audit in non-`#ifdef REMOVE` code, using the already-reviewed inventory artifact #16197257696 only as a lexical guide. Do not revisit the excluded `lpd_lisa.c` or disabled queue-control paths.
-4. Keep the frozen backup untouched and use complete-tree, one-commit, non-forced expected-SHA main updates. Refresh the handoff only when exact-head evidence or the resumable task materially changes.
+1. Fetch live `main` and inspect the exact-head LPRng SIGCHLD run for this source-checker locator repair. GNU89 tests passed on parent `d2a4df02c12077e5e78a6a4dacbefe76d2b59734`; confirm the corrected integration checker succeeds.
+2. Poll XY-C1, Process inventory and NVRAM Actions for the same exact SHA. L3 requires Build, TRX verification and artifact upload on one SHA; L4 remains NOT VERIFIED without hardware testing.
+3. Continue source work only after LPRng integration turns green. Do not revisit disabled `#ifdef REMOVE` paths or the unlinked legacy `lpd_lisa.c`.
+4. Preserve the frozen backup. Use complete-tree atomic commits and non-forced expected-SHA main updates.
 
 
 ## Mandatory handoff checkpoint

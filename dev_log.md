@@ -1,3 +1,12 @@
+## 2026-12-08 — Fix LPRng source-checker reservation condition lookup
+
+- Parent main: `d2a4df02c12077e5e78a6a4dacbefe76d2b59734`; exact-head LPRng run #48129138080 passed the GNU89 ASan/UBSan child-reaper regression and all preceding LPRng host policy and source checks, then failed in `scripts/check_lprng_sigchld.py:677`.
+- The checker located the `lpd_printer_reservation_publish(` callee and then searched forward for the enclosing `if (` prefix. That prefix necessarily occurs before the callee, so the lookup raised `ValueError` although production code and all prior host tests passed.
+- Changed only the source-checker locator to find the enclosing reservation condition with a bounded backwards search; retained all marker-before-publication, failure cleanup, unlock-before-fork and identity-publication ordering assertions.
+- The corrected checker, handoff and Actions for the resulting commit require exact-head validation. XY-C1 L3 and physical-router L4 remain NOT VERIFIED.
+
+---
+
 ## 2026-12-08 — Repair LPRng deferred-cancellation regression function boundary
 
 - Parent main: `f0061c566873a0150fef52dca65ff233ae2568ba`; resulting test/handoff/log commit: THIS COMMIT.
