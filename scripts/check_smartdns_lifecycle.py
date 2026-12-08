@@ -62,8 +62,20 @@ assert 'Adbyby process inventory errors preserve DNS ownership' in test
 assert '[ -z "$_smartdns_pid_output" ] || return 2' in process_state
 assert "smartdns_process_scan_procfs()" in helper
 assert "smartdns_process_scan_procfs" in process_state
-assert 'smartdns_process_identity "$_smartdns_scan_pid"' in helper
+process_scan = body(helper, 'smartdns_process_scan_procfs()\\n{', '\\n}\\n\\n# pidof supplies candidates')
+scan_first_identity = process_scan.index('smartdns_process_identity "$_smartdns_scan_pid"')
+scan_recheck_identity = process_scan.index('smartdns_process_identity "$_smartdns_recheck_pid"')
+scan_publish = process_scan.index('smartdns_process_ids=$_smartdns_verified_ids')
+assert '_smartdns_scan_candidates=' in process_scan
+assert '_smartdns_scan_candidates="$_smartdns_scan_candidates' in process_scan
+assert scan_first_identity < scan_recheck_identity < scan_publish
+assert '[ "$_smartdns_recheck_start" = "$_smartdns_saved_start" ] || return 2' in process_scan
+assert '[ -d "$_smartdns_scan_root/$_smartdns_recheck_pid" ] || continue' in process_scan
+assert 'return 2' in process_scan[scan_recheck_identity:scan_publish]
+assert '_smartdns_verified_ids=' in process_scan and '_smartdns_verified_pids=' in process_scan
 assert "procfs finds exact SmartDNS omitted beside a pidof impostor" in test
+assert "SmartDNS full-scan PID generation revalidation blocks mixed snapshots" in test
+assert 'SMARTDNS_FULL_SCAN_REUSE_TRIGGER' in test
 
 assert 'wc -l < "$_smartdns_proc_dir/cmdline"' in process_identity
 assert 'case "$_smartdns_cmdline_lf_count" in' in process_identity

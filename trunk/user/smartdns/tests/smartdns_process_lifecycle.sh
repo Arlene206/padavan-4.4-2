@@ -197,6 +197,39 @@ expect_smartdns_state 0 "procfs finds exact SmartDNS omitted beside a pidof impo
 [ "$smartdns_process_ids" = "2352:12352" ] || fail "procfs inventory omitted the exact SmartDNS PID"
 rm -rf "$SMARTDNS_PROC_ROOT/2352" "$SMARTDNS_PROC_ROOT/2353"
 
+# Inspecting a later SmartDNS PID can overlap reuse of an earlier candidate.
+# The full-scan identity pass must reject the mixed generation set without
+# publishing the first PID as a partial RUNNING snapshot.
+create_smartdns_proc 2355 "$smartdns_Bin" "$smartdns_Conf" "" 12355
+create_smartdns_proc 2356 "$smartdns_Bin" "$smartdns_Conf" "" 12356
+PIDOF_STATUS=0; PIDOF_OUTPUT="2355 2356"
+SMARTDNS_FULL_SCAN_REUSE_TRIGGER="$tmpdir/smartdns-full-scan-reuse-trigger"
+smartdns_process_executable_matches()
+{
+    [ "$#" -eq 2 ] || return 2
+    if [ "$1" -ef "$2" ]; then
+        if [ "$1" = "$SMARTDNS_PROC_ROOT/2356/exe" ] &&
+           [ ! -e "$SMARTDNS_FULL_SCAN_REUSE_TRIGGER" ]; then
+            : > "$SMARTDNS_FULL_SCAN_REUSE_TRIGGER"
+            write_proc_stat 2355 smartdns 22355
+            rm -f "$SMARTDNS_PROC_ROOT/2355/exe"
+            ln -s "$SMARTDNS_IMPOSTOR" "$SMARTDNS_PROC_ROOT/2355/exe"
+        fi
+        return 0
+    fi
+    return 1
+}
+expect_smartdns_state 2 "late candidate PID reuse makes the full SmartDNS scan UNKNOWN"
+[ -e "$SMARTDNS_FULL_SCAN_REUSE_TRIGGER" ] || fail "late candidate PID reuse was not injected"
+[ "$(smartdns_read_process_start_time 2355)" = 22355 ] || fail "earlier SmartDNS PID generation was not replaced"
+[ "$SMARTDNS_PROC_ROOT/2355/exe" -ef "$SMARTDNS_IMPOSTOR" ] || fail "earlier SmartDNS PID executable was not replaced"
+[ -z "$smartdns_process_ids" ] || fail "UNKNOWN full scan published a partial identity snapshot: $smartdns_process_ids"
+[ -z "$smartdns_process_pids" ] || fail "UNKNOWN full scan published a partial PID snapshot: $smartdns_process_pids"
+unset -f smartdns_process_executable_matches
+. "$SMARTDNS_TEST_DIR/../smartdns_process_lifecycle.sh"
+rm -rf "$SMARTDNS_PROC_ROOT/2355" "$SMARTDNS_PROC_ROOT/2356"
+pass "SmartDNS full-scan PID generation revalidation blocks mixed snapshots"
+
 # An incomplete numeric proc entry makes the inventory UNKNOWN, never ABSENT.
 mkdir -p "$SMARTDNS_PROC_ROOT/2351"
 : > "$SMARTDNS_PROC_ROOT/2351/stat"

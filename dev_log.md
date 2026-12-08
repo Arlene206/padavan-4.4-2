@@ -1,3 +1,13 @@
+## 2026-12-08 — Revalidate SmartDNS PID generations after complete procfs scan
+
+- `smartdns_process_scan_procfs()` previously appended each exact PID/start_time directly to the public inventory while inspecting later proc entries. A later executable/argv lookup could overlap reuse of an earlier PID, leaving a stale or partial process snapshot.
+- The scanner now stages original `PID:start_time` records, revalidates every captured generation after complete enumeration, drops only vanished proc directories, and returns UNKNOWN with empty public PID arrays when an extant candidate changes or becomes unreadable. The verified arrays are published only after the complete second pass.
+- Added a deterministic PID 2355/2356 regression: while the later PID's executable is inspected, PID 2355 is replaced with a new start_time and foreign executable. The scan must return UNKNOWN and leave both public arrays empty.
+- Existing `.github/workflows/process-lifecycle-regression.yml` already covers `trunk/user/smartdns/**`, the lifecycle test and static checker on both push and pull_request; no workflow filter change was needed.
+- Parent main: `21916f5466a52762face4f694aa4d7c133fb5c84`. ZeroTier lifecycle #48021706308, Process inventory #48021711767 (artifact #16149948900) and AI handoff docs #48021706294 passed on that exact SHA. XY-C1 #48021706306 was still in progress at commit creation. SmartDNS exact-head CI is pending; no local checkout/test or MIPS firmware/router validation is claimed.
+
+---
+
 ## 2026-12-08 — Revalidate ZeroTier PID generations after complete procfs enumeration
 
 - `zerotier_process_pids()` previously emitted each matched PID immediately after `zerotier_process_matches()` accepted it. A later PID's executable/argv inspection could overlap reuse of an earlier PID, while the caller retained an already-published stale PID.

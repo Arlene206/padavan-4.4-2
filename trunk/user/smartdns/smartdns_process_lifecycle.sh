@@ -218,6 +218,7 @@ smartdns_process_scan_procfs()
     _smartdns_scan_entries=$(LC_ALL=C ls -1 "$_smartdns_scan_root" 2>/dev/null) || return 2
     [ -n "$_smartdns_scan_entries" ] || return 2
     _smartdns_scan_numeric_found=0
+    _smartdns_scan_candidates=
 
     while IFS= read -r _smartdns_scan_pid; do
         case "$_smartdns_scan_pid" in
@@ -243,12 +244,11 @@ smartdns_process_scan_procfs()
         [ "$_smartdns_scan_comm" = smartdns ] || continue
 
         if _smartdns_scan_start=$(smartdns_process_identity "$_smartdns_scan_pid"); then
-            if [ -n "$smartdns_process_ids" ]; then
-                smartdns_process_ids="$smartdns_process_ids $_smartdns_scan_pid:$_smartdns_scan_start"
-                smartdns_process_pids="$smartdns_process_pids $_smartdns_scan_pid"
+            if [ -n "$_smartdns_scan_candidates" ]; then
+                _smartdns_scan_candidates="$_smartdns_scan_candidates
+$_smartdns_scan_pid:$_smartdns_scan_start"
             else
-                smartdns_process_ids="$_smartdns_scan_pid:$_smartdns_scan_start"
-                smartdns_process_pids=$_smartdns_scan_pid
+                _smartdns_scan_candidates="$_smartdns_scan_pid:$_smartdns_scan_start"
             fi
         else
             _smartdns_scan_identity_status=$?
@@ -262,6 +262,50 @@ $_smartdns_scan_entries
 EOF
 
     [ "$_smartdns_scan_numeric_found" -eq 1 ] || return 2
+
+    # Later executable/argv reads can overlap reuse of an earlier candidate.
+    # Revalidate the original generation set before publishing any PID.
+    _smartdns_verified_ids=
+    _smartdns_verified_pids=
+    while IFS= read -r _smartdns_recheck_record; do
+        [ -n "$_smartdns_recheck_record" ] || continue
+        case "$_smartdns_recheck_record" in
+            *:*)
+                _smartdns_recheck_pid=${_smartdns_recheck_record%%:*}
+                _smartdns_saved_start=${_smartdns_recheck_record#*:}
+                ;;
+            *) return 2 ;;
+        esac
+        case "$_smartdns_recheck_pid" in ''|0|1|0*|*[!0-9]*) return 2 ;; esac
+        case "$_smartdns_saved_start" in ''|*[!0-9]*) return 2 ;; esac
+
+        if _smartdns_recheck_start=$(smartdns_process_identity "$_smartdns_recheck_pid"); then
+            [ "$_smartdns_recheck_start" = "$_smartdns_saved_start" ] || return 2
+            [ -d "$_smartdns_scan_root/$_smartdns_recheck_pid" ] || continue
+            if [ -n "$_smartdns_verified_ids" ]; then
+                _smartdns_verified_ids="$_smartdns_verified_ids $_smartdns_recheck_pid:$_smartdns_recheck_start"
+                _smartdns_verified_pids="$_smartdns_verified_pids $_smartdns_recheck_pid"
+            else
+                _smartdns_verified_ids="$_smartdns_recheck_pid:$_smartdns_recheck_start"
+                _smartdns_verified_pids=$_smartdns_recheck_pid
+            fi
+        else
+            _smartdns_recheck_status=$?
+            [ -d "$_smartdns_scan_root/$_smartdns_recheck_pid" ] || continue
+            # An extant candidate that no longer proves its captured identity
+            # makes the complete scan UNKNOWN, never a partial RUNNING result.
+            return 2
+        fi
+    done <<EOF
+$_smartdns_scan_candidates
+EOF
+
+    # If every original candidate vanished, this sample cannot prove ABSENT.
+    if [ -n "$_smartdns_scan_candidates" ]; then
+        [ -n "$_smartdns_verified_ids" ] || return 2
+    fi
+    smartdns_process_ids=$_smartdns_verified_ids
+    smartdns_process_pids=$_smartdns_verified_pids
     [ -n "$smartdns_process_ids" ] && return 0
     return 1
 }
