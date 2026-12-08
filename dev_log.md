@@ -1,3 +1,13 @@
+## 2026-12-08 — Propagate procfs iterator close failures at EOF
+
+- Base main: `46940e34803be4dc3c7a0a4e36d1bcd8fb8442ae`; resulting commit: THIS COMMIT.
+- `procps_scan()` previously ignored `closedir()` return values at normal EOF for both `/proc/PID/task` and the top-level `/proc` iterator. A teardown error could therefore leave the caller believing it received a complete inventory.
+- Both EOF paths now check `closedir()`. Task-dir ENOENT/ESRCH is treated as a process-disappearance race; other close failures abort. A top-level close failure is returned only if readdir itself reached clean EOF; an earlier readdir error remains primary. Pointers are nulled before cleanup to prevent double-close.
+- Source checker now asserts both EOF close paths and the error precedence. No local compiler or router validation; exact-head Actions pending.
+- Next: inspect exact Actions and audit iterator close paths.
+
+---
+
 ## 2026-12-08 — Free pmap mapping names on smaps I/O errors
 
 - Base main: `f1122f97833885d71294a1c31bb7dec61ea637f7`; resulting commit: THIS COMMIT.

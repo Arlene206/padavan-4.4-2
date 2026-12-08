@@ -343,13 +343,22 @@ procps_status_t* FAST_FUNC procps_scan(procps_status_t* sp, int flags)
 				errno = scan_error;
 				return NULL;
 			}
-			closedir(sp->task_dir);
+			if (closedir(sp->task_dir) != 0) {
+				int close_error = errno ? errno : EIO;
+				sp->task_dir = NULL;
+				if (procps_scan_error_is_gone(close_error))
+					continue; /* process disappeared while closing its task iterator */
+				return procps_scan_fail(sp, close_error);
+			}
 			sp->task_dir = NULL;
 		}
 #endif
 		entry = procps_readdir_with_retry(sp->dir);
 		if (entry == NULL) {
 			int scan_error = errno;
+			if (closedir(sp->dir) != 0 && scan_error == 0)
+				scan_error = errno ? errno : EIO;
+			sp->dir = NULL;
 			free_procps_scan(sp);
 			errno = scan_error;
 			return NULL;

@@ -115,6 +115,19 @@ require("procps_scan_error_is_gone" in io_header and
         "!procps_scan_error_is_gone(EINTR)" in io_test,
         "host regression must allow only ENOENT/ESRCH process disappearance")
 
+task_eof = scan_body.index("closedir(sp->task_dir)", scan_body.index("if (sp->task_dir)"))
+require("if (closedir(sp->task_dir) != 0)" in scan_body and
+        "procps_scan_error_is_gone(close_error)" in scan_body and
+        "return procps_scan_fail(sp, close_error);" in scan_body,
+        "thread iterator close failures must not silently truncate the task list")
+proc_eof = scan_body.index("if (entry == NULL)", scan_body.index("procps_readdir_with_retry(sp->dir)"))
+proc_eof_end = scan_body.index("pid = bb_strtou", proc_eof)
+proc_eof_block = scan_body[proc_eof:proc_eof_end]
+require("closedir(sp->dir) != 0" in proc_eof_block and
+        "scan_error == 0" in proc_eof_block and
+        "sp->dir = NULL;" in proc_eof_block,
+        "top-level proc iterator close errors must be returned at EOF")
+
 task_start = scan_body.index("if ((flags & PSSCAN_TASKS) && !sp->task_dir)")
 task_end = scan_body.index("#endif", task_start)
 task_scan = scan_body[task_start:task_end]
