@@ -80,11 +80,14 @@ for key in (
     "lan_wins_t", "lan_lease_t", "lan_dns_x", "lan_dns1", "lan_dns2",
 ):
     assert '"' + key + '"' in snapshot_helper
-assert "struct rc_wan_nvram_snapshot_field fields[14];" in snapshot_helper
+assert "struct rc_wan_nvram_snapshot_field fields[17];" in snapshot_helper
 assert 'fields[10].param_name = "lan_lease_t";' in snapshot_helper
 assert 'fields[11].param_name = "lan_dns_x";' in snapshot_helper
 assert 'fields[12].param_name = "lan_dns1";' in snapshot_helper
 assert 'fields[13].param_name = "lan_dns2";' in snapshot_helper
+assert 'fields[14].param_name = "lanv_routes";' in snapshot_helper
+assert 'fields[15].param_name = "lanv_routes_rfc";' in snapshot_helper
+assert 'fields[16].param_name = "lanv_routes_ms";' in snapshot_helper
 snapshot_policy_body = c_function_body(
     nvram_snapshot_policy, "rc_wan_nvram_copy_snapshot("
 )
@@ -103,7 +106,8 @@ end = lan.index("return 0;", start)
 cleanup = lan[start:end]
 snapshot_call = cleanup.index("snapshot_status = lan_dhcp_deconfig_snapshot(")
 snapshot_failure = cleanup.index("if (snapshot_status != 0)", snapshot_call)
-route_delete = cleanup.index("route_status = route_status_idempotent_delete(", snapshot_failure)
+route_owner_cleanup = cleanup.index('route_status = del_dhcp_routes_by_prefix("lanv_", lan_ifname, 0)', snapshot_failure)
+route_delete = cleanup.index("route_status = route_status_idempotent_delete(", route_owner_cleanup)
 static_restore = cleanup.index("ifconfig_status = ifconfig(lan_ifname, IFUP,")
 status_update = cleanup.index(
     "status = dhcp_lease_deconfig_status(route_status, ifconfig_status, 0, 0);"
@@ -132,7 +136,7 @@ final_status_update = cleanup.index(
 )
 failure = cleanup.index("if (status != 0)", final_status_update)
 assert (
-    snapshot_call < snapshot_failure < route_delete < static_restore <
+    snapshot_call < snapshot_failure < route_owner_cleanup < route_delete < static_restore <
     status_update < static_gateway_restore < static_gateway_add <
     resolver_gate < resolver_gate_status < resolver_gate_return <
     resolver_stage < final_status_update < failure
@@ -141,6 +145,26 @@ assert "deferring static resolver publication" in cleanup[resolver_gate:resolver
 assert "return status;" in cleanup[resolver_gate_status:resolver_stage]
 assert "route_del(lan_ifname, 0, \"0.0.0.0\"," in cleanup[route_delete:static_restore]
 assert "route_status_idempotent_delete(" in cleanup[route_delete:static_restore]
+
+# Verify LAN DHCP option-33/121/249 routes are validated and reconciled as one tuple.
+bound = c_function_body(lan, "udhcpc_lan_bound(char *lan_ifname, int is_renew)")
+assert 'value = getenv("routes");' in bound
+assert 'value = getenv("staticroutes");' in bound
+assert 'value = getenv("msstaticroutes");' in bound
+assert '"-O33"' in c_function_body(lan, "start_udhcpc_lan(char *lan_ifname)")
+assert "dhcp_lease_legacy_route_list_is_valid(lease_routes, 128U, 1)" in bound
+assert "dhcp_lease_classless_route_list_is_valid(lease_routes_rfc, 128U, 1)" in bound
+assert "dhcp_lease_classless_route_list_is_valid(lease_routes_ms, 128U, 1)" in bound
+assert 'lease_state[7].name = "lanv_routes";' in bound
+assert 'lease_state[8].name = "lanv_routes_rfc";' in bound
+assert 'lease_state[9].name = "lanv_routes_ms";' in bound
+assert 'route_setup_status = add_dhcp_routes_by_prefix("lanv_", lan_ifname, 0)' in bound
+assert "lan_dhcp_route_transition_required(" in bound
+assert "LAN_DHCP_DECONFIG_METADATA_COUNT 10" in callback_policy
+assert 'values[7].name = "lanv_routes";' in callback_policy
+assert 'values[8].name = "lanv_routes_rfc";' in callback_policy
+assert 'values[9].name = "lanv_routes_ms";' in callback_policy
+assert "test_lan_route_transition_rebuilds_only_for_new_or_changed_tuple" in callback_test
 
 # A BOUND/RENEW route transition can retry after a previously absent route.
 bound_route_delete = c_function_body(

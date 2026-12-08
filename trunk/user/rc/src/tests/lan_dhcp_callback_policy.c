@@ -13,9 +13,10 @@ test_deconfig_metadata_restores_static_values_and_clears_dhcp_options(void)
 		values, "192.0.2.10", "255.255.255.0", "192.0.2.1",
 		"router.example", "198.51.100.10", "255.255.255.128",
 		"198.51.100.1", "lease.example", "203.0.113.53",
-		"203.0.113.54", "3600");
+		"203.0.113.54", "3600", "10.0.0.0/8 192.0.2.1",
+		"192.168.0.0/16 192.0.2.2", "172.16.0.0/12 192.0.2.3");
 
-	assert(LAN_DHCP_DECONFIG_METADATA_COUNT == 7);
+	assert(LAN_DHCP_DECONFIG_METADATA_COUNT == 10);
 	assert(strcmp(values[0].name, "lan_ipaddr_t") == 0);
 	assert(strcmp(values[0].value, "192.0.2.10") == 0);
 	assert(strcmp(values[0].previous_value, "198.51.100.10") == 0);
@@ -37,6 +38,15 @@ test_deconfig_metadata_restores_static_values_and_clears_dhcp_options(void)
 	assert(strcmp(values[6].name, "lan_lease_t") == 0);
 	assert(strcmp(values[6].value, "") == 0);
 	assert(strcmp(values[6].previous_value, "3600") == 0);
+	assert(strcmp(values[7].name, "lanv_routes") == 0);
+	assert(strcmp(values[7].value, "") == 0);
+	assert(strcmp(values[7].previous_value, "10.0.0.0/8 192.0.2.1") == 0);
+	assert(strcmp(values[8].name, "lanv_routes_rfc") == 0);
+	assert(strcmp(values[8].value, "") == 0);
+	assert(strcmp(values[8].previous_value, "192.168.0.0/16 192.0.2.2") == 0);
+	assert(strcmp(values[9].name, "lanv_routes_ms") == 0);
+	assert(strcmp(values[9].value, "") == 0);
+	assert(strcmp(values[9].previous_value, "172.16.0.0/12 192.0.2.3") == 0);
 }
 
 static void
@@ -259,10 +269,30 @@ test_runtime_gateway_selection_preserves_unknown_dhcp_state(void)
 		0, 0, 0, ap_gateway, dhcp_gateway, static_gateway, NULL) == EINVAL);
 }
 
+static void
+test_lan_route_transition_rebuilds_only_for_new_or_changed_tuple(void)
+{
+	int required = -1;
+
+	assert(lan_dhcp_route_transition_required(0, 0, &required) == 0);
+	assert(required == 1);
+	assert(lan_dhcp_route_transition_required(1, 1, &required) == 0);
+	assert(required == 1);
+	assert(lan_dhcp_route_transition_required(0, 1, &required) == 0);
+	assert(required == 0);
+	assert(lan_dhcp_route_transition_required(1, 0, &required) == 0);
+	assert(required == 1);
+	assert(lan_dhcp_route_transition_required(2, 1, &required) == EINVAL);
+	assert(required == 0);
+	assert(lan_dhcp_route_transition_required(0, 2, &required) == EINVAL);
+	assert(lan_dhcp_route_transition_required(0, 1, NULL) == EINVAL);
+}
+
 int
 main(void)
 {
 	test_deconfig_metadata_restores_static_values_and_clears_dhcp_options();
+	test_lan_route_transition_rebuilds_only_for_new_or_changed_tuple();
 	test_deconfig_resolver_waits_for_static_gateway_route();
 	test_lan_lease_duration_requires_canonical_client_value();
 	test_ap_lan_protocol_mode_read_failure_fails_closed();

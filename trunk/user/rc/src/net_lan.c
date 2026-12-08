@@ -2955,6 +2955,9 @@ struct lan_dhcp_deconfig_state {
 	char previous_dns[256];
 	char previous_wins[256];
 	char previous_lease[16];
+	char previous_routes[NVRAM_MAX_VALUE_LEN + 1];
+	char previous_routes_rfc[NVRAM_MAX_VALUE_LEN + 1];
+	char previous_routes_ms[NVRAM_MAX_VALUE_LEN + 1];
 };
 
 static int
@@ -2966,7 +2969,7 @@ static int
 lan_dhcp_deconfig_snapshot(struct lan_dhcp_deconfig_state *snapshot)
 {
 	struct nvram_transaction transaction;
-	struct rc_wan_nvram_snapshot_field fields[14];
+	struct rc_wan_nvram_snapshot_field fields[17];
 
 	if (!snapshot) {
 		errno = EINVAL;
@@ -3018,9 +3021,18 @@ lan_dhcp_deconfig_snapshot(struct lan_dhcp_deconfig_state *snapshot)
 	fields[13].param_name = "lan_dns2";
 	fields[13].destination = snapshot->static_dns2;
 	fields[13].destination_size = sizeof(snapshot->static_dns2);
+	fields[14].param_name = "lanv_routes";
+	fields[14].destination = snapshot->previous_routes;
+	fields[14].destination_size = sizeof(snapshot->previous_routes);
+	fields[15].param_name = "lanv_routes_rfc";
+	fields[15].destination = snapshot->previous_routes_rfc;
+	fields[15].destination_size = sizeof(snapshot->previous_routes_rfc);
+	fields[16].param_name = "lanv_routes_ms";
+	fields[16].destination = snapshot->previous_routes_ms;
+	fields[16].destination_size = sizeof(snapshot->previous_routes_ms);
 
 	return rc_wan_nvram_copy_snapshot(
-		fields, 14, lan_dhcp_snapshot_begin, lan_dhcp_snapshot_get,
+		fields, 17, lan_dhcp_snapshot_begin, lan_dhcp_snapshot_get,
 		lan_dhcp_snapshot_end, &transaction);
 }
 
@@ -3072,6 +3084,18 @@ lan_down_auto(char *lan_ifname)
 		return EINVAL;
 	}
 	use_static_dns = (static_dns_mode == 0);
+
+	/*
+	 * Remove the previous lease's non-default DHCP routes first. On failure,
+	 * leave the interface and lease metadata intact for DECONFIG_PENDING retry.
+	 */
+	route_status = del_dhcp_routes_by_prefix("lanv_", lan_ifname, 0);
+	if (route_status != 0) {
+		logmessage("DHCP LAN Client",
+			   "failed to remove previous LAN DHCP classless routes on %s during deconfig (status=%d); retaining lease state",
+			   lan_ifname, route_status);
+		return route_status;
+	}
 
 	/*
 	 * Remove the recorded DHCP default route before replacing the interface
@@ -3224,7 +3248,8 @@ lan_down_auto(char *lan_ifname)
 		snapshot.previous_address, snapshot.previous_netmask,
 		snapshot.lease_gateway, snapshot.previous_domain,
 		snapshot.previous_dns, snapshot.previous_wins,
-		snapshot.previous_lease);
+		snapshot.previous_lease, snapshot.previous_routes,
+		snapshot.previous_routes_rfc, snapshot.previous_routes_ms);
 	metadata_status = lan_dhcp_nvram_state_publish(
 		metadata, LAN_DHCP_DECONFIG_METADATA_COUNT,
 		&metadata_rollback_status);
@@ -3516,7 +3541,7 @@ lan_dhcp_nvram_restore_values(
 
 	if (rollback_status)
 		*rollback_status = 0;
-	if (!values || count == 0 || count > 7 || !expected_current_values)
+	if (!values || count == 0 || count > 10 || !expected_current_values)
 		return EINVAL;
 	errno = 0;
 	if (nvram_transaction_begin(&transaction) != 0) {
@@ -3550,15 +3575,15 @@ lan_dhcp_nvram_state_publish(const struct dhcp_lease_nvram_value *values,
 			     size_t count, int *rollback_status)
 {
 	struct nvram_transaction transaction;
-	char current_text[7][256];
-	const char *current_values[7];
+	char current_text[10][NVRAM_MAX_VALUE_LEN + 1];
+	const char *current_values[10];
 	int status, end_status, recovery_status, recovery_detail = 0;
 	int publish_attempted = 0, publish_rollback_status = 0;
 	int snapshot_status = 0;
 
 	if (rollback_status)
 		*rollback_status = 0;
-	if (!values || count == 0 || count > 7)
+	if (!values || count == 0 || count > 10)
 		return EINVAL;
 	errno = 0;
 	if (nvram_transaction_begin(&transaction) != 0)
@@ -3615,13 +3640,16 @@ struct lan_dhcp_bound_nvram_state {
 	char previous_wins[256];
 	char previous_lease[16];
 	char configured_netmask[16];
+	char previous_routes[NVRAM_MAX_VALUE_LEN + 1];
+	char previous_routes_rfc[NVRAM_MAX_VALUE_LEN + 1];
+	char previous_routes_ms[NVRAM_MAX_VALUE_LEN + 1];
 };
 
 static int
 lan_dhcp_bound_snapshot(struct lan_dhcp_bound_nvram_state *snapshot)
 {
 	struct nvram_transaction transaction;
-	struct rc_wan_nvram_snapshot_field fields[8];
+	struct rc_wan_nvram_snapshot_field fields[11];
 
 	if (!snapshot) {
 		errno = EINVAL;
@@ -3654,9 +3682,18 @@ lan_dhcp_bound_snapshot(struct lan_dhcp_bound_nvram_state *snapshot)
 	fields[7].param_name = "lan_netmask";
 	fields[7].destination = snapshot->configured_netmask;
 	fields[7].destination_size = sizeof(snapshot->configured_netmask);
+	fields[8].param_name = "lanv_routes";
+	fields[8].destination = snapshot->previous_routes;
+	fields[8].destination_size = sizeof(snapshot->previous_routes);
+	fields[9].param_name = "lanv_routes_rfc";
+	fields[9].destination = snapshot->previous_routes_rfc;
+	fields[9].destination_size = sizeof(snapshot->previous_routes_rfc);
+	fields[10].param_name = "lanv_routes_ms";
+	fields[10].destination = snapshot->previous_routes_ms;
+	fields[10].destination_size = sizeof(snapshot->previous_routes_ms);
 
 	return rc_wan_nvram_copy_snapshot(
-		fields, 8, lan_dhcp_snapshot_begin, lan_dhcp_snapshot_get,
+		fields, 11, lan_dhcp_snapshot_begin, lan_dhcp_snapshot_get,
 		lan_dhcp_snapshot_end, &transaction);
 }
 
@@ -3689,7 +3726,8 @@ static int
 udhcpc_lan_bound(char *lan_ifname, int is_renew)
 {
 	char *value, *lease_ip, *lease_netmask, *lease_domain;
-	char *lease_dns, *lease_wins, *lease_routes_ms, *lease_routes_rfc;
+	char *lease_dns, *lease_wins, *lease_routes, *lease_routes_ms;
+	char *lease_routes_rfc;
 	char gateway_buf[INET_ADDRSTRLEN], lease_text[16];
 	char old_ipaddr[INET_ADDRSTRLEN], old_netmask[INET_ADDRSTRLEN];
 	char old_gateway[INET_ADDRSTRLEN], old_dns[256], old_domain[256];
@@ -3700,7 +3738,9 @@ udhcpc_lan_bound(char *lan_ifname, int is_renew)
 	int lease_dur = 0;
 	int status, rollback_status = 0, hosts_status = 0;
 	int watchdog_status, monitor_status;
-	int has_routes_ms, has_routes_rfc;
+	int has_routes_ms, has_routes_rfc, routes_changed;
+	int route_transition_required, route_cleanup_status = 0;
+	int route_setup_status, route_restore_status;
 #if defined(APP_SMBD)
 	int fastpath_status;
 #endif
@@ -3712,7 +3752,7 @@ udhcpc_lan_bound(char *lan_ifname, int is_renew)
 	int ap_mode_status, refresh_mode_status;
 	int lease_dns_valid, lease_wins_valid, lease_domain_valid;
 	int previous_dns_valid, previous_wins_valid, previous_domain_valid;
-	struct dhcp_lease_nvram_value lease_state[7];
+	struct dhcp_lease_nvram_value lease_state[10];
 	struct lan_dhcp_bound_context context;
 	struct lan_dhcp_bound_nvram_state nvram_state;
 
@@ -3754,11 +3794,36 @@ udhcpc_lan_bound(char *lan_ifname, int is_renew)
 	 * the compatibility fallback when option 121 is absent. */
 	value = getenv("staticroutes");
 	has_routes_rfc = value != NULL;
-	lease_routes_rfc = value ? value : "";
+	lease_routes_rfc = value ? trim_r(value) : "";
+	if (!dhcp_lease_classless_route_list_is_valid(
+		lease_routes_rfc, 128U, 1)) {
+		logmessage("DHCP LAN Client",
+			   "rejecting bound/renew with malformed RFC3442 routes on %s",
+			   lan_ifname);
+		return EINVAL;
+	}
+	value = getenv("routes");
+	lease_routes = dhcp_lease_effective_legacy_route_list(
+		has_routes_rfc, value ? trim_r(value) : "");
+	if (!has_routes_rfc &&
+	    !dhcp_lease_legacy_route_list_is_valid(lease_routes, 128U, 1)) {
+		logmessage("DHCP LAN Client",
+			   "rejecting bound/renew with malformed legacy static routes on %s",
+			   lan_ifname);
+		return EINVAL;
+	}
 	value = getenv("msstaticroutes");
 	has_routes_ms = !has_routes_rfc && value != NULL;
 	lease_routes_ms = dhcp_lease_effective_ms_route_list(
-		has_routes_rfc, value);
+		has_routes_rfc, value ? trim_r(value) : NULL);
+	if (!has_routes_rfc &&
+	    !dhcp_lease_classless_route_list_is_valid(
+		lease_routes_ms, 128U, 1)) {
+		logmessage("DHCP LAN Client",
+			   "rejecting bound/renew with malformed Microsoft classless routes on %s",
+			lan_ifname);
+		return EINVAL;
+	}
 	value = getenv("router");
 	status = dhcp_lease_gateway_option_select(
 		value ? trim_r(value) : NULL,
@@ -3843,6 +3908,14 @@ udhcpc_lan_bound(char *lan_ifname, int is_renew)
 	ip_changed = strcmp(old_ipaddr, lease_ip) != 0;
 	netmask_changed = strcmp(old_netmask, lease_netmask) != 0;
 	gateway_changed = strcmp(old_gateway, gateway_buf) != 0;
+	routes_changed =
+		strcmp(nvram_state.previous_routes, lease_routes) != 0 ||
+		strcmp(nvram_state.previous_routes_rfc, lease_routes_rfc) != 0 ||
+		strcmp(nvram_state.previous_routes_ms, lease_routes_ms) != 0;
+	status = lan_dhcp_route_transition_required(
+		routes_changed, is_renew, &route_transition_required);
+	if (status != 0)
+		return status;
 	address_changed = ip_changed || netmask_changed;
 	is_changed = address_changed || gateway_changed ||
 		strcmp(old_dns, lease_dns) != 0 ||
@@ -3871,6 +3944,15 @@ udhcpc_lan_bound(char *lan_ifname, int is_renew)
 	lease_state[6].name = "lan_lease_t";
 	lease_state[6].value = lease_text;
 	lease_state[6].previous_value = old_lease;
+	lease_state[7].name = "lanv_routes";
+	lease_state[7].value = lease_routes;
+	lease_state[7].previous_value = nvram_state.previous_routes;
+	lease_state[8].name = "lanv_routes_rfc";
+	lease_state[8].value = lease_routes_rfc;
+	lease_state[8].previous_value = nvram_state.previous_routes_rfc;
+	lease_state[9].name = "lanv_routes_ms";
+	lease_state[9].value = lease_routes_ms;
+	lease_state[9].previous_value = nvram_state.previous_routes_ms;
 	/*
 	 * A failed AP/router mode read must not suppress the periodic AP hosts
 	 * refresh fallback on an otherwise unchanged RENEW. Treat unknown mode
@@ -3911,10 +3993,46 @@ udhcpc_lan_bound(char *lan_ifname, int is_renew)
 		network_transaction_applied = 1;
 	}
 
-	/* Publish the seven volatile lease tuples as one serialized operation.
-	 * A failed setter restores the failing key and earlier keys under the
-	 * NVRAM transaction lock. If publication fails, reverse the kernel and
-	 * resolver transition so BusyBox cannot accept a split lease. */
+	/* Remove the old non-default DHCP route inventory before publishing
+	 * its replacement tuple; the LAN default route is managed separately. */
+	if (route_transition_required) {
+		route_cleanup_status = del_dhcp_routes_by_prefix(
+			"lanv_", lan_ifname, 0);
+		if (route_cleanup_status != 0) {
+			logmessage("DHCP LAN Client",
+				   "cannot remove previous LAN DHCP route inventory on %s (status=%d); preserving old lease",
+				   lan_ifname, route_cleanup_status);
+			if (network_transaction_applied) {
+				context.lan_gateway = old_gateway;
+				context.lan_domain = old_domain;
+				context.lan_dns = old_dns;
+				network_rollback_status = dhcp_lease_bound_apply(
+					lease_ip, lease_netmask, gateway_buf,
+					old_ipaddr, old_netmask, old_gateway,
+					apply_address, clear_address, apply_gateway,
+					&lan_dhcp_bound_ops, &context,
+					&network_rollback_cleanup_status);
+				if (network_rollback_status != 0)
+					logmessage("DHCP LAN Client",
+						   "LAN network rollback after route cleanup error on %s (status=%d)",
+						   lan_ifname, network_rollback_status);
+				if (network_rollback_cleanup_status != 0)
+					logmessage("DHCP LAN Client",
+						   "LAN rollback cleanup after route cleanup error on %s (status=%d)",
+						   lan_ifname, network_rollback_cleanup_status);
+			}
+			route_restore_status = add_dhcp_routes_by_prefix(
+				"lanv_", lan_ifname, 0);
+			if (route_restore_status != 0)
+				logmessage("DHCP LAN Client",
+					   "failed to restore old LAN DHCP route inventory on %s (status=%d)",
+					   lan_ifname, route_restore_status);
+			return route_cleanup_status;
+		}
+	}
+
+	/* Publish all ten lease fields atomically. If it fails, restore the old
+	 * route inventory only when the NVRAM rollback completed successfully. */
 	status = lan_dhcp_nvram_state_publish(
 		lease_state, sizeof(lease_state) / sizeof(lease_state[0]),
 		&nvram_rollback_status);
@@ -3945,13 +4063,34 @@ udhcpc_lan_bound(char *lan_ifname, int is_renew)
 					   "LAN DHCP kernel/resolver rollback cleanup incomplete on %s (status=%d)",
 					   lan_ifname, network_rollback_cleanup_status);
 		}
+		if (route_transition_required && nvram_rollback_status == 0) {
+			route_restore_status = add_dhcp_routes_by_prefix(
+				"lanv_", lan_ifname, 0);
+			if (route_restore_status != 0)
+				logmessage("DHCP LAN Client",
+					   "failed to restore previous LAN DHCP routes after NVRAM publish error on %s (status=%d)",
+					   lan_ifname, route_restore_status);
+		} else if (route_transition_required && nvram_rollback_status != 0) {
+			logmessage("DHCP LAN Client",
+				   "not replaying LAN DHCP routes after incomplete NVRAM rollback on %s",
+				   lan_ifname);
+		}
 		return status;
+	}
+
+	/* Reconcile the committed tuple on every BOUND/RENEW to retry partial adds. */
+	route_setup_status = add_dhcp_routes_by_prefix("lanv_", lan_ifname, 0);
+	if (route_setup_status != 0) {
+		logmessage("DHCP LAN Client",
+			   "LAN DHCP classless route installation incomplete on %s (status=%d); next renewal will retry",
+			   lan_ifname, route_setup_status);
+		return route_setup_status;
 	}
 
 	if (refresh_hosts)
 		hosts_status = lan_dhcp_publish_hosts_and_schedule_retry();
 
-	if (is_changed || !is_renew) {
+	if (is_changed || routes_changed || !is_renew) {
 		watchdog_status = notify_watchdog_time();
 		if (watchdog_status != 0)
 			logmessage("DHCP LAN Client",
@@ -4093,6 +4232,7 @@ start_udhcpc_lan(char *lan_ifname)
 		"-H", lan_hostname,
 		"-O121", /* Request RFC3442 classless static routes. */
 		"-O249", /* Request Microsoft classless static routes. */
+		"-O33",  /* Request legacy static routes when option 121 is absent. */
 		NULL
 	};
 

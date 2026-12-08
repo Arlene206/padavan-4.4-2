@@ -29,7 +29,7 @@ lan_dhcp_status_metadata_prepare(
 }
 
 /* The static LAN identity and DHCP-only options form one deconfig commit. */
-#define LAN_DHCP_DECONFIG_METADATA_COUNT 7
+#define LAN_DHCP_DECONFIG_METADATA_COUNT 10
 
 static inline void
 lan_dhcp_deconfig_metadata_prepare(
@@ -38,7 +38,9 @@ lan_dhcp_deconfig_metadata_prepare(
 	const char *domain, const char *previous_address,
 	const char *previous_netmask, const char *previous_gateway,
 	const char *previous_domain, const char *previous_dns,
-	const char *previous_wins, const char *previous_lease)
+	const char *previous_wins, const char *previous_lease,
+	const char *previous_routes, const char *previous_routes_rfc,
+	const char *previous_routes_ms)
 {
 	values[0].name = "lan_ipaddr_t";
 	values[0].value = address;
@@ -61,6 +63,15 @@ lan_dhcp_deconfig_metadata_prepare(
 	values[6].name = "lan_lease_t";
 	values[6].value = "";
 	values[6].previous_value = previous_lease;
+	values[7].name = "lanv_routes";
+	values[7].value = "";
+	values[7].previous_value = previous_routes;
+	values[8].name = "lanv_routes_rfc";
+	values[8].value = "";
+	values[8].previous_value = previous_routes_rfc;
+	values[9].name = "lanv_routes_ms";
+	values[9].value = "";
+	values[9].previous_value = previous_routes_ms;
 }
 
 /*
@@ -190,6 +201,20 @@ lan_dhcp_runtime_gateway_resolve(int is_ap_mode, int dhcp_read_status,
 
 	*gateway = (dhcpd_enabled && dhcp_gateway[0]) ?
 		dhcp_gateway : static_gateway;
+	return 0;
+}
+
+static inline int
+lan_dhcp_route_transition_required(int routes_changed, int is_renew,
+                                   int *required)
+{
+	if (!required)
+		return EINVAL;
+	*required = 0;
+	if ((routes_changed != 0 && routes_changed != 1) ||
+	    (is_renew != 0 && is_renew != 1))
+		return EINVAL;
+	*required = routes_changed || !is_renew;
 	return 0;
 }
 
