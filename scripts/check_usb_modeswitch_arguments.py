@@ -29,6 +29,15 @@ normalized_source = re.sub(r"\s+", " ", source)
 config_copy_call = (
     "usb_modeswitch_copy_config_line(Str, sizeof(Str), token)"
 )
+file_copy_call = (
+    "read_config_line_or_abort(file, Str, sizeof(Str))"
+)
+if normalized_source.count(file_copy_call) != 2:
+    fail("both config-file/stdin reads must use the complete-line reader")
+if "fgets(Str, LINE_DIM-1, file)" in normalized_source:
+    fail("config-file/stdin parser still silently splits overlong lines")
+if "usb_modeswitch_read_config_line" not in policy:
+    fail("bounded config-file line reader is missing")
 if normalized_source.count(config_copy_call) != 2:
     fail("both embedded -f config token copies must use the bounded line helper")
 if "strncpy(Str,token,LINE_DIM-1)" in normalized_source:
@@ -65,6 +74,8 @@ for marker in (
     "1023-byte embedded configuration line",
     "1024-byte embedded configuration line",
     "rejected oversized configuration line modified destination or guards",
+    "overlong file config line was accepted or line status was wrong",
+    "maximum-size file config line was not preserved",
 ):
     if marker not in test:
         fail(f"boundary regression is missing: {marker}")

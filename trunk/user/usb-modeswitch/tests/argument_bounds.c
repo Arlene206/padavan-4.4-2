@@ -19,6 +19,37 @@ fail(const char *message)
     return 1;
 }
 
+static int
+check_config_file_line(const char *input, size_t input_length,
+                       int expected_status, size_t expected_length)
+{
+    FILE *stream;
+    char buffer[MESSAGE_CAPACITY];
+    int status;
+
+    stream = tmpfile();
+    if (stream == NULL)
+        return fail("could not create temporary config stream");
+    if (fwrite(input, 1, input_length, stream) != input_length) {
+        fclose(stream);
+        return fail("could not write temporary config stream");
+    }
+    rewind(stream);
+    status = usb_modeswitch_read_config_line(stream, buffer, sizeof(buffer));
+    if (status != expected_status) {
+        fclose(stream);
+        return fail("overlong file config line was accepted or line status was wrong");
+    }
+    if (status == 1 && strlen(buffer) != expected_length) {
+        fclose(stream);
+        return fail("maximum-size file config line was not preserved");
+    }
+    if (fclose(stream) != 0)
+        return fail("could not close temporary config stream");
+    return 0;
+}
+
+
 int
 main(void)
 {
@@ -120,6 +151,35 @@ main(void)
             return fail("invalid embedded configuration copy arguments were accepted");
     }
 
-    puts("USB modeswitch message and embedded-config bounds regression: PASS");
+    {
+        char maximum_line[MESSAGE_CAPACITY];
+        char maximum_newline[MESSAGE_CAPACITY + 1];
+        char oversized_line[MESSAGE_CAPACITY + 2];
+
+        memset(maximum_line, 'F', sizeof(maximum_line) - 1);
+        maximum_line[sizeof(maximum_line) - 1] = '\0';
+        memcpy(maximum_newline, maximum_line, sizeof(maximum_line) - 1);
+        maximum_newline[sizeof(maximum_line) - 1] = '\n';
+        maximum_newline[sizeof(maximum_newline) - 1] = '\0';
+        memset(oversized_line, 'O', sizeof(oversized_line) - 2);
+        oversized_line[sizeof(oversized_line) - 2] = '\n';
+        oversized_line[sizeof(oversized_line) - 1] = '\0';
+
+        if (check_config_file_line(maximum_line, sizeof(maximum_line) - 1,
+                                   1, MESSAGE_CAPACITY - 1) != 0)
+            return 1;
+        if (check_config_file_line(maximum_newline,
+                                   sizeof(maximum_newline) - 1,
+                                   1, MESSAGE_CAPACITY - 1) != 0)
+            return 1;
+        if (check_config_file_line(oversized_line,
+                                   sizeof(oversized_line) - 1,
+                                   -2, 0) != 0)
+            return 1;
+        if (check_config_file_line("", 0, 0, 0) != 0)
+            return 1;
+    }
+
+    puts("USB modeswitch message and embedded/file-config bounds regression: PASS");
     return 0;
 }

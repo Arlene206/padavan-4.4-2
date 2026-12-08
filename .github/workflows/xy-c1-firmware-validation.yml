@@ -13,6 +13,7 @@ on:
       - "trunk/configs/boards/*/board.h"
       - "trunk/configs/templates/*.config"
       - "trunk/user/miniupnpd/**"
+      - "trunk/user/usb-modeswitch/**"
       - "trunk/user/vsftpd/src/**"
       - "trunk/user/LPRng/**"
       - "trunk/user/aliyundrive-webdav/**"

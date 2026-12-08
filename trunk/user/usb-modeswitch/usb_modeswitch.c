@@ -1891,6 +1891,26 @@ int get_interface_class()
 }
 
 
+/* Read a complete config line; reject overlong file/stdin lines before parsing. */
+static char *
+read_config_line_or_abort(FILE *file, char *buffer, size_t buffer_size)
+{
+	int status = usb_modeswitch_read_config_line(file, buffer, buffer_size);
+
+	if (status == -2) {
+		fprintf(stderr, "Error: configuration line exceeds %lu-byte limit. Abort\n",
+			(unsigned long)(buffer_size - 1));
+		abortExit();
+		return NULL;
+	}
+	if (status < 0) {
+		fprintf(stderr, "Error: could not read configuration file. Abort\n");
+		abortExit();
+		return NULL;
+	}
+	return status == 0 ? NULL : buffer;
+}
+
 /* Parameter parsing */
 
 char* ReadParseParam(const char* FileName, char *VariableName)
@@ -1928,7 +1948,7 @@ char* ReadParseParam(const char* FileName, char *VariableName)
 				fprintf(stderr, "Error: Could not find file %s. Abort\n\n", FileName);
 				abortExit();
 			} else {
-				token = fgets(Str, LINE_DIM-1, file);
+				token = read_config_line_or_abort(file, Str, sizeof(Str));
 			}
 		}
 		while (token != NULL && numLines < MAXLINES) {
@@ -1955,7 +1975,7 @@ char* ReadParseParam(const char* FileName, char *VariableName)
 					abortExit();
 				}
 			} else
-				token = fgets(Str, LINE_DIM-1, file);
+				token = read_config_line_or_abort(file, Str, sizeof(Str));
 		}
 		if (file != NULL)
 			fclose(file);

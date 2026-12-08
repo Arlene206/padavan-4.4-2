@@ -1,3 +1,12 @@
+## 2026-12-08 — Reject truncated USB modeswitch config-file lines
+
+- Parent main: `199a37fb2bfac9b63972b5b514e6cd09e45544ca`. The config-file/stdin branch of `ReadParseParam()` used `fgets(Str, LINE_DIM-1, file)` twice. A line longer than the fixed buffer was silently split: the first fragment could be parsed as a complete setting and the remainder could be mistaken for a separate key. This path is distinct from the `-f` embedded-token overrun fixed in `94ba719fc6838da5e0f0c58ae967b636f537eae6`.
+- Added a bounded complete-line reader for file/stdin input. It accepts at most 1023 payload bytes (with or without a final newline), consumes the remainder of an overlong physical line and reports an explicit failure before any partial config value is parsed. I/O errors also fail closed.
+- Added GNU89 host regressions for maximum-length lines with and without newline, overlong lines, and EOF. Extended the source checker and added `trunk/user/usb-modeswitch/**` to the XY-C1 firmware workflow path filter so changes in this firmware package trigger cross-build validation.
+- No local checkout/compiler is available; exact-head host regression and XY-C1 Build/TRX/artifact results are pending at commit creation. Physical-router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-08 — Cover 6rd mapping-length and /3 prefix boundaries
 
 - Parent main: `94ba719fc6838da5e0f0c58ae967b636f537eae6`; this is a host-regression/checker-only hardening slice. The 6rd parser uses `wan6_sixrd_prefix_mapping_is_valid()` to require the IPv4 suffix bits to fit after the delegated IPv6 prefix, but the existing address-policy test did not exercise that arithmetic or the exact 2000::/3 boundary.
