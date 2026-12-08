@@ -1,3 +1,13 @@
+## 2026-12-08 — Align IPTV endpoint checker with shared IPv4 policy
+
+- Base main: `bc1e2faee7721a550d7ab464ae641b3853f52226`; production/source fix remains `e31b33ee9ef87e84e69761731ae2e2bcc12eca34`.
+- Exact-head WAN route #48001210501 passed all compiled regression steps, including static IPTV startup policy, then failed only in `scripts/check_wan_manual_gateway.py:62`. The source contract incorrectly searched for `inet_pton()` inside `wan_viptv_static_policy.h`; the production helper intentionally delegates to `wan_ipv4_literal_is_usable_unicast()` in `wan_ipv4_endpoint_policy.h`, where strict `inet_pton()` parsing and usable-unicast classification live.
+- Updated the contract to require the shared endpoint-policy include and delegation for both address and gateway. It retains strict endpoint parsing assertions in the shared header and all existing positive/negative runtime cases. No C source or runtime validation policy changed.
+- Exact WAN DHCP #48001210502 PASS on the same source SHA. XY-C1 #48001210519 was still IN_PROGRESS after host checks began; Build/TRX/artifact remained pending, so L3 NOT VERIFIED. No physical-router test; L4 NOT VERIFIED.
+- No local checkout/compiler was available. This checker correction and refreshed handoff require exact-head Actions.
+
+---
+
 ## 2026-12-08 — Restore required handoff checkpoint contract
 
 - Base main: `e31b33ee9ef87e84e69761731ae2e2bcc12eca34`. This is a documentation-only validation correction; no firmware source changed.

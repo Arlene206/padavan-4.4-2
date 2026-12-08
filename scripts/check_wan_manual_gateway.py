@@ -59,7 +59,9 @@ def main() -> None:
         "wan_viptv_static_gateway_is_present(context->gateway)" in SOURCE
     )
     assert require_static, "static IPTV must validate address/netmask and optional gateway before publication and route add"
-    assert "inet_pton(AF_INET, text, &address) == 1" in viptv_policy
+    assert '#include "wan_ipv4_endpoint_policy.h"' in viptv_policy
+    assert "wan_ipv4_literal_is_usable_unicast(address)" in viptv_policy
+    assert "wan_ipv4_literal_is_usable_unicast(gateway)" in viptv_policy
     assert 'strcmp(gateway, "0.0.0.0") == 0' in viptv_policy
     for case in (
         'wan_viptv_static_address_is_valid("192.168.1", "255.255.255.0")',
