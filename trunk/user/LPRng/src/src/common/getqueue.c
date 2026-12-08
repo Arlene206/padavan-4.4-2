@@ -54,8 +54,6 @@
 #include "permission.h"
 #include "lockfile.h"
 #include "merge.h"
-#include "lpd_queue_owner_policy.h"
-#include <process_pidfile.h>
 
 #if defined(USER_INCLUDE)
 # include USER_INCLUDE
@@ -1606,28 +1604,19 @@ void Job_printable( struct job *job, struct line_list *spool_control,
 #ifdef REMOVE
 int Server_active( char *file )
 {
-	struct process_identity identity;
-	enum process_presence presence;
-	char *path;
-	int saved_errno;
-
-	if (!file || !*file) {
-		errno = EINVAL;
-		return -1;
+	struct stat statb;
+	int serverpid = 0;
+	int fd = Checkread( file, &statb );
+	if( fd >= 0 ){
+		serverpid = Read_pid( fd, 0, 0 );
+		close(fd);
+		DEBUG5("Server_active: checking file %s, serverpid %d", file, serverpid );
+		if( serverpid && kill(serverpid,0) ){
+			serverpid = 0;
+		}
 	}
-	path = Make_pathname(Spool_dir_DYN, file);
-	if (!path) {
-		if (errno <= 0)
-			errno = ENOMEM;
-		return -1;
-	}
-	presence = process_pidfile_read_identity(path, "lpd", &identity);
-	saved_errno = errno;
-	free(path);
-	errno = saved_errno;
-	return lpd_queue_owner_presence_pid(
-		presence,
-		presence == PROCESS_PRESENCE_RUNNING ? identity.pid : 0);
+	DEBUG3("Server_active: file %s, serverpid %d", file, serverpid );
+	return( serverpid );
 }
 #endif
 

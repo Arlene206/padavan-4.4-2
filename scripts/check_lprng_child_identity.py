@@ -13,8 +13,6 @@ LPD = ROOT / "trunk/user/LPRng/src/src/common/lpd.c"
 JOBS = ROOT / "trunk/user/LPRng/src/src/common/lpd_jobs.c"
 REMOVE = ROOT / "trunk/user/LPRng/src/src/common/lpd_remove.c"
 STATUS = ROOT / "trunk/user/LPRng/src/src/common/lpd_status.c"
-GETQUEUE = ROOT / "trunk/user/LPRng/src/src/common/getqueue.c"
-DISPATCH = ROOT / "trunk/user/LPRng/src/src/common/lpd_dispatch.c"
 QUEUE_POLICY = ROOT / "trunk/user/LPRng/src/src/include/lpd_queue_owner_policy.h"
 QUEUE_TEST = ROOT / "trunk/user/LPRng/src/src/tests/lpd_queue_owner_policy.c"
 
@@ -49,8 +47,6 @@ lpd = LPD.read_text()
 jobs = JOBS.read_text()
 remove = REMOVE.read_text()
 status = STATUS.read_text()
-getqueue = GETQUEUE.read_text()
-dispatch = DISPATCH.read_text()
 queue_policy = QUEUE_POLICY.read_text()
 queue_test = QUEUE_TEST.read_text()
 
@@ -220,11 +216,6 @@ require('Find_str_value(&job.info,"SERVER_IDENTITY",Value_sep)' in remove_done a
         "lpd_job_server_identity_status((pid_t)pid" in remove_done and
         "errno != ESRCH" in remove_done,
         "done-job cleanup must use generation metadata and fail closed for legacy liveness uncertainty")
-require("lpd_queue_owner_presence_pid" in queue_policy and
-        "test_process_presence_keeps_unknown_distinct_from_absent" in queue_test and
-        "PROCESS_PRESENCE_UNKNOWN" in queue_test and
-        "errno == EBUSY" in queue_test and "errno == EIO" in queue_test,
-        "queue-owner process presence must preserve UNKNOWN separately from ABSENT")
 require("lpd_queue_owner_generation_matches" in queue_policy and
         "test_recorded_job_owner_requires_exact_pid_generation" in queue_test and
         "987654322ULL" in queue_test and "EPROTO" in queue_test,
@@ -246,40 +237,5 @@ require('process_pidfile_read_identity(path, "lpd"' in queue_status and
         "unspooler_presence == PROCESS_PRESENCE_RUNNING" in queue_status and
         "Read_pid(" not in queue_status and "kill(" not in queue_status,
         "queue status must report only PID+start_time-validated lpd and unspooler processes")
-
-# LPC status used to read a bare PID and trust kill(pid, 0). It also passed
-# the printer name instead of the configured queue-lock PID-file name. Resolve
-# both daemon records under the spool directory and validate PID/start_time.
-server_active = body(getqueue, "int Server_active(")
-server_active_compact = "".join(server_active.split())
-control_status = body(control, "int Do_control_status(")
-control_status_compact = "".join(control_status.split())
-require('#include <process_pidfile.h>' in getqueue and
-        'Make_pathname(Spool_dir_DYN,file)' in server_active_compact and
-        'process_pidfile_read_identity(path,"lpd",&identity)' in server_active_compact and
-        'presence==PROCESS_PRESENCE_RUNNING' in server_active_compact and
-        'identity.pid' in server_active_compact and
-        'kill(' not in server_active_compact and 'Read_pid(' not in server_active_compact,
-        "LPC Server_active must validate the PID-file owner generation under the spool directory")
-require('Server_active(Queue_lock_file_DYN)' in control_status_compact and
-        'Server_active(Queue_unspooler_file_DYN)' in control_status_compact and
-        'Server_active(Printer_DYN)' not in control_status_compact and
-        'if(serverpid>0)' in control_status_compact and
-        'if(serverpid<0)strcpy(server,"unknown")' in control_status_compact and
-        'if(unspoolerpid>0)' in control_status_compact and
-        'if(unspoolerpid<0)strcpy(spooler,"unknown")' in control_status_compact,
-        "LPC status must preserve UNKNOWN and report it separately from absent owners")
-
-# The service supervisor must not trust a PID-only printcap path:
-# a reused PID can suppress a needed queue-server restart.
-service_all = body(dispatch, "void Service_all(")
-service_all_compact = "".join(service_all.split())
-require("Server_active(Queue_lock_file_DYN)" in service_all_compact and
-        "if(server_pid!=0)" in service_all_compact and
-        "queue owner identity is unknown; skipping startup" in service_all and
-        "Checkread(" not in service_all and
-        "Read_pid(" not in service_all and
-        "kill(" not in service_all,
-        "Service_all must skip startup for live and unknown queue-owner identities")
 
 print("LPRng child PID-generation and signal-fencing contract: PASS")

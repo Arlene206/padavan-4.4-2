@@ -927,7 +927,7 @@ int Do_control_status( int *sock,
 		printable, held, move, error, done );
 
 	/* now check to see if there is a server and unspooler process active */
-	serverpid = Server_active( Queue_lock_file_DYN );
+	serverpid = Server_active( Printer_DYN );
 	DEBUGF(DCTRL4)("Get_queue_status: serverpid %d", serverpid );
 
 	unspoolerpid = Server_active( Queue_unspooler_file_DYN );
@@ -957,10 +957,8 @@ int Do_control_status( int *sock,
 	SNPRINTF( count, sizeof(count)) "%d", printable );
 	strcpy( server, "none" );
 	strcpy( spooler, "none" );
-	if( serverpid > 0 ) SNPRINTF( server, sizeof(server))"%d",serverpid );
-	else if( serverpid < 0 ) strcpy( server, "unknown" );
-	if( unspoolerpid > 0 ) SNPRINTF( spooler, sizeof(spooler))"%d",unspoolerpid );
-	else if( unspoolerpid < 0 ) strcpy( spooler, "unknown" );
+	if( serverpid ) SNPRINTF( server, sizeof(server))"%d",serverpid );
+	if( unspoolerpid ) SNPRINTF( spooler, sizeof(spooler))"%d",unspoolerpid );
 	if( Server_names_DYN ) SNPRINTF( spooler, sizeof(spooler))"%s",Server_names_DYN );
 
 	forward[0] = 0;

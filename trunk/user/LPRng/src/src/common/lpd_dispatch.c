@@ -139,9 +139,10 @@ void Dispatch_input(int *talk, char *input , int ignore_busy)	// by Jiahao for U
 #ifdef REMOVE
 void Service_all( struct line_list *args )
 {
-	int i, reportfd, printable, held, move, printing_enabled,
+	int i, reportfd, fd, printable, held, move, printing_enabled,
 		server_pid, change, error, done, do_service;
 	char buffer[SMALLBUFFER], *pr, *forwarding;
+	struct stat statb;
 	int first_scan;
 	char *remove_prefix = 0;
 	
@@ -168,13 +169,13 @@ void Service_all( struct line_list *args )
 		if( first_scan ){
 			remove_prefix = Fifo_lock_file_DYN;
 		}
-		server_pid = Server_active( Queue_lock_file_DYN );
-		if( server_pid != 0 ){
-			if( server_pid > 0 ){
-				DEBUG3("Service_all: queue owner %d is active", server_pid );
-			} else {
-				DEBUG3("Service_all: queue owner identity is unknown; skipping startup" );
-			}
+		if( (fd = Checkread( Printer_DYN, &statb ) ) > 0 ){
+			server_pid = Read_pid( fd, (char *)0, 0 );
+			close( fd );
+		}
+		DEBUG3("Service_all: printer '%s' checking server pid %d", Printer_DYN, server_pid );
+		if( server_pid > 0 && kill( server_pid, 0 ) == 0 ){
+			DEBUG3("Get_queue_status: server %d active", server_pid );
 			continue;
 		}
 		change = Find_flag_value(&Spool_control,CHANGE,Value_sep);
