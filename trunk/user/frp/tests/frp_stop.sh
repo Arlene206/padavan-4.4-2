@@ -286,7 +286,7 @@ clear_processes
 add_process 101 frpc /tmp/frp/myfrpc.ini
 : > "$SIGNAL_LOG"
 FRP_MATCH_REUSE_PID=101
-FRP_MATCH_REUSE_CALL=2
+FRP_MATCH_REUSE_CALL=3
 FRP_MATCH_CALLS=0
 : > "$FRP_MATCH_CALLS_FILE"
 if frp_signal_all TERM; then :; else fail "PID reuse made FRP signal inventory UNKNOWN"; fi

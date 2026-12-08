@@ -1,3 +1,12 @@
+## 2026-12-08 — Preserve FRP signal-time reuse regression after adding scan revalidation
+
+- Exact FRP lifecycle #48016213763 on main 4a7e7e8025ecb98e91ce27ef3b12192a0d39af01 passed launcher syntax and all preceding lifecycle cases, then failed in `frp_stop.sh`: the existing signal-time PID-reuse fixture expected its injected reuse on executable inspection call 2. The new full-scan snapshot now performs an additional, intentional second-pass identity read, so call 2 correctly invalidated the inventory as UNKNOWN before the signal-stage path could be reached.
+- Moved the existing signal-time injection to call 3 so it continues exercising the separate validate-before-signal fence after the new first-pass + post-scan checks. The new dedicated PID 123/124 test remains responsible for asserting that generation drift during the scan returns UNKNOWN and publishes no partial snapshot.
+- Pinned the adjusted call count in `scripts/check_frp_lifecycle.py`. No FRP production source changed in this correction.
+- Parent main: 4a7e7e8025ecb98e91ce27ef3b12192a0d39af01. On that parent AI docs #48016213725 and Process inventory #48016213735 passed; FRP #48016213763 failed for the obsolete fixture call count. XY-C1 #48016213721 remains in progress. Exact-head FRP and AI checks are required for this test/checker/handoff commit.
+
+---
+
 ## 2026-12-08 — Revalidate FRP PID generations after complete procfs scan
 
 - FRP's process inventory already checked each match's executable, argv, UID and start_time, and the signal path revalidated each saved pair before kill. However, `frp_service_pids()` printed each candidate while still enumerating later proc entries. PID reuse during a later executable lookup could make the returned snapshot contain an obsolete earlier generation, and a later UNKNOWN read could leave a misleading output prefix.
