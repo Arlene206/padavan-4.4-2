@@ -1,9 +1,15 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Latest production source: `00a837255e151162e1f8947ab33d9ced26212bad` (includes DHCP Router/classless-route gateway unicast validation). WAN route #47984087233 PASS. The original DHCP #47984087258 and Process #47984087337 failed at stale contracts; first correction 044033f fixed those matchers, but its exact DHCP rerun #47984822432 exposed a Python `\\0` expectation-escaping error after both C policy binaries passed. This follow-up corrects the literal matcher. Process rerun #47984822226 remains IN_PROGRESS. Original production-source XY-C1 #47984087229 is still IN_PROGRESS at Build; TRX/artifact pending. L3 remains PENDING; physical-router L4 NOT VERIFIED.
+- Latest production source before the AP-mode LAN DHCP precedence slice: `00a837255e151162e1f8947ab33d9ced26212bad`; this commit applies classless-route gateway precedence to `udhcpc_lan_bound()`. The preceding checker-only follow-up is `e1e277b986b05c6d107ffc04feeafb4a79597002`; Process lifecycle #47984822226 on `044033f` PASS, exact DHCP rerun #47985148815 was queued. Previous XY-C1 #47984087229 remains IN_PROGRESS at Build XY-C1; TRX/artifact pending. The new production SHA must receive its own exact XY-C1 Build/TRX/artifact PASS before L3 is VERIFIED. Physical-router L4 NOT VERIFIED.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Do not modify it. Legacy PR #1 remains closed and unmerged.
 - Develop on `main` only. Create every blob and one complete Git tree before one commit; update the ref with `force:false` and an exact `expected_sha`. Concurrent sessions may move main, so refresh before every write.
+## 2026-12-08 — Apply classless-route gateway precedence to AP-mode LAN DHCP
+
+- Caller audit confirmed `udhcpc_lan_bound()` was the only remaining production next-hop path bypassing `dhcp_lease_gateway_option_select()`. It directly parsed Router option 3, ignoring authoritative RFC3442 option 121 and Microsoft option 249. Thus a present classless list without a default route could incorrectly preserve/install the Router default.
+- The production caller now uses the shared selector: option 121 first; option 249 only if 121 is absent; Router option 3 only if both are absent. Existing LAN route transaction semantics are unchanged, and the selected empty gateway withdraws the prior default route. Non-default static routes are not newly installed by this slice.
+- `scripts/check_lan_dhcp_deconfig.py` now enforces this source wiring; `dhcp_lease_policy.c` already exercises 121-over-Router, present-empty/no-default behavior, 249 fallback, and invalid-list rejection. Exact WAN DHCP and XY-C1 Actions are pending for the new production SHA at commit creation.
+
 ## 2026-12-08 — Correct DHCP source-contract backslash escaping
 
 - Parent checker SHA: `044033fa9d92d0061e1a24651d8ac7b29cadac6a`. Exact WAN DHCP callback #47984822432 compiled and passed both policy executables (including the DHCP lease input regression), then the Python source contract failed because its expected C literal `'\0'` was parsed as a NUL byte. The corrected checker expects a literal escaped backslash. Product source remains at `00a837255e151162e1f8947ab33d9ced26212bad`; this is checker-only.
@@ -204,9 +210,9 @@ Other exact-SHA checks on `8328f8a5c234a4c4da9bea37281ede54ae34821f`: workflow f
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head WAN DHCP callback rerun triggered by the backslash-escaping correction; confirm both GNU89 policy binaries and the complete static integration contract pass. Also check Process lifecycle #47984822226 and investigate any failure at its first causal step.
-2. Verify original production-source XY-C1 #47984087229 on SHA `00a837255e151162e1f8947ab33d9ced26212bad`: Build, TRX verification and artifact upload must all pass on this exact source SHA before L3 is VERIFIED. Checker/docs-only descendants correctly skip the firmware build.
-3. Once these gates close, audit all DHCP lease call sites for next-hop selection bypasses. In particular, `udhcpc_lan_bound()` currently calls the Router-option-only parser while WAN/IPTV bound/renew paths use `dhcp_lease_gateway_option_select()`; determine the correct option-121/249 precedence for AP-mode LAN leases and add caller-level regression coverage. Preserve the frozen backup and keep physical-router L4 NOT VERIFIED.
+1. Inspect exact-head WAN DHCP callback and XY-C1 Actions for the AP-mode LAN DHCP change. Confirm the shared policy executable and updated caller source contract pass; firmware L3 requires Build, TRX verification and artifact upload all PASS on one exact production SHA.
+2. Confirm the checker-only DHCP matcher correction on `e1e277b986b05c6d107ffc04feeafb4a79597002` has a passing exact-head WAN DHCP run, and reconcile its exact run ID/status.
+3. Continue the repository-wide DHCP next-hop audit from the live tree. The only bypass found in this pass was `udhcpc_lan_bound()`; verify no additional callbacks/helpers or init scripts parse option 3 for a route gateway without the shared selector. Keep backup `backup/pre-plugin-overhaul-2026-11-14` immutable and L4 NOT VERIFIED.
 
 # Cross-session execution mandate
 

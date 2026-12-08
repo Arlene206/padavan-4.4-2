@@ -1,3 +1,13 @@
+## 2026-12-08 — Apply classless-route gateway precedence to AP-mode LAN DHCP
+
+- Parent main: `e1e277b986b05c6d107ffc04feeafb4a79597002`; production caller: `trunk/user/rc/src/net_lan.c:udhcpc_lan_bound()`; integration contract: `scripts/check_lan_dhcp_deconfig.py`.
+- The repository-wide caller scan found the only remaining production bypass of `dhcp_lease_gateway_option_select()`: AP-mode LAN DHCP parsed Router option 3 directly, even when RFC3442 option 121 (or Microsoft option 249 fallback) was present. A classless list with no /0 could therefore leave/install the Router-option default route contrary to the same precedence already enforced in WAN/IPTV callbacks.
+- LAN bound/renew now selects option 121 first, option 249 only when 121 is absent, and Router option 3 only when neither classless option is present. The shared selector validates the selected route list and clears the output gateway on malformed input; an authoritative classless list without /0 produces an empty gateway so the existing transactional path removes the prior default route. The existing GNU89/ASan/UBSan policy regression already covers 121 precedence, empty/no-default suppression, 249 fallback and malformed selected lists; the source contract now binds the LAN caller to that tested helper.
+- No classless non-default routes are newly installed by this bounded fix; LAN DHCP retains its existing route-installation scope and now resolves only the effective default next hop consistently.
+- The WAN DHCP checker escape follow-up is on `e1e277b986b05c6d107ffc04feeafb4a79597002`; exact WAN DHCP #47985148815 is queued at commit time. Exact Process #47984822226 completed PASS. Original production XY-C1 #47984087229 remained IN_PROGRESS at Build XY-C1; TRX/artifact pending. This production commit requires its own exact Build/TRX/artifact Actions before L3 verification. Physical-router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-08 — Correct DHCP source-contract backslash escaping
 
 - Parent main: `044033fa9d92d0061e1a24651d8ac7b29cadac6a`; checker-only correction in `scripts/check_lan_dhcp_deconfig.py`. No product source changed.

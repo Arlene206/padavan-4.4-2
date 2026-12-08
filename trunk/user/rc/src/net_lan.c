@@ -3689,7 +3689,7 @@ static int
 udhcpc_lan_bound(char *lan_ifname, int is_renew)
 {
 	char *value, *lease_ip, *lease_netmask, *lease_domain;
-	char *lease_dns, *lease_wins;
+	char *lease_dns, *lease_wins, *lease_routes_ms, *lease_routes_rfc;
 	char gateway_buf[INET_ADDRSTRLEN], lease_text[16];
 	char old_ipaddr[INET_ADDRSTRLEN], old_netmask[INET_ADDRSTRLEN];
 	char old_gateway[INET_ADDRSTRLEN], old_dns[256], old_domain[256];
@@ -3699,7 +3699,8 @@ udhcpc_lan_bound(char *lan_ifname, int is_renew)
 	int address_changed, apply_address, clear_address, apply_gateway;
 	int lease_dur = 0;
 	int status, rollback_status = 0, hosts_status = 0;
-	int watchdog_status, monitor_status, has_gateway;
+	int watchdog_status, monitor_status;
+	int has_routes_ms, has_routes_rfc;
 #if defined(APP_SMBD)
 	int fastpath_status;
 #endif
@@ -3749,18 +3750,27 @@ udhcpc_lan_bound(char *lan_ifname, int is_renew)
 
 	/* Normalize optional options on every event. An option withdrawn by the
 	 * server must not leave the previous lease's values live in NVRAM. */
+	/* RFC3442 option 121 overrides Router option 3. Option 249 is
+	 * the compatibility fallback when option 121 is absent. */
+	value = getenv("staticroutes");
+	has_routes_rfc = value != NULL;
+	lease_routes_rfc = value ? value : "";
+	value = getenv("msstaticroutes");
+	has_routes_ms = !has_routes_rfc && value != NULL;
+	lease_routes_ms = dhcp_lease_effective_ms_route_list(
+		has_routes_rfc, value);
 	value = getenv("router");
-	status = dhcp_lease_router_option_parse(
-		value ? trim_r(value) : NULL, gateway_buf, sizeof(gateway_buf),
-		&has_gateway);
+	status = dhcp_lease_gateway_option_select(
+		value ? trim_r(value) : NULL,
+		has_routes_rfc ? lease_routes_rfc : NULL,
+		has_routes_ms ? lease_routes_ms : NULL,
+		gateway_buf, sizeof(gateway_buf));
 	if (status != 0) {
 		logmessage("DHCP LAN Client",
-			"rejecting bound/renew with malformed DHCP router option on %s (status=%d)",
+			"rejecting bound/renew with malformed DHCP gateway/route options on %s (status=%d)",
 			lan_ifname, status);
 		return status;
 	}
-	if (!has_gateway)
-		gateway_buf[0] = '\0';
 
 	/* Missing/empty optional options are withdrawals. A malformed option
 	 * must not erase a previously validated value from the last good lease. */

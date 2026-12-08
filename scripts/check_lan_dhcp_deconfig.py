@@ -282,6 +282,18 @@ publish = c_function_body(lan, "lan_dhcp_publish_hosts_and_schedule_retry(")
 assert "lan_hosts_retry" not in lan
 
 bound_compact = compact(bound)
+# AP-mode LAN DHCP must use the same RFC3442/249-over-Router next-hop
+# selection as WAN/IPTV callbacks; a present classless list without /0
+# deliberately withdraws the previous default route.
+assert 'value = getenv("staticroutes");' in bound
+assert 'value = getenv("msstaticroutes");' in bound
+assert "dhcp_lease_effective_ms_route_list(" in bound
+assert "dhcp_lease_gateway_option_select(" in bound
+assert "dhcp_lease_router_option_parse(" not in bound
+assert "has_routes_rfc ? lease_routes_rfc : NULL" in bound
+assert "has_routes_ms ? lease_routes_ms : NULL" in bound
+assert bound.index("dhcp_lease_gateway_option_select(") < bound.index("dhcp_lease_bound_apply(")
+assert "test_dhcp_gateway_options_require_unicast_next_hops" in test
 # Malformed optional fields must retain valid prior values, while withdrawals clear them.
 assert bound.count("dhcp_lease_optional_value_select(") == 3
 for selected in ("lease_dns", "lease_wins", "lease_domain"):
