@@ -1,0 +1,36 @@
+name: Storage file leaf no-follow regression
+
+on:
+  push:
+    paths:
+      - ".github/workflows/storage-file-ops.yml"
+      - "trunk/user/rc/src/storage_file_ops.h"
+      - "trunk/user/rc/src/tests/storage_file_ops.c"
+      - "trunk/user/rc/src/rc.c"
+      - "trunk/user/rc/Makefile"
+      - "trunk/user/aria2/aria.sh"
+  pull_request:
+    paths:
+      - ".github/workflows/storage-file-ops.yml"
+      - "trunk/user/rc/src/storage_file_ops.h"
+      - "trunk/user/rc/src/tests/storage_file_ops.c"
+      - "trunk/user/rc/src/rc.c"
+      - "trunk/user/rc/Makefile"
+      - "trunk/user/aria2/aria.sh"
+
+permissions:
+  contents: read
+
+jobs:
+  storage-file-ops:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check Aria2 launcher shell syntax
+        run: sh -n trunk/user/aria2/aria.sh
+      - name: Compile descriptor-relative leaf regression with sanitizers
+        run: |
+          cc -std=c99 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -I trunk/user/rc/src trunk/user/rc/src/tests/storage_file_ops.c \
+            -o /tmp/storage-file-ops
+          /tmp/storage-file-ops

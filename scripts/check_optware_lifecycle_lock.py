@@ -1,0 +1,651 @@
+#!/usr/bin/env python3
+"""Source contracts for the pre-provisioned Optware lifecycle lock."""
+
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+HELPER = ROOT / "trunk/user/scripts/files/sbin/optware_lifecycle_lock.sh"
+DEV_INIT = ROOT / "trunk/user/scripts/files/sbin/dev_init.sh"
+DEV_INIT_CHECK = ROOT / "scripts/check_dev_init_boot.py"
+LOCK_TEST = ROOT / "trunk/user/scripts/tests/optware_lifecycle_lock.sh"
+START_TEST = ROOT / "trunk/user/scripts/tests/optware_lifecycle_startup.sh"
+STOP_TEST = ROOT / "trunk/user/scripts/tests/optware_lifecycle_teardown.sh"
+START_CALLER = ROOT / "trunk/user/optware/opt-start.sh"
+MOUNT_CALLER = ROOT / "trunk/user/optware/opt-mount.sh"
+STOP_CALLER = ROOT / "trunk/user/optware/opt-umount.sh"
+PROCESS_LIB = ROOT / "trunk/user/shared/scripts/process_lifecycle.sh"
+PROCESS_TEST = ROOT / "trunk/user/shared/tests/process_lifecycle.sh"
+WORKFLOW = ROOT / ".github/workflows/process-lifecycle-regression.yml"
+
+
+def require(condition: bool, message: str) -> None:
+    if not condition:
+        raise SystemExit(message)
+
+
+helper = HELPER.read_text()
+dev_init = DEV_INIT.read_text()
+dev_check = DEV_INIT_CHECK.read_text()
+lock_test = LOCK_TEST.read_text()
+start_test = START_TEST.read_text()
+stop_test = STOP_TEST.read_text()
+start_caller = START_CALLER.read_text()
+mount_caller = MOUNT_CALLER.read_text()
+stop_caller = STOP_CALLER.read_text()
+process_lib = PROCESS_LIB.read_text()
+process_test = PROCESS_TEST.read_text()
+workflow = WORKFLOW.read_text()
+
+start = helper.index("_optware_lifecycle_lock_open()")
+end = helper.index("\n}\n\noptware_lifecycle_lock_acquire()", start)
+open_policy = helper[start:end]
+
+require("optware_lock_file=" + chr(36) + "{1:-/tmp/optware-lifecycle.lock}" in open_policy,
+        "Optware default lock must live in sticky /tmp")
+require('case "$optware_lock_file" in\n\t/*)' in open_policy,
+        "Optware lock path must be absolute")
+for token in (
+    '[ -L "$optware_lock_dir" ]',
+    '[ ! -d "$optware_lock_dir" ]',
+    '[ -L "$optware_lock_file" ]',
+    '[ ! -f "$optware_lock_file" ]',
+    'id -u',
+    'stat -c %u "$optware_lock_dir"',
+    'stat -c %a "$optware_lock_dir"',
+    'optware_lock_dir_mode_value & 0022',
+    'optware_lock_dir_mode_value & 01000',
+    'stat -c %u "$optware_lock_file"',
+    'stat -c %h "$optware_lock_file"',
+    'stat -c %a "$optware_lock_file"',
+    '[ "$optware_lock_links" != 1 ]',
+    '[ "$optware_lock_mode" != 600 ]',
+    'exec 9>>"$optware_lock_file"',
+):
+    require(token in open_policy, "missing Optware lock safety check: " + token)
+require(': >> "$optware_lock_file"' not in open_policy and
+        'umask 077' not in open_policy,
+        "Optware caller must not create or chmod the shared lock")
+require('_optware_lifecycle_lock_open "$1"' in helper and
+        'flock 9' in helper and 'flock -n 9' in helper,
+        "blocking start and nonblocking teardown must share one checked lock opener")
+
+tmp_setup = dev_init.index("required_dir 1777 /tmp || exit 1")
+optware_setup = dev_init.index(
+    "required_lock_file /tmp/optware-lifecycle.lock || exit 1")
+mdev_scan = dev_init.index("mdev -s || exit 1")
+require(tmp_setup < optware_setup < mdev_scan,
+        "dev_init must pre-create Optware's private lock in sticky /tmp before mdev")
+
+for label, content in (
+    ("lock", lock_test),
+    ("startup", start_test),
+    ("teardown", stop_test),
+):
+    require('umask 077; : > "$' in content,
+            label + " test must provision an owner-only lock fixture")
+require('optware_lifecycle_lock_acquire "$lock_file"' in lock_test,
+        "lock regression must exercise blocking acquisition")
+for marker in (
+    "Optware lifecycle lock followed a symbolic link",
+    "Optware lifecycle lock accepted a multiply-linked inode",
+    "Optware lifecycle lock accepted a non-private file mode",
+    "Optware lifecycle lock implicitly created a missing file",
+    "Optware lifecycle lock accepted a writable non-sticky directory",
+):
+    require(marker in lock_test, "missing Optware lock regression: " + marker)
+
+require('. /sbin/optware_lifecycle_lock.sh || exit 1' in start_caller and
+        'optware_lifecycle_lock_acquire' in start_caller,
+        "Optware boot startup must use the checked blocking lock")
+require('optware_lifecycle_read_enable_mode()' in helper and
+        'nvram get_checked optw_enable' in helper and
+        'return "$_optware_enable_status"' in helper,
+        "Optware selector reads must distinguish missing keys from backend failures")
+require(start_caller.count('optware_lifecycle_read_enable_mode') == 2 and
+        'nvram get optw_enable' not in start_caller,
+        "both Optware startup selector reads must use checked NVRAM access")
+require('Optware startup distinguishes missing selector from NVRAM backend failure: PASS' in start_test,
+        "missing checked Optware selector regression")
+mount_start_helper = helper[helper.index('optware_lifecycle_request_mount_start()'):helper.index('optware_lifecycle_read_enable_mode()')]
+require('nvram settmp usb_opt_start=1' in mount_start_helper and
+        'return 0' not in mount_start_helper,
+        "Optware mount-start notification helper must preserve the NVRAM setter result")
+require('optware_lifecycle_request_mount_start' in mount_caller and
+        'nvram settmp usb_opt_start=1' not in mount_caller,
+        "removable-storage mount must fail when startup notification cannot be persisted")
+require('optware_lifecycle_check_opt_source()' in helper and
+        '[ ! -L "$1" ] || return 3' in helper,
+        "Optware bind source helper must reject final-component symlinks")
+localtime_helper_start = helper.index("optware_lifecycle_localtime_source_state()")
+localtime_save_start = helper.index("optware_lifecycle_save_host_localtime()")
+localtime_restore_start = helper.index("optware_lifecycle_restore_host_localtime()")
+localtime_helper_end = helper.index("# Distinguish a missing optional /opt directory", localtime_helper_start)
+localtime_policy = helper[localtime_helper_start:localtime_helper_end]
+localtime_save_helper = helper[localtime_save_start:localtime_restore_start]
+localtime_restore_helper = helper[localtime_restore_start:localtime_helper_end]
+require('mv -fT "$optware_localtime_path" "$optware_localtime_backup"' in localtime_save_helper and
+        '(set -C; : > "$optware_localtime_absent")' in localtime_save_helper and
+        'mv -fT "$optware_localtime_backup" "$optware_localtime_path"' in localtime_restore_helper and
+        'rm -f "$optware_localtime_absent"' in localtime_restore_helper,
+        "Optware localtime backup must preserve existing files/symlinks and prior absence across mount/unmount")
+require('[ ! -L "$2" ] || return 2' in localtime_policy and
+        'optware_lifecycle_validate_opt_path "$1" "$2" file' in localtime_policy,
+        "Optware localtime symlinks must be distinguished from unsafe non-symlink leaves")
+localtime_publish_helper_start = helper.index("optware_lifecycle_publish_host_link()")
+localtime_publish_helper_end = helper.index(
+    "# Return 0 when a regular/legacy-missing localtime leaf may be linked to",
+    localtime_publish_helper_start)
+localtime_publish_helper = helper[localtime_publish_helper_start:localtime_publish_helper_end]
+require('local optware_host_link_stage="${optware_host_link_dest}.optware-link.$$"' in
+        localtime_publish_helper and
+        'ln -sT "$optware_host_link_target" "$optware_host_link_stage"' in
+        localtime_publish_helper and
+        'mv -fT "$optware_host_link_stage" "$optware_host_link_dest"' in
+        localtime_publish_helper and
+        'rm -f "$optware_host_link_stage"' in localtime_publish_helper,
+        "Optware host localtime publication must stage beside the destination and rename without following directories")
+localtime_recover = mount_caller.index("optware_lifecycle_restore_host_localtime /etc/localtime")
+localtime_call = mount_caller.index(
+    "if optware_lifecycle_localtime_source_state /opt /opt/etc/localtime; then")
+localtime_publish = mount_caller.index(
+    "optware_lifecycle_publish_host_link /opt/etc/localtime /etc/localtime",
+    localtime_call)
+localtime_else = mount_caller.index("\nelse\n", localtime_call)
+localtime_end = mount_caller.index("# prepare ssh authorized_keys", localtime_call)
+localtime_block = mount_caller[localtime_recover:localtime_end]
+localtime_save = mount_caller.index("optware_lifecycle_save_host_localtime /etc/localtime", localtime_call)
+require(localtime_recover < localtime_call < localtime_save < localtime_publish < localtime_else < localtime_end and
+        "localtime_source_status=$?" in localtime_block and
+        '[ "$localtime_source_status" -eq 2 ]' in localtime_block and
+        "keeping host localtime unchanged for Optware-managed symlink" in localtime_block and
+        "optware_abort_failed_setup" in localtime_block and
+        "Optware localtime source preserves managed symlinks and rejects non-regular leaves: PASS" in start_test and
+        "Optware host-link publication is atomic and rejects directory races: PASS" in start_test and
+        "Optware host-link staging is PID-scoped and ignores stale shared names: PASS" in start_test and
+        "Optware host-link publisher rejects a raced staging directory: PASS" in start_test,
+        "opt-mount must leave managed timezone symlinks alone and reject unsafe leaves before host publication")
+home_publish_start = mount_caller.index("# expand home to opt")
+home_publish_end = mount_caller.index("# Entware may intentionally", home_publish_start)
+home_publish_block = mount_caller[home_publish_start:home_publish_end]
+home_publish_call = "optware_lifecycle_publish_host_link /opt/home/admin /home/admin"
+require(home_publish_call in home_publish_block and
+        "rm -f /home/admin" not in home_publish_block and
+        "ln -sf /opt/home/admin /home/admin" not in home_publish_block and
+        home_publish_block.index(home_publish_call) < home_publish_block.index("optware_home_link_changed=1"),
+        "Optware home startup must atomically publish before marking the host link changed")
+abort_start = mount_caller.index("optware_abort_mount()")
+abort_end = mount_caller.index("optware_abort_failed_setup()", abort_start)
+abort_block = mount_caller[abort_start:abort_end]
+require('optware_lifecycle_publish_host_link "$home_target" "$home_link"' in abort_block and
+        'optware_lifecycle_restore_host_localtime "$localtime_link"' in abort_block and
+        'rm -f "$localtime_link"' not in abort_block and
+        'rm -f "$home_link"' not in abort_block and
+        'ln -sf "$home_target" "$home_link"' not in abort_block and
+        "Optware home-link rollback preserves the live link when atomic restore fails: PASS" in start_test and
+        "Optware /home/admin publication uses the atomic host-link helper: PASS" in start_test,
+        "Optware home startup and rollback must preserve last-good host links through atomic replacement")
+
+opt_source_guard = mount_caller.index('optware_lifecycle_check_opt_source "$2/opt"')
+opt_source_status = mount_caller.index('opt_source_status=$?', opt_source_guard)
+opt_bind = mount_caller.index('mount -o bind "$2/opt" /opt')
+require(opt_source_guard < opt_source_status < opt_bind and
+        'refusing unsafe or symbolic-link Optware source directory' in mount_caller,
+        "opt-mount must reject symlinked removable /opt sources before binding")
+
+mount_setup_start = mount_caller.index("# The filesystem under /opt belongs")
+mount_services_start = mount_caller.index("if ! optware_lifecycle_start_services /opt/etc/init.d; then")
+pre_service_setup = mount_caller[mount_setup_start:mount_services_start]
+require("optware_mount_owned=1" in mount_caller and
+        mount_caller.index("optware_mount_owned=1") > opt_bind and
+        "optware_abort_mount()" in mount_caller and
+        "optware_lifecycle_swapoff_file /opt/.swap" in mount_caller and
+        "optware_lifecycle_umount_opt" in mount_caller,
+        "failed Optware setup must track and safely release its owned bind mount")
+require("optware_abort_failed_setup" in pre_service_setup and
+        "optware_release_lifecycle_lock" not in pre_service_setup,
+        "every post-bind pre-service setup failure must use the verified rollback path")
+require("Optware failed-setup rollback preserves swap, mount and host-link invariants: PASS" in start_test,
+        "missing Optware bind-mount rollback regression")
+require("retaining /opt because hook rollback may be incomplete" in mount_caller,
+        "failed service-hook rollback must retain /opt for safe recovery")
+require(helper.count("optware_lifecycle_create_default_file()") == 1 and
+        helper.count("optware_lifecycle_ensure_service_link()") == 1,
+        "Optware helper must define each generated-hook publisher exactly once")
+for token in (
+    'ln -T "$_optware_default_stage_file" "$_optware_default_target"',
+    'chmod "$_optware_default_mode" "$_optware_default_stage_file"',
+    'ln -sT "$_optware_link_target" "$_optware_link_path"',
+):
+    require(token in helper, "missing atomic Optware hook publication primitive: " + token)
+require(mount_caller.count("optware_lifecycle_create_default_file /opt") == 6 and
+        'optware_lifecycle_ensure_service_link /opt "$iptables_init_d" "$iptables_script"' in mount_caller,
+        "opt-mount must publish all generated defaults through checked lifecycle helpers")
+for generated_path in ("system_init_d", "iptables_script", "wps_script", "lph_script"):
+    require('optware_lifecycle_create_default_file /opt "$' + generated_path + '" 755 <<EOF' in mount_caller,
+            "Optware default hook must use checked publisher: " + generated_path)
+require('optware-default.$$.${_optware_default_stage_attempt}' in helper and
+        'while [ "$_optware_default_stage_attempt" -lt 16 ]; do' in helper,
+        "Optware generated-hook staging must be PID-scoped and bounded")
+require('stale_stage="${stale_target}.optware-default.$$.0"' in start_test and
+        'assert_no_default_stage "$stale_target"' in start_test,
+        "missing stale-stage collision/recovery regression")
+require('Optware mount-start NVRAM marker propagates set errors: PASS' in start_test,
+        "missing Optware mount-start NVRAM write regression")
+require('optware_lifecycle_run_package_updater()' in helper and
+        '"$1" 9>&-' in helper and 'return "$_optware_updater_status"' in helper,
+        "Optware package updater must not inherit the lifecycle fd and must preserve its result")
+require(start_caller.count('optware_lifecycle_run_package_updater /usr/bin/opt-ipkg-upd.sh') == 1 and
+        start_caller.count('optware_lifecycle_run_package_updater /usr/bin/opt-opkg-upd.sh') == 1,
+        "both Optware and Entware bootstrappers must use the checked updater adapter")
+entware_branch = start_caller.index('elif [ "$optw_enable" == "2" ]')
+entware_conflict = start_caller.index('if [ -f /opt/bin/ipkg ]', entware_branch)
+entware_updater = start_caller.index('optware_lifecycle_run_package_updater /usr/bin/opt-opkg-upd.sh', entware_branch)
+entware_block = start_caller[entware_branch:]
+require('if [ ! -f /opt/bin/opkg ]' not in entware_block and
+        entware_conflict < entware_updater and
+        'The updater validates an already-installed opkg/configuration' in entware_block,
+        "Entware startup must validate even an existing opkg/configuration instead of bypassing its updater")
+entware_error = start_caller.index('Entware package bootstrap/update failed', entware_updater)
+entware_release = start_caller.index('optware_lifecycle_lock_release', entware_error)
+entware_exit = start_caller.index('exit 1', entware_release)
+require(entware_updater < entware_error < entware_release < entware_exit,
+        "Entware bootstrap failure must be logged, release the lifecycle lock and fail startup")
+require('Optware package updater preserves failure status and closes lifecycle fd: PASS' in start_test,
+        "missing updater failure/descriptor-inheritance regression")
+require('. /sbin/optware_lifecycle_lock.sh || exit 1' in mount_caller and
+        'optware_lifecycle_lock_acquire' in mount_caller,
+        "Optware mount must serialize with service startup")
+require('optware_lifecycle_read_enable_mode' in mount_caller and
+        'nvram get optw_enable' not in mount_caller,
+        "removable Optware mount must fail closed when the NVRAM selector read fails")
+mount_selector_source = mount_caller.index('. /sbin/optware_lifecycle_lock.sh || exit 1')
+mount_selector_read = mount_caller.index('optware_lifecycle_read_enable_mode')
+mount_selector_gate = mount_caller.index('[ "$optw_enable" != "1"')
+require(mount_selector_source < mount_selector_read < mount_selector_gate,
+        "removable Optware mount must load checked NVRAM policy before gating on its selector")
+require('. /sbin/optware_lifecycle_lock.sh || exit 1' in stop_caller and
+        'optware_lifecycle_lock_try_acquire' in stop_caller,
+        "Optware teardown must retain the nonblocking lock-order policy")
+
+require("optware_lock_provision" in dev_check and
+        "required_lock_file /tmp/optware-lifecycle.lock || exit 1" in dev_check,
+        "dev_init source checker must pin Optware lock provisioning order")
+for path in (
+    "scripts/check_optware_lifecycle_lock.py",
+    "trunk/user/scripts/files/sbin/optware_lifecycle_lock.sh",
+    "trunk/user/optware/opt-mount.sh",
+    "trunk/user/scripts/tests/optware_lifecycle_lock.sh",
+    "trunk/user/scripts/tests/optware_lifecycle_startup.sh",
+    "trunk/user/scripts/tests/optware_lifecycle_teardown.sh",
+):
+    require(workflow.count('      - "' + path + '"') == 2,
+            "both Process workflow events must watch " + path)
+require("sh trunk/user/scripts/tests/optware_lifecycle_lock.sh" in workflow and
+        "sh trunk/user/scripts/tests/optware_lifecycle_startup.sh" in workflow and
+        "sh trunk/user/scripts/tests/optware_lifecycle_teardown.sh" in workflow,
+        "Process workflow must run all three Optware lifecycle regressions")
+
+print("Optware pre-provisioned private lifecycle lock source contract: PASS")
+
+require('. /usr/lib/process_lifecycle.sh || {' in stop_caller,
+        "Optware teardown must load the shared process inventory")
+for token in (
+    "pl_process_pattern_state()",
+    "pl_process_pattern_procfs_state()",
+    'pgrep -f "$pl_pattern"',
+    "pl_pattern_status",
+    "PL_PROC_ROOT",
+    'grep -E -q -- "$pl_pattern_scan_pattern"',
+):
+    require(token in process_lib, "missing full-command-line inventory primitive: " + token)
+require(process_lib.count('awk -v self_pid="$$"') == 2,
+        "both pgrep result paths must exclude the caller PID")
+for token in (
+    "/usr/bin/ipkg[.]sh",
+    "/usr/bin/opkg[.]sh",
+    "/usr/bin/opt-ipkg-upd[.]sh",
+    "/usr/bin/opt-opkg-upd[.]sh",
+    'pl_stop_named "$package_binary" 5 2',
+):
+    require(token in stop_caller, "Optware teardown misses a package client: " + token)
+package_check_first = stop_caller.index("if ! optware_lifecycle_check_package_clients; then")
+package_check_second = stop_caller.index("if ! optware_lifecycle_check_package_clients; then", package_check_first + 1)
+package_check_third = stop_caller.index("if ! optware_lifecycle_check_package_clients; then", package_check_second + 1)
+require(stop_caller.count("if ! optware_lifecycle_check_package_clients; then") == 3,
+        "package client inventory must be checked before services, after services and before unmount")
+service_stop = stop_caller.index("optware_lifecycle_stop_services /opt/etc/init.d")
+swap_stop = stop_caller.index("optware_lifecycle_swapoff_file /opt/.swap")
+unmount = stop_caller.index("if ! optware_lifecycle_umount_opt; then")
+require(package_check_first < service_stop < package_check_second < swap_stop <
+        package_check_third < unmount,
+        "package clients must be rechecked after service stop and swap release")
+
+restore_function_start = stop_caller.index("optware_restore_host_links()")
+restore_function_end = stop_caller.index(chr(10) + "}", restore_function_start)
+restore_call = stop_caller.index("if ! optware_restore_host_links; then")
+require(unmount < restore_call < stop_caller.rindex("optware_lifecycle_lock_release") and
+        "rm -f /home/admin" not in stop_caller[:restore_call] and
+        "rm -f /etc/localtime" not in stop_caller[:restore_call],
+        "home and localtime links must remain unchanged until /opt unmount succeeds")
+restore_function = stop_caller[restore_function_start:restore_function_end]
+for token in ('local home_link_tmp="${home_link}.optware-restore.$$"',
+              'ln -s "$home_target" "$home_link_tmp"',
+              'mv -fT "$home_link_tmp" "$home_link"',
+              'rm -f "$home_link_tmp"', 'optware_lifecycle_restore_host_localtime "$localtime_link"', 'return 1'):
+    require(token in restore_function,
+            "Optware host-link restoration must preserve atomic replacement: " + token)
+require('rm -f "$home_link"' not in restore_function and
+        'ln -sf "$home_target" "$home_link"' not in restore_function,
+        "Optware home-link replacement must not unlink the live link before rename")
+require('Optware localtime original host entry is restored on teardown: PASS' in stop_test and
+        'Optware localtime absence is restored on teardown: PASS' in stop_test and
+        'Optware teardown leaves unmanaged localtime entries untouched: PASS' in stop_test and
+        'Optware localtime restoration preserves backup on rename failure: PASS' in stop_test,
+        "Optware teardown must restore the exact pre-mount timezone entry or prior absence without deleting unmanaged host state")
+require('Optware host links are restored only after a confirmed /opt unmount: PASS' in stop_test,
+        "missing Optware host-link teardown ordering regression")
+require('Optware host-link replacement remains atomic on rename failure: PASS' in stop_test,
+        "missing Optware atomic host-link replacement regression")
+require('home_link_tmp="${home_link}.optware-restore.$$"' in stop_test,
+        "teardown regression must model the PID-scoped staging pathname")
+require("killall -q ipkg" not in stop_caller and "killall -q opkg" not in stop_caller,
+        "do not use killall executable names for shell-script package managers")
+for token in (
+    'expect_pattern_state "$PL_TEST_PATTERN" 0',
+    'expect_pattern_state "$PL_TEST_PATTERN" 1',
+    'expect_pattern_state "$PL_TEST_PATTERN" 2',
+    'pgrep false-negative is caught by complete procfs command-line scan: PASS',
+    'package client appearing during absence scan is caught by recheck: PASS',
+    'incomplete procfs command-line inventory remains UNKNOWN: PASS',
+    'echo malformed > "$PL_PATTERN_STATE_FILE"',
+    'echo pid1 > "$PL_PATTERN_STATE_FILE"',
+    'echo self > "$PL_PATTERN_STATE_FILE"',
+    'process lifecycle final pgrep recheck rejects caller PID: PASS',
+):
+    require(token in process_test, "missing pgrep inventory regression: " + token)
+for path in (
+    "trunk/user/optware/opt-umount.sh",
+    "trunk/user/shared/scripts/process_lifecycle.sh",
+    "trunk/user/shared/tests/process_lifecycle.sh",
+):
+    require(workflow.count('      - "' + path + '"') == 2,
+            "both Process workflow events must watch " + path)
+require('Optware mount-start NVRAM marker propagates set errors: PASS' in start_test,
+        "missing Optware mount-start NVRAM write regression")
+require('optware_lifecycle_run_package_updater()' in helper and
+        '"$1" 9>&-' in helper and 'return "$_optware_updater_status"' in helper,
+        "Optware package updater must not inherit the lifecycle fd and must preserve its result")
+require(start_caller.count('optware_lifecycle_run_package_updater /usr/bin/opt-ipkg-upd.sh') == 1 and
+        start_caller.count('optware_lifecycle_run_package_updater /usr/bin/opt-opkg-upd.sh') == 1,
+        "both Optware and Entware bootstrappers must use the checked updater adapter")
+entware_branch = start_caller.index('elif [ "$optw_enable" == "2" ]')
+entware_conflict = start_caller.index('if [ -f /opt/bin/ipkg ]', entware_branch)
+entware_updater = start_caller.index('optware_lifecycle_run_package_updater /usr/bin/opt-opkg-upd.sh', entware_branch)
+entware_block = start_caller[entware_branch:]
+require('if [ ! -f /opt/bin/opkg ]' not in entware_block and
+        entware_conflict < entware_updater and
+        'The updater validates an already-installed opkg/configuration' in entware_block,
+        "Entware startup must validate even an existing opkg/configuration instead of bypassing its updater")
+entware_error = start_caller.index('Entware package bootstrap/update failed', entware_updater)
+entware_release = start_caller.index('optware_lifecycle_lock_release', entware_error)
+entware_exit = start_caller.index('exit 1', entware_release)
+require(entware_updater < entware_error < entware_release < entware_exit,
+        "Entware bootstrap failure must be logged, release the lifecycle lock and fail startup")
+require('Optware package updater preserves failure status and closes lifecycle fd: PASS' in start_test,
+        "missing updater failure/descriptor-inheritance regression")
+require('. /sbin/optware_lifecycle_lock.sh || exit 1' in mount_caller and
+        'optware_lifecycle_lock_acquire' in mount_caller,
+        "Optware mount must serialize with service startup")
+require('optware_lifecycle_read_enable_mode' in mount_caller and
+        'nvram get optw_enable' not in mount_caller,
+        "removable Optware mount must fail closed when the NVRAM selector read fails")
+mount_selector_source = mount_caller.index('. /sbin/optware_lifecycle_lock.sh || exit 1')
+mount_selector_read = mount_caller.index('optware_lifecycle_read_enable_mode')
+mount_selector_gate = mount_caller.index('[ "$optw_enable" != "1"')
+require(mount_selector_source < mount_selector_read < mount_selector_gate,
+        "removable Optware mount must load checked NVRAM policy before gating on its selector")
+require('. /sbin/optware_lifecycle_lock.sh || exit 1' in stop_caller and
+        'optware_lifecycle_lock_try_acquire' in stop_caller,
+        "Optware teardown must retain the nonblocking lock-order policy")
+
+require("optware_lock_provision" in dev_check and
+        "required_lock_file /tmp/optware-lifecycle.lock || exit 1" in dev_check,
+        "dev_init source checker must pin Optware lock provisioning order")
+for path in (
+    "scripts/check_optware_lifecycle_lock.py",
+    "trunk/user/scripts/files/sbin/optware_lifecycle_lock.sh",
+    "trunk/user/scripts/tests/optware_lifecycle_lock.sh",
+    "trunk/user/scripts/tests/optware_lifecycle_startup.sh",
+    "trunk/user/scripts/tests/optware_lifecycle_teardown.sh",
+):
+    require(workflow.count('      - "' + path + '"') == 2,
+            "both Process workflow events must watch " + path)
+require("sh trunk/user/scripts/tests/optware_lifecycle_lock.sh" in workflow and
+        "sh trunk/user/scripts/tests/optware_lifecycle_startup.sh" in workflow and
+        "sh trunk/user/scripts/tests/optware_lifecycle_teardown.sh" in workflow,
+        "Process workflow must run all three Optware lifecycle regressions")
+
+print("Optware pre-provisioned private lifecycle lock source contract: PASS")
+
+require('. /usr/lib/process_lifecycle.sh || {' in stop_caller,
+        "Optware teardown must load the shared process inventory")
+for token in (
+    "pl_process_pattern_state()",
+    "pl_process_pattern_procfs_state()",
+    'pgrep -f "$pl_pattern"',
+    "pl_pattern_status",
+    "PL_PROC_ROOT",
+    'grep -E -q -- "$pl_pattern_scan_pattern"',
+):
+    require(token in process_lib, "missing full-command-line inventory primitive: " + token)
+require(process_lib.count('awk -v self_pid="$$"') == 2,
+        "both pgrep result paths must exclude the caller PID")
+for token in (
+    "/usr/bin/ipkg[.]sh",
+    "/usr/bin/opkg[.]sh",
+    "/usr/bin/opt-ipkg-upd[.]sh",
+    "/usr/bin/opt-opkg-upd[.]sh",
+    'pl_stop_named "$package_binary" 5 2',
+):
+    require(token in stop_caller, "Optware teardown misses a package client: " + token)
+package_check_first = stop_caller.index("if ! optware_lifecycle_check_package_clients; then")
+package_check_second = stop_caller.index("if ! optware_lifecycle_check_package_clients; then", package_check_first + 1)
+package_check_third = stop_caller.index("if ! optware_lifecycle_check_package_clients; then", package_check_second + 1)
+require(stop_caller.count("if ! optware_lifecycle_check_package_clients; then") == 3,
+        "package client inventory must be checked before services, after services and before unmount")
+service_stop = stop_caller.index("optware_lifecycle_stop_services /opt/etc/init.d")
+swap_stop = stop_caller.index("optware_lifecycle_swapoff_file /opt/.swap")
+unmount = stop_caller.index("if ! optware_lifecycle_umount_opt; then")
+require(package_check_first < service_stop < package_check_second < swap_stop <
+        package_check_third < unmount,
+        "package clients must be rechecked after service stop and swap release")
+
+restore_function_start = stop_caller.index("optware_restore_host_links()")
+restore_function_end = stop_caller.index(chr(10) + "}", restore_function_start)
+restore_call = stop_caller.index("if ! optware_restore_host_links; then")
+require(unmount < restore_call < stop_caller.rindex("optware_lifecycle_lock_release") and
+        "rm -f /home/admin" not in stop_caller[:restore_call] and
+        "rm -f /etc/localtime" not in stop_caller[:restore_call],
+        "home and localtime links must remain unchanged until /opt unmount succeeds")
+restore_function = stop_caller[restore_function_start:restore_function_end]
+for token in ('local home_link_tmp="${home_link}.optware-restore.$$"',
+              'ln -s "$home_target" "$home_link_tmp"',
+              'mv -fT "$home_link_tmp" "$home_link"',
+              'rm -f "$home_link_tmp"', 'optware_lifecycle_restore_host_localtime "$localtime_link"', 'return 1'):
+    require(token in restore_function,
+            "Optware host-link restoration must preserve atomic replacement: " + token)
+require('rm -f "$home_link"' not in restore_function and
+        'ln -sf "$home_target" "$home_link"' not in restore_function,
+        "Optware home-link replacement must not unlink the live link before rename")
+require('Optware host links are restored only after a confirmed /opt unmount: PASS' in stop_test,
+        "missing Optware host-link teardown ordering regression")
+require('Optware host-link replacement remains atomic on rename failure: PASS' in stop_test,
+        "missing Optware atomic host-link replacement regression")
+require('home_link_tmp="${home_link}.optware-restore.$$"' in stop_test,
+        "teardown regression must model the PID-scoped staging pathname")
+require("killall -q ipkg" not in stop_caller and "killall -q opkg" not in stop_caller,
+        "do not use killall executable names for shell-script package managers")
+for token in (
+    'expect_pattern_state "$PL_TEST_PATTERN" 0',
+    'expect_pattern_state "$PL_TEST_PATTERN" 1',
+    'expect_pattern_state "$PL_TEST_PATTERN" 2',
+    'pgrep false-negative is caught by complete procfs command-line scan: PASS',
+    'package client appearing during absence scan is caught by recheck: PASS',
+    'incomplete procfs command-line inventory remains UNKNOWN: PASS',
+    'echo malformed > "$PL_PATTERN_STATE_FILE"',
+    'echo pid1 > "$PL_PATTERN_STATE_FILE"',
+    'echo self > "$PL_PATTERN_STATE_FILE"',
+    'process lifecycle final pgrep recheck rejects caller PID: PASS',
+):
+    require(token in process_test, "missing pgrep inventory regression: " + token)
+for path in (
+    "trunk/user/optware/opt-umount.sh",
+    "trunk/user/shared/scripts/process_lifecycle.sh",
+    "trunk/user/shared/tests/process_lifecycle.sh",
+):
+    require(workflow.count('      - "' + path + '"') == 2,
+            "both Process workflow events must watch " + path)
+require('ln -sf "$iptables_script" "$iptables_init_d"' not in mount_caller,
+        "Optware S10iptables link must not overwrite an existing user hook")
+for marker in (
+    "Optware generated hooks publish atomically and preserve user-owned files: PASS",
+    "Optware service links preserve custom hooks and reject directory races: PASS",
+):
+    require(marker in start_test, "missing generated Optware hook regression: " + marker)
+require('Optware mount rejects symlinked /opt sources: PASS' in start_test,
+        "missing removable /opt source symlink regression")
+require('Optware mount-start NVRAM marker propagates set errors: PASS' in start_test,
+        "missing Optware mount-start NVRAM write regression")
+require('optware_lifecycle_run_package_updater()' in helper and
+        '"$1" 9>&-' in helper and 'return "$_optware_updater_status"' in helper,
+        "Optware package updater must not inherit the lifecycle fd and must preserve its result")
+require(start_caller.count('optware_lifecycle_run_package_updater /usr/bin/opt-ipkg-upd.sh') == 1 and
+        start_caller.count('optware_lifecycle_run_package_updater /usr/bin/opt-opkg-upd.sh') == 1,
+        "both Optware and Entware bootstrappers must use the checked updater adapter")
+entware_branch = start_caller.index('elif [ "$optw_enable" == "2" ]')
+entware_conflict = start_caller.index('if [ -f /opt/bin/ipkg ]', entware_branch)
+entware_updater = start_caller.index('optware_lifecycle_run_package_updater /usr/bin/opt-opkg-upd.sh', entware_branch)
+entware_block = start_caller[entware_branch:]
+require('if [ ! -f /opt/bin/opkg ]' not in entware_block and
+        entware_conflict < entware_updater and
+        'The updater validates an already-installed opkg/configuration' in entware_block,
+        "Entware startup must validate even an existing opkg/configuration instead of bypassing its updater")
+entware_error = start_caller.index('Entware package bootstrap/update failed', entware_updater)
+entware_release = start_caller.index('optware_lifecycle_lock_release', entware_error)
+entware_exit = start_caller.index('exit 1', entware_release)
+require(entware_updater < entware_error < entware_release < entware_exit,
+        "Entware bootstrap failure must be logged, release the lifecycle lock and fail startup")
+require('Optware package updater preserves failure status and closes lifecycle fd: PASS' in start_test,
+        "missing updater failure/descriptor-inheritance regression")
+require('. /sbin/optware_lifecycle_lock.sh || exit 1' in mount_caller and
+        'optware_lifecycle_lock_acquire' in mount_caller,
+        "Optware mount must serialize with service startup")
+require('optware_lifecycle_read_enable_mode' in mount_caller and
+        'nvram get optw_enable' not in mount_caller,
+        "removable Optware mount must fail closed when the NVRAM selector read fails")
+mount_selector_source = mount_caller.index('. /sbin/optware_lifecycle_lock.sh || exit 1')
+mount_selector_read = mount_caller.index('optware_lifecycle_read_enable_mode')
+mount_selector_gate = mount_caller.index('[ "$optw_enable" != "1"')
+require(mount_selector_source < mount_selector_read < mount_selector_gate,
+        "removable Optware mount must load checked NVRAM policy before gating on its selector")
+require('. /sbin/optware_lifecycle_lock.sh || exit 1' in stop_caller and
+        'optware_lifecycle_lock_try_acquire' in stop_caller,
+        "Optware teardown must retain the nonblocking lock-order policy")
+
+require("optware_lock_provision" in dev_check and
+        "required_lock_file /tmp/optware-lifecycle.lock || exit 1" in dev_check,
+        "dev_init source checker must pin Optware lock provisioning order")
+for path in (
+    "scripts/check_optware_lifecycle_lock.py",
+    "trunk/user/scripts/files/sbin/optware_lifecycle_lock.sh",
+    "trunk/user/scripts/tests/optware_lifecycle_lock.sh",
+    "trunk/user/scripts/tests/optware_lifecycle_startup.sh",
+    "trunk/user/scripts/tests/optware_lifecycle_teardown.sh",
+):
+    require(workflow.count('      - "' + path + '"') == 2,
+            "both Process workflow events must watch " + path)
+require("sh trunk/user/scripts/tests/optware_lifecycle_lock.sh" in workflow and
+        "sh trunk/user/scripts/tests/optware_lifecycle_startup.sh" in workflow and
+        "sh trunk/user/scripts/tests/optware_lifecycle_teardown.sh" in workflow,
+        "Process workflow must run all three Optware lifecycle regressions")
+
+print("Optware pre-provisioned private lifecycle lock source contract: PASS")
+
+require('. /usr/lib/process_lifecycle.sh || {' in stop_caller,
+        "Optware teardown must load the shared process inventory")
+for token in (
+    "pl_process_pattern_state()",
+    "pl_process_pattern_procfs_state()",
+    'pgrep -f "$pl_pattern"',
+    "pl_pattern_status",
+    "PL_PROC_ROOT",
+    'grep -E -q -- "$pl_pattern_scan_pattern"',
+):
+    require(token in process_lib, "missing full-command-line inventory primitive: " + token)
+require(process_lib.count('awk -v self_pid="$$"') == 2,
+        "both pgrep result paths must exclude the caller PID")
+for token in (
+    "/usr/bin/ipkg[.]sh",
+    "/usr/bin/opkg[.]sh",
+    "/usr/bin/opt-ipkg-upd[.]sh",
+    "/usr/bin/opt-opkg-upd[.]sh",
+    'pl_stop_named "$package_binary" 5 2',
+):
+    require(token in stop_caller, "Optware teardown misses a package client: " + token)
+package_check_first = stop_caller.index("if ! optware_lifecycle_check_package_clients; then")
+package_check_second = stop_caller.index("if ! optware_lifecycle_check_package_clients; then", package_check_first + 1)
+package_check_third = stop_caller.index("if ! optware_lifecycle_check_package_clients; then", package_check_second + 1)
+require(stop_caller.count("if ! optware_lifecycle_check_package_clients; then") == 3,
+        "package client inventory must be checked before services, after services and before unmount")
+service_stop = stop_caller.index("optware_lifecycle_stop_services /opt/etc/init.d")
+swap_stop = stop_caller.index("optware_lifecycle_swapoff_file /opt/.swap")
+unmount = stop_caller.index("if ! optware_lifecycle_umount_opt; then")
+require(package_check_first < service_stop < package_check_second < swap_stop <
+        package_check_third < unmount,
+        "package clients must be rechecked after service stop and swap release")
+
+restore_function_start = stop_caller.index("optware_restore_host_links()")
+restore_function_end = stop_caller.index(chr(10) + "}", restore_function_start)
+restore_call = stop_caller.index("if ! optware_restore_host_links; then")
+require(unmount < restore_call < stop_caller.rindex("optware_lifecycle_lock_release") and
+        "rm -f /home/admin" not in stop_caller[:restore_call] and
+        "rm -f /etc/localtime" not in stop_caller[:restore_call],
+        "home and localtime links must remain unchanged until /opt unmount succeeds")
+restore_function = stop_caller[restore_function_start:restore_function_end]
+for token in ('local home_link_tmp="${home_link}.optware-restore.$$"',
+              'ln -s "$home_target" "$home_link_tmp"',
+              'mv -fT "$home_link_tmp" "$home_link"',
+              'rm -f "$home_link_tmp"', 'optware_lifecycle_restore_host_localtime "$localtime_link"', 'return 1'):
+    require(token in restore_function,
+            "Optware host-link restoration must preserve atomic replacement: " + token)
+require('rm -f "$home_link"' not in restore_function and
+        'ln -sf "$home_target" "$home_link"' not in restore_function,
+        "Optware home-link replacement must not unlink the live link before rename")
+require('Optware host links are restored only after a confirmed /opt unmount: PASS' in stop_test,
+        "missing Optware host-link teardown ordering regression")
+require('Optware host-link replacement remains atomic on rename failure: PASS' in stop_test,
+        "missing Optware atomic host-link replacement regression")
+require('home_link_tmp="${home_link}.optware-restore.$$"' in stop_test,
+        "teardown regression must model the PID-scoped staging pathname")
+require("killall -q ipkg" not in stop_caller and "killall -q opkg" not in stop_caller,
+        "do not use killall executable names for shell-script package managers")
+for token in (
+    'expect_pattern_state "$PL_TEST_PATTERN" 0',
+    'expect_pattern_state "$PL_TEST_PATTERN" 1',
+    'expect_pattern_state "$PL_TEST_PATTERN" 2',
+    'pgrep false-negative is caught by complete procfs command-line scan: PASS',
+    'package client appearing during absence scan is caught by recheck: PASS',
+    'incomplete procfs command-line inventory remains UNKNOWN: PASS',
+    'echo malformed > "$PL_PATTERN_STATE_FILE"',
+    'echo pid1 > "$PL_PATTERN_STATE_FILE"',
+    'echo self > "$PL_PATTERN_STATE_FILE"',
+    'process lifecycle final pgrep recheck rejects caller PID: PASS',
+):
+    require(token in process_test, "missing pgrep inventory regression: " + token)
+for path in (
+    "trunk/user/optware/opt-umount.sh",
+    "trunk/user/shared/scripts/process_lifecycle.sh",
+    "trunk/user/shared/tests/process_lifecycle.sh",
+):
+    require(workflow.count('      - "' + path + '"') == 2,
+            "both Process workflow events must watch " + path)

@@ -1,0 +1,142 @@
+#!/usr/bin/env python3
+"""Source and call-path contract for telnetd lifecycle serialization."""
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def read(relative):
+    return (ROOT / relative).read_text()
+
+
+def function_body(source, signature):
+    start = source.index(signature)
+    brace = source.index("{", start)
+    depth = 0
+    pos = brace
+    state = "code"
+    while pos < len(source):
+        ch = source[pos]
+        nxt = source[pos + 1] if pos + 1 < len(source) else ""
+        if state == "code":
+            if ch == '"':
+                state = "string"
+            elif ch == "'":
+                state = "char"
+            elif ch == "/" and nxt == "*":
+                state = "comment"
+                pos += 1
+            elif ch == "{":
+                depth += 1
+            elif ch == "}":
+                depth -= 1
+                if depth == 0:
+                    return source[brace + 1:pos]
+        elif state in ("string", "char"):
+            if ch == "\\":
+                pos += 1
+            elif state == "string" and ch == '"':
+                state = "code"
+            elif state == "char" and ch == "'":
+                state = "code"
+        elif state == "comment" and ch == "*" and nxt == "/":
+            state = "code"
+            pos += 1
+        pos += 1
+    raise AssertionError("unterminated function: " + signature)
+
+
+services = read("trunk/user/rc/src/services.c")
+dispatcher = read("trunk/user/rc/src/rc.c")
+header = read("trunk/user/rc/src/rc.h")
+lock = read("trunk/user/rc/src/telnetd_lifecycle_lock.h")
+lock_test = read("trunk/user/rc/src/tests/telnetd_lifecycle_lock.c")
+workflow = read(".github/workflows/telnetd-lifecycle-stability.yml")
+
+assert '#include "telnetd_lifecycle_lock.h"' in services
+assert '#include "process_presence_start_policy.h"' in services
+
+stop_internal = function_body(services, "stop_telnetd_unlocked(void)")
+assert 'kill_services(svcs, 3, 1)' in stop_internal
+recover = function_body(
+    services, "telnetd_start_failure_recover(int failure_status, const char *phase)"
+)
+assert "stop_telnetd_unlocked()" in recover
+assert "stop_telnetd()" not in recover
+
+start = function_body(services, "start_telnetd_unlocked(void)\n{")
+launch = start.index('start_status = eval("telnetd");')
+wait = start.index('service_start_probe_wait("telnetd", PROCESS_PRESENCE_START_INITIAL_WAIT_SECONDS)')
+assert launch < wait
+assert "process_presence_start_postcondition(start_status, process_state)" in start
+timeout = start.index("errno = ETIMEDOUT;")
+timeout_log = start.index("telnetd daemon did not remain running after launch", timeout)
+timeout_recovery = start.index(
+    'return telnetd_start_failure_recover(-1, "readiness timeout");', timeout_log
+)
+assert timeout < timeout_log < timeout_recovery
+assert "PROCESS_PRESENCE_ABSENT);" not in start[timeout_recovery:]
+
+run_internal = function_body(services, "run_telnetd_unlocked(void)")
+stop = run_internal.index("stop_status = stop_telnetd_unlocked();")
+gate = run_internal.index("if (stop_status != 0)")
+launch = run_internal.index("return start_telnetd_unlocked();")
+assert stop < gate < launch
+assert "manual restart aborted" in run_internal
+
+finish = function_body(
+    services, "telnetd_lifecycle_lock_finish(int lock_fd, int status, const char *operation)"
+)
+assert "telnetd_lifecycle_lock_release(lock_fd)" in finish
+assert "cannot release lifecycle lock" in finish
+for public, internal in (
+    ("start_telnetd(void)", "start_telnetd_unlocked()"),
+    ("stop_telnetd(void)", "stop_telnetd_unlocked()"),
+    ("run_telnetd(void)", "run_telnetd_unlocked()"),
+):
+    body = function_body(services, public)
+    assert "telnetd_lifecycle_lock_acquire()" in body
+    assert internal in body
+    assert "telnetd_lifecycle_lock_finish(" in body
+
+assert 'TELNETD_LIFECYCLE_LOCK_FILE "/tmp/.telnetd.lifecycle.lock"' in lock
+assert "O_NOFOLLOW | O_CLOEXEC" in lock
+assert "st.st_nlink != 1" in lock
+assert "fchmod(fd, S_IRUSR | S_IWUSR)" in lock
+for marker in (
+    "test_rejects_symlink",
+    "test_rejects_hard_link",
+    "test_serializes_processes_and_reports_timeout",
+    "telnetd lifecycle lock regression: PASS",
+):
+    assert marker in lock_test
+
+notify = dispatcher.split(
+    'else if (strcmp(entry->d_name, RCN_RESTART_TELNETD) == 0)', 1
+)[1].split("#if defined(APP_SSHD)", 1)[0]
+assert "run_telnetd()" in notify
+assert "stop_telnetd()" not in notify
+assert "start_telnetd()" not in notify
+
+assert "int stop_telnetd(void);" in header
+assert "int start_telnetd(void);" in header
+assert "int run_telnetd(void);" in header
+command = dispatcher.split('else if (!strcmp(base, "run_telnetd"))', 1)[1]
+assert "ret = run_telnetd();" in command
+
+filters = workflow.split("jobs:", 1)[0]
+push, pull = filters.split("  pull_request:", 1)
+for path in (
+    ".github/workflows/telnetd-lifecycle-stability.yml",
+    "trunk/user/rc/src/services.c",
+    "trunk/user/rc/src/rc.c",
+    "trunk/user/rc/src/rc.h",
+    "trunk/user/rc/src/telnetd_lifecycle_lock.h",
+    "trunk/user/rc/src/tests/telnetd_lifecycle_lock.c",
+    "scripts/check_telnetd_lifecycle.py",
+):
+    quoted = '"' + path + '"'
+    assert push.count(quoted) == 1, "push path: " + path
+    assert pull.count(quoted) == 1, "pull_request path: " + path
+
+print("telnetd cross-process lifecycle serialization and RC dispatch: PASS")

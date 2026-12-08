@@ -1,0 +1,518 @@
+#!/usr/bin/env python3
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def function_body(source: str, signature: str) -> str:
+    start = source.index(signature)
+    opening = source.index("{", start)
+    depth = 0
+    i = opening
+    while i < len(source):
+        if source.startswith("//", i):
+            end = source.find("\n", i + 2)
+            i = len(source) if end < 0 else end + 1
+            continue
+        if source.startswith("/*", i):
+            end = source.find("*/", i + 2)
+            i = len(source) if end < 0 else end + 2
+            continue
+        char = source[i]
+        if char in ("'", '"'):
+            quote = char
+            i += 1
+            while i < len(source):
+                if source[i] == "\\":
+                    i += 2
+                    continue
+                if source[i] == quote:
+                    i += 1
+                    break
+                i += 1
+            continue
+        if char == "{":
+            depth += 1
+        elif char == "}":
+            depth -= 1
+            if depth == 0:
+                return source[opening + 1:i]
+        i += 1
+    raise AssertionError("unterminated function: " + signature)
+
+
+netutils = (ROOT / "trunk/user/shared/src/netutils.c").read_text()
+netutils_h = (ROOT / "trunk/user/shared/src/netutils.h").read_text()
+net6 = (ROOT / "trunk/user/rc/src/net6.c").read_text()
+wan6 = (ROOT / "trunk/user/rc/src/net_wan6.c").read_text()
+rc = (ROOT / "trunk/user/rc/src/rc.c").read_text()
+net_lan6 = (ROOT / "trunk/user/rc/src/net_lan6.c").read_text()
+lan6_policy = (ROOT / "trunk/user/rc/src/lan_addr6_reload_policy.h").read_text()
+net_lan = (ROOT / "trunk/user/rc/src/net_lan.c").read_text()
+storage = (ROOT / "trunk/user/rc/src/services_stor.c").read_text()
+nfs_export_policy = (ROOT / "trunk/user/rc/src/storage_nfs_export_policy.h").read_text()
+net_wan = (ROOT / "trunk/user/rc/src/net_wan.c").read_text()
+net_ppp = (ROOT / "trunk/user/rc/src/net_ppp.c").read_text()
+ppp_policy = (ROOT / "trunk/user/rc/src/ppp_wan_option_policy.h").read_text()
+ppp_policy_test = (ROOT / "trunk/user/rc/src/tests/ppp_wan_option_policy.c").read_text()
+openvpn = (ROOT / "trunk/user/rc/src/vpn_openvpn.c").read_text()
+
+reader = function_body(netutils, "int get_ipv6_type_status(")
+assert 'nvram_get_checked("ip6_service", &service_value)' in reader
+assert "ipv6_service_type_parse_status(" in reader
+assert "nvram_safe_get(" not in reader
+legacy = function_body(netutils, "int get_ipv6_type(void)")
+assert "get_ipv6_type_status(&ipv6_type)" in legacy
+assert "errno = status;" in legacy
+assert "get_ipv6_type_status(int *ipv6_type)" in netutils_h
+
+init = function_body(net6, "int init_ipv6(void)")
+ir = init.index("get_ipv6_type_status(")
+ie = init.index("if (ipv6_type_status != 0)", ir)
+isys = init.index("control_if_ipv6_all(", ie)
+igai = init.index("set_libc_gai(", ie)
+assert ir < ie < isys < igai
+assert "return ipv6_type_status;" in init[ie:isys]
+
+restart = function_body(net6, "full_restart_ipv6(int ipv6_type_old)")
+rr = restart.index("get_ipv6_type_status(")
+re = restart.index("if (ipv6_type_status != 0)", rr)
+rl = restart.index("dnsmasq_lifecycle_lock_acquire(", re)
+assert rr < re < rl
+
+lltd_reader = function_body(net6, "ipv6_lltd_restart_enabled_status(int *enabled)")
+assert 'nvram_get_checked("lltd_enable", &value)' in lltd_reader
+assert "rc_wan_nvram_read_status(api_result, saved_errno)" in lltd_reader
+assert 'rc_wan_nvram_match_status(read_status, NULL, "1", enabled)' in lltd_reader
+assert 'if (api_result == 0)' in lltd_reader
+lltd_preflight = restart.index("ipv6_lltd_restart_enabled_status(")
+lltd_config_policy = restart.index("wan6_lltd_restart_config_status(", lltd_preflight)
+lltd_config_error = restart.index("if (lltd_config_status != 0)", lltd_config_policy)
+lltd_lock = restart.index("dnsmasq_lifecycle_lock_acquire(", lltd_config_error)
+lltd_stop = restart.index("stop_lltd()", lltd_lock)
+assert lltd_preflight < lltd_config_policy < lltd_config_error < lltd_lock < lltd_stop
+assert "return lltd_config_status;" in restart[lltd_config_error:lltd_lock]
+assert 'nvram_match("lltd_enable", "1")' not in restart
+assert "wan6_lltd_restart_after_stop(lltd_restart_enabled," in restart
+
+up = function_body(wan6, "int wan6_up(char *wan_ifname, int unit)")
+ur = up.index("get_ipv6_type_status(")
+ue = up.index("if (status != 0)", ur)
+us = up.index("stop_dhcp6c(", ue)
+assert ur < ue < us and "return status;" in up[ue:us]
+
+wan6_teardown_policy = (ROOT / "trunk/user/rc/src/wan6_teardown_policy.h").read_text()
+wan6_teardown_test = (ROOT / "trunk/user/rc/src/tests/wan6_teardown_policy.c").read_text()
+
+assert "wan6_lltd_restart_config_status(" in wan6_teardown_policy
+assert "wan6_lltd_restart_after_stop(" in wan6_teardown_policy
+assert "test_lltd_restart_configuration_is_fail_closed" in wan6_teardown_test
+assert "test_lltd_restart_requires_successful_prior_stop" in wan6_teardown_test
+down = function_body(wan6, "int wan6_down(char *wan_ifname, int unit)")
+down_compact = "".join(down.split())
+ds = down_compact.index("stop_dhcp6c(")
+dr = down_compact.index("get_ipv6_type_status(", ds)
+de = down_compact.index("if(status!=0)", dr)
+di = down_compact.index(
+    'get_wan_unit_value_copy_status(unit,"ifname6",previous_ifname_buffer', de)
+die = down_compact.index("if(status!=0)", di)
+dip = down_compact.index(
+    "wan6_interface_presence_read(previous_ifname,&previous_if_exists)", die)
+sit_probe = down_compact.index("wan6_interface_presence_read(IFNAME_SIT,&sit_if_exists)", dip)
+assert ds < dr < de < di < die < dip < sit_probe
+assert down_compact.index("returnstatus;", de) < di
+assert down_compact.count("if(presence_status!=0)") == 2
+assert "is_interface_exist(" not in down
+assert "if(strcmp(wan6_ifname,IFNAME_SIT)==0&&sit_if_exists)" in down_compact
+assert 'get_wan_unit_value(unit, "ifname6")' not in down
+presence_reader = function_body(wan6, "wan6_interface_presence_read(const char *ifname, int *present)")
+assert "get_interface_index(ifname)" in presence_reader
+assert "probe_errno = errno;" in presence_reader
+assert "wan6_interface_presence_status(ifindex, probe_errno, present)" in presence_reader
+assert "probe_errno == ENODEV || probe_errno == ENXIO" in wan6_teardown_policy
+assert "test_interface_presence_probe_distinguishes_absence_from_errors" in wan6_teardown_test
+assert "wan6_teardown_needs_previous_interface_cleanup(" in down
+
+
+callback = function_body(wan6, "int dhcp6c_main(int argc, char **argv)")
+cr = callback.index("get_ipv6_type_status(")
+ce = callback.index("if (settings_status != 0)", cr)
+cu = callback.index("dhcp6c_callback_session_unlock(callback_fd)", ce)
+cf = callback.index("wan6_read_dhcp_integer_snapshot(", ce)
+assert cr < ce < cu < cf and "return -1;" in callback[ce:cf]
+
+restore = function_body(rc, "nvram_restore_defaults(int *optional_status)")
+ri = restore.index("get_ipv6_type_status(&nvram_ipv6_type)")
+assert "return -1;" in restore[ri:]
+assert "ipv6_disable_required = (nvram_ipv6_type == IPV6_DISABLED);" in rc
+assert "type_read_status = get_ipv6_type_status(&updated_ipv6_type);" in rc
+assert 'nvram_safe_get("ip6_service")' not in netutils
+
+
+lan6_reader = function_body(net_lan6, "get_lan6_service_type(")
+assert "get_ipv6_type_status(ipv6_type)" in lan6_reader
+assert "if (status != 0)" in lan6_reader
+assert "errno = status;" in lan6_reader
+assert "return status;" in lan6_reader
+assert "get_ipv6_type()" not in net_lan6
+
+reset_lan6 = function_body(net_lan6, "int reset_lan6_vars(void)")
+service_read = reset_lan6.index("get_lan6_service_type(&ipv6_type)")
+service_error = reset_lan6.index("if (service_status != 0)", service_read)
+service_return = reset_lan6.index("return service_status;", service_error)
+lan_config_read = reset_lan6.index("lan6_read_reset_snapshot(ipv6_type, &snapshot)")
+lan_config_error = reset_lan6.index("if (status != 0)", lan_config_read)
+lan_config_return = reset_lan6.index("return status;", lan_config_error)
+lan_publish = reset_lan6.index('nvram_set_temp("lan_addr6", addr6s)')
+assert service_read < service_error < service_return < lan_config_read
+assert lan_config_read < lan_config_error < lan_config_return < lan_publish
+snapshot = function_body(net_lan6, "lan6_read_reset_snapshot(int ipv6_type,")
+assert "rc_wan_nvram_copy_snapshot(" in snapshot
+assert "lan6_snapshot_transaction_begin" in snapshot
+assert "lan6_snapshot_transaction_get" in snapshot
+assert "lan6_snapshot_transaction_end" in snapshot
+assert "rc_lan_addr6_static_mode_status(" in snapshot
+assert "rc_lan_addr6_legacy_prefix_size(" in snapshot
+assert 'nvram_safe_get("ip6_lan_addr")' not in reset_lan6
+assert 'nvram_get_int("ip6_lan_size")' not in reset_lan6
+
+for signature in (
+    "int is_lan_radv_on(void)",
+    "int is_lan_addr6_static(void)",
+):
+    getter = function_body(net_lan6, signature)
+    read = getter.index("get_lan6_service_type(&ipv6_type)")
+    error = getter.index("if (status != 0", read)
+    assert read < error
+    assert "return -1;" in getter[error:]
+assert "lan_addr6_static_for_type(ipv6_type)" in function_body(
+    net_lan6, "int is_lan_addr6_static(void)"
+)
+
+dhcp_mode_wrapper = function_body(net_lan6, "int get_lan_dhcp6s_mode(void)")
+assert "status = get_lan_dhcp6s_mode_status(&mode);" in dhcp_mode_wrapper
+assert "if (status != 0)" in dhcp_mode_wrapper and "return -1;" in dhcp_mode_wrapper
+
+dhcp_mode_getter = function_body(
+    net_lan6, "int get_lan_dhcp6s_mode_status(int *mode)"
+)
+mode_service_read = dhcp_mode_getter.index("get_lan6_service_type(&ipv6_type)")
+mode_service_error = dhcp_mode_getter.index("if (status != 0)", mode_service_read)
+mode_nvram_read = dhcp_mode_getter.index('lan6_read_config_value_status(\n\t\t"ip6_lan_dhcp"', mode_service_error)
+mode_parse = dhcp_mode_getter.index("rc_lan_addr6_legacy_integer_status(", mode_nvram_read)
+mode_error = dhcp_mode_getter.index("if (status != 0)", mode_parse)
+mode_bounds = dhcp_mode_getter.index("parsed_mode < 0 || parsed_mode > 3", mode_error)
+mode_publish = dhcp_mode_getter.index("*mode = parsed_mode;", mode_bounds)
+assert mode_service_read < mode_service_error < mode_nvram_read < mode_parse < mode_error < mode_bounds < mode_publish
+assert 'nvram_get_int("ip6_lan_dhcp")' not in dhcp_mode_getter
+
+dhcp_irt = function_body(
+    net_lan6, "int get_lan_dhcp6s_irt_status(int *irt)"
+)
+irt_service_read = dhcp_irt.index("get_lan6_service_type(&ipv6_type)")
+irt_service_error = dhcp_irt.index("if (status != 0)", irt_service_read)
+irt_static_read = dhcp_irt.index("lan_addr6_static_for_type(ipv6_type)", irt_service_error)
+irt_snapshot_error = dhcp_irt.index("if (is_static < 0)", irt_static_read)
+assert irt_service_read < irt_service_error < irt_static_read < irt_snapshot_error
+assert "return errno > 0 ? errno : EIO;" in dhcp_irt
+irt_wrapper = function_body(net_lan6, "int get_lan_dhcp6s_irt(void)")
+assert "get_lan_dhcp6s_irt_status(&irt)" in irt_wrapper
+assert "if (status != 0)" in irt_wrapper and "return -1;" in irt_wrapper
+
+radv_status = function_body(
+    net_lan6, "int get_lan_radv_enabled_status(int *enabled)"
+)
+radv_service_read = radv_status.index("get_lan6_service_type(&ipv6_type)")
+radv_service_error = radv_status.index("if (status != 0)", radv_service_read)
+radv_disabled = radv_status.index("if (ipv6_type == IPV6_DISABLED)", radv_service_error)
+radv_config_read = radv_status.index('lan6_read_config_value_status(\n\t\t"ip6_lan_radv"', radv_disabled)
+assert radv_service_read < radv_service_error < radv_disabled < radv_config_read
+assert "return 0;" in radv_status[radv_disabled:radv_config_read]
+assert "return status;" in radv_status
+integer_policy = function_body(
+    lan6_policy, "rc_lan_addr6_legacy_integer_status("
+)
+assert "if (read_status != 0)" in integer_policy
+
+radv_reader = function_body(
+    net_lan6, "lan6_read_config_value_status(const char *param_name,"
+)
+assert "rc_wan_nvram_copy_snapshot(" in radv_reader
+assert "lan6_snapshot_transaction_begin" in radv_reader
+assert "lan6_snapshot_transaction_get" in radv_reader
+assert "lan6_snapshot_transaction_end" in radv_reader
+radv_getter = function_body(net_lan6, "int is_lan_radv_on(void)")
+assert 'lan6_read_config_value_status(\n\t\t"ip6_lan_radv"' in radv_getter
+assert "rc_lan_addr6_radv_enabled_status(" in radv_getter
+assert "if (status != 0)" in radv_getter and "return -1;" in radv_getter
+assert 'nvram_invmatch("ip6_lan_radv", "0")' not in radv_getter
+radv_policy = function_body(lan6_policy, "rc_lan_addr6_radv_enabled_status(")
+assert "if (read_status != 0)" in radv_policy
+assert 'strcmp(value, "0") != 0' in radv_policy
+
+
+firewall = (ROOT / "trunk/user/rc/src/firewall_ex.c").read_text()
+ipv4_filter = function_body(firewall, "ipt_filter_rules(char *man_if")
+ipv4_read = ipv4_filter.index("get_ipv6_type_status(&ipv6_type)")
+ipv4_error = ipv4_filter.index("if (ipv6_type_status != 0)", ipv4_read)
+ipv4_file = ipv4_filter.index('firewall_open_rule_file(ipt_file, "IPv4 filter")')
+assert ipv4_read < ipv4_error < ipv4_file
+assert "return firewall_restore_transaction_encode_builder_error(ipv6_type_status);" in ipv4_filter[ipv4_error:ipv4_file]
+assert "get_ipv6_type()" not in ipv4_filter
+
+ipv6_filter = function_body(firewall, "ip6t_filter_rules(char *man_if")
+ipv6_read = ipv6_filter.index("get_ipv6_type_status(&ipv6_type)")
+ipv6_error = ipv6_filter.index("if (ret != 0)", ipv6_read)
+ipv6_file = ipv6_filter.index('firewall_open_rule_file(ipt_file, "IPv6 filter")')
+assert ipv6_read < ipv6_error < ipv6_file
+assert "return firewall_restore_transaction_encode_builder_error(ret);" in ipv6_filter[ipv6_error:ipv6_file]
+assert "get_ipv6_type()" not in ipv6_filter
+
+nat_rules = function_body(firewall, "ipt_nat_rules(char *man_if")
+nat_read = nat_rules.index("get_ipv6_type_status(&ipv6_type)")
+nat_guard = nat_rules.rfind("if (is_use_dmz) {", 0, nat_read)
+nat_error = nat_rules.index("if (firewall_status != 0)", nat_read)
+nat_file = nat_rules.index('firewall_open_rule_file(ipt_file, "IPv4 NAT")')
+assert 0 <= nat_guard < nat_read < nat_error < nat_file
+assert "return firewall_restore_transaction_encode_builder_error(firewall_status);" in nat_rules[nat_error:nat_file]
+assert "get_ipv6_type()" not in nat_rules
+
+
+lan_hosts = function_body(net_lan, "create_hosts_lan_internal(")
+hosts_read = lan_hosts.index("get_ipv6_type_status(&ipv6_type)")
+hosts_error = lan_hosts.index("if (ipv6_type_status != 0)", hosts_read)
+hosts_return = lan_hosts.index("return ipv6_type_status;", hosts_error)
+hosts_addr_read = lan_hosts.index("get_lan_addr6_host_status(", hosts_return)
+hosts_addr_error = lan_hosts.index("if (lan_addr6_status != 0)", hosts_addr_read)
+hosts_addr_return = lan_hosts.index("return lan_addr6_status;", hosts_addr_error)
+hosts_open = lan_hosts.index("dnsmasq_file_open(hostname_temp)")
+hosts_ipv6 = lan_hosts.index("if (ipv6_type != IPV6_DISABLED)", hosts_open)
+assert (
+    hosts_read < hosts_error < hosts_return <
+    hosts_addr_read < hosts_addr_error < hosts_addr_return <
+    hosts_open < hosts_ipv6
+)
+assert "get_lan_addr6_host(" not in lan_hosts
+assert "get_ipv6_type()" not in lan_hosts
+
+lan_start = function_body(net_lan, "start_lan(int is_ap_mode")
+start_read = lan_start.index("get_ipv6_type_status(&ipv6_type)")
+start_error = lan_start.index("if (ipv6_type_status != 0)", start_read)
+start_reload = lan_start.index("reload_lan_addr6()", start_error)
+start_aggregate = lan_start.index(
+    "start_status = rc_first_service_start_status(start_status, operation_status);",
+    start_reload,
+)
+start_bridge = lan_start.index("config_bridge(is_ap_mode)", start_aggregate)
+assert start_read < start_error < start_reload < start_aggregate < start_bridge
+assert "operation_status = ipv6_type_status;" in lan_start[start_error:start_reload]
+assert "get_ipv6_type()" not in lan_start
+
+
+ftp_config = function_body(storage, "write_vsftpd_conf(void)")
+ftp_read = ftp_config.index("get_ipv6_type_status(&ipv6_type)")
+ftp_error = ftp_config.index("if (ipv6_type_status != 0)", ftp_read)
+ftp_return = ftp_config.index("return -1;", ftp_error)
+ftp_stage = ftp_config.index("ftp_config_file_open(", ftp_return)
+ftp_listener = ftp_config.index("if (ipv6_type != IPV6_DISABLED)")
+assert ftp_read < ftp_error < ftp_return < ftp_stage < ftp_listener
+assert "get_ipv6_type()" not in ftp_config
+
+nfs_exports = function_body(storage, "write_nfsd_exports(void)")
+nfs_override = nfs_exports.index("if (exports_override_state == 1)")
+nfs_read = nfs_exports.index("get_ipv6_type_status(&ipv6_type)")
+nfs_error = nfs_exports.index("if (ipv6_type_status != 0)", nfs_read)
+nfs_return = nfs_exports.index("return -1;", nfs_error)
+nfs_snapshot_read = nfs_exports.index("storage_nfs_export_read_acl_snapshot(")
+nfs_acl = nfs_exports.index("if (ipv6_type != IPV6_DISABLED)")
+nfs_mounts = nfs_exports.index("procpt = fopen(PROC_MOUNTS_FILE")
+nfs_stage = nfs_exports.index("fd = mkstemp(staged_path)", nfs_mounts)
+nfs_snapshot = function_body(
+    nfs_export_policy, "storage_nfs_export_read_acl_snapshot("
+)
+for key in (
+    "lan_ipaddr_t", "lan_netmask_t", "lan_ipaddr", "lan_netmask",
+    "ip6_lan_addr", "ip6_lan_size", "sw_mode", "vpns_enable",
+    "vpns_vuse", "vpns_vnet", "vpns_type", "vpns_ov_mode",
+):
+    assert '"' + key + '"' in nfs_snapshot, key
+assert "goto acl_nvram_error;" in nfs_exports
+assert nfs_override < nfs_read < nfs_error < nfs_return < nfs_snapshot_read < nfs_acl < nfs_mounts < nfs_stage
+assert "storage_nfs_export_nvram_copy(" not in nfs_exports
+assert "nvram_get_int(" not in nfs_exports
+assert "get_ap_mode()" not in nfs_exports
+assert "get_ipv6_type()" not in nfs_exports
+
+
+wan_vlan = function_body(net_wan, "config_vinet_wan(void)")
+wan_ipv6_read = wan_vlan.index("get_ipv6_type_status(&ipv6_type)")
+wan_ipv6_error = wan_vlan.index("if (ipv6_type_status != 0)", wan_ipv6_read)
+wan_vlan_side_effect = wan_vlan.index("hw_vlan_tx_map(", wan_ipv6_error)
+wan_vlan_parent = wan_vlan.index("if (ipv6_type != IPV6_DISABLED)", wan_vlan_side_effect)
+wan_vlan_final = wan_vlan.index("if (ipv6_type != IPV6_DISABLED)", wan_vlan_parent + 1)
+assert wan_ipv6_read < wan_ipv6_error < wan_vlan_side_effect < wan_vlan_parent < wan_vlan_final
+assert "get_ipv6_type()" not in wan_vlan
+
+wan_wisp = function_body(net_wan, "config_apcli_wisp(void)")
+wisp_read = wan_wisp.index("get_ipv6_type_status(&ipv6_type)")
+wisp_error = wan_wisp.index("if (ipv6_type_status != 0)", wisp_read)
+wisp_mutation = wan_wisp.index("ifconfig(man_ifname", wisp_error)
+wisp_ipv6 = wan_wisp.index("if (ipv6_type != IPV6_DISABLED)", wisp_mutation)
+wisp_publish = wan_wisp.index('set_wan_unit_value_status(0, "ifname"', wisp_ipv6)
+assert wisp_read < wisp_error < wisp_mutation < wisp_ipv6 < wisp_publish
+assert "get_ipv6_type()" not in wan_wisp
+
+
+wan_router_hosts = function_body(net_wan, "update_hosts_router(const char *lan_ipaddr)")
+router_hosts_read = wan_router_hosts.index("get_ipv6_type_status(&ipv6_type)")
+router_hosts_error = wan_router_hosts.index("if (ipv6_type_status != 0)", router_hosts_read)
+router_hosts_return = wan_router_hosts.index("return ipv6_type_status;", router_hosts_error)
+router_hosts_addr_read = wan_router_hosts.index("get_lan_addr6_host_status(", router_hosts_return)
+router_hosts_addr_error = wan_router_hosts.index("if (lan_addr6_status != 0)", router_hosts_addr_read)
+router_hosts_addr_return = wan_router_hosts.index("return lan_addr6_status;", router_hosts_addr_error)
+router_hosts_stage = wan_router_hosts.index("dnsmasq_file_open(hostname_temp)")
+router_hosts_ipv6 = wan_router_hosts.index(
+    "if (ipv6_type != IPV6_DISABLED)", router_hosts_stage
+)
+assert (
+    router_hosts_read < router_hosts_error < router_hosts_return <
+    router_hosts_addr_read < router_hosts_addr_error < router_hosts_addr_return <
+    router_hosts_stage < router_hosts_ipv6
+)
+assert "get_lan_addr6_host(" not in wan_router_hosts
+assert "get_ipv6_type()" not in wan_router_hosts
+
+
+wan_udhcpc = function_body(net_wan, "start_udhcpc_wan(char *wan_ifname, int unit, int wait_lease)")
+dhcp_ipv6_read = wan_udhcpc.index("get_ipv6_type_status(&ipv6_type)")
+dhcp_ipv6_error = wan_udhcpc.index("if (ipv6_type_status != 0)", dhcp_ipv6_read)
+dhcp_ipv6_return = wan_udhcpc.index("return ipv6_type_status;", dhcp_ipv6_error)
+dhcp_6rd_gate = wan_udhcpc.index("if (ipv6_type == IPV6_6RD)", dhcp_ipv6_return)
+dhcp_start = wan_udhcpc.index("udhcpc_start_and_verify(", dhcp_6rd_gate)
+assert dhcp_ipv6_read < dhcp_ipv6_error < dhcp_ipv6_return < dhcp_6rd_gate < dhcp_start
+assert 'dhcp_argv[index++] = "-O212";' in wan_udhcpc[dhcp_6rd_gate:dhcp_start]
+assert 'dhcp_argv[index++] = "-O150";' in wan_udhcpc[dhcp_6rd_gate:dhcp_start]
+assert "get_ipv6_type()" not in wan_udhcpc
+
+
+openvpn_server_conf = function_body(openvpn, "openvpn_create_server_conf(")
+server_protocol_gate = openvpn_server_conf.index("openvpn_resolve_protocol_family(")
+server_protocol_error = openvpn_server_conf.index("if (protocol_status != 0)", server_protocol_gate)
+server_protocol_return = openvpn_server_conf.index("return 1;", server_protocol_error)
+server_config_stage = openvpn_server_conf.index("openvpn_config_file_open(", server_protocol_return)
+assert server_protocol_gate < server_protocol_error < server_protocol_return < server_config_stage
+assert "get_ipv6_type()" not in openvpn_server_conf
+
+openvpn_client_conf = function_body(openvpn, "openvpn_create_client_conf(")
+client_protocol_gate = openvpn_client_conf.index("openvpn_resolve_protocol_family(")
+client_protocol_error = openvpn_client_conf.index("if (protocol_status != 0)", client_protocol_gate)
+client_protocol_return = openvpn_client_conf.index("return 1;", client_protocol_error)
+client_secret_publish = openvpn_client_conf.index("openvpn_create_client_secret(", client_protocol_return)
+client_config_stage = openvpn_client_conf.index("openvpn_config_file_open(", client_secret_publish)
+assert client_protocol_gate < client_protocol_error < client_protocol_return < client_secret_publish < client_config_stage
+assert "get_ipv6_type()" not in openvpn_client_conf
+
+openvpn_export = function_body(openvpn, "ovpn_server_expcli_main(")
+export_protocol_gate = openvpn_export.index("openvpn_resolve_protocol_family(")
+export_protocol_error = openvpn_export.index("if (protocol_status != 0)", export_protocol_gate)
+export_protocol_return = openvpn_export.index("return 1;", export_protocol_error)
+export_previous_remove = openvpn_export.index("config_file_unlink_staged(tmp_ovpn_conf)", export_protocol_return)
+assert "unlink(tmp_ovpn_conf)" not in openvpn_export
+assert '#include "config_file_sync.h"' in openvpn
+export_temp_dir = openvpn_export.index("mkdtemp(tmp_ovpn_path)", export_previous_remove)
+export_certgen = openvpn_export.index("_eval(cert_argv", export_temp_dir)
+export_config_stage = openvpn_export.index("openvpn_config_file_open(tmp_ovpn_conf", export_certgen)
+assert export_protocol_gate < export_protocol_error < export_protocol_return < export_previous_remove < export_temp_dir < export_certgen < export_config_stage
+assert "get_ipv6_type()" not in openvpn_export
+assert "get_ipv6_type()" not in openvpn
+
+# PPP option generation must not use compatibility wrappers that coerce an
+# unreadable service type to "no IPv6CP" or an unreadable interface to PPP.
+ppp_launch = function_body(net_ppp, "static int\nlaunch_wan_pppd_locked(")
+ppp_service_read = ppp_launch.index("is_wan_ipv6_type_sit_status(&ipv6_is_sit)")
+ppp_interface_gate = ppp_launch.index(
+    "if (ipv6_service_status == 0 && ipv6_is_sit == 0)", ppp_service_read
+)
+ppp_interface_read = ppp_launch.index(
+    "is_wan_ipv6_if_ppp_status(&ipv6_is_ppp)", ppp_interface_gate
+)
+ppp_resolve = ppp_launch.index("ppp_wan_ipv6cp_option_resolve(", ppp_interface_read)
+ppp_error_gate = ppp_launch.index("if (ipv6_option_status != 0)", ppp_resolve)
+ppp_stop = ppp_launch.index('svcs[0] = "xl2tpd";', ppp_error_gate)
+ppp_generation = ppp_launch.index("ppp_wan_session_generation_change(", ppp_error_gate)
+ppp_file_open = ppp_launch.index("ppp_options_file_open(options)", ppp_error_gate)
+assert ppp_service_read < ppp_interface_gate < ppp_interface_read < ppp_resolve < ppp_error_gate
+assert ppp_error_gate < ppp_stop < ppp_generation < ppp_file_open
+assert "is_wan_ipv6_type_sit()" not in ppp_launch
+assert "is_wan_ipv6_if_ppp()" not in ppp_launch
+assert "if (ipv6cp_enabled)" in ppp_launch
+assert "ppp_wan_ipv6cp_option_resolve" in ppp_policy
+assert "test_ipv6cp_option_requires_checked_configuration" in ppp_policy_test
+
+# The later IPv6CP callback also starts network state and must reject an
+# unreadable WAN interface selector; down keeps its compatibility fallback
+# so teardown is still attempted for an existing PPP IPv6 session.
+ppp_ipv6up = function_body(net_ppp, "int\nipv6up_main(")
+up_selector = ppp_ipv6up.index("is_wan_ipv6_if_ppp_status(&is_ppp)")
+up_error = ppp_ipv6up.index("if (interface_status != 0)", up_selector)
+up_unlock = ppp_ipv6up.index("ppp_wan_session_state_unlock(callback_fd)", up_error)
+up_call = ppp_ipv6up.index("wan6_up(ppp_ifname, unit)", up_unlock)
+assert up_selector < up_error < up_unlock < up_call
+assert "is_wan_ipv6_if_ppp()" not in ppp_ipv6up
+ppp_ipv6down = function_body(net_ppp, "int\nipv6down_main(")
+assert "if (!is_wan_ipv6_if_ppp())" in ppp_ipv6down
+
+# Interface probes in IPv6 setup/cleanup are tri-state: only a confirmed
+# ENODEV/ENXIO absence is a successful skip. EACCES/EIO/unknown probes must
+# remain failures rather than suppressing sysctl or address/route/neighbor work.
+presence_reader = function_body(net6, "ipv6_interface_presence_read(const char *ifname,")
+presence_index = presence_reader.index("get_interface_index(ifname)")
+presence_errno = presence_reader.index("probe_errno = errno;", presence_index)
+presence_policy = presence_reader.index(
+    "wan6_interface_presence_status(ifindex, probe_errno, present)", presence_errno
+)
+assert presence_index < presence_errno < presence_policy
+assert "if (status != 0)" in presence_reader
+assert "errno = status;" in presence_reader
+
+writer = function_body(net6, "write_ipv6_conf_operation(void *context,")
+writer_special = writer.index('strcmp(ifname, "all") == 0 || strcmp(ifname, "default") == 0')
+writer_probe = writer.index("ipv6_interface_presence_read(ifname, &present)", writer_special)
+writer_error = writer.index("if (status != 0)", writer_probe)
+writer_skip = writer.index("if (!present)", writer_error)
+writer_set = writer.index('set_interface_conf_int("ipv6", ifname, param, value)', writer_skip)
+assert writer_special < writer_probe < writer_error < writer_skip < writer_set
+assert "is_interface_exist(" not in writer
+
+global_ipv6 = function_body(net6, "int control_if_ipv6_all(int enable)")
+bridge_probe = global_ipv6.index("ipv6_interface_presence_read(IFNAME_BR,")
+bridge_error = global_ipv6.index("if (probe_status != 0)", bridge_probe)
+bridge_aggregate = global_ipv6.index(
+    "rc_first_service_start_status(status, probe_status)", bridge_error
+)
+bridge_neighbor = global_ipv6.index('"/proc/sys/net/ipv6/neigh/%s/gc_stale_time"', bridge_aggregate)
+assert bridge_probe < bridge_error < bridge_aggregate < bridge_neighbor
+assert "is_interface_exist(" not in global_ipv6
+
+for name in ("clear_if_addr6", "clear_if_route6", "clear_if_neigh6"):
+    assert ("int" + chr(10) + name + "(char *ifname)") in net6
+    assert ("int" + chr(10) + "int " + name + "(char *ifname)") not in net6
+
+for name, command in (
+    ("clear_if_addr6", '"addr", "flush"'),
+    ("clear_if_route6", '"route", "flush"'),
+    ("clear_if_neigh6", '"neigh", "flush"'),
+):
+    cleanup = function_body(net6, "int" + chr(10) + name + "(char *ifname)")
+    probe = cleanup.index("ipv6_interface_presence_read(ifname, &present)")
+    error = cleanup.index("if (probe_status != 0)", probe)
+    absent = cleanup.index("if (!present)", error)
+    operation = cleanup.index("eval(", absent)
+    assert probe < error < absent < operation
+    assert "errno = probe_status;" in cleanup
+    assert "is_interface_exist(" not in cleanup
+    assert command in cleanup
+
+assert "is_interface_exist(" not in net6
+
+print("IPv6 service-type checked-read source contract: PASS")

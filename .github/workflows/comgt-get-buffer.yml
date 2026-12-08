@@ -1,0 +1,82 @@
+name: comgt modem GET buffer regression
+
+on:
+  push:
+    paths:
+      - ".github/workflows/comgt-get-buffer.yml"
+      - "scripts/check_comgt_get_buffer.py"
+      - "trunk/user/comgt-0.32/comgt.c"
+      - "trunk/user/comgt-0.32/comgt_get_buffer_policy.h"
+      - "trunk/user/comgt-0.32/comgt_string_policy.h"
+      - "trunk/user/comgt-0.32/comgt_io_policy.h"
+      - "trunk/user/comgt-0.32/comgt_waitfor_policy.h"
+      - "trunk/user/comgt-0.32/comgt_token_policy.h"
+      - "trunk/user/comgt-0.32/comgt_baud_policy.h"
+      - "trunk/user/comgt-0.32/comgt_duration_policy.h"
+      - "trunk/user/comgt-0.32/comgt_sleep_policy.h"
+      - "trunk/user/comgt-0.32/comgt_integer_policy.h"
+      - "trunk/user/comgt-0.32/tests/**"
+  pull_request:
+    paths:
+      - ".github/workflows/comgt-get-buffer.yml"
+      - "scripts/check_comgt_get_buffer.py"
+      - "trunk/user/comgt-0.32/comgt.c"
+      - "trunk/user/comgt-0.32/comgt_get_buffer_policy.h"
+      - "trunk/user/comgt-0.32/comgt_string_policy.h"
+      - "trunk/user/comgt-0.32/comgt_io_policy.h"
+      - "trunk/user/comgt-0.32/comgt_waitfor_policy.h"
+      - "trunk/user/comgt-0.32/comgt_token_policy.h"
+      - "trunk/user/comgt-0.32/comgt_baud_policy.h"
+      - "trunk/user/comgt-0.32/comgt_duration_policy.h"
+      - "trunk/user/comgt-0.32/comgt_sleep_policy.h"
+      - "trunk/user/comgt-0.32/comgt_integer_policy.h"
+      - "trunk/user/comgt-0.32/tests/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: comgt-get-buffer
+  cancel-in-progress: true
+
+jobs:
+  comgt-get-buffer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check comgt regression script syntax
+        run: sh -n trunk/user/comgt-0.32/tests/comgt_get_buffer_policy.sh
+      - name: Run COMGT baud-rate overflow regression
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer \
+            trunk/user/comgt-0.32/tests/comgt_baud_policy_test.c \
+            -o "$RUNNER_TEMP/comgt-baud-policy"
+          ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 \
+            UBSAN_OPTIONS=halt_on_error=1 "$RUNNER_TEMP/comgt-baud-policy"
+      - name: Run COMGT duration parsing regression
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer \
+            trunk/user/comgt-0.32/tests/comgt_duration_policy_test.c \
+            -o "$RUNNER_TEMP/comgt-duration-policy"
+          ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 \
+            UBSAN_OPTIONS=halt_on_error=1 "$RUNNER_TEMP/comgt-duration-policy"
+      - name: Run COMGT signal-resilient sleep regression
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer \
+            trunk/user/comgt-0.32/tests/comgt_sleep_policy_test.c \
+            -o "$RUNNER_TEMP/comgt-sleep-policy"
+          ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 \
+            UBSAN_OPTIONS=halt_on_error=1 "$RUNNER_TEMP/comgt-sleep-policy"
+      - name: Run COMGT checked string-to-integer regression
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer \
+            trunk/user/comgt-0.32/tests/comgt_integer_policy_test.c \
+            -o "$RUNNER_TEMP/comgt-integer-policy"
+          ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 \
+            UBSAN_OPTIONS=halt_on_error=1 "$RUNNER_TEMP/comgt-integer-policy"
+      - name: Run bounded modem GET response regression
+        run: sh trunk/user/comgt-0.32/tests/comgt_get_buffer_policy.sh

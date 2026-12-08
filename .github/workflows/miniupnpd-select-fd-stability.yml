@@ -1,0 +1,43 @@
+name: MiniUPnP select descriptor bounds regression
+on:
+  push:
+    paths:
+      - ".github/workflows/miniupnpd-select-fd-stability.yml"
+      - "trunk/user/miniupnpd/miniupnpd-2.x/miniupnpd.c"
+      - "trunk/user/miniupnpd/miniupnpd-2.x/upnpevents.c"
+      - "trunk/user/miniupnpd/miniupnpd-2.x/asyncsendto.c"
+      - "trunk/user/miniupnpd/miniupnpd-2.x/miniupnpd_select_fd_policy.h"
+      - "trunk/user/miniupnpd/miniupnpd-2.x/tests/miniupnpd_select_fd_policy_test.c"
+      - "trunk/user/miniupnpd/miniupnpd-2.x/Makefile.linux"
+      - "trunk/user/miniupnpd/miniupnpd-2.x/Makefile.linux_nft"
+      - "scripts/check_miniupnpd_select_fd.py"
+      - "dev_log.md"
+  pull_request:
+    paths:
+      - ".github/workflows/miniupnpd-select-fd-stability.yml"
+      - "trunk/user/miniupnpd/miniupnpd-2.x/miniupnpd.c"
+      - "trunk/user/miniupnpd/miniupnpd-2.x/upnpevents.c"
+      - "trunk/user/miniupnpd/miniupnpd-2.x/asyncsendto.c"
+      - "trunk/user/miniupnpd/miniupnpd-2.x/miniupnpd_select_fd_policy.h"
+      - "trunk/user/miniupnpd/miniupnpd-2.x/tests/miniupnpd_select_fd_policy_test.c"
+      - "trunk/user/miniupnpd/miniupnpd-2.x/Makefile.linux"
+      - "trunk/user/miniupnpd/miniupnpd-2.x/Makefile.linux_nft"
+      - "scripts/check_miniupnpd_select_fd.py"
+      - "dev_log.md"
+permissions:
+  contents: read
+jobs:
+  bounds:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile GNU89 ASan/UBSan descriptor policy regression
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -O1 \
+            trunk/user/miniupnpd/miniupnpd-2.x/tests/miniupnpd_select_fd_policy_test.c \
+            -o /tmp/miniupnpd-select-fd-policy
+      - name: Run descriptor boundary regression
+        run: /tmp/miniupnpd-select-fd-policy
+      - name: Check every MiniUPnP select call site
+        run: python3 scripts/check_miniupnpd_select_fd.py
