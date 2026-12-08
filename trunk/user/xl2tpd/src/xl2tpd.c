@@ -1469,30 +1469,75 @@ void daemonize() {
 
 static void consider_pidfile() {
     int pid = 0;
-    int i, l;
+    int i;
     int identity_match;
     pid_t previous_pid;
     char buf[STRLEN];
+    size_t used;
+    ssize_t count;
 
-    /* Read previous pid file. */
-    i = open(gconfig.pidfile, O_RDONLY);
+    /* Missing is normal on first start. Other open errors mean that the
+     * previous owner cannot be verified and must not be treated as absent. */
+    i = open(gconfig.pidfile,
+             O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
     if (i < 0) {
-        /* Missing pidfile is the normal first-start path. */
-    } else {
-        do {
-            l = read(i, buf, sizeof(buf) - 1);
-        } while (l < 0 && errno == EINTR);
-        close(i);
-        if (l < 0) {
-            int saved_errno = errno ? errno : EIO;
-            l2tp_log(LOG_ERR, "%s: Unable to read pid file [%s]: %s\n",
+        int saved_errno = errno ? errno : EIO;
+        if (!xl2tpd_pidfile_open_error_is_missing(saved_errno)) {
+            l2tp_log(LOG_ERR,
+                     "%s: Unable to open pid file [%s]: %s\n",
                      __FUNCTION__, gconfig.pidfile, strerror(saved_errno));
             close(server_socket);
             exit(1);
         }
-        buf[l] = '\0';
-        if (xl2tpd_pidfile_parse_pid(buf, (size_t)l, &previous_pid) == 0)
-            pid = (int)previous_pid;
+    } else {
+        if (xl2tpd_pidfile_fd_is_regular_file(i) != 0) {
+            int saved_errno = errno ? errno : EIO;
+            close(i);
+            l2tp_log(LOG_ERR,
+                     "%s: Refusing non-regular pid file [%s]: %s\n",
+                     __FUNCTION__, gconfig.pidfile, strerror(saved_errno));
+            close(server_socket);
+            exit(1);
+        }
+
+        used = 0;
+        while (used < sizeof(buf) - 1) {
+            count = read(i, buf + used, sizeof(buf) - 1 - used);
+            if (count < 0) {
+                int saved_errno;
+                if (errno == EINTR)
+                    continue;
+                saved_errno = errno ? errno : EIO;
+                close(i);
+                l2tp_log(LOG_ERR,
+                         "%s: Unable to read pid file [%s]: %s\n",
+                         __FUNCTION__, gconfig.pidfile, strerror(saved_errno));
+                close(server_socket);
+                exit(1);
+            }
+            if (count == 0)
+                break;
+            used += (size_t)count;
+        }
+        if (used == sizeof(buf) - 1) {
+            close(i);
+            l2tp_log(LOG_ERR,
+                     "%s: Refusing oversized pid file [%s]\n",
+                     __FUNCTION__, gconfig.pidfile);
+            close(server_socket);
+            exit(1);
+        }
+        close(i);
+        buf[used] = '\0';
+        if (xl2tpd_pidfile_parse_pid(buf, used, &previous_pid) != 0) {
+            int saved_errno = errno ? errno : EINVAL;
+            l2tp_log(LOG_ERR,
+                     "%s: Malformed pid file [%s]: %s\n",
+                     __FUNCTION__, gconfig.pidfile, strerror(saved_errno));
+            close(server_socket);
+            exit(1);
+        }
+        pid = (int)previous_pid;
 
         /*
          * A PID-only file can outlive its daemon and the numeric PID can be

@@ -104,6 +104,30 @@ xl2tpd_pidfile_process_executable_matches(pid_t pid, const char *proc_root)
 }
 
 static inline int
+xl2tpd_pidfile_open_error_is_missing(int error_number)
+{
+    return error_number == ENOENT;
+}
+
+static inline int
+xl2tpd_pidfile_fd_is_regular_file(int fd)
+{
+    struct stat status;
+
+    if (fd < 0) {
+        errno = EINVAL;
+        return -1;
+    }
+    if (fstat(fd, &status) != 0)
+        return -1;
+    if (!S_ISREG(status.st_mode)) {
+        errno = EINVAL;
+        return -1;
+    }
+    return 0;
+}
+
+static inline int
 xl2tpd_pidfile_owner_matches(pid_t pid, pid_t current_pid,
                              const char *proc_root)
 {

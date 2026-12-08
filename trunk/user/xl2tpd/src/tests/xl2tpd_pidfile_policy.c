@@ -85,11 +85,37 @@ test_pidfile_live_owner_executable_identity(void)
     assert(rmdir(proc_root) == 0);
 }
 
+static void
+test_pidfile_open_and_descriptor_policy(void)
+{
+    char regular_path[] = "/tmp/xl2tpd-pidfile-XXXXXX";
+    int regular_fd;
+    int pipe_fds[2];
+
+    assert(xl2tpd_pidfile_open_error_is_missing(ENOENT) == 1);
+    assert(xl2tpd_pidfile_open_error_is_missing(EACCES) == 0);
+    assert(xl2tpd_pidfile_open_error_is_missing(EIO) == 0);
+
+    regular_fd = mkstemp(regular_path);
+    assert(regular_fd >= 0);
+    assert(xl2tpd_pidfile_fd_is_regular_file(regular_fd) == 0);
+    assert(close(regular_fd) == 0);
+    assert(unlink(regular_path) == 0);
+
+    assert(pipe(pipe_fds) == 0);
+    errno = 0;
+    assert(xl2tpd_pidfile_fd_is_regular_file(pipe_fds[0]) == -1);
+    assert(errno == EINVAL);
+    assert(close(pipe_fds[0]) == 0);
+    assert(close(pipe_fds[1]) == 0);
+}
+
 int
 main(void)
 {
     test_pidfile_pid_parser();
     test_pidfile_live_owner_executable_identity();
-    puts("xl2tpd pidfile parser and live-owner executable identity regression: PASS");
+    test_pidfile_open_and_descriptor_policy();
+    puts("xl2tpd pidfile parsing, open-error and live-owner identity regressions: PASS");
     return 0;
 }
