@@ -1837,6 +1837,26 @@ assert dnsmasq_presence_body.index("dnsmasq_reload_presence_error(") < dnsmasq_p
 ) < dnsmasq_presence_body.index("errno = saved_error;")
 assert "*scan_error = saved_error;" in dnsmasq_presence_body
 assert "dnsmasq_reload_status_errno(" in dnsmasq_status_body
+miniupnpd_presence_body = c_function_body(
+    lifecycle_services_ex, "miniupnpd_process_presence(int *scan_error)"
+)
+inadyn_presence_body = c_function_body(
+    lifecycle_services_ex, "inadyn_process_presence(int *scan_error)"
+)
+samba_presence_body = c_function_body(
+    lifecycle_services_ex, "samba_ex_daemon_is_running(void *context, const char *daemon)"
+)
+for presence_body in (miniupnpd_presence_body, inadyn_presence_body, samba_presence_body):
+    assert "process_inventory_presence_errno(" in presence_body
+    assert presence_body.index("process_inventory_presence_errno(") < presence_body.index(
+        "process_snapshot_release(&snapshot)"
+    ) < presence_body.index("errno = saved_error;") if "saved_error" in presence_body else (
+        presence_body.index("process_inventory_presence_errno(") <
+        presence_body.index("process_snapshot_release(&snapshot)") <
+        presence_body.index("errno = scan_error;")
+    )
+assert "process_inventory_presence_errno(enum process_presence presence" in process_inventory_header
+assert "test_process_inventory_presence_errno" in process_inventory_test
 assert "scan_error ? *scan_error : 0" in dnsmasq_status_body
 assert "errno = saved_error;" in dnsmasq_status_body
 assert "dnsmasq_reload_presence_error(enum process_presence presence" in dnsmasq_notify_policy

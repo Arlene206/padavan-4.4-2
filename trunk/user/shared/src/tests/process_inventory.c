@@ -1088,10 +1088,31 @@ test_process_io_close_preserves_operation_error(void)
 }
 
 
+static void
+test_process_inventory_presence_errno(void)
+{
+	assert(process_inventory_presence_errno(
+		PROCESS_PRESENCE_RUNNING, EACCES, EPERM) == 0);
+	assert(process_inventory_presence_errno(
+		PROCESS_PRESENCE_ABSENT, EACCES, EPERM) == 0);
+
+	/* The snapshot's explicit error wins over a possibly stale errno. */
+	assert(process_inventory_presence_errno(
+		PROCESS_PRESENCE_UNKNOWN, EACCES, EPERM) == EACCES);
+	assert(process_inventory_presence_errno(
+		PROCESS_PRESENCE_UNKNOWN, 0, EACCES) == EACCES);
+	assert(process_inventory_presence_errno(
+		PROCESS_PRESENCE_UNKNOWN, 0, 0) == EIO);
+	assert(process_inventory_presence_errno(
+		(enum process_presence)7, 0, 0) == EIO);
+}
+
+
 int
 main(void)
 {
 	test_process_io_close_preserves_operation_error();
+	test_process_inventory_presence_errno();
 	test_argv1_argument_does_not_spoof_truncated_comm();
 	test_long_truncated_comm_requires_matching_argv1();
 	test_long_truncated_comm_rejects_unmatched_argv1();

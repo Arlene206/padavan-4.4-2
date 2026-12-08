@@ -1,6 +1,7 @@
 #ifndef PROCESS_INVENTORY_H
 #define PROCESS_INVENTORY_H
 
+#include <errno.h>
 #include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
@@ -12,6 +13,23 @@ enum process_presence {
 	PROCESS_PRESENCE_ABSENT = 0,
 	PROCESS_PRESENCE_RUNNING = 1
 };
+
+/* Resolve a scan result before snapshot cleanup can clobber errno.
+ * Valid RUNNING/ABSENT observations are not errors; UNKNOWN and invalid states
+ * preserve the first concrete procfs error, then the operation errno. */
+static inline int
+process_inventory_presence_errno(enum process_presence presence,
+				 int snapshot_error, int operation_errno)
+{
+	if (presence == PROCESS_PRESENCE_RUNNING ||
+	    presence == PROCESS_PRESENCE_ABSENT)
+		return 0;
+	if (snapshot_error > 0)
+		return snapshot_error;
+	if (operation_errno > 0)
+		return operation_errno;
+	return EIO;
+}
 
 struct process_identity {
 	pid_t pid;

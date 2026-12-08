@@ -2216,6 +2216,7 @@ restart_dns(void)
 
 #if defined(APP_SMBD) || defined(APP_NMBD)
 static enum process_presence
+static enum process_presence
 samba_ex_daemon_is_running(void *context, const char *daemon)
 {
 	struct process_snapshot snapshot;
@@ -2225,10 +2226,10 @@ samba_ex_daemon_is_running(void *context, const char *daemon)
 	(void)context;
 	memset(&snapshot, 0, sizeof(snapshot));
 	state = process_inventory_scan(daemon, &snapshot);
-	scan_error = snapshot.error;
+	scan_error = process_inventory_presence_errno(
+		state, snapshot.error, errno);
 	process_snapshot_release(&snapshot);
-	if (state == PROCESS_PRESENCE_UNKNOWN)
-		errno = scan_error ? scan_error : EIO;
+	errno = scan_error;
 	return state;
 }
 
@@ -2939,15 +2940,21 @@ miniupnpd_lifecycle_lock_finish(int lock_fd, int operation_status,
 }
 
 static enum process_presence
+static enum process_presence
 miniupnpd_process_presence(int *scan_error)
 {
 	struct process_snapshot snapshot;
 	enum process_presence state;
 
 	state = process_inventory_scan("miniupnpd", &snapshot);
-	if (scan_error)
-		*scan_error = snapshot.error;
-	process_snapshot_release(&snapshot);
+	{
+		int saved_error = process_inventory_presence_errno(
+			state, snapshot.error, errno);
+		if (scan_error)
+			*scan_error = saved_error;
+		process_snapshot_release(&snapshot);
+		errno = saved_error;
+	}
 	return state;
 }
 
@@ -4515,17 +4522,21 @@ inadyn_process_inventory_scan(struct process_snapshot *snapshot)
 }
 
 static enum process_presence
+static enum process_presence
 inadyn_process_presence(int *scan_error)
 {
 	struct process_snapshot snapshot;
 	enum process_presence state;
 
 	state = inadyn_process_inventory_scan(&snapshot);
-	if (scan_error)
-		*scan_error = snapshot.error;
-	process_snapshot_release(&snapshot);
-	if (state == PROCESS_PRESENCE_UNKNOWN)
-		errno = (scan_error && *scan_error > 0) ? *scan_error : EIO;
+	{
+		int saved_error = process_inventory_presence_errno(
+			state, snapshot.error, errno);
+		if (scan_error)
+			*scan_error = saved_error;
+		process_snapshot_release(&snapshot);
+		errno = saved_error;
+	}
 	return state;
 }
 
