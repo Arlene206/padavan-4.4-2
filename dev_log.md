@@ -1,3 +1,12 @@
+## 2026-12-08 — Revalidate legacy PID-file authority before signalling
+
+- Parent main: fdc78d296574c0c2d71951ddc5a27fe5a20b4334. `kill_pidfile_s()` safely opens a private, regular PID file with O_NOFOLLOW and parses the descriptor, but previously called `kill(pid, sig)` without checking whether the configured path still named the opened inode.
+- Added `shutils_pidfile_path_matches()` to require a regular file with the same device/inode and still-private single-link metadata. `kill_pidfile_s()` now rejects a path replaced during the read before delivering the signal.
+- Extended `shutils_pidfile_open.c` to prove the original path passes, a newly added hard link is rejected with EPERM, and a replaced pathname is rejected with ESTALE while preserving both records. Strengthened the legacy wrapper checker.
+- Documentation repair: the immediately preceding tree commit had an entry-path mapping error that placed the checker content in `SESSION_HANDOFF.md` and omitted `dev_log.md`. This follow-up restores the handoff and writes this entry; source, test and checker changes are retained as committed.
+
+---
+
 ## 2026-12-08 — Point p910nd inode assertions at the C regression
 
 - Parent main: e7fc1ee23cb83c1260ae36829cb761cc224346b1. Exact-head p910nd run #48174640613 passed GNU89/ASan/UBSan policy tests and real inetd status integration, then the source checker failed because it searched C test function names in `TEST_SCRIPT`, which is actually `scripts/test_p910nd_sigpipe.sh`.
