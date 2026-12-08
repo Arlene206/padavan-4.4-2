@@ -54,16 +54,19 @@ def is_non_firmware_input(path: str) -> bool:
 
 def has_firefly_package_changes(paths: list[str]) -> bool:
     """Whether Firefly or one of its optional production libraries changed."""
+    firefly_inputs = (
+        "trunk/user/firefly/",
+        "trunk/libs/libav/",
+        "trunk/libs/libflac/",
+        "trunk/libs/libiconv/",
+        "trunk/libs/libid3tag/",
+        "trunk/libs/libsqlite/",
+        "trunk/libs/libz/",
+    )
     return any(
-        (
-            path.startswith("trunk/user/firefly/")
-            or path.startswith("trunk/libs/libav/")
-            or path.startswith("trunk/libs/libsqlite/")
-        )
-        and not is_non_firmware_input(path)
+        path.startswith(firefly_inputs) and not is_non_firmware_input(path)
         for path in paths
     )
-
 
 def run_git(args: list[str]) -> subprocess.CompletedProcess[str]:
     """Run one bounded Git operation; failures become a nonzero result."""

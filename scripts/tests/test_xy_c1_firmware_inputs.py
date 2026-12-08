@@ -894,6 +894,23 @@ class FirmwareInputPathTests(unittest.TestCase):
         self.assertTrue(has_firefly_package_changes([sqlite_source]))
         self.assertIn('      - "trunk/libs/libsqlite/Makefile"', workflow)
 
+        # Firefly configure enables iconv, SQLite3, FLAC and FFmpeg;
+        # libid3tag is staged explicitly and its configure probe links -lz.
+        dependency_paths = (
+            ("trunk/libs/libflac/Makefile", '      - "trunk/libs/libflac/**"'),
+            ("trunk/libs/libiconv/Makefile", '      - "trunk/libs/libiconv/**"'),
+            ("trunk/libs/libid3tag/Makefile", '      - "trunk/libs/libid3tag/**"'),
+            ("trunk/libs/libz/Makefile", '      - "trunk/libs/libz/**"'),
+        )
+        for dependency_path, workflow_path in dependency_paths:
+            with self.subTest(dependency=dependency_path):
+                self.assertFalse(is_non_firmware_input(dependency_path))
+                self.assertTrue(
+                    has_firefly_package_changes([dependency_path]),
+                    dependency_path,
+                )
+                self.assertIn(workflow_path, workflow)
+
         self.assertIn(
             "FIREFLY_CHANGED: ${{ steps.firmware_inputs.outputs.firefly_changed }}",
             workflow,

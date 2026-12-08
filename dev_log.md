@@ -1,3 +1,11 @@
+## 2026-12-08 — Complete Firefly optional-library validation matrix
+
+- Parent main: 31d1f1b1ac3bf170a448d6f3e9d103042a8159fe. Commit 31d1f1b1ac3bf170a448d6f3e9d103042a8159fe added SQLite to Firefly dependency detection and triggered a Firefly-enabled XY-C1 run. Its SQLite configure regression, firmware-input detector test and production-input detection passed; Build XY-C1 was still in progress at the last poll.
+- Audited Firefly's actual configure arguments: iconv, SQLite3, FLAC and FFmpeg are enabled; libid3tag is passed explicitly, and its configure probe links with `-lz`. The configured mDNS backend defaults to POSIX, so Avahi is not an enabled external dependency.
+- Extended the XY-C1 path filter and `has_firefly_package_changes()` to include libflac, libiconv, libid3tag and zlib alongside libav and libsqlite. Added a table-driven regression asserting every dependency path is a firmware input, requests the Firefly variant and appears in the workflow path filter.
+- This closes the remaining obvious dependency-only trigger gaps. The current dependency-matrix commit's host and standard XY checks are pending; the Firefly-enabled MIPS build remains tracked on #48153975551.
+
+---
 ## 2026-12-08 — Include SQLite in Firefly-enabled firmware validation
 
 - Parent main: 9a3a09a4693a274e1793977654e4225401a58dfe. Commit 9a3a09a4693a274e1793977654e4225401a58dfe removes the generic unsupported `--target` from SQLite configure arguments and adds a standalone GNU make regression.
