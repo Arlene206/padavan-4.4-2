@@ -1,3 +1,12 @@
+## 2026-12-08 — Preserve USB config newline semantics after NUL-safe read
+
+- Parent main: `92df6125324f769f090ece66007bd7eed8329c1a`. Its exact-head USB regression #48006772207 failed at the new NUL-line alignment assertion. The byte-counted reader had correctly rejected and consumed the embedded-NUL physical line, but it also stripped every ordinary LF; the existing `ReadParseParam()` consumer and the regression expect short lines to retain the newline as `fgets()` did.
+- Updated the byte-counted reader to preserve LF/CRLF bytes whenever they fit, and to preserve the legacy full-buffer probe behavior for a terminal CRLF when the payload already fills the destination. It still counts every byte explicitly, rejects embedded NUL, drains the whole physical line after an error, and returns overlong before NUL when both limits are violated. The previously added binary regression now verifies that the next valid setting is returned with its expected newline.
+- The prior source SHA #48006772207 USB job failed only at `embedded NUL config line remainder was not consumed`; this was caused by the newline representation mismatch, not failure to drain input. The new correction must be re-run on its own exact SHA. On parent SHA `92df6125324f769f090ece66007bd7eed8329c1a`, AI docs #48006772331 and 802.1x #48006772095 PASS; MiniUPnP UDP #48006772092, NFQUEUE #48006772001 and select #48006772023 PASS. XY-C1 #48006772332, NVRAM #48006772020, process #48006772067 and HTTPD #48006772032 were still in progress at last poll.
+- No local checkout/compiler; no local test claim. L3 requires exact-head XY-C1 Build/TRX/artifact; L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-08 — Reject embedded NUL bytes in USB modeswitch config lines
 
 - Parent main: `78cff2158687c3a4a9984e2f464f878da466affd`. Review of the complete-line reader from `78cff2158687c3a4a9984e2f464f878da466affd` found a parser-boundary defect: `fgets()` may read embedded NUL bytes, but `strlen(destination)` stops at the first NUL. A line such as `k=v\\0x=y\\n` could be accepted as the shorter `k=v` setting while suffix bytes were exposed as another setting; an oversized line with an early NUL could also bypass the length check.

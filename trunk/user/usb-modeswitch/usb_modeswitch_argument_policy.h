@@ -56,7 +56,8 @@ usb_modeswitch_copy_config_line(char *destination, size_t destination_size,
  *
  * Count bytes as they are read rather than using strlen(): fgets() can store
  * embedded NUL bytes, which would otherwise hide the remainder of the line.
- * A carriage return is discarded only when it is part of a CRLF terminator.
+ * Preserve newline bytes when they fit so the existing parser sees the same
+ * line representation as it did with fgets().
  */
 static int
 usb_modeswitch_read_config_line(FILE *stream, char *destination,
@@ -64,8 +65,8 @@ usb_modeswitch_read_config_line(FILE *stream, char *destination,
 {
     size_t length = 0;
     int next;
+    int following;
     int saw_input = 0;
-    int pending_cr = 0;
     int overlong = 0;
     int embedded_nul = 0;
 
@@ -82,40 +83,57 @@ usb_modeswitch_read_config_line(FILE *stream, char *destination,
             }
             if (!saw_input)
                 return 0;
-            if (pending_cr) {
-                if (length < destination_size - 1)
-                    destination[length++] = '\r';
-                else
-                    overlong = 1;
-            }
             break;
         }
 
         saw_input = 1;
-        if (next == '\n')
-            break;
-
-        if (pending_cr) {
+        if (next == '\n') {
             if (length < destination_size - 1)
-                destination[length++] = '\r';
-            else
+                destination[length++] = '\n';
+            break;
+        }
+
+        if (length == destination_size - 1) {
+            /*
+             * Match the old full-buffer probe: a trailing CRLF (or terminal
+             * CR at EOF) is a line ending, not an extra payload byte.
+             */
+            if (next == '\r') {
+                following = fgetc(stream);
+                if (following == '\n')
+                    break;
+                if (following == EOF && !ferror(stream))
+                    break;
+                if (following == '\0')
+                    embedded_nul = 1;
                 overlong = 1;
-            pending_cr = 0;
-        }
+                while (following != EOF && following != '\n')
+                    following = fgetc(stream);
+                if (ferror(stream)) {
+                    destination[0] = '\0';
+                    return -1;
+                }
+                break;
+            }
 
-        if (next == '\r') {
-            pending_cr = 1;
-            continue;
-        }
-        if (next == '\0') {
-            embedded_nul = 1;
-            continue;
-        }
-
-        if (length < destination_size - 1)
-            destination[length++] = (char)next;
-        else
+            if (next == '\0')
+                embedded_nul = 1;
             overlong = 1;
+            do {
+                next = fgetc(stream);
+            } while (next != EOF && next != '\n');
+            if (ferror(stream)) {
+                destination[0] = '\0';
+                return -1;
+            }
+            break;
+        }
+
+        if (next == '\0')
+            embedded_nul = 1;
+        else
+            destination[length] = (char)next;
+        length++;
     }
 
     if (overlong || embedded_nul) {

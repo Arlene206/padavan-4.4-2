@@ -2,41 +2,41 @@
 
 ## Current repository state
 
-- Parent main for the active USB parser fix: `78cff2158687c3a4a9984e2f464f878da466affd`; this slice will be committed atomically on `main`.
-- Frozen archive `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable. PR #1 remains closed and unmerged. Never develop on backup or a side branch.
-- Recent production sources include static IPTV gateway initialization validation, DHCP 6rd provider-global-prefix validation and USB modeswitch embedded/file line bounds.
-- On parent `78cff2158687c3a4a9984e2f464f878da466affd`: USB modeswitch #48006230410 PASS, AI docs #48006230415 PASS, workflow size guard #48006230449 PASS and 802.1x #48006230441 PASS. XY-C1 #48006230424, NVRAM #48006230418 and process #48006230489/#48006230472 were still in progress at last poll.
+- Parent main for this compatibility correction: `92df6125324f769f090ece66007bd7eed8329c1a`.
+- Current production tree includes static IPTV checked gateway preflight, DHCP 6rd normalized provider-global-unicast validation, and USB modeswitch bounded embedded/file config parsing.
+- Frozen archive `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable. PR #1 remains closed and unmerged. Develop on `main` only.
+- The prior exact-head USB run #48006772207 failed at the new line-alignment assertion; the root cause was that the byte-counted reader stripped LF from normal short lines while the existing `ReadParseParam()` consumer expects `fgets()`-style newline retention. Other exact-head parent checks: AI docs #48006772331, 802.1x #48006772095, MiniUPnP UDP #48006772092, NFQUEUE #48006772001 and select #48006772023 PASS. XY-C1 #48006772332, NVRAM #48006772020, process #48006772067 and HTTPD #48006772032 were still in progress at last poll.
 
 ## Active task
 
-The complete-line parser in `usb_modeswitch_read_config_line()` still used `fgets()` followed by `strlen()`. Since `fgets` can read embedded NUL bytes while `strlen` stops at the first NUL, a binary config line could hide suffix bytes from length validation and permit the suffix to be parsed as a separate setting. Replacing it with an explicit byte-counted `fgetc()` loop:
-- consumes the entire physical line even after detecting invalid input;
-- rejects embedded NUL separately from overlong lines;
-- enforces the 1023-byte payload limit without splitting or truncating;
-- strips only CRLF terminators and preserves a lone CR as data;
-- clears the destination before returning input errors.
+The new byte-counted USB modeswitch file reader must reject embedded NUL without changing the legacy line representation. This correction preserves LF/CRLF bytes when they fit, and retains the old full-buffer special case for a terminal CRLF when the payload already fills the destination. It still:
+- counts bytes explicitly instead of using `strlen()`;
+- rejects embedded NUL with a distinct status and clears the destination;
+- drains the entire physical line before returning an error;
+- rejects oversized payloads without truncation or suffix re-parsing;
+- preserves `fgets()` newline semantics for short lines.
 
-The production wrapper explicitly aborts on embedded NUL. The added binary tmpfile regression verifies the suffix is consumed and the next valid setting is read intact. The source checker requires byte-counted NUL detection, wrapper handling and regression markers.
+The NUL fixture checks that the corrupt line is rejected, the rest of it is consumed, and the next valid setting is read as `z=1\\n`.
 
 ## Verification boundary
 
-- The previous source SHA `78cff2158687c3a4a9984e2f464f878da466affd` passed USB modeswitch #48006230410, AI docs #48006230415, workflow size guard #48006230449 and 802.1x #48006230441. XY-C1 #48006230424 was still in progress at Build; NVRAM #48006230418 and process #48006230489/#48006230472 were in progress. Those results do not validate this NUL-safe reader.
-- This production-source change requires its own exact-head USB C/ASan/UBSan regression and XY-C1 Build, TRX verification and artifact upload. Match every run's `head_sha`; inspect the first failing job log on any failure.
-- No local checkout/compiler was available. No local C test or firmware build is claimed. L3 is pending for current source; L4 NOT VERIFIED (no physical router test).
+- Source SHA `92df6125324f769f090ece66007bd7eed8329c1a`: USB #48006772207 FAIL at the NUL-line alignment assertion. No later checker step ran. This is a real compatibility issue fixed in the current commit; do not mark the reader validated using this result.
+- On the same parent SHA: AI docs #48006772331 PASS; 802.1x #48006772095 PASS; MiniUPnP UDP #48006772092, NFQUEUE #48006772001 and select #48006772023 PASS. XY-C1 #48006772332, NVRAM #48006772020, process #48006772067 and HTTPD #48006772032 were pending.
+- The new commit changes production C header behavior and needs exact-head USB ASan/UBSan, source-checker, and XY-C1 Build/TRX/artifact validation. No local checkout/compiler; no local test/build claim. L3 pending; L4 NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and inspect exact-head `event=push` Actions. Prioritize USB modeswitch bounds, XY-C1 firmware, AI docs, NVRAM and process lifecycle; verify each run's `head_sha`.
-2. Confirm the USB host regression rejects the embedded-NUL line, consumes suffix bytes through newline, clears the rejected buffer and reads the next valid line intact.
-3. Require XY-C1 Build, TRX verification and artifact upload on the current production SHA before claiming L3. The workflow now watches `trunk/user/usb-modeswitch/**`; a missing run is a trigger-contract defect.
-4. Continue an independent unfinished source task while Actions are pending. Do not repeat completed 6rd validation, USB line-bound checks or startup recovery. L4 remains unverified.
+1. Fetch live `main` and inspect exact-head push Actions. Prioritize USB modeswitch, XY-C1, AI docs, NVRAM, process lifecycle and HTTPD; verify each run's `head_sha`.
+2. Confirm USB regression now returns the preserved newline for the next valid line while still rejecting/clearing the embedded-NUL line and consuming its suffix. If it fails, inspect the first failing step/log.
+3. Require XY-C1 Build, TRX verification and artifact upload on the current production SHA before claiming L3. The XY-C1 workflow now includes `trunk/user/usb-modeswitch/**`.
+4. Continue an independent unfinished source issue while Actions are pending. Do not repeat startup recovery or completed 6rd validation. L4 remains unverified.
 
 ## Verification boundary
 
-- L1: static IPTV uninitialized gateway read fixed; DHCP 6rd prefixes fail closed before publication and require normalized provider-global-unicast space; USB modeswitch embedded/file line sizes are bounded, and embedded NUL is explicitly rejected.
-- L2: parent 78cff USB, AI-doc, workflow-size and 802.1x runs passed; current NUL-safe slice awaits exact-head host regression and related Actions.
-- L3: earlier e31 firmware source passed Build/TRX/artifact; current combined 6rd + USB production source requires its own exact-head build.
-- L4: NOT VERIFIED; no physical router was flashed or tested.
+- L1: static IPTV gateway initialization fixed; DHCP 6rd prefixes normalized and restricted to provider-global-unicast space before publication; USB modeswitch embedded/file lines are bounded and embedded NUL is rejected.
+- L2: prior parent SHA passed AI docs, 802.1x and MiniUPnP UDP/NFQUEUE/select; USB failed due newline compatibility mismatch, corrected here; other parent Actions pending.
+- L3: earlier e31 firmware source passed Build/TRX/artifact; current combined 6rd + USB source requires exact-head validation.
+- L4: NOT VERIFIED; no physical router flashed/tested.
 
 ## Mandatory handoff checkpoint
 
