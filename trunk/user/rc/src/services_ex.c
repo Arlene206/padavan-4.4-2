@@ -754,11 +754,15 @@ dnsmasq_process_presence(int *scan_error)
 {
 	struct process_snapshot snapshot;
 	enum process_presence presence;
+	int saved_error;
 
 	presence = process_inventory_scan("dnsmasq", &snapshot);
+	saved_error = dnsmasq_reload_presence_error(presence, snapshot.error, errno);
 	if (scan_error)
-		*scan_error = snapshot.error;
+		*scan_error = saved_error;
 	process_snapshot_release(&snapshot);
+	/* free()/snapshot cleanup is not allowed to erase the scan failure. */
+	errno = saved_error;
 	return presence;
 }
 
@@ -772,8 +776,11 @@ dnsmasq_process_status(int *scan_error)
 
 	presence = dnsmasq_process_presence(scan_error);
 	status = dnsmasq_reload_notification_decision(presence);
-	if (status < 0)
-		errno = (scan_error && *scan_error > 0) ? *scan_error : EIO;
+	if (status < 0) {
+		int saved_error = dnsmasq_reload_status_errno(
+			scan_error ? *scan_error : 0, errno);
+		errno = saved_error;
+	}
 	return status;
 }
 

@@ -1828,9 +1828,20 @@ dnsmasq_status_body = dnsmasq_services.split("dnsmasq_process_status(int *scan_e
 resolver_update_body = wan_resolver.split("update_resolvconf(int is_first_run, int do_not_notify)", 1)[1].split(
     "\nstatic void\nrefresh_resolvconf_nonfatal_internal", 1
 )[0]
-assert "dnsmasq_reload_notification_decision" in dnsmasq_status_body
-assert "errno = (scan_error && *scan_error > 0) ? *scan_error : EIO;" in dnsmasq_status_body
-assert "dnsmasq_reload_notification_decision(enum process_presence presence)" in dnsmasq_notify_policy
+dnsmasq_presence_body = c_function_body(
+    dnsmasq_services, "dnsmasq_process_presence(int *scan_error)"
+)
+assert "dnsmasq_reload_presence_error(presence, snapshot.error, errno)" in dnsmasq_presence_body
+assert dnsmasq_presence_body.index("dnsmasq_reload_presence_error(") < dnsmasq_presence_body.index(
+    "process_snapshot_release(&snapshot)"
+) < dnsmasq_presence_body.index("errno = saved_error;")
+assert "*scan_error = saved_error;" in dnsmasq_presence_body
+assert "dnsmasq_reload_status_errno(" in dnsmasq_status_body
+assert "scan_error ? *scan_error : 0" in dnsmasq_status_body
+assert "errno = saved_error;" in dnsmasq_status_body
+assert "dnsmasq_reload_presence_error(enum process_presence presence" in dnsmasq_notify_policy
+assert "dnsmasq_reload_status_errno(int scan_error, int operation_errno)" in dnsmasq_notify_policy
+assert "test_process_presence_errno_survives_cleanup" in dnsmasq_notify_test
 assert "PROCESS_PRESENCE_RUNNING" in dnsmasq_notify_policy
 assert "PROCESS_PRESENCE_ABSENT" in dnsmasq_notify_policy
 assert "return -1;" in dnsmasq_notify_policy

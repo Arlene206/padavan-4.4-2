@@ -57,6 +57,30 @@ fake_init(struct fake *fake, const enum process_presence *states,
 	fake->state_count = count;
 }
 
+static void
+test_process_presence_errno_survives_cleanup(void)
+{
+	assert(dnsmasq_reload_presence_error(
+		PROCESS_PRESENCE_RUNNING, EACCES, EPERM) == 0);
+	assert(dnsmasq_reload_presence_error(
+		PROCESS_PRESENCE_ABSENT, EACCES, EPERM) == 0);
+
+	assert(dnsmasq_reload_presence_error(
+		PROCESS_PRESENCE_UNKNOWN, EACCES, EPERM) == EACCES);
+	assert(dnsmasq_reload_presence_error(
+		PROCESS_PRESENCE_UNKNOWN, 0, EACCES) == EACCES);
+	assert(dnsmasq_reload_presence_error(
+		PROCESS_PRESENCE_UNKNOWN, 0, 0) == EIO);
+	assert(dnsmasq_reload_presence_error(
+		(enum process_presence)7, 0, 0) == EIO);
+
+	/* A NULL scan_error output still retains the original operation errno. */
+	assert(dnsmasq_reload_status_errno(0, EACCES) == EACCES);
+	assert(dnsmasq_reload_status_errno(EPERM, EACCES) == EPERM);
+	assert(dnsmasq_reload_status_errno(0, 0) == EIO);
+}
+
+
 int
 main(void)
 {
@@ -81,6 +105,8 @@ main(void)
 	const int initial_errors[] = {0, EACCES};
 	const int signal_errors[] = {0, 0, 0, EIO};
 	int status;
+
+	test_process_presence_errno_survives_cleanup();
 
 	assert(dnsmasq_reload_notification_decision(PROCESS_PRESENCE_RUNNING) == 1);
 	assert(dnsmasq_reload_notification_decision(PROCESS_PRESENCE_ABSENT) == 0);

@@ -10,6 +10,32 @@ typedef enum process_presence (*dnsmasq_reload_validate_fn)(
 typedef int (*dnsmasq_reload_signal_fn)(void *context, pid_t pid,
 					int signal_number);
 
+/* Preserve the procfs scan's actual failure across snapshot cleanup. */
+static inline int
+dnsmasq_reload_presence_error(enum process_presence presence,
+			     int snapshot_error, int operation_errno)
+{
+	if (presence == PROCESS_PRESENCE_RUNNING ||
+	    presence == PROCESS_PRESENCE_ABSENT)
+		return 0;
+	if (snapshot_error > 0)
+		return snapshot_error;
+	if (operation_errno > 0)
+		return operation_errno;
+	return EIO;
+}
+
+/* The optional scan_error output must not be required to preserve errno. */
+static inline int
+dnsmasq_reload_status_errno(int scan_error, int operation_errno)
+{
+	if (scan_error > 0)
+		return scan_error;
+	if (operation_errno > 0)
+		return operation_errno;
+	return EIO;
+}
+
 /* Resolver publication may skip cache reload only on a complete ABSENT
  * snapshot. UNKNOWN is an error, never a false "not running" result. */
 static inline int
