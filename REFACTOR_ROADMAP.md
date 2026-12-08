@@ -790,6 +790,8 @@ Current implementation checkpoint (2026-11-23):
 - `start_udpxy()`'s APP_MSD_LITE path now checks the `msd_lite_enable=1` NVRAM state write and blocks daemon launch if publication fails. The Process integration checker pins the status gate before `eval`; existing WAN NVRAM policy tests cover errno and errno-less write failures. Exact-head Process and XY-C1 Build/TRX/artifact checks pending.
 ## Whole-repository module status
 
+- AUDITING: extend the post-enumeration PID-generation review to remaining add-on process scanners and command-line inventories; AliyunDrive, AdGuardHome and AliDDNS are the first three focused fixes. Keep host Actions, target BusyBox/MIPS runtime and physical-router L4 as separate evidence gates.
+
 | SkipDBv2 / UDB persistent storage | L2 HOST VERIFIED — STARTUP PID UNIQUENESS + BOUNDED JOURNAL FSYNC | Unique unindexed caller-assigned physical PIDs are preserved; duplicate live unindexed PIDs fail startup; indexed PID lookup stays O(1). JFile hard-sync EINTR retries are bounded at eight, with failed barriers closing the stream and aborting the transaction. | Exact main `6cf878cd9397ff5111d9d52af92868dfa7bce5ea`: SkipDBv2 Regression #46850284803 PASS, CTest 59/59. XY-C1 #46850284864 still building; TRX/artifact pending. Hardware L4 NOT VERIFIED. |
 - WAN route startup/teardown status aggregation includes optional post-WAN hooks, DDNS result, VPN-client start enqueue (`816146a`) and VPN-client stop enqueue (`21b5da97`); the exact `21b5da97` WAN route regression `44205041253` PASSes, and XY-C1 build for this new source change is pending.
 ### P1 process inventory / service lifecycle — Shared tri-state procfs and PID/start-time gates cover router daemons; exact Process suite passed.
