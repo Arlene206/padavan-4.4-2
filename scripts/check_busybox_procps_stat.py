@@ -206,7 +206,7 @@ lsof_source = (ROOT / "trunk/user/busybox/busybox-1.24.x/procps/lsof.c").read_te
 lsof_body_start = lsof_source.index("int lsof_main(")
 lsof_body = lsof_source[lsof_body_start:]
 require("lsof_proc_error_is_gone" in lsof_body and
-        "error == ENOENT" in lsof_body and "error == ESRCH" in lsof_body and
+        "return error == ENOENT || error == ESRCH;" in lsof_source and
         "if (!d_fd)" in lsof_body and "lsof_proc_error_is_gone(open_error)" in lsof_body and
         lsof_body.index("errno = 0;", lsof_body.index("for (;;) {")) <
         lsof_body.index("entry = readdir(d_fd);", lsof_body.index("for (;;) {")) and

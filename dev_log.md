@@ -1,3 +1,13 @@
+## 2026-12-08 — Correct lsof disappearance-helper source contract scope
+
+- Base main: `4f51a2346999ab186f16d70c8f3cf1719a41bb47`; resulting commit: THIS COMMIT.
+- Parent BusyBox run #48048325835 reached the production scanner checker after the four host C regressions and PID-list source checker passed. The lsof contract failed because its helper definition precedes the `lsof_main` prototype, but the checker searched for ENOENT/ESRCH terms only in the later `lsof_main` substring.
+- Changed that single assertion to inspect the whole source for the helper's exact ENOENT/ESRCH return, while retaining all in-function ordering and error propagation checks.
+- No production source change or local compiler run. Parent process-lifecycle inventory #48048326090 PASS; HTTPD #48048325728, AI docs #48048325993, MiniUPnP runs #48048325986/#48048325897/#48048325752 and 802.1x #48048325836 PASS; USB/NVRAM were still running at last poll. Exact-head Actions pending.
+- Next: confirm corrected exact-head checks and continue procfs consumer audit.
+
+---
+
 ## 2026-12-08 — Correct lsof source-checker readdir ordering assertion
 
 - Base main: `bbdbf3b4103b93b837149e60113251df223471b0`; resulting commit: THIS COMMIT.

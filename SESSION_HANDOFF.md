@@ -2,13 +2,13 @@
 
 ## Current repository state
 
-- Current main immediately before the lsof source-checker correction: `bbdbf3b4103b93b837149e60113251df223471b0`; this handoff is included in the resulting main commit (THIS COMMIT). The earlier nested-tree mistake was repaired by `b48a6a2ba828763bc6f24cb9aaa27d728dce92b7`; the root tree remains intact.
+- Current main immediately before the lsof helper-contract scope correction: `4f51a2346999ab186f16d70c8f3cf1719a41bb47`; this handoff is included in the resulting main commit (THIS COMMIT). The earlier nested-tree mistake was repaired by `b48a6a2ba828763bc6f24cb9aaa27d728dce92b7`; the root tree remains intact.
 - Develop on main only. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it. PR #1 remains closed/unmerged; review its unique patch for target OpenSSL/API compatibility before any port.
 - No local checkout is available in this session. SCUT watchdog comm-snapshot/execve regression passed exact-head workflow #48031202133; XL2TPD ASan/UBSan PID-file policy test and static checker passed exact-head Process run #48031709923. No local shell tests, MIPS firmware builds, target runtime or physical-router validation are claimed.
 
 ## Active task
 
-Correct the lsof source-checker's readdir ordering assertion. The first checker draft matched a literal escaped "\\n" sequence; replace it with ordered index checks for errno reset before readdir and before readlink. Then confirm the exact-head BusyBox workflow executes the revised contract.
+Correct the lsof source checker to inspect the helper definition in the whole source file rather than only the substring beginning at the lsof_main prototype. The parent exact-head failure was isolated to this assertion after all four host C tests and the PID-list source checker passed.
 
 Completed source slices:
 - AliyunDrive WebDAV: `c35b308288592d75de2711989f9cd02e706c9e6b`, tests through `55d6e76f88ba18c9888f1b831852658f1130bd19`.
@@ -97,6 +97,15 @@ The process scanner audit has since advanced through Redsocks and into Adbyby. T
 - Exact-head BusyBox workflow #48048325835 was still in progress at last poll, after its four host C tests and source contracts had started. Other workflow runs for `bbdbf3b` were also in progress; inspect them by exact head SHA after this correction.
 - No local checkout/compiler or target firmware/router validation claimed.
 - Next: verify exact-head BusyBox run and process inventory checks, then review additional procfs readers outside lsof.
+
+## Current lsof checker helper-scope correction
+
+- Base main: `4f51a2346999ab186f16d70c8f3cf1719a41bb47`; resulting checkpoint: THIS COMMIT.
+- Exact-head BusyBox run #48048325835 for parent `bbdbf3b4103b93b837149e60113251df223471b0` passed all four GNU89/ASan/UBSan C tests and `check_busybox_pidlist_scan.py`. It then failed only the new lsof checker assertion because `lsof_body` begins at the `lsof_main` prototype, while `lsof_proc_error_is_gone()` is intentionally defined immediately before that prototype. The checker searched the helper's errno body in the wrong substring.
+- Adjusted the contract to verify the helper's ENOENT/ESRCH return in the whole `lsof_source`, while retaining checks within the lsof_main body for open/readdir/readlink/closedir and cleanup ordering. No production source change.
+- Parent process-lifecycle inventory #48048326090 PASS; HTTPD #48048325728 and AI docs #48048325993 PASS; MiniUPnP and 802.1x runs #48048325986/#48048325897/#48048325836/#48048325752 PASS. USB #48048325675 and NVRAM #48048325743 were in progress at last poll.
+- Exact-head Actions for this checker-only correction pending. No local compiler, MIPS firmware or router validation claimed.
+- Next: verify corrected exact-head BusyBox and umbrella runs; fix any remaining checker/production issue.
 
 ## Completed Redsocks slice
 
@@ -194,7 +203,7 @@ The process scanner audit has since advanced through Redsocks and into Adbyby. T
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head BusyBox/umbrella Actions for this corrected lsof source contract. Fix any new failure, then continue auditing procfs consumers that suppress read/permission errors without marking output incomplete.
+1. Inspect exact-head BusyBox and process-lifecycle runs for this helper-scope correction. If clean, continue checking procfs readers for silent permission/I/O omissions.
 
 ## Mandatory handoff checkpoint
 
