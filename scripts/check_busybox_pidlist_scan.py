@@ -177,6 +177,35 @@ require(top_loop < top_error < top_empty and
         "scan_failed ? EXIT_FAILURE : EXIT_SUCCESS" in top_main,
         "top must not present a partial process snapshot as a successful refresh")
 
+# errno is the EOF/error discriminator used by procps_scan consumers. Reset it
+# immediately before each new scan so earlier syscalls cannot masquerade as
+# enumeration failures.
+require(pgrep.rfind("errno = 0;", 0, pgrep_loop) >= 0,
+        "pgrep/pkill must reset errno before starting a process scan")
+require(lsof.rfind("errno = 0;", 0, lsof_loop) >= 0,
+        "lsof must reset errno before starting a process scan")
+ps_loops = []
+ps_cursor = 0
+while True:
+    position = PS.find("while ((p = procps_scan(", ps_cursor)
+    if position < 0:
+        break
+    ps_loops.append(position)
+    ps_cursor = position + 1
+ps_first_reset = PS.rfind("errno = 0;", 0, ps_loops[0]) if ps_loops else -1
+ps_second_reset = PS.rfind("errno = 0;", 0, ps_loops[1]) if len(ps_loops) > 1 else -1
+require(len(ps_loops) == 2 and ps_first_reset >= 0 and
+        ps_second_reset > ps_loops[0],
+        "both ps implementations must reset errno before their process scans")
+pstree_loop = PSTREE.index("while ((p = procps_scan(")
+require(PSTREE.rfind("errno = 0;", 0, pstree_loop) >= 0,
+        "pstree must reset errno before reading the process hierarchy")
+require(top_main.rfind("errno = 0;", 0, top_loop) >= 0,
+        "top must reset errno before each process snapshot")
+mdev_loop = MDEV.index("while ((p = procps_scan(")
+require(MDEV.rfind("errno = 0;", 0, mdev_loop) >= 0,
+        "mdev must reset errno before scanning peer processes")
+
 signal_mdevs = body(MDEV, "static int signal_mdevs(")
 require("if (errno != 0)" in signal_mdevs and "return -1;" in signal_mdevs and
         "if (signal_mdevs(my_pid) != 0)" in MDEV and
