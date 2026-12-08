@@ -1,7 +1,7 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Current main before this checker refinement: `e92a9194ebafcfa85e3dafb5d621014e3d0baab8`; AliDDNS source `28338e5b2a183472e70513b6809c773ed7d69ad6` adds same-PID-generation revalidation for empty/malformed cmdline observations. API transport #47961420652 exposed a stale bare-return assertion; the first correction at `e92a919` still failed #47962066778 because its multiline matcher overfit leading indentation. This commit replaces it with whitespace-independent source-order checks. Runtime/HMAC tests, Process inventory #47961420627, Process lifecycle #47961420590, HTTPD #47961420567 and 802.1x/MiniUPnP/AI-doc gates #479620... passed. XY-C1 #47961420683 was still building at last poll. NFS `954c35b` and Samba/Optware `e90a47a` are L3 VERIFIED; DHCPv6 host regression #47960026169 passed. Fetch live `main` before further writes.
+- Current main before this SQM regression correction: `1a3ba0432a7d7fb811cec1438402ea2244936cb8`; concurrent source work added SQM QoS start/stop/run status propagation, interface/script path validation and serialized lifecycle behavior. Exact SQM workflow #47962816751 failed only `sh -n` on `trunk/user/sqm-qos/tests/stop_status.sh` due a split `^STOP$` grep pattern; this checkpoint fixes that test-only syntax defect. Process inventory #47962816686 and XY-C1 #47962816664 were pending at last poll. AliDDNS source `28338e5` has checker corrected at `1f894f2`; exact API transport #47962627627 status is checked separately. NFS `954c35b` and Samba/Optware `e90a47a` are L3 VERIFIED. Fetch live `main` before further writes.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Do not modify it. Legacy PR #1 remains closed and unmerged.
 - Develop on `main` only. Create every blob and one complete Git tree before one commit; update the ref with `force:false` and an exact `expected_sha`. Concurrent sessions may move main, so refresh before every write.
 - This continuation used GitHub Git/Actions APIs and a local GNU89/ASan/UBSan build of the standalone USB modeswitch argument-policy regression. The full usb_modeswitch binary and MIPS firmware were not built; no physical router was tested.
@@ -71,9 +71,9 @@ Other exact-SHA checks on `8328f8a5c234a4c4da9bea37281ede54ae34821f`: workflow f
 
 ## Exact first action for the next GPT
 
-1. Inspect the exact AliDDNS API transport rerun triggered by this commit. The preceding #47962066778 passed shell, CA and HMAC regressions but failed the source checker because its multiline shell matcher overfit indentation. This correction checks the empty-cmdline guard, stable-generation helper call and `return $?` order. Confirm exact Actions pass; inspect logs if not.
-2. Poll XY-C1 #47961420683 for production source `28338e5b2a183472e70513b6809c773ed7d69ad6`; claim L3 only after Build, TRX and artifact upload all succeed. NFS `954c35b` and Samba/Optware `e90a47a` already have exact L3 PASS.
-3. After AliDDNS gates are green, continue with a distinct caller-backed reliability/security defect from the roadmap. Avoid repeating completed PID 1, Entware/Optware, USB modeswitch, BusyBox tar, MTD/HTTPD gate, OpenVPN, ZeroTier, FRP, Samba, NFS or DHCPv6 slices. Keep backup frozen and physical-router L4 NOT VERIFIED.
+1. Inspect the SQM lifecycle rerun triggered by this test correction. #47962816751 failed only the shell syntax gate because `stop_status.sh` contained a multi-line unterminated grep pattern; this checkpoint changes it to a single-line `'^STOP$'` assertion. Confirm the exact rerun passes all shell and functional regressions; inspect any subsequent failure before changing code.
+2. Poll XY-C1 #47962816664 for the SQM source tree at `1a3ba0432a7d7fb811cec1438402ea2244936cb8` and Process inventory #47962816686. Claim L3 only after Build, TRX and artifact all succeed.
+3. After SQM gates are green, continue with a distinct caller-backed reliability/security issue. Avoid repeating completed PID 1, Entware/Optware, USB modeswitch, BusyBox tar, ZeroTier, AdGuardHome, Samba, NFS, DHCPv6 and AliDDNS slices. Keep backup frozen and physical-router L4 NOT VERIFIED.
 
 # Cross-session execution mandate
 

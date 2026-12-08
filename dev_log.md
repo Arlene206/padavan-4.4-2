@@ -1,3 +1,11 @@
+## 2026-12-07 — Repair SQM stop regression shell syntax
+
+- Concurrent commit `1a3ba0432a7d7fb811cec1438402ea2244936cb8` added SQM lifecycle status propagation and path-traversal regressions. Exact SQM workflow #47962816751 failed its shell syntax gate before running the regression because `stop_status.sh` split the literal `'^STOP$'` grep pattern across two lines, leaving an unterminated quoted string (line 140).
+- Corrected the assertion to `! grep -q '^STOP$' "$EVENT_LOG"`; no production shell code changed. Exact SQM workflow rerun required.
+- The concurrent source commit's Process inventory #47962816686 and firmware build #47962816664 were pending at last poll; L3 not claimed.
+
+---
+
 ## 2026-12-07 — Make AliDDNS empty-cmdline source contract semantic
 
 - Exact API transport run #47962066778 passed shell, CA and HMAC regressions but its source contract still failed: the first checker correction compared a multiline block without preserving the function body's leading tab indentation.
