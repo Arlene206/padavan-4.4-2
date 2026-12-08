@@ -1,9 +1,15 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Latest production source: `00a837255e151162e1f8947ab33d9ced26212bad` (includes DHCP Router/classless-route gateway unicast validation). Exact WAN route #47984087233 PASS; WAN DHCP callback #47984087258 and Process lifecycle inventory #47984087337 failed only at stale source-contract assertions, corrected in this checker-only commit. Exact XY-C1 #47984087229 is IN_PROGRESS at Build XY-C1; TRX verification and artifact upload are pending. L3 remains PENDING; physical-router L4 remains NOT VERIFIED.
+- Latest production source: `00a837255e151162e1f8947ab33d9ced26212bad` (includes DHCP Router/classless-route gateway unicast validation). WAN route #47984087233 PASS. The original DHCP #47984087258 and Process #47984087337 failed at stale contracts; first correction 044033f fixed those matchers, but its exact DHCP rerun #47984822432 exposed a Python `\\0` expectation-escaping error after both C policy binaries passed. This follow-up corrects the literal matcher. Process rerun #47984822226 remains IN_PROGRESS. Original production-source XY-C1 #47984087229 is still IN_PROGRESS at Build; TRX/artifact pending. L3 remains PENDING; physical-router L4 NOT VERIFIED.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Do not modify it. Legacy PR #1 remains closed and unmerged.
 - Develop on `main` only. Create every blob and one complete Git tree before one commit; update the ref with `force:false` and an exact `expected_sha`. Concurrent sessions may move main, so refresh before every write.
+## 2026-12-08 — Correct DHCP source-contract backslash escaping
+
+- Parent checker SHA: `044033fa9d92d0061e1a24651d8ac7b29cadac6a`. Exact WAN DHCP callback #47984822432 compiled and passed both policy executables (including the DHCP lease input regression), then the Python source contract failed because its expected C literal `'\0'` was parsed as a NUL byte. The corrected checker expects a literal escaped backslash. Product source remains at `00a837255e151162e1f8947ab33d9ced26212bad`; this is checker-only.
+- Exact Process lifecycle #47984822226 is still IN_PROGRESS after the detached-worker exec-handshake step. LLTD lifecycle #47984822194 passed.
+- XY-C1 #47984822260 is a checker/documentation-only host-only run; Build/TRX/artifact are correctly SKIPPED. The actual production-source build #47984087229 remains IN_PROGRESS at Build XY-C1; TRX/artifact pending.
+
 ## 2026-12-08 — Repair stale DHCP and process lifecycle CI contracts
 
 - Parent production/test SHA: `00a837255e151162e1f8947ab33d9ced26212bad`; checker-only paths: `scripts/check_lan_dhcp_deconfig.py` and `scripts/check_process_lifecycle_integration.py`. No product source changed.
@@ -198,9 +204,9 @@ Other exact-SHA checks on `8328f8a5c234a4c4da9bea37281ede54ae34821f`: workflow f
 
 ## Exact first action for the next GPT
 
-1. Inspect the exact-head reruns for WAN DHCP callback and Process lifecycle inventory triggered by this checker fix. Confirm the DHCP lease C regression and process integration suite execute, then both corrected source contracts pass; investigate any new first causal failure rather than weakening coverage.
-2. Check XY-C1 run #47984087229 on production SHA `00a837255e151162e1f8947ab33d9ced26212bad`: Build XY-C1, TRX verification and artifact upload must all complete successfully before L3 can be marked VERIFIED. This commit changes only checker/documentation files and does not replace that production-source build.
-3. After those checks close, audit DHCP lease lifecycle consumers for any remaining next-hop use that bypasses `dhcp_lease_gateway_option_select()`; preserve the distinction between route destinations, endpoint addresses and next hops. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; physical-router L4 remains NOT VERIFIED.
+1. Inspect exact-head WAN DHCP callback rerun triggered by the backslash-escaping correction; confirm both GNU89 policy binaries and the complete static integration contract pass. Also check Process lifecycle #47984822226 and investigate any failure at its first causal step.
+2. Verify original production-source XY-C1 #47984087229 on SHA `00a837255e151162e1f8947ab33d9ced26212bad`: Build, TRX verification and artifact upload must all pass on this exact source SHA before L3 is VERIFIED. Checker/docs-only descendants correctly skip the firmware build.
+3. Once these gates close, audit all DHCP lease call sites for next-hop selection bypasses. In particular, `udhcpc_lan_bound()` currently calls the Router-option-only parser while WAN/IPTV bound/renew paths use `dhcp_lease_gateway_option_select()`; determine the correct option-121/249 precedence for AP-mode LAN leases and add caller-level regression coverage. Preserve the frozen backup and keep physical-router L4 NOT VERIFIED.
 
 # Cross-session execution mandate
 

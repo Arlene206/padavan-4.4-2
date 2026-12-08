@@ -966,8 +966,8 @@ parse_failure = router_changed.split("dhcp_lease_ipv4_list_first(", 1)[1].split(
     "return strcmp(", 1
 )[0]
 assert "return 1;" in parse_failure
-assert "next_gateway[0] = '\0';" in parse_failure
-assert parse_failure.index("next_gateway[0] = '\0';") < parse_failure.index("return 1;")
+assert "next_gateway[0] = '\\0';" in parse_failure
+assert parse_failure.index("next_gateway[0] = '\\0';") < parse_failure.index("return 1;")
 assert 'dhcp_lease_router_is_changed("", "invalid",' in test
 assert "Invalid output storage must not be dereferenced or written." in test
 assert "no_capacity, 0" in test

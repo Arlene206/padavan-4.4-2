@@ -1,3 +1,12 @@
+## 2026-12-08 — Correct DHCP source-contract backslash escaping
+
+- Parent main: `044033fa9d92d0061e1a24651d8ac7b29cadac6a`; checker-only correction in `scripts/check_lan_dhcp_deconfig.py`. No product source changed.
+- Exact WAN DHCP callback #47984822432 on parent SHA passed both GNU89 ASan/UBSan binaries, including `DHCP lease input policy regression: OK`, then failed the static contract at line 969 because the Python expected string used `\0`, which Python interprets as a NUL byte. The checker now uses an escaped backslash so the expected value matches the literal C source spelling `'\\0'`.
+- Exact Process lifecycle #47984822226 was still running after step 121; LLTD lifecycle #47984822194 passed. Exact XY-C1 #47984822260 correctly took the host-only path for checker/documentation-only changes and skipped Build/TRX/artifact; production-source XY-C1 #47984087229 on `00a837255e151162e1f8947ab33d9ced26212bad` remained IN_PROGRESS at Build. L3 remains PENDING; hardware L4 NOT VERIFIED.
+- This commit’s exact-head Actions are PENDING at creation.
+
+---
+
 ## 2026-12-08 — Repair stale DHCP and process lifecycle CI contracts
 
 - Parent main: `00a837255e151162e1f8947ab33d9ced26212bad`; checker-only fix in `scripts/check_lan_dhcp_deconfig.py` and `scripts/check_process_lifecycle_integration.py`; no product source changed.
