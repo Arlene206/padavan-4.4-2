@@ -293,11 +293,15 @@ int FAST_FUNC procps_read_smaps(pid_t pid, struct smaprec *total,
 	}
 	if (ferror(file)) {
 		int read_error = errno ? errno : EIO;
+		if (cb)
+			free(currec.smap_name);
 		fclose(file);
 		errno = read_error;
 		return 1;
 	}
 	if (fclose(file) != 0) {
+		if (cb)
+			free(currec.smap_name);
 		if (errno == 0)
 			errno = EIO;
 		return 1;

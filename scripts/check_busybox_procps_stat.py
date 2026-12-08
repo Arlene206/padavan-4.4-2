@@ -138,6 +138,15 @@ smaps_reader = source[smaps_start:smaps_end]
 smaps_scan_start = scan_body.index("if (flags & PSSCAN_SMAPS)")
 smaps_scan_end = scan_body.index("#endif /* TOPMEM */", smaps_scan_start)
 smaps_scan = scan_body[smaps_scan_start:smaps_scan_end]
+read_error_pos = smaps_reader.index("if (ferror(file))")
+read_error_free = smaps_reader.index("free(currec.smap_name);", read_error_pos)
+read_error_return = smaps_reader.index("return 1;", read_error_pos)
+close_error_pos = smaps_reader.index("if (fclose(file) != 0)")
+close_error_free = smaps_reader.index("free(currec.smap_name);", close_error_pos)
+close_error_return = smaps_reader.index("return 1;", close_error_pos)
+require(read_error_pos < read_error_free < read_error_return and
+        close_error_pos < close_error_free < close_error_return,
+        "smaps stream/close failures must release the current callback-owned mapping name")
 require("ferror(file)" in smaps_reader and "fclose(file) != 0" in smaps_reader and
         "procps_read_smaps(pid" in smaps_scan and
         "smaps_error == ENOENT" in smaps_scan and

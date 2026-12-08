@@ -2,13 +2,13 @@
 
 ## Current repository state
 
-- Current main immediately before the lsof kernel-thread name fallback: `bba774131ef7657f67873359a652a59f37f718ba`; this handoff is included in the resulting main commit (THIS COMMIT). The earlier nested-tree mistake was repaired by `b48a6a2ba828763bc6f24cb9aaa27d728dce92b7`; the root tree remains intact.
+- Current main immediately before the pmap smaps-error cleanup slice: `f1122f97833885d71294a1c31bb7dec61ea637f7`; this handoff is included in the resulting main commit (THIS COMMIT). The earlier nested-tree mistake was repaired by `b48a6a2ba828763bc6f24cb9aaa27d728dce92b7`; the root tree remains intact.
 - Develop on main only. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it. PR #1 remains closed/unmerged; review its unique patch for target OpenSSL/API compatibility before any port.
 - No local checkout is available in this session. SCUT watchdog comm-snapshot/execve regression passed exact-head workflow #48031202133; XL2TPD ASan/UBSan PID-file policy test and static checker passed exact-head Process run #48031709923. No local shell tests, MIPS firmware builds, target runtime or physical-router validation are claimed.
 
 ## Active task
 
-Avoid passing a NULL `proc->exe` to `printf("%s")` for kernel threads. Request `PSSCAN_COMM` as a fallback command name and display `proc->comm` when the executable link is legitimately absent. Verify the exact-head lsof checker before continuing the procfs audit.
+Release the current `smaprec.smap_name` allocation on `procps_read_smaps()` stream-read and close errors. The reader is also used directly by pmap with a callback, so an I/O error must not leak the partially built current mapping name.
 
 Completed source slices:
 - AliyunDrive WebDAV: `c35b308288592d75de2711989f9cd02e706c9e6b`, tests through `55d6e76f88ba18c9888f1b831852658f1130bd19`.
@@ -116,6 +116,15 @@ The process scanner audit has since advanced through Redsocks and into Adbyby. T
 - No local compile, MIPS image or router validation claimed.
 - Next: confirm BusyBox source/host checks and audit further procfs consumers for nullable executable/context values.
 
+## Current pmap smaps error-path cleanup
+
+- Base main: `f1122f97833885d71294a1c31bb7dec61ea637f7`; resulting checkpoint: THIS COMMIT.
+- Source review found `procps_read_smaps()` is consumed by both the procps scanner and the standalone `pmap` applet. Its callback path allocates `currec.smap_name`; the newly added ferror/fclose error returns bypassed the normal cleanup at function end, leaking the current mapping name whenever a mid-stream read or close failed.
+- Error branches now free the current callback-owned name before closing/returning, preserving the first read/close errno. The source checker verifies cleanup occurs before each error return.
+- Exact-head runs for parent `f1122f97833885d71294a1c31bb7dec61ea637f7` were in progress at last poll, including BusyBox #48048788532 and process inventory #48048788525. Check those results and this follow-up's Actions.
+- No local compile, MIPS image or physical-router validation claimed.
+- Next: verify exact-head source/host checks and continue audit of smaps consumers and procfs read helpers.
+
 ## Completed Redsocks slice
 
 - `trunk/user/redsocks/redsocks.sh` previously published each validated PID/start_time immediately, so later pidof/procfs candidate inspection could recycle an earlier PID after its first check. Both pidof-success and procfs-fallback paths now stage candidate pairs and share a complete second identity pass before publishing.
@@ -212,7 +221,7 @@ The process scanner audit has since advanced through Redsocks and into Adbyby. T
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head BusyBox and process-lifecycle runs for the lsof checker and kernel-thread display fallback. Fix any remaining failures, then continue with other procfs readers that suppress permission/I/O errors.
+1. Inspect exact-head BusyBox/umbrella Actions for the pmap smaps cleanup and lsof NULL fallback. Repair any failure; then audit other `procps_read_smaps()` callers and read-error cleanup paths.
 
 ## Mandatory handoff checkpoint
 

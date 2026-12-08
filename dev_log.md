@@ -1,3 +1,13 @@
+## 2026-12-08 — Free pmap mapping names on smaps I/O errors
+
+- Base main: `f1122f97833885d71294a1c31bb7dec61ea637f7`; resulting commit: THIS COMMIT.
+- `procps_read_smaps()` is called directly by pmap with a callback. During parsing, the current `currec.smap_name` is allocated for callback output. The prior newly added read/close error returns bypassed the function's normal terminal free, leaking that name on mid-stream I/O or fclose failure.
+- Added conditional cleanup of the current mapping name in both error branches, while preserving the primary errno. The BusyBox source checker now asserts each free occurs before its matching error return.
+- Parent `f1122f9` BusyBox and process inventory Actions were in progress at last poll; this follow-up's exact-head Actions pending. No local compiler or target runtime validation.
+- Next: confirm CI and continue auditing all smaps and procfs reader callers.
+
+---
+
 ## 2026-12-08 — Avoid NULL executable names in BusyBox lsof
 
 - Base main: `bba774131ef7657f67873359a652a59f37f718ba`; resulting commit: THIS COMMIT.
