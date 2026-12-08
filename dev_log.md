@@ -1,3 +1,11 @@
+## 2026-12-08 — Exercise PID-file inode replacement on a real filesystem
+
+- Parent main: 7acb27be768fe70ff7a6d9c8e53c2ae99898125d. The pure file identity policy already covered matching inode, replacement inode and unsafe metadata using synthetic stat records. Add a filesystem-backed regression to prove actual unlink/recreate behavior cannot accidentally reuse the still-open original inode.
+- The test creates and pins the original temp file, validates its path, unlinks the name while the original fd remains open, creates a new file at the same path, then requires ESTALE and verifies the replacement content remains unchanged.
+- The test normalizes ownership/mode fields in stat snapshots to the production trust contract so it is independent of the CI runner UID while keeping actual device/inode values. Exact-head Process lifecycle and XY-C1 Actions pending.
+
+---
+
 ## 2026-12-08 — Anchor PID-file source-order contracts to success paths
 
 - Parent main: 1dc3fc978aaa71f11a66b789dd4ea398f2704fdc. The source-order assertions added for the new reader/writer pathname checks used the first close(fd) occurrence in each function. Both functions have earlier close calls in failure cleanup branches, so the checker would reject correct control flow even though the success path ordering was correct.

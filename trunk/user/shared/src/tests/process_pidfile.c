@@ -1,10 +1,13 @@
 #include <assert.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <limits.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <signal.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <unistd.h>
 #include "process_pidfile.h"
 #include "process_io_retry_policy.h"
 
@@ -330,6 +333,52 @@ test_process_pidfile_fd_path_identity_policy(void)
 }
 
 static void
+test_process_pidfile_fd_path_rejects_real_replacement(void)
+{
+	char path[] = "/tmp/process-pidfile-path-XXXXXX";
+	char content[8] = { 0 };
+	struct stat opened, path_status;
+	int fd, replacement_fd;
+	ssize_t count;
+
+	fd = mkstemp(path);
+	assert(fd >= 0);
+	assert(fstat(fd, &opened) == 0);
+	assert(lstat(path, &path_status) == 0);
+	/* Match the production trust metadata while retaining real inode ids. */
+	opened.st_mode = S_IFREG | 0644;
+	opened.st_uid = 0;
+	opened.st_nlink = 1;
+	path_status.st_mode = S_IFREG | 0644;
+	path_status.st_uid = 0;
+	path_status.st_nlink = 1;
+	assert(process_pidfile_fd_path_matches(&opened, &path_status) == 0);
+
+	/* Keep the original descriptor open so the replacement cannot reuse its inode. */
+	assert(unlink(path) == 0);
+	replacement_fd = open(path, O_WRONLY | O_CREAT | O_EXCL, 0600);
+	assert(replacement_fd >= 0);
+	assert(write(replacement_fd, "keep", 4) == 4);
+	assert(close(replacement_fd) == 0);
+	assert(lstat(path, &path_status) == 0);
+	path_status.st_mode = S_IFREG | 0644;
+	path_status.st_uid = 0;
+	path_status.st_nlink = 1;
+
+	errno = 0;
+	assert(process_pidfile_fd_path_matches(&opened, &path_status) == -1);
+	assert(errno == ESTALE);
+
+	replacement_fd = open(path, O_RDONLY);
+	assert(replacement_fd >= 0);
+	count = read(replacement_fd, content, sizeof(content));
+	assert(count == 4 && memcmp(content, "keep", 4) == 0);
+	assert(close(replacement_fd) == 0);
+	assert(close(fd) == 0);
+	assert(unlink(path) == 0);
+}
+
+static void
 test_process_pidfile_path_revalidation(void)
 {
 	errno = 0;
@@ -382,6 +431,7 @@ test_process_pidfile_identity_signal_rejects_invalid_generation(void)
 int main(void)
 {
 	test_process_pidfile_fd_path_identity_policy();
+	test_process_pidfile_fd_path_rejects_real_replacement();
 	test_process_pidfile_path_revalidation();
 	test_process_pidfile_identity_signal_rejects_invalid_generation();
 	test_process_pidfile_signal_dispatch_preserves_target_type();

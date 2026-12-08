@@ -2,26 +2,27 @@
 
 ## Current repository state
 
-- Live main before checker branch-order correction: 1dc3fc978aaa71f11a66b789dd4ea398f2704fdc; frozen backup backup/pre-plugin-overhaul-2026-11-14 remains immutable at 72f4f157a084f8184b9597ca5bf334b8080e5807.
-- Shared PID-file read hardening in 4528ca9bad128811ce4b11dea27176cb703fa6f0 validates the descriptor against lstat(path) before parse and after procfs revalidates PID/start-time. Writer hardening in 1d329fb200ea8ff3d35f8090d832d9594e129431 captures fstat before close and validates post-rename path identity before reporting success.
-- GNU89 compile error in process_pidfile_read_identity() (missing local saved_errno) was corrected in 1dc3fc978aaa71f11a66b789dd4ea398f2704fdc.
-- Another checker-only issue was identified before the next process run: read/write source-order assertions used the first close(fd) in the function body, which belongs to an earlier error-cleanup branch. The contract must anchor the successful close statement after the lstat/fstat operation. This slice anchors those operations explicitly.
-- 1dc3fc XY-C1 #48161199989 in progress; AI handoff #48161200121 PASS. Process lifecycle run #48161199938 was cancelled by the next push before completing; latest exact-head comprehensive Process run for current source needed.
-- 4528/1d targeted runs have watchdog #48160748451 PASS, but other results must be evaluated on exact SHA. d851 XY-C1 #48160182785 remained in progress at last poll with Build XY-C1 active; TRX/artifact pending.
+- Live main before the real-filesystem PID-file replacement regression: 7acb27be768fe70ff7a6d9c8e53c2ae99898125d; frozen backup backup/pre-plugin-overhaul-2026-11-14 remains immutable at 72f4f157a084f8184b9597ca5bf334b8080e5807.
+- PID-file reading now checks path-vs-opened inode after data read while fd remains pinned; identity scans reread path and require same PID/start-time; PID-file writes fstat the temp inode and validate the final path after rename. Source-order checker was corrected in 7acb27be to anchor successful close calls after lstat/fstat.
+- Exact Process lifecycle run #48160946637 on 25b543 failed at step 19 because process_pidfile_read_identity() lacked local saved_errno; fixed in 1dc3fc978. The 1dc source run #48161199938 was cancelled by the following checker-only push before the PID-file regression could complete.
+- Exact 1d329fb XY-C1 #48161199989 had passed pre-build checks through step 46 and was compiling XY-C1. The d851 equivalent run #48160182785 was also still building; these runs are on older source and cannot validate the subsequent saved_errno/writer changes. No L3 until a single SHA completes Build/TRX/artifact.
+- 7ac targeted NFQUEUE #48161545184 and MiniUPnP select #48161545569 PASS. 1d AI handoff #48161200121 PASS; process inventory #48161200012 PASS.
+- Added a real filesystem regression (not only synthetic stat structures) proving an open original inode is rejected after its pathname is unlinked and recreated, while the replacement's contents remain intact.
 - Physical-router L4 remains NOT VERIFIED.
 
-## Active task — Make PID-file source-order contracts path-sensitive
+## Active task — Exercise actual PID-file pathname replacement
 
-- Base main: 1dc3fc978aaa71f11a66b789dd4ea398f2704fdc; resulting checkpoint: THIS COMMIT.
-- The read contract now finds the successful close after lstat; the write contract finds the successful close after fstat, then rename and lstat. Earlier cleanup closes remain allowed.
-- Next: inspect exact-head Process lifecycle and XY-C1 Actions for THIS COMMIT, confirm GNU89/ASan/UBSan PID-file compile passes, and fix any remaining actual failure. No L3 until same-SHA Build/TRX/artifact pass.
-- No L4 claim.
+- Base main: 7acb27be768fe70ff7a6d9c8e53c2ae99898125d; resulting checkpoint: THIS COMMIT.
+- New test keeps the original mkstemp descriptor open, removes the pathname, creates a replacement file at the same path, and proves the identity policy returns ESTALE without altering the replacement.
+- Next: inspect exact-head Process lifecycle/XY-C1/AI Actions for THIS COMMIT. Confirm all PID-file GNU89/ASan/UBSan steps including writer postcondition compile and new filesystem regression. Fix real failures immediately; no L3 without Build/TRX/artifact success on one SHA.
+- Physical-router L4 NOT VERIFIED.
 
 ## Verification boundary
 
-- 25b54374388b804c7b1d45b4f88675f29c42dd8e: Process lifecycle #48160946637 FAILED at PID-file compile due to undeclared saved_errno; fixed in 1dc3fc9.
-- 1dc3fc978aaa71f11a66b789dd4ea398f2704fdc: added process_pidfile_write() post-rename inode verification and the saved_errno declaration; exact-head Actions pending/cancelled by following push.
-- This commit changes only source checker and continuity records; exact-head checks pending.
+- 25b54374388b804c7b1d45b4f88675f29c42dd8e: Process lifecycle #48160946637 failed at PID-file compile (saved_errno undeclared).
+- 1dc3fc978aaa71f11a66b789dd4ea398f2704fdc: added saved_errno declaration and writer post-rename identity postcondition; exact Process run was cancelled by subsequent push.
+- 7acb27be768fe70ff7a6d9c8e53c2ae99898125d: source-order checker uses the correct success-path close positions; miniUPnP NFQUEUE and select Actions pass.
+- Real-filesystem pathname replacement regression added in THIS COMMIT; exact-head validation pending.
 - No firmware L3 or physical-router L4 claim.
 
 ## Current BusyBox pkill generation-fence checker correction
