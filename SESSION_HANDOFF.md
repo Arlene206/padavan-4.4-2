@@ -2,24 +2,24 @@
 
 ## Current repository state
 
-- Live main before this checker correction: `1caf88b71e1dbd7e6a46c1f30419aca7d8ca8f41`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- The bcrelay select nfds fix from `69124179c8e5b6bc508d21b677102493a8f52ee2` is present. The follow-up bcrelay log-formatting change on `1caf88b71e1dbd7e6a46c1f30419aca7d8ca8f41` added bounded `snprintf` helpers and a GNU89/ASan/UBSan regression.
-- Exact-head run `#48168382846`: PID-file policy test, select descriptor test and bcrelay log-formatting C test all PASS. The source checker then failed only because it asserted the literal `snprintf(buffer,buffer_size` against source containing normal formatting whitespace. This is a checker normalization defect, not a production or C-test failure.
-- Exact-head control-select `#48168382671`, process inventory `#48168382625` and workflow-size guard `#48168382623` PASS. XY-C1 run `#48168382733` was still in progress at last poll; no same-SHA Build/TRX/artifact PASS claim.
-- This correction normalizes the bcrelay policy header by removing whitespace before the static assertion, matching the existing source-checking convention.
+- Live `main` before the current PPTP TCP-header readiness slice: `24934c2427ee9897366a3f79e82661e9579fd94e`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- The bcrelay log-format checker correction was committed as `24934c2427ee9897366a3f79e82661e9579fd94e`. Its exact-head PoPToP PID-file workflow `#48168631734` PASS, including PID-file policy, select descriptor, bcrelay log formatting GNU89/ASan/UBSan tests and static integration source contract. AI handoff docs `#48168631702`, HTTPD `#48168631725`, MiniUPnP UDP `#48168631772`, 802.1x `#48168631733`, MiniUPnP select `#48168631796` and NFQUEUE `#48168631817` also PASS.
+- A code review found the initial PPTP header check still treats a short positive `recv(MSG_PEEK)` as malformed immediately after select readability. TCP can split the fixed 12-byte PPTP header across segments; the default receive low-water mark can therefore expose only a prefix and incorrectly drop a valid peer.
+- This slice raises the accepted socket's `SO_RCVLOWAT` to the fixed header length for the bounded initial select wait, then restores the exact prior value before handing the connection to the control child. Signal-pipe processing and the original overall deadline remain intact.
+- XY-C1 for the previous product source `1caf88b71e1dbd7e6a46c1f30419aca7d8ca8f41` was still in progress at last poll; this new production-source change requires a fresh same-SHA firmware run before any L3 claim.
 - Physical-router L4 remains NOT VERIFIED.
 
-## Active task — Correct whitespace-sensitive bcrelay source assertion
+## Active task — Preserve fragmented PPTP TCP headers during initial handshake
 
-- Parent main: `1caf88b71e1dbd7e6a46c1f30419aca7d8ca8f41`; the only production-independent failure in exact run `#48168382846` is line 106's direct source substring check. The actual policy implementation calls `snprintf(buffer, buffer_size, ...)`; it already passed the standalone sanitizer test.
-- The checker now asserts against a whitespace-compacted source string. No production C or behavior changes.
-- Next: verify the corrected exact-head `pptpd-pidfile` workflow and current XY-C1 Build/TRX/artifact status. Continue an independent source-backed task while any build remains pending.
+- Parent main: `24934c2427ee9897366a3f79e82661e9579fd94e`; source changes are limited to `pptpmanager.c`, `pptpd_select_fd_policy.h`, its existing C policy test, the PID-file/select source checker and handoff/dev log.
+- The policy records the previous `SO_RCVLOWAT`, temporarily sets it to `sizeof(struct pptp_header)`, and restores it before validation/handoff. If setting or restoration fails, the accepted socket is closed rather than passed on with unknown socket state.
+- The host regression uses a synchronized loopback TCP connection (not socketpair) to ensure the prefix has actually arrived before changing the low-water mark, verifies select remains unreadable for only the prefix, then releases the child to send the suffix and verifies the complete header becomes readable.
+- Next: inspect exact-head PoPToP PID-file/select and control-select workflows, process inventory, and XY-C1. Require the new loopback TCP regression plus static source contract to PASS. No L3 without Build/TRX/artifact PASS on the same product SHA.
 
 ## Verification boundary
 
-- `#48168382846` C policy tests PASS; source-contract step failed only on the whitespace-sensitive assertion and awaits this correction.
-- `#48168382671` control-select, `#48168382625` process inventory and `#48168382623` workflow-size guard PASS on `1caf88b71e1dbd7e6a46c1f30419aca7d8ca8f41`.
-- XY-C1 `#48168382733` pending at last poll; no L3 or L4 claim.
+- Parent `24934c2` exact-head PoPToP PID-file workflow `#48168631734` PASS; the new TCP-fragmentation slice is pending.
+- No L3/L4 claim for this production-source slice until its exact-head workflows complete; physical-router L4 remains NOT VERIFIED.
 
 ## Current BusyBox pkill generation-fence checker correction
 

@@ -1,3 +1,12 @@
+## 2026-12-08 — Preserve fragmented PPTP TCP headers during initial handshake
+
+- Parent main: 24934c2427ee9897366a3f79e82661e9579fd94e. The initial client wait used select with the default TCP receive low-water mark and then peeked the fixed 12-byte PPTP header. A stream can deliver a partial header first, causing a valid fragmented handshake to be misclassified as a short/malformed client.
+- The select policy now saves the accepted socket's SO_RCVLOWAT, temporarily raises it to sizeof(struct pptp_header), and restores the exact prior setting before the socket is handed to the control child. The existing signal pipe and fixed deadline are unchanged.
+- Added a synchronized loopback TCP regression that waits until only a four-byte prefix has arrived, verifies select is not ready at the new low-water mark, then delivers the remaining eight bytes and verifies the complete header becomes readable. The source checker verifies integration and restoration order.
+- On parent 24934c2, PoPToP PID-file workflow #48168631734 and all related regressions/source contracts passed. Exact-head validations for the current source change are pending.
+
+---
+
 ## 2026-12-08 — Normalize bcrelay source-check whitespace
 
 - Parent main: 1caf88b71e1dbd7e6a46c1f30419aca7d8ca8f41. Exact-head PoPToP run #48168382846 passed the PID-file C policy, select descriptor C policy and bcrelay log-formatting C policy under GNU89/ASan/UBSan, then failed only the static checker because it matched `snprintf(buffer,buffer_size` without accounting for spaces after the comma.

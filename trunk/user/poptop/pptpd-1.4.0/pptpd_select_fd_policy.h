@@ -4,6 +4,7 @@
 #include <errno.h>
 #include <stddef.h>
 #include <sys/select.h>
+#include <sys/socket.h>
 #include <sys/time.h>
 
 /* FD_SET/FD_ISSET index a fixed-size bitset; reject descriptors outside it. */
@@ -11,6 +12,47 @@ static inline int
 pptpd_select_fd_is_safe(int fd)
 {
         return fd >= 0 && fd < FD_SETSIZE;
+}
+
+/*
+ * TCP is a byte stream: readiness at the default receive low-water mark can
+ * expose only a prefix of the fixed PPTP header. Temporarily require the whole
+ * header before select() reports the accepted socket readable.
+ */
+static inline int
+pptpd_select_set_receive_low_water(int fd, int minimum_bytes,
+                                   int *previous_value)
+{
+        socklen_t option_length;
+
+        if (fd < 0 || minimum_bytes <= 0 || previous_value == NULL) {
+                errno = EINVAL;
+                return -1;
+        }
+
+        option_length = (socklen_t)sizeof(*previous_value);
+        if (getsockopt(fd, SOL_SOCKET, SO_RCVLOWAT, previous_value,
+                       &option_length) != 0)
+                return -1;
+        if (option_length != (socklen_t)sizeof(*previous_value) ||
+            *previous_value <= 0) {
+                errno = EPROTO;
+                return -1;
+        }
+
+        return setsockopt(fd, SOL_SOCKET, SO_RCVLOWAT, &minimum_bytes,
+                          (socklen_t)sizeof(minimum_bytes));
+}
+
+static inline int
+pptpd_select_restore_receive_low_water(int fd, int previous_value)
+{
+        if (fd < 0 || previous_value <= 0) {
+                errno = EINVAL;
+                return -1;
+        }
+        return setsockopt(fd, SOL_SOCKET, SO_RCVLOWAT, &previous_value,
+                          (socklen_t)sizeof(previous_value));
 }
 
 /* Add one descriptor and maintain select()'s nfds argument (max fd + 1). */

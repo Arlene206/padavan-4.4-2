@@ -329,6 +329,7 @@ int pptp_manager(int argc, char **argv)
                                 int wait_status;
                                 int wait_clock_error = 0;
                                 int max_fd, signum;
+                                int saved_rcvlowat;
                                 ssize_t peek_status = -1;
 
                                 /* TODO: this select below prevents
@@ -342,7 +343,19 @@ int pptp_manager(int argc, char **argv)
                                  * and do some checks on it before we continue.
                                  * A 10 second timeout on the first packet seems reasonable
                                  * to me,  if anything looks sus,  throw it away.
+                                 *
+                                 * Wait for the complete fixed header, not just the
+                                 * first TCP segment. Restore the previous option
+                                 * before the accepted socket is handed to the child.
                                  */
+                                if (pptpd_select_set_receive_low_water(
+                                            clientSocket, (int)sizeof(ph),
+                                            &saved_rcvlowat) != 0) {
+                                        syslog(LOG_ERR, "MGR: unable to set initial header receive threshold");
+                                        syslog_perror("SO_RCVLOWAT");
+                                        close(clientSocket);
+                                        continue;
+                                }
 
                                 if (gettimeofday(&wait_started, NULL) != 0) {
                                         syslog(LOG_ERR, "MGR: unable to start initial connection deadline");
@@ -422,6 +435,14 @@ int pptp_manager(int argc, char **argv)
                                                 syslog_perror("PPTP initial connection deadline");
                                         else if (wait_status < 0)
                                                 syslog_perror("select initial packet");
+                                        close(clientSocket);
+                                        continue;
+                                }
+
+                                if (pptpd_select_restore_receive_low_water(
+                                            clientSocket, saved_rcvlowat) != 0) {
+                                        syslog(LOG_ERR, "MGR: unable to restore client receive threshold");
+                                        syslog_perror("SO_RCVLOWAT restore");
                                         close(clientSocket);
                                         continue;
                                 }

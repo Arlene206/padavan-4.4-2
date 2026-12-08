@@ -1,5 +1,11 @@
 #include <assert.h>
 #include <stdio.h>
+#include <arpa/inet.h>
+#include <string.h>
+#include <sys/socket.h>
+#include <sys/types.h>
+#include <sys/wait.h>
+#include <unistd.h>
 
 #include "../pptpd_select_fd_policy.h"
 
@@ -33,6 +39,117 @@ test_select_nfds_tracks_the_highest_descriptor(void)
         assert(errno == EINVAL);
         assert(max_nfds == 9);
         assert(FD_ISSET(8, &read_set));
+}
+
+static void
+test_tcp_select_waits_for_complete_header(void)
+{
+        int listener;
+        int accepted;
+        int to_child[2];
+        int from_child[2];
+        int previous_lowat;
+        int child_status;
+        struct sockaddr_in address;
+        socklen_t address_length;
+        pid_t child;
+        fd_set read_set;
+        struct timeval timeout;
+        char signal_byte;
+        char observed[12];
+        static const char expected[] = "PPTPHEADER12";
+        static const char first_part[] = "PPTP";
+        static const char second_part[] = "HEADER12";
+
+        listener = socket(AF_INET, SOCK_STREAM, 0);
+        assert(listener >= 0);
+        memset(&address, 0, sizeof(address));
+        address.sin_family = AF_INET;
+        address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+        address.sin_port = htons(0);
+        assert(bind(listener, (struct sockaddr *)&address, sizeof(address)) == 0);
+        assert(listen(listener, 1) == 0);
+        address_length = (socklen_t)sizeof(address);
+        assert(getsockname(listener, (struct sockaddr *)&address,
+                           &address_length) == 0);
+        assert(pipe(to_child) == 0);
+        assert(pipe(from_child) == 0);
+
+        child = fork();
+        assert(child >= 0);
+        if (child == 0) {
+                int client;
+
+                close(listener);
+                close(to_child[1]);
+                close(from_child[0]);
+                client = socket(AF_INET, SOCK_STREAM, 0);
+                if (client < 0 ||
+                    connect(client, (struct sockaddr *)&address,
+                            sizeof(address)) != 0)
+                        _exit(1);
+                if (write(client, first_part, sizeof(first_part) - 1) !=
+                    (ssize_t)(sizeof(first_part) - 1))
+                        _exit(2);
+                if (write(from_child[1], "x", 1) != 1)
+                        _exit(3);
+                if (read(to_child[0], &signal_byte, 1) != 1)
+                        _exit(4);
+                if (write(client, second_part, sizeof(second_part) - 1) !=
+                    (ssize_t)(sizeof(second_part) - 1))
+                        _exit(5);
+                close(client);
+                close(from_child[1]);
+                close(to_child[0]);
+                _exit(0);
+        }
+
+        close(to_child[0]);
+        close(from_child[1]);
+        accepted = accept(listener, NULL, NULL);
+        assert(accepted >= 0);
+        assert(pptpd_select_fd_is_safe(accepted));
+
+        /*
+         * First observe the prefix with the normal low-water mark. This makes
+         * the subsequent negative select assertion independent of TCP timing.
+         */
+        FD_ZERO(&read_set);
+        FD_SET(accepted, &read_set);
+        timeout.tv_sec = 1;
+        timeout.tv_usec = 0;
+        assert(select(accepted + 1, &read_set, NULL, NULL, &timeout) == 1);
+        assert(recv(accepted, observed, sizeof(first_part) - 1, MSG_PEEK) ==
+               (ssize_t)(sizeof(first_part) - 1));
+        assert(memcmp(observed, first_part, sizeof(first_part) - 1) == 0);
+        assert(read(from_child[0], &signal_byte, 1) == 1);
+
+        assert(pptpd_select_set_receive_low_water(
+                   accepted, (int)sizeof(expected) - 1, &previous_lowat) == 0);
+        FD_ZERO(&read_set);
+        FD_SET(accepted, &read_set);
+        timeout.tv_sec = 0;
+        timeout.tv_usec = 50000;
+        assert(select(accepted + 1, &read_set, NULL, NULL, &timeout) == 0);
+
+        assert(write(to_child[1], "x", 1) == 1);
+        FD_ZERO(&read_set);
+        FD_SET(accepted, &read_set);
+        timeout.tv_sec = 1;
+        timeout.tv_usec = 0;
+        assert(select(accepted + 1, &read_set, NULL, NULL, &timeout) == 1);
+        assert(recv(accepted, observed, sizeof(observed), MSG_PEEK) ==
+               (ssize_t)sizeof(observed));
+        assert(memcmp(observed, expected, sizeof(observed)) == 0);
+        assert(pptpd_select_restore_receive_low_water(
+                   accepted, previous_lowat) == 0);
+
+        close(accepted);
+        close(listener);
+        close(to_child[1]);
+        close(from_child[0]);
+        assert(waitpid(child, &child_status, 0) == child);
+        assert(WIFEXITED(child_status) && WEXITSTATUS(child_status) == 0);
 }
 
 static void
@@ -107,6 +224,7 @@ main(void)
 {
         test_descriptor_zero_and_fd_set_boundaries();
         test_select_nfds_tracks_the_highest_descriptor();
+        test_tcp_select_waits_for_complete_header();
         test_read_set_is_rebuilt_for_each_select_attempt();
         test_client_timeout_preserves_deadline_across_interruptions();
         puts("PoPToP select descriptor and timeout policy regression: PASS");

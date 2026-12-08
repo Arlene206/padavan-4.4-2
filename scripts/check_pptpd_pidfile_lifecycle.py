@@ -108,4 +108,13 @@ assert "snprintf(buffer,buffer_size" in bcrelay_log_policy_compact
 assert "(size_t)written>=buffer_size" in "".join(BCRELAY_LOG_POLICY.split())
 assert "test_interface_log_uses_bounded_full_size_format" in BCRELAY_LOG_TEST
 
+select_policy_compact = "".join(SELECT_POLICY.split())
+assert "pptpd_select_set_receive_low_water" in SELECT_POLICY
+assert "getsockopt(fd,SOL_SOCKET,SO_RCVLOWAT" in select_policy_compact
+assert "setsockopt(fd,SOL_SOCKET,SO_RCVLOWAT" in select_policy_compact
+assert "pptpd_select_set_receive_low_water(clientSocket,(int)sizeof(ph),&saved_rcvlowat)" in manager_compact
+assert "pptpd_select_restore_receive_low_water(clientSocket,saved_rcvlowat)" in manager_compact
+assert manager_compact.index("pptpd_select_restore_receive_low_water(clientSocket,saved_rcvlowat)") < manager_compact.index("if(peek_status!=(ssize_t)sizeof(ph))")
+assert "test_tcp_select_waits_for_complete_header" in SELECT_TEST
+
 print("PoPToP daemon PID-file and select descriptor safety source contract: PASS")
