@@ -151,10 +151,67 @@ adbyby_process_identity()
 }
 
 # pidof only enumerates candidates; only verified executable identities count.
-adbyby_process_snapshot()
+# Revalidate the full PID set only after every initial candidate has been
+# inspected. Later procfs reads can overlap reuse of an earlier PID; keep the
+# public snapshot empty until each saved generation has passed this second scan.
+adbyby_validate_process_candidates()
 {
+	local adbyby_validation_records="$1"
+	local adbyby_validation_record adbyby_validation_pid
+	local adbyby_saved_start adbyby_current_start adbyby_validation_status
+	local adbyby_verified_pids adbyby_verified_ids
+
 	adbyby_pids=
 	adbyby_process_ids=
+	adbyby_verified_pids=
+	adbyby_verified_ids=
+	for adbyby_validation_record in $adbyby_validation_records; do
+		case "$adbyby_validation_record" in
+			*:* )
+				adbyby_validation_pid=${adbyby_validation_record%%:*}
+				adbyby_saved_start=${adbyby_validation_record#*:}
+				;;
+			*) return 2 ;;
+		esac
+		case "$adbyby_validation_pid" in ''|0*|*[!0-9]*) return 2 ;; esac
+		case "$adbyby_saved_start" in ''|*[!0-9]*) return 2 ;; esac
+
+		if adbyby_current_start=$(adbyby_process_identity "$adbyby_validation_pid"); then
+			[ "$adbyby_current_start" = "$adbyby_saved_start" ] || return 2
+			if [ -n "$adbyby_verified_pids" ]; then
+				adbyby_verified_pids="$adbyby_verified_pids $adbyby_validation_pid"
+				adbyby_verified_ids="$adbyby_verified_ids $adbyby_validation_pid:$adbyby_current_start"
+			else
+				adbyby_verified_pids="$adbyby_validation_pid"
+				adbyby_verified_ids="$adbyby_validation_pid:$adbyby_current_start"
+			fi
+		else
+			adbyby_validation_status=$?
+			# A PID that vanished can be dropped. Any extant candidate that no
+			# longer proves the saved executable/generation makes the whole scan
+			# UNKNOWN; do not expose an earlier verified prefix.
+			[ -d "$ADBYBY_PROC_ROOT/$adbyby_validation_pid" ] || continue
+			return 2
+		fi
+	done
+
+	# pidof reported at least one candidate before this pass. If all such
+	# candidates disappeared while revalidating them, this sample is UNKNOWN,
+	# not proof that a fresh daemon start or service cleanup is safe.
+	[ -n "$adbyby_verified_pids" ] || return 2
+	adbyby_pids="$adbyby_verified_pids"
+	adbyby_process_ids="$adbyby_verified_ids"
+	return 0
+}
+
+adbyby_process_snapshot()
+{
+	local adbyby_candidate_pid adbyby_candidate_start
+	local adbyby_candidate_status adbyby_candidate_records
+
+	adbyby_pids=
+	adbyby_process_ids=
+	adbyby_candidate_records=
 	if adbyby_pid_output=$(pidof adbyby 2>/dev/null); then
 		adbyby_pid_status=0
 	else
@@ -176,13 +233,14 @@ adbyby_process_snapshot()
 				return 2
 			fi
 			for adbyby_candidate_pid in $adbyby_pid_output; do
+				case " $adbyby_candidate_records " in
+					*" $adbyby_candidate_pid:"*) return 2 ;;
+				esac
 				if adbyby_candidate_start=$(adbyby_process_identity "$adbyby_candidate_pid"); then
-					if [ -n "$adbyby_pids" ]; then
-						adbyby_pids="$adbyby_pids $adbyby_candidate_pid"
-						adbyby_process_ids="$adbyby_process_ids $adbyby_candidate_pid:$adbyby_candidate_start"
+					if [ -n "$adbyby_candidate_records" ]; then
+						adbyby_candidate_records="$adbyby_candidate_records $adbyby_candidate_pid:$adbyby_candidate_start"
 					else
-						adbyby_pids="$adbyby_candidate_pid"
-						adbyby_process_ids="$adbyby_candidate_pid:$adbyby_candidate_start"
+						adbyby_candidate_records="$adbyby_candidate_pid:$adbyby_candidate_start"
 					fi
 				else
 					adbyby_candidate_status=$?
@@ -192,8 +250,9 @@ adbyby_process_snapshot()
 					esac
 				fi
 			done
-			[ -n "$adbyby_pids" ] && return 0
-			return 1
+			[ -n "$adbyby_candidate_records" ] || return 1
+			adbyby_validate_process_candidates "$adbyby_candidate_records"
+			return $?
 			;;
 		1)
 			[ -z "$adbyby_pid_output" ] || return 2

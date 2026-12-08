@@ -1,3 +1,12 @@
+## 2026-12-08 — Revalidate Adbyby PID generations after full candidate enumeration
+
+- `adbyby_process_snapshot()` previously verified each `pidof` PID separately and appended it immediately to public `adbyby_pids`/`adbyby_process_ids`. Looking up a later candidate's executable could overlap reuse of an earlier accepted PID, leaving a stale generation in the snapshot.
+- The scanner now keeps `PID:start_time` records private, revalidates each candidate after the full first-pass enumeration, drops only vanished PIDs and returns UNKNOWN with empty public arrays when an extant PID no longer proves the same executable and generation.
+- Added deterministic stop-postcondition regression: while PID 456's executable is inspected, PID 123 is recycled to a foreign executable/new start_time. The complete stop must fail before signalling either PID or cleaning DNS/firewall/cron state. Existing process-lifecycle umbrella covers the source and test.
+- Parent main: `ebdb160c4b677f655eb9025264d8cc3d06657356`. Redsocks lifecycle #48018944016, Process inventory #48018943898 (artifact #16149260801), AI handoff #48018943890 and HTTPD security #48018943916 passed on this exact parent. XY-C1 #48018943906 remained in progress at last poll. Adbyby exact-head CI pending at commit creation; no local shell/full firmware build/router validation claimed.
+
+---
+
 ## 2026-12-08 — Revalidate Redsocks PID generations after complete candidate enumeration
 
 - `redsocks_process_state()` validated pidof candidates independently, while `redsocks_procfs_state()` exposed candidates as it walked procfs. A later executable lookup could overlap reuse of an earlier PID, leaving a stale generation in the published process snapshot.

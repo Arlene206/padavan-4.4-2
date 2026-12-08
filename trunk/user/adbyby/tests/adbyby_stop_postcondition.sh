@@ -74,6 +74,10 @@ readlink()
 ADBYBY_TEST_LINK_RACE_PID=
 ADBYBY_TEST_LINK_RACE_TRIGGER=
 ADBYBY_TEST_LINK_RACE_START_TIME=
+ADBYBY_TEST_SCAN_REUSE_LOOKUP_PID=
+ADBYBY_TEST_SCAN_REUSE_TARGET_PID=
+ADBYBY_TEST_SCAN_REUSE_TRIGGER=
+ADBYBY_TEST_SCAN_REUSE_START_TIME=
 adbyby_read_file_identity()
 {
 	[ "$#" -eq 1 ] || return 2
@@ -81,6 +85,14 @@ adbyby_read_file_identity()
 	case "$adbyby_test_file_identity" in
 		''|*[!0-9:]*|:*|*:|*:*:*) return 2 ;;
 	esac
+	if [ -n "$ADBYBY_TEST_SCAN_REUSE_LOOKUP_PID" ] &&
+	   [ "$1" = "$ADBYBY_PROC_ROOT/$ADBYBY_TEST_SCAN_REUSE_LOOKUP_PID/exe" ] &&
+	   [ ! -e "$ADBYBY_TEST_SCAN_REUSE_TRIGGER" ]; then
+		: > "$ADBYBY_TEST_SCAN_REUSE_TRIGGER"
+		printf '%s (adbyby) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 %s\n' \
+			"$ADBYBY_TEST_SCAN_REUSE_TARGET_PID" "$ADBYBY_TEST_SCAN_REUSE_START_TIME" > "$ADBYBY_PROC_ROOT/$ADBYBY_TEST_SCAN_REUSE_TARGET_PID/stat"
+		ln -sfn /bin/sleep "$ADBYBY_PROC_ROOT/$ADBYBY_TEST_SCAN_REUSE_TARGET_PID/exe"
+	fi
 	if [ -n "$ADBYBY_TEST_LINK_RACE_PID" ] &&
 	   [ "$1" = "$ADBYBY_PROC_ROOT/$ADBYBY_TEST_LINK_RACE_PID/exe" ] &&
 	   [ ! -e "$ADBYBY_TEST_LINK_RACE_TRIGGER" ]; then
@@ -315,6 +327,41 @@ adbyby_close || fail "multi-PID stop failed"
 [ "$(event_count 'kill:-TERM 456')" -eq 1 ] || fail "second validated PID was not signalled"
 [ "$(event_count 'killall:-q adbyby')" -eq 0 ] || fail "stop rescanned process name with killall"
 ADBYBY_TEST_PID_OUTPUT=
+export ADBYBY_TEST_PID_OUTPUT
+
+# A later PID's executable lookup can recycle a previously accepted PID after
+# its first identity check. The full snapshot must detect the generation change
+# before adbyby_close can signal either candidate or clean up service state.
+echo running > "$state_file"
+ADBYBY_TEST_PID_OUTPUT='123 456'
+export ADBYBY_TEST_PID_OUTPUT
+adbyby_test_add_process 123 "$PROG_PATH/adbyby" 5100
+adbyby_test_add_process 456 "$PROG_PATH/adbyby" 5101
+ADBYBY_TEST_SCAN_REUSE_LOOKUP_PID=456
+ADBYBY_TEST_SCAN_REUSE_TARGET_PID=123
+ADBYBY_TEST_SCAN_REUSE_TRIGGER="$tmp/full-scan-reuse-trigger"
+ADBYBY_TEST_SCAN_REUSE_START_TIME=5102
+export ADBYBY_TEST_SCAN_REUSE_LOOKUP_PID ADBYBY_TEST_SCAN_REUSE_TARGET_PID
+export ADBYBY_TEST_SCAN_REUSE_TRIGGER ADBYBY_TEST_SCAN_REUSE_START_TIME
+: > "$events_file"
+ADBYBY_TEST_KILL_MODE=keep
+if adbyby_close; then fail "full-scan PID reuse was accepted as a stable process snapshot"; fi
+[ -e "$ADBYBY_TEST_SCAN_REUSE_TRIGGER" ] || fail "late-PID reuse injection did not run"
+[ "$(awk '{print $NF}' "$ADBYBY_PROC_ROOT/123/stat")" = 5102 ] || fail "earlier PID generation was not replaced"
+[ "$(stat -L -c '%d:%i' "$ADBYBY_PROC_ROOT/123/exe")" = "$(stat -L -c '%d:%i' /bin/sleep)" ] || fail "replacement executable was not installed"
+[ "$(event_count 'kill:-TERM 123')" -eq 0 ] || fail "recycled first PID received TERM"
+[ "$(event_count 'kill:-TERM 456')" -eq 0 ] || fail "second PID was signalled from a partial snapshot"
+[ "$(event_count 'killall:-q adbyby')" -eq 0 ] || fail "full-scan UNKNOWN fell back to a name-wide signal"
+assert_no_cleanup full-scan-pid-reuse
+echo "Adbyby full-scan PID generation revalidation blocks partial signal snapshots: PASS"
+ADBYBY_TEST_SCAN_REUSE_LOOKUP_PID=
+ADBYBY_TEST_SCAN_REUSE_TARGET_PID=
+ADBYBY_TEST_SCAN_REUSE_TRIGGER=
+ADBYBY_TEST_SCAN_REUSE_START_TIME=
+rm -f "$ADBYBY_TEST_SCAN_REUSE_TRIGGER"
+rm -rf "$ADBYBY_PROC_ROOT/456"
+adbyby_test_add_process 123 "$PROG_PATH/adbyby" 1000
+ADBYBY_TEST_PID_OUTPUT=123
 export ADBYBY_TEST_PID_OUTPUT
 
 # A spoofed comm/pidof match with a different executable is not Adbyby.

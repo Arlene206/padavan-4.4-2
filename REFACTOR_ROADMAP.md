@@ -1,3 +1,11 @@
+## 2026-12-08 — Revalidate Adbyby PID generations after complete candidate enumeration
+
+- Adbyby's process snapshot published each verified pidof result immediately; a later candidate executable lookup could overlap reuse of an earlier PID and leave a stale generation in the public stop snapshot.
+- Buffer candidate `PID:start_time` records, perform a complete second identity pass before publishing, and return UNKNOWN with no partial PID list when any extant candidate changes or becomes unreadable. Only vanished candidates may be dropped.
+- Add a PID 123/456 deterministic late-reuse regression that blocks signals and all cleanup; existing process-lifecycle umbrella covers it. Exact-head Actions pending at commit creation; no local or physical-router validation claimed.
+
+---
+
 ## 2026-12-08 — Revalidate Redsocks PID generations after complete process scan
 
 - Redsocks accepted PID/start_time matches one by one before later candidates had been inspected. A later executable lookup could recycle an earlier accepted PID, while the public snapshot still retained the earlier generation.
