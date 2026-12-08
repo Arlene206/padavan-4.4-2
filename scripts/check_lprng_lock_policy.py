@@ -93,11 +93,16 @@ print("LPRng lock fallback errno, EINTR retry and unlock source contracts: PASS"
 assert '#include "lpd_queue_owner_policy.h"' in jobs
 assert '#include <process_inventory.h>' in jobs
 assert '#include <process_pidfile.h>' in jobs
-queue_writer_start = jobs.index("lpd_write_queue_lock_owner(")
-queue_writer_end = jobs.index("static int Done_count", queue_writer_start)
-queue_writer = "".join(jobs[queue_writer_start:queue_writer_end].split())
-assert 'process_inventory_scan("lpd",&snapshot)' in queue_writer
-assert 'snapshot.items[i].pid==getpid()' in queue_writer
+identity_start = jobs.index("lpd_get_self_start_time(")
+writer_start = jobs.index("lpd_write_queue_lock_owner(")
+writer_end = jobs.index("static int Done_count", writer_start)
+identity_capture = "".join(jobs[identity_start:writer_start].split())
+queue_writer = "".join(jobs[writer_start:writer_end].split())
+assert 'process_inventory_scan("lpd",&snapshot)' in identity_capture
+assert 'snapshot.items[i].pid!=getpid()' in identity_capture
+assert 'process_identity_validate("lpd",&snapshot.items[i])' in identity_capture
+assert 'Lpd_identity_pid==getpid()' in identity_capture
+assert 'lpd_get_self_start_time(&start_time)' in queue_writer
 assert 'lpd_queue_owner_record_format(record,sizeof(record),getpid(),start_time)' in queue_writer
 assert 'Write_pid(fd,0,record)' in queue_writer
 
