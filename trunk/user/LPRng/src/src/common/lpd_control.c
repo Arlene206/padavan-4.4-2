@@ -41,6 +41,9 @@
 #include "lpd_control.h"
 #include <process_pidfile.h>
 
+/* Queue-owner helpers are defined below the LPC request dispatcher. */
+static int lpd_queue_owner_signal(int process_group, int sig);
+
 /**** ENDINCLUDE ****/
 
 /***************************************************************************
@@ -140,13 +143,17 @@ int Job_control( int *sock, char *input )
 	switch( action ){
 		case OP_REREAD:
 			if( permission == P_REJECT ){ goto noperm; }
-			DEBUGF(DCTRL1)( "Job_control: sending pid %d SIGHUP", Server_pid );
-			SNPRINTF( error, sizeof(error)) "lpd server pid %d on %s, sending SIGHUP\n",
-				Server_pid, FQDNHost_FQDN );
-			(void)kill(Server_pid,SIGHUP);
+			if( lpd_queue_owner_signal(0, SIGHUP) < 0 ){
+				DEBUGF(DCTRL1)( "Job_control: could not safely signal queue owner (errno %d)", errno );
+				SNPRINTF( error, sizeof(error)) "lpd server on %s could not be safely signalled\n",
+					FQDNHost_FQDN );
+			} else {
+				DEBUGF(DCTRL1)( "Job_control: sent SIGHUP to validated queue owner" );
+				SNPRINTF( error, sizeof(error)) "lpd server on %s, sending SIGHUP\n",
+					FQDNHost_FQDN );
+			}
 			if( Write_fd_str( *sock, error ) < 0 ) cleanup(0);
 			goto done;
-
 		case OP_LPD:
 			if( permission == P_REJECT ){ goto noperm; }
 			DEBUGF(DCTRL1)( "Job_control: lpd pid %d", Server_pid );

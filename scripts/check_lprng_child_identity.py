@@ -152,6 +152,12 @@ require("lpd_queue_owner_signal(1, signal_server)" in signal_sequence and
         "lpd_queue_owner_signal(0, SIGHUP)" in signal_sequence and
         "lpd_queue_owner_signal(0, SIGQUIT)" in signal_sequence,
         "queue-control must retain group and process signal sequence")
+job_control = body(control, "int Job_control(")
+require("lpd_queue_owner_signal(0, SIGHUP)" in job_control and
+        "kill(Server_pid,SIGHUP)" not in job_control and
+        "Read_pid(" not in job_control,
+        "LPC reread must signal only the process generation from the queue lock")
+
 queue_control = body(control, "void Do_queue_control(")
 require("lpd_queue_owner_signal_sequence(signal_server)" in queue_control and
         "Read_pid(" not in queue_control and "killpg(" not in queue_control and
