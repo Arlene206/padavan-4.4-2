@@ -31,6 +31,8 @@ debian/pptpd.init debian/pptpdconfig.pl debian/rules debian/templates \
 debian/po/POTFILES.in debian/po/fr.po debian/po/pt_BR.po \
 debian/po/templates.pot
 
+EXTRA_DIST += tests/pptpd_select_fd_policy_test.c
+
 EXTRA_PROGRAMS = 
 sbin_PROGRAMS = pptpd pptpctrl bcrelay
 
@@ -40,7 +42,7 @@ sbin_PROGRAMS = pptpd pptpctrl bcrelay
 pptpd_SOURCES = \
 	 pqueue.c pptpd.c configfile.c pptpmanager.c compat.c inststr.c getopt.c getopt1.c \
 	pqueue.h compat.h configfile.h ctrlpacket.h defaults.h inststr.h our_getopt.h \
-	our_syslog.h ppphdlc.h pptpctrl.h pptpdefs.h pptpgre.h pptpmanager.h pptpd_pidfile_policy.h
+	our_syslog.h ppphdlc.h pptpctrl.h pptpdefs.h pptpgre.h pptpmanager.h pptpd_pidfile_policy.h pptpd_select_fd_policy.h
 
 pptpctrl_SOURCES = \
 	pqueue.c pptpctrl.c ctrlpacket.c inststr.c compat.c pptpgre.c ppphdlc.c
@@ -103,7 +105,7 @@ pptpgre.o: pptpgre.c config.h our_syslog.h ppphdlc.h pptpgre.h pptpdefs.h \
  pptpctrl.h defaults.h pqueue.h compat.h
 
 pptpmanager.o: pptpmanager.c config.h our_syslog.h configfile.h \
- defaults.h pptpctrl.h pptpdefs.h pptpmanager.h compat.h
+ defaults.h pptpctrl.h pptpdefs.h pptpmanager.h compat.h pptpd_select_fd_policy.h
 
 pqueue.o: pqueue.c pqueue.h
 

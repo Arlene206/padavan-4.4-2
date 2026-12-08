@@ -5,6 +5,9 @@ on:
       - ".github/workflows/pptpd-pidfile-stability.yml"
       - "scripts/check_pptpd_pidfile_lifecycle.py"
       - "trunk/user/poptop/pptpd-1.4.0/pptpd.c"
+      - "trunk/user/poptop/pptpd-1.4.0/pptpmanager.c"
+      - "trunk/user/poptop/pptpd-1.4.0/pptpd_select_fd_policy.h"
+      - "trunk/user/poptop/pptpd-1.4.0/tests/pptpd_select_fd_policy_test.c"
       - "trunk/user/poptop/pptpd-1.4.0/pptpd_pidfile_policy.h"
       - "trunk/user/poptop/pptpd-1.4.0/Makefile.am"
       - "trunk/user/poptop/pptpd-1.4.0/tests/pptpd_pidfile_policy_test.c"
@@ -13,6 +16,9 @@ on:
       - ".github/workflows/pptpd-pidfile-stability.yml"
       - "scripts/check_pptpd_pidfile_lifecycle.py"
       - "trunk/user/poptop/pptpd-1.4.0/pptpd.c"
+      - "trunk/user/poptop/pptpd-1.4.0/pptpmanager.c"
+      - "trunk/user/poptop/pptpd-1.4.0/pptpd_select_fd_policy.h"
+      - "trunk/user/poptop/pptpd-1.4.0/tests/pptpd_select_fd_policy_test.c"
       - "trunk/user/poptop/pptpd-1.4.0/pptpd_pidfile_policy.h"
       - "trunk/user/poptop/pptpd-1.4.0/Makefile.am"
       - "trunk/user/poptop/pptpd-1.4.0/tests/pptpd_pidfile_policy_test.c"
@@ -36,5 +42,15 @@ jobs:
             -o /tmp/pptpd-pidfile-policy
           ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 \
             UBSAN_OPTIONS=halt_on_error=1 /tmp/pptpd-pidfile-policy
+      - name: Compile and run select descriptor bounds regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer \
+            -I trunk/user/poptop/pptpd-1.4.0 \
+            trunk/user/poptop/pptpd-1.4.0/tests/pptpd_select_fd_policy_test.c \
+            -o "$RUNNER_TEMP/pptpd-select-fd-policy"
+          ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 \
+            UBSAN_OPTIONS=halt_on_error=1 "$RUNNER_TEMP/pptpd-select-fd-policy"
       - name: Verify daemon and PID-file integration
         run: python3 scripts/check_pptpd_pidfile_lifecycle.py

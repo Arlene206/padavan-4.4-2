@@ -5,6 +5,9 @@ ROOT = Path(__file__).resolve().parents[1]
 SRC = (ROOT / "trunk/user/poptop/pptpd-1.4.0/pptpd.c").read_text()
 HDR = (ROOT / "trunk/user/poptop/pptpd-1.4.0/pptpd_pidfile_policy.h").read_text()
 TEST = (ROOT / "trunk/user/poptop/pptpd-1.4.0/tests/pptpd_pidfile_policy_test.c").read_text()
+MANAGER = (ROOT / "trunk/user/poptop/pptpd-1.4.0/pptpmanager.c").read_text()
+SELECT_POLICY = (ROOT / "trunk/user/poptop/pptpd-1.4.0/pptpd_select_fd_policy.h").read_text()
+SELECT_TEST = (ROOT / "trunk/user/poptop/pptpd-1.4.0/tests/pptpd_select_fd_policy_test.c").read_text()
 
 main_start = SRC.rindex("int main(int argc, char **argv)")
 writer_start = SRC.rindex("static int log_pid(const char *pid_file)")
@@ -49,4 +52,18 @@ for test in ("test_fd_policy", "test_partial_and_interrupted_writes",
              "test_partial_write_cleanup", "test_cleanup_rejects_replaced_target",
              "test_child_cleanup_policy"):
     assert test in TEST
-print("PoPToP daemon and pidfile fail-closed source contract: PASS")
+manager_compact = "".join(MANAGER.split())
+assert '#include "pptpd_select_fd_policy.h"' in MANAGER
+assert "if(!pptpd_select_fd_is_safe(sig_fd))" in manager_compact
+assert "if(!pptpd_select_fd_is_safe(*hostSocket))" in manager_compact
+assert "if(clientSocket>=0&&!pptpd_select_fd_is_safe(clientSocket))" in manager_compact
+assert "FD_SET(sig_fd,&connSet)" in manager_compact
+assert "FD_SET(hostSocket,&connSet)" in manager_compact
+assert "FD_SET(clientSocket,&rfds)" in manager_compact
+assert "if((*hostSocket=vrf_socket(vrf,AF_INET,SOCK_STREAM,0))<0)" in manager_compact
+assert "clientSocket=0;" not in manager_compact
+assert "elseif(clientSocket!=0)" not in manager_compact
+assert "close(clientSocket);continue;" in manager_compact
+assert "FD_SETSIZE" in SELECT_POLICY
+assert "test_descriptor_zero_and_fd_set_boundaries" in SELECT_TEST
+print("PoPToP daemon PID-file and select descriptor safety source contract: PASS")

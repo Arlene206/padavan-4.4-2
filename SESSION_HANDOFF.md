@@ -2,27 +2,27 @@
 
 ## Current repository state
 
-- Live `main` before this checker-only repair: `0e03db1005c76302cdf44b326540b2dbb08b6b83`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains immutable at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- Shared PID-file authority revalidation and full-buffer EOF rejection are on main. Commit `d80376ab7777f6e00ff68a33aa4190046061313f` added a second PID-file read before procfs-derived ABSENT results; same PID/start-time yields ABSENT, a changed generation yields UNKNOWN/EAGAIN, and read failures remain UNKNOWN.
-- Commit `0e03db1005c76302cdf44b326540b2dbb08b6b83` adds Firefly's post-close pidfile pathname/inode check before privilege drop, with identity-fenced rollback on replacement.
-- Exact-head `0e03db1` runs at last inspection: Firefly `#48164074755`, Process inventory `#48164074889`, HTTPD `#48164074683`, 802.1x `#48164074956`, MiniUPnP select/NFQUEUE/UDP `#48164074806`/`#48164074773`/`#48164074846`, AI docs `#48164074887`, NVRAM audit `#48164074851`, and XY-C1 `#48164074775` were pending or in progress; refresh before relying on these states.
-- Exact Process lifecycle run `#48163607497` on ancestor `d80376ab` was cancelled before completion. Its next execution needs to validate the newly-added stale-snapshot regression and integration contract.
-- Review caught two remaining stale string assertions in `scripts/check_process_lifecycle_integration.py`: the PID-file read/signal bodies are whitespace-free normalized, but their ordering probes still searched for strings containing spaces. The checker-only repair normalizes those tokens, including the selected identity assignment. This is not a production-code change.
-- XY-C1 `#48164074775` is the current product-source validation on `0e03db1`; require Build, TRX verification and artifact upload all PASS on that exact SHA before claiming L3. Physical-router L4 remains NOT VERIFIED.
+- Live `main` before the PoPToP select-descriptor safety slice: `237ceb6cee6414f0fa03034f7e950228aac461bf`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains untouched at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Shared PID-file hardening now validates descriptor/path identity, rechecks PID-file authority before procfs-derived ABSENT results, rejects oversized full-buffer records, and includes whitespace-stable integration assertions.
+- Firefly post-close PID-file validation landed in `0e03db1005c76302cdf44b326540b2dbb08b6b83`; exact Firefly workflow `#48164074755` completed PASS on that SHA. XY-C1 `#48164074775` on `0e03db1` was still in progress at last inspection; no L3 claim.
+- Exact-head Process inventory/lifecycle run `#48164311315` on `237ceb6` was in progress at last inspection, with no failures reported. Other host regressions from that push passed as they completed. Refresh exact run state.
+- PoPToP review found three unchecked `FD_SET` inputs in `pptp_manager()`: signal-pipe, listening and accepted client descriptors. A descriptor `>= FD_SETSIZE` indexes beyond the fixed `fd_set` bitmap. The manager also used descriptor 0 as a libwrap-denial sentinel and rejected a valid listening socket fd 0.
+- This slice adds a bounded descriptor policy, validates each descriptor before `FD_SET`, handles libwrap denial with `continue` instead of a fake fd-zero sentinel, accepts socket fd 0, and adds GNU89/ASan/UBSan boundary tests plus exact source-contract checks.
+- Physical-router L4 remains NOT VERIFIED.
 
-## Active task — Repair remaining compact PID-file checker assertions
+## Active task — Bound PoPToP select descriptors
 
-- Parent main: `0e03db1005c76302cdf44b326540b2dbb08b6b83`; this commit changes only the integration checker and handoff records.
-- Because `pidfile_read_identity_compact` and `pidfile_signal_body_compact` use `"".join(body.split())`, ordering assertions must also omit whitespace in the expected call and assignment fragments. The stale assertions at lines 1017 and 1022 would otherwise fail despite valid source.
-- No production C, policy or test code changes in this slice. Process lifecycle run `#48163607497` was cancelled on its ancestor SHA; the corrected source contract must be exercised by the exact-head workflow.
-- Next: inspect exact-head Process lifecycle and Firefly runs; separately require same-SHA XY-C1 Build/TRX/artifact PASS. Continue independent tasks while any run remains pending. Do not claim L3/L4 prematurely.
+- Parent main: `237ceb6cee6414f0fa03034f7e950228aac461bf`; this commit covers the manager, policy, tests, Makefile, dedicated workflow and source checker.
+- `FD_SETSIZE - 1` is the highest allowed descriptor; negative and `FD_SETSIZE`-or-higher descriptors fail the policy. Signal/listening descriptors fail startup safely; an out-of-range accepted client is closed and skipped.
+- Descriptor 0 is valid. `createHostSocket()` no longer rejects it, and libwrap denial no longer overloads zero as a sentinel.
+- Next: inspect the exact-head PoPToP PID-file/select regression workflow and current XY-C1 build/TRX/artifact result. Do not claim L3 unless firmware Build, TRX verification and artifact upload all PASS on the same SHA. Continue unrelated safe tasks while checks are pending.
 
 ## Verification boundary
 
-- `0e03db1005c76302cdf44b326540b2dbb08b6b83`: Firefly post-close change landed; exact-head Firefly, Process inventory, host regressions and XY-C1 were still in progress/pending at last poll.
-- `d80376ab` Process lifecycle umbrella `#48163607497` was cancelled before completion; no final umbrella PASS is claimed.
-- This commit is checker-only; exact-head Process lifecycle validation is pending.
-- No L3 firmware or physical-router L4 validation claim.
+- `0e03db1` Firefly post-close workflow `#48164074755` PASS. `0e03db1` XY-C1 `#48164074775` remained in progress at last poll.
+- `237ceb6` Process lifecycle `#48164311315` was in progress; no final PASS claim until completed.
+- This PoPToP slice adds a dedicated GNU89/ASan/UBSan test and static manager integration checker; exact-head Actions pending.
+- No firmware L3 or physical-router L4 validation claim.
 
 ## Current BusyBox pkill generation-fence checker correction
 
@@ -254,8 +254,7 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 Recover once, then continue the same authorized engineering task across conversations. Use one atomic main commit per logical slice: create all blobs, one complete tree and one commit, then update main with a non-forced expected-SHA compare-and-swap. Inspect exact-head Actions, continue independent tasks while checks are pending, and finish a safe slice before context exhaustion. Before context exhaustion, leave an accurate first action and verification record. Do not ask the user what to do next.
 ## Exact first action for the next GPT
 
-1. Refresh `refs/heads/main`; this checker-only commit is the latest head if no later session has moved it.
-2. Inspect exact-head Process lifecycle regression. Require the PID-file GNU89/ASan/UBSan tests and final shared-library/RC integration checker to PASS.
-3. Inspect exact-head Firefly PID-file startup workflow `#48164074755` and verify its post-close failure/rollback path.
-4. Inspect XY-C1 `#48164074775` on product-source SHA `0e03db1`; claim L3 only after same-SHA Build, TRX verification and artifact upload all PASS.
-5. Continue the next independent source-backed defect; preserve frozen backup `backup/pre-plugin-overhaul-2026-11-14`, commit one complete Git tree per slice, and update main only with `force:false` plus `expected_sha`. Physical-router L4 remains NOT VERIFIED.
+1. Refresh `refs/heads/main`; this PoPToP manager/policy/test change should be the latest head unless another session has advanced it.
+2. Inspect exact-head PoPToP workflow: require both the select descriptor GNU89/ASan/UBSan test and PID-file source checker to PASS.
+3. Check XY-C1 Build, TRX verification and artifact upload for this exact source SHA; no L3 without all three.
+4. Continue the next independent source-backed defect without re-auditing completed slices. Preserve the frozen backup, use one complete Git tree/commit per slice and non-forced `expected_sha` updates. Physical-router L4 remains NOT VERIFIED.

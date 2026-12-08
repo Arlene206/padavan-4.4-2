@@ -53,6 +53,7 @@ int deny_severity = LOG_WARNING;
 #include "pptpdefs.h"
 #include "pptpmanager.h"
 #include "compat.h"
+#include "pptpd_select_fd_policy.h"
 
 /* command line arg variables */
 extern char *ppp_binary;
@@ -216,6 +217,12 @@ int pptp_manager(int argc, char **argv)
         sigpipe_assign(SIGCHLD);
         sigpipe_assign(SIGTERM);
         sig_fd = sigpipe_fd();
+        if (!pptpd_select_fd_is_safe(sig_fd)) {
+                syslog(LOG_ERR,
+                       "MGR: signal pipe descriptor %d exceeds FD_SETSIZE %d",
+                       sig_fd, FD_SETSIZE);
+                exit(-1);
+        }
 
         /* openlog() not required, done in pptpd.c */
 
@@ -274,6 +281,14 @@ int pptp_manager(int argc, char **argv)
                         /* Accept call and launch PPTPCTRL */
                         addrsize = sizeof(client_addr);
                         clientSocket = accept(hostSocket, (struct sockaddr *) &client_addr, &addrsize);
+                        if (clientSocket >= 0 &&
+                            !pptpd_select_fd_is_safe(clientSocket)) {
+                                syslog(LOG_WARNING,
+                                       "MGR: dropping client socket %d outside FD_SETSIZE %d",
+                                       clientSocket, FD_SETSIZE);
+                                close(clientSocket);
+                                continue;
+                        }
 
 #if HAVE_LIBWRAP
                         if (clientSocket != -1) {
@@ -286,10 +301,7 @@ int pptp_manager(int argc, char **argv)
                                          * this, as tcp wrappers usually do.
                                          */
                                         close(clientSocket);
-                                        /* this would never be file descriptor 0, so use it as a error
-                                         * value
-                                         */
-                                        clientSocket = 0;
+                                        continue;
                                 }
                         }
 #endif
@@ -297,7 +309,7 @@ int pptp_manager(int argc, char **argv)
                                 /* accept failed, but life goes on... */
                                 syslog(LOG_ERR, "MGR: accept() failed");
                                 syslog_perror("accept");
-                        } else if (clientSocket != 0) {
+                        } else {
                                 fd_set rfds;
                                 struct timeval tv;
                                 struct pptp_header ph;
@@ -414,8 +426,14 @@ static int createHostSocket(int *hostSocket)
 #endif
 
         /* create the master socket and check it worked */
-        if ((*hostSocket = vrf_socket(vrf, AF_INET, SOCK_STREAM, 0)) <= 0)
+        if ((*hostSocket = vrf_socket(vrf, AF_INET, SOCK_STREAM, 0)) < 0)
                 return -1;
+        if (!pptpd_select_fd_is_safe(*hostSocket)) {
+                close(*hostSocket);
+                *hostSocket = -1;
+                errno = EINVAL;
+                return -1;
+        }
 
         /* set master socket to allow daemon to be restarted with connections active  */
         if (setsockopt(*hostSocket, SOL_SOCKET, SO_REUSEADDR,

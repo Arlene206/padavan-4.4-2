@@ -1,3 +1,11 @@
+## 2026-12-08 — Guard PoPToP select descriptor bounds and accept fd zero
+
+- Parent main: 237ceb6cee6414f0fa03034f7e950228aac461bf. `pptpmanager.c` passed signal-pipe, listen-socket and accepted-client descriptors directly to `FD_SET` without checking `FD_SETSIZE`; a high descriptor can write beyond the fixed `fd_set`. It also used zero as a rejected-client sentinel, silently skipping a valid accepted fd 0, while `createHostSocket()` rejected socket fd 0.
+- Added a small `FD_SETSIZE` policy and validate all three descriptor classes before use. Invalid signal/listen descriptors fail closed; an invalid client is closed. libwrap denial now closes and continues rather than setting a fake zero descriptor. The host socket accepts fd 0.
+- Added GNU89/ASan/UBSan boundary tests, manager source-contract assertions, build dependencies and workflow path/step coverage. Exact-head Actions pending; no L3/L4 claim.
+
+---
+
 ## 2026-12-08 — Normalize remaining compact PID-file checker probes
 
 - Parent main: 0e03db1005c76302cdf44b326540b2dbb08b6b83. The integration checker had changed PID-file function bodies to whitespace-free normalization, but its order assertions still searched for strings containing spaces in the read-identity call, signal-identity call and selected identity assignment.
