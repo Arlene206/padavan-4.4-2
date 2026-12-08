@@ -2,17 +2,20 @@
 
 ## Current repository state
 
-- Live `main` before this checker-order correction: `2217c16e549c7d69276d7a75981d4e4a7040c415`. The strict PID-file reader now preserves the historical non-regular no-op for targets such as `/dev/null`; its first exact-head BusyBox regression #48061884759 passed every GNU89/ASan/UBSan binary, including the new PID identity-policy C test, but failed in the Python source checker because `pidfile_scan` was referenced before assignment.
-- Process inventory #48061884763 and AI handoff contract #48061884853 were still running at last inspection. XY-C1 #48061884801 was in progress before Build; verify Build, TRX and artifact steps before any L3 claim.
-- No complete local BusyBox/MIPS build or physical-router L4 validation. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807` and must not be modified. Develop on `main` only.
+- Main at start of this slice: `0719be422726b7c850c7c4ae0f52d56f6e9667cd`. PID-generation checks/signalling, strict bounded PID parsing, non-regular PID-file reader/writer compatibility, and fstat-before-truncate publication are committed.
+- Exact-head BusyBox host regression #48062152156 and AI handoff contract #48062152219 passed on `0719be4`. Process inventory #48061884763 passed on source-equivalent parent `2217c16`; the intervening checker-only commit changes no production source. XY-C1 #48061884801 was still in progress at last inspection; inspect Build/TRX/artifact results before claiming L3.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807` and must not be modified. Develop on `main` only.
+- No complete local firmware build or physical-router L4 validation is claimed.
 
 ## Active task
 
-Close exact-head validation of strict PID-file parsing and special-file compatibility.
+Reject symlink and blocking special-file PID-file targets.
 
-- PID files are bounded to 64 bytes, parsed as one positive decimal PID with surrounding ASCII whitespace only, and checked for read/close errors. Non-regular files such as `/dev/null` are explicitly skipped after fstat, preserving BusyBox's legacy `-m` behavior.
-- Exact-head BusyBox run #48061884759 passed all C policy binaries (including the new file-type regression) and failed only because the Python contract used `pidfile_scan` before assigning it. THIS COMMIT moves that assignment above its first use; no production code changes.
-- First next action: inspect BusyBox, Process inventory, AI docs and XY-C1 exact-head Actions for THIS COMMIT. If all host checks pass, review startup process/pidfile cleanup races as a separate slice. No L3/L4 claim.
+- The writer now delays truncation until after `fstat()`, but `open(path, O_WRONLY|O_CREAT)` still follows symlinks and can block on a FIFO before reaching the non-regular-file no-op check.
+- This slice centralizes `O_NOFOLLOW|O_NONBLOCK` in the production open flags. Symlinks fail before their referent can be truncated; FIFO opens do not hang; regular-file validation and `/dev/null` no-op compatibility remain unchanged.
+- Added GNU89 regression coverage for symlink referent preservation, nonblocking FIFO behavior, and `/dev/null`, plus source-contract assertions for production flag use.
+- First next action: inspect exact-head BusyBox, Process inventory/fail-closed, AI docs and XY-C1 Actions; repair any regression. No L3/L4 claim from host tests.
+
 
 Completed source slices:
 - AliyunDrive WebDAV: `c35b308288592d75de2711989f9cd02e706c9e6b`, tests through `55d6e76f88ba18c9888f1b831852658f1130bd19`.

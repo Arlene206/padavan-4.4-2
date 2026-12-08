@@ -413,7 +413,7 @@ static void start_stop_daemon_write_pidfile(const char *path)
 		bb_perror_msg_and_die("open pidfile");
 	}
 	wrote_pidfile = 0;
-	fd = open(path, O_WRONLY|O_CREAT, 0666);
+	fd = open(path, start_stop_daemon_pidfile_open_flags(), 0666);
 	if (fd < 0)
 		bb_perror_msg_and_die("open pidfile %s", path);
 

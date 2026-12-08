@@ -1,5 +1,9 @@
 #include <assert.h>
 #include <errno.h>
+#include <fcntl.h>
+#include <stdlib.h>
+#include <sys/stat.h>
+#include <unistd.h>
 #include <stdio.h>
 #include <string.h>
 #include "start_stop_daemon_pid_policy.h"
@@ -65,6 +69,64 @@ static void test_pidfile_file_type_result(void)
 	assert(errno == EACCES);
 }
 
+static void test_pidfile_open_policy(void)
+{
+	char target[] = "/tmp/start-stop-daemon-pidfile-target-XXXXXX";
+	char link_path[] = "/tmp/start-stop-daemon-pidfile-link-XXXXXX";
+	char fifo_path[] = "/tmp/start-stop-daemon-pidfile-fifo-XXXXXX";
+	char contents[8];
+	struct stat sb;
+	int flags, fd;
+
+	flags = start_stop_daemon_pidfile_open_flags();
+	assert((flags & O_NOFOLLOW) != 0);
+	assert((flags & O_NONBLOCK) != 0);
+	assert((flags & O_TRUNC) == 0);
+
+	fd = mkstemp(target);
+	assert(fd >= 0);
+	assert(write(fd, "keep", 4) == 4);
+	assert(close(fd) == 0);
+
+	fd = mkstemp(link_path);
+	assert(fd >= 0);
+	assert(close(fd) == 0);
+	assert(unlink(link_path) == 0);
+	assert(symlink(target, link_path) == 0);
+
+	errno = 0;
+	fd = open(link_path, flags, 0666);
+	assert(fd == -1);
+	assert(errno == ELOOP);
+
+	fd = open(target, O_RDONLY);
+	assert(fd >= 0);
+	memset(contents, 0, sizeof(contents));
+	assert(read(fd, contents, 4) == 4);
+	assert(strcmp(contents, "keep") == 0);
+	assert(close(fd) == 0);
+
+	fd = mkstemp(fifo_path);
+	assert(fd >= 0);
+	assert(close(fd) == 0);
+	assert(unlink(fifo_path) == 0);
+	assert(mkfifo(fifo_path, 0600) == 0);
+	errno = 0;
+	fd = open(fifo_path, flags, 0666);
+	assert(fd == -1);
+	assert(errno == ENXIO);
+	assert(unlink(fifo_path) == 0);
+
+	fd = open("/dev/null", flags, 0666);
+	assert(fd >= 0);
+	assert(fstat(fd, &sb) == 0);
+	assert(!S_ISREG(sb.st_mode));
+	assert(close(fd) == 0);
+
+	assert(unlink(link_path) == 0);
+	assert(unlink(target) == 0);
+}
+
 static void test_pidfile_write_result(void)
 {
 	assert(start_stop_daemon_pidfile_write_result(4, 4, 0) == 0);
@@ -124,6 +186,7 @@ int main(void)
 {
 	test_pidfile_parser_boundaries();
 	test_getpriority_error_classification();
+	test_pidfile_open_policy();
 	test_pidfile_write_result();
 	test_pidfile_file_type_result();
 	test_metadata_error_classification();

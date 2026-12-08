@@ -3,6 +3,7 @@
 #include <errno.h>
 #include <limits.h>
 #include <stddef.h>
+#include <fcntl.h>
 
 static inline int start_stop_daemon_pid_metadata_result(int error)
 {
@@ -104,6 +105,16 @@ static inline int start_stop_daemon_pidfile_file_result(int is_regular, int erro
 	}
 	errno = 0;
 	return is_regular ? 0 : 1;
+}
+
+/*
+ * PID paths are configuration input: reject symlinks and avoid blocking while
+ * opening a special file. The caller still fstats the descriptor and only
+ * truncates regular files, preserving the legacy non-regular no-op behavior.
+ */
+static inline int start_stop_daemon_pidfile_open_flags(void)
+{
+	return O_WRONLY | O_CREAT | O_NOFOLLOW | O_NONBLOCK;
 }
 
 #endif /* START_STOP_DAEMON_PID_POLICY_H */

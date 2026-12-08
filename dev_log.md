@@ -1,3 +1,12 @@
+## 2026-12-08 — Reject symlink and blocking special-file PID-file targets
+
+- Base main: `0719be422726b7c850c7c4ae0f52d56f6e9667cd`; resulting commit: THIS COMMIT.
+- The `O_TRUNC` ordering fix still followed symlinks and could block opening a FIFO before the regular-file check.
+- Centralized `O_WRONLY|O_CREAT|O_NOFOLLOW|O_NONBLOCK` in the production PID-file open policy. Symlinks are rejected without truncating their referent; FIFO opens fail immediately; regular-file handling and the legacy non-regular no-op remain intact.
+- Added GNU89 regressions for symlink target preservation, FIFO nonblocking behavior and `/dev/null` compatibility. Exact-head Actions pending at commit creation; no L3/L4 claim.
+
+---
+
 ## 2026-12-08 — Fix pidfile source-checker variable ordering
 
 - Base main: `2217c16e549c7d69276d7a75981d4e4a7040c415`; resulting commit: THIS COMMIT.
