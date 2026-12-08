@@ -23,6 +23,19 @@ def function_body(text: str, signature: str) -> str:
 def main() -> None:
     manual = function_body(SOURCE, "lan_up_manual(char *lan_ifname, char *lan_dname)")
     compact = "".join(manual.split())
+    gateway_parse = compact.index(
+        "manual_lan_gateway_parse_status(gateway_ip,&gateway_valid)"
+    )
+    gateway_gate = compact.index("if(gateway_status!=0)", gateway_parse)
+    lock = compact.index('file_lock("resolv")', gateway_gate)
+    route_valid_gate = compact.index("if(gateway_valid)", lock)
+    assert gateway_parse < gateway_gate < lock < route_valid_gate
+    gateway_policy = (
+        ROOT / "trunk/user/rc/src/manual_lan_resolver_policy.h"
+    ).read_text()
+    assert "wan_ipv4_literal_is_usable_unicast(text)" in gateway_policy
+    assert "dns_count,gateway_valid" in compact
+
     route_add = compact.index("route_status=route_add(")
     route_idempotent = compact.index(
         "route_status=route_status_idempotent_add(route_status)", route_add
@@ -69,7 +82,7 @@ def main() -> None:
     file_workflow = (ROOT / ".github/workflows/dnsmasq-lifecycle.yml").read_text()
     assert "test_publish_failure_after_rename_restores_destination" in file_test
     assert "Compile and run DNSMasq staged-file cleanup regression" in file_workflow
-    print("Manual LAN resolver refuses publication after gateway route failure: PASS")
+    print("Manual LAN resolver validates gateway unicast before route and resolver publication: PASS")
 
 
 if __name__ == "__main__":

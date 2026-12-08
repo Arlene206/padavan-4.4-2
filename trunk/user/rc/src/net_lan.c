@@ -2565,6 +2565,7 @@ lan_up_manual(char *lan_ifname, char *lan_dname)
 {
 	FILE *fp;
 	int lock, saved_errno, notify_status, gateway_status;
+	int gateway_valid = 0;
 	int dns_count = 0;
 	int status = 0;
 	int metadata_status;
@@ -2611,6 +2612,15 @@ lan_up_manual(char *lan_ifname, char *lan_dname)
 		return gateway_status;
 	}
 
+	gateway_status = manual_lan_gateway_parse_status(gateway_ip,
+							&gateway_valid);
+	if (gateway_status != 0) {
+		errno = gateway_status;
+		logmessage(LOGNAME,
+			   "refusing non-unicast or malformed manual LAN gateway");
+		return gateway_status;
+	}
+
 	lock = file_lock("resolv");
 	if (lock < 0) {
 		saved_errno = errno ? errno : EIO;
@@ -2621,7 +2631,7 @@ lan_up_manual(char *lan_ifname, char *lan_dname)
 	}
 
 	/* Set default route to gateway if specified. */
-	if (is_valid_ipv4(gateway_ip)) {
+	if (gateway_valid) {
 		int route_status = route_add(lan_ifname, 0, "0.0.0.0", gateway_ip, "0.0.0.0");
 
 		/* A prior attempt may have installed the route before resolver
@@ -2668,7 +2678,7 @@ lan_up_manual(char *lan_ifname, char *lan_dname)
 	}
 
 	if (dhcp_lease_static_resolver_uses_gateway(
-			1, dns_count, is_valid_ipv4(gateway_ip)))
+			1, dns_count, gateway_valid))
 		fprintf(fp, "nameserver %s\n", gateway_ip);
 
 	if (dnsmasq_file_publish_with_rollback(

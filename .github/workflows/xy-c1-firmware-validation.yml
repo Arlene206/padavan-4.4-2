@@ -116,6 +116,7 @@ on:
       - "trunk/user/rc/src/net.c"
       - "trunk/user/rc/src/wan_ifname_policy.h"
       - "trunk/user/rc/src/manual_lan_resolver_policy.h"
+      - "trunk/user/rc/src/wan_ipv4_endpoint_policy.h"
       - "trunk/user/rc/src/tests/manual_lan_resolver_policy.c"
       - "scripts/check_manual_lan_resolver_route.py"
       - ".github/workflows/manual-lan-resolver-route.yml"

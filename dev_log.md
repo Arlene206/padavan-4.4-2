@@ -1,3 +1,12 @@
+## 2026-12-07 — Reject unsafe manual LAN next-hop gateways before route or resolver changes
+
+- Parent main: `2b7251205a2f92271e4c6638045f285089067442`; source and regression: `trunk/user/rc/src/net_lan.c`, `manual_lan_resolver_policy.h`, `tests/manual_lan_resolver_policy.c`, and `scripts/check_manual_lan_resolver_route.py`.
+- Caller-backed gap: `lan_up_manual()` used legacy `is_valid_ipv4()` (`inet_aton` + nonzero) to decide whether a configured LAN next hop could receive a default route and be reused as fallback DNS. It accepted loopback, multicast, reserved class-E and legacy shorthand literals. The path now preserves empty and `0.0.0.0` as the existing no-gateway sentinels but requires every configured nonzero gateway to be strict dotted-quad usable unicast before taking the resolver lock or changing routes/files.
+- Route installation and resolver fallback share the same validated boolean. GNU89 regression covers optional sentinels, RFC1918/link-local gateways, loopback/multicast/class-E/global broadcast, malformed/out-of-range input and inet_aton-only aliases. The source contract enforces validation before lock/route/resolver side effects. Exact manual-LAN, XY-C1 and companion Actions are pending; no local compiler was available.
+- Exact validation baseline `2b7251205a2f92271e4c6638045f285089067442`: watchdog regression #47981752640, HTTPD security #47981752561, Process inventory #47981752637, AI handoff #47981752629, workflow-size guard #47981752768, MiniUPnP NFQUEUE #47981752598, UDP #47981752603, select #47981752569 and 802.1x #47981752581 all PASSED. XY-C1 #47981752557 was still at Build XY-C1; L3 remains pending until Build/TRX/artifact pass together on one exact source SHA. Physical-router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Align watchdog workflow contract with captured HTTPD probe result
 
 - Parent main: `3d5aaa882313b228491c2030249321aa2c9dc3ed`; checker-only changes in `.github/workflows/watchdog-signal-stability.yml` and `.github/workflows/xy-c1-firmware-validation.yml`.
