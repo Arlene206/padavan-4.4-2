@@ -1,7 +1,7 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Main immediately before this checkpoint: `547278c6f8d3a3a195c461872ba5cf9d941e4475`. USB modeswitch bounds, BusyBox tar descriptor-pinning, MTD and HTTPD consumer-gate slices are integrated. HTTPD exact-head regression passed; the AI handoff validator found the roadmap 233 bytes over its hard cap, so this checkpoint trims a matrix row. Fetch live `main` before further writes.
+- Main immediately before this handoff refresh: `068f326cc65c77a9c18fcfccd134c2bf5287447b`. This continuation also completed ZeroTier procfs cmdline handling, AdGuardHome DNS/procfs checker alignment, Samba errno-preserving transaction cleanup, and Optware profile/SSH default atomic publication. Exact-head host regressions on the latest main all pass; XY-C1 run #47956529551 for production tree `e90a47a985f7c3e9250cf65115261c5d269c528d` is still building. Fetch live `main` before further writes.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Do not modify it. Legacy PR #1 remains closed and unmerged.
 - Develop on `main` only. Create every blob and one complete Git tree before one commit; update the ref with `force:false` and an exact `expected_sha`. Concurrent sessions may move main, so refresh before every write.
 - This continuation used GitHub Git/Actions APIs and a local GNU89/ASan/UBSan build of the standalone USB modeswitch argument-policy regression. The full usb_modeswitch binary and MIPS firmware were not built; no physical router was tested.
@@ -53,20 +53,25 @@ Other exact-SHA checks on `8328f8a5c234a4c4da9bea37281ede54ae34821f`: workflow f
 - FRP watchdog/crontab target-only publication and hard-link winner rejection: `6a3c45e9ae765d56f1f89821e48b46a001f9b367`.
 - Paired-config and Samba/FTP/Firefly/MiniDLNA configuration transaction primitives are already hardened. Revisit only for a distinct reproducible defect.
 
+### Additional completed source slices in this continuation
+
+5. **ZeroTier procfs cmdline semantics.** `1a8ff39cf44e1ebb401252bf2056e2fc2d428e4d` removed the invalid non-empty-file precondition for readable `/proc/PID/cmdline`; exact bytewise argv checks remain, while empty/all-NUL snapshots stay UNKNOWN. Live procfs regression, lifecycle #47928330947 and WAN/Process siblings passed; exact XY-C1 #47928331409 also passed.
+6. **AdGuardHome procfs and DNS resolver checks.** The procfs fix accepts readable zero-size cmdline streams and keeps byte-exact NUL-delimited argv identity. Fixture/checker repairs culminated in `296e8531ecc49a7049fbf93e40f5e74c5788d6e6`; process identity #47927690205 and config security #47928109369 passed.
+7. **Samba and Optware.** Samba now preserves the primary operation errno across lock cleanup; the source policy and caller ordering regression passed exact Samba #47956731475. Optware profile and `authorized_keys` defaults use the checked no-overwrite publisher; keys are mode 0600. Process #47956529559 and exact USB storage #47956780471 passed after their stale caller-graph checks were aligned.
 ## Verification boundary
 
-- L1: source review completed for PID 1 symlink publication, Entware staging, USB modeswitch argument bounds and BusyBox tar descriptor-pinned extraction.
-- L2: exact-head Actions passed for PID 1 MDEV, Process/Optware, USB modeswitch arguments (#47952606878 on `7bfbb315`), BusyBox tar extraction (#47953250629 on `0847e38`), USB storage (#47953250724), NVRAM transaction (#47953250699), MTD storage (#47953667500 on `527c8da`) and HTTPD security (#47954040301 on `547278c`). AI handoff #47954040550 on `547278c` failed because the roadmap was 131305 bytes, 233 above its 131072-byte limit; this commit trims the oversized row for an exact rerun.
-- L3: XY-C1 Build, TRX verification and artifact upload passed on Entware production-source SHA `f7144ebc70a45bd3da461494f473b5eddc185d68`; no L3 firmware build has been run for the USB modeswitch or BusyBox tar source changes.
+- L1: source review completed for PID 1 symlink publication, Entware staging, USB modeswitch bounds, BusyBox tar descriptor-pinned extraction, ZeroTier procfs identity, AdGuardHome resolver/procfs checks, Samba transaction errno preservation, and Optware default-file publication.
+- L2: exact-head Actions passed for PID 1 MDEV (#47948185116), ZeroTier lifecycle (#47928330947), AdGuardHome config security (#47928109369), USB modeswitch arguments (#47952606878), BusyBox tar extraction (#47953250629), MTD storage (#47953667500), HTTPD security (#47954040301), Samba durability (#47956731475), Process lifecycle (#47956529559), USB storage (#47956780471), storage workflow syntax (#47956780852), and AI handoff (#47956780269). The latest 068f head's HTTPD, MiniUPnP UDP/NFQUEUE/select, 802.1x and workflow-size checks also passed.
+- L3: XY-C1 #47949023851 Build/TRX/artifact passed for Entware production source `f7144ebc70a45bd3da461494f473b5eddc185d68`. A newer combined production-source run #47956529551 for `e90a47a985f7c3e9250cf65115261c5d269c528d` has passed all listed host gates and is still at Build XY-C1; TRX verification/artifact are pending. Do not claim L3 for the Samba/Optware changes until that exact run completes all stages.
 - L4: physical-router behavior is NOT VERIFIED. No physical device was booted or tested in this continuation.
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and inspect exact-head AI handoff and workflow-size guard runs triggered by this roadmap trim. On parent `547278c6f8d3a3a195c461872ba5cf9d941e4475`, HTTPD #47954040301, file-size guard #47954040172, MiniUPnP UDP/NFQUEUE/select and 802.1x passed. AI handoff #47954040550 failed because `REFACTOR_ROADMAP.md` was 131305 bytes, 233 above the 131072-byte cap. This commit shortens the BusyBox archive row; verify the exact new byte count and CI result.
-2. If the AI check fails again, use its exact log and trim only excess roadmap prose while preserving module status and validation evidence. Do not remove the handoff contract or archive the roadmap.
-3. Continue on a distinct caller-backed P2 storage/configuration defect. Avoid duplicate PID 1, Entware, USB modeswitch, BusyBox tar, MTD/HTTPD gate, OpenVPN, ZeroTier, FRP and NFS slices. Pending checks must not block independent work.
+1. Poll XY-C1 run #47956529551 on exact production tree `e90a47a985f7c3e9250cf65115261c5d269c528d`. All host gates are complete; Build XY-C1 is in progress and TRX verification/artifact have not started. Claim L3 only after Build, TRX and artifact all succeed.
+2. The latest main `068f326cc65c77a9c18fcfccd134c2bf5287447b` has no failing exact-head host Actions: USB storage #47956780471, workflow-size #47956780378, storage syntax #47956780852, AI handoff #47956780269, HTTPD #47956780287, MiniUPnP UDP #47956780267, NFQUEUE #47956780409, select #47956780346 and 802.1x #47956780479 all passed. Do not repeat completed ZeroTier, AdGuardHome, Samba or Optware slices listed above.
+3. Continue with a distinct caller-backed reliability/security defect from the remaining roadmap. Re-read the live source, its callers and test gates before changing anything; avoid a documentation-only cycle unless a validator exposes a concrete contract problem. Keep backup frozen and L4 NOT VERIFIED.
 
-## Cross-session execution mandate
+# Cross-session execution mandate
 
 This repository is one continuous development effort across ChatGPT conversations. Recover the startup protocol and current main/backup state once per session, read this handoff, then execute rather than repeatedly auditing completed work. Use one atomic main commit per logical source/test slice: create every blob, one complete tree and one commit, then use a non-forced compare-and-swap ref update with the exact expected parent SHA. Never modify the frozen backup or force-push. A PENDING Action is not a stop condition for independent tasks. Before context exhaustion, finish the current safe slice, publish it atomically, and leave an accurate handoff for the next GPT. Do not ask the user what to do next.
 

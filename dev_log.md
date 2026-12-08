@@ -1,3 +1,10 @@
+## 2026-12-07 — Refresh cross-session handoff after verified service fixes
+
+- Refreshed the handoff checkpoint from stale main `547278c` to exact main `068f326cc65c77a9c18fcfccd134c2bf5287447b`. Added the verified ZeroTier, AdGuardHome, Samba and Optware slices and corrected exact-head host CI outcomes.
+- Current-head 068f Actions: USB storage #47956780471, workflow-size #47956780378, storage syntax #47956780852, AI handoff #47956780269, HTTPD #47956780287, MiniUPnP UDP #47956780267, NFQUEUE #47956780409, select #47956780346 and 802.1x #47956780479 all SUCCESS.
+- XY-C1 #47956529551 on production source `e90a47a985f7c3e9250cf65115261c5d269c528d`: host gates passed; Build remains in progress, so TRX/artifact and L3 for the recent Samba/Optware source are not yet verified.
+
+---
 ## 2026-12-07 — Align storage caller graph with atomic Optware defaults
 
 - Exact USB storage run #47955869486 on `78d7c4aba05ec26195b29e62b6fc78a828440158` passed the preceding storage checks, then the whole-caller-graph contract failed on two obsolete assertions requiring the removed pathname prechecks for `/opt/etc/profile` and `authorized_keys`.
