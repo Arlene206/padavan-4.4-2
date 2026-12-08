@@ -6,6 +6,8 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#include "../pptpd_pidfile_policy.h"
+
 struct child_kill_state {
     pid_t pid;
     int signal_number;
@@ -64,7 +66,6 @@ static void test_child_cleanup_policy(void)
     assert(errno == EINVAL);
 }
 
-#include "../pptpd_pidfile_policy.h"
 
 struct writer_state {
     char data[32];

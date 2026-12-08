@@ -1,3 +1,12 @@
+## 2026-12-08 — Fix PoPToP cleanup regression include order
+
+- Base main: `effb2f6f2119de984ad05f2955afc764aaebb0c0`; resulting commit: THIS COMMIT.
+- Review of the newly committed cleanup regression found its test function was inserted before `pptpd_pidfile_policy.h`, so its inline helper declaration and `SIGTERM` definition were not yet visible to the compiler.
+- Moved the test block below the policy-header include. No production source or test semantics changed.
+- Exact-head validation for parent `effb2f6` was queued at last inspection; do not claim its result until the corrected source has been built on this new SHA.
+
+---
+
 ## 2026-12-08 — Stop BCRELAY when PPTPD PID-file startup fails
 
 - Base main: `b4103a5d579ef032b6c3748914fe93e573e155a1`; resulting commit: THIS COMMIT.

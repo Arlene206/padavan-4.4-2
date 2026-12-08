@@ -12,7 +12,7 @@
 Stop the optional BCRELAY child if PPTPD cannot publish its PID file.
 
 - Main currently forks BCRELAY before calling `log_pid(pid_file)`. If the PID file cannot be safely published, main returns failure immediately, skipping the normal post-`pptp_manager()` BCRELAY termination block; this leaves the helper child running although PPTPD refuses to start.
-- Add an injectable cleanup policy: send SIGTERM to a positive child PID, treat ESRCH as already stopped, preserve other kill errors for warning logs, and preserve the original PID-file error as the primary errno. Cover no-child, successful kill, ESRCH, and hard-failure outcomes.
+- Add an injectable cleanup policy: send SIGTERM to a positive child PID, treat ESRCH as already stopped, preserve other kill errors for warning logs, and preserve the original PID-file error as the primary errno. Cover no-child, successful kill, ESRCH, and hard-failure outcomes. The first host build exposed that the new test helper preceded its policy-header include; move it below the include before relying on the Actions result.
 - Extend the integration checker to require child cleanup inside the PID-file failure block before return, not only in the normal daemon-exit path.
 - First next action: inspect exact-head PPTPD host regression and checker, then current BusyBox/inventory/AI/XY-C1 Actions. Do not infer L3/L4 from host tests.
 
