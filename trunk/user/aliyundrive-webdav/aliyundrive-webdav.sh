@@ -265,6 +265,103 @@ ald_scan_proc_executable_pids() {
     ald_proc_exe_identities="${ald_proc_exe_identities}${ald_proc_exe_identities:+ }$ald_proc_pid:$ald_proc_first_starttime"
   done
 
+  # An early candidate can exit, exec or be recycled while later /proc
+  # entries are inspected. Revalidate the whole candidate set after enumeration
+  # so no stale per-PID observation escapes the completed inventory snapshot.
+  ald_proc_verified_identities=
+  for ald_proc_check_identity in $ald_proc_exe_identities; do
+    case "$ald_proc_check_identity" in
+      *:*)
+        ald_proc_check_pid=${ald_proc_check_identity%%:*}
+        ald_proc_check_starttime=${ald_proc_check_identity#*:}
+        ;;
+      *) return 2 ;;
+    esac
+    ald_proc_check_dir="$ALD_PROC_ROOT/$ald_proc_check_pid"
+
+    if ! ald_read_pid_starttime "$ald_proc_check_pid"; then
+      [ -d "$ald_proc_check_dir" ] && return 2
+      continue
+    fi
+    [ "$ald_pid_starttime" = "$ald_proc_check_starttime" ] || return 2
+    if ald_pid_has_no_userspace_image; then
+      return 2
+    else
+      ald_proc_check_image_status=$?
+      [ "$ald_proc_check_image_status" -eq 1 ] || return 2
+    fi
+
+    if ald_proc_check_uid=$(stat -c %u "$ald_proc_check_dir" 2>/dev/null); then
+      :
+    else
+      [ -d "$ald_proc_check_dir" ] && return 2
+      continue
+    fi
+    case "$ald_proc_check_uid" in
+      ''|*[!0-9]*) return 2 ;;
+    esac
+    [ "$ald_proc_check_uid" = "$ald_proc_expected_uid" ] || return 2
+
+    if ald_proc_check_exe=$(stat -L -c '%d:%i' "$ald_proc_check_dir/exe" 2>/dev/null); then
+      :
+    else
+      [ -d "$ald_proc_check_dir" ] && return 2
+      continue
+    fi
+    case "$ald_proc_check_exe" in
+      ''|*[!0-9:]*|:*|*:|*:*:*) return 2 ;;
+    esac
+    [ "$ald_proc_check_exe" = "$ald_proc_expected_exe" ] || return 2
+
+    if ald_proc_check_final_uid=$(stat -c %u "$ald_proc_check_dir" 2>/dev/null); then
+      :
+    else
+      [ -d "$ald_proc_check_dir" ] && return 2
+      continue
+    fi
+    case "$ald_proc_check_final_uid" in
+      ''|*[!0-9]*) return 2 ;;
+    esac
+    [ "$ald_proc_check_final_uid" = "$ald_proc_check_uid" ] || return 2
+
+    if ald_proc_check_final_exe=$(stat -L -c '%d:%i' "$ald_proc_check_dir/exe" 2>/dev/null); then
+      :
+    else
+      [ -d "$ald_proc_check_dir" ] && return 2
+      continue
+    fi
+    case "$ald_proc_check_final_exe" in
+      ''|*[!0-9:]*|:*|*:|*:*:*) return 2 ;;
+    esac
+    [ "$ald_proc_check_final_exe" = "$ald_proc_check_exe" ] || return 2
+
+    if ald_proc_check_last_uid=$(stat -c %u "$ald_proc_check_dir" 2>/dev/null); then
+      :
+    else
+      [ -d "$ald_proc_check_dir" ] && return 2
+      continue
+    fi
+    case "$ald_proc_check_last_uid" in
+      ''|*[!0-9]*) return 2 ;;
+    esac
+    [ "$ald_proc_check_last_uid" = "$ald_proc_expected_uid" ] || return 2
+
+    if ! ald_read_pid_starttime "$ald_proc_check_pid"; then
+      [ -d "$ald_proc_check_dir" ] && return 2
+      continue
+    fi
+    [ "$ald_pid_starttime" = "$ald_proc_check_starttime" ] || return 2
+    if ald_pid_has_no_userspace_image; then
+      return 2
+    else
+      ald_proc_check_final_image_status=$?
+      [ "$ald_proc_check_final_image_status" -eq 1 ] || return 2
+    fi
+
+    ald_proc_verified_identities="${ald_proc_verified_identities}${ald_proc_verified_identities:+ }$ald_proc_check_identity"
+  done
+  ald_proc_exe_identities=$ald_proc_verified_identities
+
   [ "$ald_proc_scan_entries" -gt 0 ] || return 2
   return 0
 }

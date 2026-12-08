@@ -189,7 +189,7 @@ stat() {
     if [ "$3" = "$ALD_PROC_ROOT/12345" ]; then
       case "$TEST_PRIMARY_PROCESS_UID_MODE" in
         inherit) ;;
-        foreign-after-second|foreign-after-fourth|foreign-after-fifth|foreign-after-sixth)
+        foreign-after-second|foreign-after-third|foreign-after-fourth|foreign-after-fifth|foreign-after-sixth)
           test_primary_uid_reads=$(command cat "$TEST_PRIMARY_PROCESS_UID_READS_FILE") || return 1
           case "$test_primary_uid_reads" in
             ''|*[!0-9]*) return 2 ;;
@@ -198,6 +198,7 @@ stat() {
           printf '%s\n' "$test_primary_uid_reads" > "$TEST_PRIMARY_PROCESS_UID_READS_FILE" || return 1
           case "$TEST_PRIMARY_PROCESS_UID_MODE" in
             foreign-after-second) test_primary_uid_limit=2 ;;
+            foreign-after-third) test_primary_uid_limit=3 ;;
             foreign-after-fourth) test_primary_uid_limit=4 ;;
             foreign-after-fifth) test_primary_uid_limit=5 ;;
             foreign-after-sixth) test_primary_uid_limit=6 ;;
@@ -354,6 +355,13 @@ cat() {
         ;;
       late-reused-procfs)
         if [ "$test_proc_stat_reads" -le 2 ]; then
+          test_proc_starttime=123456
+        else
+          test_proc_starttime=123457
+        fi
+        ;;
+      late-reused-after-scan)
+        if [ "$test_proc_stat_reads" -le 3 ]; then
           test_proc_starttime=123456
         else
           test_proc_starttime=123457
@@ -665,6 +673,55 @@ fi
   exit 1
 }
 echo "AliyunDrive procfs post-executable PID-generation recheck regression: PASS"
+
+# A PID can be reused after its own three observations while the scanner is
+# still walking later /proc entries. The completed inventory must take a
+# fourth, final generation snapshot before returning RUNNING.
+TEST_PROC_STAT_MODE=late-reused-after-scan
+TEST_PIDOF_MODE=false-negative
+printf '0\n' > "$TEST_PROC_STAT_READS_FILE"
+if ald_process_state; then
+  echo "FAIL: procfs candidate reused during the full scan was published" >&2
+  exit 1
+else
+  TEST_STATE_STATUS=$?
+fi
+[ "$TEST_STATE_STATUS" -eq 2 ] &&
+[ "$(command cat "$TEST_PROC_STAT_READS_FILE")" -eq 4 ] &&
+[ -z "$ald_process_pids" ] || {
+  echo "FAIL: post-scan PID-generation drift did not remain UNKNOWN" >&2
+  exit 1
+}
+echo "AliyunDrive procfs full-scan PID-generation revalidation regression: PASS"
+TEST_PROC_STAT_MODE=valid
+printf '0\n' > "$TEST_PROC_STAT_READS_FILE"
+
+# Validate the earlier PID again after a second same-binary candidate has
+# been scanned. A foreign-owner transition after the old per-PID checks must
+# invalidate the entire procfs-derived snapshot.
+TEST_PRIMARY_PROCESS_UID_MODE=foreign-after-third
+TEST_SECOND_EXE_IDENTITY_MODE=valid
+TEST_PIDOF_MODE=false-negative
+printf '0\n' > "$TEST_PRIMARY_PROCESS_UID_READS_FILE"
+if ald_process_state; then
+  echo "FAIL: procfs full-scan owner change was published as RUNNING" >&2
+  exit 1
+else
+  TEST_STATE_STATUS=$?
+fi
+test_primary_uid_reads=$(command cat "$TEST_PRIMARY_PROCESS_UID_READS_FILE") || exit 1
+[ "$TEST_STATE_STATUS" -eq 2 ] &&
+[ "$test_primary_uid_reads" -eq 4 ] &&
+[ "$ald_proc_exe_identities" = "12345:123456 23456:654321" ] &&
+[ -z "$ald_process_pids" ] || {
+  echo "FAIL: full-scan owner revalidation did not reject the earlier PID after scanning the later candidate" >&2
+  exit 1
+}
+echo "AliyunDrive procfs full-scan UID revalidation regression: PASS"
+TEST_PRIMARY_PROCESS_UID_MODE=inherit
+TEST_SECOND_EXE_IDENTITY_MODE=impostor
+printf '0\n' > "$TEST_PRIMARY_PROCESS_UID_READS_FILE"
+
 TEST_PROC_STAT_MODE=valid
 printf '0\n' > "$TEST_PROC_STAT_READS_FILE"
 

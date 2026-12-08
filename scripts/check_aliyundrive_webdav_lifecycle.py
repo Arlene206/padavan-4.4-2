@@ -296,6 +296,23 @@ require('pidof "$NAME"' in process_state and
         '$ald_pid:$ald_actual_starttime' in process_state and
         'return 2' in process_state,
         "procfs fallback must bind same-UID candidates to executable inode and stable starttime regardless of comm")
+require('for ald_proc_check_identity in $ald_proc_exe_identities; do' in proc_exe_scan and
+        'ald_proc_check_starttime=${ald_proc_check_identity#*:}' in proc_exe_scan and
+        'ald_proc_check_uid=$(stat -c %u "$ald_proc_check_dir" 2>/dev/null)' in proc_exe_scan and
+        'ald_proc_check_exe=$(stat -L -c \'%d:%i\' "$ald_proc_check_dir/exe" 2>/dev/null)' in proc_exe_scan and
+        '[ "$ald_proc_check_exe" = "$ald_proc_expected_exe" ] || return 2' in proc_exe_scan and
+        'ald_proc_check_final_exe=' in proc_exe_scan and
+        '[ "$ald_proc_check_final_exe" = "$ald_proc_check_exe" ] || return 2' in proc_exe_scan and
+        'ald_proc_exe_identities=$ald_proc_verified_identities' in proc_exe_scan and
+        proc_exe_scan.index('for ald_proc_check_identity in $ald_proc_exe_identities; do') >
+            proc_exe_scan.index('ald_proc_exe_identities="${ald_proc_exe_identities}${ald_proc_exe_identities:+ }$ald_proc_pid:$ald_proc_first_starttime"') and
+        proc_exe_scan.index('ald_proc_exe_identities=$ald_proc_verified_identities') <
+            proc_exe_scan.index('[ "$ald_proc_scan_entries" -gt 0 ] || return 2') and
+        'TEST_PROC_STAT_MODE=late-reused-after-scan' in test and
+        'TEST_PRIMARY_PROCESS_UID_MODE=foreign-after-third' in test and
+        'AliyunDrive procfs full-scan PID-generation revalidation regression: PASS' in test and
+        'AliyunDrive procfs full-scan UID revalidation regression: PASS' in test,
+        "procfs-only candidates must be revalidated after all later /proc entries have been scanned")
 require('ald_stat_line=$(cat "$ALD_PROC_ROOT/$ald_stat_pid/stat" 2>/dev/null) || return 1' in pid_starttime and
         'ald_stat_comm_tail=${ald_stat_line#"$ald_stat_pid ("}' in pid_starttime and
         'ald_stat_fields=${ald_stat_line##*) }' in pid_starttime and

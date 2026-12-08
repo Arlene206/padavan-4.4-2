@@ -1,5 +1,12 @@
 ## 2026-12-08 rolling-window rotation
 
+- [part-068.md](2026/12/part-068.md) — 100 complete records preserved verbatim in chronological order, from **2026-12-07 — DHCP option 249 precedence and checker alignment** through **2026-12-08 — Repair DHCP route checker whitespace contracts**; 110550 UTF-8 bytes; Git blob `bd0347eac091e0b8ddeb53927e90c716531f7c7c`.
+- The pre-rotation root contained 120 complete records (source blob `3a55f760b6cc5594a3617d34d6424193342824ca`). The oldest 100 were archived verbatim; the newest 20 remain in root `dev_log.md`.
+
+| `docs/dev-log/2026/12/part-068.md` | 100 | 2026-12-07 — DHCP option 249 precedence and checker alignment → 2026-12-08 — Repair DHCP route checker whitespace contracts | 110550 | `bd0347eac091e0b8ddeb53927e90c716531f7c7c` |
+
+## 2026-12-08 rolling-window rotation
+
 - [part-067.md](2026/12/part-067.md) — 100 complete records preserved verbatim in chronological order, from **2026-12-07 — Sync storage publication directories** through **2026-12-07 — Correct zerocd usage assertion after whitespace compaction**; 110716 UTF-8 bytes; Git blob `55e4c1934c727b5c2b2554fd32c000e2ee8a0aab`.
 - The pre-rotation root contained 120 complete records (source blob `d952ebb7ebfdb6505e2fe633efc1c7b9d5616628`). The oldest 100 were archived verbatim; the newest 20 remain in root `dev_log.md`.
 
