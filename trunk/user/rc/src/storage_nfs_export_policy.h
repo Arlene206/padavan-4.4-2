@@ -583,6 +583,17 @@ storage_nfs_export_may_start(int enabled, int export_status)
 	return enabled && export_status == 0;
 }
 
+/*
+ * Preserve the first operation errno across NFS diagnostics and lock release.
+ */
+static int
+storage_nfs_export_failure_errno(int operation_status, int operation_errno)
+{
+	if (operation_status == 0)
+		return 0;
+	return operation_errno > 0 ? operation_errno : EIO;
+}
+
 static int
 storage_nfs_start_status(int export_status, int command_status)
 {

@@ -2996,7 +2996,7 @@ stop_nfsd_locked(void)
 
 int stop_nfsd(void)
 {
-	int storage_lock, status;
+	int storage_lock, status, status_errno;
 
 	storage_lock = storage_operation_lock_acquire(file_lock);
 	if (storage_lock < 0) {
@@ -3004,8 +3004,12 @@ int stop_nfsd(void)
 		return -1;
 	}
 
+	errno = 0;
 	status = stop_nfsd_locked();
+	status_errno = storage_nfs_export_failure_errno(status, errno);
 	file_unlock(storage_lock);
+	if (status != 0)
+		errno = status_errno;
 	return status;
 }
 
@@ -3036,20 +3040,27 @@ run_nfsd_enabled_locked(int enabled)
 {
 	int export_status;
 	int command_status = -1;
+	int failure_errno;
 
 	if (!enabled)
 		return 0;
 
+	errno = 0;
 	export_status = write_nfsd_exports();
 	if (!storage_nfs_export_may_start(1, export_status)) {
+		failure_errno = storage_nfs_export_failure_errno(export_status, errno);
 		logmessage("Storage", "NFS start skipped because exports could not be generated safely");
+		errno = failure_errno;
 		return storage_nfs_start_status(export_status, command_status);
 	}
 
+	errno = 0;
 	command_status = eval("/usr/bin/nfsd.sh", "start");
-	if (command_status != 0)
+	if (command_status != 0) {
+		failure_errno = storage_nfs_export_failure_errno(command_status, errno);
 		logmessage("Storage", "NFS daemon start failed (status %d)", command_status);
-
+		errno = failure_errno;
+	}
 	return storage_nfs_start_status(export_status, command_status);
 }
 
@@ -3067,7 +3078,7 @@ run_nfsd_locked(void)
 int
 run_nfsd(void)
 {
-	int storage_lock, status;
+	int storage_lock, status, status_errno;
 
 	storage_lock = storage_operation_lock_acquire(file_lock);
 	if (storage_lock < 0) {
@@ -3075,8 +3086,12 @@ run_nfsd(void)
 		return -1;
 	}
 
+	errno = 0;
 	status = run_nfsd_locked();
+	status_errno = storage_nfs_export_failure_errno(status, errno);
 	file_unlock(storage_lock);
+	if (status != 0)
+		errno = status_errno;
 	return status;
 }
 
@@ -3085,20 +3100,27 @@ reload_nfsd_enabled_locked(int enabled)
 {
 	int export_status;
 	int command_status;
+	int failure_errno;
 
 	if (!enabled)
 		return 0;
 
+	errno = 0;
 	export_status = write_nfsd_exports();
 	if (!storage_nfs_export_may_start(1, export_status)) {
+		failure_errno = storage_nfs_export_failure_errno(export_status, errno);
 		logmessage("Storage", "NFS reload skipped because exports could not be generated safely");
+		errno = failure_errno;
 		return -1;
 	}
 
+	errno = 0;
 	command_status = eval("/usr/bin/nfsd.sh", "reload");
-	if (command_status != 0)
+	if (command_status != 0) {
+		failure_errno = storage_nfs_export_failure_errno(command_status, errno);
 		logmessage("Storage", "NFS daemon reload failed (status %d)", command_status);
-
+		errno = failure_errno;
+	}
 	return command_status == 0 ? 0 : -1;
 }
 
@@ -3116,7 +3138,7 @@ reload_nfsd_locked(void)
 int
 reload_nfsd(void)
 {
-	int storage_lock, status;
+	int storage_lock, status, status_errno;
 
 	storage_lock = storage_operation_lock_acquire(file_lock);
 	if (storage_lock < 0) {
@@ -3124,15 +3146,19 @@ reload_nfsd(void)
 		return -1;
 	}
 
+	errno = 0;
 	status = reload_nfsd_locked();
+	status_errno = storage_nfs_export_failure_errno(status, errno);
 	file_unlock(storage_lock);
+	if (status != 0)
+		errno = status_errno;
 	return status;
 }
 
 int restart_nfsd(void)
 {
 	int storage_lock, mount_count, status;
-	int nfsd_enabled, config_status;
+	int nfsd_enabled, config_status, operation_errno = 0;
 
 	/* Serialize inventory, stop and restart with safe storage removal. */
 	storage_lock = storage_operation_lock_acquire(file_lock);
@@ -3141,37 +3167,51 @@ int restart_nfsd(void)
 		return -1;
 	}
 
+	errno = 0;
 	config_status = nfsd_enabled_config_read(&nfsd_enabled);
 	if (config_status != 0) {
+		operation_errno = storage_nfs_export_failure_errno(-1, errno);
 		logmessage("Storage",
 			   "NFS restart aborted before stop because enable configuration is unreadable");
 		file_unlock(storage_lock);
+		errno = operation_errno;
 		return -1;
 	}
 
+	errno = 0;
 	mount_count = count_stor_mountpoint();
 	if (mount_count < 0) {
+		operation_errno = storage_nfs_export_failure_errno(-1, errno);
 		logmessage("Storage", "cannot determine mounted storage from %s during NFS restart; keeping NFS support running",
 			   PROC_MOUNTS_FILE);
 		file_unlock(storage_lock);
+		errno = operation_errno;
 		return -1;
 	}
 
-	if (stop_nfsd_locked() != 0) {
+	errno = 0;
+	status = stop_nfsd_locked();
+	if (status != 0) {
+		operation_errno = storage_nfs_export_failure_errno(status, errno);
 		logmessage("Storage", "NFS server stop failed; refusing restart or module unload");
 		file_unlock(storage_lock);
+		errno = operation_errno;
 		return -1;
 	}
 
 	if (nfsd_enabled && storage_mount_inventory_has_mounts(mount_count)) {
+		errno = 0;
 		if (service_wait_seconds(1) != 0) {
-			status = errno > 0 ? errno : EIO;
+			operation_errno = storage_nfs_export_failure_errno(-1, errno);
+			status = operation_errno;
 			logmessage("Storage", "NFS restart settling wait failed (status %d); refusing restart",
 				   status);
 			/* PID 1 only treats negative action_result as failure. */
 			status = service_wait_failure_status(status);
 		} else {
+			errno = 0;
 			status = run_nfsd_enabled_locked(nfsd_enabled);
+			operation_errno = storage_nfs_export_failure_errno(status, errno);
 		}
 	} else {
 		unload_nfsd();
@@ -3179,6 +3219,8 @@ int restart_nfsd(void)
 	}
 
 	file_unlock(storage_lock);
+	if (status != 0)
+		errno = operation_errno;
 	return status;
 }
 #endif

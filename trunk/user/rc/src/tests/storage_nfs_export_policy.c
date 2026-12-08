@@ -711,6 +711,12 @@ main(void)
 		assert(storage_nfs_enabled_status(1, 0, "1", NULL) == EINVAL);
 	}
 
+	/* Diagnostics and storage-lock close must not replace the operation errno. */
+	assert(storage_nfs_export_failure_errno(0, EACCES) == 0);
+	assert(storage_nfs_export_failure_errno(-1, EACCES) == EACCES);
+	assert(storage_nfs_export_failure_errno(17, EBADF) == EBADF);
+	assert(storage_nfs_export_failure_errno(-1, 0) == EIO);
+
 	/* RC callers must observe export-generation and daemon-start failures. */
 	assert(storage_nfs_start_status(0, 0) == 0);
 	assert(storage_nfs_start_status(-1, 0) == -1);

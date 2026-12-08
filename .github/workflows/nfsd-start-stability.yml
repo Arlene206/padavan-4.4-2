@@ -284,6 +284,36 @@ jobs:
           start_status = function_body(policy, "storage_nfs_start_status(")
           assert "export_status == 0 && command_status == 0" in start_status
 
+                    failure_errno_policy = function_body(policy, "storage_nfs_export_failure_errno(")
+          assert "operation_status == 0" in failure_errno_policy
+          assert "operation_errno > 0 ? operation_errno : EIO" in failure_errno_policy
+
+          for signature, operation in (
+              ("stop_nfsd(void)", "stop_nfsd_locked()"),
+              ("run_nfsd(void)", "run_nfsd_locked()"),
+              ("reload_nfsd(void)", "reload_nfsd_locked()"),
+          ):
+              wrapper = function_body(service, signature)
+              capture = wrapper.index("storage_nfs_export_failure_errno(status, errno)")
+              unlock = wrapper.index("file_unlock(storage_lock)")
+              restore = wrapper.index("errno = status_errno;")
+              assert wrapper.index(operation) < capture < unlock < restore
+
+          for signature in ("run_nfsd_enabled_locked(int enabled)", "reload_nfsd_enabled_locked(int enabled)"):
+              helper = function_body(service, signature)
+              capture = helper.index("storage_nfs_export_failure_errno(export_status, errno)")
+              assert capture < helper.index("logmessage(")
+              assert "errno = failure_errno;" in helper
+              assert "storage_nfs_export_failure_errno(command_status, errno)" in helper
+
+          restart_nfsd = function_body(service, "restart_nfsd(void)")
+          assert restart_nfsd.count("storage_nfs_export_failure_errno(") >= 5
+          assert restart_nfsd.count("file_unlock(storage_lock)") >= 4
+          assert "storage_nfs_export_failure_errno(-1, errno)" in restart_nfsd
+          assert "storage_nfs_export_failure_errno(status, errno)" in restart_nfsd
+          assert restart_nfsd.rindex("file_unlock(storage_lock)") < restart_nfsd.rindex("errno = operation_errno;")
+          assert "storage_nfs_export_failure_errno" in policy_test
+
           reload_enabled = function_body(service, "reload_nfsd_enabled_locked(int enabled)")
           assert "if (!enabled)" in reload_enabled
           assert 'command_status = eval("/usr/bin/nfsd.sh", "reload");' in reload_enabled

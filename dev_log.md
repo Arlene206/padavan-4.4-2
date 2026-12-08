@@ -1,3 +1,11 @@
+## 2026-12-07 — Preserve NFS operation errno across storage-lock cleanup
+
+- Public NFS stop/start/reload/restart wrappers released the shared storage lock after failure without preserving operation errno. Lock-release cleanup and diagnostic logging could replace the actual NVRAM, exports, mount-inventory or daemon error returned to RC callers. The start/reload helpers also logged failed exports/daemon commands before restoring errno.
+- Added a tested errno-normalization policy (EIO fallback), snapshots before diagnostics and storage-lock release, and restore-before-return handling for all four public wrappers and inner start/reload helpers. The NFS workflow enforces caller error-capture/log/unlock/restore ordering.
+- No local compiler is available in this connector-only session. Exact-head NFS GNU89/IPv4/IPv6 tests, shell lifecycle regression, Process/USB caller gates and XY-C1 Build/TRX/artifact checks are pending; physical-router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Refresh cross-session handoff after verified service fixes
 
 - Refreshed the handoff checkpoint from stale main `547278c` to exact main `068f326cc65c77a9c18fcfccd134c2bf5287447b`. Added the verified ZeroTier, AdGuardHome, Samba and Optware slices and corrected exact-head host CI outcomes.
@@ -8,15 +16,14 @@
 ## 2026-12-07 — Align storage caller graph with atomic Optware defaults
 
 - Exact USB storage run #47955869486 on `78d7c4aba05ec26195b29e62b6fc78a828440158` passed the preceding storage checks, then the whole-caller-graph contract failed on two obsolete assertions requiring the removed pathname prechecks for `/opt/etc/profile` and `authorized_keys`.
-- Replaced those assertions with checks for the exclusive staged default publisher, mode 0600 for `authorized_keys`, and absence of the old direct redirection/copy/chmod paths. The independent Process checker correction is committed separately.
-- Exact-head USB storage rerun required.
+- Replaced those assertions with checks for the exclusive staged default publisher, mode 0600 for `authorized_keys`, and absence of the old direct redirection/copy/chmod paths. Exact USB storage run #47956780471 on `068f326cc65c77a9c18fcfccd134c2bf5287447b` passed the entire job, including target BusyBox ash and whole caller-graph checks.
 
 ---
 
 ## 2026-12-07 — Correct Samba errno contract checker argument spelling
 
 - Exact Samba run #47956529544 on `e90a47a985f7c3e9250cf65115261c5d269c528d` passed the GNU89 transaction regression and the earlier source gates, then the new first-error checker failed because its compact-call expectation omitted the underscore in `release_status`.
-- Corrected only the checker token to match the production call. The implementation and regression behavior are unchanged; exact-head rerun required.
+- Corrected only the checker token to match the production call. Samba run #47956731475 on validation descendant `ae5b833cc62612fd5acb698a987f498ad37c2dd2` passed all steps, including the GNU89/Werror transaction test and first-error source contract.
 
 ---
 
@@ -25,7 +32,7 @@
 - Source review found that a failed close of the Samba transaction-lock descriptor could overwrite an earlier WINS or full Samba startup error before the shared account-lock cleanup captured `errno`.
 - Added a tested status-merging policy: an operation error wins over later cleanup errors; a lock-release error is returned only when the operation succeeded; missing errno values normalize to EIO. Both `start_wins()` and `run_samba()` now snapshot the operation errno at their cleanup boundary and restore the merged result after diagnostics and lock release.
 - Added GNU89 regression cases for primary-error precedence, errno-less failures, cleanup-only failure and success. The Samba durability checker now requires both caller ordering contracts.
-- No local toolchain/compiler is available in this connector-only session; exact-head Samba Actions and XY-C1 firmware Build/TRX/artifact checks are required. Physical-router L4 remains unverified.
+- Samba run #47956731475 passed all steps on validation descendant `ae5b833cc62612fd5acb698a987f498ad37c2dd2`; its GNU89/Werror test compiled and executed the errno-precedence cases. XY-C1 #47956529551 on production-source SHA `e90a47a985f7c3e9250cf65115261c5d269c528d` reached Build XY-C1 and remained in progress at last check, with TRX/artifact pending. No local compiler or physical-router L4 is claimed.
 
 ---
 
@@ -42,7 +49,7 @@
 - The root Optware mount script still validated `/opt/etc/profile` and then used `cat >` to create it, leaving a check-to-redirection race where a symlink swapped into the leaf could redirect a root write. The same caller validated `authorized_keys`, then used `cp -f` followed by a separate `chmod`, exposing a truncate-through-link window and a non-atomic publication.
 - Both defaults now use `optware_lifecycle_create_default_file`, which stages on the Optware filesystem and publishes with exclusive no-overwrite semantics. The helper accepts mode 600 for SSH credentials; existing regular user files remain untouched and unsafe leaf types fail closed.
 - Extended the helper regression to assert owner-only mode 600 and the content of a staged credential file. Extended the Optware security checker to reject the old direct profile redirection/authorized_keys copy patterns and require the hardened call sites.
-- Parent main: `6322ff9a63a14824d48c538aa9243e8606976bc6`. Exact-head Process workflow pending.
+- Parent main: `6322ff9a63a14824d48c538aa9243e8606976bc6`. Process inventory run #47956529559 and USB storage/BusyBox ash run #47956780471 passed the updated helper/caller regressions.
 
 ---
 
