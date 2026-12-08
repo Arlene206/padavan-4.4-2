@@ -8,6 +8,7 @@ POLICY = (SRC / "dhcp_lease_policy.h").read_text()
 TEST = (SRC / "tests/dhcp_lease_policy.c").read_text()
 LAN = (SRC / "net_lan.c").read_text()
 WAN = (SRC / "net_wan.c").read_text()
+NET = (SRC / "net.c").read_text()
 ENDPOINT = (SRC / "wan_ipv4_endpoint_policy.h").read_text()
 DHCP_CLIENT = (ROOT / "trunk/user/busybox/busybox-1.24.x/networking/udhcp/dhcpc.c").read_text()
 
@@ -98,6 +99,11 @@ def main() -> None:
     assert "dhcp_lease_route_destination_normalize(" in route_control
     assert "dhcp_lease_classless_route_next_hop_is_valid(gateway,(unsignedint)parsed_bits)" in route_control
     assert "dhcp_route_add_owned(owner,ifname,metric,route_destination,gateway,netmask)" in route_control
+    route_manip = compact(body(NET, "route_manip("))
+    # A zero next hop means a directly connected route: pin it to the interface
+    # without setting RTF_GATEWAY, rather than treating it as a router address.
+    assert "if(sin_addr(&rt.rt_gateway).s_addr)rt.rt_flags|=RTF_GATEWAY;" in route_manip
+    assert "rt.rt_dev=ifname;" in route_manip
 
     request_builder = compact(body(DHCP_CLIENT, "static void add_client_options("))
     assert "#define DHCP_OPTION_CLASSLESS_STATIC_ROUTES    0x79U" in DHCP_CLIENT
