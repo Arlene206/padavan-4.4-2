@@ -21,6 +21,9 @@ PS = (BB / "procps/ps.c").read_text()
 PSTREE = (BB / "procps/pstree.c").read_text()
 TOP = (BB / "procps/top.c").read_text()
 MDEV = (BB / "util-linux/mdev.c").read_text()
+FUSER = (BB / "procps/fuser.c").read_text()
+FUSER_POLICY = (BB / "include/fuser_scan_policy.h").read_text()
+FUSER_TEST = (BB / "libbb/tests/fuser_scan_policy.c").read_text()
 
 
 def require(condition: bool, message: str) -> None:
@@ -225,4 +228,33 @@ for path in direct_scan_paths:
     require(quoted in push_paths and quoted in pr_paths,
             f"push and pull_request filters must include {path}")
 
-print("BusyBox procps PID-list and direct scanner error propagation contract: PASS")
+
+# fuser must reject incomplete /proc traversals before any signal is sent.
+fuser_scan = body(FUSER, "static enum fuser_scan_result scan_recursive(")
+require("errno = 0;" in fuser_scan and "d_ent = readdir(d);" in fuser_scan and
+        "FUSER_SCAN_ERROR" in fuser_scan,
+        "fuser must detect and propagate incomplete directory enumeration")
+require("errno != ENOENT && errno != ESRCH" in fuser_scan,
+        "fuser must distinguish vanished procfs entries from permission/I/O failures")
+fuser_pid_case = fuser_scan[fuser_scan.index("case PROC_DIR:"):
+                            fuser_scan.index("case PROC_DIR_LINKS:")]
+require("remember_pid(pid);" in fuser_pid_case and
+        "kill(" not in fuser_pid_case and "printf(" not in fuser_pid_case,
+        "fuser must stage matches without signalling or printing during traversal")
+fuser_main = body(FUSER, "int fuser_main(")
+fuser_error = fuser_main.index("if (scan_result == FUSER_SCAN_ERROR)")
+fuser_commit = fuser_main.index("if (fuser_scan_may_signal(scan_result))")
+fuser_kill = fuser_main.index("kill(G.matched_pids[i]", fuser_commit)
+require(fuser_error < fuser_commit < fuser_kill and
+        "process scan incomplete; no processes signalled" in fuser_main,
+        "fuser must reject an incomplete inventory before its signal/print phase")
+for token in ("FUSER_SCAN_ERROR = -1", "FUSER_SCAN_EMPTY = 0",
+              "FUSER_SCAN_MATCH = 1", "return FUSER_SCAN_ERROR;",
+              "result == FUSER_SCAN_MATCH"):
+    require(token in FUSER_POLICY, f"fuser policy must retain {token}")
+require("test_errors_override_partial_matches" in FUSER_TEST and
+        "test_signals_require_complete_positive_inventory" in FUSER_TEST and
+        "fuser_scan_result_merge(FUSER_SCAN_MATCH, FUSER_SCAN_ERROR)" in FUSER_TEST,
+        "fuser policy regression must cover partial matches followed by errors")
+
+print("BusyBox procps PID-list, direct scanner and fuser fail-closed contract: PASS")

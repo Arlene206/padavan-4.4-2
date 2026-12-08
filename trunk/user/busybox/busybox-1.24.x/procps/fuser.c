@@ -18,6 +18,7 @@
 //usage:     "\n	-SIGNAL	Signal to send (default: KILL)"
 
 #include "libbb.h"
+#include "fuser_scan_policy.h"
 
 #define MAX_LINE 255
 
@@ -42,11 +43,15 @@ struct globals {
 	inode_list *inode_list_head;
 	smallint kill_failed;
 	int killsig;
+	int scan_failed;
+	pid_t *matched_pids;
+	unsigned int matched_pid_count;
 } FIX_ALIASING;
 #define G (*(struct globals*)&bb_common_bufsiz1)
 #define INIT_G() do { \
 	G.mypid = getpid(); \
 	G.killsig = SIGKILL; \
+	G.matched_pids = xzalloc(sizeof(*G.matched_pids)); \
 } while (0)
 
 static void add_inode(const struct stat *st)
@@ -83,6 +88,12 @@ static smallint search_dev_inode(const struct stat *st)
 	return 0;
 }
 
+static void remember_pid(pid_t pid)
+{
+	G.matched_pids = xrealloc_vector(G.matched_pids, 2, G.matched_pid_count);
+	G.matched_pids[G.matched_pid_count++] = pid;
+}
+
 enum {
 	PROC_NET = 0,
 	PROC_DIR,
@@ -90,33 +101,36 @@ enum {
 	PROC_SUBDIR_LINKS,
 };
 
-static smallint scan_proc_net_or_maps(const char *path, unsigned port)
+static enum fuser_scan_result
+scan_proc_net_or_maps(const char *path, unsigned port)
 {
 	FILE *f;
 	char line[MAX_LINE + 1], addr[68];
 	int major, minor, r;
 	long long uint64_inode;
 	unsigned tmp_port;
-	smallint retval;
+	enum fuser_scan_result retval;
 	struct stat statbuf;
 	const char *fmt;
 	void *fag, *sag;
 
 	f = fopen_for_read(path);
-	if (!f)
-		return 0;
+	if (!f) {
+		if (G.recursion_depth != PROC_NET &&
+		    (errno == ENOENT || errno == ESRCH))
+			return FUSER_SCAN_EMPTY;
+		return FUSER_SCAN_ERROR;
+	}
 
 	if (G.recursion_depth == PROC_NET) {
 		int fd;
 
-		/* find socket dev */
 		statbuf.st_dev = 0;
 		fd = socket(AF_INET, SOCK_DGRAM, 0);
 		if (fd >= 0) {
 			fstat(fd, &statbuf);
 			close(fd);
 		}
-
 		fmt = "%*d: %64[0-9A-Fa-f]:%x %*x:%*x %*x "
 			"%*x:%*x %*x:%*x %*x %*d %*d %llu";
 		fag = addr;
@@ -127,12 +141,11 @@ static smallint scan_proc_net_or_maps(const char *path, unsigned port)
 		sag = &minor;
 	}
 
-	retval = 0;
+	retval = FUSER_SCAN_EMPTY;
 	while (fgets(line, MAX_LINE, f)) {
 		r = sscanf(line, fmt, fag, sag, &uint64_inode);
 		if (r != 3)
 			continue;
-
 		statbuf.st_ino = uint64_inode;
 		if (G.recursion_depth == PROC_NET) {
 			r = strlen(addr);
@@ -142,62 +155,69 @@ static smallint scan_proc_net_or_maps(const char *path, unsigned port)
 				continue;
 			if (tmp_port == port)
 				add_inode(&statbuf);
-		} else {
-			if (major != 0 && minor != 0 && statbuf.st_ino != 0) {
-				statbuf.st_dev = makedev(major, minor);
-				retval = search_dev_inode(&statbuf);
-				if (retval)
-					break;
-			}
+		} else if (major != 0 && minor != 0 && statbuf.st_ino != 0) {
+			statbuf.st_dev = makedev(major, minor);
+			retval = fuser_scan_result_merge(
+				retval, search_dev_inode(&statbuf)
+					? FUSER_SCAN_MATCH : FUSER_SCAN_EMPTY);
+			if (retval == FUSER_SCAN_MATCH)
+				break;
 		}
 	}
+	if (ferror(f) && retval != FUSER_SCAN_MATCH)
+		retval = FUSER_SCAN_ERROR;
 	fclose(f);
-
 	return retval;
 }
 
-static smallint scan_recursive(const char *path)
+static enum fuser_scan_result scan_recursive(const char *path)
 {
 	DIR *d;
 	struct dirent *d_ent;
-	smallint stop_scan;
-	smallint retval;
+	int stop_scan = 0;
+	enum fuser_scan_result retval = FUSER_SCAN_EMPTY;
 
 	d = opendir(path);
-	if (d == NULL)
-		return 0;
+	if (d == NULL) {
+		if (G.recursion_depth != PROC_NET &&
+		    (errno == ENOENT || errno == ESRCH || errno == ENOTDIR))
+			return FUSER_SCAN_EMPTY;
+		return FUSER_SCAN_ERROR;
+	}
 
 	G.recursion_depth++;
-	retval = 0;
-	stop_scan = 0;
-	while (!stop_scan && (d_ent = readdir(d)) != NULL) {
+	while (!stop_scan) {
 		struct stat statbuf;
 		pid_t pid;
 		char *subpath;
+		enum fuser_scan_result child_result;
 
+		errno = 0;
+		d_ent = readdir(d);
+		if (d_ent == NULL) {
+			if (errno != 0)
+				retval = fuser_scan_result_merge(retval, FUSER_SCAN_ERROR);
+			break;
+		}
 		subpath = concat_subpath_file(path, d_ent->d_name);
 		if (subpath == NULL)
-			continue; /* . or .. */
+			continue;
 
 		switch (G.recursion_depth) {
 		case PROC_DIR:
 			pid = (pid_t)bb_strtou(d_ent->d_name, NULL, 10);
-			if (errno != 0
-			 || pid == G.mypid
-			/* "this PID doesn't use specified FILEs or PORT/PROTO": */
-			 || scan_recursive(subpath) == 0
-			) {
+			if (errno != 0 || pid == G.mypid)
+				break;
+			/* Defer all actions until the /proc inventory is complete. */
+			child_result = scan_recursive(subpath);
+			if (child_result == FUSER_SCAN_ERROR) {
+				retval = fuser_scan_result_merge(retval, child_result);
 				break;
 			}
-			if (option_mask32 & OPT_KILL) {
-				if (kill(pid, G.killsig) != 0) {
-					bb_perror_msg("kill pid %s", d_ent->d_name);
-					G.kill_failed = 1;
-				}
+			if (child_result == FUSER_SCAN_MATCH) {
+				remember_pid(pid);
+				retval = fuser_scan_result_merge(retval, child_result);
 			}
-			if (!(option_mask32 & OPT_SILENT))
-				printf("%s ", d_ent->d_name);
-			retval = 1;
 			break;
 
 		case PROC_DIR_LINKS:
@@ -226,25 +246,31 @@ static smallint scan_recursive(const char *path)
 			case FD_DIR_LINKS:
 			case LIB_DIR_LINKS:
 			case MMAP_DIR_LINKS:
-				stop_scan = scan_recursive(subpath);
-				if (stop_scan)
-					retval = stop_scan;
+				child_result = scan_recursive(subpath);
+				retval = fuser_scan_result_merge(retval, child_result);
+				stop_scan = child_result != FUSER_SCAN_EMPTY;
 				break;
 			case MAPS:
-				stop_scan = scan_proc_net_or_maps(subpath, 0);
-				if (stop_scan)
-					retval = stop_scan;
+				child_result = scan_proc_net_or_maps(subpath, 0);
+				retval = fuser_scan_result_merge(retval, child_result);
+				stop_scan = child_result != FUSER_SCAN_EMPTY;
+				break;
 			default:
 				break;
 			}
 			break;
 		case PROC_SUBDIR_LINKS:
   scan_link:
-			if (stat(subpath, &statbuf) < 0)
+			if (stat(subpath, &statbuf) < 0) {
+				if (errno != ENOENT && errno != ESRCH)
+					retval = fuser_scan_result_merge(retval, FUSER_SCAN_ERROR);
 				break;
-			stop_scan = search_dev_inode(&statbuf);
-			if (stop_scan)
-				retval = stop_scan;
+			}
+			if (search_dev_inode(&statbuf)) {
+				retval = fuser_scan_result_merge(retval, FUSER_SCAN_MATCH);
+				stop_scan = 1;
+			}
+			break;
 		default:
 			break;
 		}
@@ -259,6 +285,8 @@ int fuser_main(int argc, char **argv) MAIN_EXTERNALLY_VISIBLE;
 int fuser_main(int argc UNUSED_PARAM, char **argv)
 {
 	char **pp;
+	unsigned int i;
+	enum fuser_scan_result scan_result;
 
 	INIT_G();
 
@@ -301,7 +329,8 @@ int fuser_main(int argc UNUSED_PARAM, char **argv)
 		 && access(path, R_OK) == 0
 		) {
 			/* PORT/PROTO */
-			scan_proc_net_or_maps(path, port);
+			if (scan_proc_net_or_maps(path, port) == FUSER_SCAN_ERROR)
+				G.scan_failed = 1;
 		} else {
 			/* FILE */
 			struct stat statbuf;
@@ -311,11 +340,32 @@ int fuser_main(int argc UNUSED_PARAM, char **argv)
 		pp++;
 	}
 
-	if (scan_recursive("/proc")) {
+	scan_result = scan_recursive("/proc");
+	if (G.scan_failed)
+		scan_result = FUSER_SCAN_ERROR;
+	if (scan_result == FUSER_SCAN_ERROR) {
+		bb_error_msg("process scan incomplete; no processes signalled");
+		free(G.matched_pids);
+		return EXIT_FAILURE;
+	}
+
+	if (fuser_scan_may_signal(scan_result)) {
+		for (i = 0; i < G.matched_pid_count; i++) {
+			if (option_mask32 & OPT_KILL) {
+				if (kill(G.matched_pids[i], G.killsig) != 0) {
+					bb_perror_msg("kill pid %d", (int)G.matched_pids[i]);
+					G.kill_failed = 1;
+				}
+			}
+			if (!(option_mask32 & OPT_SILENT))
+				printf("%d ", (int)G.matched_pids[i]);
+		}
 		if (!(option_mask32 & OPT_SILENT))
 			bb_putchar('\n');
+		free(G.matched_pids);
 		return G.kill_failed;
 	}
 
+	free(G.matched_pids);
 	return EXIT_FAILURE;
 }
