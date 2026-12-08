@@ -271,7 +271,7 @@ service_all = body(dispatch, "void Service_all(")
 service_all_compact = "".join(service_all.split())
 require("Server_active(Queue_lock_file_DYN)" in service_all_compact and
         "if(server_pid!=0)" in service_all_compact and
-        "queueowneridentityisunknown;skippingstartup" in service_all_compact.replace(/[^a-zA-Z0-9;]/g, "").toLowerCase() and
+        "queue owner identity is unknown; skipping startup" in service_all and
         "Checkread(" not in service_all and
         "Read_pid(" not in service_all and
         "kill(" not in service_all,
