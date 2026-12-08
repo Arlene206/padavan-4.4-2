@@ -2293,9 +2293,12 @@ jobs:
           assert 'case "$_optware_path_component" in' in opt_lock
           assert 'optware_lifecycle_validate_opt_path /opt "$optware_dir" directory' in opt_mount
           assert "mkdir -p /opt/" not in opt_mount
-          assert 'optware_lifecycle_validate_opt_path /opt /opt/etc/profile file' in opt_mount
+          assert 'optware_lifecycle_create_default_file /opt /opt/etc/profile 644 <<EOF' in opt_mount
+          assert 'cat > /opt/etc/profile' not in opt_mount
           assert 'optware_lifecycle_validate_opt_path /opt /opt/.swap file' in opt_mount
-          assert 'optware_lifecycle_validate_opt_path /opt /opt/home/admin/.ssh/authorized_keys file' in opt_mount
+          assert 'optware_lifecycle_create_default_file /opt /opt/home/admin/.ssh/authorized_keys 600 < /etc/storage/authorized_keys' in opt_mount
+          assert 'cp -f /etc/storage/authorized_keys /opt/home/admin/.ssh/authorized_keys' not in opt_mount
+          assert 'chmod 600 /opt/home/admin/.ssh/authorized_keys' not in opt_mount
           # Callers use the checked atomic publisher; the shared helper validates
           # every path component before it writes and publishes a default hook.
           for optware_file in ("system_init_d", "iptables_script", "wps_script", "lph_script"):

@@ -1,3 +1,11 @@
+## 2026-12-07 — Align storage caller graph with atomic Optware defaults
+
+- Exact USB storage run #47955869486 on `78d7c4aba05ec26195b29e62b6fc78a828440158` passed the preceding storage checks, then the whole-caller-graph contract failed on two obsolete assertions requiring the removed pathname prechecks for `/opt/etc/profile` and `authorized_keys`.
+- Replaced those assertions with checks for the exclusive staged default publisher, mode 0600 for `authorized_keys`, and absence of the old direct redirection/copy/chmod paths. The independent Process checker correction is committed separately.
+- Exact-head USB storage rerun required.
+
+---
+
 ## 2026-12-07 — Correct Samba errno contract checker argument spelling
 
 - Exact Samba run #47956529544 on `e90a47a985f7c3e9250cf65115261c5d269c528d` passed the GNU89 transaction regression and the earlier source gates, then the new first-error checker failed because its compact-call expectation omitted the underscore in `release_status`.
