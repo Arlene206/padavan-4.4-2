@@ -2,18 +2,17 @@
 
 ## Current repository state
 
-- Live main at correction start: d68582d569b5992a5e0efcadde21cf477fc1d31c. Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains unchanged at 72f4f157a084f8184b9597ca5bf334b8080e5807.
-- start-stop-daemon -x and --name identity policy C regressions both compiled and passed under GNU89/ASan/UBSan on d68582d; the process lifecycle inventory #48183381945 also passed.
-- Exact-head BusyBox run #48183382086 failed only in the static source checker: it incorrectly required pid_is_name() to contain the procfs metadata classifier inline. The new implementation correctly delegates parsing/error classification to start_stop_daemon_read_comm() and propagates its status; update the checker to assert the delegated contract instead. All preceding sanitizer regressions passed.
-- AI handoff documentation #48183382003 and workflow-size guard #48183381962 passed; the active REFACTOR_ROADMAP.md is below its 128 KiB hard limit.
-- XY-C1 #48183381977 on d68582d passed firmware detector and input checks; Build XY-C1 was in progress at last poll, TRX verification/artifact upload pending. Firefly L3 is NOT VERIFIED.
+- Live main at slice start: 1ae300cbe9b79cca737062a907db9ed2936445e2. Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains unchanged at 72f4f157a084f8184b9597ca5bf334b8080e5807.
+- BusyBox --exec and --name snapshot policy C tests and the corrected delegated metadata source contract passed exact-head GNU89/ASan/UBSan run #48183808502. AI handoff documentation #48183808431, HTTPD, MiniUPnP UDP/NFQUEUE/select and 802.1x workflows passed on this SHA.
+- On d68582d, XY-C1 #48183381977 had passed detector/input checks and remained in Build XY-C1; TRX/artifact were pending at last poll. Firefly L3 is NOT VERIFIED.
+- Process-lifecycle review found find_pid_by_name() still returned PID-only candidates from its initial procps_scan. Since execve() preserves PID/start_time but can change comm and argv, this slice stages PID/start_time and revalidates each name predicate before returning a PID list.
 - Physical-router L4 remains NOT VERIFIED.
 
-## Active task — Align BusyBox --name source contract with delegated metadata reader
+## Active task — Revalidate find_pid_by_name candidates before returning PIDs
 
-- Parent main: d68582d569b5992a5e0efcadde21cf477fc1d31c. Exact-head host test binaries for both --exec and --name snapshot policies passed GNU89/ASan/UBSan, but the checker assumed pid_is_name() contained an inline call to start_stop_daemon_pid_metadata_result().
-- Correct the checker to validate start_stop_daemon_read_comm() as the metadata/error-classification helper and require pid_is_name() to propagate its 0/-1 status. Keep pid_is_user()'s existing inline contract unchanged.
-- Next: verify the corrected checker and both sanitizer tests on the new exact SHA; poll XY-C1 Build/TRX/artifact for d68582d and then the correction SHA if the workflow reruns.
+- Parent main: 1ae300cbe9b79cca737062a907db9ed2936445e2. The new flow requests PSSCAN_START_TIME, stages matching PID generations, completes the enumeration before doing additional procfs reads, then calls procps_pid_name_matches() for each candidate.
+- A changed/reused/nonmatching candidate is omitted; a hard metadata error makes the scan fail atomically with NULL rather than returning a partial list. The existing PID-list API contract remains intact.
+- The host source checker now asserts staging, scan completion, per-candidate revalidation and append ordering. Next: verify exact-head BusyBox GNU89/ASan/UBSan and Process inventory Actions, then inspect XY-C1 Build/TRX/artifact on the new production SHA.
 
 
 ## Active task — Validate PoPToP signal-pipe descriptor setup
@@ -374,6 +373,6 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 Recover once, then continue the same authorized engineering task across conversations. Use one atomic main commit per logical slice: create all blobs, one complete tree and one commit, then update main with a non-forced expected-SHA compare-and-swap. Inspect exact-head Actions, continue independent tasks while checks are pending, and finish a safe slice before context exhaustion. Before context exhaustion, leave an accurate first action and verification record. Do not ask the user what to do next.
 ## Exact first action for the next GPT
 
-1. Refresh refs/heads/main; verify exact-head BusyBox procps source contract plus both --exec/--name GNU89/ASan/UBSan tests after the checker correction.
-2. Poll XY-C1 #48183381977 on d68582d for Build XY-C1, TRX verification and artifact upload; require all three PASS on the same SHA before any Firefly L3 claim.
-3. Continue the next source-backed lifecycle issue while independent Actions are pending. Preserve the frozen backup and use complete-tree commits with non-forced expected-SHA updates. Physical-router L4 remains NOT VERIFIED.
+1. Refresh refs/heads/main; inspect exact-head BusyBox procps source contract and host tests for find_pid_by_name generation staging/revalidation.
+2. Inspect Process lifecycle inventory and XY-C1 for the new production SHA; require Build XY-C1, TRX verification and artifact upload PASS on one exact SHA before any L3 claim.
+3. Continue the next source-backed process/lifecycle task while independent Actions are pending. Preserve the frozen backup and use complete-tree atomic commits with non-forced expected-SHA updates. Physical-router L4 remains NOT VERIFIED.

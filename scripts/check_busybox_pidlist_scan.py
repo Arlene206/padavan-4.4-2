@@ -72,9 +72,19 @@ SSDD_NAME_TEST = (BB / "libbb/tests/start_stop_daemon_name_policy.c").read_text(
 
 find_pid = body(FIND_PID, "pid_t* FAST_FUNC find_pid_by_name(")
 name_matcher = body(FIND_PID, "int FAST_FUNC procps_status_matches_name(")
-require("procps_status_matches_name(p, procName)" in find_pid and
-        "if (errno != 0)" in find_pid and "return NULL;" in find_pid,
-        "find_pid_by_name must preserve NULL for an incomplete procfs scan")
+find_scan = find_pid.index("while ((p = procps_scan(")
+find_stage_pid = find_pid.index("pending[pending_count].pid = p->pid", find_scan)
+find_stage_generation = find_pid.index("pending[pending_count].start_time = p->start_time", find_stage_pid)
+find_scan_complete = find_pid.index("if (errno != 0)", find_stage_generation)
+find_revalidate = find_pid.index("procps_pid_name_matches(", find_scan_complete)
+find_revalidate_error = find_pid.index("if (status < 0)", find_revalidate)
+find_append = find_pid.index("pidList[matched_count++] = pending[i].pid", find_revalidate_error)
+require("PSSCAN_START_TIME" in find_pid and
+        "procps_status_matches_name(p, procName)" in find_pid and
+        find_scan < find_stage_pid < find_stage_generation < find_scan_complete <
+        find_revalidate < find_revalidate_error < find_append and
+        "free(pending);" in find_pid and "return NULL;" in find_pid,
+        "find_pid_by_name must stage PID generations, finish the full scan and revalidate each name before returning any PID")
 require("comm_match(p, procName)" in name_matcher and
         "bb_basename(p->argv0)" in name_matcher,
         "the shared process-name matcher must preserve comm and argv0 matching semantics")

@@ -1,3 +1,12 @@
+## 2026-12-08 — Revalidate find_pid_by_name candidates before returning PIDs
+
+- Parent main: 1ae300cbe9b79cca737062a907db9ed2936445e2. Exact-head BusyBox run #48183808502 passed the --exec and --name GNU89/ASan/UBSan tests and the corrected delegated metadata source contract. AI docs #48183808431 plus HTTPD, MiniUPnP UDP/NFQUEUE/select and 802.1x checks passed.
+- find_pid_by_name() still returned PID-only matches from the initial procps_scan(). Because execve() preserves PID/start_time while changing comm/argv, a candidate could stop matching before the PID list was returned. It now stages PID/start_time, completes the enumeration, and revalidates each candidate with procps_pid_name_matches() before appending it.
+- Incomplete initial scans or hard revalidation errors preserve the all-or-nothing NULL result; vanished, reused or no-longer-matching candidates are omitted. Updated the static contract to require full-scan completion before per-candidate revalidation.
+- Exact-head host/Process inventory/XY-C1 validation pending. No target Build/TRX/L3 or hardware L4 is claimed.
+
+---
+
 ## 2026-12-08 — Accept delegated comm metadata classification in BusyBox checker
 
 - Parent main: d68582d569b5992a5e0efcadde21cf477fc1d31c. Exact-head BusyBox run #48183382086 compiled and passed both start-stop-daemon --exec and --name snapshot policy tests under GNU89/ASan/UBSan, then failed only at the source-checker assertion for pid_is_name().

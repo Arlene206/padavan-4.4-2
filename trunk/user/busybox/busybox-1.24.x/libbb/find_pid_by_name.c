@@ -404,25 +404,56 @@ int FAST_FUNC procps_status_matches_name(const procps_status_t *p,
  *
  * Modified by Vladimir Oleynik for use with libbb/procps.c
  */
+struct procps_pid_candidate {
+	pid_t pid;
+	unsigned long start_time;
+};
+
 pid_t* FAST_FUNC find_pid_by_name(const char *procName)
 {
+	struct procps_pid_candidate *pending = NULL;
 	pid_t* pidList;
-	int i = 0;
 	procps_status_t* p = NULL;
+	int pending_count = 0;
+	int matched_count = 0;
+	int i, status;
 
-	pidList = xzalloc(sizeof(*pidList));
-	while ((p = procps_scan(p, PSSCAN_PID|PSSCAN_COMM|PSSCAN_ARGVN))) {
+	/*
+	 * Enumeration results are only candidates: execve() preserves PID and
+	 * start_time while changing comm/argv. Stage the generation so we can
+	 * re-read the name predicate before returning a PID to callers.
+	 */
+	while ((p = procps_scan(p,
+			PSSCAN_PID|PSSCAN_COMM|PSSCAN_ARGVN|PSSCAN_START_TIME))) {
 		if (procps_status_matches_name(p, procName)) {
-			pidList = xrealloc_vector(pidList, 2, i);
-			pidList[i++] = p->pid;
+			pending = xrealloc_vector(pending, 2, pending_count);
+			pending[pending_count].pid = p->pid;
+			pending[pending_count].start_time = p->start_time;
+			pending_count++;
 		}
 	}
 
 	if (errno != 0) {
-		free(pidList);
+		free(pending);
 		return NULL;
 	}
-	pidList[i] = 0;
+
+	pidList = xzalloc(sizeof(*pidList));
+	for (i = 0; i < pending_count; i++) {
+		status = procps_pid_name_matches(
+			pending[i].pid, pending[i].start_time, procName);
+		if (status < 0) {
+			free(pending);
+			free(pidList);
+			return NULL;
+		}
+		if (status > 0) {
+			pidList = xrealloc_vector(pidList, 2, matched_count);
+			pidList[matched_count++] = pending[i].pid;
+		}
+	}
+	free(pending);
+	pidList[matched_count] = 0;
 	return pidList;
 }
 
