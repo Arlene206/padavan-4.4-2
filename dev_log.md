@@ -1,3 +1,11 @@
+## 2026-12-08 — Remove warning-prone assertion from PoPToP test stub
+
+- Parent main: ee5fc8c673b73aa8870b2a52ab0982466fa41b6e. The scripted fcntl fallback in `pptpd_sigpipe_policy_test.c` used `assert(!"unexpected fcntl command")`, which can trigger GCC's `-Waddress` diagnostic under the runner's `-Wall -Wextra -Werror`.
+- Replaced it with an explicit `errno = EINVAL; return -1;` fallback. This retains deterministic fail-closed behavior while avoiding compiler-dependent string-literal truthiness warnings.
+- No production behavior changed. Exact-head PoPToP Actions pending.
+
+---
+
 ## 2026-12-08 — Fence start-stop-daemon executable matches against execve races
 
 - Parent main: 902feba7e42c95b713c03109bbb29ef57de2a6ec. In start-stop-daemon -x, the first matching /proc/PID/exe read returned success immediately; the later PID start_time recheck cannot detect execve() because exec does not change process start_time. A process that execs another binary could therefore retain a stale positive executable match during predicate evaluation.

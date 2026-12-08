@@ -88,7 +88,7 @@ static int scripted_fcntl(int fd, int command, int argument)
         return 0;
     }
 
-    assert(!"unexpected fcntl command");
+    errno = EINVAL;
     return -1;
 }
 
