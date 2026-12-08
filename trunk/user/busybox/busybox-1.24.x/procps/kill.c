@@ -427,21 +427,24 @@ int kill_main(int argc UNUSED_PARAM, char **argv)
 			resume_error = errno ? errno : EIO;
 		free(pending);
 		free(omit_pids);
+		/*
+		 * A failed SIGCONT can leave stopped processes behind. Report that
+		 * separately even when an earlier scan/signal error also occurred.
+		 */
 		if (scan_error != 0) {
 			errno = scan_error;
 			bb_perror_msg("process scan failed");
-			return 1;
 		}
 		if (signal_error != 0) {
 			errno = signal_error;
 			bb_perror_msg("can't signal pid %d", (int)error_pid);
-			return 1;
 		}
 		if (resume_error != 0) {
 			errno = resume_error;
 			bb_perror_msg("can't resume processes");
-			return 1;
 		}
+		if (scan_error != 0 || signal_error != 0 || resume_error != 0)
+			return 1;
 		errno = 0;
 		return ret;
 	}

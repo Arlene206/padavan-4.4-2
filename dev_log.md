@@ -1,3 +1,12 @@
+## 2026-12-08 — Preserve killall5 resume errors on compound failure paths
+
+- Parent main: `b2dd9e6cd530ae39657144affcb85e5262b97e14`; exact-head BusyBox procps run #48131926670 passed the killall5 complete PID-generation preflight test and source checker.
+- The killall5 error path could fail to resume a process cohort after `kill(-1, SIGCONT)`, but earlier `scan_error` or `signal_error` branches returned first and suppressed the resume failure diagnostic.
+- Changed reporting to emit scan, signal and resume errors independently, then return failure if any are set. Extended the source checker to require the resume diagnostic after SIGCONT and before the combined error return.
+- Exact-head BusyBox Actions for this focused follow-up are required. XY-C1 #48131926151 remained building at step 45; no L3/L4 claim.
+
+---
+
 ## 2026-12-08 — Preflight every killall5 PID generation before signalling
 
 - Exact source baseline: `95caffccbc16ba74f094e5449a6f9bce2b9665f2`. The active `killall5` implementation staged a complete `PID:start_time` snapshot, but the identity-check and per-PID signal were in a single loop. A hard procfs error on a later candidate could be discovered only after earlier processes had already received the requested signal.

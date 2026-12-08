@@ -2,25 +2,24 @@
 
 ## Current repository state
 
-- Active branch: `main`; current exact source baseline: `95caffccbc16ba74f094e5449a6f9bce2b9665f2`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only. Work only on `main`; do not create/update work branches.
-- LPRng SIGUSR2 reservation/publication fix is now validated by exact-head LPRng run #48130511800 (all GNU89/ASan/UBSan regressions and integration checker passed). The negative-PID fail-closed regression also passed.
-- Exact-head CI on `95caffccbc16ba74f094e5449a6f9bce2b9665f2`: Process inventory #48130511847 PASS; AI handoff #48130511833 PASS; NVRAM boundary #48130512026 PASS; HTTPD #48130511753 PASS; MiniUPnP select #48130511843 PASS; NFQUEUE #48130511945 PASS; UDP framing #48130511817 PASS; 802.1x #48130511795 PASS.
-- XY-C1 #48130511661 completed SUCCESS but HOST-ONLY: Build XY-C1, TRX verification and artifact upload were skipped. This is not firmware L3. L3 remains NOT VERIFIED; physical-router L4 remains NOT VERIFIED.
-- The NVRAM audit reported 5,251 userland source files scanned, 23 raw ioctl references all within the locked adapter, 0 bypasses, 44,142 kernel source files scanned, no kernel NVRAM API/writer references, and 57 board configs inspected. Its contract passed; it explicitly does not claim global atomicity for external processes or kernel APIs.
+- Active branch: `main`; source baseline: `b2dd9e6cd530ae39657144affcb85e5262b97e14`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only. Work only on `main`.
+- Exact-head `b2dd9e6cd530ae39657144affcb85e5262b97e14` CI: BusyBox procps #48131926670 PASS (including killall5 complete-preflight host regression and source checker); Process inventory #48131926335 PASS; AI handoff #48131926158 PASS; NVRAM #48131926298 PASS; USB hotplug #48131926558 PASS; HTTPD #48131926688 PASS; MiniUPnP select/UDP/NFQUEUE #48131926160/#48131926180/#48131926235 PASS; 802.1x #48131926246 PASS.
+- XY-C1 #48131926151 remains IN_PROGRESS at Build XY-C1 step 45; TRX verification and artifact upload not yet confirmed. Do not claim L3 until all stages pass on one exact source SHA. Physical-router L4 remains NOT VERIFIED.
+- LPRng SIGUSR2 reservation/publication fix exact-head PASS: #48130511800. Frozen backup remains unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
 
-## Active task — Make killall5 PID identity preflight complete before signalling
+## Active task — Report killall5 resume failures even when a prior phase fails
 
-- Review of the active BusyBox `killall5` path found that it staged a complete PID/start_time snapshot but then checked each generation and immediately signalled that PID in the same loop. A later unexpected procfs identity error (for example EACCES/EIO) could therefore leave an already-signalled prefix before the command aborted and resumed the cohort.
-- The new source slice separates a full identity preflight from the signal phase. Vanished/reused PIDs are removed from the pending set; any unexpected identity error aborts to the common resume path before the first per-PID signal. The signal phase still revalidates each retained PID generation immediately before `kill(2)`.
-- A GNU89 host regression models a valid first candidate followed by a later EACCES and asserts that the signal-commit phase remains empty. The BusyBox source checker requires the preflight loop, error gate, no-signal preflight body and subsequent per-PID recheck. Existing workflow already covers `kill.c`, the test, and checker.
-- Exact-head validation of this two-phase change is the next step. Do not treat the new slice as validated until BusyBox host tests and its integration checker pass.
+- The killall5 path stops the process cohort before enumeration and resumes it through a common `resume:` path on scan, identity-preflight or signal failure. The old reporting sequence returned immediately on `scan_error` or `signal_error`, silently suppressing a simultaneous `resume_error`.
+- A failed `kill(-1, SIGCONT)` can leave the cohort stopped. The current source change emits the resume error independently after recording it, then reports any scan/signal error, and returns failure if any occurred.
+- `check_busybox_pidlist_scan.py` now requires resume-error reporting after the SIGCONT attempt but before the combined error return, so a primary failure cannot hide failure to resume the cohort.
+- Parent BusyBox regression #48131926670 PASS. This error-reporting follow-up requires fresh exact-head BusyBox CI.
 
 ## Verification boundary
 
-- Exact SHA `95caffccbc16ba74f094e5449a6f9bce2b9665f2`: LPRng #48130511800 PASS; Process inventory #48130511847 PASS; AI handoff #48130511833 PASS; NVRAM #48130512026 PASS; HTTPD #48130511753 PASS; MiniUPnP select/NFQUEUE/UDP #48130511843/#48130511945/#48130511817 PASS; 802.1x #48130511795 PASS.
-- Exact SHA `95caffccbc16ba74f094e5449a6f9bce2b9665f2` XY-C1 #48130511661: workflow SUCCESS, but Build/TRX/artifact steps 45–47 were SKIPPED as HOST-ONLY. No L3 claim. L4 remains NOT VERIFIED.
-- Current killall5 two-phase preflight source/test/checker change requires fresh exact-head BusyBox validation. L3/L4 remain NOT VERIFIED.
+- Exact SHA `b2dd9e6cd530ae39657144affcb85e5262b97e14`: BusyBox procps #48131926670 PASS; Process inventory #48131926335 PASS; AI handoff #48131926158 PASS; NVRAM #48131926298 PASS; USB hotplug #48131926558 PASS; HTTPD #48131926688 PASS; MiniUPnP select/UDP/NFQUEUE #48131926160/#48131926180/#48131926235 PASS; 802.1x #48131926246 PASS.
+- Exact SHA `b2dd9e6cd530ae39657144affcb85e5262b97e14` XY-C1 #48131926151 was still building at step 45; no TRX/artifact outcome yet. L3 and L4 remain NOT VERIFIED.
+- The new killall5 resume-error source-contract change requires exact-head BusyBox validation.
 
 Completed source slices:
 - AliyunDrive WebDAV: `c35b308288592d75de2711989f9cd02e706c9e6b`, tests through `55d6e76f88ba18c9888f1b831852658f1130bd19`.
@@ -264,10 +263,10 @@ The process scanner audit has since advanced through Redsocks and into Adbyby. T
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and inspect the exact-head `BusyBox procps stat parser stability regression` run for the killall5 preflight change. Confirm GNU89/ASan/UBSan tests and `check_busybox_pidlist_scan.py` both pass.
-2. Inspect any failed job log before changing code; the expected behavior is full PID/start_time preflight before the first per-PID signal, then a second identity check immediately before each `kill(2)`.
-3. Preserve the frozen backup. L3 requires Build XY-C1, TRX verification and artifact upload on the same production SHA; L4 requires physical-router evidence.
-4. Continue only with distinct, caller-backed defects; use full-tree atomic commits and non-forced expected-SHA `main` updates.
+1. Fetch live `main` and inspect the exact-head BusyBox procps regression for the killall5 resume-error reporting change. Confirm all GNU89/ASan/UBSan tests and the integration checker pass.
+2. Inspect exact-head XY-C1 build, TRX verification and artifact upload for one source SHA. L3 requires all stages on that SHA; L4 requires physical-router evidence.
+3. Continue with distinct caller-backed lifecycle/error-path defects; do not repeat completed process-snapshot audits.
+4. Preserve the frozen backup. Use complete-tree atomic commits and non-forced expected-SHA main updates.
 
 ## Mandatory handoff checkpoint
 

@@ -131,16 +131,24 @@ generation_gate = killall5.index("killall5_generation_decision(identity_status, 
 target_signal = killall5.index("kill(pending[i].pid, signo)", generation_gate)
 resume_pos = killall5.index("resume:", target_signal)
 continue_pos = killall5.index("kill(-1, SIGCONT)", resume_pos)
-report_pos = killall5.index('bb_perror_msg("process scan failed")', continue_pos)
+scan_report = killall5.index('bb_perror_msg("process scan failed")', continue_pos)
+signal_report = killall5.index('bb_perror_msg("can\'t signal pid %d")', scan_report)
+resume_report = killall5.index('bb_perror_msg("can\'t resume processes")', signal_report)
+combined_error_gate = killall5.index(
+    "if (scan_error != 0 || signal_error != 0 || resume_error != 0)",
+    resume_report
+)
 preflight_body = killall5[preflight_loop:preflight_abort]
 scan_body = killall5[while_pos:scan_error_pos]
 require(parse_pos < stop_pos < while_pos < stage_pid < stage_time <
         scan_error_pos < inventory_gate < preflight_loop < preflight_identity <
         preflight_decision < preflight_skip < preflight_abort < preflight_resume <
         signal_loop < signal_identity < generation_gate < target_signal <
-        resume_pos < continue_pos < report_pos and
-        "kill(pending[i].pid, signo)" not in preflight_body,
-        "killall5 must preflight every staged PID generation before its first per-PID signal, then revalidate immediately before each kill(2)")
+        resume_pos < continue_pos < scan_report < signal_report < resume_report <
+        combined_error_gate and
+        "kill(pending[i].pid, signo)" not in preflight_body and
+        "return 1;" in killall5[combined_error_gate:],
+        "killall5 must preflight all identities before signalling and report resume failure even when another phase also failed")
 require("PSSCAN_PID|PSSCAN_SID|PSSCAN_START_TIME" in killall5 and
         "killall5_pid_is_omitted((pid_t)p->pid, omit_pids, omit_count)" in scan_body and
         "kill(p->pid, signo)" not in scan_body,
