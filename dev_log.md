@@ -1,3 +1,10 @@
+## 2026-12-07 — Correct Samba errno contract checker argument spelling
+
+- Exact Samba run #47956529544 on `e90a47a985f7c3e9250cf65115261c5d269c528d` passed the GNU89 transaction regression and the earlier source gates, then the new first-error checker failed because its compact-call expectation omitted the underscore in `release_status`.
+- Corrected only the checker token to match the production call. The implementation and regression behavior are unchanged; exact-head rerun required.
+
+---
+
 ## 2026-12-07 — Preserve Samba operation errno across lock cleanup
 
 - Source review found that a failed close of the Samba transaction-lock descriptor could overwrite an earlier WINS or full Samba startup error before the shared account-lock cleanup captured `errno`.

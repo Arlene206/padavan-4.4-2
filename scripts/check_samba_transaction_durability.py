@@ -375,7 +375,7 @@ for source, signature, lock_release in (
 ):
     caller = compact(service_body(source, signature))
     capture = "operation_errno=result!=0?(errno>0?errno:EIO):0;"
-    merge = "samba_config_transaction_merge_cleanup_status(result,operation_errno,releasestatus,release_errno,&final_errno)"
+    merge = "samba_config_transaction_merge_cleanup_status(result,operation_errno,release_status,release_errno,&final_errno)"
     assert capture in caller
     assert caller.index(capture) < caller.index(lock_release)
     assert merge in caller
