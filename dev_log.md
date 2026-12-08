@@ -1,3 +1,11 @@
+## 2026-12-08 — Fix 6rd checker to inspect the prefix-policy header
+
+- Parent main: `6cf02d3b0c7a65a31235bb5207ecb4afe76343e6`. The exact-head run #48003812098 for the preceding implementation completed its three compiled C regressions and SIT rollback checker successfully, then failed in `scripts/check_wan6_sixrd_relay.py`: a new assertion looked for `wan6_sixrd_prefix_normalize_usable()` in the `POLICY` variable, which intentionally reads only `wan6_sixrd_option_policy.h` (the relay-list parser). The normalizer lives in `wan6_sixrd_prefix_policy.h`.
+- Added a distinct `PREFIX_POLICY` source and bound the normalizer assertion to that header. The corrected production source SHA `6cf02d3b0c7a65a31235bb5207ecb4afe76343e6` restores the DHCP selector call and relay assignment; its own exact-head 6rd, WAN route, DHCPv6 and XY-C1 workflows were still running at this checkpoint.
+- No product C file changed in this checker correction. No local checkout/compiler was available. Do not mark the slice green until #48003961125 (6rd regression) and downstream current-head Actions complete; XY-C1 must pass Build/TRX/artifact on the exact 6cf production source. L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-08 — Correct 6rd source integration after diff review
 
 - Parent main: `169fdd2ce028fb59de3901e8e3f35b8eb21a8591`. Review of the previous commit's full diff caught two mechanical integration mistakes before treating its Actions as validation: the DHCP selector call's function-name prefix had been dropped after the new early-return check, and the direct SIT 6rd branch had lost the assignment from the validated relay snapshot to its local route/gateway string.

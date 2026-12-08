@@ -7,6 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = (ROOT / "trunk/user/rc/src/net_wan6.c").read_text()
 POLICY = (ROOT / "trunk/user/rc/src/wan6_sixrd_option_policy.h").read_text()
+PREFIX_POLICY = (ROOT / "trunk/user/rc/src/wan6_sixrd_prefix_policy.h").read_text()
 TEST = (ROOT / "trunk/user/rc/src/tests/wan6_sixrd_option_policy.c").read_text()
 ADDRESS_POLICY = (ROOT / "trunk/user/rc/src/wan6_address_policy.h").read_text()
 IPV4_POLICY = (ROOT / "trunk/user/rc/src/wan_ipv4_endpoint_policy.h").read_text()
@@ -46,8 +47,8 @@ require("length >= sizeof(candidate)" in POLICY and
         "relay_count >= WAN6_SIXRD_MAX_RELAY_COUNT" in POLICY and
         "relay_count != 0" in POLICY,
         "relay parser must cap, validate and require at least one address")
-require("wan6_sixrd_prefix_normalize_usable" in POLICY and
-        "wan6_address_is_usable_unicast(prefix)" in POLICY,
+require("wan6_sixrd_prefix_normalize_usable" in PREFIX_POLICY and
+        "wan6_address_is_usable_unicast(prefix)" in PREFIX_POLICY,
         "6rd prefixes must be normalized and checked by the shared unicast policy")
 require("at most 59 IPv4 relay addresses" in POLICY,
         "text buffer bound must document the DHCP option's maximum relay count")
