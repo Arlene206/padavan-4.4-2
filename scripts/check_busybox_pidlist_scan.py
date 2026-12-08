@@ -170,7 +170,10 @@ while_pos = killall5.index("while ((p = procps_scan(")
 stage_grow = killall5.index("grown_pending = procps_pidlist_vector_grow_with(", while_pos)
 stage_failure = killall5.index("if (!grown_pending)", stage_grow)
 stage_error = killall5.index("killall5_stage_allocation_error(errno)", stage_failure)
-stage_resume = killall5.index("goto resume;", stage_error)
+stage_scan_cleanup = killall5.index("free_procps_scan(p)", stage_error)
+stage_scan_reset = killall5.index("p = NULL;", stage_scan_cleanup)
+stage_errno_restore = killall5.index("errno = allocation_error;", stage_scan_reset)
+stage_resume = killall5.index("goto resume;", stage_errno_restore)
 stage_pid = killall5.index("pending[pending_count].pid = (pid_t)p->pid", stage_resume)
 stage_time = killall5.index("pending[pending_count].start_time = p->start_time", stage_pid)
 scan_error_pos = killall5.index("if (errno != 0)", stage_time)
@@ -201,7 +204,8 @@ combined_error_gate = killall5.index(
 preflight_body = killall5[preflight_loop:preflight_abort]
 scan_body = killall5[while_pos:scan_error_pos]
 require(parse_pos < stop_pos < while_pos < stage_grow < stage_failure <
-        stage_error < stage_resume < stage_pid < stage_time < scan_error_pos <
+        stage_error < stage_scan_cleanup < stage_scan_reset <
+        stage_errno_restore < stage_resume < stage_pid < stage_time < scan_error_pos <
         inventory_gate < preflight_loop < preflight_identity <
         preflight_decision < preflight_skip < preflight_abort < preflight_resume <
         signal_loop < signal_identity < generation_gate < target_signal <
@@ -223,6 +227,9 @@ require("struct killall5_candidate *pending = NULL;" in killall5 and
         "free(pending);" in killall5 and "free(omit_pids);" in killall5 and
         "allocation_error" in killall5 and "signal_error" in killall5 and
         "resume_error" in killall5 and
+        "free_procps_scan(p);" in stage_failure_body and
+        "p = NULL;" in stage_failure_body and
+        "errno = allocation_error;" in stage_failure_body and
         "goto resume;" in stage_failure_body and
         "killall5_stage_allocation_error" in KILL5_POLICY and
         "test_staging_allocation_error_is_preserved" in KILL5_TEST and

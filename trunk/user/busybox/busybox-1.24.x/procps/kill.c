@@ -373,6 +373,10 @@ int kill_main(int argc UNUSED_PARAM, char **argv)
 			if (!grown_pending) {
 				allocation_error =
 					killall5_stage_allocation_error(errno);
+				/* Release the in-progress /proc iterator before resuming peers. */
+				free_procps_scan(p);
+				p = NULL;
+				errno = allocation_error;
 				/* Never bypass SIGCONT after allocation failure. */
 				goto resume;
 			}
