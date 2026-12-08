@@ -129,6 +129,7 @@ Misc options:
 #include "../libbb/procps_io_policy.h"
 #include "start_stop_daemon_pid_policy.h"
 #include "start_stop_daemon_exec_policy.h"
+#include "start_stop_daemon_name_policy.h"
 #include "start_stop_daemon_readdir_policy.h"
 #include "pidfile_policy.h"
 
@@ -322,15 +323,18 @@ static int pid_is_exec(pid_t pid)
 	return match ? 1 : 0;
 }
 
-static int pid_is_name(pid_t pid)
+static int start_stop_daemon_read_comm(pid_t pid, char *buf,
+                                            size_t buf_size, const char **comm)
 {
-	/* /proc/PID/stat is "PID (comm_15_bytes_max) ..." */
-	char buf[32];
-	char *p, *pe;
 	ssize_t bytes;
+	char *p, *pe;
 	int error;
 
-	bytes = start_stop_daemon_read_proc_file(pid, "stat", buf, sizeof(buf) - 1U);
+	if (!buf || !comm || buf_size < 2U) {
+		errno = EINVAL;
+		return -1;
+	}
+	bytes = start_stop_daemon_read_proc_file(pid, "stat", buf, buf_size - 1U);
 	if (bytes < 0) {
 		error = errno ? errno : EIO;
 		if (start_stop_daemon_pid_metadata_result(error) == 0) {
@@ -361,9 +365,31 @@ static int pid_is_name(pid_t pid)
 		errno = 0;
 		return 0;
 	}
-	error = (strcmp(p, cmdname) == 0);
+	*comm = p;
 	errno = 0;
-	return error ? 1 : 0;
+	return 1;
+}
+
+static int pid_is_name(pid_t pid)
+{
+	char buf[32], verified_buf[32];
+	const char *comm, *verified_comm;
+	int status;
+
+	status = start_stop_daemon_read_comm(pid, buf, sizeof(buf), &comm);
+	if (status <= 0)
+		return status;
+	if (strcmp(comm, cmdname) != 0) {
+		errno = 0;
+		return 0;
+	}
+
+	/* execve() preserves PID start_time but may replace its comm field. */
+	status = start_stop_daemon_read_comm(
+		pid, verified_buf, sizeof(verified_buf), &verified_comm);
+	if (status <= 0)
+		return status;
+	return start_stop_daemon_name_snapshot_result(comm, verified_comm, cmdname);
 }
 
 static int pid_is_user(pid_t pid)

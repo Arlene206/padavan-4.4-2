@@ -67,6 +67,8 @@ SSDD_PID_POLICY = (BB / "include/start_stop_daemon_pid_policy.h").read_text()
 SSDD_PID_TEST = (BB / "libbb/tests/start_stop_daemon_pid_policy.c").read_text()
 SSDD_EXEC_POLICY = (BB / "include/start_stop_daemon_exec_policy.h").read_text()
 SSDD_EXEC_TEST = (BB / "libbb/tests/start_stop_daemon_exec_path_policy.c").read_text()
+SSDD_NAME_POLICY = (BB / "include/start_stop_daemon_name_policy.h").read_text()
+SSDD_NAME_TEST = (BB / "libbb/tests/start_stop_daemon_name_policy.c").read_text()
 
 find_pid = body(FIND_PID, "pid_t* FAST_FUNC find_pid_by_name(")
 name_matcher = body(FIND_PID, "int FAST_FUNC procps_status_matches_name(")
@@ -896,6 +898,8 @@ for path in (
     "trunk/user/busybox/busybox-1.24.x/libbb/tests/start_stop_daemon_pid_policy.c",
     "trunk/user/busybox/busybox-1.24.x/include/start_stop_daemon_exec_policy.h",
     "trunk/user/busybox/busybox-1.24.x/libbb/tests/start_stop_daemon_exec_path_policy.c",
+    "trunk/user/busybox/busybox-1.24.x/include/start_stop_daemon_name_policy.h",
+    "trunk/user/busybox/busybox-1.24.x/libbb/tests/start_stop_daemon_name_policy.c",
 ):
     quoted = f'"{path}"'
     push_block = WORKFLOW[WORKFLOW.index("  push:"):WORKFLOW.index("  pull_request:")]
@@ -1090,6 +1094,31 @@ for token in ("test_stable_expected_executable_matches",
               "test_invalid_snapshot_arguments_are_rejected"):
     require(token in SSDD_EXEC_TEST,
             f"start-stop-daemon executable snapshot regression must retain {token}")
+
+
+name_reader = body(START_STOP_DAEMON, "static int start_stop_daemon_read_comm(")
+name_matcher_start = START_STOP_DAEMON.rfind("static int pid_is_name(pid_t pid)")
+if name_matcher_start < 0:
+    raise SystemExit("BusyBox procps PID-list contract: FAIL: start-stop-daemon name matcher is missing")
+name_matcher = body(START_STOP_DAEMON[name_matcher_start:], "static int pid_is_name(pid_t pid)")
+first_comm_read = name_matcher.index("start_stop_daemon_read_comm(pid, buf")
+first_name_match = name_matcher.index("strcmp(comm, cmdname)", first_comm_read)
+verified_comm_read = name_matcher.index("start_stop_daemon_read_comm(", first_name_match + 1)
+name_policy_call = name_matcher.index("start_stop_daemon_name_snapshot_result(", verified_comm_read)
+require("strrchr(++p, ')')" in name_reader and
+        "strlen(p) >= COMM_LEN - 1" in name_reader and
+        first_comm_read < first_name_match < verified_comm_read < name_policy_call,
+        "start-stop-daemon --name must parse and double-read a positive /proc/PID/stat comm match")
+require("strcmp(first_name, verified_name) != 0" in SSDD_NAME_POLICY and
+        "errno = EAGAIN;" in SSDD_NAME_POLICY and
+        "return strcmp(verified_name, expected_name) == 0 ? 1 : 0;" in SSDD_NAME_POLICY,
+        "start-stop-daemon name snapshot policy must reject a changed comm value")
+for token in ("test_stable_expected_process_name_matches",
+              "test_stable_other_process_name_does_not_match",
+              "test_execve_name_change_is_unknown",
+              "test_invalid_snapshot_arguments_are_rejected"):
+    require(token in SSDD_NAME_TEST,
+            f"start-stop-daemon process-name regression must retain {token}")
 
 
 

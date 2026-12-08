@@ -2,28 +2,24 @@
 
 ## Current repository state
 
-- Live `main` before this compiler-portability test cleanup: `ee5fc8c673b73aa8870b2a52ab0982466fa41b6e`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged.
-- Firefly configure fixes, ID3 `-lid3tag -lz` ordering, and XY-C1 firmware-trigger detection are committed; target-level Build/TRX/artifact status must be checked on the exact latest SHA before any L3 claim.
-- PoPToP signal handling now uses errno-preserving self-pipe writes, sticky SIGTERM/SIGCHLD priority, checked CLOEXEC/nonblocking fcntl setup, and source-distribution inclusion for `pptpd_sigpipe_policy.h`.
-- Review found the new fcntl-policy test used `assert(!"unexpected fcntl command")`. With `-Wall -Wextra -Werror`, some GCC versions diagnose the non-null string-literal address as an always-false assertion. The fallback now returns `EINVAL` explicitly without a warning-prone expression.
-- Exact-head Actions for this small test-only portability cleanup are pending. Physical-router L4 remains NOT VERIFIED.
+- Live main at start of this slice: 64491c9557e3305405292a7a40c31c765c7bff69. Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains unchanged at 72f4f157a084f8184b9597ca5bf334b8080e5807.
+- BusyBox start-stop-daemon -x double-read implementation passed the full exact-head GNU89/ASan/UBSan suite and source contract in #48182661320 on ee5fc8c; Process lifecycle inventory #48182661046 also passed.
+- PoPToP fcntl test-stub warning cleanup passed exact-head signal-pipe run #48182993468 on 64491c9. AI documentation run #48182993352 failed because REFACTOR_ROADMAP.md was 131212 bytes against the 131072-byte hard limit; this slice compacts the active audit note to restore headroom.
+- XY-C1 #48182993292 on 64491c9 passed its detector / Firefly configure checks and remained in Build XY-C1 at last poll; TRX/artifact pending. No Firefly L3 claim.
+- The same execve/start_time gap also affects start-stop-daemon --name: comm can change across execve() while start_time stays constant. This slice double-reads a positive stat comm match and rejects changed snapshots.
+- Firefly L3 and physical-router L4 remain NOT VERIFIED.
 
-## Active task — Validate PoPToP signal-pipe policy and Firefly target build
+## Active task — Validate start-stop-daemon -x and --name identity snapshots
 
-- Parent main: `ee5fc8c673b73aa8870b2a52ab0982466fa41b6e`. The only change in this slice removes a warning-prone assertion from the test stub; expected test behavior remains fail-closed.
-- Next: inspect exact-head PoPToP GNU89/ASan/UBSan and source-contract Actions; separately verify XY-C1 Build, TRX and artifact upload.
-
-
-## Active task — Validate start-stop-daemon -x executable identity fencing
-
-- Parent main: 902feba7e42c95b713c03109bbb29ef57de2a6ec. A positive -x match now requires two identical /proc/PID/exe reads; changed targets fail closed with EAGAIN. Stable nonmatches retain the existing cmdline fallback.
-- Added a pure GNU89 policy regression for stable match/nonmatch, execve target change and invalid inputs; wired it into the existing BusyBox ASan/UBSan workflow and source contract. XY-C1 path filtering now includes the new production header.
-- Next: inspect exact-head BusyBox procps/Process and XY-C1 results; require target Build/TRX/artifact for this source SHA before claiming firmware L3. No local build or hardware L4 is claimed.
+- Parent main: 64491c9557e3305405292a7a40c31c765c7bff69. The -x change passed exact-head GNU89/ASan/UBSan and source-contract checks on ee5fc8c (#48182661320).
+- The --name follow-up double-reads /proc/PID/stat comm before accepting a positive process-name match; changed comm values fail closed with EAGAIN. Added a pure policy regression and wired it into the BusyBox host sanitizer workflow, source checker and XY-C1 path.
+- The active roadmap entry is shortened to restore the AI handoff checker size margin after run #48182993352 failed at 131212/131072 bytes.
+- Next: verify --name exact-head host/source-contract and Process inventory; inspect XY-C1 Build/TRX/artifact for the production changes. No hardware L4 is claimed.
 
 ## Active task — Complete Firefly target-build validation
 
-- Parent main: afc35dde68af56b0cdf92dd4e62f783ba1c325db build-gate correction; exact-head XY-C1 #48181897076 on 902feba passed the detector and Firefly configure checks, then entered Build XY-C1. TRX verification and artifact upload were pending at last poll.
-- Next: confirm Build, TRX and artifact upload all PASS on one SHA; inspect ID3 linking diagnostics if Build fails. Do not disable ID3 support.
+- XY-C1 #48182993292 on 64491c9 passed the firmware-input detector and Firefly configure-guard checks, then was in Build XY-C1; TRX verification and artifact upload were pending.
+- Next: require Build, TRX and artifact upload to pass on one exact SHA; diagnose ID3 link errors without disabling support.
 
 
 ## Active task — Validate PoPToP signal-pipe descriptor setup
@@ -384,6 +380,6 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 Recover once, then continue the same authorized engineering task across conversations. Use one atomic main commit per logical slice: create all blobs, one complete tree and one commit, then update main with a non-forced expected-SHA compare-and-swap. Inspect exact-head Actions, continue independent tasks while checks are pending, and finish a safe slice before context exhaustion. Before context exhaustion, leave an accurate first action and verification record. Do not ask the user what to do next.
 ## Exact first action for the next GPT
 
-1. Refresh `refs/heads/main`; inspect exact-head PoPToP control-select Actions for the signal-pipe descriptor and async-safety tests, then check source-contract PASS.
-2. Inspect the latest XY-C1 run: Build XY-C1, TRX verification and artifact upload must all PASS on the same SHA before claiming firmware L3. If Firefly configure fails, inspect the real link command/staged ID3 archive; do not bypass ID3.
-3. Continue the next source-backed independent defect while CI is pending. Keep the frozen backup unchanged and use complete-tree commits with non-forced expected-SHA ref updates. Physical-router L4 remains NOT VERIFIED.
+1. Refresh refs/heads/main; inspect exact-head BusyBox procps regression and source-contract result for the --name stat/comm double-read.
+2. Poll XY-C1 #48182993292 on 64491c9 for Build XY-C1, TRX verification and artifact upload; require all to PASS on the same SHA before any L3 claim. Confirm the shortened REFACTOR_ROADMAP.md passes the AI documentation size guard.
+3. Continue the next source-backed process/lifecycle issue while independent Actions are pending. Preserve the frozen backup and use complete-tree atomic commits with non-forced expected-SHA updates. Physical-router L4 remains NOT VERIFIED.

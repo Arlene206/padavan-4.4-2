@@ -1,3 +1,13 @@
+## 2026-12-08 — Stabilize start-stop-daemon --name matching across execve
+
+- Parent main: 64491c9557e3305405292a7a40c31c765c7bff69. The -x double-read policy passed exact-head BusyBox GNU89/ASan/UBSan and source-contract run #48182661320 on ee5fc8c; Process lifecycle inventory #48182661046 passed.
+- The same PID-generation blind spot applies to --name: /proc/PID/stat comm may change across execve(), but process start_time does not. A single read could become stale before the later generation check.
+- Extracted bounded comm parsing, retained the 15-byte truncation guard, and require a second stat/comm read before a positive match. Changed snapshots fail closed with EAGAIN; disappearance remains a nonmatch.
+- Added GNU89 policy tests for stable match/nonmatch, changed names and invalid inputs; wired them into ASan/UBSan, source-contract checks and XY-C1 path filtering.
+- Also compacted the active roadmap audit note after AI documentation run #48182993352 failed because the file exceeded its 131072-byte hard limit by 140 bytes. Exact-head tests for this slice and the docs-size correction are pending; no target L3 or hardware L4 claim.
+
+---
+
 ## 2026-12-08 — Remove warning-prone assertion from PoPToP test stub
 
 - Parent main: ee5fc8c673b73aa8870b2a52ab0982466fa41b6e. The scripted fcntl fallback in `pptpd_sigpipe_policy_test.c` used `assert(!"unexpected fcntl command")`, which can trigger GCC's `-Waddress` diagnostic under the runner's `-Wall -Wextra -Werror`.
