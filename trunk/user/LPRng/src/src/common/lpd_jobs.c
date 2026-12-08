@@ -434,21 +434,26 @@ char *Make_temp_copy( char *srcfile, char *destdir )
 	goto done;
 }
 
-/* Write PID plus Linux start_time without replacing the inode protected
- * by the queue's advisory file lock. The leading PID remains atoi-compatible. */
+/* Cache the current lpd process generation for queue and job records. */
+static pid_t Lpd_identity_pid;
+static unsigned long long Lpd_identity_start_time;
+
 static int
-lpd_write_queue_lock_owner(int fd)
+lpd_get_self_start_time(unsigned long long *start_time)
 {
 	struct process_snapshot snapshot;
 	enum process_presence state;
-	unsigned long long start_time = 0;
-	char record[64];
+	unsigned long long current_start_time = 0;
 	size_t i;
 	int saved_errno;
 
-	if (fd < 0) {
+	if (!start_time) {
 		errno = EINVAL;
 		return -1;
+	}
+	if (Lpd_identity_pid == getpid() && Lpd_identity_start_time != 0) {
+		*start_time = Lpd_identity_start_time;
+		return 0;
 	}
 	state = process_inventory_scan("lpd", &snapshot);
 	if (state == PROCESS_PRESENCE_UNKNOWN) {
@@ -463,16 +468,65 @@ lpd_write_queue_lock_owner(int fd)
 		return -1;
 	}
 	for (i = 0; i < snapshot.count; ++i) {
-		if (snapshot.items[i].pid == getpid()) {
-			start_time = snapshot.items[i].start_time;
-			break;
+		if (snapshot.items[i].pid != getpid())
+			continue;
+		state = process_identity_validate("lpd", &snapshot.items[i]);
+		if (state != PROCESS_PRESENCE_RUNNING) {
+			saved_errno = state == PROCESS_PRESENCE_UNKNOWN ?
+				(errno > 0 ? errno : EIO) : ESRCH;
+			process_snapshot_release(&snapshot);
+			errno = saved_errno;
+			return -1;
 		}
+		current_start_time = snapshot.items[i].start_time;
+		break;
 	}
 	process_snapshot_release(&snapshot);
-	if (start_time == 0) {
+	if (current_start_time == 0) {
 		errno = ESRCH;
 		return -1;
 	}
+	Lpd_identity_pid = getpid();
+	Lpd_identity_start_time = current_start_time;
+	*start_time = current_start_time;
+	return 0;
+}
+
+static int
+lpd_set_job_server_identity(struct line_list *job_info)
+{
+	char record[64];
+	unsigned long long start_time;
+	int length;
+
+	if (!job_info) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (lpd_get_self_start_time(&start_time) < 0)
+		return -1;
+	length = lpd_queue_owner_record_format(record, sizeof(record),
+					       getpid(), start_time);
+	if (length < 0 || length >= (int)sizeof(record))
+		return -1;
+	Set_str_value(job_info, "SERVER_IDENTITY", record);
+	return 0;
+}
+
+/* Write PID plus Linux start_time without replacing the inode protected
+ * by the queue's advisory file lock. The leading PID remains atoi-compatible. */
+static int
+lpd_write_queue_lock_owner(int fd)
+{
+	char record[64];
+	unsigned long long start_time;
+
+	if (fd < 0) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (lpd_get_self_start_time(&start_time) < 0)
+		return -1;
 	if (lpd_queue_owner_record_format(record, sizeof(record), getpid(),
 					  start_time) < 0)
 		return -1;
@@ -728,8 +782,10 @@ int Do_queue_jobs( char *name, int subserver )
 
 		/* debug output */
 		mod = 0;
-		if( Find_flag_value(&job.info,SERVER,Value_sep ) ){
+		if( Find_flag_value(&job.info,SERVER,Value_sep ) ||
+		    Find_str_value(&job.info,"SERVER_IDENTITY",Value_sep) ){
 			Set_decimal_value(&job.info,SERVER,0);
+			Set_str_value(&job.info,"SERVER_IDENTITY",0);
 			mod = 1;
 		}
 		if((destinations = Find_flag_value(&job.info,DESTINATIONS,Value_sep))){
@@ -1168,6 +1224,9 @@ int Do_queue_jobs( char *name, int subserver )
 		}
 
 		Set_decimal_value(&job.info,SERVER,getpid());
+		if (lpd_set_job_server_identity(&job.info) < 0) {
+			LOGERR_DIE(LOG_ERR) _("Do_queue_jobs: cannot record server PID generation");
+		}
 		Set_flag_value(&job.info,START_TIME,time((void *)0));
 
 		sp = (void *)servers.list[use_subserver];
@@ -1982,6 +2041,7 @@ void Update_status( struct job *job, int status )
 	destinations = 0;
 	destination = 0;
 	Set_decimal_value(&job->info,SERVER,0);
+	Set_str_value(&job->info,"SERVER_IDENTITY",0);
 
 	id = Find_str_value(&job->info,IDENTIFIER,Value_sep);
 	if( !id ){
@@ -2459,6 +2519,9 @@ void Service_worker( struct line_list *args )
 	Set_str_value(&job.info,NEW_DEST, Find_str_value(args,NEW_DEST,Value_sep));
 	Set_str_value(&job.info,MOVE_DEST, Find_str_value(args,MOVE_DEST,Value_sep));
 	Set_decimal_value(&job.info,SERVER,getpid());
+	if (lpd_set_job_server_identity(&job.info) < 0) {
+		LOGERR_DIE(LOG_ERR) _("Service_worker: cannot record server PID generation");
+	}
 
 	Free_line_list(args);
 

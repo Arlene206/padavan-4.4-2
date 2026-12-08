@@ -277,8 +277,30 @@ test_process_pidfile_signal_dispatch_preserves_target_type(void)
 	assert(errno == EINVAL && state.group_calls == 0U);
 }
 
+static void
+test_process_pidfile_identity_signal_rejects_invalid_generation(void)
+{
+	errno = 0;
+	assert(process_pidfile_signal_identity((pid_t)1, 10ULL, "lpd",
+		SIGTERM, 0) == -1);
+	assert(errno == EINVAL);
+	errno = 0;
+	assert(process_pidfile_signal_identity((pid_t)1234, 0ULL, "lpd",
+		SIGTERM, 1) == -1);
+	assert(errno == EINVAL);
+	errno = 0;
+	assert(process_pidfile_signal_identity((pid_t)1234, 10ULL, "",
+		SIGTERM, 0) == -1);
+	assert(errno == EINVAL);
+	errno = 0;
+	assert(process_pidfile_signal_identity((pid_t)1234, 10ULL, "lpd",
+		-1, 1) == -1);
+	assert(errno == EINVAL);
+}
+
 int main(void)
 {
+	test_process_pidfile_identity_signal_rejects_invalid_generation();
 	test_process_pidfile_signal_dispatch_preserves_target_type();
 	test_process_io_open_retry_policy();
 	test_process_io_retry_policy();

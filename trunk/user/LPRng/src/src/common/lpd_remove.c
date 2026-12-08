@@ -38,6 +38,7 @@
 #include "proctitle.h"
 #include "fileopen.h"
 #include "sendreq.h"
+#include <process_pidfile.h>
 /**** ENDINCLUDE ****/
 
 /***************************************************************************
@@ -167,13 +168,49 @@ printf("Job_remove\n");//JY
  *  - find and remove the spool queue entries
  ***************************************************************************/
 
+static void
+lpd_try_signal_job_server(pid_t pid, unsigned long long start_time,
+                          int sig, int process_group, int *first_error)
+{
+	if (process_pidfile_signal_identity(pid, start_time, "lpd", sig,
+					    process_group) < 0 && *first_error == 0)
+		*first_error = errno > 0 ? errno : EIO;
+}
+
+static int
+lpd_signal_job_server_sequence(const char *record)
+{
+	pid_t pid;
+	unsigned long long start_time;
+	int first_error = 0;
+
+	if (!record || process_pidfile_parse_record(record, strlen(record),
+						    &pid, &start_time) < 0)
+		return -1;
+	lpd_try_signal_job_server(pid, start_time, SIGHUP, 1, &first_error);
+	lpd_try_signal_job_server(pid, start_time, SIGHUP, 0, &first_error);
+	lpd_try_signal_job_server(pid, start_time, SIGINT, 1, &first_error);
+	lpd_try_signal_job_server(pid, start_time, SIGINT, 0, &first_error);
+	lpd_try_signal_job_server(pid, start_time, SIGQUIT, 1, &first_error);
+	lpd_try_signal_job_server(pid, start_time, SIGQUIT, 0, &first_error);
+	lpd_try_signal_job_server(pid, start_time, SIGCONT, 1, &first_error);
+	lpd_try_signal_job_server(pid, start_time, SIGCONT, 0, &first_error);
+	if (first_error != 0) {
+		errno = first_error;
+		return -1;
+	}
+	return 0;
+}
+
 void Get_queue_remove( char *user, int *sock, struct line_list *tokens,
 	struct line_list *done_list )
 {
 	char msg[SMALLBUFFER], header[SMALLBUFFER];
 	int control_perm, permission, count, removed, status,
 		i, c = 0, pid, fd;
-	char *s, *identifier;
+	char *s, *identifier, *server_identity;
+	pid_t owner_pid;
+	unsigned long long owner_start_time;
 	struct stat statb;
 	struct line_list info, active_pid;
 	struct job job;
@@ -320,12 +357,16 @@ void Get_queue_remove( char *user, int *sock, struct line_list *tokens,
 #ifdef ORIGINAL_DEBUG//JY@1020
 		setmessage( &job, "LPRM", "success" );
 #endif
-		if( (pid = Find_flag_value(&job.info,SERVER,Value_sep)) ){
-			DEBUGF(DLPRM4)("Get_queue_remove: active_pid %d", pid );
-			if( kill( pid, 0 ) == 0 ){
-				Check_max(&active_pid,1);
-				active_pid.list[active_pid.count++] = Cast_int_to_voidstar(pid);
-			}
+		pid = Find_flag_value(&job.info,SERVER,Value_sep);
+		server_identity = Find_str_value(&job.info,"SERVER_IDENTITY",Value_sep);
+		if( pid > 1 && server_identity &&
+		    process_pidfile_parse_record(server_identity, strlen(server_identity),
+					 &owner_pid, &owner_start_time) == 0 &&
+		    owner_pid == (pid_t)pid ){
+			DEBUGF(DLPRM4)("Get_queue_remove: active server identity '%s'", server_identity );
+			Check_max(&active_pid,1);
+			active_pid.list[active_pid.count++] =
+				(char *)safestrdup(server_identity,__FILE__,__LINE__);
 		}
 		++removed;
 		if( tokens->count == 0 ) break;
@@ -335,17 +376,13 @@ void Get_queue_remove( char *user, int *sock, struct line_list *tokens,
 	Free_line_list( &Sort_order );
 	if( removed ){
 		for( i = 0; i < active_pid.count; ++i ){
-			pid = Cast_ptr_to_int(active_pid.list[i]);
+			server_identity = (char *)active_pid.list[i];
 			active_pid.list[i] = 0;
-			DEBUGF(DLPRM2)("Get_queue_remove: killing pid '%d' SIGHUP/SIGINT/SIGQUIT/SIGCONT", pid );
-			killpg( pid, SIGHUP );
-			kill( pid, SIGHUP );
-			killpg( pid, SIGINT );
-			kill( pid, SIGINT );
-			killpg( pid, SIGQUIT );
-			kill( pid, SIGQUIT );
-			killpg( pid, SIGCONT );
-			kill( pid, SIGCONT );
+			DEBUGF(DLPRM2)("Get_queue_remove: signalling job server identity '%s'", server_identity );
+			if (lpd_signal_job_server_sequence(server_identity) < 0) {
+				DEBUGF(DLPRM2)("Get_queue_remove: skipped stale or unknown job server identity '%s': %m", server_identity );
+			}
+			free(server_identity);
 		}
 		/* kill spooler process */
 		

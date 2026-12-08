@@ -17,6 +17,9 @@ enum process_presence process_pidfile_read_identity(const char *path,
 int process_pidfile_write(const char *path, const char *process_name);
 int process_pidfile_signal(const char *path, const char *process_name, int sig);
 int process_pidfile_signal_group(const char *path, const char *process_name, int sig);
+int process_pidfile_signal_identity(pid_t pid, unsigned long long start_time,
+				     const char *process_name, int sig,
+				     int process_group);
 
 typedef int (*process_pidfile_signal_callback)(pid_t pid, int sig,
                                                void *context);

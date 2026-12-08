@@ -349,23 +349,23 @@ process_pidfile_signal_process_group(pid_t pid, int sig, void *context)
 	return killpg(pid, sig);
 }
 
+
 static int
-process_pidfile_signal_target(const char *path, const char *process_name,
-                              int sig, int process_group)
+process_pidfile_signal_identity_target(pid_t pid,
+                                       unsigned long long start_time,
+                                       const char *process_name, int sig,
+                                       int process_group)
 {
 	struct process_snapshot snapshot;
 	enum process_presence state;
-	pid_t pid;
-	unsigned long long start_time;
 	size_t i;
 	int result, saved_errno;
 
-	if (!path || !*path || !process_name || !*process_name) {
+	if (pid <= 1 || start_time == 0 || !process_name || !*process_name ||
+	    sig < 0) {
 		errno = EINVAL;
 		return -1;
 	}
-	if (process_pidfile_read(path, &pid, &start_time) < 0)
-		return -1;
 	state = process_inventory_scan(process_name, &snapshot);
 	if (state == PROCESS_PRESENCE_UNKNOWN) {
 		errno = snapshot.error ? snapshot.error : EIO;
@@ -402,6 +402,32 @@ process_pidfile_signal_target(const char *path, const char *process_name,
 	process_snapshot_release(&snapshot);
 	errno = ESRCH;
 	return -1;
+}
+
+static int
+process_pidfile_signal_target(const char *path, const char *process_name,
+                              int sig, int process_group)
+{
+	pid_t pid;
+	unsigned long long start_time;
+
+	if (!path || !*path || !process_name || !*process_name || sig < 0) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (process_pidfile_read(path, &pid, &start_time) < 0)
+		return -1;
+	return process_pidfile_signal_identity_target(pid, start_time,
+			process_name, sig, process_group);
+}
+
+int
+process_pidfile_signal_identity(pid_t pid, unsigned long long start_time,
+                                const char *process_name, int sig,
+                                int process_group)
+{
+	return process_pidfile_signal_identity_target(pid, start_time,
+			process_name, sig, process_group);
 }
 
 int

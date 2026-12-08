@@ -9,6 +9,8 @@ PIDFILE_HEADER = ROOT / "trunk/user/shared/src/process_pidfile.h"
 PIDFILE_SOURCE = ROOT / "trunk/user/shared/src/process_pidfile.c"
 PIDFILE_TEST = ROOT / "trunk/user/shared/src/tests/process_pidfile.c"
 CONTROL = ROOT / "trunk/user/LPRng/src/src/common/lpd_control.c"
+JOBS = ROOT / "trunk/user/LPRng/src/src/common/lpd_jobs.c"
+REMOVE = ROOT / "trunk/user/LPRng/src/src/common/lpd_remove.c"
 
 
 def require(condition, message):
@@ -37,6 +39,8 @@ pidfile_header = PIDFILE_HEADER.read_text()
 pidfile_source = PIDFILE_SOURCE.read_text()
 pidfile_test = PIDFILE_TEST.read_text()
 control = CONTROL.read_text()
+jobs = JOBS.read_text()
+remove = REMOVE.read_text()
 
 require('#include "lpd_child_identity_policy.h"' in source and
         "#include <process_io_retry_policy.h>" in source,
@@ -120,11 +124,15 @@ for marker in ("test_stat_parser_handles_parentheses_and_binds_pid",
 require("process_pidfile_signal_group" in pidfile_header and
         "process_pidfile_signal_dispatch" in pidfile_header,
         "shared PID-file API must expose process-group delivery")
-signal_target = body(pidfile_source, "process_pidfile_signal_target(")
-require("process_pidfile_read(path, &pid, &start_time)" in signal_target and
-        "process_identity_validate(process_name, &snapshot.items[i])" in signal_target and
-        "process_pidfile_signal_dispatch(" in signal_target,
-        "process and process-group signals must share PID-generation validation")
+identity_target = body(pidfile_source, "process_pidfile_signal_identity_target(")
+path_target = body(pidfile_source, "process_pidfile_signal_target(")
+require("snapshot.items[i].start_time != start_time" in identity_target and
+        "process_identity_validate(process_name, &snapshot.items[i])" in identity_target and
+        "process_pidfile_signal_dispatch(" in identity_target,
+        "stored process and process-group signals must validate an exact PID generation")
+require("process_pidfile_read(path, &pid, &start_time)" in path_target and
+        "process_pidfile_signal_identity_target(pid, start_time" in path_target,
+        "pidfile and stored-record signal requests must share the same identity gate")
 require("test_process_pidfile_signal_dispatch_preserves_target_type" in pidfile_test and
         "fake_group_signal" in pidfile_test and "fake_process_signal" in pidfile_test,
         "process-group dispatch must have deterministic regression coverage")
@@ -149,5 +157,34 @@ require("lpd_queue_owner_signal_sequence(signal_server)" in queue_control and
         "Read_pid(" not in queue_control and "killpg(" not in queue_control and
         "kill( serverpid," not in queue_control,
         "Do_queue_control must not signal an unvalidated PID read from disk")
+
+
+require("process_pidfile_signal_identity" in pidfile_header and
+        "test_process_pidfile_identity_signal_rejects_invalid_generation" in pidfile_test,
+        "stored-generation signal API must reject invalid tuples with regression coverage")
+job_generation = body(jobs, "lpd_get_self_start_time(")
+job_writer = body(jobs, "lpd_set_job_server_identity(")
+require('process_inventory_scan("lpd", &snapshot)' in job_generation and
+        'process_identity_validate("lpd", &snapshot.items[i])' in job_generation and
+        "Lpd_identity_pid == getpid()" in job_generation,
+        "job PID generation must be obtained from a validated current lpd identity")
+require('lpd_queue_owner_record_format(record, sizeof(record)' in job_writer and
+        'Set_str_value(job_info, "SERVER_IDENTITY", record)' in job_writer,
+        "job status metadata must persist PID and Linux start_time together")
+require('lpd_set_job_server_identity(&job.info)' in jobs and
+        'Set_str_value(&job->info,"SERVER_IDENTITY",0)' in jobs,
+        "job start and completion must publish and clear generation metadata")
+
+job_signal = body(remove, "lpd_signal_job_server_sequence(")
+remove_body = body(remove, "void Get_queue_remove(")
+require("process_pidfile_parse_record(record" in job_signal and
+        'process_pidfile_signal_identity(pid, start_time, "lpd"' in remove and
+        "killpg(" not in job_signal and "kill(" not in job_signal,
+        "LPRM must signal only a freshly validated job-server generation")
+require('"SERVER_IDENTITY"' in remove_body and
+        "owner_pid == (pid_t)pid" in remove_body and
+        "process_pidfile_parse_record(server_identity" in remove_body and
+        "kill( pid, 0 )" not in remove_body,
+        "LPRM must reject PID-only and mismatched job-owner metadata")
 
 print("LPRng child PID-generation and signal-fencing contract: PASS")
