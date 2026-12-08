@@ -2954,17 +2954,24 @@ for public_name, unlocked_name in (
     assert "status = " + unlocked_name + "();" in wrapper
     assert "rstats_lifecycle_lock_finish(" in wrapper
 
-infosvr_start_wrapper = c_function_body(services_source, "start_infosvr(void)")
+infosvr_start_public = c_function_body(services_source, "start_infosvr(void)")
+infosvr_start_public_compact = "".join(infosvr_start_public.split())
+assert infosvr_start_public_compact.index("infosvr_lifecycle_lock_acquire();") < infosvr_start_public_compact.index("start_infosvr_unlocked();")
+assert infosvr_start_public_compact.index("start_infosvr_unlocked();") < infosvr_start_public_compact.index("infosvr_lifecycle_lock_release(lock_fd)")
+
+infosvr_start_wrapper = c_function_body(services_source, "start_infosvr_unlocked(void)")
 infosvr_start_wrapper_compact = "".join(infosvr_start_wrapper.split())
-assert infosvr_start_wrapper_compact.index("infosvr_lifecycle_lock_acquire();") < infosvr_start_wrapper_compact.index("start_infosvr_unlocked();")
-assert infosvr_start_wrapper_compact.index("start_infosvr_unlocked();") < infosvr_start_wrapper_compact.index("infosvr_lifecycle_lock_release(lock_fd)")
-infosvr_start = c_function_body(services_source, "start_infosvr_unlocked(void)")
-infosvr_start_compact = "".join(infosvr_start.split())
-assert infosvr_start_compact.index(
+assert infosvr_start_wrapper_compact.index(
     'service_nvram_match_status("adsc_enable","1",0,&enabled);'
-) < infosvr_start_compact.index(
-    'optional_daemon_start_status("infosvr","infosvr")'
-)
+) < infosvr_start_wrapper_compact.index("if(config_status!=0)")
+assert infosvr_start_wrapper_compact.index("if(config_status!=0)") < infosvr_start_wrapper_compact.index("if(!enabled)")
+assert "returnstart_infosvr_enabled_unlocked();" in infosvr_start_wrapper_compact
+assert "optional_daemon_start_status(" not in infosvr_start_wrapper
+
+infosvr_start = c_function_body(services_source, "start_infosvr_enabled_unlocked(void)")
+infosvr_start_compact = "".join(infosvr_start.split())
+assert 'optional_daemon_start_status("infosvr","infosvr")' in infosvr_start_compact
+assert '"adsc_enable"' not in infosvr_start
 infosvr_launch = infosvr_start.index('start_status = eval("/usr/sbin/infosvr", IFNAME_BR);')
 infosvr_failure = infosvr_start.index("if (start_status != 0)", infosvr_launch)
 infosvr_failure_branch = infosvr_start[infosvr_failure:].split("\n\t}", 1)[0]
@@ -2972,6 +2979,15 @@ assert "errno = EIO;" in infosvr_failure_branch
 assert "start_errno = errno;" in infosvr_failure_branch
 assert 'optional_daemon_rollback_failed_start("infosvr", -1, start_errno)' in infosvr_failure_branch
 assert "return start_status;" not in infosvr_failure_branch
+
+infosvr_restart = c_function_body(services_source, "restart_infosvr_unlocked(void)")
+infosvr_restart_compact = "".join(infosvr_restart.split())
+assert infosvr_restart_compact.index('service_nvram_match_status("adsc_enable","1",0,&enabled);') < infosvr_restart_compact.index("stop_infosvr_unlocked()")
+assert infosvr_restart_compact.index("if(config_status!=0)returnconfig_status;") < infosvr_restart_compact.index("stop_infosvr_unlocked()")
+assert "returnstart_infosvr_enabled_unlocked();" in infosvr_restart_compact
+assert "returnstart_infosvr_unlocked();" not in infosvr_restart_compact
+assert "if(!enabled)return0;" in infosvr_restart_compact
+
 infosvr_policy = (root / "trunk/user/rc/src/infosvr_daemon_policy.h").read_text()
 infosvr_test = (root / "trunk/user/rc/src/tests/infosvr_daemon_policy.c").read_text()
 infosvr_postcondition = c_function_body(infosvr_policy, "infosvr_start_postcondition(")

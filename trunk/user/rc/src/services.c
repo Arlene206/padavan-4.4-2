@@ -554,21 +554,10 @@ stop_infosvr_unlocked(void)
 }
 
 static int
-start_infosvr_unlocked(void)
+start_infosvr_enabled_unlocked(void)
 {
 	int start_status, attempt, scan_error, start_errno;
 	enum process_presence process_state;
-
-	{
-		int enabled = 0;
-		int config_status = service_nvram_match_status(
-			"adsc_enable", "1", 0, &enabled);
-
-		if (config_status != 0)
-			return config_status;
-		if (!enabled)
-			return 0;
-	}
 
 	start_status = optional_daemon_start_status("infosvr", "infosvr");
 	if (start_status > 0)
@@ -623,13 +612,36 @@ start_infosvr_unlocked(void)
 }
 
 static int
+start_infosvr_unlocked(void)
+{
+	int enabled = 0;
+	int config_status = service_nvram_match_status(
+		"adsc_enable", "1", 0, &enabled);
+
+	if (config_status != 0)
+		return config_status;
+	if (!enabled)
+		return 0;
+	return start_infosvr_enabled_unlocked();
+}
+
+static int
 restart_infosvr_unlocked(void)
 {
 	struct process_snapshot snapshot;
 	enum process_presence process_state;
-	int stop_status = stop_infosvr_unlocked();
+	int enabled = 0;
+	int config_status;
+	int stop_status;
 	int scan_error;
 
+	/* Preserve a working infosvr if its enable configuration is unreadable. */
+	config_status = service_nvram_match_status(
+		"adsc_enable", "1", 0, &enabled);
+	if (config_status != 0)
+		return config_status;
+
+	stop_status = stop_infosvr_unlocked();
 	process_state = process_inventory_scan("infosvr", &snapshot);
 	scan_error = snapshot.error;
 	if (!infosvr_restart_can_start(stop_status, process_state)) {
@@ -648,7 +660,9 @@ restart_infosvr_unlocked(void)
 	}
 	process_snapshot_release(&snapshot);
 
-	return start_infosvr_unlocked();
+	if (!enabled)
+		return 0;
+	return start_infosvr_enabled_unlocked();
 }
 
 int

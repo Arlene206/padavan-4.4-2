@@ -74,22 +74,26 @@ assert start_acquire < start_operation < start_release
 assert "infosvr startup refused: cannot acquire lifecycle lock" in start_wrapper
 assert "infosvr startup failed: cannot release lifecycle lock" in start_wrapper
 
-start = function_body(services, "start_infosvr_unlocked(void)")
+start_wrapper = function_body(services, "start_infosvr_unlocked(void)")
+wrapper_enable_read = start_wrapper.index('"adsc_enable", "1", 0, &enabled')
+wrapper_config_failure = start_wrapper.index("if (config_status != 0)", wrapper_enable_read)
+wrapper_disabled = start_wrapper.index("if (!enabled)", wrapper_config_failure)
+wrapper_launch = start_wrapper.index("return start_infosvr_enabled_unlocked();")
+assert wrapper_enable_read < wrapper_config_failure < wrapper_disabled < wrapper_launch
+assert "return config_status;" in start_wrapper[wrapper_config_failure:wrapper_disabled]
+assert "optional_daemon_start_status(" not in start_wrapper
+assert 'nvram_invmatch("adsc_enable", "1")' not in start_wrapper
+
+start = function_body(services, "start_infosvr_enabled_unlocked(void)")
 assert 'optional_daemon_start_status("infosvr", "infosvr")' in start
-enable_read = start.index('"adsc_enable", "1", 0, &enabled')
-config_failure = start.index("if (config_status != 0)", enable_read)
-disabled = start.index("if (!enabled)", config_failure)
+assert '"adsc_enable"' not in start
 running = start.index("if (start_status > 0)")
 unknown = start.index("if (start_status < 0)")
-assert 'nvram_invmatch("adsc_enable", "1")' not in start
-assert "return config_status;" in start[config_failure:disabled]
 launch_status = start.index('start_status = eval("/usr/sbin/infosvr", IFNAME_BR);')
 launch_log = start.index('logmessage("infosvr", "infosvr launch failed (status=%d)",')
 launch_return = start.index('return optional_daemon_rollback_failed_start("infosvr", -1, start_errno);', launch_log)
 launch_failure = start.split("if (start_status != 0)", 1)[1].split("\n\t}", 1)[0]
-assert enable_read < config_failure < disabled < running < unknown < launch_status < launch_log < launch_return
-assert "return 0;" in start[disabled:launch_status]
-assert "return 1;" not in start[disabled:launch_status]
+assert running < unknown < launch_status < launch_log < launch_return
 assert "if (start_status != 0)" in start
 assert 'optional_daemon_rollback_failed_start("infosvr", -1, start_errno)' in launch_failure
 assert "start_errno = errno;" in launch_failure
@@ -125,6 +129,8 @@ restart_release = restart_wrapper.index("infosvr_lifecycle_lock_release(lock_fd)
 assert restart_acquire < restart_operation < restart_release
 
 restart = function_body(services, "restart_infosvr_unlocked(void)")
+config_read = restart.index('"adsc_enable", "1", 0, &enabled')
+config_failure = restart.index("if (config_status != 0)", config_read)
 stop_call = restart.index("stop_status = stop_infosvr_unlocked();")
 presence_check = restart.index('process_state = process_inventory_scan("infosvr", &snapshot);')
 gate = restart.index("infosvr_restart_can_start(stop_status, process_state)")
@@ -132,12 +138,17 @@ stop_error = restart.index("if (stop_status != 0)")
 stop_return = restart.index("return stop_status;", stop_error)
 busy_errno = restart.index("errno = EBUSY;", stop_return)
 failure = restart.index("return -1;", busy_errno)
-launch = restart.index("return start_infosvr_unlocked();")
-assert stop_call < presence_check < gate < stop_error < stop_return < busy_errno < failure < launch
+snapshot_release = restart.index("process_snapshot_release(&snapshot);", failure)
+disabled = restart.index("if (!enabled)", snapshot_release)
+launch = restart.index("return start_infosvr_enabled_unlocked();", disabled)
+assert config_read < config_failure < stop_call < presence_check < gate < stop_error < stop_return < busy_errno < failure < snapshot_release < disabled < launch
+assert "return start_infosvr_unlocked();" not in restart
 assert "refusing infosvr restart: previous daemon absence is unconfirmed" in restart
 assert "process_state == PROCESS_PRESENCE_UNKNOWN" in restart
 assert "scan_error > 0 ? scan_error : EIO" in restart
+assert restart.count("service_nvram_match_status(") == 1
 assert "process_snapshot_release(&snapshot);" in restart
+
 
 for token in ("O_NOFOLLOW", "O_CLOEXEC", "F_SETLK",
               "st_nlink != 1", "st_uid != geteuid()", "st_mode & 077",
