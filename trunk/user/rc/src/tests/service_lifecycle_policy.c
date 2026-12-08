@@ -27,6 +27,8 @@ struct fake_service {
 	int pidfile_unknown;
 	int pidfile_error;
 	int pidfile_change_identity_after_term;
+	unsigned int pidfile_reads;
+	unsigned int pidfile_change_identity_after_reads;
 	unsigned int sleeps;
 	struct process_identity identity;
 };
@@ -216,6 +218,7 @@ fake_read_pidfile(void *opaque, const char *path, const char *name,
 	if (!service || !service->pidfile_path ||
 	    strcmp(service->pidfile_path, path) != 0)
 		return PROCESS_PRESENCE_UNKNOWN;
+	service->pidfile_reads++;
 	if (service->pidfile_unknown) {
 		if (service->pidfile_error > 0)
 			errno = service->pidfile_error;
@@ -232,6 +235,10 @@ fake_read_pidfile(void *opaque, const char *path, const char *name,
 	*identity = service->identity;
 	if (service->pidfile_change_identity_after_term &&
 	    context->term_signals > 0)
+		identity->start_time++;
+	if (service->pidfile_change_identity_after_reads > 0 &&
+	    service->pidfile_reads >=
+		service->pidfile_change_identity_after_reads)
 		identity->start_time++;
 	return PROCESS_PRESENCE_RUNNING;
 }
@@ -583,6 +590,36 @@ test_pidfile_unknown_blocks_entire_preflight(void)
 }
 
 static void
+test_pidfile_replacement_before_signal_blocks_original_target(void)
+{
+	struct fake_service service;
+	struct fake_context context;
+	struct service_lifecycle_target target;
+
+	memset(&service, 0, sizeof(service));
+	service.name = "pppd";
+	service.present = 1;
+	service.pidfile_path = "/var/run/ppp10.pid";
+	service.pidfile_present = 1;
+	/* Two preflight reads see the original file; the next read sees a
+	 * replacement generation before the first TERM can be delivered. */
+	service.pidfile_change_identity_after_reads = 3;
+	fake_setup(&context, &service, 1);
+	memset(&target, 0, sizeof(target));
+	target.name = "pppd";
+	target.pidfile = service.pidfile_path;
+
+	errno = 0;
+	assert(service_lifecycle_stop_targets(&target, 1, &fake_ops, &context,
+					      2, 0) == SERVICE_LIFECYCLE_CHANGED);
+	assert(errno == EAGAIN);
+	assert(service.pidfile_reads >= 4);
+	assert(context.term_signals == 0);
+	assert(context.kill_signals == 0);
+	process_snapshot_release(&target.initial);
+}
+
+static void
 test_pidfile_identity_change_blocks_escalation(void)
 {
 	struct fake_service services[2];
@@ -931,6 +968,7 @@ main(void)
 	test_pidfile_scan_errno_is_consistent();
 	test_pidfile_unknown_blocks_entire_preflight();
 	test_pidfile_identity_change_blocks_escalation();
+	test_pidfile_replacement_before_signal_blocks_original_target();
 	test_force_only_pidfile_target_skips_term_and_joins_kill();
 	test_identity_bound_notification_preflights_all_targets();
 	test_pidfile_notification_preflights_all_targets();

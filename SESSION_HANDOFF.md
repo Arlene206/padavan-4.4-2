@@ -2,27 +2,27 @@
 
 ## Current repository state
 
-- Main parent for this storage helper visibility fix: aa894ae7a332ac7fa0cd56358520663f14e7c727. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- Exact-head BusyBox procps regressions for 1a763ef #48157391673 PASS. AI handoff #48157391666 and multiple product host checks PASS.
-- Firefly-enabled XY-C1 #48156001529 on b6f67e8 passed all pre-build checks and failed during RC link: `services_stor.c` emitted implicit declarations and unresolved symbols for `storage_media_link_publish` and `storage_rollback_failed_start`. TRX and artifact were skipped.
-- Root cause: the publisher definition sat inside `#if defined (APP_TRMD)` while Firefly called it; the rollback definition sat inside `#if defined (APP_MINIDLNA)` while Firefly called it. The existing common daemon guard already includes MiniDLNA, Firefly, Transmission and Aria, so both shared helpers now live there and precede all app-specific call sites.
-- XY-C1 #48157663013 on parent aa894e7 passed its pre-build checks and was compiling the firmware at the last poll. It may expose the same unresolved-helper link failure before this correction; new exact-head validation is required.
+- Live main before this PID-file lifecycle correction: c0553ed66099bf011d55390e99043c579eb5393d; frozen backup backup/pre-plugin-overhaul-2026-11-14 remains immutable at 72f4f157a084f8184b9597ca5bf334b8080e5807.
+- PPTPD PID-file pathname postcondition commit aa894ae7a332ac7fa0cd56358520663f14e7c727: exact-head PoPToP PID-file workflow #48157662953 PASS, AI handoff #48157662784 PASS, Process inventory #48157662801 PASS, and the associated host regressions listed in the run set PASS.
+- Storage helper visibility commit c0553ed66099bf011d55390e99043c579eb5393d moved the shared Firefly/MiniDLNA/Transmission/Aria helpers into their common preprocessor guard and added a preprocessor-stack regression. Its exact-head XY-C1 run #48158727336 was still in progress at last poll; Build/TRX/artifact must all pass before L3.
+- Source review found PID-file-backed lifecycle targets are snapshotted from a PID file during preflight, but the common revalidation helper checked only the old process identity before sending TERM/KILL/notification. If a PPP instance PID file is atomically replaced after preflight, the old process can still pass ops->validate() and receive a signal despite no longer being selected by the configured path.
+- This slice re-reads and validates the PID-file-selected process identity immediately before each signal. A deterministic regression changes the PID-file generation after the two preflight reads and proves no signal is sent to the detached identity.
 - Physical-router L4 remains NOT VERIFIED.
 
-## Active task — Verify shared storage helper visibility in Firefly build
+## Active task — Revalidate PID-file selection before every signal
 
-- Base main: aa894ae7a332ac7fa0cd56358520663f14e7c727; resulting checkpoint: THIS COMMIT.
-- Moved `storage_media_link_publish()` and `storage_rollback_failed_start()` from individual Transmission/MiniDLNA preprocessor blocks into the shared four-app guard. Removed obsolete stop-function prototypes that were only needed by the misplaced rollback block; each service callback is already defined before its own call site.
-- Added a preprocessor-stack regression and wired it into XY-C1 before firmware build. The workflow now triggers on `services_stor.c` and the regression test, while its existing production-input filter already covers `trunk/user/rc/src/**`.
-- Next: inspect exact-head XY-C1 Actions for THIS COMMIT. Confirm the source-scope regression passes and RC links without implicit declarations or undefined symbols; then require Build XY-C1, TRX verification and artifact upload all PASS on the same SHA.
-- Also check the in-flight parent run #48157663013 to capture whether it failed on this exact helper issue. No firmware L3 or physical-router L4 claim until proven.
+- Base main: c0553ed66099bf011d55390e99043c579eb5393d; resulting checkpoint: THIS COMMIT.
+- For PID-file targets, service_lifecycle_validate_identity() now reads the configured PID file again and compares its full process identity with the captured target before performing the existing process identity validation. A missing/stale file is ABSENT, a changed selected identity is not signalled, and unreadable/malformed state remains UNKNOWN/fail-closed.
+- The regression simulates a PID-file replacement after initial snapshot and rescan but before the signal; it expects EAGAIN from the changed wait observation and zero TERM/KILL deliveries.
+- Next: inspect exact-head Process lifecycle and AI documentation Actions for THIS COMMIT, then poll XY-C1 #48158727336. Fix any exact-head failure; do not report L3 until the current product-source SHA passes Build, TRX and artifact upload.
+- No L3/L4 claim; physical-router L4 NOT VERIFIED.
 
 ## Verification boundary
 
-- b6f67e82accbdc372e1caf187fe7b04fd17a7362: SQLite and all other pre-build checks PASS; XY-C1 #48156001529 failed at RC link due missing Firefly-visible storage helper definitions. TRX/artifact skipped.
-- aa894ae7a332ac7fa0cd56358520663f14e7c727: XY-C1 #48157663013 was in Build XY-C1 at patch creation; no same-SHA Build/TRX/artifact result yet.
-- 1a763efdcfd7ff6dd7baef05f03d5f06a729fe0e: BusyBox procps #48157391673 PASS; AI handoff #48157391666 PASS; other listed validations had a mix of PASS and in-progress statuses.
-- No L3/L4 claim.
+- aa894ae7a332ac7fa0cd56358520663f14e7c727: PoPToP PID-file #48157662953, AI handoff #48157662784 and Process inventory #48157662801 PASS.
+- c0553ed66099bf011d55390e99043c579eb5393d: shared storage helper relocation and source contract committed; exact XY-C1 #48158727336 pending at last poll.
+- PID-file lifecycle revalidation and its injected regression are new in THIS COMMIT; exact-head Actions pending.
+- Physical-router L4 NOT VERIFIED.
 
 ## Current BusyBox pkill generation-fence checker correction
 

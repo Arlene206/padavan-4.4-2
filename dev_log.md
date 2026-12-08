@@ -1,3 +1,11 @@
+## 2026-12-08 — Revalidate PID-file selection immediately before lifecycle signals
+
+- Parent main: c0553ed66099bf011d55390e99043c579eb5393d. PID-file lifecycle targets were captured from the configured file during preflight, but service_lifecycle_validate_identity() subsequently checked only the captured PID/start-time against procfs. If the PID file was atomically replaced after preflight, the detached process could still receive TERM/KILL or a notification.
+- Re-read the configured PID file before each signal and compare the complete selected identity with the captured target before the existing process-identity validation. Missing/stale files return ABSENT; changed identities are never signalled; read errors remain UNKNOWN/fail-closed.
+- Added a deterministic fake-reader test that changes the selected generation after the initial snapshot and rescan, proving the lifecycle sends no TERM or KILL. Exact-head Process lifecycle/AI Actions pending; no L3/L4 claim.
+
+---
+
 ## 2026-12-08 — Share storage lifecycle helpers across daemon feature guards
 
 - Parent main: aa894ae7a332ac7fa0cd56358520663f14e7c727. Firefly-enabled XY-C1 #48156001529 had passed every pre-build check but failed while linking RC: calls from the Firefly path referenced `storage_media_link_publish()` and `storage_rollback_failed_start()`, which were not present in the Firefly-only translation unit.

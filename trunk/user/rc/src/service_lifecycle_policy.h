@@ -136,6 +136,41 @@ service_lifecycle_validate_identity(const struct service_lifecycle_target *targe
 {
 	enum process_presence state;
 
+	/*
+	 * A PID-file target is selected by both its process generation and the
+	 * current contents of its configured PID file. Re-read that authority
+	 * immediately before every signal; validating only the old PID would
+	 * still signal a detached instance after the path was replaced.
+	 */
+	if (target->pidfile) {
+		struct process_identity current;
+
+		if (!ops->read_pidfile) {
+			errno = EINVAL;
+			return PROCESS_PRESENCE_UNKNOWN;
+		}
+		errno = 0;
+		state = ops->read_pidfile(context, target->pidfile,
+					  target->name, &current);
+		if (state == PROCESS_PRESENCE_UNKNOWN) {
+			if (errno <= 0)
+				errno = EIO;
+			return state;
+		}
+		if (state == PROCESS_PRESENCE_ABSENT) {
+			errno = 0;
+			return state;
+		}
+		if (state != PROCESS_PRESENCE_RUNNING) {
+			errno = EIO;
+			return PROCESS_PRESENCE_UNKNOWN;
+		}
+		if (!service_lifecycle_identity_equal(&current, identity)) {
+			errno = 0;
+			return PROCESS_PRESENCE_ABSENT;
+		}
+	}
+
 	errno = 0;
 	state = ops->validate(context, target->name, identity);
 	if (state == PROCESS_PRESENCE_UNKNOWN) {
