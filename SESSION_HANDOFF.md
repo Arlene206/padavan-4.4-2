@@ -2,18 +2,18 @@
 
 ## Current repository state
 
-- Live `main` before this PID-file target hardening: `761fa884b1a081f1782cb9a28c0a16f154d012c8`. The start-stop-daemon PID identity fence, strict bounded PID-file parser, checked writer, no-follow/nonblocking reader and pre-daemonization argument validation are committed. The PPTPD partial-pidfile rollback and checker fix are also on main.
-- On base `0deae75`: Process inventory #48064498175, AI docs #48064498040, PoPToP control-signal #48064498139, 802.1x #48064498021, MiniUPnP select/UDP/NFQUEUE #48064498033/#48064498051/#48064498082 passed. PPTPD startup test #48064498174 was being rechecked after checker fix. XY-C1 #48064498149, HTTPD #48064498048 and NVRAM #48064498190 were in progress.
-- No full local BusyBox/MIPS firmware build or physical-router L4 validation. Do not claim L3 until Build + TRX + artifact upload pass. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it. Develop on `main` only.
+- Live `main` before this checker correction: `f26f2af3e0841216ddf08a8a1c7083dfd165e8c0`. The BusyBox PID writer now validates effective-UID ownership, a single hard link and absence of group/world write bits before truncating. Both reader and writer use `O_NOCTTY`.
+- Exact-head BusyBox #48064948130 compiled and passed all GNU89/ASan/UBSan policy binaries, including the expanded PID policy binary, then failed only in the Python source contract: it requires the test to include the PID policy header twice, but the previous edit accidentally removed the deliberate duplicate-include guard regression. The checker also still expected the old writer creation mode 0666 rather than the new 0644.
+- Process inventory #48064948187 PASS and AI handoff docs #48064948215 PASS on `f26f2af`. XY-C1 #48064948129, NVRAM #48064948111 and USB #48064948122 were still running at last inspection. HTTPD, 802.1x, MiniUPnP UDP/NFQUEUE/select also PASS. Inspect exact-head reruns after this correction.
+- No full local BusyBox/MIPS firmware build or physical-router L4 validation. No L3 claim until Build, TRX and artifact upload all pass. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it.
 
 ## Active task
 
-Harden the start-stop-daemon PID-file write target before truncation.
+Complete exact-head BusyBox validation for the PID-file inode trust checks.
 
-- The applet already rejected final-component symlinks and skipped non-regular files, but it would still truncate a regular file owned by another user, a multiply-linked inode, or a group/world-writable file.
-- Require owner == current effective UID, link count == 1, and no group/world write bits before `ftruncate()`. Request mode 0644 for new files. Preserve the legacy non-regular-file no-op.
-- Add `O_NOCTTY` to reader and writer flags so a configured terminal device cannot become the process's controlling terminal as a side effect of opening it.
-- First next action: inspect exact-head BusyBox, Process inventory, AI docs, PPTPD and XY-C1 Build/TRX/artifact Actions for THIS COMMIT. Repair failures and do not claim L3/L4 without evidence.
+- The C policy binary already passed on `f26f2af`. The Python source contract failed because the test's intentional duplicate include (used to prove header-guard safety) was removed while cleaning a redundant-looking include, and because the writer open mode assertion still expected 0666 after the implementation moved to 0644.
+- Restored the duplicate include, added explicit C assertions that reader and writer use `O_NOCTTY`, and updated the source contract to require the 0644 open mode.
+- First next action: inspect this commit's BusyBox/Process/AI/PPTPD and XY-C1 Build/TRX/artifact Actions. Fix any failures. Then continue with cleanup/path replacement hardening only after this validation slice is green.
 
 Completed source slices:
 - AliyunDrive WebDAV: `c35b308288592d75de2711989f9cd02e706c9e6b`, tests through `55d6e76f88ba18c9888f1b831852658f1130bd19`.

@@ -1,3 +1,12 @@
+## 2026-12-08 — Restore PID policy include-guard regression and mode assertion
+
+- Base main: `f26f2af3e0841216ddf08a8a1c7083dfd165e8c0`; resulting commit: THIS COMMIT.
+- Exact-head BusyBox #48064948130 compiled and passed every C regression, including the expanded start-stop-daemon PID policy test, then the Python checker failed because it requires the policy header to be included twice to prove include-guard safety. The prior edit had removed the intentional duplicate.
+- Restored the duplicate include, added direct O_NOCTTY flag assertions to the GNU89 test, and updated the checker’s open-mode expectation from 0666 to 0644 to match the safer creation mode.
+- Process inventory #48064948187 and AI handoff docs #48064948215 PASS on the base SHA; XY-C1/NVRAM/USB were pending. Exact-head reruns pending; no L3/L4 claim.
+
+---
+
 ## 2026-12-08 — Validate PID-file inode trust before destructive write
 
 - Base main: `761fa884b1a081f1782cb9a28c0a16f154d012c8`; resulting commit: THIS COMMIT.

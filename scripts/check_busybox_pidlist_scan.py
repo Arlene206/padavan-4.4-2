@@ -598,7 +598,7 @@ require(SSDD_PID_TEST.count('#include "start_stop_daemon_pid_policy.h"') == 2,
 
 
 pidfile_writer = body(START_STOP_DAEMON, "static void start_stop_daemon_write_pidfile(")
-pidfile_open = pidfile_writer.index("fd = open(path, start_stop_daemon_pidfile_open_flags(), 0666)")
+pidfile_open = pidfile_writer.index("fd = open(path, start_stop_daemon_pidfile_open_flags(), 0644)")
 pidfile_fstat = pidfile_writer.index("fstat(fd, &sb)")
 pidfile_regular = pidfile_writer.index("S_ISREG(sb.st_mode)")
 pidfile_truncate = pidfile_writer.index("ftruncate(fd, 0)")

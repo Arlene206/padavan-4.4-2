@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "start_stop_daemon_pid_policy.h"
+#include "start_stop_daemon_pid_policy.h"
 
 static void expect_pidfile_invalid(const char *value, size_t length, int error)
 {
@@ -80,6 +81,8 @@ static void test_pidfile_open_policy(void)
 	flags = start_stop_daemon_pidfile_open_flags();
 	read_flags = start_stop_daemon_pidfile_read_flags();
 	assert((flags & O_NOFOLLOW) != 0);
+	assert((flags & O_NOCTTY) != 0);
+	assert((read_flags & O_NOCTTY) != 0);
 	assert((read_flags & O_NOFOLLOW) != 0);
 	assert((read_flags & O_NONBLOCK) != 0);
 	assert((read_flags & O_RDONLY) == O_RDONLY);
