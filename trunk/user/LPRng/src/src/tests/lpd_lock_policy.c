@@ -45,6 +45,18 @@ scripted_lock_apply(int fd, int operation, void *context)
 }
 
 static void
+test_lock_error_classifies_only_real_contention(void)
+{
+	assert(lpd_lock_error_is_contention(EACCES));
+	assert(lpd_lock_error_is_contention(EAGAIN));
+	assert(lpd_lock_error_is_contention(EWOULDBLOCK));
+	assert(!lpd_lock_error_is_contention(EINTR));
+	assert(!lpd_lock_error_is_contention(EIO));
+	assert(!lpd_lock_error_is_contention(EBADF));
+	assert(!lpd_lock_error_is_contention(0));
+}
+
+static void
 test_lock_device_fallback_errno_replaces_tioc_excl_error(void)
 {
 	int saved_errno = ENOTTY;
@@ -173,6 +185,7 @@ test_invalid_arguments_fail_before_calling_lock(void)
 int
 main(void)
 {
+	test_lock_error_classifies_only_real_contention();
 	test_lock_device_fallback_errno_replaces_tioc_excl_error();
 	test_flock_unlock_releases_the_exclusive_lock();
 	test_lock_acquisition_succeeds_after_eight_eintr();

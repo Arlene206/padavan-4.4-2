@@ -7,6 +7,13 @@
 
 typedef int (*lpd_lock_apply_fn)(int fd, int operation, void *context);
 
+/* Only these errors mean another process currently owns the queue lock. */
+static inline int
+lpd_lock_error_is_contention(int error)
+{
+	return error == EACCES || error == EAGAIN || error == EWOULDBLOCK;
+}
+
 /*
  * Blocking flock(), lockf() and F_SETLKW calls can be interrupted while a
  * printer queue or server waits for an active owner. Retry only EINTR and

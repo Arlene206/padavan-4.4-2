@@ -39,6 +39,10 @@
 #include "lockfile.h"
 #include "lpd_remove.h"
 #include "lpd_file_transfer_policy.h"
+#include "lpd_lock_policy.h"
+#include "lpd_queue_owner_policy.h"
+#include <process_inventory.h>
+#include <process_pidfile.h>
 #include "merge.h"
 #include "permission.h"
 #include "printjob.h"
@@ -430,6 +434,51 @@ char *Make_temp_copy( char *srcfile, char *destdir )
 	goto done;
 }
 
+/* Write PID plus Linux start_time without replacing the inode protected
+ * by the queue's advisory file lock. The leading PID remains atoi-compatible. */
+static int
+lpd_write_queue_lock_owner(int fd)
+{
+	struct process_snapshot snapshot;
+	enum process_presence state;
+	unsigned long long start_time = 0;
+	char record[64];
+	size_t i;
+	int saved_errno;
+
+	if (fd < 0) {
+		errno = EINVAL;
+		return -1;
+	}
+	state = process_inventory_scan("lpd", &snapshot);
+	if (state == PROCESS_PRESENCE_UNKNOWN) {
+		saved_errno = snapshot.error > 0 ? snapshot.error : EIO;
+		process_snapshot_release(&snapshot);
+		errno = saved_errno;
+		return -1;
+	}
+	if (state != PROCESS_PRESENCE_RUNNING) {
+		process_snapshot_release(&snapshot);
+		errno = ESRCH;
+		return -1;
+	}
+	for (i = 0; i < snapshot.count; ++i) {
+		if (snapshot.items[i].pid == getpid()) {
+			start_time = snapshot.items[i].start_time;
+			break;
+		}
+	}
+	process_snapshot_release(&snapshot);
+	if (start_time == 0) {
+		errno = ESRCH;
+		return -1;
+	}
+	if (lpd_queue_owner_record_format(record, sizeof(record), getpid(),
+					  start_time) < 0)
+		return -1;
+	return Write_pid(fd, 0, record);
+}
+
 /***************************************************************************
  * Do_queue_jobs: process the job queue
  ***************************************************************************/
@@ -501,12 +550,25 @@ int Do_queue_jobs( char *name, int subserver )
 
 	path = Make_pathname( Spool_dir_DYN, Queue_lock_file_DYN );
 	DEBUG1( "Do_queue_jobs: checking lock file '%s'", path );
-	lock_fd = Checkwrite( path, &statb, O_RDWR, 1, 0 );
+	lock_fd = Checkwrite( path, &statb, O_RDWR, 1, 1 );
 	if( lock_fd < 0 ){
 		LOGERR_DIE(LOG_ERR) _("Do_queue_jobs: cannot open lockfile '%s'"),
-			path ); 
+			path );
 	}
-	if(path) free(path); path = 0;
+	if (fstat(lock_fd, &statb) < 0) {
+		LOGERR_DIE(LOG_ERR) _("Do_queue_jobs: cannot stat lockfile '%s'"),
+			path );
+	}
+	if (!S_ISREG(statb.st_mode) || statb.st_uid != 0 ||
+	    statb.st_nlink != 1) {
+		errno = EPERM;
+		LOGERR_DIE(LOG_ERR) _("Do_queue_jobs: unsafe lockfile '%s'"),
+			path );
+	}
+	if (fchmod(lock_fd, 0600) < 0) {
+		LOGERR_DIE(LOG_ERR) _("Do_queue_jobs: cannot secure lockfile '%s'"),
+			path );
+	}
 
 	/*
 	This code is very tricky,  and may cause some headaches
@@ -529,19 +591,28 @@ int Do_queue_jobs( char *name, int subserver )
 	*/
 
 	while( Do_lock( lock_fd, 0 ) < 0 ){
-		pid = Read_pid( lock_fd, (char *)0, 0 );
-		DEBUG1( "Do_queue_jobs: server process '%d' may be active", pid );
-		if( pid == 0 || kill( pid, SIGUSR1 ) ){
-			plp_usleep(1000);
-			continue;
+		int lock_errno = errno > 0 ? errno : EIO;
+
+		if (!lpd_lock_error_is_contention(lock_errno)) {
+			errno = lock_errno;
+			LOGERR_DIE(LOG_ERR) _("Do_queue_jobs: cannot acquire lockfile '%s'"),
+				Queue_lock_file_DYN );
 		}
-		Errorcode = 0;
-		cleanup(0);
+		/* A PID-only stale record must never authorize a signal after PID reuse. */
+		if (process_pidfile_signal(path, "lpd", SIGUSR1) == 0) {
+			Errorcode = 0;
+			cleanup(0);
+		}
+		plp_usleep(1000);
 	}
 	pid = getpid();
 	DEBUG1( "Do_queue_jobs: writing lockfile '%s' with pid '%d'",
 		Queue_lock_file_DYN, pid );
-	Write_pid( lock_fd, pid, (char *)0 );
+	if (lpd_write_queue_lock_owner(lock_fd) < 0) {
+		LOGERR_DIE(LOG_ERR) _("Do_queue_jobs: cannot write lockfile owner '%s'"),
+			Queue_lock_file_DYN );
+	}
+	if(path) free(path); path = 0;
 
 	/* we now now new queue status so we force update */
 	if( Lpq_status_file_DYN ){

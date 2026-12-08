@@ -7,13 +7,22 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "trunk/user/LPRng/src/src/common/lockfile.c"
 POLICY = ROOT / "trunk/user/LPRng/src/src/include/lpd_lock_policy.h"
 TEST = ROOT / "trunk/user/LPRng/src/src/tests/lpd_lock_policy.c"
+JOBS = ROOT / "trunk/user/LPRng/src/src/common/lpd_jobs.c"
+QUEUE_POLICY = ROOT / "trunk/user/LPRng/src/src/include/lpd_queue_owner_policy.h"
+QUEUE_TEST = ROOT / "trunk/user/LPRng/src/src/tests/lpd_queue_owner_policy.c"
 
 source = SOURCE.read_text(encoding="utf-8")
 policy = POLICY.read_text(encoding="utf-8")
 test = TEST.read_text(encoding="utf-8")
+jobs = JOBS.read_text(encoding="utf-8")
+queue_policy = QUEUE_POLICY.read_text(encoding="utf-8")
+queue_test = QUEUE_TEST.read_text(encoding="utf-8")
 compact_source = "".join(source.split())
 compact_policy = "".join(policy.split())
 compact_test = "".join(test.split())
+compact_jobs = "".join(jobs.split())
+compact_queue_policy = "".join(queue_policy.split())
+compact_queue_test = "".join(queue_test.split())
 
 assert '#include "lpd_lock_policy.h"' in source
 
@@ -78,3 +87,61 @@ for marker in (
     assert marker in compact_test, marker
 
 print("LPRng lock fallback errno, EINTR retry and unlock source contracts: PASS")
+
+# Verify that a queue lock stores a PID generation and that only a validated
+# process identity can be signalled when the advisory lock is contended.
+assert '#include "lpd_queue_owner_policy.h"' in jobs
+assert '#include <process_inventory.h>' in jobs
+assert '#include <process_pidfile.h>' in jobs
+queue_writer_start = jobs.index("lpd_write_queue_lock_owner(")
+queue_writer_end = jobs.index("static int Done_count", queue_writer_start)
+queue_writer = "".join(jobs[queue_writer_start:queue_writer_end].split())
+assert 'process_inventory_scan("lpd",&snapshot)' in queue_writer
+assert 'snapshot.items[i].pid==getpid()' in queue_writer
+assert 'lpd_queue_owner_record_format(record,sizeof(record),getpid(),start_time)' in queue_writer
+assert 'Write_pid(fd,0,record)' in queue_writer
+
+queue_start = jobs.index("int Do_queue_jobs(")
+queue_end = jobs.index("void Service_worker(", queue_start)
+queue_body = "".join(jobs[queue_start:queue_end].split())
+for required in (
+    "Checkwrite(path,&statb,O_RDWR,1,1)",
+    "fstat(lock_fd,&statb)",
+    "S_ISREG(statb.st_mode)",
+    "statb.st_uid!=0",
+    "statb.st_nlink!=1",
+    "fchmod(lock_fd,0600)",
+    "lpd_lock_error_is_contention(lock_errno)",
+    'process_pidfile_signal(path,"lpd",SIGUSR1)',
+    "lpd_write_queue_lock_owner(lock_fd)",
+):
+    assert required in queue_body, required
+assert "kill(pid,SIGUSR1)" not in queue_body
+assert queue_body.index('process_pidfile_signal(path,"lpd",SIGUSR1)') < queue_body.index("if(path)free(path)")
+
+assert "lpd_lock_error_is_contention" in compact_policy
+assert "error==EACCES||error==EAGAIN||error==EWOULDBLOCK" in compact_policy
+for marker in (
+    "test_lock_error_classifies_only_real_contention",
+    "assert(lpd_lock_error_is_contention(EACCES))",
+    "assert(!lpd_lock_error_is_contention(EINTR))",
+    "assert(!lpd_lock_error_is_contention(EIO))",
+):
+    assert marker in compact_test, marker
+
+for marker in (
+    "lpd_queue_owner_record_format",
+    "pid<=1",
+    "start_time==0",
+    '"%ld%llu"',
+):
+    assert marker in compact_queue_policy, marker
+for marker in (
+    "test_record_preserves_legacy_pid_prefix",
+    "test_invalid_pid_and_start_time_are_rejected",
+    "test_format_bounds_and_null_arguments",
+    'strcmp(record,"1234 987654321")==0',
+):
+    assert marker in compact_queue_test, marker
+
+print("LPRng queue lock PID-generation and fail-closed signal contracts: PASS")

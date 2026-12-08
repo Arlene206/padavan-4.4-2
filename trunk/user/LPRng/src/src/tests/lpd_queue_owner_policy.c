@@ -1,0 +1,68 @@
+#include <assert.h>
+#include <errno.h>
+#include <stdio.h>
+#include <string.h>
+#include <sys/types.h>
+
+#include "lpd_queue_owner_policy.h"
+
+static void
+test_record_preserves_legacy_pid_prefix(void)
+{
+	char record[64];
+
+	assert(lpd_queue_owner_record_format(record, sizeof(record),
+					     (pid_t)1234, 987654321ULL) > 0);
+	assert(strcmp(record, "1234 987654321") == 0);
+}
+
+static void
+test_invalid_pid_and_start_time_are_rejected(void)
+{
+	char record[64];
+
+	errno = 0;
+	assert(lpd_queue_owner_record_format(record, sizeof(record),
+					     (pid_t)0, 1ULL) == -1);
+	assert(errno == EINVAL);
+	errno = 0;
+	assert(lpd_queue_owner_record_format(record, sizeof(record),
+					     (pid_t)1, 1ULL) == -1);
+	assert(errno == EINVAL);
+	errno = 0;
+	assert(lpd_queue_owner_record_format(record, sizeof(record),
+					     (pid_t)-1, 1ULL) == -1);
+	assert(errno == EINVAL);
+	errno = 0;
+	assert(lpd_queue_owner_record_format(record, sizeof(record),
+					     (pid_t)1234, 0ULL) == -1);
+	assert(errno == EINVAL);
+}
+
+static void
+test_format_bounds_and_null_arguments(void)
+{
+	char record[8];
+
+	errno = 0;
+	assert(lpd_queue_owner_record_format(record, sizeof(record),
+					     (pid_t)123456, 123456789ULL) == -1);
+	assert(errno == EOVERFLOW);
+	assert(record[0] == '\0');
+	errno = 0;
+	assert(lpd_queue_owner_record_format(NULL, 8, (pid_t)2, 1ULL) == -1);
+	assert(errno == EINVAL);
+	errno = 0;
+	assert(lpd_queue_owner_record_format(record, 0, (pid_t)2, 1ULL) == -1);
+	assert(errno == EINVAL);
+}
+
+int
+main(void)
+{
+	test_record_preserves_legacy_pid_prefix();
+	test_invalid_pid_and_start_time_are_rejected();
+	test_format_bounds_and_null_arguments();
+	puts("LPRng queue-owner PID-generation record regression: PASS");
+	return 0;
+}
