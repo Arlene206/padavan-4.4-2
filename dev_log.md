@@ -1,3 +1,13 @@
+## 2026-12-08 — Serialize xl2tpd startup and publish PID files safely
+
+- Parent main: 04c3709f233fed3dddc7b61c57072b45556949d5.
+- The existing xl2tpd reader rejected malformed/unreadable records and verified the previous PID against the executable inode, but its writer still unlinked the stale path before opening it without O_NOFOLLOW. A failed open silently allowed the daemon to continue without a PID file; partial writes and close failures were also ignored.
+- Added a persistent sibling .lock file with nonblocking exclusive flock, held until shutdown, to serialize duplicate-start checks and publication. The lock inode is intentionally not unlinked on exit.
+- PID publication now opens without following symlinks, validates a single-link regular file owned by the effective user before truncation, retries EINTR/short writes, checks fsync/close, and records the published device/inode. Startup fails closed on publication errors. Shutdown removes only the exact regular-file inode owned by this daemon, preserving a replacement PID file.
+- Added GNU89/ASan/UBSan policy tests for lock contention, partial/EINTR/zero writes, symlink rejection, ownership checks, publication and inode-safe cleanup, plus a dedicated Actions workflow and source integration assertions. Exact-head validation pending; no firmware L3/L4 claim.
+
+---
+
 ## 2026-12-08 — Make DHCPv6 PID-file publication failure-safe
 
 - Parent main: 3c90ec71b049cb198a4dd5208c456ffc31c018d9.

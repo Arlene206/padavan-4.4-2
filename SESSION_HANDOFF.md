@@ -2,27 +2,25 @@
 
 ## Current repository state
 
-- Active branch: main; parent checkpoint for the current DHCPv6 PID-file slice: 3c90ec71b049cb198a4dd5208c456ffc31c018d9. Continue main-only atomic commits with force=false expected-SHA updates.
-- Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; read-only and unchanged.
-- The previous udhcpd PID-file contract is in c60fb49b9808ad25d94cf59ca7c07afeac2936ad. Its caller now aborts before startup if mandatory /var/run/udhcpd.pid cannot be published. The write_pidfile() API returns status.
-- New follow-up makes udhcpc6 honor that return status at initial startup and both daemonization paths. Background PID rewrite failure preserves the old owned inode marker for final cleanup; after BOUND, failure triggers DHCPv6 deconfiguration/retry before exit. BusyBox exact-head run #48134758224 on 3c90ec was still running at last poll; the earlier 9a077 run #48134454106 failed at the PID-file checker, then 3c90ec corrected the redundant extern expectation. Poll exact SHA results; do not assume pass.
-- c60fb exact-head host run #48134105658 passed all standalone GNU89/ASan/UBSan executables but failed an earlier checker version's escaped-newline assertion. 9a077 replaced it with structural assertions, and 3c90 corrected the header prototype expectation.
-- L3 requires Build XY-C1, TRX verification and artifact upload on the same exact SHA. Physical-router L4 remains NOT VERIFIED.
+- Active branch: main; parent for the active xl2tpd PID-file fix: 04c3709f233fed3dddc7b61c57072b45556949d5. Main-only atomic commits; force=false and expected-SHA updates.
+- Frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807; leave unchanged.
+- Exact-head production checkpoint 04c3709: BusyBox host #48135489040 PASS (GNU89/ASan/UBSan policy binaries, generic PID-file contract, procps scan checker and production scanner checks); DHCPv6 timestamp #48135489295 PASS; 802.1x #48135489127 PASS; MiniUPnP UDP/NFQUEUE/select #48135489230/#48135489087/#48135489206 PASS; AI #48135489265 PASS; HTTPD #48135489073 PASS; workflow-size #48135489061 PASS; BusyBox DHCP event script #48135489156 PASS; process inventory #48135489034 PASS; USB #48135489124 PASS; NVRAM #48135489131 PASS.
+- XY-C1 firmware validation #48135489042 was still building at the last poll: host checks passed through firmware input detection; Build XY-C1 in progress; TRX and artifact upload pending. No L3 claim until all pass on one exact SHA.
+- Current xl2tpd slice adds lifetime startup flock, symlink-safe checked publication, complete writes and inode-safe shutdown unlink. New host regression and Actions workflow are pending exact-head CI.
+- Physical-router L4 remains NOT VERIFIED.
 
-## Active task — Validate DHCPv6 and generic PID-file lifecycle changes
+## Active task — Validate xl2tpd PID-file locking and publication
 
-- First inspect the exact-head BusyBox procps regression for the current main SHA. Confirm all GNU89/ASan/UBSan binaries, generic PID-file contract checker, killall5/fuser source checker and production scanner integration pass.
-- Specifically verify the new DHCPv6 contract: initial write_pidfile() failure aborts before the started message and signal-pipe setup; the background helper returns failure; the no-lease daemon failure exits through cleanup; the BOUND daemon failure deconfigures or retries deconfiguration; -R still uses its release handler.
-- Verify generic PID-file tracking retains the previously owned device/inode through a failed replacement and only updates it after a complete successful publish, so the old PID file can be cleaned after a daemonization rewrite fails.
-- If any exact-head CI step fails, inspect the actual job log and fix the defect. Continue with another independent source-backed task while workflows are pending.
-- Do not alter the frozen backup. One full Git tree and one commit per logical multi-file slice; use non-force expected-SHA CAS for main.
+- First inspect the dedicated xl2tpd PID-file lifecycle stability workflow for the current main SHA. Its GNU89/ASan/UBSan tests cover lock contention, EINTR/short/zero write handling, symlink rejection, ownership, publication and inode-safe cleanup. Its Python source contract checks startup/shutdown wiring.
+- Diagnose any failure from exact-head job logs; do not treat a static check as runtime validation. Confirm the XY-C1 build and TRX/artifact steps from #48135489042 separately.
+- The sibling .lock file must remain after daemon shutdown: unlinking a locked inode can let another daemon acquire a different inode at the same path. The held descriptor is released by close or process exit.
+- Continue other independent source tasks while CI is pending. Keep backup frozen. Main commits must use one complete tree and non-force expected-SHA ref updates.
 
 ## Verification boundary
 
-- Parent 3c90ec71b049cb198a4dd5208c456ffc31c018d9 BusyBox run #48134758224 was in progress at last poll; its 9a077 parent BusyBox #48134454106 failed at PID-file checker declaration expectation, while all standalone GNU89/ASan/UBSan binaries passed. 3c90 corrected extern int to the actual public declaration.
-- Parent c60fb49b9808ad25d94cf59ca7c07afeac2936ad: DHCP ARP probe #48134105938 PASS; DHCP DECLINE/RELEASE #48134105753 PASS; BusyBox #48134105658 failed only at PID-file source checker after all standalone binaries passed; other listed integrations had mixed pending/success results, not a firmware-level qualification.
-- Parent dde4822804fb832d11f08d958fcaf39b8c3c979f: Process inventory #48132815106, AI #48132815107, HTTPD #48132815282, USB #48132815210, 802.1x #48132848222 and MiniUPnP #48132815045/#48132814956/#48132814995 passed; BusyBox #48132815136 failed only at killall5 checker.
-- No current L3/L4 claim.
+- 04c3709f233fed3dddc7b61c57072b45556949d5 exact-head: BusyBox #48135489040 PASS; DHCPv6 timestamp #48135489295 PASS; 802.1x #48135489127 PASS; MiniUPnP UDP/NFQUEUE/select #48135489230/#48135489087/#48135489206 PASS; AI #48135489265 PASS; HTTPD #48135489073 PASS; workflow-size #48135489061 PASS; DHCP event script #48135489156 PASS; process inventory #48135489034 PASS; USB #48135489124 PASS; NVRAM #48135489131 PASS.
+- XY-C1 #48135489042 was at Build XY-C1 in progress; TRX and artifact upload pending. No L3 claim.
+- New xl2tpd PID-file workflow pending; no L4 claim.
 
 Completed source slices:
 - AliyunDrive WebDAV: `c35b308288592d75de2711989f9cd02e706c9e6b`, tests through `55d6e76f88ba18c9888f1b831852658f1130bd19`.

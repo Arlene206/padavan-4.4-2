@@ -1,6 +1,7 @@
 #define _GNU_SOURCE
 #include <assert.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -110,12 +111,201 @@ test_pidfile_open_and_descriptor_policy(void)
     assert(close(pipe_fds[1]) == 0);
 }
 
+
+
+static int scripted_write_calls;
+
+static ssize_t
+scripted_pidfile_write(int fd, const void *buffer, size_t length)
+{
+    scripted_write_calls++;
+    if (scripted_write_calls == 1) {
+        errno = EINTR;
+        return -1;
+    }
+    if (scripted_write_calls == 2 && length > 2)
+        length = 2;
+    return write(fd, buffer, length);
+}
+
+static ssize_t
+zero_pidfile_write(int fd, const void *buffer, size_t length)
+{
+    (void)fd;
+    (void)buffer;
+    (void)length;
+    return 0;
+}
+
+static void
+test_pidfile_write_all_retries_and_short_writes(void)
+{
+    char path[] = "/tmp/xl2tpd-write-XXXXXX";
+    char content[32];
+    int fd;
+    ssize_t length;
+
+    fd = mkstemp(path);
+    assert(fd >= 0);
+    scripted_write_calls = 0;
+    assert(xl2tpd_pidfile_write_all_with(fd, "abcdef", 6,
+                                         scripted_pidfile_write) == 0);
+    assert(scripted_write_calls >= 3);
+    assert(lseek(fd, 0, SEEK_SET) == 0);
+    length = read(fd, content, sizeof(content));
+    assert(length == 6);
+    assert(memcmp(content, "abcdef", 6) == 0);
+
+    errno = 0;
+    assert(xl2tpd_pidfile_write_all_with(fd, "x", 1,
+                                         zero_pidfile_write) == -1);
+    assert(errno == EIO);
+    assert(close(fd) == 0);
+    assert(unlink(path) == 0);
+}
+
+static void
+test_pidfile_owned_file_and_inode_cleanup(void)
+{
+    char path[] = "/tmp/xl2tpd-owned-XXXXXX";
+    struct stat original_status;
+    struct stat replacement_status;
+    int fd;
+
+    fd = mkstemp(path);
+    assert(fd >= 0);
+    assert(xl2tpd_pidfile_fd_is_owned_regular_file(fd, geteuid()) == 0);
+    errno = 0;
+    assert(xl2tpd_pidfile_fd_is_owned_regular_file(fd, geteuid() + 1) == -1);
+    assert(errno == EPERM);
+    assert(fstat(fd, &original_status) == 0);
+    assert(close(fd) == 0);
+
+    assert(unlink(path) == 0);
+    fd = open(path, O_WRONLY | O_CREAT | O_EXCL, 0600);
+    assert(fd >= 0);
+    assert(write(fd, "replacement\n", 12) == 12);
+    assert(fstat(fd, &replacement_status) == 0);
+    assert(close(fd) == 0);
+
+    assert(xl2tpd_pidfile_unlink_if_same(path, original_status.st_dev,
+                                        original_status.st_ino) == 0);
+    assert(access(path, F_OK) == 0);
+    assert(xl2tpd_pidfile_unlink_if_same(path, replacement_status.st_dev,
+                                        replacement_status.st_ino) == 1);
+    assert(access(path, F_OK) != 0 && errno == ENOENT);
+    assert(xl2tpd_pidfile_unlink_if_same(path, replacement_status.st_dev,
+                                        replacement_status.st_ino) == 0);
+}
+
+static void
+test_pidfile_publish_rejects_symlink(void)
+{
+    char target[] = "/tmp/xl2tpd-target-XXXXXX";
+    char link_path[] = "/tmp/xl2tpd-link-XXXXXX";
+    char content[32];
+    dev_t device;
+    ino_t inode;
+    int fd;
+    ssize_t length;
+
+    fd = mkstemp(target);
+    assert(fd >= 0);
+    assert(write(fd, "keep", 4) == 4);
+    assert(close(fd) == 0);
+
+    fd = mkstemp(link_path);
+    assert(fd >= 0);
+    assert(close(fd) == 0);
+    assert(unlink(link_path) == 0);
+    assert(symlink(target, link_path) == 0);
+
+    errno = 0;
+    assert(xl2tpd_pidfile_publish(link_path, getpid(), geteuid(),
+                                  &device, &inode) == -1);
+    assert(errno == ELOOP);
+    fd = open(target, O_RDONLY);
+    assert(fd >= 0);
+    length = read(fd, content, sizeof(content));
+    assert(length == 4 && memcmp(content, "keep", 4) == 0);
+    assert(close(fd) == 0);
+    assert(unlink(link_path) == 0);
+    assert(unlink(target) == 0);
+}
+
+static void
+test_pidfile_publish_complete_record_and_cleanup(void)
+{
+    char path[] = "/tmp/xl2tpd-publish-XXXXXX";
+    char expected[64];
+    char actual[64];
+    struct stat status;
+    dev_t device;
+    ino_t inode;
+    int fd;
+    int length;
+    ssize_t actual_length;
+
+    fd = mkstemp(path);
+    assert(fd >= 0);
+    assert(close(fd) == 0);
+    assert(unlink(path) == 0);
+
+    assert(xl2tpd_pidfile_publish(path, getpid(), geteuid(),
+                                  &device, &inode) == 0);
+    fd = open(path, O_RDONLY);
+    assert(fd >= 0);
+    actual_length = read(fd, actual, sizeof(actual));
+    assert(actual_length > 0);
+    length = snprintf(expected, sizeof(expected), "%ld\n", (long)getpid());
+    assert(length == actual_length);
+    assert(memcmp(actual, expected, (size_t)length) == 0);
+    assert(fstat(fd, &status) == 0);
+    assert(status.st_dev == device && status.st_ino == inode);
+    assert(close(fd) == 0);
+    assert(xl2tpd_pidfile_unlink_if_same(path, device, inode) == 1);
+}
+
+static void
+test_pidfile_lock_serializes_daemon_start(void)
+{
+    char path[] = "/tmp/xl2tpd-lock-XXXXXX";
+    char lock_path[128];
+    int fd;
+    int first_lock;
+    int second_lock;
+
+    fd = mkstemp(path);
+    assert(fd >= 0);
+    assert(close(fd) == 0);
+    assert(unlink(path) == 0);
+    assert(snprintf(lock_path, sizeof(lock_path), "%s.lock", path) > 0);
+
+    first_lock = xl2tpd_pidfile_open_lock(path, geteuid());
+    assert(first_lock >= 0);
+    errno = 0;
+    second_lock = xl2tpd_pidfile_open_lock(path, geteuid());
+    assert(second_lock == -1);
+    assert(errno == EWOULDBLOCK || errno == EAGAIN);
+    assert(close(first_lock) == 0);
+
+    second_lock = xl2tpd_pidfile_open_lock(path, geteuid());
+    assert(second_lock >= 0);
+    assert(close(second_lock) == 0);
+    assert(unlink(lock_path) == 0);
+}
+
 int
 main(void)
 {
     test_pidfile_pid_parser();
     test_pidfile_live_owner_executable_identity();
     test_pidfile_open_and_descriptor_policy();
-    puts("xl2tpd pidfile parsing, open-error and live-owner identity regressions: PASS");
+    test_pidfile_write_all_retries_and_short_writes();
+    test_pidfile_owned_file_and_inode_cleanup();
+    test_pidfile_publish_rejects_symlink();
+    test_pidfile_publish_complete_record_and_cleanup();
+    test_pidfile_lock_serializes_daemon_start();
+    puts("xl2tpd PID-file lock, publication, write and inode-cleanup regressions: PASS");
     return 0;
 }

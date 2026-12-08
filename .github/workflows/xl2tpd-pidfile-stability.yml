@@ -1,0 +1,71 @@
+name: xl2tpd PID-file lifecycle stability regression
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/xl2tpd-pidfile-stability.yml"
+      - "trunk/user/xl2tpd/src/xl2tpd.c"
+      - "trunk/user/xl2tpd/src/xl2tpd_pidfile_policy.h"
+      - "trunk/user/xl2tpd/src/tests/xl2tpd_pidfile_policy.c"
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/xl2tpd-pidfile-stability.yml"
+      - "trunk/user/xl2tpd/src/xl2tpd.c"
+      - "trunk/user/xl2tpd/src/xl2tpd_pidfile_policy.h"
+      - "trunk/user/xl2tpd/src/tests/xl2tpd_pidfile_policy.c"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: xl2tpd-pidfile-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pidfile-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Compile xl2tpd PID-file policy regression (GNU89, ASan, UBSan)
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/xl2tpd/src \
+            trunk/user/xl2tpd/src/tests/xl2tpd_pidfile_policy.c \
+            -o /tmp/xl2tpd_pidfile_policy
+
+      - name: Exercise PID-file locking, publication, write and cleanup policy
+        env:
+          ASAN_OPTIONS: detect_leaks=1
+        run: /tmp/xl2tpd_pidfile_policy
+
+      - name: Verify production PID-file startup and shutdown integration
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          source = Path("trunk/user/xl2tpd/src/xl2tpd.c").read_text()
+          policy = Path("trunk/user/xl2tpd/src/xl2tpd_pidfile_policy.h").read_text()
+          tests = Path("trunk/user/xl2tpd/src/tests/xl2tpd_pidfile_policy.c").read_text()
+
+          startup = source.split("static void consider_pidfile()", 1)[1].split(
+              "static void open_controlfd()", 1
+          )[0]
+          shutdown = source.split("void death_handler", 1)[1].split(
+              "void sigterm_handler", 1
+          )[0]
+          assert startup.index("xl2tpd_pidfile_open_lock") < startup.index("open(gconfig.pidfile")
+          assert "O_NOFOLLOW" in policy and "O_CLOEXEC" in policy and "O_NONBLOCK" in policy
+          assert "ftruncate(fd, 0)" in policy
+          assert "xl2tpd_pidfile_write_all(fd, buffer" in policy
+          assert "if (xl2tpd_pidfile_publish(gconfig.pidfile" in startup
+          assert "pidfile_owned = 1;" in startup
+          assert "xl2tpd_pidfile_unlink_if_same(gconfig.pidfile" in shutdown
+          assert "unlink (gconfig.pidfile)" not in source
+          assert "test_pidfile_lock_serializes_daemon_start" in tests
+          assert "test_pidfile_publish_rejects_symlink" in tests
+          print("xl2tpd PID-file lock, fail-closed publication and inode-safe cleanup integration: PASS")
+          PY

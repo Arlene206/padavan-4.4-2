@@ -67,6 +67,11 @@ volatile sig_atomic_t sigchld_received;
 volatile sig_atomic_t sigusr1_received;
 volatile sig_atomic_t sighup_received;
 
+static int pidfile_lock_fd = -1;
+static int pidfile_owned;
+static dev_t pidfile_device;
+static ino_t pidfile_inode;
+
 void init_tunnel_list (struct tunnel_list *t)
 {
     t->head = NULL;
@@ -299,8 +304,19 @@ void death_handler (int signal)
                 }
         }
 
-    /* erase pid and control files */
-    unlink (gconfig.pidfile);
+    /* Remove only the inode published by this daemon. */
+    if (pidfile_owned) {
+        if (xl2tpd_pidfile_unlink_if_same(gconfig.pidfile, pidfile_device,
+                                          pidfile_inode) < 0)
+            l2tp_log(LOG_WARNING,
+                     "%s: Unable to remove owned pid file [%s]: %s\n",
+                     __FUNCTION__, gconfig.pidfile, strerror(errno));
+        pidfile_owned = 0;
+    }
+    if (pidfile_lock_fd >= 0) {
+        (void)close(pidfile_lock_fd);
+        pidfile_lock_fd = -1;
+    }
     unlink (gconfig.controlfile);
 
     free(dial_no_tmp);
@@ -1476,6 +1492,17 @@ static void consider_pidfile() {
     size_t used;
     ssize_t count;
 
+    /* Serialize duplicate-start checks and PID-file publication. */
+    pidfile_lock_fd = xl2tpd_pidfile_open_lock(gconfig.pidfile, geteuid());
+    if (pidfile_lock_fd < 0) {
+        int saved_errno = errno ? errno : EIO;
+        l2tp_log(LOG_ERR, "%s: Unable to lock pid file [%s]: %s\n",
+                 __FUNCTION__, gconfig.pidfile, strerror(saved_errno));
+        close(server_socket);
+        errno = saved_errno;
+        exit(1);
+    }
+
     /* Missing is normal on first start. Other open errors mean that the
      * previous owner cannot be verified and must not be treated as absent. */
     i = open(gconfig.pidfile,
@@ -1564,19 +1591,18 @@ static void consider_pidfile() {
         }
     }
 
-    pid = setsid();
+    (void)setsid();
 
-    unlink(gconfig.pidfile);
-    if ((i = open(gconfig.pidfile, O_WRONLY | O_CREAT, 0640)) >= 0) {
-        snprintf(buf, sizeof(buf), "%d\n", (int)getpid());
-        if (-1 == write(i, buf, strlen(buf))) {
-            l2tp_log(LOG_CRIT, "%s: Unable to write to %s.\n",
-                     __FUNCTION__, gconfig.pidfile);
-            close(i);
-            exit(1);
-        }
-        close(i);
+    if (xl2tpd_pidfile_publish(gconfig.pidfile, getpid(), geteuid(),
+                               &pidfile_device, &pidfile_inode) != 0) {
+        int saved_errno = errno ? errno : EIO;
+        l2tp_log(LOG_CRIT, "%s: Unable to publish pid file [%s]: %s\n",
+                 __FUNCTION__, gconfig.pidfile, strerror(saved_errno));
+        close(server_socket);
+        errno = saved_errno;
+        exit(1);
     }
+    pidfile_owned = 1;
 }
 static void open_controlfd()
 {
