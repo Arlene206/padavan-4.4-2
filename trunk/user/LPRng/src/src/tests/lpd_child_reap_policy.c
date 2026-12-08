@@ -178,6 +178,33 @@ static void test_reaped_owner_pid_detach_rejects_invalid_inputs(void)
     assert(owner_pid == 432);
 }
 
+
+static void
+test_remove_signal_is_deferred_until_worker_identity_is_published(void)
+{
+    /* SIGUSR2 may arrive after fork() but before the parent stores lptstatus. */
+    assert(lpd_child_remove_signal_decision(1, (pid_t)0, 0ULL) == 0);
+    assert(lpd_child_remove_signal_decision(1, (pid_t)432, 987654ULL) == 1);
+}
+
+static void
+test_remove_signal_without_a_pending_request_is_a_noop(void)
+{
+    assert(lpd_child_remove_signal_decision(0, (pid_t)432, 987654ULL) == 0);
+    assert(lpd_child_remove_signal_decision(0, (pid_t)0, 0ULL) == 0);
+}
+
+static void
+test_remove_signal_rejects_unverified_worker_identity(void)
+{
+    errno = 0;
+    assert(lpd_child_remove_signal_decision(1, (pid_t)432, 0ULL) == -1);
+    assert(errno == EINVAL);
+    errno = 0;
+    assert(lpd_child_remove_signal_decision(1, (pid_t)1, 987654ULL) == -1);
+    assert(errno == EINVAL);
+}
+
 int main(void)
 {
     test_reaps_all_ready_children_in_process_context();
@@ -188,6 +215,9 @@ int main(void)
     test_missing_callbacks_fail_closed();
     test_reaped_owner_pid_is_detached_only_for_matching_child();
     test_reaped_owner_pid_detach_rejects_invalid_inputs();
+    test_remove_signal_is_deferred_until_worker_identity_is_published();
+    test_remove_signal_without_a_pending_request_is_a_noop();
+    test_remove_signal_rejects_unverified_worker_identity();
     puts("LPRng process-context bounded SIGCHLD reaper policy: PASS");
     return 0;
 }

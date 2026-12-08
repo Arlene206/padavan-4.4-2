@@ -1,3 +1,14 @@
+## 2026-12-08 — Preserve LPRng removal signals across worker PID publication
+
+- Base main: `5933e7bf252583c48a2754e20e76ced489d2e8e9`; resulting atomic source/policy/test/checker/handoff/log commit: THIS COMMIT.
+- The active LPD parent had a fork-to-PID-publication window: `sig_remove()` handled SIGUSR2 immediately, but `lptstatus.pid` is written only after `fork()` returns in the parent. A cancellation arriving in that interval saw PID zero and was silently discarded even though the newly created worker could already be running.
+- Added a `sig_atomic_t` marker for the bounded fork/PID/start_time publication interval and a coalescing pending-SIGUSR2 latch. The handler retains immediate cancellation for an already-published direct child; when it runs during publication, the parent main loop replays the request after draining SIGCHLD and validates the published PID/start_time with `lpd_child_signal_identity()` before signalling. Failed fork and child branches clear the parent-only marker/latch.
+- Added GNU89 reaper-policy tests for the zero-PID publication window, a current published generation, no-pending no-op, and missing-generation fail-closed behavior. Extended `check_lprng_sigchld.py` to assert atomic signal-latch handling, SIGCHLD-before-remove ordering, and fork/publication clear points. The existing LPRng workflow already covers all changed paths.
+- Reviewed inventory artifact #16197257696 (run #48125186202, source SHA `44a5427a90b2379571fad4997c23f592b8ce8058`). The active Makefile links `LPD_OBJS = lpd.o`, not the legacy `lpd_lisa.c`; observed queue-control signal callers are under `#ifdef REMOVE`, absent from the active build flags. No fixes are claimed for those inactive paths.
+- The helper's local GNU89 ASan/UBSan scratch regression passed. Exact-head Actions for this repository slice are pending at commit creation; L3 firmware/TRX and L4 physical-router validation remain NOT VERIFIED.
+
+---
+
 ## 2026-12-08 — Correct LPRng include ordering and remove inactive REMOVE-only experiments
 
 - Source fix: `b21e5e4688279dae36150c6426341a3319df0000` moved `#include "lp.h"` before `#include "child.h"` in the active `lpd.c` translation unit. `child.h` declares APIs using `plp_status_t` and `plp_signal_t`; both typedefs are provided by `portable.h`, which is included through `lp.h`. XY-C1 build logs on `729dcc1e9ce1d81262a3c0adab7096b24f32272b` (#48121505603) and `217124452f9085bbaad5cb2c2c9f08ba14640e27` (#48122276157) confirmed the compile failure was at `lpd.o` with these unknown types. Added a source-contract assertion for the required include order.

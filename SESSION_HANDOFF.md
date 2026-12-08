@@ -2,22 +2,38 @@
 
 ## Current repository state
 
-- Active branch: `main`; current source/documentation checkpoint before this note: `44a5427a90b2379571fad4997c23f592b8ce8058`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only and unchanged. Continue only on `main`; do not create another work branch or use the other existing work refs.
-- Active LPRng compile correction: commit `b21e5e4688279dae36150c6426341a3319df0000` moved `#include "lp.h"` (which imports `portable.h`) before `#include "child.h"` in `trunk/user/LPRng/src/src/common/lpd.c`. `child.h` prototypes require `plp_status_t` and `plp_signal_t`, which are defined in `portable.h`; the prior order caused the XY-C1 cross-build to fail at `lpd.o`. `scripts/check_lprng_child_identity.py` now asserts the include order.
-- Scope correction: the prior experimental changes to `Server_active()`, `Do_control_status()` and `Service_all()` were all inside `#ifdef REMOVE`; the observed XY-C1 compiler command did not define `-DREMOVE`. They were therefore not active firmware fixes. Commit `44a5427a90b2379571fad4997c23f592b8ce8058` restores those source files to the pre-experiment `05f99572ac2dcb488e6940794700807ccc9929bf` versions, removes the unused tri-state adapter/test and restores the lock-policy workflow include list. Do not resume that dead-code path unless a supported build explicitly enables `REMOVE`.
-- The earlier XY-C1 failures on `729dcc1e9ce1d81262a3c0adab7096b24f32272b` (#48121505603) and `217124452f9085bbaad5cb2c2c9f08ba14640e27` (#48122276157) both stopped at the `child.h` unknown-type errors. The include-order repair is the corrective source change; do not claim it fixes L3 until a matching XY-C1 run completes successfully.
-- Exact-head Actions on cleanup/source checkpoint `44a5427a90b2379571fad4997c23f592b8ce8058`: LPRng SIGCHLD #48125186982 PASS; LPRng lock fallback #48125186302 PASS; HTTPD #48125186281 PASS; AI handoff contract #48125186353 PASS; workflow-size guard #48125186530 PASS; process lifecycle inventory #48125186202 PASS. NVRAM audit #48125186999 and XY-C1 firmware validation #48125186091 were still IN_PROGRESS at last check.
-- Parent `b21e5e4688279dae36150c6426341a3319df0000`: LPRng SIGCHLD #48124679785 PASS; process inventory #48124679789 PASS; process fail-closed regression #48124680850 PASS; NVRAM #48124679840 PASS; HTTPD #48124679836 PASS. Its XY-C1 run #48124679776 was still IN_PROGRESS at last check.
-- Current-source L3 firmware/TRX validation is NOT VERIFIED until the exact-head XY-C1 run reports success and its output validation is complete. L4 physical-router validation remains NOT VERIFIED. No local full firmware/toolchain build was available.
+
+
+- Active branch: `main`; this atomic slice is based on `5933e7bf252583c48a2754e20e76ced489d2e8e9`. The source baseline immediately before it was `44a5427a90b2379571fad4997c23f592b8ce8058`; `5933e7bf252583c48a2754e20e76ced489d2e8e9` only pinned the inventory artifact in this handoff.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; read-only and unchanged. Continue only on `main`; do not create or update work branches.
+- Reviewed process-lifecycle inventory artifact `16197257696` from run `48125186202`, generated for source SHA `44a5427a90b2379571fad4997c23f592b8ce8058`. It is a lexical inventory, not an AST or runtime proof. The LPRng Makefile sets `LPD_OBJS = lpd.o`; the legacy `lpd_lisa.c` duplicate is not linked into this daemon. Queue-control signal callers in `lpd_control.c` are under `#ifdef REMOVE`, which is not enabled by the observed build flags. Do not spend effort on those inactive paths.
+- Exact-head base evidence on `44a5427a90b2379571fad4997c23f592b8ce8058`: LPRng SIGCHLD #48125186982 PASS; LPRng lock fallback #48125186302 PASS; HTTPD #48125186281 PASS; AI handoff #48125186353 PASS; workflow-size guard #48125186530 PASS; process inventory #48125186202 PASS. The artifact is now reviewed. The handoff-only child `5933e7bf252583c48a2754e20e76ced489d2e8e9` passed AI handoff contract #48125752296.
+- L3 firmware/TRX validation remains NOT VERIFIED until an exact-source XY-C1 run completes and its logs/artifacts are inspected. L4 physical-router validation remains NOT VERIFIED.
+
+## Active task — LPRng worker cancellation and PID-generation lifecycle
+
+- The active LPD parent had a narrow fork-publication gap: SIGUSR2 could arrive after `fork()` but before the parent stored `lptstatus.pid` and `lptstatus.start_time`; `sig_remove()` saw PID zero and discarded the cancellation. This could leave the just-created worker running after a cancellation request.
+- The current slice adds a `sig_atomic_t` fork-publication marker and pending-SIGUSR2 latch. The handler retains its immediate signal for an already-published direct child, while also recording any signal received during the bounded fork/PID-generation publication interval. The normal main loop drains SIGCHLD first, then validates the published PID/start_time with `lpd_child_signal_identity()` before applying a deferred cancellation. Failed-fork and child branches clear inherited markers.
+- A GNU89 policy regression covers the no-owner window, a published generation, no-pending behavior, and missing-generation fail-closed behavior. The source checker asserts latch/mask ordering, reaper-before-remove ordering, and publication lifecycle. The LPRng workflow already includes the module source, policy/test, and checker paths.
+- The child identity/reaper implementation remains in place: it blocks SIGUSR2 across `waitpid()`, detaches the reaped owner PID before unblocking, and tracks child PID plus `/proc/<pid>/stat` field-22 start_time. Do not regress this ordering.
+- Process inventory was reviewed; do not repeat the scan unless source scope changes. Continue only through active non-`#ifdef REMOVE` code. `lpd_lisa.c` is a legacy unlinked copy, not the active LPD object.
+
+## Verification boundary
+
+- Base source exact-head LPRng regression: PASS on `44a5427a90b2379571fad4997c23f592b8ce8058` (#48125186982); base lock fallback: PASS (#48125186302).
+- The deferred-SIGUSR2 policy helper passed a local GNU89 ASan/UBSan scratch regression. The repository regression/checker for this slice still requires exact-head Actions on the resulting commit; do not mark it PASS before the run completes.
+- No full local MIPS cross-build was available. L3 firmware/TRX and L4 router validation remain NOT VERIFIED.
+
 
 ## Active task — LPRng compile and child-lifecycle validation
 
-- The LPRng reaper blocks SIGUSR2 around `waitpid()`, detaches a matching reaped child PID and clears its start_time before restoring the prior mask, and only then performs status-file I/O and the historical ten-second grace period. Exact-head reaper regression has passed through #48125186982.
-- `child.c` tracks PID plus Linux `/proc/<pid>/stat` field-22 start_time, uses bounded procfs reads, and revalidates before each process/group signal. Exact-head LPRng host regression #48125186982 PASS.
-- The active build blocker was header ordering in `lpd.c`: `child.h` uses portability typedefs that become available through `lp.h`. This has been corrected and source-asserted. The next evidence required is the exact-head XY-C1 build result, not another source-only analysis.
-- The status/supervisor edits described in an older preamble were all disabled by `#ifdef REMOVE` under the observed build flags. They were intentionally removed; do not count their host-only policy experiments as production behavior.
-- Process inventory is lexical (not AST/interprocedural or runtime proof). Latest exact-source inventory #48125186202 completed for SHA `44a5427a90b2379571fad4997c23f592b8ce8058`; inspect its artifact before choosing a further PID/signal candidate.
+## Active task — LPRng worker cancellation and PID-generation lifecycle
+
+- The active LPD parent had a narrow fork-publication gap: SIGUSR2 could arrive after `fork()` but before the parent stored `lptstatus.pid` and `lptstatus.start_time`; `sig_remove()` saw PID zero and discarded the cancellation. This could leave the just-created worker running after a cancellation request.
+- The current source slice latches SIGUSR2 while the fork-publication marker is set and replays it from the normal main loop only after reaping and validating the published PID/start_time with `lpd_child_signal_identity()`. The handler keeps its immediate kill for already-published direct children.
+- The child identity/reaper implementation still blocks SIGUSR2 across waitpid, detaches PID before unblocking, and uses start_time identity. Exact-head Actions for this slice are the next verification step.
+- Inventory artifact #16197257696 is reviewed. The active Makefile links `lpd.o`, not `lpd_lisa.c`; the relevant old REMOVE-only queue-control paths remain excluded under observed build flags. Continue active non-REMOVE code only.
+
 
 ## Verification boundary
 
@@ -270,10 +286,11 @@ The process scanner audit has since advanced through Redsocks and into Adbyby. T
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and inspect the exact-head LPRng SIGCHLD regression and all other Actions for the reaped-worker PID reuse fix. Repair any failure before treating this slice as green.
-2. Confirm the frozen backup ref remains unchanged. Keep L3/L4 marked unverified unless the exact new source SHA has firmware and physical-router evidence.
-3. Continue the LPRng signal and worker-lifecycle audit from the remaining active, non-`REMOVE` code paths; prioritize direct signal consumers and PID ownership windows not covered by the new reaper mask.
-4. Preserve all concurrent main changes, use atomic commits with an expected-SHA non-force update, and keep handoff/dev-log current.
+1. Fetch live `main` and inspect the exact-head LPRng SIGCHLD regression for the deferred-SIGUSR2 worker-publication slice. Fix any real failure using the exact job log; do not infer PASS from parent SHA runs.
+2. Inspect exact-head XY-C1 for the same SHA, specifically `lpd.o` compilation and TRX verification. L3 remains NOT VERIFIED until both pass; L4 remains NOT VERIFIED without physical-router evidence.
+3. Continue the active LPRng lifecycle audit in non-`#ifdef REMOVE` code, using the already-reviewed inventory artifact #16197257696 only as a lexical guide. Do not revisit the excluded `lpd_lisa.c` or disabled queue-control paths.
+4. Keep the frozen backup untouched and use complete-tree, one-commit, non-forced expected-SHA main updates. Refresh the handoff only when exact-head evidence or the resumable task materially changes.
+
 
 ## Mandatory handoff checkpoint
 
@@ -284,8 +301,8 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 Recover once, then continue the same authorized engineering task across conversations. Use one atomic main commit per logical slice: create all blobs, one complete tree and one commit, then update main with a non-forced expected-SHA compare-and-swap. Inspect exact-head Actions, continue independent tasks while checks are pending, and finish a safe slice before context exhaustion. Before context exhaustion, leave an accurate first action and verification record. Do not ask the user what to do next.
 ## Exact first action for the next GPT
 
-1. Fetch live `main`, then inspect the exact-head XY-C1 run for that SHA. Confirm the `lpd.o` compile passes with the reordered `lp.h`/`child.h` includes, and confirm the TRX verification step before marking L3 complete. If the build fails, use that exact job log and fix the next concrete compiler error.
-2. Inspect process lifecycle inventory artifact #16197257696 from run #48125186202, generated for exact source SHA `44a5427a90b2379571fad4997c23f592b8ce8058`. Choose one active, non-`#ifdef REMOVE` LPRng/process-lifecycle candidate not already covered by the reaper/child identity regressions.
-3. Check the final status of NVRAM audit #48125186999 and any other Actions with the current exact `head_sha`; handle real failures without repeating already-passed work.
-4. Preserve the frozen backup, keep development on `main`, and use one complete Git tree/commit per logical change followed by a non-forced expected-SHA ref update. Refresh this handoff only when the resumable checkpoint materially changes.
+1. Fetch live `main` and inspect the exact-head LPRng SIGCHLD regression for the deferred-SIGUSR2 worker-publication slice. Fix any real failure using the exact job log; do not infer PASS from parent SHA runs.
+2. Inspect exact-head XY-C1 for the same SHA, specifically `lpd.o` compilation and TRX verification. L3 remains NOT VERIFIED until both pass; L4 remains NOT VERIFIED without physical-router evidence.
+3. Continue the active LPRng lifecycle audit in non-`#ifdef REMOVE` code, using the already-reviewed inventory artifact #16197257696 only as a lexical guide. Do not revisit the excluded `lpd_lisa.c` or disabled queue-control paths.
+4. Keep the frozen backup untouched and use complete-tree, one-commit, non-forced expected-SHA main updates. Refresh the handoff only when exact-head evidence or the resumable task materially changes.
 

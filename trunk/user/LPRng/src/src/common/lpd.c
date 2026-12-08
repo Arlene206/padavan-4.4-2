@@ -233,6 +233,8 @@ void check_prn_status(char *status_prn, char *cliadd_prn); //Added by Jiahao
 void processReq_Raw(int fd); //Added by Jiahao
 
 static volatile sig_atomic_t lpd_sigchld_pending;
+static volatile sig_atomic_t lpd_sigusr2_pending;
+static volatile sig_atomic_t lpd_worker_fork_pending;
 
 /*
  * waitpid() releases a PID for reuse before returning. Keep SIGUSR2 blocked
@@ -376,6 +378,52 @@ static void lpd_process_pending_children(void)
 {
     if (lpd_take_sigchld_pending())
         lpd_reap_children_in_process_context();
+}
+
+/* Take the SIGUSR2 latch atomically with respect to its async handler. */
+static int lpd_take_sigusr2_pending(void)
+{
+    sigset_t remove_set;
+    sigset_t previous_set;
+    int pending;
+
+    if (sigemptyset(&remove_set) < 0 ||
+        sigaddset(&remove_set, SIGUSR2) < 0)
+        return 0;
+    if (sigprocmask(SIG_BLOCK, &remove_set, &previous_set) < 0)
+        return 0;
+
+    pending = lpd_sigusr2_pending != 0;
+    lpd_sigusr2_pending = 0;
+    if (sigprocmask(SIG_SETMASK, &previous_set, NULL) < 0) {
+        lpd_sigusr2_pending = 1;
+        return 0;
+    }
+    return pending;
+}
+
+/* Run after the worker PID/start_time publication and after pending reaps. */
+static void lpd_process_pending_remove(void)
+{
+    pid_t child;
+    unsigned long long start_time;
+    int decision;
+
+    if (!lpd_take_sigusr2_pending())
+        return;
+
+    child = (pid_t)lptstatus.pid;
+    start_time = lptstatus.start_time;
+    decision = lpd_child_remove_signal_decision(1, child, start_time);
+    if (decision == 0)
+        return;
+    if (decision < 0) {
+        syslog(LOG_ERR, "cannot validate deferred LPD removal target: %m");
+        return;
+    }
+    if (lpd_child_signal_identity(child, start_time, SIGKILL) < 0 &&
+        errno != ESRCH)
+        syslog(LOG_ERR, "cannot safely cancel LPD worker %d: %m", (int)child);
 }
 
 static int update_pidfile(void)
@@ -691,6 +739,7 @@ int main(int argc, char *argv[])
     while(TRUE)
     {
         lpd_process_pending_children();
+        lpd_process_pending_remove();
 	//if (busy) syslog(LOG_NOTICE, "busying %d %d\n", lptstatus.busy, busy);
 
 	lock = file_lock("printer");				// by Jiahao for U2EC. 20080808.
@@ -828,15 +877,20 @@ int main(int argc, char *argv[])
 
 	file_unlock(lock);
 
+        lpd_worker_fork_pending = 1;
         childpid = fork();
         if (lpd_handle_fork_result((pid_t)childpid,
                                    lpd_rollback_failed_fork,
                                    &clisockfd) < 0) {
+            lpd_worker_fork_pending = 0;
             syslog(LOG_ERR, "cannot fork LPD worker: %m");
             continue;
         }
         if (childpid == 0) 
         {
+            /* The signal latch belongs to the parent that owns lptstatus. */
+            lpd_worker_fork_pending = 0;
+            lpd_sigusr2_pending = 0;
 		//syslog(LOG_NOTICE, "Printing %d\n", LPRflag);
 
 		if(LPRflag==0) processReq(clisockfd, 0); 
@@ -872,6 +926,7 @@ int main(int argc, char *argv[])
 			lptstatus.start_time = 0ULL;
 		}
 	}
+        lpd_worker_fork_pending = 0;
 
         close(clisockfd);
     }
@@ -1550,7 +1605,9 @@ void sig_remove(int sig)
 	int saved_errno = errno;
 
 	(void)sig;
-	if (lptstatus.pid != 0)
+	if (lpd_worker_fork_pending)
+		lpd_sigusr2_pending = 1;
+	if (lptstatus.pid > 1)
 		(void)kill(lptstatus.pid, SIGKILL);
 	errno = saved_errno;
 }

@@ -72,4 +72,20 @@ lpd_reap_owner_pid_detach(pid_t child, int *owner_pid)
     return 1;
 }
 
+
+/* A deferred SIGUSR2 may be applied only after the parent publishes the
+ * worker PID and its /proc start_time generation. */
+static inline int
+lpd_child_remove_signal_decision(int pending, pid_t child,
+                                 unsigned long long start_time)
+{
+    if (!pending || child == 0)
+        return 0;
+    if (child <= 1 || start_time == 0ULL) {
+        errno = EINVAL;
+        return -1;
+    }
+    return 1;
+}
+
 #endif /* LPD_CHILD_REAP_POLICY_H */
