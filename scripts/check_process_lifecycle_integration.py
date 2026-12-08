@@ -1005,7 +1005,14 @@ pidfile_read_identity_body = c_function_body(
     pidfile_source, "process_pidfile_read_identity("
 )
 pidfile_read_identity_compact = "".join(pidfile_read_identity_body.split())
-assert "process_pidfile_read(path, &current_pid, &current_start_time)" in pidfile_read_identity_compact
+assert "process_pidfile_read(path,&current_pid,&current_start_time)" in pidfile_read_identity_compact
+assert pidfile_read_identity_compact.count("process_pidfile_confirm_absent(path,pid,start_time)") >= 3
+absence_helper = c_function_body(pidfile_source, "process_pidfile_confirm_absent(")
+absence_helper_compact = "".join(absence_helper.split())
+assert "process_pidfile_read(path,&current_pid,&current_start_time)" in absence_helper_compact
+assert "process_pidfile_stale_snapshot_result(" in absence_helper_compact
+assert "test_process_pidfile_stale_snapshot_result" in (root / "trunk/user/shared/src/tests/process_pidfile.c").read_text()
+
 assert "process_pidfile_target_matches(pid,start_time,current_pid,current_start_time)" in pidfile_read_identity_compact
 assert pidfile_read_identity_compact.index("process_identity_validate") < pidfile_read_identity_compact.index("process_pidfile_read(path, &current_pid") < pidfile_read_identity_compact.index("*identity = snapshot.items[i]")
 assert "process_pidfile_fd_path_identity_policy" in (root / "trunk/user/shared/src/tests/process_pidfile.c").read_text()

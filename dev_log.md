@@ -1,3 +1,12 @@
+## 2026-12-08 — Confirm PID-file authority before reporting a stale snapshot absent
+
+- Parent main: a8a0f99d587ba2560f2ef6267b479457125d79bd. `process_pidfile_read_identity()` revalidated the PID-file after procfs checks when the selected process was RUNNING, but three ABSENT paths returned without checking whether the configured file had been atomically replaced during the scan: PID start-time mismatch, process identity validation ABSENT, and no matching PID in the snapshot.
+- Added a second read before those ABSENT results. The exact same PID/start-time is required to confirm absence; a changed generation yields UNKNOWN/EAGAIN, ENOENT during recheck maps to UNKNOWN/EAGAIN, and other read errors remain UNKNOWN with their original errno.
+- Added a pure policy regression for stable authority, changed PID, changed start-time, ENOENT, EACCES and missing errno; integration source checker verifies all three ABSENT branches call the authority recheck helper.
+- Exact-head Process lifecycle and XY-C1 checks pending; no L3/L4 claim.
+
+---
+
 ## 2026-12-08 — Normalize PID-file checker calls independent of line wrapping
 
 - Parent main: 99ff2acea5042b29c28110ea203610572560f0bb. Exact Process lifecycle run #48162371419 passed the process PID-file identity regression, the shared PID-file record policy regression and all preceding lifecycle/integration steps, then failed only at scripts/check_process_lifecycle_integration.py:1009. The checker expected a function call without whitespace after the opening parenthesis, while the valid source wrapped the arguments onto the following line.

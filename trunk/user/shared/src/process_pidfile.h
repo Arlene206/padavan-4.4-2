@@ -104,4 +104,30 @@ process_pidfile_target_matches(pid_t expected_pid,
 	return 0;
 }
 
+/*
+ * An ABSENT result from a procfs snapshot is conclusive only when a second
+ * read still selects the exact PID-file generation that was scanned.
+ */
+static inline enum process_presence
+process_pidfile_stale_snapshot_result(int read_result, int read_error,
+                                      pid_t expected_pid,
+                                      unsigned long long expected_start_time,
+                                      pid_t current_pid,
+                                      unsigned long long current_start_time)
+{
+	if (read_result != 0) {
+		if (read_error <= 0)
+			read_error = EIO;
+		if (read_error == ENOENT)
+			read_error = EAGAIN;
+		errno = read_error;
+		return PROCESS_PRESENCE_UNKNOWN;
+	}
+	if (process_pidfile_target_matches(expected_pid, expected_start_time,
+					   current_pid, current_start_time) != 0)
+		return PROCESS_PRESENCE_UNKNOWN;
+	errno = ESRCH;
+	return PROCESS_PRESENCE_ABSENT;
+}
+
 #endif

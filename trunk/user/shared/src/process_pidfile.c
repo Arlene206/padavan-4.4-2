@@ -221,6 +221,24 @@ failed:
 	return -1;
 }
 
+static enum process_presence
+process_pidfile_confirm_absent(const char *path, pid_t pid,
+                               unsigned long long start_time)
+{
+	pid_t current_pid = 0;
+	unsigned long long current_start_time = 0;
+	int read_result, read_error = 0;
+
+	errno = 0;
+	read_result = process_pidfile_read(path, &current_pid,
+					   &current_start_time);
+	if (read_result != 0)
+		read_error = errno;
+	return process_pidfile_stale_snapshot_result(
+		read_result, read_error, pid, start_time,
+		current_pid, current_start_time);
+}
+
 enum process_presence
 process_pidfile_read_identity(const char *path, const char *process_name,
 			      struct process_identity *identity)
@@ -257,20 +275,19 @@ process_pidfile_read_identity(const char *path, const char *process_name,
 			continue;
 		if (snapshot.items[i].start_time != start_time) {
 			process_snapshot_release(&snapshot);
-			errno = ESRCH;
-			return PROCESS_PRESENCE_ABSENT;
+			return process_pidfile_confirm_absent(path, pid,
+						      start_time);
 		}
 		state = process_identity_validate(process_name, &snapshot.items[i]);
 		if (state != PROCESS_PRESENCE_RUNNING) {
 			int saved_errno = errno;
-			if (state == PROCESS_PRESENCE_UNKNOWN)
-				saved_errno = saved_errno > 0 ? saved_errno : EIO;
-			else
-				saved_errno = ESRCH;
+
 			process_snapshot_release(&snapshot);
-			errno = saved_errno;
-			return state == PROCESS_PRESENCE_ABSENT ? PROCESS_PRESENCE_ABSENT :
-				PROCESS_PRESENCE_UNKNOWN;
+			if (state == PROCESS_PRESENCE_ABSENT)
+				return process_pidfile_confirm_absent(path, pid,
+							      start_time);
+			errno = saved_errno > 0 ? saved_errno : EIO;
+			return PROCESS_PRESENCE_UNKNOWN;
 		}
 		/*
 		 * Procfs validation may overlap an atomic PID-file replacement.
@@ -302,8 +319,7 @@ process_pidfile_read_identity(const char *path, const char *process_name,
 		return PROCESS_PRESENCE_RUNNING;
 	}
 	process_snapshot_release(&snapshot);
-	errno = ESRCH;
-	return PROCESS_PRESENCE_ABSENT;
+	return process_pidfile_confirm_absent(path, pid, start_time);
 }
 
 static int

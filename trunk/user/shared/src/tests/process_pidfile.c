@@ -395,6 +395,46 @@ test_process_pidfile_fd_path_rejects_real_replacement(void)
 }
 
 static void
+test_process_pidfile_stale_snapshot_result(void)
+{
+	errno = EBUSY;
+	assert(process_pidfile_stale_snapshot_result(
+		       0, 0, (pid_t)2345, 123ULL,
+		       (pid_t)2345, 123ULL) == PROCESS_PRESENCE_ABSENT);
+	assert(errno == ESRCH);
+
+	errno = 0;
+	assert(process_pidfile_stale_snapshot_result(
+		       0, 0, (pid_t)2345, 123ULL,
+		       (pid_t)3456, 123ULL) == PROCESS_PRESENCE_UNKNOWN);
+	assert(errno == EAGAIN);
+
+	errno = 0;
+	assert(process_pidfile_stale_snapshot_result(
+		       0, 0, (pid_t)2345, 123ULL,
+		       (pid_t)2345, 124ULL) == PROCESS_PRESENCE_UNKNOWN);
+	assert(errno == EAGAIN);
+
+	errno = 0;
+	assert(process_pidfile_stale_snapshot_result(
+		       -1, ENOENT, (pid_t)2345, 123ULL,
+		       0, 0) == PROCESS_PRESENCE_UNKNOWN);
+	assert(errno == EAGAIN);
+
+	errno = 0;
+	assert(process_pidfile_stale_snapshot_result(
+		       -1, EACCES, (pid_t)2345, 123ULL,
+		       0, 0) == PROCESS_PRESENCE_UNKNOWN);
+	assert(errno == EACCES);
+
+	errno = 0;
+	assert(process_pidfile_stale_snapshot_result(
+		       -1, 0, (pid_t)2345, 123ULL,
+		       0, 0) == PROCESS_PRESENCE_UNKNOWN);
+	assert(errno == EIO);
+}
+
+static void
 test_process_pidfile_path_revalidation(void)
 {
 	errno = 0;
@@ -449,6 +489,7 @@ int main(void)
 	test_process_pidfile_reject_trailing_data_policy();
 	test_process_pidfile_fd_path_identity_policy();
 	test_process_pidfile_fd_path_rejects_real_replacement();
+	test_process_pidfile_stale_snapshot_result();
 	test_process_pidfile_path_revalidation();
 	test_process_pidfile_identity_signal_rejects_invalid_generation();
 	test_process_pidfile_signal_dispatch_preserves_target_type();

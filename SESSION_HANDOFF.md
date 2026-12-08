@@ -2,24 +2,27 @@
 
 ## Current repository state
 
-- Live `main` before this checker correction: `99ff2acea5042b29c28110ea203610572560f0bb`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains untouched at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- Shared PID-file reading now validates descriptor/path inode identity, rechecks the PID/start-time after procfs validation, and probes one extra byte when its 64-byte buffer fills. Oversized suffixes fail with `EOVERFLOW`; EOF is accepted and read errors are preserved. The regression and integration source contract landed in `99ff2acea5042b29c28110ea203610572560f0bb`.
-- Exact-head Process lifecycle run `#48162371419` on `99ff2ac` completed FAIL only at final step “Verify shared-library and RC integration boundaries”: checker line 1009 expected a call with no whitespace after `(`, while the valid C call is split across lines. The process PID-file identity regression, shared PID-file policy regression, and all earlier job steps completed PASS; no production-code failure was reported.
-- The follow-up changes only the integration checker to remove all whitespace before matching the function call. The shared process inventory run `#48162371503`, AI handoff run `#48162371320`, HTTPD `#48162371215`, NVRAM audit `#48162371321`, AP/router `#48162371239`, MiniUPnP UDP/select/NFQUEUE `#48162371411`/`#48162371393`/`#48162371288`, LLTD `#48162371236`, 802.1x `#48162371228`, VPN lifecycle `#48162371194`, watchdog `#48162371308`, and detect_link `#48162371326` passed on `99ff2ac`.
-- XY-C1 firmware validation `#48162371139` for `99ff2ac` was still in progress at last inspection. Require Build, TRX verification, and artifact upload to pass on that same product-source SHA before claiming L3. Physical-router L4 remains NOT VERIFIED.
+- Live main entering PID-file stale-snapshot confirmation: a8a0f99d587ba2560f2ef6267b479457125d79bd; frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains untouched at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- PID-file read/write hardening is on main: read validates opened descriptor against lstat path while fd stays pinned; identity read rechecks PID/start-time after procfs validation; writer validates the new inode after rename; full 64-byte reads probe one more byte and reject oversized suffixes.
+- Checker-only follow-up `a8a0f99d587ba2560f2ef6267b479457125d79bd` normalized whitespace for PID-file call assertions after Process lifecycle #48162371419 failed at the final checker step only. Exact-head Process lifecycle #48163236755 was running after the checker fix; AI handoff #48163236667, LLTD #48163236794, NFQUEUE #48163236836, 802.1x #48163236716, MiniUPnP UDP #48163236813 and select #48163236765 passed. HTTPD #48163236753 was running.
+- XY-C1 #48162371139 on product source `99ff2ac` was still building at last inspection, before TRX verification and artifact upload. The next main push may cancel this run; do not claim L3.
+- Review found a stale-snapshot gap: when procfs scanning found no matching PID, a changed start-time, or an identity-validation ABSENT result, `process_pidfile_read_identity()` returned ABSENT without re-reading the authority file. A PID-file replacement during the scan could select a new daemon generation that callers never see. This slice makes ABSENT conditional on a second successful read of the same PID/start-time.
+- Physical-router L4 remains NOT VERIFIED.
 
-## Active task — Repair the PID-file source-checker formatting assumption
+## Active task — Confirm unchanged PID-file authority before returning ABSENT
 
-- Parent main: `99ff2acea5042b29c28110ea203610572560f0bb`; this commit is the checker-only follow-up.
-- The normalized function body previously used `" ".join(...)`, which intentionally retained one space after an opening parenthesis and caused a false negative for a valid wrapped call. Normalize all whitespace with `"".join(...)` for both read-identity and signal-identity call assertions.
-- No production code or runtime policy changes in this slice. The process PID-file C regressions passed in the parent run; only the final source-contract assertion failed.
-- Next: inspect the exact-head Process lifecycle run for THIS COMMIT and the existing XY-C1 run `#48162371139` on product-source SHA `99ff2ac`. Fix any real failure; do not wait on unrelated pending jobs. No L3 without same-SHA Build/TRX/artifact PASS.
+- Base main: a8a0f99d587ba2560f2ef6267b479457125d79bd; resulting checkpoint: THIS COMMIT.
+- Added `process_pidfile_stale_snapshot_result()`: an unchanged second PID/start-time returns ABSENT/ESRCH; changed PID/start-time returns UNKNOWN/EAGAIN; ENOENT during recheck maps to UNKNOWN/EAGAIN; other read errors remain UNKNOWN with their errno.
+- Applied the confirmation to start-time mismatch, process-identity ABSENT, and no-matching-PID branches after procfs scanning. UNKNOWN scan/validation errors are preserved.
+- Added GNU89-friendly policy regression coverage for unchanged authority, changed PID, changed start-time, ENOENT, EACCES, and missing errno. The source checker requires all three ABSENT branches to re-read the configured path and use the policy.
+- Next: inspect exact-head Process lifecycle, inventory, AI handoff, and XY-C1 Actions for THIS COMMIT. Require PID-file tests and integration contracts to PASS. No L3 without same-SHA firmware Build, TRX verification, and artifact upload.
+- Physical-router L4 NOT VERIFIED.
 
 ## Verification boundary
 
-- `99ff2acea5042b29c28110ea203610572560f0bb`: Process inventory and AI handoff PASS. Process lifecycle failed only at the stale source-format assertion in line 1009; the PID-file C test steps and all earlier steps passed.
-- `99ff2ac` XY-C1 run `#48162371139`: PENDING at last inspection; Build/TRX/artifact not yet confirmed.
-- Checker-only correction is pending exact-head Process lifecycle validation.
+- `99ff2acea5042b29c28110ea203610572560f0bb`: Process lifecycle #48162371419 FAILED only on checker call-formatting at line 1009; PID-file regressions and preceding tests passed. XY-C1 #48162371139 was building, TRX/artifact pending.
+- `a8a0f99d587ba2560f2ef6267b479457125d79bd`: checker whitespace normalization; exact Process lifecycle #48163236755 pending at last poll. Several narrower workflows passed as listed above.
+- This commit adds post-scan authority confirmation before ABSENT; exact-head Actions pending.
 - No L3 or physical-router L4 claim.
 
 ## Current BusyBox pkill generation-fence checker correction
