@@ -28,6 +28,41 @@ test_interface_log_uses_bounded_full_size_format(void)
 }
 
 static void
+test_dynamic_interface_filter_preserves_long_patterns(void)
+{
+        const char *incoming = "eth[0-9]+|br-lan|mesh-backhaul";
+        const char *outgoing = "ppp[0-9]+|tun[0-9]+";
+        const char *expected =
+                "eth[0-9]+|br-lan|mesh-backhaul|ppp[0-9]+|tun[0-9]+";
+        char *filter = NULL;
+
+        assert(bcrelay_create_interface_filter(incoming, outgoing, &filter) == 0);
+        assert(filter != NULL);
+        assert(strcmp(filter, expected) == 0);
+        assert(strlen(filter) > 31);
+        free(filter);
+}
+
+static void
+test_interface_filter_rejects_null_arguments(void)
+{
+        char *filter = NULL;
+
+        errno = 0;
+        assert(bcrelay_create_interface_filter(NULL, "", &filter) == -1);
+        assert(errno == EINVAL);
+        assert(filter == NULL);
+
+        errno = 0;
+        assert(bcrelay_create_interface_filter("eth0", NULL, &filter) == -1);
+        assert(errno == EINVAL);
+        assert(filter == NULL);
+
+        errno = 0;
+        assert(bcrelay_create_interface_filter("eth0", "br0", NULL) == -1);
+        assert(errno == EINVAL);
+}
+static void
 test_interface_log_rejects_invalid_destinations(void)
 {
         char output[64];
@@ -50,6 +85,8 @@ int
 main(void)
 {
         test_interface_log_uses_bounded_full_size_format();
+        test_dynamic_interface_filter_preserves_long_patterns();
+        test_interface_filter_rejects_null_arguments();
         test_interface_log_rejects_invalid_destinations();
         puts("bcrelay interface log formatting regression: PASS");
         return 0;

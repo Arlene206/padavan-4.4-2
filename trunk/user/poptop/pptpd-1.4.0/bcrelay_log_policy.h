@@ -4,6 +4,8 @@
 #include <errno.h>
 #include <stddef.h>
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 
 /*
  * Format one interface log token without allowing a long interface name or
@@ -30,6 +32,51 @@ bcrelay_format_interface_log(char *buffer, size_t buffer_size,
                 return -1;
         }
         return written;
+}
+
+/*
+ * Build the regex filter from the user-provided interface patterns without a
+ * fixed-size global buffer. The caller owns the returned allocation.
+ */
+static inline int
+bcrelay_create_interface_filter(const char *incoming, const char *outgoing,
+                                char **filter)
+{
+        size_t incoming_len;
+        size_t outgoing_len;
+        size_t capacity;
+        char *value;
+        int written;
+        int saved_errno;
+
+        if (incoming == NULL || outgoing == NULL || filter == NULL) {
+                errno = EINVAL;
+                return -1;
+        }
+
+        incoming_len = strlen(incoming);
+        outgoing_len = strlen(outgoing);
+        if (outgoing_len > (size_t)-1 - 2U ||
+            incoming_len > (size_t)-1 - outgoing_len - 2U) {
+                errno = EOVERFLOW;
+                return -1;
+        }
+        capacity = incoming_len + outgoing_len + 2U;
+        value = (char *)malloc(capacity);
+        if (value == NULL)
+                return -1;
+
+        errno = 0;
+        written = snprintf(value, capacity, "%s|%s", incoming, outgoing);
+        if (written < 0 || (size_t)written >= capacity) {
+                saved_errno = errno;
+                free(value);
+                errno = saved_errno != 0 ? saved_errno : EIO;
+                return -1;
+        }
+
+        *filter = value;
+        return 0;
 }
 
 #endif

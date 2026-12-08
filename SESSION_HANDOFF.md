@@ -2,24 +2,26 @@
 
 ## Current repository state
 
-- Live `main` before the current PPTP TCP-header readiness slice: `24934c2427ee9897366a3f79e82661e9579fd94e`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- The bcrelay log-format checker correction was committed as `24934c2427ee9897366a3f79e82661e9579fd94e`. Its exact-head PoPToP PID-file workflow `#48168631734` PASS, including PID-file policy, select descriptor, bcrelay log formatting GNU89/ASan/UBSan tests and static integration source contract. AI handoff docs `#48168631702`, HTTPD `#48168631725`, MiniUPnP UDP `#48168631772`, 802.1x `#48168631733`, MiniUPnP select `#48168631796` and NFQUEUE `#48168631817` also PASS.
-- A code review found the initial PPTP header check still treats a short positive `recv(MSG_PEEK)` as malformed immediately after select readability. TCP can split the fixed 12-byte PPTP header across segments; the default receive low-water mark can therefore expose only a prefix and incorrectly drop a valid peer.
-- This slice raises the accepted socket's `SO_RCVLOWAT` to the fixed header length for the bounded initial select wait, then restores the exact prior value before handing the connection to the control child. Signal-pipe processing and the original overall deadline remain intact.
-- XY-C1 for the previous product source `1caf88b71e1dbd7e6a46c1f30419aca7d8ca8f41` was still in progress at last poll; this new production-source change requires a fresh same-SHA firmware run before any L3 claim.
+- Live `main` before this bcrelay filter-buffer repair: `4b65468d9f04528fd3fd6e6dea2ddf23c71906ec`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- The bcrelay bounded-log formatting checker was corrected at `24934c2427ee9897366a3f79e82661e9579fd94e`. Its exact PoPToP PID-file workflow `#48168631734` passed all three GNU89/ASan/UBSan policy tests and the full source checker.
+- Current PPTP initial TCP-header readiness fix landed as `4b65468d9f04528fd3fd6e6dea2ddf23c71906ec`: it temporarily raises accepted client `SO_RCVLOWAT` to the 12-byte PPTP header length during the initial wait, restores the exact previous value before handoff, and tests fragmented data with a synchronized loopback TCP connection.
+- Exact `4b65468` PoPToP PID-file startup run `#48168983388` and control-signal descriptor run `#48168983385` completed PASS. XY-C1 run `#48168983795` was in progress at last poll; no L3 claim without same-SHA Build, TRX verification and artifact upload PASS.
+- A new bcrelay review found another concrete overflow: global `interfaces[32]` was filled with unbounded `sprintf("%s|%s", ifin, ifout)`, while both values come directly from user-provided CLI regex patterns. A combined valid filter longer than 31 bytes overwrites adjacent globals. This slice removes the fixed buffer and allocates the exact combined length with overflow-safe size arithmetic and checked `snprintf`.
+- Added GNU89/ASan/UBSan coverage for regex patterns longer than the old 32-byte buffer, exact output preservation and NULL argument rejection; static checker verifies the dynamic allocation path and that the old sprintf is gone.
 - Physical-router L4 remains NOT VERIFIED.
 
-## Active task — Preserve fragmented PPTP TCP headers during initial handshake
+## Active task — Remove the fixed-size bcrelay interface filter overflow
 
-- Parent main: `24934c2427ee9897366a3f79e82661e9579fd94e`; source changes are limited to `pptpmanager.c`, `pptpd_select_fd_policy.h`, its existing C policy test, the PID-file/select source checker and handoff/dev log.
-- The policy records the previous `SO_RCVLOWAT`, temporarily sets it to `sizeof(struct pptp_header)`, and restores it before validation/handoff. If setting or restoration fails, the accepted socket is closed rather than passed on with unknown socket state.
-- The host regression uses a synchronized loopback TCP connection (not socketpair) to ensure the prefix has actually arrived before changing the low-water mark, verifies select remains unreadable for only the prefix, then releases the child to send the suffix and verifies the complete header becomes readable.
-- Next: inspect exact-head PoPToP PID-file/select and control-select workflows, process inventory, and XY-C1. Require the new loopback TCP regression plus static source contract to PASS. No L3 without Build/TRX/artifact PASS on the same product SHA.
+- Parent main: `4b65468d9f04528fd3fd6e6dea2ddf23c71906ec`; changes are limited to `bcrelay.c`, `bcrelay_log_policy.h`, the existing log-policy test, source checker and handoff/dev log.
+- `interfaces` is now a process-lifetime dynamically allocated pointer. `bcrelay_create_interface_filter()` validates pointers, guards size addition against `size_t` overflow, allocates `strlen(incoming)+strlen(outgoing)+2`, formats the exact `incoming|outgoing` regex, and publishes the pointer only after successful formatting. No truncation or regex semantics change.
+- Next: inspect exact-head PoPToP PID-file workflow and current XY-C1 run. Require the new long-pattern sanitizer test and source assertion to pass. Continue independent code maintenance rather than waiting for firmware builds.
 
 ## Verification boundary
 
-- Parent `24934c2` exact-head PoPToP PID-file workflow `#48168631734` PASS; the new TCP-fragmentation slice is pending.
-- No L3/L4 claim for this production-source slice until its exact-head workflows complete; physical-router L4 remains NOT VERIFIED.
+- `4b65468` PoPToP PID-file startup workflow `#48168983388` PASS; PoPToP control signal descriptor workflow `#48168983385` PASS.
+- XY-C1 `#48168983795` for `4b65468` was in progress at last poll; L3 remains unverified.
+- Dynamic bcrelay filter allocation test and exact-head source checker pending.
+- Physical-router L4 NOT VERIFIED.
 
 ## Current BusyBox pkill generation-fence checker correction
 
@@ -251,6 +253,6 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 Recover once, then continue the same authorized engineering task across conversations. Use one atomic main commit per logical slice: create all blobs, one complete tree and one commit, then update main with a non-forced expected-SHA compare-and-swap. Inspect exact-head Actions, continue independent tasks while checks are pending, and finish a safe slice before context exhaustion. Before context exhaustion, leave an accurate first action and verification record. Do not ask the user what to do next.
 ## Exact first action for the next GPT
 
-1. Refresh `refs/heads/main` and verify the bcrelay log formatting regression and static contract on the exact head; inspect any sanitizer/source-checker failure.
-2. Verify the bcrelay select nfds test and same-SHA XY-C1 Build/TRX/artifact results; no L3 without all three PASS.
-3. Continue the next source-backed defect, preserve the frozen backup, and update main only with complete tree/commit plus non-forced expected_sha updates. Physical-router L4 remains NOT VERIFIED.
+1. Refresh `refs/heads/main`; inspect exact-head PoPToP PID-file run for the new bcrelay dynamic interface-filter test and source contract. Fix any real failure.
+2. Poll XY-C1 run `#48168983795` on `4b65468`; L3 only after Build, TRX verification and artifact upload all PASS on that exact SHA.
+3. Continue the next source-backed defect while CI is pending. Preserve the frozen backup; use a complete Git tree/atomic commit and non-forced `expected_sha` ref updates. Physical-router L4 remains NOT VERIFIED.

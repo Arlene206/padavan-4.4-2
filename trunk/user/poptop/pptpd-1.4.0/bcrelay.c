@@ -215,7 +215,7 @@ static int vdaemon = 0;
  if ((vdaemon == 0) && (do_org_info_printfs == 1)) printf args
 
 static char empty[1] = "";
-static char interfaces[32];
+static char *interfaces;
 static char log_interfaces[MAX_IFLOGTOSTR*MAXIF];
 static char log_relayed[(MAX_IFLOGTOSTR-1)*MAXIF+81];
 static char *ipsec = empty;
@@ -394,7 +394,10 @@ int main(int argc, char **argv) {
        showusage(argv[0]);
        _exit(1);
   } else {
-        sprintf(interfaces,"%s|%s", ifin, ifout);
+        if (bcrelay_create_interface_filter(ifin, ifout, &interfaces) != 0) {
+                syslog(LOG_ERR, "Unable to allocate interface filter (errno=%d)", errno);
+                return 1;
+        }
   }
 
   // If specified, become Daemon.

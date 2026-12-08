@@ -1,3 +1,11 @@
+## 2026-12-08 — Allocate bcrelay interface filter for user-provided patterns
+
+- Parent main: 4b65468d9f04528fd3fd6e6dea2ddf23c71906ec. `bcrelay.c` stored the combined incoming/outgoing regex in a fixed 32-byte global with unbounded `sprintf`, although both patterns come directly from command-line arguments. A valid longer interface expression could corrupt adjacent globals before interface discovery.
+- Replaced the fixed array with a dynamically allocated filter built by `bcrelay_create_interface_filter()`. It validates pointers, guards `size_t` addition overflow, allocates exact capacity for `incoming|outgoing\0`, and checks snprintf's result before publishing the pointer. This preserves arbitrary-length regex expressions without truncation.
+- Extended the existing GNU89/ASan/UBSan log-policy test with >31-byte filter patterns and invalid-argument cases. Extended static source contract to reject the old sprintf and require the dynamic path. Exact-head Actions pending.
+
+---
+
 ## 2026-12-08 — Preserve fragmented PPTP TCP headers during initial handshake
 
 - Parent main: 24934c2427ee9897366a3f79e82661e9579fd94e. The initial client wait used select with the default TCP receive low-water mark and then peeked the fixed 12-byte PPTP header. A stream can deliver a partial header first, causing a valid fragmented handshake to be misclassified as a short/malformed client.

@@ -107,6 +107,16 @@ bcrelay_log_policy_compact = "".join(BCRELAY_LOG_POLICY.split())
 assert "snprintf(buffer,buffer_size" in bcrelay_log_policy_compact
 assert "(size_t)written>=buffer_size" in "".join(BCRELAY_LOG_POLICY.split())
 assert "test_interface_log_uses_bounded_full_size_format" in BCRELAY_LOG_TEST
+assert "staticchar*interfaces;" in bcrelay_compact
+assert "bcrelay_create_interface_filter(ifin,ifout,&interfaces)!=0" in bcrelay_compact
+assert "sprintf(interfaces" not in bcrelay_compact
+assert "bcrelay_create_interface_filter" in bcrelay_log_policy_compact
+assert "capacity=incoming_len+outgoing_len+2U" in bcrelay_log_policy_compact
+assert "value=(char*)malloc(capacity)" in bcrelay_log_policy_compact
+assert "*filter=value" in bcrelay_log_policy_compact
+assert "test_dynamic_interface_filter_preserves_long_patterns" in BCRELAY_LOG_TEST
+assert "test_interface_filter_rejects_null_arguments" in BCRELAY_LOG_TEST
+
 
 select_policy_compact = "".join(SELECT_POLICY.split())
 assert "pptpd_select_set_receive_low_water" in SELECT_POLICY
