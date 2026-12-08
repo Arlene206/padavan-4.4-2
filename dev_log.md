@@ -1,3 +1,12 @@
+## 2026-12-08 — Validate start-only arguments before daemonizing
+
+- Base main: `c549844255eb88e4fe79f7f43e493dcfa2e5c207`; resulting commit: THIS COMMIT.
+- `start_stop_daemon_main()` parsed `--chuid` and `--nicelevel` after daemonizing/forking. On the non-MMU path the parent exits success before the child diagnoses malformed values, so service-control callers may receive a false-success result.
+- Move only the argument parsing before backgrounding; keep setgid/setuid, getpriority/setpriority, PID-file publication and exec in the child. Add source-contract coverage for parse → background → PID publication.
+- Base `c549844`: exact-head BusyBox and Process inventory passed; AI docs and companion HTTPD/802.1x/MiniUPnP checks passed. XY-C1, USB and NVRAM remained in progress at inspection. No L3/L4 claim.
+
+---
+
 ## 2026-12-08 — Apply no-follow nonblocking flags to PID-file reads
 
 - Base main: `0d294383e44f45852f6be2797c59e3e026916c21`; resulting commit: THIS COMMIT.

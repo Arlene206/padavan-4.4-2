@@ -623,7 +623,10 @@ require("fstat(fd, &sb)" in pidfile_writer and
 start_stop_start = body(START_STOP_DAEMON, "int start_stop_daemon_main(int argc UNUSED_PARAM, char **argv)")
 parse_chuid = start_stop_start.index("parse_chown_usergroup_or_die(&ugid, chuid)")
 parse_nice = start_stop_start.index("nicelevel = xatoi_range", parse_chuid)
-publish_pid = start_stop_start.index("start_stop_daemon_write_pidfile(pidfile)", parse_nice)
+background_start = start_stop_start.index("if (opt & OPT_BACKGROUND)")
+publish_pid = start_stop_start.index("start_stop_daemon_write_pidfile(pidfile)", background_start)
+require(parse_chuid < parse_nice < background_start < publish_pid,
+        "start-stop-daemon must validate --chuid and --nicelevel before backgrounding so the caller receives input errors")
 setgid_start = start_stop_start.index("setgid(ugid.gid)", publish_pid)
 setuid_start = start_stop_start.index("setuid(ugid.uid)", setgid_start)
 nice_read = start_stop_start.index("current_priority = getpriority(PRIO_PROCESS, 0)", setuid_start)
@@ -637,7 +640,7 @@ require("errno = 0;" in start_stop_start[nice_read - 100:nice_read] and
         "start-stop-daemon must disambiguate getpriority's valid -1 return before applying the requested nice value")
 exec_cleanup = start_stop_start.index("remove_pidfile(pidfile)", exec_call)
 exec_failure = start_stop_start.index("bb_perror_msg_and_die(\"can't execute", exec_cleanup)
-require(parse_chuid < parse_nice < publish_pid < setgid_start < setuid_start <
+require(background_start < publish_pid < setgid_start < setuid_start <
         nice_read < nice_classify < nice_cleanup < nice_failure < nice_apply <
         exec_call < exec_cleanup < exec_failure,
         "start-stop-daemon must validate start options before pidfile publication and roll back post-publication failures")

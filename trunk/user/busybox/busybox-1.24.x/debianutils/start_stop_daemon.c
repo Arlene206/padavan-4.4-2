@@ -825,6 +825,17 @@ int start_stop_daemon_main(int argc UNUSED_PARAM, char **argv)
 #endif
 
 	*--argv = startas;
+	/*
+	 * Validate start-only arguments before backgrounding so the parent can
+	 * report malformed --chuid/--nicelevel values to its caller.
+	 */
+	if (opt & OPT_c)
+		parse_chown_usergroup_or_die(&ugid, chuid);
+#if ENABLE_FEATURE_START_STOP_DAEMON_FANCY
+	if (opt & OPT_NICELEVEL)
+		nicelevel = xatoi_range(opt_N, INT_MIN/2, INT_MAX/2);
+#endif
+
 	if (opt & OPT_BACKGROUND) {
 #if BB_MMU
 		bb_daemonize(DAEMON_DEVNULL_STDIO + DAEMON_CLOSE_EXTRA_FDS);
@@ -848,12 +859,6 @@ int start_stop_daemon_main(int argc UNUSED_PARAM, char **argv)
 			NULL /* argv, unused */ );
 #endif
 	}
-	if (opt & OPT_c)
-		parse_chown_usergroup_or_die(&ugid, chuid);
-#if ENABLE_FEATURE_START_STOP_DAEMON_FANCY
-	if (opt & OPT_NICELEVEL)
-		nicelevel = xatoi_range(opt_N, INT_MIN/2, INT_MAX/2);
-#endif
 	if (opt & OPT_MAKEPID)
 		start_stop_daemon_write_pidfile(pidfile);
 	if (opt & OPT_c) {

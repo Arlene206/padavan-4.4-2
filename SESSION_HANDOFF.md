@@ -2,18 +2,19 @@
 
 ## Current repository state
 
-- Live `main` before this PID-file read-open correction: `0d294383e44f45852f6be2797c59e3e026916c21`. Exact-head BusyBox #48062611898, Process lifecycle inventory #48062611982 and AI handoff docs #48062612501 passed. XY-C1 #48062611791 was still in progress at last inspection; verify Build, TRX and artifact upload before any L3 claim.
-- The preceding change made PID-file writes reject final-component symlinks and avoid blocking on FIFOs. The read side still used `fopen_for_read()`, so it followed symlinks and could block forever opening a FIFO before fstat. THIS COMMIT makes the reader use matching read-only, no-follow, nonblocking open flags.
-- No complete local MIPS firmware build or physical-router L4 validation. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807` and must not be modified. Develop on `main` only.
+- Main at start of this slice: `c549844255eb88e4fe79f7f43e493dcfa2e5c207`. Both PID-file read and write paths now use no-follow, nonblocking opens; strict bounded parsing and non-regular-file compatibility remain in place.
+- Exact-head BusyBox host regression #48062972858, Process inventory #48062972764 and AI handoff docs #48062972809 passed on `c549844`. HTTPD, 802.1x, MiniUPnP select/UDP/NFQUEUE checks also passed. XY-C1 #48062972865 was still running; inspect Build/TRX/artifact before any L3 claim. USB #48062972986 and NVRAM #48062973036 were also in progress.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807` and must not be modified. Develop on `main` only.
+- No firmware L3 or physical-router L4 validation is claimed.
 
 ## Active task
 
-Validate symmetric no-follow/nonblocking PID-file access.
+Validate start-only arguments before daemonizing.
 
-- Writer-side `O_NOFOLLOW|O_NONBLOCK` alone was insufficient: `do_pidfile()` still called `fopen_for_read()`, which follows a symlink and can block on a FIFO before the later fstat detects a non-regular file.
-- THIS COMMIT adds `O_RDONLY|O_NOFOLLOW|O_NONBLOCK` reader flags and an fdopen wrapper. Symlinks fail before reading; FIFOs open nonblocking and are classified/skipped by the existing fstat gate; `/dev/null` remains a supported non-regular no-op.
-- Extended the GNU89 regression for both reader and writer flags, symlink rejection, FIFO nonblocking behavior and `/dev/null`. The Python source contract pins the reader opener and the `do_pidfile()` call site.
-- First next action: inspect exact-head BusyBox, Process inventory, AI docs and XY-C1 Build/TRX/artifact workflows; correct any regression. No L3/L4 claim from host tests.
+- `start_stop_daemon_main()` parsed `--chuid` and `--nicelevel` after the background fork/daemonize operation. On the non-MMU path, the parent immediately exits success; malformed arguments were diagnosed only by the detached child, and the invoking service script could receive a false-success result.
+- Move argument parsing before backgrounding while leaving credential changes, priority changes, PID-file publication, and exec in the child. Add a source-contract assertion requiring parse → background → PID publication order.
+- First next action: inspect exact-head BusyBox, Process inventory/fail-closed, AI docs and XY-C1 Actions; repair any regression. Do not claim L3/L4 from host tests.
+
 
 Completed source slices:
 - AliyunDrive WebDAV: `c35b308288592d75de2711989f9cd02e706c9e6b`, tests through `55d6e76f88ba18c9888f1b831852658f1130bd19`.
