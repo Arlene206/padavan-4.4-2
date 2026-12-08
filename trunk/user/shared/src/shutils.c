@@ -1044,6 +1044,10 @@ kill_pidfile_s(char *pidfile, int sig)
 		return -1;
 	}
 
+	/* Reject a PID record whose configured path was replaced while it read. */
+	if (shutils_pidfile_path_matches(pidfile, &st) != 0)
+		return -1;
+
 	return kill(pid, sig);
 }
 

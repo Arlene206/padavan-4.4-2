@@ -32,6 +32,15 @@ if "metadata_policy_rejects_unsafe_files" not in pidfile_test:
     raise SystemExit("legacy pidfile open regression: FAIL: unsafe metadata cases are not tested")
 if "fd = shutils_pidfile_open(pidfile);" not in pidfile_source:
     raise SystemExit("legacy pidfile open: FAIL: production helper does not use the no-follow path")
+if "shutils_pidfile_path_matches(pidfile, &st)" not in pidfile_source:
+    raise SystemExit("legacy pidfile signalling: FAIL: path identity is not revalidated before signal")
+for token in ("lstat(pidfile, &path_status)", "path_status.st_dev != opened->st_dev",
+              "path_status.st_ino != opened->st_ino",
+              "shutils_pidfile_metadata_is_safe(&path_status, opened->st_uid)"):
+    if token not in pidfile_policy:
+        raise SystemExit("legacy pidfile signalling: FAIL: path identity policy missing: " + token)
+if "pidfile_path_revalidation_rejects_replacements" not in pidfile_test:
+    raise SystemExit("legacy pidfile signalling regression: FAIL: path replacement coverage missing")
 if "O_NOFOLLOW" not in pidfile_policy or "O_NONBLOCK" not in pidfile_policy:
     raise SystemExit("legacy pidfile open: FAIL: symlink/FIFO-safe flags are missing")
 for marker in (

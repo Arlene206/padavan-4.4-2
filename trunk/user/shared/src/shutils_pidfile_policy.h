@@ -79,6 +79,36 @@ shutils_pidfile_metadata_is_safe(const struct stat *status, uid_t owner)
 }
 
 /*
+ * Confirm that the pathname still names the private, single-link inode
+ * whose PID record was opened. A replacement must not retain signal authority.
+ */
+static inline int
+shutils_pidfile_path_matches(const char *pidfile,
+                             const struct stat *opened)
+{
+	struct stat path_status;
+
+	if (!pidfile || pidfile[0] == '\0' || !opened) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (lstat(pidfile, &path_status) != 0)
+		return -1;
+	if (!S_ISREG(path_status.st_mode) ||
+	    path_status.st_dev != opened->st_dev ||
+	    path_status.st_ino != opened->st_ino) {
+		errno = ESTALE;
+		return -1;
+	}
+	if (!shutils_pidfile_metadata_is_safe(&path_status, opened->st_uid)) {
+		errno = EPERM;
+		return -1;
+	}
+	errno = 0;
+	return 0;
+}
+
+/*
  * PID files are control inputs to privileged signal delivery. Never follow a
  * symlink supplied at the configured pathname.
  */
