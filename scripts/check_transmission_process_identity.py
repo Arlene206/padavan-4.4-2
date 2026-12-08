@@ -37,6 +37,20 @@ assert "process inventory required optional command builtin" in test
 assert "TEST_EXE_REUSE_ON_STAT=1" in test
 assert "transmission_signal_identity HUP 123 7101" in test
 assert "replacement Transmission process received a signal" in test
+state_start = source.index("transmission_process_state_once()")
+state_end = source.index("\n}\n\ntransmission_process_state()", state_start)
+process_scan = source[state_start:state_end]
+candidate_append = process_scan.index('transmission_process_candidates="${transmission_process_candidates}${transmission_process_candidates:+ }$transmission_proc_pid:$transmission_identity_start_time"')
+post_scan = process_scan.index("for transmission_scan_entry in $transmission_process_candidates; do")
+generation_check = process_scan.index('transmission_process_identity_matches "$transmission_scan_pid" "$transmission_scan_start"', post_scan)
+vanished_check = process_scan.index('[ -d "$transmission_scan_dir" ] || continue', generation_check)
+binary_recheck = process_scan.index('transmission_expected_exe_after=$(stat -L -c \'%d:%i\' "$SVC_PATH" 2>/dev/null)')
+publish_snapshot = process_scan.index('transmission_process_pids=$transmission_scan_verified_pids')
+assert candidate_append < post_scan < generation_check < vanished_check < binary_recheck < publish_snapshot
+assert "TEST_FULL_SCAN_REUSE_ON_STAT=1" in test
+assert '"$TRANSMISSION_PROC_ROOT/124/exe"' in test
+assert "Transmission full procfs scan revalidates original PID generations: PASS" in test
+assert '[ -z "$transmission_process_pids" ]' in test
 
 for path in (
     ".github/workflows/transmission-process-identity.yml",

@@ -1,3 +1,12 @@
+## 2026-12-08 — Revalidate Transmission PID generations after complete procfs scan
+
+- Transmission's inventory accumulated PID:start_time candidates during the /proc walk and immediately exposed the list. A later daemon's executable lookup could recycle an earlier PID after its identity had been accepted.
+- The scanner now keeps initial matches private, revalidates each saved PID/start_time after complete enumeration, drops only vanished proc directories, and returns UNKNOWN with an empty public PID list if an extant candidate changed or became unreadable. It confirms the installed daemon executable inode again before publishing the verified snapshot.
+- Added a deterministic race: inspection of PID 124's executable changes PID 123's start_time; the completed scan must return UNKNOWN, verify the trigger/replacement fixture, and publish no partial PID list. The Python source contract pins the ordering and the focused workflow already includes source, test and checker in both push and pull_request filters.
+- Also restored the canonical handoff headings and cross-session mandate after exact AI docs run #48014349133 failed on the missing "# Cross-session execution mandate". Aria2 identity regression #48014349140 passed on 8bab74ad328665c37a6ca66d387c35d13f1220c7; Process inventory/umbrella and XY-C1 were still in progress at last poll. This Transmission source slice's exact-head checks are pending. No local shell or firmware build claimed.
+
+---
+
 ## 2026-12-08 — Revalidate Aria2 process generations after complete procfs inventory
 
 - Aria2's per-PID matcher already checked start_time and executable identity around the executable lookup, but `aria_process_state_once()` published early matching PID:start_time pairs as it continued walking later `/proc` entries. A previously accepted PID could be reused while a later candidate was examined.

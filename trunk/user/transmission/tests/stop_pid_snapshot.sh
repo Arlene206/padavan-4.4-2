@@ -19,11 +19,20 @@ mkdir -p "$TEST_PROC_ROOT" "$TMP_DIR/bin"
 : > "$TEST_BIN"; chmod 755 "$TEST_BIN"
 EVENTS="$TMP_DIR/events"; : > "$EVENTS"
 TEST_EXE_REUSE_TRIGGERED="$TMP_DIR/exe-reuse-triggered"
+TEST_FULL_SCAN_REUSE_TRIGGERED="$TMP_DIR/full-scan-reuse-triggered"
 TEST_EXE_REUSE_ON_STAT=0
+TEST_FULL_SCAN_REUSE_ON_STAT=0
 TEST_TERM_STUCK=0; TEST_SIGNAL_FAILURE=0
 logger() { :; }
 sleep() { :; }
 stat() {
+  if [ "${TEST_FULL_SCAN_REUSE_ON_STAT:-0}" = 1 ] &&
+     [ "${4:-}" = "$TRANSMISSION_PROC_ROOT/124/exe" ] &&
+     [ ! -e "$TEST_FULL_SCAN_REUSE_TRIGGERED" ]; then
+    : > "$TEST_FULL_SCAN_REUSE_TRIGGERED"
+    printf '%s (%s) S 1 1 1 0 -1 0 0 0 0 0 0 0 0 0 0 0 1 0 %s\n' \
+      123 transmission-daemon 7103 > "$TRANSMISSION_PROC_ROOT/123/stat"
+  fi
   if [ "${TEST_EXE_REUSE_ON_STAT:-0}" = 1 ] &&
      [ "${4:-}" = "$TRANSMISSION_PROC_ROOT/123/exe" ] &&
      [ ! -e "$TEST_EXE_REUSE_TRIGGERED" ]; then
@@ -51,8 +60,9 @@ make_proc() {
 }
 reset_state() {
   rm -rf "$TEST_PROC_ROOT"; mkdir -p "$TEST_PROC_ROOT"
-  : > "$EVENTS"; rm -f "$TEST_EXE_REUSE_TRIGGERED"
+  : > "$EVENTS"; rm -f "$TEST_EXE_REUSE_TRIGGERED" "$TEST_FULL_SCAN_REUSE_TRIGGERED"
   TEST_EXE_REUSE_ON_STAT=0
+  TEST_FULL_SCAN_REUSE_ON_STAT=0
   TEST_TERM_STUCK=0; TEST_SIGNAL_FAILURE=0
   make_proc 1 init "$TEST_SPOOF_BIN" 1001
 }
@@ -101,6 +111,21 @@ fi
 transmission_proc_stat 123 || fail "replacement process stat fixture is unreadable"
 [ "$transmission_stat_start_time" = 7102 ] || fail "PID-reuse fixture did not install replacement start_time"
 echo "Transmission revalidates start_time after executable lookup before PID-scoped signals: PASS"
+reset_state
+make_proc 123 transmission-daemon "$TEST_BIN" 7201
+make_proc 124 transmission-daemon "$TEST_BIN" 7202
+TEST_FULL_SCAN_REUSE_ON_STAT=1
+if transmission_process_state_once; then
+  full_scan_state=0
+else
+  full_scan_state=$?
+fi
+[ -e "$TEST_FULL_SCAN_REUSE_TRIGGERED" ] || fail "late-PID generation-reuse injection did not run"
+[ "$full_scan_state" -eq 2 ] || fail "full procfs scan accepted a recycled earlier PID ($full_scan_state)"
+transmission_proc_stat 123 || fail "recycled PID stat fixture is unreadable"
+[ "$transmission_stat_start_time" = 7103 ] || fail "late-PID fixture did not install the replacement start_time"
+[ -z "$transmission_process_pids" ] || fail "UNKNOWN full-scan snapshot published a partial PID list: $transmission_process_pids"
+echo "Transmission full procfs scan revalidates original PID generations: PASS"
 reset_state
 make_proc 123 transmission-daemon "$TEST_BIN" 5001
 TEST_TERM_STUCK=1

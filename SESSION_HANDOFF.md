@@ -1,35 +1,44 @@
 # Padavan 4.4 — SESSION HANDOFF
 
-## Repository state
+## Current repository state
 
-- Live main before this checkpoint: 2907b3800bcd52cce65ad26877c7524038db47bf. Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains at 72f4f157a084f8184b9597ca5bf334b8080e5807; immutable. PR #1 remains closed/unmerged; its unique patch still needs compatibility review before any port. Develop on main only.
-- The active audit has fixed post-enumeration process-generation drift in AliyunDrive, AdGuardHome, AliDDNS, DNS Forwarder and DDNSTO. These are source/host results unless exact same-source firmware Build, TRX verification and artifact upload are recorded.
+- Current main before this Transmission slice: 8bab74ad328665c37a6ca66d387c35d13f1220c7. This main includes the Aria2 post-enumeration PID-generation fix and its source contract/test.
+- Develop on main only. Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains at 72f4f157a084f8184b9597ca5bf334b8080e5807; immutable. PR #1 remains closed/unmerged; review its unmerged patch for target compatibility before any port.
+- No local checkout is available in this session; do not claim local shell tests, target builds or router validation.
 
-## Scanner checkpoints
+## Active task
 
-- AliyunDrive: production fix c35b308288592d75de2711989f9cd02e706c9e6b, test follow-ups through 55d6e76f88ba18c9888f1b831852658f1130bd19; exact lifecycle #48009982797, Process #48009983017, AI docs #48009982865 and XY-C1 #48009982809 passed on the recorded exact SHAs.
-- AdGuardHome: production fix 88f6afd0787c78ce9ff26c061fc8d3833c245fb3; process identity #48010564606 and config/security #48010564827 passed on that SHA. Target runtime/L4 not verified.
-- AliDDNS: production fix 133e316735504dbfb540200dabb8828ad18ebb44 with test/checker descendants through 296e05573b32ec6be8a7b0d93f917ed657c9089a; exact run #48011527735 passed on 296e055.
-- DNS Forwarder: source fix 46d83b8d3f6e1ee5b47e04359c35d127f9fea8f1 adds post-enumeration PID:start_time revalidation; 79964efaab583f04ce890644380fff6b5fe1e647 makes the source parser accept its comment. Run #48012869203 passed source checks and compiled policy/constructor/event-loop tests, then failed at the generated fixture with `NF: parameter not set`; b64619004bf94733eb06f1365b367bae5461c9ba replaced that awk expression with a grep marker, but its checker assertion did not account for the escaped quotes in the generated `awk` print statement. This commit aligns the checker with the actual fixture. Exact-head launch rerun pending.
-- DDNSTO: production fix 2907b3800bcd52cce65ad26877c7524038db47bf rechecks each pidof PID/start_time, UID and executable inode after the complete candidate list is inspected. An extant changed/unreadable candidate returns UNKNOWN; vanished candidates are dropped; the published PID/signal snapshots are built only from the verified pass. Exact DDNSTO #48013252889, Process inventory #48013252767 and XY-C1 #48013252925 are running on this SHA.
-- On b64619004bf94733eb06f1365b367bae5461c9ba: Process lifecycle inventory #48013365982 PASS; DNS Forwarder launch #48013365788 FAIL only at the checker assertion on the escaped grep command; AI docs #48013365786 FAIL because this handoff omitted the mandatory checkpoint literal. XY-C1 #48013365768 was still running at last poll.
-- DNS Forwarder launch run #48012529551 is superseded by #48012869203: the first failed in the source parser; the latter reached and failed only at the new fixture command. This checkpoint needs exact-head DNS and AI docs results.
-- Do not claim L3 until Build, TRX and artifact all pass on the current production-source tree. Physical router L4 remains NOT VERIFIED.
+Continue the add-on service process-identity audit: prevent a daemon PID validated early in a procfs enumeration from being reused while later processes are inspected, then accidentally retained in the completed snapshot.
 
-## Exact next engineering task
+Completed source slices include AliyunDrive WebDAV, AdGuardHome, AliDDNS, DNS Forwarder, DDNSTO and Aria2:
+- Aria2 commit 8bab74ad328665c37a6ca66d387c35d13f1220c7 keeps matching PID:start_time candidates private, rechecks every generation after the full scan, drops only vanished proc directories, fails closed for extant changed/unreadable candidates, and checks the installed executable inode/path before publication. Its deterministic PID 123/124 race test and static source-contract workflow are included.
+- DNS Forwarder post-scan source fix is 46d83b8d3f6e1ee5b47e04359c35d127f9fea8f1 with parser/test follow-ups; exact launch workflow #48013849430 passed on 2dc0442cf207e0f1e3216e77601cc53c8f9bb914.
+- DDNSTO's full pidof candidate validation is 2907b3800bcd52cce65ad26877c7524038db47bf; exact DDNSTO run #48013252889 passed. AliyunDrive/AdGuardHome/AliDDNS details remain in the newest dev-log entries.
 
-After the DNS Forwarder launch-path and AI docs Actions for this checkpoint are green, continue the remaining add-on scanner audit at trunk/user/aria2/aria.sh:
-
-1. aria_process_state_once() checks each PID while traversing /proc and stores PID:start_time, but does not revisit early matches after later directories are inspected.
-2. Add a post-scan pass over every saved generation. Keep aria_process_pids empty until the full pass succeeds; drop a PID only if its proc directory vanished; an extant changed generation/executable or unreadable identity must return UNKNOWN and publish no partial list. Recheck the installed executable identity before publication.
-3. Add a deterministic race that changes PID 123's start_time while PID 124 is inspected; require UNKNOWN and an empty published list. Extend scripts/check_aria2_process_identity.py. The existing .github/workflows/aria2-process-identity.yml already covers the source, test and checker on push and pull_request.
-
-Continue other independent scanners while Actions are pending. Do not re-audit completed items. Preserve UNKNOWN/fail-closed semantics.
+Current Transmission task:
+- trunk/user/transmission/transmission.sh:transmission_process_state_once() still appends matching PID:start_time entries to transmission_process_pids during the /proc walk. It does not revisit early matches after later executable lookups complete.
+- This slice adds a private candidate list and a complete post-scan generation pass using transmission_process_identity_matches with each saved PID/start_time. Vanished proc directories are dropped; any extant changed/unreadable candidate returns UNKNOWN, with no partial public snapshot. The installed daemon executable inode is rechecked before publication.
+- The focused regression changes PID 123's start_time while PID 124's executable is inspected, then requires the trigger, UNKNOWN, the replacement start_time and an empty transmission_process_pids. The static contract checks ordering; the existing .github/workflows/transmission-process-identity.yml has matching source/test/checker path filters for push and pull_request.
+- After Transmission, inspect remaining add-on process scanners for the same completed-scan generation race before starting new broad work.
 
 ## Verification boundary
 
-No local checkout was available in this session; do not claim local shell tests or firmware build. MIPS/uClibc target runtime and physical-router L4 remain NOT VERIFIED unless exact evidence is recorded.
+- Aria2 executable identity lifecycle #48014349140 passed on exact source SHA 8bab74ad328665c37a6ca66d387c35d13f1220c7. Process lifecycle inventory #48014349055, Process regression #48014349190, XY-C1 #48014349183 and Aria2 path-confinement regression #48014349048 were pending at last poll on that SHA.
+- AI docs #48014349133 failed because the previous handoff lacked the literal # Cross-session execution mandate; this commit restores it and all canonical required section headings. Exact-head AI docs rerun is required.
+- DNS Forwarder launch workflow #48013849430 passed on exact SHA 2dc0442cf207e0f1e3216e77601cc53c8f9bb914. Older exact checks do not validate the combined latest product tree.
+- Transmission lifecycle, Process inventory, AI docs and XY-C1 checks for THIS COMMIT are pending at commit creation. Do not claim L3 unless XY-C1 Build, TRX verification and artifact upload all pass on this product-source tree. Target BusyBox/MIPS runtime and physical-router L4 remain NOT VERIFIED.
+- No local Transmission shell test, firmware build, target runtime or router test was performed.
+
+## Exact first action for the next GPT
+
+1. Fetch live main and inspect push Actions with head_sha equal to the Transmission commit from THIS COMMIT. Inspect the first causal failure and repair it; do not treat a pending run as green.
+2. If Transmission's focused lifecycle and static checker pass, continue the whole-tree add-on process-inventory rotation and fix the next proven post-enumeration race with a deterministic later-PID regression.
+3. Preserve the immutable backup and fail-closed UNKNOWN behavior.
 
 ## Mandatory handoff checkpoint
 
-The checkpoint is mandatory; a document edit is conditional. Before ending, compare live main, source baseline, exact-head Actions, verification boundary, blockers and the exact first action. If all next-session-critical facts remain accurate, leave the handoff untouched and do not create a no-op commit.
+The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect live repository state and compare it with this handoff before ending. Verify source baseline, active task, relevant exact-head Actions, validation boundary, blockers and the exact first action. If they remain accurate, leave this file untouched and make no no-op commit.
+
+# Cross-session execution mandate
+
+Recover once, then continue the same authorized engineering task. Use one atomic main commit per logical slice: create all blobs, one complete tree and one commit, then update main with a non-forced expected-SHA compare-and-swap. Inspect exact-head push Actions, continue independent work while checks are pending, and finish a safe slice before context exhaustion. Do not ask the user what to do next.

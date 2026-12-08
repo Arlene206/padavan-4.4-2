@@ -385,13 +385,14 @@ transmission_process_state_once()
 		''|*[!0-9:]*|:*|*:|*:*:*) return 2 ;;
 	esac
 	transmission_numeric_found=0
+	transmission_process_candidates=
 	for transmission_proc_dir in "$transmission_process_root"/[0-9]*; do
 		[ -d "$transmission_proc_dir" ] || continue
 		transmission_proc_pid=${transmission_proc_dir##*/}
 		case "$transmission_proc_pid" in ''|0*|*[!0-9]*) return 2 ;; esac
 		transmission_numeric_found=1
 		if transmission_process_identity_matches "$transmission_proc_pid" ""; then
-			transmission_process_pids="${transmission_process_pids}${transmission_process_pids:+ }$transmission_proc_pid:$transmission_identity_start_time"
+			transmission_process_candidates="${transmission_process_candidates}${transmission_process_candidates:+ }$transmission_proc_pid:$transmission_identity_start_time"
 		else
 			transmission_identity_status=$?
 			case "$transmission_identity_status" in
@@ -401,6 +402,33 @@ transmission_process_state_once()
 		fi
 	done
 	[ "$transmission_numeric_found" -eq 1 ] || return 2
+
+	# Keep the public list empty until every saved generation has been checked
+	# again after later procfs entries have completed their executable lookup.
+	transmission_scan_verified_pids=
+	for transmission_scan_entry in $transmission_process_candidates; do
+		case "$transmission_scan_entry" in
+			*:* )
+				transmission_scan_pid=${transmission_scan_entry%%:*}
+				transmission_scan_start=${transmission_scan_entry#*:}
+				;;
+			*) return 2 ;;
+		esac
+		case "$transmission_scan_pid" in ''|0*|*[!0-9]*) return 2 ;; esac
+		case "$transmission_scan_start" in ''|*[!0-9]*) return 2 ;; esac
+		transmission_scan_dir="$transmission_process_root/$transmission_scan_pid"
+		if transmission_process_identity_matches "$transmission_scan_pid" "$transmission_scan_start"; then
+			transmission_scan_verified_pids="${transmission_scan_verified_pids}${transmission_scan_verified_pids:+ }$transmission_scan_pid:$transmission_identity_start_time"
+		else
+			[ -d "$transmission_scan_dir" ] || continue
+			# An extant changed or unreadable PID invalidates the whole snapshot.
+			return 2
+		fi
+	done
+
+	transmission_expected_exe_after=$(stat -L -c '%d:%i' "$SVC_PATH" 2>/dev/null) || return 2
+	[ "$transmission_expected_exe_after" = "$transmission_expected_exe" ] || return 2
+	transmission_process_pids=$transmission_scan_verified_pids
 	[ -n "$transmission_process_pids" ] && return 0
 	return 1
 }
