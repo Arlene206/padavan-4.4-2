@@ -503,7 +503,8 @@ jobs:
           assert source.count("mii_mgr_phy_address_status(phy_addr)") == 2
           assert source.count("mii_mgr_phy_register_status(phy_register)") == 2
           assert source.count("mii_mgr_indirect_register_status(phy_register)") == 2
-          assert source.count("mii_mgr_phy_write_data_status(write_data)") == 1
+          # The page-transaction API also rejects oversized Clause 22 write data.
+          assert source.count("mii_mgr_phy_write_data_status(write_data)") == 2
           assert "RAETH_MII_PHY_REGISTER_MAX 31U" in policy
           assert "RAETH_MII_PHY_WRITE_DATA_MAX 0xffffU" in policy
           assert "RAETH_MII_INDIRECT_REGISTER_MAX 0xffffU" in policy
@@ -2155,12 +2156,8 @@ jobs:
         run: |
           set -eu
           RAETH=trunk/linux-4.4.x/drivers/net/ethernet/raeth
-          cc -std=gnu89 -Wall -Wextra -Werror -g \\
-            -fsanitize=address,undefined -fno-omit-frame-pointer \\
-            "$RAETH/tests/mii_mgr_page_policy.c" \\
-            -o "$RUNNER_TEMP/mii_mgr_page_policy"
-          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \\
-            "$RUNNER_TEMP/mii_mgr_page_policy"
+          cc -std=gnu89 -Wall -Wextra -Werror -g -fsanitize=address,undefined -fno-omit-frame-pointer "$RAETH/tests/mii_mgr_page_policy.c" -o "$RUNNER_TEMP/mii_mgr_page_policy"
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 "$RUNNER_TEMP/mii_mgr_page_policy"
 
       - name: Compile and run RAETH paged PHY MDIO failure regression
         run: |
