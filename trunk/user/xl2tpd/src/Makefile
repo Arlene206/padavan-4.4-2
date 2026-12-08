@@ -102,7 +102,7 @@ OSFLAGS+= -DHIGH_PRIO
 IPFLAGS= -DIP_ALLOCATION
 
 CFLAGS+= $(DFLAGS) -fPIC -pipe -fno-builtin -Wall -DSANITY $(OSFLAGS) $(IPFLAGS)
-HDRS=l2tp.h avp.h misc.h control.h call.h scheduler.h file.h aaa.h md5.h
+HDRS=l2tp.h avp.h misc.h control.h call.h scheduler.h file.h aaa.h md5.h xl2tpd_pidfile_policy.h
 OBJS=xl2tpd.o pty.o misc.o control.o avp.o call.o network.o avpsend.o scheduler.o file.o aaa.o md5.o
 SRCS=${OBJS:.o=.c} ${HDRS}
 CONTROL_SRCS=xl2tpd-control.c
@@ -118,6 +118,8 @@ all: $(EXEC)
 
 clean:
 	rm -f $(OBJS) $(EXEC) pfc.o pfc
+
+xl2tpd.o: xl2tpd_pidfile_policy.h
 
 $(EXEC): $(OBJS) $(HDRS)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(OBJS) $(LDLIBS)

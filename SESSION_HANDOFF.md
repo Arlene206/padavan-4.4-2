@@ -2,13 +2,13 @@
 
 ## Current repository state
 
-- Latest main before the MiniUPnP PID slice: `0ce32c3e7cca692470a3085b5b8244d2ef1355ee` (tree `0e10d15bc89e69fb5ea19e8a74b79df543a56352`), with corrected shared package-client pattern scanner source/test. On that exact SHA, Process inventory #48025052760 (artifact #16151432423), Process lifecycle umbrella #48025053153 and AI docs #48025052792 passed; companion MiniUPnP/FRP/DNS/802.1x regressions also passed. XY-C1 #48025052587 remained in progress at last poll.
+- Latest main before the current xl2tpd slice: `74a0bf0033d39b0679681ac866d11d75d2c3b01d` (tree `d8e2588329b0d90eebaf7bfbc81cc7ae0603b308`), a one-commit fast-forward after MiniUPnP follow-up `24ae4dcc0d96167dfdfefd34eb249b4e36c99923`. Exact-head NFS lifecycle #48028002092, Process inventory #48028002516 (artifact #16151993650), AI docs #48028002422, HTTPD security #48028002249, workflow-size guard #48028002995 and USB hotplug #48028002549 passed; XY-C1 #48028002224 remained in progress.
 - Develop on main only. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it. PR #1 remains closed/unmerged; review its unique patch for target OpenSSL/API compatibility before any port.
 - No local checkout is available in this session. Do not claim local shell tests, MIPS firmware builds, target runtime or router validation.
 
 ## Active task
 
-Complete the MiniUPnP live-PID identity workflow compatibility follow-up and exact-head Actions, then continue from the next current-source inventory finding.
+Complete the xl2tpd stale PID-file/live-executable identity fence and exact-head Actions, then continue from the next exact-source inventory finding.
 
 Completed source slices:
 - AliyunDrive WebDAV: `c35b308288592d75de2711989f9cd02e706c9e6b`, tests through `55d6e76f88ba18c9888f1b831852658f1130bd19`.
@@ -78,11 +78,18 @@ The process scanner audit has since advanced through Redsocks and into Adbyby. T
 - The first implementation commit `a4125786275f991c4cc4671e5a3089e5b1552fce` over-escaped the AWK/tr/printf backslashes; this follow-up corrects those literal escapes without changing the scan design. Treat the first commit as superseded and inspect the corrected-head CI.
 - Regression fixtures 460/461 inject PID reuse with identical argv and a same-generation execve argv change. On corrected SHA `0ce32c3e7cca692470a3085b5b8244d2ef1355ee`, Process lifecycle umbrella #48025053153, inventory #48025052760 (artifact #16151432423) and AI docs #48025052792 passed. The inventory confirms exact source SHA `0ce32c3e7cca692470a3085b5b8244d2ef1355ee`.
 
-## Current MiniUPnP PID-file slice
+## Completed MiniUPnP PID-file slice
 
 - `trunk/user/miniupnpd/miniupnpd-2.x/daemonize.c:checkforrunning()` used `kill(pid, 0)` as sufficient proof that a PID-file owner was another MiniUPnP instance. A stale PID file whose numeric PID has been reused by an unrelated live process could block startup.
 - The current slice verifies the live `/proc/<pid>/exe` device/inode against `/proc/self/exe`. A different or vanished executable makes the PID file stale; unreadable identity remains UNKNOWN/fail-closed; only the same executable is considered already running.
 - Regression tests cover same/different executable, vanished PID, actual procfs self identity and unreadable self path. The existing `.github/workflows/miniupnpd-config-stability.yml` compiles/runs the pidfile policy test and now also runs a static integration checker on push and pull_request. The NFT Makefile dependency is updated too.
+
+- MiniUPnP follow-up SHA `24ae4dcc0d96167dfdfefd34eb249b4e36c99923` passed exact-head PID policy test/integration run #48027740961, 802.1x #48027741059, MiniUPnP UDP #48027740970, select bounds #48027741108, NFQUEUE #48027740960, inventory #48027741066, AI docs #48027740997, XY-C1 #48027740953 and NVRAM audit #48027741073. The original #48027386884 failure was only the renamed test-output marker; it was restored in the follow-up.
+## Current xl2tpd PID-file slice
+
+- Exact-source inventory artifact #16151993650 for SHA `74a0bf0033d39b0679681ac866d11d75d2c3b01d` identifies `trunk/user/xl2tpd/src/xl2tpd.c:consider_pidfile()` as trusting `kill(pid, 0)` alone.
+- A stale PID file can refer to an unrelated process after PID reuse. The slice now parses the previous PID strictly, checks executable device/inode against the current xl2tpd binary, treats a different or missing process as stale, and aborts startup only when identity is the same or cannot safely be determined.
+- Regression coverage includes valid/malformed/overflow PID strings, same executable, different executable, vanished PID, current PID and inaccessible procfs. The process-lifecycle workflow compiles/runs the C test and static integration checker on push and pull_request.
 
 ## Verification boundary
 
@@ -96,13 +103,13 @@ The process scanner audit has since advanced through Redsocks and into Adbyby. T
 - Shadowsocks lifecycle #48023476713, Process inventory #48023476545 (artifact #16151352044) and AI handoff docs #48023476754 passed on exact SHA `fbadae640409371c7426858f7f7c27341f87ccc9`. Process lifecycle fail-closed umbrella #48023476637 remained in progress through the `SCUT, vlmcsd, iperf3, mentohust, ttyd, OpenSSH and Dropbear lifecycle status propagation` step at last poll.
 - XY-C1 Firmware Validation #48023476664 remained in progress during the cross-build/ccache setup at last poll; no TRX or firmware L3 pass is claimed.
 - Shared package-client PID-reuse/execve pattern fallback: corrected SHA `0ce32c3e7cca692470a3085b5b8244d2ef1355ee`; Process inventory #48025052760 (artifact #16151432423), Process lifecycle umbrella #48025053153 and AI docs #48025052792 passed. XY-C1 #48025052587 remained in progress at last poll.
-- MiniUPnP SHA `94e8c94d2cbc7642fb3e4de4fc466d9b7abd2b14`: policy C test step #48027386884/step 6 PASS and the new `check_miniupnpd_pidfile_identity.py` step 7 PASS. The encompassing workflow failed at its later inline contract step solely because the test output marker changed; source and C test compiled/run successfully. Follow-up restores the existing marker and needs a fresh exact-head workflow run. Inventory #48027386826 PASS (artifact #16152772526); AI docs #48027386868 and workflow size guard #48027386835 PASS. No local native test, MIPS firmware build or physical-router validation is claimed.
+- MiniUPnP follow-up SHA `24ae4dcc0d96167dfdfefd34eb249b4e36c99923`: PID policy and integrated source-contract workflow #48027740961 PASS; inventory #48027741066 and AI docs #48027740997 PASS; companion 802.1x #48027741059, UDP framing #48027740970, select bounds #48027741108, NFQUEUE #48027740960, NVRAM audit #48027741073 and XY-C1 #48027740953 all PASS. The initial #48027386884 failure was the obsolete output marker, fixed by the follow-up.
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head MiniUPnP workflow for the test-marker compatibility follow-up; verify the PID policy C test, standalone checker and integrated inline contract all pass.
-2. If MiniUPnP passes, inspect exact-source process inventory artifact #16152772526 (source SHA `94e8c94d2cbc7642fb3e4de4fc466d9b7abd2b14`) for the next concrete uncovered lifecycle risk.
-3. Recheck XY-C1 Firmware Validation #48027386946 and record final Build/TRX/artifact status without claiming router validation.
+1. Inspect exact-head process-lifecycle Actions for the xl2tpd PID-file fix; verify ASan/UBSan policy tests and the static source-contract checker all pass.
+2. If xl2tpd passes, download the exact-source inventory artifact #16151993650 (source SHA `74a0bf0033d39b0679681ac866d11d75d2c3b01d`) and select the next concrete uncovered defect.
+3. Recheck XY-C1 Firmware Validation #48028002224 for final Build/TRX/artifact status; do not infer target/router validation.
 
 ## Mandatory handoff checkpoint
 

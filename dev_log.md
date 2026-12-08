@@ -1,3 +1,14 @@
+## 2026-12-08 — Reject xl2tpd startup blocked by an unrelated process reusing its pidfile PID
+
+- Inventory run #48028002516 produced exact-source artifact #16151993650 for SHA `74a0bf0033d39b0679681ac866d11d75d2c3b01d`. It still shows `trunk/user/xl2tpd/src/xl2tpd.c:consider_pidfile()` using `kill(pid, 0)` as sufficient proof that the previous PID-file owner is another xl2tpd instance.
+- A stale `/var/run/xl2tpd.pid` can survive daemon exit; if its numeric PID is reused by an unrelated live process, xl2tpd refuses to start. The new policy strictly parses the PID file and compares `/proc/self/exe` with `/proc/<pid>/exe` by device/inode. Different or vanished executable means stale PID file; unknown procfs identity fails closed.
+- Added ASan/UBSan unit tests for valid/malformed/overflow PID values, same/different/missing executable, current-PID self exclusion and unavailable procfs, plus a source-contract checker. Wired both into the process-lifecycle workflow for push/pull_request and added the header to the xl2tpd build dependency.
+- MiniUPnP marker compatibility follow-up on SHA `24ae4dcc0d96167dfdfefd34eb249b4e36c99923` passed the full MiniUPnP lifecycle, inventory, docs, 802.1x, UDP, select, NFQUEUE, NVRAM and XY-C1 runs. The newer NFSd PID/execve fence commit `74a0bf0033d39b0679681ac866d11d75d2c3b01d` passed NFS lifecycle #48028002092, inventory #48028002516, AI docs #48028002422, HTTPD security #48028002249, workflow size #48028002995 and USB hotplug #48028002549; XY-C1 #48028002224 was in progress at last poll.
+- MiniUPnP follow-up SHA `24ae4dcc0d96167dfdfefd34eb249b4e36c99923` passed exact-head PID policy test/integration run #48027740961, 802.1x #48027741059, MiniUPnP UDP #48027740970, select bounds #48027741108, NFQUEUE #48027740960, inventory #48027741066, AI docs #48027740997, XY-C1 #48027740953 and NVRAM audit #48027741073. The original #48027386884 failure was only the renamed test-output marker; it was restored in the follow-up.
+- New xl2tpd exact-head workflow checks are pending at commit creation. No local shell/C compile, MIPS firmware image or physical-router validation is claimed.
+
+---
+
 ## 2026-12-08 — Preserve MiniUPnP PID regression marker used by integrated workflow
 
 - Exact-head CI #48027386884 compiled and ran the new PID-file policy regression and the new executable-identity checker successfully (steps 6 and 7). The later integrated source-contract step failed because an existing workflow assertion still intentionally checks the stable test output marker `miniupnpd atomic PID-file publication and full-write regression: PASS`.

@@ -48,6 +48,7 @@
 #include <resolv.h>
 #include <limits.h>
 #include "l2tp.h"
+#include "xl2tpd_pidfile_policy.h"
 
 struct tunnel_list tunnels;
 int rand_source;
@@ -1467,54 +1468,71 @@ void daemonize() {
 }
 
 static void consider_pidfile() {
-    int pid=0;
-    int i,l;
+    int pid = 0;
+    int i, l;
+    int identity_match;
+    pid_t previous_pid;
     char buf[STRLEN];
 
     /* Read previous pid file. */
-    i = open(gconfig.pidfile,O_RDONLY);
+    i = open(gconfig.pidfile, O_RDONLY);
     if (i < 0) {
-        /* l2tp_log(LOG_DEBUG, "%s: Unable to read pid file [%s]\n",
-           __FUNCTION__, gconfig.pidfile);
-         */
-    } else
-    {
-        l=read(i,buf,sizeof(buf)-1);
-        close (i);
-        if (l >= 0)
-        {
-            buf[l] = '\0';
-            pid = atoi(buf);
-        }
-
-        /* If the previous server process is still running,
-           complain and exit immediately. */
-        if (pid && pid != getpid () && kill (pid, 0) == 0)
-        {
-            l2tp_log(LOG_INFO,
-                    "%s: There's already a xl2tpd server running.\n",
-                    __FUNCTION__);
+        /* Missing pidfile is the normal first-start path. */
+    } else {
+        do {
+            l = read(i, buf, sizeof(buf) - 1);
+        } while (l < 0 && errno == EINTR);
+        close(i);
+        if (l < 0) {
+            int saved_errno = errno ? errno : EIO;
+            l2tp_log(LOG_ERR, "%s: Unable to read pid file [%s]: %s\n",
+                     __FUNCTION__, gconfig.pidfile, strerror(saved_errno));
             close(server_socket);
             exit(1);
+        }
+        buf[l] = '\0';
+        if (xl2tpd_pidfile_parse_pid(buf, (size_t)l, &previous_pid) == 0)
+            pid = (int)previous_pid;
+
+        /*
+         * A PID-only file can outlive its daemon and the numeric PID can be
+         * reused. Only a process with this xl2tpd executable may block start.
+         */
+        if (pid && pid != getpid()) {
+            identity_match = xl2tpd_pidfile_owner_matches(
+                (pid_t)pid, getpid(), "/proc");
+            if (identity_match == 1) {
+                l2tp_log(LOG_INFO,
+                         "%s: There's already a xl2tpd server running.\n",
+                         __FUNCTION__);
+                close(server_socket);
+                exit(1);
+            }
+            if (identity_match < 0) {
+                int saved_errno = errno ? errno : EIO;
+                l2tp_log(LOG_ERR,
+                         "%s: Unable to verify pidfile owner %d: %s\n",
+                         __FUNCTION__, pid, strerror(saved_errno));
+                close(server_socket);
+                exit(1);
+            }
         }
     }
 
     pid = setsid();
 
     unlink(gconfig.pidfile);
-    if ((i = open (gconfig.pidfile, O_WRONLY | O_CREAT, 0640)) >= 0) {
-        snprintf (buf, sizeof(buf), "%d\n", (int)getpid());
-        if (-1 == write (i, buf, strlen(buf)))
-        {
-            l2tp_log (LOG_CRIT, "%s: Unable to write to %s.\n",
-                 __FUNCTION__, gconfig.pidfile);
-            close (i);
+    if ((i = open(gconfig.pidfile, O_WRONLY | O_CREAT, 0640)) >= 0) {
+        snprintf(buf, sizeof(buf), "%d\n", (int)getpid());
+        if (-1 == write(i, buf, strlen(buf))) {
+            l2tp_log(LOG_CRIT, "%s: Unable to write to %s.\n",
+                     __FUNCTION__, gconfig.pidfile);
+            close(i);
             exit(1);
         }
-        close (i);
+        close(i);
     }
 }
-
 static void open_controlfd()
 {
     control_fd = open (gconfig.controlfile, O_RDONLY | O_NONBLOCK, 0600);
