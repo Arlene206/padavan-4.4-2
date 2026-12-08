@@ -1,3 +1,11 @@
+## 2026-12-08 — Fix HTTPD inline checker helper for LAN DHCP option requests
+
+- Parent production/checker SHA: `72d18d6b59b4583ac82a4f7f7bc81269470bc4b1`. Exact WAN DHCP callback #47987366205 PASS; AI handoff #47987366265 PASS; workflow-size guard #47987366285 PASS.
+- HTTPD security #47987366425 reached `Verify DHCP lease input and renewal reconciliation`; its compiled DHCP lease policy regression passed (`DHCP lease input policy regression: OK`), then the new launcher contract failed with `NameError: name 'body' is not defined`. The HTTPD workflow's inline checker does not define that helper. Replaced the call with its existing source-range extraction pattern, then retained assertions that both `-O121` and `-O249` are present.
+- This is workflow/docs-only; no production source changed. WAN route #47987366368 and exact XY-C1 #47987366209 remain IN_PROGRESS. XY must still pass Build, TRX verification and artifact upload on production SHA `72d18d6b59b4583ac82a4f7f7bc81269470bc4b1`. Physical-router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Request classless routes in the AP-mode LAN DHCP client
 
 - Parent main: `0fe823f587a1fb3859fe74e5edb2081ceac5bbde`; production launcher: `trunk/user/rc/src/net_lan.c:start_udhcpc_lan()`.
