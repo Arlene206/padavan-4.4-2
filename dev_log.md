@@ -1,3 +1,12 @@
+## 2026-12-08 — Revalidate DNS Forwarder executable identities after full procfs scan
+
+- DNS Forwarder's exact-executable `/proc` scanner validated each matching PID/start_time during enumeration, accumulated those tokens, and returned them without revisiting earlier candidates after later directories were inspected. An early daemon PID could be reused or exec/owner-changed during the remainder of the walk.
+- Added a second pass over every captured PID:start_time using the existing UID/executable inode/start_time identity gate. An extant changed or unreadable identity invalidates the entire snapshot; vanished entries are dropped. The exported token list remains empty until all candidates and the installed binary inode are rechecked.
+- Added a deterministic regression that recycles PID 123 while later PID 456 is inspected, requiring UNKNOWN and an empty published token list. Extended the launch-path static checker and roadmap. Exact-head lifecycle/Process/XY-C1 Actions pending; no local shell or firmware build is claimed.
+- Parent main: `77dd675f4b3f38d1f23882ff9dfb1a721b722f35`.
+
+---
+
 ## 2026-12-08 — Align AliDDNS identity contract with pinned-generation result
 
 - Exact AliDDNS run #48011203200 on `2b184b65bf2a2d3396c979913b5317e4458aa7d2` passed shell syntax and every host regression, including the new full-procfs-scan PID-generation race. Its final Python source contract failed because it still required the old one-line `return 0` case arm.

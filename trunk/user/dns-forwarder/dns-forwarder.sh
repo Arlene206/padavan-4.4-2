@@ -296,10 +296,61 @@ dns_forwarder_scan_executable_pids() {
     fi
   done
   [ "$dns_forwarder_scan_restore_glob" -eq 0 ] || set -f
-  [ "$dns_forwarder_scan_status" -eq 0 ] || return 2
-  [ "$dns_forwarder_scan_numeric_found" -eq 1 ] || return 2
-  dns_forwarder_scan_expected_exe_after=$(stat -L -c '%d:%i' "$dns_forwarder_bin" 2>/dev/null) || return 2
-  [ "$dns_forwarder_scan_expected_exe_after" = "$dns_forwarder_scan_expected_exe" ] || return 2
+  [ "$dns_forwarder_scan_status" -eq 0 ] || {
+    DNS_FORWARDER_SCAN_TOKENS=
+    return 2
+  }
+  [ "$dns_forwarder_scan_numeric_found" -eq 1 ] || {
+    DNS_FORWARDER_SCAN_TOKENS=
+    return 2
+  }
+  dns_forwarder_scan_expected_exe_after=$(stat -L -c '%d:%i' "$dns_forwarder_bin" 2>/dev/null) || {
+    DNS_FORWARDER_SCAN_TOKENS=
+    return 2
+  }
+  [ "$dns_forwarder_scan_expected_exe_after" = "$dns_forwarder_scan_expected_exe" ] || {
+    DNS_FORWARDER_SCAN_TOKENS=
+    return 2
+  }
+
+  # A candidate checked near the start of the procfs walk can be recycled or
+  # exec'd while later entries are examined. Revalidate every saved generation
+  # after enumeration and publish only the complete, stable candidate set.
+  dns_forwarder_scan_candidate_tokens=$DNS_FORWARDER_SCAN_TOKENS
+  dns_forwarder_verified_tokens=
+  DNS_FORWARDER_SCAN_TOKENS=
+  for dns_forwarder_scan_identity in $dns_forwarder_scan_candidate_tokens; do
+    case "$dns_forwarder_scan_identity" in
+      *:*)
+        dns_forwarder_recheck_pid=${dns_forwarder_scan_identity%%:*}
+        dns_forwarder_recheck_start=${dns_forwarder_scan_identity#*:}
+        ;;
+      *) return 2 ;;
+    esac
+    case "$dns_forwarder_recheck_pid" in ''|0*|*[!0-9]*) return 2 ;; esac
+    case "$dns_forwarder_recheck_start" in ''|*[!0-9]*) return 2 ;; esac
+    dns_forwarder_recheck_dir="$dns_forwarder_scan_root/$dns_forwarder_recheck_pid"
+    if dns_forwarder_read_identity "$dns_forwarder_recheck_pid" "$dns_forwarder_recheck_start"; then
+      dns_forwarder_verified_token="$dns_forwarder_recheck_pid:$DNS_FORWARDER_PROCESS_START_TIME"
+      dns_forwarder_verified_tokens="${dns_forwarder_verified_tokens}${dns_forwarder_verified_tokens:+ }$dns_forwarder_verified_token"
+    else
+      dns_forwarder_recheck_status=$?
+      [ -d "$dns_forwarder_recheck_dir" ] || continue
+      # An extant process which changed generation, executable, owner or
+      # readability invalidates the snapshot; never expose its verified prefix.
+      DNS_FORWARDER_SCAN_TOKENS=
+      return 2
+    fi
+  done
+  dns_forwarder_scan_expected_exe_final=$(stat -L -c '%d:%i' "$dns_forwarder_bin" 2>/dev/null) || {
+    DNS_FORWARDER_SCAN_TOKENS=
+    return 2
+  }
+  [ "$dns_forwarder_scan_expected_exe_final" = "$dns_forwarder_scan_expected_exe" ] || {
+    DNS_FORWARDER_SCAN_TOKENS=
+    return 2
+  }
+  DNS_FORWARDER_SCAN_TOKENS=$dns_forwarder_verified_tokens
   return 0
 }
 

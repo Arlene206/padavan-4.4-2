@@ -179,6 +179,12 @@ assert "dns_forwarder_read_proc_start_time" in scan_body
 assert "dns_forwarder_scan_comm=${dns_forwarder_stat_line#*(}" in scan_body
 assert '[ "$dns_forwarder_scan_comm" = "dns-forwarder" ]' in scan_body
 assert "DNS_FORWARDER_SCAN_TOKENS" in scan_body
+assert "dns_forwarder_scan_candidate_tokens=$DNS_FORWARDER_SCAN_TOKENS" in scan_body
+assert 'for dns_forwarder_scan_identity in $dns_forwarder_scan_candidate_tokens; do' in scan_body
+assert 'dns_forwarder_read_identity "$dns_forwarder_recheck_pid" "$dns_forwarder_recheck_start"' in scan_body
+assert 'DNS_FORWARDER_SCAN_TOKENS=$dns_forwarder_verified_tokens' in scan_body
+assert "full-scan-race-test" in lifecycle_test
+assert "DNS Forwarder full procfs scan revalidates original PID generations: PASS" in lifecycle_test
 assert 'case "$-" in *f*) set +f; dns_forwarder_scan_restore_glob=1 ;; *) dns_forwarder_scan_restore_glob=0 ;; esac' in scan_body
 assert '[ "$dns_forwarder_scan_restore_glob" -eq 0 ] || set -f' in scan_body
 assert "dns-forwarder-glob-test.sh" in lifecycle_test

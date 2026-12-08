@@ -44,6 +44,16 @@ command() { return 127; }' \
     done\
     printf " 2000\n" >> "$PL_PROC_ROOT/123/stat"\
   fi' \
+  -e '/dns_forwarder_executable_matches() {/a\
+  if [ "${FAKE_FULL_SCAN_PID_REUSE:-0}" = 1 ] && [ "$1" = "$PL_PROC_ROOT/456/exe" ]; then\
+    printf "%s (dns-forwarder) S" 123 > "$PL_PROC_ROOT/123/stat"\
+    fake_index=0\
+    while [ "$fake_index" -lt 18 ]; do\
+      printf " 0" >> "$PL_PROC_ROOT/123/stat"\
+      fake_index=$((fake_index + 1))\
+    done\
+    printf " 2000\\n" >> "$PL_PROC_ROOT/123/stat"\
+  fi' \
   -e '/dns_forwarder_signal_start="$2"/a\
   if [ "${FAKE_PID_REUSE_BEFORE_SIGNAL:-0}" = 1 ] && [ "$dns_forwarder_signal_pid" = 123 ]; then\
     printf "%s (dns-forwarder) S" "$dns_forwarder_signal_pid" > "$PL_PROC_ROOT/$dns_forwarder_signal_pid/stat"\
@@ -64,6 +74,13 @@ if ! awk '
     if (!insertion) exit 1
     for (i = 1; i <= NR; i++) {
       if (i == insertion) {
+        print "if [ \"${1:-}\" = \"full-scan-race-test\" ]; then"
+        print "  if dns_forwarder_scan_executable_pids; then exit 47; else scan_status=$?; fi"
+        print "  [ \"$scan_status\" -eq 2 ] || exit 48"
+        print "  [ -z \"$DNS_FORWARDER_SCAN_TOKENS\" ] || exit 49"
+        print "  [ \"$(awk '{print $NF}' \"$PL_PROC_ROOT/123/stat\")\" = 2000 ] || exit 50"
+        print "  exit 0"
+        print "fi"
         print "if [ \"${1:-}\" = \"glob-state-test\" ]; then"
         print "  set -f"
         print "  dns_forwarder_scan_executable_pids || exit 2"
@@ -282,6 +299,18 @@ write_fake_stat 123 dns-forwarder 1100
 write_fake_stat 456 renamed-worker 1200
 ln -s "$DNS_FORWARDER_BIN" "$PL_PROC_ROOT/123/exe"
 ln -s "$DNS_FORWARDER_BIN" "$PL_PROC_ROOT/456/exe"
+
+# PID 123 is accepted first, then recycled while later PID 456 is inspected.
+# The completed scan must reject its original generation and publish no prefix.
+if FAKE_FULL_SCAN_PID_REUSE=1 "$tmp/dns-forwarder-glob-test.sh" full-scan-race-test >/dev/null 2>&1; then
+  :
+else
+  full_scan_race_status=$?
+  echo "FAIL: DNS Forwarder full-scan PID generation revalidation (status=$full_scan_race_status)" >&2
+  exit 1
+fi
+write_fake_stat 123 dns-forwarder 1100
+echo "DNS Forwarder full procfs scan revalidates original PID generations: PASS"
 
 # The procfs scan temporarily enables globbing to enumerate numeric PIDs.
 # It must restore set -f when its caller entered with pathname expansion off.
