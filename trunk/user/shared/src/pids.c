@@ -78,17 +78,25 @@ and therefore comm field contains "exe".
 
 #define PROCPS_BUFSIZE 1024
 
-static int read_to_buf(const char *filename, void *buf)
+static ssize_t read_to_buf(const char *filename, void *buf)
 {
 	int fd;
+	int read_error = 0, close_status, close_error;
+	ssize_t ret = -1;
+
 	/* open_read_close() would do two reads, checking for EOF.
 	 * When you have 10000 /proc/$NUM/stat to read, it isn't desirable */
-	int ret = -1;
 	fd = process_io_open_with_retry(filename, O_RDONLY,
 					process_io_system_open, NULL);
 	if (fd >= 0) {
-		ret = (int)process_io_read(fd, buf, PROCPS_BUFSIZE - 1);
-		close(fd);
+		ret = process_io_read(fd, buf, PROCPS_BUFSIZE - 1);
+		if (ret < 0)
+			read_error = errno ? errno : EIO;
+		close_status = close(fd);
+		close_error = errno;
+		if (process_io_finish_close(ret < 0 ? -1 : 0, read_error,
+					    close_status, close_error) != 0)
+			ret = -1;
 	}
 	((char *)buf)[ret > 0 ? ret : 0] = '\0';
 	return ret;
@@ -134,11 +142,15 @@ static procps_status_t* alloc_procps_scan(void)
 	unsigned n = getpagesize();
 	procps_status_t* sp = xzalloc(sizeof(procps_status_t));
 
-	if (!sp)
+	if (!sp) {
+		errno = ENOMEM;
 		return NULL;
+	}
 	sp->dir = opendir("/proc");
 	if (!sp->dir) {
+		int open_error = errno ? errno : EIO;
 		free(sp);
+		errno = open_error;
 		return NULL;
 	}
 	while (1) {
@@ -240,6 +252,16 @@ void free_procps_scan(procps_status_t* sp)
 	free(sp);
 }
 
+/* Abort the complete inventory and preserve the primary per-PID error. */
+static procps_status_t *procps_scan_fail(procps_status_t *sp, int error)
+{
+	if (error <= 0)
+		error = EIO;
+	free_procps_scan(sp);
+	errno = error;
+	return NULL;
+}
+
 procps_status_t* procps_scan(procps_status_t* sp, int flags)
 {
 	struct dirent *entry;
@@ -249,7 +271,7 @@ procps_status_t* procps_scan(procps_status_t* sp, int flags)
 	int path_len;
 	long tasknice;
 	unsigned pid;
-	int n;
+	ssize_t n;
 	int readdir_status;
 	int scan_errno;
 	struct stat sb;
@@ -285,13 +307,20 @@ procps_status_t* procps_scan(procps_status_t* sp, int flags)
 		if (!(flags & ~PSSCAN_PID)) break;
 
 		path_len = snprintf(filename, sizeof(filename), "/proc/%u", pid);
-		if (path_len < 0 || path_len >= (int)sizeof(filename))
-			break;
+		if (path_len < 0)
+			return procps_scan_fail(sp, errno ? errno : EIO);
+		if (path_len >= (int)sizeof(filename))
+			return procps_scan_fail(sp, ENAMETOOLONG);
 		filename_tail = filename + path_len;
 
 		if (flags & PSSCAN_UIDGID) {
-			if (stat(filename, &sb))
-				break;
+			if (stat(filename, &sb)) {
+				int stat_error = errno ? errno : EIO;
+				if (pids_scan_classify_read(-1, stat_error, 0) ==
+				    PIDS_SCAN_READ_VANISHED)
+					continue;
+				return procps_scan_fail(sp, stat_error);
+			}
 			/* Need comment - is this effective or real UID/GID? */
 			sp->uid = sb.st_uid;
 			sp->gid = sb.st_gid;
@@ -305,17 +334,24 @@ procps_status_t* procps_scan(procps_status_t* sp, int flags)
 			/* see proc(5) for some details on this */
 			strcpy(filename_tail, "/stat");
 			n = read_to_buf(filename, buf);
-			if (n < 0)
-				break;
+			if (n < 0) {
+				int read_error = errno ? errno : EIO;
+				if (pids_scan_classify_read(n, read_error, 0) ==
+				    PIDS_SCAN_READ_VANISHED)
+					continue;
+				return procps_scan_fail(sp, read_error);
+			}
+			if (pids_scan_classify_read(n, 0, 0) != PIDS_SCAN_READ_DATA)
+				return procps_scan_fail(sp, EPROTO);
 			cp = strrchr(buf, ')'); /* split into "PID (cmd" and "<rest>" */
 			if (!cp || cp[1] != ' ')
-				break;
+				return procps_scan_fail(sp, EPROTO);
 			cp[0] = '\0';
 			if (sizeof(sp->comm) < 16)
 				BUG_comm_size();
 			comm1 = strchr(buf, '(');
 			if (!comm1)
-				break;
+				return procps_scan_fail(sp, EPROTO);
 			strncpy(sp->comm, comm1 + 1, sizeof(sp->comm) - 1);
 			sp->comm[sizeof(sp->comm) - 1] = '\0';
 
@@ -342,7 +378,7 @@ procps_status_t* procps_scan(procps_status_t* sp, int flags)
 				&vsz,
 				&rss);
 			if (n != 11)
-				break;
+				return procps_scan_fail(sp, EPROTO);
 			/* vsz is in bytes and we want kb */
 			sp->vsz = vsz >> 10;
 			/* vsz is in bytes but rss is in *PAGES*! Can you believe that? */
@@ -366,17 +402,27 @@ procps_status_t* procps_scan(procps_status_t* sp, int flags)
 		if (flags & (PSSCAN_ARGV0|PSSCAN_ARGVN)) {
 			strcpy(filename_tail, "/cmdline");
 			n = read_to_buf(filename, buf);
-			if (n <= 0)
-				break;
+			if (n < 0) {
+				int read_error = errno ? errno : EIO;
+				if (pids_scan_classify_read(n, read_error, 1) ==
+				    PIDS_SCAN_READ_VANISHED)
+					continue;
+				return procps_scan_fail(sp, read_error);
+			}
+			if (pids_scan_classify_read(n, 0, 1) ==
+			    PIDS_SCAN_READ_EMPTY)
+				break; /* Empty cmdline is valid for kernel threads. */
 			if (flags & PSSCAN_ARGVN) {
 				sp->argv0 = malloc((size_t)n + 1);
-				if (sp->argv0) {
-					sp->argv_len = (unsigned int)n;
-					memcpy(sp->argv0, buf, (size_t)n + 1);
-				}
+				if (!sp->argv0)
+					return procps_scan_fail(sp, ENOMEM);
+				sp->argv_len = (unsigned int)n;
+				memcpy(sp->argv0, buf, (size_t)n + 1);
 			} else {
 				sp->argv_len = 0;
 				sp->argv0 = strdup(buf);
+				if (!sp->argv0)
+					return procps_scan_fail(sp, ENOMEM);
 			}
 		}
 		break;
