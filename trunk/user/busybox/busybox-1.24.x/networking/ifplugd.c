@@ -32,6 +32,7 @@
 //usage:     "\n	-k		Kill running daemon"
 
 #include "libbb.h"
+#include <limits.h>
 
 #include "fix_u32.h"
 #include <linux/if.h>
@@ -533,15 +534,59 @@ static NOINLINE pid_t read_pid(const char *filename)
 {
 	int len;
 	char buf[128];
+	char *digit_end, *end;
+	unsigned long value;
 
-	len = open_read_close(filename, buf, 127);
-	if (len > 0) {
-		buf[len] = '\0';
-		/* returns ULONG_MAX on error => -1 */
-		return bb_strtoul(buf, NULL, 10);
+	len = open_read_close(filename, buf, sizeof(buf) - 1U);
+	if (len < 0) {
+		if (errno == ENOENT)
+			return 0;
+		return -1;
 	}
-	return 0;
+	if (len == 0 || len >= (int)sizeof(buf) - 1) {
+		errno = len == 0 ? EINVAL : EOVERFLOW;
+		return -1;
+	}
+	buf[len] = '\0';
+	digit_end = buf;
+	while (*digit_end >= '0' && *digit_end <= '9')
+		digit_end++;
+	if (digit_end == buf) {
+		errno = EINVAL;
+		return -1;
+	}
+	end = digit_end;
+	while (*end == '\n' || *end == '\r')
+		end++;
+	if (*end != '\0') {
+		errno = EINVAL;
+		return -1;
+	}
+	errno = 0;
+	value = bb_strtoul(buf, &end, 10);
+	if (errno != 0 || end != digit_end || value == 0 ||
+	    value > (unsigned long)INT_MAX) {
+		if (errno == 0)
+			errno = EINVAL;
+		return -1;
+	}
+	errno = 0;
+	return (pid_t)value;
 }
+
+/* Return 1 only for this interface's current ifplugd PID-file target. */
+static int ifplugd_pidfile_process_matches(pid_t pid)
+{
+	unsigned long start_time;
+	int status;
+
+	status = procps_read_pid_start_time((unsigned int)pid, &start_time);
+	if (status != 1)
+		return status;
+	return procps_pid_argv_option_matches((unsigned int)pid, start_time,
+					      "ifplugd", "-i", G.iface, "eth0");
+}
+
 #endif
 
 int ifplugd_main(int argc, char **argv) MAIN_EXTERNALLY_VISIBLE;
@@ -573,14 +618,37 @@ int ifplugd_main(int argc UNUSED_PARAM, char **argv)
 	pid_from_pidfile = read_pid(pidfile_name);
 
 	if (opts & FLAG_KILL) {
-		if (pid_from_pidfile > 0)
-			/* Upstream tool use SIGINT for -k */
-			kill(pid_from_pidfile, SIGINT);
+		if (pid_from_pidfile < 0) {
+			bb_perror_msg("cannot read pidfile");
+			return EXIT_FAILURE;
+		}
+		if (pid_from_pidfile > 0) {
+			int identity_status = ifplugd_pidfile_process_matches(pid_from_pidfile);
+
+			if (identity_status < 0) {
+				bb_perror_msg("cannot verify pidfile process %d",
+					      (int)pid_from_pidfile);
+				return EXIT_FAILURE;
+			}
+			if (identity_status > 0 &&
+			    kill(pid_from_pidfile, SIGINT) != 0 && errno != ESRCH) {
+				bb_perror_msg("cannot signal ifplugd for %s", G.iface);
+				return EXIT_FAILURE;
+			}
+		}
 		return EXIT_SUCCESS;
 	}
 
-	if (pid_from_pidfile > 0 && kill(pid_from_pidfile, 0) == 0)
-		bb_error_msg_and_die("daemon already running");
+	if (pid_from_pidfile < 0)
+		bb_perror_msg_and_die("cannot read pidfile");
+	if (pid_from_pidfile > 0) {
+		int identity_status = ifplugd_pidfile_process_matches(pid_from_pidfile);
+
+		if (identity_status < 0)
+			bb_perror_msg_and_die("cannot verify pidfile process");
+		if (identity_status > 0)
+			bb_error_msg_and_die("daemon already running");
+	}
 #endif
 
 	api_mode_found = strchr(api_modes, G.api_mode[0]);

@@ -52,6 +52,7 @@ on:
       - "trunk/user/busybox/busybox-1.24.x/procps/fuser.c"
       - "trunk/user/busybox/busybox-1.24.x/include/fuser_scan_policy.h"
       - "trunk/user/busybox/busybox-1.24.x/libbb/tests/fuser_scan_policy.c"
+      - "trunk/user/busybox/busybox-1.24.x/networking/ifplugd.c"
 
   pull_request:
     paths:
@@ -94,6 +95,7 @@ on:
       - "trunk/user/busybox/busybox-1.24.x/procps/fuser.c"
       - "trunk/user/busybox/busybox-1.24.x/include/fuser_scan_policy.h"
       - "trunk/user/busybox/busybox-1.24.x/libbb/tests/fuser_scan_policy.c"
+      - "trunk/user/busybox/busybox-1.24.x/networking/ifplugd.c"
 
   workflow_dispatch:
 
@@ -189,11 +191,11 @@ jobs:
           ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
           UBSAN_OPTIONS: halt_on_error=1
         run: "$RUNNER_TEMP/busybox-pidfile-regression"
-      - name: Compile killall current-name policy regression (GNU89, ASan, UBSan)
+      - name: Compile process-name and argv-option matcher regression (GNU89, ASan, UBSan)
         run: |
           set -eu
           cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -Itrunk/user/busybox/busybox-1.24.x/include trunk/user/busybox/busybox-1.24.x/libbb/tests/procps_name_policy.c -o "$RUNNER_TEMP/busybox-procps-name-policy"
-      - name: Exercise killall current-name and execve revalidation policy
+      - name: Exercise process-name, ifplugd interface and execve matcher policy
         env:
           ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
           UBSAN_OPTIONS: halt_on_error=1

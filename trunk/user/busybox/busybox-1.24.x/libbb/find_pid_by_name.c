@@ -258,6 +258,72 @@ int FAST_FUNC procps_pid_argv0_matches(unsigned int pid,
 		0);
 }
 
+/* Match a process name and one parsed short-option value in a stable argv. */
+int FAST_FUNC procps_pid_argv_option_matches(unsigned int pid,
+                                             unsigned long expected_start_time,
+                                             const char *proc_name,
+                                             const char *option,
+                                             const char *expected_value,
+                                             const char *default_value)
+{
+	char comm_before[COMM_LEN], comm_middle[COMM_LEN], comm_after[COMM_LEN];
+	char cmdline_before[PROCPS_NAME_PROCFS_CAPACITY + 1U];
+	char cmdline_after[PROCPS_NAME_PROCFS_CAPACITY + 1U];
+	unsigned long start_before, start_middle, start_after;
+	size_t cmdline_before_length, cmdline_after_length;
+	int status, matches_name;
+
+	if (pid == 0 || !proc_name || !proc_name[0] || !option ||
+	    !expected_value || !default_value) {
+		errno = EINVAL;
+		return -1;
+	}
+
+	status = procps_name_read_stat(pid, comm_before, sizeof(comm_before),
+	                               &start_before);
+	if (status != 1)
+		return procps_name_match_decide(status, 0, 0, 0, 0, errno);
+	status = procps_name_read_file(pid, "cmdline", cmdline_before,
+	                               PROCPS_NAME_PROCFS_CAPACITY,
+	                               &cmdline_before_length);
+	if (status != 1)
+		return procps_name_match_decide(status, 0, 0, 0, 0, errno);
+
+	status = procps_name_read_stat(pid, comm_middle, sizeof(comm_middle),
+	                               &start_middle);
+	if (status != 1)
+		return procps_name_match_decide(status, 0, 0, 0, 0, errno);
+	status = procps_name_read_file(pid, "cmdline", cmdline_after,
+	                               PROCPS_NAME_PROCFS_CAPACITY,
+	                               &cmdline_after_length);
+	if (status != 1)
+		return procps_name_match_decide(status, 0, 0, 0, 0, errno);
+
+	status = procps_name_read_stat(pid, comm_after, sizeof(comm_after),
+	                               &start_after);
+	if (status != 1)
+		return procps_name_match_decide(status, 0, 0, 0, 0, errno);
+
+	matches_name = procps_argv_option_value_matches(
+		cmdline_before, cmdline_before_length, proc_name, option,
+		expected_value, default_value);
+	if (matches_name < 0)
+		return -1;
+
+	return procps_name_match_decide(
+		1,
+		start_before == expected_start_time &&
+			start_middle == expected_start_time &&
+			start_after == expected_start_time,
+		strcmp(comm_before, comm_middle) == 0 &&
+			strcmp(comm_middle, comm_after) == 0,
+		cmdline_before_length == cmdline_after_length &&
+			memcmp(cmdline_before, cmdline_after,
+			       cmdline_before_length) == 0,
+		matches_name,
+		0);
+}
+
 /*
 In Linux we have three ways to determine "process name":
 1. /proc/PID/stat has "...(name)...", among other things. It's so-called "comm" field.

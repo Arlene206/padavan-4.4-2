@@ -59,15 +59,70 @@ test_invalid_policy_inputs_fail_closed(void)
 	assert(errno == EINVAL);
 }
 
+static void
+test_ifplugd_interface_argument_matches(void)
+{
+	char symlink_invocation[] = "/sbin/ifplugd\0-n\0-i\0eth0\0";
+	char attached_argument[] = "ifplugd\0-nieth0\0";
+	char busybox_invocation[] = "/bin/busybox\0ifplugd\0-ieth1\0";
+	char proc_self_exe_invocation[] = "/proc/self/exe\0ifplugd\0-i\0eth2\0";
+	char default_interface[] = "ifplugd\0-n\0";
+	char wrong_interface[] = "ifplugd\0-i\0eth1\0";
+	char repeated_interface[] = "ifplugd\0-i\0eth1\0-i\0eth0\0";
+	char option_value[] = "ifplugd\0-r\0-i\0action.sh\0";
+	char after_positional[] = "ifplugd\0action\0-i\0eth1\0";
+	char after_double_dash[] = "ifplugd\0--\0-i\0eth1\0";
+	char malformed[] = { 'i', 'f', 'p', 'l', 'u', 'g', 'd' };
+
+	assert(procps_argv_option_value_matches(
+		symlink_invocation, sizeof(symlink_invocation) - 1U,
+		"ifplugd", "-i", "eth0", "eth0") == 1);
+	assert(procps_argv_option_value_matches(
+		attached_argument, sizeof(attached_argument) - 1U,
+		"ifplugd", "-i", "eth0", "eth0") == 1);
+	assert(procps_argv_option_value_matches(
+		busybox_invocation, sizeof(busybox_invocation) - 1U,
+		"ifplugd", "-i", "eth1", "eth0") == 1);
+	assert(procps_argv_option_value_matches(
+		proc_self_exe_invocation, sizeof(proc_self_exe_invocation) - 1U,
+		"ifplugd", "-i", "eth2", "eth0") == 1);
+	assert(procps_argv_option_value_matches(
+		default_interface, sizeof(default_interface) - 1U,
+		"ifplugd", "-i", "eth0", "eth0") == 1);
+	assert(procps_argv_option_value_matches(
+		default_interface, sizeof(default_interface) - 1U,
+		"ifplugd", "-i", "eth1", "eth0") == 0);
+	assert(procps_argv_option_value_matches(
+		wrong_interface, sizeof(wrong_interface) - 1U,
+		"ifplugd", "-i", "eth0", "eth0") == 0);
+	assert(procps_argv_option_value_matches(
+		repeated_interface, sizeof(repeated_interface) - 1U,
+		"ifplugd", "-i", "eth0", "eth0") == 1);
+	assert(procps_argv_option_value_matches(
+		option_value, sizeof(option_value) - 1U,
+		"ifplugd", "-i", "eth0", "eth0") == 1);
+	assert(procps_argv_option_value_matches(
+		after_positional, sizeof(after_positional) - 1U,
+		"ifplugd", "-i", "eth0", "eth0") == 1);
+	assert(procps_argv_option_value_matches(
+		after_double_dash, sizeof(after_double_dash) - 1U,
+		"ifplugd", "-i", "eth0", "eth0") == 1);
+	assert(procps_argv_option_value_matches(
+		malformed, sizeof(malformed),
+		"ifplugd", "-i", "eth0", "eth0") == -1);
+	assert(errno == EPROTO);
+}
+
 int
 main(void)
 {
 	test_matching_snapshot_is_authorized();
 	test_exec_or_generation_changes_are_skipped();
 	test_argv0_execve_changes_are_skipped();
+	test_ifplugd_interface_argument_matches();
 	test_vanished_process_is_skipped();
 	test_incomplete_reads_fail_closed();
 	test_invalid_policy_inputs_fail_closed();
-	puts("BusyBox killall current-name and PID-generation policy regression: PASS");
+	puts("BusyBox process-name, argv-option and PID-generation policy regression: PASS");
 	return 0;
 }

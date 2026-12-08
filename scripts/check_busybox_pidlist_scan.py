@@ -33,6 +33,8 @@ STAT_POLICY = (BB / "libbb/procps_stat_policy.h").read_text()
 STAT_TEST = (BB / "libbb/tests/procps_stat_policy.c").read_text()
 NAME_POLICY = (BB / "include/procps_name_policy.h").read_text()
 NAME_TEST = (BB / "libbb/tests/procps_name_policy.c").read_text()
+IFPLUGD = (BB / "networking/ifplugd.c").read_text()
+
 
 
 def require(condition: bool, message: str) -> None:
@@ -962,4 +964,37 @@ require("errno = 0;" in SSDD_PID_POLICY and
         "errno = error ? error : EIO;" in SSDD_PID_POLICY,
         "expected PID races must clear errno and unexpected generation errors must remain actionable")
 
-print("BusyBox procps PID-list, direct scanner and fuser fail-closed contract: PASS")
+print("BusyBox procps, fuser and ifplugd fail-closed process contract: PASS")
+
+
+ifplugd_read_pid = body(IFPLUGD, "static NOINLINE pid_t read_pid(")
+ifplugd_identity = body(IFPLUGD, "static int ifplugd_pidfile_process_matches(")
+ifplugd_main = body(IFPLUGD, "int ifplugd_main(")
+argv_policy = body(NAME_POLICY, "procps_argv_option_value_matches(")
+argv_identity = body(FIND_PID, "int FAST_FUNC procps_pid_argv_option_matches(")
+require("bb_strtoul(buf, &end, 10)" in ifplugd_read_pid and
+        "value > (unsigned long)INT_MAX" in ifplugd_read_pid and
+        "if (*end != '\\0')" in ifplugd_read_pid and
+        "errno == ENOENT" in ifplugd_read_pid and
+        "procps_read_pid_start_time" in ifplugd_identity and
+        "procps_pid_argv_option_matches" in ifplugd_identity and
+        '"ifplugd", "-i", G.iface, "eth0"' in ifplugd_identity,
+        "ifplugd PID-file resolution must reject malformed data and verify PID generation plus interface")
+require("procps_argv_option_value_matches" in argv_identity and
+        argv_identity.count("procps_name_read_stat(") == 3 and
+        argv_identity.count('procps_name_read_file(pid, "cmdline"') == 2 and
+        "start_before == expected_start_time" in argv_identity and
+        "start_middle == expected_start_time" in argv_identity and
+        "start_after == expected_start_time" in argv_identity and
+        "cmdline_before_length == cmdline_after_length" in argv_identity and
+        "strcmp(comm_before, comm_middle)" in argv_identity,
+        "ifplugd argv matcher must stabilize comm, cmdline and PID generation around procfs reads")
+require("ifplugd_pidfile_process_matches(pid_from_pidfile)" in ifplugd_main and
+        "kill(pid_from_pidfile, SIGINT)" in ifplugd_main and
+        "if (pid_from_pidfile < 0)" in ifplugd_main and
+        "kill(pid_from_pidfile, 0)" not in ifplugd_main,
+        "ifplugd -k and duplicate start must not trust a PID-only pidfile")
+require("test_ifplugd_interface_argument_matches" in NAME_TEST and
+        "procps_argv_option_value_matches" in NAME_TEST and
+        "strchr(\"rtudmx\"" in argv_policy,
+        "ifplugd interface parsing must retain regression coverage for BusyBox argv forms and getopt behavior")

@@ -1677,6 +1677,9 @@ int procps_pid_generation_is_current(unsigned int pid, unsigned long expected_st
 /* Return 1 when the current PID generation still matches this process name. */
 int procps_pid_name_matches(unsigned int pid, unsigned long expected_start_time, const char *proc_name) FAST_FUNC;
 int procps_pid_argv0_matches(unsigned int pid, unsigned long expected_start_time, const char *proc_name) FAST_FUNC;
+int procps_pid_argv_option_matches(unsigned int pid, unsigned long expected_start_time,
+				   const char *proc_name, const char *option,
+				   const char *expected_value, const char *default_value) FAST_FUNC;
 /* Format cmdline (up to col chars) into char buf[size] */
 /* Puts [comm] if cmdline is empty (-> process is a kernel thread) */
 void read_cmdline(char *buf, int size, unsigned pid, const char *comm) FAST_FUNC;
