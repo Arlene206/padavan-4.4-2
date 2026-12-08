@@ -198,10 +198,11 @@ p910nd_pidfile_close_stream(FILE *stream, void *context)
 }
 
 static int
-p910nd_pidfile_unlink_path(const char *path, void *context)
+p910nd_pidfile_unlink_path(const char *path,
+                           const struct stat *opened_status, void *context)
 {
 	(void)context;
-	return unlink(path);
+	return p910nd_pidfile_unlink_if_same(path, opened_status);
 }
 #endif
 
@@ -703,6 +704,7 @@ void server(int lpnumber)
 	int netfd = -1, fd, lp, one = 1, gai_result;
 #ifndef TESTING
 	int pidfd, saved_pid_errno;
+	struct stat pidfile_status;
 #endif
 	int open_sleep = 10;
 	unsigned int accept_interruptions = 0;
@@ -755,7 +757,7 @@ void server(int lpnumber)
 
 	if (!log_to_stdout) {
 		(void)snprintf(pidfilename, sizeof(pidfilename), PIDFILE, lpnumber);
-		pidfd = p910nd_open_pidfile(pidfilename, geteuid());
+		pidfd = p910nd_open_pidfile(pidfilename, geteuid(), &pidfile_status);
 		if (pidfd < 0) {
 			dolog(LOGOPTS, "%s: cannot safely open PID file: %m\n", pidfilename);
 			free_lock();
@@ -765,16 +767,21 @@ void server(int lpnumber)
 		if (f == NULL) {
 			saved_pid_errno = errno ? errno : EIO;
 			(void)close(pidfd);
-			(void)unlink(pidfilename);
+			(void)p910nd_pidfile_unlink_if_same(pidfilename, &pidfile_status);
 			errno = saved_pid_errno;
 			dolog(LOGOPTS, "%s: cannot create PID stream: %m\n", pidfilename);
 			free_lock();
 			exit(1);
 		}
 		if (p910nd_finish_pidfile(f, pidfilename, getpid(),
+				&pidfile_status,
 				p910nd_pidfile_write_record,
 				p910nd_pidfile_close_stream,
-				p910nd_pidfile_unlink_path, NULL) < 0) {
+				p910nd_pidfile_unlink_path, NULL) < 0 ||
+		    p910nd_pidfile_path_is_same(pidfilename, &pidfile_status) < 0) {
+			saved_pid_errno = errno ? errno : EIO;
+			(void)p910nd_pidfile_unlink_if_same(pidfilename, &pidfile_status);
+			errno = saved_pid_errno;
 			dolog(LOGOPTS, "%s: cannot publish PID: %m\n", pidfilename);
 			free_lock();
 			exit(1);
@@ -791,7 +798,7 @@ void server(int lpnumber)
 		dolog(LOG_ERR, "getaddr: %s\n", gai_strerror(gai_result));
 #ifndef	TESTING
 		if (!log_to_stdout)
-			(void)unlink(pidfilename);
+			(void)p910nd_pidfile_unlink_if_same(pidfilename, &pidfile_status);
 #endif
 		free_lock();
 		exit(1);
@@ -804,7 +811,7 @@ void server(int lpnumber)
 				dolog(LOGOPTS, "Cannot find protocol for TCP!\n");
 				#ifndef	TESTING
 				if (!log_to_stdout)
-					(void)unlink(pidfilename);
+					(void)p910nd_pidfile_unlink_if_same(pidfilename, &pidfile_status);
 #endif
 				freeaddrinfo(ressave);
 				free_lock();
@@ -853,7 +860,7 @@ exit(1);
 		dolog(LOG_ERR, "cannot create listener socket for port %s\n", service);
 #ifndef	TESTING
 		if (!log_to_stdout)
-			(void)unlink(pidfilename);
+			(void)p910nd_pidfile_unlink_if_same(pidfilename, &pidfile_status);
 #endif
 		freeaddrinfo(ressave);
 		free_lock();
@@ -915,7 +922,7 @@ exit(1);
 	(void)close(netfd);
 #ifndef	TESTING
 	if (!log_to_stdout)
-		(void)unlink(pidfilename);
+		(void)p910nd_pidfile_unlink_if_same(pidfilename, &pidfile_status);
 #endif
 	free_lock();
 	exit(1);

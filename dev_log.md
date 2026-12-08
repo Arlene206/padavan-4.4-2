@@ -1,3 +1,12 @@
+## 2026-12-08 — Bind p910nd PID cleanup to the published inode
+
+- Parent main: 6afe051aef8a010a39de8c457acee90adb32c1ea. p910nd's PID file was opened with O_NOFOLLOW, validated as a regular private single-link file, then truncated. But the fdopen/publish and later address/listener/accept failure branches removed the PID pathname with raw `unlink(pidfilename)`. If the path was replaced after publication, one of those branches could delete a different inode.
+- `p910nd_open_pidfile()` now returns its validated `struct stat` identity and rechecks the path before truncation. `p910nd_finish_pidfile()` forwards that identity to its unlink callback, which uses `p910nd_pidfile_unlink_if_same()`; successful publication is followed by another path identity check.
+- Replaced every raw PID path cleanup in the server with identity-checked unlink. Added sanitizer regression coverage for replacement-path preservation and idempotent cleanup; expanded the source contract and XY-C1 workflow path filter for this production input.
+- Parent 6afe051: BusyBox procps/PID workflow #48170222592 PASS; process inventory #48170222244 PASS; HTTPD #48170223711 PASS; AI docs #48170222449 PASS; MiniUPnP UDP #48170221944 PASS; NVRAM #48170222073 PASS. XY-C1 build #48170222398 was still running at last poll.
+
+---
+
 ## 2026-12-08 — Bind start-stop-daemon PID-file cleanup to the published inode
 
 - Parent main: c74abf31cf2450d073a2cfe36d6590bf88c37852. The BusyBox applet uses a private PID-file writer, but its failure paths called libbb's generic `remove_pidfile()` macro. That remover compares the path against device/inode state populated only by the separate generic `write_pidfile()`, which start-stop-daemon never calls. The private writer only set `wrote_pidfile`; its cleanup therefore silently left PID files behind after partial write, credential setup, priority setup or exec failure.

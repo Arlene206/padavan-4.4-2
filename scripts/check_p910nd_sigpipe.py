@@ -340,7 +340,7 @@ assert server_lifecycle.index(lock_acquire) < server_lifecycle.index(pidfile_ope
 )
 
 server_compact = compact_c(SOURCE[server_start:server_end])
-assert "p910nd_finish_pidfile(f,pidfilename,getpid(),p910nd_pidfile_write_record," in server_compact
+assert "p910nd_finish_pidfile(f,pidfilename,getpid(),&pidfile_status,p910nd_pidfile_write_record," in server_compact
 assert "p910nd_pidfile_close_stream,p910nd_pidfile_unlink_path,NULL)<0" in server_compact
 pid_failure_at = server_lifecycle.index("p910nd_finish_pidfile(")
 pid_failure_end = server_lifecycle.index("exit(1);", pid_failure_at)
@@ -355,7 +355,7 @@ pid_stream_failure_at = server_lifecycle.index("if (f == NULL)", pid_open_failur
 pid_stream_failure_end = server_lifecycle.index("exit(1);", pid_stream_failure_at)
 pid_stream_failure = server_lifecycle[pid_stream_failure_at:pid_stream_failure_end]
 assert "close(pidfd);" in pid_stream_failure
-assert "unlink(pidfilename);" in pid_stream_failure
+assert "p910nd_pidfile_unlink_if_same(pidfilename,&pidfile_status);" in pid_stream_failure
 assert "free_lock();" in pid_stream_failure
 
 # Every post-publication server startup/accept failure must retire the PID
@@ -365,14 +365,14 @@ gai_error_at = server_source.index("if (gai_result != 0)")
 gai_error_end = server_source.index("ressave = res", gai_error_at)
 gai_error = server_source[gai_error_at:gai_error_end]
 assert "gai_strerror(gai_result)" in gai_error
-assert "(void)unlink(pidfilename);" in gai_error
+assert "p910nd_pidfile_unlink_if_same(pidfilename,&pidfile_status);" in gai_error
 assert "free_lock();" in gai_error
 assert "exit(1);" in gai_error
 
 listener_failure_at = server_source.index("if (res == NULL)", server_source.index("while (res)"))
 listener_failure_end = server_source.index("for (;;)", listener_failure_at)
 listener_failure = server_source[listener_failure_at:listener_failure_end]
-assert "(void)unlink(pidfilename);" in listener_failure
+assert "p910nd_pidfile_unlink_if_same(pidfilename,&pidfile_status);" in listener_failure
 assert "freeaddrinfo(ressave);" in listener_failure
 assert "free_lock();" in listener_failure
 assert "exit(1);" in listener_failure
@@ -381,15 +381,15 @@ assert "exit(1);" in listener_failure
 protocol_failure_at = server_source.index('if ((proto = getprotobyname("tcp")) == NULL)')
 protocol_failure_end = server_source.index("exit(1);", protocol_failure_at)
 protocol_failure = server_source[protocol_failure_at:protocol_failure_end]
-assert "(void)unlink(pidfilename);" in protocol_failure
+assert "p910nd_pidfile_unlink_if_same(pidfilename,&pidfile_status);" in protocol_failure
 assert "freeaddrinfo(ressave);" in protocol_failure
 assert "free_lock();" in protocol_failure
 
 accept_failure_at = server_source.index('dolog(LOGOPTS, "accept: %m')
 accept_failure = server_source[accept_failure_at:]
 assert "(void)close(netfd);" in accept_failure
-assert "(void)unlink(pidfilename);" in accept_failure
-assert accept_failure.index("(void)close(netfd);") < accept_failure.index("(void)unlink(pidfilename);") < accept_failure.index("free_lock();")
+assert "p910nd_pidfile_unlink_if_same(pidfilename,&pidfile_status);" in accept_failure
+assert accept_failure.index("(void)close(netfd);") < accept_failure.index("p910nd_pidfile_unlink_if_same(pidfilename,&pidfile_status);") < accept_failure.index("free_lock();")
 
 
 # inetd mode must expose lock, stream and printer-close failures to its caller.
@@ -419,4 +419,26 @@ for marker in (
 TEST_SCRIPT = (ROOT / "scripts/test_p910nd_sigpipe.sh").read_text()
 assert '"/p910%cd"' in SOURCE
 assert 'lock_path = os.path.join(lock_dir, "p9100d")' in TEST_SCRIPT
-print("p910nd version exit, inetd status, bidirectional SIGPIPE, stream-I/O and PID publication source contract: PASS")
+
+pid_policy = compact_c(PID_POLICY)
+assert "p910nd_pidfile_path_is_same" in pid_policy
+assert "lstat(path,&path_status)" in pid_policy
+assert "path_status.st_dev==opened_status->st_dev" in pid_policy
+assert "path_status.st_ino==opened_status->st_ino" in pid_policy
+assert "p910nd_pidfile_unlink_if_same" in pid_policy
+assert "p910nd_pidfile_path_is_same(path,opened_status)" in pid_policy
+open_policy_start = pid_policy.index("p910nd_open_pidfile(")
+open_policy_end = pid_policy.index("typedef int(*p910nd_pidfile_write_fn", open_policy_start)
+open_policy = pid_policy[open_policy_start:open_policy_end]
+assert open_policy.index("p910nd_pidfile_path_is_same(path,&status)") < open_policy.index("ftruncate(fd,0)")
+assert "structstat*opened_status" in open_policy
+assert "typedef int(*p910nd_pidfile_unlink_fn)(constchar*,conststructstat*,void*)" in pid_policy
+
+assert "p910nd_open_pidfile(pidfilename,geteuid(),&pidfile_status)" in server_compact
+assert "p910nd_finish_pidfile(f,pidfilename,getpid(),&pidfile_status," in server_compact
+assert "p910nd_pidfile_path_is_same(pidfilename,&pidfile_status)" in server_compact
+assert "p910nd_pidfile_unlink_if_same(pidfilename,&pidfile_status)" in server_compact
+assert "unlink(pidfilename)" not in server_compact
+assert "test_pidfile_unlink_never_removes_a_replacement_inode" in TEST
+assert "test_pidfile_unlink_is_idempotent_for_the_owned_inode" in TEST
+print("p910nd version exit, inetd status, bidirectional SIGPIPE, stream-I/O and inode-bound PID cleanup source contract: PASS")

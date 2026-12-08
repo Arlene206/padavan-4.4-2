@@ -113,6 +113,7 @@ test_lock_open_rejects_symbolic_links(void)
 	char link_path[] = "/tmp/p910nd-lock-link.XXXXXX";
 	struct stat status;
 	int target_fd, link_fd;
+	struct stat opened_status;
 
 	target_fd = mkstemp(target);
 	assert(target_fd >= 0);
@@ -458,6 +459,8 @@ struct pidfile_test_script {
 	int unlink_calls;
 	pid_t written_pid;
 	const char *unlinked_path;
+	dev_t unlinked_device;
+	ino_t unlinked_inode;
 };
 
 static FILE pidfile_test_stream;
@@ -490,13 +493,17 @@ scripted_pidfile_close(FILE *stream, void *context)
 }
 
 static int
-scripted_pidfile_unlink(const char *path, void *context)
+scripted_pidfile_unlink(const char *path, const struct stat *opened_status,
+                        void *context)
 {
 	struct pidfile_test_script *script =
 		(struct pidfile_test_script *)context;
 
+	assert(opened_status != NULL);
 	script->unlink_calls++;
 	script->unlinked_path = path;
+	script->unlinked_device = opened_status->st_dev;
+	script->unlinked_inode = opened_status->st_ino;
 	if (script->unlink_result < 0)
 		errno = script->unlink_errno;
 	return script->unlink_result;
@@ -514,8 +521,16 @@ reset_pidfile_script(struct pidfile_test_script *script)
 static int
 finish_test_pidfile(struct pidfile_test_script *script)
 {
+	struct stat opened_status;
+
+	memset(&opened_status, 0, sizeof(opened_status));
+	opened_status.st_dev = (dev_t)7;
+	opened_status.st_ino = (ino_t)1234;
+	opened_status.st_mode = S_IFREG | 0600;
+	opened_status.st_uid = geteuid();
+	opened_status.st_nlink = 1;
 	return p910nd_finish_pidfile(&pidfile_test_stream,
-		"/tmp/p910nd-test.pid", (pid_t)1234,
+		"/tmp/p910nd-test.pid", (pid_t)1234, &opened_status,
 		scripted_pidfile_write, scripted_pidfile_close,
 		scripted_pidfile_unlink, script);
 }
@@ -554,7 +569,7 @@ test_pidfile_open_rejects_symlink_without_truncating_target(void)
 	assert(symlink(target, link_path) == 0);
 
 	errno = 0;
-	assert(p910nd_open_pidfile(link_path, geteuid()) == -1);
+	assert(p910nd_open_pidfile(link_path, geteuid(), &opened_status) == -1);
 	assert(errno == ELOOP);
 
 	target_fd = open(target, O_RDONLY);
@@ -572,6 +587,7 @@ test_pidfile_open_rejects_fifo_without_blocking(void)
 {
 	char path[] = "/tmp/p910nd-pid-fifo.XXXXXX";
 	int reserve_fd, status = 0;
+	struct stat opened_status;
 	pid_t child, wait_result;
 	unsigned int attempt;
 
@@ -584,7 +600,7 @@ test_pidfile_open_rejects_fifo_without_blocking(void)
 	child = fork();
 	assert(child >= 0);
 	if (child == 0) {
-		int fd = p910nd_open_pidfile(path, geteuid());
+		int fd = p910nd_open_pidfile(path, geteuid(), &opened_status);
 
 		if (fd >= 0) {
 			(void)close(fd);
@@ -623,6 +639,7 @@ test_pidfile_open_rejects_hard_link_before_truncation(void)
 	char alias[] = "/tmp/p910nd-pid-alias.XXXXXX";
 	char contents[8] = {0};
 	int fd;
+	struct stat opened_status;
 
 	fd = mkstemp(original);
 	assert(fd >= 0);
@@ -636,7 +653,7 @@ test_pidfile_open_rejects_hard_link_before_truncation(void)
 	assert(link(original, alias) == 0);
 
 	errno = 0;
-	assert(p910nd_open_pidfile(alias, geteuid()) == -1);
+	assert(p910nd_open_pidfile(alias, geteuid(), &opened_status) == -1);
 	assert(errno == EINVAL);
 
 	fd = open(original, O_RDONLY);
@@ -661,9 +678,10 @@ test_pidfile_open_truncates_only_validated_owned_regular_file(void)
 	assert(write(fd, "stale", 5) == 5);
 	assert(close(fd) == 0);
 
-	fd = p910nd_open_pidfile(path, geteuid());
+	fd = p910nd_open_pidfile(path, geteuid(), &status);
 	assert(fd >= 0);
 	assert(fstat(fd, &status) == 0);
+	assert(p910nd_pidfile_path_is_same(path, &status) == 0);
 	assert(S_ISREG(status.st_mode));
 	assert(status.st_uid == geteuid());
 	assert(status.st_nlink == 1);
@@ -672,6 +690,58 @@ test_pidfile_open_truncates_only_validated_owned_regular_file(void)
 	assert(close(fd) == 0);
 
 	assert(unlink(path) == 0);
+}
+
+static void
+test_pidfile_unlink_never_removes_a_replacement_inode(void)
+{
+	char path[] = "/tmp/p910nd-pid-owned.XXXXXX";
+	char replacement[] = "/tmp/p910nd-pid-replacement.XXXXXX";
+	char contents[8] = {0};
+	struct stat opened_status;
+	int fd;
+
+	fd = mkstemp(path);
+	assert(fd >= 0);
+	assert(fstat(fd, &opened_status) == 0);
+	assert(close(fd) == 0);
+
+	fd = mkstemp(replacement);
+	assert(fd >= 0);
+	assert(write(fd, "keep", 4) == 4);
+	assert(close(fd) == 0);
+	assert(unlink(path) == 0);
+	assert(rename(replacement, path) == 0);
+
+	errno = 0;
+	assert(p910nd_pidfile_path_is_same(path, &opened_status) == -1);
+	assert(errno == ESTALE);
+	errno = 0;
+	assert(p910nd_pidfile_unlink_if_same(path, &opened_status) == -1);
+	assert(errno == ESTALE);
+
+	fd = open(path, O_RDONLY);
+	assert(fd >= 0);
+	assert(read(fd, contents, 4) == 4);
+	assert(memcmp(contents, "keep", 4) == 0);
+	assert(close(fd) == 0);
+	assert(unlink(path) == 0);
+}
+
+static void
+test_pidfile_unlink_is_idempotent_for_the_owned_inode(void)
+{
+	char path[] = "/tmp/p910nd-pid-cleanup.XXXXXX";
+	struct stat opened_status;
+	int fd;
+
+	fd = mkstemp(path);
+	assert(fd >= 0);
+	assert(fstat(fd, &opened_status) == 0);
+	assert(close(fd) == 0);
+	assert(p910nd_pidfile_path_is_same(path, &opened_status) == 0);
+	assert(p910nd_pidfile_unlink_if_same(path, &opened_status) == 0);
+	assert(p910nd_pidfile_unlink_if_same(path, &opened_status) == 0);
 }
 
 static void
@@ -702,6 +772,7 @@ test_pidfile_write_failure_closes_and_unlinks_partial_marker(void)
 	assert(errno == ENOSPC);
 	assert(script.write_calls == 1 && script.close_calls == 1);
 	assert(script.unlink_calls == 1);
+	assert(script.unlinked_inode == (ino_t)1234);
 	assert(strcmp(script.unlinked_path, "/tmp/p910nd-test.pid") == 0);
 }
 
@@ -718,6 +789,7 @@ test_pidfile_close_failure_unlinks_marker(void)
 	assert(errno == EIO);
 	assert(script.write_calls == 1 && script.close_calls == 1);
 	assert(script.unlink_calls == 1);
+	assert(script.unlinked_inode == (ino_t)1234);
 }
 
 static void
@@ -744,7 +816,7 @@ test_pidfile_invalid_arguments_fail_before_consuming_stream(void)
 	reset_pidfile_script(&script);
 	errno = 0;
 	assert(p910nd_finish_pidfile(NULL, "/tmp/p910nd-test.pid", 1234,
-		scripted_pidfile_write, scripted_pidfile_close,
+		NULL, scripted_pidfile_write, scripted_pidfile_close,
 		scripted_pidfile_unlink, &script) == -1);
 	assert(errno == EINVAL);
 	assert(script.write_calls == 0 && script.close_calls == 0);
@@ -879,6 +951,8 @@ main(void)
 	test_pidfile_open_rejects_fifo_without_blocking();
 	test_pidfile_open_rejects_hard_link_before_truncation();
 	test_pidfile_open_truncates_only_validated_owned_regular_file();
+	test_pidfile_unlink_never_removes_a_replacement_inode();
+	test_pidfile_unlink_is_idempotent_for_the_owned_inode();
 	test_port_parser_defaults_and_accepts_documented_values();
 	test_port_parser_rejects_malformed_or_ambiguous_arguments();
 	test_timeout_parser_accepts_positive_decimal_values();
