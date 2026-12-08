@@ -453,6 +453,19 @@ require("pgrep_stat_identity_parse" in PGREP_POLICY and
         "procps_stat_pid_start_time" in PGREP_POLICY and
         "pgrep_pid_candidate_result" in PGREP_POLICY,
         "the pgrep policy must parse PID-bound stat identity and classify incomplete or mismatched snapshots")
+
+pgrep_reader = body(PGREP, "static int pgrep_read_procfs_file(")
+require("pgrep_pid_read_bounded_record_with(" in pgrep_reader and
+        "procps_read_with_retry" in pgrep_reader and
+        "close_status" in pgrep_reader and
+        "EOVERFLOW" in PGREP_POLICY and
+        "read_callback(fd, &overflow, 1U)" in PGREP_POLICY,
+        "pkill current-command revalidation must read complete bounded procfs records and reject truncation")
+for token in ("test_bounded_procfs_record_read", "script.chunk = 3U",
+              "assert(errno == EOVERFLOW);", "assert(errno == EACCES);",
+              "assert(length == 77U);", "assert(length == 55U);"):
+    require(token in PGREP_POLICY_TEST,
+            f"pkill bounded procfs reader regression must retain {token}")
 for token in ("test_stat_identity_parser", "test_candidate_result",
               "assert(errno == EACCES);", "assert(errno == EIO);",
               "assert(errno == EINVAL);",

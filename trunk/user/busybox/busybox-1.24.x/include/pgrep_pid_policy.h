@@ -5,6 +5,68 @@
 #include <limits.h>
 #include <stddef.h>
 #include <string.h>
+#include <sys/types.h>
+
+typedef ssize_t (*pgrep_pid_read_callback_t)(int fd, void *buffer,
+                                             size_t length);
+
+/*
+ * Read a complete procfs record even when read(2) returns short fragments.
+ * If the destination fills, probe one extra byte so a truncated cmdline can
+ * never satisfy a false whole-command (-fx) match.
+ */
+static inline int
+pgrep_pid_read_bounded_record_with(int fd, char *buffer, size_t capacity,
+                                   size_t *length,
+                                   pgrep_pid_read_callback_t read_callback)
+{
+	size_t used = 0;
+
+	if (!buffer || capacity < 2U || !length || !read_callback) {
+		errno = EINVAL;
+		return -1;
+	}
+
+	while (used < capacity - 1U) {
+		ssize_t bytes = read_callback(fd, buffer + used,
+					      capacity - 1U - used);
+
+		if (bytes < 0) {
+			errno = errno ? errno : EIO;
+			return -1;
+		}
+		if (bytes == 0)
+			break;
+		if ((size_t)bytes > capacity - 1U - used) {
+			errno = EIO;
+			return -1;
+		}
+		used += (size_t)bytes;
+	}
+
+	if (used == capacity - 1U) {
+		char overflow;
+		ssize_t bytes = read_callback(fd, &overflow, 1U);
+
+		if (bytes < 0) {
+			errno = errno ? errno : EIO;
+			return -1;
+		}
+		if (bytes > 1) {
+			errno = EIO;
+			return -1;
+		}
+		if (bytes > 0) {
+			errno = EOVERFLOW;
+			return -1;
+		}
+	}
+
+	buffer[used] = '\0';
+	*length = used;
+	errno = 0;
+	return 0;
+}
 
 static inline int
 pgrep_stat_unsigned_field(const char **cursor, const char *end,

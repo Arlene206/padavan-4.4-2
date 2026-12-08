@@ -2,28 +2,26 @@
 
 ## Current repository state
 
-- Main before this Firefly signal-path hardening slice: 9cb35f6cf2d84b1f4ba19d4c1440c776d3683842. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains immutable; do not modify it.
-- Firefly startup PID-file rollback 07380aff6b20b96b2f3898f1ea713d61aca18a35 and post-write identity validation d03dce6849d0ba31e2b16d904773c183ae011607 passed their exact-head Firefly host workflows (#48147004539 and #48148772300).
-- Firefly-enabled XY-C1 run #48148772287 confirmed the optional package was enabled but failed before Firefly compile because raw `ld.bfd` received GCC `-Wl` flags.
-- `ea7ba9c1d7a01f7fefab92a52f4f62de3a7a6335` passed `--ld="$(CC)"` to FFmpeg configure, but generic command-line `LD="$(TARGET_LD)"` overrode it. Follow-up 9cb35f6cf2d84b1f4ba19d4c1440c776d3683842 makes `TARGET_LD:=$(TARGET_CC)` local to libav and adds `trunk/libs/libav/**` to XY-C1 triggers and Firefly dependency detection.
-- On 9cb35f6, XY-C1 run #48150795621 passed detector and is building the target. Process inventory #48150795583 was still pending at the last poll. Other host workflows #48150795485, #48150795687, #48150795494, #48150795545, #48150795419, #48150795471, #48150795555 passed.
+- Main parent for this BusyBox procfs-read correction: e40e7205c72f22734b4d4459cfe9f77f8efec8ff. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains immutable; do not modify it.
+- The libav package-local compiler-driver fix from 9cb35f6 is in this main ancestry. Exact XY-C1 run #48150795621 on 9cb35f6 was still building when main advanced; it is superseded for validation by the exact-current-main XY-C1 run #48151502845.
+- Firefly PID-path replacement fence landed in e40e7205c72f22734b4d4459cfe9f77f8efec8ff. Exact Firefly host regression #48151502616, Process inventory #48151502523 and AI handoff docs #48151502617 passed. XY-C1 #48151502845 was in target Build; NVRAM audit #48151502636 was in progress at last check.
 - Physical-router L4 remains NOT VERIFIED.
 
-## Active task — Verify Firefly signal PID-path replacement fence
+## Active task — Reject truncated pkill procfs command snapshots
 
-- Base main: 9cb35f6cf2d84b1f4ba19d4c1440c776d3683842; resulting checkpoint: THIS COMMIT.
-- `os_signal_server()` previously validated an opened PID descriptor, parsed its PID and checked `/proc/<pid>/exe`, but did not verify the configured path still named that descriptor inode immediately before `kill()`. A rename/replacement could leave the signal request operating on a detached PID record.
-- The implementation captures `struct stat` from the validated descriptor, resolves the configured PID path, then checks `firefly_pidfile_path_is_same()` after PID/executable validation and immediately before signaling. Missing or replaced paths fail closed.
-- Regression reads/parses a valid PID from an open descriptor, atomically replaces the path, and verifies the identity predicate rejects the replacement. The source checker locks parse → executable identity → pathname identity → kill order.
-- Exact-head Firefly host workflow runs GNU89/ASan/UBSan policy regressions and the source checker. This production change also triggers the optional Firefly-enabled MIPS build. Require Build XY-C1, TRX verification and artifact upload all PASS before recording L3 for the exact SHA.
-- Next: inspect exact-head Firefly and XY-C1 Actions for this commit; fix the first causal failure. If the build remains pending, continue independent source review rather than waiting.
+- Base main: e40e7205c72f22734b4d4459cfe9f77f8efec8ff; resulting checkpoint: THIS COMMIT.
+- `pgrep_read_procfs_file()` previously made one bounded read of at most 1023 bytes and accepted the returned prefix as a complete `/proc/PID/cmdline` record. `pkill -f -x` could consequently treat a 1023-byte prefix as the entire command line and signal a process whose actual command line continued with additional arguments.
+- Added a shared bounded-record reader that accumulates short reads, then probes one extra byte when the destination fills. Complete records at the exact limit remain valid; over-limit records fail closed with `EOVERFLOW`; callback I/O failures preserve their errno. The production pkill reader uses it for each stat/cmdline snapshot.
+- GNU89 policy regression covers fragmented reads including embedded NULs, exact-capacity EOF, one-byte overflow detection, and read-error propagation. The existing BusyBox procps workflow already watches the pgrep source, policy header, regression and source checker.
+- Next: inspect exact-head BusyBox procps, Process inventory and XY-C1 Actions for THIS COMMIT. Confirm the bounded-reader regression and checker pass. Independently inspect XY-C1 #48151502845 for the e40e commit's Firefly/libav build, TRX verification and artifact upload; fix the first causal failure if present.
+- No local compile is claimed. Firmware L3 requires Build, TRX and artifact upload PASS on the same product-source SHA. Physical-router L4 remains NOT VERIFIED.
 
 ## Verification boundary
 
-- Libav package-local linker-driver commit 9cb35f6cf2d84b1f4ba19d4c1440c776d3683842: detector step in XY-C1 #48150795621 PASS; target build PENDING. Process inventory #48150795583 PENDING. Other listed host checks PASS.
-- Firefly PID startup rollback and post-write path identity host tests PASS on their earlier exact SHAs; this signal-path race fix has no validation result yet.
-- Prior LPRng firmware L3 result is scoped only to source SHA d642b5543583a1aef2fce0f71b25e0dcc5dfa0dd and artifact ID 16205509215.
-- Physical-router L4 NOT VERIFIED.
+- e40e7205c72f22734b4d4459cfe9f77f8efec8ff: Firefly host #48151502616 PASS; Process inventory #48151502523 PASS; AI handoff #48151502617 PASS; XY-C1 #48151502845 PENDING at Build; NVRAM #48151502636 in progress.
+- 9cb35f6cf2d84b1f4ba19d4c1440c776d3683842: XY-C1 #48150795621 passed its input detector, but its target build was superseded by the e40 exact-main run. Do not treat the older run as validation of e40.
+- THIS COMMIT's BusyBox host, Process inventory and XY-C1 checks were PENDING at creation. No L3/L4 claim.
+
 ## Current BusyBox pkill generation-fence checker correction
 
 - Base main: `e021038b9b8281c49051195c0b8b4f0dbd1fb962`; resulting checkpoint: THIS COMMIT.

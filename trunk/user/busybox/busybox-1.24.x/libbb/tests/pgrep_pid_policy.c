@@ -6,6 +6,97 @@
 #include "../procps_stat_policy.h"
 #include "pgrep_pid_policy.h"
 
+struct pgrep_read_script {
+	const char *data;
+	size_t length;
+	size_t offset;
+	size_t chunk;
+	unsigned int calls;
+	unsigned int fail_call;
+	int fail_error;
+};
+
+static ssize_t pgrep_test_read(int fd UNUSED_PARAM, void *buffer,
+                               size_t length, void *context)
+{
+	struct pgrep_read_script *script = context;
+	size_t amount;
+
+	script->calls++;
+	if (script->fail_call != 0 && script->calls == script->fail_call) {
+		errno = script->fail_error;
+		return -1;
+	}
+	if (script->offset == script->length)
+		return 0;
+	amount = script->length - script->offset;
+	if (amount > length)
+		amount = length;
+	if (script->chunk != 0 && amount > script->chunk)
+		amount = script->chunk;
+	memcpy(buffer, script->data + script->offset, amount);
+	script->offset += amount;
+	return (ssize_t)amount;
+}
+
+static void test_bounded_procfs_record_read(void)
+{
+	const char payload[] = "worker\0--config\0/tmp/service.conf";
+	const char exact[] = "1234";
+	const char oversized[] = "12345";
+	const char interrupted[] = "abcdef";
+	struct pgrep_read_script script;
+	char buffer[64];
+	size_t length;
+
+	memset(&script, 0, sizeof(script));
+	script.data = payload;
+	script.length = sizeof(payload) - 1U;
+	script.chunk = 3U;
+	length = 0;
+	assert(pgrep_pid_read_bounded_record_with(
+		7, buffer, sizeof(buffer), &length, pgrep_test_read) == 0);
+	assert(length == sizeof(payload) - 1U);
+	assert(memcmp(buffer, payload, length) == 0);
+	assert(buffer[length] == '\0');
+	assert(script.offset == script.length);
+	assert(script.calls > 3U);
+	assert(errno == 0);
+
+	memset(&script, 0, sizeof(script));
+	script.data = exact;
+	script.length = sizeof(exact) - 1U;
+	script.chunk = 2U;
+	length = 99U;
+	assert(pgrep_pid_read_bounded_record_with(
+		7, buffer, sizeof(exact), &length, pgrep_test_read) == 0);
+	assert(length == sizeof(exact) - 1U);
+	assert(memcmp(buffer, exact, length) == 0);
+	assert(buffer[length] == '\0');
+
+	memset(&script, 0, sizeof(script));
+	script.data = oversized;
+	script.length = sizeof(oversized) - 1U;
+	script.chunk = 2U;
+	length = 77U;
+	assert(pgrep_pid_read_bounded_record_with(
+		7, buffer, sizeof(exact), &length, pgrep_test_read) == -1);
+	assert(errno == EOVERFLOW);
+	assert(length == 77U);
+
+	memset(&script, 0, sizeof(script));
+	script.data = interrupted;
+	script.length = sizeof(interrupted) - 1U;
+	script.chunk = 2U;
+	script.fail_call = 2U;
+	script.fail_error = EACCES;
+	length = 55U;
+	assert(pgrep_pid_read_bounded_record_with(
+		7, buffer, sizeof(buffer), &length, pgrep_test_read) == -1);
+	assert(errno == EACCES);
+	assert(length == 55U);
+}
+
 static void test_stat_identity_parser(void)
 {
 	char record[] = "123 (worker ) child) S 11 22 33 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 98765 0\n";
@@ -71,6 +162,7 @@ static void test_scan_error_signal_gate(void)
 
 int main(void)
 {
+	test_bounded_procfs_record_read();
 	test_scan_error_signal_gate();
 	test_stat_identity_parser();
 	test_candidate_result();

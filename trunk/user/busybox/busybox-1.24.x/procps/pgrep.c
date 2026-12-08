@@ -80,7 +80,6 @@ static int pgrep_read_procfs_file(pid_t pid, const char *name,
 	char path[64];
 	int path_length, fd, saved_error = 0;
 	int close_status, close_error;
-	ssize_t bytes;
 
 	if (pid <= 0 || !name || !buffer || size < 2U || !length) {
 		errno = EINVAL;
@@ -102,8 +101,8 @@ static int pgrep_read_procfs_file(pid_t pid, const char *name,
 		return -1;
 	}
 
-	bytes = procps_read_with_retry(fd, buffer, size - 1U);
-	if (bytes < 0)
+	if (pgrep_pid_read_bounded_record_with(
+			fd, buffer, size, length, procps_read_with_retry) != 0)
 		saved_error = errno ? errno : EIO;
 	close_status = close(fd);
 	close_error = errno ? errno : EIO;
@@ -118,8 +117,6 @@ static int pgrep_read_procfs_file(pid_t pid, const char *name,
 		return -1;
 	}
 
-	buffer[bytes] = '\0';
-	*length = (size_t)bytes;
 	errno = 0;
 	return 1;
 }

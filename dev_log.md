@@ -1,3 +1,13 @@
+## 2026-12-08 — Reject truncated pkill procfs command snapshots
+
+- Parent main: e40e7205c72f22734b4d4459cfe9f77f8efec8ff. The Firefly PID-path replacement fence is in e40; exact Firefly host #48151502616, Process inventory #48151502523 and AI docs #48151502617 passed, while XY-C1 #48151502845 was at Build.
+- Review found `pgrep_read_procfs_file()` made a single read capped at 1023 bytes and treated the returned prefix as complete. In whole-command `pkill -f -x` mode, a command line continuing past that prefix could be mistaken for an exact whole-command match.
+- Added a bounded procfs record reader that tolerates fragmented reads, detects full-buffer truncation with a one-byte EOF probe, rejects over-limit records as `EOVERFLOW`, and preserves hard read errors. Wired it into all of pkill's repeated stat/cmdline identity snapshots.
+- Added GNU89 policy coverage for fragmented records/embedded NULs, exact-capacity EOF, overflow and read-error propagation, and strengthened the production source checker. Existing BusyBox workflow path filters already cover all changed paths.
+- Exact-head BusyBox regression, Process inventory and XY-C1 validation are pending at commit creation; no firmware L3 or router L4 claim.
+
+---
+
 ## 2026-12-08 — Fence Firefly stop signals against PID-path replacement
 
 - Parent main: 9cb35f6cf2d84b1f4ba19d4c1440c776d3683842. The package-local libav linker-driver fix is committed at 9cb35f6cf2d84b1f4ba19d4c1440c776d3683842. Its exact-head XY-C1 run #48150795621 passed the firmware-input detector and is currently building the target; Process inventory #48150795583 was still running at the last poll.
