@@ -3663,7 +3663,7 @@ jobs:
           guard_pos = nfs.index("if (mount_count < 0)")
           unknown_return_pos = nfs.index("return -1;", guard_pos)
           lock_pos = nfs.index("storage_operation_lock_acquire(file_lock)")
-          stop_pos = nfs.index("if (stop_nfsd_locked() != 0)")
+          stop_pos = nfs.index("status = stop_nfsd_locked();")
           assert lock_pos < inventory_pos < guard_pos < unknown_return_pos < stop_pos
           assert stop_pos < nfs.index("storage_mount_inventory_has_mounts(mount_count)")
           assert "keeping NFS support running" in nfs

@@ -2762,7 +2762,7 @@ jobs:
           config_read = restart_nfsd.index("nfsd_enabled_config_read(&nfsd_enabled)")
           config_error = restart_nfsd.index("if (config_status != 0)", config_read)
           mount_inventory = restart_nfsd.index("mount_count = count_stor_mountpoint()")
-          stop_call = restart_nfsd.index("if (stop_nfsd_locked() != 0)")
+          stop_call = restart_nfsd.index("status = stop_nfsd_locked();")
           start_call = restart_nfsd.index("run_nfsd_enabled_locked(nfsd_enabled)")
           assert lock_acquire < config_read < config_error < mount_inventory < stop_call < start_call
           assert "file_unlock(storage_lock)" in restart_nfsd
@@ -3338,7 +3338,7 @@ jobs:
           config_read = restart_nfsd.index("nfsd_enabled_config_read(&nfsd_enabled)")
           config_error = restart_nfsd.index("if (config_status != 0)", config_read)
           mount_inventory = restart_nfsd.index("mount_count = count_stor_mountpoint()")
-          stop_call = restart_nfsd.index("if (stop_nfsd_locked() != 0)")
+          stop_call = restart_nfsd.index("status = stop_nfsd_locked();")
           start_call = restart_nfsd.index("run_nfsd_enabled_locked(nfsd_enabled)")
           assert lock_acquire < config_read < config_error < mount_inventory < stop_call < start_call
           assert "file_unlock(storage_lock)" in restart_nfsd

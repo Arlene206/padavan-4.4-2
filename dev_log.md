@@ -1,3 +1,12 @@
+## 2026-12-07 — Align NFS restart caller contracts with errno capture
+
+- The NFS source change now stores `stop_nfsd_locked()` into `status` before branching, so it can snapshot the primary errno before log/unlock cleanup. Exact NFS run #47958536799 on `8a86791107dd08863dc1645a3f9d926d05f6e3e3` passed all shell, GNU89 IPv4/IPv6, service-wait and source-order checks.
+- Two pre-existing caller-graph gates still searched for the former inline `if (stop_nfsd_locked() != 0)` spelling: HTTPD storage mount inventory and USB storage whole-caller graph. Exact runs #47958536295 and #47958256661 failed only at these stale source-shape assumptions (`ValueError: substring not found`). Updated both to anchor the new assignment while preserving the ordering assertion. Exact reruns required.
+- XY-C1 run #47958256580 for NFS source SHA `954c35bfd51099067c8f4f97dd43e7aa0d3a6e8d` was still in progress at the last check; L3 for the NFS change remains unverified. The earlier XY-C1 #47956529551 passed Build/TRX/artifact for the separate Samba/Optware source tree `e90a47a985f7c3e9250cf65115261c5d269c528d`.
+- Physical-router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Preserve NFS operation errno across storage-lock cleanup
 
 - Public NFS stop/start/reload/restart wrappers released the shared storage lock after failure without preserving operation errno. Lock-release cleanup and diagnostic logging could replace the actual NVRAM, exports, mount-inventory or daemon error returned to RC callers. The start/reload helpers also logged failed exports/daemon commands before restoring errno.
