@@ -1,3 +1,11 @@
+## 2026-12-07 — Fix compiler-clean declarations in tar race test
+
+- The exact-head tar Action #47953015417 now passes the production source-contract checker and reached the ASan/UBSan safe-extraction unit compile. It failed only because the new deterministic test used `rename()` without including `<stdio.h>` and retained one unused local `struct stat`, with `-Werror` enabled.
+- Added the declaration header and removed the unused variable. No production code changed.
+- Parent main: `8c2dc325c56931ded263c2e819eac3db9178c686`.
+
+---
+
 ## 2026-12-07 — Align tar SELinux checker with the descriptor-based cleanup label
 
 - The first exact-head BusyBox tar CI run #47952825181 passed the extended-header size regression but stopped in the static source checker before compiling the new extraction helper. Its SELinux cleanup assertion still searched for the old empty-statement spelling `ret: ;`; the refactored function retains the same reset path under a normal C label. Updated the checker to anchor on `ret:` without assuming the obsolete syntax.

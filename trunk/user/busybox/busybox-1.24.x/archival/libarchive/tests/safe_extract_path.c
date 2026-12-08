@@ -4,6 +4,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <stdlib.h>
+#include <stdio.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -85,7 +86,6 @@ test_unlink_hardlink_without_changing_shared_inode(void)
 static void
 test_parent_fd_pins_directory_after_symlink_swap(void)
 {
-	struct stat st;
 	char *leaf = NULL;
 	int parent_fd;
 	int fd;
