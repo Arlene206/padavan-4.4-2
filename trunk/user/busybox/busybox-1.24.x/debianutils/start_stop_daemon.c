@@ -120,11 +120,13 @@ Misc options:
 //usage:     "\n	-q		Quiet"
 //usage:	)
 
+#include <limits.h>
 #include <sys/resource.h>
 
 /* Override ENABLE_FEATURE_PIDFILE */
 #define WANT_PIDFILE 1
 #include "libbb.h"
+#include "start_stop_daemon_readdir_policy.h"
 
 struct pid_list {
 	struct pid_list *next;
@@ -292,7 +294,11 @@ static void do_procinit(void)
 {
 	DIR *procdir;
 	struct dirent *entry;
-	int pid;
+	unsigned long parsed_pid;
+	char *end;
+	int saw_pid = 0;
+	int scan_error = 0;
+	int entry_status;
 
 	if (pidfile) {
 		do_pidfile();
@@ -300,24 +306,31 @@ static void do_procinit(void)
 	}
 
 	procdir = xopendir("/proc");
-
-	pid = 0;
-	while (1) {
-		errno = 0; /* clear any previous error */
-		entry = readdir(procdir);
-// TODO: this check is too generic, it's better
-// to check for exact errno(s) which mean that we got stale entry
-		if (errno) /* Stale entry, process has died after opendir */
-			continue;
-		if (!entry) /* EOF, no more entries */
+	for (;;) {
+		entry_status = start_stop_daemon_readdir_next(procdir, &entry);
+		if (entry_status == 0)
 			break;
-		pid = bb_strtou(entry->d_name, NULL, 10);
-		if (errno) /* NaN */
+		if (entry_status < 0) {
+			scan_error = errno ? errno : EIO;
+			break;
+		}
+
+		errno = 0;
+		parsed_pid = bb_strtou(entry->d_name, &end, 10);
+		if (errno != 0 || end == entry->d_name || *end != '\0' ||
+		    parsed_pid == 0 || parsed_pid > INT_MAX)
 			continue;
-		check(pid);
+		saw_pid = 1;
+		check((pid_t)parsed_pid);
 	}
-	closedir(procdir);
-	if (!pid)
+
+	if (closedir(procdir) != 0 && scan_error == 0)
+		scan_error = errno ? errno : EIO;
+	if (scan_error != 0) {
+		errno = scan_error;
+		bb_perror_msg_and_die("can't scan /proc");
+	}
+	if (!saw_pid)
 		bb_error_msg_and_die("nothing in /proc - not mounted?");
 }
 

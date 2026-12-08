@@ -1,3 +1,14 @@
+## 2026-12-08 — Fail closed on start-stop-daemon procfs enumeration errors
+
+- Base main: `ffc5eebab53839fdbb3791414e9e583e6083dfd2`; resulting commit: THIS COMMIT.
+- `start-stop-daemon::do_procinit()` treated every `readdir()` error as a stale process and continued. A persistent EIO/EACCES could loop indefinitely; an interrupted or partial scan could silently lead to signalling only the processes observed before the error. It also ignored `closedir()` failures.
+- Added an injectable readdir policy with eight bounded EINTR retries. It distinguishes an entry, clean EOF and a hard/incomplete scan. The production scan now validates complete numeric PID names, checks every reader result and the final `closedir()`, and aborts via `bb_perror_msg_and_die` before `do_stop()` can signal a partial snapshot.
+- Added a GNU89/ASan/UBSan host regression for entry/EOF, stale errno, transient/persistent EINTR, EIO, EACCES and invalid arguments. Integrated the static source contract and push/PR host workflow filters; XY-C1 now watches the production applet and its policy header.
+- Parent exact-head `ffc5eebab53839fdbb3791414e9e583e6083dfd2`: BusyBox #48052341404, Process inventory #48052341740, process fail-closed umbrella #48052341501, AI docs #48052341403 and workflow-size guard #48052341744 PASS. XY-C1 #48052341442 remained at Build XY-C1; no L3 result.
+- No local MIPS build or router validation. Next: inspect exact-head Actions and then audit per-PID start-stop-daemon matching/identity separately.
+
+---
+
 ## 2026-12-08 — Defer killall5 signals until complete process inventory
 
 - Base main: `1526a5b481227da451ea87e1feb69559dc0cddde`; resulting commit: THIS COMMIT.

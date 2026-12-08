@@ -2,18 +2,18 @@
 
 ## Current repository state
 
-- Current main immediately before the BusyBox killall5 complete-snapshot fix: `1526a5b481227da451ea87e1feb69559dc0cddde`; this handoff is included in the resulting main commit (THIS COMMIT). The earlier nested-tree mistake was repaired by `b48a6a2ba828763bc6f24cb9aaa27d728dce92b7`; the root tree remains intact.
+- Current main immediately before the BusyBox start-stop-daemon procfs enumeration fix: `ffc5eebab53839fdbb3791414e9e583e6083dfd2`; this handoff is included in the resulting main commit (THIS COMMIT). The earlier nested-tree mistake was repaired by `b48a6a2ba828763bc6f24cb9aaa27d728dce92b7`; the root tree remains intact.
 - Develop on main only. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it. PR #1 remains closed/unmerged; its unique OpenSSL/API changes were ported to main at `74b66ff960457379518d13c723c44a3515e6a228`.
-- No local checkout is available. On the exact mdev errno-cleanup SHA `1526a5b481227da451ea87e1feb69559dc0cddde`, BusyBox host/source regression #48051641158 PASS, Process lifecycle inventory #48051641253 PASS and AI handoff contract #48051641145 PASS; 802.1x #48051641265 and HTTPD #48051641376 also PASS. XY-C1 did not trigger because its path filter omitted `mdev.c`; this slice adds the missing mdev/kill production paths and policy header. USB and NVRAM Actions were unrelated and still running at the last poll. No local firmware build or physical-router validation.
+- No local repository checkout. Exact-head parent `ffc5eebab53839fdbb3791414e9e583e6083dfd2`: BusyBox host/source regression #48052341404 PASS (including killall5 test), Process inventory #48052341740 PASS, Process fail-closed umbrella #48052341501 PASS, AI handoff docs #48052341403 PASS and workflow-size guard #48052341744 PASS. XY-C1 #48052341442 remains in progress at `Build XY-C1` (step 45); TRX and artifact steps have not completed, so no firmware L3 claim. No local build or router validation.
 
 ## Active task
 
-Make BusyBox `killall5` signal targets only after a complete, validated process snapshot.
+Make BusyBox `start-stop-daemon -K` fail closed when the `/proc` directory enumeration is incomplete.
 
-- Previously it sent the requested signal to each process inside the `procps_scan()` loop. A late `/proc` enumeration error therefore returned failure only after earlier processes had already received the target signal.
-- It also parsed `-o PID` options lazily inside that loop, so invalid input could be discovered after earlier signals; targeted `kill()` results were ignored.
-- This slice validates all omit options first, stages selected (PID,start_time) pairs, refuses to signal on an incomplete inventory, revalidates generations immediately before signalling, skips only vanished/reused tasks and reports unexpected failures after restoring stopped processes.
-- A GNU89/ASan/UBSan host policy regression covers incomplete inventory and current/vanished/reused/error generations; the source contract checks scan/stage/EOF-gate/recheck/signal order. Exact-head Actions pending; no local MIPS/router validation.
+- `do_procinit()` treated every `readdir()` error as a stale PID entry and continued. Persistent EIO/EACCES could spin forever; transient errors were silently discarded; partial PID lists could still reach `do_stop()`.
+- It also ignored `closedir()` failures.
+- This slice adds an injectable bounded-EINTR readdir policy: entry=1, clean EOF=0, hard/persistent errors=-1. `do_procinit()` checks the reader result, validates numeric PID names, requires successful directory close, then fails fatally before `do_stop()` on any incomplete inventory.
+- GNU89/ASan/UBSan host regression and integrated source-contract checks cover EINTR, EIO/EACCES, clean EOF and closure ordering. Exact-head Actions pending; no local firmware/router validation.
 
 Completed source slices:
 - AliyunDrive WebDAV: `c35b308288592d75de2711989f9cd02e706c9e6b`, tests through `55d6e76f88ba18c9888f1b831852658f1130bd19`.
@@ -269,7 +269,7 @@ The process scanner audit has since advanced through Redsocks and into Adbyby. T
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head BusyBox procps regression, Process lifecycle inventory, AI docs and XY-C1 Actions for THIS COMMIT. Confirm the killall5 GNU89/ASan/UBSan policy regression and source checker pass; XY-C1 is L3 only if Build, TRX verification and artifact upload all succeed on this same SHA. Then continue auditing remaining process-control callers for destructive work before complete enumeration.
+1. Inspect exact-head BusyBox procps, Process inventory, Process fail-closed umbrella, AI docs, workflow-size guard and XY-C1 runs for THIS COMMIT. Confirm the new start-stop-daemon GNU89/ASan/UBSan readdir regression and static contract pass. XY-C1 is L3 only after Build XY-C1, TRX verification and artifact upload all pass for this exact SHA. Then audit `start_stop_daemon` PID matching for PID-reuse and incomplete per-PID metadata handling without conflating it with the directory-reader fix.
 
 ## Mandatory handoff checkpoint
 

@@ -50,6 +50,9 @@ def body(source: str, signature: str) -> str:
 
 KILL5_POLICY = (BB / "include/killall5_scan_policy.h").read_text()
 KILL5_TEST = (BB / "libbb/tests/killall5_scan_policy.c").read_text()
+START_STOP_DAEMON = (BB / "debianutils/start_stop_daemon.c").read_text()
+SSDD_POLICY = (BB / "include/start_stop_daemon_readdir_policy.h").read_text()
+SSDD_TEST = (BB / "libbb/tests/start_stop_daemon_readdir_policy.c").read_text()
 
 find_pid = body(FIND_PID, "pid_t* FAST_FUNC find_pid_by_name(")
 require("if (errno != 0)" in find_pid and "return NULL;" in find_pid,
@@ -404,5 +407,52 @@ require("parsed_pid != (unsigned long long)expected_pid" in FUSER_POLICY and
         'strchr("RSDZTtXxKWPI"' in FUSER_POLICY and
         "fuser_scan_error_is_gone" in FUSER_POLICY,
         "PID stat parser must verify path PID and a valid kernel task state")
+
+start_stop_main = body(START_STOP_DAEMON, "static void do_procinit(")
+pidfile_gate = start_stop_main.index("if (pidfile)")
+pidfile_return = start_stop_main.index("return;", pidfile_gate)
+proc_open = start_stop_main.index('xopendir("/proc")', pidfile_return)
+readdir_call = start_stop_main.index("start_stop_daemon_readdir_next(procdir, &entry)", proc_open)
+entry_error = start_stop_main.index("if (entry_status < 0)", readdir_call)
+parse_pid = start_stop_main.index("bb_strtou(entry->d_name, &end, 10)", entry_error)
+check_pid = start_stop_main.index("check((pid_t)parsed_pid)", parse_pid)
+close_dir = start_stop_main.index("if (closedir(procdir) != 0", check_pid)
+scan_failure = start_stop_main.index('bb_perror_msg_and_die("can\'t scan /proc")', close_dir)
+empty_inventory = start_stop_main.index('bb_error_msg_and_die("nothing in /proc - not mounted?")', scan_failure)
+require(pidfile_gate < pidfile_return < proc_open < readdir_call < entry_error <
+        parse_pid < check_pid < close_dir < scan_failure < empty_inventory,
+        "start-stop-daemon must finish a complete readdir/closedir pass before returning a PID inventory")
+require("scan_error = errno ? errno : EIO;" in start_stop_main and
+        "errno = scan_error;" in start_stop_main and
+        "entry_status == 0" in start_stop_main and
+        "parsed_pid > INT_MAX" in start_stop_main and
+        "saw_pid = 1;" in start_stop_main and
+        "entry = readdir(procdir)" not in start_stop_main and
+        "if (errno) /* Stale entry" not in start_stop_main,
+        "start-stop-daemon must distinguish clean EOF, bounded read errors, numeric PID entries and close failures")
+require("START_STOP_DAEMON_READDIR_MAX_INTERRUPTS 8U" in SSD_POLICY and
+        "start_stop_daemon_readdir_next_with_callback" in SSD_POLICY and
+        "errno != EINTR" in SSD_POLICY,
+        "start-stop-daemon readdir policy must bound EINTR and propagate hard errors")
+for token in ("test_transient_eintr_is_retried",
+              "test_persistent_eintr_is_bounded",
+              "test_hard_readdir_error_is_not_eof",
+              "test_permission_error_is_not_eof",
+              "test_clean_eof_clears_stale_errno",
+              "BusyBox start-stop-daemon bounded readdir regression: PASS"):
+    require(token in SSDD_TEST, f"start-stop-daemon regression must retain {token}")
+for path in (
+    "trunk/user/busybox/busybox-1.24.x/debianutils/start_stop_daemon.c",
+    "trunk/user/busybox/busybox-1.24.x/include/start_stop_daemon_readdir_policy.h",
+    "trunk/user/busybox/busybox-1.24.x/libbb/tests/start_stop_daemon_readdir_policy.c",
+):
+    quoted = f'"{path}"'
+    push_paths = WORKFLOW.split("  push:", 1)[1].split("  pull_request:", 1)[0]
+    pr_paths = WORKFLOW.split("  pull_request:", 1)[1].split("  workflow_dispatch:", 1)[0]
+    require(quoted in push_paths and quoted in pr_paths,
+            f"BusyBox host workflow must watch {path} on push and pull_request")
+require("start_stop_daemon_readdir_policy.c" in WORKFLOW and
+        "check_busybox_pidlist_scan.py" in WORKFLOW,
+        "BusyBox workflow must compile the start-stop-daemon readdir test and run its source contract")
 
 print("BusyBox procps PID-list, direct scanner and fuser fail-closed contract: PASS")
