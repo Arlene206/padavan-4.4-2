@@ -1,3 +1,12 @@
+## 2026-12-08 — Preserve earlier PID 1 alarms when scheduling Optware polling
+
+- Parent: `07380aff6b20b96b2f3898f1ea713d61aca18a35`. The Optware result-pipe FD_CLOEXEC integration at `ca0b6c900e255a2f0360a99e18cfa40831a04319` passed storage-hotplug workflow #48145637730. A nearby review found `start_rwfs_optware()` called `alarm(5)` unconditionally. SIGALRM is shared by PID 1 deferred work; the read-retry scheduler explicitly preserves a shorter existing deadline, but the Optware call could replace one with five seconds and delay unrelated pending work.
+- Added `storage_optware_preserve_earlier_alarm()` with regression cases for no existing alarm, shorter/equal/later deadlines, and a zero-delay request. Production now reads the previous remaining alarm, schedules the five-second result poll, and restores the earlier deadline if needed.
+- Strengthened both embedded storage-hotplug source-audit copies to require the wrapper and policy use rather than a raw `alarm(5)` in `start_rwfs_optware()`.
+- Exact-head storage-hotplug, process inventory/umbrella, AI handoff and XY-C1 actions are pending at commit creation.
+
+---
+
 ## 2026-12-09 — Roll back failed Firefly PID-file publication
 
 - Main parent: ca0b6c900e255a2f0360a99e18cfa40831a04319. The preceding Optware result-pipe close-on-exec change is commit ca0b6c900e255a2f0360a99e18cfa40831a04319; its host checks passed and exact-head XY-C1 #48145638077 was still running when this slice began.

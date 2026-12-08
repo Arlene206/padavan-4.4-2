@@ -1571,6 +1571,21 @@ retry_rwfs_optware(void)
 	return 1;
 }
 
+/*
+ * Keep SIGALRM's earliest outstanding PID 1 deadline when adding the
+ * asynchronous Optware result-channel fallback poll.
+ */
+static void
+rwfs_optware_schedule_result_poll(void)
+{
+	unsigned int previous_alarm, poll_delay;
+
+	previous_alarm = alarm(5);
+	poll_delay = storage_optware_preserve_earlier_alarm(previous_alarm, 5U);
+	if (poll_delay != 5U)
+		(void)alarm(poll_delay);
+}
+
 int start_rwfs_optware(void)
 {
 	int mtd_rwfs;
@@ -1607,8 +1622,8 @@ int start_rwfs_optware(void)
 		logmessage(LOGNAME, "initial MTD Optware startup launch failed; will retry");
 		rwfs_optware_schedule_retry();
 	}
-	/* Poll the nonblocking result channel even if the worker does not signal. */
-	alarm(5);
+	/* Poll even if the worker does not signal, without delaying other work. */
+	rwfs_optware_schedule_result_poll();
 	return start_status;
 }
 

@@ -2348,7 +2348,13 @@ jobs:
           rwfs_start = function_body(common_ex, "int start_rwfs_optware(void)")
           assert "rwfs_optware_start_pending = 1" in rwfs_start
           assert "rwfs_optware_start_worker()" in rwfs_start
-          assert "alarm(5);" in rwfs_start
+          assert "rwfs_optware_schedule_result_poll();" in rwfs_start
+          assert "alarm(5);" not in rwfs_start
+          rwfs_alarm = function_body(common_ex, "rwfs_optware_schedule_result_poll(void)")
+          assert "previous_alarm = alarm(5);" in rwfs_alarm
+          assert "storage_optware_preserve_earlier_alarm(previous_alarm, 5U)" in rwfs_alarm
+          assert "alarm(poll_delay);" in rwfs_alarm
+          assert "storage_optware_preserve_earlier_alarm" in optware_policy
           assert "return start_status;" in rwfs_start
           assert 'doSystem("/usr/bin/opt-mount.sh %s %s &"' not in rwfs_start
           rwfs_retry = function_body(common_ex, "retry_rwfs_optware(void)")
@@ -2927,7 +2933,13 @@ jobs:
           rwfs_start = function_body(common_ex, "int start_rwfs_optware(void)")
           assert "rwfs_optware_start_pending = 1" in rwfs_start
           assert "rwfs_optware_start_worker()" in rwfs_start
-          assert "alarm(5);" in rwfs_start
+          assert "rwfs_optware_schedule_result_poll();" in rwfs_start
+          assert "alarm(5);" not in rwfs_start
+          rwfs_alarm = function_body(common_ex, "rwfs_optware_schedule_result_poll(void)")
+          assert "previous_alarm = alarm(5);" in rwfs_alarm
+          assert "storage_optware_preserve_earlier_alarm(previous_alarm, 5U)" in rwfs_alarm
+          assert "alarm(poll_delay);" in rwfs_alarm
+          assert "storage_optware_preserve_earlier_alarm" in optware_policy
           assert "return start_status;" in rwfs_start
           assert 'doSystem("/usr/bin/opt-mount.sh %s %s &"' not in rwfs_start
           rwfs_retry = function_body(common_ex, "retry_rwfs_optware(void)")

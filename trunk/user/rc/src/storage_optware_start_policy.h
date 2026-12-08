@@ -63,6 +63,21 @@ storage_optware_start_read_error_result(int read_errno)
 	return STORAGE_OPTWARE_START_CHILD_UNKNOWN;
 }
 
+/*
+ * SIGALRM is shared by PID 1's deferred work. Scheduling a result poll may
+ * move an existing deadline earlier, but must not postpone an earlier alarm.
+ */
+static inline unsigned int
+storage_optware_preserve_earlier_alarm(unsigned int previous_remaining,
+                                       unsigned int requested_delay)
+{
+	if (requested_delay == 0U)
+		return 0U;
+	if (previous_remaining > 0U && previous_remaining < requested_delay)
+		return previous_remaining;
+	return requested_delay;
+}
+
 #define STORAGE_OPTWARE_RETRY_INITIAL_SECONDS 5U
 #define STORAGE_OPTWARE_RETRY_MAX_SECONDS 300U
 

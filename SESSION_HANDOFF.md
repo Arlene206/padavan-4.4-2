@@ -2,27 +2,26 @@
 
 ## Current repository state
 
-- Main before the Firefly rollback slice: ca0b6c900e255a2f0360a99e18cfa40831a04319. Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; do not modify it.
-- The preceding Optware result-pipe close-on-exec commit ca0b6c900e255a2f0360a99e18cfa40831a04319 passed USB storage hotplug #48145637730, storage workflow syntax #48145638289, process inventory #48145638284, lifecycle umbrella #48145638100 and AI handoff #48145637426. Its XY-C1 run #48145638077 was in progress when this slice began.
-- LPRng SIGUSR2 PID-snapshot change d642b5543583a1aef2fce0f71b25e0dcc5dfa0dd is validated by exact LPRng run #48143147547 PASS on checker-corrected descendant 37c373eaed3895ba5ba0a5a580cab7a69caf23d4.
-- Exact XY-C1 firmware run #48142782056 on source SHA d642b5543583a1aef2fce0f71b25e0dcc5dfa0dd PASS: Build XY-C1, TRX verification and artifact upload all PASS. Artifact XY-C1-firmware-d642b5543583a1aef2fce0f71b25e0dcc5dfa0dd, ID 16205509215, 12,972,770 bytes. This L3 result applies only to that exact source SHA.
-- Physical-router L4 remains NOT VERIFIED.
+- Live main before this slice: `07380aff6b20b96b2f3898f1ea713d61aca18a35`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
+- Firefly PID-file startup rollback at `07380aff6b20b96b2f3898f1ea713d61aca18a35`: Firefly configuration credential/INI safety workflow #48147004539 PASS; process inventory #48147004531 and AI handoff #48147004529 PASS. NVRAM audit #48147004525 was still running at last poll.
+- Optware result-pipe FD leak fix at `ca0b6c900e255a2f0360a99e18cfa40831a04319`: production uses `storage_optware_configure_result_pipe()` so both pipe ends are close-on-exec; storage-hotplug #48145637730 PASS, process inventory #48145638284 PASS, lifecycle umbrella #48145638100 PASS, NVRAM #48145637591 PASS and AI docs #48145637426 PASS. Its exact XY-C1 run #48145638077 was still in Build; TRX/artifact pending.
+- LPRng SIGUSR2 PID snapshot source change at `d642b5543583a1aef2fce0f71b25e0dcc5dfa0dd`: LPRng #48143147547 PASS on checker/docs descendant `37c373eaed3895ba5ba0a5a580cab7a69caf23d4`. Exact XY-C1 #48142782056 on firmware-source SHA d642 PASS (Build, TRX verification, artifact upload; artifact ID `16205509215`, 12,972,770 bytes).
+- Prior LPRng worker-child fallback at `8e94a60aaf6874b61c7d3aedee0f71de0f17f286`: LPRng #48141152499 PASS on checker-only descendant `70b20ff26be510aed9dff61bf14fc9e2611ea01b`; XY-C1 #48140742177 Build/TRX/artifact PASS on exact source SHA 8e94.
+- Process inventory artifact is a lexical source report, not proof of runtime race-freedom. Physical-router L4 remains NOT VERIFIED.
 
-## Active task — Firefly PID-file startup rollback
+## Active task — Verify Optware shared-alarm deadline preservation
 
-- Base main: ca0b6c900e255a2f0360a99e18cfa40831a04319; resulting checkpoint: THIS COMMIT.
-- Confirmed defect: after ftruncate(), Firefly os_init() could return failure while leaving an empty, truncated, partial, or fully written PID record behind. Formatting/write/close failures after truncation and failed os_drop_privs() did not remove the PID path, even though main exits on os_init() failure.
-- The implementation snapshots the opened descriptor identity, resolves the PID path before daemonization changes cwd, and removes only the same regular inode. It preserves a replacement path and the original errno.
-- Added runtime checks for same-inode removal, idempotent ENOENT and preservation of an atomic replacement; the static checker requires format/write/close/privilege-drop rollback call sites.
-- Firefly exact-head GNU89/ASan/UBSan and source-contract Actions must pass before this slice is considered host-verified. No L3 or L4 claim for this change.
-- Next: inspect exact-head Firefly Actions and fix any actual regression. Then close the XY-C1 trigger gap for optional Firefly package sources. Current XY-C1 template sets CONFIG_FIRMWARE_INCLUDE_FIREFLY=n, so the ordinary XY-C1 image does not prove the Firefly package was compiled.
+- `start_rwfs_optware()` now uses `rwfs_optware_schedule_result_poll()`; the wrapper preserves an earlier outstanding PID 1 `SIGALRM` deadline while adding the five-second result-channel fallback poll.
+- `storage_optware_preserve_earlier_alarm()` has a GNU89 regression for absent, earlier, equal, later and zero-delay cases. Both storage-hotplug source audits require the wrapper and policy use.
+- Verify exact-head storage-hotplug compile/run/static checks, process inventory/umbrella, AI handoff, and XY-C1 Build/TRX/artifact on one SHA.
 
 ## Verification boundary
 
-- Firefly rollback slice: source review and regression additions complete; exact-head host Actions pending at commit creation. No L3/L4 claim.
-- Optware close-on-exec slice at ca0b6c9: host regression and process checks PASS; exact XY-C1 #48145638077 was PENDING at last poll.
-- LPRng signal-safe PID mirror: exact LPRng #48143147547 PASS; firmware Build/TRX/artifact #48142782056 PASS on source SHA d642.
-- L4 NOT VERIFIED.
+- ca0b6 FD_CLOEXEC integration: storage-hotplug #48145637730 and associated inventory/NVRAM/umbrella/AI checks PASS. XY-C1 #48145638077 remains in Build at last poll; no firmware claim yet.
+- LPRng signal-safe PID fix: LPRng #48143147547 PASS on 37c; full XY-C1 Build/TRX/artifact PASS on firmware-source SHA d642.
+- Firefly commit 07380: Firefly regression, process inventory and AI docs PASS; NVRAM audit pending.
+- This alarm-deadline slice has no test or firmware result until exact-head Actions complete. Physical-router L4 NOT VERIFIED.
+
 ## Current BusyBox pkill generation-fence checker correction
 
 - Base main: `e021038b9b8281c49051195c0b8b4f0dbd1fb962`; resulting checkpoint: THIS COMMIT.
@@ -253,7 +252,7 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 Recover once, then continue the same authorized engineering task across conversations. Use one atomic main commit per logical slice: create all blobs, one complete tree and one commit, then update main with a non-forced expected-SHA compare-and-swap. Inspect exact-head Actions, continue independent tasks while checks are pending, and finish a safe slice before context exhaustion. Before context exhaustion, leave an accurate first action and verification record. Do not ask the user what to do next.
 ## Exact first action for the next GPT
 
-1. Inspect exact-head USB storage hotplug stability workflow for this Optware pipe fix. Confirm the existing GNU89 storage policy executable and both duplicated source-audit blocks pass.
-2. Inspect exact-head XY-C1 firmware validation. Require Build XY-C1, TRX verification and artifact upload all PASS on the same SHA before claiming firmware validation for this `common_ex.c` change.
-3. Poll process inventory/umbrella and AI handoff docs for the new SHA; continue another independent, source-backed lifecycle fix while jobs are pending.
-4. Preserve frozen backup `backup/pre-plugin-overhaul-2026-11-14`; make one complete tree/commit per slice and update main only with `force:false` plus `expected_sha`. Physical-router L4 remains NOT VERIFIED.
+1. Inspect exact-head USB storage hotplug workflow for the shared-alarm policy. Confirm GNU89 policy compile/run and both embedded source-audit copies pass.
+2. Inspect exact-head XY-C1. Require Build, TRX verification and artifact upload all PASS on that same SHA before claiming firmware validation for these Optware changes.
+3. Poll ca0b6 XY-C1 #48145638077 and Firefly NVRAM audit #48147004525 separately; they belong to ancestor SHAs. Continue independent source-backed lifecycle work while pending.
+4. Preserve frozen backup `backup/pre-plugin-overhaul-2026-11-14`; use one complete tree/commit per slice and update main only with `force:false` plus `expected_sha`. Physical-router L4 remains NOT VERIFIED.
