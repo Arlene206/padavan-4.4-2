@@ -2816,7 +2816,10 @@ lan_publish_resolver_auto(char *lan_gateway, char *lan_dname, char *lan_dns)
 		}
 	}
 
-	if (!dns_count && is_valid_ipv4(lan_gateway))
+	/* An on-link RFC3442 default has next-hop 0.0.0.0, which is not a
+	 * recursive DNS server. Fall back to the LAN gateway only for a usable
+	 * unicast next hop. */
+	if (!dns_count && dhcp_lease_ipv4_gateway_is_valid(lan_gateway))
 		fprintf(fp, "nameserver %s\n", lan_gateway);
 
 	if (dnsmasq_file_publish_with_rollback(

@@ -32,7 +32,7 @@ dhcp_lease_ipv4_gateway_is_valid(const char *value)
 }
 
 /* RFC3442 uses 0.0.0.0 to identify a destination directly attached to
- * the link. It is valid only for non-default classless routes; it is not
+ * the link. It is valid for any classless prefix, including /0; it is not
  * a usable Router option or a legacy option-33 next hop. */
 static inline int
 dhcp_lease_classless_route_next_hop_is_valid(const char *gateway,

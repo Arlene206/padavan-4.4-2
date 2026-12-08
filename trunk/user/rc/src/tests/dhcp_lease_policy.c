@@ -1159,6 +1159,7 @@ test_dhcp_gateway_options_require_unicast_next_hops(void)
 	assert(dhcp_lease_ipv4_gateway_is_valid("192.168.1.1"));
 	assert(dhcp_lease_ipv4_gateway_is_valid("169.254.10.1"));
 	assert(dhcp_lease_ipv4_gateway_is_valid("192.0.2.1"));
+	assert(!dhcp_lease_ipv4_gateway_is_valid("0.0.0.0"));
 	assert(!dhcp_lease_ipv4_gateway_is_valid("0.0.0.1"));
 	assert(!dhcp_lease_ipv4_gateway_is_valid("127.0.0.1"));
 	assert(!dhcp_lease_ipv4_gateway_is_valid("224.0.0.1"));
