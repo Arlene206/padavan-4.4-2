@@ -49,8 +49,13 @@ struct globals {
 } FIX_ALIASING;
 #define G (*(struct globals*)&bb_common_bufsiz1)
 #define INIT_G() do { \
+	G.recursion_depth = 0; \
 	G.mypid = getpid(); \
+	G.inode_list_head = NULL; \
+	G.kill_failed = 0; \
 	G.killsig = SIGKILL; \
+	G.scan_failed = 0; \
+	G.matched_pid_count = 0; \
 	G.matched_pids = xzalloc(sizeof(*G.matched_pids)); \
 } while (0)
 
@@ -344,7 +349,17 @@ int fuser_main(int argc UNUSED_PARAM, char **argv)
 	if (G.scan_failed)
 		scan_result = FUSER_SCAN_ERROR;
 	if (scan_result == FUSER_SCAN_ERROR) {
-		bb_error_msg("process scan incomplete; no processes signalled");
+		if (option_mask32 & OPT_KILL) {
+			bb_error_msg("process scan incomplete; no processes signalled");
+		} else {
+			if (!(option_mask32 & OPT_SILENT)) {
+				for (i = 0; i < G.matched_pid_count; i++)
+					printf("%d ", (int)G.matched_pids[i]);
+				if (G.matched_pid_count != 0)
+					bb_putchar('\n');
+			}
+			bb_error_msg("process scan incomplete; results may be partial");
+		}
 		free(G.matched_pids);
 		return EXIT_FAILURE;
 	}
