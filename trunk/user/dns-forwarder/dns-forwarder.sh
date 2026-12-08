@@ -314,7 +314,7 @@ dns_forwarder_scan_executable_pids() {
   }
 
   # A candidate checked near the start of the procfs walk can be recycled or
-  # exec'd while later entries are examined. Revalidate every saved generation
+  # replaced with another executable while later entries are examined. Revalidate every saved generation
   # after enumeration and publish only the complete, stable candidate set.
   dns_forwarder_scan_candidate_tokens=$DNS_FORWARDER_SCAN_TOKENS
   dns_forwarder_verified_tokens=

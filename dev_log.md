@@ -1,3 +1,11 @@
+## 2026-12-08 — Keep shell comment compatible with C-style function extractor
+
+- DNS Forwarder launch-path Actions #48012529551 reached the Python source-contract stage and failed because the checker’s brace scanner treated the apostrophe in a shell comment as the start of a character literal, then reported the function as unterminated.
+- Reworded that comment without an apostrophe; scanner behavior and test logic are unchanged. Exact-head DNS Forwarder regression reruns on this comment-only source correction.
+- Parent main: `46d83b8d3f6e1ee5b47e04359c35d127f9fea8f1`.
+
+---
+
 ## 2026-12-08 — Revalidate DNS Forwarder executable identities after full procfs scan
 
 - DNS Forwarder's exact-executable `/proc` scanner validated each matching PID/start_time during enumeration, accumulated those tokens, and returned them without revisiting earlier candidates after later directories were inspected. An early daemon PID could be reused or exec/owner-changed during the remainder of the walk.
