@@ -71,6 +71,54 @@ firefly_pidfile_read_record(int fd, char *buffer, size_t capacity,
     return firefly_pidfile_read_record_with(fd, buffer, capacity,
                                             length_out, read);
 }
+#define FIREFLY_PIDFILE_WRITE_MAX_INTERRUPTS 8U
+
+typedef ssize_t (*firefly_pidfile_write_fn)(int fd, const void *buffer, size_t count);
+
+/* Write the complete record, with a finite consecutive EINTR retry budget. */
+static inline int
+firefly_pidfile_write_record_with(int fd, const char *buffer, size_t length,
+                                   firefly_pidfile_write_fn write_fn)
+{
+    size_t written = 0;
+    unsigned int consecutive_interrupts = 0;
+
+    if (fd < 0 || (length > 0 && !buffer) || !write_fn) {
+        errno = EINVAL;
+        return -1;
+    }
+
+    while (written < length) {
+        ssize_t count = write_fn(fd, buffer + written, length - written);
+
+        if (count < 0) {
+            if (errno == EINTR) {
+                if (++consecutive_interrupts <= FIREFLY_PIDFILE_WRITE_MAX_INTERRUPTS)
+                    continue;
+                errno = EINTR;
+            } else if (errno == 0) {
+                errno = EIO;
+            }
+            return -1;
+        }
+        if (count == 0 || (size_t)count > length - written) {
+            errno = EIO;
+            return -1;
+        }
+
+        written += (size_t)count;
+        consecutive_interrupts = 0;
+    }
+
+    return 0;
+}
+
+static inline int
+firefly_pidfile_write_record(int fd, const char *buffer, size_t length)
+{
+    return firefly_pidfile_write_record_with(fd, buffer, length, write);
+}
+
 static inline int
 firefly_pidfile_parse_pid(const char *text, size_t length, pid_t *pid_out)
 {
