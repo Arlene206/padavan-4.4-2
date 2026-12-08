@@ -58,4 +58,17 @@ assert "firefly_pidfile_parse_pid(embedded_newline" in TEST
 assert "firefly_pidfile_fd_is_safe(linked_fd, geteuid()) == -1" in TEST
 assert "firefly_pidfile_owner_matches(4242, getpid(), proc_root) == 1" in TEST
 
+
+init = body(SOURCE, "int os_init(int foreground, char *runas)")
+assert "FILE *pid_fp" not in init
+assert "O_WRONLY | O_CREAT | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC" in init
+assert "O_TRUNC" not in init
+assert "firefly_pidfile_fd_is_safe(pid_fd, geteuid())" in init
+assert init.index("firefly_pidfile_fd_is_safe(") < init.index("_os_daemon_start()") < init.index("ftruncate(pid_fd, 0)")
+assert "if (_os_daemon_start() != 0)" in init
+assert "write(pid_fd, pidbuf + pid_written" in init
+assert "errno == EINTR" in init
+assert "fprintf(pid_fp" not in init and "fdopen(pid_fd" not in init
+assert "if(os_drop_privs(runas))" in init and init.count("return FALSE;") >= 5
+
 print("Firefly pidfile signal path is strict, single-signal and executable-identity checked: PASS")
