@@ -523,9 +523,10 @@ legacy_procps_scan = c_function_body(pids_source, "procps_status_t* procps_scan(
 assert "process_readdir_next(readdir, sp->dir, &entry)" in legacy_procps_scan
 assert "scan_errno = readdir_status < 0 ? (errno ? errno : EIO) : 0" in legacy_procps_scan
 legacy_find_pid = c_function_body(pids_source, "pid_t* find_pid_by_name(")
-assert "int scan_errno;" in legacy_find_pid
+find_scan_errno_reset = legacy_find_pid.index("errno = 0;")
+find_scan_loop = legacy_find_pid.index("while ((p = procps_scan(")
+assert find_scan_errno_reset < find_scan_loop
 assert "if (errno != 0)" in legacy_find_pid
-assert "errno = scan_errno" in legacy_find_pid
 assert "free(pidList)" in legacy_find_pid
 assert "process_readdir_next" in process_readdir_policy
 assert "process_io_retry_interrupted(&interruptions)" in process_readdir_policy
