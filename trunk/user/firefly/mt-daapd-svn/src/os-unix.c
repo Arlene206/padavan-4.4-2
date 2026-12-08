@@ -86,8 +86,6 @@ int os_init(int foreground, char *runas) {
     int pid_fd;
     char pidbuf[32];
     int pid_length;
-    size_t pid_written;
-    ssize_t write_status;
     int saved_errno;
 
     /* block signals and set up the signal handling thread */
@@ -141,27 +139,13 @@ int os_init(int foreground, char *runas) {
             DPRINTF(E_LOG,L_MAIN,"Error formatting pidfile (%s)\n",_os_pidfile);
             return FALSE;
         }
-        pid_written = 0;
-        while (pid_written < (size_t)pid_length) {
-            write_status = write(pid_fd, pidbuf + pid_written,
-                                 (size_t)pid_length - pid_written);
-            if (write_status < 0) {
-                if (errno == EINTR)
-                    continue;
-                saved_errno = errno ? errno : EIO;
-                close(pid_fd);
-                errno = saved_errno;
-                DPRINTF(E_LOG,L_MAIN,"Error writing pidfile (%s): %s\n",
-                        _os_pidfile,strerror(errno));
-                return FALSE;
-            }
-            if (write_status == 0) {
-                close(pid_fd);
-                errno = EIO;
-                DPRINTF(E_LOG,L_MAIN,"Short write to pidfile (%s)\n",_os_pidfile);
-                return FALSE;
-            }
-            pid_written += (size_t)write_status;
+        if (firefly_pidfile_write_record(pid_fd, pidbuf, (size_t)pid_length) != 0) {
+            saved_errno = errno ? errno : EIO;
+            close(pid_fd);
+            errno = saved_errno;
+            DPRINTF(E_LOG,L_MAIN,"Error writing pidfile (%s): %s\n",
+                    _os_pidfile,strerror(errno));
+            return FALSE;
         }
         if (close(pid_fd) != 0) {
             DPRINTF(E_LOG,L_MAIN,"Error closing pidfile (%s): %s\n",
