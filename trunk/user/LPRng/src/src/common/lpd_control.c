@@ -39,6 +39,7 @@
 #include "permission.h"
 #include "gethostinfo.h"
 #include "lpd_control.h"
+#include <process_pidfile.h>
 
 /**** ENDINCLUDE ****/
 
@@ -258,6 +259,66 @@ void Do_printer_work( char *user, int action, int *sock,
  * We have tokens:
  *   printer user printer p1 p2 p3 -> p1 p2 p3
  ***************************************************************************/
+
+static int
+lpd_queue_owner_read_pid(pid_t *server_pid)
+{
+	char *path;
+	struct process_identity identity;
+	enum process_presence state;
+	int saved_errno;
+
+	if (!server_pid) {
+		errno = EINVAL;
+		return -1;
+	}
+	path = Make_pathname(Spool_dir_DYN, Queue_lock_file_DYN);
+	if (!path)
+		return -1;
+	state = process_pidfile_read_identity(path, "lpd", &identity);
+	saved_errno = errno;
+	free(path);
+	if (state != PROCESS_PRESENCE_RUNNING) {
+		errno = state == PROCESS_PRESENCE_ABSENT ? ESRCH :
+			(saved_errno > 0 ? saved_errno : EIO);
+		return -1;
+	}
+	*server_pid = identity.pid;
+	return 0;
+}
+
+static int
+lpd_queue_owner_signal(int process_group, int sig)
+{
+	char *path;
+	int result, saved_errno;
+
+	path = Make_pathname(Spool_dir_DYN, Queue_lock_file_DYN);
+	if (!path)
+		return -1;
+	result = process_group ?
+		process_pidfile_signal_group(path, "lpd", sig) :
+		process_pidfile_signal(path, "lpd", sig);
+	saved_errno = errno;
+	free(path);
+	errno = saved_errno;
+	return result;
+}
+
+static int
+lpd_queue_owner_signal_sequence(int signal_server)
+{
+	if (signal_server != SIGUSR1) {
+		if (lpd_queue_owner_signal(1, signal_server) < 0 ||
+		    lpd_queue_owner_signal(1, SIGHUP) < 0 ||
+		    lpd_queue_owner_signal(1, SIGQUIT) < 0 ||
+		    lpd_queue_owner_signal(0, signal_server) < 0 ||
+		    lpd_queue_owner_signal(0, SIGHUP) < 0 ||
+		    lpd_queue_owner_signal(0, SIGQUIT) < 0)
+			return -1;
+	}
+	return lpd_queue_owner_signal(0, signal_server);
+}
 
 void Do_queue_control( char *user, int action, int *sock,
 	struct line_list *tokens, char *error, int errorlen )
@@ -479,27 +540,17 @@ void Do_queue_control( char *user, int action, int *sock,
 	/* signal or kill off the server */
 
 	serverpid = 0;
-	if( signal_server && (fd = Checkread( Queue_lock_file_DYN, &statb ) ) >= 0 ){
-		serverpid = Read_pid( fd, (char *)0, 0 );
-		close( fd );
-		if( serverpid ){
-			if( signal_server != SIGUSR1 ){
-				killpg( serverpid, signal_server );
-				killpg( serverpid, SIGHUP );
-				killpg( serverpid, SIGQUIT );
-				kill( serverpid, signal_server );
-				kill( serverpid, SIGHUP );
-				kill( serverpid, SIGQUIT );
-			}
-			if( kill( serverpid, signal_server ) ){
-				SNPRINTF(msg,sizeof(msg))_("server process PID %d exited\n"),
-					serverpid );
-			} else {
-				SNPRINTF(msg,sizeof(msg))_("kill server process PID %d with %s\n"),
-					serverpid, Sigstr(signal_server) );
-			}
-			Write_fd_str(*sock,msg);
+	if( signal_server && lpd_queue_owner_read_pid(&serverpid) == 0 ){
+		if( lpd_queue_owner_signal_sequence(signal_server) < 0 ){
+			SNPRINTF(msg,sizeof(msg))_("server process PID %d is stale or could not be safely signalled\\n"),
+				serverpid );
+		} else {
+			SNPRINTF(msg,sizeof(msg))_("kill server process PID %d with %s\\n"),
+				serverpid, Sigstr(signal_server) );
 		}
+		Write_fd_str(*sock,msg);
+	} else {
+		serverpid = 0;
 	}
 
 	switch( action ){
@@ -534,18 +585,16 @@ void Do_queue_control( char *user, int action, int *sock,
 			goto error;
 		}
 		serverpid = 0;
-		if( signal_server && (fd = Checkread( Queue_lock_file_DYN, &statb ) ) >= 0 ){
-			serverpid = Read_pid( fd, (char *)0, 0 );
-			close( fd );
-			if( serverpid == 0 || kill( serverpid, signal_server ) ){
-				serverpid = 0;
-			} else {
-				SNPRINTF(msg,sizeof(msg))_(
-				"WARNING: the main load balance server may have exited before\n"
-				"it could be informed that there were new jobs.\n"
-                "Please use 'lpc start %s' to start the server\n"),
+		if( signal_server && lpd_queue_owner_read_pid(&serverpid) == 0 ){
+			if( lpd_queue_owner_signal_sequence(signal_server) == 0 ){
+				SNPRINTF(msg,sizeof(msg))_( 
+				"WARNING: the main load balance server may have exited before\\n"
+				"it could be informed that there were new jobs.\\n"
+                "Please use 'lpc start %s' to start the server\\n"), 
 					Server_queue_name_DYN );
 				Write_fd_str(*sock,msg);
+			} else {
+				serverpid = 0;
 			}
 		}
 	}

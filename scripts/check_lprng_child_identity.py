@@ -5,6 +5,10 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "trunk/user/LPRng/src/src/common/child.c"
 HEADER = ROOT / "trunk/user/LPRng/src/src/include/lpd_child_identity_policy.h"
 TEST = ROOT / "trunk/user/LPRng/src/src/tests/lpd_child_identity_policy.c"
+PIDFILE_HEADER = ROOT / "trunk/user/shared/src/process_pidfile.h"
+PIDFILE_SOURCE = ROOT / "trunk/user/shared/src/process_pidfile.c"
+PIDFILE_TEST = ROOT / "trunk/user/shared/src/tests/process_pidfile.c"
+CONTROL = ROOT / "trunk/user/LPRng/src/src/common/lpd_control.c"
 
 
 def require(condition, message):
@@ -29,6 +33,10 @@ def body(source, signature):
 source = SOURCE.read_text()
 header = HEADER.read_text()
 test = TEST.read_text()
+pidfile_header = PIDFILE_HEADER.read_text()
+pidfile_source = PIDFILE_SOURCE.read_text()
+pidfile_test = PIDFILE_TEST.read_text()
+control = CONTROL.read_text()
 
 require('#include "lpd_child_identity_policy.h"' in source and
         "#include <process_io_retry_policy.h>" in source,
@@ -106,5 +114,40 @@ for marker in ("test_stat_parser_handles_parentheses_and_binds_pid",
                "test_identity_classification_is_fail_closed",
                "test_current_proc_stat_is_parseable"):
     require(marker in test, "child PID-generation regression must retain " + marker)
+
+
+# Queue-control signalling must consume the PID+start_time queue-lock record.
+require("process_pidfile_signal_group" in pidfile_header and
+        "process_pidfile_signal_dispatch" in pidfile_header,
+        "shared PID-file API must expose process-group delivery")
+signal_target = body(pidfile_source, "process_pidfile_signal_target(")
+require("process_pidfile_read(path, &pid, &start_time)" in signal_target and
+        "process_identity_validate(process_name, &snapshot.items[i])" in signal_target and
+        "process_pidfile_signal_dispatch(" in signal_target,
+        "process and process-group signals must share PID-generation validation")
+require("test_process_pidfile_signal_dispatch_preserves_target_type" in pidfile_test and
+        "fake_group_signal" in pidfile_test and "fake_process_signal" in pidfile_test,
+        "process-group dispatch must have deterministic regression coverage")
+
+require('#include <process_pidfile.h>' in control,
+        "LPRng queue control must use the shared PID-generation API")
+read_owner = body(control, "lpd_queue_owner_read_pid(")
+signal_owner = body(control, "lpd_queue_owner_signal(")
+signal_sequence = body(control, "lpd_queue_owner_signal_sequence(")
+require('process_pidfile_read_identity(path, "lpd", &identity)' in read_owner and
+        "Make_pathname(Spool_dir_DYN, Queue_lock_file_DYN)" in read_owner,
+        "queue-control owner lookup must bind the lock file to an lpd identity")
+require('process_pidfile_signal_group(path, "lpd", sig)' in signal_owner and
+        'process_pidfile_signal(path, "lpd", sig)' in signal_owner,
+        "group and process signals must independently revalidate the lock owner")
+require("lpd_queue_owner_signal(1, signal_server)" in signal_sequence and
+        "lpd_queue_owner_signal(0, SIGHUP)" in signal_sequence and
+        "lpd_queue_owner_signal(0, SIGQUIT)" in signal_sequence,
+        "queue-control must retain group and process signal sequence")
+queue_control = body(control, "void Do_queue_control(")
+require("lpd_queue_owner_signal_sequence(signal_server)" in queue_control and
+        "Read_pid(" not in queue_control and "killpg(" not in queue_control and
+        "kill( serverpid," not in queue_control,
+        "Do_queue_control must not signal an unvalidated PID read from disk")
 
 print("LPRng child PID-generation and signal-fencing contract: PASS")
