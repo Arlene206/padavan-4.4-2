@@ -9,6 +9,7 @@ TEST = (SRC / "tests/dhcp_lease_policy.c").read_text()
 LAN = (SRC / "net_lan.c").read_text()
 WAN = (SRC / "net_wan.c").read_text()
 ENDPOINT = (SRC / "wan_ipv4_endpoint_policy.h").read_text()
+DHCP_CLIENT = (ROOT / "trunk/user/busybox/busybox-1.24.x/networking/udhcp/dhcpc.c").read_text()
 
 
 def body(source: str, signature: str) -> str:
@@ -75,6 +76,20 @@ def main() -> None:
 
     assert "test_dhcp_gateway_options_require_unicast_next_hops" in TEST
     assert "192.0.2.1 224.0.0.1" in TEST
+
+
+    # RFC 3442 requires classless option 121 before Router (3) and option 33.
+    request_builder = compact(body(DHCP_CLIENT, "static void add_client_options("))
+    assert "#define DHCP_OPTION_CLASSLESS_STATIC_ROUTES    0x79U" in DHCP_CLIENT
+    assert "#define DHCP_OPTION_MS_CLASSLESS_STATIC_ROUTES 0xf9U" in DHCP_CLIENT
+    classless_121 = "packet->options[end+OPT_DATA+len]=DHCP_OPTION_CLASSLESS_STATIC_ROUTES;"
+    classless_249 = "packet->options[end+OPT_DATA+len]=DHCP_OPTION_MS_CLASSLESS_STATIC_ROUTES;"
+    normal_loop = "for(i=1;i<DHCP_END;i++)"
+    assert classless_121 in request_builder
+    assert classless_249 in request_builder
+    assert request_builder.index(classless_121) < request_builder.index(classless_249) < request_builder.index(normal_loop)
+    assert "i==DHCP_OPTION_CLASSLESS_STATIC_ROUTES||i==DHCP_OPTION_MS_CLASSLESS_STATIC_ROUTES" in request_builder
+    print("DHCP classless-route PRL ordering (121 before Router/33): PASS")
     print("DHCP Router, RFC3442/249 and option-33 gateways require usable unicast next hops: PASS")
 
 

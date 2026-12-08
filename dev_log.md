@@ -1,3 +1,12 @@
+## 2026-12-08 — Order DHCP classless routes before Router in the PRL
+
+- Parent main: `fea268cd566b02a4fecc79d979750f6cdc883b65`. RFC 3442 requires a client supporting option 121 to place it before Router option 3 and legacy Static Routes option 33 in the Parameter Request List. BusyBox previously generated the PRL by ascending option number, so Router 3 was requested before option 121 even after the LAN launcher began requesting `-O121`.
+- Updated BusyBox `udhcp/dhcpc.c:add_client_options()` to emit requested option 121 first, Microsoft compatibility option 249 second, and all remaining requested options in their existing numeric order. The generic loop explicitly skips 121/249 to avoid duplicates. Router and option-33 requests remain enabled.
+- Extended `scripts/check_dhcp_gateway_unicast.py` to inspect the actual BusyBox request builder and enforce the option-code definitions, required ordering, and duplicate-skip contract. This checker is run by the WAN route status workflow. No local checkout/compiler is available; exact-SHA CI is required.
+- Exact HTTPD #47987825425, AI handoff #47987825455, and workflow-size guard #47987825422 PASS on checker SHA `fea268cd566b02a4fecc79d979750f6cdc883b65`. Production SHA `72d18d6b59b4583ac82a4f7f7bc81269470bc4b1` has WAN DHCP #47987366205 and WAN route #47987366368 PASS; XY-C1 #47987366209 was still IN_PROGRESS at Build (TRX/artifact pending). This BusyBox production change requires fresh exact-head WAN route and XY-C1 validation.
+- Scope boundary: LAN DHCP now requests classless options and honors their effective default gateway, but does not yet install all non-default RFC 3442 classless routes. That remains a separate lifecycle/route-ownership task. Physical-router L4 remains NOT VERIFIED.
+
+---
 ## 2026-12-08 — Simplify HTTPD LAN DHCP launcher extraction boundary
 
 - Parent checker commit: a50e34940f0950cca342fd726d476171194a495d. Review of the generated inline Python identified that its quoted newline boundary was encoded as a literal backslash+n, not a Python newline escape; it would not match the C source's actual next-function boundary.

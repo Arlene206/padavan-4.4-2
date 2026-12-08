@@ -37,6 +37,10 @@
 #include <linux/filter.h>
 #include <linux/if_packet.h>
 
+/* DHCP option codes used to order the Parameter Request List. */
+#define DHCP_OPTION_CLASSLESS_STATIC_ROUTES    0x79U
+#define DHCP_OPTION_MS_CLASSLESS_STATIC_ROUTES 0xf9U
+
 #ifndef PACKET_AUXDATA
 # define PACKET_AUXDATA 8
 struct tpacket_auxdata {
@@ -746,7 +750,27 @@ static void add_client_options(struct dhcp_packet *packet)
 	 * No bounds checking because it goes towards the head of the packet. */
 	end = udhcp_end_option(packet->options);
 	len = 0;
+	/*
+	 * RFC 3442 requires option 121 to precede Router (3) and
+	 * Static Routes (33) in the Parameter Request List.
+	 */
+	if (client_config.opt_mask[DHCP_OPTION_CLASSLESS_STATIC_ROUTES >> 3] &
+	    (1 << (DHCP_OPTION_CLASSLESS_STATIC_ROUTES & 7U))) {
+		packet->options[end + OPT_DATA + len] =
+			DHCP_OPTION_CLASSLESS_STATIC_ROUTES;
+		len++;
+	}
+	/* Keep the Microsoft compatibility fallback ahead of Router too. */
+	if (client_config.opt_mask[DHCP_OPTION_MS_CLASSLESS_STATIC_ROUTES >> 3] &
+	    (1 << (DHCP_OPTION_MS_CLASSLESS_STATIC_ROUTES & 7U))) {
+		packet->options[end + OPT_DATA + len] =
+			DHCP_OPTION_MS_CLASSLESS_STATIC_ROUTES;
+		len++;
+	}
 	for (i = 1; i < DHCP_END; i++) {
+		if (i == DHCP_OPTION_CLASSLESS_STATIC_ROUTES ||
+		    i == DHCP_OPTION_MS_CLASSLESS_STATIC_ROUTES)
+			continue;
 		if (client_config.opt_mask[i >> 3] & (1 << (i & 7))) {
 			packet->options[end + OPT_DATA + len] = i;
 			len++;
