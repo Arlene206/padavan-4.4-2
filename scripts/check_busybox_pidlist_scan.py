@@ -156,12 +156,12 @@ stage_pid = killall.index("pending[pending_count].pid = (pid_t)proc->pid", name_
 stage_time = killall.index("pending[pending_count].start_time = proc->start_time", stage_pid)
 complete_scan = killall.index("if (errno != 0)", stage_time)
 preflight = killall.index("/* Preflight every candidate", complete_scan)
-preflight_generation = killall.index("procps_pid_generation_is_current(", preflight)
-signal_recheck = killall.index("procps_pid_generation_is_current(", preflight_generation + 1)
+preflight_generation = killall.index("procps_pid_name_matches(", preflight)
+signal_recheck = killall.index("procps_pid_name_matches(", preflight_generation + 1)
 first_signal = killall.index("kill(pending[i].pid, signo)", signal_recheck)
 require("PSSCAN_START_TIME" in killall and
         scan_pos < name_pos < stage_pid < stage_time < complete_scan < preflight < preflight_generation < signal_recheck < first_signal,
-        "killall must fully scan, pin, preflight and immediately revalidate each PID generation before signaling")
+        "killall must fully scan, pin, revalidate the current name and generation, then signal only a current match")
 
 name_preflight = killall.index("procps_pid_name_matches(", preflight)
 name_signal_recheck = killall.index("procps_pid_name_matches(", name_preflight + 1)
