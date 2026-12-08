@@ -1,3 +1,12 @@
+## 2026-12-08 — Restore required handoff checkpoint contract
+
+- Base main: `e31b33ee9ef87e84e69761731ae2e2bcc12eca34`. This is a documentation-only validation correction; no firmware source changed.
+- Exact-head AI handoff documentation run #48001210503 failed in `scripts/check_ai_handoff_docs.py` because the compact handoff omitted the mandatory checkpoint heading and exact required sentence, and also lacked required canonical section headings / the cross-session execution mandate. Restored those contract elements while keeping the checkpoint focused on the static IPTV gateway initialization fix.
+- The handoff now distinguishes the source baseline from later documentation commits, retains the frozen-backup/PR constraints, and gives the next GPT an exact action: fetch current main and inspect its exact-head push Actions before closing the static-IPTV slice.
+- Run #48001210503 is a push run for `e31b33ee9ef87e84e69761731ae2e2bcc12eca34`; this follow-up requires a fresh exact-head AI handoff validation. No local checkout was available. L3 and L4 remain NOT VERIFIED.
+
+---
+
 ## 2026-12-08 — Read and validate static IPTV gateway before use
 
 - Base main: `00c3958e6ff5180334e966c314ed8ff356ee76f9`; this commit fixes a real uninitialized-read defect in `trunk/user/rc/src/net_wan.c:launch_viptv_wan()`. The strict static IPTV gateway validator received `viptv_gate_setting` before its checked NVRAM copy, so it read uninitialized stack bytes.
