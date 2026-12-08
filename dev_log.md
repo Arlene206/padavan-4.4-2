@@ -1,3 +1,11 @@
+## 2026-12-08 — Rebuild malformed SQM stop test tail
+
+- Base main SHA: `8d97dc7b6ffff72b07f5dd170741a77c24955712`; result: THIS COMMIT. Path: `trunk/user/sqm-qos/tests/stop_status.sh`.
+- Exact SQM lifecycle run #47965186967 failed its shell syntax gate at line 162. The committed fixture still contained one split grep quote and a duplicated script-traversal block; this commit reconstructs the entire suffix after the IFACE status assertion, leaves exactly one complete SCRIPT traversal test, and checks both invalid paths for no shaper execution.
+- No product source changed. Exact-head Actions pending after push. AI docs #47965186866 passed on parent; Process inventory #47965186974 was in progress. SQM product source SHA `1a3ba04` remains L3 VERIFIED by #47962816664 (Build/TRX/artifact PASS); L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-08 — Make SQM interface traversal assertion effective
 
 - Base main SHA: `75fa52fdcf606c97cdd78107e957ba5b62f8426a`; result: THIS COMMIT. Path: `trunk/user/sqm-qos/tests/stop_status.sh`.

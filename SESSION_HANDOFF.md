@@ -1,7 +1,7 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Main before the final SQM negative-case assertion correction: `75fa52fdcf606c97cdd78107e957ba5b62f8426a`. That commit repaired the unterminated `stop_status.sh` test and added the missing real validation-helper fixture to `run_status.sh`. Review then found the path-like IFACE test truncated its event log after invoking `stop-sqm`, making the no-shaper assertion vacuous. This follow-up moves log isolation before the invocation. Exact push Actions for `75fa52f` were still running at last observation (#47965090742 SQM lifecycle, #47965090606 Process inventory/lifecycle, #47965090633 AI handoff docs, #47965090653 XY-C1 host validation); current-head runs after this correction are authoritative. No production source changed. SQM production baseline `1a3ba04` remains L3 VERIFIED by #47962816664 (Build, TRX and artifact all passed).
+- Main before the latest SQM test-syntax repair: `8d97dc7b6ffff72b07f5dd170741a77c24955712`. Exact SQM lifecycle run #47965186967 failed `sh -n` at stop_status.sh line 162: inspection found a residual split grep quote and duplicated traversal-test tail despite the previous fixture rewrite. This commit reconstructs the entire IFACE/SCRIPT negative-test suffix and drops the malformed duplicate tail. AI handoff docs #47965186866 passed on 8d97dc; Process inventory #47965186974 was still running at last poll. No production code changed. SQM production baseline `1a3ba04` retains L3 PASS #47962816664 (Build, TRX, artifact); physical-router L4 NOT VERIFIED.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Do not modify it. Legacy PR #1 remains closed and unmerged.
 - Develop on `main` only. Create every blob and one complete Git tree before one commit; update the ref with `force:false` and an exact `expected_sha`. Concurrent sessions may move main, so refresh before every write.
 - This continuation used GitHub Git/Actions APIs and a local GNU89/ASan/UBSan build of the standalone USB modeswitch argument-policy regression. The full usb_modeswitch binary and MIPS firmware were not built; no physical router was tested.
@@ -71,9 +71,9 @@ Other exact-SHA checks on `8328f8a5c234a4c4da9bea37281ede54ae34821f`: workflow f
 
 ## Exact first action for the next GPT
 
-1. Inspect the exact-head push Actions triggered by the final SQM test-fixture correction. Confirm shell syntax, state-marker cleanup, interface/script traversal rejection, and the Process inventory SQM state/idempotent-stop regression all pass. The earlier #47965090742 / #47965090606 runs are on parent `75fa52f` and cannot substitute for the new head. Inspect the first causal log if any current-head run fails.
-2. Confirm the AI handoff documentation contract passes on the exact current main SHA; the preceding #47965090633 run is also parent-SHA evidence only.
-3. After these fixtures are green, resume the highest-priority distinct stability item in `REFACTOR_ROADMAP.md`. Avoid repeating the SQM production slice and previously completed PID 1, Entware/Optware, USB modeswitch, BusyBox tar, ZeroTier, AdGuardHome, Samba, NFS, DHCPv6 and AliDDNS work. Keep backup frozen and physical-router L4 NOT VERIFIED.
+1. Inspect exact-head push Actions after the SQM test-syntax repair. Confirm the complete SQM lifecycle workflow passes shell syntax and all functional regressions, especially the valid state-marker cleanup test and both invalid IFACE/SCRIPT no-shaper/no-source tests. Also confirm Process inventory SQM run.sh state/idempotent-stop regression passes. Diagnose the first causal log if not.
+2. Confirm Process inventory/lifecycle and XY-C1 host checks for the current SHA. A target firmware rebuild is not required for this test-only repair; production source baseline `1a3ba04` already has exact L3 Build/TRX/artifact PASS in #47962816664. Confirm AI handoff docs #47965186866 passed on parent 8d97dc and the new current-head docs run passes.
+3. Once gates are green, continue the next distinct P1 stability item in the roadmap (network/wireless/router-state consistency or a caller-backed service lifecycle failure). Avoid redoing completed SQM/identity/storage slices. Frozen backup unchanged; physical-router L4 NOT VERIFIED.
 
 
 # Cross-session execution mandate
