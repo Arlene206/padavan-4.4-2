@@ -423,6 +423,7 @@ pid_t* FAST_FUNC find_pid_by_name(const char *procName)
 	 * start_time while changing comm/argv. Stage the generation so we can
 	 * re-read the name predicate before returning a PID to callers.
 	 */
+	errno = 0;
 	while ((p = procps_scan(p,
 			PSSCAN_PID|PSSCAN_COMM|PSSCAN_ARGVN|PSSCAN_START_TIME))) {
 		if (procps_status_matches_name(p, procName)) {

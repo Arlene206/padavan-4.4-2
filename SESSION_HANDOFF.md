@@ -2,25 +2,16 @@
 
 ## Current repository state
 
-- Live main at slice start: `2027da3885c9903d4ae5e23a8692a56e361578f6`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- BusyBox `find_pid_by_name()` stages PID/start_time, completes procps enumeration and revalidates candidates before returning PIDs. The shared PID-list wrapper now uses the same generation-validated `process_inventory_scan()`; its dedicated shared-procps exact-head run #48185550146 passed on parent `a248318`.
-- LPRng EPERM-aware PID liveness fix is committed at `2027da3885c9903d4ae5e23a8692a56e361578f6`. LPRng #48185774145 passed its existing GNU89/ASan/UBSan steps through the status-file contract at last poll; the new PID-probe test/checker steps were still pending.
-- XY-C1 #48185774191, Process inventory #48185774151 and several independent exact-head checks were in progress at last poll. Build/TRX/artifact and firmware L3 are not yet verified.
-- Parent Crond run #48185550011 failed only because its static checker still expected the removed one-pass `comm_match()` implementation in `pids.c`; all runtime C and shell regressions in that run passed. This slice updates the checker to validate the delegated inventory contract without weakening zombie or argv checks.
-- Physical-router L4 remains NOT VERIFIED.
+- Live main at errno-fence slice start: d71587f9d6c6a76191cde8d719086a73dc1fd9c2. Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains unchanged at 72f4f157a084f8184b9597ca5bf334b8080e5807.
+- BusyBox find_pid_by_name() now stages PID/start_time and revalidates each candidate after the full procps_scan. This follow-up clears errno immediately before enumeration so a stale caller errno cannot be misclassified as a scan failure at EOF.
+- Shared pids.c now also delegates find_pid_by_name() to process_inventory_scan(), preserving the sentinel-terminated PID-list API.
+- Exact-head tests for this errno-reset addition are pending. Firmware L3 and physical-router L4 remain NOT VERIFIED.
 
-## Active task — Correct LPRng queue PID liveness classification
+## Active task — Fence BusyBox PID-list enumeration against stale errno
 
-- Parent main: `a24831885761ccbdab90da988ff9ba0a8b2566b7`. `getqueue.c` used `kill(pid, 0) == 0` as a Boolean in job, destination and server status checks. POSIX `EPERM` means the process exists but is not signalable; treating it as absent can misreport active jobs. Negative PID values also address process groups, not one server process.
-- A shared policy now accepts only positive PIDs and treats success or `EPERM` as alive. The production wrapper captures probe errno and restores the caller's errno; all three status paths use it.
-- Added GNU89/ASan/UBSan regression cases plus a source contract. Exact-head LPRng Actions and XY-C1 Build/TRX/artifact are the next checks. No router L4 claim.
-
-## Active task — Route shared find_pid_by_name through process_inventory_scan
-
-- Parent main: 957d6711d713cfa6280183d223e3d9de46111dbe. The shared duplicate previously returned PID-only candidates from one procps_scan() pass, risking stale results when a process execs between enumeration and return.
-- The wrapper now consumes process_inventory_scan() snapshots, which include PID-generation and comm/argv validation. It converts the complete validated snapshot to the legacy zero-terminated PID array; UNKNOWN or inconsistent scans return NULL atomically.
-- Empty procName retains the legacy allocated empty list; NULL remains NULL. Overflow and allocation failures set explicit errno. The shared procps source checker and workflow now include process_inventory.c/.h as dependencies.
-- Next: verify exact-head shared-pids GNU89/ASan/UBSan and source contract, then Process inventory host regression and XY-C1 build evidence for the BusyBox and shared-library changes.
+- Parent main: d71587f9d6c6a76191cde8d719086a73dc1fd9c2. Reset errno to zero immediately before the initial procps_scan loop; the loop uses errno to distinguish normal EOF from a directory/read failure.
+- The source checker now requires this reset to occur before enumeration, alongside PID/start_time staging, full-scan completion and candidate revalidation.
+- Next: inspect exact-head BusyBox procps/Process inventory/XY-C1 Actions, diagnose any failure from logs, and continue independent process-lifecycle review while builds are pending.
 
 
 ## Active task — Validate PoPToP signal-pipe descriptor setup
@@ -381,6 +372,6 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 Recover once, then continue the same authorized engineering task across conversations. Use one atomic main commit per logical slice: create all blobs, one complete tree and one commit, then update main with a non-forced expected-SHA compare-and-swap. Inspect exact-head Actions, continue independent tasks while checks are pending, and finish a safe slice before context exhaustion. Before context exhaustion, leave an accurate first action and verification record. Do not ask the user what to do next.
 ## Exact first action for the next GPT
 
-1. Validate the exact-head Crond lifecycle contract after the checker migration; if it fails, inspect the precise failing step and logs.
-2. Poll LPRng run #48185774145 and XY-C1/Process on the exact current main SHA. Require Build, TRX and artifact PASS together before recording firmware L3.
-3. Continue independent process/lifecycle fixes while Actions are pending; preserve the frozen backup and use complete-tree commits with non-forced expected-SHA updates. Physical-router L4 remains NOT VERIFIED.
+1. Refresh refs/heads/main; inspect exact-head BusyBox procps regression for the find_pid_by_name errno-reset assertion and all sanitizer/source-contract steps.
+2. Poll Process inventory and XY-C1 for the same SHA. Require Build XY-C1, TRX verification and artifact upload PASS on one SHA before any firmware L3 claim.
+3. Continue the next source-backed process/lifecycle issue while Actions are pending; preserve frozen backup and publish complete Git trees with non-forced expected-SHA updates. Physical-router L4 remains NOT VERIFIED.

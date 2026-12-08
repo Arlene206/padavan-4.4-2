@@ -1,3 +1,11 @@
+## 2026-12-08 — Reset errno before BusyBox PID enumeration
+
+- Parent main: d71587f9d6c6a76191cde8d719086a73dc1fd9c2. find_pid_by_name() now stages PID/start_time and revalidates candidates after the full procps_scan, but its EOF/error check also depends on errno.
+- Added an explicit errno=0 immediately before enumeration so a stale errno inherited from a previous caller operation cannot turn normal end-of-directory into a false NULL/error result.
+- Extended the source contract to require the reset precede the scan loop. Exact-head host/Process/XY-C1 Actions pending; no firmware L3 or physical-router L4 claim.
+
+---
+
 ## 2026-12-08 — Align Crond lifecycle checker with shared process inventory
 
 - Parent main: `2027da3885c9903d4ae5e23a8692a56e361578f6`. Crond run #48185550011 passed its GNU89/ASan/UBSan policy binaries, lifecycle-lock regression and crontab shell tests, then failed the source checker at the obsolete assertion that `pids.c` still contains `comm_match(p, procName)`.
