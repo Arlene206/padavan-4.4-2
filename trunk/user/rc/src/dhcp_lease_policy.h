@@ -899,6 +899,8 @@ dhcp_lease_mtu_should_reapply(int previous_mtu, int previous_known,
 
 /* Route options are parsed as data, never as shell commands. Bound their size
  * and alphabet before storing them for the route-table parser. */
+#define DHCP_LEASE_ROUTE_TEXT_MAX 2048U
+
 static inline int
 dhcp_lease_route_text_is_safe(const char *value)
 {
@@ -908,7 +910,7 @@ dhcp_lease_route_text_is_safe(const char *value)
 	if (!p)
 		return 0;
 	length = strlen(value);
-	if (length > 2048)
+	if (length > DHCP_LEASE_ROUTE_TEXT_MAX)
 		return 0;
 
 	for (; *p; ++p) {

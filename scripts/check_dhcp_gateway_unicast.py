@@ -48,9 +48,11 @@ def main() -> None:
     assert "!dhcp_lease_ipv4_gateway_is_valid(gateway)" in classless
     normalizer = compact(body(POLICY, "dhcp_lease_route_destination_normalize("))
     assert "network.s_addr=htonl(ntohl(network.s_addr)&mask);" in normalizer
+    assert "DHCP_LEASE_ROUTE_TEXT_MAX 2048U" in POLICY
+    assert "length>DHCP_LEASE_ROUTE_TEXT_MAX" in compact(POLICY)
     assert "inet_ntop(AF_INET,&network,destination,destination_size)" in normalizer
 
-    transaction = compact(body(POLICY, "dhcp_lease_bound_apply("))
+    transaction = compact(body(POLICY, "static inline int\ndhcp_lease_bound_apply("))
     preflight = transaction.index(
         'if(new_gateway[0]&&strcmp(new_gateway,"0.0.0.0")!=0&&!dhcp_lease_ipv4_gateway_is_valid(new_gateway))'
     )

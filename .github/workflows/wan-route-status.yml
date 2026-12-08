@@ -1217,7 +1217,9 @@ jobs:
           
           dynamic = body(wan, "control_dhcp_routes(char *owner,")
           assert "static int\ncontrol_dhcp_routes(" in wan
-          assert dynamic.count("route_status_accumulate(status, route_status)") == 2
+          # Three error paths are accumulated: legacy add, classless normalization,
+# and classless add. The normalization path is independently status-checked.
+assert dynamic.count("route_status_accumulate(status, route_status)") == 3
           assert dynamic.count("strdup(") == 2
           assert dynamic.count("status = route_status_accumulate(status, ENOMEM);") == 2
           assert dynamic.count("route_status = dhcp_route_add_owned(") == 2

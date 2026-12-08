@@ -2300,7 +2300,7 @@ full_restart_lan(void)
 	int api_result, saved_errno;
 	int log_remote_api_result, log_remote_saved_errno, log_remote_status;
 	char *log_remote_nvram_value = NULL;
-	char log_remote_address[NVRAM_MAX_VALUE_LEN + 1];
+	char log_remote_address[DHCP_LEASE_ROUTE_TEXT_MAX + 1];
 	int dnsmasq_lock, dnsmasq_lock_errno, release_status;
 	int dnsmasq_status, dnsmasq_start_status, vpn_status;
 	int lan_start_status, wait_status;
@@ -2955,9 +2955,9 @@ struct lan_dhcp_deconfig_state {
 	char previous_dns[256];
 	char previous_wins[256];
 	char previous_lease[16];
-	char previous_routes[NVRAM_MAX_VALUE_LEN + 1];
-	char previous_routes_rfc[NVRAM_MAX_VALUE_LEN + 1];
-	char previous_routes_ms[NVRAM_MAX_VALUE_LEN + 1];
+	char previous_routes[DHCP_LEASE_ROUTE_TEXT_MAX + 1];
+	char previous_routes_rfc[DHCP_LEASE_ROUTE_TEXT_MAX + 1];
+	char previous_routes_ms[DHCP_LEASE_ROUTE_TEXT_MAX + 1];
 };
 
 static int
@@ -3575,7 +3575,7 @@ lan_dhcp_nvram_state_publish(const struct dhcp_lease_nvram_value *values,
 			     size_t count, int *rollback_status)
 {
 	struct nvram_transaction transaction;
-	char current_text[10][NVRAM_MAX_VALUE_LEN + 1];
+	char current_text[10][DHCP_LEASE_ROUTE_TEXT_MAX + 1];
 	const char *current_values[10];
 	int status, end_status, recovery_status, recovery_detail = 0;
 	int publish_attempted = 0, publish_rollback_status = 0;
@@ -3640,9 +3640,9 @@ struct lan_dhcp_bound_nvram_state {
 	char previous_wins[256];
 	char previous_lease[16];
 	char configured_netmask[16];
-	char previous_routes[NVRAM_MAX_VALUE_LEN + 1];
-	char previous_routes_rfc[NVRAM_MAX_VALUE_LEN + 1];
-	char previous_routes_ms[NVRAM_MAX_VALUE_LEN + 1];
+	char previous_routes[DHCP_LEASE_ROUTE_TEXT_MAX + 1];
+	char previous_routes_rfc[DHCP_LEASE_ROUTE_TEXT_MAX + 1];
+	char previous_routes_ms[DHCP_LEASE_ROUTE_TEXT_MAX + 1];
 };
 
 static int
