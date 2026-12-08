@@ -3,7 +3,7 @@
 - Parent main: `328d0c3165cc74977b7aedae4fc2c8f2bc2eb6d7`. `zerotier_import_planet_file()` captured an MD5 digest for the uploaded file and checked that the source pathname still matched after `cp`, but did not hash the private `planet.new` file. A same-inode writer could transiently change the source during the copy and restore the original bytes before the post-copy source check; the private copy could then contain torn bytes while the original source digest appeared unchanged.
 - Added a digest check of the private stage against the initial source digest immediately after `cp` and before Base64 encoding or publication. A missing/unreadable stage or any byte mismatch aborts through the existing rollback/cleanup path.
 - Added a caller regression that deterministically substitutes a same-length torn stage while restoring the source inode and bytes before the source post-copy check. It requires the import to fail, preserve the original upload, last-good planet file and NVRAM value, and remove the private stage. Extended the lifecycle source checker to pin both the digest comparison and its ordering before encoding.
-- ZeroTier lifecycle and XY-C1 actions are triggered by these package paths; exact-head shell/contract and Build/TRX/artifact results are pending at commit creation. No local full shell suite or firmware build is claimed; physical-router L4 remains NOT VERIFIED.
+- Exact-head ZeroTier lifecycle #48007624639 PASS (shell syntax, caller regression and source contracts). XY-C1 #48007624663 is still pending Build/TRX/artifact. AI handoff #48007624870 exposed a roadmap 128 KiB overflow (131,215 bytes); this checkpoint compresses verbose dashboard rows and restores byte headroom. No local firmware build or physical-router L4 claim.
 
 ---
 
