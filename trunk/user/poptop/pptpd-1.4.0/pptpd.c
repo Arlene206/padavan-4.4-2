@@ -42,6 +42,7 @@
 #include "defaults.h"
 #include "compat.h"
 #include "pptpmanager.h"
+#include "pptpd_pidfile_policy.h"
 
 #ifdef CONFIG_NETtel
 #include <linux/ledman.h>
@@ -74,7 +75,7 @@ static void processIPStr(int type, char *ipstr);
 static void my_daemon(int argc, char **argv);
 #endif
 
-static void log_pid(char *pid_file);
+static int log_pid(const char *pid_file);
 static char *lookup(char *);
 
 #ifdef BCRELAY
@@ -418,6 +419,7 @@ int main(int argc, char **argv)
                 }
                 if (daemon(0, 0) == -1) {
                         syslog_perror("daemon");
+                        return 1;
                 }
                 /* returns to child only */
                 /* pid will have changed */
@@ -457,7 +459,12 @@ int main(int argc, char **argv)
         ledman_cmd(LEDMAN_CMD_ON, LEDMAN_VPN);
 #endif
         /* after we have our final pid... */
-        log_pid(pid_file);
+        if (log_pid(pid_file) != 0) {
+                int saved_errno = errno ? errno : EIO;
+                syslog(LOG_ERR, "PPTPD: refusing to serve without a valid pidfile (%s): %s",
+                       pid_file ? pid_file : "(null)", strerror(saved_errno));
+                return 1;
+        }
 
         /* manage connections until SIGTERM */
         pptp_manager(argc, argv);
@@ -473,18 +480,36 @@ int main(int argc, char **argv)
         return 0;
 }
 
-static void log_pid(char *pid_file) {
-        FILE    *f;
-        pid_t   pid;
+static int log_pid(const char *pid_file) {
+        int fd;
+        int saved_errno;
 
-        pid = getpid();
-        if ((f = fopen(pid_file, "w")) == NULL) {
-                syslog(LOG_ERR, "PPTPD: failed to open(%s), errno=%d\n",
-                        pid_file, errno);
-                return;
+        if (pid_file == NULL || pid_file[0] == '\0') {
+                errno = EINVAL;
+                return -1;
         }
-        fprintf(f, "%d\n", pid);
-        fclose(f);
+
+        /* Validate the opened descriptor before truncating any existing file. */
+        fd = open(pid_file,
+                  O_WRONLY | O_CREAT | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC,
+                  0644);
+        if (fd < 0)
+                return -1;
+        if (pptpd_pidfile_fd_is_safe(fd, geteuid()) != 0) {
+                saved_errno = errno ? errno : EIO;
+                close(fd);
+                errno = saved_errno;
+                return -1;
+        }
+        if (pptpd_pidfile_write_record(fd, getpid()) != 0) {
+                saved_errno = errno ? errno : EIO;
+                close(fd);
+                errno = saved_errno;
+                return -1;
+        }
+        if (close(fd) != 0)
+                return -1;
+        return 0;
 }
 
 #ifndef HAVE_DAEMON
