@@ -563,6 +563,27 @@ static int do_stop(void)
 	return killed;
 }
 
+
+/* Return only a candidate whose original process generation still exists. */
+static struct pid_list *find_current_proc(void)
+{
+	struct pid_list *p;
+	int generation_status, result;
+
+	for (p = G.found_procs; p; p = p->next) {
+		generation_status = procps_pid_generation_is_current(
+			(unsigned int)p->pid, p->start_time);
+		result = start_stop_daemon_pid_generation_result(
+			generation_status, errno);
+		if (result > 0)
+			return p;
+		if (result < 0)
+			bb_perror_msg_and_die("cannot verify process %u before start",
+			                      (unsigned)p->pid);
+	}
+	return NULL;
+}
+
 #if ENABLE_FEATURE_START_STOP_DAEMON_LONG_OPTIONS
 static const char start_stop_daemon_longopts[] ALIGN1 =
 	"stop\0"         No_argument       "K"
@@ -596,6 +617,7 @@ int start_stop_daemon_main(int argc UNUSED_PARAM, char **argv)
 	char *signame;
 	char *startas;
 	char *chuid;
+	struct pid_list *already_running;
 #ifdef OLDER_VERSION_OF_X
 	struct stat execstat;
 #endif
@@ -660,9 +682,11 @@ int start_stop_daemon_main(int argc UNUSED_PARAM, char **argv)
 		return (opt & OPT_OKNODO) ? 0 : (i <= 0);
 	}
 
-	if (G.found_procs) {
+	already_running = find_current_proc();
+	if (already_running) {
 		if (!QUIET)
-			printf("%s is already running\n%u\n", execname, (unsigned)G.found_procs->pid);
+			printf("%s is already running\n%u\n", execname,
+			       (unsigned)already_running->pid);
 		return !(opt & OPT_OKNODO);
 	}
 

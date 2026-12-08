@@ -29,10 +29,30 @@ static void test_generation_error_classification(void)
 	assert(start_stop_daemon_pid_generation_result(-2, EAGAIN) == -1);
 }
 
+static void test_generation_result_clears_expected_races(void)
+{
+	errno = EAGAIN;
+	assert(start_stop_daemon_pid_generation_result(-1, EAGAIN) == 0);
+	assert(errno == 0);
+
+	errno = EIO;
+	assert(start_stop_daemon_pid_generation_result(0, 0) == 0);
+	assert(errno == 0);
+
+	errno = EIO;
+	assert(start_stop_daemon_pid_generation_result(1, 0) == 1);
+	assert(errno == 0);
+
+	errno = 0;
+	assert(start_stop_daemon_pid_generation_result(-1, 0) == -1);
+	assert(errno == EIO);
+}
+
 int main(void)
 {
 	test_metadata_error_classification();
 	test_generation_error_classification();
+	test_generation_result_clears_expected_races();
 	puts("BusyBox start-stop-daemon PID identity policy regression: PASS");
 	return 0;
 }

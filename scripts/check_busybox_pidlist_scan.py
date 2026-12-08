@@ -541,4 +541,34 @@ require("start_stop_daemon_pid_policy.c" in WORKFLOW and
         "check_busybox_pidlist_scan.py" in WORKFLOW,
         "BusyBox workflow must compile PID identity regression and run source contract")
 
+
+start_stop_lookup = body(START_STOP_DAEMON, "static struct pid_list *find_current_proc(")
+lookup_recheck = start_stop_lookup.index("procps_pid_generation_is_current(")
+lookup_classify = start_stop_lookup.index("start_stop_daemon_pid_generation_result(", lookup_recheck)
+lookup_current = start_stop_lookup.index("if (result > 0)", lookup_classify)
+lookup_return = start_stop_lookup.index("return p;", lookup_current)
+lookup_error = start_stop_lookup.index("if (result < 0)", lookup_return)
+lookup_die = start_stop_lookup.index("bb_perror_msg_and_die", lookup_error)
+require(lookup_recheck < lookup_classify < lookup_current < lookup_return < lookup_error < lookup_die,
+        "start-stop-daemon -S must revalidate candidate generations and fail closed on unreadable identity")
+
+start_stop_main = body(START_STOP_DAEMON, "int start_stop_daemon_main(int argc UNUSED_PARAM, char **argv)")
+main_scan = start_stop_main.index("do_procinit();")
+main_stop = start_stop_main.index("if (opt & CTX_STOP)", main_scan)
+main_lookup = start_stop_main.index("already_running = find_current_proc();", main_stop)
+main_match = start_stop_main.index("if (already_running)", main_lookup)
+require(main_scan < main_stop < main_lookup < main_match and
+        "already_running->pid" in start_stop_main and
+        "if (G.found_procs)" not in start_stop_main,
+        "start-stop-daemon -S must not treat a stale non-empty PID list as a live daemon")
+
+for token in ("test_generation_result_clears_expected_races",
+              "errno = EAGAIN;", "assert(errno == 0);",
+              "assert(errno == EIO);"):
+    require(token in SSDD_PID_TEST,
+            f"start-stop-daemon generation policy regression must retain {token}")
+require("errno = 0;" in SSDD_PID_POLICY and
+        "errno = error ? error : EIO;" in SSDD_PID_POLICY,
+        "expected PID races must clear errno and unexpected generation errors must remain actionable")
+
 print("BusyBox procps PID-list, direct scanner and fuser fail-closed contract: PASS")

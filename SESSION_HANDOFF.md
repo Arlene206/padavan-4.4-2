@@ -2,13 +2,19 @@
 
 ## Current repository state
 
-- Live main at start of this checker correction: `58cf260b03b57e67b3e3754315378f668e85d204`; exact-head BusyBox run #48057443123 passed all host C regression steps (including new PID identity test) but failed source contract due one stale `static int procps_read_pid_start_time()` signature. This follow-up updates it to the exported `int FAST_FUNC` form. Process inventory #48057443400 passed; XY-C1 #48057443146 was still building. The checker-only descendant `591b154bf97e2b0f07fa21cdb72a0b1c4faf2301` passes BusyBox procps host regression #48053522229 and AI handoff docs #48053522480 on that exact SHA.
-- The readdir slice's Process inventory #48053227294 and fail-closed umbrella #48053227637 passed on source SHA `b8e9d496c3b6b6ef025beff7a42d20013b683256`; the source did not change in the checker-only descendant. XY-C1 run #48053227290 must be checked for its final state before any L3 claim.
-- Develop on `main` only. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it. PR #1 remains closed/unmerged; its unique OpenSSL/API changes were ported to main at `74b66ff960457379518d13c723c44a3515e6a228`.
-- No local repository checkout. The previous start-stop-daemon readdir regression and all dedicated BusyBox host steps passed on exact SHA `591b154bf97e2b0f07fa21cdb72a0b1c4faf2301`; no target build or router validation is implied.
+- Live `main` before this start-mode correction: `9e43ee4b5cc2e1a3a794cfa22450555cf75306c2`. The stop-side `start-stop-daemon` PID/start_time fence and its exported-reader checker correction are committed.
+- On the latest checker commit, BusyBox procps regression #48057797814 was still running at last inspection; Process inventory #48057443400 and AI handoff docs #48057798016 passed. XY-C1 run #48057443146 was still building; inspect final Build/TRX/artifact outcomes before any L3 claim.
+- No complete local BusyBox/MIPS build or physical-router L4 validation has been performed. Develop on `main` only. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807` and must not be modified.
+- PR #1 remains closed/unmerged; its unique OpenSSL/API changes were ported to main at `74b66ff960457379518d13c723c44a3515e6a228`.
 
 ## Active task
 
+Revalidate the staged process generation before `start-stop-daemon -S` reports an existing daemon.
+
+- The stop branch stages PID/start_time, fails closed on unexpected metadata errors, preflights all candidates and rechecks each generation immediately before signalling.
+- The start branch previously treated any non-empty `G.found_procs` list as a live daemon even though a candidate could exit or be replaced after the procfs scan. It now uses `find_current_proc()` to skip vanished/reused candidates, select a still-current match, and abort rather than start another daemon when identity reads fail. Expected EAGAIN/ENOENT/ESRCH outcomes clear errno; hard errors are normalized.
+- The GNU89/ASan/UBSan policy regression now asserts errno cleanup and hard-error normalization. The Python source contract pins the start-mode generation recheck and ordering.
+- First next action: inspect exact-head BusyBox and XY-C1 runs for THIS COMMIT; fix any failure and verify Build/TRX/artifact before L3 claims. Then audit `do_pidfile()` parsing/close errors and `-m` pidfile publication/exec-failure cleanup as a separate slice.
 Complete the BusyBox `start-stop-daemon -K` PID identity fence.
 
 - Root `/proc` enumeration now distinguishes clean EOF from bounded EINTR and hard readdir/closedir errors. The remaining gap was per-PID handling: `/proc/PID/stat`, `exe`, `cmdline` and `/proc/PID` access/parse failures were often mistaken for ordinary non-matches, while the candidate list stored bare PIDs.

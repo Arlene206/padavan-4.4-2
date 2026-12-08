@@ -1,3 +1,12 @@
+## 2026-12-08 — Revalidate start-stop-daemon candidates before start
+
+- Base main: `9e43ee4b5cc2e1a3a794cfa22450555cf75306c2`; resulting commit: THIS COMMIT.
+- `start-stop-daemon -S` trusted a non-empty candidate list after procfs scanning. A candidate could exit or be replaced before the applet's “already running” decision, causing a stale false-positive and preventing a required daemon start.
+- Added generation-aware lookup that rechecks each PID/start_time before declaring a daemon present. Vanished/reused candidates are skipped; hard identity-read failures abort rather than risk starting a duplicate. The shared decision policy clears errno for expected races and supplies EIO when an unexpected failure lacks errno.
+- Extended the GNU89/ASan/UBSan policy test and Python source contract for errno cleanup and start-mode generation ordering. Focused test run and exact-head Actions pending at commit creation; no L3/L4 claim.
+
+---
+
 ## 2026-12-08 — Align the procps source contract with the exported PID reader
 
 - Base main: `58cf260b03b57e67b3e3754315378f668e85d204`; resulting commit: THIS COMMIT.
