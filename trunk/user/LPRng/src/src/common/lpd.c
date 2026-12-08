@@ -32,6 +32,7 @@
 #include "wlancom.h"
 #include "lp_asus.h"
 #include "syslog.h"
+#include "lp.h"
 #include "child.h"
 #include <process_inventory.h>
 #include <process_pidfile.h>
@@ -117,7 +118,6 @@ lpd_nvram_set_printer_owner(const char *owner, void *context)
  */
 
 //JY
-#include "lp.h"
 //#define MAX(a, b) ((a) > (b) ? (a) : (b))//JY1112
 
 

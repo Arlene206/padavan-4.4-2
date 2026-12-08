@@ -9,6 +9,7 @@ PIDFILE_HEADER = ROOT / "trunk/user/shared/src/process_pidfile.h"
 PIDFILE_SOURCE = ROOT / "trunk/user/shared/src/process_pidfile.c"
 PIDFILE_TEST = ROOT / "trunk/user/shared/src/tests/process_pidfile.c"
 CONTROL = ROOT / "trunk/user/LPRng/src/src/common/lpd_control.c"
+LPD = ROOT / "trunk/user/LPRng/src/src/common/lpd.c"
 JOBS = ROOT / "trunk/user/LPRng/src/src/common/lpd_jobs.c"
 REMOVE = ROOT / "trunk/user/LPRng/src/src/common/lpd_remove.c"
 STATUS = ROOT / "trunk/user/LPRng/src/src/common/lpd_status.c"
@@ -44,6 +45,7 @@ pidfile_header = PIDFILE_HEADER.read_text()
 pidfile_source = PIDFILE_SOURCE.read_text()
 pidfile_test = PIDFILE_TEST.read_text()
 control = CONTROL.read_text()
+lpd = LPD.read_text()
 jobs = JOBS.read_text()
 remove = REMOVE.read_text()
 status = STATUS.read_text()
@@ -51,6 +53,9 @@ getqueue = GETQUEUE.read_text()
 dispatch = DISPATCH.read_text()
 queue_policy = QUEUE_POLICY.read_text()
 queue_test = QUEUE_TEST.read_text()
+
+require(lpd.index('#include "lp.h"') < lpd.index('#include "child.h"'),
+        "lpd.c must import portable process types before child.h prototypes")
 
 require('#include "lpd_child_identity_policy.h"' in source and
         "#include <process_io_retry_policy.h>" in source,
