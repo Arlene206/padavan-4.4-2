@@ -232,28 +232,84 @@ void processReq_Raw(int fd); //Added by Jiahao
 
 static volatile sig_atomic_t lpd_sigchld_pending;
 
+/*
+ * waitpid() releases a PID for reuse before returning. Keep SIGUSR2 blocked
+ * from the reap until the callback has detached that PID from lptstatus, so
+ * sig_remove() cannot signal a newly allocated process with the old number.
+ */
+struct lpd_sigusr2_reap_guard {
+    sigset_t previous_set;
+    int blocked;
+};
+
+static int
+lpd_restore_sigusr2_reap_guard(struct lpd_sigusr2_reap_guard *guard)
+{
+    if (guard == NULL || !guard->blocked)
+        return 0;
+    if (sigprocmask(SIG_SETMASK, &guard->previous_set, NULL) < 0)
+        return -1;
+    guard->blocked = 0;
+    return 0;
+}
+
 static pid_t lpd_waitpid_system(pid_t child, int *status, int options,
                                 void *context)
 {
-    (void)context;
-    return waitpid(child, status, options);
+    struct lpd_sigusr2_reap_guard *guard =
+        (struct lpd_sigusr2_reap_guard *)context;
+    sigset_t remove_set;
+    pid_t reaped;
+    int saved_errno;
+
+    if (guard == NULL) {
+        errno = EINVAL;
+        return -1;
+    }
+    if (guard->blocked) {
+        errno = EBUSY;
+        return -1;
+    }
+    if (sigemptyset(&remove_set) < 0 || sigaddset(&remove_set, SIGUSR2) < 0)
+        return -1;
+    if (sigprocmask(SIG_BLOCK, &remove_set, &guard->previous_set) < 0)
+        return -1;
+    guard->blocked = 1;
+
+    reaped = waitpid(child, status, options);
+    saved_errno = errno;
+    if (reaped <= 0) {
+        if (lpd_restore_sigusr2_reap_guard(guard) < 0)
+            return -1;
+        errno = saved_errno;
+    }
+    return reaped;
 }
 
 static void lpd_record_reaped_child(pid_t child, int status, void *context)
 {
+    struct lpd_sigusr2_reap_guard *guard =
+        (struct lpd_sigusr2_reap_guard *)context;
     FILE *statusFp;
     unsigned int remaining = 10;
+    int owner_detached;
 
     (void)status;
-    (void)context;
-    if (lptstatus.pid != child)
+    owner_detached = lpd_reap_owner_pid_detach(child, &lptstatus.pid);
+    if (lpd_restore_sigusr2_reap_guard(guard) < 0)
+        syslog(LOG_ERR, "cannot restore SIGUSR2 mask after LPD child reap: %m");
+    if (owner_detached < 0) {
+        syslog(LOG_ERR, "cannot detach reaped LPD child PID safely: %m");
+        return;
+    }
+    if (owner_detached == 0)
         return;
 
     statusFp = lpd_open_status_file("/var/state/parport", "svr_status");
     if (statusFp == NULL) {
         syslog(LOG_ERR, "cannot open printer session status file safely: %m");
     } else {
-        int status_failed = fprintf(statusFp, "PRN_CLIENT=\"\"\n") < 0;
+        int status_failed = fprintf(statusFp, "PRN_CLIENT=\""\"\n") < 0;
         if (fclose(statusFp) < 0)
             status_failed = 1;
         if (status_failed)
@@ -265,17 +321,22 @@ static void lpd_record_reaped_child(pid_t child, int status, void *context)
         remaining = sleep(remaining);
 
     lptstatus.busy = FALSE;
-    lptstatus.pid = 0;
     check_prn_status(ONLINE, "");
 }
 
 static void lpd_reap_children_in_process_context(void)
 {
+    struct lpd_sigusr2_reap_guard guard;
     unsigned int reaped_count = 0;
+    int reap_result;
 
-    if (lpd_reap_children_with_retry(lpd_waitpid_system,
-                                     lpd_record_reaped_child, NULL,
-                                     &reaped_count) < 0) {
+    guard.blocked = 0;
+    reap_result = lpd_reap_children_with_retry(lpd_waitpid_system,
+                                                lpd_record_reaped_child,
+                                                &guard, &reaped_count);
+    if (lpd_restore_sigusr2_reap_guard(&guard) < 0)
+        syslog(LOG_ERR, "cannot restore SIGUSR2 mask after LPD reap loop: %m");
+    if (reap_result < 0) {
         if (errno == EINTR)
             lpd_sigchld_pending = 1;
         else

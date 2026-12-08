@@ -1,3 +1,12 @@
+## 2026-12-08 — Close the LPRng reaped-worker PID reuse window
+
+- Base main: `414510ab9b9ed008fa593c380a3131ceb6e85898`; resulting atomic source/policy/test/checker/handoff commit: THIS COMMIT.
+- `waitpid()` releases a PID before returning; the old callback left `lptstatus.pid` set during status-file I/O and a ten-second grace. A pending SIGUSR2 could run `sig_remove()` and send SIGKILL to a new process that reused that PID.
+- `lpd_waitpid_system()` now blocks SIGUSR2 for each waitpid call and the callback uses `lpd_reap_owner_pid_detach()` to clear the matching printer-worker PID before restoring the prior signal mask. This occurs before status-file work and the existing 10-second busy grace; the busy flag is retained until the grace completes. Signal-mask restoration is retried after a wait loop if a callback/adapter failure leaves it blocked.
+- Added matching/mismatching/invalid-input regression cases plus production source-order assertions. Host GNU89 `-Wall -Wextra -Werror` ASan/UBSan reaper regression: PASS. Exact-head Actions pending; full LPRng firmware build not run; L3/L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-08 — Fence LPRng child cleanup signals by PID generation
 
 - Base main: `11175615233800fc45a813d69bf636572c340f56`; resulting atomic source/test/checker/workflow/handoff commit: THIS COMMIT.

@@ -153,6 +153,31 @@ static void test_missing_callbacks_fail_closed(void)
     assert(errno == EINVAL);
 }
 
+static void test_reaped_owner_pid_is_detached_only_for_matching_child(void)
+{
+    int owner_pid = 432;
+
+    assert(lpd_reap_owner_pid_detach((pid_t)431, &owner_pid) == 0);
+    assert(owner_pid == 432);
+    assert(lpd_reap_owner_pid_detach((pid_t)432, &owner_pid) == 1);
+    assert(owner_pid == 0);
+    assert(lpd_reap_owner_pid_detach((pid_t)432, &owner_pid) == 0);
+    assert(owner_pid == 0);
+}
+
+static void test_reaped_owner_pid_detach_rejects_invalid_inputs(void)
+{
+    int owner_pid = 432;
+
+    errno = 0;
+    assert(lpd_reap_owner_pid_detach((pid_t)0, &owner_pid) == -1);
+    assert(errno == EINVAL);
+    errno = 0;
+    assert(lpd_reap_owner_pid_detach((pid_t)432, NULL) == -1);
+    assert(errno == EINVAL);
+    assert(owner_pid == 432);
+}
+
 int main(void)
 {
     test_reaps_all_ready_children_in_process_context();
@@ -161,6 +186,8 @@ int main(void)
     test_echild_means_no_children_without_error();
     test_non_eintr_error_is_not_retried();
     test_missing_callbacks_fail_closed();
+    test_reaped_owner_pid_is_detached_only_for_matching_child();
+    test_reaped_owner_pid_detach_rejects_invalid_inputs();
     puts("LPRng process-context bounded SIGCHLD reaper policy: PASS");
     return 0;
 }

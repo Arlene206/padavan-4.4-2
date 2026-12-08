@@ -576,3 +576,36 @@ assert "test_overlong_value_is_rejected_without_partial_copy" in status_test
 assert "test_malformed_quotes_and_trailing_data_are_rejected" in status_test
 
 print("LPRng busy-session admission contract: PASS")
+
+# waitpid() makes the numeric PID reusable before returning. Hold SIGUSR2
+# across that boundary, detach the owner PID inside the callback, and only
+# then restore the mask so sig_remove() can never hit a recycled PID.
+reap_policy = Path("trunk/user/LPRng/src/src/include/lpd_child_reap_policy.h").read_text()
+reap_test = Path("trunk/user/LPRng/src/src/tests/lpd_child_reap_policy.c").read_text()
+wait_wrapper = handler_body("static pid_t lpd_waitpid_system(")
+restore_guard = handler_body("static int lpd_restore_sigusr2_reap_guard(")
+reaped_callback = handler_body("static void lpd_record_reaped_child(")
+reap_loop = handler_body("static void lpd_reap_children_in_process_context(")
+wait_call = wait_wrapper.index("waitpid(child, status, options)")
+assert wait_wrapper.index("sigaddset(&remove_set, SIGUSR2)") < wait_call
+assert wait_wrapper.index("sigprocmask(SIG_BLOCK, &remove_set, &guard->previous_set)") < wait_call
+assert wait_wrapper.index("guard->blocked = 1;") < wait_call
+assert "if (guard->blocked)" in wait_wrapper
+assert "if (reaped <= 0)" in wait_wrapper
+assert "lpd_restore_sigusr2_reap_guard(guard)" in wait_wrapper
+assert "sigprocmask(SIG_SETMASK, &guard->previous_set, NULL)" in restore_guard
+detach_owner = reaped_callback.index("lpd_reap_owner_pid_detach(child, &lptstatus.pid)")
+restore_owner = reaped_callback.index("lpd_restore_sigusr2_reap_guard(guard)")
+status_publish = reaped_callback.index('lpd_open_status_file("/var/state/parport", "svr_status")')
+grace_sleep = reaped_callback.index("sleep(remaining)")
+assert detach_owner < restore_owner < status_publish < grace_sleep
+assert "lptstatus.pid = 0;" not in reaped_callback
+assert reaped_callback.index("lptstatus.busy = FALSE;") > grace_sleep
+assert "lpd_reap_children_with_retry(lpd_waitpid_system," in reap_loop
+assert "lpd_record_reaped_child," in reap_loop
+assert "&guard, &reaped_count" in reap_loop
+assert "lpd_restore_sigusr2_reap_guard(&guard)" in reap_loop
+assert "lpd_reap_owner_pid_detach(pid_t child, int *owner_pid)" in reap_policy
+assert "test_reaped_owner_pid_is_detached_only_for_matching_child" in reap_test
+assert "test_reaped_owner_pid_detach_rejects_invalid_inputs" in reap_test
+

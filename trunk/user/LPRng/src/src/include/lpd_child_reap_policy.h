@@ -57,4 +57,19 @@ lpd_reap_children_with_retry(lpd_waitpid_callback waitpid_fn,
     }
 }
 
+
+/* Detach a reaped worker before its PID can be observed or reused elsewhere. */
+static inline int
+lpd_reap_owner_pid_detach(pid_t child, int *owner_pid)
+{
+    if (!owner_pid || child <= 0) {
+        errno = EINVAL;
+        return -1;
+    }
+    if ((pid_t)*owner_pid != child)
+        return 0;
+    *owner_pid = 0;
+    return 1;
+}
+
 #endif /* LPD_CHILD_REAP_POLICY_H */
