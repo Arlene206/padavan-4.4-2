@@ -825,3 +825,10 @@
 
 ---
 
+
+
+## 2026-12-07 — DHCP option 249 precedence and checker alignment
+
+Implemented option 249 handling as a classless route list between RFC3442 option 121 and legacy static-routes option 33. Updated LAN/WAN/IPTV lease callbacks, WAN/IPTV fast-renew route comparisons, and shared route reconciliation. Added an option-249 regression in the DHCP policy C tests and synchronized the WAN route, LAN gateway, WAN dltime and HTTPD source-contract checks. Initial Actions on `c45ab5aa3a575f3df8236dde9633aade12f9b599` passed the DHCP policy and LAN callback unit tests, then exposed two stale checker assumptions; follow-up checker commits corrected option ordering and compact-source expectations. Latest exact HEAD: `cbb7998b6ed813772e51cc1fc1732225baf9a2af`. Exact-HEAD Actions snapshot at this log update: AP/router mode checked-consumer regression: completed/success; NVRAM transaction boundary audit: in_progress; XY-C1 Firmware Validation: completed/success; WAN DHCP callback state stability regression: completed/failure; HTTPD Authentication and Security Regression: completed/success; Process lifecycle inventory - cbb7998b6ed813772e51cc1fc1732225baf9a2af: completed/success; WAN route operation status regression: completed/failure
+
+Hardware validation was not performed. The next development slice is to verify non-default classless-route installation/cleanup through the `lanv_` ownership path with a focused regression test.

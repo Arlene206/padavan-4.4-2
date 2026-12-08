@@ -1,3 +1,39 @@
+
+## 2026-12-07 — DHCP option 249 precedence and CI repair
+
+### Current repository state
+- Main HEAD at this handoff: `cbb7998b6ed813772e51cc1fc1732225baf9a2af`.
+- Recent main commits:
+- `cbb7998b6ed8` test(dhcp): exercise option 249 route precedence
+- `a5a8f501ba0e` test(dhcp): normalize renew source assertion
+- `78fa3906eb32` test(dhcp): align route checkers with option 249 precedence
+- `c45ab5aa3a57` fix(dhcp): prefer classless option 249 over legacy routes
+- `053f05e4bab1` test(lan): align resolver source assertion formatting
+- `697ae17bca1c` test(dhcp): expect route add for on-link default replacement
+- `f8925c44751c` test(dhcp): expect direct gateway withdrawal before replacement
+- `bd76d7a1f108` test(dhcp): align direct-route transition expectations
+- CI status for this exact HEAD: AP/router mode checked-consumer regression: completed/success; NVRAM transaction boundary audit: in_progress; XY-C1 Firmware Validation: completed/success; WAN DHCP callback state stability regression: completed/failure; HTTPD Authentication and Security Regression: completed/success; Process lifecycle inventory - cbb7998b6ed813772e51cc1fc1732225baf9a2af: completed/success; WAN route operation status regression: completed/failure
+- Protected backup branch was left untouched. Startup recovery was performed once; do not repeat the repository-wide audit.
+
+### Completed implementation in this session
+- Corrected DHCP classless-route precedence to option 121 > Microsoft option 249 > legacy option 33 across LAN, WAN and IPTV BOUND callbacks, WAN/IPTV fast-renew comparisons, and shared route reconciliation.
+- Option 249 now suppresses legacy option 33, including malformed stale option-33 data; option 121 remains authoritative when both classless options are present.
+- Added/strengthened the C policy regression for option 249 and updated LAN/WAN/HTTPD source-contract checkers.
+- Aligned the WAN DHCP dltime checker with the new classless-option-first validation order; normalized compacted-source assertions so whitespace removal does not make the test fail.
+
+### CI history and verification boundaries
+- On the first implementation SHA `c45ab5aa3a575f3df8236dde9633aade12f9b599`, the C DHCP policy and LAN callback policy unit tests passed before two checker failures were found: a compact-source whitespace assertion in the LAN gateway checker, and a stale option-33-first order assertion in the WAN dltime checker. Follow-up commits corrected those contracts.
+- The option-249 unit regression has been strengthened to derive classless presence from `dhcp_lease_effective_ms_route_list(0, ...)`, rather than passing a hard-coded boolean.
+- Do not mark CI green unless the exact current HEAD above has successful Actions conclusions. Firmware CI is not physical router testing; hardware validation remains a separate L4 step.
+
+### First task for the next session
+1. Check the Actions runs attached to exact HEAD `cbb7998b6ed813772e51cc1fc1732225baf9a2af`; investigate and repair any failing job before starting another task. A pending run is not a reason to wait—continue independent work.
+2. Resume the roadmap item for LAN non-default classless-route installation: inspect the `lanv_` route-owner path, verify non-default RFC3442/option-249 routes are installed and removed idempotently across BOUND/renew/deconfig, and add a focused regression test. Do not assume the older handoff description still matches the current source; confirm the implementation first.
+3. Once that slice is tested and atomically committed, update this handoff and the dev log with exact SHA and Actions state.
+
+### Known follow-up
+- Revisit the route-checker failure modes only if the current SHA Actions shows a new failure; the previous two failures were test-contract ordering/compaction mismatches, not evidence that the firmware compile failed.
+
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.

@@ -300,3 +300,7 @@
 
 - [part-062.md](2026/12/part-062.md) — 100 complete records preserved verbatim in chronological order, from **2026-12-06 UTC — Make reset_ss publication directory-race safe** through **2026-12-06 19:11 CST (UTC+8) — Exclude kernel threads and zombies from AliyunDrive executable inventory**; 93498 UTF-8 bytes; Git blob `0281211526e7d732142ae7b8cbbee951afa6dd94`. Original pre-rotation root `dev_log.md` blob: `d204a63738667ae80a0112eecb4ee9e99bf5d07d`.
 - The pre-rotation root contained 120 complete records. Its oldest 100 were archived without rewriting; the newest 20 remain at the root, followed by this rotation checkpoint (21 root records).
+
+
+## 2026-12-07
+- [DHCP option 249 precedence and checker alignment](../../dev_log.md#2026-12-07--dhcp-option-249-precedence-and-checker-alignment) — main HEAD `cbb7998b6ed813772e51cc1fc1732225baf9a2af`; exact-SHA Actions: AP/router mode checked-consumer regression: completed/success; NVRAM transaction boundary audit: in_progress; XY-C1 Firmware Validation: completed/success; WAN DHCP callback state stability regression: completed/failure; HTTPD Authentication and Security Regression: completed/success; Process lifecycle inventory - cbb7998b6ed813772e51cc1fc1732225baf9a2af: completed/success; WAN route operation status regression: completed/failure
