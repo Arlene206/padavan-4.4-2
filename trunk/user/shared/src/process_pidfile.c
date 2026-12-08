@@ -335,8 +335,23 @@ process_pidfile_write(const char *path, const char *process_name)
 	return 0;
 }
 
-int
-process_pidfile_signal(const char *path, const char *process_name, int sig)
+static int
+process_pidfile_signal_process(pid_t pid, int sig, void *context)
+{
+	(void)context;
+	return kill(pid, sig);
+}
+
+static int
+process_pidfile_signal_process_group(pid_t pid, int sig, void *context)
+{
+	(void)context;
+	return killpg(pid, sig);
+}
+
+static int
+process_pidfile_signal_target(const char *path, const char *process_name,
+                              int sig, int process_group)
 {
 	struct process_snapshot snapshot;
 	enum process_presence state;
@@ -376,7 +391,9 @@ process_pidfile_signal(const char *path, const char *process_name, int sig)
 			errno = saved_errno;
 			return -1;
 		}
-		result = kill(pid, sig);
+		result = process_pidfile_signal_dispatch(
+			pid, sig, process_group, process_pidfile_signal_process,
+			process_pidfile_signal_process_group, NULL);
 		saved_errno = errno;
 		process_snapshot_release(&snapshot);
 		errno = saved_errno;
@@ -385,4 +402,16 @@ process_pidfile_signal(const char *path, const char *process_name, int sig)
 	process_snapshot_release(&snapshot);
 	errno = ESRCH;
 	return -1;
+}
+
+int
+process_pidfile_signal(const char *path, const char *process_name, int sig)
+{
+	return process_pidfile_signal_target(path, process_name, sig, 0);
+}
+
+int
+process_pidfile_signal_group(const char *path, const char *process_name, int sig)
+{
+	return process_pidfile_signal_target(path, process_name, sig, 1);
 }

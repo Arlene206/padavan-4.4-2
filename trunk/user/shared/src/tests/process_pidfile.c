@@ -2,6 +2,7 @@
 #include <errno.h>
 #include <limits.h>
 #include <stdio.h>
+#include <signal.h>
 #include <string.h>
 #include "process_pidfile.h"
 #include "process_io_retry_policy.h"
@@ -206,8 +207,79 @@ test_process_io_retry_policy(void)
 	assert(errno == EINVAL);
 }
 
+struct signal_dispatch_state {
+	unsigned int process_calls;
+	unsigned int group_calls;
+	pid_t pid;
+	int sig;
+	int result;
+	int failure_errno;
+};
+
+static int
+fake_process_signal(pid_t pid, int sig, void *opaque)
+{
+	struct signal_dispatch_state *state = (struct signal_dispatch_state *)opaque;
+	state->process_calls++;
+	state->pid = pid;
+	state->sig = sig;
+	errno = state->failure_errno;
+	return state->result;
+}
+
+static int
+fake_group_signal(pid_t pid, int sig, void *opaque)
+{
+	struct signal_dispatch_state *state = (struct signal_dispatch_state *)opaque;
+	state->group_calls++;
+	state->pid = pid;
+	state->sig = sig;
+	errno = state->failure_errno;
+	return state->result;
+}
+
+static void
+test_process_pidfile_signal_dispatch_preserves_target_type(void)
+{
+	struct signal_dispatch_state state;
+	memset(&state, 0, sizeof(state));
+	assert(process_pidfile_signal_dispatch((pid_t)1234, SIGTERM, 0,
+		fake_process_signal, fake_group_signal, &state) == 0);
+	assert(state.process_calls == 1U && state.group_calls == 0U);
+	assert(state.pid == (pid_t)1234 && state.sig == SIGTERM);
+
+	memset(&state, 0, sizeof(state));
+	assert(process_pidfile_signal_dispatch((pid_t)4321, SIGHUP, 1,
+		fake_process_signal, fake_group_signal, &state) == 0);
+	assert(state.process_calls == 0U && state.group_calls == 1U);
+	assert(state.pid == (pid_t)4321 && state.sig == SIGHUP);
+
+	memset(&state, 0, sizeof(state));
+	state.result = -1;
+	state.failure_errno = EPERM;
+	errno = 0;
+	assert(process_pidfile_signal_dispatch((pid_t)4321, SIGQUIT, 1,
+		fake_process_signal, fake_group_signal, &state) == -1);
+	assert(errno == EPERM && state.group_calls == 1U);
+
+	memset(&state, 0, sizeof(state));
+	errno = 0;
+	assert(process_pidfile_signal_dispatch((pid_t)1, SIGTERM, 0,
+		fake_process_signal, fake_group_signal, &state) == -1);
+	assert(errno == EINVAL && state.process_calls == 0U);
+	errno = 0;
+	assert(process_pidfile_signal_dispatch((pid_t)1234, -1, 1,
+		fake_process_signal, fake_group_signal, &state) == -1);
+	assert(errno == EINVAL && state.group_calls == 0U);
+	errno = 0;
+	assert(process_pidfile_signal_dispatch((pid_t)1234, SIGTERM, 1,
+		fake_process_signal, NULL, &state) == -1);
+	assert(errno == EINVAL && state.group_calls == 0U);
+}
+
 int main(void)
 {
+	test_process_pidfile_signal_dispatch_preserves_target_type();
 	test_process_io_open_retry_policy();
 	test_process_io_retry_policy();
 	expect_valid("2 1", 3, (pid_t)2, 1ULL);
