@@ -2,13 +2,18 @@
 
 ## Current repository state
 
-- Live `main` before this PID-file parser correction: `2fff71b523cf2f20fad1d1631656ed4ca1dd7418`. The start-stop-daemon stop/start PID-generation fences are committed and their dedicated BusyBox regression #48058440728 passed on this SHA.
-- On exact SHA `2fff71b`, Process lifecycle source inventory #48058440703 and AI handoff docs #48058441024 passed. XY-C1 #48058440751 was still at Build XY-C1 at last inspection; inspect its final Build/TRX/artifact status separately. No L3 claim until all three complete successfully.
-- No complete local BusyBox/MIPS build or physical-router L4 validation has been performed. Develop on `main` only. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807` and must not be modified.
-- PR #1 remains closed/unmerged; its unique OpenSSL/API changes were ported to main at `74b66ff960457379518d13c723c44a3515e6a228`.
+- Live `main` before this correction: `e9f491a8c29cbeca7ffdfdb8a4971d001b84cdb5`. The PID-file reader now rejects malformed/truncated inputs and checks stream close status, but its first exact-head BusyBox run #48059297995 failed while compiling the new PID policy regression: the generated C source contained doubled backslashes in character/string escape literals and the test omitted `<string.h>`. Existing C regressions before that new compilation step passed.
+- The escape literals and test include are corrected in THIS COMMIT; the dedicated PID policy regression must be rerun on this exact SHA before considering the slice validated.
+- XY-C1 #48059298164 and Process inventory #48059297966 were queued/in progress on the failed base SHA. Verify exact-head companion results after the corrective commit. No L3/L4 claim.
+- No full local BusyBox/MIPS build or physical-router validation has been performed. Develop on `main` only. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807` and must not be modified.
 
 ## Active task
 
+Finish exact-head verification of the strict `start-stop-daemon` PID-file parser, then audit `-m` publication and cleanup.
+
+- PID-file reads are capped at 64 bytes, check stdio read and close errors, and accept exactly one positive decimal PID with optional surrounding ASCII whitespace. Numeric prefixes with trailing junk, extra tokens, signs, zero, embedded NUL and overflow are rejected.
+- The first exact-head BusyBox run failed at compilation of the new C policy test because C escape sequences were written with doubled backslashes and `<string.h>` was missing. The code in THIS COMMIT fixes those test/header literals; rerun the test and Python source contract.
+- First next action: inspect this commit's BusyBox and XY-C1/Process Actions. Fix any failure. Then review `write_pidfile()`'s error reporting and cleanup for failed startup after `-m` publication as a separate atomic change.
 Audit and harden BusyBox `start-stop-daemon` PID-file handling.
 
 - `do_pidfile()` previously used `fscanf("%u")`, silently accepting numeric prefixes such as `123garbage`, empty/truncated records and ignored `fclose()` errors. Such malformed state could be treated as “no process match” and allow a duplicate daemon start.

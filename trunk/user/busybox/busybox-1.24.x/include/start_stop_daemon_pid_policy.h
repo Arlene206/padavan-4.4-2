@@ -43,9 +43,9 @@ static inline int start_stop_daemon_pidfile_parse(const char *contents,
 		return -1;
 	}
 	while (pos < length &&
-	       (contents[pos] == ' ' || contents[pos] == '\\t' ||
-	        contents[pos] == '\\n' || contents[pos] == '\\r' ||
-	        contents[pos] == '\\v' || contents[pos] == '\\f'))
+	       (contents[pos] == ' ' || contents[pos] == '\t' ||
+	        contents[pos] == '\n' || contents[pos] == '\r' ||
+	        contents[pos] == '\v' || contents[pos] == '\f'))
 		++pos;
 	while (pos < length && contents[pos] >= '0' && contents[pos] <= '9') {
 		unsigned int digit = (unsigned int)(contents[pos] - '0');
@@ -63,9 +63,9 @@ static inline int start_stop_daemon_pidfile_parse(const char *contents,
 		return -1;
 	}
 	while (pos < length &&
-	       (contents[pos] == ' ' || contents[pos] == '\\t' ||
-	        contents[pos] == '\\n' || contents[pos] == '\\r' ||
-	        contents[pos] == '\\v' || contents[pos] == '\\f'))
+	       (contents[pos] == ' ' || contents[pos] == '\t' ||
+	        contents[pos] == '\n' || contents[pos] == '\r' ||
+	        contents[pos] == '\v' || contents[pos] == '\f'))
 		++pos;
 	if (pos != length) {
 		errno = EINVAL;

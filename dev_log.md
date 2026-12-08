@@ -1,3 +1,12 @@
+## 2026-12-08 — Correct PID-file parser C test escape literals
+
+- Base main: `e9f491a8c29cbeca7ffdfdb8a4971d001b84cdb5`; resulting commit: THIS COMMIT.
+- Exact-head BusyBox #48059297995 passed the existing procfs C regressions, then the new PID policy test failed to compile: its generated header/test contained doubled backslashes in C whitespace/embedded-NUL escapes, and the test used `strlen()` without including `<string.h>`.
+- Corrected the C escape sequences and added the missing standard header. No production behavior changed in this corrective slice.
+- Re-run the exact-head BusyBox, Process inventory and XY-C1 workflows. The preceding BusyBox failure is a test-compilation failure, not a passing result. No L3/L4 claim.
+
+---
+
 ## 2026-12-08 — Reject malformed or incomplete start-stop-daemon pidfiles
 
 - Base main: `2fff71b523cf2f20fad1d1631656ed4ca1dd7418`; resulting commit: THIS COMMIT.
