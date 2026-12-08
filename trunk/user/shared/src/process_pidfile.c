@@ -354,7 +354,8 @@ static int
 process_pidfile_signal_identity_target(pid_t pid,
                                        unsigned long long start_time,
                                        const char *process_name, int sig,
-                                       int process_group)
+                                       int process_group,
+                                       const char *pidfile_path)
 {
 	struct process_snapshot snapshot;
 	enum process_presence state;
@@ -391,6 +392,32 @@ process_pidfile_signal_identity_target(pid_t pid,
 			errno = saved_errno;
 			return -1;
 		}
+		if (pidfile_path) {
+			pid_t current_pid;
+			unsigned long long current_start_time;
+
+			/*
+			 * Procfs validation can take long enough for the configured
+			 * PID file to be replaced. Re-read the authority path directly
+			 * before dispatch so a detached PID-file generation is not
+			 * signalled.
+			 */
+			if (process_pidfile_read(pidfile_path, &current_pid,
+						 &current_start_time) < 0) {
+				saved_errno = errno > 0 ? errno : EIO;
+				process_snapshot_release(&snapshot);
+				errno = saved_errno;
+				return -1;
+			}
+			if (process_pidfile_target_matches(
+				    pid, start_time, current_pid,
+				    current_start_time) != 0) {
+				saved_errno = errno;
+				process_snapshot_release(&snapshot);
+				errno = saved_errno;
+				return -1;
+			}
+		}
 		result = process_pidfile_signal_dispatch(
 			pid, sig, process_group, process_pidfile_signal_process,
 			process_pidfile_signal_process_group, NULL);
@@ -418,7 +445,7 @@ process_pidfile_signal_target(const char *path, const char *process_name,
 	if (process_pidfile_read(path, &pid, &start_time) < 0)
 		return -1;
 	return process_pidfile_signal_identity_target(pid, start_time,
-			process_name, sig, process_group);
+			process_name, sig, process_group, path);
 }
 
 int
@@ -427,7 +454,7 @@ process_pidfile_signal_identity(pid_t pid, unsigned long long start_time,
                                 int process_group)
 {
 	return process_pidfile_signal_identity_target(pid, start_time,
-			process_name, sig, process_group);
+			process_name, sig, process_group, NULL);
 }
 
 int

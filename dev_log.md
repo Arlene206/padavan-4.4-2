@@ -1,3 +1,11 @@
+## 2026-12-08 — Revalidate PID-file authority before direct signal dispatch
+
+- Parent main: 2ecf0c4d3e668f15191699d47de400ca02b89a67. Shared process_pidfile_signal() and process_pidfile_signal_group() were called directly by udhcpc, detect_link, rstats, watchdog, LPRng and HTTPD. The path was read once, procfs was then scanned and the exact PID/start-time validated, but the configured path was not read again before kill()/killpg(). Replacing the PID file during the procfs scan could therefore signal an old process no longer selected by the current path.
+- Path-based signal dispatch now re-reads the file after procfs validation and compares PID plus start-time immediately before kill/killpg. Missing/read errors propagate; changed records fail with EAGAIN and no signal. The identity-only API remains unchanged because it receives no authority path.
+- Added unit coverage for stable, changed PID, changed generation and invalid records, plus a source-order checker proving the second read precedes signal dispatch. Exact-head Actions pending; no L3/L4 claim.
+
+---
+
 ## 2026-12-08 — Keep detached PID-file generations fail-closed
 
 - Parent main: 4007bf51822f1a4c74c69a40c32c59eba1e8dcdd. The first revalidation change prevented signalling when a PID file selected a different generation, but returned ABSENT immediately. If the configured PID file disappeared while the originally selected process remained alive, the lifecycle wait could then incorrectly report STOPPED and authorize follow-up.

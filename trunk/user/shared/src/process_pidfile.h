@@ -38,4 +38,24 @@ process_pidfile_signal_dispatch(pid_t pid, int sig, int process_group,
 		process_fn(pid, sig, context);
 }
 
+static inline int
+process_pidfile_target_matches(pid_t expected_pid,
+			       unsigned long long expected_start_time,
+			       pid_t current_pid,
+			       unsigned long long current_start_time)
+{
+	if (expected_pid <= 1 || current_pid <= 1 ||
+	    expected_start_time == 0 || current_start_time == 0) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (expected_pid != current_pid ||
+	    expected_start_time != current_start_time) {
+		errno = EAGAIN;
+		return -1;
+	}
+	errno = 0;
+	return 0;
+}
+
 #endif

@@ -2,27 +2,26 @@
 
 ## Current repository state
 
-- Live main before this PID-file fail-closed refinement: 4007bf51822f1a4c74c69a40c32c59eba1e8dcdd; frozen backup backup/pre-plugin-overhaul-2026-11-14 remains immutable at 72f4f157a084f8184b9597ca5bf334b8080e5807.
-- PPTPD pathname publication fix aa894ae7a332ac7fa0cd56358520663f14e7c727 exact-head PoPToP PID-file #48157662953, AI handoff #48157662784 and Process inventory #48157662801 PASS.
-- Storage helper visibility fix c0553ed66099bf011d55390e99043c579eb5393d hit a workflow-only failure before build: duplicate services_stor.c path in the XY-C1 push filter. The redundant entry was removed in 4007bf51822f1a4c74c69a40c32c59eba1e8dcdd; this workflow-only commit itself did not produce a run because no product/source test path changed.
-- PID-file lifecycle revalidation from 72ca83576481f658c63171a1c8b5fcc03ca3a5d8 re-read the selected file before each signal. Review tightened the semantics: if the PID-file disappears or selects a different identity while the originally selected process remains alive, silently treating it as ABSENT could authorize unsafe follow-up. The helper now returns UNKNOWN/EAGAIN in that case; only a confirmed exit of the original identity returns ABSENT.
-- Exact-head Process lifecycle run #48159217549 and XY-C1 #48159217560 for 72ca835 were in progress/failed at last poll; the first XY-C1 failure was the duplicate source-filter check, fixed in 4007. Revalidate on the new SHA.
+- Live main entering the shared PID-file signal revalidation: 2ecf0c4d3e668f15191699d47de400ca02b89a67; frozen backup backup/pre-plugin-overhaul-2026-11-14 remains immutable at 72f4f157a084f8184b9597ca5bf334b8080e5807.
+- Service lifecycle PID-file targets now re-read the configured path and compare complete process identity before each TERM/KILL/notification. If the old selected process remains alive after path drift, the policy returns UNKNOWN/EAGAIN rather than allowing a false STOPPED result. Exact-head Process lifecycle run for the prior intermediate SHA is still validating; this refinement is tested in the new SHA.
+- Process PID-file APIs are also used directly by udhcpc, detect_link, rstats, watchdog, LPRng and HTTPD. Their shared signal helper previously read the PID file once, scanned procfs and then dispatched a signal without rereading the path. A replacement during the procfs scan could still signal the detached process even though it was no longer selected by the PID-file path.
+- This slice re-reads the path immediately after exact procfs identity validation and directly before signal dispatch; it requires PID and start-time to remain identical. The public identity-only API has no path argument and retains its existing behavior.
+- Exact-head XY-C1 #48159757580 for 2ecf0c4 is in progress; the duplicate Samba workflow trigger was removed in 4007bf5. Require Build/TRX/artifact on one SHA before L3.
 - Physical-router L4 remains NOT VERIFIED.
 
-## Active task — Fail closed when a PID-file target loses authority
+## Active task — Close the PID-file-to-signal path replacement window
 
-- Base main: 4007bf51822f1a4c74c69a40c32c59eba1e8dcdd; resulting checkpoint: THIS COMMIT.
-- Re-read the PID-file and compare full identity immediately before signal. If the path is missing or selects a different process while the captured original still exists, return UNKNOWN with EAGAIN and deliver no signal; if the original generation is confirmed absent, return ABSENT; unreadable state stays UNKNOWN with the underlying error.
-- The regression changes the PID-file generation on the fourth read (capture, rescan, pre-signal preflight revalidation, then signal-stage revalidation) and verifies UNKNOWN/EAGAIN with zero TERM/KILL. This pins the check at the actual signal boundary.
-- Next: inspect exact-head Process lifecycle, AI handoff and XY-C1 Actions. The XY-C1 run must get past the Samba source-filter contract, then build, verify TRX and upload artifact on one SHA before L3.
+- Base main: 2ecf0c4d3e668f15191699d47de400ca02b89a67; resulting checkpoint: THIS COMMIT.
+- Path-based process_pidfile_signal()/signal_group() now re-read the configured PID file after procfs generation validation and before dispatch. Any missing/unreadable file propagates failure; a changed PID or start-time returns EAGAIN and no signal is delivered.
+- The record comparison is a small inline policy with regression coverage for stable, changed-PID, changed-generation and invalid identities. The integration checker pins the re-read after process validation and before the dispatch call.
+- Next: inspect exact-head Process lifecycle, AI handoff and XY-C1 Actions for THIS COMMIT; fix any failures. Do not claim L3 until same-SHA Build, TRX and artifact upload all pass.
 - No L3/L4 claim; physical-router L4 NOT VERIFIED.
 
 ## Verification boundary
 
-- c0553ed66099bf011d55390e99043c579eb5393d: XY-C1 #48158727336 failed before build because duplicate services_stor.c push-filter entry; fixed in 4007bf5.
-- 72ca83576481f658c63171a1c8b5fcc03ca3a5d8: Process inventory #48159217618 PASS; Process lifecycle #48159217549 and XY-C1 #48159217560 were not yet cleanly complete at last poll.
-- The PID-file helper now treats live detached identity after path drift as UNKNOWN/EAGAIN, not ABSENT; exact-head regression pending.
-- Physical-router L4 NOT VERIFIED.
+- 2ecf0c4d3e668f15191699d47de400ca02b89a67: Process lifecycle and XY-C1 runs are pending/in progress at last poll; the service-lifecycle PID-file revalidation change has not yet been confirmed on exact SHA.
+- Path-based direct PID-file signal revalidation and unit regression are new in THIS COMMIT; exact-head Actions pending.
+- No firmware L3 or physical-router L4 claim.
 
 ## Current BusyBox pkill generation-fence checker correction
 

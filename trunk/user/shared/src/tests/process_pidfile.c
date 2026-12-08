@@ -278,6 +278,35 @@ test_process_pidfile_signal_dispatch_preserves_target_type(void)
 }
 
 static void
+test_process_pidfile_path_revalidation(void)
+{
+	errno = 0;
+	assert(process_pidfile_target_matches((pid_t)1234, 99ULL,
+					      (pid_t)1234, 99ULL) == 0);
+	assert(errno == 0);
+
+	errno = 0;
+	assert(process_pidfile_target_matches((pid_t)1234, 99ULL,
+					      (pid_t)4321, 99ULL) == -1);
+	assert(errno == EAGAIN);
+
+	errno = 0;
+	assert(process_pidfile_target_matches((pid_t)1234, 99ULL,
+					      (pid_t)1234, 100ULL) == -1);
+	assert(errno == EAGAIN);
+
+	errno = 0;
+	assert(process_pidfile_target_matches((pid_t)1, 99ULL,
+					      (pid_t)1234, 99ULL) == -1);
+	assert(errno == EINVAL);
+
+	errno = 0;
+	assert(process_pidfile_target_matches((pid_t)1234, 0ULL,
+					      (pid_t)1234, 99ULL) == -1);
+	assert(errno == EINVAL);
+}
+
+static void
 test_process_pidfile_identity_signal_rejects_invalid_generation(void)
 {
 	errno = 0;
@@ -300,6 +329,7 @@ test_process_pidfile_identity_signal_rejects_invalid_generation(void)
 
 int main(void)
 {
+	test_process_pidfile_path_revalidation();
 	test_process_pidfile_identity_signal_rejects_invalid_generation();
 	test_process_pidfile_signal_dispatch_preserves_target_type();
 	test_process_io_open_retry_policy();
