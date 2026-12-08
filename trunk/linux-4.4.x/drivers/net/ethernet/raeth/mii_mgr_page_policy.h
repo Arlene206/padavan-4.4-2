@@ -21,7 +21,7 @@ static inline int
 mii_mgr_page_arguments_status(unsigned int phy_addr, unsigned int page,
 			      unsigned int phy_register, unsigned int local)
 {
-	if (mii_mgr_phy_address_status(phy_addr) != 0 || phy_addr == 31U ||
+	if (mii_mgr_phy_address_status(phy_addr) != 0 ||
 	    page > 7U ||
 	    mii_mgr_phy_register_status(phy_register) != 0 ||
 	    local > 1U)

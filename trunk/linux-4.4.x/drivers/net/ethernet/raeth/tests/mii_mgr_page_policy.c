@@ -139,13 +139,28 @@ static void test_write_failures_stop_later_transactions(void)
 	assert(fake.calls == 2U && fake.reg[1] == 22U);
 }
 
+static void test_phy_31_is_preserved_for_legacy_indirect_dispatch(void)
+{
+	struct fake_mdio fake;
+	unsigned int value = 0U;
+
+	fake_init(&fake);
+	assert(mii_mgr_page_read_locked(31U, 5U, 17U, 0U,
+					fake_read, fake_write, &fake,
+					&value) == 0);
+	assert(value == 0x5aa5U && fake.calls == 2U);
+	assert(fake.port[0] == 31U && fake.port[1] == 31U);
+	assert(fake.reg[0] == 31U && fake.value[0] == 0x5000U);
+	assert(fake.reg[1] == 17U && fake.operation[1] == 'R');
+}
+
 static void test_invalid_arguments_do_not_touch_hardware(void)
 {
 	struct fake_mdio fake;
 	unsigned int value = 0xfeedU;
 
 	fake_init(&fake);
-	assert(mii_mgr_page_read_locked(31U, 0U, 1U, 0U,
+	assert(mii_mgr_page_read_locked(32U, 0U, 1U, 0U,
 					fake_read, fake_write, &fake,
 					&value) == -EINVAL);
 	assert(value == 0U && fake.calls == 0U);
@@ -179,6 +194,7 @@ int main(void)
 	test_failed_data_read_never_publishes_partial_value();
 	test_write_selects_page_before_data();
 	test_write_failures_stop_later_transactions();
+	test_phy_31_is_preserved_for_legacy_indirect_dispatch();
 	test_invalid_arguments_do_not_touch_hardware();
 	puts("RAETH atomic Clause 22 PHY page transaction policy: PASS");
 	return 0;

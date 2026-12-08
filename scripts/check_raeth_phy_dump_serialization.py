@@ -69,12 +69,26 @@ for name, signature, operation in (
     page_at = body.index(operation)
     unlock_at = body.index("spin_unlock_irqrestore(&ei_local->mdio_lock")
     assert lock_at < page_at < unlock_at, name
-    assert "mii_mgr_indirect_locked_" in body, name
+    assert "mii_mgr_page_bus_" in body, name
 
 assert "mii_mgr_read_page(" in RAETHER_HEADER
 assert "mii_mgr_write_page(" in RAETHER_HEADER
-assert "phy_addr == 31U" in PAGE_POLICY
+assert "phy_addr == 31U" not in PAGE_POLICY
 assert "page > 7U" in PAGE_POLICY and "local > 1U" in PAGE_POLICY
+assert "test_phy_31_is_preserved_for_legacy_indirect_dispatch" in PAGE_TEST
+for signature, operation in (
+    ("static unsigned int\nmii_mgr_page_bus_read(", "mii_mgr_indirect_read("),
+    ("static unsigned int\nmii_mgr_page_bus_write(", "mii_mgr_indirect_write("),
+):
+    body = function_body(MDIO_SOURCE, signature)
+    assert "page_context->use_indirect" in body and operation in body
+for signature in ("u32 mii_mgr_read_page(", "u32 mii_mgr_write_page("):
+    body = function_body(MDIO_SOURCE, signature)
+    assert "phy_addr == 31U" in body
+    assert "GE1_RGMII_FORCE_1000" in body
+    assert "GE1_TRGMII_FORCE_2000" in body
+    assert "GE1_TRGMII_FORCE_2600" in body
+    assert "set_an_polling(0)" in body and "set_an_polling(1)" in body
 assert "write(context, phy_addr, 31U, page_select) != 1U" in PAGE_POLICY
 assert "read(context, phy_addr, phy_register, &sample) != 1U" in PAGE_POLICY
 assert "test_failed_page_select_stops_read_and_clears_output" in PAGE_TEST

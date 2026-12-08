@@ -174,11 +174,46 @@ mii_mgr_indirect_locked_write(void *context, unsigned int phy_addr,
 	return __mii_mgr_write_locked(phy_addr, phy_register, write_data);
 }
 
+struct mii_mgr_page_bus_context {
+	int use_indirect;
+};
+
+static unsigned int
+mii_mgr_page_bus_read(void *context, unsigned int phy_addr,
+		      unsigned int phy_register, unsigned int *read_data)
+{
+	struct mii_mgr_page_bus_context *page_context = context;
+
+	if (page_context->use_indirect)
+		return mii_mgr_indirect_read(
+			phy_addr, phy_register, page_context,
+			mii_mgr_indirect_locked_write,
+			mii_mgr_indirect_locked_read, read_data);
+	return mii_mgr_indirect_locked_read(
+		page_context, phy_addr, phy_register, read_data);
+}
+
+static unsigned int
+mii_mgr_page_bus_write(void *context, unsigned int phy_addr,
+		       unsigned int phy_register, unsigned int write_data)
+{
+	struct mii_mgr_page_bus_context *page_context = context;
+
+	if (page_context->use_indirect)
+		return mii_mgr_indirect_write(
+			phy_addr, phy_register, write_data, page_context,
+			mii_mgr_indirect_locked_write);
+	return mii_mgr_indirect_locked_write(
+		page_context, phy_addr, phy_register, write_data);
+}
+
 u32 mii_mgr_read_page(u32 phy_addr, u32 page, u32 phy_register,
 		      u32 local, u32 *read_data)
 {
 	struct END_DEVICE *ei_local;
+	struct mii_mgr_page_bus_context page_context;
 	unsigned long flags;
+	u32 an_status = 0;
 	int status;
 
 	if (!read_data)
@@ -189,21 +224,36 @@ u32 mii_mgr_read_page(u32 phy_addr, u32 page, u32 phy_register,
 		return 0;
 
 	ei_local = netdev_priv(dev_raether);
+	page_context.use_indirect =
+		phy_addr == 31U &&
+		(ei_local->architecture &
+		 (GE1_RGMII_FORCE_1000 | GE1_TRGMII_FORCE_2000 |
+		  GE1_TRGMII_FORCE_2600));
 	spin_lock_irqsave(&ei_local->mdio_lock, flags);
+	if (page_context.use_indirect) {
+		an_status = (*(unsigned long *)(ESW_PHY_POLLING) & MDIO_BUSY_BIT);
+		if (an_status)
+			set_an_polling(0);
+	}
 	status = mii_mgr_page_read_locked(
 		phy_addr, page, phy_register, local,
-		mii_mgr_indirect_locked_read, mii_mgr_indirect_locked_write,
-		ei_local, read_data);
+		mii_mgr_page_bus_read, mii_mgr_page_bus_write,
+		&page_context, read_data);
+	if (an_status)
+		set_an_polling(1);
 	spin_unlock_irqrestore(&ei_local->mdio_lock, flags);
 	return status == 0 ? 1U : 0U;
 }
+EXPORT_SYMBOL(mii_mgr_read_page);
 EXPORT_SYMBOL(mii_mgr_read_page);
 
 u32 mii_mgr_write_page(u32 phy_addr, u32 page, u32 phy_register,
 		       u32 local, u32 write_data)
 {
 	struct END_DEVICE *ei_local;
+	struct mii_mgr_page_bus_context page_context;
 	unsigned long flags;
+	u32 an_status = 0;
 	int status;
 
 	if (mii_mgr_page_arguments_status(phy_addr, page, phy_register,
@@ -212,13 +262,26 @@ u32 mii_mgr_write_page(u32 phy_addr, u32 page, u32 phy_register,
 		return 0;
 
 	ei_local = netdev_priv(dev_raether);
+	page_context.use_indirect =
+		phy_addr == 31U &&
+		(ei_local->architecture &
+		 (GE1_RGMII_FORCE_1000 | GE1_TRGMII_FORCE_2000 |
+		  GE1_TRGMII_FORCE_2600));
 	spin_lock_irqsave(&ei_local->mdio_lock, flags);
+	if (page_context.use_indirect) {
+		an_status = (*(unsigned long *)(ESW_PHY_POLLING) & MDIO_BUSY_BIT);
+		if (an_status)
+			set_an_polling(0);
+	}
 	status = mii_mgr_page_write_locked(
 		phy_addr, page, phy_register, local, write_data,
-		mii_mgr_indirect_locked_write, ei_local);
+		mii_mgr_page_bus_write, &page_context);
+	if (an_status)
+		set_an_polling(1);
 	spin_unlock_irqrestore(&ei_local->mdio_lock, flags);
 	return status == 0 ? 1U : 0U;
 }
+EXPORT_SYMBOL(mii_mgr_write_page);
 EXPORT_SYMBOL(mii_mgr_write_page);
 
 u32 mii_mgr_read(u32 phy_addr, u32 phy_register, u32 *read_data)
