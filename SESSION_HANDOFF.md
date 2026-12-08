@@ -2,11 +2,17 @@
 
 ## Current repository state
 
-- Live `main` before this test-script indentation repair: `5efd19c2152c932998163c637aca1515f2e687c2`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- Firefly configure commits `4aeb0f4` and `64140eb` fixed false-success Autoconf exits, covered stale generated vorbis/FLAC probes, and guarded the `config_done` sentinel with Makefile existence.
-- Commit `5efd19c` moves `-lz` from CFLAGS into the fifth `AC_CHECK_LIB(id3tag,...)` argument, so the probe links `-lid3tag -lz` in dependency order. The newly extended static test had a Python indentation error in the zlib assertions; this follow-up rewrites the test file with all checks correctly scoped.
-- Exact-head XY-C1 run `#48179224283` on `5efd19c` was in progress at last poll. Previous XY run `#48178941400` on `64140eb` was also running the full firmware build. No TRX/artifact/L3 result is yet available.
-- Frozen backup remains unchanged. Physical-router L4 is NOT VERIFIED.
+- Live `main` before this PoPToP self-pipe safety slice: `1ea62e3839d7c6dd0a21e351b8211d5603efd26f`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Firefly configure fail-closed fixes are committed in `4aeb0f4` / `64140eb`; ID3 link-order fix is `5efd19c`; test indentation repair is `1ea62e3`. XY-C1 `#48179362466` on `1ea62e3` is in progress; previous `#48178941400` / `#48179224283` builds on `64140eb`/`5efd19c` were also pending at last poll. No TRX/artifact/L3 evidence yet.
+- Firefly exact-head source/configuration contract `#48176819979` PASS on `40ea56e`; HTTPD, MiniUPnP, 802.1x and AI handoff host checks on that head also PASS. Earlier p910nd `#48174885340` and legacy PID-path `#48175325831` PASS on their exact SHAs.
+- PoPToP `compat.c` signal handler had been calling `syslog_perror()` and reinstalling itself with `signal()` from asynchronous context. It also had no sticky SIGTERM state, so a full nonblocking self-pipe could drop SIGTERM behind queued SIGCHLD records. This slice replaces logging with a tested write-only helper, preserves interrupted `errno`, retries EINTR, and gives SIGTERM sticky priority in the event loop.
+- No firmware TRX/artifact has yet been verified on the Firefly fixes. L3 and physical-router L4 remain NOT VERIFIED.
+
+## Active task — Validate Firefly configure and XY-C1 build
+
+- Parent main: `1ea62e3839d7c6dd0a21e351b8211d5603efd26f`. XY-C1 is in progress; keep resolving the true ID3 tag link/build staging issue if it persists.
+- Independent PoPToP self-pipe async-safety fix is now committed in this slice; inspect its dedicated GNU89/ASan/UBSan workflow and exact-head XY-C1 run after commit.
+
 
 ## Active task — Validate Firefly configure and XY-C1 build
 
@@ -342,6 +348,6 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 Recover once, then continue the same authorized engineering task across conversations. Use one atomic main commit per logical slice: create all blobs, one complete tree and one commit, then update main with a non-forced expected-SHA compare-and-swap. Inspect exact-head Actions, continue independent tasks while checks are pending, and finish a safe slice before context exhaustion. Before context exhaustion, leave an accurate first action and verification record. Do not ask the user what to do next.
 ## Exact first action for the next GPT
 
-1. Refresh `refs/heads/main`; confirm `test_firefly_configure_failure.py` passes on the new exact SHA and inspect XY-C1 Build.
-2. If ID3 linking still fails, capture configure's link diagnostics and verify the staged libid3tag file/symbol path; preserve tag support. L3 requires Build, TRX verification and artifact upload all PASS on one exact SHA.
-3. Continue independent source-backed fixes while CI runs. Preserve frozen backup and use a complete Git tree/atomic commit with non-forced expected-SHA update. Physical-router L4 remains NOT VERIFIED.
+1. Refresh `refs/heads/main`; poll exact-head XY-C1 run and PoPToP control-select/self-pipe regression. Verify host ASan/UBSan plus source contract and inspect the Firefly Build/ TRX/ artifact steps.
+2. If XY-C1 now fails on ID3, capture configure link diagnostics and check the staged libid3tag install/symbol path; do not disable media tags. L3 requires Build, TRX verification and artifact upload all PASS on one SHA.
+3. Continue an independent source-backed lifecycle/security defect while CI is pending. Preserve frozen backup, use full-tree atomic commits and non-forced expected-SHA main CAS. Physical-router L4 remains NOT VERIFIED.

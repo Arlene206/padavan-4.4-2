@@ -7,6 +7,9 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE_PATH = ROOT / "trunk/user/poptop/pptpd-1.4.0/pptpctrl.c"
 POLICY_PATH = ROOT / "trunk/user/poptop/pptpd-1.4.0/pptp_select_fd_policy.h"
 TEST_PATH = ROOT / "trunk/user/poptop/pptpd-1.4.0/tests/pptp_select_fd_policy_test.c"
+COMPAT_PATH = ROOT / "trunk/user/poptop/pptpd-1.4.0/compat.c"
+SIGPIPE_POLICY_PATH = ROOT / "trunk/user/poptop/pptpd-1.4.0/pptpd_sigpipe_policy.h"
+SIGPIPE_TEST_PATH = ROOT / "trunk/user/poptop/pptpd-1.4.0/tests/pptpd_sigpipe_policy_test.c"
 TEST_RUNNER_PATH = ROOT / "trunk/user/poptop/pptpd-1.4.0/tests/pptp_select_fd_policy.sh"
 WORKFLOW_PATH = ROOT / ".github/workflows/poptop-control-select.yml"
 XY_WORKFLOW_PATH = ROOT / ".github/workflows/xy-c1-firmware-validation.yml"
@@ -14,6 +17,9 @@ XY_WORKFLOW_PATH = ROOT / ".github/workflows/xy-c1-firmware-validation.yml"
 source = SOURCE_PATH.read_text()
 policy = POLICY_PATH.read_text()
 test = TEST_PATH.read_text()
+compat_source = COMPAT_PATH.read_text()
+sigpipe_policy = SIGPIPE_POLICY_PATH.read_text()
+sigpipe_test = SIGPIPE_TEST_PATH.read_text()
 test_runner = TEST_RUNNER_PATH.read_text()
 workflow = WORKFLOW_PATH.read_text()
 xy_workflow = XY_WORKFLOW_PATH.read_text()
@@ -75,6 +81,8 @@ for path in (
     "scripts/check_poptop_control_select.py",
     "trunk/user/poptop/pptpd-1.4.0/pptpctrl.c",
     "trunk/user/poptop/pptpd-1.4.0/pptp_select_fd_policy.h",
+    "trunk/user/poptop/pptpd-1.4.0/compat.c",
+    "trunk/user/poptop/pptpd-1.4.0/pptpd_sigpipe_policy.h",
     "trunk/user/poptop/pptpd-1.4.0/tests/**",
 ):
     require(workflow.count(f'"{path}"') == 2,
@@ -85,5 +93,33 @@ require('      - "scripts/check_poptop_control_select.py"' in xy_workflow,
         "PoPToP source contract is missing from XY-C1 push path filters")
 require('      - ".github/workflows/poptop-control-select.yml"' in xy_workflow,
         "PoPToP host workflow is missing from XY-C1 push path filters")
+
+compat_handler_start = compat_source.index("void sigpipe_handler(int signum)")
+compat_handler_end = compat_source.index("\n}", compat_handler_start) + 2
+compat_handler = compat_source[compat_handler_start:compat_handler_end]
+require("sigpipe_termination_pending = 1" in compat_handler,
+        "SIGTERM must remain sticky even if the nonblocking pipe is full")
+require("pptpd_sigpipe_write_event(sigpipe[1], signum, write)" in compat_handler,
+        "signal handler must use the tested async-safe write policy")
+for unsafe in ("syslog_perror", "syslog(", "signal("):
+    require(unsafe not in compat_handler,
+            f"async signal handler must not call {unsafe}")
+read_start = compat_source.index("int sigpipe_read()")
+read_end = compat_source.index("\n}", read_start) + 2
+read_fn = compat_source[read_start:read_end]
+require("if (sigpipe_termination_pending)" in read_fn and
+        "pptpd_sigpipe_prefer_termination(" in read_fn,
+        "queued SIGCHLD must not mask a dropped SIGTERM notification")
+for marker in ("int saved_errno = errno", "while (written < 0 && write_errno == EINTR)",
+               "errno = saved_errno", "return EIO"):
+    require(marker in sigpipe_policy, f"async write policy missing {marker}")
+for marker in ("test_success_preserves_errno", "test_full_pipe_is_reported_without_errno_leak",
+               "test_short_write_fails_closed", "test_eintr_retries",
+               "test_termination_pending_wins_over_queued_child_event"):
+    require(marker in sigpipe_test, f"SIGPIPE regression missing {marker}")
+require('"pptpd_sigpipe_policy_test.c"' in test_runner,
+        "SIGPIPE policy test is not compiled by the host runner")
+require('"$TMP_DIR/pptpd-sigpipe-policy"' in test_runner,
+        "SIGPIPE policy test is not executed by the host runner")
 
 print("PoPToP signal-pipe/select and XY-C1 integration: PASS")

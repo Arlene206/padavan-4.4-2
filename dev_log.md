@@ -1,3 +1,12 @@
+## 2026-12-08 — Harden PoPToP self-pipe signal handler
+
+- Parent main: 1ea62e3839d7c6dd0a21e351b8211d5603efd26f. `compat.c:sigpipe_handler()` called `syslog_perror()` after nonblocking pipe write failure and redundantly called `signal()` despite its `sigaction()` registration. Logging can deadlock in asynchronous signal context and write can alter the interrupted code's `errno`.
+- Added `pptpd_sigpipe_write_event()` to perform one atomic signal-number write, preserve errno, retry EINTR, and return error codes without logging. Handler now sets a sticky SIGTERM flag, calls only the write policy, and does not reinstall itself. `sigpipe_read()` gives sticky SIGTERM priority so a full pipe of queued SIGCHLD notifications cannot mask shutdown.
+- Added GNU89/ASan/UBSan regression coverage for success/errno restoration, EAGAIN, short writes, EINTR retry, invalid descriptors, and termination priority. Extended source checker and dedicated push/PR filters. Exact-head Actions pending.
+- Firefly XY-C1 run #48179362466 on parent 1ea62e3 was in progress at last poll; no L3/L4 claim.
+
+---
+
 ## 2026-12-08 — Repair Firefly configure regression test indentation
 
 - Parent main: 5efd19c2152c932998163c637aca1515f2e687c2. The new zlib link-order assertions in `test_firefly_configure_failure.py` were inserted outside the `for` body and left the following per-library error-status assertions unexpectedly indented.

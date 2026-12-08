@@ -10,6 +10,7 @@
 
 #include "compat.h"
 #include "our_syslog.h"
+#include "pptpd_sigpipe_policy.h"
 
 #include <string.h>
 #include <stdio.h>
@@ -131,12 +132,14 @@ void my_setproctitle(int argc, char **argv, const char *format, ...) {
 
 /* pipe private to process */
 static int sigpipe[2];
+static volatile sig_atomic_t sigpipe_termination_pending;
 
 /* create a signal pipe, returns 0 for success, -1 with errno for failure */
 int sigpipe_create()
 {
   int rc;
   
+  sigpipe_termination_pending = 0;
   rc = pipe(sigpipe);
   if (rc < 0) return rc;
   
@@ -164,10 +167,14 @@ int sigpipe_create()
 /* generic handler for signals, writes signal number to pipe */
 void sigpipe_handler(int signum)
 {
-  if (write(sigpipe[1], &signum, sizeof(signum)) == -1) {
-    syslog_perror("sigpipe write");
-  }
-  signal(signum, sigpipe_handler);
+  if (signum == SIGTERM)
+    sigpipe_termination_pending = 1;
+
+  /*
+   * Keep the handler async-signal-safe: the pipe is nonblocking, and a full
+   * pipe is already readable. Never log or reinstall a sigaction here.
+   */
+  (void)pptpd_sigpipe_write_event(sigpipe[1], signum, write);
 }
 
 /* assign a signal number to the pipe */
@@ -190,11 +197,17 @@ int sigpipe_fd()
 int sigpipe_read()
 {
   int signum;
+
+  /* Do not lose SIGTERM if its write was dropped because the pipe was full. */
+  if (sigpipe_termination_pending)
+    return SIGTERM;
+
   if (read(sigpipe[0], &signum, sizeof(signum)) == -1) {
     syslog_perror("sigpipe read");
     return 0;
   }
-  return signum;
+  return pptpd_sigpipe_prefer_termination(
+      signum, sigpipe_termination_pending, SIGTERM);
 }
 
 void sigpipe_close()
