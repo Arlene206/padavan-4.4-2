@@ -400,8 +400,7 @@ int main(int argc, char *argv[]) {
 
 
     if(kill_server) {
-        os_signal_server(S_STOP);
-        exit(0);
+        exit(os_signal_server(S_STOP) ? EXIT_SUCCESS : EXIT_FAILURE);
     }
 
     io_init();
