@@ -62,8 +62,11 @@ jobs:
           assert "ftruncate(fd, 0)" in policy
           assert "xl2tpd_pidfile_write_all(fd, buffer" in policy
           assert "if (xl2tpd_pidfile_publish(gconfig.pidfile" in startup
+          assert "&pidfile_fd) != 0" in startup
           assert "pidfile_owned = 1;" in startup
           assert "xl2tpd_pidfile_unlink_if_same(gconfig.pidfile" in shutdown
+          assert "close(pidfile_fd)" in shutdown
+          assert "int *fd_out" in policy
           assert "unlink (gconfig.pidfile)" not in source
           assert "test_pidfile_lock_serializes_daemon_start" in tests
           assert "test_pidfile_publish_rejects_symlink" in tests

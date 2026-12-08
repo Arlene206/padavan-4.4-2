@@ -1,3 +1,12 @@
+## 2026-12-08 — Pin the live xl2tpd PID-file inode until shutdown
+
+- Parent main: b5adfeb9d7e6a5328aa706c31a6c63645a5232f7. The exact-head run #48137341108 exposed that a closed-and-unlinked inode may be reused; a dev/inode snapshot by itself cannot guarantee replacement protection if the old inode is no longer allocated.
+- The daemon now retains the descriptor returned by successful PID publication for its entire lifetime. This pins the published inode while the persistent sibling flock prevents cooperating instances from racing the owner check/write path. Shutdown compares the current pathname against the pinned dev/inode, removes only that exact inode, then closes the PID and lock descriptors.
+- Added a regression that atomically replaces the PID pathname while the daemon-style descriptor remains open, proves the old inode identity cannot be reused, and verifies stale cleanup leaves the replacement untouched. The helper now returns the still-open descriptor only after complete write/fsync and pathname identity verification.
+- Exact-head GNU89/ASan/UBSan and source integration validation pending. The deterministic temporary-file test correction is in parent commit b5adfeb. No L3/L4 claim.
+
+---
+
 ## 2026-12-08 — Make xl2tpd inode replacement regression deterministic
 
 - Parent main: 94579e0ca939f5726c12c7216180062145a81988.

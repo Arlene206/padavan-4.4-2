@@ -272,7 +272,7 @@ xl2tpd_pidfile_unlink_if_same(const char *path, dev_t device, ino_t inode)
 /* Publish only through an owned regular inode and remove partial output. */
 static inline int
 xl2tpd_pidfile_publish(const char *path, pid_t pid, uid_t owner,
-                       dev_t *device_out, ino_t *inode_out)
+                       dev_t *device_out, ino_t *inode_out, int *fd_out)
 {
     char buffer[64];
     struct stat status;
@@ -282,11 +282,13 @@ xl2tpd_pidfile_publish(const char *path, pid_t pid, uid_t owner,
     int saved_errno;
     int have_identity;
 
-    if (!path || !path[0] || pid <= 1 || !device_out || !inode_out) {
+    if (!path || !path[0] || pid <= 1 || !device_out || !inode_out ||
+        !fd_out) {
         errno = EINVAL;
         return -1;
     }
 
+    *fd_out = -1;
     fd = open(path, O_WRONLY | O_CREAT | O_NOFOLLOW |
               O_NONBLOCK | O_CLOEXEC, 0640);
     if (fd < 0)
@@ -313,27 +315,18 @@ xl2tpd_pidfile_publish(const char *path, pid_t pid, uid_t owner,
     if (fstat(fd, &status) != 0)
         goto fail;
 
-    if (close(fd) != 0) {
-        fd = -1;
-        saved_errno = errno ? errno : EIO;
-        (void)xl2tpd_pidfile_unlink_if_same(path, status.st_dev,
-                                            status.st_ino);
-        errno = saved_errno;
-        return -1;
-    }
-    fd = -1;
-
     if (lstat(path, &path_status) != 0)
-        return -1;
+        goto fail;
     if (!S_ISREG(path_status.st_mode) ||
         path_status.st_dev != status.st_dev ||
         path_status.st_ino != status.st_ino) {
         errno = ESTALE;
-        return -1;
+        goto fail;
     }
 
     *device_out = status.st_dev;
     *inode_out = status.st_ino;
+    *fd_out = fd;
     return 0;
 
 fail:
@@ -344,10 +337,10 @@ fail:
             S_ISREG(status.st_mode) &&
             status.st_uid == owner && status.st_nlink == 1)
             have_identity = 1;
-        (void)close(fd);
         if (have_identity)
             (void)xl2tpd_pidfile_unlink_if_same(path, status.st_dev,
                                                 status.st_ino);
+        (void)close(fd);
     }
     errno = saved_errno;
     return -1;

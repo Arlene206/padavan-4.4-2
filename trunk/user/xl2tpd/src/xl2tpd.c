@@ -68,6 +68,7 @@ volatile sig_atomic_t sigusr1_received;
 volatile sig_atomic_t sighup_received;
 
 static int pidfile_lock_fd = -1;
+static int pidfile_fd = -1;
 static int pidfile_owned;
 static dev_t pidfile_device;
 static ino_t pidfile_inode;
@@ -312,6 +313,12 @@ void death_handler (int signal)
                      "%s: Unable to remove owned pid file [%s]: %s\n",
                      __FUNCTION__, gconfig.pidfile, strerror(errno));
         pidfile_owned = 0;
+    }
+    if (pidfile_fd >= 0) {
+        if (close(pidfile_fd) != 0)
+            l2tp_log(LOG_WARNING, "%s: Unable to close owned pid file: %s\\n",
+                     __FUNCTION__, strerror(errno));
+        pidfile_fd = -1;
     }
     if (pidfile_lock_fd >= 0) {
         (void)close(pidfile_lock_fd);
@@ -1594,7 +1601,8 @@ static void consider_pidfile() {
     (void)setsid();
 
     if (xl2tpd_pidfile_publish(gconfig.pidfile, getpid(), geteuid(),
-                               &pidfile_device, &pidfile_inode) != 0) {
+                               &pidfile_device, &pidfile_inode,
+                               &pidfile_fd) != 0) {
         int saved_errno = errno ? errno : EIO;
         l2tp_log(LOG_CRIT, "%s: Unable to publish pid file [%s]: %s\n",
                  __FUNCTION__, gconfig.pidfile, strerror(saved_errno));

@@ -214,6 +214,7 @@ test_pidfile_publish_rejects_symlink(void)
     dev_t device;
     ino_t inode;
     int fd;
+    int published_fd = -1;
     ssize_t length;
 
     fd = mkstemp(target);
@@ -229,7 +230,7 @@ test_pidfile_publish_rejects_symlink(void)
 
     errno = 0;
     assert(xl2tpd_pidfile_publish(link_path, getpid(), geteuid(),
-                                  &device, &inode) == -1);
+                                  &device, &inode, &published_fd) == -1);
     assert(errno == ELOOP);
     fd = open(target, O_RDONLY);
     assert(fd >= 0);
@@ -247,9 +248,14 @@ test_pidfile_publish_complete_record_and_cleanup(void)
     char expected[64];
     char actual[64];
     struct stat status;
+    struct stat pinned_status;
+    struct stat replacement_status;
+    char replacement_path[] = "/tmp/xl2tpd-published-replacement-XXXXXX";
     dev_t device;
     ino_t inode;
     int fd;
+    int published_fd = -1;
+    int replacement_fd;
     int length;
     ssize_t actual_length;
 
@@ -259,7 +265,7 @@ test_pidfile_publish_complete_record_and_cleanup(void)
     assert(unlink(path) == 0);
 
     assert(xl2tpd_pidfile_publish(path, getpid(), geteuid(),
-                                  &device, &inode) == 0);
+                                  &device, &inode, &published_fd) == 0);
     fd = open(path, O_RDONLY);
     assert(fd >= 0);
     actual_length = read(fd, actual, sizeof(actual));
@@ -270,7 +276,24 @@ test_pidfile_publish_complete_record_and_cleanup(void)
     assert(fstat(fd, &status) == 0);
     assert(status.st_dev == device && status.st_ino == inode);
     assert(close(fd) == 0);
-    assert(xl2tpd_pidfile_unlink_if_same(path, device, inode) == 1);
+    assert(published_fd >= 0);
+    assert(fstat(published_fd, &pinned_status) == 0);
+    assert(pinned_status.st_dev == device && pinned_status.st_ino == inode);
+
+    /* Replacing the pathname must not recycle the inode pinned by the daemon. */
+    replacement_fd = mkstemp(replacement_path);
+    assert(replacement_fd >= 0);
+    assert(write(replacement_fd, "replacement\\n", 12) == 12);
+    assert(fstat(replacement_fd, &replacement_status) == 0);
+    assert(close(replacement_fd) == 0);
+    assert(replacement_status.st_dev != device ||
+           replacement_status.st_ino != inode);
+    assert(rename(replacement_path, path) == 0);
+    assert(xl2tpd_pidfile_unlink_if_same(path, device, inode) == 0);
+    assert(access(path, F_OK) == 0);
+    assert(xl2tpd_pidfile_unlink_if_same(path, replacement_status.st_dev,
+                                        replacement_status.st_ino) == 1);
+    assert(close(published_fd) == 0);
 }
 
 static void
