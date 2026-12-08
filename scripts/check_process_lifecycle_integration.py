@@ -1388,7 +1388,7 @@ print("RC logger startup status propagation and regression integration: PASS")
 
 
 net_wan = (root / "trunk/user/rc/src/net_wan.c").read_text()
-wan_stop = net_wan.split("static int\nstop_wan_locked(void)", 1)[1].split("\n}\n", 1)[0]
+wan_stop = c_function_body(net_wan, "stop_wan_locked(void)")
 net_wan_dhcp = net_wan
 net_lan_dhcp = (root / "trunk/user/rc/src/net_lan.c").read_text()
 wan_dhcp_stop = net_wan_dhcp.split("static int\nstop_udhcpc_pidfile", 1)[1].split("\nint renew_udhcpc_wan", 1)[0]
@@ -1481,7 +1481,7 @@ assert wan_stop.index("if (eapol_stop_status != 0 || kabinet_stop_status != 0)")
     "set_passthrough_pppoe(0);"
 )
 
-wan_stop = net_wan.split("static int\nstop_wan_locked(void)", 1)[1].split("\n}\n", 1)[0]
+wan_stop = c_function_body(net_wan, "stop_wan_locked(void)")
 usb_modem = (root / "trunk/user/rc/src/usb_modem.c").read_text()
 modem_remove = usb_modem.split("int\nsafe_remove_usb_modem(void)", 1)[1].split("\n}\n", 1)[0]
 assert '"udhcpc"' not in wan_stop.split("char* svcs_wan[]", 1)[1].split("};", 1)[0]

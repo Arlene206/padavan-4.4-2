@@ -1,3 +1,12 @@
+## 2026-12-07 — Fix forward-declaration selection in WAN teardown integration checker
+
+- Parent main `058e3abf850f658ed516b970dd8a03d9bf5932e2`. Path: `scripts/check_process_lifecycle_integration.py`; no production source changed.
+- Process inventory/lifecycle #47973056063 on `0cb77db` first exposed stale DHCP call-site literals. The follow-up on parent `058e3ab` updated those literals but code inspection identified a deeper defect: both splits on `static int\\nstop_wan_locked(void)` matched a forward declaration, not the later function definition.
+- Replaced both fragile splits with the existing declaration-aware, brace-balanced `c_function_body(net_wan, "stop_wan_locked(void)")`. Targeted validation against live `net_wan.c` passed all staged-call and ordering assertions, while retaining the no-direct-per-PID-signal guard.
+- Exact Process run #47973578229 on `058e3ab` was IN_PROGRESS at last poll; the run on the correction commit is authoritative for this fix. XY-C1 #47972383579 on production SHA `d553dcc` passed Build, TRX verification and artifact upload; L3 VERIFIED. Physical-router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Correct shared WAN DHCP source contract in process integration checker
 
 - Parent main `0cb77db43e94e7404905a6f0bafb23458e9570ac`. Path: `scripts/check_process_lifecycle_integration.py`.
