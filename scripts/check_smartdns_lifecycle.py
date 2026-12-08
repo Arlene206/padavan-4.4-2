@@ -62,7 +62,7 @@ assert 'Adbyby process inventory errors preserve DNS ownership' in test
 assert '[ -z "$_smartdns_pid_output" ] || return 2' in process_state
 assert "smartdns_process_scan_procfs()" in helper
 assert "smartdns_process_scan_procfs" in process_state
-process_scan = body(helper, 'smartdns_process_scan_procfs()\\n{', '\\n}\\n\\n# pidof supplies candidates')
+process_scan = body(helper, 'smartdns_process_scan_procfs()\n{', '\n}\n\n# pidof supplies candidates')
 scan_first_identity = process_scan.index('smartdns_process_identity "$_smartdns_scan_pid"')
 scan_recheck_identity = process_scan.index('smartdns_process_identity "$_smartdns_recheck_pid"')
 scan_publish = process_scan.index('smartdns_process_ids=$_smartdns_verified_ids')

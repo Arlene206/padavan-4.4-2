@@ -1,3 +1,11 @@
+## 2026-12-08 — Correct SmartDNS checker function-boundary escapes
+
+- Review of the newly created SmartDNS full-scan commit found the static checker used literal backslash-n text instead of Python newline escapes in its `body()` delimiters. That would make the source-contract test fail before checking the new scan fence.
+- Corrected the two delimiter literals; production source and regression fixture are unchanged. The correction is a separate atomic checker/documentation follow-up to the SmartDNS source commit `251ccec2827d091544cf41503ab790070826673a`.
+- Exact-head Actions for the corrected tree are pending at commit creation. No local checkout or shell execution is claimed.
+
+---
+
 ## 2026-12-08 — Revalidate SmartDNS PID generations after complete procfs scan
 
 - `smartdns_process_scan_procfs()` previously appended each exact PID/start_time directly to the public inventory while inspecting later proc entries. A later executable/argv lookup could overlap reuse of an earlier PID, leaving a stale or partial process snapshot.
