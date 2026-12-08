@@ -1,3 +1,12 @@
+## 2026-12-08 — Make Firefly configure dependency failures fail closed
+
+- Parent main: 40ea56e9b745ec9d01ea43199b14bb69e39e73f8. XY-C1 run #48176291199 on 0063a3a passed host checks but failed the Firefly package build: `configure` printed "no libid3tag..." and returned success before generating the top-level Makefile; the next `make -C mt-daapd-svn` failed with "No targets specified and no makefile found".
+- Root cause: active `AC_CHECK_LIB(...,,echo "...";exit)` actions used bare `exit`; its status was the previous successful `echo`, so make's `configure` target returned zero and `config_test` touched `config_done` despite incomplete Autoconf output.
+- Updated all active missing-library actions in `configure.in` to `AC_MSG_ERROR`, aligned the checked-in generated `configure` branches (including its legacy FLAC probe), and made `config_test` require the generated `mt-daapd-svn/Makefile` even when `config_done` exists. Added an XY-C1 static regression step.
+- Exact-head Firefly configuration contract #48176819979 on 40ea56e PASS; other host workflows on that SHA listed in SESSION_HANDOFF.md PASS. This build fix is not yet Actions-validated; no L3/L4 claim.
+
+---
+
 ## 2026-12-08 — Update Firefly startup rollback source contract
 
 - Parent main: ce9296e02b5f86a06e88f34779933a4fc92ba850. Exact-head Firefly run #48176529019 passed all GNU89/ASan/UBSan C regression binaries, then the source checker failed because it expected six `_os_rollback_pidfile()` exits.

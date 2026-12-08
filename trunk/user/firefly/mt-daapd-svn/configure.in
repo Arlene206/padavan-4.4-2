@@ -328,7 +328,7 @@ oldcflags=$CFLAGS
 
 CFLAGS="$CFLAGS -lz"
 OLDLIBS=$LIBS
-AC_CHECK_LIB(id3tag,id3_file_open,,echo "no libid3tag. Try --with-id3tag=dir";exit)
+AC_CHECK_LIB(id3tag,id3_file_open,,[AC_MSG_ERROR([no libid3tag. Try --with-id3tag=dir])])
 
 LIBS=$OLDLIBS
 if test "$STATIC_LIBS" != "no"; then
@@ -341,7 +341,7 @@ CFLAGS=$oldcflags
 if test x$use_gdbm = xtrue; then
   AC_CHECK_HEADERS(gdbm.h,, [
    AC_MSG_ERROR([gdbm.h not found... Must have gdbm headers installed])])
-  AC_CHECK_LIB(gdbm,gdbm_open,,echo "Must have gdbm libraries installed";exit)
+  AC_CHECK_LIB(gdbm,gdbm_open,,[AC_MSG_ERROR([Must have gdbm libraries installed])])
 
   if test x"$STATIC_LIBS" != x"no"; then
     LIBS="${LIBS} ${STATIC_LIBS}/libgdbm.a"
@@ -353,7 +353,7 @@ fi
 if test x$use_ssl = xtrue; then
   AC_CHECK_HEADERS(openssl/ssl.h,, [
    AC_MSG_ERROR([ssl.h not found... Must have ssl headers installed])])
-  AC_CHECK_LIB(ssl,SSL_library_init,,echo "Must have openssl libraries installed";exit)
+  AC_CHECK_LIB(ssl,SSL_library_init,,[AC_MSG_ERROR([Must have openssl libraries installed])])
 
   if test x"$STATIC_LIBS" != x"no"; then
     LIBS="${LIBS} ${STATIC_LIBS}/libssl.a ${STATIC_LIBS}/libcrypto.a"
@@ -366,7 +366,7 @@ OLDLIBS=$LIBS
 if test x$db_sqlite = xtrue; then
   AC_CHECK_HEADERS(sqlite.h,, [
    AC_MSG_ERROR([sqlite.h not found... Must have sqlite headers installed])])
-  AC_CHECK_LIB(sqlite,sqlite_open,,echo "Must have sqlite libraries installed";exit)
+  AC_CHECK_LIB(sqlite,sqlite_open,,[AC_MSG_ERROR([Must have sqlite libraries installed])])
 
   LIBS=$OLDLIBS
   if test x"$STATIC_LIBS" != x"no"; then
@@ -380,7 +380,7 @@ OLDLIBS=$LIBS
 if test x$db_sqlite3 = xtrue; then
   AC_CHECK_HEADERS(sqlite3.h,, [
    AC_MSG_ERROR([sqlite3.h not found... Must have sqlite3 headers installed])])
-  AC_CHECK_LIB(sqlite3,sqlite3_open,,echo "Must have sqlite3 libraries installed";exit)
+  AC_CHECK_LIB(sqlite3,sqlite3_open,,[AC_MSG_ERROR([Must have sqlite3 libraries installed])])
 
   LIBS=$OLDLIBS
   if test x"$STATIC_LIBS" != x"no"; then
@@ -393,7 +393,7 @@ fi
 if test x$use_oggvorbis = xtrue; then
   AC_CHECK_HEADERS(ogg/ogg.h,, [
    AC_MSG_ERROR([ogg/ogg.h not found... Must have libogg installed for Ogg/Vorbis support])])
-  AC_CHECK_LIB(ogg,ogg_sync_init,,echo "Must have libogg for Ogg/Vorbis support";exit)
+  AC_CHECK_LIB(ogg,ogg_sync_init,,[AC_MSG_ERROR([Must have libogg for Ogg/Vorbis support])])
 
   if test x"$STATIC_LIBS" != x"no"; then
     LIBS="${LIBS} ${STATIC_LIBS}/libogg.a"
@@ -411,7 +411,7 @@ dnl  AC_CHECK_LIB(vorbis,vorbis_info_init,,echo "Must have libvorbis for Ogg/Vor
     LIBS="${LIBS} -lvorbis"
   fi
 
-  AC_CHECK_LIB(vorbisfile,ov_open,,echo "Must have libvorbisfile for Ogg/Vorbis support";exit)
+  AC_CHECK_LIB(vorbisfile,ov_open,,[AC_MSG_ERROR([Must have libvorbisfile for Ogg/Vorbis support])])
   if test x"$STATIC_LIBS" != x"no"; then
     LIBS="${LIBS} ${STATIC_LIBS}/libvorbisfile.a"
   else

@@ -35,6 +35,7 @@ on:
       - "trunk/libs/libid3tag/**"
       - "trunk/libs/libz/**"
       - "scripts/tests/test_libsqlite_configure_args.py"
+      - "scripts/tests/test_firefly_configure_failure.py"
       - "scripts/tests/test_storage_app_helper_scope.py"
       - "scripts/check_poptop_control_select.py"
       - ".github/workflows/poptop-control-select.yml"
@@ -1407,6 +1408,8 @@ jobs:
         run: python3 scripts/tests/test_storage_app_helper_scope.py
       - name: Test XY-C1 firmware input detector
         run: python3 scripts/tests/test_xy_c1_firmware_inputs.py
+      - name: Verify Firefly configure failures stop the build
+        run: python3 scripts/tests/test_firefly_configure_failure.py
       - name: Verify atomic musl sys/queue.h installation
         run: python3 scripts/tests/test_install_musl_queue_header.py
 

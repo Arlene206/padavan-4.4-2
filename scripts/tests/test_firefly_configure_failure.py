@@ -1,0 +1,61 @@
+#!/usr/bin/env python3
+"""Guard Firefly's Autoconf dependency failures from becoming false successes."""
+
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+CONFIGURE_IN = ROOT / "trunk/user/firefly/mt-daapd-svn/configure.in"
+CONFIGURE = ROOT / "trunk/user/firefly/mt-daapd-svn/configure"
+FIREFLY_MAKE = ROOT / "trunk/user/firefly/Makefile"
+
+CHECKS = (
+    ("id3tag", "id3_file_open", "no libid3tag. Try --with-id3tag=dir"),
+    ("gdbm", "gdbm_open", "Must have gdbm libraries installed"),
+    ("ssl", "SSL_library_init", "Must have openssl libraries installed"),
+    ("sqlite", "sqlite_open", "Must have sqlite libraries installed"),
+    ("sqlite3", "sqlite3_open", "Must have sqlite3 libraries installed"),
+    ("ogg", "ogg_sync_init", "Must have libogg for Ogg/Vorbis support"),
+    ("vorbisfile", "ov_open", "Must have libvorbisfile for Ogg/Vorbis support"),
+)
+
+configure_in = CONFIGURE_IN.read_text()
+configure = CONFIGURE.read_text()
+firefly_make = FIREFLY_MAKE.read_text()
+
+for library, symbol, message in CHECKS:
+    expected = (
+        f"AC_CHECK_LIB({library},{symbol},,"
+        f"[AC_MSG_ERROR([{message}])])"
+    )
+    if expected not in configure_in:
+        raise SystemExit(
+            f"Firefly configure contract: FAIL: {library} failure is not fatal"
+        )
+
+    failure = f"error: {message}"
+    offset = configure.find(failure)
+    if offset < 0 or "(exit 1); exit 1;" not in configure[offset:offset + 500]:
+        raise SystemExit(
+            f"Firefly configure contract: FAIL: generated {library} failure is not non-zero"
+        )
+    if f'echo "{message}";exit' in configure:
+        raise SystemExit(
+            f"Firefly configure contract: FAIL: generated {library} uses status of echo"
+        )
+
+# The checked-in generated configure retains a legacy FLAC probe that is
+# disabled in configure.in; it must not terminate successfully if reached.
+flac_failure = "error: Must have libFLAC for FLAC support"
+flac_offset = configure.find(flac_failure)
+if flac_offset < 0 or "(exit 1); exit 1;" not in configure[flac_offset:flac_offset + 500]:
+    raise SystemExit("Firefly configure contract: FAIL: legacy FLAC probe is not fatal")
+
+# A stale config_done marker must not suppress regeneration if Makefile vanished.
+if '[ -f ./config_done ] && [ -f "$(SRC_NAME)/Makefile" ]' not in firefly_make:
+    raise SystemExit("Firefly configure contract: FAIL: config_done is trusted without Makefile")
+if '$(MAKE) configure && test -f "$(SRC_NAME)/Makefile" && touch config_done;' not in firefly_make:
+    raise SystemExit("Firefly configure contract: FAIL: configure success lacks Makefile postcondition")
+if 'rm -f ./config_done;' not in firefly_make:
+    raise SystemExit("Firefly configure contract: FAIL: stale config_done is not cleared before retry")
+
+print("Firefly configure dependency failures and Makefile postcondition: PASS")

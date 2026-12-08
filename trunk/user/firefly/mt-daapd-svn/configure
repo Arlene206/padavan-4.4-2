@@ -22883,7 +22883,9 @@ _ACEOF
   LIBS="-lid3tag $LIBS"
 
 else
-  echo "no libid3tag. Try --with-id3tag=dir";exit
+  { { echo "$as_me:$LINENO: error: no libid3tag. Try --with-id3tag=dir" >&5
+echo "$as_me: error: no libid3tag. Try --with-id3tag=dir" >&2;}
+   { (exit 1); exit 1; }; }
 fi
 
 
@@ -23122,7 +23124,9 @@ _ACEOF
   LIBS="-lgdbm $LIBS"
 
 else
-  echo "Must have gdbm libraries installed";exit
+  { { echo "$as_me:$LINENO: error: Must have gdbm libraries installed" >&5
+echo "$as_me: error: Must have gdbm libraries installed" >&2;}
+   { (exit 1); exit 1; }; }
 fi
 
 
@@ -23360,7 +23364,9 @@ _ACEOF
   LIBS="-lssl $LIBS"
 
 else
-  echo "Must have openssl libraries installed";exit
+  { { echo "$as_me:$LINENO: error: Must have openssl libraries installed" >&5
+echo "$as_me: error: Must have openssl libraries installed" >&2;}
+   { (exit 1); exit 1; }; }
 fi
 
 
@@ -23599,7 +23605,9 @@ _ACEOF
   LIBS="-lsqlite $LIBS"
 
 else
-  echo "Must have sqlite libraries installed";exit
+  { { echo "$as_me:$LINENO: error: Must have sqlite libraries installed" >&5
+echo "$as_me: error: Must have sqlite libraries installed" >&2;}
+   { (exit 1); exit 1; }; }
 fi
 
 
@@ -23839,7 +23847,9 @@ _ACEOF
   LIBS="-lsqlite3 $LIBS"
 
 else
-  echo "Must have sqlite3 libraries installed";exit
+  { { echo "$as_me:$LINENO: error: Must have sqlite3 libraries installed" >&5
+echo "$as_me: error: Must have sqlite3 libraries installed" >&2;}
+   { (exit 1); exit 1; }; }
 fi
 
 
@@ -24078,7 +24088,9 @@ _ACEOF
   LIBS="-logg $LIBS"
 
 else
-  echo "Must have libogg for Ogg/Vorbis support";exit
+  { { echo "$as_me:$LINENO: error: Must have libogg for Ogg/Vorbis support" >&5
+echo "$as_me: error: Must have libogg for Ogg/Vorbis support" >&2;}
+   { (exit 1); exit 1; }; }
 fi
 
 
@@ -24396,7 +24408,9 @@ _ACEOF
   LIBS="-lvorbisfile $LIBS"
 
 else
-  echo "Must have libvorbisfile for Ogg/Vorbis support";exit
+  { { echo "$as_me:$LINENO: error: Must have libvorbisfile for Ogg/Vorbis support" >&5
+echo "$as_me: error: Must have libvorbisfile for Ogg/Vorbis support" >&2;}
+   { (exit 1); exit 1; }; }
 fi
 
   if test x"$STATIC_LIBS" != x"no"; then
@@ -24633,7 +24647,9 @@ _ACEOF
   LIBS="-lFLAC $LIBS"
 
 else
-  echo "Must have libFLAC for FLAC support";exit
+  { { echo "$as_me:$LINENO: error: Must have libFLAC for FLAC support" >&5
+echo "$as_me: error: Must have libFLAC for FLAC support" >&2;}
+   { (exit 1); exit 1; }; }
 fi
 
 

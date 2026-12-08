@@ -7,10 +7,11 @@ all: config_test
 	$(MAKE) -C $(SRC_NAME) install-strip DESTDIR=$(THISDIR)/install
 
 config_test:
-	( if [ -f ./config_done ]; then \
+	( if [ -f ./config_done ] && [ -f "$(SRC_NAME)/Makefile" ]; then \
 		echo "the same configuration"; \
 	else \
-		make configure && touch config_done; \
+		rm -f ./config_done; \
+		$(MAKE) configure && test -f "$(SRC_NAME)/Makefile" && touch config_done; \
 	fi )
 
 configure:
