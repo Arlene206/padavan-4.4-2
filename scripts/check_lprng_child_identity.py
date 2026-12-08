@@ -13,6 +13,7 @@ JOBS = ROOT / "trunk/user/LPRng/src/src/common/lpd_jobs.c"
 REMOVE = ROOT / "trunk/user/LPRng/src/src/common/lpd_remove.c"
 STATUS = ROOT / "trunk/user/LPRng/src/src/common/lpd_status.c"
 GETQUEUE = ROOT / "trunk/user/LPRng/src/src/common/getqueue.c"
+DISPATCH = ROOT / "trunk/user/LPRng/src/src/common/lpd_dispatch.c"
 QUEUE_POLICY = ROOT / "trunk/user/LPRng/src/src/include/lpd_queue_owner_policy.h"
 QUEUE_TEST = ROOT / "trunk/user/LPRng/src/src/tests/lpd_queue_owner_policy.c"
 
@@ -47,6 +48,7 @@ jobs = JOBS.read_text()
 remove = REMOVE.read_text()
 status = STATUS.read_text()
 getqueue = GETQUEUE.read_text()
+dispatch = DISPATCH.read_text()
 queue_policy = QUEUE_POLICY.read_text()
 queue_test = QUEUE_TEST.read_text()
 
@@ -253,5 +255,16 @@ require('Server_active(Queue_lock_file_DYN)' in control_status_compact and
         'Server_active(Queue_unspooler_file_DYN)' in control_status_compact and
         'Server_active(Printer_DYN)' not in control_status_compact,
         "LPC status must look up the configured queue-lock and unspooler PID-file names")
+
+# The service supervisor must not trust a PID-only printcap path:
+# a reused PID can suppress a needed queue-server restart.
+service_all = body(dispatch, "void Service_all(")
+service_all_compact = "".join(service_all.split())
+require("Server_active(Queue_lock_file_DYN)" in service_all_compact and
+        "Checkread(" not in service_all and
+        "Read_pid(" not in service_all and
+        "kill(" not in service_all and
+        "structstatstatb" not in service_all_compact,
+        "Service_all must use the configured queue-lock PID generation, not a bare PID liveness check")
 
 print("LPRng child PID-generation and signal-fencing contract: PASS")
