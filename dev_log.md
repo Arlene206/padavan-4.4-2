@@ -1,3 +1,12 @@
+## 2026-12-08 — Correct LPRng include ordering and remove inactive REMOVE-only experiments
+
+- Source fix: `b21e5e4688279dae36150c6426341a3319df0000` moved `#include "lp.h"` before `#include "child.h"` in the active `lpd.c` translation unit. `child.h` declares APIs using `plp_status_t` and `plp_signal_t`; both typedefs are provided by `portable.h`, which is included through `lp.h`. XY-C1 build logs on `729dcc1e9ce1d81262a3c0adab7096b24f32272b` (#48121505603) and `217124452f9085bbaad5cb2c2c9f08ba14640e27` (#48122276157) confirmed the compile failure was at `lpd.o` with these unknown types. Added a source-contract assertion for the required include order.
+- Important correction to the preceding LPC status experiment: `Server_active()`, `Do_control_status()` and `Service_all()` were all under `#ifdef REMOVE`, and the observed XY-C1 compiler command did not pass `-DREMOVE`. Those edits therefore did not affect the active firmware. Commit `44a5427a90b2379571fad4997c23f592b8ce8058` restores `getqueue.c`, `lpd_control.c`, `lpd_dispatch.c`, the queue-owner policy header/test and lock-policy workflow to their pre-experiment versions; the unused tri-state helper and its test were removed. Do not treat the earlier disabled-branch edits as production fixes.
+- Exact-head host evidence on `44a5427a90b2379571fad4997c23f592b8ce8058`: LPRng SIGCHLD #48125186982 PASS; LPRng lock fallback #48125186302 PASS; HTTPD #48125186281 PASS; AI handoff #48125186353 PASS; workflow-size guard #48125186530 PASS; process inventory #48125186202 PASS. NVRAM #48125186999 and XY-C1 #48125186091 remained IN_PROGRESS at last check. Parent SHA `b21e5e4688279dae36150c6426341a3319df0000` LPRng child regression #48124679785 PASS; XY-C1 #48124679776 remained IN_PROGRESS at last check.
+- L3 firmware/TRX validation is not claimed until the exact-head XY-C1 run succeeds; L4 physical-router validation remains NOT VERIFIED. No local full cross-build was available.
+
+---
+
 ## 2026-12-08 — Validate LPC status PIDs against queue-owner generations
 
 - Base main: `05f99572ac2dcb488e6940794700807ccc9929bf`; resulting atomic source/checker/handoff/log commit: THIS COMMIT.
