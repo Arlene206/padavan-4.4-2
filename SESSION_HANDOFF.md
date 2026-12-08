@@ -2,19 +2,18 @@
 
 ## Current repository state
 
-- Main at start of this slice: `0ea657e8951ceb1e492635b712b1b272040f3720`. The stop/start PID-generation fences, bounded PID-file parser and checked `-m` writer/rollback paths are committed. The source-checker quoting repair is `0ea657e8951ceb1e492635b712b1b272040f3720`.
-- Exact-head BusyBox host regression #48060699110 and AI handoff contract #48060699124 passed on `0ea657e`. Process inventory #48060508181 passed on parent `94145b0`; its source content is unchanged by the checker-only `0ea657e` descendant. XY-C1 run #48060508228 on `94145b0` was still building at last inspection; do not claim L3 until its Build/TRX verification/artifact result is examined.
+- Main at start of this slice: `244eafa70b368ed468915f1ce25fe880867313df`. PID-generation-safe matching and signalling, strict bounded pidfile parsing, checked pidfile publication/rollback, and getpriority errno handling are committed.
+- Exact-head BusyBox host regression #48061200204, Process inventory #48061200207 and AI handoff docs #48061200282 passed on `244eafa`. XY-C1 #48061200108 was still building at last inspection; inspect Build/TRX/artifacts before making any L3 claim.
 - Develop on `main` only. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807` and must not be modified. PR #1 remains closed/unmerged.
 - No complete local BusyBox/MIPS firmware build or physical-router L4 validation has been performed.
 
 ## Active task
 
-Complete and validate the `start-stop-daemon -m` publication/rollback path.
+Keep the `start-stop-daemon -m` pidfile writer fail-safe.
 
-- The generic BusyBox `write_pidfile()` ignored open/short-write/close errors; an applet-local writer now checks open/fstat/full_write/close, preserves non-regular-file no-op behavior, and removes a regular partial file on write failure. Chown/nice argument parsing precedes publication; setgid/setuid/setpriority and exec errors attempt cleanup while preserving errno.
-- The preceding exact-head BusyBox run failed only because a Python assertion for the `can't execute` message was emitted with invalid quoting. Checker-only commit `0ea657e` fixed the quote; exact-head BusyBox host regression and AI docs both pass.
-- This slice additionally handles `getpriority()` failure correctly: reset errno, allow a valid nice value of -1, and roll back the published pidfile on a true error. Added policy unit cases and source-order coverage. Exact-head Actions are pending at commit creation.
-- First next action: inspect this commit's exact-head BusyBox and Process inventory Actions; verify XY-C1 run #48060508228 Build/TRX/artifacts on its source-equivalent parent. Then continue auditing remaining start-stop-daemon file and credential transitions.
+- The writer now checks open, fstat, explicit truncate, full_write and close; non-regular files retain the no-write behavior, and partial regular writes are removed. Chown/nice parsing precedes publication. setgid/setuid/getpriority/setpriority/exec failures attempt pidfile cleanup while preserving the original errno.
+- This slice removes `O_TRUNC` from open and moves truncation after successful fstat/type validation. Existing pidfile contents therefore survive a descriptor-validation failure; the static checker enforces open → fstat → regular → ftruncate → full_write ordering.
+- First next action: inspect this commit's exact-head BusyBox, Process inventory/fail-closed, AI docs and XY-C1 Actions; fix any regression. Then review any remaining process startup/cleanup races in a separate small slice. No L3/L4 result may be inferred from host tests.
 
 
 Completed source slices:

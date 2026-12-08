@@ -1,3 +1,12 @@
+## 2026-12-08 — Avoid truncating pidfiles before descriptor validation
+
+- Base main: `244eafa70b368ed468915f1ce25fe880867313df`; resulting commit: THIS COMMIT.
+- The checked `-m` writer still opened with `O_TRUNC` before `fstat()`. If descriptor validation failed, an existing valid pidfile had already been destroyed even though `wrote_pidfile` was not set and rollback would not remove it.
+- Open without `O_TRUNC`, verify the descriptor type first, and call `ftruncate()` only for a confirmed regular file. A failed `fstat()` now leaves an existing file's contents intact; a failed truncate is reported before any write, and the first error is preserved. Static source contract pins open → fstat → regular-file check → truncate → write.
+- On base `244eafa`, BusyBox host regression #48061200204, Process inventory #48061200207 and AI docs #48061200282 passed; XY-C1 #48061200108 was still building. Recheck exact-head Actions after this commit; no L3/L4 claim.
+
+---
+
 ## 2026-12-08 — Handle getpriority() failure before start-stop-daemon exec
 
 - Base main: `0ea657e8951ceb1e492635b712b1b272040f3720`; resulting commit: THIS COMMIT.

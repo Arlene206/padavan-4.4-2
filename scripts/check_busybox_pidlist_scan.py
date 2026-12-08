@@ -576,8 +576,15 @@ require(SSDD_PID_TEST.count('#include "start_stop_daemon_pid_policy.h"') == 2,
 
 
 pidfile_writer = body(START_STOP_DAEMON, "static void start_stop_daemon_write_pidfile(")
-require("open(path, O_WRONLY|O_CREAT|O_TRUNC, 0666)" in pidfile_writer and
-        "fstat(fd, &sb)" in pidfile_writer and
+pidfile_open = pidfile_writer.index("fd = open(path, O_WRONLY|O_CREAT, 0666)")
+pidfile_fstat = pidfile_writer.index("fstat(fd, &sb)")
+pidfile_regular = pidfile_writer.index("S_ISREG(sb.st_mode)")
+pidfile_truncate = pidfile_writer.index("ftruncate(fd, 0)")
+pidfile_write = pidfile_writer.index("full_write(fd, buf, length)")
+require("O_TRUNC" not in pidfile_writer[pidfile_writer.index("fd = open("):pidfile_writer.index(";", pidfile_writer.index("fd = open("))] and
+        pidfile_open < pidfile_fstat < pidfile_regular < pidfile_truncate < pidfile_write,
+        "start-stop-daemon must inspect the opened target before truncating an existing pidfile")
+require("fstat(fd, &sb)" in pidfile_writer and
         "S_ISREG(sb.st_mode)" in pidfile_writer and
         "full_write(fd, buf, length)" in pidfile_writer and
         "close(fd)" in pidfile_writer and

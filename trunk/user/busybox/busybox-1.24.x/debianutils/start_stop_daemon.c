@@ -413,22 +413,26 @@ static void start_stop_daemon_write_pidfile(const char *path)
 		bb_perror_msg_and_die("open pidfile");
 	}
 	wrote_pidfile = 0;
-	fd = open(path, O_WRONLY|O_CREAT|O_TRUNC, 0666);
+	fd = open(path, O_WRONLY|O_CREAT, 0666);
 	if (fd < 0)
 		bb_perror_msg_and_die("open pidfile %s", path);
 
 	if (fstat(fd, &sb) != 0) {
 		saved_error = errno ? errno : EIO;
 	} else if (S_ISREG(sb.st_mode)) {
-		wrote_pidfile = 1;
-		end = utoa_to_buf(getpid(), buf, sizeof(buf));
-		*end = '\n';
-		length = (size_t)(end - buf) + 1U;
-		errno = 0;
-		written = full_write(fd, buf, length);
-		if (start_stop_daemon_pidfile_write_result(
-				(long)written, (long)length, errno) != 0)
-			saved_error = errno;
+		if (ftruncate(fd, 0) != 0) {
+			saved_error = errno ? errno : EIO;
+		} else {
+			wrote_pidfile = 1;
+			end = utoa_to_buf(getpid(), buf, sizeof(buf));
+			*end = '\n';
+			length = (size_t)(end - buf) + 1U;
+			errno = 0;
+			written = full_write(fd, buf, length);
+			if (start_stop_daemon_pidfile_write_result(
+					(long)written, (long)length, errno) != 0)
+				saved_error = errno;
+		}
 	}
 	if (close(fd) != 0 && saved_error == 0)
 		saved_error = errno ? errno : EIO;
