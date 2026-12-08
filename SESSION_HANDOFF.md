@@ -2,26 +2,25 @@
 
 ## Current repository state
 
-- Live `main` before the PoPToP select-descriptor safety slice: `237ceb6cee6414f0fa03034f7e950228aac461bf`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains untouched at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- Shared PID-file hardening now validates descriptor/path identity, rechecks PID-file authority before procfs-derived ABSENT results, rejects oversized full-buffer records, and includes whitespace-stable integration assertions.
-- Firefly post-close PID-file validation landed in `0e03db1005c76302cdf44b326540b2dbb08b6b83`; exact Firefly workflow `#48164074755` completed PASS on that SHA. XY-C1 `#48164074775` on `0e03db1` was still in progress at last inspection; no L3 claim.
-- Exact-head Process inventory/lifecycle run `#48164311315` on `237ceb6` was in progress at last inspection, with no failures reported. Other host regressions from that push passed as they completed. Refresh exact run state.
-- PoPToP review found three unchecked `FD_SET` inputs in `pptp_manager()`: signal-pipe, listening and accepted client descriptors. A descriptor `>= FD_SETSIZE` indexes beyond the fixed `fd_set` bitmap. The manager also used descriptor 0 as a libwrap-denial sentinel and rejected a valid listening socket fd 0.
-- This slice adds a bounded descriptor policy, validates each descriptor before `FD_SET`, handles libwrap denial with `continue` instead of a fake fd-zero sentinel, accepts socket fd 0, and adds GNU89/ASan/UBSan boundary tests plus exact source-contract checks.
-- Physical-router L4 remains NOT VERIFIED.
+- Live `main` before this checker correction: `5bae30cb7955be89978c4709bdb0b90fe3c184d3`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains immutable at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- PoPToP `pptpmanager.c` now rejects descriptors outside `FD_SETSIZE` before signal-pipe, listening-socket or accepted-client `FD_SET` operations; accepted fd 0 is treated as valid, and libwrap denial no longer uses zero as a sentinel. New policy/test/workflow landed in `5bae30cb7955be89978c4709bdb0b90fe3c184d3`.
+- Exact PoPToP workflow `#48164822735` on `5bae30c` was in progress at last inspection; exact XY-C1 `#48164822814` on `5bae30c` was also in progress. Require select/PID tests and same-SHA firmware Build/TRX/artifact PASS before L3.
+- Exact Process lifecycle run `#48164311315` on `237ceb6` failed only at the final integration checker after all prior C and lifecycle steps completed. The failure was a stale checker expectation: read-identity code correctly assigns its fallback to `errno`, whereas signal-identity code assigns the fallback to `saved_errno`. The checker incorrectly required the latter spelling in both functions.
+- This slice corrects the two distinct source contracts without changing production code. The updated exact-head Process lifecycle workflow is expected on the next push.
+- Firefly post-close PID-file workflow `#48164074755` passed on `0e03db1`. Physical-router L4 remains NOT VERIFIED.
 
-## Active task — Bound PoPToP select descriptors
+## Active task — Match PID-file errno checks to the two real code paths
 
-- Parent main: `237ceb6cee6414f0fa03034f7e950228aac461bf`; this commit covers the manager, policy, tests, Makefile, dedicated workflow and source checker.
-- `FD_SETSIZE - 1` is the highest allowed descriptor; negative and `FD_SETSIZE`-or-higher descriptors fail the policy. Signal/listening descriptors fail startup safely; an out-of-range accepted client is closed and skipped.
-- Descriptor 0 is valid. `createHostSocket()` no longer rejects it, and libwrap denial no longer overloads zero as a sentinel.
-- Next: inspect the exact-head PoPToP PID-file/select regression workflow and current XY-C1 build/TRX/artifact result. Do not claim L3 unless firmware Build, TRX verification and artifact upload all PASS on the same SHA. Continue unrelated safe tasks while checks are pending.
+- Parent main: `5bae30cb7955be89978c4709bdb0b90fe3c184d3`; this follow-up changes only the integration checker and handoff records.
+- `process_pidfile_read_identity()` uses `errno = saved_errno > 0 ? saved_errno : EIO`; `process_pidfile_signal_identity_target()` uses `saved_errno = saved_errno > 0 ? saved_errno : EIO`. The previous loop applied one literal to both and produced a false failure.
+- The checker now validates each function's actual errno propagation separately, while requiring `errno = saved_errno` in both paths.
+- Next: inspect exact-head Process lifecycle run and continue monitoring PoPToP/XY-C1 workflows. No L3/L4 claim until artifact and hardware boundaries are satisfied.
 
 ## Verification boundary
 
-- `0e03db1` Firefly post-close workflow `#48164074755` PASS. `0e03db1` XY-C1 `#48164074775` remained in progress at last poll.
-- `237ceb6` Process lifecycle `#48164311315` was in progress; no final PASS claim until completed.
-- This PoPToP slice adds a dedicated GNU89/ASan/UBSan test and static manager integration checker; exact-head Actions pending.
+- `237ceb6` Process lifecycle `#48164311315` failed only in final source-checker errno spelling at line 1031. The earlier C regression and integration checks passed; this was not a runtime or production C failure.
+- `5bae30c` PoPToP select descriptor test/workflow `#48164822735` and XY-C1 `#48164822814` were in progress at last poll.
+- This commit is checker-only; exact-head Process lifecycle rerun pending.
 - No firmware L3 or physical-router L4 validation claim.
 
 ## Current BusyBox pkill generation-fence checker correction
@@ -254,7 +253,7 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 Recover once, then continue the same authorized engineering task across conversations. Use one atomic main commit per logical slice: create all blobs, one complete tree and one commit, then update main with a non-forced expected-SHA compare-and-swap. Inspect exact-head Actions, continue independent tasks while checks are pending, and finish a safe slice before context exhaustion. Before context exhaustion, leave an accurate first action and verification record. Do not ask the user what to do next.
 ## Exact first action for the next GPT
 
-1. Refresh `refs/heads/main`; this PoPToP manager/policy/test change should be the latest head unless another session has advanced it.
-2. Inspect exact-head PoPToP workflow: require both the select descriptor GNU89/ASan/UBSan test and PID-file source checker to PASS.
-3. Check XY-C1 Build, TRX verification and artifact upload for this exact source SHA; no L3 without all three.
-4. Continue the next independent source-backed defect without re-auditing completed slices. Preserve the frozen backup, use one complete Git tree/commit per slice and non-forced `expected_sha` updates. Physical-router L4 remains NOT VERIFIED.
+1. Refresh `refs/heads/main` and inspect exact-head Process lifecycle run created by this checker correction. Require final shared-library/RC integration checks to PASS.
+2. Inspect exact PoPToP workflow `#48164822735` on `5bae30c`; require the PID-file policy and select-FD GNU89/ASan/UBSan tests plus source checker to PASS.
+3. Inspect XY-C1 run `#48164822814` on `5bae30c`; no L3 until Build, TRX verification and artifact upload all PASS on that exact SHA.
+4. Continue the next independent source-backed task. Keep frozen backup immutable and update `main` only with complete Git trees and non-forced `expected_sha` updates. Physical-router L4 remains NOT VERIFIED.

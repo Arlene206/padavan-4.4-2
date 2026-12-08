@@ -1,3 +1,11 @@
+## 2026-12-08 — Match PID-file errno checker assertions to function-specific behavior
+
+- Parent main: 5bae30cb7955be89978c4709bdb0b90fe3c184d3. Exact Process lifecycle run #48164311315 completed all earlier C/lifecycle checks, then failed in the final checker because one loop required `saved_errno = saved_errno > 0 ? saved_errno : EIO` in both PID-file identity functions.
+- The read-identity function correctly assigns its fallback directly to `errno`; the signal-identity function assigns it to `saved_errno` before restoring it after snapshot release. Split the source assertions and verify the actual distinct forms.
+- Checker-only fix. Exact-head Process lifecycle rerun pending; PoPToP descriptor and XY-C1 checks on 5bae30c were in progress at last inspection. No L3/L4 claim.
+
+---
+
 ## 2026-12-08 — Guard PoPToP select descriptor bounds and accept fd zero
 
 - Parent main: 237ceb6cee6414f0fa03034f7e950228aac461bf. `pptpmanager.c` passed signal-pipe, listen-socket and accepted-client descriptors directly to `FD_SET` without checking `FD_SETSIZE`; a high descriptor can write beyond the fixed `fd_set`. It also used zero as a rejected-client sentinel, silently skipping a valid accepted fd 0, while `createHostSocket()` rejected socket fd 0.

@@ -1025,11 +1025,14 @@ assert pidfile_signal_body_compact.index("process_identity_validate") < pidfile_
 assert "process_pidfile_signal_identity_target(pid, start_time, process_name, sig, process_group, path)" in " ".join(pidfile_source.split())
 assert "process_pidfile_signal_identity_target(pid, start_time, process_name, sig, process_group, NULL)" in " ".join(pidfile_source.split())
 assert "process_pidfile_path_revalidation" in (root / "trunk/user/shared/src/tests/process_pidfile.c").read_text()
-for identity_failure_body in (pidfile_read_identity_body, pidfile_signal_body):
-    compact_identity_failure_body = " ".join(identity_failure_body.split())
-    assert "int saved_errno = errno;" in identity_failure_body or "saved_errno = errno;" in identity_failure_body
-    assert "saved_errno = saved_errno > 0 ? saved_errno : EIO;" in compact_identity_failure_body
-    assert "errno = saved_errno;" in compact_identity_failure_body
+compact_read_identity_failure_body = " ".join(pidfile_read_identity_body.split())
+compact_signal_identity_failure_body = " ".join(pidfile_signal_body.split())
+assert "int saved_errno = errno;" in compact_read_identity_failure_body
+assert "errno = saved_errno > 0 ? saved_errno : EIO;" in compact_read_identity_failure_body
+assert "errno = saved_errno;" in compact_read_identity_failure_body
+assert "saved_errno = errno;" in compact_signal_identity_failure_body
+assert "saved_errno = saved_errno > 0 ? saved_errno : EIO;" in compact_signal_identity_failure_body
+assert "errno = saved_errno;" in compact_signal_identity_failure_body
 assert "saved_errno = state == PROCESS_PRESENCE_UNKNOWN ? EIO : ESRCH;" not in pidfile_source
 assert "process_pidfile_write" in pidfile_header
 assert "process_pidfile_signal" in pidfile_header
