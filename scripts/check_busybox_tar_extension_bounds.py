@@ -370,13 +370,14 @@ def main():
 
     hardlink_block = between(
         data_extract,
-        "/* hard link */",
-        "/* Create the filesystem entry */",
+        "/* Handle hard links separately.",
+        "/* Create the filesystem entry",
     )
-    require("res = link(file_header->link_target, file_header->name);" in hardlink_block
+    require("res = linkat(link_parent_fd, link_leaf," in hardlink_block
+            and "parent_fd, member_leaf, 0);" in hardlink_block
             and "goto ret;" in hardlink_block
             and "Hardlinks have no separate mode/ownership" in hardlink_block,
-            "hardlink extraction must skip path-based metadata operations on symlink sources")
+            "hardlink extraction must stay anchored to pinned source and destination parents")
     require("assert_hardlink_to_symlink_does_not_change_target_mode" in integration
             and "assert_pax_linkpath_overrides_are_validated" in integration
             and "PAX linkpath did not override the symlink header target" in integration
@@ -401,7 +402,7 @@ def main():
     root_alias_guard = between(
         data_extract,
         "if (S_ISDIR(file_header->mode)\n\t && bb_archive_path_is_current_directory",
-        "/* Refuse symlink/non-directory parents",
+        "/* A damaged archive may omit the symlink target",
     )
     require("bb_archive_path_is_current_directory" in safe_extract_header
             and "return saw_dot;" in safe_extract_header,
@@ -409,8 +410,32 @@ def main():
     require("data_skip(archive_handle);" in root_alias_guard
             and "goto ret;" in root_alias_guard
             and data_extract.index("bb_archive_path_is_current_directory")
-                < data_extract.index("bb_archive_path_has_unsafe_component"),
-            "extractor must ignore root directory metadata before filesystem operations")
+                < data_extract.index("bb_archive_open_parent_dir"),
+            "extractor must ignore root directory metadata before pinning member parents")
+    require("bb_archive_open_parent_dir" in safe_extract_header
+            and "openat(dir_fd, component" in safe_extract_header
+            and "O_NOFOLLOW | O_CLOEXEC" in safe_extract_header
+            and "mkdirat(dir_fd, component, 0777)" in safe_extract_header
+            and 'strcmp(component, "..") == 0' in safe_extract_header
+            and "bb_archive_unlink_old_entry_at" in safe_extract_header,
+            "archive path traversal must pin every parent component and create missing parents with no-follow opens")
+    require("bb_archive_open_parent_dir(file_header->name" in data_extract
+            and "fstatat(parent_fd, member_leaf" in data_extract
+            and "unlinkat(parent_fd, member_leaf, 0)" in data_extract
+            and "openat(parent_fd, dst_leaf, flags" in data_extract
+            and "O_EXCL | O_NOFOLLOW | O_CLOEXEC" in data_extract
+            and "mkdirat(parent_fd, member_leaf" in data_extract
+            and "symlinkat(file_header->link_target, parent_fd, member_leaf)" in data_extract
+            and "mknodat(parent_fd, member_leaf" in data_extract
+            and "fchown(entry_fd, uid, gid)" in data_extract
+            and "fchmod(entry_fd, file_header->mode)" in data_extract
+            and "futimes(entry_fd, t)" in data_extract
+            and "fchownat(parent_fd, member_leaf, uid, gid," in data_extract
+            and "utimensat(parent_fd, member_leaf, t," in data_extract
+            and "AT_SYMLINK_NOFOLLOW" in data_extract
+            and "bb_archive_path_has_unsafe_component" not in data_extract
+            and "bb_make_directory(file_header->name" not in data_extract,
+            "archive extraction writes and metadata must remain attached to pinned parent/member descriptors")
     require("test_current_directory_path_aliases" in safe_extract,
             "safe extraction unit regression must cover dot-only path aliases")
 
@@ -419,10 +444,13 @@ def main():
             and "dot directory entry changed extraction-root ownership" in integration,
             "archive integration must verify dot-directory headers cannot change extraction-root metadata")
 
-    require("test_overwrite_unlinks_symlink_without_following_target" in safe_extract
-            and "test_overwrite_unlinks_hardlink_not_shared_inode" in safe_extract
-            and "bb_archive_path_has_unsafe_component" in safe_extract,
-            "safe extraction unit regression must cover symlink/hardlink overwrite and path validation")
+    require("test_unlink_symlink_without_following_target" in safe_extract
+            and "test_unlink_hardlink_without_changing_shared_inode" in safe_extract
+            and "test_parent_fd_pins_directory_after_symlink_swap" in safe_extract
+            and "test_parent_open_rejects_symlink_and_non_directory_components" in safe_extract
+            and "test_missing_parent_directories_are_created_safely" in safe_extract
+            and "bb_archive_unlink_old_entry_at" in safe_extract,
+            "safe extraction unit regression must cover pinned-parent race, no-follow rejection and hardlink/symlink overwrite")
     require("tests/safe_extract_path.c" in workflow
             and "Compile and run safe extraction path regression" in workflow,
             "safe extraction regression must run in the host CI workflow")

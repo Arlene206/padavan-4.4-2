@@ -1,3 +1,14 @@
+## 2026-12-07 — Pin BusyBox tar extraction operations to directory descriptors
+
+- Fixed a privileged archive-extraction TOCTOU: the previous `lstat` path walk allowed missing parents, then later used path-based `mkdir`, `unlink`, `open`, `link`, `symlink`, `mknod`, and metadata calls. A concurrently replaced parent could therefore redirect a root extractor through a symlink after validation.
+- Replaced the check-then-use path walk with component-by-component `openat(O_DIRECTORY|O_NOFOLLOW)`. Missing leading directories are created with `mkdirat` and immediately reopened with no-follow flags. All member creation, overwrite, hardlink, and parent-relative metadata operations now use pinned directory descriptors; regular files and directories receive owner/mode/time updates through their open descriptors.
+- Preserved root-directory metadata suppression, symlink-target validation, hardlink-to-symlink behavior, overwrite unlink semantics, quiet-extraction failure handling, SELinux creation-context reset, and RPM-style same-directory rename publication.
+- Added deterministic race regression: open a member parent, rename it, replace its old path with a symlink to an outside victim directory, then prove unlink/create operations remain inside the pinned original directory. Also covers missing-parent creation, existing symlink/non-directory parents, symlink/hardlink overwrite behavior, dot-directory aliases, and target validation.
+- Host unit compilation and full BusyBox/tar integration are delegated to `.github/workflows/busybox-tar-extended-header.yml`; target firmware build and exact-SHA Actions are pending. No local compiler, target build, or physical router test was run in this step.
+- Parent main: `7bfbb3150a747b980eae6e9e573b98466c429c2f`.
+
+---
+
 ## 2026-12-08 — Repair USB modeswitch bounds CI harness
 
 - Exact-head USB modeswitch run #47952057676 on source SHA `bab63ed4eee5d06f552f7e17f302a6eccd6cee1f` failed before the regression compiled: the workflow emitted doubled shell continuation backslashes and the linker reported `cannot find \\`. The C policy regression had already passed locally under GNU89/ASan/UBSan; the Actions test itself did not execute.
