@@ -634,7 +634,8 @@ grace_sleep = reaped_callback.index("sleep(remaining)")
 assert detach_owner < clear_generation < clear_signal_pid < restore_owner < status_publish < grace_sleep
 assert "lptstatus.pid = 0;" in reaped_callback  # only fail-closed detach error
 assert "lptstatus.busy = FALSE;" in reaped_callback
-rollback_body = handler_body("static void\\nlpd_rollback_failed_fork(")
+rollback_end = source.index("static volatile sig_atomic_t lpd_sigchld_pending")
+rollback_body = source[:rollback_end]
 assert "lptstatus.start_time = 0ULL;" in rollback_body
 assert "lpd_signal_worker_pid = 0;" in rollback_body
 assert "lpd_reap_children_with_retry(lpd_waitpid_system," in reap_loop

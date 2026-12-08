@@ -1,3 +1,11 @@
+## 2026-12-08 — Correct LPRng rollback source-checker boundary
+
+- Parent: `d642b5543583a1aef2fce0f71b25e0dcc5dfa0dd`. Exact LPRng workflow #48142781743 compiled and passed the new `sig_atomic_t` policy regression and all preceding policy/integration steps. The final static checker failed because its new rollback helper selector used a doubly escaped newline, so `handler_body()` searched for a literal backslash-n sequence that does not occur in the C source.
+- Replaced the fragile signature extraction with a source prefix ending at the first signal-flag declaration, which includes `lpd_rollback_failed_fork()` and excludes later reaper code. The checker still requires both the PID-generation and signal-safe mirror reset in that rollback block. Production source and test executable are unchanged.
+- XY-C1 workflow #48142782056 for source SHA `d642b5543583a1aef2fce0f71b25e0dcc5dfa0dd` is still running; this checker-only commit will trigger its own exact-head LPRng and firmware validation runs. No L3/L4 claim.
+
+---
+
 ## 2026-12-08 — Keep LPRng SIGUSR2 handler PID access signal-safe
 
 - Base: `510e67bee8a3b8a8bfd2e2d841cc1cc9f73c5e47`. LPRng exact workflow #48141152499 passes the prior child-reaper slice, but `sig_remove()` still read `lptstatus.pid`, an ordinary `int` from asynchronous signal context.
