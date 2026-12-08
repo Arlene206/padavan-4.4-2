@@ -2,19 +2,16 @@
 
 ## Current repository state
 
-- Main at start of this slice: `b557f9c553d8a0b1aa5c6a70c8c3bbb53f488366`. UDPXY/UDPXREC PID-file hardening is committed at `1889900`; its follow-up `b557f9c` corrected two host-regression integration issues.
-- Exact-head UDPXY cleanup #48069398930 and short-write #48069399047 passed on `b557f9c`; Process lifecycle inventory #48069398923 and AI handoff docs #48069399092 passed. 802.1x #48069399095, MiniUPnP select #48069399068, UDP datagram #48069398845, NFQUEUE #48069399244, HTTPD #48069399140 and NVRAM #48069399185 also passed. XY-C1 #48069398896 was in the cross-build step (the output had reached Build XY-C1); poll for final Build/TRX/artifact before any L3 claim.
-- Manual review of BusyBox's generic `libbb/pidfile.c` found it opened with `O_TRUNC` before checking file type, followed symlinks, could block on FIFOs, ignored `full_write()` results, and marked any regular file removable even when its PID record write failed. The DHCPv4 server, DHCPv6 client and ntpd all use this helper. ntpd's `ntp_init()` only enforces root execution; no privilege-drop call was found before `write_pidfile()`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it. No physical-router L4 validation is claimed.
+- Main at start of this correction: `c9f24b2a9c96bdd2c663818cff1ab6cc1b5e411b`. The generic BusyBox PID-file writer now validates targets before truncation, checks complete writes, and records the exact inode for cleanup. The initial test draft had an undefined `UNUSED_PARAM` token and left the temporary target descriptor open; this correction makes the callback portable and closes the descriptor.
+- Exact-head BusyBox run #48070753075 is in progress; poll its GNU89/ASan/UBSan compile/test and Python checker steps after this correction. Companion AI docs #48070753005, workflow size guard #48070752915, Process lifecycle inventory #48070752950 and HTTPD #48070752962 were in progress at the last poll. XY-C1 #48070752942 was running the firmware build phase; Build/TRX/artifact must complete before any L3 statement.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it. No physical-router L4 validation is claimed.
 
 ## Active task
 
-Harden BusyBox's generic `write_pidfile()` and `remove_pidfile()`.
+Verify the BusyBox generic PID-file regression and continue the process inventory.
 
-- Use no-follow/nonblocking/no-controlling-terminal/cloexec flags, open existing stale files without `O_TRUNC`, validate regular-file/effective-owner/single-link/no-group-or-world-write properties and pathname/inode identity before truncation.
-- Check complete PID-record writes, bound EINTR retry, roll back only the same inode on failure, and make removal identity-aware. Preserve the public macro/API contract for users with PID-file support enabled.
-- Add GNU89/ASan/UBSan regression coverage for symlink/FIFO/`/dev/null`, owner/mode/link checks, complete/partial/interrupted writes and replacement-path cleanup; wire the checker and test into the existing BusyBox workflow.
-- First next action: inspect exact-head BusyBox generic pidfile Actions and poll XY-C1 Build/TRX/artifact. Fix any compile/checker failures; do not infer firmware L3 from host tests.
+- Re-run exact-head checks on this correction. Confirm the source checker, GNU89/ASan/UBSan policy binary and production BusyBox compile.
+- After tests pass, inspect the process inventory artifact for concrete unreviewed service lifecycle hazards. Do not infer a firmware build from host-only checks.
 
 
 Completed source slices:

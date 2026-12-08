@@ -22,9 +22,11 @@ struct writer_state {
 
 static struct writer_state writer;
 
-static ssize_t mock_write(int fd UNUSED_PARAM, const void *data, size_t length)
+static ssize_t mock_write(int fd, const void *data, size_t length)
 {
 	size_t amount;
+
+	(void)fd;
 
 	++writer.calls;
 	if (writer.interrupted != 0) {
@@ -100,6 +102,7 @@ static void test_target_validation(void)
 	assert(unlink(hard_path) == 0);
 	assert(fstat(fd, &st) == 0);
 	assert(bb_pidfile_stat_is_safe(&st, geteuid()) == 0);
+	assert(close(fd) == 0);
 
 	temp_fd = mkstemp(link_path);
 	assert(temp_fd >= 0);

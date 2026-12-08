@@ -1,3 +1,12 @@
+## 2026-12-08 — Fix BusyBox PID-file regression test portability
+
+- Base main: `c9f24b2a9c96bdd2c663818cff1ab6cc1b5e411b`; resulting commit: THIS COMMIT.
+- The first test draft used BusyBox's `UNUSED_PARAM` macro in a standalone host test that did not include `libbb.h`; replaced it with an explicit unused-parameter cast.
+- Closed the retained temporary-file descriptor before reusing the local descriptor variable in FIFO and `/dev/null` cases.
+- Corrected the source checker to match the production multiline inode-cleanup call. No production behavior changed.
+
+---
+
 ## 2026-12-08 — Harden BusyBox generic PID-file writer
 
 - Base main: `b557f9c553d8a0b1aa5c6a70c8c3bbb53f488366`; resulting commit: THIS COMMIT.
