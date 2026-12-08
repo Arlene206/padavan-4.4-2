@@ -11,7 +11,7 @@ UDPXREC = (ROOT / "trunk/user/udpxy/src/udpxrec.c").read_text(encoding="utf-8")
 assert "return status != 0 && fd >= 0;" in HDR
 assert "udpxy_pidfile_close_on_error(rc, fd)" in UTIL
 assert "O_NOFOLLOW" in HDR and "O_NONBLOCK" in HDR and "O_CLOEXEC" in HDR
-assert "udpxy_pidfile_fd_is_safe" in UTIL and "geteuid()" in UTIL
+assert "udpxy_pidfile_stat_is_safe" in UTIL and "geteuid()" in UTIL
 assert "udpxy_pidfile_path_is_same" in UTIL and "udpxy_pidfile_unlink_if_same" in UTIL
 assert "if (have_stat && (did_truncate || (created_by_us && lock_acquired)))" in UTIL
 start = UTIL.index("make_pidfile_with_stat(")

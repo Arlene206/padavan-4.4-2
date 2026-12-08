@@ -9,7 +9,7 @@ start = SOURCE.index("make_pidfile_with_stat(")
 end = SOURCE.index("\nint\nmake_pidfile(", start)
 body = SOURCE[start:end]
 assert "O_CREAT | O_EXCL" in body and "fd = open(fpath, open_flags)" in body
-assert "udpxy_pidfile_fd_is_safe" in body
+assert "udpxy_pidfile_stat_is_safe" in body
 assert body.index("udpxy_pidfile_stat_is_safe") < body.index("wlock_file(fd)")
 assert body.index("wlock_file(fd)") < body.index("ftruncate(fd, 0)")
 assert "udpxy_pidfile_path_is_same" in body

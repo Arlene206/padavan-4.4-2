@@ -1,3 +1,12 @@
+## 2026-12-08 — Fix UDPXY pidfile test declarations and checker contract
+
+- Base main: `18899001deabc2787da09413306fbd6dd2caa2a5`; resulting commit: THIS COMMIT.
+- Exact-head #48069089127 failed compilation because the new `mkstemp()` integration test lacked `<stdlib.h>`.
+- Exact-head #48069089327 passed the GNU89/ASan/UBSan policy binary but the checker searched for `udpxy_pidfile_fd_is_safe()` inside `util.c`; the production file calls `udpxy_pidfile_stat_is_safe()`, while the descriptor wrapper is header-inline.
+- Added the declaration header and corrected both cleanup/write checker contracts. No production C behavior changed.
+
+---
+
 ## 2026-12-08 — Harden UDPXY and UDPXREC PID-file lifecycle
 
 - Base main: `ed298171d34b3b8e7424a52d9754e0a4ad1044ce`; resulting commit: THIS COMMIT.

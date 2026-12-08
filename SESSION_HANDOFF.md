@@ -2,19 +2,18 @@
 
 ## Current repository state
 
-- Main at start of this slice: `ed298171d34b3b8e7424a52d9754e0a4ad1044ce`. PPTPD partial PID-file rollback and BCRELAY cleanup on PID-file startup failure are committed; exact-head PoPToP PID-file workflow #48066144869 PASS.
-- Exact-head AI docs #48066144975, HTTPD #48066144938, 802.1x #48066144949, MiniUPnP select #48066144879, UDP #48066144932 and NFQUEUE #48066145034 passed on `ed29817`.
-- Exact-head UDpxy source inspection found `make_pidfile()` followed symlinks, could block on FIFOs, and truncated without validating the opened descriptor. UDPXY's unconditional exit unlink could remove an unowned/replaced path; UDPXREC only unlinked on normal recording completion, leaving stale PID files after later setup failures.
+- Main at start of this correction: `18899001deabc2787da09413306fbd6dd2caa2a5`. UDPXY/UDPXREC production PID-file hardening is committed at `1889900`: no-follow/nonblocking/cloexec opens, exclusive-create fallback, descriptor owner/type/link/mode checks, pre-truncate pathname identity validation, partial-write rollback and owned-inode shutdown cleanup.
+- Exact-head UDPXY PID-file write workflow #48069089127 failed at compilation because the new integration test used `mkstemp()` without including `<stdlib.h>`. UDPXY PID-file cleanup workflow #48069089327 passed its GNU89/ASan/UBSan C policy binary but its Python contract failed on an incorrect matcher: `udpxy_pidfile_fd_is_safe()` lives in the header; `util.c` calls `udpxy_pidfile_stat_is_safe()`. These are test/checker integration failures, not production runtime validation.
+- Exact-head AI handoff documentation #48069088852, workflow-size guard #48069089206, UDPXY HTTP parser #48069088880 and utility EINTR #48069088727 passed. Process inventory #48069088701 and XY-C1 #48069088797 were still running; inspect Build/TRX/artifact before any L3 claim.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it. No firmware L3 build or physical-router L4 validation is claimed.
 
 ## Active task
 
-Harden UDPXY and UDPXREC PID-file creation and cleanup.
+Repair the two exact-head UDPXY PID-file test failures, then validate production compilation.
 
-- Added no-follow/nonblocking/no-controlling-terminal/cloexec opens, exclusive-create/fallback-open semantics, effective-owner/regular-file/single-link/no-group-or-world-write validation before lock/truncate, post-lock/path-inode revalidation, inode-checked rollback after partial writes and ownership-gated shutdown cleanup.
-- Retained the three-argument `make_pidfile()` API as a wrapper around `make_pidfile_with_stat()`. Both applications retain the opened inode identity; UDPXREC cleanup now runs in common finalization.
-- GNU89/ASan/UBSan policy tests cover symlink/FIFO/nonregular/hardlink/mode/owner and replacement-inode cases; the production write test covers partial-write rollback and preservation of symlink referents/hardlinked files. Static contracts pin both frontend lifecycle paths.
-- First next action: inspect exact-head UDPXY cleanup/write Actions and cross-check production build results; repair failures before the next process-lifecycle slice. Do not claim L3/L4 from host-only tests.
+- Add the missing `<stdlib.h>` declaration for `mkstemp()` in the focused write test.
+- Correct both source-checker expectations to match the production helper boundary: the safety policy is checked by `udpxy_pidfile_stat_is_safe()` in `util.c`; the descriptor wrapper is declared in the policy header.
+- First next action: inspect exact-head write/cleanup Actions after this correction, then review XY-C1's production build and TRX/artifact outcome. Only proceed to another source slice once these test contracts are green.
 
 
 Completed source slices:
