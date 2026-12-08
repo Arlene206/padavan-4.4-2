@@ -110,7 +110,7 @@ static int read_pid_start_time(pid_t pid, unsigned long long *start_time)
 {
 	char filename[sizeof("/proc/%u/stat") + sizeof(int) * 3];
 	char buffer[1024];
-	int length;
+	ssize_t length;
 
 	sprintf(filename, "/proc/%u/stat", (unsigned)pid);
 	length = open_read_close(filename, buffer, sizeof(buffer));
@@ -390,7 +390,7 @@ int fuser_main(int argc UNUSED_PARAM, char **argv)
 		} else {
 			if (!(option_mask32 & OPT_SILENT)) {
 				for (i = 0; i < G.matched_pid_count; i++)
-					printf("%d ", (int)G.matched_pids[i]);
+					printf("%d ", (int)G.matched_pids[i].pid);
 				if (G.matched_pid_count != 0)
 					bb_putchar('\n');
 			}

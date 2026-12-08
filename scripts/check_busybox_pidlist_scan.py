@@ -248,6 +248,8 @@ fuser_kill = fuser_main.index("kill(G.matched_pids[i].pid", fuser_commit)
 require(fuser_error < fuser_commit < fuser_kill and
         "read_pid_start_time" in fuser_main and
         "current_start_time != G.matched_pids[i].start_time" in fuser_main and
+        'printf("%d ", (int)G.matched_pids[i].pid)' in fuser_main and
+        "ssize_t length;" in FUSER and
         "process scan incomplete; no processes signalled" in fuser_main,
         "fuser must reject an incomplete inventory before its signal/print phase")
 for token in ("FUSER_SCAN_ERROR = -1", "FUSER_SCAN_EMPTY = 0",
