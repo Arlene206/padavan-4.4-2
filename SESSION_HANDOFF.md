@@ -2,24 +2,25 @@
 
 ## Current repository state
 
-- Active branch: `main`; source baseline: `b2dd9e6cd530ae39657144affcb85e5262b97e14`.
+- Active branch: `main`; source baseline: `dde4822804fb832d11f08d958fcaf39b8c3c979f`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only. Work only on `main`.
-- Exact-head `b2dd9e6cd530ae39657144affcb85e5262b97e14` CI: BusyBox procps #48131926670 PASS (including killall5 complete-preflight host regression and source checker); Process inventory #48131926335 PASS; AI handoff #48131926158 PASS; NVRAM #48131926298 PASS; USB hotplug #48131926558 PASS; HTTPD #48131926688 PASS; MiniUPnP select/UDP/NFQUEUE #48131926160/#48131926180/#48131926235 PASS; 802.1x #48131926246 PASS.
-- XY-C1 #48131926151 remains IN_PROGRESS at Build XY-C1 step 45; TRX verification and artifact upload not yet confirmed. Do not claim L3 until all stages pass on one exact source SHA. Physical-router L4 remains NOT VERIFIED.
-- LPRng SIGUSR2 reservation/publication fix exact-head PASS: #48130511800. Frozen backup remains unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Exact-head `dde4822804fb832d11f08d958fcaf39b8c3c979f` Actions at handoff: BusyBox procps #48132815136, XY-C1 #48132815020, NVRAM audit #48132815303, process inventory #48132815106, AI handoff #48132815107, HTTPD #48132815282, USB hotplug #48132815210, MiniUPnP NFQUEUE/select/UDP #48132814995/#48132815045/#48132814956, and 802.1x #48132848222 were queued or in progress at last poll. Do not infer their result until their exact run concludes.
+- Parent BusyBox killall5 full PID/start_time preflight host test and checker passed on `b2dd9e6cd530ae39657144affcb85e5262b97e14` (#48131926670). Its follow-up error reporting change is in `dde4822804fb832d11f08d958fcaf39b8c3c979f` and awaits exact-head validation.
+- LPRng SIGUSR2 reservation/publication fix exact-head PASS: #48130511800. Frozen backup remains unchanged.
+- L3 firmware/TRX validation remains NOT VERIFIED until Build XY-C1, TRX output verification and artifact upload pass on one exact source SHA. L4 physical-router validation remains NOT VERIFIED.
 
-## Active task — Report killall5 resume failures even when a prior phase fails
+## Active task — Reject truncated or suffixed fuser PORT/PROTO arguments
 
-- The killall5 path stops the process cohort before enumeration and resumes it through a common `resume:` path on scan, identity-preflight or signal failure. The old reporting sequence returned immediately on `scan_error` or `signal_error`, silently suppressing a simultaneous `resume_error`.
-- A failed `kill(-1, SIGCONT)` can leave the cohort stopped. The current source change emits the resume error independently after recording it, then reports any scan/signal error, and returns failure if any occurred.
-- `check_busybox_pidlist_scan.py` now requires resume-error reporting after the SIGCONT attempt but before the combined error return, so a primary failure cannot hide failure to resume the cohort.
-- Parent BusyBox regression #48131926670 PASS. This error-reporting follow-up requires fresh exact-head BusyBox CI.
+- The `fuser` CLI previously used `sscanf(*pp, "%u/%4s", ...)` to recognize network targets. The width-limited protocol conversion accepts a valid prefix and ignores a suffix; e.g. `123/TCP6junk` is read as port 123 and protocol `TCP6`, so an invalid target can select and match the unintended IPv6 TCP proc-net table. Port input also lacked an explicit 0–65535 bound.
+- Added a strict allocation-free parser for decimal ports and exactly `TCP`, `UDP`, `TCP6`, or `UDP6`. It rejects signs, overflow, unsupported protocols, extra slashes, whitespace and trailing suffixes. The CLI now uses its enum result to construct the proc-net path; the pre-existing file-target fallback is retained when the argument is not an accessible network target.
+- Added GNU89 host regressions for all valid protocol names, port boundaries, suffixes, extra delimiters and overflow. The source checker requires strict parser use before path access and ensures the old `%4s` parser is absent. The existing BusyBox workflow already watches all touched fuser/test/checker paths.
+- Next: inspect exact-head BusyBox regression and fix any actual compile/test/checker failure from its job log.
 
 ## Verification boundary
 
-- Exact SHA `b2dd9e6cd530ae39657144affcb85e5262b97e14`: BusyBox procps #48131926670 PASS; Process inventory #48131926335 PASS; AI handoff #48131926158 PASS; NVRAM #48131926298 PASS; USB hotplug #48131926558 PASS; HTTPD #48131926688 PASS; MiniUPnP select/UDP/NFQUEUE #48131926160/#48131926180/#48131926235 PASS; 802.1x #48131926246 PASS.
-- Exact SHA `b2dd9e6cd530ae39657144affcb85e5262b97e14` XY-C1 #48131926151 was still building at step 45; no TRX/artifact outcome yet. L3 and L4 remain NOT VERIFIED.
-- The new killall5 resume-error source-contract change requires exact-head BusyBox validation.
+- Exact SHA `dde4822804fb832d11f08d958fcaf39b8c3c979f` parent Actions #48132815136 BusyBox, #48132815020 XY-C1, #48132815303 NVRAM, #48132815106 process inventory, #48132815107 AI handoff, #48132815282 HTTPD, #48132815210 USB hotplug, #48132814995/#48132815045/#48132814956 MiniUPnP and #48132848222 802.1x were not yet all concluded at the last exact poll.
+- Parent SHA `b2dd9e6cd530ae39657144affcb85e5262b97e14`: BusyBox #48131926670 PASS, process inventory #48131926335 PASS, AI handoff #48131926158 PASS, NVRAM #48131926298 PASS, USB hotplug #48131926558 PASS, HTTPD #48131926688 PASS, MiniUPnP #48131926160/#48131926180/#48131926235 PASS and 802.1x #48131926246 PASS.
+- XY-C1 #48131926151 was still at Build XY-C1 when last inspected; L3/L4 remain NOT VERIFIED. New fuser parser work requires its own exact-head CI.
 
 Completed source slices:
 - AliyunDrive WebDAV: `c35b308288592d75de2711989f9cd02e706c9e6b`, tests through `55d6e76f88ba18c9888f1b831852658f1130bd19`.
@@ -263,10 +264,10 @@ The process scanner audit has since advanced through Redsocks and into Adbyby. T
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and inspect the exact-head BusyBox procps regression for the killall5 resume-error reporting change. Confirm all GNU89/ASan/UBSan tests and the integration checker pass.
-2. Inspect exact-head XY-C1 build, TRX verification and artifact upload for one source SHA. L3 requires all stages on that SHA; L4 requires physical-router evidence.
-3. Continue with distinct caller-backed lifecycle/error-path defects; do not repeat completed process-snapshot audits.
-4. Preserve the frozen backup. Use complete-tree atomic commits and non-forced expected-SHA main updates.
+1. Fetch live `main` and inspect the exact-head BusyBox procps regression for the strict fuser network-target parser. Confirm GNU89/ASan/UBSan policy tests and the full `check_busybox_pidlist_scan.py` integration checker pass.
+2. If it fails, fetch the exact job log and make the smallest correction. Ensure `123/TCP6junk` cannot select `/proc/net/TCP6`, and ports above 65535 are rejected.
+3. Poll XY-C1 for the same exact source SHA; L3 requires Build, TRX verification and artifact upload. L4 remains unverified without physical-router evidence.
+4. Preserve the frozen backup and use complete-tree atomic commits with non-forced expected-SHA main updates.
 
 ## Mandatory handoff checkpoint
 

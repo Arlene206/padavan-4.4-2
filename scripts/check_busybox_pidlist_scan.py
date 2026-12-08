@@ -627,6 +627,30 @@ require(readdir_check < close_check < depth_restore and
         "scan_error = fuser_scan_preserve_error(scan_error, errno);" in fuser_scan_tree and
         "errno = scan_error ? scan_error : EIO;" in fuser_scan_tree,
         "fuser directory scans must fail closed on readdir/closedir errors and preserve the first errno")
+fuser_net_parser = body(FUSER_POLICY, "fuser_scan_parse_network_target(")
+fuser_protocol_name = body(FUSER_POLICY, "fuser_scan_network_protocol_name(")
+fuser_network_parse = fuser_main.index("fuser_scan_parse_network_target(*pp, &port, &protocol)")
+fuser_network_name = fuser_main.index("fuser_scan_network_protocol_name(protocol)", fuser_network_parse)
+fuser_network_path = fuser_main.index('snprintf(path, sizeof(path), "/proc/net/%s", protocol_name)', fuser_network_name)
+fuser_network_access = fuser_main.index("access(path, R_OK)", fuser_network_path)
+fuser_network_scan = fuser_main.index("scan_proc_net_or_maps(path, port)", fuser_network_access)
+fuser_file_fallback = fuser_main.index("xstat(*pp, &statbuf)", fuser_network_scan)
+require(fuser_network_parse < fuser_network_name < fuser_network_path <
+        fuser_network_access < fuser_network_scan < fuser_file_fallback and
+        'sscanf(*pp, "%u/%4s"' not in fuser_main and
+        "%4s" not in fuser_main,
+        "fuser network arguments must be fully parsed before selecting an exact proc-net protocol path")
+require("value > (65535U - digit) / 10U" in fuser_net_parser and
+        'strcmp(p, "TCP6") == 0' in fuser_net_parser and
+        'strcmp(p, "UDP6") == 0' in fuser_net_parser and
+        "return NULL;" in fuser_protocol_name,
+        "fuser network parser must bound decimal ports and accept only exact supported protocol names")
+for token in ("test_network_target_parser_accepts_exact_protocols",
+              "test_network_target_parser_rejects_partial_or_invalid_tokens",
+              '"123/TCP6junk"', '"123/UDP-extra"', '"65536/TCP"',
+              "assert(port == 77 && protocol == FUSER_NETWORK_UDP)"):
+    require(token in FUSER_TEST, f"fuser network-target regression must retain {token}")
+
 net_scan = body(FUSER, "scan_proc_net_or_maps(const char *path, unsigned port)")
 require("ferror(f)" in net_scan and "fclose(f) != 0" in net_scan and
         "fuser_scan_preserve_error(saved_error, errno)" in net_scan and

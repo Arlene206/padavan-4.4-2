@@ -99,6 +99,43 @@ test_match_vector_growth_is_geometric_and_bounded(void)
 	assert(!fuser_scan_next_capacity(1, (size_t)UINT_MAX, 1, &next));
 }
 
+static void
+test_network_target_parser_accepts_exact_protocols(void)
+{
+	unsigned port = 0;
+	enum fuser_network_protocol protocol = FUSER_NETWORK_TCP;
+
+	assert(fuser_scan_parse_network_target("0/TCP", &port, &protocol));
+	assert(port == 0 && protocol == FUSER_NETWORK_TCP);
+	assert(fuser_scan_parse_network_target("53/UDP", &port, &protocol));
+	assert(port == 53 && protocol == FUSER_NETWORK_UDP);
+	assert(fuser_scan_parse_network_target("65535/TCP6", &port, &protocol));
+	assert(port == 65535U && protocol == FUSER_NETWORK_TCP6);
+	assert(fuser_scan_parse_network_target("443/UDP6", &port, &protocol));
+	assert(port == 443 && protocol == FUSER_NETWORK_UDP6);
+	assert(strcmp(fuser_scan_network_protocol_name(protocol), "UDP6") == 0);
+}
+
+static void
+test_network_target_parser_rejects_partial_or_invalid_tokens(void)
+{
+	static const char *invalid[] = {
+		"", "/TCP", "abc/TCP", "-1/TCP", "+1/TCP", "65536/TCP",
+		"999999999999999999999/TCP", "123", "123/", "123/SCTP",
+		"123/tcp", "123/TCP6junk", "123/UDP-extra", "123/TCP/extra",
+		"123/TCP "
+	};
+	unsigned port = 77;
+	enum fuser_network_protocol protocol = FUSER_NETWORK_UDP;
+	size_t i;
+
+	for (i = 0; i < sizeof(invalid) / sizeof(invalid[0]); i++) {
+		assert(!fuser_scan_parse_network_target(invalid[i], &port, &protocol));
+		assert(port == 77 && protocol == FUSER_NETWORK_UDP);
+	}
+	assert(fuser_scan_network_protocol_name((enum fuser_network_protocol)99) == NULL);
+}
+
 int
 main(void)
 {
@@ -110,6 +147,8 @@ main(void)
 	test_start_time_parser_rejects_truncated_and_overflow();
 	test_only_disappearance_errors_are_ignored();
 	test_match_vector_growth_is_geometric_and_bounded();
+	test_network_target_parser_accepts_exact_protocols();
+	test_network_target_parser_rejects_partial_or_invalid_tokens();
 	puts("BusyBox fuser bounded PID-generation and staging regression: PASS");
 	return 0;
 }

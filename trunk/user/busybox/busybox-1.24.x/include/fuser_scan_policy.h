@@ -156,4 +156,67 @@ fuser_scan_parse_start_time(const char *record, size_t length,
 	return 1;
 }
 
+enum fuser_network_protocol {
+	FUSER_NETWORK_TCP = 1,
+	FUSER_NETWORK_UDP,
+	FUSER_NETWORK_TCP6,
+	FUSER_NETWORK_UDP6
+};
+
+static inline const char *
+fuser_scan_network_protocol_name(enum fuser_network_protocol protocol)
+{
+	switch (protocol) {
+	case FUSER_NETWORK_TCP:
+		return "TCP";
+	case FUSER_NETWORK_UDP:
+		return "UDP";
+	case FUSER_NETWORK_TCP6:
+		return "TCP6";
+	case FUSER_NETWORK_UDP6:
+		return "UDP6";
+	default:
+		return NULL;
+	}
+}
+
+/* Accept only a complete decimal port and one exact /proc/net protocol token. */
+static inline int
+fuser_scan_parse_network_target(const char *arg, unsigned *port,
+				enum fuser_network_protocol *protocol)
+{
+	const char *p;
+	unsigned value = 0;
+	enum fuser_network_protocol parsed_protocol;
+
+	if (!arg || !port || !protocol || *arg < '0' || *arg > '9')
+		return 0;
+
+	p = arg;
+	while (*p >= '0' && *p <= '9') {
+		unsigned digit = (unsigned)(*p - '0');
+		if (value > (65535U - digit) / 10U)
+			return 0;
+		value = value * 10U + digit;
+		p++;
+	}
+	if (*p++ != '/')
+		return 0;
+
+	if (strcmp(p, "TCP") == 0)
+		parsed_protocol = FUSER_NETWORK_TCP;
+	else if (strcmp(p, "UDP") == 0)
+		parsed_protocol = FUSER_NETWORK_UDP;
+	else if (strcmp(p, "TCP6") == 0)
+		parsed_protocol = FUSER_NETWORK_TCP6;
+	else if (strcmp(p, "UDP6") == 0)
+		parsed_protocol = FUSER_NETWORK_UDP6;
+	else
+		return 0;
+
+	*port = value;
+	*protocol = parsed_protocol;
+	return 1;
+}
+
 #endif /* FUSER_SCAN_POLICY_H */

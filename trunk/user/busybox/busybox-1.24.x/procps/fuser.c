@@ -594,17 +594,24 @@ int fuser_main(int argc UNUSED_PARAM, char **argv)
 	while (*pp) {
 		/* parse net arg */
 		unsigned port;
+		enum fuser_network_protocol protocol;
+		const char *protocol_name;
 		char path[sizeof("/proc/net/TCP6")];
 
-		strcpy(path, "/proc/net/");
-		if (sscanf(*pp, "%u/%4s", &port, path + sizeof("/proc/net/")-1) == 2
-		 && access(path, R_OK) == 0
-		) {
-			/* PORT/PROTO */
-			if (scan_proc_net_or_maps(path, port) == FUSER_SCAN_ERROR)
-				G.scan_failed = 1;
-		} else {
-			/* FILE */
+		if (fuser_scan_parse_network_target(*pp, &port, &protocol) &&
+		    (protocol_name = fuser_scan_network_protocol_name(protocol)) != NULL) {
+			snprintf(path, sizeof(path), "/proc/net/%s", protocol_name);
+			if (access(path, R_OK) == 0) {
+				/* Only an exact PORT/PROTO token can select a proc-net table. */
+				if (scan_proc_net_or_maps(path, port) == FUSER_SCAN_ERROR)
+					G.scan_failed = 1;
+				pp++;
+				continue;
+			}
+		}
+
+		/* Preserve file-target handling when the argument is not an accessible net target. */
+		{
 			struct stat statbuf;
 			xstat(*pp, &statbuf);
 			add_inode(&statbuf);

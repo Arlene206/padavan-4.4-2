@@ -1,3 +1,12 @@
+## 2026-12-08 — Strictly parse fuser network-target arguments
+
+- Parent main: `dde4822804fb832d11f08d958fcaf39b8c3c979f`. The active fuser CLI used `sscanf("%u/%4s")` to recognize `PORT/PROTO`. Since `%4s` stops after four characters, a token such as `123/TCP6junk` was accepted as `123/TCP6`, potentially matching processes against an unintended network table. The port conversion also did not enforce the TCP/UDP 16-bit port range.
+- Added a strict allocation-free parser in `fuser_scan_policy.h` for unsigned decimal ports 0–65535 and exact `TCP`, `UDP`, `TCP6`, `UDP6` names. Replaced the truncated scanf parser in `fuser_main()`; kept the file-target fallback semantics.
+- Added GNU89 regressions for valid protocol forms, zero/maximum ports, negative/positive signs, over-range/overflow, unsupported/lowercase names, truncated/suffixed protocol text, extra slash and trailing whitespace. Extended the source checker to enforce strict parsing before proc-net path selection and forbid the old width-limited scan.
+- Parent SHA `dde4822804fb832d11f08d958fcaf39b8c3c979f` had BusyBox #48132815136 and XY-C1 #48132815020 in progress at last poll; new exact-head Actions must validate this slice. L3/L4 remain NOT VERIFIED.
+
+---
+
 ## 2026-12-08 — Preserve killall5 resume errors on compound failure paths
 
 - Parent main: `b2dd9e6cd530ae39657144affcb85e5262b97e14`; exact-head BusyBox procps run #48131926670 passed the killall5 complete PID-generation preflight test and source checker.
