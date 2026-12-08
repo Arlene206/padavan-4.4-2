@@ -186,8 +186,9 @@ pgrep_reader = body(PGREP, "static int pgrep_read_pid_start_time(")
 require("procps_open_with_retry" in pgrep_reader and
         "procps_read_with_retry" in pgrep_reader and
         "close_status" in pgrep_reader and
-        "procps_stat_pid_start_time" in pgrep_reader,
-        "pkill generation reads must use bounded procfs I/O and parse PID-bound stat records")
+        "procps_stat_pid_start_time" in pgrep_reader and
+        pgrep_reader.count("errno = 0;") >= 3,
+        "pkill generation reads must use bounded procfs I/O, clear errno on valid/disappeared races, and parse PID-bound stat records")
 pgrep_generation = body(PGREP, "static int pgrep_pid_generation_is_current(")
 require("current_start_time != expected_start_time" in pgrep_generation and
         "errno = EAGAIN;" in pgrep_generation,

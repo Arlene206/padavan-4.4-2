@@ -86,8 +86,10 @@ static int pgrep_read_pid_start_time(unsigned int pid,
 	fd = procps_open_with_retry(path, O_RDONLY);
 	if (fd < 0) {
 		saved_error = errno ? errno : EIO;
-		if (saved_error == ENOENT || saved_error == ESRCH)
+		if (saved_error == ENOENT || saved_error == ESRCH) {
+			errno = 0; /* normal PID-exit race, not a scan error */
 			return 0;
+		}
 		errno = saved_error;
 		return -1;
 	}
@@ -106,8 +108,10 @@ static int pgrep_read_pid_start_time(unsigned int pid,
 		saved_error = close_error ? close_error : EIO;
 	if (saved_error != 0) {
 		errno = saved_error;
-		if (saved_error == ENOENT || saved_error == ESRCH)
+		if (saved_error == ENOENT || saved_error == ESRCH) {
+			errno = 0; /* normal PID-exit race, not a scan error */
 			return 0;
+		}
 		return -1;
 	}
 	if (!procps_stat_pid_start_time(record, (size_t)length, pid,
@@ -115,6 +119,7 @@ static int pgrep_read_pid_start_time(unsigned int pid,
 		errno = EPROTO;
 		return -1;
 	}
+	errno = 0; /* successful identity checks must not poison procps EOF checks */
 	return 1;
 }
 
