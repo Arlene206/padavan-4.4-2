@@ -1,3 +1,11 @@
+## 2026-12-08 — Fix DNS Forwarder late-PID fixture shell quoting
+
+- Exact-head DNS Forwarder run #48012869203 passed the source contract and all four compiled policy/constructor/event-loop steps, then failed when the lifecycle test started: /bin/sh reported "NF: parameter not set". The generated test entry point embedded an awk $NF expression inside an awk program already single-quoted for the outer shell, so the inner quote terminated the shell string and triggered nounset expansion.
+- Replaced that generated check with a grep -F " 2000" marker that contains no nested single quote, and pinned the safe expression in the Python source contract. Product scanner logic is unchanged.
+- Parent main: 2907b3800bcd52cce65ad26877c7524038db47bf. Exact-head DNS Forwarder launch-path and AI handoff reruns are required; no local shell execution or firmware L3/L4 result is claimed.
+
+---
+
 ## 2026-12-08 — Revalidate DDNSTO pidof identities after complete candidate scan
 
 - DDNSTO validated each pidof candidate's start_time, owner UID and executable inode as it iterated the result, then published the accumulated snapshot. An early daemon PID could be recycled while a later PID was being validated, leaving a stale generation in the published signal target list.

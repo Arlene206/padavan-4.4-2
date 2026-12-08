@@ -78,7 +78,7 @@ if ! awk '
         print "  if dns_forwarder_scan_executable_pids; then exit 47; else scan_status=$?; fi"
         print "  [ \"$scan_status\" -eq 2 ] || exit 48"
         print "  [ -z \"$DNS_FORWARDER_SCAN_TOKENS\" ] || exit 49"
-        print "  [ \"$(awk '{print $NF}' \"$PL_PROC_ROOT/123/stat\")\" = 2000 ] || exit 50"
+        print "  grep -F \" 2000\" \"$PL_PROC_ROOT/123/stat\" >/dev/null || exit 50"
         print "  exit 0"
         print "fi"
         print "if [ \"${1:-}\" = \"glob-state-test\" ]; then"
