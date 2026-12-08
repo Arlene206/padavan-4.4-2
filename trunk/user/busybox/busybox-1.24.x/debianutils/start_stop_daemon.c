@@ -126,11 +126,14 @@ Misc options:
 /* Override ENABLE_FEATURE_PIDFILE */
 #define WANT_PIDFILE 1
 #include "libbb.h"
+#include "../libbb/procps_io_policy.h"
+#include "start_stop_daemon_pid_policy.h"
 #include "start_stop_daemon_readdir_policy.h"
 
 struct pid_list {
 	struct pid_list *next;
 	pid_t pid;
+	unsigned long start_time;
 };
 
 enum {
@@ -195,96 +198,217 @@ static int pid_is_exec(pid_t pid)
 		return 1;
 	return 0;
 }
-#endif
+static ssize_t start_stop_daemon_read_proc_file(pid_t pid, const char *name,
+                                               void *buffer, size_t size)
+{
+	char path[64];
+	int path_length, fd, saved_error = 0;
+	int close_status, close_error;
+	ssize_t bytes;
+
+	if (pid <= 0 || !name || !buffer || size == 0) {
+		errno = EINVAL;
+		return -1;
+	}
+	path_length = snprintf(path, sizeof(path), "/proc/%u/%s", (unsigned)pid, name);
+	if (path_length < 0 || path_length >= (int)sizeof(path)) {
+		errno = ENAMETOOLONG;
+		return -1;
+	}
+	fd = procps_open_with_retry(path, O_RDONLY);
+	if (fd < 0) {
+		if (errno == 0)
+			errno = EIO;
+		return -1;
+	}
+	bytes = procps_read_with_retry(fd, buffer, size);
+	if (bytes < 0)
+		saved_error = errno ? errno : EIO;
+	close_status = close(fd);
+	close_error = errno ? errno : EIO;
+	if (saved_error == 0 && close_status != 0)
+		saved_error = close_error;
+	if (saved_error != 0) {
+		errno = saved_error;
+		return -1;
+	}
+	errno = 0;
+	return bytes;
+}
 
 static int pid_is_exec(pid_t pid)
 {
 	ssize_t bytes;
 	char buf[sizeof("/proc/%u/cmdline") + sizeof(int)*3];
 	char *procname, *exelink;
-	int match;
+	int match, error;
 
 	procname = buf + sprintf(buf, "/proc/%u/exe", (unsigned)pid) - 3;
-
 	exelink = xmalloc_readlink(buf);
-	match = (exelink && strcmp(execname, exelink) == 0);
-	free(exelink);
-	if (match)
-		return match;
+	if (exelink) {
+		match = (strcmp(execname, exelink) == 0);
+		free(exelink);
+		errno = 0;
+		if (match)
+			return 1;
+	} else {
+		error = errno ? errno : EIO;
+		if (error != ENOENT && error != ESRCH) {
+			errno = error;
+			return -1;
+		}
+		if (error == ESRCH) {
+			errno = 0;
+			return 0;
+		}
+		/* ENOENT may be a kernel thread without an executable image. */
+	}
 
 	strcpy(procname, "cmdline");
-	bytes = open_read_close(buf, G.execname_cmpbuf, G.execname_sizeof);
-	if (bytes > 0) {
-		G.execname_cmpbuf[bytes] = '\0';
-		return strcmp(execname, G.execname_cmpbuf) == 0;
+	bytes = start_stop_daemon_read_proc_file(pid, "cmdline",
+	                                         G.execname_cmpbuf,
+	                                         G.execname_sizeof);
+	if (bytes < 0) {
+		error = errno ? errno : EIO;
+		if (error == ENOENT || error == ESRCH) {
+			errno = 0;
+			return 0;
+		}
+		errno = error;
+		return -1;
 	}
-	return 0;
+	if (bytes == 0) {
+		errno = 0;
+		return 0;
+	}
+	G.execname_cmpbuf[bytes] = '\0';
+	match = (strcmp(execname, G.execname_cmpbuf) == 0);
+	errno = 0;
+	return match ? 1 : 0;
 }
 
 static int pid_is_name(pid_t pid)
 {
 	/* /proc/PID/stat is "PID (comm_15_bytes_max) ..." */
-	char buf[32]; /* should be enough */
+	char buf[32];
 	char *p, *pe;
+	ssize_t bytes;
+	int error;
 
-	sprintf(buf, "/proc/%u/stat", (unsigned)pid);
-	if (open_read_close(buf, buf, sizeof(buf) - 1) < 0)
-		return 0;
-	buf[sizeof(buf) - 1] = '\0'; /* paranoia */
+	bytes = start_stop_daemon_read_proc_file(pid, "stat", buf, sizeof(buf) - 1U);
+	if (bytes < 0) {
+		error = errno ? errno : EIO;
+		if (start_stop_daemon_pid_metadata_result(error) == 0) {
+			errno = 0;
+			return 0;
+		}
+		errno = error;
+		return -1;
+	}
+	if (bytes == 0) {
+		errno = EPROTO;
+		return -1;
+	}
+	buf[bytes] = '\0';
 	p = strchr(buf, '(');
-	if (!p)
-		return 0;
+	if (!p) {
+		errno = EPROTO;
+		return -1;
+	}
 	pe = strrchr(++p, ')');
-	if (!pe)
-		return 0;
+	if (!pe) {
+		errno = EPROTO;
+		return -1;
+	}
 	*pe = '\0';
-	/* we require comm to match and to not be truncated */
-	/* in Linux, if comm is 15 chars, it may be a truncated
-	 * name, so we don't allow that to match */
-	if (strlen(p) >= COMM_LEN - 1) /* COMM_LEN is 16 */
+	/* A 15-byte comm may be truncated, so it cannot be matched safely. */
+	if (strlen(p) >= COMM_LEN - 1) {
+		errno = 0;
 		return 0;
-	return strcmp(p, cmdname) == 0;
+	}
+	error = (strcmp(p, cmdname) == 0);
+	errno = 0;
+	return error ? 1 : 0;
 }
 
-static int pid_is_user(int pid)
+static int pid_is_user(pid_t pid)
 {
 	struct stat sb;
 	char buf[sizeof("/proc/") + sizeof(int)*3];
+	int error;
 
 	sprintf(buf, "/proc/%u", (unsigned)pid);
-	if (stat(buf, &sb) != 0)
-		return 0;
-	return (sb.st_uid == (uid_t)user_id);
+	if (stat(buf, &sb) != 0) {
+		error = errno ? errno : EIO;
+		if (start_stop_daemon_pid_metadata_result(error) == 0) {
+			errno = 0;
+			return 0;
+		}
+		errno = error;
+		return -1;
+	}
+	errno = 0;
+	return (sb.st_uid == (uid_t)user_id) ? 1 : 0;
 }
 
-static void check(int pid)
+static int check(pid_t pid)
 {
 	struct pid_list *p;
+	unsigned long start_time;
+	int status, generation_status;
 
-	if (execname && !pid_is_exec(pid)) {
-		return;
+	if (pid <= 0) {
+		errno = EINVAL;
+		return -1;
 	}
-	if (cmdname && !pid_is_name(pid)) {
-		return;
+	status = procps_read_pid_start_time((unsigned int)pid, &start_time);
+	if (status <= 0)
+		return status;
+	if (execname) {
+		status = pid_is_exec(pid);
+		if (status <= 0)
+			return status;
 	}
-	if (userspec && !pid_is_user(pid)) {
-		return;
+	if (cmdname) {
+		status = pid_is_name(pid);
+		if (status <= 0)
+			return status;
+	}
+	if (userspec) {
+		status = pid_is_user(pid);
+		if (status <= 0)
+			return status;
+	}
+	generation_status = procps_pid_generation_is_current(
+		(unsigned int)pid, start_time);
+	status = start_stop_daemon_pid_generation_result(generation_status, errno);
+	if (status != 1) {
+		if (status < 0 && errno == 0)
+			errno = EIO;
+		return status;
 	}
 	p = xmalloc(sizeof(*p));
 	p->next = G.found_procs;
 	p->pid = pid;
+	p->start_time = start_time;
 	G.found_procs = p;
+	return 1;
 }
+
 
 static void do_pidfile(void)
 {
 	FILE *f;
 	unsigned pid;
+	int status;
 
 	f = fopen_for_read(pidfile);
 	if (f) {
-		if (fscanf(f, "%u", &pid) == 1)
-			check(pid);
+		if (fscanf(f, "%u", &pid) == 1) {
+			status = check((pid_t)pid);
+			if (status < 0)
+				bb_perror_msg_and_die("can't inspect pidfile process %s", pidfile);
+		}
 		fclose(f);
 	} else if (errno != ENOENT)
 		bb_perror_msg_and_die("open pidfile %s", pidfile);
@@ -298,7 +422,7 @@ static void do_procinit(void)
 	char *end;
 	int saw_pid = 0;
 	int scan_error = 0;
-	int entry_status;
+	int entry_status, check_status;
 
 	if (pidfile) {
 		do_pidfile();
@@ -321,7 +445,11 @@ static void do_procinit(void)
 		    parsed_pid == 0 || parsed_pid > INT_MAX)
 			continue;
 		saw_pid = 1;
-		check((pid_t)parsed_pid);
+		check_status = check((pid_t)parsed_pid);
+		if (check_status < 0) {
+			scan_error = errno ? errno : EIO;
+			break;
+		}
 	}
 
 	if (closedir(procdir) != 0 && scan_error == 0)
@@ -339,6 +467,7 @@ static int do_stop(void)
 	char *what;
 	struct pid_list *p;
 	int killed = 0;
+	int identity_status, generation_result, saved_error;
 
 	if (cmdname) {
 		if (ENABLE_FEATURE_CLEAN_UP) what = xstrdup(cmdname);
@@ -360,15 +489,60 @@ static int do_stop(void)
 		killed = -1;
 		goto ret;
 	}
+
+	/* Complete the identity preflight before the first signal. */
 	for (p = G.found_procs; p; p = p->next) {
+		identity_status = procps_pid_generation_is_current(
+			(unsigned int)p->pid, p->start_time);
+		generation_result = start_stop_daemon_pid_generation_result(
+			identity_status, errno);
+		if (generation_result == 0) {
+			p->pid = 0;
+			continue;
+		}
+		if (generation_result < 0) {
+			saved_error = errno ? errno : EIO;
+			errno = saved_error;
+			bb_perror_msg("cannot verify process %u before stop",
+			              (unsigned)p->pid);
+			killed = -1;
+			goto ret;
+		}
+	}
+
+	/* Recheck each task generation immediately before kill(2). */
+	for (p = G.found_procs; p; p = p->next) {
+		if (p->pid == 0)
+			continue;
+		identity_status = procps_pid_generation_is_current(
+			(unsigned int)p->pid, p->start_time);
+		generation_result = start_stop_daemon_pid_generation_result(
+			identity_status, errno);
+		if (generation_result == 0) {
+			p->pid = 0;
+			continue;
+		}
+		if (generation_result < 0) {
+			saved_error = errno ? errno : EIO;
+			errno = saved_error;
+			bb_perror_msg("cannot verify process %u before stop",
+			              (unsigned)p->pid);
+			killed = -1;
+			goto ret;
+		}
 		if (kill(p->pid, TEST ? 0 : signal_nr) == 0) {
 			killed++;
 		} else {
+			saved_error = errno ? errno : EIO;
+			if (saved_error == ESRCH) {
+				p->pid = 0;
+				errno = 0;
+				continue;
+			}
+			errno = saved_error;
 			bb_perror_msg("warning: killing process %u", (unsigned)p->pid);
 			p->pid = 0;
 			if (TEST) {
-				/* Example: -K --test --pidfile PIDFILE detected
-				 * that PIDFILE's pid doesn't exist */
 				killed = -1;
 				goto ret;
 			}

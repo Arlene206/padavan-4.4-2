@@ -1,3 +1,13 @@
+## 2026-12-08 — Fence BusyBox start-stop-daemon PID generations and metadata errors
+
+- Base main: `591b154bf97e2b0f07fa21cdb72a0b1c4faf2301`; resulting commit: THIS COMMIT.
+- The preceding bounded `/proc` readdir repair still left two destructive-path gaps: per-PID `stat`/`readlink`/cmdline failures were collapsed into “no match”, and candidates stored only numeric PIDs. Permission/I/O/parse failures could create partial matches; PID reuse before `kill(2)` could target a replacement task.
+- Export the existing bounded, PID-bound `procps_read_pid_start_time()` helper. Metadata reads retry bounded EINTR and preserve open/read/close errors. Matching distinguishes expected disappearance (ENOENT/ESRCH), ordinary mismatch, and hard failure; staged candidates retain PID/start_time, receive a full preflight, and are revalidated immediately before signalling. Reused/vanished candidates are skipped; unexpected identity failures abort.
+- Added GNU89/ASan/UBSan policy tests and static integration contracts. The dedicated BusyBox workflow and XY-C1 path allowlist now cover the new production/API dependencies.
+- Local standalone policy regression: PASS. Exact-head BusyBox, Process inventory/fail-closed, AI docs and XY-C1 Actions: pending at commit creation. No full BusyBox compile, MIPS L3 or physical-router L4 claim.
+
+---
+
 ## 2026-12-08 — Correct start-stop-daemon source-checker variable
 
 - Base main: `b8e9d496c3b6b6ef025beff7a42d20013b683256`; resulting commit: THIS COMMIT.

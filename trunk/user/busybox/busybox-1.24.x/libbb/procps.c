@@ -15,7 +15,7 @@
 
 
 /* Read a fresh stat generation with bounded EINTR retries. */
-static int procps_read_pid_start_time(unsigned int pid,
+int FAST_FUNC procps_read_pid_start_time(unsigned int pid,
 				     unsigned long *start_time)
 {
 	char path[32];

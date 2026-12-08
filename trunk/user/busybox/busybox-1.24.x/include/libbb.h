@@ -1669,6 +1669,8 @@ enum {
 //procps_status_t* alloc_procps_scan(void) FAST_FUNC;
 void free_procps_scan(procps_status_t* sp) FAST_FUNC;
 procps_status_t* procps_scan(procps_status_t* sp, int flags) FAST_FUNC;
+/* Return 1 with start_time, 0 if PID vanished, -1 on read or parse error. */
+int procps_read_pid_start_time(unsigned int pid, unsigned long *start_time) FAST_FUNC;
 /* Return 1 for the same generation, 0 if it vanished, -1 on error or EAGAIN if replaced. */
 int procps_pid_generation_is_current(unsigned int pid, unsigned long expected_start_time) FAST_FUNC;
 /* Format cmdline (up to col chars) into char buf[size] */

@@ -2,18 +2,20 @@
 
 ## Current repository state
 
-- Current main immediately before the BusyBox start-stop-daemon procfs enumeration fix: `ffc5eebab53839fdbb3791414e9e583e6083dfd2`; this handoff is included in the resulting main commit (THIS COMMIT). The earlier nested-tree mistake was repaired by `b48a6a2ba828763bc6f24cb9aaa27d728dce92b7`; the root tree remains intact.
-- Develop on main only. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it. PR #1 remains closed/unmerged; its unique OpenSSL/API changes were ported to main at `74b66ff960457379518d13c723c44a3515e6a228`.
-- No local repository checkout. On exact SHA `b8e9d496c3b6b6ef025beff7a42d20013b683256`, the start-stop-daemon host C test passed with GNU89/ASan/UBSan (workflow step 14), but BusyBox run #48053227428 failed at source-checker step 15 due to a checker variable typo (`SSD_POLICY` vs. declared `SSDD_POLICY`); all earlier C regressions, including this new one, passed. Process inventory #48053227294 PASS and AI docs #48053227405 PASS. Process fail-closed umbrella #48053227637 remained in progress at Optware step 48; XY-C1 #48053227290 at setup-go, Build/TRX/artifact still pending. No L3 or local/router validation claimed.
+- Live main at start of this slice: `591b154bf97e2b0f07fa21cdb72a0b1c4faf2301`; the production baseline for the preceding readdir repair is `b8e9d496c3b6b6ef025beff7a42d20013b683256`. The checker-only descendant `591b154bf97e2b0f07fa21cdb72a0b1c4faf2301` passes BusyBox procps host regression #48053522229 and AI handoff docs #48053522480 on that exact SHA.
+- The readdir slice's Process inventory #48053227294 and fail-closed umbrella #48053227637 passed on source SHA `b8e9d496c3b6b6ef025beff7a42d20013b683256`; the source did not change in the checker-only descendant. XY-C1 run #48053227290 must be checked for its final state before any L3 claim.
+- Develop on `main` only. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it. PR #1 remains closed/unmerged; its unique OpenSSL/API changes were ported to main at `74b66ff960457379518d13c723c44a3515e6a228`.
+- No local repository checkout. The previous start-stop-daemon readdir regression and all dedicated BusyBox host steps passed on exact SHA `591b154bf97e2b0f07fa21cdb72a0b1c4faf2301`; no target build or router validation is implied.
 
 ## Active task
 
-Make BusyBox `start-stop-daemon -K` fail closed when the `/proc` directory enumeration is incomplete.
+Complete the BusyBox `start-stop-daemon -K` PID identity fence.
 
-- `do_procinit()` treated every `readdir()` error as a stale PID entry and continued. Persistent EIO/EACCES could spin forever; transient errors were silently discarded; partial PID lists could still reach `do_stop()`.
-- It also ignored `closedir()` failures.
-- This slice adds an injectable bounded-EINTR readdir policy: entry=1, clean EOF=0, hard/persistent errors=-1. `do_procinit()` checks the reader result, validates numeric PID names, requires successful directory close, then fails fatally before `do_stop()` on any incomplete inventory.
-- GNU89/ASan/UBSan host regression passes for EINTR, EIO/EACCES, clean EOF and invalid arguments. The first exact-head checker run exposed a variable-name typo only; THIS COMMIT fixes it. No production C failure was observed. Exact-head rerun pending; no local firmware/router validation.
+- Root `/proc` enumeration now distinguishes clean EOF from bounded EINTR and hard readdir/closedir errors. The remaining gap was per-PID handling: `/proc/PID/stat`, `exe`, `cmdline` and `/proc/PID` access/parse failures were often mistaken for ordinary non-matches, while the candidate list stored bare PIDs.
+- This slice exports the bounded PID-bound `procps_read_pid_start_time()` helper, preserves procfs open/read/close errors, and makes matching tri-state. Candidates store PID/start_time; `do_stop()` validates the complete candidate set before the first signal and rechecks every generation immediately before `kill(2)`. Only disappearance or EAGAIN PID replacement is skipped; hard identity errors abort.
+- A GNU89/ASan/UBSan policy regression and source-order assertions cover classification, staged identity and signal gates. Dedicated BusyBox and XY-C1 filters cover the new production header/API. Focused local regression passed; exact-head Actions are pending at commit creation. No L3/L4 validation is claimed.
+- First next action: inspect the new main SHA's BusyBox, Process inventory/fail-closed, AI docs and XY-C1 runs by exact head SHA; repair any failure before extending this source. If host contracts pass, audit `start-stop-daemon -S` startup, pidfile publication and error cleanup as a separate atomic task. Preserve the stop-side identity gates.
+
 
 Completed source slices:
 - AliyunDrive WebDAV: `c35b308288592d75de2711989f9cd02e706c9e6b`, tests through `55d6e76f88ba18c9888f1b831852658f1130bd19`.

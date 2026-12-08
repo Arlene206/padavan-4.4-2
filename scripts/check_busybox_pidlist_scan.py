@@ -53,6 +53,8 @@ KILL5_TEST = (BB / "libbb/tests/killall5_scan_policy.c").read_text()
 START_STOP_DAEMON = (BB / "debianutils/start_stop_daemon.c").read_text()
 SSDD_POLICY = (BB / "include/start_stop_daemon_readdir_policy.h").read_text()
 SSDD_TEST = (BB / "libbb/tests/start_stop_daemon_readdir_policy.c").read_text()
+SSDD_PID_POLICY = (BB / "include/start_stop_daemon_pid_policy.h").read_text()
+SSDD_PID_TEST = (BB / "libbb/tests/start_stop_daemon_pid_policy.c").read_text()
 
 find_pid = body(FIND_PID, "pid_t* FAST_FUNC find_pid_by_name(")
 require("if (errno != 0)" in find_pid and "return NULL;" in find_pid,
@@ -454,5 +456,84 @@ for path in (
 require("start_stop_daemon_readdir_policy.c" in WORKFLOW and
         "check_busybox_pidlist_scan.py" in WORKFLOW,
         "BusyBox workflow must compile the start-stop-daemon readdir test and run its source contract")
+
+
+start_stop_read = body(START_STOP_DAEMON, "static ssize_t start_stop_daemon_read_proc_file(")
+require("procps_open_with_retry" in start_stop_read and
+        "procps_read_with_retry" in start_stop_read and
+        "close_status" in start_stop_read and
+        "close_error" in start_stop_read,
+        "start-stop-daemon proc metadata reads must retry EINTR and preserve read/close errors")
+
+exec_source = START_STOP_DAEMON[START_STOP_DAEMON.index(
+    "static ssize_t start_stop_daemon_read_proc_file("):]
+exec_matcher = body(exec_source, "static int pid_is_exec(")
+require("xmalloc_readlink" in exec_matcher and "return -1;" in exec_matcher and
+        'start_stop_daemon_read_proc_file(pid, "cmdline"' in exec_matcher,
+        "start-stop-daemon executable matching must propagate hard readlink/cmdline errors")
+for signature in ("static int pid_is_name(", "static int pid_is_user("):
+    matcher = body(START_STOP_DAEMON, signature)
+    require("return -1;" in matcher and
+            "start_stop_daemon_pid_metadata_result" in matcher,
+            f"{signature} must distinguish disappearance from hard metadata errors")
+
+start_stop_check = body(START_STOP_DAEMON, "static int check(")
+require("procps_read_pid_start_time" in start_stop_check and
+        "procps_pid_generation_is_current" in start_stop_check and
+        "start_stop_daemon_pid_generation_result" in start_stop_check and
+        "p->start_time = start_time;" in start_stop_check,
+        "start-stop-daemon must stage PID/start_time only after complete metadata and generation validation")
+start_stop_procinit = body(START_STOP_DAEMON, "static void do_procinit(")
+require("check_status = check((pid_t)parsed_pid);" in start_stop_procinit and
+        "if (check_status < 0)" in start_stop_procinit and
+        start_stop_procinit.index("if (check_status < 0)") <
+        start_stop_procinit.index("closedir(procdir)"),
+        "start-stop-daemon must abort an incomplete per-PID inventory before stopping")
+start_stop_stop = body(START_STOP_DAEMON, "static int do_stop(")
+first_signal = start_stop_stop.index("kill(p->pid, TEST ? 0 : signal_nr)")
+require(start_stop_stop.index("Complete the identity preflight") <
+        start_stop_stop.index("procps_pid_generation_is_current(") <
+        first_signal and
+        start_stop_stop.count("procps_pid_generation_is_current(") >= 2 and
+        "start_stop_daemon_pid_generation_result" in start_stop_stop,
+        "start-stop-daemon must preflight all PID generations and revalidate immediately before each signal")
+require("unsigned long start_time;" in
+        START_STOP_DAEMON.split("struct pid_list", 1)[1].split("};", 1)[0],
+        "start-stop-daemon candidate records must retain PID generation")
+
+procps_reader = body(PROCPS, "int FAST_FUNC procps_read_pid_start_time(")
+require("procps_open_with_retry" in procps_reader and
+        "procps_read_with_retry" in procps_reader and
+        "procps_stat_pid_start_time" in procps_reader and
+        "close_status" in procps_reader,
+        "shared PID-generation reader must remain bounded, close-aware and PID-bound")
+require("procps_read_pid_start_time(unsigned int pid, unsigned long *start_time) FAST_FUNC" in API,
+        "shared PID-generation reader must have a public BusyBox declaration")
+require('#include "../libbb/procps_io_policy.h"' in START_STOP_DAEMON,
+        "start-stop-daemon must include shared bounded procfs I/O policy")
+
+for token in ("test_metadata_error_classification",
+              "test_generation_error_classification",
+              "start_stop_daemon_pid_generation_result(-1, EAGAIN)",
+              "start_stop_daemon_pid_generation_result(-1, EACCES)",
+              "BusyBox start-stop-daemon PID identity regression: PASS"):
+    require(token in SSDD_PID_TEST, f"start-stop-daemon identity regression must retain {token}")
+require("error == ENOENT || error == ESRCH" in SSDD_PID_POLICY and
+        "status == -1" in SSDD_PID_POLICY and
+        "error == EAGAIN" in SSDD_PID_POLICY,
+        "start-stop-daemon policy must distinguish exit/reuse from hard errors")
+
+for path in (
+    "trunk/user/busybox/busybox-1.24.x/include/start_stop_daemon_pid_policy.h",
+    "trunk/user/busybox/busybox-1.24.x/libbb/tests/start_stop_daemon_pid_policy.c",
+):
+    quoted = f'"{path}"'
+    push_block = WORKFLOW[WORKFLOW.index("  push:"):WORKFLOW.index("  pull_request:")]
+    pr_block = WORKFLOW[WORKFLOW.index("  pull_request:"):WORKFLOW.index("  workflow_dispatch:")]
+    require(quoted in push_block and quoted in pr_block,
+            f"BusyBox workflow must watch {path} on push and pull_request")
+require("start_stop_daemon_pid_policy.c" in WORKFLOW and
+        "check_busybox_pidlist_scan.py" in WORKFLOW,
+        "BusyBox workflow must compile PID identity regression and run source contract")
 
 print("BusyBox procps PID-list, direct scanner and fuser fail-closed contract: PASS")

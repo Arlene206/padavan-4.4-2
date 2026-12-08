@@ -800,6 +800,19 @@ class FirmwareInputPathTests(unittest.TestCase):
         self.assertEqual(workflow.count('      - "' + test_path + '"'), 1)
         self.assertTrue(is_non_firmware_input(test_path))
 
+    def test_busybox_start_stop_daemon_pid_policy_triggers_xy_c1_build(self):
+        workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
+        for path in (
+            "trunk/user/busybox/busybox-1.24.x/debianutils/start_stop_daemon.c",
+            "trunk/user/busybox/busybox-1.24.x/libbb/procps.c",
+            "trunk/user/busybox/busybox-1.24.x/libbb/procps_io_policy.h",
+            "trunk/user/busybox/busybox-1.24.x/include/libbb.h",
+            "trunk/user/busybox/busybox-1.24.x/include/start_stop_daemon_pid_policy.h",
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(workflow.count(f'      - "{path}"'), 1)
+                self.assertFalse(is_non_firmware_input(path))
+
     def test_vsftpd_production_sources_trigger_xy_c1_firmware_build(self):
         workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
         source_path = '      - "trunk/user/vsftpd/src/**"'
