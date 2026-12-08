@@ -1,3 +1,10 @@
+## 2026-12-08 — Normalize p910nd PID cleanup source assertions
+
+- Parent main: bf9bc2e10a6e7669eb8629ee0083c188aad382a0. Exact-head p910nd run #48173064816 passed the GNU89/ASan/UBSan policy tests and real inetd integration, then failed at a source assertion for the fdopen cleanup path.
+- The checker's slices preserve whitespace, but six assertions expected a no-space call string. Production uses `p910nd_pidfile_unlink_if_same(pidfilename, &pidfile_status)`; adjusted all such slice checks to match the source formatting. No production or test executable changes.
+
+---
+
 ## 2026-12-08 — Align p910nd checker with inode-aware cleanup callback
 
 - Parent main: 981180fed0a82163ab2c3add4cfe819b09d9ff30. Exact-head p910nd run #48172801637 passed the GNU89/ASan/UBSan PID-file/socket regression and real inetd status integration, then failed the source checker at one obsolete substring assertion: it expected `unlink_fn(path,context)`.

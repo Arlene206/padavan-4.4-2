@@ -2,12 +2,23 @@
 
 ## Current repository state
 
-- Live `main` before this p910nd source-contract correction: `981180fed0a82163ab2c3add4cfe819b09d9ff30`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- The p910nd inode-cleanup regression commit `52f9145ae431a5f5e05db5001bf33b8f93118847` passed both sanitizer C regressions (`p910nd port, timeout, lock-file and PID-file safety policies: PASS`) and the real inetd integration checks (`p910nd inetd job status propagation: PASS`).
-- Its source checker then failed on one stale assertion expecting `unlink_fn(path,context)`; the production callback now correctly receives `opened_status` as the second argument. No test runtime failure occurred.
-- Commit `981180fed0a82163ab2c3add4cfe819b09d9ff30` corrects that checker expectation. XY-C1 firmware workflow `#48172801865` is building against `981180f`; Build XY-C1 is in progress, TRX verification and artifact upload pending. No L3 claim yet.
-- Process inventory workflow `#48172458378` and umbrella process-lifecycle regression `#48172458327` completed PASS on `52f9145`.
+- Live `main` before this checker whitespace correction: `bf9bc2e10a6e7669eb8629ee0083c188aad382a0`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- p910nd inode-cleanup commit `52f9145ae431a5f5e05db5001bf33b8f93118847`: GNU89/ASan/UBSan tests and real inetd integration passed, but successive checker assertions exposed stale API text and then formatting-sensitive expectations.
+- On commit `bf9bc2e`, the p910nd test again passed both runtime stages; source checker then failed because it compares whitespace-preserving server source slices against a compacted no-space C call string. Actual call is `p910nd_pidfile_unlink_if_same(pidfilename, &pidfile_status)`; it is correct. This patch corrects all six affected source-slice assertions to preserve the comma-space formatting. No production behavior changes.
+- Exact-head p910nd run `#48173064816` failed only at the checker assertion on the fdopen cleanup path; runtime C tests and inetd integration passed.
+- On `bf9bc2e`, AI handoff docs `#48173064749`, HTTPD `#48173064769`, MiniUPnP select `#48173064790`, UDP `#48173064706`, NFQUEUE `#48173064714` passed. XY-C1 build `#48173064620` was running; Build/TRX/artifact remained pending. 
 - Physical-router L4 remains NOT VERIFIED.
+
+## Active task — Finish p910nd PID-file inode cleanup validation
+
+- Parent main: `bf9bc2e10a6e7669eb8629ee0083c188aad382a0`; this is a checker-only correction plus handoff/dev log.
+- The prior exact-head workflow proved the sanitizer C suite and integration script pass. Remaining failure was six whitespace-preserving substring checks against production C, which must include the comma-space after `pidfilename`. These are now normalized to the source's actual formatting.
+- Next: inspect the next exact-head p910nd workflow and XY-C1 Build/TRX/artifact state. Continue independent work while builds are pending.
+
+## Verification boundary
+
+- `#48173064816` on `bf9bc2e`: runtime C and inetd tests PASS; source checker failed only on a whitespace-sensitive source assertion.
+- Current correction not yet Actions-validated. XY-C1 `#48173064620` was still building; no L3/L4 claim. Physical-router L4 remains NOT VERIFIED.
 
 ## Active task — Finish p910nd PID-file inode cleanup validation
 
