@@ -435,7 +435,7 @@ for test_name in (
     "test_bridge_startup_rollback_includes_preexisting_aps_on_isolation_failure",
     "test_unknown_guest_link_state_still_requests_down",
     "test_guest_activation_unknown_link_state_requires_rollback",
-    "test_guest_activation_isolation_failure_requires_rollback",
+    "test_shared_guest_isolation_failure_rolls_back_all_guest_bands",
     "test_rt_rollback_bridge_plan_covers_unknown_mode",
     "test_ebtables_setup_failure_requires_rollback_of_enabled_guest_aps",
     "test_unknown_ap_dhcp_state_is_reported_and_dropped",

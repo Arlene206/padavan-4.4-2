@@ -1,3 +1,12 @@
+## 2026-12-07 — Replace removed guest isolation test in checker manifest
+
+- Parent main `386034761cb149e498292f9041395564c42c8dad`; production source SHA under test: `d553dcc72580600bfc0dd235cae154089d47f961`. Path: `scripts/check_guest_lan_isolation_status.py`.
+- Exact Wireless #47972870657 on `386034761cb149e498292f9041395564c42c8dad` passed all policy binaries, the first corrected guest-control contract and the secondary control-function contract, then failed at line 444 because the checker still required the deleted test name `test_guest_activation_isolation_failure_requires_rollback`.
+- Replaced the manifest entry with the new all-band shared-failure regression. The checker now no longer refers to the removed policy helper/test. Exact rerun pending. XY-C1 #47972383579 on d553dcc remains in progress; L3 pending Build/TRX/artifact. L4 NOT VERIFIED.
+
+---
+
+
 ## 2026-12-07 — Complete secondary guest isolation checker source contract
 
 - Parent main `2a1710046ecbff3f363a024597d1ee6432279868`; production source SHA under test: `d553dcc72580600bfc0dd235cae154089d47f961`. Path: `scripts/check_guest_lan_isolation_status.py`.
