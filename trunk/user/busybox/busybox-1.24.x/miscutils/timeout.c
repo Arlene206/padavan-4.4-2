@@ -36,6 +36,7 @@
 
 #include "libbb.h"
 #include "procps_pidlist_policy.h"
+#include "timeout_parent_policy.h"
 
 int timeout_main(int argc, char **argv) MAIN_EXTERNALLY_VISIBLE;
 int timeout_main(int argc UNUSED_PARAM, char **argv)
@@ -49,7 +50,6 @@ int timeout_main(int argc UNUSED_PARAM, char **argv)
 #if !BB_MMU
 	char *sv1, *sv2;
 	char *parent_start_arg = NULL;
-	char *end;
 #endif
 	const char *opt_s = "TERM";
 
@@ -79,15 +79,14 @@ int timeout_main(int argc UNUSED_PARAM, char **argv)
 	 * unexpected children. */
 
 #if !BB_MMU
+	if (!parent && parent_start_arg) {
+		bb_error_msg("parent start time requires a parent PID");
+		return EXIT_FAILURE;
+	}
 	if (parent) { /* re-execed grandchild: restore the original parent's generation */
-		if (!parent_start_arg) {
-			bb_error_msg("missing parent process start time");
-			return EXIT_FAILURE;
-		}
-		errno = 0;
-		parent_start_time = strtoul(parent_start_arg, &end, 10);
-		if (errno != 0 || end == parent_start_arg || *end != '\0') {
-			bb_error_msg("invalid parent process start time");
+		if (timeout_parent_start_time_parse(parent_start_arg,
+						    &parent_start_time) != 0) {
+			bb_perror_msg("invalid parent process start time");
 			return EXIT_FAILURE;
 		}
 		goto grandchild;

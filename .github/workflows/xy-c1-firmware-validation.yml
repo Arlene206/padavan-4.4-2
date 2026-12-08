@@ -112,6 +112,8 @@ on:
       - "trunk/user/busybox/busybox-1.24.x/archival/libarchive/safe_extract_path.h"
       - "trunk/user/busybox/busybox-1.24.x/archival/libarchive/data_extract_all.c"
       - "trunk/user/busybox/busybox-1.24.x/miscutils/crond.c"
+      - "trunk/user/busybox/busybox-1.24.x/miscutils/timeout.c"
+      - "trunk/user/busybox/busybox-1.24.x/include/timeout_parent_policy.h"
       - "trunk/user/busybox/busybox-1.24.x/miscutils/crond_child_wait_policy.h"
       - "trunk/user/busybox/busybox-1.24.x/miscutils/tests/crond_child_wait_policy.c"
       - "trunk/user/rc/src/net.c"
