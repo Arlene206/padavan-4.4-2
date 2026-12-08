@@ -75,6 +75,9 @@ def main() -> None:
     assert 'value=getenv("staticroutes");' in lan_bound
     assert 'value=getenv("msstaticroutes");' in lan_bound
     assert "dhcp_lease_effective_ms_route_list(" in lan_bound
+    assert "dhcp_lease_effective_legacy_route_list( has_routes_rfc || has_routes_ms," in lan_bound
+    assert "if (!has_routes_rfc && !has_routes_ms &&" in lan_bound
+    assert lan_bound.index('value=getenv("staticroutes");') < lan_bound.index('value=getenv("msstaticroutes");') < lan_bound.index('value=getenv("routes");')
     assert "has_routes_rfc=value!=NULL;" in lan_bound
     assert "has_routes_ms=!has_routes_rfc&&value!=NULL;" in lan_bound
     assert "has_routes_rfc?lease_routes_rfc:NULL" in lan_bound

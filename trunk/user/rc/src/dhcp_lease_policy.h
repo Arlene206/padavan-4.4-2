@@ -1137,13 +1137,14 @@ dhcp_lease_classless_default_gateway(const char *route_list, char *gateway,
  * a present-but-empty option 121 must suppress option 249 as well.
  */
 /*
- * RFC3442 option 121 supersedes the legacy Static Routes option 33.
- * A present option 121 suppresses option 33 even when its route list is empty.
+ * RFC3442 option 121 and Microsoft option 249 are classless route lists.
+ * Either present option supersedes legacy Static Routes option 33, including
+ * when the selected classless list is empty.
  */
 static inline char *
-dhcp_lease_effective_legacy_route_list(int routes_rfc_present, char *routes)
+dhcp_lease_effective_legacy_route_list(int classless_routes_present, char *routes)
 {
-	if (routes_rfc_present)
+	if (classless_routes_present)
 		return "";
 	return routes ? routes : "";
 }

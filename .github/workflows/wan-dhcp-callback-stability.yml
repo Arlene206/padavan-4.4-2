@@ -716,17 +716,21 @@ jobs:
           control_routes = body(source, "control_dhcp_routes(char *owner")
           assert control_routes.count("dhcp_lease_route_add_is_ok(route_status)") == 2
           assert control_routes.count("dhcp_lease_route_delete_is_ok(route_status)") == 2
-          assert "(!*rt_rfc && !dhcp_lease_legacy_route_list_is_valid(rt, 128U, 1))" in control_routes
+          assert "(!*rt_rfc && !*rt_ms && !dhcp_lease_legacy_route_list_is_valid(rt, 128U, 1))" in control_routes
           assert "(!*rt_rfc && !dhcp_lease_classless_route_list_is_valid(rt_ms, 128U, 1))" in control_routes
           assert 'if (*rt_rfc)' in control_routes
+          assert 'else if (*rt_ms)' in control_routes
           assert 'rt = "";' in control_routes and 'rt_ms = "";' in control_routes
-          wan_routes_read = callback.index('value = getenv("routes");')
           wan_rfc_read = callback.index('value = getenv("staticroutes");')
           wan_rfc_validate = callback.index("dhcp_lease_classless_route_list_is_valid(lease_routes_rfc", wan_rfc_read)
-          wan_legacy_effective = callback.index("lease_routes = dhcp_lease_effective_legacy_route_list(", wan_rfc_validate)
+          wan_ms_read = callback.index('value = getenv("msstaticroutes");', wan_rfc_validate)
+          wan_ms_validate = callback.index("dhcp_lease_classless_route_list_is_valid(lease_routes_ms", wan_ms_read)
+          wan_routes_read = callback.index('value = getenv("routes");', wan_ms_validate)
+          wan_legacy_effective = callback.index("lease_routes = dhcp_lease_effective_legacy_route_list(", wan_routes_read)
           wan_legacy_validate = callback.index("dhcp_lease_legacy_route_list_is_valid(lease_routes", wan_legacy_effective)
-          assert wan_routes_read < wan_rfc_read < wan_rfc_validate < wan_legacy_effective < wan_legacy_validate
-          assert "if (!has_routes_rfc &&" in callback
+          assert wan_rfc_read < wan_rfc_validate < wan_ms_read < wan_ms_validate < wan_routes_read < wan_legacy_effective < wan_legacy_validate
+          assert "has_routes_rfc || has_routes_ms" in callback
+          assert "if (!has_routes_rfc && !has_routes_ms &&" in callback
           assert "lease_routes = dhcp_lease_effective_legacy_route_list(" in callback
           gateway_state = callback.index("bound_names[WAN_DHCP_BOUND_GATEWAY], gateway_buf")
           wan_route_setup = callback.index("wan_up_internal_with_route_status(")
@@ -760,11 +764,12 @@ jobs:
           lease_policy = (rc / "dhcp_lease_policy.h").read_text()
           lease_policy_test = (rc / "tests/dhcp_lease_policy.c").read_text()
           legacy_route_policy = body(lease_policy, "dhcp_lease_effective_legacy_route_list(")
-          assert "if (routes_rfc_present)" in legacy_route_policy
+          assert "if (classless_routes_present)" in legacy_route_policy
           assert 'return "";' in legacy_route_policy
           assert "dhcp_lease_effective_legacy_route_list(" in lease_policy_test
           assert "malformed ignored option 33" in lease_policy_test
           assert "Option 121 overrides option 33, including malformed legacy input." in lease_policy_test
+          assert "malformed option 33 ignored by option 249" in lease_policy_test
           required_option_policy = body(lease_policy, "dhcp_lease_required_option_is_missing_or_changed(")
           assert "if (!option_value)" in required_option_policy
           assert "return 1;" in required_option_policy
@@ -812,11 +817,17 @@ jobs:
           assert retry_error_gate < wan_dhcp_renew_compact.index('value=getenv("subnet")')
           wan_rfc_read = wan_dhcp_renew.index('lease_routes_rfc = safe_getenv("staticroutes");')
           wan_rfc_compare = wan_dhcp_renew.index('strcmp(previous_state.routes_rfc, lease_routes_rfc ? lease_routes_rfc : "") != 0', wan_rfc_read)
-          wan_legacy_read = wan_dhcp_renew.index('value = safe_getenv("routes");', wan_rfc_compare)
+          wan_ms_read = wan_dhcp_renew.index('value = safe_getenv("msstaticroutes");', wan_rfc_compare)
+          wan_ms_effective = wan_dhcp_renew.index("lease_routes_ms_effective = dhcp_lease_effective_ms_route_list(", wan_ms_read)
+          wan_ms_validation = wan_dhcp_renew.index("dhcp_lease_route_text_is_safe(value)", wan_ms_effective)
+          wan_ms_compare = wan_dhcp_renew.index("strcmp(previous_state.routes_ms, lease_routes_ms_effective) != 0", wan_ms_validation)
+          wan_legacy_read = wan_dhcp_renew.index('value = safe_getenv("routes");', wan_ms_compare)
           wan_legacy_effective = wan_dhcp_renew.index("lease_routes_effective = dhcp_lease_effective_legacy_route_list(", wan_legacy_read)
-          wan_legacy_compare = wan_dhcp_renew.index("strcmp(previous_state.routes, lease_routes_effective) != 0", wan_legacy_effective)
-          assert wan_rfc_read < wan_rfc_compare < wan_legacy_read < wan_legacy_effective < wan_legacy_compare
-          assert "if (!lease_routes_rfc && value && !dhcp_lease_route_text_is_safe(value))" in wan_dhcp_renew
+          wan_legacy_validation = wan_dhcp_renew.index("dhcp_lease_route_text_is_safe(value)", wan_legacy_effective)
+          wan_legacy_compare = wan_dhcp_renew.index("strcmp(previous_state.routes, lease_routes_effective) != 0", wan_legacy_validation)
+          assert "lease_routes_rfc != NULL || lease_routes_ms != NULL" in wan_dhcp_renew
+          assert "if (!lease_routes_rfc && !lease_routes_ms && value &&" in wan_dhcp_renew
+          assert wan_rfc_read < wan_rfc_compare < wan_ms_read < wan_ms_effective < wan_ms_validation < wan_ms_compare < wan_legacy_read < wan_legacy_effective < wan_legacy_validation < wan_legacy_compare
           assert "wan_dhcp_nvram_state_publish(" in wan_dhcp_renew
           assert "struct dhcp_lease_nvram_value renew_values[4];" in wan_dhcp_renew
           assert wan_dhcp_renew.count("dhcp_lease_optional_value_select(") == 3
@@ -849,11 +860,17 @@ jobs:
           assert "dhcp_wan_bound_retry_required(" not in wan_iptv_renew
           tv_rfc_read = wan_iptv_renew.index('lease_routes_rfc = safe_getenv("staticroutes");')
           tv_rfc_compare = wan_iptv_renew.index('strcmp(previous_state.routes_rfc, lease_routes_rfc ? lease_routes_rfc : "") != 0', tv_rfc_read)
-          tv_legacy_read = wan_iptv_renew.index('value = safe_getenv("routes");', tv_rfc_compare)
+          tv_ms_read = wan_iptv_renew.index('value = safe_getenv("msstaticroutes");', tv_rfc_compare)
+          tv_ms_effective = wan_iptv_renew.index("lease_routes_ms_effective = dhcp_lease_effective_ms_route_list(", tv_ms_read)
+          tv_ms_validation = wan_iptv_renew.index("dhcp_lease_route_text_is_safe(value)", tv_ms_effective)
+          tv_ms_compare = wan_iptv_renew.index("strcmp(previous_state.routes_ms, lease_routes_ms_effective) != 0", tv_ms_validation)
+          tv_legacy_read = wan_iptv_renew.index('value = safe_getenv("routes");', tv_ms_compare)
           tv_legacy_effective = wan_iptv_renew.index("lease_routes_effective = dhcp_lease_effective_legacy_route_list(", tv_legacy_read)
-          tv_legacy_compare = wan_iptv_renew.index("strcmp(previous_state.routes, lease_routes_effective) != 0", tv_legacy_effective)
-          assert tv_rfc_read < tv_rfc_compare < tv_legacy_read < tv_legacy_effective < tv_legacy_compare
-          assert "if (!lease_routes_rfc && value && !dhcp_lease_route_text_is_safe(value))" in wan_iptv_renew
+          tv_legacy_validation = wan_iptv_renew.index("dhcp_lease_route_text_is_safe(value)", tv_legacy_effective)
+          tv_legacy_compare = wan_iptv_renew.index("strcmp(previous_state.routes, lease_routes_effective) != 0", tv_legacy_validation)
+          assert "lease_routes_rfc != NULL || lease_routes_ms != NULL" in wan_iptv_renew
+          assert "if (!lease_routes_rfc && !lease_routes_ms && value &&" in wan_iptv_renew
+          assert tv_rfc_read < tv_rfc_compare < tv_ms_read < tv_ms_effective < tv_ms_validation < tv_ms_compare < tv_legacy_read < tv_legacy_effective < tv_legacy_validation < tv_legacy_compare
           assert "if (renew_count != 0)" in wan_dhcp_renew
           assert "return nvram_status;" in wan_dhcp_renew
           for marker in (

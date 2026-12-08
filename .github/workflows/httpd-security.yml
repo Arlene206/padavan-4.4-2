@@ -2871,7 +2871,9 @@ jobs:
           assert "lease_routes = dhcp_lease_effective_legacy_route_list(" in bound
           assert "dhcp_lease_legacy_route_list_is_valid(lease_routes, 128U, 1)" in bound
           assert "has_routes_ms = !has_routes_rfc && value != NULL;" in bound
-          assert "if (!has_routes_rfc &&" in bound
+          assert "has_routes_rfc || has_routes_ms" in bound
+          assert "if (!has_routes_rfc && !has_routes_ms &&" in bound
+          assert bound.index('value = getenv("staticroutes");') < bound.index('value = getenv("msstaticroutes");') < bound.index('value = getenv("routes");')
           gateway_policy_start = policy.index("dhcp_lease_gateway_option_select(")
           gateway_policy_end = policy.index("\n}", gateway_policy_start)
           gateway_policy = policy[gateway_policy_start:gateway_policy_end]
@@ -2882,11 +2884,12 @@ jobs:
           effective_legacy_start = policy.index("dhcp_lease_effective_legacy_route_list(")
           effective_legacy_end = policy.index("\n}", effective_legacy_start)
           effective_legacy_policy = policy[effective_legacy_start:effective_legacy_end]
-          assert "if (routes_rfc_present)" in effective_legacy_policy
+          assert "if (classless_routes_present)" in effective_legacy_policy
           assert "return \"\";" in effective_legacy_policy
           assert "dhcp_lease_effective_legacy_route_list(" in test
           assert "malformed ignored option 33" in test
           assert "Option 121 overrides option 33, including malformed legacy input." in test
+          assert "malformed option 33 ignored by option 249" in test
           effective_ms_start = policy.index("dhcp_lease_effective_ms_route_list(")
           effective_ms_end = policy.index("\n}", effective_ms_start)
           effective_ms_policy = policy[effective_ms_start:effective_ms_end]
@@ -2937,6 +2940,10 @@ jobs:
           assert "has_routes_ms = !has_routes_rfc && value != NULL;" in lan_bound
           assert "has_routes_rfc ? lease_routes_rfc : NULL" in lan_bound
           assert "has_routes_ms ? lease_routes_ms : NULL" in lan_bound
+          assert "dhcp_lease_effective_legacy_route_list(" in lan_bound
+          assert "has_routes_rfc || has_routes_ms" in lan_bound
+          assert "if (!has_routes_rfc && !has_routes_ms &&" in lan_bound
+          assert lan_bound.index('value = getenv("staticroutes");') < lan_bound.index('value = getenv("msstaticroutes");') < lan_bound.index('value = getenv("routes");')
           assert "rejecting bound/renew with malformed DHCP gateway/route options" in lan_bound
           assert gateway_select < gateway_reject < gateway_return < network_apply < lease_publish_gateway
           assert "dhcp_lease_router_option_parse" in policy
@@ -3164,13 +3171,16 @@ jobs:
           assert "dhcp_lease_ipv4_is_valid(ip)" in tv_bound
           assert "dhcp_lease_netmask_is_valid(nm)" in tv_bound
           assert "dhcp_wan_route_transition_apply(" in tv_bound
-          tv_routes_read = tv_bound.index('value = getenv("routes");')
           tv_rfc_read = tv_bound.index('value = getenv("staticroutes");')
           tv_rfc_validation = tv_bound.index("dhcp_lease_classless_route_list_is_valid(rt_rfc, 128U, 1)", tv_rfc_read)
-          tv_legacy_effective = tv_bound.index("rt = dhcp_lease_effective_legacy_route_list(", tv_rfc_validation)
+          tv_ms_read = tv_bound.index('value = getenv("msstaticroutes");', tv_rfc_validation)
+          tv_ms_validation = tv_bound.index("dhcp_lease_classless_route_list_is_valid(rt_ms", tv_ms_read)
+          tv_routes_read = tv_bound.index('value = getenv("routes");', tv_ms_validation)
+          tv_legacy_effective = tv_bound.index("rt = dhcp_lease_effective_legacy_route_list(", tv_routes_read)
           tv_legacy_validation = tv_bound.index("dhcp_lease_legacy_route_list_is_valid(rt, 128U, 1)", tv_legacy_effective)
-          assert tv_routes_read < tv_rfc_read < tv_rfc_validation < tv_legacy_effective < tv_legacy_validation
-          assert "if (!has_routes_rfc &&" in tv_bound
+          assert tv_rfc_read < tv_rfc_validation < tv_ms_read < tv_ms_validation < tv_routes_read < tv_legacy_effective < tv_legacy_validation
+          assert "has_routes_rfc || has_routes_ms" in tv_bound
+          assert "if (!has_routes_rfc && !has_routes_ms &&" in tv_bound
           assert 'route_context.prefix = "manv_"' in tv_bound
 
           renew_start = wan.index("udhcpc_renew(char *wan_ifname)")
@@ -3205,17 +3215,17 @@ jobs:
           rfc_read = renew.index('lease_routes_rfc = safe_getenv("staticroutes");')
           rfc_validation = renew.index("dhcp_lease_route_text_is_safe(lease_routes_rfc)", rfc_read)
           rfc_compare = renew.index('strcmp(previous_state.routes_rfc, lease_routes_rfc ? lease_routes_rfc : "") != 0', rfc_validation)
-          route_read = renew.index('value = safe_getenv("routes");', rfc_compare)
+          ms_read = renew.index('value = safe_getenv("msstaticroutes");', rfc_compare)
+          ms_effective = renew.index("lease_routes_ms_effective = dhcp_lease_effective_ms_route_list(", ms_read)
+          ms_validation = renew.index("dhcp_lease_route_text_is_safe(value)", ms_effective)
+          ms_compare = renew.index("strcmp(previous_state.routes_ms, lease_routes_ms_effective) != 0", ms_validation)
+          route_read = renew.index('value = safe_getenv("routes");', ms_compare)
           route_effective = renew.index("lease_routes_effective = dhcp_lease_effective_legacy_route_list(", route_read)
           route_validation = renew.index("dhcp_lease_route_text_is_safe(value)", route_effective)
           route_compare = renew.index('strcmp(previous_state.routes, lease_routes_effective) != 0', route_validation)
-          ms_read = renew.index('value = safe_getenv("msstaticroutes");', route_compare)
-          ms_effective = renew.index("lease_routes_ms_effective = dhcp_lease_effective_ms_route_list(", ms_read)
-          ms_validation = renew.index("dhcp_lease_route_text_is_safe(value)", ms_effective)
-          ms_compare = renew.index('strcmp(previous_state.routes_ms, lease_routes_ms_effective) != 0', ms_validation)
-          assert "lease_routes_effective = dhcp_lease_effective_legacy_route_list(" in renew
-          assert "if (!lease_routes_rfc && value && !dhcp_lease_route_text_is_safe(value))" in renew
-          assert rfc_read < rfc_validation < rfc_compare < route_read < route_effective < route_validation < route_compare < ms_read < ms_effective < ms_validation < ms_compare
+          assert "lease_routes_rfc != NULL || lease_routes_ms != NULL" in renew
+          assert "if (!lease_routes_rfc && !lease_routes_ms && value &&" in renew
+          assert rfc_read < rfc_validation < rfc_compare < ms_read < ms_effective < ms_validation < ms_compare < route_read < route_effective < route_validation < route_compare
           wan_router_start = renew.index('value = getenv("router");')
           wan_router_end = renew.index('value = getenv("mtu");',wan_router_start)
           wan_router = renew[wan_router_start:wan_router_end]
@@ -3233,12 +3243,17 @@ jobs:
           tv_rfc_read = tv_renew.index('lease_routes_rfc = safe_getenv("staticroutes");')
           tv_rfc_validation = tv_renew.index("dhcp_lease_route_text_is_safe(lease_routes_rfc)", tv_rfc_read)
           tv_rfc_compare = tv_renew.index('strcmp(previous_state.routes_rfc, lease_routes_rfc ? lease_routes_rfc : "") != 0', tv_rfc_validation)
-          tv_routes_read = tv_renew.index('value = safe_getenv("routes");', tv_rfc_compare)
+          tv_ms_read = tv_renew.index('value = safe_getenv("msstaticroutes");', tv_rfc_compare)
+          tv_ms_effective = tv_renew.index("lease_routes_ms_effective = dhcp_lease_effective_ms_route_list(", tv_ms_read)
+          tv_ms_validation = tv_renew.index("dhcp_lease_route_text_is_safe(value)", tv_ms_effective)
+          tv_ms_compare = tv_renew.index("strcmp(previous_state.routes_ms, lease_routes_ms_effective) != 0", tv_ms_validation)
+          tv_routes_read = tv_renew.index('value = safe_getenv("routes");', tv_ms_compare)
           tv_legacy_effective = tv_renew.index("lease_routes_effective = dhcp_lease_effective_legacy_route_list(", tv_routes_read)
           tv_routes_validation = tv_renew.index("dhcp_lease_route_text_is_safe(value)", tv_legacy_effective)
-          tv_routes_compare = tv_renew.index('strcmp(previous_state.routes, lease_routes_effective) != 0', tv_routes_validation)
-          assert tv_rfc_read < tv_rfc_validation < tv_rfc_compare < tv_routes_read < tv_legacy_effective < tv_routes_validation < tv_routes_compare
-          assert "if (!lease_routes_rfc && value && !dhcp_lease_route_text_is_safe(value))" in tv_renew
+          tv_routes_compare = tv_renew.index("strcmp(previous_state.routes, lease_routes_effective) != 0", tv_routes_validation)
+          assert "lease_routes_rfc != NULL || lease_routes_ms != NULL" in tv_renew
+          assert "if (!lease_routes_rfc && !lease_routes_ms && value &&" in tv_renew
+          assert tv_rfc_read < tv_rfc_validation < tv_rfc_compare < tv_ms_read < tv_ms_effective < tv_ms_validation < tv_ms_compare < tv_routes_read < tv_legacy_effective < tv_routes_validation < tv_routes_compare
           for field,target in (("lease_error","lease_error"),("route_error","route_error"),("mtu_error","mtu_error")):
               assert ("rc_wan_nvram_parse_int_value(previous_state."+field+",&"+target+");") in tv_renew_compact
           retry_decision = tv_renew_compact.index("dhcp_wan_bound_retry_decide(")
@@ -3318,6 +3333,8 @@ jobs:
           assert "if (dr_enable_status != 0)" in route_body_code
           assert "return dr_enable_status;" in route_body_code
           assert "if (!dr_enable_value)" in route_body_code
+          assert "(!*rt_rfc && !*rt_ms && !dhcp_lease_legacy_route_list_is_valid(rt, 128U, 1))" in route_body_code
+          assert "else if (*rt_ms)" in route_body_code
           assert 'nvram_match("dr_enable_x", "1")' not in route_body_code
           assert "control_dhcp_routes(" in wan
           manv_deconfig_start = wan.index("manv_route_deconfig(char *man_ifname)")

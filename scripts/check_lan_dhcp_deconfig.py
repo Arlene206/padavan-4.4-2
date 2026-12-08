@@ -157,7 +157,13 @@ assert 'value = getenv("routes");' in bound
 assert 'value = getenv("staticroutes");' in bound
 assert 'value = getenv("msstaticroutes");' in bound
 assert '"-O33"' in c_function_body(lan, "start_udhcpc_lan(char *lan_ifname)")
+assert "dhcp_lease_effective_legacy_route_list( has_routes_rfc || has_routes_ms," in bound_compact
+assert "if (!has_routes_rfc && !has_routes_ms &&" in bound_compact
 assert "dhcp_lease_legacy_route_list_is_valid(lease_routes, 128U, 1)" in bound_compact
+rfc_read = bound.index('value = getenv("staticroutes");')
+ms_read = bound.index('value = getenv("msstaticroutes");', rfc_read)
+legacy_read = bound.index('value = getenv("routes");', ms_read)
+assert rfc_read < ms_read < legacy_read
 assert "dhcp_lease_classless_route_list_is_valid( lease_routes_rfc, 128U, 1)" in bound_compact
 assert "dhcp_lease_classless_route_list_is_valid( lease_routes_ms, 128U, 1)" in bound_compact
 assert 'lease_state[7].name = "lanv_routes";' in bound

@@ -1502,6 +1502,9 @@ main(void)
 		1, "192.0.2.0/198.51.100.20"), "") == 0);
 	assert(strcmp(dhcp_lease_effective_legacy_route_list(
 		1, "malformed ignored option 33"), "") == 0);
+	/* With option 121 absent, option 249 still suppresses option 33. */
+	assert(strcmp(dhcp_lease_effective_legacy_route_list(
+		1, "malformed option 33 ignored by option 249"), "") == 0);
 	assert(dhcp_lease_legacy_route_list_is_valid(
 		dhcp_lease_effective_legacy_route_list(
 			1, "malformed ignored option 33"), 128U, 1));

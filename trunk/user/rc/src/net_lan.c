@@ -3793,8 +3793,8 @@ udhcpc_lan_bound(char *lan_ifname, int is_renew)
 
 	/* Normalize optional options on every event. An option withdrawn by the
 	 * server must not leave the previous lease's values live in NVRAM. */
-	/* RFC3442 option 121 overrides Router option 3. Option 249 is
-	 * the compatibility fallback when option 121 is absent. */
+	/* Options 121 and 249 are classless; both supersede legacy option 33.
+	 * RFC3442 option 121 remains authoritative when both are present. */
 	value = getenv("staticroutes");
 	has_routes_rfc = value != NULL;
 	lease_routes_rfc = value ? trim_r(value) : "";
@@ -3802,16 +3802,6 @@ udhcpc_lan_bound(char *lan_ifname, int is_renew)
 		lease_routes_rfc, 128U, 1)) {
 		logmessage("DHCP LAN Client",
 			   "rejecting bound/renew with malformed RFC3442 routes on %s",
-			   lan_ifname);
-		return EINVAL;
-	}
-	value = getenv("routes");
-	lease_routes = dhcp_lease_effective_legacy_route_list(
-		has_routes_rfc, value ? trim_r(value) : "");
-	if (!has_routes_rfc &&
-	    !dhcp_lease_legacy_route_list_is_valid(lease_routes, 128U, 1)) {
-		logmessage("DHCP LAN Client",
-			   "rejecting bound/renew with malformed legacy static routes on %s",
 			   lan_ifname);
 		return EINVAL;
 	}
@@ -3824,7 +3814,17 @@ udhcpc_lan_bound(char *lan_ifname, int is_renew)
 		lease_routes_ms, 128U, 1)) {
 		logmessage("DHCP LAN Client",
 			   "rejecting bound/renew with malformed Microsoft classless routes on %s",
-			lan_ifname);
+			   lan_ifname);
+		return EINVAL;
+	}
+	value = getenv("routes");
+	lease_routes = dhcp_lease_effective_legacy_route_list(
+		has_routes_rfc || has_routes_ms, value ? trim_r(value) : "");
+	if (!has_routes_rfc && !has_routes_ms &&
+	    !dhcp_lease_legacy_route_list_is_valid(lease_routes, 128U, 1)) {
+		logmessage("DHCP LAN Client",
+			   "rejecting bound/renew with malformed legacy static routes on %s",
+			   lan_ifname);
 		return EINVAL;
 	}
 	value = getenv("router");
