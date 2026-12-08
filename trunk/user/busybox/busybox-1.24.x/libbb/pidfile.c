@@ -28,9 +28,7 @@ int FAST_FUNC write_pidfile(const char *path)
 	int saved_errno = 0;
 	int flags = bb_pidfile_open_flags();
 
-	wrote_pidfile = 0;
-	wrote_pidfile_dev = 0;
-	wrote_pidfile_ino = 0;
+	/* Keep the previous owned inode until a replacement is fully published. */
 	if (!path || !path[0])
 		return 0;
 

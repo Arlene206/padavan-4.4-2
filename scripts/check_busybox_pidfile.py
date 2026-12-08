@@ -11,11 +11,13 @@ TEST = (BB / "libbb/tests/pidfile_policy.c").read_text(encoding="utf-8")
 WORKFLOW = (ROOT / ".github/workflows/busybox-procps-stat-regression.yml").read_text(encoding="utf-8")
 DHCPD = (BB / "networking/udhcp/dhcpd.c").read_text(encoding="utf-8")
 DHCP_CONFIG = (BB / "networking/udhcp/files.c").read_text(encoding="utf-8")
+D6_DHCPC = (BB / "networking/udhcp/d6_dhcpc.c").read_text(encoding="utf-8")
 
 start = SOURCE.index("int FAST_FUNC write_pidfile(const char *path)")
 end = SOURCE.index("\nvoid FAST_FUNC remove_pidfile_safe", start)
 writer = SOURCE[start:end]
 assert "bb_pidfile_open_flags()" in writer
+assert "wrote_pidfile = 0;" not in writer
 empty_path = writer.index("if (!path || !path[0])")
 assert writer.index("return 0;", empty_path) > empty_path
 open_failure = writer.index("if (pid_fd < 0)")
@@ -49,11 +51,26 @@ dhcp_loop_setup = DHCPD.index("option = udhcp_find_option", dhcp_started_message
 assert dhcp_pidfile_check < dhcp_started_message < dhcp_loop_setup
 assert '"/var/run/udhcpd.pid"' in DHCP_CONFIG
 assert "if (!..)" not in DHCPD
+assert "static int client_background(void)" in D6_DHCPC
+assert "if (write_pidfile(client_config.pidfile) != 0)" in D6_DHCPC
+d6_start_check = D6_DHCPC.index("if (write_pidfile(client_config.pidfile) != 0)")
+d6_started = D6_DHCPC.index("started", d6_start_check)
+d6_signal_pipe = D6_DHCPC.index("udhcp_sp_setup", d6_started)
+assert d6_start_check < d6_started < d6_signal_pipe
+background_helper = D6_DHCPC.index("static int client_background(void)")
+background_publish = D6_DHCPC.index("write_pidfile(client_config.pidfile)", background_helper)
+background_return = D6_DHCPC.index("return -1;", background_publish)
+assert background_publish < background_return
+assert "if (client_background() != 0)" in D6_DHCPC
+assert "after backgrounding without a lease" in D6_DHCPC
+assert "after binding; deconfiguring active lease" in D6_DHCPC
+assert "d6_schedule_deconfig_retry(RELEASED);" in D6_DHCPC
 
 for path in (
     "trunk/user/busybox/busybox-1.24.x/libbb/pidfile.c",
     "trunk/user/busybox/busybox-1.24.x/networking/udhcp/dhcpd.c",
     "trunk/user/busybox/busybox-1.24.x/networking/udhcp/files.c",
+    "trunk/user/busybox/busybox-1.24.x/networking/udhcp/d6_dhcpc.c",
     "trunk/user/busybox/busybox-1.24.x/include/pidfile_policy.h",
     "trunk/user/busybox/busybox-1.24.x/libbb/tests/pidfile_policy.c",
     "scripts/check_busybox_pidfile.py",

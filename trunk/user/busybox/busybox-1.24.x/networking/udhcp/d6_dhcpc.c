@@ -915,12 +915,14 @@ static int perform_d6_release(struct in6_addr *server_ipv6, struct in6_addr *our
 ///}
 
 #if BB_MMU
-static void client_background(void)
+static int client_background(void)
 {
 	bb_daemonize(0);
 	logmode &= ~LOGMODE_STDIO;
 	/* rewrite pidfile, as our pid is different now */
-	write_pidfile(client_config.pidfile);
+	if (write_pidfile(client_config.pidfile) != 0)
+		return -1;
+	return 0;
 }
 #endif
 
@@ -1132,8 +1134,9 @@ int udhcpc6_main(int argc UNUSED_PARAM, char **argv)
 	bb_sanitize_stdio();
 	/* Equivalent of doing a fflush after every \n */
 	setlinebuf(stdout);
-	/* Create pidfile */
-	write_pidfile(client_config.pidfile);
+	/* Do not start lease discovery without the requested process identity file. */
+	if (write_pidfile(client_config.pidfile) != 0)
+		bb_perror_msg_and_die("cannot create PID file %s", client_config.pidfile);
 	/* Goes to stdout (unless NOMMU) and possibly syslog */
 	bb_info_msg("%s (v"BB_VER") started", applet_name);
 	/* Set up the signal pipe */
@@ -1283,7 +1286,15 @@ int udhcpc6_main(int argc UNUSED_PARAM, char **argv)
 #if BB_MMU /* -b is not supported on NOMMU */
 				if (opt & OPT_b) { /* background if no lease */
 					bb_info_msg("No lease, forking to background");
-					client_background();
+					if (client_background() != 0) {
+						int background_errno = errno ? errno : EIO;
+
+						errno = background_errno;
+						bb_perror_msg("cannot publish identity PID file %s after backgrounding without a lease",
+							client_config.pidfile);
+						retval = 1;
+						goto ret;
+					}
 					/* do not background again! */
 					opt = ((opt & ~OPT_b) | OPT_f);
 				} else
@@ -1744,7 +1755,26 @@ int udhcpc6_main(int argc UNUSED_PARAM, char **argv)
 				opt &= ~OPT_n;
 #if BB_MMU /* NOMMU case backgrounded earlier */
 				if (!(opt & OPT_f)) {
-					client_background();
+					if (client_background() != 0) {
+						int background_errno = errno ? errno : EIO;
+
+						errno = background_errno;
+						bb_perror_msg("cannot publish identity PID file %s after binding; deconfiguring active lease",
+							client_config.pidfile);
+						select_failed = 1;
+						if (!(opt & OPT_R)) {
+							script_status = d6_run_script(NULL, "deconfig", NULL);
+							if (udhcpc_deconfig_retry_required(script_status)) {
+								bb_error_msg("DHCPv6 deconfig after PID-file failure failed (status=%d); retrying",
+									     script_status);
+								d6_schedule_deconfig_retry(RELEASED);
+							} else {
+								change_listen_mode(LISTEN_NONE);
+								state = RELEASED;
+							}
+						}
+						goto ret0;
+					}
 					/* do not background again! */
 					opt = ((opt & ~OPT_b) | OPT_f);
 				}

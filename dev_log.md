@@ -1,3 +1,13 @@
+## 2026-12-08 — Make DHCPv6 PID-file publication failure-safe
+
+- Parent main: 3c90ec71b049cb198a4dd5208c456ffc31c018d9.
+- After the generic PID-file writer began returning errors, udhcpc6 still ignored that result at initial startup and after either daemonization path. With an explicit -p PIDFILE, it could advertise startup or continue DHCPv6 lease handling without the requested process identity file.
+- The background path is particularly important: its PID file already contains the pre-daemon PID. A failed rewrite must not erase the ownership marker, or final cleanup cannot safely remove that stale record. Generic write_pidfile() now keeps the previous owned device/inode until a replacement PID record is completely written; successful publication replaces the marker, while failed replacement keeps cleanup ownership.
+- udhcpc6 now fails before discovery if initial PID publication fails. Its background helper returns failure; the no-lease path exits through PID-file cleanup, and the bound path deconfigures the active lease (retrying cleanup if needed) before exiting. The existing -R release-on-exit path still goes through its release handler.
+- Extended the PID-file source checker and exact-head BusyBox workflow filters to cover d6_dhcpc.c. GNU89/ASan/UBSan and integration validation pending. No L3/L4 claim.
+
+---
+
 ## 2026-12-08 — Correct PID-file declaration checker
 
 - Parent main: `9a0779165c679ce733d30595daa1e75031399177`; exact-head BusyBox run #48134454106 passed all standalone GNU89/ASan/UBSan policy tests and the writer-order assertions, then failed at `check_busybox_pidfile.py:34`.

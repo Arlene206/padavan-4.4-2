@@ -2,24 +2,27 @@
 
 ## Current repository state
 
-- Active branch: `main`; current baseline: `9a0779165c679ce733d30595daa1e75031399177`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
-- Exact-head BusyBox procps run #48134454106 on `9a0779165c679ce733d30595daa1e75031399177` passed all standalone GNU89/ASan/UBSan policy binaries and then failed at `scripts/check_busybox_pidfile.py:34`. The remaining failure was a stale checker expectation for an `extern int` declaration; the actual API correctly declares `int write_pidfile(... ) FAST_FUNC;` without the redundant `extern` keyword.
-- This follow-up aligns that declaration assertion with the real API. The generic PID-file checker must pass end-to-end on a new exact-head BusyBox run.
-- c6cb454 fuser strict PORT/PROTO parser tests passed in the standalone binary on #48133613452; that run's integration failure was repaired by cc189. Current exact-head BusyBox run #48134454106 still failed before checking the fuser source contract due to the PID-file checker.
-- XY-C1 #48134105698 for c60fb remains in progress at last query; no L3 claim. L4 physical-router validation remains NOT VERIFIED.
+- Active branch: main; parent checkpoint for the current DHCPv6 PID-file slice: 3c90ec71b049cb198a4dd5208c456ffc31c018d9. Continue main-only atomic commits with force=false expected-SHA updates.
+- Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; read-only and unchanged.
+- The previous udhcpd PID-file contract is in c60fb49b9808ad25d94cf59ca7c07afeac2936ad. Its caller now aborts before startup if mandatory /var/run/udhcpd.pid cannot be published. The write_pidfile() API returns status.
+- New follow-up makes udhcpc6 honor that return status at initial startup and both daemonization paths. Background PID rewrite failure preserves the old owned inode marker for final cleanup; after BOUND, failure triggers DHCPv6 deconfiguration/retry before exit. BusyBox exact-head run #48134758224 on 3c90ec was still running at last poll; the earlier 9a077 run #48134454106 failed at the PID-file checker, then 3c90ec corrected the redundant extern expectation. Poll exact SHA results; do not assume pass.
+- c60fb exact-head host run #48134105658 passed all standalone GNU89/ASan/UBSan executables but failed an earlier checker version's escaped-newline assertion. 9a077 replaced it with structural assertions, and 3c90 corrected the header prototype expectation.
+- L3 requires Build XY-C1, TRX verification and artifact upload on the same exact SHA. Physical-router L4 remains NOT VERIFIED.
 
-## Active task — Align PID-file API source checker with the declaration
+## Active task — Validate DHCPv6 and generic PID-file lifecycle changes
 
-- c60fb changed generic `write_pidfile()` to return `int`, with 0 for successful/optional-empty cases and -1 preserving errno on failure; `udhcpd` now aborts before startup if mandatory PID-file publication fails.
-- Exact-head BusyBox #48134454106 on parent `9a0779165c679ce733d30595daa1e75031399177` passed the GNU89/ASan/UBSan binaries and the corrected writer-order checks, then failed at line 34 because the checker expected `extern int write_pidfile(...)`; the actual header uses the valid file-scope declaration `int write_pidfile(... ) FAST_FUNC;`.
-- This commit corrects only the stale declaration assertion. Next: inspect the fresh exact-head BusyBox job and continue through `check_busybox_pidfile.py`, the process scanner checker, and all test executables.
+- First inspect the exact-head BusyBox procps regression for the current main SHA. Confirm all GNU89/ASan/UBSan binaries, generic PID-file contract checker, killall5/fuser source checker and production scanner integration pass.
+- Specifically verify the new DHCPv6 contract: initial write_pidfile() failure aborts before the started message and signal-pipe setup; the background helper returns failure; the no-lease daemon failure exits through cleanup; the BOUND daemon failure deconfigures or retries deconfiguration; -R still uses its release handler.
+- Verify generic PID-file tracking retains the previously owned device/inode through a failed replacement and only updates it after a complete successful publish, so the old PID file can be cleaned after a daemonization rewrite fails.
+- If any exact-head CI step fails, inspect the actual job log and fix the defect. Continue with another independent source-backed task while workflows are pending.
+- Do not alter the frozen backup. One full Git tree and one commit per logical multi-file slice; use non-force expected-SHA CAS for main.
 
 ## Verification boundary
 
-- Exact SHA `9a0779165c679ce733d30595daa1e75031399177`: BusyBox procps #48134454106 FAILED at `check_busybox_pidfile.py:34` due only to the stale `extern` declaration expectation; all standalone GNU89/ASan/UBSan policy binaries passed.
-- Parent c60fb: DHCP ARP probe #48134105938 PASS; DECLINE/RELEASE #48134105753 PASS; DHCP self-pipe/select #48134105580 PASS; workflow size guard #48134105631 PASS; process inventory #48134106299 PASS; USB hotplug #48134105573 PASS; HTTPD #48134105706 PASS; MiniUPnP select/UDP/NFQUEUE #48134105734/#48134105837/#48134105703 PASS; 802.1x #48134105582 PASS. XY-C1 #48134105698 and NVRAM #48134105643 were still pending at last poll.
-- L3/L4 remain NOT VERIFIED.
+- Parent 3c90ec71b049cb198a4dd5208c456ffc31c018d9 BusyBox run #48134758224 was in progress at last poll; its 9a077 parent BusyBox #48134454106 failed at PID-file checker declaration expectation, while all standalone GNU89/ASan/UBSan binaries passed. 3c90 corrected extern int to the actual public declaration.
+- Parent c60fb49b9808ad25d94cf59ca7c07afeac2936ad: DHCP ARP probe #48134105938 PASS; DHCP DECLINE/RELEASE #48134105753 PASS; BusyBox #48134105658 failed only at PID-file source checker after all standalone binaries passed; other listed integrations had mixed pending/success results, not a firmware-level qualification.
+- Parent dde4822804fb832d11f08d958fcaf39b8c3c979f: Process inventory #48132815106, AI #48132815107, HTTPD #48132815282, USB #48132815210, 802.1x #48132848222 and MiniUPnP #48132815045/#48132814956/#48132814995 passed; BusyBox #48132815136 failed only at killall5 checker.
+- No current L3/L4 claim.
 
 Completed source slices:
 - AliyunDrive WebDAV: `c35b308288592d75de2711989f9cd02e706c9e6b`, tests through `55d6e76f88ba18c9888f1b831852658f1130bd19`.
