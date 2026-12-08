@@ -1,0 +1,80 @@
+#!/usr/bin/env python3
+"""Enforce the usb_modeswitch bounded command-line message contract."""
+from pathlib import Path
+import re
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+SOURCE = ROOT / "trunk/user/usb-modeswitch/usb_modeswitch.c"
+POLICY = ROOT / "trunk/user/usb-modeswitch/usb_modeswitch_argument_policy.h"
+TEST = ROOT / "trunk/user/usb-modeswitch/tests/argument_bounds.c"
+WORKFLOW = ROOT / ".github/workflows/usb-modeswitch-argument-bounds.yml"
+
+
+def fail(message: str) -> None:
+    print(f"USB modeswitch argument source check: FAIL: {message}", file=sys.stderr)
+    raise SystemExit(1)
+
+
+source = SOURCE.read_text()
+policy = POLICY.read_text()
+test = TEST.read_text()
+workflow = WORKFLOW.read_text()
+
+if '#include "usb_modeswitch_argument_policy.h"' not in source:
+    fail("production usb_modeswitch.c does not include the bounded argument helper")
+
+for option, destination in (
+    ("M", "MessageContent"),
+    ("2", "MessageContent2"),
+    ("3", "MessageContent3"),
+):
+    call = (
+        f"usb_modeswitch_copy_message_argument({destination}, "
+        f"sizeof({destination}), optarg)"
+    )
+    if call not in re.sub(r"\s+", " ", source):
+        # Whitespace normalization below is intentionally the source of truth.
+        normalized = re.sub(r"\s+", " ", source)
+        if call not in normalized:
+            fail(f"-{option} does not use a capacity-aware copy into {destination}")
+    if f"case '{option}':" not in source:
+        fail(f"-{option} parser case is missing")
+if "length >= destination_size" not in policy or "memcpy(destination, source, length + 1)" not in policy:
+    fail("bounded helper must reject full-capacity strings and copy the terminator")
+if "if (ret < 0)" not in source or "ret = readArguments(argc, argv);" not in source:
+    fail("main does not stop before device I/O when argument parsing rejects an oversized value")
+if "if (longConfig == NULL)" not in source:
+    fail("embedded config allocation failure is not checked")
+if "strncpy(MessageContent, optarg, LINE_DIM)" in source:
+    fail("MessageContent command-line copy remains unterminated at full capacity")
+for marker in ("1023-byte argument", "1024-byte argument", "destination or guards"):
+    if marker not in test:
+        fail(f"boundary regression is missing: {marker}")
+
+def event_paths(event: str) -> set[str]:
+    match = re.search(
+        rf"(?ms)^  {event}:\s*\\n(.*?)(?=^  [A-Za-z_][A-Za-z0-9_-]*:|^permissions:)",
+        workflow,
+    )
+    if not match:
+        fail(f"workflow is missing {event} path filters")
+    paths = re.findall(r'(?m)^      - "([^"]+)"$', match.group(1))
+    return set(paths)
+
+push_paths = event_paths("push")
+pull_paths = event_paths("pull_request")
+if not push_paths or push_paths != pull_paths:
+    fail("push and pull_request triggers must have matching explicit paths")
+required_paths = {
+    ".github/workflows/usb-modeswitch-argument-bounds.yml",
+    "trunk/user/usb-modeswitch/Makefile",
+    "trunk/user/usb-modeswitch/usb_modeswitch.c",
+    "trunk/user/usb-modeswitch/usb_modeswitch_argument_policy.h",
+    "trunk/user/usb-modeswitch/tests/argument_bounds.c",
+    "scripts/check_usb_modeswitch_arguments.py",
+}
+if not required_paths.issubset(push_paths):
+    fail(f"workflow trigger omitted required paths: {sorted(required_paths - push_paths)}")
+
+print("USB modeswitch argument source check: PASS")

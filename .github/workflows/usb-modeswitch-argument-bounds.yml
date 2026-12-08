@@ -1,0 +1,41 @@
+name: USB modeswitch argument bounds regression
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/usb-modeswitch-argument-bounds.yml"
+      - "trunk/user/usb-modeswitch/Makefile"
+      - "trunk/user/usb-modeswitch/usb_modeswitch.c"
+      - "trunk/user/usb-modeswitch/usb_modeswitch_argument_policy.h"
+      - "trunk/user/usb-modeswitch/tests/argument_bounds.c"
+      - "scripts/check_usb_modeswitch_arguments.py"
+  pull_request:
+    paths:
+      - ".github/workflows/usb-modeswitch-argument-bounds.yml"
+      - "trunk/user/usb-modeswitch/Makefile"
+      - "trunk/user/usb-modeswitch/usb_modeswitch.c"
+      - "trunk/user/usb-modeswitch/usb_modeswitch_argument_policy.h"
+      - "trunk/user/usb-modeswitch/tests/argument_bounds.c"
+      - "scripts/check_usb_modeswitch_arguments.py"
+
+permissions:
+  contents: read
+
+jobs:
+  usb-modeswitch-arguments:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and run USB modeswitch argument boundary regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \\
+            -fno-omit-frame-pointer -I trunk/user/usb-modeswitch \\
+            trunk/user/usb-modeswitch/tests/argument_bounds.c \\
+            -o /tmp/usb-modeswitch-argument-bounds
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \\
+            /tmp/usb-modeswitch-argument-bounds
+      - name: Check production parser and CI trigger contract
+        run: python3 scripts/check_usb_modeswitch_arguments.py

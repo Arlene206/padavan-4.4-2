@@ -56,6 +56,7 @@
 #include <syslog.h>
 #include <unistd.h>
 
+#include "usb_modeswitch_argument_policy.h"
 #include "usb_modeswitch.h"
 
 
@@ -364,9 +365,27 @@ int readArguments(int argc, char **argv)
 			case 'P': TargetProduct = strtol(optarg, NULL, 16); break;
 			case 'C': TargetClass = strtol(optarg, NULL, 16); break;
 			case 'm': MessageEndpoint = strtol(optarg, NULL, 16); break;
-			case 'M': strncpy(MessageContent, optarg, LINE_DIM); break;
-			case '2': strncpy(MessageContent2, optarg, LINE_DIM); break;
-			case '3': strncpy(MessageContent3, optarg, LINE_DIM); break;
+			case 'M':
+				if (usb_modeswitch_copy_message_argument(MessageContent,
+									 sizeof(MessageContent), optarg) != 0) {
+					fprintf(stderr, "MessageContent exceeds %d-byte limit. Abort\n", LINE_DIM - 1);
+					return -1;
+				}
+				break;
+			case '2':
+				if (usb_modeswitch_copy_message_argument(MessageContent2,
+									 sizeof(MessageContent2), optarg) != 0) {
+					fprintf(stderr, "MessageContent2 exceeds %d-byte limit. Abort\n", LINE_DIM - 1);
+					return -1;
+				}
+				break;
+			case '3':
+				if (usb_modeswitch_copy_message_argument(MessageContent3,
+									 sizeof(MessageContent3), optarg) != 0) {
+					fprintf(stderr, "MessageContent3 exceeds %d-byte limit. Abort\n", LINE_DIM - 1);
+					return -1;
+				}
+				break;
 			case 'w': ReleaseDelay = strtol(optarg, NULL, 10); break;
 			case 'n': break;
 			case 'r': ResponseEndpoint = strtol(optarg, NULL, 16); break;
@@ -405,6 +424,10 @@ int readArguments(int argc, char **argv)
 
 			case 'f':
 				longConfig = malloc(strlen(optarg)+5);
+				if (longConfig == NULL) {
+					fprintf(stderr, "Error: could not allocate long configuration buffer. Abort\n");
+					return -1;
+				}
 				strcpy(longConfig,"##\n");
 				strcat(longConfig,optarg);
 				strcat(longConfig,"\n");
@@ -457,7 +480,11 @@ int main(int argc, char **argv)
 	 */
 
 	/* Check command arguments, use params instead of config file when given */
-	switch (readArguments(argc, argv)) {
+	ret = readArguments(argc, argv);
+	if (ret < 0)
+		return EXIT_FAILURE;
+
+	switch (ret) {
 		case 0:						/* no argument or -W, -q or -s */
 			break;
 		default:					/* one or more arguments except -W, -q or -s */
