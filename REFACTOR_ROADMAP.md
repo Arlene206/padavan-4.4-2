@@ -887,7 +887,7 @@ Current implementation checkpoint (2026-11-23):
 
 4. **P1 — Network, wireless and router-state consistency.** Trace checked configuration snapshots through WAN transitions, wireless restart/reload, firewall and bridge operations. Backend read errors must not become “disabled”, “absent” or empty configuration; reject unsafe selectors before side effects and keep rollback errors from masking the primary failure. WAN teardown now permits an explicitly empty legacy management `ifname` while still bringing down required `IFNAME_WAN` and optional NDIS interfaces. Exact WAN teardown #47686180522 and XY-C1 #47686180396 both PASS on source SHA `822a448a0ee89b2614fefbae368eb6f7138180e0`, including Build, TRX verification and artifact upload (L3 for that SHA); physical-router L4 remains NOT VERIFIED. Existing closed slices remain closed unless new evidence identifies a regression.
 
-5. **P2 — Privileged storage/configuration.** FRP/paired-config publication, OpenVPN CSR/TLS keys, ZeroTier planet imports and NFS state resets now guard filesystem aliases (exact-host regression Actions PASS). Continue on independent writers for link/path races, partial writes, durability and rollback.
+5. **P2 — Privileged storage/configuration.** FRP, paired-config, OpenVPN, ZeroTier, NFS state-table and exports publication now have alias/race guards with host regression coverage. Continue on distinct unsafe-path, partial-write, durability and rollback defects.
 
 6. **Verification discipline.** Keep the whole-repository module matrix above this queue as the status source of truth. Do not carry forward historical run states as current evidence; link claims to the exact SHA and run. L4 remains NOT VERIFIED until an actual router test is recorded.
 

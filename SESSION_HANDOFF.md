@@ -1,59 +1,54 @@
 ## Current repository state
 
-- Repository: `Arlene206/padavan-4.4-2`. Current `main`: `7ee4dfc75a0c9850df8aa5c63393255f16247a70`. Develop on `main` only; use complete blob/tree/commit construction and a non-forced expected-SHA ref update.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Do not modify it. Legacy PR #1 is closed and unmerged.
-- Current production-source changes: OpenVPN CSR identity fencing and TLS static-key staging (commits `8bc66e5` and `d93193f`), ZeroTier planet upload identity fencing (`1eb772b`), and NFS recovery-table alias-safe reset (`7ee4dfc`). Main's test-only follow-ups are included in the ancestry.
-- No local shell tests or firmware builds were run in this GitHub-only session. Host validation below is exact GitHub Actions evidence; hardware L4 remains unverified.
+- Repository: `Arlene206/padavan-4.4-2`.
+- Live `main` at checkpoint: `b834d9cbab68aed6ffff8766cb305054f4f5afca`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. It remains untouched; legacy PR #1 is closed and unmerged.
+- Continue on `main` only. For each logical change create all blobs and one complete tree, commit once, then update with `force:false` and `expected_sha`. Re-fetch main before every write; other sessions may advance it.
+- This session used only GitHub APIs. No local shell/C tests or firmware builds were run.
 
-## Active task
+## Current active work
 
-### Privileged filesystem publication hardening — OpenVPN, ZeroTier, NFS
+### NFS exports override self-reference guard
 
-OpenVPN `sign_cert()` now snapshots the submitted CSR device/inode/link-count/owner/mode/size/timestamps, rechecks after OpenSSL and before unlink, and preserves a raced replacement. New TLS Auth/TLS-Crypt v2 secrets are generated in a private sibling stage, required non-empty, mode 0600 before publication, and atomically renamed without following a destination path.
+`write_nfsd_exports()` previously accepted a valid custom `/etc/storage/exports` target even when its resolved path chain reached the `/etc/exports` entry that the writer replaces. Publishing `/etc/exports -> /etc/storage/exports` in that case creates a symlink cycle.
 
-ZeroTier `zerotier_import_planet_file()` now snapshots the uploaded planet leaf identity and rechecks after private snapshotting, before NVRAM commit, and before final cleanup. A pre-commit replacement aborts and rolls back; a later upload arriving during the commit is preserved instead of being deleted. In-place mutation continues to import only the already captured private snapshot.
+The new path policy canonicalizes parent directories without following the final entry, then walks each symlink using `lstat/readlink` with a 40-link bound. It rejects a self-reference and fails closed when the chain cannot be inspected. Tests cover absolute and relative direct links, intermediate links, a parent-directory alias, an independent target, a dangling link and a symlink loop.
 
-NFS `func_start()` previously redirected into `etab`, `rmtab`, and `xtab`. A symlink could make privileged startup truncate an unrelated file, while a hard link could truncate an alias. The new helper rejects symlink/non-regular/hard-linked leaves, stages a mode-0600 empty file in a private sibling directory, verifies leaf identity, and uses the firmware's BusyBox `mv -T` rename semantics for publication. Regression cases check symlink and hard-link sentinels remain intact and startup fails closed.
+Current checkpoint commit: `b834d9cbab68aed6ffff8766cb305054f4f5afca`. NFS exact-main workflow: No NFS run found for exact current main.
 
-## Exact verification
+## Completed filesystem-hardening slices — do not repeat
 
-- OpenVPN certificate/private-key workflow #47943429362: SUCCESS on validation SHA `9514dc8bf8f8811c70db9bbc7794efc5a4cf72ef`. Shell syntax and full OpenVPN caller regression passed, including CSR replacement during signing, partial static-secret output, and destination replacement. HTTPD Authentication/Security #47943429359 also SUCCESS on that SHA.
-- ZeroTier lifecycle #47944637220: SUCCESS on exact source SHA `1eb772b3277e23868708174f9e5816dcc6287833`. It passed bounded lifecycle, persistent-config, RC integration, WAN-up failure propagation, and the new upload-leaf race regressions.
-- NFS daemon start/reload #47945571934: SUCCESS on exact source SHA `7ee4dfc75a0c9850df8aa5c63393255f16247a70`. Shell syntax, lifecycle regression (including new symlink/hard-link cases), IPv4/IPv6 export ACL policy, EINTR-safe service wait, and RC status/path-filter checks all passed.
-- AI handoff contract #47945571767: SUCCESS on exact main SHA `7ee4dfc75a0c9850df8aa5c63393255f16247a70`.
-- XY-C1 firmware validation #47945571375: IN_PROGRESS on exact product-source SHA `7ee4dfc75a0c9850df8aa5c63393255f16247a70`. At last poll, checkout/ccache setup had completed and Go setup was running; firmware Build, TRX verification, and artifact upload had not yet completed. Do not claim L3 until all three pass on this exact SHA.
-- Earlier XY-C1 #47944637051 on `1eb772b` was still in its Build step at last poll; the current run #47945571375 supersedes it.
-- Host test Actions do not establish firmware L3 or physical-router L4. Target BusyBox/ash and MIPS/uClibc runtime behavior still needs hardware/target verification.
+- OpenVPN CSR identity fencing: `8bc66e5ee55242374ed3ca007f79caf5c7a5c36c`.
+- OpenVPN staged TLS Auth/TLS-Crypt v2 key publication: `d93193f9f4d77175233f36ac01748b3b69b1b132`. New keys are privately staged, mode 0600 before publication, destination identity rechecked, then target-only renamed.
+- ZeroTier uploaded planet leaf identity fencing: `1eb772b3277e23868708174f9e5816dcc6287833`. A newer upload replacing the path during NVRAM commit is preserved.
+- ZeroTier same-inode upload mutation detection: `1c6fff91e663dcb29811a0cf1cdc645c8f653194` plus checksum correction `e5d761fe26e7fb7c38ebe26749dfd5c579365b90`. BusyBox 1.24 formats stat %y/%z at whole-second precision; XY-C1 config has `CONFIG_MD5SUM=y`, so the source uses md5sum to detect equal-size same-second mutations. The first static checker failure was a scope error (checksum assertions attached to `planet_body` instead of `planet_import_body`); checker-only fix committed as `97afba6672a34eab2b20935a1a34c6d8f097cea7`.
+- NFS recovery-table alias-safe reset: `7ee4dfc75a0c9850df8aa5c63393255f16247a70`. `etab/rmtab/xtab` resets stage privately and rename onto the leaf; symlink/hard-link aliases are rejected.
+- FRP watchdog/crontab target-only publication and hard-link winner rejection: `6a3c45e9ae765d56f1f89821e48b46a001f9b367`.
+- Paired-config and Samba/FTP/Firefly/MiniDLNA config transaction primitives are already hardened; only revisit for a distinct defect.
 
-## Previous completed slices — do not repeat
+## Exact CI evidence known at checkpoint
 
-- FRP watchdog/crontab target-only publication and hard-link winner rejection: `6a3c45e9ae765d56f1f89821e48b46a001f9b367`; exact FRP regression #47940670509 PASS.
-- Paired-config transaction publisher/rollback and storage path hardening are already recorded in the roadmap and history.
-- OpenVPN CSR identity fence, OpenVPN staged TLS static keys, ZeroTier planet upload leaf fencing, and NFS state-table staged reset are now implemented and covered by the Actions above. Do not re-audit these without a distinct new symptom.
+- OpenVPN certificate/private-key workflow #47943429362: SUCCESS on validation SHA `9514dc8bf8f8811c70db9bbc7794efc5a4cf72ef`; CSR identity, partial static-key output and destination-race regressions passed. HTTPD Auth/Security #47943429359 also SUCCESS on that SHA.
+- ZeroTier lifecycle #47944637220: SUCCESS on exact source SHA `1eb772b3277e23868708174f9e5816dcc6287833`.
+- NFS daemon start/reload #47945571934: SUCCESS on exact source SHA `7ee4dfc75a0c9850df8aa5c63393255f16247a70`.
+- Latest ZeroTier checksum-contract rerun #47948456525: `completed/success` on `97afba6672a34eab2b20935a1a34c6d8f097cea7`.
+- XY-C1 firmware validation #47948038833: `completed/success` on product-source SHA `e5d761fe26e7fb7c38ebe26749dfd5c579365b90`. Require Build, TRX verification and artifact upload all PASS on one exact product-source SHA before claiming L3.
+- Hardware L4 (physical router/mounted filesystem) remains NOT VERIFIED.
 
-## P2 continuation rules
+## First actions for the next GPT
 
-Continue only on a distinct privileged writer with a concrete defect. Trace preflight, stage allocation, write, publish, rollback, cleanup, and caller result propagation. Check path/leaf substitution, symlink/hard-link/directory races, partial writes, mode/owner/link count, durability and retained last-good state. Add fault injection at the caller boundary.
+1. Poll the NFS workflow created for the latest main SHA `b834d9cbab68aed6ffff8766cb305054f4f5afca`. If it fails, inspect the exact failed compile/test/static-contract step and logs; do not claim the new path-chain guard passed without exact-head CI.
+2. Poll ZeroTier checksum-contract rerun #47948456525 and XY-C1 firmware run #47948038833. Record Build/TRX/artifact separately and retain the product-source SHA.
+3. Continue on a distinct privileged writer only after a concrete defect is found. Do not repeat OpenVPN, ZeroTier leaf/checksum, FRP, or NFS recovery-table work already listed above.
 
-Use the firmware's in-tree BusyBox sources/configuration to verify applet semantics. Do not assume GNU-only options, external coreutils behavior, or hardware-runtime success. Keep host L2, firmware L3 and physical hardware L4 separate.
+## Verification boundary and execution rules
 
-## Verification boundary
-
-- L1/L2: exact-head host Actions; OpenVPN, ZeroTier and NFS host suites above are PASS.
-- L3: current XY-C1 #47945571375 on production-source SHA `7ee4dfc...` remains pending; require Build, TRX and artifact upload all PASS on one exact source SHA.
-- L4: physical router and mounted-filesystem behavior NOT VERIFIED.
-- No local test or build result is claimed.
-
-## Exact first action for the next GPT
-
-1. Fetch live `main` and poll XY-C1 run #47945571375; inspect all job steps, then record the exact source SHA and Build/TRX/artifact conclusions.
-2. While that run is pending, continue a separate P2 review on a different privileged writer; do not repeat completed FRP, OpenVPN, ZeroTier, or NFS slices.
-3. If the firmware run fails, inspect the actual failing step/log and fix the cause. Otherwise continue independent work.
-
-## Cross-session execution mandate
-
-Recover once, then execute. Keep work continuous across conversations. Use one atomic main commit per logical slice, create every blob and a complete Git tree before one commit, then update main using a non-forced compare-and-swap with the expected parent SHA. Never force-push or modify the frozen backup. Pending CI does not block independent work; do not ask the user what to do next.
+- L1/L2: exact-head host Actions. Do not infer firmware compatibility from host tests.
+- L3: XY-C1 firmware input detection, Build, TRX verification and artifact upload must all PASS on the same product-source SHA.
+- L4: physical-router behavior is NOT VERIFIED unless explicitly tested.
+- Target is BusyBox ash/uClibc on XY-C1. Verify applet semantics against in-tree BusyBox sources/configuration; GNU host behavior alone is not target evidence.
+- Recover repository state once, then implement. Pending CI never blocks independent work. Keep each change atomic; never force-push or alter the frozen backup.
 
 ## Mandatory handoff checkpoint
 
-The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect the live repository state and exact-head Actions before context exhaustion. Before context exhaustion, record only material changes to the current first action, validation boundary, or CI state. If all checkpoint facts and the first action are already accurate, explicitly conclude the check with no file change and no commit. Do not create a no-op commit.
+Every session must inspect live main, backup and exact-head Actions before context exhaustion. Update this file only when first action, validation boundary, or CI state materially changes. If nothing changed, record no new commit.
