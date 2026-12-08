@@ -1,9 +1,3 @@
-## 2026-12-07 — Make AliDDNS malformed-argv PID-generation checks indentation-independent
-
-- Replace the fixed helper-call count with separate branch-semantic checks for literal-SOH argv, empty cmdline, newline-containing argv and missing final NUL. Every path must revalidate process UID/start-time before NON-MATCH.
-- The old runtime/HMAC and PID-reuse regressions passed; exact AliDDNS API transport rerun after the checker correction is pending.
-
----
 ## 2026-12-07 — Reject non-unicast IPv6 SIT tunnel addresses and 6rd prefixes
 
 - Reuse the shared IPv6 unicast policy in both 6IN4/6RD preflight and direct SIT startup. 6RD masks ignored host bits before classifying its canonical delegated prefix; invalid values are rejected before stopping the previous DHCPv6 client.

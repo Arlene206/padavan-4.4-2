@@ -475,7 +475,7 @@ require_revalidated_nonmatch(keeper_pid_matches[empty_cmdline_start:empty_cmdlin
 line_count_start = keeper_pid_matches.index('case "$aliddns_process_line_count" in')
 line_count_end = keeper_pid_matches.index("\n\tesac", line_count_start)
 line_count_block = keeper_pid_matches[line_count_start:line_count_end]
-line_count_nonmatch_start = line_count_block.index("*)")
+line_count_nonmatch_start = line_count_block.index("\n\t\t*)") + 1
 line_count_nonmatch_end = line_count_block.index(";;", line_count_nonmatch_start)
 require_revalidated_nonmatch(
     line_count_block[line_count_nonmatch_start:line_count_nonmatch_end],
@@ -484,7 +484,7 @@ require_revalidated_nonmatch(
 argv_start = keeper_pid_matches.index('case "$aliddns_process_args" in')
 argv_end = keeper_pid_matches.index("\n\tesac", argv_start)
 argv_block = keeper_pid_matches[argv_start:argv_end]
-truncated_start = argv_block.index("*)")
+truncated_start = argv_block.index("\n\t\t*)") + 1
 truncated_end = argv_block.index(";;", truncated_start)
 require_revalidated_nonmatch(
     argv_block[truncated_start:truncated_end],

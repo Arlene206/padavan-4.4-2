@@ -1,3 +1,11 @@
+## 2026-12-07 — Correct AliDDNS malformed-argv wildcard branch selection
+
+- Parent main `b5af815ee2a9eb53b92f55360d5b1c6748d2bda0`; checker and handoff only. Production keeper logic remains at `28338e5b2a183472e70513b6809c773ed7d69ad6`.
+- API transport #47976444502 passed every shell/runtime/HMAC test, including malformed argv/PID-reuse injection, but the new checker sliced the first `*)` substring, belonging to `''|*[!0-9]*)`, rather than the default wildcard case arm. It now anchors the actual tab-indented `*)` line in both newline-count and unterminated-argv cases and validates helper/return ordering.
+- AI handoff #47976444539 failed only because the added roadmap note raised its UTF-8 size to 131452 bytes (>131072). Removed that redundant roadmap duplicate; the detailed handoff and dev_log records remain. HTTPD #47976444531 passed.
+- Current firmware source SHA `f8fb3dd` awaits XY-C1 #47975681954 (Build still running); the exact WAN6, Process, DHCPv6, WAN route, NVRAM, HTTPD and AI checks on f8 passed. L3 is not verified.
+
+---
 ## 2026-12-07 — Make AliDDNS malformed-argv assertions branch-semantic
 
 - Parent main `f8fb3dd8e56380c0bc71b2fcce4da01bf34b3821`; this checker-only slice changes `scripts/check_aliddns_api_transport.py`. The production PID-generation fix remains `28338e5b2a183472e70513b6809c773ed7d69ad6`.
