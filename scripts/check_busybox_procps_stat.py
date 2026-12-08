@@ -117,13 +117,19 @@ require("if (n < 0)" in stat_block and
 
 cmdline_start = scan_body.rindex('strcpy(filename_tail, "cmdline");')
 cmdline_block = scan_body[cmdline_start:]
-require("if (n < 0)" in cmdline_block and
+require("read_to_alloc_buf(filename, &cmdline" in cmdline_block and
+        "if (read_to_alloc_buf" in cmdline_block and
         "procps_scan_error_is_gone(read_error)" in cmdline_block and
         "return procps_scan_fail(sp, read_error);" in cmdline_block and
-        "if (n == 0)" in cmdline_block and
+        "if (cmdline_length == 0)" in cmdline_block and
         "Empty cmdline is valid for kernel threads" in cmdline_block and
-        "sp->argv_len = 0;" in cmdline_block,
-        "cmdline must separate vanish races from valid empty data and reset stale argv length")
+        "sp->argv_len = 0;" in cmdline_block and
+        "sp->argv_len = (uint16_t)cmdline_length;" in cmdline_block,
+        "cmdline must separate vanish races from valid empty data, reset stale argv length and retain complete argv length")
+require(cmdline_block.index("free(cmdline);") < cmdline_block.index("break;") and
+        "sp->argv0 = cmdline;" in cmdline_block and
+        "sp->argv0 = xstrdup(cmdline);" in cmdline_block,
+        "cmdline allocations must be released on the empty/ARGV0 paths and retained for ARGVN")
 
 require("procps_scan_error_is_gone" in io_header and
         "error == ENOENT" in io_header and "error == ESRCH" in io_header and

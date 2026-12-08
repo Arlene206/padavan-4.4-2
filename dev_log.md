@@ -1,3 +1,11 @@
+## 2026-12-08 — Align procps cmdline contract with dynamically sized records
+
+- Parent main: b6f67e82accbdc372e1caf187fe7b04fd17a7362. Exact-head BusyBox run #48155653368 on its parent 39a756e completed all C host regressions under GNU89/ASan/UBSan and passed the PID-list checker, but the final stat checker still required the old fixed-buffer cmdline `n < 0` / `n == 0` branches.
+- Production now uses `read_to_alloc_buf()`, classifies ENOENT/ESRCH via `read_error`, treats `cmdline_length == 0` as a valid kernel-thread record, and sets the complete `argv_len` only for ARGVN. Update the source contract for those exact semantics and the heap ownership split.
+- Concurrent SQLite compatibility correction b6f67e8 updated SQLite 3.49.2 Autosetup feature flags to `--disable-load-extension` and `--disable-json`; exact-head XY-C1 #48156001529 was in progress at last poll. Firmware L3 not yet verified.
+
+---
+
 ## 2026-12-08 — Align SQLite 3.49.2 feature switches with Autosetup
 
 - Parent main: 39a756e9e9b3757416982323a12e49a9e126ea4e. The Firefly-enabled XY-C1 run #48153975551 for 31d1f1b1ac3bf170a448d6f3e9d103042a8159fe passed SQLite cross-configure argument tests, firmware detector tests and production-path detection, then failed in SQLite configure with `Error: Unknown option --disable-dynamic-extensions`.

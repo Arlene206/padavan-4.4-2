@@ -1,35 +1,26 @@
-## SQLite 3.49.2 Autosetup option compatibility
-
-- Base main: 39a756e9e9b3757416982323a12e49a9e126ea4e; resulting checkpoint: THIS COMMIT.
-- Run #48153975551 on source SHA 31d1f1b1ac3bf170a448d6f3e9d103042a8159fe reached SQLite configure after passing the SQLite configure-argument unit test and the Firefly detector, then failed with `Unknown option --disable-dynamic-extensions`.
-- SQLite 3.49.2 changed the old `--disable-dynamic-extensions` option to `--disable-load-extension` and `--disable-json1` to `--disable-json`. The generic unsupported `--target` was already filtered out.
-- This commit updates both flags and tightens the source regression to pin `PKG_VERSION:=3490200`, require both current spellings and reject the old spellings. The fixture checks host/build and retained feature options.
-- Next: verify exact-head XY-C1/host Actions. Confirm SQLite configure now gets past argument parsing, then continue through Firefly's `--enable-sqlite3`, all enabled dependency checks, target build, TRX verification and artifact upload. The earlier 31d build is still a failure; do not promote it to L3.
-
----
 # Padavan 4.4 — SESSION HANDOFF
 
 ## Current repository state
 
-- Main parent for this source-checker delimiter correction: b7fe32bc941c227670fe5d109d880d718326dc2d. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains immutable.
-- Main includes the procps fixed/dynamic record readers from dc8ae0c. Exact-head BusyBox run #48155121324 confirmed every C host regression passed, including the new fragmented-read, exact-capacity, over-limit and I/O-error cases, and the PID-list integration checker passed. The remaining stat checker failed only on the obsolete direct `procps_read_with_retry` assertion.
-- b7fe32 updated that checker to expect the bounded fixed/dynamic helpers, but static review found two new Python boundary strings were double-escaped and therefore searched for literal backslash-n. This commit changes those boundary searches to `chr(10)`.
-- Process inventory #48155121031 PASS. XY-C1 #48155121301 and earlier Firefly-enabled #48154773566 were still in Build/initialization when last checked.
-- Physical-router L4 remains NOT VERIFIED.
+- Main parent for this procps checker follow-up: b6f67e82accbdc372e1caf187fe7b04fd17a7362. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains immutable.
+- Procps production uses a bounded fixed reader for stat and a dynamically growing bounded reader for cmdline (`UINT16_MAX` cap). The exact-head BusyBox run #48155653368 on 39a756e passed all GNU89/ASan/UBSan C host tests and the PID-list checker, then failed only because the stat source checker still expected the former `read_to_buf()/n` cmdline logic. This commit updates that stale checker to the dynamic ownership/length contract.
+- SQLite's 3.49.2 Autosetup compatibility was fixed in b6f67e8: `--disable-dynamic-extensions` → `--disable-load-extension` and `--disable-json1` → `--disable-json`. Exact-head XY-C1 #48156001529 and other validation workflows were in progress at last poll.
+- Previous XY-C1 #48153975551 on 31d1f1b failed in SQLite configure on obsolete option names; it is not an L3 result. Require the current b6-based build to pass all target, TRX and artifact steps on the same SHA.
+- Process inventory #48155121031 PASS. Physical-router L4 remains NOT VERIFIED.
 
-## Active task — Verify complete procps record readers
+## Active task — Complete procps checker validation and Firefly firmware build
 
-- Base main: b7fe32bc941c227670fe5d109d880d718326dc2d; resulting checkpoint: THIS COMMIT.
-- Production stat reads now collect fragmented records and reject fixed-buffer truncation; argv reads grow to `UINT16_MAX` and fail with `EOVERFLOW` beyond the `argv_len` representation.
-- Source checker now uses newline-safe `chr(10)` boundaries to inspect both helpers and assert both use the bounded EINTR retry wrapper.
-- Next: inspect exact-head BusyBox Actions for THIS COMMIT. Require C host regressions, both production source checkers and the BusyBox workflow to PASS. Inspect Process inventory and monitor Firefly-enabled XY-C1 Build/TRX/artifact; do not claim L3 without all same-SHA steps PASS.
-- Physical-router L4 NOT VERIFIED.
+- Base main: b6f67e82accbdc372e1caf187fe7b04fd17a7362; resulting checkpoint: THIS COMMIT.
+- Updated `check_busybox_procps_stat.py` to require `read_to_alloc_buf()`, proper ENOENT/ESRCH disappearance handling, valid empty kernel-thread cmdlines, reset and publication of `argv_len`, and correct allocation ownership for ARGV0/ARGVN.
+- Next: run/inspect the BusyBox procps workflow for THIS COMMIT; then inspect exact-head Actions for b6f67e8, especially XY-C1 SQLite configure, Firefly-enabled dependency build, Build XY-C1, TRX verification and artifact upload. Fix the first causal build failure if present.
+- No firmware L3 claim until Build, TRX and artifact upload PASS on the exact same source SHA. Physical-router L4 NOT VERIFIED.
 
 ## Verification boundary
 
-- dc8ae0c1e024141c897b283511d18152ba10f68e: C host regressions PASS, `check_busybox_pidlist_scan.py` PASS; `check_busybox_procps_stat.py` failed on an outdated direct-read assertion.
-- b7fe32bc941c227670fe5d109d880d718326dc2d: checker assertion updated, but its exact-head BusyBox run #48155440893 was still in progress at last poll; static review then identified and corrected double-escaped newline boundaries in THIS COMMIT.
-- Process inventory #48155121031 PASS. XY-C1 #48155121301 pending at last poll; prior e35e1b and 31d1f1b Firefly-enabled builds had not yet established a complete same-SHA Build/TRX/artifact PASS.
+- 39a756e9e9b3757416982323a12e49a9e126ea4e: BusyBox #48155653368 host C tests and PID-list source contract PASS; final stat source contract failed because it still expected the former `n < 0` / `n == 0` cmdline flow. Corrected in THIS COMMIT.
+- b6f67e82accbdc372e1caf187fe7b04fd17a7362: SQLite 3.49.2 feature options corrected; exact-head XY-C1 #48156001529 was in progress at last poll. Other workflow checks were also running.
+- dc8ae0c1e024141c897b283511d18152ba10f68e: new complete procfs C tests PASS; initial checker assertion stale.
+- b7fe32bc941c227670fe5d109d880d718326dc2d: exact-head checker failed on escaped newline boundary, fixed in 39a756e.
 - No L3/L4 claim.
 
 ## Current BusyBox pkill generation-fence checker correction
