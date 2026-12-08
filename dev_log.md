@@ -1,3 +1,13 @@
+## 2026-12-08 — Fence Optware package-client pattern scans against PID reuse and execve
+
+- `pl_process_pattern_procfs_state()` is the fallback used when BusyBox `pgrep -f` reports no match. It previously read a candidate's `stat` task state once and then inspected `cmdline` once, so PID reuse or `execve` during those reads could produce a torn process observation and incorrectly certify the package-client set as ABSENT.
+- Added a strict `pl_pattern_read_task_identity()` parser for the expected PID, task state and `start_time`. The fallback now reads cmdline twice (detecting same-PID exec/argv changes) and then re-reads stat; a changed command line or process generation returns UNKNOWN, while vanished proc directories remain skippable.
+- Added deterministic regressions: PID 460 retains identical cmdline bytes while its start_time changes during the read, and PID 461 keeps the same start_time while its cmdline changes from an unrelated script to `ipkg.sh`. Both must return UNKNOWN; stable absence and the post-scan pgrep start-race checks remain covered.
+- Existing `.github/workflows/process-lifecycle-regression.yml` already runs `trunk/user/shared/tests/process_lifecycle.sh` and watches the shared lifecycle helper on push and pull_request; no workflow path change was needed.
+- Parent main: `fbadae640409371c7426858f7f7c27341f87ccc9`. Exact Shadowsocks lifecycle #48023476713, process inventory #48023476545 (artifact #16151352044) and AI docs #48023476754 passed on that SHA. Process fail-closed umbrella #48023476637 and XY-C1 #48023476664 were still in progress at last poll. Exact-head checks for this shared-shell change are pending at commit creation; no local shell/MIPS firmware/router validation is claimed.
+
+---
+
 ## 2026-12-08 — Revalidate Shadowsocks PID generations after complete procfs scan
 
 - `ss_process_identity_snapshot()` individually bracketed each daemon's executable/argv reads with start_time, but published each candidate to its output buffer before inspecting later numeric PIDs. A later PID lookup could overlap reuse of an earlier PID and leave a mixed-generation process snapshot.

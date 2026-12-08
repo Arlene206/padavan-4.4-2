@@ -446,6 +446,56 @@ expect_pattern_state "$PL_TEST_PATTERN" 2
 rm -rf "$PL_PROC_ROOT/458"
 echo "incomplete procfs command-line inventory remains UNKNOWN: PASS"
 
+# The command-line fallback must fence its read against PID reuse. The
+# replacement keeps identical cmdline bytes, so only start_time revalidation
+# can detect that the procfs observations belong to different generations.
+pl_test_write_process_stat 460 sh 4060
+printf '/bin/sh\\000/usr/bin/ipkg.sh\\000install\\000' > "$PL_PROC_ROOT/460/cmdline"
+PL_PATTERN_TEST_REAL_TR=$(command -v tr) || fail "tr utility is unavailable"
+PL_PATTERN_REUSE_MARKER="$tmp/pattern-pid-reuse"
+rm -f "$PL_PATTERN_REUSE_MARKER"
+tr() {
+    "$PL_PATTERN_TEST_REAL_TR" "$@"
+    pl_pattern_tr_status=$?
+    if [ "${pl_pattern_scan_pid:-}" = 460 ] &&
+       [ ! -e "$PL_PATTERN_REUSE_MARKER" ]; then
+        : > "$PL_PATTERN_REUSE_MARKER"
+        pl_test_write_process_stat 460 sh 5060
+    fi
+    return "$pl_pattern_tr_status"
+}
+echo absent > "$PL_PATTERN_STATE_FILE"
+expect_pattern_state "$PL_TEST_PATTERN" 2
+[ -e "$PL_PATTERN_REUSE_MARKER" ] || fail "PID reuse during package cmdline read was not injected"
+grep -Fq '18 5060' "$PL_PROC_ROOT/460/stat" || fail "package-client PID generation was not replaced"
+unset -f tr
+rm -rf "$PL_PROC_ROOT/460"
+echo "package-client procfs scan rejects PID reuse during cmdline read: PASS"
+
+# execve can change argv without changing PID or start_time. Two cmdline reads
+# must agree before the fallback can classify an otherwise matching snapshot.
+pl_test_write_process_stat 461 sh 4061
+printf '/bin/sh\\000/usr/bin/unrelated.sh\\000' > "$PL_PROC_ROOT/461/cmdline"
+PL_PATTERN_EXEC_MARKER="$tmp/pattern-exec-race"
+rm -f "$PL_PATTERN_EXEC_MARKER"
+tr() {
+    "$PL_PATTERN_TEST_REAL_TR" "$@"
+    pl_pattern_tr_status=$?
+    if [ "${pl_pattern_scan_pid:-}" = 461 ] &&
+       [ ! -e "$PL_PATTERN_EXEC_MARKER" ]; then
+        : > "$PL_PATTERN_EXEC_MARKER"
+        printf '/bin/sh\\000/usr/bin/ipkg.sh\\000install\\000' > "$PL_PROC_ROOT/461/cmdline"
+    fi
+    return "$pl_pattern_tr_status"
+}
+echo absent > "$PL_PATTERN_STATE_FILE"
+expect_pattern_state "$PL_TEST_PATTERN" 2
+[ -e "$PL_PATTERN_EXEC_MARKER" ] || fail "same-PID exec race was not injected"
+grep -Fq '18 4061' "$PL_PROC_ROOT/461/stat" || fail "exec race unexpectedly changed process generation"
+unset -f tr
+rm -rf "$PL_PROC_ROOT/461"
+echo "package-client procfs scan rejects torn cmdline across execve: PASS"
+
 echo running > "$PL_PATTERN_STATE_FILE"
 expect_pattern_state "$PL_TEST_PATTERN" 0
 echo multiple > "$PL_PATTERN_STATE_FILE"

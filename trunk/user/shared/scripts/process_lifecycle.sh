@@ -386,6 +386,34 @@ pl_stop_named()
 # Verify a pgrep status-1 result against a complete /proc inventory.
 # Return 0 when a matching live command line exists, 1 only after a complete
 # scan proves absence, and 2 when any part of the inventory is uncertain.
+# Read the task state and start_time from one strict /proc/PID/stat record.
+# The caller uses start_time to fence command-line reads against PID reuse.
+pl_pattern_read_task_identity()
+{
+    [ "$#" -eq 2 ] || return 2
+    case "$1" in ''|0*|*[!0-9]*) return 2 ;; esac
+    [ -n "$2" ] || return 2
+
+    awk -v expected_pid="$1" '
+        NR != 1 { invalid = 1 }
+        NR == 1 {
+            if (index($0, expected_pid " (") != 1)
+                invalid = 1
+            sub(/^.*\\) /, "")
+            if (NF < 20 || $1 !~ /^[RSDZTtXxKWI]$/ ||
+                $20 !~ /^[0-9]+$/)
+                invalid = 1
+            else
+                identity = $1 ":" $20
+        }
+        END {
+            if (invalid || NR != 1)
+                exit 1
+            print identity
+        }
+    ' "$2" 2>/dev/null
+}
+
 pl_process_pattern_procfs_state()
 {
     pl_pattern_scan_pattern="$1"
@@ -406,27 +434,17 @@ pl_process_pattern_procfs_state()
         [ -d "$pl_pattern_scan_dir" ] || continue
         pl_pattern_scan_numeric_found=1
 
-        pl_pattern_scan_task_state=$(awk -v expected_pid="$pl_pattern_scan_pid" '
-            NR != 1 { invalid = 1 }
-            NR == 1 {
-                if (index($0, expected_pid " (") != 1)
-                    invalid = 1
-                sub(/^.*\) /, "")
-                if (NF < 20 || $1 !~ /^[RSDZTtXxKWI]$/ ||
-                    $20 !~ /^[0-9]+$/)
-                    invalid = 1
-                else
-                    task_state = $1
-            }
-            END {
-                if (invalid || NR != 1)
-                    exit 1
-                print task_state
-            }
-        ' "$pl_pattern_scan_dir/stat" 2>/dev/null) || {
+        pl_pattern_scan_identity=$(pl_pattern_read_task_identity \
+            "$pl_pattern_scan_pid" "$pl_pattern_scan_dir/stat") || {
             [ -d "$pl_pattern_scan_dir" ] || continue
             return 2
         }
+        case "$pl_pattern_scan_identity" in
+            [RSDZTtXxKWI]:[0-9]*) ;;
+            *) return 2 ;;
+        esac
+        pl_pattern_scan_task_state=${pl_pattern_scan_identity%%:*}
+        pl_pattern_scan_start_time=${pl_pattern_scan_identity#*:}
         case "$pl_pattern_scan_task_state" in
             Z|X|x) continue ;;
         esac
@@ -441,10 +459,36 @@ pl_process_pattern_procfs_state()
                 [ -d "$pl_pattern_scan_dir" ] || continue
                 return 2
             }
-        pl_pattern_scan_arguments=$(tr '\000\n' '  ' < "$pl_pattern_scan_cmdline" 2>/dev/null) || {
+        pl_pattern_scan_arguments=$(tr '\\000\\n' '  ' < "$pl_pattern_scan_cmdline" 2>/dev/null) || {
             [ -d "$pl_pattern_scan_dir" ] || continue
             return 2
         }
+
+        # Re-read cmdline to detect an execve between observations. A PID can
+        # retain its start_time while argv changes to another script.
+        pl_pattern_scan_verified_arguments=$(tr '\\000\\n' '  ' < "$pl_pattern_scan_cmdline" 2>/dev/null) || {
+            [ -d "$pl_pattern_scan_dir" ] || continue
+            return 2
+        }
+        [ "$pl_pattern_scan_arguments" = "$pl_pattern_scan_verified_arguments" ] || return 2
+
+        # Fence both command-line observations with the original PID generation.
+        pl_pattern_scan_verified_identity=$(pl_pattern_read_task_identity \
+            "$pl_pattern_scan_pid" "$pl_pattern_scan_dir/stat") || {
+            [ -d "$pl_pattern_scan_dir" ] || continue
+            return 2
+        }
+        case "$pl_pattern_scan_verified_identity" in
+            [RSDZTtXxKWI]:[0-9]*) ;;
+            *) return 2 ;;
+        esac
+        pl_pattern_scan_verified_state=${pl_pattern_scan_verified_identity%%:*}
+        pl_pattern_scan_verified_start=${pl_pattern_scan_verified_identity#*:}
+        [ "$pl_pattern_scan_verified_start" = "$pl_pattern_scan_start_time" ] || return 2
+        case "$pl_pattern_scan_verified_state" in
+            Z|X|x) continue ;;
+        esac
+
         if printf '%s\n' "$pl_pattern_scan_arguments" |
             grep -E -q -- "$pl_pattern_scan_pattern"; then
             return 0
