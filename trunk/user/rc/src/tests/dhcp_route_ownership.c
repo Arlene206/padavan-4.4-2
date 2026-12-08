@@ -292,8 +292,9 @@ main(void)
 	test_manifest_parent_directory_security(directory, &route);
 	make_entry(&other, "manv_", "eth2", 0, "203.0.113.0", "192.0.2.2", "255.255.255.0");
 	make_entry(&stale_route, "wan0_", "ppp0", 7, "198.51.100.0", "192.0.2.3", "255.255.255.0");
-	make_entry(&shared_owner_a, "wan0_", "eth2", 42, "203.0.113.0", "192.0.2.9", "255.255.255.0");
-	make_entry(&shared_owner_b, "manv_", "eth2", 42, "203.0.113.0", "192.0.2.9", "255.255.255.0");
+	/* Shared ownership must also work for an RFC3442 on-link route. */
+	make_entry(&shared_owner_a, "wan0_", "eth2", 42, "192.0.2.0", "0.0.0.0", "255.255.255.0");
+	make_entry(&shared_owner_b, "manv_", "eth2", 42, "192.0.2.0", "0.0.0.0", "255.255.255.0");
 	different_metric = shared_owner_b;
 	different_metric.metric++;
 
@@ -331,9 +332,10 @@ main(void)
 	assert(fake.delete_count == 0);
 
 	/*
-	 * Two DHCP services can legitimately share one kernel route. EEXIST
-	 * from the second add must create a second owner reference; cleaning up
-	 * either owner first must not remove the route out from under the other.
+	 * Two DHCP services can legitimately share one kernel route, including
+	 * a direct/on-link route whose next hop is 0.0.0.0. EEXIST from the second
+	 * add must create a second owner reference; cleaning either owner first
+	 * must not remove the route out from under the other.
 	 */
 	memset(&shared_fake, 0, sizeof(shared_fake));
 	assert(dhcp_route_ownership_kernel_route_matches(
