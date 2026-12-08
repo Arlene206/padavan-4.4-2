@@ -2611,7 +2611,7 @@ assert "return kill_services(svcs, 2, 1);" in lltd_stop
 lltd_restart = c_function_body(services_source, "restart_lltd_unlocked(void)")
 assert "stop_lltd_unlocked()" in lltd_restart
 assert "return stop_status;" in lltd_restart
-assert "return start_lltd_unlocked();" in lltd_restart
+assert "return start_lltd_enabled_unlocked();" in lltd_restart
 assert 'nvram_match("lltd_enable", "1")' not in lltd_restart
 
 for public_name, unlocked_name in (

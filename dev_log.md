@@ -1,3 +1,13 @@
+## 2026-12-08 — Repair stale DHCP and process lifecycle CI contracts
+
+- Parent main: `00a837255e151162e1f8947ab33d9ced26212bad`; checker-only fix in `scripts/check_lan_dhcp_deconfig.py` and `scripts/check_process_lifecycle_integration.py`; no product source changed.
+- Exact WAN DHCP callback #47984087258 on the parent SHA compiled and passed the DHCP lease policy regression, then failed at line 969 because the checker incorrectly forbade `next_gateway[0]` in the invalid-parse branch. Production intentionally clears the output buffer before returning “changed”; the contract now requires that reset to precede the failure return, preserving the null/zero-capacity preflight.
+- Exact Process lifecycle inventory #47984087337 on the parent SHA passed its preceding inventory and lifecycle regressions, then failed at line 2614 because a duplicated stale assertion expected `restart_lltd_unlocked()` to call the enable-checking wrapper `start_lltd_unlocked()`. The implementation correctly reuses the already checked enable snapshot and calls `start_lltd_enabled_unlocked()`; the checker now matches that implementation. No runtime or compiler failure was reported.
+- Parent exact-head results: WAN route #47984087233 PASS; AI handoff #47984087294 PASS; HTTPD #47984087195 PASS; Process lifecycle inventory and WAN DHCP callback failed only at the two stale assertions above. Exact XY-C1 #47984087229 is still IN_PROGRESS on production SHA `00a837255e151162e1f8947ab33d9ced26212bad`, at Build XY-C1; TRX verification and artifact upload are pending. L3 remains PENDING; physical-router L4 remains NOT VERIFIED.
+- This commit’s exact-head Actions are PENDING at creation. No local checkout/compiler was available, so validation must come from the new exact-head Actions.
+
+---
+
 ## 2026-12-07 — Reject non-unicast DHCP Router and classless-route next hops
 
 - Parent main: `6009552d022a10b34ad8a96545e48125f814a73d`; shared policy/test: `trunk/user/rc/src/dhcp_lease_policy.h` and `tests/dhcp_lease_policy.c`; source contract: `scripts/check_dhcp_gateway_unicast.py`.
