@@ -105,6 +105,14 @@ assert 'Lpd_identity_pid==getpid()' in identity_capture
 assert 'lpd_get_self_start_time(&start_time)' in queue_writer
 assert 'lpd_queue_owner_record_format(record,sizeof(record),getpid(),start_time)' in queue_writer
 assert 'Write_pid(fd,0,record)' in queue_writer
+assert "lpd_queue_owner_generation_matches" in compact_queue_policy
+for marker in (
+    "test_recorded_job_owner_requires_exact_pid_generation",
+    "987654322ULL",
+    "assert(errno==ESRCH)",
+    "assert(errno==EPROTO)",
+):
+    assert marker in compact_queue_test, marker
 
 queue_start = jobs.index("int Do_queue_jobs(")
 queue_end = jobs.index("void Service_worker(", queue_start)

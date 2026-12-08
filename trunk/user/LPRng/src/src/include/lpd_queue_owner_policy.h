@@ -26,4 +26,30 @@ lpd_queue_owner_record_format(char *buffer, size_t capacity, pid_t pid,
 	return length;
 }
 
+
+/* Compare a recorded job owner with one live /proc process generation. */
+static inline int
+lpd_queue_owner_generation_matches(pid_t expected_pid, pid_t record_pid,
+                                   unsigned long long record_start_time,
+                                   pid_t actual_pid,
+                                   unsigned long long actual_start_time)
+{
+	if (expected_pid <= 1 || record_pid <= 1 || record_start_time == 0ULL ||
+	    actual_pid <= 1 || actual_start_time == 0ULL) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (expected_pid != record_pid) {
+		errno = EPROTO;
+		return -1;
+	}
+	if (actual_pid != expected_pid ||
+	    actual_start_time != record_start_time) {
+		errno = ESRCH;
+		return 0;
+	}
+	errno = 0;
+	return 1;
+}
+
 #endif /* LPD_QUEUE_OWNER_POLICY_H */

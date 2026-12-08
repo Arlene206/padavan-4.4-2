@@ -3172,6 +3172,65 @@ void Service_queue( struct line_list *args )
 }
 
 
+
+/* 1 = matching lpd generation, 0 = gone/reused, -1 = identity unknown. */
+static int
+lpd_job_server_identity_status(pid_t expected_pid, const char *record)
+{
+	struct process_snapshot snapshot;
+	enum process_presence state;
+	pid_t record_pid;
+	unsigned long long record_start_time;
+	size_t i;
+	int match, identity_state, saved_errno;
+
+	if (expected_pid <= 1 || !record ||
+	    process_pidfile_parse_record(record, strlen(record), &record_pid,
+					 &record_start_time) < 0)
+		return -1;
+	if (record_pid != expected_pid) {
+		errno = EPROTO;
+		return -1;
+	}
+	state = process_inventory_scan("lpd", &snapshot);
+	if (state == PROCESS_PRESENCE_UNKNOWN) {
+		saved_errno = snapshot.error > 0 ? snapshot.error : EIO;
+		process_snapshot_release(&snapshot);
+		errno = saved_errno;
+		return -1;
+	}
+	if (state == PROCESS_PRESENCE_ABSENT) {
+		process_snapshot_release(&snapshot);
+		errno = 0;
+		return 0;
+	}
+	for (i = 0; i < snapshot.count; ++i) {
+		if (snapshot.items[i].pid != expected_pid)
+			continue;
+		match = lpd_queue_owner_generation_matches(
+			expected_pid, record_pid, record_start_time,
+			snapshot.items[i].pid, snapshot.items[i].start_time);
+		if (match != 1) {
+			process_snapshot_release(&snapshot);
+			return match;
+		}
+		identity_state = process_identity_validate("lpd", &snapshot.items[i]);
+		if (identity_state != PROCESS_PRESENCE_RUNNING) {
+			saved_errno = identity_state == PROCESS_PRESENCE_UNKNOWN ?
+				(errno > 0 ? errno : EIO) : ESRCH;
+			process_snapshot_release(&snapshot);
+			errno = saved_errno;
+			return identity_state == PROCESS_PRESENCE_UNKNOWN ? -1 : 0;
+		}
+		process_snapshot_release(&snapshot);
+		errno = 0;
+		return 1;
+	}
+	process_snapshot_release(&snapshot);
+	errno = 0;
+	return 0;
+}
+
 int Remove_done_jobs( void )
 {
 	struct job job;
@@ -3179,6 +3238,8 @@ int Remove_done_jobs( void )
 	int removed = 0;
 	time_t tm;
 	int job_index, info_index, pid, remove, error, done, incoming;
+	int owner_state;
+	char *server_identity;
 	struct line_list info;
 	char tval[SMALLBUFFER];
 
@@ -3213,9 +3274,23 @@ int Remove_done_jobs( void )
 		DEBUG3("Remove_done_jobs: remove 0x%x, done 0x%x, error 0x%x, incoming 0x%x",
 			remove, done, error, incoming );
 		if( !remove ) continue;
-		if( (pid = Find_flag_value(&job.info,SERVER,Value_sep)) && kill( pid, 0 ) == 0 ){
-			DEBUG3("Remove_done_jobs: '%s' active %d", hold_file, pid );
-			continue;
+		pid = Find_flag_value(&job.info,SERVER,Value_sep);
+		server_identity = Find_str_value(&job.info,"SERVER_IDENTITY",Value_sep);
+		if (server_identity) {
+			owner_state = lpd_job_server_identity_status((pid_t)pid,
+							 server_identity);
+			if (owner_state != 0) {
+				DEBUG3("Remove_done_jobs: '%s' owner %d is active or unverified (state %d)",
+				       hold_file, pid, owner_state );
+				continue;
+			}
+		} else if (pid > 1) {
+			/* Old hold files lack start_time; keep them if liveness is uncertain. */
+			if (kill(pid, 0) == 0 || errno != ESRCH) {
+				DEBUG3("Remove_done_jobs: '%s' legacy owner %d is active or unverified",
+				       hold_file, pid );
+				continue;
+			}
 		}
 		if( Done_jobs_max_age_DYN > 0
 			&& ( (error && (tm - error) > Done_jobs_max_age_DYN)

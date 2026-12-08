@@ -57,9 +57,30 @@ test_format_bounds_and_null_arguments(void)
 	assert(errno == EINVAL);
 }
 
+static void
+test_recorded_job_owner_requires_exact_pid_generation(void)
+{
+	assert(lpd_queue_owner_generation_matches((pid_t)1234, (pid_t)1234,
+		987654321ULL, (pid_t)1234, 987654321ULL) == 1);
+	assert(lpd_queue_owner_generation_matches((pid_t)1234, (pid_t)1234,
+		987654321ULL, (pid_t)1234, 987654322ULL) == 0);
+	assert(errno == ESRCH);
+	assert(lpd_queue_owner_generation_matches((pid_t)1234, (pid_t)4321,
+		987654321ULL, (pid_t)1234, 987654321ULL) == -1);
+	assert(errno == EPROTO);
+	assert(lpd_queue_owner_generation_matches((pid_t)1, (pid_t)1,
+		987654321ULL, (pid_t)1, 987654321ULL) == -1);
+	assert(errno == EINVAL);
+	assert(lpd_queue_owner_generation_matches((pid_t)1234, (pid_t)1234,
+		0ULL, (pid_t)1234, 987654321ULL) == -1);
+	assert(errno == EINVAL);
+}
+
+
 int
 main(void)
-{
+{	test_recorded_job_owner_requires_exact_pid_generation();
+
 	test_record_preserves_legacy_pid_prefix();
 	test_invalid_pid_and_start_time_are_rejected();
 	test_format_bounds_and_null_arguments();

@@ -11,6 +11,8 @@ PIDFILE_TEST = ROOT / "trunk/user/shared/src/tests/process_pidfile.c"
 CONTROL = ROOT / "trunk/user/LPRng/src/src/common/lpd_control.c"
 JOBS = ROOT / "trunk/user/LPRng/src/src/common/lpd_jobs.c"
 REMOVE = ROOT / "trunk/user/LPRng/src/src/common/lpd_remove.c"
+QUEUE_POLICY = ROOT / "trunk/user/LPRng/src/src/include/lpd_queue_owner_policy.h"
+QUEUE_TEST = ROOT / "trunk/user/LPRng/src/src/tests/lpd_queue_owner_policy.c"
 
 
 def require(condition, message):
@@ -41,6 +43,8 @@ pidfile_test = PIDFILE_TEST.read_text()
 control = CONTROL.read_text()
 jobs = JOBS.read_text()
 remove = REMOVE.read_text()
+queue_policy = QUEUE_POLICY.read_text()
+queue_test = QUEUE_TEST.read_text()
 
 require('#include "lpd_child_identity_policy.h"' in source and
         "#include <process_io_retry_policy.h>" in source,
@@ -192,5 +196,22 @@ require('"SERVER_IDENTITY"' in remove_body and
         "process_pidfile_parse_record(server_identity" in remove_body and
         "kill( pid, 0 )" not in remove_body,
         "LPRM must reject PID-only and mismatched job-owner metadata")
+
+
+job_liveness = body(jobs, "static int\nlpd_job_server_identity_status(")
+remove_done = body(jobs, "int Remove_done_jobs( void )")
+require("process_pidfile_parse_record(record" in job_liveness and
+        'process_inventory_scan("lpd", &snapshot)' in job_liveness and
+        "lpd_queue_owner_generation_matches(" in job_liveness and
+        'process_identity_validate("lpd", &snapshot.items[i])' in job_liveness,
+        "done-job cleanup must compare the hold-file PID/start_time with a live lpd identity")
+require('Find_str_value(&job.info,"SERVER_IDENTITY",Value_sep)' in remove_done and
+        "lpd_job_server_identity_status((pid_t)pid" in remove_done and
+        "errno != ESRCH" in remove_done,
+        "done-job cleanup must use generation metadata and fail closed for legacy liveness uncertainty")
+require("lpd_queue_owner_generation_matches" in queue_policy and
+        "test_recorded_job_owner_requires_exact_pid_generation" in queue_test and
+        "987654322ULL" in queue_test and "EPROTO" in queue_test,
+        "queue-owner generation comparison must cover exact, reused and malformed PID records")
 
 print("LPRng child PID-generation and signal-fencing contract: PASS")
