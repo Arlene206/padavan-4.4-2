@@ -401,7 +401,7 @@ static int check(pid_t pid)
 
 static void start_stop_daemon_write_pidfile(const char *path)
 {
-	int fd, saved_error = 0;
+	int fd, saved_error = 0, target_result;
 	ssize_t written;
 	size_t length;
 	char *end;
@@ -413,25 +413,32 @@ static void start_stop_daemon_write_pidfile(const char *path)
 		bb_perror_msg_and_die("open pidfile");
 	}
 	wrote_pidfile = 0;
-	fd = open(path, start_stop_daemon_pidfile_open_flags(), 0666);
+	fd = open(path, start_stop_daemon_pidfile_open_flags(), 0644);
 	if (fd < 0)
 		bb_perror_msg_and_die("open pidfile %s", path);
 
 	if (fstat(fd, &sb) != 0) {
 		saved_error = errno ? errno : EIO;
-	} else if (S_ISREG(sb.st_mode)) {
-		if (ftruncate(fd, 0) != 0) {
-			saved_error = errno ? errno : EIO;
-		} else {
-			wrote_pidfile = 1;
-			end = utoa_to_buf(getpid(), buf, sizeof(buf));
-			*end = '\n';
-			length = (size_t)(end - buf) + 1U;
-			errno = 0;
-			written = full_write(fd, buf, length);
-			if (start_stop_daemon_pidfile_write_result(
-					(long)written, (long)length, errno) != 0)
-				saved_error = errno;
+	} else {
+		target_result = start_stop_daemon_pidfile_write_target_result(
+			S_ISREG(sb.st_mode), sb.st_uid == geteuid(),
+			sb.st_nlink == 1, (sb.st_mode & 022) != 0);
+		if (target_result < 0) {
+			saved_error = errno ? errno : EPERM;
+		} else if (target_result == 0) {
+			if (ftruncate(fd, 0) != 0) {
+				saved_error = errno ? errno : EIO;
+			} else {
+				wrote_pidfile = 1;
+				end = utoa_to_buf(getpid(), buf, sizeof(buf));
+				*end = '\n';
+				length = (size_t)(end - buf) + 1U;
+				errno = 0;
+				written = full_write(fd, buf, length);
+				if (start_stop_daemon_pidfile_write_result(
+						(long)written, (long)length, errno) != 0)
+					saved_error = errno;
+			}
 		}
 	}
 	if (close(fd) != 0 && saved_error == 0)

@@ -114,13 +114,36 @@ static inline int start_stop_daemon_pidfile_file_result(int is_regular, int erro
  */
 static inline int start_stop_daemon_pidfile_open_flags(void)
 {
-	return O_WRONLY | O_CREAT | O_NOFOLLOW | O_NONBLOCK;
+	return O_WRONLY | O_CREAT | O_NOFOLLOW | O_NONBLOCK | O_NOCTTY;
 }
 
 
 static inline int start_stop_daemon_pidfile_read_flags(void)
 {
-	return O_RDONLY | O_NOFOLLOW | O_NONBLOCK;
+	return O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_NOCTTY;
+}
+
+
+/*
+ * A pidfile is destructive state: reject foreign-owned, multiply-linked or
+ * group/world-writable regular files before the caller truncates the inode.
+ */
+static inline int
+start_stop_daemon_pidfile_write_target_result(int is_regular,
+					      int owner_matches,
+					      int single_link,
+					      int writable_by_others)
+{
+	if (!is_regular) {
+		errno = 0;
+		return 1;
+	}
+	if (!owner_matches || !single_link || writable_by_others) {
+		errno = EPERM;
+		return -1;
+	}
+	errno = 0;
+	return 0;
 }
 
 #endif /* START_STOP_DAEMON_PID_POLICY_H */

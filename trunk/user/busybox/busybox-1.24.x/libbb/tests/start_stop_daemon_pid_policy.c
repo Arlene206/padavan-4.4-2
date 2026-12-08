@@ -7,7 +7,6 @@
 #include <stdio.h>
 #include <string.h>
 #include "start_stop_daemon_pid_policy.h"
-#include "start_stop_daemon_pid_policy.h"
 
 static void expect_pidfile_invalid(const char *value, size_t length, int error)
 {
@@ -146,6 +145,21 @@ static void test_pidfile_open_policy(void)
 	assert(unlink(target) == 0);
 }
 
+
+static void test_pidfile_write_target_policy(void)
+{
+	assert(start_stop_daemon_pidfile_write_target_result(0, 0, 0, 0) == 1);
+	assert(errno == 0);
+	assert(start_stop_daemon_pidfile_write_target_result(1, 1, 1, 0) == 0);
+	assert(errno == 0);
+	assert(start_stop_daemon_pidfile_write_target_result(1, 0, 1, 0) == -1);
+	assert(errno == EPERM);
+	assert(start_stop_daemon_pidfile_write_target_result(1, 1, 0, 0) == -1);
+	assert(errno == EPERM);
+	assert(start_stop_daemon_pidfile_write_target_result(1, 1, 1, 1) == -1);
+	assert(errno == EPERM);
+}
+
 static void test_pidfile_write_result(void)
 {
 	assert(start_stop_daemon_pidfile_write_result(4, 4, 0) == 0);
@@ -207,6 +221,7 @@ int main(void)
 	test_getpriority_error_classification();
 	test_pidfile_open_policy();
 	test_pidfile_write_result();
+	test_pidfile_write_target_policy();
 	test_pidfile_file_type_result();
 	test_metadata_error_classification();
 	test_generation_error_classification();

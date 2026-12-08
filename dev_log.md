@@ -1,3 +1,12 @@
+## 2026-12-08 — Validate PID-file inode trust before destructive write
+
+- Base main: `761fa884b1a081f1782cb9a28c0a16f154d012c8`; resulting commit: THIS COMMIT.
+- The `-m` writer already rejected symlinks and skipped non-regular targets, but it would truncate a regular inode regardless of owner, link count or group/world-write permissions.
+- Added a pre-truncation policy requiring owner == effective UID, link count == 1, and no group/world write bits. New files use requested mode 0644; non-regular targets keep the compatibility no-op.
+- Added policy regression cases for foreign owner, multiple links and unsafe modes. Added `O_NOCTTY` to read/write flags. Exact-head validation pending; no L3/L4 claim.
+
+---
+
 ## 2026-12-08 — Correct PPTPD PID-file integration checker
 
 - Base main: `0deae757b8857d48f4c73ff62eca80ef924eed64`; resulting commit: THIS COMMIT.

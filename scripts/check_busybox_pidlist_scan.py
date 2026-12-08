@@ -551,8 +551,8 @@ require("open(path, start_stop_daemon_pidfile_read_flags())" in pidfile_open_rea
         "start-stop-daemon must open PID files without following symlinks or blocking on FIFOs")
 require("start_stop_daemon_pidfile_read_flags" in SSDD_PID_POLICY and
         "O_RDONLY" in SSDD_PID_POLICY and "O_NOFOLLOW" in SSDD_PID_POLICY and
-        "O_NONBLOCK" in SSDD_PID_POLICY,
-        "pidfile reader flags must be read-only, no-follow and nonblocking")
+        "O_NONBLOCK" in SSDD_PID_POLICY and "O_NOCTTY" in SSDD_PID_POLICY,
+        "pidfile reader flags must be read-only, no-follow, nonblocking and no-ctty")
 pidfile_scan = body(START_STOP_DAEMON, "static void do_pidfile(")
 require("start_stop_daemon_open_pidfile(pidfile)" in pidfile_scan and
         "fopen_for_read" not in pidfile_scan,
@@ -615,11 +615,22 @@ for token in ("test_pidfile_open_policy", "start_stop_daemon_pidfile_read_flags"
             f"start-stop-daemon pidfile open regression must retain {token}")
 require("fstat(fd, &sb)" in pidfile_writer and
         "S_ISREG(sb.st_mode)" in pidfile_writer and
+        "sb.st_uid == geteuid()" in pidfile_writer and
+        "sb.st_nlink == 1" in pidfile_writer and
+        "(sb.st_mode & 022) != 0" in pidfile_writer and
+        "start_stop_daemon_pidfile_write_target_result" in pidfile_writer and
         "full_write(fd, buf, length)" in pidfile_writer and
         "close(fd)" in pidfile_writer and
         "start_stop_daemon_pidfile_write_result" in pidfile_writer and
         "remove_pidfile(path)" in pidfile_writer,
-        "start-stop-daemon -m must publish a complete checked pidfile and roll back partial writes")
+        "start-stop-daemon -m must validate owner/link/mode before truncating and roll back partial writes")
+require("O_NOCTTY" in SSDD_PID_POLICY and
+        "O_NOFOLLOW" in SSDD_PID_POLICY and
+        "O_NONBLOCK" in SSDD_PID_POLICY,
+        "PID-file opens must reject symlinks, avoid FIFO blocking and not acquire a controlling terminal")
+for token in ("test_pidfile_write_target_policy", "sb.st_uid == geteuid()", "sb.st_nlink == 1"):
+    require(token in SSDD_PID_TEST or token in START_STOP_DAEMON,
+            f"pidfile write target regression must retain {token}")
 start_stop_start = body(START_STOP_DAEMON, "int start_stop_daemon_main(int argc UNUSED_PARAM, char **argv)")
 parse_chuid = start_stop_start.index("parse_chown_usergroup_or_die(&ugid, chuid)")
 parse_nice = start_stop_start.index("nicelevel = xatoi_range", parse_chuid)

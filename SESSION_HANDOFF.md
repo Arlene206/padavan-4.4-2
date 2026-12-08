@@ -2,19 +2,18 @@
 
 ## Current repository state
 
-- Main at start of this slice: `0deae757b8857d48f4c73ff62eca80ef924eed64`. PPTPD PID-file write failures now roll back only the same opened inode; truncation state is explicit and close/write errors retain their primary errno.
-- Exact-head PPTPD workflow #48064498174 passed the GNU89/ASan/UBSan policy regression and failed only the Python integration checker: it still expected the old `pptpd_pidfile_fd_is_safe(fd, geteuid())` call after production was switched to the stat-returning variant. Process inventory #48064498175, AI docs #48064498040, PoPToP control-signal #48064498139, 802.1x #48064498021, MiniUPnP select/UDP/NFQUEUE #48064498033/#48064498051/#48064498082 passed. XY-C1 #48064498149, HTTPD #48064498048 and NVRAM #48064498190 were still running at last inspection.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807` and must not be modified. Develop on `main` only.
-- No firmware L3 or physical-router L4 validation is claimed.
+- Live `main` before this PID-file target hardening: `761fa884b1a081f1782cb9a28c0a16f154d012c8`. The start-stop-daemon PID identity fence, strict bounded PID-file parser, checked writer, no-follow/nonblocking reader and pre-daemonization argument validation are committed. The PPTPD partial-pidfile rollback and checker fix are also on main.
+- On base `0deae75`: Process inventory #48064498175, AI docs #48064498040, PoPToP control-signal #48064498139, 802.1x #48064498021, MiniUPnP select/UDP/NFQUEUE #48064498033/#48064498051/#48064498082 passed. PPTPD startup test #48064498174 was being rechecked after checker fix. XY-C1 #48064498149, HTTPD #48064498048 and NVRAM #48064498190 were in progress.
+- No full local BusyBox/MIPS firmware build or physical-router L4 validation. Do not claim L3 until Build + TRX + artifact upload pass. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it. Develop on `main` only.
 
 ## Active task
 
-Correct the PPTPD PID-file checker after the stat-returning descriptor API change.
+Harden the start-stop-daemon PID-file write target before truncation.
 
-- The production path now calls `pptpd_pidfile_fd_is_safe_with_stat(fd, geteuid(), &pidfile_stat)` so rollback can compare the opened descriptor's device/inode after a write or close failure.
-- The old checker retained a stale literal matcher for `pptpd_pidfile_fd_is_safe(fd, geteuid())`; host policy tests passed, and the failure was deterministic checker integration only.
-- Update the matcher, then inspect the exact-head PPTPD policy and integration checks. Do not claim L3/L4 without exact build/artifact evidence.
-
+- The applet already rejected final-component symlinks and skipped non-regular files, but it would still truncate a regular file owned by another user, a multiply-linked inode, or a group/world-writable file.
+- Require owner == current effective UID, link count == 1, and no group/world write bits before `ftruncate()`. Request mode 0644 for new files. Preserve the legacy non-regular-file no-op.
+- Add `O_NOCTTY` to reader and writer flags so a configured terminal device cannot become the process's controlling terminal as a side effect of opening it.
+- First next action: inspect exact-head BusyBox, Process inventory, AI docs, PPTPD and XY-C1 Build/TRX/artifact Actions for THIS COMMIT. Repair failures and do not claim L3/L4 without evidence.
 
 Completed source slices:
 - AliyunDrive WebDAV: `c35b308288592d75de2711989f9cd02e706c9e6b`, tests through `55d6e76f88ba18c9888f1b831852658f1130bd19`.
