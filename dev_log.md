@@ -1,3 +1,14 @@
+## 2026-12-08 — Fail closed on BusyBox procps per-PID read failures
+
+- Base main: `5f8596ebf26540dd7b6108ce24a64d2c889c82ba`; resulting commit: THIS COMMIT.
+- BusyBox `libbb/procps.c:procps_scan()` could silently drop arbitrary UID/GID stat errors, failed/empty/malformed `/proc/PID/stat` reads, FAST_TOP tail failures and slow-parser failures; cmdline handling also treated every read failure as a valid empty kernel-thread command line. The sibling shared scanner already allows only ENOENT/ESRCH as normal process-disappearance races.
+- Added disappearance-only classification, centralized iterator teardown with primary errno preservation, EPROTO for malformed stat data, distinct negative-error/zero-length cmdline handling, and reset of stale `argv_len` before each cmdline read. `read_to_buf()` now retains the original read errno across close and propagates close errors.
+- Added host unit coverage for ENOENT/ESRCH versus EACCES/EPERM/EIO/EINTR/ENOMEM/0 and strengthened the stat source checker for the production error paths. Existing dedicated BusyBox and process-lifecycle workflow filters cover the changed code, tests and checker.
+- No local checkout/compiler. Exact-head Actions for THIS COMMIT pending. No L3/L4 validation.
+- Next: inspect exact-head workflows, then review status/exe/smaps optional metadata reads in a separate task.
+
+---
+
 ## 2026-12-08 — Align PID-list checker with pkill -n pre-signal revalidation
 
 - Base main: `6060ec1e8f808ac27b3ed920bc657cf18d393b80`; resulting commit: THIS COMMIT.

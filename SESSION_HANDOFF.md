@@ -2,13 +2,13 @@
 
 ## Current repository state
 
-- Current main immediately before this pkill -n checker correction: `6060ec1e8f808ac27b3ed920bc657cf18d393b80`; this handoff is included in the resulting main commit (THIS COMMIT). The earlier nested-tree mistake was repaired by `b48a6a2ba828763bc6f24cb9aaa27d728dce92b7`; the root tree remains intact.
+- Current main immediately before this BusyBox procps scanner slice: `5f8596ebf26540dd7b6108ce24a64d2c889c82ba`; this handoff is included in the resulting main commit (THIS COMMIT). The earlier nested-tree mistake was repaired by `b48a6a2ba828763bc6f24cb9aaa27d728dce92b7`; the root tree remains intact.
 - Develop on main only. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it. PR #1 remains closed/unmerged; review its unique patch for target OpenSSL/API compatibility before any port.
 - No local checkout is available in this session. SCUT watchdog comm-snapshot/execve regression passed exact-head workflow #48031202133; XL2TPD ASan/UBSan PID-file policy test and static checker passed exact-head Process run #48031709923. No local shell tests, MIPS firmware builds, target runtime or physical-router validation are claimed.
 
 ## Active task
 
-Update the BusyBox PID-list source checker for the stronger `pkill -n` fence: after a whole-scan identity check, it re-reads the selected PID generation immediately before the delayed signal. Assert this behavior rather than the removed loose `last_generation_valid` condition, then continue the BusyBox `procps_scan()` per-PID error-propagation fix.
+Fail closed in BusyBox `procps_scan()` for per-PID UID/GID stat, `/proc/PID/stat`, and `cmdline` errors. Skip only ENOENT/ESRCH process-disappearance races, reject empty/malformed stat records, preserve empty cmdline for kernel threads, reset stale argv length, and retain the original read error across close.
 
 Completed source slices:
 - AliyunDrive WebDAV: `c35b308288592d75de2711989f9cd02e706c9e6b`, tests through `55d6e76f88ba18c9888f1b831852658f1130bd19`.
@@ -45,6 +45,15 @@ The process scanner audit has since advanced through Redsocks and into Adbyby. T
 - On `6060ec1e8f808ac27b3ed920bc657cf18d393b80`: AI docs #48045629596, 802.1x #48045629406, MiniUPnP UDP #48045629584, NFQUEUE #48045629694 and select bounds #48045629575 passed; HTTPD #48045629355 remained in progress. BusyBox #48045629882 failed only in the source-checker step after four host tests passed.
 - No local checkout/compiler; exact-head Actions for this correction pending. No L3/L4 validation.
 - Next: verify exact-head checker, then repair BusyBox `procps_scan()` per-PID error propagation.
+
+## Current BusyBox procps per-PID inventory error slice
+
+- Base main: `5f8596ebf26540dd7b6108ce24a64d2c889c82ba`; resulting main checkpoint: THIS COMMIT.
+- Exact-source review found BusyBox `libbb/procps.c:procps_scan()` silently skipped every UID/GID `stat()` failure, failed/empty/malformed `/proc/PID/stat` records, FAST_TOP tail failures and slow-parser failures. Its cmdline branch conflated negative read errors with a valid empty file. The shared scanner in `trunk/user/shared/src/pids.c` already fails closed for all but ENOENT/ESRCH disappearance races.
+- Updated BusyBox to skip only ENOENT/ESRCH, abort and free both procfs iterators on other errors, return EPROTO for empty or malformed stat data, and distinguish negative cmdline errors from zero-length kernel-thread cmdlines. Reset `argv_len` before every cmdline read to prevent stale length after an empty or vanished process. `read_to_buf()` preserves the primary read errno across `close()` and propagates close failures.
+- Added host unit coverage for the disappearance classifier (ENOENT/ESRCH versus EACCES/EPERM/EIO/EINTR/ENOMEM/zero), and strengthened the stat source contract to verify UID/GID, stat, FAST_TOP, slow parser, cmdline, teardown and errno preservation. Dedicated BusyBox workflow already watches each modified source/test/checker path on push and pull_request; process-lifecycle workflow watches these BusyBox files too.
+- No local checkout/compiler is available. Exact-head Actions for this source commit are pending at commit creation. No MIPS firmware build (L3) or physical-router validation (L4) is claimed.
+- Next: inspect exact-head BusyBox and process-lifecycle runs. Then review the remaining optional per-PID `status`, `exe` and `smaps` reads for the same error-classification gap, and handle them in a separate bounded slice.
 
 ## Completed Redsocks slice
 
@@ -142,7 +151,7 @@ The process scanner audit has since advanced through Redsocks and into Adbyby. T
 
 ## Exact first action for the next GPT
 
-1. Inspect every workflow attached to the live main SHA containing this `pkill -n` checker correction. Fix any failing assertion against current generation fencing; then implement the BusyBox `procps_scan()` per-PID read-error fix. Continue independent tasks while Actions are pending.
+1. Inspect all Actions for the live main SHA containing the BusyBox per-PID scanner fix. Repair any exact-head regression; if green, continue the separate `PSSCAN_RUIDGID` status, executable-link and smaps error audit. Do not claim MIPS firmware or router validation without exact evidence.
 
 ## Mandatory handoff checkpoint
 

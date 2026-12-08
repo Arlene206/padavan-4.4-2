@@ -89,7 +89,15 @@ static int read_to_buf(const char *filename, void *buf)
 	fd = procps_open_with_retry(filename, O_RDONLY);
 	if (fd >= 0) {
 		ret = procps_read_with_retry(fd, buf, PROCPS_BUFSIZE-1);
-		close(fd);
+		if (ret < 0) {
+			int read_error = errno ? errno : EIO;
+			close(fd);
+			errno = read_error;
+		} else if (close(fd) != 0) {
+			ret = -1;
+			if (errno == 0)
+				errno = EIO;
+		}
 	}
 	((char *)buf)[ret > 0 ? ret : 0] = '\0';
 	return ret;
@@ -120,6 +128,16 @@ void FAST_FUNC free_procps_scan(procps_status_t* sp)
 	free(sp->exe);
 	IF_SELINUX(free(sp->context);)
 	free(sp);
+}
+
+/* Abort an incomplete snapshot and retain the primary procfs error. */
+static procps_status_t *procps_scan_fail(procps_status_t *sp, int error)
+{
+	if (error <= 0)
+		error = EIO;
+	free_procps_scan(sp);
+	errno = error;
+	return NULL;
 }
 
 #if ENABLE_FEATURE_TOPMEM || ENABLE_PMAP
@@ -366,8 +384,12 @@ procps_status_t* FAST_FUNC procps_scan(procps_status_t* sp, int flags)
 
 		if (flags & PSSCAN_UIDGID) {
 			struct stat sb;
-			if (stat(filename, &sb))
-				continue; /* process probably exited */
+			if (stat(filename, &sb)) {
+				int stat_error = errno ? errno : EIO;
+				if (procps_scan_error_is_gone(stat_error))
+					continue; /* process disappeared during enumeration */
+				return procps_scan_fail(sp, stat_error);
+			}
 			/* Effective UID/GID, not real */
 			sp->uid = sb.st_uid;
 			sp->gid = sb.st_gid;
@@ -389,10 +411,16 @@ procps_status_t* FAST_FUNC procps_scan(procps_status_t* sp, int flags)
 			/* see proc(5) for some details on this */
 			strcpy(filename_tail, "stat");
 			n = read_to_buf(filename, buf);
-			if (n <= 0)
-				continue; /* process exited or stat read was empty */
+			if (n < 0) {
+				int read_error = errno ? errno : EIO;
+				if (procps_scan_error_is_gone(read_error))
+					continue; /* process disappeared during enumeration */
+				return procps_scan_fail(sp, read_error);
+			}
+			if (n == 0)
+				return procps_scan_fail(sp, EPROTO);
 			if (!procps_stat_comm_bounds(buf, (size_t)n, &comm1, &cp))
-				continue; /* skip a truncated or malformed procfs record */
+				return procps_scan_fail(sp, EPROTO);
 #if ENABLE_FEATURE_FAST_TOP
 # if ENABLE_FEATURE_TOP_SMP_PROCESS
 			if (!procps_stat_tail_fields_valid(cp + 4,
@@ -401,7 +429,7 @@ procps_status_t* FAST_FUNC procps_scan(procps_status_t* sp, int flags)
 			if (!procps_stat_tail_fields_valid(cp + 4,
 					(size_t)((buf + n) - (cp + 4)), 21U))
 # endif
-				continue; /* fast parser requires every consumed stat field */
+				return procps_scan_fail(sp, EPROTO); /* malformed stat tail */
 #endif
 			*cp = '\0';
 			if (sizeof(sp->comm) < 16)
@@ -440,7 +468,7 @@ procps_status_t* FAST_FUNC procps_scan(procps_status_t* sp, int flags)
 				);
 
 			if (n < 11)
-				continue; /* bogus data, get next /proc/XXX */
+				return procps_scan_fail(sp, EPROTO); /* malformed stat record */
 # if ENABLE_FEATURE_TOP_SMP_PROCESS
 			if (n == 11)
 				sp->last_seen_on_cpu = 0;
@@ -565,10 +593,17 @@ procps_status_t* FAST_FUNC procps_scan(procps_status_t* sp, int flags)
 		if (flags & (PSSCAN_ARGV0|PSSCAN_ARGVN)) {
 			free(sp->argv0);
 			sp->argv0 = NULL;
+			sp->argv_len = 0;
 			strcpy(filename_tail, "cmdline");
 			n = read_to_buf(filename, buf);
-			if (n <= 0)
-				break;
+			if (n < 0) {
+				int read_error = errno ? errno : EIO;
+				if (procps_scan_error_is_gone(read_error))
+					continue; /* process disappeared during enumeration */
+				return procps_scan_fail(sp, read_error);
+			}
+			if (n == 0)
+				break; /* Empty cmdline is valid for kernel threads. */
 			if (flags & PSSCAN_ARGVN) {
 				sp->argv_len = n;
 				sp->argv0 = xmemdup(buf, n + 1);

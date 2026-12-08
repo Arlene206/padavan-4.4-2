@@ -87,6 +87,19 @@ fake_read(int fd, void *buffer, size_t length, void *opaque)
 }
 
 static void
+test_only_vanished_process_errors_are_skippable(void)
+{
+	assert(procps_scan_error_is_gone(ENOENT));
+	assert(procps_scan_error_is_gone(ESRCH));
+	assert(!procps_scan_error_is_gone(EACCES));
+	assert(!procps_scan_error_is_gone(EPERM));
+	assert(!procps_scan_error_is_gone(EIO));
+	assert(!procps_scan_error_is_gone(EINTR));
+	assert(!procps_scan_error_is_gone(ENOMEM));
+	assert(!procps_scan_error_is_gone(0));
+}
+
+static void
 test_retries_after_interrupted_opens(void)
 {
 	struct fake_open_state state = { 3U, 0U, 9, 0 };
@@ -277,6 +290,7 @@ test_invalid_callback_fails_closed(void)
 int
 main(void)
 {
+	test_only_vanished_process_errors_are_skippable();
 	test_retries_after_interrupted_directory_reads();
 	test_directory_read_interrupt_retries_are_bounded();
 	test_directory_read_preserves_non_eintr_errors();

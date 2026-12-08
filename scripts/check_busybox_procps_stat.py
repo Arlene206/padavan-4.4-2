@@ -42,9 +42,13 @@ read_start = source.index("n = read_to_buf(filename, buf);", scan_start)
 parse_end = source.index("#if !ENABLE_FEATURE_FAST_TOP", read_start)
 read_block = source[read_start:parse_end]
 
-require("if (n <= 0)" in read_block and
+require("if (n < 0)" in read_block and
+        "procps_scan_error_is_gone(read_error)" in read_block and
+        "return procps_scan_fail(sp, read_error);" in read_block and
+        "if (n == 0)" in read_block and
+        "return procps_scan_fail(sp, EPROTO);" in read_block and
         "procps_stat_comm_bounds(buf, (size_t)n, &comm1, &cp)" in read_block,
-        "empty reads and malformed stat records must be skipped before parsing")
+        "only vanished proc entries may be skipped; unreadable or malformed stat records must fail the scan")
 require(read_block.index("procps_stat_comm_bounds") <
         read_block.index("*cp = '\\0';") <
         read_block.index("safe_strncpy(sp->comm, comm1 + 1"),
@@ -59,13 +63,57 @@ for token in (
     "procps_stat_tail_fields_valid(cp + 4",
     "21U",
     "36U",
-    "continue; /* fast parser requires every consumed stat field */",
+    "return procps_scan_fail(sp, EPROTO); /* malformed stat tail */",
 ):
     require(token in fast_guard,
             f"FAST_TOP must bound its numeric tail before pointer walks: {token}")
 require("procps_stat_tail_fields_valid" in header and
         "cursor >= end" in header and "cursor == digits" in header,
         "tail validation must bound every numeric field access")
+
+scan_body_end = source.index("\\nvoid FAST_FUNC read_cmdline", scan_start)
+scan_body = source[scan_start:scan_body_end]
+fail_start = source.index("static procps_status_t *procps_scan_fail(")
+fail_end = source.index("\\n#if ENABLE_FEATURE_TOPMEM", fail_start)
+fail_helper = source[fail_start:fail_end]
+require("free_procps_scan(sp);" in fail_helper and
+        "errno = error;" in fail_helper and "return NULL;" in fail_helper,
+        "scan failure must release both procfs iterators and preserve its primary error")
+
+uid_start = scan_body.index("if (flags & PSSCAN_UIDGID)")
+uid_end = scan_body.index("/* These are all retrieved", uid_start)
+uid_block = scan_body[uid_start:uid_end]
+require("procps_scan_error_is_gone(stat_error)" in uid_block and
+        "return procps_scan_fail(sp, stat_error);" in uid_block,
+        "UID/GID stat may skip only a vanished process")
+
+stat_start = scan_body.index('strcpy(filename_tail, "stat");')
+stat_end = scan_body.index("#if ENABLE_FEATURE_TOPMEM", stat_start)
+stat_block = scan_body[stat_start:stat_end]
+require("if (n < 0)" in stat_block and
+        "procps_scan_error_is_gone(read_error)" in stat_block and
+        "if (n == 0)" in stat_block and
+        "return procps_scan_fail(sp, EPROTO);" in stat_block and
+        "if (n < 11)" in stat_block,
+        "stat I/O errors, empty records and malformed slow-parser data must fail closed")
+
+cmdline_start = scan_body.rindex('strcpy(filename_tail, "cmdline");')
+cmdline_block = scan_body[cmdline_start:]
+require("if (n < 0)" in cmdline_block and
+        "procps_scan_error_is_gone(read_error)" in cmdline_block and
+        "return procps_scan_fail(sp, read_error);" in cmdline_block and
+        "if (n == 0)" in cmdline_block and
+        "Empty cmdline is valid for kernel threads" in cmdline_block and
+        "sp->argv_len = 0;" in cmdline_block,
+        "cmdline must separate vanish races from valid empty data and reset stale argv length")
+
+require("procps_scan_error_is_gone" in io_header and
+        "error == ENOENT" in io_header and "error == ESRCH" in io_header and
+        "test_only_vanished_process_errors_are_skippable" in io_test and
+        "!procps_scan_error_is_gone(EACCES)" in io_test and
+        "!procps_scan_error_is_gone(EIO)" in io_test and
+        "!procps_scan_error_is_gone(EINTR)" in io_test,
+        "host regression must allow only ENOENT/ESRCH process disappearance")
 for token in (
     "test_fast_parser_requires_complete_numeric_tail",
     "FAST_TOP rejects a tail truncated before its 21st delimiter",

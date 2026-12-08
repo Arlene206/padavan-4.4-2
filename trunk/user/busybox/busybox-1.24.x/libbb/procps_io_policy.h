@@ -11,6 +11,13 @@
 /* Avoid dropping a process snapshot on a transient signal interruption. */
 #define PROCPS_READ_MAX_INTERRUPTS 8U
 
+/* Only vanished procfs entries may be omitted from a complete snapshot. */
+static inline int
+procps_scan_error_is_gone(int error)
+{
+	return error == ENOENT || error == ESRCH;
+}
+
 typedef int (*procps_open_callback_t)(const char *path, int flags,
                                             void *context);
 
