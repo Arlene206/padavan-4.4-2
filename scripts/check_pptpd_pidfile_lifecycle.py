@@ -12,6 +12,11 @@ BCRELAY_LOG_TEST = (ROOT / "trunk/user/poptop/pptpd-1.4.0/tests/bcrelay_log_poli
 
 SELECT_POLICY = (ROOT / "trunk/user/poptop/pptpd-1.4.0/pptpd_select_fd_policy.h").read_text()
 SELECT_TEST = (ROOT / "trunk/user/poptop/pptpd-1.4.0/tests/pptpd_select_fd_policy_test.c").read_text()
+COMPAT = (ROOT / "trunk/user/poptop/pptpd-1.4.0/compat.c").read_text()
+SIGPIPE_POLICY = (ROOT / "trunk/user/poptop/pptpd-1.4.0/pptpd_sigpipe_policy.h").read_text()
+SIGPIPE_TEST = (ROOT / "trunk/user/poptop/pptpd-1.4.0/tests/pptpd_sigpipe_policy_test.c").read_text()
+MAKEFILE = (ROOT / "trunk/user/poptop/pptpd-1.4.0/Makefile.am").read_text()
+WORKFLOW = (ROOT / ".github/workflows/pptpd-pidfile-stability.yml").read_text()
 
 main_start = SRC.rindex("int main(int argc, char **argv)")
 writer_start = SRC.rindex("static int log_pid(const char *pid_file)")
@@ -129,4 +134,44 @@ assert "pptpd_select_restore_receive_low_water(clientSocket,saved_rcvlowat)" in 
 assert manager_compact.index("pptpd_select_restore_receive_low_water(clientSocket,saved_rcvlowat)") < manager_compact.index("if(peek_status!=(ssize_t)sizeof(ph))")
 assert "test_tcp_select_waits_for_complete_header" in SELECT_TEST
 
-print("PoPToP daemon PID-file and select descriptor safety source contract: PASS")
+# Signal-pipe descriptors must preserve existing flags while adding CLOEXEC
+# and the writer's nonblocking mode; failures must close both owned ends.
+assert '#include "pptpd_sigpipe_policy.h"' in COMPAT
+sigpipe_create_start = COMPAT.index("int sigpipe_create()")
+sigpipe_create_end = COMPAT.index("/* generic handler for signals", sigpipe_create_start)
+sigpipe_create = COMPAT[sigpipe_create_start:sigpipe_create_end]
+sigpipe_create_compact = "".join(sigpipe_create.split())
+assert "pipe(sigpipe)" in sigpipe_create
+assert "pptpd_sigpipe_configure_descriptor(sigpipe[0],0,sigpipe_fcntl)" in sigpipe_create_compact
+assert "pptpd_sigpipe_configure_descriptor(sigpipe[1],FLAG_TO_SET,sigpipe_fcntl)" in sigpipe_create_compact
+assert sigpipe_create.index("saved_errno = errno") < sigpipe_create.index("sigpipe_close()")
+assert sigpipe_create.index("sigpipe_close()") < sigpipe_create.index("errno = saved_errno")
+assert "return -1;" in sigpipe_create
+sigpipe_close_start = COMPAT.index("void sigpipe_close()")
+sigpipe_close = COMPAT[sigpipe_close_start:]
+assert "sigpipe[0] = -1;" in sigpipe_close
+assert "sigpipe[1] = -1;" in sigpipe_close
+
+sigpipe_handler_start = COMPAT.index("void sigpipe_handler(int signum)")
+sigpipe_handler_end = COMPAT.index("/* assign a signal number", sigpipe_handler_start)
+sigpipe_handler = COMPAT[sigpipe_handler_start:sigpipe_handler_end]
+assert "sigpipe_termination_pending = 1" in sigpipe_handler
+assert "sigpipe_child_pending = 1" in sigpipe_handler
+assert "pptpd_sigpipe_write_event(sigpipe[1], signum, write)" in sigpipe_handler
+assert "fcntl_fn(fd, F_GETFD, 0)" in SIGPIPE_POLICY
+assert "flags | FD_CLOEXEC" in SIGPIPE_POLICY
+assert "fcntl_fn(fd, F_GETFL, 0)" in SIGPIPE_POLICY
+assert "flags | nonblock_flag" in SIGPIPE_POLICY
+assert "test_pipe_descriptor_flags_are_preserved" in SIGPIPE_TEST
+assert "test_pipe_descriptor_configuration_stops_on_fcntl_failure" in SIGPIPE_TEST
+assert "test_invalid_pipe_descriptor_is_rejected" in SIGPIPE_TEST
+assert "test_termination_and_child_events_are_prioritized" in SIGPIPE_TEST
+
+assert "tests/pptpd_sigpipe_policy_test.c" in MAKEFILE
+assert "pptpd_sigpipe_policy.h" in MAKEFILE
+assert WORKFLOW.count('"trunk/user/poptop/pptpd-1.4.0/compat.c"') == 2
+assert WORKFLOW.count('"trunk/user/poptop/pptpd-1.4.0/pptpd_sigpipe_policy.h"') == 2
+assert WORKFLOW.count('"trunk/user/poptop/pptpd-1.4.0/tests/pptpd_sigpipe_policy_test.c"') == 2
+assert "Compile and run signal-pipe descriptor and handler policy regression" in WORKFLOW
+
+print("PoPToP daemon PID-file, signal-pipe and select descriptor safety source contract: PASS")
