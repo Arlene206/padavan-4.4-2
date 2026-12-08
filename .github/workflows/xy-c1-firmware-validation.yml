@@ -35,7 +35,6 @@ on:
       - "trunk/libs/libid3tag/**"
       - "trunk/libs/libz/**"
       - "scripts/tests/test_libsqlite_configure_args.py"
-      - "trunk/user/rc/src/services_stor.c"
       - "scripts/tests/test_storage_app_helper_scope.py"
       - "scripts/check_poptop_control_select.py"
       - ".github/workflows/poptop-control-select.yml"

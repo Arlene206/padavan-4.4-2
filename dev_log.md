@@ -1,3 +1,11 @@
+## 2026-12-08 — Remove duplicate XY-C1 source trigger
+
+- Parent main: 72ca83576481f658c63171a1c8b5fcc03ca3a5d8. Exact-head XY-C1 #48158727336 for c0553ed failed in the initial Samba shared-header checker before any product build: its push filter contained services_stor.c twice, violating the repository contract that every explicit path appear once. The original occurrence was already part of the workflow; the storage helper patch added a redundant second one.
+- Removed only the new duplicate services_stor.c path while retaining the new storage helper scope-test path. The existing single source trigger remains active.
+- Exact-head XY-C1 and workflow-size validation for this correction pending. No L3/L4 claim.
+
+---
+
 ## 2026-12-08 — Revalidate PID-file selection immediately before lifecycle signals
 
 - Parent main: c0553ed66099bf011d55390e99043c579eb5393d. PID-file lifecycle targets were captured from the configured file during preflight, but service_lifecycle_validate_identity() subsequently checked only the captured PID/start-time against procfs. If the PID file was atomically replaced after preflight, the detached process could still receive TERM/KILL or a notification.
