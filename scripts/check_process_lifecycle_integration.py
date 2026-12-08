@@ -978,12 +978,19 @@ assert "fstat(fd, &published_status)" in pidfile_write_compact
 assert "rename(temp_path, path)" in pidfile_write_compact
 assert "lstat(path, &path_status)" in pidfile_write_compact
 assert "process_pidfile_fd_path_matches(&published_status, &path_status)" in pidfile_write_compact
-assert pidfile_write_compact.index("fstat(fd, &published_status)") < pidfile_write_compact.index("close(fd)") < pidfile_write_compact.index("rename(temp_path, path)") < pidfile_write_compact.index("lstat(path, &path_status)") < pidfile_write_compact.index("return 0;")
+write_fstat_pos = pidfile_write_compact.index("fstat(fd, &published_status)")
+write_close_pos = pidfile_write_compact.index("if (close(fd) < 0)", write_fstat_pos)
+write_rename_pos = pidfile_write_compact.index("rename(temp_path, path)", write_close_pos)
+write_lstat_pos = pidfile_write_compact.index("lstat(path, &path_status)", write_rename_pos)
+assert write_fstat_pos < write_close_pos < write_rename_pos < write_lstat_pos < pidfile_write_compact.rindex("return 0;")
 pidfile_read_body = c_function_body(pidfile_source, "process_pidfile_read(")
 pidfile_read_compact = " ".join(pidfile_read_body.split())
 assert "lstat(path, &path_status)" in pidfile_read_compact
 assert "process_pidfile_fd_path_matches(&st, &path_status)" in pidfile_read_compact
-assert pidfile_read_compact.index("lstat(path, &path_status)") < pidfile_read_compact.index("close(fd)") < pidfile_read_compact.index("process_pidfile_parse_record")
+read_lstat_pos = pidfile_read_compact.index("lstat(path, &path_status)")
+read_close_pos = pidfile_read_compact.index("if (close(fd) < 0)", read_lstat_pos)
+read_parse_pos = pidfile_read_compact.index("process_pidfile_parse_record", read_close_pos)
+assert read_lstat_pos < read_close_pos < read_parse_pos
 assert "process_pidfile_fd_path_matches" in pidfile_header
 assert "opened->st_dev != path_status->st_dev" in pidfile_header
 assert "opened->st_ino != path_status->st_ino" in pidfile_header

@@ -1,3 +1,11 @@
+## 2026-12-08 — Anchor PID-file source-order contracts to success paths
+
+- Parent main: 1dc3fc978aaa71f11a66b789dd4ea398f2704fdc. The source-order assertions added for the new reader/writer pathname checks used the first close(fd) occurrence in each function. Both functions have earlier close calls in failure cleanup branches, so the checker would reject correct control flow even though the success path ordering was correct.
+- Anchor the reader's successful close after its lstat validation, and the writer's successful close after fstat, followed by rename and post-publication lstat. This retains the required semantic order without mistaking cleanup closes for the publication path.
+- No product code changed. Exact-head Process lifecycle and XY-C1 checks pending.
+
+---
+
 ## 2026-12-08 — Declare PID-file reread errno preservation state
 
 - Parent main: 1d329fb200ea8ff3d35f8090d832d9594e129431. Process lifecycle #48160946637 reached the GNU89/ASan/UBSan process PID-file compile test and failed because the newly added post-procfs re-read branch assigned saved_errno without declaring it in process_pidfile_read_identity().

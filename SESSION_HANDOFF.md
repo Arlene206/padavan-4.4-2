@@ -2,23 +2,26 @@
 
 ## Current repository state
 
-- Live main before the GNU89 declaration correction: 1d329fb200ea8ff3d35f8090d832d9594e129431; frozen backup backup/pre-plugin-overhaul-2026-11-14 remains immutable at 72f4f157a084f8184b9597ca5bf334b8080e5807.
-- The new reader-side PID-file path binding and writer-side post-rename inode verification are committed in 4528ca9bad128811ce4b11dea27176cb703fa6f0 and 1d329fb200ea8ff3d35f8090d832d9594e129431 respectively.
-- Process lifecycle run #48160946637 on 25b54374388b804c7b1d45b4f88675f29c42dd8e reached the shared PID-file compile step and failed there: process_pidfile_read_identity() used saved_errno in its new second-read error path without declaring it. Correct by adding a local int saved_errno; no behavioral change.
-- 1d329fb XY-C1 #48161199989 and Process lifecycle #48161199938 were in progress at last poll. It inherited that compile defect and will be superseded by this fix. Other 1d actions (detect_link, VPN, HTTPD, select, LLTD, watchdog, etc.) were queued/in progress; exact results still need inspection.
-- No L3 claim: XY-C1 Build/TRX/artifact on a single SHA is required. Physical-router L4 remains NOT VERIFIED.
+- Live main before checker branch-order correction: 1dc3fc978aaa71f11a66b789dd4ea398f2704fdc; frozen backup backup/pre-plugin-overhaul-2026-11-14 remains immutable at 72f4f157a084f8184b9597ca5bf334b8080e5807.
+- Shared PID-file read hardening in 4528ca9bad128811ce4b11dea27176cb703fa6f0 validates the descriptor against lstat(path) before parse and after procfs revalidates PID/start-time. Writer hardening in 1d329fb200ea8ff3d35f8090d832d9594e129431 captures fstat before close and validates post-rename path identity before reporting success.
+- GNU89 compile error in process_pidfile_read_identity() (missing local saved_errno) was corrected in 1dc3fc978aaa71f11a66b789dd4ea398f2704fdc.
+- Another checker-only issue was identified before the next process run: read/write source-order assertions used the first close(fd) in the function body, which belongs to an earlier error-cleanup branch. The contract must anchor the successful close statement after the lstat/fstat operation. This slice anchors those operations explicitly.
+- 1dc3fc XY-C1 #48161199989 in progress; AI handoff #48161200121 PASS. Process lifecycle run #48161199938 was cancelled by the next push before completing; latest exact-head comprehensive Process run for current source needed.
+- 4528/1d targeted runs have watchdog #48160748451 PASS, but other results must be evaluated on exact SHA. d851 XY-C1 #48160182785 remained in progress at last poll with Build XY-C1 active; TRX/artifact pending.
+- Physical-router L4 remains NOT VERIFIED.
 
-## Active task — Fix GNU89 compile error in PID-file reader
+## Active task — Make PID-file source-order contracts path-sensitive
 
-- Base main: 1d329fb200ea8ff3d35f8090d832d9594e129431; resulting checkpoint: THIS COMMIT.
-- Declare the saved errno local used when the second PID-file read fails, preserving the fail-closed behavior and the original errno.
-- Next: inspect exact-head Process lifecycle and XY-C1 Actions for THIS COMMIT; compile the shared PID-file test and check subsequent failures. No L3/L4 claim until verified.
+- Base main: 1dc3fc978aaa71f11a66b789dd4ea398f2704fdc; resulting checkpoint: THIS COMMIT.
+- The read contract now finds the successful close after lstat; the write contract finds the successful close after fstat, then rename and lstat. Earlier cleanup closes remain allowed.
+- Next: inspect exact-head Process lifecycle and XY-C1 Actions for THIS COMMIT, confirm GNU89/ASan/UBSan PID-file compile passes, and fix any remaining actual failure. No L3 until same-SHA Build/TRX/artifact pass.
+- No L4 claim.
 
 ## Verification boundary
 
-- 25b54374388b804c7b1d45b4f88675f29c42dd8e: Process lifecycle #48160946637 FAILED at step 19, compiling process_pidfile.c; exact error: saved_errno undeclared in process_pidfile_read_identity().
-- 1d329fb200ea8ff3d35f8090d832d9594e129431: writer-side fstat/rename/lstat postcondition added; its exact Process lifecycle run had not completed before the compile error was identified.
-- The declaration fix is new in THIS COMMIT. Exact-head Actions pending.
+- 25b54374388b804c7b1d45b4f88675f29c42dd8e: Process lifecycle #48160946637 FAILED at PID-file compile due to undeclared saved_errno; fixed in 1dc3fc9.
+- 1dc3fc978aaa71f11a66b789dd4ea398f2704fdc: added process_pidfile_write() post-rename inode verification and the saved_errno declaration; exact-head Actions pending/cancelled by following push.
+- This commit changes only source checker and continuity records; exact-head checks pending.
 - No firmware L3 or physical-router L4 claim.
 
 ## Current BusyBox pkill generation-fence checker correction
