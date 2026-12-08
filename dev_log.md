@@ -1,3 +1,10 @@
+## 2026-12-07 — Record exact-head NFS consumer checks and XY-C1 state
+
+- Exact main `3da4c7557d6dd9becc126668d64573c48e2430e9`: NFS #47958536799, HTTPD #47958934769, USB storage #47958934980, AI handoff #47958934968, workflow-size #47958934858, storage syntax #47958935118, MiniUPnP UDP/NFQUEUE/select and 802.1x all passed.
+- XY-C1 #47956529551 completed Build, TRX verification and artifact upload for source `e90a47a985f7c3e9250cf65115261c5d269c528d`; this verifies L3 for the Samba/Optware production tree.
+- XY-C1 #47958256580 for NFS production source `954c35bfd51099067c8f4f97dd43e7aa0d3a6e8d` passed all host gates and was in Build XY-C1 at last poll. TRX/artifact remain pending; NFS L3 is not claimed. Physical L4 remains unverified.
+
+---
 ## 2026-12-07 — Align NFS restart caller contracts with errno capture
 
 - The NFS source change now stores `stop_nfsd_locked()` into `status` before branching, so it can snapshot the primary errno before log/unlock cleanup. Exact NFS run #47958536799 on `8a86791107dd08863dc1645a3f9d926d05f6e3e3` passed all shell, GNU89 IPv4/IPv6, service-wait and source-order checks.
