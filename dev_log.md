@@ -1,3 +1,14 @@
+## 2026-12-08 — Fail closed on BusyBox task-directory opens and release SELinux context
+
+- Base main: `8708ac7e4860cbb00b8a5487af1246ba3bc00fdd`; resulting commit: THIS COMMIT.
+- Exact-head validation for the prior optional status/exe/smaps slice: BusyBox host regression #48047479965 PASS; process-lifecycle inventory #48047479971 PASS; HTTPD #48047480383, USB #48047480025, NVRAM #48047479950, AI docs #48047480135, MiniUPnP select/NFQUEUE/UDP #48047480072/#48047479952/#48047480009 and 802.1x #48047480012 PASS. Process-lifecycle umbrella #48047480040 and XY-C1 cross-build #48047479984 remained in progress at last check.
+- `PSSCAN_TASKS` previously ignored every failure to open `/proc/PID/task`, so EACCES/EIO could produce a partial thread list. It now skips only ENOENT/ESRCH disappearance and tears down the scan on all other errors.
+- The process iterator reuses its SELinux context pointer across PIDs; the prior code overwrote/leaked old contexts or nulled them without freeing on lookup failure. It now frees and resets the context before each lookup, preserving the documented NULL-on-unavailable-label behavior.
+- Added source-checker assertions for task directory error handling and context pointer lifetime. No local compiler or target firmware/router validation; exact-head Actions pending.
+- Next: verify exact-head checks, then audit nullable/partial-result handling and early-stop semantics in all procps_scan callers.
+
+---
+
 ## 2026-12-08 — Fail closed on optional BusyBox procps metadata reads
 
 - Base main: `48a04472c666028c1226a020b00462bdbb605ff2`; resulting commit: THIS COMMIT.

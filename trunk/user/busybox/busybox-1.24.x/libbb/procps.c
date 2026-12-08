@@ -360,8 +360,13 @@ procps_status_t* FAST_FUNC procps_scan(procps_status_t* sp, int flags)
 			 * there will be /proc/PID/task/PID (same PID!),
 			 * so just go ahead and dive into /proc/PID/task. */
 			sprintf(filename, "/proc/%u/task", pid);
-			/* Note: if opendir fails, we just go to next /proc/XXX */
 			sp->task_dir = opendir(filename);
+			if (!sp->task_dir) {
+				int task_error = errno ? errno : EIO;
+				if (procps_scan_error_is_gone(task_error))
+					continue; /* the process disappeared before its task dir opened */
+				return procps_scan_fail(sp, task_error);
+			}
 			sp->main_thread_pid = pid;
 			continue;
 		}
@@ -380,6 +385,8 @@ procps_status_t* FAST_FUNC procps_scan(procps_status_t* sp, int flags)
 
 #if ENABLE_SELINUX
 		if (flags & PSSCAN_CONTEXT) {
+			free(sp->context);
+			sp->context = NULL;
 			if (getpidcon(sp->pid, &sp->context) < 0)
 				sp->context = NULL;
 		}

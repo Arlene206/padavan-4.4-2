@@ -115,6 +115,23 @@ require("procps_scan_error_is_gone" in io_header and
         "!procps_scan_error_is_gone(EINTR)" in io_test,
         "host regression must allow only ENOENT/ESRCH process disappearance")
 
+task_start = scan_body.index("if ((flags & PSSCAN_TASKS) && !sp->task_dir)")
+task_end = scan_body.index("#endif", task_start)
+task_scan = scan_body[task_start:task_end]
+require("sp->task_dir = opendir(filename);" in task_scan and
+        "if (!sp->task_dir)" in task_scan and
+        "procps_scan_error_is_gone(task_error)" in task_scan and
+        "return procps_scan_fail(sp, task_error);" in task_scan,
+        "thread enumeration must fail closed on task-directory permission/I/O errors")
+
+context_start = scan_body.index("if (flags & PSSCAN_CONTEXT)")
+context_end = scan_body.index("#endif", context_start)
+context_scan = scan_body[context_start:context_end]
+require(context_scan.index("free(sp->context);") <
+        context_scan.index("getpidcon(sp->pid, &sp->context)") and
+        "sp->context = NULL;" in context_scan,
+        "the reusable process iterator must release its previous SELinux context before lookup")
+
 smaps_start = source.index("int FAST_FUNC procps_read_smaps(")
 smaps_end = source.index(chr(10) + "void BUG_comm_size", smaps_start)
 smaps_reader = source[smaps_start:smaps_end]
