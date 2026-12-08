@@ -44,33 +44,51 @@ start = body(services, "start_lltd_unlocked(void)")
 compact = "".join(start.split())
 for marker in (
     'service_nvram_match_status("lltd_enable","1",0,&enabled);',
-    "if(config_status!=0)returnconfig_status;", "if(!enabled)return0;",
-    'optional_daemon_start_status("lld2d","lld2d")', 'eval("/bin/lld2d",IFNAME_BR)',
+    "if(config_status!=0)returnconfig_status;",
+    "if(!enabled)return0;",
+    "returnstart_lltd_enabled_unlocked();",
+):
+    assert marker in compact, marker
+assert "optional_daemon_start_status(" not in compact
+
+start_impl = body(services, "start_lltd_enabled_unlocked(void)")
+compact_impl = "".join(start_impl.split())
+for marker in (
+    'optional_daemon_start_status("lld2d","lld2d")',
+    'eval("/bin/lld2d",IFNAME_BR)',
     'snprintf(pidfile_path,sizeof(pidfile_path),"/var/run/lld2d-%s.pid",IFNAME_BR)',
     'process_pidfile_read_identity(pidfile_path,"lld2d",&identity)',
     "process_presence_start_postcondition(start_status,process_state)",
-    "PROCESS_PRESENCE_START_INITIAL_WAIT_SECONDS", "PROCESS_PRESENCE_START_PROBE_ATTEMPTS",
+    "PROCESS_PRESENCE_START_INITIAL_WAIT_SECONDS",
+    "PROCESS_PRESENCE_START_PROBE_ATTEMPTS",
     "PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS",
     'optional_daemon_rollback_failed_start("lld2d",-1,ETIMEDOUT)',
 ):
-    assert marker in compact, marker
+    assert marker in compact_impl, marker
 positions = [
-    compact.index('optional_daemon_start_status("lld2d","lld2d")'),
-    compact.index("if(!already_running)"),
-    compact.index('eval("/bin/lld2d",IFNAME_BR)'),
-    compact.index('service_start_probe_wait("LLTD",PROCESS_PRESENCE_START_INITIAL_WAIT_SECONDS)'),
-    compact.index("for(attempt=0;attempt<PROCESS_PRESENCE_START_PROBE_ATTEMPTS;attempt++)"),
-    compact.index('process_pidfile_read_identity(pidfile_path,"lld2d",&identity)'),
-    compact.index("process_presence_start_postcondition(start_status,process_state)"),
+    compact_impl.index('optional_daemon_start_status("lld2d","lld2d")'),
+    compact_impl.index("if(!already_running)"),
+    compact_impl.index('eval("/bin/lld2d",IFNAME_BR)'),
+    compact_impl.index('service_start_probe_wait("LLTD",PROCESS_PRESENCE_START_INITIAL_WAIT_SECONDS)'),
+    compact_impl.index("for(attempt=0;attempt<PROCESS_PRESENCE_START_PROBE_ATTEMPTS;attempt++)"),
+    compact_impl.index('process_pidfile_read_identity(pidfile_path,"lld2d",&identity)'),
+    compact_impl.index("process_presence_start_postcondition(start_status,process_state)"),
 ]
 assert positions == sorted(positions)
 
 stop = body(services, "stop_lltd_unlocked(void)")
 assert "return kill_services(svcs, 2, 1);" in stop
 restart = body(services, "restart_lltd_unlocked(void)")
-assert "stop_lltd_unlocked()" in restart and "return stop_status;" in restart
-assert "return start_lltd_unlocked();" in restart
-assert "stop_lltd()" not in restart and "start_lltd()" not in restart
+compact_restart = "".join(restart.split())
+config_read = compact_restart.index('service_nvram_match_status("lltd_enable","1",0,&enabled);')
+config_error = compact_restart.index("if(config_status!=0)returnconfig_status;")
+stop_call = compact_restart.index("stop_lltd_unlocked()")
+stop_error = compact_restart.index("if(stop_status!=0)returnstop_status;")
+disabled = compact_restart.index("if(!enabled)return0;")
+start_call = compact_restart.index("returnstart_lltd_enabled_unlocked();")
+assert config_read < config_error < stop_call < stop_error < disabled < start_call
+assert "start_lltd_unlocked()" not in compact_restart
+assert "stop_lltd()" not in compact_restart
 
 finish = body(services, "lltd_lifecycle_lock_finish(")
 assert "lltd_lifecycle_lock_release(lock_fd)" in finish

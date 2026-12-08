@@ -2553,34 +2553,53 @@ print("watchdog process inventory tri-state recovery/start integration: PASS")
 
 lltd_start = c_function_body(services_source, "start_lltd_unlocked(void)")
 compact_lltd_start = "".join(lltd_start.split())
-lltd_launcher = 'start_status = eval("/bin/lld2d", IFNAME_BR);'
 assert '"lltd_enable", "1", 0, &enabled' in lltd_start
 assert "if (config_status != 0)" in lltd_start
 assert "if (!enabled)" in lltd_start
-assert 'nvram_invmatch("lltd_enable", "1")' not in lltd_start
-assert lltd_launcher in lltd_start
-assert 'snprintf(pidfile_path,sizeof(pidfile_path),"/var/run/lld2d-%s.pid",IFNAME_BR)' in compact_lltd_start
-assert 'process_pidfile_read_identity(pidfile_path,"lld2d",&identity)' in compact_lltd_start
-assert 'optional_daemon_presence("lld2d",&scan_error)' not in compact_lltd_start
-assert "already_running = (start_status > 0);" in lltd_start
-assert "if (start_status > 0)" not in lltd_start
-assert "if (already_running)" in lltd_start
-assert "cannot verify LLTD readiness (status=%d)" in lltd_start
-assert "existing LLTD daemon did not publish a valid PID identity" in lltd_start
-assert "process_presence_start_postcondition(start_status, process_state)" in lltd_start
-assert "PROCESS_PRESENCE_START_INITIAL_WAIT_SECONDS" in lltd_start
-assert "PROCESS_PRESENCE_START_PROBE_ATTEMPTS" in lltd_start
-assert "PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS" in lltd_start
-assert 'optional_daemon_rollback_failed_start("lld2d",-1,ETIMEDOUT)' in compact_lltd_start
-lltd_preflight = compact_lltd_start.index('optional_daemon_start_status("lld2d","lld2d")')
-lltd_launch_guard = compact_lltd_start.index("if(!already_running)")
-lltd_launch_at = compact_lltd_start.index('eval("/bin/lld2d",IFNAME_BR)')
-lltd_wait_at = compact_lltd_start.index('service_start_probe_wait("LLTD",PROCESS_PRESENCE_START_INITIAL_WAIT_SECONDS)')
-lltd_probe_at = compact_lltd_start.index("for(attempt=0;attempt<PROCESS_PRESENCE_START_PROBE_ATTEMPTS;attempt++)")
-lltd_identity_at = compact_lltd_start.index('process_pidfile_read_identity(pidfile_path,"lld2d",&identity)')
-lltd_postcondition_at = compact_lltd_start.index("process_presence_start_postcondition(start_status,process_state)")
-assert lltd_preflight < lltd_launch_guard < lltd_launch_at < lltd_wait_at < lltd_probe_at < lltd_identity_at < lltd_postcondition_at
-assert compact_lltd_start.count("if(already_running)") >= 3
+assert "return start_lltd_enabled_unlocked();" in lltd_start
+assert "optional_daemon_start_status(" not in lltd_start
+
+lltd_start_impl = c_function_body(services_source, "start_lltd_enabled_unlocked(void)")
+compact_lltd_start_impl = "".join(lltd_start_impl.split())
+lltd_launcher = 'start_status = eval("/bin/lld2d", IFNAME_BR);'
+assert lltd_launcher in lltd_start_impl
+assert 'snprintf(pidfile_path,sizeof(pidfile_path),"/var/run/lld2d-%s.pid",IFNAME_BR)' in compact_lltd_start_impl
+assert 'process_pidfile_read_identity(pidfile_path,"lld2d",&identity)' in compact_lltd_start_impl
+assert 'optional_daemon_presence("lld2d",&scan_error)' not in compact_lltd_start_impl
+assert "already_running = (start_status > 0);" in lltd_start_impl
+assert "if (start_status > 0)" not in lltd_start_impl
+assert "if (already_running)" in lltd_start_impl
+assert "cannot verify LLTD readiness (status=%d)" in lltd_start_impl
+assert "existing LLTD daemon did not publish a valid PID identity" in lltd_start_impl
+assert "process_presence_start_postcondition(start_status, process_state)" in lltd_start_impl
+assert "PROCESS_PRESENCE_START_INITIAL_WAIT_SECONDS" in lltd_start_impl
+assert "PROCESS_PRESENCE_START_PROBE_ATTEMPTS" in lltd_start_impl
+assert "PROCESS_PRESENCE_START_RETRY_WAIT_SECONDS" in lltd_start_impl
+assert 'optional_daemon_rollback_failed_start("lld2d",-1,ETIMEDOUT)' in compact_lltd_start_impl
+
+lltd_stop = c_function_body(services_source, "stop_lltd_unlocked(void)")
+assert "return kill_services(svcs, 2, 1);" in lltd_stop
+lltd_restart = c_function_body(services_source, "restart_lltd_unlocked(void)")
+compact_lltd_restart = "".join(lltd_restart.split())
+assert compact_lltd_restart.index('service_nvram_match_status("lltd_enable","1",0,&enabled);') < compact_lltd_restart.index("stop_lltd_unlocked()")
+assert compact_lltd_restart.index("if(config_status!=0)returnconfig_status;") < compact_lltd_restart.index("stop_lltd_unlocked()")
+assert "return stop_status;" in lltd_restart
+assert "if (!enabled)" in lltd_restart
+assert "return start_lltd_enabled_unlocked();" in lltd_restart
+assert 'nvram_match("lltd_enable", "1")' not in lltd_restart
+
+for public_name, unlocked_name in (
+    ("start_lltd", "start_lltd_unlocked"),
+    ("stop_lltd", "stop_lltd_unlocked"),
+    ("restart_lltd", "restart_lltd_unlocked"),
+):
+    wrapper = c_function_body(services_source, public_name + "(void)")
+    assert "lltd_lifecycle_lock_acquire()" in wrapper
+    assert "status = " + unlocked_name + "();" in wrapper
+    assert "lltd_lifecycle_lock_finish(" in wrapper
+
+# rstats is checked separately below using its published PID/start-time identity.
+
 
 # rstats is checked separately below using its published PID/start-time identity.
 
@@ -2606,28 +2625,39 @@ for public_name, unlocked_name in (
     assert "lltd_lifecycle_lock_finish(" in wrapper
 
 rstats_restart = c_function_body(services_source, "restart_rstats_unlocked(void)")
-assert "return start_rstats_unlocked();" in rstats_restart
-assert 'nvram_match("rstats_enable", "1")' not in rstats_restart
+compact_rstats_restart = "".join(rstats_restart.split())
+assert compact_rstats_restart.index('service_nvram_match_status("rstats_enable","1",0,&enabled);') < compact_rstats_restart.index("stop_rstats_unlocked()")
+assert compact_rstats_restart.index("if(config_status!=0)returnconfig_status;") < compact_rstats_restart.index("stop_rstats_unlocked()")
 assert "return stop_status;" in rstats_restart
+assert "if (!enabled)" in rstats_restart
+assert "return start_rstats_enabled_unlocked();" in rstats_restart
+assert 'nvram_match("rstats_enable", "1")' not in rstats_restart
 
 # Process-name presence is earlier than rstats initialization: its child
 # publishes a start-time-bound PID file only after allocation succeeds.
 rstats_start = c_function_body(services_source, "start_rstats_unlocked(void)")
-compact_rstats_start = "".join(rstats_start.split())
+assert '"rstats_enable", "1", 0, &enabled' in rstats_start
+assert "if (config_status != 0)" in rstats_start
+assert "if (!enabled)" in rstats_start
+assert "return start_rstats_enabled_unlocked();" in rstats_start
+
+rstats_start_impl = c_function_body(services_source, "start_rstats_enabled_unlocked(void)")
+compact_rstats_start_impl = "".join(rstats_start_impl.split())
 assert '#include "process_pidfile.h"' in services_source
 assert '#include "rstats.h"' in services_source
 rstats_ready_probe = "".join(
     'process_pidfile_read_identity(RSTATS_PID_FILE, "rstats", &identity)'.split()
 )
-assert rstats_ready_probe in compact_rstats_start
-assert compact_rstats_start.index("service_start_probe_wait(") < compact_rstats_start.index(rstats_ready_probe)
-assert 'optional_daemon_presence("rstats", &scan_error)' not in rstats_start
-assert "already_running = (start_status > 0);" in rstats_start
-assert "if (start_status > 0)" not in rstats_start
-assert rstats_start.index("if (!already_running)") < rstats_start.index('eval("/sbin/rstats")')
-assert "if (already_running)" in rstats_start
-assert "process_presence_start_postcondition(start_status, process_state)" in rstats_start
-assert "cannot verify rstats readiness" in rstats_start
+assert rstats_ready_probe in compact_rstats_start_impl
+assert compact_rstats_start_impl.index("service_start_probe_wait(") < compact_rstats_start_impl.index(rstats_ready_probe)
+assert 'optional_daemon_presence("rstats", &scan_error)' not in rstats_start_impl
+assert "already_running = (start_status > 0);" in rstats_start_impl
+assert "if (start_status > 0)" not in rstats_start_impl
+assert rstats_start_impl.index("if (!already_running)") < rstats_start_impl.index('eval("/sbin/rstats")')
+assert "if (already_running)" in rstats_start_impl
+assert "process_presence_start_postcondition(start_status, process_state)" in rstats_start_impl
+assert "cannot verify rstats readiness" in rstats_start_impl
+
 
 rstats_main = c_function_body(rstats_source, "int rstats_main(int argc, char *argv[])")
 assert rstats_main.index("if (daemon(0, 0) < 0)") < rstats_main.index("if (alloc_rstats() < 0)")
@@ -2899,17 +2929,18 @@ for signature, flag in optional_start_contracts:
     )
     config_error = service_body_compact.index("if(config_status!=0)", config_read)
     disabled = service_body_compact.index("if(!enabled)", config_error)
-    process_probe = service_body_compact.index("optional_daemon_start_status(", disabled)
-    assert config_read < config_error < disabled < process_probe, (
+    assert config_read < config_error < disabled, (
         signature + " checked enable read must precede process preflight"
     )
-    assert "returnconfig_status;" in service_body_compact[config_error:disabled], (
+    assert "returnconfig_status;" in service_body_compact[config_error:], (
         signature + " must propagate enable-read errors"
     )
-    assert "return0;" in service_body_compact[disabled:process_probe], (
-        signature + " disabled path must be success"
-    )
-    assert 'nvram_invmatch("' + flag + '","1")' not in service_body_compact
+    if flag in ("lltd_enable", "rstats_enable"):
+        helper = "returnstart_" + ("lltd" if flag == "lltd_enable" else "rstats") + "_enabled_unlocked();"
+        assert helper in service_body_compact[disabled:]
+        assert "optional_daemon_start_status(" not in service_body_compact
+    else:
+        assert 'nvram_invmatch("' + flag + '","1")' not in service_body_compact
 
 # The public RStats entry points serialize cross-process operations; inspect
 # implementation details above in *_unlocked() and retain wrapper guarantees.

@@ -3054,22 +3054,11 @@ stop_rstats_unlocked(void)
 }
 
 static int
-start_rstats_unlocked(void)
+start_rstats_enabled_unlocked(void)
 {
 	int start_status, attempt, start_errno, already_running;
 	enum process_presence process_state;
 	struct process_identity identity;
-
-	{
-		int enabled = 0;
-		int config_status = service_nvram_match_status(
-			"rstats_enable", "1", 0, &enabled);
-
-		if (config_status != 0)
-			return config_status;
-		if (!enabled)
-			return 0;
-	}
 
 	start_status = optional_daemon_start_status("rstats", "rstats");
 	if (start_status < 0)
@@ -3146,6 +3135,20 @@ start_rstats_unlocked(void)
 
 
 static int
+start_rstats_unlocked(void)
+{
+	int enabled = 0;
+	int config_status = service_nvram_match_status(
+		"rstats_enable", "1", 0, &enabled);
+
+	if (config_status != 0)
+		return config_status;
+	if (!enabled)
+		return 0;
+	return start_rstats_enabled_unlocked();
+}
+
+static int
 rstats_lifecycle_lock_finish(int lock_fd, int status, const char *operation)
 {
 	int saved_errno = status > 0 ? status : errno;
@@ -3206,11 +3209,20 @@ start_rstats(void)
 static int
 restart_rstats_unlocked(void)
 {
-	int stop_status = stop_rstats_unlocked();
+	int enabled = 0, config_status, stop_status;
 
+	/* Read restart policy before stopping the last known-good daemon. */
+	config_status = service_nvram_match_status(
+		"rstats_enable", "1", 0, &enabled);
+	if (config_status != 0)
+		return config_status;
+
+	stop_status = stop_rstats_unlocked();
 	if (stop_status != 0)
 		return stop_status;
-	return start_rstats_unlocked();
+	if (!enabled)
+		return 0;
+	return start_rstats_enabled_unlocked();
 }
 
 int
@@ -3233,24 +3245,13 @@ restart_rstats(void)
 }
 
 static int
-start_lltd_unlocked(void)
+start_lltd_enabled_unlocked(void)
 {
 	int start_status, attempt, start_errno, already_running;
 	int pidfile_status;
 	enum process_presence process_state;
 	struct process_identity identity;
 	char pidfile_path[80];
-
-	{
-		int enabled = 0;
-		int config_status = service_nvram_match_status(
-			"lltd_enable", "1", 0, &enabled);
-
-		if (config_status != 0)
-			return config_status;
-		if (!enabled)
-			return 0;
-	}
 
 	/* Keep this path identical to lldt_pidfile_format_path("lld2d", IFNAME_BR). */
 	pidfile_status = snprintf(pidfile_path, sizeof(pidfile_path),
@@ -3338,6 +3339,20 @@ start_lltd_unlocked(void)
 }
 
 static int
+start_lltd_unlocked(void)
+{
+	int enabled = 0;
+	int config_status = service_nvram_match_status(
+		"lltd_enable", "1", 0, &enabled);
+
+	if (config_status != 0)
+		return config_status;
+	if (!enabled)
+		return 0;
+	return start_lltd_enabled_unlocked();
+}
+
+static int
 stop_lltd_unlocked(void)
 {
 	char* svcs[] = { "lld2d", NULL };
@@ -3347,11 +3362,20 @@ stop_lltd_unlocked(void)
 static int
 restart_lltd_unlocked(void)
 {
-	int stop_status = stop_lltd_unlocked();
+	int enabled = 0, config_status, stop_status;
 
+	/* Preserve the current daemon when the enable setting cannot be read. */
+	config_status = service_nvram_match_status(
+		"lltd_enable", "1", 0, &enabled);
+	if (config_status != 0)
+		return config_status;
+
+	stop_status = stop_lltd_unlocked();
 	if (stop_status != 0)
 		return stop_status;
-	return start_lltd_unlocked();
+	if (!enabled)
+		return 0;
+	return start_lltd_enabled_unlocked();
 }
 
 
