@@ -1694,16 +1694,16 @@ main(void)
 	assert(transaction_status == 0 && rollback_status == 0);
 	assert(strcmp(fake.events, "dP") == 0);
 
-	/* Replacing a direct default route with a unicast Router option first
-	 * withdraws the previous 0.0.0.0 route, then installs the new gateway.
-	 * The LAN route-owner cleanup also removes its manifest reference. */
+	/* The bound helper adds the replacement unicast gateway. The old
+	 * 0.0.0.0 direct default is withdrawn by the LAN route-owner manifest
+	 * cleanup, not by the Router-option gateway helper. */
 	memset(&fake, 0, sizeof(fake));
 	transaction_status = dhcp_lease_bound_apply(
 		"192.0.2.10", "255.255.255.0", "0.0.0.0",
 		"192.0.2.10", "255.255.255.0", "192.0.2.1",
 		0, 0, 1, &dhcp_bound_fake_ops, &fake, &rollback_status);
 	assert(transaction_status == 0 && rollback_status == 0);
-	assert(strcmp(fake.events, "dAP") == 0);
+	assert(strcmp(fake.events, "aP") == 0);
 
 	memset(&fake, 0, sizeof(fake));
 	fake.add_old_status = EEXIST;
