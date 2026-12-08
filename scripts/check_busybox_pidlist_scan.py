@@ -266,12 +266,21 @@ require("test_timeout_parent_reuse_before_signal_is_skipped" in TEST and
         "timeout regression must cover late PID reuse and strict start_time argument parsing")
 
 
-se_scan = SESTATUS.index("find_pid_by_name(bb_basename(pc[i]))")
-se_guard = SESTATUS.index("if (!pidList)", se_scan)
-se_use = SESTATUS.index("if (pidList[0] > 0", se_guard)
-require(se_scan < se_guard < se_use and
-        'bb_perror_msg("can\'t scan process list for %s", pc[i])' in SESTATUS,
-        "sestatus must report and skip an incomplete process list")
+se_verbose = body(SESTATUS, "static int display_verbose(void)")
+se_scan = se_verbose.index("find_pid_by_name(bb_basename(pc[i]))")
+se_guard = se_verbose.index("if (!pidList)", se_scan)
+se_mark_error = se_verbose.index("scan_failed = 1;", se_guard)
+se_use = se_verbose.index("if (pidList[0] > 0", se_mark_error)
+se_result = se_verbose.index("return scan_failed;", se_use)
+require(se_scan < se_guard < se_mark_error < se_use < se_result and
+        'bb_perror_msg("can\'t scan process list for %s", pc[i])' in se_verbose,
+        "sestatus must report incomplete process scans and preserve a failure result while continuing other entries")
+se_main = body(SESTATUS, "int sestatus_main(")
+se_verbose_call = se_main.index("display_verbose()")
+se_failure = se_main.index("return 1;", se_verbose_call)
+se_success = se_main.index("return 0;", se_failure)
+require(se_verbose_call < se_failure < se_success,
+        "sestatus -v must return failure after any incomplete process scan")
 
 for token in (
     "PROCPS_PIDLIST_SCAN_ERROR = -1",

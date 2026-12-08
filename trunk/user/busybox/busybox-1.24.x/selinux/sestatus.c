@@ -80,12 +80,12 @@ static void read_config(char **pc, int npc, char **fc, int nfc)
 	config_close(parser);
 }
 
-static void display_verbose(void)
+static int display_verbose(void)
 {
 	security_context_t con, _con;
 	char *fc[50], *pc[50], *cterm;
 	pid_t *pidList;
-	int i;
+	int i, scan_failed = 0;
 
 	read_config(pc, ARRAY_SIZE(pc), fc, ARRAY_SIZE(fc));
 
@@ -110,6 +110,7 @@ static void display_verbose(void)
 		pidList = find_pid_by_name(bb_basename(pc[i]));
 		if (!pidList) {
 			bb_perror_msg("can't scan process list for %s", pc[i]);
+			scan_failed = 1;
 			continue;
 		}
 		if (pidList[0] > 0 && getpidcon(pidList[0], &con) == 0) {
@@ -152,6 +153,7 @@ static void display_verbose(void)
 		if (ENABLE_FEATURE_CLEAN_UP)
 			freecon(con);
 	}
+	return scan_failed;
 }
 
 int sestatus_main(int argc, char **argv) MAIN_EXTERNALLY_VISIBLE;
@@ -205,8 +207,8 @@ int sestatus_main(int argc UNUSED_PARAM, char **argv)
 
 	if (opts & OPT_BOOLEAN)
 		display_boolean();
-	if (opts & OPT_VERBOSE)
-		display_verbose();
+	if (opts & OPT_VERBOSE && display_verbose() != 0)
+		return 1;
 
 	return 0;
 
