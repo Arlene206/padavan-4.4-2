@@ -1,3 +1,11 @@
+## 2026-12-07 — Correct DHCPv6 startup readiness source-contract boundaries
+
+- Exact WAN DHCP callback run #47720266480 on `fed9ca408edae62aa60c668694d2e03575e739a6` passed the DHCPv6 callback-generation GNU89/ASan/UBSan regression and preceding source checks, then failed only the static start-readiness assertion. The checker selected the inner postcondition `if (start_status != 0)` as the outer recovery gate and searched the wrong interval for `client_stop_required = 1`.
+- Corrected the checker to identify the nested readiness-failure branch, its stop-required assignment, and the subsequent outer recovery gate independently. No production C code changed; exact-head WAN DHCP rerun is required.
+- The DHCPv6 daemon-readiness production source passed XY-C1 #47720266545 on `fed9ca408edae62aa60c668694d2e03575e739a6`. NFS production source `954c35bfd51099067c8f4f97dd43e7aa0d3a6e8d` has passed exact XY-C1 #47958256580, including Build XY-C1, TRX verification and artifact upload. NFS L3 is verified; physical-router L4 remains unverified.
+
+---
+
 ## 2026-12-07 — Record exact-head NFS consumer checks and XY-C1 state
 
 - Exact main `3da4c7557d6dd9becc126668d64573c48e2430e9`: NFS #47958536799, HTTPD #47958934769, USB storage #47958934980, AI handoff #47958934968, workflow-size #47958934858, storage syntax #47958935118, MiniUPnP UDP/NFQUEUE/select and 802.1x all passed.
@@ -8,8 +16,8 @@
 ## 2026-12-07 — Align NFS restart caller contracts with errno capture
 
 - The NFS source change now stores `stop_nfsd_locked()` into `status` before branching, so it can snapshot the primary errno before log/unlock cleanup. Exact NFS run #47958536799 on `8a86791107dd08863dc1645a3f9d926d05f6e3e3` passed all shell, GNU89 IPv4/IPv6, service-wait and source-order checks.
-- Two pre-existing caller-graph gates still searched for the former inline `if (stop_nfsd_locked() != 0)` spelling: HTTPD storage mount inventory and USB storage whole-caller graph. Exact runs #47958536295 and #47958256661 failed only at these stale source-shape assumptions (`ValueError: substring not found`). Updated both to anchor the new assignment while preserving the ordering assertion. Exact reruns required.
-- XY-C1 run #47958256580 for NFS source SHA `954c35bfd51099067c8f4f97dd43e7aa0d3a6e8d` was still in progress at the last check; L3 for the NFS change remains unverified. The earlier XY-C1 #47956529551 passed Build/TRX/artifact for the separate Samba/Optware source tree `e90a47a985f7c3e9250cf65115261c5d269c528d`.
+- Two pre-existing caller-graph gates still searched for the former inline `if (stop_nfsd_locked() != 0)` spelling. The static assertions now anchor the captured-status assignment while preserving ordering; exact HTTPD #47958934769 and USB storage #47958934980 on `3da4c75` passed all steps.
+- XY-C1 #47958256580 on exact NFS source SHA `954c35bfd51099067c8f4f97dd43e7aa0d3a6e8d` completed Build XY-C1, TRX verification and artifact upload successfully. L3 is verified for the NFS source fix. The earlier XY-C1 #47956529551 passed Build/TRX/artifact for the separate Samba/Optware source tree `e90a47a985f7c3e9250cf65115261c5d269c528d`.
 - Physical-router L4 remains NOT VERIFIED.
 
 ---

@@ -47,12 +47,14 @@ generation = body.index("dhcp6c_callback_session_advance(session_fd, &generation
 launch = body.index('launch_status = eval("/sbin/dhcp6c", "-D", "LL", wan_ifname)', generation)
 env_cleanup = body.index("dhcp6c_callback_environment_clear(", launch)
 readiness = body.index("start_status = dhcp6c_start_postcondition();", env_cleanup)
-failure_gate = body.index("if (start_status != 0)", readiness)
+readiness_failure = body.index("if (start_status != 0)", readiness)
+stop_required = body.index("client_stop_required = 1;", readiness_failure)
+failure_gate = body.index("if (start_status != 0)", stop_required)
 invalidate = body.index("dhcp6c_callback_session_advance(session_fd, &generation)", failure_gate)
 rollback = body.index("dhcp6c_start_failure_recover(", failure_gate)
 unlock = body.index("unlock_status = dhcp6c_callback_session_unlock(session_fd);", failure_gate)
-assert lock < scan < release < decision < generation < launch < env_cleanup < readiness < failure_gate < invalidate < rollback < unlock
-assert "client_stop_required = 1;" in body[failure_gate:invalidate]
+assert lock < scan < release < decision < generation < launch < env_cleanup < readiness < readiness_failure < stop_required < failure_gate < invalidate < rollback < unlock
+assert "saved_errno = errno > 0 ? errno :" in body[readiness_failure:failure_gate]
 assert "client_final_presence != PROCESS_PRESENCE_ABSENT" in body[rollback:unlock]
 assert "*client_started = dhcp6c_callback_start_owns_client( launch_status, 0, 0);" in " ".join(body.split())
 body_compact = " ".join(body.split())
