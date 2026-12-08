@@ -1,9 +1,15 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Latest production source: `2bbff092b08f0738770ed8df28efe5a2ce5e986d` (AP-mode LAN DHCP now resolves gateway with shared option-121/249/Router selector). WAN DHCP #47985694463 PASS on checker SHA `ecacb5e99630b23ea7fd77b3f8908ffb603e746e`; HTTPD #47985948680 PASS on checker SHA `f3015a8af38a44f04d9256159f155189531198e4`; workflow size guard #47985948783 PASS; AI handoff #47985948722 PASS. A follow-up checker scan found one remaining stale LAN Router-parser assertion in `scripts/check_dhcp_gateway_unicast.py`; corrected in the current checker-only commit, with exact-head WAN route status validation pending. Process lifecycle #47985315585 PASS; inventory #47985315647 PASS; manual LAN resolver route #47985315810 PASS. Exact XY-C1 #47985315574 on production SHA `2bbff092b08f0738770ed8df28efe5a2ce5e986d` remains IN_PROGRESS at Build; TRX/artifact pending. L3 PENDING; physical-router L4 NOT VERIFIED.
+- Latest production source before this AP-mode DHCP option-request slice: `2bbff092b08f0738770ed8df28efe5a2ce5e986d` (shared option-121/249/Router gateway selector in `udhcpc_lan_bound()`). Exact XY-C1 #47985315574 on that source SHA passed Build, TRX verification and artifact upload. Checker-only SHA `0fe823f587a1fb3859fe74e5edb2081ceac5bbde` passed WAN route #47986429135, HTTPD #47986429173 and AI handoff #47986429197. New production change adds `-O121`/`-O249` to AP-mode `start_udhcpc_lan()` so the callback receives those options; exact-head WAN DHCP, WAN route, HTTPD and XY-C1 checks are pending. Physical-router L4 remains NOT VERIFIED.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Do not modify it. Legacy PR #1 remains closed and unmerged.
 - Develop on `main` only. Create every blob and one complete Git tree before one commit; update the ref with `force:false` and an exact `expected_sha`. Concurrent sessions may move main, so refresh before every write.
+## 2026-12-07 — Request classless routes in the AP-mode LAN DHCP client
+
+- BusyBox `dhcp_optflags[]` has `OPTION_REQ` on Router option 3, but not on option 121 (`0x79`) or option 249 (`0xf9`). AP-mode `start_udhcpc_lan()` previously passed neither `-O121` nor `-O249`, so classless gateway precedence in `udhcpc_lan_bound()` was not guaranteed to see either DHCP option.
+- The launcher now explicitly requests both classless options. The LAN DHCP checker, DHCP gateway checker, WAN DHCP inline contract and HTTPD inline contract all assert these flags remain present.
+- This is production-source change on top of the last firmware-validated SHA `2bbff092b08f0738770ed8df28efe5a2ce5e986d`; exact-head Build/TRX/artifact and focused DHCP Actions must pass before updating the firmware L3 gate. Non-default LAN static-route installation remains outside this narrow change; physical-router L4 is NOT VERIFIED.
+
 ## 2026-12-08 — Update DHCP gateway-unicast checker for LAN classless precedence
 
 - `scripts/check_dhcp_gateway_unicast.py` had the last known stale caller expectation: it required direct `dhcp_lease_router_option_parse()` use in `udhcpc_lan_bound()`. The LAN callback now uses `dhcp_lease_gateway_option_select()`, so the checker now binds the callback to option-121/249 presence precedence and verifies selector execution before network mutation.
@@ -228,9 +234,9 @@ Other exact-SHA checks on `8328f8a5c234a4c4da9bea37281ede54ae34821f`: workflow f
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head WAN route operation status run triggered by the `check_dhcp_gateway_unicast.py` correction. Confirm the caller-level LAN option-121/249 assertions pass, along with the WAN gateway policy checks and compiled DHCP regression.
-2. Verify XY-C1 run #47985315574 against production SHA `2bbff092b08f0738770ed8df28efe5a2ce5e986d`: Build XY-C1, TRX verification and artifact upload must all PASS on that exact source SHA before L3 is VERIFIED. Checker/docs-only commits do not replace that firmware build.
-3. Continue the DHCP option-3/default-next-hop scan outside the RC C callbacks already inspected (the only C callback bypass found was `udhcpc_lan_bound()`, now fixed). Keep backup `backup/pre-plugin-overhaul-2026-11-14` frozen and physical-router L4 NOT VERIFIED.
+1. Inspect exact-head WAN DHCP callback, WAN route status and HTTPD Actions for the new `-O121`/`-O249` request assertions. Confirm their source contracts and compiled DHCP gateway-policy regression pass.
+2. Verify XY-C1 on the new production-source SHA: Build XY-C1, TRX verification and artifact upload must all PASS on that exact SHA before advancing firmware L3. The previous production SHA `2bbff092b08f0738770ed8df28efe5a2ce5e986d` had all three gates PASS in #47985315574.
+3. Continue the next-hop/classless-route audit, keeping the present scope distinction explicit: this fix requests options and selects the default gateway, but does not add non-default LAN static-route installation. Preserve frozen backup `backup/pre-plugin-overhaul-2026-11-14`; physical-router L4 remains NOT VERIFIED.
 
 # Cross-session execution mandate
 

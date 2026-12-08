@@ -240,6 +240,8 @@ lan_dhcp_start = c_function_body(lan, "start_udhcpc_lan(char *lan_ifname)")
 wan_dhcp_start = c_function_body(wan, "start_udhcpc_wan(char *wan_ifname, int unit, int wait_lease)")
 viptv_dhcp_start = c_function_body(wan, "start_udhcpc_viptv(char *man_ifname)")
 assert 'udhcpc_start_and_verify(dhcp_argv, "/var/run/udhcpc_lan.pid"' in compact(lan_dhcp_start)
+assert '"-O121"' in lan_dhcp_start
+assert '"-O249"' in lan_dhcp_start
 assert "udhcpc_start_and_verify(dhcp_argv, pidfile, wan_ifname, log_prefix)" in compact(wan_dhcp_start)
 assert 'udhcpc_start_and_verify(dhcp_argv, "/var/run/udhcpc_viptv.pid"' in compact(viptv_dhcp_start)
 udhcpc_helper = c_function_body(udhcpc_start_header, "udhcpc_start_and_verify(")

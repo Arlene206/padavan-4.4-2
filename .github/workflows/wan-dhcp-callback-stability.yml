@@ -503,6 +503,8 @@ jobs:
           assert "lan_udhcpc_hostname_status(" in lan_dhcp_start
           assert "lan_hostname?0:(errno>0?errno:EIO)" in lan_dhcp_start_compact
           assert "lan_hostname&&is_valid_hostname(lan_hostname)" in lan_dhcp_start_compact
+          assert '"-O121"' in lan_dhcp_start
+          assert '"-O249"' in lan_dhcp_start
           hostname_guard = lan_dhcp_start.index("if (hostname_status != 0)")
           assert hostname_guard < lan_dhcp_start.index("udhcpc_start_and_verify(")
           assert "errno = hostname_status;" in lan_dhcp_start

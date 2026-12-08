@@ -1,3 +1,12 @@
+## 2026-12-07 — Request classless routes in the AP-mode LAN DHCP client
+
+- Parent main: `0fe823f587a1fb3859fe74e5edb2081ceac5bbde`; production launcher: `trunk/user/rc/src/net_lan.c:start_udhcpc_lan()`.
+- Follow-up inspection found that BusyBox's DHCP option table marks Router option 3 as `OPTION_REQ`, but RFC3442 option 121 (`0x79`) and Microsoft option 249 (`0xf9`) have no `OPTION_REQ` flag. The AP-mode LAN launcher did not pass `-O121` or `-O249`; consequently, the new shared gateway selector could not reliably receive the classless options whose precedence it was intended to enforce.
+- Added explicit `-O121` and `-O249` requests to the AP-mode LAN `udhcpc` argv. Extended the LAN callback checker, DHCP gateway checker, WAN DHCP inline contract and HTTPD inline contract to require both request flags. No option-33 request or non-default LAN static-route installation is introduced in this bounded fix.
+- Exact-main WAN DHCP callback, WAN route status, HTTPD security, AI handoff and XY-C1 firmware Build/TRX/artifact Actions are PENDING at commit creation. The prior production source `2bbff092b08f0738770ed8df28efe5a2ce5e986d` passed XY-C1 #47985315574 Build, TRX verification and artifact upload; this new production SHA requires its own exact-head checks. Physical-router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-08 — Update DHCP gateway-unicast checker for LAN classless precedence
 
 - Parent main: `f3015a8af38a44f04d9256159f155189531198e4`. Follow-up checker review found one remaining direct-Parser expectation in `scripts/check_dhcp_gateway_unicast.py`: it still required `udhcpc_lan_bound()` to call `dhcp_lease_router_option_parse()`, even though the production callback now uses the shared RFC3442/249/Router gateway selector.

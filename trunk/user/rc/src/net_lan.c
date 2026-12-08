@@ -4091,6 +4091,8 @@ start_udhcpc_lan(char *lan_ifname)
 		"-T4",
 		"-d", /* Background after run (new patch for udhcpc) */
 		"-H", lan_hostname,
+		"-O121", /* Request RFC3442 classless static routes. */
+		"-O249", /* Request Microsoft classless static routes. */
 		NULL
 	};
 

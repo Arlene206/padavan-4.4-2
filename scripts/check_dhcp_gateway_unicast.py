@@ -56,6 +56,9 @@ def main() -> None:
     assert "dhcp_lease_ipv4_is_valid(old_gateway)" in transaction
     assert "dhcp_lease_ipv4_gateway_is_valid(new_gateway)" in transaction
 
+    lan_dhcp_start = body(LAN, "start_udhcpc_lan(char *lan_ifname)")
+    assert '"-O121"' in lan_dhcp_start
+    assert '"-O249"' in lan_dhcp_start
     lan_bound = compact(body(LAN, "udhcpc_lan_bound(char *lan_ifname, int is_renew)"))
     assert "dhcp_lease_gateway_option_select(" in lan_bound
     assert "dhcp_lease_router_option_parse(" not in lan_bound
