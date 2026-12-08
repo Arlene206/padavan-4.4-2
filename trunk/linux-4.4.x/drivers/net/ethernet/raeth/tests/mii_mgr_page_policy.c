@@ -25,9 +25,9 @@ static unsigned int fake_read(void *context, unsigned int port,
 	fake->port[index] = port;
 	fake->reg[index] = reg;
 	fake->operation[index] = 'R';
+	*value = fake->read_value;
 	if ((int)index == fake->fail_at)
 		return 0U;
-	*value = fake->read_value;
 	return 1U;
 }
 
