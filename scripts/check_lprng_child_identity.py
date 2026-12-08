@@ -11,6 +11,7 @@ PIDFILE_TEST = ROOT / "trunk/user/shared/src/tests/process_pidfile.c"
 CONTROL = ROOT / "trunk/user/LPRng/src/src/common/lpd_control.c"
 JOBS = ROOT / "trunk/user/LPRng/src/src/common/lpd_jobs.c"
 REMOVE = ROOT / "trunk/user/LPRng/src/src/common/lpd_remove.c"
+STATUS = ROOT / "trunk/user/LPRng/src/src/common/lpd_status.c"
 QUEUE_POLICY = ROOT / "trunk/user/LPRng/src/src/include/lpd_queue_owner_policy.h"
 QUEUE_TEST = ROOT / "trunk/user/LPRng/src/src/tests/lpd_queue_owner_policy.c"
 
@@ -43,6 +44,7 @@ pidfile_test = PIDFILE_TEST.read_text()
 control = CONTROL.read_text()
 jobs = JOBS.read_text()
 remove = REMOVE.read_text()
+status = STATUS.read_text()
 queue_policy = QUEUE_POLICY.read_text()
 queue_test = QUEUE_TEST.read_text()
 
@@ -213,5 +215,22 @@ require("lpd_queue_owner_generation_matches" in queue_policy and
         "test_recorded_job_owner_requires_exact_pid_generation" in queue_test and
         "987654322ULL" in queue_test and "EPROTO" in queue_test,
         "queue-owner generation comparison must cover exact, reused and malformed PID records")
+
+
+unspooler_writer = body(jobs, "void Service_worker(")
+identity_writer = body(jobs, "static int\nlpd_write_process_identity(")
+queue_status = body(status, "void Get_queue_status(")
+require("lpd_write_process_identity(unspooler_fd)" in unspooler_writer and
+        "Write_pid( unspooler_fd" not in unspooler_writer,
+        "unspooler PID file must carry the same PID+start_time identity record as queue locks")
+require("lpd_get_self_start_time(&start_time)" in identity_writer and
+        "lpd_queue_owner_record_format(record, sizeof(record)" in identity_writer and
+        "Write_pid(fd, 0, record)" in identity_writer,
+        "generic process identity writer must persist a validated current lpd generation")
+require('process_pidfile_read_identity(path, "lpd"' in queue_status and
+        "server_presence == PROCESS_PRESENCE_RUNNING" in queue_status and
+        "unspooler_presence == PROCESS_PRESENCE_RUNNING" in queue_status and
+        "Read_pid(" not in queue_status and "kill(" not in queue_status,
+        "queue status must report only PID+start_time-validated lpd and unspooler processes")
 
 print("LPRng child PID-generation and signal-fencing contract: PASS")

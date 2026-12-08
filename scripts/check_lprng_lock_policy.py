@@ -94,7 +94,7 @@ assert '#include "lpd_queue_owner_policy.h"' in jobs
 assert '#include <process_inventory.h>' in jobs
 assert '#include <process_pidfile.h>' in jobs
 identity_start = jobs.index("lpd_get_self_start_time(")
-writer_start = jobs.index("lpd_write_queue_lock_owner(")
+writer_start = jobs.index("lpd_write_process_identity(")
 writer_end = jobs.index("static int Done_count", writer_start)
 identity_capture = "".join(jobs[identity_start:writer_start].split())
 queue_writer = "".join(jobs[writer_start:writer_end].split())

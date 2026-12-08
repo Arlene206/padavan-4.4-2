@@ -44,6 +44,7 @@
 
 #include "lpd_jobs.h"
 #include "lpd_status.h"
+#include <process_pidfile.h>
 #include "lpd_printer_status_policy.h"
 
 //extern char printerstatus[32];//JY1106
@@ -385,6 +386,8 @@ void Get_queue_status( struct line_list *tokens, int *sock,
 		total_held, total_move, jerror, jdone;
 	double jobsize;
 	struct stat statb;
+	struct process_identity server_identity, unspooler_identity;
+	enum process_presence server_presence, unspooler_presence;
 	struct job job;
 	time_t modified = 0;
 	time_t timestamp = 0;
@@ -1089,29 +1092,31 @@ void Get_queue_status( struct line_list *tokens, int *sock,
 	/* now check to see if there is a server and unspooler process active */
 	path = Make_pathname( Spool_dir_DYN, Queue_lock_file_DYN );
 	server_pid = 0;
-	if( (fd = Checkread( path, &statb ) ) >= 0 ){
-		server_pid = Read_pid( fd, (char *)0, 0 );
-		close( fd );
+	server_presence = PROCESS_PRESENCE_UNKNOWN;
+	if (path) {
+		server_presence = process_pidfile_read_identity(path, "lpd",
+							&server_identity);
+		free(path);
+		path = 0;
 	}
-	DEBUGF(DLPQ3)("Get_queue_status: checking server pid %d", server_pid );
-	free(path);
-	if( server_pid > 0 && kill( server_pid, 0 ) ){
-		DEBUGF(DLPQ3)("Get_queue_status: server %d not active", server_pid );
-		server_pid = 0;
-	}
+	if (server_presence == PROCESS_PRESENCE_RUNNING)
+		server_pid = (int)server_identity.pid;
+	DEBUGF(DLPQ3)("Get_queue_status: checking validated server pid %d (state %d)",
+		server_pid, server_presence);
 
 	path = Make_pathname( Spool_dir_DYN, Queue_unspooler_file_DYN );
 	unspooler_pid = 0;
-	if( (fd = Checkread( path, &statb ) ) >= 0 ){
-		unspooler_pid = Read_pid( fd, (char *)0, 0 );
-		close( fd );
+	unspooler_presence = PROCESS_PRESENCE_UNKNOWN;
+	if (path) {
+		unspooler_presence = process_pidfile_read_identity(path, "lpd",
+							     &unspooler_identity);
+		free(path);
+		path = 0;
 	}
-	if(path) free(path); path=0;
-	DEBUGF(DLPQ3)("Get_queue_status: checking unspooler pid %d", unspooler_pid );
-	if( unspooler_pid > 0 && kill( unspooler_pid, 0 ) ){
-		DEBUGF(DLPQ3)("Get_queue_status: unspooler %d not active", unspooler_pid );
-		unspooler_pid = 0;
-	}
+	if (unspooler_presence == PROCESS_PRESENCE_RUNNING)
+		unspooler_pid = (int)unspooler_identity.pid;
+	DEBUGF(DLPQ3)("Get_queue_status: checking validated unspooler pid %d (state %d)",
+		unspooler_pid, unspooler_presence);
 
 	if( printable == 0 ){
 		safestrncpy( msg, _(" Queue: no printable jobs in queue\n") );

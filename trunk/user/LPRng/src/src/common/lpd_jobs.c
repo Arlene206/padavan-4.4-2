@@ -513,10 +513,10 @@ lpd_set_job_server_identity(struct line_list *job_info)
 	return 0;
 }
 
-/* Write PID plus Linux start_time without replacing the inode protected
- * by the queue's advisory file lock. The leading PID remains atoi-compatible. */
+/* Write PID plus Linux start_time into an already-locked PID-file inode.
+ * The leading PID remains atoi-compatible for older administrative readers. */
 static int
-lpd_write_queue_lock_owner(int fd)
+lpd_write_process_identity(int fd)
 {
 	char record[64];
 	unsigned long long start_time;
@@ -653,7 +653,7 @@ int Do_queue_jobs( char *name, int subserver )
 	pid = getpid();
 	DEBUG1( "Do_queue_jobs: writing lockfile '%s' with pid '%d'",
 		Queue_lock_file_DYN, pid );
-	if (lpd_write_queue_lock_owner(lock_fd) < 0) {
+	if (lpd_write_process_identity(lock_fd) < 0) {
 		LOGERR_DIE(LOG_ERR) _("Do_queue_jobs: cannot write lockfile owner '%s'"),
 			Queue_lock_file_DYN );
 	}
@@ -2502,7 +2502,10 @@ void Service_worker( struct line_list *args )
 			path );
 	}
 	if(path) free(path); path = 0;
-	Write_pid( unspooler_fd, pid, (char *)0 );
+	if (lpd_write_process_identity(unspooler_fd) < 0) {
+		LOGERR_DIE(LOG_ERR) _("Service_worker: cannot write lockfile owner '%s'"),
+			Queue_unspooler_file_DYN );
+	}
 	close(unspooler_fd); unspooler_fd = -1;
 
 	DEBUG3("Service_worker: checking path '%s'", path );
