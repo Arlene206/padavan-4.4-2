@@ -1,0 +1,43 @@
+#!/usr/bin/env python3
+"""Pin BusyBox's generic PID-file write and removal lifecycle."""
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+BB = ROOT / "trunk/user/busybox/busybox-1.24.x"
+SOURCE = (BB / "libbb/pidfile.c").read_text(encoding="utf-8")
+API = (BB / "include/libbb.h").read_text(encoding="utf-8")
+POLICY = (BB / "include/pidfile_policy.h").read_text(encoding="utf-8")
+TEST = (BB / "libbb/tests/pidfile_policy.c").read_text(encoding="utf-8")
+WORKFLOW = (ROOT / ".github/workflows/busybox-procps-stat-regression.yml").read_text(encoding="utf-8")
+
+start = SOURCE.index("void FAST_FUNC write_pidfile(const char *path)")
+end = SOURCE.index("\nvoid FAST_FUNC remove_pidfile_safe", start)
+writer = SOURCE[start:end]
+assert "bb_pidfile_open_flags()" in writer
+assert "O_TRUNC" not in writer
+assert "fstat(pid_fd, &sb)" in writer
+assert "bb_pidfile_stat_is_safe(&sb, geteuid())" in writer
+assert writer.index("fstat(pid_fd, &sb)") < writer.index("bb_pidfile_path_is_same") < writer.index("ftruncate(pid_fd, 0)") < writer.index("bb_pidfile_write_all")
+assert "created_by_us || did_truncate" in writer
+assert "bb_pidfile_unlink_if_same" in writer
+assert "close(pid_fd)" in writer
+assert "if (wrote_pidfile)" in API and "remove_pidfile_safe(path)" in API
+assert "bb_pidfile_unlink_if_same(path, wrote_pidfile_dev, wrote_pidfile_ino)" in SOURCE
+assert "O_NOFOLLOW" in POLICY and "O_NONBLOCK" in POLICY
+assert "O_NOCTTY" in POLICY and "O_CLOEXEC" in POLICY
+assert "st->st_uid != owner" in POLICY and "st->st_nlink != 1" in POLICY
+assert "test_open_flags" in TEST and "test_target_validation" in TEST
+assert "test_path_identity_cleanup" in TEST and "test_complete_write" in TEST
+assert "test_write_failure_propagation" in TEST
+
+for path in (
+    "trunk/user/busybox/busybox-1.24.x/libbb/pidfile.c",
+    "trunk/user/busybox/busybox-1.24.x/include/pidfile_policy.h",
+    "trunk/user/busybox/busybox-1.24.x/libbb/tests/pidfile_policy.c",
+    "scripts/check_busybox_pidfile.py",
+):
+    assert path in WORKFLOW, f"workflow must run when {path} changes"
+assert "busybox-pidfile-regression" in WORKFLOW
+assert "python3 scripts/check_busybox_pidfile.py" in WORKFLOW
+
+print("BusyBox generic PID-file target and lifecycle source contract: PASS")

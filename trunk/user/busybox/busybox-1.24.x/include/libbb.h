@@ -1109,10 +1109,11 @@ llist_t *llist_find_str(llist_t *first, const char *str) FAST_FUNC;
 /* start_stop_daemon and udhcpc are special - they want
  * to create pidfiles regardless of FEATURE_PIDFILE */
 #if ENABLE_FEATURE_PIDFILE || defined(WANT_PIDFILE)
-/* True only if we created pidfile which is *file*, not /dev/null etc */
+/* True only after a complete PID record was written to a validated file. */
 extern smallint wrote_pidfile;
 void write_pidfile(const char *path) FAST_FUNC;
-#define remove_pidfile(path) do { if (wrote_pidfile) unlink(path); } while (0)
+void remove_pidfile_safe(const char *path) FAST_FUNC;
+#define remove_pidfile(path) remove_pidfile_safe(path)
 #else
 enum { wrote_pidfile = 0 };
 #define write_pidfile(path)  ((void)0)

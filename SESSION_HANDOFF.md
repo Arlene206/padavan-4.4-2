@@ -2,18 +2,19 @@
 
 ## Current repository state
 
-- Main at start of this correction: `18899001deabc2787da09413306fbd6dd2caa2a5`. UDPXY/UDPXREC production PID-file hardening is committed at `1889900`: no-follow/nonblocking/cloexec opens, exclusive-create fallback, descriptor owner/type/link/mode checks, pre-truncate pathname identity validation, partial-write rollback and owned-inode shutdown cleanup.
-- Exact-head UDPXY PID-file write workflow #48069089127 failed at compilation because the new integration test used `mkstemp()` without including `<stdlib.h>`. UDPXY PID-file cleanup workflow #48069089327 passed its GNU89/ASan/UBSan C policy binary but its Python contract failed on an incorrect matcher: `udpxy_pidfile_fd_is_safe()` lives in the header; `util.c` calls `udpxy_pidfile_stat_is_safe()`. These are test/checker integration failures, not production runtime validation.
-- Exact-head AI handoff documentation #48069088852, workflow-size guard #48069089206, UDPXY HTTP parser #48069088880 and utility EINTR #48069088727 passed. Process inventory #48069088701 and XY-C1 #48069088797 were still running; inspect Build/TRX/artifact before any L3 claim.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it. No firmware L3 build or physical-router L4 validation is claimed.
+- Main at start of this slice: `b557f9c553d8a0b1aa5c6a70c8c3bbb53f488366`. UDPXY/UDPXREC PID-file hardening is committed at `1889900`; its follow-up `b557f9c` corrected two host-regression integration issues.
+- Exact-head UDPXY cleanup #48069398930 and short-write #48069399047 passed on `b557f9c`; Process lifecycle inventory #48069398923 and AI handoff docs #48069399092 passed. 802.1x #48069399095, MiniUPnP select #48069399068, UDP datagram #48069398845, NFQUEUE #48069399244, HTTPD #48069399140 and NVRAM #48069399185 also passed. XY-C1 #48069398896 was in the cross-build step (the output had reached Build XY-C1); poll for final Build/TRX/artifact before any L3 claim.
+- Manual review of BusyBox's generic `libbb/pidfile.c` found it opened with `O_TRUNC` before checking file type, followed symlinks, could block on FIFOs, ignored `full_write()` results, and marked any regular file removable even when its PID record write failed. The DHCPv4 server, DHCPv6 client and ntpd all use this helper. ntpd's `ntp_init()` only enforces root execution; no privilege-drop call was found before `write_pidfile()`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it. No physical-router L4 validation is claimed.
 
 ## Active task
 
-Repair the two exact-head UDPXY PID-file test failures, then validate production compilation.
+Harden BusyBox's generic `write_pidfile()` and `remove_pidfile()`.
 
-- Add the missing `<stdlib.h>` declaration for `mkstemp()` in the focused write test.
-- Correct both source-checker expectations to match the production helper boundary: the safety policy is checked by `udpxy_pidfile_stat_is_safe()` in `util.c`; the descriptor wrapper is declared in the policy header.
-- First next action: inspect exact-head write/cleanup Actions after this correction, then review XY-C1's production build and TRX/artifact outcome. Only proceed to another source slice once these test contracts are green.
+- Use no-follow/nonblocking/no-controlling-terminal/cloexec flags, open existing stale files without `O_TRUNC`, validate regular-file/effective-owner/single-link/no-group-or-world-write properties and pathname/inode identity before truncation.
+- Check complete PID-record writes, bound EINTR retry, roll back only the same inode on failure, and make removal identity-aware. Preserve the public macro/API contract for users with PID-file support enabled.
+- Add GNU89/ASan/UBSan regression coverage for symlink/FIFO/`/dev/null`, owner/mode/link checks, complete/partial/interrupted writes and replacement-path cleanup; wire the checker and test into the existing BusyBox workflow.
+- First next action: inspect exact-head BusyBox generic pidfile Actions and poll XY-C1 Build/TRX/artifact. Fix any compile/checker failures; do not infer firmware L3 from host tests.
 
 
 Completed source slices:

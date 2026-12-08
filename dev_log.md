@@ -1,3 +1,13 @@
+## 2026-12-08 — Harden BusyBox generic PID-file writer
+
+- Base main: `b557f9c553d8a0b1aa5c6a70c8c3bbb53f488366`; resulting commit: THIS COMMIT.
+- The generic `libbb/pidfile.c` used `O_TRUNC` before checking the opened file, followed symlinks, could block on FIFOs, ignored `full_write()` short/error results and set `wrote_pidfile` true for any regular file before confirming publication. DHCPv4 server, DHCPv6 client and ntpd all call this helper.
+- Added no-follow/nonblocking/no-controlling-terminal/cloexec open flags, exclusive-create/fallback-open semantics, regular-file/effective-owner/single-link/no-group-or-world-write validation, pathname/inode revalidation before truncate, complete writes with bounded EINTR retry, rollback on partial publication and inode-aware cleanup through the existing `remove_pidfile()` macro.
+- Added standalone GNU89/ASan/UBSan tests for open policy, symlink/FIFO/nonregular targets, owner/mode/hardlink validation, inode-safe removal, short writes, EINTR and failure propagation. Added a production source checker and workflow path/step coverage.
+- On base `b557f9c`, UDPXY cleanup/write, process inventory, AI docs and companion regression runs passed; XY-C1 was still building at the last poll. Exact-head Actions for this generic PID change pending; no L3/L4 claim.
+
+---
+
 ## 2026-12-08 — Fix UDPXY pidfile test declarations and checker contract
 
 - Base main: `18899001deabc2787da09413306fbd6dd2caa2a5`; resulting commit: THIS COMMIT.
