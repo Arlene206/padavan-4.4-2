@@ -1,6 +1,7 @@
 #include <assert.h>
 #include <errno.h>
 #include <stdio.h>
+#include <signal.h>
 #include <string.h>
 #include <sys/types.h>
 #include <sys/wait.h>
@@ -180,6 +181,24 @@ static void test_reaped_owner_pid_detach_rejects_invalid_inputs(void)
 
 
 static void
+test_signal_pid_snapshot_uses_sig_atomic_storage(void)
+{
+    volatile sig_atomic_t worker_pid = 0;
+
+    assert(sizeof(pid_t) <= sizeof(sig_atomic_t));
+    assert(lpd_child_remove_signal_action(0, (pid_t)worker_pid) ==
+           LPD_CHILD_REMOVE_SIGNAL_NONE);
+    worker_pid = (sig_atomic_t)432;
+    assert((pid_t)worker_pid == (pid_t)432);
+    assert(lpd_child_remove_signal_action(0, (pid_t)worker_pid) ==
+           LPD_CHILD_REMOVE_SIGNAL_IMMEDIATE);
+    worker_pid = 0;
+    assert(lpd_child_remove_signal_action(0, (pid_t)worker_pid) ==
+           LPD_CHILD_REMOVE_SIGNAL_NONE);
+}
+
+
+static void
 test_remove_signal_is_deferred_for_the_entire_worker_admission_window(void)
 {
     /* Before reservation publication there is no accepted worker to cancel. */
@@ -265,6 +284,7 @@ int main(void)
     test_reaped_owner_pid_is_detached_only_for_matching_child();
     test_reaped_owner_pid_detach_rejects_invalid_inputs();
     test_untracked_child_termination_requires_a_safe_direct_child_result();
+    test_signal_pid_snapshot_uses_sig_atomic_storage();
     test_remove_signal_is_deferred_for_the_entire_worker_admission_window();
     test_remove_signal_without_a_pending_request_is_a_noop();
     test_remove_signal_rejects_unverified_worker_identity();

@@ -1,3 +1,11 @@
+## 2026-12-08 — Keep LPRng SIGUSR2 handler PID access signal-safe
+
+- Base: `510e67bee8a3b8a8bfd2e2d841cc1cc9f73c5e47`. LPRng exact workflow #48141152499 passes the prior child-reaper slice, but `sig_remove()` still read `lptstatus.pid`, an ordinary `int` from asynchronous signal context.
+- Added `volatile sig_atomic_t lpd_signal_worker_pid` with a compile-time width guard. The parent publishes it after PID-generation handling and before clearing the fork-pending latch. Failed-fork rollback clears it; the SIGUSR2-masked reaper callback clears it before restoring the signal mask. The handler reads one local snapshot and never dereferences `lptstatus`.
+- Added a GNU89 policy regression and stronger static source checks for handler state, publication and cleanup ordering. Exact-head LPRng and XY-C1 Actions pending; older XY run #48140742177 is still for source SHA `8e94a60aaf6874b61c7d3aedee0f71de0f17f286` and does not validate this new change. No L3/L4 claim.
+
+---
+
 ## 2026-12-08 — Verify LPRng untracked-child termination fallback
 
 - Source commit: 8e94a60aaf6874b61c7d3aedee0f71de0f17f286. Checker correction: 70b20ff26be510aed9dff61bf14fc9e2611ea01b.

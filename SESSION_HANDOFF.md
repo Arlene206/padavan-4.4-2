@@ -2,28 +2,24 @@
 
 ## Current repository state
 
-- Source change: `8e94a60aaf6874b61c7d3aedee0f71de0f17f286` fixes an LPD worker liveness defect. If a just-forked direct child cannot be assigned a `/proc/PID/stat` start-time generation, the parent sends SIGKILL before releasing `lpd_worker_fork_pending`; SIGCHLD remains the only reaper and clears the normal printer ownership state.
-- Checker correction: `70b20ff26be510aed9dff61bf14fc9e2611ea01b` fixes a brittle extraction boundary and diagnostic phrase in `scripts/check_lprng_sigchld.py`. Exact-head LPRng workflow #48141152499 PASS on 70b20ff. All 25 job steps passed, including the new bounded reaper policy test, the full GNU89/ASan/UBSan suite, and source integration checks.
-- The preceding LPRng run #48140742292 on 8e94a60 failed only in the source checker after all host policy executables passed. The checker correction is test-only; the production source and policy tests are unchanged.
-- Exact source SHA 8e94a60 process inventory #48140742340 PASS; NVRAM #48140742319 PASS; HTTPD #48140742428 PASS; MiniUPnP select/UDP/NFQUEUE #48140742390/#48140742332/#48140742317 PASS; 802.1x #48140742215 PASS; process umbrella #48140742224 PASS. AI handoff checker #48141152532 PASS on 70b20ff.
-- XY-C1 firmware validation #48140742177 is still in Build XY-C1 on source SHA 8e94a60; TRX verification and artifact upload are pending. The workflow path filter was restored by commit cc49c64af7e07dec1a885b1749ddc6cbe26a4514 to include LPRng/xl2tpd source, so this run exercises the current production packages. Do not claim L3 until build, TRX and artifact all pass on 8e94a60.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
-- Physical-router L4 remains NOT VERIFIED.
+- Live main before this slice: `510e67bee8a3b8a8bfd2e2d841cc1cc9f73c5e47`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
+- LPRng untracked-worker termination fallback source `8e94a60aaf6874b61c7d3aedee0f71de0f17f286` and checker correction `70b20ff26be510aed9dff61bf14fc9e2611ea01b` passed dedicated LPRng workflow #48141152499. Exact-source XY-C1 #48140742177 remains in Build on 8e94a60; TRX and artifact pending.
+- A distinct async-signal-safety defect was found: `sig_remove()` read ordinary `lptstatus.pid`. This slice replaces it with a `volatile sig_atomic_t` mirror, with publication before releasing the fork-pending latch and clearing inside the SIGUSR2-masked reap callback.
+- XY-C1 path filters were corrected in `cc49c64af7e07dec1a885b1749ddc6cbe26a4514` to cover both `trunk/user/LPRng/**` and `trunk/user/xl2tpd/**`.
+- On checker-only descendant `70b20ff`: LPRng #48141152499 PASS, AI handoff #48141152532 PASS, MiniUPnP UDP/select/NFQUEUE and 802.1x PASS; process inventory #48140742340, umbrella #48140742224, NVRAM #48140742319, HTTPD #48140742428 PASS on 8e94a60.
+- xl2tpd PID-file lifecycle regression #48138157499 PASS on source commit `45df173778d94c33edefb73192806efddc5c215f`. Physical-router L4 remains NOT VERIFIED.
 
-## Active task — Complete exact-source XY-C1 qualification, then continue lifecycle repairs
+## Active task — Verify LPRng signal-safe worker PID mirror
 
-- Poll XY-C1 run #48140742177; it belongs to production source SHA 8e94a60. Confirm Build XY-C1, Verify TRX output, and upload artifact all complete successfully. If build fails, inspect exact job logs and fix the real MIPS/toolchain regression.
-- The LPRng untracked-child PID-generation fallback is host-validated by #48141152499. No additional source edits are required for this slice unless XY target compilation exposes a production issue.
-- When XY is complete, continue with the next independently evidenced process-lifecycle defect; preserve exact SHA association for all test results.
-- Use complete Git trees and one atomic commit per logical multi-file slice. Update main only with force=false plus expected_sha; never touch the frozen backup.
+- The asynchronous handler now snapshots `lpd_signal_worker_pid` (`volatile sig_atomic_t`) once; no handler read of ordinary `lptstatus.pid`.
+- Parent publishes the mirror after PID-generation handling but before clearing `lpd_worker_fork_pending`. Signals during publication are deferred. Fork rollback clears it, and the waitpid callback clears it before restoring SIGUSR2.
+- GNU89 regression and static source-order checks cover width, handler isolation, publication and cleanup. Inspect exact-head LPRng and XY-C1 Actions next.
 
 ## Verification boundary
 
-- Source SHA 8e94a60: LPRng policy/source workflow #48141152499 PASS on checker-only descendant 70b20ff; process inventory #48140742340 PASS; NVRAM #48140742319 PASS; HTTPD #48140742428 PASS; MiniUPnP #48140742390/#48140742332/#48140742317 PASS; 802.1x #48140742215 PASS; process umbrella #48140742224 PASS.
-- LPRng run #48140742292 on source SHA 8e94a60 failed only in the source-checker slice. Checker fix at 70b20ff passed run #48141152499. The production C tree is identical between 8e94a60 and 70b20ff.
-- XY-C1 #48140742177 on exact source SHA 8e94a60 remains pending at Build XY-C1; TRX and artifact stages are not complete. No L3 claim for 8e94a60 yet.
-- Existing L3 evidence is only for source SHA 04c3709f233fed3dddc7b61c57072b45556949d5 (Build, TRX, artifact all passed). L4 remains NOT VERIFIED.
-
+- Prior SHA 8e94a60: LPRng #48141152499 PASS on checker-only 70b20ff; XY-C1 #48140742177 Build in progress at last poll, TRX/artifact pending. Host LPRng PASS is not firmware validation.
+- Inventory, process umbrella, NVRAM, HTTPD, MiniUPnP UDP/select/NFQUEUE, 802.1x and AI docs passed on their respective recorded SHAs.
+- This signal-safety slice requires exact-head LPRng PASS and XY-C1 Build/TRX/artifact PASS on one SHA before an L3 claim. Physical-router L4 NOT VERIFIED.
 
 ## Current BusyBox pkill generation-fence checker correction
 
@@ -255,7 +251,7 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 Recover once, then continue the same authorized engineering task across conversations. Use one atomic main commit per logical slice: create all blobs, one complete tree and one commit, then update main with a non-forced expected-SHA compare-and-swap. Inspect exact-head Actions, continue independent tasks while checks are pending, and finish a safe slice before context exhaustion. Before context exhaustion, leave an accurate first action and verification record. Do not ask the user what to do next.
 ## Exact first action for the next GPT
 
-1. Fetch live main and inspect the XY-C1 Firmware Validation run triggered by the new `trunk/user/xl2tpd/**` path. Require Build XY-C1, TRX verification and artifact upload all PASS on that exact SHA; inspect job logs on failure. A pending run is not a reason to idle.
-2. Confirm the new `test_xy_c1_firmware_inputs.py` regression passes, along with AI handoff docs, workflow-size guard and dedicated xl2tpd PID-file tests.
-3. Continue independent active process/lifecycle source review; the LPRng SIGCHLD workflow is already green at #48130511800. Keep L4 NOT VERIFIED until there is physical-router evidence.
-4. Preserve frozen backup `backup/pre-plugin-overhaul-2026-11-14`; use one complete Git tree/commit per logical slice and non-forced expected-SHA updates to main.
+1. Inspect exact-head LPRng SIGCHLD workflow for the signal-safe PID mirror commit. Require all GNU89/ASan/UBSan policy executables and `scripts/check_lprng_sigchld.py` to pass; inspect logs and repair genuine failures.
+2. Inspect exact-head XY-C1 for the same source SHA. Require Build XY-C1, TRX verification and artifact upload all PASS before recording L3. Separately poll #48140742177 for source SHA 8e94a60.
+3. Continue independent process/lifecycle work while Actions are pending. L4 stays NOT VERIFIED without physical-router evidence.
+4. Preserve frozen backup `backup/pre-plugin-overhaul-2026-11-14`; complete tree/commit per slice and non-forced expected-SHA updates only.

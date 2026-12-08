@@ -55,6 +55,12 @@
 #include <nvram_linux.h>
 #include <netinet/tcp.h>
 
+/* Signal handlers must not read the ordinary int in LPT_STATUS. */
+static volatile sig_atomic_t lpd_signal_worker_pid;
+typedef char lpd_pid_fits_sig_atomic[
+    sizeof(pid_t) <= sizeof(sig_atomic_t) ? 1 : -1];
+
+
 static ssize_t
 lpd_system_send(int fd, const void *buffer, size_t length, void *context)
 {
@@ -216,6 +222,7 @@ lpd_rollback_failed_fork(void *context)
     } else {
         lptstatus.busy = FALSE;
         lptstatus.pid = 0;
+        lpd_signal_worker_pid = 0;
         lptstatus.start_time = 0ULL;
         lptstatus.addr[0] = 0;
         busy = FALSE;
@@ -302,10 +309,12 @@ static void lpd_record_reaped_child(pid_t child, int status, void *context)
     owner_detached = lpd_reap_owner_pid_detach(child, &lptstatus.pid);
     if (owner_detached > 0) {
         lptstatus.start_time = 0ULL;
+        lpd_signal_worker_pid = 0;
     } else if (owner_detached < 0 && lptstatus.pid == child) {
         /* waitpid already released this PID; never restore SIGUSR2 with it live. */
         lptstatus.pid = 0;
         lptstatus.start_time = 0ULL;
+        lpd_signal_worker_pid = 0;
     }
     if (lpd_restore_sigusr2_reap_guard(guard) < 0)
         syslog(LOG_ERR, "cannot restore SIGUSR2 mask after LPD child reap: %m");
@@ -959,6 +968,8 @@ int main(int argc, char *argv[])
 			}
 			errno = identity_errno;
 		}
+        /* Publish the signal-safe mirror before SIGUSR2 can act immediately. */
+        lpd_signal_worker_pid = (sig_atomic_t)childpid;
 	}
         lpd_worker_fork_pending = 0;
 
@@ -1638,16 +1649,18 @@ void sig_remove(int sig)
 {
 	int saved_errno = errno;
 	int action;
+	sig_atomic_t worker_pid_snapshot;
 
 	(void)sig;
+	worker_pid_snapshot = lpd_signal_worker_pid;
 	action = lpd_child_remove_signal_action(
-		lpd_worker_fork_pending, (pid_t)lptstatus.pid);
+		lpd_worker_fork_pending, (pid_t)worker_pid_snapshot);
 	switch (action) {
 	case LPD_CHILD_REMOVE_SIGNAL_DEFERRED:
 		lpd_sigusr2_pending = 1;
 		break;
 	case LPD_CHILD_REMOVE_SIGNAL_IMMEDIATE:
-		(void)kill(lptstatus.pid, SIGKILL);
+		(void)kill((pid_t)worker_pid_snapshot, SIGKILL);
 		break;
 	default:
 		break;

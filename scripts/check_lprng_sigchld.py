@@ -100,7 +100,12 @@ for marker in ("test_negative_descriptor_is_invalid",
     assert marker in fd_test, marker
 
 assert "int saved_errno = errno;" in remove_handler
-assert "kill(lptstatus.pid, SIGKILL)" in remove_handler
+assert "lptstatus.pid" not in remove_handler
+assert "sig_atomic_t worker_pid_snapshot;" in remove_handler
+assert "worker_pid_snapshot = lpd_signal_worker_pid;" in remove_handler
+assert "kill((pid_t)worker_pid_snapshot, SIGKILL)" in remove_handler
+assert "static volatile sig_atomic_t lpd_signal_worker_pid;" in source
+assert "sizeof(pid_t) <= sizeof(sig_atomic_t)" in source
 assert "errno = saved_errno;" in remove_handler
 
 copy_start = source.index("int copy_stream(int fd,int f)")
@@ -622,13 +627,16 @@ assert "lpd_restore_sigusr2_reap_guard(guard)" in wait_wrapper
 assert "sigprocmask(SIG_SETMASK, &guard->previous_set, NULL)" in restore_guard
 detach_owner = reaped_callback.index("lpd_reap_owner_pid_detach(child, &lptstatus.pid)")
 clear_generation = reaped_callback.index("lptstatus.start_time = 0ULL;")
+clear_signal_pid = reaped_callback.index("lpd_signal_worker_pid = 0;")
 restore_owner = reaped_callback.index("lpd_restore_sigusr2_reap_guard(guard)")
 status_publish = reaped_callback.index('lpd_open_status_file("/var/state/parport", "svr_status")')
 grace_sleep = reaped_callback.index("sleep(remaining)")
-assert detach_owner < clear_generation < restore_owner < status_publish < grace_sleep
+assert detach_owner < clear_generation < clear_signal_pid < restore_owner < status_publish < grace_sleep
 assert "lptstatus.pid = 0;" in reaped_callback  # only fail-closed detach error
 assert "lptstatus.busy = FALSE;" in reaped_callback
-assert "lptstatus.start_time = 0ULL;" in source  # failed fork rollback
+rollback_body = handler_body("static void\\nlpd_rollback_failed_fork(")
+assert "lptstatus.start_time = 0ULL;" in rollback_body
+assert "lpd_signal_worker_pid = 0;" in rollback_body
 assert "lpd_reap_children_with_retry(lpd_waitpid_system," in reap_loop
 assert "lpd_record_reaped_child," in reap_loop
 assert "&guard, &reaped_count" in reap_loop
@@ -651,7 +659,12 @@ assert "lpd_child_remove_signal_action(" in remove_handler
 assert "case LPD_CHILD_REMOVE_SIGNAL_DEFERRED:" in remove_handler
 assert "lpd_sigusr2_pending = 1;" in remove_handler
 assert "case LPD_CHILD_REMOVE_SIGNAL_IMMEDIATE:" in remove_handler
-assert "kill(lptstatus.pid, SIGKILL)" in remove_handler
+assert "lptstatus.pid" not in remove_handler
+assert "sig_atomic_t worker_pid_snapshot;" in remove_handler
+assert "worker_pid_snapshot = lpd_signal_worker_pid;" in remove_handler
+assert "kill((pid_t)worker_pid_snapshot, SIGKILL)" in remove_handler
+assert "static volatile sig_atomic_t lpd_signal_worker_pid;" in source
+assert "sizeof(pid_t) <= sizeof(sig_atomic_t)" in source
 assert "sigaddset(&remove_set, SIGUSR2)" in remove_take
 assert "sigprocmask(SIG_BLOCK, &remove_set, &previous_set)" in remove_take
 assert "sigprocmask(SIG_SETMASK, &previous_set, NULL)" in remove_take
@@ -664,7 +677,8 @@ assert "LPD_CHILD_REMOVE_SIGNAL_DEFERRED" in remove_policy
 assert "LPD_CHILD_REMOVE_SIGNAL_IMMEDIATE" in remove_policy
 assert "lpd_child_remove_signal_decision(int pending, pid_t child," in remove_policy
 assert "lpd_child_remove_signal_decision(1, (pid_t)-1, 987654ULL) == -1" in remove_test
-for marker in ("test_remove_signal_is_deferred_for_the_entire_worker_admission_window",
+for marker in ("test_signal_pid_snapshot_uses_sig_atomic_storage",
+               "test_remove_signal_is_deferred_for_the_entire_worker_admission_window",
                "test_remove_signal_without_a_pending_request_is_a_noop",
                "test_remove_signal_rejects_unverified_worker_identity"):
     assert marker in remove_test
@@ -692,9 +706,10 @@ child_branch = main_body.index("if (childpid == 0)", fork_call)
 child_clear = main_body.index("lpd_worker_fork_pending = 0;", child_branch)
 child_pending_clear = main_body.index("lpd_sigusr2_pending = 0;", child_branch)
 identity_publish = main_body.index("lpd_child_read_start_time(childpid, &lptstatus.start_time)")
+signal_pid_publish = main_body.index("lpd_signal_worker_pid = (sig_atomic_t)childpid;")
 parent_clear = main_body.index("lpd_worker_fork_pending = 0;", identity_publish)
 assert fork_call < fork_failure_clear < fork_failure_pending_clear < child_branch
-assert child_branch < child_clear < child_pending_clear < identity_publish < parent_clear
+assert child_branch < child_clear < child_pending_clear < identity_publish < signal_pid_publish < parent_clear
 identity_failure = main_body[identity_publish:parent_clear]
 assert "lptstatus.start_time = 0ULL;" in identity_failure
 assert "kill_result = kill(childpid, SIGKILL);" in identity_failure
