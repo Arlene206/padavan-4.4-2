@@ -126,7 +126,7 @@ for required in (
     "fchmod(lock_fd,0600)",
     "lpd_lock_error_is_contention(lock_errno)",
     'process_pidfile_signal(path,"lpd",SIGUSR1)',
-    "lpd_write_queue_lock_owner(lock_fd)",
+    "lpd_write_process_identity(lock_fd)",
 ):
     assert required in queue_body, required
 assert "kill(pid,SIGUSR1)" not in queue_body
