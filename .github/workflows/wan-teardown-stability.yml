@@ -167,8 +167,29 @@ jobs:
           failure_path = stop[stop.index(failure_gate):]
           assert failure_path.index("goto abort_resume_detect;") < failure_path.index("clear_wan_state_status();")
           assert "resume_status = notify_run_detect_internet(2);" in failure_path
+          assert "resume_errno = errno;" in failure_path
+          assert "errno = wan_teardown_abort_errno(" in failure_path
+          assert "stop_errno = wan_teardown_first_error_errno(" in stop
+          assert "proto_errno = wan_teardown_first_error_errno(" in stop
+          assert "ifdown_errno = wan_teardown_first_error_errno(" in stop
+          assert "callback_errno = wan_teardown_first_error_errno(" in stop
+          assert "operation_status = stop_status;" in stop
+          assert "else if (proto_status != 0)" in stop
+          assert "else if (ifdown_status != 0)" in stop
+          abort_errno = function_body(wan_teardown_policy, "wan_teardown_abort_errno(")
+          assert "if (operation_status != 0)" in abort_errno
+          assert "operation_errno" in abort_errno and "resume_errno" in abort_errno
           assert "Internet monitor resume failed after aborted WAN teardown" in failure_path
           assert "return wan_teardown_abort_status(stop_status, resume_status);" in failure_path
+          stop_wrapper = function_body(source, "run_wan_stop_under_vpn_lifecycle_lock(")
+          assert "saved_errno = result > 0 ? result : EIO;" in stop_wrapper
+          assert "errno = saved_errno;" in stop_wrapper
+          ifdown_policy = function_body(wan_teardown_policy, "wan_teardown_ifdown_interfaces(")
+          assert "errno = 0;" in ifdown_policy
+          assert "first_errno = wan_teardown_first_error_errno(" in ifdown_policy
+          assert "errno = first_errno > 0 ? first_errno : EIO;" in ifdown_policy
+          assert "test_teardown_abort_errno_preserves_primary_and_normalizes_failures" in teardown_test
+          assert "test_ifdown_preserves_first_errno_across_remaining_interfaces" in teardown_test
           clear_state = stop.index("stop_status = clear_wan_state_status();")
           clear_failure = stop.index("if (stop_status != 0)", clear_state)
           assert clear_state < clear_failure < stop.index("control_wan_led_isp_state(0, 0);")

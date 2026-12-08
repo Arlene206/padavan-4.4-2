@@ -153,6 +153,34 @@ wan_teardown_abort_status(int operation_status, int resume_status)
 	return -1;
 }
 
+/* Preserve the first errno while continuing independent teardown operations. */
+static inline int
+wan_teardown_first_error_errno(int first_errno, int operation_status,
+			       int operation_errno)
+{
+	if (first_errno > 0 || operation_status == 0)
+		return first_errno > 0 ? first_errno : 0;
+	if (operation_errno > 0)
+		return operation_errno;
+	if (operation_status > 0)
+		return operation_status;
+	return EIO;
+}
+
+/* Compensating monitor recovery must not overwrite the initiating failure. */
+static inline int
+wan_teardown_abort_errno(int operation_status, int operation_errno,
+			 int resume_status, int resume_errno)
+{
+	if (operation_status != 0)
+		return wan_teardown_first_error_errno(0, operation_status,
+						      operation_errno);
+	if (resume_status != 0)
+		return wan_teardown_first_error_errno(0, resume_status,
+						      resume_errno);
+	return EIO;
+}
+
 /*
  * Attempt every distinct interface even after an earlier failure. Callers
  * must not publish WAN-down state unless the complete teardown succeeds.
@@ -167,7 +195,7 @@ wan_teardown_ifdown_interfaces(const char *management_ifname,
 			       void *context)
 {
 	const char *ifnames[3];
-	int i, j, result = 0;
+	int i, j, result = 0, operation_status, first_errno = 0;
 
 	if (!wan_ifname || !*wan_ifname || !ops || !ops->ifdown)
 		return -1;
@@ -185,10 +213,17 @@ wan_teardown_ifdown_interfaces(const char *management_ifname,
 		}
 		if (j != i)
 			continue;
-		if (ops->ifdown(context, ifnames[i]) != 0)
+		errno = 0;
+		operation_status = ops->ifdown(context, ifnames[i]);
+		if (operation_status != 0) {
+			first_errno = wan_teardown_first_error_errno(
+				first_errno, operation_status, errno);
 			result = -1;
+		}
 	}
 
+	if (result != 0)
+		errno = first_errno > 0 ? first_errno : EIO;
 	return result;
 }
 

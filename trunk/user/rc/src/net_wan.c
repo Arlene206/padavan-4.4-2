@@ -4749,6 +4749,9 @@ stop_wan_locked(void)
 	int is_usb_modem, is_ndis_modem = 0;
 	int manual_ifname_is_current_wan = 0;
 	int pause_status, eapol_stop_status, kabinet_stop_status, resume_status;
+	int operation_status, operation_errno = 0, resume_errno, abort_errno;
+	int stop_errno = 0, proto_errno = 0, ifdown_errno = 0;
+	int callback_errno = 0;
 #if defined (USE_IPV6)
 	int ipv6_status = 0, ipv6_type_status, ipv6_is_sit;
 #endif
@@ -4838,6 +4841,7 @@ stop_wan_locked(void)
 		errno = ifname_status;
 		return ifname_status;
 	}
+	errno = 0;
 	pause_status = notify_pause_detect_internet();
 	if (pause_status != 0) {
 		logmessage(LOGNAME,
@@ -4845,47 +4849,66 @@ stop_wan_locked(void)
 			   pause_status);
 		return pause_status;
 	}
+	errno = 0;
 	stop_status = clear_deferred_wan_reconnect_status();
 	if (stop_status != 0) {
+		stop_errno = wan_teardown_first_error_errno(
+			stop_errno, stop_status, errno);
 		logmessage(LOGNAME,
 			   "refusing WAN teardown because deferred reconnect cancellation failed (status=%d)",
 			   stop_status);
 		goto abort_resume_detect;
 	}
+	errno = 0;
 	proto_status = get_wan_unit_proto_checked_status(unit, &wan_proto);
 	if (proto_status != 0) {
+		proto_errno = wan_teardown_first_error_errno(
+			proto_errno, proto_status, errno);
 		logmessage(LOGNAME,
 			   "cannot determine WAN protocol during stop; continuing conservative teardown (status=%d)",
 			   proto_status);
 		}
+	errno = 0;
 	stop_status = stop_vpn_client_under_lifecycle_lock();
 	if (stop_status != 0) {
+		stop_errno = wan_teardown_first_error_errno(
+			stop_errno, stop_status, errno);
 		logmessage(LOGNAME,
 			   "refusing WAN PPP teardown because VPN client stop was incomplete (status=%d)",
 			   stop_status);
 		goto abort_resume_detect;
 	}
 
+	errno = 0;
 	stop_status = kill_services(svcs_ppp, 6, 1);
 	if (stop_status != 0) {
+		stop_errno = wan_teardown_first_error_errno(
+			stop_errno, stop_status, errno);
 		logmessage(LOGNAME,
 			   "refusing WAN interface teardown while PPP services remain active (status=%d)",
 			   stop_status);
 		goto abort_resume_detect;
 	}
 	/* Fence old ipparam tokens only after every PPP callback/daemon stopped. */
+	errno = 0;
 	stop_status = invalidate_wan_ppp_callback_session();
 	if (stop_status != 0) {
+		stop_errno = wan_teardown_first_error_errno(
+			stop_errno, stop_status, errno);
 		logmessage(LOGNAME,
 			   "refusing WAN interface teardown because PPP callback-session fencing failed (status=%d)",
 			   stop_status);
 		goto abort_resume_detect;
 	}
 #if defined (USE_IPV6)
+	errno = 0;
 	ipv6_type_status = is_wan_ipv6_type_sit_status(&ipv6_is_sit);
 	if (ipv6_type_status != 0) {
+		stop_errno = wan_teardown_first_error_errno(
+			stop_errno, ipv6_type_status, errno);
 		/* wan6_down() still fences DHCPv6 before its checked read refuses
 		 * an unsafe interface-selection guess. */
+		errno = 0;
 		ipv6_status = wan6_down(man_ifname, unit);
 		stop_status = route_status_accumulate(ipv6_type_status, ipv6_status);
 		logmessage(LOGNAME,
@@ -4894,8 +4917,11 @@ stop_wan_locked(void)
 		goto abort_resume_detect;
 	}
 	if (ipv6_is_sit != 1) {
+		errno = 0;
 		ipv6_status = wan6_down(man_ifname, unit);
 		if (ipv6_status != 0) {
+			stop_errno = wan_teardown_first_error_errno(
+				stop_errno, ipv6_status, errno);
 			logmessage(LOGNAME, "WAN IPv6 teardown incomplete on %s (status=%d)",
 				   man_ifname, ipv6_status);
 			logmessage(LOGNAME, "refusing WAN interface teardown while DHCPv6 callback fencing is incomplete");
@@ -4905,14 +4931,22 @@ stop_wan_locked(void)
 	}
 #endif
 	/* Preflight the complete WAN/VIPTV PID-file set before releasing either client. */
-	if (signal_services_with_pidfiles(udhcpc_pidfiles, "udhcpc", SIGUSR2) != 0) {
+	errno = 0;
+	operation_status = signal_services_with_pidfiles(
+		udhcpc_pidfiles, "udhcpc", SIGUSR2);
+	if (operation_status != 0) {
+		stop_errno = wan_teardown_first_error_errno(
+			stop_errno, operation_status, errno);
 		logmessage(LOGNAME,
 			   "refusing WAN teardown: WAN/VIPTV DHCP PID identity set is unknown or changed");
 		stop_status = -1;
 		goto abort_resume_detect;
 	}
+	errno = 0;
 	if (service_wait_microseconds(300000U) != 0) {
 		stop_status = errno > 0 ? errno : EIO;
+		stop_errno = wan_teardown_first_error_errno(
+			stop_errno, stop_status, errno);
 		logmessage(LOGNAME, "refusing WAN teardown: DHCP deconfig grace wait failed (status=%d)",
 			   stop_status);
 		goto abort_resume_detect;
@@ -4923,55 +4957,102 @@ stop_wan_locked(void)
 	 * on timeout. Stop unrelated WAN daemons separately so they retain the
 	 * normal bounded TERM/KILL policy.
 	 */
-	if (kill_services_with_pidfiles(NULL, udhcpc_pidfiles, "udhcpc", 0, 30, 0) != 0) {
+	errno = 0;
+	operation_status = kill_services_with_pidfiles(
+		NULL, udhcpc_pidfiles, "udhcpc", 0, 30, 0);
+	if (operation_status != 0) {
+		stop_errno = wan_teardown_first_error_errno(
+			stop_errno, operation_status, errno);
 		logmessage(LOGNAME, "refusing WAN interface teardown while DHCP deconfig is active or unknown");
 		stop_status = -1;
 		goto abort_resume_detect;
 	}
-	if (kill_services(svcs_wan, 3, 1) != 0) {
+	errno = 0;
+	operation_status = kill_services(svcs_wan, 3, 1);
+	if (operation_status != 0) {
+		stop_errno = wan_teardown_first_error_errno(
+			stop_errno, operation_status, errno);
 		logmessage(LOGNAME, "refusing WAN interface teardown while WAN services remain active");
 		stop_status = -1;
 		goto abort_resume_detect;
 	}
 
+	errno = 0;
 	eapol_stop_status = stop_auth_eapol();
-	if (eapol_stop_status != 0)
+	if (eapol_stop_status != 0) {
+		stop_errno = wan_teardown_first_error_errno(
+			stop_errno, eapol_stop_status, errno);
 		logmessage(LOGNAME, "WAN teardown could not stop EAPOL authentication (status=%d)", eapol_stop_status);
+	}
+	errno = 0;
 	kabinet_stop_status = stop_auth_kabinet();
-	if (kabinet_stop_status != 0)
+	if (kabinet_stop_status != 0) {
+		stop_errno = wan_teardown_first_error_errno(
+			stop_errno, kabinet_stop_status, errno);
 		logmessage(LOGNAME, "WAN teardown could not stop kabinet authentication (status=%d)", kabinet_stop_status);
+	}
 	if (eapol_stop_status != 0 || kabinet_stop_status != 0) {
 		stop_status = eapol_stop_status != 0 ? eapol_stop_status : kabinet_stop_status;
 		goto abort_resume_detect;
 	}
+	errno = 0;
 	stop_status = set_passthrough_pppoe(0);
 	if (stop_status != 0) {
+		stop_errno = wan_teardown_first_error_errno(
+			stop_errno, stop_status, errno);
 		logmessage(LOGNAME, "refusing WAN interface teardown because PPPoE relay did not stop (status=%d)",
 			   stop_status);
 		goto abort_resume_detect;
 	}
 	if ((proto_status != 0 || wan_proto == IPV4_WAN_PROTO_IPOE_STATIC) &&
 	    manual_ifname_is_current_wan) {
+		errno = 0;
 		stop_status = wan_down(man_ifname, unit, 1);
-		if (stop_status != 0)
+		if (stop_status != 0) {
+			stop_errno = wan_teardown_first_error_errno(
+				stop_errno, stop_status, errno);
 			logmessage(LOGNAME, "static WAN route teardown incomplete on %s (status=%d)",
 				   man_ifname, stop_status);
+		}
 	}
 #if defined (USE_USB_SUPPORT)
 	{
-		int modem_stop_status = stop_wan_usbnet();
+		int modem_stop_status;
+
+		errno = 0;
+		modem_stop_status = stop_wan_usbnet();
+		if (modem_stop_status != 0)
+			stop_errno = wan_teardown_first_error_errno(
+				stop_errno, modem_stop_status, errno);
 		stop_status = rc_first_service_start_status(stop_status, modem_stop_status);
 	}
 #endif
+	errno = 0;
 	ifdown_status = wan_teardown_ifdown_interfaces(man_ifname, IFNAME_WAN,
 						       usbnet_ifname,
 						       &wan_teardown_ifdown_ops, NULL);
+	if (ifdown_status != 0)
+		ifdown_errno = wan_teardown_first_error_errno(
+			ifdown_errno, ifdown_status, errno);
+	errno = 0;
 	callback_cleanup_status = remove_cb_links();
 	if (callback_cleanup_status != 0)
+		callback_errno = wan_teardown_first_error_errno(
+			callback_errno, callback_cleanup_status, errno);
+	if (callback_cleanup_status != 0)
 		logmessage(LOGNAME, "WAN callback link cleanup incomplete (status=%d)", callback_cleanup_status);
+	operation_status = stop_status;
 	stop_status = wan_teardown_first_error_status(
 		stop_status, proto_status, ifdown_status, callback_cleanup_status);
 	if (stop_status != 0) {
+		if (operation_status != 0)
+			operation_errno = stop_errno;
+		else if (proto_status != 0)
+			operation_errno = proto_errno;
+		else if (ifdown_status != 0)
+			operation_errno = ifdown_errno;
+		else
+			operation_errno = callback_errno;
 		logmessage(LOGNAME,
 			   "WAN interface shutdown incomplete (stop=%d protocol=%d interface=%d callbacks=%d); skipping final WAN state clear",
 			   stop_status, proto_status, ifdown_status, callback_cleanup_status);
@@ -4979,13 +5060,18 @@ stop_wan_locked(void)
 	}
 #if defined (USE_IPV6)
 	if (ipv6_status != 0) {
+		stop_errno = wan_teardown_first_error_errno(
+			stop_errno, ipv6_status, errno);
 		logmessage(LOGNAME, "WAN IPv6 teardown incomplete; skipping final WAN state clear");
 		stop_status = ipv6_status;
 		goto abort_resume_detect;
 	}
 #endif
+	errno = 0;
 	stop_status = clear_wan_state_status();
 	if (stop_status != 0) {
+		stop_errno = wan_teardown_first_error_errno(
+			stop_errno, stop_status, errno);
 		logmessage(LOGNAME,
 			   "aborting WAN teardown because VPN runtime state clear failed (status=%d)",
 			   stop_status);
@@ -4997,11 +5083,20 @@ stop_wan_locked(void)
 abort_resume_detect:
 	/* Every failure exits before a confirmed complete teardown; restore the
 	 * monitor so it can observe or recover the still-live/partial WAN. */
+	if (operation_errno <= 0)
+		operation_errno = wan_teardown_first_error_errno(
+			0, stop_status, stop_errno);
+	errno = 0;
 	resume_status = notify_run_detect_internet(2);
+	resume_errno = errno;
 	if (resume_status != 0)
 		logmessage(LOGNAME,
 			   "Internet monitor resume failed after aborted WAN teardown (status=%d)",
 			   resume_status);
+	abort_errno = wan_teardown_abort_errno(
+		stop_status, operation_errno, resume_status, resume_errno);
+	if (abort_errno > 0)
+		errno = abort_errno;
 	return wan_teardown_abort_status(stop_status, resume_status);
 }
 
@@ -5012,8 +5107,11 @@ run_wan_stop_under_vpn_lifecycle_lock(int (*operation)(void), const char *name)
 
 	lock_fd = vpn_server_lifecycle_lock_acquire();
 	if (lock_fd < 0) {
+		int lock_errno = errno > 0 ? errno : EIO;
+
 		logmessage(LOGNAME, "refusing %s: cannot lock VPN server lifecycle (errno=%d)",
-			   name, errno);
+			   name, lock_errno);
+		errno = lock_errno;
 		return -1;
 	}
 	result = operation();
@@ -5027,8 +5125,11 @@ run_wan_stop_under_vpn_lifecycle_lock(int (*operation)(void), const char *name)
 			saved_errno = release_errno;
 		}
 	}
-	if (result != 0 && saved_errno)
+	if (result != 0) {
+		if (saved_errno <= 0)
+			saved_errno = result > 0 ? result : EIO;
 		errno = saved_errno;
+	}
 	return result;
 }
 

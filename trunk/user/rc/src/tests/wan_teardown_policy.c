@@ -19,6 +19,25 @@ fake_ifdown(void *opaque, const char *ifname)
 	return context->results[context->calls++];
 }
 
+struct errno_fake_context {
+	unsigned int calls;
+};
+
+static int
+fake_ifdown_with_errno(void *opaque, const char *ifname)
+{
+	struct errno_fake_context *context = (struct errno_fake_context *)opaque;
+
+	if (context->calls++ == 0) {
+		assert(strcmp(ifname, "eth2.1") == 0);
+		errno = EACCES;
+		return -1;
+	}
+	assert(strcmp(ifname, "eth2.2") == 0);
+	errno = EBUSY;
+	return -1;
+}
+
 static const struct wan_teardown_interface_ops fake_ops = {
 	fake_ifdown
 };
@@ -53,6 +72,21 @@ test_first_failure_does_not_skip_remaining_interfaces(void)
 	assert(context.calls == 3);
 	assert(strcmp(context.seen[1], "eth2.2") == 0);
 	assert(strcmp(context.seen[2], "wwan0") == 0);
+}
+
+static void
+test_ifdown_preserves_first_errno_across_remaining_interfaces(void)
+{
+	struct errno_fake_context context = { 0 };
+	const struct wan_teardown_interface_ops ops = {
+		fake_ifdown_with_errno
+	};
+
+	errno = 0;
+	assert(wan_teardown_ifdown_interfaces("eth2.1", "eth2.2", NULL,
+					      &ops, &context) == -1);
+	assert(context.calls == 2);
+	assert(errno == EACCES);
 }
 
 static void
@@ -176,6 +210,22 @@ test_abort_status_preserves_primary_and_reports_resume_failures(void)
 	assert(wan_teardown_abort_status(-1, EBUSY) == -1);
 	assert(wan_teardown_abort_status(0, EBUSY) == EBUSY);
 	assert(wan_teardown_abort_status(0, 0) == -1);
+}
+
+static void
+test_teardown_abort_errno_preserves_primary_and_normalizes_failures(void)
+{
+	assert(wan_teardown_first_error_errno(0, EACCES, EIO) == EIO);
+	assert(wan_teardown_first_error_errno(EACCES, EBUSY, EPERM) == EACCES);
+	assert(wan_teardown_first_error_errno(0, EBUSY, 0) == EBUSY);
+	assert(wan_teardown_first_error_errno(0, -1, 0) == EIO);
+	assert(wan_teardown_first_error_errno(0, 0, EACCES) == 0);
+
+	assert(wan_teardown_abort_errno(EACCES, EACCES, EIO, EBUSY) == EACCES);
+	assert(wan_teardown_abort_errno(-1, 0, EIO, EBUSY) == EIO);
+	assert(wan_teardown_abort_errno(0, 0, EBUSY, EACCES) == EACCES);
+	assert(wan_teardown_abort_errno(0, 0, -1, 0) == EIO);
+	assert(wan_teardown_abort_errno(0, 0, 0, 0) == EIO);
 }
 
 static void
@@ -306,6 +356,7 @@ main(void)
 	test_wired_interfaces_both_succeed_without_usbnet();
 	test_usbnet_interface_is_checked();
 	test_first_failure_does_not_skip_remaining_interfaces();
+	test_ifdown_preserves_first_errno_across_remaining_interfaces();
 	test_second_or_third_failure_is_reported();
 	test_duplicate_names_are_attempted_once();
 	test_empty_management_interface_still_tears_down_wan_targets();
@@ -318,6 +369,7 @@ main(void)
 	test_man_dns_route_policy_fails_closed_on_unknown_protocol();
 	test_protocol_error_survives_successful_independent_wan_teardown();
 	test_abort_status_preserves_primary_and_reports_resume_failures();
+	test_teardown_abort_errno_preserves_primary_and_normalizes_failures();
 	test_ipoe_dns_snapshot_is_always_cleared();
 	test_ppp_dns_snapshot_is_cleared_only_when_man_dns_is_present();
 	test_ppp_dns_snapshot_survives_global_read_failure();

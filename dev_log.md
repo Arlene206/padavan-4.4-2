@@ -1,3 +1,11 @@
+## 2026-12-07 — Preserve status-precedence errno across WAN teardown recovery
+
+- Base main SHA: `12242ea131c304cd5af5dd2927d355abddc0a46a`; result: THIS COMMIT. Paths: `trunk/user/rc/src/net_wan.c`, `wan_teardown_policy.h`, `tests/wan_teardown_policy.c`, and `.github/workflows/wan-teardown-stability.yml`.
+- `stop_wan_locked()` ran compensating `notify_run_detect_internet(2)` after abort, so recovery could replace the initiating teardown errno before `run_wan_stop_under_vpn_lifecycle_lock()` captured it. Preserve errno using the same precedence as `wan_teardown_first_error_status()` (direct stop, protocol snapshot, interface shutdown, callback cleanup), retain the first failed ifdown errno while still attempting all distinct interfaces, and restore the primary errno after monitor resume and lock release. Positive errno statuses remain compatible; errno-less `-1` failures normalize to EIO.
+- Added GNU89 policy regressions for multiple interface failures, selected-error precedence, abort/resume precedence and EIO fallback, plus static caller-order checks. No local compiler/runtime test is claimed in this connector-only session. Exact-head WAN/Process/AI and XY-C1 Build/TRX/artifact Actions are pending; physical-router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-08 — Rebuild SQM serialized-lifecycle regression fixture
 
 - Parent main: `9a1ff96bcc8be50bd4f75910fc6ff1e0c1a56761`; path: `trunk/user/sqm-qos/tests/run_lifecycle.sh`.
