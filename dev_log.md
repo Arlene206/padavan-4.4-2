@@ -1,3 +1,12 @@
+## 2026-12-08 — Fix source-checker quoting in pidfile rollback assertion
+
+- Base main: `94145b0b7fea2e81fc3c2a3cf370c7c9b7e4204b`; resulting commit: THIS COMMIT.
+- The checked `-m` pidfile writer implementation and local GNU89 policy regression are in place. The new Python source assertion for the literal `can't execute` message was emitted with invalid quoting and would prevent the checker from starting.
+- Rewrote the assertion with a double-quoted Python literal. No production C code changed.
+- Exact-head BusyBox, Process, AI docs and XY-C1 results remain to be checked; no L3/L4 claim.
+
+---
+
 ## 2026-12-08 — Check start-stop-daemon pidfile publication and rollback
 
 - Base main: `e82f8e6b9e7a9eabc4159d96fadd145281f26dfa`; resulting commit: THIS COMMIT.

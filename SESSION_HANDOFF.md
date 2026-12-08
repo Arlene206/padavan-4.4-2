@@ -2,13 +2,17 @@
 
 ## Current repository state
 
-- Live `main` before this `-m` writer/cleanup slice: `e82f8e6b9e7a9eabc4159d96fadd145281f26dfa`. Strict bounded PID-file read/parse is in place; BusyBox host regression #48059528896 PASS, Process inventory #48060099499 PASS, and AI handoff contract #48060099486 PASS on the preceding source lineage.
-- XY-C1 #48060099589 was still building at last inspection. Inspect final Build, TRX verification and artifact upload for THIS or later head before an L3 claim. No physical-router L4 validation.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it. Develop on `main` only. PR #1 remains closed/unmerged.
-- No complete local BusyBox/MIPS build is available in this session.
+- Live `main` before this checker correction: `94145b0b7fea2e81fc3c2a3cf370c7c9b7e4204b`. The applet-local checked `-m` pidfile writer and rollback paths are committed, but its first exact-head source checker needs this quoting correction before it can validate.
+- The local GNU89/ASan/UBSan PID policy suite passed after adding short-write/error classification tests. The exact-head Actions launched for `94145b0` were still in progress at inspection; BusyBox/Process/AI/XY results must be checked again on this corrective head.
+- No complete local BusyBox/MIPS firmware build or physical-router L4 validation. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807` and must not be modified; develop on `main` only.
 
 ## Active task
 
+Validate the checked `start-stop-daemon -m` writer and rollback paths.
+
+- The generic `write_pidfile()` ignored open/short-write/close failures; the new applet-local writer checks them and rolls back partial regular files. Option parsing precedes publication; setgid/setuid/setpriority/exec errors attempt cleanup while preserving errno.
+- The first source-checker attempt had a Python quoting syntax error in the new assertion for the `can't execute` failure path. THIS COMMIT rewrites it as a double-quoted Python string. Re-run the checker/BusyBox suite and inspect the exact-head XY-C1 Build/TRX/artifact result.
+- First next action: inspect all exact-head Actions for THIS COMMIT; fix any real issue.
 Validate the checked `start-stop-daemon -m` writer and rollback paths on exact-head Actions.
 
 - The generic BusyBox `write_pidfile()` silently discarded open, short-write and close errors. With strict PID-file parsing, a partial publication could leave corrupt state that blocks later operations.

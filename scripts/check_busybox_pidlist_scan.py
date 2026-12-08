@@ -593,7 +593,7 @@ setuid_start = start_stop_start.index("setuid(ugid.uid)", setgid_start)
 nice_apply = start_stop_start.index("setpriority(PRIO_PROCESS, 0, prio)", setuid_start)
 exec_call = start_stop_start.index("execvp(startas, argv)", nice_apply)
 exec_cleanup = start_stop_start.index("remove_pidfile(pidfile)", exec_call)
-exec_failure = start_stop_start.index('bb_perror_msg_and_die("can\\'t execute', exec_cleanup)
+exec_failure = start_stop_start.index("bb_perror_msg_and_die(\"can't execute", exec_cleanup)
 require(parse_chuid < parse_nice < publish_pid < setgid_start < setuid_start <
         nice_apply < exec_call < exec_cleanup < exec_failure,
         "start-stop-daemon must validate start options before pidfile publication and roll back post-publication failures")
