@@ -1,3 +1,11 @@
+## 2026-12-08 — Fix p910nd source checker variable references
+
+- Parent main: e656b323b2742f1ebb358994805baf56a5ed52e8. Exact-head p910nd run #48174242016 passed the GNU89/ASan/UBSan policy regressions and real inetd status integration, then the source checker raised `NameError: name 'TEST' is not defined`.
+- The checker reads the regression source into `TEST_SCRIPT`; two newly added inode cleanup marker assertions mistakenly referenced the undefined name `TEST`. Updated both assertions to use `TEST_SCRIPT`. No production code or runtime tests changed.
+- PoPToP hard-link revalidation and signal-descriptor Actions #48174453401/#48174453349 PASS on e656b32; process inventory, NVRAM, HTTPD, UDP and XY-C1 checks were still running.
+
+---
+
 ## 2026-12-08 — Revalidate PoPToP PID-file link count after open
 
 - Parent main: 75f907f293d4925a98bc8559411ea00118c2fe49. Source review found `pptpd_pidfile_fd_is_safe_with_stat()` checked `st_nlink == 1` when opening the pidfile, while `pptpd_pidfile_path_matches()` later checked only regular-file type and device/inode.

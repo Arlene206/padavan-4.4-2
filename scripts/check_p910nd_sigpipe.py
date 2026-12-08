@@ -441,6 +441,6 @@ assert "p910nd_finish_pidfile(f,pidfilename,getpid(),&pidfile_status," in server
 assert "p910nd_pidfile_path_is_same(pidfilename,&pidfile_status)" in server_compact
 assert "p910nd_pidfile_unlink_if_same(pidfilename,&pidfile_status)" in server_compact
 assert "unlink(pidfilename)" not in server_compact
-assert "test_pidfile_unlink_never_removes_a_replacement_inode" in TEST
-assert "test_pidfile_unlink_is_idempotent_for_the_owned_inode" in TEST
+assert "test_pidfile_unlink_never_removes_a_replacement_inode" in TEST_SCRIPT
+assert "test_pidfile_unlink_is_idempotent_for_the_owned_inode" in TEST_SCRIPT
 print("p910nd version exit, inetd status, bidirectional SIGPIPE, stream-I/O and inode-bound PID cleanup source contract: PASS")
