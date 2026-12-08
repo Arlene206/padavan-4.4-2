@@ -1,3 +1,12 @@
+## 2026-12-08 — Refresh WAN workflow contract for LAN DHCP gateway selector
+
+- Parent production SHA: `2bbff092b08f0738770ed8df28efe5a2ce5e986d`. Exact WAN DHCP callback #47985315593 completed FAILURE only at the final inline source-order checker: it still searched for the removed Router-only parser and its old log text. All preceding workflow steps passed, including both compiled ASan/UBSan policy binaries and `scripts/check_lan_dhcp_deconfig.py` with the new AP-mode RFC3442/249 caller assertions.
+- Updated `.github/workflows/wan-dhcp-callback-stability.yml` to enforce the new contract instead: shared gateway selector present, Router-only parser absent, options 121/249 read and passed according to presence/precedence, malformed selected option rejected before network application and NVRAM publication, with both Router and shared unicast-gateway C regressions retained.
+- Exact Process inventory #47985315647 PASS; exact Process lifecycle #47985315585 PASS. AI handoff #47985315588 PASS; manual LAN resolver route failure #47985315810 PASS. Exact XY-C1 #47985315574 is IN_PROGRESS at Build XY-C1; TRX verification and artifact upload remain pending.
+- This checker/workflow-only follow-up has exact-head Actions PENDING at creation. Production code at `2bbff092b08f0738770ed8df28efe5a2ce5e986d` has passed DHCP C policy compile/run and the dedicated LAN DHCP source checker; final complete WAN inline contract awaits its updated rerun.
+
+---
+
 ## 2026-12-08 — Apply classless-route gateway precedence to AP-mode LAN DHCP
 
 - Parent main: `e1e277b986b05c6d107ffc04feeafb4a79597002`; production caller: `trunk/user/rc/src/net_lan.c:udhcpc_lan_bound()`; integration contract: `scripts/check_lan_dhcp_deconfig.py`.
