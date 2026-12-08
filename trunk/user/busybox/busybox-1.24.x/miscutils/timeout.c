@@ -35,6 +35,7 @@
 //usage:       "Defaults: SECS: 10, SIG: TERM."
 
 #include "libbb.h"
+#include "procps_pidlist_policy.h"
 
 int timeout_main(int argc, char **argv) MAIN_EXTERNALLY_VISIBLE;
 int timeout_main(int argc UNUSED_PARAM, char **argv)
@@ -42,19 +43,28 @@ int timeout_main(int argc UNUSED_PARAM, char **argv)
 	int signo;
 	int status;
 	int parent = 0;
+	unsigned long parent_start_time = 0;
 	int timeout = 10;
 	pid_t pid;
 #if !BB_MMU
 	char *sv1, *sv2;
+	char *parent_start_arg = NULL;
 #endif
+	char *end;
 	const char *opt_s = "TERM";
 
-	/* -p option is not documented, it is needed to support NOMMU. */
+	/* -p/-P are internal options used to carry parent identity across NOMMU re-exec. */
 
-	/* -t SECONDS; -p PARENT_PID */
-	opt_complementary = "t+" USE_FOR_NOMMU(":p+");
+	/* -t SECONDS; -p PARENT_PID; -P PARENT_START_TIME */
+#if !BB_MMU
+	opt_complementary = "t+:p+";
 	/* '+': stop at first non-option */
-	getopt32(argv, "+s:t:" USE_FOR_NOMMU("p:"), &opt_s, &timeout, &parent);
+	getopt32(argv, "+s:t:p:P:", &opt_s, &timeout, &parent, &parent_start_arg);
+#else
+	opt_complementary = "t+";
+	/* '+': stop at first non-option */
+	getopt32(argv, "+s:t:", &opt_s, &timeout);
+#endif
 	/*argv += optind; - no, wait for bb_daemonize_or_rexec! */
 	signo = get_signum(opt_s);
 	if (signo < 0)
@@ -68,8 +78,21 @@ int timeout_main(int argc UNUSED_PARAM, char **argv)
 	 * making child watch parent results in programs having
 	 * unexpected children. */
 
-	if (parent) /* we were re-execed, already grandchild */
+#if !BB_MMU
+	if (parent) { /* re-execed grandchild: restore the original parent's generation */
+		if (!parent_start_arg) {
+			bb_error_msg("missing parent process start time");
+			return EXIT_FAILURE;
+		}
+		errno = 0;
+		parent_start_time = strtoul(parent_start_arg, &end, 10);
+		if (errno != 0 || end == parent_start_arg || *end != '\\0') {
+			bb_error_msg("invalid parent process start time");
+			return EXIT_FAILURE;
+		}
 		goto grandchild;
+	}
+#endif
 	if (!argv[optind]) /* no PROG? */
 		bb_show_usage();
 
@@ -79,25 +102,62 @@ int timeout_main(int argc UNUSED_PARAM, char **argv)
 #endif
 	pid = xvfork();
 	if (pid == 0) {
-		/* Child: spawn grandchild and exit */
+		int identity_status;
+		enum procps_pid_generation_decision decision;
+
+		/* Pin the original parent before daemonization can orphan this monitor. */
 		parent = getppid();
+		identity_status = procps_read_pid_start_time((unsigned int)parent,
+						     &parent_start_time);
+		decision = procps_pid_generation_decide(identity_status, errno);
+		if (decision == PROCPS_PID_GENERATION_SKIP)
+			return EXIT_SUCCESS;
+		if (decision == PROCPS_PID_GENERATION_ERROR) {
+			bb_perror_msg("can't identify timeout parent %d", parent);
+			return EXIT_FAILURE;
+		}
+
 #if !BB_MMU
-		argv[optind] = xasprintf("-p%u", parent);
-		argv[optind + 1] = NULL;
-#endif
+		{
+			char **reexec_argv = xzalloc((optind + 3U) * sizeof(*reexec_argv));
+
+			memcpy(reexec_argv, argv, optind * sizeof(*reexec_argv));
+			reexec_argv[optind] = xasprintf("-p%u", (unsigned int)parent);
+			reexec_argv[optind + 1] = xasprintf("-P%lu", parent_start_time);
+			reexec_argv[optind + 2] = NULL;
+			/* NB: exits with nonzero on error: */
+			bb_daemonize_or_rexec(0, reexec_argv);
+		}
+#else
 		/* NB: exits with nonzero on error: */
 		bb_daemonize_or_rexec(0, argv);
-		/* Here we are grandchild. Sleep, then kill grandparent */
+#endif
+		/* Here we are grandchild. Sleep, then signal only the pinned parent. */
  grandchild:
-		/* Just sleep(HUGE_NUM); kill(parent) may kill wrong process! */
 		while (1) {
 			sleep(1);
 			if (--timeout <= 0)
 				break;
-			if (kill(parent, 0)) {
-				/* process is gone */
+			identity_status = procps_pid_generation_is_current(
+				(unsigned int)parent, parent_start_time);
+			decision = procps_pid_generation_decide(identity_status, errno);
+			if (decision == PROCPS_PID_GENERATION_SKIP)
 				return EXIT_SUCCESS;
+			if (decision == PROCPS_PID_GENERATION_ERROR) {
+				bb_perror_msg("can't verify timeout parent %d", parent);
+				return EXIT_FAILURE;
 			}
+		}
+
+		/* The parent may exit and its PID be reused after the last poll. */
+		identity_status = procps_pid_generation_is_current(
+			(unsigned int)parent, parent_start_time);
+		decision = procps_pid_generation_decide(identity_status, errno);
+		if (decision == PROCPS_PID_GENERATION_SKIP)
+			return EXIT_SUCCESS;
+		if (decision == PROCPS_PID_GENERATION_ERROR) {
+			bb_perror_msg("can't verify timeout parent %d", parent);
+			return EXIT_FAILURE;
 		}
 		kill(parent, signo);
 		return EXIT_SUCCESS;

@@ -24,6 +24,7 @@ PS = (BB / "procps/ps.c").read_text()
 PSTREE = (BB / "procps/pstree.c").read_text()
 TOP = (BB / "procps/top.c").read_text()
 MDEV = (BB / "util-linux/mdev.c").read_text()
+TIMEOUT = (BB / "miscutils/timeout.c").read_text()
 FUSER = (BB / "procps/fuser.c").read_text()
 FUSER_POLICY = (BB / "include/fuser_scan_policy.h").read_text()
 FUSER_TEST = (BB / "libbb/tests/fuser_scan_policy.c").read_text()
@@ -194,6 +195,29 @@ require("test_pid_generation_decisions" in TEST and
         "procps_pid_generation_decide(-1, EACCES)" in TEST,
         "halt generation decisions must remain covered by the shared PID policy regression")
 
+
+timeout_main = body(TIMEOUT, "int timeout_main(")
+timeout_capture = timeout_main.index("procps_read_pid_start_time(")
+timeout_daemonize = timeout_main.index("bb_daemonize_or_rexec(0,", timeout_capture)
+timeout_poll = timeout_main.index("procps_pid_generation_is_current(", timeout_daemonize)
+timeout_final_check = timeout_main.index("procps_pid_generation_is_current(", timeout_poll + 1)
+timeout_signal = timeout_main.index("kill(parent, signo)", timeout_final_check)
+require('#include "procps_pidlist_policy.h"' in TIMEOUT and
+        "procps_read_pid_start_time" in timeout_main and
+        "parent_start_time" in timeout_main and
+        timeout_capture < timeout_daemonize < timeout_poll <
+        timeout_final_check < timeout_signal and
+        timeout_main.count("procps_pid_generation_is_current(") == 2,
+        "timeout must capture the original parent generation before daemonization, poll it and recheck immediately before signalling")
+require("strtoul(parent_start_arg, &end, 10)" in timeout_main and
+        'xasprintf("-p%u"' in timeout_main and
+        'xasprintf("-P%lu"' in timeout_main and
+        "reexec_argv[optind + 2] = NULL;" in timeout_main,
+        "timeout NOMMU re-exec must preserve both parent PID and start_time")
+require("test_timeout_parent_reuse_before_signal_is_skipped" in TEST,
+        "timeout regression must prove a parent PID reused after the periodic poll is not signalled")
+
+
 se_scan = SESTATUS.index("find_pid_by_name(bb_basename(pc[i]))")
 se_guard = SESTATUS.index("if (!pidList)", se_scan)
 se_use = SESTATUS.index("if (pidList[0] > 0", se_guard)
@@ -231,6 +255,7 @@ required_paths = (
     "trunk/user/busybox/busybox-1.24.x/include/procps_pidlist_policy.h",
     "trunk/user/busybox/busybox-1.24.x/init/bootchartd.c",
     "trunk/user/busybox/busybox-1.24.x/init/halt.c",
+    "trunk/user/busybox/busybox-1.24.x/miscutils/timeout.c",
     "trunk/user/busybox/busybox-1.24.x/libbb/find_pid_by_name.c",
     "trunk/user/busybox/busybox-1.24.x/libbb/tests/procps_pidlist_policy.c",
     "trunk/user/busybox/busybox-1.24.x/procps/kill.c",
