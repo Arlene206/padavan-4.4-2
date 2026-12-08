@@ -140,7 +140,7 @@ for marker in (
     "test_record_preserves_legacy_pid_prefix",
     "test_invalid_pid_and_start_time_are_rejected",
     "test_format_bounds_and_null_arguments",
-    'strcmp(record,"1234 987654321")==0',
+    'strcmp(record,"1234987654321")==0',
 ):
     assert marker in compact_queue_test, marker
 
