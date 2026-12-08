@@ -38,7 +38,8 @@ def main() -> None:
                 f"{source_name} does not include the shared PID-file policy")
         daemon = body(source, "int os_daemonize(const char *pid_file)")
         cleanup = body(source, "void os_daemonize_terminate(const char *pid_file)")
-        require("wpa_daemon_pidfile_publish(pid_file, getpid(), &daemon_pidfile_identity)" in daemon,
+        normalized_daemon = " ".join(daemon.split())
+        require("wpa_daemon_pidfile_publish(pid_file, getpid(), &daemon_pidfile_identity)" in normalized_daemon,
                 f"{source_name} does not atomically publish a PID-only record")
         require("return -1;" in daemon and "return 0;" in daemon,
                 f"{source_name} does not propagate PID-file publication failure")
