@@ -285,7 +285,7 @@ Recover once, then continue the same authorized engineering task across conversa
 ## Exact first action for the next GPT
 
 1. Fetch live `main`, then inspect the exact-head XY-C1 run for that SHA. Confirm the `lpd.o` compile passes with the reordered `lp.h`/`child.h` includes, and confirm the TRX verification step before marking L3 complete. If the build fails, use that exact job log and fix the next concrete compiler error.
-2. Inspect the completed inventory artifact #161963? for SHA `44a5427a90b2379571fad4997c23f592b8ce8058` (first fetch the exact artifact ID from run #48125186202; do not assume an ID from this note). Choose one active, non-`#ifdef REMOVE` LPRng/process-lifecycle candidate not already covered by the reaper/child identity regressions.
+2. Inspect process lifecycle inventory artifact #16197257696 from run #48125186202, generated for exact source SHA `44a5427a90b2379571fad4997c23f592b8ce8058`. Choose one active, non-`#ifdef REMOVE` LPRng/process-lifecycle candidate not already covered by the reaper/child identity regressions.
 3. Check the final status of NVRAM audit #48125186999 and any other Actions with the current exact `head_sha`; handle real failures without repeating already-passed work.
 4. Preserve the frozen backup, keep development on `main`, and use one complete Git tree/commit per logical change followed by a non-forced expected-SHA ref update. Refresh this handoff only when the resumable checkpoint materially changes.
 
