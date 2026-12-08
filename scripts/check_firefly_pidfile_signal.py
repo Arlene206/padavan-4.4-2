@@ -118,7 +118,8 @@ assert "FIREFLY_PIDFILE_WRITE_MAX_INTERRUPTS 8U" in POLICY
 assert "firefly_pidfile_write_record_with(" in POLICY
 assert "fprintf(pid_fp" not in init and "fdopen(pid_fd" not in init
 assert "if(os_drop_privs(runas))" in init and init.count("return FALSE;") >= 5
-assert init.count("_os_rollback_pidfile(pidfile_cleanup_path, &pidfile_stat,") == 6
+# Seven fail-closed exits own rollback after the pidfile descriptor is opened.
+assert init.count("_os_rollback_pidfile(pidfile_cleanup_path, &pidfile_stat,") == 7
 drop_start = init.index("if(os_drop_privs(runas))")
 assert init.index("if (pidfile_identity_valid)", drop_start) < init.index("_os_rollback_pidfile(", drop_start) < init.index("return FALSE;", drop_start)
 

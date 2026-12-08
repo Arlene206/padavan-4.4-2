@@ -1,3 +1,11 @@
+## 2026-12-08 — Update Firefly startup rollback source contract
+
+- Parent main: ce9296e02b5f86a06e88f34779933a4fc92ba850. Exact-head Firefly run #48176529019 passed all GNU89/ASan/UBSan C regression binaries, then the source checker failed because it expected six `_os_rollback_pidfile()` exits.
+- The generation-bound `os_init()` now has seven legitimate rollback exits, including the new start-time read failure path. Verified the source contains exactly seven and updated the static contract to match. No production code or test behavior changed.
+- Earlier checker fix #ce929 normalized the multiline start-time call. Exact-head Actions pending.
+
+---
+
 ## 2026-12-08 — Make Firefly generation source contract whitespace-insensitive
 
 - Parent main: 0063a3a415a99b77f67b3d8924cc9d9651dd1788. Exact-head Firefly run #48176291026 passed the three GNU89/ASan/UBSan test binaries, including maximum-width PID/start_time parsing, but the source checker failed at line 111.
