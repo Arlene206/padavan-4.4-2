@@ -98,32 +98,117 @@ static smallint search_dev_inode(const struct stat *st)
 	return 0;
 }
 
-static void remember_pid(pid_t pid, unsigned long long start_time)
+static int remember_pid(pid_t pid, unsigned long long start_time)
 {
-	G.matched_pids = xrealloc_vector(G.matched_pids, 2, G.matched_pid_count);
+	struct fuser_pid_match *grown;
+
+	if (G.matched_pid_count == (unsigned int)-1) {
+		errno = EOVERFLOW;
+		return -1;
+	}
+	grown = (struct fuser_pid_match *)realloc(
+		G.matched_pids,
+		((size_t)G.matched_pid_count + 1U) * sizeof(*G.matched_pids));
+	if (!grown) {
+		errno = ENOMEM;
+		return -1;
+	}
+	G.matched_pids = grown;
 	G.matched_pids[G.matched_pid_count].pid = pid;
 	G.matched_pids[G.matched_pid_count].start_time = start_time;
 	G.matched_pid_count++;
+	return 0;
 }
 
+/*
+ * /proc/PID/stat is small, but bound EINTR retries so a signal storm cannot
+ * stall a destructive scan forever. Only ENOENT/ESRCH mean the task vanished.
+ */
 static int read_pid_start_time(pid_t pid, unsigned long long *start_time)
 {
-	char filename[sizeof("/proc/%u/stat") + sizeof(int) * 3];
-	char buffer[1024];
-	ssize_t length;
+	char filename[64];
+	char buffer[4096];
+	int fd, saved_error = 0, close_error;
+	int path_length;
+	unsigned int interruptions = 0;
+	size_t used = 0;
 
-	sprintf(filename, "/proc/%u/stat", (unsigned)pid);
-	length = open_read_close(filename, buffer, sizeof(buffer));
-	if (length < 0) {
-		if (errno == ENOENT || errno == ESRCH)
+	path_length = snprintf(filename, sizeof(filename), "/proc/%u/stat",
+			       (unsigned)pid);
+	if (path_length < 0 || path_length >= (int)sizeof(filename)) {
+		errno = ENAMETOOLONG;
+		return -1;
+	}
+	fd = open(filename, O_RDONLY);
+	if (fd < 0) {
+		saved_error = errno ? errno : EIO;
+		if (fuser_scan_error_is_gone(saved_error))
+			return 0;
+		errno = saved_error;
+		return -1;
+	}
+
+	for (;;) {
+		ssize_t length = read(fd, buffer + used, sizeof(buffer) - 1U - used);
+
+		if (length < 0) {
+			if (errno == EINTR && interruptions < 8U) {
+				interruptions++;
+				continue;
+			}
+			saved_error = errno ? errno : EIO;
+			break;
+		}
+		interruptions = 0;
+		if (length == 0)
+			break;
+		used += (size_t)length;
+		if (used == sizeof(buffer) - 1U) {
+			saved_error = EOVERFLOW;
+			break;
+		}
+	}
+	if (close(fd) != 0) {
+		close_error = errno ? errno : EIO;
+		if (saved_error == 0)
+			saved_error = close_error;
+	}
+	if (saved_error != 0) {
+		errno = saved_error;
+		if (fuser_scan_error_is_gone(saved_error))
 			return 0;
 		return -1;
 	}
-	if (length == 0)
-		return 0;
-	if (!fuser_scan_parse_start_time(buffer, (size_t)length, start_time))
+	if (used == 0 ||
+	    !fuser_scan_parse_start_time(buffer, used, pid, start_time)) {
+		errno = EPROTO;
 		return -1;
+	}
 	return 1;
+}
+
+/* Verify the whole staged inventory before allowing the first signal. */
+static int validate_staged_pid_generations(void)
+{
+	unsigned int read_index, write_index = 0;
+
+	for (read_index = 0; read_index < G.matched_pid_count; read_index++) {
+		unsigned long long current_start_time;
+		int status = read_pid_start_time(G.matched_pids[read_index].pid,
+						&current_start_time);
+
+		if (status == 0)
+			continue;
+		if (status < 0)
+			return -1;
+		if (current_start_time != G.matched_pids[read_index].start_time) {
+			errno = EAGAIN;
+			return -1;
+		}
+		G.matched_pids[write_index++] = G.matched_pids[read_index];
+	}
+	G.matched_pid_count = write_index;
+	return 0;
 }
 
 enum {
@@ -242,12 +327,15 @@ static enum fuser_scan_result scan_recursive(const char *path)
 			pid = (pid_t)bb_strtou(d_ent->d_name, NULL, 10);
 			if (errno != 0 || pid == G.mypid)
 				break;
-			identity_status = read_pid_start_time(pid, &start_time);
-			if (identity_status == 0)
-				break; /* process exited during /proc enumeration */
-			if (identity_status < 0) {
-				retval = fuser_scan_result_merge(retval, FUSER_SCAN_ERROR);
-				break;
+			start_time = 0;
+			if (option_mask32 & OPT_KILL) {
+				identity_status = read_pid_start_time(pid, &start_time);
+				if (identity_status == 0)
+					break; /* process exited during /proc enumeration */
+				if (identity_status < 0) {
+					retval = fuser_scan_result_merge(retval, FUSER_SCAN_ERROR);
+					break;
+				}
 			}
 			/* Keep the process generation for validation before signalling. */
 			child_result = scan_recursive(subpath);
@@ -256,7 +344,24 @@ static enum fuser_scan_result scan_recursive(const char *path)
 				break;
 			}
 			if (child_result == FUSER_SCAN_MATCH) {
-				remember_pid(pid, start_time);
+				if (option_mask32 & OPT_KILL) {
+					unsigned long long after_start_time;
+					identity_status = read_pid_start_time(pid, &after_start_time);
+					if (identity_status == 0)
+						break; /* process disappeared while its links were scanned */
+					if (identity_status < 0 ||
+					    after_start_time != start_time) {
+						if (identity_status > 0)
+							errno = EAGAIN;
+						retval = fuser_scan_result_merge(
+							retval, FUSER_SCAN_ERROR);
+						break;
+					}
+				}
+				if (remember_pid(pid, start_time) != 0) {
+					retval = fuser_scan_result_merge(retval, FUSER_SCAN_ERROR);
+					break;
+				}
 				retval = fuser_scan_result_merge(retval, child_result);
 			}
 			break;
@@ -384,6 +489,9 @@ int fuser_main(int argc UNUSED_PARAM, char **argv)
 	scan_result = scan_recursive("/proc");
 	if (G.scan_failed)
 		scan_result = FUSER_SCAN_ERROR;
+	if (scan_result == FUSER_SCAN_MATCH && (option_mask32 & OPT_KILL) &&
+	    validate_staged_pid_generations() != 0)
+		scan_result = FUSER_SCAN_ERROR;
 	if (scan_result == FUSER_SCAN_ERROR) {
 		if (option_mask32 & OPT_KILL) {
 			bb_error_msg("process scan incomplete; no processes signalled");
@@ -408,12 +516,16 @@ int fuser_main(int argc UNUSED_PARAM, char **argv)
 
 				identity_status = read_pid_start_time(
 					G.matched_pids[i].pid, &current_start_time);
-				if (identity_status != 1 ||
+				if (identity_status == 0)
+					continue; /* vanished after the whole-inventory preflight */
+				if (identity_status < 0 ||
 				    current_start_time != G.matched_pids[i].start_time) {
-					bb_error_msg("pid %d changed during scan; not signalling",
-						(int)G.matched_pids[i].pid);
+					if (identity_status > 0)
+						errno = EAGAIN;
+					bb_perror_msg("pid %d changed before signal; stopping",
+						      (int)G.matched_pids[i].pid);
 					G.kill_failed = 1;
-					continue;
+					break;
 				}
 				if (kill(G.matched_pids[i].pid, G.killsig) != 0) {
 					bb_perror_msg("kill pid %d", (int)G.matched_pids[i].pid);

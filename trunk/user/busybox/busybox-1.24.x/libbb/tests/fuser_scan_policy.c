@@ -1,4 +1,5 @@
 #include <assert.h>
+#include <errno.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -29,20 +30,49 @@ test_start_time_parser_handles_parentheses_in_comm(void)
 	const char *record =
 		"345 (worker) name) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 987654 1000 2\n";
 	unsigned long long start_time = 0;
-	assert(fuser_scan_parse_start_time(record, strlen(record), &start_time));
+
+	assert(fuser_scan_parse_start_time(record, strlen(record), 345, &start_time));
 	assert(start_time == 987654ULL);
 }
 
 static void
-test_start_time_parser_rejects_bad_records(void)
+test_start_time_parser_rejects_wrong_pid_and_invalid_state(void)
+{
+	const char *record =
+		"345 (worker) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 987654 1000 2\n";
+	const char *bad_state =
+		"345 (worker) ? 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 987654 1000 2\n";
+	unsigned long long start_time = 0;
+
+	assert(!fuser_scan_parse_start_time(record, strlen(record), 346, &start_time));
+	assert(!fuser_scan_parse_start_time(bad_state, strlen(bad_state), 345, &start_time));
+}
+
+static void
+test_start_time_parser_rejects_truncated_and_overflow(void)
 {
 	const char *truncated =
 		"345 (worker) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 ";
-	const char *bad_pid =
-		"abc (worker) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 987654 ";
+	const char *overflow =
+		"345 (worker) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 18446744073709551616 1000 2\n";
+	const char *signed_time =
+		"345 (worker) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 +987654 1000 2\n";
 	unsigned long long start_time = 0;
-	assert(!fuser_scan_parse_start_time(truncated, strlen(truncated), &start_time));
-	assert(!fuser_scan_parse_start_time(bad_pid, strlen(bad_pid), &start_time));
+
+	assert(!fuser_scan_parse_start_time(truncated, strlen(truncated), 345, &start_time));
+	assert(!fuser_scan_parse_start_time(overflow, strlen(overflow), 345, &start_time));
+	assert(!fuser_scan_parse_start_time(signed_time, strlen(signed_time), 345, &start_time));
+}
+
+static void
+test_only_disappearance_errors_are_ignored(void)
+{
+	assert(fuser_scan_error_is_gone(ENOENT));
+	assert(fuser_scan_error_is_gone(ESRCH));
+	assert(!fuser_scan_error_is_gone(EACCES));
+	assert(!fuser_scan_error_is_gone(EPERM));
+	assert(!fuser_scan_error_is_gone(EIO));
+	assert(!fuser_scan_error_is_gone(EINTR));
 }
 
 int
@@ -51,7 +81,9 @@ main(void)
 	test_errors_override_partial_matches();
 	test_signals_require_complete_positive_inventory();
 	test_start_time_parser_handles_parentheses_in_comm();
-	test_start_time_parser_rejects_bad_records();
-	puts("BusyBox fuser incomplete-inventory and PID-generation policy regression: PASS");
+	test_start_time_parser_rejects_wrong_pid_and_invalid_state();
+	test_start_time_parser_rejects_truncated_and_overflow();
+	test_only_disappearance_errors_are_ignored();
+	puts("BusyBox fuser bounded PID-generation regression: PASS");
 	return 0;
 }

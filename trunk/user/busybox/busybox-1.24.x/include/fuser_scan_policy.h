@@ -4,6 +4,7 @@
 #include <limits.h>
 #include <stddef.h>
 #include <string.h>
+#include <sys/types.h>
 
 enum fuser_scan_result {
 	FUSER_SCAN_ERROR = -1,
@@ -28,16 +29,24 @@ fuser_scan_may_signal(enum fuser_scan_result result)
 	return result == FUSER_SCAN_MATCH;
 }
 
-/* Extract /proc/PID/stat field 22 despite ')' bytes in the comm field. */
+static inline int
+fuser_scan_error_is_gone(int error)
+{
+	return error == ENOENT || error == ESRCH;
+}
+
+/* Extract stat field 22 and verify that the record belongs to expected_pid. */
 static inline int
 fuser_scan_parse_start_time(const char *record, size_t length,
+			    pid_t expected_pid,
 			    unsigned long long *start_time)
 {
 	size_t open_paren = 0, close_paren = length, cursor, digits;
 	unsigned int field;
-	unsigned long long value = 0;
+	unsigned long long parsed_pid = 0, value = 0;
+	const char *p;
 
-	if (!record || !start_time || length == 0 ||
+	if (!record || !start_time || length == 0 || expected_pid <= 0 ||
 	    memchr(record, '\0', length) != NULL)
 		return 0;
 	while (open_paren < length && record[open_paren] != '(')
@@ -45,10 +54,20 @@ fuser_scan_parse_start_time(const char *record, size_t length,
 	if (open_paren < 2 || open_paren >= length ||
 	    record[open_paren - 1] != ' ')
 		return 0;
-	for (cursor = 0; cursor < open_paren - 1; cursor++) {
-		if (record[cursor] < '0' || record[cursor] > '9')
+
+	for (p = record; p < record + open_paren - 1; p++) {
+		unsigned int digit;
+		if (*p < '0' || *p > '9')
 			return 0;
+		digit = (unsigned int)(*p - '0');
+		if (parsed_pid > (ULLONG_MAX - digit) / 10ULL)
+			return 0;
+		parsed_pid = parsed_pid * 10ULL + digit;
 	}
+	if (p == record || parsed_pid != (unsigned long long)expected_pid)
+		return 0;
+
+	/* comm may contain ')'; only the final ')' introduces the state field. */
 	cursor = length;
 	while (cursor > open_paren + 1) {
 		cursor--;
@@ -59,17 +78,12 @@ fuser_scan_parse_start_time(const char *record, size_t length,
 	}
 	if (close_paren == length || length - close_paren < 4 ||
 	    record[close_paren + 1] != ' ' ||
-	    record[close_paren + 2] == ' ' ||
-	    record[close_paren + 2] == '\t' ||
-	    record[close_paren + 2] == '\n' ||
+	    !strchr("RSDZTtXxKWPI", record[close_paren + 2]) ||
 	    record[close_paren + 3] != ' ')
 		return 0;
 
-	/* State is field 3; skip the numeric fields 4 through 21. */
-	cursor = close_paren + 2;
-	if (cursor + 1 >= length || record[cursor + 1] != ' ')
-		return 0;
-	cursor += 2;
+	/* State is field 3; validate the numeric fields 4 through 21. */
+	cursor = close_paren + 4;
 	for (field = 4; field <= 21; field++) {
 		if (cursor < length &&
 		    (record[cursor] == '+' || record[cursor] == '-'))
@@ -84,6 +98,7 @@ fuser_scan_parse_start_time(const char *record, size_t length,
 			cursor++;
 	}
 
+	/* start_time is unsigned decimal and is rejected on overflow. */
 	digits = cursor;
 	while (cursor < length && record[cursor] >= '0' && record[cursor] <= '9') {
 		unsigned int digit = (unsigned int)(record[cursor] - '0');
@@ -95,7 +110,8 @@ fuser_scan_parse_start_time(const char *record, size_t length,
 	}
 	if (cursor == digits ||
 	    (cursor < length && record[cursor] != ' ' &&
-	     record[cursor] != '\n' && record[cursor] != '\r'))
+	     record[cursor] != '\t' && record[cursor] != '\n' &&
+	     record[cursor] != '\r'))
 		return 0;
 	*start_time = value;
 	return 1;

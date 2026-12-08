@@ -238,20 +238,38 @@ require("errno != ENOENT && errno != ESRCH" in fuser_scan,
         "fuser must distinguish vanished procfs entries from permission/I/O failures")
 fuser_pid_case = fuser_scan[fuser_scan.index("case PROC_DIR:"):
                             fuser_scan.index("case PROC_DIR_LINKS:")]
-require("remember_pid(pid, start_time);" in fuser_pid_case and
+pre_identity = fuser_pid_case.index("read_pid_start_time(pid, &start_time)")
+child_scan = fuser_pid_case.index("child_result = scan_recursive(subpath)")
+post_identity = fuser_pid_case.index("read_pid_start_time(pid, &after_start_time)", child_scan)
+generation_compare = fuser_pid_case.index("after_start_time != start_time", post_identity)
+remember = fuser_pid_case.index("remember_pid(pid, start_time)", generation_compare)
+require("if (option_mask32 & OPT_KILL)" in fuser_pid_case and
+        pre_identity < child_scan < post_identity < generation_compare < remember and
+        "if (remember_pid(pid, start_time) != 0)" in fuser_pid_case and
         "kill(" not in fuser_pid_case and "printf(" not in fuser_pid_case,
-        "fuser must stage matches without signalling or printing during traversal")
+        "fuser -k must fence PID generation around each process subtree and fail on staging errors")
+reader = body(FUSER, "static int read_pid_start_time(")
+require("open_read_close" not in reader and "interruptions < 8U" in reader and
+        "fuser_scan_parse_start_time(buffer, used, pid, start_time)" in reader,
+        "fuser stat reads must be EINTR-bounded and must validate the requested PID")
+validator = body(FUSER, "static int validate_staged_pid_generations(")
+require("read_pid_start_time" in validator and
+        "current_start_time != G.matched_pids[read_index].start_time" in validator and
+        "G.matched_pid_count = write_index;" in validator,
+        "all staged generations must be checked and vanished entries compacted before signalling")
 fuser_main = body(FUSER, "int fuser_main(")
+preflight = fuser_main.index("validate_staged_pid_generations()")
 fuser_error = fuser_main.index("if (scan_result == FUSER_SCAN_ERROR)")
 fuser_commit = fuser_main.index("if (fuser_scan_may_signal(scan_result))")
-fuser_kill = fuser_main.index("kill(G.matched_pids[i].pid", fuser_commit)
-require(fuser_error < fuser_commit < fuser_kill and
-        "read_pid_start_time" in fuser_main and
+fuser_recheck = fuser_main.index("read_pid_start_time(", fuser_commit)
+fuser_kill = fuser_main.index("kill(G.matched_pids[i].pid", fuser_recheck)
+require(preflight < fuser_error < fuser_commit < fuser_recheck < fuser_kill and
+        "if (identity_status == 0)" in fuser_main[fuser_recheck:fuser_kill] and
         "current_start_time != G.matched_pids[i].start_time" in fuser_main and
         'printf("%d ", (int)G.matched_pids[i].pid)' in fuser_main and
         "ssize_t length;" in FUSER and
         "process scan incomplete; no processes signalled" in fuser_main,
-        "fuser must reject an incomplete inventory before its signal/print phase")
+        "fuser must preflight every candidate, then revalidate each PID immediately before its signal")
 for token in ("FUSER_SCAN_ERROR = -1", "FUSER_SCAN_EMPTY = 0",
               "FUSER_SCAN_MATCH = 1", "return FUSER_SCAN_ERROR;",
               "result == FUSER_SCAN_MATCH"):
@@ -259,8 +277,15 @@ for token in ("FUSER_SCAN_ERROR = -1", "FUSER_SCAN_EMPTY = 0",
 require("test_errors_override_partial_matches" in FUSER_TEST and
         "test_signals_require_complete_positive_inventory" in FUSER_TEST and
         "test_start_time_parser_handles_parentheses_in_comm" in FUSER_TEST and
+        "test_start_time_parser_rejects_wrong_pid_and_invalid_state" in FUSER_TEST and
+        "test_start_time_parser_rejects_truncated_and_overflow" in FUSER_TEST and
+        "test_only_disappearance_errors_are_ignored" in FUSER_TEST and
         "fuser_scan_parse_start_time" in FUSER_TEST and
         "fuser_scan_result_merge(FUSER_SCAN_MATCH, FUSER_SCAN_ERROR)" in FUSER_TEST,
-        "fuser policy regression must cover partial matches followed by errors")
+        "fuser host regression must cover PID identity, malformed stat records and disappearance classification")
+require("parsed_pid != (unsigned long long)expected_pid" in FUSER_POLICY and
+        'strchr("RSDZTtXxKWPI"' in FUSER_POLICY and
+        "fuser_scan_error_is_gone" in FUSER_POLICY,
+        "PID stat parser must verify path PID and a valid kernel task state")
 
 print("BusyBox procps PID-list, direct scanner and fuser fail-closed contract: PASS")
