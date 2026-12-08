@@ -1,3 +1,11 @@
+## 2026-12-07 — Align AliDDNS keeper source contract with malformed-argv revalidation
+
+- Concurrent source commit `28338e5b2a183472e70513b6809c773ed7d69ad6` hardened malformed/empty keeper cmdline handling: malformed samples are no longer treated as definite non-matches until UID and procfs start-time confirm the same PID generation. A regression injects PID reuse during malformed-byte sampling.
+- Exact AliDDNS API transport run #47961420652 passed shell/preflight and HMAC regressions, then failed only the static source contract because it still required the prior bare `[ -n "$aliddns_process_args" ] || return 1`. The implementation correctly calls `aliddns_keeper_nonmatch_status()` in that empty-cmdline branch. This checker change now requires the complete revalidation call and return propagation.
+- Process lifecycle inventory #47961420627, Process inventory/lifecycle #47961420590 and HTTPD security #47961420567 completed successfully. XY-C1 #47961420683 was still building at the last poll; exact AliDDNS validation is pending until the corrected API contract and firmware Build/TRX/artifact complete.
+
+---
+
 ## 2026-12-07 — Correct DHCPv6 startup readiness source-contract boundaries
 
 - Exact WAN DHCP callback run #47720266480 on `fed9ca408edae62aa60c668694d2e03575e739a6` passed the DHCPv6 callback-generation GNU89/ASan/UBSan regression and preceding source checks, then failed only the static start-readiness assertion. The checker selected the inner postcondition `if (start_status != 0)` as the outer recovery gate and searched the wrong interval for `client_stop_required = 1`.
