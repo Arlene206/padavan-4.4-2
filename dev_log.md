@@ -1,3 +1,12 @@
+## 2026-12-08 — Check argv-length reset at the enclosing cmdline block
+
+- Parent main: fcd09f5be65d607d62a4dd2e1371b75e817d9c07. Exact-head BusyBox #48156154986 passed all GNU89/ASan/UBSan host regressions and `check_busybox_pidlist_scan.py`, then failed the stat source checker.
+- The only remaining assertion mistake was scope: production correctly executes `sp->argv_len = 0` before `strcpy(filename_tail, "cmdline")`, but the checker sliced from that filename assignment and therefore could not see the reset.
+- Move the reset assertion to the enclosing ARGVN/ARGV0 block and verify ordering: clear stale length, set cmdline filename, then publish the complete `uint16_t` length after a successful read.
+- b6f67e8 SQLite Autosetup option correction was still at setup/dependency installation in XY-C1 run #48156001529; no target result yet.
+
+---
+
 ## 2026-12-08 — Align procps cmdline contract with dynamically sized records
 
 - Parent main: b6f67e82accbdc372e1caf187fe7b04fd17a7362. Exact-head BusyBox run #48155653368 on its parent 39a756e completed all C host regressions under GNU89/ASan/UBSan and passed the PID-list checker, but the final stat checker still required the old fixed-buffer cmdline `n < 0` / `n == 0` branches.

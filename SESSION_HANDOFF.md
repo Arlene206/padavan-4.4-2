@@ -2,25 +2,25 @@
 
 ## Current repository state
 
-- Main parent for this procps checker follow-up: b6f67e82accbdc372e1caf187fe7b04fd17a7362. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains immutable.
-- Procps production uses a bounded fixed reader for stat and a dynamically growing bounded reader for cmdline (`UINT16_MAX` cap). The exact-head BusyBox run #48155653368 on 39a756e passed all GNU89/ASan/UBSan C host tests and the PID-list checker, then failed only because the stat source checker still expected the former `read_to_buf()/n` cmdline logic. This commit updates that stale checker to the dynamic ownership/length contract.
-- SQLite's 3.49.2 Autosetup compatibility was fixed in b6f67e8: `--disable-dynamic-extensions` → `--disable-load-extension` and `--disable-json1` → `--disable-json`. Exact-head XY-C1 #48156001529 and other validation workflows were in progress at last poll.
-- Previous XY-C1 #48153975551 on 31d1f1b failed in SQLite configure on obsolete option names; it is not an L3 result. Require the current b6-based build to pass all target, TRX and artifact steps on the same SHA.
-- Process inventory #48155121031 PASS. Physical-router L4 remains NOT VERIFIED.
+- Main parent for this checker-ordering correction: fcd09f5be65d607d62a4dd2e1371b75e817d9c07. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains immutable.
+- Procps production uses a bounded fixed reader for stat and dynamically growing bounded read for cmdline (`UINT16_MAX` maximum). Exact-head BusyBox #48156154986 on fcd09f5 passed every GNU89/ASan/UBSan C host regression and `check_busybox_pidlist_scan.py`, but its stat source checker still failed: the check expected `sp->argv_len = 0` inside the substring starting at `strcpy(..., "cmdline")`, while production correctly clears the field just before that filename setup. This commit moves the reset assertion to the enclosing ARGVN/ARGV0 block and checks ordering.
+- SQLite 3.49.2 Autosetup option correction is in b6f67e8 (new `--disable-load-extension`, `--disable-json` options). Its exact-head XY-C1 run #48156001529 was still in setup/build-dependency steps; SQLite configure and target build had not yet run.
+- Earlier XY-C1 #48153975551 on 31d1f1b failed at SQLite configure due obsolete flag spellings. No L3 claim.
+- Physical-router L4 remains NOT VERIFIED.
 
-## Active task — Complete procps checker validation and Firefly firmware build
+## Active task — Pass exact-head BusyBox procps source validation
 
-- Base main: b6f67e82accbdc372e1caf187fe7b04fd17a7362; resulting checkpoint: THIS COMMIT.
-- Updated `check_busybox_procps_stat.py` to require `read_to_alloc_buf()`, proper ENOENT/ESRCH disappearance handling, valid empty kernel-thread cmdlines, reset and publication of `argv_len`, and correct allocation ownership for ARGV0/ARGVN.
-- Next: run/inspect the BusyBox procps workflow for THIS COMMIT; then inspect exact-head Actions for b6f67e8, especially XY-C1 SQLite configure, Firefly-enabled dependency build, Build XY-C1, TRX verification and artifact upload. Fix the first causal build failure if present.
-- No firmware L3 claim until Build, TRX and artifact upload PASS on the exact same source SHA. Physical-router L4 NOT VERIFIED.
+- Base main: fcd09f5be65d607d62a4dd2e1371b75e817d9c07; resulting checkpoint: THIS COMMIT.
+- Host C regressions and PID-list source checker already passed on fcd09f5. This change aligns the production stat checker with the real code order: clear stale `argv_len` before opening cmdline, handle disappearance and empty kernel-thread records, then publish the full length for ARGVN.
+- Next: verify exact-head BusyBox Actions for THIS COMMIT. Independently monitor b6f67e8 XY-C1: verify SQLite configure, Firefly optional dependency compile, Build XY-C1, TRX output and artifact upload. Fix the first target failure if there is one.
+- No local cross-build claimed. Firmware L3 requires Build, TRX and artifact upload PASS on one SHA. Physical-router L4 NOT VERIFIED.
 
 ## Verification boundary
 
-- 39a756e9e9b3757416982323a12e49a9e126ea4e: BusyBox #48155653368 host C tests and PID-list source contract PASS; final stat source contract failed because it still expected the former `n < 0` / `n == 0` cmdline flow. Corrected in THIS COMMIT.
-- b6f67e82accbdc372e1caf187fe7b04fd17a7362: SQLite 3.49.2 feature options corrected; exact-head XY-C1 #48156001529 was in progress at last poll. Other workflow checks were also running.
-- dc8ae0c1e024141c897b283511d18152ba10f68e: new complete procfs C tests PASS; initial checker assertion stale.
-- b7fe32bc941c227670fe5d109d880d718326dc2d: exact-head checker failed on escaped newline boundary, fixed in 39a756e.
+- fcd09f5be65d607d62a4dd2e1371b75e817d9c07: exact-head BusyBox #48156154986 host C regressions PASS and PID-list checker PASS; final stat contract failed only because the reset assignment is before the filename marker. Corrected by THIS COMMIT.
+- b6f67e82accbdc372e1caf187fe7b04fd17a7362: SQLite 3.49.2 option names corrected; XY-C1 #48156001529 was still in setup/dependency installation at last poll.
+- 39a756e9e9b3757416982323a12e49a9e126ea4e: earlier checker passed delimiter parsing but exposed stale cmdline read-contract checks; fcd changed those checks.
+- 31d1f1b1ac3bf170a448d6f3e9d103042a8159fe: all XY pre-build checks PASS, Build FAIL at old SQLite `--disable-dynamic-extensions`; TRX and artifact skipped.
 - No L3/L4 claim.
 
 ## Current BusyBox pkill generation-fence checker correction

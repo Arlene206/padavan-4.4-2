@@ -117,15 +117,20 @@ require("if (n < 0)" in stat_block and
 
 cmdline_start = scan_body.rindex('strcpy(filename_tail, "cmdline");')
 cmdline_block = scan_body[cmdline_start:]
+argv_scan_start = scan_body.rindex("if (flags & (PSSCAN_ARGV0|PSSCAN_ARGVN))")
+argv_scan_block = scan_body[argv_scan_start:]
+require("sp->argv_len = 0;" in argv_scan_block and
+        argv_scan_block.index("sp->argv_len = 0;") < argv_scan_block.index('strcpy(filename_tail, "cmdline");') <
+        argv_scan_block.index("sp->argv_len = (uint16_t)cmdline_length;"),
+        "each cmdline scan must clear stale argv length before I/O and publish the complete new length")
 require("read_to_alloc_buf(filename, &cmdline" in cmdline_block and
         "if (read_to_alloc_buf" in cmdline_block and
         "procps_scan_error_is_gone(read_error)" in cmdline_block and
         "return procps_scan_fail(sp, read_error);" in cmdline_block and
         "if (cmdline_length == 0)" in cmdline_block and
         "Empty cmdline is valid for kernel threads" in cmdline_block and
-        "sp->argv_len = 0;" in cmdline_block and
         "sp->argv_len = (uint16_t)cmdline_length;" in cmdline_block,
-        "cmdline must separate vanish races from valid empty data, reset stale argv length and retain complete argv length")
+        "cmdline must separate vanish races from valid empty data and retain complete argv length")
 require(cmdline_block.index("free(cmdline);") < cmdline_block.index("break;") and
         "sp->argv0 = cmdline;" in cmdline_block and
         "sp->argv0 = xstrdup(cmdline);" in cmdline_block,
