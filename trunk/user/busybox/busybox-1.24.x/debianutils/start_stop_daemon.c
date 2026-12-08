@@ -398,22 +398,57 @@ static int check(pid_t pid)
 }
 
 
+static int start_stop_daemon_read_pidfile(FILE *file, unsigned int *pid)
+{
+	char contents[64];
+	size_t length = 0;
+	int ch, saved_error = 0;
+
+	if (!file || !pid) {
+		if (file)
+			fclose(file);
+		errno = EINVAL;
+		return -1;
+	}
+	for (;;) {
+		errno = 0;
+		ch = fgetc(file);
+		if (ch == EOF) {
+			if (ferror(file))
+				saved_error = errno ? errno : EIO;
+			break;
+		}
+		if (length == sizeof(contents)) {
+			saved_error = EOVERFLOW;
+			break;
+		}
+		contents[length++] = (char)ch;
+	}
+	if (fclose(file) != 0 && saved_error == 0)
+		saved_error = errno ? errno : EIO;
+	if (saved_error != 0) {
+		errno = saved_error;
+		return -1;
+	}
+	return start_stop_daemon_pidfile_parse(contents, length, pid);
+}
+
 static void do_pidfile(void)
 {
 	FILE *f;
-	unsigned pid;
+	unsigned int pid;
 	int status;
 
 	f = fopen_for_read(pidfile);
 	if (f) {
-		if (fscanf(f, "%u", &pid) == 1) {
-			status = check((pid_t)pid);
-			if (status < 0)
-				bb_perror_msg_and_die("can't inspect pidfile process %s", pidfile);
-		}
-		fclose(f);
-	} else if (errno != ENOENT)
+		if (start_stop_daemon_read_pidfile(f, &pid) != 0)
+			bb_perror_msg_and_die("can't read pidfile %s", pidfile);
+		status = check((pid_t)pid);
+		if (status < 0)
+			bb_perror_msg_and_die("can't inspect pidfile process %s", pidfile);
+	} else if (errno != ENOENT) {
 		bb_perror_msg_and_die("open pidfile %s", pidfile);
+	}
 }
 
 static void do_procinit(void)

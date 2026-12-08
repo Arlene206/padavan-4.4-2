@@ -3,6 +3,44 @@
 #include <stdio.h>
 #include "start_stop_daemon_pid_policy.h"
 
+static void expect_pidfile_invalid(const char *value, size_t length, int error)
+{
+	unsigned int pid = 77;
+
+	assert(start_stop_daemon_pidfile_parse(value, length, &pid) == -1);
+	assert(errno == error);
+	assert(pid == 77);
+}
+
+static void test_pidfile_parser_boundaries(void)
+{
+	unsigned int pid = 0;
+	const char embedded_nul[] = { '1', '2', '\\0', '3' };
+	char too_large[32];
+
+	assert(start_stop_daemon_pidfile_parse("123\\n", 4, &pid) == 0);
+	assert(pid == 123 && errno == 0);
+	assert(start_stop_daemon_pidfile_parse(" \\t123 \\r\\n", 8, &pid) == 0);
+	assert(pid == 123 && errno == 0);
+	assert(start_stop_daemon_pidfile_parse("123", 3, &pid) == 0);
+	assert(pid == 123 && errno == 0);
+	expect_pidfile_invalid("", 0, EINVAL);
+	expect_pidfile_invalid(" \\t\\r\\n", 4, EINVAL);
+	expect_pidfile_invalid("0\\n", 2, EINVAL);
+	expect_pidfile_invalid("-1\\n", 3, EINVAL);
+	expect_pidfile_invalid("+1\\n", 3, EINVAL);
+	expect_pidfile_invalid("abc\\n", 4, EINVAL);
+	expect_pidfile_invalid("123garbage\\n", 11, EINVAL);
+	expect_pidfile_invalid("123 456\\n", 8, EINVAL);
+	expect_pidfile_invalid(embedded_nul, sizeof(embedded_nul), EINVAL);
+	snprintf(too_large, sizeof(too_large), "%u0", (unsigned int)INT_MAX);
+	expect_pidfile_invalid(too_large, strlen(too_large), ERANGE);
+	assert(start_stop_daemon_pidfile_parse(NULL, 1, &pid) == -1);
+	assert(errno == EINVAL);
+	assert(start_stop_daemon_pidfile_parse("1", 1, NULL) == -1);
+	assert(errno == EINVAL);
+}
+
 static void test_metadata_error_classification(void)
 {
 	assert(start_stop_daemon_pid_metadata_result(0) == 1);
@@ -50,6 +88,7 @@ static void test_generation_result_clears_expected_races(void)
 
 int main(void)
 {
+	test_pidfile_parser_boundaries();
 	test_metadata_error_classification();
 	test_generation_error_classification();
 	test_generation_result_clears_expected_races();

@@ -1,3 +1,12 @@
+## 2026-12-08 — Reject malformed or incomplete start-stop-daemon pidfiles
+
+- Base main: `2fff71b523cf2f20fad1d1631656ed4ca1dd7418`; resulting commit: THIS COMMIT.
+- `do_pidfile()` used `fscanf("%u")`, so numeric-prefix garbage could be accepted, while empty/partial records and delayed stdio errors were ignored. The applet could then treat a corrupt pidfile as an empty match and start a duplicate daemon.
+- Added a 64-byte bounded reader that checks `ferror()` and `fclose()`, plus strict positive-decimal parsing with ASCII whitespace only. Trailing tokens, signs, zero, embedded NULs, malformed content and values above `INT_MAX` now fail closed.
+- Added GNU89/ASan/UBSan boundary cases and source-order assertions. Local regression PASS before commit; exact-head Actions pending. No L3/L4 claim.
+
+---
+
 ## 2026-12-08 — Revalidate start-stop-daemon candidates before start
 
 - Base main: `9e43ee4b5cc2e1a3a794cfa22450555cf75306c2`; resulting commit: THIS COMMIT.

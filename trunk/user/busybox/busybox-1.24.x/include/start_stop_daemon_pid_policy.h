@@ -1,6 +1,8 @@
 #ifndef START_STOP_DAEMON_PID_POLICY_H
 #define START_STOP_DAEMON_PID_POLICY_H
 #include <errno.h>
+#include <limits.h>
+#include <stddef.h>
 
 static inline int start_stop_daemon_pid_metadata_result(int error)
 {
@@ -27,3 +29,49 @@ static inline int start_stop_daemon_pid_generation_result(int status, int error)
 	return -1;
 }
 #endif
+
+static inline int start_stop_daemon_pidfile_parse(const char *contents,
+                                                  size_t length,
+                                                  unsigned int *pid)
+{
+	size_t pos = 0;
+	unsigned int value = 0;
+	int digits = 0;
+
+	if (!contents || !pid) {
+		errno = EINVAL;
+		return -1;
+	}
+	while (pos < length &&
+	       (contents[pos] == ' ' || contents[pos] == '\\t' ||
+	        contents[pos] == '\\n' || contents[pos] == '\\r' ||
+	        contents[pos] == '\\v' || contents[pos] == '\\f'))
+		++pos;
+	while (pos < length && contents[pos] >= '0' && contents[pos] <= '9') {
+		unsigned int digit = (unsigned int)(contents[pos] - '0');
+
+		if (value > ((unsigned int)INT_MAX - digit) / 10U) {
+			errno = ERANGE;
+			return -1;
+		}
+		value = value * 10U + digit;
+		++digits;
+		++pos;
+	}
+	if (digits == 0 || value == 0) {
+		errno = EINVAL;
+		return -1;
+	}
+	while (pos < length &&
+	       (contents[pos] == ' ' || contents[pos] == '\\t' ||
+	        contents[pos] == '\\n' || contents[pos] == '\\r' ||
+	        contents[pos] == '\\v' || contents[pos] == '\\f'))
+		++pos;
+	if (pos != length) {
+		errno = EINVAL;
+		return -1;
+	}
+	*pid = value;
+	errno = 0;
+	return 0;
+}

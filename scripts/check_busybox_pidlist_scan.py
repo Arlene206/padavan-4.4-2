@@ -542,6 +542,28 @@ require("start_stop_daemon_pid_policy.c" in WORKFLOW and
         "BusyBox workflow must compile PID identity regression and run source contract")
 
 
+
+pidfile_reader = body(START_STOP_DAEMON, "static int start_stop_daemon_read_pidfile(")
+require("fgetc(file)" in pidfile_reader and
+        "ferror(file)" in pidfile_reader and
+        "fclose(file)" in pidfile_reader and
+        "EOVERFLOW" in pidfile_reader and
+        "start_stop_daemon_pidfile_parse" in pidfile_reader,
+        "start-stop-daemon pidfile reads must be bounded, strict and close-error-aware")
+pidfile_scan = body(START_STOP_DAEMON, "static void do_pidfile(")
+require("start_stop_daemon_read_pidfile(f, &pid)" in pidfile_scan and
+        "can't read pidfile" in pidfile_scan and
+        "fscanf(" not in pidfile_scan,
+        "start-stop-daemon must reject malformed or incomplete PID files before treating them as no match")
+for token in ("test_pidfile_parser_boundaries",
+              "expect_pidfile_invalid", "123garbage",
+              "embedded_nul", "INT_MAX"):
+    require(token in SSDD_PID_TEST,
+            f"start-stop-daemon pidfile policy regression must retain {token}")
+require("start_stop_daemon_pidfile_parse" in SSDD_PID_POLICY and
+        "value > ((unsigned int)INT_MAX - digit) / 10U" in SSDD_PID_POLICY,
+        "pidfile parser must reject non-decimal, zero and overflowing PID values")
+
 start_stop_lookup = body(START_STOP_DAEMON, "static struct pid_list *find_current_proc(")
 lookup_recheck = start_stop_lookup.index("procps_pid_generation_is_current(")
 lookup_classify = start_stop_lookup.index("start_stop_daemon_pid_generation_result(", lookup_recheck)

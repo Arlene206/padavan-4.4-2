@@ -2,13 +2,19 @@
 
 ## Current repository state
 
-- Live `main` before this start-mode correction: `9e43ee4b5cc2e1a3a794cfa22450555cf75306c2`. The stop-side `start-stop-daemon` PID/start_time fence and its exported-reader checker correction are committed.
-- On the latest checker commit, BusyBox procps regression #48057797814 was still running at last inspection; Process inventory #48057443400 and AI handoff docs #48057798016 passed. XY-C1 run #48057443146 was still building; inspect final Build/TRX/artifact outcomes before any L3 claim.
+- Live `main` before this PID-file parser correction: `2fff71b523cf2f20fad1d1631656ed4ca1dd7418`. The start-stop-daemon stop/start PID-generation fences are committed and their dedicated BusyBox regression #48058440728 passed on this SHA.
+- On exact SHA `2fff71b`, Process lifecycle source inventory #48058440703 and AI handoff docs #48058441024 passed. XY-C1 #48058440751 was still at Build XY-C1 at last inspection; inspect its final Build/TRX/artifact status separately. No L3 claim until all three complete successfully.
 - No complete local BusyBox/MIPS build or physical-router L4 validation has been performed. Develop on `main` only. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807` and must not be modified.
 - PR #1 remains closed/unmerged; its unique OpenSSL/API changes were ported to main at `74b66ff960457379518d13c723c44a3515e6a228`.
 
 ## Active task
 
+Audit and harden BusyBox `start-stop-daemon` PID-file handling.
+
+- `do_pidfile()` previously used `fscanf("%u")`, silently accepting numeric prefixes such as `123garbage`, empty/truncated records and ignored `fclose()` errors. Such malformed state could be treated as “no process match” and allow a duplicate daemon start.
+- This slice replaces that behavior with a 64-byte bounded read, checked stream errors and close status, and a strict positive decimal PID parser that allows only surrounding ASCII whitespace. Malformed, multi-token, zero, embedded-NUL and overflow values fail closed.
+- A GNU89/ASan/UBSan regression covers PID-file boundaries; the static source checker pins bounded reads and failure propagation. Exact-head BusyBox/Process/XY Actions pending at commit creation. No L3/L4 claim.
+- First next action: inspect this commit's exact-head BusyBox, Process inventory and XY-C1 Build/TRX/artifact results. Then inspect `-m` pidfile publication and cleanup on post-publication startup failure as a separate atomic slice.
 Revalidate the staged process generation before `start-stop-daemon -S` reports an existing daemon.
 
 - The stop branch stages PID/start_time, fails closed on unexpected metadata errors, preflights all candidates and rechecks each generation immediately before signalling.
