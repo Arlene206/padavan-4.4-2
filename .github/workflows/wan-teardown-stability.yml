@@ -119,7 +119,7 @@ jobs:
               assert f'"{daemon}"' in wan_daemons, f"WAN teardown omits {daemon}"
           usb_modem = (rc / "usb_modem.c").read_text()
           usbnet_stop = function_body(usb_modem, "int\nstop_wan_usbnet(void)")
-          dhcp_client_gate = 'kill_services_with_pidfiles(NULL, udhcpc_pidfiles, "udhcpc", 0, 30, 0)'
+          dhcp_client_gate = 'operation_status = kill_services_with_pidfiles(\n\t\tNULL, udhcpc_pidfiles, "udhcpc", 0, 30, 0);'
           wan_daemon_gate = "kill_services(svcs_wan, 3, 1)"
           teardown = "ifdown_status = wan_teardown_ifdown_interfaces("
           failure_gate = "stop_status = wan_teardown_first_error_status("

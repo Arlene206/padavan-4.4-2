@@ -1,3 +1,11 @@
+## 2026-12-07 — Fix WAN teardown workflow's multiline DHCP gate marker
+
+- Base main SHA: `66d9792966db82baaf8a32c2c06c1a16f7faf844`; result: THIS COMMIT. Paths: `.github/workflows/wan-teardown-stability.yml`, `SESSION_HANDOFF.md`, `dev_log.md`.
+- Exact WAN run #47968614592 passed both GNU89 policy binaries (WAN/VIPTV DHCP stop and LAN IPv6 reload) but the Python source contract failed at line 99 with `ValueError: substring not found`. The contract's `dhcp_client_gate` expected a one-line `kill_services_with_pidfiles(NULL, ...)`; current `stop_wan_locked()` actually uses `operation_status = kill_services_with_pidfiles(` followed by a newline and the arguments. Updated the marker to the exact multiline source while retaining the intended DHCP-before-WAN-daemon-before-modem-before-interface-teardown ordering check.
+- No production source changed in this follow-up. Exact-head WAN rerun pending; Process inventory and XY-C1 exact-head status must be checked independently. Firmware L3 remains NOT VERIFIED for the WAN source change; physical-router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Align WAN source contract with modem stop status capture
 
 - Base main SHA: `6effef6660e64f34912dba2241139bc8804d0f27`; result: THIS COMMIT. Path: `.github/workflows/wan-teardown-stability.yml`.
