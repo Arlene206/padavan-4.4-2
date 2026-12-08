@@ -7833,6 +7833,10 @@ control_dhcp_routes(char *owner,
 				    !dhcp_lease_route_destination_is_valid(ipaddr, (unsigned int)parsed_bits) ||
 				    !dhcp_lease_ipv4_is_valid(gateway))
 					continue;
+				/* LAN /0 is managed by its dedicated gateway transaction. */
+				if (dhcp_lease_classless_route_is_lan_default(
+					    owner, (unsigned int)parsed_bits))
+					continue;
 				route_status = dhcp_lease_route_destination_normalize(
 					ipaddr, (unsigned int)parsed_bits,
 					route_destination, sizeof(route_destination));

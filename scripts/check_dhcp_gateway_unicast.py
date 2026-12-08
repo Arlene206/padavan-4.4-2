@@ -80,12 +80,14 @@ def main() -> None:
     assert "test_dhcp_gateway_options_require_unicast_next_hops" in TEST
     assert "192.0.2.1 224.0.0.1" in TEST
     assert "test_dhcp_route_destination_normalization" in TEST
+    assert "test_dhcp_classless_default_route_ownership" in TEST
     assert '"192.0.2.129", 24U, destination, sizeof(destination)' in TEST
     assert '"10.20.30.129", 25U, destination, sizeof(destination)' in TEST
 
 
     # RFC 3442 requires classless option 121 before Router (3) and option 33.
     route_control = compact(body(WAN, "control_dhcp_routes("))
+    assert "dhcp_lease_classless_route_is_lan_default(owner,(unsignedint)parsed_bits)" in route_control
     assert "dhcp_lease_route_destination_normalize(" in route_control
     assert "dhcp_route_add_owned(owner,ifname,metric,route_destination,gateway,netmask)" in route_control
 

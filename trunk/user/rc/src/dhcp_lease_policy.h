@@ -83,6 +83,14 @@ dhcp_lease_route_destination_normalize(const char *address,
 	return 0;
 }
 
+/* The LAN default route remains owned by dhcp_lease_bound_apply(). */
+static inline int
+dhcp_lease_classless_route_is_lan_default(const char *owner,
+                                          unsigned int prefix_length)
+{
+	return owner && strcmp(owner, "lanv_") == 0 && prefix_length == 0U;
+}
+
 /* A netmask must be non-zero and contain one contiguous run of leading ones. */
 static inline int
 dhcp_lease_netmask_is_valid(const char *value)
