@@ -1,3 +1,11 @@
+## 2026-12-07 — Align tar SELinux checker with the descriptor-based cleanup label
+
+- The first exact-head BusyBox tar CI run #47952825181 passed the extended-header size regression but stopped in the static source checker before compiling the new extraction helper. Its SELinux cleanup assertion still searched for the old empty-statement spelling `ret: ;`; the refactored function retains the same reset path under a normal C label. Updated the checker to anchor on `ret:` without assuming the obsolete syntax.
+- No production code changed in this follow-up. The exact-head host regression is expected to proceed to compilation and the pinned-parent race test on the next push.
+- Parent main: `d3dc0f34807b898d3a72f677d1e29731a244aea3`.
+
+---
+
 ## 2026-12-07 — Pin BusyBox tar extraction operations to directory descriptors
 
 - Fixed a privileged archive-extraction TOCTOU: the previous `lstat` path walk allowed missing parents, then later used path-based `mkdir`, `unlink`, `open`, `link`, `symlink`, `mknod`, and metadata calls. A concurrently replaced parent could therefore redirect a root extractor through a symlink after validation.

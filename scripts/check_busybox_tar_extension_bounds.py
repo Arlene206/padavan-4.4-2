@@ -358,7 +358,7 @@ def main():
         "#if ENABLE_FEATURE_TAR_SELINUX\n\tchar *sctx",
         "#endif",
     )
-    selinux_reset = data_extract.split(" ret: ;", 1)[1]
+    selinux_reset = data_extract.split(" ret:", 1)[1]
     require("int sctx_set = 0;" in selinux_setup
             and "if (setfscreatecon(sctx) != 0)" in selinux_setup
             and 'bb_perror_msg_and_die("cannot set SELinux creation context")' in selinux_setup
