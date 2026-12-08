@@ -1,3 +1,12 @@
+## 2026-12-08 — Restore required active-task handoff heading
+
+- Base main: `e9bc88ba254f06bade79d91a4df9d78bec9a8e56`; resulting atomic documentation commit: THIS COMMIT.
+- Exact-head AI handoff documentation run #48099594506 failed because `scripts/check_ai_handoff_docs.py` requires the literal `## Active task` section while the current handoff called it `## Current task checkpoint`. The checkpoint content was present; the heading drift made the contract fail.
+- Restored the required active-task heading and refreshed the handoff with the exact fuser source baseline, Actions evidence, validation boundary and next engineering action. No production code or regression semantics changed.
+- Validation: deterministic checker diagnosis from exact-head job log; full documentation workflow for THIS COMMIT pending. No local full-repository validator run. L3/L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-08 — Propagate BusyBox fuser scan close failures
 
 - Base main: `120b5f25e9eddc9b656029f53d551446864bf760`; resulting atomic main commit: THIS COMMIT.

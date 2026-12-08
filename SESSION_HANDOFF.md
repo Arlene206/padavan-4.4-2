@@ -2,17 +2,19 @@
 
 ## Current repository state
 
-- Live `main` at takeover: `120b5f25e9eddc9b656029f53d551446864bf760`. Latest exact-head push checks on this SHA: BusyBox procps regression #48096856843 PASS, process lifecycle inventory #48096856695 PASS, USB hotplug #48096856665 PASS, NVRAM #48096856911 PASS and HTTPD security #48096856687 PASS.
-- This SHA has no XY-C1 firmware run in its push-run list. The latest XY-C1 run #48096165093 is on parent `b2ced65bee7c47947326fa66d5989ab166465978` and was IN_PROGRESS at last observation; it is not evidence for current main. Current-source L3 is NOT VERIFIED; physical-router L4 is NOT VERIFIED.
-- Main has continued beyond the older bootchartd checkpoint. Recent main commits also cover timeout parent identity, process scan errno preservation, killall name revalidation, sestatus error propagation, mdev generation fencing and fuser target revalidation. Do not duplicate those completed slices.
-- Frozen archive `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; its root `BACKUP_BRANCH_DO_NOT_TOUCH.md` confirms it is immutable. All development remains on `main`; no other branch or PR is authorized for development.
+- Last product-source baseline: `e9bc88ba254f06bade79d91a4df9d78bec9a8e56` (`fix(busybox): propagate fuser scan cleanup failures`). Exact-head push checks: BusyBox procps regression #48099594413 PASS; process lifecycle inventory #48099594472 PASS; HTTPD #48099594371 PASS; 802.1x #48099594512 PASS; MiniUPnP NFQUEUE #48099594509 PASS, UDP framing #48099594410 PASS and select bounds #48099594392 PASS.
+- AI handoff documentation #48099594506 FAILED because the handoff used the semantically equivalent heading `## Current task checkpoint` instead of the checker's required `## Active task`; this documentation-only commit corrects that mismatch. NVRAM #48099594231 and USB hotplug #48099594594 were IN_PROGRESS at the last check.
+- No XY-C1 firmware push run was present for `e9bc88ba254f06bade79d91a4df9d78bec9a8e56`; current-source L3 is NOT VERIFIED. Physical-router L4 is NOT VERIFIED. Do not transfer earlier SHA-specific firmware results.
+- Recent main commits already cover timeout parent identity, process scan errno preservation, killall/killall5, pkill, halt, bootchartd, mdev generation fencing, sestatus and fuser target identity/cleanup. Do not duplicate these completed slices.
+- Frozen archive `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; `BACKUP_BRANCH_DO_NOT_TOUCH.md` confirms its immutable status. All development remains on `main`.
 
-## Current task checkpoint — fuser scan cleanup error propagation
+## Active task — BusyBox fuser scan cleanup error propagation
 
-- Starting main SHA: `120b5f25e9eddc9b656029f53d551446864bf760`. The preceding fuser identity revalidation commit added target-inode and PID-generation checks, but `scan_recursive()` ignored `closedir()` failures and `scan_proc_net_or_maps()` ignored `fclose()` failures.
-- This slice records the first scan error across nested reads and cleanup, treats failed directory closes and proc-net/maps read/close failures as `FUSER_SCAN_ERROR`, and restores the primary errno. A shared policy helper and GNU89 regression cover first-error precedence and EIO fallback; the Python source contract checks production integration.
-- L1 source review: PASS. Isolated GNU89 ASan/UBSan first-error helper harness: PASS. Full BusyBox product compile: NOT RUN (no local checkout/toolchain). Exact-head Actions for THIS COMMIT: pending at commit creation. L3/L4: NOT VERIFIED.
-- Next: inspect exact-head BusyBox procps regression and all relevant push Actions for THIS COMMIT. Fix any real failure before declaring this slice validated, then continue to the next unaddressed process-control defect.
+- Product-source commit: `e9bc88ba254f06bade79d91a4df9d78bec9a8e56`, based on `120b5f25e9eddc9b656029f53d551446864bf760`. `scan_recursive()` now propagates readdir/closedir failures across nested directories; `scan_proc_net_or_maps()` propagates stream read/close failures even after a partial match and preserves the first errno.
+- Regression coverage: shared GNU89 policy helper and unit test for first-error precedence/EIO fallback, plus Python production-source contract. L1 review PASS; isolated GNU89 ASan/UBSan policy harness PASS; exact-head BusyBox procps Action #48099594413 PASS; process inventory #48099594472 PASS.
+- Full BusyBox product compile NOT RUN (no local checkout/toolchain). L3 firmware build NOT VERIFIED; L4 physical-router validation NOT VERIFIED.
+- The exact-head AI handoff documentation Action #48099594506 failed solely because its checker requires the literal `## Active task` heading. This documentation correction restores that required heading; verify the exact-head docs Action before considering the documentation contract green.
+- Next engineering item after the docs correction: continue the BusyBox process-control and whole-userland stability audit, prioritizing remaining direct procfs/destructive-signal consumers for incomplete scans, PID reuse, errno propagation and cleanup failures. Use current roadmap/inventory evidence; do not repeat the completed fuser/killall/pkill/halt/bootchartd work.
 
 Completed source slices:
 - AliyunDrive WebDAV: `c35b308288592d75de2711989f9cd02e706c9e6b`, tests through `55d6e76f88ba18c9888f1b831852658f1130bd19`.
@@ -249,6 +251,9 @@ The process scanner audit has since advanced through Redsocks and into Adbyby. T
 
 ## Verification boundary
 
+- BusyBox fuser cleanup source SHA `e9bc88ba254f06bade79d91a4df9d78bec9a8e56`: dedicated BusyBox procps #48099594413 PASS; Process lifecycle inventory #48099594472 PASS; HTTPD #48099594371 PASS; 802.1x #48099594512 PASS; MiniUPnP NFQUEUE #48099594509, UDP #48099594410 and select #48099594392 PASS. AI docs #48099594506 FAILS because the active-task section heading did not match the checker; this docs-only commit repairs the heading. NVRAM #48099594231 and USB hotplug #48099594594 were pending at last check.
+- No XY-C1 run was triggered for the fuser product-source SHA, so L3 remains NOT VERIFIED; no physical-router evidence exists for L4.
+
 - Ralink IAPP lifecycle #48017784661, Process inventory #48017784347 (artifact #16147384085), process fail-closed umbrella #48017784704 and AI docs #48017784565 passed on exact SHA `fc1cd4dc31c6b17c5847b73dc33f7305959a4ebc`.
 - Redsocks lifecycle #48018944016, Process inventory #48018943898 (artifact #16149260801), AI handoff #48018943890 and HTTPD Authentication/Security #48018943916 passed on exact SHA `ebdb160c4b677f655eb9025264d8cc3d06657356`.
 - Adbyby lifecycle/fail-closed umbrella #48019893732 and Process inventory #48019893784 (artifact #16147989998) passed on exact source SHA `091fe1584cc32d663a3c1a32326df1a45a809614`; checker/roadmap follow-up Adbyby config #48020500720 and AI docs #48020500801 passed on exact SHA `533787c5f1521266f22206b22ceac041cb53c8a6`.
@@ -268,10 +273,10 @@ The process scanner audit has since advanced through Redsocks and into Adbyby. T
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and inspect exact-head push Actions for THIS COMMIT. Verify the BusyBox procps regression, process lifecycle inventory, AI handoff docs, NVRAM, USB and HTTPD runs by exact `head_sha`; inspect job steps for failures.
-2. Do not infer L3 from an older commit. The latest XY-C1 run observed at takeover was #48096165093 on `b2ced65bee7c47947326fa66d5989ab166465978`, not current main. L3 requires Build, TRX verification and artifact upload on one exact SHA; L4 remains NOT VERIFIED.
-3. Continue the remaining BusyBox process-control and whole-userland stability audit from live main. The latest source already covers start-stop-daemon, killall/killall5, pkill, halt, bootchartd, timeout, mdev, sestatus and fuser; do not duplicate these repairs. Audit remaining direct procfs and destructive-signal consumers for incomplete scans, PID reuse and errno/cleanup failures.
-4. Keep all writes on `main`; never modify or delete the frozen backup branch. Do not create branches or PRs.
+1. Fetch live `main`; inspect the exact-head AI handoff documentation push run generated by this documentation correction and confirm the validator passes. The parent failure was #48099594506 on product SHA `e9bc88ba254f06bade79d91a4df9d78bec9a8e56`, caused only by the missing `## Active task` heading.
+2. Check whether NVRAM #48099594231 and USB hotplug #48099594594 completed for exact product SHA `e9bc88ba254f06bade79d91a4df9d78bec9a8e56`; triage any failure, and do not treat pending checks as a blocker for independent work.
+3. Resume the remaining process-control/whole-userland stability audit from live `REFACTOR_ROADMAP.md` and current Process lifecycle inventory. Select one concrete unaddressed procfs or destructive-signal defect, add a regression, and commit only on `main`.
+4. Preserve `backup/pre-plugin-overhaul-2026-11-14` unchanged; do not develop on other branches or use PRs.
 
 ## Mandatory handoff checkpoint
 
