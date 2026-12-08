@@ -564,6 +564,16 @@ require("start_stop_daemon_pidfile_parse" in SSDD_PID_POLICY and
         "value > ((unsigned int)INT_MAX - digit) / 10U" in SSDD_PID_POLICY,
         "pidfile parser must reject non-decimal, zero and overflowing PID values")
 
+pid_policy_parser = SSDD_PID_POLICY.index("static inline int start_stop_daemon_pidfile_parse(")
+pid_policy_guard_end = SSDD_PID_POLICY.rfind("#endif")
+require(SSDD_PID_POLICY.startswith("#ifndef START_STOP_DAEMON_PID_POLICY_H") and
+        pid_policy_parser < pid_policy_guard_end and
+        SSDD_PID_POLICY.rstrip().endswith("#endif /* START_STOP_DAEMON_PID_POLICY_H */"),
+        "all start-stop-daemon PID policy helpers must remain protected by the include guard")
+require(SSDD_PID_TEST.count('#include "start_stop_daemon_pid_policy.h"') == 2,
+        "PID policy regression must prove that repeated inclusion is safe")
+
+
 start_stop_lookup = body(START_STOP_DAEMON, "static struct pid_list *find_current_proc(")
 lookup_recheck = start_stop_lookup.index("procps_pid_generation_is_current(")
 lookup_classify = start_stop_lookup.index("start_stop_daemon_pid_generation_result(", lookup_recheck)

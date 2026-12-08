@@ -28,7 +28,6 @@ static inline int start_stop_daemon_pid_generation_result(int status, int error)
 	errno = error ? error : EIO;
 	return -1;
 }
-#endif
 
 static inline int start_stop_daemon_pidfile_parse(const char *contents,
                                                   size_t length,
@@ -75,3 +74,5 @@ static inline int start_stop_daemon_pidfile_parse(const char *contents,
 	errno = 0;
 	return 0;
 }
+
+#endif /* START_STOP_DAEMON_PID_POLICY_H */

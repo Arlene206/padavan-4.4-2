@@ -1,3 +1,12 @@
+## 2026-12-08 — Keep all start-stop-daemon PID policy helpers inside the header guard
+
+- Base main: `b13589c3fe7b7be4a3d4014b466ba9aa934bec6d`; resulting commit: THIS COMMIT.
+- Review after the PID parser compile fix found `start_stop_daemon_pidfile_parse()` was still placed after the policy header's `#endif`. A second include in the same translation unit could therefore redefine the static inline helpers.
+- Moved the closing guard to the end of the header, added a deliberate double-include to the GNU89 regression TU, and pinned both properties in the Python source contract.
+- Exact-head BusyBox #48059528896, Process inventory #48059529057, AI docs #48059529115, USB #48059529229 and HTTPD #48059529241 passed on base SHA `b13589c`. XY-C1 #48059529202 and NVRAM #48059529205 were still in progress at last inspection. Recheck the current commit's exact-head Actions. No L3/L4 claim.
+
+---
+
 ## 2026-12-08 — Correct PID-file parser C test escape literals
 
 - Base main: `e9f491a8c29cbeca7ffdfdb8a4971d001b84cdb5`; resulting commit: THIS COMMIT.

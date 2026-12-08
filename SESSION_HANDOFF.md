@@ -2,36 +2,17 @@
 
 ## Current repository state
 
-- Live `main` before this correction: `e9f491a8c29cbeca7ffdfdb8a4971d001b84cdb5`. The PID-file reader now rejects malformed/truncated inputs and checks stream close status, but its first exact-head BusyBox run #48059297995 failed while compiling the new PID policy regression: the generated C source contained doubled backslashes in character/string escape literals and the test omitted `<string.h>`. Existing C regressions before that new compilation step passed.
-- The escape literals and test include are corrected in THIS COMMIT; the dedicated PID policy regression must be rerun on this exact SHA before considering the slice validated.
-- XY-C1 #48059298164 and Process inventory #48059297966 were queued/in progress on the failed base SHA. Verify exact-head companion results after the corrective commit. No L3/L4 claim.
-- No full local BusyBox/MIPS build or physical-router validation has been performed. Develop on `main` only. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807` and must not be modified.
+- Main at start of this correction: `b13589c3fe7b7be4a3d4014b466ba9aa934bec6d`. The stop/start PID-generation gates and bounded strict PID-file reader are committed. The PID-file parser build failure from `e9f491a` was corrected in `b13589c`; the current correction closes the policy header guard after all inline helpers and adds a double-include regression.
+- Exact-head BusyBox host regression #48059528896, Process inventory #48059529057, AI docs #48059529115, USB #48059529229 and HTTPD #48059529241 passed on base SHA `b13589c`. XY-C1 #48059529202 and NVRAM #48059529205 were still running at last inspection; inspect final job/artifact outcomes. Do not claim L3 without the actual firmware Build/TRX/artifact evidence.
+- Develop on `main` only. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807` and must not be modified. PR #1 remains closed/unmerged; its unique OpenSSL/API changes were ported to main at `74b66ff960457379518d13c723c44a3515e6a228`.
+- No complete local BusyBox/MIPS build or physical-router L4 validation has been performed.
 
 ## Active task
 
-Finish exact-head verification of the strict `start-stop-daemon` PID-file parser, then audit `-m` publication and cleanup.
+Validate the header-guard correction for the start-stop-daemon PID policy.
 
-- PID-file reads are capped at 64 bytes, check stdio read and close errors, and accept exactly one positive decimal PID with optional surrounding ASCII whitespace. Numeric prefixes with trailing junk, extra tokens, signs, zero, embedded NUL and overflow are rejected.
-- The first exact-head BusyBox run failed at compilation of the new C policy test because C escape sequences were written with doubled backslashes and `<string.h>` was missing. The code in THIS COMMIT fixes those test/header literals; rerun the test and Python source contract.
-- First next action: inspect this commit's BusyBox and XY-C1/Process Actions. Fix any failure. Then review `write_pidfile()`'s error reporting and cleanup for failed startup after `-m` publication as a separate atomic change.
-Audit and harden BusyBox `start-stop-daemon` PID-file handling.
-
-- `do_pidfile()` previously used `fscanf("%u")`, silently accepting numeric prefixes such as `123garbage`, empty/truncated records and ignored `fclose()` errors. Such malformed state could be treated as “no process match” and allow a duplicate daemon start.
-- This slice replaces that behavior with a 64-byte bounded read, checked stream errors and close status, and a strict positive decimal PID parser that allows only surrounding ASCII whitespace. Malformed, multi-token, zero, embedded-NUL and overflow values fail closed.
-- A GNU89/ASan/UBSan regression covers PID-file boundaries; the static source checker pins bounded reads and failure propagation. Exact-head BusyBox/Process/XY Actions pending at commit creation. No L3/L4 claim.
-- First next action: inspect this commit's exact-head BusyBox, Process inventory and XY-C1 Build/TRX/artifact results. Then inspect `-m` pidfile publication and cleanup on post-publication startup failure as a separate atomic slice.
-Revalidate the staged process generation before `start-stop-daemon -S` reports an existing daemon.
-
-- The stop branch stages PID/start_time, fails closed on unexpected metadata errors, preflights all candidates and rechecks each generation immediately before signalling.
-- The start branch previously treated any non-empty `G.found_procs` list as a live daemon even though a candidate could exit or be replaced after the procfs scan. It now uses `find_current_proc()` to skip vanished/reused candidates, select a still-current match, and abort rather than start another daemon when identity reads fail. Expected EAGAIN/ENOENT/ESRCH outcomes clear errno; hard errors are normalized.
-- The GNU89/ASan/UBSan policy regression now asserts errno cleanup and hard-error normalization. The Python source contract pins the start-mode generation recheck and ordering.
-- First next action: inspect exact-head BusyBox and XY-C1 runs for THIS COMMIT; fix any failure and verify Build/TRX/artifact before L3 claims. Then audit `do_pidfile()` parsing/close errors and `-m` pidfile publication/exec-failure cleanup as a separate slice.
-Complete the BusyBox `start-stop-daemon -K` PID identity fence.
-
-- Root `/proc` enumeration now distinguishes clean EOF from bounded EINTR and hard readdir/closedir errors. The remaining gap was per-PID handling: `/proc/PID/stat`, `exe`, `cmdline` and `/proc/PID` access/parse failures were often mistaken for ordinary non-matches, while the candidate list stored bare PIDs.
-- The PID-generation implementation exports the bounded PID-bound `procps_read_pid_start_time()` helper, preserves procfs open/read/close errors, and makes matching tri-state. Candidates store PID/start_time; `do_stop()` preflights the complete candidate set then rechecks each generation immediately before `kill(2)`. This follow-up restores the active preprocessor guard and makes the source checker assert that boundary. Only disappearance or EAGAIN PID replacement is skipped; hard identity errors abort.
-- A GNU89/ASan/UBSan policy regression and source-order assertions cover classification, staged identity and signal gates. Dedicated BusyBox and XY-C1 filters cover the new production header/API. Focused local regression passed; exact-head Actions are pending at commit creation. No L3/L4 validation is claimed.
-- First next action: inspect the new main SHA's BusyBox, Process inventory/fail-closed, AI docs and XY-C1 runs by exact head SHA; repair any failure before extending this source. If host contracts pass, audit `start-stop-daemon -S` startup, pidfile publication and error cleanup as a separate atomic task. Preserve the stop-side identity gates.
+- All PID policy helpers, including `start_stop_daemon_pidfile_parse()`, are now inside the include guard. The GNU89 test translation unit deliberately includes the header twice so a misplaced guard causes a compile failure; the Python source contract checks both the final guard location and repeated-include fixture.
+- First next action: inspect this correction's exact-head BusyBox host regression, Process inventory/fail-closed umbrella, AI docs and XY-C1 Build/TRX/artifact jobs. Repair any failure. Then review `-m` PID-file publication and cleanup after a post-publication startup/exec failure as a separate atomic slice. Preserve all stop/start PID-generation gates.
 
 
 Completed source slices:

@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "start_stop_daemon_pid_policy.h"
+#include "start_stop_daemon_pid_policy.h"
 
 static void expect_pidfile_invalid(const char *value, size_t length, int error)
 {
