@@ -255,8 +255,12 @@ pgrep_generation = body(PROCPS, "int FAST_FUNC procps_pid_generation_is_current(
 require("int status = procps_read_pid_start_time(pid, &current_start_time);" in pgrep_generation and
         "current_start_time != expected_start_time" in pgrep_generation and
         "errno = EAGAIN;" in pgrep_generation and
-        "procps_pid_generation_is_current" in PGREP,
-        "shared PID reuse check must be used by pgrep and reject a changed start_time")
+        "pgrep_stat_identity_parse" in PGREP and
+        "procps_stat_pid_start_time" in PGREP_POLICY and
+        "start_before != expected_start_time" in PGREP and
+        "start_after == expected_start_time" in PGREP and
+        "cmdline_before_length == cmdline_after_length" in PGREP,
+        "pgrep must bind each candidate to the original PID generation and stable current stat/cmdline snapshot")
 require("procps_stat_pid_start_time" in STAT_POLICY and
         "test_pid_start_time_parser_binds_pid_and_generation" in STAT_TEST and
         "overflowing start_time values are rejected" in STAT_TEST,
