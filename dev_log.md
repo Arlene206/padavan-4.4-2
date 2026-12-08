@@ -1,3 +1,12 @@
+## 2026-12-08 — Bind Firefly stop requests to recorded process generation
+
+- Parent main: aa0d2eec5236c24a1b5d94f0e948b6486d7860ed. Firefly's existing PID-file stop path validates /proc/PID/exe device/inode, which rejects unrelated binaries but cannot distinguish a stale PID reused by another mt-daapd process running the same executable.
+- New PID records carry Linux /proc stat start_time (field 22). The shared process_pidfile_record helper reads and formats this value; the parser accepts the old PID-only representation for upgrade compatibility.
+- The stop path keeps the executable identity guard, checks the recorded generation after parsing, verifies the PID pathname inode, and reads generation again immediately before kill(). On old kernels without pidfd_send_signal(), this narrows but cannot fully eliminate the stat-to-kill race.
+- Added GNU89/ASan/UBSan tests for new and legacy formats, malformed/overflow values, current process start-time reading and generation mismatch.
+
+---
+
 ## 2026-12-08 — Revalidate legacy PID-file authority before signalling
 
 - Parent main: fdc78d296574c0c2d71951ddc5a27fe5a20b4334. `kill_pidfile_s()` safely opens a private, regular PID file with O_NOFOLLOW and parses the descriptor, but previously called `kill(pid, sig)` without checking whether the configured path still named the opened inode.

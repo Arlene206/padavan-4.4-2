@@ -41,10 +41,12 @@ assert "FIREFLY_PIDFILE_READ_MAX_INTERRUPTS 8U" in POLICY
 assert "firefly_pidfile_read_record_with(" in POLICY
 assert "consecutive_interrupts = 0" in POLICY
 assert "count = read(pid_fd" not in signal
-assert "firefly_pidfile_parse_pid(pidbuf, used, &pid)" in signal
+assert "firefly_pidfile_parse_record(pidbuf, used, &pid," in signal
 assert 'firefly_pidfile_owner_matches(pid, getpid(), "/proc")' in signal
+assert signal.count("process_pidfile_record_read_start_time(pid, &current_start_time)") == 2
+assert signal.count("firefly_pidfile_start_time_matches(recorded_start_time") == 2
 assert signal.count("firefly_pidfile_path_is_same(pidfile_path, &pidfile_stat)") == 1
-assert signal.index("firefly_pidfile_parse_pid(") < signal.index("firefly_pidfile_owner_matches(") < signal.index("firefly_pidfile_path_is_same(") < signal.index("kill(pid, signal_number)")
+assert signal.index("firefly_pidfile_parse_record(") < signal.index("firefly_pidfile_owner_matches(") < signal.index("if (recorded_start_time != 0)") < signal.index("firefly_pidfile_path_is_same(") < signal.rindex("process_pidfile_record_read_start_time(pid, &current_start_time)") < signal.index("kill(pid, signal_number)")
 assert "if (saved_errno == ENOENT)" in signal
 assert signal.count("kill(pid, signal_number)") == 1
 assert "kill(pid,SIGTERM)" not in signal
@@ -52,6 +54,9 @@ assert "fscanf(" not in signal
 assert "return FALSE;" in signal and "return TRUE;" in signal
 
 assert "firefly_pidfile_parse_pid(" in POLICY
+assert "firefly_pidfile_parse_record(" in POLICY
+assert "firefly_pidfile_start_time_matches(" in POLICY
+assert '#include "../../../shared/src/process_pidfile_record.h"' in POLICY
 assert "firefly_pidfile_fd_is_safe(" in POLICY
 assert "firefly_pidfile_fd_is_safe_with_stat(" in POLICY
 assert "firefly_pidfile_path_is_same(" in POLICY
@@ -66,6 +71,7 @@ assert "self_status.st_ino == process_status.st_ino" in POLICY
 
 for test_name in ("test_bounded_pidfile_read_eintr", "test_bounded_pidfile_write_eintr",
                   "test_pidfile_symlink_open_refusal", "test_pid_parser",
+                  "test_pid_record_format_and_parse", "test_pidfile_start_time_identity",
                   "test_pidfile_descriptor_policy", "test_live_owner_executable_identity"):
     assert test_name in TEST
 assert "firefly_pidfile_parse_pid(embedded_newline" in TEST
@@ -101,6 +107,8 @@ post_close_check = init[post_close_path_check:drop_privs_pos]
 assert "_os_rollback_pidfile(pidfile_cleanup_path, &pidfile_stat" in post_close_check
 assert "errno = saved_errno" in post_close_check
 assert "if (_os_daemon_start() != 0)" in init
+assert "process_pidfile_record_read_start_time(getpid(), &pid_start_time)" in init
+assert "process_pidfile_record_format(" in init
 assert "firefly_pidfile_write_record(pid_fd, pidbuf, (size_t)pid_length)" in init
 assert "write(pid_fd, pidbuf" not in init
 assert "errno == EINTR" not in init

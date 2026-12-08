@@ -11,6 +11,7 @@
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <unistd.h>
+#include "../../../shared/src/process_pidfile_record.h"
 
 #define FIREFLY_PIDFILE_READ_MAX_INTERRUPTS 8U
 
@@ -157,6 +158,82 @@ firefly_pidfile_parse_pid(const char *text, size_t length, pid_t *pid_out)
     }
     *pid_out = (pid_t)value;
     return 0;
+}
+
+/* PID STARTTIME records distinguish a recycled PID from its previous owner.
+ * PID-only records stay supported for upgrade compatibility. */
+static inline int
+firefly_pidfile_parse_record(const char *text, size_t length,
+                             pid_t *pid_out,
+                             unsigned long long *start_time_out)
+{
+    size_t i, separator;
+    unsigned long long start_time = 0;
+
+    if (!text || !pid_out || !start_time_out || length == 0) {
+        errno = EINVAL;
+        return -1;
+    }
+    if (text[length - 1] == '\n')
+        --length;
+    if (length == 0) {
+        errno = EINVAL;
+        return -1;
+    }
+
+    separator = length;
+    for (i = 0; i < length; ++i) {
+        if (text[i] == ' ') {
+            if (separator != length || i == 0 || i + 1 == length) {
+                errno = EINVAL;
+                return -1;
+            }
+            separator = i;
+        } else if (text[i] < '0' || text[i] > '9') {
+            errno = EINVAL;
+            return -1;
+        }
+    }
+
+    if (separator == length) {
+        if (firefly_pidfile_parse_pid(text, length, pid_out) != 0)
+            return -1;
+        *start_time_out = 0;
+        return 0;
+    }
+    if (firefly_pidfile_parse_pid(text, separator, pid_out) != 0)
+        return -1;
+
+    for (i = separator + 1; i < length; ++i) {
+        unsigned int digit = (unsigned int)(text[i] - '0');
+        if (start_time > 1844674407370955161ULL ||
+            (start_time == 1844674407370955161ULL && digit > 5U)) {
+            errno = ERANGE;
+            return -1;
+        }
+        start_time = start_time * 10ULL + digit;
+    }
+    if (start_time == 0) {
+        errno = EINVAL;
+        return -1;
+    }
+    *start_time_out = start_time;
+    return 0;
+}
+
+static inline int
+firefly_pidfile_start_time_matches(unsigned long long expected,
+                                   unsigned long long actual)
+{
+    if (expected == 0 || actual == 0) {
+        errno = EINVAL;
+        return -1;
+    }
+    if (expected != actual) {
+        errno = ESTALE;
+        return 0;
+    }
+    return 1;
 }
 
 /* Require a regular, singly-linked file owned by the caller and not writable

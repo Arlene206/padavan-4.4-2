@@ -99,11 +99,12 @@ static void _os_rollback_pidfile(const char *path,
  */
 int os_init(int foreground, char *runas) {
     int pid_fd;
-    char pidbuf[32];
+    char pidbuf[64];
     char pidfile_cleanup_path[PATH_MAX];
     struct stat pidfile_stat;
     int pid_length;
     int saved_errno;
+    unsigned long long pid_start_time = 0;
     int pidfile_identity_valid = 0;
 
     /* block signals and set up the signal handling thread */
@@ -172,13 +173,26 @@ int os_init(int foreground, char *runas) {
             return FALSE;
         }
 
-        pid_length = snprintf(pidbuf, sizeof(pidbuf), "%ld\n", (long)getpid());
-        if (pid_length < 0 || (size_t)pid_length >= sizeof(pidbuf)) {
-            saved_errno = EOVERFLOW;
+        if (process_pidfile_record_read_start_time(getpid(),
+                                                   &pid_start_time) != 0) {
+            saved_errno = errno ? errno : EIO;
             close(pid_fd);
             _os_rollback_pidfile(pidfile_cleanup_path, &pidfile_stat,
                                  saved_errno);
-            DPRINTF(E_LOG,L_MAIN,"Error formatting pidfile (%s)\n",_os_pidfile);
+            DPRINTF(E_LOG,L_MAIN,"Error reading daemon start time: %s\n",
+                    strerror(saved_errno));
+            errno = saved_errno;
+            return FALSE;
+        }
+        pid_length = process_pidfile_record_format(
+                getpid(), pid_start_time, pidbuf, sizeof(pidbuf));
+        if (pid_length < 0) {
+            saved_errno = errno ? errno : EOVERFLOW;
+            close(pid_fd);
+            _os_rollback_pidfile(pidfile_cleanup_path, &pidfile_stat,
+                                 saved_errno);
+            DPRINTF(E_LOG,L_MAIN,"Error formatting pidfile (%s): %s\n",
+                    _os_pidfile,strerror(saved_errno));
             errno = saved_errno;
             return FALSE;
         }
@@ -357,6 +371,8 @@ int os_signal_server(int what) {
     int pid_fd;
     int signal_number;
     int identity_status;
+    unsigned long long recorded_start_time = 0;
+    unsigned long long current_start_time = 0;
     char pidfile_path[PATH_MAX];
     struct stat pidfile_stat;
     pid_t pid;
@@ -417,7 +433,8 @@ int os_signal_server(int what) {
         return FALSE;
     }
 
-    if (firefly_pidfile_parse_pid(pidbuf, used, &pid) != 0) {
+    if (firefly_pidfile_parse_record(pidbuf, used, &pid,
+                                     &recorded_start_time) != 0) {
         DPRINTF(E_LOG,L_MAIN,"os_signal_server: malformed pidfile %s: %s\n",
                 _os_pidfile,strerror(errno));
         return FALSE;
@@ -434,6 +451,17 @@ int os_signal_server(int what) {
         return FALSE;
     }
 
+    if (recorded_start_time != 0 &&
+        (process_pidfile_record_read_start_time(pid, &current_start_time) != 0 ||
+         firefly_pidfile_start_time_matches(recorded_start_time,
+                                            current_start_time) != 1)) {
+        if (errno == 0)
+            errno = ESTALE;
+        DPRINTF(E_LOG,L_MAIN,"os_signal_server: pid %ld no longer matches recorded start time: %s\n",
+                (long)pid,strerror(errno));
+        return FALSE;
+    }
+
     if (firefly_pidfile_path_is_same(pidfile_path, &pidfile_stat) != 1) {
         int saved_errno = errno ? errno : ESTALE;
         if (saved_errno == ENOENT)
@@ -442,6 +470,19 @@ int os_signal_server(int what) {
         DPRINTF(E_LOG,L_MAIN,"os_signal_server: pidfile %s changed while reading: %s\n",
                 _os_pidfile,strerror(errno));
         errno = saved_errno;
+        return FALSE;
+    }
+
+    /* Linux 4.4 has no pidfd_send_signal(); re-read generation immediately
+     * before kill() to narrow the remaining PID-reuse window. */
+    if (recorded_start_time != 0 &&
+        (process_pidfile_record_read_start_time(pid, &current_start_time) != 0 ||
+         firefly_pidfile_start_time_matches(recorded_start_time,
+                                            current_start_time) != 1)) {
+        if (errno == 0)
+            errno = ESTALE;
+        DPRINTF(E_LOG,L_MAIN,"os_signal_server: pid %ld changed generation before signal delivery: %s\n",
+                (long)pid,strerror(errno));
         return FALSE;
     }
 

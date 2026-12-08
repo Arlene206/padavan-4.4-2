@@ -2,11 +2,23 @@
 
 ## Current repository state
 
-- Live `main` before this documentation repair: `fdc78d296574c0c2d71951ddc5a27fe5a20b4334`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- Legacy PID-file signal-authority hardening is implemented in this parent: `kill_pidfile_s()` revalidates the configured pathname against the opened descriptor after reading and before `kill(pid, sig)`; it rejects path replacement and newly-added hard links.
-- The first tree submission accidentally mapped the source checker blob into `SESSION_HANDOFF.md` and omitted `dev_log.md`. This follow-up restores the actual handoff, prepends the implementation record to dev_log, and leaves the code and checker blobs untouched.
-- p910nd exact-head run `#48174885340` on `cd7238a` passed GNU89/ASan/UBSan and the full source contract.
-- PoPToP hard-link revalidation, PoPToP signal descriptor, HTTPD, MiniUPnP UDP/select/NFQUEUE, 802.1x, AI handoff, process inventory, and NVRAM audit passed on earlier exact commits. XY-C1 on `e7fc1ee` completed host checks but skipped Build/TRX/artifact upload; no L3. Physical-router L4 remains NOT VERIFIED.
+- Live main before this Firefly PID-generation hardening slice: aa0d2eec5236c24a1b5d94f0e948b6486d7860ed. Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains unchanged at 72f4f157a084f8184b9597ca5bf334b8080e5807.
+- Legacy wrapper PID-file signal-authority hardening commit fdc78d296574c0c2d71951ddc5a27fe5a20b4334 validates PID-path device/inode, private ownership/mode and single-link state before privileged signals. Its accidentally overwritten handoff was restored in aa0d2eec5236c24a1b5d94f0e948b6486d7860ed.
+- Exact-head p910nd run #48174885340 on cd7238a passed GNU89/ASan/UBSan and its full source contract. AI handoff documentation contract #48175407970 passed on aa0d.
+- Firefly stop requests currently validate PID plus executable identity. A reused PID belonging to another mt-daapd process using the same executable can pass that check. New records add Linux /proc start_time (field 22), while preserving PID-only records and the executable identity guard for compatibility.
+- Linux 4.4 lacks pidfd_send_signal(); re-reading process generation immediately before kill narrows but cannot fully eliminate the separate stat/kill race. Physical-router L4 remains NOT VERIFIED.
+
+## Active task — Bind Firefly stop requests to the recorded process generation
+
+- Parent main: aa0d2eec5236c24a1b5d94f0e948b6486d7860ed; changes are limited to Firefly PID policy, os-unix.c, GNU89/ASan/UBSan tests and source checker, plus handoff/dev log.
+- New pidfiles use `PID STARTTIME`, with start time read/formatted by the shared process_pidfile_record helper. PID-only files remain readable for upgrade compatibility.
+- The stop path keeps the executable-inode check for all records. For new records it additionally checks the recorded start time after parsing and again immediately before kill().
+- Next: validate Firefly policy tests and source contract on exact SHA, and check pending XY-C1 Build/TRX/artifact results. Do not claim L3 without all three passing on the same SHA.
+
+## Verification boundary
+
+- Firefly process-generation hardening is not yet committed or Actions-validated.
+- Legacy wrapper run #48175325831 and docs contract #48175407970 passed on prior exact SHAs. Physical-router L4 remains NOT VERIFIED.
 
 ## Active task — Validate legacy PID-file pathname revalidation
 

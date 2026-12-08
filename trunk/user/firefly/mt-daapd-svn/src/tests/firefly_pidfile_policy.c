@@ -191,6 +191,57 @@ test_pid_parser(void)
 }
 
 static void
+test_pid_record_format_and_parse(void)
+{
+    char record[64];
+    const char legacy[] = "4242\n";
+    const char malformed[] = "4242 123 456\n";
+    const char overflow[] = "4242 18446744073709551616\n";
+    pid_t pid = 0;
+    unsigned long long start_time = 99;
+    int length;
+
+    length = process_pidfile_record_format((pid_t)4242, 123456789ULL,
+                                           record, sizeof(record));
+    assert(length > 0);
+    assert(firefly_pidfile_parse_record(record, (size_t)length,
+                                        &pid, &start_time) == 0);
+    assert(pid == (pid_t)4242 && start_time == 123456789ULL);
+
+    start_time = 99;
+    assert(firefly_pidfile_parse_record(legacy, sizeof(legacy) - 1,
+                                        &pid, &start_time) == 0);
+    assert(pid == (pid_t)4242 && start_time == 0);
+
+    errno = 0;
+    assert(firefly_pidfile_parse_record(malformed, sizeof(malformed) - 1,
+                                        &pid, &start_time) == -1);
+    assert(errno == EINVAL);
+    errno = 0;
+    assert(firefly_pidfile_parse_record(overflow, sizeof(overflow) - 1,
+                                        &pid, &start_time) == -1);
+    assert(errno == ERANGE);
+}
+
+static void
+test_pidfile_start_time_identity(void)
+{
+    unsigned long long start_time = 0;
+
+    assert(process_pidfile_record_read_start_time(getpid(), &start_time) == 0);
+    assert(start_time > 0);
+    assert(firefly_pidfile_start_time_matches(start_time, start_time) == 1);
+
+    errno = 0;
+    assert(firefly_pidfile_start_time_matches(start_time,
+                                              start_time + 1ULL) == 0);
+    assert(errno == ESTALE);
+    errno = 0;
+    assert(firefly_pidfile_start_time_matches(0, start_time) == -1);
+    assert(errno == EINVAL);
+}
+
+static void
 test_pidfile_descriptor_policy(void)
 {
     char regular_path[] = "/tmp/firefly-pidfile-XXXXXX";
@@ -365,9 +416,11 @@ main(void)
     test_bounded_pidfile_write_eintr();
     test_pidfile_symlink_open_refusal();
     test_pid_parser();
+    test_pid_record_format_and_parse();
+    test_pidfile_start_time_identity();
     test_pidfile_descriptor_policy();
     test_live_owner_executable_identity();
     test_pidfile_path_cleanup();
-    puts("Firefly pidfile bounded read/write, symlink, descriptor, executable-identity and rollback regression: PASS");
+    puts("Firefly pidfile bounded read/write, generation identity, legacy compatibility, descriptor and rollback regression: PASS");
     return 0;
 }
