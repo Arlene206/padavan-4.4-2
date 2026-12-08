@@ -150,8 +150,8 @@ static int killall_by_name(const char *proc_name, pid_t self, int signo, int qui
 	/* Preflight every candidate before the first signal. */
 	kept = 0;
 	for (i = 0; i < pending_count; i++) {
-		int status = procps_pid_generation_is_current(
-			(unsigned int)pending[i].pid, pending[i].start_time);
+		int status = procps_pid_name_matches(
+			(unsigned int)pending[i].pid, pending[i].start_time, proc_name);
 		enum procps_pid_generation_decision decision =
 			procps_pid_generation_decide(status, errno);
 
@@ -180,8 +180,8 @@ static int killall_by_name(const char *proc_name, pid_t self, int signo, int qui
 
 	/* Revalidate each pinned generation immediately before its signal. */
 	for (i = 0; i < pending_count; i++) {
-		int status = procps_pid_generation_is_current(
-			(unsigned int)pending[i].pid, pending[i].start_time);
+		int status = procps_pid_name_matches(
+			(unsigned int)pending[i].pid, pending[i].start_time, proc_name);
 		enum procps_pid_generation_decision decision =
 			procps_pid_generation_decide(status, errno);
 

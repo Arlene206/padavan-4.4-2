@@ -8,6 +8,183 @@
  */
 
 #include "libbb.h"
+#include "procps_io_policy.h"
+#include "procps_stat_policy.h"
+#include "procps_name_policy.h"
+
+#define PROCPS_NAME_PROCFS_CAPACITY 4096U
+
+/* Read a complete procfs pseudo-file with bounded EINTR retries. */
+static int procps_name_read_file(unsigned int pid, const char *entry,
+                                 char *buffer, size_t capacity,
+                                 size_t *length_out)
+{
+	char path[64];
+	int path_length, fd, saved_error = 0;
+	int close_status, close_error;
+	size_t used = 0;
+	char overflow_probe;
+
+	if (!entry || !buffer || capacity == 0 || !length_out) {
+		errno = EINVAL;
+		return -1;
+	}
+	path_length = snprintf(path, sizeof(path), "/proc/%u/%s", pid, entry);
+	if (path_length < 0 || path_length >= (int)sizeof(path)) {
+		errno = ENAMETOOLONG;
+		return -1;
+	}
+	fd = procps_open_with_retry(path, O_RDONLY);
+	if (fd < 0) {
+		saved_error = errno ? errno : EIO;
+		if (procps_scan_error_is_gone(saved_error)) {
+			errno = 0;
+			return 0;
+		}
+		errno = saved_error;
+		return -1;
+	}
+
+	while (used < capacity) {
+		ssize_t count = procps_read_with_retry(fd, buffer + used,
+		                                       capacity - used);
+		if (count < 0) {
+			saved_error = errno ? errno : EIO;
+			break;
+		}
+		if (count == 0)
+			break;
+		used += (size_t)count;
+	}
+	if (saved_error == 0 && used == capacity) {
+		ssize_t count = procps_read_with_retry(fd, &overflow_probe, 1);
+		if (count < 0)
+			saved_error = errno ? errno : EIO;
+		else if (count > 0)
+			saved_error = EOVERFLOW;
+	}
+
+	close_status = close(fd);
+	close_error = errno ? errno : EIO;
+	if (saved_error == 0 && close_status != 0)
+		saved_error = close_error;
+	if (saved_error != 0) {
+		if (procps_scan_error_is_gone(saved_error)) {
+			errno = 0;
+			return 0;
+		}
+		errno = saved_error;
+		return -1;
+	}
+
+	buffer[used] = '\0';
+	*length_out = used;
+	errno = 0;
+	return 1;
+}
+
+/* Return a PID-bound comm/start_time snapshot, distinguishing disappearance. */
+static int procps_name_read_stat(unsigned int pid, char *comm,
+                                 size_t comm_capacity,
+                                 unsigned long *start_time)
+{
+	char record[PROCPS_NAME_PROCFS_CAPACITY + 1U];
+	char *comm_start, *comm_end;
+	size_t length, comm_length;
+	int status;
+
+	status = procps_name_read_file(pid, "stat", record,
+	                               PROCPS_NAME_PROCFS_CAPACITY, &length);
+	if (status != 1)
+		return status;
+	if (!procps_stat_comm_bounds(record, length, &comm_start, &comm_end) ||
+	    !procps_stat_pid_start_time(record, length, pid, start_time)) {
+		errno = EPROTO;
+		return -1;
+	}
+	comm_length = (size_t)(comm_end - comm_start);
+	if (comm_length >= comm_capacity) {
+		errno = EOVERFLOW;
+		return -1;
+	}
+	memset(comm, 0, comm_capacity);
+	memcpy(comm, comm_start, comm_length);
+	comm[comm_length] = '\0';
+	errno = 0;
+	return 1;
+}
+
+/* A PID start_time survives execve(); recheck both stat and argv around it. */
+int FAST_FUNC procps_pid_name_matches(unsigned int pid,
+                                      unsigned long expected_start_time,
+                                      const char *proc_name)
+{
+	char comm_before[COMM_LEN], comm_middle[COMM_LEN], comm_after[COMM_LEN];
+	char cmdline_before[PROCPS_NAME_PROCFS_CAPACITY + 1U];
+	char cmdline_after[PROCPS_NAME_PROCFS_CAPACITY + 1U];
+	unsigned long start_before, start_middle, start_after;
+	size_t cmdline_before_length, cmdline_after_length;
+	procps_status_t current;
+	int status;
+
+	if (pid == 0 || !proc_name || !proc_name[0]) {
+		errno = EINVAL;
+		return -1;
+	}
+
+	status = procps_name_read_stat(pid, comm_before, sizeof(comm_before),
+	                               &start_before);
+	if (status != 1)
+		return procps_name_match_decide(status, 0, 0, 0, 0, errno);
+	status = procps_name_read_file(pid, "cmdline", cmdline_before,
+	                               PROCPS_NAME_PROCFS_CAPACITY,
+	                               &cmdline_before_length);
+	if (status != 1)
+		return procps_name_match_decide(status, 0, 0, 0, 0, errno);
+	if (cmdline_before_length > 0 &&
+	    cmdline_before[cmdline_before_length - 1U] != '\0') {
+		errno = EPROTO;
+		return -1;
+	}
+
+	status = procps_name_read_stat(pid, comm_middle, sizeof(comm_middle),
+	                               &start_middle);
+	if (status != 1)
+		return procps_name_match_decide(status, 0, 0, 0, 0, errno);
+	status = procps_name_read_file(pid, "cmdline", cmdline_after,
+	                               PROCPS_NAME_PROCFS_CAPACITY,
+	                               &cmdline_after_length);
+	if (status != 1)
+		return procps_name_match_decide(status, 0, 0, 0, 0, errno);
+	if (cmdline_after_length > 0 &&
+	    cmdline_after[cmdline_after_length - 1U] != '\0') {
+		errno = EPROTO;
+		return -1;
+	}
+
+	status = procps_name_read_stat(pid, comm_after, sizeof(comm_after),
+	                               &start_after);
+	if (status != 1)
+		return procps_name_match_decide(status, 0, 0, 0, 0, errno);
+
+	memset(&current, 0, sizeof(current));
+	memcpy(current.comm, comm_before, sizeof(current.comm));
+	current.argv0 = cmdline_before_length ? cmdline_before : NULL;
+	current.argv_len = (uint16_t)cmdline_before_length;
+
+	return procps_name_match_decide(
+		1,
+		start_before == expected_start_time &&
+			start_middle == expected_start_time &&
+			start_after == expected_start_time,
+		strcmp(comm_before, comm_middle) == 0 &&
+			strcmp(comm_middle, comm_after) == 0,
+		cmdline_before_length == cmdline_after_length &&
+			memcmp(cmdline_before, cmdline_after,
+			       cmdline_before_length) == 0,
+		procps_status_matches_name(&current, proc_name),
+		0);
+}
 
 /*
 In Linux we have three ways to determine "process name":

@@ -31,6 +31,8 @@ FUSER_POLICY = (BB / "include/fuser_scan_policy.h").read_text()
 FUSER_TEST = (BB / "libbb/tests/fuser_scan_policy.c").read_text()
 STAT_POLICY = (BB / "libbb/procps_stat_policy.h").read_text()
 STAT_TEST = (BB / "libbb/tests/procps_stat_policy.c").read_text()
+NAME_POLICY = (BB / "include/procps_name_policy.h").read_text()
+NAME_TEST = (BB / "libbb/tests/procps_name_policy.c").read_text()
 
 
 def require(condition: bool, message: str) -> None:
@@ -68,6 +70,36 @@ require("procps_status_matches_name(p, procName)" in find_pid and
 require("comm_match(p, procName)" in name_matcher and
         "bb_basename(p->argv0)" in name_matcher,
         "the shared process-name matcher must preserve comm and argv0 matching semantics")
+
+name_reader = body(FIND_PID, "static int procps_name_read_file(")
+name_stat = body(FIND_PID, "static int procps_name_read_stat(")
+name_recheck = body(FIND_PID, "int FAST_FUNC procps_pid_name_matches(")
+require("procps_open_with_retry" in name_reader and
+        "procps_read_with_retry" in name_reader and
+        "overflow_probe" in name_reader and
+        "procps_scan_error_is_gone" in name_reader and
+        "close_status" in name_reader,
+        "killall name revalidation must use bounded, complete, close-aware procfs reads")
+require("procps_stat_comm_bounds" in name_stat and
+        "procps_stat_pid_start_time" in name_stat and
+        "comm_length >= comm_capacity" in name_stat,
+        "killall name revalidation must bind comm and start_time to the requested PID")
+require(name_recheck.count('procps_name_read_stat(pid,') == 3 and
+        name_recheck.count('procps_name_read_file(pid, "cmdline"') == 2 and
+        "start_before == expected_start_time" in name_recheck and
+        "start_middle == expected_start_time" in name_recheck and
+        "start_after == expected_start_time" in name_recheck and
+        "strcmp(comm_before, comm_middle)" in name_recheck and
+        "strcmp(comm_middle, comm_after)" in name_recheck and
+        "cmdline_before_length == cmdline_after_length" in name_recheck and
+        "memcmp(cmdline_before, cmdline_after" in name_recheck and
+        "procps_status_matches_name(&current, proc_name)" in name_recheck,
+        "killall must re-read stat/cmdline around execve and reapply the original name predicate")
+require("procps_pid_name_matches(unsigned int pid" in API and
+        "procps_name_match_decide" in NAME_POLICY and
+        "test_exec_or_generation_changes_are_skipped" in NAME_TEST and
+        "test_incomplete_reads_fail_closed" in NAME_TEST,
+        "killall current-name policy must expose a tri-state API and regress PID reuse/exec changes")
 require("Returns NULL when procfs enumeration fails" in API,
         "the API declaration must document the nullable result")
 
@@ -130,6 +162,14 @@ first_signal = killall.index("kill(pending[i].pid, signo)", signal_recheck)
 require("PSSCAN_START_TIME" in killall and
         scan_pos < name_pos < stage_pid < stage_time < complete_scan < preflight < preflight_generation < signal_recheck < first_signal,
         "killall must fully scan, pin, preflight and immediately revalidate each PID generation before signaling")
+
+name_preflight = killall.index("procps_pid_name_matches(", preflight)
+name_signal_recheck = killall.index("procps_pid_name_matches(", name_preflight + 1)
+name_signal = killall.index("kill(pending[i].pid, signo)", name_signal_recheck)
+require(name_preflight < name_signal_recheck < name_signal and
+        killall.count("procps_pid_name_matches(") == 2 and
+        "procps_pid_generation_is_current(" not in killall,
+        "killall must revalidate the current process name both before the signal phase and immediately before kill(2)")
 
 pidof = body(PIDOF, "int pidof_main(")
 pidof_scan = pidof.index("find_pid_by_name(*argv)")
