@@ -20,12 +20,15 @@ unsigned char get_current_phy_address(void)
 {
 	struct net_device *cur_dev_p;
 	struct END_DEVICE *ei_local;
+	unsigned char phy_address;
 
 	cur_dev_p = dev_get_by_name(&init_net, DEV_NAME);
 	if (!cur_dev_p)
 		return 0;
 	ei_local = netdev_priv(cur_dev_p);
-	return ei_local->mii_info.phy_id;
+	phy_address = ei_local->mii_info.phy_id;
+	dev_put(cur_dev_p);
+	return phy_address;
 }
 
 #define MII_CR_ADDR			0x00
@@ -53,25 +56,25 @@ int et_get_settings(struct net_device *dev, struct ethtool_cmd *cmd)
 /* mii_mgr_read wrapper for mii.o ethtool */
 int mdio_read(struct net_device *dev, int phy_id, int location)
 {
-	unsigned int result;
-	struct END_DEVICE *ei_local = netdev_priv(dev);
+	unsigned int result = 0;
 
-	mii_mgr_read((unsigned int)ei_local->mii_info.phy_id,
-		     (unsigned int)location, &result);
+	(void)dev;
+	if (!mii_mgr_read((unsigned int)phy_id,
+			  (unsigned int)location, &result))
+		return 0;
 /* printk("\n%s mii.o query= phy_id:%d\n",dev->name, phy_id);*/
-/*printk("address:%d retval:%x\n", location, result); */
+/* printk("address:%d retval:%x\n", location, result); */
 	return (int)result;
 }
 
 /* mii_mgr_write wrapper for mii.o ethtool */
 void mdio_write(struct net_device *dev, int phy_id, int location, int value)
 {
-	struct END_DEVICE *ei_local = netdev_priv(dev);
-
-	mii_mgr_write((unsigned int)ei_local->mii_info.phy_id,
+	(void)dev;
+	mii_mgr_write((unsigned int)phy_id,
 		      (unsigned int)location, (unsigned int)value);
 /* printk("mii.o write= phy_id:%d\n", phy_id);*/
-/*printk("address:%d value:%x\n", location, value); */
+/* printk("address:%d value:%x\n", location, value); */
 }
 
 /* #ifdef CONFIG_PSEUDO_SUPPORT */
@@ -104,34 +107,34 @@ int et_virt_get_settings(struct net_device *dev, struct ethtool_cmd *cmd)
 
 int mdio_virt_read(struct net_device *dev, int phy_id, int location)
 {
-	unsigned int result;
-	struct PSEUDO_ADAPTER *pseudo = netdev_priv(dev);
+	unsigned int result = 0;
 	struct END_DEVICE *ei_local = netdev_priv(dev_raether);
 
+	(void)dev;
 	if (ei_local->features & FE_GE2_SUPPORT) {
-		mii_mgr_read((unsigned int)pseudo->mii_info.phy_id,
-			     (unsigned int)location, &result);
+		if (!mii_mgr_read((unsigned int)phy_id,
+				  (unsigned int)location, &result))
+			return 0;
 /* printk("%s mii.o query= phy_id:%d,\n", dev->name, phy_id); */
-/*printk("address:%d retval:%d\n", location, result);*/
+/* printk("address:%d retval:%d\n", location, result);*/
 		return (int)result;
-	} else {
-		return 0;
 	}
+	return 0;
 }
 
 void mdio_virt_write(struct net_device *dev, int phy_id, int location,
 		     int value)
 {
-	struct PSEUDO_ADAPTER *pseudo = netdev_priv(dev);
 	struct END_DEVICE *ei_local = netdev_priv(dev_raether);
 
+	(void)dev;
 	if (ei_local->features & FE_GE2_SUPPORT) {
-		mii_mgr_write((unsigned int)pseudo->mii_info.phy_id,
+		mii_mgr_write((unsigned int)phy_id,
 			      (unsigned int)location, (unsigned int)value);
 	}
 
 /* printk("mii.o write= phy_id:%d\n", phy_id);*/
-/*printk("address:%d value:%d\n)", location, value); */
+/* printk("address:%d value:%d\n)", location, value); */
 }
 
 void ethtool_init(struct net_device *dev)

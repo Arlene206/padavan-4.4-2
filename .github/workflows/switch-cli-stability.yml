@@ -54,6 +54,9 @@ on:
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/mtk_esw/tests/ioctl_access_policy.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/mtk_esw/ioctl_mt762x.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/mii_mgr.c"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/ra_ethtool.c"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/ra_ethtool.h"
+      - "scripts/check_raeth_ethtool_callbacks.py"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/tests/ra_switch_mdio_policy.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/ra_switch_mdio_policy.h"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/ra_switch.c"
@@ -162,6 +165,9 @@ on:
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/mtk_esw/tests/ioctl_access_policy.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/mtk_esw/ioctl_mt762x.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/mii_mgr.c"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/ra_ethtool.c"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/ra_ethtool.h"
+      - "scripts/check_raeth_ethtool_callbacks.py"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/tests/ra_switch_mdio_policy.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/ra_switch_mdio_policy.h"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/ra_switch.c"
@@ -2131,6 +2137,9 @@ jobs:
               assert pull_request.count('"' + path + '"') == 1, path
           print("RC RTL8367/MTK switch commands reject malformed, partial and overflowing numeric input: PASS")
           PY
+
+      - name: Verify RAETH ethtool PHY routing and net_device references
+        run: python3 scripts/check_raeth_ethtool_callbacks.py
 
       - name: Compile and run RAETH paged PHY MDIO failure regression
         run: |
