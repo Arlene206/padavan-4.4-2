@@ -1,3 +1,11 @@
+## 2026-12-08 — Repair Firefly-enabled XY-C1 workflow shell block
+
+- Parent main: 07c38bbd6b96791217afef0d5d0735d8e8f2658b. The XY-C1 workflow-file validation run #48147949533 failed on commit 07c38bbd6b96791217afef0d5d0735d8e8f2658b. Inspection found the inserted build script had been corrupted at shell grep patterns containing the replacement token `$'`, duplicating later workflow steps and truncating the command.
+- Reconstructed the complete Build XY-C1 step from the known-good parent workflow and inserted it by bounded string slicing. The Firefly option is enabled only for Firefly production changes, and the tracked template is restored by an EXIT trap.
+- Tightened the regression to require the complete grep command and exactly one TRX verification and host-only reporting step, preventing a truncated shell block or duplicated YAML steps from passing.
+- The earlier Firefly host workflow #48147004539 passed. Exact-head YAML, detector and XY-C1 Actions for this repair are pending; no target-build result is claimed.
+
+---
 ## 2026-12-08 — Wire Firefly package into XY-C1 target validation
 
 - Main parent: 6a80c413d25ecaf64d4dc796bebd5d79433490ae. The Firefly PID-file rollback at 07380aff6b20b96b2f3898f1ea713d61aca18a35 passed exact-head Firefly workflow #48147004539, including all GNU89/ASan/UBSan policy executables and PID-file source-integration checks.

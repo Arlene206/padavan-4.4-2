@@ -862,6 +862,9 @@ class FirmwareInputPathTests(unittest.TestCase):
         )
         self.assertIn("CONFIG_FIRMWARE_INCLUDE_FIREFLY=y", workflow)
         self.assertIn("trap restore_template EXIT", workflow)
+        self.assertIn("grep -q '^CONFIG_FIRMWARE_INCLUDE_FIREFLY=y$' \"$template\"", workflow)
+        self.assertEqual(workflow.count("      - name: Verify TRX output"), 1)
+        self.assertEqual(workflow.count("      - name: Report host-only validation"), 1)
         self.assertIn("Firefly was enabled only in this temporary CI configuration.", workflow)
 
     def test_vsftpd_production_sources_trigger_xy_c1_firmware_build(self):
