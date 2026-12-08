@@ -289,12 +289,13 @@ frp_service_pids()
 	frp_service_config_path "$frp_scan_service" >/dev/null || return 1
 	[ -d "$FRP_PROC_ROOT" ] && [ ! -L "$FRP_PROC_ROOT" ] &&
 		[ -r "$FRP_PROC_ROOT" ] && [ -x "$FRP_PROC_ROOT" ] || return 2
+	frp_service_candidates=
 	for frp_proc_dir in "$FRP_PROC_ROOT"/[0-9]*; do
 		[ -d "$frp_proc_dir" ] || continue
 		frp_scan_pid=$(printf '%s\n' "$frp_proc_dir" | sed 's|.*/||')
 		case "$frp_scan_pid" in ''|*[!0-9]*) continue ;; esac
 		if frp_process_matches "$frp_scan_pid" "$frp_scan_service"; then
-			printf '%s %s\n' "$frp_scan_pid" "$frp_match_start_time"
+			frp_service_candidates="${frp_service_candidates}${frp_service_candidates:+ }$frp_scan_pid:$frp_match_start_time"
 		else
 			frp_scan_status=$?
 			case "$frp_scan_status" in
@@ -302,6 +303,42 @@ frp_service_pids()
 				*) return 2 ;;
 			esac
 		fi
+	done
+
+	# Complete the procfs walk before trusting any previously accepted PID.
+	# A later executable/argv/UID read may overlap an earlier PID reuse.
+	frp_scan_verified_pids=
+	for frp_scan_candidate in $frp_service_candidates; do
+		case "$frp_scan_candidate" in
+			*:* )
+				frp_scan_pid=${frp_scan_candidate%%:*}
+				frp_scan_start=${frp_scan_candidate#*:}
+				;;
+			*) return 2 ;;
+		esac
+		case "$frp_scan_pid" in ''|0|1|*[!0-9]*) return 2 ;; esac
+		case "$frp_scan_start" in ''|*[!0-9]*) return 2 ;; esac
+		if frp_process_matches "$frp_scan_pid" "$frp_scan_service" "$frp_scan_start"; then
+			frp_scan_verified_pids="${frp_scan_verified_pids}${frp_scan_verified_pids:+ }$frp_scan_pid:$frp_match_start_time"
+		else
+			frp_scan_status=$?
+			[ -d "$FRP_PROC_ROOT/$frp_scan_pid" ] || continue
+			# An extant changed/unreadable candidate makes the snapshot UNKNOWN.
+			return 2
+		fi
+	done
+
+	# Emit only after all original generations were revalidated. Callers never
+	# receive a successful prefix if a later candidate invalidates the scan.
+	for frp_scan_candidate in $frp_scan_verified_pids; do
+		case "$frp_scan_candidate" in
+			*:* )
+				frp_scan_pid=${frp_scan_candidate%%:*}
+				frp_match_start_time=${frp_scan_candidate#*:}
+				;;
+			*) return 2 ;;
+		esac
+		printf '%s %s\n' "$frp_scan_pid" "$frp_match_start_time" || return 2
 	done
 	return 0
 }

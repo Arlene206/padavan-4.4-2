@@ -156,11 +156,19 @@ FRP_MATCH_REUSE_CALL=0
 FRP_MATCH_REPLACE_EXE=0
 FRP_MATCH_CALLS_FILE="$test_root/executable-match-calls"
 FRP_MATCH_CALLS=0
+FRP_SCAN_REUSE_ON_EXEC=0
+FRP_SCAN_REUSE_TRIGGERED="$test_root/full-scan-reuse-triggered"
 frp_proc_executable_matches()
 {
 	[ "$#" -eq 2 ] || return 2
 	[ -L "$1" ] || return 1
 	[ "$1" -ef "$2" ] || return $?
+	if [ "$FRP_SCAN_REUSE_ON_EXEC" = "1" ] &&
+	   [ "$1" = "$FRP_PROC_ROOT/124/exe" ] &&
+	   [ ! -e "$FRP_SCAN_REUSE_TRIGGERED" ]; then
+		: > "$FRP_SCAN_REUSE_TRIGGERED"
+		frp_test_write_stat 123 frpc 200
+	fi
 	if [ -n "$FRP_MATCH_REUSE_PID" ] &&
 	   [ "$1" = "$FRP_PROC_ROOT/$FRP_MATCH_REUSE_PID/exe" ]; then
 		FRP_MATCH_CALLS=$(cat "$FRP_MATCH_CALLS_FILE" 2>/dev/null || echo 0)
@@ -314,6 +322,25 @@ FRP_MATCH_REPLACE_EXE=0
 	fail "PID-reuse fixture did not replace the executable after inode capture"
 [ ! -s "$SIGNAL_LOG" ] || fail "metadata-only PID reuse test unexpectedly signalled a process"
 echo "FRP process metadata remains bound to one PID generation: PASS"
+
+# Recycle a previously accepted FRPC PID while a later FRPC executable is read.
+setup_crontab
+clear_processes
+add_process 123 frpc /tmp/frp/myfrpc.ini
+add_process 124 frpc /tmp/frp/myfrpc.ini
+rm -f "$FRP_SCAN_REUSE_TRIGGERED"
+FRP_SCAN_REUSE_ON_EXEC=1
+if frp_scan_snapshot=$(frp_service_pids frpc); then
+	frp_scan_state=0
+else
+	frp_scan_state=$?
+fi
+FRP_SCAN_REUSE_ON_EXEC=0
+[ -e "$FRP_SCAN_REUSE_TRIGGERED" ] || fail "later-PID process-reuse injection did not run"
+[ "$frp_scan_state" -eq 2 ] || fail "full procfs scan accepted a recycled earlier PID (status=$frp_scan_state)"
+[ -z "$frp_scan_snapshot" ] || fail "UNKNOWN inventory emitted a partial PID snapshot: $frp_scan_snapshot"
+grep -E ' 200$' "$FRP_PROC_ROOT/123/stat" >/dev/null || fail "replacement PID start_time was not written"
+echo "FRP full procfs scan revalidates original PID generations: PASS"
 
 # A process surviving both TERM and KILL must make stop return failure.
 setup_crontab

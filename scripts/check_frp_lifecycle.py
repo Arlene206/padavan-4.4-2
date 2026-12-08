@@ -433,10 +433,21 @@ require(process_match.index('. "$FRP_PROCESS_LIFECYCLE_LIB"') <
         "FRP executable, argv and UID metadata must be bracketed by one stable PID generation")
 service_pids = function_body(source, "frp_service_pids()")
 signal_body = function_body(source, "frp_signal_all()")
-require('printf \'%s %s\\n\' "$frp_scan_pid" "$frp_match_start_time"' in service_pids and
+candidate_append = 'frp_service_candidates="${frp_service_candidates}${frp_service_candidates:+ }$frp_scan_pid:$frp_match_start_time"'
+post_scan = "for frp_scan_candidate in $frp_service_candidates; do"
+recheck_identity = 'frp_process_matches "$frp_scan_pid" "$frp_scan_service" "$frp_scan_start"'
+vanished_only = '[ -d "$FRP_PROC_ROOT/$frp_scan_pid" ] || continue'
+verified_output = "for frp_scan_candidate in $frp_scan_verified_pids; do"
+snapshot_print = 'printf \'%s %s\\n\' "$frp_scan_pid" "$frp_match_start_time"'
+require(candidate_append in service_pids and post_scan in service_pids and
+        recheck_identity in service_pids and vanished_only in service_pids and
+        verified_output in service_pids and snapshot_print in service_pids and
+        service_pids.index(candidate_append) < service_pids.index(post_scan) <
+        service_pids.index(recheck_identity) < service_pids.index(vanished_only) <
+        service_pids.index(verified_output) < service_pids.index(snapshot_print) and
         'frp_process_matches "$frp_signal_pid" "$frp_signal_service" "$frp_signal_start"' in signal_body and
         "while IFS=' ' read -r frp_signal_pid frp_signal_start" in signal_body,
-        "FRP signal snapshots must carry and revalidate PID/start-time pairs")
+        "FRP snapshots must revalidate all PID/start-time pairs before emitting any records")
 require("tr -cd" not in process_match and "wc -c" not in process_match and
         process_match.index('wc -l < "$frp_match_cmdline"') <
         process_match.index("LC_ALL=C tr") <
@@ -560,6 +571,7 @@ for marker in ("FRPC survived stop", "FRPS survived stop",
                "argv-matching impostor executable",
                "FRP identical-command PID reuse is rejected before signalling: PASS",
                "FRP process metadata remains bound to one PID generation: PASS",
+               "FRP full procfs scan revalidates original PID generations: PASS",
                "FRP missing process-generation metadata remains UNKNOWN: PASS",
                "trailing empty argv was accepted as an exact FRPC command",
                "trailing empty argv was not rejected as a definite argv mismatch",
