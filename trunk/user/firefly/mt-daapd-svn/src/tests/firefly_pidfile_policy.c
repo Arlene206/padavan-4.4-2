@@ -11,6 +11,78 @@
 
 #include "firefly_pidfile_policy.h"
 
+struct scripted_read_state {
+    const char *payload;
+    size_t payload_length;
+    size_t offset;
+    unsigned int interruptions_per_byte;
+    unsigned int interruptions_left;
+    unsigned int calls;
+};
+
+static struct scripted_read_state scripted_state;
+static unsigned int interrupted_read_calls;
+
+static ssize_t
+scripted_pidfile_read(int fd, void *buffer, size_t count)
+{
+    (void)fd;
+    ++scripted_state.calls;
+    if (scripted_state.interruptions_left > 0) {
+        --scripted_state.interruptions_left;
+        errno = EINTR;
+        return -1;
+    }
+    if (scripted_state.offset == scripted_state.payload_length)
+        return 0;
+    if (count == 0) {
+        errno = EINVAL;
+        return -1;
+    }
+    ((char *)buffer)[0] = scripted_state.payload[scripted_state.offset++];
+    scripted_state.interruptions_left = scripted_state.interruptions_per_byte;
+    return 1;
+}
+
+static ssize_t
+always_interrupted_pidfile_read(int fd, void *buffer, size_t count)
+{
+    (void)fd;
+    (void)buffer;
+    (void)count;
+    ++interrupted_read_calls;
+    errno = EINTR;
+    return -1;
+}
+
+static void
+test_bounded_pidfile_read_eintr(void)
+{
+    char record[32];
+    size_t length = 0;
+    pid_t pid = 0;
+
+    memset(&scripted_state, 0, sizeof(scripted_state));
+    scripted_state.payload = "431\n";
+    scripted_state.payload_length = strlen(scripted_state.payload);
+    scripted_state.interruptions_per_byte = FIREFLY_PIDFILE_READ_MAX_INTERRUPTS;
+    scripted_state.interruptions_left = FIREFLY_PIDFILE_READ_MAX_INTERRUPTS;
+
+    assert(firefly_pidfile_read_record_with(10, record, sizeof(record),
+                                            &length, scripted_pidfile_read) == 0);
+    assert(length == 4 && memcmp(record, "431\n", 4) == 0);
+    assert(scripted_state.offset == scripted_state.payload_length);
+    assert(scripted_state.calls == 5U * (FIREFLY_PIDFILE_READ_MAX_INTERRUPTS + 1U));
+    assert(firefly_pidfile_parse_pid(record, length, &pid) == 0 && pid == 431);
+
+    interrupted_read_calls = 0;
+    errno = 0;
+    assert(firefly_pidfile_read_record_with(10, record, sizeof(record),
+                                            &length, always_interrupted_pidfile_read) == -1);
+    assert(errno == EINTR);
+    assert(interrupted_read_calls == FIREFLY_PIDFILE_READ_MAX_INTERRUPTS + 1U);
+}
+
 static void
 test_pid_parser(void)
 {
@@ -135,6 +207,7 @@ test_live_owner_executable_identity(void)
 int
 main(void)
 {
+    test_bounded_pidfile_read_eintr();
     test_pid_parser();
     test_pidfile_descriptor_policy();
     test_live_owner_executable_identity();

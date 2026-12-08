@@ -1,3 +1,13 @@
+## 2026-12-08 — Bound Firefly PID-file reads and cover PR path filters
+
+- Base main: `a400de52457e2fb4a536195f9433def6518e071a`.
+- Manual review of Firefly `os_signal_server()` found that its new PID-file reader retried `read()` on EINTR forever. A signal storm could therefore keep service control stuck indefinitely. Extract the bounded record reader with an eight-consecutive-EINTR budget, reset only after positive read progress, and add deterministic injected-read coverage for both reset and exhaustion behavior.
+- The Firefly workflow's `push.paths` included the new signal source, policy, test and checker, but `pull_request.paths` did not. Mirror those paths so PR-only changes trigger the regression.
+- Parent exact SHA `a400de52457e2fb4a536195f9433def6518e071a`: Firefly configuration/credential/pidfile run #48032209742 PASS; Process inventory #48032209664, AI docs #48032209655, workflow-size #48032209611 and HTTPD Auth/Security #48032209679 PASS. NVRAM audit #48032209746 was still running at the time of review.
+- Exact-head Actions for this follow-up are pending. No local compile, MIPS build or router validation is claimed.
+
+---
+
 ## 2026-12-08 — Fence SCUTClient watchdog identity checks across execve
 
 - Base main: `330a272a14672f24fd94edc3f05a9e11568a153b`.

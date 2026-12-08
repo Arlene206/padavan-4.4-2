@@ -31,8 +31,13 @@ assert "case S_STOP:" in signal and "signal_number = SIGTERM;" in signal
 assert signal.index("switch (what)") < signal.index("open(_os_pidfile")
 assert "O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC" in signal
 assert "firefly_pidfile_fd_is_safe(pid_fd, geteuid())" in signal
-assert "while (used < sizeof(pidbuf) - 1)" in signal
-assert "errno == EINTR" in signal
+assert "firefly_pidfile_read_record(pid_fd, pidbuf, sizeof(pidbuf), &used)" in signal
+assert "while (used < sizeof(pidbuf) - 1)" not in signal
+assert "errno == EINTR" not in signal
+assert "FIREFLY_PIDFILE_READ_MAX_INTERRUPTS 8U" in POLICY
+assert "firefly_pidfile_read_record_with(" in POLICY
+assert "consecutive_interrupts = 0" in POLICY
+assert "count = read(pid_fd" not in signal
 assert "firefly_pidfile_parse_pid(pidbuf, used, &pid)" in signal
 assert 'firefly_pidfile_owner_matches(pid, getpid(), "/proc")' in signal
 assert signal.count("kill(pid, signal_number)") == 1
@@ -46,8 +51,8 @@ assert "firefly_pidfile_process_executable_matches(" in POLICY
 assert "self_status.st_dev == process_status.st_dev" in POLICY
 assert "self_status.st_ino == process_status.st_ino" in POLICY
 
-for test_name in ("test_pid_parser", "test_pidfile_descriptor_policy",
-                  "test_live_owner_executable_identity"):
+for test_name in ("test_bounded_pidfile_read_eintr", "test_pid_parser",
+                  "test_pidfile_descriptor_policy", "test_live_owner_executable_identity"):
     assert test_name in TEST
 assert "firefly_pidfile_parse_pid(embedded_newline" in TEST
 assert "firefly_pidfile_fd_is_safe(linked_fd, geteuid()) == -1" in TEST

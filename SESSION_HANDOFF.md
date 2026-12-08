@@ -2,13 +2,13 @@
 
 ## Current repository state
 
-- Restored current main base: `b48a6a2ba828763bc6f24cb9aaa27d728dce92b7` (root tree `3a5fba6a53ecdb1a654bd7a9a94a2186eb10c998`). Its parent XL2TPD change `5486a0f9a2e235f2d8e5c51c033fc6b2ff9bfc25` was initially built against the `trunk/user` subtree instead of the repository-root tree; Process inventory #48028817118 consequently failed with missing `scripts/audit_process_lifecycle.py`. The restoration commit rebuilt from verified root tree `3a519981ceda8e50b2e1599bef47609364d7b090`, restoring all root entries while retaining XL2TPD sources and the prior NFS fix. Follow-up below re-triggers exact-head workflow checks.
+- Current main before the Firefly PID-file follow-up: `a400de52457e2fb4a536195f9433def6518e071a` (root tree `f43cac3e81dd26ea645d67f1e5b1dd80d237ee39`). The earlier nested-tree mistake was repaired by `b48a6a2ba828763bc6f24cb9aaa27d728dce92b7`; all later commits are based on the restored repository-root tree.
 - Develop on main only. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it. PR #1 remains closed/unmerged; review its unique patch for target OpenSSL/API compatibility before any port.
-- No local checkout is available in this session. The SCUT watchdog comm-snapshot source/test/workflow slice is awaiting exact-head Actions; do not claim local shell tests, MIPS firmware builds, target runtime or router validation.
+- No local checkout is available in this session. SCUT watchdog comm-snapshot/execve regression passed exact-head workflow #48031202133; XL2TPD ASan/UBSan PID-file policy test and static checker passed exact-head Process run #48031709923. No local shell tests, MIPS firmware builds, target runtime or physical-router validation are claimed.
 
 ## Active task
 
-Verify the xl2tpd pidfile hardening on the current exact-head Actions, then close the SCUTClient watchdog same-PID execve race and continue from exact-source inventory findings.
+Finish the Firefly pidfile owner/signal safety slice by bounding EINTR retries and aligning pull_request path filters; then continue from exact-source inventory findings.
 
 Completed source slices:
 - AliyunDrive WebDAV: `c35b308288592d75de2711989f9cd02e706c9e6b`, tests through `55d6e76f88ba18c9888f1b831852658f1130bd19`.
@@ -85,11 +85,17 @@ The process scanner audit has since advanced through Redsocks and into Adbyby. T
 - Regression tests cover same/different executable, vanished PID, actual procfs self identity and unreadable self path. The existing `.github/workflows/miniupnpd-config-stability.yml` compiles/runs the pidfile policy test and now also runs a static integration checker on push and pull_request. The NFT Makefile dependency is updated too.
 
 - MiniUPnP follow-up SHA `24ae4dcc0d96167dfdfefd34eb249b4e36c99923` passed exact-head PID policy test/integration run #48027740961, 802.1x #48027741059, MiniUPnP UDP #48027740970, select bounds #48027741108, NFQUEUE #48027740960, inventory #48027741066, AI docs #48027740997, XY-C1 #48027740953 and NVRAM audit #48027741073. The original #48027386884 failure was only the renamed test-output marker; it was restored in the follow-up.
-## Current xl2tpd PID-file slice
+## Completed XL2TPD PID-file slice
 
 - Exact-source inventory artifact #16151993650 for SHA `74a0bf0033d39b0679681ac866d11d75d2c3b01d` identified `trunk/user/xl2tpd/src/xl2tpd.c:consider_pidfile()` as trusting `kill(pid, 0)` alone.
-- The XL2TPD changes through `2f6e28d8aed5f8d846be3b436d2ae532858fcc60` strictly parse PID values, compare `/proc/<pid>/exe` device/inode, use `O_NOFOLLOW|O_NONBLOCK|O_CLOEXEC`, require a regular file, retry bounded reads on EINTR, and fail closed for non-ENOENT open errors, malformed and oversized files. Commit `330a272a14672f24fd94edc3f05a9e11568a153b` removes a duplicate `_GNU_SOURCE` flag that had failed the earlier `-Werror` compile.
-- On exact SHA `2f6e28d8aed5f8d846be3b436d2ae532858fcc60`, standalone process inventory #48030507787 passed; HTTPD Authentication/Security #48030507847 passed; umbrella #48030507897 was still in progress when the XL2TPD workflow adjustment was pushed. On `330a272a14672f24fd94edc3f05a9e11568a153b`, process lifecycle #48030869112 was still running at this handoff edit; do not claim the XL2TPD C test/static checker until those exact-head steps complete.
+- Production changes through `2f6e28d8aed5f8d846be3b436d2ae532858fcc60` strictly parse PID values, compare `/proc/<pid>/exe` device/inode, use `O_NOFOLLOW|O_NONBLOCK|O_CLOEXEC`, require a regular file, retry bounded reads on EINTR, and fail closed for non-ENOENT open errors, malformed and oversized files.
+- `330a272a14672f24fd94edc3f05a9e11568a153b` removed `-D_GNU_SOURCE` from the wrong compile step; exact run #48030869112 still failed at the XL2TPD test. Commit `cda9a3b805aeb904e67e79dbd5af44bcf82081c0` removed the duplicate definition from the actual XL2TPD compile invocation. On exact SHA `cda9a3b805aeb904e67e79dbd5af44bcf82081c0`, Process lifecycle #48031709923 passed all 143 steps, including XL2TPD ASan/UBSan compile/run (step 140) and static integration checker (step 141).
+
+## Current Firefly PID-file signal slice
+
+- Exact-source inventory/changeset commit `a400de52457e2fb4a536195f9433def6518e071a` replaced `os_signal_server()`'s unchecked `fopen`/`fscanf`/unconditional SIGTERM with no-follow, nonblocking, close-on-exec PID-file opening; regular-file/owner/mode/link checks; strict PID parsing; and `/proc/self/exe` device/inode identity validation before sending only the requested signal.
+- Dedicated Firefly configuration/credential/pidfile workflow #48032209742 passed on exact SHA `a400de52457e2fb4a536195f9433def6518e071a`; process inventory #48032209664, AI handoff #48032209655, workflow-size guard #48032209611 and HTTPD Auth/Security #48032209679 also passed. NVRAM audit #48032209746 was still in progress at the last poll.
+- Review found the new `read()` loop retries EINTR without a consecutive-interruption bound. The Firefly workflow also omitted the new `os-unix.c`, policy header, policy test and source checker from its `pull_request.paths` filter despite including them for push. This follow-up bounds the reader and aligns both trigger lists; exact-head checks are pending.
 
 ## Verification boundary
 
@@ -104,6 +110,7 @@ The process scanner audit has since advanced through Redsocks and into Adbyby. T
 - XY-C1 Firmware Validation #48023476664 remained in progress during the cross-build/ccache setup at last poll; no TRX or firmware L3 pass is claimed.
 - Shared package-client PID-reuse/execve pattern fallback: corrected SHA `0ce32c3e7cca692470a3085b5b8244d2ef1355ee`; Process inventory #48025052760 (artifact #16151432423), Process lifecycle umbrella #48025053153 and AI docs #48025052792 passed. XY-C1 #48025052587 remained in progress at last poll.
 - MiniUPnP follow-up SHA `24ae4dcc0d96167dfdfefd34eb249b4e36c99923`: PID policy and integrated source-contract workflow #48027740961 PASS; inventory #48027741066 and AI docs #48027740997 PASS; companion 802.1x #48027741059, UDP framing #48027740970, select bounds #48027741108, NFQUEUE #48027740960, NVRAM audit #48027741073 and XY-C1 #48027740953 all PASS. The initial #48027386884 failure was the obsolete output marker, fixed by the follow-up.
+- SCUTClient watchdog comm-before/after execve fence and synthetic PID-preserving replacement regression passed the dedicated workflow #48031202133 on exact SHA `0b85f82e2fae92789736587440b90619fc9c9ca8`; Process inventory #48031202256 (artifact #16154890513), AI handoff #48031201921, workflow-size guard #48031202021 and companion 802.1x #48031202247, MiniUPnP select #48031201926, NFQUEUE #48031201949, UDP framing #48031202100 and HTTPD security #48031202071 also passed.
 
 - XL2TPD initial head `5486a0f9a2e235f2d8e5c51c033fc6b2ff9bfc25` failed Process inventory #48028817118 because its root tree accidentally pointed at `trunk/user`; corrective root-tree commit `b48a6a2ba828763bc6f24cb9aaa27d728dce92b7` restores the complete repository tree. The restored head's process inventory, umbrella and XL2TPD test/checker need fresh exact-SHA runs.
 
@@ -111,9 +118,9 @@ The process scanner audit has since advanced through Redsocks and into Adbyby. T
 
 ## Exact first action for the next GPT
 
-1. Check exact-head SCUT watchdog Actions for the comm-before/after PID snapshot, synthetic execve race test and inline source contract; repair any failure before closing that slice.
-2. Finish the exact `330a272a14672f24fd94edc3f05a9e11568a153b` process-lifecycle run #48030869112 and verify the XL2TPD ASan/UBSan test plus static checker pass; inspect any failure log rather than inferring a pass.
-3. Use the newest successful exact-source process inventory artifact for the next concrete lifecycle defect; preserve the frozen backup and do not claim firmware/router validation without exact-head evidence.
+1. Inspect exact-head Firefly workflow #48032209742 replacement and the umbrella run triggered by the bounded EINTR helper plus synchronized `pull_request.paths`; verify both the C policy regression and `scripts/check_firefly_pidfile_signal.py` pass.
+2. Check whether NVRAM audit #48032209746 completed on `a400de52457e2fb4a536195f9433def6518e071a`; keep that result separate from the Firefly workflow.
+3. Continue from the freshest successful exact-source process-inventory artifact and an individually traced caller-backed defect. Preserve the frozen backup; do not claim MIPS firmware or physical-router validation without exact-head evidence.
 
 ## Mandatory handoff checkpoint
 

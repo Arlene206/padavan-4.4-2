@@ -259,27 +259,12 @@ int os_signal_server(int what) {
         return FALSE;
     }
 
-    while (used < sizeof(pidbuf) - 1) {
-        count = read(pid_fd, pidbuf + used, sizeof(pidbuf) - 1 - used);
-        if (count < 0) {
-            int saved_errno;
-            if (errno == EINTR)
-                continue;
-            saved_errno = errno ? errno : EIO;
-            close(pid_fd);
-            errno = saved_errno;
-            DPRINTF(E_LOG,L_MAIN,"os_signal_server: read pidfile %s failed: %s\n",
-                    _os_pidfile,strerror(errno));
-            return FALSE;
-        }
-        if (count == 0)
-            break;
-        used += (size_t)count;
-    }
-    if (used == sizeof(pidbuf) - 1) {
+    if (firefly_pidfile_read_record(pid_fd, pidbuf, sizeof(pidbuf), &used) != 0) {
+        int saved_errno = errno ? errno : EIO;
         close(pid_fd);
-        errno = EOVERFLOW;
-        DPRINTF(E_LOG,L_MAIN,"os_signal_server: oversized pidfile %s\n",_os_pidfile);
+        errno = saved_errno;
+        DPRINTF(E_LOG,L_MAIN,"os_signal_server: read pidfile %s failed: %s\n",
+                _os_pidfile,strerror(errno));
         return FALSE;
     }
     if (close(pid_fd) != 0) {

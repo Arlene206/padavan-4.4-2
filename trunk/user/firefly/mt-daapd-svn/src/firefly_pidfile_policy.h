@@ -12,6 +12,65 @@
 #include <sys/types.h>
 #include <unistd.h>
 
+#define FIREFLY_PIDFILE_READ_MAX_INTERRUPTS 8U
+
+typedef ssize_t (*firefly_pidfile_read_fn)(int fd, void *buffer, size_t count);
+
+/* Read one bounded record, allowing only a finite run of EINTR retries.
+ * Positive progress resets the interruption budget. */
+static inline int
+firefly_pidfile_read_record_with(int fd, char *buffer, size_t capacity,
+                                 size_t *length_out,
+                                 firefly_pidfile_read_fn read_fn)
+{
+    size_t used = 0;
+    unsigned int consecutive_interrupts = 0;
+
+    if (fd < 0 || !buffer || capacity < 2 || !length_out || !read_fn) {
+        errno = EINVAL;
+        return -1;
+    }
+
+    while (used < capacity - 1) {
+        ssize_t count = read_fn(fd, buffer + used, capacity - 1 - used);
+
+        if (count < 0) {
+            if (errno == EINTR) {
+                if (++consecutive_interrupts <= FIREFLY_PIDFILE_READ_MAX_INTERRUPTS)
+                    continue;
+                errno = EINTR;
+            } else if (errno == 0) {
+                errno = EIO;
+            }
+            return -1;
+        }
+        if (count == 0)
+            break;
+        if ((size_t)count > capacity - 1 - used) {
+            errno = EIO;
+            return -1;
+        }
+
+        used += (size_t)count;
+        consecutive_interrupts = 0;
+    }
+
+    if (used == capacity - 1) {
+        errno = EOVERFLOW;
+        return -1;
+    }
+
+    *length_out = used;
+    return 0;
+}
+
+static inline int
+firefly_pidfile_read_record(int fd, char *buffer, size_t capacity,
+                            size_t *length_out)
+{
+    return firefly_pidfile_read_record_with(fd, buffer, capacity,
+                                            length_out, read);
+}
 static inline int
 firefly_pidfile_parse_pid(const char *text, size_t length, pid_t *pid_out)
 {

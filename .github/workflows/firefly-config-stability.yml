@@ -25,6 +25,10 @@ on:
       - "trunk/user/firefly/mt-daapd-svn/src/conf.c"
       - "trunk/user/firefly/mt-daapd-svn/src/conf_value_comment_policy.h"
       - "trunk/user/firefly/mt-daapd-svn/src/tests/conf_value_comment_policy.c"
+      - "trunk/user/firefly/mt-daapd-svn/src/os-unix.c"
+      - "trunk/user/firefly/mt-daapd-svn/src/firefly_pidfile_policy.h"
+      - "trunk/user/firefly/mt-daapd-svn/src/tests/firefly_pidfile_policy.c"
+      - "scripts/check_firefly_pidfile_signal.py"
 
 permissions:
   contents: read
