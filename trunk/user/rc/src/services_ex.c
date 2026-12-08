@@ -2071,9 +2071,13 @@ restart_dhcpd_locked(void)
 		logmessage(LOGNAME,
 			   "DNSMasq stop incomplete (stop_status=%d, presence=%d, scan_error=%d); refusing duplicate launch",
 			   stop_status, final_presence, scan_error);
+		/*
+		 * current_ethers is only a file snapshot at this point. Its kernel
+		 * entries have not been applied yet, so clearing them here could
+		 * delete a matching ARP entry owned by another subsystem.
+		 */
 		rollback_status = dnsmasq_generated_state_restore_previous(
-			&static_hosts_snapshot, &previous_ethers,
-			action == DNSMASQ_RESTART_STOP_ONLY ? NULL : &current_ethers);
+			&static_hosts_snapshot, &previous_ethers, NULL);
 		if (rollback_status == 0 && was_running && final_presence == PROCESS_PRESENCE_ABSENT) {
 			restore_daemon_status = dnsmasq_restore_previous_daemon_if_stopped(was_running, final_presence);
 			if (restore_daemon_status != 0)

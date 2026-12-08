@@ -199,6 +199,20 @@ assert "start_status = dnsmasq_rollback_failed_start(" in restart
 assert restart.index("dnsmasq_confirm_started(launch_status)") < restart.index(
     "dnsmasq_rollback_failed_start("
 )
+
+# The stop-incomplete branch runs before the new static ARP snapshot is applied.
+# It may re-publish the previous ownership set, but must never clear entries
+# identified only by the not-yet-applied current /etc/ethers snapshot.
+stop_postcondition = restart.index("stop_postcondition = dnsmasq_restart_policy_stop_status(")
+stop_rollback = restart.index(
+    "rollback_status = dnsmasq_generated_state_restore_previous(",
+    stop_postcondition,
+)
+stop_rollback_end = restart.index(";", stop_rollback)
+stop_rollback_call = restart[stop_rollback:stop_rollback_end]
+assert "dnsmasq_generated_state_restore_previous( &static_hosts_snapshot, &previous_ethers, NULL)" in stop_rollback_call
+assert "&current_ethers" not in stop_rollback_call
+assert stop_rollback < restart.index("arpbind_apply_ethers_snapshot(&current_ethers)")
 restart_success_commit = restart.index(
     "dnsmasq_generated_files_snapshot_commit(&static_hosts_snapshot)",
     restart.index("arpbind_apply_ethers_snapshot(&current_ethers)")
