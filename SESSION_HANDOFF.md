@@ -2,13 +2,13 @@
 
 ## Current repository state
 
-- Current main immediately before this mdev notification snapshot slice: `62c5812a06de2d8bb0f69b615f86f6ee995719da`; this handoff is included in the resulting main commit (THIS COMMIT). The earlier nested-tree mistake was repaired by `b48a6a2ba828763bc6f24cb9aaa27d728dce92b7`; the root tree remains intact.
+- Current main immediately before this shared-generation symbol correction: `676fd17986fff357a7e90314a678fe15903ecf7d`; this handoff is included in the resulting main commit (THIS COMMIT). The earlier nested-tree mistake was repaired by `b48a6a2ba828763bc6f24cb9aaa27d728dce92b7`; the root tree remains intact.
 - Develop on main only. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it. PR #1 remains closed/unmerged; review its unique patch for target OpenSSL/API compatibility before any port.
 - No local checkout is available in this session. SCUT watchdog comm-snapshot/execve regression passed exact-head workflow #48031202133; XL2TPD ASan/UBSan PID-file policy test and static checker passed exact-head Process run #48031709923. No local shell tests, MIPS firmware builds, target runtime or physical-router validation are claimed.
 
 ## Active task
 
-Make BusyBox `mdev` notifications transactional with respect to process enumeration: collect all matching peer PIDs and start_time values first, abort without signalling when the procfs snapshot is incomplete, then revalidate each PID generation immediately before sending SIGCHLD. Report unexpected identity or kill failures while tolerating normal PID/exec races.
+Correct the shared helper's internal reader call after moving PID-generation code out of `pgrep.c`: `procps_pid_generation_is_current()` must call `procps_read_pid_start_time()`, not the old `pgrep_read_pid_start_time()` symbol. Require this exact call in the static contract before inspecting the mdev Actions.
 
 Completed source slices:
 - AliyunDrive WebDAV: `c35b308288592d75de2711989f9cd02e706c9e6b`, tests through `55d6e76f88ba18c9888f1b831852658f1130bd19`.
@@ -153,6 +153,14 @@ The process scanner audit has since advanced through Redsocks and into Adbyby. T
 - No local checkout/compiler. No L3 MIPS build or L4 router validation claimed. Exact-head Actions for this mdev slice pending.
 - Next: inspect exact-head BusyBox and process-lifecycle Actions; if green, audit other applet process-side effects performed before a process scan is known to be complete.
 
+## Current shared PID-generation symbol correction
+
+- Base main: `676fd17986fff357a7e90314a678fe15903ecf7d`; resulting checkpoint: THIS COMMIT.
+- Source review of the shared-helper extraction caught one stale internal symbol: the moved `procps_pid_generation_is_current()` body still called `pgrep_read_pid_start_time()`, even though the reader definition had been renamed to `procps_read_pid_start_time()`. This would fail to link. Corrected the call and strengthened `check_busybox_pidlist_scan.py` to assert it explicitly.
+- The candidate main SHA `676fd179...` had process lifecycle inventory #48050788301, umbrella #48050788248, NVRAM #48050788358, XY-C1 #48050788398 and MiniUPnP UDP #48050788374 queued at the first poll. No test/build result is claimed for that SHA; the corrected symbol is committed before relying on Actions.
+- No local checkout/compiler; exact-head Actions for this correction pending. No L3/L4 validation.
+- Next: inspect exact-head process lifecycle/BusyBox Actions for the symbol correction and complete mdev generation fence.
+
 ## Completed Redsocks slice
 
 - `trunk/user/redsocks/redsocks.sh` previously published each validated PID/start_time immediately, so later pidof/procfs candidate inspection could recycle an earlier PID after its first check. Both pidof-success and procfs-fallback paths now stage candidate pairs and share a complete second identity pass before publishing.
@@ -249,7 +257,7 @@ The process scanner audit has since advanced through Redsocks and into Adbyby. T
 
 ## Exact first action for the next GPT
 
-1. Inspect all Actions attached to the live main SHA containing the shared PID-generation helper and mdev transactional notification change. Repair exact-head regressions. Then review other process-control applets for side effects performed before a process scan is known to be complete.
+1. Inspect all Actions on the live main SHA containing the corrected shared PID-generation helper. Repair any C compile, link, checker or mdev lifecycle regression; then continue process-control side-effect audit.
 
 ## Mandatory handoff checkpoint
 

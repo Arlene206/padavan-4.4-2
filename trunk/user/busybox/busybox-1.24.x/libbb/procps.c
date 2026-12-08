@@ -73,7 +73,7 @@ int FAST_FUNC procps_pid_generation_is_current(unsigned int pid,
 					   unsigned long expected_start_time)
 {
 	unsigned long current_start_time;
-	int status = pgrep_read_pid_start_time(pid, &current_start_time);
+	int status = procps_read_pid_start_time(pid, &current_start_time);
 
 	if (status <= 0)
 		return status;

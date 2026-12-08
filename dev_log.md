@@ -1,3 +1,13 @@
+## 2026-12-08 — Fix shared PID-generation reader symbol after extraction
+
+- Base main: `676fd17986fff357a7e90314a678fe15903ecf7d`; resulting commit: THIS COMMIT.
+- The shared `procps_pid_generation_is_current()` helper retained one stale internal call to `pgrep_read_pid_start_time()` after the reader had been renamed and moved into `libbb/procps.c`. Updated the call to `procps_read_pid_start_time()`; this prevents an undefined external symbol/link failure.
+- Extended the PID-list static checker to require the exact internal call in addition to PID-reuse EAGAIN behavior. No local compiler; exact-head Actions pending.
+- Parent `676fd179...` had process inventory/umbrella, NVRAM, XY-C1 and MiniUPnP UDP runs queued at first poll; no parent PASS result is inferred.
+- Next: inspect exact-head Actions and resume process-control side-effect audit.
+
+---
+
 ## 2026-12-08 — Stage mdev notifications and fence PID generations
 
 - Base main: `62c5812a06de2d8bb0f69b615f86f6ee995719da`; resulting commit: THIS COMMIT.

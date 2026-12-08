@@ -193,7 +193,8 @@ require("procps_open_with_retry" in pgrep_reader and
         pgrep_reader.count("errno = 0;") >= 3,
         "shared PID generation reads must use bounded procfs I/O, clear errno on valid/disappeared races, and parse PID-bound stat records")
 pgrep_generation = body(PROCPS, "int FAST_FUNC procps_pid_generation_is_current(")
-require("current_start_time != expected_start_time" in pgrep_generation and
+require("int status = procps_read_pid_start_time(pid, &current_start_time);" in pgrep_generation and
+        "current_start_time != expected_start_time" in pgrep_generation and
         "errno = EAGAIN;" in pgrep_generation and
         "procps_pid_generation_is_current" in PGREP,
         "shared PID reuse check must be used by pgrep and reject a changed start_time")
