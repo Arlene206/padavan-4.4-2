@@ -1,3 +1,12 @@
+## 2026-12-08 — Repair SQM stop and run regression fixtures
+
+- Base main SHA: `27222ed1bc2e34c57622f2561ae11c448acff118`; result: THIS COMMIT. Paths: `trunk/user/sqm-qos/tests/stop_status.sh`, `trunk/user/sqm-qos/tests/run_status.sh`, `SESSION_HANDOFF.md`.
+- Exact SQM push run #47963179607 failed shell syntax at `stop_status.sh:155`: the previous test-only correction left an unterminated `'^STOP` grep string and duplicated the traversal fixture. Rebuilt the negative IFACE/SCRIPT cases with isolated event logs and explicit no-shaper/no-source assertions.
+- Exact Process inventory/lifecycle run #47963179381 passed preceding regressions but failed `run_status.sh`: the production coordinator now sources `${SQM_LIB_DIR}/functions.sh` for non-status lifecycle actions, while the test fixture omitted that library. The fixture now extracts the two real validation functions from production `functions.sh`, matching the runtime dependency without replacing production code with a fake no-op.
+- No production source changed. Local checkout was unavailable, so no local shell test is claimed; exact-head Actions are pending after this commit. SQM production source baseline `1a3ba04` has L3 evidence from XY-C1 #47962816664 (Build, TRX verification and artifact upload PASS). Physical-router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Repair SQM stop regression shell syntax
 
 - Concurrent commit `1a3ba0432a7d7fb811cec1438402ea2244936cb8` added SQM lifecycle status propagation and path-traversal regressions. Exact SQM workflow #47962816751 failed its shell syntax gate before running the regression because `stop_status.sh` split the literal `'^STOP$'` grep pattern across two lines, leaving an unterminated quoted string (line 140).

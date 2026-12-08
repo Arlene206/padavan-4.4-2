@@ -4,6 +4,14 @@ TEST_DIR=$(CDPATH= cd -- "$(dirname "$0")" && pwd)
 TMP_DIR=$(mktemp -d "${TMPDIR:-/tmp}/sqm-run-status.XXXXXX")
 trap 'rm -rf "$TMP_DIR"' EXIT HUP INT TERM
 mkdir -p "$TMP_DIR/lib"
+: > "$TMP_DIR/lib/functions.sh"
+for validator in sqm_iface_name_is_valid sqm_qos_script_name_is_valid; do
+    awk -v signature="$validator() {" '
+        $0 == signature { capture = 1 }
+        capture { print }
+        capture && $0 == "}" { exit }
+    ' "$TEST_DIR/../files/usr/lib/sqm/functions.sh" >> "$TMP_DIR/lib/functions.sh"
+done
 STATE_DIR="$TMP_DIR/state"
 QDISC_DIR="$TMP_DIR/qdisc-state"
 STOP_LOG="$TMP_DIR/stop.log"
