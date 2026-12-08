@@ -1,9 +1,16 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Main before the WAN DHCP checker correction: `7ff24c5da9098ff23697afc0b97a919a473d308a`. The modem-start source checker was corrected in parent commit `42587e8`; WAN exact-head #47969383669 on `ef746a3` passed after aligning its DHCP source marker. Exact WAN DHCP callback #47969723545 on `42587e8` passed both GNU89 DHCP lease and WAN NVRAM status policy binaries but failed `scripts/check_lan_dhcp_deconfig.py:518`: the checker expected one-line `signal_services_with_pidfiles(udhcpc_pidfiles, ...)`, while `stop_wan_locked()` assigns the result to `operation_status` and wraps arguments on the next line. The subsequent bounded DHCP stop call has the same staged/multiline form. This commit updates both normalized markers and preserves signal → callback-drain → WAN daemon order. Concurrent main `7ff24c5` updates a stale WAN teardown checker for the errno helper's renamed symbol; no production source change here. Firmware L3 remains unverified; physical-router L4 NOT VERIFIED.
+- Main before this WAN DHCP inline workflow matcher correction: `bd6f0f776f92e6462f74c5007702b4de5a71db07`. The prior checker correction `bd6f0f7` made `scripts/check_lan_dhcp_deconfig.py` pass: exact WAN DHCP callback #47970208190 on that SHA completed the GNU89/ASan policy tests and the LAN DHCP deconfig checker, then failed in the later workflow inline Python source-order check at line 923. It searched for direct `signal_services_with_pidfiles(...)` and `kill_services_with_pidfiles(...)` calls, but production intentionally stores both return values in `operation_status` and uses multiline arguments. This commit aligns those three workflow markers to the staged calls and keeps IPv6 teardown < DHCP release < bounded DHCP stop < unrelated WAN daemon stop ordering. No production code changed. XY-C1 #47970208227 on `bd6f0f7` was pending at last check; firmware L3 remains unverified; physical-router L4 NOT VERIFIED. Switch CLI #47969794248 on `db85278` passed.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Do not modify it. Legacy PR #1 remains closed and unmerged.
 - Develop on `main` only. Create every blob and one complete Git tree before one commit; update the ref with `force:false` and an exact `expected_sha`. Concurrent sessions may move main, so refresh before every write.
+## 2026-12-07 — Match WAN DHCP workflow checks to staged teardown calls
+
+- Base main SHA: `bd6f0f776f92e6462f74c5007702b4de5a71db07`; paths: `.github/workflows/wan-dhcp-callback-stability.yml`, `SESSION_HANDOFF.md`, `dev_log.md`.
+- After `bd6f0f7` aligned the standalone deconfig source checker, exact WAN DHCP callback #47970208190 passed the DHCP deconfig C/policy tests and `scripts/check_lan_dhcp_deconfig.py`. It then failed in the later inline workflow check at Python line 923: the checker searched for direct one-line DHCP signal/stop calls, while `stop_wan_locked()` stages the return codes in `operation_status` and formats both calls over multiple lines.
+- Updated the inline workflow markers to match the explicit `operation_status = ...` calls. The existing strict source-order assertion remains: IPv6 teardown, DHCP release signal, bounded DHCP stop, then unrelated WAN daemon stop. No production source changed; exact-head Actions after this correction are required before marking the workflow green.
+- Switch CLI #47969794248 on `db85278` passed. XY-C1 #47970208227 on `bd6f0f7` was still in progress at this checkpoint; firmware L3 remains unverified and physical-router L4 is NOT VERIFIED.
+
 ## Active task
 
 ### Completed source slices and their exact validation
@@ -69,9 +76,9 @@ Other exact-SHA checks on `8328f8a5c234a4c4da9bea37281ede54ae34821f`: workflow f
 
 ## Exact first action for the next GPT
 
-1. Inspect the exact-head WAN DHCP callback and XY-C1 Actions after this checker correction. Confirm both GNU89/ASan policy binaries pass and the source-order checker now recognizes the staged/multiline signal and DHCP stop calls. Then confirm XY-C1 Build, TRX verification and artifact upload all pass.
-2. Check exact-head WAN teardown stability after concurrent checker correction `7ff24c5`; #47969383669 on `ef746a3` passed before that workflow-only follow-up. Verify Process inventory and AI handoff docs for the current SHA if triggered.
-3. After L3 is confirmed, resume a distinct P1 network/wireless/router-state or caller-backed service-lifecycle defect. Do not repeat completed SQM, WAN DHCPv6, AliDDNS, identity or storage slices. Frozen backup unchanged; physical-router L4 NOT VERIFIED.
+1. Inspect the exact-head WAN DHCP callback run triggered by this workflow edit. Confirm the deconfig regression and source-order check both pass; the prior #47970208190 on `bd6f0f7` passed the deconfig step but failed at inline Python line 923 on the old direct-call markers.
+2. Check XY-C1 #47970208227 on `bd6f0f7`. Confirm the modem-start checker, Build XY-C1, TRX verification and artifact upload; production firmware L3 is not verified until all three build stages succeed.
+3. Switch CLI #47969794248 on `db85278` passed. After the WAN/XY-C1 checks, resume a distinct P1 source repair. Keep frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807` unchanged; physical-router L4 remains NOT VERIFIED.
 
 
 # Cross-session execution mandate

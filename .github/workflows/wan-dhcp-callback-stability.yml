@@ -1310,9 +1310,9 @@ jobs:
           assert "if (ipv6_is_sit != 1)" in stop_wan
           assert "stop_status = route_status_accumulate(ipv6_type_status, ipv6_status);" in stop_wan
           stop_ipv6 = stop_wan.index("ipv6_status = wan6_down(man_ifname, unit);")
-          dhcp_signal = stop_wan.index('signal_services_with_pidfiles(udhcpc_pidfiles, "udhcpc", SIGUSR2)')
-          dhcp_stop = stop_wan.index('kill_services_with_pidfiles(NULL, udhcpc_pidfiles, "udhcpc", 0, 30, 0)')
-          wan_daemon_stop = stop_wan.index("kill_services(svcs_wan, 3, 1)")
+          dhcp_signal = stop_wan.index("operation_status = signal_services_with_pidfiles(")
+          dhcp_stop = stop_wan.index("operation_status = kill_services_with_pidfiles(")
+          wan_daemon_stop = stop_wan.index("operation_status = kill_services(svcs_wan, 3, 1);")
           assert "process_pidfile_signal(udhcpc_pidfiles[0]" not in stop_wan
           assert "process_pidfile_signal(udhcpc_pidfiles[1]" not in stop_wan
           assert stop_ipv6 < dhcp_signal < dhcp_stop < wan_daemon_stop

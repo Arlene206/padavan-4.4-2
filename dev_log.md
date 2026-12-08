@@ -1,3 +1,11 @@
+## 2026-12-07 — Match WAN DHCP workflow checks to staged teardown calls
+
+- Base main SHA: `bd6f0f776f92e6462f74c5007702b4de5a71db07`; result: THIS COMMIT. Path: `.github/workflows/wan-dhcp-callback-stability.yml`.
+- Exact WAN DHCP callback #47970208190 on `bd6f0f7` passed the deconfig regression and its C policy binaries, then failed in the workflow's inline Python source-order contract at line 923. The check expected direct one-line DHCP release/stop calls, but the production code stores their results in `operation_status` and uses multiline arguments.
+- Updated the exact source markers to the staged call expressions while preserving strict IPv6 → DHCP signal → DHCP stop → WAN daemon ordering. No production source changed. Exact-head rerun and XY-C1 #47970208227 are pending; firmware L3 is not verified, physical-router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Align WAN DHCP source checker with staged errno capture
 
 - Base main SHA: `7ff24c5da9098ff23697afc0b97a919a473d308a`; result: THIS COMMIT. Path: `scripts/check_lan_dhcp_deconfig.py`.
