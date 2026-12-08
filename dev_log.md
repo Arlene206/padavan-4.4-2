@@ -1,3 +1,12 @@
+## 2026-12-08 — Cover 6rd mapping-length and /3 prefix boundaries
+
+- Parent main: `94ba719fc6838da5e0f0c58ae967b636f537eae6`; this is a host-regression/checker-only hardening slice. The 6rd parser uses `wan6_sixrd_prefix_mapping_is_valid()` to require the IPv4 suffix bits to fit after the delegated IPv6 prefix, but the existing address-policy test did not exercise that arithmetic or the exact 2000::/3 boundary.
+- Added GNU89 cases for maximum and adjacent-invalid mapping lengths (IPv4 mask /0 with IPv6 /96 vs /97; /24 with /120 vs /121; /31 with /128), invalid mask/prefix bounds, and the first/last accepted global-unicast /3 prefixes plus immediate outside neighbors. The source checker now pins the mapping formula and requires all boundary cases.
+- No product C source/header changed. The previous current production prefix policy remains in `08f2d49f7b953457385ef7ef835126270e415097`; exact-head 08f2 6rd, DHCP callback, WAN route, NVRAM, process, MiniUPnP, HTTPD, 802.1x and AI-doc Actions passed. XY-C1 #48004769967 was still IN_PROGRESS at Build XY-C1 when last checked; TRX/artifact pending. A later concurrent `main` commit `94ba719fc6838da5e0f0c58ae967b636f537eae6` adds the separate USB modeswitch embedded-line bounds fix; its focused USB regression #48005555645 PASS, NVRAM audit #48005555613 IN_PROGRESS, and no exact-head XY-C1 run had appeared in the initial inventory. Do not claim L3 for either source slice until the matching firmware checks complete.
+- No local checkout/compiler was available. L4 (physical-router) remains NOT VERIFIED.
+
+---
+
 ## 2026-12-08 — Bound USB modeswitch embedded configuration lines
 
 - Parent main: `08f2d49f7b953457385ef7ef835126270e415097`. `ReadParseParam()` copied every `-f` embedded configuration token into the fixed `Str[LINE_DIM]` buffer with `strncpy(..., LINE_DIM-1)` and did not guarantee a trailing NUL when a token was at least 1023 bytes. The following `strlen()`, `strchr()` and configuration copies could then read beyond the buffer.

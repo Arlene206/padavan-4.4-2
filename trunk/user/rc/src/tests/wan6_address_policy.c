@@ -26,9 +26,35 @@ is_usable_sixrd_prefix(const char *text, int prefix_len)
 	return wan6_sixrd_prefix_normalize_usable(&address, prefix_len);
 }
 
+static void
+test_sixrd_prefix_mapping_bounds(void)
+{
+	/* IPv4 suffix bits must fit after the delegated IPv6 prefix. */
+	assert(wan6_sixrd_prefix_mapping_is_valid(0, 96));
+	assert(wan6_sixrd_prefix_mapping_is_valid(24, 120));
+	assert(wan6_sixrd_prefix_mapping_is_valid(32, 128));
+	assert(!wan6_sixrd_prefix_mapping_is_valid(0, 97));
+	assert(!wan6_sixrd_prefix_mapping_is_valid(24, 121));
+	assert(!wan6_sixrd_prefix_mapping_is_valid(31, 128));
+	assert(!wan6_sixrd_prefix_mapping_is_valid(-1, 96));
+	assert(!wan6_sixrd_prefix_mapping_is_valid(33, 128));
+	assert(!wan6_sixrd_prefix_mapping_is_valid(32, 129));
+}
+
+static void
+test_sixrd_global_unicast_boundaries(void)
+{
+	assert(is_usable_sixrd_prefix("2000::1", 3));
+	assert(is_usable_sixrd_prefix("3fff:ffff:ffff:ffff::1", 3));
+	assert(!is_usable_sixrd_prefix("1fff::1", 3));
+	assert(!is_usable_sixrd_prefix("4000::1", 3));
+}
+
 int
 main(void)
 {
+	test_sixrd_prefix_mapping_bounds();
+	test_sixrd_global_unicast_boundaries();
 	assert(!wan6_address_is_usable_unicast(NULL));
 	assert(is_usable("2001:db8::1"));
 	assert(is_usable("fd12:3456::1"));

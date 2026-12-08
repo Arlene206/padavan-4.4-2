@@ -2,37 +2,38 @@
 
 ## Current repository state
 
-- Live main parent before this source slice: `3038c4565ab0d047e68f5803d34f355a0e965f0c`.
-- Current production 6rd implementation baseline: `6cf02d3b0c7a65a31235bb5207ecb4afe76343e6` (DHCP prefix pre-publication validation, restored selector read and checked relay assignment).
-- Checker follow-up `3038c4565ab0d047e68f5803d34f355a0e965f0c` fixes the prefix-policy binding. Its WAN 6rd regression #48004173302 PASS; HTTPD #48004173428, MiniUPnP NFQUEUE #48004173458, AI docs #48004173495, MiniUPnP select #48004173224, 802.1x #48004173271 and MiniUPnP UDP #48004173277 also PASS, all on exact SHA 3038.
-- Frozen archive `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable. PR #1 closed and unmerged. Continue on `main` only.
+- Main parent before this host-regression slice: `94ba719fc6838da5e0f0c58ae967b636f537eae6`.
+- Current source baseline includes DHCP 6rd prefix pre-publication validation and 2000::/3 global-unicast policy in `08f2d49f7b953457385ef7ef835126270e415097`.
+- Concurrent main commit `94ba719fc6838da5e0f0c58ae967b636f537eae6` adds bounded USB modeswitch embedded configuration parsing; exact USB regression #48005555645 PASS.
+- Frozen archive `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable. PR #1 remains closed and unmerged. Continue development on `main` only.
 
 ## Active task
 
-The 6rd DHCP prefix snapshot previously accepted any generic unicast IPv6 prefix. The shared endpoint predicate intentionally permits ULA and link-local addresses for direct peers, but RFC 5969 6rd uses the service provider's normally allocated global IPv6 address space (Section 11). This source slice adds a dedicated 2000::/3 global-unicast test after RFC 5969 host-bit normalization and before the existing generic usable-unicast check. Generic IPv6 interface/next-hop validation remains unchanged.
-
-New GNU89 address-policy cases reject ULA, link-local and the well-known NAT64 prefix as 6rd prefixes, while retaining the RFC 5969 2001:db8 example. The existing 6rd workflow already watches the changed helper, C test and source checker.
+Close the 6rd prefix-validation regression boundary: the production helper must clear RFC 5969 host bits, require the provider Global Unicast /3 range, and require all IPv4 suffix bits to fit after the delegated IPv6 prefix. This host-only slice adds:
+- Mapping arithmetic boundary cases: /0 IPv4 mask with IPv6 /96 accepted and /97 rejected; /24 with /120 accepted and /121 rejected; /31 with /128 rejected; invalid mask/prefix bounds rejected.
+- Global-unicast first/last /3 accepted prefix boundaries (2000::/3 and 3fff::/3 after host-bit clearing) and immediate outside prefixes (1fff:: and 4000::) rejected.
+The focused 6rd workflow already includes the C test and checker.
 
 ## Verification boundary
 
-- Static IPTV source fix `e31b33ee9ef87e84e69761731ae2e2bcc12eca34`: WAN DHCP #48001210502 PASS; XY-C1 #48001210519 PASS including Build, TRX verification and artifact upload.
-- Checker/docs baseline `e2752e04ba892c5d2cfb167a5735f14cf22237cb`: WAN route #48001521668, AI handoff #48001521723, HTTPD #48001521604, MiniUPnP NFQUEUE #48001521790, select #48001521766, UDP #48001521902 and 802.1x #48001521664 PASS.
-- Corrected 6rd source SHA `6cf02d3b0c7a65a31235bb5207ecb4afe76343e6`: 6rd #48003961125 failed only in its stale source checker after all three C/ASan/UBSan tests and SIT rollback integration passed. Checker-only descendant 3038 fixed the header binding; exact 6rd #48004173302 and all six other listed exact-head runs passed.
-- XY-C1 #48003961198 for production source SHA 6cf was IN_PROGRESS at Build XY-C1 when last inspected; TRX and artifact pending. The current new source SHA needs its own exact-head 6rd and XY-C1 runs. Do not transfer firmware evidence from a different product SHA.
-- No local checkout/compiler; no local C compile claim. L4 remains NOT VERIFIED.
+- Static IPTV production source `e31b33ee9ef87e84e69761731ae2e2bcc12eca34`: WAN DHCP #48001210502 PASS; XY-C1 #48001210519 PASS including Build, TRX verification and artifact upload.
+- 6rd production source `08f2d49f7b953457385ef7ef835126270e415097`: 6rd #48004769853, WAN DHCP #48004769838, WAN route #48004769801, NVRAM #48004769845, process lifecycle #48004769776, HTTPD #48004769972, MiniUPnP NFQUEUE #48004769775, select #48004769809, UDP #48004769827, 802.1x #48004769815 and AI docs #48004769841 PASS on exact SHA. XY-C1 #48004769967 was IN_PROGRESS at Build XY-C1 when last checked; TRX/artifact pending.
+- Concurrent USB production source commit `94ba719fc6838da5e0f0c58ae967b636f537eae6`: USB modeswitch regression #48005555645 PASS; NVRAM #48005555613 IN_PROGRESS. No exact-head XY-C1 run was present in the first Actions inventory; verify whether the path-filtered firmware workflow runs for USB modeswitch.
+- The current commit changes only host tests, source checker and documentation; no product firmware source. It still needs exact-head WAN 6rd and AI-doc Actions. No local checkout/compiler; no local test claim.
+- Physical-router L4 NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main`; inspect exact-head push Actions for the new SHA, especially WAN 6rd and XY-C1. Require matching `head_sha`.
-2. Confirm the 6rd C/ASan/UBSan regression accepts the RFC 5969 global-prefix fixture and rejects ULA, link-local, NAT64 and existing multicast/embedded/unspecified cases. If it fails, inspect the first causal log.
-3. Require Build XY-C1, TRX verification and artifact upload on the exact current production SHA before marking L3 verified. Poll the preceding 6cf XY-C1 #48003961198 only to close its historical status; it cannot validate this new source commit.
-4. After this prefix-scope slice is green, continue P1 caller-backed review from the live roadmap. Do not repeat completed startup recovery, IPv4/6rd checker corrections or prior PID1/service-lifecycle audits. L4 remains unverified.
+1. Fetch live `main`; verify exact-head Actions for this commit. Confirm 6rd C/ASan/UBSan passes the new mapping arithmetic and global /3 boundary cases; inspect the first failing log if not.
+2. Check if XY-C1 #48004769967 completed for production SHA 08f2 and whether a matching XY-C1 workflow ran for concurrent USB commit 94ba. Require Build, TRX verification and artifact upload on the exact firmware-input SHA; if USB source is included in the production tree, it must be validated too.
+3. Poll NVRAM audit #48005555613 for commit 94ba and preserve exact `head_sha` when reading its result.
+4. After these checks, continue a distinct P1 caller-backed network/service defect from the live roadmap; do not re-audit completed DHCPv6 IA or lifecycle paths. L4 remains NOT VERIFIED.
 
 ## Verification boundary
 
-- L1: static IPTV uninitialized gateway read fixed; DHCP 6rd prefixes now require normalized, usable global-unicast space before persistent publication.
-- L2: exact 3038 6rd and six other focused Actions PASS. New global-prefix source change requires exact-head retest.
-- L3: e31 firmware Build/TRX/artifact PASS; 6cf XY-C1 was still building at last poll; new product SHA must pass its own Build/TRX/artifact run.
+- L1: static IPTV uninitialized gateway read fixed; DHCP 6rd invalid prefixes now fail closed before NVRAM publication and require normalized global-unicast space.
+- L2: 08f focused 6rd/DHCP/WAN route/NVRAM/process/HTTPD/MiniUPnP/802.1x/AI docs PASS; new boundary-only 6rd test commit awaits exact-head run.
+- L3: e31 XY-C1 Build/TRX/artifact PASS. 08f XY-C1 still pending at last inspection; 94ba USB source needs firmware L3 determination.
 - L4: NOT VERIFIED; no physical router was flashed or tested.
 
 ## Mandatory handoff checkpoint

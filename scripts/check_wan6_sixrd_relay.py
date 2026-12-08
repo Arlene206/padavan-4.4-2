@@ -47,9 +47,11 @@ require("length >= sizeof(candidate)" in POLICY and
         "relay_count >= WAN6_SIXRD_MAX_RELAY_COUNT" in POLICY and
         "relay_count != 0" in POLICY,
         "relay parser must cap, validate and require at least one address")
-require("wan6_sixrd_prefix_normalize_usable" in PREFIX_POLICY and
+require("wan6_sixrd_prefix_mapping_is_valid" in PREFIX_POLICY and
+        "ipv6_prefix_len <= 128 - (32 - ipv4_mask_len)" in PREFIX_POLICY and
+        "wan6_sixrd_prefix_normalize_usable" in PREFIX_POLICY and
         "wan6_address_is_usable_unicast(prefix)" in PREFIX_POLICY,
-        "6rd prefixes must be normalized and checked by the shared unicast policy")
+        "6rd mapping bounds and normalized global-unicast prefix policy must be present")
 require("at most 59 IPv4 relay addresses" in POLICY,
         "text buffer bound must document the DHCP option's maximum relay count")
 
@@ -129,13 +131,21 @@ require("wan6_sixrd_prefix_normalize_usable(&addr6, size6)" in SIT_6RD and
 require('#include "wan6_sixrd_prefix_policy.h"' in ADDRESS_TEST and
         "wan6_sixrd_prefix_normalize_usable" in ADDRESS_TEST and
         "is_usable_sixrd_prefix" in ADDRESS_TEST and
+        "test_sixrd_prefix_mapping_bounds" in ADDRESS_TEST and
+        "test_sixrd_global_unicast_boundaries" in ADDRESS_TEST and
+        "wan6_sixrd_prefix_mapping_is_valid(0, 96)" in ADDRESS_TEST and
+        "wan6_sixrd_prefix_mapping_is_valid(0, 97)" in ADDRESS_TEST and
+        '"2000::1", 3' in ADDRESS_TEST and
+        '"3fff:ffff:ffff:ffff::1", 3' in ADDRESS_TEST and
+        '"1fff::1", 3' in ADDRESS_TEST and
+        '"4000::1", 3' in ADDRESS_TEST and
         '"2001:db8:abcd::1", 32' in ADDRESS_TEST and
         '"ff02::1", 16' in ADDRESS_TEST and
         '"fd12:3456::1", 32' in ADDRESS_TEST and
         '"fe80::1", 10' in ADDRESS_TEST and
         '"64:ff9b::c000:201", 96' in ADDRESS_TEST and
         '"2001:db8::1", 0' in ADDRESS_TEST,
-        "host tests must cover valid, multicast and unspecified canonical 6rd prefixes")
+        "host tests must cover valid, multicast, mapping-length and global-prefix boundaries")
 
 PARSER_START = SOURCE.index("int\nstore_ip6rd_from_dhcp_status(")
 PARSER_END = SOURCE.index("\nvoid\nstore_ip6rd_from_dhcp(", PARSER_START)
