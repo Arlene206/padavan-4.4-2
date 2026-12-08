@@ -1,54 +1,65 @@
-## Current repository state
+# Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Live `main` at checkpoint: `b834d9cbab68aed6ffff8766cb305054f4f5afca`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. It remains untouched; legacy PR #1 is closed and unmerged.
-- Continue on `main` only. For each logical change create all blobs and one complete tree, commit once, then update with `force:false` and `expected_sha`. Re-fetch main before every write; other sessions may advance it.
-- This session used only GitHub APIs. No local shell/C tests or firmware builds were run.
+- Main immediately before this handoff update: `8328f8a5c234a4c4da9bea37281ede54ae34821f`. This document update is committed as a direct descendant; fetch live `main` for the resulting checkpoint SHA.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Do not modify it. Legacy PR #1 remains closed and unmerged.
+- Develop on `main` only. Create every blob and one complete Git tree before one commit; update the ref with `force:false` and an exact `expected_sha`. Concurrent sessions may move main, so refresh before every write.
+- This session used GitHub Git/Actions APIs only. No local shell/C test or local firmware build was run.
 
-## Current active work
+## Active task
 
-### NFS exports override self-reference guard
+### Completed source slices and their exact validation
 
-`write_nfsd_exports()` previously accepted a valid custom `/etc/storage/exports` target even when its resolved path chain reached the `/etc/exports` entry that the writer replaces. Publishing `/etc/exports -> /etc/storage/exports` in that case creates a symlink cycle.
+1. **PID 1 required boot symlink publication.** `dev_init.sh` now validates absolute target parents component-by-component and rejects symlink/non-directory parents, stages a symlink in a private sibling directory, uses BusyBox `mv -fT` to replace only the destination leaf, and verifies the published inode against the staged symlink. Replaced the nine other raw required `ln -sf` boot aliases with the same checked helper. Caller regression covers hard-link alias preservation, old symlink referent preservation, directory and symlink-parent rejection, injected rename failure, and a directory appearing at the publication boundary.
+   - Source implementation: `a24c0a9adcd7e08d4f1a483e0adb80ef8c76f3a8`; the rename fault-injection seam and corrected test/checker are included in descendant `a8bb63330aba4911e602fbf3a183c49e1c6a2665`.
+   - Exact PID 1 mdev security regression #47948185116: SUCCESS on `a8bb63330aba4911e602fbf3a183c49e1c6a2665`.
+   - HTTPD Authentication/Security #47948185209: SUCCESS on the same SHA.
+   - Earlier MDEV test runs exposed a test-only fault-injection issue (PATH lookup did not replace the shell's cached/selected `mv`). The final test injects at `required_symlink_move()`; exact-head MDEV run above passed.
 
-The new path policy canonicalizes parent directories without following the final entry, then walks each symlink using `lstat/readlink` with a 40-link bound. It rejects a self-reference and fails closed when the chain cannot be inspected. Tests cover absolute and relative direct links, intermediate links, a parent-directory alias, an independent target, a dangling link and a symlink loop.
+2. **Entware bootstrap temporary-directory uniqueness.** Fixed `optware_bootstrap_create_stage_dir()`: candidate paths used a literal `.$.` component instead of the shell PID, so concurrent callers shared one bounded set of sixteen names. It now uses `${ob_stage_prefix}.stage.$$.<attempt>`; exclusive `mkdir`, mode 0700, bounded attempts and restricted cleanup remain intact.
+   - Production fix: `f7144ebc70a45bd3da461494f473b5eddc185d68`.
+   - Regression/static-contract PID quoting correction: `b834d9cbab68aed6ffff8766cb305054f4f5afca`.
+   - Added firmware BusyBox 1.24.2 ash coverage for both bootstrap helper and full regression, using a host-created private test root because target BusyBox intentionally has no `mktemp`: `8328f8a5c234a4c4da9bea37281ede54ae34821f`.
+   - Process inventory/lifecycle regression #47949141859: SUCCESS on `b834d9cbab68aed6ffff8766cb305054f4f5afca`.
+   - Process inventory/lifecycle regression #47949898175: SUCCESS on `8328f8a5c234a4c4da9bea37281ede54ae34821f`; its Optware regression/static-check step passed.
+   - USB storage hotplug #47949897754: SUCCESS on `8328f8a5c234a4c4da9bea37281ede54ae34821f`; importantly, the step “Build firmware BusyBox 1.24.2 and run Optware lifecycle regressions under ash” passed, including the new Entware bootstrap shell test.
+   - XY-C1 firmware #47949023851: SUCCESS on the production-source SHA `f7144ebc70a45bd3da461494f473b5eddc185d68`. The exact run's Build XY-C1, TRX verification and artifact upload all passed. This provides L3 firmware evidence for the Entware production-source fix.
+   - XY-C1 #47949898410 on `8328f8a5c234a4c4da9bea37281ede54ae34821f` also completed successfully, but Build/TRX/artifact were correctly skipped because that later commit changed validation/test/workflow files, not production firmware inputs. Do not mistake this host-only run for a second firmware build.
 
-Current checkpoint commit: `b834d9cbab68aed6ffff8766cb305054f4f5afca`. NFS exact-main workflow: No NFS run found for exact current main.
+3. **Handoff contract follow-up.** AI handoff documentation workflow #47949897557 failed on `8328f8a5c234a4c4da9bea37281ede54ae34821f` because the live handoff text no longer contained the required `Mandatory handoff checkpoint` heading and exact sentence `The checkpoint is mandatory; a document edit is conditional.`. The failure is documentation-contract-only, not a source/test regression. This update restores the required wording and required section headings. The exact-SHA rerun triggered by this commit is still pending; do not claim it passes until checked.
 
-## Completed filesystem-hardening slices — do not repeat
+Other exact-SHA checks on `8328f8a5c234a4c4da9bea37281ede54ae34821f`: workflow file-size guard #47949898434, MiniUPnP NFQUEUE #47949898476, 802.1x #47949898207, MiniUPnP UDP #47949897593, MiniUPnP select #47949897881, HTTPD #47949898312, storage workflow syntax #47949897824, and process inventory #47949898408 all completed SUCCESS.
+
+### Previously completed privileged filesystem slices — do not repeat
 
 - OpenVPN CSR identity fencing: `8bc66e5ee55242374ed3ca007f79caf5c7a5c36c`.
-- OpenVPN staged TLS Auth/TLS-Crypt v2 key publication: `d93193f9f4d77175233f36ac01748b3b69b1b132`. New keys are privately staged, mode 0600 before publication, destination identity rechecked, then target-only renamed.
-- ZeroTier uploaded planet leaf identity fencing: `1eb772b3277e23868708174f9e5816dcc6287833`. A newer upload replacing the path during NVRAM commit is preserved.
-- ZeroTier same-inode upload mutation detection: `1c6fff91e663dcb29811a0cf1cdc645c8f653194` plus checksum correction `e5d761fe26e7fb7c38ebe26749dfd5c579365b90`. BusyBox 1.24 formats stat %y/%z at whole-second precision; XY-C1 config has `CONFIG_MD5SUM=y`, so the source uses md5sum to detect equal-size same-second mutations. The first static checker failure was a scope error (checksum assertions attached to `planet_body` instead of `planet_import_body`); checker-only fix committed as `97afba6672a34eab2b20935a1a34c6d8f097cea7`.
-- NFS recovery-table alias-safe reset: `7ee4dfc75a0c9850df8aa5c63393255f16247a70`. `etab/rmtab/xtab` resets stage privately and rename onto the leaf; symlink/hard-link aliases are rejected.
+- OpenVPN staged TLS Auth/TLS-Crypt v2 key publication: `d93193f9f4d77175233f36ac01748b3b69b1b132`.
+- ZeroTier uploaded planet leaf identity fencing: `1eb772b3277e23868708174f9e5816dcc6287833`.
+- ZeroTier same-inode upload mutation detection and MD5 checksum contract: `1c6fff91e663dcb29811a0cf1cdc645c8f653194`, followed by checksum-contract scope corrections `e5d761fe26e7fb7c38ebe26749dfd5c579365b90` and `97afba6672a34eab2b20935a1a34c6d8f097cea7`.
+- NFS recovery-table alias-safe reset: `7ee4dfc75a0c9850df8aa5c63393255f16247a70`.
+- NFS exports override self-reference path-chain guard was completed in concurrent commit `1ab93cfb8079ee5afc17a3160ceb3459d2062853`; do not duplicate it.
 - FRP watchdog/crontab target-only publication and hard-link winner rejection: `6a3c45e9ae765d56f1f89821e48b46a001f9b367`.
-- Paired-config and Samba/FTP/Firefly/MiniDLNA config transaction primitives are already hardened; only revisit for a distinct defect.
+- Paired-config and Samba/FTP/Firefly/MiniDLNA configuration transaction primitives are already hardened. Revisit only for a distinct reproducible defect.
 
-## Exact CI evidence known at checkpoint
+## Verification boundary
 
-- OpenVPN certificate/private-key workflow #47943429362: SUCCESS on validation SHA `9514dc8bf8f8811c70db9bbc7794efc5a4cf72ef`; CSR identity, partial static-key output and destination-race regressions passed. HTTPD Auth/Security #47943429359 also SUCCESS on that SHA.
-- ZeroTier lifecycle #47944637220: SUCCESS on exact source SHA `1eb772b3277e23868708174f9e5816dcc6287833`.
-- NFS daemon start/reload #47945571934: SUCCESS on exact source SHA `7ee4dfc75a0c9850df8aa5c63393255f16247a70`.
-- Latest ZeroTier checksum-contract rerun #47948456525: `completed/success` on `97afba6672a34eab2b20935a1a34c6d8f097cea7`.
-- XY-C1 firmware validation #47948038833: `completed/success` on product-source SHA `e5d761fe26e7fb7c38ebe26749dfd5c579365b90`. Require Build, TRX verification and artifact upload all PASS on one exact product-source SHA before claiming L3.
-- Hardware L4 (physical router/mounted filesystem) remains NOT VERIFIED.
+- L1: source review completed for the two new fixes described above.
+- L2: exact-head host Actions passed for PID 1 MDEV and process/Optware regression; exact target BusyBox ash regression passed on `8328f8a`.
+- L3: XY-C1 Build, TRX verification and artifact upload passed on the Entware production-source SHA `f7144ebc70a45bd3da461494f473b5eddc185d68`. This firmware build includes the PID-unique stage allocator.
+- L4: physical-router behavior is NOT VERIFIED. No physical device was booted or tested in this session.
 
-## First actions for the next GPT
+## Exact first action for the next GPT
 
-1. Poll the NFS workflow created for the latest main SHA `b834d9cbab68aed6ffff8766cb305054f4f5afca`. If it fails, inspect the exact failed compile/test/static-contract step and logs; do not claim the new path-chain guard passed without exact-head CI.
-2. Poll ZeroTier checksum-contract rerun #47948456525 and XY-C1 firmware run #47948038833. Record Build/TRX/artifact separately and retain the product-source SHA.
-3. Continue on a distinct privileged writer only after a concrete defect is found. Do not repeat OpenVPN, ZeroTier leaf/checksum, FRP, or NFS recovery-table work already listed above.
+1. Fetch live main and inspect the new exact-head AI handoff documentation run triggered by this handoff commit. The prior run #47949897557 failed specifically because the explicit checkpoint heading/sentence had been removed; verify the new run passes.
+2. If the AI check fails, read its job log and correct the actual contract violation. Do not rewrite accurate handoff content again or create a no-op commit.
+3. Continue the roadmap on a distinct caller-backed defect, preferably in the P2 privileged storage/configuration queue. Do not repeat the completed PID 1 symlink, Entware stage-name, OpenVPN, ZeroTier, FRP or NFS slices above. Pending checks must not block independent work.
 
-## Verification boundary and execution rules
+## Cross-session execution mandate
 
-- L1/L2: exact-head host Actions. Do not infer firmware compatibility from host tests.
-- L3: XY-C1 firmware input detection, Build, TRX verification and artifact upload must all PASS on the same product-source SHA.
-- L4: physical-router behavior is NOT VERIFIED unless explicitly tested.
-- Target is BusyBox ash/uClibc on XY-C1. Verify applet semantics against in-tree BusyBox sources/configuration; GNU host behavior alone is not target evidence.
-- Recover repository state once, then implement. Pending CI never blocks independent work. Keep each change atomic; never force-push or alter the frozen backup.
+This repository is one continuous development effort across ChatGPT conversations. Recover the startup protocol and current main/backup state once per session, read this handoff, then execute rather than repeatedly auditing completed work. Use one atomic main commit per logical source/test slice: create every blob, one complete tree and one commit, then use a non-forced compare-and-swap ref update with the exact expected parent SHA. Never modify the frozen backup or force-push. A PENDING Action is not a stop condition for independent tasks. Keep the handoff accurate for the next GPT **before context exhaustion**. Do not ask the user what to do next.
 
 ## Mandatory handoff checkpoint
 
-Every session must inspect live main, backup and exact-head Actions before context exhaustion. Update this file only when first action, validation boundary, or CI state materially changes. If nothing changed, record no new commit.
+The checkpoint is mandatory; a document edit is conditional.
+
+Every session MUST inspect the live repository state, frozen backup and exact-head Actions before ending. Record a material change when the next task, exact-SHA evidence, validation boundary or CI state changes. If all checkpoint facts and the first action remain accurate, explicitly leave this file untouched and do not create a no-op commit.
