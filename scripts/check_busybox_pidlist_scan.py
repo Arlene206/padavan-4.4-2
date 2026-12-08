@@ -244,8 +244,10 @@ require("remember_pid(pid);" in fuser_pid_case and
 fuser_main = body(FUSER, "int fuser_main(")
 fuser_error = fuser_main.index("if (scan_result == FUSER_SCAN_ERROR)")
 fuser_commit = fuser_main.index("if (fuser_scan_may_signal(scan_result))")
-fuser_kill = fuser_main.index("kill(G.matched_pids[i]", fuser_commit)
+fuser_kill = fuser_main.index("kill(G.matched_pids[i].pid", fuser_commit)
 require(fuser_error < fuser_commit < fuser_kill and
+        "read_pid_start_time" in fuser_main and
+        "current_start_time != G.matched_pids[i].start_time" in fuser_main and
         "process scan incomplete; no processes signalled" in fuser_main,
         "fuser must reject an incomplete inventory before its signal/print phase")
 for token in ("FUSER_SCAN_ERROR = -1", "FUSER_SCAN_EMPTY = 0",
@@ -254,6 +256,8 @@ for token in ("FUSER_SCAN_ERROR = -1", "FUSER_SCAN_EMPTY = 0",
     require(token in FUSER_POLICY, f"fuser policy must retain {token}")
 require("test_errors_override_partial_matches" in FUSER_TEST and
         "test_signals_require_complete_positive_inventory" in FUSER_TEST and
+        "test_start_time_parser_handles_parentheses_in_comm" in FUSER_TEST and
+        "fuser_scan_parse_start_time" in FUSER_TEST and
         "fuser_scan_result_merge(FUSER_SCAN_MATCH, FUSER_SCAN_ERROR)" in FUSER_TEST,
         "fuser policy regression must cover partial matches followed by errors")
 

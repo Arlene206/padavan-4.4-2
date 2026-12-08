@@ -1,13 +1,16 @@
 #ifndef FUSER_SCAN_POLICY_H
 #define FUSER_SCAN_POLICY_H
 
+#include <limits.h>
+#include <stddef.h>
+#include <string.h>
+
 enum fuser_scan_result {
 	FUSER_SCAN_ERROR = -1,
 	FUSER_SCAN_EMPTY = 0,
 	FUSER_SCAN_MATCH = 1
 };
 
-/* An incomplete traversal invalidates any earlier positive matches. */
 static inline enum fuser_scan_result
 fuser_scan_result_merge(enum fuser_scan_result current,
 			enum fuser_scan_result next)
@@ -19,11 +22,83 @@ fuser_scan_result_merge(enum fuser_scan_result current,
 	return FUSER_SCAN_EMPTY;
 }
 
-/* fuser -k commits signals only after a complete inventory. */
 static inline int
 fuser_scan_may_signal(enum fuser_scan_result result)
 {
 	return result == FUSER_SCAN_MATCH;
+}
+
+/* Extract /proc/PID/stat field 22 despite ')' bytes in the comm field. */
+static inline int
+fuser_scan_parse_start_time(const char *record, size_t length,
+			    unsigned long long *start_time)
+{
+	size_t open_paren = 0, close_paren = length, cursor, digits;
+	unsigned int field;
+	unsigned long long value = 0;
+
+	if (!record || !start_time || length == 0 ||
+	    memchr(record, '\0', length) != NULL)
+		return 0;
+	while (open_paren < length && record[open_paren] != '(')
+		open_paren++;
+	if (open_paren < 2 || open_paren >= length ||
+	    record[open_paren - 1] != ' ')
+		return 0;
+	for (cursor = 0; cursor < open_paren - 1; cursor++) {
+		if (record[cursor] < '0' || record[cursor] > '9')
+			return 0;
+	}
+	cursor = length;
+	while (cursor > open_paren + 1) {
+		cursor--;
+		if (record[cursor] == ')') {
+			close_paren = cursor;
+			break;
+		}
+	}
+	if (close_paren == length || length - close_paren < 4 ||
+	    record[close_paren + 1] != ' ' ||
+	    record[close_paren + 2] == ' ' ||
+	    record[close_paren + 2] == '\t' ||
+	    record[close_paren + 2] == '\n' ||
+	    record[close_paren + 3] != ' ')
+		return 0;
+
+	/* State is field 3; skip the numeric fields 4 through 21. */
+	cursor = close_paren + 2;
+	if (cursor + 1 >= length || record[cursor + 1] != ' ')
+		return 0;
+	cursor += 2;
+	for (field = 4; field <= 21; field++) {
+		if (cursor < length &&
+		    (record[cursor] == '+' || record[cursor] == '-'))
+			cursor++;
+		digits = cursor;
+		while (cursor < length && record[cursor] >= '0' &&
+		       record[cursor] <= '9')
+			cursor++;
+		if (cursor == digits || cursor >= length || record[cursor] != ' ')
+			return 0;
+		while (cursor < length && record[cursor] == ' ')
+			cursor++;
+	}
+
+	digits = cursor;
+	while (cursor < length && record[cursor] >= '0' && record[cursor] <= '9') {
+		unsigned int digit = (unsigned int)(record[cursor] - '0');
+		if (value > ULLONG_MAX / 10ULL ||
+		    (value == ULLONG_MAX / 10ULL && digit > ULLONG_MAX % 10ULL))
+			return 0;
+		value = value * 10ULL + digit;
+		cursor++;
+	}
+	if (cursor == digits ||
+	    (cursor < length && record[cursor] != ' ' &&
+	     record[cursor] != '\n' && record[cursor] != '\r'))
+		return 0;
+	*start_time = value;
+	return 1;
 }
 
 #endif /* FUSER_SCAN_POLICY_H */

@@ -37,6 +37,11 @@ typedef struct inode_list {
 	dev_t dev;
 } inode_list;
 
+struct fuser_pid_match {
+	pid_t pid;
+	unsigned long long start_time;
+};
+
 struct globals {
 	int recursion_depth;
 	pid_t mypid;
@@ -44,7 +49,7 @@ struct globals {
 	smallint kill_failed;
 	int killsig;
 	int scan_failed;
-	pid_t *matched_pids;
+	struct fuser_pid_match *matched_pids;
 	unsigned int matched_pid_count;
 } FIX_ALIASING;
 #define G (*(struct globals*)&bb_common_bufsiz1)
@@ -93,10 +98,32 @@ static smallint search_dev_inode(const struct stat *st)
 	return 0;
 }
 
-static void remember_pid(pid_t pid)
+static void remember_pid(pid_t pid, unsigned long long start_time)
 {
 	G.matched_pids = xrealloc_vector(G.matched_pids, 2, G.matched_pid_count);
-	G.matched_pids[G.matched_pid_count++] = pid;
+	G.matched_pids[G.matched_pid_count].pid = pid;
+	G.matched_pids[G.matched_pid_count].start_time = start_time;
+	G.matched_pid_count++;
+}
+
+static int read_pid_start_time(pid_t pid, unsigned long long *start_time)
+{
+	char filename[sizeof("/proc/%u/stat") + sizeof(int) * 3];
+	char buffer[1024];
+	int length;
+
+	sprintf(filename, "/proc/%u/stat", (unsigned)pid);
+	length = open_read_close(filename, buffer, sizeof(buffer));
+	if (length < 0) {
+		if (errno == ENOENT || errno == ESRCH)
+			return 0;
+		return -1;
+	}
+	if (length == 0)
+		return 0;
+	if (!fuser_scan_parse_start_time(buffer, (size_t)length, start_time))
+		return -1;
+	return 1;
 }
 
 enum {
@@ -194,6 +221,8 @@ static enum fuser_scan_result scan_recursive(const char *path)
 	while (!stop_scan) {
 		struct stat statbuf;
 		pid_t pid;
+		unsigned long long start_time;
+		int identity_status;
 		char *subpath;
 		enum fuser_scan_result child_result;
 
@@ -213,14 +242,21 @@ static enum fuser_scan_result scan_recursive(const char *path)
 			pid = (pid_t)bb_strtou(d_ent->d_name, NULL, 10);
 			if (errno != 0 || pid == G.mypid)
 				break;
-			/* Defer all actions until the /proc inventory is complete. */
+			identity_status = read_pid_start_time(pid, &start_time);
+			if (identity_status == 0)
+				break; /* process exited during /proc enumeration */
+			if (identity_status < 0) {
+				retval = fuser_scan_result_merge(retval, FUSER_SCAN_ERROR);
+				break;
+			}
+			/* Keep the process generation for validation before signalling. */
 			child_result = scan_recursive(subpath);
 			if (child_result == FUSER_SCAN_ERROR) {
 				retval = fuser_scan_result_merge(retval, child_result);
 				break;
 			}
 			if (child_result == FUSER_SCAN_MATCH) {
-				remember_pid(pid);
+				remember_pid(pid, start_time);
 				retval = fuser_scan_result_merge(retval, child_result);
 			}
 			break;
@@ -367,13 +403,25 @@ int fuser_main(int argc UNUSED_PARAM, char **argv)
 	if (fuser_scan_may_signal(scan_result)) {
 		for (i = 0; i < G.matched_pid_count; i++) {
 			if (option_mask32 & OPT_KILL) {
-				if (kill(G.matched_pids[i], G.killsig) != 0) {
-					bb_perror_msg("kill pid %d", (int)G.matched_pids[i]);
+				unsigned long long current_start_time;
+				int identity_status;
+
+				identity_status = read_pid_start_time(
+					G.matched_pids[i].pid, &current_start_time);
+				if (identity_status != 1 ||
+				    current_start_time != G.matched_pids[i].start_time) {
+					bb_error_msg("pid %d changed during scan; not signalling",
+						(int)G.matched_pids[i].pid);
+					G.kill_failed = 1;
+					continue;
+				}
+				if (kill(G.matched_pids[i].pid, G.killsig) != 0) {
+					bb_perror_msg("kill pid %d", (int)G.matched_pids[i].pid);
 					G.kill_failed = 1;
 				}
 			}
 			if (!(option_mask32 & OPT_SILENT))
-				printf("%d ", (int)G.matched_pids[i]);
+				printf("%d ", (int)G.matched_pids[i].pid);
 		}
 		if (!(option_mask32 & OPT_SILENT))
 			bb_putchar('\n');
