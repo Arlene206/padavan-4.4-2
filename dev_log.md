@@ -1,3 +1,12 @@
+## 2026-12-08 — Fence start-stop-daemon executable matches against execve races
+
+- Parent main: 902feba7e42c95b713c03109bbb29ef57de2a6ec. In start-stop-daemon -x, the first matching /proc/PID/exe read returned success immediately; the later PID start_time recheck cannot detect execve() because exec does not change process start_time. A process that execs another binary could therefore retain a stale positive executable match during predicate evaluation.
+- Positive executable-path matches now require a second /proc/PID/exe read with an identical target. A changed target fails closed with EAGAIN; expected ENOENT/ESRCH races remain nonmatches. The existing cmdline fallback remains for an initial nonmatching exe path.
+- Added a GNU89 policy regression for stable match/nonmatch, changed targets and invalid inputs; wired it into the BusyBox ASan/UBSan workflow and source checker. XY-C1 path filtering includes the new production policy header.
+- Exact-head BusyBox procps, Process inventory and XY-C1 for this production change are pending. No local build or firmware L3 is claimed. Physical-router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-08 — Preserve child-exit wakeups when PoPToP self-pipe is full
 
 - Parent main: afc35dde68af56b0cdf92dd4e62f783ba1c325db. The self-pipe write path can return EAGAIN when full. SIGTERM had a sticky flag, but SIGCHLD still relied solely on a queued integer record; if the pipe is full of unrelated events and the only child-exit record is dropped, the manager may not run its waitpid reaper until another signal arrives.

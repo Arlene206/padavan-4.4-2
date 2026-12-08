@@ -128,6 +128,7 @@ Misc options:
 #include "libbb.h"
 #include "../libbb/procps_io_policy.h"
 #include "start_stop_daemon_pid_policy.h"
+#include "start_stop_daemon_exec_policy.h"
 #include "start_stop_daemon_readdir_policy.h"
 #include "pidfile_policy.h"
 
@@ -252,17 +253,39 @@ static int pid_is_exec(pid_t pid)
 {
 	ssize_t bytes;
 	char buf[sizeof("/proc/%u/cmdline") + sizeof(int)*3];
-	char *procname, *exelink;
-	int match, error;
+	char *procname, *exelink, *verified_exelink;
+	int match, error, stable_match;
 
 	procname = buf + sprintf(buf, "/proc/%u/exe", (unsigned)pid) - 3;
 	exelink = xmalloc_readlink(buf);
 	if (exelink) {
 		match = (strcmp(execname, exelink) == 0);
+		if (match) {
+			verified_exelink = xmalloc_readlink(buf);
+			if (!verified_exelink) {
+				error = errno ? errno : EIO;
+				free(exelink);
+				if (error == ENOENT || error == ESRCH) {
+					errno = 0;
+					return 0;
+				}
+				errno = error;
+				return -1;
+			}
+			stable_match = start_stop_daemon_exec_path_snapshot_result(
+				exelink, verified_exelink, execname);
+			error = errno;
+			free(exelink);
+			free(verified_exelink);
+			if (stable_match < 0) {
+				errno = error ? error : EIO;
+				return -1;
+			}
+			errno = 0;
+			return stable_match;
+		}
 		free(exelink);
 		errno = 0;
-		if (match)
-			return 1;
 	} else {
 		error = errno ? errno : EIO;
 		if (error != ENOENT && error != ESRCH) {

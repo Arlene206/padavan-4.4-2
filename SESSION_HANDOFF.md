@@ -2,22 +2,22 @@
 
 ## Current repository state
 
-- Live `main` before this SIGCHLD coalescing hardening: `afc35dde68af56b0cdf92dd4e62f783ba1c325db`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- Firefly configure test is now a firmware-build trigger and marks the Firefly optional package for inclusion, so a checker-only repair can exercise the real target package path. Exact-head XY-C1 build validation is pending.
-- PoPToP self-pipe implementation and async-safety tests were added earlier; descriptor setup now also checks every `fcntl`, preserves existing flags, and closes/reset both descriptors on setup failure. This follow-up makes `SIGCHLD` sticky as well as `SIGTERM`, because a full self-pipe can otherwise drop the sole child-exit wakeup behind unrelated queued signals.
-- The new priority order is SIGTERM > SIGCHLD > ordinary queued signals. One sticky SIGCHLD event is enough to run the manager's waitpid reaper across all exited children; ordinary queue records remain available for subsequent event-loop iterations.
-- Exact-head Actions for this latest extension are pending. Firmware L3 and physical-router L4 remain NOT VERIFIED.
+- Live main at start of this slice: 902feba7e42c95b713c03109bbb29ef57de2a6ec. Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains at 72f4f157a084f8184b9597ca5bf334b8080e5807.
+- PoPToP SIGCHLD sticky-event hardening passed exact-head control-select run #48181897157; Process inventory #48181897304 and HTTPD, AI, MiniUPnP UDP/select/NFQUEUE and 802.1x exact-head checks also passed.
+- Firefly build-gate correction afc35dde now activates the package when its configure regression changes. On 902feba, XY-C1 #48181897076 passed the detector and Firefly configure-guard steps; Build XY-C1 was still in progress at last poll, with TRX/artifact pending. NVRAM #48181897191 was still running.
+- BusyBox audit found a start-stop-daemon -x identity gap: PID start_time survives execve(), so a single matching /proc/PID/exe read is not protected by the later generation check. This slice requires a second identical executable-link snapshot and returns EAGAIN if the target changes between reads.
+- Firefly firmware L3 and physical-router L4 remain NOT VERIFIED.
 
-## Active task — Validate PoPToP signal-pipe lifecycle delivery
+## Active task — Validate start-stop-daemon -x executable identity fencing
 
-- Parent main: `afc35dde68af56b0cdf92dd4e62f783ba1c325db`. Host regressions cover errno-safe signal writes and fcntl configuration; new coverage checks sticky SIGCHLD coalescing and priority.
-- Next: require the PoPToP GNU89/ASan/UBSan policy binary and source checker to PASS, then verify the Firefly XY-C1 build is actually selected.
+- Parent main: 902feba7e42c95b713c03109bbb29ef57de2a6ec. A positive -x match now requires two identical /proc/PID/exe reads; changed targets fail closed with EAGAIN. Stable nonmatches retain the existing cmdline fallback.
+- Added a pure GNU89 policy regression for stable match/nonmatch, execve target change and invalid inputs; wired it into the existing BusyBox ASan/UBSan workflow and source contract. XY-C1 path filtering now includes the new production header.
+- Next: inspect exact-head BusyBox procps/Process and XY-C1 results; require target Build/TRX/artifact for this source SHA before claiming firmware L3. No local build or hardware L4 is claimed.
 
+## Active task — Complete Firefly target-build validation
 
-## Active task — Trigger the actual Firefly package build from its regression
-
-- Parent main: `a24e4a1ec06f9a8fc56ce24427d6fb97ebdca3e6`. The Firefly configure regression must force Build XY-C1 and set the temporary XY-C1 config's Firefly option to enabled.
-- Next: inspect exact-head detector/host steps, then Build, TRX verification and artifact upload on one SHA. Diagnose real ID3 staging/link failures without disabling support.
+- Parent main: afc35dde68af56b0cdf92dd4e62f783ba1c325db build-gate correction; exact-head XY-C1 #48181897076 on 902feba passed the detector and Firefly configure checks, then entered Build XY-C1. TRX verification and artifact upload were pending at last poll.
+- Next: confirm Build, TRX and artifact upload all PASS on one SHA; inspect ID3 linking diagnostics if Build fails. Do not disable ID3 support.
 
 
 ## Active task — Validate PoPToP signal-pipe descriptor setup
@@ -378,6 +378,6 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 Recover once, then continue the same authorized engineering task across conversations. Use one atomic main commit per logical slice: create all blobs, one complete tree and one commit, then update main with a non-forced expected-SHA compare-and-swap. Inspect exact-head Actions, continue independent tasks while checks are pending, and finish a safe slice before context exhaustion. Before context exhaustion, leave an accurate first action and verification record. Do not ask the user what to do next.
 ## Exact first action for the next GPT
 
-1. Refresh `refs/heads/main`; inspect exact-head PoPToP control-select workflow for signal-priority and descriptor-setup regressions plus source contract.
-2. Inspect exact-head XY-C1 detector results; require build=true and firefly_changed=true, then Build, TRX verification and artifact upload PASS on the same SHA.
-3. Continue source-backed work while independent Actions run. Preserve frozen backup; complete Git tree/atomic commit; update main with non-forced expected-SHA CAS only. Physical-router L4 remains NOT VERIFIED.
+1. Refresh refs/heads/main; inspect exact-head BusyBox procps Actions for the start-stop-daemon execve snapshot tests and source contract (GNU89/ASan/UBSan).
+2. Poll XY-C1 run #48181897076 on 902feba: confirm Build XY-C1, TRX verification and artifact upload results on that same SHA. The detector and Firefly configure-guard steps already passed; no L3 claim until the build gates pass.
+3. Continue the next source-backed process/lifecycle issue only after recording these exact-head results. Preserve the frozen backup; publish complete Git trees with atomic commits and non-forced expected-SHA updates. Physical-router L4 remains NOT VERIFIED.

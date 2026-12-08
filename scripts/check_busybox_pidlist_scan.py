@@ -65,6 +65,8 @@ SSDD_POLICY = (BB / "include/start_stop_daemon_readdir_policy.h").read_text()
 SSDD_TEST = (BB / "libbb/tests/start_stop_daemon_readdir_policy.c").read_text()
 SSDD_PID_POLICY = (BB / "include/start_stop_daemon_pid_policy.h").read_text()
 SSDD_PID_TEST = (BB / "libbb/tests/start_stop_daemon_pid_policy.c").read_text()
+SSDD_EXEC_POLICY = (BB / "include/start_stop_daemon_exec_policy.h").read_text()
+SSDD_EXEC_TEST = (BB / "libbb/tests/start_stop_daemon_exec_path_policy.c").read_text()
 
 find_pid = body(FIND_PID, "pid_t* FAST_FUNC find_pid_by_name(")
 name_matcher = body(FIND_PID, "int FAST_FUNC procps_status_matches_name(")
@@ -892,6 +894,8 @@ require("start_stop_daemon_match_result" in SSDD_PID_POLICY and
 for path in (
     "trunk/user/busybox/busybox-1.24.x/include/start_stop_daemon_pid_policy.h",
     "trunk/user/busybox/busybox-1.24.x/libbb/tests/start_stop_daemon_pid_policy.c",
+    "trunk/user/busybox/busybox-1.24.x/include/start_stop_daemon_exec_policy.h",
+    "trunk/user/busybox/busybox-1.24.x/libbb/tests/start_stop_daemon_exec_path_policy.c",
 ):
     quoted = f'"{path}"'
     push_block = WORKFLOW[WORKFLOW.index("  push:"):WORKFLOW.index("  pull_request:")]
@@ -1054,6 +1058,38 @@ for token in ("test_generation_result_clears_expected_races",
 require("errno = 0;" in SSDD_PID_POLICY and
         "errno = error ? error : EIO;" in SSDD_PID_POLICY,
         "expected PID races must clear errno and unexpected generation errors must remain actionable")
+
+
+exec_matcher_start = START_STOP_DAEMON.rfind("static int pid_is_exec(pid_t pid)")
+if exec_matcher_start < 0:
+    raise SystemExit("BusyBox procps PID-list contract: FAIL: start-stop-daemon exec matcher is missing")
+exec_matcher = body(
+    START_STOP_DAEMON[exec_matcher_start:],
+    "static int pid_is_exec(pid_t pid)"
+)
+first_exe_read = exec_matcher.index("exelink = xmalloc_readlink(buf)")
+positive_match = exec_matcher.index("if (match)", first_exe_read)
+verified_exe_read = exec_matcher.index("verified_exelink = xmalloc_readlink(buf)", positive_match)
+stable_policy = exec_matcher.index("start_stop_daemon_exec_path_snapshot_result(", verified_exe_read)
+stable_return = exec_matcher.index("return stable_match;", stable_policy)
+require('#include "start_stop_daemon_exec_policy.h"' in START_STOP_DAEMON and
+        first_exe_read < positive_match < verified_exe_read < stable_policy < stable_return,
+        "start-stop-daemon -x must double-read a positive /proc/PID/exe match")
+require("if (error == ENOENT || error == ESRCH)" in exec_matcher and
+        "errno = error;" in exec_matcher and
+        "free(exelink);" in exec_matcher and
+        "free(verified_exelink);" in exec_matcher,
+        "start-stop-daemon must classify vanished executable targets and release both snapshots")
+require("strcmp(first_path, verified_path) != 0" in SSDD_EXEC_POLICY and
+        "errno = EAGAIN;" in SSDD_EXEC_POLICY and
+        "return strcmp(verified_path, expected_path) == 0 ? 1 : 0;" in SSDD_EXEC_POLICY,
+        "start-stop-daemon executable snapshot policy must reject unstable targets")
+for token in ("test_stable_expected_executable_matches",
+              "test_stable_other_executable_does_not_match",
+              "test_execve_between_reads_is_unknown",
+              "test_invalid_snapshot_arguments_are_rejected"):
+    require(token in SSDD_EXEC_TEST,
+            f"start-stop-daemon executable snapshot regression must retain {token}")
 
 
 
