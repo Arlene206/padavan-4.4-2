@@ -198,6 +198,8 @@ static int pid_is_exec(pid_t pid)
 		return 1;
 	return 0;
 }
+#endif
+
 static ssize_t start_stop_daemon_read_proc_file(pid_t pid, const char *name,
                                                void *buffer, size_t size)
 {

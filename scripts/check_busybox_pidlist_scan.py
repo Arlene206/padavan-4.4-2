@@ -465,8 +465,13 @@ require("procps_open_with_retry" in start_stop_read and
         "close_error" in start_stop_read,
         "start-stop-daemon proc metadata reads must retry EINTR and preserve read/close errors")
 
-exec_source = START_STOP_DAEMON[START_STOP_DAEMON.index(
-    "static ssize_t start_stop_daemon_read_proc_file("):]
+legacy_guard_start = START_STOP_DAEMON.index("#ifdef OLDER_VERSION_OF_X")
+modern_reader_start = START_STOP_DAEMON.index("static ssize_t start_stop_daemon_read_proc_file(")
+legacy_guard_end = START_STOP_DAEMON.find("#endif", legacy_guard_start)
+require(legacy_guard_end >= 0 and legacy_guard_end < modern_reader_start,
+        "modern start-stop-daemon identity helpers must be outside the legacy-only block")
+
+exec_source = START_STOP_DAEMON[modern_reader_start:]
 exec_matcher = body(exec_source, "static int pid_is_exec(")
 require("xmalloc_readlink" in exec_matcher and "return -1;" in exec_matcher and
         'start_stop_daemon_read_proc_file(pid, "cmdline"' in exec_matcher,
@@ -516,7 +521,7 @@ for token in ("test_metadata_error_classification",
               "test_generation_error_classification",
               "start_stop_daemon_pid_generation_result(-1, EAGAIN)",
               "start_stop_daemon_pid_generation_result(-1, EACCES)",
-              "BusyBox start-stop-daemon PID identity regression: PASS"):
+              "BusyBox start-stop-daemon PID identity policy regression: PASS"):
     require(token in SSDD_PID_TEST, f"start-stop-daemon identity regression must retain {token}")
 require("error == ENOENT || error == ESRCH" in SSDD_PID_POLICY and
         "status == -1" in SSDD_PID_POLICY and

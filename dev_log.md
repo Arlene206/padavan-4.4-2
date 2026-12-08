@@ -1,3 +1,11 @@
+## 2026-12-08 — Keep modern start-stop-daemon identity code outside the legacy guard
+
+- Base main: `f28412d152419f99501da8a11bdc0531bd7ac82c`; resulting commit: THIS COMMIT.
+- Review of the just-created PID-generation patch found the replacement range had removed the closing `#endif` for `OLDER_VERSION_OF_X`, unintentionally placing the new production helper/matchers inside that legacy-only conditional. Restored the boundary immediately before the new helper and added a source-contract assertion so future edits cannot silently hide the active applet implementation.
+- Corrected a checker fixture token to match the standalone regression's actual PASS line. No test result is inferred from the earlier queued Actions; the new exact-head workflow runs must verify both fixes.
+
+---
+
 ## 2026-12-08 — Fence BusyBox start-stop-daemon PID generations and metadata errors
 
 - Base main: `591b154bf97e2b0f07fa21cdb72a0b1c4faf2301`; resulting commit: THIS COMMIT.
