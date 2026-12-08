@@ -41,6 +41,13 @@
 - That standalone checker had three stale references total: original loop-level contract (line 197), a second main-interface control contract (line 260), and the unit-test name manifest (line 444). All three are now aligned with the new shared/global rollback policy. The exact Process inventory/lifecycle Action #47972870661 on `3860347` was running when this checkpoint was recorded.
 - XY-C1 #47972383579 remains tied to production source `d553dcc`; confirm Build XY-C1, TRX and artifact upload before claiming L3. Physical-router L4 remains NOT VERIFIED.
 
+## 2026-12-07 — Align shared process-lifecycle checker with staged WAN DHCP teardown
+
+- Parent main: `0cb77db43e94e7404905a6f0bafb23458e9570ac`; production WAN teardown implementation predates this slice and is already on main.
+- Exact Process inventory/lifecycle run #47973056063 on `0cb77db` passed the guest-isolation standalone checker after all three stale wireless references were corrected. It later failed in `scripts/check_process_lifecycle_integration.py:1489`: this cross-subsystem checker still searched for direct one-line DHCP signal/stop calls in `stop_wan_locked()`, while the existing source stores results in `operation_status` and uses multiline arguments.
+- Updated the integration contract to match the staged call sites while preserving identity-bound udhcpc signaling, no per-PID direct signal calls, and DHCP release < bounded PID-file stop < unrelated WAN daemon stop ordering. Exact Process inventory rerun is pending.
+- Wireless radio regression #47973055969 on `0cb77db`: PASS. XY-C1 #47972383579 remains in progress on production-source `d553dcc`; L3 cannot be marked until Build XY-C1, TRX verification and artifact upload complete. Physical-router L4 NOT VERIFIED.
+
 ## Active task
 
 ### Completed source slices and their exact validation
@@ -106,9 +113,9 @@ Other exact-SHA checks on `8328f8a5c234a4c4da9bea37281ede54ae34821f`: workflow f
 
 ## Exact first action for the next GPT
 
-1. Check exact-head Wireless and Process inventory/lifecycle Actions for the test-name manifest update. Prior Wireless #47972870657 on `3860347` passed the policy binaries and both new control-function contracts, then failed only because the test inventory still named the removed helper-based test at line 444.
-2. Inspect XY-C1 #47972383579 on production source SHA `d553dcc72580600bfc0dd235cae154089d47f961`; L3 remains pending until Build XY-C1, TRX verification and artifact upload all succeed.
-3. After exact checks pass, continue a separate caller-backed P1 source repair. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; physical-router L4 is NOT VERIFIED.
+1. Inspect the exact-head Process inventory/lifecycle Action after `scripts/check_process_lifecycle_integration.py` was corrected. The prior #47973056063 on `0cb77db` passed the wireless guest checks then failed at line 1489 because it expected direct DHCP calls rather than the staged `operation_status` call sites.
+2. Confirm Wireless radio #47973055969 on `0cb77db` remains PASS and inspect XY-C1 #47972383579 on source SHA `d553dcc72580600bfc0dd235cae154089d47f961`; Build, TRX and artifact upload are all required for L3.
+3. Continue another independent P1 source review after these exact runs. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; physical-router L4 NOT VERIFIED.
 
 
 # Cross-session execution mandate

@@ -1,3 +1,12 @@
+## 2026-12-07 — Correct shared WAN DHCP source contract in process integration checker
+
+- Parent main `0cb77db43e94e7404905a6f0bafb23458e9570ac`. Path: `scripts/check_process_lifecycle_integration.py`.
+- Exact Process inventory/lifecycle run #47973056063 on `0cb77db43e94e7404905a6f0bafb23458e9570ac` passed the guest-isolation checker and earlier WAN/LAN DHCP PID-bound teardown checks, then failed at line 1489 because the process-integration script expected direct one-line DHCP release/stop calls. The current `stop_wan_locked()` implementation stages these results in `operation_status` and formats calls over multiple lines.
+- Replaced the stale literal patterns with exact staged-call prefixes and retained ordering checks: DHCP SIGUSR2 release < bounded PID-file stop < unrelated WAN daemon stop, with the old per-PID signal path forbidden. Exact-head Process rerun pending. Wireless #47973055969 on 0cb77db PASS; XY-C1 #47972383579 on d553dcc still building, so L3 pending Build/TRX/artifact. Physical L4 NOT VERIFIED.
+
+---
+
+
 ## 2026-12-07 — Replace removed guest isolation test in checker manifest
 
 - Parent main `386034761cb149e498292f9041395564c42c8dad`; production source SHA under test: `d553dcc72580600bfc0dd235cae154089d47f961`. Path: `scripts/check_guest_lan_isolation_status.py`.
