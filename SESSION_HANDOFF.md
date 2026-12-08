@@ -2,13 +2,13 @@
 
 ## Current repository state
 
-- Current main immediately before the BusyBox lsof fd-inventory slice: `8d9eb358213feda7731c87107f2fd30fbef064ae`; this handoff is included in the resulting main commit (THIS COMMIT). The earlier nested-tree mistake was repaired by `b48a6a2ba828763bc6f24cb9aaa27d728dce92b7`; the root tree remains intact.
+- Current main immediately before the lsof source-checker correction: `bbdbf3b4103b93b837149e60113251df223471b0`; this handoff is included in the resulting main commit (THIS COMMIT). The earlier nested-tree mistake was repaired by `b48a6a2ba828763bc6f24cb9aaa27d728dce92b7`; the root tree remains intact.
 - Develop on main only. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it. PR #1 remains closed/unmerged; review its unique patch for target OpenSSL/API compatibility before any port.
 - No local checkout is available in this session. SCUT watchdog comm-snapshot/execve regression passed exact-head workflow #48031202133; XL2TPD ASan/UBSan PID-file policy test and static checker passed exact-head Process run #48031709923. No local shell tests, MIPS firmware builds, target runtime or physical-router validation are claimed.
 
 ## Active task
 
-Make BusyBox `lsof` report an incomplete result when a per-process `/proc/PID/fd` directory cannot be read or an fd symlink fails for reasons other than process/fd disappearance. Preserve normal races where processes or individual descriptors close while being enumerated.
+Correct the lsof source-checker's readdir ordering assertion. The first checker draft matched a literal escaped "\\n" sequence; replace it with ordered index checks for errno reset before readdir and before readlink. Then confirm the exact-head BusyBox workflow executes the revised contract.
 
 Completed source slices:
 - AliyunDrive WebDAV: `c35b308288592d75de2711989f9cd02e706c9e6b`, tests through `55d6e76f88ba18c9888f1b831852658f1130bd19`.
@@ -89,6 +89,14 @@ The process scanner audit has since advanced through Redsocks and into Adbyby. T
 - This slice makes lsof report fd-directory, readdir, readlink and closedir failures; only ENOENT/ESRCH process or descriptor disappearance is treated as a normal race. Added static contract coverage to the BusyBox checker.
 - No local checkout/compiler; exact-head Actions pending. No physical-router verification claimed.
 - Next: verify exact-head BusyBox/workflow results, inspect any caller issue revealed by Actions, and continue auditing other procfs consumers outside direct `procps_scan()` callers.
+
+## Current lsof source-checker follow-up
+
+- Base main: `bbdbf3b4103b93b837149e60113251df223471b0`; resulting checkpoint: THIS COMMIT.
+- The lsof production change correctly distinguishes ENOENT/ESRCH process/fd races from permission/I/O failures. Review of the new Python source contract caught an incorrect newline escape: the checker searched for a backslash-n sequence rather than asserting the order of `errno = 0` and `readdir(d_fd)`. No workflow result is needed to identify this deterministic checker bug; the checker now uses positional ordering checks.
+- Exact-head BusyBox workflow #48048325835 was still in progress at last poll, after its four host C tests and source contracts had started. Other workflow runs for `bbdbf3b` were also in progress; inspect them by exact head SHA after this correction.
+- No local checkout/compiler or target firmware/router validation claimed.
+- Next: verify exact-head BusyBox run and process inventory checks, then review additional procfs readers outside lsof.
 
 ## Completed Redsocks slice
 
@@ -186,7 +194,7 @@ The process scanner audit has since advanced through Redsocks and into Adbyby. T
 
 ## Exact first action for the next GPT
 
-1. Inspect all Actions for the live main SHA containing the lsof error-propagation change. Repair any host/source checker failure, then search for remaining procfs readers that suppress permission/I/O failures while producing ostensibly complete listings.
+1. Inspect exact-head BusyBox/umbrella Actions for this corrected lsof source contract. Fix any new failure, then continue auditing procfs consumers that suppress read/permission errors without marking output incomplete.
 
 ## Mandatory handoff checkpoint
 

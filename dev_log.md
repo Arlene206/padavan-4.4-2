@@ -1,3 +1,13 @@
+## 2026-12-08 — Correct lsof source-checker readdir ordering assertion
+
+- Base main: `bbdbf3b4103b93b837149e60113251df223471b0`; resulting commit: THIS COMMIT.
+- The initial lsof source checker used a literal escaped newline sequence instead of asserting that errno is cleared before `readdir(d_fd)` and before `xmalloc_readlink()`. Replaced this fragile text check with source-position ordering assertions; no production change.
+- The lsof code itself now propagates fd-directory open/readdir/readlink/closedir errors and skips only ENOENT/ESRCH disappearance races. BusyBox run #48048325835 for the parent SHA was in progress at last poll.
+- No local compiler, MIPS build or router test claimed.
+- Next: verify exact-head Actions and continue the procfs-reader audit.
+
+---
+
 ## 2026-12-08 — Fail closed on BusyBox lsof descriptor enumeration
 
 - Base main: `8d9eb358213feda7731c87107f2fd30fbef064ae`; resulting commit: THIS COMMIT.

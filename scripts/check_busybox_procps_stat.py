@@ -208,7 +208,10 @@ lsof_body = lsof_source[lsof_body_start:]
 require("lsof_proc_error_is_gone" in lsof_body and
         "error == ENOENT" in lsof_body and "error == ESRCH" in lsof_body and
         "if (!d_fd)" in lsof_body and "lsof_proc_error_is_gone(open_error)" in lsof_body and
-        "errno = 0;\\n\\t\\t\\tentry = readdir(d_fd);" in lsof_body and
+        lsof_body.index("errno = 0;", lsof_body.index("for (;;) {")) <
+        lsof_body.index("entry = readdir(d_fd);", lsof_body.index("for (;;) {")) and
+        lsof_body.index("errno = 0;", lsof_body.index("entry = readdir(d_fd);")) <
+        lsof_body.index("fdlink = xmalloc_readlink(name);") and
         "if (errno != 0)" in lsof_body and
         "lsof_proc_error_is_gone(link_error)" in lsof_body and
         "closedir(d_fd) != 0" in lsof_body and
