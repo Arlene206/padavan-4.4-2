@@ -2,22 +2,22 @@
 
 ## Current repository state
 
-- Live main before this Firefly PID-record boundary fix: 057714ab544524cb0d83587388dc3b80b0122e25. Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains unchanged at 72f4f157a084f8184b9597ca5bf334b8080e5807.
-- Firefly generation-bound PID record implementation was committed as 057714ab544524cb0d83587388dc3b80b0122e25. Exact-head workflow #48175890166 passed all three GNU89/ASan/UBSan C regression binaries, including the new PID/start-time tests, but source integration step failed because its ordering assertion searched for `if (recorded_start_time != 0)` while the production condition is `if (recorded_start_time != 0 &&`.
-- Review also found the signal-side PID-file reader still used a 32-byte buffer. A maximum-width 10-digit PID plus space, 20-digit start time, newline, and NUL needs 33 bytes. The follow-up expands it to 64 and adds a full-width format/parse regression. The source checker also asserts the larger reader buffer.
-- Exact-head p910nd workflow #48174885340 on cd7238a passed GNU89/ASan/UBSan and source contract. Legacy wrapper PID-file authority workflow #48175325831 passed on fdc78d. Handoff documentation contract #48175407970 passed on aa0d.
-- Linux 4.4 lacks pidfd_send_signal(); the second start-time read narrows but cannot atomically eliminate the stat-to-kill PID reuse interval. Physical-router L4 remains NOT VERIFIED.
+- Live `main` before this source-contract whitespace correction: `0063a3a415a99b77f67b3d8924cc9d9651dd1788`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Firefly PID-generation implementation `057714ab` and maximum-width stop-buffer correction `0063a3a` are committed. On exact head `0063a3a`, run `#48176291026` passed all three GNU89/ASan/UBSan test binaries; static integration failed at line 111 because the checker expected the two-argument call on one line while production correctly wraps its arguments across lines.
+- This slice makes that one assertion whitespace-insensitive by compacting the `os_init()` body before checking the call. The maximum-width PID/start_time parser regression and 64-byte stop buffer are already present.
+- Exact-head AI handoff contract `#48176291220` passed on `0063a3a415a99b77f67b3d8924cc9d9651dd1788`. HTTPD, MiniUPnP, 802.1x, process inventory, XY-C1 and NVRAM checks on this head were pending at last poll.
+- Earlier validations remain: legacy wrapper PID-file authority `#48175325831` PASS on `fdc78d2`; p910nd GNU89/ASan/UBSan + source contract `#48174885340` PASS on `cd7238a`. XY-C1 L3 has not been established; physical-router L4 remains NOT VERIFIED.
 
-## Active task — Finish Firefly process-generation PID validation
+## Active task — Complete Firefly PID-generation stop-path validation
 
-- Parent main: 057714ab544524cb0d83587388dc3b80b0122e25; follow-up is limited to the signal-side buffer, full-width regression, source checker, and handoff/dev log.
-- New PID records use `PID STARTTIME`; legacy PID-only records retain the executable inode compatibility guard. Both formats are tested.
-- Next: verify the exact-head Firefly workflow. Require the sanitizer binaries and source integration checker to pass; check pending XY-C1 and independent lifecycle workflows while they run.
+- Parent main: `0063a3a415a99b77f67b3d8924cc9d9651dd1788`. Production generation checks and maximum-width reader sizing are committed; current failure is solely a whitespace-sensitive source-checker expectation.
+- Exact-head `#48176291026`: all Firefly policy C binaries PASS; integration checker FAIL at the multiline `process_pidfile_record_read_start_time(getpid(), &pid_start_time)` assertion.
+- Next: inspect the new exact-head Firefly workflow after the whitespace-insensitive correction. Do not claim PASS until both sanitizer tests and the full source integration contract pass on the same SHA.
 
 ## Verification boundary
 
-- #48175890166 on 057714a: all Firefly GNU89/ASan/UBSan policy C tests PASS; source integration checker failed at a string-order assertion, not in production or test code.
-- Current buffer/checker follow-up is not yet Actions-validated. No L3 claim without same-SHA firmware Build/TRX/artifact success; physical-router L4 remains NOT VERIFIED.
+- `#48176291026` on `0063a3a415a99b77f67b3d8924cc9d9651dd1788`: GNU89/ASan/UBSan unit tests PASS; static checker FAIL at one whitespace-only expectation.
+- This checker correction has not yet been Actions-validated. XY-C1 and NVRAM Actions on `0063a3a415a99b77f67b3d8924cc9d9651dd1788` were still pending at last poll. No L3/L4 claim.
 
 ## Active task — Bind Firefly stop requests to the recorded process generation
 
@@ -318,6 +318,6 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 Recover once, then continue the same authorized engineering task across conversations. Use one atomic main commit per logical slice: create all blobs, one complete tree and one commit, then update main with a non-forced expected-SHA compare-and-swap. Inspect exact-head Actions, continue independent tasks while checks are pending, and finish a safe slice before context exhaustion. Before context exhaustion, leave an accurate first action and verification record. Do not ask the user what to do next.
 ## Exact first action for the next GPT
 
-1. Refresh `refs/heads/main`; inspect exact-head `legacy-wrapper-pidfile-safety.yml` for PID pathname revalidation, hard-link rejection and pathname-replacement tests.
-2. Poll the current XY-C1 workflow. L3 requires Build XY-C1, TRX verification and artifact upload all PASS on the same exact source SHA; host-only success is insufficient.
-3. Continue a source-backed process-lifecycle defect while CI is pending. Preserve frozen backup; use complete Git trees and non-forced expected-SHA updates. Physical-router L4 remains NOT VERIFIED.
+1. Refresh `refs/heads/main`; inspect the exact-head Firefly configuration/pidfile workflow. Require all GNU89/ASan/UBSan C tests and `check_firefly_pidfile_signal.py` to PASS.
+2. Poll XY-C1 and NVRAM runs for `0063a3a415a99b77f67b3d8924cc9d9651dd1788` and latest main. Claim L3 only if Build XY-C1, TRX verification and artifact upload all PASS on one exact SHA; physical-router L4 remains NOT VERIFIED.
+3. Continue a source-backed process-lifecycle or service-control defect while CI is pending. Keep backup frozen; use a complete Git tree and non-forced expected-SHA main update for each logical slice.

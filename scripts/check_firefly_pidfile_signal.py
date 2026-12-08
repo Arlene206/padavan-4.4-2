@@ -108,7 +108,8 @@ post_close_check = init[post_close_path_check:drop_privs_pos]
 assert "_os_rollback_pidfile(pidfile_cleanup_path, &pidfile_stat" in post_close_check
 assert "errno = saved_errno" in post_close_check
 assert "if (_os_daemon_start() != 0)" in init
-assert "process_pidfile_record_read_start_time(getpid(), &pid_start_time)" in init
+init_compact = "".join(init.split())
+assert "process_pidfile_record_read_start_time(getpid(),&pid_start_time)" in init_compact
 assert "process_pidfile_record_format(" in init
 assert "firefly_pidfile_write_record(pid_fd, pidbuf, (size_t)pid_length)" in init
 assert "write(pid_fd, pidbuf" not in init

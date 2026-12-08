@@ -1,3 +1,11 @@
+## 2026-12-08 — Make Firefly generation source contract whitespace-insensitive
+
+- Parent main: 0063a3a415a99b77f67b3d8924cc9d9651dd1788. Exact-head Firefly run #48176291026 passed the three GNU89/ASan/UBSan test binaries, including maximum-width PID/start_time parsing, but the source checker failed at line 111.
+- The checked production call is intentionally split across lines. Replaced the raw two-argument substring assertion with a whitespace-compacted `os_init()` body check, avoiding a false negative without weakening the function/order contract.
+- No production code or test behavior changed. Exact-head Actions pending.
+
+---
+
 ## 2026-12-08 — Size Firefly stop-side PID buffer for full generation records
 
 - Parent main: 057714ab544524cb0d83587388dc3b80b0122e25. The signal-side reader still used `char pidbuf[32]`, but the largest valid 10-digit PID + space + 20-digit unsigned start time + newline requires 32 bytes plus the terminating NUL. Expanded the read buffer to 64 and added a full-width PID/start-time format/parse regression.
