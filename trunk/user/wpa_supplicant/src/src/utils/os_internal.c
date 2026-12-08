@@ -22,6 +22,7 @@
 
 #undef OS_REJECT_C_LIB_FUNCTIONS
 #include "common.h"
+#include "os_daemonize_pidfile.h"
 
 void os_sleep(os_time_t sec, os_time_t usec)
 {
@@ -95,29 +96,37 @@ int os_gmtime(os_time_t t, struct os_tm *tm)
 }
 
 
+static struct wpa_daemon_pidfile_identity daemon_pidfile_identity;
+
 int os_daemonize(const char *pid_file)
 {
+	int saved_errno;
+
+	daemon_pidfile_identity.valid = 0;
 	if (daemon(0, 0)) {
 		wpa_printf(MSG_ERROR, "daemon: %s", strerror(errno));
 		return -1;
 	}
 
-	if (pid_file) {
-		FILE *f = fopen(pid_file, "w");
-		if (f) {
-			fprintf(f, "%u\n", getpid());
-			fclose(f);
-		}
+	if (pid_file &&
+	    wpa_daemon_pidfile_publish(pid_file, getpid(),
+				       &daemon_pidfile_identity) != 0) {
+		saved_errno = errno > 0 ? errno : EIO;
+		wpa_printf(MSG_ERROR, "cannot publish PID file: %s",
+			   strerror(saved_errno));
+		errno = saved_errno;
+		return -1;
 	}
 
-	return -0;
+	return 0;
 }
 
 
 void os_daemonize_terminate(const char *pid_file)
 {
 	if (pid_file)
-		unlink(pid_file);
+		(void)wpa_daemon_pidfile_remove_if_same(
+			pid_file, &daemon_pidfile_identity);
 }
 
 

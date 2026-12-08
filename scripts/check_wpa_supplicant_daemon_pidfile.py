@@ -1,0 +1,87 @@
+#!/usr/bin/env python3
+"""Check the wpa_supplicant daemon PID-file safety contract."""
+from __future__ import annotations
+
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+UTILS = ROOT / "trunk/user/wpa_supplicant/src/src/utils"
+
+
+def require(condition: bool, message: str) -> None:
+    if not condition:
+        raise SystemExit(f"wpa_supplicant daemon PID-file check: FAIL: {message}")
+
+
+def body(source: str, marker: str) -> str:
+    start = source.find(marker)
+    require(start >= 0, f"missing function: {marker}")
+    opening = source.find("{", start)
+    require(opening >= 0, f"missing function body: {marker}")
+    depth = 0
+    for index in range(opening, len(source)):
+        if source[index] == "{":
+            depth += 1
+        elif source[index] == "}":
+            depth -= 1
+            if depth == 0:
+                return source[opening + 1:index]
+    raise SystemExit(f"wpa_supplicant daemon PID-file check: FAIL: unclosed function: {marker}")
+
+
+def main() -> None:
+    header = (UTILS / "os_daemonize_pidfile.h").read_text()
+    test = (UTILS / "tests/os_daemonize_pidfile.c").read_text()
+    for source_name in ("os_unix.c", "os_internal.c"):
+        source = (UTILS / source_name).read_text()
+        require('#include "os_daemonize_pidfile.h"' in source,
+                f"{source_name} does not include the shared PID-file policy")
+        daemon = body(source, "int os_daemonize(const char *pid_file)")
+        cleanup = body(source, "void os_daemonize_terminate(const char *pid_file)")
+        require("wpa_daemon_pidfile_publish(pid_file, getpid(), &daemon_pidfile_identity)" in daemon,
+                f"{source_name} does not atomically publish a PID-only record")
+        require("return -1;" in daemon and "return 0;" in daemon,
+                f"{source_name} does not propagate PID-file publication failure")
+        require("wpa_daemon_pidfile_remove_if_same(" in cleanup and
+                "&daemon_pidfile_identity" in cleanup,
+                f"{source_name} does not restrict cleanup to its own published inode")
+        require('fopen(pid_file, "w")' not in source and "unlink(pid_file)" not in source,
+                f"{source_name} retains unsafe direct PID-file truncation/removal")
+
+    makefile = (ROOT / "trunk/user/wpa_supplicant/src/wpa_supplicant/Makefile").read_text()
+    require("CONFIG_OS=unix" in makefile,
+            "the package's default Unix OS backend is no longer explicit")
+    require("OBJS += ../src/utils/os_$(CONFIG_OS).o" in makefile,
+            "wpa_supplicant build no longer selects the checked OS backend")
+    config = (ROOT / "trunk/user/wpa_supplicant/src/wpa_supplicant/.config.def").read_text()
+    require("CONFIG_OS=" not in config,
+            "the package config now overrides the default OS backend; review this checker")
+
+    for required in (
+        "wpa_daemon_pidfile_validate_parent",
+        "wpa_daemon_pidfile_snapshot_target",
+        "wpa_daemon_pidfile_write_all",
+        "mkstemp(temporary)",
+        "fchmod(fd, 0644)",
+        "rename(temporary, path)",
+        "st_nlink != 1",
+        "st_uid != geteuid()",
+        "st_dev != identity->device",
+        "st_ino != identity->inode",
+    ):
+        require(required in header, f"shared policy is missing required safety check: {required}")
+
+    for required in (
+        "test_atomic_pid_record_and_owner_cleanup",
+        "test_legacy_pidfile_permissions_are_migrated",
+        "test_symlink_and_hardlink_targets_are_rejected",
+        "test_non_daemon_cleanup_does_not_remove_existing_file",
+        "test_cleanup_preserves_replacement",
+        "test_unsafe_parent_and_invalid_arguments",
+    ):
+        require(required in test, f"regression coverage is missing: {required}")
+    print("wpa_supplicant daemon PID-file source integration: PASS")
+
+
+if __name__ == "__main__":
+    main()

@@ -25,6 +25,7 @@
 
 #include "os.h"
 #include "common.h"
+#include "os_daemonize_pidfile.h"
 
 #ifdef WPA_TRACE
 
@@ -218,25 +219,31 @@ static int os_daemon(int nochdir, int noclose)
 #endif /* __APPLE__ */
 
 
+static struct wpa_daemon_pidfile_identity daemon_pidfile_identity;
+
 int os_daemonize(const char *pid_file)
 {
 #if defined(__uClinux__) || defined(__sun__)
 	return -1;
 #else /* defined(__uClinux__) || defined(__sun__) */
+	int saved_errno;
+
+	daemon_pidfile_identity.valid = 0;
 	if (os_daemon(0, 0)) {
 		perror("daemon");
 		return -1;
 	}
 
-	if (pid_file) {
-		FILE *f = fopen(pid_file, "w");
-		if (f) {
-			fprintf(f, "%u\n", getpid());
-			fclose(f);
-		}
+	if (pid_file &&
+	    wpa_daemon_pidfile_publish(pid_file, getpid(),
+				       &daemon_pidfile_identity) != 0) {
+		saved_errno = errno > 0 ? errno : EIO;
+		perror("wpa_supplicant: pid-file publish");
+		errno = saved_errno;
+		return -1;
 	}
 
-	return -0;
+	return 0;
 #endif /* defined(__uClinux__) || defined(__sun__) */
 }
 
@@ -244,7 +251,8 @@ int os_daemonize(const char *pid_file)
 void os_daemonize_terminate(const char *pid_file)
 {
 	if (pid_file)
-		unlink(pid_file);
+		(void)wpa_daemon_pidfile_remove_if_same(
+			pid_file, &daemon_pidfile_identity);
 }
 
 
