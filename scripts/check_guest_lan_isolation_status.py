@@ -194,9 +194,26 @@ for signature, finish_label in (
     assert body.count("wireless_guest_activation_unknown_requires_rollback(guest_on, state_status)") == 2
     assert "rollback_on_unknown = 1;" in body
     body_compact = "".join(body.split())
-    assert "wireless_guest_activation_isolation_failure_requires_rollback(guest_on,isolation_status)" in body_compact
-    assert "rollback_on_isolation_failure=0;" in body_compact
-    assert "rollback_candidate||rollback_on_unknown||rollback_on_isolation_failure" in body_compact
+    shared_failure = "wireless_guest_shared_isolation_failure_requires_global_rollback(isolation_status)"
+    global_rollback = "(void)wireless_guest_restart_fail_closed(isolation_status);"
+    local_rollback_guard = "elseif(guest_on&&(rollback_candidate||rollback_on_unknown)&&control_status.first_status!=0){"
+    assert body_compact.count(shared_failure) == 2, f"{signature}: both shared-isolation passes must trigger global rollback"
+    assert body_compact.count(global_rollback) == 2, f"{signature}: both shared-isolation failures must fail closed globally"
+    assert "rollback_on_isolation_failure" not in body
+    assert "wireless_guest_activation_isolation_failure_requires_rollback" not in body
+    first_shared_failure = body_compact.index("if(" + shared_failure + "){")
+    first_global_rollback = body_compact.index(global_rollback, first_shared_failure)
+    local_guard_pos = body_compact.index(local_rollback_guard, first_global_rollback)
+    local_rollback_pos = body_compact.index(
+        "wireless_guest_ap_rollback(ifname_ap,bridge_ifname,NULL,&control_status);",
+        local_guard_pos)
+    second_isolation = body_compact.index(
+        "isolation_status=restart_guest_lan_isolation();", local_rollback_pos)
+    second_shared_failure = body_compact.index(
+        "if(" + shared_failure + ")", second_isolation)
+    second_global_rollback = body_compact.index(global_rollback, second_shared_failure)
+    assert first_shared_failure < first_global_rollback < local_guard_pos < local_rollback_pos
+    assert local_rollback_pos < second_isolation < second_shared_failure < second_global_rollback
     assert "wireless_guest_ap_rollback(ifname_ap, bridge_ifname, NULL, &control_status);" in body
     assert "wireless_guest_isolation_control_result(is_ap_changed, &control_status)" in body
     down_gate = "if (!wif_control_success(ifname_ap, 0))"

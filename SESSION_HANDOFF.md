@@ -34,6 +34,12 @@
 - Added a pure-policy regression that does not distinguish enable from disable and verifies both-band and single-band board masks. Updated the wireless CI source contract to require global rollback after both the initial and post-local-rollback isolation attempts. Exact-head Actions are pending at this checkpoint.
 - Firmware production inputs changed in this commit; do not carry forward prior L3 evidence as proof for this new SHA until its exact XY-C1 build, TRX verification and artifact upload all pass. Physical-router L4 remains NOT VERIFIED.
 
+## 2026-12-07 — Repair guest isolation standalone checker after source fix
+
+- Parent main: `d553dcc72580600bfc0dd235cae154089d47f961`; current source-fix SHA: `d553dcc72580600bfc0dd235cae154089d47f961`.
+- Exact Wireless radio state regression #47972383418 compiled and ran the guest-isolation GNU89/Werror policy binary successfully (log: `Wireless guest LAN isolation status aggregation: PASS`), then failed in `scripts/check_guest_lan_isolation_status.py:197`. That standalone checker still expected the removed enable-only rollback predicate; the inline workflow checker had already been updated. Replaced the stale expectations with semantic source-order checks for both global rollback calls and the retained local rollback path.
+- XY-C1 #47972383579 on `d553dcc` was in progress at this checkpoint. The new production-source SHA must pass exact Build XY-C1, TRX verification and artifact upload before L3 can be claimed. Physical-router L4 remains NOT VERIFIED.
+
 ## Active task
 
 ### Completed source slices and their exact validation
@@ -99,9 +105,9 @@ Other exact-SHA checks on `8328f8a5c234a4c4da9bea37281ede54ae34821f`: workflow f
 
 ## Exact first action for the next GPT
 
-1. Inspect the exact-SHA `Wireless radio state regression` Action for this guest isolation fix. Confirm the GNU89/Werror and ASan/UBSan policy binary and both 5GHz/2.4GHz caller source contracts pass; the static contract now requires global rollback after both shared-isolation attempts.
-2. Check the exact-SHA XY-C1 run. Because `net_wifi.c` and `wireless_guest_isolation_policy.h` changed, do not mark L3 until Build XY-C1, TRX verification and artifact upload all succeed.
-3. If the wireless regression fails, inspect the precise failed step/log and repair the source/test contract atomically. If it passes, move to a separate caller-backed P1 defect. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` stays `72f4f157a084f8184b9597ca5bf334b8080e5807`; L4 physical-router validation remains NOT VERIFIED.
+1. Check the exact-head Wireless radio state regression triggered by this checker correction. The prior #47972383418 on `d553dcc` passed the guest isolation policy binary but failed only because the standalone checker still expected the removed enable-only rollback predicate; confirm the semantic checker now passes both band-control functions.
+2. Inspect XY-C1 #47972383579 on `d553dcc`. Firmware L3 remains pending until Build XY-C1, TRX verification and artifact upload all succeed for this production-source SHA.
+3. After CI is green, continue a separate caller-backed P1 review. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; physical-router L4 is NOT VERIFIED.
 
 
 # Cross-session execution mandate

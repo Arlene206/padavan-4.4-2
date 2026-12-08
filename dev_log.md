@@ -1,3 +1,12 @@
+## 2026-12-07 — Update standalone guest isolation checker for global rollback
+
+- Parent main `d553dcc72580600bfc0dd235cae154089d47f961`; source fix under test: `d553dcc72580600bfc0dd235cae154089d47f961`. Path: `scripts/check_guest_lan_isolation_status.py`.
+- Exact Wireless radio state regression #47972383418 on d553dcc passed the guest-isolation policy binary (`Wireless guest LAN isolation status aggregation: PASS`), then failed at standalone checker line 197 because that checker still required the removed `guest_on`-gated isolation rollback helper. The workflow's inline checker was already aligned; this standalone assertion was a missed second consumer.
+- Replaced stale checks with semantic source-order assertions requiring both global fail-closed calls, with the local rollback path retained only for ordinary enable/start errors. Exact-head rerun pending. XY-C1 #47972383579 was still running on d553dcc; no L3 claim until Build/TRX/artifact all pass. L4 physical-router behavior NOT VERIFIED.
+
+---
+
+
 ## 2026-12-07 — Fail closed on shared wireless guest isolation errors
 
 - Base `507bfff59aa6313bd13a80377faba6b83986c7c7`; this commit changes `net_wifi.c`, `wireless_guest_isolation_policy.h`, the guest isolation policy test, and the wireless radio CI source contract.
