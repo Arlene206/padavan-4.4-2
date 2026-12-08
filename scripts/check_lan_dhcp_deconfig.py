@@ -154,8 +154,8 @@ assert 'value = getenv("staticroutes");' in bound
 assert 'value = getenv("msstaticroutes");' in bound
 assert '"-O33"' in c_function_body(lan, "start_udhcpc_lan(char *lan_ifname)")
 assert "dhcp_lease_legacy_route_list_is_valid(lease_routes, 128U, 1)" in bound_compact
-assert "dhcp_lease_classless_route_list_is_valid(lease_routes_rfc, 128U, 1)" in bound_compact
-assert "dhcp_lease_classless_route_list_is_valid(lease_routes_ms, 128U, 1)" in bound_compact
+assert "dhcp_lease_classless_route_list_is_valid( lease_routes_rfc, 128U, 1)" in bound_compact
+assert "dhcp_lease_classless_route_list_is_valid( lease_routes_ms, 128U, 1)" in bound_compact
 assert 'lease_state[7].name = "lanv_routes";' in bound
 assert 'lease_state[8].name = "lanv_routes_rfc";' in bound
 assert 'lease_state[9].name = "lanv_routes_ms";' in bound
