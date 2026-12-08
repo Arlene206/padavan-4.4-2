@@ -20,6 +20,7 @@ FIRMWARE_VALIDATION_CHECKERS = {
     "scripts/check_modem_wan_start_status.py",
     "scripts/tests/test_xy_c1_firmware_inputs.py",
     "scripts/tests/test_libsqlite_configure_args.py",
+    "scripts/tests/test_firefly_configure_failure.py",
 }
 DOCUMENTATION_FILES = {
     "AI_BOOTSTRAP_PROMPT.md",
@@ -53,7 +54,7 @@ def is_non_firmware_input(path: str) -> bool:
 
 
 def has_firefly_package_changes(paths: list[str]) -> bool:
-    """Whether Firefly or one of its optional production libraries changed."""
+    """Whether Firefly inputs or their target-build regression contract changed."""
     firefly_inputs = (
         "trunk/user/firefly/",
         "trunk/libs/libav/",
@@ -64,7 +65,10 @@ def has_firefly_package_changes(paths: list[str]) -> bool:
         "trunk/libs/libz/",
     )
     return any(
-        path.startswith(firefly_inputs) and not is_non_firmware_input(path)
+        (
+            path == "scripts/tests/test_firefly_configure_failure.py"
+            or (path.startswith(firefly_inputs) and not is_non_firmware_input(path))
+        )
         for path in paths
     )
 

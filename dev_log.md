@@ -1,3 +1,11 @@
+## 2026-12-08 — Ensure Firefly configure regression triggers the actual firmware build
+
+- Parent main: a24e4a1ec06f9a8fc56ce24427d6fb97ebdca3e6. XY-C1 run #48180471650 on 5063ed8 completed SUCCESS but skipped Build/TRX/artifact upload because the latest changed paths were test/checker-only. That meant the Firefly configure contract could pass without ever building the Firefly package.
+- Added `scripts/tests/test_firefly_configure_failure.py` to `FIRMWARE_VALIDATION_CHECKERS` and made that exact regression path activate `has_firefly_package_changes()`. The workflow now treats the test as requiring a firmware build and enabling the Firefly package in the temporary XY-C1 config.
+- Added a detector unit regression for both decisions. The existing XY workflow path filter already includes this file. Exact-head Actions pending.
+
+---
+
 ## 2026-12-08 — Fail PoPToP self-pipe setup closed on fcntl errors
 
 - Parent main: 5063ed890ff202eabe6dc8c517df71121fa06566. `sigpipe_create()` ignored both `F_SETFD(FD_CLOEXEC)` results; a failure to make the write end nonblocking returned without closing either pipe descriptor.

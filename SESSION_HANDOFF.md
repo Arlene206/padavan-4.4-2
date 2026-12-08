@@ -2,11 +2,17 @@
 
 ## Current repository state
 
-- Live `main` before this PoPToP descriptor-setup hardening: `5063ed890ff202eabe6dc8c517df71121fa06566`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- Firefly static configure test fix `ec4174d` expects the fifth `[-lz]` ID3 link argument; exact-head XY-C1 run `#48180471650` on `5063ed8` was still in progress at last poll. Host AI, MiniUPnP select/NFQUEUE/UDP, HTTPD and PoPToP control-select checks on `5063ed8` passed; XY Build/TRX/artifact not yet confirmed.
-- PoPToP async-signal-safe self-pipe implementation and its source contract passed exact-head Actions run `#48180471557` on `5063ed8`.
-- Follow-up source review found `sigpipe_create()` silently ignored both `F_SETFD(FD_CLOEXEC)` failures and returned directly if setting the write end nonblocking failed, leaking both pipe descriptors. This slice makes each fcntl transition checked, preserves existing flags, fails closed with both descriptors closed/reset, and prevents duplicate pipe creation from overwriting live descriptors.
-- No firmware TRX/artifact success or L3 claim. Physical-router L4 remains NOT VERIFIED.
+- Live `main` before the XY-C1 build-gate correction: `a24e4a1ec06f9a8fc56ce24427d6fb97ebdca3e6`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Firefly configure fail-closed changes and ID3 `-lid3tag -lz` link ordering are committed. XY-C1 host-only run `#48180471650` on `5063ed8` completed run-level SUCCESS, but Build XY-C1, TRX verification and artifact upload were skipped because the push contained only regression/checker changes.
+- Detector root cause: the per-push changed-path comparison intentionally classifies ordinary `scripts/tests/**` paths as host-only. The Firefly configure regression was absent from `FIRMWARE_VALIDATION_CHECKERS`, and `has_firefly_package_changes()` only recognized changes under Firefly and its optional libraries. Therefore a test-only repair commit could not force the target package build that the test was meant to gate.
+- This slice adds the Firefly configure regression to the mandatory firmware-validation checker list and treats its change as a Firefly package trigger. Its unit test asserts both the firmware-build classification and Firefly package activation. The XY-C1 workflow path filter already includes this file.
+- PoPToP async signal handling passed run `#48180471557` on `5063ed8`; later pipe descriptor fcntl hardening `a24e4a1` is awaiting exact-head validation. No firmware L3 or router L4 claim.
+
+## Active task — Trigger the actual Firefly package build from its regression
+
+- Parent main: `a24e4a1ec06f9a8fc56ce24427d6fb97ebdca3e6`. The Firefly configure regression must force Build XY-C1 and set the temporary XY-C1 config's Firefly option to enabled.
+- Next: inspect exact-head detector/host steps, then Build, TRX verification and artifact upload on one SHA. Diagnose real ID3 staging/link failures without disabling support.
+
 
 ## Active task — Validate PoPToP signal-pipe descriptor setup
 
@@ -366,6 +372,6 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 Recover once, then continue the same authorized engineering task across conversations. Use one atomic main commit per logical slice: create all blobs, one complete tree and one commit, then update main with a non-forced expected-SHA compare-and-swap. Inspect exact-head Actions, continue independent tasks while checks are pending, and finish a safe slice before context exhaustion. Before context exhaustion, leave an accurate first action and verification record. Do not ask the user what to do next.
 ## Exact first action for the next GPT
 
-1. Refresh `refs/heads/main`; inspect exact-head PoPToP control-select workflow for descriptor setup/failure cleanup tests and full source contract.
-2. Poll XY-C1 exact run `#48180471650` on `5063ed8`; verify Firefly static guard, Build, TRX and artifact upload. If ID3 fails, inspect actual configure link command/staged archive; preserve feature support.
-3. Continue any independent source-backed lifecycle defect while Actions run. Keep frozen backup unchanged and use complete Git tree commits with non-forced expected-SHA updates. No physical-router L4 claim.
+1. Refresh `refs/heads/main`; verify the detector unit test and XY-C1 input decision report build=true and firefly_changed=true for the Firefly configure regression.
+2. Inspect Build XY-C1, TRX verification and artifact upload for that same SHA. If ID3 configure fails, inspect config.log/link command and the staged libid3tag archive; do not bypass the required dependency.
+3. Poll exact-head PoPToP descriptor setup tests/source contract and fix any failures. Keep backup unchanged; use complete Git trees, atomic commits and non-forced expected-SHA ref updates. Physical-router L4 remains NOT VERIFIED.

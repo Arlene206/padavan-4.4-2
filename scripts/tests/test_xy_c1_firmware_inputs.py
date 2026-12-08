@@ -238,6 +238,11 @@ class FirmwareInputPathTests(unittest.TestCase):
         self.assertEqual(workflow.count(test_path), 1)
         self.assertFalse(is_non_firmware_input("scripts/tests/test_xy_c1_firmware_inputs.py"))
 
+    def test_firefly_configure_contract_forces_package_build(self):
+        path = "scripts/tests/test_firefly_configure_failure.py"
+        self.assertFalse(is_non_firmware_input(path))
+        self.assertTrue(has_firefly_package_changes([path]))
+
     def test_host_only_checker_and_test_paths_skip_build(self):
         paths = [
             "scripts/check_forwarding_control_status.py",
