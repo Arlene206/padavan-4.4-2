@@ -780,10 +780,17 @@ jobs:
           assert "dnsmasq_start_policy_preflight(PROCESS_PRESENCE_UNKNOWN) == EIO" in restart_test
           presence_helper = function_body(services, "dnsmasq_process_presence(int *scan_error)")
           assert 'process_inventory_scan("dnsmasq", &snapshot)' in presence_helper
-          assert "*scan_error = snapshot.error;" in presence_helper
-          assert presence_helper.index("*scan_error = snapshot.error;") < presence_helper.index(
-              "process_snapshot_release(&snapshot)"
+          assert "dnsmasq_reload_presence_error(presence, snapshot.error, errno)" in presence_helper
+          assert "*scan_error = saved_error;" in presence_helper
+          assert presence_helper.index("dnsmasq_reload_presence_error(") < presence_helper.index(
+              "*scan_error = saved_error;"
+          ) < presence_helper.index("process_snapshot_release(&snapshot)") < presence_helper.index(
+              "errno = saved_error;"
           )
+          reload_policy = Path("trunk/user/rc/src/dnsmasq_reload_policy.h").read_text()
+          reload_test = Path("trunk/user/rc/src/tests/dnsmasq_reload_policy.c").read_text()
+          assert "dnsmasq_reload_presence_error(enum process_presence presence" in reload_policy
+          assert "test_process_presence_errno_survives_cleanup" in reload_test
           assert "PROCESS_PRESENCE_UNKNOWN" in inventory_header
           assert "PROCESS_PRESENCE_UNKNOWN" in inventory
           assert "DNSMASQ_START_WAIT_ATTEMPTS" in confirm

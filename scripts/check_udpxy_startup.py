@@ -108,7 +108,7 @@ assert "test_empty_and_invalid_tokens_are_rejected" in ifname_test
 assert "test_kernel_sized_boundary_is_enforced" in ifname_test
 
 # The upstream daemon defaults to detaching when root; -T explicitly opts out.
-assert "custom_log = 0, no_daemon = 0;" in udpxy
+assert "custom_log = 0, no_daemon = 0, pidfile_owned = 0;" in udpxy
 assert "case 'T': no_daemon = 1;" in udpxy
 assert 'if( 0 == geteuid() )' in udpxy
 assert "if( !no_daemon )" in udpxy
