@@ -138,6 +138,7 @@ require('command() { return 127; }' in lifecycle_test and
         "AliDDNS lifecycle regression must cover ash without command builtin and absent flock")
 require("start|stop|restart|check|status)" in source,
         "public dispatcher must route status through the lifecycle lock")
+keeper_nonmatch_status = function_body(source, "aliddns_keeper_nonmatch_status() {")
 keeper_pid_matches = function_body(source, "aliddns_keeper_pid_matches() {")
 find_keeper_pids = function_body(source, "aliddns_find_keeper_pids() {")
 keeper_collect_matches = function_body(source, "aliddns_keeper_collect_matches() {")
@@ -445,8 +446,12 @@ require('aliddns_expected_uid="$(id -u 2>/dev/null)" || return 2' in keeper_pid_
         'return 2' in keeper_pid_matches and
         'if [ -d "$aliddns_proc_root/$aliddns_pid" ]; then' in keeper_pid_matches and
         'wc -l < "$aliddns_proc_root/$aliddns_pid/cmdline"' in keeper_pid_matches and
-        'case "$aliddns_process_line_count" in' in keeper_pid_matches,
-        "keeper identity must bind exact NUL-delimited argv to a stable service-UID process generation")
+        'case "$aliddns_process_line_count" in' in keeper_pid_matches and
+        keeper_pid_matches.count("aliddns_keeper_nonmatch_status") == 4 and
+        'aliddns_nonmatch_final_uid="$(stat -c %u' in keeper_nonmatch_status and
+        'aliddns_nonmatch_final_start_time="$(aliddns_keeper_read_start_time' in keeper_nonmatch_status and
+        '[ "$aliddns_nonmatch_final_start_time" = "$aliddns_nonmatch_start_time" ] || return 2' in keeper_nonmatch_status,
+        "keeper identity must bind exact NUL-delimited argv and revalidate PID generation before accepting malformed bytes as a non-match")
 require('for aliddns_cmdline_file in "$aliddns_proc_root"/[0-9]*/cmdline' in find_keeper_pids and
         'aliddns_keeper_pid_matches "$aliddns_pid" "$aliddns_proc_root"' in find_keeper_pids and
         'ALIDDNS_KEEPER_PIDS' in find_keeper_pids and
@@ -523,6 +528,7 @@ for marker in (
         "AliDDNS empty kernel-thread cmdline remains a definite non-match: PASS",
         "AliDDNS foreign-UID process cannot impersonate keeper identity: PASS",
         "AliDDNS PID owner change during argv sampling remains UNKNOWN: PASS",
+        "AliDDNS malformed cmdline observations revalidate PID generation: PASS",
     "AliDDNS stop/status bypass configuration NVRAM bootstrap: PASS",
     "AliDDNS polling interval rejects invalid/zero values and bounds normalization: PASS",
     "AliDDNS enable and interval NVRAM read failures do not overwrite configured values: PASS",

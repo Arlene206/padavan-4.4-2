@@ -678,6 +678,38 @@ aliddns_keeper_read_start_time() {
 	printf '%s\n' "$aliddns_start_time"
 }
 
+# A malformed command-line sample is a non-match only if it still belongs
+# to the same PID generation and UID. A PID can be reused while procfs bytes
+# are sampled; in that case callers must keep the inventory UNKNOWN.
+aliddns_keeper_nonmatch_status() {
+	[ "$#" -eq 4 ] || return 2
+	aliddns_nonmatch_pid="$1"
+	aliddns_nonmatch_root="$2"
+	aliddns_nonmatch_uid="$3"
+	aliddns_nonmatch_start_time="$4"
+	aliddns_nonmatch_dir="$aliddns_nonmatch_root/$aliddns_nonmatch_pid"
+
+	[ -d "$aliddns_nonmatch_dir" ] || return 1
+	if aliddns_nonmatch_final_uid="$(stat -c %u "$aliddns_nonmatch_dir" 2>/dev/null)"; then
+		:
+	else
+		[ -d "$aliddns_nonmatch_dir" ] && return 2
+		return 1
+	fi
+	case "$aliddns_nonmatch_final_uid" in ''|*[!0-9]*) return 2 ;; esac
+	[ "$aliddns_nonmatch_final_uid" = "$aliddns_nonmatch_uid" ] || return 2
+
+	if aliddns_nonmatch_final_start_time="$(aliddns_keeper_read_start_time "$aliddns_nonmatch_pid" "$aliddns_nonmatch_root")"; then
+		:
+	else
+		aliddns_nonmatch_read_status=$?
+		[ "$aliddns_nonmatch_read_status" -eq 1 ] && return 1
+		return 2
+	fi
+	[ "$aliddns_nonmatch_final_start_time" = "$aliddns_nonmatch_start_time" ] || return 2
+	return 1
+}
+
 # Match only the exact script-path argument followed by the "keep" action.
 # /proc cmdline is NUL-delimited; converting it to lines avoids grep-pattern
 # matches against unrelated commands that merely contain the script name.
@@ -753,7 +785,7 @@ aliddns_keeper_pid_matches() {
 			fi
 			return 1
 			;;
-		*) return 1 ;;
+		*) aliddns_keeper_nonmatch_status "$aliddns_pid" "$aliddns_proc_root" "$aliddns_actual_uid" "$aliddns_start_time_before"; return $? ;;
 	esac
 	# Command substitution strips trailing LF bytes. Map NUL separators to
 	# SOH instead, and reject literal SOH in argv so the encoding stays unique.
@@ -763,7 +795,10 @@ aliddns_keeper_pid_matches() {
 		fi
 		return 1
 	}
-	[ -z "$aliddns_process_separator_bytes" ] || return 1
+	[ -z "$aliddns_process_separator_bytes" ] || {
+		aliddns_keeper_nonmatch_status "$aliddns_pid" "$aliddns_proc_root" "$aliddns_actual_uid" "$aliddns_start_time_before"
+		return $?
+	}
 	aliddns_process_separator="$(printf '\001')"
 	aliddns_process_args="$(LC_ALL=C tr '\000' '\001' < "$aliddns_proc_root/$aliddns_pid/cmdline" 2>/dev/null)" || {
 		if [ -d "$aliddns_proc_root/$aliddns_pid" ]; then
@@ -772,7 +807,10 @@ aliddns_keeper_pid_matches() {
 		return 1
 	}
 	# Empty cmdline is normal for kernel threads and is a definite non-match.
-	[ -n "$aliddns_process_args" ] || return 1
+	[ -n "$aliddns_process_args" ] || {
+		aliddns_keeper_nonmatch_status "$aliddns_pid" "$aliddns_proc_root" "$aliddns_actual_uid" "$aliddns_start_time_before"
+		return $?
+	}
 	# A non-empty procfs cmdline read must retain its final NUL terminator.
 	case "$aliddns_process_args" in
 		*"$aliddns_process_separator") ;;
@@ -780,7 +818,8 @@ aliddns_keeper_pid_matches() {
 			if [ -d "$aliddns_proc_root/$aliddns_pid" ]; then
 				return 2
 			fi
-			return 1
+			aliddns_keeper_nonmatch_status "$aliddns_pid" "$aliddns_proc_root" "$aliddns_actual_uid" "$aliddns_start_time_before"
+			return $?
 			;;
 	esac
 	if aliddns_final_uid="$(stat -c %u "$aliddns_proc_root/$aliddns_pid" 2>/dev/null)"; then

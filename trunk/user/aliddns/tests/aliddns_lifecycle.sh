@@ -52,6 +52,7 @@ extract_function "aliddns_keep () {"
 extract_function "aliddns_lifecycle_locked_action() {"
 extract_function "aliddns_lifecycle_lock_run() {"
 extract_function "aliddns_keeper_read_start_time() {"
+extract_function "aliddns_keeper_nonmatch_status() {"
 extract_function "aliddns_keeper_pid_matches() {"
 extract_function "aliddns_keeper_group_isolated() {"
 extract_function "aliddns_keeper_stop_refresh_pending() {"
@@ -1357,6 +1358,41 @@ fi
 unset -f tr
 rm -rf "$PROC_ROOT/108"
 echo "AliDDNS PID identity rejects mixed cmdline/stat observations across PID reuse: PASS"
+
+# Even malformed argv bytes are not a safe non-match until the original PID
+# generation has been revalidated. Inject PID reuse during the SOH scan.
+mkdir -p "$PROC_ROOT/113"
+write_proc_stat 113 1130
+printf 'sh\000%s\000keep\000\001' "$scriptfilepath" > "$PROC_ROOT/113/cmdline"
+ALIDDNS_MALFORMED_RACE_TRIGGER="$TEST_DIR/aliddns-malformed-race-trigger"
+rm -f "$ALIDDNS_MALFORMED_RACE_TRIGGER"
+tr() {
+	if [ "$#" -eq 2 ] && [ "$1" = '-cd' ] && [ "$2" = '\001' ] &&
+	   [ ! -e "$ALIDDNS_MALFORMED_RACE_TRIGGER" ]; then
+		ALIDDNS_MALFORMED_OLD_BYTES=$("$ALIDDNS_TEST_REAL_TR" "$@") || return $?
+		: > "$ALIDDNS_MALFORMED_RACE_TRIGGER"
+		write_proc_stat 113 2130
+		printf 'sh\000%s\000keep\000' "$scriptfilepath" > "$PROC_ROOT/113/cmdline"
+		printf '%s' "$ALIDDNS_MALFORMED_OLD_BYTES"
+		return 0
+	fi
+	"$ALIDDNS_TEST_REAL_TR" "$@"
+}
+malformed_race_status=0
+if aliddns_keeper_pid_matches 113 "$PROC_ROOT"; then
+	echo "PID-reused malformed cmdline was accepted as a keeper" >&2
+	exit 1
+else
+	malformed_race_status=$?
+fi
+[ -e "$ALIDDNS_MALFORMED_RACE_TRIGGER" ] || { echo "malformed-argv PID reuse was not injected" >&2; exit 1; }
+[ "$malformed_race_status" -eq 2 ] || {
+	echo "malformed cmdline after PID reuse returned $malformed_race_status instead of UNKNOWN" >&2
+	exit 1
+}
+unset -f tr
+rm -rf "$PROC_ROOT/113"
+echo "AliDDNS malformed cmdline observations revalidate PID generation: PASS"
 
 # The launcher gives each keeper a private session/process group. Stop must
 # terminate nested work as well as the exact keep shell; otherwise a foreground
