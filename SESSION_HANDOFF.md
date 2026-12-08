@@ -2,27 +2,27 @@
 
 ## Current repository state
 
-- Active branch: main; parent for the LPRng source-checker correction: 8e94a60aaf6874b61c7d3aedee0f71de0f17f286. Continue main-only atomic commits with force=false expected-SHA updates.
-- Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; never touch it.
-- The LPRng source commit 8e94a60 adds fail-closed termination when a direct worker's /proc/PID/stat generation cannot be read: the parent SIGKILLs its still-unreaped child before clearing the fork/publication guard, then leaves normal SIGCHLD reaping to clear printer ownership.
-- Exact-head LPRng run #48140742292: the new bounded reaper GNU89/ASan/UBSan regression passed, as did all existing policy executables and earlier source integrations. It failed only at the last `scripts/check_lprng_sigchld.py` assertion because the checker used a brittle opening-`if` locator and expected the wrong diagnostic phrase. This commit fixes the checker only; production fix was not implicated.
-- XY-C1 run #48140742177 is still building exact source SHA 8e94a60; Build XY-C1, TRX and upload were pending at the last poll. LPRng production target requires that same-SHA build for L3 qualification.
-- Current log archive rotation remains valid: AI handoff #48140742235 PASS; root dev_log.md retains 23 records, with part-069 preserving 100 earlier entries.
+- Source change: `8e94a60aaf6874b61c7d3aedee0f71de0f17f286` fixes an LPD worker liveness defect. If a just-forked direct child cannot be assigned a `/proc/PID/stat` start-time generation, the parent sends SIGKILL before releasing `lpd_worker_fork_pending`; SIGCHLD remains the only reaper and clears the normal printer ownership state.
+- Checker correction: `70b20ff26be510aed9dff61bf14fc9e2611ea01b` fixes a brittle extraction boundary and diagnostic phrase in `scripts/check_lprng_sigchld.py`. Exact-head LPRng workflow #48141152499 PASS on 70b20ff. All 25 job steps passed, including the new bounded reaper policy test, the full GNU89/ASan/UBSan suite, and source integration checks.
+- The preceding LPRng run #48140742292 on 8e94a60 failed only in the source checker after all host policy executables passed. The checker correction is test-only; the production source and policy tests are unchanged.
+- Exact source SHA 8e94a60 process inventory #48140742340 PASS; NVRAM #48140742319 PASS; HTTPD #48140742428 PASS; MiniUPnP select/UDP/NFQUEUE #48140742390/#48140742332/#48140742317 PASS; 802.1x #48140742215 PASS; process umbrella #48140742224 PASS. AI handoff checker #48141152532 PASS on 70b20ff.
+- XY-C1 firmware validation #48140742177 is still in Build XY-C1 on source SHA 8e94a60; TRX verification and artifact upload are pending. The workflow path filter was restored by commit cc49c64af7e07dec1a885b1749ddc6cbe26a4514 to include LPRng/xl2tpd source, so this run exercises the current production packages. Do not claim L3 until build, TRX and artifact all pass on 8e94a60.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
 - Physical-router L4 remains NOT VERIFIED.
 
-## Active task — Re-run the LPRng worker-generation failure contract
+## Active task — Complete exact-source XY-C1 qualification, then continue lifecycle repairs
 
-- Inspect the exact-head LPRng SIGCHLD reaper workflow for the current main SHA. Confirm the added policy executable and every prior GNU89/ASan/UBSan executable passes, then confirm `scripts/check_lprng_sigchld.py` and child-identity integration pass.
-- The source contract now anchors the untracked-child failure block at the exact `identity_publish` offset and checks SIGKILL classification before `lpd_worker_fork_pending` is cleared.
-- Poll XY-C1 #48140742177 independently; only claim L3 if Build, TRX verification and artifact upload all pass on the same exact SHA.
-- Continue with another independent source-backed defect after closing these checks. Keep the frozen backup unchanged.
+- Poll XY-C1 run #48140742177; it belongs to production source SHA 8e94a60. Confirm Build XY-C1, Verify TRX output, and upload artifact all complete successfully. If build fails, inspect exact job logs and fix the real MIPS/toolchain regression.
+- The LPRng untracked-child PID-generation fallback is host-validated by #48141152499. No additional source edits are required for this slice unless XY target compilation exposes a production issue.
+- When XY is complete, continue with the next independently evidenced process-lifecycle defect; preserve exact SHA association for all test results.
+- Use complete Git trees and one atomic commit per logical multi-file slice. Update main only with force=false plus expected_sha; never touch the frozen backup.
 
 ## Verification boundary
 
-- 8e94a60aaf6874b61c7d3aedee0f71de0f17f286: LPRng #48140742292 FAILED only at a static source-checker assertion; new child-reaper host policy and all preceding tests/integrations passed. The checker-only correction now needs an exact-head rerun.
-- XY-C1 #48140742177 on 8e94a60: Build was in progress at last poll; TRX and upload not yet confirmed. No L3 claim.
-- LPRng baseline workflow #48130511800 PASS on test/checker SHA 95caffccbc16ba74f094e5449a6f9bce2b9665f2; preceding production XY-C1 #48128647601 PASS on source SHA f0061c566873a0150fef52dca65ff233ae2568ba. Neither validates current 8e94 source.
-- No physical-router L4 claim.
+- Source SHA 8e94a60: LPRng policy/source workflow #48141152499 PASS on checker-only descendant 70b20ff; process inventory #48140742340 PASS; NVRAM #48140742319 PASS; HTTPD #48140742428 PASS; MiniUPnP #48140742390/#48140742332/#48140742317 PASS; 802.1x #48140742215 PASS; process umbrella #48140742224 PASS.
+- LPRng run #48140742292 on source SHA 8e94a60 failed only in the source-checker slice. Checker fix at 70b20ff passed run #48141152499. The production C tree is identical between 8e94a60 and 70b20ff.
+- XY-C1 #48140742177 on exact source SHA 8e94a60 remains pending at Build XY-C1; TRX and artifact stages are not complete. No L3 claim for 8e94a60 yet.
+- Existing L3 evidence is only for source SHA 04c3709f233fed3dddc7b61c57072b45556949d5 (Build, TRX, artifact all passed). L4 remains NOT VERIFIED.
 
 
 ## Current BusyBox pkill generation-fence checker correction

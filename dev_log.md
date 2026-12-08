@@ -1,3 +1,12 @@
+## 2026-12-08 — Verify LPRng untracked-child termination fallback
+
+- Source commit: 8e94a60aaf6874b61c7d3aedee0f71de0f17f286. Checker correction: 70b20ff26be510aed9dff61bf14fc9e2611ea01b.
+- Exact-head LPRng run #48141152499 PASS on 70b20ff. The new bounded child-reaper policy tests passed (SIGKILL success, ESRCH/already-exited, EPERM, missing errno, unexpected status, and invalid PID); all existing GNU89/ASan/UBSan tests and both LPRng source integration checkers passed.
+- The first run #48140742292 on 8e94a60 failed only because the static checker sliced the extracted main body using an invalid relative opening-if locator and expected the wrong diagnostic phrase. The checker-only correction in 70b20ff passed the full workflow; production C was unchanged between the two commits.
+- Process inventory #48140742340, NVRAM #48140742319, HTTPD #48140742428, MiniUPnP select/UDP/NFQUEUE #48140742390/#48140742332/#48140742317, 802.1x #48140742215, process umbrella #48140742224 and AI handoff #48141152532 passed. XY-C1 #48140742177 remains in Build XY-C1 on source SHA 8e94a60; TRX verification and artifact upload are pending. No L3 claim until all three finish on that exact source SHA.
+
+---
+
 ## 2026-12-08 — Fix LPRng untracked-worker source-checker boundaries
 
 - Parent main: 8e94a60aaf6874b61c7d3aedee0f71de0f17f286. Exact-head LPRng run #48140742292 passed the new GNU89/ASan/UBSan child-reaper policy executable and all other policy/source integrations, then failed in scripts/check_lprng_sigchld.py.
