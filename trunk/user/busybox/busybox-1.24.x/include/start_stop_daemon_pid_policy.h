@@ -75,4 +75,17 @@ static inline int start_stop_daemon_pidfile_parse(const char *contents,
 	return 0;
 }
 
+
+static inline int start_stop_daemon_pidfile_write_result(long written,
+                                                         long expected,
+                                                         int error)
+{
+	if (written >= 0 && written == expected) {
+		errno = 0;
+		return 0;
+	}
+	errno = error ? error : EIO;
+	return -1;
+}
+
 #endif /* START_STOP_DAEMON_PID_POLICY_H */

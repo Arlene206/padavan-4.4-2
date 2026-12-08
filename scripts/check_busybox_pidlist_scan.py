@@ -574,6 +574,37 @@ require(SSDD_PID_TEST.count('#include "start_stop_daemon_pid_policy.h"') == 2,
         "PID policy regression must prove that repeated inclusion is safe")
 
 
+
+pidfile_writer = body(START_STOP_DAEMON, "static void start_stop_daemon_write_pidfile(")
+require("open(path, O_WRONLY|O_CREAT|O_TRUNC, 0666)" in pidfile_writer and
+        "fstat(fd, &sb)" in pidfile_writer and
+        "S_ISREG(sb.st_mode)" in pidfile_writer and
+        "full_write(fd, buf, length)" in pidfile_writer and
+        "close(fd)" in pidfile_writer and
+        "start_stop_daemon_pidfile_write_result" in pidfile_writer and
+        "remove_pidfile(path)" in pidfile_writer,
+        "start-stop-daemon -m must publish a complete checked pidfile and roll back partial writes")
+start_stop_start = body(START_STOP_DAEMON, "int start_stop_daemon_main(int argc UNUSED_PARAM, char **argv)")
+parse_chuid = start_stop_start.index("parse_chown_usergroup_or_die(&ugid, chuid)")
+parse_nice = start_stop_start.index("nicelevel = xatoi_range", parse_chuid)
+publish_pid = start_stop_start.index("start_stop_daemon_write_pidfile(pidfile)", parse_nice)
+setgid_start = start_stop_start.index("setgid(ugid.gid)", publish_pid)
+setuid_start = start_stop_start.index("setuid(ugid.uid)", setgid_start)
+nice_apply = start_stop_start.index("setpriority(PRIO_PROCESS, 0, prio)", setuid_start)
+exec_call = start_stop_start.index("execvp(startas, argv)", nice_apply)
+exec_cleanup = start_stop_start.index("remove_pidfile(pidfile)", exec_call)
+exec_failure = start_stop_start.index('bb_perror_msg_and_die("can\\'t execute', exec_cleanup)
+require(parse_chuid < parse_nice < publish_pid < setgid_start < setuid_start <
+        nice_apply < exec_call < exec_cleanup < exec_failure,
+        "start-stop-daemon must validate start options before pidfile publication and roll back post-publication failures")
+for operation in ("setgid", "setuid", "setpriority"):
+    failure = start_stop_start.index(f'bb_perror_msg_and_die("{operation}')
+    require("remove_pidfile(pidfile)" in start_stop_start[failure - 220:failure],
+            f"start-stop-daemon must attempt pidfile cleanup when {operation} fails")
+require("start_stop_daemon_pidfile_write_result" in SSDD_PID_POLICY and
+        "written >= 0 && written == expected" in SSDD_PID_POLICY,
+        "pidfile writer must reject short writes and normalize error-less failures")
+
 start_stop_lookup = body(START_STOP_DAEMON, "static struct pid_list *find_current_proc(")
 lookup_recheck = start_stop_lookup.index("procps_pid_generation_is_current(")
 lookup_classify = start_stop_lookup.index("start_stop_daemon_pid_generation_result(", lookup_recheck)

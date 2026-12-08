@@ -2,13 +2,19 @@
 
 ## Current repository state
 
-- Main at start of this correction: `b13589c3fe7b7be4a3d4014b466ba9aa934bec6d`. The stop/start PID-generation gates and bounded strict PID-file reader are committed. The PID-file parser build failure from `e9f491a` was corrected in `b13589c`; the current correction closes the policy header guard after all inline helpers and adds a double-include regression.
-- Exact-head BusyBox host regression #48059528896, Process inventory #48059529057, AI docs #48059529115, USB #48059529229 and HTTPD #48059529241 passed on base SHA `b13589c`. XY-C1 #48059529202 and NVRAM #48059529205 were still running at last inspection; inspect final job/artifact outcomes. Do not claim L3 without the actual firmware Build/TRX/artifact evidence.
-- Develop on `main` only. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807` and must not be modified. PR #1 remains closed/unmerged; its unique OpenSSL/API changes were ported to main at `74b66ff960457379518d13c723c44a3515e6a228`.
-- No complete local BusyBox/MIPS build or physical-router L4 validation has been performed.
+- Live `main` before this `-m` writer/cleanup slice: `e82f8e6b9e7a9eabc4159d96fadd145281f26dfa`. Strict bounded PID-file read/parse is in place; BusyBox host regression #48059528896 PASS, Process inventory #48060099499 PASS, and AI handoff contract #48060099486 PASS on the preceding source lineage.
+- XY-C1 #48060099589 was still building at last inspection. Inspect final Build, TRX verification and artifact upload for THIS or later head before an L3 claim. No physical-router L4 validation.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it. Develop on `main` only. PR #1 remains closed/unmerged.
+- No complete local BusyBox/MIPS build is available in this session.
 
 ## Active task
 
+Validate the checked `start-stop-daemon -m` writer and rollback paths on exact-head Actions.
+
+- The generic BusyBox `write_pidfile()` silently discarded open, short-write and close errors. With strict PID-file parsing, a partial publication could leave corrupt state that blocks later operations.
+- This slice adds an applet-local checked writer: preserve the non-regular-file (for example `/dev/null`) no-op behavior, check fstat/full_write/close, and unlink a regular partial file on write failure. Chown/nice argument parsing moves before publication. setgid/setuid/setpriority/exec error paths attempt `remove_pidfile()` while restoring the original errno.
+- Added write-result policy tests and source-order/cleanup assertions. Local policy suite and exact-head BusyBox/Process/XY Actions pending at commit creation; no L3/L4 claim.
+- First next action: inspect exact-head BusyBox, Process inventory, AI docs and XY-C1 Build/TRX/artifact jobs; fix any failure. Then review special-path/credential-drop cleanup compatibility.
 Validate the header-guard correction for the start-stop-daemon PID policy.
 
 - All PID policy helpers, including `start_stop_daemon_pidfile_parse()`, are now inside the include guard. The GNU89 test translation unit deliberately includes the header twice so a misplaced guard causes a compile failure; the Python source contract checks both the final guard location and repeated-include fixture.

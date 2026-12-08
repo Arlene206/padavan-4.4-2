@@ -398,6 +398,48 @@ static int check(pid_t pid)
 }
 
 
+
+static void start_stop_daemon_write_pidfile(const char *path)
+{
+	int fd, saved_error = 0;
+	ssize_t written;
+	size_t length;
+	char *end;
+	char buf[sizeof(int)*3 + 2];
+	struct stat sb;
+
+	if (!path) {
+		errno = EINVAL;
+		bb_perror_msg_and_die("open pidfile");
+	}
+	wrote_pidfile = 0;
+	fd = open(path, O_WRONLY|O_CREAT|O_TRUNC, 0666);
+	if (fd < 0)
+		bb_perror_msg_and_die("open pidfile %s", path);
+
+	if (fstat(fd, &sb) != 0) {
+		saved_error = errno ? errno : EIO;
+	} else if (S_ISREG(sb.st_mode)) {
+		wrote_pidfile = 1;
+		end = utoa_to_buf(getpid(), buf, sizeof(buf));
+		*end = '\n';
+		length = (size_t)(end - buf) + 1U;
+		errno = 0;
+		written = full_write(fd, buf, length);
+		if (start_stop_daemon_pidfile_write_result(
+				(long)written, (long)length, errno) != 0)
+			saved_error = errno;
+	}
+	if (close(fd) != 0 && saved_error == 0)
+		saved_error = errno ? errno : EIO;
+	if (saved_error != 0) {
+		if (wrote_pidfile)
+			remove_pidfile(path);
+		errno = saved_error;
+		bb_perror_msg_and_die("write pidfile %s", path);
+	}
+}
+
 static int start_stop_daemon_read_pidfile(FILE *file, unsigned int *pid)
 {
 	char contents[64];
@@ -653,6 +695,10 @@ int start_stop_daemon_main(int argc UNUSED_PARAM, char **argv)
 	char *startas;
 	char *chuid;
 	struct pid_list *already_running;
+	struct bb_uidgid_t ugid = { -1, -1 };
+#if ENABLE_FEATURE_START_STOP_DAEMON_FANCY
+	int nicelevel = 0;
+#endif
 #ifdef OLDER_VERSION_OF_X
 	struct stat execstat;
 #endif
@@ -754,25 +800,45 @@ int start_stop_daemon_main(int argc UNUSED_PARAM, char **argv)
 			NULL /* argv, unused */ );
 #endif
 	}
-	if (opt & OPT_MAKEPID) {
-		/* User wants _us_ to make the pidfile */
-		write_pidfile(pidfile);
-	}
-	if (opt & OPT_c) {
-		struct bb_uidgid_t ugid = { -1, -1 };
+	if (opt & OPT_c)
 		parse_chown_usergroup_or_die(&ugid, chuid);
-		if (ugid.gid != (gid_t) -1) xsetgid(ugid.gid);
-		if (ugid.uid != (uid_t) -1) xsetuid(ugid.uid);
+#if ENABLE_FEATURE_START_STOP_DAEMON_FANCY
+	if (opt & OPT_NICELEVEL)
+		nicelevel = xatoi_range(opt_N, INT_MIN/2, INT_MAX/2);
+#endif
+	if (opt & OPT_MAKEPID)
+		start_stop_daemon_write_pidfile(pidfile);
+	if (opt & OPT_c) {
+		if (ugid.gid != (gid_t) -1 && setgid(ugid.gid) != 0) {
+			int saved_error = errno ? errno : EIO;
+			remove_pidfile(pidfile);
+			errno = saved_error;
+			bb_perror_msg_and_die("setgid");
+		}
+		if (ugid.uid != (uid_t) -1 && setuid(ugid.uid) != 0) {
+			int saved_error = errno ? errno : EIO;
+			remove_pidfile(pidfile);
+			errno = saved_error;
+			bb_perror_msg_and_die("setuid");
+		}
 	}
 #if ENABLE_FEATURE_START_STOP_DAEMON_FANCY
 	if (opt & OPT_NICELEVEL) {
 		/* Set process priority */
-		int prio = getpriority(PRIO_PROCESS, 0) + xatoi_range(opt_N, INT_MIN/2, INT_MAX/2);
+		int prio = getpriority(PRIO_PROCESS, 0) + nicelevel;
 		if (setpriority(PRIO_PROCESS, 0, prio) < 0) {
+			int saved_error = errno ? errno : EIO;
+			remove_pidfile(pidfile);
+			errno = saved_error;
 			bb_perror_msg_and_die("setpriority(%d)", prio);
 		}
 	}
 #endif
 	execvp(startas, argv);
+	{
+		int saved_error = errno ? errno : EIO;
+		remove_pidfile(pidfile);
+		errno = saved_error;
+	}
 	bb_perror_msg_and_die("can't execute '%s'", startas);
 }

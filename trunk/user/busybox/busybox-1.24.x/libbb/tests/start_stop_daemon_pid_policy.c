@@ -43,6 +43,17 @@ static void test_pidfile_parser_boundaries(void)
 	assert(errno == EINVAL);
 }
 
+
+static void test_pidfile_write_result(void)
+{
+	assert(start_stop_daemon_pidfile_write_result(4, 4, 0) == 0);
+	assert(errno == 0);
+	assert(start_stop_daemon_pidfile_write_result(3, 4, 0) == -1);
+	assert(errno == EIO);
+	assert(start_stop_daemon_pidfile_write_result(-1, 4, ENOSPC) == -1);
+	assert(errno == ENOSPC);
+}
+
 static void test_metadata_error_classification(void)
 {
 	assert(start_stop_daemon_pid_metadata_result(0) == 1);
@@ -91,6 +102,7 @@ static void test_generation_result_clears_expected_races(void)
 int main(void)
 {
 	test_pidfile_parser_boundaries();
+	test_pidfile_write_result();
 	test_metadata_error_classification();
 	test_generation_error_classification();
 	test_generation_result_clears_expected_races();

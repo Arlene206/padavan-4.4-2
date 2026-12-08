@@ -1,3 +1,12 @@
+## 2026-12-08 — Check start-stop-daemon pidfile publication and rollback
+
+- Base main: `e82f8e6b9e7a9eabc4159d96fadd145281f26dfa`; resulting commit: THIS COMMIT.
+- The generic BusyBox `write_pidfile()` silently discarded open/full_write/close failures. After making `do_pidfile()` reject empty or malformed state, a short publication could leave a corrupt pidfile that blocks later starts/stops.
+- Replaced the `-m` call with an applet-local checked writer: preserve the non-regular-file no-op behavior, require a complete PID write, check close, and unlink a regular partial file on error. Chown/nice argument parsing occurs before publication. setgid/setuid/setpriority and exec failure paths attempt pidfile rollback while preserving errno.
+- Added GNU89/ASan/UBSan write-result tests and static source-order/cleanup assertions. Exact-head Actions pending; no L3/L4 claim.
+
+---
+
 ## 2026-12-08 — Keep all start-stop-daemon PID policy helpers inside the header guard
 
 - Base main: `b13589c3fe7b7be4a3d4014b466ba9aa934bec6d`; resulting commit: THIS COMMIT.
