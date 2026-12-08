@@ -76,6 +76,9 @@ scan_body = source[scan_start:scan_body_end]
 fail_start = source.index("static procps_status_t *procps_scan_fail(")
 fail_end = source.index(chr(10) + "#if ENABLE_FEATURE_TOPMEM", fail_start)
 fail_helper = source[fail_start:fail_end]
+require("if (sp->dir)" in source[source.index("void FAST_FUNC free_procps_scan("):
+                              source.index("/* Abort an incomplete snapshot")],
+        "common scan teardown must tolerate an already-closed root iterator")
 require("free_procps_scan(sp);" in fail_helper and
         "errno = error;" in fail_helper and "return NULL;" in fail_helper,
         "scan failure must release both procfs iterators and preserve its primary error")

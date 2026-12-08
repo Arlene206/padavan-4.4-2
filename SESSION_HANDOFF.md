@@ -2,13 +2,13 @@
 
 ## Current repository state
 
-- Current main immediately before the procfs iterator close-error slice: `46940e34803be4dc3c7a0a4e36d1bcd8fb8442ae`; this handoff is included in the resulting main commit (THIS COMMIT). The earlier nested-tree mistake was repaired by `b48a6a2ba828763bc6f24cb9aaa27d728dce92b7`; the root tree remains intact.
+- Current main immediately before the nullable iterator teardown guard: `091f08f2477d5aa061da57b450da0b0b8084955d`; this handoff is included in the resulting main commit (THIS COMMIT). The earlier nested-tree mistake was repaired by `b48a6a2ba828763bc6f24cb9aaa27d728dce92b7`; the root tree remains intact.
 - Develop on main only. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it. PR #1 remains closed/unmerged; review its unique patch for target OpenSSL/API compatibility before any port.
 - No local checkout is available in this session. SCUT watchdog comm-snapshot/execve regression passed exact-head workflow #48031202133; XL2TPD ASan/UBSan PID-file policy test and static checker passed exact-head Process run #48031709923. No local shell tests, MIPS firmware builds, target runtime or physical-router validation are claimed.
 
 ## Active task
 
-Propagate `closedir()` failures when BusyBox `procps_scan()` finishes a per-process task iterator or the top-level `/proc` iterator. A close failure must not be silently treated as a complete process/thread snapshot; preserve an earlier readdir error if both operations fail.
+Make `free_procps_scan()` tolerate an already-closed root iterator. The new root-EOF close check nulls `sp->dir` before shared teardown; without a NULL guard, the cleanup path would call `closedir(NULL)`. Keep task-directory teardown guarded as before.
 
 Completed source slices:
 - AliyunDrive WebDAV: `c35b308288592d75de2711989f9cd02e706c9e6b`, tests through `55d6e76f88ba18c9888f1b831852658f1130bd19`.
@@ -134,6 +134,15 @@ The process scanner audit has since advanced through Redsocks and into Adbyby. T
 - No local compile, MIPS firmware build or physical-router validation claimed.
 - Next: verify exact-head checks, then audit the remaining procps iterator cleanup and error precedence.
 
+## Current procfs iterator teardown guard
+
+- Base main: `091f08f2477d5aa061da57b450da0b0b8084955d`; resulting checkpoint: THIS COMMIT.
+- Reviewing the just-added EOF close checks exposed an interaction with common cleanup: `free_procps_scan()` unconditionally called `closedir(sp->dir)`. The root-EOF path correctly nulls the already-closed pointer before calling common cleanup to prevent double-close, but required the common helper to tolerate NULL.
+- Added a guarded root-directory close in `free_procps_scan()`. This allows the EOF path to free the remaining iterator allocations without calling `closedir(NULL)`; task_dir was already guarded.
+- Parent Actions: process-lifecycle inventory #48049270528 and XY-C1 cross-build #48049270444 were queued; BusyBox dedicated workflow did not appear in the initial list and needs verification. Parent exact Actions also showed the earlier lsof/smaps work passing their dedicated BusyBox checks on SHA `f1122f9`/#48048788532 and `bba7741`/#48048590548.
+- No local compile, target MIPS build or router verification claimed.
+- Next: inspect exact-head workflows and ensure close-error paths compile under all thread/feature configurations.
+
 ## Completed Redsocks slice
 
 - `trunk/user/redsocks/redsocks.sh` previously published each validated PID/start_time immediately, so later pidof/procfs candidate inspection could recycle an earlier PID after its first check. Both pidof-success and procfs-fallback paths now stage candidate pairs and share a complete second identity pass before publishing.
@@ -230,7 +239,7 @@ The process scanner audit has since advanced through Redsocks and into Adbyby. T
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head BusyBox and process-lifecycle Actions for the iterator close-error change. Confirm no double-close or feature-configuration compile regression; then audit all remaining `free_procps_scan()` call sites.
+1. Inspect exact-head process-lifecycle and XY-C1 results for the iterator close change and NULL guard. Verify BusyBox source checker/host workflow was triggered; fix any build or test failure before advancing to another procfs reader.
 
 ## Mandatory handoff checkpoint
 

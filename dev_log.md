@@ -1,3 +1,13 @@
+## 2026-12-08 — Guard nullable procfs iterator teardown
+
+- Base main: `091f08f2477d5aa061da57b450da0b0b8084955d`; resulting commit: THIS COMMIT.
+- The newly added root-`/proc` EOF handling closes the directory and sets `sp->dir = NULL` before invoking common cleanup, avoiding a possible second close. The common `free_procps_scan()` helper previously called `closedir(sp->dir)` unconditionally, so that control flow would invoke `closedir(NULL)`.
+- Guarded the root iterator close in common teardown and added a static contract check. Task-directory teardown was already NULL-guarded.
+- No local compiler/firmware/router validation. Exact-head Actions pending; parent process-lifecycle and XY-C1 runs were queued at last poll.
+- Next: inspect exact-head source/firmware build results and validate feature-configuration compile paths.
+
+---
+
 ## 2026-12-08 — Propagate procfs iterator close failures at EOF
 
 - Base main: `46940e34803be4dc3c7a0a4e36d1bcd8fb8442ae`; resulting commit: THIS COMMIT.

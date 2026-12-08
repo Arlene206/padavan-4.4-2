@@ -119,7 +119,8 @@ static procps_status_t* FAST_FUNC alloc_procps_scan(void)
 
 void FAST_FUNC free_procps_scan(procps_status_t* sp)
 {
-	closedir(sp->dir);
+	if (sp->dir)
+		closedir(sp->dir);
 #if ENABLE_FEATURE_SHOW_THREADS
 	if (sp->task_dir)
 		closedir(sp->task_dir);
