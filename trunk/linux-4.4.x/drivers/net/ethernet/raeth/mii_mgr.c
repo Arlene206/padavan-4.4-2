@@ -16,6 +16,7 @@
 #include "mii_mgr_timeout_policy.h"
 #include "mii_mgr_indirect_policy.h"
 #include "mii_mgr_phy_address_policy.h"
+#include "mii_mgr_page_policy.h"
 #include "raeth_mdio_cl45_address_policy.h"
 
 void set_an_polling(u32 an_status)
@@ -172,6 +173,53 @@ mii_mgr_indirect_locked_write(void *context, unsigned int phy_addr,
 	(void)context;
 	return __mii_mgr_write_locked(phy_addr, phy_register, write_data);
 }
+
+u32 mii_mgr_read_page(u32 phy_addr, u32 page, u32 phy_register,
+		      u32 local, u32 *read_data)
+{
+	struct END_DEVICE *ei_local;
+	unsigned long flags;
+	int status;
+
+	if (!read_data)
+		return 0;
+	*read_data = 0;
+	if (mii_mgr_page_arguments_status(phy_addr, page, phy_register,
+					  local) != 0 || !dev_raether)
+		return 0;
+
+	ei_local = netdev_priv(dev_raether);
+	spin_lock_irqsave(&ei_local->mdio_lock, flags);
+	status = mii_mgr_page_read_locked(
+		phy_addr, page, phy_register, local,
+		mii_mgr_indirect_locked_read, mii_mgr_indirect_locked_write,
+		ei_local, read_data);
+	spin_unlock_irqrestore(&ei_local->mdio_lock, flags);
+	return status == 0 ? 1U : 0U;
+}
+EXPORT_SYMBOL(mii_mgr_read_page);
+
+u32 mii_mgr_write_page(u32 phy_addr, u32 page, u32 phy_register,
+		       u32 local, u32 write_data)
+{
+	struct END_DEVICE *ei_local;
+	unsigned long flags;
+	int status;
+
+	if (mii_mgr_page_arguments_status(phy_addr, page, phy_register,
+					  local) != 0 ||
+	    mii_mgr_phy_write_data_status(write_data) != 0 || !dev_raether)
+		return 0;
+
+	ei_local = netdev_priv(dev_raether);
+	spin_lock_irqsave(&ei_local->mdio_lock, flags);
+	status = mii_mgr_page_write_locked(
+		phy_addr, page, phy_register, local, write_data,
+		mii_mgr_indirect_locked_write, ei_local);
+	spin_unlock_irqrestore(&ei_local->mdio_lock, flags);
+	return status == 0 ? 1U : 0U;
+}
+EXPORT_SYMBOL(mii_mgr_write_page);
 
 u32 mii_mgr_read(u32 phy_addr, u32 phy_register, u32 *read_data)
 {

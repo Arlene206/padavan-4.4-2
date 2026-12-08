@@ -8,6 +8,10 @@ RAETH = Path("trunk/linux-4.4.x/drivers/net/ethernet/raeth")
 RAETHER = (RAETH / "raether.c").read_text(encoding="utf-8")
 SWITCH = (RAETH / "ra_switch.c").read_text(encoding="utf-8")
 HEADER = (RAETH / "ra_switch.h").read_text(encoding="utf-8")
+RAETHER_HEADER = (RAETH / "raether.h").read_text(encoding="utf-8")
+MDIO_SOURCE = (RAETH / "mii_mgr.c").read_text(encoding="utf-8")
+PAGE_POLICY = (RAETH / "mii_mgr_page_policy.h").read_text(encoding="utf-8")
+PAGE_TEST = (RAETH / "tests/mii_mgr_page_policy.c").read_text(encoding="utf-8")
 WORKFLOW = Path(".github/workflows/switch-cli-stability.yml").read_text(
     encoding="utf-8"
 )
@@ -41,22 +45,48 @@ locked_read = function_body(
     SWITCH,
     "static int tc_phy_read_page_reg_checked(u8 port, u8 page, u8 reg,",
 )
-lock_at = locked_read.index("spin_lock_irqsave(&ra_switch_phy_page_lock")
-page_read_at = locked_read.index("ra_switch_mdio_page_read(")
-unlock_at = locked_read.index("spin_unlock_irqrestore(&ra_switch_phy_page_lock")
-assert lock_at < page_read_at < unlock_at
+read_page_lock = locked_read.index("spin_lock_irqsave(&ra_switch_phy_page_lock")
+read_page_api = locked_read.index("mii_mgr_read_page(")
+read_page_unlock = locked_read.index("spin_unlock_irqrestore(&ra_switch_phy_page_lock")
+assert read_page_lock < read_page_api < read_page_unlock
+
+locked_write = function_body(
+    SWITCH,
+    "static int tc_phy_write_page_reg_checked(u8 port, u8 page, u8 reg,",
+)
+write_page_lock = locked_write.index("spin_lock_irqsave(&ra_switch_phy_page_lock")
+write_page_api = locked_write.index("mii_mgr_write_page(")
+write_page_unlock = locked_write.index("spin_unlock_irqrestore(&ra_switch_phy_page_lock")
+assert write_page_lock < write_page_api < write_page_unlock
 assert "ra_switch_phy_read_page_reg_checked" in HEADER
 
-policy_test = (RAETH / "tests/ra_switch_mdio_policy.c").read_text(
-    encoding="utf-8"
-)
-assert "test_page_read_selects_global_and_local_bank" in policy_test
-assert "test_page_select_failure_stops_second_access" in policy_test
+for name, signature, operation in (
+    ("read", "u32 mii_mgr_read_page(", "mii_mgr_page_read_locked("),
+    ("write", "u32 mii_mgr_write_page(", "mii_mgr_page_write_locked("),
+):
+    body = function_body(MDIO_SOURCE, signature)
+    lock_at = body.index("spin_lock_irqsave(&ei_local->mdio_lock")
+    page_at = body.index(operation)
+    unlock_at = body.index("spin_unlock_irqrestore(&ei_local->mdio_lock")
+    assert lock_at < page_at < unlock_at, name
+    assert "mii_mgr_indirect_locked_" in body, name
+
+assert "mii_mgr_read_page(" in RAETHER_HEADER
+assert "mii_mgr_write_page(" in RAETHER_HEADER
+assert "phy_addr == 31U" in PAGE_POLICY
+assert "page > 7U" in PAGE_POLICY and "local > 1U" in PAGE_POLICY
+assert "write(context, phy_addr, 31U, page_select) != 1U" in PAGE_POLICY
+assert "read(context, phy_addr, phy_register, &sample) != 1U" in PAGE_POLICY
+assert "test_failed_page_select_stops_read_and_clears_output" in PAGE_TEST
+assert "test_write_failures_stop_later_transactions" in PAGE_TEST
 
 filters = WORKFLOW.split("jobs:", 1)[0]
 push, pull_request = filters.split("  pull_request:", 1)
 for event, block in (("push", push), ("pull_request", pull_request)):
     assert block.count('"scripts/check_raeth_phy_dump_serialization.py"') == 1, event
+    assert block.count('"trunk/linux-4.4.x/drivers/net/ethernet/raeth/mii_mgr_page_policy.h"') == 1, event
+    assert block.count('"trunk/linux-4.4.x/drivers/net/ethernet/raeth/tests/mii_mgr_page_policy.c"') == 1, event
 assert "python3 scripts/check_raeth_phy_dump_serialization.py" in WORKFLOW
+assert '"$RAETH/tests/mii_mgr_page_policy.c"' in WORKFLOW
 
-print("RAETH PHY dump reselects and reads each page register under the shared page lock: PASS")
+print("RAETH PHY dump and all MDIO clients share one atomic page-select/read transaction: PASS")

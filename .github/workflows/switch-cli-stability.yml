@@ -54,6 +54,8 @@ on:
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/mtk_esw/tests/ioctl_access_policy.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/mtk_esw/ioctl_mt762x.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/mii_mgr.c"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/mii_mgr_page_policy.h"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/tests/mii_mgr_page_policy.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/ra_ethtool.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/ra_ethtool.h"
       - "scripts/check_raeth_ethtool_callbacks.py"
@@ -166,6 +168,8 @@ on:
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/mtk_esw/tests/ioctl_access_policy.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/mtk_esw/ioctl_mt762x.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/mii_mgr.c"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/mii_mgr_page_policy.h"
+      - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/tests/mii_mgr_page_policy.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/ra_ethtool.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/ra_ethtool.h"
       - "scripts/check_raeth_ethtool_callbacks.py"
@@ -1993,9 +1997,10 @@ jobs:
           phy_dump = function_body(
               driver, "int dump_phy_reg(int port_no, int from, int to, int is_local, int page_no)"
           )
-          assert phy_dump.count("if (!mii_mgr_write(port_no, 31, r31))") == 2
-          assert phy_dump.count("if (!mii_mgr_read(port_no, i, &temp))") == 2
-          assert phy_dump.count("return -EIO;") == 4
+          assert "ra_switch_phy_read_page_reg_checked(" in phy_dump
+          assert "mii_mgr_write(" not in phy_dump
+          assert "mii_mgr_read(" not in phy_dump
+          assert "if (status != 0)" in phy_dump and "return status;" in phy_dump
           dump_case_start = driver.index("case RAETH_ESW_PHY_DUMP:")
           dump_case_end = driver.index("case RAETH_ESW_INGRESS_RATE:", dump_case_start)
           dump_case = driver[dump_case_start:dump_case_end]
@@ -2145,6 +2150,17 @@ jobs:
 
       - name: Verify RAETH ethtool PHY routing and net_device references
         run: python3 scripts/check_raeth_ethtool_callbacks.py
+
+      - name: Compile and run atomic Clause 22 PHY page transaction policy
+        run: |
+          set -eu
+          RAETH=trunk/linux-4.4.x/drivers/net/ethernet/raeth
+          cc -std=gnu89 -Wall -Wextra -Werror -g \\
+            -fsanitize=address,undefined -fno-omit-frame-pointer \\
+            "$RAETH/tests/mii_mgr_page_policy.c" \\
+            -o "$RUNNER_TEMP/mii_mgr_page_policy"
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \\
+            "$RUNNER_TEMP/mii_mgr_page_policy"
 
       - name: Compile and run RAETH paged PHY MDIO failure regression
         run: |

@@ -155,9 +155,8 @@ static int tc_phy_read_page_reg_checked(u8 port, u8 page, u8 reg,
 	int status;
 
 	spin_lock_irqsave(&ra_switch_phy_page_lock, flags);
-	status = ra_switch_mdio_page_read(local, port, page, reg,
-					ra_switch_mdio_read,
-					ra_switch_mdio_write, NULL, value);
+	status = mii_mgr_read_page(port, page, reg, (u32)local, value) ?
+		 0 : -EIO;
 	spin_unlock_irqrestore(&ra_switch_phy_page_lock, flags);
 	return status;
 }
@@ -175,8 +174,8 @@ static int tc_phy_write_page_reg_checked(u8 port, u8 page, u8 reg,
 	int status;
 
 	spin_lock_irqsave(&ra_switch_phy_page_lock, flags);
-	status = ra_switch_mdio_page_write(local, port, page, reg, value,
-					 ra_switch_mdio_write, NULL);
+	status = mii_mgr_write_page(port, page, reg, (u32)local, value) ?
+		 0 : -EIO;
 	spin_unlock_irqrestore(&ra_switch_phy_page_lock, flags);
 	return status;
 }
