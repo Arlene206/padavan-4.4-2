@@ -29,7 +29,7 @@ require("procps_read_bounded_record_with(fd, buf, PROCPS_BUFSIZE" in read_to_buf
         "procps_system_read" in read_to_buf,
         "procfs stat reads must collect short fragments and reject truncated records")
 argv_read_start = source.index("static int read_to_alloc_buf(")
-argv_read_end = source.index("\\nstatic procps_status_t*", argv_read_start)
+argv_read_end = source.index(chr(10) + "static procps_status_t*", argv_read_start)
 argv_read_buf = source[argv_read_start:argv_read_end]
 require("procps_read_bounded_record_alloc_with" in argv_read_buf and
         "UINT16_MAX" in argv_read_buf and
@@ -43,7 +43,7 @@ require("PROCPS_READ_MAX_INTERRUPTS 8U" in io_header and
 stat_reader_start = io_header.index("procps_read_bounded_record_with(")
 argv_reader_start = io_header.index("procps_read_bounded_record_alloc_with(", stat_reader_start)
 stat_reader_policy = io_header[stat_reader_start:argv_reader_start]
-argv_reader_policy = io_header[argv_reader_start:io_header.index("static inline ssize_t\\nprocps_system_read", argv_reader_start)]
+argv_reader_policy = io_header[argv_reader_start:io_header.index("static inline ssize_t" + chr(10) + "procps_system_read", argv_reader_start)]
 require("procps_read_with_retry_cb(" in stat_reader_policy and
         "procps_read_with_retry_cb(" in argv_reader_policy,
         "both complete-record helpers must use the bounded EINTR retry wrapper")

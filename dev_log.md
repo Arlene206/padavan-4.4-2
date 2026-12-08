@@ -1,3 +1,12 @@
+## 2026-12-08 — Fix newline boundaries in the procps source checker
+
+- Parent main: b7fe32bc941c227670fe5d109d880d718326dc2d. That commit replaced the obsolete direct `procps_read_with_retry()` assertion with checks for the new complete-record helpers.
+- Static review found the newly added slice boundaries contained a double-escaped `\\n`, so Python would search for literal backslash-plus-n instead of an actual line break. Use `chr(10)` in both source slices to avoid escape-layer ambiguity.
+- The dc8ae0c C regressions all passed and the PID-list source contract passed; exact-head BusyBox run #48155440893 for b7fe32 was in progress when this correction was prepared.
+- Exact-head validation for THIS COMMIT is pending.
+
+---
+
 ## 2026-12-08 — Update procps source contract for complete-record reads
 
 - Parent main: dc8ae0c1e024141c897b283511d18152ba10f68e. Exact-head BusyBox run #48155121324 compiled and ran all GNU89/ASan/UBSan C regressions successfully, and `check_busybox_pidlist_scan.py` passed.
