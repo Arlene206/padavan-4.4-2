@@ -521,6 +521,7 @@ require("PSSCAN_ARGV0|PSSCAN_START_TIME" in signal_mdevs and
         "start_after == expected_start_time" in argv0_recheck and
         "cmdline_before_length == cmdline_after_length" in argv0_recheck and
         "bb_basename(current.argv0)" in argv0_recheck and
+        "!= '\\\\0'" not in argv0_recheck and
         "test_argv0_execve_changes_are_skipped" in NAME_TEST and
         "if (signal_mdevs(my_pid) != 0)" in MDEV and
         "process_scan_failed ? EXIT_FAILURE : EXIT_SUCCESS" in MDEV,

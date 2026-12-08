@@ -214,7 +214,7 @@ int FAST_FUNC procps_pid_argv0_matches(unsigned int pid,
 	if (status != 1)
 		return procps_name_match_decide(status, 0, 0, 0, 0, errno);
 	if (cmdline_before_length > 0 &&
-	    cmdline_before[cmdline_before_length - 1U] != '\\0') {
+	    cmdline_before[cmdline_before_length - 1U] != '\0') {
 		errno = EPROTO;
 		return -1;
 	}
@@ -229,7 +229,7 @@ int FAST_FUNC procps_pid_argv0_matches(unsigned int pid,
 	if (status != 1)
 		return procps_name_match_decide(status, 0, 0, 0, 0, errno);
 	if (cmdline_after_length > 0 &&
-	    cmdline_after[cmdline_after_length - 1U] != '\\0') {
+	    cmdline_after[cmdline_after_length - 1U] != '\0') {
 		errno = EPROTO;
 		return -1;
 	}
