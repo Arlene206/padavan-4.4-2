@@ -1,3 +1,11 @@
+## 2026-12-07 — Execute Entware bootstrap regression under firmware ash
+
+- The HTTPS bootstrap policy regression was covered by the host-shell Process workflow, while the storage workflow built the exact firmware BusyBox 1.24.2 and exercised adjacent Optware lifecycle scripts without running the bootstrap helper itself under ash.
+- Allow the test harness to receive a pre-created private temp directory (the target image intentionally lacks `mktemp`), then run syntax checks and the full bootstrap regression with the built BusyBox ash binary. Add both bootstrap source/test paths to the storage workflow's push and pull-request filters and pin the target-shell invocation in the static checker.
+- This extends compatibility validation; it does not alter production behavior. Exact-head Process and storage-hotplug Actions pending; no local BusyBox build performed.
+
+---
+
 ## 2026-12-07 — Pin the PID-specific Entware staging regression
 
 - Corrected a test-generation quoting error from the initial stage-name fix: the generated case pattern and static-checker token had each collapsed `$$` to a single literal dollar. The production helper already emitted the intended process ID, but the regression would have rejected it and the checker would not have pinned it correctly.

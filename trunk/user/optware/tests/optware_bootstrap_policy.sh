@@ -1,7 +1,15 @@
 #!/bin/sh
 set -eu
 
-test_dir=$(mktemp -d /tmp/optware-bootstrap-test.XXXXXX)
+if [ -n "${OPTWARE_TEST_TMPDIR:-}" ]; then
+    test_dir=$OPTWARE_TEST_TMPDIR
+    [ -d "$test_dir" ] && [ ! -L "$test_dir" ] || {
+        echo "Entware bootstrap test directory is missing or unsafe: $test_dir" >&2
+        exit 1
+    }
+else
+    test_dir=$(mktemp -d /tmp/optware-bootstrap-test.XXXXXX)
+fi
 stage_prefix=/tmp/entware-bootstrap
 # Host sandbox creation is complete. Production firmware has no mktemp applet.
 mktemp()

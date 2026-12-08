@@ -112,6 +112,8 @@ on:
       - "trunk/user/scripts/files/sbin/spindown.sh"
       - "trunk/user/scripts/tests/spindown_mount_guard.sh"
       - "trunk/user/optware/opt-mount.sh"
+      - "trunk/user/optware/optware_bootstrap_policy.sh"
+      - "trunk/user/optware/tests/optware_bootstrap_policy.sh"
       - "trunk/user/rc/src/tests/storage_operation_lock.c"
       - "trunk/user/rc/src/services_stor.c"
       - "trunk/user/rc/Makefile"
@@ -271,6 +273,8 @@ on:
       - "trunk/user/scripts/files/sbin/spindown.sh"
       - "trunk/user/scripts/tests/spindown_mount_guard.sh"
       - "trunk/user/optware/opt-mount.sh"
+      - "trunk/user/optware/optware_bootstrap_policy.sh"
+      - "trunk/user/optware/tests/optware_bootstrap_policy.sh"
       - "trunk/user/rc/src/tests/storage_operation_lock.c"
       - "trunk/user/rc/src/services_stor.c"
       - "trunk/user/rc/Makefile"
@@ -513,6 +517,13 @@ jobs:
           ln -s "$busybox_bin" "$runtime_dir/bin/sh"
           export PATH="$runtime_dir/bin:$PATH"
           export OPTWARE_TEST_SHELL="$runtime_dir/bin/sh"
+
+          # Exercise the HTTPS bootstrap helper under the exact firmware ash.
+          # The target BusyBox omits mktemp, so the host creates this harness root.
+          mkdir -p "$runtime_dir/optware-bootstrap-tests"
+          "$busybox_bin" ash -n trunk/user/optware/optware_bootstrap_policy.sh
+          "$busybox_bin" ash -n trunk/user/optware/tests/optware_bootstrap_policy.sh
+          OPTWARE_TEST_TMPDIR="$runtime_dir/optware-bootstrap-tests" "$busybox_bin" ash trunk/user/optware/tests/optware_bootstrap_policy.sh
 
           # The fsck-log publisher uses an explicit destination. Exercise the
           # directory-creation race with firmware BusyBox mv, not host coreutils.

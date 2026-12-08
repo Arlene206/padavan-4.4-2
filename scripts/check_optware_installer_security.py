@@ -17,6 +17,7 @@ regression = read("trunk/user/optware/tests/optware_bootstrap_policy.sh")
 makefile = read("trunk/user/optware/Makefile")
 process_workflow = read(".github/workflows/process-lifecycle-regression.yml")
 xy_workflow = read(".github/workflows/xy-c1-firmware-validation.yml")
+storage_workflow = read(".github/workflows/storage-hotplug-stability.yml")
 busybox_config = read("trunk/configs/boards/busybox.config")
 xy_config = read("trunk/configs/templates/XY-C1.config")
 
@@ -181,4 +182,16 @@ require('s|mountpoint -q /opt|' in regression and
         's|/opt/|' in regression and
         's|/opt|' not in regression,
         "Entware bootstrap fixture must rewrite /opt path components without corrupting /optware helper paths")
+require('if [ -n "${OPTWARE_TEST_TMPDIR:-}" ]; then' in regression,
+        "Entware bootstrap regression must accept a host-provided directory when target ash has no mktemp")
+require('OPTWARE_TEST_TMPDIR="$runtime_dir/optware-bootstrap-tests" "$busybox_bin" ash trunk/user/optware/tests/optware_bootstrap_policy.sh' in storage_workflow,
+        "storage workflow must execute the Entware bootstrap regression under firmware BusyBox ash")
+for path in (
+    "trunk/user/optware/optware_bootstrap_policy.sh",
+    "trunk/user/optware/tests/optware_bootstrap_policy.sh",
+):
+    path_marker = "      - " + chr(34) + path + chr(34)
+    require(storage_workflow.count(path_marker) == 2,
+            "storage workflow must run on both push and pull-request changes to " + path)
+
 print("Entware root-bootstrap and legacy ipkg verified-transport source contracts: PASS")
