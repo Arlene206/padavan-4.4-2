@@ -1,3 +1,11 @@
+## 2026-12-07 — Align HTTPD workflow DHCP teardown source markers
+
+- Base main SHA: `edd54dc5289f48780bc937fecf6f9a5f870b235b`; result: THIS COMMIT. Path: `.github/workflows/httpd-security.yml`.
+- Exact HTTPD security #47970457537 on `edd54dc` failed in the final bounded service termination/WAN stop checker at inline Python line 70. It looked for old direct one-line DHCP signal and stop calls and a direct WAN daemon stop; production now stages each return status in `operation_status` and uses multiline arguments.
+- Aligned those three markers to the actual call sites while retaining the strict IPv6 → DHCP release → bounded DHCP stop → unrelated WAN daemon stop order check. No production source changed. WAN DHCP callback #47970457549 on the same parent SHA PASSED. XY-C1 #47970208227 on bd6f had Build/TRX/artifact skipped (no production inputs changed), so firmware L3 remains unverified; physical-router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Match WAN DHCP workflow checks to staged teardown calls
 
 - Base main SHA: `bd6f0f776f92e6462f74c5007702b4de5a71db07`; result: THIS COMMIT. Path: `.github/workflows/wan-dhcp-callback-stability.yml`.

@@ -1,7 +1,7 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Main before this WAN DHCP inline workflow matcher correction: `bd6f0f776f92e6462f74c5007702b4de5a71db07`. The prior checker correction `bd6f0f7` made `scripts/check_lan_dhcp_deconfig.py` pass: exact WAN DHCP callback #47970208190 on that SHA completed the GNU89/ASan policy tests and the LAN DHCP deconfig checker, then failed in the later workflow inline Python source-order check at line 923. It searched for direct `signal_services_with_pidfiles(...)` and `kill_services_with_pidfiles(...)` calls, but production intentionally stores both return values in `operation_status` and uses multiline arguments. This commit aligns those three workflow markers to the staged calls and keeps IPv6 teardown < DHCP release < bounded DHCP stop < unrelated WAN daemon stop ordering. No production code changed. XY-C1 #47970208227 on `bd6f0f7` was pending at last check; firmware L3 remains unverified; physical-router L4 NOT VERIFIED. Switch CLI #47969794248 on `db85278` passed.
+- Main before this HTTPD workflow DHCP matcher correction: `edd54dc5289f48780bc937fecf6f9a5f870b235b`. Exact WAN DHCP callback #47970457549 on `edd54dc` PASSED after the staged-call marker fix. Exact HTTPD security #47970457537 on the same SHA failed at the final “Verify bounded service termination and WAN stop failure gates” source check, Python line 70 of its inline script: it searched for unassigned one-line DHCP signal/stop and WAN daemon calls in `stop_wan_locked()`, while current production stores each result in `operation_status` and uses multiline call arguments. This commit aligns those three source markers to the current staged calls and preserves IPv6 teardown < DHCP release < DHCP stop < unrelated WAN daemon stop ordering. No production code changed. Exact XY-C1 #47970208227 on `bd6f0f7` succeeded overall, but Build XY-C1/TRX/artifact upload were skipped because there were no firmware production-input changes; firmware L3 therefore remains NOT VERIFIED. Physical-router L4 NOT VERIFIED.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Do not modify it. Legacy PR #1 remains closed and unmerged.
 - Develop on `main` only. Create every blob and one complete Git tree before one commit; update the ref with `force:false` and an exact `expected_sha`. Concurrent sessions may move main, so refresh before every write.
 ## 2026-12-07 — Match WAN DHCP workflow checks to staged teardown calls
@@ -10,6 +10,12 @@
 - After `bd6f0f7` aligned the standalone deconfig source checker, exact WAN DHCP callback #47970208190 passed the DHCP deconfig C/policy tests and `scripts/check_lan_dhcp_deconfig.py`. It then failed in the later inline workflow check at Python line 923: the checker searched for direct one-line DHCP signal/stop calls, while `stop_wan_locked()` stages the return codes in `operation_status` and formats both calls over multiple lines.
 - Updated the inline workflow markers to match the explicit `operation_status = ...` calls. The existing strict source-order assertion remains: IPv6 teardown, DHCP release signal, bounded DHCP stop, then unrelated WAN daemon stop. No production source changed; exact-head Actions after this correction are required before marking the workflow green.
 - Switch CLI #47969794248 on `db85278` passed. XY-C1 #47970208227 on `bd6f0f7` was still in progress at this checkpoint; firmware L3 remains unverified and physical-router L4 is NOT VERIFIED.
+
+## 2026-12-07 — Align HTTPD workflow DHCP teardown source markers
+
+- Base main SHA: `edd54dc5289f48780bc937fecf6f9a5f870b235b`; paths: `.github/workflows/httpd-security.yml`, `SESSION_HANDOFF.md`, `dev_log.md`.
+- Exact HTTPD security #47970457537 on `edd54dc` failed only in the final source-contract step, inline Python line 70. The check expected direct one-line `signal_services_with_pidfiles(...)`, `kill_services_with_pidfiles(...)`, and `kill_services(svcs_wan,...)` expressions. Current `stop_wan_locked()` stages their return values in `operation_status` and formats each call across multiple lines. Aligned the three markers to the actual staged call expressions without weakening the required order assertion.
+- WAN DHCP callback #47970457549 on the same SHA PASSED, including its C policy regressions and inline workflow source contract. The earlier XY-C1 run #47970208227 succeeded overall but skipped Build/TRX/artifact because production firmware input did not change, so firmware L3 is still NOT VERIFIED. Physical-router L4 NOT VERIFIED.
 
 ## Active task
 
@@ -76,9 +82,9 @@ Other exact-SHA checks on `8328f8a5c234a4c4da9bea37281ede54ae34821f`: workflow f
 
 ## Exact first action for the next GPT
 
-1. Inspect the exact-head WAN DHCP callback run triggered by this workflow edit. Confirm the deconfig regression and source-order check both pass; the prior #47970208190 on `bd6f0f7` passed the deconfig step but failed at inline Python line 923 on the old direct-call markers.
-2. Check XY-C1 #47970208227 on `bd6f0f7`. Confirm the modem-start checker, Build XY-C1, TRX verification and artifact upload; production firmware L3 is not verified until all three build stages succeed.
-3. Switch CLI #47969794248 on `db85278` passed. After the WAN/XY-C1 checks, resume a distinct P1 source repair. Keep frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807` unchanged; physical-router L4 remains NOT VERIFIED.
+1. Inspect the exact-head HTTPD Authentication/Security Action triggered by this workflow correction. Confirm the bounded service termination/WAN-stop source contract now recognizes the staged DHCP signal, bounded stop, and unrelated daemon calls while preserving their ordering.
+2. Recheck WAN DHCP callback #47970457549 on `edd54dc` (already PASSED) and inspect any newly triggered exact-head WAN teardown checks. Do not relabel XY-C1 #47970208227 as a firmware build: Build XY-C1, TRX and artifact upload were skipped because no production inputs changed; L3 remains NOT VERIFIED.
+3. Continue a distinct P1 source repair once this contract slice is green. Keep frozen backup `72f4f157a084f8184b9597ca5bf334b8080e5807` unchanged; physical-router L4 remains NOT VERIFIED.
 
 
 # Cross-session execution mandate
