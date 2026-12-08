@@ -491,6 +491,7 @@ FILE *STATUSFILE;//JY1113
 typedef struct lptStatus//JY1114: move from lpd.c
 {
     int     pid;        //PID of the process using the printer
+    unsigned long long start_time; // Linux /proc PID generation
     char    addr[32];   //IP address of the Process
     char    busy;       //TRUE if the Printer is busy otherwise FALSE
 } LPT_STATUS;

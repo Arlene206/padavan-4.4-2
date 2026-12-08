@@ -93,7 +93,7 @@ plp_waitpid_with_retry(pid_t pid, plp_status_t *statusPtr)
 					       plp_waitpid_exact_callback, NULL);
 }
 
-static int
+int
 lpd_child_read_start_time(pid_t child, unsigned long long *start_time)
 {
 	char path[64], record[LPD_CHILD_STAT_BUFFER_SIZE];
@@ -204,6 +204,21 @@ lpd_child_signal_if_current(const struct lpd_child_record *record,
 }
 
 /* Revalidate before every signal so a stale record never reaches kill/killpg. */
+int
+lpd_child_signal_identity(pid_t child, unsigned long long start_time,
+                          int signal_number)
+{
+	struct lpd_child_record record;
+
+	if (child <= 1 || start_time == 0ULL || signal_number < 0) {
+		errno = EINVAL;
+		return -1;
+	}
+	record.pid = child;
+	record.start_time = start_time;
+	return lpd_child_signal_if_current(&record, signal_number, 0);
+}
+
 static int
 lpd_child_signal_sequence(const struct lpd_child_record *record, int sig)
 {

@@ -32,6 +32,7 @@
 #include "wlancom.h"
 #include "lp_asus.h"
 #include "syslog.h"
+#include "child.h"
 #include <process_inventory.h>
 #include <process_pidfile.h>
 #include "lpd_pidfile_policy.h"
@@ -215,6 +216,7 @@ lpd_rollback_failed_fork(void *context)
     } else {
         lptstatus.busy = FALSE;
         lptstatus.pid = 0;
+        lptstatus.start_time = 0ULL;
         lptstatus.addr[0] = 0;
         busy = FALSE;
         nvram_set_int_temp("MFP_busy", 0);
@@ -296,6 +298,13 @@ static void lpd_record_reaped_child(pid_t child, int status, void *context)
 
     (void)status;
     owner_detached = lpd_reap_owner_pid_detach(child, &lptstatus.pid);
+    if (owner_detached > 0) {
+        lptstatus.start_time = 0ULL;
+    } else if (owner_detached < 0 && lptstatus.pid == child) {
+        /* waitpid already released this PID; never restore SIGUSR2 with it live. */
+        lptstatus.pid = 0;
+        lptstatus.start_time = 0ULL;
+    }
     if (lpd_restore_sigusr2_reap_guard(guard) < 0)
         syslog(LOG_ERR, "cannot restore SIGUSR2 mask after LPD child reap: %m");
     if (owner_detached < 0) {
@@ -856,6 +865,12 @@ int main(int argc, char *argv[])
 //		busy = TRUE;				// remarked by Jiahao for U2EC. 20080808.
 		strcpy(lptstatus.addr , inet_ntoa(cli_addr.sin_addr));
 		lptstatus.pid = childpid;
+		lptstatus.start_time = 0ULL;
+		if (lpd_child_read_start_time(childpid, &lptstatus.start_time) < 0) {
+			syslog(LOG_ERR, "cannot capture LPD worker PID generation %d: %m",
+			       (int)childpid);
+			lptstatus.start_time = 0ULL;
+		}
 	}
 
         close(clisockfd);

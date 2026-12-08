@@ -80,9 +80,10 @@ printf("Job_remove\n");//JY
 	else
 		printf("QueueName is LPRServer\n");
 
-	if(lptstatus.pid != 0){
-		check_prn_status(ONLINE, "");
-		kill(lptstatus.pid, SIGKILL);	
+	if(lptstatus.pid > 1){
+		if (lpd_child_signal_identity((pid_t)lptstatus.pid,
+					      lptstatus.start_time, SIGKILL) == 1)
+			check_prn_status(ONLINE, "");
 	}
 	else
 		return(0);

@@ -522,8 +522,8 @@ assert "test_long_untrusted_queue_token_is_not_copied_to_fixed_buffer" in queue_
 assert "test_null_request_is_rejected" in queue_test
 assert "last_space = strrchr(input, ' ')" in queue_policy
 # Active ASUS LPR uses the main accept process when another worker is busy.
-# Its legacy Job_remove handler kills lptstatus.pid and is not protected by the
-# standard REMOVE permission path, so busy-parent dispatch must fail closed.
+# Job_remove can run in a forked request process whose lptstatus globals are a
+# stale snapshot; only a PID-generation-validated signal may reach that worker.
 dispatch_source = Path("trunk/user/LPRng/src/src/common/lpd_dispatch.c").read_text()
 remove_case_start = dispatch_source.index("case REQ_REMOVE:")
 remove_case_end = dispatch_source.index("case REQ_CONTROL:", remove_case_start)
@@ -534,6 +534,16 @@ assert "send_ack_packet(talk, ACK_FAIL)" in remove_case
 assert remove_case.index("lpd_remove_request_allowed(") < remove_case.index("Job_remove(")
 assert "lpd_remove_request_allowed(int serving_busy_parent)" in busy_policy
 assert "test_busy_parent_cannot_cancel_the_active_print_worker" in busy_test
+lpd_remove_source = Path("trunk/user/LPRng/src/src/common/lpd_remove.c").read_text()
+lp_header = Path("trunk/user/LPRng/src/src/include/lp.h").read_text()
+child_header = Path("trunk/user/LPRng/src/src/include/child.h").read_text()
+assert "unsigned long long start_time;" in lp_header
+assert "lpd_child_read_start_time(childpid, &lptstatus.start_time)" in source
+assert "lpd_child_signal_identity((pid_t)lptstatus.pid," in lpd_remove_source
+assert "kill(lptstatus.pid, SIGKILL)" not in lpd_remove_source
+assert "lpd_child_signal_identity(pid_t child" in child_header
+assert "lpd_child_signal_if_current(&record, signal_number, 0)" in Path(
+    "trunk/user/LPRng/src/src/common/child.c").read_text()
 print("LPRng queue-name bounded parsing contract: PASS")
 
 
@@ -595,12 +605,14 @@ assert "if (reaped <= 0)" in wait_wrapper
 assert "lpd_restore_sigusr2_reap_guard(guard)" in wait_wrapper
 assert "sigprocmask(SIG_SETMASK, &guard->previous_set, NULL)" in restore_guard
 detach_owner = reaped_callback.index("lpd_reap_owner_pid_detach(child, &lptstatus.pid)")
+clear_generation = reaped_callback.index("lptstatus.start_time = 0ULL;")
 restore_owner = reaped_callback.index("lpd_restore_sigusr2_reap_guard(guard)")
 status_publish = reaped_callback.index('lpd_open_status_file("/var/state/parport", "svr_status")')
 grace_sleep = reaped_callback.index("sleep(remaining)")
-assert detach_owner < restore_owner < status_publish < grace_sleep
-assert "lptstatus.pid = 0;" not in reaped_callback
-assert reaped_callback.index("lptstatus.busy = FALSE;") > grace_sleep
+assert detach_owner < clear_generation < restore_owner < status_publish < grace_sleep
+assert "lptstatus.pid = 0;" in reaped_callback  # only fail-closed detach error
+assert "lptstatus.busy = FALSE;" in reaped_callback
+assert "lptstatus.start_time = 0ULL;" in source  # failed fork rollback
 assert "lpd_reap_children_with_retry(lpd_waitpid_system," in reap_loop
 assert "lpd_record_reaped_child," in reap_loop
 assert "&guard, &reaped_count" in reap_loop
