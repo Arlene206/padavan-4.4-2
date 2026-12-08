@@ -542,7 +542,20 @@ assert "lpd_child_read_start_time(childpid, &lptstatus.start_time)" in source
 assert "lpd_child_signal_identity((pid_t)lptstatus.pid," in lpd_remove_source
 assert "kill(lptstatus.pid, SIGKILL)" not in lpd_remove_source
 assert "lpd_child_signal_identity(pid_t child" in child_header
-identity_signal = handler_body("int\nlpd_child_signal_identity(")
+child_source = Path("trunk/user/LPRng/src/src/common/child.c").read_text()
+identity_start = child_source.rindex("int" + chr(10) + "lpd_child_signal_identity(")
+identity_open = child_source.index("{", identity_start)
+identity_depth = 0
+for identity_position in range(identity_open, len(child_source)):
+    if child_source[identity_position] == "{":
+        identity_depth += 1
+    elif child_source[identity_position] == "}":
+        identity_depth -= 1
+        if identity_depth == 0:
+            identity_signal = child_source[identity_open + 1:identity_position]
+            break
+else:
+    raise AssertionError("incomplete lpd_child_signal_identity helper")
 assert "lpd_child_record_is_current(&record)" in identity_signal
 assert "kill(child, signal_number)" in identity_signal
 assert "saved_errno = errno > 0 ? errno : EIO" in identity_signal
