@@ -1,3 +1,11 @@
+## 2026-12-08 — Correct p910nd unlink callback typedef contract
+
+- Parent main: 768e5b6ff92ab7f0458397ffe4968b8b49729d3b. Exact-head p910nd run #48173915116 passed GNU89/ASan/UBSan policy tests and the real inetd status integration, then failed the source checker at the unlink callback typedef assertion.
+- The checker compacts C by removing whitespace while preserving identifiers. The production declaration compacts to `typedefint(*p910nd_pidfile_unlink_fn)(constchar*path,conststructstat*opened_status,void*context)`; the checker incorrectly expected an unnamed-parameter spelling. Updated the assertion to the exact compact signature. No production or runtime test changes.
+- XY-C1 run #48173915121 was IN_PROGRESS on this parent SHA; no Build/TRX/artifact or L3 outcome is claimed.
+
+---
+
 ## 2026-12-08 — Normalize p910nd compact policy checker signatures
 
 - Parent main: a188b4432e509945d6f7445241c5860f3a656cf3. Exact-head p910nd #48173677344 passed runtime GNU89/ASan/UBSan policy tests and inetd status integration. The checker then raised ValueError because it searched a compact_c()-normalized string using a marker that still contained spaces.

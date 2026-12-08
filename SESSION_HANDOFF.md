@@ -2,33 +2,21 @@
 
 ## Current repository state
 
-- Live main before this p910nd checker normalization: a188b4432e509945d6f7445241c5860f3a656cf3. Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains unchanged at 72f4f157a084f8184b9597ca5bf334b8080e5807.
-- p910nd inode cleanup implementation remains in 52f9145; runtime GNU89/ASan/UBSan and inetd tests have passed on every retry.
-- Exact-head p910nd run #48173677344 on a188b443 failed only because checker variable pid_policy is produced by compact_c() (which strips all spaces) but one section-boundary lookup and typedef assertion retained spaces. The source itself and runtime tests passed. This commit normalizes those two expected signature strings to the compact source representation.
-- On a188b443, MiniUPnP UDP #48173677341, NFQUEUE #48173677308, 802.1x #48173677242, AI handoff #48173677244, and MiniUPnP select #48173677296 passed. XY-C1 #48173677240 and HTTPD #48173677243 were still in progress.
-- Physical-router L4 remains NOT VERIFIED.
+- Live `main` before this checker correction: `768e5b6ff92ab7f0458397ffe4968b8b49729d3b`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Exact-head p910nd run `#48173915116` passed the GNU89/ASan/UBSan policy tests and real inetd status integration, then failed one static source assertion for the unlink callback typedef.
+- `compact_c()` removes whitespace but preserves parameter identifiers. The actual compact signature is `typedefint(*p910nd_pidfile_unlink_fn)(constchar*path,conststructstat*opened_status,void*context)`; the checker had incorrectly omitted those identifiers. This correction pins the exact signature; no production code or runtime tests change.
+- XY-C1 run `#48173915121` was IN_PROGRESS on `768e5b6ff92ab7f0458397ffe4968b8b49729d3b` at last poll. No L3 result is claimed. Physical-router L4 remains NOT VERIFIED.
 
-## Active task — Finish p910nd PID-file inode cleanup validation
+## Active task — Complete p910nd PID-file inode validation
 
-- Parent main: a188b4432e509945d6f7445241c5860f3a656cf3; checker-only edit. The helper and tests remain unchanged.
-- The checker now uses compact no-whitespace markers consistently for both locating the end of the open-policy function and checking the unlink callback typedef.
-- Next: validate exact-head p910nd run and XY-C1 current build state; continue other source-backed work while builds run.
-
-## Verification boundary
-
-- #48173677344: GNU89/ASan/UBSan suite PASS; inetd integration PASS; source checker stopped on whitespace in its own compact-string delimiters.
-- a188b4432e509945d6f7445241c5860f3a656cf3 correction not yet Actions-validated. XY-C1 #48173677240 pending at last poll; no L3/L4 claim. Physical-router L4 remains NOT VERIFIED.
-
-## Active task — Complete p910nd inode cleanup checks
-
-- Parent main: 99533d60598b8c56050722338e3e2738e0a42f64; checker-only change to two comparison operators.
-- The test binary and actual inetd integration both passed; remaining failures in consecutive runs were solely source-contract assertions. The policy's intended contract is that the path must match the opened inode; it explicitly returns ESTALE if st_dev or st_ino is different.
-- Next: inspect new exact-head p910nd run; continue if source contract passes and record the exact CI state.
+- Parent main: `768e5b6ff92ab7f0458397ffe4968b8b49729d3b`; checker-only correction to the unlink callback signature assertion.
+- Prior exact-head run `#48173915116`: sanitizer policy suite PASS; inetd integration PASS; source contract FAIL only because the expected typedef omitted the parameter names retained by `compact_c()`.
+- Next: inspect the exact-head p910nd workflow after this correction and poll XY-C1 run `#48173915121`; continue independent work while firmware validation is pending.
 
 ## Verification boundary
 
-- #48173367970 runtime C suite and inetd integration PASS; source checker failed because its expectations used the opposite comparison operators.
-- 99533d60598b8c56050722338e3e2738e0a42f64 correction not yet Actions-validated. No L3/L4 claim; physical-router L4 remains NOT VERIFIED.
+- `#48173915116` on `768e5b6ff92ab7f0458397ffe4968b8b49729d3b`: runtime GNU89/ASan/UBSan and inetd tests PASS; source checker failed at the unlink callback typedef assertion.
+- This checker correction has not yet been Actions-validated. XY-C1 `#48173915121` is pending on the same SHA; no L3/L4 claim.
 
 ## Active task — Finish p910nd PID-file inode cleanup validation
 
@@ -306,6 +294,6 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 Recover once, then continue the same authorized engineering task across conversations. Use one atomic main commit per logical slice: create all blobs, one complete tree and one commit, then update main with a non-forced expected-SHA compare-and-swap. Inspect exact-head Actions, continue independent tasks while checks are pending, and finish a safe slice before context exhaustion. Before context exhaustion, leave an accurate first action and verification record. Do not ask the user what to do next.
 ## Exact first action for the next GPT
 
-1. Refresh `refs/heads/main`; inspect exact-head PoPToP PID-file run for the new bcrelay dynamic interface-filter test and source contract. Fix any real failure.
-2. Poll XY-C1 run `#48168983795` on `4b65468`; L3 only after Build, TRX verification and artifact upload all PASS on that exact SHA.
-3. Continue the next source-backed defect while CI is pending. Preserve the frozen backup; use a complete Git tree/atomic commit and non-forced `expected_sha` ref updates. Physical-router L4 remains NOT VERIFIED.
+1. Refresh `refs/heads/main`; inspect exact-head p910nd Actions for this callback-typedef checker correction. Do not claim PASS until sanitizer tests, inetd integration and all source-contract checks pass together.
+2. Poll XY-C1 run `#48173915121` on parent SHA `768e5b6ff92ab7f0458397ffe4968b8b49729d3b`; L3 requires Build, TRX verification and artifact upload all PASS on that exact SHA.
+3. Continue an independent source-backed defect while CI is pending. Preserve the frozen backup and use one complete Git tree/commit followed by a non-forced expected-SHA ref update. Physical-router L4 remains NOT VERIFIED.

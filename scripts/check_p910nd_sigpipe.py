@@ -434,7 +434,7 @@ open_policy_end = pid_policy.index("typedefint(*p910nd_pidfile_write_fn", open_p
 open_policy = pid_policy[open_policy_start:open_policy_end]
 assert open_policy.index("p910nd_pidfile_path_is_same(path,&status)") < open_policy.index("ftruncate(fd,0)")
 assert "structstat*opened_status" in open_policy
-assert "typedefint(*p910nd_pidfile_unlink_fn)(constchar*,conststructstat*,void*)" in pid_policy
+assert "typedefint(*p910nd_pidfile_unlink_fn)(constchar*path,conststructstat*opened_status,void*context)" in pid_policy
 
 assert "p910nd_open_pidfile(pidfilename,geteuid(),&pidfile_status)" in server_compact
 assert "p910nd_finish_pidfile(f,pidfilename,getpid(),&pidfile_status," in server_compact
