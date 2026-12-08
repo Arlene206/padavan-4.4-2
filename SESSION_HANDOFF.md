@@ -2,26 +2,26 @@
 
 ## Current repository state
 
-- Active branch: main; parent for this LPRng source slice: cc49c64af7e07dec1a885b1749ddc6cbe26a4514. Use main-only complete-tree commits and force=false expected-SHA updates.
-- Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; never modify it.
-- xl2tpd PID-file hardening at 45df173778d94c33edefb73192806efddc5c215f passed dedicated workflow #48138157499. Commit cc49c64 adds missing XY-C1 path-filter coverage for `trunk/user/xl2tpd/**`; exact-head XY-C1 run #48140087022 was in progress at last poll. Require Build XY-C1, TRX verification and artifact upload on one SHA before claiming L3 for later xl2tpd changes.
-- LPRng SIGCHLD policy/source changes through f0061c566873a0150fef52dca65ff233ae2568ba passed exact-head LPRng workflow #48130511800 on test/checker SHA 95caffccbc16ba74f094e5449a6f9bce2b9665f2. Production LPRng target build and TRX/artifact #48128647601 passed on SHA f0061c566873a0150fef52dca65ff233ae2568ba. The new LPD untracked-child generation-failure fix is pending exact-head host regression and source integration Actions.
-- Process inventory #48138157478 and fail-closed source #48138164501, NVRAM #48138164106 and HTTPD #48138157497 passed on SHA 45df173778d94c33edefb73192806efddc5c215f. AI handoff archive rotation passed #48138805106; root dev_log.md has 21 records and part-069 preserves 100 archived records.
+- Active branch: main; parent for the LPRng source-checker correction: 8e94a60aaf6874b61c7d3aedee0f71de0f17f286. Continue main-only atomic commits with force=false expected-SHA updates.
+- Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; never touch it.
+- The LPRng source commit 8e94a60 adds fail-closed termination when a direct worker's /proc/PID/stat generation cannot be read: the parent SIGKILLs its still-unreaped child before clearing the fork/publication guard, then leaves normal SIGCHLD reaping to clear printer ownership.
+- Exact-head LPRng run #48140742292: the new bounded reaper GNU89/ASan/UBSan regression passed, as did all existing policy executables and earlier source integrations. It failed only at the last `scripts/check_lprng_sigchld.py` assertion because the checker used a brittle opening-`if` locator and expected the wrong diagnostic phrase. This commit fixes the checker only; production fix was not implicated.
+- XY-C1 run #48140742177 is still building exact source SHA 8e94a60; Build XY-C1, TRX and upload were pending at the last poll. LPRng production target requires that same-SHA build for L3 qualification.
+- Current log archive rotation remains valid: AI handoff #48140742235 PASS; root dev_log.md retains 23 records, with part-069 preserving 100 earlier entries.
 - Physical-router L4 remains NOT VERIFIED.
 
-## Active task — Validate fail-closed LPRng worker generation publication
+## Active task — Re-run the LPRng worker-generation failure contract
 
-- The LPD parent previously left a successfully forked direct worker running if /proc/PID/stat start_time capture failed, with lptstatus.start_time=0. SIGUSR2 cancellation correctly rejects that unverified identity, leaving a live child potentially uncancellable and its printer reservation held.
-- This commit sends SIGKILL to that direct child before releasing lpd_worker_fork_pending. This is safe only because the child is still unreaped: SIGCHLD handler just latches, and the parent has not yet called waitpid for this fork. The normal SIGCHLD reaper still performs owner PID and busy-state cleanup.
-- Confirm the dedicated LPRng workflow compiles/runs the policy test under GNU89/ASan/UBSan, then passes scripts/check_lprng_sigchld.py and child-identity integration. Inspect exact job logs for any failure.
-- Also poll XY-C1 #48140087022 from the prior package-trigger correction. It builds the xl2tpd production package on a later source SHA; do not infer L3 until Build, TRX and artifact upload pass on that same SHA.
-- Keep the backup untouched. Continue independent source work while Actions are pending.
+- Inspect the exact-head LPRng SIGCHLD reaper workflow for the current main SHA. Confirm the added policy executable and every prior GNU89/ASan/UBSan executable passes, then confirm `scripts/check_lprng_sigchld.py` and child-identity integration pass.
+- The source contract now anchors the untracked-child failure block at the exact `identity_publish` offset and checks SIGKILL classification before `lpd_worker_fork_pending` is cleared.
+- Poll XY-C1 #48140742177 independently; only claim L3 if Build, TRX verification and artifact upload all pass on the same exact SHA.
+- Continue with another independent source-backed defect after closing these checks. Keep the frozen backup unchanged.
 
 ## Verification boundary
 
-- Parent cc49c64af7e07dec1a885b1749ddc6cbe26a4514: workflow-size guard #48140086779 PASS; AI docs #48140086719 PASS; MiniUPnP select/UDP/NFQUEUE #48140086757/#48140086566/#48140086864 PASS; 802.1x #48140086759 PASS; HTTPD #48140086630 PASS. XY-C1 #48140087022 and process inventory #48140086786 were still in progress at last poll.
-- LPRng baseline: #48130511800 PASS on test/checker SHA 95caff...; production XY-C1 #48128647601 PASS on source SHA f0061c... . Current LPRng PID-generation failure slice still requires exact-head host and source-contract validation.
-- xl2tpd dedicated workflow #48138157499 PASS on 45df173...; no L3 for xl2tpd until the new exact-head XY-C1 run completes all build/TRX/artifact stages.
+- 8e94a60aaf6874b61c7d3aedee0f71de0f17f286: LPRng #48140742292 FAILED only at a static source-checker assertion; new child-reaper host policy and all preceding tests/integrations passed. The checker-only correction now needs an exact-head rerun.
+- XY-C1 #48140742177 on 8e94a60: Build was in progress at last poll; TRX and upload not yet confirmed. No L3 claim.
+- LPRng baseline workflow #48130511800 PASS on test/checker SHA 95caffccbc16ba74f094e5449a6f9bce2b9665f2; preceding production XY-C1 #48128647601 PASS on source SHA f0061c566873a0150fef52dca65ff233ae2568ba. Neither validates current 8e94 source.
 - No physical-router L4 claim.
 
 

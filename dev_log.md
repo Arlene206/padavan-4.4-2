@@ -1,3 +1,12 @@
+## 2026-12-08 — Fix LPRng untracked-worker source-checker boundaries
+
+- Parent main: 8e94a60aaf6874b61c7d3aedee0f71de0f17f286. Exact-head LPRng run #48140742292 passed the new GNU89/ASan/UBSan child-reaper policy executable and all other policy/source integrations, then failed in scripts/check_lprng_sigchld.py.
+- The checker tried to find the opening `if (...)` from inside a body extracted by `handler_body()`; the function-body slice made that relative search brittle. The production call was present at the exact expected identity_publish offset. The checker also expected the diagnostic phrase "cannot terminate" while the implementation emits "or terminate" after the identity error.
+- Changed the checker to inspect the generation-capture block from the exact identity_publish offset through the fork-guard release and aligned the diagnostic assertion. No production C or policy test changed.
+- Re-run the full exact-head LPRng workflow; the failed run was a checker-only failure after host policy tests passed. XY-C1 #48140742177 is independently pending on the parent source SHA.
+
+---
+
 ## 2026-12-08 — Terminate LPRng workers whose PID generation cannot be captured
 
 - Parent main: cc49c64af7e07dec1a885b1749ddc6cbe26a4514.

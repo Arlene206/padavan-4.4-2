@@ -695,9 +695,7 @@ identity_publish = main_body.index("lpd_child_read_start_time(childpid, &lptstat
 parent_clear = main_body.index("lpd_worker_fork_pending = 0;", identity_publish)
 assert fork_call < fork_failure_clear < fork_failure_pending_clear < child_branch
 assert child_branch < child_clear < child_pending_clear < identity_publish < parent_clear
-identity_failure_start = main_body.rfind("if (lpd_child_read_start_time(childpid", 0, identity_publish + 1)
-assert identity_failure_start >= 0
-identity_failure = main_body[identity_failure_start:parent_clear]
+identity_failure = main_body[identity_publish:parent_clear]
 assert "lptstatus.start_time = 0ULL;" in identity_failure
 assert "kill_result = kill(childpid, SIGKILL);" in identity_failure
 assert "lpd_untracked_child_kill_result(childpid, kill_result," in identity_failure
@@ -705,7 +703,7 @@ assert identity_failure.index("kill_result = kill(childpid, SIGKILL);") < identi
     "lpd_untracked_child_kill_result(childpid, kill_result,")
 assert identity_failure.index("lpd_untracked_child_kill_result(") < identity_failure.index(
     "errno = identity_errno;")
-assert "cannot terminate untracked child" in identity_failure
+assert "or terminate untracked child" in identity_failure
 assert "SIGCHLD only" in identity_failure and "waitpid()" in identity_failure
 reap_policy = Path("trunk/user/LPRng/src/src/include/lpd_child_reap_policy.h").read_text()
 reap_test = Path("trunk/user/LPRng/src/src/tests/lpd_child_reap_policy.c").read_text()
