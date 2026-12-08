@@ -1,3 +1,12 @@
+## 2026-12-08 — Refresh HTTPD workflow's DHCP LAN caller contract
+
+- Parent checker commit: `ecacb5e99630b23ea7fd77b3f8908ffb603e746e`. Exact WAN DHCP callback #47985694463 PASS; exact workflow-size guard #47985694489 PASS; exact AI handoff docs #47985694380 PASS.
+- HTTPD security workflow #47985694374 failed in its `Verify DHCP lease input and renewal reconciliation` inline source checker with `ValueError: substring not found`: it still searched for the removed LAN Router-only parser call. The independently compiled DHCP lease policy executable ran and reported `DHCP lease input policy regression: OK`; the failure is stale test wiring, not a C policy regression.
+- Updated `.github/workflows/httpd-security.yml` to enforce the same LAN callback contract as the WAN DHCP workflow: options 121/249 read and gated by presence, shared gateway selector, no direct Router-only parser, malformed selected options rejected before network/NVRAM mutation, and both invalid Router and shared unicast-gateway regression cases retained.
+- Exact production source under validation remains `2bbff092b08f0738770ed8df28efe5a2ce5e986d`; XY-C1 #47985315574 is IN_PROGRESS at Build XY-C1 with TRX verification and artifact upload pending. This commit is checker-only and must not be mistaken for a new firmware validation.
+
+---
+
 ## 2026-12-08 — Refresh WAN workflow contract for LAN DHCP gateway selector
 
 - Parent production SHA: `2bbff092b08f0738770ed8df28efe5a2ce5e986d`. Exact WAN DHCP callback #47985315593 completed FAILURE only at the final inline source-order checker: it still searched for the removed Router-only parser and its old log text. All preceding workflow steps passed, including both compiled ASan/UBSan policy binaries and `scripts/check_lan_dhcp_deconfig.py` with the new AP-mode RFC3442/249 caller assertions.

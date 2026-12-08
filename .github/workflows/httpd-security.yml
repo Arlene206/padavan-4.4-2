@@ -2918,19 +2918,27 @@ jobs:
           assert '#include "dnsmasq_domain_policy.h"' in lan
           assert lan_bound.index("dhcp_lease_ipv4_is_valid(lease_ip)") < lan_bound.index("dhcp_lease_bound_apply(")
           assert lan_bound.index("dhcp_lease_netmask_is_valid(lease_netmask)") < lan_bound.index("dhcp_lease_bound_apply(")
-          router_parse = lan_bound.index("status = dhcp_lease_router_option_parse(")
-          router_reject = lan_bound.index("if (status != 0)", router_parse)
-          router_return = lan_bound.index("return status;", router_reject)
+          gateway_select = lan_bound.index("status = dhcp_lease_gateway_option_select(")
+          gateway_reject = lan_bound.index("if (status != 0)", gateway_select)
+          gateway_return = lan_bound.index("return status;", gateway_reject)
           network_apply = lan_bound.index("status = dhcp_lease_bound_apply(")
-          lease_publish_router = lan_bound.index("status = lan_dhcp_nvram_state_publish(")
+          lease_publish_gateway = lan_bound.index("status = lan_dhcp_nvram_state_publish(")
+          assert "dhcp_lease_router_option_parse(" not in lan_bound
           assert "dhcp_lease_ipv4_list_first(" not in lan_bound
-          assert "rejecting bound/renew with malformed DHCP router option" in lan_bound
-          assert router_parse < router_reject < router_return < network_apply < lease_publish_router
+          assert 'value = getenv("staticroutes");' in lan_bound
+          assert 'value = getenv("msstaticroutes");' in lan_bound
+          assert "dhcp_lease_effective_ms_route_list(" in lan_bound
+          assert "has_routes_rfc = value != NULL;" in lan_bound
+          assert "has_routes_ms = !has_routes_rfc && value != NULL;" in lan_bound
+          assert "has_routes_rfc ? lease_routes_rfc : NULL" in lan_bound
+          assert "has_routes_ms ? lease_routes_ms : NULL" in lan_bound
+          assert "rejecting bound/renew with malformed DHCP gateway/route options" in lan_bound
+          assert gateway_select < gateway_reject < gateway_return < network_apply < lease_publish_gateway
           assert "dhcp_lease_router_option_parse" in policy
           assert "test_invalid_lan_router_option_is_not_treated_as_withdrawal" in test
+          assert "test_dhcp_gateway_options_require_unicast_next_hops" in test
           assert "192.0.2.1 999.1.1.1" in test
           assert "192.0.2.1;reboot" in test
-          assert "has_gateway" in lan_bound
           assert "dhcp_lease_ipv4_list_is_valid(lease_dns, 255, 16, 1)" in lan_bound
           assert "dhcp_lease_ipv4_list_is_valid(lease_wins, 255, 16, 1)" in lan_bound
           assert "dnsmasq_valid_server_domain(lease_domain)" in lan_bound
