@@ -187,12 +187,15 @@ boot_stage_pid = boot_stop.index("pending[pending_count].pid = (pid_t)proc->pid"
 boot_stage_time = boot_stop.index("pending[pending_count].start_time = proc->start_time", boot_stage_pid)
 boot_scan_complete = boot_stop.index("if (errno != 0)", boot_stage_time)
 boot_preflight = boot_stop.index("/* Preflight all PID generations", boot_scan_complete)
-boot_preflight_identity = boot_stop.index("procps_pid_generation_is_current(", boot_preflight)
+boot_preflight_identity = boot_stop.index("procps_pid_name_matches(", boot_preflight)
 boot_signal_phase = boot_stop.index("/* Revalidate each candidate immediately before SIGUSR1. */", boot_preflight_identity)
-boot_signal_identity = boot_stop.index("procps_pid_generation_is_current(", boot_signal_phase)
+boot_signal_identity = boot_stop.index("procps_pid_name_matches(", boot_signal_phase)
 boot_signal = boot_stop.index("kill(pending[i].pid, SIGUSR1)", boot_signal_identity)
 require("PSSCAN_PID|PSSCAN_COMM|PSSCAN_ARGVN|PSSCAN_START_TIME" in boot_stop and
         "errno = 0;" in boot_stop and
+        'pending[i].start_time, "bootchartd"' in boot_stop and
+        boot_stop.count("procps_pid_name_matches(") == 2 and
+        "procps_pid_generation_is_current(" not in boot_stop and
         boot_scan < boot_match < boot_stage_pid < boot_stage_time < boot_scan_complete <
         boot_preflight < boot_preflight_identity < boot_signal_phase <
         boot_signal_identity < boot_signal,
@@ -222,10 +225,12 @@ require("PSSCAN_PID|PSSCAN_COMM|PSSCAN_ARGVN|PSSCAN_START_TIME" in halt_find and
 
 halt_main = body(HALT, "int halt_main(")
 halt_select = halt_main.index('find_first_pid_generation_by_name(\n\t\t\t\t"linuxrc"')
-halt_recheck = halt_main.index("procps_pid_generation_is_current(", halt_select)
+halt_recheck = halt_main.index("procps_pid_name_matches(", halt_select)
 halt_decide = halt_main.index("procps_pid_generation_decide(status, errno)", halt_recheck)
 halt_signal = halt_main.index("kill(linuxrc_pid, signals[which])", halt_decide)
 require(halt_select < halt_recheck < halt_decide < halt_signal and
+        'linuxrc_start_time, "linuxrc"' in halt_main and
+        "procps_pid_generation_is_current(" not in halt_main and
         "decision == PROCPS_PID_GENERATION_SIGNAL" in halt_main and
         "find_pid_by_name(\"linuxrc\")" not in HALT and
         'bb_perror_msg_and_die("can\'t scan for linuxrc")' in HALT,

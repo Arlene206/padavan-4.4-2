@@ -380,8 +380,8 @@ static int bootchartd_stop_processes(pid_t self_pid)
 	/* Preflight all PID generations before sending the first signal. */
 	kept = 0;
 	for (i = 0; i < pending_count; i++) {
-		int status = procps_pid_generation_is_current(
-			(unsigned int)pending[i].pid, pending[i].start_time);
+		int status = procps_pid_name_matches(
+			(unsigned int)pending[i].pid, pending[i].start_time, "bootchartd");
 		enum procps_pid_generation_decision decision =
 			procps_pid_generation_decide(status, errno);
 
@@ -405,8 +405,8 @@ static int bootchartd_stop_processes(pid_t self_pid)
 
 	/* Revalidate each candidate immediately before SIGUSR1. */
 	for (i = 0; i < pending_count; i++) {
-		int status = procps_pid_generation_is_current(
-			(unsigned int)pending[i].pid, pending[i].start_time);
+		int status = procps_pid_name_matches(
+			(unsigned int)pending[i].pid, pending[i].start_time, "bootchartd");
 		enum procps_pid_generation_decision decision =
 			procps_pid_generation_decide(status, errno);
 

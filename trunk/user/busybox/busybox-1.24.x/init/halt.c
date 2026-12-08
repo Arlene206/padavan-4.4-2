@@ -170,8 +170,8 @@ int halt_main(int argc UNUSED_PARAM, char **argv)
 			if (found < 0)
 				bb_perror_msg_and_die("can't scan for linuxrc");
 			if (found > 0) {
-				int status = procps_pid_generation_is_current(
-					(unsigned int)linuxrc_pid, linuxrc_start_time);
+				int status = procps_pid_name_matches(
+					(unsigned int)linuxrc_pid, linuxrc_start_time, "linuxrc");
 				enum procps_pid_generation_decision decision =
 					procps_pid_generation_decide(status, errno);
 
