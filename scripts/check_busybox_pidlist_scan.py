@@ -544,6 +544,7 @@ require("start_stop_daemon_pid_policy.c" in WORKFLOW and
 
 
 pidfile_reader = body(START_STOP_DAEMON, "static int start_stop_daemon_read_pidfile(")
+pidfile_scan = body(START_STOP_DAEMON, "static void do_pidfile(")
 require("fstat(fileno(file), &sb)" in pidfile_reader and
         "start_stop_daemon_pidfile_file_result" in pidfile_reader and
         "S_ISREG(sb.st_mode)" in pidfile_reader and
@@ -560,7 +561,6 @@ require("fgetc(file)" in pidfile_reader and
         "EOVERFLOW" in pidfile_reader and
         "start_stop_daemon_pidfile_parse" in pidfile_reader,
         "start-stop-daemon pidfile reads must be bounded, strict and close-error-aware")
-pidfile_scan = body(START_STOP_DAEMON, "static void do_pidfile(")
 require("start_stop_daemon_read_pidfile(f, &pid)" in pidfile_scan and
         "can't read pidfile" in pidfile_scan and
         "fscanf(" not in pidfile_scan,

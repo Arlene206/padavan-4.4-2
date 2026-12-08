@@ -2,24 +2,17 @@
 
 ## Current repository state
 
-- Live `main` before this PID-file compatibility correction: `1849cc2d5fcd6eb4ec5566761bd28371a9ce04ab`. Exact-head BusyBox host regression #48061491216, AI docs #48061491208 and Process inventory #48061491082 passed; XY-C1 #48061491350 was still building at last inspection.
-- The checked `-m` writer preserves the non-regular-file no-op for paths such as `/dev/null`; the strict reader had not yet mirrored it. THIS COMMIT adds the matching non-regular read no-op while retaining fstat/close error propagation.
+- Live `main` before this checker-order correction: `2217c16e549c7d69276d7a75981d4e4a7040c415`. The strict PID-file reader now preserves the historical non-regular no-op for targets such as `/dev/null`; its first exact-head BusyBox regression #48061884759 passed every GNU89/ASan/UBSan binary, including the new PID identity-policy C test, but failed in the Python source checker because `pidfile_scan` was referenced before assignment.
+- Process inventory #48061884763 and AI handoff contract #48061884853 were still running at last inspection. XY-C1 #48061884801 was in progress before Build; verify Build, TRX and artifact steps before any L3 claim.
 - No complete local BusyBox/MIPS build or physical-router L4 validation. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807` and must not be modified. Develop on `main` only.
 
 ## Active task
 
-Validate strict `start-stop-daemon` PID-file parsing without breaking non-regular targets.
+Close exact-head validation of strict PID-file parsing and special-file compatibility.
 
-- The `-m` writer deliberately skips non-regular destinations such as `/dev/null`. The strict reader initially rejected an empty non-regular stream as malformed PID data, creating a compatibility regression.
-- THIS COMMIT fstat-checks the opened stream before reading: non-regular files are closed and treated as an absent PID record; fstat and close failures remain fatal. Only successfully parsed regular-file PIDs reach process matching.
-- Added a GNU89 policy regression for regular/non-regular/error outcomes and Python source assertions for the fstat/type gate and status ordering.
-- First next action: inspect exact-head BusyBox, Process inventory, AI docs and XY-C1 Build/TRX/artifact Actions for THIS COMMIT; fix any failure before continuing another start-stop-daemon slice. No L3/L4 claim.
-Keep the `start-stop-daemon -m` pidfile writer fail-safe.
-
-- The writer now checks open, fstat, explicit truncate, full_write and close; non-regular files retain the no-write behavior, and partial regular writes are removed. Chown/nice parsing precedes publication. setgid/setuid/getpriority/setpriority/exec failures attempt pidfile cleanup while preserving the original errno.
-- This slice removes `O_TRUNC` from open and moves truncation after successful fstat/type validation. Existing pidfile contents therefore survive a descriptor-validation failure; the static checker enforces open → fstat → regular → ftruncate → full_write ordering.
-- First next action: inspect this commit's exact-head BusyBox, Process inventory/fail-closed, AI docs and XY-C1 Actions; fix any regression. Then review any remaining process startup/cleanup races in a separate small slice. No L3/L4 result may be inferred from host tests.
-
+- PID files are bounded to 64 bytes, parsed as one positive decimal PID with surrounding ASCII whitespace only, and checked for read/close errors. Non-regular files such as `/dev/null` are explicitly skipped after fstat, preserving BusyBox's legacy `-m` behavior.
+- Exact-head BusyBox run #48061884759 passed all C policy binaries (including the new file-type regression) and failed only because the Python contract used `pidfile_scan` before assigning it. THIS COMMIT moves that assignment above its first use; no production code changes.
+- First next action: inspect BusyBox, Process inventory, AI docs and XY-C1 exact-head Actions for THIS COMMIT. If all host checks pass, review startup process/pidfile cleanup races as a separate slice. No L3/L4 claim.
 
 Completed source slices:
 - AliyunDrive WebDAV: `c35b308288592d75de2711989f9cd02e706c9e6b`, tests through `55d6e76f88ba18c9888f1b831852658f1130bd19`.

@@ -1,3 +1,12 @@
+## 2026-12-08 — Fix pidfile source-checker variable ordering
+
+- Base main: `2217c16e549c7d69276d7a75981d4e4a7040c415`; resulting commit: THIS COMMIT.
+- Exact-head BusyBox #48061884759 compiled and passed every GNU89/ASan/UBSan regression, including the added PID-file file-type test, then the Python source checker raised `NameError`: its new `pidfile_scan` assertions appeared before the variable assignment.
+- Moved the existing source-body extraction above the assertions. No production C or policy-test code changed.
+- Process inventory #48061884763 and AI docs #48061884853 were still in progress; XY-C1 #48061884801 had not yet reached Build at last inspection. Recheck exact-head workflows; no L3/L4 claim.
+
+---
+
 ## 2026-12-08 — Preserve special-file PID-file compatibility
 
 - Base main: `1849cc2d5fcd6eb4ec5566761bd28371a9ce04ab`; resulting commit: THIS COMMIT.
