@@ -1,3 +1,11 @@
+## 2026-12-07 — Align the wireless checker and handoff size guard with the DBDC APCLI change
+
+- Parent `f59e0b77a293e352eb3f9aff11f6012d34b8373f`. Exact wireless restart marker #47980751203 PASSED the new GNU89 policy regression and source wiring contract.
+- Wireless radio-state #47980751645 reached the final independent guest/WAN integration checker, then failed because that checker still named the pre-change two-argument `check_apcli_wan()` signature. Updated it to assert the new peer-aware signature and both DBDC/fallback call branches; the policy and implementation had compiled and the earlier workflow steps passed.
+- AI handoff #47980751251 failed only because the added roadmap entry exceeded the repository's 131072-byte hard limit by 684 bytes. Removed that redundant queue note; this material task and CI evidence remain recorded in SESSION_HANDOFF.md and dev_log.md. Exact reruns pending; XY-C1 #47980751267 was in progress on f59 at last poll.
+
+---
+
 ## 2026-12-07 — Reconcile APCLI WAN after both-band DBDC wireless restart
 
 - Parent main `cdf6621ac60067e94349af7d603c4fa112798cdc`. In DBDC config reloads, either `restart_wifi_wl()` or `restart_wifi_rt()` stops and restarts both bands' APCLI interfaces. The old final `check_apcli_wan()` call only considered the notifying band; when MAN/WISP selected the peer APCLI, `try_wan_reconnect()` was skipped even though that peer had been cycled.

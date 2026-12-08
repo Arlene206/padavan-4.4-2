@@ -1,11 +1,3 @@
-## 2026-12-07 — Reconnect APCLI WAN for the peer band in DBDC configuration reloads
-
-- In DBDC `need_reload_conf` restarts, both bands' APCLI interfaces are cycled even when the notification originated from only one band. The prior WAN-recovery check only considered the originating band; an APCLI WAN on the sibling band could remain unreconnected.
-- Use the already checked sibling radio target in the WAN recovery decision, so either restarted selected WISP band is reconnected without duplicating the full WAN restart used for MAN/WISP identity changes. Add GNU89 policy tests and exact source-order assertions.
-- Production change is in the current main commit; exact wireless and XY-C1 Actions pending. L3/L4 not verified for this new source SHA.
-
----
-
 ## 2026-12-07 — Reject non-unicast IPv6 SIT tunnel addresses and 6rd prefixes
 
 - Reuse the shared IPv6 unicast policy in both 6IN4/6RD preflight and direct SIT startup. 6RD masks ignored host bits before classifying its canonical delegated prefix; invalid values are rejected before stopping the previous DHCPv6 client.

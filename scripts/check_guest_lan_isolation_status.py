@@ -492,7 +492,7 @@ for command, status_assignment in guest_commands.items():
     assert status_assignment in rc_source[branch:next_branch], command
 assert "return ret;" in function_body(rc_source, "int\nmain(int argc, char **argv)")
 # AP-client radio restart must surface any dependent WAN recovery failure.
-apcli_wan = function_body(wifi, "static int\ncheck_apcli_wan(int is_5g, int radio_on)")
+apcli_wan = function_body(wifi, "static int\ncheck_apcli_wan(int is_5g, int radio_on, int peer_restarted, int peer_radio_on)")
 assert "ap_mode_status = get_ap_mode_status(&is_ap_mode);" in apcli_wan
 assert "if (ap_mode_status != 0)" in apcli_wan
 assert "if (is_ap_mode)" in apcli_wan and "return 0;" in apcli_wan
@@ -515,20 +515,20 @@ assert (apcli_mode_read_at < apcli_mode_error_at < apcli_manual_read_at <
 )
 assert "status = full_restart_wan();" in apcli_wan
 assert "status = try_wan_reconnect(1, 0);" in apcli_wan
+assert "wireless_restart_apcli_wan_reconnect_required(" in apcli_wan
 assert "if (status != 0)" in apcli_wan and "return status;" in apcli_wan
 assert "WAN recovery after %s AP-client radio restart failed" in apcli_wan
-for signature, band in (
-    ("int\nrestart_wifi_wl(int radio_on, int need_reload_conf)", 1),
-    ("int\nrestart_wifi_rt(int radio_on, int need_reload_conf)", 0),
+for signature, band, peer_band in (
+    ("int\nrestart_wifi_wl(int radio_on, int need_reload_conf)", 1, "rt_radio_on"),
+    ("int\nrestart_wifi_rt(int radio_on, int need_reload_conf)", 0, "wl_radio_on"),
 ):
     restart = function_body(wifi, signature)
-    compact = " ".join(restart.split())
-    expected = (
-        f"int wan_status = check_apcli_wan({band}, radio_on); "
-        "isolation_status = wireless_radio_restart_status(isolation_status, wan_status);"
-    )
+    compact = "".join(restart.split())
+    expected = f"check_apcli_wan({band},radio_on,need_reload_conf,{peer_band})"
+    fallback = f"check_apcli_wan({band},radio_on,0,0)"
     assert expected in compact, expected
-    assert restart.count(f"check_apcli_wan({band}, radio_on)") == 1
+    assert fallback in compact, fallback
+    assert "wireless_radio_restart_status(isolation_status,wan_status)" in compact
 assert "test_apcli_wan_recovery_failure_is_reported" in (
     RC / "tests/wireless_radio_policy.c"
 ).read_text()
