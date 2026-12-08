@@ -1,3 +1,11 @@
+## 2026-12-08 — Treat EPERM as live in LPRng queue PID probes
+
+- Parent main: `a24831885761ccbdab90da988ff9ba0a8b2566b7`. `getqueue.c` used `kill(pid, 0) == 0` as a Boolean. A process owned by another UID yields `EPERM` although it exists; treating that as absent can misclassify an active job. Non-positive values also target process groups rather than a single server PID.
+- Added a shared decision policy: positive PID plus successful probe or `EPERM` means alive; ESRCH and other failures remain not-alive. The production wrapper captures errno, restores the caller's errno and is used by job, destination and PID-file server status.
+- Added GNU89/ASan/UBSan decision regressions and a source integration checker to the LPRng workflow. Exact-head Actions and XY-C1 Build/TRX/artifact pending; physical printer L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-08 — Route shared find_pid_by_name through validated process inventory
 
 - Parent main: 957d6711d713cfa6280183d223e3d9de46111dbe. The BusyBox copy of find_pid_by_name() now stages PID/start_time and revalidates after enumeration; exact-head tests on 957d671 were pending at last poll.

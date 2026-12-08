@@ -11,6 +11,7 @@ on:
       - "scripts/check_lpd_file_transfer_policy.py"
       - "scripts/check_lpd_lock_policy.py"
       - "scripts/check_lpd_status_file.py"
+      - "scripts/check_lpd_pid_probe.py"
       - "trunk/user/LPRng/src/src/common/lpd.c"
       - "trunk/user/LPRng/src/src/common/child.c"
       - "trunk/user/LPRng/src/src/include/child.h"
@@ -41,6 +42,7 @@ on:
       - "scripts/check_lpd_file_transfer_policy.py"
       - "scripts/check_lpd_lock_policy.py"
       - "scripts/check_lpd_status_file.py"
+      - "scripts/check_lpd_pid_probe.py"
       - "trunk/user/LPRng/src/src/common/lpd.c"
       - "trunk/user/LPRng/src/src/common/child.c"
       - "trunk/user/LPRng/src/src/include/child.h"
@@ -236,6 +238,15 @@ jobs:
             /tmp/lpd_status_file_policy_test
       - name: Verify privileged LPRng status-file integration
         run: python3 scripts/check_lpd_status_file.py
+
+      - name: Compile and run LPRng PID liveness policy regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -I trunk/user/LPRng/src/src/include trunk/user/LPRng/src/src/tests/lpd_pid_probe_policy.c -o "$RUNNER_TEMP/lpd-pid-probe-policy"
+          ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 UBSAN_OPTIONS=halt_on_error=1 "$RUNNER_TEMP/lpd-pid-probe-policy"
+
+      - name: Verify LPRng PID liveness integration
+        run: python3 scripts/check_lpd_pid_probe.py
 
       - name: Compile and run GNU89 ASan/UBSan fork-failure rollback regression
         run: |

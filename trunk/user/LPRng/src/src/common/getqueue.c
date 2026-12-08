@@ -54,6 +54,7 @@
 #include "permission.h"
 #include "lockfile.h"
 #include "merge.h"
+#include "lpd_pid_probe_policy.h"
 
 #if defined(USER_INCLUDE)
 # include USER_INCLUDE
@@ -65,6 +66,27 @@
 #endif
 
 /**** ENDINCLUDE ****/
+
+/*
+ * Preserve kill(pid, 0) semantics for status display: EPERM proves the PID
+ * exists, while non-positive IDs must not be interpreted as process groups.
+ * The probe is observational and must not overwrite the caller's errno.
+ */
+static int
+lpd_server_pid_is_alive(pid_t pid)
+{
+	int saved_errno = errno;
+	int status, probe_errno;
+
+	if (pid <= 0)
+		return 0;
+	errno = 0;
+	status = kill(pid, 0);
+	probe_errno = errno;
+	errno = saved_errno;
+	return lpd_pid_probe_is_alive(pid, status, probe_errno);
+}
+
 /*
  * We make the following assumption:
  *   a hold file is the thing that LPRng will create.  A control file without
@@ -1506,7 +1528,7 @@ void Job_printable( struct job *job, struct line_list *spool_control,
 	} else if( (done = Find_flag_value(&job->info,DONE_TIME,Value_sep)) ){
 		SNPRINTF(buffer,sizeof(buffer)) "done" );
 	} else if( (n = Find_flag_value(&job->info,SERVER,Value_sep))
-		&& kill( n, 0 ) == 0 ){
+		&& lpd_server_pid_is_alive((pid_t)n) ){
 		int delta;
 		time_t now = time((void *)0);
 		time_t last_change = Find_flag_value(&job->info,START_TIME,Value_sep);
@@ -1556,7 +1578,7 @@ void Job_printable( struct job *job, struct line_list *spool_control,
 			} else if( Find_flag_value(&job->destination,DONE_TIME,Value_sep) ){
 				SNPRINTF(destbuffer,sizeof(destbuffer)) "done" );
 			} else if( (n = Find_flag_value(&job->destination,SERVER,Value_sep))
-				&& kill( n, 0 ) == 0 ){
+				&& lpd_server_pid_is_alive((pid_t)n) ){
 				int delta;
 				n = Find_flag_value(&job->destination,START_TIME,Value_sep);
 				delta = time((void *)0) - n;
@@ -1611,7 +1633,7 @@ int Server_active( char *file )
 		serverpid = Read_pid( fd, 0, 0 );
 		close(fd);
 		DEBUG5("Server_active: checking file %s, serverpid %d", file, serverpid );
-		if( serverpid && kill(serverpid,0) ){
+		if( serverpid && !lpd_server_pid_is_alive((pid_t)serverpid) ){
 			serverpid = 0;
 		}
 	}
