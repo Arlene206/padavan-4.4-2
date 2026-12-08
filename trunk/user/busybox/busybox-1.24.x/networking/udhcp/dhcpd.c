@@ -388,9 +388,9 @@ int udhcpd_main(int argc UNUSED_PARAM, char **argv)
 	/* Equivalent of doing a fflush after every \n */
 	setlinebuf(stdout);
 
-	/* Create pidfile */
-	write_pidfile(server_config.pidfile);
-	/* if (!..) bb_perror_msg("can't create pidfile %s", pidfile); */
+	/* The server requires a PID file for reliable stop/restart supervision. */
+	if (write_pidfile(server_config.pidfile) != 0)
+		bb_perror_msg_and_die("can't create pidfile %s", server_config.pidfile);
 
 	bb_info_msg("%s (v"BB_VER") started", applet_name);
 

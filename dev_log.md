@@ -1,3 +1,13 @@
+## 2026-12-08 — Fail closed when udhcpd cannot publish its PID file
+
+- Parent main: cc189493788df67e9928daf321af2ea1e7d10dc2.
+- BusyBox's hardened generic write_pidfile() helper still returned void. A caller therefore could not distinguish a completed PID-file publication from open, metadata, truncate, write or close failure.
+- udhcpd has a mandatory default /var/run/udhcpd.pid and contained a commented-out failure check. It proceeded into DHCP service startup even when its PID file was not published, leaving service stop/restart supervision without the expected identity.
+- Changed write_pidfile() to return 0 on successful publication (and retain the optional empty-path no-op) or -1 with the original failure errno. Updated the disabled-feature macro to an integer no-op. udhcpd now terminates before the started message and packet loop when its required PID file cannot be created.
+- Extended the production source checker and both workflow path filters to cover the server callsite. Exact-head GNU89/ASan/UBSan and source-checker results are pending. No firmware L3 or physical-router L4 claim.
+
+---
+
 ## 2026-12-08 — Repair killall5 diagnostic-order checker
 
 - Parent main: c6cb454a0192a03d39afa0331b0a7ba06f5d6205. Exact-head BusyBox run #48132815136 on its parent dde482 completed all GNU89/ASan/UBSan C policy executables and the generic PID-file checker successfully, then failed only in scripts/check_busybox_pidlist_scan.py.

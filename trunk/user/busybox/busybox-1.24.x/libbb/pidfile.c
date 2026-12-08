@@ -16,7 +16,7 @@ smallint wrote_pidfile;
 static dev_t wrote_pidfile_dev;
 static ino_t wrote_pidfile_ino;
 
-void FAST_FUNC write_pidfile(const char *path)
+int FAST_FUNC write_pidfile(const char *path)
 {
 	int pid_fd = -1;
 	char *end;
@@ -32,7 +32,7 @@ void FAST_FUNC write_pidfile(const char *path)
 	wrote_pidfile_dev = 0;
 	wrote_pidfile_ino = 0;
 	if (!path || !path[0])
-		return;
+		return 0;
 
 	/*
 	 * Exclusive creation distinguishes a new pidfile from a stale one.
@@ -45,7 +45,7 @@ void FAST_FUNC write_pidfile(const char *path)
 	else if (errno == EEXIST)
 		pid_fd = open(path, flags & ~O_CREAT);
 	if (pid_fd < 0)
-		return;
+		return -1;
 
 	if (fstat(pid_fd, &sb) != 0) {
 		saved_errno = errno ? errno : EIO;
@@ -85,7 +85,7 @@ void FAST_FUNC write_pidfile(const char *path)
 	wrote_pidfile_dev = sb.st_dev;
 	wrote_pidfile_ino = sb.st_ino;
 	wrote_pidfile = 1;
-	return;
+	return 0;
 
 failed:
 	if (saved_errno == 0)
@@ -95,6 +95,7 @@ failed:
 	if (pid_fd >= 0)
 		(void)close(pid_fd);
 	errno = saved_errno;
+	return -1;
 }
 
 void FAST_FUNC remove_pidfile_safe(const char *path)

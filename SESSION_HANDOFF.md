@@ -2,26 +2,28 @@
 
 ## Current repository state
 
-- Active branch: main; parent checkpoint for this checker correction: c6cb454a0192a03d39afa0331b0a7ba06f5d6205. Continue main-only development, non-force CAS updates only.
-- Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; do not update it.
-- c6cb454 adds strict BusyBox fuser PORT/PROTO parsing (0–65535, exact TCP/UDP/TCP6/UDP6 tokens, no prefix/suffix truncation) with GNU89 policy regressions and checker integration. All changed paths are in the existing BusyBox workflow filter. Exact-head CI is still needed.
-- Parent dde4822804fb832d11f08d958fcaf39b8c3c979f BusyBox run #48132815136 FAILED only at scripts/check_busybox_pidlist_scan.py after the standalone C tests and generic PID-file checker passed. The checker searched for a format call without its comma and retained a stale report_pos reference. This commit fixes both assertions; inspect the exact SHA run after it lands.
-- On dde482, Process inventory #48132815106, AI handoff #48132815107, HTTPD #48132815282, USB #48132815210, 802.1x #48132848222, MiniUPnP select/UDP/NFQUEUE #48132815045/#48132814956/#48132814995 passed. XY-C1 #48132815020 and NVRAM #48132815303 were in progress at the last poll; re-check exact outcomes.
-- L3 requires Build XY-C1, TRX verification and artifact upload on one exact production SHA. Physical-router L4 remains NOT VERIFIED.
+- Active branch: main; parent checkpoint for the current PID-file fix: cc189493788df67e9928daf321af2ea1e7d10dc2. Main-only changes, one commit per logical slice, force=false expected-SHA updates.
+- Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; unchanged and read-only.
+- Latest parent cc189 includes strict BusyBox fuser PORT/PROTO parsing and its GNU89 regression; exact-head BusyBox validation is still required.
+- The previous killall5 resume-diagnostic source change on dde4822804fb832d11f08d958fcaf39b8c3c979f exposed two stale source-checker assertions. All standalone C tests and the generic PID-file checker passed, but BusyBox run #48132815136 failed only in scripts/check_busybox_pidlist_scan.py. The current parent chain includes a checker correction; verify the new exact-head run before claiming PASS.
+- Current source slice makes generic write_pidfile() return status and makes udhcpd abort before startup when its default mandatory /var/run/udhcpd.pid cannot be published. Optional empty-path behavior is unchanged. The checker and push/PR path filters now include the production DHCP server callsite. Its exact-head Actions are pending.
+- Previously on dde482: Process inventory #48132815106, AI #48132815107, HTTPD #48132815282, USB #48132815210, 802.1x #48132848222, MiniUPnP select/UDP/NFQUEUE #48132815045/#48132814956/#48132814995 passed; XY-C1 #48132815020 and NVRAM #48132815303 were pending then. Re-check their final results only if needed.
+- L3 requires XY-C1 Build, TRX verification and artifact upload on the same exact production SHA. Physical-router L4 remains NOT VERIFIED.
 
-## Active task — Verify the killall5 checker correction and fuser parser slice
+## Active task — Validate udhcpd required PID-file failure handling
 
-- First action: inspect the exact-head BusyBox procps stat parser stability regression for the current main SHA. Confirm all GNU89/ASan/UBSan executables, scripts/check_busybox_pidfile.py, and scripts/check_busybox_pidlist_scan.py pass.
-- The checker now locates the signal diagnostic by the stable bb_perror_msg("can prefix and anchors the final error return to combined_error_gate. If any assertion still fails, use that run's job log and repair only the stale assertion.
-- The current fuser parser slice must also pass: strict decimal port 0–65535, exact protocol names only, no signs/overflow/extra delimiters/trailing suffixes; CLI must use the parsed enum before constructing /proc/net paths and retain file-target fallback.
-- Poll the XY-C1/NVRAM runs from dde482 independently. Do not wait idle; continue with a distinct caller-backed source defect while CI is pending.
-- Keep every multi-file logical change in one complete Git tree/commit, and move main only with force=false plus expected_sha. Do not touch the frozen backup.
+- First inspect the current exact-head BusyBox procps regression. Confirm all standalone GNU89/ASan/UBSan tests, scripts/check_busybox_pidfile.py and scripts/check_busybox_pidlist_scan.py pass.
+- Confirm the API contract: write_pidfile() returns 0 for a complete write or intentionally empty optional path, and -1 on operational failure while preserving errno. The no-PIDFILE build macro must remain an expression returning 0.
+- Confirm udhcpd checks its mandatory configured path and aborts before its started message/service loop. The default is /var/run/udhcpd.pid; read_config() supplies that default.
+- If the exact-head workflow fails, inspect job logs and fix actual code/checker mismatch. Continue with other independent process lifecycle tasks while CI is pending.
+- Keep backup untouched. Multi-file slices use one complete tree+commit and main ref CAS with force=false/expected_sha.
 
 ## Verification boundary
 
-- dde4822804fb832d11f08d958fcaf39b8c3c979f: BusyBox #48132815136 FAIL solely in the source checker; its standalone GNU89/ASan/UBSan policy C tests and generic PID-file checker passed. Process inventory #48132815106 PASS; AI #48132815107 PASS; HTTPD #48132815282 PASS; USB #48132815210 PASS; 802.1x #48132848222 PASS; MiniUPnP select/UDP/NFQUEUE #48132815045/#48132814956/#48132814995 PASS; XY-C1 #48132815020 and NVRAM #48132815303 pending at last poll.
-- Parent checkpoint b2dd9e6cd530ae39657144affcb85e5262b97e14: BusyBox #48131926670 PASS; process inventory #48131926335 PASS; AI #48131926158 PASS; NVRAM #48131926298 PASS; USB #48131926558 PASS; HTTPD #48131926688 PASS; 802.1x #48131926246 PASS; MiniUPnP #48131926160/#48131926180/#48131926235 PASS.
-- The next main SHA requires fresh BusyBox exact-head validation for both the fuser parser and killall5 checker. No current L3/L4 claim.
+- Parent cc189493788df67e9928daf321af2ea1e7d10dc2: BusyBox and MiniUPnP select runs #48133841783/#48133841946 queued at last poll. Parent commit includes the strict fuser parser and corrected killall5 checker; not yet validated on that SHA.
+- Parent dde4822804fb832d11f08d958fcaf39b8c3c979f: BusyBox #48132815136 failed only at checker after the standalone C tests and PID-file checker passed; Process inventory #48132815106, AI #48132815107, HTTPD #48132815282, USB #48132815210, 802.1x #48132848222 and MiniUPnP #48132815045/#48132814956/#48132814995 passed; XY-C1 #48132815020 and NVRAM #48132815303 were still in progress at last poll.
+- Parent b2dd9e6cd530ae39657144affcb85e5262b97e14: BusyBox #48131926670, Process inventory #48131926335, AI #48131926158, NVRAM #48131926298, USB #48131926558, HTTPD #48131926688, 802.1x #48131926246 and MiniUPnP #48131926160/#48131926180/#48131926235 passed.
+- No current L3/L4 claim.
 
 Completed source slices:
 - AliyunDrive WebDAV: `c35b308288592d75de2711989f9cd02e706c9e6b`, tests through `55d6e76f88ba18c9888f1b831852658f1130bd19`.
