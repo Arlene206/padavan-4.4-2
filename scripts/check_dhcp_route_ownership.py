@@ -77,7 +77,7 @@ assert "dhcp_route_ownership_add_ex(" in policy
 assert "delete_status == 0 || delete_status == ESRCH" in policy
 assert "remaining[kept++] = entries[i];" in policy
 assert "An untracked pre-existing route (EEXIST) is never claimed" in test
-assert "Two DHCP services can legitimately share one kernel route." in test
+assert "Two DHCP services can legitimately share one kernel route, including" in test
 assert "shared_fake.add_status = EEXIST;" in test
 assert "assert(shared_fake.delete_count == 0);" in test
 assert "assert(shared_fake.delete_count == 1);" in test
