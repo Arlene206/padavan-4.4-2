@@ -2,43 +2,48 @@
 
 ## Current repository state
 
-- Current main before this Transmission slice: 8bab74ad328665c37a6ca66d387c35d13f1220c7. This main includes the Aria2 post-enumeration PID-generation fix and its source contract/test.
-- Develop on main only. Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains at 72f4f157a084f8184b9597ca5bf334b8080e5807; immutable. PR #1 remains closed/unmerged; review its unmerged patch for target compatibility before any port.
-- No local checkout is available in this session; do not claim local shell tests, target builds or router validation.
+- Current main before this Dropbear slice: 42e8e6a89532fd302146f92c6d5ddaa7b1f61b8b. This includes the Aria2 and Transmission post-enumeration PID-generation source/test fixes.
+- Develop on main only. Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains at 72f4f157a084f8184b9597ca5bf334b8080e5807; immutable. PR #1 is closed/unmerged; review its unique patch for target OpenSSL/API compatibility before any port.
+- No local checkout is available in this session. Do not claim local shell tests, target builds, firmware artifacts or router validation.
 
 ## Active task
 
-Continue the add-on service process-identity audit: prevent a daemon PID validated early in a procfs enumeration from being reused while later processes are inspected, then accidentally retained in the completed snapshot.
+Continue the add-on service process-identity audit: prevent a daemon PID accepted early in a procfs enumeration from being reused while later entries are inspected, then accidentally retained in the completed process snapshot.
 
-Completed source slices include AliyunDrive WebDAV, AdGuardHome, AliDDNS, DNS Forwarder, DDNSTO and Aria2:
-- Aria2 commit 8bab74ad328665c37a6ca66d387c35d13f1220c7 keeps matching PID:start_time candidates private, rechecks every generation after the full scan, drops only vanished proc directories, fails closed for extant changed/unreadable candidates, and checks the installed executable inode/path before publication. Its deterministic PID 123/124 race test and static source-contract workflow are included.
-- DNS Forwarder post-scan source fix is 46d83b8d3f6e1ee5b47e04359c35d127f9fea8f1 with parser/test follow-ups; exact launch workflow #48013849430 passed on 2dc0442cf207e0f1e3216e77601cc53c8f9bb914.
-- DDNSTO's full pidof candidate validation is 2907b3800bcd52cce65ad26877c7524038db47bf; exact DDNSTO run #48013252889 passed. AliyunDrive/AdGuardHome/AliDDNS details remain in the newest dev-log entries.
+Completed relevant source slices:
+- AliyunDrive WebDAV: c35b308288592d75de2711989f9cd02e706c9e6b, with test follow-ups through 55d6e76f88ba18c9888f1b831852658f1130bd19.
+- AdGuardHome: 88f6afd0787c78ce9ff26c061fc8d3833c245fb3.
+- AliDDNS: 133e316735504dbfb540200dabb8828ad18ebb44, with checker/test follow-ups through 296e05573b32ec6be8a7b0d93f917ed657c9089a.
+- DNS Forwarder: 46d83b8d3f6e1ee5b47e04359c35d127f9fea8f1 plus parser and generated-test/checker follow-ups; exact launch workflow #48013849430 passed on 2dc0442cf207e0f1e3216e77601cc53c8f9bb914.
+- DDNSTO: 2907b3800bcd52cce65ad26877c7524038db47bf; exact DDNSTO run #48013252889 passed on that SHA.
+- Aria2: 8bab74ad328665c37a6ca66d387c35d13f1220c7; private candidate pass, after-scan PID/start_time/executable verification, final installed binary inode/path check; deterministic later-PID PID-reuse race.
+- Transmission: 42e8e6a89532fd302146f92c6d5ddaa7b1f61b8b; private candidates, full after-scan PID/start_time revalidation, vanished-only drop, UNKNOWN on extant mismatch/unreadable identity, final installed binary inode recheck; deterministic late-PID reuse race.
 
-Current Transmission task:
-- trunk/user/transmission/transmission.sh:transmission_process_state_once() still appends matching PID:start_time entries to transmission_process_pids during the /proc walk. It does not revisit early matches after later executable lookups complete.
-- This slice adds a private candidate list and a complete post-scan generation pass using transmission_process_identity_matches with each saved PID/start_time. Vanished proc directories are dropped; any extant changed/unreadable candidate returns UNKNOWN, with no partial public snapshot. The installed daemon executable inode is rechecked before publication.
-- The focused regression changes PID 123's start_time while PID 124's executable is inspected, then requires the trigger, UNKNOWN, the replacement start_time and an empty transmission_process_pids. The static contract checks ordering; the existing .github/workflows/transmission-process-identity.yml has matching source/test/checker path filters for push and pull_request.
-- After Transmission, inspect remaining add-on process scanners for the same completed-scan generation race before starting new broad work.
+Current Dropbear slice:
+- trunk/user/dropbear/sshd.sh:dropbear_process_state() had per-candidate comm/start_time/executable/path validation but published matching PIDs during the first procfs walk. Thus a later executable lookup could recycle an earlier PID after its check; an eventual UNKNOWN could also leave a partial public list.
+- This slice keeps initial PID:start_time matches private; revalidates every captured generation after complete enumeration; drops only vanished proc directories; returns UNKNOWN with the public list empty for an extant mismatch/unreadable entry; and rechecks the configured executable inode and canonical path before publishing.
+- Regression in trunk/user/dropbear/tests/dropbear_daemon_lifecycle.sh changes PID 123's start_time while PID 124's executable is inspected, then asserts the injection, changed record, UNKNOWN and empty public list. Existing .github/workflows/dropbear-process-identity.yml runs shell syntax and this complete lifecycle test on push and pull_request.
+- After Dropbear, inspect another independent add-on scanner, starting with the FRP lifecycle inventory or the remaining daemon scripts that publish PID snapshots. Do not re-audit the completed modules above.
 
 ## Verification boundary
 
-- Aria2 executable identity lifecycle #48014349140 passed on exact source SHA 8bab74ad328665c37a6ca66d387c35d13f1220c7. Process lifecycle inventory #48014349055, Process regression #48014349190, XY-C1 #48014349183 and Aria2 path-confinement regression #48014349048 were pending at last poll on that SHA.
-- AI docs #48014349133 failed because the previous handoff lacked the literal # Cross-session execution mandate; this commit restores it and all canonical required section headings. Exact-head AI docs rerun is required.
-- DNS Forwarder launch workflow #48013849430 passed on exact SHA 2dc0442cf207e0f1e3216e77601cc53c8f9bb914. Older exact checks do not validate the combined latest product tree.
-- Transmission lifecycle, Process inventory, AI docs and XY-C1 checks for THIS COMMIT are pending at commit creation. Do not claim L3 unless XY-C1 Build, TRX verification and artifact upload all pass on this product-source tree. Target BusyBox/MIPS runtime and physical-router L4 remain NOT VERIFIED.
-- No local Transmission shell test, firmware build, target runtime or router test was performed.
+- Aria2 exact lifecycle #48014349140 passed on 8bab74ad328665c37a6ca66d387c35d13f1220c7.
+- Transmission exact lifecycle #48014765047 passed and Process inventory #48014764980 passed on 42e8e6a89532fd302146f92c6d5ddaa7b1f61b8b.
+- Process fail-closed regression #48014764917 was in progress at last poll on 42e8e6a89532fd302146f92c6d5ddaa7b1f61b8b.
+- AI handoff run #48014764887 failed on that SHA because the prior handoff did not contain the exact phrase "Before context exhaustion". This handoff restores it in the cross-session mandate; the exact-head AI docs rerun for the Dropbear commit is required.
+- XY-C1 #48014764790 remained in progress on 42e8e6a89532fd302146f92c6d5ddaa7b1f61b8b. Do not claim L3 unless Build, TRX verification and artifact upload all pass on a single source SHA. Target BusyBox/MIPS runtime and physical-router L4 remain NOT VERIFIED.
+- Dropbear lifecycle, Process inventory, Process fail-closed, AI docs and XY-C1 checks for THIS COMMIT are pending at commit creation. No local Dropbear shell execution, firmware build, target runtime or router validation is claimed.
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and inspect push Actions with head_sha equal to the Transmission commit from THIS COMMIT. Inspect the first causal failure and repair it; do not treat a pending run as green.
-2. If Transmission's focused lifecycle and static checker pass, continue the whole-tree add-on process-inventory rotation and fix the next proven post-enumeration race with a deterministic later-PID regression.
-3. Preserve the immutable backup and fail-closed UNKNOWN behavior.
+1. Fetch live main and inspect exact-head push Actions for this Dropbear commit: Dropbear executable identity/lifecycle, Process inventory, Process fail-closed, AI docs and XY-C1. Inspect the causal log for any failure; a pending run is not a pass.
+2. If the focused Dropbear lifecycle passes, continue the next independent PID-snapshot scanner (FRP is the first candidate) and add a deterministic later-PID reuse regression for any proven race.
+3. Keep the backup immutable and preserve UNKNOWN/fail-closed behavior.
 
 ## Mandatory handoff checkpoint
 
-The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect live repository state and compare it with this handoff before ending. Verify source baseline, active task, relevant exact-head Actions, validation boundary, blockers and the exact first action. If they remain accurate, leave this file untouched and make no no-op commit.
+The checkpoint is mandatory; a document edit is conditional. Every session MUST inspect live repository state and compare it with this handoff. Verify source baseline, active task, exact-head Actions, validation boundary, blockers and exact first action. If all facts remain accurate, leave the file untouched and make no no-op commit.
 
 # Cross-session execution mandate
 
-Recover once, then continue the same authorized engineering task. Use one atomic main commit per logical slice: create all blobs, one complete tree and one commit, then update main with a non-forced expected-SHA compare-and-swap. Inspect exact-head push Actions, continue independent work while checks are pending, and finish a safe slice before context exhaustion. Do not ask the user what to do next.
+Recover once, then execute the same authorized engineering task across conversations. Use one atomic main commit per logical slice: create all blobs, one complete tree and one commit, then update main using a non-forced expected-SHA compare-and-swap. Inspect exact-head Actions; continue independent tasks while checks are pending. Before context exhaustion, complete a safe slice and leave an accurate handoff. Do not ask the user what to do next.

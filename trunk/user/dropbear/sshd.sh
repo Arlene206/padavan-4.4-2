@@ -186,12 +186,13 @@ dropbear_process_state()
 	esac
 	dropbear_expected_exe_path=$(readlink -f "$dropbear_bin" 2>/dev/null) || return 2
 	[ -n "$dropbear_expected_exe_path" ] || return 2
+	dropbear_process_candidates=
 	for dropbear_proc_dir in "$dropbear_process_root"/[0-9]*; do
 		[ -d "$dropbear_proc_dir" ] || continue
 		dropbear_proc_pid=${dropbear_proc_dir##*/}
 		case "$dropbear_proc_pid" in ''|0*|*[!0-9]*) return 2 ;; esac
 		if dropbear_process_identity_matches "$dropbear_proc_pid" ""; then
-			dropbear_process_pids="${dropbear_process_pids}${dropbear_process_pids:+ }$dropbear_proc_pid:$dropbear_identity_start_time"
+			dropbear_process_candidates="${dropbear_process_candidates}${dropbear_process_candidates:+ }$dropbear_proc_pid:$dropbear_identity_start_time"
 		else
 			dropbear_identity_status=$?
 			case "$dropbear_identity_status" in
@@ -200,8 +201,43 @@ dropbear_process_state()
 			esac
 		fi
 	done
-	[ -n "$dropbear_process_pids" ] && return 0
-	return 1
+
+	# A PID checked early in the procfs walk can be recycled while later
+	# executables are inspected. Revalidate the captured generations before
+	# publishing any part of the process snapshot.
+	dropbear_scan_verified_pids=
+	for dropbear_scan_entry in $dropbear_process_candidates; do
+		case "$dropbear_scan_entry" in
+			*:* )
+				dropbear_scan_pid=${dropbear_scan_entry%%:*}
+				dropbear_scan_start=${dropbear_scan_entry#*:}
+				;;
+			*) return 2 ;;
+		esac
+		case "$dropbear_scan_pid" in ''|0*|*[!0-9]*) return 2 ;; esac
+		case "$dropbear_scan_start" in ''|*[!0-9]*) return 2 ;; esac
+		dropbear_scan_dir="$dropbear_process_root/$dropbear_scan_pid"
+		if dropbear_process_identity_matches "$dropbear_scan_pid" "$dropbear_scan_start"; then
+			dropbear_scan_verified_pids="${dropbear_scan_verified_pids}${dropbear_scan_verified_pids:+ }$dropbear_scan_pid:$dropbear_identity_start_time"
+		else
+			[ -d "$dropbear_scan_dir" ] || continue
+			# An extant changed or unreadable candidate invalidates the snapshot.
+			return 2
+		fi
+	done
+
+	dropbear_expected_exe_after=$(stat -L -c '%d:%i' "$dropbear_bin" 2>/dev/null) || return 2
+	case "$dropbear_expected_exe_after" in
+		''|*[!0-9:]*|:*|*:|*:*:*) return 2 ;;
+	esac
+	[ "$dropbear_expected_exe_after" = "$dropbear_expected_exe" ] || return 2
+	dropbear_expected_exe_path_after=$(readlink -f "$dropbear_bin" 2>/dev/null) || return 2
+	[ -n "$dropbear_expected_exe_path_after" ] || return 2
+	[ "$dropbear_expected_exe_path_after" = "$dropbear_expected_exe_path" ] || return 2
+
+	[ -n "$dropbear_scan_verified_pids" ] || return 1
+	dropbear_process_pids=$dropbear_scan_verified_pids
+	return 0
 }
 
 dropbear_wait_stopped()

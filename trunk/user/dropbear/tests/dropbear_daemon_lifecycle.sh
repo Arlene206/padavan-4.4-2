@@ -82,6 +82,8 @@ DROPBEAR_TEST_DELETED_PATH_LOOKUPS_FILE="$TEST_ROOT/dropbear-deleted-path-lookup
 printf '0\n' > "$DROPBEAR_TEST_DELETED_PATH_LOOKUPS_FILE"
 DROPBEAR_TEST_REUSE_START=
 DROPBEAR_TEST_REUSE_FINAL_START=
+DROPBEAR_TEST_SCAN_ON_EXEC=0
+DROPBEAR_TEST_SCAN_TRIGGERED="$TEST_ROOT/dropbear-scan-reuse-triggered"
 TEST_REAL_STAT=$(command -v stat) || {
 	echo "host stat utility is required for the Dropbear fixture" >&2
 	exit 1
@@ -116,6 +118,13 @@ readlink()
 }
 stat()
 {
+	if [ "$1" = "-L" ] && [ "$2" = "-c" ] && [ "$3" = "%d:%i" ] &&
+	   [ "${DROPBEAR_TEST_SCAN_ON_EXEC:-0}" = 1 ] &&
+	   [ "$4" = "$TEST_PROC_ROOT/124/exe" ] &&
+	   [ ! -e "$DROPBEAR_TEST_SCAN_TRIGGERED" ]; then
+		: > "$DROPBEAR_TEST_SCAN_TRIGGERED"
+		printf '%s (dropbear) S 1 1 1 0 -1 0 0 0 0 0 0 0 0 0 0 0 1 0 %s\n' 123 13003 > "$TEST_PROC_ROOT/123/stat"
+	fi
 	if [ "$1" = "-c" ] && [ "$2" = "%u:%h" ] && [ "$3" = "$DROPBEAR_TEST_KEY_PATH" ]; then
 		[ "$DROPBEAR_TEST_KEY_STAT_FAIL" -eq 0 ] || return 74
 		if [ -n "$DROPBEAR_TEST_KEY_METADATA" ]; then
@@ -291,6 +300,8 @@ make_proc() {
 reset_state() {
   rm -rf "$TEST_PROC_ROOT"/*
   : > "$TEST_SIGNALS"
+  rm -f "$DROPBEAR_TEST_SCAN_TRIGGERED"
+  DROPBEAR_TEST_SCAN_ON_EXEC=0
   TEST_TERM_STUCK=0
   TEST_SIGNAL_FAILURE=0
 }
@@ -335,6 +346,25 @@ case "$(cat "$TEST_PROC_ROOT/701/stat")" in
 esac
 DROPBEAR_TEST_REUSE_PID=
 echo "Dropbear process metadata remains bound to one PID generation: PASS"
+
+# Recycle an earlier accepted PID while a later process executable is read.
+# The completed inventory must reject the mixed-generation snapshot entirely.
+reset_state
+make_proc 123 dropbear "$TEST_BIN" 12001
+make_proc 124 dropbear "$TEST_BIN" 12002
+DROPBEAR_TEST_SCAN_ON_EXEC=1
+if dropbear_process_state; then
+	state=0
+else
+	state=$?
+fi
+[ -e "$DROPBEAR_TEST_SCAN_TRIGGERED" ] || fail "later-PID reuse injection did not run"
+[ "$state" -eq 2 ] || fail "full procfs scan accepted an earlier recycled PID (state=$state)"
+grep -F '123 (dropbear)' "$TEST_PROC_ROOT/123/stat" >/dev/null || fail "replacement process stat was not written"
+grep -E ' 13003$' "$TEST_PROC_ROOT/123/stat" >/dev/null || fail "replacement start_time was not written"
+[ -z "$dropbear_process_pids" ] || fail "UNKNOWN inventory published a partial PID list: $dropbear_process_pids"
+[ ! -s "$TEST_SIGNALS" ] || fail "process signal occurred while building an UNKNOWN snapshot"
+echo "Dropbear full procfs scan revalidates original PID generations: PASS"
 
 # An upgraded binary can replace dropbearmulti while the old daemon still
 # holds its unlinked executable inode. Procfs reports the configured path with
