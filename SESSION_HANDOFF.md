@@ -8,7 +8,7 @@
 
 ## Active task
 
-Complete the MiniUPnP stale-PID/live-executable identity fence and exact-head Actions, then continue from the next current-source inventory finding.
+Complete the MiniUPnP live-PID identity workflow compatibility follow-up and exact-head Actions, then continue from the next current-source inventory finding.
 
 Completed source slices:
 - AliyunDrive WebDAV: `c35b308288592d75de2711989f9cd02e706c9e6b`, tests through `55d6e76f88ba18c9888f1b831852658f1130bd19`.
@@ -96,13 +96,13 @@ The process scanner audit has since advanced through Redsocks and into Adbyby. T
 - Shadowsocks lifecycle #48023476713, Process inventory #48023476545 (artifact #16151352044) and AI handoff docs #48023476754 passed on exact SHA `fbadae640409371c7426858f7f7c27341f87ccc9`. Process lifecycle fail-closed umbrella #48023476637 remained in progress through the `SCUT, vlmcsd, iperf3, mentohust, ttyd, OpenSSH and Dropbear lifecycle status propagation` step at last poll.
 - XY-C1 Firmware Validation #48023476664 remained in progress during the cross-build/ccache setup at last poll; no TRX or firmware L3 pass is claimed.
 - Shared package-client PID-reuse/execve pattern fallback: corrected SHA `0ce32c3e7cca692470a3085b5b8244d2ef1355ee`; Process inventory #48025052760 (artifact #16151432423), Process lifecycle umbrella #48025053153 and AI docs #48025052792 passed. XY-C1 #48025052587 remained in progress at last poll.
-- MiniUPnP PID-file stale-live-PID identity test/checker and the exact-head `miniupnpd-config-stability` workflow are pending for the current source/test/checker/docs commit at creation. No local native test, MIPS firmware build or physical-router validation is claimed.
+- MiniUPnP SHA `94e8c94d2cbc7642fb3e4de4fc466d9b7abd2b14`: policy C test step #48027386884/step 6 PASS and the new `check_miniupnpd_pidfile_identity.py` step 7 PASS. The encompassing workflow failed at its later inline contract step solely because the test output marker changed; source and C test compiled/run successfully. Follow-up restores the existing marker and needs a fresh exact-head workflow run. Inventory #48027386826 PASS (artifact #16152772526); AI docs #48027386868 and workflow size guard #48027386835 PASS. No local native test, MIPS firmware build or physical-router validation is claimed.
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and inspect the exact-head MiniUPnP config/pidfile workflow, stale-live-PID regression and static integration checker; fix any failure on that SHA.
-2. If the MiniUPnP slice passes, inspect the freshest exact-source inventory artifact and select the next concrete uncovered defect; do not infer defects from lexical hits alone.
-3. Recheck XY-C1 #48025052587 for its final Build/TRX/artifact state. Preserve the frozen backup and do not claim local, firmware image or physical-router validation that was not performed.
+1. Inspect exact-head MiniUPnP workflow for the test-marker compatibility follow-up; verify the PID policy C test, standalone checker and integrated inline contract all pass.
+2. If MiniUPnP passes, inspect exact-source process inventory artifact #16152772526 (source SHA `94e8c94d2cbc7642fb3e4de4fc466d9b7abd2b14`) for the next concrete uncovered lifecycle risk.
+3. Recheck XY-C1 Firmware Validation #48027386946 and record final Build/TRX/artifact status without claiming router validation.
 
 ## Mandatory handoff checkpoint
 

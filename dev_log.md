@@ -1,3 +1,12 @@
+## 2026-12-08 — Preserve MiniUPnP PID regression marker used by integrated workflow
+
+- Exact-head CI #48027386884 compiled and ran the new PID-file policy regression and the new executable-identity checker successfully (steps 6 and 7). The later integrated source-contract step failed because an existing workflow assertion still intentionally checks the stable test output marker `miniupnpd atomic PID-file publication and full-write regression: PASS`.
+- Restored that compatibility marker; the added executable-identity assertions remain exercised by the new standalone checker and C test. No production source change.
+- Parent main: `94e8c94d2cbc7642fb3e4de4fc466d9b7abd2b14`. Inventory #48027386826 passed and produced artifact #16152772526 for the exact parent SHA; AI handoff docs #48027386868 and workflow size guard #48027386835 passed. The MiniUPnP umbrella failure is an obsolete expected-output marker, not a compiler/runtime test failure.
+- Corrected-head MiniUPnP workflow and related exact-SHA checks are pending at commit creation.
+
+---
+
 ## 2026-12-08 — Reject stale MiniUPnP PID files that alias unrelated live processes
 
 - `daemonize.c:checkforrunning()` treated every PID for which `kill(pid, 0)` succeeded as an already-running MiniUPnP instance. A stale PID file can outlive its daemon; once that PID is reused by an unrelated live process, MiniUPnP would incorrectly refuse to start.

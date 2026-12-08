@@ -400,6 +400,6 @@ main(void)
 		assert(unlink(target_path) == 0);
 	}
 	assert(rmdir(directory) == 0);
-	puts("miniupnpd PID-file publication and live-PID executable identity regression: PASS");
+	puts("miniupnpd atomic PID-file publication and full-write regression: PASS");
 	return 0;
 }
