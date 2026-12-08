@@ -418,11 +418,19 @@ for marker in ("uploaded planet contents were not published",
                "planet import published a file that differs from the pre-encoding upload snapshot",
                "planet import NVRAM does not encode the published snapshot",
                "planet import accepted an in-place upload mutation during snapshot copy",
+               "planet import accepted a torn snapshot after source content was restored",
+               "torn snapshot import changed the original upload",
+               "torn snapshot import changed the last-good planet file",
+               "torn snapshot import changed NVRAM",
+               "torn snapshot import leaked its private stage",
                "successful snapshot import deleted a same-inode upload update that arrived after the snapshot"):
     require(marker in test, f"uploaded planet import regression omits {marker}")
 require('zerotier_create_private_stage_dir "$config_path" planet' in planet_body and
         'zt_planet_source_snapshot_checksum=$(md5sum "$zt_planet_source")' in planet_import_body and
         'zt_planet_source_current_checksum=$(md5sum "$zt_planet_source")' in planet_import_body and
+        'zt_planet_stage_checksum=$(md5sum "$zt_planet_stage")' in planet_import_body and
+        'zt_planet_stage_checksum=${zt_planet_stage_checksum%% *}' in planet_import_body and
+        'if [ "$zt_planet_stage_checksum" != "$zt_planet_source_snapshot_checksum" ]; then' in planet_import_body and
         'zt_planet_tmp="$zt_planet_stage_dir/planet"' in planet_body and
         'printf \'%s\' "$1" | base64 -d > "$zt_planet_tmp"' in planet_body and
         'chmod 600 "$zt_planet_tmp"' in planet_body and
@@ -431,6 +439,13 @@ require('zerotier_create_private_stage_dir "$config_path" planet' in planet_body
         'if ! zerotier_publish_planet_base64 "$planet"; then' in start_instance_body and
         'echo "$planet" >$config_path/planet.tmp' not in start_instance_body,
         "NVRAM planet payload must be validated and privately staged before atomic publication")
+require(
+        planet_import_body.index('if ! cp "$zt_planet_source" "$zt_planet_stage"') <
+        planet_import_body.index('zt_planet_stage_checksum=$(md5sum "$zt_planet_stage")') <
+        planet_import_body.index('if ! zerotier_planet_source_snapshot_is_unchanged;') <
+        planet_import_body.index('if ! base64 "$zt_planet_stage"'),
+        "private planet snapshot must be checksum-matched before source recheck and encoding",
+)
 for marker in ("valid NVRAM planet payload was not published",
                "invalid planet payload damaged the last-good file",
                "planet symlink referent was modified",

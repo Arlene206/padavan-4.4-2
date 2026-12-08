@@ -422,6 +422,18 @@ zerotier_import_planet_file() {
 				logger -t "zerotier" "无法暂存上传的planet文件"
 				exit 1
 			fi
+			# The source can be changed and restored while cp is running. Hash
+			# the private copy itself so a torn snapshot cannot pass solely
+			# because the original pathname has returned to its prior bytes.
+			zt_planet_stage_checksum=$(md5sum "$zt_planet_stage") || {
+				logger -t "zerotier" "无法校验planet私有快照"
+				exit 1
+			}
+			zt_planet_stage_checksum=${zt_planet_stage_checksum%% *}
+			if [ "$zt_planet_stage_checksum" != "$zt_planet_source_snapshot_checksum" ]; then
+				logger -t "zerotier" "planet私有快照与上传源初始内容不一致，拒绝发布"
+				exit 1
+			fi
 			# Detect same-inode writes while cp is constructing the private
 			# snapshot; a torn or ambiguous copy must never be published.
 			if ! zerotier_planet_source_snapshot_is_unchanged; then

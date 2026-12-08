@@ -1817,6 +1817,36 @@ unset -f cp
 set -- "$TEST_CONFIG"/.planet-import.*
 [ ! -e "$1" ] || fail "in-place copy mutation leaked the private import stage"
 
+# A torn cp snapshot must be rejected even if the same-inode upload is
+# restored to its original bytes before the source post-copy checksum.
+printf 'prior-torn-copy-planet\n' > "$TEST_CONFIG/planet"
+printf 'prior-torn-copy-nvram' > "$TEST_NVRAM_PLANET_STATE"
+printf '%s' 'upload-content-v1' > "$TEST_TMP/planet-upload-torn-copy"
+TEST_PLANET_TORN_COPY="$TEST_TMP/planet-upload-torn-copy"
+cp() {
+	/bin/cp "$@" || return $?
+	if [ -n "${TEST_PLANET_TORN_COPY:-}" ]; then
+		# Simulate a copy that observed transient same-inode content. Restore
+		# the source before returning so a source-only before/after hash passes.
+		printf '%s' 'upload-content-v2' > "$2"
+		printf '%s' 'upload-content-v1' > "$1"
+		TEST_PLANET_TORN_COPY=""
+	fi
+}
+if zerotier_import_planet_file "$TEST_TMP/planet-upload-torn-copy"; then
+	fail "planet import accepted a torn snapshot after source content was restored"
+fi
+unset -f cp
+TEST_PLANET_TORN_COPY=""
+[ "$(cat "$TEST_TMP/planet-upload-torn-copy")" = "upload-content-v1" ] ||
+	fail "torn snapshot import changed the original upload"
+[ "$(cat "$TEST_CONFIG/planet")" = "prior-torn-copy-planet" ] ||
+	fail "torn snapshot import changed the last-good planet file"
+[ "$(cat "$TEST_NVRAM_PLANET_STATE")" = "prior-torn-copy-nvram" ] ||
+	fail "torn snapshot import changed NVRAM"
+set -- "$TEST_CONFIG"/.planet-import.*
+[ ! -e "$1" ] || fail "torn snapshot import leaked its private stage"
+
 # A concurrent upload replacement after the private snapshot is created must
 # not split the disk file from the Base64 value persisted in NVRAM.
 printf 'snapshot-before-mutation\n' > "$TEST_TMP/planet-upload-race"

@@ -1,3 +1,12 @@
+## 2026-12-08 — Verify ZeroTier planet snapshot bytes before publication
+
+- Parent main: `328d0c3165cc74977b7aedae4fc2c8f2bc2eb6d7`. `zerotier_import_planet_file()` captured an MD5 digest for the uploaded file and checked that the source pathname still matched after `cp`, but did not hash the private `planet.new` file. A same-inode writer could transiently change the source during the copy and restore the original bytes before the post-copy source check; the private copy could then contain torn bytes while the original source digest appeared unchanged.
+- Added a digest check of the private stage against the initial source digest immediately after `cp` and before Base64 encoding or publication. A missing/unreadable stage or any byte mismatch aborts through the existing rollback/cleanup path.
+- Added a caller regression that deterministically substitutes a same-length torn stage while restoring the source inode and bytes before the source post-copy check. It requires the import to fail, preserve the original upload, last-good planet file and NVRAM value, and remove the private stage. Extended the lifecycle source checker to pin both the digest comparison and its ordering before encoding.
+- ZeroTier lifecycle and XY-C1 actions are triggered by these package paths; exact-head shell/contract and Build/TRX/artifact results are pending at commit creation. No local full shell suite or firmware build is claimed; physical-router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-08 — Preserve USB config newline semantics after NUL-safe read
 
 - Parent main: `92df6125324f769f090ece66007bd7eed8329c1a`. Its exact-head USB regression #48006772207 failed at the new NUL-line alignment assertion. The byte-counted reader had correctly rejected and consumed the embedded-NUL physical line, but it also stripped every ordinary LF; the existing `ReadParseParam()` consumer and the regression expect short lines to retain the newline as `fgets()` did.
