@@ -168,6 +168,7 @@ static void
 test_pidfile_owned_file_and_inode_cleanup(void)
 {
     char path[] = "/tmp/xl2tpd-owned-XXXXXX";
+    char replacement_path[] = "/tmp/xl2tpd-replacement-XXXXXX";
     struct stat original_status;
     struct stat replacement_status;
     int fd;
@@ -181,12 +182,18 @@ test_pidfile_owned_file_and_inode_cleanup(void)
     assert(fstat(fd, &original_status) == 0);
     assert(close(fd) == 0);
 
-    assert(unlink(path) == 0);
-    fd = open(path, O_WRONLY | O_CREAT | O_EXCL, 0600);
+    /*
+     * Keep both inodes allocated until the atomic rename so the filesystem
+     * cannot immediately recycle the original inode for the replacement.
+     */
+    fd = mkstemp(replacement_path);
     assert(fd >= 0);
-    assert(write(fd, "replacement\n", 12) == 12);
+    assert(write(fd, "replacement\\n", 12) == 12);
     assert(fstat(fd, &replacement_status) == 0);
     assert(close(fd) == 0);
+    assert(original_status.st_dev != replacement_status.st_dev ||
+           original_status.st_ino != replacement_status.st_ino);
+    assert(rename(replacement_path, path) == 0);
 
     assert(xl2tpd_pidfile_unlink_if_same(path, original_status.st_dev,
                                         original_status.st_ino) == 0);

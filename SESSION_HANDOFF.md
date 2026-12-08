@@ -278,15 +278,7 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 Recover once, then continue the same authorized engineering task across conversations. Use one atomic main commit per logical slice: create all blobs, one complete tree and one commit, then update main with a non-forced expected-SHA compare-and-swap. Inspect exact-head Actions, continue independent tasks while checks are pending, and finish a safe slice before context exhaustion. Before context exhaustion, leave an accurate first action and verification record. Do not ask the user what to do next.
 ## Exact first action for the next GPT
 
-1. Fetch live `main`, then inspect exact-head LPRng SIGCHLD Actions. The immediate task is to confirm the repaired GNU89 compile, all policy runtime assertions, and `check_lprng_sigchld.py`; investigate any new failure by its exact job log.
-2. Poll XY-C1 and inventory/process lifecycle workflows for the current exact SHA. Treat XY-C1 as L3 only after the build and TRX/output verification step both succeed. L4 remains unverified without hardware testing.
-3. Continue only with active process/lifecycle code. Do not revisit the disabled `#ifdef REMOVE` paths or repeat an unchanged lexical inventory scan.
-4. Preserve the frozen backup. Use one complete Git tree/commit per logical slice and a non-forced expected-SHA ref update to `main`.
-
-## Mandatory handoff checkpoint
-
-Inspect live repository state and exact-head Actions at session start. If the current handoff already matches the repository, do not create a no-op documentation commit.
-
-# Cross-session execution mandate
-
-Recover once, then continue the same authorized engineering task across conversations. Use one atomic main commit per logical slice, inspect exact-head Actions, continue independent tasks while checks are pending, and leave a precise first action before context exhaustion. Do not ask the user what to do next.
+1. Fetch live `main`, then inspect exact-head xl2tpd PID-file regression. Confirm GNU89 compile, all runtime assertions (especially deterministic inode replacement), and the production integration contract pass; diagnose failures from the exact job log.
+2. Then resume the queued LPRng SIGCHLD regression review: verify the policy/runtime assertions and `scripts/check_lprng_sigchld.py` on the applicable exact SHA. Continue only with active process/lifecycle code.
+3. Poll process inventory and NVRAM checks for the current exact SHA; keep XY-C1 at NOT VERIFIED unless Build, TRX verification, and artifact upload all pass on one SHA. Physical-router L4 remains NOT VERIFIED.
+4. Preserve frozen backup `backup/pre-plugin-overhaul-2026-11-14`; use one complete Git tree/commit per logical slice and a non-forced expected-SHA update to `main`.

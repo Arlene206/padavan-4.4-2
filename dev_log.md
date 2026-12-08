@@ -1,3 +1,12 @@
+## 2026-12-08 — Make xl2tpd inode replacement regression deterministic
+
+- Parent main: 94579e0ca939f5726c12c7216180062145a81988.
+- Exact-head xl2tpd workflow #48137341108 passed GNU89/ASan/UBSan compilation but the inode-cleanup runtime test failed: the test unlinked its original temporary file before creating a replacement, allowing the filesystem to reuse the freed inode. The test incorrectly assumed that a later-created pathname occupant must have a distinct inode.
+- Keep both temporary files allocated concurrently, record both identities, and atomically rename the replacement over the original path. The regression now deterministically verifies that cleanup leaves a different inode untouched and only deletes the exact requested inode.
+- Test-only correction; exact-head Actions pending. No L3/L4 validation.
+
+---
+
 ## 2026-12-08 — Serialize xl2tpd startup and publish PID files safely
 
 - Parent main: 04c3709f233fed3dddc7b61c57072b45556949d5.
