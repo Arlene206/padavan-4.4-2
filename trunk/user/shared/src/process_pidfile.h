@@ -3,6 +3,7 @@
 
 #include <errno.h>
 #include <stddef.h>
+#include <sys/stat.h>
 #include <sys/types.h>
 #include "process_inventory.h"
 
@@ -36,6 +37,34 @@ process_pidfile_signal_dispatch(pid_t pid, int sig, int process_group,
 	}
 	return process_group ? group_fn(pid, sig, context) :
 		process_fn(pid, sig, context);
+}
+
+/*
+ * Validate that the pathname still names the same protected regular file
+ * whose descriptor was read. This closes the open/read versus rename window
+ * before a PID record can become an authority for signal delivery.
+ */
+static inline int
+process_pidfile_fd_path_matches(const struct stat *opened,
+                                const struct stat *path_status)
+{
+	if (!opened || !path_status) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (!S_ISREG(path_status->st_mode) ||
+	    opened->st_dev != path_status->st_dev ||
+	    opened->st_ino != path_status->st_ino) {
+		errno = ESTALE;
+		return -1;
+	}
+	if (path_status->st_uid != 0 || path_status->st_nlink != 1 ||
+	    (path_status->st_mode & 022) != 0) {
+		errno = EPERM;
+		return -1;
+	}
+	errno = 0;
+	return 0;
 }
 
 static inline int

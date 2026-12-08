@@ -972,9 +972,23 @@ assert "process_pidfile.o" in shared_makefile
 assert "process_pidfile_parse_record" in pidfile_source
 assert "process_identity_validate(process_name, &snapshot.items[i])" in pidfile_source
 assert "process_inventory_scan(process_name, &snapshot)" in pidfile_source
+pidfile_read_body = c_function_body(pidfile_source, "process_pidfile_read(")
+pidfile_read_compact = " ".join(pidfile_read_body.split())
+assert "lstat(path, &path_status)" in pidfile_read_compact
+assert "process_pidfile_fd_path_matches(&st, &path_status)" in pidfile_read_compact
+assert pidfile_read_compact.index("lstat(path, &path_status)") < pidfile_read_compact.index("close(fd)") < pidfile_read_compact.index("process_pidfile_parse_record")
+assert "process_pidfile_fd_path_matches" in pidfile_header
+assert "opened->st_dev != path_status->st_dev" in pidfile_header
+assert "opened->st_ino != path_status->st_ino" in pidfile_header
+assert "ESTALE" in pidfile_header and "EPERM" in pidfile_header
 pidfile_read_identity_body = c_function_body(
     pidfile_source, "process_pidfile_read_identity("
 )
+pidfile_read_identity_compact = " ".join(pidfile_read_identity_body.split())
+assert "process_pidfile_read(path, &current_pid, &current_start_time)" in pidfile_read_identity_compact
+assert "process_pidfile_target_matches(pid, start_time, current_pid, current_start_time)" in pidfile_read_identity_compact
+assert pidfile_read_identity_compact.index("process_identity_validate") < pidfile_read_identity_compact.index("process_pidfile_read(path, &current_pid") < pidfile_read_identity_compact.index("*identity = snapshot.items[i]")
+assert "process_pidfile_fd_path_identity_policy" in (root / "trunk/user/shared/src/tests/process_pidfile.c").read_text()
 pidfile_signal_body = c_function_body(pidfile_source, "process_pidfile_signal_identity_target(")
 pidfile_signal_body_compact = " ".join(pidfile_signal_body.split())
 assert "process_pidfile_read(pidfile_path, &current_pid, &current_start_time)" in pidfile_signal_body_compact

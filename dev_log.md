@@ -1,3 +1,11 @@
+## 2026-12-08 — Bind PID-file records to the current pathname
+
+- Parent main: d851e008e3a4241a27f3e772f7ecd2e447c9d96d. process_pidfile_read() opened with O_NOFOLLOW and verified root ownership, regular type, single-link and non-writable metadata through fstat(), but it never verified that the configured path still named the same inode after reading. A concurrent rename could therefore make a detached descriptor's record authoritative. process_pidfile_read_identity() also did not reread the path after procfs generation validation.
+- Added process_pidfile_fd_path_matches() and an lstat postcondition while the descriptor remains open; only the same protected regular inode may be parsed. After procfs identity validation, reread the path and require the same PID/start-time before publishing identity; disappearance in that interval returns UNKNOWN/EAGAIN, other errors remain fail-closed.
+- Added pure policy regressions for inode match/replacement, symlink, ownership, link count, write mode and invalid pointers. Updated integration checker for lstat/close/parse and post-procfs revalidation order. Exact-head Actions pending; no L3/L4 claim.
+
+---
+
 ## 2026-12-08 — Revalidate PID-file authority before direct signal dispatch
 
 - Parent main: 2ecf0c4d3e668f15191699d47de400ca02b89a67. Shared process_pidfile_signal() and process_pidfile_signal_group() were called directly by udhcpc, detect_link, rstats, watchdog, LPRng and HTTPD. The path was read once, procfs was then scanned and the exact PID/start-time validated, but the configured path was not read again before kill()/killpg(). Replacing the PID file during the procfs scan could therefore signal an old process no longer selected by the current path.

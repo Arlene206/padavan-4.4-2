@@ -2,25 +2,26 @@
 
 ## Current repository state
 
-- Live main entering the shared PID-file signal revalidation: 2ecf0c4d3e668f15191699d47de400ca02b89a67; frozen backup backup/pre-plugin-overhaul-2026-11-14 remains immutable at 72f4f157a084f8184b9597ca5bf334b8080e5807.
-- Service lifecycle PID-file targets now re-read the configured path and compare complete process identity before each TERM/KILL/notification. If the old selected process remains alive after path drift, the policy returns UNKNOWN/EAGAIN rather than allowing a false STOPPED result. Exact-head Process lifecycle run for the prior intermediate SHA is still validating; this refinement is tested in the new SHA.
-- Process PID-file APIs are also used directly by udhcpc, detect_link, rstats, watchdog, LPRng and HTTPD. Their shared signal helper previously read the PID file once, scanned procfs and then dispatched a signal without rereading the path. A replacement during the procfs scan could still signal the detached process even though it was no longer selected by the PID-file path.
-- This slice re-reads the path immediately after exact procfs identity validation and directly before signal dispatch; it requires PID and start-time to remain identical. The public identity-only API has no path argument and retains its existing behavior.
-- Exact-head XY-C1 #48159757580 for 2ecf0c4 is in progress; the duplicate Samba workflow trigger was removed in 4007bf5. Require Build/TRX/artifact on one SHA before L3.
+- Live main entering the PID-file open/read pathname-identity correction: d851e008e3a4241a27f3e772f7ecd2e447c9d96d; frozen backup backup/pre-plugin-overhaul-2026-11-14 remains immutable at 72f4f157a084f8184b9597ca5bf334b8080e5807.
+- Exact-head inventory for d851e008: Process lifecycle inventory #48160183200 PASS; AI handoff #48160183159 PASS; 802.1x #48160182846, MiniUPnP UDP #48160182974, VPN #48160182910, watchdog #48160182998, LLTD #48160183034, AP/router #48160182941, detect_link #48160183088, select #48160183024, NFQUEUE #48160182872 and HTTPD #48160183020 PASS. Process lifecycle umbrella #48160182985, XY-C1 #48160182785 and NVRAM #48160182906 remained in progress at last poll. XY-C1 Build/TRX/artifact still not verified.
+- Previous fixes: PPTPD PID-file publication postcondition aa894ae7 PASS for dedicated PoPToP, process inventory and AI handoff; storage helper scope correction c0553ed with duplicated XY-C1 trigger removed by 4007bf5; lifecycle PID-file target revalidation 2ecf0c4; direct path-based PID-file signal revalidation d851e008.
+- New review found process_pidfile_read() validated the opened descriptor metadata but never proved the configured path still named that inode after the read. A rename during the read could make a detached inode authoritative. process_pidfile_read_identity() also did not re-read after the procfs scan, leaving a separate replacement window.
+- This slice pins the descriptor through an lstat identity check and validates that the path still names the same protected regular inode before parsing. It also re-reads the PID-file after process generation validation before publishing identity.
 - Physical-router L4 remains NOT VERIFIED.
 
-## Active task — Close the PID-file-to-signal path replacement window
+## Active task — Bind every accepted PID record to its current path
 
-- Base main: 2ecf0c4d3e668f15191699d47de400ca02b89a67; resulting checkpoint: THIS COMMIT.
-- Path-based process_pidfile_signal()/signal_group() now re-read the configured PID file after procfs generation validation and before dispatch. Any missing/unreadable file propagates failure; a changed PID or start-time returns EAGAIN and no signal is delivered.
-- The record comparison is a small inline policy with regression coverage for stable, changed-PID, changed-generation and invalid identities. The integration checker pins the re-read after process validation and before the dispatch call.
-- Next: inspect exact-head Process lifecycle, AI handoff and XY-C1 Actions for THIS COMMIT; fix any failures. Do not claim L3 until same-SHA Build, TRX and artifact upload all pass.
+- Base main: d851e008e3a4241a27f3e772f7ecd2e447c9d96d; resulting checkpoint: THIS COMMIT.
+- Added a pure process_pidfile_fd_path_matches() policy: the path must still be a regular file with the same device/inode as the opened descriptor, root-owned, single-link and not group/world writable. The reader performs lstat while the descriptor is still pinned, then closes and parses.
+- process_pidfile_read_identity() now rereads the path after procfs identity validation and checks PID/start-time again. Disappearance during the scan is UNKNOWN/EAGAIN because the original process was just confirmed running; read errors and changed records fail closed.
+- Tests cover matching inode, replacement inode, symlink mode, wrong owner, multiple links, writable mode and invalid helper input. Source checker pins lstat-before-close-before-parse and the post-procfs reread.
+- Next: inspect exact-head Process lifecycle, XY-C1, AI handoff and workflow-size Actions for THIS COMMIT; fix first causal failure. L3 requires same-SHA Build, TRX and artifact upload all PASS.
 - No L3/L4 claim; physical-router L4 NOT VERIFIED.
 
 ## Verification boundary
 
-- 2ecf0c4d3e668f15191699d47de400ca02b89a67: Process lifecycle and XY-C1 runs are pending/in progress at last poll; the service-lifecycle PID-file revalidation change has not yet been confirmed on exact SHA.
-- Path-based direct PID-file signal revalidation and unit regression are new in THIS COMMIT; exact-head Actions pending.
+- d851e008e3a4241a27f3e772f7ecd2e447c9d96d: Process inventory #48160183200 and AI handoff #48160183159 PASS; numerous narrower source checks PASS. Process lifecycle #48160182985, XY-C1 #48160182785 and NVRAM #48160182906 were in progress at last poll.
+- The descriptor/path identity postcondition and post-procfs PID-file reread are new in THIS COMMIT; exact-head checks pending.
 - No firmware L3 or physical-router L4 claim.
 
 ## Current BusyBox pkill generation-fence checker correction

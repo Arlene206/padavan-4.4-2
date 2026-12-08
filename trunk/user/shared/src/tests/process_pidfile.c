@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <signal.h>
 #include <string.h>
+#include <sys/stat.h>
 #include "process_pidfile.h"
 #include "process_io_retry_policy.h"
 
@@ -278,6 +279,57 @@ test_process_pidfile_signal_dispatch_preserves_target_type(void)
 }
 
 static void
+test_process_pidfile_fd_path_identity_policy(void)
+{
+	struct stat opened, path_status;
+
+	memset(&opened, 0, sizeof(opened));
+	memset(&path_status, 0, sizeof(path_status));
+	opened.st_mode = S_IFREG | 0644;
+	opened.st_uid = 0;
+	opened.st_nlink = 1;
+	opened.st_dev = 7;
+	opened.st_ino = 99;
+	path_status = opened;
+	errno = EBUSY;
+	assert(process_pidfile_fd_path_matches(&opened, &path_status) == 0);
+	assert(errno == 0);
+
+	path_status.st_ino++;
+	errno = 0;
+	assert(process_pidfile_fd_path_matches(&opened, &path_status) == -1);
+	assert(errno == ESTALE);
+	path_status = opened;
+
+	path_status.st_mode = S_IFLNK | 0777;
+	errno = 0;
+	assert(process_pidfile_fd_path_matches(&opened, &path_status) == -1);
+	assert(errno == ESTALE);
+	path_status = opened;
+
+	path_status.st_uid = 1000;
+	errno = 0;
+	assert(process_pidfile_fd_path_matches(&opened, &path_status) == -1);
+	assert(errno == EPERM);
+	path_status = opened;
+
+	path_status.st_nlink = 2;
+	errno = 0;
+	assert(process_pidfile_fd_path_matches(&opened, &path_status) == -1);
+	assert(errno == EPERM);
+	path_status = opened;
+
+	path_status.st_mode |= 0020;
+	errno = 0;
+	assert(process_pidfile_fd_path_matches(&opened, &path_status) == -1);
+	assert(errno == EPERM);
+
+	errno = 0;
+	assert(process_pidfile_fd_path_matches(NULL, &path_status) == -1);
+	assert(errno == EINVAL);
+}
+
+static void
 test_process_pidfile_path_revalidation(void)
 {
 	errno = 0;
@@ -329,6 +381,7 @@ test_process_pidfile_identity_signal_rejects_invalid_generation(void)
 
 int main(void)
 {
+	test_process_pidfile_fd_path_identity_policy();
 	test_process_pidfile_path_revalidation();
 	test_process_pidfile_identity_signal_rejects_invalid_generation();
 	test_process_pidfile_signal_dispatch_preserves_target_type();

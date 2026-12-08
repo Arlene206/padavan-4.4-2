@@ -147,7 +147,7 @@ process_pidfile_read(const char *path, pid_t *pid,
 		     unsigned long long *start_time)
 {
 	char buffer[PROCESS_PIDFILE_RECORD_SIZE];
-	struct stat st;
+	struct stat st, path_status;
 	int fd, saved_errno;
 	size_t used = 0;
 	ssize_t count;
@@ -175,6 +175,23 @@ process_pidfile_read(const char *path, pid_t *pid,
 		if (count == 0)
 			break;
 		used += (size_t)count;
+	}
+	/*
+	 * Keep the descriptor pinned until the pathname has been checked. A
+	 * concurrent rename/unlink must not let a detached PID-file inode be
+	 * accepted as the current signal authority.
+	 */
+	if (lstat(path, &path_status) != 0) {
+		saved_errno = errno > 0 ? errno : EIO;
+		(void)close(fd);
+		errno = saved_errno;
+		return -1;
+	}
+	if (process_pidfile_fd_path_matches(&st, &path_status) != 0) {
+		saved_errno = errno > 0 ? errno : EIO;
+		(void)close(fd);
+		errno = saved_errno;
+		return -1;
 	}
 	if (close(fd) < 0)
 		return -1;
@@ -238,6 +255,31 @@ process_pidfile_read_identity(const char *path, const char *process_name,
 			errno = saved_errno;
 			return state == PROCESS_PRESENCE_ABSENT ? PROCESS_PRESENCE_ABSENT :
 				PROCESS_PRESENCE_UNKNOWN;
+		}
+		/*
+		 * Procfs validation may overlap an atomic PID-file replacement.
+		 * Re-read the authority after validating the process generation so
+		 * callers never publish an identity selected by a stale pathname.
+		 */
+		{
+			pid_t current_pid;
+			unsigned long long current_start_time;
+
+			if (process_pidfile_read(path, &current_pid,
+						 &current_start_time) != 0) {
+				saved_errno = errno > 0 ? errno : EIO;
+				process_snapshot_release(&snapshot);
+				errno = saved_errno == ENOENT ? EAGAIN : saved_errno;
+				return PROCESS_PRESENCE_UNKNOWN;
+			}
+			if (process_pidfile_target_matches(
+				    pid, start_time, current_pid,
+				    current_start_time) != 0) {
+				saved_errno = errno > 0 ? errno : EIO;
+				process_snapshot_release(&snapshot);
+				errno = saved_errno;
+				return PROCESS_PRESENCE_UNKNOWN;
+			}
 		}
 		*identity = snapshot.items[i];
 		process_snapshot_release(&snapshot);
