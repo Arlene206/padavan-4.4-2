@@ -214,6 +214,23 @@ int os_init(int foreground, char *runas) {
             errno = saved_errno;
             return FALSE;
         }
+        /*
+         * Recheck after close as well as after write. The pathname can be
+         * replaced in the interval between the first check and descriptor
+         * close; do not report daemon startup success for a detached inode.
+         */
+        if (firefly_pidfile_path_is_same(pidfile_cleanup_path,
+                                         &pidfile_stat) != 1) {
+            saved_errno = errno ? errno : ESTALE;
+            if (saved_errno == ENOENT)
+                saved_errno = ESTALE;
+            _os_rollback_pidfile(pidfile_cleanup_path, &pidfile_stat,
+                                 saved_errno);
+            DPRINTF(E_LOG,L_MAIN,"Pidfile path changed after close (%s): %s\n",
+                    pidfile_cleanup_path,strerror(saved_errno));
+            errno = saved_errno;
+            return FALSE;
+        }
         DPRINTF(E_DBG,L_MAIN,"Pid: %ld\n",(long)getpid());
     }
 

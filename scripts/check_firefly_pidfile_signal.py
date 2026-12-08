@@ -88,11 +88,18 @@ assert "O_WRONLY | O_CREAT | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC" in init
 assert "O_TRUNC" not in init
 assert "firefly_pidfile_fd_is_safe_with_stat(" in init
 assert "realpath(_os_pidfile, pidfile_cleanup_path)" in init
-assert init.count("firefly_pidfile_path_is_same(pidfile_cleanup_path,") == 2
+assert init.count("firefly_pidfile_path_is_same(pidfile_cleanup_path,") == 3
 assert "pidfile_identity_valid = 1;" in init
 assert init.index("firefly_pidfile_fd_is_safe_with_stat(") < init.index("realpath(_os_pidfile") < init.index("_os_daemon_start()") < init.index("ftruncate(pid_fd, 0)")
-path_recheck = init.rindex("firefly_pidfile_path_is_same(pidfile_cleanup_path,")
-assert init.index("firefly_pidfile_write_record(") < path_recheck < init.index("if (close(pid_fd) != 0)")
+write_pos = init.index("firefly_pidfile_write_record(")
+pre_close_path_check = init.index("firefly_pidfile_path_is_same(pidfile_cleanup_path,", write_pos)
+close_pos = init.index("if (close(pid_fd) != 0)", pre_close_path_check)
+post_close_path_check = init.index("firefly_pidfile_path_is_same(pidfile_cleanup_path,", close_pos)
+drop_privs_pos = init.index("if(os_drop_privs(runas))")
+assert write_pos < pre_close_path_check < close_pos < post_close_path_check < drop_privs_pos
+post_close_check = init[post_close_path_check:drop_privs_pos]
+assert "_os_rollback_pidfile(pidfile_cleanup_path, &pidfile_stat" in post_close_check
+assert "errno = saved_errno" in post_close_check
 assert "if (_os_daemon_start() != 0)" in init
 assert "firefly_pidfile_write_record(pid_fd, pidbuf, (size_t)pid_length)" in init
 assert "write(pid_fd, pidbuf" not in init
@@ -101,7 +108,7 @@ assert "FIREFLY_PIDFILE_WRITE_MAX_INTERRUPTS 8U" in POLICY
 assert "firefly_pidfile_write_record_with(" in POLICY
 assert "fprintf(pid_fp" not in init and "fdopen(pid_fd" not in init
 assert "if(os_drop_privs(runas))" in init and init.count("return FALSE;") >= 5
-assert init.count("_os_rollback_pidfile(pidfile_cleanup_path, &pidfile_stat,") == 5
+assert init.count("_os_rollback_pidfile(pidfile_cleanup_path, &pidfile_stat,") == 6
 drop_start = init.index("if(os_drop_privs(runas))")
 assert init.index("if (pidfile_identity_valid)", drop_start) < init.index("_os_rollback_pidfile(", drop_start) < init.index("return FALSE;", drop_start)
 

@@ -2,28 +2,26 @@
 
 ## Current repository state
 
-- Live main entering PID-file stale-snapshot confirmation: a8a0f99d587ba2560f2ef6267b479457125d79bd; frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains untouched at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- PID-file read/write hardening is on main: read validates opened descriptor against lstat path while fd stays pinned; identity read rechecks PID/start-time after procfs validation; writer validates the new inode after rename; full 64-byte reads probe one more byte and reject oversized suffixes.
-- Checker-only follow-up `a8a0f99d587ba2560f2ef6267b479457125d79bd` normalized whitespace for PID-file call assertions after Process lifecycle #48162371419 failed at the final checker step only. Exact-head Process lifecycle #48163236755 was running after the checker fix; AI handoff #48163236667, LLTD #48163236794, NFQUEUE #48163236836, 802.1x #48163236716, MiniUPnP UDP #48163236813 and select #48163236765 passed. HTTPD #48163236753 was running.
-- XY-C1 #48162371139 on product source `99ff2ac` was still building at last inspection, before TRX verification and artifact upload. The next main push may cancel this run; do not claim L3.
-- Review found a stale-snapshot gap: when procfs scanning found no matching PID, a changed start-time, or an identity-validation ABSENT result, `process_pidfile_read_identity()` returned ABSENT without re-reading the authority file. A PID-file replacement during the scan could select a new daemon generation that callers never see. This slice makes ABSENT conditional on a second successful read of the same PID/start-time.
+- Live main before Firefly PID-file post-close verification: d80376ab7777f6e00ff68a33aa4190046061313f; frozen backup backup/pre-plugin-overhaul-2026-11-14 stays immutable at 72f4f157a084f8184b9597ca5bf334b8080e5807.
+- Shared process PID-file code now validates read-side inode/path identity, post-procfs authority stability before RUNNING/ABSENT, writer post-rename inode identity, and rejects a full-buffer record with trailing bytes. The stale-snapshot ABSENT confirmation and whitespace-insensitive checker were committed in d80376ab7777f6e00ff68a33aa4190046061313f.
+- Exact-head d803 Process lifecycle run #48163607497 was cancelled before completion; inventory #48163607514 PASS; HTTPD #48163607451 PASS; VPN #48163607389 PASS. XY-C1 #48163607687 was still at Build step 47 when last checked; no TRX/artifact yet.
+- Review of Firefly os_init() found it checked the PID-file path after writing but before closing the descriptor, then proceeded to drop privileges and return success without a post-close path check. A replacement between the pre-close check and close could leave Firefly running with a detached PID-file inode. The existing safe rollback helper removes only the original inode.
+- This slice adds a post-close check before privilege drop and identity-fenced rollback if the canonical PID-file path no longer names the original file. The checker requires the sequence write -> pre-close check -> close -> post-close check -> privilege drop.
 - Physical-router L4 remains NOT VERIFIED.
 
-## Active task — Confirm unchanged PID-file authority before returning ABSENT
+## Active task — Verify Firefly PID-file path after close
 
-- Base main: a8a0f99d587ba2560f2ef6267b479457125d79bd; resulting checkpoint: THIS COMMIT.
-- Added `process_pidfile_stale_snapshot_result()`: an unchanged second PID/start-time returns ABSENT/ESRCH; changed PID/start-time returns UNKNOWN/EAGAIN; ENOENT during recheck maps to UNKNOWN/EAGAIN; other read errors remain UNKNOWN with their errno.
-- Applied the confirmation to start-time mismatch, process-identity ABSENT, and no-matching-PID branches after procfs scanning. UNKNOWN scan/validation errors are preserved.
-- Added GNU89-friendly policy regression coverage for unchanged authority, changed PID, changed start-time, ENOENT, EACCES, and missing errno. The source checker requires all three ABSENT branches to re-read the configured path and use the policy.
-- Next: inspect exact-head Process lifecycle, inventory, AI handoff, and XY-C1 Actions for THIS COMMIT. Require PID-file tests and integration contracts to PASS. No L3 without same-SHA firmware Build, TRX verification, and artifact upload.
+- Base main: d80376ab7777f6e00ff68a33aa4190046061313f; resulting checkpoint: THIS COMMIT.
+- After successfully closing the descriptor, os_init() now revalidates the canonical path against captured device/inode/owner/link metadata. Missing/replaced/unsafe paths fail startup; _os_rollback_pidfile() removes only the same original inode and never removes a replacement.
+- Existing Firefly PID-file policy tests exercise same-inode and replacement cleanup. Source checker also asserts rollback and errno propagation on the new post-close failure path.
+- Next: inspect exact-head Firefly PID-file, Process lifecycle and XY-C1 Actions for THIS COMMIT. Check the PID-file regressions and require Build/TRX/artifact to finish on the same SHA before any L3 claim.
 - Physical-router L4 NOT VERIFIED.
 
 ## Verification boundary
 
-- `99ff2acea5042b29c28110ea203610572560f0bb`: Process lifecycle #48162371419 FAILED only on checker call-formatting at line 1009; PID-file regressions and preceding tests passed. XY-C1 #48162371139 was building, TRX/artifact pending.
-- `a8a0f99d587ba2560f2ef6267b479457125d79bd`: checker whitespace normalization; exact Process lifecycle #48163236755 pending at last poll. Several narrower workflows passed as listed above.
-- This commit adds post-scan authority confirmation before ABSENT; exact-head Actions pending.
-- No L3 or physical-router L4 claim.
+- d80376ab7777f6e00ff68a33aa4190046061313f: Process lifecycle #48163607497 cancelled before completion; Process inventory #48163607514, HTTPD #48163607451 and VPN #48163607389 PASS. XY-C1 #48163607687 was building; TRX/artifact pending.
+- Firefly's previous path validation was pre-close only; THIS COMMIT adds a post-close recheck and rollback.
+- No firmware L3 or physical-router L4 claim.
 
 ## Current BusyBox pkill generation-fence checker correction
 

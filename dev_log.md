@@ -1,3 +1,11 @@
+## 2026-12-08 — Revalidate Firefly PID-file path after close
+
+- Parent main: d80376ab7777f6e00ff68a33aa4190046061313f. Firefly os_init() validated the opened PID-file path after writing but before closing the descriptor. A concurrent rename/replacement during the close interval could detach the file while the daemon still returned successful startup.
+- Added a second identity check after successful close and before privilege drop. On missing/replaced/unsafe path, the existing inode-checked rollback removes only the original file; a replacement inode is preserved.
+- Updated the source contract to require write -> pre-close path check -> close -> post-close path check -> privilege drop, and rollback/errno preservation on the final check. Existing policy tests cover replacement-safe cleanup. Exact-head Actions pending; no L3/L4 claim.
+
+---
+
 ## 2026-12-08 — Confirm PID-file authority before reporting a stale snapshot absent
 
 - Parent main: a8a0f99d587ba2560f2ef6267b479457125d79bd. `process_pidfile_read_identity()` revalidated the PID-file after procfs checks when the selected process was RUNNING, but three ABSENT paths returned without checking whether the configured file had been atomically replaced during the scan: PID start-time mismatch, process identity validation ABSENT, and no matching PID in the snapshot.
