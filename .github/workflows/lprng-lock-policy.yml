@@ -53,7 +53,7 @@ jobs:
           set -eu
           cc -std=gnu89 -Wall -Wextra -Werror \
             -fsanitize=address,undefined -fno-omit-frame-pointer -O1 \
-            -I trunk/user/LPRng/src/src/include \
+            -I trunk/user/LPRng/src/src/include -I trunk/user/shared/src \
             trunk/user/LPRng/src/src/tests/lpd_queue_owner_policy.c \
             -o "$RUNNER_TEMP/lpd-queue-owner-policy"
       - name: Run queue-owner PID-generation record regression

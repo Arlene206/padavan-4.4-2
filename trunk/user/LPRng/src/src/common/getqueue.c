@@ -54,6 +54,7 @@
 #include "permission.h"
 #include "lockfile.h"
 #include "merge.h"
+#include "lpd_queue_owner_policy.h"
 #include <process_pidfile.h>
 
 #if defined(USER_INCLUDE)
@@ -1608,20 +1609,25 @@ int Server_active( char *file )
 	struct process_identity identity;
 	enum process_presence presence;
 	char *path;
-	int serverpid = 0;
+	int saved_errno;
 
-	if (!file || !*file)
-		return 0;
+	if (!file || !*file) {
+		errno = EINVAL;
+		return -1;
+	}
 	path = Make_pathname(Spool_dir_DYN, file);
-	if (!path)
-		return 0;
+	if (!path) {
+		if (errno <= 0)
+			errno = ENOMEM;
+		return -1;
+	}
 	presence = process_pidfile_read_identity(path, "lpd", &identity);
+	saved_errno = errno;
 	free(path);
-	if (presence == PROCESS_PRESENCE_RUNNING)
-		serverpid = (int)identity.pid;
-
-	DEBUG3("Server_active: file '%s', validated serverpid %d", file, serverpid);
-	return serverpid;
+	errno = saved_errno;
+	return lpd_queue_owner_presence_pid(
+		presence,
+		presence == PROCESS_PRESENCE_RUNNING ? identity.pid : 0);
 }
 #endif
 

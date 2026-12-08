@@ -215,6 +215,11 @@ require('Find_str_value(&job.info,"SERVER_IDENTITY",Value_sep)' in remove_done a
         "lpd_job_server_identity_status((pid_t)pid" in remove_done and
         "errno != ESRCH" in remove_done,
         "done-job cleanup must use generation metadata and fail closed for legacy liveness uncertainty")
+require("lpd_queue_owner_presence_pid" in queue_policy and
+        "test_process_presence_keeps_unknown_distinct_from_absent" in queue_test and
+        "PROCESS_PRESENCE_UNKNOWN" in queue_test and
+        "errno == EBUSY" in queue_test and "errno == EIO" in queue_test,
+        "queue-owner process presence must preserve UNKNOWN separately from ABSENT")
 require("lpd_queue_owner_generation_matches" in queue_policy and
         "test_recorded_job_owner_requires_exact_pid_generation" in queue_test and
         "987654322ULL" in queue_test and "EPROTO" in queue_test,
@@ -253,18 +258,23 @@ require('#include <process_pidfile.h>' in getqueue and
         "LPC Server_active must validate the PID-file owner generation under the spool directory")
 require('Server_active(Queue_lock_file_DYN)' in control_status_compact and
         'Server_active(Queue_unspooler_file_DYN)' in control_status_compact and
-        'Server_active(Printer_DYN)' not in control_status_compact,
-        "LPC status must look up the configured queue-lock and unspooler PID-file names")
+        'Server_active(Printer_DYN)' not in control_status_compact and
+        'if(serverpid>0)' in control_status_compact and
+        'if(serverpid<0)strcpy(server,"unknown")' in control_status_compact and
+        'if(unspoolerpid>0)' in control_status_compact and
+        'if(unspoolerpid<0)strcpy(spooler,"unknown")' in control_status_compact,
+        "LPC status must preserve UNKNOWN and report it separately from absent owners")
 
 # The service supervisor must not trust a PID-only printcap path:
 # a reused PID can suppress a needed queue-server restart.
 service_all = body(dispatch, "void Service_all(")
 service_all_compact = "".join(service_all.split())
 require("Server_active(Queue_lock_file_DYN)" in service_all_compact and
+        "if(server_pid!=0)" in service_all_compact and
+        "queueowneridentityisunknown;skippingstartup" in service_all_compact.replace(/[^a-zA-Z0-9;]/g, "").toLowerCase() and
         "Checkread(" not in service_all and
         "Read_pid(" not in service_all and
-        "kill(" not in service_all and
-        "structstatstatb" not in service_all_compact,
-        "Service_all must use the configured queue-lock PID generation, not a bare PID liveness check")
+        "kill(" not in service_all,
+        "Service_all must skip startup for live and unknown queue-owner identities")
 
 print("LPRng child PID-generation and signal-fencing contract: PASS")

@@ -169,6 +169,14 @@ void Service_all( struct line_list *args )
 			remove_prefix = Fifo_lock_file_DYN;
 		}
 		server_pid = Server_active( Queue_lock_file_DYN );
+		if( server_pid != 0 ){
+			if( server_pid > 0 ){
+				DEBUG3("Service_all: queue owner %d is active", server_pid );
+			} else {
+				DEBUG3("Service_all: queue owner identity is unknown; skipping startup" );
+			}
+			continue;
+		}
 		change = Find_flag_value(&Spool_control,CHANGE,Value_sep);
 		printing_enabled = !(Pr_disabled(&Spool_control) || Pr_aborted(&Spool_control));
 

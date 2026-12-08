@@ -5,6 +5,33 @@
 #include <stdio.h>
 #include <stddef.h>
 #include <sys/types.h>
+#include <process_inventory.h>
+
+/* Preserve UNKNOWN so callers fail closed instead of starting a duplicate
+ * queue worker when a PID-file or procfs read is inconclusive. */
+static inline int
+lpd_queue_owner_presence_pid(enum process_presence presence, pid_t pid)
+{
+	if (presence == PROCESS_PRESENCE_RUNNING) {
+		if (pid <= 1) {
+			errno = EPROTO;
+			return -1;
+		}
+		errno = 0;
+		return (int)pid;
+	}
+	if (presence == PROCESS_PRESENCE_ABSENT) {
+		errno = 0;
+		return 0;
+	}
+	if (presence == PROCESS_PRESENCE_UNKNOWN) {
+		if (errno <= 0)
+			errno = EIO;
+		return -1;
+	}
+	errno = EINVAL;
+	return -1;
+}
 
 /* Keep the PID first for atoi()-based legacy readers; append Linux start_time. */
 static inline int

@@ -957,8 +957,10 @@ int Do_control_status( int *sock,
 	SNPRINTF( count, sizeof(count)) "%d", printable );
 	strcpy( server, "none" );
 	strcpy( spooler, "none" );
-	if( serverpid ) SNPRINTF( server, sizeof(server))"%d",serverpid );
-	if( unspoolerpid ) SNPRINTF( spooler, sizeof(spooler))"%d",unspoolerpid );
+	if( serverpid > 0 ) SNPRINTF( server, sizeof(server))"%d",serverpid );
+	else if( serverpid < 0 ) strcpy( server, "unknown" );
+	if( unspoolerpid > 0 ) SNPRINTF( spooler, sizeof(spooler))"%d",unspoolerpid );
+	else if( unspoolerpid < 0 ) strcpy( spooler, "unknown" );
 	if( Server_names_DYN ) SNPRINTF( spooler, sizeof(spooler))"%s",Server_names_DYN );
 
 	forward[0] = 0;
