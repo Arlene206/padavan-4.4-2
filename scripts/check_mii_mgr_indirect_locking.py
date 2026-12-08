@@ -34,7 +34,7 @@ def function_body(source: str, signature: str) -> str:
 assert '#include "mii_mgr_indirect_policy.h"' in SOURCE
 assert "#define MDIO_BUSY_BIT" in TIMEOUT_POLICY
 assert "(1U << 31)" in TIMEOUT_POLICY
-assert SOURCE.count("MDIO_BUSY_BIT") == 19
+assert SOURCE.count("MDIO_BUSY_BIT") == 21
 assert "1 << 31" not in SOURCE and "0x1 << 31" not in SOURCE
 assert "test_mdio_busy_bit_is_unsigned_32_bit_mask" in TIMEOUT_TEST
 assert "test_mdio_busy_bit_is_unsigned_32_bit_mask();" in TIMEOUT_TEST
@@ -81,6 +81,24 @@ for label, body, policy_call in (
 assert "mii_mgr_indirect_locked_write" in read_public
 assert "mii_mgr_indirect_locked_read" in read_public
 assert "mii_mgr_indirect_locked_write" in write_public
+
+# Paged register-31 access uses the same MDIO bus lock and the legacy
+# indirect-MMD path on forced GE1/TRGMII architectures.
+for label, signature, page_call in (
+    ("paged MMD read", "u32 mii_mgr_read_page(", "mii_mgr_page_read_locked("),
+    ("paged MMD write", "u32 mii_mgr_write_page(", "mii_mgr_page_write_locked("),
+):
+    body = function_body(SOURCE, signature)
+    lock_at = body.index("spin_lock_irqsave(&ei_local->mdio_lock")
+    disable_at = body.index("set_an_polling(0)")
+    transaction_at = body.index(page_call)
+    restore_at = body.index("set_an_polling(1)")
+    unlock_at = body.index("spin_unlock_irqrestore(&ei_local->mdio_lock")
+    assert lock_at < disable_at < transaction_at < restore_at < unlock_at, label
+    assert "phy_addr == 31U" in body, label
+    assert "GE1_RGMII_FORCE_1000" in body, label
+    assert "GE1_TRGMII_FORCE_2000" in body, label
+    assert "GE1_TRGMII_FORCE_2600" in body, label
 assert "0x1fU" in POLICY and "0x10U" in POLICY
 assert POLICY.index("0x1fU") < POLICY.index("(phy_register >> 2)") < POLICY.index("0x10U")
 # Indirect register addresses are 32-bit byte offsets. The page/data selector
