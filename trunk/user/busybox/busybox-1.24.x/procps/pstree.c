@@ -354,12 +354,13 @@ static void handle_thread(const char *comm, pid_t pid, pid_t ppid, uid_t uid)
 }
 #endif
 
-static void mread_proc(void)
+static int mread_proc(void)
 {
 	procps_status_t *p = NULL;
 	pid_t parent = 0;
 	int flags = PSSCAN_COMM | PSSCAN_PID | PSSCAN_PPID | PSSCAN_UIDGID | PSSCAN_TASKS;
 
+	errno = 0;
 	while ((p = procps_scan(p, flags)) != NULL) {
 #if ENABLE_FEATURE_SHOW_THREADS
 		if (p->pid != p->main_thread_pid)
@@ -371,6 +372,11 @@ static void mread_proc(void)
 			parent = p->pid;
 		}
 	}
+	if (errno != 0) {
+		bb_perror_msg("can't scan /proc");
+		return -1;
+	}
+	return 0;
 }
 
 int pstree_main(int argc, char **argv) MAIN_EXTERNALLY_VISIBLE;
@@ -395,7 +401,8 @@ int pstree_main(int argc UNUSED_PARAM, char **argv)
 		}
 	}
 
-	mread_proc();
+	if (mread_proc() != 0)
+		return EXIT_FAILURE;
 
 	if (!uid)
 		dump_tree(find_proc(pid), 0, 1, 1, 1, 0);

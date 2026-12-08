@@ -1079,6 +1079,7 @@ int top_main(int argc, char **argv) MAIN_EXTERNALLY_VISIBLE;
 int top_main(int argc UNUSED_PARAM, char **argv)
 {
 	int iterations;
+	int scan_failed = 0;
 	unsigned col;
 	unsigned interval;
 	char *str_interval, *str_iterations;
@@ -1171,6 +1172,7 @@ int top_main(int argc UNUSED_PARAM, char **argv)
 
 		/* read process IDs & status for all the processes */
 		ntop = 0;
+		errno = 0;
 		while ((p = procps_scan(p, scan_mask)) != NULL) {
 			int n;
 #if ENABLE_FEATURE_TOPMEM
@@ -1211,6 +1213,11 @@ int top_main(int argc UNUSED_PARAM, char **argv)
 			}
 #endif
 		} /* end of "while we read /proc" */
+		if (errno != 0) {
+			bb_perror_msg("can't scan /proc");
+			scan_failed = 1;
+			break;
+		}
 		if (ntop == 0) {
 			bb_error_msg("no process info in /proc");
 			break;
@@ -1256,5 +1263,5 @@ int top_main(int argc UNUSED_PARAM, char **argv)
 #if ENABLE_FEATURE_USE_TERMIOS
 	reset_term();
 #endif
-	return EXIT_SUCCESS;
+	return scan_failed ? EXIT_FAILURE : EXIT_SUCCESS;
 }

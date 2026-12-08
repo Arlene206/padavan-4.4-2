@@ -15,6 +15,12 @@ API = (BB / "include/libbb.h").read_text()
 POLICY = (BB / "include/procps_pidlist_policy.h").read_text()
 TEST = (BB / "libbb/tests/procps_pidlist_policy.c").read_text()
 WORKFLOW = (ROOT / ".github/workflows/busybox-procps-stat-regression.yml").read_text()
+PGREP = (BB / "procps/pgrep.c").read_text()
+LSOF = (BB / "procps/lsof.c").read_text()
+PS = (BB / "procps/ps.c").read_text()
+PSTREE = (BB / "procps/pstree.c").read_text()
+TOP = (BB / "procps/top.c").read_text()
+MDEV = (BB / "util-linux/mdev.c").read_text()
 
 
 def require(condition: bool, message: str) -> None:
@@ -132,4 +138,62 @@ require("procps_pidlist_policy.c" in WORKFLOW and
         "check_busybox_pidlist_scan.py" in WORKFLOW,
         "workflow must execute the C regression and source contract")
 
-print("BusyBox procps PID-list error propagation contract: PASS")
+
+
+# Direct procps_scan clients must not report a partial process inventory as complete.
+pgrep = body(PGREP, "int pgrep_main(")
+pgrep_loop = pgrep.index("while ((proc = procps_scan(")
+pgrep_guard = pgrep.index("if (errno != 0", pgrep_loop)
+pgrep_cleanup = pgrep.index("if (cmd_last)", pgrep_guard)
+require(pgrep_loop < pgrep_guard < pgrep_cleanup and
+        "!(OPT_FIRST && matched_pid != 0)" in pgrep[pgrep_guard:pgrep_cleanup],
+        "pgrep/pkill must surface incomplete scans but preserve intentional -o early-stop semantics")
+require('bb_perror_msg("can\'t scan /proc")' in pgrep,
+        "pgrep/pkill must report process-list read failures")
+
+lsof = body(LSOF, "int lsof_main(")
+lsof_loop = lsof.index("while ((proc = procps_scan(")
+lsof_guard = lsof.index("if (errno != 0)", lsof_loop)
+require(lsof_loop < lsof_guard and
+        'bb_perror_msg("can\'t scan /proc")' in lsof and
+        "return EXIT_FAILURE;" in lsof[lsof_guard:],
+        "lsof must fail rather than print a success result for a partial inventory")
+
+require(PS.count("if (errno != 0)") >= 2 and
+        PS.count('bb_perror_msg("can\'t scan /proc")') >= 2 and
+        PS.count("return EXIT_FAILURE;") >= 2,
+        "both ps build variants must report procfs scan failures")
+
+mread = body(PSTREE, "static int mread_proc(")
+require("if (errno != 0)" in mread and "return -1;" in mread and
+        "if (mread_proc() != 0)" in PSTREE,
+        "pstree must discard a partial hierarchy and propagate scan failure")
+
+top_main = body(TOP, "int top_main(")
+top_loop = top_main.index("while ((p = procps_scan(")
+top_error = top_main.index("if (errno != 0)", top_loop)
+top_empty = top_main.index("if (ntop == 0)", top_error)
+require(top_loop < top_error < top_empty and
+        "scan_failed ? EXIT_FAILURE : EXIT_SUCCESS" in top_main,
+        "top must not present a partial process snapshot as a successful refresh")
+
+signal_mdevs = body(MDEV, "static int signal_mdevs(")
+require("if (errno != 0)" in signal_mdevs and "return -1;" in signal_mdevs and
+        "if (signal_mdevs(my_pid) != 0)" in MDEV and
+        "process_scan_failed ? EXIT_FAILURE : EXIT_SUCCESS" in MDEV,
+        "mdev must propagate an incomplete notification-process scan")
+
+direct_scan_paths = (
+    "trunk/user/busybox/busybox-1.24.x/procps/pgrep.c",
+    "trunk/user/busybox/busybox-1.24.x/procps/lsof.c",
+    "trunk/user/busybox/busybox-1.24.x/procps/ps.c",
+    "trunk/user/busybox/busybox-1.24.x/procps/pstree.c",
+    "trunk/user/busybox/busybox-1.24.x/procps/top.c",
+    "trunk/user/busybox/busybox-1.24.x/util-linux/mdev.c",
+)
+for path in direct_scan_paths:
+    quoted = f'"{path}"'
+    require(quoted in push_paths and quoted in pr_paths,
+            f"push and pull_request filters must include {path}")
+
+print("BusyBox procps PID-list and direct scanner error propagation contract: PASS")

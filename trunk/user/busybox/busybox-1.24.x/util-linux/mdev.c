@@ -1019,9 +1019,10 @@ wait_for_seqfile(unsigned expected_seq)
 	return seq_fd;
 }
 
-static void signal_mdevs(unsigned my_pid)
+static int signal_mdevs(unsigned my_pid)
 {
 	procps_status_t* p = NULL;
+	errno = 0;
 	while ((p = procps_scan(p, PSSCAN_ARGV0)) != NULL) {
 		if (p->pid != my_pid
 		 && p->argv0
@@ -1030,12 +1031,16 @@ static void signal_mdevs(unsigned my_pid)
 			kill(p->pid, SIGCHLD);
 		}
 	}
+	if (errno != 0)
+		return -1;
+	return 0;
 }
 
 int mdev_main(int argc, char **argv) MAIN_EXTERNALLY_VISIBLE;
 int mdev_main(int argc UNUSED_PARAM, char **argv)
 {
 	RESERVE_CONFIG_BUFFER(temp, PATH_MAX + SCRATCH_SIZE);
+	int process_scan_failed = 0;
 
 	INIT_G();
 
@@ -1149,12 +1154,15 @@ int mdev_main(int argc UNUSED_PARAM, char **argv)
 		dbg1("%s exiting", curtime());
 		if (seq_fd >= 0) {
 			xwrite_str(seq_fd, utoa(seqnum + 1));
-			signal_mdevs(my_pid);
+			if (signal_mdevs(my_pid) != 0) {
+				bb_perror_msg("can't scan mdev processes");
+				process_scan_failed = 1;
+			}
 		}
 	}
 
 	if (ENABLE_FEATURE_CLEAN_UP)
 		RELEASE_CONFIG_BUFFER(temp);
 
-	return EXIT_SUCCESS;
+	return process_scan_failed ? EXIT_FAILURE : EXIT_SUCCESS;
 }

@@ -630,8 +630,13 @@ int ps_main(int argc UNUSED_PARAM, char **argv)
 	format_header();
 
 	p = NULL;
+	errno = 0;
 	while ((p = procps_scan(p, need_flags)) != NULL) {
 		format_process(p);
+	}
+	if (errno != 0) {
+		bb_perror_msg("can't scan /proc");
+		return EXIT_FAILURE;
 	}
 
 	return EXIT_SUCCESS;
@@ -727,6 +732,7 @@ int ps_main(int argc UNUSED_PARAM, char **argv UNUSED_PARAM)
 #endif
 
 	p = NULL;
+	errno = 0;
 	while ((p = procps_scan(p, psscan_flags)) != NULL) {
 		int len;
 #if ENABLE_SELINUX
@@ -792,6 +798,10 @@ int ps_main(int argc UNUSED_PARAM, char **argv UNUSED_PARAM)
 				puts(buf);
 			}
 		}
+	}
+	if (errno != 0) {
+		bb_perror_msg("can't scan /proc");
+		return EXIT_FAILURE;
 	}
 	if (ENABLE_FEATURE_CLEAN_UP)
 		clear_username_cache();

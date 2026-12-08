@@ -22,6 +22,13 @@ on:
       - "trunk/user/busybox/busybox-1.24.x/procps/kill.c"
       - "trunk/user/busybox/busybox-1.24.x/procps/pidof.c"
       - "trunk/user/busybox/busybox-1.24.x/selinux/sestatus.c"
+      - "trunk/user/busybox/busybox-1.24.x/procps/pgrep.c"
+      - "trunk/user/busybox/busybox-1.24.x/procps/lsof.c"
+      - "trunk/user/busybox/busybox-1.24.x/procps/ps.c"
+      - "trunk/user/busybox/busybox-1.24.x/procps/pstree.c"
+      - "trunk/user/busybox/busybox-1.24.x/procps/top.c"
+      - "trunk/user/busybox/busybox-1.24.x/util-linux/mdev.c"
+
   pull_request:
     paths:
       - ".github/workflows/busybox-procps-stat-regression.yml"
@@ -41,6 +48,13 @@ on:
       - "trunk/user/busybox/busybox-1.24.x/procps/kill.c"
       - "trunk/user/busybox/busybox-1.24.x/procps/pidof.c"
       - "trunk/user/busybox/busybox-1.24.x/selinux/sestatus.c"
+      - "trunk/user/busybox/busybox-1.24.x/procps/pgrep.c"
+      - "trunk/user/busybox/busybox-1.24.x/procps/lsof.c"
+      - "trunk/user/busybox/busybox-1.24.x/procps/ps.c"
+      - "trunk/user/busybox/busybox-1.24.x/procps/pstree.c"
+      - "trunk/user/busybox/busybox-1.24.x/procps/top.c"
+      - "trunk/user/busybox/busybox-1.24.x/util-linux/mdev.c"
+
   workflow_dispatch:
 
 permissions:

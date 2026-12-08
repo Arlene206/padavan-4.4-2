@@ -80,6 +80,7 @@ int pgrep_main(int argc UNUSED_PARAM, char **argv)
 	unsigned opt;
 	int scan_mask;
 	int matched_pid;
+	int scan_error;
 	int sid2match, ppid2match;
 	char *cmd_last;
 	procps_status_t *proc;
@@ -133,6 +134,7 @@ int pgrep_main(int argc UNUSED_PARAM, char **argv)
 	matched_pid = 0;
 	cmd_last = NULL;
 	proc = NULL;
+	errno = 0;
 	while ((proc = procps_scan(proc, scan_mask)) != NULL) {
 		char *cmd;
 
@@ -171,6 +173,17 @@ int pgrep_main(int argc UNUSED_PARAM, char **argv)
 			if (OPT_FIRST)
 				break;
 		}
+	}
+
+	/* -n needs a complete inventory before selecting the newest PID.
+	 * -o may stop early by definition once its first match is found. */
+	if (errno != 0 && !(OPT_FIRST && matched_pid != 0)) {
+		scan_error = errno;
+		if (ENABLE_FEATURE_CLEAN_UP)
+			free(cmd_last);
+		errno = scan_error;
+		bb_perror_msg("can't scan /proc");
+		return EXIT_FAILURE;
 	}
 
 	if (cmd_last) {

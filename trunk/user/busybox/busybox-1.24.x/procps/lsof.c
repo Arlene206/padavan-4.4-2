@@ -47,6 +47,7 @@ int lsof_main(int argc UNUSED_PARAM, char **argv UNUSED_PARAM)
 {
 	procps_status_t *proc = NULL;
 
+	errno = 0;
 	while ((proc = procps_scan(proc, PSSCAN_PID|PSSCAN_EXE)) != NULL) {
 		char name[sizeof("/proc/%u/fd/0123456789") + sizeof(int)*3];
 		unsigned baseofs;
@@ -75,5 +76,9 @@ int lsof_main(int argc UNUSED_PARAM, char **argv UNUSED_PARAM)
 		}
 	}
 
+	if (errno != 0) {
+		bb_perror_msg("can't scan /proc");
+		return EXIT_FAILURE;
+	}
 	return EXIT_SUCCESS;
 }
