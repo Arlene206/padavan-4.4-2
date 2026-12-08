@@ -2,25 +2,26 @@
 
 ## Current repository state
 
-- Live `main` before the PoPToP select retry repair: `edb597cd928217361e255c6b6a074a26e3aa44bb`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains immutable at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- PoPToP now validates signal-pipe/listener/client descriptors against `FD_SETSIZE`, accepts descriptor 0 and closes libwrap-denied clients without a sentinel. Exact PoPToP workflow `#48164822735` on `5bae30c` completed PASS, including both GNU89/ASan/UBSan tests and the source checker.
-- A further review found that the manager retried `select()` after `EINTR` using the same `fd_set`. Descriptor-set contents are unspecified after an interrupted call; reusing the prior bitmap can omit the listener or signal pipe on the next retry. This slice rebuilds the complete set on every attempt and preserves slot availability re-evaluation.
-- New policy regression seeds stale bits and verifies they are removed on the next preparation, tests listener-disabled retries and rejects out-of-range descriptors. The manager's source checker requires the helper immediately before `select()` and prohibits direct reuse of the old signal/listener bitmap construction.
-- Process lifecycle exact-head run `#48165030059` on `edb597c` was in progress at 82/144 steps, without failures, last polled. XY-C1 `#48164822814` on production-source SHA `5bae30c` remained at Build XY-C1 (46/53), no failures, TRX/artifact pending. Refresh statuses; no L3 claim yet.
-- Firefly post-close PID-file workflow `#48164074755` on `0e03db1` passed. Physical-router L4 remains NOT VERIFIED.
+- Live `main` before the client-wait repair: `bcc6e18d6f4d54e003a3f33dc3ec0c0688346589`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains immutable at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- PoPToP manager select retries now rebuild the main `fd_set` after `EINTR` through `pptpd_select_prepare_read_set()`; exact-head tests and source contracts on `bcc6e18` passed: PoPToP control signal descriptor run `#48165602914`, PID-file/select run `#48165602811`, process inventory run `#48165602973`, and AI handoff docs `#48165602963`.
+- A second select interruption issue was found in the per-client first-packet wait. SIGCHLD interrupts this select when another PPTP child exits; the old code treated EINTR as a slow client and dropped valid initial connections. This slice retries with a freshly-built client fd set and recomputes the remaining time from one fixed start time, preserving the configured overall deadline rather than restarting it after every signal.
+- The deadline policy uses gettimeofday (already used by this target) and fails closed if the clock observation moves backward or is malformed. GNU89/ASan/UBSan policy tests cover sub-second arithmetic, unchanged deadline, expiration, zero timeout and backward time.
+- XY-C1 run `#48165603295` on product-source SHA `bcc6e18` was queued/in progress at last poll with Build/TRX/artifact not yet reached. Do not claim L3 until all same-SHA steps PASS.
+- Process lifecycle run `#48165030059` on `edb597c` completed PASS. The previous checker false failure was fixed in `edb597c`.
+- Firefly post-close PID-file workflow `#48164074755` on `0e03db1` PASS. Physical-router L4 remains NOT VERIFIED.
 
-## Active task — Rebuild PoPToP select fd sets after EINTR
+## Active task — Preserve client handshake deadline across SIGCHLD interruptions
 
-- Parent main: `edb597cd928217361e255c6b6a074a26e3aa44bb`; changes are limited to `pptpmanager.c`, the existing select policy/test, checker and handoff records.
-- Each manager select attempt now reconstructs the read set through `pptpd_select_prepare_read_set()`; on `EINTR`, listener availability is re-evaluated before retry and stale bits are cleared. The helper validates descriptors before `FD_SET` and recomputes `max_fd`.
-- No client protocol behavior or PID-file writer behavior changed in this slice.
-- Next: inspect exact-head PoPToP workflow and Process lifecycle checker on the new SHA. Keep checking XY-C1 for the prior production-source SHA `5bae30c`: require same-SHA Build, TRX verification and artifact upload PASS before L3. Continue an independent source task if CI remains pending.
+- Parent main: `bcc6e18d6f4d54e003a3f33dc3ec0c0688346589`; this commit changes only PoPToP manager, existing timeout policy/test, checker and handoff records.
+- The initial client packet wait now recomputes the remaining timeout from the original `gettimeofday()` start observation on each EINTR retry, resets `rfds` before every select, and handles clock/select failures by closing the client.
+- Unlike a naive retry that resets the full timeout, repeated SIGCHLD signals cannot continually extend a slow-client slot. Expired deadlines still reject the connection.
+- Next: inspect exact-head PoPToP control and PID-file workflow for this SHA. Inspect the new XY-C1 run for this production-source SHA and require Build, TRX verification and artifact upload PASS before L3. Continue the next source-backed task while builds are pending.
 
 ## Verification boundary
 
-- `5bae30c` PoPToP PID-file/select baseline workflow `#48164822735` PASS; new EINTR rebuild regression is pending exact-head validation.
-- `edb597c` Process lifecycle `#48165030059` was running (82/144 steps, no failed steps) and XY-C1 `#48164822814` was building (46/53, TRX/artifact pending) at last poll.
-- No firmware L3 or physical-router L4 validation claim.
+- `bcc6e18` PoPToP control-select `#48165602914` PASS; PoPToP PID-file/select `#48165602811` PASS; process inventory `#48165602973` PASS; AI handoff docs `#48165602963` PASS. The new client deadline fix awaits exact-head validation.
+- XY-C1 `#48165603295` on `bcc6e18` was pending/in progress at last poll; no L3 claim.
+- No physical-router L4 validation claim.
 
 ## Current BusyBox pkill generation-fence checker correction
 
@@ -252,7 +253,6 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 Recover once, then continue the same authorized engineering task across conversations. Use one atomic main commit per logical slice: create all blobs, one complete tree and one commit, then update main with a non-forced expected-SHA compare-and-swap. Inspect exact-head Actions, continue independent tasks while checks are pending, and finish a safe slice before context exhaustion. Before context exhaustion, leave an accurate first action and verification record. Do not ask the user what to do next.
 ## Exact first action for the next GPT
 
-1. Refresh `refs/heads/main`; inspect this commit's exact PoPToP workflow and require the PID-file test, select descriptor/retry test, and source contract all PASS.
-2. Inspect Process lifecycle run `#48165030059` for `edb597c`; record final conclusion and any checker failure.
-3. Inspect XY-C1 `#48164822814` on `5bae30c`; claim L3 only after Build, TRX verification and artifact upload all PASS on that exact product-source SHA.
-4. Continue the next independent source-backed defect, preserve backup immutability and update `main` only with atomic Git trees plus non-forced `expected_sha` updates. Physical-router L4 remains NOT VERIFIED.
+1. Refresh `refs/heads/main`; inspect exact-head PoPToP PID-file/select and control-signal workflows for the client EINTR/deadline fix. Require all C policy tests and source checks to PASS.
+2. Inspect XY-C1 run `#48165603295` on `bcc6e18`; claim L3 only after Build, TRX verification and artifact upload all PASS on this exact product-source SHA.
+3. Continue the next independent source-backed defect, preserve backup immutability, and update `main` only with complete Git trees plus non-forced `expected_sha` updates. Physical-router L4 remains NOT VERIFIED.

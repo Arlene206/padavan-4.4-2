@@ -1,3 +1,11 @@
+## 2026-12-08 — Preserve PPTP initial-client deadline across SIGCHLD interruptions
+
+- Parent main: bcc6e18d6f4d54e003a3f33dc3ec0c0688346589. The per-client initial-packet `select()` treated any interruption as a slow-client timeout. SIGCHLD is routed to the manager's signal pipe, so another client child exiting could interrupt this wait and cause an unrelated valid PPTP connection to be dropped.
+- Retry the client wait on EINTR, rebuilding the fd set and recomputing remaining time from the original start observation. A fixed deadline prevents repeated child signals from continually resetting the slow-client timeout. Clock errors or backward-time observations fail closed; select errors close the accepted client.
+- Extended the GNU89/ASan/UBSan policy tests for deadline arithmetic and the source checker for deadline/fd-set recomputation. Exact-head Actions pending; no L3/L4 claim.
+
+---
+
 ## 2026-12-08 — Rebuild PoPToP select fd sets after EINTR
 
 - Parent main: edb597cd928217361e255c6b6a074a26e3aa44bb. `pptp_manager()` retried its main `select()` after EINTR using the same `fd_set`. POSIX does not guarantee the set contents after an interrupted call, so the retry could omit the listener or signal pipe.

@@ -66,6 +66,12 @@ assert "FD_SET(clientSocket,&rfds)" in manager_compact
 assert "FD_ZERO(read_set)" in SELECT_POLICY
 assert "pptpd_select_prepare_read_set" in SELECT_POLICY
 assert "test_read_set_is_rebuilt_for_each_select_attempt" in SELECT_TEST
+assert "pptpd_select_timeout_remaining" in SELECT_POLICY
+assert "test_client_timeout_preserves_deadline_across_interruptions" in SELECT_TEST
+assert "gettimeofday(&wait_started,NULL)" in manager_compact
+assert "pptpd_select_timeout_remaining(&wait_started,pptp_stimeout,&now,&tv)" in manager_compact
+assert "FD_ZERO(&rfds)" in manager_compact
+assert "if(errno==EINTR)continue;" in manager_compact
 assert "if((*hostSocket=vrf_socket(vrf,AF_INET,SOCK_STREAM,0))<0)" in manager_compact
 assert "clientSocket=0;" not in manager_compact
 assert "elseif(clientSocket!=0)" not in manager_compact

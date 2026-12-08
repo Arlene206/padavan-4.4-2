@@ -4,6 +4,7 @@
 #include <errno.h>
 #include <stddef.h>
 #include <sys/select.h>
+#include <sys/time.h>
 
 /* FD_SET/FD_ISSET index a fixed-size bitset; reject descriptors outside it. */
 static inline int
@@ -39,6 +40,60 @@ pptpd_select_prepare_read_set(fd_set *read_set, int host_fd, int signal_fd,
         }
         *max_fd = highest;
         return 0;
+}
+
+/*
+ * Return 1 with the remaining relative timeout, 0 when the original deadline
+ * has expired, or -1 for invalid/backward clock observations.
+ */
+static inline int
+pptpd_select_timeout_remaining(const struct timeval *started_at,
+                               int timeout_seconds,
+                               const struct timeval *now,
+                               struct timeval *remaining)
+{
+        time_t elapsed_seconds;
+        long elapsed_microseconds;
+
+        if (started_at == NULL || now == NULL || remaining == NULL ||
+            started_at->tv_usec < 0 || started_at->tv_usec >= 1000000 ||
+            now->tv_usec < 0 || now->tv_usec >= 1000000) {
+                errno = EINVAL;
+                return -1;
+        }
+        if (timeout_seconds <= 0) {
+                remaining->tv_sec = 0;
+                remaining->tv_usec = 0;
+                return 0;
+        }
+        if (now->tv_sec < started_at->tv_sec ||
+            (now->tv_sec == started_at->tv_sec &&
+             now->tv_usec < started_at->tv_usec)) {
+                errno = EINVAL;
+                return -1;
+        }
+
+        elapsed_seconds = now->tv_sec - started_at->tv_sec;
+        elapsed_microseconds = (long)now->tv_usec -
+                               (long)started_at->tv_usec;
+        if (elapsed_microseconds < 0) {
+                elapsed_seconds--;
+                elapsed_microseconds += 1000000L;
+        }
+
+        remaining->tv_sec = (time_t)timeout_seconds - elapsed_seconds;
+        remaining->tv_usec = 0L - elapsed_microseconds;
+        if (remaining->tv_usec < 0) {
+                remaining->tv_sec--;
+                remaining->tv_usec += 1000000L;
+        }
+        if (remaining->tv_sec < 0 ||
+            (remaining->tv_sec == 0 && remaining->tv_usec == 0)) {
+                remaining->tv_sec = 0;
+                remaining->tv_usec = 0;
+                return 0;
+        }
+        return 1;
 }
 
 #endif

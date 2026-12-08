@@ -324,8 +324,10 @@ int pptp_manager(int argc, char **argv)
                                 syslog_perror("accept");
                         } else {
                                 fd_set rfds;
-                                struct timeval tv;
+                                struct timeval tv, wait_started, now;
                                 struct pptp_header ph;
+                                int wait_status;
+                                int wait_clock_error = 0;
 
                                 /* TODO: this select below prevents
                                    other connections from being
@@ -340,12 +342,53 @@ int pptp_manager(int argc, char **argv)
                                  * to me,  if anything looks sus,  throw it away.
                                  */
 
-                                FD_ZERO(&rfds);
-                                FD_SET(clientSocket, &rfds);
-                                tv.tv_sec = pptp_stimeout;
-                                tv.tv_usec = 0;
-                                if (select(clientSocket + 1, &rfds, NULL, NULL, &tv) <= 0) {
+                                if (gettimeofday(&wait_started, NULL) != 0) {
+                                        syslog(LOG_ERR, "MGR: unable to start initial connection deadline");
+                                        syslog_perror("gettimeofday");
+                                        close(clientSocket);
+                                        continue;
+                                }
+                                /*
+                                 * SIGCHLD can interrupt this wait while a previous
+                                 * PPTP control child exits. Rebuild the fd_set and
+                                 * recompute the original deadline instead of
+                                 * dropping a valid client or restarting its timeout.
+                                 */
+                                while (1) {
+                                        int timeout_status;
+
+                                        if (gettimeofday(&now, NULL) != 0) {
+                                                wait_clock_error = 1;
+                                                wait_status = -1;
+                                                break;
+                                        }
+                                        timeout_status = pptpd_select_timeout_remaining(
+                                                &wait_started, pptp_stimeout, &now, &tv);
+                                        if (timeout_status < 0) {
+                                                wait_clock_error = 1;
+                                                wait_status = -1;
+                                                break;
+                                        }
+                                        if (timeout_status == 0) {
+                                                wait_status = 0;
+                                                break;
+                                        }
+                                        FD_ZERO(&rfds);
+                                        FD_SET(clientSocket, &rfds);
+                                        wait_status = select(clientSocket + 1,
+                                                             &rfds, NULL, NULL, &tv);
+                                        if (wait_status >= 0)
+                                                break;
+                                        if (errno == EINTR)
+                                                continue;
+                                        break;
+                                }
+                                if (wait_status <= 0) {
                                         syslog(LOG_ERR, "MGR: dropped slow initial connection");
+                                        if (wait_clock_error)
+                                                syslog_perror("PPTP initial connection deadline");
+                                        else if (wait_status < 0)
+                                                syslog_perror("select initial packet");
                                         close(clientSocket);
                                         continue;
                                 }

@@ -47,11 +47,46 @@ test_read_set_is_rebuilt_for_each_select_attempt(void)
         assert(errno == EINVAL);
 }
 
+static void
+test_client_timeout_preserves_deadline_across_interruptions(void)
+{
+        struct timeval started_at = { 100, 900000 };
+        struct timeval now = { 101, 100000 };
+        struct timeval remaining;
+
+        assert(pptpd_select_timeout_remaining(
+                   &started_at, 10, &now, &remaining) == 1);
+        assert(remaining.tv_sec == 9 && remaining.tv_usec == 800000);
+
+        now.tv_sec = 105;
+        now.tv_usec = 400000;
+        assert(pptpd_select_timeout_remaining(
+                   &started_at, 10, &now, &remaining) == 1);
+        assert(remaining.tv_sec == 5 && remaining.tv_usec == 500000);
+
+        now.tv_sec = 110;
+        now.tv_usec = 900000;
+        assert(pptpd_select_timeout_remaining(
+                   &started_at, 10, &now, &remaining) == 0);
+        assert(remaining.tv_sec == 0 && remaining.tv_usec == 0);
+
+        now.tv_sec = 99;
+        now.tv_usec = 900000;
+        errno = 0;
+        assert(pptpd_select_timeout_remaining(
+                   &started_at, 10, &now, &remaining) == -1);
+        assert(errno == EINVAL);
+
+        assert(pptpd_select_timeout_remaining(
+                   &started_at, 0, &started_at, &remaining) == 0);
+}
+
 int
 main(void)
 {
         test_descriptor_zero_and_fd_set_boundaries();
         test_read_set_is_rebuilt_for_each_select_attempt();
-        puts("PoPToP select descriptor policy regression: PASS");
+        test_client_timeout_preserves_deadline_across_interruptions();
+        puts("PoPToP select descriptor and timeout policy regression: PASS");
         return 0;
 }
