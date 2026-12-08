@@ -42,15 +42,15 @@ main(void)
 	assert(!is_usable("ff00::1"));
 	assert(!is_usable("not-an-ipv6-address"));
 
-	/* 6rd ignores host bits, then validates the canonical delegated prefix. */
+	/* 6rd ignores host bits and requires the SP's global-unicast prefix space. */
 	assert(is_usable_sixrd_prefix("2001:db8:abcd::1", 32));
+	assert(!is_usable_sixrd_prefix("fd12:3456::1", 32));
+	assert(!is_usable_sixrd_prefix("fe80::1", 10));
+	assert(!is_usable_sixrd_prefix("64:ff9b::c000:201", 96));
 	assert(!is_usable_sixrd_prefix("ff02::1", 16));
 	assert(!is_usable_sixrd_prefix("::ffff:192.0.2.1", 96));
 	assert(!is_usable_sixrd_prefix("2001:db8::1", 0));
 	assert(!is_usable_sixrd_prefix("2001:db8::1", 129));
-	/* Invalid DHCP prefixes must be rejected before replacing the saved tuple. */
-	assert(!is_usable_sixrd_prefix("ff02::1", 16));
-	assert(!is_usable_sixrd_prefix("::ffff:192.0.2.1", 96));
 	assert(!is_usable_sixrd_prefix("::1", 0));
 	return 0;
 }

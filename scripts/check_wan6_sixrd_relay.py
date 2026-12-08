@@ -131,6 +131,9 @@ require('#include "wan6_sixrd_prefix_policy.h"' in ADDRESS_TEST and
         "is_usable_sixrd_prefix" in ADDRESS_TEST and
         '"2001:db8:abcd::1", 32' in ADDRESS_TEST and
         '"ff02::1", 16' in ADDRESS_TEST and
+        '"fd12:3456::1", 32' in ADDRESS_TEST and
+        '"fe80::1", 10' in ADDRESS_TEST and
+        '"64:ff9b::c000:201", 96' in ADDRESS_TEST and
         '"2001:db8::1", 0' in ADDRESS_TEST,
         "host tests must cover valid, multicast and unspecified canonical 6rd prefixes")
 

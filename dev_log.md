@@ -1,3 +1,12 @@
+## 2026-12-08 — Restrict 6rd prefixes to global-unicast space
+
+- Parent main: `3038c4565ab0d047e68f5803d34f355a0e965f0c`. The shared IPv6 endpoint predicate intentionally permits ULA and link-local addresses for directly connected peers, but a 6rd domain uses the service provider's normally allocated IPv6 prefix. RFC 5969 Section 11 describes 6rd as using the provider address space normally delegated by an RIR; accepting `fdxx::/8` or `fe80::/10` as a provider prefix would accept a non-provider scope through the generic unicast predicate.
+- Added `wan6_sixrd_prefix_is_global_unicast()` requiring the 2000::/3 global-unicast allocation before the existing generic endpoint checks. Prefix normalization still clears RFC 5969 reserved host bits first. The generic WAN endpoint policy remains unchanged so link-local and ULA next hops continue to work where appropriate.
+- Extended the GNU89 6rd prefix regression to reject ULA, link-local and the well-known NAT64 translation prefix, while retaining the RFC 5969 `2001:db8::/32` example as a syntactically valid global-prefix fixture. Updated the 6rd checker to pin the range predicate and each negative test. The existing path-filtered workflow already includes the helper, test and checker.
+- 6rd regression #48004173302 PASS on exact SHA `3038c4565ab0d047e68f5803d34f355a0e965f0c`; HTTPD #48004173428, NFQUEUE #48004173458, AI docs #48004173495, select #48004173224, 802.1x #48004173271 and UDP #48004173277 also PASS on that exact SHA. Production source SHA `6cf02d3b0c7a65a31235bb5207ecb4afe76343e6` has XY-C1 #48003961198 still IN_PROGRESS at Build XY-C1; TRX and artifact pending. This new product helper change requires a fresh exact-head 6rd and XY-C1 run. No local checkout/compiler; no local test claim. L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-08 — Fix 6rd checker to inspect the prefix-policy header
 
 - Parent main: `6cf02d3b0c7a65a31235bb5207ecb4afe76343e6`. The exact-head run #48003812098 for the preceding implementation completed its three compiled C regressions and SIT rollback checker successfully, then failed in `scripts/check_wan6_sixrd_relay.py`: a new assertion looked for `wan6_sixrd_prefix_normalize_usable()` in the `POLICY` variable, which intentionally reads only `wan6_sixrd_option_policy.h` (the relay-list parser). The normalizer lives in `wan6_sixrd_prefix_policy.h`.

@@ -44,16 +44,29 @@ wan6_sixrd_prefix_clear_host_bits(unsigned char *prefix, int prefix_len)
 }
 
 /*
- * Normalize the host bits ignored by RFC 5969, then reject prefixes that
- * cannot be used as IPv6 unicast tunnel addresses. Apply this before a DHCP
- * lease is published so an unusable option cannot poison the last-good NVRAM
- * tuple and make a later WAN restart fail.
+ * RFC 5969 uses the service provider's normally allocated global IPv6
+ * address space for a 6rd domain (Section 11). ULA, link-local and
+ * well-known translation prefixes are not valid provider 6rd prefixes.
+ */
+static inline int
+wan6_sixrd_prefix_is_global_unicast(const struct in6_addr *prefix)
+{
+	return prefix != NULL &&
+	       (prefix->s6_addr[0] & 0xe0U) == 0x20U;
+}
+
+/*
+ * Normalize the host bits ignored by RFC 5969, then reject prefixes outside
+ * global-unicast space or otherwise unusable as IPv6 unicast tunnel prefixes.
+ * Apply this before a DHCP lease is published so invalid options cannot
+ * poison the last-good NVRAM tuple and make a later WAN restart fail.
  */
 static inline int
 wan6_sixrd_prefix_normalize_usable(struct in6_addr *prefix, int prefix_len)
 {
 	return prefix &&
 	       wan6_sixrd_prefix_clear_host_bits(prefix->s6_addr, prefix_len) &&
+	       wan6_sixrd_prefix_is_global_unicast(prefix) &&
 	       wan6_address_is_usable_unicast(prefix);
 }
 
