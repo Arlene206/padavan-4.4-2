@@ -523,11 +523,29 @@ legacy_procps_scan = c_function_body(pids_source, "procps_status_t* procps_scan(
 assert "process_readdir_next(readdir, sp->dir, &entry)" in legacy_procps_scan
 assert "scan_errno = readdir_status < 0 ? (errno ? errno : EIO) : 0" in legacy_procps_scan
 legacy_find_pid = c_function_body(pids_source, "pid_t* find_pid_by_name(")
-find_scan_errno_reset = legacy_find_pid.index("errno = 0;")
-find_scan_loop = legacy_find_pid.index("while ((p = procps_scan(")
-assert find_scan_errno_reset < find_scan_loop
-assert "if (errno != 0)" in legacy_find_pid
-assert "free(pidList)" in legacy_find_pid
+find_inventory_call = legacy_find_pid.index(
+    "presence = process_inventory_scan(procName, &snapshot);"
+)
+find_scan_error = legacy_find_pid.index("scan_error = snapshot.error;", find_inventory_call)
+find_fail_closed = legacy_find_pid.index(
+    "if (presence != PROCESS_PRESENCE_RUNNING &&", find_scan_error
+)
+find_snapshot_alloc = legacy_find_pid.index(
+    "pidList = xzalloc((snapshot.count + 1) * sizeof(*pidList));",
+    find_fail_closed,
+)
+find_copy = legacy_find_pid.index("pidList[i] = snapshot.items[i].pid;", find_snapshot_alloc)
+find_snapshot_release = legacy_find_pid.index(
+    "process_snapshot_release(&snapshot);", find_copy
+)
+find_return = legacy_find_pid.index("return pidList;", find_snapshot_release)
+assert (find_inventory_call < find_scan_error < find_fail_closed <
+        find_snapshot_alloc < find_copy < find_snapshot_release < find_return)
+assert "errno = scan_error > 0 ? scan_error : EIO;" in legacy_find_pid
+assert "presence == PROCESS_PRESENCE_ABSENT && snapshot.count != 0" in legacy_find_pid
+assert "presence == PROCESS_PRESENCE_RUNNING && snapshot.count == 0" in legacy_find_pid
+assert "errno = EOVERFLOW;" in legacy_find_pid
+assert "errno = ENOMEM;" in legacy_find_pid
 assert "process_readdir_next" in process_readdir_policy
 assert "process_io_retry_interrupted(&interruptions)" in process_readdir_policy
 assert "persistent readdir EINTR was not bounded" in process_readdir_test
