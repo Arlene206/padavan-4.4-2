@@ -245,7 +245,6 @@ u32 mii_mgr_read_page(u32 phy_addr, u32 page, u32 phy_register,
 	return status == 0 ? 1U : 0U;
 }
 EXPORT_SYMBOL(mii_mgr_read_page);
-EXPORT_SYMBOL(mii_mgr_read_page);
 
 u32 mii_mgr_write_page(u32 phy_addr, u32 page, u32 phy_register,
 		       u32 local, u32 write_data)
@@ -281,7 +280,6 @@ u32 mii_mgr_write_page(u32 phy_addr, u32 page, u32 phy_register,
 	spin_unlock_irqrestore(&ei_local->mdio_lock, flags);
 	return status == 0 ? 1U : 0U;
 }
-EXPORT_SYMBOL(mii_mgr_write_page);
 EXPORT_SYMBOL(mii_mgr_write_page);
 
 u32 mii_mgr_read(u32 phy_addr, u32 phy_register, u32 *read_data)
