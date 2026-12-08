@@ -1,3 +1,10 @@
+## 2026-12-08 — Simplify HTTPD LAN DHCP launcher extraction boundary
+
+- Parent checker commit: a50e34940f0950cca342fd726d476171194a495d. Review of the generated inline Python identified that its quoted newline boundary was encoded as a literal backslash+n, not a Python newline escape; it would not match the C source's actual next-function boundary.
+- Simplified the source extraction to search directly for the next stop_udhcpc_lan( signature after start_udhcpc_lan(). The two required -O121/-O249 assertions remain. No product source changed.
+- HTTPD run #47987591421 on parent a50e349 is the first run with the prior source-boundary attempt; the current workflow correction will be checked on its own exact head. Production SHA 72d18d6b59b4583ac82a4f7f7bc81269470bc4b1: WAN DHCP #47987366205 PASS and WAN route #47987366368 PASS. XY-C1 #47987366209 remains IN_PROGRESS at Build; TRX/artifact pending. Physical-router L4 NOT VERIFIED.
+
+---
 ## 2026-12-08 — Fix HTTPD inline checker helper for LAN DHCP option requests
 
 - Parent production/checker SHA: `72d18d6b59b4583ac82a4f7f7bc81269470bc4b1`. Exact WAN DHCP callback #47987366205 PASS; AI handoff #47987366265 PASS; workflow-size guard #47987366285 PASS.

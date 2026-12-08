@@ -2907,7 +2907,7 @@ jobs:
           lan_bound_start = lan.index("udhcpc_lan_bound(char *lan_ifname, int is_renew)")
           lan_bound_end = lan.index("udhcpc_lan_leasefail(", lan_bound_start)
           lan_dhcp_start_start = lan.index("start_udhcpc_lan(char *lan_ifname)")
-          lan_dhcp_start_end = lan.index("\\nint\\nstop_udhcpc_lan(", lan_dhcp_start_start)
+          lan_dhcp_start_end = lan.index("stop_udhcpc_lan(", lan_dhcp_start_start)
           lan_dhcp_start = lan[lan_dhcp_start_start:lan_dhcp_start_end]
           assert '"-O121"' in lan_dhcp_start
           assert '"-O249"' in lan_dhcp_start
