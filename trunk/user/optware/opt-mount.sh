@@ -142,16 +142,9 @@ for i in "bin" "etc" "etc/init.d" "home" "home/admin" "lib" "sbin" "var" "var/lo
 	fi
 done
 
-# Reject a dangling or live symlink before redirection; -f alone treats a
-# dangling symlink as absent and cat would then write through it as root.
-if ! optware_lifecycle_validate_opt_path /opt /opt/etc/profile file; then
-	logger -t "$self_name" "refusing unsafe Optware profile path"
-	optware_abort_failed_setup
-	exit 1
-fi
-# check opt profile exist
-if [ ! -f /opt/etc/profile ] ; then
-	cat > /opt/etc/profile <<EOF
+# Publish the default profile from a private same-filesystem stage.
+# The helper refuses links/special files and never truncates a concurrent winner.
+if ! optware_lifecycle_create_default_file /opt /opt/etc/profile 644 <<EOF
 
 # If running interactively, then
 if [ "\$PS1" ] ; then
@@ -166,6 +159,10 @@ if [ "\$PS1" ] ; then
 fi;
 
 EOF
+then
+	logger -t "$self_name" "cannot safely publish Optware profile"
+	optware_abort_failed_setup
+	exit 1
 fi
 
 # expand home to opt
@@ -235,23 +232,15 @@ if [ -f /etc/storage/authorized_keys ]; then
 		optware_abort_failed_setup
 		exit 1
 	fi
-	if ! optware_lifecycle_validate_opt_path /opt /opt/home/admin/.ssh directory ||
-	   ! optware_lifecycle_validate_opt_path /opt /opt/home/admin/.ssh/authorized_keys file; then
-		logger -t "$self_name" "refusing unsafe Optware authorized_keys path"
+	if ! optware_lifecycle_validate_opt_path /opt /opt/home/admin/.ssh directory; then
+		logger -t "$self_name" "refusing unsafe Optware SSH directory"
 		optware_abort_failed_setup
 		exit 1
 	fi
-	if [ ! -f /opt/home/admin/.ssh/authorized_keys ]; then
-		cp -f /etc/storage/authorized_keys /opt/home/admin/.ssh/authorized_keys || {
-			logger -t "$self_name" "cannot stage Optware authorized_keys"
-			optware_abort_failed_setup
-			exit 1
-		}
-		if ! chmod 600 /opt/home/admin/.ssh/authorized_keys; then
-			logger -t "$self_name" "cannot protect Optware authorized_keys"
-			optware_abort_failed_setup
-			exit 1
-		fi
+	if ! optware_lifecycle_create_default_file /opt /opt/home/admin/.ssh/authorized_keys 600 < /etc/storage/authorized_keys; then
+		logger -t "$self_name" "cannot safely publish Optware authorized_keys"
+		optware_abort_failed_setup
+		exit 1
 	fi
 	if ! chmod 700 /opt/home/admin/.ssh; then
 		logger -t "$self_name" "cannot protect Optware SSH directory"

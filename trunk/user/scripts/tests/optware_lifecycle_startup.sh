@@ -503,6 +503,16 @@ DEFAULT_HOOK
 [ "$(cat "$default_file")" = "$(printf '%s\n' '#!/bin/sh' 'echo generated-default')" ]
 [ "$(stat -c %a "$default_file")" = 755 ]
 
+# Secure defaults may request owner-only permissions for SSH credentials.
+secure_default="$default_root/home/admin/.ssh/authorized_keys"
+mkdir -p "$default_root/home/admin/.ssh"
+optware_lifecycle_create_default_file "$default_root" "$secure_default" 600 <<'DEFAULT_KEYS'
+ssh-ed25519 TEST_ONLY_NOT_A_REAL_PUBLIC_KEY
+DEFAULT_KEYS
+[ "$(cat "$secure_default")" = "ssh-ed25519 TEST_ONLY_NOT_A_REAL_PUBLIC_KEY" ]
+[ "$(stat -c %a "$secure_default")" = 600 ]
+assert_no_default_stage "$secure_default"
+
 # A stale candidate from a prior interrupted mount must not block startup.
 stale_target="$default_root/bin/stale-collision.sh"
 stale_stage="${stale_target}.optware-default.$$.0"

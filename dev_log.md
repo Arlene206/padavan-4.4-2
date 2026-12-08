@@ -1,3 +1,12 @@
+## 2026-12-07 — Publish Optware profile and SSH defaults without path-truncation races
+
+- The root Optware mount script still validated `/opt/etc/profile` and then used `cat >` to create it, leaving a check-to-redirection race where a symlink swapped into the leaf could redirect a root write. The same caller validated `authorized_keys`, then used `cp -f` followed by a separate `chmod`, exposing a truncate-through-link window and a non-atomic publication.
+- Both defaults now use `optware_lifecycle_create_default_file`, which stages on the Optware filesystem and publishes with exclusive no-overwrite semantics. The helper accepts mode 600 for SSH credentials; existing regular user files remain untouched and unsafe leaf types fail closed.
+- Extended the helper regression to assert owner-only mode 600 and the content of a staged credential file. Extended the Optware security checker to reject the old direct profile redirection/authorized_keys copy patterns and require the hardened call sites.
+- Parent main: `6322ff9a63a14824d48c538aa9243e8606976bc6`. Exact-head Process workflow pending.
+
+---
+
 ## 2026-12-07 — Preserve restrictive directory modes with pinned tar descriptors
 
 - Review of the descriptor-pinned extractor found a compatibility edge: creating an archive directory directly with mode 000 and then opening it read-only can fail for an unprivileged tar caller before the inode is pinned.

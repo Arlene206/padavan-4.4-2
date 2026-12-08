@@ -18,6 +18,9 @@ makefile = read("trunk/user/optware/Makefile")
 process_workflow = read(".github/workflows/process-lifecycle-regression.yml")
 xy_workflow = read(".github/workflows/xy-c1-firmware-validation.yml")
 storage_workflow = read(".github/workflows/storage-hotplug-stability.yml")
+opt_mount = read("trunk/user/optware/opt-mount.sh")
+optware_lifecycle = read("trunk/user/scripts/files/sbin/optware_lifecycle_lock.sh")
+optware_startup_test = read("trunk/user/scripts/tests/optware_lifecycle_startup.sh")
 busybox_config = read("trunk/configs/boards/busybox.config")
 xy_config = read("trunk/configs/templates/XY-C1.config")
 
@@ -193,5 +196,18 @@ for path in (
     path_marker = "      - " + chr(34) + path + chr(34)
     require(storage_workflow.count(path_marker) == 2,
             "storage workflow must run on both push and pull-request changes to " + path)
+
+require("600|644|755" in optware_lifecycle,
+        "Optware default publisher must allow owner-only credential modes")
+require("optware_lifecycle_create_default_file /opt /opt/etc/profile 644 <<EOF" in opt_mount
+        and "cat > /opt/etc/profile" not in opt_mount,
+        "Optware profile defaults must use the atomic no-overwrite publisher")
+require("optware_lifecycle_create_default_file /opt /opt/home/admin/.ssh/authorized_keys 600 < /etc/storage/authorized_keys" in opt_mount
+        and "cp -f /etc/storage/authorized_keys /opt/home/admin/.ssh/authorized_keys" not in opt_mount
+        and "chmod 600 /opt/home/admin/.ssh/authorized_keys" not in opt_mount,
+        "authorized_keys must be published atomically with owner-only permissions")
+require('optware_lifecycle_create_default_file "$default_root" "$secure_default" 600' in optware_startup_test
+        and '[ "$(stat -c %a "$secure_default")" = 600 ]' in optware_startup_test,
+        "Optware startup regression must exercise mode-600 default publication")
 
 print("Entware root-bootstrap and legacy ipkg verified-transport source contracts: PASS")

@@ -396,7 +396,7 @@ optware_lifecycle_create_default_file()
 	local _optware_default_stage_created=0
 
 	case "$_optware_default_mode" in
-		644|755) ;;
+		600|644|755) ;;
 		*) return 2 ;;
 	esac
 	case "$_optware_default_target" in
