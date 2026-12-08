@@ -1,3 +1,12 @@
+## SQLite 3.49.2 Autosetup option compatibility
+
+- Base main: 39a756e9e9b3757416982323a12e49a9e126ea4e; resulting checkpoint: THIS COMMIT.
+- Run #48153975551 on source SHA 31d1f1b1ac3bf170a448d6f3e9d103042a8159fe reached SQLite configure after passing the SQLite configure-argument unit test and the Firefly detector, then failed with `Unknown option --disable-dynamic-extensions`.
+- SQLite 3.49.2 changed the old `--disable-dynamic-extensions` option to `--disable-load-extension` and `--disable-json1` to `--disable-json`. The generic unsupported `--target` was already filtered out.
+- This commit updates both flags and tightens the source regression to pin `PKG_VERSION:=3490200`, require both current spellings and reject the old spellings. The fixture checks host/build and retained feature options.
+- Next: verify exact-head XY-C1/host Actions. Confirm SQLite configure now gets past argument parsing, then continue through Firefly's `--enable-sqlite3`, all enabled dependency checks, target build, TRX verification and artifact upload. The earlier 31d build is still a failure; do not promote it to L3.
+
+---
 # Padavan 4.4 — SESSION HANDOFF
 
 ## Current repository state

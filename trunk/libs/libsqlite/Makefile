@@ -20,11 +20,11 @@ CONFIGURE_ARGS += \
 	$(if $(LIBS_BUILD_SHARED),--disable-static,--enable-static) \
 	$(if $(LIBS_BUILD_SHARED),--enable-shared,--disable-shared) \
 	--disable-readline \
-	--disable-dynamic-extensions \
+	--disable-load-extension \
 	--disable-fts3 \
 	--disable-fts4 \
 	--disable-fts5 \
-	--disable-json1 \
+	--disable-json \
 	--disable-rtree \
 	--disable-session \
 	--disable-debug \

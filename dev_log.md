@@ -1,3 +1,11 @@
+## 2026-12-08 — Align SQLite 3.49.2 feature switches with Autosetup
+
+- Parent main: 39a756e9e9b3757416982323a12e49a9e126ea4e. The Firefly-enabled XY-C1 run #48153975551 for 31d1f1b1ac3bf170a448d6f3e9d103042a8159fe passed SQLite cross-configure argument tests, firmware detector tests and production-path detection, then failed in SQLite configure with `Error: Unknown option --disable-dynamic-extensions`.
+- The package was still using pre-3.49 configure names. SQLite 3.49.2 uses Autosetup: replace `--disable-dynamic-extensions` with `--disable-load-extension`, and `--disable-json1` with `--disable-json`. The 3.49.2 downstream packaging update documents these exact option changes; the unsupported `--target` had already been removed in the previous slice.
+- Updated the package options and strengthened `test_libsqlite_configure_args.py` to pin the package version and require the new flags while rejecting both obsolete spellings. The make fixture also exercises the accepted feature switches.
+- The previous exact Firefly-enabled build is an actual FAIL, not a host-only issue; this correction must pass a new exact-SHA run through SQLite configure, the optional Firefly dependency build, Build XY-C1, TRX verification and artifact upload before L3 is claimed.
+
+---
 ## 2026-12-08 — Fix newline boundaries in the procps source checker
 
 - Parent main: b7fe32bc941c227670fe5d109d880d718326dc2d. That commit replaced the obsolete direct `procps_read_with_retry()` assertion with checks for the new complete-record helpers.
