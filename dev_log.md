@@ -1,3 +1,12 @@
+## 2026-12-08 — Revalidate Aria2 process generations after complete procfs inventory
+
+- Aria2's per-PID matcher already checked start_time and executable identity around the executable lookup, but `aria_process_state_once()` published early matching PID:start_time pairs as it continued walking later `/proc` entries. A previously accepted PID could be reused while a later candidate was examined.
+- Keep first-pass matches in a private candidate list, then re-run the exact PID/start_time/executable matcher for every candidate after enumeration. A vanished proc directory is dropped; an extant replaced, unreadable or executable-changed identity returns UNKNOWN. The public PID snapshot stays empty until the full pass and a final installed-binary inode/path check succeed.
+- Added a deterministic fixture that recycles PID 123 while PID 124 is inspected and requires status 2 with no partially published list. Extended the Python source contract and roadmap. Exact-head Aria2 Actions pending; no local shell run or firmware build is claimed.
+- Parent main: `2dc0442cf207e0f1e3216e77601cc53c8f9bb914`; physical-router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-08 — Fix DNS Forwarder escaped grep contract and restore mandatory handoff checkpoint
 
 - Exact-head DNS Forwarder run #48013365788 on `b64619004bf94733eb06f1365b367bae5461c9ba` failed before shell tests because the checker expected unescaped quotes, while the actual generated awk print statement correctly contains shell-protecting backslashes around the grep pattern. The checker now asserts the exact escaped print form.

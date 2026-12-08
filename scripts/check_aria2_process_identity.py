@@ -15,6 +15,9 @@ workflow = (root / ".github/workflows/aria2-process-identity.yml").read_text(
 start = source.index("aria_process_identity_matches()")
 end = source.index("\n}\n\naria_process_state_once", start)
 identity = source[start:end]
+state_start = source.index("aria_process_state_once()")
+state_end = source.index("\n}\n\naria_process_state()", state_start)
+process_scan = source[state_start:state_end]
 first_stat = identity.index('aria_proc_stat "$aria_identity_pid"')
 exe_stat = identity.index(
     'aria_actual_exe=$(stat -L -c \'%d:%i\' "$aria_identity_dir/exe"'
@@ -35,6 +38,16 @@ required_match = identity.index(
 assert first_stat < exe_stat < second_stat < start_match < final_exe < final_inode_match < required_match
 assert "aria_process_exe_identity_matches()" in source
 assert 'aria_exe_identity_path=$(readlink "$aria_exe_identity_root/$aria_exe_identity_pid/exe" 2>/dev/null)' in source
+assert "aria_process_candidates=" in process_scan
+assert 'for aria_scan_entry in $aria_process_candidates; do' in process_scan
+assert 'aria_process_identity_matches "$aria_scan_pid" "$aria_scan_start"' in process_scan
+assert '[ -d "$aria_scan_dir" ] || continue' in process_scan
+assert 'aria_expected_exe_after=$(stat -L -c \'%d:%i\' "$SVC_PATH" 2>/dev/null)' in process_scan
+assert 'aria_expected_exe_path_after=$(readlink -f "$SVC_PATH" 2>/dev/null)' in process_scan
+assert 'aria_process_pids=$aria_scan_verified_pids' in process_scan
+assert process_scan.index('aria_process_pids=$aria_scan_verified_pids') > process_scan.index('for aria_scan_entry in $aria_process_candidates; do')
+assert "TEST_FULL_SCAN_REUSE_ON_STAT=1" in test
+assert "Aria2 full procfs scan revalidates original PID generations: PASS" in test
 assert '[ "$aria_exe_identity_path" = "$aria_expected_exe_path (deleted)" ] && return 0' in source
 assert 'aria_expected_exe_path=$(readlink -f "$SVC_PATH" 2>/dev/null)' in source
 assert 'case "$aria_stat_comm" in' in identity

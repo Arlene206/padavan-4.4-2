@@ -164,13 +164,14 @@ aria_process_state_once()
 	aria_expected_exe_path=$(readlink -f "$SVC_PATH" 2>/dev/null) || return 2
 	case "$aria_expected_exe_path" in /*) ;; *) return 2 ;; esac
 	aria_numeric_found=0
+	aria_process_candidates=
 	for aria_proc_dir in "$aria_process_root"/[0-9]*; do
 		[ -d "$aria_proc_dir" ] || continue
 		aria_proc_pid=${aria_proc_dir##*/}
 		case "$aria_proc_pid" in ''|0*|*[!0-9]*) return 2 ;; esac
 		aria_numeric_found=1
 		if aria_process_identity_matches "$aria_proc_pid" ""; then
-			aria_process_pids="${aria_process_pids}${aria_process_pids:+ }$aria_proc_pid:$aria_identity_start_time"
+			aria_process_candidates="${aria_process_candidates}${aria_process_candidates:+ }$aria_proc_pid:$aria_identity_start_time"
 		else
 			aria_identity_status=$?
 			case "$aria_identity_status" in
@@ -180,8 +181,41 @@ aria_process_state_once()
 		fi
 	done
 	[ "$aria_numeric_found" -eq 1 ] || return 2
-	[ -n "$aria_process_pids" ] && return 0
-	return 1
+	[ -n "$aria_process_candidates" ] || return 1
+
+	# A PID validated early in the procfs walk can be recycled or exec-changed
+	# while later entries are inspected. Revalidate every captured generation
+	# after enumeration and publish only the complete stable identity set.
+	aria_scan_verified_pids=
+	for aria_scan_entry in $aria_process_candidates; do
+		case "$aria_scan_entry" in
+			*:*)
+				aria_scan_pid=${aria_scan_entry%%:*}
+				aria_scan_start=${aria_scan_entry#*:}
+				;;
+			*) return 2 ;;
+		esac
+		case "$aria_scan_pid" in ''|0*|*[!0-9]*) return 2 ;; esac
+		case "$aria_scan_start" in ''|*[!0-9]*) return 2 ;; esac
+		aria_scan_dir="$aria_process_root/$aria_scan_pid"
+		if aria_process_identity_matches "$aria_scan_pid" "$aria_scan_start"; then
+			aria_scan_verified_pids="${aria_scan_verified_pids}${aria_scan_verified_pids:+ }$aria_scan_pid:$aria_scan_start"
+		else
+			aria_scan_status=$?
+			[ -d "$aria_scan_dir" ] || continue
+			# A live but changed or unreadable candidate invalidates the snapshot.
+			aria_process_pids=
+			return 2
+		fi
+	done
+
+	aria_expected_exe_after=$(stat -L -c '%d:%i' "$SVC_PATH" 2>/dev/null) || return 2
+	[ "$aria_expected_exe_after" = "$aria_expected_exe" ] || return 2
+	aria_expected_exe_path_after=$(readlink -f "$SVC_PATH" 2>/dev/null) || return 2
+	[ "$aria_expected_exe_path_after" = "$aria_expected_exe_path" ] || return 2
+	[ -n "$aria_scan_verified_pids" ] || return 1
+	aria_process_pids=$aria_scan_verified_pids
+	return 0
 }
 
 aria_process_state()

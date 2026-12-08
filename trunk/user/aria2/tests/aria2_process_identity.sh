@@ -21,7 +21,8 @@ chmod 755 "$TEST_BIN"
 EVENTS="$TMP_DIR/events"
 TEST_START_LOG="$TMP_DIR/start.log"
 TEST_EXE_REUSE_TRIGGERED="$TMP_DIR/exe-reuse-triggered"
-export TEST_EXE_REUSE_TRIGGERED
+TEST_FULL_SCAN_REUSE_TRIGGERED="$TMP_DIR/full-scan-reuse-triggered"
+export TEST_EXE_REUSE_TRIGGERED TEST_FULL_SCAN_REUSE_TRIGGERED
 : > "$EVENTS"; : > "$TEST_START_LOG"
 cat > "$TMP_DIR/bin/start-stop-daemon" <<'EOF'
 #!/bin/sh
@@ -30,6 +31,13 @@ exit 0
 EOF
 cat > "$TMP_DIR/bin/stat" <<'EOF'
 #!/bin/sh
+if [ "${TEST_FULL_SCAN_REUSE_ON_STAT:-0}" = 1 ] &&
+   [ "${4:-}" = "$TEST_PROC_ROOT/124/exe" ] &&
+   [ ! -e "$TEST_FULL_SCAN_REUSE_TRIGGERED" ]; then
+  : > "$TEST_FULL_SCAN_REUSE_TRIGGERED"
+  printf '%s (%s) S 1 1 1 0 -1 0 0 0 0 0 0 0 0 0 0 0 1 0 %s\n' \
+    123 aria2c 9201 > "$TEST_PROC_ROOT/123/stat"
+fi
 if [ "${TEST_EXE_REUSE_ON_STAT:-0}" = 1 ] &&
    [ "${4:-}" = "$TEST_PROC_ROOT/123/exe" ] &&
    [ ! -e "$TEST_EXE_REUSE_TRIGGERED" ]; then
@@ -87,12 +95,13 @@ make_proc() {
 reset_state() {
   rm -rf "$TEST_PROC_ROOT"; mkdir -p "$TEST_PROC_ROOT"
   : > "$EVENTS"; : > "$TEST_START_LOG"
-  rm -f "$TEST_EXE_REUSE_TRIGGERED"
+  rm -f "$TEST_EXE_REUSE_TRIGGERED" "$TEST_FULL_SCAN_REUSE_TRIGGERED"
   TEST_EXE_REUSE_ON_STAT=0
+  TEST_FULL_SCAN_REUSE_ON_STAT=0
   TEST_EXE_IDENTITY_MODE=live
   TEST_EXE_LINK_MODE=live
   : > "$TEST_EXE_STAT_READS"
-  export TEST_EXE_REUSE_ON_STAT TEST_EXE_IDENTITY_MODE TEST_EXE_LINK_MODE
+  export TEST_EXE_REUSE_ON_STAT TEST_FULL_SCAN_REUSE_ON_STAT TEST_EXE_IDENTITY_MODE TEST_EXE_LINK_MODE
   TEST_TERM_STUCK=0; TEST_SIGNAL_STATUS=0
   make_proc 1 init "$TEST_SPOOF_BIN" 1001
 }
@@ -126,6 +135,25 @@ func_start > "$TMP_DIR/already-running.out" || fail "start did not recognize exi
 [ ! -s "$TEST_START_LOG" ] || fail "start launched a duplicate daemon"
 [ ! -s "$EVENTS" ] || fail "start signalled an existing daemon"
 echo "Aria2 start accepts exact executable and avoids duplicate launch: PASS"
+
+# PID 123 passes its own identity checks first. Inspecting later PID 124 then
+# recycles 123; the post-enumeration pass must reject the mixed generation set.
+reset_state
+make_proc 123 aria2c "$TEST_BIN" 9101
+make_proc 124 aria2c "$TEST_BIN" 9102
+TEST_FULL_SCAN_REUSE_ON_STAT=1
+export TEST_FULL_SCAN_REUSE_ON_STAT
+if aria_process_state_once; then
+  full_scan_state=0
+else
+  full_scan_state=$?
+fi
+[ "$full_scan_state" -eq 2 ] &&
+[ -e "$TEST_FULL_SCAN_REUSE_TRIGGERED" ] &&
+aria_proc_stat 123 &&
+[ "$aria_stat_start_time" = 9201 ] &&
+[ -z "$aria_process_pids" ] || fail "post-enumeration PID reuse published a stale or partial process inventory"
+echo "Aria2 full procfs scan revalidates original PID generations: PASS"
 reset_state
 make_proc 123 aria2c "$TEST_BIN" 2101
 TEST_EXE_IDENTITY_MODE=deleted
