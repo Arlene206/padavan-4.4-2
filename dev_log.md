@@ -1,3 +1,10 @@
+## 2026-12-08 — Normalize p910nd compact policy checker signatures
+
+- Parent main: a188b4432e509945d6f7445241c5860f3a656cf3. Exact-head p910nd #48173677344 passed runtime GNU89/ASan/UBSan policy tests and inetd status integration. The checker then raised ValueError because it searched a compact_c()-normalized string using a marker that still contained spaces.
+- Updated the open-policy boundary marker and unlink callback typedef assertion to the same whitespace-free form used for pid_policy. No production/test runtime changes.
+
+---
+
 ## 2026-12-08 — Correct p910nd inode predicate expectations
 
 - Parent main: 99533d60598b8c56050722338e3e2738e0a42f64. Exact-head p910nd run #48173367970 passed GNU89/ASan/UBSan tests and the inetd integration, then failed the source checker at the device identity predicate.

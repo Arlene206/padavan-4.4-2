@@ -2,12 +2,22 @@
 
 ## Current repository state
 
-- Live main before this p910nd inode-predicate checker correction: 99533d60598b8c56050722338e3e2738e0a42f64. Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains unchanged at 72f4f157a084f8184b9597ca5bf334b8080e5807.
-- The source change in 52f9145 implements correct path identity validation: reject when either device or inode differs (!=), and reject non-regular or multi-link files.
-- Exact-head p910nd run #48173367970 again passed GNU89/ASan/UBSan and inetd integration but failed the source checker because the checker mistakenly asserted the identity comparisons used ==; the production helper correctly uses != to detect mismatch.
-- This commit changes both expected C operators to !=. No production code or runtime test changed.
-- On 99533d6, handoff docs #48173368176 and NFQUEUE #48173367958 passed. XY-C1 firmware was still running on its previous trigger SHA bf9bc2e; no same-SHA Build/TRX/artifact completion.
+- Live main before this p910nd checker normalization: a188b4432e509945d6f7445241c5860f3a656cf3. Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains unchanged at 72f4f157a084f8184b9597ca5bf334b8080e5807.
+- p910nd inode cleanup implementation remains in 52f9145; runtime GNU89/ASan/UBSan and inetd tests have passed on every retry.
+- Exact-head p910nd run #48173677344 on a188b443 failed only because checker variable pid_policy is produced by compact_c() (which strips all spaces) but one section-boundary lookup and typedef assertion retained spaces. The source itself and runtime tests passed. This commit normalizes those two expected signature strings to the compact source representation.
+- On a188b443, MiniUPnP UDP #48173677341, NFQUEUE #48173677308, 802.1x #48173677242, AI handoff #48173677244, and MiniUPnP select #48173677296 passed. XY-C1 #48173677240 and HTTPD #48173677243 were still in progress.
 - Physical-router L4 remains NOT VERIFIED.
+
+## Active task — Finish p910nd PID-file inode cleanup validation
+
+- Parent main: a188b4432e509945d6f7445241c5860f3a656cf3; checker-only edit. The helper and tests remain unchanged.
+- The checker now uses compact no-whitespace markers consistently for both locating the end of the open-policy function and checking the unlink callback typedef.
+- Next: validate exact-head p910nd run and XY-C1 current build state; continue other source-backed work while builds run.
+
+## Verification boundary
+
+- #48173677344: GNU89/ASan/UBSan suite PASS; inetd integration PASS; source checker stopped on whitespace in its own compact-string delimiters.
+- a188b4432e509945d6f7445241c5860f3a656cf3 correction not yet Actions-validated. XY-C1 #48173677240 pending at last poll; no L3/L4 claim. Physical-router L4 remains NOT VERIFIED.
 
 ## Active task — Complete p910nd inode cleanup checks
 
