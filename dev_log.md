@@ -1,3 +1,11 @@
+## 2026-12-08 — Correct PID-file declaration checker
+
+- Parent main: `9a0779165c679ce733d30595daa1e75031399177`; exact-head BusyBox run #48134454106 passed all standalone GNU89/ASan/UBSan policy tests and the writer-order assertions, then failed at `check_busybox_pidfile.py:34`.
+- The checker expected `extern int write_pidfile(...)`, but the real public header correctly declares `int write_pidfile(... ) FAST_FUNC;` without the redundant extern keyword. Updated the checker to require the actual API declaration. No production code changed.
+- Fresh exact-head BusyBox validation is required to confirm both PID-file and procfs integration checkers now pass. XY-C1 c60fb #48134105698 and NVRAM #48134105643 were pending at last poll; L3/L4 remain NOT VERIFIED.
+
+---
+
 ## 2026-12-08 — Correct PID-file status checker after exact-head failure
 
 - Parent main: c60fb49b9808ad25d94cf59ca7c07afeac2936ad. Exact-head BusyBox run #48134105658 passed all 10 standalone GNU89/ASan/UBSan C policy executables, then failed at scripts/check_busybox_pidfile.py line 18.

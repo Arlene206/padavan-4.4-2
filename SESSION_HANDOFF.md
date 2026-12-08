@@ -2,27 +2,24 @@
 
 ## Current repository state
 
-- Active branch: main; parent checkpoint for this checker correction: c60fb49b9808ad25d94cf59ca7c07afeac2936ad. Main-only development; use one complete tree/commit and force=false expected-SHA updates.
-- Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; unchanged and read-only.
-- c60fb49 changed generic BusyBox write_pidfile() to return status and made udhcpd stop before service startup if its mandatory PID-file write fails. The server default path is /var/run/udhcpd.pid. The production checker now verifies both that default and call ordering.
-- Exact-head BusyBox run #48134105658 FAILED only in scripts/check_busybox_pidfile.py after all standalone GNU89/ASan/UBSan policy executables passed. It exposed a test-checker bug: escaped newline/tab literals were double-escaped, and the order check found an earlier unrelated bb_info_msg. This commit repairs the static checker; production C code is unchanged.
-- c60fb49 exact-head CI: DHCP server ARP probe #48134105938 PASS; MiniUPnP NFQUEUE #48134105703 PASS. Process inventory #48134106299, MiniUPnP UDP #48134105837, AI docs #48134106298, 802.1x #48134105582, USB hotplug #48134105573, MiniUPnP select #48134105734, XY-C1 #48134105698, DHCP lease-deadline #48134105670, HTTPD #48134105706, DHCP select/self-pipe #48134105580, NVRAM #48134105643 and workflow-size guard #48134105631 were pending/in progress at last poll. Re-check any relevant exact-head outcomes.
-- L3 requires a single exact SHA with XY-C1 Build, TRX verification and artifact upload all passing. Physical-router L4 remains NOT VERIFIED.
+- Active branch: `main`; current baseline: `9a0779165c679ce733d30595daa1e75031399177`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only.
+- Exact-head BusyBox procps run #48134454106 on `9a0779165c679ce733d30595daa1e75031399177` passed all standalone GNU89/ASan/UBSan policy binaries and then failed at `scripts/check_busybox_pidfile.py:34`. The remaining failure was a stale checker expectation for an `extern int` declaration; the actual API correctly declares `int write_pidfile(... ) FAST_FUNC;` without the redundant `extern` keyword.
+- This follow-up aligns that declaration assertion with the real API. The generic PID-file checker must pass end-to-end on a new exact-head BusyBox run.
+- c6cb454 fuser strict PORT/PROTO parser tests passed in the standalone binary on #48133613452; that run's integration failure was repaired by cc189. Current exact-head BusyBox run #48134454106 still failed before checking the fuser source contract due to the PID-file checker.
+- XY-C1 #48134105698 for c60fb remains in progress at last query; no L3 claim. L4 physical-router validation remains NOT VERIFIED.
 
-## Active task — Re-run the corrected PID-file lifecycle contract
+## Active task — Align PID-file API source checker with the declaration
 
-- Inspect the exact-head BusyBox procps stability job for the current main SHA. Confirm the standalone GNU89/ASan/UBSan executables, the PID-file source checker, and the killall5 scanner checker all pass.
-- The checker now locates return branches by source positions rather than escaped multiline literals; it verifies the empty optional-path no-op, open failure return, successful publication return, and cleanup failure return. It also verifies udhcpd's default PID path and that PID-file failure aborts before startup.
-- If a check still fails, inspect the exact job log and fix the actual cause; do not claim a source fix from a checker-only pass. After PASS, continue with a distinct production defect.
-- Poll the pending c60fb49 workflows while independently progressing other source tasks. Do not wait idle.
-- Never touch the frozen backup. Main writes must be a complete Git tree and one atomic commit, then expected-SHA non-force update.
+- c60fb changed generic `write_pidfile()` to return `int`, with 0 for successful/optional-empty cases and -1 preserving errno on failure; `udhcpd` now aborts before startup if mandatory PID-file publication fails.
+- Exact-head BusyBox #48134454106 on parent `9a0779165c679ce733d30595daa1e75031399177` passed the GNU89/ASan/UBSan binaries and the corrected writer-order checks, then failed at line 34 because the checker expected `extern int write_pidfile(...)`; the actual header uses the valid file-scope declaration `int write_pidfile(... ) FAST_FUNC;`.
+- This commit corrects only the stale declaration assertion. Next: inspect the fresh exact-head BusyBox job and continue through `check_busybox_pidfile.py`, the process scanner checker, and all test executables.
 
 ## Verification boundary
 
-- c60fb49b9808ad25d94cf59ca7c07afeac2936ad: BusyBox run #48134105658 FAILED only at the PID-file static checker; all standalone GNU89/ASan/UBSan C policy tests passed. DHCP server ARP probe #48134105938 PASS; MiniUPnP NFQUEUE #48134105703 PASS; other workflows listed above remained in progress at last poll.
-- Earlier parent dde4822804fb832d11f08d958fcaf39b8c3c979f BusyBox #48132815136 failed only at stale killall5 checker locators; standalone C tests and generic PID-file checker passed. Process inventory, AI handoff, HTTPD, USB, 802.1x and MiniUPnP runs on that SHA passed.
-- Parent b2dd9e6cd530ae39657144affcb85e5262b97e14: BusyBox #48131926670, process inventory #48131926335, AI #48131926158, NVRAM #48131926298, USB #48131926558, HTTPD #48131926688, 802.1x #48131926246 and MiniUPnP #48131926160/#48131926180/#48131926235 passed.
-- No current L3/L4 claim.
+- Exact SHA `9a0779165c679ce733d30595daa1e75031399177`: BusyBox procps #48134454106 FAILED at `check_busybox_pidfile.py:34` due only to the stale `extern` declaration expectation; all standalone GNU89/ASan/UBSan policy binaries passed.
+- Parent c60fb: DHCP ARP probe #48134105938 PASS; DECLINE/RELEASE #48134105753 PASS; DHCP self-pipe/select #48134105580 PASS; workflow size guard #48134105631 PASS; process inventory #48134106299 PASS; USB hotplug #48134105573 PASS; HTTPD #48134105706 PASS; MiniUPnP select/UDP/NFQUEUE #48134105734/#48134105837/#48134105703 PASS; 802.1x #48134105582 PASS. XY-C1 #48134105698 and NVRAM #48134105643 were still pending at last poll.
+- L3/L4 remain NOT VERIFIED.
 
 Completed source slices:
 - AliyunDrive WebDAV: `c35b308288592d75de2711989f9cd02e706c9e6b`, tests through `55d6e76f88ba18c9888f1b831852658f1130bd19`.
@@ -266,10 +263,10 @@ The process scanner audit has since advanced through Redsocks and into Adbyby. T
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and inspect the exact-head BusyBox procps regression for the strict fuser network-target parser. Confirm GNU89/ASan/UBSan policy tests and the full `check_busybox_pidlist_scan.py` integration checker pass.
-2. If it fails, fetch the exact job log and make the smallest correction. Ensure `123/TCP6junk` cannot select `/proc/net/TCP6`, and ports above 65535 are rejected.
-3. Poll XY-C1 for the same exact source SHA; L3 requires Build, TRX verification and artifact upload. L4 remains unverified without physical-router evidence.
-4. Preserve the frozen backup and use complete-tree atomic commits with non-forced expected-SHA main updates.
+1. Fetch live `main` and inspect exact-head BusyBox procps regression for the PID-file declaration assertion fix. Confirm both Python integration checkers and every GNU89/ASan/UBSan executable pass.
+2. If another checker mismatch appears, inspect exact job log and align the checker to the real declaration/flow rather than changing production source to satisfy an inaccurate assertion.
+3. Poll XY-C1 for one exact production SHA through Build, TRX verification and artifact upload; L3 is unverified until all pass. L4 requires physical-router evidence.
+4. Keep frozen backup untouched; use complete-tree atomic commits with non-forced expected-SHA main updates.
 
 ## Mandatory handoff checkpoint
 
