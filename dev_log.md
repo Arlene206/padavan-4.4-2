@@ -1,3 +1,11 @@
+## 2026-12-07 — Align WAN source contract with modem stop status capture
+
+- Base main SHA: `6effef6660e64f34912dba2241139bc8804d0f27`; result: THIS COMMIT. Path: `.github/workflows/wan-teardown-stability.yml`.
+- Exact WAN teardown run #47968264058 compiled and ran the GNU89 policy binaries successfully, then failed in the Python source-contract stage because three existing source/order checks still required `stop_status = stop_wan_usbnet();`. The implementation stores that call in `modem_stop_status` before merging it with a prior stop status, so the static contract was stale rather than the regression binaries. Updated all three checks to inspect the actual temporary variable and retained the ordering checks.
+- No production source changed in this follow-up. Exact-head WAN rerun pending. Parent XY-C1 #47968264025, Process inventory #47968264068 and NVRAM #47968264154 were still in progress at last poll; AI handoff #47968264564 passed. Main later advanced via RAETH page-lock commit `6effef6`. Physical-router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Preserve status-precedence errno across WAN teardown recovery
 
 - Base main SHA: `12242ea131c304cd5af5dd2927d355abddc0a46a`; result: THIS COMMIT. Paths: `trunk/user/rc/src/net_wan.c`, `wan_teardown_policy.h`, `tests/wan_teardown_policy.c`, and `.github/workflows/wan-teardown-stability.yml`.

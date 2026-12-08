@@ -141,8 +141,8 @@ jobs:
           assert stop.index(modem_type_read) < stop.index(transport_read) < stop.index(transport_select)
           assert stop.index(transport_select) < stop.index("pause_status = notify_pause_detect_internet();")
           assert 'nvram_get_int("modem_type")' not in stop
-          assert "stop_status = stop_wan_usbnet();" in stop
-          assert stop.index("stop_status = stop_wan_usbnet();") < stop.index(teardown)
+          assert "modem_stop_status = stop_wan_usbnet();" in stop
+          assert stop.index("modem_stop_status = stop_wan_usbnet();") < stop.index(teardown)
           interface_select = function_body(wan_teardown_policy, "wan_teardown_select_interfaces(")
           assert "*management_uses_transport = 0;" in interface_select
           assert "*usbnet_ifname = NULL;" in interface_select
@@ -157,7 +157,7 @@ jobs:
           assert "modem_ndis_control_failed(control_required, control_status)" in usbnet_stop
           assert "ifdown_status != ENODEV" in usbnet_stop
           assert "return result;" in usbnet_stop
-          assert stop.index(dhcp_client_gate) < stop.index(wan_daemon_gate) < stop.index("stop_status = stop_wan_usbnet();") < stop.index(teardown)
+          assert stop.index(dhcp_client_gate) < stop.index(wan_daemon_gate) < stop.index("modem_stop_status = stop_wan_usbnet();") < stop.index(teardown)
           teardown_path = stop[stop.index(teardown):stop.index("remove_cb_links();")]
           assert "usbnet_ifname" in teardown_path
           assert stop.index(teardown) < stop.index("remove_cb_links();")
