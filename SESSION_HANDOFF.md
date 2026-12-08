@@ -4,6 +4,12 @@
 - Current firmware production-source tip: main HEAD (this handoff commit, parent `b2e36363593d4709f1ef793c7e55992bb2824f5e`); it includes the DBDC APCLI WAN fix plus the HTTPD probe-command execution guard. L3 for this combined production tree is PENDING exact XY-C1 Build/TRX/artifact. It contains the SIT IPv4 unicast validation slice (`cd684db`), the DNSMasq failed-restart ARP ownership fix (`740aa54f3a93002bbd7ed207e14544e17fbe4dc1`), and the DBDC APCLI WAN reconnection fix described below. Exact DNSMasq lifecycle #47978244725 on 740aa PASSED; exact XY-C1 #47978244782 on 740aa PASSED Build XY-C1, TRX verification and artifact upload (L3 verified for that prior production SHA). WAN 6rd #47978599217 and AI handoff #47978599259 on documentation/checker descendant `cdf6621ac60067e94349af7d603c4fa112798cdc` PASSED; MiniUPnP UDP #47978599212, NFQUEUE #47978599219, HTTPD #47978599227, MiniUPnP select #47978599350 and 802.1x #47978599273 also PASSED on exact cdf. The current DBDC production change requires fresh exact-source wireless regressions and XY-C1 Build/TRX/artifact before L3 can be claimed. Physical-router L4 remains NOT VERIFIED.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Do not modify it. Legacy PR #1 remains closed and unmerged.
 - Develop on `main` only. Create every blob and one complete Git tree before one commit; update the ref with `force:false` and an exact `expected_sha`. Concurrent sessions may move main, so refresh before every write.
+## 2026-12-07 — Correct the watchdog workflow's stale probe-launch matcher
+
+- Parent main: `3d5aaa882313b228491c2030249321aa2c9dc3ed`. Exact watchdog signal run #47981499128 passed all GNU89/ASan/UBSan policy steps, including the new HTTPD probe-command safety regression, and passed `scripts/check_watchdog_ntp_lifecycle.py`. It failed only in the workflow's final inline checker because that contract searched for the former one-line `doSystem("wget ...")`; production now stores the return status before checking it.
+- The inline checker now locates the captured command result, requires the command-status policy/test and checks that failure cleanup precedes the no-response/dead-server branch. The XY-C1 workflow now watches the HTTPD probe policy test as well as the production header. Exact watchdog and XY-C1 reruns are pending.
+- Parent production SHA `3d5aaa882313b228491c2030249321aa2c9dc3ed` is the first source commit for this HTTPD safety slice. HTTPD daemon lifecycle #47981499028 and AI handoff #47981498943 passed; XY-C1 #47981499031 and Process inventory #47981498996 were IN_PROGRESS at last poll. Physical-router L4 remains NOT VERIFIED.
+
 ## 2026-12-07 — Guard HTTPD recovery against probe-command execution failures
 
 - Parent main: `b2e36363593d4709f1ef793c7e55992bb2824f5e`; this main commit contains the production/test/checker slice. Paths: `trunk/user/rc/src/watchdog.c`, `watchdog_httpd_probe_policy.h`, `tests/watchdog_httpd_probe_policy.c`, and `scripts/check_watchdog_ntp_lifecycle.py`.
@@ -165,8 +171,8 @@ Other exact-SHA checks on `8328f8a5c234a4c4da9bea37281ede54ae34821f`: workflow f
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head Actions triggered by this commit. The watchdog signal regression must compile/run `watchdog_httpd_probe_policy.c` and pass `check_watchdog_ntp_lifecycle.py`; XY-C1 Build, TRX verification and artifact upload must all pass on this same production SHA before L3 can be claimed.
-2. Check exact DBDC follow-ups already running on parent `b2e36363593d4709f1ef793c7e55992bb2824f5e`: XY-C1 #47981146822 and Process inventory #47981146837 were IN_PROGRESS; USB modem #47981146832, wireless radio-state #47980970035 and AI handoff #47981146912 PASSED. Diagnose any failure from exact job logs and keep the first corrective commit atomic.
+1. Verify the exact reruns triggered by this workflow matcher correction. On `3d5aaa882313b228491c2030249321aa2c9dc3ed`, watchdog run #47981499128 passed every compiled/runtime regression and the NTP lifecycle checker, then failed only the inline source matcher. HTTPD daemon #47981499028 and AI handoff #47981498943 passed; XY-C1 #47981499031 and Process inventory #47981498996 were IN_PROGRESS at last poll.
+2. Confirm the HTTPD watchdog probe policy run on the corrected main SHA: the GNU89/ASan/UBSan regression must pass and the captured-command gate must be checked before HTTPD-dead status. L3 remains PENDING until exact XY-C1 Build, TRX verification and artifact upload all succeed on one source SHA.
 3. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; physical-router L4 remains NOT VERIFIED.
 
 # Cross-session execution mandate

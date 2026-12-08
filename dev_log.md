@@ -1,3 +1,11 @@
+## 2026-12-07 — Align watchdog workflow contract with captured HTTPD probe result
+
+- Parent main: `3d5aaa882313b228491c2030249321aa2c9dc3ed`; checker-only changes in `.github/workflows/watchdog-signal-stability.yml` and `.github/workflows/xy-c1-firmware-validation.yml`.
+- Exact watchdog run #47981499128 on `3d5aaa882313b228491c2030249321aa2c9dc3ed` compiled and executed all policy tests, including the new HTTPD probe-command failure cases; the NTP/service-lifecycle integration checker also passed. Its final inline integration contract failed because it still searched for the old one-line `doSystem("wget ...")` expression after the production code began assigning the result to `probe_command_result`.
+- Updated the inline contract to bind the captured `doSystem()` call, require the result-status helper and regression, and verify failure cleanup precedes the HTTPD-dead decision. Added the HTTPD probe policy test to XY-C1's watched input paths so test-only changes also retain exact-build verification where required. Exact reruns are pending; L3 remains PENDING until a single production SHA passes Build/TRX/artifact.
+
+---
+
 ## 2026-12-07 — Keep HTTPD watchdog from restarting after probe command execution failure
 
 - Parent main: `b2e36363593d4709f1ef793c7e55992bb2824f5e`. Production: `trunk/user/rc/src/watchdog.c`; policy/test: `watchdog_httpd_probe_policy.h` and `tests/watchdog_httpd_probe_policy.c`; source contract: `scripts/check_watchdog_ntp_lifecycle.py`.

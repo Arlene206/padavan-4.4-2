@@ -395,6 +395,13 @@ jobs:
           assert "probe_close_result = fclose(fp);" in httpd_probe
           assert "cannot read HTTPD probe result; skipping liveness decision" in httpd_probe
           assert "watchdog_httpd_probe_file_io_status" in httpd_policy
+          assert "watchdog_httpd_probe_command_status(" in httpd_probe
+          assert "test_probe_command_execution_failure_skips_httpd_dead_decision" in httpd_test
+          command_result = httpd_probe.index("probe_command_result = doSystem(")
+          command_status = httpd_probe.index("watchdog_httpd_probe_command_status(", command_result)
+          command_abort = httpd_probe.index("goto probe_cleanup;", command_status)
+          result_loop = httpd_probe.index("httpd_live = 0;", command_abort)
+          assert command_result < command_status < command_abort < result_loop
           assert "test_probe_file_io_errors_skip_restart_decision" in httpd_test
           file_status = httpd_probe.index("watchdog_httpd_probe_file_io_status(")
           file_error_guard = httpd_probe.index("if (status != 0)", file_status)
@@ -402,7 +409,7 @@ jobs:
           assert file_status < file_error_guard < live_decision
           private_directory = httpd_probe.index("mkdtemp(probe_directory)")
           private_path = httpd_probe.index('snprintf(probe_file, sizeof(probe_file)')
-          probe_launch = httpd_probe.index('doSystem("wget -q -T 1')
+          probe_launch = httpd_probe.index("probe_command_result = doSystem(")
           probe_open = httpd_probe.index("fopen(probe_file")
           cleanup = httpd_probe.index("probe_cleanup:")
           assert private_directory < private_path < probe_launch < probe_open < cleanup
