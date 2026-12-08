@@ -1,3 +1,12 @@
+## 2026-12-08 — Normalize the remaining WAN DHCP inline route contract
+
+- Base main: `c325e4c8cbf78784e1bc462b8e5fea3abe8306ea`; preceding checker repair: `c325e4c8cbf78784e1bc462b8e5fea3abe8306ea`.
+- Exact-head WAN route status #47996995686 PASS and AI handoff documentation #47996995635 PASS. WAN DHCP callback #47996995644 passed its compiled DHCP policy, LAN deconfig, and `check_wan_dhcp_dltime_publication.py` steps, then failed in the inline `Verify WAN callback applies interface before publishing lease state` contract at lines 327–328. The workflow compared a multiline `control_dhcp_routes()` predicate using whitespace-sensitive strings.
+- The two assertions now operate on `control_routes_compact`, matching the adjacent whitespace-independent source checks. No production C source was changed. Exact-head WAN DHCP validation for this correction is PENDING at commit creation.
+- Corrected the handoff: LAN DHCP classless static-route reconciliation is already implemented (core `118f8a2`, with on-link and option-249 follow-ups), including per-BOUND/RENEW route reconciliation and deconfig ownership cleanup. Do not repeat that completed work. XY-C1 #47996995577 on source baseline `cbb7998...` was host-only; Build/TRX/artifact were skipped, so L3 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-08 — Repair DHCP route checker whitespace contracts
 
 - Base main: `03d07c77c6362af55812ef14a7c3c3ae3417252c`; exact production/test baseline: `cbb7998b6ed813772e51cc1fc1732225baf9a2af`. This is a checker and handoff correction only; firmware/product source is unchanged.

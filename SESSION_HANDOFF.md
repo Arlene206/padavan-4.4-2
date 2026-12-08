@@ -13,16 +13,17 @@
 - XY-C1 run #47996167194 on `cbb7998...` completed successfully through host checks, but the firmware-input detector selected the host-only path: Build XY-C1, TRX verification and artifact upload were SKIPPED. Therefore L3 for this production baseline is NOT VERIFIED. Earlier SHA `72d18d6b59b4583ac82a4f7f7bc81269470bc4b1` passed those target-build/artifact gates in run #47987366209; that result does not validate later source changes.
 - Exact-head Actions for the checker repair are PENDING at commit creation; validate WAN DHCP and WAN route runs against the resulting main SHA before treating the checker slice as closed.
 
-### LAN non-default classless-route work
-- AP-mode LAN DHCP already requests options 121 and 249 and selects the effective default gateway in `udhcpc_lan_bound()`.
-- The callback tracks `lanv_routes`, `lanv_routes_rfc` and `lanv_routes_ms`, and cleans the old `lanv_` route-owner manifest on a route transition/deconfig. Continue by tracing the full BOUND success/rollback path and the shared `control_dhcp_routes()` / `dhcp_route_ownership` implementation; confirm precisely where new lease routes are (or are not) installed before editing.
-- The existing shared ownership policy already has regression coverage for direct/on-link routes (next hop `0.0.0.0`), multiple DHCP owners sharing one kernel route, and failed-delete retry. Preserve those semantics.
-- First implementation target: reconcile effective non-default option-121 routes, falling back to option 249 only when 121 is absent; maintain legacy option-33 behavior only when both classless options are absent. Install after old-owner cleanup at a transactionally safe point, and ensure rollback/deconfig is idempotent. Add focused tests and source-contract coverage.
+### LAN non-default classless-route implementation status
+- This feature is already implemented on main; do not re-run it as an unfinished task. Core integration landed in `118f8a2e4637beeb75c18e389b26f127c1171a06` and follow-ups include strict RFC3442 on-link route handling (`d7fdd4f`), on-link default handling (`b452f2f`), and option-249 precedence (`c45ab5a`).
+- `udhcpc_lan_bound()` validates and atomically stores the effective option-33/121/249 route tuple; it removes the previous `lanv_` ownership inventory on tuple transition, restores it on pre-commit failure, then invokes `add_dhcp_routes_by_prefix("lanv_", ...)` after publication on every BOUND/RENEW so partial route additions can be retried. Deconfig removes the owner inventory before static LAN restoration.
+- RFC3442 option 121 takes precedence over option 249, which falls back to legacy option 33 only when both classless options are absent. Unicast /0 is handled by the dedicated LAN gateway transaction; an on-link /0 remains in the owner manifest. The shared ownership layer covers on-link routes, shared kernel routes and failed-delete retry.
+- On checker-repair SHA `c325e4c8cbf78784e1bc462b8e5fea3abe8306ea`, WAN route status #47996995686 PASS and the handoff docs workflow #47996995635 PASS. WAN DHCP callback #47996995644 passed the compiled DHCP policy, LAN deconfig and dltime checker steps, then failed only in the inline `Verify WAN callback applies interface before publishing lease state` source contract: lines 327–328 compared a multiline `control_dhcp_routes()` predicate using raw whitespace-sensitive text. This commit normalizes that contract; no production C change is needed for that failure.
+- XY-C1 #47996995577 completed host validation, but Build XY-C1, TRX verification and artifact upload were SKIPPED by the firmware-input detector. Therefore L3 for production baseline `cbb7998...` remains NOT VERIFIED. No physical-router test was performed; L4 remains NOT VERIFIED.
 
 ### First actions for the next session
-1. Check exact-main push Actions for this checker-repair commit; triage any new failure from its job log. WAN DHCP and WAN route must both pass on the exact resulting SHA.
-2. Continue the LAN classless-route lifecycle slice described above; do not duplicate already completed default-gateway precedence or shared route-ownership tests.
-3. Update this handoff and `dev_log.md` with the exact source/test commit, tested route lifecycle semantics, and exact-head Actions/L3 state when that implementation slice lands.
+1. Check exact-main push Actions for this inline-checker correction; WAN DHCP callback must pass on the exact resulting SHA. The preceding checker-only repair already made WAN route status PASS.
+2. Continue with a distinct caller-backed IPv4 validation issue in an unreviewed WAN/LAN input path. Do not repeat the completed LAN classless-route implementation or its already-covered option precedence and parser tests.
+3. Before editing, inspect the validator and real caller, preserve compatibility for valid legacy values, add focused GNU89 regression plus a semantic source contract, then check exact-source Actions and firmware L3.
 
 ## Current repository state
 - Main HEAD at this handoff: `cbb7998b6ed813772e51cc1fc1732225baf9a2af`.
