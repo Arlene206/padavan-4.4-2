@@ -21,7 +21,7 @@ assert writer.index("fstat(pid_fd, &sb)") < writer.index("bb_pidfile_path_is_sam
 assert "created_by_us || did_truncate" in writer
 assert "bb_pidfile_unlink_if_same" in writer
 assert "close(pid_fd)" in writer
-assert "if (wrote_pidfile)" in API and "remove_pidfile_safe(path)" in API
+assert "if (wrote_pidfile)" in SOURCE and "remove_pidfile_safe(path)" in API
 assert "bb_pidfile_unlink_if_same(path, wrote_pidfile_dev," in SOURCE and "wrote_pidfile_ino);" in SOURCE
 assert "O_NOFOLLOW" in POLICY and "O_NONBLOCK" in POLICY
 assert "O_NOCTTY" in POLICY and "O_CLOEXEC" in POLICY

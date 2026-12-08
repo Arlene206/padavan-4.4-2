@@ -2,16 +2,17 @@
 
 ## Current repository state
 
-- Main at start of this correction: `c9f24b2a9c96bdd2c663818cff1ab6cc1b5e411b`. The generic BusyBox PID-file writer now validates targets before truncation, checks complete writes, and records the exact inode for cleanup. The initial test draft had an undefined `UNUSED_PARAM` token and left the temporary target descriptor open; this correction makes the callback portable and closes the descriptor.
-- Exact-head BusyBox run #48070753075 is in progress; poll its GNU89/ASan/UBSan compile/test and Python checker steps after this correction. Companion AI docs #48070753005, workflow size guard #48070752915, Process lifecycle inventory #48070752950 and HTTPD #48070752962 were in progress at the last poll. XY-C1 #48070752942 was running the firmware build phase; Build/TRX/artifact must complete before any L3 statement.
+- Main at start of this checker correction: `002f8f1ee5d0858788251dc4c3b60b3955dcde79`. Generic BusyBox PID-file production and standalone host regression are committed; the first exact-head CI pass failed at the test compiler because `UNUSED_PARAM` was not defined in the isolated test. The descriptor/callback correction is in this commit.
+- Exact-head run #48070971147 on `002f8f1` passed the previously existing procps, fuser, killall5 and start-stop-daemon regressions, then failed at the new generic PID-file test compile using the stale `UNUSED_PARAM` test source. The current correction `002f8f1` already replaces that token and closes the temporary fd; this additional correction fixes a source-checker assertion which looked for the runtime `if (wrote_pidfile)` in `libbb.h` instead of `pidfile.c`.
+- AI docs #48070971313, MiniUPnP UDP #48070971471, select #48070971026, NFQUEUE #48070971211 and 802.1x #48070971019 passed on `002f8f1`. Process inventory #48070971245, HTTPD #48070970935, NVRAM #48070971198 and USB #48070971191 were still in progress. XY-C1 #48070752942 on parent `c9f24b2` was still installing dependencies; Build/TRX/artifact remained pending.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it. No physical-router L4 validation is claimed.
 
 ## Active task
 
-Verify the BusyBox generic PID-file regression and continue the process inventory.
+Re-run the generic BusyBox PID-file workflow after the checker correction.
 
-- Re-run exact-head checks on this correction. Confirm the source checker, GNU89/ASan/UBSan policy binary and production BusyBox compile.
-- After tests pass, inspect the process inventory artifact for concrete unreviewed service lifecycle hazards. Do not infer a firmware build from host-only checks.
+- Confirm the test compile and ASan/UBSan run, plus the source-contract script, all pass on the new exact SHA.
+- Then inspect the process inventory artifact for the next concrete lifecycle defect. Do not infer firmware L3 from a host-only regression.
 
 
 Completed source slices:

@@ -1,3 +1,12 @@
+## 2026-12-08 — Correct BusyBox generic PID-file checker scope
+
+- Base main: `002f8f1ee5d0858788251dc4c3b60b3955dcde79`; resulting commit: THIS COMMIT.
+- Exact-head #48070971147 failed after all earlier procps/fuser/killall5/start-stop-daemon host tests passed. It was running commit `002f8f1`, whose corrected test already removed the undefined standalone `UNUSED_PARAM` token.
+- Review found the next static checker assertion searched for `if (wrote_pidfile)` inside `libbb.h`; the condition is implemented in `pidfile.c`, while the header only maps the legacy `remove_pidfile()` macro to `remove_pidfile_safe()`.
+- Corrected the assertion to inspect the production source. No C source or regression test changed.
+
+---
+
 ## 2026-12-08 — Fix BusyBox PID-file regression test portability
 
 - Base main: `c9f24b2a9c96bdd2c663818cff1ab6cc1b5e411b`; resulting commit: THIS COMMIT.
