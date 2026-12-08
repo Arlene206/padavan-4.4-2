@@ -1,4 +1,4 @@
-# Current repository state
+## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
 - Main immediately before this handoff update: `8328f8a5c234a4c4da9bea37281ede54ae34821f`. This document update is committed as a direct descendant; fetch live `main` for the resulting checkpoint SHA.
@@ -50,8 +50,8 @@ Other exact-SHA checks on `8328f8a5c234a4c4da9bea37281ede54ae34821f`: workflow f
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and inspect the exact-head AI handoff documentation run triggered by this correction commit. Main SHA `c3e28830221f21e1e5780e4defd5a5fcd4e51c30` failed AI handoff run #47950576948 because the validator requires the case-sensitive phrase `Before context exhaustion`; the handoff previously used lowercase `before context exhaustion`. This commit restores the exact required token. Do not claim the correction passes until the rerun succeeds.
-2. If the exact-head AI check fails again, read its job log and fix the specific remaining contract violation. Do not rewrite accurate handoff content or create a no-op commit.
+1. Fetch live main and inspect the exact-head AI handoff documentation run triggered by this correction commit. Run #47951374512 on `5acee14ef934c193302b5bf6fbe8c0fbaff37faf` failed because the validator requires the exact heading `## Current repository state`; the previous repair had accidentally changed it to a single-# heading. The case-sensitive `Before context exhaustion` phrase is now present and must remain intact. Do not claim the correction passes until the exact-head rerun succeeds.
+2. If the AI check fails again, inspect its job log and fix the specific remaining validator contract; do not rewrite accurate handoff content or create a no-op commit.
 3. Resume the roadmap on a distinct caller-backed defect, preferably in the P2 privileged storage/configuration queue. Do not repeat the completed PID 1 symlink, Entware stage-name, OpenVPN, ZeroTier, FRP or NFS slices above. Pending checks must not block independent work.
 
 ## Cross-session execution mandate

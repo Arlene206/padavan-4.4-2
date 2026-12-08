@@ -1,3 +1,11 @@
+## 2026-12-08 — Restore required handoff section heading
+
+- The exact-head AI handoff documentation rerun #47951374512 on `5acee14ef934c193302b5bf6fbe8c0fbaff37faf` found a second contract violation: `SESSION_HANDOFF.md` must contain the exact heading `## Current repository state`; it had been changed to `# Current repository state`. The previous case-sensitive `Before context exhaustion` repair is retained.
+- Restore the required heading and update the handoff's first action to inspect this exact rerun. No product source changed.
+- Local validator execution remains unavailable in this GitHub-only session. Exact-head AI documentation validation on THIS COMMIT is pending.
+
+---
+
 ## 2026-12-08 — Restore the exact cross-session handoff contract token
 
 - The exact-head AI handoff documentation run #47950576948 failed on main `c3e28830221f21e1e5780e4defd5a5fcd4e51c30`. The validator requires the case-sensitive phrase `Before context exhaustion`; the live handoff used lowercase `before context exhaustion`. The checkpoint itself and all other inspected contract wording were present.
