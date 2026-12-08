@@ -35,6 +35,8 @@
 
 #include "libbb.h"
 #include "xregex.h"
+#include "../libbb/procps_io_policy.h"
+#include "../libbb/procps_stat_policy.h"
 
 /* Idea taken from kill.c */
 #define pgrep (ENABLE_PGREP && applet_name[1] == 'g')
@@ -61,6 +63,76 @@ enum {
 #define OPT_SID		(opt & (1 << OPTBIT_S))
 #define OPT_PPID	(opt & (1 << OPTBIT_P))
 
+struct pgrep_pid_candidate {
+	pid_t pid;
+	unsigned long start_time;
+};
+
+/* Read a fresh stat generation with bounded EINTR retries. */
+static int pgrep_read_pid_start_time(unsigned int pid,
+				     unsigned long *start_time)
+{
+	char path[32];
+	char record[4096];
+	int path_length, fd, saved_error = 0;
+	int close_status, close_error;
+	ssize_t length;
+
+	path_length = snprintf(path, sizeof(path), "/proc/%u/stat", pid);
+	if (path_length < 0 || path_length >= (int)sizeof(path)) {
+		errno = ENAMETOOLONG;
+		return -1;
+	}
+	fd = procps_open_with_retry(path, O_RDONLY);
+	if (fd < 0) {
+		saved_error = errno ? errno : EIO;
+		if (saved_error == ENOENT || saved_error == ESRCH)
+			return 0;
+		errno = saved_error;
+		return -1;
+	}
+
+	length = procps_read_with_retry(fd, record, sizeof(record) - 1U);
+	if (length < 0)
+		saved_error = errno ? errno : EIO;
+	else if (length == 0)
+		saved_error = EPROTO;
+	else if ((size_t)length == sizeof(record) - 1U)
+		saved_error = EOVERFLOW;
+
+	close_status = close(fd);
+	close_error = errno;
+	if (saved_error == 0 && close_status != 0)
+		saved_error = close_error ? close_error : EIO;
+	if (saved_error != 0) {
+		errno = saved_error;
+		if (saved_error == ENOENT || saved_error == ESRCH)
+			return 0;
+		return -1;
+	}
+	if (!procps_stat_pid_start_time(record, (size_t)length, pid,
+					start_time)) {
+		errno = EPROTO;
+		return -1;
+	}
+	return 1;
+}
+
+static int pgrep_pid_generation_is_current(unsigned int pid,
+					   unsigned long expected_start_time)
+{
+	unsigned long current_start_time;
+	int status = pgrep_read_pid_start_time(pid, &current_start_time);
+
+	if (status <= 0)
+		return status;
+	if (current_start_time != expected_start_time) {
+		errno = EAGAIN;
+		return -1;
+	}
+	return 1;
+}
+
 static void act(unsigned pid, char *cmd, int signo)
 {
 	if (pgrep) {
@@ -83,7 +155,11 @@ int pgrep_main(int argc UNUSED_PARAM, char **argv)
 	int scan_error;
 	int pending_count;
 	int i;
-	pid_t *pending_pids;
+	int identity_error;
+	int last_pid;
+	int last_generation_valid;
+	unsigned long last_start_time;
+	struct pgrep_pid_candidate *pending_pids;
 	int sid2match, ppid2match;
 	char *cmd_last;
 	procps_status_t *proc;
@@ -126,6 +202,8 @@ int pgrep_main(int argc UNUSED_PARAM, char **argv)
 	scan_mask = PSSCAN_COMM | PSSCAN_ARGV0;
 	if (OPT_FULL)
 		scan_mask |= PSSCAN_ARGVN;
+	if (pkill)
+		scan_mask |= PSSCAN_START_TIME;
 
 	/* One pattern is required, if no -s and no -P */
 	if ((sid2match & ppid2match) < 0 && (!argv[0] || argv[1]))
@@ -137,6 +215,10 @@ int pgrep_main(int argc UNUSED_PARAM, char **argv)
 	matched_pid = 0;
 	pending_count = 0;
 	pending_pids = NULL;
+	identity_error = 0;
+	last_pid = 0;
+	last_start_time = 0;
+	last_generation_valid = 1;
 	cmd_last = NULL;
 	proc = NULL;
 	errno = 0;
@@ -168,30 +250,72 @@ int pgrep_main(int argc UNUSED_PARAM, char **argv)
 		    && (!OPT_ANCHOR || (re_match[0].rm_so == 0 && re_match[0].rm_eo == (regoff_t)strlen(cmd)))
 		    ) ^ OPT_INVERT
 		) {
+			if (pkill && OPT_FIRST) {
+				int identity_status = pgrep_pid_generation_is_current(
+					proc->pid, proc->start_time);
+				if (identity_status == 0)
+					continue; /* the first candidate vanished before signalling */
+				if (identity_status < 0) {
+					identity_error = 1;
+					free_procps_scan(proc);
+					proc = NULL;
+					break;
+				}
+			}
 			matched_pid = proc->pid;
 			if (OPT_LAST) {
 				free(cmd_last);
 				cmd_last = xstrdup(cmd);
+				last_pid = proc->pid;
+				last_start_time = proc->start_time;
 				continue;
 			}
-			/* pkill must not signal a partial inventory if a later
-			 * procfs entry fails to read.  -o is intentionally an
-			 * early-stop operation and can act on its first match. */
+			/* Keep PID generations private until the full scan completes. */
 			if (pkill && !OPT_FIRST) {
 				pending_pids = xrealloc_vector(pending_pids, 2, pending_count);
-				pending_pids[pending_count++] = proc->pid;
+				pending_pids[pending_count].pid = proc->pid;
+				pending_pids[pending_count].start_time = proc->start_time;
+				pending_count++;
 			} else {
 				act(proc->pid, cmd, signo);
-				if (OPT_FIRST)
+				if (OPT_FIRST) {
+					free_procps_scan(proc);
+					proc = NULL;
 					break;
+				}
 			}
 		}
 	}
 
+	/* Validate every staged PID before the first destructive action. */
+	if (pkill && pending_count != 0 && !identity_error) {
+		int kept = 0;
+		for (i = 0; i < pending_count; i++) {
+			int status = pgrep_pid_generation_is_current(
+				pending_pids[i].pid, pending_pids[i].start_time);
+			if (status == 0)
+				continue;
+			if (status < 0) {
+				identity_error = 1;
+				break;
+			}
+			pending_pids[kept++] = pending_pids[i];
+		}
+		pending_count = kept;
+	}
+	if (pkill && OPT_LAST && cmd_last && last_pid != 0 &&
+	    !identity_error) {
+		int status = pgrep_pid_generation_is_current(last_pid, last_start_time);
+		if (status == 0)
+			last_generation_valid = 0;
+		else if (status < 0)
+			identity_error = 1;
+	}
+
 	/* -n needs a complete inventory before selecting the newest PID.
 	 * -o may stop early by definition once its first match is found. */
-	if (errno != 0 && !(OPT_FIRST && matched_pid != 0)) {
-		scan_error = errno;
+	if (identity_error || (errno != 0 && !(OPT_FIRST && matched_pid != 0))) {
+		scan_error = errno ? errno : EIO;
 		if (ENABLE_FEATURE_CLEAN_UP) {
 			free(cmd_last);
 			free(pending_pids);
@@ -202,13 +326,28 @@ int pgrep_main(int argc UNUSED_PARAM, char **argv)
 	}
 
 	if (cmd_last) {
-		act(matched_pid, cmd_last, signo);
+		if (!pkill || last_generation_valid)
+			act(matched_pid, cmd_last, signo);
 		if (ENABLE_FEATURE_CLEAN_UP)
 			free(cmd_last);
 	}
-	/* The scan completed without error: commit the staged pkill actions. */
-	for (i = 0; i < pending_count; i++)
-		act(pending_pids[i], NULL, signo);
+	/* Recheck each process generation immediately before the signal. */
+	for (i = 0; i < pending_count; i++) {
+		int status = pgrep_pid_generation_is_current(
+			pending_pids[i].pid, pending_pids[i].start_time);
+		if (status == 0)
+			continue;
+		if (status < 0) {
+			scan_error = errno ? errno : EIO;
+			bb_perror_msg("cannot validate PID %u before signal",
+				      (unsigned)pending_pids[i].pid);
+			if (ENABLE_FEATURE_CLEAN_UP)
+				free(pending_pids);
+			errno = scan_error;
+			return EXIT_FAILURE;
+		}
+		act(pending_pids[i].pid, NULL, signo);
+	}
 	if (ENABLE_FEATURE_CLEAN_UP)
 		free(pending_pids);
 	return matched_pid == 0; /* return 1 if no processes listed/signaled */

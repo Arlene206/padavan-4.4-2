@@ -1,6 +1,7 @@
 #ifndef BB_PROCPS_STAT_POLICY_H
 #define BB_PROCPS_STAT_POLICY_H
 
+#include <limits.h>
 #include <stddef.h>
 #include <string.h>
 
@@ -114,5 +115,83 @@ procps_stat_tail_fields_valid(const char *tail, size_t length,
 	return 1;
 }
 
+
+/* Parse stat field 22 and bind it to the PID encoded by the procfs record. */
+static inline int
+procps_stat_pid_start_time(const char *record, size_t length,
+                           unsigned int expected_pid,
+                           unsigned long *start_time)
+{
+	const char *open_paren, *close_paren, *cursor, *end, *digits;
+	unsigned long parsed_pid = 0, value = 0;
+	unsigned int field;
+
+	if (!record || !start_time || !expected_pid || length == 0 ||
+	    memchr(record, '\\0', length) != NULL)
+		return 0;
+	end = record + length;
+	open_paren = (const char *)memchr(record, '(', length);
+	if (!open_paren || open_paren == record || open_paren[-1] != ' ')
+		return 0;
+
+	for (cursor = record; cursor < open_paren - 1; ++cursor) {
+		unsigned int digit;
+		if (*cursor < '0' || *cursor > '9')
+			return 0;
+		digit = (unsigned int)(*cursor - '0');
+		if (parsed_pid > (ULONG_MAX - digit) / 10UL)
+			return 0;
+		parsed_pid = parsed_pid * 10UL + digit;
+	}
+	if (cursor == record || parsed_pid != (unsigned long)expected_pid)
+		return 0;
+
+	close_paren = end;
+	while (close_paren > open_paren + 1) {
+		--close_paren;
+		if (*close_paren == ')')
+			break;
+	}
+	if (close_paren <= open_paren || *close_paren != ')' ||
+	    (size_t)(end - close_paren) < 4U ||
+	    close_paren[1] != ' ' ||
+	    !strchr("RSDZTtXxKWPI", close_paren[2]) ||
+	    close_paren[3] != ' ')
+		return 0;
+
+	/* Skip numeric stat fields 4 through 21 after the state field. */
+	cursor = close_paren + 4;
+	for (field = 4; field <= 21; ++field) {
+		if (cursor >= end)
+			return 0;
+		if (*cursor == '+' || *cursor == '-')
+			++cursor;
+		digits = cursor;
+		while (cursor < end && *cursor >= '0' && *cursor <= '9')
+			++cursor;
+		if (cursor == digits || cursor >= end || *cursor != ' ')
+			return 0;
+		while (cursor < end && *cursor == ' ')
+			++cursor;
+	}
+
+	/* start_time is unsigned and must fit the procps status field type. */
+	digits = cursor;
+	while (cursor < end && *cursor >= '0' && *cursor <= '9') {
+		unsigned int digit = (unsigned int)(*cursor - '0');
+		if (value > ULONG_MAX / 10UL ||
+		    (value == ULONG_MAX / 10UL && digit > ULONG_MAX % 10UL))
+			return 0;
+		value = value * 10UL + digit;
+		++cursor;
+	}
+	if (cursor == digits || cursor >= end ||
+	    (*cursor != ' ' && *cursor != '\\t' &&
+	     *cursor != '\\n' && *cursor != '\\r'))
+		return 0;
+
+	*start_time = value;
+	return 1;
+}
 
 #endif /* BB_PROCPS_STAT_POLICY_H */

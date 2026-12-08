@@ -24,6 +24,8 @@ MDEV = (BB / "util-linux/mdev.c").read_text()
 FUSER = (BB / "procps/fuser.c").read_text()
 FUSER_POLICY = (BB / "include/fuser_scan_policy.h").read_text()
 FUSER_TEST = (BB / "libbb/tests/fuser_scan_policy.c").read_text()
+STAT_POLICY = (BB / "libbb/procps_stat_policy.h").read_text()
+STAT_TEST = (BB / "libbb/tests/procps_stat_policy.c").read_text()
 
 
 def require(condition: bool, message: str) -> None:
@@ -180,29 +182,46 @@ require(top_loop < top_error < top_empty and
         "scan_failed ? EXIT_FAILURE : EXIT_SUCCESS" in top_main,
         "top must not present a partial process snapshot as a successful refresh")
 
+pgrep_reader = body(PGREP, "static int pgrep_read_pid_start_time(")
+require("procps_open_with_retry" in pgrep_reader and
+        "procps_read_with_retry" in pgrep_reader and
+        "close_status" in pgrep_reader and
+        "procps_stat_pid_start_time" in pgrep_reader,
+        "pkill generation reads must use bounded procfs I/O and parse PID-bound stat records")
+pgrep_generation = body(PGREP, "static int pgrep_pid_generation_is_current(")
+require("current_start_time != expected_start_time" in pgrep_generation and
+        "errno = EAGAIN;" in pgrep_generation,
+        "PID reuse must be rejected when start_time differs")
+require("procps_stat_pid_start_time" in STAT_POLICY and
+        "test_pid_start_time_parser_binds_pid_and_generation" in STAT_TEST and
+        "overflowing start_time values are rejected" in STAT_TEST,
+        "stat identity regression must cover PID binding, comm parentheses and overflow")
+
 pgrep_main = body(PGREP, "int pgrep_main(")
 pgrep_scan = pgrep_main.index("while ((proc = procps_scan(")
-pkill_stage = pgrep_main.index("if (pkill && !OPT_FIRST)", pgrep_scan)
-stage_write = pgrep_main.index("pending_pids[pending_count++] = proc->pid", pkill_stage)
-first_action = pgrep_main.index("act(proc->pid, cmd, signo)", stage_write)
-first_break = pgrep_main.index("if (OPT_FIRST)", first_action)
-scan_error = pgrep_main.index("if (errno != 0 && !(OPT_FIRST", first_break)
-scan_failure_return = pgrep_main.index("return EXIT_FAILURE;", scan_error)
-discard_stage = pgrep_main.index("free(pending_pids)", scan_error)
-commit_loop = pgrep_main.index("for (i = 0; i < pending_count; i++)", scan_failure_return)
-commit_action = pgrep_main.index("act(pending_pids[i], NULL, signo)", commit_loop)
-require(pgrep_scan < pkill_stage < stage_write < first_action < first_break <
-        scan_error < discard_stage < scan_failure_return < commit_loop < commit_action,
-        "pkill must stage ordinary matches, discard them on scan failure, and signal only after successful EOF")
-require("if (pkill && !OPT_FIRST)" in pgrep_main and
-        "pending_pids = xrealloc_vector(pending_pids, 2, pending_count);" in pgrep_main and
-        "if (OPT_FIRST)\n\t\t\t\t\tbreak;" in pgrep_main,
-        "normal pkill must grow a PID vector while preserving the intentional -o early-stop path")
-require("if (ENABLE_FEATURE_CLEAN_UP)" in pgrep_main[scan_error:discard_stage] and
-        "free(pending_pids);" in pgrep_main[discard_stage:scan_failure_return],
-        "failed scans must release staged PID storage when cleanup is enabled")
-require("if (ENABLE_FEATURE_CLEAN_UP)\n\t\tfree(pending_pids);" in pgrep_main[commit_action:],
-        "successful pkill scans must release staged PID storage when cleanup is enabled")
+pgrep_stage = pgrep_main.index("pending_pids[pending_count].pid = proc->pid", pgrep_scan)
+pgrep_stage_time = pgrep_main.index("pending_pids[pending_count].start_time = proc->start_time", pgrep_stage)
+pgrep_preflight = pgrep_main.index("if (pkill && pending_count != 0", pgrep_stage_time)
+pgrep_error = pgrep_main.index("if (identity_error ||", pgrep_preflight)
+pgrep_commit = pgrep_main.index("for (i = 0; i < pending_count; i++)", pgrep_error)
+pgrep_recheck = pgrep_main.index("pgrep_pid_generation_is_current(", pgrep_commit)
+pgrep_kill = pgrep_main.index("act(pending_pids[i].pid, NULL, signo)", pgrep_recheck)
+require("PSSCAN_START_TIME" in pgrep_main and
+        pgrep_scan < pgrep_stage < pgrep_stage_time < pgrep_preflight <
+        pgrep_error < pgrep_commit < pgrep_recheck < pgrep_kill and
+        "pending_pids[kept++] = pending_pids[i];" in pgrep_main,
+        "pkill must stage PID generations, preflight the batch, and revalidate immediately before each signal")
+require("if (pkill && OPT_LAST && cmd_last && last_pid != 0" in pgrep_main and
+        "last_start_time = proc->start_time;" in pgrep_main and
+        "if (!pkill || last_generation_valid)" in pgrep_main,
+        "pkill -n must bind its delayed newest-process signal to the captured generation")
+require("if (pkill && OPT_FIRST)" in pgrep_main and
+        "pgrep_pid_generation_is_current(\n\t\t\t\t\tproc->pid, proc->start_time)" in pgrep_main and
+        "first candidate vanished before signalling" in pgrep_main,
+        "pkill -o must revalidate its first candidate before its early signal")
+require("free_procps_scan(proc);" in pgrep_main and
+        "identity_error || (errno != 0" in pgrep_main,
+        "manual early exits must close the procfs iterator and identity errors must fail even for -o")
 
 # errno is the EOF/error discriminator used by procps_scan consumers. Reset it
 # immediately before each new scan so earlier syscalls cannot masquerade as
