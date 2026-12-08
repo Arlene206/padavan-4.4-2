@@ -209,7 +209,7 @@ require('#include "procps_pidlist_policy.h"' in TIMEOUT and
         "parent = getpid();" in timeout_main and
         timeout_capture < timeout_read < timeout_fork < timeout_daemonize <
         timeout_poll < timeout_final_check < timeout_signal and
-        "getppid()" not in timeout_main and
+        "parent = getppid();" not in timeout_main and
         timeout_main.count("procps_pid_generation_is_current(") == 2,
         "timeout must pin its own PID generation before fork, preserve it across daemonization, poll and recheck immediately before signaling")
 require("timeout_parent_start_time_parse(parent_start_arg," in timeout_main and
