@@ -1,3 +1,12 @@
+## 2026-12-08 — Rebuild PoPToP select fd sets after EINTR
+
+- Parent main: edb597cd928217361e255c6b6a074a26e3aa44bb. `pptp_manager()` retried its main `select()` after EINTR using the same `fd_set`. POSIX does not guarantee the set contents after an interrupted call, so the retry could omit the listener or signal pipe.
+- Added `pptpd_select_prepare_read_set()` and call it before every select attempt. It clears stale bits, adds only the signal pipe plus an enabled listener, validates descriptors before FD_SET, and recomputes max_fd. Slot availability is recalculated on each EINTR retry.
+- Added GNU89/ASan/UBSan regression coverage proving stale listener bits are cleared, disabled-listener retries retain only the signal fd, and out-of-range inputs fail closed. Static integration checker now verifies helper-before-select and that direct connSet FD_SET calls are absent.
+- Exact-head tests pending. Process lifecycle `#48165030059` was at 82/144 and XY-C1 `#48164822814` at Build (46/53) on SHA 5bae30c at last poll; no L3/L4 claim.
+
+---
+
 ## 2026-12-08 — Match PID-file errno checker assertions to function-specific behavior
 
 - Parent main: 5bae30cb7955be89978c4709bdb0b90fe3c184d3. Exact Process lifecycle run #48164311315 completed all earlier C/lifecycle checks, then failed in the final checker because one loop required `saved_errno = saved_errno > 0 ? saved_errno : EIO` in both PID-file identity functions.

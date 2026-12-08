@@ -241,26 +241,39 @@ int pptp_manager(int argc, char **argv)
         }
 
         while (1) {
-                int max_fd;
-                FD_ZERO(&connSet);
-                if (pptp_delegate) {
-                        FD_SET(hostSocket, &connSet);
-                } else {
-                        firstOpen = slot_find_empty();
-                        if (firstOpen == -1) {
-                                syslog(LOG_ERR, "MGR: No free connection slots or IPs - no more clients can connect!");
-                        } else {
-                                FD_SET(hostSocket, &connSet);
-                        }
-                }
-                max_fd = hostSocket;
+                int no_free_slots_reported = 0;
 
-                FD_SET(sig_fd, &connSet);
-                if (max_fd < sig_fd) max_fd = sig_fd;
-
+                /*
+                 * select() may leave fd_set contents unspecified after an
+                 * interrupted call. Rebuild the complete set on every retry.
+                 */
                 while (1) {
-                        if (select(max_fd + 1, &connSet, NULL, NULL, NULL) != -1) break;
-                        if (errno == EINTR) continue;
+                        int max_fd;
+                        int listen_enabled = 1;
+
+                        if (!pptp_delegate) {
+                                firstOpen = slot_find_empty();
+                                if (firstOpen == -1) {
+                                        listen_enabled = 0;
+                                        if (!no_free_slots_reported) {
+                                                syslog(LOG_ERR, "MGR: No free connection slots or IPs - no more clients can connect!");
+                                                no_free_slots_reported = 1;
+                                        }
+                                }
+                        }
+
+                        if (pptpd_select_prepare_read_set(
+                                    &connSet, hostSocket, sig_fd,
+                                    listen_enabled, &max_fd) != 0) {
+                                syslog(LOG_ERR,
+                                       "MGR: Invalid descriptor while preparing select set");
+                                syslog_perror("pptpd_select_prepare_read_set");
+                                exit(-1);
+                        }
+                        if (select(max_fd + 1, &connSet, NULL, NULL, NULL) != -1)
+                                break;
+                        if (errno == EINTR)
+                                continue;
                         syslog(LOG_ERR, "MGR: Error with manager select()!");
                         syslog_perror("select");
                         exit(-1);

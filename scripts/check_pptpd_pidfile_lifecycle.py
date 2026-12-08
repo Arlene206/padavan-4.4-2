@@ -57,9 +57,15 @@ assert '#include "pptpd_select_fd_policy.h"' in MANAGER
 assert "if(!pptpd_select_fd_is_safe(sig_fd))" in manager_compact
 assert "if(!pptpd_select_fd_is_safe(*hostSocket))" in manager_compact
 assert "if(clientSocket>=0&&!pptpd_select_fd_is_safe(clientSocket))" in manager_compact
-assert "FD_SET(sig_fd,&connSet)" in manager_compact
-assert "FD_SET(hostSocket,&connSet)" in manager_compact
+assert "pptpd_select_prepare_read_set(&connSet,hostSocket,sig_fd,listen_enabled,&max_fd)" in manager_compact
+assert manager_compact.index("pptpd_select_prepare_read_set(&connSet,hostSocket,sig_fd,listen_enabled,&max_fd)") < manager_compact.index("select(max_fd+1,&connSet,NULL,NULL,NULL)")
+assert "if(errno==EINTR)continue;" in manager_compact
+assert "FD_SET(sig_fd,&connSet)" not in manager_compact
+assert "FD_SET(hostSocket,&connSet)" not in manager_compact
 assert "FD_SET(clientSocket,&rfds)" in manager_compact
+assert "FD_ZERO(read_set)" in SELECT_POLICY
+assert "pptpd_select_prepare_read_set" in SELECT_POLICY
+assert "test_read_set_is_rebuilt_for_each_select_attempt" in SELECT_TEST
 assert "if((*hostSocket=vrf_socket(vrf,AF_INET,SOCK_STREAM,0))<0)" in manager_compact
 assert "clientSocket=0;" not in manager_compact
 assert "elseif(clientSocket!=0)" not in manager_compact
