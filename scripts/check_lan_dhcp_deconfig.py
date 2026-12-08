@@ -148,7 +148,7 @@ assert "route_status_idempotent_delete(" in cleanup[route_delete:static_restore]
 
 # An RFC3442 on-link default has no recursive resolver next hop.
 resolver_auto = compact(c_function_body(lan, "lan_publish_resolver_auto("))
-assert "if(!dns_count&&dhcp_lease_ipv4_gateway_is_valid(lan_gateway))" in resolver_auto
+assert "if (!dns_count && dhcp_lease_ipv4_gateway_is_valid(lan_gateway))" in resolver_auto
 
 # Verify LAN DHCP option-33/121/249 routes are validated and reconciled as one tuple.
 bound = c_function_body(lan, "udhcpc_lan_bound(char *lan_ifname, int is_renew)")
