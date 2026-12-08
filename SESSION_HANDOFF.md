@@ -1,7 +1,7 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Main before the WAN source-contract correction: `66d9792966db82baaf8a32c2c06c1a16f7faf844`. The WAN errno implementation is present in `76ca0d2` and workflow contract follow-up in `05bd07d`. Exact WAN run #47968614592 compiled and passed the GNU89 WAN/VIPTV and LAN IPv6 policy binaries, then failed in the workflow Python source check at line 99: its DHCP gate marker expected a single-line `kill_services_with_pidfiles(NULL, ...)`, but `stop_wan_locked()` stores the result in `operation_status` and formats the call over two lines. This commit aligns the exact marker with the current source. Current main also includes RAETH partial-MDIO failure test commit `66d9792`; it is not part of WAN logic. Physical-router L4 remains NOT VERIFIED.
+- Main before the modem-start checker correction: `53bff866969eeb36203e0a373651186f487a1ae6`. WAN exact-head run #47969383669 on `ef746a3` is SUCCESS after the workflow DHCP gate was aligned to its multiline source. XY-C1 #47968264025 on `76ca0d2` and the still-running #47969509711 on `dbb1a60` exposed a stale assertion in `scripts/check_modem_wan_start_status.py:1125`: the checker demanded `int modem_stop_status = stop_wan_usbnet();`, while `stop_wan_locked()` deliberately declares `int modem_stop_status;`, clears errno, then assigns the call result separately for errno capture. This commit updates both declaration and order assertions. Latest main `53bff86` only removes two duplicate RAETH exports; current XY-C1 #47969592736 was in progress at last poll and shares the stale checker. Production firmware L3 remains NOT VERIFIED; physical-router L4 NOT VERIFIED.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Do not modify it. Legacy PR #1 remains closed and unmerged.
 - Develop on `main` only. Create every blob and one complete Git tree before one commit; update the ref with `force:false` and an exact `expected_sha`. Concurrent sessions may move main, so refresh before every write.
 ## Active task
@@ -69,9 +69,9 @@ Other exact-SHA checks on `8328f8a5c234a4c4da9bea37281ede54ae34821f`: workflow f
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head `WAN interface teardown stability regression` after the multiline DHCP gate source-contract fix. Confirm both GNU89/ASan policy binaries pass and the Python caller/source-order contract reaches PASS. If another marker is stale, identify the first failing expression and align the contract to actual production source rather than weakening it.
-2. Check exact-head Process inventory/lifecycle, AI handoff documentation, and XY-C1 firmware validation. Since `net_wan.c` changed production firmware input in `76ca0d2`, L3 is not verified until Build XY-C1, TRX verification and artifact upload all pass. Confirm exact SHA on every run.
-3. Once WAN CI is green, resume an independent P1 network/wireless/router-state or caller-backed service-lifecycle defect. Do not repeat completed SQM, AliDDNS, identity, storage or WAN DHCPv6 slices. Keep frozen backup unchanged; physical-router L4 NOT VERIFIED.
+1. Inspect the exact-head XY-C1 Firmware Validation run triggered by this checker correction. Confirm `check_modem_wan_start_status.py` passes, then confirm Cross-build XY-C1 firmware, TRX verification and artifact upload all succeed. The older #47969509711 and #47969592736 runs were launched before this checker correction and are not evidence for the fixed checker.
+2. Reconfirm WAN teardown stability: exact run #47969383669 on `ef746a3` passed after the multiline DHCP gate correction; `net_wan.c` has not changed since that run. Check Process inventory and AI docs on the current SHA if triggered.
+3. Once L3 is verified, resume a distinct P1 network/wireless/router-state or caller-backed service-lifecycle defect. Do not repeat completed SQM, WAN DHCPv6, AliDDNS, identity or storage slices. Keep the frozen backup unchanged; physical-router L4 NOT VERIFIED.
 
 
 # Cross-session execution mandate

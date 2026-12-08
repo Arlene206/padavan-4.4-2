@@ -1,3 +1,11 @@
+## 2026-12-07 — Align modem WAN startup checker with staged declaration
+
+- Base main SHA: `53bff866969eeb36203e0a373651186f487a1ae6`; result: THIS COMMIT. Path: `scripts/check_modem_wan_start_status.py`.
+- XY-C1 #47968264025 on `76ca0d2` reached and passed the GNU89 modem-start policy binary, then failed at checker line 1125 because it expected `int modem_stop_status = stop_wan_usbnet();`. The errno-preserving WAN teardown intentionally declares the local first, clears errno, and then assigns `modem_stop_status = stop_wan_usbnet();`, preserving the call's errno before aggregation. The same stale assertion remains in current main's checker and would fail XY-C1 #47969509711/#47969592736. Updated the checker to assert the separate declaration, actual assignment, and route-before-modem order.
+- No production source changed. Exact-head XY-C1 triggered after this commit is authoritative; previous runs were launched on pre-fix source. WAN teardown regression #47969383669 on `ef746a3` passed after the matching workflow marker correction. Firmware L3 NOT VERIFIED; physical-router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Fix WAN teardown workflow's multiline DHCP gate marker
 
 - Base main SHA: `66d9792966db82baaf8a32c2c06c1a16f7faf844`; result: THIS COMMIT. Paths: `.github/workflows/wan-teardown-stability.yml`, `SESSION_HANDOFF.md`, `dev_log.md`.

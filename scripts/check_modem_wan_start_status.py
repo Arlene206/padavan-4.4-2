@@ -1122,9 +1122,10 @@ for signature in (
 wan_stop = compact(body(WAN_SOURCE, "stop_wan_locked(void)"))
 assert "stop_status = wan_down(man_ifname, unit, 1);" in wan_stop
 assert "static WAN route teardown incomplete" in wan_stop
-assert "int modem_stop_status = stop_wan_usbnet();" in wan_stop
+assert "int modem_stop_status;" in wan_stop
+assert "modem_stop_status = stop_wan_usbnet();" in wan_stop
 assert "rc_first_service_start_status(stop_status, modem_stop_status)" in wan_stop
-assert wan_stop.index("stop_status = wan_down(man_ifname, unit, 1);") < wan_stop.index("int modem_stop_status = stop_wan_usbnet();")
+assert wan_stop.index("stop_status = wan_down(man_ifname, unit, 1);") < wan_stop.index("modem_stop_status = stop_wan_usbnet();")
 
 for signature, call in (
     ("manual_wan_reconnect(void)", "try_wan_reconnect(1, 0)"),
