@@ -5,6 +5,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = (ROOT / "trunk/user/firefly/mt-daapd-svn/src/os-unix.c").read_text()
+MAIN = (ROOT / "trunk/user/firefly/mt-daapd-svn/src/main.c").read_text()
 POLICY = (ROOT / "trunk/user/firefly/mt-daapd-svn/src/firefly_pidfile_policy.h").read_text()
 TEST = (ROOT / "trunk/user/firefly/mt-daapd-svn/src/tests/firefly_pidfile_policy.c").read_text()
 
@@ -51,7 +52,8 @@ assert "firefly_pidfile_process_executable_matches(" in POLICY
 assert "self_status.st_dev == process_status.st_dev" in POLICY
 assert "self_status.st_ino == process_status.st_ino" in POLICY
 
-for test_name in ("test_bounded_pidfile_read_eintr", "test_pid_parser",
+for test_name in ("test_bounded_pidfile_read_eintr", "test_bounded_pidfile_write_eintr",
+                  "test_pidfile_symlink_open_refusal", "test_pid_parser",
                   "test_pidfile_descriptor_policy", "test_live_owner_executable_identity"):
     assert test_name in TEST
 assert "firefly_pidfile_parse_pid(embedded_newline" in TEST
@@ -66,9 +68,17 @@ assert "O_TRUNC" not in init
 assert "firefly_pidfile_fd_is_safe(pid_fd, geteuid())" in init
 assert init.index("firefly_pidfile_fd_is_safe(") < init.index("_os_daemon_start()") < init.index("ftruncate(pid_fd, 0)")
 assert "if (_os_daemon_start() != 0)" in init
-assert "write(pid_fd, pidbuf + pid_written" in init
-assert "errno == EINTR" in init
+assert "firefly_pidfile_write_record(pid_fd, pidbuf, (size_t)pid_length)" in init
+assert "write(pid_fd, pidbuf" not in init
+assert "errno == EINTR" not in init
+assert "FIREFLY_PIDFILE_WRITE_MAX_INTERRUPTS 8U" in POLICY
+assert "firefly_pidfile_write_record_with(" in POLICY
 assert "fprintf(pid_fp" not in init and "fdopen(pid_fd" not in init
 assert "if(os_drop_privs(runas))" in init and init.count("return FALSE;") >= 5
 
-print("Firefly pidfile signal path is strict, single-signal and executable-identity checked: PASS")
+stop_start = MAIN.index("if(kill_server)")
+stop_end = MAIN.index("io_init();", stop_start)
+stop_block = MAIN[stop_start:stop_end]
+assert "exit(os_signal_server(S_STOP) ? EXIT_SUCCESS : EXIT_FAILURE);" in stop_block
+assert "exit(0)" not in stop_block
+print("Firefly PID-file read/write, startup and stop CLI status contracts: PASS")

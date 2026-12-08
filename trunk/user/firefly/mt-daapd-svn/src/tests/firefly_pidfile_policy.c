@@ -82,6 +82,75 @@ test_bounded_pidfile_read_eintr(void)
     assert(errno == EINTR);
     assert(interrupted_read_calls == FIREFLY_PIDFILE_READ_MAX_INTERRUPTS + 1U);
 }
+struct scripted_write_state {
+    char *output;
+    size_t capacity;
+    size_t length;
+    unsigned int interruptions_per_byte;
+    unsigned int interruptions_left;
+    unsigned int calls;
+};
+
+static struct scripted_write_state scripted_write_state;
+static unsigned int interrupted_write_calls;
+
+static ssize_t
+scripted_pidfile_write(int fd, const void *buffer, size_t count)
+{
+    (void)fd;
+    ++scripted_write_state.calls;
+    if (scripted_write_state.interruptions_left > 0) {
+        --scripted_write_state.interruptions_left;
+        errno = EINTR;
+        return -1;
+    }
+    if (count == 0 || scripted_write_state.length >= scripted_write_state.capacity) {
+        errno = ENOSPC;
+        return -1;
+    }
+    scripted_write_state.output[scripted_write_state.length++] = *(const char *)buffer;
+    scripted_write_state.interruptions_left = scripted_write_state.interruptions_per_byte;
+    return 1;
+}
+
+static ssize_t
+always_interrupted_pidfile_write(int fd, const void *buffer, size_t count)
+{
+    (void)fd;
+    (void)buffer;
+    (void)count;
+    ++interrupted_write_calls;
+    errno = EINTR;
+    return -1;
+}
+
+static void
+test_bounded_pidfile_write_eintr(void)
+{
+    char output[16] = {0};
+    const char record[] = "431\n";
+
+    memset(&scripted_write_state, 0, sizeof(scripted_write_state));
+    scripted_write_state.output = output;
+    scripted_write_state.capacity = sizeof(output);
+    scripted_write_state.interruptions_per_byte = FIREFLY_PIDFILE_WRITE_MAX_INTERRUPTS;
+    scripted_write_state.interruptions_left = FIREFLY_PIDFILE_WRITE_MAX_INTERRUPTS;
+
+    assert(firefly_pidfile_write_record_with(10, record, sizeof(record) - 1,
+                                             scripted_pidfile_write) == 0);
+    assert(scripted_write_state.length == sizeof(record) - 1);
+    assert(memcmp(output, record, sizeof(record) - 1) == 0);
+    assert(scripted_write_state.calls == (sizeof(record) - 1) *
+           (FIREFLY_PIDFILE_WRITE_MAX_INTERRUPTS + 1U));
+
+    interrupted_write_calls = 0;
+    errno = 0;
+    assert(firefly_pidfile_write_record_with(10, record, sizeof(record) - 1,
+                                             always_interrupted_pidfile_write) == -1);
+    assert(errno == EINTR);
+    assert(interrupted_write_calls == FIREFLY_PIDFILE_WRITE_MAX_INTERRUPTS + 1U);
+}
+
 
 static void
 test_pid_parser(void)
@@ -162,6 +231,29 @@ test_pidfile_descriptor_policy(void)
 }
 
 static void
+test_pidfile_symlink_open_refusal(void)
+{
+    char target_path[] = "/tmp/firefly-pid-target-XXXXXX";
+    char link_path[256];
+    int target_fd;
+    int pid_fd;
+
+    target_fd = mkstemp(target_path);
+    assert(target_fd >= 0);
+    assert(close(target_fd) == 0);
+    assert(snprintf(link_path, sizeof(link_path), "%s.link", target_path) > 0);
+    assert(symlink(target_path, link_path) == 0);
+
+    errno = 0;
+    pid_fd = open(link_path, O_CREAT | O_WRONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC, 0644);
+    assert(pid_fd == -1);
+    assert(errno == ELOOP);
+
+    assert(unlink(link_path) == 0);
+    assert(unlink(target_path) == 0);
+}
+
+static void
 test_live_owner_executable_identity(void)
 {
     char proc_root[] = "/tmp/firefly-proc-XXXXXX";
@@ -208,9 +300,11 @@ int
 main(void)
 {
     test_bounded_pidfile_read_eintr();
+    test_bounded_pidfile_write_eintr();
+    test_pidfile_symlink_open_refusal();
     test_pid_parser();
     test_pidfile_descriptor_policy();
     test_live_owner_executable_identity();
-    puts("Firefly pidfile parser, descriptor and executable-identity regression: PASS");
+    puts("Firefly pidfile bounded read/write, symlink, descriptor and executable-identity regression: PASS");
     return 0;
 }

@@ -1,3 +1,12 @@
+## 2026-12-08 — Bound Firefly startup writes and return stop failures
+
+- Base main: `fc27ca6167fc618919c7c157fc77637498b6e0d8`.
+- Review after startup PID-file hardening found its `write()` loop could retry EINTR forever; repeated caught signals could leave daemon initialization stuck. Add an eight-consecutive-EINTR bounded writer, resetting the budget after each positive write, with injected regression coverage for both progress and permanent interruption.
+- The Firefly `main.c` stop command ignored `os_signal_server(S_STOP)` and always exited 0. Propagate its Boolean result to `EXIT_SUCCESS`/`EXIT_FAILURE`; add `main.c` to both push and pull-request path filters.
+- Parent Firefly workflow #48033809439 passed, including the PID-file policy C regression and startup source contract. Exact-head checks for this follow-up are pending. No local compile, firmware build or physical-router validation is claimed.
+
+---
+
 ## 2026-12-08 — Bound Firefly PID-file reads and cover PR path filters
 
 - Base main: `a400de52457e2fb4a536195f9433def6518e071a`.
