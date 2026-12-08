@@ -80,7 +80,7 @@ find_pending_cleanup = find_pid.index("free_procps_scan(p)", find_pending_failur
 find_stage_pid = find_pid.index("pending[pending_count].pid = p->pid", find_pending_failure)
 find_stage_generation = find_pid.index("pending[pending_count].start_time = p->start_time", find_stage_pid)
 find_scan_complete = find_pid.index("if (errno != 0)", find_stage_generation)
-find_pidlist_alloc = find_pid.index("pidList = xzalloc(sizeof(*pidList));", find_scan_complete)
+find_pidlist_alloc = find_pid.index("pidList = calloc(1, sizeof(*pidList));", find_scan_complete)
 find_pidlist_initial_failure = find_pid.index("if (!pidList)", find_pidlist_alloc)
 find_revalidate = find_pid.index("procps_pid_name_matches(", find_pidlist_initial_failure)
 find_revalidate_error = find_pid.index("if (status < 0)", find_revalidate)
