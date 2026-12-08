@@ -328,7 +328,8 @@ for renew_body, bound_call in (
     assert "previous_state.gateway, gateway_buf" in renew_body
     assert bound_call in renew_body[gateway_select:mtu_parse]
     assert "dhcp_lease_router_is_changed(" not in renew_body
-    assert "if (!lease_routes_rfc && !lease_routes_ms && value && !dhcp_lease_route_text_is_safe(value))" in renew_body
+    renew_compact = "".join(renew_body.split())
+    assert "if(!lease_routes_rfc&&!lease_routes_ms&&value&&!dhcp_lease_route_text_is_safe(value))" in renew_compact
     assert "previous_state.routes_ms, lease_routes_ms_effective" in renew_body
 wan_renew = function_body(source, "udhcpc_renew(char *wan_ifname)")
 assert "if (resolver_changed)" in wan_renew
