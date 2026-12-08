@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+"""Require usable-unicast DHCP gateways before lease or route side effects."""
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SRC = ROOT / "trunk/user/rc/src"
+POLICY = (SRC / "dhcp_lease_policy.h").read_text()
+TEST = (SRC / "tests/dhcp_lease_policy.c").read_text()
+LAN = (SRC / "net_lan.c").read_text()
+WAN = (SRC / "net_wan.c").read_text()
+ENDPOINT = (SRC / "wan_ipv4_endpoint_policy.h").read_text()
+
+
+def body(source: str, signature: str) -> str:
+    start = source.index(signature)
+    brace = source.index("{", start)
+    depth = 0
+    for pos in range(brace, len(source)):
+        if source[pos] == "{":
+            depth += 1
+        elif source[pos] == "}":
+            depth -= 1
+            if depth == 0:
+                return source[brace + 1:pos]
+    raise AssertionError(f"unterminated function: {signature}")
+
+
+def compact(source: str) -> str:
+    return "".join(source.split())
+
+
+def main() -> None:
+    assert '#include "wan_ipv4_endpoint_policy.h"' in POLICY
+    assert "returnwan_ipv4_literal_is_usable_unicast(value);" in compact(POLICY)
+    assert "first_octet!=127U" in compact(ENDPOINT)
+    assert "first_octet<224U" in compact(ENDPOINT)
+
+    router = compact(body(POLICY, "dhcp_lease_router_option_parse("))
+    assert "dhcp_lease_ipv4_gateway_list_is_valid(router_option,255,16,1)" in router
+    changed = compact(body(POLICY, "dhcp_lease_router_is_changed("))
+    assert "dhcp_lease_ipv4_gateway_list_is_valid(router_option,255,16,1)" in changed
+    legacy = compact(body(POLICY, "dhcp_lease_legacy_route_list_is_valid("))
+    assert "!dhcp_lease_ipv4_is_valid(token)" in legacy
+    assert "!dhcp_lease_ipv4_gateway_is_valid(separator)" in legacy
+    classless = compact(body(POLICY, "dhcp_lease_classless_route_list_is_valid("))
+    assert "dhcp_lease_route_destination_is_valid(destination_prefix,bits)" in classless
+    assert "!dhcp_lease_ipv4_gateway_is_valid(gateway)" in classless
+
+    transaction = compact(body(POLICY, "dhcp_lease_bound_apply("))
+    preflight = transaction.index(
+        'if(new_gateway[0]&&strcmp(new_gateway,"0.0.0.0")!=0&&!dhcp_lease_ipv4_gateway_is_valid(new_gateway))'
+    )
+    delete_old = transaction.index("status=ops->delete_route(context,old_gateway)")
+    add_new = transaction.index("status=ops->add_route(context,new_gateway)")
+    assert preflight < delete_old < add_new
+    assert "dhcp_lease_ipv4_is_valid(old_gateway)" in transaction
+    assert "dhcp_lease_ipv4_gateway_is_valid(new_gateway)" in transaction
+
+    lan_bound = compact(body(LAN, "udhcpc_lan_bound(char *lan_ifname, int is_renew)"))
+    assert lan_bound.index("dhcp_lease_router_option_parse(") < lan_bound.index("dhcp_lease_bound_apply(")
+    wan_bound = compact(body(WAN, "udhcpc_bound(char *wan_ifname, int is_renew_mode)"))
+    assert wan_bound.index("dhcp_lease_gateway_option_select(") < wan_bound.index("rc_wan_nvram_copy_snapshot(")
+
+    assert "test_dhcp_gateway_options_require_unicast_next_hops" in TEST
+    assert "192.0.2.1 224.0.0.1" in TEST
+    print("DHCP Router, RFC3442/249 and option-33 gateways require usable unicast next hops: PASS")
+
+
+if __name__ == "__main__":
+    main()

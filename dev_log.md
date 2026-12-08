@@ -1,3 +1,12 @@
+## 2026-12-07 — Reject non-unicast DHCP Router and classless-route next hops
+
+- Parent main: `6009552d022a10b34ad8a96545e48125f814a73d`; shared policy/test: `trunk/user/rc/src/dhcp_lease_policy.h` and `tests/dhcp_lease_policy.c`; source contract: `scripts/check_dhcp_gateway_unicast.py`.
+- Caller-backed defect: DHCP Router option 3, RFC3442 option 121, Microsoft option 249 and legacy option 33 validated next hops only as syntactically valid nonzero IPv4. That accepted loopback, multicast and class-E values as route gateways. Added a separate endpoint-backed unicast predicate; Router option 3 validates every list item, and options 33/121/249 validate only next-hop tokens. Destination/prefix validation remains unchanged.
+- LAN DHCP bound transaction independently rejects a configured unsafe new gateway before deleting the old route or changing the address. Empty/zero withdrawals and permissive old-route cleanup remain intact. Regression covers RFC1918/link-local, loopback, class-zero, multicast, class-E, broadcast, malformed literals, later invalid Router list entries, legacy/classless routes, and no-side-effect transaction rejection.
+- Exact parent `6009552d022a10b34ad8a96545e48125f814a73d`: WAN route #47983676062 PASS (including static MAN gateway checker); Process inventory #47983675933 PASS; watchdog #47983676125 PASS; HTTPD #47983676297 PASS; infosvr #47983676055 PASS; WAN ARP #47983676063 PASS; WAN daemon route/control companion actions shown by this parent commit are pending as noted in handoff. XY-C1 #47983675842, Process lifecycle inventory #47983676194, NVRAM transaction audit #47983676377 and USB hotplug #47983676306 were IN_PROGRESS at commit creation. L3 remains PENDING until Build XY-C1, TRX verification and artifact upload pass on one exact production SHA. Physical-router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Reject unsafe static MAN WAN gateways before route creation
 
 - Parent main: `9617666a35703db6290c3c34a584d9b41bdf6a1b`; production caller: `trunk/user/rc/src/net_wan.c:add_man_gateway_routes()`; shared policy: `wan_ipv4_endpoint_policy.h`; source contract: `scripts/check_wan_manual_gateway.py`.

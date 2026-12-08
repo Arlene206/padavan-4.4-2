@@ -1146,6 +1146,70 @@ test_invalid_lan_router_option_is_not_treated_as_withdrawal(void)
 
 
 static void
+test_dhcp_gateway_options_require_unicast_next_hops(void)
+{
+	char gateway[INET_ADDRSTRLEN];
+	int has_gateway = 1;
+	static const char *const invalid_router_options[] = {
+		"127.0.0.1", "0.0.0.1", "224.0.0.1", "240.0.0.1",
+		"255.255.255.255", "192.0.2.1 224.0.0.1"
+	};
+	size_t i;
+
+	assert(dhcp_lease_ipv4_gateway_is_valid("192.168.1.1"));
+	assert(dhcp_lease_ipv4_gateway_is_valid("169.254.10.1"));
+	assert(dhcp_lease_ipv4_gateway_is_valid("192.0.2.1"));
+	assert(!dhcp_lease_ipv4_gateway_is_valid("0.0.0.1"));
+	assert(!dhcp_lease_ipv4_gateway_is_valid("127.0.0.1"));
+	assert(!dhcp_lease_ipv4_gateway_is_valid("224.0.0.1"));
+	assert(!dhcp_lease_ipv4_gateway_is_valid("240.0.0.1"));
+	assert(!dhcp_lease_ipv4_gateway_is_valid("255.255.255.255"));
+	assert(!dhcp_lease_ipv4_gateway_is_valid("192.0.2.1junk"));
+	assert(!dhcp_lease_ipv4_gateway_is_valid("127.1"));
+
+	for (i = 0; i < sizeof(invalid_router_options) /
+			 sizeof(invalid_router_options[0]); ++i) {
+		has_gateway = 1;
+		assert(dhcp_lease_router_option_parse(invalid_router_options[i],
+			gateway, sizeof(gateway), &has_gateway) == EINVAL);
+		assert(gateway[0] == '\0' && has_gateway == 0);
+	}
+	assert(dhcp_lease_router_option_parse("169.254.10.1 192.168.1.1",
+		gateway, sizeof(gateway), &has_gateway) == 0);
+	assert(has_gateway == 1 && strcmp(gateway, "169.254.10.1") == 0);
+	assert(!dhcp_lease_ipv4_gateway_list_is_valid(
+		"192.0.2.1 127.0.0.1", 255, 16, 1));
+
+	assert(!dhcp_lease_legacy_route_list_is_valid(
+		"192.0.2.0/24/127.0.0.1", 128U, 1));
+	assert(!dhcp_lease_legacy_route_list_is_valid(
+		"192.0.2.0/24/224.0.0.1", 128U, 1));
+	assert(!dhcp_lease_classless_route_list_is_valid(
+		"0.0.0.0/0 127.0.0.1", 128U, 1));
+	assert(!dhcp_lease_classless_route_list_is_valid(
+		"192.0.2.0/24 224.0.0.1", 128U, 1));
+	assert(dhcp_lease_classless_route_list_is_valid(
+		"0.0.0.0/0 169.254.10.1", 128U, 1));
+
+	strcpy(gateway, "192.0.2.99");
+	assert(dhcp_lease_classless_default_gateway(
+		"0.0.0.0/0 127.0.0.1", gateway, sizeof(gateway)) == EINVAL);
+	assert(gateway[0] == '\0');
+	strcpy(gateway, "192.0.2.99");
+	assert(dhcp_lease_gateway_option_select(
+		"192.0.2.1", "0.0.0.0/0 224.0.0.1", NULL,
+		gateway, sizeof(gateway)) == EINVAL);
+	assert(gateway[0] == '\0');
+	strcpy(gateway, "192.0.2.99");
+	assert(dhcp_lease_gateway_option_select(
+		"127.0.0.1", NULL, NULL, gateway, sizeof(gateway)) == EINVAL);
+	assert(gateway[0] == '\0');
+	assert(dhcp_lease_router_is_changed("127.0.0.1", "127.0.0.1",
+		gateway, sizeof(gateway)));
+	assert(gateway[0] == '\0');
+}
+
+static void
 test_dhcp_lease_duration_defaults_and_rejects_invalid_callback_values(void)
 {
 	unsigned int seconds = 0;
@@ -1186,6 +1250,7 @@ main(void)
 
 	test_dhcp_lease_required_option_is_missing_or_changed();
 	test_invalid_lan_router_option_is_not_treated_as_withdrawal();
+	test_dhcp_gateway_options_require_unicast_next_hops();
 	assert(dhcp_lease_ipv4_is_valid("192.0.2.1"));
 	assert(!dhcp_lease_ipv4_is_valid("0.0.0.0"));
 	assert(!dhcp_lease_ipv4_list_is_valid("0.0.0.0 192.0.2.1", 255, 16, 1));
@@ -1441,6 +1506,15 @@ main(void)
 	assert(dhcp_lease_route_add_is_ok(0));
 	assert(dhcp_lease_route_add_is_ok(EEXIST));
 	assert(!dhcp_lease_route_add_is_ok(EIO));
+
+	memset(&fake, 0, sizeof(fake));
+	rollback_status = EIO;
+	transaction_status = dhcp_lease_bound_apply(
+		"192.0.2.10", "255.255.255.0", "192.0.2.1",
+		"198.51.100.20", "255.255.255.128", "127.0.0.1",
+		1, 1, 1, &dhcp_bound_fake_ops, &fake, &rollback_status);
+	assert(transaction_status == EINVAL && rollback_status == 0);
+	assert(fake.events[0] == '\0');
 
 	memset(&fake, 0, sizeof(fake));
 	transaction_status = dhcp_lease_bound_apply(

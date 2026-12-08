@@ -5,6 +5,7 @@
 #include <errno.h>
 #include <stddef.h>
 #include <string.h>
+#include "wan_ipv4_endpoint_policy.h"
 
 /* Check canonical dotted-quad syntax, including the all-zero route prefix. */
 static inline int
@@ -21,6 +22,13 @@ dhcp_lease_ipv4_is_valid(const char *value)
 {
 	return dhcp_lease_ipv4_text_is_valid(value) &&
 	       strcmp(value, "0.0.0.0") != 0;
+}
+
+/* A configured DHCP next hop must be a canonical, usable unicast literal. */
+static inline int
+dhcp_lease_ipv4_gateway_is_valid(const char *value)
+{
+	return wan_ipv4_literal_is_usable_unicast(value);
 }
 
 /* Reject truncation of corrupt prior lease values into other IPv4 addresses. */
@@ -106,6 +114,51 @@ dhcp_lease_ipv4_list_is_valid(const char *value, size_t max_length,
 	return items > 0 || allow_empty;
 }
  
+/*
+ * Router option 3 is a list of next hops, not merely a list of IPv4 strings.
+ * Validate every item so a malformed later router cannot be stored for a
+ * future renewal or bypass the first-router selection.
+ */
+static inline int
+dhcp_lease_ipv4_gateway_list_is_valid(const char *value, size_t max_length,
+				     unsigned int max_items, int allow_empty)
+{
+	const unsigned char *p;
+	unsigned int items = 0;
+
+	if (!dhcp_lease_ipv4_list_is_valid(value, max_length,
+					   max_items, allow_empty))
+		return 0;
+	if (!value)
+		return 1;
+
+	p = (const unsigned char *)value;
+	while (*p) {
+		char gateway[INET_ADDRSTRLEN];
+		const unsigned char *start;
+		size_t token_length;
+
+		while (*p == ' ' || *p == '\t')
+			++p;
+		if (!*p)
+			break;
+
+		start = p;
+		while (*p && *p != ' ' && *p != '\t')
+			++p;
+		token_length = (size_t)(p - start);
+		if (token_length == 0 || token_length >= sizeof(gateway))
+			return 0;
+		memcpy(gateway, start, token_length);
+		gateway[token_length] = '\0';
+		if (!dhcp_lease_ipv4_gateway_is_valid(gateway))
+			return 0;
+		if (++items > max_items)
+			return 0;
+	}
+	return items > 0 || allow_empty;
+}
+
 /* Optional DHCP values distinguish withdrawal from malformed input: an absent
  * or valid-empty option withdraws the value; a malformed option retains only
  * a previously validated value.
@@ -174,6 +227,9 @@ dhcp_lease_router_option_parse(const char *router_option, char *gateway,
 		return EINVAL;
 	gateway[0] = '\0';
 	*has_gateway = 0;
+	if (!dhcp_lease_ipv4_gateway_list_is_valid(
+			router_option, 255, 16, 1))
+		return EINVAL;
 	parsed = dhcp_lease_ipv4_list_first(router_option, gateway, gateway_size);
 	if (parsed < 0) {
 		gateway[0] = '\0';
@@ -195,9 +251,13 @@ dhcp_lease_router_is_changed(const char *stored_gateway,
 	if (!next_gateway || next_gateway_size == 0)
 		return 1;
 
-	if (dhcp_lease_ipv4_list_first(router_option,
-	                               next_gateway, next_gateway_size) < 0)
+	if (!dhcp_lease_ipv4_gateway_list_is_valid(
+			router_option, 255, 16, 1) ||
+	    dhcp_lease_ipv4_list_first(router_option,
+				       next_gateway, next_gateway_size) < 0) {
+		next_gateway[0] = '\0';
 		return 1;
+	}
 
 	return strcmp(stored_gateway ? stored_gateway : "", next_gateway) != 0;
 }
@@ -337,6 +397,11 @@ dhcp_lease_bound_apply(const char *old_ipaddr, const char *old_netmask,
 	     !dhcp_lease_netmask_is_valid(new_netmask)))
 		return EINVAL;
 
+	/* Empty/zero withdraws the option; configured next hops must be unicast. */
+	if (new_gateway[0] && strcmp(new_gateway, "0.0.0.0") != 0 &&
+	    !dhcp_lease_ipv4_gateway_is_valid(new_gateway))
+		return EINVAL;
+
 	gateway_changed = strcmp(old_gateway, new_gateway) != 0;
 	if (gateway_changed && dhcp_lease_ipv4_is_valid(old_gateway)) {
 		status = ops->delete_route(context, old_gateway);
@@ -358,7 +423,7 @@ dhcp_lease_bound_apply(const char *old_ipaddr, const char *old_netmask,
 	}
 
 	if ((gateway_changed || apply_gateway) &&
-	    dhcp_lease_ipv4_is_valid(new_gateway)) {
+	    dhcp_lease_ipv4_gateway_is_valid(new_gateway)) {
 		status = ops->add_route(context, new_gateway);
 		if (!dhcp_lease_route_add_is_ok(status))
 			goto rollback;
@@ -895,7 +960,7 @@ dhcp_lease_legacy_route_list_is_valid(const char *value,
 			return 0;
 		*separator++ = '\0';
 		if (!dhcp_lease_ipv4_is_valid(token) ||
-		    !dhcp_lease_ipv4_is_valid(separator))
+		    !dhcp_lease_ipv4_gateway_is_valid(separator))
 			return 0;
 		if (++count > max_routes)
 			return 0;
@@ -946,7 +1011,7 @@ dhcp_lease_classless_route_list_is_valid(const char *value,
 			&cursor, gateway, sizeof(gateway));
 		if (status != 1 ||
 		    !dhcp_lease_route_destination_is_valid(destination_prefix, bits) ||
-		    !dhcp_lease_ipv4_is_valid(gateway))
+		    !dhcp_lease_ipv4_gateway_is_valid(gateway))
 			return 0;
 		if (++count > max_routes)
 			return 0;

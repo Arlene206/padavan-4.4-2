@@ -364,6 +364,7 @@ on:
       - "trunk/user/rp-l2tp/rp-l2tp-0.5-rtn/handlers/cmd-control-status.h"
       - "trunk/user/rc/src/dhcp_lease_policy.h"
       - "trunk/user/rc/src/tests/dhcp_lease_policy.c"
+      - "scripts/check_dhcp_gateway_unicast.py"
       - "scripts/check_lan_dhcp_deconfig.py"
       - "trunk/user/rc/src/ppp_wan_ipup_policy.h"
       - "trunk/user/rc/src/tests/ppp_wan_ipup_policy.c"
