@@ -2,27 +2,27 @@
 
 ## Current repository state
 
-- Live main entering the PPTPD PID-file publication correction: 1a763efdcfd7ff6dd7baef05f03d5f06a729fe0e. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- The exact-head BusyBox procps source and host regressions passed on #48157391673 for `1a763efdcfd7ff6dd7baef05f03d5f06a729fe0e`; AI handoff #48157391666 and MiniUPnP UDP/NFQUEUE also passed. Process inventory #48157391802, per-commit lifecycle #48157391921, HTTPD #48157391856, select #48157391687, 802.1x #48157391947, NVRAM #48157391852 and USB storage #48157391818 were in progress at last inspection.
-- The uint16 procfs argv-boundary regression is now on main. Exact-head BusyBox step #48157391673 is PASS.
-- Firefly-enabled XY-C1 #48157391775 runs on main's product source (includes SQLite option correction) and was in progress at last inspection; check its Build, TRX and artifact steps before any L3 claim.
-- Review found PPTPD `log_pid()` returned success after writing and closing the pinned descriptor without proving the configured pathname still named that inode. A concurrent unlink/rename during publication could leave the daemon running without a usable PID file.
-- This slice adds a post-close pathname identity check, preserves replacement objects, and adds an injected write-race regression. Physical-router L4 remains NOT VERIFIED.
+- Main parent for this storage helper visibility fix: aa894ae7a332ac7fa0cd56358520663f14e7c727. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Exact-head BusyBox procps regressions for 1a763ef #48157391673 PASS. AI handoff #48157391666 and multiple product host checks PASS.
+- Firefly-enabled XY-C1 #48156001529 on b6f67e8 passed all pre-build checks and failed during RC link: `services_stor.c` emitted implicit declarations and unresolved symbols for `storage_media_link_publish` and `storage_rollback_failed_start`. TRX and artifact were skipped.
+- Root cause: the publisher definition sat inside `#if defined (APP_TRMD)` while Firefly called it; the rollback definition sat inside `#if defined (APP_MINIDLNA)` while Firefly called it. The existing common daemon guard already includes MiniDLNA, Firefly, Transmission and Aria, so both shared helpers now live there and precede all app-specific call sites.
+- XY-C1 #48157663013 on parent aa894e7 passed its pre-build checks and was compiling the firmware at the last poll. It may expose the same unresolved-helper link failure before this correction; new exact-head validation is required.
+- Physical-router L4 remains NOT VERIFIED.
 
-## Active task — Verify PPTPD PID-file publication postcondition
+## Active task — Verify shared storage helper visibility in Firefly build
 
-- Base main: 1a763efdcfd7ff6dd7baef05f03d5f06a729fe0e; resulting checkpoint: THIS COMMIT.
-- `log_pid()` now checks the configured path against the descriptor's captured device/inode after a successful full write and close. Missing, symlinked, non-regular or replaced paths fail startup; cleanup remains identity-fenced and does not remove a replacement inode.
-- The new policy regression replaces the pathname from inside the injected writer while the original fd stays open, then verifies the post-close identity check returns ESTALE and preserves replacement contents.
-- Next: inspect exact-head PPTPD PID-file, Process inventory, AI handoff and workflow-size Actions for THIS COMMIT. Fix any first causal failure. Monitor the Firefly-enabled XY-C1 Actions independently; L3 requires Build, TRX and artifact upload PASS on the same product-source SHA.
-- No L3/L4 claim; physical-router L4 NOT VERIFIED.
+- Base main: aa894ae7a332ac7fa0cd56358520663f14e7c727; resulting checkpoint: THIS COMMIT.
+- Moved `storage_media_link_publish()` and `storage_rollback_failed_start()` from individual Transmission/MiniDLNA preprocessor blocks into the shared four-app guard. Removed obsolete stop-function prototypes that were only needed by the misplaced rollback block; each service callback is already defined before its own call site.
+- Added a preprocessor-stack regression and wired it into XY-C1 before firmware build. The workflow now triggers on `services_stor.c` and the regression test, while its existing production-input filter already covers `trunk/user/rc/src/**`.
+- Next: inspect exact-head XY-C1 Actions for THIS COMMIT. Confirm the source-scope regression passes and RC links without implicit declarations or undefined symbols; then require Build XY-C1, TRX verification and artifact upload all PASS on the same SHA.
+- Also check the in-flight parent run #48157663013 to capture whether it failed on this exact helper issue. No firmware L3 or physical-router L4 claim until proven.
 
 ## Verification boundary
 
-- `1a763efdcfd7ff6dd7baef05f03d5f06a729fe0e`: BusyBox procps #48157391673 PASS; AI handoff #48157391666 and MiniUPnP UDP/NFQUEUE #48157391895/#48157391799 PASS. Several umbrella/workflow checks were pending at last poll.
-- Firefly-enabled XY-C1 #48157391775: Build/TRX/artifact status pending at last poll; do not claim L3 before all three PASS.
-- This PPTPD path postcondition and injected pathname-replacement regression are new in THIS COMMIT; exact-head Actions pending.
-- Physical-router L4 NOT VERIFIED.
+- b6f67e82accbdc372e1caf187fe7b04fd17a7362: SQLite and all other pre-build checks PASS; XY-C1 #48156001529 failed at RC link due missing Firefly-visible storage helper definitions. TRX/artifact skipped.
+- aa894ae7a332ac7fa0cd56358520663f14e7c727: XY-C1 #48157663013 was in Build XY-C1 at patch creation; no same-SHA Build/TRX/artifact result yet.
+- 1a763efdcfd7ff6dd7baef05f03d5f06a729fe0e: BusyBox procps #48157391673 PASS; AI handoff #48157391666 PASS; other listed validations had a mix of PASS and in-progress statuses.
+- No L3/L4 claim.
 
 ## Current BusyBox pkill generation-fence checker correction
 

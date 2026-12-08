@@ -35,6 +35,8 @@ on:
       - "trunk/libs/libid3tag/**"
       - "trunk/libs/libz/**"
       - "scripts/tests/test_libsqlite_configure_args.py"
+      - "trunk/user/rc/src/services_stor.c"
+      - "scripts/tests/test_storage_app_helper_scope.py"
       - "scripts/check_poptop_control_select.py"
       - ".github/workflows/poptop-control-select.yml"
       - "trunk/user/redsocks/**"
@@ -1397,6 +1399,8 @@ jobs:
           PY
       - name: Verify SQLite cross-configure arguments
         run: python3 scripts/tests/test_libsqlite_configure_args.py
+      - name: Verify storage daemon shared-helper compile scope
+        run: python3 scripts/tests/test_storage_app_helper_scope.py
       - name: Test XY-C1 firmware input detector
         run: python3 scripts/tests/test_xy_c1_firmware_inputs.py
       - name: Verify atomic musl sys/queue.h installation

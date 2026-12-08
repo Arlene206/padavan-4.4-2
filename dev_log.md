@@ -1,3 +1,13 @@
+## 2026-12-08 — Share storage lifecycle helpers across daemon feature guards
+
+- Parent main: aa894ae7a332ac7fa0cd56358520663f14e7c727. Firefly-enabled XY-C1 #48156001529 had passed every pre-build check but failed while linking RC: calls from the Firefly path referenced `storage_media_link_publish()` and `storage_rollback_failed_start()`, which were not present in the Firefly-only translation unit.
+- Root cause was preprocessor scope, not missing object linkage: the media-link publisher definition was nested only under `APP_TRMD`, and the failed-start rollback definition only under `APP_MINIDLNA`. Both are shared by MiniDLNA, Firefly, Transmission and Aria.
+- Moved both static helpers into the existing union guard for those four daemon families, before any individual app blocks and before their call sites. Removed the rollback block's unnecessary forward declarations for service-specific stop functions.
+- Added a host Python regression that parses the preprocessor stack and asserts each helper is defined exactly once under the common guard before use. XY-C1 now runs it before firmware compilation and is triggered by the storage source/test paths.
+- Parent XY-C1 #48157663013 had passed pre-build checks and was in Build XY-C1 at last poll. Exact-head validation for THIS COMMIT pending; no L3/L4 claim.
+
+---
+
 ## 2026-12-09 — Verify PPTPD PID-file pathname after publication
 
 - Parent main: 1a763efdcfd7ff6dd7baef05f03d5f06a729fe0e. `pptpd.c::log_pid()` validated the opened descriptor and completed the PID write, but after closing the descriptor it returned success without confirming the configured pathname still named that inode. Concurrent unlink/replacement during writing could leave pptpd running with a missing or substituted PID file.

@@ -3513,6 +3513,160 @@ storage_daemon_binary_support_status(const char *binary_path, int *supported)
 		errno = status;
 	return status;
 }
+
+
+static int
+storage_media_link_publish(char *dest_dir, char *link_path, int force_first_valid)
+{
+	struct stat parent_info, staged_info;
+	char target_name[PATH_MAX], staged_name[64];
+	int directory_fd = -1;
+	int status, path_length, attempt;
+	int staged_created = 0, staged_identity_valid = 0;
+
+	if (!dest_dir || !dest_dir[0] || !link_path) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+
+	status = storage_media_link_pair_status(dest_dir, link_path);
+	if (force_first_valid != 0 && force_first_valid != 1) {
+		errno = EINVAL;
+		return EINVAL;
+	}
+	if (status != 0) {
+		errno = status;
+		return status;
+	}
+
+	/*
+	 * Open every parent component without following symlinks and keep the
+	 * final /mnt directory pinned until publication and cleanup complete.
+	 */
+	directory_fd = config_file_open_parent_dir(
+		link_path, target_name, sizeof(target_name));
+	if (directory_fd < 0) {
+		status = errno > 0 ? errno : EIO;
+		errno = status;
+		return status;
+	}
+	if (fstat(directory_fd, &parent_info) != 0) {
+		status = errno > 0 ? errno : EIO;
+		goto out;
+	}
+	status = storage_media_link_parent_status(
+		0, 0, S_ISDIR(parent_info.st_mode), 0,
+		(unsigned long)parent_info.st_uid,
+		(unsigned long)parent_info.st_mode);
+	if (status != 0)
+		goto out;
+
+	status = storage_media_link_destination_at_status(
+		directory_fd, target_name);
+	if (status != 0)
+		goto out;
+
+	for (attempt = 0; attempt < 8; ++attempt) {
+		path_length = snprintf(staged_name, sizeof(staged_name),
+				       ".storage-media-link.%ld.%d",
+				       (long)getpid(), attempt);
+		if (path_length < 0 ||
+		    path_length >= (int)sizeof(staged_name)) {
+			status = ENAMETOOLONG;
+			goto out;
+		}
+		status = create_mp_link_at(
+			dest_dir, directory_fd, staged_name, force_first_valid);
+		if (status == 0) {
+			staged_created = 1;
+			break;
+		}
+		if (status != EEXIST)
+			goto out;
+	}
+	if (!staged_created) {
+		status = EEXIST;
+		goto out;
+	}
+
+	if (fstatat(directory_fd, staged_name, &staged_info,
+		    AT_SYMLINK_NOFOLLOW) != 0) {
+		status = errno > 0 ? errno : EIO;
+		goto out;
+	}
+	if (!S_ISLNK(staged_info.st_mode)) {
+		status = EIO;
+		goto out;
+	}
+	staged_identity_valid = 1;
+
+	status = storage_media_link_publish_staged_at(
+		directory_fd, staged_name, target_name, &staged_info);
+	if (status != 0)
+		goto out;
+
+	staged_created = 0;
+	/*
+	 * Persist the directory entry installed by renameat(). Syncing a
+	 * symlink target does not make the parent-directory update durable.
+	 */
+	if (config_file_sync_fd(directory_fd) != 0) {
+		status = errno > 0 ? errno : EIO;
+		goto out;
+	}
+	status = 0;
+
+out:
+	if (staged_created && staged_identity_valid &&
+	    storage_media_link_remove_staged_at(
+		    directory_fd, staged_name, &staged_info) != 0)
+		logmessage("Storage media",
+			   "failed to remove staged storage link %s (status=%d)",
+			   staged_name, errno > 0 ? errno : EIO);
+	if (directory_fd >= 0 && close(directory_fd) != 0 && status == 0)
+		status = errno > 0 ? errno : EIO;
+	if (status != 0) {
+		errno = status;
+		return status;
+	}
+	errno = 0;
+	return 0;
+}
+
+/*
+ * Every caller below runs under storage.lock (integrated hotplug startup or
+ * a restart wrapper). A failed fresh launch must not leave an untracked
+ * daemon behind; the stop callback is service-specific and re-inventory is
+ * authoritative. Existing daemons are rejected before the launch point.
+ */
+static int
+storage_rollback_failed_start(const char *apps_name, const char *daemon,
+			      int start_status, int start_errno,
+			      int (*stop_daemon)(void))
+{
+	int stop_status;
+	int scan_error;
+	struct process_snapshot snapshot;
+	enum process_presence presence;
+
+	memset(&snapshot, 0, sizeof(snapshot));
+	stop_status = stop_daemon();
+	presence = process_inventory_scan(daemon, &snapshot);
+	scan_error = snapshot.error;
+	if (storage_service_failed_start_may_leave_daemon(presence)) {
+		logmessage(apps_name,
+			   "%s may remain active after failed start (rollback_status=%d, state=%d, scan_error=%d)",
+			   daemon, stop_status, presence, scan_error);
+	} else if (stop_status != 0) {
+		logmessage(apps_name,
+			   "%s is absent after failed-start rollback but stop reported status=%d",
+			   daemon, stop_status);
+	}
+	process_snapshot_release(&snapshot);
+	errno = start_errno > 0 ? start_errno : EIO;
+	return start_status;
+}
+
 #endif
 
 #if defined (APP_MINIDLNA)
@@ -3684,43 +3838,6 @@ int update_minidlna_conf(const char *link_path, const char *conf_path)
 	return status;
 }
 
-/*
- * Every caller below runs under storage.lock (integrated hotplug startup or
- * a restart wrapper). A failed fresh launch must not leave an untracked
- * daemon behind; the stop callback is service-specific and re-inventory is
- * authoritative. Existing daemons are rejected before the launch point.
- */
-static int stop_itunes_locked(void);
-static int stop_torrent_locked(void);
-static int stop_aria_locked(void);
-
-static int
-storage_rollback_failed_start(const char *apps_name, const char *daemon,
-			      int start_status, int start_errno,
-			      int (*stop_daemon)(void))
-{
-	int stop_status;
-	int scan_error;
-	struct process_snapshot snapshot;
-	enum process_presence presence;
-
-	memset(&snapshot, 0, sizeof(snapshot));
-	stop_status = stop_daemon();
-	presence = process_inventory_scan(daemon, &snapshot);
-	scan_error = snapshot.error;
-	if (storage_service_failed_start_may_leave_daemon(presence)) {
-		logmessage(apps_name,
-			   "%s may remain active after failed start (rollback_status=%d, state=%d, scan_error=%d)",
-			   daemon, stop_status, presence, scan_error);
-	} else if (stop_status != 0) {
-		logmessage(apps_name,
-			   "%s is absent after failed-start rollback but stop reported status=%d",
-			   daemon, stop_status);
-	}
-	process_snapshot_release(&snapshot);
-	errno = start_errno > 0 ? start_errno : EIO;
-	return start_status;
-}
 
 static int
 run_dms_with_enable_state(int force_rescan, int service_enabled)
@@ -4294,123 +4411,6 @@ stop_torrent(void)
 	return status;
 }
 
-static int
-storage_media_link_publish(char *dest_dir, char *link_path, int force_first_valid)
-{
-	struct stat parent_info, staged_info;
-	char target_name[PATH_MAX], staged_name[64];
-	int directory_fd = -1;
-	int status, path_length, attempt;
-	int staged_created = 0, staged_identity_valid = 0;
-
-	if (!dest_dir || !dest_dir[0] || !link_path) {
-		errno = EINVAL;
-		return EINVAL;
-	}
-
-	status = storage_media_link_pair_status(dest_dir, link_path);
-	if (force_first_valid != 0 && force_first_valid != 1) {
-		errno = EINVAL;
-		return EINVAL;
-	}
-	if (status != 0) {
-		errno = status;
-		return status;
-	}
-
-	/*
-	 * Open every parent component without following symlinks and keep the
-	 * final /mnt directory pinned until publication and cleanup complete.
-	 */
-	directory_fd = config_file_open_parent_dir(
-		link_path, target_name, sizeof(target_name));
-	if (directory_fd < 0) {
-		status = errno > 0 ? errno : EIO;
-		errno = status;
-		return status;
-	}
-	if (fstat(directory_fd, &parent_info) != 0) {
-		status = errno > 0 ? errno : EIO;
-		goto out;
-	}
-	status = storage_media_link_parent_status(
-		0, 0, S_ISDIR(parent_info.st_mode), 0,
-		(unsigned long)parent_info.st_uid,
-		(unsigned long)parent_info.st_mode);
-	if (status != 0)
-		goto out;
-
-	status = storage_media_link_destination_at_status(
-		directory_fd, target_name);
-	if (status != 0)
-		goto out;
-
-	for (attempt = 0; attempt < 8; ++attempt) {
-		path_length = snprintf(staged_name, sizeof(staged_name),
-				       ".storage-media-link.%ld.%d",
-				       (long)getpid(), attempt);
-		if (path_length < 0 ||
-		    path_length >= (int)sizeof(staged_name)) {
-			status = ENAMETOOLONG;
-			goto out;
-		}
-		status = create_mp_link_at(
-			dest_dir, directory_fd, staged_name, force_first_valid);
-		if (status == 0) {
-			staged_created = 1;
-			break;
-		}
-		if (status != EEXIST)
-			goto out;
-	}
-	if (!staged_created) {
-		status = EEXIST;
-		goto out;
-	}
-
-	if (fstatat(directory_fd, staged_name, &staged_info,
-		    AT_SYMLINK_NOFOLLOW) != 0) {
-		status = errno > 0 ? errno : EIO;
-		goto out;
-	}
-	if (!S_ISLNK(staged_info.st_mode)) {
-		status = EIO;
-		goto out;
-	}
-	staged_identity_valid = 1;
-
-	status = storage_media_link_publish_staged_at(
-		directory_fd, staged_name, target_name, &staged_info);
-	if (status != 0)
-		goto out;
-
-	staged_created = 0;
-	/*
-	 * Persist the directory entry installed by renameat(). Syncing a
-	 * symlink target does not make the parent-directory update durable.
-	 */
-	if (config_file_sync_fd(directory_fd) != 0) {
-		status = errno > 0 ? errno : EIO;
-		goto out;
-	}
-	status = 0;
-
-out:
-	if (staged_created && staged_identity_valid &&
-	    storage_media_link_remove_staged_at(
-		    directory_fd, staged_name, &staged_info) != 0)
-		logmessage("Storage media",
-			   "failed to remove staged storage link %s (status=%d)",
-			   staged_name, errno > 0 ? errno : EIO);
-	if (directory_fd >= 0 && close(directory_fd) != 0 && status == 0)
-		status = errno > 0 ? errno : EIO;
-	if (status != 0) {
-		errno = status;
-		return status;
-	}
-	errno = 0;
-	return 0;
-}
 
 static int
 run_torrent_with_enable_state(int *started, int service_enabled)
