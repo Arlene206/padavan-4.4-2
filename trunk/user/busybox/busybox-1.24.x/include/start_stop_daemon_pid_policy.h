@@ -95,4 +95,15 @@ static inline int start_stop_daemon_getpriority_error(int priority, int error)
 	return priority == -1 ? error : 0;
 }
 
+
+static inline int start_stop_daemon_pidfile_file_result(int is_regular, int error)
+{
+	if (error) {
+		errno = error;
+		return -1;
+	}
+	errno = 0;
+	return is_regular ? 0 : 1;
+}
+
 #endif /* START_STOP_DAEMON_PID_POLICY_H */

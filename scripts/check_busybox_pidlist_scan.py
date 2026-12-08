@@ -544,6 +544,16 @@ require("start_stop_daemon_pid_policy.c" in WORKFLOW and
 
 
 pidfile_reader = body(START_STOP_DAEMON, "static int start_stop_daemon_read_pidfile(")
+require("fstat(fileno(file), &sb)" in pidfile_reader and
+        "start_stop_daemon_pidfile_file_result" in pidfile_reader and
+        "S_ISREG(sb.st_mode)" in pidfile_reader and
+        "return 1;" in pidfile_reader,
+        "start-stop-daemon must preserve non-regular pidfile targets after strict parsing")
+require("if (status == 0)" in pidfile_scan and
+        "status = check((pid_t)pid);" in pidfile_scan,
+        "start-stop-daemon must only match a successfully parsed regular-file PID")
+require("start_stop_daemon_pidfile_file_result(0, EACCES)" in SSDD_PID_TEST,
+        "pidfile file-type regression must cover hard fstat errors")
 require("fgetc(file)" in pidfile_reader and
         "ferror(file)" in pidfile_reader and
         "fclose(file)" in pidfile_reader and

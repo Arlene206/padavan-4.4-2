@@ -2,13 +2,18 @@
 
 ## Current repository state
 
-- Main at start of this slice: `244eafa70b368ed468915f1ce25fe880867313df`. PID-generation-safe matching and signalling, strict bounded pidfile parsing, checked pidfile publication/rollback, and getpriority errno handling are committed.
-- Exact-head BusyBox host regression #48061200204, Process inventory #48061200207 and AI handoff docs #48061200282 passed on `244eafa`. XY-C1 #48061200108 was still building at last inspection; inspect Build/TRX/artifacts before making any L3 claim.
-- Develop on `main` only. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807` and must not be modified. PR #1 remains closed/unmerged.
-- No complete local BusyBox/MIPS firmware build or physical-router L4 validation has been performed.
+- Live `main` before this PID-file compatibility correction: `1849cc2d5fcd6eb4ec5566761bd28371a9ce04ab`. Exact-head BusyBox host regression #48061491216, AI docs #48061491208 and Process inventory #48061491082 passed; XY-C1 #48061491350 was still building at last inspection.
+- The checked `-m` writer preserves the non-regular-file no-op for paths such as `/dev/null`; the strict reader had not yet mirrored it. THIS COMMIT adds the matching non-regular read no-op while retaining fstat/close error propagation.
+- No complete local BusyBox/MIPS build or physical-router L4 validation. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807` and must not be modified. Develop on `main` only.
 
 ## Active task
 
+Validate strict `start-stop-daemon` PID-file parsing without breaking non-regular targets.
+
+- The `-m` writer deliberately skips non-regular destinations such as `/dev/null`. The strict reader initially rejected an empty non-regular stream as malformed PID data, creating a compatibility regression.
+- THIS COMMIT fstat-checks the opened stream before reading: non-regular files are closed and treated as an absent PID record; fstat and close failures remain fatal. Only successfully parsed regular-file PIDs reach process matching.
+- Added a GNU89 policy regression for regular/non-regular/error outcomes and Python source assertions for the fstat/type gate and status ordering.
+- First next action: inspect exact-head BusyBox, Process inventory, AI docs and XY-C1 Build/TRX/artifact Actions for THIS COMMIT; fix any failure before continuing another start-stop-daemon slice. No L3/L4 claim.
 Keep the `start-stop-daemon -m` pidfile writer fail-safe.
 
 - The writer now checks open, fstat, explicit truncate, full_write and close; non-regular files retain the no-write behavior, and partial regular writes are removed. Chown/nice parsing precedes publication. setgid/setuid/getpriority/setpriority/exec failures attempt pidfile cleanup while preserving the original errno.

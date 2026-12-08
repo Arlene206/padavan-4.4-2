@@ -1,3 +1,12 @@
+## 2026-12-08 — Preserve special-file PID-file compatibility
+
+- Base main: `1849cc2d5fcd6eb4ec5566761bd28371a9ce04ab`; resulting commit: THIS COMMIT.
+- The `-m` writer deliberately skips non-regular destinations such as `/dev/null`; the strict PID-file reader initially treated the same empty character device as malformed input.
+- The reader now fstat-checks before reading: non-regular files are closed and treated as an absent PID record, while fstat and close failures remain fatal. Only valid regular-file records reach process matching.
+- Added GNU89 policy tests for regular/non-regular/error classification and a Python source-order contract. Exact-head Actions pending; no L3/L4 claim.
+
+---
+
 ## 2026-12-08 — Avoid truncating pidfiles before descriptor validation
 
 - Base main: `244eafa70b368ed468915f1ce25fe880867313df`; resulting commit: THIS COMMIT.
