@@ -2,26 +2,27 @@
 
 ## Current repository state
 
-- Live main before Firefly PID-file post-close verification: d80376ab7777f6e00ff68a33aa4190046061313f; frozen backup backup/pre-plugin-overhaul-2026-11-14 stays immutable at 72f4f157a084f8184b9597ca5bf334b8080e5807.
-- Shared process PID-file code now validates read-side inode/path identity, post-procfs authority stability before RUNNING/ABSENT, writer post-rename inode identity, and rejects a full-buffer record with trailing bytes. The stale-snapshot ABSENT confirmation and whitespace-insensitive checker were committed in d80376ab7777f6e00ff68a33aa4190046061313f.
-- Exact-head d803 Process lifecycle run #48163607497 was cancelled before completion; inventory #48163607514 PASS; HTTPD #48163607451 PASS; VPN #48163607389 PASS. XY-C1 #48163607687 was still at Build step 47 when last checked; no TRX/artifact yet.
-- Review of Firefly os_init() found it checked the PID-file path after writing but before closing the descriptor, then proceeded to drop privileges and return success without a post-close path check. A replacement between the pre-close check and close could leave Firefly running with a detached PID-file inode. The existing safe rollback helper removes only the original inode.
-- This slice adds a post-close check before privilege drop and identity-fenced rollback if the canonical PID-file path no longer names the original file. The checker requires the sequence write -> pre-close check -> close -> post-close check -> privilege drop.
-- Physical-router L4 remains NOT VERIFIED.
+- Live `main` before this checker-only repair: `0e03db1005c76302cdf44b326540b2dbb08b6b83`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains immutable at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Shared PID-file authority revalidation and full-buffer EOF rejection are on main. Commit `d80376ab7777f6e00ff68a33aa4190046061313f` added a second PID-file read before procfs-derived ABSENT results; same PID/start-time yields ABSENT, a changed generation yields UNKNOWN/EAGAIN, and read failures remain UNKNOWN.
+- Commit `0e03db1005c76302cdf44b326540b2dbb08b6b83` adds Firefly's post-close pidfile pathname/inode check before privilege drop, with identity-fenced rollback on replacement.
+- Exact-head `0e03db1` runs at last inspection: Firefly `#48164074755`, Process inventory `#48164074889`, HTTPD `#48164074683`, 802.1x `#48164074956`, MiniUPnP select/NFQUEUE/UDP `#48164074806`/`#48164074773`/`#48164074846`, AI docs `#48164074887`, NVRAM audit `#48164074851`, and XY-C1 `#48164074775` were pending or in progress; refresh before relying on these states.
+- Exact Process lifecycle run `#48163607497` on ancestor `d80376ab` was cancelled before completion. Its next execution needs to validate the newly-added stale-snapshot regression and integration contract.
+- Review caught two remaining stale string assertions in `scripts/check_process_lifecycle_integration.py`: the PID-file read/signal bodies are whitespace-free normalized, but their ordering probes still searched for strings containing spaces. The checker-only repair normalizes those tokens, including the selected identity assignment. This is not a production-code change.
+- XY-C1 `#48164074775` is the current product-source validation on `0e03db1`; require Build, TRX verification and artifact upload all PASS on that exact SHA before claiming L3. Physical-router L4 remains NOT VERIFIED.
 
-## Active task — Verify Firefly PID-file path after close
+## Active task — Repair remaining compact PID-file checker assertions
 
-- Base main: d80376ab7777f6e00ff68a33aa4190046061313f; resulting checkpoint: THIS COMMIT.
-- After successfully closing the descriptor, os_init() now revalidates the canonical path against captured device/inode/owner/link metadata. Missing/replaced/unsafe paths fail startup; _os_rollback_pidfile() removes only the same original inode and never removes a replacement.
-- Existing Firefly PID-file policy tests exercise same-inode and replacement cleanup. Source checker also asserts rollback and errno propagation on the new post-close failure path.
-- Next: inspect exact-head Firefly PID-file, Process lifecycle and XY-C1 Actions for THIS COMMIT. Check the PID-file regressions and require Build/TRX/artifact to finish on the same SHA before any L3 claim.
-- Physical-router L4 NOT VERIFIED.
+- Parent main: `0e03db1005c76302cdf44b326540b2dbb08b6b83`; this commit changes only the integration checker and handoff records.
+- Because `pidfile_read_identity_compact` and `pidfile_signal_body_compact` use `"".join(body.split())`, ordering assertions must also omit whitespace in the expected call and assignment fragments. The stale assertions at lines 1017 and 1022 would otherwise fail despite valid source.
+- No production C, policy or test code changes in this slice. Process lifecycle run `#48163607497` was cancelled on its ancestor SHA; the corrected source contract must be exercised by the exact-head workflow.
+- Next: inspect exact-head Process lifecycle and Firefly runs; separately require same-SHA XY-C1 Build/TRX/artifact PASS. Continue independent tasks while any run remains pending. Do not claim L3/L4 prematurely.
 
 ## Verification boundary
 
-- d80376ab7777f6e00ff68a33aa4190046061313f: Process lifecycle #48163607497 cancelled before completion; Process inventory #48163607514, HTTPD #48163607451 and VPN #48163607389 PASS. XY-C1 #48163607687 was building; TRX/artifact pending.
-- Firefly's previous path validation was pre-close only; THIS COMMIT adds a post-close recheck and rollback.
-- No firmware L3 or physical-router L4 claim.
+- `0e03db1005c76302cdf44b326540b2dbb08b6b83`: Firefly post-close change landed; exact-head Firefly, Process inventory, host regressions and XY-C1 were still in progress/pending at last poll.
+- `d80376ab` Process lifecycle umbrella `#48163607497` was cancelled before completion; no final umbrella PASS is claimed.
+- This commit is checker-only; exact-head Process lifecycle validation is pending.
+- No L3 firmware or physical-router L4 validation claim.
 
 ## Current BusyBox pkill generation-fence checker correction
 
@@ -253,7 +254,8 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 Recover once, then continue the same authorized engineering task across conversations. Use one atomic main commit per logical slice: create all blobs, one complete tree and one commit, then update main with a non-forced expected-SHA compare-and-swap. Inspect exact-head Actions, continue independent tasks while checks are pending, and finish a safe slice before context exhaustion. Before context exhaustion, leave an accurate first action and verification record. Do not ask the user what to do next.
 ## Exact first action for the next GPT
 
-1. Refresh `refs/heads/main`; the parent for this checkpoint is `99ff2acea5042b29c28110ea203610572560f0bb`, and the new checker-only commit is the current `main` head.
-2. Inspect the exact-head Process lifecycle run for this commit. Require the final shared-library/RC integration checker and all preceding GNU89/ASan/UBSan and lifecycle tests to PASS.
-3. Check XY-C1 run `#48162371139` on product-source SHA `99ff2ac`; claim L3 only when Build, TRX verification, and artifact upload all PASS on that same SHA.
-4. Then continue the next independent source-backed lifecycle defect without re-auditing completed slices. Preserve frozen backup `backup/pre-plugin-overhaul-2026-11-14`; use one complete Git tree/commit per slice and non-forced `expected_sha` updates. Physical-router L4 remains NOT VERIFIED.
+1. Refresh `refs/heads/main`; this checker-only commit is the latest head if no later session has moved it.
+2. Inspect exact-head Process lifecycle regression. Require the PID-file GNU89/ASan/UBSan tests and final shared-library/RC integration checker to PASS.
+3. Inspect exact-head Firefly PID-file startup workflow `#48164074755` and verify its post-close failure/rollback path.
+4. Inspect XY-C1 `#48164074775` on product-source SHA `0e03db1`; claim L3 only after same-SHA Build, TRX verification and artifact upload all PASS.
+5. Continue the next independent source-backed defect; preserve frozen backup `backup/pre-plugin-overhaul-2026-11-14`, commit one complete Git tree per slice, and update main only with `force:false` plus `expected_sha`. Physical-router L4 remains NOT VERIFIED.

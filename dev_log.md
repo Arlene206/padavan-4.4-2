@@ -1,3 +1,11 @@
+## 2026-12-08 — Normalize remaining compact PID-file checker probes
+
+- Parent main: 0e03db1005c76302cdf44b326540b2dbb08b6b83. The integration checker had changed PID-file function bodies to whitespace-free normalization, but its order assertions still searched for strings containing spaces in the read-identity call, signal-identity call and selected identity assignment.
+- Updated those expected fragments to the same compact representation. This is a checker-only correction to prevent a false negative; no production files or policy tests changed.
+- Exact-head Process lifecycle validation is pending. Firefly post-close PID-file and XY-C1 runs on 0e03db1 were still pending/in progress at last inspection; no L3/L4 claim.
+
+---
+
 ## 2026-12-08 — Revalidate Firefly PID-file path after close
 
 - Parent main: d80376ab7777f6e00ff68a33aa4190046061313f. Firefly os_init() validated the opened PID-file path after writing but before closing the descriptor. A concurrent rename/replacement during the close interval could detach the file while the daemon still returned successful startup.
