@@ -483,6 +483,8 @@ int main(int argc, char **argv)
 static int log_pid(const char *pid_file) {
         int fd;
         int saved_errno;
+        int did_truncate = 0;
+        struct stat pidfile_stat;
 
         if (pid_file == NULL || pid_file[0] == '\0') {
                 errno = EINVAL;
@@ -495,20 +497,32 @@ static int log_pid(const char *pid_file) {
                   0644);
         if (fd < 0)
                 return -1;
-        if (pptpd_pidfile_fd_is_safe(fd, geteuid()) != 0) {
+        if (pptpd_pidfile_fd_is_safe_with_stat(fd, geteuid(),
+                                                     &pidfile_stat) != 0) {
                 saved_errno = errno ? errno : EIO;
                 close(fd);
                 errno = saved_errno;
                 return -1;
         }
-        if (pptpd_pidfile_write_record(fd, getpid()) != 0) {
+        if (pptpd_pidfile_write_record_with_state(
+                    fd, getpid(), pptpd_pidfile_system_truncate,
+                    pptpd_pidfile_system_write, &did_truncate) != 0) {
                 saved_errno = errno ? errno : EIO;
+                if (did_truncate)
+                        (void)pptpd_pidfile_unlink_if_same(
+                                pid_file, pidfile_stat.st_dev,
+                                pidfile_stat.st_ino);
                 close(fd);
                 errno = saved_errno;
                 return -1;
         }
-        if (close(fd) != 0)
+        if (close(fd) != 0) {
+                saved_errno = errno ? errno : EIO;
+                (void)pptpd_pidfile_unlink_if_same(
+                        pid_file, pidfile_stat.st_dev, pidfile_stat.st_ino);
+                errno = saved_errno;
                 return -1;
+        }
         return 0;
 }
 

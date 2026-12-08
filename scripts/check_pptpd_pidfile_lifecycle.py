@@ -22,12 +22,20 @@ assert "return 1;" in main[main.index("if (log_pid(pid_file) != 0)"):main.index(
 
 assert "O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC" in writer
 assert "pptpd_pidfile_fd_is_safe(fd, geteuid())" in writer
-assert "pptpd_pidfile_write_record(fd, getpid())" in writer
+assert "pptpd_pidfile_fd_is_safe_with_stat" in writer
+assert "pptpd_pidfile_write_record_with_state" in writer
+assert "if (did_truncate)" in writer
+assert "pptpd_pidfile_unlink_if_same" in writer
+assert "struct stat pidfile_stat" in writer
+assert "pptpd_pidfile_unlink_if_same" in HDR and "lstat(path, &st)" in HDR
+assert "st.st_dev != device" in HDR and "st.st_ino != inode" in HDR
+assert "ESTALE" in HDR
 assert "fopen(" not in writer and "fprintf(" not in writer
 assert "PPTPD_PIDFILE_MAX_EINTR 8U" in HDR
 assert "st.st_nlink != 1" in HDR and "S_IWGRP | S_IWOTH" in HDR
 assert "if (n == 0" in HDR and "errno == EINTR" in HDR
 for test in ("test_fd_policy", "test_partial_and_interrupted_writes",
-             "test_bounded_eintr_and_truncate_failure"):
+             "test_bounded_eintr_and_truncate_failure",
+             "test_partial_write_cleanup", "test_cleanup_rejects_replaced_target"):
     assert test in TEST
 print("PoPToP daemon and pidfile fail-closed source contract: PASS")

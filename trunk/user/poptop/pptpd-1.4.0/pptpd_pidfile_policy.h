@@ -14,22 +14,20 @@ typedef int (*pptpd_ftruncate_fn)(int, off_t);
 typedef ssize_t (*pptpd_write_fn)(int, const void *, size_t);
 
 static inline int
-pptpd_pidfile_fd_is_safe(int fd, uid_t owner)
+pptpd_pidfile_fd_is_safe_with_stat(int fd, uid_t owner, struct stat *st)
 {
-    struct stat st;
-
-    if (fd < 0) {
+    if (fd < 0 || st == NULL) {
         errno = EINVAL;
         return -1;
     }
-    if (fstat(fd, &st) != 0)
+    if (fstat(fd, st) != 0)
         return -1;
-    if (!S_ISREG(st.st_mode)) {
+    if (!S_ISREG(st->st_mode)) {
         errno = EINVAL;
         return -1;
     }
-    if (st.st_uid != owner || st.st_nlink != 1 ||
-        (st.st_mode & (S_IWGRP | S_IWOTH))) {
+    if (st->st_uid != owner || st->st_nlink != 1 ||
+        (st->st_mode & (S_IWGRP | S_IWOTH))) {
         errno = EPERM;
         return -1;
     }
@@ -37,15 +35,51 @@ pptpd_pidfile_fd_is_safe(int fd, uid_t owner)
 }
 
 static inline int
-pptpd_pidfile_write_record_with(int fd, pid_t pid,
-                                pptpd_ftruncate_fn truncate_fn,
-                                pptpd_write_fn write_fn)
+pptpd_pidfile_fd_is_safe(int fd, uid_t owner)
+{
+    struct stat st;
+
+    return pptpd_pidfile_fd_is_safe_with_stat(fd, owner, &st);
+}
+
+/*
+ * Only remove the path if it still names the file this process opened.
+ * lstat() also ensures a replacement symlink is never followed or removed.
+ */
+static inline int
+pptpd_pidfile_unlink_if_same(const char *path, dev_t device, ino_t inode)
+{
+    struct stat st;
+
+    if (path == NULL || path[0] == '\0') {
+        errno = EINVAL;
+        return -1;
+    }
+    if (lstat(path, &st) != 0) {
+        if (errno == ENOENT)
+            return 0;
+        return -1;
+    }
+    if (!S_ISREG(st.st_mode) || st.st_dev != device || st.st_ino != inode) {
+        errno = ESTALE;
+        return -1;
+    }
+    return unlink(path);
+}
+
+static inline int
+pptpd_pidfile_write_record_with_state(int fd, pid_t pid,
+                                      pptpd_ftruncate_fn truncate_fn,
+                                      pptpd_write_fn write_fn,
+                                      int *did_truncate)
 {
     char record[32];
     int length;
     size_t written = 0;
     unsigned int interrupts = 0;
 
+    if (did_truncate != NULL)
+        *did_truncate = 0;
     if (fd < 0 || pid <= 1 || !truncate_fn || !write_fn) {
         errno = EINVAL;
         return -1;
@@ -57,6 +91,8 @@ pptpd_pidfile_write_record_with(int fd, pid_t pid,
     }
     if (truncate_fn(fd, 0) != 0)
         return -1;
+    if (did_truncate != NULL)
+        *did_truncate = 1;
 
     while (written < (size_t)length) {
         ssize_t n = write_fn(fd, record + written, (size_t)length - written);
@@ -77,6 +113,15 @@ pptpd_pidfile_write_record_with(int fd, pid_t pid,
         interrupts = 0;
     }
     return 0;
+}
+
+static inline int
+pptpd_pidfile_write_record_with(int fd, pid_t pid,
+                                pptpd_ftruncate_fn truncate_fn,
+                                pptpd_write_fn write_fn)
+{
+    return pptpd_pidfile_write_record_with_state(fd, pid, truncate_fn,
+                                                 write_fn, NULL);
 }
 
 static inline int

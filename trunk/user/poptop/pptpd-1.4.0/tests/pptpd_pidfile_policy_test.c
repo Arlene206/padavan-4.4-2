@@ -45,6 +45,20 @@ static ssize_t partial_writer(int fd, const void *data, size_t length)
     return (ssize_t)n;
 }
 
+static ssize_t write_partial_then_fail(int fd, const void *data,
+                                          size_t length)
+{
+    size_t n;
+
+    if (state.calls != 0) {
+        errno = EIO;
+        return -1;
+    }
+    n = length > 2 ? 2 : length;
+    ++state.calls;
+    return write(fd, data, n);
+}
+
 static ssize_t endless_eintr(int fd, const void *data, size_t length)
 {
     (void)fd; (void)data; (void)length;
@@ -100,6 +114,65 @@ static void test_partial_and_interrupted_writes(void)
     close(fd); unlink(path);
 }
 
+static void test_partial_write_cleanup(void)
+{
+    char path[] = "/tmp/pptpd-pidfile-cleanup-XXXXXX";
+    struct stat original;
+    int fd, did_truncate = 0;
+
+    fd = mkstemp(path);
+    assert(fd >= 0);
+    assert(write(fd, "old-record\n", 11) == 11);
+    assert(fstat(fd, &original) == 0);
+
+    memset(&state, 0, sizeof(state));
+    errno = 0;
+    assert(pptpd_pidfile_write_record_with_state(
+               fd, 8765, pptpd_pidfile_system_truncate,
+               write_partial_then_fail, &did_truncate) == -1);
+    assert(errno == EIO);
+    assert(did_truncate == 1);
+    assert(state.calls == 1);
+
+    assert(pptpd_pidfile_unlink_if_same(path, original.st_dev,
+                                        original.st_ino) == 0);
+    errno = 0;
+    assert(access(path, F_OK) == -1 && errno == ENOENT);
+    close(fd);
+}
+
+static void test_cleanup_rejects_replaced_target(void)
+{
+    char path[] = "/tmp/pptpd-pidfile-replaced-XXXXXX";
+    char output[16] = { 0 };
+    struct stat original;
+    int fd, replacement;
+    ssize_t n;
+
+    fd = mkstemp(path);
+    assert(fd >= 0);
+    assert(fstat(fd, &original) == 0);
+    assert(unlink(path) == 0);
+
+    replacement = open(path, O_WRONLY | O_CREAT | O_EXCL, 0600);
+    assert(replacement >= 0);
+    assert(write(replacement, "keep", 4) == 4);
+    assert(close(replacement) == 0);
+
+    errno = 0;
+    assert(pptpd_pidfile_unlink_if_same(path, original.st_dev,
+                                        original.st_ino) == -1);
+    assert(errno == ESTALE);
+    replacement = open(path, O_RDONLY);
+    assert(replacement >= 0);
+    n = read(replacement, output, sizeof(output));
+    assert(n == 4 && memcmp(output, "keep", 4) == 0);
+    assert(close(replacement) == 0);
+
+    close(fd);
+    assert(unlink(path) == 0);
+}
+
 static void test_bounded_eintr_and_truncate_failure(void)
 {
     memset(&state, 0, sizeof(state));
@@ -108,11 +181,17 @@ static void test_bounded_eintr_and_truncate_failure(void)
     assert(errno == EINTR);
     assert(state.calls == PPTPD_PIDFILE_MAX_EINTR + 1U);
 
-    memset(&state, 0, sizeof(state));
-    state.fail_truncate = 1;
-    assert(pptpd_pidfile_write_record_with(12, 431, fake_truncate,
-                                           partial_writer) == -1);
-    assert(errno == EIO);
+    {
+        int did_truncate = 1;
+
+        memset(&state, 0, sizeof(state));
+        state.fail_truncate = 1;
+        assert(pptpd_pidfile_write_record_with_state(
+                   12, 431, fake_truncate, partial_writer,
+                   &did_truncate) == -1);
+        assert(errno == EIO);
+        assert(did_truncate == 0);
+    }
 }
 
 int main(void)
@@ -120,6 +199,8 @@ int main(void)
     test_fd_policy();
     test_partial_and_interrupted_writes();
     test_bounded_eintr_and_truncate_failure();
+    test_partial_write_cleanup();
+    test_cleanup_rejects_replaced_target();
     puts("PoPToP pidfile policy regression: PASS");
     return 0;
 }

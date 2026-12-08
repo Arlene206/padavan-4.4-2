@@ -2,18 +2,19 @@
 
 ## Current repository state
 
-- Main at start of this slice: `c549844255eb88e4fe79f7f43e493dcfa2e5c207`. Both PID-file read and write paths now use no-follow, nonblocking opens; strict bounded parsing and non-regular-file compatibility remain in place.
-- Exact-head BusyBox host regression #48062972858, Process inventory #48062972764 and AI handoff docs #48062972809 passed on `c549844`. HTTPD, 802.1x, MiniUPnP select/UDP/NFQUEUE checks also passed. XY-C1 #48062972865 was still running; inspect Build/TRX/artifact before any L3 claim. USB #48062972986 and NVRAM #48062973036 were also in progress.
+- Main at start of this slice: `42959ef8be48599aa5a4388d219d50f383960b8c`. BusyBox start-stop-daemon now rejects final-component symlinks, opens special files nonblocking on both PID-file read/write paths, and validates start-only arguments before daemonizing.
+- Exact-head BusyBox host regression #48063206903, Process inventory #48063207017, and AI handoff contract #48063206870 passed on `42959ef`. XY-C1 #48063207075 was still in the firmware build step; TRX/artifact steps remained pending. NVRAM #48063206906 and USB #48063207042 were in progress at last inspection.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807` and must not be modified. Develop on `main` only.
 - No firmware L3 or physical-router L4 validation is claimed.
 
 ## Active task
 
-Validate start-only arguments before daemonizing.
+Make PPTPD PID-file publication rollback-safe.
 
-- `start_stop_daemon_main()` parsed `--chuid` and `--nicelevel` after the background fork/daemonize operation. On the non-MMU path, the parent immediately exits success; malformed arguments were diagnosed only by the detached child, and the invoking service script could receive a false-success result.
-- Move argument parsing before backgrounding while leaving credential changes, priority changes, PID-file publication, and exec in the child. Add a source-contract assertion requiring parse → background → PID publication order.
-- First next action: inspect exact-head BusyBox, Process inventory/fail-closed, AI docs and XY-C1 Actions; repair any regression. Do not claim L3/L4 from host tests.
+- `pptpd_pidfile_write_record_with()` truncates the opened file before writing. If an injected/real write error occurs after partial progress, `log_pid()` closes the descriptor and exits but leaves the incomplete PID file in place. A close error after successful publication also leaves a PID file while startup fails.
+- Capture the validated descriptor's device/inode, expose whether truncation succeeded, and remove the path only when `lstat()` still identifies that same regular file. Preserve the original write/close errno and refuse to unlink a replacement path/symlink.
+- Add deterministic GNU89 tests for partial-write rollback, no cleanup after truncate failure, and path-replacement protection; extend the source integration checker.
+- First next action: inspect exact-head PPTPD PID-file, BusyBox/Process inventory, AI docs and XY-C1 Actions; fix failures before another PID-file slice. Do not claim L3/L4 without exact build/artifact evidence.
 
 
 Completed source slices:

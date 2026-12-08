@@ -1,3 +1,12 @@
+## 2026-12-08 — Roll back incomplete PPTPD PID-file publication
+
+- Base main: `42959ef8be48599aa5a4388d219d50f383960b8c`; resulting commit: THIS COMMIT.
+- `pptpd_pidfile_write_record_with()` truncates before writing. A mid-write error leaves a partial record; `log_pid()` returned failure after close but did not remove the incomplete file. A close failure similarly left a PID file although startup failed.
+- The policy now reports whether truncation succeeded and supports inode-checked path cleanup. The daemon captures the opened file's device/inode and removes the path only if it still names that same regular file; replacement files and symlinks are not unlinked. Original write/close errno is preserved.
+- Added GNU89 tests for partial-write cleanup, truncate-failure no-cleanup and replacement-target protection. Base `42959ef` BusyBox, Process inventory and AI docs passed; XY-C1 remained in build and NVRAM/USB suites were still running. No L3/L4 claim.
+
+---
+
 ## 2026-12-08 — Validate start-only arguments before daemonizing
 
 - Base main: `c549844255eb88e4fe79f7f43e493dcfa2e5c207`; resulting commit: THIS COMMIT.
