@@ -43,12 +43,23 @@ for library, symbol, message in CHECKS:
             f"Firefly configure contract: FAIL: generated {library} uses status of echo"
         )
 
-# The checked-in generated configure retains a legacy FLAC probe that is
-# disabled in configure.in; it must not terminate successfully if reached.
-flac_failure = "error: Must have libFLAC for FLAC support"
-flac_offset = configure.find(flac_failure)
-if flac_offset < 0 or "(exit 1); exit 1;" not in configure[flac_offset:flac_offset + 500]:
-    raise SystemExit("Firefly configure contract: FAIL: legacy FLAC probe is not fatal")
+# The checked-in generated configure retains legacy dependency probes that
+# are disabled in configure.in; they must also terminate non-zero if reached.
+LEGACY_CHECKS = (
+    "Must have libvorbis for Ogg/Vorbis support",
+    "Must have libFLAC for FLAC support",
+)
+for message in LEGACY_CHECKS:
+    failure = f"error: {message}"
+    offset = configure.find(failure)
+    if offset < 0 or "(exit 1); exit 1;" not in configure[offset:offset + 500]:
+        raise SystemExit(
+            f"Firefly configure contract: FAIL: legacy probe {message!r} is not fatal"
+        )
+    if f'echo "{message}";exit' in configure:
+        raise SystemExit(
+            f"Firefly configure contract: FAIL: legacy probe {message!r} can return success"
+        )
 
 # A stale config_done marker must not suppress regeneration if Makefile vanished.
 if '[ -f ./config_done ] && [ -f "$(SRC_NAME)/Makefile" ]' not in firefly_make:

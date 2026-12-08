@@ -2,12 +2,17 @@
 
 ## Current repository state
 
-- Live `main` before this Firefly cross-build fix: `40ea56e9b745ec9d01ea43199b14bb69e39e73f8`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- Firefly PID-generation work is fully validated by exact-head run `#48176819979` on `40ea56e` (PASS). HTTPD `#48176819660`, MiniUPnP select/UDP/NFQUEUE `#48176819673`/`#48176819781`/`#48176819709`, 802.1x `#48176819847`, and AI handoff `#48176819840` also PASS on `40ea56e`.
-- NVRAM transaction audit `#48176291040` PASS on older `0063a3a`. p910nd run `#48174885340` PASS on `cd7238a`; legacy PID-path regression `#48175325831` PASS on `fdc78d2`.
-- XY-C1 run `#48176291199` FAILED on `0063a3a`: all host checks passed, but the Firefly build ran `make -C mt-daapd-svn` without a generated Makefile. Root cause confirmed in `configure.in`: failed `AC_CHECK_LIB(id3tag,...)` action ran `echo ...; exit`; because `exit` inherited the successful status from `echo`, configure terminated before `AC_OUTPUT` while returning zero. `config_test` then touched `config_done`, falsely marking the incomplete configuration successful.
-- This slice changes all active Firefly library failure actions to `AC_MSG_ERROR`, fixes the checked-in generated `configure` failure branches, adds a Makefile existence postcondition/retry for stale `config_done`, and wires a static regression into XY-C1 before the firmware build.
-- No successful TRX verification/artifact upload exists for the failed XY-C1 run. Firmware L3 and physical-router L4 remain NOT VERIFIED.
+- Live `main` before this generated-configure follow-up: `4aeb0f4d4d905a5ad9b968289fcdf2cf5f5cb2be`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Firefly PID-generation and configuration-credential regression run `#48176819979` PASS on `40ea56e`; HTTPD, MiniUPnP, 802.1x and AI handoff workflows on that SHA also PASS.
+- XY-C1 failure `#48176291199` on `0063a3a` exposed the false-success Autoconf exit: the missing id3tag library printed a message, then bare `exit` returned the prior `echo` status zero before generating `Makefile`. Commit `4aeb0f4` changes active configure.in failure actions to `AC_MSG_ERROR`, repairs generated script branches, and adds a stale-`config_done` Makefile postcondition.
+- Review of the generated configure after `4aeb0f4` found one additional legacy `vorbis` probe, disabled in configure.in but still present in the checked-in generated script, retaining the same bare-`exit` bug. This follow-up fixes it and adds both legacy generated probes (vorbis and FLAC) to the regression.
+- XY-C1 run `#48178613022` on `4aeb0f4` was still running at last poll. No firmware Build/TRX/artifact result has been recorded for this fix; L3 and physical-router L4 remain NOT VERIFIED.
+
+## Active task — Validate fail-closed Firefly Autoconf and XY-C1 build
+
+- Parent main: `4aeb0f4d4d905a5ad9b968289fcdf2cf5f5cb2be`. All remaining generated `echo;exit` failure branches are being removed; the static test now protects active and legacy generated dependency probes.
+- Next: inspect the exact-head static step and XY-C1 Build. If it now correctly fails at missing id3tag, resolve the staging/link dependency rather than bypassing the check.
+
 
 ## Active task — Verify Firefly configure fail-closed behavior and rebuild XY-C1
 
@@ -325,6 +330,6 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 Recover once, then continue the same authorized engineering task across conversations. Use one atomic main commit per logical slice: create all blobs, one complete tree and one commit, then update main with a non-forced expected-SHA compare-and-swap. Inspect exact-head Actions, continue independent tasks while checks are pending, and finish a safe slice before context exhaustion. Before context exhaustion, leave an accurate first action and verification record. Do not ask the user what to do next.
 ## Exact first action for the next GPT
 
-1. Refresh `refs/heads/main`; inspect exact-head XY-C1 `test_firefly_configure_failure.py` and firmware build results after the configure fail-closed fix.
-2. If configure stops correctly at the missing `libid3tag` check, inspect XY-C1 staging output and `trunk/libs/libid3tag` build/install rules; fix real dependency wiring without disabling tag support. L3 requires Build, TRX verification and artifact upload all PASS on one exact SHA.
-3. Continue an independent source-backed lifecycle issue while CI is pending. Preserve frozen backup and use one complete Git tree/commit with non-forced expected-SHA main updates. Physical-router L4 remains NOT VERIFIED.
+1. Refresh `refs/heads/main`; inspect exact-head XY-C1 static configure regression and Build step following the generated vorbis-branch correction.
+2. If configure exits non-zero on missing `libid3tag`, trace the staged library install/link command in the XY-C1 job and `trunk/libs/libid3tag`; fix the package staging dependency without disabling ID3 support. L3 requires Build, TRX and artifact upload all PASS on one exact SHA.
+3. Continue independent source-backed work while CI runs; preserve backup and use complete trees with non-forced expected-SHA updates. Physical-router L4 remains NOT VERIFIED.

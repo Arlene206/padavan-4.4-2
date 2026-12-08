@@ -1,3 +1,11 @@
+## 2026-12-08 — Fix remaining legacy Firefly configure exit branch
+
+- Parent main: 4aeb0f4d4d905a5ad9b968289fcdf2cf5f5cb2be. Post-commit review found the generated `configure` still had one bare `echo "...";exit` branch for the legacy vorbis probe. That probe is commented in `configure.in` but remains in the checked-in generated script (as does the disabled FLAC probe).
+- Replaced the generated vorbis branch with Autoconf's non-zero error block and expanded the static regression to cover both legacy generated-only probes. No new dependency was added and no media feature was disabled.
+- Exact-head XY-C1 run #48178613022 was still in progress on 4aeb0f4 at last poll.
+
+---
+
 ## 2026-12-08 — Make Firefly configure dependency failures fail closed
 
 - Parent main: 40ea56e9b745ec9d01ea43199b14bb69e39e73f8. XY-C1 run #48176291199 on 0063a3a passed host checks but failed the Firefly package build: `configure` printed "no libid3tag..." and returned success before generating the top-level Makefile; the next `make -C mt-daapd-svn` failed with "No targets specified and no makefile found".
