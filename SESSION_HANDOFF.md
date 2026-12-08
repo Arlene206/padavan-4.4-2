@@ -2,17 +2,18 @@
 
 ## Current repository state
 
-- Live main at slice start: 1ae300cbe9b79cca737062a907db9ed2936445e2. Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains unchanged at 72f4f157a084f8184b9597ca5bf334b8080e5807.
-- BusyBox --exec and --name snapshot policy C tests and the corrected delegated metadata source contract passed exact-head GNU89/ASan/UBSan run #48183808502. AI handoff documentation #48183808431, HTTPD, MiniUPnP UDP/NFQUEUE/select and 802.1x workflows passed on this SHA.
-- On d68582d, XY-C1 #48183381977 had passed detector/input checks and remained in Build XY-C1; TRX/artifact were pending at last poll. Firefly L3 is NOT VERIFIED.
-- Process-lifecycle review found find_pid_by_name() still returned PID-only candidates from its initial procps_scan. Since execve() preserves PID/start_time but can change comm and argv, this slice stages PID/start_time and revalidates each name predicate before returning a PID list.
-- Physical-router L4 remains NOT VERIFIED.
+- Live main at start of this slice: 957d6711d713cfa6280183d223e3d9de46111dbe. Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains unchanged at 72f4f157a084f8184b9597ca5bf334b8080e5807.
+- BusyBox find_pid_by_name() now stages PID/start_time and revalidates each candidate after the full procps_scan; exact-head tests on 957d671 were pending at last poll.
+- Shared pids.c contained a second legacy one-pass find_pid_by_name() implementation, despite pids_presence() already using process_inventory_scan(). This slice migrates the shared PID-list wrapper to the same generation-validated inventory API, preserving its allocated empty-list and NULL-on-unknown semantics.
+- Previous exact-head BusyBox --exec/--name host tests and source contract passed on 1ae300c (#48183808502). On d68582d, XY-C1 passed detector/configure and entered Build; TRX/artifact status still required checking.
+- Firmware L3 and physical-router L4 remain NOT VERIFIED.
 
-## Active task — Revalidate find_pid_by_name candidates before returning PIDs
+## Active task — Route shared find_pid_by_name through process_inventory_scan
 
-- Parent main: 1ae300cbe9b79cca737062a907db9ed2936445e2. The new flow requests PSSCAN_START_TIME, stages matching PID generations, completes the enumeration before doing additional procfs reads, then calls procps_pid_name_matches() for each candidate.
-- A changed/reused/nonmatching candidate is omitted; a hard metadata error makes the scan fail atomically with NULL rather than returning a partial list. The existing PID-list API contract remains intact.
-- The host source checker now asserts staging, scan completion, per-candidate revalidation and append ordering. Next: verify exact-head BusyBox GNU89/ASan/UBSan and Process inventory Actions, then inspect XY-C1 Build/TRX/artifact on the new production SHA.
+- Parent main: 957d6711d713cfa6280183d223e3d9de46111dbe. The shared duplicate previously returned PID-only candidates from one procps_scan() pass, risking stale results when a process execs between enumeration and return.
+- The wrapper now consumes process_inventory_scan() snapshots, which include PID-generation and comm/argv validation. It converts the complete validated snapshot to the legacy zero-terminated PID array; UNKNOWN or inconsistent scans return NULL atomically.
+- Empty procName retains the legacy allocated empty list; NULL remains NULL. Overflow and allocation failures set explicit errno. The shared procps source checker and workflow now include process_inventory.c/.h as dependencies.
+- Next: verify exact-head shared-pids GNU89/ASan/UBSan and source contract, then Process inventory host regression and XY-C1 build evidence for the BusyBox and shared-library changes.
 
 
 ## Active task — Validate PoPToP signal-pipe descriptor setup
@@ -373,6 +374,6 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 Recover once, then continue the same authorized engineering task across conversations. Use one atomic main commit per logical slice: create all blobs, one complete tree and one commit, then update main with a non-forced expected-SHA compare-and-swap. Inspect exact-head Actions, continue independent tasks while checks are pending, and finish a safe slice before context exhaustion. Before context exhaustion, leave an accurate first action and verification record. Do not ask the user what to do next.
 ## Exact first action for the next GPT
 
-1. Refresh refs/heads/main; inspect exact-head BusyBox procps source contract and host tests for find_pid_by_name generation staging/revalidation.
-2. Inspect Process lifecycle inventory and XY-C1 for the new production SHA; require Build XY-C1, TRX verification and artifact upload PASS on one exact SHA before any L3 claim.
-3. Continue the next source-backed process/lifecycle task while independent Actions are pending. Preserve the frozen backup and use complete-tree atomic commits with non-forced expected-SHA updates. Physical-router L4 remains NOT VERIFIED.
+1. Refresh refs/heads/main; inspect exact-head Shared procps PID scan GNU89/ASan/UBSan regression and the new find_pid_by_name source-contract checks.
+2. Poll Process inventory and XY-C1 on the same latest SHA; require Build XY-C1, TRX verification and artifact upload PASS on one exact SHA before any firmware L3 claim.
+3. Continue the next source-backed process/lifecycle issue while independent Actions are pending. Preserve the frozen backup; use complete-tree atomic commits with non-forced expected-SHA updates. Physical-router L4 remains NOT VERIFIED.

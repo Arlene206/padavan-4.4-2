@@ -69,6 +69,24 @@ require("test_only_vanished_process_errors_are_skippable" in TEST and
         "test_empty_stat_is_malformed_but_empty_cmdline_is_valid" in TEST and
         "PIDS_SCAN_READ_VANISHED" in TEST and "PIDS_SCAN_READ_ERROR" in TEST,
         "host regression must cover PID exit races, permission/I/O errors and empty-file semantics")
+
+find_pid = body(PIDS, "pid_t* find_pid_by_name(")
+require("process_inventory_scan(procName, &snapshot)" in find_pid and
+        "process_snapshot_release(&snapshot)" in find_pid,
+        "find_pid_by_name must use the shared identity-validated process inventory and release every snapshot")
+require("if (!*procName)" in find_pid and
+        "pidList = xzalloc(sizeof(*pidList))" in find_pid and
+        "pidList[i] = snapshot.items[i].pid" in find_pid and
+        "pidList = xzalloc((snapshot.count + 1) * sizeof(*pidList))" in find_pid,
+        "find_pid_by_name must preserve the empty-name sentinel list and return a sentinel-terminated PID array")
+require("scan_error = snapshot.error;" in find_pid and
+        "scan_error > 0 ? scan_error : EIO" in find_pid and
+        "errno = EOVERFLOW;" in find_pid and
+        "errno = ENOMEM;" in find_pid and
+        "errno = EPROTO;" in find_pid,
+        "find_pid_by_name must fail closed on UNKNOWN/inconsistent scans and report allocation/size errors")
+require("procps_scan(" not in find_pid and "comm_match(" not in find_pid,
+        "find_pid_by_name must not return PID-only candidates from the legacy one-pass procps iterator")
 for path in (
     "trunk/user/shared/src/pids.c",
     "trunk/user/shared/src/pids_scan_policy.h",

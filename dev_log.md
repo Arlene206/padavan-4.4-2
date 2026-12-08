@@ -1,3 +1,12 @@
+## 2026-12-08 — Route shared find_pid_by_name through validated process inventory
+
+- Parent main: 957d6711d713cfa6280183d223e3d9de46111dbe. The BusyBox copy of find_pid_by_name() now stages PID/start_time and revalidates after enumeration; exact-head tests on 957d671 were pending at last poll.
+- Found a second legacy implementation in trunk/user/shared/src/pids.c. It performed a single procps_scan() pass and returned PID-only matches, so execve() could change comm/argv after selection while PID/start_time stayed stable.
+- Replaced the shared wrapper with process_inventory_scan(), which returns a completed identity-validated snapshot. The wrapper converts validated snapshot PIDs to the legacy sentinel-terminated list, preserves the empty-name allocated-list behavior, and returns NULL on UNKNOWN/inconsistent scans, overflow or allocation failure.
+- Extended the shared procps contract checker and push/PR path filters to cover process_inventory.c/.h dependencies. Exact-head Actions pending; no target Build/TRX/L3 or hardware L4 claim.
+
+---
+
 ## 2026-12-08 — Revalidate find_pid_by_name candidates before returning PIDs
 
 - Parent main: 1ae300cbe9b79cca737062a907db9ed2936445e2. Exact-head BusyBox run #48183808502 passed the --exec and --name GNU89/ASan/UBSan tests and the corrected delegated metadata source contract. AI docs #48183808431 plus HTTPD, MiniUPnP UDP/NFQUEUE/select and 802.1x checks passed.

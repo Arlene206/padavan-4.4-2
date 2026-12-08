@@ -492,44 +492,57 @@ static int comm_match(procps_status_t *p, const char *procName)
  */
 pid_t* find_pid_by_name(const char *procName)
 {
+	struct process_snapshot snapshot;
+	enum process_presence presence;
 	pid_t* pidList;
-	int i = 0;
-	int scan_errno;
-	procps_status_t* p = NULL;
+	size_t i;
+	int scan_error;
 
 	if (!procName)
 		return NULL;
-	pidList = xzalloc(sizeof(*pidList));
-	if (!pidList)
-		return NULL;
-	errno = 0;
-	while ((p = procps_scan(p, PSSCAN_PID|PSSCAN_COMM|PSSCAN_ARGVN))) {
-		if (comm_match(p, procName)
-		/* or we require argv0 to match (essential for matching reexeced /proc/self/exe)*/
-		 || (p->argv0 && strcmp(bb_basename(p->argv0), procName) == 0)
-		/* TOOD: we can also try /proc/NUM/exe link, do we want that? */
-		) {
-			if (p->state[0] != 'Z')
-			{
-				pid_t *new_list = xrealloc_vector(pidList, 2, i);
-				if (!new_list) {
-					free(pidList);
-					free_procps_scan(p);
-					return NULL;
-				}
-				pidList = new_list;
-				pidList[i++] = p->pid;
-			}
+
+	/* Preserve the legacy empty-name result: an allocated empty PID list. */
+	if (!*procName) {
+		pidList = xzalloc(sizeof(*pidList));
+		if (!pidList) {
+			errno = ENOMEM;
+			return NULL;
 		}
+		errno = 0;
+		return pidList;
 	}
 
-	if (errno != 0) {
-		scan_errno = errno;
-		free(pidList);
-		errno = scan_errno;
+	presence = process_inventory_scan(procName, &snapshot);
+	scan_error = snapshot.error;
+	if (presence != PROCESS_PRESENCE_RUNNING &&
+	    presence != PROCESS_PRESENCE_ABSENT) {
+		process_snapshot_release(&snapshot);
+		errno = scan_error > 0 ? scan_error : EIO;
 		return NULL;
 	}
-	pidList[i] = 0;
+	if ((presence == PROCESS_PRESENCE_ABSENT && snapshot.count != 0) ||
+	    (presence == PROCESS_PRESENCE_RUNNING && snapshot.count == 0)) {
+		process_snapshot_release(&snapshot);
+		errno = EPROTO;
+		return NULL;
+	}
+	if (snapshot.count > ((size_t)-1 / sizeof(*pidList)) - 1) {
+		process_snapshot_release(&snapshot);
+		errno = EOVERFLOW;
+		return NULL;
+	}
+
+	pidList = xzalloc((snapshot.count + 1) * sizeof(*pidList));
+	if (!pidList) {
+		process_snapshot_release(&snapshot);
+		errno = ENOMEM;
+		return NULL;
+	}
+	for (i = 0; i < snapshot.count; i++)
+		pidList[i] = snapshot.items[i].pid;
+
+	process_snapshot_release(&snapshot);
+	errno = 0;
 	return pidList;
 }
 

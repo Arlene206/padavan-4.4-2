@@ -8,6 +8,8 @@ on:
       - "scripts/check_shared_pids_procps_scan.py"
       - "trunk/user/shared/src/pids.c"
       - "trunk/user/shared/src/pids_scan_policy.h"
+      - "trunk/user/shared/src/process_inventory.c"
+      - "trunk/user/shared/src/process_inventory.h"
       - "trunk/user/shared/src/tests/pids_scan_policy.c"
   pull_request:
     paths:
@@ -15,6 +17,8 @@ on:
       - "scripts/check_shared_pids_procps_scan.py"
       - "trunk/user/shared/src/pids.c"
       - "trunk/user/shared/src/pids_scan_policy.h"
+      - "trunk/user/shared/src/process_inventory.c"
+      - "trunk/user/shared/src/process_inventory.h"
       - "trunk/user/shared/src/tests/pids_scan_policy.c"
   workflow_dispatch:
 
