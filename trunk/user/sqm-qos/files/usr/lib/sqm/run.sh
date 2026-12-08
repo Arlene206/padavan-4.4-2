@@ -38,6 +38,14 @@ if [ "$ACTION" = "status" ]; then
     exit $?
 fi
 
+if ! . "$SQM_LIB_DIR/functions.sh"; then
+    echo "sqm: cannot load lifecycle validation helpers" >&2
+    exit 1
+fi
+if [ -n "$RUN_IFACE" ] && ! sqm_iface_name_is_valid "$RUN_IFACE"; then
+    echo "sqm: invalid requested interface name" >&2
+    exit 2
+fi
 
 # Boot and delayed autostart can both enter this coordinator. Serialize all
 # qdisc mutations and state-file publication/deletion through one stable inode.
@@ -181,7 +189,7 @@ rmmod hw_nat
 }
 
 runmode_4(){
-export IFACE=$(nvram get sqm_active)
+export IFACE
 nvram set hw_nat_mode=2
 nvram commit
 rmmod hw_nat
@@ -196,9 +204,23 @@ start_sqm_section() {
     runmode="$(nvram get sqm_flag)"
     local section="sqm_"
 
-    [ -z "$RUN_IFACE" -o "$RUN_IFACE" = "$IFACE" ] || return
+    # Resolve the interface before scoped filtering or state-marker lookup.
+    case "$runmode" in
+        1) IFACE=eth2 ;;
+        2|3) IFACE=br0 ;;
+        *) IFACE="$(nvram get sqm_active)" ;;
+    esac
+    if ! sqm_iface_name_is_valid "$IFACE"; then
+        echo "sqm: invalid configured interface name" >&2
+        return 2
+    fi
+    [ -z "$RUN_IFACE" ] || [ "$RUN_IFACE" = "$IFACE" ] || return 0
     [ "$(nvram get sqm_enable)" -eq 1 ] || return 0
-    [ -f "${SQM_STATE_DIR}/${IFACE}.state" ] && return
+    [ ! -L "$SQM_STATE_DIR" ] || {
+        echo "sqm: state directory must not be a symlink" >&2
+        return 1
+    }
+    [ -f "${SQM_STATE_DIR}/${IFACE}.state" ] && return 0
 
     export DOWNLINK=$(nvram get sqm_up_speed)
     export UPLINK=$(nvram get sqm_down_speed)
@@ -249,6 +271,10 @@ fi
 }
 
 sqm_stop_all() {
+    [ ! -L "$SQM_STATE_DIR" ] || {
+        echo "sqm: state directory must not be a symlink" >&2
+        return 1
+    }
     if [ -z "$RUN_IFACE" ]; then
         # Continue across interfaces while preserving the first failure.
         stop_status=0

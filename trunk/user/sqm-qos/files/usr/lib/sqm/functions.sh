@@ -21,6 +21,26 @@
 #
 ################################################################################
 
+# Interface names become filesystem components and command arguments. Keep
+# them within Linux IFNAMSIZ and reject option/path syntax before interpolation.
+sqm_iface_name_is_valid() {
+    [ "$#" -eq 1 ] || return 1
+    case "$1" in
+        ''|.|..|-*|*[!A-Za-z0-9_.:-]*) return 1 ;;
+    esac
+    [ "${#1}" -le 15 ]
+}
+
+# Only SQM shaper scripts in SQM_LIB_DIR may be sourced. NVRAM and saved
+# state are data, not authority to source an arbitrary path.
+sqm_qos_script_name_is_valid() {
+    [ "$#" -eq 1 ] || return 1
+    case "$1" in
+        ''|.*|*/*|*[!A-Za-z0-9_.-]*) return 1 ;;
+        *.qos) return 0 ;;
+        *) return 1 ;;
+    esac
+}
 sqm_logger() {
     case $1 in
         ''|*[!0-9]*) LEVEL=$VERBOSITY_INFO ;; # empty or non-numbers

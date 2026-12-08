@@ -7,6 +7,7 @@ on:
       - "trunk/user/rc/src/services.c"
       - "trunk/user/sqm-qos/files/usr/lib/sqm/run.sh"
       - "trunk/user/sqm-qos/files/usr/lib/sqm/start-sqm"
+      - "trunk/user/sqm-qos/files/usr/lib/sqm/stop-sqm"
       - "trunk/user/sqm-qos/files/usr/lib/sqm/functions.sh"
       - "trunk/user/sqm-qos/tests/run_status.sh"
       - "trunk/user/sqm-qos/tests/run_lifecycle.sh"
@@ -20,6 +21,7 @@ on:
       - "trunk/user/rc/src/services.c"
       - "trunk/user/sqm-qos/files/usr/lib/sqm/run.sh"
       - "trunk/user/sqm-qos/files/usr/lib/sqm/start-sqm"
+      - "trunk/user/sqm-qos/files/usr/lib/sqm/stop-sqm"
       - "trunk/user/sqm-qos/files/usr/lib/sqm/functions.sh"
       - "trunk/user/sqm-qos/tests/run_status.sh"
       - "trunk/user/sqm-qos/tests/run_lifecycle.sh"
@@ -40,6 +42,7 @@ jobs:
         run: |
           sh -n trunk/user/sqm-qos/files/usr/lib/sqm/run.sh
           sh -n trunk/user/sqm-qos/files/usr/lib/sqm/start-sqm
+          sh -n trunk/user/sqm-qos/files/usr/lib/sqm/stop-sqm
           sh -n trunk/user/sqm-qos/tests/run_status.sh
           sh -n trunk/user/sqm-qos/tests/run_lifecycle.sh
           sh -n trunk/user/sqm-qos/tests/start_status.sh

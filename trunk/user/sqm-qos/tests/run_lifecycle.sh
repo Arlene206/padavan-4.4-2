@@ -49,7 +49,7 @@ case "$1" in
         printf 'NVRAM_GET:%s\n' "$2" >> "$EVENT_LOG"
         case "$2" in
             sqm_flag) echo 4 ;;
-            sqm_active) echo lo ;;
+            sqm_active) echo "${SQM_ACTIVE_OVERRIDE:-lo}" ;;
             sqm_enable) echo "${SQM_ENABLED:-1}" ;;
             *) echo 0 ;;
         esac
@@ -66,6 +66,13 @@ for command in rmmod modprobe iwpriv; do
 #!/bin/sh
 printf '%s:%s\n' "${0##*/}" "$*" >> "$EVENT_LOG"
 EOF_STUB
+done
+for validator in sqm_iface_name_is_valid sqm_qos_script_name_is_valid; do
+    awk -v signature="$validator() {" '
+        $0 == signature { capture = 1 }
+        capture { print }
+        capture && $0 == "}" { exit }
+    ' "$TEST_DIR/../files/usr/lib/sqm/functions.sh" >> "$LIB_DIR/functions.sh"
 done
 chmod 755 "$LIB_DIR/update-available-qdiscs" "$LIB_DIR/start-sqm" "$LIB_DIR/stop-sqm" "$BIN_DIR/"*
 
@@ -98,7 +105,128 @@ run_sqm start
 [ -f "$LOCK_FILE" ] || fail "start did not create the lock file"
 [ "$(stat -c %a "$LOCK_FILE")" = 600 ] || fail "lock file mode is not 0600"
 [ "$(stat -c %h "$LOCK_FILE")" = 1 ] || fail "lock file has unexpected hard links"
-[ "$(grep -c '^START:lo$' "$EVENT_LOG")" -eq 1 ] || fail "start did not run exactly once"
+[ "$(grep -c '^START:lo
+exec 8>>"$LOCK_FILE"
+flock -n 8 || fail "could not reserve SQM lock for start contention"
+: > "$EVENT_LOG"
+if run_sqm start; then actual=0; else actual=$?; fi
+[ "$actual" -eq 1 ] || fail "contending start status=$actual expected=1"
+! grep -q '^NVRAM_GET:' "$EVENT_LOG" || fail "contending start read NVRAM before lock acquisition"
+! grep -q '^START:' "$EVENT_LOG" || fail "contending start reconfigured qdiscs"
+[ -f "$STATE_DIR/lo.state" ] || fail "contending start changed active state"
+flock -u 8
+exec 8>&-
+
+# A contending stop leaves the active shaper and state marker untouched.
+exec 8>>"$LOCK_FILE"
+flock -n 8 || fail "could not reserve SQM lock for stop contention"
+: > "$EVENT_LOG"
+if run_sqm stop; then actual=0; else actual=$?; fi
+[ "$actual" -eq 1 ] || fail "contending stop status=$actual expected=1"
+! grep -q '^STOP:' "$EVENT_LOG" || fail "contending stop invoked stop-sqm"
+[ -f "$STATE_DIR/lo.state" ] || fail "contending stop removed active state"
+flock -u 8
+exec 8>&-
+
+# Restart holds the lock across stop and start, in that order.
+: > "$EVENT_LOG"
+run_sqm restart
+[ "$(grep -c '^STOP:lo$' "$EVENT_LOG")" -eq 1 ] || fail "restart did not stop exactly once"
+[ "$(grep -c '^START:lo$' "$EVENT_LOG")" -eq 1 ] || fail "restart did not start exactly once"
+stop_line=$(grep -n '^STOP:lo$' "$EVENT_LOG" | cut -d: -f1)
+start_line=$(grep -n '^START:lo$' "$EVENT_LOG" | cut -d: -f1)
+[ "$stop_line" -lt "$start_line" ] || fail "restart started before stop completed"
+[ -f "$STATE_DIR/lo.state" ] || fail "restart did not restore state"
+
+# A stop error aborts restart and retains the last active state marker.
+: > "$EVENT_LOG"
+if STOP_MODE=fail run_sqm restart; then actual=0; else actual=$?; fi
+[ "$actual" -eq 37 ] || fail "failed-stop restart status=$actual expected=37"
+[ -f "$STATE_DIR/lo.state" ] || fail "failed-stop restart removed the old marker"
+! grep -q '^START:' "$EVENT_LOG" || fail "failed-stop restart started another shaper"
+
+# Read-only status remains available while another process owns the lock.
+exec 8>>"$LOCK_FILE"
+flock -n 8 || fail "could not reserve SQM lock for status test"
+if run_sqm status; then actual=0; else actual=$?; fi
+[ "$actual" -eq 0 ] || fail "status blocked on the lifecycle lock"
+flock -u 8
+exec 8>&-
+
+echo "SQM serialized lifecycle and atomic restart regression: PASS"
+ "$EVENT_LOG")" -eq 1 ] || fail "start did not run exactly once"
+
+# Resolve the interface before filtering scoped requests or checking state.
+: > "$EVENT_LOG"
+run_sqm start
+! grep -q '^START:' "$EVENT_LOG" || fail "duplicate start reconfigured the active interface"
+
+rm -f "$STATE_DIR/lo.state"
+: > "$EVENT_LOG"
+run_sqm start lo
+[ "$(grep -c '^START:lo
+exec 8>>"$LOCK_FILE"
+flock -n 8 || fail "could not reserve SQM lock for start contention"
+: > "$EVENT_LOG"
+if run_sqm start; then actual=0; else actual=$?; fi
+[ "$actual" -eq 1 ] || fail "contending start status=$actual expected=1"
+! grep -q '^NVRAM_GET:' "$EVENT_LOG" || fail "contending start read NVRAM before lock acquisition"
+! grep -q '^START:' "$EVENT_LOG" || fail "contending start reconfigured qdiscs"
+[ -f "$STATE_DIR/lo.state" ] || fail "contending start changed active state"
+flock -u 8
+exec 8>&-
+
+# A contending stop leaves the active shaper and state marker untouched.
+exec 8>>"$LOCK_FILE"
+flock -n 8 || fail "could not reserve SQM lock for stop contention"
+: > "$EVENT_LOG"
+if run_sqm stop; then actual=0; else actual=$?; fi
+[ "$actual" -eq 1 ] || fail "contending stop status=$actual expected=1"
+! grep -q '^STOP:' "$EVENT_LOG" || fail "contending stop invoked stop-sqm"
+[ -f "$STATE_DIR/lo.state" ] || fail "contending stop removed active state"
+flock -u 8
+exec 8>&-
+
+# Restart holds the lock across stop and start, in that order.
+: > "$EVENT_LOG"
+run_sqm restart
+[ "$(grep -c '^STOP:lo$' "$EVENT_LOG")" -eq 1 ] || fail "restart did not stop exactly once"
+[ "$(grep -c '^START:lo$' "$EVENT_LOG")" -eq 1 ] || fail "restart did not start exactly once"
+stop_line=$(grep -n '^STOP:lo$' "$EVENT_LOG" | cut -d: -f1)
+start_line=$(grep -n '^START:lo$' "$EVENT_LOG" | cut -d: -f1)
+[ "$stop_line" -lt "$start_line" ] || fail "restart started before stop completed"
+[ -f "$STATE_DIR/lo.state" ] || fail "restart did not restore state"
+
+# A stop error aborts restart and retains the last active state marker.
+: > "$EVENT_LOG"
+if STOP_MODE=fail run_sqm restart; then actual=0; else actual=$?; fi
+[ "$actual" -eq 37 ] || fail "failed-stop restart status=$actual expected=37"
+[ -f "$STATE_DIR/lo.state" ] || fail "failed-stop restart removed the old marker"
+! grep -q '^START:' "$EVENT_LOG" || fail "failed-stop restart started another shaper"
+
+# Read-only status remains available while another process owns the lock.
+exec 8>>"$LOCK_FILE"
+flock -n 8 || fail "could not reserve SQM lock for status test"
+if run_sqm status; then actual=0; else actual=$?; fi
+[ "$actual" -eq 0 ] || fail "status blocked on the lifecycle lock"
+flock -u 8
+exec 8>&-
+
+echo "SQM serialized lifecycle and atomic restart regression: PASS"
+ "$EVENT_LOG")" -eq 1 ] || fail "scoped start did not resolve the configured interface"
+: > "$EVENT_LOG"
+run_sqm start br0
+! grep -q '^START:' "$EVENT_LOG" || fail "scoped start ran for a different interface"
+
+# Path-like requested or configured interface values fail before mutation.
+: > "$EVENT_LOG"
+if run_sqm start ../lo; then actual=0; else actual=$?; fi
+[ "$actual" -eq 2 ] || fail "path-like requested interface status=$actual expected=2"
+! grep -q '^START:' "$EVENT_LOG" || fail "invalid requested interface changed qdiscs"
+: > "$EVENT_LOG"
+if SQM_ACTIVE_OVERRIDE='../net/lo' PATH="$BIN_DIR:$PATH" /bin/sh "$TMP_DIR/run.sh" start; then actual=0; else actual=$?; fi
+[ "$actual" -eq 2 ] || fail "path-like configured interface status=$actual expected=2"
+! grep -q '^START:' "$EVENT_LOG" || fail "invalid configured interface changed qdiscs"
 
 # A contending start must fail before NVRAM reads or state/qdisc mutation.
 exec 8>>"$LOCK_FILE"

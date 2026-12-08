@@ -55,6 +55,13 @@ write_state_file() {
 }
 EOF_FUNCTIONS
 
+for validator in sqm_iface_name_is_valid sqm_qos_script_name_is_valid; do
+    awk -v signature="$validator() {" '
+        $0 == signature { capture = 1 }
+        capture { print }
+        capture && $0 == "}" { exit }
+    ' "$TEST_DIR/../files/usr/lib/sqm/functions.sh" >> "$SQM_LIB_DIR/functions.sh"
+done
 cat > "$SQM_LIB_DIR/defaults.sh" <<'EOF_DEFAULTS'
 ALL_SQM_VARS=IFACE
 EOF_DEFAULTS
@@ -160,3 +167,28 @@ grep -q 'was started on lo successfully' "$EVENT_LOG" || \
     fail "successful start message missing"
 
 echo "SQM failed-start rollback preserves recovery state when cleanup fails: PASS"
+
+# Interface and shaper selectors are path components, never permission to
+# escape SQM_STATE_DIR or source a script outside SQM_LIB_DIR.
+mkdir -p "$TMP_DIR/net"
+INJECTION_MARKER="$TMP_DIR/invalid-script-sourced"
+export INJECTION_MARKER
+cat > "$TMP_DIR/evil.qos" <<'EOF_EVIL'
+: > "$INJECTION_MARKER"
+sqm_start() { return 0; }
+EOF_EVIL
+if IFACE=../net/lo SCRIPT=test.qos EVENT_LOG="$EVENT_LOG" /bin/sh "$TMP_DIR/start-sqm"; then
+    invalid_iface_status=0
+else
+    invalid_iface_status=$?
+fi
+[ "$invalid_iface_status" -eq 2 ] || fail "path-like IFACE status=$invalid_iface_status expected=2"
+[ ! -e "$TMP_DIR/net/lo.state" ] || fail "path-like IFACE wrote state outside SQM_STATE_DIR"
+if IFACE=lo SCRIPT=../evil.qos EVENT_LOG="$EVENT_LOG" /bin/sh "$TMP_DIR/start-sqm"; then
+    invalid_script_status=0
+else
+    invalid_script_status=$?
+fi
+[ "$invalid_script_status" -eq 2 ] || fail "path-like SCRIPT status=$invalid_script_status expected=2"
+[ ! -e "$INJECTION_MARKER" ] || fail "path-like SCRIPT sourced a file outside SQM_LIB_DIR"
+echo "SQM start rejects interface and shaper-script path traversal: PASS"

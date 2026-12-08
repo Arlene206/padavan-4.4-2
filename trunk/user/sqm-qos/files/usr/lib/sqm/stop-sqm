@@ -14,7 +14,20 @@
 . ${SQM_LIB_DIR}/functions.sh
 . ${SQM_LIB_DIR}/defaults.sh
 
-if [ ! -f "${SQM_STATE_DIR}/${IFACE}.state" ] ; then
+if ! sqm_iface_name_is_valid "$IFACE"; then
+    sqm_error "Invalid SQM interface name: $IFACE"
+    exit 2
+fi
+[ ! -L "$SQM_STATE_DIR" ] || {
+    sqm_error "SQM state directory must not be a symlink"
+    exit 1
+}
+STATE_FILE="${SQM_STATE_DIR}/${IFACE}.state"
+[ ! -L "$STATE_FILE" ] || {
+    sqm_error "SQM state file must not be a symlink"
+    exit 1
+}
+if [ ! -f "$STATE_FILE" ] ; then
     sqm_error "State file does not exists; SQM was not running on interface ${IFACE}"
     exit 1
 fi
@@ -33,7 +46,11 @@ sqm_log "Stopping SQM on ${IFACE}"
 CUR_IFB=$( get_ifb_associated_with_if ${IFACE} )
 [ -z "$CUR_IFB" ] && CUR_IFB=$( ifb_name ${IFACE} )
 
-if [ ! -f "${SQM_LIB_DIR}/${SCRIPT}" ]; then
+if ! sqm_qos_script_name_is_valid "$SCRIPT"; then
+    sqm_error "Invalid SQM shaper script name"
+    exit 2
+fi
+if [ -L "${SQM_LIB_DIR}/${SCRIPT}" ] || [ ! -f "${SQM_LIB_DIR}/${SCRIPT}" ]; then
     sqm_error "SQM script ${SCRIPT} not found!"
     exit 1
 fi
