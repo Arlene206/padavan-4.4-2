@@ -1053,16 +1053,12 @@ static int signal_mdevs(unsigned my_pid)
 	}
 
 	for (i = 0; i < pending_count; i++) {
-		int identity_status = procps_pid_generation_is_current(
-			pending[i].pid, pending[i].start_time);
+		int identity_status = procps_pid_argv0_matches(
+			pending[i].pid, pending[i].start_time, "mdev");
 
-		/* The old task exited or its PID has already been reused. */
+		/* The old task exited, changed generation or no longer runs mdev. */
 		if (identity_status == 0)
 			continue;
-		if (identity_status < 0 && errno == EAGAIN) {
-			errno = 0;
-			continue;
-		}
 		if (identity_status < 0) {
 			if (signal_error == 0)
 				signal_error = errno ? errno : EIO;

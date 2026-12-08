@@ -504,18 +504,27 @@ mdev_stage = signal_mdevs.index("pending[pending_count].pid = p->pid", mdev_scan
 mdev_stage_time = signal_mdevs.index("pending[pending_count].start_time = p->start_time", mdev_stage)
 mdev_scan_error = signal_mdevs.index("if (errno != 0)", mdev_stage_time)
 mdev_signal_loop = signal_mdevs.index("for (i = 0; i < pending_count; i++)", mdev_scan_error)
-mdev_identity = signal_mdevs.index("procps_pid_generation_is_current(", mdev_signal_loop)
+mdev_identity = signal_mdevs.index("procps_pid_argv0_matches(", mdev_signal_loop)
 mdev_kill = signal_mdevs.index("kill(pending[i].pid, SIGCHLD)", mdev_identity)
+argv0_recheck = body(FIND_PID, "int FAST_FUNC procps_pid_argv0_matches(")
 require("PSSCAN_ARGV0|PSSCAN_START_TIME" in signal_mdevs and
         mdev_scan < mdev_stage < mdev_stage_time < mdev_scan_error <
         mdev_signal_loop < mdev_identity < mdev_kill and
-        "errno == EAGAIN" in signal_mdevs and
-        "errno = 0;" in signal_mdevs and
+        'pending[i].start_time, "mdev"' in signal_mdevs and
+        "procps_pid_generation_is_current(" not in signal_mdevs and
         "kill_error != ESRCH" in signal_mdevs and
         "free(pending);" in signal_mdevs and
+        argv0_recheck.count('procps_name_read_stat(pid,') == 3 and
+        argv0_recheck.count('procps_name_read_file(pid, "cmdline"') == 2 and
+        "start_before == expected_start_time" in argv0_recheck and
+        "start_middle == expected_start_time" in argv0_recheck and
+        "start_after == expected_start_time" in argv0_recheck and
+        "cmdline_before_length == cmdline_after_length" in argv0_recheck and
+        "bb_basename(current.argv0)" in argv0_recheck and
+        "test_argv0_execve_changes_are_skipped" in NAME_TEST and
         "if (signal_mdevs(my_pid) != 0)" in MDEV and
         "process_scan_failed ? EXIT_FAILURE : EXIT_SUCCESS" in MDEV,
-        "mdev must complete and check the PID-generation snapshot before signalling; tolerate only vanished/replaced tasks")
+        "mdev must pin each original argv[0] identity and revalidate it after complete enumeration before SIGCHLD")
 
 direct_scan_paths = (
     "trunk/user/busybox/busybox-1.24.x/libbb/procps.c",
