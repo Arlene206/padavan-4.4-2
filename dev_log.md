@@ -1,3 +1,11 @@
+## 2026-12-08 — Align Crond lifecycle checker with shared process inventory
+
+- Parent main: `2027da3885c9903d4ae5e23a8692a56e361578f6`. Crond run #48185550011 passed its GNU89/ASan/UBSan policy binaries, lifecycle-lock regression and crontab shell tests, then failed the source checker at the obsolete assertion that `pids.c` still contains `comm_match(p, procName)`.
+- Shared `find_pid_by_name()` had already moved to `process_inventory_scan()` in `a248318`. The checker now follows that wrapper, validates fail-closed UNKNOWN handling/snapshot release and sentinel PID conversion, and confirms `proc_read_identity()` retains comm/argv basename matching plus Z/X zombie/dead-state exclusion. Detailed scanner semantics remain enforced by `check_shared_pids_procps_scan.py`.
+- Checker-only correction; no production/runtime behavior changed. New exact-head Crond Actions pending. LPRng #48185774145 and XY-C1 #48185774191 on the prior head were still running; no firmware L3 or physical L4 claim.
+
+---
+
 ## 2026-12-08 — Treat EPERM as live in LPRng queue PID probes
 
 - Parent main: `a24831885761ccbdab90da988ff9ba0a8b2566b7`. `getqueue.c` used `kill(pid, 0) == 0` as a Boolean. A process owned by another UID yields `EPERM` although it exists; treating that as absent can misclassify an active job. Non-positive values also target process groups rather than a single server PID.

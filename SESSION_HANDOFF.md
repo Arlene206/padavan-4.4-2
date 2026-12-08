@@ -2,11 +2,12 @@
 
 ## Current repository state
 
-- Live main at start of this slice: a24831885761ccbdab90da988ff9ba0a8b2566b7. Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains unchanged at 72f4f157a084f8184b9597ca5bf334b8080e5807.
-- BusyBox find_pid_by_name() now stages PID/start_time and revalidates each candidate after the full procps_scan; exact-head tests on 957d671 were pending at last poll.
-- Shared pids.c's second legacy one-pass find_pid_by_name() implementation has now been routed through the generation-validated process_inventory_scan() API, preserving allocated-empty-list and NULL-on-unknown semantics. Exact-head shared/Process regression and XY-C1 checks are pending on a248318.
-- Previous exact-head BusyBox --exec/--name host tests and source contract passed on 1ae300c (#48183808502). On d68582d, XY-C1 passed detector/configure and entered Build; TRX/artifact status still required checking.
-- Firmware L3 and physical-router L4 remain NOT VERIFIED.
+- Live main at slice start: `2027da3885c9903d4ae5e23a8692a56e361578f6`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- BusyBox `find_pid_by_name()` stages PID/start_time, completes procps enumeration and revalidates candidates before returning PIDs. The shared PID-list wrapper now uses the same generation-validated `process_inventory_scan()`; its dedicated shared-procps exact-head run #48185550146 passed on parent `a248318`.
+- LPRng EPERM-aware PID liveness fix is committed at `2027da3885c9903d4ae5e23a8692a56e361578f6`. LPRng #48185774145 passed its existing GNU89/ASan/UBSan steps through the status-file contract at last poll; the new PID-probe test/checker steps were still pending.
+- XY-C1 #48185774191, Process inventory #48185774151 and several independent exact-head checks were in progress at last poll. Build/TRX/artifact and firmware L3 are not yet verified.
+- Parent Crond run #48185550011 failed only because its static checker still expected the removed one-pass `comm_match()` implementation in `pids.c`; all runtime C and shell regressions in that run passed. This slice updates the checker to validate the delegated inventory contract without weakening zombie or argv checks.
+- Physical-router L4 remains NOT VERIFIED.
 
 ## Active task — Correct LPRng queue PID liveness classification
 
@@ -380,6 +381,6 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 Recover once, then continue the same authorized engineering task across conversations. Use one atomic main commit per logical slice: create all blobs, one complete tree and one commit, then update main with a non-forced expected-SHA compare-and-swap. Inspect exact-head Actions, continue independent tasks while checks are pending, and finish a safe slice before context exhaustion. Before context exhaustion, leave an accurate first action and verification record. Do not ask the user what to do next.
 ## Exact first action for the next GPT
 
-1. Refresh main; validate the exact-head LPRng GNU89/ASan/UBSan PID-probe regression and `scripts/check_lpd_pid_probe.py`, together with the shared PID scan and Process inventory runs.
-2. Inspect XY-C1 for the active main SHA; require Build, TRX verification and artifact upload PASS on one exact SHA before recording L3.
-3. Continue the next source-backed process/lifecycle defect while independent Actions are pending. Preserve the frozen backup and use complete-tree commits with non-forced expected-SHA updates. Physical-router L4 remains NOT VERIFIED.
+1. Validate the exact-head Crond lifecycle contract after the checker migration; if it fails, inspect the precise failing step and logs.
+2. Poll LPRng run #48185774145 and XY-C1/Process on the exact current main SHA. Require Build, TRX and artifact PASS together before recording firmware L3.
+3. Continue independent process/lifecycle fixes while Actions are pending; preserve the frozen backup and use complete-tree commits with non-forced expected-SHA updates. Physical-router L4 remains NOT VERIFIED.

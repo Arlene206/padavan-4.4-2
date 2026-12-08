@@ -214,10 +214,20 @@ parent_exit = daemon_body.index("exit(EXIT_SUCCESS); /* parent */", parent_fork)
 child_setup = daemon_body.index("setsid();", parent_exit)
 assert parent_fork < parent_exit < child_setup
 
-# pids() matches comm/argv0 and excludes zombies, giving a live-process check.
-assert "comm_match(p, procName)" in pids
-assert "strcmp(bb_basename(p->argv0), procName) == 0" in pids
-assert "p->state[0] != 'Z'" in pids
+# The shared PID-list wrapper delegates to the generation-validated inventory.
+# The dedicated shared-procps checker covers scan failure/cleanup details; here,
+# retain the consumer-facing comm/argv matching and zombie exclusions.
+shared_find_pid = function_body(pids, "pid_t* find_pid_by_name(")
+identity_reader = function_body(inventory, "proc_read_identity(")
+assert "process_inventory_scan(procName, &snapshot)" in shared_find_pid
+assert "presence != PROCESS_PRESENCE_RUNNING" in shared_find_pid
+assert "presence != PROCESS_PRESENCE_ABSENT" in shared_find_pid
+assert "process_snapshot_release(&snapshot)" in shared_find_pid
+assert "snapshot.items[i].pid" in shared_find_pid
+assert "scan_error > 0 ? scan_error : EIO" in shared_find_pid
+assert "proc_basename(argv0)" in identity_reader
+assert "identity->comm" in identity_reader
+assert "state == 'Z' || state == 'X' || state == 'x'" in identity_reader
 
 init_router = function_body(dispatcher, "init_router(void)")
 assert "int crontab_status = init_crontab();" in init_router
