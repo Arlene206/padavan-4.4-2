@@ -419,6 +419,15 @@ def main():
             and 'strcmp(component, "..") == 0' in safe_extract_header
             and "bb_archive_unlink_old_entry_at" in safe_extract_header,
             "archive path traversal must pin every parent component and create missing parents with no-follow opens")
+    require("created_dir_umask = umask(0);" in data_extract
+            and "umask(created_dir_umask);" in data_extract
+            and "file_header->mode | S_IRUSR | S_IWUSR | S_IXUSR" in data_extract
+            and "file_header->mode & 07777 & ~created_dir_umask" in data_extract
+            and "created_directory = (res == 0);" in data_extract,
+            "new directories must be opened before applying restrictive tar modes and retain the original umask semantics")
+    require("assert_zero_mode_directory_can_be_extracted" in integration
+            and "mode-000 directory permissions were not restored" in integration,
+            "tar integration must cover extracting a directory with no permission bits")
     require("bb_archive_open_parent_dir(file_header->name" in data_extract
             and "fstatat(parent_fd, member_leaf" in data_extract
             and "unlinkat(parent_fd, member_leaf, 0)" in data_extract

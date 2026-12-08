@@ -36,6 +36,8 @@ void FAST_FUNC data_extract_all(archive_handle_t *archive_handle)
 	char *link_leaf = NULL;
 	char *replace_leaf = NULL;
 	struct stat existing_sb;
+	mode_t created_dir_umask = 0;
+	int created_directory = 0;
 
 #if ENABLE_FEATURE_TAR_SELINUX
 	char *sctx = archive_handle->tar__sctx[PAX_NEXT_FILE];
@@ -162,8 +164,18 @@ void FAST_FUNC data_extract_all(archive_handle_t *archive_handle)
 		bb_copyfd_exact_size(archive_handle->src_fd, entry_fd, file_header->size);
 		break;
 	}
-	case S_IFDIR:
-		res = mkdirat(parent_fd, member_leaf, file_header->mode);
+	case S_IFDIR: {
+		/*
+		 * Open the new directory before applying restrictive archive modes.
+		 * mkdir() historically applied umask immediately; temporarily give
+		 * the owner access so openat() can pin the inode, then restore the
+		 * exact effective mode through that descriptor below.
+		 */
+		created_dir_umask = umask(0);
+		res = mkdirat(parent_fd, member_leaf,
+			      file_header->mode | S_IRUSR | S_IWUSR | S_IXUSR);
+		umask(created_dir_umask);
+		created_directory = (res == 0);
 		if ((res == -1)
 		 && (errno != EISDIR)
 		 && (errno != EEXIST)) {
@@ -179,6 +191,7 @@ void FAST_FUNC data_extract_all(archive_handle_t *archive_handle)
 					      file_header->name);
 		}
 		break;
+	}
 	case S_IFLNK:
 		res = symlinkat(file_header->link_target, parent_fd, member_leaf);
 		if (res == -1) {
@@ -239,9 +252,12 @@ void FAST_FUNC data_extract_all(archive_handle_t *archive_handle)
 				fchownat(parent_fd, member_leaf, uid, gid,
 					 AT_SYMLINK_NOFOLLOW);
 		}
-		if (!(archive_handle->ah_flags & ARCHIVE_DONT_RESTORE_PERM)
-		 && have_entry_fd)
-			fchmod(entry_fd, file_header->mode);
+		if (have_entry_fd) {
+			if (!(archive_handle->ah_flags & ARCHIVE_DONT_RESTORE_PERM))
+				fchmod(entry_fd, file_header->mode);
+			else if (created_directory)
+				fchmod(entry_fd, file_header->mode & 07777 & ~created_dir_umask);
+		}
 
 		if (archive_handle->ah_flags & ARCHIVE_RESTORE_DATE) {
 			if (have_entry_fd) {

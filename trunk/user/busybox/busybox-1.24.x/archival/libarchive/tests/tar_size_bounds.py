@@ -622,6 +622,31 @@ def assert_oversized_pax_header_is_skipped(busybox):
 
 
 
+def assert_zero_mode_directory_can_be_extracted(busybox):
+    with tempfile.TemporaryDirectory(
+            prefix="busybox-tar-zero-mode-directory-") as directory:
+        root = pathlib.Path(directory)
+        archive = root / "zero-mode-directory.tar"
+        output = root / "output"
+        output.mkdir()
+        header = make_header(
+            "zero-mode-directory", b"5", octal_field(0, 12), mode=0
+        )
+        archive.write_bytes(header + bytes(1024))
+
+        result = run_tar(busybox, archive, output, no_same_owner=True)
+        if result.returncode != 0:
+            raise AssertionError(
+                "mode-000 directory could not be opened safely during extraction: %s"
+                % result.stderr
+            )
+        extracted = output / "zero-mode-directory"
+        if not extracted.is_dir():
+            raise AssertionError("mode-000 directory was not extracted")
+        if extracted.stat().st_mode & 0o777 != 0:
+            raise AssertionError("mode-000 directory permissions were not restored")
+
+
 def assert_dot_directory_entries_preserve_extraction_root(busybox):
     for member_name in (".", "./", "./.", "././"):
         with tempfile.TemporaryDirectory(
@@ -2155,6 +2180,7 @@ def main():
     assert_hardlink_type_requires_a_target_and_preserves_valid_links(busybox)
     assert_missing_hardlink_target_returns_failure(busybox)
     assert_symlink_parent_does_not_escape(busybox)
+    assert_zero_mode_directory_can_be_extracted(busybox)
     assert_dot_directory_entries_preserve_extraction_root(busybox)
     assert_hardlink_to_symlink_does_not_change_target_mode(busybox)
     assert_pax_linkpath_overrides_are_validated(busybox)
@@ -2178,7 +2204,7 @@ def main():
     assert_oversized_gnu_longname_is_skipped(busybox)
     assert_oversized_pax_header_is_skipped(busybox)
     assert_oversized_gnu_longlink_is_skipped(busybox)
-    print("BusyBox tar size, PAX/GNU override order, empty-value deletion, embedded-NUL rejection, global/per-file PAX size precedence and extraction safety regressions: PASS")
+    print("BusyBox tar size, PAX/GNU override order, embedded-NUL rejection, restrictive directory modes and descriptor-pinned extraction safety regressions: PASS")
     return 0
 
 

@@ -1,3 +1,13 @@
+## 2026-12-07 — Preserve restrictive directory modes with pinned tar descriptors
+
+- Review of the descriptor-pinned extractor found a compatibility edge: creating an archive directory directly with mode 000 and then opening it read-only can fail for an unprivileged tar caller before the inode is pinned.
+- New directories are now created with temporary owner read/write/search access while the process umask is saved and restored. The extractor immediately opens the new entry with `O_DIRECTORY|O_NOFOLLOW`, then applies either the archive mode or the historical `mkdir(mode) & ~umask` effective mode through the pinned fd. Existing directories are not widened.
+- Added an integration regression that extracts a mode-000 directory as the ordinary test user and verifies the final mode. The static checker pins the temporary access and umask restoration contract.
+- No local compiler or BusyBox execution is available in this connector-only session. Exact-head tar, storage/MTD, HTTPD and XY-C1 checks must establish the result.
+- Parent main: `547278c6f8d3a3a195c461872ba5cf9d941e4475`.
+
+---
+
 ## 2026-12-08 — Restore roadmap below the handoff size limit
 
 - AI handoff run #47954040550 on `547278c6f8d3a3a195c461872ba5cf9d941e4475` failed its size guard: `REFACTOR_ROADMAP.md` was 131305 bytes versus the 131072-byte hard limit, a 233-byte overrun. The documented source state remained intact; the BusyBox archive matrix row had grown during validation reconciliation.
