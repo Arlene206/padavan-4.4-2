@@ -1,3 +1,13 @@
+## 2026-12-08 — Reject stale MiniUPnP PID files that alias unrelated live processes
+
+- `daemonize.c:checkforrunning()` treated every PID for which `kill(pid, 0)` succeeded as an already-running MiniUPnP instance. A stale PID file can outlive its daemon; once that PID is reused by an unrelated live process, MiniUPnP would incorrectly refuse to start.
+- Added `miniupnpd_pidfile_process_executable_matches()`: it compares the device/inode of `/proc/self/exe` with `/proc/<pid>/exe`, distinguishes a disappeared PID from an unreadable identity, and reports only a matching executable as a duplicate. Unknown identity remains fail-closed; a live different executable makes the pidfile stale.
+- Added deterministic tests for same executable, different executable, missing PID, real `/proc/self/exe`, and unreadable self identity. Added a static integration checker and wired it into the existing MiniUPnP config/pidfile workflow for both push and pull_request.
+- Added the PID policy header to the NFT makefile's `daemonize.o` dependency so incremental builds rebuild the object when the included policy changes.
+- Parent main: `0ce32c3e7cca692470a3085b5b8244d2ef1355ee`. On that exact SHA, Process inventory #48025052760 (artifact #16151432423), Process lifecycle umbrella #48025053153, AI handoff #48025052792 and the listed MiniUPnP/FRP/DNS/802.1x regressions passed. XY-C1 #48025052587 was still in progress at last poll. This slice's exact-head tests are pending at commit creation; no local native test, firmware image or router validation is claimed.
+
+---
+
 ## 2026-12-08 — Correct shell/AWK escapes in package-client pattern scanner
 
 - Review of the first shared pattern-scan diff found over-escaped backslashes in the AWK stat parser, the `tr` NUL/newline translation and the test's `printf` fixtures. The parser would reject stat records and the fixtures would contain literal escape text rather than NUL-delimited argv.

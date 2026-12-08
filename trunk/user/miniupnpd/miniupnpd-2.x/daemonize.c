@@ -108,6 +108,7 @@ checkforrunning(const char * fname)
 	int lock_fd;
 	struct stat st;
 	pid_t pid;
+	int executable_match;
 
 	if (!fname || fname[0] == '\0') {
 		errno = EINVAL;
@@ -161,8 +162,22 @@ checkforrunning(const char * fname)
 	 * live process in the current PID namespace. */
 	if (pid == getpid())
 		return 0;
-	if (kill(pid, 0) == 0)
-		return -2;
+	if (kill(pid, 0) == 0) {
+		/* A reused PID belonging to another executable is a stale PID file,
+		 * not evidence that MiniUPnP is already running. */
+		executable_match =
+			miniupnpd_pidfile_process_executable_matches(pid, "/proc");
+		if (executable_match == 1)
+			return -2;
+		if (executable_match == 0)
+			return 0;
+		saved_errno = errno ? errno : EIO;
+		errno = saved_errno;
+		syslog(LOG_ERR,
+		       "Unable to verify executable for MiniUPnP PID %ld: %s",
+		       (long)pid, strerror(saved_errno));
+		return -1;
+	}
 	saved_errno = errno ? errno : EIO;
 	if (saved_errno == ESRCH)
 		return 0;

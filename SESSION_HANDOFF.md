@@ -2,13 +2,13 @@
 
 ## Current repository state
 
-- Latest main at the previous checkpoint: `fbadae640409371c7426858f7f7c27341f87ccc9` (tree `67a7ff9e51f6fc896bbfe5f787dcfd2c2645517c`), with exact-head inventory run #48023476545 PASS (artifact #16151352044), Shadowsocks lifecycle #48023476713 PASS and AI docs #48023476754 PASS.
+- Latest main before the MiniUPnP PID slice: `0ce32c3e7cca692470a3085b5b8244d2ef1355ee` (tree `0e10d15bc89e69fb5ea19e8a74b79df543a56352`), with corrected shared package-client pattern scanner source/test. On that exact SHA, Process inventory #48025052760 (artifact #16151432423), Process lifecycle umbrella #48025053153 and AI docs #48025052792 passed; companion MiniUPnP/FRP/DNS/802.1x regressions also passed. XY-C1 #48025052587 remained in progress at last poll.
 - Develop on main only. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it. PR #1 remains closed/unmerged; review its unique patch for target OpenSSL/API compatibility before any port.
 - No local checkout is available in this session. Do not claim local shell tests, MIPS firmware builds, target runtime or router validation.
 
 ## Active task
 
-Complete the shared package-client pattern fallback identity fence and exact-head process-lifecycle CI, then use the latest exact-source inventory to select the next concrete uncovered scanner.
+Complete the MiniUPnP stale-PID/live-executable identity fence and exact-head Actions, then continue from the next current-source inventory finding.
 
 Completed source slices:
 - AliyunDrive WebDAV: `c35b308288592d75de2711989f9cd02e706c9e6b`, tests through `55d6e76f88ba18c9888f1b831852658f1130bd19`.
@@ -71,12 +71,18 @@ The process scanner audit has since advanced through Redsocks and into Adbyby. T
 
 - Exact Shadowsocks lifecycle workflow #48023476713 passed on source SHA `fbadae640409371c7426858f7f7c27341f87ccc9`. The exact-source process inventory #48023476545 also passed for this SHA and produced artifact #16151352044.
 
-## Current shared package-client pattern slice
+## Completed shared package-client pattern slice
 
 - `trunk/user/shared/scripts/process_lifecycle.sh:pl_process_pattern_procfs_state()` is the procfs fallback used when `pgrep -f` returns status 1. It inspected one stat record and one cmdline record per PID, without proving that the PID generation or argv stayed stable during the read.
 - The new slice stages task state/start_time, reads cmdline twice, then revalidates the same stat generation before allowing a RUNNING/ABSENT decision. PID reuse or same-PID exec changes return UNKNOWN rather than a false ABSENT.
 - The first implementation commit `a4125786275f991c4cc4671e5a3089e5b1552fce` over-escaped the AWK/tr/printf backslashes; this follow-up corrects those literal escapes without changing the scan design. Treat the first commit as superseded and inspect the corrected-head CI.
-- Regression fixtures 460/461 inject PID reuse with identical argv and a same-generation execve argv change. Exact-head test status is pending at commit creation; shared process lifecycle workflow already covers these paths.
+- Regression fixtures 460/461 inject PID reuse with identical argv and a same-generation execve argv change. On corrected SHA `0ce32c3e7cca692470a3085b5b8244d2ef1355ee`, Process lifecycle umbrella #48025053153, inventory #48025052760 (artifact #16151432423) and AI docs #48025052792 passed. The inventory confirms exact source SHA `0ce32c3e7cca692470a3085b5b8244d2ef1355ee`.
+
+## Current MiniUPnP PID-file slice
+
+- `trunk/user/miniupnpd/miniupnpd-2.x/daemonize.c:checkforrunning()` used `kill(pid, 0)` as sufficient proof that a PID-file owner was another MiniUPnP instance. A stale PID file whose numeric PID has been reused by an unrelated live process could block startup.
+- The current slice verifies the live `/proc/<pid>/exe` device/inode against `/proc/self/exe`. A different or vanished executable makes the PID file stale; unreadable identity remains UNKNOWN/fail-closed; only the same executable is considered already running.
+- Regression tests cover same/different executable, vanished PID, actual procfs self identity and unreadable self path. The existing `.github/workflows/miniupnpd-config-stability.yml` compiles/runs the pidfile policy test and now also runs a static integration checker on push and pull_request. The NFT Makefile dependency is updated too.
 
 ## Verification boundary
 
@@ -89,13 +95,14 @@ The process scanner audit has since advanced through Redsocks and into Adbyby. T
 - SmartDNS helper/test regression passed its dedicated step in process-lifecycle job #48022869398 on exact SHA `ea177d36ecf880a4540207f1f9df3f7dc6c7a21b`; AI handoff docs #48022869394 passed. The broad process-lifecycle job #48022869398 remained in progress through later independent checks at last poll.
 - Shadowsocks lifecycle #48023476713, Process inventory #48023476545 (artifact #16151352044) and AI handoff docs #48023476754 passed on exact SHA `fbadae640409371c7426858f7f7c27341f87ccc9`. Process lifecycle fail-closed umbrella #48023476637 remained in progress through the `SCUT, vlmcsd, iperf3, mentohust, ttyd, OpenSSH and Dropbear lifecycle status propagation` step at last poll.
 - XY-C1 Firmware Validation #48023476664 remained in progress during the cross-build/ccache setup at last poll; no TRX or firmware L3 pass is claimed.
-- The shared package-client procfs fallback regression and exact-head process umbrella are pending for the new commit at creation. No local shell/MIPS firmware/router validation is claimed.
+- Shared package-client PID-reuse/execve pattern fallback: corrected SHA `0ce32c3e7cca692470a3085b5b8244d2ef1355ee`; Process inventory #48025052760 (artifact #16151432423), Process lifecycle umbrella #48025053153 and AI docs #48025052792 passed. XY-C1 #48025052587 remained in progress at last poll.
+- MiniUPnP PID-file stale-live-PID identity test/checker and the exact-head `miniupnpd-config-stability` workflow are pending for the current source/test/checker/docs commit at creation. No local native test, MIPS firmware build or physical-router validation is claimed.
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and verify the corrected shared pattern scanner diff/escapes; then inspect exact-head shared process-lifecycle, Process inventory/fail-closed umbrella and AI docs runs for that SHA.
-2. If the shared pattern scanner passes, use the freshest exact-source inventory artifact to select the next concrete uncovered process-lifecycle defect; do not infer defects from lexical hits alone.
-3. Recheck XY-C1 #48023476664 for its final Build/TRX/artifact state. Preserve the frozen backup and do not claim local, firmware image or physical-router validation that was not performed.
+1. Fetch live main and inspect the exact-head MiniUPnP config/pidfile workflow, stale-live-PID regression and static integration checker; fix any failure on that SHA.
+2. If the MiniUPnP slice passes, inspect the freshest exact-source inventory artifact and select the next concrete uncovered defect; do not infer defects from lexical hits alone.
+3. Recheck XY-C1 #48025052587 for its final Build/TRX/artifact state. Preserve the frozen backup and do not claim local, firmware image or physical-router validation that was not performed.
 
 ## Mandatory handoff checkpoint
 

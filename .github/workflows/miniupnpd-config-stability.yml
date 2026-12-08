@@ -69,6 +69,7 @@ on:
       - "trunk/user/rc/src/miniupnpd_lifecycle_lock.h"
       - "trunk/user/rc/src/tests/miniupnpd_lifecycle_lock.c"
       - "scripts/check_miniupnpd_lifecycle_lock.py"
+      - "scripts/check_miniupnpd_pidfile_identity.py"
   pull_request:
     paths:
       - ".github/workflows/miniupnpd-config-stability.yml"
@@ -133,6 +134,7 @@ on:
       - "trunk/user/rc/src/miniupnpd_lifecycle_lock.h"
       - "trunk/user/rc/src/tests/miniupnpd_lifecycle_lock.c"
       - "scripts/check_miniupnpd_lifecycle_lock.py"
+      - "scripts/check_miniupnpd_pidfile_identity.py"
   workflow_dispatch:
 
 permissions:
@@ -172,6 +174,8 @@ jobs:
             trunk/user/miniupnpd/miniupnpd-2.x/tests/miniupnpd_pidfile_policy_test.c \
             -o /tmp/miniupnpd_pidfile_policy_test
           ASAN_OPTIONS=detect_leaks=1 /tmp/miniupnpd_pidfile_policy_test
+      - name: Verify MiniUPnP live PID executable identity gate
+        run: python3 scripts/check_miniupnpd_pidfile_identity.py
       - name: Compile and run MiniUPnP redirect cleanup status regression
         run: |
           set -eu

@@ -5,6 +5,7 @@
 #include <limits.h>
 #include <stddef.h>
 #include <stdlib.h>
+#include <stdio.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <sys/types.h>
@@ -104,6 +105,56 @@ miniupnpd_pidfile_read_all_with(int fd, char *buffer, size_t capacity,
 	buffer[used] = '\0';
 	*length = used;
 	return 0;
+}
+
+/*
+ * A PID file may outlive its process and its numeric PID may be reused by an
+ * unrelated live task. Compare the current executable inode, not kill(pid, 0),
+ * before treating that live PID as another MiniUPnP instance.
+ *
+ * Returns 1 for the same executable, 0 for a different or vanished task,
+ * and -1 when the executable identity cannot be determined.
+ */
+static inline int
+miniupnpd_pidfile_process_executable_matches(pid_t pid, const char *proc_root)
+{
+	char self_exe[PATH_MAX];
+	char process_exe[PATH_MAX];
+	struct stat self_status, process_status;
+	int path_length;
+
+	if (pid <= 0 || !proc_root || !proc_root[0]) {
+		errno = EINVAL;
+		return -1;
+	}
+	path_length = snprintf(self_exe, sizeof(self_exe), "%s/self/exe", proc_root);
+	if (path_length < 0 || (size_t)path_length >= sizeof(self_exe)) {
+		errno = ENAMETOOLONG;
+		return -1;
+	}
+	if (stat(self_exe, &self_status) != 0)
+		return -1;
+	if (!S_ISREG(self_status.st_mode)) {
+		errno = EPROTO;
+		return -1;
+	}
+
+	path_length = snprintf(process_exe, sizeof(process_exe),
+	                       "%s/%ld/exe", proc_root, (long)pid);
+	if (path_length < 0 || (size_t)path_length >= sizeof(process_exe)) {
+		errno = ENAMETOOLONG;
+		return -1;
+	}
+	if (stat(process_exe, &process_status) != 0) {
+		if (errno == ENOENT || errno == ESRCH)
+			return 0;
+		return -1;
+	}
+	if (!S_ISREG(process_status.st_mode))
+		return 0;
+
+	return self_status.st_dev == process_status.st_dev &&
+	       self_status.st_ino == process_status.st_ino ? 1 : 0;
 }
 
 static inline int

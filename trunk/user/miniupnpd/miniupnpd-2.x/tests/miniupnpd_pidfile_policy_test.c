@@ -257,6 +257,51 @@ test_pidfile_pid_parser(void)
 	assert(errno == EINVAL);
 }
 static void
+test_pidfile_process_executable_identity(void)
+{
+	char proc_root[] = "/tmp/miniupnpd-proc-XXXXXX";
+	char self_dir[256], same_dir[256], other_dir[256], broken_root[256];
+	char self_exe[256], same_exe[256], other_exe[256];
+	assert(mkdtemp(proc_root) != NULL);
+	assert(snprintf(self_dir, sizeof(self_dir), "%s/self", proc_root) > 0);
+	assert(snprintf(same_dir, sizeof(same_dir), "%s/4242", proc_root) > 0);
+	assert(snprintf(other_dir, sizeof(other_dir), "%s/4243", proc_root) > 0);
+	assert(snprintf(broken_root, sizeof(broken_root), "%s/broken", proc_root) > 0);
+	assert(snprintf(self_exe, sizeof(self_exe), "%s/exe", self_dir) > 0);
+	assert(snprintf(same_exe, sizeof(same_exe), "%s/exe", same_dir) > 0);
+	assert(snprintf(other_exe, sizeof(other_exe), "%s/exe", other_dir) > 0);
+	assert(mkdir(self_dir, 0700) == 0);
+	assert(mkdir(same_dir, 0700) == 0);
+	assert(mkdir(other_dir, 0700) == 0);
+	assert(mkdir(broken_root, 0700) == 0);
+	assert(symlink("/proc/self/exe", self_exe) == 0);
+	assert(symlink("/proc/self/exe", same_exe) == 0);
+	assert(symlink("/dev/null", other_exe) == 0);
+
+	assert(miniupnpd_pidfile_process_executable_matches(4242, proc_root) == 1);
+	assert(miniupnpd_pidfile_process_executable_matches(4243, proc_root) == 0);
+	/* A missing proc entry means that the PID exited before it could be checked. */
+	assert(miniupnpd_pidfile_process_executable_matches(4244, proc_root) == 0);
+	assert(miniupnpd_pidfile_process_executable_matches(getpid(), "/proc") == 1);
+
+	errno = 0;
+	assert(miniupnpd_pidfile_process_executable_matches(4242, broken_root) == -1);
+	assert(errno == ENOENT);
+	errno = 0;
+	assert(miniupnpd_pidfile_process_executable_matches(0, proc_root) == -1);
+	assert(errno == EINVAL);
+
+	assert(unlink(self_exe) == 0);
+	assert(unlink(same_exe) == 0);
+	assert(unlink(other_exe) == 0);
+	assert(rmdir(self_dir) == 0);
+	assert(rmdir(same_dir) == 0);
+	assert(rmdir(other_dir) == 0);
+	assert(rmdir(broken_root) == 0);
+	assert(rmdir(proc_root) == 0);
+}
+
+static void
 test_pidfile_instance_lock_excludes_other_processes(const char *path)
 {
 	int lock_fd;
@@ -338,6 +383,7 @@ main(void)
 	test_pidfile_read_short_and_eintr();
 	test_pidfile_read_eintr_storm_is_bounded();
 	test_pidfile_pid_parser();
+	test_pidfile_process_executable_identity();
 	test_pidfile_instance_lock_excludes_other_processes(path);
 	test_pidfile_instance_lock_rejects_symlink(directory);
 	test_pidfile_instance_lock_rejects_fifo(directory);
@@ -354,6 +400,6 @@ main(void)
 		assert(unlink(target_path) == 0);
 	}
 	assert(rmdir(directory) == 0);
-	puts("miniupnpd atomic PID-file publication and full-write regression: PASS");
+	puts("miniupnpd PID-file publication and live-PID executable identity regression: PASS");
 	return 0;
 }
