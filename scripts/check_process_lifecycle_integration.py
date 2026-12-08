@@ -968,7 +968,7 @@ assert "process_inventory_scan(process_name, &snapshot)" in pidfile_source
 pidfile_read_identity_body = c_function_body(
     pidfile_source, "process_pidfile_read_identity("
 )
-pidfile_signal_body = c_function_body(pidfile_source, "process_pidfile_signal(")
+pidfile_signal_body = c_function_body(pidfile_source, "process_pidfile_signal_target(")
 for identity_failure_body in (pidfile_read_identity_body, pidfile_signal_body):
     compact_identity_failure_body = " ".join(identity_failure_body.split())
     assert "int saved_errno = errno;" in identity_failure_body or "saved_errno = errno;" in identity_failure_body

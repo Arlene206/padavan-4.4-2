@@ -542,10 +542,10 @@ void Do_queue_control( char *user, int action, int *sock,
 	serverpid = 0;
 	if( signal_server && lpd_queue_owner_read_pid(&serverpid) == 0 ){
 		if( lpd_queue_owner_signal_sequence(signal_server) < 0 ){
-			SNPRINTF(msg,sizeof(msg))_("server process PID %d is stale or could not be safely signalled\\n"),
+			SNPRINTF(msg,sizeof(msg))_("server process PID %d is stale or could not be safely signalled\n"),
 				serverpid );
 		} else {
-			SNPRINTF(msg,sizeof(msg))_("kill server process PID %d with %s\\n"),
+			SNPRINTF(msg,sizeof(msg))_("kill server process PID %d with %s\n"),
 				serverpid, Sigstr(signal_server) );
 		}
 		Write_fd_str(*sock,msg);
@@ -588,9 +588,9 @@ void Do_queue_control( char *user, int action, int *sock,
 		if( signal_server && lpd_queue_owner_read_pid(&serverpid) == 0 ){
 			if( lpd_queue_owner_signal_sequence(signal_server) == 0 ){
 				SNPRINTF(msg,sizeof(msg))_( 
-				"WARNING: the main load balance server may have exited before\\n"
-				"it could be informed that there were new jobs.\\n"
-                "Please use 'lpc start %s' to start the server\\n"), 
+				"WARNING: the main load balance server may have exited before\n"
+				"it could be informed that there were new jobs.\n"
+                "Please use 'lpc start %s' to start the server\n"), 
 					Server_queue_name_DYN );
 				Write_fd_str(*sock,msg);
 			} else {

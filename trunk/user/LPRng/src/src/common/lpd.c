@@ -309,7 +309,7 @@ static void lpd_record_reaped_child(pid_t child, int status, void *context)
     if (statusFp == NULL) {
         syslog(LOG_ERR, "cannot open printer session status file safely: %m");
     } else {
-        int status_failed = fprintf(statusFp, "PRN_CLIENT=\""\"\n") < 0;
+        int status_failed = fprintf(statusFp, "PRN_CLIENT=\"\"\n") < 0;
         if (fclose(statusFp) < 0)
             status_failed = 1;
         if (status_failed)
