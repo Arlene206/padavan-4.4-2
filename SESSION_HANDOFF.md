@@ -75,6 +75,7 @@ The process scanner audit has since advanced through Redsocks and into Adbyby. T
 
 - `trunk/user/shared/scripts/process_lifecycle.sh:pl_process_pattern_procfs_state()` is the procfs fallback used when `pgrep -f` returns status 1. It inspected one stat record and one cmdline record per PID, without proving that the PID generation or argv stayed stable during the read.
 - The new slice stages task state/start_time, reads cmdline twice, then revalidates the same stat generation before allowing a RUNNING/ABSENT decision. PID reuse or same-PID exec changes return UNKNOWN rather than a false ABSENT.
+- The first implementation commit `a4125786275f991c4cc4671e5a3089e5b1552fce` over-escaped the AWK/tr/printf backslashes; this follow-up corrects those literal escapes without changing the scan design. Treat the first commit as superseded and inspect the corrected-head CI.
 - Regression fixtures 460/461 inject PID reuse with identical argv and a same-generation execve argv change. Exact-head test status is pending at commit creation; shared process lifecycle workflow already covers these paths.
 
 ## Verification boundary
@@ -92,7 +93,7 @@ The process scanner audit has since advanced through Redsocks and into Adbyby. T
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and inspect the exact-head shared process-lifecycle regression, Process inventory/fail-closed umbrella and AI docs; inspect any failed step/log on this exact SHA.
+1. Fetch live main and verify the corrected shared pattern scanner diff/escapes; then inspect exact-head shared process-lifecycle, Process inventory/fail-closed umbrella and AI docs runs for that SHA.
 2. If the shared pattern scanner passes, use the freshest exact-source inventory artifact to select the next concrete uncovered process-lifecycle defect; do not infer defects from lexical hits alone.
 3. Recheck XY-C1 #48023476664 for its final Build/TRX/artifact state. Preserve the frozen backup and do not claim local, firmware image or physical-router validation that was not performed.
 

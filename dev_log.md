@@ -1,3 +1,11 @@
+## 2026-12-08 — Correct shell/AWK escapes in package-client pattern scanner
+
+- Review of the first shared pattern-scan diff found over-escaped backslashes in the AWK stat parser, the `tr` NUL/newline translation and the test's `printf` fixtures. The parser would reject stat records and the fixtures would contain literal escape text rather than NUL-delimited argv.
+- Corrected each affected source/test escape to one literal backslash. The scan logic and two PID-reuse/execve regressions are otherwise unchanged; the first implementation commit is superseded by this follow-up.
+- Parent main: `a4125786275f991c4cc4671e5a3089e5b1552fce`. Exact-head workflows for that initial commit were still running when corrected; the corrected commit requires fresh exact-SHA validation. No local shell/MIPS firmware/router validation is claimed.
+
+---
+
 ## 2026-12-08 — Fence Optware package-client pattern scans against PID reuse and execve
 
 - `pl_process_pattern_procfs_state()` is the fallback used when BusyBox `pgrep -f` reports no match. It previously read a candidate's `stat` task state once and then inspected `cmdline` once, so PID reuse or `execve` during those reads could produce a torn process observation and incorrectly certify the package-client set as ABSENT.

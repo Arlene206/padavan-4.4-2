@@ -450,7 +450,7 @@ echo "incomplete procfs command-line inventory remains UNKNOWN: PASS"
 # replacement keeps identical cmdline bytes, so only start_time revalidation
 # can detect that the procfs observations belong to different generations.
 pl_test_write_process_stat 460 sh 4060
-printf '/bin/sh\\000/usr/bin/ipkg.sh\\000install\\000' > "$PL_PROC_ROOT/460/cmdline"
+printf '/bin/sh\000/usr/bin/ipkg.sh\000install\000' > "$PL_PROC_ROOT/460/cmdline"
 PL_PATTERN_TEST_REAL_TR=$(command -v tr) || fail "tr utility is unavailable"
 PL_PATTERN_REUSE_MARKER="$tmp/pattern-pid-reuse"
 rm -f "$PL_PATTERN_REUSE_MARKER"
@@ -475,7 +475,7 @@ echo "package-client procfs scan rejects PID reuse during cmdline read: PASS"
 # execve can change argv without changing PID or start_time. Two cmdline reads
 # must agree before the fallback can classify an otherwise matching snapshot.
 pl_test_write_process_stat 461 sh 4061
-printf '/bin/sh\\000/usr/bin/unrelated.sh\\000' > "$PL_PROC_ROOT/461/cmdline"
+printf '/bin/sh\000/usr/bin/unrelated.sh\000' > "$PL_PROC_ROOT/461/cmdline"
 PL_PATTERN_EXEC_MARKER="$tmp/pattern-exec-race"
 rm -f "$PL_PATTERN_EXEC_MARKER"
 tr() {
@@ -484,7 +484,7 @@ tr() {
     if [ "${pl_pattern_scan_pid:-}" = 461 ] &&
        [ ! -e "$PL_PATTERN_EXEC_MARKER" ]; then
         : > "$PL_PATTERN_EXEC_MARKER"
-        printf '/bin/sh\\000/usr/bin/ipkg.sh\\000install\\000' > "$PL_PROC_ROOT/461/cmdline"
+        printf '/bin/sh\000/usr/bin/ipkg.sh\000install\000' > "$PL_PROC_ROOT/461/cmdline"
     fi
     return "$pl_pattern_tr_status"
 }

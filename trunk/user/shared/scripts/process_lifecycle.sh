@@ -399,7 +399,7 @@ pl_pattern_read_task_identity()
         NR == 1 {
             if (index($0, expected_pid " (") != 1)
                 invalid = 1
-            sub(/^.*\\) /, "")
+            sub(/^.*\) /, "")
             if (NF < 20 || $1 !~ /^[RSDZTtXxKWI]$/ ||
                 $20 !~ /^[0-9]+$/)
                 invalid = 1
@@ -459,14 +459,14 @@ pl_process_pattern_procfs_state()
                 [ -d "$pl_pattern_scan_dir" ] || continue
                 return 2
             }
-        pl_pattern_scan_arguments=$(tr '\\000\\n' '  ' < "$pl_pattern_scan_cmdline" 2>/dev/null) || {
+        pl_pattern_scan_arguments=$(tr '\000\n' '  ' < "$pl_pattern_scan_cmdline" 2>/dev/null) || {
             [ -d "$pl_pattern_scan_dir" ] || continue
             return 2
         }
 
         # Re-read cmdline to detect an execve between observations. A PID can
         # retain its start_time while argv changes to another script.
-        pl_pattern_scan_verified_arguments=$(tr '\\000\\n' '  ' < "$pl_pattern_scan_cmdline" 2>/dev/null) || {
+        pl_pattern_scan_verified_arguments=$(tr '\000\n' '  ' < "$pl_pattern_scan_cmdline" 2>/dev/null) || {
             [ -d "$pl_pattern_scan_dir" ] || continue
             return 2
         }
