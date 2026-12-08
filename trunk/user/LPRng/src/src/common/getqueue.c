@@ -1622,7 +1622,8 @@ int Server_active( char *file )
 
 	DEBUG3("Server_active: file '%s', validated serverpid %d", file, serverpid);
 	return serverpid;
-}#endif
+}
+#endif
 
 /*
  * Destination Information
