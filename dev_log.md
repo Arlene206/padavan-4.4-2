@@ -1,3 +1,11 @@
+## 2026-12-08 — Repair XL2TPD commit tree base and re-trigger exact-head CI
+
+- The first XL2TPD source commit `5486a0f9a2e235f2d8e5c51c033fc6b2ff9bfc25` accidentally used the `trunk/user` subtree SHA as the repository-root base tree. That exposed component directories at the root and removed root scripts; inventory job #48028817118 failed because `scripts/audit_process_lifecycle.py` could not be found.
+- Corrective commit `b48a6a2ba828763bc6f24cb9aaa27d728dce92b7` reconstructed the root tree from verified parent root `3a519981ceda8e50b2e1599bef47609364d7b090`, reapplied the eight intended XL2TPD/source/test/workflow/docs blobs, and restored the expected 15 root entries including `.github`, `scripts`, `docs`, `toolchain` and `trunk`. The frozen backup was not touched.
+- This follow-up only adjusts the process workflow comment and handoff/log so the process inventory/lifecycle and AI docs workflows run on the restored head. No local build or target/router validation is claimed.
+
+---
+
 ## 2026-12-08 — Reject xl2tpd startup blocked by an unrelated process reusing its pidfile PID
 
 - Inventory run #48028002516 produced exact-source artifact #16151993650 for SHA `74a0bf0033d39b0679681ac866d11d75d2c3b01d`. It still shows `trunk/user/xl2tpd/src/xl2tpd.c:consider_pidfile()` using `kill(pid, 0)` as sufficient proof that the previous PID-file owner is another xl2tpd instance.

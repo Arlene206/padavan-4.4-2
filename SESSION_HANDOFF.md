@@ -2,7 +2,7 @@
 
 ## Current repository state
 
-- Latest main before the current xl2tpd slice: `74a0bf0033d39b0679681ac866d11d75d2c3b01d` (tree `d8e2588329b0d90eebaf7bfbc81cc7ae0603b308`), a one-commit fast-forward after MiniUPnP follow-up `24ae4dcc0d96167dfdfefd34eb249b4e36c99923`. Exact-head NFS lifecycle #48028002092, Process inventory #48028002516 (artifact #16151993650), AI docs #48028002422, HTTPD security #48028002249, workflow-size guard #48028002995 and USB hotplug #48028002549 passed; XY-C1 #48028002224 remained in progress.
+- Restored current main base: `b48a6a2ba828763bc6f24cb9aaa27d728dce92b7` (root tree `3a5fba6a53ecdb1a654bd7a9a94a2186eb10c998`). Its parent XL2TPD change `5486a0f9a2e235f2d8e5c51c033fc6b2ff9bfc25` was initially built against the `trunk/user` subtree instead of the repository-root tree; Process inventory #48028817118 consequently failed with missing `scripts/audit_process_lifecycle.py`. The restoration commit rebuilt from verified root tree `3a519981ceda8e50b2e1599bef47609364d7b090`, restoring all root entries while retaining XL2TPD sources and the prior NFS fix. Follow-up below re-triggers exact-head workflow checks.
 - Develop on main only. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it. PR #1 remains closed/unmerged; review its unique patch for target OpenSSL/API compatibility before any port.
 - No local checkout is available in this session. Do not claim local shell tests, MIPS firmware builds, target runtime or router validation.
 
@@ -105,11 +105,13 @@ The process scanner audit has since advanced through Redsocks and into Adbyby. T
 - Shared package-client PID-reuse/execve pattern fallback: corrected SHA `0ce32c3e7cca692470a3085b5b8244d2ef1355ee`; Process inventory #48025052760 (artifact #16151432423), Process lifecycle umbrella #48025053153 and AI docs #48025052792 passed. XY-C1 #48025052587 remained in progress at last poll.
 - MiniUPnP follow-up SHA `24ae4dcc0d96167dfdfefd34eb249b4e36c99923`: PID policy and integrated source-contract workflow #48027740961 PASS; inventory #48027741066 and AI docs #48027740997 PASS; companion 802.1x #48027741059, UDP framing #48027740970, select bounds #48027741108, NFQUEUE #48027740960, NVRAM audit #48027741073 and XY-C1 #48027740953 all PASS. The initial #48027386884 failure was the obsolete output marker, fixed by the follow-up.
 
+- XL2TPD initial head `5486a0f9a2e235f2d8e5c51c033fc6b2ff9bfc25` failed Process inventory #48028817118 because its root tree accidentally pointed at `trunk/user`; corrective root-tree commit `b48a6a2ba828763bc6f24cb9aaa27d728dce92b7` restores the complete repository tree. The restored head's process inventory, umbrella and XL2TPD test/checker need fresh exact-SHA runs.
+
 ## Exact first action for the next GPT
 
-1. Inspect exact-head process-lifecycle Actions for the xl2tpd PID-file fix; verify ASan/UBSan policy tests and the static source-contract checker all pass.
-2. If xl2tpd passes, download the exact-source inventory artifact #16151993650 (source SHA `74a0bf0033d39b0679681ac866d11d75d2c3b01d`) and select the next concrete uncovered defect.
-3. Recheck XY-C1 Firmware Validation #48028002224 for final Build/TRX/artifact status; do not infer target/router validation.
+1. Fetch live main and verify the root contains `.github/workflows`, `scripts/audit_process_lifecycle.py`, `README.md`, `docs`, `toolchain` and `trunk`; confirm the xl2tpd source/header/test/checker survived.
+2. Inspect exact-head Process inventory, process lifecycle umbrella, XL2TPD ASan/UBSan test, static checker, workflow size guard and AI docs. Fix only failures on that SHA.
+3. Recheck XY-C1 #48028002224 for final Build/TRX/artifact status; do not claim firmware or router validation without evidence.
 
 ## Mandatory handoff checkpoint
 

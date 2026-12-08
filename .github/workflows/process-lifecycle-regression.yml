@@ -3787,6 +3787,7 @@ jobs:
           print("procps scan resets argv identity before per-PID early exits: PASS")
           PY
 
+      # Keep the executable-identity regression on the exact restored repository tree.
       - name: Compile and run xl2tpd pidfile identity regression
         run: |
           set -eu
