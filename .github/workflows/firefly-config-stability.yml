@@ -11,6 +11,10 @@ on:
       - "trunk/user/firefly/mt-daapd-svn/src/conf.c"
       - "trunk/user/firefly/mt-daapd-svn/src/conf_value_comment_policy.h"
       - "trunk/user/firefly/mt-daapd-svn/src/tests/conf_value_comment_policy.c"
+      - "trunk/user/firefly/mt-daapd-svn/src/os-unix.c"
+      - "trunk/user/firefly/mt-daapd-svn/src/firefly_pidfile_policy.h"
+      - "trunk/user/firefly/mt-daapd-svn/src/tests/firefly_pidfile_policy.c"
+      - "scripts/check_firefly_pidfile_signal.py"
   pull_request:
     paths:
       - ".github/workflows/firefly-config-stability.yml"
@@ -46,6 +50,16 @@ jobs:
             trunk/user/firefly/mt-daapd-svn/src/tests/conf_value_comment_policy.c \
             -o /tmp/firefly-comment-policy
           ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/firefly-comment-policy
+      - name: Compile and run Firefly pidfile identity and signal policy regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/firefly/mt-daapd-svn/src \
+            trunk/user/firefly/mt-daapd-svn/src/tests/firefly_pidfile_policy.c \
+            -o /tmp/firefly-pidfile-policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/firefly-pidfile-policy
+      - name: Verify Firefly pidfile signal path integration
+        run: python3 scripts/check_firefly_pidfile_signal.py
       - name: Verify transactional credential snapshot and fail-closed publication source
         run: |
           python3 - <<'PY'

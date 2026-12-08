@@ -56,6 +56,7 @@
 #include "conf.h"
 #include "err.h"
 #include "os.h"
+#include "firefly_pidfile_policy.h"
 
 /** You say po-tay-to, I say po-tat-o */
 #ifndef SIGCLD
@@ -218,44 +219,98 @@ extern int os_chown(char *path, char *user) {
  * find the old service pid and send it a SIGTERM
  */
 int os_signal_server(int what) {
-    FILE *pid_fp;
-    int pid;
-    int result = TRUE;
-    int signal = 0;
+    char pidbuf[32];
+    size_t used = 0;
+    ssize_t count;
+    int pid_fd;
+    int signal_number;
+    int identity_status;
+    pid_t pid;
 
-    if(NULL == (pid_fp = fopen(_os_pidfile, "r"))) {
-        DPRINTF(E_LOG,L_MAIN,"fdopen: %s\n",strerror(errno));
+    switch (what) {
+    case S_SCAN:
+        signal_number = SIGUSR1;
+        break;
+    case S_FULL:
+        signal_number = SIGUSR2;
+        break;
+    case S_STOP:
+        signal_number = SIGTERM;
+        break;
+    default:
+        errno = EINVAL;
+        DPRINTF(E_LOG,L_MAIN,"os_signal_server: unsupported action %d\n",what);
         return FALSE;
     }
 
-    if(fscanf(pid_fp,"%d\n",&pid)) {
-        kill(pid,SIGTERM);
-    } else {
-        DPRINTF(E_LOG,L_MAIN,"os_service_kill: can't get pid from pidfile\n");
-        result = FALSE;
+    pid_fd = open(_os_pidfile, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
+    if (pid_fd < 0) {
+        DPRINTF(E_LOG,L_MAIN,"os_signal_server: open pidfile %s failed: %s\n",
+                _os_pidfile,strerror(errno));
+        return FALSE;
     }
 
-    fclose(pid_fp);
-
-    switch(what) {
-    case S_SCAN:
-        signal=SIGUSR1;
-        break;
-    case S_FULL:
-        signal=SIGUSR2;
-        break;
-    case S_STOP:
-        signal=SIGTERM;
-    default:
-        break;
-
+    if (firefly_pidfile_fd_is_safe(pid_fd, geteuid()) != 0) {
+        int saved_errno = errno ? errno : EIO;
+        close(pid_fd);
+        errno = saved_errno;
+        DPRINTF(E_LOG,L_MAIN,"os_signal_server: unsafe pidfile %s: %s\n",
+                _os_pidfile,strerror(errno));
+        return FALSE;
     }
 
-    if(kill(pid,signal)) {
-        perror("kill");
-        result = FALSE;
+    while (used < sizeof(pidbuf) - 1) {
+        count = read(pid_fd, pidbuf + used, sizeof(pidbuf) - 1 - used);
+        if (count < 0) {
+            int saved_errno;
+            if (errno == EINTR)
+                continue;
+            saved_errno = errno ? errno : EIO;
+            close(pid_fd);
+            errno = saved_errno;
+            DPRINTF(E_LOG,L_MAIN,"os_signal_server: read pidfile %s failed: %s\n",
+                    _os_pidfile,strerror(errno));
+            return FALSE;
+        }
+        if (count == 0)
+            break;
+        used += (size_t)count;
     }
-    return result;
+    if (used == sizeof(pidbuf) - 1) {
+        close(pid_fd);
+        errno = EOVERFLOW;
+        DPRINTF(E_LOG,L_MAIN,"os_signal_server: oversized pidfile %s\n",_os_pidfile);
+        return FALSE;
+    }
+    if (close(pid_fd) != 0) {
+        DPRINTF(E_LOG,L_MAIN,"os_signal_server: close pidfile %s failed: %s\n",
+                _os_pidfile,strerror(errno));
+        return FALSE;
+    }
+
+    if (firefly_pidfile_parse_pid(pidbuf, used, &pid) != 0) {
+        DPRINTF(E_LOG,L_MAIN,"os_signal_server: malformed pidfile %s: %s\n",
+                _os_pidfile,strerror(errno));
+        return FALSE;
+    }
+
+    identity_status = firefly_pidfile_owner_matches(pid, getpid(), "/proc");
+    if (identity_status != 1) {
+        if (identity_status == 0)
+            errno = ESRCH;
+        else if (errno == 0)
+            errno = EIO;
+        DPRINTF(E_LOG,L_MAIN,"os_signal_server: pidfile %s does not identify a live mt-daapd process: %s\n",
+                _os_pidfile,strerror(errno));
+        return FALSE;
+    }
+
+    if (kill(pid, signal_number) != 0) {
+        DPRINTF(E_LOG,L_MAIN,"os_signal_server: signal %d to pid %ld failed: %s\n",
+                signal_number,(long)pid,strerror(errno));
+        return FALSE;
+    }
+    return TRUE;
 }
 
 

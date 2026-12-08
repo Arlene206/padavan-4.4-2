@@ -1,0 +1,56 @@
+#!/usr/bin/env python3
+"""Check Firefly's pidfile-to-signal path is bounded and identity checked."""
+
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SOURCE = (ROOT / "trunk/user/firefly/mt-daapd-svn/src/os-unix.c").read_text()
+POLICY = (ROOT / "trunk/user/firefly/mt-daapd-svn/src/firefly_pidfile_policy.h").read_text()
+TEST = (ROOT / "trunk/user/firefly/mt-daapd-svn/src/tests/firefly_pidfile_policy.c").read_text()
+
+
+def body(text: str, signature: str) -> str:
+    start = text.index(signature)
+    opening = text.index("{", start + len(signature))
+    depth = 0
+    for pos in range(opening, len(text)):
+        if text[pos] == "{":
+            depth += 1
+        elif text[pos] == "}":
+            depth -= 1
+            if depth == 0:
+                return text[opening + 1:pos]
+    raise AssertionError(f"unterminated function: {signature}")
+
+
+signal = body(SOURCE, "int os_signal_server(int what)")
+assert '#include "firefly_pidfile_policy.h"' in SOURCE
+assert "case S_SCAN:" in signal and "signal_number = SIGUSR1;" in signal
+assert "case S_FULL:" in signal and "signal_number = SIGUSR2;" in signal
+assert "case S_STOP:" in signal and "signal_number = SIGTERM;" in signal
+assert signal.index("switch (what)") < signal.index("open(_os_pidfile")
+assert "O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC" in signal
+assert "firefly_pidfile_fd_is_safe(pid_fd, geteuid())" in signal
+assert "while (used < sizeof(pidbuf) - 1)" in signal
+assert "errno == EINTR" in signal
+assert "firefly_pidfile_parse_pid(pidbuf, used, &pid)" in signal
+assert 'firefly_pidfile_owner_matches(pid, getpid(), "/proc")' in signal
+assert signal.count("kill(pid, signal_number)") == 1
+assert "kill(pid,SIGTERM)" not in signal
+assert "fscanf(" not in signal
+assert "return FALSE;" in signal and "return TRUE;" in signal
+
+assert "firefly_pidfile_parse_pid(" in POLICY
+assert "firefly_pidfile_fd_is_safe(" in POLICY
+assert "firefly_pidfile_process_executable_matches(" in POLICY
+assert "self_status.st_dev == process_status.st_dev" in POLICY
+assert "self_status.st_ino == process_status.st_ino" in POLICY
+
+for test_name in ("test_pid_parser", "test_pidfile_descriptor_policy",
+                  "test_live_owner_executable_identity"):
+    assert test_name in TEST
+assert "firefly_pidfile_parse_pid(embedded_newline" in TEST
+assert "firefly_pidfile_fd_is_safe(linked_fd, geteuid()) == -1" in TEST
+assert "firefly_pidfile_owner_matches(4242, getpid(), proc_root) == 1" in TEST
+
+print("Firefly pidfile signal path is strict, single-signal and executable-identity checked: PASS")
