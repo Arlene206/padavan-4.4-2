@@ -238,7 +238,7 @@ require("errno != ENOENT && errno != ESRCH" in fuser_scan,
         "fuser must distinguish vanished procfs entries from permission/I/O failures")
 fuser_pid_case = fuser_scan[fuser_scan.index("case PROC_DIR:"):
                             fuser_scan.index("case PROC_DIR_LINKS:")]
-require("remember_pid(pid);" in fuser_pid_case and
+require("remember_pid(pid, start_time);" in fuser_pid_case and
         "kill(" not in fuser_pid_case and "printf(" not in fuser_pid_case,
         "fuser must stage matches without signalling or printing during traversal")
 fuser_main = body(FUSER, "int fuser_main(")
