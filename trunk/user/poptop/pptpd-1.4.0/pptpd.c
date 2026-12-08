@@ -463,6 +463,16 @@ int main(int argc, char **argv)
                 int saved_errno = errno ? errno : EIO;
                 syslog(LOG_ERR, "PPTPD: refusing to serve without a valid pidfile (%s): %s",
                        pid_file ? pid_file : "(null)", strerror(saved_errno));
+#ifdef BCRELAY
+                if (pptpd_cleanup_child_after_pidfile_failure(
+                            bcrelayfork, kill) != 0) {
+                        int cleanup_errno = errno ? errno : EIO;
+                        syslog(LOG_WARNING,
+                               "CTRL: Failed to stop BCrelay after pidfile failure: %s",
+                               strerror(cleanup_errno));
+                }
+#endif
+                errno = saved_errno;
                 return 1;
         }
 

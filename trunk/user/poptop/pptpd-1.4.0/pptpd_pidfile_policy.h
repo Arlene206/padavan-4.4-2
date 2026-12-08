@@ -2,6 +2,7 @@
 #define PPTPD_PIDFILE_POLICY_H
 
 #include <errno.h>
+#include <signal.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <sys/stat.h>
@@ -12,6 +13,33 @@
 
 typedef int (*pptpd_ftruncate_fn)(int, off_t);
 typedef ssize_t (*pptpd_write_fn)(int, const void *, size_t);
+typedef int (*pptpd_kill_fn)(pid_t, int);
+
+/*
+ * PID-file publication is part of daemon startup. If it fails after a
+ * companion BCRELAY was started, terminate that child before returning.
+ * ESRCH means it exited on its own and is therefore already cleaned up.
+ */
+static inline int
+pptpd_cleanup_child_after_pidfile_failure(pid_t child_pid,
+                                          pptpd_kill_fn kill_fn)
+{
+    if (child_pid <= 0)
+        return 0;
+    if (kill_fn == NULL) {
+        errno = EINVAL;
+        return -1;
+    }
+    if (kill_fn(child_pid, SIGTERM) == 0)
+        return 0;
+    if (errno == ESRCH) {
+        errno = 0;
+        return 0;
+    }
+    if (errno == 0)
+        errno = EIO;
+    return -1;
+}
 
 static inline int
 pptpd_pidfile_fd_is_safe_with_stat(int fd, uid_t owner, struct stat *st)

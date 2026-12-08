@@ -19,6 +19,14 @@ daemon_error = main[daemon_start:daemon_end]
 assert 'syslog_perror("daemon")' in daemon_error and "return 1;" in daemon_error
 assert main.index("if (log_pid(pid_file) != 0)") < main.index("pptp_manager(argc, argv)")
 assert "return 1;" in main[main.index("if (log_pid(pid_file) != 0)"):main.index("pptp_manager(argc, argv)")]
+pidfile_failure_start = main.index("if (log_pid(pid_file) != 0)")
+pidfile_failure_end = main.index("pptp_manager(argc, argv)", pidfile_failure_start)
+pidfile_failure = main[pidfile_failure_start:pidfile_failure_end]
+assert "pptpd_cleanup_child_after_pidfile_failure" in pidfile_failure
+assert "bcrelayfork, kill" in pidfile_failure
+assert pidfile_failure.index("pptpd_cleanup_child_after_pidfile_failure") < pidfile_failure.index("errno = saved_errno;") < pidfile_failure.index("return 1;")
+assert "pptpd_cleanup_child_after_pidfile_failure" in HDR
+assert "kill_fn(child_pid, SIGTERM)" in HDR and "errno == ESRCH" in HDR
 
 assert "O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC" in writer
 assert "pptpd_pidfile_fd_is_safe_with_stat(fd, geteuid()," in writer
@@ -36,6 +44,7 @@ assert "st.st_nlink != 1" in HDR and "S_IWGRP | S_IWOTH" in HDR
 assert "if (n == 0" in HDR and "errno == EINTR" in HDR
 for test in ("test_fd_policy", "test_partial_and_interrupted_writes",
              "test_bounded_eintr_and_truncate_failure",
-             "test_partial_write_cleanup", "test_cleanup_rejects_replaced_target"):
+             "test_partial_write_cleanup", "test_cleanup_rejects_replaced_target",
+             "test_child_cleanup_policy"):
     assert test in TEST
 print("PoPToP daemon and pidfile fail-closed source contract: PASS")

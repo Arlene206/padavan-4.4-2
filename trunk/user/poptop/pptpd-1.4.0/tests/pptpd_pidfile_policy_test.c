@@ -6,6 +6,64 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
+struct child_kill_state {
+    pid_t pid;
+    int signal_number;
+    unsigned int calls;
+    int result;
+    int error;
+};
+static struct child_kill_state child_kill;
+
+static int fake_child_kill(pid_t pid, int signal_number)
+{
+    child_kill.pid = pid;
+    child_kill.signal_number = signal_number;
+    ++child_kill.calls;
+    if (child_kill.result != 0)
+        errno = child_kill.error;
+    return child_kill.result;
+}
+
+static void test_child_cleanup_policy(void)
+{
+    memset(&child_kill, 0, sizeof(child_kill));
+    errno = EBUSY;
+    assert(pptpd_cleanup_child_after_pidfile_failure(0,
+                                                       fake_child_kill) == 0);
+    assert(child_kill.calls == 0);
+    assert(errno == EBUSY);
+
+    child_kill.result = 0;
+    assert(pptpd_cleanup_child_after_pidfile_failure(4321,
+                                                       fake_child_kill) == 0);
+    assert(child_kill.calls == 1);
+    assert(child_kill.pid == 4321);
+    assert(child_kill.signal_number == SIGTERM);
+
+    memset(&child_kill, 0, sizeof(child_kill));
+    child_kill.result = -1;
+    child_kill.error = ESRCH;
+    errno = 0;
+    assert(pptpd_cleanup_child_after_pidfile_failure(4321,
+                                                       fake_child_kill) == 0);
+    assert(child_kill.calls == 1);
+    assert(errno == 0);
+
+    memset(&child_kill, 0, sizeof(child_kill));
+    child_kill.result = -1;
+    child_kill.error = EPERM;
+    errno = 0;
+    assert(pptpd_cleanup_child_after_pidfile_failure(4321,
+                                                       fake_child_kill) == -1);
+    assert(child_kill.calls == 1);
+    assert(errno == EPERM);
+
+    errno = 0;
+    assert(pptpd_cleanup_child_after_pidfile_failure(4321, NULL) == -1);
+    assert(errno == EINVAL);
+}
+
 #include "../pptpd_pidfile_policy.h"
 
 struct writer_state {
@@ -196,6 +254,7 @@ static void test_bounded_eintr_and_truncate_failure(void)
 
 int main(void)
 {
+    test_child_cleanup_policy();
     test_fd_policy();
     test_partial_and_interrupted_writes();
     test_bounded_eintr_and_truncate_failure();

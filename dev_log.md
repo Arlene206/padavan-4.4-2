@@ -1,3 +1,13 @@
+## 2026-12-08 — Stop BCRELAY when PPTPD PID-file startup fails
+
+- Base main: `b4103a5d579ef032b6c3748914fe93e573e155a1`; resulting commit: THIS COMMIT.
+- PPTPD launches optional BCRELAY before publishing its PID file. If `log_pid()` fails, startup returned immediately and bypassed the normal BCRELAY termination after `pptp_manager()`, leaving a helper process behind.
+- Added an injectable cleanup policy that sends SIGTERM to a positive child PID, treats ESRCH as already stopped, and reports other failures. The startup failure path logs cleanup errors but restores the original PID-file errno before returning.
+- Added GNU89 callback tests for no child, SIGTERM success, ESRCH and EPERM, plus a source contract requiring cleanup inside the pidfile failure branch.
+- Current base `b4103a5`: exact-head BusyBox, inventory, AI docs and companion checks were still running at inspection. No L3/L4 claim.
+
+---
+
 ## 2026-12-08 — Restore PID policy include-guard regression and mode assertion
 
 - Base main: `f26f2af3e0841216ddf08a8a1c7083dfd165e8c0`; resulting commit: THIS COMMIT.
