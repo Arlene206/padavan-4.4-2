@@ -437,10 +437,8 @@ require('aliddns_expected_uid="$(id -u 2>/dev/null)" || return 2' in keeper_pid_
         'aliddns_process_separator_bytes="$(LC_ALL=C tr -cd ' in keeper_pid_matches and
         'aliddns_process_separator="$(printf ' in keeper_pid_matches and
         'aliddns_process_args="$(LC_ALL=C tr ' in keeper_pid_matches and
-        ('[ -n "$aliddns_process_args" ] || {\n'
-         '\taliddns_keeper_nonmatch_status "$aliddns_pid" "$aliddns_proc_root" "$aliddns_actual_uid" "$aliddns_start_time_before"\n'
-         '\treturn $?\n'
-         '\t}' in keeper_pid_matches) and
+        '[ -n "$aliddns_process_args" ] || {' in keeper_pid_matches and
+        'aliddns_keeper_nonmatch_status "$aliddns_pid" "$aliddns_proc_root" "$aliddns_actual_uid" "$aliddns_start_time_before"' in keeper_pid_matches and
         'case "$aliddns_process_args" in' in keeper_pid_matches and
         '$aliddns_process_separator$scriptfilepath' in keeper_pid_matches and
         'keep$aliddns_process_separator") return 0 ;;' in keeper_pid_matches and
@@ -455,6 +453,13 @@ require('aliddns_expected_uid="$(id -u 2>/dev/null)" || return 2' in keeper_pid_
         'aliddns_nonmatch_final_start_time="$(aliddns_keeper_read_start_time' in keeper_nonmatch_status and
         '[ "$aliddns_nonmatch_final_start_time" = "$aliddns_nonmatch_start_time" ] || return 2' in keeper_nonmatch_status,
         "keeper identity must bind exact NUL-delimited argv and revalidate PID generation before accepting malformed bytes as a non-match")
+empty_cmdline_guard = keeper_pid_matches.index('[ -n "$aliddns_process_args" ] || {')
+empty_cmdline_revalidate = keeper_pid_matches.index(
+    'aliddns_keeper_nonmatch_status "$aliddns_pid" "$aliddns_proc_root" "$aliddns_actual_uid" "$aliddns_start_time_before"',
+    empty_cmdline_guard)
+empty_cmdline_return = keeper_pid_matches.index("return $?", empty_cmdline_revalidate)
+require(empty_cmdline_guard < empty_cmdline_revalidate < empty_cmdline_return,
+        "empty cmdline must revalidate the same PID generation before returning NON-MATCH")
 require('for aliddns_cmdline_file in "$aliddns_proc_root"/[0-9]*/cmdline' in find_keeper_pids and
         'aliddns_keeper_pid_matches "$aliddns_pid" "$aliddns_proc_root"' in find_keeper_pids and
         'ALIDDNS_KEEPER_PIDS' in find_keeper_pids and

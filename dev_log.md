@@ -1,3 +1,11 @@
+## 2026-12-07 — Make AliDDNS empty-cmdline source contract semantic
+
+- Exact API transport run #47962066778 passed shell, CA and HMAC regressions but its source contract still failed: the first checker correction compared a multiline block without preserving the function body's leading tab indentation.
+- Replaced that brittle literal block comparison with explicit checks for the empty-cmdline guard, stable-generation helper call and a following `return $?` in source order. This retains the invariant without depending on incidental whitespace.
+- XY-C1 #47961420683 for source `28338e5b2a183472e70513b6809c773ed7d69ad6` was still in Build XY-C1 at the last poll; L3 remains pending.
+
+---
+
 ## 2026-12-07 — Align AliDDNS keeper source contract with malformed-argv revalidation
 
 - Concurrent source commit `28338e5b2a183472e70513b6809c773ed7d69ad6` hardened malformed/empty keeper cmdline handling: malformed samples are no longer treated as definite non-matches until UID and procfs start-time confirm the same PID generation. A regression injects PID reuse during malformed-byte sampling.
