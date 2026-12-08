@@ -1027,7 +1027,7 @@ static int signal_mdevs(unsigned my_pid)
 	};
 	procps_status_t *p = NULL;
 	struct mdev_pid_candidate *pending = xzalloc(sizeof(*pending));
-	unsigned int pending_count = 0;
+	unsigned int pending_count = 0, verified_count = 0;
 	unsigned int i;
 	int signal_error = 0;
 
@@ -1052,11 +1052,35 @@ static int signal_mdevs(unsigned my_pid)
 		return -1;
 	}
 
+	/*
+	 * Preflight every staged peer before the first notification. A later
+	 * unreadable or changed candidate must not leave a partial SIGCHLD pass.
+	 */
 	for (i = 0; i < pending_count; i++) {
 		int identity_status = procps_pid_argv0_matches(
 			pending[i].pid, pending[i].start_time, "mdev");
 
 		/* The old task exited, changed generation or no longer runs mdev. */
+		if (identity_status == 0)
+			continue;
+		if (identity_status < 0) {
+			signal_error = errno ? errno : EIO;
+			break;
+		}
+		pending[verified_count++] = pending[i];
+	}
+	if (signal_error != 0) {
+		free(pending);
+		errno = signal_error;
+		return -1;
+	}
+	pending_count = verified_count;
+
+	/* Revalidate the exact argv[0] predicate immediately before each signal. */
+	for (i = 0; i < pending_count; i++) {
+		int identity_status = procps_pid_argv0_matches(
+			pending[i].pid, pending[i].start_time, "mdev");
+
 		if (identity_status == 0)
 			continue;
 		if (identity_status < 0) {

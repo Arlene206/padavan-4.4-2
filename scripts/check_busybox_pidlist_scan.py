@@ -503,13 +503,18 @@ mdev_scan = signal_mdevs.index("while ((p = procps_scan(")
 mdev_stage = signal_mdevs.index("pending[pending_count].pid = p->pid", mdev_scan)
 mdev_stage_time = signal_mdevs.index("pending[pending_count].start_time = p->start_time", mdev_stage)
 mdev_scan_error = signal_mdevs.index("if (errno != 0)", mdev_stage_time)
-mdev_signal_loop = signal_mdevs.index("for (i = 0; i < pending_count; i++)", mdev_scan_error)
-mdev_identity = signal_mdevs.index("procps_pid_argv0_matches(", mdev_signal_loop)
-mdev_kill = signal_mdevs.index("kill(pending[i].pid, SIGCHLD)", mdev_identity)
+mdev_preflight = signal_mdevs.index("/*\n\t * Preflight every staged peer", mdev_scan_error)
+mdev_preflight_loop = signal_mdevs.index("for (i = 0; i < pending_count; i++)", mdev_preflight)
+mdev_preflight_identity = signal_mdevs.index("procps_pid_argv0_matches(", mdev_preflight_loop)
+mdev_abort = signal_mdevs.index("if (signal_error != 0)", mdev_preflight_identity)
+mdev_signal_loop = signal_mdevs.index("/* Revalidate the exact argv[0] predicate immediately before each signal. */", mdev_abort)
+mdev_signal_identity = signal_mdevs.index("procps_pid_argv0_matches(", mdev_signal_loop)
+mdev_kill = signal_mdevs.index("kill(pending[i].pid, SIGCHLD)", mdev_signal_identity)
 argv0_recheck = body(FIND_PID, "int FAST_FUNC procps_pid_argv0_matches(")
 require("PSSCAN_ARGV0|PSSCAN_START_TIME" in signal_mdevs and
         mdev_scan < mdev_stage < mdev_stage_time < mdev_scan_error <
-        mdev_signal_loop < mdev_identity < mdev_kill and
+        mdev_preflight < mdev_preflight_loop < mdev_preflight_identity < mdev_abort <
+        mdev_signal_loop < mdev_signal_identity < mdev_kill and
         'pending[i].start_time, "mdev"' in signal_mdevs and
         "procps_pid_generation_is_current(" not in signal_mdevs and
         "kill_error != ESRCH" in signal_mdevs and
