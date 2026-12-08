@@ -1,3 +1,11 @@
+## 2026-12-08 — Rebuild SQM serialized-lifecycle regression fixture
+
+- Parent main: `9a1ff96bcc8be50bd4f75910fc6ff1e0c1a56761`; path: `trunk/user/sqm-qos/tests/run_lifecycle.sh`.
+- Exact SQM lifecycle run #47965446132 on that parent passed the shell syntax gate and `run_status.sh`, then failed inside `run_lifecycle.sh`: malformed duplicated test fragments yielded `grep: Unmatched [` and an empty event count (`Illegal number`). Rebuilt the test as one ordered sequence and replaced fragile regex counting with exact-line `awk` helpers. Coverage includes symlink lock rejection, normal/duplicate/scoped startup, invalid requested/configured interfaces, start/stop lock contention, restart order, failed-stop rollback, and read-only status while locked.
+- Local `sh -n /tmp/run_lifecycle.sh`: PASS. Full integration is pending exact-head Actions; no production source changed. On parent `9a1ff96`, AI handoff #47965446190, Process lifecycle inventory #47965446291, Process inventory/lifecycle #47965446172, and XY-C1 host validation #47965446158 passed; XY-C1 Build/TRX/artifact were skipped for test-only changes. SQM production source `1a3ba04` retains L3 Build/TRX/artifact PASS #47962816664; L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-08 — Rebuild malformed SQM stop test tail
 
 - Base main SHA: `8d97dc7b6ffff72b07f5dd170741a77c24955712`; result: THIS COMMIT. Path: `trunk/user/sqm-qos/tests/stop_status.sh`.

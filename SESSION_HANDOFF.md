@@ -1,11 +1,10 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Main before the latest SQM test-syntax repair: `8d97dc7b6ffff72b07f5dd170741a77c24955712`. Exact SQM lifecycle run #47965186967 failed `sh -n` at stop_status.sh line 162: inspection found a residual split grep quote and duplicated traversal-test tail despite the previous fixture rewrite. This commit reconstructs the entire IFACE/SCRIPT negative-test suffix and drops the malformed duplicate tail. AI handoff docs #47965186866 passed on 8d97dc; Process inventory #47965186974 was still running at last poll. No production code changed. SQM production baseline `1a3ba04` retains L3 PASS #47962816664 (Build, TRX, artifact); physical-router L4 NOT VERIFIED.
+- Main before the SQM lifecycle regression harness repair: `9a1ff96bcc8be50bd4f75910fc6ff1e0c1a56761`. Exact SQM lifecycle push run #47965446132 passed shell syntax and `run_status.sh`, then failed in `run_lifecycle.sh`: a mangled grep expression produced `grep: Unmatched [` and the resulting empty count caused `[: Illegal number`. The replacement test rebuilds the sequence cleanly and uses exact-line `awk` event counting. It covers lock-symlink rejection, normal/duplicate/scoped start, invalid requested/configured interfaces, lock contention, restart ordering and failed-stop rollback, and read-only status under a held lock. No production source changed.
+- Exact validation on parent `9a1ff96`: AI handoff #47965446190 PASS; Process lifecycle inventory #47965446291 PASS; Process inventory/lifecycle #47965446172 PASS; XY-C1 #47965446158 PASS on host validation, with firmware Build/TRX/artifact correctly skipped for a test-only change. SQM production source `1a3ba04` retains L3 Build/TRX/artifact PASS #47962816664; physical-router L4 NOT VERIFIED.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Do not modify it. Legacy PR #1 remains closed and unmerged.
 - Develop on `main` only. Create every blob and one complete Git tree before one commit; update the ref with `force:false` and an exact `expected_sha`. Concurrent sessions may move main, so refresh before every write.
-- This continuation used GitHub Git/Actions APIs and a local GNU89/ASan/UBSan build of the standalone USB modeswitch argument-policy regression. The full usb_modeswitch binary and MIPS firmware were not built; no physical router was tested.
-
 ## Active task
 
 ### Completed source slices and their exact validation
@@ -71,10 +70,9 @@ Other exact-SHA checks on `8328f8a5c234a4c4da9bea37281ede54ae34821f`: workflow f
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head push Actions after the SQM test-syntax repair. Confirm the complete SQM lifecycle workflow passes shell syntax and all functional regressions, especially the valid state-marker cleanup test and both invalid IFACE/SCRIPT no-shaper/no-source tests. Also confirm Process inventory SQM run.sh state/idempotent-stop regression passes. Diagnose the first causal log if not.
-2. Confirm Process inventory/lifecycle and XY-C1 host checks for the current SHA. A target firmware rebuild is not required for this test-only repair; production source baseline `1a3ba04` already has exact L3 Build/TRX/artifact PASS in #47962816664. Confirm AI handoff docs #47965186866 passed on parent 8d97dc and the new current-head docs run passes.
-3. Once gates are green, continue the next distinct P1 stability item in the roadmap (network/wireless/router-state consistency or a caller-backed service lifecycle failure). Avoid redoing completed SQM/identity/storage slices. Frozen backup unchanged; physical-router L4 NOT VERIFIED.
-
+1. Inspect exact-head push Actions for this SQM lifecycle harness repair. Confirm the shell syntax gate, state/status suite, serialized lifecycle suite, startup rollback, stop cleanup, state quoting and normal-boot checks all execute and pass. Inspect the first causal log if any fail; parent #47965446132 failed inside the test fixture after syntax and `run_status.sh` had passed.
+2. Confirm Process inventory/lifecycle, Process lifecycle inventory, AI handoff docs and XY-C1 host validation on the resulting main SHA. This is a test-only correction, so XY-C1 should take the host-only path; do not describe skipped Build/TRX/artifact steps as L3. Production SQM source `1a3ba04` already has L3 evidence in #47962816664.
+3. Once the SQM and Process gates are green, continue the next distinct P1 stability item in the roadmap (network/wireless/router-state consistency or a caller-backed service lifecycle failure). Do not repeat completed SQM/identity/storage slices. Keep the frozen backup unchanged and physical-router L4 NOT VERIFIED.
 
 # Cross-session execution mandate
 
