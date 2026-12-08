@@ -1,3 +1,12 @@
+## 2026-12-08 — Correct PPTPD PID-file integration checker
+
+- Base main: `0deae757b8857d48f4c73ff62eca80ef924eed64`; resulting commit: THIS COMMIT.
+- Exact-head PPTPD #48064498174 passed the GNU89/ASan/UBSan policy regression, then failed only because the Python checker still expected the replaced `pptpd_pidfile_fd_is_safe(fd, geteuid())` production call.
+- Updated the source contract to require the stat-returning safety helper used by rollback. No production C or test change.
+- Process inventory #48064498175 and AI docs/companion checks passed; XY-C1/HTTPD/NVRAM were pending. No L3/L4 claim.
+
+---
+
 ## 2026-12-08 — Roll back incomplete PPTPD PID-file publication
 
 - Base main: `42959ef8be48599aa5a4388d219d50f383960b8c`; resulting commit: THIS COMMIT.

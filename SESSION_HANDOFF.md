@@ -2,19 +2,18 @@
 
 ## Current repository state
 
-- Main at start of this slice: `42959ef8be48599aa5a4388d219d50f383960b8c`. BusyBox start-stop-daemon now rejects final-component symlinks, opens special files nonblocking on both PID-file read/write paths, and validates start-only arguments before daemonizing.
-- Exact-head BusyBox host regression #48063206903, Process inventory #48063207017, and AI handoff contract #48063206870 passed on `42959ef`. XY-C1 #48063207075 was still in the firmware build step; TRX/artifact steps remained pending. NVRAM #48063206906 and USB #48063207042 were in progress at last inspection.
+- Main at start of this slice: `0deae757b8857d48f4c73ff62eca80ef924eed64`. PPTPD PID-file write failures now roll back only the same opened inode; truncation state is explicit and close/write errors retain their primary errno.
+- Exact-head PPTPD workflow #48064498174 passed the GNU89/ASan/UBSan policy regression and failed only the Python integration checker: it still expected the old `pptpd_pidfile_fd_is_safe(fd, geteuid())` call after production was switched to the stat-returning variant. Process inventory #48064498175, AI docs #48064498040, PoPToP control-signal #48064498139, 802.1x #48064498021, MiniUPnP select/UDP/NFQUEUE #48064498033/#48064498051/#48064498082 passed. XY-C1 #48064498149, HTTPD #48064498048 and NVRAM #48064498190 were still running at last inspection.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807` and must not be modified. Develop on `main` only.
 - No firmware L3 or physical-router L4 validation is claimed.
 
 ## Active task
 
-Make PPTPD PID-file publication rollback-safe.
+Correct the PPTPD PID-file checker after the stat-returning descriptor API change.
 
-- `pptpd_pidfile_write_record_with()` truncates the opened file before writing. If an injected/real write error occurs after partial progress, `log_pid()` closes the descriptor and exits but leaves the incomplete PID file in place. A close error after successful publication also leaves a PID file while startup fails.
-- Capture the validated descriptor's device/inode, expose whether truncation succeeded, and remove the path only when `lstat()` still identifies that same regular file. Preserve the original write/close errno and refuse to unlink a replacement path/symlink.
-- Add deterministic GNU89 tests for partial-write rollback, no cleanup after truncate failure, and path-replacement protection; extend the source integration checker.
-- First next action: inspect exact-head PPTPD PID-file, BusyBox/Process inventory, AI docs and XY-C1 Actions; fix failures before another PID-file slice. Do not claim L3/L4 without exact build/artifact evidence.
+- The production path now calls `pptpd_pidfile_fd_is_safe_with_stat(fd, geteuid(), &pidfile_stat)` so rollback can compare the opened descriptor's device/inode after a write or close failure.
+- The old checker retained a stale literal matcher for `pptpd_pidfile_fd_is_safe(fd, geteuid())`; host policy tests passed, and the failure was deterministic checker integration only.
+- Update the matcher, then inspect the exact-head PPTPD policy and integration checks. Do not claim L3/L4 without exact build/artifact evidence.
 
 
 Completed source slices:

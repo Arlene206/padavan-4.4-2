@@ -21,7 +21,7 @@ assert main.index("if (log_pid(pid_file) != 0)") < main.index("pptp_manager(argc
 assert "return 1;" in main[main.index("if (log_pid(pid_file) != 0)"):main.index("pptp_manager(argc, argv)")]
 
 assert "O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC" in writer
-assert "pptpd_pidfile_fd_is_safe(fd, geteuid())" in writer
+assert "pptpd_pidfile_fd_is_safe_with_stat(fd, geteuid()," in writer
 assert "pptpd_pidfile_fd_is_safe_with_stat" in writer
 assert "pptpd_pidfile_write_record_with_state" in writer
 assert "if (did_truncate)" in writer
