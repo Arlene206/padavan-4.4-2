@@ -2,26 +2,28 @@
 
 ## Current repository state
 
-- Main before Firefly dependency-matrix completion: 31d1f1b1ac3bf170a448d6f3e9d103042a8159fe. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains immutable.
-- SQLite cross-configure fix 9a3a09a4693a274e1793977654e4225401a58dfe removes only unsupported `--target`; its standalone GNU make regression is part of XY-C1 validation.
-- Commit 31d1f1b1ac3bf170a448d6f3e9d103042a8159fe includes SQLite in Firefly dependency detection. Exact XY-C1 #48153975551 passed the SQLite argument test, firmware-input test and detector step, then entered Build XY-C1 (still in progress at last poll).
-- Firefly package configure audit confirms its current enabled external production dependencies: libav/FFmpeg, libflac, libiconv, libid3tag, libsqlite and zlib. `--enable-mdns` uses the POSIX backend by default; Avahi isn't enabled.
-- This slice adds libflac, libiconv, libid3tag and libz to both detector and workflow path filter, with table-driven regression coverage.
-- Earlier Firefly PID rollback, post-write PID path validation and pre-signal path fence host workflows passed on their exact SHAs. L4 hardware remains NOT VERIFIED.
+- Main parent for this procps record-reader correction: e35e1b09223b19e2eb2a09a971e4503bad177b5a. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains immutable.
+- SQLite's unsupported `--target` fix is in 9a3a09a; 31d1f1b added SQLite to Firefly dependency detection; e35e1b completes the enabled Firefly library dependency matrix for libflac, libiconv, libid3tag and libz.
+- Exact-head XY-C1 #48154773566 and Process inventory #48154773788 were in progress at last poll. AI handoff #48154773638, workflow-size guard #48154773888, MiniUPnP select #48154773757, NFQUEUE #48154773835 and 802.1x #48154773727 were PASS; HTTPD #48154773692 and MiniUPnP UDP #48154774019 were still running.
+- The prior Firefly-enabled XY-C1 run #48153975551 on 31d1f1b had passed all pre-build tests and was in Build XY-C1. Continue checking whether the SQLite and Firefly link path passes through mt-daapd.
+- Physical-router L4 remains NOT VERIFIED.
 
-## Active task — Verify Firefly dependency-triggered MIPS build
+## Active task — Read complete BusyBox procfs stat and argv records
 
-- Base main: 31d1f1b1ac3bf170a448d6f3e9d103042a8159fe; resulting checkpoint: THIS COMMIT.
-- Both `has_firefly_package_changes()` and the XY-C1 `paths` filter now cover Firefly production sources and their optional production libraries: `trunk/libs/libav/`, `libflac/`, `libiconv/`, `libid3tag/`, `libsqlite/`, and `libz/`.
-- The regression requires each library Makefile to remain a firmware input, set the Firefly variant flag and match its workflow trigger. This prevents dependency-only changes from building an image with `CONFIG_FIRMWARE_INCLUDE_FIREFLY=n`.
-- Next: inspect exact-head CI for THIS COMMIT, while monitoring Firefly-enabled XY-C1 #48153975551. Confirm SQLite configure succeeds, mt-daapd's enabled library checks/linking pass, and Build/TRX/artifact all succeed on the same SHA before recording L3.
-- L4 physical-router test remains NOT VERIFIED.
+- Base main: e35e1b09223b19e2eb2a09a971e4503bad177b5a; resulting checkpoint: THIS COMMIT.
+- Confirmed issue: `libbb/procps.c:read_to_buf()` made exactly one read capped at `PROCPS_BUFSIZE-1` bytes (1023). For `/proc/PID/cmdline`, a fragmented or longer record could be consumed as an incomplete prefix. `PSSCAN_ARGVN` copied that prefix, and `find_pid_by_name()` could compare it as a complete argv identity.
+- Stat reads now accumulate short fragments and use a one-byte overflow probe. Cmdline reads grow geometrically up to `UINT16_MAX`, matching the existing `procps_status_t.argv_len` field; larger records fail with `EOVERFLOW`.
+- Existing BusyBox procps workflow compiles and runs `procps_io_policy.c` with GNU89, `-Werror`, ASan and UBSan and watches all modified paths. New scripted regressions cover interrupted/fragmented reads, exact-capacity EOF, overflow rejection and read-error preservation.
+- Next: inspect exact-head BusyBox procps Actions for THIS COMMIT, including the host C regression and `check_busybox_pidlist_scan.py`; inspect Process inventory and XY-C1 Actions for Build/TRX/artifact status. Fix any first causal failure before opening a new task.
+- No local firmware build claimed. L3 requires Build, TRX verification and artifact upload PASS on one source SHA. Physical-router L4 NOT VERIFIED.
 
 ## Verification boundary
 
-- 31d1f1b1ac3bf170a448d6f3e9d103042a8159fe: SQLite configure test PASS, XY-C1 detector test PASS, detector step PASS, Firefly-enabled Build XY-C1 PENDING.
-- This dependency matrix change: exact-head Actions pending at commit creation; no L3 claim.
-- L4 NOT VERIFIED.
+- e35e1b09223b19e2eb2a09a971e4503bad177b5a: Process inventory #48154773788 and XY-C1 #48154773566 in progress at last poll; AI docs, workflow-size guard, MiniUPnP select/NFQUEUE, 802.1x PASS; HTTPD and MiniUPnP UDP still in progress.
+- 31d1f1b1ac3bf170a448d6f3e9d103042a8159fe: SQLite configure test, firmware-input regression, detector step PASS; Firefly-enabled XY-C1 #48153975551 was in Build XY-C1 at last poll.
+- 9a3a09a4693a274e1793977654e4225401a58dfe: SQLite configure argument regression and input detector checks passed; older XY-C1 run is superseded by Firefly-enabled dependency builds.
+- THIS COMMIT's host regression, checker, process inventory and target build are PENDING at commit creation. No L3/L4 claim.
+
 ## Current BusyBox pkill generation-fence checker correction
 
 - Base main: `e021038b9b8281c49051195c0b8b4f0dbd1fb962`; resulting checkpoint: THIS COMMIT.

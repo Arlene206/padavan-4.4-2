@@ -5,6 +5,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <stddef.h>
+#include <stdlib.h>
 #include <sys/types.h>
 #include <unistd.h>
 
@@ -121,6 +122,144 @@ procps_read_with_retry_cb(int fd, void *buffer, size_t length,
 			return -1;
 		++interruptions;
 	}
+}
+
+/*
+ * Read one complete bounded procfs record into a caller-owned fixed buffer.
+ * Short reads are accumulated; a full buffer is followed by a one-byte probe
+ * so a truncated prefix is never mistaken for a complete stat record.
+ */
+static inline int
+procps_read_bounded_record_with(int fd, char *buffer, size_t capacity,
+                                size_t *length,
+                                procps_read_callback_t callback,
+                                void *context)
+{
+	size_t used = 0;
+
+	if (!buffer || capacity < 2U || !length || !callback) {
+		errno = EINVAL;
+		return -1;
+	}
+	while (used < capacity - 1U) {
+		ssize_t count = procps_read_with_retry_cb(
+			fd, buffer + used, capacity - 1U - used,
+			callback, context);
+
+		if (count < 0)
+			return -1;
+		if (count == 0)
+			break;
+		if ((size_t)count > capacity - 1U - used) {
+			errno = EIO;
+			return -1;
+		}
+		used += (size_t)count;
+	}
+	if (used == capacity - 1U) {
+		char overflow;
+		ssize_t count = procps_read_with_retry_cb(
+			fd, &overflow, 1U, callback, context);
+
+		if (count < 0)
+			return -1;
+		if (count > 1) {
+			errno = EIO;
+			return -1;
+		}
+		if (count > 0) {
+			errno = EOVERFLOW;
+			return -1;
+		}
+	}
+	buffer[used] = '\0';
+	*length = used;
+	errno = 0;
+	return 0;
+}
+
+/*
+ * Read a complete record whose size is not known in advance. Grow the buffer
+ * geometrically but never accept more than max_length bytes. One extra byte
+ * is reserved as the overflow probe; the caller owns the result on success.
+ */
+static inline int
+procps_read_bounded_record_alloc_with(int fd, char **buffer,
+                                      size_t *length, size_t max_length,
+                                      size_t initial_capacity,
+                                      procps_read_callback_t callback,
+                                      void *context)
+{
+	size_t maximum_capacity, capacity, used = 0;
+	char *record;
+
+	if (!buffer || !length || !callback || max_length == (size_t)-1) {
+		errno = EINVAL;
+		return -1;
+	}
+	maximum_capacity = max_length + 1U;
+	capacity = initial_capacity ? initial_capacity : 1U;
+	if (capacity > maximum_capacity)
+		capacity = maximum_capacity;
+	record = malloc(capacity);
+	if (!record)
+		return -1;
+
+	for (;;) {
+		ssize_t count;
+
+		if (used == capacity) {
+			size_t new_capacity;
+			char *new_record;
+
+			if (capacity >= maximum_capacity) {
+				errno = EOVERFLOW;
+				goto fail;
+			}
+			if (capacity > maximum_capacity / 2U)
+				new_capacity = maximum_capacity;
+			else
+				new_capacity = capacity * 2U;
+			if (new_capacity <= capacity)
+				new_capacity = maximum_capacity;
+			new_record = realloc(record, new_capacity);
+			if (!new_record)
+				goto fail;
+			record = new_record;
+			capacity = new_capacity;
+		}
+
+		count = procps_read_with_retry_cb(fd, record + used,
+						  capacity - used,
+						  callback, context);
+		if (count < 0)
+			goto fail;
+		if (count == 0)
+			break;
+		if ((size_t)count > capacity - used) {
+			errno = EIO;
+			goto fail;
+		}
+		used += (size_t)count;
+		if (used > max_length) {
+			errno = EOVERFLOW;
+			goto fail;
+		}
+	}
+
+	record[used] = '\0';
+	*buffer = record;
+	*length = used;
+	errno = 0;
+	return 0;
+
+fail:
+	{
+		int saved_error = errno ? errno : EIO;
+		free(record);
+		errno = saved_error;
+	}
+	return -1;
 }
 
 static inline ssize_t

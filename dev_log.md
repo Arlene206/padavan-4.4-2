@@ -1,3 +1,13 @@
+## 2026-12-08 — Read complete procfs stat and argv records
+
+- Parent main: e35e1b09223b19e2eb2a09a971e4503bad177b5a. Exact-head Process inventory #48154773788 and Firefly-enabled XY-C1 #48154773566 were in progress. The preceding 31d1f1b XY-C1 run had passed all pre-build checks and entered Build XY-C1.
+- Static review found `read_to_buf()` made one `read(2)` call capped at 1023 bytes. `procps_scan()` then treated that prefix as a complete `/proc/PID/cmdline` snapshot. Fragmented reads could truncate even shorter records; long argv data could be cut before argument boundaries and create false process-name matches in `find_pid_by_name()`.
+- Stat reads now use a fixed bounded reader with short-read accumulation and an EOF overflow probe. Cmdline reads use a geometrically growing allocation bounded by `UINT16_MAX`, the storage width of `procps_status_t.argv_len`. Over-limit records fail with `EOVERFLOW`; hard read and close errors retain their errno.
+- Added scripted host regressions for EINTR/fragmented reads, exact-capacity EOF, over-limit records and hard read failures; strengthened the procps source checker. The existing BusyBox workflow covers every modified source/test/checker path and compiles host tests under GNU89/ASan/UBSan.
+- Exact-head Actions are pending at commit creation; no L3/L4 claim.
+
+---
+
 ## 2026-12-08 — Complete Firefly optional-library validation matrix
 
 - Parent main: 31d1f1b1ac3bf170a448d6f3e9d103042a8159fe. Commit 31d1f1b1ac3bf170a448d6f3e9d103042a8159fe added SQLite to Firefly dependency detection and triggered a Firefly-enabled XY-C1 run. Its SQLite configure regression, firmware-input detector test and production-input detection passed; Build XY-C1 was still in progress at the last poll.

@@ -86,6 +86,45 @@ fake_read(int fd, void *buffer, size_t length, void *opaque)
 	return state->result;
 }
 
+struct fake_record_state {
+	const char *data;
+	size_t data_length;
+	size_t data_offset;
+	size_t max_chunk;
+	unsigned int calls;
+	unsigned int interruptions_before_result;
+	unsigned int fail_call;
+	int fail_error;
+};
+
+static ssize_t
+fake_record_read(int fd, void *buffer, size_t length, void *opaque)
+{
+	struct fake_record_state *state = (struct fake_record_state *)opaque;
+	size_t count;
+
+	(void)fd;
+	++state->calls;
+	if (state->calls <= state->interruptions_before_result) {
+		errno = EINTR;
+		return -1;
+	}
+	if (state->fail_call != 0 && state->calls == state->fail_call) {
+		errno = state->fail_error;
+		return -1;
+	}
+	if (state->data_offset == state->data_length)
+		return 0;
+	count = state->data_length - state->data_offset;
+	if (count > length)
+		count = length;
+	if (state->max_chunk != 0 && count > state->max_chunk)
+		count = state->max_chunk;
+	memcpy(buffer, state->data + state->data_offset, count);
+	state->data_offset += count;
+	return (ssize_t)count;
+}
+
 static void
 test_only_vanished_process_errors_are_skippable(void)
 {
@@ -287,9 +326,108 @@ test_invalid_callback_fails_closed(void)
 	assert(errno == EINVAL);
 }
 
+static void
+test_bounded_record_collects_short_reads(void)
+{
+	const char payload[] = "daemon\0--config\0/tmp/service.conf";
+	struct fake_record_state state;
+	char *record = NULL;
+	size_t length = 0;
+
+	memset(&state, 0, sizeof(state));
+	state.data = payload;
+	state.data_length = sizeof(payload) - 1U;
+	state.max_chunk = 3U;
+	state.interruptions_before_result = 2U;
+	assert(procps_read_bounded_record_alloc_with(
+		7, &record, &length, sizeof(payload) - 1U, 2U,
+		fake_record_read, &state) == 0);
+	assert(length == sizeof(payload) - 1U);
+	assert(memcmp(record, payload, length) == 0);
+	assert(record[length] == '\0');
+	assert(state.calls > 3U);
+	assert(errno == 0);
+	free(record);
+}
+
+static void
+test_bounded_record_accepts_exact_capacity(void)
+{
+	const char payload[] = "1234";
+	struct fake_record_state state;
+	char record[sizeof(payload)];
+	size_t length = 99U;
+
+	memset(&state, 0, sizeof(state));
+	state.data = payload;
+	state.data_length = sizeof(payload) - 1U;
+	state.max_chunk = 2U;
+	assert(procps_read_bounded_record_with(
+		7, record, sizeof(record), &length, fake_record_read, &state) == 0);
+	assert(length == sizeof(payload) - 1U);
+	assert(memcmp(record, payload, length) == 0);
+	assert(record[length] == '\0');
+}
+
+static void
+test_bounded_record_rejects_overflow(void)
+{
+	const char payload[] = "12345";
+	struct fake_record_state state;
+	char record[5];
+	size_t length = 77U;
+	char *allocated = NULL;
+	size_t allocated_length = 66U;
+
+	memset(&state, 0, sizeof(state));
+	state.data = payload;
+	state.data_length = sizeof(payload) - 1U;
+	state.max_chunk = 2U;
+	assert(procps_read_bounded_record_with(
+		7, record, sizeof(record), &length, fake_record_read, &state) == -1);
+	assert(errno == EOVERFLOW);
+	assert(length == 77U);
+
+	memset(&state, 0, sizeof(state));
+	state.data = payload;
+	state.data_length = sizeof(payload) - 1U;
+	state.max_chunk = 2U;
+	assert(procps_read_bounded_record_alloc_with(
+		7, &allocated, &allocated_length, 4U, 2U,
+		fake_record_read, &state) == -1);
+	assert(errno == EOVERFLOW);
+	assert(allocated == NULL);
+	assert(allocated_length == 66U);
+}
+
+static void
+test_bounded_record_propagates_read_errors(void)
+{
+	const char payload[] = "abcdef";
+	struct fake_record_state state;
+	char *record = NULL;
+	size_t length = 55U;
+
+	memset(&state, 0, sizeof(state));
+	state.data = payload;
+	state.data_length = sizeof(payload) - 1U;
+	state.max_chunk = 2U;
+	state.fail_call = 2U;
+	state.fail_error = EACCES;
+	assert(procps_read_bounded_record_alloc_with(
+		7, &record, &length, 64U, 2U, fake_record_read, &state) == -1);
+	assert(errno == EACCES);
+	assert(record == NULL);
+	assert(length == 55U);
+}
+
 int
 main(void)
 {
+	test_bounded_record_collects_short_reads();
+	test_bounded_record_accepts_exact_capacity();
+	test_bounded_record_rejects_overflow();
+	test_bounded_record_propagates_read_errors();
 	test_only_vanished_process_errors_are_skippable();
 	test_retries_after_interrupted_directory_reads();
 	test_directory_read_interrupt_retries_are_bounded();

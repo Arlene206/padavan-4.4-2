@@ -19,6 +19,8 @@ PGREP = (BB / "procps/pgrep.c").read_text()
 PGREP_POLICY = (BB / "include/pgrep_pid_policy.h").read_text()
 PGREP_POLICY_TEST = (BB / "libbb/tests/pgrep_pid_policy.c").read_text()
 PROCPS = (BB / "libbb/procps.c").read_text()
+PROCPS_IO_POLICY = (BB / "libbb/procps_io_policy.h").read_text()
+PROCPS_IO_TEST = (BB / "libbb/tests/procps_io_policy.c").read_text()
 LSOF = (BB / "procps/lsof.c").read_text()
 PS = (BB / "procps/ps.c").read_text()
 PSTREE = (BB / "procps/pstree.c").read_text()
@@ -850,6 +852,25 @@ require("procps_open_with_retry" in procps_reader and
         "shared PID-generation reader must remain bounded, close-aware and PID-bound")
 require("procps_read_pid_start_time(unsigned int pid, unsigned long *start_time) FAST_FUNC" in API,
         "shared PID-generation reader must have a public BusyBox declaration")
+
+stat_record_reader = body(PROCPS, "static int read_to_buf(")
+argv_record_reader = body(PROCPS, "static int read_to_alloc_buf(")
+require("procps_read_bounded_record_with" in stat_record_reader and
+        "procps_system_read" in stat_record_reader and
+        "close_status" in stat_record_reader and
+        "EOVERFLOW" in PROCPS_IO_POLICY,
+        "procps stat snapshots must collect short reads and reject truncated records")
+require("procps_read_bounded_record_alloc_with" in argv_record_reader and
+        "UINT16_MAX" in argv_record_reader and
+        "procps_system_read" in argv_record_reader and
+        "close_status" in argv_record_reader,
+        "procps argv snapshots must grow safely and reject lengths outside argv_len")
+for token in ("test_bounded_record_collects_short_reads",
+              "test_bounded_record_accepts_exact_capacity",
+              "test_bounded_record_rejects_overflow",
+              "test_bounded_record_propagates_read_errors"):
+    require(token in PROCPS_IO_TEST,
+            f"bounded procfs record regression must retain {token}")
 require('#include "../libbb/procps_io_policy.h"' in START_STOP_DAEMON,
         "start-stop-daemon must include shared bounded procfs I/O policy")
 

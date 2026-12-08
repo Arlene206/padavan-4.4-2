@@ -10,6 +10,7 @@
  */
 
 #include "libbb.h"
+#include <stdint.h>
 #include "procps_io_policy.h"
 #include "procps_stat_policy.h"
 
@@ -153,25 +154,60 @@ const char* FAST_FUNC get_cached_groupname(gid_t gid)
 
 static int read_to_buf(const char *filename, void *buf)
 {
-	int fd;
-	/* open_read_close() would do two reads, checking for EOF.
-	 * When you have 10000 /proc/$NUM/stat to read, it isn't desirable */
-	ssize_t ret = -1;
+	int fd, saved_error = 0, close_status;
+	size_t length = 0;
+
 	fd = procps_open_with_retry(filename, O_RDONLY);
-	if (fd >= 0) {
-		ret = procps_read_with_retry(fd, buf, PROCPS_BUFSIZE-1);
-		if (ret < 0) {
-			int read_error = errno ? errno : EIO;
-			close(fd);
-			errno = read_error;
-		} else if (close(fd) != 0) {
-			ret = -1;
-			if (errno == 0)
-				errno = EIO;
-		}
+	if (fd < 0)
+		return -1;
+	if (procps_read_bounded_record_with(fd, buf, PROCPS_BUFSIZE,
+					    &length, procps_system_read,
+					    NULL) != 0)
+		saved_error = errno ? errno : EIO;
+	close_status = close(fd);
+	if (saved_error == 0 && close_status != 0)
+		saved_error = errno ? errno : EIO;
+	if (saved_error != 0) {
+		errno = saved_error;
+		return -1;
 	}
-	((char *)buf)[ret > 0 ? ret : 0] = '\0';
-	return ret;
+	errno = 0;
+	return (int)length;
+}
+
+/* Read argv without treating a PROCPS_BUFSIZE prefix as a complete command. */
+static int read_to_alloc_buf(const char *filename, char **buffer,
+			     size_t *length)
+{
+	int fd, saved_error = 0, close_status;
+	char *record = NULL;
+	size_t record_length = 0;
+
+	if (!buffer || !length) {
+		errno = EINVAL;
+		return -1;
+	}
+	*buffer = NULL;
+	*length = 0;
+	fd = procps_open_with_retry(filename, O_RDONLY);
+	if (fd < 0)
+		return -1;
+	if (procps_read_bounded_record_alloc_with(
+			fd, &record, &record_length, (size_t)UINT16_MAX,
+			(size_t)PROCPS_BUFSIZE, procps_system_read, NULL) != 0)
+		saved_error = errno ? errno : EIO;
+	close_status = close(fd);
+	if (saved_error == 0 && close_status != 0)
+		saved_error = errno ? errno : EIO;
+	if (saved_error != 0) {
+		free(record);
+		errno = saved_error;
+		return -1;
+	}
+	*buffer = record;
+	*length = record_length;
+	errno = 0;
+	return 0;
 }
 
 static procps_status_t* FAST_FUNC alloc_procps_scan(void)
@@ -762,26 +798,30 @@ procps_status_t* FAST_FUNC procps_scan(procps_status_t* sp, int flags)
 		}
 #else
 		if (flags & (PSSCAN_ARGV0|PSSCAN_ARGVN)) {
+			char *cmdline = NULL;
+			size_t cmdline_length = 0;
+
 			free(sp->argv0);
 			sp->argv0 = NULL;
 			sp->argv_len = 0;
 			strcpy(filename_tail, "cmdline");
-			n = read_to_buf(filename, buf);
-			if (n < 0) {
+			if (read_to_alloc_buf(filename, &cmdline,
+					      &cmdline_length) != 0) {
 				int read_error = errno ? errno : EIO;
 				if (procps_scan_error_is_gone(read_error))
 					continue; /* process disappeared during enumeration */
 				return procps_scan_fail(sp, read_error);
 			}
-			if (n == 0)
+			if (cmdline_length == 0) {
+				free(cmdline);
 				break; /* Empty cmdline is valid for kernel threads. */
+			}
 			if (flags & PSSCAN_ARGVN) {
-				sp->argv_len = n;
-				sp->argv0 = xmemdup(buf, n + 1);
-				/* sp->argv0[n] = '\0'; - buf has it */
+				sp->argv_len = (uint16_t)cmdline_length;
+				sp->argv0 = cmdline;
 			} else {
-				sp->argv_len = 0;
-				sp->argv0 = xstrdup(buf);
+				sp->argv0 = xstrdup(cmdline);
+				free(cmdline);
 			}
 		}
 #endif
