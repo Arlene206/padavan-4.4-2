@@ -2,23 +2,24 @@
 
 ## Current repository state
 
-- Main parent for this standalone-test portability correction: 98336407c15fe39bc7f5b54cd0850aa406098197. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains immutable.
-- Libav package-local linker-driver fix from 9cb35f6 and Firefly PID-path replacement fence from e40e7205 are both in this main ancestry. On e40, Firefly host #48151502616, Process inventory #48151502523, AI docs #48151502617 and NVRAM #48151502636 passed; XY-C1 #48151502845 remained in progress at Build.
-- Commit 98336407 adds bounded procfs reads for pkill current-command revalidation and policy tests. The exact-head Actions runs were starting when a standalone test compile issue was noticed.
+- Main parent for this pkill callback-context correction: a28afd41cfb0e1c72306723beee3823d20ea1a09. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains immutable.
+- The libav package-local linker-driver fix (9cb35f6) and Firefly PID-path replacement fence (e40e7205) are in this ancestry. On e40, Firefly host #48151502616, Process inventory #48151502523, AI handoff #48151502617 and NVRAM #48151502636 passed; XY-C1 #48151502845 was still compiling the target when last inspected.
+- Bounded pkill snapshot reader introduced in 98336407. Exact-head BusyBox run #48152127589 exposed an undefined BusyBox-only test macro; follow-up a28afd4 removed it, and exact-head run #48152293275 then exposed a callback-arity mismatch. This correction makes the policy callback context-aware and adapts production `procps_read_with_retry`.
 - Physical-router L4 remains NOT VERIFIED.
 
-## Active task — Validate bounded pkill procfs snapshots
+## Active task — Complete bounded pkill procfs snapshot validation
 
-- Base main: 98336407c15fe39bc7f5b54cd0850aa406098197; resulting checkpoint: THIS COMMIT.
-- Production helper now reads complete bounded procfs records across short reads and probes one byte beyond a full buffer; truncated records fail with EOVERFLOW rather than allowing `pkill -f -x` to match a truncated prefix.
-- Follow-up removes an unavailable BusyBox-only `UNUSED_PARAM` macro from the standalone GNU89 test callback and uses portable `(void)fd` instead. No CI result for this small compile correction is claimed yet.
-- Next: inspect exact-head BusyBox procps run for bounded-reader unit-test compile/run and the production checker; then check Process inventory and XY-C1 runs for the latest SHA. Also finish the still-pending XY-C1 #48151502845 on e40, which validates libav/Firefly before this BusyBox-only source change.
-- Firmware L3 requires Build, TRX and artifact upload PASS on one product-source SHA. Physical-router L4 NOT VERIFIED.
+- Base main: a28afd41cfb0e1c72306723beee3823d20ea1a09; resulting checkpoint: THIS COMMIT.
+- `pgrep_read_procfs_file()` now delegates to a bounded record reader that accumulates short reads and checks a one-byte overflow probe. Oversized `/proc/PID/cmdline` snapshots fail closed with `EOVERFLOW`, preventing truncated prefixes from satisfying `pkill -f -x`.
+- The standalone host test passes scripted callback state for fragmented reads, exact-capacity EOF, over-capacity data and injected I/O errors. Production adapts the existing three-argument `procps_read_with_retry` callback to the policy's context-aware interface.
+- Next: inspect the exact-head BusyBox procps run for THIS COMMIT. It must compile and execute the GNU89/ASan/UBSan bounded-reader regression, then pass the production source checker. Also inspect Process inventory and the e40 exact-head XY-C1 run #48151502845 for Build/TRX/artifact results.
+- No local compile is claimed. Firmware L3 requires Build, TRX and artifact upload PASS on one exact product-source SHA. Physical-router L4 NOT VERIFIED.
 
 ## Verification boundary
 
-- e40e7205c72f22734b4d4459cfe9f77f8efec8ff: Firefly host #48151502616 PASS; Process inventory #48151502523 PASS; AI handoff #48151502617 PASS; NVRAM #48151502636 PASS; XY-C1 #48151502845 was pending at Build.
-- 98336407c15fe39bc7f5b54cd0850aa406098197: BusyBox procps, Process inventory, and related exact-head Actions were starting at the time of this follow-up. The test callback macro issue has been corrected at THIS COMMIT.
+- 98336407c15fe39bc7f5b54cd0850aa406098197: BusyBox run #48152127589 failed at test compilation due undefined `UNUSED_PARAM`; Process inventory #48152127725 PASS; AI docs #48152127761 PASS; other completed host checks passed.
+- a28afd41cfb0e1c72306723beee3823d20ea1a09: BusyBox #48152293275 failed at test compilation because the policy callback accepted three arguments while the scripted test supplied a fourth context argument; corrected by THIS COMMIT. Process inventory #48152293215 and AI docs #48152293245 were still in progress at last check.
+- e40e7205c72f22734b4d4459cfe9f77f8efec8ff: Firefly host, Process inventory, AI docs and NVRAM checks PASS; XY-C1 #48151502845 pending at Build.
 - No L3/L4 claim.
 
 ## Current BusyBox pkill generation-fence checker correction

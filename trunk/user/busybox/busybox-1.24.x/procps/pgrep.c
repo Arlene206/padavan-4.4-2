@@ -73,6 +73,13 @@ struct pgrep_pid_candidate {
 #define PGREP_PROCFS_READ_SIZE 1024U
 
 /* Read one PID-scoped procfs file with the same bounded EINTR policy as procps. */
+static ssize_t pgrep_procfs_read_with_retry(int fd, void *buffer,
+                                            size_t length, void *context)
+{
+	(void)context;
+	return procps_read_with_retry(fd, buffer, length);
+}
+
 static int pgrep_read_procfs_file(pid_t pid, const char *name,
                                   char *buffer, size_t size,
                                   size_t *length)
@@ -102,7 +109,7 @@ static int pgrep_read_procfs_file(pid_t pid, const char *name,
 	}
 
 	if (pgrep_pid_read_bounded_record_with(
-			fd, buffer, size, length, procps_read_with_retry) != 0)
+			fd, buffer, size, length, pgrep_procfs_read_with_retry, NULL) != 0)
 		saved_error = errno ? errno : EIO;
 	close_status = close(fd);
 	close_error = errno ? errno : EIO;

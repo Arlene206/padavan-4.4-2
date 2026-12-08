@@ -8,7 +8,7 @@
 #include <sys/types.h>
 
 typedef ssize_t (*pgrep_pid_read_callback_t)(int fd, void *buffer,
-                                             size_t length);
+                                             size_t length, void *context);
 
 /*
  * Read a complete procfs record even when read(2) returns short fragments.
@@ -18,7 +18,8 @@ typedef ssize_t (*pgrep_pid_read_callback_t)(int fd, void *buffer,
 static inline int
 pgrep_pid_read_bounded_record_with(int fd, char *buffer, size_t capacity,
                                    size_t *length,
-                                   pgrep_pid_read_callback_t read_callback)
+                                   pgrep_pid_read_callback_t read_callback,
+                                   void *context)
 {
 	size_t used = 0;
 
@@ -29,7 +30,7 @@ pgrep_pid_read_bounded_record_with(int fd, char *buffer, size_t capacity,
 
 	while (used < capacity - 1U) {
 		ssize_t bytes = read_callback(fd, buffer + used,
-					      capacity - 1U - used);
+					      capacity - 1U - used, context);
 
 		if (bytes < 0) {
 			errno = errno ? errno : EIO;
@@ -46,7 +47,7 @@ pgrep_pid_read_bounded_record_with(int fd, char *buffer, size_t capacity,
 
 	if (used == capacity - 1U) {
 		char overflow;
-		ssize_t bytes = read_callback(fd, &overflow, 1U);
+		ssize_t bytes = read_callback(fd, &overflow, 1U, context);
 
 		if (bytes < 0) {
 			errno = errno ? errno : EIO;

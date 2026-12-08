@@ -1,3 +1,11 @@
+## 2026-12-08 — Match pkill bounded-reader callback contract
+
+- Parent main: a28afd41cfb0e1c72306723beee3823d20ea1a09. Exact-head BusyBox regression #48152293275 failed at the new pgrep host-test compile because the scripted callback accepted a context argument while the policy callback type did not.
+- Make the policy callback context-aware, pass the script state through every test read, and bridge production `procps_read_with_retry` with a small adapter. The earlier undefined `UNUSED_PARAM` test-only failure from #48152127589 was corrected in a28afd4.
+- Exact-head validation for THIS COMMIT is pending.
+
+---
+
 ## 2026-12-08 — Keep the pkill bounded-reader test standalone-C clean
 
 - Parent main: 98336407c15fe39bc7f5b54cd0850aa406098197. The bounded procfs reader is committed there; its exact-head Actions were starting.

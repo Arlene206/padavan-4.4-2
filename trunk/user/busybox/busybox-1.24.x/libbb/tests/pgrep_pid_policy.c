@@ -57,7 +57,7 @@ static void test_bounded_procfs_record_read(void)
 	script.chunk = 3U;
 	length = 0;
 	assert(pgrep_pid_read_bounded_record_with(
-		7, buffer, sizeof(buffer), &length, pgrep_test_read) == 0);
+		7, buffer, sizeof(buffer), &length, pgrep_test_read, &script) == 0);
 	assert(length == sizeof(payload) - 1U);
 	assert(memcmp(buffer, payload, length) == 0);
 	assert(buffer[length] == '\0');
@@ -71,7 +71,7 @@ static void test_bounded_procfs_record_read(void)
 	script.chunk = 2U;
 	length = 99U;
 	assert(pgrep_pid_read_bounded_record_with(
-		7, buffer, sizeof(exact), &length, pgrep_test_read) == 0);
+		7, buffer, sizeof(exact), &length, pgrep_test_read, &script) == 0);
 	assert(length == sizeof(exact) - 1U);
 	assert(memcmp(buffer, exact, length) == 0);
 	assert(buffer[length] == '\0');
@@ -82,7 +82,7 @@ static void test_bounded_procfs_record_read(void)
 	script.chunk = 2U;
 	length = 77U;
 	assert(pgrep_pid_read_bounded_record_with(
-		7, buffer, sizeof(exact), &length, pgrep_test_read) == -1);
+		7, buffer, sizeof(exact), &length, pgrep_test_read, &script) == -1);
 	assert(errno == EOVERFLOW);
 	assert(length == 77U);
 
@@ -94,7 +94,7 @@ static void test_bounded_procfs_record_read(void)
 	script.fail_error = EACCES;
 	length = 55U;
 	assert(pgrep_pid_read_bounded_record_with(
-		7, buffer, sizeof(buffer), &length, pgrep_test_read) == -1);
+		7, buffer, sizeof(buffer), &length, pgrep_test_read, &script) == -1);
 	assert(errno == EACCES);
 	assert(length == 55U);
 }
