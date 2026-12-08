@@ -32,7 +32,7 @@ debian/po/POTFILES.in debian/po/fr.po debian/po/pt_BR.po \
 debian/po/templates.pot
 
 EXTRA_DIST += tests/pptpd_select_fd_policy_test.c tests/bcrelay_log_policy_test.c \
-\ttests/pptpd_sigpipe_policy_test.c
+	tests/pptpd_sigpipe_policy_test.c
 
 EXTRA_PROGRAMS = 
 sbin_PROGRAMS = pptpd pptpctrl bcrelay
