@@ -1,3 +1,11 @@
+## 2026-12-08 — Normalize PID-file signal source assertion
+
+- Parent main: 4528ca9bad128811ce4b11dea27176cb703fa6f0. The d851 Process lifecycle run #48160182985 failed in the source checker after all preceding tests passed: it required a PID identity comparison invocation with no whitespace following the opening parenthesis. The C call was valid but wrapped across lines.
+- Updated the checker assertion to match the normalized function body while preserving its ordering check. No production code changed.
+- Exact-head Process lifecycle and XY-C1 validation for the current SHA pending; no L3/L4 claim.
+
+---
+
 ## 2026-12-08 — Bind PID-file records to the current pathname
 
 - Parent main: d851e008e3a4241a27f3e772f7ecd2e447c9d96d. process_pidfile_read() opened with O_NOFOLLOW and verified root ownership, regular type, single-link and non-writable metadata through fstat(), but it never verified that the configured path still named the same inode after reading. A concurrent rename could therefore make a detached descriptor's record authoritative. process_pidfile_read_identity() also did not reread the path after procfs generation validation.
