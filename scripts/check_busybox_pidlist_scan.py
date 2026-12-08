@@ -210,7 +210,7 @@ require('#include "procps_pidlist_policy.h"' in TIMEOUT and
         timeout_main.count("procps_pid_generation_is_current(") == 2,
         "timeout must capture the original parent generation before daemonization, poll it and recheck immediately before signalling")
 require("strtoul(parent_start_arg, &end, 10)" in timeout_main and
-        "*end != '\\\\0'" in timeout_main and
+        "*end != '\\0'" in timeout_main and
         'xasprintf("-p%u"' in timeout_main and
         'xasprintf("-P%lu"' in timeout_main and
         "reexec_argv[optind + 2] = NULL;" in timeout_main,
