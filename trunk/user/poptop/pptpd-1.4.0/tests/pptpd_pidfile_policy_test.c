@@ -26,7 +26,6 @@ static int fake_truncate(int fd, off_t length)
         return -1;
     }
     state.used = 0;
-    ++state.calls;
     return 0;
 }
 
