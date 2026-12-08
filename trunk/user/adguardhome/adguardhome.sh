@@ -1128,6 +1128,69 @@ $adg_scan_entries
 EOF_ADGUARD_PIDS
 
   [ "$adg_scan_numeric_found" -eq 1 ] || return 2
+
+  # A PID validated early in the directory walk can exit, be reused or exec
+  # while later entries are inspected. Revalidate the complete matched set
+  # before publishing any process identity to start/stop callers.
+  adg_scan_candidate_ids=$adg_process_ids
+  adg_scan_verified_pids=
+  adg_scan_verified_ids=
+  adg_process_pids=
+  adg_process_ids=
+  for adg_scan_identity in $adg_scan_candidate_ids; do
+    case "$adg_scan_identity" in
+      *:*)
+        adg_scan_check_pid=${adg_scan_identity%%:*}
+        adg_scan_check_start=${adg_scan_identity#*:}
+        ;;
+      *) return 2 ;;
+    esac
+    case "$adg_scan_check_pid" in
+      ''|0*|*[!0-9]*) return 2 ;;
+    esac
+    case "$adg_scan_check_start" in
+      ''|*[!0-9]*) return 2 ;;
+    esac
+    adg_scan_check_dir="$ADG_PROC_ROOT/$adg_scan_check_pid"
+    [ -d "$adg_scan_check_dir" ] || continue
+
+    if adg_scan_check_uid=$(stat -c %u "$adg_scan_check_dir" 2>/dev/null); then
+      :
+    else
+      [ -d "$adg_scan_check_dir" ] && return 2
+      continue
+    fi
+    case "$adg_scan_check_uid" in
+      ''|*[!0-9]*) return 2 ;;
+    esac
+    [ "$adg_scan_check_uid" = "$adg_scan_owner_uid" ] || return 2
+
+    if adg_scan_verified_start=$(adg_process_identity "$adg_scan_check_pid" "$adg_scan_check_start"); then
+      :
+    else
+      [ -d "$adg_scan_check_dir" ] && return 2
+      continue
+    fi
+    [ "$adg_scan_verified_start" = "$adg_scan_check_start" ] || return 2
+
+    if adg_scan_final_uid=$(stat -c %u "$adg_scan_check_dir" 2>/dev/null); then
+      :
+    else
+      [ -d "$adg_scan_check_dir" ] && return 2
+      continue
+    fi
+    case "$adg_scan_final_uid" in
+      ''|*[!0-9]*) return 2 ;;
+    esac
+    [ "$adg_scan_final_uid" = "$adg_scan_check_uid" ] &&
+      [ "$adg_scan_final_uid" = "$adg_scan_owner_uid" ] || return 2
+
+    adg_scan_verified_pids="${adg_scan_verified_pids}${adg_scan_verified_pids:+ }$adg_scan_check_pid"
+    adg_scan_verified_ids="${adg_scan_verified_ids}${adg_scan_verified_ids:+ }$adg_scan_check_pid:$adg_scan_check_start"
+  done
+
+  adg_process_pids=$adg_scan_verified_pids
+  adg_process_ids=$adg_scan_verified_ids
   [ -n "$adg_process_pids" ] && return 0
   return 1
 }

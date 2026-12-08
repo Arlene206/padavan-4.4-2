@@ -1,3 +1,12 @@
+## 2026-12-08 — Revalidate AdGuardHome identities after full procfs inventory
+
+- AdGuardHome's scanner fully validated each matching PID's start_time, executable and exact argv while walking `/proc`, but returned the accumulated PID list without revisiting earlier matches after later entries were scanned. An early daemon PID could be reused or exec/argv/owner-changed before the completed inventory was published.
+- Added a final pass over every matched PID/start_time. It brackets the repeated executable/argv/start_time validation with owner UID checks; vanished PIDs are removed, while an extant changed or unreadable identity returns UNKNOWN. Public PID/identity lists are cleared until the full pass succeeds.
+- Added a deterministic regression that changes the first PID generation when the later daemon directory is inspected, requiring `adg_process_state` to return UNKNOWN and publish no PID set. Extended the AdGuardHome source contract and roadmap. Exact-head process-identity/config-security and firmware Actions pending; no local shell run claimed.
+- Parent main: `55d6e76f88ba18c9888f1b831852658f1130bd19`.
+
+---
+
 ## 2026-12-08 — Update PID-reuse signal-gate read accounting
 
 - Exact AliyunDrive lifecycle #48009793211 on `7658fb943a618e63d72d58b6ed3f368acd5d4901` passed the new full-scan PID-generation and multi-process UID race regressions, but reached an existing signal-gate regression whose fixture still expected six `/proc/PID/stat` reads.

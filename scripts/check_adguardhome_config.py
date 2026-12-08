@@ -4,6 +4,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 script_path = ROOT / "trunk/user/adguardhome/adguardhome.sh"
 test_path = ROOT / "trunk/user/adguardhome/tests/adguardhome_config_security.sh"
+identity_test_path = ROOT / "trunk/user/adguardhome/tests/adguardhome_process_identity.sh"
 package_makefile_path = ROOT / "trunk/user/adguardhome/Makefile"
 user_makefile_path = ROOT / "trunk/user/Makefile"
 services_path = ROOT / "trunk/user/rc/src/services.c"
@@ -22,6 +23,7 @@ iptables_package_makefile_path = ROOT / "trunk/user/iptables/Makefile"
 
 script = script_path.read_text()
 test = test_path.read_text()
+identity_test = identity_test_path.read_text()
 package_makefile = package_makefile_path.read_text()
 user_makefile = user_makefile_path.read_text()
 services = services_path.read_text()
@@ -261,8 +263,12 @@ require('pidof AdGuardHome' in process_state and 'adg_pidof_status' in process_s
         'index($0, expected_pid " (") != 1' in process_snapshot and
         'comm is mutable via PR_SET_NAME' in process_scan and
         'adg_process_has_no_userspace_image "$adg_scan_state" "$adg_scan_flags"' in process_scan and
-        'adg_process_identity "$adg_scan_pid" "$adg_scan_start"' in process_scan,
-        "AdGuardHome ABSENT requires two complete procfs scans with strict per-PID stat and executable/argv identity checks")
+        'adg_process_identity "$adg_scan_pid" "$adg_scan_start"' in process_scan and
+        'for adg_scan_identity in $adg_scan_candidate_ids; do' in process_scan and
+        'adg_process_identity "$adg_scan_check_pid" "$adg_scan_check_start"' in process_scan and
+        'adg_process_pids=$adg_scan_verified_pids' in process_scan and
+        'AdGuardHome procfs full-scan PID-generation revalidation: PASS' in identity_test,
+        "AdGuardHome inventory must revalidate previously matched PIDs after the complete procfs walk")
 require('if [ -n "${2:-}" ] && [ "$adg_identity_start" != "$2" ]; then' in process_identity,
         "AdGuardHome identity must reject PID replacement between procfs scan and executable/argv inspection")
 identity_initial_stat = process_identity.index(

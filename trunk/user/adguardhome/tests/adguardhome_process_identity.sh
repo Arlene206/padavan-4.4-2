@@ -50,6 +50,7 @@ sed -n \
   -e '/^adg_read_process_start_time() {$/,/^}/p' \
   -e '/^adg_process_identity() {$/,/^}/p' \
   -e '/^adg_process_scan_once() {$/,/^}/p' \
+  -e '/^adg_process_state() {$/,/^}/p' \
   -e '/^adg_lifecycle_lock_path() {$/,/^}/p' \
   -e '/^adg_lifecycle_lock_prepare() {$/,/^}/p' \
   -e '/^adg_lifecycle_lock_execute() {$/,/^}/p' \
@@ -125,6 +126,13 @@ readlink() {
   return 127
 }
 stat() {
+  if [ "$#" -eq 3 ] && [ "$1" = "-c" ] && [ "$2" = "%u" ] &&
+     [ "$3" = "$ADG_PROC_ROOT/124" ] &&
+     [ "${ADG_TEST_CHANGE_EARLY_PID_ON_LATER_UID:-0}" = 1 ] &&
+     [ ! -e "$ADG_TEST_LATE_SCAN_TRIGGER" ]; then
+    : > "$ADG_TEST_LATE_SCAN_TRIGGER"
+    write_stat 123 98
+  fi
   if [ "$#" -eq 3 ] && [ "$1" = "-c" ] && [ "$2" = "%u" ] &&
      [ "$3" = "$ADG_PROC_ROOT/127" ]; then
     printf '65534\n'
@@ -307,6 +315,30 @@ write_stat_named 127 'foreign user task' S 6 97
     fail "procfs scan trusted mutable comm or failed to skip validated kernel/zombie tasks: $adg_process_pids"
 )
 echo "AdGuardHome procfs inventory ignores mutable comm and safely excludes no-image tasks: PASS"
+
+# The first matching PID may be reused after its per-PID identity checks while
+# the scanner is still validating a later directory. Do not publish that stale
+# early snapshot as RUNNING; the full-inventory recheck must return UNKNOWN.
+ADG_TEST_CHANGE_EARLY_PID_ON_LATER_UID=1
+ADG_TEST_LATE_SCAN_TRIGGER="$TMP_DIR/later-pid-uid-read"
+export ADG_TEST_CHANGE_EARLY_PID_ON_LATER_UID ADG_TEST_LATE_SCAN_TRIGGER
+write_stat 123 90
+write_stat_named 124 'renamed worker)' S 6 94
+pidof() { return 1; }
+if adg_process_state; then
+  fail "procfs inventory published an early PID after it was reused during the full scan"
+else
+  late_scan_status=$?
+fi
+[ "$late_scan_status" -eq 2 ] &&
+[ -e "$ADG_TEST_LATE_SCAN_TRIGGER" ] &&
+[ "$(awk '{print $NF}' "$ADG_PROC_ROOT/123/stat")" = 98 ] &&
+[ -z "$adg_process_pids" ] &&
+[ -z "$adg_process_ids" ] ||
+  fail "full-scan PID-generation revalidation did not fail closed with an unpublished process set"
+echo "AdGuardHome procfs full-scan PID-generation revalidation: PASS"
+ADG_TEST_CHANGE_EARLY_PID_ON_LATER_UID=0
+write_stat 123 91
 
 # Lifecycle locking also invokes flock directly and reports a genuinely
 # missing applet immediately instead of waiting through the contention timeout.
