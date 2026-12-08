@@ -643,15 +643,25 @@ require("READLINK_CALLS_FILE" in stop_test and
         "stat -L -c '%d:%i'" in stop_test and
         "/usr/bin/readlink" not in stop_test,
         "Adbyby process-stop regression must cover missing readlink and PID reuse during executable identity reads")
-require('adbyby_process_ids="$adbyby_process_ids' in process_snapshot and
+process_validation = function_body(source, "adbyby_validate_process_candidates")
+require('adbyby_candidate_records=' in process_snapshot and
+        'adbyby_candidate_records="$adbyby_candidate_records' in process_snapshot and
+        'adbyby_validate_process_candidates "$adbyby_candidate_records"' in process_snapshot and
+        'adbyby_process_identity "$adbyby_validation_pid"' in process_validation and
+        '[ "$adbyby_current_start" = "$adbyby_saved_start" ] || return 2' in process_validation and
+        'adbyby_process_ids="$adbyby_verified_ids"' in process_validation and
+        'adbyby_pids="$adbyby_verified_pids"' in process_validation and
         'adbyby_stop_process_ids="$adbyby_process_ids"' in stop_daemon and
         'adbyby_process_identity "$adbyby_stop_pid"' in stop_daemon and
         '[ "$adbyby_current_start" = "$adbyby_stop_start" ]' in stop_daemon and
         'kill -TERM "$adbyby_stop_pid"' in stop_daemon and
         "killall" not in stop_daemon,
-        "Adbyby stop must revalidate PID/start_time before each direct signal")
+        "Adbyby must publish only a fully revalidated PID set and revalidate PID/start_time before each direct signal")
 require("Multiple validated PIDs are signalled individually" in stop_test and
         "kill:-TERM 123" in stop_test and "kill:-TERM 456" in stop_test and
+        "ADBYBY_TEST_SCAN_REUSE_LOOKUP_PID=456" in stop_test and
+        "ADBYBY_TEST_SCAN_REUSE_TARGET_PID=123" in stop_test and
+        "Adbyby full-scan PID generation revalidation blocks partial signal snapshots: PASS" in stop_test and
         "same-name decoys with another executable are not signalled: PASS" in stop_test and
         "unverifiable process metadata blocks signal and cleanup: PASS" in stop_test and
         "PID replacement during identity sampling remains UNKNOWN and is not signalled: PASS" in stop_test and

@@ -1,3 +1,12 @@
+## 2026-12-08 — CI follow-up for Adbyby full-scan PID fence
+
+- The Adbyby stop-postcondition shell regression passed on initial source SHA `091fe1584cc32d663a3c1a32326df1a45a809614`, including the new PID 123/456 late-reuse injection and proof that neither PID is signalled and DNS/firewall/cron cleanup is not run.
+- The Adbyby config workflow then exposed a stale checker assumption: `check_adbyby_hosts_config.py` required the old in-loop public PID append. The implementation now stages and publishes from `adbyby_validate_process_candidates()`; update the checker to assert the new private-candidate/full-revalidation contract and retain its per-signal identity assertions.
+- AI handoff CI also found `REFACTOR_ROADMAP.md` at 131758 UTF-8 bytes (hard cap 131072). Condense overlapping Redsocks/Adbyby entries to restore size headroom.
+- Process inventory #48019893784 passed on exact SHA `091fe1584cc32d663a3c1a32326df1a45a809614`, artifact #16147989998. Process lifecycle umbrella #48019893732 and XY-C1 #48019893845 were still in progress at last poll. This follow-up commit reruns the affected gates.
+
+---
+
 ## 2026-12-08 — Revalidate Adbyby PID generations after full candidate enumeration
 
 - `adbyby_process_snapshot()` previously verified each `pidof` PID separately and appended it immediately to public `adbyby_pids`/`adbyby_process_ids`. Looking up a later candidate's executable could overlap reuse of an earlier accepted PID, leaving a stale generation in the snapshot.

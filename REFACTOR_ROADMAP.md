@@ -1,16 +1,8 @@
-## 2026-12-08 — Revalidate Adbyby PID generations after complete candidate enumeration
+## 2026-12-08 — Close cross-candidate PID reuse in Redsocks and Adbyby
 
-- Adbyby's process snapshot published each verified pidof result immediately; a later candidate executable lookup could overlap reuse of an earlier PID and leave a stale generation in the public stop snapshot.
-- Buffer candidate `PID:start_time` records, perform a complete second identity pass before publishing, and return UNKNOWN with no partial PID list when any extant candidate changes or becomes unreadable. Only vanished candidates may be dropped.
-- Add a PID 123/456 deterministic late-reuse regression that blocks signals and all cleanup; existing process-lifecycle umbrella covers it. Exact-head Actions pending at commit creation; no local or physical-router validation claimed.
-
----
-
-## 2026-12-08 — Revalidate Redsocks PID generations after complete process scan
-
-- Redsocks accepted PID/start_time matches one by one before later candidates had been inspected. A later executable lookup could recycle an earlier accepted PID, while the public snapshot still retained the earlier generation.
-- Stage candidate pairs privately and revalidate all captured identities after the complete pidof/procfs candidate scan. Publish only a complete verified set; return UNKNOWN with empty public arrays on extant generation changes or unreadable identities.
-- Add same-binary PID-reuse injection to both pidof-success and procfs-fallback regressions. Exact-head Redsocks CI pending at commit creation; no local or router validation claimed.
+- Both scanners previously exposed PID/start_time matches before later candidates were fully inspected, allowing a late executable lookup to overlap reuse of an earlier PID.
+- Both now stage candidate identities and revalidate after complete discovery; extant changed/unreadable candidates return UNKNOWN with no partial public snapshot.
+- Regressions cover Redsocks pidof/procfs paths and Adbyby PID 123 reuse during PID 456 inspection, proving no signal or cleanup from a mixed snapshot. Redsocks exact lifecycle/inventory/AI checks passed; Adbyby shell regression passed while its stale static contract and roadmap-size gates are being corrected.
 
 ---
 

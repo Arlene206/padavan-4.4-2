@@ -47,15 +47,16 @@ The process scanner audit has since advanced through Redsocks and into Adbyby. T
 
 - Ralink IAPP lifecycle #48017784661, Process inventory #48017784347 (artifact #16147384085), process fail-closed umbrella #48017784704 and AI docs #48017784565 passed on exact SHA `fc1cd4dc31c6b17c5847b73dc33f7305959a4ebc`.
 - Redsocks lifecycle #48018944016, Process inventory #48018943898 (artifact #16149260801), AI handoff #48018943890 and HTTPD Authentication/Security #48018943916 passed on exact SHA `ebdb160c4b677f655eb9025264d8cc3d06657356`.
-- XY-C1 Firmware Validation #48018943906 on `ebdb160c4b677f655eb9025264d8cc3d06657356` was still `in_progress` at the latest poll. Do not claim L3 until exact-SHA build, TRX verification and artifact upload all succeed.
-- Adbyby source, stop regression and process fail-closed umbrella are pending for the current source/test commit; the existing umbrella workflow path filters include the production script and stop/start lifecycle tests.
+- On Adbyby SHA `091fe1584cc32d663a3c1a32326df1a45a809614`, the Adbyby stop lifecycle regression itself passed (including full-scan PID reuse and no-signal/no-cleanup assertions); Process inventory #48019893784 passed and produced artifact #16147989998.
+- That Adbyby SHA's config workflow #48019893822 failed only at its static source contract, which still expected direct PID publication inside `adbyby_process_snapshot()`; the scanner now publishes from `adbyby_validate_process_candidates()`, and this follow-up updates the checker to enforce that contract. AI docs #48019893895 failed because the roadmap was 131758 UTF-8 bytes against its 131072-byte hard limit; this follow-up compacts the two overlapping newest entries.
+- Process lifecycle umbrella #48019893732 and XY-C1 #48019893845 were still in progress at the latest poll. The next commit's exact-head checks must close the checker and documentation failures.
 - No local checkout or local shell test was available. No full firmware/TRX build or physical-router L4 is claimed except the optional IAPP event-log host/MIPS compile step that passed in the IAPP workflow.
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and inspect exact-head Adbyby-related Actions: process lifecycle umbrella, Adbyby config stability if triggered, Process inventory artifact and AI docs; inspect failing job logs. Check XY-C1 for the previous SHA separately.
-2. If Adbyby passes, inspect the inventory artifact emitted for its exact SHA and choose the next uncovered scanner. Do not infer lifecycle correctness from a scan hit alone; inspect source and add a concrete regression.
-3. Preserve the frozen backup and UNKNOWN/fail-closed semantics; do not claim local or router validation that was not performed.
+1. Verify exact-head Adbyby config/checker, process lifecycle umbrella, Process inventory and AI docs for the checker/roadmap follow-up commit; inspect logs if any fail.
+2. Confirm the inventory artifact #16147989998 is recorded against revision `091fe1584cc32d663a3c1a32326df1a45a809614`; after current Adbyby CI closes, use the latest exact-SHA inventory to pick the next uncovered scanner.
+3. Check pending XY-C1 #48019893845 for the prior SHA separately; preserve frozen backup and do not claim target validation that was not performed.
 
 ## Mandatory handoff checkpoint
 
