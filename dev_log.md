@@ -1,3 +1,11 @@
+## 2026-12-07 — Align modem/WAN source checker with peer-aware APCLI helper
+
+- Parent `dd64fa14b792de585e66786e4fabbc628e0fdc24`. The wireless radio-state regression #47980970035 PASSED after the guest-isolation checker signature was updated.
+- The prior XY-C1 run #47980751267 reached the final LAN restart first-error regression, then failed only because `scripts/check_modem_wan_start_status.py` still searched for the old two-argument `check_apcli_wan()` function signature. Updated the matcher to the checked peer-aware signature; no compiler error or firmware source failure was reported.
+- The oversized roadmap note was removed in the previous follow-up; its content remains in SESSION_HANDOFF.md and dev_log.md. Exact XY-C1 and any AI handoff rerun are pending.
+
+---
+
 ## 2026-12-07 — Align the wireless checker and handoff size guard with the DBDC APCLI change
 
 - Parent `f59e0b77a293e352eb3f9aff11f6012d34b8373f`. Exact wireless restart marker #47980751203 PASSED the new GNU89 policy regression and source wiring contract.
