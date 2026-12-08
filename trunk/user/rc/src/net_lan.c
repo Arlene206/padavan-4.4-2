@@ -34,6 +34,7 @@
 #include <nvram_linux.h>
 #include "dnsmasq_domain_policy.h"
 #include "dhcp_lease_policy.h"
+#include "wan_resolver_refresh_policy.h"
 #include "lan_kernel_name_policy.h"
 #include "lan_udhcpc_hostname_policy.h"
 #include "lan_dhcp_callback_policy.h"
@@ -270,7 +271,7 @@ has_lan_ip4(void)
 int
 has_lan_gw4(void)
 {
-	if (is_valid_ipv4(nvram_safe_get("lan_gateway_t")))
+	if (dhcp_lease_ipv4_gateway_is_valid(nvram_safe_get("lan_gateway_t")))
 		return 1;
 
 	return 0;
@@ -2245,7 +2246,7 @@ stop_lan(int is_ap_mode)
 		 * A failed read must not turn conntrack cleanup into a false
 		 * success. Retain the error but continue independent teardown.
 		 */
-		if (lan_ip_status == 0 && is_valid_ipv4(lan_ip)) {
+		if (lan_ip_status == 0 && wan_ipv4_literal_is_usable_unicast(lan_ip)) {
 			conntrack_status = flush_conntrack_table(lan_ip);
 			if (conntrack_status != 0)
 				logmessage(LOGNAME, "LAN conntrack cleanup failed (status=%d)",
@@ -2667,12 +2668,12 @@ lan_up_manual(char *lan_ifname, char *lan_dname)
 	if (*lan_dname)
 		fprintf(fp, "domain %s\n", lan_dname);
 
-	if (is_valid_ipv4(dns1_ip)) {
+	if (resolver_ipv4_nameserver_is_usable(dns1_ip)) {
 		fprintf(fp, "nameserver %s\n", dns1_ip);
 		dns_count++;
 	}
 
-	if (is_valid_ipv4(dns2_ip)) {
+	if (resolver_ipv4_nameserver_is_usable(dns2_ip)) {
 		fprintf(fp, "nameserver %s\n", dns2_ip);
 		dns_count++;
 	}
@@ -2798,18 +2799,18 @@ lan_publish_resolver_auto(char *lan_gateway, char *lan_dname, char *lan_dns)
 		fprintf(fp, "domain %s\n", lan_dname);
 
 	if (dns_mode == 0) {
-		if (is_valid_ipv4(dns1_ip)) {
+		if (resolver_ipv4_nameserver_is_usable(dns1_ip)) {
 			fprintf(fp, "nameserver %s\n", dns1_ip);
 			dns_count++;
 		}
 
-		if (is_valid_ipv4(dns2_ip)) {
+		if (resolver_ipv4_nameserver_is_usable(dns2_ip)) {
 			fprintf(fp, "nameserver %s\n", dns2_ip);
 			dns_count++;
 		}
 	} else {
 		foreach(word, lan_dns ? lan_dns : "", next) {
-			if (is_valid_ipv4(word)) {
+			if (resolver_ipv4_nameserver_is_usable(word)) {
 				fprintf(fp, "nameserver %s\n", word);
 				dns_count++;
 			}
@@ -3133,7 +3134,7 @@ lan_down_auto(char *lan_ifname)
 	 * is removed and the static interface address is back. EEXIST is
 	 * accepted because DECONFIG_PENDING can retry after later cleanup fails.
 	 */
-	if (is_valid_ipv4(snapshot.static_gateway)) {
+	if (dhcp_lease_ipv4_gateway_is_valid(snapshot.static_gateway)) {
 		static_gateway_status = route_status_idempotent_add(
 			route_add(lan_ifname, 0, "0.0.0.0",
 				  snapshot.static_gateway, "0.0.0.0"));
@@ -3181,7 +3182,7 @@ lan_down_auto(char *lan_ifname)
 			}
 
 			if (resolver_status == 0 && use_static_dns &&
-			    is_valid_ipv4(snapshot.static_dns1)) {
+			    resolver_ipv4_nameserver_is_usable(snapshot.static_dns1)) {
 				errno = 0;
 				if (fprintf(fp, "nameserver %s\n", snapshot.static_dns1) < 0)
 					resolver_status = errno ? errno : EIO;
@@ -3190,7 +3191,7 @@ lan_down_auto(char *lan_ifname)
 			}
 
 			if (resolver_status == 0 && use_static_dns &&
-			    is_valid_ipv4(snapshot.static_dns2)) {
+			    resolver_ipv4_nameserver_is_usable(snapshot.static_dns2)) {
 				errno = 0;
 				if (fprintf(fp, "nameserver %s\n", snapshot.static_dns2) < 0)
 					resolver_status = errno ? errno : EIO;
@@ -3201,7 +3202,7 @@ lan_down_auto(char *lan_ifname)
 			if (resolver_status == 0 &&
 			    dhcp_lease_static_resolver_uses_gateway(
 				use_static_dns, dns_count,
-				is_valid_ipv4(snapshot.static_gateway))) {
+				dhcp_lease_ipv4_gateway_is_valid(snapshot.static_gateway))) {
 				errno = 0;
 				if (fprintf(fp, "nameserver %s\n",
 					    snapshot.static_gateway) < 0)

@@ -316,22 +316,21 @@ for case in ("test_vpn_dns_policy_accepts_only_documented_modes",
              "test_vpnc_dns_snapshot_backend_errors_clear_policy_and_servers",
              "test_vpnc_dns_missing_server_keeps_legacy_empty_fallback_signal"):
     require(case in test, "VPN DNS snapshot regression missing " + case)
-# Only canonical, usable IPv4 unicast literals may become upstream DNS
-# servers or MAN DNS host routes. The legacy is_valid_ipv4() uses inet_aton()
-# and accepts abbreviated/octal/hex aliases that downstream tools reinterpret.
+# All WAN DNS resolver and MAN DNS host-route consumers must use strict
+# canonical unicast literals; the legacy is_valid_ipv4() uses inet_aton().
 for signature in (
     "add_man_gateway_routes(char *man_ifname, int unit, int metric, int *gateway_route_status)",
-    "del_man_gateway_routes(char *man_ifname, int unit)",
+    "man_down_internal(char *man_ifname, int unit, int clear_dhcp_address)",
 ):
     function = body(source, signature)
-    require("wan_resolver_ipv4_nameserver_is_usable(word)" in function,
-            "WAN DNS token is not checked as canonical unicast in " + signature)
+    require("resolver_ipv4_nameserver_is_usable(word)" in function,
+            "MAN DNS token is not checked as canonical unicast in " + signature)
     require("is_valid_ipv4(word)" not in function,
-            "legacy inet_aton-compatible IPv4 parser remains in " + signature)
-require(source.count("wan_resolver_ipv4_nameserver_is_usable(") == 5,
+            "legacy inet_aton-compatible DNS parser remains in " + signature)
+require(source.count("resolver_ipv4_nameserver_is_usable(") == 5,
         "all MAN-route and resolver nameserver consumers must use strict DNS validation")
-require("wan_resolver_ipv4_nameserver_is_usable(wan_dns)" in resolver and
-        resolver.count("wan_resolver_ipv4_nameserver_is_usable(word)") == 2,
+require("resolver_ipv4_nameserver_is_usable(wan_dns)" in resolver and
+        resolver.count("resolver_ipv4_nameserver_is_usable(word)") == 2,
         "VPN, static WAN and dynamic WAN resolver sources must all use strict validation")
 require("is_valid_ipv4(wan_dns)" not in resolver and
         "is_valid_ipv4(word)" not in resolver,
@@ -339,11 +338,11 @@ require("is_valid_ipv4(wan_dns)" not in resolver and
 require("return wan_ipv4_literal_is_usable_unicast(value);" in resolver_policy_header,
         "resolver nameserver policy must reuse the strict IPv4 endpoint parser")
 for case in (
-    'wan_resolver_ipv4_nameserver_is_usable("127.1")',
-    'wan_resolver_ipv4_nameserver_is_usable("0x7f000001")',
-    'wan_resolver_ipv4_nameserver_is_usable("010.0.0.1")',
-    'wan_resolver_ipv4_nameserver_is_usable("224.0.0.1")',
-    'wan_resolver_ipv4_nameserver_is_usable("10.0.0.53")',
+    'resolver_ipv4_nameserver_is_usable("127.1")',
+    'resolver_ipv4_nameserver_is_usable("0x7f000001")',
+    'resolver_ipv4_nameserver_is_usable("010.0.0.1")',
+    'resolver_ipv4_nameserver_is_usable("224.0.0.1")',
+    'resolver_ipv4_nameserver_is_usable("10.0.0.53")',
 ):
     require(case in resolver_policy_test,
             "strict DNS nameserver regression missing " + case)

@@ -82,7 +82,12 @@ def main() -> None:
     file_workflow = (ROOT / ".github/workflows/dnsmasq-lifecycle.yml").read_text()
     assert "test_publish_failure_after_rename_restores_destination" in file_test
     assert "Compile and run DNSMasq staged-file cleanup regression" in file_workflow
-    print("Manual LAN resolver validates gateway unicast before route and resolver publication: PASS")
+    for token in (
+        "resolver_ipv4_nameserver_is_usable(dns1_ip)",
+        "resolver_ipv4_nameserver_is_usable(dns2_ip)",
+    ):
+        assert token in manual, "manual LAN DNS input lacks strict IPv4 validation: " + token
+    print("Manual LAN resolver validates gateway and DNS unicast before publication: PASS")
 
 
 if __name__ == "__main__":

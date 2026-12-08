@@ -5466,7 +5466,7 @@ add_man_gateway_routes(char *man_ifname, int unit, int metric, int *gateway_rout
 					     wan_proto == IPV4_WAN_PROTO_PPPOE,
 					     is_man_dns_auto, is_modem_active)) {
 		foreach(word, man_dns, next) {
-			if (wan_resolver_ipv4_nameserver_is_usable(word) && inet_addr(word) != inet_addr(man_gate) &&
+			if (resolver_ipv4_nameserver_is_usable(word) && inet_addr(word) != inet_addr(man_gate) &&
 			    man_address_valid && man_netmask_valid &&
 			    !is_same_subnet(word, man_addr, man_mask)) {
 				route_status = route_add(man_ifname, metric, word, man_gate, "255.255.255.255");
@@ -5659,7 +5659,7 @@ man_down_internal(char *man_ifname, int unit, int clear_dhcp_address)
 						   wan_proto == IPV4_WAN_PROTO_PPPOE,
 						   is_man_dns_auto, is_modem_active)) {
 			foreach(word, man_dns, next) {
-				if (wan_resolver_ipv4_nameserver_is_usable(word) && inet_addr(word) != inet_addr(man_gate) &&
+				if (resolver_ipv4_nameserver_is_usable(word) && inet_addr(word) != inet_addr(man_gate) &&
 				    dhcp_lease_ipv4_is_valid(man_addr) && dhcp_lease_netmask_is_valid(man_mask) &&
 				    !is_same_subnet(word, man_addr, man_mask)) {
 					route_status = route_del(man_ifname, 2, word, man_gate, "255.255.255.255");
@@ -7266,7 +7266,7 @@ update_resolvconf(int is_first_run, int do_not_notify)
 		wan_dns = vpnc_dns_snapshot;
 		if (strlen(wan_dns) > 6) {
 			foreach(word, wan_dns, next) {
-				if (wan_resolver_ipv4_nameserver_is_usable(word)) {
+				if (resolver_ipv4_nameserver_is_usable(word)) {
 					fprintf(fp, "nameserver %s\n", word);
 					i_total_dns++;
 				}
@@ -7286,7 +7286,7 @@ update_resolvconf(int is_first_run, int do_not_notify)
 
 			for (i = 0; i < 3; i++) {
 				wan_dns = static_wan_dns[i];
-				if (wan_resolver_ipv4_nameserver_is_usable(wan_dns)) {
+				if (resolver_ipv4_nameserver_is_usable(wan_dns)) {
 					fprintf(fp, "nameserver %s\n", wan_dns);
 					i_total_dns++;
 				}
@@ -7297,7 +7297,7 @@ update_resolvconf(int is_first_run, int do_not_notify)
 				unit_wan_dns : man_wan_dns;
 
 			foreach(word, wan_dns, next) {
-				if (wan_resolver_ipv4_nameserver_is_usable(word)) {
+				if (resolver_ipv4_nameserver_is_usable(word)) {
 					fprintf(fp, "nameserver %s\n", word);
 					i_total_dns++;
 				}

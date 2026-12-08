@@ -1,3 +1,13 @@
+## 2026-12-08 — Extend strict IPv4 validation across LAN resolver paths
+
+- Base main: `a0d2b6f4387911ccd6409a25571ad4178e34f1f4`; prior WAN-only commit `a0d2b6f4387911ccd6409a25571ad4178e34f1f4` has WAN DHCP callback #47998369068 PASS. WAN route #47998369077 failed only because the source checker requested nonexistent `del_man_gateway_routes()`; the actual teardown function is `man_down_internal()`. Corrected that check.
+- Generalized the endpoint-based nameserver predicate to `resolver_ipv4_nameserver_is_usable()` and applied it to all five WAN DNS route/resolver call sites and LAN manual/automatic/DHCP/deconfig resolver publication. This rejects inet_aton shorthand/octal/hex aliases, loopback and non-unicast space while retaining private and link-local unicast DNS.
+- LAN configured gateway predicates now use the strict gateway validator; conntrack cleanup only accepts canonical usable unicast LAN addresses. Kept legacy parsing only for AP/lease route-delete cleanup to ensure routes created by older firmware can still be removed.
+- Extended LAN source contracts to guard the resolver and gateway callers; extended manual LAN resolver contract likewise. Existing GNU89 resolver regression covers strict literals. Exact-SHA tests pending; no local compiler available.
+- XY-C1 #47998369221 had passed host checks and entered real Build XY-C1 at last poll; TRX verification and artifact upload were pending. Do not claim L3 until all three succeed.
+
+---
+
 ## 2026-12-08 — Reject non-literal and non-unicast WAN DNS inputs
 
 - Base main: `f87cf10e2ecb6688cc1fe933a38381296c7e6d03`; the preceding inline DHCP checker repair SHA `f87cf10e2ecb6688cc1fe933a38381296c7e6d03` had no push runs visible in the first exact-head poll.

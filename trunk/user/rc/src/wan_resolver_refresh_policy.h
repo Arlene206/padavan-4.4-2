@@ -32,7 +32,7 @@ wan_resolver_refresh_policy_replaces_wan_dns(int vpn_dns_mode,
  * upstreams before they reach resolv.conf or MAN DNS host routes. Local
  * loopback would send dnsmasq's upstream queries back into itself. */
 static inline int
-wan_resolver_ipv4_nameserver_is_usable(const char *value)
+resolver_ipv4_nameserver_is_usable(const char *value)
 {
 	return wan_ipv4_literal_is_usable_unicast(value);
 }

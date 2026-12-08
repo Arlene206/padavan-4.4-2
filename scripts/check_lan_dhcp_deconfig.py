@@ -1022,4 +1022,38 @@ assert "Invalid output storage must not be dereferenced or written." in test
 assert "no_capacity, 0" in test
 assert "NULL, sizeof(first)" in test
 
+# LAN resolver, gateway and conntrack inputs must not inherit the legacy
+# inet_aton() shorthand/octal/hex acceptance from shared is_valid_ipv4().
+manual_resolver = c_function_body(
+    lan, "lan_up_manual(char *lan_ifname, char *lan_dname)"
+)
+auto_resolver = c_function_body(
+    lan, "lan_publish_resolver_auto(char *lan_gateway, char *lan_dname, char *lan_dns)"
+)
+has_lan_gateway = c_function_body(lan, "has_lan_gw4(void)")
+for function, tokens in (
+    (manual_resolver, (
+        "resolver_ipv4_nameserver_is_usable(dns1_ip)",
+        "resolver_ipv4_nameserver_is_usable(dns2_ip)",
+    )),
+    (auto_resolver, (
+        "resolver_ipv4_nameserver_is_usable(dns1_ip)",
+        "resolver_ipv4_nameserver_is_usable(dns2_ip)",
+        "resolver_ipv4_nameserver_is_usable(word)",
+    )),
+    (cleanup, (
+        "dhcp_lease_ipv4_gateway_is_valid(snapshot.static_gateway)",
+        "resolver_ipv4_nameserver_is_usable(snapshot.static_dns1)",
+        "resolver_ipv4_nameserver_is_usable(snapshot.static_dns2)",
+    )),
+):
+    for token in tokens:
+        assert token in function, "strict LAN IPv4 validation missing: " + token
+assert 'dhcp_lease_ipv4_gateway_is_valid(nvram_safe_get("lan_gateway_t"))' in has_lan_gateway
+assert "wan_ipv4_literal_is_usable_unicast(lan_ip)" in lan
+# Retain the permissive legacy parse only on delete/cleanup paths, so routes
+# created by an earlier firmware version can still be removed during upgrade.
+assert "is_valid_ipv4(ap_gateway)" in lan
+assert "is_valid_ipv4(snapshot.lease_gateway)" in cleanup
+
 print("LAN DHCP and IPTV deconfig transactional retry contract: PASS")

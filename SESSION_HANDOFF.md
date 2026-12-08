@@ -21,9 +21,9 @@
 - XY-C1 #47996995577 completed host validation, but Build XY-C1, TRX verification and artifact upload were SKIPPED by the firmware-input detector. Therefore L3 for production baseline `cbb7998...` remains NOT VERIFIED. No physical-router test was performed; L4 remains NOT VERIFIED.
 
 ### First actions for the next session
-1. Check exact-main push Actions for this WAN DNS IPv4 validation slice, especially `WAN route operation status regression` (which runs `check_wan_dns_read_status.py` and the resolver GNU89 test), `WAN DHCP callback state stability regression`, and the firmware detector outcome.
-2. Exact-main WAN DHCP inline-contract repair commit `f87cf10e2ecb6688cc1fe933a38381296c7e6d03` had no push runs returned at the first poll. Check whether GitHub Actions has now exposed its runs; no-run/host-only is not PASS.
-3. Continue the separate caller-backed IPv4 validation review only after exact-source checks. The completed LAN classless-route feature and option-121/249 precedence are not open tasks. Current firmware L3 and physical-router L4 remain NOT VERIFIED.
+1. Check exact-main Actions for this strict LAN/WAN DNS validation commit: WAN route status, WAN DHCP callback, LAN deconfig, manual LAN resolver-route, and XY-C1 firmware validation.
+2. On prior WAN-only SHA `a0d2b6f4387911ccd6409a25571ad4178e34f1f4`, WAN route job #47998369077 failed only because `check_wan_dns_read_status.py` referenced nonexistent `del_man_gateway_routes()`; the actual delete callback is `man_down_internal()`. The current commit fixes the checker signature and extends the source/test policy to LAN. WAN DHCP #47998369068 passed. XY-C1 #47998369221 had host checks all PASS and had entered the real Build XY-C1 step; final build/TRX/artifact result must still be checked.
+3. Preserve permissive IPv4 parsing only for deleting legacy AP/lease routes; all resolver publication and new gateway operations must use strict canonical usable-unicast literals. Physical-router L4 remains NOT VERIFIED.
 
 ## Current repository state
 - Main HEAD at this handoff: `cbb7998b6ed813772e51cc1fc1732225baf9a2af`.
