@@ -49,8 +49,8 @@ int timeout_main(int argc UNUSED_PARAM, char **argv)
 #if !BB_MMU
 	char *sv1, *sv2;
 	char *parent_start_arg = NULL;
-#endif
 	char *end;
+#endif
 	const char *opt_s = "TERM";
 
 	/* -p/-P are internal options used to carry parent identity across NOMMU re-exec. */
@@ -86,7 +86,7 @@ int timeout_main(int argc UNUSED_PARAM, char **argv)
 		}
 		errno = 0;
 		parent_start_time = strtoul(parent_start_arg, &end, 10);
-		if (errno != 0 || end == parent_start_arg || *end != '\\0') {
+		if (errno != 0 || end == parent_start_arg || *end != '\0') {
 			bb_error_msg("invalid parent process start time");
 			return EXIT_FAILURE;
 		}
