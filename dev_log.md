@@ -1,3 +1,11 @@
+## 2026-12-08 — Isolate AliDDNS full-scan race fixture from prior UID race
+
+- The new later-PID generation-reuse regression shares the existing mocked `stat` function with a foreign-owner PID fixture. Reset that fixture's UID mode to its stable foreign value before starting the full inventory; otherwise the previous owner-change test could make PID 110 UNKNOWN and abort the scan before the intended post-enumeration assertion.
+- Test-only isolation; production source and the pinned PID/start_time algorithm are unchanged. Exact AliDDNS lifecycle Actions on this test commit must prove the trigger occurs and the stale first PID is rejected.
+- Parent main: `133e316735504dbfb540200dabb8828ad18ebb44`.
+
+---
+
 ## 2026-12-08 — Revalidate AliDDNS keeper identities after full procfs scan
 
 - AliDDNS discovered and fully validated each matching `scriptfilepath keep` process while iterating the procfs cmdline glob, but published the PID list immediately after the loop. An early keeper PID could be recycled while later PIDs were inspected; a replacement carrying the same exact argv could then be mistaken for the original process and signalled during stop.

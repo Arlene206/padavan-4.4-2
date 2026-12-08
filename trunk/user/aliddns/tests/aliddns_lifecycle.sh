@@ -1137,7 +1137,10 @@ owner_race_reads=$(command cat "$TEST_UID_READS_FILE") || exit 1
 	exit 1
 }
 # Reuse an already matched keeper PID while the scanner examines a
-# later /proc entry. The final inventory pass must compare against the
+# later /proc entry. Keep the unrelated foreign-UID fixture stable so it
+# cannot short-circuit the scan before the final generation comparison.
+TEST_UID_MODE=foreign
+# The final inventory pass must compare against the
 # original start_time rather than accepting the replacement's exact argv.
 TEST_FULL_SCAN_TRIGGER="$TEST_DIR/full-scan-pid-reuse"
 TEST_FULL_SCAN_REUSE_EARLY_PID=1
