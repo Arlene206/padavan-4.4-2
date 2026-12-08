@@ -2546,6 +2546,8 @@ start_wins(void)
 	int scan_error, wins_enabled;
 	int launched_new_daemon = 0;
 	int failure_errno;
+	int operation_errno = 0, release_errno = 0, release_status = 0;
+	int final_errno = 0;
 	int transaction_active = 0;
 	int passdb_had_original = 0, config_had_original = 0;
 	int is_committed = 0, state_result;
@@ -2704,8 +2706,10 @@ start_wins(void)
 
 	result = 0;
 out:
+	operation_errno = result != 0 ? (errno > 0 ? errno : EIO) : 0;
 	if (transaction_active) {
-		int saved_errno = errno ? errno : EIO;
+		int saved_errno = operation_errno > 0 ? operation_errno :
+			(errno > 0 ? errno : EIO);
 
 		state_result = samba_config_transaction_read_state(
 			SAMBA_CONFIG_TRANSACTION_DIRECTORY,
@@ -2729,19 +2733,22 @@ out:
 		errno = saved_errno;
 	}
 	process_snapshot_release(&nmbd_snapshot);
-	if (lock_fd >= 0 && samba_config_transaction_lock_release(lock_fd) != 0) {
-		failure_errno = errno ? errno : EIO;
-		logmessage("Samba Server", "cannot release WINS configuration lock (errno %d)",
-			   failure_errno);
-		if (result == 0) {
-			result = -1;
-			errno = failure_errno;
-		}
+	/* Release the Samba lock before the shared account lock. */
+	if (lock_fd >= 0) {
+		errno = 0;
+		release_status = samba_config_transaction_lock_release(lock_fd);
+		release_errno = errno;
 	}
+	result = samba_config_transaction_merge_cleanup_status(
+		result, operation_errno, release_status, release_errno, &final_errno);
+	if (release_status != 0)
+		logmessage("Samba Server", "cannot release WINS configuration lock (errno %d)",
+			   release_errno > 0 ? release_errno : EIO);
+	if (result != 0)
+		errno = final_errno;
 	if (account_lock_fd >= 0) {
-		int result_errno = result != 0 ? (errno > 0 ? errno : EIO) : 0;
+		int result_errno = result != 0 ? final_errno : 0;
 
-		/* Release the Samba lock before the shared account lock. */
 		file_unlock(account_lock_fd);
 		if (result != 0)
 			errno = result_errno;

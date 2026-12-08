@@ -2096,6 +2096,8 @@ int run_samba(void)
 	enum process_presence smbd_presence, nmbd_presence;
 	struct process_snapshot smbd_snapshot, nmbd_snapshot;
 	int saved_errno, transaction_active = 0, fastpath_status;
+	int operation_errno = 0, release_errno = 0, release_status = 0;
+	int final_errno = 0;
 	int state_result, passdb_had_original, config_had_original;
 	int passwd_had_original, group_had_original;
 	int tracks_accounts, is_committed;
@@ -2459,6 +2461,7 @@ account_snapshot_done:
 	result = 0;
 
 out:
+	operation_errno = result != 0 ? (errno > 0 ? errno : EIO) : 0;
 	/* Remove credential material from the stack on every locked exit path. */
 	memset(account_passwords, 0, sizeof(account_passwords));
 	memset(account_usernames, 0, sizeof(account_usernames));
@@ -2469,7 +2472,8 @@ out:
 	process_snapshot_release(&wsdd2_snapshot);
 #endif
 	if (transaction_active) {
-		saved_errno = errno ? errno : EIO;
+		saved_errno = operation_errno > 0 ? operation_errno :
+			(errno > 0 ? errno : EIO);
 		/* A visible COMMITTED marker is authoritative even if the directory
 		 * fsync reported failure; recovery must not roll back that generation.
 		 */
@@ -2494,16 +2498,20 @@ out:
 				   state_result);
 		errno = saved_errno;
 	}
-	if (samba_config_transaction_lock_release(lock_fd) != 0) {
+	/* Release the Samba lock before the shared account lock. */
+	errno = 0;
+	release_status = samba_config_transaction_lock_release(lock_fd);
+	release_errno = errno;
+	result = samba_config_transaction_merge_cleanup_status(
+		result, operation_errno, release_status, release_errno, &final_errno);
+	if (release_status != 0)
 		logmessage("Samba Server", "cannot release Samba service publication lock (errno %d)",
-			   errno ? errno : EIO);
-		if (result == 0)
-			result = -1;
-	}
+			   release_errno > 0 ? release_errno : EIO);
+	if (result != 0)
+		errno = final_errno;
 	{
-		int result_errno = result != 0 ? (errno > 0 ? errno : EIO) : 0;
+		int result_errno = result != 0 ? final_errno : 0;
 
-		/* Release the Samba lock before the shared account lock. */
 		file_unlock(account_lock_fd);
 		if (result != 0)
 			errno = result_errno;

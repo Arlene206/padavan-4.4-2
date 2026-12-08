@@ -884,11 +884,42 @@ test_wins_only_config_recovery_restores_the_published_candidate(void)
 }
 
 
+static void
+test_cleanup_status_preserves_first_error(void)
+{
+	int result_errno = -1;
+
+	/* A lock-close error must not replace the operation's primary errno. */
+	assert(samba_config_transaction_merge_cleanup_status(
+		-1, EACCES, -1, EIO, &result_errno) == -1);
+	assert(result_errno == EACCES);
+
+	/* Missing errno from the original operation is normalized to EIO. */
+	assert(samba_config_transaction_merge_cleanup_status(
+		-1, 0, -1, EBADF, &result_errno) == -1);
+	assert(result_errno == EIO);
+
+	/* A cleanup failure is reported when the operation itself succeeded. */
+	assert(samba_config_transaction_merge_cleanup_status(
+		0, 0, -1, EBADF, &result_errno) == -1);
+	assert(result_errno == EBADF);
+
+	assert(samba_config_transaction_merge_cleanup_status(
+		0, 0, 0, 0, &result_errno) == 0);
+	assert(result_errno == 0);
+
+	errno = 0;
+	assert(samba_config_transaction_merge_cleanup_status(
+		0, 0, -1, 0, NULL) == -1);
+	assert(errno == EINVAL);
+}
+
 int
 main(void)
 {
 	/* A sticky /tmp entry prevents unprivileged replacement of this lock. */
 	assert(strcmp(SAMBA_CONFIG_TRANSACTION_LOCK_FILE, "/tmp/samba-config.lock") == 0);
+	test_cleanup_status_preserves_first_error();
 	test_config_file_unlink_retries_and_preserves_failed_path();
 	test_transaction_restore_retries_unlink_eintr();
 	test_transaction_sync_retries_eintr();

@@ -347,5 +347,41 @@ assert wins.index("samba_config_transaction_lock_release(lock_fd)") < wins.index
 assert "test_wins_only_config_recovery_restores_the_published_candidate" in TRANSACTION_TEST
 assert "cannot journal WINS configuration publication" in SERVICE_EX
 assert "WINS configuration publication rolled back" in SERVICE_EX
+
+# Both service callers must snapshot the operation errno before lock release,
+# then merge cleanup status without allowing close() to replace the first error.
+cleanup_policy = body("samba_config_transaction_merge_cleanup_status(")
+assert "operation_status != 0" in cleanup_policy
+assert "operation_errno > 0 ? operation_errno : EIO" in cleanup_policy
+assert "cleanup_errno > 0 ? cleanup_errno : EIO" in cleanup_policy
+assert "test_cleanup_status_preserves_first_error" in TRANSACTION_TEST
+
+def service_body(source: str, signature: str) -> str:
+    start = source.index(signature)
+    opening = source.index("{", start)
+    depth = 0
+    for offset in range(opening, len(source)):
+        if source[offset] == "{":
+            depth += 1
+        elif source[offset] == "}":
+            depth -= 1
+            if depth == 0:
+                return source[opening + 1 : offset]
+    raise AssertionError(f"unterminated service function: {signature}")
+
+for source, signature, lock_release in (
+    (SERVICE_EX, "start_wins(void)", "samba_config_transaction_lock_release(lock_fd)"),
+    (STORAGE_SERVICES, "int run_samba(void)", "samba_config_transaction_lock_release(lock_fd)"),
+):
+    caller = compact(service_body(source, signature))
+    capture = "operation_errno=result!=0?(errno>0?errno:EIO):0;"
+    merge = "samba_config_transaction_merge_cleanup_status(result,operation_errno,releasestatus,release_errno,&final_errno)"
+    assert capture in caller
+    assert caller.index(capture) < caller.index(lock_release)
+    assert merge in caller
+    assert caller.index(lock_release) < caller.index(merge)
+    assert "if(result!=0)errno=final_errno;" in caller
+
+print("Samba first-error preservation across transaction-lock cleanup: PASS")
 print("WINS-only Samba configuration crash-recovery and lock-order contract: PASS")
 

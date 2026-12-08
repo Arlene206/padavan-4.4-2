@@ -1,3 +1,12 @@
+## 2026-12-07 — Preserve Samba operation errno across lock cleanup
+
+- Source review found that a failed close of the Samba transaction-lock descriptor could overwrite an earlier WINS or full Samba startup error before the shared account-lock cleanup captured `errno`.
+- Added a tested status-merging policy: an operation error wins over later cleanup errors; a lock-release error is returned only when the operation succeeded; missing errno values normalize to EIO. Both `start_wins()` and `run_samba()` now snapshot the operation errno at their cleanup boundary and restore the merged result after diagnostics and lock release.
+- Added GNU89 regression cases for primary-error precedence, errno-less failures, cleanup-only failure and success. The Samba durability checker now requires both caller ordering contracts.
+- No local toolchain/compiler is available in this connector-only session; exact-head Samba Actions and XY-C1 firmware Build/TRX/artifact checks are required. Physical-router L4 remains unverified.
+
+---
+
 ## 2026-12-07 — Align Optware lifecycle contract with the two new atomic defaults
 
 - Exact Process run #47955869541 on `78d7c4aba05ec26195b29e62b6fc78a828440158` passed all Optware shell regressions, then the static contract failed because it still expected four `optware_lifecycle_create_default_file` callers.

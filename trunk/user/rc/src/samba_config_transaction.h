@@ -259,6 +259,33 @@ samba_config_transaction_lock_acquire(const char *lock_path)
 	return fd;
 }
 
+/*
+ * Merge a final lock-release error without replacing an earlier operation
+ * failure. A successful operation still reports a failed cleanup as failure.
+ */
+static inline int
+samba_config_transaction_merge_cleanup_status(int operation_status,
+                                              int operation_errno,
+                                              int cleanup_status,
+                                              int cleanup_errno,
+                                              int *result_errno)
+{
+	if (!result_errno) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (operation_status != 0) {
+		*result_errno = operation_errno > 0 ? operation_errno : EIO;
+		return operation_status;
+	}
+	if (cleanup_status != 0) {
+		*result_errno = cleanup_errno > 0 ? cleanup_errno : EIO;
+		return -1;
+	}
+	*result_errno = 0;
+	return 0;
+}
+
 /* Closing the sole descriptor releases the process-scoped advisory lock. */
 static inline int
 samba_config_transaction_lock_release(int lock_fd)
