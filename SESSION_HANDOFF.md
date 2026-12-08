@@ -2,18 +2,18 @@
 
 ## Current repository state
 
-- Main at the start of this slice: `0e485fc37597959da5aa4449c416d9a2b3a58e3a`. BusyBox killall PID-generation hardening from `8129160739855ce43276fbd898230cdefd510e9f` passed its exact-head BusyBox regression #48074323032, process inventory #48074323096, process fail-closed umbrella #48074323100, AI docs #48074323068, NVRAM #48074323080 and the other companion checks. Its XY-C1 run #48074323131 was still building at the last poll (Build in progress, TRX verification/artifact upload pending); do not claim L3 for 812 until that run is final.
-- Main then advanced with the independent BusyBox pkill full-match revalidation commit `0e485fc37597959da5aa4449c416d9a2b3a58e3a`; its exact-head BusyBox procps regression #48075381958 passed. The pgrep change re-evaluates selected command predicates and original PID generation before signal delivery. Its own firmware validation was not yet confirmed.
-- Prior main `54697f5337a0eb8989bd374da6abc958f62b2cb2` has L3 confirmed: XY-C1 #48071809132 passed Build XY-C1, TRX output verification and artifact upload (artifact ID `16172677963`, 12,965,425 bytes). This evidence is SHA-specific and does not automatically transfer to later production source commits.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it. Development remains main-only. No physical router L4 validation is evidenced.
-- Current slice: replace halt's PID-only `find_pid_by_name("linuxrc")` signal target with a complete procfs PID/start_time snapshot and an immediate generation recheck. Host regression and source checker are pending for THIS COMMIT; no local checkout/compiler is available, so local L2 was not run. No new L3 claim until this commit's XY-C1 Build/TRX/artifact run completes.
+- Main at the start of this slice: `f0ace46609c01491f33728089d6f5d40b1c8283c`. Exact-head checks on this SHA: BusyBox procps regression #48075991148 PASS; process lifecycle inventory #48075991091 PASS; AI handoff docs #48075991175 PASS; NVRAM #48075991040 PASS; USB hotplug #48075991127 PASS; HTTPD #48075991151 PASS; MiniUPnP UDP/NFQUEUE/select and 802.1x checks PASS.
+- XY-C1 Firmware Validation #48075991165 remains in progress on `f0ace46609c01491f33728089d6f5d40b1c8283c`: Build XY-C1 is still running, TRX verification and artifact upload are pending. No L3 claim for `f0ace46609c01491f33728089d6f5d40b1c8283c` yet. The independent process fail-closed umbrella was not present in the exact-head run list.
+- Parent `54697f5337a0eb8989bd374da6abc958f62b2cb2` has L3 confirmed by XY-C1 #48071809132: Build, TRX verification and artifact upload all PASS (artifact ID `16172677963`). This is SHA-specific; it does not transfer to later source commits. Earlier killall XY-C1 #48074323131 on `8129160739855ce43276fbd898230cdefd510e9f` also needs its own final-state check.
+- BusyBox process-control PID-generation hardening now covers start-stop-daemon, killall, pkill and halt on main. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it. No physical router L4 validation is evidenced.
+- Current slice: `bootchartd stop` is being changed from PID-only `find_pid_by_name()` results to a complete PID/start_time snapshot with preflight and immediate pre-SIGUSR1 generation checks. Exact-head actions for THIS COMMIT are pending; no local checkout/compiler is available, so local L2 was not run. No L3 claim until this exact source SHA passes Build/TRX/artifact.
 
-## Active task — protect halt's linuxrc signal from PID reuse
+## Active task — protect bootchartd stop from PID reuse
 
-- `halt_main()` previously selected `pidlist[0]` from a PID-only process-name enumeration and sent SIGUSR1/SIGUSR2/SIGTERM directly. If that process exited and the PID was reused before `kill(2)`, halt could signal a different task.
-- The replacement scanner captures the first matching `linuxrc` PID and its `start_time`, but continues to the end of `/proc` so a partial enumeration still fails closed. Immediately before signalling, it checks the captured PID generation using the shared BusyBox policy. A vanished/reused candidate falls back to the existing init/telinit path; an unexpected identity-read error is reported and does not signal the unverified PID.
-- Added source-contract assertions for full scan, PID/start_time capture, fail-closed scan status, and generation validation before the signal. Shared policy C tests already cover current/vanished/reused/error classifications.
-- L1 source review is complete. Local L2 compilation NOT RUN (no checkout/toolchain). Exact-head BusyBox regression, process inventory, fail-closed umbrella, AI docs and XY-C1 for THIS COMMIT remain pending.
+- `bootchartd stop` previously enumerated process names into a PID-only list, then sent SIGUSR1 to each PID. A process could exit and its PID be reused before `kill(2)`, causing the stop command to signal a different task.
+- Added `bootchartd_stop_processes()`: scan matching PID/comm/argv0/start_time records into a private snapshot, exclude the caller as before, complete procfs enumeration before any signal, preflight all captured generations before the first signal, and recheck each identity immediately before SIGUSR1. Vanished/reused tasks are skipped; unexpected identity-read errors fail closed; non-ESRCH signal failures are reported.
+- The source checker now requires complete scan, PID/start_time capture, preflight-before-signal, immediate generation revalidation, and removal of the PID-only call site. Existing shared GNU89 C policy tests cover current/vanished/reused/error outcomes. Workflow path filters already include `bootchartd.c` and the checker.
+- L1 source review complete. Local L2 compilation NOT RUN (no checkout/toolchain). Exact-head BusyBox regression, process inventory, AI docs and XY-C1 for THIS COMMIT remain pending.
 
 
 
@@ -271,10 +271,10 @@ The process scanner audit has since advanced through Redsocks and into Adbyby. T
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head Actions for THIS COMMIT: BusyBox procps regression, Process lifecycle inventory, process fail-closed umbrella, AI docs, NVRAM and XY-C1. Match `head_sha` exactly and inspect step logs if any check fails.
-2. Poll killall parent XY-C1 #48074323131 for SHA `8129160739855ce43276fbd898230cdefd510e9f` separately; it was still at Build XY-C1 with TRX/artifact pending. This result cannot be used for halt's new production-source SHA. L3 requires Build, TRX verification and artifact upload all passing on the same SHA.
-3. Continue the process-control audit from the process inventory artifact for the current validated SHA. Check remaining PID-only signal call sites (especially bootchartd), and only change one when the call site is active and a deterministic regression can be added.
-4. Keep the backup branch frozen. No physical-router L4 result is claimed.
+1. Inspect exact-head Actions for THIS COMMIT: BusyBox procps regression, process lifecycle inventory, AI docs, NVRAM, USB and XY-C1. Match `head_sha` exactly; inspect step logs for any failure. Confirm the bootchartd checker assertions and GNU89/ASan/UBSan policy tests both pass.
+2. Poll parent XY-C1 #48075991165 for `f0ace46609c01491f33728089d6f5d40b1c8283c`; it was at Build XY-C1 with TRX/artifact pending. Also poll older #48074323131 on `8129160739855ce43276fbd898230cdefd510e9f` separately. L3 requires Build, TRX verification and artifact upload on the same exact SHA.
+3. Continue the remaining BusyBox process-control audit using the inventory artifact for the current SHA. Do not duplicate start-stop-daemon, killall, pkill, halt or bootchartd changes.
+4. Keep backup immutable; no physical-router L4 claim without direct evidence.
 
 ## Mandatory handoff checkpoint
 

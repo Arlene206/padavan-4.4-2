@@ -1,3 +1,11 @@
+## 2026-12-08 — Pin BusyBox bootchartd stop targets to PID generations
+
+- Base main: `f0ace46609c01491f33728089d6f5d40b1c8283c`; resulting atomic main commit: THIS COMMIT.
+- `bootchartd stop` previously used a PID-only list from `find_pid_by_name("bootchartd")` and sent SIGUSR1 to each candidate. Exit and PID reuse between discovery and `kill(2)` could signal a different task.
+- Added `bootchartd_stop_processes()`: snapshot PID/comm/argv0/start_time for matching processes, retain the existing self-exclusion, finish the procfs scan before signal side effects, preflight all pinned generations, and revalidate each generation immediately before SIGUSR1. Expected vanished/reused tasks are skipped, unexpected identity errors fail closed, and non-ESRCH signal errors are reported.
+- Extended `check_busybox_pidlist_scan.py` to enforce full-scan, preflight and signal-time identity checks, and assert the PID-only stop call is gone. Existing shared GNU89 policy tests cover current/vanished/reused/hard-error classification.
+- L1 source review: PASS. Local L2: NOT RUN (no local checkout/compiler). Parent `f0ace46609c01491f33728089d6f5d40b1c8283c` BusyBox regression, process inventory, AI docs, NVRAM and USB Actions PASS; parent XY-C1 #48075991165 remains in progress at Build, with TRX/artifact pending. Exact-head Actions for THIS COMMIT: PENDING. L3/L4 NOT VERIFIED.
+
 ## 2026-12-08 — Revalidate BusyBox halt's linuxrc PID before signalling
 
 - Base main: `0e485fc37597959da5aa4449c416d9a2b3a58e3a`; resulting atomic main commit: THIS COMMIT.

@@ -138,12 +138,34 @@ require(pidof_scan < pidof_guard < pidof_reverse,
 require("scan_failed ? EXIT_FAILURE : first" in pidof,
         "pidof must report incomplete enumeration as failure")
 
-boot_scan = BOOTCHARTD.index('find_pid_by_name("bootchartd")')
-boot_guard = BOOTCHARTD.index("if (!pidList)", boot_scan)
-boot_use = BOOTCHARTD.index("for (pid = pidList", boot_guard)
-require(boot_scan < boot_guard < boot_use and
-        'bb_perror_msg_and_die("can\'t scan bootchartd processes")' in BOOTCHARTD,
-        "bootchartd stop must not dereference an incomplete PID list")
+boot_stop = body(BOOTCHARTD, "static int bootchartd_stop_processes(")
+boot_scan = boot_stop.index("while ((proc = procps_scan(")
+boot_match = boot_stop.index('procps_status_matches_name(proc, "bootchartd")', boot_scan)
+boot_stage_pid = boot_stop.index("pending[pending_count].pid = (pid_t)proc->pid", boot_match)
+boot_stage_time = boot_stop.index("pending[pending_count].start_time = proc->start_time", boot_stage_pid)
+boot_scan_complete = boot_stop.index("if (errno != 0)", boot_stage_time)
+boot_preflight = boot_stop.index("/* Preflight all PID generations", boot_scan_complete)
+boot_preflight_identity = boot_stop.index("procps_pid_generation_is_current(", boot_preflight)
+boot_signal_phase = boot_stop.index("/* Revalidate each candidate immediately before SIGUSR1. */", boot_preflight_identity)
+boot_signal_identity = boot_stop.index("procps_pid_generation_is_current(", boot_signal_phase)
+boot_signal = boot_stop.index("kill(pending[i].pid, SIGUSR1)", boot_signal_identity)
+require("PSSCAN_PID|PSSCAN_COMM|PSSCAN_ARGVN|PSSCAN_START_TIME" in boot_stop and
+        "errno = 0;" in boot_stop and
+        boot_scan < boot_match < boot_stage_pid < boot_stage_time < boot_scan_complete <
+        boot_preflight < boot_preflight_identity < boot_signal_phase <
+        boot_signal_identity < boot_signal,
+        "bootchartd stop must complete and preflight its PID/start_time snapshot, then revalidate each generation before SIGUSR1")
+require("PROCPS_PID_GENERATION_SKIP" in boot_stop and
+        "PROCPS_PID_GENERATION_ERROR" in boot_stop and
+        "errno != ESRCH" in boot_stop and
+        'bb_perror_msg_and_die("can\'t scan bootchartd processes")' in boot_stop,
+        "bootchartd stop must skip vanished/reused tasks and fail closed on unreadable identity or incomplete scans")
+
+boot_main = body(BOOTCHARTD, "int bootchartd_main(")
+boot_stop_call = boot_main.index("return bootchartd_stop_processes(parent_pid)")
+require('find_pid_by_name("bootchartd")' not in boot_main and
+        boot_stop_call > boot_main.index("if (cmd == CMD_STOP)"),
+        "bootchartd stop must use the generation-aware helper instead of a PID-only list")
 
 halt_find = body(HALT, "static int find_first_pid_generation_by_name(")
 halt_scan = halt_find.index("procps_scan(proc,")
