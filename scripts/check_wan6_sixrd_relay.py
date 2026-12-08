@@ -46,6 +46,9 @@ require("length >= sizeof(candidate)" in POLICY and
         "relay_count >= WAN6_SIXRD_MAX_RELAY_COUNT" in POLICY and
         "relay_count != 0" in POLICY,
         "relay parser must cap, validate and require at least one address")
+require("wan6_sixrd_prefix_normalize_usable" in POLICY and
+        "wan6_address_is_usable_unicast(prefix)" in POLICY,
+        "6rd prefixes must be normalized and checked by the shared unicast policy")
 require("at most 59 IPv4 relay addresses" in POLICY,
         "text buffer bound must document the DHCP option's maximum relay count")
 
@@ -111,19 +114,17 @@ SIT_6RD = SIT[SIT_6RD_START:SIT_6RD_END]
 require('#include "wan6_address_policy.h"' in SOURCE and
         "wan6_address_is_usable_unicast" in ADDRESS_POLICY,
         "SIT startup must use the shared IPv6 unicast address policy")
-require("wan6_address_is_usable_unicast(&preflight_addr6)" in PREFLIGHT and
-        PREFLIGHT.index("wan6_sixrd_prefix_clear_host_bits") <
-        PREFLIGHT.index("wan6_address_is_usable_unicast") <
-        WAN_UP.index("status = stop_dhcp6c();"),
+require("wan6_sixrd_prefix_normalize_usable" in PREFLIGHT and
+        PREFLIGHT.index("wan6_sixrd_prefix_normalize_usable") <
+        WAN_UP.index("status = stop_dhcp6c();") and
+        "wan6_address_is_usable_unicast(&preflight_addr6)" in PREFLIGHT,
         "6in4/6rd invalid classes must be rejected before stopping the previous client")
 require("wan6_address_is_usable_unicast(&addr6)" in SIT_6IN4,
         "direct 6in4 startup must reject non-unicast tunnel addresses")
-require("wan6_sixrd_prefix_clear_host_bits" in SIT_6RD and
-        "wan6_address_is_usable_unicast(&addr6)" in SIT_6RD and
-        SIT_6RD.index("wan6_sixrd_prefix_clear_host_bits") <
-        SIT_6RD.index("wan6_address_is_usable_unicast"),
+require("wan6_sixrd_prefix_normalize_usable(&addr6, size6)" in SIT_6RD,
         "direct 6rd startup must normalize host bits before classifying its prefix")
 require('#include "wan6_sixrd_prefix_policy.h"' in ADDRESS_TEST and
+        "wan6_sixrd_prefix_normalize_usable" in ADDRESS_TEST and
         "is_usable_sixrd_prefix" in ADDRESS_TEST and
         '"2001:db8:abcd::1", 32' in ADDRESS_TEST and
         '"ff02::1", 16' in ADDRESS_TEST and
@@ -131,3 +132,11 @@ require('#include "wan6_sixrd_prefix_policy.h"' in ADDRESS_TEST and
         "host tests must cover valid, multicast and unspecified canonical 6rd prefixes")
 
 print("WAN 6rd multi-border-relay and guarded rollback integration regression: PASS")
+
+PARSER_START = SOURCE.index("int\nstore_ip6rd_from_dhcp_status(")
+PARSER_END = SOURCE.index("\nvoid\nstore_ip6rd_from_dhcp(", PARSER_START)
+PARSER = SOURCE[PARSER_START:PARSER_END]
+PREFIX_VALIDATION = PARSER.index("wan6_sixrd_prefix_normalize_usable(")
+PREFIX_PUBLICATION = PARSER.index("wan6_publish_6rd_snapshot(")
+require(PREFIX_VALIDATION < PREFIX_PUBLICATION,
+        "unusable DHCP 6rd prefixes must be rejected before replacing the last-good NVRAM tuple")

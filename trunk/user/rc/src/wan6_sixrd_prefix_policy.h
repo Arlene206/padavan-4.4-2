@@ -2,6 +2,8 @@
 #ifndef WAN6_SIXRD_PREFIX_POLICY_H
 #define WAN6_SIXRD_PREFIX_POLICY_H
 
+#include "wan6_address_policy.h"
+
 /*
  * RFC 5969 requires the 6rd delegated prefix plus the IPv4 suffix bits to fit
  * in an IPv6 address. IPv4MaskLen is the number of shared IPv4 prefix bits;
@@ -39,6 +41,20 @@ wan6_sixrd_prefix_clear_host_bits(unsigned char *prefix, int prefix_len)
 		prefix[byte_index++] = 0;
 
 	return 1;
+}
+
+/*
+ * Normalize the host bits ignored by RFC 5969, then reject prefixes that
+ * cannot be used as IPv6 unicast tunnel addresses. Apply this before a DHCP
+ * lease is published so an unusable option cannot poison the last-good NVRAM
+ * tuple and make a later WAN restart fail.
+ */
+static inline int
+wan6_sixrd_prefix_normalize_usable(struct in6_addr *prefix, int prefix_len)
+{
+	return prefix &&
+	       wan6_sixrd_prefix_clear_host_bits(prefix->s6_addr, prefix_len) &&
+	       wan6_address_is_usable_unicast(prefix);
 }
 
 #endif /* WAN6_SIXRD_PREFIX_POLICY_H */

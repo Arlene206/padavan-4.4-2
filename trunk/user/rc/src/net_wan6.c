@@ -952,11 +952,9 @@ store_ip6rd_from_dhcp_status(const char *env_value, const char *prefix)
 
 	if (inet_pton(AF_INET6, values[2], &prefix6) != 1)
 		return 0;
-	if (!wan6_sixrd_prefix_clear_host_bits(prefix6.s6_addr,
-					       (int)ipv6_prefix_len))
-		return 0;
-
-	status = wan6_read_nvram_match_status(
+	if (!wan6_sixrd_prefix_normalize_usable(
+		    &prefix6, (int)ipv6_prefix_len))
+		return 0;(
 		"ip6_6rd_dhcp", "0", &sixrd_dhcp_disabled);
 	if (status != 0) {
 		errno = status;
@@ -1336,12 +1334,10 @@ int start_sit_tunnel(int ipv6_type, char *wan_ifname, char *wan_addr4,
 			return -1;
 		}
 		/* Ignore any non-zero suffix bits in legacy or static NVRAM values. */
-		if (!wan6_sixrd_prefix_clear_host_bits(addr6.s6_addr, size6) ||
-		    !wan6_address_is_usable_unicast(&addr6)) {
+		if (!wan6_sixrd_prefix_normalize_usable(&addr6, size6)) {
 			errno = EINVAL;
 			return -1;
 		}
-		sit_relay = sit_relay_text;
 		sit_ep = sit_relay_text;
 
 		memcpy(&net6, &addr6, sizeof(net6));
@@ -1799,10 +1795,10 @@ int wan6_up(char *wan_ifname, int unit)
 		if (ipv6_type == IPV6_6IN4 || ipv6_type == IPV6_6RD) {
 			preflight_prefix_len = ipv6_from_string(wan_addr6, &preflight_addr6);
 			if (!wan_addr6[0] || preflight_prefix_len < 0 ||
-			    (ipv6_type == IPV6_6RD &&
-			     !wan6_sixrd_prefix_clear_host_bits(preflight_addr6.s6_addr,
-							 preflight_prefix_len)) ||
-			    !wan6_address_is_usable_unicast(&preflight_addr6)) {
+			    (ipv6_type == IPV6_6RD ?
+		     !wan6_sixrd_prefix_normalize_usable(
+			     &preflight_addr6, preflight_prefix_len) :
+		     !wan6_address_is_usable_unicast(&preflight_addr6))) {
 				errno = EINVAL;
 				logmessage("WAN IPv6", "invalid WAN IPv6 unicast prefix address for unit %d", unit);
 				return EINVAL;

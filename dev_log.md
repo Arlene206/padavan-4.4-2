@@ -1,3 +1,12 @@
+## 2026-12-08 — Reject unusable DHCP 6rd prefixes before NVRAM publication
+
+- Parent main: `e2752e04ba892c5d2cfb167a5735f14cf22237cb`. `store_ip6rd_from_dhcp_status()` validated IPv6 syntax, mapping lengths and host-bit normalization, but omitted the usable-unicast check that `start_sit_tunnel()` later required. It still published the parsed address/size/relay tuple to NVRAM. A multicast, IPv4-embedded, loopback or unspecified prefix could therefore replace a usable saved tuple and make the next WAN restart fail.
+- Added `wan6_sixrd_prefix_normalize_usable()` to combine RFC 5969 host-bit clearing with the shared IPv6 unicast policy. The DHCP callback rejects unusable prefixes before `wan6_publish_6rd_snapshot()`; WAN preflight and direct 6rd tunnel startup use the same helper so the policy cannot drift.
+- Extended the GNU89 IPv6 address regression for multicast, IPv4-mapped and unspecified prefixes. The 6rd source-contract checker now enforces both the combined helper and validation-before-publication ordering. The existing `wan6-sixrd-relay-stability.yml` workflow covers the C regression and integration checker.
+- No local checkout/compiler was available; host C/ASan/UBSan and exact-SHA firmware Actions must validate this commit. Previous production SHA `e31b33ee9ef87e84e69761731ae2e2bcc12eca34` passed XY-C1 Build, TRX verification and artifact upload in #48001210519; this new production-source SHA needs its own L3 run. On checker/docs SHA `e2752e04ba892c5d2cfb167a5735f14cf22237cb`, WAN route #48001521668, AI handoff #48001521723 and HTTPD #48001521604 passed. Physical-router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-08 — Align IPTV endpoint checker with shared IPv4 policy
 
 - Base main: `bc1e2faee7721a550d7ab464ae641b3853f52226`; production/source fix remains `e31b33ee9ef87e84e69761731ae2e2bcc12eca34`.

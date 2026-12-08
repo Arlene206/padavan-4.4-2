@@ -21,10 +21,9 @@ is_usable_sixrd_prefix(const char *text, int prefix_len)
 {
 	struct in6_addr address;
 
-	if (!text || inet_pton(AF_INET6, text, &address) != 1 ||
-	    !wan6_sixrd_prefix_clear_host_bits(address.s6_addr, prefix_len))
+	if (!text || inet_pton(AF_INET6, text, &address) != 1)
 		return 0;
-	return wan6_address_is_usable_unicast(&address);
+	return wan6_sixrd_prefix_normalize_usable(&address, prefix_len);
 }
 
 int
@@ -49,5 +48,9 @@ main(void)
 	assert(!is_usable_sixrd_prefix("::ffff:192.0.2.1", 96));
 	assert(!is_usable_sixrd_prefix("2001:db8::1", 0));
 	assert(!is_usable_sixrd_prefix("2001:db8::1", 129));
+	/* Invalid DHCP prefixes must be rejected before replacing the saved tuple. */
+	assert(!is_usable_sixrd_prefix("ff02::1", 16));
+	assert(!is_usable_sixrd_prefix("::ffff:192.0.2.1", 96));
+	assert(!is_usable_sixrd_prefix("::1", 0));
 	return 0;
 }
