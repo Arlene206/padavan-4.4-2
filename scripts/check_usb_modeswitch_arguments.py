@@ -25,6 +25,18 @@ if '#include "usb_modeswitch_argument_policy.h"' not in source:
     fail("production usb_modeswitch.c does not include the bounded argument helper")
 
 normalized_source = re.sub(r"\s+", " ", source)
+
+config_copy_call = (
+    "usb_modeswitch_copy_config_line(Str, sizeof(Str), token)"
+)
+if normalized_source.count(config_copy_call) != 2:
+    fail("both embedded -f config token copies must use the bounded line helper")
+if "strncpy(Str,token,LINE_DIM-1)" in normalized_source:
+    fail("embedded -f config parsing still uses an unterminated fixed-buffer copy")
+if "embedded configuration line exceeds" not in source:
+    fail("oversized embedded config lines must abort before partial parsing")
+if "usb_modeswitch_copy_config_line" not in policy:
+    fail("bounded embedded config line helper is missing")
 for option, destination in (
     ("M", "MessageContent"),
     ("2", "MessageContent2"),
@@ -48,7 +60,12 @@ if "if (longConfig == NULL)" not in source:
 if "strncpy(MessageContent, optarg, LINE_DIM)" in source:
     fail("MessageContent command-line copy remains unterminated at full capacity")
 
-for marker in ("1023-byte argument", "1024-byte argument", "destination or guards"):
+for marker in (
+    "1023-byte argument", "1024-byte argument", "destination or guards",
+    "1023-byte embedded configuration line",
+    "1024-byte embedded configuration line",
+    "rejected oversized configuration line modified destination or guards",
+):
     if marker not in test:
         fail(f"boundary regression is missing: {marker}")
 

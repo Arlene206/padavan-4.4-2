@@ -1,3 +1,12 @@
+## 2026-12-08 — Bound USB modeswitch embedded configuration lines
+
+- Parent main: `08f2d49f7b953457385ef7ef835126270e415097`. `ReadParseParam()` copied every `-f` embedded configuration token into the fixed `Str[LINE_DIM]` buffer with `strncpy(..., LINE_DIM-1)` and did not guarantee a trailing NUL when a token was at least 1023 bytes. The following `strlen()`, `strchr()` and configuration copies could then read beyond the buffer.
+- Added a capacity-aware config-line helper and routed both the initial `##` marker and every following embedded line through it. Lines up to 1023 bytes are copied with their terminator; longer lines fail closed before parsing rather than being truncated or read unterminated.
+- Extended the GNU89 boundary regression for 1023/1024-byte lines, smaller destinations, invalid pointers and guard/destination preservation. The production checker now requires both parser call sites to use the helper and pins the fail-closed branch. The existing focused workflow covers all changed source, helper, test and checker paths.
+- No local checkout/compiler is available; no local test result is claimed. Exact-head USB regression and XY-C1 firmware Build/TRX/artifact checks are pending at commit creation. MIPS/uClibc runtime and physical-router L4 remain NOT VERIFIED.
+
+---
+
 ## 2026-12-08 — Restrict 6rd prefixes to global-unicast space
 
 - Parent main: `3038c4565ab0d047e68f5803d34f355a0e965f0c`. The shared IPv6 endpoint predicate intentionally permits ULA and link-local addresses for directly connected peers, but a 6rd domain uses the service provider's normally allocated IPv6 prefix. RFC 5969 Section 11 describes 6rd as using the provider address space normally delegated by an RIR; accepting `fdxx::/8` or `fe80::/10` as a provider prefix would accept a non-provider scope through the generic unicast predicate.

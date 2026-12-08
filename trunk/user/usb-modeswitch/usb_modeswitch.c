@@ -1912,7 +1912,10 @@ char* ReadParseParam(const char* FileName, char *VariableName)
 			// "Embedded" configuration data
 			configPos = (char*)FileName;
 			token = strtok(configPos, "\n");
-			strncpy(Str,token,LINE_DIM-1);
+			if (usb_modeswitch_copy_config_line(Str, sizeof(Str), token) != 0) {
+				fprintf(stderr, "Error: embedded configuration line exceeds %d-byte limit. Abort\n", LINE_DIM - 1);
+				abortExit();
+			}
 		} else {
 			if (strcmp(FileName, "stdin")==0) {
 				if (verbose) fprintf(output,"\nRead long config from stdin\n");
@@ -1946,8 +1949,11 @@ char* ReadParseParam(const char* FileName, char *VariableName)
 		NextLine:
 			if (file == NULL) {
 				token = strtok(NULL, "\n");
-				if (token != NULL)
-					strncpy(Str,token,LINE_DIM-1);
+				if (token != NULL &&
+				    usb_modeswitch_copy_config_line(Str, sizeof(Str), token) != 0) {
+					fprintf(stderr, "Error: embedded configuration line exceeds %d-byte limit. Abort\n", LINE_DIM - 1);
+					abortExit();
+				}
 			} else
 				token = fgets(Str, LINE_DIM-1, file);
 		}

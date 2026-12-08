@@ -71,6 +71,55 @@ main(void)
         usb_modeswitch_copy_message_argument(small, sizeof(small), NULL) == 0)
         return fail("invalid destination/source arguments were accepted");
 
-    puts("USB modeswitch message-argument bounds regression: PASS");
+    {
+        struct guarded_config_line {
+            unsigned char before;
+            char value[MESSAGE_CAPACITY];
+            unsigned char after;
+        } line, original;
+        char maximum_line[MESSAGE_CAPACITY];
+        char oversized_line[MESSAGE_CAPACITY + 1];
+        char small_line[8];
+
+        memset(&line, 0, sizeof(line));
+        line.before = 0xa5;
+        line.after = 0x5a;
+        memset(maximum_line, 'C', sizeof(maximum_line) - 1);
+        maximum_line[sizeof(maximum_line) - 1] = '\0';
+        if (usb_modeswitch_copy_config_line(line.value, sizeof(line.value),
+                                            maximum_line) != 0)
+            return fail("1023-byte embedded configuration line was rejected");
+        if (memcmp(line.value, maximum_line, sizeof(maximum_line)) != 0 ||
+            line.before != 0xa5 || line.after != 0x5a)
+            return fail("maximum embedded configuration line was not copied safely");
+
+        memset(oversized_line, 'L', sizeof(oversized_line) - 1);
+        oversized_line[sizeof(oversized_line) - 1] = '\0';
+        memset(line.value, 0x6b, sizeof(line.value));
+        original = line;
+        if (usb_modeswitch_copy_config_line(line.value, sizeof(line.value),
+                                            oversized_line) == 0)
+            return fail("1024-byte embedded configuration line was accepted");
+        if (memcmp(&line, &original, sizeof(line)) != 0)
+            return fail("rejected oversized configuration line modified destination or guards");
+
+        memset(small_line, 'S', sizeof(small_line));
+        if (usb_modeswitch_copy_config_line(small_line, sizeof(small_line),
+                                            "1234567") != 0 ||
+            small_line[7] != '\0')
+            return fail("small embedded configuration line boundary failed");
+        memset(small_line, 'S', sizeof(small_line));
+        if (usb_modeswitch_copy_config_line(small_line, sizeof(small_line),
+                                            "12345678") == 0 ||
+            small_line[0] != 'S' || small_line[7] != 'S')
+            return fail("oversized small configuration line changed its destination");
+
+        if (usb_modeswitch_copy_config_line(NULL, sizeof(small_line), "x") == 0 ||
+            usb_modeswitch_copy_config_line(small_line, 0, "x") == 0 ||
+            usb_modeswitch_copy_config_line(small_line, sizeof(small_line), NULL) == 0)
+            return fail("invalid embedded configuration copy arguments were accepted");
+    }
+
+    puts("USB modeswitch message and embedded-config bounds regression: PASS");
     return 0;
 }
