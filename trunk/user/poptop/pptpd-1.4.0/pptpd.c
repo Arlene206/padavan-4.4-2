@@ -533,6 +533,19 @@ static int log_pid(const char *pid_file) {
                 errno = saved_errno;
                 return -1;
         }
+        /*
+         * A descriptor can remain valid after another process unlinks or
+         * replaces its pathname. Do not report startup success unless the
+         * configured path still names the inode we populated.
+         */
+        if (pptpd_pidfile_path_matches(pid_file, pidfile_stat.st_dev,
+                                       pidfile_stat.st_ino) != 0) {
+                saved_errno = errno ? errno : EIO;
+                (void)pptpd_pidfile_unlink_if_same(
+                        pid_file, pidfile_stat.st_dev, pidfile_stat.st_ino);
+                errno = saved_errno;
+                return -1;
+        }
         return 0;
 }
 

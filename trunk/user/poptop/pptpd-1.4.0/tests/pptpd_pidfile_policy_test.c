@@ -75,6 +75,25 @@ struct writer_state {
     int fail_truncate;
 };
 static struct writer_state state;
+static const char *replacement_path_for_write;
+static int replacement_completed;
+
+static ssize_t replace_pidfile_path_during_write(int fd, const void *data,
+                                                  size_t length)
+{
+    if (!replacement_completed) {
+        int replacement_fd;
+
+        assert(unlink(replacement_path_for_write) == 0);
+        replacement_fd = open(replacement_path_for_write,
+                              O_WRONLY | O_CREAT | O_EXCL, 0600);
+        assert(replacement_fd >= 0);
+        assert(write(replacement_fd, "keep", 4) == 4);
+        assert(close(replacement_fd) == 0);
+        replacement_completed = 1;
+    }
+    return write(fd, data, length);
+}
 
 static int fake_truncate(int fd, off_t length)
 {
@@ -232,6 +251,42 @@ static void test_cleanup_rejects_replaced_target(void)
     assert(unlink(path) == 0);
 }
 
+static void test_pidfile_publication_rejects_replaced_target(void)
+{
+    char path[] = "/tmp/pptpd-pidfile-publish-race-XXXXXX";
+    char content[16] = { 0 };
+    struct stat original;
+    int fd, replacement_fd, did_truncate = 0;
+    ssize_t n;
+
+    fd = mkstemp(path);
+    assert(fd >= 0);
+    assert(fstat(fd, &original) == 0);
+    assert(pptpd_pidfile_path_matches(path, original.st_dev,
+                                      original.st_ino) == 0);
+
+    replacement_path_for_write = path;
+    replacement_completed = 0;
+    assert(pptpd_pidfile_write_record_with_state(
+               fd, 431, pptpd_pidfile_system_truncate,
+               replace_pidfile_path_during_write, &did_truncate) == 0);
+    assert(did_truncate == 1 && replacement_completed == 1);
+    assert(close(fd) == 0);
+
+    errno = 0;
+    assert(pptpd_pidfile_path_matches(path, original.st_dev,
+                                      original.st_ino) == -1);
+    assert(errno == ESTALE);
+
+    replacement_fd = open(path, O_RDONLY);
+    assert(replacement_fd >= 0);
+    n = read(replacement_fd, content, sizeof(content));
+    assert(n == 4 && memcmp(content, "keep", 4) == 0);
+    assert(close(replacement_fd) == 0);
+    assert(unlink(path) == 0);
+    replacement_path_for_write = NULL;
+}
+
 static void test_bounded_eintr_and_truncate_failure(void)
 {
     memset(&state, 0, sizeof(state));
@@ -261,6 +316,7 @@ int main(void)
     test_bounded_eintr_and_truncate_failure();
     test_partial_write_cleanup();
     test_cleanup_rejects_replaced_target();
+    test_pidfile_publication_rejects_replaced_target();
     puts("PoPToP pidfile policy regression: PASS");
     return 0;
 }

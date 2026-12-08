@@ -2,25 +2,27 @@
 
 ## Current repository state
 
-- Main parent for the uint16 argv-boundary regression: 94662f89dfecf39419ca1355f3d123f1b23f8833. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged at 72f4f157a084f8184b9597ca5bf334b8080e5807.
-- Exact-head BusyBox run #48156427944 on 94662f8 PASS: GNU89/ASan/UBSan C regressions, PID-list scan checker and procps stat scanner checker all passed. AI handoff, 802.1x, HTTPD, MiniUPnP UDP, NFQUEUE and select workflows also PASS.
-- Firefly-enabled XY-C1 #48156001529 on b6f67e8 passed all pre-build checks, including SQLite 3.49.2 options and the Firefly input detector; Build XY-C1 remains in progress. Build/TRX/artifact are not yet confirmed.
-- This follow-up adds explicit tests for exactly `UINT16_MAX` bytes (accepted) and one byte over (rejected with `EOVERFLOW`), matching the 16-bit `procps_status_t.argv_len` field.
-- Physical-router L4 remains NOT VERIFIED.
+- Live main entering the PPTPD PID-file publication correction: 1a763efdcfd7ff6dd7baef05f03d5f06a729fe0e. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- The exact-head BusyBox procps source and host regressions passed on #48157391673 for `1a763efdcfd7ff6dd7baef05f03d5f06a729fe0e`; AI handoff #48157391666 and MiniUPnP UDP/NFQUEUE also passed. Process inventory #48157391802, per-commit lifecycle #48157391921, HTTPD #48157391856, select #48157391687, 802.1x #48157391947, NVRAM #48157391852 and USB storage #48157391818 were in progress at last inspection.
+- The uint16 procfs argv-boundary regression is now on main. Exact-head BusyBox step #48157391673 is PASS.
+- Firefly-enabled XY-C1 #48157391775 runs on main's product source (includes SQLite option correction) and was in progress at last inspection; check its Build, TRX and artifact steps before any L3 claim.
+- Review found PPTPD `log_pid()` returned success after writing and closing the pinned descriptor without proving the configured pathname still named that inode. A concurrent unlink/rename during publication could leave the daemon running without a usable PID file.
+- This slice adds a post-close pathname identity check, preserves replacement objects, and adds an injected write-race regression. Physical-router L4 remains NOT VERIFIED.
 
-## Active task — Verify bounded procfs readers and Firefly-enabled firmware
+## Active task — Verify PPTPD PID-file publication postcondition
 
-- Base main: 94662f89dfecf39419ca1355f3d123f1b23f8833; resulting checkpoint: THIS COMMIT.
-- Production stat reads accumulate short fragments and reject truncation. Cmdline reads grow geometrically up to `UINT16_MAX`; the C regression now exercises this exact maximum boundary and fail-closed overflow.
-- Next: inspect exact-head BusyBox Actions for THIS COMMIT. Continue monitoring XY-C1 #48156001529 on b6f67e8 through Build XY-C1, TRX verification and artifact upload; diagnose the first build failure rather than waiting. The product-source SHA for that build is b6f67e8 because subsequent commits only touch host tests, checkers and handoff.
-- Firmware L3 requires Build, TRX and artifact upload PASS on the same product-source SHA. Physical-router L4 NOT VERIFIED.
+- Base main: 1a763efdcfd7ff6dd7baef05f03d5f06a729fe0e; resulting checkpoint: THIS COMMIT.
+- `log_pid()` now checks the configured path against the descriptor's captured device/inode after a successful full write and close. Missing, symlinked, non-regular or replaced paths fail startup; cleanup remains identity-fenced and does not remove a replacement inode.
+- The new policy regression replaces the pathname from inside the injected writer while the original fd stays open, then verifies the post-close identity check returns ESTALE and preserves replacement contents.
+- Next: inspect exact-head PPTPD PID-file, Process inventory, AI handoff and workflow-size Actions for THIS COMMIT. Fix any first causal failure. Monitor the Firefly-enabled XY-C1 Actions independently; L3 requires Build, TRX and artifact upload PASS on the same product-source SHA.
+- No L3/L4 claim; physical-router L4 NOT VERIFIED.
 
 ## Verification boundary
 
-- 94662f89dfecf39419ca1355f3d123f1b23f8833: BusyBox #48156427944 PASS; AI handoff #48156427905 PASS; 802.1x #48156428009 PASS; HTTPD #48156427960 PASS; MiniUPnP UDP #48156427937 PASS; NFQUEUE #48156428011 PASS; select #48156427843 PASS.
-- b6f67e82accbdc372e1caf187fe7b04fd17a7362: SQLite configure option regression, Firefly detector, musl sys/queue install and all pre-build checks PASS; XY-C1 #48156001529 still in Build XY-C1 at last poll.
-- 31d1f1b1ac3bf170a448d6f3e9d103042a8159fe: XY-C1 #48153975551 failed at obsolete SQLite feature-option spellings; repaired in b6f67e8. Not an L3 result.
-- No L3/L4 claim yet.
+- `1a763efdcfd7ff6dd7baef05f03d5f06a729fe0e`: BusyBox procps #48157391673 PASS; AI handoff #48157391666 and MiniUPnP UDP/NFQUEUE #48157391895/#48157391799 PASS. Several umbrella/workflow checks were pending at last poll.
+- Firefly-enabled XY-C1 #48157391775: Build/TRX/artifact status pending at last poll; do not claim L3 before all three PASS.
+- This PPTPD path postcondition and injected pathname-replacement regression are new in THIS COMMIT; exact-head Actions pending.
+- Physical-router L4 NOT VERIFIED.
 
 ## Current BusyBox pkill generation-fence checker correction
 

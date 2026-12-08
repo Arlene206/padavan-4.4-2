@@ -35,9 +35,11 @@ assert "pptpd_pidfile_write_record_with_state" in writer
 assert "if (did_truncate)" in writer
 assert "pptpd_pidfile_unlink_if_same" in writer
 assert "struct stat pidfile_stat" in writer
-assert "pptpd_pidfile_unlink_if_same" in HDR and "lstat(path, &st)" in HDR
+assert "pptpd_pidfile_path_matches" in writer and "pptpd_pidfile_path_matches" in HDR
+assert writer.index("if (close(fd) != 0)") < writer.index("if (pptpd_pidfile_path_matches") < writer.rindex("return 0;")
+assert "pptpd_pidfile_path_matches" in HDR and "lstat(path, &st)" in HDR
 assert "st.st_dev != device" in HDR and "st.st_ino != inode" in HDR
-assert "ESTALE" in HDR
+assert "ESTALE" in HDR and "test_pidfile_publication_rejects_replaced_target" in TEST
 assert "fopen(" not in writer and "fprintf(" not in writer
 assert "PPTPD_PIDFILE_MAX_EINTR 8U" in HDR
 assert "st->st_nlink != 1" in HDR and "S_IWGRP | S_IWOTH" in HDR

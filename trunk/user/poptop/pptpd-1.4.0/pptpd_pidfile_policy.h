@@ -75,7 +75,7 @@ pptpd_pidfile_fd_is_safe(int fd, uid_t owner)
  * lstat() also ensures a replacement symlink is never followed or removed.
  */
 static inline int
-pptpd_pidfile_unlink_if_same(const char *path, dev_t device, ino_t inode)
+pptpd_pidfile_path_matches(const char *path, dev_t device, ino_t inode)
 {
     struct stat st;
 
@@ -83,13 +83,22 @@ pptpd_pidfile_unlink_if_same(const char *path, dev_t device, ino_t inode)
         errno = EINVAL;
         return -1;
     }
-    if (lstat(path, &st) != 0) {
-        if (errno == ENOENT)
-            return 0;
+    if (lstat(path, &st) != 0)
         return -1;
-    }
     if (!S_ISREG(st.st_mode) || st.st_dev != device || st.st_ino != inode) {
         errno = ESTALE;
+        return -1;
+    }
+    return 0;
+}
+
+/* Remove only the pathname that still names the descriptor's original inode. */
+static inline int
+pptpd_pidfile_unlink_if_same(const char *path, dev_t device, ino_t inode)
+{
+    if (pptpd_pidfile_path_matches(path, device, inode) != 0) {
+        if (errno == ENOENT)
+            return 0;
         return -1;
     }
     return unlink(path);

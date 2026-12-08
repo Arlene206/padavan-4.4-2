@@ -1,3 +1,11 @@
+## 2026-12-09 — Verify PPTPD PID-file pathname after publication
+
+- Parent main: 1a763efdcfd7ff6dd7baef05f03d5f06a729fe0e. `pptpd.c::log_pid()` validated the opened descriptor and completed the PID write, but after closing the descriptor it returned success without confirming the configured pathname still named that inode. Concurrent unlink/replacement during writing could leave pptpd running with a missing or substituted PID file.
+- Added a post-close `lstat()` device/inode postcondition. Missing or replaced names now fail startup; inode-checked cleanup preserves a different replacement. Added an injected-write regression that replaces the path while the original fd remains pinned and verifies ESTALE plus intact replacement content.
+- The existing PPTPD PID-file workflow already covers these source, header, test and checker paths. Exact-head Actions are pending. No L3/L4 claim.
+
+---
+
 ## 2026-12-08 — Cover the full uint16 procfs argv boundary
 
 - Parent main: 94662f89dfecf39419ca1355f3d123f1b23f8833. Exact-head BusyBox #48156427944 passed all C host regressions, `check_busybox_pidlist_scan.py` and `check_busybox_procps_stat.py`.
