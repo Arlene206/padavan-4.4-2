@@ -969,6 +969,17 @@ jobs:
               assert body.count("wireless_guest_activation_unknown_requires_rollback(guest_on, state_status)") == 2
               assert "rollback_on_unknown = 1;" in body
               body_compact = "".join(body.split())
+              main_down_guard = "wireless_guest_main_ap_down_requires_rollback(main_is_up,state_status,guest_is_up)"
+              guest_probe_pos = body_compact.index("wireless_guest_interface_state_checked(ifname_ap,&guest_is_up)")
+              main_down_pos = body_compact.index(main_down_guard)
+              guest_unknown_pos = body_compact.index(
+                  "wireless_guest_activation_unknown_requires_rollback(guest_on,state_status)",
+                  main_down_pos)
+              assert guest_probe_pos < main_down_pos < guest_unknown_pos
+              assert "guest AP active while main AP is down" in body
+              assert "-ENETDOWN" in body_compact[main_down_pos:guest_unknown_pos]
+              assert "if(guest_on&&!main_is_up)" in body_compact[guest_unknown_pos:]
+              body_compact = "".join(body.split())
               shared_failure = "wireless_guest_shared_isolation_failure_requires_global_rollback(isolation_status)"
               global_rollback = "(void)wireless_guest_restart_fail_closed(isolation_status);"
               local_rollback_guard = "elseif(guest_on&&(rollback_candidate||rollback_on_unknown)&&control_status.first_status!=0){"
@@ -1015,6 +1026,7 @@ jobs:
           assert "WIRELESS_GUEST_RESTART_ROLLBACK_2G" in restart_rollback
           assert "restart_peer" not in restart_rollback
           assert "test_wireless_restart_isolation_failure_rolls_back_all_guest_bands" in guest_test
+          assert "test_guest_vif_must_be_down_when_main_ap_is_down" in guest_test
           assert "wireless_guest_ap_rollback(IFNAME_5G_GUEST" in restart_rollback
           rt_interface = function_body(source, "wireless_guest_rt_interface_ifname(void)")
           assert "return IFNAME_INIC_GUEST;" in rt_interface

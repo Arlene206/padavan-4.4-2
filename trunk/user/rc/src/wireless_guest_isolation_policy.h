@@ -169,6 +169,20 @@ wireless_guest_activation_unknown_requires_rollback(int guest_on, int state_stat
 }
 
 /*
+ * A main AP can be down during an incomplete radio transition. Do not treat
+ * that as a harmless guest-enable no-op if the guest VIF is still live or
+ * its link state cannot be read: both cases require fail-closed cleanup.
+ */
+static inline int
+wireless_guest_main_ap_down_requires_rollback(int main_ap_is_up,
+					      int guest_state_status,
+					      int guest_ap_is_up)
+{
+	return main_ap_is_up == 0 &&
+		(guest_state_status != 0 || guest_ap_is_up != 0);
+}
+
+/*
  * restart_guest_lan_isolation() configures shared policy for every guest band.
  * Failure is global even when the current band is being disabled: the peer
  * guest AP may remain online without a verified isolation boundary.

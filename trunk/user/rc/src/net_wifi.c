@@ -3350,17 +3350,30 @@ control_guest_wl(int guest_on, int manual)
 			rollback_on_unknown = 1;
 			goto finish_wl;
 		}
-		if (!main_is_up)
-			return 0;
+		
 	}
 
 	state_status = wireless_guest_interface_state_checked(ifname_ap, &guest_is_up);
 	wireless_guest_isolation_status_record(&control_status,
 		"inspect 5GHz guest AP state", state_status);
+	if (guest_on && wireless_guest_main_ap_down_requires_rollback(
+		main_is_up, state_status, guest_is_up)) {
+		if (state_status != 0) {
+			rollback_on_unknown = 1;
+		} else {
+			rollback_candidate = 1;
+			wireless_guest_isolation_status_record(&control_status,
+				"guest AP active while main AP is down", -ENETDOWN);
+		}
+		goto finish_wl;
+	}
 	if (wireless_guest_activation_unknown_requires_rollback(guest_on, state_status)) {
 		rollback_on_unknown = 1;
 		goto finish_wl;
 	}
+	/* A confirmed-down guest VIF remains a no-op while the main AP is down. */
+	if (guest_on && !main_is_up)
+		return 0;
 
 	if (guest_on) {
 		if (!guest_is_up) {
@@ -3507,17 +3520,30 @@ control_guest_rt(int guest_on, int manual)
 			rollback_on_unknown = 1;
 			goto finish_rt;
 		}
-		if (!main_is_up)
-			return 0;
+		
 	}
 
 	state_status = wireless_guest_interface_state_checked(ifname_ap, &guest_is_up);
 	wireless_guest_isolation_status_record(&control_status,
 		"inspect 2.4GHz guest AP state", state_status);
+	if (guest_on && wireless_guest_main_ap_down_requires_rollback(
+		main_is_up, state_status, guest_is_up)) {
+		if (state_status != 0) {
+			rollback_on_unknown = 1;
+		} else {
+			rollback_candidate = 1;
+			wireless_guest_isolation_status_record(&control_status,
+				"guest AP active while main AP is down", -ENETDOWN);
+		}
+		goto finish_rt;
+	}
 	if (wireless_guest_activation_unknown_requires_rollback(guest_on, state_status)) {
 		rollback_on_unknown = 1;
 		goto finish_rt;
 	}
+	/* A confirmed-down guest VIF remains a no-op while the main AP is down. */
+	if (guest_on && !main_is_up)
+		return 0;
 
 	if (guest_on) {
 		if (!guest_is_up) {

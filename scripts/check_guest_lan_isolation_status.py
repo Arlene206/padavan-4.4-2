@@ -257,6 +257,17 @@ for signature, main_if in (
     ) == 2
     assert "rollback_on_unknown = 1;" in control
     control_compact = "".join(control.split())
+    main_down_guard = "wireless_guest_main_ap_down_requires_rollback(main_is_up,state_status,guest_is_up)"
+    guest_probe_pos = control_compact.index("wireless_guest_interface_state_checked(ifname_ap,&guest_is_up)")
+    main_down_pos = control_compact.index(main_down_guard)
+    guest_unknown_pos = control_compact.index(
+        "wireless_guest_activation_unknown_requires_rollback(guest_on,state_status)",
+        main_down_pos)
+    assert guest_probe_pos < main_down_pos < guest_unknown_pos
+    assert "guest AP active while main AP is down" in control
+    assert "-ENETDOWN" in control_compact[main_down_pos:guest_unknown_pos]
+    assert "if(guest_on&&!main_is_up)" in control_compact[guest_unknown_pos:]
+    control_compact = "".join(control.split())
     shared_failure = "wireless_guest_shared_isolation_failure_requires_global_rollback(isolation_status)"
     global_rollback = "(void)wireless_guest_restart_fail_closed(isolation_status);"
     assert control_compact.count(shared_failure) == 2
@@ -435,6 +446,7 @@ for test_name in (
     "test_bridge_startup_rollback_includes_preexisting_aps_on_isolation_failure",
     "test_unknown_guest_link_state_still_requests_down",
     "test_guest_activation_unknown_link_state_requires_rollback",
+    "test_guest_vif_must_be_down_when_main_ap_is_down",
     "test_shared_guest_isolation_failure_rolls_back_all_guest_bands",
     "test_rt_rollback_bridge_plan_covers_unknown_mode",
     "test_ebtables_setup_failure_requires_rollback_of_enabled_guest_aps",

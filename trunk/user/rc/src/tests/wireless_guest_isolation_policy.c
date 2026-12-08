@@ -180,6 +180,22 @@ test_guest_activation_unknown_link_state_requires_rollback(void)
 }
 
 static void
+test_guest_vif_must_be_down_when_main_ap_is_down(void)
+{
+	/* Main down + guest confirmed down is a harmless enable no-op. */
+	assert(!wireless_guest_main_ap_down_requires_rollback(0, 0, 0));
+	assert(!wireless_guest_main_ap_down_requires_rollback(1, 0, 0));
+
+	/* A stale live guest VIF or an unknown VIF state must fail closed. */
+	assert(wireless_guest_main_ap_down_requires_rollback(0, 0, 1));
+	assert(wireless_guest_main_ap_down_requires_rollback(0, -EIO, 0));
+	assert(wireless_guest_main_ap_down_requires_rollback(0, -EACCES, 1));
+
+	/* Main AP up continues through the normal guest-state/error contract. */
+	assert(!wireless_guest_main_ap_down_requires_rollback(1, -EIO, 0));
+}
+
+static void
 test_shared_guest_isolation_failure_rolls_back_all_guest_bands(void)
 {
 	/*
@@ -396,6 +412,7 @@ main(void)
 	test_interface_flag_read_errors_are_not_reported_as_down();
 	test_unknown_guest_link_state_still_requests_down();
 	test_guest_activation_unknown_link_state_requires_rollback();
+	test_guest_vif_must_be_down_when_main_ap_is_down();
 	test_guest_isolation_nvram_flags_fail_closed_and_keep_legacy_truthiness();
 	test_unknown_ap_dhcp_state_is_reported_and_dropped();
 	test_absent_guest_bridge_port_cleanup_is_idempotent();

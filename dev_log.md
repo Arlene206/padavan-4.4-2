@@ -1,3 +1,13 @@
+## 2026-12-07 — Fail closed on stale guest VIF when main AP is down
+
+- Parent main `353db603644c3a0506c19318275cba1ba08cc212`; production files: `net_wifi.c` and `wireless_guest_isolation_policy.h`; regression: `wireless_guest_isolation_policy.c`.
+- Both guest control functions returned success immediately when the main AP was confirmed down, before reading the guest VIF state. This bypassed fail-closed cleanup if a stale guest VIF remained active after partial radio shutdown or driver/state divergence.
+- Changed the gate to probe the guest VIF first. Main-down + guest-known-down remains a successful no-op; guest-known-up records `-ENETDOWN` and enters the existing down/detach/verify rollback; guest-state read errors enter the unknown-state rollback. Shared isolation failure still escalates to both guest bands.
+- Added pure policy tests for all state combinations and strengthened standalone and inline workflow contracts to require guest-state probe < main-down decision < generic unknown-state branch. Exact Wireless/Process/XY-C1 validation is pending at commit creation; L3 is not yet verified. Physical-router L4 behavior NOT VERIFIED.
+
+---
+
+
 ## 2026-12-07 — Standardize WAN teardown function extraction after staged-call matcher fix
 
 - Parent main `058e3abf850f658ed516b970dd8a03d9bf5932e2`; follow-up commit `6247f57b2238b346c078f2a46f7180dc0033228a`. Path: `scripts/check_process_lifecycle_integration.py`; production source unchanged.

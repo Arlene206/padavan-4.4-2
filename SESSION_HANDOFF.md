@@ -1,7 +1,7 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Firmware production-source baseline: `d553dcc72580600bfc0dd235cae154089d47f961`. Exact XY-C1 push run #47972383579 on that SHA completed successfully: Build XY-C1, TRX verification and artifact upload all passed. Compare `d553dcc...058e3ab` contains only SESSION_HANDOFF.md, dev_log.md and validation/checker files, so firmware L3 is VERIFIED for current production inputs. Live main parent for the current checker follow-up: `6247f57b2238b346c078f2a46f7180dc0033228a`. The original Process inventory failure #47973056063 on `0cb77db` was caused by stale direct-call matchers; exact rerun #47973578229 on `058e3ab` PASSED after aligning the staged `operation_status` markers. Commit `6247f57` standardizes body extraction through `c_function_body()`; exact Process #47973962810 and HTTPD #47973962784 were IN_PROGRESS at last poll, while AI handoff #47973962841 PASSED. Physical-router L4 remains NOT VERIFIED.
+- Firmware production-source baseline before this commit: `d553dcc72580600bfc0dd235cae154089d47f961`. Exact XY-C1 #47972383579 on that SHA completed Build XY-C1, TRX verification and artifact upload successfully. Compare `d553dcc...058e3ab` shows only documentation/checker files changed; L3 was VERIFIED for that earlier tree. Process #47973578229 on `058e3ab` PASSED. On `6247f57`, Process #47973962810 and HTTPD #47973962784 PASSED; AI handoff, LLTD, MiniUPnP select/UDP/NFQUEUE and 802.1x Actions also PASSED. Current main before this commit: `353db603644c3a0506c19318275cba1ba08cc212`. This guest-VIF fix changes production inputs; a new exact XY-C1 build is required. Physical-router L4 remains NOT VERIFIED.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Do not modify it. Legacy PR #1 remains closed and unmerged.
 - Develop on `main` only. Create every blob and one complete Git tree before one commit; update the ref with `force:false` and an exact `expected_sha`. Concurrent sessions may move main, so refresh before every write.
 ## 2026-12-07 — Standardize WAN teardown function extraction
@@ -56,6 +56,13 @@
 - Exact Process inventory/lifecycle run #47973056063 on `0cb77db` passed the guest-isolation standalone checker after all three stale wireless references were corrected. It later failed in `scripts/check_process_lifecycle_integration.py:1489`: this cross-subsystem checker still searched for direct one-line DHCP signal/stop calls in `stop_wan_locked()`, while the existing source stores results in `operation_status` and uses multiline arguments.
 - Updated the integration contract to match the staged call sites while preserving identity-bound udhcpc signaling, no per-PID direct signal calls, and DHCP release < bounded PID-file stop < unrelated WAN daemon stop ordering. Exact Process inventory rerun is pending.
 - Wireless radio regression #47973055969 on `0cb77db`: PASS. XY-C1 #47972383579 remains in progress on production-source `d553dcc`; L3 cannot be marked until Build XY-C1, TRX verification and artifact upload complete. Physical-router L4 NOT VERIFIED.
+
+## 2026-12-07 — Fail closed on stale guest VIF when main AP is down
+
+- Parent main SHA: `353db603644c3a0506c19318275cba1ba08cc212`; production: `trunk/user/rc/src/net_wifi.c` and `wireless_guest_isolation_policy.h`; regression: `tests/wireless_guest_isolation_policy.c`; checkers: `scripts/check_guest_lan_isolation_status.py` and `.github/workflows/wireless-radio-state.yml`.
+- Caller-backed defect: `control_guest_wl()` and `control_guest_rt()` returned success immediately when the main AP link was down, before probing the guest VIF. During partial radio shutdown or driver state divergence, a stale guest VIF could remain up/bridged with no down/detach/verify cleanup.
+- Both functions now probe the guest VIF before the main-down no-op. A known-live guest VIF records `-ENETDOWN` and enters the existing current-band rollback; an unknown guest VIF state enters the unknown-state rollback. A confirmed-down guest VIF still preserves the prior no-op when the main AP is down. Shared isolation failures continue to escalate to all-band rollback.
+- Added GNU89 policy cases for main-down/guest-down, main-down/guest-up, unknown guest state and main-up. Updated standalone and inline source contracts to enforce probe-before-gate ordering. Exact Wireless/Process and XY-C1 runs are pending; production input changed, so L3 is not yet verified. Physical-router L4 remains NOT VERIFIED.
 
 ## Active task
 
@@ -122,9 +129,10 @@ Other exact-SHA checks on `8328f8a5c234a4c4da9bea37281ede54ae34821f`: workflow f
 
 ## Exact first action for the next GPT
 
-1. Check exact-head Process inventory/lifecycle run #47973962810 on `6247f57` and HTTPD run #47973962784 on the same SHA; both were IN_PROGRESS at last poll. The original Process failure #47973056063 was resolved by staged-call marker alignment, confirmed by exact #47973578229 PASS on `058e3ab`.
-2. Confirm the Process regression completes with the full integration checker green. AI handoff #47973962841 on `6247f57` already PASSED.
-3. Continue a separate caller-backed P1 source repair. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; XY-C1 #47972383579 verified L3 for current production inputs; physical-router L4 remains NOT VERIFIED.
+1. Inspect the exact-head Wireless radio state and Process inventory/lifecycle Actions triggered by the main-down guest VIF fix. Confirm the GNU89/Werror and ASan/UBSan policy binary, plus both source contracts, pass. A known-down guest VIF must retain the no-op; a live or unreadable guest VIF must roll back.
+2. Inspect the exact XY-C1 run for this production-source SHA. Do not mark L3 until Build XY-C1, TRX verification and artifact upload all pass. Prior d553 XY #47972383579 does not validate this newer firmware source change.
+3. If CI passes, continue a separate caller-backed P1 source review. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; physical-router L4 remains NOT VERIFIED.
+
 
 # Cross-session execution mandate
 
