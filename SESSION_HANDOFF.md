@@ -26,6 +26,14 @@
 - Firmware L3 is VERIFIED for the current production-source tree: exact XY-C1 run #47969723488 on `42587e8f485e5a6c6922fe07d805b19fdc3995b1` completed successfully; Build XY-C1, TRX verification and artifact upload steps 45–47 all SUCCESS. A compare from `42587e8` to `c45569b` shows six commits with changes limited to workflows, validation scripts, SESSION_HANDOFF.md and dev_log.md; no production firmware input changed after the successful build.
 - L4 physical-router behavior remains NOT VERIFIED; no physical router was booted or tested in this session.
 
+## 2026-12-07 — Fail closed across guest bands on shared isolation errors
+
+- Base main SHA: `507bfff59aa6313bd13a80377faba6b83986c7c7`. Production source: `trunk/user/rc/src/net_wifi.c`; policy/test: `wireless_guest_isolation_policy.h` and `tests/wireless_guest_isolation_policy.c`; validation: `.github/workflows/wireless-radio-state.yml`.
+- Caller-backed defect: both `control_guest_wl()` and `control_guest_rt()` rebuild shared guest LAN isolation after a one-band change, but their previous rollback predicate was gated by `guest_on` and only rolled back the current band. A failed shared `isolate_mode`/ebtables/NVRAM policy update could leave the peer guest AP up without verified isolation; disabling one band could fail without rolling back either peer exposure.
+- Changed both control paths to use the existing `wireless_guest_restart_fail_closed()` whenever either shared-policy pass fails. That path takes down all board-available guest APs using the RT3352-specific dual-port cleanup and then attempts isolation reconciliation. Ordinary local enable/start failures retain their narrower current-band rollback.
+- Added a pure-policy regression that does not distinguish enable from disable and verifies both-band and single-band board masks. Updated the wireless CI source contract to require global rollback after both the initial and post-local-rollback isolation attempts. Exact-head Actions are pending at this checkpoint.
+- Firmware production inputs changed in this commit; do not carry forward prior L3 evidence as proof for this new SHA until its exact XY-C1 build, TRX verification and artifact upload all pass. Physical-router L4 remains NOT VERIFIED.
+
 ## Active task
 
 ### Completed source slices and their exact validation
@@ -91,9 +99,9 @@ Other exact-SHA checks on `8328f8a5c234a4c4da9bea37281ede54ae34821f`: workflow f
 
 ## Exact first action for the next GPT
 
-1. Begin a caller-backed P1 review in `trunk/user/rc/src/net_wifi.c`, starting with the radio enable/disable and restart transition functions and their associated `wireless_radio_policy.h` helpers/tests. Trace each checked NVRAM, driver, bridge and rollback result to the public caller; do not redo the DHCP source-checker or already-passed RAETH page-lock reviews.
-2. For any concrete wireless defect, add a focused policy regression and source-order/caller contract in the existing wireless CI workflow (locate it first), run the narrow GNU89/Werror/ASan/UBSan tests through Actions, and make one atomic source/test/handoff commit. If production input changes, require exact-SHA XY-C1 Build, TRX and artifact before claiming L3.
-3. Current main at this checkpoint is `c45569ba5444c114c056f86d86c6fb7fc691b4db`; frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`. Current firmware L3 is VERIFIED by XY-C1 #47969723488 on 42587e8 because no production firmware inputs changed afterward; physical-router L4 remains NOT VERIFIED.
+1. Inspect the exact-SHA `Wireless radio state regression` Action for this guest isolation fix. Confirm the GNU89/Werror and ASan/UBSan policy binary and both 5GHz/2.4GHz caller source contracts pass; the static contract now requires global rollback after both shared-isolation attempts.
+2. Check the exact-SHA XY-C1 run. Because `net_wifi.c` and `wireless_guest_isolation_policy.h` changed, do not mark L3 until Build XY-C1, TRX verification and artifact upload all succeed.
+3. If the wireless regression fails, inspect the precise failed step/log and repair the source/test contract atomically. If it passes, move to a separate caller-backed P1 defect. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` stays `72f4f157a084f8184b9597ca5bf334b8080e5807`; L4 physical-router validation remains NOT VERIFIED.
 
 
 # Cross-session execution mandate

@@ -1,3 +1,13 @@
+## 2026-12-07 — Fail closed on shared wireless guest isolation errors
+
+- Base `507bfff59aa6313bd13a80377faba6b83986c7c7`; this commit changes `net_wifi.c`, `wireless_guest_isolation_policy.h`, the guest isolation policy test, and the wireless radio CI source contract.
+- Both manual guest-band controls call `restart_guest_lan_isolation()`, which rebuilds shared two-band isolation. Previously, a failed apply was rolled back only when `guest_on` was true and only for the current band. The peer guest AP could remain active without verified `isolate_mode`/ebtables state, and a disable request had no peer fail-closed rollback.
+- Both paths now run `wireless_guest_restart_fail_closed()` on a failed shared isolation pass, regardless of enable/disable direction. That helper already tears down all board-present guest bands and accounts for RT3352's alternate bridge ports. The existing local rollback is retained for unrelated enable/start failures; a failure on its subsequent shared-policy reapply also escalates globally.
+- Added unit coverage for the shared-failure predicate and board-specific rollback masks. Updated workflow checks to enforce both global rollback points. Exact-SHA Actions and XY-C1 L3 remain pending at commit creation.
+
+---
+
+
 ## 2026-12-07 — Verify current production firmware tree and close DHCP workflow gates
 
 - Base main `c45569ba5444c114c056f86d86c6fb7fc691b4db`. WAN DHCP callback #47970457549 on `edd54dc` and HTTPD Authentication/Security #47970728561 on `c45569b` both PASS. The exact c45569b AI handoff #47970728795, workflow file-size guard #47970728501, MiniUPnP select #47970728560, UDP #47970728943, NFQUEUE #47970728707, and 802.1x #47970728951 also PASS.

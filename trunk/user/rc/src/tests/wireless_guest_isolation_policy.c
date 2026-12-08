@@ -180,13 +180,24 @@ test_guest_activation_unknown_link_state_requires_rollback(void)
 }
 
 static void
-test_guest_activation_isolation_failure_requires_rollback(void)
+test_shared_guest_isolation_failure_rolls_back_all_guest_bands(void)
 {
-	/* Existing guest APs must not remain online after an isolation failure. */
-	assert(!wireless_guest_activation_isolation_failure_requires_rollback(0, -EIO));
-	assert(!wireless_guest_activation_isolation_failure_requires_rollback(1, 0));
-	assert(wireless_guest_activation_isolation_failure_requires_rollback(1, -EIO));
-	assert(wireless_guest_activation_isolation_failure_requires_rollback(1, -EACCES));
+	/*
+	 * Enabling and disabling a single band both reapply the shared policy.
+	 * A failure must therefore be handled globally, not gated by guest_on.
+	 */
+	assert(!wireless_guest_shared_isolation_failure_requires_global_rollback(0));
+	assert(wireless_guest_shared_isolation_failure_requires_global_rollback(EIO));
+	assert(wireless_guest_shared_isolation_failure_requires_global_rollback(-EIO));
+	assert(wireless_guest_shared_isolation_failure_requires_global_rollback(-EACCES));
+
+	assert(wireless_guest_restart_isolation_rollback_mask(1, 1, -EIO) ==
+	       (WIRELESS_GUEST_RESTART_ROLLBACK_2G |
+		WIRELESS_GUEST_RESTART_ROLLBACK_5G));
+	assert(wireless_guest_restart_isolation_rollback_mask(1, 0, -EIO) ==
+	       WIRELESS_GUEST_RESTART_ROLLBACK_2G);
+	assert(wireless_guest_restart_isolation_rollback_mask(0, 1, -EIO) ==
+	       WIRELESS_GUEST_RESTART_ROLLBACK_5G);
 }
 
 static void
@@ -385,7 +396,6 @@ main(void)
 	test_interface_flag_read_errors_are_not_reported_as_down();
 	test_unknown_guest_link_state_still_requests_down();
 	test_guest_activation_unknown_link_state_requires_rollback();
-	test_guest_activation_isolation_failure_requires_rollback();
 	test_guest_isolation_nvram_flags_fail_closed_and_keep_legacy_truthiness();
 	test_unknown_ap_dhcp_state_is_reported_and_dropped();
 	test_absent_guest_bridge_port_cleanup_is_idempotent();
@@ -394,6 +404,7 @@ main(void)
 	test_startup_rollback_tracks_only_interfaces_started_here();
 	test_bridge_startup_rollback_includes_preexisting_aps_on_isolation_failure();
 	test_wireless_restart_isolation_failure_rolls_back_all_guest_bands();
+	test_shared_guest_isolation_failure_rolls_back_all_guest_bands();
 	test_null_status_is_fail_safe();
 	puts("Wireless guest LAN isolation status aggregation: PASS");
 	return 0;

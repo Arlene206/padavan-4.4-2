@@ -169,14 +169,14 @@ wireless_guest_activation_unknown_requires_rollback(int guest_on, int state_stat
 }
 
 /*
- * A requested-on guest AP must be taken offline when isolation could not be
- * reapplied. This includes APs that were already up before the control call.
+ * restart_guest_lan_isolation() configures shared policy for every guest band.
+ * Failure is global even when the current band is being disabled: the peer
+ * guest AP may remain online without a verified isolation boundary.
  */
 static inline int
-wireless_guest_activation_isolation_failure_requires_rollback(
-	int guest_on, int isolation_status)
+wireless_guest_shared_isolation_failure_requires_global_rollback(int isolation_status)
 {
-	return guest_on != 0 && isolation_status != 0;
+	return isolation_status != 0;
 }
 
 /*
