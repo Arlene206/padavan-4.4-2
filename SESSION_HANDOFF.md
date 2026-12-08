@@ -2,23 +2,24 @@
 
 ## Current repository state
 
-- Live `main` before the bcrelay log buffer fix: `69124179c8e5b6bc508d21b677102493a8f52ee2`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains immutable at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- Commit `69124179c8e5b6bc508d21b677102493a8f52ee2` fixes bcrelay's select nfds bug: `MAXIF` is the interface count, not highest descriptor + 1; the new helper validates each fd and calculates actual nfds. Its exact-head PoPToP tests and firmware checks were still in progress at last poll.
-- A further review found a reachable stack/global-memory overwrite in bcrelay logging: `iflistLogIToString()` formatted `"%s(%d/%d/%d)"` into a 16-byte static buffer. A legal interface name plus list/index/socket integers can exceed 16 bytes. `iflistToString()` also formatted interface/IP/flags details into an 81-byte buffer using unbounded sprintf.
-- This slice expands per-interface log-token capacity, uses a bounded formatting helper returning ENOSPC on truncation, and replaces debug formatting with snprintf into a larger buffer. Dedicated GNU89/ASan/UBSan tests cover a 16-character name with maximum-width integer fields and truncation behavior.
-- Physical-router L4 remains NOT VERIFIED; do not claim L3 without same-SHA XY-C1 Build/TRX/artifact PASS.
+- Live main before this checker correction: `1caf88b71e1dbd7e6a46c1f30419aca7d8ca8f41`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- The bcrelay select nfds fix from `69124179c8e5b6bc508d21b677102493a8f52ee2` is present. The follow-up bcrelay log-formatting change on `1caf88b71e1dbd7e6a46c1f30419aca7d8ca8f41` added bounded `snprintf` helpers and a GNU89/ASan/UBSan regression.
+- Exact-head run `#48168382846`: PID-file policy test, select descriptor test and bcrelay log-formatting C test all PASS. The source checker then failed only because it asserted the literal `snprintf(buffer,buffer_size` against source containing normal formatting whitespace. This is a checker normalization defect, not a production or C-test failure.
+- Exact-head control-select `#48168382671`, process inventory `#48168382625` and workflow-size guard `#48168382623` PASS. XY-C1 run `#48168382733` was still in progress at last poll; no same-SHA Build/TRX/artifact PASS claim.
+- This correction normalizes the bcrelay policy header by removing whitespace before the static assertion, matching the existing source-checking convention.
+- Physical-router L4 remains NOT VERIFIED.
 
-## Active task — Bound bcrelay diagnostic formatting
+## Active task — Correct whitespace-sensitive bcrelay source assertion
 
-- Parent main: `69124179c8e5b6bc508d21b677102493a8f52ee2`; this commit updates bcrelay logging, adds a formatting policy header/test, and wires the test into Makefile/workflow/source checker.
-- `MAX_IFLOGTOSTR` is increased to 64, which keeps the global log buffers sized for the full per-interface token. The format helper uses snprintf and rejects truncated output; caller falls back to an empty token rather than writing out of bounds. The debug interface formatter uses a 160-byte buffer and snprintf.
-- Next: inspect exact-head PoPToP and XY-C1 workflows for this SHA. Continue any independent task while builds are pending.
+- Parent main: `1caf88b71e1dbd7e6a46c1f30419aca7d8ca8f41`; the only production-independent failure in exact run `#48168382846` is line 106's direct source substring check. The actual policy implementation calls `snprintf(buffer, buffer_size, ...)`; it already passed the standalone sanitizer test.
+- The checker now asserts against a whitespace-compacted source string. No production C or behavior changes.
+- Next: verify the corrected exact-head `pptpd-pidfile` workflow and current XY-C1 Build/TRX/artifact status. Continue an independent source-backed task while any build remains pending.
 
 ## Verification boundary
 
-- `6912417` bcrelay nfds and select descriptor tests are pending exact-head verification.
-- This bcrelay logging fix is pending exact-head GNU89/ASan/UBSan and source-contract validation.
-- No firmware L3 or hardware L4 validation claim.
+- `#48168382846` C policy tests PASS; source-contract step failed only on the whitespace-sensitive assertion and awaits this correction.
+- `#48168382671` control-select, `#48168382625` process inventory and `#48168382623` workflow-size guard PASS on `1caf88b71e1dbd7e6a46c1f30419aca7d8ca8f41`.
+- XY-C1 `#48168382733` pending at last poll; no L3 or L4 claim.
 
 ## Current BusyBox pkill generation-fence checker correction
 

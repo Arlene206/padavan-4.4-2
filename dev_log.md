@@ -1,3 +1,11 @@
+## 2026-12-08 — Normalize bcrelay source-check whitespace
+
+- Parent main: 1caf88b71e1dbd7e6a46c1f30419aca7d8ca8f41. Exact-head PoPToP run #48168382846 passed the PID-file C policy, select descriptor C policy and bcrelay log-formatting C policy under GNU89/ASan/UBSan, then failed only the static checker because it matched `snprintf(buffer,buffer_size` without accounting for spaces after the comma.
+- The implementation is correctly written as `snprintf(buffer, buffer_size, ...)`; normalize the header whitespace once and assert against that compact representation. This is a checker-only correction.
+- Control-select #48168382671, process inventory #48168382625 and workflow-size guard #48168382623 PASS. XY-C1 #48168382733 was in progress at last poll.
+
+---
+
 ## 2026-12-08 — Prevent bcrelay interface-log buffer overflows
 
 - Parent main: 69124179c8e5b6bc508d21b677102493a8f52ee2. `iflistLogIToString()` used sprintf into a 16-byte static buffer for a token containing interface name plus three integer fields; a long legal interface name and larger interface/socket numbers exceeded the buffer. `iflistToString()` also wrote a detailed interface/IP/flags string with sprintf into 81 bytes.

@@ -103,7 +103,8 @@ assert '#include "bcrelay_log_policy.h"' in BCRELAY
 assert "bcrelay_format_interface_log(str_tr,sizeof(str_tr),ifp->ifname,idx,ifp->index,ifnr->sock_nr)<0" in bcrelay_compact
 assert "staticcharstr_tr[160]" in bcrelay_compact
 assert "snprintf(str_tr,sizeof(str_tr)" in bcrelay_compact
-assert "snprintf(buffer,buffer_size" in BCRELAY_LOG_POLICY
+bcrelay_log_policy_compact = "".join(BCRELAY_LOG_POLICY.split())
+assert "snprintf(buffer,buffer_size" in bcrelay_log_policy_compact
 assert "(size_t)written>=buffer_size" in "".join(BCRELAY_LOG_POLICY.split())
 assert "test_interface_log_uses_bounded_full_size_format" in BCRELAY_LOG_TEST
 
