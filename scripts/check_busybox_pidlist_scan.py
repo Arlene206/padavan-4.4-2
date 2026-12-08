@@ -588,6 +588,24 @@ require("read_pid_start_time" in validator and
         "else if (G.matched_pid_count == 0)" in fuser_main and
         "scan_result = FUSER_SCAN_EMPTY;" in fuser_main,
         "all staged generations must be checked, vanished entries compacted, and an empty survivor set reported as empty")
+fuser_scan_tree = body(FUSER, "static enum fuser_scan_result scan_recursive(")
+readdir_check = fuser_scan_tree.index("d_ent = readdir(d)")
+close_check = fuser_scan_tree.index("if (closedir(d) != 0)")
+depth_restore = fuser_scan_tree.index("G.recursion_depth--;")
+require(readdir_check < close_check < depth_restore and
+        "scan_error = fuser_scan_preserve_error(scan_error, errno);" in fuser_scan_tree and
+        "errno = scan_error ? scan_error : EIO;" in fuser_scan_tree,
+        "fuser directory scans must fail closed on readdir/closedir errors and preserve the first errno")
+net_scan = body(FUSER, "scan_proc_net_or_maps(const char *path, unsigned port)")
+require("ferror(f)" in net_scan and "fclose(f) != 0" in net_scan and
+        "fuser_scan_preserve_error(saved_error, errno)" in net_scan and
+        "errno = saved_error;" in net_scan,
+        "fuser proc-net/maps streams must propagate read/close failures without hiding the primary errno")
+require("fuser_scan_preserve_error" in FUSER_POLICY and
+        "test_scan_cleanup_preserves_first_error" in FUSER_TEST and
+        "assert(fuser_scan_preserve_error(EIO, EACCES) == EIO)" in FUSER_TEST,
+        "fuser scan cleanup policy must have regression coverage for first-error precedence")
+
 fuser_scan_pid = body(FUSER, "static enum fuser_scan_result scan_pid_target_references(")
 require('G.recursion_depth = PROC_DIR;' in fuser_scan_pid and
         'result = scan_recursive(path);' in fuser_scan_pid and

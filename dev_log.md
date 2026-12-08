@@ -1,3 +1,10 @@
+## 2026-12-08 — Propagate BusyBox fuser scan close failures
+
+- Base main: `120b5f25e9eddc9b656029f53d551446864bf760`; resulting atomic main commit: THIS COMMIT.
+- `procps/fuser.c:scan_recursive()` ignored `closedir()` errors, while `scan_proc_net_or_maps()` ignored `fclose()` failures and a read error even after a partial match. A destructive `fuser -k` pass could therefore mistake an incomplete procfs/stream walk for a complete inventory.
+- The scanner now records the first error across nested reads and cleanup, rejects failed directory closes, propagates stream read/close failures even after a partial match, and restores the first errno. The shared policy helper adds GNU89 test cases for primary-error precedence and EIO fallback; the Python source contract checks both production paths.
+- L1 source review: PASS. Isolated GNU89 ASan/UBSan first-error helper harness: PASS. Full BusyBox product compile: NOT RUN (no local checkout/toolchain). Exact-head Actions for THIS COMMIT: pending at commit creation; inspect live Actions by exact SHA. L3/L4 NOT VERIFIED.
+
 ## 2026-12-08 — Pin BusyBox bootchartd stop targets to PID generations
 
 - Base main: `f0ace46609c01491f33728089d6f5d40b1c8283c`; resulting atomic main commit: THIS COMMIT.

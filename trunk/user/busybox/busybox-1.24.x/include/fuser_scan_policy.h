@@ -42,6 +42,15 @@ fuser_scan_next_capacity(size_t current_capacity, size_t used,
 	return 1;
 }
 
+/* Preserve the first scan error across later reads and cleanup operations. */
+static inline int
+fuser_scan_preserve_error(int first_error, int next_error)
+{
+	if (first_error != 0)
+		return first_error;
+	return next_error != 0 ? next_error : EIO;
+}
+
 static inline enum fuser_scan_result
 fuser_scan_result_merge(enum fuser_scan_result current,
 			enum fuser_scan_result next)

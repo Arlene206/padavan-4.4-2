@@ -17,6 +17,14 @@ test_errors_override_partial_matches(void)
 }
 
 static void
+test_scan_cleanup_preserves_first_error(void)
+{
+	assert(fuser_scan_preserve_error(0, EACCES) == EACCES);
+	assert(fuser_scan_preserve_error(EIO, EACCES) == EIO);
+	assert(fuser_scan_preserve_error(0, 0) == EIO);
+}
+
+static void
 test_signals_require_complete_positive_inventory(void)
 {
 	assert(!fuser_scan_may_signal(FUSER_SCAN_ERROR));
@@ -95,6 +103,7 @@ int
 main(void)
 {
 	test_errors_override_partial_matches();
+	test_scan_cleanup_preserves_first_error();
 	test_signals_require_complete_positive_inventory();
 	test_start_time_parser_handles_parentheses_in_comm();
 	test_start_time_parser_rejects_wrong_pid_and_invalid_state();

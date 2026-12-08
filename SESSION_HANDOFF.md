@@ -2,20 +2,17 @@
 
 ## Current repository state
 
-- Main at the start of this slice: `f0ace46609c01491f33728089d6f5d40b1c8283c`. Exact-head checks on this SHA: BusyBox procps regression #48075991148 PASS; process lifecycle inventory #48075991091 PASS; AI handoff docs #48075991175 PASS; NVRAM #48075991040 PASS; USB hotplug #48075991127 PASS; HTTPD #48075991151 PASS; MiniUPnP UDP/NFQUEUE/select and 802.1x checks PASS.
-- XY-C1 Firmware Validation #48075991165 remains in progress on `f0ace46609c01491f33728089d6f5d40b1c8283c`: Build XY-C1 is still running, TRX verification and artifact upload are pending. No L3 claim for `f0ace46609c01491f33728089d6f5d40b1c8283c` yet. The independent process fail-closed umbrella was not present in the exact-head run list.
-- Parent `54697f5337a0eb8989bd374da6abc958f62b2cb2` has L3 confirmed by XY-C1 #48071809132: Build, TRX verification and artifact upload all PASS (artifact ID `16172677963`). This is SHA-specific; it does not transfer to later source commits. Earlier killall XY-C1 #48074323131 on `8129160739855ce43276fbd898230cdefd510e9f` also needs its own final-state check.
-- BusyBox process-control PID-generation hardening now covers start-stop-daemon, killall, pkill and halt on main. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it. No physical router L4 validation is evidenced.
-- Current slice: `bootchartd stop` is being changed from PID-only `find_pid_by_name()` results to a complete PID/start_time snapshot with preflight and immediate pre-SIGUSR1 generation checks. Exact-head actions for THIS COMMIT are pending; no local checkout/compiler is available, so local L2 was not run. No L3 claim until this exact source SHA passes Build/TRX/artifact.
+- Live `main` at takeover: `120b5f25e9eddc9b656029f53d551446864bf760`. Latest exact-head push checks on this SHA: BusyBox procps regression #48096856843 PASS, process lifecycle inventory #48096856695 PASS, USB hotplug #48096856665 PASS, NVRAM #48096856911 PASS and HTTPD security #48096856687 PASS.
+- This SHA has no XY-C1 firmware run in its push-run list. The latest XY-C1 run #48096165093 is on parent `b2ced65bee7c47947326fa66d5989ab166465978` and was IN_PROGRESS at last observation; it is not evidence for current main. Current-source L3 is NOT VERIFIED; physical-router L4 is NOT VERIFIED.
+- Main has continued beyond the older bootchartd checkpoint. Recent main commits also cover timeout parent identity, process scan errno preservation, killall name revalidation, sestatus error propagation, mdev generation fencing and fuser target revalidation. Do not duplicate those completed slices.
+- Frozen archive `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; its root `BACKUP_BRANCH_DO_NOT_TOUCH.md` confirms it is immutable. All development remains on `main`; no other branch or PR is authorized for development.
 
-## Active task — protect bootchartd stop from PID reuse
+## Current task checkpoint — fuser scan cleanup error propagation
 
-- `bootchartd stop` previously enumerated process names into a PID-only list, then sent SIGUSR1 to each PID. A process could exit and its PID be reused before `kill(2)`, causing the stop command to signal a different task.
-- Added `bootchartd_stop_processes()`: scan matching PID/comm/argv0/start_time records into a private snapshot, exclude the caller as before, complete procfs enumeration before any signal, preflight all captured generations before the first signal, and recheck each identity immediately before SIGUSR1. Vanished/reused tasks are skipped; unexpected identity-read errors fail closed; non-ESRCH signal failures are reported.
-- The source checker now requires complete scan, PID/start_time capture, preflight-before-signal, immediate generation revalidation, and removal of the PID-only call site. Existing shared GNU89 C policy tests cover current/vanished/reused/error outcomes. Workflow path filters already include `bootchartd.c` and the checker.
-- L1 source review complete. Local L2 compilation NOT RUN (no checkout/toolchain). Exact-head BusyBox regression, process inventory, AI docs and XY-C1 for THIS COMMIT remain pending.
-
-
+- Starting main SHA: `120b5f25e9eddc9b656029f53d551446864bf760`. The preceding fuser identity revalidation commit added target-inode and PID-generation checks, but `scan_recursive()` ignored `closedir()` failures and `scan_proc_net_or_maps()` ignored `fclose()` failures.
+- This slice records the first scan error across nested reads and cleanup, treats failed directory closes and proc-net/maps read/close failures as `FUSER_SCAN_ERROR`, and restores the primary errno. A shared policy helper and GNU89 regression cover first-error precedence and EIO fallback; the Python source contract checks production integration.
+- L1 source review: PASS. Isolated GNU89 ASan/UBSan first-error helper harness: PASS. Full BusyBox product compile: NOT RUN (no local checkout/toolchain). Exact-head Actions for THIS COMMIT: pending at commit creation. L3/L4: NOT VERIFIED.
+- Next: inspect exact-head BusyBox procps regression and all relevant push Actions for THIS COMMIT. Fix any real failure before declaring this slice validated, then continue to the next unaddressed process-control defect.
 
 Completed source slices:
 - AliyunDrive WebDAV: `c35b308288592d75de2711989f9cd02e706c9e6b`, tests through `55d6e76f88ba18c9888f1b831852658f1130bd19`.
@@ -271,10 +268,10 @@ The process scanner audit has since advanced through Redsocks and into Adbyby. T
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head Actions for THIS COMMIT: BusyBox procps regression, process lifecycle inventory, AI docs, NVRAM, USB and XY-C1. Match `head_sha` exactly; inspect step logs for any failure. Confirm the bootchartd checker assertions and GNU89/ASan/UBSan policy tests both pass.
-2. Poll parent XY-C1 #48075991165 for `f0ace46609c01491f33728089d6f5d40b1c8283c`; it was at Build XY-C1 with TRX/artifact pending. Also poll older #48074323131 on `8129160739855ce43276fbd898230cdefd510e9f` separately. L3 requires Build, TRX verification and artifact upload on the same exact SHA.
-3. Continue the remaining BusyBox process-control audit using the inventory artifact for the current SHA. Do not duplicate start-stop-daemon, killall, pkill, halt or bootchartd changes.
-4. Keep backup immutable; no physical-router L4 claim without direct evidence.
+1. Fetch live `main` and inspect exact-head push Actions for THIS COMMIT. Verify the BusyBox procps regression, process lifecycle inventory, AI handoff docs, NVRAM, USB and HTTPD runs by exact `head_sha`; inspect job steps for failures.
+2. Do not infer L3 from an older commit. The latest XY-C1 run observed at takeover was #48096165093 on `b2ced65bee7c47947326fa66d5989ab166465978`, not current main. L3 requires Build, TRX verification and artifact upload on one exact SHA; L4 remains NOT VERIFIED.
+3. Continue the remaining BusyBox process-control and whole-userland stability audit from live main. The latest source already covers start-stop-daemon, killall/killall5, pkill, halt, bootchartd, timeout, mdev, sestatus and fuser; do not duplicate these repairs. Audit remaining direct procfs and destructive-signal consumers for incomplete scans, PID reuse and errno/cleanup failures.
+4. Keep all writes on `main`; never modify or delete the frozen backup branch. Do not create branches or PRs.
 
 ## Mandatory handoff checkpoint
 

@@ -235,7 +235,7 @@ scan_proc_net_or_maps(const char *path, unsigned port)
 {
 	FILE *f;
 	char line[MAX_LINE + 1], addr[68];
-	int major, minor, r;
+	int major, minor, r, saved_error = 0;
 	long long uint64_inode;
 	unsigned tmp_port;
 	enum fuser_scan_result retval;
@@ -271,7 +271,10 @@ scan_proc_net_or_maps(const char *path, unsigned port)
 	}
 
 	retval = FUSER_SCAN_EMPTY;
-	while (fgets(line, MAX_LINE, f)) {
+	for (;;) {
+		errno = 0;
+		if (!fgets(line, MAX_LINE, f))
+			break;
 		r = sscanf(line, fmt, fag, sag, &uint64_inode);
 		if (r != 3)
 			continue;
@@ -293,9 +296,17 @@ scan_proc_net_or_maps(const char *path, unsigned port)
 				break;
 		}
 	}
-	if (ferror(f) && retval != FUSER_SCAN_MATCH)
+	if (ferror(f)) {
+		saved_error = fuser_scan_preserve_error(saved_error, errno);
 		retval = FUSER_SCAN_ERROR;
-	fclose(f);
+	}
+	errno = 0;
+	if (fclose(f) != 0) {
+		saved_error = fuser_scan_preserve_error(saved_error, errno);
+		retval = FUSER_SCAN_ERROR;
+	}
+	if (saved_error != 0)
+		errno = saved_error;
 	return retval;
 }
 
@@ -304,6 +315,7 @@ static enum fuser_scan_result scan_recursive(const char *path)
 	DIR *d;
 	struct dirent *d_ent;
 	int stop_scan = 0;
+	int scan_error = 0;
 	enum fuser_scan_result retval = FUSER_SCAN_EMPTY;
 
 	d = opendir(path);
@@ -326,8 +338,10 @@ static enum fuser_scan_result scan_recursive(const char *path)
 		errno = 0;
 		d_ent = readdir(d);
 		if (d_ent == NULL) {
-			if (errno != 0)
-				retval = fuser_scan_result_merge(retval, FUSER_SCAN_ERROR);
+			if (errno != 0) {
+				scan_error = fuser_scan_preserve_error(scan_error, errno);
+				retval = FUSER_SCAN_ERROR;
+			}
 			break;
 		}
 		subpath = concat_subpath_file(path, d_ent->d_name);
@@ -345,14 +359,16 @@ static enum fuser_scan_result scan_recursive(const char *path)
 				if (identity_status == 0)
 					break; /* process exited during /proc enumeration */
 				if (identity_status < 0) {
-					retval = fuser_scan_result_merge(retval, FUSER_SCAN_ERROR);
+					scan_error = fuser_scan_preserve_error(scan_error, errno);
+					retval = FUSER_SCAN_ERROR;
 					break;
 				}
 			}
 			/* Keep the process generation for validation before signalling. */
 			child_result = scan_recursive(subpath);
 			if (child_result == FUSER_SCAN_ERROR) {
-				retval = fuser_scan_result_merge(retval, child_result);
+				scan_error = fuser_scan_preserve_error(scan_error, errno);
+				retval = FUSER_SCAN_ERROR;
 				break;
 			}
 			if (child_result == FUSER_SCAN_MATCH) {
@@ -365,13 +381,14 @@ static enum fuser_scan_result scan_recursive(const char *path)
 					    after_start_time != start_time) {
 						if (identity_status > 0)
 							errno = EAGAIN;
-						retval = fuser_scan_result_merge(
-							retval, FUSER_SCAN_ERROR);
+						scan_error = fuser_scan_preserve_error(scan_error, errno);
+						retval = FUSER_SCAN_ERROR;
 						break;
 					}
 				}
 				if (remember_pid(pid, start_time) != 0) {
-					retval = fuser_scan_result_merge(retval, FUSER_SCAN_ERROR);
+					scan_error = fuser_scan_preserve_error(scan_error, errno);
+					retval = FUSER_SCAN_ERROR;
 					break;
 				}
 				retval = fuser_scan_result_merge(retval, child_result);
@@ -405,11 +422,15 @@ static enum fuser_scan_result scan_recursive(const char *path)
 			case LIB_DIR_LINKS:
 			case MMAP_DIR_LINKS:
 				child_result = scan_recursive(subpath);
+				if (child_result == FUSER_SCAN_ERROR)
+					scan_error = fuser_scan_preserve_error(scan_error, errno);
 				retval = fuser_scan_result_merge(retval, child_result);
 				stop_scan = child_result != FUSER_SCAN_EMPTY;
 				break;
 			case MAPS:
 				child_result = scan_proc_net_or_maps(subpath, 0);
+				if (child_result == FUSER_SCAN_ERROR)
+					scan_error = fuser_scan_preserve_error(scan_error, errno);
 				retval = fuser_scan_result_merge(retval, child_result);
 				stop_scan = child_result != FUSER_SCAN_EMPTY;
 				break;
@@ -420,8 +441,10 @@ static enum fuser_scan_result scan_recursive(const char *path)
 		case PROC_SUBDIR_LINKS:
   scan_link:
 			if (stat(subpath, &statbuf) < 0) {
-				if (errno != ENOENT && errno != ESRCH)
-					retval = fuser_scan_result_merge(retval, FUSER_SCAN_ERROR);
+				if (errno != ENOENT && errno != ESRCH) {
+					scan_error = fuser_scan_preserve_error(scan_error, errno);
+					retval = FUSER_SCAN_ERROR;
+				}
 				break;
 			}
 			if (search_dev_inode(&statbuf)) {
@@ -434,8 +457,14 @@ static enum fuser_scan_result scan_recursive(const char *path)
 		}
 		free(subpath);
 	}
-	closedir(d);
+	errno = 0;
+	if (closedir(d) != 0) {
+		scan_error = fuser_scan_preserve_error(scan_error, errno);
+		retval = FUSER_SCAN_ERROR;
+	}
 	G.recursion_depth--;
+	if (retval == FUSER_SCAN_ERROR)
+		errno = scan_error ? scan_error : EIO;
 	return retval;
 }
 
