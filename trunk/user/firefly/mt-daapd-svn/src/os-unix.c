@@ -221,7 +221,6 @@ extern int os_chown(char *path, char *user) {
 int os_signal_server(int what) {
     char pidbuf[32];
     size_t used = 0;
-    ssize_t count;
     int pid_fd;
     int signal_number;
     int identity_status;
