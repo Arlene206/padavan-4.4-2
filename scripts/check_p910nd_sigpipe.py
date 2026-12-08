@@ -179,7 +179,7 @@ assert "write_result=write_fn(stream,pid,context);" in pid_policy
 assert "close_result=close_fn(stream,context);" in pid_policy
 assert "if(write_result<0)" in pid_policy
 assert "if(close_result<0&&saved_errno==0)" in pid_policy
-assert "unlink_fn(path,context)" in pid_policy
+assert "unlink_fn(path,opened_status,context)" in pid_policy
 LOCK_POLICY = (ROOT / "trunk/user/p910nd/p910nd_lock_policy.h").read_text()
 assert '#include "p910nd_lock_policy.h"' in SOURCE
 lock_policy = compact_c(LOCK_POLICY)

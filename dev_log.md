@@ -1,3 +1,10 @@
+## 2026-12-08 — Align p910nd checker with inode-aware cleanup callback
+
+- Parent main: 981180fed0a82163ab2c3add4cfe819b09d9ff30. Exact-head p910nd run #48172801637 passed the GNU89/ASan/UBSan PID-file/socket regression and real inetd status integration, then failed the source checker at one obsolete substring assertion: it expected `unlink_fn(path,context)`.
+- The cleanup callback now intentionally receives `(path, opened_status, context)`, so the source contract checks the identity parameter. No production or test code changed.
+
+---
+
 ## 2026-12-08 — Correct p910nd PID regression declarations and source contract
 
 - Parent main: 52f9145ae431a5f5e05db5001bf33b8f93118847. Exact-head p910nd run #48172458338 stopped in the GNU89 -Werror compile step: `opened_status` was accidentally inserted in the lock-file symlink test, leaving it unused there and undeclared in the PID-file symlink test.

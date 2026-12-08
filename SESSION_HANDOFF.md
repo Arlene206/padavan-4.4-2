@@ -2,12 +2,23 @@
 
 ## Current repository state
 
-- Live `main` before the current p910nd regression-contract follow-up: `52f9145ae431a5f5e05db5001bf33b8f93118847`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- Current main `52f9145ae431a5f5e05db5001bf33b8f93118847` added inode-bound p910nd PID-file cleanup: all server teardown uses the exact device/inode recorded by the validated open, and replacement paths are preserved.
-- Exact-head p910nd workflow `#48172458338` FAILED in the GNU89/ASan/UBSan compile step before the source checker ran. Compiler diagnostics found an unused `opened_status` local accidentally inserted into the lock-file symlink test and a missing declaration in the PID-file symlink test; the checker also retained one old two-argument open signature.
-- This correction moves the local into the correct PID-file test and updates the checker to the new three-argument open API. No production source changes.
-- On parent `52f9145ae431a5f5e05db5001bf33b8f93118847`, XY-C1 firmware workflow `#48172458545` was running after checkout/cache setup; Build, TRX verification and artifact upload remain pending. Process inventory `#48172458378` and the broader lifecycle regression `#48172458327` were also in progress.
+- Live `main` before this p910nd source-contract correction: `981180fed0a82163ab2c3add4cfe819b09d9ff30`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- The p910nd inode-cleanup regression commit `52f9145ae431a5f5e05db5001bf33b8f93118847` passed both sanitizer C regressions (`p910nd port, timeout, lock-file and PID-file safety policies: PASS`) and the real inetd integration checks (`p910nd inetd job status propagation: PASS`).
+- Its source checker then failed on one stale assertion expecting `unlink_fn(path,context)`; the production callback now correctly receives `opened_status` as the second argument. No test runtime failure occurred.
+- Commit `981180fed0a82163ab2c3add4cfe819b09d9ff30` corrects that checker expectation. XY-C1 firmware workflow `#48172801865` is building against `981180f`; Build XY-C1 is in progress, TRX verification and artifact upload pending. No L3 claim yet.
+- Process inventory workflow `#48172458378` and umbrella process-lifecycle regression `#48172458327` completed PASS on `52f9145`.
 - Physical-router L4 remains NOT VERIFIED.
+
+## Active task — Finish p910nd PID-file inode cleanup validation
+
+- Parent main: `981180fed0a82163ab2c3add4cfe819b09d9ff30`; this follow-up changes only `scripts/check_p910nd_sigpipe.py`, handoff and dev log.
+- The prior p910nd run confirms GNU89/ASan/UBSan PID-file/socket tests and real inetd status integration pass. The remaining static assertion now checks the identity-aware callback signature `(path, opened_status, context)`.
+- Next: validate exact-head p910nd Actions and check XY-C1 Build/TRX/artifact result. Continue other source-backed work while builds are pending.
+
+## Verification boundary
+
+- `52f9145`: p910nd GNU89/ASan/UBSan C regression and inetd integration PASS; checker failed on the stale callback-parameter assertion only.
+- `981180fed0a82163ab2c3add4cfe819b09d9ff30`: checker correction not yet Actions-validated. XY-C1 `#48172801865` pending at last poll; no L3/L4 claim. Physical-router L4 remains NOT VERIFIED.
 
 ## Active task — Finish p910nd PID-file inode cleanup validation
 
