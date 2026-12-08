@@ -2,13 +2,13 @@
 
 ## Current repository state
 
-- Current main immediately before this checker correction: `e021038b9b8281c49051195c0b8b4f0dbd1fb962`; this handoff is included in the resulting main commit (THIS COMMIT). The earlier nested-tree mistake was repaired by `b48a6a2ba828763bc6f24cb9aaa27d728dce92b7`; the root tree remains intact.
+- Current main immediately before this pkill -n checker correction: `6060ec1e8f808ac27b3ed920bc657cf18d393b80`; this handoff is included in the resulting main commit (THIS COMMIT). The earlier nested-tree mistake was repaired by `b48a6a2ba828763bc6f24cb9aaa27d728dce92b7`; the root tree remains intact.
 - Develop on main only. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it. PR #1 remains closed/unmerged; review its unique patch for target OpenSSL/API compatibility before any port.
 - No local checkout is available in this session. SCUT watchdog comm-snapshot/execve regression passed exact-head workflow #48031202133; XL2TPD ASan/UBSan PID-file policy test and static checker passed exact-head Process run #48031709923. No local shell tests, MIPS firmware builds, target runtime or physical-router validation are claimed.
 
 ## Active task
 
-Update the BusyBox PID-list source checker to recognize the new `pgrep_main()` guard: `identity_error || (errno != 0 && !(OPT_FIRST && matched_pid != 0))`. This prevents the generation-aware `pkill` code from being rejected by a stale substring assertion. Then continue the outstanding BusyBox `procps_scan()` per-PID error-propagation fix.
+Update the BusyBox PID-list source checker for the stronger `pkill -n` fence: after a whole-scan identity check, it re-reads the selected PID generation immediately before the delayed signal. Assert this behavior rather than the removed loose `last_generation_valid` condition, then continue the BusyBox `procps_scan()` per-PID error-propagation fix.
 
 Completed source slices:
 - AliyunDrive WebDAV: `c35b308288592d75de2711989f9cd02e706c9e6b`, tests through `55d6e76f88ba18c9888f1b831852658f1130bd19`.
@@ -36,6 +36,15 @@ The process scanner audit has since advanced through Redsocks and into Adbyby. T
 - The checker now locates and asserts the full current guard and preserved errno fallback. Parent exact-head Process inventory #48045162712 and HTTPD security #48045162705 passed; USB storage #48045162732 and NVRAM #48045162806 were in progress at the last poll.
 - No local checkout/compiler is available. Exact-head Actions for this correction are pending; no L3/L4 validation is claimed.
 - Next: verify exact-head BusyBox and umbrella runs, then implement fail-closed per-PID I/O handling in BusyBox `procps_scan()` (only ENOENT/ESRCH are skippable disappearance races; zero-length cmdline remains valid).
+
+## Current BusyBox pkill -n checker follow-up
+
+- Base main: `6060ec1e8f808ac27b3ed920bc657cf18d393b80`; resulting checkpoint: THIS COMMIT.
+- Exact-head BusyBox run #48045629882 passed all four standalone GNU89/ASan/UBSan C regressions and then failed the source checker: an older assertion still expected `if (!pkill || last_generation_valid)`. A later production commit had strengthened `pkill -n` by re-reading the selected PID generation immediately before signal, so the old checker assertion was stale.
+- Updated the contract to require the `-n` candidate to store its start_time, then verify the immediate pre-signal generation re-read, positive-status signal gate, and fail-closed identity error return. The previously fixed stale pgrep error-guard assertion remains.
+- On `6060ec1e8f808ac27b3ed920bc657cf18d393b80`: AI docs #48045629596, 802.1x #48045629406, MiniUPnP UDP #48045629584, NFQUEUE #48045629694 and select bounds #48045629575 passed; HTTPD #48045629355 remained in progress. BusyBox #48045629882 failed only in the source-checker step after four host tests passed.
+- No local checkout/compiler; exact-head Actions for this correction pending. No L3/L4 validation.
+- Next: verify exact-head checker, then repair BusyBox `procps_scan()` per-PID error propagation.
 
 ## Completed Redsocks slice
 
@@ -133,7 +142,7 @@ The process scanner audit has since advanced through Redsocks and into Adbyby. T
 
 ## Exact first action for the next GPT
 
-1. Inspect all Actions attached to the live main SHA containing this checker correction. Confirm the BusyBox host-regression and production-source contract pass; repair any failure before advancing to BusyBox per-PID procfs error handling.
+1. Inspect every workflow attached to the live main SHA containing this `pkill -n` checker correction. Fix any failing assertion against current generation fencing; then implement the BusyBox `procps_scan()` per-PID read-error fix. Continue independent tasks while Actions are pending.
 
 ## Mandatory handoff checkpoint
 

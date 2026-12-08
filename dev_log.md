@@ -1,3 +1,14 @@
+## 2026-12-08 — Align PID-list checker with pkill -n pre-signal revalidation
+
+- Base main: `6060ec1e8f808ac27b3ed920bc657cf18d393b80`; resulting commit: THIS COMMIT.
+- Exact-head BusyBox run #48045629882 passed all four standalone GNU89/ASan/UBSan C regressions, then failed the static checker because it still expected `if (!pkill || last_generation_valid)`. Production had since added a fresh `pgrep_pid_generation_is_current(last_pid, last_start_time)` immediately before the delayed `-n` signal.
+- Updated the contract to require the selected PID generation is stored, the final re-read precedes the signal, only a positive identity status permits signalling, and an identity read error returns failure. No production source changed.
+- Parent run AI docs #48045629596, 802.1x #48045629406 and MiniUPnP UDP/NFQUEUE/select checks #48045629584/#48045629694/#48045629575 PASS; HTTPD #48045629355 was in progress. BusyBox failed only in the static contract step after host tests passed.
+- No local checkout/compiler; exact-head Actions for this checker correction pending. No L3/L4 validation.
+- Next: verify exact-head checks, then fix BusyBox `procps_scan()` per-PID procfs errors.
+
+---
+
 ## 2026-12-08 — Update PID-list checker for generation-aware pkill
 
 - Base main: `e021038b9b8281c49051195c0b8b4f0dbd1fb962`; resulting commit: THIS COMMIT.

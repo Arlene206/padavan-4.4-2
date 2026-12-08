@@ -214,10 +214,18 @@ require("PSSCAN_START_TIME" in pgrep_main and
         pgrep_error < pgrep_commit < pgrep_recheck < pgrep_kill and
         "pending_pids[kept++] = pending_pids[i];" in pgrep_main,
         "pkill must stage PID generations, preflight the batch, and revalidate immediately before each signal")
+last_action = pgrep_main.index("if (cmd_last)")
+last_recheck = pgrep_main.index(
+    "pgrep_pid_generation_is_current(last_pid,", last_action)
+last_signal = pgrep_main.index("act(matched_pid, cmd_last, signo)", last_recheck)
+last_error = pgrep_main.index("return EXIT_FAILURE;", last_recheck)
 require("if (pkill && OPT_LAST && cmd_last && last_pid != 0" in pgrep_main and
         "last_start_time = proc->start_time;" in pgrep_main and
-        "if (!pkill || last_generation_valid)" in pgrep_main,
-        "pkill -n must bind its delayed newest-process signal to the captured generation")
+        "else if (last_generation_valid)" in pgrep_main[last_action:last_signal] and
+        "if (status > 0)" in pgrep_main[last_recheck:last_signal] and
+        "if (status < 0)" in pgrep_main[last_recheck:last_error] and
+        last_action < last_recheck < last_signal < last_error,
+        "pkill -n must bind its delayed newest-process signal to the captured generation and revalidate immediately before signalling")
 require("if (pkill && OPT_FIRST)" in pgrep_main and
         "pgrep_pid_generation_is_current(\n\t\t\t\t\tproc->pid, proc->start_time)" in pgrep_main and
         "first candidate vanished before signalling" in pgrep_main,
