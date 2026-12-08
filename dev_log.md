@@ -1,3 +1,11 @@
+## 2026-12-08 — Accept delegated comm metadata classification in BusyBox checker
+
+- Parent main: d68582d569b5992a5e0efcadde21cf477fc1d31c. Exact-head BusyBox run #48183382086 compiled and passed both start-stop-daemon --exec and --name snapshot policy tests under GNU89/ASan/UBSan, then failed only at the source-checker assertion for pid_is_name().
+- The checker assumed pid_is_name() itself calls start_stop_daemon_pid_metadata_result(). The implementation deliberately delegates bounded /proc/PID/stat parsing and disappearance-versus-hard-error classification to start_stop_daemon_read_comm(), and propagates the helper status. The checker now validates this delegation and retains pid_is_user()'s inline fail-closed assertion.
+- Process inventory #48183381945, AI handoff docs #48183382003 and workflow-size guard #48183381962 passed. XY-C1 #48183381977 passed detector/input checks and was in Build XY-C1; TRX/artifact pending. Firmware L3 and physical-router L4 remain NOT VERIFIED.
+
+---
+
 ## 2026-12-08 — Stabilize start-stop-daemon --name matching across execve
 
 - Parent main: 64491c9557e3305405292a7a40c31c765c7bff69. The -x double-read policy passed exact-head BusyBox GNU89/ASan/UBSan and source-contract run #48182661320 on ee5fc8c; Process lifecycle inventory #48182661046 passed.

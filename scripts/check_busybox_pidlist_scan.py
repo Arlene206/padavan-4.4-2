@@ -803,9 +803,20 @@ require("xmalloc_readlink" in exec_matcher and "return -1;" in exec_matcher and
         "start-stop-daemon executable matching must propagate hard readlink/cmdline errors")
 for signature in ("static int pid_is_name(", "static int pid_is_user("):
     matcher = body(START_STOP_DAEMON, signature)
-    require("return -1;" in matcher and
-            "start_stop_daemon_pid_metadata_result" in matcher,
-            f"{signature} must distinguish disappearance from hard metadata errors")
+    if signature == "static int pid_is_name(":
+        # Name matching delegates procfs parsing and errno classification to
+        # start_stop_daemon_read_comm(); the matcher propagates its 0/-1 status.
+        metadata_reader = body(
+            START_STOP_DAEMON, "static int start_stop_daemon_read_comm("
+        )
+        require("return status;" in matcher and
+                "start_stop_daemon_pid_metadata_result" in metadata_reader and
+                "return -1;" in metadata_reader,
+                f"{signature} must propagate disappearance and hard metadata errors from its comm reader")
+    else:
+        require("return -1;" in matcher and
+                "start_stop_daemon_pid_metadata_result" in matcher,
+                f"{signature} must distinguish disappearance from hard metadata errors")
 
 start_stop_filters = body(START_STOP_DAEMON, "static int pid_matches_options(")
 exec_filter = start_stop_filters.index("pid_is_exec(pid)")

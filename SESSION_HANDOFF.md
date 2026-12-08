@@ -2,24 +2,18 @@
 
 ## Current repository state
 
-- Live main at start of this slice: 64491c9557e3305405292a7a40c31c765c7bff69. Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains unchanged at 72f4f157a084f8184b9597ca5bf334b8080e5807.
-- BusyBox start-stop-daemon -x double-read implementation passed the full exact-head GNU89/ASan/UBSan suite and source contract in #48182661320 on ee5fc8c; Process lifecycle inventory #48182661046 also passed.
-- PoPToP fcntl test-stub warning cleanup passed exact-head signal-pipe run #48182993468 on 64491c9. AI documentation run #48182993352 failed because REFACTOR_ROADMAP.md was 131212 bytes against the 131072-byte hard limit; this slice compacts the active audit note to restore headroom.
-- XY-C1 #48182993292 on 64491c9 passed its detector / Firefly configure checks and remained in Build XY-C1 at last poll; TRX/artifact pending. No Firefly L3 claim.
-- The same execve/start_time gap also affects start-stop-daemon --name: comm can change across execve() while start_time stays constant. This slice double-reads a positive stat comm match and rejects changed snapshots.
-- Firefly L3 and physical-router L4 remain NOT VERIFIED.
+- Live main at correction start: d68582d569b5992a5e0efcadde21cf477fc1d31c. Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains unchanged at 72f4f157a084f8184b9597ca5bf334b8080e5807.
+- start-stop-daemon -x and --name identity policy C regressions both compiled and passed under GNU89/ASan/UBSan on d68582d; the process lifecycle inventory #48183381945 also passed.
+- Exact-head BusyBox run #48183382086 failed only in the static source checker: it incorrectly required pid_is_name() to contain the procfs metadata classifier inline. The new implementation correctly delegates parsing/error classification to start_stop_daemon_read_comm() and propagates its status; update the checker to assert the delegated contract instead. All preceding sanitizer regressions passed.
+- AI handoff documentation #48183382003 and workflow-size guard #48183381962 passed; the active REFACTOR_ROADMAP.md is below its 128 KiB hard limit.
+- XY-C1 #48183381977 on d68582d passed firmware detector and input checks; Build XY-C1 was in progress at last poll, TRX verification/artifact upload pending. Firefly L3 is NOT VERIFIED.
+- Physical-router L4 remains NOT VERIFIED.
 
-## Active task — Validate start-stop-daemon -x and --name identity snapshots
+## Active task — Align BusyBox --name source contract with delegated metadata reader
 
-- Parent main: 64491c9557e3305405292a7a40c31c765c7bff69. The -x change passed exact-head GNU89/ASan/UBSan and source-contract checks on ee5fc8c (#48182661320).
-- The --name follow-up double-reads /proc/PID/stat comm before accepting a positive process-name match; changed comm values fail closed with EAGAIN. Added a pure policy regression and wired it into the BusyBox host sanitizer workflow, source checker and XY-C1 path.
-- The active roadmap entry is shortened to restore the AI handoff checker size margin after run #48182993352 failed at 131212/131072 bytes.
-- Next: verify --name exact-head host/source-contract and Process inventory; inspect XY-C1 Build/TRX/artifact for the production changes. No hardware L4 is claimed.
-
-## Active task — Complete Firefly target-build validation
-
-- XY-C1 #48182993292 on 64491c9 passed the firmware-input detector and Firefly configure-guard checks, then was in Build XY-C1; TRX verification and artifact upload were pending.
-- Next: require Build, TRX and artifact upload to pass on one exact SHA; diagnose ID3 link errors without disabling support.
+- Parent main: d68582d569b5992a5e0efcadde21cf477fc1d31c. Exact-head host test binaries for both --exec and --name snapshot policies passed GNU89/ASan/UBSan, but the checker assumed pid_is_name() contained an inline call to start_stop_daemon_pid_metadata_result().
+- Correct the checker to validate start_stop_daemon_read_comm() as the metadata/error-classification helper and require pid_is_name() to propagate its 0/-1 status. Keep pid_is_user()'s existing inline contract unchanged.
+- Next: verify the corrected checker and both sanitizer tests on the new exact SHA; poll XY-C1 Build/TRX/artifact for d68582d and then the correction SHA if the workflow reruns.
 
 
 ## Active task — Validate PoPToP signal-pipe descriptor setup
@@ -380,6 +374,6 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 Recover once, then continue the same authorized engineering task across conversations. Use one atomic main commit per logical slice: create all blobs, one complete tree and one commit, then update main with a non-forced expected-SHA compare-and-swap. Inspect exact-head Actions, continue independent tasks while checks are pending, and finish a safe slice before context exhaustion. Before context exhaustion, leave an accurate first action and verification record. Do not ask the user what to do next.
 ## Exact first action for the next GPT
 
-1. Refresh refs/heads/main; inspect exact-head BusyBox procps regression and source-contract result for the --name stat/comm double-read.
-2. Poll XY-C1 #48182993292 on 64491c9 for Build XY-C1, TRX verification and artifact upload; require all to PASS on the same SHA before any L3 claim. Confirm the shortened REFACTOR_ROADMAP.md passes the AI documentation size guard.
-3. Continue the next source-backed process/lifecycle issue while independent Actions are pending. Preserve the frozen backup and use complete-tree atomic commits with non-forced expected-SHA updates. Physical-router L4 remains NOT VERIFIED.
+1. Refresh refs/heads/main; verify exact-head BusyBox procps source contract plus both --exec/--name GNU89/ASan/UBSan tests after the checker correction.
+2. Poll XY-C1 #48183381977 on d68582d for Build XY-C1, TRX verification and artifact upload; require all three PASS on the same SHA before any Firefly L3 claim.
+3. Continue the next source-backed lifecycle issue while independent Actions are pending. Preserve the frozen backup and use complete-tree commits with non-forced expected-SHA updates. Physical-router L4 remains NOT VERIFIED.
