@@ -145,12 +145,32 @@ require(boot_scan < boot_guard < boot_use and
         'bb_perror_msg_and_die("can\'t scan bootchartd processes")' in BOOTCHARTD,
         "bootchartd stop must not dereference an incomplete PID list")
 
-halt_scan = HALT.index('find_pid_by_name("linuxrc")')
-halt_guard = HALT.index("if (!pidlist)", halt_scan)
-halt_use = HALT.index("if (pidlist[0] > 0)", halt_guard)
-require(halt_scan < halt_guard < halt_use and
+halt_find = body(HALT, "static int find_first_pid_generation_by_name(")
+halt_scan = halt_find.index("procps_scan(proc,")
+halt_name = halt_find.index("procps_status_matches_name(proc, name)", halt_scan)
+halt_stage_pid = halt_find.index("*pid = (pid_t)proc->pid", halt_name)
+halt_stage_time = halt_find.index("*start_time = proc->start_time", halt_stage_pid)
+halt_complete = halt_find.index("if (errno != 0)", halt_stage_time)
+require("PSSCAN_PID|PSSCAN_COMM|PSSCAN_ARGVN|PSSCAN_START_TIME" in halt_find and
+        "errno = 0;" in halt_find and
+        halt_scan < halt_name < halt_stage_pid < halt_stage_time < halt_complete,
+        "halt must collect the first linuxrc PID/start_time from a complete procfs scan")
+
+halt_main = body(HALT, "int halt_main(")
+halt_select = halt_main.index('find_first_pid_generation_by_name(\n\t\t\t\t"linuxrc"')
+halt_recheck = halt_main.index("procps_pid_generation_is_current(", halt_select)
+halt_decide = halt_main.index("procps_pid_generation_decide(status, errno)", halt_recheck)
+halt_signal = halt_main.index("kill(linuxrc_pid, signals[which])", halt_decide)
+require(halt_select < halt_recheck < halt_decide < halt_signal and
+        "decision == PROCPS_PID_GENERATION_SIGNAL" in halt_main and
+        "find_pid_by_name(\"linuxrc\")" not in HALT and
         'bb_perror_msg_and_die("can\'t scan for linuxrc")' in HALT,
-        "halt must fail closed instead of treating an unknown linuxrc scan as absent")
+        "halt must revalidate the captured linuxrc generation immediately before signalling and fail on incomplete scans")
+
+require("test_pid_generation_decisions" in TEST and
+        "procps_pid_generation_decide(-1, EAGAIN)" in TEST and
+        "procps_pid_generation_decide(-1, EACCES)" in TEST,
+        "halt generation decisions must remain covered by the shared PID policy regression")
 
 se_scan = SESTATUS.index("find_pid_by_name(bb_basename(pc[i]))")
 se_guard = SESTATUS.index("if (!pidList)", se_scan)

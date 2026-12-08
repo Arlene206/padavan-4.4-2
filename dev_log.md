@@ -1,3 +1,11 @@
+## 2026-12-08 — Revalidate BusyBox halt's linuxrc PID before signalling
+
+- Base main: `0e485fc37597959da5aa4449c416d9a2b3a58e3a`; resulting atomic main commit: THIS COMMIT.
+- `halt_main()` previously obtained a PID-only list from `find_pid_by_name("linuxrc")` and signalled the first result directly. A process exit and PID reuse between enumeration and `kill(2)` could direct shutdown signaling to an unrelated task.
+- Replaced that selection with a complete `procps_scan()` of PID/comm/argv0/start_time. It retains the first matching `linuxrc` candidate while finishing enumeration, fails closed on procfs errors, and checks the original PID generation immediately before signalling. Vanished/reused candidates use the existing init/telinit fallback; unexpected metadata errors are logged without signalling the unverified PID.
+- Extended `check_busybox_pidlist_scan.py` to enforce complete scan, identity capture and immediate generation recheck. The shared GNU89 generation-policy unit suite already covers signal/skip/hard-error decisions.
+- L1 source review: PASS. Local L2: NOT RUN (no local checkout/compiler). Exact-head BusyBox/process-inventory/fail-closed/AI-docs/XY-C1 Actions: PENDING at commit creation. The parent killall change's XY-C1 #48074323131 was still running; no L3 for this or the parent is claimed until exact-source Build/TRX/artifact all pass. No L4.
+
 ## 2026-12-08 — Pin BusyBox killall candidates to PID generations
 
 - Base main: `54697f5337a0eb8989bd374da6abc958f62b2cb2`; resulting atomic main commit: THIS COMMIT.

@@ -95,6 +95,30 @@ static void write_wtmp(void)
 #endif
 
 
+/* Return 1 when found, 0 when absent and -1 when procfs enumeration is incomplete. */
+static int find_first_pid_generation_by_name(const char *name, pid_t *pid,
+                                              unsigned long *start_time)
+{
+	procps_status_t *proc = NULL;
+	int found = 0;
+
+	*pid = 0;
+	*start_time = 0;
+	errno = 0;
+	while ((proc = procps_scan(proc,
+			PSSCAN_PID|PSSCAN_COMM|PSSCAN_ARGVN|PSSCAN_START_TIME)) != NULL) {
+		if (!found && procps_status_matches_name(proc, name)) {
+			*pid = (pid_t)proc->pid;
+			*start_time = proc->start_time;
+			found = 1;
+		}
+	}
+	if (errno != 0)
+		return -1;
+	return found;
+}
+
+
 int halt_main(int argc, char **argv) MAIN_EXTERNALLY_VISIBLE;
 int halt_main(int argc UNUSED_PARAM, char **argv)
 {
@@ -138,13 +162,25 @@ int halt_main(int argc UNUSED_PARAM, char **argv)
 		if (ENABLE_FEATURE_INITRD) {
 			/* talk to linuxrc */
 			/* bbox init/linuxrc assumed */
-			pid_t *pidlist = find_pid_by_name("linuxrc");
-			if (!pidlist)
+			pid_t linuxrc_pid;
+			unsigned long linuxrc_start_time;
+			int found = find_first_pid_generation_by_name(
+				"linuxrc", &linuxrc_pid, &linuxrc_start_time);
+
+			if (found < 0)
 				bb_perror_msg_and_die("can't scan for linuxrc");
-			if (pidlist[0] > 0)
-				rc = kill(pidlist[0], signals[which]);
-			if (ENABLE_FEATURE_CLEAN_UP)
-				free(pidlist);
+			if (found > 0) {
+				int status = procps_pid_generation_is_current(
+					(unsigned int)linuxrc_pid, linuxrc_start_time);
+				enum procps_pid_generation_decision decision =
+					procps_pid_generation_decide(status, errno);
+
+				if (decision == PROCPS_PID_GENERATION_SIGNAL)
+					rc = kill(linuxrc_pid, signals[which]);
+				else if (decision == PROCPS_PID_GENERATION_ERROR)
+					bb_perror_msg("cannot verify linuxrc pid %d",
+						(int)linuxrc_pid);
+			}
 		}
 		if (rc) {
 			/* talk to init */
