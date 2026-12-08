@@ -23,10 +23,16 @@ configure = CONFIGURE.read_text()
 firefly_make = FIREFLY_MAKE.read_text()
 
 for library, symbol, message in CHECKS:
-    expected = (
-        f"AC_CHECK_LIB({library},{symbol},,"
-        f"[AC_MSG_ERROR([{message}])])"
-    )
+    if library == "id3tag":
+        expected = (
+            f"AC_CHECK_LIB({library},{symbol},,"
+            f"[AC_MSG_ERROR([{message}])],[-lz])"
+        )
+    else:
+        expected = (
+            f"AC_CHECK_LIB({library},{symbol},,"
+            f"[AC_MSG_ERROR([{message}])])"
+        )
     if expected not in configure_in:
         raise SystemExit(
             f"Firefly configure contract: FAIL: {library} failure is not fatal"

@@ -1,3 +1,11 @@
+## 2026-12-08 — Match Firefly ID3 configure test to dependent-library argument
+
+- Parent main: a28c214a50488609d97d377bffc804c1cdd812e3. XY-C1 run #48179942492 failed the static Firefly configure guard before Build because the test loop expected four AC_CHECK_LIB arguments for every dependency.
+- The production id3tag check intentionally uses the fifth argument `[-lz]` so zlib follows `-lid3tag` in the static-library link probe. Updated the loop to expect that argument only for id3tag while retaining the four-argument error contract for other libraries.
+- No production source changed; exact-head Actions pending. XY-C1 L3 remains unverified.
+
+---
+
 ## 2026-12-08 — Harden PoPToP self-pipe signal handler
 
 - Parent main: 1ea62e3839d7c6dd0a21e351b8211d5603efd26f. `compat.c:sigpipe_handler()` called `syslog_perror()` after nonblocking pipe write failure and redundantly called `signal()` despite its `sigaction()` registration. Logging can deadlock in asynchronous signal context and write can alter the interrupted code's `errno`.
