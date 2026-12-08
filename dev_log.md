@@ -1,3 +1,14 @@
+## 2026-12-08 — Fail closed on optional BusyBox procps metadata reads
+
+- Base main: `48a04472c666028c1226a020b00462bdbb605ff2`; resulting commit: THIS COMMIT.
+- Extended the BusyBox scanner audit to `PSSCAN_RUIDGID`, `PSSCAN_EXE` and `PSSCAN_SMAPS`. Previously status open/read/format failures silently left zero IDs; failed executable readlink returned NULL without classifying errors; smaps read/close errors were ignored by the reader and its caller.
+- Status now requires both numeric Uid/Gid records and detects open, ferror, missing-field and fclose failures. Smaps checks stream and close errors; the scanner aborts on unexpected errors, but validates the proc task directory before accepting ENOENT as a valid no-address-space state. Executable readlink errors are similarly classified; ENOENT is accepted only when the task directory still exists, while other failures abort.
+- Extended `check_busybox_procps_stat.py` source contracts for the optional paths. Existing BusyBox workflow filters include `procps.c` and the checker. Host classifier tests already distinguish disappearance from EACCES/EPERM/EIO/EINTR/ENOMEM.
+- No local checkout/compiler, L3 firmware or L4 router validation. Exact-head Actions pending.
+- Next: inspect exact-head workflows; if green, audit SELinux context and task-directory opens plus nullable scanner consumers.
+
+---
+
 ## 2026-12-08 — Correct BusyBox stat checker newline boundaries
 
 - Base main: `ca2eb8273ce0a0a82991e5d0ea3be0b41bffcb66`; resulting commit: THIS COMMIT.

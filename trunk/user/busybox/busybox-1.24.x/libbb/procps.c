@@ -291,7 +291,17 @@ int FAST_FUNC procps_read_smaps(pid_t pid, struct smaprec *total,
 			total->smap_size += currec.smap_size;
 		}
 	}
-	fclose(file);
+	if (ferror(file)) {
+		int read_error = errno ? errno : EIO;
+		fclose(file);
+		errno = read_error;
+		return 1;
+	}
+	if (fclose(file) != 0) {
+		if (errno == 0)
+			errno = EIO;
+		return 1;
+	}
 
 	if (cb) {
 		if (currec.smap_size)
@@ -529,36 +539,105 @@ procps_status_t* FAST_FUNC procps_scan(procps_status_t* sp, int flags)
 		}
 
 #if ENABLE_FEATURE_TOPMEM
-		if (flags & PSSCAN_SMAPS)
-			procps_read_smaps(pid, &sp->smaps, NULL, NULL);
+		if (flags & PSSCAN_SMAPS) {
+			if (procps_read_smaps(pid, &sp->smaps, NULL, NULL) != 0) {
+				int smaps_error = errno ? errno : EIO;
+				if (smaps_error == ENOENT) {
+					struct stat sb;
+					filename_tail[0] = '\0';
+					if (stat(filename, &sb) != 0) {
+						int stat_error = errno ? errno : EIO;
+						if (procps_scan_error_is_gone(stat_error))
+							continue;
+						return procps_scan_fail(sp, stat_error);
+					}
+					/* The proc entry remains, but this task has no smaps file. */
+				} else if (procps_scan_error_is_gone(smaps_error)) {
+					continue;
+				} else {
+					return procps_scan_fail(sp, smaps_error);
+				}
+			}
+		}
 #endif /* TOPMEM */
 #if ENABLE_FEATURE_PS_ADDITIONAL_COLUMNS
 		if (flags & PSSCAN_RUIDGID) {
 			FILE *file;
+			int uid_seen, gid_seen, status_error;
 
+			uid_seen = 0;
+			gid_seen = 0;
+			status_error = 0;
 			strcpy(filename_tail, "status");
 			file = fopen_for_read(filename);
-			if (file) {
+			if (!file) {
+				status_error = errno ? errno : EIO;
+			} else {
+				errno = 0;
 				while (fgets(buf, sizeof(buf), file)) {
 					char *tp;
-#define SCAN_TWO(str, name, statement) \
-	if ((tp = is_prefixed_with(buf, str)) != NULL) { \
-		tp = skip_whitespace(tp); \
-		sscanf(tp, "%u", &sp->name); \
-		statement; \
-	}
-					SCAN_TWO("Uid:", ruid, continue);
-					SCAN_TWO("Gid:", rgid, break);
-#undef SCAN_TWO
+					if (!uid_seen &&
+					    (tp = is_prefixed_with(buf, "Uid:")) != NULL) {
+						tp = skip_whitespace(tp);
+						if (sscanf(tp, "%u", &sp->ruid) != 1) {
+							status_error = EPROTO;
+							break;
+						}
+						uid_seen = 1;
+						continue;
+					}
+					if (!gid_seen &&
+					    (tp = is_prefixed_with(buf, "Gid:")) != NULL) {
+						tp = skip_whitespace(tp);
+						if (sscanf(tp, "%u", &sp->rgid) != 1) {
+							status_error = EPROTO;
+							break;
+						}
+						gid_seen = 1;
+					}
+					if (uid_seen && gid_seen)
+						break;
 				}
-				fclose(file);
+				if (!status_error && ferror(file))
+					status_error = errno ? errno : EIO;
+				if (!status_error && (!uid_seen || !gid_seen))
+					status_error = EPROTO;
+				if (fclose(file) != 0 && !status_error)
+					status_error = errno ? errno : EIO;
+			}
+			if (status_error) {
+				if (procps_scan_error_is_gone(status_error))
+					continue;
+				return procps_scan_fail(sp, status_error);
 			}
 		}
 #endif /* PS_ADDITIONAL_COLUMNS */
 		if (flags & PSSCAN_EXE) {
+			struct stat sb;
+			int exe_error;
+
 			strcpy(filename_tail, "exe");
 			free(sp->exe);
+			sp->exe = NULL;
+			errno = 0;
 			sp->exe = xmalloc_readlink(filename);
+			if (!sp->exe) {
+				exe_error = errno ? errno : EIO;
+				if (exe_error == ENOENT) {
+					filename_tail[0] = '\0';
+					if (stat(filename, &sb) != 0) {
+						int stat_error = errno ? errno : EIO;
+						if (procps_scan_error_is_gone(stat_error))
+							continue;
+						return procps_scan_fail(sp, stat_error);
+					}
+					/* The task is present but has no executable image. */
+				} else if (procps_scan_error_is_gone(exe_error)) {
+					continue;
+				} else {
+					return procps_scan_fail(sp, exe_error);
+				}
+			}
 		}
 		/* Note: if /proc/PID/cmdline is empty,
 		 * code below "breaks". Therefore it must be

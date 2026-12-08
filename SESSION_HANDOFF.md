@@ -2,13 +2,13 @@
 
 ## Current repository state
 
-- Current main immediately before the BusyBox scanner-checker newline correction: `ca2eb8273ce0a0a82991e5d0ea3be0b41bffcb66`; this handoff is included in the resulting main commit (THIS COMMIT). The earlier nested-tree mistake was repaired by `b48a6a2ba828763bc6f24cb9aaa27d728dce92b7`; the root tree remains intact.
+- Current main immediately before the optional BusyBox procps metadata-reader slice: `48a04472c666028c1226a020b00462bdbb605ff2`; this handoff is included in the resulting main commit (THIS COMMIT). The earlier nested-tree mistake was repaired by `b48a6a2ba828763bc6f24cb9aaa27d728dce92b7`; the root tree remains intact.
 - Develop on main only. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it. PR #1 remains closed/unmerged; review its unique patch for target OpenSSL/API compatibility before any port.
 - No local checkout is available in this session. SCUT watchdog comm-snapshot/execve regression passed exact-head workflow #48031202133; XL2TPD ASan/UBSan PID-file policy test and static checker passed exact-head Process run #48031709923. No local shell tests, MIPS firmware builds, target runtime or physical-router validation are claimed.
 
 ## Active task
 
-Correct the source-checker's newline boundary expressions after the first production integration run. All four BusyBox host C policy tests and the PID-list source contract passed; the integration run failed only because the new checker searched for the literal two-character sequence `\\n` rather than a newline. Then verify the fail-closed scanner assertions and continue the optional per-PID status/exe/smaps audit.
+Fail closed on optional BusyBox per-PID metadata reads: parse and validate both `Uid:`/`Gid:` from `status`, propagate unexpected `exe` readlink errors, and detect `smaps` read/close errors. Permit genuinely absent `smaps`/executable-image entries only when the proc task directory still exists.
 
 Completed source slices:
 - AliyunDrive WebDAV: `c35b308288592d75de2711989f9cd02e706c9e6b`, tests through `55d6e76f88ba18c9888f1b831852658f1130bd19`.
@@ -62,6 +62,15 @@ The process scanner audit has since advanced through Redsocks and into Adbyby. T
 - Exact-head process-lifecycle inventory #48046343983 passed. MiniUPnP select/NFQUEUE/UDP, AI handoff docs and 802.1x runs #48046343788/#48046343816/#48046343859/#48046343892/#48046344060 passed. BusyBox #48046344221 is failed only at source-contract integration; process-lifecycle umbrella #48046343769, HTTPD #48046343855, USB #48046343684, NVRAM #48046343838 and XY-C1 firmware #48046343790 were in progress at last poll.
 - No local checkout/compiler or firmware artifact validation is claimed. Exact-head Actions for this checker correction pending. No L3/L4 validation.
 - Next: verify the newline-corrected scanner checker, then audit optional `PSSCAN_RUIDGID` status, exe and smaps reads.
+
+## Current BusyBox optional procps metadata failure slice
+
+- Base main: `48a04472c666028c1226a020b00462bdbb605ff2`; resulting checkpoint: THIS COMMIT.
+- Follow-up source audit found three optional fields that could still look complete after per-PID failures: `PSSCAN_RUIDGID` silently returned zero IDs on status open/read/parse failures; `PSSCAN_EXE` ignored failed `readlink` results; and `PSSCAN_SMAPS` ignored its reader return code, while `procps_read_smaps()` ignored stream read and close errors.
+- Added explicit UID/GID field-presence and numeric-parse checks, ferror/fclose propagation for status and smaps, and fail-closed handling for unexpected executable readlink errors. For smaps or exe ENOENT, the scanner verifies the proc task directory still exists: an existing task may legitimately have no address space or executable image; a vanished task is skipped; other errors abort the snapshot. ESRCH remains a disappearance race.
+- Static source-contract coverage now checks those paths alongside the UIDGID/stat/cmdline scanner fixes. Existing BusyBox and process-lifecycle workflow path filters cover the changed production source and checker; BusyBox host C policy tests remain the regression suite for the error classifier.
+- No local checkout/compiler is available. Exact-head Actions for this source commit are pending at commit creation. No L3 MIPS build or L4 router validation is claimed.
+- Next: inspect exact-head BusyBox/umbrella checks and repair any regression. If clean, continue auditing SELinux context lookup, task-directory open failures and other direct consumers of `procps_scan()`.
 
 ## Completed Redsocks slice
 
@@ -159,7 +168,7 @@ The process scanner audit has since advanced through Redsocks and into Adbyby. T
 
 ## Exact first action for the next GPT
 
-1. Inspect Actions for the live main SHA containing the corrected BusyBox source checker. Repair any further checker or production-build failure. Then handle the outstanding status/exe/smaps per-PID error classification, keeping valid kernel-thread empty cmdline behavior unchanged.
+1. Inspect all Actions attached to the live main SHA containing the optional status/exe/smaps fixes. Repair the first exact-head failure. Then audit SELinux context lookup, per-PID task-directory opens and callers' expectations of nullable `procps_scan()` results; do not claim target firmware or router verification without evidence.
 
 ## Mandatory handoff checkpoint
 
