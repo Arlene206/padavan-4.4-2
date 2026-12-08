@@ -6689,7 +6689,7 @@ jobs:
           assert "stop_status = kill_services(svcs_ppp, 6, 1);" in stop_wan
           wan_daemon_kill = stop_wan.index("operation_status = kill_services(svcs_wan, 3, 1);")
           wan_daemon_gate = stop_wan.index("if (operation_status != 0)", wan_daemon_kill)
-          wan_daemon_errno = stop_wan.index("stop_errno = wan_teardown_first_error(", wan_daemon_gate)
+          wan_daemon_errno = stop_wan.index("stop_errno = wan_teardown_first_error_errno(", wan_daemon_gate)
           wan_daemon_failure = stop_wan.index("stop_status = -1;", wan_daemon_gate)
           wan_daemon_abort = stop_wan.index("goto abort_resume_detect;", wan_daemon_gate)
           assert wan_daemon_kill < wan_daemon_gate < wan_daemon_errno < wan_daemon_failure < wan_daemon_abort
