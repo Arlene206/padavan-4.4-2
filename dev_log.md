@@ -1,3 +1,11 @@
+## 2026-12-07 — Update MTD restore contract for pinned tar paths
+
+- USB/MTD failure-injection run #47953250707 exposed a cross-module static contract still requiring the removed `bb_archive_path_has_unsafe_component` lstat helper. This is not an MTD runtime failure: all preceding MTD close, geometry, JFFS2, dump, unlock, and destructive-ioctl regressions passed; the checker failed when its archive guard assertion referenced the superseded API.
+- Updated `scripts/check_mtd_storage_save.py` to require component-wise no-follow directory opens, anchored create/unlink/hardlink operations, and the new deterministic parent-swap and missing-parent unit tests. No MTD production code changed.
+- Parent main: `0847e38a51b15fae4dace6fd01e7148ae04583af`.
+
+---
+
 ## 2026-12-07 — Fix compiler-clean declarations in tar race test
 
 - The exact-head tar Action #47953015417 now passes the production source-contract checker and reached the ASan/UBSan safe-extraction unit compile. It failed only because the new deterministic test used `rename()` without including `<stdio.h>` and retained one unused local `struct stat`, with `-Werror` enabled.

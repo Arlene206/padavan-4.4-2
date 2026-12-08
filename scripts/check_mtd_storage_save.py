@@ -660,20 +660,31 @@ assert xy_workflow.count('      - "trunk/user/mtd_write/src/mtd_io_retry_policy.
 assert xy_workflow.count('      - "trunk/user/mtd_write/src/mtd_parse_size_policy.h"') == 1
 assert xy_workflow.count('      - "trunk/user/mtd_write/src/mtd_io_retry_policy.h"') == 1
 
-# Exercise the already-present restore transaction and BusyBox archive path guard.
-# Keep these tests on both push and PR path filters so archive changes cannot
-# bypass the MTD restore safety gate.
+# Exercise the existing MTD restore transaction and descriptor-pinned
+# BusyBox archive extraction guard. Keep these tests on both push and PR path
+# filters so archive changes cannot bypass the MTD restore safety gate.
 assert "BUSYBOX_BIN" in restore_test
 assert "symlink" in restore_test.lower()
-assert "bb_archive_path_has_unsafe_component" in archive_path_header
-assert "bb_archive_path_has_unsafe_component(file_header->name," in archive_extract_source
+assert "bb_archive_open_parent_dir" in archive_path_header
+assert "openat(dir_fd, component" in archive_path_header
+assert "O_NOFOLLOW | O_CLOEXEC" in archive_path_header
+assert "mkdirat(dir_fd, component, 0777)" in archive_path_header
+assert "bb_archive_open_parent_dir(file_header->name," in archive_extract_source
+assert "bb_archive_open_parent_dir(file_header->link_target, 0," in archive_extract_source
+assert "bb_archive_unlink_old_entry_at(parent_fd, member_leaf)" in archive_extract_source
+assert "linkat(link_parent_fd, link_leaf," in archive_extract_source
+assert "bb_archive_path_has_unsafe_component" not in archive_extract_source
 assert "bb_archive_symlink_target_is_valid(file_header->link_target)" in archive_extract_source
-assert "bb_archive_path_has_unsafe_component(file_header->link_target, 0)" in archive_extract_source
 for token in (
-    '"escape/passwd"',
-    '"../etc/passwd"',
-    '"safe/../etc/passwd"',
-    "test_overwrite_unlinks_symlink_without_following_target()",
+    '"parent-link/child"',
+    '"../outside"',
+    '"/etc/passwd"',
+    '"leaf/.."',
+    "test_parent_fd_pins_directory_after_symlink_swap()",
+    "test_parent_open_rejects_symlink_and_non_directory_components()",
+    "test_missing_parent_directories_are_created_safely()",
+    "test_unlink_symlink_without_following_target()",
+    "test_unlink_hardlink_without_changing_shared_inode()",
     "assert(rmdir(temp_root) == 0)",
 ):
     assert token in archive_path_test, "archive path regression misses " + token
