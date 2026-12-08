@@ -1,3 +1,10 @@
+## 2026-12-08 — Harden wpa_supplicant daemon PID-file publication and cleanup
+
+- Production source base: main `72ae2d7562b00eeb14e040d39c6a99c557feb7b8`; source commit `909d2cf804a0578a199fb88143a72d220c91f8c7`; workflow include-path correction `54f9e348e3e679018d2da26d77c591bfd2e722a5`; checker whitespace correction `6afdf4109cdf3b31679f4c5a91db05b9693bdbe2`.
+- Replaced unsafe PID-file truncation/unconditional unlink in both wpa_supplicant Unix and internal OS backends. Shared helper atomically publishes the legacy PID-only record, rejects symlink/hardlink and unsafe paths, validates writes/close, pins the resulting inode, and removes it only if teardown still sees the exact same inode. Existing owned regular PID files migrate to mode 0644.
+- Regression covers atomic publication, legacy mode migration, symlink/hardlink refusal, non-daemon cleanup, replacement preservation, unsafe parent and invalid arguments. Dedicated CI initially failed twice: first compile lacked the helper include path; after that correction the compile/runtime test passed but the static checker required whitespace-normalized matching. Both issues were fixed in separate atomic test commits.
+- Final exact-head wpa workflow #48105036365 PASS (GNU89 ASan/UBSan runtime and source checker); HTTPD #48105036550 PASS; production-source process inventory #48104318764 PASS (artifact #16188050884); AI handoff #48104318771 PASS; workflow guard #48104318964 PASS; NVRAM #48104318833 PASS. Local GNU89 -Wall -Wextra -Werror ASan/UBSan regression PASS. Full cross-toolchain package build NOT RUN; no L3/L4 claim.
+
 ## 2026-12-08 — Restore required active-task handoff heading
 
 - Base main: `e9bc88ba254f06bade79d91a4df9d78bec9a8e56`; resulting atomic documentation commit: THIS COMMIT.
