@@ -1,3 +1,13 @@
+## 2026-12-08 — Reject non-literal and non-unicast WAN DNS inputs
+
+- Base main: `f87cf10e2ecb6688cc1fe933a38381296c7e6d03`; the preceding inline DHCP checker repair SHA `f87cf10e2ecb6688cc1fe933a38381296c7e6d03` had no push runs visible in the first exact-head poll.
+- Confirmed a legacy IPv4 validation gap: shared `is_valid_ipv4()` delegates to `inet_aton()` and accepts shorthand/octal/hex spellings (for example `127.1`, `0x7f000001`, and `010.0.0.1`). WAN resolver generation and MAN DNS host-route add/delete used that permissive predicate directly on static/VPN/WAN DNS tokens.
+- Added `wan_resolver_ipv4_nameserver_is_usable()` using the existing strict `inet_pton` + usable-unicast endpoint policy. All three resolver upstream sources and both MAN DNS route loops now reject aliases, loopback, multicast, reserved and broadcast space while preserving RFC1918 and link-local unicast DNS servers.
+- Extended the resolver GNU89 regression with canonical/private/link-local positives and shorthand/octal/hex/loopback/non-unicast negatives; extended `check_wan_dns_read_status.py` to assert all five production consumers use the strict policy. Local compiler unavailable; exact-SHA Actions pending.
+- Firmware L3 and physical-router L4 NOT VERIFIED for this production slice.
+
+---
+
 ## 2026-12-08 — Correct IPTV DHCP option-validation ordering contract
 
 - Base main: `488cde6d46db5e05fd03bd8e4fca93f66e9fe088`; preceding checker-only fix: `488cde6d46db5e05fd03bd8e4fca93f66e9fe088`.

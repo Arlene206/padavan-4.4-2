@@ -21,9 +21,9 @@
 - XY-C1 #47996995577 completed host validation, but Build XY-C1, TRX verification and artifact upload were SKIPPED by the firmware-input detector. Therefore L3 for production baseline `cbb7998...` remains NOT VERIFIED. No physical-router test was performed; L4 remains NOT VERIFIED.
 
 ### First actions for the next session
-1. Check exact-main push Actions for the IPTV route-order checker correction. On `488cde6d46db5e05fd03bd8e4fca93f66e9fe088`, WAN DHCP callback #47997575192 passed prior DHCP/LAN regressions and earlier source checks, then failed at embedded checker line 583 because it expected option-33 `routes` to be read before RFC3442 option 121. Production code intentionally validates option 121 first, then option 249, then reads legacy option 33; the checker has been corrected to assert this actual order.
-2. After the corrected WAN DHCP workflow passes on its exact resulting SHA, continue the distinct caller-backed IPv4 validation audit in an unreviewed WAN/LAN input path. Do not repeat completed LAN classless-route functionality or existing DHCP option parser/precedence coverage.
-3. For any confirmed gap, trace callers and side effects, add a focused GNU89 regression and semantic source contract, then inspect exact-SHA Actions and firmware L3. MIPS/firmware L3 and physical-router L4 remain NOT VERIFIED for the current production baseline.
+1. Check exact-main push Actions for this WAN DNS IPv4 validation slice, especially `WAN route operation status regression` (which runs `check_wan_dns_read_status.py` and the resolver GNU89 test), `WAN DHCP callback state stability regression`, and the firmware detector outcome.
+2. Exact-main WAN DHCP inline-contract repair commit `f87cf10e2ecb6688cc1fe933a38381296c7e6d03` had no push runs returned at the first poll. Check whether GitHub Actions has now exposed its runs; no-run/host-only is not PASS.
+3. Continue the separate caller-backed IPv4 validation review only after exact-source checks. The completed LAN classless-route feature and option-121/249 precedence are not open tasks. Current firmware L3 and physical-router L4 remain NOT VERIFIED.
 
 ## Current repository state
 - Main HEAD at this handoff: `cbb7998b6ed813772e51cc1fc1732225baf9a2af`.
