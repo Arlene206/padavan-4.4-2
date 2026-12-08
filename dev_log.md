@@ -1,3 +1,11 @@
+## 2026-12-08 — Match PoPToP checker to quoted signal-policy test path
+
+- Parent main: ec4174d7f55b156f54436f230d916374fafbdead. PoPToP run #48179942413 passed the signal-pipe select/FD_SETSIZE sanitizer regression, then failed static source contract because the checker required the basename to appear as a separately quoted token.
+- The runner correctly compiles `"$SCRIPT_DIR/pptpd_sigpipe_policy_test.c"`; changed the checker to assert that exact quoted source path. Kept the separate assertion that the resulting binary `"$TMP_DIR/pptpd-sigpipe-policy"` is executed.
+- No production or test code changed. Exact-head Actions pending.
+
+---
+
 ## 2026-12-08 — Match Firefly ID3 configure test to dependent-library argument
 
 - Parent main: a28c214a50488609d97d377bffc804c1cdd812e3. XY-C1 run #48179942492 failed the static Firefly configure guard before Build because the test loop expected four AC_CHECK_LIB arguments for every dependency.

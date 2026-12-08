@@ -117,8 +117,8 @@ for marker in ("test_success_preserves_errno", "test_full_pipe_is_reported_witho
                "test_short_write_fails_closed", "test_eintr_retries",
                "test_termination_pending_wins_over_queued_child_event"):
     require(marker in sigpipe_test, f"SIGPIPE regression missing {marker}")
-require('"pptpd_sigpipe_policy_test.c"' in test_runner,
-        "SIGPIPE policy test is not compiled by the host runner")
+require('"$SCRIPT_DIR/pptpd_sigpipe_policy_test.c"' in test_runner,
+        "SIGPIPE policy test source is not compiled by the host runner")
 require('"$TMP_DIR/pptpd-sigpipe-policy"' in test_runner,
         "SIGPIPE policy test is not executed by the host runner")
 
