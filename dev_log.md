@@ -1,3 +1,11 @@
+## 2026-12-08 — Update PID-reuse signal-gate read accounting
+
+- Exact AliyunDrive lifecycle #48009793211 on `7658fb943a618e63d72d58b6ed3f368acd5d4901` passed the new full-scan PID-generation and multi-process UID race regressions, but reached an existing signal-gate regression whose fixture still expected six `/proc/PID/stat` reads.
+- The new procfs-only final pass adds two bounded generation observations before the existing pidof-snapshot reconciliation, so the fixture must observe eight reads. The assertion still requires zero targeted or unexpected signals when the PID generation changes.
+- Test-only correction; no production source changed. The exact-head lifecycle suite is rerun by this commit. QEMU binary CLI passed on the preceding exact source; AI handoff and Process inventory passed on `7658fb9`.
+
+---
+
 ## 2026-12-08 — Correct completed procfs snapshot read count
 
 - The first test-only correction changed the baseline false-negative procfs fixture from three to four `stat` reads, but the new final snapshot deliberately reads starttime both before and after its UID/executable bracket. The completed stable-candidate path therefore performs five total reads.

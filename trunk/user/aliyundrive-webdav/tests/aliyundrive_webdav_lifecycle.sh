@@ -1158,7 +1158,7 @@ if ald_signal_validated_processes TERM; then
   echo "FAIL: PID reuse was not rejected after full inventory reconciliation" >&2
   exit 1
 fi
-[ "$(command cat "$TEST_PROC_STAT_READS_FILE")" -eq 6 ] &&
+[ "$(command cat "$TEST_PROC_STAT_READS_FILE")" -eq 8 ] &&
 [ "$TEST_TARGETED_SIGNAL_COUNT" -eq 0 ] &&
 [ "$TEST_UNEXPECTED_SIGNAL_COUNT" -eq 0 ] || {
   echo "FAIL: PID-reused process received a signal or generation was not rechecked" >&2
