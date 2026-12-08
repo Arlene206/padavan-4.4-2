@@ -51,6 +51,14 @@ def is_non_firmware_input(path: str) -> bool:
     )
 
 
+def has_firefly_package_changes(paths: list[str]) -> bool:
+    """Whether production inputs in the optional Firefly package changed."""
+    return any(
+        path.startswith("trunk/user/firefly/") and not is_non_firmware_input(path)
+        for path in paths
+    )
+
+
 def run_git(args: list[str]) -> subprocess.CompletedProcess[str]:
     """Run one bounded Git operation; failures become a nonzero result."""
     command = ["git", *args]
@@ -116,8 +124,12 @@ def main() -> None:
     output_path = os.environ.get("GITHUB_OUTPUT")
     if not output_path:
         raise SystemExit("GITHUB_OUTPUT is required")
+    firefly_changed = changed and (
+        not paths or has_firefly_package_changes(paths)
+    )
     with open(output_path, "a", encoding="utf-8") as output:
         output.write(f"changed={'true' if changed else 'false'}\n")
+        output.write(f"firefly_changed={'true' if firefly_changed else 'false'}\n")
     print(f"Firmware production inputs changed: {changed} ({reason})")
     for path in paths:
         print(f"  {path}")

@@ -1,3 +1,11 @@
+## 2026-12-08 — Wire Firefly package into XY-C1 target validation
+
+- Main parent: 6a80c413d25ecaf64d4dc796bebd5d79433490ae. The Firefly PID-file rollback at 07380aff6b20b96b2f3898f1ea713d61aca18a35 passed exact-head Firefly workflow #48147004539, including all GNU89/ASan/UBSan policy executables and PID-file source-integration checks.
+- The XY-C1 workflow omitted the optional Firefly package from its path filter. The default XY-C1 template also sets CONFIG_FIRMWARE_INCLUDE_FIREFLY=n, so simply adding the path would still skip compiling the package.
+- Added the Firefly production path to the firmware trigger, emitted a firefly_changed output from the complete Git-tree detector, and temporarily enables the optional package for Firefly production-source changes only. An EXIT trap restores the tracked template, and the step summary distinguishes this validation configuration.
+- Added regression coverage for conditional package selection, Firefly production/test path classification and the temporary target-config override. Exact-head Actions are pending. No L3 claim is made until a Firefly production-source push completes the enabled MIPS build, TRX verification and artifact upload.
+
+---
 ## 2026-12-08 — Preserve earlier PID 1 alarms when scheduling Optware polling
 
 - Parent: `07380aff6b20b96b2f3898f1ea713d61aca18a35`. The Optware result-pipe FD_CLOEXEC integration at `ca0b6c900e255a2f0360a99e18cfa40831a04319` passed storage-hotplug workflow #48145637730. A nearby review found `start_rwfs_optware()` called `alarm(5)` unconditionally. SIGALRM is shared by PID 1 deferred work; the read-retry scheduler explicitly preserves a shorter existing deadline, but the Optware call could replace one with five seconds and delay unrelated pending work.
@@ -7,7 +15,7 @@
 
 ---
 
-## 2026-12-09 — Roll back failed Firefly PID-file publication
+## 2026-12-08 — Roll back failed Firefly PID-file publication
 
 - Main parent: ca0b6c900e255a2f0360a99e18cfa40831a04319. The preceding Optware result-pipe close-on-exec change is commit ca0b6c900e255a2f0360a99e18cfa40831a04319; its host checks passed and exact-head XY-C1 #48145638077 was still running when this slice began.
 - Source review found that Firefly os_init() could leave a truncated or partial PID file after PID formatting, write, or close failure. A failed privilege drop also left a valid-looking PID path although main exits and the daemon never completes startup.

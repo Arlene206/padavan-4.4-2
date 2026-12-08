@@ -191,7 +191,9 @@ firefly_pidfile_fd_is_safe(int fd, uid_t expected_owner)
     return firefly_pidfile_fd_is_safe_with_stat(fd, expected_owner, &status);
 }
 
-/* Remove only the exact regular, singly-linked inode opened at startup. */
+/* The descriptor snapshot survives close and daemonization. A PID path may
+ * have been atomically replaced while the descriptor still references the
+ * original inode, so rollback must compare identity before unlinking. */
 static inline int
 firefly_pidfile_unlink_if_same(const char *path,
                                const struct stat *opened_status)

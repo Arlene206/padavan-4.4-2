@@ -27,6 +27,7 @@ on:
       - "trunk/user/frp/frp_script.sh"
       - "trunk/user/frp/frp_download.sh"
       - "trunk/user/poptop/**"
+      - "trunk/user/firefly/**"
       - "scripts/check_poptop_control_select.py"
       - ".github/workflows/poptop-control-select.yml"
       - "trunk/user/redsocks/**"
@@ -1401,8 +1402,129 @@ jobs:
         run: python3 scripts/check_xy_c1_firmware_inputs.py
       - name: Build XY-C1
         if: steps.firmware_inputs.outputs.changed == 'true'
+        env:
+          FIREFLY_CHANGED: ${{ steps.firmware_inputs.outputs.firefly_changed }}
+        run: |
+          set -eu
+          if [ "$FIREFLY_CHANGED" = "true" ]; then
+            template=trunk/configs/templates/XY-C1.config
+            backup="$(mktemp)"
+            cp "$template" "$backup"
+            restore_template() {
+              if ! cp "$backup" "$template"; then
+                echo "ERROR: failed to restore XY-C1 template" >&2
+                return 1
+              fi
+              rm -f "$backup"
+            }
+            trap restore_template EXIT
+            if ! grep -q '^CONFIG_FIRMWARE_INCLUDE_FIREFLY=y
+      - name: Verify TRX output
+        if: steps.firmware_inputs.outputs.changed == 'true'
         run: |
           set -e
+          shopt -s nullglob
+          images=(trunk/images/*.trx)
+          if [ "${#images[@]}" -eq 0 ]; then
+            echo "ERROR: XY-C1 build produced no .trx image."
+            find trunk/images -maxdepth 1 -type f -print 2>/dev/null || true
+            exit 1
+          fi
+          for image in "${images[@]}"; do
+            test -s "$image"
+            ls -lh "$image"
+            file "$image"
+          done
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.firmware_inputs.outputs.changed == 'true'
+        with:
+          name: XY-C1-firmware-${{ github.sha }}
+          path: trunk/images/*.trx
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Report host-only validation
+        if: steps.firmware_inputs.outputs.changed == 'false'
+        run: |
+          {
+            echo "Host regressions passed; no firmware production input changed."
+            echo "XY-C1 cross-build, TRX verification and artifact upload were intentionally skipped."
+          } >> "$GITHUB_STEP_SUMMARY"
+ "$template"; then
+              grep -q '^CONFIG_FIRMWARE_INCLUDE_FIREFLY=n
+      - name: Verify TRX output
+        if: steps.firmware_inputs.outputs.changed == 'true'
+        run: |
+          set -e
+          shopt -s nullglob
+          images=(trunk/images/*.trx)
+          if [ "${#images[@]}" -eq 0 ]; then
+            echo "ERROR: XY-C1 build produced no .trx image."
+            find trunk/images -maxdepth 1 -type f -print 2>/dev/null || true
+            exit 1
+          fi
+          for image in "${images[@]}"; do
+            test -s "$image"
+            ls -lh "$image"
+            file "$image"
+          done
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.firmware_inputs.outputs.changed == 'true'
+        with:
+          name: XY-C1-firmware-${{ github.sha }}
+          path: trunk/images/*.trx
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Report host-only validation
+        if: steps.firmware_inputs.outputs.changed == 'false'
+        run: |
+          {
+            echo "Host regressions passed; no firmware production input changed."
+            echo "XY-C1 cross-build, TRX verification and artifact upload were intentionally skipped."
+          } >> "$GITHUB_STEP_SUMMARY"
+ "$template"
+              sed -i 's/^CONFIG_FIRMWARE_INCLUDE_FIREFLY=n$/CONFIG_FIRMWARE_INCLUDE_FIREFLY=y/' "$template"
+            fi
+            grep -q '^CONFIG_FIRMWARE_INCLUDE_FIREFLY=y
+      - name: Verify TRX output
+        if: steps.firmware_inputs.outputs.changed == 'true'
+        run: |
+          set -e
+          shopt -s nullglob
+          images=(trunk/images/*.trx)
+          if [ "${#images[@]}" -eq 0 ]; then
+            echo "ERROR: XY-C1 build produced no .trx image."
+            find trunk/images -maxdepth 1 -type f -print 2>/dev/null || true
+            exit 1
+          fi
+          for image in "${images[@]}"; do
+            test -s "$image"
+            ls -lh "$image"
+            file "$image"
+          done
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.firmware_inputs.outputs.changed == 'true'
+        with:
+          name: XY-C1-firmware-${{ github.sha }}
+          path: trunk/images/*.trx
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Report host-only validation
+        if: steps.firmware_inputs.outputs.changed == 'false'
+        run: |
+          {
+            echo "Host regressions passed; no firmware production input changed."
+            echo "XY-C1 cross-build, TRX verification and artifact upload were intentionally skipped."
+          } >> "$GITHUB_STEP_SUMMARY"
+ "$template"
+            echo "Firefly source changed: enabling the optional package for this temporary validation build."
+            echo "Firefly was enabled only in this temporary CI configuration." >> "$GITHUB_STEP_SUMMARY"
+          fi
           make XY-C1 TOOLCHAIN=mipsel-linux-musl
 
       - name: Verify TRX output

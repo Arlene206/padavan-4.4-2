@@ -9,7 +9,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
-from check_xy_c1_firmware_inputs import decide_firmware_build, is_non_firmware_input  # noqa: E402
+from check_xy_c1_firmware_inputs import (  # noqa: E402
+    decide_firmware_build,
+    has_firefly_package_changes,
+    is_non_firmware_input,
+)
 
 BEFORE = "1" * 40
 AFTER = "2" * 40
@@ -832,6 +836,33 @@ class FirmwareInputPathTests(unittest.TestCase):
         self.assertTrue(is_non_firmware_input(
             "trunk/user/xl2tpd/src/tests/xl2tpd_pidfile_policy.c"
         ))
+
+    def test_firefly_optional_package_sources_trigger_xy_c1_firmware_build(self):
+        workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
+        trigger = '      - "trunk/user/firefly/**"'
+        self.assertEqual(workflow.count(trigger), 1)
+
+        user_make = (ROOT / "trunk/user/Makefile").read_text()
+        package_make = (ROOT / "trunk/user/firefly/Makefile").read_text()
+        template = (ROOT / "trunk/configs/templates/XY-C1.config").read_text()
+        self.assertIn("dir_$(CONFIG_FIRMWARE_INCLUDE_FIREFLY)", user_make)
+        self.assertIn("SRC_NAME=mt-daapd-svn", package_make)
+        self.assertIn("CONFIG_FIRMWARE_INCLUDE_FIREFLY=n", template)
+
+        source_path = "trunk/user/firefly/mt-daapd-svn/src/os-unix.c"
+        test_path = "trunk/user/firefly/mt-daapd-svn/src/tests/firefly_pidfile_policy.c"
+        self.assertFalse(is_non_firmware_input(source_path))
+        self.assertTrue(is_non_firmware_input(test_path))
+        self.assertTrue(has_firefly_package_changes([source_path]))
+        self.assertFalse(has_firefly_package_changes([test_path]))
+
+        self.assertIn(
+            "FIREFLY_CHANGED: ${{ steps.firmware_inputs.outputs.firefly_changed }}",
+            workflow,
+        )
+        self.assertIn("CONFIG_FIRMWARE_INCLUDE_FIREFLY=y", workflow)
+        self.assertIn("trap restore_template EXIT", workflow)
+        self.assertIn("Firefly was enabled only in this temporary CI configuration.", workflow)
 
     def test_vsftpd_production_sources_trigger_xy_c1_firmware_build(self):
         workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()

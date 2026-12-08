@@ -2,26 +2,26 @@
 
 ## Current repository state
 
-- Live main before this slice: `07380aff6b20b96b2f3898f1ea713d61aca18a35`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
-- Firefly PID-file startup rollback at `07380aff6b20b96b2f3898f1ea713d61aca18a35`: Firefly configuration credential/INI safety workflow #48147004539 PASS; process inventory #48147004531 and AI handoff #48147004529 PASS. NVRAM audit #48147004525 was still running at last poll.
-- Optware result-pipe FD leak fix at `ca0b6c900e255a2f0360a99e18cfa40831a04319`: production uses `storage_optware_configure_result_pipe()` so both pipe ends are close-on-exec; storage-hotplug #48145637730 PASS, process inventory #48145638284 PASS, lifecycle umbrella #48145638100 PASS, NVRAM #48145637591 PASS and AI docs #48145637426 PASS. Its exact XY-C1 run #48145638077 was still in Build; TRX/artifact pending.
-- LPRng SIGUSR2 PID snapshot source change at `d642b5543583a1aef2fce0f71b25e0dcc5dfa0dd`: LPRng #48143147547 PASS on checker/docs descendant `37c373eaed3895ba5ba0a5a580cab7a69caf23d4`. Exact XY-C1 #48142782056 on firmware-source SHA d642 PASS (Build, TRX verification, artifact upload; artifact ID `16205509215`, 12,972,770 bytes).
-- Prior LPRng worker-child fallback at `8e94a60aaf6874b61c7d3aedee0f71de0f17f286`: LPRng #48141152499 PASS on checker-only descendant `70b20ff26be510aed9dff61bf14fc9e2611ea01b`; XY-C1 #48140742177 Build/TRX/artifact PASS on exact source SHA 8e94.
-- Process inventory artifact is a lexical source report, not proof of runtime race-freedom. Physical-router L4 remains NOT VERIFIED.
+- Main before this CI-wiring slice: 6a80c413d25ecaf64d4dc796bebd5d79433490ae. Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; do not modify it.
+- Firefly PID-file startup rollback commit 07380aff6b20b96b2f3898f1ea713d61aca18a35 passed exact-head Firefly workflow #48147004539. All GNU89/ASan/UBSan policy executables and the Firefly signal/source contract steps passed.
+- The Firefly source commit did not trigger XY-C1 because its production path was absent from the workflow filter. The default XY-C1 template also disables Firefly. This slice adds the path and a temporary option override so future Firefly production changes compile the optional package in the target build.
+- The preceding Optware changes are ca0b6c900e255a2f0360a99e18cfa40831a04319 (close the PID 1 result pipe on exec) and 6a80c413d25ecaf64d4dc796bebd5d79433490ae (preserve earlier PID 1 alarm deadlines). The ca0 XY-C1 run #48145638077 completed PASS. For 6a, XY-C1 #48147503042 and several independent host checks were still running at last poll.
+- LPRng SIGUSR2 PID-snapshot source change d642b5543583a1aef2fce0f71b25e0dcc5dfa0dd: exact LPRng #48143147547 PASS on checker-corrected descendant 37c373eaed3895ba5ba0a5a580cab7a69caf23d4. Exact XY-C1 Build/TRX/artifact #48142782056 PASS on source SHA d642; artifact ID 16205509215. L3 applies only to that SHA.
+- Physical-router L4 remains NOT VERIFIED.
 
-## Active task — Verify Optware shared-alarm deadline preservation
+## Active task — Verify Firefly-enabled XY-C1 target build wiring
 
-- `start_rwfs_optware()` now uses `rwfs_optware_schedule_result_poll()`; the wrapper preserves an earlier outstanding PID 1 `SIGALRM` deadline while adding the five-second result-channel fallback poll.
-- `storage_optware_preserve_earlier_alarm()` has a GNU89 regression for absent, earlier, equal, later and zero-delay cases. Both storage-hotplug source audits require the wrapper and policy use.
-- Verify exact-head storage-hotplug compile/run/static checks, process inventory/umbrella, AI handoff, and XY-C1 Build/TRX/artifact on one SHA.
+- Base main: 6a80c413d25ecaf64d4dc796bebd5d79433490ae; resulting checkpoint: THIS COMMIT.
+- The XY-C1 workflow now watches trunk/user/firefly/**. The input detector emits firefly_changed for Firefly production paths; its build step temporarily sets CONFIG_FIRMWARE_INCLUDE_FIREFLY=y, runs the normal XY-C1 target build and restores the tracked template with an EXIT trap. Its step summary identifies the optional-package validation configuration.
+- The default XY-C1 template remains unchanged. This wiring commit triggers a normal XY-C1 run; a subsequent Firefly production-source change is required to exercise the conditional package build on an exact SHA.
+- Next: inspect exact-head XY-C1, detector, process inventory and Firefly host workflows. Then continue source review; use a confirmed Firefly production change to verify the new target path, rather than claiming L3 from a host-only run.
 
 ## Verification boundary
 
-- ca0b6 FD_CLOEXEC integration: storage-hotplug #48145637730 and associated inventory/NVRAM/umbrella/AI checks PASS. XY-C1 #48145638077 remains in Build at last poll; no firmware claim yet.
-- LPRng signal-safe PID fix: LPRng #48143147547 PASS on 37c; full XY-C1 Build/TRX/artifact PASS on firmware-source SHA d642.
-- Firefly commit 07380: Firefly regression, process inventory and AI docs PASS; NVRAM audit pending.
-- This alarm-deadline slice has no test or firmware result until exact-head Actions complete. Physical-router L4 NOT VERIFIED.
-
+- Firefly PID-file rollback 07380aff6b20b96b2f3898f1ea713d61aca18a35: exact Firefly host workflow #48147004539 PASS. No MIPS Firefly package build yet.
+- Optware result-pipe and alarm slices ca0b6c9 / 6a80c41: ca0 host checks PASS and XY-C1 #48145638077 PASS; 6a exact-head XY-C1 #48147503042 still pending at last poll.
+- LPRng signal-safe PID mirror: exact LPRng #48143147547 PASS; firmware Build/TRX/artifact #48142782056 PASS on source SHA d642.
+- L4 NOT VERIFIED.
 ## Current BusyBox pkill generation-fence checker correction
 
 - Base main: `e021038b9b8281c49051195c0b8b4f0dbd1fb962`; resulting checkpoint: THIS COMMIT.
