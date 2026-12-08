@@ -1,3 +1,14 @@
+## 2026-12-08 — Stage mdev notifications and fence PID generations
+
+- Base main: `62c5812a06de2d8bb0f69b615f86f6ee995719da`; resulting commit: THIS COMMIT.
+- The prior `mdev::signal_mdevs()` sent SIGCHLD inside its `procps_scan()` loop. If a late /proc entry was unreadable, it returned failure only after already signalling earlier peers. It also ignored kill errors and did not protect against PID reuse.
+- Promoted the bounded, PID-bound `/proc/PID/stat` start_time reader and generation comparator from pgrep into shared libbb procps code. pgrep now uses the same exported helper.
+- mdev stages matching (PID,start_time) candidates, refuses to signal if the procfs enumeration ends with errno, revalidates each PID generation immediately before SIGCHLD, skips a vanished/reused target (ENOENT/ESRCH/EAGAIN), and propagates unexpected identity/kill errors.
+- Updated the PID-list source checker for the shared helper and mdev scan→stage→EOF-check→revalidate→signal ordering. Existing workflow filters cover all touched paths on push and pull_request. No local compilation; exact-head Actions pending. No MIPS/router validation claimed.
+- Next: inspect exact-head Actions, then inspect other process-control applets for partial-scan side effects.
+
+---
+
 ## 2026-12-08 — Guard nullable procfs iterator teardown
 
 - Base main: `091f08f2477d5aa061da57b450da0b0b8084955d`; resulting commit: THIS COMMIT.

@@ -2,13 +2,13 @@
 
 ## Current repository state
 
-- Current main immediately before the nullable iterator teardown guard: `091f08f2477d5aa061da57b450da0b0b8084955d`; this handoff is included in the resulting main commit (THIS COMMIT). The earlier nested-tree mistake was repaired by `b48a6a2ba828763bc6f24cb9aaa27d728dce92b7`; the root tree remains intact.
+- Current main immediately before this mdev notification snapshot slice: `62c5812a06de2d8bb0f69b615f86f6ee995719da`; this handoff is included in the resulting main commit (THIS COMMIT). The earlier nested-tree mistake was repaired by `b48a6a2ba828763bc6f24cb9aaa27d728dce92b7`; the root tree remains intact.
 - Develop on main only. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it. PR #1 remains closed/unmerged; review its unique patch for target OpenSSL/API compatibility before any port.
 - No local checkout is available in this session. SCUT watchdog comm-snapshot/execve regression passed exact-head workflow #48031202133; XL2TPD ASan/UBSan PID-file policy test and static checker passed exact-head Process run #48031709923. No local shell tests, MIPS firmware builds, target runtime or physical-router validation are claimed.
 
 ## Active task
 
-Make `free_procps_scan()` tolerate an already-closed root iterator. The new root-EOF close check nulls `sp->dir` before shared teardown; without a NULL guard, the cleanup path would call `closedir(NULL)`. Keep task-directory teardown guarded as before.
+Make BusyBox `mdev` notifications transactional with respect to process enumeration: collect all matching peer PIDs and start_time values first, abort without signalling when the procfs snapshot is incomplete, then revalidate each PID generation immediately before sending SIGCHLD. Report unexpected identity or kill failures while tolerating normal PID/exec races.
 
 Completed source slices:
 - AliyunDrive WebDAV: `c35b308288592d75de2711989f9cd02e706c9e6b`, tests through `55d6e76f88ba18c9888f1b831852658f1130bd19`.
@@ -143,6 +143,16 @@ The process scanner audit has since advanced through Redsocks and into Adbyby. T
 - No local compile, target MIPS build or router verification claimed.
 - Next: inspect exact-head workflows and ensure close-error paths compile under all thread/feature configurations.
 
+## Current BusyBox mdev notification generation-fence slice
+
+- Base main: `62c5812a06de2d8bb0f69b615f86f6ee995719da`; resulting main checkpoint: THIS COMMIT.
+- Exact-head SHA `62c5812a...`: BusyBox host regression #48049411810 PASS; process-lifecycle inventory #48049411920 PASS; full process inventory/lifecycle umbrella #48049411703 PASS; USB #48049411764 PASS; NVRAM #48049411892 PASS; AI docs #48049411832 PASS; HTTPD #48049411967 PASS; MiniUPnP UDP/NFQUEUE/select #48049411874/#48049411895/#48049411831 PASS; 802.1x #48049411761 PASS. XY-C1 firmware validation #48049411840 remained IN_PROGRESS at the last poll; no final firmware/build result is claimed.
+- Direct consumer audit found `mdev::signal_mdevs()` sent SIGCHLD while still enumerating `/proc`. A later scanner error caused failure to be returned after earlier peer processes had already been signalled. The code also ignored kill errors and did not fence PID reuse.
+- This slice moves bounded, PID-bound `/proc/PID/stat` start_time reads into shared libbb procps code so pgrep/pkill and mdev use one implementation. mdev stages (PID,start_time) candidates, refuses to signal on an incomplete procfs snapshot, revalidates each captured generation immediately before SIGCHLD, skips only vanished/replaced tasks (ENOENT/ESRCH/EAGAIN), and reports unexpected identity/kill failures.
+- Updated the PID-list source contract. Existing BusyBox workflow path filters cover `procps.c`, `libbb.h`, `pgrep.c`, `mdev.c` and the checker on push and pull_request.
+- No local checkout/compiler. No L3 MIPS build or L4 router validation claimed. Exact-head Actions for this mdev slice pending.
+- Next: inspect exact-head BusyBox and process-lifecycle Actions; if green, audit other applet process-side effects performed before a process scan is known to be complete.
+
 ## Completed Redsocks slice
 
 - `trunk/user/redsocks/redsocks.sh` previously published each validated PID/start_time immediately, so later pidof/procfs candidate inspection could recycle an earlier PID after its first check. Both pidof-success and procfs-fallback paths now stage candidate pairs and share a complete second identity pass before publishing.
@@ -239,7 +249,7 @@ The process scanner audit has since advanced through Redsocks and into Adbyby. T
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head process-lifecycle and XY-C1 results for the iterator close change and NULL guard. Verify BusyBox source checker/host workflow was triggered; fix any build or test failure before advancing to another procfs reader.
+1. Inspect all Actions attached to the live main SHA containing the shared PID-generation helper and mdev transactional notification change. Repair exact-head regressions. Then review other process-control applets for side effects performed before a process scan is known to be complete.
 
 ## Mandatory handoff checkpoint
 

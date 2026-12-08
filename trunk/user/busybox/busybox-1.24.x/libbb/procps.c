@@ -14,6 +14,77 @@
 #include "procps_stat_policy.h"
 
 
+/* Read a fresh stat generation with bounded EINTR retries. */
+static int procps_read_pid_start_time(unsigned int pid,
+				     unsigned long *start_time)
+{
+	char path[32];
+	char record[4096];
+	int path_length, fd, saved_error = 0;
+	int close_status, close_error;
+	ssize_t length;
+
+	path_length = snprintf(path, sizeof(path), "/proc/%u/stat", pid);
+	if (path_length < 0 || path_length >= (int)sizeof(path)) {
+		errno = ENAMETOOLONG;
+		return -1;
+	}
+	fd = procps_open_with_retry(path, O_RDONLY);
+	if (fd < 0) {
+		saved_error = errno ? errno : EIO;
+		if (saved_error == ENOENT || saved_error == ESRCH) {
+			errno = 0; /* normal PID-exit race, not a scan error */
+			return 0;
+		}
+		errno = saved_error;
+		return -1;
+	}
+
+	length = procps_read_with_retry(fd, record, sizeof(record) - 1U);
+	if (length < 0)
+		saved_error = errno ? errno : EIO;
+	else if (length == 0)
+		saved_error = EPROTO;
+	else if ((size_t)length == sizeof(record) - 1U)
+		saved_error = EOVERFLOW;
+
+	close_status = close(fd);
+	close_error = errno;
+	if (saved_error == 0 && close_status != 0)
+		saved_error = close_error ? close_error : EIO;
+	if (saved_error != 0) {
+		errno = saved_error;
+		if (saved_error == ENOENT || saved_error == ESRCH) {
+			errno = 0; /* normal PID-exit race, not a scan error */
+			return 0;
+		}
+		return -1;
+	}
+	if (!procps_stat_pid_start_time(record, (size_t)length, pid,
+					start_time)) {
+		errno = EPROTO;
+		return -1;
+	}
+	errno = 0; /* successful identity checks must not poison procps EOF checks */
+	return 1;
+}
+
+int FAST_FUNC procps_pid_generation_is_current(unsigned int pid,
+					   unsigned long expected_start_time)
+{
+	unsigned long current_start_time;
+	int status = pgrep_read_pid_start_time(pid, &current_start_time);
+
+	if (status <= 0)
+		return status;
+	if (current_start_time != expected_start_time) {
+		errno = EAGAIN;
+		return -1;
+	}
+	return 1;
+}
+
+
 typedef struct id_to_name_map_t {
 	uid_t id;
 	char name[USERNAME_MAX_SIZE];

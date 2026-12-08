@@ -16,6 +16,7 @@ POLICY = (BB / "include/procps_pidlist_policy.h").read_text()
 TEST = (BB / "libbb/tests/procps_pidlist_policy.c").read_text()
 WORKFLOW = (ROOT / ".github/workflows/busybox-procps-stat-regression.yml").read_text()
 PGREP = (BB / "procps/pgrep.c").read_text()
+PROCPS = (BB / "libbb/procps.c").read_text()
 LSOF = (BB / "procps/lsof.c").read_text()
 PS = (BB / "procps/ps.c").read_text()
 PSTREE = (BB / "procps/pstree.c").read_text()
@@ -184,17 +185,18 @@ require(top_loop < top_error < top_empty and
         "scan_failed ? EXIT_FAILURE : EXIT_SUCCESS" in top_main,
         "top must not present a partial process snapshot as a successful refresh")
 
-pgrep_reader = body(PGREP, "static int pgrep_read_pid_start_time(")
+pgrep_reader = body(PROCPS, "static int procps_read_pid_start_time(")
 require("procps_open_with_retry" in pgrep_reader and
         "procps_read_with_retry" in pgrep_reader and
         "close_status" in pgrep_reader and
         "procps_stat_pid_start_time" in pgrep_reader and
         pgrep_reader.count("errno = 0;") >= 3,
-        "pkill generation reads must use bounded procfs I/O, clear errno on valid/disappeared races, and parse PID-bound stat records")
-pgrep_generation = body(PGREP, "static int pgrep_pid_generation_is_current(")
+        "shared PID generation reads must use bounded procfs I/O, clear errno on valid/disappeared races, and parse PID-bound stat records")
+pgrep_generation = body(PROCPS, "int FAST_FUNC procps_pid_generation_is_current(")
 require("current_start_time != expected_start_time" in pgrep_generation and
-        "errno = EAGAIN;" in pgrep_generation,
-        "PID reuse must be rejected when start_time differs")
+        "errno = EAGAIN;" in pgrep_generation and
+        "procps_pid_generation_is_current" in PGREP,
+        "shared PID reuse check must be used by pgrep and reject a changed start_time")
 require("procps_stat_pid_start_time" in STAT_POLICY and
         "test_pid_start_time_parser_binds_pid_and_generation" in STAT_TEST and
         "overflowing start_time values are rejected" in STAT_TEST,
@@ -207,7 +209,7 @@ pgrep_stage_time = pgrep_main.index("pending_pids[pending_count].start_time = pr
 pgrep_preflight = pgrep_main.index("if (pkill && pending_count != 0", pgrep_stage_time)
 pgrep_error = pgrep_main.index("if (identity_error ||", pgrep_preflight)
 pgrep_commit = pgrep_main.index("for (i = 0; i < pending_count; i++)", pgrep_error)
-pgrep_recheck = pgrep_main.index("pgrep_pid_generation_is_current(", pgrep_commit)
+pgrep_recheck = pgrep_main.index("procps_pid_generation_is_current(", pgrep_commit)
 pgrep_kill = pgrep_main.index("act(pending_pids[i].pid, NULL, signo)", pgrep_recheck)
 require("PSSCAN_START_TIME" in pgrep_main and
         pgrep_scan < pgrep_stage < pgrep_stage_time < pgrep_preflight <
@@ -216,7 +218,7 @@ require("PSSCAN_START_TIME" in pgrep_main and
         "pkill must stage PID generations, preflight the batch, and revalidate immediately before each signal")
 last_action = pgrep_main.index("if (cmd_last)")
 last_recheck = pgrep_main.index(
-    "pgrep_pid_generation_is_current(last_pid,", last_action)
+    "procps_pid_generation_is_current(last_pid,", last_action)
 last_signal = pgrep_main.index("act(matched_pid, cmd_last, signo)", last_recheck)
 last_error = pgrep_main.index("return EXIT_FAILURE;", last_recheck)
 require("if (pkill && OPT_LAST && cmd_last && last_pid != 0" in pgrep_main and
@@ -227,7 +229,7 @@ require("if (pkill && OPT_LAST && cmd_last && last_pid != 0" in pgrep_main and
         last_action < last_recheck < last_signal < last_error,
         "pkill -n must bind its delayed newest-process signal to the captured generation and revalidate immediately before signalling")
 require("if (pkill && OPT_FIRST)" in pgrep_main and
-        "pgrep_pid_generation_is_current(\n\t\t\t\t\tproc->pid, proc->start_time)" in pgrep_main and
+        "procps_pid_generation_is_current(\n\t\t\t\t\tproc->pid, proc->start_time)" in pgrep_main and
         "first candidate vanished before signalling" in pgrep_main,
         "pkill -o must revalidate its first candidate before its early signal")
 require("free_procps_scan(proc);" in pgrep_main and
@@ -264,12 +266,25 @@ require(MDEV.rfind("errno = 0;", 0, mdev_loop) >= 0,
         "mdev must reset errno before scanning peer processes")
 
 signal_mdevs = body(MDEV, "static int signal_mdevs(")
-require("if (errno != 0)" in signal_mdevs and "return -1;" in signal_mdevs and
+mdev_scan = signal_mdevs.index("while ((p = procps_scan(")
+mdev_stage = signal_mdevs.index("pending[pending_count].pid = p->pid", mdev_scan)
+mdev_stage_time = signal_mdevs.index("pending[pending_count].start_time = p->start_time", mdev_stage)
+mdev_scan_error = signal_mdevs.index("if (errno != 0)", mdev_stage_time)
+mdev_signal_loop = signal_mdevs.index("for (i = 0; i < pending_count; i++)", mdev_scan_error)
+mdev_identity = signal_mdevs.index("procps_pid_generation_is_current(", mdev_signal_loop)
+mdev_kill = signal_mdevs.index("kill(pending[i].pid, SIGCHLD)", mdev_identity)
+require("PSSCAN_ARGV0|PSSCAN_START_TIME" in signal_mdevs and
+        mdev_scan < mdev_stage < mdev_stage_time < mdev_scan_error <
+        mdev_signal_loop < mdev_identity < mdev_kill and
+        "errno == EAGAIN" in signal_mdevs and
+        "errno != ESRCH" in signal_mdevs and
+        "free(pending);" in signal_mdevs and
         "if (signal_mdevs(my_pid) != 0)" in MDEV and
         "process_scan_failed ? EXIT_FAILURE : EXIT_SUCCESS" in MDEV,
-        "mdev must propagate an incomplete notification-process scan")
+        "mdev must complete and check the PID-generation snapshot before signalling; tolerate only vanished/replaced tasks")
 
 direct_scan_paths = (
+    "trunk/user/busybox/busybox-1.24.x/libbb/procps.c",
     "trunk/user/busybox/busybox-1.24.x/procps/pgrep.c",
     "trunk/user/busybox/busybox-1.24.x/procps/lsof.c",
     "trunk/user/busybox/busybox-1.24.x/procps/ps.c",

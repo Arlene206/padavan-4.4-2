@@ -68,76 +68,6 @@ struct pgrep_pid_candidate {
 	unsigned long start_time;
 };
 
-/* Read a fresh stat generation with bounded EINTR retries. */
-static int pgrep_read_pid_start_time(unsigned int pid,
-				     unsigned long *start_time)
-{
-	char path[32];
-	char record[4096];
-	int path_length, fd, saved_error = 0;
-	int close_status, close_error;
-	ssize_t length;
-
-	path_length = snprintf(path, sizeof(path), "/proc/%u/stat", pid);
-	if (path_length < 0 || path_length >= (int)sizeof(path)) {
-		errno = ENAMETOOLONG;
-		return -1;
-	}
-	fd = procps_open_with_retry(path, O_RDONLY);
-	if (fd < 0) {
-		saved_error = errno ? errno : EIO;
-		if (saved_error == ENOENT || saved_error == ESRCH) {
-			errno = 0; /* normal PID-exit race, not a scan error */
-			return 0;
-		}
-		errno = saved_error;
-		return -1;
-	}
-
-	length = procps_read_with_retry(fd, record, sizeof(record) - 1U);
-	if (length < 0)
-		saved_error = errno ? errno : EIO;
-	else if (length == 0)
-		saved_error = EPROTO;
-	else if ((size_t)length == sizeof(record) - 1U)
-		saved_error = EOVERFLOW;
-
-	close_status = close(fd);
-	close_error = errno;
-	if (saved_error == 0 && close_status != 0)
-		saved_error = close_error ? close_error : EIO;
-	if (saved_error != 0) {
-		errno = saved_error;
-		if (saved_error == ENOENT || saved_error == ESRCH) {
-			errno = 0; /* normal PID-exit race, not a scan error */
-			return 0;
-		}
-		return -1;
-	}
-	if (!procps_stat_pid_start_time(record, (size_t)length, pid,
-					start_time)) {
-		errno = EPROTO;
-		return -1;
-	}
-	errno = 0; /* successful identity checks must not poison procps EOF checks */
-	return 1;
-}
-
-static int pgrep_pid_generation_is_current(unsigned int pid,
-					   unsigned long expected_start_time)
-{
-	unsigned long current_start_time;
-	int status = pgrep_read_pid_start_time(pid, &current_start_time);
-
-	if (status <= 0)
-		return status;
-	if (current_start_time != expected_start_time) {
-		errno = EAGAIN;
-		return -1;
-	}
-	return 1;
-}
-
 static void act(unsigned pid, char *cmd, int signo)
 {
 	if (pgrep) {
@@ -256,7 +186,7 @@ int pgrep_main(int argc UNUSED_PARAM, char **argv)
 		    ) ^ OPT_INVERT
 		) {
 			if (pkill && OPT_FIRST) {
-				int identity_status = pgrep_pid_generation_is_current(
+				int identity_status = procps_pid_generation_is_current(
 					proc->pid, proc->start_time);
 				if (identity_status == 0)
 					continue; /* the first candidate vanished before signalling */
@@ -296,7 +226,7 @@ int pgrep_main(int argc UNUSED_PARAM, char **argv)
 	if (pkill && pending_count != 0 && !identity_error) {
 		int kept = 0;
 		for (i = 0; i < pending_count; i++) {
-			int status = pgrep_pid_generation_is_current(
+			int status = procps_pid_generation_is_current(
 				pending_pids[i].pid, pending_pids[i].start_time);
 			if (status == 0)
 				continue;
@@ -310,7 +240,7 @@ int pgrep_main(int argc UNUSED_PARAM, char **argv)
 	}
 	if (pkill && OPT_LAST && cmd_last && last_pid != 0 &&
 	    !identity_error) {
-		int status = pgrep_pid_generation_is_current(last_pid, last_start_time);
+		int status = procps_pid_generation_is_current(last_pid, last_start_time);
 		if (status == 0)
 			last_generation_valid = 0;
 		else if (status < 0)
@@ -334,7 +264,7 @@ int pgrep_main(int argc UNUSED_PARAM, char **argv)
 		if (!pkill) {
 			act(matched_pid, cmd_last, signo);
 		} else if (last_generation_valid) {
-			int status = pgrep_pid_generation_is_current(last_pid,
+			int status = procps_pid_generation_is_current(last_pid,
 							      last_start_time);
 			if (status > 0) {
 				act(matched_pid, cmd_last, signo);
@@ -354,7 +284,7 @@ int pgrep_main(int argc UNUSED_PARAM, char **argv)
 	}
 	/* Recheck each process generation immediately before the signal. */
 	for (i = 0; i < pending_count; i++) {
-		int status = pgrep_pid_generation_is_current(
+		int status = procps_pid_generation_is_current(
 			pending_pids[i].pid, pending_pids[i].start_time);
 		if (status == 0)
 			continue;

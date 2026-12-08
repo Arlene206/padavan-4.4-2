@@ -1021,18 +1021,60 @@ wait_for_seqfile(unsigned expected_seq)
 
 static int signal_mdevs(unsigned my_pid)
 {
-	procps_status_t* p = NULL;
+	struct mdev_pid_candidate {
+		unsigned int pid;
+		unsigned long start_time;
+	};
+	procps_status_t *p = NULL;
+	struct mdev_pid_candidate *pending = xzalloc(sizeof(*pending));
+	unsigned int pending_count = 0;
+	unsigned int i;
+	int signal_error = 0;
+
 	errno = 0;
-	while ((p = procps_scan(p, PSSCAN_ARGV0)) != NULL) {
+	while ((p = procps_scan(p, PSSCAN_ARGV0|PSSCAN_START_TIME)) != NULL) {
 		if (p->pid != my_pid
 		 && p->argv0
 		 && strcmp(bb_basename(p->argv0), "mdev") == 0
 		) {
-			kill(p->pid, SIGCHLD);
+			pending = xrealloc_vector(pending, 2, pending_count);
+			pending[pending_count].pid = p->pid;
+			pending[pending_count].start_time = p->start_time;
+			pending_count++;
 		}
 	}
-	if (errno != 0)
+
+	/* Do not send notifications based on a partial procfs snapshot. */
+	if (errno != 0) {
+		int scan_error = errno;
+		free(pending);
+		errno = scan_error;
 		return -1;
+	}
+
+	for (i = 0; i < pending_count; i++) {
+		int identity_status = procps_pid_generation_is_current(
+			pending[i].pid, pending[i].start_time);
+
+		/* The old task exited or its PID has already been reused. */
+		if (identity_status == 0 || (identity_status < 0 && errno == EAGAIN))
+			continue;
+		if (identity_status < 0) {
+			if (signal_error == 0)
+				signal_error = errno ? errno : EIO;
+			continue;
+		}
+		if (kill(pending[i].pid, SIGCHLD) != 0 && errno != ESRCH) {
+			if (signal_error == 0)
+				signal_error = errno ? errno : EIO;
+		}
+	}
+
+	free(pending);
+	if (signal_error != 0) {
+		errno = signal_error;
+		return -1;
+	}
 	return 0;
 }
 
