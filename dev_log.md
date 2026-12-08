@@ -1,3 +1,12 @@
+## 2026-12-08 — Fence SCUTClient watchdog identity checks across execve
+
+- Base main: `330a272a14672f24fd94edc3f05a9e11568a153b`.
+- `watchcat_pid_status()` sampled PID start time around cmdline inspection but not `/proc/PID/comm`; an `execve()` can preserve PID and start time while replacing the executable, leaving the old cmdline snapshot stale.
+- Add fail-closed comm reads immediately before and after cmdline inspection, reject a changed comm, and add a synthetic procfs regression that changes only comm after `tr` returns otherwise-valid watchdog argv. Extend the SCUT workflow's inline source/test contract.
+- Exact-head SCUT Actions are pending at commit creation. The exact `330a272a14672f24fd94edc3f05a9e11568a153b` process-lifecycle workflow #48030869112 is still running; XL2TPD test/checker status must be read from that run. No local shell test, firmware build or router validation is claimed.
+
+---
+
 ## 2026-12-08 — Remove duplicate XL2TPD GNU feature macro from workflow compile
 
 - Corrected-tree process lifecycle run #48029773210 passed its first 139 checks and failed only when compiling the XL2TPD policy test: the test source already defines `_GNU_SOURCE`, but the workflow also passed `-D_GNU_SOURCE`; `-Werror` made the duplicate macro warning fatal.

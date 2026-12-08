@@ -73,6 +73,7 @@ fi
 exec /bin/rm "$@"
 MOCK
 cat > "$TEST_BIN/tr" <<'MOCK'
+
 #!/bin/sh
 /usr/bin/tr "$@"
 tr_status=$?
@@ -80,6 +81,11 @@ if [ "$tr_status" -eq 0 ] &&
    [ "${SCUTCLIENT_WATCHCAT_TEST_REUSE_PID:-0}" = "1" ]; then
 	printf '53535353 (ash) S 1 1 1 0 -1 0 0 0 0 0 0 0 0 0 20 0 1 0 444\n' \
 		> "$SCUTCLIENT_WATCHCAT_PROC_ROOT/53535353/stat"
+fi
+if [ "$tr_status" -eq 0 ] &&
+   [ -n "${SCUTCLIENT_WATCHCAT_TEST_EXECVE_PID:-}" ]; then
+	printf 'replacement-worker\n' \
+		> "$SCUTCLIENT_WATCHCAT_PROC_ROOT/$SCUTCLIENT_WATCHCAT_TEST_EXECVE_PID/comm"
 fi
 exit "$tr_status"
 MOCK
@@ -132,6 +138,7 @@ write_proc_stat()
 	stat_start=$3
 	printf '%s (%s) S 1 1 1 0 -1 0 0 0 0 0 0 0 0 0 20 0 1 0 %s\n' \
 		"$stat_pid" "$stat_comm" "$stat_start" > "$PROC_ROOT/$stat_pid/stat"
+	printf '%s\n' "$stat_comm" > "$PROC_ROOT/$stat_pid/comm"
 }
 
 run_watchcat()
@@ -204,6 +211,25 @@ unset SCUTCLIENT_WATCHCAT_TEST_REUSE_PID
 }
 [ ! -s "$KILL_LOG" ] || {
 	echo "watchdog signalled a recycled PID" >&2; exit 1;
+}
+
+# execve preserves PID/start time but changes comm. Keep the sampled argv valid
+# while replacing comm inside the cmdline reader to exercise that race.
+mkdir -p "$PROC_ROOT/54545454"
+write_proc_stat 54545454 ash 555
+printf '/bin/sh\000/usr/bin/scutclient_watchcat.sh\000' > "$PROC_ROOT/54545454/cmdline"
+printf '54545454\n' > "$PIDFILE"
+: > "$NVRAM_LOG"
+: > "$KILL_LOG"
+SCUTCLIENT_WATCHCAT_TEST_EXECVE_PID=54545454
+export SCUTCLIENT_WATCHCAT_TEST_EXECVE_PID
+run_watchcat 0
+unset SCUTCLIENT_WATCHCAT_TEST_EXECVE_PID
+[ ! -e "$PIDFILE" ] && [ "$(wc -l < "$NVRAM_LOG")" -eq 1 ] || {
+	echo "watchdog accepted an execve-replaced PID with unchanged cmdline" >&2; exit 1;
+}
+[ ! -s "$KILL_LOG" ] || {
+	echo "watchdog signalled an execve-replaced PID" >&2; exit 1;
 }
 
 # A command whose later argument merely names the watchdog script is

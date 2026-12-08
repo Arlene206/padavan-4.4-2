@@ -78,6 +78,12 @@ watchcat_pid_status()
 	else
 		return $?
 	fi
+	if IFS= read -r watchcat_comm_before < "$proc_root/$watchcat_pid/comm" 2>/dev/null; then
+		:
+	else
+		return 2
+	fi
+	[ -n "$watchcat_comm_before" ] || return 2
 	[ -r "$proc_root/$watchcat_pid/cmdline" ] || return 2
 	process_argv=$(tr '\000' '\n' < "$proc_root/$watchcat_pid/cmdline" 2>/dev/null) || return 2
 	[ -n "$process_argv" ] || return 2
@@ -103,6 +109,13 @@ watchcat_pid_status()
 		return $?
 	fi
 	[ "$watchcat_start_before" = "$watchcat_start_after" ] || return 1
+	if IFS= read -r watchcat_comm_after < "$proc_root/$watchcat_pid/comm" 2>/dev/null; then
+		:
+	else
+		return 2
+	fi
+	[ -n "$watchcat_comm_after" ] || return 2
+	[ "$watchcat_comm_before" = "$watchcat_comm_after" ] || return 1
 	return 0
 }
 

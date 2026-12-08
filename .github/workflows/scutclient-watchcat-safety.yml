@@ -58,6 +58,9 @@ jobs:
           assert 'watchcat_start_before=$(watchcat_read_process_start_time "$watchcat_pid")' in source
           assert 'watchcat_start_after=$(watchcat_read_process_start_time "$watchcat_pid")' in source
           assert '[ "$watchcat_start_before" = "$watchcat_start_after" ] || return 1' in source
+          assert 'IFS= read -r watchcat_comm_before < "$proc_root/$watchcat_pid/comm" 2>/dev/null' in source
+          assert 'IFS= read -r watchcat_comm_after < "$proc_root/$watchcat_pid/comm" 2>/dev/null' in source
+          assert '[ "$watchcat_comm_before" = "$watchcat_comm_after" ] || return 1' in source
           assert "process_argv=$(tr" in source
           assert 'process_argv0=${process_argv%%"$watchcat_newline"*}' in source
           assert 'process_argv1=${process_argv1%%"$watchcat_newline"*}' in source
@@ -67,6 +70,8 @@ jobs:
           assert "later argv argument incorrectly identified the watchdog executable" in watchcat_test
           assert "accepted a PID reused during cmdline inspection" in watchcat_test
           assert "SCUTCLIENT_WATCHCAT_TEST_REUSE_PID" in watchcat_test
+          assert "accepted an execve-replaced PID with unchanged cmdline" in watchcat_test
+          assert "SCUTCLIENT_WATCHCAT_TEST_EXECVE_PID" in watchcat_test
           assert 'lockfile="${pidfile}.lock"' in source
           assert 'exec 9>>"$lockfile"' in source
           assert "flock -n 9" in source
