@@ -255,6 +255,7 @@ main(void)
 	char rollback_path[320], rollback_lock_path[340];
 	char shared_path[320], shared_lock_path[340];
 	struct dhcp_route_ownership_entry route, other, stale_route, malformed;
+	struct dhcp_route_ownership_entry on_link_route;
 	struct dhcp_route_ownership_entry shared_owner_a, shared_owner_b;
 	struct dhcp_route_ownership_entry different_metric;
 	struct dhcp_route_ownership_entry shared_loaded[DHCP_ROUTE_OWNERSHIP_MAX_RECORDS];
@@ -283,6 +284,10 @@ main(void)
 	assert(snprintf(shared_path, sizeof(shared_path), "%s/shared.routes", directory) > 0);
 	assert(snprintf(shared_lock_path, sizeof(shared_lock_path), "%s.lock", shared_path) > 0);
 	make_entry(&route, "wan0_", "eth2", 0, "198.51.100.0", "192.0.2.1", "255.255.255.0");
+	/* A zero next hop represents an on-link classless route, not a gateway. */
+	make_entry(&on_link_route, "wan0_", "eth2", 0, "192.0.2.0",
+		   "0.0.0.0", "255.255.255.0");
+	assert(dhcp_route_ownership_entry_is_valid(&on_link_route));
 	test_manifest_directory_fsync_after_rename(directory_sync_path, &route);
 	test_manifest_parent_directory_security(directory, &route);
 	make_entry(&other, "manv_", "eth2", 0, "203.0.113.0", "192.0.2.2", "255.255.255.0");
