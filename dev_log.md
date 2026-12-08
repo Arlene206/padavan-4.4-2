@@ -1,3 +1,10 @@
+## 2026-12-08 — Correct p910nd inode predicate expectations
+
+- Parent main: 99533d60598b8c56050722338e3e2738e0a42f64. Exact-head p910nd run #48173367970 passed GNU89/ASan/UBSan tests and the inetd integration, then failed the source checker at the device identity predicate.
+- Production correctly rejects a path whose device or inode differs from the opened descriptor, so its checks use !=. The checker incorrectly asserted ==; corrected both dev and ino expectations. No production code changed.
+
+---
+
 ## 2026-12-08 — Normalize p910nd PID cleanup source assertions
 
 - Parent main: bf9bc2e10a6e7669eb8629ee0083c188aad382a0. Exact-head p910nd run #48173064816 passed the GNU89/ASan/UBSan policy tests and real inetd integration, then failed at a source assertion for the fdopen cleanup path.

@@ -425,8 +425,8 @@ assert 'lock_path = os.path.join(lock_dir, "p9100d")' in TEST_SCRIPT
 pid_policy = compact_c(PID_POLICY)
 assert "p910nd_pidfile_path_is_same" in pid_policy
 assert "lstat(path,&path_status)" in pid_policy
-assert "path_status.st_dev==opened_status->st_dev" in pid_policy
-assert "path_status.st_ino==opened_status->st_ino" in pid_policy
+assert "path_status.st_dev!=opened_status->st_dev" in pid_policy
+assert "path_status.st_ino!=opened_status->st_ino" in pid_policy
 assert "p910nd_pidfile_unlink_if_same" in pid_policy
 assert "p910nd_pidfile_path_is_same(path,opened_status)" in pid_policy
 open_policy_start = pid_policy.index("p910nd_open_pidfile(")

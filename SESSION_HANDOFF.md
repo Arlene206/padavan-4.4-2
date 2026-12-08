@@ -2,12 +2,23 @@
 
 ## Current repository state
 
-- Live `main` before this checker whitespace correction: `bf9bc2e10a6e7669eb8629ee0083c188aad382a0`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- p910nd inode-cleanup commit `52f9145ae431a5f5e05db5001bf33b8f93118847`: GNU89/ASan/UBSan tests and real inetd integration passed, but successive checker assertions exposed stale API text and then formatting-sensitive expectations.
-- On commit `bf9bc2e`, the p910nd test again passed both runtime stages; source checker then failed because it compares whitespace-preserving server source slices against a compacted no-space C call string. Actual call is `p910nd_pidfile_unlink_if_same(pidfilename, &pidfile_status)`; it is correct. This patch corrects all six affected source-slice assertions to preserve the comma-space formatting. No production behavior changes.
-- Exact-head p910nd run `#48173064816` failed only at the checker assertion on the fdopen cleanup path; runtime C tests and inetd integration passed.
-- On `bf9bc2e`, AI handoff docs `#48173064749`, HTTPD `#48173064769`, MiniUPnP select `#48173064790`, UDP `#48173064706`, NFQUEUE `#48173064714` passed. XY-C1 build `#48173064620` was running; Build/TRX/artifact remained pending. 
+- Live main before this p910nd inode-predicate checker correction: 99533d60598b8c56050722338e3e2738e0a42f64. Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains unchanged at 72f4f157a084f8184b9597ca5bf334b8080e5807.
+- The source change in 52f9145 implements correct path identity validation: reject when either device or inode differs (!=), and reject non-regular or multi-link files.
+- Exact-head p910nd run #48173367970 again passed GNU89/ASan/UBSan and inetd integration but failed the source checker because the checker mistakenly asserted the identity comparisons used ==; the production helper correctly uses != to detect mismatch.
+- This commit changes both expected C operators to !=. No production code or runtime test changed.
+- On 99533d6, handoff docs #48173368176 and NFQUEUE #48173367958 passed. XY-C1 firmware was still running on its previous trigger SHA bf9bc2e; no same-SHA Build/TRX/artifact completion.
 - Physical-router L4 remains NOT VERIFIED.
+
+## Active task — Complete p910nd inode cleanup checks
+
+- Parent main: 99533d60598b8c56050722338e3e2738e0a42f64; checker-only change to two comparison operators.
+- The test binary and actual inetd integration both passed; remaining failures in consecutive runs were solely source-contract assertions. The policy's intended contract is that the path must match the opened inode; it explicitly returns ESTALE if st_dev or st_ino is different.
+- Next: inspect new exact-head p910nd run; continue if source contract passes and record the exact CI state.
+
+## Verification boundary
+
+- #48173367970 runtime C suite and inetd integration PASS; source checker failed because its expectations used the opposite comparison operators.
+- 99533d60598b8c56050722338e3e2738e0a42f64 correction not yet Actions-validated. No L3/L4 claim; physical-router L4 remains NOT VERIFIED.
 
 ## Active task — Finish p910nd PID-file inode cleanup validation
 
