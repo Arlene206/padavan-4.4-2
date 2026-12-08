@@ -2,20 +2,23 @@
 
 ## Current repository state
 
-- Current main at checkpoint: `6afdf4109cdf3b31679f4c5a91db05b9693bdbe2` (`test(wpa_supplicant): normalize daemon policy source checks`). The wpa_supplicant production fix is `909d2cf804a0578a199fb88143a72d220c91f8c7`, followed by workflow include-path fix `54f9e348e3e679018d2da26d77c591bfd2e722a5` and checker formatting correction `6afdf4109cdf3b31679f4c5a91db05b9693bdbe2`.
-- Exact-source Actions for production SHA `909d2cf804a0578a199fb88143a72d220c91f8c7`: Process lifecycle inventory #48104318764 PASS (artifact `16188050884`); AI handoff #48104318771 PASS; workflow-size guard #48104318964 PASS; HTTPD #48104318946 PASS; NVRAM #48104318833 PASS. The dedicated wpa run on that original SHA failed first because its test compile omitted the shared-header include path.
-- Corrected exact-head wpa regression #48105036365 PASS on `6afdf4109cdf3b31679f4c5a91db05b9693bdbe2`; both GNU89 ASan/UBSan compile/runtime regression and production integration checker passed. Its intermediate retry #48104637307 failed only because the source checker expected a same-line function call; that checker now normalizes whitespace. Exact-head HTTPD #48105036550 PASS. The workflow include-path correction #48104637307 compile/test step itself passed; failure was checker-only.
-- Exact-source inventory artifact `16188050884` was generated for commit `909d2cf...`, whose production files are unchanged on later workflow/checker-only descendants. It covered 10,613 tracked tree entries, scanned 7,359 text blobs / 7,747 candidates, skipped 388 binary blobs, and reported zero missing candidates/read errors. It is lexical inventory, not compiler call graph.
-- No XY-C1 firmware run was produced for the wpa_supplicant source SHA. Current-source L3 is NOT VERIFIED; physical-router L4 is NOT VERIFIED. Do not transfer earlier SHA-specific firmware evidence.
-- Frozen archive `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807` and immutable. All development stays on `main`; no branches or PRs.
+- Main at start of this source slice: `11175615233800fc45a813d69bf636572c340f56`. The preceding wpa_supplicant daemon PID-file source commit `909d2cf804a0578a199fb88143a72d220c91f8c7` plus workflow/checker corrections `54f9e348e3e679018d2da26d77c591bfd2e722a5` and `6afdf4109cdf3b31679f4c5a91db05b9693bdbe2` passed dedicated workflow #48105036365. Process inventory #48104318764 PASS; AI handoff #48104318771 PASS; workflow-size #48104318964 PASS; HTTPD #48105036550 PASS; NVRAM #48104318833 PASS.
+- Recent commits after that slice only refreshed handoff/dev_log. LPRng `child.c` was unchanged at blob `e5d852560a5a0cb6224d2ac1ab921f1ccdca7d76`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807` and immutable. All development remains on `main`.
+- Current-source L3 firmware build and L4 physical-router validation remain NOT VERIFIED.
 
-## Active task
+## Active task — LPRng child PID-generation signal fencing
 
-- Completed this session: wpa_supplicant's Unix and alternate internal OS backends no longer use `fopen(pid_file, "w")` followed by unconditional `unlink(pid_file)`. New shared `os_daemonize_pidfile.h` publishes the compatible decimal PID plus newline atomically using a private sibling and rename; rejects symlinks/hardlinks and unsafe parent/target ownership, checks write/close failures, records the published device/inode, and only removes that exact inode during teardown. Legacy single-link regular PID files are replaced safely with mode 0644.
-- Regression file `trunk/user/wpa_supplicant/src/src/utils/tests/os_daemonize_pidfile.c` covers atomic publish, legacy mode migration, symlink/hardlink rejection, non-daemon no-op cleanup, replaced-path preservation, unsafe parents and invalid arguments. Dedicated workflow `.github/workflows/wpa-supplicant-daemon-pidfile.yml` builds with GNU89, `-Wall -Wextra -Werror`, ASan and UBSan, then runs the production-source checker.
-- Production source commit: `909d2cf804a0578a199fb88143a72d220c91f8c7`. Test integration follow-ups: `54f9e348e3e679018d2da26d77c591bfd2e722a5` (include path) and `6afdf4109cdf3b31679f4c5a91db05b9693bdbe2` (checker whitespace normalization). Final exact-head dedicated workflow #48105036365 PASS; local GNU89 ASan/UBSan regression PASS.
-- Full cross-toolchain wpa_supplicant package build NOT RUN. No firmware L3 or physical-router L4 claim.
-- Next engineering task: continue reviewing the remaining exact-source process-lifecycle inventory for an unaddressed high-impact PID-file, procfs, signal or cleanup defect; use artifact `16188050884` as the latest inventory baseline and cross-check the roadmap/handoff before touching any previously completed service.
+- `trunk/user/LPRng/src/src/common/child.c` replaces integer-cast `Process_list` entries with heap records containing PID and Linux `/proc/PID/stat` start_time.
+- `dofork()` pins the child generation before publishing its record. If identity capture or record allocation fails, the newly forked child is terminated and exactly reaped rather than left untracked.
+- `Countpid()` and cleanup compare current start_time with the captured value. Every individual `killpg()`/`kill()` is preceded by a fresh identity read; confirmed gone/reused records are freed, while unreadable/unknown records are retained but never signalled.
+- Regression: strict field-22 parser/classifier, malformed/truncated/overflow cases and live `/proc/self/stat` test; GNU89 ASan/UBSan. Python source contract verifies production integration and record ownership. Full LPRng target build not claimed.
+
+## Verification boundary
+
+- Local GNU89 `-Wall -Wextra -Werror` ASan/UBSan PID-generation regression: PASS. Exact-head Actions for the new source commit pending at commit creation.
+- Full LPRng firmware compile: NOT RUN. L3 firmware build: NOT VERIFIED. L4 physical-router validation: NOT VERIFIED.
+- Only record results generated for the exact new commit SHA; parent Actions are not transferable.
 
 Completed source slices:
 - AliyunDrive WebDAV: `c35b308288592d75de2711989f9cd02e706c9e6b`, tests through `55d6e76f88ba18c9888f1b831852658f1130bd19`.
@@ -259,10 +262,10 @@ The process scanner audit has since advanced through Redsocks and into Adbyby. T
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main`; inspect the exact-head AI handoff documentation push run generated by this documentation correction and confirm the validator passes. The parent failure was #48099594506 on product SHA `e9bc88ba254f06bade79d91a4df9d78bec9a8e56`, caused only by the missing `## Active task` heading.
-2. Check whether NVRAM #48099594231 and USB hotplug #48099594594 completed for exact product SHA `e9bc88ba254f06bade79d91a4df9d78bec9a8e56`; triage any failure, and do not treat pending checks as a blocker for independent work.
-3. Resume the remaining process-control/whole-userland stability audit from live `REFACTOR_ROADMAP.md` and current Process lifecycle inventory. Select one concrete unaddressed procfs or destructive-signal defect, add a regression, and commit only on `main`.
-4. Preserve `backup/pre-plugin-overhaul-2026-11-14` unchanged; do not develop on other branches or use PRs.
+1. Fetch live `main` and inspect the exact-head LPRng SIGCHLD regression for the child PID-generation fencing commit. Repair any real checker, test or source failure before treating this slice as green.
+2. Check the exact-head Process lifecycle inventory and all other triggered checks; record PASS/FAIL/PENDING by this SHA and continue independent work while unrelated runs are pending.
+3. Continue the LPRng queue-control audit, especially `lpd_control.c` and `lpd_remove.c` paths that load SERVER PIDs from spool metadata before signalling. Keep these separate from the generation-pinned `Process_list`.
+4. Preserve `backup/pre-plugin-overhaul-2026-11-14` unchanged and keep all work on `main`.
 
 ## Mandatory handoff checkpoint
 

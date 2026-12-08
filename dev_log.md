@@ -1,3 +1,13 @@
+## 2026-12-08 — Fence LPRng child cleanup signals by PID generation
+
+- Base main: `11175615233800fc45a813d69bf636572c340f56`; resulting atomic source/test/checker/workflow/handoff commit: THIS COMMIT.
+- LPRng `child.c` now stores heap records containing PID and `/proc/PID/stat` field-22 start_time. Procfs reads use bounded EINTR retry helpers, preserve read/close errors, and strictly validate the embedded PID and comm delimiter.
+- `Countpid()` checks current generations; `Killchildren()` revalidates before each group or process signal, drops only confirmed gone/reused entries, and retains unknown entries without signalling. Fork-child and cleanup paths release record allocations. A child that cannot be safely tracked is terminated and exactly waited.
+- GNU89 `-Wall -Wextra -Werror` ASan/UBSan regression (parenthesized comm, malformed/truncated/overflow input, identity classification and live `/proc/self/stat`): PASS. Added source contract and dedicated Actions coverage; exact-head CI pending.
+- Full LPRng target build not run; L3/L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-08 — Harden wpa_supplicant daemon PID-file publication and cleanup
 
 - Production source base: main `72ae2d7562b00eeb14e040d39c6a99c557feb7b8`; source commit `909d2cf804a0578a199fb88143a72d220c91f8c7`; workflow include-path correction `54f9e348e3e679018d2da26d77c591bfd2e722a5`; checker whitespace correction `6afdf4109cdf3b31679f4c5a91db05b9693bdbe2`.

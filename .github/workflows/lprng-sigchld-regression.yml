@@ -7,6 +7,7 @@ on:
       - "trunk/user/LPRng/**"
       - ".github/workflows/lprng-sigchld-regression.yml"
       - "scripts/check_lprng_sigchld.py"
+      - "scripts/check_lprng_child_identity.py"
       - "scripts/check_lpd_file_transfer_policy.py"
       - "scripts/check_lpd_lock_policy.py"
       - "scripts/check_lpd_status_file.py"
@@ -36,6 +37,7 @@ on:
       - "trunk/user/LPRng/**"
       - ".github/workflows/lprng-sigchld-regression.yml"
       - "scripts/check_lprng_sigchld.py"
+      - "scripts/check_lprng_child_identity.py"
       - "scripts/check_lpd_file_transfer_policy.py"
       - "scripts/check_lpd_lock_policy.py"
       - "scripts/check_lpd_status_file.py"
@@ -119,6 +121,18 @@ jobs:
             -o "$RUNNER_TEMP/lpd-exact-child-wait-policy"
           ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
             "$RUNNER_TEMP/lpd-exact-child-wait-policy"
+
+      - name: Compile and run LPRng child PID-generation policy regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/LPRng/src/src/include \
+            trunk/user/LPRng/src/src/tests/lpd_child_identity_policy.c \
+            -o "$RUNNER_TEMP/lpd-child-identity-policy"
+          ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 \
+            "$RUNNER_TEMP/lpd-child-identity-policy"
+      - name: Verify LPRng child PID-generation signal integration
+        run: python3 scripts/check_lprng_child_identity.py
       - name: Compile and run LPD busy-session admission regression
         run: |
           set -eu

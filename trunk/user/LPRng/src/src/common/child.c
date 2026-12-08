@@ -34,6 +34,10 @@
 #include "proctitle.h"
 #include "linksupport.h"
 #include "child.h"
+#include <fcntl.h>
+#include <stdlib.h>
+#include <process_io_retry_policy.h>
+#include "lpd_child_identity_policy.h"
 #include "lpd_exact_child_wait_policy.h"
 /**** ENDINCLUDE ****/
 
@@ -89,6 +93,151 @@ plp_waitpid_with_retry(pid_t pid, plp_status_t *statusPtr)
 					       plp_waitpid_exact_callback, NULL);
 }
 
+static int
+lpd_child_read_start_time(pid_t child, unsigned long long *start_time)
+{
+	char path[64], record[LPD_CHILD_STAT_BUFFER_SIZE];
+	int path_length, fd, operation_status = 0, operation_error = 0;
+	int close_status, close_error;
+	size_t used = 0;
+	ssize_t count;
+
+	if (child <= 1 || !start_time) {
+		errno = EINVAL;
+		return -1;
+	}
+	path_length = snprintf(path, sizeof(path), "/proc/%ld/stat", (long)child);
+	if (path_length < 0 || path_length >= (int)sizeof(path)) {
+		errno = ENAMETOOLONG;
+		return -1;
+	}
+	fd = process_io_open_with_retry(path, O_RDONLY | O_CLOEXEC,
+					process_io_system_open, NULL);
+	if (fd < 0)
+		return -1;
+
+	while (used < sizeof(record) - 1U) {
+		count = process_io_read(fd, record + used,
+				       sizeof(record) - 1U - used);
+		if (count < 0) {
+			operation_status = -1;
+			operation_error = errno ? errno : EIO;
+			break;
+		}
+		if (count == 0)
+			break;
+		used += (size_t)count;
+	}
+	if (operation_status == 0 && used == 0) {
+		operation_status = -1;
+		operation_error = EPROTO;
+	} else if (operation_status == 0 && used == sizeof(record) - 1U) {
+		operation_status = -1;
+		operation_error = EOVERFLOW;
+	}
+
+	close_status = close(fd);
+	close_error = errno;
+	if (process_io_finish_close(operation_status, operation_error,
+				    close_status, close_error) != 0)
+		return -1;
+	return lpd_child_parse_proc_stat(record, used, child, start_time);
+}
+
+static int
+lpd_child_record_is_current(const struct lpd_child_record *record)
+{
+	unsigned long long actual_start_time;
+	int read_error;
+
+	if (!record || record->pid <= 1 || record->start_time == 0ULL) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (lpd_child_read_start_time(record->pid, &actual_start_time) != 0) {
+		read_error = errno ? errno : EIO;
+		return lpd_child_identity_classify(-1, read_error,
+					  record->start_time, 0ULL);
+	}
+	return lpd_child_identity_classify(0, 0, record->start_time,
+					   actual_start_time);
+}
+
+/* A successful fork child is owned here until its generation is recorded. */
+static void
+lpd_child_abort_untracked(pid_t child, int reason)
+{
+	plp_status_t status;
+	pid_t waited;
+	int saved_errno = reason > 0 ? reason : EIO;
+	int kill_error = 0;
+
+	if (kill(child, SIGKILL) != 0 && errno != ESRCH)
+		kill_error = errno ? errno : EIO;
+	waited = plp_waitpid_with_retry(child, &status);
+	if (waited != child)
+		DEBUG2("dofork: could not reap untracked child %d (errno %d)",
+		       (int)child, errno);
+	if (kill_error != 0)
+		DEBUG2("dofork: could not terminate untracked child %d (errno %d)",
+		       (int)child, kill_error);
+	errno = saved_errno;
+}
+
+static int
+lpd_child_signal_if_current(const struct lpd_child_record *record,
+			    int signal_number, int process_group)
+{
+	int current = lpd_child_record_is_current(record);
+	int result;
+
+	if (current != 1)
+		return current;
+	if (process_group)
+		result = killpg(record->pid, signal_number);
+	else
+		result = kill(record->pid, signal_number);
+	if (result != 0 && errno != ESRCH)
+		DEBUG2("Killchildren: signal %d to child %d failed (errno %d)",
+		       signal_number, (int)record->pid, errno ? errno : EIO);
+	return 1;
+}
+
+/* Revalidate before every signal so a stale record never reaches kill/killpg. */
+static int
+lpd_child_signal_sequence(const struct lpd_child_record *record, int sig)
+{
+	static const int process_group[5] = { 1, 1, 0, 0, 0 };
+	int signals[5], i, current;
+
+	signals[0] = sig;
+	signals[1] = SIGCONT;
+	signals[2] = sig;
+	signals[3] = SIGCONT;
+	signals[4] = sig;
+	for (i = 0; i < 5; ++i) {
+		current = lpd_child_signal_if_current(record, signals[i],
+						      process_group[i]);
+		if (current != 1)
+			return current;
+	}
+	return lpd_child_record_is_current(record);
+}
+
+static void
+lpd_child_records_clear(void)
+{
+	int i;
+
+	if (Process_list.list) {
+		for (i = 0; i < Process_list.count; ++i) {
+			free(Process_list.list[i]);
+			Process_list.list[i] = 0;
+		}
+	}
+	Process_list.count = 0;
+}
+
 #ifdef ORIGINAL_DEBUG//JY@1020
 /***************************************************************************
  * Commentary:
@@ -105,12 +254,14 @@ plp_waitpid_with_retry(pid_t pid, plp_status_t *statusPtr)
  * Killchildren( signal ) - kill all children of this process
  ***************************************************************************/
 
-void Dump_pinfo( char *title, struct line_list *p ) 
+void Dump_pinfo( char *title, struct line_list *p )
 {
 	int i, pid;
+	struct lpd_child_record *record;
 	LOGDEBUG("*** Dump_pinfo %s - count %d ***", title, p->count );
 	for( i = 0; i < p->count; ++i ){
-		pid = Cast_ptr_to_int(p->list[i]);
+		record = (struct lpd_child_record *)p->list[i];
+		pid = record ? (int)record->pid : 0;
 		LOGDEBUG("  pid %d", pid );
 	}
 	LOGDEBUG("*** done ***");
@@ -119,43 +270,62 @@ void Dump_pinfo( char *title, struct line_list *p )
 
 int Countpid(void)
 {
-	int i, j, pid;
+	int i, j, active, current;
+	struct lpd_child_record *record;
 
 #ifdef ORIGINAL_DEBUG//JY@1020
 	if(DEBUGL4)Dump_pinfo("Countpid - before",&Process_list);
 #endif
-	for( i = j = 0; i < Process_list.count; ++i ){
-		pid = Cast_ptr_to_int(Process_list.list[i]);
-		if( kill(pid, 0) == 0 ){
-			DEBUG4("Countpid: pid %d active", pid );
-			Process_list.list[j++] = Cast_int_to_voidstar(pid);
+	for( i = j = active = 0; i < Process_list.count; ++i ){
+		record = (struct lpd_child_record *)Process_list.list[i];
+		if (!record)
+			continue;
+		current = lpd_child_record_is_current(record);
+		if (current == 0) {
+			free(record);
+			continue;
 		}
+		if (current == 1) {
+			DEBUG4("Countpid: child %d generation active", (int)record->pid);
+			++active;
+		} else {
+			DEBUG2("Countpid: child %d identity unknown (errno %d)",
+			       (int)record->pid, errno ? errno : EIO);
+		}
+		Process_list.list[j++] = (char *)record;
 	}
 	Process_list.count = j;
 #ifdef ORIGINAL_DEBUG//JY@1020
 	if(DEBUGL4)Dump_pinfo("Countpid - after", &Process_list);
 #endif
-	return( Process_list.count );
+	return active;
 }
 
 void Killchildren( int sig )
 {
-	int pid, i, j;
-	
+	int i, j, current;
+	struct lpd_child_record *record;
+
 	DEBUG2("Killchildren: pid %d, signal %s, count %d",
 			(int)getpid(),Sigstr(sig), Process_list.count );
-
 	for( i = j = 0; i < Process_list.count; ++i ){
-		pid = Cast_ptr_to_int(Process_list.list[i]);
-		DEBUG2("Killchildren: pid %d, signal '%s'", pid, Sigstr(sig) );
-		killpg(pid,sig);
-		killpg(pid,SIGCONT);
-		kill(pid,sig);
-		kill(pid,SIGCONT);
-		if( kill(pid, sig) == 0 ){
-			DEBUG4("Killchildren: pid %d still active", pid );
-			Process_list.list[j++] = Cast_int_to_voidstar(pid);
+		record = (struct lpd_child_record *)Process_list.list[i];
+		if (!record)
+			continue;
+		DEBUG2("Killchildren: child pid %d, signal '%s'",
+		       (int)record->pid, Sigstr(sig));
+		current = lpd_child_signal_sequence(record, sig);
+		if (current == 0) {
+			free(record);
+			continue;
 		}
+		if (current < 0)
+			DEBUG2("Killchildren: child %d identity unknown; retaining record (errno %d)",
+			       (int)record->pid, errno ? errno : EIO);
+		else
+			DEBUG4("Killchildren: child %d generation remains present",
+			       (int)record->pid);
+		Process_list.list[j++] = (char *)record;
 	}
 	Process_list.count = j;
 #ifdef ORIGINAL_DEBUG//JY@1020
@@ -172,6 +342,9 @@ pid_t dofork( int new_process_group )
 	pid_t pid;
 	int i;
 	char *s;
+	struct lpd_child_record *record;
+	unsigned long long start_time;
+	int saved_errno;
 
 	pid = fork();
 	if( pid == 0 ){
@@ -226,8 +399,8 @@ pid_t dofork( int new_process_group )
 		 *		 W. Richard Stevens, Section 9.5
 		 */
 		}
-		/* we do not want to copy our parent's exit jobs or temp files */
-		Process_list.count = 0;
+		/* Release inherited child-generation records before dropping the list. */
+		lpd_child_records_clear();
 		Free_line_list( &Process_list );
 		Clear_tempfile_list();
 
@@ -241,8 +414,21 @@ pid_t dofork( int new_process_group )
 			plp_block_mask oblock; plp_unblock_all_signals( &oblock );
 		}
 	} else if( pid != -1 ){
+		record = (struct lpd_child_record *)malloc(sizeof(*record));
+		if (!record) {
+			lpd_child_abort_untracked(pid, ENOMEM);
+			return -1;
+		}
+		if (lpd_child_read_start_time(pid, &start_time) != 0) {
+			saved_errno = errno ? errno : EIO;
+			free(record);
+			lpd_child_abort_untracked(pid, saved_errno);
+			return -1;
+		}
+		record->pid = pid;
+		record->start_time = start_time;
 		Check_max(&Process_list,1);
-		Process_list.list[Process_list.count++] = Cast_int_to_voidstar(pid);
+		Process_list.list[Process_list.count++] = (char *)record;
 	}
 	return( pid );
 }
@@ -333,7 +519,7 @@ plp_signal_t cleanup (int passed_signal)
 	Killchildren( SIGINT );
 	Killchildren( SIGHUP );
 	Killchildren( SIGQUIT );
-	Process_list.count = 0;
+	lpd_child_records_clear();
 	DEBUG1("cleanup: done, exit(%d)", Errorcode);
 
 	if( Errorcode == 0 ){
