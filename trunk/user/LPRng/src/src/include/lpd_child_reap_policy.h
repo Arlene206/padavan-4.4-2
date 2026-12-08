@@ -103,4 +103,26 @@ lpd_child_remove_signal_decision(int pending, pid_t child,
     return 1;
 }
 
+
+/*
+ * A direct child whose start_time could not be captured may be killed only
+ * before the parent reaps it. ESRCH means it has already exited; the pending
+ * SIGCHLD path will still perform the normal owner-state cleanup.
+ */
+static inline int
+lpd_untracked_child_kill_result(pid_t child, int kill_status, int kill_error)
+{
+    if (child <= 1) {
+        errno = EINVAL;
+        return -1;
+    }
+    if (kill_status == 0 ||
+        (kill_status < 0 && kill_error == ESRCH)) {
+        errno = 0;
+        return 0;
+    }
+    errno = kill_error > 0 ? kill_error : EIO;
+    return -1;
+}
+
 #endif /* LPD_CHILD_REAP_POLICY_H */

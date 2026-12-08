@@ -924,9 +924,40 @@ int main(int argc, char *argv[])
 		lptstatus.pid = childpid;
 		lptstatus.start_time = 0ULL;
 		if (lpd_child_read_start_time(childpid, &lptstatus.start_time) < 0) {
-			syslog(LOG_ERR, "cannot capture LPD worker PID generation %d: %m",
-			       (int)childpid);
+			int identity_errno = errno > 0 ? errno : EIO;
+			int kill_result;
+			int kill_errno = 0;
+
 			lptstatus.start_time = 0ULL;
+			/*
+			 * This direct child is still our unreaped child: SIGCHLD only
+			 * latches work, and this parent has not called waitpid() for it.
+			 * Its PID therefore cannot have been released and reused here.
+			 */
+			kill_result = kill(childpid, SIGKILL);
+			if (kill_result < 0)
+				kill_errno = errno > 0 ? errno : EIO;
+			if (lpd_untracked_child_kill_result(childpid, kill_result,
+							    kill_errno) < 0) {
+				int termination_errno = errno;
+
+				syslog(LOG_CRIT,
+				       "cannot capture LPD worker PID generation %d (%s) "
+				       "or terminate untracked child (%s)",
+				       (int)childpid, strerror(identity_errno),
+				       strerror(termination_errno));
+			} else if (kill_result == 0) {
+				syslog(LOG_ERR,
+				       "cannot capture LPD worker PID generation %d: %s; "
+				       "SIGKILL sent to untracked child",
+				       (int)childpid, strerror(identity_errno));
+			} else {
+				syslog(LOG_ERR,
+				       "cannot capture LPD worker PID generation %d: %s; "
+				       "untracked child already exited",
+				       (int)childpid, strerror(identity_errno));
+			}
+			errno = identity_errno;
 		}
 	}
         lpd_worker_fork_pending = 0;

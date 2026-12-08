@@ -224,6 +224,36 @@ test_remove_signal_rejects_unverified_worker_identity(void)
     assert(errno == EINVAL);
 }
 
+static void
+test_untracked_child_termination_requires_a_safe_direct_child_result(void)
+{
+    assert(lpd_untracked_child_kill_result((pid_t)432, 0, 0) == 0);
+    assert(errno == 0);
+
+    /* The child exited before signalling; SIGCHLD will still reap it. */
+    assert(lpd_untracked_child_kill_result((pid_t)432, -1, ESRCH) == 0);
+    assert(errno == 0);
+
+    errno = 0;
+    assert(lpd_untracked_child_kill_result((pid_t)432, -1, EPERM) == -1);
+    assert(errno == EPERM);
+
+    errno = 0;
+    assert(lpd_untracked_child_kill_result((pid_t)432, -1, 0) == -1);
+    assert(errno == EIO);
+
+    errno = 0;
+    assert(lpd_untracked_child_kill_result((pid_t)432, 1, 0) == -1);
+    assert(errno == EIO);
+
+    errno = 0;
+    assert(lpd_untracked_child_kill_result((pid_t)1, 0, 0) == -1);
+    assert(errno == EINVAL);
+    errno = 0;
+    assert(lpd_untracked_child_kill_result((pid_t)-1, 0, 0) == -1);
+    assert(errno == EINVAL);
+}
+
 int main(void)
 {
     test_reaps_all_ready_children_in_process_context();
@@ -234,6 +264,7 @@ int main(void)
     test_missing_callbacks_fail_closed();
     test_reaped_owner_pid_is_detached_only_for_matching_child();
     test_reaped_owner_pid_detach_rejects_invalid_inputs();
+    test_untracked_child_termination_requires_a_safe_direct_child_result();
     test_remove_signal_is_deferred_for_the_entire_worker_admission_window();
     test_remove_signal_without_a_pending_request_is_a_noop();
     test_remove_signal_rejects_unverified_worker_identity();

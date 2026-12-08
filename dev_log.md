@@ -1,3 +1,12 @@
+## 2026-12-08 — Terminate LPRng workers whose PID generation cannot be captured
+
+- Parent main: cc49c64af7e07dec1a885b1749ddc6cbe26a4514.
+- The active LPD listener reserves a printer, forks a direct worker, and then reads /proc/PID/stat field 22 to publish its PID generation. On a procfs read/parse failure it previously left the worker running with start_time=0. Cancellation deliberately rejects that unverified identity, so a live worker could remain uncancellable and hold printer-busy state indefinitely.
+- The parent now sends SIGKILL to the still-unreaped direct child before clearing the fork/publication guard. This numeric PID use is bounded to the interval before waitpid releases it: SIGCHLD only latches work, and this parent has not reaped that child. The normal SIGCHLD reaper retains final PID/busy-state cleanup; ESRCH is treated as already exited, while other kill failures are logged at CRIT and never converted into false success.
+- Added GNU89/ASan/UBSan policy coverage for successful signalling, ESRCH, EPERM, missing errno, invalid status and invalid PID; extended the source contract to enforce signal-before-guard-release ordering. Exact-head Actions pending. No L3/L4 claim.
+
+---
+
 ## 2026-12-08 — Trigger XY-C1 firmware validation for xl2tpd production changes
 
 - The userland build list includes `xl2tpd` unconditionally (`trunk/user/Makefile`, `dir_y += xl2tpd`), and its package Makefile builds and installs `/usr/sbin/xl2tpd`.

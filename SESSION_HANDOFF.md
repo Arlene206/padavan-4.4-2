@@ -2,16 +2,28 @@
 
 ## Current repository state
 
-- Live main: `e3157746211ebaaf87375a1e926f0cded47a6126` before the current XY-C1 trigger-coverage slice. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
-- xl2tpd production hardening at `45df173778d94c33edefb73192806efddc5c215f`: persistent sibling lock, no-follow PID publication, checked writes and retained PID descriptor pinning its inode until shutdown. Dedicated workflow #48138157499 PASS. This source SHA has not had an XY-C1 firmware build: the XY-C1 workflow's path filter omitted `trunk/user/xl2tpd/**`.
-- LPRng SIGCHLD source changes through `f0061c566873a0150fef52dca65ff233ae2568ba` received dedicated workflow #48128647654 with a historical test compile failure that was later corrected. Exact LPRng workflow #48130511800 on test/checker SHA `95caffccbc16ba74f094e5449a6f9bce2b9665f2` PASS (all policy executables and integration assertions). The current production LPRng source remains covered by XY-C1 run #48128647601 on `f0061c...`: Build XY-C1, TRX verification and artifact upload all PASS; artifact `XY-C1-firmware-f0061c566873a0150fef52dca65ff233ae2568ba` (12,971,748 bytes).
-- XY-C1 run #48130511661 on `95caff...` was intentionally host-only (Build/TRX/upload skipped) because that commit changed only tests/checker/docs; do not mistake it for a firmware build. The earlier XY-C1 run #48116809996 on `2bbaae3...` failed during Build and was followed by successful exact production builds at #48124679776 (SHA `b21e5e...`) and #48128647601 (SHA `f0061c...`).
-- Archive rotation on live main is complete: AI handoff workflow #48138805106 PASS; `docs/dev-log/2026/12/part-069.md` contains 100 indexed records, root `dev_log.md` retains 21. MiniUPnP UDP/NFQUEUE/select and 802.1x exact e315 workflows all PASS.
-- Process inventory #48138157478, fail-closed process inventory #48138164501, NVRAM #48138164106 and HTTPD #48138157497 PASS on source SHA `45df...`. XY-C1 #48135489042 passed Build/TRX/artifact only on older SHA `04c3709f233fed3dddc7b61c57072b45556949d5`, not the later xl2tpd changes. Physical-router L4 remains NOT VERIFIED.
+- Active branch: main; parent for this LPRng source slice: cc49c64af7e07dec1a885b1749ddc6cbe26a4514. Use main-only complete-tree commits and force=false expected-SHA updates.
+- Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; never modify it.
+- xl2tpd PID-file hardening at 45df173778d94c33edefb73192806efddc5c215f passed dedicated workflow #48138157499. Commit cc49c64 adds missing XY-C1 path-filter coverage for `trunk/user/xl2tpd/**`; exact-head XY-C1 run #48140087022 was in progress at last poll. Require Build XY-C1, TRX verification and artifact upload on one SHA before claiming L3 for later xl2tpd changes.
+- LPRng SIGCHLD policy/source changes through f0061c566873a0150fef52dca65ff233ae2568ba passed exact-head LPRng workflow #48130511800 on test/checker SHA 95caffccbc16ba74f094e5449a6f9bce2b9665f2. Production LPRng target build and TRX/artifact #48128647601 passed on SHA f0061c566873a0150fef52dca65ff233ae2568ba. The new LPD untracked-child generation-failure fix is pending exact-head host regression and source integration Actions.
+- Process inventory #48138157478 and fail-closed source #48138164501, NVRAM #48138164106 and HTTPD #48138157497 passed on SHA 45df173778d94c33edefb73192806efddc5c215f. AI handoff archive rotation passed #48138805106; root dev_log.md has 21 records and part-069 preserves 100 archived records.
+- Physical-router L4 remains NOT VERIFIED.
 
-## Active task
+## Active task — Validate fail-closed LPRng worker generation publication
 
-Restore missing XY-C1 firmware-trigger coverage for the unconditional xl2tpd package. `trunk/user/Makefile` always adds `xl2tpd` to `dir_y`; `trunk/user/xl2tpd/Makefile` builds the package and installs its daemon into firmware. The workflow path allowlist did not cover this package. Add `trunk/user/xl2tpd/**` and a regression test ensuring production source edits trigger firmware validation while files under `src/tests` remain host-only. Then inspect the new exact-head workflow and require Build, TRX verification and artifact upload on the same SHA before claiming L3.
+- The LPD parent previously left a successfully forked direct worker running if /proc/PID/stat start_time capture failed, with lptstatus.start_time=0. SIGUSR2 cancellation correctly rejects that unverified identity, leaving a live child potentially uncancellable and its printer reservation held.
+- This commit sends SIGKILL to that direct child before releasing lpd_worker_fork_pending. This is safe only because the child is still unreaped: SIGCHLD handler just latches, and the parent has not yet called waitpid for this fork. The normal SIGCHLD reaper still performs owner PID and busy-state cleanup.
+- Confirm the dedicated LPRng workflow compiles/runs the policy test under GNU89/ASan/UBSan, then passes scripts/check_lprng_sigchld.py and child-identity integration. Inspect exact job logs for any failure.
+- Also poll XY-C1 #48140087022 from the prior package-trigger correction. It builds the xl2tpd production package on a later source SHA; do not infer L3 until Build, TRX and artifact upload pass on that same SHA.
+- Keep the backup untouched. Continue independent source work while Actions are pending.
+
+## Verification boundary
+
+- Parent cc49c64af7e07dec1a885b1749ddc6cbe26a4514: workflow-size guard #48140086779 PASS; AI docs #48140086719 PASS; MiniUPnP select/UDP/NFQUEUE #48140086757/#48140086566/#48140086864 PASS; 802.1x #48140086759 PASS; HTTPD #48140086630 PASS. XY-C1 #48140087022 and process inventory #48140086786 were still in progress at last poll.
+- LPRng baseline: #48130511800 PASS on test/checker SHA 95caff...; production XY-C1 #48128647601 PASS on source SHA f0061c... . Current LPRng PID-generation failure slice still requires exact-head host and source-contract validation.
+- xl2tpd dedicated workflow #48138157499 PASS on 45df173...; no L3 for xl2tpd until the new exact-head XY-C1 run completes all build/TRX/artifact stages.
+- No physical-router L4 claim.
+
 
 ## Current BusyBox pkill generation-fence checker correction
 
