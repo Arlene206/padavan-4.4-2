@@ -278,7 +278,8 @@ require("PSSCAN_ARGV0|PSSCAN_START_TIME" in signal_mdevs and
         mdev_scan < mdev_stage < mdev_stage_time < mdev_scan_error <
         mdev_signal_loop < mdev_identity < mdev_kill and
         "errno == EAGAIN" in signal_mdevs and
-        "errno != ESRCH" in signal_mdevs and
+        "errno = 0;" in signal_mdevs and
+        "kill_error != ESRCH" in signal_mdevs and
         "free(pending);" in signal_mdevs and
         "if (signal_mdevs(my_pid) != 0)" in MDEV and
         "process_scan_failed ? EXIT_FAILURE : EXIT_SUCCESS" in MDEV,

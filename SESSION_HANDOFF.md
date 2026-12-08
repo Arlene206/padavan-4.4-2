@@ -2,13 +2,13 @@
 
 ## Current repository state
 
-- Current main immediately before this shared-generation symbol correction: `676fd17986fff357a7e90314a678fe15903ecf7d`; this handoff is included in the resulting main commit (THIS COMMIT). The earlier nested-tree mistake was repaired by `b48a6a2ba828763bc6f24cb9aaa27d728dce92b7`; the root tree remains intact.
+- Current main immediately before the mdev expected-race errno cleanup: `2eaec538ac213e511f28704e400766a52465966c`; this handoff is included in the resulting main commit (THIS COMMIT). The earlier nested-tree mistake was repaired by `b48a6a2ba828763bc6f24cb9aaa27d728dce92b7`; the root tree remains intact.
 - Develop on main only. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it. PR #1 remains closed/unmerged; review its unique patch for target OpenSSL/API compatibility before any port.
 - No local checkout is available in this session. SCUT watchdog comm-snapshot/execve regression passed exact-head workflow #48031202133; XL2TPD ASan/UBSan PID-file policy test and static checker passed exact-head Process run #48031709923. No local shell tests, MIPS firmware builds, target runtime or physical-router validation are claimed.
 
 ## Active task
 
-Correct the shared helper's internal reader call after moving PID-generation code out of `pgrep.c`: `procps_pid_generation_is_current()` must call `procps_read_pid_start_time()`, not the old `pgrep_read_pid_start_time()` symbol. Require this exact call in the static contract before inspecting the mdev Actions.
+Clear `errno` on successful `mdev::signal_mdevs()` results after normal vanished/replaced target races. The function must not return success with stale EAGAIN/ESRCH in errno, because callers may inspect errno independently of the return value.
 
 Completed source slices:
 - AliyunDrive WebDAV: `c35b308288592d75de2711989f9cd02e706c9e6b`, tests through `55d6e76f88ba18c9888f1b831852658f1130bd19`.
@@ -161,6 +161,13 @@ The process scanner audit has since advanced through Redsocks and into Adbyby. T
 - No local checkout/compiler; exact-head Actions for this correction pending. No L3/L4 validation.
 - Next: inspect exact-head process lifecycle/BusyBox Actions for the symbol correction and complete mdev generation fence.
 
+## Current mdev expected-race errno cleanup
+
+- Base main: `2eaec538ac213e511f28704e400766a52465966c`; resulting checkpoint: THIS COMMIT.
+- The previous mdev snapshot change correctly skipped stale PID generations (EAGAIN) and vanished fd/process races (ESRCH), but could leave one of those expected-race values in `errno` while returning success. Clear errno after each ignored EAGAIN/ESRCH race and explicitly restore errno=0 before a successful function return. Unexpected identity/kill errors retain the first error.
+- Exact-head Actions on `2eaec538...` were polled after the shared-helper symbol correction; keep the full result as pending until the run snapshots are directly confirmed. No local C compilation or target firmware/router validation.
+- Next: inspect exact-head mdev run and continue process-control audit.
+
 ## Completed Redsocks slice
 
 - `trunk/user/redsocks/redsocks.sh` previously published each validated PID/start_time immediately, so later pidof/procfs candidate inspection could recycle an earlier PID after its first check. Both pidof-success and procfs-fallback paths now stage candidate pairs and share a complete second identity pass before publishing.
@@ -257,7 +264,7 @@ The process scanner audit has since advanced through Redsocks and into Adbyby. T
 
 ## Exact first action for the next GPT
 
-1. Inspect all Actions on the live main SHA containing the corrected shared PID-generation helper. Repair any C compile, link, checker or mdev lifecycle regression; then continue process-control side-effect audit.
+1. Inspect exact-head Actions for the mdev errno cleanup. Repair any CI regression, then continue checking remaining process-control applets for side effects before a complete scan.
 
 ## Mandatory handoff checkpoint
 

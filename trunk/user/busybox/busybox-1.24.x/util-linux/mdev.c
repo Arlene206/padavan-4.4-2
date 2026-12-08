@@ -1057,16 +1057,23 @@ static int signal_mdevs(unsigned my_pid)
 			pending[i].pid, pending[i].start_time);
 
 		/* The old task exited or its PID has already been reused. */
-		if (identity_status == 0 || (identity_status < 0 && errno == EAGAIN))
+		if (identity_status == 0)
 			continue;
+		if (identity_status < 0 && errno == EAGAIN) {
+			errno = 0;
+			continue;
+		}
 		if (identity_status < 0) {
 			if (signal_error == 0)
 				signal_error = errno ? errno : EIO;
 			continue;
 		}
-		if (kill(pending[i].pid, SIGCHLD) != 0 && errno != ESRCH) {
-			if (signal_error == 0)
-				signal_error = errno ? errno : EIO;
+		if (kill(pending[i].pid, SIGCHLD) != 0) {
+			int kill_error = errno ? errno : EIO;
+			if (kill_error != ESRCH && signal_error == 0)
+				signal_error = kill_error;
+			if (kill_error == ESRCH)
+				errno = 0;
 		}
 	}
 
@@ -1075,6 +1082,7 @@ static int signal_mdevs(unsigned my_pid)
 		errno = signal_error;
 		return -1;
 	}
+	errno = 0;
 	return 0;
 }
 

@@ -1,3 +1,13 @@
+## 2026-12-08 — Clear errno after expected mdev process races
+
+- Base main: `2eaec538ac213e511f28704e400766a52465966c`; resulting commit: THIS COMMIT.
+- The new mdev PID-generation fence intentionally ignores stale-generation EAGAIN and disappeared-target ESRCH. A skipped EAGAIN or ESRCH could remain in errno when the function returned success, which is an undesirable success-state ambiguity for callers.
+- Clear errno when ignoring those expected races and before a successful return; continue preserving the first unexpected read/kill error.
+- No local compilation. Exact-head Actions pending. No L3/L4 claim.
+- Next: verify exact-head workflows and continue process-control side-effect audit.
+
+---
+
 ## 2026-12-08 — Fix shared PID-generation reader symbol after extraction
 
 - Base main: `676fd17986fff357a7e90314a678fe15903ecf7d`; resulting commit: THIS COMMIT.
