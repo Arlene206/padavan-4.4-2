@@ -1,3 +1,11 @@
+## 2026-12-08 — Normalize PID-file checker calls independent of line wrapping
+
+- Parent main: 99ff2acea5042b29c28110ea203610572560f0bb. Exact Process lifecycle run #48162371419 passed the process PID-file identity regression, the shared PID-file record policy regression and all preceding lifecycle/integration steps, then failed only at scripts/check_process_lifecycle_integration.py:1009. The checker expected a function call without whitespace after the opening parenthesis, while the valid source wrapped the arguments onto the following line.
+- Normalize all whitespace in the read-identity and signal-identity call checks before matching their argument sequence. This is a checker-only repair; production C and regression behavior are unchanged.
+- Exact-head Process lifecycle validation is pending. XY-C1 run #48162371139 on product-source SHA 99ff2ac was in progress at last inspection; no L3/L4 claim.
+
+---
+
 ## 2026-12-08 — Reject oversized PID-file records beyond the read buffer
 
 - Parent main: a25c85bcc0ca64d816f220a151f67f3692286ea7. The bounded reader stopped when its 64-byte buffer filled but did not verify EOF. The legacy linkname parser permits bounded numeric fields with leading zeros, so a complete valid-looking prefix could occupy the buffer while unread trailing bytes remained; the reader could accept that malformed oversized file.

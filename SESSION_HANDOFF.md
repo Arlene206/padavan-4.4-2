@@ -2,29 +2,25 @@
 
 ## Current repository state
 
-- Live main before bounded PID-file EOF probe: a25c85bcc0ca64d816f220a151f67f3692286ea7; frozen backup backup/pre-plugin-overhaul-2026-11-14 remains immutable at 72f4f157a084f8184b9597ca5bf334b8080e5807.
-- PID-file current-path checks now cover read-side descriptor lstat, post-procfs identity reread, and writer post-rename inode verification. The 25b compile failure (missing saved_errno local) is fixed in 1dc3fc978aaa71f11a66b789dd4ea398f2704fdc; the checker success-path ordering was adjusted in 7acb27be768fe70ff7a6d9c8e53c2ae99898125d.
-- The real-filesystem inode replacement regression was added in a25c85bcc0ca64d816f220a151f67f3692286ea7. Exact-head Process lifecycle #48161923853 was in progress after checkout at last poll; process inventory #48161923567 and AI handoff #48161923527 were also running.
-- A parser boundary review found process_pidfile_read() stopped after filling its 64-byte buffer without observing EOF. The linkname parser accepts bounded numeric fields with leading zeros; a 64-byte valid-looking prefix could therefore be accepted while trailing bytes remained unread. Add a one-byte EOF probe and reject any positive result as EOVERFLOW, preserving read errors.
-- a25c85 NFQUEUE #48161923856, AP/router #48161923410, HTTPD #48161923449 and NVRAM audit #48161923450 were in progress at last poll; no final states yet.
-- Physical-router L4 remains NOT VERIFIED.
+- Live `main` before this checker correction: `99ff2acea5042b29c28110ea203610572560f0bb`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains untouched at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Shared PID-file reading now validates descriptor/path inode identity, rechecks the PID/start-time after procfs validation, and probes one extra byte when its 64-byte buffer fills. Oversized suffixes fail with `EOVERFLOW`; EOF is accepted and read errors are preserved. The regression and integration source contract landed in `99ff2acea5042b29c28110ea203610572560f0bb`.
+- Exact-head Process lifecycle run `#48162371419` on `99ff2ac` completed FAIL only at final step “Verify shared-library and RC integration boundaries”: checker line 1009 expected a call with no whitespace after `(`, while the valid C call is split across lines. The process PID-file identity regression, shared PID-file policy regression, and all earlier job steps completed PASS; no production-code failure was reported.
+- The follow-up changes only the integration checker to remove all whitespace before matching the function call. The shared process inventory run `#48162371503`, AI handoff run `#48162371320`, HTTPD `#48162371215`, NVRAM audit `#48162371321`, AP/router `#48162371239`, MiniUPnP UDP/select/NFQUEUE `#48162371411`/`#48162371393`/`#48162371288`, LLTD `#48162371236`, 802.1x `#48162371228`, VPN lifecycle `#48162371194`, watchdog `#48162371308`, and detect_link `#48162371326` passed on `99ff2ac`.
+- XY-C1 firmware validation `#48162371139` for `99ff2ac` was still in progress at last inspection. Require Build, TRX verification, and artifact upload to pass on that same product-source SHA before claiming L3. Physical-router L4 remains NOT VERIFIED.
 
-## Active task — Reject oversized PID-file suffixes
+## Active task — Repair the PID-file source-checker formatting assumption
 
-- Base main: a25c85bcc0ca64d816f220a151f67f3692286ea7; resulting checkpoint: THIS COMMIT.
-- When the bounded PID-file read exactly fills its buffer, probe one additional byte. EOF is accepted; any additional data fails with EOVERFLOW; read failures preserve their errno. The descriptor remains pinned for subsequent pathname identity checks.
-- A small policy regression covers EOF, positive extra data and negative/read-error preservation. The source contract requires the probe after a full buffer.
-- Next: inspect exact-head Process lifecycle, inventory, AI handoff and XY-C1 Actions for THIS COMMIT. Confirm PID-file reader and writer GNU89/ASan/UBSan tests pass; fix the next actual failure. No L3 until same-SHA Build/TRX/artifact all pass.
-- Physical-router L4 NOT VERIFIED.
+- Parent main: `99ff2acea5042b29c28110ea203610572560f0bb`; this commit is the checker-only follow-up.
+- The normalized function body previously used `" ".join(...)`, which intentionally retained one space after an opening parenthesis and caused a false negative for a valid wrapped call. Normalize all whitespace with `"".join(...)` for both read-identity and signal-identity call assertions.
+- No production code or runtime policy changes in this slice. The process PID-file C regressions passed in the parent run; only the final source-contract assertion failed.
+- Next: inspect the exact-head Process lifecycle run for THIS COMMIT and the existing XY-C1 run `#48162371139` on product-source SHA `99ff2ac`. Fix any real failure; do not wait on unrelated pending jobs. No L3 without same-SHA Build/TRX/artifact PASS.
 
 ## Verification boundary
 
-- 25b54374388b804c7b1d45b4f88675f29c42dd8e: Process lifecycle compile failed at PID-file regression due missing saved_errno; fixed in 1dc3fc9.
-- 1dc3fc978aaa71f11a66b789dd4ea398f2704fdc: PID-file writer post-rename inode verification added; exact process run was cancelled before completion.
-- 7acb27be768fe70ff7a6d9c8e53c2ae99898125d: source checker success-path ordering corrected.
-- a25c85bcc0ca64d816f220a151f67f3692286ea7: real-filesystem replacement regression committed, exact Actions pending.
-- This commit adds oversized-record EOF detection; exact-head Actions pending.
-- No firmware L3 or physical-router L4 claim.
+- `99ff2acea5042b29c28110ea203610572560f0bb`: Process inventory and AI handoff PASS. Process lifecycle failed only at the stale source-format assertion in line 1009; the PID-file C test steps and all earlier steps passed.
+- `99ff2ac` XY-C1 run `#48162371139`: PENDING at last inspection; Build/TRX/artifact not yet confirmed.
+- Checker-only correction is pending exact-head Process lifecycle validation.
+- No L3 or physical-router L4 claim.
 
 ## Current BusyBox pkill generation-fence checker correction
 
@@ -256,7 +252,7 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 Recover once, then continue the same authorized engineering task across conversations. Use one atomic main commit per logical slice: create all blobs, one complete tree and one commit, then update main with a non-forced expected-SHA compare-and-swap. Inspect exact-head Actions, continue independent tasks while checks are pending, and finish a safe slice before context exhaustion. Before context exhaustion, leave an accurate first action and verification record. Do not ask the user what to do next.
 ## Exact first action for the next GPT
 
-1. Inspect exact-head USB storage hotplug workflow for the shared-alarm policy. Confirm GNU89 policy compile/run and both embedded source-audit copies pass.
-2. Inspect exact-head XY-C1. Require Build, TRX verification and artifact upload all PASS on that same SHA before claiming firmware validation for these Optware changes.
-3. Poll ca0b6 XY-C1 #48145638077 and Firefly NVRAM audit #48147004525 separately; they belong to ancestor SHAs. Continue independent source-backed lifecycle work while pending.
-4. Preserve frozen backup `backup/pre-plugin-overhaul-2026-11-14`; use one complete tree/commit per slice and update main only with `force:false` plus `expected_sha`. Physical-router L4 remains NOT VERIFIED.
+1. Refresh `refs/heads/main`; the parent for this checkpoint is `99ff2acea5042b29c28110ea203610572560f0bb`, and the new checker-only commit is the current `main` head.
+2. Inspect the exact-head Process lifecycle run for this commit. Require the final shared-library/RC integration checker and all preceding GNU89/ASan/UBSan and lifecycle tests to PASS.
+3. Check XY-C1 run `#48162371139` on product-source SHA `99ff2ac`; claim L3 only when Build, TRX verification, and artifact upload all PASS on that same SHA.
+4. Then continue the next independent source-backed lifecycle defect without re-auditing completed slices. Preserve frozen backup `backup/pre-plugin-overhaul-2026-11-14`; use one complete Git tree/commit per slice and non-forced `expected_sha` updates. Physical-router L4 remains NOT VERIFIED.
