@@ -114,14 +114,33 @@ echo "SQM stop state-marker cleanup status regression: PASS"
 # SQM_LIB_DIR, even when those paths exist.
 mkdir -p "$TMP_DIR/net"
 printf 'IFACE=lo\nSCRIPT=test.qos\n' > "$TMP_DIR/net/lo.state"
+: > "$EVENT_LOG"
 if IFACE=../net/lo SCRIPT=test.qos EVENT_LOG="$EVENT_LOG" /bin/sh "$TMP_DIR/stop-sqm"; then
     invalid_iface_status=0
 else
     invalid_iface_status=$?
 fi
 [ "$invalid_iface_status" -eq 2 ] || fail "path-like stop IFACE status=$invalid_iface_status expected=2"
+! grep -q '^STOP
+
+STOP_INJECTION_MARKER="$TMP_DIR/invalid-stop-script-sourced"
+export STOP_INJECTION_MARKER
+cat > "$TMP_DIR/evil.qos" <<'EOF_EVIL'
+: > "$STOP_INJECTION_MARKER"
+sqm_stop() { return 0; }
+EOF_EVIL
+printf 'IFACE=lo\nSCRIPT=test.qos\n' > "$SQM_STATE_DIR/lo.state"
 : > "$EVENT_LOG"
-! grep -q '^STOP$' "$EVENT_LOG" || fail "path-like stop IFACE invoked a shaper"
+if IFACE=lo SCRIPT=../evil.qos EVENT_LOG="$EVENT_LOG" /bin/sh "$TMP_DIR/stop-sqm"; then
+    invalid_script_status=0
+else
+    invalid_script_status=$?
+fi
+[ "$invalid_script_status" -eq 2 ] || fail "path-like stop SCRIPT status=$invalid_script_status expected=2"
+[ ! -e "$STOP_INJECTION_MARKER" ] || fail "path-like stop SCRIPT sourced a file outside SQM_LIB_DIR"
+! grep -q '^STOP$' "$EVENT_LOG" || fail "path-like stop SCRIPT invoked a shaper"
+echo "SQM stop rejects interface and shaper-script path traversal: PASS"
+ "$EVENT_LOG" || fail "path-like stop IFACE invoked a shaper"
 
 STOP_INJECTION_MARKER="$TMP_DIR/invalid-stop-script-sourced"
 export STOP_INJECTION_MARKER
