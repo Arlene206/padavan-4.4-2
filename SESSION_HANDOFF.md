@@ -2,19 +2,19 @@
 
 ## Current repository state
 
-- Main at start of this slice: `b4103a5d579ef032b6c3748914fe93e573e155a1`. BusyBox start-stop-daemon PID publication now checks final-component symlinks, owner, hard-link count, writable mode and descriptor identity before destructive truncation; read/write opens avoid blocking and accidental controlling-terminal acquisition.
-- Exact-head BusyBox #48064948130 on parent `f26f2af` passed all GNU89/ASan/UBSan C regressions and failed the Python checker on the intentional duplicate-include guard assertion; `b4103a5` restores that include and corrects a stale source-contract check. Its BusyBox run #48065267149, Process inventory #48065267214, AI docs #48065267308 and companion runs were pending/in progress at last inspection; inspect them by exact SHA before claiming PASS.
-- PPTPD partial PID-file rollback is committed (`0deae75`) and the checker matcher is updated (`761fa88`), but exact-head PPTPD run #48064726356 failed the integration checker on its PID-file safety contract assertion after its GNU89/ASan/UBSan binary passed. The failure is recorded, not represented as a pass; inspect the current base checker/source before further PPTPD work.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807` and must not be modified. Develop on `main` only. No L3 firmware build or physical-router L4 validation is claimed.
+- Main at start of this slice: `7f0d5740763f21dbcc7a721b7f0e655142437334`. PPTPD now rolls back partial PID-file publication by inode identity and terminates the optional BCRELAY child when PID-file startup fails, while retaining the primary PID-file error.
+- Exact-head PoPToP #48065697566 on `7f0d574`: GNU89/ASan/UBSan policy regression PASS; integration checker failed at the PID-file hard-link assertion because the policy helper receives `struct stat *st` and the checker incorrectly searched for `st.st_nlink` instead of `st->st_nlink`. Fix is checker-only; no production/test failure was reported.
+- Exact-head Process inventory #48065697373 and AI docs #48065697452 PASS. MiniUPnP select #48065697277, UDP #48065697239, NFQUEUE #48065697279, 802.1x #48065697468 and PoPToP control signal #48065697485 PASS. XY-C1 #48065697481 completed all host policy checks but skipped Build XY-C1/TRX/artifact because no firmware production inputs changed; this is host-only, not L3. NVRAM #48065697671 was still running at last poll.
+- BusyBox inode-trust change on parent `b4103a5`: host regression #48065267149, Process inventory #48065267214, AI docs #48065267308 and companion select/UDP/NFQUEUE/802.1x/HTTPD/USB checks PASS. Its NVRAM run #48065267291 was cancelled when a newer run superseded it.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807` and must not be modified. Develop on `main` only. No firmware L3 build or physical-router L4 validation is claimed.
 
 ## Active task
 
-Stop the optional BCRELAY child if PPTPD cannot publish its PID file.
+Correct the PPTPD stat-pointer checker, then audit UDpxy PID-file handling.
 
-- Main currently forks BCRELAY before calling `log_pid(pid_file)`. If the PID file cannot be safely published, main returns failure immediately, skipping the normal post-`pptp_manager()` BCRELAY termination block; this leaves the helper child running although PPTPD refuses to start.
-- Add an injectable cleanup policy: send SIGTERM to a positive child PID, treat ESRCH as already stopped, preserve other kill errors for warning logs, and preserve the original PID-file error as the primary errno. Cover no-child, successful kill, ESRCH, and hard-failure outcomes. The first host build exposed that the new test helper preceded its policy-header include; move it below the include before relying on the Actions result.
-- Extend the integration checker to require child cleanup inside the PID-file failure block before return, not only in the normal daemon-exit path.
-- First next action: inspect exact-head PPTPD host regression and checker, then current BusyBox/inventory/AI/XY-C1 Actions. Do not infer L3/L4 from host tests.
+- The host C regression already passed. The source-contract checker used dot-member syntax for a `struct stat *`, even though production correctly accesses `st->st_nlink`; replace the matcher with pointer syntax and re-run exact-head PPTPD Actions.
+- Next source candidate: `trunk/user/udpxy/src/udpxy.c` and `udpxrec.c`. Inspect `set_pidfile()` / `make_pidfile()`, open flags, descriptor validation, partial-write behavior and cleanup-on-failure; only implement a concrete unsafe path with a focused regression.
+- First next action: inspect exact-head PPTPD policy and integration steps, and current NVRAM/XY-C1 statuses. Do not infer L3/L4 from host tests.
 
 
 Completed source slices:

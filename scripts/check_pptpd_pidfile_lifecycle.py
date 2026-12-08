@@ -40,7 +40,7 @@ assert "st.st_dev != device" in HDR and "st.st_ino != inode" in HDR
 assert "ESTALE" in HDR
 assert "fopen(" not in writer and "fprintf(" not in writer
 assert "PPTPD_PIDFILE_MAX_EINTR 8U" in HDR
-assert "st.st_nlink != 1" in HDR and "S_IWGRP | S_IWOTH" in HDR
+assert "st->st_nlink != 1" in HDR and "S_IWGRP | S_IWOTH" in HDR
 assert "if (n == 0" in HDR and "errno == EINTR" in HDR
 for test in ("test_fd_policy", "test_partial_and_interrupted_writes",
              "test_bounded_eintr_and_truncate_failure",

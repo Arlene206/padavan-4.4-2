@@ -1,3 +1,12 @@
+## 2026-12-08 — Fix PPTPD stat-pointer source-contract matcher
+
+- Base main: `7f0d5740763f21dbcc7a721b7f0e655142437334`; resulting commit: THIS COMMIT.
+- Exact-head #48065697566 passed the GNU89/ASan/UBSan C policy regression, then failed the Python integration contract because it searched for `st.st_nlink != 1`; production accepts `struct stat *st` and correctly uses `st->st_nlink`.
+- Corrected the checker to match pointer-member syntax. No production C or regression semantics changed.
+- Process inventory and AI docs passed; MiniUPnP select/UDP/NFQUEUE, 802.1x and PoPToP control-signal suites passed. XY-C1 was host-only with Build/TRX/artifact skipped because there were no production input changes. NVRAM remained in progress. No L3/L4 claim.
+
+---
+
 ## 2026-12-08 — Fix PoPToP cleanup regression include order
 
 - Base main: `effb2f6f2119de984ad05f2955afc764aaebb0c0`; resulting commit: THIS COMMIT.
