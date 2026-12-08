@@ -1,3 +1,13 @@
+## 2026-12-08 — Preflight every killall5 PID generation before signalling
+
+- Exact source baseline: `95caffccbc16ba74f094e5449a6f9bce2b9665f2`. The active `killall5` implementation staged a complete `PID:start_time` snapshot, but the identity-check and per-PID signal were in a single loop. A hard procfs error on a later candidate could be discovered only after earlier processes had already received the requested signal.
+- Split the signal commit into two phases: first revalidate every staged PID generation and remove vanished/reused PIDs; abort to the common SIGCONT/resume path if any unexpected error occurs. Only after the whole preflight succeeds does the signal phase begin, and each retained generation is checked again immediately before `kill(2)`.
+- Added a GNU89 regression with a valid first candidate and a later EACCES; it asserts no simulated signal is committed. Extended `check_busybox_pidlist_scan.py` to enforce ordering and no per-PID signal inside the preflight loop.
+- Exact-head LPRng #48130511800, Process inventory #48130511847, AI handoff #48130511833, NVRAM #48130512026, HTTPD #48130511753, MiniUPnP select/NFQUEUE/UDP #48130511843/#48130511945/#48130511817 and 802.1x #48130511795 all PASS on `95caffccbc16ba74f094e5449a6f9bce2b9665f2`.
+- XY-C1 #48130511661 completed HOST-ONLY, with Build/TRX/artifact skipped; L3 and physical-router L4 remain NOT VERIFIED. The new BusyBox change requires exact-head CI.
+
+---
+
 ## 2026-12-08 — Add negative-PID LPRng cancellation regression
 
 - Parent main: `1ad0ad4d2f56d7839f3ca91a98cfcc47fe59f4c0`; its exact-head LPRng run #48129599349 passed all host policy executables and failed only the source-checker lookup of the multiline reservation condition.

@@ -29,6 +29,42 @@ static void test_reused_pid_generation_is_skipped(void)
            KILLALL5_GENERATION_SKIP);
 }
 
+static void test_late_preflight_error_prevents_signal_commit(void)
+{
+    int identity_status[2];
+    int identity_error[2];
+    unsigned int i;
+    int preflight_error = 0;
+    int simulated_signals = 0;
+
+    identity_status[0] = 1;
+    identity_error[0] = 0;
+    identity_status[1] = -1;
+    identity_error[1] = EACCES;
+
+    for (i = 0; i < 2; i++) {
+        enum killall5_generation_decision decision =
+            killall5_generation_decision(identity_status[i], identity_error[i]);
+
+        if (decision == KILLALL5_GENERATION_ERROR) {
+            preflight_error = identity_error[i] ? identity_error[i] : EIO;
+            break;
+        }
+    }
+
+    if (preflight_error == 0) {
+        for (i = 0; i < 2; i++) {
+            if (killall5_generation_decision(identity_status[i],
+                                             identity_error[i]) ==
+                KILLALL5_GENERATION_SIGNAL)
+                simulated_signals++;
+        }
+    }
+
+    assert(preflight_error == EACCES);
+    assert(simulated_signals == 0);
+}
+
 static void test_unexpected_identity_errors_abort_signal_pass(void)
 {
     assert(killall5_generation_decision(-1, EIO) ==
@@ -46,6 +82,7 @@ int main(void)
     test_vanished_generation_is_skipped();
     test_reused_pid_generation_is_skipped();
     test_unexpected_identity_errors_abort_signal_pass();
+    test_late_preflight_error_prevents_signal_commit();
     puts("BusyBox killall5 complete-snapshot policy regression: PASS");
     return 0;
 }

@@ -368,14 +368,44 @@ int kill_main(int argc UNUSED_PARAM, char **argv)
 		if (!killall5_inventory_is_complete(scan_error))
 			goto resume;
 
-		/* Only a complete snapshot may reach the signal-commit phase. */
+		/*
+		 * Preflight every staged PID generation before the first per-PID
+		 * signal. A late procfs permission/I/O error must not leave an
+		 * arbitrary prefix of the process set already signalled.
+		 */
 		for (i = 0; i < pending_count; i++) {
 			int identity_status = procps_pid_generation_is_current(
 				pending[i].pid, pending[i].start_time);
 			int decision = killall5_generation_decision(identity_status, errno);
 
-			if (decision == KILLALL5_GENERATION_SKIP)
+			if (decision == KILLALL5_GENERATION_SKIP) {
+				pending[i].pid = 0;
 				continue;
+			}
+			if (decision == KILLALL5_GENERATION_ERROR) {
+				signal_error = errno ? errno : EIO;
+				error_pid = pending[i].pid;
+				break;
+			}
+		}
+		if (signal_error != 0)
+			goto resume;
+
+		/* Revalidate each pinned generation immediately before kill(2). */
+		for (i = 0; i < pending_count; i++) {
+			int identity_status;
+			int decision;
+
+			if (pending[i].pid == 0)
+				continue;
+			identity_status = procps_pid_generation_is_current(
+				pending[i].pid, pending[i].start_time);
+			decision = killall5_generation_decision(identity_status, errno);
+
+			if (decision == KILLALL5_GENERATION_SKIP) {
+				pending[i].pid = 0;
+				continue;
+			}
 			if (decision == KILLALL5_GENERATION_ERROR) {
 				signal_error = errno ? errno : EIO;
 				error_pid = pending[i].pid;

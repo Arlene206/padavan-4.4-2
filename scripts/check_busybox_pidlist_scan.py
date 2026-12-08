@@ -119,18 +119,28 @@ stage_pid = killall5.index("pending[pending_count].pid = (pid_t)p->pid", while_p
 stage_time = killall5.index("pending[pending_count].start_time = p->start_time", stage_pid)
 scan_error_pos = killall5.index("if (errno != 0)", stage_time)
 inventory_gate = killall5.index("killall5_inventory_is_complete(scan_error)", scan_error_pos)
-signal_loop = killall5.index("for (i = 0; i < pending_count; i++)", inventory_gate)
-identity_check = killall5.index("procps_pid_generation_is_current(", signal_loop)
-generation_gate = killall5.index("killall5_generation_decision(identity_status, errno)", identity_check)
+preflight_loop = killall5.index("for (i = 0; i < pending_count; i++)", inventory_gate)
+preflight_identity = killall5.index("procps_pid_generation_is_current(", preflight_loop)
+preflight_decision = killall5.index("killall5_generation_decision(identity_status, errno)", preflight_identity)
+preflight_skip = killall5.index("pending[i].pid = 0;", preflight_decision)
+preflight_abort = killall5.index("if (signal_error != 0)", preflight_skip)
+preflight_resume = killall5.index("goto resume;", preflight_abort)
+signal_loop = killall5.index("for (i = 0; i < pending_count; i++)", preflight_resume)
+signal_identity = killall5.index("procps_pid_generation_is_current(", signal_loop)
+generation_gate = killall5.index("killall5_generation_decision(identity_status, errno)", signal_identity)
 target_signal = killall5.index("kill(pending[i].pid, signo)", generation_gate)
 resume_pos = killall5.index("resume:", target_signal)
 continue_pos = killall5.index("kill(-1, SIGCONT)", resume_pos)
 report_pos = killall5.index('bb_perror_msg("process scan failed")', continue_pos)
+preflight_body = killall5[preflight_loop:preflight_abort]
 scan_body = killall5[while_pos:scan_error_pos]
 require(parse_pos < stop_pos < while_pos < stage_pid < stage_time <
-        scan_error_pos < inventory_gate < signal_loop < identity_check <
-        generation_gate < target_signal < resume_pos < continue_pos < report_pos,
-        "killall5 must validate options, stage PID generations, complete enumeration, then revalidate and signal")
+        scan_error_pos < inventory_gate < preflight_loop < preflight_identity <
+        preflight_decision < preflight_skip < preflight_abort < preflight_resume <
+        signal_loop < signal_identity < generation_gate < target_signal <
+        resume_pos < continue_pos < report_pos and
+        "kill(pending[i].pid, signo)" not in preflight_body,
+        "killall5 must preflight every staged PID generation before its first per-PID signal, then revalidate immediately before each kill(2)")
 require("PSSCAN_PID|PSSCAN_SID|PSSCAN_START_TIME" in killall5 and
         "killall5_pid_is_omitted((pid_t)p->pid, omit_pids, omit_count)" in scan_body and
         "kill(p->pid, signo)" not in scan_body,
@@ -148,6 +158,7 @@ for token in ("test_incomplete_inventory_never_authorizes_signals",
               "test_vanished_generation_is_skipped",
               "test_reused_pid_generation_is_skipped",
               "test_unexpected_identity_errors_abort_signal_pass",
+              "test_late_preflight_error_prevents_signal_commit",
               "BusyBox killall5 complete-snapshot policy regression: PASS"):
     require(token in KILL5_TEST, f"killall5 C regression must retain {token}")
 

@@ -2,25 +2,25 @@
 
 ## Current repository state
 
-- Active branch: `main`; current source/checker baseline: `1ad0ad4d2f56d7839f3ca91a98cfcc47fe59f4c0`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only. Develop only on `main`.
-- The LPD SIGUSR2 fix now starts the deferral marker before printer-busy reservation publication and retains it through fork/PID-generation publication. Main-context replay follows SIGCHLD reaping and exact PID/start_time validation.
-- The first source-checker correction in `1ad0ad4d2f56d7839f3ca91a98cfcc47fe59f4c0` locates the multiline `if (` condition before `lpd_printer_reservation_publish()`, but no matching LPRng run appeared in the exact-head Actions listing after this checker-only push. To exercise the whole workflow from the current source tree, this slice adds negative-PID coverage to the active LPRng policy test and pins it in the checker.
-- Exact-head parent #48129599349 passed all GNU89/ASan/UBSan host policy executables and failed only at the prior checker locator. The latest checker/test commit needs a fresh exact-head LPRng result.
-- XY-C1 #48129138433 on source SHA `d2a4df02c12077e5e78a6a4dacbefe76d2b59734` was HOST-ONLY; Build, TRX and artifact steps were skipped. L3 remains NOT VERIFIED. Process inventory #48129138149 and NVRAM #48129138181 passed on the same source SHA. L4 remains NOT VERIFIED.
+- Active branch: `main`; current exact source baseline: `95caffccbc16ba74f094e5449a6f9bce2b9665f2`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only. Work only on `main`; do not create/update work branches.
+- LPRng SIGUSR2 reservation/publication fix is now validated by exact-head LPRng run #48130511800 (all GNU89/ASan/UBSan regressions and integration checker passed). The negative-PID fail-closed regression also passed.
+- Exact-head CI on `95caffccbc16ba74f094e5449a6f9bce2b9665f2`: Process inventory #48130511847 PASS; AI handoff #48130511833 PASS; NVRAM boundary #48130512026 PASS; HTTPD #48130511753 PASS; MiniUPnP select #48130511843 PASS; NFQUEUE #48130511945 PASS; UDP framing #48130511817 PASS; 802.1x #48130511795 PASS.
+- XY-C1 #48130511661 completed SUCCESS but HOST-ONLY: Build XY-C1, TRX verification and artifact upload were skipped. This is not firmware L3. L3 remains NOT VERIFIED; physical-router L4 remains NOT VERIFIED.
+- The NVRAM audit reported 5,251 userland source files scanned, 23 raw ioctl references all within the locked adapter, 0 bypasses, 44,142 kernel source files scanned, no kernel NVRAM API/writer references, and 57 board configs inspected. Its contract passed; it explicitly does not claim global atomicity for external processes or kernel APIs.
 
-## Active task — Validate LPRng cancellation policy edge cases and checker
+## Active task — Make killall5 PID identity preflight complete before signalling
 
-- Production behavior is unchanged: SIGUSR2 remains deferred from before reservation publication through worker PID/start_time capture; replay reaps first and revalidates the exact process generation.
-- Exact-head run #48129599349 on parent `1ad0ad4d2f56d7839f3ca91a98cfcc47fe59f4c0` compiled and ran all LPRng GNU89/ASan/UBSan policy tests, then failed in `check_lprng_sigchld.py:682`. The previous checker repair used a literal `if (lpd_printer_reservation_publish(` prefix, but the source has a newline after `if (`. This was changed to a nearest-preceding `if (` plus whitespace-only condition-prefix assertion.
-- This slice adds a negative PID regression for `lpd_child_remove_signal_decision()` and makes the source checker require it. This also changes a LPRng path-filtered test file so the exact-head LPRng workflow validates the checker correction.
-- Next: inspect the new LPRng job log. The full suite and checker must pass before this SIGUSR2 reservation-publication fix is considered validated.
+- Review of the active BusyBox `killall5` path found that it staged a complete PID/start_time snapshot but then checked each generation and immediately signalled that PID in the same loop. A later unexpected procfs identity error (for example EACCES/EIO) could therefore leave an already-signalled prefix before the command aborted and resumed the cohort.
+- The new source slice separates a full identity preflight from the signal phase. Vanished/reused PIDs are removed from the pending set; any unexpected identity error aborts to the common resume path before the first per-PID signal. The signal phase still revalidates each retained PID generation immediately before `kill(2)`.
+- A GNU89 host regression models a valid first candidate followed by a later EACCES and asserts that the signal-commit phase remains empty. The BusyBox source checker requires the preflight loop, error gate, no-signal preflight body and subsequent per-PID recheck. Existing workflow already covers `kill.c`, the test, and checker.
+- Exact-head validation of this two-phase change is the next step. Do not treat the new slice as validated until BusyBox host tests and its integration checker pass.
 
 ## Verification boundary
 
-- Exact SHA `d2a4df02c12077e5e78a6a4dacbefe76d2b59734`: LPRng #48129138080 passed GNU89 tests but its source-checker locator failed; AI handoff, NVRAM and process inventory passed. XY-C1 #48129138433 was HOST-ONLY (Build/TRX/artifact skipped).
-- Exact SHA `1ad0ad4d2f56d7839f3ca91a98cfcc47fe59f4c0`: LPRng #48129599349 passed all host policy tests and failed at the previous checker locator; AI handoff #48129599378 PASS. The corrected checker was included in `1ad0ad4d2f56d7839f3ca91a98cfcc47fe59f4c0`, but no exact-head LPRng workflow run was returned for that checker-only commit.
-- Current test/checker additions require exact-head LPRng validation. L3 firmware/TRX and L4 hardware remain NOT VERIFIED.
+- Exact SHA `95caffccbc16ba74f094e5449a6f9bce2b9665f2`: LPRng #48130511800 PASS; Process inventory #48130511847 PASS; AI handoff #48130511833 PASS; NVRAM #48130512026 PASS; HTTPD #48130511753 PASS; MiniUPnP select/NFQUEUE/UDP #48130511843/#48130511945/#48130511817 PASS; 802.1x #48130511795 PASS.
+- Exact SHA `95caffccbc16ba74f094e5449a6f9bce2b9665f2` XY-C1 #48130511661: workflow SUCCESS, but Build/TRX/artifact steps 45–47 were SKIPPED as HOST-ONLY. No L3 claim. L4 remains NOT VERIFIED.
+- Current killall5 two-phase preflight source/test/checker change requires fresh exact-head BusyBox validation. L3/L4 remain NOT VERIFIED.
 
 Completed source slices:
 - AliyunDrive WebDAV: `c35b308288592d75de2711989f9cd02e706c9e6b`, tests through `55d6e76f88ba18c9888f1b831852658f1130bd19`.
@@ -264,10 +264,10 @@ The process scanner audit has since advanced through Redsocks and into Adbyby. T
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and inspect the exact-head LPRng SIGCHLD run triggered by the PID-negative regression test. Confirm the GNU89/ASan/UBSan tests and the multiline reservation-condition checker both pass.
-2. Inspect exact-head XY-C1. A detector-only HOST-ONLY run with Build/TRX/artifact skipped does not establish firmware L3; L4 requires physical-router evidence.
-3. Continue only after LPRng integration is green; avoid disabled `#ifdef REMOVE` paths and the unlinked legacy `lpd_lisa.c`.
-4. Keep the frozen backup untouched and use complete-tree atomic commits with non-forced expected-SHA main updates.
+1. Fetch live `main` and inspect the exact-head `BusyBox procps stat parser stability regression` run for the killall5 preflight change. Confirm GNU89/ASan/UBSan tests and `check_busybox_pidlist_scan.py` both pass.
+2. Inspect any failed job log before changing code; the expected behavior is full PID/start_time preflight before the first per-PID signal, then a second identity check immediately before each `kill(2)`.
+3. Preserve the frozen backup. L3 requires Build XY-C1, TRX verification and artifact upload on the same production SHA; L4 requires physical-router evidence.
+4. Continue only with distinct, caller-backed defects; use full-tree atomic commits and non-forced expected-SHA `main` updates.
 
 ## Mandatory handoff checkpoint
 
