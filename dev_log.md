@@ -1,3 +1,12 @@
+## 2026-12-08 — Match multiline LPRng reservation condition in source checker
+
+- Parent main: `b0d322537f9216dbe66cd2bd7d886bb0f24c2747`; exact-head LPRng run #48129599349 passed all GNU89/ASan/UBSan policy executables, then failed only the source checker at line 682.
+- The first locator repair searched backwards for a literal one-line `if (lpd_printer_reservation_publish(`. The actual production condition contains a line break after `if (`, so the literal prefix was absent.
+- Replaced the brittle full-prefix lookup with the nearest preceding `if (` and a whitespace-only interior assertion before the reservation callee. The existing reservation failure cleanup, unlock-before-fork and PID-generation ordering checks are unchanged.
+- Exact-head AI handoff #48129599378 passed on the parent. Parent XY-C1 #48129138433 was HOST-ONLY: Build, TRX and artifact steps were skipped. L3/L4 remain NOT VERIFIED. The new checker requires exact-head validation.
+
+---
+
 ## 2026-12-08 — Fix LPRng source-checker reservation condition lookup
 
 - Parent main: `d2a4df02c12077e5e78a6a4dacbefe76d2b59734`; exact-head LPRng run #48129138080 passed the GNU89 ASan/UBSan child-reaper regression and all preceding LPRng host policy and source checks, then failed in `scripts/check_lprng_sigchld.py:677`.

@@ -2,25 +2,25 @@
 
 ## Current repository state
 
-- Active branch: `main`; current source/test baseline: `d2a4df02c12077e5e78a6a4dacbefe76d2b59734`.
+- Active branch: `main`; current source/test baseline: `b0d322537f9216dbe66cd2bd7d886bb0f24c2747`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; unchanged and read-only. Develop only on `main`.
 - The active source fix defers SIGUSR2 from before `lpd_printer_reservation_publish()` through unlock, fork and worker PID/start_time capture. Deferred cancellation is replayed in the main loop after SIGCHLD reaping and exact PID-generation validation.
-- The test declaration issue on parent `f0061c566873a0150fef52dca65ff233ae2568ba` was corrected in `d2a4df02c12077e5e78a6a4dacbefe76d2b59734`. Its exact-head LPRng run #48129138080 passed GNU89 compile and all preceding host policy tests, then failed in `scripts/check_lprng_sigchld.py:677`: the source checker searched for the `if (lpd_printer_reservation_publish(` prefix after the callee token, so `str.index` could not find it. The current checker repair locates the condition before its call token.
-- Exact-head XY-C1 #48129138433, process inventory #48129138149, NVRAM #48129138181 and AI handoff #48129138160 were still running at the last poll. L3 remains NOT VERIFIED; L4 remains NOT VERIFIED.
-- Frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`. The earlier LPRng include-order fix remains in main: `lp.h` precedes `child.h` to provide portable typedefs.
+- Test syntax was repaired on parent `d2a4df02c12077e5e78a6a4dacbefe76d2b59734`; exact-head GNU89/ASan/UBSan tests all passed. The source checker still failed on `b0d322537f9216dbe66cd2bd7d886bb0f24c2747` at line 682 because it searched for a one-line condition while the actual C condition is split across lines. This repair now locates the closest preceding `if (` and asserts that only whitespace separates it from the reservation call.
+- Exact-head XY-C1 #48129138433 completed HOST-ONLY: firmware detector found no changed production inputs, so Build XY-C1, TRX verification and artifact upload were skipped. L3 remains NOT VERIFIED. Process inventory #48129138149 and NVRAM #48129138181 PASS; AI handoff #48129138160 PASS. L4 remains NOT VERIFIED.
+- Frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`. The earlier LPRng include-order fix remains in main: `lp.h` precedes `child.h`.
 - No local full MIPS cross-build was available. Do not infer firmware L3 or physical-router L4 without exact-source evidence.
 
-## Active task — Repair LPRng reservation-order source checker
+## Active task — Repair multiline reservation-condition checker
 
-- The production fix on `d2a4df02c12077e5e78a6a4dacbefe76d2b59734` keeps the deferred SIGUSR2 marker active before reservation publication and through fork/PID generation capture. The handler is async-safe; replay happens in the main loop after child reaping and process-generation validation.
-- Exact-head LPRng run #48129138080 compiled and ran the GNU89 ASan/UBSan reaper, PID-file, read-length, socket, printer, child-wait, child-identity, busy-session, queue-name, printer-status, file-transfer, lock, printer-fd, printer-lock and reservation tests successfully.
-- The same run then failed in `check_lprng_sigchld.py:677`: `reservation_publish` points at the callee identifier, but the checker tried to find the enclosing `if (...)` prefix after that identifier. The repair now uses a bounded backwards search to locate the condition before the callee; the remaining ordering assertions stay intact.
-- Next: inspect exact-head LPRng run for the checker fix and use the job log if another locator/assertion fails. Do not treat the production slice as validated until the source checker also passes.
+- Production SIGUSR2 deferral covers reservation publication, unlock, fork and PID/start_time capture. The exact-host GNU89/ASan/UBSan reaper and all LPRng policy tests passed on `b0d322537f9216dbe66cd2bd7d886bb0f24c2747`; failure was isolated to Python source-checker lookup.
+- The first checker repair searched backwards for a literal single-line `if (lpd_printer_reservation_publish(`, but the C condition is formatted with a newline after `if (`. Exact-head run #48129599349 therefore failed at line 682 before completing the integration check.
+- The current repair finds the nearest `if (` before the callee, then asserts that the intervening text contains whitespace only. All existing order and cleanup assertions are retained.
+- Next: inspect the new exact-head LPRng run. Confirm every host policy test and the source checker pass; diagnose any next error from its exact job log.
 
 ## Verification boundary
 
-- Parent SHA `f0061c566873a0150fef52dca65ff233ae2568ba`: AI handoff #48128647780 PASS; LPRng #48128647654 failed at initial C compile (repaired in descendant `d2a4df0`).
-- Exact SHA `d2a4df02c12077e5e78a6a4dacbefe76d2b59734`: LPRng #48129138080 passed all GNU89 host tests but failed at source-checker condition lookup (fixed in THIS COMMIT). AI handoff #48129138160, XY-C1 #48129138433, inventory #48129138149 and NVRAM #48129138181 were in progress at last poll.
+- Parent `d2a4df02c12077e5e78a6a4dacbefe76d2b59734`: LPRng #48129138080 passed GNU89 host tests but its source-checker locator failed; AI handoff, NVRAM and inventory passed. XY-C1 #48129138433 was HOST-ONLY (Build/TRX/artifact skipped), so L3 NOT VERIFIED.
+- Exact SHA `b0d322537f9216dbe66cd2bd7d886bb0f24c2747`: LPRng #48129599349 passed all policy tests and failed only the multiline condition locator at line 682 (fixed in THIS COMMIT). AI handoff #48129599378 PASS.
 - No local full MIPS cross-build was run. L3 remains NOT VERIFIED; L4 remains NOT VERIFIED.
 
 Completed source slices:
@@ -265,11 +265,10 @@ The process scanner audit has since advanced through Redsocks and into Adbyby. T
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and inspect the exact-head LPRng SIGCHLD run for this source-checker locator repair. GNU89 tests passed on parent `d2a4df02c12077e5e78a6a4dacbefe76d2b59734`; confirm the corrected integration checker succeeds.
-2. Poll XY-C1, Process inventory and NVRAM Actions for the same exact SHA. L3 requires Build, TRX verification and artifact upload on one SHA; L4 remains NOT VERIFIED without hardware testing.
-3. Continue source work only after LPRng integration turns green. Do not revisit disabled `#ifdef REMOVE` paths or the unlinked legacy `lpd_lisa.c`.
-4. Preserve the frozen backup. Use complete-tree atomic commits and non-forced expected-SHA main updates.
-
+1. Fetch live `main` and inspect its exact-head LPRng SIGCHLD run for the multiline-condition checker repair. All GNU89 policy tests passed on parent `b0d322537f9216dbe66cd2bd7d886bb0f24c2747`; ensure the integration checker now passes.
+2. Inspect current exact-head Process inventory/NVRAM and XY-C1. A host-only detector result with Build/TRX/artifact skipped does not establish L3; physical-router L4 remains unverified.
+3. Continue source work only after LPRng integration is green. Do not revisit disabled `#ifdef REMOVE` paths or the unlinked legacy `lpd_lisa.c`.
+4. Preserve the frozen backup and use complete-tree atomic commits with non-forced expected-SHA main updates.
 
 ## Mandatory handoff checkpoint
 
