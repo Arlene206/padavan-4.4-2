@@ -140,7 +140,7 @@ require("test_process_pidfile_signal_dispatch_preserves_target_type" in pidfile_
 require('#include <process_pidfile.h>' in control,
         "LPRng queue control must use the shared PID-generation API")
 read_owner = body(control, "lpd_queue_owner_read_pid(")
-signal_owner = body(control, "lpd_queue_owner_signal(")
+signal_owner = body(control, "static int\nlpd_queue_owner_signal(")
 signal_sequence = body(control, "lpd_queue_owner_signal_sequence(")
 require('process_pidfile_read_identity(path, "lpd", &identity)' in read_owner and
         "Make_pathname(Spool_dir_DYN, Queue_lock_file_DYN)" in read_owner,
