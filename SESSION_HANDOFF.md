@@ -2,27 +2,25 @@
 
 ## Current repository state
 
-- Active branch: main; parent for current xl2tpd PID descriptor-pinning work: b5adfeb9d7e6a5328aa706c31a6c63645a5232f7. Atomic main-only commits; force=false and expected-SHA updates.
-- Frozen backup backup/pre-plugin-overhaul-2026-11-14: 72f4f157a084f8184b9597ca5bf334b8080e5807; do not touch.
-- Exact 04c3709f233fed3dddc7b61c57072b45556949d5 checks passed: BusyBox #48135489040, DHCPv6 timestamp #48135489295, 802.1x #48135489127, MiniUPnP UDP/NFQUEUE/select #48135489230/#48135489087/#48135489206, AI #48135489265, HTTPD #48135489073, workflow-size #48135489061, DHCP event script #48135489156, process inventory #48135489034, USB #48135489124, NVRAM #48135489131.
-- XY-C1 #48135489042 was still in Build XY-C1 at the last poll; TRX and artifact upload pending on 04c SHA. It cannot validate later xl2tpd changes; no L3 claim.
-- 94579e0ca939f5726c12c7216180062145a81988 introduced xl2tpd startup flock and safe writer. Host workflow #48137341108 compiled, then failed because closing/unlinking the test inode permitted immediate inode reuse. Parent b5adfeb fixes the test by atomically renaming a concurrently allocated replacement, making the assertion deterministic.
-- Current xl2tpd correction pins the PID-file inode with a retained descriptor until shutdown, closing the pathname-replacement/inode-reuse gap; exact-head regression pending.
-- Physical-router L4 remains NOT VERIFIED.
+- Active branch: main; current source commit: 45df173778d94c33edefb73192806efddc5c215f. Main-only atomic commits; use a complete Git tree and non-forced expected-SHA update.
+- Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; do not modify it.
+- xl2tpd PID-file hardening is implemented: persistent sibling flock, no-follow checked publication, full EINTR/short-write handling, and retained PID descriptor to pin its inode until shutdown. Exact-head xl2tpd workflow #48138157499 PASS (GNU89/ASan/UBSan compile, runtime lock/write/publication/inode-replacement tests, production startup/shutdown contract).
+- Exact 45df process inventory source job #48138164501 PASS and umbrella inventory #48138157478 PASS. MiniUPnP select/UDP/NFQUEUE #48138157762/#48138157332/#48138157493 PASS; 802.1x #48138157408 PASS; workflow-size guard #48138165432 PASS. HTTPD #48138157497 and NVRAM #48138164106 were in progress at the last poll; inspect current status.
+- AI handoff validator #48138164250 FAILED because root dev_log.md had 121 entries; it requires a rolling window of 20–119 and archives the oldest 100 at rotation. This commit fixes that by preserving all 100 evicted entries in docs/dev-log/2026/12/part-069.md, retaining newest 21 in dev_log.md and updating the canonical index. The archive/checker result is pending on the new SHA.
+- XY-C1 firmware validation #48135489042 eventually passed Build, TRX verification and artifact upload, but only for exact SHA 04c3709f233fed3dddc7b61c57072b45556949d5. No claim that later xl2tpd source was covered by that build. Physical-router L4 remains NOT VERIFIED.
 
-## Active task — Validate retained xl2tpd PID-file descriptor
+## Active task — Validate archive rotation and production xl2tpd target
 
-- First inspect the exact-head xl2tpd PID-file workflow for the current main SHA. Confirm GNU89/ASan/UBSan runtime tests and the production source integration contract pass.
-- Confirm the regression replaces the PID pathname while the published inode is still held open, then proves cleanup leaves the replacement untouched.
-- If it fails, inspect the job log and fix the actual mismatch. Do not change the frozen backup.
-- After this task, resume queued LPRng SIGCHLD policy/runtime review and process inventory/NVRAM checks from the exact SHA. Keep XY-C1 as NOT VERIFIED unless Build, TRX verification and artifact upload pass on one exact production SHA.
-- The .lock file is persistent by design; close its descriptor on shutdown, never unlink the locked inode. Continue independent source work while Actions are pending.
+- First inspect the AI handoff documentation workflow for the new exact SHA. Confirm the archive index, 100-entry shard blob hash/size/count, root 21-record window and handoff all pass.
+- Confirm the dedicated xl2tpd workflow remains green on its exact source SHA 45df173778d94c33edefb73192806efddc5c215f.
+- The dedicated workflow compiled the policy header/test under GNU89 + ASan/UBSan, but did not build the full xl2tpd firmware target. Check whether XY-C1 triggers for xl2tpd source; only claim target/L3 validation when the matching exact SHA passes Build, TRX and artifact upload.
+- Continue active lifecycle work after closing these checks. Keep the frozen backup untouched; do not wait idle for pending independent Actions.
 
 ## Verification boundary
 
-- 94579e0ca939f5726c12c7216180062145a81988: xl2tpd #48137341108 FAILED after compile success; its inode-replacement test exposed reuse after old path unlink and descriptor close. Parent b5adfeb contains a deterministic temp-file test-only correction; the PID descriptor pinning correction in this new commit requires fresh CI.
-- 04c3709f233fed3dddc7b61c57072b45556949d5: BusyBox #48135489040, DHCPv6 timestamp #48135489295, 802.1x #48135489127, MiniUPnP UDP/NFQUEUE/select #48135489230/#48135489087/#48135489206, AI #48135489265, HTTPD #48135489073, workflow-size #48135489061, DHCP event #48135489156, process inventory #48135489034, USB #48135489124 and NVRAM #48135489131 passed.
-- XY-C1 #48135489042 was at Build XY-C1 on 04c SHA; TRX/artifact not complete at last poll. No L3/L4 claim.
+- 45df173778d94c33edefb73192806efddc5c215f: xl2tpd PID-file workflow #48138157499 PASS; process inventory #48138164501 PASS; umbrella inventory #48138157478 PASS; MiniUPnP select #48138157762 PASS; MiniUPnP UDP #48138157332 PASS; MiniUPnP NFQUEUE #48138157493 PASS; 802.1x #48138157408 PASS; Actions workflow-size #48138165432 PASS. AI handoff #48138164250 FAIL solely because root dev_log had 121 records; fixed in this commit but requires exact-head rerun. HTTPD #48138157497 and NVRAM #48138164106 were pending at last poll.
+- XY-C1 #48135489042 PASS (Build XY-C1, TRX output, artifact upload) on 04c3709f233fed3dddc7b61c57072b45556949d5 only. No L3 for 45df, and no L4 claim.
+
 
 Completed source slices:
 - AliyunDrive WebDAV: `c35b308288592d75de2711989f9cd02e706c9e6b`, tests through `55d6e76f88ba18c9888f1b831852658f1130bd19`.
@@ -266,7 +264,10 @@ The process scanner audit has since advanced through Redsocks and into Adbyby. T
 
 ## Exact first action for the next GPT
 1. Fetch live main, then inspect exact-head xl2tpd PID-file Actions. Confirm the retained-descriptor regression and production integration both pass; investigate failures from the exact job log.
-2. Resume the LPRng SIGCHLD policy/runtime review and verify scripts/check_lprng_sigchld.py on the applicable exact SHA.
+1. Fetch live main and inspect exact-head AI handoff validation after the part-069 rolling-window archive; repair any index/hash/count mismatch from the CI log.
+2. Verify the xl2tpd PID-file regression remains PASS and determine whether the current source SHA receives XY-C1 target compilation. Never infer a production build result from the prior 04c3709 SHA.
+3. Continue process/lifecycle review from current main, starting with LPRng SIGCHLD cancellation/worker PID-generation checks where there is an unverified exact-head defect.
+4. Keep the frozen backup unchanged; one complete tree/commit per logical slice and non-force expected-SHA main updates.
 3. Poll process inventory and NVRAM for the current exact SHA. Keep XY-C1 at NOT VERIFIED unless Build, TRX verification and artifact upload all pass on one SHA; L4 requires physical-router evidence.
 4. Preserve frozen backup backup/pre-plugin-overhaul-2026-11-14; use one complete tree/commit per logical slice and force=false expected-SHA updates.
 1. Fetch live `main` and inspect exact-head BusyBox procps regression for the PID-file declaration assertion fix. Confirm both Python integration checkers and every GNU89/ASan/UBSan executable pass.

@@ -1,5 +1,12 @@
 ## 2026-12-08 rolling-window rotation
 
+- [part-069.md](2026/12/part-069.md) — 100 complete records preserved verbatim in chronological order, from **2026-12-08 — Normalize the remaining WAN DHCP inline route contract** through **2026-12-08 — Harden wpa_supplicant daemon PID-file publication and cleanup**; 116336 UTF-8 bytes; Git blob `859346340025b753ccee8031994e9a0db3281aaa`.
+- The pre-rotation root contained 121 complete records (source blob `dac8ce2a1d8de353c2dacf582bc5e0b45ff0f5a8`). The oldest 100 were archived verbatim; the newest 21 remain in root `dev_log.md`.
+
+| `docs/dev-log/2026/12/part-069.md` | 100 | 2026-12-08 — Normalize the remaining WAN DHCP inline route contract → 2026-12-08 — Harden wpa_supplicant daemon PID-file publication and cleanup | 116336 | `859346340025b753ccee8031994e9a0db3281aaa` |
+
+## 2026-12-08 rolling-window rotation
+
 - [part-068.md](2026/12/part-068.md) — 100 complete records preserved verbatim in chronological order, from **2026-12-07 — DHCP option 249 precedence and checker alignment** through **2026-12-08 — Repair DHCP route checker whitespace contracts**; 110550 UTF-8 bytes; Git blob `bd0347eac091e0b8ddeb53927e90c716531f7c7c`.
 - The pre-rotation root contained 120 complete records (source blob `3a55f760b6cc5594a3617d34d6424193342824ca`). The oldest 100 were archived verbatim; the newest 20 remain in root `dev_log.md`.
 
