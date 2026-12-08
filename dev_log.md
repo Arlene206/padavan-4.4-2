@@ -1,3 +1,11 @@
+## 2026-12-08 — Declare PID-file reread errno preservation state
+
+- Parent main: 1d329fb200ea8ff3d35f8090d832d9594e129431. Process lifecycle #48160946637 reached the GNU89/ASan/UBSan process PID-file compile test and failed because the newly added post-procfs re-read branch assigned saved_errno without declaring it in process_pidfile_read_identity().
+- Added the missing function-local int declaration; the intended EAGAIN mapping for ENOENT and original-error preservation are unchanged.
+- Exact-head Process lifecycle and XY-C1 validation for this correction pending; no L3/L4 claim.
+
+---
+
 ## 2026-12-08 — Confirm PID-file writer published the same inode
 
 - Parent main: 25b54374388b804c7b1d45b4f88675f29c42dd8e. The reader now rejects detached PID-file descriptors, but the writer still returned success immediately after rename(temp_path, path) without confirming the configured name still referred to the inode it had created. A racing replacement after rename could make a completed write falsely report a live authority path.

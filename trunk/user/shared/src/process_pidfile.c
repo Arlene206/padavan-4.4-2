@@ -215,6 +215,7 @@ process_pidfile_read_identity(const char *path, const char *process_name,
 	pid_t pid;
 	unsigned long long start_time;
 	size_t i;
+	int saved_errno;
 
 	if (!path || !*path || !process_name || !*process_name || !identity) {
 		errno = EINVAL;

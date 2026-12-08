@@ -2,28 +2,24 @@
 
 ## Current repository state
 
-- Live main before PID-file publication verification: 25b54374388b804c7b1d45b4f88675f29c42dd8e; frozen backup backup/pre-plugin-overhaul-2026-11-14 remains immutable at 72f4f157a084f8184b9597ca5bf334b8080e5807.
-- PID-file reader hardening from 4528ca9bad128811ce4b11dea27176cb703fa6f0 now checks the open descriptor against lstat(path) while the descriptor remains pinned; process_pidfile_read_identity() also rereads and compares PID/start-time after procfs generation validation before publishing the identity.
-- Checker-format correction 25b54374388b804c7b1d45b4f88675f29c42dd8e fixed d851 Process lifecycle #48160182985's whitespace-only assertion failure. Exact-head Process lifecycle #48160946637 on 25b543 was in progress after checkout at last poll.
-- 25b543 targeted Actions: AI handoff #48160946496 PASS; 802.1x #48160946566 PASS; LLTD #48160946567 PASS; MiniUPnP select #48160946515 PASS; NFQUEUE #48160946669 PASS. HTTPD #48160946499 and UDP #48160946616 were in progress. Watchdog #48160748451 on 4528 PASS.
-- Review found the writer half of the same inode-authority contract: process_pidfile_write() atomically renames the completed temp file but returns success without confirming the configured path still names the inode it just wrote. A replacement immediately after rename can make it report a PID file that is no longer present.
-- This slice captures the temp descriptor's device/inode before close and verifies the published path after rename using the same protected-file policy. Replacement objects are never removed.
-- Physical-router L4 remains NOT VERIFIED.
+- Live main before the GNU89 declaration correction: 1d329fb200ea8ff3d35f8090d832d9594e129431; frozen backup backup/pre-plugin-overhaul-2026-11-14 remains immutable at 72f4f157a084f8184b9597ca5bf334b8080e5807.
+- The new reader-side PID-file path binding and writer-side post-rename inode verification are committed in 4528ca9bad128811ce4b11dea27176cb703fa6f0 and 1d329fb200ea8ff3d35f8090d832d9594e129431 respectively.
+- Process lifecycle run #48160946637 on 25b54374388b804c7b1d45b4f88675f29c42dd8e reached the shared PID-file compile step and failed there: process_pidfile_read_identity() used saved_errno in its new second-read error path without declaring it. Correct by adding a local int saved_errno; no behavioral change.
+- 1d329fb XY-C1 #48161199989 and Process lifecycle #48161199938 were in progress at last poll. It inherited that compile defect and will be superseded by this fix. Other 1d actions (detect_link, VPN, HTTPD, select, LLTD, watchdog, etc.) were queued/in progress; exact results still need inspection.
+- No L3 claim: XY-C1 Build/TRX/artifact on a single SHA is required. Physical-router L4 remains NOT VERIFIED.
 
-## Active task — Require the newly published PID-file inode to remain at its path
+## Active task — Fix GNU89 compile error in PID-file reader
 
-- Base main: 25b54374388b804c7b1d45b4f88675f29c42dd8e; resulting checkpoint: THIS COMMIT.
-- process_pidfile_write() now captures fstat(fd) before close, renames the completed record, then lstat()s the configured path and requires matching device/inode plus root ownership, single-link regular-file and non-writable metadata before returning success.
-- The source checker pins fstat-before-close-before-rename-before-lstat-before-success. The shared identity policy's focused tests already cover matching inode and replacement/unsafe file metadata.
-- Next: inspect exact-head Process lifecycle, AI handoff and XY-C1 Actions for THIS COMMIT. Fix any compile/source-test failures. XY-C1 must pass Build, TRX and artifact upload on one SHA before L3.
-- No L3/L4 claim; physical-router L4 NOT VERIFIED.
+- Base main: 1d329fb200ea8ff3d35f8090d832d9594e129431; resulting checkpoint: THIS COMMIT.
+- Declare the saved errno local used when the second PID-file read fails, preserving the fail-closed behavior and the original errno.
+- Next: inspect exact-head Process lifecycle and XY-C1 Actions for THIS COMMIT; compile the shared PID-file test and check subsequent failures. No L3/L4 claim until verified.
 
 ## Verification boundary
 
-- 25b54374388b804c7b1d45b4f88675f29c42dd8e: AI handoff #48160946496, 802.1x #48160946566, LLTD #48160946567, MiniUPnP select #48160946515 and NFQUEUE #48160946669 PASS; process lifecycle #48160946637 in progress; HTTPD #48160946499 and UDP #48160946616 in progress at last poll.
-- 4528ca9bad128811ce4b11dea27176cb703fa6f0: new reader pathname identity regression committed; process lifecycle run not triggered yet.
-- d851e008e3a4241a27f3e772f7ecd2e447c9d96d: process lifecycle source checker failed at multiline call formatting, corrected in 25b543. XY-C1 checks through step 46 passed; Build was active at last poll.
-- No L3/L4 claim.
+- 25b54374388b804c7b1d45b4f88675f29c42dd8e: Process lifecycle #48160946637 FAILED at step 19, compiling process_pidfile.c; exact error: saved_errno undeclared in process_pidfile_read_identity().
+- 1d329fb200ea8ff3d35f8090d832d9594e129431: writer-side fstat/rename/lstat postcondition added; its exact Process lifecycle run had not completed before the compile error was identified.
+- The declaration fix is new in THIS COMMIT. Exact-head Actions pending.
+- No firmware L3 or physical-router L4 claim.
 
 ## Current BusyBox pkill generation-fence checker correction
 
