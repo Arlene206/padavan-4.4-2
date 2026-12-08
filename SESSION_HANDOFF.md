@@ -1,7 +1,7 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Main before the modem-start checker correction: `53bff866969eeb36203e0a373651186f487a1ae6`. WAN exact-head run #47969383669 on `ef746a3` is SUCCESS after the workflow DHCP gate was aligned to its multiline source. XY-C1 #47968264025 on `76ca0d2` and the still-running #47969509711 on `dbb1a60` exposed a stale assertion in `scripts/check_modem_wan_start_status.py:1125`: the checker demanded `int modem_stop_status = stop_wan_usbnet();`, while `stop_wan_locked()` deliberately declares `int modem_stop_status;`, clears errno, then assigns the call result separately for errno capture. This commit updates both declaration and order assertions. Latest main `53bff86` only removes two duplicate RAETH exports; current XY-C1 #47969592736 was in progress at last poll and shares the stale checker. Production firmware L3 remains NOT VERIFIED; physical-router L4 NOT VERIFIED.
+- Main before the WAN DHCP checker correction: `7ff24c5da9098ff23697afc0b97a919a473d308a`. The modem-start source checker was corrected in parent commit `42587e8`; WAN exact-head #47969383669 on `ef746a3` passed after aligning its DHCP source marker. Exact WAN DHCP callback #47969723545 on `42587e8` passed both GNU89 DHCP lease and WAN NVRAM status policy binaries but failed `scripts/check_lan_dhcp_deconfig.py:518`: the checker expected one-line `signal_services_with_pidfiles(udhcpc_pidfiles, ...)`, while `stop_wan_locked()` assigns the result to `operation_status` and wraps arguments on the next line. The subsequent bounded DHCP stop call has the same staged/multiline form. This commit updates both normalized markers and preserves signal → callback-drain → WAN daemon order. Concurrent main `7ff24c5` updates a stale WAN teardown checker for the errno helper's renamed symbol; no production source change here. Firmware L3 remains unverified; physical-router L4 NOT VERIFIED.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Do not modify it. Legacy PR #1 remains closed and unmerged.
 - Develop on `main` only. Create every blob and one complete Git tree before one commit; update the ref with `force:false` and an exact `expected_sha`. Concurrent sessions may move main, so refresh before every write.
 ## Active task
@@ -69,9 +69,9 @@ Other exact-SHA checks on `8328f8a5c234a4c4da9bea37281ede54ae34821f`: workflow f
 
 ## Exact first action for the next GPT
 
-1. Inspect the exact-head XY-C1 Firmware Validation run triggered by this checker correction. Confirm `check_modem_wan_start_status.py` passes, then confirm Cross-build XY-C1 firmware, TRX verification and artifact upload all succeed. The older #47969509711 and #47969592736 runs were launched before this checker correction and are not evidence for the fixed checker.
-2. Reconfirm WAN teardown stability: exact run #47969383669 on `ef746a3` passed after the multiline DHCP gate correction; `net_wan.c` has not changed since that run. Check Process inventory and AI docs on the current SHA if triggered.
-3. Once L3 is verified, resume a distinct P1 network/wireless/router-state or caller-backed service-lifecycle defect. Do not repeat completed SQM, WAN DHCPv6, AliDDNS, identity or storage slices. Keep the frozen backup unchanged; physical-router L4 NOT VERIFIED.
+1. Inspect the exact-head WAN DHCP callback and XY-C1 Actions after this checker correction. Confirm both GNU89/ASan policy binaries pass and the source-order checker now recognizes the staged/multiline signal and DHCP stop calls. Then confirm XY-C1 Build, TRX verification and artifact upload all pass.
+2. Check exact-head WAN teardown stability after concurrent checker correction `7ff24c5`; #47969383669 on `ef746a3` passed before that workflow-only follow-up. Verify Process inventory and AI handoff docs for the current SHA if triggered.
+3. After L3 is confirmed, resume a distinct P1 network/wireless/router-state or caller-backed service-lifecycle defect. Do not repeat completed SQM, WAN DHCPv6, AliDDNS, identity or storage slices. Frozen backup unchanged; physical-router L4 NOT VERIFIED.
 
 
 # Cross-session execution mandate

@@ -512,8 +512,8 @@ assert "state = deconfig_resume_state;" in pending_body
 # A pending DHCP deconfig belongs to udhcpc: do not SIGKILL it before its
 # built-in retry. Isolate DHCP stop policy from ordinary daemon escalation.
 wan_stop = compact(c_function_body(wan, "stop_wan_locked(void)"))
-wan_dhcp_signal = 'signal_services_with_pidfiles(udhcpc_pidfiles, "udhcpc", SIGUSR2)'
-wan_dhcp_stop = 'kill_services_with_pidfiles(NULL, udhcpc_pidfiles, "udhcpc", 0, 30, 0)'
+wan_dhcp_signal = 'operation_status = signal_services_with_pidfiles( udhcpc_pidfiles, "udhcpc", SIGUSR2);'
+wan_dhcp_stop = 'operation_status = kill_services_with_pidfiles( NULL, udhcpc_pidfiles, "udhcpc", 0, 30, 0);'
 wan_daemon_stop = "kill_services(svcs_wan, 3, 1)"
 assert wan_dhcp_signal in wan_stop
 assert 'process_pidfile_signal(udhcpc_pidfiles[0]' not in wan_stop

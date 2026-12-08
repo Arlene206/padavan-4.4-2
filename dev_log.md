@@ -1,3 +1,11 @@
+## 2026-12-07 — Align WAN DHCP source checker with staged errno capture
+
+- Base main SHA: `7ff24c5da9098ff23697afc0b97a919a473d308a`; result: THIS COMMIT. Path: `scripts/check_lan_dhcp_deconfig.py`.
+- Exact WAN DHCP callback #47969723545 on `42587e8` passed the GNU89 DHCP lease input and WAN NVRAM status policy binaries (including AddressSanitizer/UBSan execution), then failed at source-checker line 518. It expected the original one-line signal call `signal_services_with_pidfiles(udhcpc_pidfiles, ...)`; the errno-preserving `stop_wan_locked()` stages the return in `operation_status` and formats arguments on the next line. The bounded DHCP stop callback likewise uses a staged/multiline call. Updated both normalized markers while retaining the exact signal → bounded stop → WAN daemon order checks.
+- No production source changed. Exact-head DHCP callback and XY-C1 reruns pending. WAN teardown stability #47969383669 on `ef746a3` passed; production L3 awaits successful Build XY-C1, TRX verification and artifact upload; physical-router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Align modem WAN startup checker with staged declaration
 
 - Base main SHA: `53bff866969eeb36203e0a373651186f487a1ae6`; result: THIS COMMIT. Path: `scripts/check_modem_wan_start_status.py`.
