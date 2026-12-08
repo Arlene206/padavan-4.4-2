@@ -29,6 +29,7 @@
 #include <netdb.h>
 #include <ctype.h>
 #include "compat.h"
+#include "restart_pidfile_policy.h"
 
 // HTML5
 // ACE Stream (http://torrent-tv.ru/)
@@ -2219,21 +2220,148 @@ static int lua_http_user_agent(lua_State* L)
 }
 
 
-static int lua_core_readpidfile(const char* path)
+static int lua_core_read_proc_start_time(pid_t pid,
+                                             unsigned long long *start_time)
 {
-    FILE* fp=fopen(path,"r");
+    char path[64];
+    char contents[4096];
+    int path_length;
+    int fd;
+    size_t used = 0;
+    int saved_error = 0;
+
+    if(pid <= 0 || !start_time)
+    {
+        errno = EINVAL;
+        return -1;
+    }
+
+    path_length = snprintf(path,sizeof(path),"/proc/%ld/stat",(long)pid);
+    if(path_length < 0 || path_length >= (int)sizeof(path))
+    {
+        errno = ENAMETOOLONG;
+        return -1;
+    }
+
+    fd = open(path,O_RDONLY);
+    if(fd < 0)
+        return -1;
+
+    while(used < sizeof(contents))
+    {
+        ssize_t count = read(fd,contents + used,sizeof(contents) - used);
+
+        if(count < 0)
+        {
+            if(errno == EINTR)
+                continue;
+            saved_error = errno ? errno : EIO;
+            break;
+        }
+        if(count == 0)
+            break;
+        used += (size_t)count;
+    }
+
+    if(close(fd) != 0 && saved_error == 0)
+        saved_error = errno ? errno : EIO;
+    if(saved_error)
+    {
+        errno = saved_error;
+        return -1;
+    }
+    if(used == 0 || used == sizeof(contents))
+    {
+        errno = used == 0 ? EIO : EOVERFLOW;
+        return -1;
+    }
+
+    return xupnpd_parse_proc_stat_start_time(contents,used,pid,start_time);
+}
+
+/* 1 = same process, 0 = vanished, 2 = PID reused, -1 = cannot verify. */
+static int lua_core_pid_generation_state(pid_t pid,
+                                         unsigned long long expected_start_time)
+{
+    unsigned long long current_start_time;
+
+    if(lua_core_read_proc_start_time(pid,&current_start_time) != 0)
+    {
+        if(errno == ENOENT || errno == ESRCH)
+        {
+            errno = 0;
+            return 0;
+        }
+        return -1;
+    }
+
+    if(current_start_time == expected_start_time)
+    {
+        errno = 0;
+        return 1;
+    }
+
+    errno = 0;
+    return 2;
+}
+
+static pid_t lua_core_readpidfile(const char* path)
+{
+    FILE* fp;
+    char contents[32];
+    size_t length;
+    int extra;
+    int saved_error = 0;
+    pid_t pid;
+
+    if(!path || !*path)
+    {
+        errno = EINVAL;
+        return -1;
+    }
+
+    fp = fopen(path,"r");
     if(!fp)
         return -1;
 
-    int pid=0;
-    int rc=fscanf(fp,"%i",&pid);
+    length = fread(contents,1,sizeof(contents),fp);
+    if(ferror(fp))
+        saved_error = errno ? errno : EIO;
+    else
+    {
+        extra = fgetc(fp);
+        if(extra != EOF)
+            saved_error = EOVERFLOW;
+        else if(ferror(fp))
+            saved_error = errno ? errno : EIO;
+    }
+    if(fclose(fp) != 0 && saved_error == 0)
+        saved_error = errno ? errno : EIO;
 
-    fclose(fp);
+    if(saved_error)
+    {
+        errno = saved_error;
+        return -1;
+    }
+    if(xupnpd_parse_pidfile(contents,length,&pid) != 0)
+        return -1;
 
-    if(rc>0 && pid>0)
-        return pid;
+    return pid;
+}
 
-    return -1;    
+/* Run the replacement only after the original generation has disappeared. */
+static void lua_core_restart_if_stale(const char *pidfile,pid_t expected_pid,
+                                      const char *cmd)
+{
+    pid_t current_pid = lua_core_readpidfile(pidfile);
+
+    if(current_pid == expected_pid)
+    {
+        if(unlink(pidfile) == 0 || errno == ENOENT)
+            (void)system(cmd);
+    }
+    else if(current_pid < 0 && errno == ENOENT)
+        (void)system(cmd);
 }
 
 static int lua_core_restart(lua_State* L)
@@ -2243,15 +2371,22 @@ static int lua_core_restart(lua_State* L)
 
     if(pidfile && *pidfile && cmd && *cmd)
     {
-        int main_pid=lua_core_readpidfile(pidfile);
+        pid_t main_pid = getpid();
+        unsigned long long main_start_time = 0;
 
-        if(main_pid>0)
+        /* Bind the delayed helper to this daemon, not a PID read from disk. */
+        if(lua_core_readpidfile(pidfile) == main_pid &&
+           lua_core_read_proc_start_time(main_pid,&main_start_time) == 0)
         {
             pid_t pid=fork();
 
-            if(!pid)
+            if(pid == 0)
             {
-                close(fileno(core::http_client_fp));
+                int identity_status;
+                pid_t current_pid;
+
+                if(core::http_client_fp)
+                    close(fileno(core::http_client_fp));
 
                 signal(SIGHUP,SIG_IGN);
                 signal(SIGPIPE,SIG_IGN);
@@ -2268,33 +2403,77 @@ static int lua_core_restart(lua_State* L)
 
                 sleep(1);
 
-                if(!kill(main_pid,SIGTERM))
+                current_pid = lua_core_readpidfile(pidfile);
+                if(current_pid < 0)
                 {
-                    for(int i=0;i<5;i++)
-                    {
-                        main_pid=lua_core_readpidfile(pidfile);
-                        if(main_pid<0)
-                            break;
-
-                        sleep(1);
-                    }
-
-                    if(main_pid<0)
-                        int rc=system(cmd);
-
+                    if(errno == ENOENT &&
+                       lua_core_pid_generation_state(main_pid,main_start_time) == 0)
+                        (void)system(cmd);
                     exit(0);
                 }
-            }else if(pid>0)
+                if(current_pid != main_pid)
+                    exit(0);
+
+                identity_status = lua_core_pid_generation_state(
+                    main_pid,main_start_time);
+                if(identity_status == 0)
+                {
+                    lua_core_restart_if_stale(pidfile,main_pid,cmd);
+                    exit(0);
+                }
+                if(identity_status != 1)
+                    exit(0);
+
+                if(kill(main_pid,SIGTERM) != 0 && errno != ESRCH)
+                    exit(0);
+
+                for(int i=0;i<5;i++)
+                {
+                    current_pid = lua_core_readpidfile(pidfile);
+                    if(current_pid < 0)
+                    {
+                        if(errno != ENOENT)
+                            exit(0);
+
+                        identity_status = lua_core_pid_generation_state(
+                            main_pid,main_start_time);
+                        if(identity_status == 0)
+                        {
+                            (void)system(cmd);
+                            exit(0);
+                        }
+                        if(identity_status != 1)
+                            exit(0);
+
+                        sleep(1);
+                        continue;
+                    }
+                    if(current_pid != main_pid)
+                        exit(0);
+
+                    identity_status = lua_core_pid_generation_state(
+                        main_pid,main_start_time);
+                    if(identity_status == 0)
+                    {
+                        lua_core_restart_if_stale(pidfile,main_pid,cmd);
+                        exit(0);
+                    }
+                    if(identity_status != 1)
+                        exit(0);
+
+                    sleep(1);
+                }
+                exit(0);
+            }
+            else if(pid > 0)
             {
                 lua_pushboolean(L,1);
-
                 return 1;
             }
         }
     }
 
     lua_pushboolean(L,0);
-
     return 1;
 }
 

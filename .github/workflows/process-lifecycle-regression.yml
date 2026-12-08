@@ -37,6 +37,10 @@ on:
       - "scripts/check_firmware_update_notification.py"
       - "trunk/user/shadowsocks/**"
       - "trunk/user/xl2tpd/src/xl2tpd.c"
+      - "trunk/user/xupnpd/src/luaxcore.cpp"
+      - "trunk/user/xupnpd/src/restart_pidfile_policy.h"
+      - "trunk/user/xupnpd/src/tests/restart_pidfile_policy.cpp"
+      - "scripts/check_xupnpd_restart_pidfile.py"
       - "trunk/user/xl2tpd/src/Makefile"
       - "trunk/user/xl2tpd/src/xl2tpd_pidfile_policy.h"
       - "trunk/user/xl2tpd/src/tests/xl2tpd_pidfile_policy.c"
@@ -432,6 +436,10 @@ on:
       - "scripts/check_firmware_update_notification.py"
       - "trunk/user/shadowsocks/**"
       - "trunk/user/xl2tpd/src/xl2tpd.c"
+      - "trunk/user/xupnpd/src/luaxcore.cpp"
+      - "trunk/user/xupnpd/src/restart_pidfile_policy.h"
+      - "trunk/user/xupnpd/src/tests/restart_pidfile_policy.cpp"
+      - "scripts/check_xupnpd_restart_pidfile.py"
       - "trunk/user/xl2tpd/src/Makefile"
       - "trunk/user/xl2tpd/src/xl2tpd_pidfile_policy.h"
       - "trunk/user/xl2tpd/src/tests/xl2tpd_pidfile_policy.c"
@@ -3801,3 +3809,17 @@ jobs:
 
       - name: Verify xl2tpd stale PID file executable identity gate
         run: python3 scripts/check_xl2tpd_pidfile_lifecycle.py
+
+      - name: Compile and run xupnpd restart PID-file regression (GNU++98, ASan, UBSan)
+        run: |
+          set -eu
+          c++ -std=gnu++98 -Wall -Wextra -Werror \
+            -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -I trunk/user/xupnpd/src \
+            trunk/user/xupnpd/src/tests/restart_pidfile_policy.cpp \
+            -o "$RUNNER_TEMP/xupnpd-restart-pidfile-policy"
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
+            "$RUNNER_TEMP/xupnpd-restart-pidfile-policy"
+
+      - name: Verify xupnpd restart PID-file process-generation gate
+        run: python3 scripts/check_xupnpd_restart_pidfile.py
