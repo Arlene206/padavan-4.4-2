@@ -6,26 +6,20 @@ SRC = (ROOT / "trunk/user/poptop/pptpd-1.4.0/pptpd.c").read_text()
 HDR = (ROOT / "trunk/user/poptop/pptpd-1.4.0/pptpd_pidfile_policy.h").read_text()
 TEST = (ROOT / "trunk/user/poptop/pptpd-1.4.0/tests/pptpd_pidfile_policy_test.c").read_text()
 
-def body(text, signature):
-    start = text.rindex(signature)
-    opening = text.index("{", start + len(signature))
-    depth = 0
-    for pos in range(opening, len(text)):
-        if text[pos] == "{":
-            depth += 1
-        elif text[pos] == "}":
-            depth -= 1
-            if depth == 0:
-                return text[opening + 1:pos]
-    raise AssertionError(signature)
+main_start = SRC.rindex("int main(int argc, char **argv)")
+writer_start = SRC.rindex("static int log_pid(const char *pid_file)")
+assert main_start < writer_start
+main = SRC[main_start:writer_start]
+writer_end = SRC.index("\n}\n", writer_start) + 2
+writer = SRC[writer_start:writer_end]
 
-main = body(SRC, "int main(int argc, char **argv)")
-d = main[main.index("if (daemon(0, 0) == -1)"):main.index('openlog("pptpd"', main.index("if (daemon(0, 0) == -1)"))]
-assert 'syslog_perror("daemon")' in d and "return 1;" in d
+daemon_start = main.index("if (daemon(0, 0) == -1)")
+daemon_end = main.index('openlog("pptpd"', daemon_start)
+daemon_error = main[daemon_start:daemon_end]
+assert 'syslog_perror("daemon")' in daemon_error and "return 1;" in daemon_error
 assert main.index("if (log_pid(pid_file) != 0)") < main.index("pptp_manager(argc, argv)")
 assert "return 1;" in main[main.index("if (log_pid(pid_file) != 0)"):main.index("pptp_manager(argc, argv)")]
 
-writer = body(SRC, "static int log_pid(const char *pid_file)")
 assert "O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC" in writer
 assert "pptpd_pidfile_fd_is_safe(fd, geteuid())" in writer
 assert "pptpd_pidfile_write_record(fd, getpid())" in writer
