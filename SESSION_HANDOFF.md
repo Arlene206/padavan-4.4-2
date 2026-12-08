@@ -2,26 +2,28 @@
 
 ## Current repository state
 
-- Main before this workflow repair: 07c38bbd6b96791217afef0d5d0735d8e8f2658b. Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; do not modify it.
-- Firefly PID-file startup rollback 07380aff6b20b96b2f3898f1ea713d61aca18a35 passed exact-head Firefly host workflow #48147004539, including all GNU89/ASan/UBSan policy executables and source integration checks.
-- The CI wiring commit 07c38bbd6b96791217afef0d5d0735d8e8f2658b added the missing Firefly path and conditional package option, but exact workflow-file validation #48147949533 failed. The generated shell section was visibly truncated at a grep pattern and duplicated the TRX/report steps; this repair restores the known-good workflow tail and adds regression assertions.
-- The preceding Optware alarm commit 6a80c413d25ecaf64d4dc796bebd5d79433490ae passed its independent storage, host and process checks. Its XY-C1 run #48147503042 was still in progress at last poll. The preceding result-pipe commit ca0b6c900e255a2f0360a99e18cfa40831a04319 has exact XY-C1 #48145638077 PASS.
-- LPRng signal-safe PID mirror: exact LPRng #48143147547 PASS; exact XY-C1 Build/TRX/artifact #48142782056 PASS on source SHA d642b5543583a1aef2fce0f71b25e0dcc5dfa0dd (artifact ID 16205509215).
+- Main before this Firefly path-revalidation slice: c740ae900258c506fee68793fab541638d55da26. Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; do not modify it.
+- Firefly PID-file startup rollback 07380aff6b20b96b2f3898f1ea713d61aca18a35 passed exact Firefly host workflow #48147004539.
+- XY-C1 Firefly-trigger wiring was added in 07c38bbd6b96791217afef0d5d0735d8e8f2658b. Its workflow syntax check failed (#48147949533) because an embedded shell grep pattern was expanded by the text replacement operation and corrupted the YAML. Repair commit c740ae900258c506fee68793fab541638d55da26 reconstructed the build step; exact XY-C1 run #48148302968 and the detector/source validation jobs were still running at last poll.
+- This slice closes a further runtime race: revalidate that the configured PID path still names the descriptor inode after the record write, before declaring startup successful. Its source path change should trigger the conditional Firefly-enabled target build.
+- Optware result-pipe and shared-alarm commits ca0b6c900e255a2f0360a99e18cfa40831a04319 / 6a80c413d25ecaf64d4dc796bebd5d79433490ae: ca0 host and XY-C1 #48145638077 PASS; 6a host checks largely PASS, XY-C1 #48147503042 remained in progress.
+- LPRng SIGUSR2 PID snapshot: exact LPRng #48143147547 PASS; exact XY-C1 Build/TRX/artifact #48142782056 PASS on source SHA d642b5543583a1aef2fce0f71b25e0dcc5dfa0dd (artifact ID 16205509215).
 - Physical-router L4 remains NOT VERIFIED.
 
-## Active task — Verify Firefly-enabled XY-C1 workflow repair
+## Active task — Verify Firefly post-publication path revalidation
 
-- Base main: 07c38bbd6b96791217afef0d5d0735d8e8f2658b; resulting checkpoint: THIS COMMIT.
-- The workflow build block has been rebuilt from the known-good 6a80c413 version; the missing Firefly path trigger and firefly_changed detector output are retained. The build step temporarily switches CONFIG_FIRMWARE_INCLUDE_FIREFLY to y only when Firefly production paths changed, then restores the template.
-- The regression now requires the complete grep pattern and exactly one TRX verification and host-only report step. Exact-head workflow validation, detector tests and normal XY-C1 build are pending.
-- Next: inspect exact-head workflow validation and XY-C1 Actions. If green, continue checking the conditional Firefly MIPS package path and keep L3 claims tied to the exact source SHA.
+- Base main: c740ae900258c506fee68793fab541638d55da26; resulting checkpoint: THIS COMMIT.
+- Policy now distinguishes same inode, missing/replaced path and inspection error. os_init() uses the predicate before daemonization and after the complete PID record write, before close/success. The post-write failure path closes the descriptor, rolls back only the original inode and preserves errno.
+- Added runtime coverage for matching, missing and atomic replacement cases. Static checker requires the post-write check between write and close and exactly five rollback call sites.
+- The Firefly host workflow and the Firefly-enabled XY-C1 target build should now run for this production-source commit. Confirm exact-head Firefly GNU89/ASan/UBSan plus source checker, then Build XY-C1, TRX verification and artifact upload.
+- Next: inspect exact run states and logs; if all pass, record L3 only for this exact SHA. Continue separate audit of Firefly lifecycle only if another concrete defect is found.
 
 ## Verification boundary
 
-- Firefly rollback 07380aff6b20b96b2f3898f1ea713d61aca18a35: host workflow #48147004539 PASS; no target build yet.
-- CI wiring 07c38bbd6b96791217afef0d5d0735d8e8f2658b: XY-C1 workflow-file validation #48147949533 FAIL due malformed build-step shell/YAML; this commit repairs it.
-- Optware alarm slice 6a80c413d25ecaf64d4dc796bebd5d79433490ae: all related host checks passed except cancelled NVRAM/process umbrella jobs; XY-C1 #48147503042 still in progress at last poll.
-- LPRng exact validations PASS on their respective SHAs; L4 NOT VERIFIED.
+- Firefly rollback commit 07380aff6b20b96b2f3898f1ea713d61aca18a35: host workflow #48147004539 PASS; no target build on that SHA.
+- Firefly XY-C1 wiring repair c740ae900258c506fee68793fab541638d55da26: exact XY-C1 run #48148302968 in progress at last poll; it does not yet include Firefly because its diff contains no Firefly production source path.
+- This path-revalidation slice: exact-head host and Firefly-enabled XY-C1 Actions pending at commit creation. No L3/L4 claim yet.
+- LPRng exact L1/L2/L3 results remain scoped to their respective SHAs; physical-router L4 NOT VERIFIED.
 ## Current BusyBox pkill generation-fence checker correction
 
 - Base main: `e021038b9b8281c49051195c0b8b4f0dbd1fb962`; resulting checkpoint: THIS COMMIT.

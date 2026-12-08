@@ -191,12 +191,11 @@ firefly_pidfile_fd_is_safe(int fd, uid_t expected_owner)
     return firefly_pidfile_fd_is_safe_with_stat(fd, expected_owner, &status);
 }
 
-/* The descriptor snapshot survives close and daemonization. A PID path may
- * have been atomically replaced while the descriptor still references the
- * original inode, so rollback must compare identity before unlinking. */
+/* Return 1 when path still names the opened inode, 0 when it is absent or
+ * has been replaced, and -1 for other inspection errors. */
 static inline int
-firefly_pidfile_unlink_if_same(const char *path,
-                               const struct stat *opened_status)
+firefly_pidfile_path_is_same(const char *path,
+                             const struct stat *opened_status)
 {
     struct stat path_status;
 
@@ -215,9 +214,26 @@ firefly_pidfile_unlink_if_same(const char *path,
         path_status.st_uid != opened_status->st_uid ||
         path_status.st_nlink != opened_status->st_nlink) {
         errno = ESTALE;
-        return -1;
+        return 0;
     }
-    return unlink(path);
+    return 1;
+}
+
+/* Remove only the exact regular, singly-linked inode opened at startup. */
+static inline int
+firefly_pidfile_unlink_if_same(const char *path,
+                               const struct stat *opened_status)
+{
+    int matches;
+
+    matches = firefly_pidfile_path_is_same(path, opened_status);
+    if (matches == 1)
+        return unlink(path);
+    if (matches == 0 && errno == ENOENT)
+        return 0;
+    if (matches == 0 && errno == 0)
+        errno = ESTALE;
+    return -1;
 }
 
 /* Return 1 for the same executable, 0 for a different/missing process,

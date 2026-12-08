@@ -312,9 +312,13 @@ test_pidfile_path_cleanup(void)
     original_fd = mkstemp(remove_path);
     assert(original_fd >= 0);
     assert(fstat(original_fd, &original_status) == 0);
+    assert(firefly_pidfile_path_is_same(remove_path, &original_status) == 1);
     assert(firefly_pidfile_unlink_if_same(remove_path, &original_status) == 0);
     errno = 0;
     assert(access(remove_path, F_OK) == -1 && errno == ENOENT);
+    errno = 0;
+    assert(firefly_pidfile_path_is_same(remove_path, &original_status) == 0);
+    assert(errno == ENOENT);
     assert(firefly_pidfile_unlink_if_same(remove_path, &original_status) == 0);
     assert(close(original_fd) == 0);
 
@@ -327,6 +331,9 @@ test_pidfile_path_cleanup(void)
     assert(close(replacement_fd) == 0);
     assert(rename(replacement_path, original_path) == 0);
 
+    errno = 0;
+    assert(firefly_pidfile_path_is_same(original_path, &original_status) == 0);
+    assert(errno == ESTALE);
     errno = 0;
     assert(firefly_pidfile_unlink_if_same(original_path,
                                           &original_status) == -1);

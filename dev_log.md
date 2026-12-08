@@ -1,3 +1,12 @@
+## 2026-12-08 — Revalidate Firefly PID path after publication
+
+- Parent main: c740ae900258c506fee68793fab541638d55da26. The first Firefly startup rollback implementation passed exact-head host workflow #48147004539.
+- Review of the new success path exposed a remaining rename window: the daemon wrote through the pinned descriptor but never checked that the PID pathname still referred to that inode after the write. A concurrent replacement could therefore leave the process running without its PID published at the configured path.
+- Added a reusable same-inode path predicate and revalidate after the bounded write, before startup succeeds. A missing/replaced path now fails startup, attempts same-inode rollback without deleting the replacement, and preserves the primary errno. The same predicate backs the initial pre-daemonization check and rollback.
+- Runtime coverage now exercises same-path, ENOENT and atomically replaced states. The source checker enforces post-write/pre-close ordering and all five rollback sites.
+- This Firefly production-source change should trigger the new conditional Firefly-enabled XY-C1 target build. Exact-head Firefly host and XY-C1 Actions are pending; no L3/L4 claim yet.
+
+---
 ## 2026-12-08 — Repair Firefly-enabled XY-C1 workflow shell block
 
 - Parent main: 07c38bbd6b96791217afef0d5d0735d8e8f2658b. The XY-C1 workflow-file validation run #48147949533 failed on commit 07c38bbd6b96791217afef0d5d0735d8e8f2658b. Inspection found the inserted build script had been corrupted at shell grep patterns containing the replacement token `$'`, duplicating later workflow steps and truncating the command.

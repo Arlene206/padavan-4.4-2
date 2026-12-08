@@ -49,6 +49,7 @@ assert "return FALSE;" in signal and "return TRUE;" in signal
 assert "firefly_pidfile_parse_pid(" in POLICY
 assert "firefly_pidfile_fd_is_safe(" in POLICY
 assert "firefly_pidfile_fd_is_safe_with_stat(" in POLICY
+assert "firefly_pidfile_path_is_same(" in POLICY
 assert "firefly_pidfile_unlink_if_same(" in POLICY
 assert "path_status.st_dev != opened_status->st_dev" in POLICY
 assert "path_status.st_ino != opened_status->st_ino" in POLICY
@@ -66,6 +67,8 @@ assert "firefly_pidfile_parse_pid(embedded_newline" in TEST
 assert "firefly_pidfile_fd_is_safe(linked_fd, geteuid()) == -1" in TEST
 assert "firefly_pidfile_owner_matches(4242, getpid(), proc_root) == 1" in TEST
 assert "test_pidfile_path_cleanup" in TEST
+assert "firefly_pidfile_path_is_same(remove_path, &original_status) == 1" in TEST
+assert "firefly_pidfile_path_is_same(original_path, &original_status) == 0" in TEST
 
 rollback = body(SOURCE, "static void _os_rollback_pidfile(")
 assert "firefly_pidfile_unlink_if_same(path, opened_status)" in rollback
@@ -78,10 +81,11 @@ assert "O_WRONLY | O_CREAT | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC" in init
 assert "O_TRUNC" not in init
 assert "firefly_pidfile_fd_is_safe_with_stat(" in init
 assert "realpath(_os_pidfile, pidfile_cleanup_path)" in init
-assert "lstat(pidfile_cleanup_path, &pidfile_path_stat)" in init
-assert "pidfile_path_stat.st_ino != pidfile_stat.st_ino" in init
+assert init.count("firefly_pidfile_path_is_same(pidfile_cleanup_path,") == 2
 assert "pidfile_identity_valid = 1;" in init
 assert init.index("firefly_pidfile_fd_is_safe_with_stat(") < init.index("realpath(_os_pidfile") < init.index("_os_daemon_start()") < init.index("ftruncate(pid_fd, 0)")
+path_recheck = init.rindex("firefly_pidfile_path_is_same(pidfile_cleanup_path,")
+assert init.index("firefly_pidfile_write_record(") < path_recheck < init.index("if (close(pid_fd) != 0)")
 assert "if (_os_daemon_start() != 0)" in init
 assert "firefly_pidfile_write_record(pid_fd, pidbuf, (size_t)pid_length)" in init
 assert "write(pid_fd, pidbuf" not in init
@@ -90,7 +94,7 @@ assert "FIREFLY_PIDFILE_WRITE_MAX_INTERRUPTS 8U" in POLICY
 assert "firefly_pidfile_write_record_with(" in POLICY
 assert "fprintf(pid_fp" not in init and "fdopen(pid_fd" not in init
 assert "if(os_drop_privs(runas))" in init and init.count("return FALSE;") >= 5
-assert init.count("_os_rollback_pidfile(pidfile_cleanup_path, &pidfile_stat,") == 4
+assert init.count("_os_rollback_pidfile(pidfile_cleanup_path, &pidfile_stat,") == 5
 drop_start = init.index("if(os_drop_privs(runas))")
 assert init.index("if (pidfile_identity_valid)", drop_start) < init.index("_os_rollback_pidfile(", drop_start) < init.index("return FALSE;", drop_start)
 

@@ -102,7 +102,6 @@ int os_init(int foreground, char *runas) {
     char pidbuf[32];
     char pidfile_cleanup_path[PATH_MAX];
     struct stat pidfile_stat;
-    struct stat pidfile_path_stat;
     int pid_length;
     int saved_errno;
     int pidfile_identity_valid = 0;
@@ -143,23 +142,16 @@ int os_init(int foreground, char *runas) {
                     _os_pidfile,strerror(errno));
             return FALSE;
         }
-        if (lstat(pidfile_cleanup_path, &pidfile_path_stat) != 0) {
-            saved_errno = errno ? errno : EIO;
+        if (firefly_pidfile_path_is_same(pidfile_cleanup_path,
+                                         &pidfile_stat) != 1) {
+            saved_errno = errno ? errno : ESTALE;
+            if (saved_errno == ENOENT)
+                saved_errno = ESTALE;
             close(pid_fd);
             errno = saved_errno;
-            DPRINTF(E_LOG,L_MAIN,"Unable to inspect pidfile (%s): %s\n",
+            DPRINTF(E_LOG,L_MAIN,"Pidfile path changed during startup (%s): %s\n",
                     pidfile_cleanup_path,strerror(errno));
-            return FALSE;
-        }
-        if (!S_ISREG(pidfile_path_stat.st_mode) ||
-            pidfile_path_stat.st_dev != pidfile_stat.st_dev ||
-            pidfile_path_stat.st_ino != pidfile_stat.st_ino ||
-            pidfile_path_stat.st_uid != pidfile_stat.st_uid ||
-            pidfile_path_stat.st_nlink != pidfile_stat.st_nlink) {
-            close(pid_fd);
-            errno = ESTALE;
-            DPRINTF(E_LOG,L_MAIN,"Pidfile path changed during startup (%s)\n",
-                    pidfile_cleanup_path);
+            errno = saved_errno;
             return FALSE;
         }
         pidfile_identity_valid = 1;
@@ -197,6 +189,19 @@ int os_init(int foreground, char *runas) {
                                  saved_errno);
             DPRINTF(E_LOG,L_MAIN,"Error writing pidfile (%s): %s\n",
                     _os_pidfile,strerror(errno));
+            errno = saved_errno;
+            return FALSE;
+        }
+        if (firefly_pidfile_path_is_same(pidfile_cleanup_path,
+                                         &pidfile_stat) != 1) {
+            saved_errno = errno ? errno : ESTALE;
+            if (saved_errno == ENOENT)
+                saved_errno = ESTALE;
+            close(pid_fd);
+            _os_rollback_pidfile(pidfile_cleanup_path, &pidfile_stat,
+                                 saved_errno);
+            DPRINTF(E_LOG,L_MAIN,"Pidfile path changed while publishing (%s): %s\n",
+                    pidfile_cleanup_path,strerror(saved_errno));
             errno = saved_errno;
             return FALSE;
         }
