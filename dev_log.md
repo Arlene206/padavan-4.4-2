@@ -1,3 +1,13 @@
+## 2026-12-08 — Repair LPRng deferred-cancellation regression function boundary
+
+- Parent main: `f0061c566873a0150fef52dca65ff233ae2568ba`; resulting test/handoff/log commit: THIS COMMIT.
+- Exact-head LPRng SIGCHLD run #48128647654 failed in its first GNU89 compile step at `lpd_child_reap_policy.c:202`: replacing the previous test signature had left its original standalone function body behind, producing an unexpected top-level brace. No test executable or later workflow step ran.
+- Removed the orphaned body and retained its two deferred-decision assertions inside the new `test_remove_signal_is_deferred_for_the_entire_worker_admission_window()` test. The assertions still cover PID-zero deferral decision and published identity decision; no production code or policy expectations were relaxed.
+- The parent SHA `f0061c566873a0150fef52dca65ff233ae2568ba` exact-head AI handoff contract #48128647780 PASS. Its LPRng SIGCHLD test failed only at compile syntax; other Actions (XY-C1 #48128647601, process inventory #48128647660, process fail-closed #48128647765 and NVRAM #48128647922) were still running at last poll. This corrective commit needs a fresh exact-head LPRng run.
+- L3 XY-C1 and L4 physical-router status are unverified until exact evidence completes. No local firmware build was available.
+
+---
+
 ## 2026-12-08 — Cover LPD reservation publication with deferred cancellation
 
 - Base main: `a9956bec5a30d0d5332b8071e0b3b067ddb2f88a`; resulting source/policy/test/checker/handoff/log commit: THIS COMMIT.

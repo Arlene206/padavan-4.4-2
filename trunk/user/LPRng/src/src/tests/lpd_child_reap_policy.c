@@ -197,10 +197,8 @@ test_remove_signal_is_deferred_for_the_entire_worker_admission_window(void)
            LPD_CHILD_REMOVE_SIGNAL_IMMEDIATE);
     assert(lpd_child_remove_signal_action(0, (pid_t)1) ==
            LPD_CHILD_REMOVE_SIGNAL_NONE);
-}
 
-{
-    /* SIGUSR2 may arrive after fork() but before the parent stores lptstatus. */
+    /* The deferred main-loop decision still sees no PID until publication. */
     assert(lpd_child_remove_signal_decision(1, (pid_t)0, 0ULL) == 0);
     assert(lpd_child_remove_signal_decision(1, (pid_t)432, 987654ULL) == 1);
 }
