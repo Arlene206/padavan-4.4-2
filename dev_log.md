@@ -1,3 +1,11 @@
+## 2026-12-08 — Revalidate start-stop-daemon match predicates before decisions and signals
+
+- Base main: `58dd83a1a765b514b4979de823573080da21270d`; resulting atomic main commit: THIS COMMIT.
+- Audit found that `start-stop-daemon` retained each candidate's PID/start_time and revalidated that generation, but after initial procfs discovery it did not reevaluate the mutable `-x` executable, `-n` comm/name or `-u` owner predicates. An extant process can exec, change its comm or change UID while retaining the same PID start_time; the cached result could otherwise suppress `--start` or be signalled by `--stop` after it no longer matched.
+- Extracted the filters into `pid_matches_options()`; added `check_candidate()` to recheck requested predicates and confirm the pinned generation. Applied the full check when `--start` decides an existing process is live, during the full `--stop` preflight, and immediately before each signal.
+- Added explicit match/no-match/hard-error errno normalization and GNU89 unit coverage. Extended the source contract to require the filter order and revalidation points in both start and stop paths.
+- L1 source review: PASS. Local L2: NOT RUN (no local checkout/toolchain). Exact-head BusyBox regression, Process inventory, fail-closed umbrella, AI docs and XY-C1: PENDING at commit creation. L3 target build and L4 router validation: NOT VERIFIED.
+
 ## 2026-12-08 — Correct BusyBox generic PID-file checker scope
 
 - Base main: `002f8f1ee5d0858788251dc4c3b60b3955dcde79`; resulting commit: THIS COMMIT.

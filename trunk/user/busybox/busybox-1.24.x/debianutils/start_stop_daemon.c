@@ -353,19 +353,10 @@ static int pid_is_user(pid_t pid)
 	return (sb.st_uid == (uid_t)user_id) ? 1 : 0;
 }
 
-static int check(pid_t pid)
+static int pid_matches_options(pid_t pid)
 {
-	struct pid_list *p;
-	unsigned long start_time;
-	int status, generation_status;
+	int status;
 
-	if (pid <= 0) {
-		errno = EINVAL;
-		return -1;
-	}
-	status = procps_read_pid_start_time((unsigned int)pid, &start_time);
-	if (status <= 0)
-		return status;
 	if (execname) {
 		status = pid_is_exec(pid);
 		if (status <= 0)
@@ -381,6 +372,26 @@ static int check(pid_t pid)
 		if (status <= 0)
 			return status;
 	}
+	errno = 0;
+	return 1;
+}
+
+static int check(pid_t pid)
+{
+	struct pid_list *p;
+	unsigned long start_time;
+	int status, generation_status;
+
+	if (pid <= 0) {
+		errno = EINVAL;
+		return -1;
+	}
+	status = procps_read_pid_start_time((unsigned int)pid, &start_time);
+	if (status <= 0)
+		return status;
+	status = start_stop_daemon_match_result(pid_matches_options(pid), errno);
+	if (status != 1)
+		return status;
 	generation_status = procps_pid_generation_is_current(
 		(unsigned int)pid, start_time);
 	status = start_stop_daemon_pid_generation_result(generation_status, errno);
@@ -397,6 +408,22 @@ static int check(pid_t pid)
 	return 1;
 }
 
+/* Revalidate each requested match predicate and the original PID generation. */
+static int check_candidate(const struct pid_list *candidate)
+{
+	int status, generation_status;
+
+	status = start_stop_daemon_match_result(
+		pid_matches_options(candidate->pid), errno);
+	if (status != 1)
+		return status;
+	generation_status = procps_pid_generation_is_current(
+		(unsigned int)candidate->pid, candidate->start_time);
+	status = start_stop_daemon_pid_generation_result(generation_status, errno);
+	if (status < 0 && errno == 0)
+		errno = EIO;
+	return status;
+}
 
 
 static void start_stop_daemon_write_pidfile(const char *path)
@@ -626,10 +653,8 @@ static int do_stop(void)
 
 	/* Complete the identity preflight before the first signal. */
 	for (p = G.found_procs; p; p = p->next) {
-		identity_status = procps_pid_generation_is_current(
-			(unsigned int)p->pid, p->start_time);
-		generation_result = start_stop_daemon_pid_generation_result(
-			identity_status, errno);
+		identity_status = check_candidate(p);
+		generation_result = identity_status;
 		if (generation_result == 0) {
 			p->pid = 0;
 			continue;
@@ -644,14 +669,12 @@ static int do_stop(void)
 		}
 	}
 
-	/* Recheck each task generation immediately before kill(2). */
+	/* Recheck each requested match and PID generation immediately before kill(2). */
 	for (p = G.found_procs; p; p = p->next) {
 		if (p->pid == 0)
 			continue;
-		identity_status = procps_pid_generation_is_current(
-			(unsigned int)p->pid, p->start_time);
-		generation_result = start_stop_daemon_pid_generation_result(
-			identity_status, errno);
+		identity_status = check_candidate(p);
+		generation_result = identity_status;
 		if (generation_result == 0) {
 			p->pid = 0;
 			continue;
@@ -700,13 +723,10 @@ static int do_stop(void)
 static struct pid_list *find_current_proc(void)
 {
 	struct pid_list *p;
-	int generation_status, result;
+	int result;
 
 	for (p = G.found_procs; p; p = p->next) {
-		generation_status = procps_pid_generation_is_current(
-			(unsigned int)p->pid, p->start_time);
-		result = start_stop_daemon_pid_generation_result(
-			generation_status, errno);
+		result = check_candidate(p);
 		if (result > 0)
 			return p;
 		if (result < 0)

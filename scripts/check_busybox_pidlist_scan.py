@@ -482,12 +482,29 @@ for signature in ("static int pid_is_name(", "static int pid_is_user("):
             "start_stop_daemon_pid_metadata_result" in matcher,
             f"{signature} must distinguish disappearance from hard metadata errors")
 
+start_stop_filters = body(START_STOP_DAEMON, "static int pid_matches_options(")
+exec_filter = start_stop_filters.index("pid_is_exec(pid)")
+name_filter = start_stop_filters.index("pid_is_name(pid)")
+user_filter = start_stop_filters.index("pid_is_user(pid)")
+require(exec_filter < name_filter < user_filter and
+        "if (status <= 0)" in start_stop_filters and
+        "errno = 0;" in start_stop_filters,
+        "start-stop-daemon must evaluate each requested executable/name/owner filter and propagate hard metadata errors")
+
 start_stop_check = body(START_STOP_DAEMON, "static int check(")
 require("procps_read_pid_start_time" in start_stop_check and
+        "pid_matches_options(pid)" in start_stop_check and
         "procps_pid_generation_is_current" in start_stop_check and
         "start_stop_daemon_pid_generation_result" in start_stop_check and
         "p->start_time = start_time;" in start_stop_check,
         "start-stop-daemon must stage PID/start_time only after complete metadata and generation validation")
+
+start_stop_candidate = body(START_STOP_DAEMON, "static int check_candidate(")
+require("pid_matches_options(candidate->pid)" in start_stop_candidate and
+        "candidate->start_time" in start_stop_candidate and
+        "procps_pid_generation_is_current" in start_stop_candidate and
+        "start_stop_daemon_match_result" in start_stop_candidate,
+        "start-stop-daemon must recheck the complete match predicate against the pinned generation")
 start_stop_procinit = body(START_STOP_DAEMON, "static void do_procinit(")
 require("check_status = check((pid_t)parsed_pid);" in start_stop_procinit and
         "if (check_status < 0)" in start_stop_procinit and
@@ -497,11 +514,11 @@ require("check_status = check((pid_t)parsed_pid);" in start_stop_procinit and
 start_stop_stop = body(START_STOP_DAEMON, "static int do_stop(")
 first_signal = start_stop_stop.index("kill(p->pid, TEST ? 0 : signal_nr)")
 require(start_stop_stop.index("Complete the identity preflight") <
-        start_stop_stop.index("procps_pid_generation_is_current(") <
+        start_stop_stop.index("check_candidate(p)") <
         first_signal and
-        start_stop_stop.count("procps_pid_generation_is_current(") >= 2 and
-        "start_stop_daemon_pid_generation_result" in start_stop_stop,
-        "start-stop-daemon must preflight all PID generations and revalidate immediately before each signal")
+        start_stop_stop.count("check_candidate(p)") >= 2 and
+        "cannot verify process" in start_stop_stop,
+        "start-stop-daemon must preflight all process filters and revalidate each selected match immediately before signalling")
 require("unsigned long start_time;" in
         START_STOP_DAEMON.split("struct pid_list", 1)[1].split("};", 1)[0],
         "start-stop-daemon candidate records must retain PID generation")
@@ -518,12 +535,15 @@ require('#include "../libbb/procps_io_policy.h"' in START_STOP_DAEMON,
         "start-stop-daemon must include shared bounded procfs I/O policy")
 
 for token in ("test_metadata_error_classification",
+              "test_match_result_classification",
+              "start_stop_daemon_match_result(-1, EACCES)",
               "test_generation_error_classification",
               "start_stop_daemon_pid_generation_result(-1, EAGAIN)",
               "start_stop_daemon_pid_generation_result(-1, EACCES)",
               "BusyBox start-stop-daemon PID identity policy regression: PASS"):
     require(token in SSDD_PID_TEST, f"start-stop-daemon identity regression must retain {token}")
-require("error == ENOENT || error == ESRCH" in SSDD_PID_POLICY and
+require("start_stop_daemon_match_result" in SSDD_PID_POLICY and
+        "error == ENOENT || error == ESRCH" in SSDD_PID_POLICY and
         "status == -1" in SSDD_PID_POLICY and
         "error == EAGAIN" in SSDD_PID_POLICY,
         "start-stop-daemon policy must distinguish exit/reuse from hard errors")
@@ -667,14 +687,13 @@ require("start_stop_daemon_pidfile_write_result" in SSDD_PID_POLICY and
         "pidfile writer must reject short writes and normalize error-less failures")
 
 start_stop_lookup = body(START_STOP_DAEMON, "static struct pid_list *find_current_proc(")
-lookup_recheck = start_stop_lookup.index("procps_pid_generation_is_current(")
-lookup_classify = start_stop_lookup.index("start_stop_daemon_pid_generation_result(", lookup_recheck)
-lookup_current = start_stop_lookup.index("if (result > 0)", lookup_classify)
+lookup_recheck = start_stop_lookup.index("check_candidate(p)")
+lookup_current = start_stop_lookup.index("if (result > 0)", lookup_recheck)
 lookup_return = start_stop_lookup.index("return p;", lookup_current)
 lookup_error = start_stop_lookup.index("if (result < 0)", lookup_return)
 lookup_die = start_stop_lookup.index("bb_perror_msg_and_die", lookup_error)
-require(lookup_recheck < lookup_classify < lookup_current < lookup_return < lookup_error < lookup_die,
-        "start-stop-daemon -S must revalidate candidate generations and fail closed on unreadable identity")
+require(lookup_recheck < lookup_current < lookup_return < lookup_error < lookup_die,
+        "start-stop-daemon -S must revalidate match filters and pinned PID generations, failing closed on unreadable metadata")
 
 start_stop_main = body(START_STOP_DAEMON, "int start_stop_daemon_main(int argc UNUSED_PARAM, char **argv)")
 main_scan = start_stop_main.index("do_procinit();")

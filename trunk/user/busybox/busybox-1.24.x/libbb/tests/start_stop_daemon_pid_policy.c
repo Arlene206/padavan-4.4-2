@@ -186,6 +186,24 @@ static void test_metadata_error_classification(void)
 	assert(start_stop_daemon_pid_metadata_result(EOVERFLOW) == -1);
 }
 
+static void test_match_result_classification(void)
+{
+	errno = EIO;
+	assert(start_stop_daemon_match_result(1, 0) == 1);
+	assert(errno == 0);
+
+	errno = EIO;
+	assert(start_stop_daemon_match_result(0, 0) == 0);
+	assert(errno == 0);
+
+	assert(start_stop_daemon_match_result(-1, EACCES) == -1);
+	assert(errno == EACCES);
+
+	assert(start_stop_daemon_match_result(-1, 0) == -1);
+	assert(errno == EIO);
+}
+
+
 static void test_generation_error_classification(void)
 {
 	assert(start_stop_daemon_pid_generation_result(1, 0) == 1);
@@ -227,6 +245,7 @@ int main(void)
 	test_pidfile_write_target_policy();
 	test_pidfile_file_type_result();
 	test_metadata_error_classification();
+	test_match_result_classification();
 	test_generation_error_classification();
 	test_generation_result_clears_expected_races();
 	puts("BusyBox start-stop-daemon PID identity policy regression: PASS");

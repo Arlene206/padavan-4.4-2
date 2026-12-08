@@ -14,6 +14,21 @@ static inline int start_stop_daemon_pid_metadata_result(int error)
 	return -1;
 }
 
+static inline int start_stop_daemon_match_result(int status, int error)
+{
+	if (status > 0) {
+		errno = 0;
+		return 1;
+	}
+	if (status == 0) {
+		errno = 0;
+		return 0;
+	}
+	errno = error ? error : EIO;
+	return -1;
+}
+
+
 static inline int start_stop_daemon_pid_generation_result(int status, int error)
 {
 	if (status > 0) {
