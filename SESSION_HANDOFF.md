@@ -2,21 +2,22 @@
 
 ## Current repository state
 
-- Live `main` before this p910nd source-checker correction: `e656b323b2742f1ebb358994805baf56a5ed52e8`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- PoPToP post-open hard-link revalidation commit `e656b323b2742f1ebb358994805baf56a5ed52e8`: dedicated PID-file startup regression `#48174453401` PASS; control signal descriptor regression `#48174453349` PASS. Process lifecycle inventory `#48174453661`, NVRAM audit `#48174453373`, HTTPD `#48174453389`, MiniUPnP UDP `#48174453381` and XY-C1 `#48174453386` were pending at the last poll.
-- p910nd exact-head run `#48174242016` on parent `75f907f`: GNU89/ASan/UBSan policy suite PASS and real inetd status integration PASS, then source checker failed with `NameError: TEST is not defined`. The checker defines the source text as `TEST_SCRIPT`; two PID-file marker assertions used an undefined variable. This follow-up fixes both references only.
-- Previous XY-C1 run `#48173915121` was host-only: build, TRX verification and artifact upload were skipped. No L3 firmware result. Physical-router L4 remains NOT VERIFIED.
+- Live `main` before this p910nd checker source-file correction: `e7fc1ee23cb83c1260ae36829cb761cc224346b1`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Exact-head p910nd run `#48174640613` on `e7fc1ee`: GNU89/ASan/UBSan policy suite PASS; real inetd status integration PASS; source checker failed because the PID-file test function markers were searched in `TEST_SCRIPT` (the shell runner) instead of the C regression source.
+- The checker now reads `scripts/test_p910nd_sigpipe.c` into a dedicated `PID_TEST` variable and verifies the two inode cleanup regression functions there. This is a checker-only correction.
+- PoPToP hard-link regression `#48174453401`, PoPToP signal-descriptor regression `#48174453349`, HTTPD `#48174453389`, MiniUPnP UDP `#48174453381`, MiniUPnP select `#48174453388`, NFQUEUE `#48174453563`, 802.1x `#48174453412`, AI handoff `#48174453513`, and process inventory `#48174453661` PASS on `e656b32`.
+- NVRAM transaction audit `#48174453373` and XY-C1 firmware `#48174453386` were pending at last poll. No L3 firmware or physical-router L4 claim.
 
-## Active task — Finish p910nd PID-file cleanup validation
+## Active task — Validate p910nd PID-file inode cleanup checks
 
-- Parent main: `e656b323b2742f1ebb358994805baf56a5ed52e8`; checker-only fix changes two stale `TEST` identifiers to the existing `TEST_SCRIPT` variable.
-- Exact p910nd parent run `#48174242016`: C sanitizer policy tests and real inetd integration PASS; static source checker failed only on the undefined identifier.
-- Next: verify the new exact-head p910nd workflow and continue independent source-backed work while other checks are running.
+- Parent main: `e7fc1ee23cb83c1260ae36829cb761cc224346b1`. The previous correction fixed undefined identifiers; this follow-up fixes the source of the test markers as well. The actual C test file is `scripts/test_p910nd_sigpipe.c`, not the shell runner.
+- Exact-head `#48174640613`: runtime C policy tests and inetd integration PASS; static source contract failed only because the expected test functions were not present in the shell script.
+- Next: inspect the new exact-head p910nd workflow. Continue any independent source-backed process or NVRAM defect while pending.
 
 ## Verification boundary
 
-- `#48174242016` on `75f907f293d4925a98bc8559411ea00118c2fe49`: GNU89/ASan/UBSan and inetd tests PASS; source contract failed at the NameError only.
-- PoPToP dedicated workflow `#48174453401` PASS and control-signal descriptor workflow `#48174453349` PASS on `e656b323b2742f1ebb358994805baf56a5ed52e8`. Full process inventory and XY-C1 firmware validation were pending at last poll; no L3/L4 claim.
+- `#48174640613` on `e7fc1ee23cb83c1260ae36829cb761cc224346b1`: sanitizer suite PASS, inetd integration PASS, source checker FAIL because it searched a C-test function name in the .sh file.
+- This correction is not yet Actions-validated. NVRAM audit and XY-C1 on parent `e656b32` were pending at last poll; no L3/L4 claim.
 
 ## Active task — Finish p910nd PID-file inode cleanup validation
 
@@ -294,6 +295,6 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 Recover once, then continue the same authorized engineering task across conversations. Use one atomic main commit per logical slice: create all blobs, one complete tree and one commit, then update main with a non-forced expected-SHA compare-and-swap. Inspect exact-head Actions, continue independent tasks while checks are pending, and finish a safe slice before context exhaustion. Before context exhaustion, leave an accurate first action and verification record. Do not ask the user what to do next.
 ## Exact first action for the next GPT
 
-1. Refresh `refs/heads/main`; inspect exact-head p910nd Actions for this TEST_SCRIPT correction. Do not claim PASS until both sanitizer C tests, inetd integration and the full source contract pass.
-2. Poll process inventory `#48174453661`, NVRAM audit `#48174453373`, HTTPD `#48174453389`, MiniUPnP UDP `#48174453381` and XY-C1 `#48174453386` for exact SHA `e656b323b2742f1ebb358994805baf56a5ed52e8`. L3 requires Build, TRX verification and artifact upload all PASS.
-3. Continue the next independent source-backed defect while checks are pending. Preserve frozen backup; use one complete Git tree/commit and a non-forced expected-SHA ref update. Physical-router L4 remains NOT VERIFIED.
+1. Refresh `refs/heads/main`; inspect the exact-head p910nd workflow after moving inode-test markers to `PID_TEST` sourced from `scripts/test_p910nd_sigpipe.c`.
+2. Poll NVRAM transaction audit `#48174453373` and XY-C1 firmware `#48174453386` on `e656b323b2742f1ebb358994805baf56a5ed52e8`. L3 requires Build, TRX verification and artifact upload all PASS on the exact SHA.
+3. Continue the next process-lifecycle or NVRAM source-backed defect while CI is pending. Preserve the frozen backup and use complete Git tree/atomic commit plus non-forced expected-SHA ref update. No physical-router L4 claim.

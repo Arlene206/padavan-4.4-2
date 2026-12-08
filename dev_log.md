@@ -1,3 +1,11 @@
+## 2026-12-08 — Point p910nd inode assertions at the C regression
+
+- Parent main: e7fc1ee23cb83c1260ae36829cb761cc224346b1. Exact-head p910nd run #48174640613 passed GNU89/ASan/UBSan policy tests and real inetd status integration, then the source checker failed because it searched C test function names in `TEST_SCRIPT`, which is actually `scripts/test_p910nd_sigpipe.sh`.
+- Added `PID_TEST` to read `scripts/test_p910nd_sigpipe.c` and moved the replacement-inode/idempotency markers to that source. This is checker-only; no production code or test implementation changed.
+- PoPToP, HTTPD, MiniUPnP, 802.1x, AI docs and process-inventory checks passed on parent e656b32. NVRAM and XY-C1 were pending at last poll.
+
+---
+
 ## 2026-12-08 — Fix p910nd source checker variable references
 
 - Parent main: e656b323b2742f1ebb358994805baf56a5ed52e8. Exact-head p910nd run #48174242016 passed the GNU89/ASan/UBSan policy regressions and real inetd status integration, then the source checker raised `NameError: name 'TEST' is not defined`.

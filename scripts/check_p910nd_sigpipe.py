@@ -419,6 +419,7 @@ for marker in (
 
 
 TEST_SCRIPT = (ROOT / "scripts/test_p910nd_sigpipe.sh").read_text()
+PID_TEST = (ROOT / "scripts/test_p910nd_sigpipe.c").read_text()
 assert '"/p910%cd"' in SOURCE
 assert 'lock_path = os.path.join(lock_dir, "p9100d")' in TEST_SCRIPT
 
@@ -441,6 +442,6 @@ assert "p910nd_finish_pidfile(f,pidfilename,getpid(),&pidfile_status," in server
 assert "p910nd_pidfile_path_is_same(pidfilename,&pidfile_status)" in server_compact
 assert "p910nd_pidfile_unlink_if_same(pidfilename,&pidfile_status)" in server_compact
 assert "unlink(pidfilename)" not in server_compact
-assert "test_pidfile_unlink_never_removes_a_replacement_inode" in TEST_SCRIPT
-assert "test_pidfile_unlink_is_idempotent_for_the_owned_inode" in TEST_SCRIPT
+assert "test_pidfile_unlink_never_removes_a_replacement_inode" in PID_TEST
+assert "test_pidfile_unlink_is_idempotent_for_the_owned_inode" in PID_TEST
 print("p910nd version exit, inetd status, bidirectional SIGPIPE, stream-I/O and inode-bound PID cleanup source contract: PASS")
