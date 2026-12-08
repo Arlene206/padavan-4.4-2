@@ -2,44 +2,44 @@
 
 ## Current repository state
 
-- Parent main for the active source slice: `e2752e04ba892c5d2cfb167a5735f14cf22237cb`; this commit adds DHCP 6rd prefix validation and regression coverage.
-- Latest previously validated production source: `e31b33ee9ef87e84e69761731ae2e2bcc12eca34`; XY-C1 #48001210519 passed Build, TRX verification and artifact upload on that exact SHA.
-- Checker/docs baseline: `e2752e04ba892c5d2cfb167a5735f14cf22237cb`; WAN route #48001521668, AI handoff #48001521723 and HTTPD security #48001521604 passed on this exact SHA.
-- Frozen archive `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it. PR #1 remains closed and unmerged. Development stays on `main`.
+- Parent main for this source correction: `169fdd2ce028fb59de3901e8e3f35b8eb21a8591`; correction restores the NVRAM selector call and 6rd relay assignment in the new prefix-validation slice.
+- Previous known-good production SHA: `e31b33ee9ef87e84e69761731ae2e2bcc12eca34`; XY-C1 #48001210519 passed Build, TRX and artifact upload on that exact source.
+- Checker/docs baseline `e2752e04ba892c5d2cfb167a5735f14cf22237cb`: WAN route #48001521668, AI handoff #48001521723 and HTTPD #48001521604 passed, along with the recorded MiniUPnP and 802.1x checks.
+- Frozen archive `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it. PR #1 is closed and unmerged. Development is on `main`.
 
 ## Active task
 
-A DHCP-provided IPv6 6rd prefix could poison a previously valid tuple. `store_ip6rd_from_dhcp_status()` checked IPv6 syntax, mapping lengths and host-bit normalization, but published the parsed prefix without applying the shared usable-unicast policy. Later `start_sit_tunnel()` did apply that check, so multicast, IPv4-embedded, loopback or unspecified prefixes could be saved and then prevent a WAN restart.
+Fix DHCP 6rd prefix poisoning: `store_ip6rd_from_dhcp_status()` must normalize the RFC 5969 host bits and check usable IPv6 unicast before writing the new tuple. The shared `wan6_sixrd_prefix_normalize_usable()` helper performs this, and is used by the DHCP parser, WAN preflight and direct 6rd startup. C address regressions and the source checker cover the combined rule and validation-before-publication order.
 
-This slice adds `wan6_sixrd_prefix_normalize_usable()`, which clears RFC 5969 host bits and checks the shared IPv6 unicast policy. The DHCP parser calls it before NVRAM publication; WAN preflight and direct 6rd startup use the same helper. The GNU89 address regression and source checker cover the combined rule and validation-before-publication ordering.
+The initial implementation SHA `169fdd2ce028fb59de3901e8e3f35b8eb21a8591` had two mechanical diff errors: the DHCP selector call lost its function-name prefix and the 6rd direct startup lost its checked relay assignment. The current correction restores both and moves the checker PASS print after all assertions. Do not treat the initial implementation as validated; inspect its own Actions only as evidence of the failure diagnosis.
 
 ## Verification boundary
 
-- Static IPTV source fix `e31b33ee9ef87e84e69761731ae2e2bcc12eca34`: WAN DHCP #48001210502 PASS; XY-C1 #48001210519 PASS including host tests, Build XY-C1, TRX verification and artifact upload.
-- Checker/docs baseline `e2752e04ba892c5d2cfb167a5735f14cf22237cb`: WAN route #48001521668 PASS; AI handoff #48001521723 PASS; HTTPD security #48001521604 PASS; MiniUPnP NFQUEUE #48001521790, select #48001521766, UDP #48001521902 and 802.1x #48001521664 PASS.
-- The active 6rd fix changes production C code. Its exact new main SHA needs the `wan6-sixrd-relay-stability` C/ASan/UBSan and integration workflow plus a fresh exact-head XY-C1 Build/TRX/artifact run. Do not transfer the earlier e31 L3 result to this production SHA.
-- No local checkout/compiler was available; do not claim local C tests. Physical-router L4 is NOT VERIFIED.
+- Prior production SHA `e31b33ee9ef87e84e69761731ae2e2bcc12eca34`: WAN DHCP #48001210502 PASS and XY-C1 #48001210519 PASS including Build, TRX verification and artifact upload.
+- Checker/docs SHA `e2752e04ba892c5d2cfb167a5735f14cf22237cb`: WAN route #48001521668, AI handoff #48001521723, HTTPD #48001521604, MiniUPnP NFQUEUE #48001521790, select #48001521766, UDP #48001521902 and 802.1x #48001521664 PASS.
+- Initial 6rd fix SHA `169fdd2ce028fb59de3901e8e3f35b8eb21a8591` had 18 exact-head push Actions queued/in progress at last poll; it was not validated. This correction changes production C and must have fresh exact-head 6rd, DHCPv6, WAN route, and XY-C1 Build/TRX/artifact Actions.
+- No local checkout/compiler. Do not claim local compilation. Physical-router L4 is NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main`; inspect push-triggered Actions only for that exact SHA, especially `WAN 6rd multiple border-relay stability regression` and `XY-C1 Firmware Validation`. Confirm both runs' `head_sha` matches.
-2. If the 6rd regression fails, inspect the first failing step/log. Expected order: parse prefix → clear host bits and validate usable unicast → check DHCP selector → publish tuple. Invalid prefixes must leave the prior NVRAM tuple untouched.
-3. If XY-C1 runs, require Build, TRX verification and artifact upload all PASS on the same production SHA before marking L3 verified. Continue independent work while a run is pending; L4 remains unverified.
-4. After this slice is green, continue the highest-priority unfinished source task in the live roadmap. Do not repeat repository startup recovery, DHCP classless-route precedence, strict WAN/LAN IPv4 endpoint validation or the completed static IPTV gateway repair.
+1. Fetch live `main` and inspect exact-head push Actions for the current SHA. Prioritize WAN 6rd relay, DHCPv6 IA publication/delegated-prefix retry, DHCPv6 client config durability, WAN route status and XY-C1.
+2. Check the previous SHA `169fdd2ce028fb59de3901e8e3f35b8eb21a8591` results for the anticipated compile/checker failures, but never borrow a PASS from it to validate the corrected SHA.
+3. If a current exact-head run fails, inspect its first causal log. Keep the intended order: decode prefix → clear host bits and validate unicast → check DHCP option selector → publish tuple. An invalid option must leave the last-good NVRAM tuple unchanged.
+4. Mark L3 only if Build, TRX verification and artifact upload pass on the current production SHA. Continue independent work while Actions are pending; L4 remains unverified.
 
 ## Verification boundary
 
-- L1: the static IPTV uninitialized gateway read is fixed; this source slice adds fail-closed validation for DHCP-provided 6rd prefixes before persistent publication.
-- L2: e31 WAN DHCP PASS; e275 WAN route, AI docs, HTTPD and listed focused workflows PASS. New 6rd exact-head workflow pending.
-- L3: e31 firmware Build/TRX/artifact PASS; new DHCP 6rd production SHA must pass its own exact-head Build/TRX/artifact run before L3 can be claimed for this slice.
+- L1: the original static IPTV uninitialized gateway read is fixed; current task adds fail-closed validation of DHCP 6rd prefixes before persistent publication.
+- L2: prior exact-head WAN DHCP and e275 route/docs/security checks passed; current 6rd and downstream integration Actions pending.
+- L3: prior e31 production source passed Build/TRX/artifact; corrected 6rd source requires its own exact-head L3 result.
 - L4: NOT VERIFIED; no physical router was flashed or tested.
 
 ## Mandatory handoff checkpoint
 
 The checkpoint is mandatory; a document edit is conditional.
 
-Before ending, compare live repository state, source baseline, exact-head Actions, verification boundary, blockers and first next action against this record. Update only when a next-session-critical fact materially changes. If all facts and the exact first action remain accurate, leave this file untouched and do not create a no-op commit.
+Before ending, compare live main, source baseline, exact-head Actions, verification boundary, blockers and first next action. Update this file only when a next-session-critical fact materially changes; otherwise do not create a no-op commit.
 
 # Cross-session execution mandate
 
-This repository is one continuous development effort across conversations. Recover once, then execute the unfinished task. Use one atomic main commit per logical source/test slice: create all blobs, one complete tree, one commit, then update main with a non-forced compare-and-swap and the exact expected parent. A PENDING Action does not block independent work. Before context exhaustion, finish the safe current slice and leave an accurate checkpoint.
+This repository is one continuous development effort across conversations. Recover once, then execute. Use one atomic main commit per source/test slice: create all blobs, one complete tree, one commit, then update main by non-forced compare-and-swap with the exact expected parent. A PENDING Action does not block independent work. Before context exhaustion, finish the safe current slice and leave an accurate checkpoint.

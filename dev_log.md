@@ -1,3 +1,12 @@
+## 2026-12-08 — Correct 6rd source integration after diff review
+
+- Parent main: `169fdd2ce028fb59de3901e8e3f35b8eb21a8591`. Review of the previous commit's full diff caught two mechanical integration mistakes before treating its Actions as validation: the DHCP selector call's function-name prefix had been dropped after the new early-return check, and the direct SIT 6rd branch had lost the assignment from the validated relay snapshot to its local route/gateway string.
+- Restored the full checked `wan6_read_nvram_match_status()` call and the `sit_relay = sit_relay_text` assignment. The source-contract checker now asserts that the direct 6rd branch retains both the validated relay variable and endpoint, and its PASS message is emitted only after all assertions.
+- No change to the intended security rule: normalize the DHCP-provided 6rd prefix, reject non-unicast classes, and do so before publishing the address/size/relay tuple. The parent SHA's exact-head Actions were still in progress at the last poll; this correction needs its own exact-head WAN 6rd, DHCPv6, WAN route and XY-C1 Actions. No local C compiler was available, so do not claim a local compile.
+- Earlier exact production SHA `e31b33ee9ef87e84e69761731ae2e2bcc12eca34` passed Build/TRX/artifact in XY-C1 #48001210519. This follow-up source SHA still needs its own L3 result; L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-08 — Reject unusable DHCP 6rd prefixes before NVRAM publication
 
 - Parent main: `e2752e04ba892c5d2cfb167a5735f14cf22237cb`. `store_ip6rd_from_dhcp_status()` validated IPv6 syntax, mapping lengths and host-bit normalization, but omitted the usable-unicast check that `start_sit_tunnel()` later required. It still published the parsed address/size/relay tuple to NVRAM. A multicast, IPv4-embedded, loopback or unspecified prefix could therefore replace a usable saved tuple and make the next WAN restart fail.

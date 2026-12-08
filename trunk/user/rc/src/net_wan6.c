@@ -954,7 +954,9 @@ store_ip6rd_from_dhcp_status(const char *env_value, const char *prefix)
 		return 0;
 	if (!wan6_sixrd_prefix_normalize_usable(
 		    &prefix6, (int)ipv6_prefix_len))
-		return 0;(
+		return 0;
+
+	status = wan6_read_nvram_match_status(
 		"ip6_6rd_dhcp", "0", &sixrd_dhcp_disabled);
 	if (status != 0) {
 		errno = status;
@@ -1338,6 +1340,7 @@ int start_sit_tunnel(int ipv6_type, char *wan_ifname, char *wan_addr4,
 			errno = EINVAL;
 			return -1;
 		}
+		sit_relay = sit_relay_text;
 		sit_ep = sit_relay_text;
 
 		memcpy(&net6, &addr6, sizeof(net6));
