@@ -837,6 +837,15 @@ class FirmwareInputPathTests(unittest.TestCase):
             "trunk/user/xl2tpd/src/tests/xl2tpd_pidfile_policy.c"
         ))
 
+    def test_libav_shared_links_use_the_cross_compiler_driver(self):
+        makefile = (ROOT / "trunk/libs/libav/Makefile").read_text()
+        self.assertIn('--cc="$(CC)"', makefile)
+        self.assertIn('--ld="$(CC)"', makefile)
+        self.assertIn(
+            "$(if $(LIBS_BUILD_SHARED),--enable-shared,--disable-shared)",
+            makefile,
+        )
+
     def test_firefly_optional_package_sources_trigger_xy_c1_firmware_build(self):
         workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
         trigger = '      - "trunk/user/firefly/**"'

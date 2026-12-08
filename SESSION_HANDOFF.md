@@ -2,28 +2,27 @@
 
 ## Current repository state
 
-- Main before this Firefly path-revalidation slice: c740ae900258c506fee68793fab541638d55da26. Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; do not modify it.
-- Firefly PID-file startup rollback 07380aff6b20b96b2f3898f1ea713d61aca18a35 passed exact Firefly host workflow #48147004539.
-- XY-C1 Firefly-trigger wiring was added in 07c38bbd6b96791217afef0d5d0735d8e8f2658b. Its workflow syntax check failed (#48147949533) because an embedded shell grep pattern was expanded by the text replacement operation and corrupted the YAML. Repair commit c740ae900258c506fee68793fab541638d55da26 reconstructed the build step; exact XY-C1 run #48148302968 and the detector/source validation jobs were still running at last poll.
-- This slice closes a further runtime race: revalidate that the configured PID path still names the descriptor inode after the record write, before declaring startup successful. Its source path change should trigger the conditional Firefly-enabled target build.
-- Optware result-pipe and shared-alarm commits ca0b6c900e255a2f0360a99e18cfa40831a04319 / 6a80c413d25ecaf64d4dc796bebd5d79433490ae: ca0 host and XY-C1 #48145638077 PASS; 6a host checks largely PASS, XY-C1 #48147503042 remained in progress.
-- LPRng SIGUSR2 PID snapshot: exact LPRng #48143147547 PASS; exact XY-C1 Build/TRX/artifact #48142782056 PASS on source SHA d642b5543583a1aef2fce0f71b25e0dcc5dfa0dd (artifact ID 16205509215).
+- Main before this libav cross-link fix: d03dce6849d0ba31e2b16d904773c183ae011607. Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; do not modify it.
+- Firefly PID-file startup rollback 07380aff6b20b96b2f3898f1ea713d61aca18a35 passed Firefly host run #48147004539. Follow-up post-write path identity validation d03dce6849d0ba31e2b16d904773c183ae011607 passed Firefly host run #48148772300.
+- Firefly-enabled XY-C1 run #48148772287 on d03 confirmed FIREFLY_CHANGED=true and CONFIG_FIRMWARE_INCLUDE_FIREFLY=y, but failed in libav 0.11 shared-library linking before compiling Firefly. The raw cross ld rejected GCC-specific -Wl flags; this commit makes FFmpeg use the cross-compiler driver via --ld="$(CC)".
+- Workflow repair c740ae900258c506fee68793fab541638d55da26 fixed malformed YAML introduced by 07c38bbd6b96791217afef0d5d0735d8e8f2658b. Its standard XY-C1 run #48148302968 was still running at last poll.
+- Previous Optware close-on-exec ca0b6c900e255a2f0360a99e18cfa40831a04319 has exact XY-C1 #48145638077 PASS. Alarm deadline fix 6a80c413d25ecaf64d4dc796bebd5d79433490ae had multiple host checks pass; XY-C1 run #48147503042 was previously pending.
+- LPRng SIGUSR2 PID snapshot has exact LPRng run #48143147547 PASS and exact XY-C1 Build/TRX/artifact #48142782056 PASS on source SHA d642b5543583a1aef2fce0f71b25e0dcc5dfa0dd (artifact ID 16205509215).
 - Physical-router L4 remains NOT VERIFIED.
 
-## Active task — Verify Firefly post-publication path revalidation
+## Active task — Re-run the Firefly-enabled MIPS build
 
-- Base main: c740ae900258c506fee68793fab541638d55da26; resulting checkpoint: THIS COMMIT.
-- Policy now distinguishes same inode, missing/replaced path and inspection error. os_init() uses the predicate before daemonization and after the complete PID record write, before close/success. The post-write failure path closes the descriptor, rolls back only the original inode and preserves errno.
-- Added runtime coverage for matching, missing and atomic replacement cases. Static checker requires the post-write check between write and close and exactly five rollback call sites.
-- The Firefly host workflow and the Firefly-enabled XY-C1 target build should now run for this production-source commit. Confirm exact-head Firefly GNU89/ASan/UBSan plus source checker, then Build XY-C1, TRX verification and artifact upload.
-- Next: inspect exact run states and logs; if all pass, record L3 only for this exact SHA. Continue separate audit of Firefly lifecycle only if another concrete defect is found.
+- Base main: d03dce6849d0ba31e2b16d904773c183ae011607; resulting checkpoint: THIS COMMIT.
+- `trunk/libs/libav/Makefile` now passes `--ld="$(CC)"` to FFmpeg configure. In the Firefly-enabled build, FFmpeg 0.11 creates shared libraries with `-Wl,*` flags, so using raw `mipsel-linux-musl-ld.bfd` was invalid. The compiler driver accepts these flags and preserves the ccache/cross prefix.
+- Static regression in `scripts/tests/test_xy_c1_firmware_inputs.py` locks the shared-lib linker contract.
+- Next: inspect exact-head XY-C1 Actions. Confirm detector output still says Firefly changed and the temporary config is y; verify libav shared links and the actual mt-daapd source compile proceed. Require Build XY-C1, TRX verification and artifact upload all PASS before claiming L3 for the exact new SHA.
 
 ## Verification boundary
 
-- Firefly rollback commit 07380aff6b20b96b2f3898f1ea713d61aca18a35: host workflow #48147004539 PASS; no target build on that SHA.
-- Firefly XY-C1 wiring repair c740ae900258c506fee68793fab541638d55da26: exact XY-C1 run #48148302968 in progress at last poll; it does not yet include Firefly because its diff contains no Firefly production source path.
-- This path-revalidation slice: exact-head host and Firefly-enabled XY-C1 Actions pending at commit creation. No L3/L4 claim yet.
-- LPRng exact L1/L2/L3 results remain scoped to their respective SHAs; physical-router L4 NOT VERIFIED.
+- Firefly host path: #48148772300 PASS on parent d03dce6. MIPS Firefly-enabled run #48148772287 FAIL in libav shared-link invocation before Firefly compile; fixed here, not yet revalidated.
+- Standard XY-C1 run #48148302968 on c740 was still in progress at last poll.
+- LPRng exact L1/L2/L3 pass remains scoped to d642 source SHA.
+- L4 NOT VERIFIED.
 ## Current BusyBox pkill generation-fence checker correction
 
 - Base main: `e021038b9b8281c49051195c0b8b4f0dbd1fb962`; resulting checkpoint: THIS COMMIT.

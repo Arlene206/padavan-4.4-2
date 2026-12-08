@@ -40,6 +40,7 @@ CONFIGURE_ARGS = \
 	--arch=$(ARCH) \
 	--target-os=linux \
 	--cc="$(CC)" \
+	--ld="$(CC)" \
 	--as="$(AS)" \
 	$(if $(LIBS_BUILD_SHARED),--disable-static,--enable-static) \
 	$(if $(LIBS_BUILD_SHARED),--enable-shared,--disable-shared) \

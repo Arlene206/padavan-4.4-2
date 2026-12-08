@@ -1,3 +1,11 @@
+## 2026-12-08 — Use the cross-compiler driver for libav shared links
+
+- Parent main: d03dce6849d0ba31e2b16d904773c183ae011607. Firefly host workflow #48148772300 passed on the parent commit, including GNU89/ASan/UBSan pidfile regressions and the Firefly source contract.
+- The first Firefly-enabled XY-C1 target run #48148772287 confirmed detector output FIREFLY_CHANGED=true and switched the temporary config to CONFIG_FIRMWARE_INCLUDE_FIREFLY=y. The MIPS build then failed before compiling Firefly, while linking libav 0.11: raw mipsel-linux-musl-ld.bfd rejected GCC-driver flags '-Wl,-soname,...' and '-Wl,--gc-sections'.
+- FFmpeg's configure supports --ld. The package wrapper exports LD as the raw linker, but FFmpeg's SHFLAGS/LDFLAGS are intended for a compiler driver. Set --ld="$(CC)" so ccache and the MIPS GCC driver consume the -Wl flags correctly; leave the generic linker setting unchanged for other packages.
+- Added a static regression to require --ld="$(CC)" whenever the package selects shared libav output. Exact-head Firefly-enabled XY-C1 build and TRX/artifact validation are pending; no L3 claim yet.
+
+---
 ## 2026-12-08 — Revalidate Firefly PID path after publication
 
 - Parent main: c740ae900258c506fee68793fab541638d55da26. The first Firefly startup rollback implementation passed exact-head host workflow #48147004539.
