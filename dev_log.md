@@ -1,3 +1,13 @@
+## 2026-12-07 — Validate SIT tunnel and canonical 6rd prefix address classes
+
+- Parent main `c1667e0c2885eca6d066721ad7f7ec59ae7147c8`. Production: `trunk/user/rc/src/net_wan6.c`; test: `tests/wan6_address_policy.c`; workflow/checker: `wan6-sixrd-relay-stability.yml` and `check_wan6_sixrd_relay.py`.
+- Both `wan6_up()` preflight and direct `start_sit_tunnel()` previously accepted any parseable IPv6 address/prefix in 6IN4/6RD, unlike native addresses and next hops that use `wan6_address_is_usable_unicast()`. Unspecified, loopback, multicast and embedded-IPv4 forms were not explicitly rejected.
+- 6IN4 now checks the actual parsed interface address. 6RD first masks ignored suffix bits, then checks the canonical prefix class in both preflight and direct startup. Preflight rejection occurs before `stop_dhcp6c()`.
+- Added cases to the GNU89 sanitizer test for canonical 6rd prefixes, multicast, unspecified `/0`, mapped IPv4 forms and invalid prefix lengths. Bound production call sites to the regression in the source checker and added the test to the exact-path workflow.
+- Exact-head Actions pending at commit creation. L3 requires exact XY-C1 Build/TRX/artifact PASS; physical-router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Fail closed on stale guest VIF when main AP is down
 
 - Parent main `353db603644c3a0506c19318275cba1ba08cc212`; production files: `net_wifi.c` and `wireless_guest_isolation_policy.h`; regression: `wireless_guest_isolation_policy.c`.

@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "wan6_address_policy.h"
+#include "wan6_sixrd_prefix_policy.h"
 
 static int
 is_usable(const char *text)
@@ -11,6 +12,17 @@ is_usable(const char *text)
 	struct in6_addr address;
 
 	if (!text || inet_pton(AF_INET6, text, &address) != 1)
+		return 0;
+	return wan6_address_is_usable_unicast(&address);
+}
+
+static int
+is_usable_sixrd_prefix(const char *text, int prefix_len)
+{
+	struct in6_addr address;
+
+	if (!text || inet_pton(AF_INET6, text, &address) != 1 ||
+	    !wan6_sixrd_prefix_clear_host_bits(address.s6_addr, prefix_len))
 		return 0;
 	return wan6_address_is_usable_unicast(&address);
 }
@@ -28,6 +40,14 @@ main(void)
 	assert(!is_usable("::192.0.2.1"));
 	assert(!is_usable("::ffff:192.0.2.1"));
 	assert(!is_usable("ff02::1"));
+	assert(!is_usable("ff00::1"));
 	assert(!is_usable("not-an-ipv6-address"));
+
+	/* 6rd ignores host bits, then validates the canonical delegated prefix. */
+	assert(is_usable_sixrd_prefix("2001:db8:abcd::1", 32));
+	assert(!is_usable_sixrd_prefix("ff02::1", 16));
+	assert(!is_usable_sixrd_prefix("::ffff:192.0.2.1", 96));
+	assert(!is_usable_sixrd_prefix("2001:db8::1", 0));
+	assert(!is_usable_sixrd_prefix("2001:db8::1", 129));
 	return 0;
 }

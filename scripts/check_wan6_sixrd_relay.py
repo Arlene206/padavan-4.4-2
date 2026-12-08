@@ -8,6 +8,8 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = (ROOT / "trunk/user/rc/src/net_wan6.c").read_text()
 POLICY = (ROOT / "trunk/user/rc/src/wan6_sixrd_option_policy.h").read_text()
 TEST = (ROOT / "trunk/user/rc/src/tests/wan6_sixrd_option_policy.c").read_text()
+ADDRESS_POLICY = (ROOT / "trunk/user/rc/src/wan6_address_policy.h").read_text()
+ADDRESS_TEST = (ROOT / "trunk/user/rc/src/tests/wan6_address_policy.c").read_text()
 
 
 def require(condition: bool, message: str) -> None:
@@ -79,5 +81,43 @@ require("if (snapshot_status != 0)" in PUBLISH and
 LEASE_TEST = (ROOT / "trunk/user/rc/src/tests/dhcp_lease_policy.c").read_text()
 require("test_dhcp_lease_nvram_restore_if_current_protects_newer_writer" in LEASE_TEST,
         "guarded NVRAM restore must retain its concurrent-newer-writer regression")
+
+
+# Reject invalid SIT address classes before stopping a previous client. The
+# 6rd host suffix is ignored, so classification is applied after normalization.
+WAN_UP_START = SOURCE.index("int wan6_up(")
+WAN_UP_END = SOURCE.index("#undef WAN6_NATIVE_CHECK", WAN_UP_START)
+WAN_UP = SOURCE[WAN_UP_START:WAN_UP_END]
+PREFLIGHT = WAN_UP[WAN_UP.index("preflight_prefix_len = ipv6_from_string("):WAN_UP.index("status = stop_dhcp6c();")]
+SIT_START = SOURCE.index("int start_sit_tunnel(")
+SIT_END = SOURCE.index("#undef WAN6_SIT_CHECK", SIT_START)
+SIT = SOURCE[SIT_START:SIT_END]
+SIT_6IN4_START = SIT.index("if (ipv6_type == IPV6_6IN4)")
+SIT_6IN4_END = SIT.index("} else if (ipv6_type == IPV6_6TO4)", SIT_6IN4_START)
+SIT_6IN4 = SIT[SIT_6IN4_START:SIT_6IN4_END]
+SIT_6RD_START = SIT.index("} else if (ipv6_type == IPV6_6RD)")
+SIT_6RD_END = SIT.index("\n\t} else {", SIT_6RD_START)
+SIT_6RD = SIT[SIT_6RD_START:SIT_6RD_END]
+require('#include "wan6_address_policy.h"' in SOURCE and
+        "wan6_address_is_usable_unicast" in ADDRESS_POLICY,
+        "SIT startup must use the shared IPv6 unicast address policy")
+require("wan6_address_is_usable_unicast(&preflight_addr6)" in PREFLIGHT and
+        PREFLIGHT.index("wan6_sixrd_prefix_clear_host_bits") <
+        PREFLIGHT.index("wan6_address_is_usable_unicast") <
+        WAN_UP.index("status = stop_dhcp6c();"),
+        "6in4/6rd invalid classes must be rejected before stopping the previous client")
+require("wan6_address_is_usable_unicast(&addr6)" in SIT_6IN4,
+        "direct 6in4 startup must reject non-unicast tunnel addresses")
+require("wan6_sixrd_prefix_clear_host_bits" in SIT_6RD and
+        "wan6_address_is_usable_unicast(&addr6)" in SIT_6RD and
+        SIT_6RD.index("wan6_sixrd_prefix_clear_host_bits") <
+        SIT_6RD.index("wan6_address_is_usable_unicast"),
+        "direct 6rd startup must normalize host bits before classifying its prefix")
+require('#include "wan6_sixrd_prefix_policy.h"' in ADDRESS_TEST and
+        "is_usable_sixrd_prefix" in ADDRESS_TEST and
+        '"2001:db8:abcd::1", 32' in ADDRESS_TEST and
+        '"ff02::1", 16' in ADDRESS_TEST and
+        '"2001:db8::1", 0' in ADDRESS_TEST,
+        "host tests must cover valid, multicast and unspecified canonical 6rd prefixes")
 
 print("WAN 6rd multi-border-relay and guarded rollback integration regression: PASS")

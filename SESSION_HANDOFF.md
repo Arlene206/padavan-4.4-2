@@ -1,9 +1,17 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Firmware production-source baseline before this commit: `d553dcc72580600bfc0dd235cae154089d47f961`. Exact XY-C1 #47972383579 on that SHA completed Build XY-C1, TRX verification and artifact upload successfully. Compare `d553dcc...058e3ab` shows only documentation/checker files changed; L3 was VERIFIED for that earlier tree. Process #47973578229 on `058e3ab` PASSED. On `6247f57`, Process #47973962810 and HTTPD #47973962784 PASSED; AI handoff, LLTD, MiniUPnP select/UDP/NFQUEUE and 802.1x Actions also PASSED. Current main before this commit: `353db603644c3a0506c19318275cba1ba08cc212`. This guest-VIF fix changes production inputs; a new exact XY-C1 build is required. Physical-router L4 remains NOT VERIFIED.
+- Firmware source parent before the current SIT-prefix validation slice: `c1667e0c2885eca6d066721ad7f7ec59ae7147c8`. On that exact SHA, Process inventory/lifecycle #47974602392, Wireless radio #47974602409, NVRAM audit #47974602274 and AI handoff #47974602287 completed SUCCESS; the remaining XY-C1 build #47974602301 was still IN_PROGRESS at last poll (Build XY-C1 running; TRX/artifact pending). Therefore L3 is NOT VERIFIED for c1667 or this follow-up until its exact XY-C1 run completes Build, TRX verification and artifact upload. Physical-router L4 remains NOT VERIFIED.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Do not modify it. Legacy PR #1 remains closed and unmerged.
 - Develop on `main` only. Create every blob and one complete Git tree before one commit; update the ref with `force:false` and an exact `expected_sha`. Concurrent sessions may move main, so refresh before every write.
+## 2026-12-07 — Reject invalid IPv6 address classes in SIT and 6rd startup
+
+- Parent main SHA: `c1667e0c2885eca6d066721ad7f7ec59ae7147c8`. Production path: `trunk/user/rc/src/net_wan6.c`; regression: `tests/wan6_address_policy.c`; integration contract and runner: `scripts/check_wan6_sixrd_relay.py`, `.github/workflows/wan6-sixrd-relay-stability.yml`.
+- Caller-backed defect: `wan6_up()` preflight and `start_sit_tunnel()` only required a parseable IPv6 prefix for 6IN4/6RD. Unlike native static addresses and IPv6 next hops, they bypassed the existing `wan6_address_is_usable_unicast()` policy, so unspecified, loopback, multicast and IPv4-compatible/mapped forms could reach SIT startup.
+- 6RD explicitly ignores suffix/host bits. Both the preflight copy and direct tunnel path now clear those bits first, then reject a canonical prefix that is not usable unicast. 6IN4 validates its actual tunnel address. `wan6_up()` performs the check before `stop_dhcp6c()` so invalid configuration does not stop the previous client; `start_sit_tunnel()` repeats it for direct callers.
+- Extended the GNU89 host regression to cover usable 6RD canonical prefixes, multicast, unspecified `/0`, mapped forms and invalid prefix lengths. Added a sanitizer-backed workflow step and source-order contracts for preflight-before-stop and direct startup validation. Exact-head Actions are pending at commit creation.
+- Firmware L3 is NOT VERIFIED until the exact XY-C1 Build, TRX verification and artifact upload all pass. Physical-router L4 remains NOT VERIFIED.
+
 ## 2026-12-07 — Standardize WAN teardown function extraction
 
 - Parent main SHA: `058e3abf850f658ed516b970dd8a03d9bf5932e2`; follow-up commit `6247f57b2238b346c078f2a46f7180dc0033228a`. Production source was not changed. Path: `scripts/check_process_lifecycle_integration.py`.
@@ -129,11 +137,9 @@ Other exact-SHA checks on `8328f8a5c234a4c4da9bea37281ede54ae34821f`: workflow f
 
 ## Exact first action for the next GPT
 
-1. Inspect the exact-head Wireless radio state and Process inventory/lifecycle Actions triggered by the main-down guest VIF fix. Confirm the GNU89/Werror and ASan/UBSan policy binary, plus both source contracts, pass. A known-down guest VIF must retain the no-op; a live or unreadable guest VIF must roll back.
-2. Inspect the exact XY-C1 run for this production-source SHA. Do not mark L3 until Build XY-C1, TRX verification and artifact upload all pass. Prior d553 XY #47972383579 does not validate this newer firmware source change.
-3. If CI passes, continue a separate caller-backed P1 source review. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; physical-router L4 remains NOT VERIFIED.
-
-
+1. Check exact-head WAN 6rd multiple-border-relay/SIT identity regression, Process inventory/lifecycle, AI handoff and XY-C1 Actions triggered by the SIT prefix address-class fix. Confirm the new address-policy sanitizer binary and source checker pass.
+2. The c166 guest-VIF fix has exact Wireless radio #47974602409, Process #47974602392, NVRAM audit #47974602274 and AI handoff #47974602287 SUCCESS. XY-C1 #47974602301 was IN_PROGRESS at last poll; do not carry forward older d553 L3 proof.
+3. If exact Actions are green, continue a separate caller-backed P1 source repair. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; physical-router L4 remains NOT VERIFIED.
 # Cross-session execution mandate
 
 This repository is one continuous development effort across ChatGPT conversations. Recover the startup protocol and current main/backup state once per session, read this handoff, then execute rather than repeatedly auditing completed work. Use one atomic main commit per logical source/test slice: create every blob, one complete tree and one commit, then use a non-forced compare-and-swap ref update with the exact expected parent SHA. Never modify the frozen backup or force-push. A PENDING Action is not a stop condition for independent tasks. Before context exhaustion, finish the current safe slice, publish it atomically, and leave an accurate handoff for the next GPT. Do not ask the user what to do next.

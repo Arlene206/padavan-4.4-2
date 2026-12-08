@@ -1252,6 +1252,7 @@ int start_sit_tunnel(int ipv6_type, char *wan_ifname, char *wan_addr4,
 			"ip6_6in4_remote", sit_remote_value,
 			sizeof(sit_remote_value)), "read 6in4 remote endpoint");
 		if (!wan_addr6 || !*wan_addr6 || size6 < 0 ||
+		    !wan6_address_is_usable_unicast(&addr6) ||
 		    format_ipv4_literal(sit_remote_value, sit_remote_text,
 				       sizeof(sit_remote_text)) < 0) {
 			errno = EINVAL;
@@ -1333,7 +1334,8 @@ int start_sit_tunnel(int ipv6_type, char *wan_ifname, char *wan_addr4,
 			return -1;
 		}
 		/* Ignore any non-zero suffix bits in legacy or static NVRAM values. */
-		if (!wan6_sixrd_prefix_clear_host_bits(addr6.s6_addr, size6)) {
+		if (!wan6_sixrd_prefix_clear_host_bits(addr6.s6_addr, size6) ||
+		    !wan6_address_is_usable_unicast(&addr6)) {
 			errno = EINVAL;
 			return -1;
 		}
@@ -1698,6 +1700,7 @@ wan6_native_route_delete(void *opaque, enum wan6_native_route_kind kind)
 int wan6_up(char *wan_ifname, int unit)
 {
 	int ipv6_type, allow_ra = 0, status, operation_status;
+	int preflight_prefix_len;
 	int wan_dhcp_enabled = 0, wan_priv_enabled = 0, privacy_enabled = 0;
 	int address_added, radv_touched;
 	int autoconf_touched, privacy_touched, dhcp6_client_started;
@@ -1791,11 +1794,17 @@ int wan6_up(char *wan_ifname, int unit)
 			return status;
 		}
 		wan_gate4 = wan_gate4_has_value ? wan_gate4_text : NULL;
-		if ((ipv6_type == IPV6_6IN4 || ipv6_type == IPV6_6RD) &&
-		    (!wan_addr6[0] || ipv6_from_string(wan_addr6, &preflight_addr6) < 0)) {
-			errno = EINVAL;
-			logmessage("WAN IPv6", "invalid WAN IPv6 prefix address for unit %d", unit);
-			return EINVAL;
+		if (ipv6_type == IPV6_6IN4 || ipv6_type == IPV6_6RD) {
+			preflight_prefix_len = ipv6_from_string(wan_addr6, &preflight_addr6);
+			if (!wan_addr6[0] || preflight_prefix_len < 0 ||
+			    (ipv6_type == IPV6_6RD &&
+			     !wan6_sixrd_prefix_clear_host_bits(preflight_addr6.s6_addr,
+							 preflight_prefix_len)) ||
+			    !wan6_address_is_usable_unicast(&preflight_addr6)) {
+				errno = EINVAL;
+				logmessage("WAN IPv6", "invalid WAN IPv6 unicast prefix address for unit %d", unit);
+				return EINVAL;
+			}
 		}
 	} else if (ipv6_type == IPV6_NATIVE_STATIC) {
 		if (!wan_addr6[0] ||

@@ -1,3 +1,10 @@
+## 2026-12-07 — Reject non-unicast IPv6 SIT tunnel addresses and 6rd prefixes
+
+- Reuse the shared IPv6 unicast policy in both 6IN4/6RD preflight and direct SIT startup. 6RD masks ignored host bits before classifying its canonical delegated prefix; invalid values are rejected before stopping the previous DHCPv6 client.
+- GNU89 ASan/UBSan address-policy regression and production source-order contracts added to the WAN 6rd workflow. Exact-head Actions pending; L3/L4 not yet verified.
+
+---
+
 ## 2026-12-06 — Validate persisted SIT route interface tokens
 
 - WAN6 SIT route record format/parse now share canonical bounded WAN interface-name validation; malformed metadata cannot reach route deletion. GNU89 sanitizer regression and source contract added; Actions pending, L4 NOT VERIFIED.

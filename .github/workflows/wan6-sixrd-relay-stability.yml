@@ -6,6 +6,9 @@ on:
       - ".github/workflows/wan6-sixrd-relay-stability.yml"
       - "scripts/check_wan6_sixrd_relay.py"
       - "trunk/user/rc/src/net_wan6.c"
+      - "trunk/user/rc/src/wan6_address_policy.h"
+      - "trunk/user/rc/src/wan6_sixrd_prefix_policy.h"
+      - "trunk/user/rc/src/tests/wan6_address_policy.c"
       - "trunk/user/rc/src/wan6_sixrd_option_policy.h"
       - "trunk/user/rc/src/tests/wan6_sixrd_option_policy.c"
       - "trunk/user/rc/src/wan6_identity_policy.h"
@@ -16,6 +19,9 @@ on:
       - ".github/workflows/wan6-sixrd-relay-stability.yml"
       - "scripts/check_wan6_sixrd_relay.py"
       - "trunk/user/rc/src/net_wan6.c"
+      - "trunk/user/rc/src/wan6_address_policy.h"
+      - "trunk/user/rc/src/wan6_sixrd_prefix_policy.h"
+      - "trunk/user/rc/src/tests/wan6_address_policy.c"
       - "trunk/user/rc/src/wan6_sixrd_option_policy.h"
       - "trunk/user/rc/src/tests/wan6_sixrd_option_policy.c"
       - "trunk/user/rc/src/wan6_identity_policy.h"
@@ -35,6 +41,14 @@ jobs:
             trunk/user/rc/src/tests/wan6_sixrd_option_policy.c \
             -o /tmp/wan6-sixrd-option-policy
           ASAN_OPTIONS=detect_leaks=1 /tmp/wan6-sixrd-option-policy
+      - name: Compile and run IPv6 SIT address-class and 6rd prefix regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/rc/src \
+            trunk/user/rc/src/tests/wan6_address_policy.c \
+            -o /tmp/wan6-address-policy
+          ASAN_OPTIONS=detect_leaks=1 /tmp/wan6-address-policy
       - name: Compile and run SIT identity and LAN rollback regression
         run: |
           set -eu
