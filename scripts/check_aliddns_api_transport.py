@@ -499,9 +499,13 @@ require(empty_cmdline_guard < empty_cmdline_revalidate < empty_cmdline_return,
         "empty cmdline must revalidate the same PID generation before returning NON-MATCH")
 require('for aliddns_cmdline_file in "$aliddns_proc_root"/[0-9]*/cmdline' in find_keeper_pids and
         'aliddns_keeper_pid_matches "$aliddns_pid" "$aliddns_proc_root"' in find_keeper_pids and
-        'ALIDDNS_KEEPER_PIDS' in find_keeper_pids and
-        'self/cmdline' in find_keeper_pids,
-        "keeper discovery must enumerate process cmdlines and fail closed without /proc visibility")
+        'ALIDDNS_KEEPER_CANDIDATE_IDS' in find_keeper_pids and
+        'aliddns_keeper_pid_matches "$aliddns_scan_pid" "$aliddns_proc_root" "$aliddns_scan_start_time"' in find_keeper_pids and
+        'ALIDDNS_KEEPER_PIDS=$aliddns_scan_verified_pids' in find_keeper_pids and
+        '[ "$aliddns_start_time_before" = "$3" ] || return 2' in keeper_pid_matches and
+        'self/cmdline' in find_keeper_pids and
+        "AliDDNS full procfs scan revalidates original keeper PID generations: PASS" in lifecycle_test,
+        "keeper discovery must revalidate every matched PID against its original generation after the full procfs walk")
 
 require('[ -d "$aliddns_proc_root/$aliddns_pid" ]' in find_keeper_pids and
         '无法读取 PID' in find_keeper_pids and
@@ -574,6 +578,7 @@ for marker in (
         "AliDDNS foreign-UID process cannot impersonate keeper identity: PASS",
         "AliDDNS PID owner change during argv sampling remains UNKNOWN: PASS",
         "AliDDNS malformed cmdline observations revalidate PID generation: PASS",
+        "AliDDNS full procfs scan revalidates original keeper PID generations: PASS",
     "AliDDNS stop/status bypass configuration NVRAM bootstrap: PASS",
     "AliDDNS polling interval rejects invalid/zero values and bounds normalization: PASS",
     "AliDDNS enable and interval NVRAM read failures do not overwrite configured values: PASS",

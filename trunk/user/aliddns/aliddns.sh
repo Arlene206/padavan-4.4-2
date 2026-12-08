@@ -716,6 +716,7 @@ aliddns_keeper_nonmatch_status() {
 aliddns_keeper_pid_matches() {
 	aliddns_pid="$1"
 	aliddns_proc_root="${2:-${ALIDDNS_PROC_ROOT:-/proc}}"
+	ALIDDNS_KEEPER_MATCHED_START_TIME=""
 	case "$aliddns_pid" in
 		''|*[!0-9]*|0|1) return 1 ;;
 	esac
@@ -731,6 +732,10 @@ aliddns_keeper_pid_matches() {
 	# Bind owner and argv observations to one process generation. Check the
 	# owner twice so UID changes/reuse during cmdline sampling remain UNKNOWN.
 	aliddns_start_time_before="$(aliddns_keeper_read_start_time "$aliddns_pid" "$aliddns_proc_root")" || return $?
+	if [ -n "${3:-}" ]; then
+		case "$3" in ''|*[!0-9]*) return 2 ;; esac
+		[ "$aliddns_start_time_before" = "$3" ] || return 2
+	fi
 	if aliddns_actual_uid="$(stat -c %u "$aliddns_proc_root/$aliddns_pid" 2>/dev/null)"; then
 		:
 	else
@@ -836,7 +841,10 @@ aliddns_keeper_pid_matches() {
 	# The non-whitespace separator survives command substitution, so a
 	# trailing empty argv remains visible and cannot impersonate final "keep".
 	case "$aliddns_process_args" in
-		*"$aliddns_process_separator$scriptfilepath${aliddns_process_separator}keep$aliddns_process_separator") return 0 ;;
+		*"$aliddns_process_separator$scriptfilepath${aliddns_process_separator}keep$aliddns_process_separator")
+			ALIDDNS_KEEPER_MATCHED_START_TIME=$aliddns_start_time_before
+			return 0
+			;;
 	esac
 	return 1
 }
@@ -962,6 +970,7 @@ aliddns_keeper_collect_matches() {
 
 aliddns_find_keeper_pids() {
 	ALIDDNS_KEEPER_PIDS=""
+	ALIDDNS_KEEPER_CANDIDATE_IDS=""
 	aliddns_proc_root="${ALIDDNS_PROC_ROOT:-/proc}"
 	if [ ! -d "$aliddns_proc_root" ] || [ ! -r "$aliddns_proc_root/self/cmdline" ]; then
 		logger -t "AliDDNS" "无法读取 /proc，拒绝确认 keeper 已停止"
@@ -982,11 +991,14 @@ aliddns_find_keeper_pids() {
 			continue
 		fi
 		if aliddns_keeper_pid_matches "$aliddns_pid" "$aliddns_proc_root"; then
-			if [ -n "$ALIDDNS_KEEPER_PIDS" ]; then
-				ALIDDNS_KEEPER_PIDS="$ALIDDNS_KEEPER_PIDS $aliddns_pid"
-			else
-				ALIDDNS_KEEPER_PIDS="$aliddns_pid"
-			fi
+			case "$ALIDDNS_KEEPER_MATCHED_START_TIME" in
+				''|*[!0-9]*)
+					ALIDDNS_KEEPER_PIDS=""
+					ALIDDNS_KEEPER_CANDIDATE_IDS=""
+					return 1
+					;;
+			esac
+			ALIDDNS_KEEPER_CANDIDATE_IDS="${ALIDDNS_KEEPER_CANDIDATE_IDS}${ALIDDNS_KEEPER_CANDIDATE_IDS:+ }$aliddns_pid:$ALIDDNS_KEEPER_MATCHED_START_TIME"
 		else
 			aliddns_match_status=$?
 			if [ "$aliddns_match_status" -gt 1 ]; then
@@ -996,6 +1008,33 @@ aliddns_find_keeper_pids() {
 			fi
 		fi
 	done
+
+	aliddns_scan_candidate_ids=$ALIDDNS_KEEPER_CANDIDATE_IDS
+	aliddns_scan_verified_pids=""
+	ALIDDNS_KEEPER_PIDS=""
+	for aliddns_scan_identity in $aliddns_scan_candidate_ids; do
+		case "$aliddns_scan_identity" in
+			*:*)
+				aliddns_scan_pid=${aliddns_scan_identity%%:*}
+				aliddns_scan_start_time=${aliddns_scan_identity#*:}
+				;;
+			*) ALIDDNS_KEEPER_PIDS=""; return 1 ;;
+		esac
+		case "$aliddns_scan_pid" in ''|*[!0-9]*) ALIDDNS_KEEPER_PIDS=""; return 1 ;; esac
+		case "$aliddns_scan_start_time" in ''|*[!0-9]*) ALIDDNS_KEEPER_PIDS=""; return 1 ;; esac
+
+		if aliddns_keeper_pid_matches "$aliddns_scan_pid" "$aliddns_proc_root" "$aliddns_scan_start_time"; then
+			aliddns_scan_verified_pids="${aliddns_scan_verified_pids}${aliddns_scan_verified_pids:+ }$aliddns_scan_pid"
+		else
+			aliddns_scan_match_status=$?
+			if [ -d "$aliddns_proc_root/$aliddns_scan_pid" ]; then
+				ALIDDNS_KEEPER_PIDS=""
+				logger -t "AliDDNS" "keeper PID $aliddns_scan_pid changed identity during the full /proc scan; refusing an incomplete snapshot (status=$aliddns_scan_match_status)"
+				return 1
+			fi
+		fi
+	done
+	ALIDDNS_KEEPER_PIDS=$aliddns_scan_verified_pids
 	return 0
 }
 # TERM gets five seconds. Only processes that still have the exact keeper

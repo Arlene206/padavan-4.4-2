@@ -1065,6 +1065,13 @@ TEST_UID_MODE=foreign
 TEST_UID_READS_FILE="$TEST_DIR/proc-uid-reads"
 printf '0\n' > "$TEST_UID_READS_FILE"
 stat() {
+	if [ "$#" -eq 3 ] && [ "$1" = "-c" ] && [ "$2" = "%u" ] &&
+	   [ "$3" = "$PROC_ROOT/102" ] &&
+	   [ "${TEST_FULL_SCAN_REUSE_EARLY_PID:-0}" = 1 ] &&
+	   [ ! -e "$TEST_FULL_SCAN_TRIGGER" ]; then
+		: > "$TEST_FULL_SCAN_TRIGGER"
+		write_proc_stat 101 21010
+	fi
 	if [ "$#" -eq 3 ] && [ "$1" = "-c" ] && [ "$2" = "%u" ]; then
 		case "$3" in
 			"$PROC_ROOT/105")
@@ -1129,6 +1136,29 @@ owner_race_reads=$(command cat "$TEST_UID_READS_FILE") || exit 1
 	echo "PID owner change did not remain UNKNOWN (status=$owner_race_status uid_reads=$owner_race_reads)" >&2
 	exit 1
 }
+# Reuse an already matched keeper PID while the scanner examines a
+# later /proc entry. The final inventory pass must compare against the
+# original start_time rather than accepting the replacement's exact argv.
+TEST_FULL_SCAN_TRIGGER="$TEST_DIR/full-scan-pid-reuse"
+TEST_FULL_SCAN_REUSE_EARLY_PID=1
+export TEST_FULL_SCAN_TRIGGER TEST_FULL_SCAN_REUSE_EARLY_PID
+if aliddns_find_keeper_pids; then
+	echo "full procfs inventory published a PID after its generation changed" >&2
+	exit 1
+else
+	full_scan_race_status=$?
+fi
+[ "$full_scan_race_status" -ne 0 ] &&
+[ -e "$TEST_FULL_SCAN_TRIGGER" ] &&
+[ "$(awk '{print $NF}' "$PROC_ROOT/101/stat")" = 21010 ] &&
+[ -z "$ALIDDNS_KEEPER_PIDS" ] || {
+	echo "full-scan PID generation change did not invalidate the keeper snapshot" >&2
+	exit 1
+}
+TEST_FULL_SCAN_REUSE_EARLY_PID=0
+write_proc_stat 101 1010
+echo "AliDDNS full procfs scan revalidates original keeper PID generations: PASS"
+
 unset -f stat
 rm -rf "$PROC_ROOT/105" "$PROC_ROOT/110"
 echo "AliDDNS PID owner change during argv sampling remains UNKNOWN: PASS"

@@ -1,3 +1,12 @@
+## 2026-12-08 — Revalidate AliDDNS keeper identities after full procfs scan
+
+- AliDDNS discovered and fully validated each matching `scriptfilepath keep` process while iterating the procfs cmdline glob, but published the PID list immediately after the loop. An early keeper PID could be recycled while later PIDs were inspected; a replacement carrying the same exact argv could then be mistaken for the original process and signalled during stop.
+- Successful matcher results now expose the validated start_time. Inventory construction stores PID:generation pairs, then re-runs the exact UID/argv matcher for every candidate while requiring the original start_time. A vanished candidate is dropped; a still-present changed or unreadable process invalidates the complete snapshot and clears the published PID list.
+- Added a deterministic regression that changes the first keeper PID generation during inspection of the next PID and requires inventory failure with no published keeper PIDs. Extended the static source contract and roadmap. Exact-head AliDDNS Actions and XY-C1 are pending; no local test/build is claimed.
+- Parent main: `88f6afd0787c78ce9ff26c061fc8d3833c245fb3`.
+
+---
+
 ## 2026-12-08 — Revalidate AdGuardHome identities after full procfs inventory
 
 - AdGuardHome's scanner fully validated each matching PID's start_time, executable and exact argv while walking `/proc`, but returned the accumulated PID list without revisiting earlier matches after later entries were scanned. An early daemon PID could be reused or exec/argv/owner-changed before the completed inventory was published.
