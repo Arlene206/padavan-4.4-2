@@ -1,3 +1,11 @@
+## 2026-12-08 — Keep the pkill bounded-reader test standalone-C clean
+
+- Parent main: 98336407c15fe39bc7f5b54cd0850aa406098197. The bounded procfs reader is committed there; its exact-head Actions were starting.
+- Static review found the new standalone policy test used `UNUSED_PARAM`, a BusyBox internal macro not provided by the system headers included by the host-only test. Replace it with a portable `(void)fd` cast so the GNU89 `-Werror` regression compiles independently of BusyBox headers.
+- This does not change production behavior; exact-head Actions for the follow-up are pending.
+
+---
+
 ## 2026-12-08 — Reject truncated pkill procfs command snapshots
 
 - Parent main: e40e7205c72f22734b4d4459cfe9f77f8efec8ff. The Firefly PID-path replacement fence is in e40; exact Firefly host #48151502616, Process inventory #48151502523 and AI docs #48151502617 passed, while XY-C1 #48151502845 was at Build.

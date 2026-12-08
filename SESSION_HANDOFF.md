@@ -2,25 +2,24 @@
 
 ## Current repository state
 
-- Main parent for this BusyBox procfs-read correction: e40e7205c72f22734b4d4459cfe9f77f8efec8ff. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains immutable; do not modify it.
-- The libav package-local compiler-driver fix from 9cb35f6 is in this main ancestry. Exact XY-C1 run #48150795621 on 9cb35f6 was still building when main advanced; it is superseded for validation by the exact-current-main XY-C1 run #48151502845.
-- Firefly PID-path replacement fence landed in e40e7205c72f22734b4d4459cfe9f77f8efec8ff. Exact Firefly host regression #48151502616, Process inventory #48151502523 and AI handoff docs #48151502617 passed. XY-C1 #48151502845 was in target Build; NVRAM audit #48151502636 was in progress at last check.
+- Main parent for this standalone-test portability correction: 98336407c15fe39bc7f5b54cd0850aa406098197. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains immutable.
+- Libav package-local linker-driver fix from 9cb35f6 and Firefly PID-path replacement fence from e40e7205 are both in this main ancestry. On e40, Firefly host #48151502616, Process inventory #48151502523, AI docs #48151502617 and NVRAM #48151502636 passed; XY-C1 #48151502845 remained in progress at Build.
+- Commit 98336407 adds bounded procfs reads for pkill current-command revalidation and policy tests. The exact-head Actions runs were starting when a standalone test compile issue was noticed.
 - Physical-router L4 remains NOT VERIFIED.
 
-## Active task — Reject truncated pkill procfs command snapshots
+## Active task — Validate bounded pkill procfs snapshots
 
-- Base main: e40e7205c72f22734b4d4459cfe9f77f8efec8ff; resulting checkpoint: THIS COMMIT.
-- `pgrep_read_procfs_file()` previously made one bounded read of at most 1023 bytes and accepted the returned prefix as a complete `/proc/PID/cmdline` record. `pkill -f -x` could consequently treat a 1023-byte prefix as the entire command line and signal a process whose actual command line continued with additional arguments.
-- Added a shared bounded-record reader that accumulates short reads, then probes one extra byte when the destination fills. Complete records at the exact limit remain valid; over-limit records fail closed with `EOVERFLOW`; callback I/O failures preserve their errno. The production pkill reader uses it for each stat/cmdline snapshot.
-- GNU89 policy regression covers fragmented reads including embedded NULs, exact-capacity EOF, one-byte overflow detection, and read-error propagation. The existing BusyBox procps workflow already watches the pgrep source, policy header, regression and source checker.
-- Next: inspect exact-head BusyBox procps, Process inventory and XY-C1 Actions for THIS COMMIT. Confirm the bounded-reader regression and checker pass. Independently inspect XY-C1 #48151502845 for the e40e commit's Firefly/libav build, TRX verification and artifact upload; fix the first causal failure if present.
-- No local compile is claimed. Firmware L3 requires Build, TRX and artifact upload PASS on the same product-source SHA. Physical-router L4 remains NOT VERIFIED.
+- Base main: 98336407c15fe39bc7f5b54cd0850aa406098197; resulting checkpoint: THIS COMMIT.
+- Production helper now reads complete bounded procfs records across short reads and probes one byte beyond a full buffer; truncated records fail with EOVERFLOW rather than allowing `pkill -f -x` to match a truncated prefix.
+- Follow-up removes an unavailable BusyBox-only `UNUSED_PARAM` macro from the standalone GNU89 test callback and uses portable `(void)fd` instead. No CI result for this small compile correction is claimed yet.
+- Next: inspect exact-head BusyBox procps run for bounded-reader unit-test compile/run and the production checker; then check Process inventory and XY-C1 runs for the latest SHA. Also finish the still-pending XY-C1 #48151502845 on e40, which validates libav/Firefly before this BusyBox-only source change.
+- Firmware L3 requires Build, TRX and artifact upload PASS on one product-source SHA. Physical-router L4 NOT VERIFIED.
 
 ## Verification boundary
 
-- e40e7205c72f22734b4d4459cfe9f77f8efec8ff: Firefly host #48151502616 PASS; Process inventory #48151502523 PASS; AI handoff #48151502617 PASS; XY-C1 #48151502845 PENDING at Build; NVRAM #48151502636 in progress.
-- 9cb35f6cf2d84b1f4ba19d4c1440c776d3683842: XY-C1 #48150795621 passed its input detector, but its target build was superseded by the e40 exact-main run. Do not treat the older run as validation of e40.
-- THIS COMMIT's BusyBox host, Process inventory and XY-C1 checks were PENDING at creation. No L3/L4 claim.
+- e40e7205c72f22734b4d4459cfe9f77f8efec8ff: Firefly host #48151502616 PASS; Process inventory #48151502523 PASS; AI handoff #48151502617 PASS; NVRAM #48151502636 PASS; XY-C1 #48151502845 was pending at Build.
+- 98336407c15fe39bc7f5b54cd0850aa406098197: BusyBox procps, Process inventory, and related exact-head Actions were starting at the time of this follow-up. The test callback macro issue has been corrected at THIS COMMIT.
+- No L3/L4 claim.
 
 ## Current BusyBox pkill generation-fence checker correction
 

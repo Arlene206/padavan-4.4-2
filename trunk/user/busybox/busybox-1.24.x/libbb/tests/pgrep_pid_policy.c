@@ -16,10 +16,12 @@ struct pgrep_read_script {
 	int fail_error;
 };
 
-static ssize_t pgrep_test_read(int fd UNUSED_PARAM, void *buffer,
+static ssize_t pgrep_test_read(int fd, void *buffer,
                                size_t length, void *context)
 {
 	struct pgrep_read_script *script = context;
+
+	(void)fd;
 	size_t amount;
 
 	script->calls++;
