@@ -542,8 +542,11 @@ assert "lpd_child_read_start_time(childpid, &lptstatus.start_time)" in source
 assert "lpd_child_signal_identity((pid_t)lptstatus.pid," in lpd_remove_source
 assert "kill(lptstatus.pid, SIGKILL)" not in lpd_remove_source
 assert "lpd_child_signal_identity(pid_t child" in child_header
-assert "lpd_child_signal_if_current(&record, signal_number, 0)" in Path(
-    "trunk/user/LPRng/src/src/common/child.c").read_text()
+identity_signal = handler_body("int\nlpd_child_signal_identity(")
+assert "lpd_child_record_is_current(&record)" in identity_signal
+assert "kill(child, signal_number)" in identity_signal
+assert "saved_errno = errno > 0 ? errno : EIO" in identity_signal
+assert "return saved_errno == ESRCH ? 0 : -1" in identity_signal
 print("LPRng queue-name bounded parsing contract: PASS")
 
 

@@ -209,6 +209,7 @@ lpd_child_signal_identity(pid_t child, unsigned long long start_time,
                           int signal_number)
 {
 	struct lpd_child_record record;
+	int current, saved_errno;
 
 	if (child <= 1 || start_time == 0ULL || signal_number < 0) {
 		errno = EINVAL;
@@ -216,7 +217,14 @@ lpd_child_signal_identity(pid_t child, unsigned long long start_time,
 	}
 	record.pid = child;
 	record.start_time = start_time;
-	return lpd_child_signal_if_current(&record, signal_number, 0);
+	current = lpd_child_record_is_current(&record);
+	if (current != 1)
+		return current;
+	if (kill(child, signal_number) == 0)
+		return 1;
+	saved_errno = errno > 0 ? errno : EIO;
+	errno = saved_errno;
+	return saved_errno == ESRCH ? 0 : -1;
 }
 
 static int
