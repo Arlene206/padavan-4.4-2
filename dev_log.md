@@ -1,3 +1,12 @@
+## 2026-12-07 — Complete secondary guest isolation checker source contract
+
+- Parent main `2a1710046ecbff3f363a024597d1ee6432279868`; production source SHA under test: `d553dcc72580600bfc0dd235cae154089d47f961`. Path: `scripts/check_guest_lan_isolation_status.py`.
+- Exact Wireless #47972670521 on `2a1710046ecbff3f363a024597d1ee6432279868` passed all C policy binaries and the first guest source checker block, then failed at line 260. This was a second independently duplicated stale matcher for the two public control functions, again expecting the removed enable-only isolation predicate. The same checker is also invoked by Process inventory/lifecycle; its d553 run #47972383577 failed at the earlier stale line 197.
+- Updated the second checker block to require both shared-isolation failure guards and both global fail-closed calls while retaining unknown interface-state rollback assertions. Exact reruns pending. XY-C1 #47972383579 on d553dcc was still in progress; no L3 claim until Build, TRX and artifact all pass. Physical-router L4 NOT VERIFIED.
+
+---
+
+
 ## 2026-12-07 — Update standalone guest isolation checker for global rollback
 
 - Parent main `d553dcc72580600bfc0dd235cae154089d47f961`; source fix under test: `d553dcc72580600bfc0dd235cae154089d47f961`. Path: `scripts/check_guest_lan_isolation_status.py`.

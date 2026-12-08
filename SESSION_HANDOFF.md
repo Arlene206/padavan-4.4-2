@@ -34,11 +34,11 @@
 - Added a pure-policy regression that does not distinguish enable from disable and verifies both-band and single-band board masks. Updated the wireless CI source contract to require global rollback after both the initial and post-local-rollback isolation attempts. Exact-head Actions are pending at this checkpoint.
 - Firmware production inputs changed in this commit; do not carry forward prior L3 evidence as proof for this new SHA until its exact XY-C1 build, TRX verification and artifact upload all pass. Physical-router L4 remains NOT VERIFIED.
 
-## 2026-12-07 — Repair guest isolation standalone checker after source fix
+## 2026-12-07 — Complete both standalone guest isolation checker updates
 
-- Parent main: `d553dcc72580600bfc0dd235cae154089d47f961`; current source-fix SHA: `d553dcc72580600bfc0dd235cae154089d47f961`.
-- Exact Wireless radio state regression #47972383418 compiled and ran the guest-isolation GNU89/Werror policy binary successfully (log: `Wireless guest LAN isolation status aggregation: PASS`), then failed in `scripts/check_guest_lan_isolation_status.py:197`. That standalone checker still expected the removed enable-only rollback predicate; the inline workflow checker had already been updated. Replaced the stale expectations with semantic source-order checks for both global rollback calls and the retained local rollback path.
-- XY-C1 #47972383579 on `d553dcc` was in progress at this checkpoint. The new production-source SHA must pass exact Build XY-C1, TRX verification and artifact upload before L3 can be claimed. Physical-router L4 remains NOT VERIFIED.
+- Parent main: `2a1710046ecbff3f363a024597d1ee6432279868`; source-fix SHA: `d553dcc72580600bfc0dd235cae154089d47f961`.
+- Wireless exact-head #47972383418 on d553dcc and Process inventory/lifecycle #47972383577 both passed the GNU89/Werror/ASan/UBSan guest isolation policy binary, then exposed stale assertions in `scripts/check_guest_lan_isolation_status.py`. First failure was line 197 (loop-level control contract); after that section was corrected in `2a171004`, exact Wireless #47972670521 exposed a second stale assertion group at line 260 (main-interface probe contract). Both groups assumed the removed enable-only predicate and old local rollback variable.
+- This follow-up updates the second assertion group too. The checker now asserts the shared-failure/global-rollback predicate in both guest control functions, and still verifies that unknown interface-state reads feed fail-closed rollback. Exact reruns on this checker SHA are pending. XY-C1 #47972383579 for production SHA d553dcc was in progress at the last check; L3 remains pending until Build/TRX/artifact pass. Physical-router L4 NOT VERIFIED.
 
 ## Active task
 
@@ -105,9 +105,9 @@ Other exact-SHA checks on `8328f8a5c234a4c4da9bea37281ede54ae34821f`: workflow f
 
 ## Exact first action for the next GPT
 
-1. Check the exact-head Wireless radio state regression triggered by this checker correction. The prior #47972383418 on `d553dcc` passed the guest isolation policy binary but failed only because the standalone checker still expected the removed enable-only rollback predicate; confirm the semantic checker now passes both band-control functions.
-2. Inspect XY-C1 #47972383579 on `d553dcc`. Firmware L3 remains pending until Build XY-C1, TRX verification and artifact upload all succeed for this production-source SHA.
-3. After CI is green, continue a separate caller-backed P1 review. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; physical-router L4 is NOT VERIFIED.
+1. Check exact-head Wireless and Process inventory/lifecycle Actions for this checker follow-up. Prior Wireless #47972670521 on `2a17100` passed all guest policy binaries and the first checker block, then failed at line 260 in the second stale block. Confirm both script assertion groups now pass.
+2. Inspect XY-C1 #47972383579 on production source SHA `d553dcc72580600bfc0dd235cae154089d47f961`; L3 remains pending until Build XY-C1, TRX verification and artifact upload all succeed.
+3. Continue a separate caller-backed P1 source repair after the exact checker reruns are green. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; physical-router L4 is NOT VERIFIED.
 
 
 # Cross-session execution mandate

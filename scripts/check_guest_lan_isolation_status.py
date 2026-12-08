@@ -257,9 +257,14 @@ for signature, main_if in (
     ) == 2
     assert "rollback_on_unknown = 1;" in control
     control_compact = "".join(control.split())
-    assert "wireless_guest_activation_isolation_failure_requires_rollback(guest_on,isolation_status)" in control_compact
-    assert "rollback_on_isolation_failure=0;" in control_compact
-    assert "rollback_candidate||rollback_on_unknown||rollback_on_isolation_failure" in control_compact
+    shared_failure = "wireless_guest_shared_isolation_failure_requires_global_rollback(isolation_status)"
+    global_rollback = "(void)wireless_guest_restart_fail_closed(isolation_status);"
+    assert control_compact.count(shared_failure) == 2
+    assert control_compact.count(global_rollback) == 2
+    assert "rollback_on_isolation_failure" not in control
+    assert "wireless_guest_activation_isolation_failure_requires_rollback" not in control
+    assert "if(" + shared_failure + "){" in control_compact
+    assert "elseif(guest_on&&(rollback_candidate||rollback_on_unknown)&&control_status.first_status!=0){" in control_compact
     assert "is_interface_up(" not in control
     assert "if (state_status != 0 || guest_is_up)" in control
 
