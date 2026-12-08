@@ -1,3 +1,14 @@
+## 2026-12-08 — Avoid NULL executable names in BusyBox lsof
+
+- Base main: `bba774131ef7657f67873359a652a59f37f718ba`; resulting commit: THIS COMMIT.
+- lsof requests `PSSCAN_EXE`, but the procfs contract allows a NULL executable path for kernel threads. Passing that pointer to `printf("%s")` is undefined and can vary across older target libcs. Added `PSSCAN_COMM` and use the stat-derived command name whenever `proc->exe` is NULL.
+- Extended the static source contract to enforce both the comm request and safe fallback.
+- Parent BusyBox exact-head #48048325835 had passed four host C tests and the PID-list checker, then failed the stat integration checker only on the helper-scope assertion now corrected by the preceding commit. Exact head for the scope correction wasn't yet visible at this update.
+- No local compile or target runtime test. No L3/L4 claim.
+- Next: verify exact-head BusyBox and process-lifecycle Actions, then resume procfs reader audit.
+
+---
+
 ## 2026-12-08 — Correct lsof disappearance-helper source contract scope
 
 - Base main: `4f51a2346999ab186f16d70c8f3cf1719a41bb47`; resulting commit: THIS COMMIT.

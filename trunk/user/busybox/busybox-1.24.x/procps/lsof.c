@@ -54,7 +54,7 @@ int lsof_main(int argc UNUSED_PARAM, char **argv UNUSED_PARAM)
 	int scan_error = 0;
 
 	errno = 0;
-	while ((proc = procps_scan(proc, PSSCAN_PID|PSSCAN_EXE)) != NULL) {
+	while ((proc = procps_scan(proc, PSSCAN_PID|PSSCAN_EXE|PSSCAN_COMM)) != NULL) {
 		char name[sizeof("/proc/%u/fd/0123456789") + sizeof(int)*3];
 		unsigned baseofs;
 		DIR *d_fd;
@@ -91,7 +91,8 @@ int lsof_main(int argc UNUSED_PARAM, char **argv UNUSED_PARAM)
 			errno = 0;
 			fdlink = xmalloc_readlink(name);
 			if (fdlink) {
-				printf("%d\t%s\t%s\n", proc->pid, proc->exe, fdlink);
+				printf("%d\t%s\t%s\n", proc->pid,
+				       proc->exe ? proc->exe : proc->comm, fdlink);
 				free(fdlink);
 			} else {
 				int link_error = errno ? errno : EIO;

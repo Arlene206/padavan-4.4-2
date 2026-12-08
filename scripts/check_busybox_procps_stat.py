@@ -212,6 +212,8 @@ require("lsof_proc_error_is_gone" in lsof_body and
         lsof_body.index("entry = readdir(d_fd);", lsof_body.index("for (;;) {")) and
         lsof_body.index("errno = 0;", lsof_body.index("entry = readdir(d_fd);")) <
         lsof_body.index("fdlink = xmalloc_readlink(name);") and
+        "PSSCAN_PID|PSSCAN_EXE|PSSCAN_COMM" in lsof_body and
+        "proc->exe ? proc->exe : proc->comm" in lsof_body and
         "if (errno != 0)" in lsof_body and
         "lsof_proc_error_is_gone(link_error)" in lsof_body and
         "closedir(d_fd) != 0" in lsof_body and

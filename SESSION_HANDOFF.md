@@ -2,13 +2,13 @@
 
 ## Current repository state
 
-- Current main immediately before the lsof helper-contract scope correction: `4f51a2346999ab186f16d70c8f3cf1719a41bb47`; this handoff is included in the resulting main commit (THIS COMMIT). The earlier nested-tree mistake was repaired by `b48a6a2ba828763bc6f24cb9aaa27d728dce92b7`; the root tree remains intact.
+- Current main immediately before the lsof kernel-thread name fallback: `bba774131ef7657f67873359a652a59f37f718ba`; this handoff is included in the resulting main commit (THIS COMMIT). The earlier nested-tree mistake was repaired by `b48a6a2ba828763bc6f24cb9aaa27d728dce92b7`; the root tree remains intact.
 - Develop on main only. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it. PR #1 remains closed/unmerged; review its unique patch for target OpenSSL/API compatibility before any port.
 - No local checkout is available in this session. SCUT watchdog comm-snapshot/execve regression passed exact-head workflow #48031202133; XL2TPD ASan/UBSan PID-file policy test and static checker passed exact-head Process run #48031709923. No local shell tests, MIPS firmware builds, target runtime or physical-router validation are claimed.
 
 ## Active task
 
-Correct the lsof source checker to inspect the helper definition in the whole source file rather than only the substring beginning at the lsof_main prototype. The parent exact-head failure was isolated to this assertion after all four host C tests and the PID-list source checker passed.
+Avoid passing a NULL `proc->exe` to `printf("%s")` for kernel threads. Request `PSSCAN_COMM` as a fallback command name and display `proc->comm` when the executable link is legitimately absent. Verify the exact-head lsof checker before continuing the procfs audit.
 
 Completed source slices:
 - AliyunDrive WebDAV: `c35b308288592d75de2711989f9cd02e706c9e6b`, tests through `55d6e76f88ba18c9888f1b831852658f1130bd19`.
@@ -107,6 +107,15 @@ The process scanner audit has since advanced through Redsocks and into Adbyby. T
 - Exact-head Actions for this checker-only correction pending. No local compiler, MIPS firmware or router validation claimed.
 - Next: verify corrected exact-head BusyBox and umbrella runs; fix any remaining checker/production issue.
 
+## Current lsof kernel-thread display correction
+
+- Base main: `bba774131ef7657f67873359a652a59f37f718ba`; resulting checkpoint: THIS COMMIT.
+- The parent BusyBox run #48048325835 failed only because the lsof source checker looked for the ENOENT/ESRCH helper definition within the body substring after the prototype. That scope assertion has been corrected in this commit.
+- A separate review of the lsof output call found that `PSSCAN_EXE` legitimately yields `proc->exe == NULL` for kernel threads. Passing that NULL through `printf("%s")` is undefined and may crash on the target libc. lsof now also requests `PSSCAN_COMM` and prints `proc->comm` as the safe command-name fallback when no executable image exists.
+- Extended the checker to require both the stat-derived comm field and the non-NULL display fallback. Exact-head actions for the preceding checker correction were not yet visible at this update; latest source commit actions must verify both assertions.
+- No local compile, MIPS image or router validation claimed.
+- Next: confirm BusyBox source/host checks and audit further procfs consumers for nullable executable/context values.
+
 ## Completed Redsocks slice
 
 - `trunk/user/redsocks/redsocks.sh` previously published each validated PID/start_time immediately, so later pidof/procfs candidate inspection could recycle an earlier PID after its first check. Both pidof-success and procfs-fallback paths now stage candidate pairs and share a complete second identity pass before publishing.
@@ -203,7 +212,7 @@ The process scanner audit has since advanced through Redsocks and into Adbyby. T
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head BusyBox and process-lifecycle runs for this helper-scope correction. If clean, continue checking procfs readers for silent permission/I/O omissions.
+1. Inspect exact-head BusyBox and process-lifecycle runs for the lsof checker and kernel-thread display fallback. Fix any remaining failures, then continue with other procfs readers that suppress permission/I/O errors.
 
 ## Mandatory handoff checkpoint
 
