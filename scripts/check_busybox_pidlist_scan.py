@@ -868,7 +868,8 @@ require("procps_read_bounded_record_alloc_with" in argv_record_reader and
 for token in ("test_bounded_record_collects_short_reads",
               "test_bounded_record_accepts_exact_capacity",
               "test_bounded_record_rejects_overflow",
-              "test_bounded_record_propagates_read_errors"):
+              "test_bounded_record_propagates_read_errors",
+              "test_bounded_record_respects_uint16_argv_limit"):
     require(token in PROCPS_IO_TEST,
             f"bounded procfs record regression must retain {token}")
 require('#include "../libbb/procps_io_policy.h"' in START_STOP_DAEMON,

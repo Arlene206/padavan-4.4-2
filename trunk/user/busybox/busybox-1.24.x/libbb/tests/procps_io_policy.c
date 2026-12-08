@@ -2,6 +2,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <stddef.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -123,6 +124,47 @@ fake_record_read(int fd, void *buffer, size_t length, void *opaque)
 	memcpy(buffer, state->data + state->data_offset, count);
 	state->data_offset += count;
 	return (ssize_t)count;
+}
+
+static void
+test_bounded_record_respects_uint16_argv_limit(void)
+{
+	size_t maximum = (size_t)UINT16_MAX;
+	char *payload = malloc(maximum + 1U);
+	char *record = NULL;
+	size_t length = 0;
+	struct fake_record_state state;
+
+	assert(payload != NULL);
+	memset(payload, 'x', maximum + 1U);
+	payload[maximum - 1U] = '\0';
+
+	memset(&state, 0, sizeof(state));
+	state.data = payload;
+	state.data_length = maximum;
+	state.max_chunk = 997U;
+	assert(procps_read_bounded_record_alloc_with(
+		7, &record, &length, maximum, 1024U,
+		fake_record_read, &state) == 0);
+	assert(length == maximum);
+	assert(memcmp(record, payload, maximum) == 0);
+	assert(record[length] == '\0');
+	assert(state.data_offset == maximum);
+	free(record);
+
+	record = NULL;
+	length = 0;
+	memset(&state, 0, sizeof(state));
+	state.data = payload;
+	state.data_length = maximum + 1U;
+	state.max_chunk = 997U;
+	assert(procps_read_bounded_record_alloc_with(
+		7, &record, &length, maximum, 1024U,
+		fake_record_read, &state) == -1);
+	assert(errno == EOVERFLOW);
+	assert(record == NULL);
+	assert(length == 0);
+	free(payload);
 }
 
 static void
@@ -428,6 +470,7 @@ main(void)
 	test_bounded_record_accepts_exact_capacity();
 	test_bounded_record_rejects_overflow();
 	test_bounded_record_propagates_read_errors();
+	test_bounded_record_respects_uint16_argv_limit();
 	test_only_vanished_process_errors_are_skippable();
 	test_retries_after_interrupted_directory_reads();
 	test_directory_read_interrupt_retries_are_bounded();

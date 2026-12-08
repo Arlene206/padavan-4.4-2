@@ -1,3 +1,12 @@
+## 2026-12-08 — Cover the full uint16 procfs argv boundary
+
+- Parent main: 94662f89dfecf39419ca1355f3d123f1b23f8833. Exact-head BusyBox #48156427944 passed all C host regressions, `check_busybox_pidlist_scan.py` and `check_busybox_procps_stat.py`.
+- The dynamic procfs cmdline reader caps its record at `UINT16_MAX`, matching `procps_status_t.argv_len`. Add an explicit large-record boundary test: accept exactly 65,535 bytes after fragmented reads; reject 65,536 bytes with `EOVERFLOW` and no output record.
+- Register the boundary case with the existing source checker so the cap cannot silently drift from its regression.
+- Firefly-enabled XY-C1 #48156001529 on b6f67e8 had passed all pre-build checks and remained in Build XY-C1. Exact-head validation for THIS COMMIT is pending.
+
+---
+
 ## 2026-12-08 — Check argv-length reset at the enclosing cmdline block
 
 - Parent main: fcd09f5be65d607d62a4dd2e1371b75e817d9c07. Exact-head BusyBox #48156154986 passed all GNU89/ASan/UBSan host regressions and `check_busybox_pidlist_scan.py`, then failed the stat source checker.
