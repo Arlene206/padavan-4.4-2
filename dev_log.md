@@ -1,3 +1,11 @@
+## 2026-12-07 — Align Optware lifecycle contract with the two new atomic defaults
+
+- Exact Process run #47955869541 on `78d7c4aba05ec26195b29e62b6fc78a828440158` passed all Optware shell regressions, then the static contract failed because it still expected four `optware_lifecycle_create_default_file` callers.
+- The profile and owner-only `authorized_keys` publishers added in the parent commit bring the real call-site count to six. Updated the checker count only; production code and runtime tests are unchanged.
+- Exact-head Process rerun pending.
+
+---
+
 ## 2026-12-07 — Publish Optware profile and SSH defaults without path-truncation races
 
 - The root Optware mount script still validated `/opt/etc/profile` and then used `cat >` to create it, leaving a check-to-redirection race where a symlink swapped into the leaf could redirect a root write. The same caller validated `authorized_keys`, then used `cp -f` followed by a separate `chmod`, exposing a truncate-through-link window and a non-atomic publication.

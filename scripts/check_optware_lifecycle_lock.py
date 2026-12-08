@@ -217,7 +217,7 @@ for token in (
     'ln -sT "$_optware_link_target" "$_optware_link_path"',
 ):
     require(token in helper, "missing atomic Optware hook publication primitive: " + token)
-require(mount_caller.count("optware_lifecycle_create_default_file /opt") == 4 and
+require(mount_caller.count("optware_lifecycle_create_default_file /opt") == 6 and
         'optware_lifecycle_ensure_service_link /opt "$iptables_init_d" "$iptables_script"' in mount_caller,
         "opt-mount must publish all generated defaults through checked lifecycle helpers")
 for generated_path in ("system_init_d", "iptables_script", "wps_script", "lph_script"):
