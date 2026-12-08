@@ -21,9 +21,9 @@
 - XY-C1 #47996995577 completed host validation, but Build XY-C1, TRX verification and artifact upload were SKIPPED by the firmware-input detector. Therefore L3 for production baseline `cbb7998...` remains NOT VERIFIED. No physical-router test was performed; L4 remains NOT VERIFIED.
 
 ### First actions for the next session
-1. Check exact-main push Actions for this inline-checker correction; WAN DHCP callback must pass on the exact resulting SHA. The preceding checker-only repair already made WAN route status PASS.
-2. Continue with a distinct caller-backed IPv4 validation issue in an unreviewed WAN/LAN input path. Do not repeat the completed LAN classless-route implementation or its already-covered option precedence and parser tests.
-3. Before editing, inspect the validator and real caller, preserve compatibility for valid legacy values, add focused GNU89 regression plus a semantic source contract, then check exact-source Actions and firmware L3.
+1. Check exact-main push Actions for the IPTV route-order checker correction. On `488cde6d46db5e05fd03bd8e4fca93f66e9fe088`, WAN DHCP callback #47997575192 passed prior DHCP/LAN regressions and earlier source checks, then failed at embedded checker line 583 because it expected option-33 `routes` to be read before RFC3442 option 121. Production code intentionally validates option 121 first, then option 249, then reads legacy option 33; the checker has been corrected to assert this actual order.
+2. After the corrected WAN DHCP workflow passes on its exact resulting SHA, continue the distinct caller-backed IPv4 validation audit in an unreviewed WAN/LAN input path. Do not repeat completed LAN classless-route functionality or existing DHCP option parser/precedence coverage.
+3. For any confirmed gap, trace callers and side effects, add a focused GNU89 regression and semantic source contract, then inspect exact-SHA Actions and firmware L3. MIPS/firmware L3 and physical-router L4 remain NOT VERIFIED for the current production baseline.
 
 ## Current repository state
 - Main HEAD at this handoff: `cbb7998b6ed813772e51cc1fc1732225baf9a2af`.

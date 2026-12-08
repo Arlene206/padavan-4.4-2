@@ -1,3 +1,13 @@
+## 2026-12-08 — Correct IPTV DHCP option-validation ordering contract
+
+- Base main: `488cde6d46db5e05fd03bd8e4fca93f66e9fe088`; preceding checker-only fix: `488cde6d46db5e05fd03bd8e4fca93f66e9fe088`.
+- Exact-head WAN DHCP callback #47997575192 failed only at the embedded `Verify WAN callback applies interface before publishing lease state` assertion (Python line 583). The contract expected legacy option 33 (`routes`) to be read before RFC3442 option 121, but `udhcpc_viptv_bound()` correctly validates option 121 first, then option 249, and only then reads/validates option 33. The compiled DHCP policy, LAN deconfig regression, dltime publication and other earlier steps passed.
+- Updated the inline contract to require the actual security-relevant order: 121 read/validate → 249 read/validate → option 33 read/effective-list/validate; it also asserts the option-249 presence/fallback selector. No product C source changed. Exact-head rerun is pending at commit creation.
+- The same Actions run's other completed workflows: route status #47997575187 PASS, AI handoff #47997575156 PASS, MiniUPnP UDP #47997575144 PASS, MiniUPnP NFQUEUE #47997575127 PASS, MiniUPnP select #47997575187 PASS (same run id noted only once in GitHub run list); workflow-size guard #47997575201 PASS. HTTPD #47997575073 was still in progress at inspection.
+- XY-C1 build/TRX/artifact status from the preceding exact source baseline remains host-only/not verified; physical router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-08 — Normalize the remaining WAN DHCP inline route contract
 
 - Base main: `c325e4c8cbf78784e1bc462b8e5fea3abe8306ea`; preceding checker repair: `c325e4c8cbf78784e1bc462b8e5fea3abe8306ea`.

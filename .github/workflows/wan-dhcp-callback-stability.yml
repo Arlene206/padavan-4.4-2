@@ -967,12 +967,16 @@ jobs:
 
           viptv_bound = body(source, "udhcpc_viptv_bound(char *man_ifname, int is_renew_mode)")
           assert "dhcp_wan_interface_apply(" in viptv_bound
-          tv_routes_read = viptv_bound.index('value = getenv("routes");')
           tv_rfc_read = viptv_bound.index('value = getenv("staticroutes");')
           tv_rfc_validate = viptv_bound.index("dhcp_lease_classless_route_list_is_valid(rt_rfc, 128U, 1)", tv_rfc_read)
-          tv_legacy_effective = viptv_bound.index("rt = dhcp_lease_effective_legacy_route_list(", tv_rfc_validate)
+          tv_ms_read = viptv_bound.index('value = getenv("msstaticroutes");', tv_rfc_validate)
+          tv_ms_validate = viptv_bound.index("dhcp_lease_classless_route_list_is_valid(rt_ms, 128U, 1)", tv_ms_read)
+          tv_routes_read = viptv_bound.index('value = getenv("routes");', tv_ms_validate)
+          tv_legacy_effective = viptv_bound.index("rt = dhcp_lease_effective_legacy_route_list(", tv_routes_read)
           tv_legacy_validate = viptv_bound.index("dhcp_lease_legacy_route_list_is_valid(rt, 128U, 1)", tv_legacy_effective)
-          assert tv_routes_read < tv_rfc_read < tv_rfc_validate < tv_legacy_effective < tv_legacy_validate
+          assert tv_rfc_read < tv_rfc_validate < tv_ms_read < tv_ms_validate < tv_routes_read < tv_legacy_effective < tv_legacy_validate
+          assert "has_routes_ms = !has_routes_rfc && value != NULL;" in viptv_bound
+          assert "dhcp_lease_effective_ms_route_list(" in viptv_bound
           assert "if (!has_routes_rfc &&" in viptv_bound
           assert 'snprintf(old_ip, sizeof(old_ip), "%s", previous_text[0])' in viptv_bound
           assert 'snprintf(old_mask, sizeof(old_mask), "%s", previous_text[1])' in viptv_bound
