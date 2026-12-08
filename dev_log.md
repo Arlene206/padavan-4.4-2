@@ -1,3 +1,15 @@
+## 2026-12-08 — Cover LPD reservation publication with deferred cancellation
+
+- Base main: `a9956bec5a30d0d5332b8071e0b3b067ddb2f88a`; resulting source/policy/test/checker/handoff/log commit: THIS COMMIT.
+- Review of the just-added deferred-SIGUSR2 latch found a second edge in the same race: the marker was enabled only after `lpd_printer_reservation_publish()` returned and after the printer lock was released. A cancellation arriving after the NVRAM busy reservation became visible but before the marker assignment could still be discarded while the worker had not yet forked.
+- Moved the marker to immediately before reservation publication, so it now spans NVRAM busy publication, lock release, fork, and PID/start_time capture. Failed reservation publication and failed fork clear both the marker and inherited pending latch; the child branch also clears its private copies.
+- Added a pure async-safe signal-action classifier. During the entire publication window SIGUSR2 is deferred (rather than also killing any stale/unpublished PID); outside that window only a published PID > 1 is signalled immediately. GNU89 regression now tests the pre-reservation no-op, pre-fork and PID-publication deferral, published-worker immediate action, and invalid PID no-op.
+- Strengthened `check_lprng_sigchld.py` to assert that the marker precedes `lpd_printer_reservation_publish()`, both failed-reservation fields are cleared before continuing, and the successful path retains the marker through fork/PID-generation publication.
+- Parent exact-head SHA `a9956bec5a30d0d5332b8071e0b3b067ddb2f88a`: LPRng SIGCHLD #48127426271 PASS; process lifecycle inventory #48127426030 PASS; process inventory fail-closed regression #48127425673 PASS; NVRAM #48127426243 PASS; HTTPD #48127425530 PASS; AI handoff #48127427819 PASS. XY-C1 #48127426244 was still IN_PROGRESS at Build XY-C1; L3/TRX not claimed and L4 remains NOT VERIFIED.
+- No local full firmware/toolchain build was available. The current-source LPRng host regression and source checker must pass on THIS COMMIT's exact-head Actions before this slice is considered green.
+
+---
+
 ## 2026-12-08 — Preserve LPRng removal signals across worker PID publication
 
 - Base main: `5933e7bf252583c48a2754e20e76ced489d2e8e9`; resulting atomic source/policy/test/checker/handoff/log commit: THIS COMMIT.

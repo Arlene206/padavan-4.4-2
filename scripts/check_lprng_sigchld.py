@@ -647,8 +647,10 @@ remove_take = handler_body("static int lpd_take_sigusr2_pending(void)")
 remove_process = handler_body("static void lpd_process_pending_remove(void)")
 remove_policy = Path("trunk/user/LPRng/src/src/include/lpd_child_reap_policy.h").read_text()
 remove_test = Path("trunk/user/LPRng/src/src/tests/lpd_child_reap_policy.c").read_text()
-assert "if (lpd_worker_fork_pending)" in remove_handler
+assert "lpd_child_remove_signal_action(" in remove_handler
+assert "case LPD_CHILD_REMOVE_SIGNAL_DEFERRED:" in remove_handler
 assert "lpd_sigusr2_pending = 1;" in remove_handler
+assert "case LPD_CHILD_REMOVE_SIGNAL_IMMEDIATE:" in remove_handler
 assert "kill(lptstatus.pid, SIGKILL)" in remove_handler
 assert "sigaddset(&remove_set, SIGUSR2)" in remove_take
 assert "sigprocmask(SIG_BLOCK, &remove_set, &previous_set)" in remove_take
@@ -657,8 +659,11 @@ assert remove_process.index("lpd_take_sigusr2_pending()") < remove_process.index
 assert "lptstatus.start_time" in remove_process
 assert "lpd_child_remove_signal_decision(1, child, start_time)" in remove_process
 assert "lpd_child_signal_identity(child, start_time, SIGKILL)" in remove_process
+assert "lpd_child_remove_signal_action(int worker_fork_pending, pid_t owner_pid)" in remove_policy
+assert "LPD_CHILD_REMOVE_SIGNAL_DEFERRED" in remove_policy
+assert "LPD_CHILD_REMOVE_SIGNAL_IMMEDIATE" in remove_policy
 assert "lpd_child_remove_signal_decision(int pending, pid_t child," in remove_policy
-for marker in ("test_remove_signal_is_deferred_until_worker_identity_is_published",
+for marker in ("test_remove_signal_is_deferred_for_the_entire_worker_admission_window",
                "test_remove_signal_without_a_pending_request_is_a_noop",
                "test_remove_signal_rejects_unverified_worker_identity"):
     assert marker in remove_test
@@ -668,12 +673,20 @@ loop_start = main_body.index("while(TRUE)")
 assert main_body.index("lpd_process_pending_children();", loop_start) < main_body.index(
     "lpd_process_pending_remove();", loop_start)
 fork_marker = main_body.index("lpd_worker_fork_pending = 1;")
-fork_call = main_body.index("childpid = fork();", fork_marker)
-assert fork_marker < fork_call
+reservation_publish = main_body.index("lpd_printer_reservation_publish(")
+reservation_failure = main_body.index("if (lpd_printer_reservation_publish(", reservation_publish)
+reservation_failure_clear = main_body.index("lpd_worker_fork_pending = 0;", reservation_failure)
+reservation_pending_clear = main_body.index("lpd_sigusr2_pending = 0;", reservation_failure)
+fork_call = main_body.index("childpid = fork();", reservation_publish)
+assert fork_marker < reservation_publish < reservation_failure_clear < reservation_pending_clear < fork_call
+assert main_body.index("file_unlock(lock);", reservation_failure) < fork_call
 fork_failure_clear = main_body.index("lpd_worker_fork_pending = 0;", fork_call)
+fork_failure_pending_clear = main_body.index("lpd_sigusr2_pending = 0;", fork_call)
 child_branch = main_body.index("if (childpid == 0)", fork_call)
 child_clear = main_body.index("lpd_worker_fork_pending = 0;", child_branch)
+child_pending_clear = main_body.index("lpd_sigusr2_pending = 0;", child_branch)
 identity_publish = main_body.index("lpd_child_read_start_time(childpid, &lptstatus.start_time)")
 parent_clear = main_body.index("lpd_worker_fork_pending = 0;", identity_publish)
-assert fork_call < fork_failure_clear < child_branch < child_clear < identity_publish < parent_clear
+assert fork_call < fork_failure_clear < fork_failure_pending_clear < child_branch
+assert child_branch < child_clear < child_pending_clear < identity_publish < parent_clear
 print("LPRng deferred SIGUSR2 worker-publication regression contract: PASS")

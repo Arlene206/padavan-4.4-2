@@ -73,6 +73,21 @@ lpd_reap_owner_pid_detach(pid_t child, int *owner_pid)
 }
 
 
+/* Classify SIGUSR2 without side effects so the handler remains async-safe. */
+#define LPD_CHILD_REMOVE_SIGNAL_NONE 0
+#define LPD_CHILD_REMOVE_SIGNAL_DEFERRED 1
+#define LPD_CHILD_REMOVE_SIGNAL_IMMEDIATE 2
+
+static inline int
+lpd_child_remove_signal_action(int worker_fork_pending, pid_t owner_pid)
+{
+    if (worker_fork_pending)
+        return LPD_CHILD_REMOVE_SIGNAL_DEFERRED;
+    if (owner_pid > 1)
+        return LPD_CHILD_REMOVE_SIGNAL_IMMEDIATE;
+    return LPD_CHILD_REMOVE_SIGNAL_NONE;
+}
+
 /* A deferred SIGUSR2 may be applied only after the parent publishes the
  * worker PID and its /proc start_time generation. */
 static inline int

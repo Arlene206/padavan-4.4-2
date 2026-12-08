@@ -858,11 +858,14 @@ int main(int argc, char *argv[])
 	else
 		busy_ip = nvram_safe_get("lan_ipaddr_t");
 
+	lpd_worker_fork_pending = 1;
 	reservation_rollback_error = 0;
 	if (lpd_printer_reservation_publish(lpd_nvram_set_printer_busy,
 	                                    lpd_nvram_set_printer_owner,
 	                                    busy_ip, NULL,
 	                                    &reservation_rollback_error) < 0) {
+		lpd_worker_fork_pending = 0;
+		lpd_sigusr2_pending = 0;
 		reservation_errno = errno != 0 ? errno : EIO;
 		if (reservation_rollback_error != 0)
 			syslog(LOG_ERR,
@@ -877,12 +880,12 @@ int main(int argc, char *argv[])
 
 	file_unlock(lock);
 
-        lpd_worker_fork_pending = 1;
         childpid = fork();
         if (lpd_handle_fork_result((pid_t)childpid,
                                    lpd_rollback_failed_fork,
                                    &clisockfd) < 0) {
             lpd_worker_fork_pending = 0;
+            lpd_sigusr2_pending = 0;
             syslog(LOG_ERR, "cannot fork LPD worker: %m");
             continue;
         }
@@ -1603,12 +1606,21 @@ void sig_cleanup(int sig)
 void sig_remove(int sig)
 {
 	int saved_errno = errno;
+	int action;
 
 	(void)sig;
-	if (lpd_worker_fork_pending)
+	action = lpd_child_remove_signal_action(
+		lpd_worker_fork_pending, (pid_t)lptstatus.pid);
+	switch (action) {
+	case LPD_CHILD_REMOVE_SIGNAL_DEFERRED:
 		lpd_sigusr2_pending = 1;
-	if (lptstatus.pid > 1)
+		break;
+	case LPD_CHILD_REMOVE_SIGNAL_IMMEDIATE:
 		(void)kill(lptstatus.pid, SIGKILL);
+		break;
+	default:
+		break;
+	}
 	errno = saved_errno;
 }
 

@@ -180,7 +180,25 @@ static void test_reaped_owner_pid_detach_rejects_invalid_inputs(void)
 
 
 static void
-test_remove_signal_is_deferred_until_worker_identity_is_published(void)
+test_remove_signal_is_deferred_for_the_entire_worker_admission_window(void)
+{
+    /* Before reservation publication there is no accepted worker to cancel. */
+    assert(lpd_child_remove_signal_action(0, (pid_t)0) ==
+           LPD_CHILD_REMOVE_SIGNAL_NONE);
+
+    /* From reservation publication through fork/PID generation, latch only. */
+    assert(lpd_child_remove_signal_action(1, (pid_t)0) ==
+           LPD_CHILD_REMOVE_SIGNAL_DEFERRED);
+    assert(lpd_child_remove_signal_action(1, (pid_t)432) ==
+           LPD_CHILD_REMOVE_SIGNAL_DEFERRED);
+
+    /* Outside publication, only an already-published PID is signalled now. */
+    assert(lpd_child_remove_signal_action(0, (pid_t)432) ==
+           LPD_CHILD_REMOVE_SIGNAL_IMMEDIATE);
+    assert(lpd_child_remove_signal_action(0, (pid_t)1) ==
+           LPD_CHILD_REMOVE_SIGNAL_NONE);
+}
+
 {
     /* SIGUSR2 may arrive after fork() but before the parent stores lptstatus. */
     assert(lpd_child_remove_signal_decision(1, (pid_t)0, 0ULL) == 0);
@@ -215,7 +233,7 @@ int main(void)
     test_missing_callbacks_fail_closed();
     test_reaped_owner_pid_is_detached_only_for_matching_child();
     test_reaped_owner_pid_detach_rejects_invalid_inputs();
-    test_remove_signal_is_deferred_until_worker_identity_is_published();
+    test_remove_signal_is_deferred_for_the_entire_worker_admission_window();
     test_remove_signal_without_a_pending_request_is_a_noop();
     test_remove_signal_rejects_unverified_worker_identity();
     puts("LPRng process-context bounded SIGCHLD reaper policy: PASS");
