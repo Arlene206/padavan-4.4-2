@@ -1,3 +1,11 @@
+## 2026-12-08 — Fix DNS Forwarder escaped grep contract and restore mandatory handoff checkpoint
+
+- Exact-head DNS Forwarder run #48013365788 on `b64619004bf94733eb06f1365b367bae5461c9ba` failed before shell tests because the checker expected unescaped quotes, while the actual generated awk print statement correctly contains shell-protecting backslashes around the grep pattern. The checker now asserts the exact escaped print form.
+- AI handoff run #48013365786 failed because a concurrent handoff rewrite omitted the required mandatory checkpoint section and literal. Restored the explicit end-of-session accuracy/no-op gate and updated the verification boundary: Process inventory #48013365982 PASS; DNS and AI exact-head reruns pending; XY-C1 #48013365768 was still running at last poll.
+- No firmware source changes in this correction. Parent: `b64619004bf94733eb06f1365b367bae5461c9ba`.
+
+---
+
 ## 2026-12-08 — Fix DNS Forwarder late-PID fixture shell quoting
 
 - Exact-head DNS Forwarder run #48012869203 passed the source contract and all four compiled policy/constructor/event-loop steps, then failed when the lifecycle test started: /bin/sh reported "NF: parameter not set". The generated test entry point embedded an awk $NF expression inside an awk program already single-quoted for the outer shell, so the inner quote terminated the shell string and triggered nounset expansion.

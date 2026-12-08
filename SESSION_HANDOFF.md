@@ -10,9 +10,9 @@
 - AliyunDrive: production fix c35b308288592d75de2711989f9cd02e706c9e6b, test follow-ups through 55d6e76f88ba18c9888f1b831852658f1130bd19; exact lifecycle #48009982797, Process #48009983017, AI docs #48009982865 and XY-C1 #48009982809 passed on the recorded exact SHAs.
 - AdGuardHome: production fix 88f6afd0787c78ce9ff26c061fc8d3833c245fb3; process identity #48010564606 and config/security #48010564827 passed on that SHA. Target runtime/L4 not verified.
 - AliDDNS: production fix 133e316735504dbfb540200dabb8828ad18ebb44 with test/checker descendants through 296e05573b32ec6be8a7b0d93f917ed657c9089a; exact run #48011527735 passed on 296e055.
-- DNS Forwarder: source fix 46d83b8d3f6e1ee5b47e04359c35d127f9fea8f1 adds full-scan PID:start_time revalidation; 79964efaab583f04ce890644380fff6b5fe1e647 only removes an apostrophe from a source comment so the checker parser can read it. Exact launch run #48012869203 passed the source contract and all compiled policy/constructor/event-loop tests, then failed in the lifecycle shell test with NF: parameter not set. This checkpoint changes only that generated fixture's quoting and pins the safe form; exact-head launch rerun remains pending.
+- DNS Forwarder: source fix 46d83b8d3f6e1ee5b47e04359c35d127f9fea8f1 adds post-enumeration PID:start_time revalidation; 79964efaab583f04ce890644380fff6b5fe1e647 makes the source parser accept its comment. Run #48012869203 passed source checks and compiled policy/constructor/event-loop tests, then failed at the generated fixture with `NF: parameter not set`; b64619004bf94733eb06f1365b367bae5461c9ba replaced that awk expression with a grep marker, but its checker assertion did not account for the escaped quotes in the generated `awk` print statement. This commit aligns the checker with the actual fixture. Exact-head launch rerun pending.
 - DDNSTO: production fix 2907b3800bcd52cce65ad26877c7524038db47bf rechecks each pidof PID/start_time, UID and executable inode after the complete candidate list is inspected. An extant changed/unreadable candidate returns UNKNOWN; vanished candidates are dropped; the published PID/signal snapshots are built only from the verified pass. Exact DDNSTO #48013252889, Process inventory #48013252767 and XY-C1 #48013252925 are running on this SHA.
-- The previous main's process inventory #48012869174 and AI docs #48012869117 were running on 79964 at last poll. XY-C1 #48012869115 on 79964 was running; it cannot validate the additional DDNSTO product source in 2907.
+- On b64619004bf94733eb06f1365b367bae5461c9ba: Process lifecycle inventory #48013365982 PASS; DNS Forwarder launch #48013365788 FAIL only at the checker assertion on the escaped grep command; AI docs #48013365786 FAIL because this handoff omitted the mandatory checkpoint literal. XY-C1 #48013365768 was still running at last poll.
 - DNS Forwarder launch run #48012529551 is superseded by #48012869203: the first failed in the source parser; the latter reached and failed only at the new fixture command. This checkpoint needs exact-head DNS and AI docs results.
 - Do not claim L3 until Build, TRX and artifact all pass on the current production-source tree. Physical router L4 remains NOT VERIFIED.
 
@@ -29,3 +29,7 @@ Continue other independent scanners while Actions are pending. Do not re-audit c
 ## Verification boundary
 
 No local checkout was available in this session; do not claim local shell tests or firmware build. MIPS/uClibc target runtime and physical-router L4 remain NOT VERIFIED unless exact evidence is recorded.
+
+## Mandatory handoff checkpoint
+
+The checkpoint is mandatory; a document edit is conditional. Before ending, compare live main, source baseline, exact-head Actions, verification boundary, blockers and the exact first action. If all next-session-critical facts remain accurate, leave the handoff untouched and do not create a no-op commit.

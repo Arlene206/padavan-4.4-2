@@ -185,7 +185,7 @@ assert 'dns_forwarder_read_identity "$dns_forwarder_recheck_pid" "$dns_forwarder
 assert 'DNS_FORWARDER_SCAN_TOKENS=$dns_forwarder_verified_tokens' in scan_body
 assert "full-scan-race-test" in lifecycle_test
 assert "DNS Forwarder full procfs scan revalidates original PID generations: PASS" in lifecycle_test
-assert 'grep -F " 2000"' in lifecycle_test
+assert r'print "  grep -F \" 2000\"' in lifecycle_test
 assert "awk '{print $NF}'" not in lifecycle_test
 assert 'case "$-" in *f*) set +f; dns_forwarder_scan_restore_glob=1 ;; *) dns_forwarder_scan_restore_glob=0 ;; esac' in scan_body
 assert '[ "$dns_forwarder_scan_restore_glob" -eq 0 ] || set -f' in scan_body
