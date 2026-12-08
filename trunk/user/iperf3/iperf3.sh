@@ -138,6 +138,7 @@ iperf3_scan_once() {
     iperf3_scan_entries=$(ls -1 "$IPERF3_PROC_ROOT" 2>/dev/null) || return 2
     [ -n "$iperf3_scan_entries" ] || return 2
     iperf3_scan_numeric_found=0
+    iperf3_scan_candidates=
 
     while IFS= read -r iperf3_scan_pid; do
         case "$iperf3_scan_pid" in
@@ -148,13 +149,12 @@ iperf3_scan_once() {
         [ -d "$iperf3_scan_dir" ] || continue
         iperf3_scan_numeric_found=1
         if iperf3_read_identity "$iperf3_scan_pid" ""; then
-            if [ -n "$IPERF3_MATCHES" ]; then
-                IPERF3_MATCHES="$IPERF3_MATCHES
+            if [ -n "$iperf3_scan_candidates" ]; then
+                iperf3_scan_candidates="$iperf3_scan_candidates
 $iperf3_scan_pid $IPERF3_PROCESS_START_TIME"
             else
-                IPERF3_MATCHES="$iperf3_scan_pid $IPERF3_PROCESS_START_TIME"
+                iperf3_scan_candidates="$iperf3_scan_pid $IPERF3_PROCESS_START_TIME"
             fi
-            IPERF3_MATCH_COUNT=$((IPERF3_MATCH_COUNT + 1))
         else
             iperf3_scan_status=$?
             case "$iperf3_scan_status" in
@@ -167,6 +167,40 @@ $iperf3_scan_entries
 EOF_IPERF3_PIDS
 
     [ "$iperf3_scan_numeric_found" -eq 1 ] || return 2
+
+    # A later PID's executable lookup can overlap reuse of an earlier PID.
+    # Keep the public snapshot empty until every first-pass generation has
+    # been revalidated after the complete procfs enumeration.
+    iperf3_scan_verified_matches=
+    iperf3_scan_verified_count=0
+    while IFS=' ' read -r iperf3_recheck_pid iperf3_recheck_start; do
+        [ -n "$iperf3_recheck_pid" ] || continue
+        case "$iperf3_recheck_pid" in ''|0*|*[!0-9]*) return 2 ;; esac
+        case "$iperf3_recheck_start" in ''|*[!0-9]*) return 2 ;; esac
+        if iperf3_read_identity "$iperf3_recheck_pid" "$iperf3_recheck_start"; then
+            if [ -n "$iperf3_scan_verified_matches" ]; then
+                iperf3_scan_verified_matches="$iperf3_scan_verified_matches
+$iperf3_recheck_pid $IPERF3_PROCESS_START_TIME"
+            else
+                iperf3_scan_verified_matches="$iperf3_recheck_pid $IPERF3_PROCESS_START_TIME"
+            fi
+            iperf3_scan_verified_count=$((iperf3_scan_verified_count + 1))
+        else
+            iperf3_recheck_status=$?
+            [ -d "$IPERF3_PROC_ROOT/$iperf3_recheck_pid" ] || continue
+            # An extant changed or unreadable process makes the whole scan UNKNOWN.
+            return 2
+        fi
+    done <<EOF_IPERF3_CANDIDATES
+$iperf3_scan_candidates
+EOF_IPERF3_CANDIDATES
+
+    iperf3_expected_exe_after=$(readlink -f "$IPERF3_BIN" 2>/dev/null) || return 2
+    [ -n "$iperf3_expected_exe_after" ] || return 2
+    [ "$iperf3_expected_exe_after" = "$IPERF3_EXPECTED_EXE" ] || return 2
+
+    IPERF3_MATCHES=$iperf3_scan_verified_matches
+    IPERF3_MATCH_COUNT=$iperf3_scan_verified_count
     [ "$IPERF3_MATCH_COUNT" -gt 0 ] && return 0
     return 1
 }

@@ -75,6 +75,13 @@ sed '/^case "$1" in/,$d' "$SCRIPT" > "$TMP_DIR/functions.sh"
 . "$TMP_DIR/functions.sh"
 
 readlink() {
+    if [ "${IPERF3_SCAN_REUSE_DURING_EXE_LOOKUP:-0}" = 1 ] &&
+       [ "$#" -eq 1 ] &&
+       [ "$1" = "$IPERF3_PROC_ROOT/331/exe" ] &&
+       [ ! -e "$IPERF3_SCAN_REUSE_TRIGGERED" ]; then
+        : > "$IPERF3_SCAN_REUSE_TRIGGERED"
+        write_stat 330 iperf3 200
+    fi
     if [ "${IPERF3_REUSE_DURING_EXE_LOOKUP:-0}" = 1 ] &&
        [ "$#" -eq 1 ] &&
        [ "$1" = "$IPERF3_PROC_ROOT/328/exe" ] &&
@@ -229,6 +236,28 @@ fi
 unset IPERF3_REUSE_DURING_EXE_LOOKUP
 echo "iperf3 revalidates start_time after executable and argv lookup: PASS"
 rm -rf "$PROC_ROOT/328"
+
+# Recycle an early process while a later executable is inspected. The complete
+# scan must fail closed without exposing the already accepted PID 330.
+rm -rf "$PROC_ROOT/330" "$PROC_ROOT/331"
+write_server 330
+write_server 331
+IPERF3_SCAN_REUSE_TRIGGERED="$TMP_DIR/full-scan-reuse-triggered"
+IPERF3_SCAN_REUSE_DURING_EXE_LOOKUP=1
+export IPERF3_SCAN_REUSE_TRIGGERED IPERF3_SCAN_REUSE_DURING_EXE_LOOKUP
+if iperf3_scan_once; then
+    scan_status=0
+else
+    scan_status=$?
+fi
+unset IPERF3_SCAN_REUSE_DURING_EXE_LOOKUP
+[ -e "$IPERF3_SCAN_REUSE_TRIGGERED" ] || fail "later-PID generation-reuse injection did not run"
+[ "$scan_status" -eq 2 ] || fail "full procfs scan accepted a recycled earlier PID (status=$scan_status)"
+[ -z "$IPERF3_MATCHES" ] || fail "UNKNOWN scan published a partial PID snapshot: $IPERF3_MATCHES"
+[ "$IPERF3_MATCH_COUNT" -eq 0 ] || fail "UNKNOWN scan published a partial PID count: $IPERF3_MATCH_COUNT"
+grep -E ' 200$' "$PROC_ROOT/330/stat" >/dev/null || fail "replacement PID start_time was not written"
+echo "iperf3 full procfs scan revalidates original PID generations: PASS"
+rm -rf "$PROC_ROOT/330" "$PROC_ROOT/331"
 
 
 # Model firmware ash builds without the optional command -v builtin.

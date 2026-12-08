@@ -1,3 +1,12 @@
+## 2026-12-08 — Revalidate iperf3 PID generations after full procfs scan
+
+- `iperf3_scan_once()` previously appended matching PID:start_time pairs directly to the public `IPERF3_MATCHES` while continuing to inspect later proc entries. A later executable/argv check could overlap reuse of an earlier PID, leaving a stale generation in the inventory; an UNKNOWN scan could also leave a published prefix.
+- The scan now collects private candidates, revalidates each candidate against its captured start_time after the complete enumeration, drops only vanished proc directories, returns UNKNOWN for extant changed/unreadable candidates, and publishes `IPERF3_MATCHES`/count only after the entire verified pass. It also confirms that the configured binary still resolves to the same canonical path before publication.
+- Added a deterministic fixture: inspecting PID 331's executable changes PID 330's start_time; the scan must return UNKNOWN with an empty public match list and count. Existing `iperf3-process-lifecycle.yml` covers source/test shell syntax and execution for push and pull_request.
+- Parent main: e85ec2f285a0cb18dd8fd4ba550204ee3c9d6b0d. FRP lifecycle #48016634234, AI handoff #48016633907 and Process inventory #48016633842 all passed on this exact SHA after the FRP signal-time fixture was shifted to call 3. The iperf3 exact lifecycle Actions are pending for this product-source commit. No local shell or target build claimed.
+
+---
+
 ## 2026-12-08 — Preserve FRP signal-time reuse regression after adding scan revalidation
 
 - Exact FRP lifecycle #48016213763 on main 4a7e7e8025ecb98e91ce27ef3b12192a0d39af01 passed launcher syntax and all preceding lifecycle cases, then failed in `frp_stop.sh`: the existing signal-time PID-reuse fixture expected its injected reuse on executable inspection call 2. The new full-scan snapshot now performs an additional, intentional second-pass identity read, so call 2 correctly invalidated the inventory as UNKNOWN before the signal-stage path could be reached.
