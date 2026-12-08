@@ -4,7 +4,7 @@
 
 - Current main immediately before the BusyBox start-stop-daemon procfs enumeration fix: `ffc5eebab53839fdbb3791414e9e583e6083dfd2`; this handoff is included in the resulting main commit (THIS COMMIT). The earlier nested-tree mistake was repaired by `b48a6a2ba828763bc6f24cb9aaa27d728dce92b7`; the root tree remains intact.
 - Develop on main only. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it. PR #1 remains closed/unmerged; its unique OpenSSL/API changes were ported to main at `74b66ff960457379518d13c723c44a3515e6a228`.
-- No local repository checkout. Exact-head parent `ffc5eebab53839fdbb3791414e9e583e6083dfd2`: BusyBox host/source regression #48052341404 PASS (including killall5 test), Process inventory #48052341740 PASS, Process fail-closed umbrella #48052341501 PASS, AI handoff docs #48052341403 PASS and workflow-size guard #48052341744 PASS. XY-C1 #48052341442 remains in progress at `Build XY-C1` (step 45); TRX and artifact steps have not completed, so no firmware L3 claim. No local build or router validation.
+- No local repository checkout. On exact SHA `b8e9d496c3b6b6ef025beff7a42d20013b683256`, the start-stop-daemon host C test passed with GNU89/ASan/UBSan (workflow step 14), but BusyBox run #48053227428 failed at source-checker step 15 due to a checker variable typo (`SSD_POLICY` vs. declared `SSDD_POLICY`); all earlier C regressions, including this new one, passed. Process inventory #48053227294 PASS and AI docs #48053227405 PASS. Process fail-closed umbrella #48053227637 remained in progress at Optware step 48; XY-C1 #48053227290 at setup-go, Build/TRX/artifact still pending. No L3 or local/router validation claimed.
 
 ## Active task
 
@@ -13,7 +13,7 @@ Make BusyBox `start-stop-daemon -K` fail closed when the `/proc` directory enume
 - `do_procinit()` treated every `readdir()` error as a stale PID entry and continued. Persistent EIO/EACCES could spin forever; transient errors were silently discarded; partial PID lists could still reach `do_stop()`.
 - It also ignored `closedir()` failures.
 - This slice adds an injectable bounded-EINTR readdir policy: entry=1, clean EOF=0, hard/persistent errors=-1. `do_procinit()` checks the reader result, validates numeric PID names, requires successful directory close, then fails fatally before `do_stop()` on any incomplete inventory.
-- GNU89/ASan/UBSan host regression and integrated source-contract checks cover EINTR, EIO/EACCES, clean EOF and closure ordering. Exact-head Actions pending; no local firmware/router validation.
+- GNU89/ASan/UBSan host regression passes for EINTR, EIO/EACCES, clean EOF and invalid arguments. The first exact-head checker run exposed a variable-name typo only; THIS COMMIT fixes it. No production C failure was observed. Exact-head rerun pending; no local firmware/router validation.
 
 Completed source slices:
 - AliyunDrive WebDAV: `c35b308288592d75de2711989f9cd02e706c9e6b`, tests through `55d6e76f88ba18c9888f1b831852658f1130bd19`.
@@ -269,7 +269,7 @@ The process scanner audit has since advanced through Redsocks and into Adbyby. T
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head BusyBox procps, Process inventory, Process fail-closed umbrella, AI docs, workflow-size guard and XY-C1 runs for THIS COMMIT. Confirm the new start-stop-daemon GNU89/ASan/UBSan readdir regression and static contract pass. XY-C1 is L3 only after Build XY-C1, TRX verification and artifact upload all pass for this exact SHA. Then audit `start_stop_daemon` PID matching for PID-reuse and incomplete per-PID metadata handling without conflating it with the directory-reader fix.
+1. Inspect the corrected BusyBox procps regression, Process inventory, process fail-closed umbrella, AI docs and XY-C1 Actions for THIS COMMIT. Confirm the start-stop-daemon source contract now passes after the `SSDD_POLICY` checker-variable correction. XY-C1 remains L3 only if Build, TRX verification and artifact upload all pass on this exact SHA. Then audit `start_stop_daemon` PID matching for PID-reuse and per-PID metadata error handling.
 
 ## Mandatory handoff checkpoint
 

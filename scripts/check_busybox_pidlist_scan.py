@@ -430,9 +430,9 @@ require("scan_error = errno ? errno : EIO;" in start_stop_main and
         "entry = readdir(procdir)" not in start_stop_main and
         "if (errno) /* Stale entry" not in start_stop_main,
         "start-stop-daemon must distinguish clean EOF, bounded read errors, numeric PID entries and close failures")
-require("START_STOP_DAEMON_READDIR_MAX_INTERRUPTS 8U" in SSD_POLICY and
-        "start_stop_daemon_readdir_next_with_callback" in SSD_POLICY and
-        "errno != EINTR" in SSD_POLICY,
+require("START_STOP_DAEMON_READDIR_MAX_INTERRUPTS 8U" in SSDD_POLICY and
+        "start_stop_daemon_readdir_next_with_callback" in SSDD_POLICY and
+        "errno != EINTR" in SSDD_POLICY,
         "start-stop-daemon readdir policy must bound EINTR and propagate hard errors")
 for token in ("test_transient_eintr_is_retried",
               "test_persistent_eintr_is_bounded",

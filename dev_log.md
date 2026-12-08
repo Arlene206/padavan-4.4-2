@@ -1,3 +1,13 @@
+## 2026-12-08 — Correct start-stop-daemon source-checker variable
+
+- Base main: `b8e9d496c3b6b6ef025beff7a42d20013b683256`; resulting commit: THIS COMMIT.
+- Exact-head BusyBox run #48053227428 compiled and passed all five host C regressions, including the new start-stop-daemon readdir test, then failed at the Python source-contract step with `NameError: SSD_POLICY is not defined`. The declared source variable is `SSDD_POLICY`.
+- Corrected the stale checker identifier only; production source and the passing C test are unchanged.
+- On the failed base SHA, Process inventory #48053227294 PASS and AI handoff #48053227405 PASS. Process umbrella #48053227637 was still in progress at Optware lifecycle; XY-C1 #48053227290 remained in setup-go, with Build/TRX/artifact pending.
+- Next: rerun exact-head BusyBox and companion workflows for THIS COMMIT. No local MIPS build or router validation.
+
+---
+
 ## 2026-12-08 — Fail closed on start-stop-daemon procfs enumeration errors
 
 - Base main: `ffc5eebab53839fdbb3791414e9e583e6083dfd2`; resulting commit: THIS COMMIT.
