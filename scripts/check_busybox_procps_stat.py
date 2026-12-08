@@ -25,13 +25,28 @@ require('#include "procps_io_policy.h"' in source,
 read_to_buf_start = source.index("static int read_to_buf(")
 read_to_buf_end = source.index("\nstatic procps_status_t*", read_to_buf_start)
 read_to_buf = source[read_to_buf_start:read_to_buf_end]
-require("procps_read_with_retry(fd, buf, PROCPS_BUFSIZE-1)" in read_to_buf,
-        "procfs reads must retry transient EINTR instead of dropping the PID")
+require("procps_read_bounded_record_with(fd, buf, PROCPS_BUFSIZE" in read_to_buf and
+        "procps_system_read" in read_to_buf,
+        "procfs stat reads must collect short fragments and reject truncated records")
+argv_read_start = source.index("static int read_to_alloc_buf(")
+argv_read_end = source.index("\\nstatic procps_status_t*", argv_read_start)
+argv_read_buf = source[argv_read_start:argv_read_end]
+require("procps_read_bounded_record_alloc_with" in argv_read_buf and
+        "UINT16_MAX" in argv_read_buf and
+        "procps_system_read" in argv_read_buf,
+        "procfs argv reads must grow dynamically and reject unrepresentable command lengths")
 io_header = (ROOT / "trunk/user/busybox/busybox-1.24.x/libbb/procps_io_policy.h").read_text()
 io_test = (ROOT / "trunk/user/busybox/busybox-1.24.x/libbb/tests/procps_io_policy.c").read_text()
 require("PROCPS_READ_MAX_INTERRUPTS 8U" in io_header and
         "interruptions >= PROCPS_READ_MAX_INTERRUPTS" in io_header,
         "procfs read retries must remain bounded under a signal storm")
+stat_reader_start = io_header.index("procps_read_bounded_record_with(")
+argv_reader_start = io_header.index("procps_read_bounded_record_alloc_with(", stat_reader_start)
+stat_reader_policy = io_header[stat_reader_start:argv_reader_start]
+argv_reader_policy = io_header[argv_reader_start:io_header.index("static inline ssize_t\\nprocps_system_read", argv_reader_start)]
+require("procps_read_with_retry_cb(" in stat_reader_policy and
+        "procps_read_with_retry_cb(" in argv_reader_policy,
+        "both complete-record helpers must use the bounded EINTR retry wrapper")
 for token in ("test_retries_after_interrupted_reads",
               "test_interrupt_retries_are_bounded",
               "test_non_interrupted_errors_are_not_retried",

@@ -2,27 +2,25 @@
 
 ## Current repository state
 
-- Main parent for this procps record-reader correction: e35e1b09223b19e2eb2a09a971e4503bad177b5a. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains immutable.
-- SQLite's unsupported `--target` fix is in 9a3a09a; 31d1f1b added SQLite to Firefly dependency detection; e35e1b completes the enabled Firefly library dependency matrix for libflac, libiconv, libid3tag and libz.
-- Exact-head XY-C1 #48154773566 and Process inventory #48154773788 were in progress at last poll. AI handoff #48154773638, workflow-size guard #48154773888, MiniUPnP select #48154773757, NFQUEUE #48154773835 and 802.1x #48154773727 were PASS; HTTPD #48154773692 and MiniUPnP UDP #48154774019 were still running.
-- The prior Firefly-enabled XY-C1 run #48153975551 on 31d1f1b had passed all pre-build tests and was in Build XY-C1. Continue checking whether the SQLite and Firefly link path passes through mt-daapd.
+- Main parent for this checker integration correction: dc8ae0c1e024141c897b283511d18152ba10f68e. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains immutable.
+- SQLite configure, Firefly optional-library dependency triggers, libav compiler-driver and Firefly PID-path safety fixes remain in main ancestry.
+- Exact-head BusyBox procps run #48155121324 on dc8ae0c failed only in the final `check_busybox_procps_stat.py` source contract: its old assertion expected `procps_read_with_retry(fd, buf, PROCPS_BUFSIZE-1)` to appear directly in `read_to_buf()`. The C host suites, including the new complete-record read regression, all compiled and passed; `check_busybox_pidlist_scan.py` also passed. The new `read_to_buf` delegates EINTR handling to `procps_read_bounded_record_with`, so the old assertion is stale.
+- Process inventory #48155121031 PASS. XY-C1 #48155121301 was still at setup/ccache when last polled; earlier Firefly-enabled build #48154773566 was also still in its build step.
 - Physical-router L4 remains NOT VERIFIED.
 
-## Active task — Read complete BusyBox procfs stat and argv records
+## Active task — Verify complete procps record readers after checker update
 
-- Base main: e35e1b09223b19e2eb2a09a971e4503bad177b5a; resulting checkpoint: THIS COMMIT.
-- Confirmed issue: `libbb/procps.c:read_to_buf()` made exactly one read capped at `PROCPS_BUFSIZE-1` bytes (1023). For `/proc/PID/cmdline`, a fragmented or longer record could be consumed as an incomplete prefix. `PSSCAN_ARGVN` copied that prefix, and `find_pid_by_name()` could compare it as a complete argv identity.
-- Stat reads now accumulate short fragments and use a one-byte overflow probe. Cmdline reads grow geometrically up to `UINT16_MAX`, matching the existing `procps_status_t.argv_len` field; larger records fail with `EOVERFLOW`.
-- Existing BusyBox procps workflow compiles and runs `procps_io_policy.c` with GNU89, `-Werror`, ASan and UBSan and watches all modified paths. New scripted regressions cover interrupted/fragmented reads, exact-capacity EOF, overflow rejection and read-error preservation.
-- Next: inspect exact-head BusyBox procps Actions for THIS COMMIT, including the host C regression and `check_busybox_pidlist_scan.py`; inspect Process inventory and XY-C1 Actions for Build/TRX/artifact status. Fix any first causal failure before opening a new task.
-- No local firmware build claimed. L3 requires Build, TRX verification and artifact upload PASS on one source SHA. Physical-router L4 NOT VERIFIED.
+- Base main: dc8ae0c1e024141c897b283511d18152ba10f68e; resulting checkpoint: THIS COMMIT.
+- `procps_scan()` stat records now use the bounded fixed-buffer reader and argv records use a geometrically growing bounded allocation (maximum `UINT16_MAX` bytes, matching `argv_len`).
+- Updated `check_busybox_procps_stat.py` to enforce the new fixed/dynamic reader call sites, and assert both helpers delegate to the existing bounded EINTR retry callback. The new host tests had already passed on dc8ae0c.
+- Next: check exact-head BusyBox workflow for THIS COMMIT, then inspect Process inventory and XY-C1 Build/TRX/artifact statuses. Do not claim firmware L3 unless Build, TRX and artifact upload PASS on the same SHA.
+- Physical-router L4 NOT VERIFIED.
 
 ## Verification boundary
 
-- e35e1b09223b19e2eb2a09a971e4503bad177b5a: Process inventory #48154773788 and XY-C1 #48154773566 in progress at last poll; AI docs, workflow-size guard, MiniUPnP select/NFQUEUE, 802.1x PASS; HTTPD and MiniUPnP UDP still in progress.
-- 31d1f1b1ac3bf170a448d6f3e9d103042a8159fe: SQLite configure test, firmware-input regression, detector step PASS; Firefly-enabled XY-C1 #48153975551 was in Build XY-C1 at last poll.
-- 9a3a09a4693a274e1793977654e4225401a58dfe: SQLite configure argument regression and input detector checks passed; older XY-C1 run is superseded by Firefly-enabled dependency builds.
-- THIS COMMIT's host regression, checker, process inventory and target build are PENDING at commit creation. No L3/L4 claim.
+- dc8ae0c1e024141c897b283511d18152ba10f68e: BusyBox host C regressions PASS; PID-list source contract PASS; production scanner source contract failed due the stale direct-call assertion in `check_busybox_procps_stat.py`; fixed by THIS COMMIT. Process inventory #48155121031 PASS. XY-C1 #48155121301 pending at last poll.
+- e35e1b09223b19e2eb2a09a971e4503bad177b5a: Firefly dependency matrix host and XY pre-build checks passed; XY-C1 #48154773566 was still in Build at last poll.
+- Earlier SQLite fix 9a3a09a and its dependency-selection follow-ups remain unverified at firmware TRX/artifact level; no L3/L4 claim.
 
 ## Current BusyBox pkill generation-fence checker correction
 

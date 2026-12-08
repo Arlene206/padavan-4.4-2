@@ -1,3 +1,12 @@
+## 2026-12-08 — Update procps source contract for complete-record reads
+
+- Parent main: dc8ae0c1e024141c897b283511d18152ba10f68e. Exact-head BusyBox run #48155121324 compiled and ran all GNU89/ASan/UBSan C regressions successfully, and `check_busybox_pidlist_scan.py` passed.
+- The final source-contract step failed because `check_busybox_procps_stat.py` still required the removed direct call `procps_read_with_retry(fd, buf, PROCPS_BUFSIZE-1)`. The production reader now calls `procps_read_bounded_record_with()`, which calls `procps_read_with_retry_cb()`; argv reads use the dynamic bounded-record helper.
+- Updated the contract to assert the new stat/argv call paths and verify both helpers use the bounded EINTR retry callback. No production-source change in this follow-up.
+- Process inventory #48155121031 PASS; XY-C1 #48155121301 was still initializing at the last poll. Exact-head re-run pending.
+
+---
+
 ## 2026-12-08 — Read complete procfs stat and argv records
 
 - Parent main: e35e1b09223b19e2eb2a09a971e4503bad177b5a. Exact-head Process inventory #48154773788 and Firefly-enabled XY-C1 #48154773566 were in progress. The preceding 31d1f1b XY-C1 run had passed all pre-build checks and entered Build XY-C1.
