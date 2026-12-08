@@ -18,14 +18,14 @@ pptpd_select_fd_is_safe(int fd)
  * immediately before every attempt so retries never reuse a stale bitmap.
  */
 static inline int
-pptpd_select_prepare_read_set(fd_set *read_set, int host_fd, int signal_fd,
-                              int listen_enabled, int *max_fd)
+pptpd_select_prepare_read_set(fd_set *read_set, int watched_fd, int signal_fd,
+                              int watch_enabled, int *max_fd)
 {
         int highest;
 
         if (read_set == NULL || max_fd == NULL ||
             !pptpd_select_fd_is_safe(signal_fd) ||
-            (listen_enabled && !pptpd_select_fd_is_safe(host_fd))) {
+            (watch_enabled && !pptpd_select_fd_is_safe(watched_fd))) {
                 errno = EINVAL;
                 return -1;
         }
@@ -33,10 +33,10 @@ pptpd_select_prepare_read_set(fd_set *read_set, int host_fd, int signal_fd,
         FD_ZERO(read_set);
         FD_SET(signal_fd, read_set);
         highest = signal_fd;
-        if (listen_enabled) {
-                FD_SET(host_fd, read_set);
-                if (host_fd > highest)
-                        highest = host_fd;
+        if (watch_enabled) {
+                FD_SET(watched_fd, read_set);
+                if (watched_fd > highest)
+                        highest = watched_fd;
         }
         *max_fd = highest;
         return 0;

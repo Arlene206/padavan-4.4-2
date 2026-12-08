@@ -1,3 +1,11 @@
+## 2026-12-08 — Service manager signals during the initial PPTP packet wait
+
+- Parent main: 8ca288c56cdec547c9dbce08900ae63bc3116f1e. The client handshake retry path waited only on the new client socket. Because the manager's SIGCHLD and SIGTERM handlers write to a signal pipe, an EINTR retry could ignore an already-queued SIGTERM until the slow-client deadline; the previous code could also drop the client on EINTR.
+- The wait now monitors both client and signal-pipe descriptors, rebuilds its fd_set, and uses the existing fixed deadline. SIGCHLD runs the reap handler and resumes; SIGTERM closes the client and exits the manager wait; MSG_PEEK retries EINTR safely.
+- Updated the select helper parameter names and source contract. Exact-head GNU89/ASan/UBSan and source checks pending; no L3/L4 claim.
+
+---
+
 ## 2026-12-08 — Preserve PPTP initial-client deadline across SIGCHLD interruptions
 
 - Parent main: bcc6e18d6f4d54e003a3f33dc3ec0c0688346589. The per-client initial-packet `select()` treated any interruption as a slow-client timeout. SIGCHLD is routed to the manager's signal pipe, so another client child exiting could interrupt this wait and cause an unrelated valid PPTP connection to be dropped.

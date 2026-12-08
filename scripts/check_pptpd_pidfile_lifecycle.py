@@ -62,7 +62,15 @@ assert manager_compact.index("pptpd_select_prepare_read_set(&connSet,hostSocket,
 assert "if(errno==EINTR)continue;" in manager_compact
 assert "FD_SET(sig_fd,&connSet)" not in manager_compact
 assert "FD_SET(hostSocket,&connSet)" not in manager_compact
-assert "FD_SET(clientSocket,&rfds)" in manager_compact
+assert "pptpd_select_prepare_read_set(&rfds,clientSocket,sig_fd,1,&max_fd)" in manager_compact
+assert manager_compact.index("pptpd_select_prepare_read_set(&rfds,clientSocket,sig_fd,1,&max_fd)") < manager_compact.index("select(max_fd+1,&rfds,NULL,NULL,&tv)")
+assert "FD_ISSET(sig_fd,&rfds)" in manager_compact
+assert "signum=sigpipe_read()" in manager_compact
+assert "if(signum==SIGCHLD)sigchld_responder(signum)" in manager_compact
+assert "elseif(signum==SIGTERM){close(clientSocket);returnsignum;}" in manager_compact
+assert "if(!FD_ISSET(clientSocket,&rfds))continue;" in manager_compact
+assert "peek_status=recv(clientSocket,&ph,sizeof(ph),MSG_PEEK)" in manager_compact
+assert "if(peek_status<0&&errno==EINTR)continue;" in manager_compact
 assert "FD_ZERO(read_set)" in SELECT_POLICY
 assert "pptpd_select_prepare_read_set" in SELECT_POLICY
 assert "test_read_set_is_rebuilt_for_each_select_attempt" in SELECT_TEST
@@ -70,7 +78,7 @@ assert "pptpd_select_timeout_remaining" in SELECT_POLICY
 assert "test_client_timeout_preserves_deadline_across_interruptions" in SELECT_TEST
 assert "gettimeofday(&wait_started,NULL)" in manager_compact
 assert "pptpd_select_timeout_remaining(&wait_started,pptp_stimeout,&now,&tv)" in manager_compact
-assert "FD_ZERO(&rfds)" in manager_compact
+assert "FD_ZERO(&rfds)" not in manager_compact
 assert "if(errno==EINTR)continue;" in manager_compact
 assert "if((*hostSocket=vrf_socket(vrf,AF_INET,SOCK_STREAM,0))<0)" in manager_compact
 assert "clientSocket=0;" not in manager_compact

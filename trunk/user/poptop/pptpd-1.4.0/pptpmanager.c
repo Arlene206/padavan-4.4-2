@@ -328,6 +328,8 @@ int pptp_manager(int argc, char **argv)
                                 struct pptp_header ph;
                                 int wait_status;
                                 int wait_clock_error = 0;
+                                int max_fd, signum;
+                                ssize_t peek_status = -1;
 
                                 /* TODO: this select below prevents
                                    other connections from being
@@ -373,13 +375,44 @@ int pptp_manager(int argc, char **argv)
                                                 wait_status = 0;
                                                 break;
                                         }
-                                        FD_ZERO(&rfds);
-                                        FD_SET(clientSocket, &rfds);
-                                        wait_status = select(clientSocket + 1,
-                                                             &rfds, NULL, NULL, &tv);
-                                        if (wait_status >= 0)
+                                        if (pptpd_select_prepare_read_set(
+                                                    &rfds, clientSocket, sig_fd,
+                                                    1, &max_fd) != 0) {
+                                                wait_clock_error = 1;
+                                                wait_status = -1;
                                                 break;
-                                        if (errno == EINTR)
+                                        }
+                                        wait_status = select(max_fd + 1,
+                                                             &rfds, NULL, NULL, &tv);
+                                        if (wait_status < 0) {
+                                                if (errno == EINTR)
+                                                        continue;
+                                                break;
+                                        }
+                                        if (wait_status == 0)
+                                                break;
+
+                                        if (FD_ISSET(sig_fd, &rfds)) {
+                                                signum = sigpipe_read();
+                                                if (signum == SIGCHLD) {
+                                                        sigchld_responder(signum);
+                                                } else if (signum == SIGTERM) {
+                                                        close(clientSocket);
+                                                        return signum;
+                                                } else if (signum < 0) {
+                                                        if (errno == EINTR)
+                                                                continue;
+                                                        wait_clock_error = 1;
+                                                        wait_status = -1;
+                                                        break;
+                                                }
+                                        }
+                                        if (!FD_ISSET(clientSocket, &rfds))
+                                                continue;
+
+                                        peek_status = recv(clientSocket, &ph,
+                                                           sizeof(ph), MSG_PEEK);
+                                        if (peek_status < 0 && errno == EINTR)
                                                 continue;
                                         break;
                                 }
@@ -393,8 +426,7 @@ int pptp_manager(int argc, char **argv)
                                         continue;
                                 }
 
-                                if (recv(clientSocket, &ph, sizeof(ph), MSG_PEEK) !=
-                                                sizeof(ph)) {
+                                if (peek_status != (ssize_t)sizeof(ph)) {
                                         syslog(LOG_ERR, "MGR: dropped small initial connection");
                                         close(clientSocket);
                                         continue;
