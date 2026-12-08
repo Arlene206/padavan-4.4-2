@@ -84,32 +84,97 @@ char *_os_pidfile = PIDFILE;
  */
 int os_init(int foreground, char *runas) {
     int pid_fd;
-    FILE *pid_fp=NULL;
+    char pidbuf[32];
+    int pid_length;
+    size_t pid_written;
+    ssize_t write_status;
+    int saved_errno;
 
     /* block signals and set up the signal handling thread */
     DPRINTF(E_LOG,L_MAIN,"Starting signal handler\n");
     if(_os_start_signal_handler()) {
         DPRINTF(E_FATAL,L_MAIN,"Error starting signal handler %s\n",strerror(errno));
+        return FALSE;
     }
 
-    /* open the pidfile, so it can be written once we detach */
+    /* Open without truncating. Validate the descriptor before replacing any
+     * existing contents so a symlink, hard link, FIFO or untrusted file cannot
+     * be used to redirect the privileged pidfile write. */
     if(!foreground) {
-        if(-1 == (pid_fd = open(_os_pidfile,O_CREAT | O_WRONLY | O_TRUNC, 0644))) {
+        pid_fd = open(_os_pidfile,
+                      O_WRONLY | O_CREAT | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC,
+                      0644);
+        if (pid_fd < 0) {
             DPRINTF(E_LOG,L_MAIN,"Error opening pidfile (%s): %s\n",
                     _os_pidfile,strerror(errno));
-        } else {
-            if(0 == (pid_fp = fdopen(pid_fd, "w")))
-                DPRINTF(E_LOG,L_MAIN,"fdopen: %s\n",strerror(errno));
+            return FALSE;
         }
-        _os_daemon_start();
-        fprintf(pid_fp,"%d\n",getpid());
-        fclose(pid_fp);
-        DPRINTF(E_DBG,L_MAIN,"Pid: %d\n",getpid());
+        if (firefly_pidfile_fd_is_safe(pid_fd, geteuid()) != 0) {
+            saved_errno = errno ? errno : EIO;
+            close(pid_fd);
+            errno = saved_errno;
+            DPRINTF(E_LOG,L_MAIN,"Unsafe pidfile (%s): %s\n",
+                    _os_pidfile,strerror(errno));
+            return FALSE;
+        }
+        if (_os_daemon_start() != 0) {
+            saved_errno = errno ? errno : EIO;
+            close(pid_fd);
+            errno = saved_errno;
+            DPRINTF(E_LOG,L_MAIN,"Error detaching Firefly daemon: %s\n",
+                    strerror(errno));
+            return FALSE;
+        }
+        if (ftruncate(pid_fd, 0) != 0) {
+            saved_errno = errno ? errno : EIO;
+            close(pid_fd);
+            errno = saved_errno;
+            DPRINTF(E_LOG,L_MAIN,"Error truncating pidfile (%s): %s\n",
+                    _os_pidfile,strerror(errno));
+            return FALSE;
+        }
+
+        pid_length = snprintf(pidbuf, sizeof(pidbuf), "%ld\n", (long)getpid());
+        if (pid_length < 0 || (size_t)pid_length >= sizeof(pidbuf)) {
+            close(pid_fd);
+            errno = EOVERFLOW;
+            DPRINTF(E_LOG,L_MAIN,"Error formatting pidfile (%s)\n",_os_pidfile);
+            return FALSE;
+        }
+        pid_written = 0;
+        while (pid_written < (size_t)pid_length) {
+            write_status = write(pid_fd, pidbuf + pid_written,
+                                 (size_t)pid_length - pid_written);
+            if (write_status < 0) {
+                if (errno == EINTR)
+                    continue;
+                saved_errno = errno ? errno : EIO;
+                close(pid_fd);
+                errno = saved_errno;
+                DPRINTF(E_LOG,L_MAIN,"Error writing pidfile (%s): %s\n",
+                        _os_pidfile,strerror(errno));
+                return FALSE;
+            }
+            if (write_status == 0) {
+                close(pid_fd);
+                errno = EIO;
+                DPRINTF(E_LOG,L_MAIN,"Short write to pidfile (%s)\n",_os_pidfile);
+                return FALSE;
+            }
+            pid_written += (size_t)write_status;
+        }
+        if (close(pid_fd) != 0) {
+            DPRINTF(E_LOG,L_MAIN,"Error closing pidfile (%s): %s\n",
+                    _os_pidfile,strerror(errno));
+            return FALSE;
+        }
+        DPRINTF(E_DBG,L_MAIN,"Pid: %ld\n",(long)getpid());
     }
 
     // Drop privs here
     if(os_drop_privs(runas)) {
         DPRINTF(E_FATAL,L_MAIN,"Error in drop_privs: %s\n",strerror(errno));
+        return FALSE;
     }
 
     return TRUE;
