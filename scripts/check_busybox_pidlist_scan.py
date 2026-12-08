@@ -198,18 +198,20 @@ require("test_pid_generation_decisions" in TEST and
 
 
 timeout_main = body(TIMEOUT, "int timeout_main(")
-timeout_capture = timeout_main.index("procps_read_pid_start_time(")
-timeout_daemonize = timeout_main.index("bb_daemonize_or_rexec(0,", timeout_capture)
+timeout_capture = timeout_main.index("parent = getpid();")
+timeout_read = timeout_main.index("procps_read_pid_start_time(", timeout_capture)
+timeout_fork = timeout_main.index("pid = xvfork();", timeout_read)
+timeout_daemonize = timeout_main.index("bb_daemonize_or_rexec(0,", timeout_fork)
 timeout_poll = timeout_main.index("procps_pid_generation_is_current(", timeout_daemonize)
 timeout_final_check = timeout_main.index("procps_pid_generation_is_current(", timeout_poll + 1)
 timeout_signal = timeout_main.index("kill(parent, signo)", timeout_final_check)
 require('#include "procps_pidlist_policy.h"' in TIMEOUT and
-        "procps_read_pid_start_time" in timeout_main and
-        "parent_start_time" in timeout_main and
-        timeout_capture < timeout_daemonize < timeout_poll <
-        timeout_final_check < timeout_signal and
+        "parent = getpid();" in timeout_main and
+        timeout_capture < timeout_read < timeout_fork < timeout_daemonize <
+        timeout_poll < timeout_final_check < timeout_signal and
+        "getppid()" not in timeout_main and
         timeout_main.count("procps_pid_generation_is_current(") == 2,
-        "timeout must capture the original parent generation before daemonization, poll it and recheck immediately before signalling")
+        "timeout must pin its own PID generation before fork, preserve it across daemonization, poll and recheck immediately before signaling")
 require("timeout_parent_start_time_parse(parent_start_arg," in timeout_main and
         "if (!parent && parent_start_arg)" in timeout_main and
         'xasprintf("-p%u"' in timeout_main and
@@ -217,7 +219,7 @@ require("timeout_parent_start_time_parse(parent_start_arg," in timeout_main and
         "reexec_argv[optind + 2] = NULL;" in timeout_main and
         "text[0] < '0' || text[0] > '9'" in TIMEOUT_POLICY and
         "strtoul(text, &end, 10)" in TIMEOUT_POLICY,
-        "timeout NOMMU re-exec must carry and strictly parse the original parent generation")
+        "timeout NOMMU re-exec must carry and strictly parse the original wrapper generation")
 require("test_timeout_parent_reuse_before_signal_is_skipped" in TEST and
         "test_timeout_parent_start_time_parse" in TEST and
         "timeout_parent_start_time_parse(overflow_text, &start_time)" in TEST,

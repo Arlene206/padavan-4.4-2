@@ -43,6 +43,7 @@ int timeout_main(int argc UNUSED_PARAM, char **argv)
 {
 	int signo;
 	int status;
+	int identity_status;
 	int parent = 0;
 	unsigned long parent_start_time = 0;
 	int timeout = 10;
@@ -99,22 +100,25 @@ int timeout_main(int argc UNUSED_PARAM, char **argv)
 	sv1 = argv[optind];
 	sv2 = argv[optind + 1];
 #endif
+
+	/*
+	 * Capture the timeout wrapper's own PID generation before forking. Reading
+	 * getppid() in the child can accidentally pin PID 1 if the wrapper is
+	 * orphaned before the child runs; the parent remains this PID across exec.
+	 */
+	parent = getpid();
+	identity_status = procps_read_pid_start_time((unsigned int)parent,
+					     &parent_start_time);
+	if (identity_status != 1) {
+		if (!errno)
+			errno = ESRCH;
+		bb_perror_msg("can't identify timeout process %d", parent);
+		return EXIT_FAILURE;
+	}
+
 	pid = xvfork();
 	if (pid == 0) {
-		int identity_status;
-		enum procps_pid_generation_decision decision;
-
-		/* Pin the original parent before daemonization can orphan this monitor. */
-		parent = getppid();
-		identity_status = procps_read_pid_start_time((unsigned int)parent,
-						     &parent_start_time);
-		decision = procps_pid_generation_decide(identity_status, errno);
-		if (decision == PROCPS_PID_GENERATION_SKIP)
-			return EXIT_SUCCESS;
-		if (decision == PROCPS_PID_GENERATION_ERROR) {
-			bb_perror_msg("can't identify timeout parent %d", parent);
-			return EXIT_FAILURE;
-		}
+			enum procps_pid_generation_decision decision;
 
 #if !BB_MMU
 		{
