@@ -251,6 +251,37 @@ static void test_cleanup_rejects_replaced_target(void)
     assert(unlink(path) == 0);
 }
 
+static void test_path_match_rejects_added_hardlink(void)
+{
+    char path[] = "/tmp/pptpd-pidfile-hardlink-XXXXXX";
+    char alias[128];
+    struct stat original;
+    int fd;
+
+    fd = mkstemp(path);
+    assert(fd >= 0);
+    assert(fstat(fd, &original) == 0);
+    assert(original.st_nlink == 1);
+    assert(snprintf(alias, sizeof(alias), "%s.alias", path) > 0);
+    assert(link(path, alias) == 0);
+
+    errno = 0;
+    assert(pptpd_pidfile_path_matches(path, original.st_dev,
+                                      original.st_ino) == -1);
+    assert(errno == ESTALE);
+
+    errno = 0;
+    assert(pptpd_pidfile_unlink_if_same(path, original.st_dev,
+                                        original.st_ino) == -1);
+    assert(errno == ESTALE);
+    assert(access(path, F_OK) == 0);
+    assert(access(alias, F_OK) == 0);
+
+    close(fd);
+    assert(unlink(path) == 0);
+    assert(unlink(alias) == 0);
+}
+
 static void test_pidfile_publication_rejects_replaced_target(void)
 {
     char path[] = "/tmp/pptpd-pidfile-publish-race-XXXXXX";
@@ -316,6 +347,7 @@ int main(void)
     test_bounded_eintr_and_truncate_failure();
     test_partial_write_cleanup();
     test_cleanup_rejects_replaced_target();
+    test_path_match_rejects_added_hardlink();
     test_pidfile_publication_rejects_replaced_target();
     puts("PoPToP pidfile policy regression: PASS");
     return 0;

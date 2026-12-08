@@ -1,3 +1,11 @@
+## 2026-12-08 — Revalidate PoPToP PID-file link count after open
+
+- Parent main: 75f907f293d4925a98bc8559411ea00118c2fe49. Source review found `pptpd_pidfile_fd_is_safe_with_stat()` checked `st_nlink == 1` when opening the pidfile, while `pptpd_pidfile_path_matches()` later checked only regular-file type and device/inode.
+- A second hard link added after descriptor capture could therefore violate the single-link invariant without blocking successful publication. Path revalidation now also requires `st_nlink == 1`; the regression adds a hard link after open and asserts both path validation and identity-aware cleanup fail with ESTALE while preserving both directory entries.
+- The existing PoPToP workflow already covers the modified header, C test and source checker. Exact-head Actions pending; no local compile claimed.
+
+---
+
 ## 2026-12-08 — Correct p910nd unlink callback typedef contract
 
 - Parent main: 768e5b6ff92ab7f0458397ffe4968b8b49729d3b. Exact-head p910nd run #48173915116 passed GNU89/ASan/UBSan policy tests and the real inetd status integration, then failed the source checker at the unlink callback typedef assertion.

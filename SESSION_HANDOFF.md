@@ -2,21 +2,22 @@
 
 ## Current repository state
 
-- Live `main` before this checker correction: `768e5b6ff92ab7f0458397ffe4968b8b49729d3b`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- Exact-head p910nd run `#48173915116` passed the GNU89/ASan/UBSan policy tests and real inetd status integration, then failed one static source assertion for the unlink callback typedef.
-- `compact_c()` removes whitespace but preserves parameter identifiers. The actual compact signature is `typedefint(*p910nd_pidfile_unlink_fn)(constchar*path,conststructstat*opened_status,void*context)`; the checker had incorrectly omitted those identifiers. This correction pins the exact signature; no production code or runtime tests change.
-- XY-C1 run `#48173915121` was IN_PROGRESS on `768e5b6ff92ab7f0458397ffe4968b8b49729d3b` at last poll. No L3 result is claimed. Physical-router L4 remains NOT VERIFIED.
+- Live `main` before this PoPToP PID-file hard-link revalidation slice: `75f907f293d4925a98bc8559411ea00118c2fe49`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- PoPToP's initial descriptor validation requires a private single-link regular file, but its later `pptpd_pidfile_path_matches()` revalidation checked only file type and device/inode. A hard link added after open could violate the single-link invariant while still allowing successful publication and cleanup.
+- This slice enforces `st_nlink == 1` during path revalidation and adds a regression proving that an added hard link makes publication/cleanup fail closed while preserving both names.
+- p910nd exact-head run `#48174242016` was IN_PROGRESS on parent `75f907f293d4925a98bc8559411ea00118c2fe49` at last poll. The preceding same-SHA failure #48173915116 was limited to the callback-typedef source assertion; runtime tests passed.
+- XY-C1 run `#48173915121` completed successfully on `768e5b6`, but Build XY-C1, TRX verification and artifact upload were SKIPPED; this is host-only validation, not L3. Physical-router L4 remains NOT VERIFIED.
 
-## Active task — Complete p910nd PID-file inode validation
+## Active task — Enforce PoPToP PID-file single-link identity throughout startup
 
-- Parent main: `768e5b6ff92ab7f0458397ffe4968b8b49729d3b`; checker-only correction to the unlink callback signature assertion.
-- Prior exact-head run `#48173915116`: sanitizer policy suite PASS; inetd integration PASS; source contract FAIL only because the expected typedef omitted the parameter names retained by `compact_c()`.
-- Next: inspect the exact-head p910nd workflow after this correction and poll XY-C1 run `#48173915121`; continue independent work while firmware validation is pending.
+- Parent main: `75f907f293d4925a98bc8559411ea00118c2fe49`. The descriptor was checked as single-link at open, but the pathname was not rechecked for a link-count change before reporting successful startup.
+- The new regression creates a second hard link after the original descriptor is captured, then requires both the path match and identity-aware unlink to reject the changed single-link invariant with `ESTALE`.
+- Next: verify the exact-head PoPToP policy/source-contract workflow and poll the pending p910nd run. Continue independent source-backed work while Actions run.
 
 ## Verification boundary
 
-- `#48173915116` on `768e5b6ff92ab7f0458397ffe4968b8b49729d3b`: runtime GNU89/ASan/UBSan and inetd tests PASS; source checker failed at the unlink callback typedef assertion.
-- This checker correction has not yet been Actions-validated. XY-C1 `#48173915121` is pending on the same SHA; no L3/L4 claim.
+- PoPToP regression is newly added and not yet Actions-validated. No local compile is claimed.
+- p910nd #48174242016 was still running on the parent SHA at last poll. XY-C1 #48173915121 was host-only because firmware build/TRX/artifact steps were skipped. No L3/L4 claim.
 
 ## Active task — Finish p910nd PID-file inode cleanup validation
 
@@ -294,6 +295,6 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 Recover once, then continue the same authorized engineering task across conversations. Use one atomic main commit per logical slice: create all blobs, one complete tree and one commit, then update main with a non-forced expected-SHA compare-and-swap. Inspect exact-head Actions, continue independent tasks while checks are pending, and finish a safe slice before context exhaustion. Before context exhaustion, leave an accurate first action and verification record. Do not ask the user what to do next.
 ## Exact first action for the next GPT
 
-1. Refresh `refs/heads/main`; inspect exact-head p910nd Actions for this callback-typedef checker correction. Do not claim PASS until sanitizer tests, inetd integration and all source-contract checks pass together.
-2. Poll XY-C1 run `#48173915121` on parent SHA `768e5b6ff92ab7f0458397ffe4968b8b49729d3b`; L3 requires Build, TRX verification and artifact upload all PASS on that exact SHA.
-3. Continue an independent source-backed defect while CI is pending. Preserve the frozen backup and use one complete Git tree/commit followed by a non-forced expected-SHA ref update. Physical-router L4 remains NOT VERIFIED.
+1. Refresh `refs/heads/main`; inspect exact-head PoPToP PID-file policy and source-contract Actions for the new post-open hard-link regression. Fix any actual failure.
+2. Poll p910nd run `#48174242016` on parent SHA `75f907f293d4925a98bc8559411ea00118c2fe49`; the recent runtime C and inetd stages passed on earlier heads, but the source checker must pass completely.
+3. Continue another source-backed defect while CI is pending. Preserve the frozen backup; use a complete Git tree/atomic commit and a non-forced expected-SHA ref update. No L3/L4 claim without exact-head evidence.

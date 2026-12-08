@@ -85,7 +85,8 @@ pptpd_pidfile_path_matches(const char *path, dev_t device, ino_t inode)
     }
     if (lstat(path, &st) != 0)
         return -1;
-    if (!S_ISREG(st.st_mode) || st.st_dev != device || st.st_ino != inode) {
+    if (!S_ISREG(st.st_mode) || st.st_nlink != 1 ||
+        st.st_dev != device || st.st_ino != inode) {
         errno = ESTALE;
         return -1;
     }

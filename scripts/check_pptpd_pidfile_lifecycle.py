@@ -50,10 +50,12 @@ assert "ESTALE" in HDR and "test_pidfile_publication_rejects_replaced_target" in
 assert "fopen(" not in writer and "fprintf(" not in writer
 assert "PPTPD_PIDFILE_MAX_EINTR 8U" in HDR
 assert "st->st_nlink != 1" in HDR and "S_IWGRP | S_IWOTH" in HDR
+assert "st.st_nlink != 1" in HDR
 assert "if (n == 0" in HDR and "errno == EINTR" in HDR
 for test in ("test_fd_policy", "test_partial_and_interrupted_writes",
              "test_bounded_eintr_and_truncate_failure",
              "test_partial_write_cleanup", "test_cleanup_rejects_replaced_target",
+             "test_path_match_rejects_added_hardlink",
              "test_child_cleanup_policy"):
     assert test in TEST
 manager_compact = "".join(MANAGER.split())
