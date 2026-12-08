@@ -2,38 +2,40 @@
 
 ## Current repository state
 
-- Main parent before this host-regression slice: `94ba719fc6838da5e0f0c58ae967b636f537eae6`.
-- Current source baseline includes DHCP 6rd prefix pre-publication validation and 2000::/3 global-unicast policy in `08f2d49f7b953457385ef7ef835126270e415097`.
-- Concurrent main commit `94ba719fc6838da5e0f0c58ae967b636f537eae6` adds bounded USB modeswitch embedded configuration parsing; exact USB regression #48005555645 PASS.
-- Frozen archive `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable. PR #1 remains closed and unmerged. Continue development on `main` only.
+- Parent main for the active USB parser fix: `78cff2158687c3a4a9984e2f464f878da466affd`; this slice will be committed atomically on `main`.
+- Frozen archive `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable. PR #1 remains closed and unmerged. Never develop on backup or a side branch.
+- Recent production sources include static IPTV gateway initialization validation, DHCP 6rd provider-global-prefix validation and USB modeswitch embedded/file line bounds.
+- On parent `78cff2158687c3a4a9984e2f464f878da466affd`: USB modeswitch #48006230410 PASS, AI docs #48006230415 PASS, workflow size guard #48006230449 PASS and 802.1x #48006230441 PASS. XY-C1 #48006230424, NVRAM #48006230418 and process #48006230489/#48006230472 were still in progress at last poll.
 
 ## Active task
 
-Close the 6rd prefix-validation regression boundary: the production helper must clear RFC 5969 host bits, require the provider Global Unicast /3 range, and require all IPv4 suffix bits to fit after the delegated IPv6 prefix. This host-only slice adds:
-- Mapping arithmetic boundary cases: /0 IPv4 mask with IPv6 /96 accepted and /97 rejected; /24 with /120 accepted and /121 rejected; /31 with /128 rejected; invalid mask/prefix bounds rejected.
-- Global-unicast first/last /3 accepted prefix boundaries (2000::/3 and 3fff::/3 after host-bit clearing) and immediate outside prefixes (1fff:: and 4000::) rejected.
-The focused 6rd workflow already includes the C test and checker.
+The complete-line parser in `usb_modeswitch_read_config_line()` still used `fgets()` followed by `strlen()`. Since `fgets` can read embedded NUL bytes while `strlen` stops at the first NUL, a binary config line could hide suffix bytes from length validation and permit the suffix to be parsed as a separate setting. Replacing it with an explicit byte-counted `fgetc()` loop:
+- consumes the entire physical line even after detecting invalid input;
+- rejects embedded NUL separately from overlong lines;
+- enforces the 1023-byte payload limit without splitting or truncating;
+- strips only CRLF terminators and preserves a lone CR as data;
+- clears the destination before returning input errors.
+
+The production wrapper explicitly aborts on embedded NUL. The added binary tmpfile regression verifies the suffix is consumed and the next valid setting is read intact. The source checker requires byte-counted NUL detection, wrapper handling and regression markers.
 
 ## Verification boundary
 
-- Static IPTV production source `e31b33ee9ef87e84e69761731ae2e2bcc12eca34`: WAN DHCP #48001210502 PASS; XY-C1 #48001210519 PASS including Build, TRX verification and artifact upload.
-- 6rd production source `08f2d49f7b953457385ef7ef835126270e415097`: 6rd #48004769853, WAN DHCP #48004769838, WAN route #48004769801, NVRAM #48004769845, process lifecycle #48004769776, HTTPD #48004769972, MiniUPnP NFQUEUE #48004769775, select #48004769809, UDP #48004769827, 802.1x #48004769815 and AI docs #48004769841 PASS on exact SHA. XY-C1 #48004769967 was IN_PROGRESS at Build XY-C1 when last checked; TRX/artifact pending.
-- Concurrent USB production source commit `94ba719fc6838da5e0f0c58ae967b636f537eae6`: USB modeswitch regression #48005555645 PASS; NVRAM #48005555613 IN_PROGRESS. No exact-head XY-C1 run was present in the first Actions inventory; verify whether the path-filtered firmware workflow runs for USB modeswitch.
-- The current commit changes only host tests, source checker and documentation; no product firmware source. It still needs exact-head WAN 6rd and AI-doc Actions. No local checkout/compiler; no local test claim.
-- Physical-router L4 NOT VERIFIED.
+- The previous source SHA `78cff2158687c3a4a9984e2f464f878da466affd` passed USB modeswitch #48006230410, AI docs #48006230415, workflow size guard #48006230449 and 802.1x #48006230441. XY-C1 #48006230424 was still in progress at Build; NVRAM #48006230418 and process #48006230489/#48006230472 were in progress. Those results do not validate this NUL-safe reader.
+- This production-source change requires its own exact-head USB C/ASan/UBSan regression and XY-C1 Build, TRX verification and artifact upload. Match every run's `head_sha`; inspect the first failing job log on any failure.
+- No local checkout/compiler was available. No local C test or firmware build is claimed. L3 is pending for current source; L4 NOT VERIFIED (no physical router test).
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main`; verify exact-head Actions for this commit. Confirm 6rd C/ASan/UBSan passes the new mapping arithmetic and global /3 boundary cases; inspect the first failing log if not.
-2. Check if XY-C1 #48004769967 completed for production SHA 08f2 and whether a matching XY-C1 workflow ran for concurrent USB commit 94ba. Require Build, TRX verification and artifact upload on the exact firmware-input SHA; if USB source is included in the production tree, it must be validated too.
-3. Poll NVRAM audit #48005555613 for commit 94ba and preserve exact `head_sha` when reading its result.
-4. After these checks, continue a distinct P1 caller-backed network/service defect from the live roadmap; do not re-audit completed DHCPv6 IA or lifecycle paths. L4 remains NOT VERIFIED.
+1. Fetch live `main` and inspect exact-head `event=push` Actions. Prioritize USB modeswitch bounds, XY-C1 firmware, AI docs, NVRAM and process lifecycle; verify each run's `head_sha`.
+2. Confirm the USB host regression rejects the embedded-NUL line, consumes suffix bytes through newline, clears the rejected buffer and reads the next valid line intact.
+3. Require XY-C1 Build, TRX verification and artifact upload on the current production SHA before claiming L3. The workflow now watches `trunk/user/usb-modeswitch/**`; a missing run is a trigger-contract defect.
+4. Continue an independent unfinished source task while Actions are pending. Do not repeat completed 6rd validation, USB line-bound checks or startup recovery. L4 remains unverified.
 
 ## Verification boundary
 
-- L1: static IPTV uninitialized gateway read fixed; DHCP 6rd invalid prefixes now fail closed before NVRAM publication and require normalized global-unicast space.
-- L2: 08f focused 6rd/DHCP/WAN route/NVRAM/process/HTTPD/MiniUPnP/802.1x/AI docs PASS; new boundary-only 6rd test commit awaits exact-head run.
-- L3: e31 XY-C1 Build/TRX/artifact PASS. 08f XY-C1 still pending at last inspection; 94ba USB source needs firmware L3 determination.
+- L1: static IPTV uninitialized gateway read fixed; DHCP 6rd prefixes fail closed before publication and require normalized provider-global-unicast space; USB modeswitch embedded/file line sizes are bounded, and embedded NUL is explicitly rejected.
+- L2: parent 78cff USB, AI-doc, workflow-size and 802.1x runs passed; current NUL-safe slice awaits exact-head host regression and related Actions.
+- L3: earlier e31 firmware source passed Build/TRX/artifact; current combined 6rd + USB production source requires its own exact-head build.
 - L4: NOT VERIFIED; no physical router was flashed or tested.
 
 ## Mandatory handoff checkpoint

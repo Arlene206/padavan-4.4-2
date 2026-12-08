@@ -44,8 +44,48 @@ check_config_file_line(const char *input, size_t input_length,
         fclose(stream);
         return fail("maximum-size file config line was not preserved");
     }
+    if (status < 0 && buffer[0] != '\0') {
+        fclose(stream);
+        return fail("rejected file config line left partial data in destination");
+    }
     if (fclose(stream) != 0)
         return fail("could not close temporary config stream");
+    return 0;
+}
+
+
+static int
+check_embedded_nul_line_consumes_remainder(void)
+{
+    static const char input[] = {
+        'k', '=', 'v', '\0', 'x', '=', 'y', '\n',
+        'z', '=', '1', '\n'
+    };
+    FILE *stream;
+    char buffer[MESSAGE_CAPACITY];
+    int status;
+
+    stream = tmpfile();
+    if (stream == NULL)
+        return fail("could not create embedded NUL config stream");
+    if (fwrite(input, 1, sizeof(input), stream) != sizeof(input)) {
+        fclose(stream);
+        return fail("could not write embedded NUL config stream");
+    }
+    rewind(stream);
+
+    status = usb_modeswitch_read_config_line(stream, buffer, sizeof(buffer));
+    if (status != -3 || buffer[0] != '\0') {
+        fclose(stream);
+        return fail("embedded NUL config line was accepted");
+    }
+    status = usb_modeswitch_read_config_line(stream, buffer, sizeof(buffer));
+    if (status != 1 || strcmp(buffer, "z=1\n") != 0) {
+        fclose(stream);
+        return fail("embedded NUL config line remainder was not consumed");
+    }
+    if (fclose(stream) != 0)
+        return fail("could not close embedded NUL config stream");
     return 0;
 }
 
@@ -179,6 +219,9 @@ main(void)
         if (check_config_file_line("", 0, 0, 0) != 0)
             return 1;
     }
+
+    if (check_embedded_nul_line_consumes_remainder() != 0)
+        return 1;
 
     puts("USB modeswitch message and embedded/file-config bounds regression: PASS");
     return 0;

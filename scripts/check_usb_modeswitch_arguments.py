@@ -38,6 +38,12 @@ if "fgets(Str, LINE_DIM-1, file)" in normalized_source:
     fail("config-file/stdin parser still silently splits overlong lines")
 if "usb_modeswitch_read_config_line" not in policy:
     fail("bounded config-file line reader is missing")
+if "next = fgetc(stream)" not in policy or "if (next == '\\0')" not in policy:
+    fail("config-file line reader must count bytes and reject embedded NUL input")
+if "length = strlen(destination)" in policy:
+    fail("config-file line reader must not use strlen() to count input bytes")
+if "status == -3" not in source or "embedded NUL byte" not in source:
+    fail("production parser must abort explicitly on embedded NUL config lines")
 if normalized_source.count(config_copy_call) != 2:
     fail("both embedded -f config token copies must use the bounded line helper")
 if "strncpy(Str,token,LINE_DIM-1)" in normalized_source:
@@ -76,6 +82,9 @@ for marker in (
     "rejected oversized configuration line modified destination or guards",
     "overlong file config line was accepted or line status was wrong",
     "maximum-size file config line was not preserved",
+    "embedded NUL config line was accepted",
+    "embedded NUL config line remainder was not consumed",
+    "rejected file config line left partial data in destination",
 ):
     if marker not in test:
         fail(f"boundary regression is missing: {marker}")

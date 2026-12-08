@@ -1,3 +1,13 @@
+## 2026-12-08 — Reject embedded NUL bytes in USB modeswitch config lines
+
+- Parent main: `78cff2158687c3a4a9984e2f464f878da466affd`. Review of the complete-line reader from `78cff2158687c3a4a9984e2f464f878da466affd` found a parser-boundary defect: `fgets()` may read embedded NUL bytes, but `strlen(destination)` stops at the first NUL. A line such as `k=v\\0x=y\\n` could be accepted as the shorter `k=v` setting while suffix bytes were exposed as another setting; an oversized line with an early NUL could also bypass the length check.
+- Replaced `fgets()+strlen()` with an explicit byte-counted `fgetc()` loop. It consumes the complete physical line, preserves CR bytes except the CR in CRLF, enforces the 1023-byte payload bound without truncation, rejects embedded NUL with a distinct status, and clears the destination on rejection.
+- The production wrapper now reports embedded NUL explicitly and aborts before parsing a partial value. Added a binary tmpfile regression with an embedded NUL followed by suffix text and a second valid setting; it asserts rejection/clearing and confirms the next line remains aligned. The source checker pins byte-counted NUL detection, wrapper handling and regression markers.
+- On parent SHA `78cff2158687c3a4a9984e2f464f878da466affd`: USB bounds #48006230410 PASS, AI docs #48006230415 PASS, workflow size guard #48006230449 PASS and 802.1x #48006230441 PASS. XY-C1 #48006230424, NVRAM #48006230418 and process #48006230489/#48006230472 were still in progress at last poll. The new production SHA requires its own exact-head USB and XY-C1 Build/TRX/artifact runs.
+- No local checkout/compiler was available; no local C test or firmware build is claimed. Physical-router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-08 — Reject truncated USB modeswitch config-file lines
 
 - Parent main: `199a37fb2bfac9b63972b5b514e6cd09e45544ca`. The config-file/stdin branch of `ReadParseParam()` used `fgets(Str, LINE_DIM-1, file)` twice. A line longer than the fixed buffer was silently split: the first fragment could be parsed as a complete setting and the remainder could be mistaken for a separate key. This path is distinct from the `-f` embedded-token overrun fixed in `94ba719fc6838da5e0f0c58ae967b636f537eae6`.

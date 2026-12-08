@@ -1903,6 +1903,11 @@ read_config_line_or_abort(FILE *file, char *buffer, size_t buffer_size)
 		abortExit();
 		return NULL;
 	}
+	if (status == -3) {
+		fprintf(stderr, "Error: configuration line contains an embedded NUL byte. Abort\n");
+		abortExit();
+		return NULL;
+	}
 	if (status < 0) {
 		fprintf(stderr, "Error: could not read configuration file. Abort\n");
 		abortExit();
