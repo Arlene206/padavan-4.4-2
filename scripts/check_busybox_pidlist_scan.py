@@ -255,8 +255,10 @@ require("open_read_close" not in reader and "interruptions < 8U" in reader and
 validator = body(FUSER, "static int validate_staged_pid_generations(")
 require("read_pid_start_time" in validator and
         "current_start_time != G.matched_pids[read_index].start_time" in validator and
-        "G.matched_pid_count = write_index;" in validator,
-        "all staged generations must be checked and vanished entries compacted before signalling")
+        "G.matched_pid_count = write_index;" in validator and
+        "else if (G.matched_pid_count == 0)" in fuser_main and
+        "scan_result = FUSER_SCAN_EMPTY;" in fuser_main,
+        "all staged generations must be checked, vanished entries compacted, and an empty survivor set reported as empty")
 fuser_main = body(FUSER, "int fuser_main(")
 preflight = fuser_main.index("validate_staged_pid_generations()")
 fuser_error = fuser_main.index("if (scan_result == FUSER_SCAN_ERROR)")

@@ -1,6 +1,7 @@
 #ifndef FUSER_SCAN_POLICY_H
 #define FUSER_SCAN_POLICY_H
 
+#include <errno.h>
 #include <limits.h>
 #include <stddef.h>
 #include <string.h>

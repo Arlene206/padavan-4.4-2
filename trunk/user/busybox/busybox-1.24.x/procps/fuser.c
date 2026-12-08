@@ -489,9 +489,12 @@ int fuser_main(int argc UNUSED_PARAM, char **argv)
 	scan_result = scan_recursive("/proc");
 	if (G.scan_failed)
 		scan_result = FUSER_SCAN_ERROR;
-	if (scan_result == FUSER_SCAN_MATCH && (option_mask32 & OPT_KILL) &&
-	    validate_staged_pid_generations() != 0)
-		scan_result = FUSER_SCAN_ERROR;
+	if (scan_result == FUSER_SCAN_MATCH && (option_mask32 & OPT_KILL)) {
+		if (validate_staged_pid_generations() != 0)
+			scan_result = FUSER_SCAN_ERROR;
+		else if (G.matched_pid_count == 0)
+			scan_result = FUSER_SCAN_EMPTY;
+	}
 	if (scan_result == FUSER_SCAN_ERROR) {
 		if (option_mask32 & OPT_KILL) {
 			bb_error_msg("process scan incomplete; no processes signalled");
