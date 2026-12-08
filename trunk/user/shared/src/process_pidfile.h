@@ -40,6 +40,23 @@ process_pidfile_signal_dispatch(pid_t pid, int sig, int process_group,
 }
 
 /*
+ * The bounded reader probes one byte after a full buffer. Positive means
+ * the file is oversized; negative preserves the underlying read error.
+ */
+static inline int
+process_pidfile_reject_trailing_data(ssize_t extra_count)
+{
+	if (extra_count < 0)
+		return -1;
+	if (extra_count > 0) {
+		errno = EOVERFLOW;
+		return -1;
+	}
+	errno = 0;
+	return 0;
+}
+
+/*
  * Validate that the pathname still names the same protected regular file
  * whose descriptor was read. This closes the open/read versus rename window
  * before a PID record can become an authority for signal delivery.

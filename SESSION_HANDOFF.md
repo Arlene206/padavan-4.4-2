@@ -2,27 +2,28 @@
 
 ## Current repository state
 
-- Live main before the real-filesystem PID-file replacement regression: 7acb27be768fe70ff7a6d9c8e53c2ae99898125d; frozen backup backup/pre-plugin-overhaul-2026-11-14 remains immutable at 72f4f157a084f8184b9597ca5bf334b8080e5807.
-- PID-file reading now checks path-vs-opened inode after data read while fd remains pinned; identity scans reread path and require same PID/start-time; PID-file writes fstat the temp inode and validate the final path after rename. Source-order checker was corrected in 7acb27be to anchor successful close calls after lstat/fstat.
-- Exact Process lifecycle run #48160946637 on 25b543 failed at step 19 because process_pidfile_read_identity() lacked local saved_errno; fixed in 1dc3fc978. The 1dc source run #48161199938 was cancelled by the following checker-only push before the PID-file regression could complete.
-- Exact 1d329fb XY-C1 #48161199989 had passed pre-build checks through step 46 and was compiling XY-C1. The d851 equivalent run #48160182785 was also still building; these runs are on older source and cannot validate the subsequent saved_errno/writer changes. No L3 until a single SHA completes Build/TRX/artifact.
-- 7ac targeted NFQUEUE #48161545184 and MiniUPnP select #48161545569 PASS. 1d AI handoff #48161200121 PASS; process inventory #48161200012 PASS.
-- Added a real filesystem regression (not only synthetic stat structures) proving an open original inode is rejected after its pathname is unlinked and recreated, while the replacement's contents remain intact.
+- Live main before bounded PID-file EOF probe: a25c85bcc0ca64d816f220a151f67f3692286ea7; frozen backup backup/pre-plugin-overhaul-2026-11-14 remains immutable at 72f4f157a084f8184b9597ca5bf334b8080e5807.
+- PID-file current-path checks now cover read-side descriptor lstat, post-procfs identity reread, and writer post-rename inode verification. The 25b compile failure (missing saved_errno local) is fixed in 1dc3fc978aaa71f11a66b789dd4ea398f2704fdc; the checker success-path ordering was adjusted in 7acb27be768fe70ff7a6d9c8e53c2ae99898125d.
+- The real-filesystem inode replacement regression was added in a25c85bcc0ca64d816f220a151f67f3692286ea7. Exact-head Process lifecycle #48161923853 was in progress after checkout at last poll; process inventory #48161923567 and AI handoff #48161923527 were also running.
+- A parser boundary review found process_pidfile_read() stopped after filling its 64-byte buffer without observing EOF. The linkname parser accepts bounded numeric fields with leading zeros; a 64-byte valid-looking prefix could therefore be accepted while trailing bytes remained unread. Add a one-byte EOF probe and reject any positive result as EOVERFLOW, preserving read errors.
+- a25c85 NFQUEUE #48161923856, AP/router #48161923410, HTTPD #48161923449 and NVRAM audit #48161923450 were in progress at last poll; no final states yet.
 - Physical-router L4 remains NOT VERIFIED.
 
-## Active task — Exercise actual PID-file pathname replacement
+## Active task — Reject oversized PID-file suffixes
 
-- Base main: 7acb27be768fe70ff7a6d9c8e53c2ae99898125d; resulting checkpoint: THIS COMMIT.
-- New test keeps the original mkstemp descriptor open, removes the pathname, creates a replacement file at the same path, and proves the identity policy returns ESTALE without altering the replacement.
-- Next: inspect exact-head Process lifecycle/XY-C1/AI Actions for THIS COMMIT. Confirm all PID-file GNU89/ASan/UBSan steps including writer postcondition compile and new filesystem regression. Fix real failures immediately; no L3 without Build/TRX/artifact success on one SHA.
+- Base main: a25c85bcc0ca64d816f220a151f67f3692286ea7; resulting checkpoint: THIS COMMIT.
+- When the bounded PID-file read exactly fills its buffer, probe one additional byte. EOF is accepted; any additional data fails with EOVERFLOW; read failures preserve their errno. The descriptor remains pinned for subsequent pathname identity checks.
+- A small policy regression covers EOF, positive extra data and negative/read-error preservation. The source contract requires the probe after a full buffer.
+- Next: inspect exact-head Process lifecycle, inventory, AI handoff and XY-C1 Actions for THIS COMMIT. Confirm PID-file reader and writer GNU89/ASan/UBSan tests pass; fix the next actual failure. No L3 until same-SHA Build/TRX/artifact all pass.
 - Physical-router L4 NOT VERIFIED.
 
 ## Verification boundary
 
-- 25b54374388b804c7b1d45b4f88675f29c42dd8e: Process lifecycle #48160946637 failed at PID-file compile (saved_errno undeclared).
-- 1dc3fc978aaa71f11a66b789dd4ea398f2704fdc: added saved_errno declaration and writer post-rename identity postcondition; exact Process run was cancelled by subsequent push.
-- 7acb27be768fe70ff7a6d9c8e53c2ae99898125d: source-order checker uses the correct success-path close positions; miniUPnP NFQUEUE and select Actions pass.
-- Real-filesystem pathname replacement regression added in THIS COMMIT; exact-head validation pending.
+- 25b54374388b804c7b1d45b4f88675f29c42dd8e: Process lifecycle compile failed at PID-file regression due missing saved_errno; fixed in 1dc3fc9.
+- 1dc3fc978aaa71f11a66b789dd4ea398f2704fdc: PID-file writer post-rename inode verification added; exact process run was cancelled before completion.
+- 7acb27be768fe70ff7a6d9c8e53c2ae99898125d: source checker success-path ordering corrected.
+- a25c85bcc0ca64d816f220a151f67f3692286ea7: real-filesystem replacement regression committed, exact Actions pending.
+- This commit adds oversized-record EOF detection; exact-head Actions pending.
 - No firmware L3 or physical-router L4 claim.
 
 ## Current BusyBox pkill generation-fence checker correction

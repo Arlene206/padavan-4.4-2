@@ -985,6 +985,12 @@ write_lstat_pos = pidfile_write_compact.index("lstat(path, &path_status)", write
 assert write_fstat_pos < write_close_pos < write_rename_pos < write_lstat_pos < pidfile_write_compact.rindex("return 0;")
 pidfile_read_body = c_function_body(pidfile_source, "process_pidfile_read(")
 pidfile_read_compact = " ".join(pidfile_read_body.split())
+assert "if (used == sizeof(buffer))" in pidfile_read_compact
+assert "process_io_read(fd, &extra, 1)" in pidfile_read_compact
+assert "process_pidfile_reject_trailing_data(count)" in pidfile_read_compact
+assert "process_pidfile_reject_trailing_data" in pidfile_header
+assert "errno = EOVERFLOW;" in pidfile_header
+assert "test_process_pidfile_reject_trailing_data_policy" in (root / "trunk/user/shared/src/tests/process_pidfile.c").read_text()
 assert "lstat(path, &path_status)" in pidfile_read_compact
 assert "process_pidfile_fd_path_matches(&st, &path_status)" in pidfile_read_compact
 read_lstat_pos = pidfile_read_compact.index("lstat(path, &path_status)")

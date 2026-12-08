@@ -1,3 +1,11 @@
+## 2026-12-08 — Reject oversized PID-file records beyond the read buffer
+
+- Parent main: a25c85bcc0ca64d816f220a151f67f3692286ea7. The bounded reader stopped when its 64-byte buffer filled but did not verify EOF. The legacy linkname parser permits bounded numeric fields with leading zeros, so a complete valid-looking prefix could occupy the buffer while unread trailing bytes remained; the reader could accept that malformed oversized file.
+- When the read buffer fills, probe one extra byte. EOF is accepted; any extra byte returns EOVERFLOW; negative reads preserve their original error. The fd remains pinned for the path identity postcondition.
+- Added policy coverage for EOF, extra data and read-error preservation, and a source contract that pins the extra read at the full-buffer boundary. Exact-head Process lifecycle and XY-C1 validation pending.
+
+---
+
 ## 2026-12-08 — Exercise PID-file inode replacement on a real filesystem
 
 - Parent main: 7acb27be768fe70ff7a6d9c8e53c2ae99898125d. The pure file identity policy already covered matching inode, replacement inode and unsafe metadata using synthetic stat records. Add a filesystem-backed regression to prove actual unlink/recreate behavior cannot accidentally reuse the still-open original inode.

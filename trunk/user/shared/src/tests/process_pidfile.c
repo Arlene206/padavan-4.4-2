@@ -282,6 +282,22 @@ test_process_pidfile_signal_dispatch_preserves_target_type(void)
 }
 
 static void
+test_process_pidfile_reject_trailing_data_policy(void)
+{
+	errno = EBUSY;
+	assert(process_pidfile_reject_trailing_data(0) == 0);
+	assert(errno == 0);
+
+	errno = 0;
+	assert(process_pidfile_reject_trailing_data(1) == -1);
+	assert(errno == EOVERFLOW);
+
+	errno = EIO;
+	assert(process_pidfile_reject_trailing_data(-1) == -1);
+	assert(errno == EIO);
+}
+
+static void
 test_process_pidfile_fd_path_identity_policy(void)
 {
 	struct stat opened, path_status;
@@ -430,6 +446,7 @@ test_process_pidfile_identity_signal_rejects_invalid_generation(void)
 
 int main(void)
 {
+	test_process_pidfile_reject_trailing_data_policy();
 	test_process_pidfile_fd_path_identity_policy();
 	test_process_pidfile_fd_path_rejects_real_replacement();
 	test_process_pidfile_path_revalidation();

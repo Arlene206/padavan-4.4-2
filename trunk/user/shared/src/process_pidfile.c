@@ -177,6 +177,21 @@ process_pidfile_read(const char *path, pid_t *pid,
 		used += (size_t)count;
 	}
 	/*
+	 * Reaching capacity does not prove EOF. Probe once more so an oversized
+	 * linkname PID file cannot be accepted from a valid-looking prefix.
+	 */
+	if (used == sizeof(buffer)) {
+		char extra;
+
+		count = process_io_read(fd, &extra, 1);
+		if (process_pidfile_reject_trailing_data(count) != 0) {
+			saved_errno = errno > 0 ? errno : EIO;
+			(void)close(fd);
+			errno = saved_errno;
+			return -1;
+		}
+	}
+	/*
 	 * Keep the descriptor pinned until the pathname has been checked. A
 	 * concurrent rename/unlink must not let a detached PID-file inode be
 	 * accepted as the current signal authority.
