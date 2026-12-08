@@ -208,6 +208,15 @@ test_pid_record_format_and_parse(void)
                                         &pid, &start_time) == 0);
     assert(pid == (pid_t)4242 && start_time == 123456789ULL);
 
+    /* Maximum-width PID and start_time plus newline must fit the reader. */
+    length = process_pidfile_record_format((pid_t)2147483647,
+            18446744073709551615ULL, record, sizeof(record));
+    assert(length == 32);
+    assert(firefly_pidfile_parse_record(record, (size_t)length,
+                                        &pid, &start_time) == 0);
+    assert(pid == (pid_t)2147483647);
+    assert(start_time == 18446744073709551615ULL);
+
     start_time = 99;
     assert(firefly_pidfile_parse_record(legacy, sizeof(legacy) - 1,
                                         &pid, &start_time) == 0);

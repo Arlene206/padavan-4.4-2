@@ -2,11 +2,22 @@
 
 ## Current repository state
 
-- Live main before this Firefly PID-generation hardening slice: aa0d2eec5236c24a1b5d94f0e948b6486d7860ed. Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains unchanged at 72f4f157a084f8184b9597ca5bf334b8080e5807.
-- Legacy wrapper PID-file signal-authority hardening commit fdc78d296574c0c2d71951ddc5a27fe5a20b4334 validates PID-path device/inode, private ownership/mode and single-link state before privileged signals. Its accidentally overwritten handoff was restored in aa0d2eec5236c24a1b5d94f0e948b6486d7860ed.
-- Exact-head p910nd run #48174885340 on cd7238a passed GNU89/ASan/UBSan and its full source contract. AI handoff documentation contract #48175407970 passed on aa0d.
-- Firefly stop requests currently validate PID plus executable identity. A reused PID belonging to another mt-daapd process using the same executable can pass that check. New records add Linux /proc start_time (field 22), while preserving PID-only records and the executable identity guard for compatibility.
-- Linux 4.4 lacks pidfd_send_signal(); re-reading process generation immediately before kill narrows but cannot fully eliminate the separate stat/kill race. Physical-router L4 remains NOT VERIFIED.
+- Live main before this Firefly PID-record boundary fix: 057714ab544524cb0d83587388dc3b80b0122e25. Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains unchanged at 72f4f157a084f8184b9597ca5bf334b8080e5807.
+- Firefly generation-bound PID record implementation was committed as 057714ab544524cb0d83587388dc3b80b0122e25. Exact-head workflow #48175890166 passed all three GNU89/ASan/UBSan C regression binaries, including the new PID/start-time tests, but source integration step failed because its ordering assertion searched for `if (recorded_start_time != 0)` while the production condition is `if (recorded_start_time != 0 &&`.
+- Review also found the signal-side PID-file reader still used a 32-byte buffer. A maximum-width 10-digit PID plus space, 20-digit start time, newline, and NUL needs 33 bytes. The follow-up expands it to 64 and adds a full-width format/parse regression. The source checker also asserts the larger reader buffer.
+- Exact-head p910nd workflow #48174885340 on cd7238a passed GNU89/ASan/UBSan and source contract. Legacy wrapper PID-file authority workflow #48175325831 passed on fdc78d. Handoff documentation contract #48175407970 passed on aa0d.
+- Linux 4.4 lacks pidfd_send_signal(); the second start-time read narrows but cannot atomically eliminate the stat-to-kill PID reuse interval. Physical-router L4 remains NOT VERIFIED.
+
+## Active task — Finish Firefly process-generation PID validation
+
+- Parent main: 057714ab544524cb0d83587388dc3b80b0122e25; follow-up is limited to the signal-side buffer, full-width regression, source checker, and handoff/dev log.
+- New PID records use `PID STARTTIME`; legacy PID-only records retain the executable inode compatibility guard. Both formats are tested.
+- Next: verify the exact-head Firefly workflow. Require the sanitizer binaries and source integration checker to pass; check pending XY-C1 and independent lifecycle workflows while they run.
+
+## Verification boundary
+
+- #48175890166 on 057714a: all Firefly GNU89/ASan/UBSan policy C tests PASS; source integration checker failed at a string-order assertion, not in production or test code.
+- Current buffer/checker follow-up is not yet Actions-validated. No L3 claim without same-SHA firmware Build/TRX/artifact success; physical-router L4 remains NOT VERIFIED.
 
 ## Active task — Bind Firefly stop requests to the recorded process generation
 

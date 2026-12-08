@@ -1,3 +1,11 @@
+## 2026-12-08 — Size Firefly stop-side PID buffer for full generation records
+
+- Parent main: 057714ab544524cb0d83587388dc3b80b0122e25. The signal-side reader still used `char pidbuf[32]`, but the largest valid 10-digit PID + space + 20-digit unsigned start time + newline requires 32 bytes plus the terminating NUL. Expanded the read buffer to 64 and added a full-width PID/start-time format/parse regression.
+- Exact-head Firefly run #48175890166 passed all sanitizer C binaries. Its integration checker alone failed because it looked for `if (recorded_start_time != 0)` while the production C condition includes `&&`; updated the assertion to match the actual conditional and added a reader-buffer contract check.
+- No signal behavior changed in this follow-up.
+
+---
+
 ## 2026-12-08 — Bind Firefly stop requests to recorded process generation
 
 - Parent main: aa0d2eec5236c24a1b5d94f0e948b6486d7860ed. Firefly's existing PID-file stop path validates /proc/PID/exe device/inode, which rejects unrelated binaries but cannot distinguish a stale PID reused by another mt-daapd process running the same executable.

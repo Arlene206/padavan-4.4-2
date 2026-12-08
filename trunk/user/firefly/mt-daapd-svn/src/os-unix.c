@@ -366,7 +366,7 @@ extern int os_chown(char *path, char *user) {
  * find the old service pid and send it a SIGTERM
  */
 int os_signal_server(int what) {
-    char pidbuf[32];
+    char pidbuf[64];
     size_t used = 0;
     int pid_fd;
     int signal_number;

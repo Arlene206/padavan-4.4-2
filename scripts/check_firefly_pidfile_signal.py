@@ -46,7 +46,8 @@ assert 'firefly_pidfile_owner_matches(pid, getpid(), "/proc")' in signal
 assert signal.count("process_pidfile_record_read_start_time(pid, &current_start_time)") == 2
 assert signal.count("firefly_pidfile_start_time_matches(recorded_start_time") == 2
 assert signal.count("firefly_pidfile_path_is_same(pidfile_path, &pidfile_stat)") == 1
-assert signal.index("firefly_pidfile_parse_record(") < signal.index("firefly_pidfile_owner_matches(") < signal.index("if (recorded_start_time != 0)") < signal.index("firefly_pidfile_path_is_same(") < signal.rindex("process_pidfile_record_read_start_time(pid, &current_start_time)") < signal.index("kill(pid, signal_number)")
+assert "char pidbuf[64]" in signal
+assert signal.index("firefly_pidfile_parse_record(") < signal.index("firefly_pidfile_owner_matches(") < signal.index("if (recorded_start_time != 0 &&") < signal.index("firefly_pidfile_path_is_same(") < signal.rindex("process_pidfile_record_read_start_time(pid, &current_start_time)") < signal.index("kill(pid, signal_number)")
 assert "if (saved_errno == ENOENT)" in signal
 assert signal.count("kill(pid, signal_number)") == 1
 assert "kill(pid,SIGTERM)" not in signal
