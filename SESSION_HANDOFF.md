@@ -2,24 +2,26 @@
 
 ## Current repository state
 
-- Main before checker correction: `d642b5543583a1aef2fce0f71b25e0dcc5dfa0dd`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
-- Source commit d642 changes LPRng `sig_remove()` to use a `volatile sig_atomic_t` PID mirror instead of reading ordinary `lptstatus.pid` asynchronously. The parent publishes the mirror before clearing the fork-pending latch; failed-fork rollback clears it; the SIGUSR2-masked reaper callback clears it before restoring the signal mask.
-- Exact LPRng run #48142781743 failed only in its last source-checker step: the new rollback selector searched for a literal escaped newline; all previous policy binaries, including the sig_atomic regression, and source integrations passed. This checker-only correction replaces that selector with a bounded source prefix and preserves both reset assertions.
-- Exact XY-C1 #48142782056 for source SHA d642 was in progress at last poll; Build/TRX/artifact were pending. Earlier XY-C1 #48140742177 on source SHA 8e94a60 was also still building at last poll. Neither yields L3 evidence until Build, TRX verification and artifact upload all pass on one exact SHA.
-- On d642: AI handoff #48142781772 PASS, MiniUPnP select #48142782032, NFQUEUE #48142781856, UDP #48142781626 and 802.1x #48142781932 PASS. HTTPD #48142781632, NVRAM #48142781756 and process inventory/umbrella #48142782120/#48142781822 were in progress at last poll.
-- XY-C1 path filters at `cc49c64af7e07dec1a885b1749ddc6cbe26a4514` include both LPRng and xl2tpd production package paths. Physical-router L4 remains NOT VERIFIED.
+- Live main before this slice: `37c373eaed3895ba5ba0a5a580cab7a69caf23d4`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
+- LPRng SIGUSR2 PID-snapshot source change at `d642b5543583a1aef2fce0f71b25e0dcc5dfa0dd`: exact LPRng workflow #48143147547 PASS on checker-corrected descendant `37c373eaed3895ba5ba0a5a580cab7a69caf23d4`. The initial d642 run #48142781743 compiled and passed policy/runtime steps; only its rollback source-selector assertion failed and was fixed in 37c.
+- Exact XY-C1 firmware run #48142782056 on production source SHA `d642b5543583a1aef2fce0f71b25e0dcc5dfa0dd` PASS: Build XY-C1, TRX verification and artifact upload all PASS. Artifact `XY-C1-firmware-d642b5543583a1aef2fce0f71b25e0dcc5dfa0dd`, ID `16205509215`, 12,972,770 bytes. The 37c descendant changed only checker/docs, not firmware inputs.
+- Prior LPRng child termination fallback at `8e94a60aaf6874b61c7d3aedee0f71de0f17f286`: LPRng #48141152499 PASS on checker-only descendant `70b20ff26be510aed9dff61bf14fc9e2611ea01b`; XY-C1 #48140742177 Build/TRX/artifact PASS on exact production SHA 8e94.
+- On d642, process lifecycle regression #48142781822, process inventory #48142782120, NVRAM #48142781756 and HTTPD #48142781632 PASS. The process inventory artifact was a lexical source inventory only; no claim that it proves race-free runtime behavior.
+- xl2tpd production PID-file hardening at `45df173778d94c33edefb73192806efddc5c215f`: dedicated lifecycle workflow #48138157499 PASS. XY-C1 trigger coverage for LPRng/xl2tpd production paths is included from `cc49c64af7e07dec1a885b1749ddc6cbe26a4514`.
+- Current active issue: `rwfs_optware_start_worker()` did not call the existing tested `storage_optware_configure_result_pipe()`; the read end was nonblocking but was not marked `FD_CLOEXEC`. This slice applies the helper and strengthens both duplicated storage-hotplug static source audits.
+- Physical-router L4 remains NOT VERIFIED.
 
-## Active task — Revalidate signal-safe LPRng worker PID mirror
+## Active task — Verify Optware result-pipe close-on-exec integration
 
-- Run exact-head LPRng workflow after this checker fix. It must pass all GNU89/ASan/UBSan policy executables and source contracts.
-- Run exact-head XY-C1 for the same production SHA; require Build, TRX verification and artifact upload all pass before recording L3.
-- Continue independent process/lifecycle code review while pending Actions execute. Do not modify the frozen backup.
+- Production now calls `storage_optware_configure_result_pipe(pipe_fd[0], pipe_fd[1])`, which sets the read end nonblocking and marks both ends `FD_CLOEXEC`. A helper failure goes through existing cleanup and closes both ends.
+- Existing `storage_optware_start_policy.c` tests assert `O_NONBLOCK` and `FD_CLOEXEC` on the read end and `FD_CLOEXEC` on the write end. Both storage-hotplug embedded checker copies now require the production call and both close-on-exec operations in the policy helper.
+- Verify exact-head storage-hotplug test compile/run and static checks, process inventory/umbrella, AI handoff docs, and XY-C1 Build/TRX/artifact on the resulting exact SHA.
 
 ## Verification boundary
 
-- d642 LPRng #48142781743: policy/runtime steps passed; final checker failed on its own escaped-newline selector. Fix is test/checker-only.
-- d642 XY-C1 #48142782056 still in progress; build/TRX/artifact not yet verified.
-- L4 NOT VERIFIED. L3 for the new signal-safety change NOT VERIFIED until exact SHA build + TRX + artifact pass.
+- LPRng signal-safe PID mirror: LPRng #48143147547 PASS on checker/docs descendant 37c; XY-C1 Build/TRX/artifact PASS on firmware-source SHA d642 (#48142782056). This new Optware source change still needs its own firmware validation.
+- d642 process inventory, NVRAM and HTTPD runs PASS. Older source SHA 8e94 has its own full XY-C1 PASS (#48140742177).
+- No new storage-hotplug or current-slice firmware result until exact-head runs complete. Physical-router L4 NOT VERIFIED.
 
 ## Current BusyBox pkill generation-fence checker correction
 
@@ -251,7 +253,7 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 Recover once, then continue the same authorized engineering task across conversations. Use one atomic main commit per logical slice: create all blobs, one complete tree and one commit, then update main with a non-forced expected-SHA compare-and-swap. Inspect exact-head Actions, continue independent tasks while checks are pending, and finish a safe slice before context exhaustion. Before context exhaustion, leave an accurate first action and verification record. Do not ask the user what to do next.
 ## Exact first action for the next GPT
 
-1. Inspect the new exact-head LPRng SIGCHLD run after the rollback checker fix. Confirm all GNU89/ASan/UBSan policies, including the sig_atomic PID snapshot regression, plus `scripts/check_lprng_sigchld.py` pass.
-2. Inspect exact-head XY-C1 for that same source SHA; require Build XY-C1, TRX verification and artifact upload all PASS before recording L3. Also poll older #48142782056 (d642) and #48140742177 (8e94a60) separately.
-3. Poll d642's pending HTTPD, NVRAM and process inventory workflows. Continue process/lifecycle source review while unrelated jobs are pending.
-4. Preserve backup `backup/pre-plugin-overhaul-2026-11-14`; make one complete tree/commit per slice and update main only with force=false plus expected_sha. L4 remains NOT VERIFIED.
+1. Inspect exact-head USB storage hotplug stability workflow for this Optware pipe fix. Confirm the existing GNU89 storage policy executable and both duplicated source-audit blocks pass.
+2. Inspect exact-head XY-C1 firmware validation. Require Build XY-C1, TRX verification and artifact upload all PASS on the same SHA before claiming firmware validation for this `common_ex.c` change.
+3. Poll process inventory/umbrella and AI handoff docs for the new SHA; continue another independent, source-backed lifecycle fix while jobs are pending.
+4. Preserve frozen backup `backup/pre-plugin-overhaul-2026-11-14`; make one complete tree/commit per slice and update main only with `force:false` plus `expected_sha`. Physical-router L4 remains NOT VERIFIED.

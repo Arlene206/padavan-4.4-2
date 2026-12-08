@@ -2319,7 +2319,11 @@ jobs:
           assert "rwfs_optware_worker_pid = -1" not in rwfs_read_error_block
           assert "storage_optware_start_decode_result" in rwfs_result_reader
           rwfs_worker = function_body(common_ex, "rwfs_optware_start_worker(void)")
-          assert "pipe(pipe_fd)" in rwfs_worker and "O_NONBLOCK" in rwfs_worker
+          assert "pipe(pipe_fd)" in rwfs_worker
+          assert "storage_optware_configure_result_pipe(pipe_fd[0], pipe_fd[1])" in rwfs_worker
+          assert "storage_optware_configure_result_pipe" in optware_policy
+          assert "fcntl(read_fd, F_SETFD, flags | FD_CLOEXEC)" in optware_policy
+          assert "fcntl(write_fd, F_SETFD, flags | FD_CLOEXEC)" in optware_policy
           assert "setpgid(0, 0)" in rwfs_worker
           assert rwfs_worker.index("setpgid(0, 0)") < rwfs_worker.index("system(command)")
           assert "rc_child_signal_reset_status()" in rwfs_worker
@@ -2336,7 +2340,6 @@ jobs:
           assert "test_child_resets_inherited_blocked_signals_and_handlers" in child_signal_test
           assert "WIFSIGNALED(status)" in child_signal_test
           assert "WTERMSIG(status) == SIGTERM" in child_signal_test
-          assert "FD_CLOEXEC" in rwfs_worker
           assert "child = fork();" in rwfs_worker
           assert "system(command)" in rwfs_worker
           assert "WIFEXITED(command_status)" in rwfs_worker
@@ -2895,7 +2898,11 @@ jobs:
           assert "rwfs_optware_worker_pid = -1" not in rwfs_read_error_block
           assert "storage_optware_start_decode_result" in rwfs_result_reader
           rwfs_worker = function_body(common_ex, "rwfs_optware_start_worker(void)")
-          assert "pipe(pipe_fd)" in rwfs_worker and "O_NONBLOCK" in rwfs_worker
+          assert "pipe(pipe_fd)" in rwfs_worker
+          assert "storage_optware_configure_result_pipe(pipe_fd[0], pipe_fd[1])" in rwfs_worker
+          assert "storage_optware_configure_result_pipe" in optware_policy
+          assert "fcntl(read_fd, F_SETFD, flags | FD_CLOEXEC)" in optware_policy
+          assert "fcntl(write_fd, F_SETFD, flags | FD_CLOEXEC)" in optware_policy
           assert "setpgid(0, 0)" in rwfs_worker
           assert rwfs_worker.index("setpgid(0, 0)") < rwfs_worker.index("system(command)")
           assert "rc_child_signal_reset_status()" in rwfs_worker
@@ -2912,7 +2919,6 @@ jobs:
           assert "test_child_resets_inherited_blocked_signals_and_handlers" in child_signal_test
           assert "WIFSIGNALED(status)" in child_signal_test
           assert "WTERMSIG(status) == SIGTERM" in child_signal_test
-          assert "FD_CLOEXEC" in rwfs_worker
           assert "child = fork();" in rwfs_worker
           assert "system(command)" in rwfs_worker
           assert "WIFEXITED(command_status)" in rwfs_worker

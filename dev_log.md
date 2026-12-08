@@ -1,3 +1,12 @@
+## 2026-12-08 — Apply both close-on-exec flags to the Optware result pipe
+
+- Main parent: `37c373eaed3895ba5ba0a5a580cab7a69caf23d4`. Source review found that `storage_optware_configure_result_pipe()` already had regression coverage proving the read end is nonblocking and both pipe descriptors are `FD_CLOEXEC`, but `rwfs_optware_start_worker()` duplicated only the nonblocking read-end setup and write-end close-on-exec setup. The PID 1 read end could therefore leak across an unrelated exec while the asynchronous MTD worker was pending.
+- Replaced the duplicated `fcntl()` sequence with the tested shared helper. Failure still follows the existing cleanup path, which closes both descriptors. Removed the now-unused local `flags`.
+- Tightened both duplicated storage-hotplug source-audit blocks to require the production helper call and independently verify the helper applies `FD_CLOEXEC` to both ends. The existing `storage_optware_start_policy.c` test checks read-end `O_NONBLOCK` and `FD_CLOEXEC` on both descriptors.
+- Exact-head storage-hotplug, process inventory/umbrella and XY-C1 validation are pending at commit creation. No new firmware or router-level result is claimed.
+
+---
+
 ## 2026-12-08 — Correct LPRng rollback source-checker boundary
 
 - Parent: `d642b5543583a1aef2fce0f71b25e0dcc5dfa0dd`. Exact LPRng workflow #48142781743 compiled and passed the new `sig_atomic_t` policy regression and all preceding policy/integration steps. The final static checker failed because its new rollback helper selector used a doubly escaped newline, so `handler_body()` searched for a literal backslash-n sequence that does not occur in the C source.
