@@ -103,6 +103,7 @@
 #include "our_syslog.h"
 #include "our_getopt.h"
 #include "pptpd_select_fd_policy.h"
+#include "bcrelay_log_policy.h"
 
 //#define VERSION "1.0"
 
@@ -135,7 +136,7 @@
                                 // (this prevents a select time-out) a variable initialized with
                                 // this #define becomes 0 and a rediscovery of the interfaces is
                                 // triggered.
-#define MAX_IFLOGTOSTR 16
+#define MAX_IFLOGTOSTR 64
 
 /* Local function prototypes */
 static void showusage(char *prog);
@@ -958,9 +959,9 @@ static char *IpProtToString( unsigned char prot )
 
 static char *iflistToString( struct iflist *ifp )
 {
-  static char str_tr[80+1];
+  static char str_tr[160];
 
-  sprintf(str_tr, "index=%d, ifname=%s, ifaddr=%ld.%ld.%ld.%ld, ifdstaddr=%ld.%ld.%ld.%ld, flags1=0x%04lx",
+  snprintf(str_tr, sizeof(str_tr), "index=%d, ifname=%s, ifaddr=%ld.%ld.%ld.%ld, ifdstaddr=%ld.%ld.%ld.%ld, flags1=0x%04lx",
           ifp->index, ifp->ifname,
           (ifp->ifaddr)>>24, ((ifp->ifaddr)&0x00ff0000)>>16, ((ifp->ifaddr)&0x0000ff00)>>8, (ifp->ifaddr)&0x000000ff,
           (ifp->ifdstaddr)>>24, ((ifp->ifdstaddr)&0x00ff0000)>>16, ((ifp->ifdstaddr)&0x0000ff00)>>8, 
@@ -975,7 +976,7 @@ static char *iflistLogRToString( struct iflist *ifp, int idx, struct ifsnr *ifnr
                                        * This makes function: 1) non-reentrant (doesn't matter).
                                        *                      2) not useable multiple times by (s)printf.
                                        */
-  sprintf(str_tr, "%s", ifp->ifname);
+  snprintf(str_tr, sizeof(str_tr), "%s", ifp->ifname);
   return str_tr;
 }
 
@@ -985,7 +986,9 @@ static char *iflistLogIToString( struct iflist *ifp, int idx, struct ifsnr *ifnr
                                        * This makes function: 1) non-reentrant (doesn't matter).
                                        *                      2) not useable multiple times by (s)printf.
                                        */
-  sprintf(str_tr, "%s(%d/%d/%d)", ifp->ifname, idx, ifp->index, ifnr->sock_nr);
+  if (bcrelay_format_interface_log(str_tr, sizeof(str_tr), ifp->ifname,
+                                   idx, ifp->index, ifnr->sock_nr) < 0)
+    str_tr[0] = '\0';
   return str_tr;
 }
 

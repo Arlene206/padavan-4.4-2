@@ -7,6 +7,9 @@ HDR = (ROOT / "trunk/user/poptop/pptpd-1.4.0/pptpd_pidfile_policy.h").read_text(
 TEST = (ROOT / "trunk/user/poptop/pptpd-1.4.0/tests/pptpd_pidfile_policy_test.c").read_text()
 MANAGER = (ROOT / "trunk/user/poptop/pptpd-1.4.0/pptpmanager.c").read_text()
 BCRELAY = (ROOT / "trunk/user/poptop/pptpd-1.4.0/bcrelay.c").read_text()
+BCRELAY_LOG_POLICY = (ROOT / "trunk/user/poptop/pptpd-1.4.0/bcrelay_log_policy.h").read_text()
+BCRELAY_LOG_TEST = (ROOT / "trunk/user/poptop/pptpd-1.4.0/tests/bcrelay_log_policy_test.c").read_text()
+
 SELECT_POLICY = (ROOT / "trunk/user/poptop/pptpd-1.4.0/pptpd_select_fd_policy.h").read_text()
 SELECT_TEST = (ROOT / "trunk/user/poptop/pptpd-1.4.0/tests/pptpd_select_fd_policy_test.c").read_text()
 
@@ -95,4 +98,13 @@ assert "select(max_nfds,&sock_set,(fd_set*)NULL,(fd_set*)NULL,&time_2_wait)" in 
 assert "select(MAXIF,&sock_set" not in bcrelay_compact
 assert "FD_SET(cur_ifsnr[i].sock_nr,&sock_set)" not in bcrelay_compact
 assert "test_select_nfds_tracks_the_highest_descriptor" in SELECT_TEST
+assert "#define MAX_IFLOGTOSTR 64" in BCRELAY
+assert '#include "bcrelay_log_policy.h"' in BCRELAY
+assert "bcrelay_format_interface_log(str_tr,sizeof(str_tr),ifp->ifname,idx,ifp->index,ifnr->sock_nr)<0" in bcrelay_compact
+assert "staticcharstr_tr[160]" in bcrelay_compact
+assert "snprintf(str_tr,sizeof(str_tr)" in bcrelay_compact
+assert "snprintf(buffer,buffer_size" in BCRELAY_LOG_POLICY
+assert "(size_t)written>=buffer_size" in "".join(BCRELAY_LOG_POLICY.split())
+assert "test_interface_log_uses_bounded_full_size_format" in BCRELAY_LOG_TEST
+
 print("PoPToP daemon PID-file and select descriptor safety source contract: PASS")

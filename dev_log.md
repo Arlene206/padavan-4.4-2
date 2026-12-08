@@ -1,3 +1,11 @@
+## 2026-12-08 — Prevent bcrelay interface-log buffer overflows
+
+- Parent main: 69124179c8e5b6bc508d21b677102493a8f52ee2. `iflistLogIToString()` used sprintf into a 16-byte static buffer for a token containing interface name plus three integer fields; a long legal interface name and larger interface/socket numbers exceeded the buffer. `iflistToString()` also wrote a detailed interface/IP/flags string with sprintf into 81 bytes.
+- Raised the interface-log token capacity to 64 and added `bcrelay_format_interface_log()` using snprintf with explicit truncation handling. Replaced remaining interface/debug formatting with bounded snprintf; expanded log arrays through the updated size constant.
+- Added a GNU89/ASan/UBSan unit test for a 16-character interface name, maximum-width integer fields, short destination truncation and invalid arguments. Wired into Makefile, source checker and PoPToP workflow. Exact-head Actions pending.
+
+---
+
 ## 2026-12-08 — Fix bcrelay select nfds and guard descriptors
 
 - Parent main: d682d125824ce5bf2b2800f16d7fd6bb015ef1f8. `bcrelay.c` passed `MAXIF` (255, interface count) to `select()` as `nfds`, although POSIX requires the highest monitored descriptor + 1. Valid socket descriptors >=255 were silently ignored; descriptors >=FD_SETSIZE could overrun fd_set through FD_SET.
