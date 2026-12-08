@@ -1,3 +1,12 @@
+## 2026-12-08 — Bind start-stop-daemon PID-file cleanup to the published inode
+
+- Parent main: c74abf31cf2450d073a2cfe36d6590bf88c37852. The BusyBox applet uses a private PID-file writer, but its failure paths called libbb's generic `remove_pidfile()` macro. That remover compares the path against device/inode state populated only by the separate generic `write_pidfile()`, which start-stop-daemon never calls. The private writer only set `wrote_pidfile`; its cleanup therefore silently left PID files behind after partial write, credential setup, priority setup or exec failure.
+- Added applet-private device/inode tracking from the validated open descriptor and a private cleanup helper using the existing `bb_pidfile_unlink_if_same()`. Replaced all applet calls to the generic macro; cleanup preserves errno and clears only the private state.
+- Before truncation, the private writer now checks `bb_pidfile_path_is_same()` so a replaced pathname is not blindly truncated. The existing generic PID-file GNU89/ASan/UBSan regression covers identity-checked unlink and replacement-inode preservation; the source checker now verifies the applet binds its cleanup to the correct inode.
+- Parent c74abf3: PoPToP PID-file/bcrelay workflow #48169522845 PASS; control-select #48169522763 PASS; process inventory #48169522834 PASS. XY-C1 #48169522941 and NVRAM #48169522956 were in progress at last poll.
+
+---
+
 ## 2026-12-08 — Allocate bcrelay interface filter for user-provided patterns
 
 - Parent main: 4b65468d9f04528fd3fd6e6dea2ddf23c71906ec. `bcrelay.c` stored the combined incoming/outgoing regex in a fixed 32-byte global with unbounded `sprintf`, although both patterns come directly from command-line arguments. A valid longer interface expression could corrupt adjacent globals before interface discovery.

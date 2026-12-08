@@ -2,26 +2,26 @@
 
 ## Current repository state
 
-- Live `main` before this bcrelay filter-buffer repair: `4b65468d9f04528fd3fd6e6dea2ddf23c71906ec`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- The bcrelay bounded-log formatting checker was corrected at `24934c2427ee9897366a3f79e82661e9579fd94e`. Its exact PoPToP PID-file workflow `#48168631734` passed all three GNU89/ASan/UBSan policy tests and the full source checker.
-- Current PPTP initial TCP-header readiness fix landed as `4b65468d9f04528fd3fd6e6dea2ddf23c71906ec`: it temporarily raises accepted client `SO_RCVLOWAT` to the 12-byte PPTP header length during the initial wait, restores the exact previous value before handoff, and tests fragmented data with a synchronized loopback TCP connection.
-- Exact `4b65468` PoPToP PID-file startup run `#48168983388` and control-signal descriptor run `#48168983385` completed PASS. XY-C1 run `#48168983795` was in progress at last poll; no L3 claim without same-SHA Build, TRX verification and artifact upload PASS.
-- A new bcrelay review found another concrete overflow: global `interfaces[32]` was filled with unbounded `sprintf("%s|%s", ifin, ifout)`, while both values come directly from user-provided CLI regex patterns. A combined valid filter longer than 31 bytes overwrites adjacent globals. This slice removes the fixed buffer and allocates the exact combined length with overflow-safe size arithmetic and checked `snprintf`.
-- Added GNU89/ASan/UBSan coverage for regex patterns longer than the old 32-byte buffer, exact output preservation and NULL argument rejection; static checker verifies the dynamic allocation path and that the old sprintf is gone.
+- Live `main` before the current BusyBox start-stop-daemon PID-file cleanup repair: `c74abf31cf2450d073a2cfe36d6590bf88c37852`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Current main `c74abf31cf2450d073a2cfe36d6590bf88c37852` removes the fixed 32-byte bcrelay interface-filter buffer overflow by allocating the exact combined incoming/outgoing regex length. Exact-head PoPToP PID-file workflow `#48169522845` PASS, including bcrelay log/filter regressions and source contract.
+- On the same SHA, PoPToP control-select `#48169522763`, AI handoff docs `#48169522793`, MiniUPnP UDP `#48169523018`, NFQUEUE `#48169522910`, 802.1x `#48169522839`, MiniUPnP select `#48169522875`, HTTPD `#48169522849` and process inventory `#48169522834` PASS.
+- XY-C1 firmware validation `#48169522941` and NVRAM audit `#48169522956` were still running at last poll. No L3 claim until the same production SHA passes Build, TRX verification and artifact upload.
+- A BusyBox review found the applet-specific `start_stop_daemon_write_pidfile()` sets the global `wrote_pidfile` flag but never populates the device/inode values used by libbb's generic `remove_pidfile_safe()`. Its failure cleanup therefore fails the generic inode comparison and silently leaves the PID file behind.
+- The current slice records the private writer's actual inode and replaces generic cleanup calls with a private inode-checked remover. It also confirms the pathname still identifies the opened inode immediately before truncation.
+- Previous PPTP TCP-fragmentation fix `4b65468d9f04528fd3fd6e6dea2ddf23c71906ec` passed exact-head PoPToP PID-file/control-select checks; its XY-C1 build was pending when superseded.
 - Physical-router L4 remains NOT VERIFIED.
 
-## Active task — Remove the fixed-size bcrelay interface filter overflow
+## Active task — Bind start-stop-daemon PID-file cleanup to the published inode
 
-- Parent main: `4b65468d9f04528fd3fd6e6dea2ddf23c71906ec`; changes are limited to `bcrelay.c`, `bcrelay_log_policy.h`, the existing log-policy test, source checker and handoff/dev log.
-- `interfaces` is now a process-lifetime dynamically allocated pointer. `bcrelay_create_interface_filter()` validates pointers, guards size addition against `size_t` overflow, allocates `strlen(incoming)+strlen(outgoing)+2`, formats the exact `incoming|outgoing` regex, and publishes the pointer only after successful formatting. No truncation or regex semantics change.
-- Next: inspect exact-head PoPToP PID-file workflow and current XY-C1 run. Require the new long-pattern sanitizer test and source assertion to pass. Continue independent code maintenance rather than waiting for firmware builds.
+- Parent main: `c74abf31cf2450d073a2cfe36d6590bf88c37852`; changes are limited to BusyBox `debianutils/start_stop_daemon.c`, `scripts/check_busybox_pidfile.py`, and handoff/dev log.
+- The applet's private writer does not invoke libbb's generic `write_pidfile()`, so generic `remove_pidfile()` had no matching device/inode state. The private remover now uses `bb_pidfile_unlink_if_same()` with the inode obtained from the validated open descriptor. Cleanup preserves the original errno and clears only this applet's identity state.
+- Before `ftruncate()`, the writer now checks `bb_pidfile_path_is_same()` so a path replaced after open is not blindly truncated. The existing GNU89/ASan/UBSan generic PID-file C regression exercises identity-checked unlink and replacement-inode preservation; the static source contract ties this helper to the private writer's cleanup path.
+- Next: verify exact-head `busybox-procps-stat-regression`, process inventory and XY-C1 Build/TRX/artifact results. Continue other independent source-backed work while builds are pending.
 
 ## Verification boundary
 
-- `4b65468` PoPToP PID-file startup workflow `#48168983388` PASS; PoPToP control signal descriptor workflow `#48168983385` PASS.
-- XY-C1 `#48168983795` for `4b65468` was in progress at last poll; L3 remains unverified.
-- Dynamic bcrelay filter allocation test and exact-head source checker pending.
-- Physical-router L4 NOT VERIFIED.
+- Parent `c74abf31cf2450d073a2cfe36d6590bf88c37852`: bcrelay and PoPToP regressions passed exact-head; this BusyBox PID-file cleanup fix has not yet been validated by Actions.
+- XY-C1 `#48169522941` and NVRAM audit `#48169522956` were pending at last poll. No L3/L4 claim; physical-router L4 remains NOT VERIFIED.
 
 ## Current BusyBox pkill generation-fence checker correction
 

@@ -129,6 +129,7 @@ Misc options:
 #include "../libbb/procps_io_policy.h"
 #include "start_stop_daemon_pid_policy.h"
 #include "start_stop_daemon_readdir_policy.h"
+#include "pidfile_policy.h"
 
 struct pid_list {
 	struct pid_list *next;
@@ -179,6 +180,15 @@ struct globals {
 	user_id = -1; \
 	signal_nr = 15; \
 } while (0)
+
+/*
+ * start-stop-daemon has a private PID-file writer. Keep the identity of the
+ * inode it publishes so its failure paths never use libbb's unrelated,
+ * generic write_pidfile() bookkeeping.
+ */
+static dev_t start_stop_daemon_pidfile_dev;
+static ino_t start_stop_daemon_pidfile_ino;
+static int start_stop_daemon_pidfile_identity_valid;
 
 #ifdef OLDER_VERSION_OF_X
 /* -x,--exec EXECUTABLE
@@ -426,6 +436,24 @@ static int check_candidate(const struct pid_list *candidate)
 }
 
 
+static void start_stop_daemon_remove_pidfile(const char *path)
+{
+	int saved_error = errno;
+
+	if (wrote_pidfile) {
+		wrote_pidfile = 0;
+		if (start_stop_daemon_pidfile_identity_valid)
+			(void)bb_pidfile_unlink_if_same(
+				path, start_stop_daemon_pidfile_dev,
+				start_stop_daemon_pidfile_ino);
+	}
+	start_stop_daemon_pidfile_identity_valid = 0;
+	start_stop_daemon_pidfile_dev = 0;
+	start_stop_daemon_pidfile_ino = 0;
+	errno = saved_error;
+}
+
+
 static void start_stop_daemon_write_pidfile(const char *path)
 {
 	int fd, saved_error = 0, target_result;
@@ -440,6 +468,9 @@ static void start_stop_daemon_write_pidfile(const char *path)
 		bb_perror_msg_and_die("open pidfile");
 	}
 	wrote_pidfile = 0;
+	start_stop_daemon_pidfile_identity_valid = 0;
+	start_stop_daemon_pidfile_dev = 0;
+	start_stop_daemon_pidfile_ino = 0;
 	fd = open(path, start_stop_daemon_pidfile_open_flags(), 0644);
 	if (fd < 0)
 		bb_perror_msg_and_die("open pidfile %s", path);
@@ -453,9 +484,14 @@ static void start_stop_daemon_write_pidfile(const char *path)
 		if (target_result < 0) {
 			saved_error = errno ? errno : EPERM;
 		} else if (target_result == 0) {
-			if (ftruncate(fd, 0) != 0) {
+			if (bb_pidfile_path_is_same(path, sb.st_dev, sb.st_ino) != 0) {
+				saved_error = errno ? errno : ESTALE;
+			} else if (ftruncate(fd, 0) != 0) {
 				saved_error = errno ? errno : EIO;
 			} else {
+				start_stop_daemon_pidfile_dev = sb.st_dev;
+				start_stop_daemon_pidfile_ino = sb.st_ino;
+				start_stop_daemon_pidfile_identity_valid = 1;
 				wrote_pidfile = 1;
 				end = utoa_to_buf(getpid(), buf, sizeof(buf));
 				*end = '\n';
@@ -472,7 +508,7 @@ static void start_stop_daemon_write_pidfile(const char *path)
 		saved_error = errno ? errno : EIO;
 	if (saved_error != 0) {
 		if (wrote_pidfile)
-			remove_pidfile(path);
+			start_stop_daemon_remove_pidfile(path);
 		errno = saved_error;
 		bb_perror_msg_and_die("write pidfile %s", path);
 	}
@@ -891,13 +927,13 @@ int start_stop_daemon_main(int argc UNUSED_PARAM, char **argv)
 	if (opt & OPT_c) {
 		if (ugid.gid != (gid_t) -1 && setgid(ugid.gid) != 0) {
 			int saved_error = errno ? errno : EIO;
-			remove_pidfile(pidfile);
+			start_stop_daemon_remove_pidfile(pidfile);
 			errno = saved_error;
 			bb_perror_msg_and_die("setgid");
 		}
 		if (ugid.uid != (uid_t) -1 && setuid(ugid.uid) != 0) {
 			int saved_error = errno ? errno : EIO;
-			remove_pidfile(pidfile);
+			start_stop_daemon_remove_pidfile(pidfile);
 			errno = saved_error;
 			bb_perror_msg_and_die("setuid");
 		}
@@ -912,7 +948,7 @@ int start_stop_daemon_main(int argc UNUSED_PARAM, char **argv)
 		priority_error = start_stop_daemon_getpriority_error(
 			current_priority, errno);
 		if (priority_error != 0) {
-			remove_pidfile(pidfile);
+			start_stop_daemon_remove_pidfile(pidfile);
 			errno = priority_error;
 			bb_perror_msg_and_die("getpriority");
 		}
@@ -920,7 +956,7 @@ int start_stop_daemon_main(int argc UNUSED_PARAM, char **argv)
 		prio = current_priority + nicelevel;
 		if (setpriority(PRIO_PROCESS, 0, prio) < 0) {
 			int saved_error = errno ? errno : EIO;
-			remove_pidfile(pidfile);
+			start_stop_daemon_remove_pidfile(pidfile);
 			errno = saved_error;
 			bb_perror_msg_and_die("setpriority(%d)", prio);
 		}
@@ -929,7 +965,7 @@ int start_stop_daemon_main(int argc UNUSED_PARAM, char **argv)
 	execvp(startas, argv);
 	{
 		int saved_error = errno ? errno : EIO;
-		remove_pidfile(pidfile);
+		start_stop_daemon_remove_pidfile(pidfile);
 		errno = saved_error;
 	}
 	bb_perror_msg_and_die("can't execute '%s'", startas);

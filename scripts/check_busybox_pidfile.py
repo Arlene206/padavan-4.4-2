@@ -43,6 +43,27 @@ assert "st->st_uid != owner" in POLICY and "st->st_nlink != 1" in POLICY
 assert "test_open_flags" in TEST and "test_target_validation" in TEST
 assert "test_path_identity_cleanup" in TEST and "test_complete_write" in TEST
 assert "test_write_failure_propagation" in TEST
+
+SSDD = (BB / "debianutils/start_stop_daemon.c").read_text(encoding="utf-8")
+assert '#include "pidfile_policy.h"' in SSDD
+assert "static dev_t start_stop_daemon_pidfile_dev;" in SSDD
+assert "static ino_t start_stop_daemon_pidfile_ino;" in SSDD
+assert "static int start_stop_daemon_pidfile_identity_valid;" in SSDD
+cleanup_start = SSDD.index("static void start_stop_daemon_remove_pidfile(const char *path)")
+cleanup_end = SSDD.index("static void start_stop_daemon_write_pidfile(const char *path)", cleanup_start)
+cleanup_body = SSDD[cleanup_start:cleanup_end]
+assert "bb_pidfile_unlink_if_same(" in cleanup_body
+assert "start_stop_daemon_pidfile_dev" in cleanup_body
+assert "start_stop_daemon_pidfile_ino" in cleanup_body
+assert "start_stop_daemon_pidfile_identity_valid" in cleanup_body
+writer_start = SSDD.index("static void start_stop_daemon_write_pidfile(const char *path)")
+writer_end = SSDD.index("static FILE *start_stop_daemon_open_pidfile", writer_start)
+writer_body = SSDD[writer_start:writer_end]
+assert writer_body.index("fstat(fd, &sb)") < writer_body.index("bb_pidfile_path_is_same(path, sb.st_dev, sb.st_ino)") < writer_body.index("ftruncate(fd, 0)")
+assert writer_body.index("start_stop_daemon_pidfile_dev = sb.st_dev") < writer_body.index("wrote_pidfile = 1;")
+assert "start_stop_daemon_remove_pidfile(path)" in writer_body
+assert not any(line.strip().startswith("remove_pidfile(") for line in SSDD.splitlines())
+
 assert "if (write_pidfile(server_config.pidfile) != 0)" in DHCPD
 assert "bb_perror_msg_and_die" in DHCPD
 dhcp_pidfile_check = DHCPD.index("if (write_pidfile(server_config.pidfile) != 0)")
