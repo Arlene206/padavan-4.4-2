@@ -81,6 +81,12 @@ EOF
 chmod +x "$tmp/kill-helper"
 cat > "$tmp/bin/readlink" <<'EOF'
 #!/bin/sh
+if [ "${IAPPD_TEST_FULL_SCAN_REUSE_DURING_EXE_LOOKUP:-0}" = 1 ] &&
+   [ "$1" = "$PROC_ROOT/234/exe" ] &&
+   [ ! -e "$IAPPD_TEST_FULL_SCAN_REUSE_TRIGGERED" ]; then
+  : > "$IAPPD_TEST_FULL_SCAN_REUSE_TRIGGERED"
+  printf '%s\n' '123 (ralinkiappd) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 20' > "$PROC_ROOT/123/stat"
+fi
 if [ "${IAPPD_TEST_REUSE_DURING_EXE_LOOKUP:-0}" = 1 ] &&
    [ "$1" = "$PROC_ROOT/123/exe" ]; then
   count=0
@@ -101,7 +107,8 @@ export PATH="$tmp/bin:$PATH" STATE_DIR="$tmp/state" COMMAND_LOG="$tmp/commands" 
 export PROC_ROOT IAPPD_PROC_ROOT="$PROC_ROOT"
 IAPPD_TEST_READLINK_COUNT="$tmp/readlink-count"
 IAPPD_TEST_REUSE_TRIGGERED="$tmp/readlink-reuse-triggered"
-export IAPPD_TEST_READLINK_COUNT IAPPD_TEST_REUSE_TRIGGERED
+IAPPD_TEST_FULL_SCAN_REUSE_TRIGGERED="$tmp/full-scan-reuse-triggered"
+export IAPPD_TEST_READLINK_COUNT IAPPD_TEST_REUSE_TRIGGERED IAPPD_TEST_FULL_SCAN_REUSE_TRIGGERED
 export IAPPD_KILL_HELPER="$tmp/kill-helper"
 export MOCK_START=0 MOCK_PARTIAL_START=0 MOCK_EXIT_AFTER_LAUNCH=0 MOCK_SYSCTL=0 MOCK_IPTABLES=0 MOCK_IPTABLES_FAIL_AT=0 MOCK_IPTABLES_DELETE=0 MOCK_IPTABLES_SAVE=0 MOCK_IPTABLES_CHECK=0 MOCK_KILL=0 MOCK_REMOVE=1
 export IAPPD_PROC_MODULES="$tmp/modules" IAPPD_PROC_INTERRUPTS="$tmp/interrupts"
@@ -374,6 +381,32 @@ rc=$(capture_status run stop); status "$rc" 2
 ! grep -q "^signal " "$COMMAND_LOG" || fail "stopped with unavailable process inventory"
 IAPPD_PROC_ROOT="$PROC_ROOT"
 export IAPPD_PROC_ROOT
+
+# Recycle an earlier accepted daemon PID while a later PID's executable
+# symlink is inspected. process_state must return UNKNOWN and publish nothing.
+reset
+mark_running
+mkdir -p "$PROC_ROOT/234"
+printf '%s\n' '234 (ralinkiappd) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 24' > "$PROC_ROOT/234/stat"
+ln -s /sbin/ralinkiappd "$PROC_ROOT/234/exe"
+sed '/^case "\$1" in$/,$d' "$base/iappd.sh" > "$tmp/iappd-functions.sh" ||
+  fail "could not prepare IAPP function-only test source"
+IAPPD_TEST_FULL_SCAN_REUSE_DURING_EXE_LOOKUP=1
+export IAPPD_TEST_FULL_SCAN_REUSE_DURING_EXE_LOOKUP
+(
+  . "$tmp/iappd-functions.sh"
+  if process_state; then
+    scan_status=0
+  else
+    scan_status=$?
+  fi
+  [ "$scan_status" -eq 2 ] || exit 1
+  [ -z "$iapp_process_ids" ] || exit 2
+) || fail "full procfs scan accepted a recycled earlier PID or published a partial snapshot"
+[ -e "$IAPPD_TEST_FULL_SCAN_REUSE_TRIGGERED" ] || fail "later-PID generation-reuse injection did not run"
+grep -E ' 20$' "$PROC_ROOT/123/stat" >/dev/null || fail "replacement PID start_time was not written"
+unset IAPPD_TEST_FULL_SCAN_REUSE_DURING_EXE_LOOKUP
+echo "IAPP full procfs scan revalidates original PID generations: PASS"
 
 # A same-name process with a different executable is not the daemon.
 # Stop must not send it any signal, even though its comm field is spoofed.

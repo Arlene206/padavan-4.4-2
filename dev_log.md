@@ -1,3 +1,12 @@
+## 2026-12-08 — Revalidate Ralink IAPP PID generations after full procfs scan
+
+- `process_state()` previously appended each matching `PID:start_time` to the public `iapp_process_ids` while continuing to enumerate `/proc`. A later executable lookup could overlap reuse of an earlier PID, while an ensuing UNKNOWN return could leave a misleading partial list.
+- The scanner now accumulates private candidates, revalidates every saved generation with `iappd_process_identity` after the full listing, drops only candidates whose proc directory vanished, and returns UNKNOWN with the public list empty if an extant candidate changed or became unreadable. It publishes the complete verified list only after all candidates pass.
+- Added a deterministic readlink hook: inspecting PID 234's executable changes PID 123's start_time; a function-only lifecycle fixture requires status UNKNOWN, the trigger and replacement record, and an empty public PID list. The existing `iappd-lifecycle.yml` already runs shell syntax and the complete lifecycle test on push and pull_request.
+- Parent main: 645b73f4d2613434f3173069d8b02842b4ce359e. On that exact SHA, iperf3 lifecycle #48016875477, Process inventory #48016875407, Process fail-closed #48016875221 and AI docs #48016875211 passed. XY-C1 #48016875675 was in_progress; do not claim L3 until exact-source Build, TRX and artifact steps all pass. No local shell or firmware build is claimed.
+
+---
+
 ## 2026-12-08 — Revalidate iperf3 PID generations after full procfs scan
 
 - `iperf3_scan_once()` previously appended matching PID:start_time pairs directly to the public `IPERF3_MATCHES` while continuing to inspect later proc entries. A later executable/argv check could overlap reuse of an earlier PID, leaving a stale generation in the inventory; an UNKNOWN scan could also leave a published prefix.

@@ -278,6 +278,8 @@ iappd_process_identity() {
 # and KILL instead of using broad process-name killall matching.
 process_state() {
   local proc_root proc_listing proc_pid proc_dir proc_start proc_status
+  local proc_candidates proc_entry proc_saved_pid proc_saved_start proc_current_start
+  local proc_verified_ids
 
   iapp_process_ids=
   proc_root="${IAPPD_PROC_ROOT:-/proc}"
@@ -291,16 +293,17 @@ process_state() {
     return 2
   }
 
+  proc_candidates=
   for proc_pid in $proc_listing; do
     case "$proc_pid" in ''|0|1|0*|*[!0-9]*) continue ;; esac
     proc_dir="$proc_root/$proc_pid"
     [ -d "$proc_dir" ] || continue
 
     if proc_start=$(iappd_process_identity "$proc_pid"); then
-      if [ -n "$iapp_process_ids" ]; then
-        iapp_process_ids="$iapp_process_ids $proc_pid:$proc_start"
+      if [ -n "$proc_candidates" ]; then
+        proc_candidates="$proc_candidates $proc_pid:$proc_start"
       else
-        iapp_process_ids="$proc_pid:$proc_start"
+        proc_candidates="$proc_pid:$proc_start"
       fi
     else
       proc_status=$?
@@ -311,6 +314,39 @@ process_state() {
     fi
   done
 
+  # A later PID's executable lookup can overlap reuse of an earlier PID.
+  # Revalidate every saved generation after enumeration and do not expose a
+  # partial process list if an extant candidate no longer matches.
+  proc_verified_ids=
+  for proc_entry in $proc_candidates; do
+    case "$proc_entry" in
+      *:* )
+        proc_saved_pid=${proc_entry%%:*}
+        proc_saved_start=${proc_entry#*:}
+        ;;
+      *) return 2 ;;
+    esac
+    case "$proc_saved_pid" in ''|0|1|0*|*[!0-9]*) return 2 ;; esac
+    case "$proc_saved_start" in ''|*[!0-9]*) return 2 ;; esac
+    if proc_current_start=$(iappd_process_identity "$proc_saved_pid"); then
+      [ "$proc_current_start" = "$proc_saved_start" ] || {
+        log_iapp "process generation changed during inventory for PID $proc_saved_pid"
+        return 2
+      }
+      if [ -n "$proc_verified_ids" ]; then
+        proc_verified_ids="$proc_verified_ids $proc_saved_pid:$proc_current_start"
+      else
+        proc_verified_ids="$proc_saved_pid:$proc_current_start"
+      fi
+    else
+      proc_status=$?
+      [ -d "$proc_root/$proc_saved_pid" ] || continue
+      log_iapp "cannot revalidate process identity for PID $proc_saved_pid (status=$proc_status)"
+      return 2
+    fi
+  done
+
+  iapp_process_ids=$proc_verified_ids
   [ -n "$iapp_process_ids" ] && return 0
   return 1
 }
