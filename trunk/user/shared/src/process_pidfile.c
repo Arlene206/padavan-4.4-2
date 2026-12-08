@@ -316,6 +316,7 @@ process_pidfile_write(const char *path, const char *process_name)
 	unsigned long long start_time = 0;
 	char record[PROCESS_PIDFILE_RECORD_SIZE];
 	char temp_path[PROCESS_PIDFILE_PATH_SIZE];
+	struct stat published_status, path_status;
 	int fd, length, saved_errno;
 	size_t i;
 
@@ -362,6 +363,13 @@ process_pidfile_write(const char *path, const char *process_name)
 		errno = saved_errno;
 		return -1;
 	}
+	if (fstat(fd, &published_status) < 0) {
+		saved_errno = errno > 0 ? errno : EIO;
+		(void)close(fd);
+		(void)unlink(temp_path);
+		errno = saved_errno;
+		return -1;
+	}
 	if (close(fd) < 0) {
 		saved_errno = errno;
 		unlink(temp_path);
@@ -374,6 +382,15 @@ process_pidfile_write(const char *path, const char *process_name)
 		errno = saved_errno;
 		return -1;
 	}
+	/*
+	 * Successful rename is not enough: another actor may replace the
+	 * configured name immediately after publication. Confirm it still names
+	 * the inode whose complete record this writer just closed.
+	 */
+	if (lstat(path, &path_status) != 0)
+		return -1;
+	if (process_pidfile_fd_path_matches(&published_status, &path_status) != 0)
+		return -1;
 	return 0;
 }
 

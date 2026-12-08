@@ -2,27 +2,28 @@
 
 ## Current repository state
 
-- Live main before this checker-only correction: 4528ca9bad128811ce4b11dea27176cb703fa6f0; frozen backup backup/pre-plugin-overhaul-2026-11-14 remains immutable at 72f4f157a084f8184b9597ca5bf334b8080e5807.
-- PID-file pathname hardening is in 4528ca9bad128811ce4b11dea27176cb703fa6f0: descriptor remains open through lstat(dev/inode/type/owner/link/mode) validation, and process_pidfile_read_identity() rereads and compares PID/start-time after procfs validation before publishing the identity.
-- Exact-head d851e008 Process lifecycle #48160182985 FAILED only in scripts/check_process_lifecycle_integration.py line 981: its source contract expected the PID/start-time comparison call with no whitespace after the opening parenthesis, while the valid C source wraps the call onto a new line. This is a checker-format mismatch, not a production compile/test failure; corrected assertion accepts the normalized space.
-- Exact-head d851 XY-C1 #48160182785 had passed all pre-build checks including the storage helper scope and SQLite arguments, and Build XY-C1 was active; TRX and artifact upload were pending at last observation. No L3 claim.
-- d851 Process inventory #48160183200, AI handoff #48160183159, watchdog #48160182998, LLTD #48160183034, HTTPD #48160183020, 802.1x #48160182846, select #48160183024, UDP #48160182974, NFQUEUE #48160182872, VPN #48160182910, AP/router #48160182941, detect_link #48160183088 all PASS.
-- Exact-head 4528 watchdog #48160748451 PASS; HTTPD #48160748597 was still in progress. New PID-file reader regressions and checker assertions are committed; exact Process lifecycle workflow for 4528 had not yet started at last poll.
+- Live main before PID-file publication verification: 25b54374388b804c7b1d45b4f88675f29c42dd8e; frozen backup backup/pre-plugin-overhaul-2026-11-14 remains immutable at 72f4f157a084f8184b9597ca5bf334b8080e5807.
+- PID-file reader hardening from 4528ca9bad128811ce4b11dea27176cb703fa6f0 now checks the open descriptor against lstat(path) while the descriptor remains pinned; process_pidfile_read_identity() also rereads and compares PID/start-time after procfs generation validation before publishing the identity.
+- Checker-format correction 25b54374388b804c7b1d45b4f88675f29c42dd8e fixed d851 Process lifecycle #48160182985's whitespace-only assertion failure. Exact-head Process lifecycle #48160946637 on 25b543 was in progress after checkout at last poll.
+- 25b543 targeted Actions: AI handoff #48160946496 PASS; 802.1x #48160946566 PASS; LLTD #48160946567 PASS; MiniUPnP select #48160946515 PASS; NFQUEUE #48160946669 PASS. HTTPD #48160946499 and UDP #48160946616 were in progress. Watchdog #48160748451 on 4528 PASS.
+- Review found the writer half of the same inode-authority contract: process_pidfile_write() atomically renames the completed temp file but returns success without confirming the configured path still names the inode it just wrote. A replacement immediately after rename can make it report a PID file that is no longer present.
+- This slice captures the temp descriptor's device/inode before close and verifies the published path after rename using the same protected-file policy. Replacement objects are never removed.
 - Physical-router L4 remains NOT VERIFIED.
 
-## Active task — Verify PID-file pathname binding regressions
+## Active task — Require the newly published PID-file inode to remain at its path
 
-- Base main: 4528ca9bad128811ce4b11dea27176cb703fa6f0; resulting checkpoint: THIS COMMIT.
-- Corrected the process-lifecycle source checker to accept whitespace-normalized multiline invocation of process_pidfile_target_matches(); no product source changed in this slice.
-- Next: inspect exact-head Process lifecycle run for 4528 (and current new SHA), confirm the process_pidfile.c GNU89/ASan/UBSan regression compiles and passes, and address the next actual failure. Also inspect 4528 XY-C1 Build/TRX/artifact chain and do not report L3 unless all three pass on the same product-source SHA.
-- Physical-router L4 NOT VERIFIED.
+- Base main: 25b54374388b804c7b1d45b4f88675f29c42dd8e; resulting checkpoint: THIS COMMIT.
+- process_pidfile_write() now captures fstat(fd) before close, renames the completed record, then lstat()s the configured path and requires matching device/inode plus root ownership, single-link regular-file and non-writable metadata before returning success.
+- The source checker pins fstat-before-close-before-rename-before-lstat-before-success. The shared identity policy's focused tests already cover matching inode and replacement/unsafe file metadata.
+- Next: inspect exact-head Process lifecycle, AI handoff and XY-C1 Actions for THIS COMMIT. Fix any compile/source-test failures. XY-C1 must pass Build, TRX and artifact upload on one SHA before L3.
+- No L3/L4 claim; physical-router L4 NOT VERIFIED.
 
 ## Verification boundary
 
-- 4528ca9bad128811ce4b11dea27176cb703fa6f0: PID-file reader now pins descriptor and validates path identity; exact-head Process lifecycle umbrella run not yet seen at last poll.
-- d851e008e3a4241a27f3e772f7ecd2e447c9d96d: Process lifecycle #48160182985 failed at integration checker line 981 on formatting-only mismatch; fixed in THIS COMMIT.
-- d851 XY-C1 #48160182785 pre-build passed and Build XY-C1 was in progress; TRX/artifact pending.
-- No firmware L3 or physical-router L4 claim.
+- 25b54374388b804c7b1d45b4f88675f29c42dd8e: AI handoff #48160946496, 802.1x #48160946566, LLTD #48160946567, MiniUPnP select #48160946515 and NFQUEUE #48160946669 PASS; process lifecycle #48160946637 in progress; HTTPD #48160946499 and UDP #48160946616 in progress at last poll.
+- 4528ca9bad128811ce4b11dea27176cb703fa6f0: new reader pathname identity regression committed; process lifecycle run not triggered yet.
+- d851e008e3a4241a27f3e772f7ecd2e447c9d96d: process lifecycle source checker failed at multiline call formatting, corrected in 25b543. XY-C1 checks through step 46 passed; Build was active at last poll.
+- No L3/L4 claim.
 
 ## Current BusyBox pkill generation-fence checker correction
 

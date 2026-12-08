@@ -972,6 +972,13 @@ assert "process_pidfile.o" in shared_makefile
 assert "process_pidfile_parse_record" in pidfile_source
 assert "process_identity_validate(process_name, &snapshot.items[i])" in pidfile_source
 assert "process_inventory_scan(process_name, &snapshot)" in pidfile_source
+pidfile_write_body = c_function_body(pidfile_source, "process_pidfile_write(")
+pidfile_write_compact = " ".join(pidfile_write_body.split())
+assert "fstat(fd, &published_status)" in pidfile_write_compact
+assert "rename(temp_path, path)" in pidfile_write_compact
+assert "lstat(path, &path_status)" in pidfile_write_compact
+assert "process_pidfile_fd_path_matches(&published_status, &path_status)" in pidfile_write_compact
+assert pidfile_write_compact.index("fstat(fd, &published_status)") < pidfile_write_compact.index("close(fd)") < pidfile_write_compact.index("rename(temp_path, path)") < pidfile_write_compact.index("lstat(path, &path_status)") < pidfile_write_compact.index("return 0;")
 pidfile_read_body = c_function_body(pidfile_source, "process_pidfile_read(")
 pidfile_read_compact = " ".join(pidfile_read_body.split())
 assert "lstat(path, &path_status)" in pidfile_read_compact

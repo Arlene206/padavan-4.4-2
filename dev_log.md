@@ -1,3 +1,11 @@
+## 2026-12-08 — Confirm PID-file writer published the same inode
+
+- Parent main: 25b54374388b804c7b1d45b4f88675f29c42dd8e. The reader now rejects detached PID-file descriptors, but the writer still returned success immediately after rename(temp_path, path) without confirming the configured name still referred to the inode it had created. A racing replacement after rename could make a completed write falsely report a live authority path.
+- Capture the temp descriptor's fstat identity before close; after rename, lstat the configured path and reuse the protected-file identity policy to require the same regular root-owned, single-link, non-writable inode. Do not remove a replacement when the postcondition fails.
+- Added source-order checks requiring fstat -> close -> rename -> lstat -> success. Existing focused policy unit cases cover matching and replaced inode plus unsafe path metadata. Exact-head Actions pending; no L3/L4 claim.
+
+---
+
 ## 2026-12-08 — Normalize PID-file signal source assertion
 
 - Parent main: 4528ca9bad128811ce4b11dea27176cb703fa6f0. The d851 Process lifecycle run #48160182985 failed in the source checker after all preceding tests passed: it required a PID identity comparison invocation with no whitespace following the opening parenthesis. The C call was valid but wrapped across lines.
