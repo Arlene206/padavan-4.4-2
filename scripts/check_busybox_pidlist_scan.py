@@ -475,7 +475,8 @@ require(last_preflight < last_action < last_recheck < last_signal < last_error a
         "pkill -n must revalidate its delayed newest candidate's current filters before signaling")
 
 require("free_procps_scan(proc);" in pgrep_main and
-        "identity_error || (errno != 0" in pgrep_main,
+        "if (identity_error ||" in pgrep_main and
+        "pgrep_pid_scan_error_blocks_signal(scan_error, OPT_FIRST != 0," in pgrep_main,
         "manual early exits must close the procfs iterator and identity errors must fail even for -o")
 
 for path in ("trunk/user/busybox/busybox-1.24.x/include/pgrep_pid_policy.h",
