@@ -1,3 +1,11 @@
+## 2026-12-08 — Align the procps source contract with the exported PID reader
+
+- Base main: `58cf260b03b57e67b3e3754315378f668e85d204`; resulting commit: THIS COMMIT.
+- Exact-head BusyBox run #48057443123 passed every host C regression, including the new PID-generation classification test, then the source-contract checker failed because one pre-existing assertion still searched for the former `static int procps_read_pid_start_time()` definition. The production helper is now exported as `int FAST_FUNC` for start-stop-daemon; updated the remaining stale checker signature to match.
+- This is a checker-only correction. The same run's Process inventory #48057443400 completed PASS; XY-C1 run #48057443146 was still building at last inspection. Recheck all exact-head workflows after this commit. No MIPS/router result is claimed.
+
+---
+
 ## 2026-12-08 — Keep modern start-stop-daemon identity code outside the legacy guard
 
 - Base main: `f28412d152419f99501da8a11bdc0531bd7ac82c`; resulting commit: THIS COMMIT.

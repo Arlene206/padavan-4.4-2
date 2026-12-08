@@ -227,7 +227,7 @@ require(top_loop < top_error < top_empty and
         "scan_failed ? EXIT_FAILURE : EXIT_SUCCESS" in top_main,
         "top must not present a partial process snapshot as a successful refresh")
 
-pgrep_reader = body(PROCPS, "static int procps_read_pid_start_time(")
+pgrep_reader = body(PROCPS, "int FAST_FUNC procps_read_pid_start_time(")
 require("procps_open_with_retry" in pgrep_reader and
         "procps_read_with_retry" in pgrep_reader and
         "close_status" in pgrep_reader and
