@@ -540,8 +540,7 @@ jobs:
           stor_presence = function_body(stor, "samba_daemon_is_running(")
           ex_presence_start = services.index("samba_ex_daemon_is_running(")
           ex_presence_end = services.index(
-              "\\nstatic enum process_presence\\nsamba_ex_validate_identity(",
-              ex_presence_start,
+              "samba_ex_validate_identity(", ex_presence_start
           )
           ex_presence = services[ex_presence_start:ex_presence_end]
           sleep_fn = function_body(stor, "samba_daemon_sleep(")
