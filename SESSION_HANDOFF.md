@@ -2,13 +2,13 @@
 
 ## Current repository state
 
-- Current main before the Firefly bounded-write/CLI follow-up: `fc27ca6167fc618919c7c157fc77637498b6e0d8` (root tree `4ad92e3ca9cedbbe5ed1bcded496b9e003515873`). The earlier nested-tree mistake was repaired by `b48a6a2ba828763bc6f24cb9aaa27d728dce92b7`; all subsequent commits remain based on the restored root tree.
+- Current main immediately before this checker correction: `e021038b9b8281c49051195c0b8b4f0dbd1fb962`; this handoff is included in the resulting main commit (THIS COMMIT). The earlier nested-tree mistake was repaired by `b48a6a2ba828763bc6f24cb9aaa27d728dce92b7`; the root tree remains intact.
 - Develop on main only. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it. PR #1 remains closed/unmerged; review its unique patch for target OpenSSL/API compatibility before any port.
 - No local checkout is available in this session. SCUT watchdog comm-snapshot/execve regression passed exact-head workflow #48031202133; XL2TPD ASan/UBSan PID-file policy test and static checker passed exact-head Process run #48031709923. No local shell tests, MIPS firmware builds, target runtime or physical-router validation are claimed.
 
 ## Active task
 
-Bound Firefly startup PID-file writes on repeated EINTR and propagate stop-command signal failures; then continue from exact-source process inventory findings.
+Update the BusyBox PID-list source checker to recognize the new `pgrep_main()` guard: `identity_error || (errno != 0 && !(OPT_FIRST && matched_pid != 0))`. This prevents the generation-aware `pkill` code from being rejected by a stale substring assertion. Then continue the outstanding BusyBox `procps_scan()` per-PID error-propagation fix.
 
 Completed source slices:
 - AliyunDrive WebDAV: `c35b308288592d75de2711989f9cd02e706c9e6b`, tests through `55d6e76f88ba18c9888f1b831852658f1130bd19`.
@@ -28,6 +28,14 @@ Current Ralink IAPP slice:
 - The lifecycle regression mutates PID 123's start_time while PID 234's executable is inspected. It requires the injection marker, replacement record, UNKNOWN status and empty `iapp_process_ids`. Existing `.github/workflows/iappd-lifecycle.yml` already covers source/test shell syntax and lifecycle execution for push and pull_request.
 
 The process scanner audit has since advanced through Redsocks and into Adbyby. The most recent inventory artifact is #16149260801 for exact SHA `ebdb160c4b677f655eb9025264d8cc3d06657356`; subsequent scanner conclusions must use the artifact generated for the corresponding exact source SHA.
+
+## Current BusyBox pkill generation-fence checker correction
+
+- Base main: `e021038b9b8281c49051195c0b8b4f0dbd1fb962`; resulting checkpoint: THIS COMMIT.
+- Exact-head BusyBox run #48045162683 compiled and passed the stat-parser, interrupted-read, nullable PID-list and fuser policy C regressions. It failed only in step 11, `scripts/check_busybox_pidlist_scan.py`: line 151 searched for the obsolete literal `if (errno != 0`, while generation-aware pkill now uses `if (identity_error || (errno != 0 ...)`. This is a stale checker, not a C regression.
+- The checker now locates and asserts the full current guard and preserved errno fallback. Parent exact-head Process inventory #48045162712 and HTTPD security #48045162705 passed; USB storage #48045162732 and NVRAM #48045162806 were in progress at the last poll.
+- No local checkout/compiler is available. Exact-head Actions for this correction are pending; no L3/L4 validation is claimed.
+- Next: verify exact-head BusyBox and umbrella runs, then implement fail-closed per-PID I/O handling in BusyBox `procps_scan()` (only ENOENT/ESRCH are skippable disappearance races; zero-length cmdline remains valid).
 
 ## Completed Redsocks slice
 
@@ -98,7 +106,7 @@ The process scanner audit has since advanced through Redsocks and into Adbyby. T
 - `8eaf348849940a146ff2076ca0e95fe96d1b263e` made startup PID-file setup fail closed: open without `O_TRUNC`, validate the descriptor before truncation, and check setup/fork/write/close errors. Dedicated Firefly run #48033617983 and Process inventory #48033617935 passed. `fc27ca6167fc618919c7c157fc77637498b6e0d8` added static contracts for descriptor/truncation/fork order; Firefly workflow #48033809439 passed.
 - Review found the startup `write()` loop retries EINTR forever, and the CLI `kill_server` branch still exits 0 even when `os_signal_server(S_STOP)` fails. This follow-up bounds the writer, adds deterministic injected-write tests, propagates stop status, and adds `main.c` to both Firefly path filters.
 
-## Current Firefly bounded-write/CLI slice
+## Firefly bounded-write/CLI slice (superseded by later main commits)
 
 - `os_init()` validates its pidfile descriptor before truncating and checks setup, fork, write and close paths, but the current `write()` loop retries EINTR without a bound. A prolonged stream of caught signals can keep daemon startup stuck.
 - `main.c` ignores the Boolean result of `os_signal_server(S_STOP)` and unconditionally exits 0, masking stale/malformed pidfiles and signal failures from service-control callers.
@@ -125,9 +133,7 @@ The process scanner audit has since advanced through Redsocks and into Adbyby. T
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head Firefly Actions for the bounded PID-file writer regression, symlink-open test, startup descriptor ordering and stop-command exit-status contract; use failing job logs to repair any issue.
-2. Verify Process inventory, AI handoff docs and workflow-size checks for the same SHA; check whether a current exact-head XY-C1 Build/TRX run exists before making firmware claims.
-3. Continue from a fresh successful process-inventory artifact and one manually confirmed caller-backed lifecycle defect. Keep the backup branch frozen; no local compile, MIPS image or physical-router validation is claimed.
+1. Inspect all Actions attached to the live main SHA containing this checker correction. Confirm the BusyBox host-regression and production-source contract pass; repair any failure before advancing to BusyBox per-PID procfs error handling.
 
 ## Mandatory handoff checkpoint
 

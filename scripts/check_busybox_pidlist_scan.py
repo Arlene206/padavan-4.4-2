@@ -148,11 +148,13 @@ require("procps_pidlist_policy.c" in WORKFLOW and
 # Direct procps_scan clients must not report a partial process inventory as complete.
 pgrep = body(PGREP, "int pgrep_main(")
 pgrep_loop = pgrep.index("while ((proc = procps_scan(")
-pgrep_guard = pgrep.index("if (errno != 0", pgrep_loop)
+pgrep_guard = pgrep.index("if (identity_error || (errno != 0", pgrep_loop)
 pgrep_cleanup = pgrep.index("if (cmd_last)", pgrep_guard)
 require(pgrep_loop < pgrep_guard < pgrep_cleanup and
-        "!(OPT_FIRST && matched_pid != 0)" in pgrep[pgrep_guard:pgrep_cleanup],
-        "pgrep/pkill must surface incomplete scans but preserve intentional -o early-stop semantics")
+        "identity_error || (errno != 0 && !(OPT_FIRST && matched_pid != 0))" in
+        pgrep[pgrep_guard:pgrep_cleanup] and
+        "scan_error = errno ? errno : EIO;" in pgrep[pgrep_guard:pgrep_cleanup],
+        "pgrep/pkill must surface scan and PID-generation errors but preserve intentional -o early-stop semantics")
 require('bb_perror_msg("can\'t scan /proc")' in pgrep,
         "pgrep/pkill must report process-list read failures")
 

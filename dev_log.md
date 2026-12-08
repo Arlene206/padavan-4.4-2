@@ -1,3 +1,22 @@
+## 2026-12-08 — Update PID-list checker for generation-aware pkill
+
+- Base main: `e021038b9b8281c49051195c0b8b4f0dbd1fb962`; resulting commit: THIS COMMIT.
+- The generation-aware pkill path now correctly gates scan completion on both `identity_error` and the `errno` EOF/error discriminator, while preserving the intentional `-o` early-stop exception. Its static checker still searched for the old standalone `if (errno != 0` literal and raised ValueError before production integration checks ran.
+- Updated `check_busybox_pidlist_scan.py` to assert the current complete condition, including the errno fallback. Exact-head BusyBox run #48045162683 had all four standalone GNU89/ASan/UBSan tests pass (stat parser, interrupted I/O, nullable PID list and fuser policy) before this stale checker failed.
+- Parent Process inventory #48045162712 and HTTPD Authentication/Security #48045162705 PASS; USB storage #48045162732 and NVRAM audit #48045162806 were in progress at last poll. Exact-head Actions for THIS COMMIT pending. No local tests or L3/L4 validation claimed.
+- Next: verify exact-head checks, then fix BusyBox per-PID procfs errors in `procps_scan()`.
+
+---
+
+## 2026-12-08 — Correct proc stat generation fixtures
+
+- Base main: `c06000ab7d8da61605eaa43428589c22f4ec5191`; result: `e021038b9b8281c49051195c0b8b4f0dbd1fb962`.
+- Added the missing stat field values to the PID-generation parser fixtures so their expected values exercise field 22 (`start_time`), not the preceding `it_real_value` slot. No production parser change.
+- On exact SHA `e021038b9b8281c49051195c0b8b4f0dbd1fb962`, all standalone C regression steps passed; the integrated PID-list static checker then failed because it still expected the pre-generation-fence pgrep condition. The failure is corrected by the immediately preceding entry.
+- Process inventory #48045162712 and HTTPD security #48045162705 PASS; USB/NVRAM were pending. No local compiler or L3/L4 claim.
+
+---
+
 ## 2026-12-08 — Bound Firefly startup writes and return stop failures
 
 - Base main: `fc27ca6167fc618919c7c157fc77637498b6e0d8`.
