@@ -22807,9 +22807,6 @@ fi
 done
 
 
-oldcflags=$CFLAGS
-
-CFLAGS="$CFLAGS -lz"
 OLDLIBS=$LIBS
 
 echo "$as_me:$LINENO: checking for id3_file_open in -lid3tag" >&5
@@ -22818,7 +22815,7 @@ if test "${ac_cv_lib_id3tag_id3_file_open+set}" = set; then
   echo $ECHO_N "(cached) $ECHO_C" >&6
 else
   ac_check_lib_save_LIBS=$LIBS
-LIBS="-lid3tag  $LIBS"
+LIBS="-lid3tag -lz $LIBS"
 cat >conftest.$ac_ext <<_ACEOF
 /* confdefs.h.  */
 _ACEOF
@@ -22895,7 +22892,6 @@ if test "$STATIC_LIBS" != "no"; then
 else
   LIBS="${LIBS} -lid3tag -lz"
 fi
-CFLAGS=$oldcflags
 
 if test x$use_gdbm = xtrue; then
 

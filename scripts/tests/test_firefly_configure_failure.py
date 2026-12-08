@@ -32,6 +32,15 @@ for library, symbol, message in CHECKS:
             f"Firefly configure contract: FAIL: {library} failure is not fatal"
         )
 
+if "AC_CHECK_LIB(id3tag,id3_file_open,,[AC_MSG_ERROR([no libid3tag. Try --with-id3tag=dir])],[-lz])" not in configure_in:
+    raise SystemExit("Firefly configure contract: FAIL: zlib is not ordered after libid3tag")
+if 'CFLAGS="$CFLAGS -lz"' in configure_in or "CFLAGS=$oldcflags" in configure_in:
+    raise SystemExit("Firefly configure contract: FAIL: zlib is incorrectly passed through CFLAGS")
+if 'LIBS="-lid3tag -lz $LIBS"' not in configure:
+    raise SystemExit("Firefly configure contract: FAIL: generated link probe puts zlib after libid3tag")
+if 'CFLAGS="$CFLAGS -lz"' in configure or "CFLAGS=$oldcflags" in configure:
+    raise SystemExit("Firefly configure contract: FAIL: generated configure retains the old CFLAGS workaround")
+
     failure = f"error: {message}"
     offset = configure.find(failure)
     if offset < 0 or "(exit 1); exit 1;" not in configure[offset:offset + 500]:

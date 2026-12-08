@@ -1,3 +1,11 @@
+## 2026-12-08 — Put zlib after libid3tag in Firefly link probe
+
+- Parent main: 64140eb8fb96f2d3c26e6ffb7853e37ad92a83bc. The previous XY-C1 log shows `id3tag.h` is found but `AC_CHECK_LIB(id3tag,id3_file_open)` reports no. Source review found the probe adds `-lz` through `CFLAGS`, which puts zlib before `-lid3tag`; this order is invalid when the ID3 tag library is static and references zlib.
+- Moved zlib to the fifth `AC_CHECK_LIB` argument (`[-lz]`), which produces `-lid3tag -lz` in the generated link probe. Removed the CFLAGS workaround and mirrored the generated Autoconf script.
+- Extended the static regression to protect link order and reject CFLAGS use. No dependency has been disabled. Exact-head Actions pending.
+
+---
+
 ## 2026-12-08 — Fix remaining legacy Firefly configure exit branch
 
 - Parent main: 4aeb0f4d4d905a5ad9b968289fcdf2cf5f5cb2be. Post-commit review found the generated `configure` still had one bare `echo "...";exit` branch for the legacy vorbis probe. That probe is commented in `configure.in` but remains in the checked-in generated script (as does the disabled FLAC probe).

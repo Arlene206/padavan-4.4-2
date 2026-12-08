@@ -324,11 +324,8 @@ AC_CHECK_HEADERS(stdint.h,,)
 AC_CHECK_HEADERS(id3tag.h,, [
  AC_MSG_ERROR([id3tag.h not found... try --with-id3tag=dir])])
 
-oldcflags=$CFLAGS
-
-CFLAGS="$CFLAGS -lz"
 OLDLIBS=$LIBS
-AC_CHECK_LIB(id3tag,id3_file_open,,[AC_MSG_ERROR([no libid3tag. Try --with-id3tag=dir])])
+AC_CHECK_LIB(id3tag,id3_file_open,,[AC_MSG_ERROR([no libid3tag. Try --with-id3tag=dir])],[-lz])
 
 LIBS=$OLDLIBS
 if test "$STATIC_LIBS" != "no"; then
@@ -336,7 +333,6 @@ if test "$STATIC_LIBS" != "no"; then
 else
   LIBS="${LIBS} -lid3tag -lz"
 fi
-CFLAGS=$oldcflags
 
 if test x$use_gdbm = xtrue; then
   AC_CHECK_HEADERS(gdbm.h,, [
