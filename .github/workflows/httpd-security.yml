@@ -5746,29 +5746,47 @@ jobs:
           print("HTTPD upload exclusive-create, staged publication and per-request callback gate contracts: OK")
 
           # Storage restore executes tar as root into a scratch directory.
-          # Enforce member-path safety before tar creates parents or unlinks
-          # destinations, and fail the restore before it copies scratch data.
+          # Require member/source parent descriptors to be pinned with
+          # O_NOFOLLOW before unlink/create/link or metadata operations.
           extract_start = data_extract.index("void FAST_FUNC data_extract_all")
           extract = data_extract[extract_start:]
-          safety_check = extract.index("bb_archive_path_has_unsafe_component(file_header->name,")
-          hardlink_check = extract.index("bb_archive_path_has_unsafe_component(file_header->link_target, 0)")
-          leading_dirs = extract.index("if (archive_handle->ah_flags & ARCHIVE_CREATE_LEADING_DIRS)")
+          hardlink_parent = extract.index("bb_archive_open_parent_dir(file_header->link_target, 0,")
+          member_parent = extract.index("bb_archive_open_parent_dir(file_header->name,")
           unlink_old = extract.index("if (archive_handle->ah_flags & (ARCHIVE_UNLINK_OLD | ARCHIVE_O_TRUNC))")
-          hardlink_create = extract.index("res = link(file_header->link_target, file_header->name)")
-          assert safety_check < hardlink_check < leading_dirs < unlink_old < hardlink_create
-          assert "bb_archive_unlink_old_entry(file_header->name)" in extract
-          assert "bb_archive_unlink_old_entry" in safe_extract
+          hardlink_create = extract.index("linkat(link_parent_fd, link_leaf,")
+          hardlink_guard = extract.index("is_hardlink = S_ISREG(file_header->mode)")
+          assert hardlink_guard < hardlink_parent < member_parent < unlink_old < hardlink_create
+          assert "file_header->size == 0" in extract[hardlink_guard:hardlink_parent]
+          assert "bb_archive_unlink_old_entry_at(parent_fd, member_leaf)" in extract
+          assert "openat(parent_fd, dst_leaf, flags" in extract
+          assert "O_EXCL | O_NOFOLLOW | O_CLOEXEC" in extract
+          assert "mkdirat(parent_fd, member_leaf" in extract
+          assert "symlinkat(file_header->link_target, parent_fd, member_leaf)" in extract
+          assert "mknodat(parent_fd, member_leaf" in extract
+          assert "fchown(entry_fd, uid, gid)" in extract
+          assert "fchmod(entry_fd, file_header->mode)" in extract
+          assert "futimes(entry_fd, t)" in extract
+          assert "fchownat(parent_fd, member_leaf, uid, gid," in extract
+          assert "utimensat(parent_fd, member_leaf, t," in extract
+          assert "AT_SYMLINK_NOFOLLOW" in extract
           assert "O_TRUNC" not in extract[extract.index("case S_IFREG:"):extract.index("case S_IFDIR:")]
-          assert "test_overwrite_unlinks_symlink_without_following_target" in safe_extract_test
-          assert "test_overwrite_unlinks_hardlink_not_shared_inode" in safe_extract_test
           assert "ARCHIVE_O_TRUNC" in extract[unlink_old:hardlink_create]
-          assert "file_header->size == 0" in extract[hardlink_check - 140:hardlink_check]
-          assert 'if (!path || !path[0] || path[0] == \'/\')' in safe_extract
+          assert "bb_archive_open_parent_dir" in safe_extract
+          assert "openat(dir_fd, component" in safe_extract
+          assert "O_NOFOLLOW | O_CLOEXEC" in safe_extract
+          assert "mkdirat(dir_fd, component" in safe_extract
           assert 'strcmp(component, "..") == 0' in safe_extract
-          assert "lstat(copy, &st)" in safe_extract
-          assert "check_leaf" in safe_extract
-          assert "S_ISDIR(file_header->mode)" in extract
-          assert "!S_ISDIR(st.st_mode)" in safe_extract
+          assert "bb_archive_unlink_old_entry_at" in safe_extract
+          assert "bb_archive_path_has_unsafe_component" not in extract
+          assert "bb_archive_symlink_target_is_valid(file_header->link_target)" in extract
+          assert "bb_archive_path_is_current_directory(file_header->name)" in extract
+          assert "test_unlink_symlink_without_following_target" in safe_extract_test
+          assert "test_unlink_hardlink_without_changing_shared_inode" in safe_extract_test
+          assert "test_parent_fd_pins_directory_after_symlink_swap" in safe_extract_test
+          assert "test_parent_open_rejects_symlink_and_non_directory_components" in safe_extract_test
+          assert "test_missing_parent_directories_are_created_safely" in safe_extract_test
+          assert "test_current_directory_path_aliases" in safe_extract_test
+          assert "test_symlink_target_validation_rejects_null_and_empty_values" in safe_extract_test
           restore_start = storage_script.index("func_restore()")
           restore_end = storage_script.index(chr(10) + "func_erase()", restore_start)
           restore = storage_script[restore_start:restore_end]

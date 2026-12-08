@@ -1,3 +1,10 @@
+## 2026-12-08 — Align HTTPD archive gate with descriptor-pinned extractor
+
+- Exact-head HTTPD security run #47953667579 on parent `527c8da744cd5c40805210bfc5099854606b246b` reached the embedded Python source gate and failed with `ValueError: substring not found`: its BusyBox tar assertions still looked for the removed `bb_archive_path_has_unsafe_component`, pathname `link()` and `lstat` walk. This was a stale consumer contract, not a reported HTTPD runtime regression.
+- Updated the HTTPD workflow gate to require the new pinned member/source parent descriptors, `openat`/`unlinkat`/`linkat`/`*at` metadata operations, `O_NOFOLLOW`, and the parent-swap/missing-parent regression cases. No product source changed.
+- On the same lineage, MTD storage run #47953667500 and AI handoff #47953667422 passed after the MTD checker alignment. Exact tar #47953250629, USB storage #47953250724 and NVRAM #47953250699 passed on `0847e38`. HTTPD and AI exact-head runs for THIS commit remain to be checked; no L3/L4 claim.
+
+---
 ## 2026-12-07 — Update MTD restore contract for pinned tar paths
 
 - USB/MTD failure-injection run #47953250707 exposed a cross-module static contract still requiring the removed `bb_archive_path_has_unsafe_component` lstat helper. This is not an MTD runtime failure: all preceding MTD close, geometry, JFFS2, dump, unlock, and destructive-ioctl regressions passed; the checker failed when its archive guard assertion referenced the superseded API.

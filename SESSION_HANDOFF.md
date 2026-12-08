@@ -1,7 +1,7 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Main at the start of this continuation: `c3e28830221f21e1e5780e4defd5a5fcd4e51c30`. This continuation added two handoff-contract repairs (`5acee14` and `171a0b6`) and the USB modeswitch argument-bounds source slice (`bab63ed`); fetch live `main` for the current checkpoint before any further write.
+- Main immediately before this checkpoint: `527c8da744cd5c40805210bfc5099854606b246b`. The USB modeswitch bounds regression is L2-passing; a concurrent BusyBox tar hardening slice and MTD guard alignment are also integrated. This checkpoint updates the remaining HTTPD consumer guard; fetch live `main` before any later write because other sessions may advance it.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Do not modify it. Legacy PR #1 remains closed and unmerged.
 - Develop on `main` only. Create every blob and one complete Git tree before one commit; update the ref with `force:false` and an exact `expected_sha`. Concurrent sessions may move main, so refresh before every write.
 - This continuation used GitHub Git/Actions APIs and a local GNU89/ASan/UBSan build of the standalone USB modeswitch argument-policy regression. The full usb_modeswitch binary and MIPS firmware were not built; no physical router was tested.
@@ -36,6 +36,12 @@ Other exact-SHA checks on `8328f8a5c234a4c4da9bea37281ede54ae34821f`: workflow f
    - Exact-head USB modeswitch run #47952057676 FAILED in the workflow compile command because the YAML emitted two trailing backslashes per continuation line; ld reported `cannot find \\`. The regression C step did not execute in Actions, and its static checker was skipped. The checker also had an escaped-newline block parser defect found during review. This correction fixes both harness issues; no product-source regression is indicated by that run.
    - On the same source SHA, AI handoff #47952057729, workflow-size guard #47952057672, HTTPD #47952057717 and Process inventory #47952057866 passed. NVRAM audit #47952057853 was still in progress at the last poll.
 
+#### Concurrent P2 slice — BusyBox tar extraction parent-directory race
+
+- Production fix: `d3dc0f34807b898d3a72f677d1e29731a244aea3` replaced path-check-then-use archive extraction with component-by-component `openat(O_DIRECTORY|O_NOFOLLOW)` and descriptor-relative member creation, unlink, hardlink and metadata operations. Both the member parent and hardlink-source parent are pinned before touching entries.
+- Follow-ups: `8c2dc325c56931ded263c2e819eac3db9178c686` aligned the tar source checker; `0847e38a51b15fae4dace6fd01e7148ae04583af` fixed race-test compile warnings. Exact tar regression #47953250629 and AI docs #47953250747 passed on `0847e38`.
+- MTD restore guard follow-up `527c8da744cd5c40805210bfc5099854606b246b` now requires the descriptor-pinned API; exact MTD storage regression #47953667500 passed on that SHA. HTTPD security #47953667579 still failed in an embedded Python check because it retained the pre-refactor pathname assertions; this checkpoint replaces them with descriptor-relative contracts and race tests. Exact rerun pending.
+- On `0847e38`, USB storage #47953250724 and NVRAM transaction #47953250699 also passed. No MIPS/uClibc firmware build or physical-router L4 validation has been completed for the new tar extraction implementation.
 ### Previously completed privileged filesystem slices — do not repeat
 
 - OpenVPN CSR identity fencing: `8bc66e5ee55242374ed3ca007f79caf5c7a5c36c`.
@@ -49,16 +55,16 @@ Other exact-SHA checks on `8328f8a5c234a4c4da9bea37281ede54ae34821f`: workflow f
 
 ## Verification boundary
 
-- L1: source review completed for the PID 1 symlink, Entware staging and USB modeswitch argument-bound slices described above.
-- L2: exact-head host Actions passed for PID 1 MDEV and Process/Optware. The USB modeswitch argument test is pending a corrected exact-head harness run; its standalone GNU89/ASan/UBSan policy regression passed locally.
-- L3: XY-C1 Build, TRX verification and artifact upload passed on Entware production-source SHA `f7144ebc70a45bd3da461494f473b5eddc185d68`; no L3 build has been run for the new USB modeswitch source change.
+- L1: source review completed for PID 1 symlink publication, Entware staging, USB modeswitch argument bounds and BusyBox tar descriptor-pinned extraction.
+- L2: exact-head Actions passed for PID 1 MDEV, Process/Optware, USB modeswitch arguments (#47952606878 on `7bfbb315`), BusyBox tar extraction (#47953250629 on `0847e38`), USB storage (#47953250724), NVRAM transaction (#47953250699), MTD storage (#47953667500 on `527c8da`) and AI handoff. HTTPD source-gate correction is pending exact-head validation.
+- L3: XY-C1 Build, TRX verification and artifact upload passed on Entware production-source SHA `f7144ebc70a45bd3da461494f473b5eddc185d68`; no L3 firmware build has been run for the USB modeswitch or BusyBox tar source changes.
 - L4: physical-router behavior is NOT VERIFIED. No physical device was booted or tested in this continuation.
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and inspect the exact-head USB modeswitch argument bounds and AI handoff documentation runs triggered by the latest checkpoint commit. The prior source SHA `bab63ed4eee5d06f552f7e17f302a6eccd6cee1f` had USB workflow #47952057676 fail before test execution because the YAML used doubled shell continuation backslashes; #47952057729 AI handoff documentation, #47952057672 workflow-size guard, #47952057717 HTTPD and #47952057866 Process all passed. The current correction also replaces the static checker's escaped-newline event parser. Verify these fixes on the exact new SHA before claiming L2.
-2. If USB regression or AI handoff validation fails, inspect its exact job log and repair the specific cause. Do not repeat the source fix or rewrite unchanged documentation.
-3. Continue the roadmap on a distinct caller-backed defect, preferably in the P2 privileged storage/configuration queue. Do not repeat completed PID 1 symlink publication, Entware stage-name, OpenVPN, ZeroTier, FRP or NFS slices. Pending checks must not block independent work.
+1. Fetch live main and inspect the exact-head HTTPD security and AI handoff runs triggered by this checker update. Parent `527c8da744cd5c40805210bfc5099854606b246b` has MTD storage #47953667500 PASS and AI docs #47953667422 PASS. HTTPD #47953667579 failed because its embedded source check still searched for the removed BusyBox `bb_archive_path_has_unsafe_component` and path-based extraction sequence. On `0847e38`, BusyBox tar #47953250629, USB storage #47953250724, NVRAM #47953250699 and AI docs #47953250747 passed.
+2. If HTTPD still fails, inspect its exact job log and reconcile only remaining stale assertions. Do not revert the no-follow directory-descriptor extractor; the tar regression itself passed on its exact source SHA.
+3. Continue on a distinct caller-backed P2 storage/configuration defect. Avoid duplicate work on PID 1 symlink publication, Entware stage-name, USB modeswitch bounds, BusyBox tar parent pinning, OpenVPN, ZeroTier, FRP and NFS. Pending checks must not block independent work.
 
 ## Cross-session execution mandate
 
