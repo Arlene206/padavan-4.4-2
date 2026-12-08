@@ -1,3 +1,11 @@
+## 2026-12-07 — Make AliDDNS malformed-argv assertions branch-semantic
+
+- Parent main `f8fb3dd8e56380c0bc71b2fcce4da01bf34b3821`; this checker-only slice changes `scripts/check_aliddns_api_transport.py`. The production PID-generation fix remains `28338e5b2a183472e70513b6809c773ed7d69ad6`.
+- API transport #47962066778 passed shell/runtime/HMAC tests, including PID reuse during malformed-byte sampling, then failed only the static checker because the prior matcher hard-coded indentation in the empty-cmdline branch. The current checker removed that whitespace assumption but still relied on a fixed helper-call count.
+- Replaced the fixed count with branch-scoped semantic checks requiring same-UID/start-time revalidation before NON-MATCH return in literal-SOH, empty-cmdline, newline-containing and unterminated-argv paths. Exact API transport rerun is triggered by this checker commit.
+- XY-C1 #47961420683 completed Build, TRX and artifact upload for the exact AliDDNS production commit `28338e5`. Current firmware SHA `f8fb3dd` still awaits XY-C1 #47975681954; WAN 6rd, Process, AI, DHCPv6 IA, WAN route rollback, NVRAM audit and HTTPD exact-head Actions pass.
+
+---
 ## 2026-12-07 — Validate SIT tunnel and canonical 6rd prefix address classes
 
 - Parent main `c1667e0c2885eca6d066721ad7f7ec59ae7147c8`. Production: `trunk/user/rc/src/net_wan6.c`; test: `tests/wan6_address_policy.c`; workflow/checker: `wan6-sixrd-relay-stability.yml` and `check_wan6_sixrd_relay.py`.

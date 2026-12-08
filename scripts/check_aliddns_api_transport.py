@@ -448,11 +448,48 @@ require('aliddns_expected_uid="$(id -u 2>/dev/null)" || return 2' in keeper_pid_
         'if [ -d "$aliddns_proc_root/$aliddns_pid" ]; then' in keeper_pid_matches and
         'wc -l < "$aliddns_proc_root/$aliddns_pid/cmdline"' in keeper_pid_matches and
         'case "$aliddns_process_line_count" in' in keeper_pid_matches and
-        keeper_pid_matches.count("aliddns_keeper_nonmatch_status") == 4 and
         'aliddns_nonmatch_final_uid="$(stat -c %u' in keeper_nonmatch_status and
         'aliddns_nonmatch_final_start_time="$(aliddns_keeper_read_start_time' in keeper_nonmatch_status and
         '[ "$aliddns_nonmatch_final_start_time" = "$aliddns_nonmatch_start_time" ] || return 2' in keeper_nonmatch_status,
         "keeper identity must bind exact NUL-delimited argv and revalidate PID generation before accepting malformed bytes as a non-match")
+def require_revalidated_nonmatch(block: str, label: str) -> None:
+    revalidate = block.find(
+        'aliddns_keeper_nonmatch_status "$aliddns_pid" "$aliddns_proc_root" '
+        '"$aliddns_actual_uid" "$aliddns_start_time_before"')
+    returned = block.find("return $?", revalidate)
+    require(revalidate >= 0 and returned > revalidate,
+            f"{label} must revalidate the same PID generation before NON-MATCH")
+
+separator_start = keeper_pid_matches.index('[ -z "$aliddns_process_separator_bytes" ] || {')
+separator_end = keeper_pid_matches.index('aliddns_process_separator="$(printf', separator_start)
+require_revalidated_nonmatch(keeper_pid_matches[separator_start:separator_end],
+                             "literal SOH in argv")
+
+empty_cmdline_start = keeper_pid_matches.index('[ -n "$aliddns_process_args" ] || {')
+empty_cmdline_end = keeper_pid_matches.index(
+    "# A non-empty procfs cmdline read must retain its final NUL terminator.",
+    empty_cmdline_start)
+require_revalidated_nonmatch(keeper_pid_matches[empty_cmdline_start:empty_cmdline_end],
+                             "empty cmdline")
+
+line_count_start = keeper_pid_matches.index('case "$aliddns_process_line_count" in')
+line_count_end = keeper_pid_matches.index("\n\tesac", line_count_start)
+line_count_block = keeper_pid_matches[line_count_start:line_count_end]
+line_count_nonmatch_start = line_count_block.index("*)")
+line_count_nonmatch_end = line_count_block.index(";;", line_count_nonmatch_start)
+require_revalidated_nonmatch(
+    line_count_block[line_count_nonmatch_start:line_count_nonmatch_end],
+    "newline-containing argv")
+
+argv_start = keeper_pid_matches.index('case "$aliddns_process_args" in')
+argv_end = keeper_pid_matches.index("\n\tesac", argv_start)
+argv_block = keeper_pid_matches[argv_start:argv_end]
+truncated_start = argv_block.index("*)")
+truncated_end = argv_block.index(";;", truncated_start)
+require_revalidated_nonmatch(
+    argv_block[truncated_start:truncated_end],
+    "unterminated procfs argv")
+
 empty_cmdline_guard = keeper_pid_matches.index('[ -n "$aliddns_process_args" ] || {')
 empty_cmdline_revalidate = keeper_pid_matches.index(
     'aliddns_keeper_nonmatch_status "$aliddns_pid" "$aliddns_proc_root" "$aliddns_actual_uid" "$aliddns_start_time_before"',
