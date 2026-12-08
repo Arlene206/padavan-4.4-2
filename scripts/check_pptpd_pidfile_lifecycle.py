@@ -6,6 +6,7 @@ SRC = (ROOT / "trunk/user/poptop/pptpd-1.4.0/pptpd.c").read_text()
 HDR = (ROOT / "trunk/user/poptop/pptpd-1.4.0/pptpd_pidfile_policy.h").read_text()
 TEST = (ROOT / "trunk/user/poptop/pptpd-1.4.0/tests/pptpd_pidfile_policy_test.c").read_text()
 MANAGER = (ROOT / "trunk/user/poptop/pptpd-1.4.0/pptpmanager.c").read_text()
+BCRELAY = (ROOT / "trunk/user/poptop/pptpd-1.4.0/bcrelay.c").read_text()
 SELECT_POLICY = (ROOT / "trunk/user/poptop/pptpd-1.4.0/pptpd_select_fd_policy.h").read_text()
 SELECT_TEST = (ROOT / "trunk/user/poptop/pptpd-1.4.0/tests/pptpd_select_fd_policy_test.c").read_text()
 
@@ -86,4 +87,12 @@ assert "elseif(clientSocket!=0)" not in manager_compact
 assert "close(clientSocket);continue;" in manager_compact
 assert "FD_SETSIZE" in SELECT_POLICY
 assert "test_descriptor_zero_and_fd_set_boundaries" in SELECT_TEST
+assert '#include "pptpd_select_fd_policy.h"' in BCRELAY
+bcrelay_compact = "".join(BCRELAY.split())
+assert "FD_ZERO(&sock_set);max_nfds=0;" in bcrelay_compact
+assert "pptpd_select_add_fd(&sock_set,cur_ifsnr[i].sock_nr,&max_nfds)" in bcrelay_compact
+assert "select(max_nfds,&sock_set,(fd_set*)NULL,(fd_set*)NULL,&time_2_wait)" in bcrelay_compact
+assert "select(MAXIF,&sock_set" not in bcrelay_compact
+assert "FD_SET(cur_ifsnr[i].sock_nr,&sock_set)" not in bcrelay_compact
+assert "test_select_nfds_tracks_the_highest_descriptor" in SELECT_TEST
 print("PoPToP daemon PID-file and select descriptor safety source contract: PASS")

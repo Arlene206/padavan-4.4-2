@@ -1,3 +1,11 @@
+## 2026-12-08 — Fix bcrelay select nfds and guard descriptors
+
+- Parent main: d682d125824ce5bf2b2800f16d7fd6bb015ef1f8. `bcrelay.c` passed `MAXIF` (255, interface count) to `select()` as `nfds`, although POSIX requires the highest monitored descriptor + 1. Valid socket descriptors >=255 were silently ignored; descriptors >=FD_SETSIZE could overrun fd_set through FD_SET.
+- Added `pptpd_select_add_fd()` to validate descriptors before FD_SET and track `max_nfds=max(fd+1)`. bcrelay rebuilds this value each loop; zero active sockets use `select(0,...,timeout)` to preserve periodic rediscovery.
+- Added GNU89/ASan/UBSan tests for fd 0, max-nfds tracking and FD_SETSIZE rejection; extended source checker, Makefile dependencies and workflow filters. Exact-head Actions pending; no L3/L4 claim.
+
+---
+
 ## 2026-12-08 — Service manager signals during the initial PPTP packet wait
 
 - Parent main: 8ca288c56cdec547c9dbce08900ae63bc3116f1e. The client handshake retry path waited only on the new client socket. Because the manager's SIGCHLD and SIGTERM handlers write to a signal pipe, an EINTR retry could ignore an already-queued SIGTERM until the slow-client deadline; the previous code could also drop the client on EINTR.

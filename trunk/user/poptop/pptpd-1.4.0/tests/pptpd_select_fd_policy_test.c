@@ -15,6 +15,27 @@ test_descriptor_zero_and_fd_set_boundaries(void)
 }
 
 static void
+test_select_nfds_tracks_the_highest_descriptor(void)
+{
+        fd_set read_set;
+        int max_nfds = 0;
+
+        FD_ZERO(&read_set);
+        assert(pptpd_select_add_fd(&read_set, 0, &max_nfds) == 0);
+        assert(max_nfds == 1 && FD_ISSET(0, &read_set));
+        assert(pptpd_select_add_fd(&read_set, 8, &max_nfds) == 0);
+        assert(max_nfds == 9 && FD_ISSET(8, &read_set));
+        assert(pptpd_select_add_fd(&read_set, 3, &max_nfds) == 0);
+        assert(max_nfds == 9 && FD_ISSET(3, &read_set));
+
+        errno = 0;
+        assert(pptpd_select_add_fd(&read_set, FD_SETSIZE, &max_nfds) == -1);
+        assert(errno == EINVAL);
+        assert(max_nfds == 9);
+        assert(FD_ISSET(8, &read_set));
+}
+
+static void
 test_read_set_is_rebuilt_for_each_select_attempt(void)
 {
         fd_set read_set;
@@ -85,6 +106,7 @@ int
 main(void)
 {
         test_descriptor_zero_and_fd_set_boundaries();
+        test_select_nfds_tracks_the_highest_descriptor();
         test_read_set_is_rebuilt_for_each_select_attempt();
         test_client_timeout_preserves_deadline_across_interruptions();
         puts("PoPToP select descriptor and timeout policy regression: PASS");

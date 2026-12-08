@@ -102,6 +102,7 @@
 #include "defaults.h"
 #include "our_syslog.h"
 #include "our_getopt.h"
+#include "pptpd_select_fd_policy.h"
 
 //#define VERSION "1.0"
 
@@ -425,7 +426,7 @@ int main(int argc, char **argv) {
 static void mainloop(int argc, char **argv)
 {
   socklen_t salen = sizeof(struct sockaddr_ll);
-  int i, s, rcg, j, no_discifs_cntr, ifs_change;
+  int i, s, rcg, j, no_discifs_cntr, ifs_change, max_nfds;
   int logstr_cntr;
   struct iflist *iflist = NULL;         // Initialised after the 1st packet
   struct sockaddr_ll sa;
@@ -486,10 +487,17 @@ static void mainloop(int argc, char **argv)
      * Check all (interface) sockets for incoming packets
      */
     FD_ZERO(&sock_set);
+    max_nfds = 0;
     for (i=0; iflist[i].index; ++i)
     {
       if (cur_ifsnr[i].sock_nr >= 0) {
-        FD_SET(cur_ifsnr[i].sock_nr, &sock_set);
+        if (pptpd_select_add_fd(&sock_set,
+                                cur_ifsnr[i].sock_nr, &max_nfds) != 0) {
+          syslog(LOG_ERR,
+                 "mainloop: socket descriptor %d exceeds select fd_set capacity %d",
+                 cur_ifsnr[i].sock_nr, FD_SETSIZE);
+          exit(1);
+        }
       }
     }
 
@@ -500,7 +508,7 @@ static void mainloop(int argc, char **argv)
     time_2_wait.tv_usec = 0L;
 
     /* select on sockets */
-    rcg = select(MAXIF, &sock_set, (fd_set *) NULL,(fd_set *) NULL, &time_2_wait);
+    rcg = select(max_nfds, &sock_set, (fd_set *) NULL,(fd_set *) NULL, &time_2_wait);
 
     if (rcg < 0)
     {

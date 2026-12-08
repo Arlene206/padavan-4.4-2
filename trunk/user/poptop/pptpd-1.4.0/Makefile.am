@@ -51,7 +51,7 @@ pptpd_LDADD = $(XTRALIBS_MGR)
 
 pptpctrl_LDADD = $(XTRALIBS_CTRL)
 
-bcrelay_SOURCES = bcrelay.c defaults.h our_syslog.h our_getopt.h
+bcrelay_SOURCES = bcrelay.c defaults.h our_syslog.h our_getopt.h pptpd_select_fd_policy.h
 
 subdirs = plugins
 
@@ -78,7 +78,7 @@ rpm:
 ##CLEANFILES = 
 
 ## DO NOT ADD BELOW THIS POINT, DEPS ARE AUTOMATICALLY ADDED
-bcrelay.o: bcrelay.c config.h defaults.h our_syslog.h our_getopt.h
+bcrelay.o: bcrelay.c config.h defaults.h our_syslog.h our_getopt.h pptpd_select_fd_policy.h
 
 compat.o: compat.c config.h compat.h our_syslog.h inststr.h
 

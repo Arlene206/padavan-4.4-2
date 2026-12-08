@@ -13,6 +13,21 @@ pptpd_select_fd_is_safe(int fd)
         return fd >= 0 && fd < FD_SETSIZE;
 }
 
+/* Add one descriptor and maintain select()'s nfds argument (max fd + 1). */
+static inline int
+pptpd_select_add_fd(fd_set *read_set, int fd, int *max_nfds)
+{
+        if (read_set == NULL || max_nfds == NULL || *max_nfds < 0 ||
+            !pptpd_select_fd_is_safe(fd)) {
+                errno = EINVAL;
+                return -1;
+        }
+        FD_SET(fd, read_set);
+        if (fd >= *max_nfds)
+                *max_nfds = fd + 1;
+        return 0;
+}
+
 /*
  * select() may modify descriptor sets even when interrupted. Call this helper
  * immediately before every attempt so retries never reuse a stale bitmap.

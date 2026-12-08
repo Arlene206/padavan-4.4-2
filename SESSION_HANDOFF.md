@@ -2,24 +2,25 @@
 
 ## Current repository state
 
-- Live `main` before the PoPToP signal-aware client-wait follow-up: `8ca288c56cdec547c9dbce08900ae63bc3116f1e`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains immutable at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- PoPToP exact `bcc6e18` checks passed: control signal descriptor run `#48165602914`, PID-file/select run `#48165602811`, Process inventory run `#48165602973`, and AI handoff docs `#48165602963`. Its XY-C1 build was in progress at that time; newer source changes require fresh same-SHA validation.
-- Review of the per-client first-packet wait found that retrying EINTR without monitoring the signal pipe would delay SIGTERM handling until the slow-client deadline. The manager routes both SIGCHLD and SIGTERM through the signal pipe; waiting only on the client socket ignores the queued shutdown request.
-- This follow-up watches both the accepted client and signal pipe while preserving the original timeout. SIGCHLD is reaped with `sigchld_responder()` and the wait resumes; SIGTERM closes the accepted socket and exits the manager path immediately. EINTR from select or MSG_PEEK retries against the same deadline.
+- Live `main` before the bcrelay select fix: `d682d125824ce5bf2b2800f16d7fd6bb015ef1f8`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains immutable at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- PoPToP manager now rebuilds select sets after EINTR, retains the original slow-client deadline, and monitors SIGCHLD/SIGTERM during the initial client handshake. Exact `d682d12` PoPToP PID-file/select run `#48166918506` was in progress at last poll.
+- The bcrelay audit found a separate select bug: `MAXIF` is the interface count (255), but POSIX `select(nfds, ...)` expects highest descriptor + 1. Using `select(MAXIF)` silently ignores valid interface socket descriptors >=255; `FD_SET` also had no guard against descriptors >=FD_SETSIZE.
+- This slice adds `pptpd_select_add_fd()`, which validates before FD_SET and tracks nfds, calculates bcrelay's max_nfds from actual socket descriptors, and adds GNU89/ASan/UBSan regression and source-contract coverage. Makefile dependencies and workflow path filters are updated.
+- Exact XY-C1 run `#48166918269` on production-source SHA `d682d12` was in progress at last poll; Build/TRX/artifact not yet confirmed. This new bcrelay source change requires a fresh same-SHA validation.
+- Process lifecycle `#48165030059` on `edb597c` PASS; PopTop select baseline `#48165602914` and PID-file/select baseline `#48165602811` on `bcc6e18` PASS.
 - Physical-router L4 remains NOT VERIFIED.
 
-## Active task — Handle manager signals during the initial client packet wait
+## Active task — Bound bcrelay descriptors and calculate select nfds correctly
 
-- Parent main: `8ca288c56cdec547c9dbce08900ae63bc3116f1e`; this commit changes the manager, the existing policy helper parameter names, checker, and handoff records.
-- The client readiness set now includes both client and signal descriptors. The wait services SIGCHLD without losing the connection and honors SIGTERM immediately; the original deadline is not restarted.
-- The header-peek recv retries EINTR without consuming bytes.
-- Next: inspect exact-head PoPToP regression workflows and XY-C1 for this SHA. Confirm the client signal-wait and deadline policy test steps PASS. Require same-SHA Build/TRX/artifact PASS before L3.
+- Parent main: `d682d125824ce5bf2b2800f16d7fd6bb015ef1f8`; this slice modifies bcrelay, shared select policy/test, package Makefile, PoPToP workflow path filters, source checker and handoff records.
+- `max_nfds` is rebuilt from zero each loop; every active interface socket is added through `pptpd_select_add_fd()`, which rejects invalid/high descriptors and sets `max_nfds = max(max_nfds, fd + 1)`. With no active interfaces, `select(0, ..., timeout)` preserves periodic interface rediscovery.
+- Next: inspect exact-head PoPToP tests/source contract and XY-C1 validation. Continue independent work while pending; no L3 without same-SHA Build/TRX/artifact PASS.
 
 ## Verification boundary
 
-- `bcc6e18` PoPToP control and PID-file/select tests passed; Process inventory and AI handoff checks passed.
-- This signal-aware client-wait change is pending exact-head validation.
-- XY-C1 for the newer production-source SHA is pending; no L3/L4 claim.
+- `d682d12` PoPToP PID-file/select workflow `#48166918506`, process inventory `#48166918389`, and XY-C1 `#48166918269` were in progress at last poll.
+- This bcrelay descriptor/nfds fix is not yet validated by exact-head Actions.
+- No firmware L3 or hardware L4 validation claim.
 
 ## Current BusyBox pkill generation-fence checker correction
 
@@ -251,6 +252,6 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 Recover once, then continue the same authorized engineering task across conversations. Use one atomic main commit per logical slice: create all blobs, one complete tree and one commit, then update main with a non-forced expected-SHA compare-and-swap. Inspect exact-head Actions, continue independent tasks while checks are pending, and finish a safe slice before context exhaustion. Before context exhaustion, leave an accurate first action and verification record. Do not ask the user what to do next.
 ## Exact first action for the next GPT
 
-1. Refresh `refs/heads/main` and inspect exact-head PoPToP control-signal and PID-file/select workflows. Verify tests cover SIGCHLD handling, SIGTERM responsiveness and fixed-deadline behavior.
-2. Inspect exact-head XY-C1 Build, TRX verification and artifact upload; L3 only if all pass on this same SHA.
-3. Continue the next independent source-backed defect. Keep the frozen backup untouched, use one atomic tree/commit per task and non-forced `expected_sha` updates. Physical-router L4 remains NOT VERIFIED.
+1. Refresh `refs/heads/main`; check exact PoPToP PID-file/select and control-signal workflows for this commit. Require the expanded select-policy C test and static bcrelay contract to PASS.
+2. Check XY-C1 Build, TRX verification and artifact upload on this exact production-source SHA. No L3 without all three PASS.
+3. Continue the next source-backed issue without repeating completed audits. Preserve the frozen backup; use a complete tree/commit and non-forced expected_sha updates. Physical-router L4 remains NOT VERIFIED.
