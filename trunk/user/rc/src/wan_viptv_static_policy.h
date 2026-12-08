@@ -2,7 +2,34 @@
 #define WAN_VIPTV_STATIC_POLICY_H
 
 #include <errno.h>
+#include <string.h>
+
+#include "dhcp_lease_policy.h"
+#include "wan_ipv4_endpoint_policy.h"
 #include "route_status_policy.h"
+
+/* Static IPTV endpoints must be canonical unicast literals, never inet_aton
+ * shorthand/octal/hex aliases. A zero/empty gateway is the no-route sentinel. */
+static inline int
+wan_viptv_static_address_is_valid(const char *address, const char *netmask)
+{
+	return wan_ipv4_literal_is_usable_unicast(address) &&
+	       dhcp_lease_netmask_is_valid(netmask);
+}
+
+static inline int
+wan_viptv_static_gateway_is_valid_or_empty(const char *gateway)
+{
+	return !gateway || !gateway[0] || strcmp(gateway, "0.0.0.0") == 0 ||
+	       wan_ipv4_literal_is_usable_unicast(gateway);
+}
+
+static inline int
+wan_viptv_static_gateway_is_present(const char *gateway)
+{
+	return wan_ipv4_literal_is_usable_unicast(gateway);
+}
+
 
 struct wan_viptv_static_ops {
 	int (*configure_address)(void *context);

@@ -91,6 +91,36 @@ static const struct wan_viptv_static_ops fake_ops = {
 };
 
 static void
+test_viptv_static_ipv4_inputs_are_canonical_and_gateway_optional(void)
+{
+	assert(wan_viptv_static_address_is_valid("192.168.1.2", "255.255.255.0"));
+	assert(wan_viptv_static_address_is_valid("10.0.0.2", "255.255.255.0"));
+	assert(wan_viptv_static_address_is_valid("169.254.1.2", "255.255.0.0"));
+	assert(!wan_viptv_static_address_is_valid("192.168.1", "255.255.255.0"));
+	assert(!wan_viptv_static_address_is_valid("0x7f000001", "255.255.255.0"));
+	assert(!wan_viptv_static_address_is_valid("127.0.0.1", "255.255.255.0"));
+	assert(!wan_viptv_static_address_is_valid("224.0.0.1", "255.255.255.0"));
+	assert(!wan_viptv_static_address_is_valid("192.168.1.2", "255.255.255"));
+
+	assert(wan_viptv_static_gateway_is_valid_or_empty(NULL));
+	assert(wan_viptv_static_gateway_is_valid_or_empty(""));
+	assert(wan_viptv_static_gateway_is_valid_or_empty("0.0.0.0"));
+	assert(wan_viptv_static_gateway_is_valid_or_empty("192.168.1.1"));
+	assert(wan_viptv_static_gateway_is_valid_or_empty("169.254.1.1"));
+	assert(!wan_viptv_static_gateway_is_valid_or_empty("127.1"));
+	assert(!wan_viptv_static_gateway_is_valid_or_empty("0x7f000001"));
+	assert(!wan_viptv_static_gateway_is_valid_or_empty("010.0.0.1"));
+	assert(!wan_viptv_static_gateway_is_valid_or_empty("224.0.0.1"));
+	assert(!wan_viptv_static_gateway_is_valid_or_empty("240.0.0.1"));
+
+	assert(!wan_viptv_static_gateway_is_present(NULL));
+	assert(!wan_viptv_static_gateway_is_present(""));
+	assert(!wan_viptv_static_gateway_is_present("0.0.0.0"));
+	assert(wan_viptv_static_gateway_is_present("192.168.1.1"));
+	assert(!wan_viptv_static_gateway_is_present("127.1"));
+}
+
+static void
 test_address_failure_does_not_publish_or_start_services(void)
 {
 	struct fake_start fake;
@@ -553,6 +583,7 @@ test_dynamic_start_rejects_incomplete_callbacks(void)
 int
 main(void)
 {
+	test_viptv_static_ipv4_inputs_are_canonical_and_gateway_optional();
 	test_address_failure_does_not_publish_or_start_services();
 	test_snapshot_failure_clears_address_and_skips_routes_and_multicast();
 	test_snapshot_failure_preserves_primary_error_when_address_clear_fails();

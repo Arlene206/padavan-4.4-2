@@ -48,7 +48,28 @@ def main() -> None:
     assert "first_octet<224U" in "".join(IPV4_POLICY.split())
     assert "inet_pton(AF_INET,text,&address)==1" in "".join(IPV4_POLICY.split())
     assert "refusing non-unicast or non-literal MAN gateway" in gateway
-    print("Static MAN gateway rejects non-unicast and legacy aliases before route creation: PASS")
+    viptv_policy = (ROOT / "trunk/user/rc/src/wan_viptv_static_policy.h").read_text()
+    viptv_test = (ROOT / "trunk/user/rc/src/tests/wan_viptv_static_policy.c").read_text()
+    require_static = (
+        "wan_viptv_static_address_is_valid(viptv_addr_setting," in SOURCE and
+        "wan_viptv_static_gateway_is_valid_or_empty(viptv_gate_setting)" in SOURCE and
+        "wan_viptv_static_gateway_is_present(viptv_gate)" in SOURCE and
+        "wan_viptv_static_gateway_is_present(context->gateway)" in SOURCE and
+        "wan_viptv_static_address_is_valid(context->ipaddr, context->netmask)" in SOURCE and
+        "wan_viptv_static_gateway_is_present(context->gateway)" in SOURCE
+    )
+    assert require_static, "static IPTV must validate address/netmask and optional gateway before publication and route add"
+    assert "inet_pton(AF_INET, text, &address) == 1" in viptv_policy
+    assert 'strcmp(gateway, "0.0.0.0") == 0' in viptv_policy
+    for case in (
+        'wan_viptv_static_address_is_valid("192.168.1", "255.255.255.0")',
+        'wan_viptv_static_address_is_valid("127.0.0.1", "255.255.255.0")',
+        'wan_viptv_static_gateway_is_valid_or_empty("127.1")',
+        'wan_viptv_static_gateway_is_valid_or_empty("0x7f000001")',
+        'wan_viptv_static_gateway_is_valid_or_empty("0.0.0.0")',
+    ):
+        assert case in viptv_test, "static IPTV IPv4 regression missing: " + case
+    print("Static MAN and IPTV gateways reject non-unicast and legacy aliases before route creation: PASS")
 
 
 if __name__ == "__main__":

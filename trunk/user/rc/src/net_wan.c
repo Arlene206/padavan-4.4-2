@@ -2999,7 +2999,8 @@ wan_viptv_static_configure_address(void *opaque)
 	struct wan_viptv_static_start_context *context =
 		(struct wan_viptv_static_start_context *)opaque;
 
-	if (!context || !context->ifname || !context->ipaddr || !context->netmask)
+	if (!context || !context->ifname ||
+	    !wan_viptv_static_address_is_valid(context->ipaddr, context->netmask))
 		return EINVAL;
 	return ifconfig(context->ifname, IFUP, context->ipaddr, context->netmask);
 }
@@ -3014,11 +3015,13 @@ wan_viptv_static_publish_snapshot(void *opaque)
 		(struct wan_viptv_static_start_context *)opaque;
 	const char *values[3];
 
-	if (!context || !context->ipaddr || !context->netmask)
+	if (!context ||
+	    !wan_viptv_static_address_is_valid(context->ipaddr, context->netmask) ||
+	    !wan_viptv_static_gateway_is_valid_or_empty(context->gateway))
 		return EINVAL;
 	values[0] = context->ipaddr;
 	values[1] = context->netmask;
-	values[2] = (context->gateway && is_valid_ipv4(context->gateway)) ?
+	values[2] = wan_viptv_static_gateway_is_present(context->gateway) ?
 		context->gateway : "";
 
 	return wan_dhcp_nvram_publish_values(names, values, 3);
@@ -3047,6 +3050,9 @@ wan_viptv_static_add_default_route(void *opaque)
 	struct wan_viptv_static_start_context *context =
 		(struct wan_viptv_static_start_context *)opaque;
 
+	if (!context || !context->ifname ||
+	    !wan_viptv_static_gateway_is_present(context->gateway))
+		return EINVAL;
 	return route_add(context->ifname, 10, "0.0.0.0",
 			 context->gateway, "0.0.0.0");
 }
@@ -3243,9 +3249,11 @@ launch_viptv_wan(void)
 				   "cannot read static IPTV address/netmask (status=%d)", ret);
 			return ret;
 		}
-		if (!is_valid_ipv4(viptv_addr_setting) ||
-		    !is_valid_ipv4(viptv_mask_setting)) {
-			logmessage(LOGNAME, "rejecting invalid static IPTV address or netmask");
+		if (!wan_viptv_static_address_is_valid(viptv_addr_setting,
+						       viptv_mask_setting) ||
+		    !wan_viptv_static_gateway_is_valid_or_empty(viptv_gate_setting)) {
+			logmessage(LOGNAME,
+				   "rejecting non-unicast or non-literal static IPTV address, netmask or gateway");
 			return EINVAL;
 		}
 		strcpy(viptv_addr, viptv_addr_setting);
@@ -3259,7 +3267,7 @@ launch_viptv_wan(void)
 				   "cannot read static IPTV gateway (status=%d)", ret);
 			return ret;
 		}
-		if (is_valid_ipv4(viptv_gate_setting))
+		if (wan_viptv_static_gateway_is_present(viptv_gate_setting))
 			strcpy(viptv_gate, viptv_gate_setting);
 	}
 
@@ -3360,7 +3368,7 @@ launch_viptv_wan(void)
 		context.ipaddr = viptv_addr;
 		context.netmask = viptv_mask;
 		context.gateway = viptv_gate;
-		ret = wan_viptv_static_start(is_valid_ipv4(viptv_gate),
+		ret = wan_viptv_static_start(wan_viptv_static_gateway_is_present(viptv_gate),
 					     &wan_viptv_static_start_ops, &context);
 		if (ret != 0)
 			logmessage(LOGNAME, "static IPTV startup incomplete on %s (error=%d)",

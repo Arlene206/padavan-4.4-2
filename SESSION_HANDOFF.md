@@ -21,9 +21,9 @@
 - XY-C1 #47996995577 completed host validation, but Build XY-C1, TRX verification and artifact upload were SKIPPED by the firmware-input detector. Therefore L3 for production baseline `cbb7998...` remains NOT VERIFIED. No physical-router test was performed; L4 remains NOT VERIFIED.
 
 ### First actions for the next session
-1. Check exact-main Actions for the latest source slice after commit `ba62b54d864cfd72a08b55f04803e7503534d3d0`: WAN route status, WAN DHCP callback, LAN deconfig, manual LAN resolver-route, and XY-C1 firmware validation.
-2. WAN DHCP #47999049428 on `ba62b54...` failed in `check_lan_dhcp_deconfig.py:186` because an earlier assertion still expected permissive `is_valid_ipv4(snapshot.static_gateway)`; the production route add and resolver fallback now correctly use `dhcp_lease_ipv4_gateway_is_valid()`. This commit updates that stale assertion. The DHCP lease and LAN callback C regressions passed before the checker failed. Manual LAN resolver-route #47999049408 PASS.
-3. Check whether the real firmware cross-build and TRX/artifact gates complete on the current source SHA. Physical-router L4 remains NOT VERIFIED.
+1. Check exact-main Actions for the static IPTV IPv4 validation slice: WAN route operation status regression, WAN DHCP callback stability, and XY-C1 firmware validation.
+2. Previous strict LAN/WAN DNS slice: WAN route status #47999049353 PASS on source SHA `ba62b54...`; WAN DHCP callback #47999256657 PASS on checker-corrected SHA `07efc606...`; manual LAN resolver #47999049408 PASS on `ba62b54...`. XY-C1 #47999049676 on `ba62b54...` had passed firmware-input detection and was still building; TRX/artifact pending.
+3. Current IPTV work rejects legacy inet_aton aliases and unusable static addresses/gateways, while treating empty/0.0.0.0 as an intentional no-gateway sentinel. After exact-SHA CI, continue another caller-backed IPv4 input audit only if a distinct defect is confirmed. Physical-router L4 remains NOT VERIFIED.
 
 ## Current repository state
 - Main HEAD at this handoff: `cbb7998b6ed813772e51cc1fc1732225baf9a2af`.

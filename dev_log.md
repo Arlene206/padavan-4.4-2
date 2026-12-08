@@ -1,3 +1,12 @@
+## 2026-12-08 — Harden static IPTV IPv4 endpoint validation
+
+- Base main: `07efc606dc95fc15782454c608b39aa69148c2f5`; strict WAN/LAN resolver and gateway work is in `ba62b54d864cfd72a08b55f04803e7503534d3d0`, with stale deconfig-checker repair `07efc606dc95fc15782454c608b39aa69148c2f5`.
+- Found a separate static IPTV path that still accepted `inet_aton()` shorthand/octal/hex aliases for its interface address, netmask and gateway, and treated `0.0.0.0` as a present gateway, potentially installing a meaningless default route.
+- Added canonical usable-unicast address validation and contiguous netmask validation; optional gateway accepts only empty/NULL, canonical `0.0.0.0` sentinel, or usable unicast. Address publication, gateway snapshot, and the route callback all defend the same policy; a malformed non-empty gateway now fails before interface/NVRAM/route side effects.
+- Added GNU89 regression coverage for private/link-local positives; abbreviated/octal/hex, loopback, multicast, invalid netmask negatives; and empty/zero gateway semantics. Extended `check_wan_manual_gateway.py` to guard the production call sites and test cases. Exact-SHA Actions pending; no local compiler available.
+
+---
+
 ## 2026-12-08 — Align LAN deconfig source contract with strict gateway policy
 
 - Base main: `ba62b54d864cfd72a08b55f04803e7503534d3d0`; LAN/WAN DNS strict-literal source change is `ba62b54d864cfd72a08b55f04803e7503534d3d0`.
