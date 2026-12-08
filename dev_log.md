@@ -1,3 +1,12 @@
+## 2026-12-08 — Drop the unsupported target flag for SQLite
+
+- Parent main: 7568d8a1e0f3aecc63f0090207a60ca213d399ae. Its exact-head XY-C1 run is the first to get beyond the libav linker failure, but it stopped while configuring SQLite 3.49.2: the bundled configure reported `Error: Unknown option --target`.
+- The generic package rules add `--target`, `--host` and `--build` to every package. SQLite's configure accepted the host/build values but not the unused target value. Remove only `--target=%` from SQLite's inherited CONFIGURE_ARGS, preserving the other cross-compilation flags and package-specific options.
+- Add a GNU make behavior regression, register it as a firmware-validation checker, and run it before XY-C1 build; include SQLite Makefile and the regression in XY-C1 path filters to guarantee target validation.
+- Exact-head SQLite test and firmware build pending; no L3/L4 claim.
+
+---
+
 ## 2026-12-08 — Match pkill bounded-reader callback contract
 
 - Parent main: a28afd41cfb0e1c72306723beee3823d20ea1a09. Exact-head BusyBox regression #48152293275 failed at the new pgrep host-test compile because the scripted callback accepted a context argument while the policy callback type did not.

@@ -29,6 +29,8 @@ on:
       - "trunk/user/poptop/**"
       - "trunk/user/firefly/**"
       - "trunk/libs/libav/**"
+      - "trunk/libs/libsqlite/Makefile"
+      - "scripts/tests/test_libsqlite_configure_args.py"
       - "scripts/check_poptop_control_select.py"
       - ".github/workflows/poptop-control-select.yml"
       - "trunk/user/redsocks/**"
@@ -1389,6 +1391,8 @@ jobs:
           )
           print("Bulk storage eject stages deepest mountpoints before parent unmounts: PASS")
           PY
+      - name: Verify SQLite cross-configure arguments
+        run: python3 scripts/tests/test_libsqlite_configure_args.py
       - name: Test XY-C1 firmware input detector
         run: python3 scripts/tests/test_xy_c1_firmware_inputs.py
       - name: Verify atomic musl sys/queue.h installation

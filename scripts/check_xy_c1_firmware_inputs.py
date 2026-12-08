@@ -19,6 +19,7 @@ FIRMWARE_VALIDATION_CHECKERS = {
     "scripts/check_firmware_update_notification.py",
     "scripts/check_modem_wan_start_status.py",
     "scripts/tests/test_xy_c1_firmware_inputs.py",
+    "scripts/tests/test_libsqlite_configure_args.py",
 }
 DOCUMENTATION_FILES = {
     "AI_BOOTSTRAP_PROMPT.md",

@@ -2,25 +2,24 @@
 
 ## Current repository state
 
-- Main parent for this pkill callback-context correction: a28afd41cfb0e1c72306723beee3823d20ea1a09. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains immutable.
-- The libav package-local linker-driver fix (9cb35f6) and Firefly PID-path replacement fence (e40e7205) are in this ancestry. On e40, Firefly host #48151502616, Process inventory #48151502523, AI handoff #48151502617 and NVRAM #48151502636 passed; XY-C1 #48151502845 was still compiling the target when last inspected.
-- Bounded pkill snapshot reader introduced in 98336407. Exact-head BusyBox run #48152127589 exposed an undefined BusyBox-only test macro; follow-up a28afd4 removed it, and exact-head run #48152293275 then exposed a callback-arity mismatch. This correction makes the policy callback context-aware and adapts production `procps_read_with_retry`.
+- Main parent for this SQLite cross-configure correction: 7568d8a1e0f3aecc63f0090207a60ca213d399ae. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains immutable.
+- Libav package-local linker-driver fix (9cb35f6) and Firefly PID-path replacement fence (e40e7205) are in this ancestry. Their source host regressions passed. The exact XY-C1 run #48151502845 for e40 reached libav and several other packages, then failed in SQLite configure with `Error: Unknown option --target`; TRX and artifact steps were skipped.
+- The bounded pkill snapshot reader has been fixed through callback contract corrections in 7568d8a1; exact-head Actions for that SHA were still running at last poll.
 - Physical-router L4 remains NOT VERIFIED.
 
-## Active task — Complete bounded pkill procfs snapshot validation
+## Active task — Correct SQLite target-configure arguments
 
-- Base main: a28afd41cfb0e1c72306723beee3823d20ea1a09; resulting checkpoint: THIS COMMIT.
-- `pgrep_read_procfs_file()` now delegates to a bounded record reader that accumulates short reads and checks a one-byte overflow probe. Oversized `/proc/PID/cmdline` snapshots fail closed with `EOVERFLOW`, preventing truncated prefixes from satisfying `pkill -f -x`.
-- The standalone host test passes scripted callback state for fragmented reads, exact-capacity EOF, over-capacity data and injected I/O errors. Production adapts the existing three-argument `procps_read_with_retry` callback to the policy's context-aware interface.
-- Next: inspect the exact-head BusyBox procps run for THIS COMMIT. It must compile and execute the GNU89/ASan/UBSan bounded-reader regression, then pass the production source checker. Also inspect Process inventory and the e40 exact-head XY-C1 run #48151502845 for Build/TRX/artifact results.
-- No local compile is claimed. Firmware L3 requires Build, TRX and artifact upload PASS on one exact product-source SHA. Physical-router L4 NOT VERIFIED.
+- Base main: 7568d8a1e0f3aecc63f0090207a60ca213d399ae; resulting checkpoint: THIS COMMIT.
+- XY-C1 #48151502845 showed that `package.mk` injects generic `--target=$(GNU_TARGET_NAME)`, `--host` and `--build` flags. SQLite 3.49.2's bundled configure accepted the host/build values but rejected `--target`, failing at `libsqlite` before TRX generation. The libav linker-driver correction allowed the build to progress to this separate blocker.
+- Filter only `--target=%` from SQLite's inherited CONFIGURE_ARGS after including package.mk. Keep `--host`, `--build` and the package's existing options unchanged.
+- Add a standalone GNU make regression for the exact filter semantics and a workflow source-check step; make SQLite's Makefile and the test path trigger XY-C1 so the corrected cross-configure is exercised by the real MIPS build.
+- Next: verify exact-head SQLite regression and XY-C1 build for THIS COMMIT. Require Build XY-C1, TRX verification and artifact upload PASS on the exact same SHA before claiming firmware L3. No L3/L4 claim yet.
 
 ## Verification boundary
 
-- 98336407c15fe39bc7f5b54cd0850aa406098197: BusyBox run #48152127589 failed at test compilation due undefined `UNUSED_PARAM`; Process inventory #48152127725 PASS; AI docs #48152127761 PASS; other completed host checks passed.
-- a28afd41cfb0e1c72306723beee3823d20ea1a09: BusyBox #48152293275 failed at test compilation because the policy callback accepted three arguments while the scripted test supplied a fourth context argument; corrected by THIS COMMIT. Process inventory #48152293215 and AI docs #48152293245 were still in progress at last check.
-- e40e7205c72f22734b4d4459cfe9f77f8efec8ff: Firefly host, Process inventory, AI docs and NVRAM checks PASS; XY-C1 #48151502845 pending at Build.
-- No L3/L4 claim.
+- e40e7205c72f22734b4d4459cfe9f77f8efec8ff: Firefly host #48151502616 PASS; Process inventory #48151502523 PASS; AI handoff #48151502617 PASS; NVRAM #48151502636 PASS. XY-C1 #48151502845 FAIL in SQLite configure because `--target` was unsupported; Build XY-C1 failed and TRX/artifact steps were skipped.
+- 7568d8a1e0f3aecc63f0090207a60ca213d399ae: Process inventory #48152888565 PASS; AI handoff #48152888530 PASS; BusyBox procps #48152888611 was in progress at last poll. Other listed host runs mostly completed PASS; no status yet for all concurrent jobs.
+- This SQLite fix's exact-head regression and MIPS build are pending at commit creation. Physical-router L4 NOT VERIFIED.
 
 ## Current BusyBox pkill generation-fence checker correction
 

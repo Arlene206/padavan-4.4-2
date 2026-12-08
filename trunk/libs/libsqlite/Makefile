@@ -11,6 +11,10 @@ PKG_BUILD_DIR:=$(BUILD_DIR)/$(PKG_NAME)-autoconf-$(PKG_VERSION)
 
 include $(INCLUDE_DIR)/package.mk
 
+# SQLite's bundled configure is not a three-way GNU Autoconf configure script.
+# It accepts --host/--build for cross-compiling but rejects the generic --target.
+CONFIGURE_ARGS := $(filter-out --target=%,$(CONFIGURE_ARGS))
+
 CONFIGURE_ARGS += \
 	$(if $(LIBS_BUILD_SHARED),--disable-static,--enable-static) \
 	$(if $(LIBS_BUILD_SHARED),--enable-shared,--disable-shared) \
