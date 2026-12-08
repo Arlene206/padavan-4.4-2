@@ -457,7 +457,7 @@ jobs:
           assert "start_rstats_unlocked()" in start_rstats
           assert "stop_rstats_unlocked()" in stop_rstats
           compact_restart_rstats = "".join(restart_rstats_unlocked.split())
-          assert compact_restart_rstats.index('service_nvram_match_status("rstats_enable", "1", 0, &enabled)') < compact_restart_rstats.index("stop_rstats_unlocked()")
+          assert compact_restart_rstats.index('service_nvram_match_status("rstats_enable","1",0,&enabled)') < compact_restart_rstats.index("stop_rstats_unlocked()")
           assert "if (config_status != 0)" in restart_rstats_unlocked
           assert "return stop_status;" in restart_rstats_unlocked
           assert "if (!enabled)" in restart_rstats_unlocked
