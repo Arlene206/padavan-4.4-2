@@ -1237,6 +1237,49 @@ test_dhcp_lease_duration_defaults_and_rejects_invalid_callback_values(void)
 	assert(dhcp_lease_effective_duration_seconds(NULL, NULL) == EINVAL);
 }
 
+static void
+test_dhcp_route_destination_normalization(void)
+{
+	char destination[INET_ADDRSTRLEN];
+	char alias[INET_ADDRSTRLEN] = "192.0.2.129";
+	char small[8] = "stale";
+
+	assert(dhcp_lease_route_destination_normalize(
+		"192.0.2.129", 24U, destination, sizeof(destination)) == 0);
+	assert(strcmp(destination, "192.0.2.0") == 0);
+	assert(dhcp_lease_route_destination_normalize(
+		"10.20.30.129", 25U, destination, sizeof(destination)) == 0);
+	assert(strcmp(destination, "10.20.30.128") == 0);
+	assert(dhcp_lease_route_destination_normalize(
+		"10.20.30.129", 32U, destination, sizeof(destination)) == 0);
+	assert(strcmp(destination, "10.20.30.129") == 0);
+	assert(dhcp_lease_route_destination_normalize(
+		"0.0.0.0", 0U, destination, sizeof(destination)) == 0);
+	assert(strcmp(destination, "0.0.0.0") == 0);
+
+	/* Parse first so the input and output buffers may safely alias. */
+	assert(dhcp_lease_route_destination_normalize(
+		alias, 24U, alias, sizeof(alias)) == 0);
+	assert(strcmp(alias, "192.0.2.0") == 0);
+
+	strcpy(destination, "192.0.2.1");
+	assert(dhcp_lease_route_destination_normalize(
+		"192.0.2.1", 0U, destination, sizeof(destination)) == EINVAL);
+	assert(destination[0] == '\0');
+	strcpy(destination, "192.0.2.1");
+	assert(dhcp_lease_route_destination_normalize(
+		"192.0.2.1", 33U, destination, sizeof(destination)) == EINVAL);
+	assert(destination[0] == '\0');
+
+	assert(dhcp_lease_route_destination_normalize(
+		"192.0.2.129", 24U, small, sizeof(small)) != 0);
+	assert(small[0] == '\0');
+	assert(dhcp_lease_route_destination_normalize(
+		"192.0.2.129", 24U, NULL, sizeof(destination)) == EINVAL);
+	assert(dhcp_lease_route_destination_normalize(
+		"192.0.2.129", 24U, destination, 0U) == EINVAL);
+}
+
 int
 main(void)
 {
@@ -1251,6 +1294,7 @@ main(void)
 	test_dhcp_lease_required_option_is_missing_or_changed();
 	test_invalid_lan_router_option_is_not_treated_as_withdrawal();
 	test_dhcp_gateway_options_require_unicast_next_hops();
+	test_dhcp_route_destination_normalization();
 	assert(dhcp_lease_ipv4_is_valid("192.0.2.1"));
 	assert(!dhcp_lease_ipv4_is_valid("0.0.0.0"));
 	assert(!dhcp_lease_ipv4_list_is_valid("0.0.0.0 192.0.2.1", 255, 16, 1));

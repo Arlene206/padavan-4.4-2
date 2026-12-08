@@ -46,6 +46,9 @@ def main() -> None:
     classless = compact(body(POLICY, "dhcp_lease_classless_route_list_is_valid("))
     assert "dhcp_lease_route_destination_is_valid(destination_prefix,bits)" in classless
     assert "!dhcp_lease_ipv4_gateway_is_valid(gateway)" in classless
+    normalizer = compact(body(POLICY, "dhcp_lease_route_destination_normalize("))
+    assert "network.s_addr=htonl(ntohl(network.s_addr)&mask);" in normalizer
+    assert "inet_ntop(AF_INET,&network,destination,destination_size)" in normalizer
 
     transaction = compact(body(POLICY, "dhcp_lease_bound_apply("))
     preflight = transaction.index(
@@ -76,9 +79,16 @@ def main() -> None:
 
     assert "test_dhcp_gateway_options_require_unicast_next_hops" in TEST
     assert "192.0.2.1 224.0.0.1" in TEST
+    assert "test_dhcp_route_destination_normalization" in TEST
+    assert '"192.0.2.129", 24U, destination, sizeof(destination)' in TEST
+    assert '"10.20.30.129", 25U, destination, sizeof(destination)' in TEST
 
 
     # RFC 3442 requires classless option 121 before Router (3) and option 33.
+    route_control = compact(body(WAN, "control_dhcp_routes("))
+    assert "dhcp_lease_route_destination_normalize(" in route_control
+    assert "dhcp_route_add_owned(owner,ifname,metric,route_destination,gateway,netmask)" in route_control
+
     request_builder = compact(body(DHCP_CLIENT, "static void add_client_options("))
     assert "#define DHCP_OPTION_CLASSLESS_STATIC_ROUTES    0x79U" in DHCP_CLIENT
     assert "#define DHCP_OPTION_MS_CLASSLESS_STATIC_ROUTES 0xf9U" in DHCP_CLIENT

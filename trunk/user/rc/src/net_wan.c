@@ -7732,6 +7732,7 @@ control_dhcp_routes(char *owner,
 	int bits;
 	int status = 0, route_status;
 	char netmask[] = "255.255.255.255";
+	char route_destination[INET_ADDRSTRLEN];
 
 	if (!dhcp_route_ownership_owner_is_valid(owner) ||
 	    !ifname || !*ifname || metric < 0 || metric == INT_MAX)
@@ -7832,11 +7833,21 @@ control_dhcp_routes(char *owner,
 				    !dhcp_lease_route_destination_is_valid(ipaddr, (unsigned int)parsed_bits) ||
 				    !dhcp_lease_ipv4_is_valid(gateway))
 					continue;
+				route_status = dhcp_lease_route_destination_normalize(
+					ipaddr, (unsigned int)parsed_bits,
+					route_destination, sizeof(route_destination));
+				if (route_status != 0) {
+					status = route_status_accumulate(status, route_status);
+					logmessage(LOGNAME,
+						   "cannot normalize DHCP classless route %s/%ld on %s (error=%d)",
+						   ipaddr, parsed_bits, ifname, route_status);
+					continue;
+				}
 				bits = (int)parsed_bits;
 				mask.s_addr = (bits == 0) ? 0 : htonl(0xffffffffU << (32 - bits));
 				strcpy(netmask, inet_ntoa(mask));
 				route_status = dhcp_route_add_owned(
-					owner, ifname, metric, ipaddr, gateway, netmask);
+					owner, ifname, metric, route_destination, gateway, netmask);
 				if ((is_add && !dhcp_lease_route_add_is_ok(route_status)) ||
 				    (!is_add && !dhcp_lease_route_delete_is_ok(route_status))) {
 					status = route_status_accumulate(status, route_status);

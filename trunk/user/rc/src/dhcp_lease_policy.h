@@ -51,6 +51,35 @@ dhcp_lease_route_destination_is_valid(const char *address,
 	return dhcp_lease_ipv4_is_valid(address);
 }
 
+/* RFC3442 destinations are network prefixes, not arbitrary host addresses. */
+static inline int
+dhcp_lease_route_destination_normalize(const char *address,
+                                       unsigned int prefix_length,
+                                       char *destination,
+                                       size_t destination_size)
+{
+	struct in_addr network;
+	unsigned int mask;
+
+	if (!destination || destination_size == 0)
+		return EINVAL;
+	destination[0] = '\0';
+	if (!dhcp_lease_route_destination_is_valid(address, prefix_length) ||
+	    inet_pton(AF_INET, address, &network) != 1)
+		return EINVAL;
+
+	mask = prefix_length == 0U ? 0U :
+		0xffffffffU << (32U - prefix_length);
+	network.s_addr = htonl(ntohl(network.s_addr) & mask);
+	if (!inet_ntop(AF_INET, &network, destination, destination_size)) {
+		int status = errno ? errno : ENOSPC;
+
+		destination[0] = '\0';
+		return status;
+	}
+	return 0;
+}
+
 /* A netmask must be non-zero and contain one contiguous run of leading ones. */
 static inline int
 dhcp_lease_netmask_is_valid(const char *value)
