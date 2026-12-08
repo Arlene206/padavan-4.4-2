@@ -964,7 +964,6 @@ require("errno = 0;" in SSDD_PID_POLICY and
         "errno = error ? error : EIO;" in SSDD_PID_POLICY,
         "expected PID races must clear errno and unexpected generation errors must remain actionable")
 
-print("BusyBox procps, fuser and ifplugd fail-closed process contract: PASS")
 
 
 ifplugd_read_pid = body(IFPLUGD, "static NOINLINE pid_t read_pid(")
@@ -998,3 +997,4 @@ require("test_ifplugd_interface_argument_matches" in NAME_TEST and
         "procps_argv_option_value_matches" in NAME_TEST and
         "strchr(\"rtudmx\"" in argv_policy,
         "ifplugd interface parsing must retain regression coverage for BusyBox argv forms and getopt behavior")
+print("BusyBox procps, fuser and ifplugd fail-closed process contract: PASS")

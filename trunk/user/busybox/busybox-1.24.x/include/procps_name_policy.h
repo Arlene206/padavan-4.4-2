@@ -53,7 +53,6 @@ procps_argv_option_value_matches(const char *cmdline, size_t cmdline_length,
 {
 	const char *argument, *argument_end, *selected_value;
 	size_t position = 0, argument_length;
-	int found_option;
 
 	if (!cmdline || !proc_name || !proc_name[0] || !option ||
 	    !expected_value || !default_value || strlen(option) != 2 ||
@@ -134,7 +133,6 @@ procps_argv_option_value_matches(const char *cmdline, size_t cmdline_length,
 		if (argument[0] != '-' || argument_length == 1U)
 			break;
 
-		found_option = 0;
 		next_position = (size_t)(argument_end - cmdline) + 1U;
 		{
 			size_t index;
@@ -158,7 +156,6 @@ procps_argv_option_value_matches(const char *cmdline, size_t cmdline_length,
 						}
 						next_position = (size_t)(value_end - cmdline) + 1U;
 					}
-					found_option = 1;
 					break;
 				}
 				/* -r/-t/-u/-d/-m/-x also consume an argument. */
@@ -177,13 +174,11 @@ procps_argv_option_value_matches(const char *cmdline, size_t cmdline_length,
 						}
 						next_position = (size_t)(value_end - cmdline) + 1U;
 					}
-					found_option = 2;
 					break;
 				}
 			}
 		}
 		position = next_position;
-		(void)found_option;
 	}
 	return strcmp(selected_value, expected_value) == 0 ? 1 : 0;
 }
