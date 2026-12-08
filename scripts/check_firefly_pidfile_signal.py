@@ -48,6 +48,12 @@ assert "return FALSE;" in signal and "return TRUE;" in signal
 
 assert "firefly_pidfile_parse_pid(" in POLICY
 assert "firefly_pidfile_fd_is_safe(" in POLICY
+assert "firefly_pidfile_fd_is_safe_with_stat(" in POLICY
+assert "firefly_pidfile_unlink_if_same(" in POLICY
+assert "path_status.st_dev != opened_status->st_dev" in POLICY
+assert "path_status.st_ino != opened_status->st_ino" in POLICY
+assert "path_status.st_uid != opened_status->st_uid" in POLICY
+assert "path_status.st_nlink != opened_status->st_nlink" in POLICY
 assert "firefly_pidfile_process_executable_matches(" in POLICY
 assert "self_status.st_dev == process_status.st_dev" in POLICY
 assert "self_status.st_ino == process_status.st_ino" in POLICY
@@ -59,14 +65,23 @@ for test_name in ("test_bounded_pidfile_read_eintr", "test_bounded_pidfile_write
 assert "firefly_pidfile_parse_pid(embedded_newline" in TEST
 assert "firefly_pidfile_fd_is_safe(linked_fd, geteuid()) == -1" in TEST
 assert "firefly_pidfile_owner_matches(4242, getpid(), proc_root) == 1" in TEST
+assert "test_pidfile_path_cleanup" in TEST
 
+rollback = body(SOURCE, "static void _os_rollback_pidfile(")
+assert "firefly_pidfile_unlink_if_same(path, opened_status)" in rollback
+assert rollback.index("firefly_pidfile_unlink_if_same") < rollback.index("errno = saved_errno ?")
+assert "strerror(cleanup_errno)" in rollback
 
 init = body(SOURCE, "int os_init(int foreground, char *runas)")
 assert "FILE *pid_fp" not in init
 assert "O_WRONLY | O_CREAT | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC" in init
 assert "O_TRUNC" not in init
-assert "firefly_pidfile_fd_is_safe(pid_fd, geteuid())" in init
-assert init.index("firefly_pidfile_fd_is_safe(") < init.index("_os_daemon_start()") < init.index("ftruncate(pid_fd, 0)")
+assert "firefly_pidfile_fd_is_safe_with_stat(" in init
+assert "realpath(_os_pidfile, pidfile_cleanup_path)" in init
+assert "lstat(pidfile_cleanup_path, &pidfile_path_stat)" in init
+assert "pidfile_path_stat.st_ino != pidfile_stat.st_ino" in init
+assert "pidfile_identity_valid = 1;" in init
+assert init.index("firefly_pidfile_fd_is_safe_with_stat(") < init.index("realpath(_os_pidfile") < init.index("_os_daemon_start()") < init.index("ftruncate(pid_fd, 0)")
 assert "if (_os_daemon_start() != 0)" in init
 assert "firefly_pidfile_write_record(pid_fd, pidbuf, (size_t)pid_length)" in init
 assert "write(pid_fd, pidbuf" not in init
@@ -75,6 +90,9 @@ assert "FIREFLY_PIDFILE_WRITE_MAX_INTERRUPTS 8U" in POLICY
 assert "firefly_pidfile_write_record_with(" in POLICY
 assert "fprintf(pid_fp" not in init and "fdopen(pid_fd" not in init
 assert "if(os_drop_privs(runas))" in init and init.count("return FALSE;") >= 5
+assert init.count("_os_rollback_pidfile(pidfile_cleanup_path, &pidfile_stat,") == 4
+drop_start = init.index("if(os_drop_privs(runas))")
+assert init.index("if (pidfile_identity_valid)", drop_start) < init.index("_os_rollback_pidfile(", drop_start) < init.index("return FALSE;", drop_start)
 
 stop_start = MAIN.index("if(kill_server)")
 stop_end = MAIN.index("io_init();", stop_start)

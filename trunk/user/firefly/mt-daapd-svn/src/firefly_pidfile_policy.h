@@ -162,26 +162,60 @@ firefly_pidfile_parse_pid(const char *text, size_t length, pid_t *pid_out)
 /* Require a regular, singly-linked file owned by the caller and not writable
  * by group/other. Open with O_NOFOLLOW before applying this descriptor check. */
 static inline int
-firefly_pidfile_fd_is_safe(int fd, uid_t expected_owner)
+firefly_pidfile_fd_is_safe_with_stat(int fd, uid_t expected_owner,
+                                     struct stat *status)
 {
-    struct stat status;
-
-    if (fd < 0) {
+    if (fd < 0 || status == NULL) {
         errno = EINVAL;
         return -1;
     }
-    if (fstat(fd, &status) != 0)
+    if (fstat(fd, status) != 0)
         return -1;
-    if (!S_ISREG(status.st_mode)) {
+    if (!S_ISREG(status->st_mode)) {
         errno = EINVAL;
         return -1;
     }
-    if (status.st_uid != expected_owner || status.st_nlink != 1 ||
-        (status.st_mode & (S_IWGRP | S_IWOTH))) {
+    if (status->st_uid != expected_owner || status->st_nlink != 1 ||
+        (status->st_mode & (S_IWGRP | S_IWOTH))) {
         errno = EPERM;
         return -1;
     }
     return 0;
+}
+
+static inline int
+firefly_pidfile_fd_is_safe(int fd, uid_t expected_owner)
+{
+    struct stat status;
+
+    return firefly_pidfile_fd_is_safe_with_stat(fd, expected_owner, &status);
+}
+
+/* Remove only the exact regular, singly-linked inode opened at startup. */
+static inline int
+firefly_pidfile_unlink_if_same(const char *path,
+                               const struct stat *opened_status)
+{
+    struct stat path_status;
+
+    if (path == NULL || path[0] == '\0' || opened_status == NULL) {
+        errno = EINVAL;
+        return -1;
+    }
+    if (lstat(path, &path_status) != 0) {
+        if (errno == ENOENT)
+            return 0;
+        return -1;
+    }
+    if (!S_ISREG(path_status.st_mode) ||
+        path_status.st_dev != opened_status->st_dev ||
+        path_status.st_ino != opened_status->st_ino ||
+        path_status.st_uid != opened_status->st_uid ||
+        path_status.st_nlink != opened_status->st_nlink) {
+        errno = ESTALE;
+        return -1;
+    }
+    return unlink(path);
 }
 
 /* Return 1 for the same executable, 0 for a different/missing process,

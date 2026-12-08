@@ -71,9 +71,24 @@
 /* Forwards */
 static int _os_daemon_start(void);
 static int _os_start_signal_handler(void);
+static void _os_rollback_pidfile(const char *path,
+                                 const struct stat *opened_status,
+                                 int saved_errno);
 
 /* Globals */
 char *_os_pidfile = PIDFILE;
+
+static void _os_rollback_pidfile(const char *path,
+                                 const struct stat *opened_status,
+                                 int saved_errno)
+{
+    if (firefly_pidfile_unlink_if_same(path, opened_status) != 0) {
+        int cleanup_errno = errno ? errno : EIO;
+        DPRINTF(E_LOG,L_MAIN,"Unable to remove failed pidfile (%s): %s\n",
+                path ? path : "(null)",strerror(cleanup_errno));
+    }
+    errno = saved_errno ? saved_errno : EIO;
+}
 
 /**
  * this initializes the platform... sets up signal handlers, forks to the
@@ -85,8 +100,12 @@ char *_os_pidfile = PIDFILE;
 int os_init(int foreground, char *runas) {
     int pid_fd;
     char pidbuf[32];
+    char pidfile_cleanup_path[PATH_MAX];
+    struct stat pidfile_stat;
+    struct stat pidfile_path_stat;
     int pid_length;
     int saved_errno;
+    int pidfile_identity_valid = 0;
 
     /* block signals and set up the signal handling thread */
     DPRINTF(E_LOG,L_MAIN,"Starting signal handler\n");
@@ -107,7 +126,8 @@ int os_init(int foreground, char *runas) {
                     _os_pidfile,strerror(errno));
             return FALSE;
         }
-        if (firefly_pidfile_fd_is_safe(pid_fd, geteuid()) != 0) {
+        if (firefly_pidfile_fd_is_safe_with_stat(
+                    pid_fd, geteuid(), &pidfile_stat) != 0) {
             saved_errno = errno ? errno : EIO;
             close(pid_fd);
             errno = saved_errno;
@@ -115,6 +135,34 @@ int os_init(int foreground, char *runas) {
                     _os_pidfile,strerror(errno));
             return FALSE;
         }
+        if (realpath(_os_pidfile, pidfile_cleanup_path) == NULL) {
+            saved_errno = errno ? errno : EIO;
+            close(pid_fd);
+            errno = saved_errno;
+            DPRINTF(E_LOG,L_MAIN,"Unable to resolve pidfile (%s): %s\n",
+                    _os_pidfile,strerror(errno));
+            return FALSE;
+        }
+        if (lstat(pidfile_cleanup_path, &pidfile_path_stat) != 0) {
+            saved_errno = errno ? errno : EIO;
+            close(pid_fd);
+            errno = saved_errno;
+            DPRINTF(E_LOG,L_MAIN,"Unable to inspect pidfile (%s): %s\n",
+                    pidfile_cleanup_path,strerror(errno));
+            return FALSE;
+        }
+        if (!S_ISREG(pidfile_path_stat.st_mode) ||
+            pidfile_path_stat.st_dev != pidfile_stat.st_dev ||
+            pidfile_path_stat.st_ino != pidfile_stat.st_ino ||
+            pidfile_path_stat.st_uid != pidfile_stat.st_uid ||
+            pidfile_path_stat.st_nlink != pidfile_stat.st_nlink) {
+            close(pid_fd);
+            errno = ESTALE;
+            DPRINTF(E_LOG,L_MAIN,"Pidfile path changed during startup (%s)\n",
+                    pidfile_cleanup_path);
+            return FALSE;
+        }
+        pidfile_identity_valid = 1;
         if (_os_daemon_start() != 0) {
             saved_errno = errno ? errno : EIO;
             close(pid_fd);
@@ -134,22 +182,31 @@ int os_init(int foreground, char *runas) {
 
         pid_length = snprintf(pidbuf, sizeof(pidbuf), "%ld\n", (long)getpid());
         if (pid_length < 0 || (size_t)pid_length >= sizeof(pidbuf)) {
+            saved_errno = EOVERFLOW;
             close(pid_fd);
-            errno = EOVERFLOW;
+            _os_rollback_pidfile(pidfile_cleanup_path, &pidfile_stat,
+                                 saved_errno);
             DPRINTF(E_LOG,L_MAIN,"Error formatting pidfile (%s)\n",_os_pidfile);
+            errno = saved_errno;
             return FALSE;
         }
         if (firefly_pidfile_write_record(pid_fd, pidbuf, (size_t)pid_length) != 0) {
             saved_errno = errno ? errno : EIO;
             close(pid_fd);
-            errno = saved_errno;
+            _os_rollback_pidfile(pidfile_cleanup_path, &pidfile_stat,
+                                 saved_errno);
             DPRINTF(E_LOG,L_MAIN,"Error writing pidfile (%s): %s\n",
                     _os_pidfile,strerror(errno));
+            errno = saved_errno;
             return FALSE;
         }
         if (close(pid_fd) != 0) {
+            saved_errno = errno ? errno : EIO;
+            _os_rollback_pidfile(pidfile_cleanup_path, &pidfile_stat,
+                                 saved_errno);
             DPRINTF(E_LOG,L_MAIN,"Error closing pidfile (%s): %s\n",
                     _os_pidfile,strerror(errno));
+            errno = saved_errno;
             return FALSE;
         }
         DPRINTF(E_DBG,L_MAIN,"Pid: %ld\n",(long)getpid());
@@ -157,7 +214,12 @@ int os_init(int foreground, char *runas) {
 
     // Drop privs here
     if(os_drop_privs(runas)) {
-        DPRINTF(E_FATAL,L_MAIN,"Error in drop_privs: %s\n",strerror(errno));
+        saved_errno = errno ? errno : EIO;
+        if (pidfile_identity_valid)
+            _os_rollback_pidfile(pidfile_cleanup_path, &pidfile_stat,
+                                 saved_errno);
+        DPRINTF(E_FATAL,L_MAIN,"Error in drop_privs: %s\n",strerror(saved_errno));
+        errno = saved_errno;
         return FALSE;
     }
 

@@ -2,27 +2,27 @@
 
 ## Current repository state
 
-- Live main before this slice: `37c373eaed3895ba5ba0a5a580cab7a69caf23d4`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
-- LPRng SIGUSR2 PID-snapshot source change at `d642b5543583a1aef2fce0f71b25e0dcc5dfa0dd`: exact LPRng workflow #48143147547 PASS on checker-corrected descendant `37c373eaed3895ba5ba0a5a580cab7a69caf23d4`. The initial d642 run #48142781743 compiled and passed policy/runtime steps; only its rollback source-selector assertion failed and was fixed in 37c.
-- Exact XY-C1 firmware run #48142782056 on production source SHA `d642b5543583a1aef2fce0f71b25e0dcc5dfa0dd` PASS: Build XY-C1, TRX verification and artifact upload all PASS. Artifact `XY-C1-firmware-d642b5543583a1aef2fce0f71b25e0dcc5dfa0dd`, ID `16205509215`, 12,972,770 bytes. The 37c descendant changed only checker/docs, not firmware inputs.
-- Prior LPRng child termination fallback at `8e94a60aaf6874b61c7d3aedee0f71de0f17f286`: LPRng #48141152499 PASS on checker-only descendant `70b20ff26be510aed9dff61bf14fc9e2611ea01b`; XY-C1 #48140742177 Build/TRX/artifact PASS on exact production SHA 8e94.
-- On d642, process lifecycle regression #48142781822, process inventory #48142782120, NVRAM #48142781756 and HTTPD #48142781632 PASS. The process inventory artifact was a lexical source inventory only; no claim that it proves race-free runtime behavior.
-- xl2tpd production PID-file hardening at `45df173778d94c33edefb73192806efddc5c215f`: dedicated lifecycle workflow #48138157499 PASS. XY-C1 trigger coverage for LPRng/xl2tpd production paths is included from `cc49c64af7e07dec1a885b1749ddc6cbe26a4514`.
-- Current active issue: `rwfs_optware_start_worker()` did not call the existing tested `storage_optware_configure_result_pipe()`; the read end was nonblocking but was not marked `FD_CLOEXEC`. This slice applies the helper and strengthens both duplicated storage-hotplug static source audits.
+- Main before the Firefly rollback slice: ca0b6c900e255a2f0360a99e18cfa40831a04319. Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; do not modify it.
+- The preceding Optware result-pipe close-on-exec commit ca0b6c900e255a2f0360a99e18cfa40831a04319 passed USB storage hotplug #48145637730, storage workflow syntax #48145638289, process inventory #48145638284, lifecycle umbrella #48145638100 and AI handoff #48145637426. Its XY-C1 run #48145638077 was in progress when this slice began.
+- LPRng SIGUSR2 PID-snapshot change d642b5543583a1aef2fce0f71b25e0dcc5dfa0dd is validated by exact LPRng run #48143147547 PASS on checker-corrected descendant 37c373eaed3895ba5ba0a5a580cab7a69caf23d4.
+- Exact XY-C1 firmware run #48142782056 on source SHA d642b5543583a1aef2fce0f71b25e0dcc5dfa0dd PASS: Build XY-C1, TRX verification and artifact upload all PASS. Artifact XY-C1-firmware-d642b5543583a1aef2fce0f71b25e0dcc5dfa0dd, ID 16205509215, 12,972,770 bytes. This L3 result applies only to that exact source SHA.
 - Physical-router L4 remains NOT VERIFIED.
 
-## Active task — Verify Optware result-pipe close-on-exec integration
+## Active task — Firefly PID-file startup rollback
 
-- Production now calls `storage_optware_configure_result_pipe(pipe_fd[0], pipe_fd[1])`, which sets the read end nonblocking and marks both ends `FD_CLOEXEC`. A helper failure goes through existing cleanup and closes both ends.
-- Existing `storage_optware_start_policy.c` tests assert `O_NONBLOCK` and `FD_CLOEXEC` on the read end and `FD_CLOEXEC` on the write end. Both storage-hotplug embedded checker copies now require the production call and both close-on-exec operations in the policy helper.
-- Verify exact-head storage-hotplug test compile/run and static checks, process inventory/umbrella, AI handoff docs, and XY-C1 Build/TRX/artifact on the resulting exact SHA.
+- Base main: ca0b6c900e255a2f0360a99e18cfa40831a04319; resulting checkpoint: THIS COMMIT.
+- Confirmed defect: after ftruncate(), Firefly os_init() could return failure while leaving an empty, truncated, partial, or fully written PID record behind. Formatting/write/close failures after truncation and failed os_drop_privs() did not remove the PID path, even though main exits on os_init() failure.
+- The implementation snapshots the opened descriptor identity, resolves the PID path before daemonization changes cwd, and removes only the same regular inode. It preserves a replacement path and the original errno.
+- Added runtime checks for same-inode removal, idempotent ENOENT and preservation of an atomic replacement; the static checker requires format/write/close/privilege-drop rollback call sites.
+- Firefly exact-head GNU89/ASan/UBSan and source-contract Actions must pass before this slice is considered host-verified. No L3 or L4 claim for this change.
+- Next: inspect exact-head Firefly Actions and fix any actual regression. Then close the XY-C1 trigger gap for optional Firefly package sources. Current XY-C1 template sets CONFIG_FIRMWARE_INCLUDE_FIREFLY=n, so the ordinary XY-C1 image does not prove the Firefly package was compiled.
 
 ## Verification boundary
 
-- LPRng signal-safe PID mirror: LPRng #48143147547 PASS on checker/docs descendant 37c; XY-C1 Build/TRX/artifact PASS on firmware-source SHA d642 (#48142782056). This new Optware source change still needs its own firmware validation.
-- d642 process inventory, NVRAM and HTTPD runs PASS. Older source SHA 8e94 has its own full XY-C1 PASS (#48140742177).
-- No new storage-hotplug or current-slice firmware result until exact-head runs complete. Physical-router L4 NOT VERIFIED.
-
+- Firefly rollback slice: source review and regression additions complete; exact-head host Actions pending at commit creation. No L3/L4 claim.
+- Optware close-on-exec slice at ca0b6c9: host regression and process checks PASS; exact XY-C1 #48145638077 was PENDING at last poll.
+- LPRng signal-safe PID mirror: exact LPRng #48143147547 PASS; firmware Build/TRX/artifact #48142782056 PASS on source SHA d642.
+- L4 NOT VERIFIED.
 ## Current BusyBox pkill generation-fence checker correction
 
 - Base main: `e021038b9b8281c49051195c0b8b4f0dbd1fb962`; resulting checkpoint: THIS COMMIT.

@@ -296,6 +296,51 @@ test_live_owner_executable_identity(void)
     assert(rmdir(proc_root) == 0);
 }
 
+static void
+test_pidfile_path_cleanup(void)
+{
+    char remove_path[] = "/tmp/firefly-pidfile-remove-XXXXXX";
+    char original_path[] = "/tmp/firefly-pidfile-original-XXXXXX";
+    char replacement_path[] = "/tmp/firefly-pidfile-replacement-XXXXXX";
+    char output[8] = {0};
+    struct stat original_status;
+    int original_fd;
+    int replacement_fd;
+    int current_fd;
+    ssize_t count;
+
+    original_fd = mkstemp(remove_path);
+    assert(original_fd >= 0);
+    assert(fstat(original_fd, &original_status) == 0);
+    assert(firefly_pidfile_unlink_if_same(remove_path, &original_status) == 0);
+    errno = 0;
+    assert(access(remove_path, F_OK) == -1 && errno == ENOENT);
+    assert(firefly_pidfile_unlink_if_same(remove_path, &original_status) == 0);
+    assert(close(original_fd) == 0);
+
+    original_fd = mkstemp(original_path);
+    assert(original_fd >= 0);
+    assert(fstat(original_fd, &original_status) == 0);
+    replacement_fd = mkstemp(replacement_path);
+    assert(replacement_fd >= 0);
+    assert(write(replacement_fd, "keep", 4) == 4);
+    assert(close(replacement_fd) == 0);
+    assert(rename(replacement_path, original_path) == 0);
+
+    errno = 0;
+    assert(firefly_pidfile_unlink_if_same(original_path,
+                                          &original_status) == -1);
+    assert(errno == ESTALE);
+    current_fd = open(original_path, O_RDONLY);
+    assert(current_fd >= 0);
+    count = read(current_fd, output, sizeof(output));
+    assert(count == 4 && memcmp(output, "keep", 4) == 0);
+
+    assert(close(current_fd) == 0);
+    assert(close(original_fd) == 0);
+    assert(unlink(original_path) == 0);
+}
+
 int
 main(void)
 {
@@ -305,6 +350,7 @@ main(void)
     test_pid_parser();
     test_pidfile_descriptor_policy();
     test_live_owner_executable_identity();
-    puts("Firefly pidfile bounded read/write, symlink, descriptor and executable-identity regression: PASS");
+    test_pidfile_path_cleanup();
+    puts("Firefly pidfile bounded read/write, symlink, descriptor, executable-identity and rollback regression: PASS");
     return 0;
 }

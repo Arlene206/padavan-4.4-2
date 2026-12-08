@@ -1,3 +1,12 @@
+## 2026-12-09 — Roll back failed Firefly PID-file publication
+
+- Main parent: ca0b6c900e255a2f0360a99e18cfa40831a04319. The preceding Optware result-pipe close-on-exec change is commit ca0b6c900e255a2f0360a99e18cfa40831a04319; its host checks passed and exact-head XY-C1 #48145638077 was still running when this slice began.
+- Source review found that Firefly os_init() could leave a truncated or partial PID file after PID formatting, write, or close failure. A failed privilege drop also left a valid-looking PID path although main exits and the daemon never completes startup.
+- Added descriptor identity capture, absolute-path resolution before daemonization, and same-inode cleanup. Rollback refuses to unlink a replacement path and preserves the original failure errno.
+- Added GNU89 policy coverage for removing the original file, treating ENOENT as idempotent success, and preserving an atomically replaced path while the original descriptor pins its inode. Extended the Firefly source checker to require all four rollback sites.
+- The existing Firefly configuration workflow already includes every changed source, policy, test and checker path. Exact-head host Actions for this commit are pending; no L3 or L4 validation is claimed.
+
+---
 ## 2026-12-08 — Apply both close-on-exec flags to the Optware result pipe
 
 - Main parent: `37c373eaed3895ba5ba0a5a580cab7a69caf23d4`. Source review found that `storage_optware_configure_result_pipe()` already had regression coverage proving the read end is nonblocking and both pipe descriptors are `FD_CLOEXEC`, but `rwfs_optware_start_worker()` duplicated only the nonblocking read-end setup and write-end close-on-exec setup. The PID 1 read end could therefore leak across an unrelated exec while the asynchronous MTD worker was pending.
