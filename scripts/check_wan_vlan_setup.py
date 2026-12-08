@@ -687,20 +687,22 @@ static_addr_read_pos = viptv.index('"viptv_ipaddr", viptv_addr_setting,', static
 static_mask_read_pos = viptv.index('"viptv_netmask",', static_addr_read_pos)
 static_pair_error_pos = viptv.index("if (ret != 0)", static_mask_read_pos)
 static_pair_return_pos = viptv.index("return ret;", static_pair_error_pos)
-static_validation_pos = viptv.index("if (!is_valid_ipv4(viptv_addr_setting)", static_pair_return_pos)
-static_addr_copy_pos = viptv.index("strcpy(viptv_addr, viptv_addr_setting);", static_validation_pos)
-static_mask_copy_pos = viptv.index("strcpy(viptv_mask, viptv_mask_setting);", static_addr_copy_pos)
-static_gateway_read_pos = viptv.index('"viptv_gateway", viptv_gate_setting,', static_mask_copy_pos)
+static_gateway_read_pos = viptv.index('"viptv_gateway", viptv_gate_setting,', static_pair_return_pos)
 static_gateway_error_pos = viptv.index("if (ret != 0)", static_gateway_read_pos)
 static_gateway_return_pos = viptv.index("return ret;", static_gateway_error_pos)
-static_gateway_copy_pos = viptv.index("strcpy(viptv_gate, viptv_gate_setting);", static_gateway_return_pos)
+static_validation_pos = viptv.index("if (!wan_viptv_static_address_is_valid(", static_gateway_return_pos)
+static_addr_copy_pos = viptv.index("strcpy(viptv_addr, viptv_addr_setting);", static_validation_pos)
+static_mask_copy_pos = viptv.index("strcpy(viptv_mask, viptv_mask_setting);", static_addr_copy_pos)
+static_gateway_copy_pos = viptv.index("strcpy(viptv_gate, viptv_gate_setting);", static_mask_copy_pos)
 old_vlan_removal_pos = viptv.index("/* Remove a no-longer-used VLAN", static_gateway_copy_pos)
 require(mode_read_pos < mode_error_gate_pos < mode_error_return_pos <
         static_mode_gate_pos < static_addr_read_pos < static_mask_read_pos <
-        static_pair_error_pos < static_pair_return_pos < static_validation_pos <
-        static_addr_copy_pos < static_mask_copy_pos < static_gateway_read_pos <
-        static_gateway_error_pos < static_gateway_return_pos <
-        static_gateway_copy_pos < old_vlan_removal_pos,
+        static_pair_error_pos < static_pair_return_pos < static_gateway_read_pos <
+        static_gateway_error_pos < static_gateway_return_pos < static_validation_pos <
+        static_addr_copy_pos < static_mask_copy_pos < static_gateway_copy_pos <
+        old_vlan_removal_pos and
+        "!wan_viptv_static_gateway_is_valid_or_empty(viptv_gate_setting)" in
+        viptv[static_validation_pos:static_addr_copy_pos],
         "static IPTV mode/address/mask/gateway must be checked, copied, validated and committed to local buffers before VLAN teardown")
 for key in ("viptv_ipaddr", "viptv_netmask", "viptv_gateway"):
     assert f'nvram_safe_get("{key}")' not in viptv

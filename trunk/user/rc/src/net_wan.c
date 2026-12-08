@@ -3249,15 +3249,6 @@ launch_viptv_wan(void)
 				   "cannot read static IPTV address/netmask (status=%d)", ret);
 			return ret;
 		}
-		if (!wan_viptv_static_address_is_valid(viptv_addr_setting,
-						       viptv_mask_setting) ||
-		    !wan_viptv_static_gateway_is_valid_or_empty(viptv_gate_setting)) {
-			logmessage(LOGNAME,
-				   "rejecting non-unicast or non-literal static IPTV address, netmask or gateway");
-			return EINVAL;
-		}
-		strcpy(viptv_addr, viptv_addr_setting);
-		strcpy(viptv_mask, viptv_mask_setting);
 
 		ret = rc_wan_nvram_copy_value(wan_nvram_checked_get_callback, NULL,
 					      "viptv_gateway", viptv_gate_setting,
@@ -3267,6 +3258,15 @@ launch_viptv_wan(void)
 				   "cannot read static IPTV gateway (status=%d)", ret);
 			return ret;
 		}
+		if (!wan_viptv_static_address_is_valid(viptv_addr_setting,
+						       viptv_mask_setting) ||
+		    !wan_viptv_static_gateway_is_valid_or_empty(viptv_gate_setting)) {
+			logmessage(LOGNAME,
+				   "rejecting non-unicast or non-literal static IPTV address, netmask or gateway");
+			return EINVAL;
+		}
+		strcpy(viptv_addr, viptv_addr_setting);
+		strcpy(viptv_mask, viptv_mask_setting);
 		if (wan_viptv_static_gateway_is_present(viptv_gate_setting))
 			strcpy(viptv_gate, viptv_gate_setting);
 	}

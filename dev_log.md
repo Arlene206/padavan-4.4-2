@@ -1,3 +1,14 @@
+## 2026-12-08 — Read and validate static IPTV gateway before use
+
+- Base main: `00c3958e6ff5180334e966c314ed8ff356ee76f9`; this commit fixes a real uninitialized-read defect in `trunk/user/rc/src/net_wan.c:launch_viptv_wan()`. The strict static IPTV gateway validator received `viptv_gate_setting` before its checked NVRAM copy, so it read uninitialized stack bytes.
+- The callback now obtains the checked gateway snapshot before validating the address/netmask/gateway tuple, and copies all validated values into local startup buffers before any old-VLAN removal or new interface setup. Empty and canonical `0.0.0.0` gateway sentinels remain supported; unusable configured gateways fail closed.
+- Updated `scripts/check_wan_vlan_setup.py` and the WAN DHCP workflow's embedded source contract to require gateway read → checked return → strict tuple validation → local copies → VLAN teardown. Existing GNU89 IPv4-policy regression continues to cover canonical, alias, loopback, multicast, class-E and optional-gateway cases; no assertion was weakened.
+- Parent exact-head push failures: WAN route #48000007271 (`00c3958...`) stopped at the stale `check_wan_vlan_setup.py:690` expectation for the old `is_valid_ipv4()` call; WAN DHCP #48000006807 on the same SHA passed earlier regression steps and failed in its final embedded source contract for the same obsolete matcher. Both failures were checker-contract mismatches after preceding policy regressions passed; triage also exposed the uninitialized gateway read fixed here.
+- XY-C1 #48000007387 on parent `00c3958...` passed firmware-input detection and remained IN_PROGRESS at Build XY-C1; TRX verification and artifact upload were pending. This commit needs its own exact-head Actions. L3 and physical-router L4 are NOT VERIFIED.
+- No local checkout/compiler was available; host C tests were not run locally. GitHub Actions are the execution/validation path for this change.
+
+---
+
 ## 2026-12-08 — Harden static IPTV IPv4 endpoint validation
 
 - Base main: `07efc606dc95fc15782454c608b39aa69148c2f5`; strict WAN/LAN resolver and gateway work is in `ba62b54d864cfd72a08b55f04803e7503534d3d0`, with stale deconfig-checker repair `07efc606dc95fc15782454c608b39aa69148c2f5`.

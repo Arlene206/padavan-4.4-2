@@ -1666,13 +1666,17 @@ jobs:
                                "wan_viptv_static_start(")
           assert "if (viptv_mode == 2)" in static_start
           static_mode = static_start.index("if (viptv_mode == 2)")
-          static_validation = static_start.index("if (!is_valid_ipv4(viptv_addr_setting)", static_mode)
-          static_address_copy = static_start.index("strcpy(viptv_addr, viptv_addr_setting);")
-          static_mask_copy = static_start.index("strcpy(viptv_mask, viptv_mask_setting);")
-          static_gateway_copy = static_start.index("strcpy(viptv_gate, viptv_gate_setting);")
+          static_gateway_read = static_start.index('"viptv_gateway", viptv_gate_setting,', static_mode)
+          static_gateway_error = static_start.index("if (ret != 0)", static_gateway_read)
+          static_gateway_return = static_start.index("return ret;", static_gateway_error)
+          static_validation = static_start.index("if (!wan_viptv_static_address_is_valid(", static_gateway_return)
+          static_address_copy = static_start.index("strcpy(viptv_addr, viptv_addr_setting);", static_validation)
+          static_mask_copy = static_start.index("strcpy(viptv_mask, viptv_mask_setting);", static_address_copy)
+          static_gateway_copy = static_start.index("strcpy(viptv_gate, viptv_gate_setting);", static_mask_copy)
           old_vlan_cleanup = static_start.index("/* Remove a no-longer-used VLAN")
           static_call = static_start.index("wan_viptv_static_start(")
-          assert static_mode < static_validation < static_address_copy < static_mask_copy < static_gateway_copy < old_vlan_cleanup < static_call
+          assert static_mode < static_gateway_read < static_gateway_error < static_gateway_return < static_validation < static_address_copy < static_mask_copy < static_gateway_copy < old_vlan_cleanup < static_call
+          assert "!wan_viptv_static_gateway_is_valid_or_empty(viptv_gate_setting)" in static_start[static_validation:static_address_copy]
           assert "return EINVAL;" in static_start[static_validation:static_address_copy]
           static_start_compact = "".join(static_start.split())
           for key, target in (
@@ -1689,7 +1693,7 @@ jobs:
           assert "strlen(viptv_mask_setting)" not in static_start
           assert "strlen(viptv_gate_setting)" not in static_start
           assert "return ret;" in static_start[static_call:]
-          assert "wan_viptv_static_start(is_valid_ipv4(viptv_gate)," in static_start
+          assert "wan_viptv_static_start(wan_viptv_static_gateway_is_present(viptv_gate)," in static_start
           assert "IPTV VLAN or service setup incomplete" in source
 
           set_address = body(source,
