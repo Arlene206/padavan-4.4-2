@@ -269,7 +269,7 @@ require(preflight < fuser_error < fuser_commit < fuser_recheck < fuser_kill and
         "if (identity_status == 0)" in fuser_main[fuser_recheck:fuser_kill] and
         "current_start_time != G.matched_pids[i].start_time" in fuser_main and
         'printf("%d ", (int)G.matched_pids[i].pid)' in fuser_main and
-        "ssize_t length;" in FUSER and
+        "ssize_t length = read(" in reader and
         "process scan incomplete; no processes signalled" in fuser_main,
         "fuser must preflight every candidate, then revalidate each PID immediately before its signal")
 for token in ("FUSER_SCAN_ERROR = -1", "FUSER_SCAN_EMPTY = 0",
