@@ -36,7 +36,7 @@ require("first_octet != 0U" in IPV4_POLICY and
         "shared IPv4 endpoint policy must reject class-zero, loopback, multicast and class-E space")
 require('#include "../wan_ipv4_endpoint_policy.h"' in TEST and
         "wan_ipv4_literal_is_usable_unicast(address)" in TEST and
-        '"224.0.0.1"' in TEST and '"255.255.255.255"' in TEST,
+        '"224.0.0.1"' in TEST and '255.255.255.255' in TEST,
         "6rd relay regression must exercise production endpoint class validation")
 require("prefix, addr6, values[0], first_relay, &rollback_status" in SOURCE,
         "only the validated first relay may be published")

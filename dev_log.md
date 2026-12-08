@@ -1,3 +1,12 @@
+## 2026-12-07 — DNSMasq ARP rollback ownership and WAN 6rd checker follow-up
+
+- Parent main `cd684dbd60e5a37b37eb417453cb4c62dddd7916`; production fix `740aa54f3a93002bbd7ed207e14544e17fbe4dc1`. During `restart_dhcpd_locked()` stop failure, the newly snapshotted `current_ethers` file had not yet been applied to kernel ARP. Passing it to `dnsmasq_generated_state_restore_previous()` could clear a matching pre-existing ARP entry owned elsewhere. The stop-incomplete rollback now passes `NULL` for the unapplied current snapshot; the new regression asserts this and its ordering before ARP apply.
+- Exact DNSMasq lifecycle #47978244725 on 740aa PASSED all steps, including the new checker contract and GNU89/ASan/UBSan DNSMasq regressions.
+- WAN 6rd #47978133104 on ancestor cd684 passed all compile/runtime regressions and SIT identity integration, then failed only because `check_wan6_sixrd_relay.py` required a standalone quoted broadcast token while the test's invalid trailing relay string embeds it after a valid first relay. Corrected the checker to assert the address substring actually present in the test. The exact rerun is pending.
+- Exact XY-C1 #47978244782 is IN_PROGRESS on 740aa. L3 remains PENDING until Build XY-C1, TRX verification and artifact upload all pass; physical-router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Reject non-unicast IPv4 SIT endpoints and gateways
 
 - Parent `bf78bebd4bbbd4fb31e5caeb3323bf75229e5d9a`. Production: `net_wan6.c`, `wan6_identity_policy.h`; new shared policy: `wan_ipv4_endpoint_policy.h`.
