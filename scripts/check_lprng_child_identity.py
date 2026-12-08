@@ -12,6 +12,7 @@ CONTROL = ROOT / "trunk/user/LPRng/src/src/common/lpd_control.c"
 JOBS = ROOT / "trunk/user/LPRng/src/src/common/lpd_jobs.c"
 REMOVE = ROOT / "trunk/user/LPRng/src/src/common/lpd_remove.c"
 STATUS = ROOT / "trunk/user/LPRng/src/src/common/lpd_status.c"
+GETQUEUE = ROOT / "trunk/user/LPRng/src/src/common/getqueue.c"
 QUEUE_POLICY = ROOT / "trunk/user/LPRng/src/src/include/lpd_queue_owner_policy.h"
 QUEUE_TEST = ROOT / "trunk/user/LPRng/src/src/tests/lpd_queue_owner_policy.c"
 
@@ -45,6 +46,7 @@ control = CONTROL.read_text()
 jobs = JOBS.read_text()
 remove = REMOVE.read_text()
 status = STATUS.read_text()
+getqueue = GETQUEUE.read_text()
 queue_policy = QUEUE_POLICY.read_text()
 queue_test = QUEUE_TEST.read_text()
 
@@ -232,5 +234,24 @@ require('process_pidfile_read_identity(path, "lpd"' in queue_status and
         "unspooler_presence == PROCESS_PRESENCE_RUNNING" in queue_status and
         "Read_pid(" not in queue_status and "kill(" not in queue_status,
         "queue status must report only PID+start_time-validated lpd and unspooler processes")
+
+# LPC status used to read a bare PID and trust kill(pid, 0). It also passed
+# the printer name instead of the configured queue-lock PID-file name. Resolve
+# both daemon records under the spool directory and validate PID/start_time.
+server_active = body(getqueue, "int Server_active(")
+server_active_compact = "".join(server_active.split())
+control_status = body(control, "int Do_control_status(")
+control_status_compact = "".join(control_status.split())
+require('#include <process_pidfile.h>' in getqueue and
+        'Make_pathname(Spool_dir_DYN,file)' in server_active_compact and
+        'process_pidfile_read_identity(path,"lpd",&identity)' in server_active_compact and
+        'presence==PROCESS_PRESENCE_RUNNING' in server_active_compact and
+        'identity.pid' in server_active_compact and
+        'kill(' not in server_active_compact and 'Read_pid(' not in server_active_compact,
+        "LPC Server_active must validate the PID-file owner generation under the spool directory")
+require('Server_active(Queue_lock_file_DYN)' in control_status_compact and
+        'Server_active(Queue_unspooler_file_DYN)' in control_status_compact and
+        'Server_active(Printer_DYN)' not in control_status_compact,
+        "LPC status must look up the configured queue-lock and unspooler PID-file names")
 
 print("LPRng child PID-generation and signal-fencing contract: PASS")

@@ -1,3 +1,12 @@
+## 2026-12-08 — Validate LPC status PIDs against queue-owner generations
+
+- Base main: `05f99572ac2dcb488e6940794700807ccc9929bf`; resulting atomic source/checker/handoff/log commit: THIS COMMIT.
+- `Do_control_status()` used `Server_active()`, which parsed only the leading PID and trusted `kill(pid, 0)`; a stale queue PID reused by an unrelated process could be reported as a live LPD server. It also passed `Printer_DYN` instead of the configured queue-lock filename. The unspooler lookup did not join its filename to `Spool_dir_DYN`.
+- `Server_active()` now resolves the configured filename beneath the spool directory and returns a PID only when `process_pidfile_read_identity(..., "lpd", ...)` validates the recorded PID/start_time generation. LPC status now uses `Queue_lock_file_DYN` and `Queue_unspooler_file_DYN`. No signal is sent by this status path.
+- Added source integration assertions for path construction, generation validation, and both configured filenames. Parent exact-head LPRng lock-policy run #48119461001 PASS (including GNU89 ASan/UBSan runtime tests); HTTPD #48119461243 PASS. Parent LPRng reaper run #48119018496 PASS. XY-C1 #48119018482 was still IN_PROGRESS at last check; no L3 completion is claimed. Local full source build unavailable; current-source L3/L4 remain NOT VERIFIED.
+
+---
+
 ## 2026-12-08 — Close the LPRng reaped-worker PID reuse window
 
 - Base main: `414510ab9b9ed008fa593c380a3131ceb6e85898`; resulting atomic source/policy/test/checker/handoff commit: THIS COMMIT.

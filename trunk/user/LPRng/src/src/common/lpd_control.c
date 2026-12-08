@@ -927,7 +927,7 @@ int Do_control_status( int *sock,
 		printable, held, move, error, done );
 
 	/* now check to see if there is a server and unspooler process active */
-	serverpid = Server_active( Printer_DYN );
+	serverpid = Server_active( Queue_lock_file_DYN );
 	DEBUGF(DCTRL4)("Get_queue_status: serverpid %d", serverpid );
 
 	unspoolerpid = Server_active( Queue_unspooler_file_DYN );

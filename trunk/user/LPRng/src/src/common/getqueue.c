@@ -54,6 +54,7 @@
 #include "permission.h"
 #include "lockfile.h"
 #include "merge.h"
+#include <process_pidfile.h>
 
 #if defined(USER_INCLUDE)
 # include USER_INCLUDE
@@ -1604,21 +1605,24 @@ void Job_printable( struct job *job, struct line_list *spool_control,
 #ifdef REMOVE
 int Server_active( char *file )
 {
-	struct stat statb;
+	struct process_identity identity;
+	enum process_presence presence;
+	char *path;
 	int serverpid = 0;
-	int fd = Checkread( file, &statb );
-	if( fd >= 0 ){
-		serverpid = Read_pid( fd, 0, 0 );
-		close(fd);
-		DEBUG5("Server_active: checking file %s, serverpid %d", file, serverpid );
-		if( serverpid && kill(serverpid,0) ){
-			serverpid = 0;
-		}
-	}
-	DEBUG3("Server_active: file %s, serverpid %d", file, serverpid );
-	return( serverpid );
-}
-#endif
+
+	if (!file || !*file)
+		return 0;
+	path = Make_pathname(Spool_dir_DYN, file);
+	if (!path)
+		return 0;
+	presence = process_pidfile_read_identity(path, "lpd", &identity);
+	free(path);
+	if (presence == PROCESS_PRESENCE_RUNNING)
+		serverpid = (int)identity.pid;
+
+	DEBUG3("Server_active: file '%s', validated serverpid %d", file, serverpid);
+	return serverpid;
+}#endif
 
 /*
  * Destination Information

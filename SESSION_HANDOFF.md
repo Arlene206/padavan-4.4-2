@@ -2,21 +2,25 @@
 
 ## Current repository state
 
-- Main at start of this slice: `414510ab9b9ed008fa593c380a3131ceb6e85898`. The preceding LPRng queue-control PID-generation commit is `414510ab9b9ed008fa593c380a3131ceb6e85898`; exact-head LPRng SIGCHLD regression #48111372517 PASS. Process lifecycle inventory #48111372607, HTTPD #48111372508, NVRAM #48111372565 and XY-C1 #48111372527 were IN_PROGRESS when checked.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable. All development stays on `main`.
+- Active branch: `main`; source/checker baseline before this slice: `05f99572ac2dcb488e6940794700807ccc9929bf`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable. All development remains on `main`; no other work branch is a development target.
+- Exact-head Actions on `05f99572ac2dcb488e6940794700807ccc9929bf`: LPRng lock fallback #48119461001 PASS (source contract, GNU89 ASan/UBSan lock fallback runtime, queue-owner PID-generation runtime); HTTPD #48119461243 PASS. On parent `2bc51afa5e6796e509768cd6dacbc75defa4298e`: LPRng SIGCHLD #48119018496 PASS, process lifecycle inventory #48119018405 PASS, HTTPD #48119018611 PASS, NVRAM #48119018575 PASS. XY-C1 #48119018482 was still IN_PROGRESS at last check and is not an L3 completion claim.
 - Current-source L3 firmware build and L4 physical-router validation remain NOT VERIFIED.
 
-## Active task — LPRng reaped-worker PID reuse race
+## Active task — Finish LPRng PID-generation status and lifecycle audit
 
-- `waitpid()` made the worker PID reusable before `lpd_record_reaped_child()` detached it from `lptstatus.pid`. During that interval SIGUSR2's `sig_remove()` handler could send SIGKILL to an unrelated process that reused the number.
-- The reaper now blocks SIGUSR2 around each `waitpid()` call; the matching callback clears the owner PID immediately, then restores the previous signal mask before status-file I/O and the historical 10-second busy grace. The busy flag remains set through the grace, preventing a second printer worker from claiming the device. No delayed PID reset remains.
-- A tested policy helper clears only a matching reaped owner PID and rejects invalid arguments. The GNU89 regression covers matching, mismatch, already-detached and invalid input; the Python source contract checks the waitpid-mask/callback ordering and the no-late-reset invariant.
+- The reaped-worker PID reuse window is closed: the LPD reaper blocks SIGUSR2 across each `waitpid()`, detaches the reaped PID and clears its start_time in the callback, then restores the prior signal mask before status I/O and the historical grace period.
+- Queue-control signals, LPC reread, removed-job cancellation, child cleanup, job-owner metadata, unspooler PID publication and queue-status reporting now use PID/start_time-aware validation.
+- This slice addresses one remaining LPC status path: `Server_active()` previously parsed only the PID and trusted `kill(pid, 0)`; PID reuse could make an unrelated process appear as the active queue server. `Do_control_status()` also passed `Printer_DYN` rather than `Queue_lock_file_DYN`, and the unspooler path was not joined to the spool directory.
+- `Server_active()` now constructs the PID-file path from `Spool_dir_DYN` and the configured filename, calls `process_pidfile_read_identity(path, "lpd", ...)`, and returns a PID only for a validated live generation. LPC status passes `Queue_lock_file_DYN` and `Queue_unspooler_file_DYN`.
+- The old PID-only queue-removal signal block in `lpd_remove.c` is inside `#if 0`; the active removal loop stores job-server identity records and signals only through `process_pidfile_signal_identity()`. Do not mistake that disabled legacy block for an active defect.
+- The legacy `kill(pid, 0)` in `Remove_done_jobs()` is a conservative liveness check for old hold files only; uncertainty retains the job and it never authorizes a signal. Revisit only if a separate functional issue is demonstrated.
 
 ## Verification boundary
 
-- Host GNU89 `-Wall -Wextra -Werror` ASan/UBSan reaper policy regression: PASS.
-- Exact-head Actions for this source/test commit: pending at commit creation. Full LPRng firmware compile: NOT RUN. L3: NOT VERIFIED. L4: NOT VERIFIED.
-- The SIGUSR2 mask is restored on no-child/error waitpid returns and after each reap callback. Any mask restoration failure is logged and a bounded fallback restore is attempted after the reaper returns.
+- Parent LPRng lock fallback host regression: PASS on exact SHA `05f99572ac2dcb488e6940794700807ccc9929bf` (#48119461001), including compile/run of GNU89 ASan/UBSan fallback errno, bounded EINTR, flock unlock and queue-owner PID-generation tests.
+- Parent LPRng SIGCHLD host regression: PASS on `2bc51afa5e6796e509768cd6dacbc75defa4298e` (#48119018496). The current status-path source/checker slice requires its own exact-head LPRng Actions run.
+- Local full LPRng compile was unavailable in this environment. Current-source L3 MIPS firmware build and L4 physical-router validation remain NOT VERIFIED.
 
 Completed source slices:
 - AliyunDrive WebDAV: `c35b308288592d75de2711989f9cd02e706c9e6b`, tests through `55d6e76f88ba18c9888f1b831852658f1130bd19`.
@@ -274,8 +278,8 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 Recover once, then continue the same authorized engineering task across conversations. Use one atomic main commit per logical slice: create all blobs, one complete tree and one commit, then update main with a non-forced expected-SHA compare-and-swap. Inspect exact-head Actions, continue independent tasks while checks are pending, and finish a safe slice before context exhaustion. Before context exhaustion, leave an accurate first action and verification record. Do not ask the user what to do next.
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and confirm the exact source/documentation baseline before doing anything. The last observed head is `6afdf4109cdf3b31679f4c5a91db05b9693bdbe2`.
-2. Use Process lifecycle inventory artifact `16188050884` (source SHA `909d2cf804a0578a199fb88143a72d220c91f8c7`) as the current scanner map. Cross-check each potential PID/procfs/signal/cleanup target against completed handoff and roadmap entries; do not duplicate prior repairs. Pick one concrete unaddressed defect, add deterministic regression coverage, and run the source-specific workflow.
-3. Keep the test evidence distinct from production build evidence: wpa_supplicant dedicated host regression passed on exact workflow head `6afdf4109cdf3b31679f4c5a91db05b9693bdbe2`, but no full cross-toolchain package build or current-source XY-C1 L3 exists. L4 remains unverified.
-4. Continue only on `main`, use one full tree/commit per logical fix and non-forced expected-SHA update, keep the backup branch untouched, and refresh this handoff before context exhaustion.
+1. Fetch live `main` and inspect Actions whose `head_sha` exactly matches it. The LPRng child-identity workflow must execute the updated `check_lprng_child_identity.py`; triage any exact-head failure before declaring this status-path fix green.
+2. Continue the LPRng active-code audit from the new main SHA. Look for remaining PID-only server/unspooler status consumers or signal/cleanup authority in active code; skip disabled `#if 0` fragments and already-fixed queue/reaper paths. For each confirmed issue, add a deterministic source/runtime regression and keep the change atomic.
+3. Keep host tests distinct from product verification. No current-source full MIPS firmware build or physical-router test is verified; L3/L4 remain NOT VERIFIED.
+4. Commit only to `main` with one complete tree/commit per logical multi-file slice, then perform a non-forced expected-SHA ref update. Preserve the frozen backup and concurrent main work; refresh this handoff only when the resumable checkpoint materially changes.
 
