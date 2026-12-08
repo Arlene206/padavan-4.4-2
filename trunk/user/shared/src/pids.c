@@ -244,12 +244,20 @@ void* xrealloc_vector_helper(void *vector, unsigned sizeof_and_shift, int idx)
 
 void free_procps_scan(procps_status_t* sp)
 {
+	int saved_errno;
+	int close_error = 0;
+
 	if (!sp)
 		return;
+	saved_errno = errno;
 	if (sp->dir)
-		closedir(sp->dir);
+		close_error = pids_scan_close_directory(&sp->dir, closedir, 0);
 	free(sp->argv0);
 	free(sp);
+	if (saved_errno != 0)
+		errno = saved_errno;
+	else if (close_error != 0)
+		errno = close_error;
 }
 
 /* Abort the complete inventory and preserve the primary per-PID error. */
@@ -286,7 +294,9 @@ procps_status_t* procps_scan(procps_status_t* sp, int flags)
 		readdir_status = process_readdir_next(readdir, sp->dir, &entry);
 		if (readdir_status <= 0) {
 			scan_errno = readdir_status < 0 ? (errno ? errno : EIO) : 0;
+			errno = scan_errno;
 			free_procps_scan(sp);
+			scan_errno = errno;
 			errno = scan_errno;
 			return NULL;
 		}

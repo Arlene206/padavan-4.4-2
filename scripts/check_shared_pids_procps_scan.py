@@ -32,10 +32,23 @@ read = body(PIDS, "static ssize_t read_to_buf(")
 require("process_io_read(fd, buf, PROCPS_BUFSIZE - 1)" in read and
         "process_io_finish_close" in read and "close_error" in read,
         "read_to_buf must preserve read failure across close and report close failure")
+close_policy = body(POLICY, "static inline int\npids_scan_close_directory(")
+require("errno = 0;" in close_policy and "close_status == 0" in close_policy and
+        "close_error > 0 ? close_error : EIO" in close_policy,
+        "iterator close policy must normalize errno-less errors and preserve deterministic status")
+free_scan = body(PIDS, "void free_procps_scan(")
+require("saved_errno = errno;" in free_scan and
+        "pids_scan_close_directory(&sp->dir, closedir, 0)" in free_scan and
+        "errno = saved_errno;" in free_scan and "errno = close_error;" in free_scan,
+        "common iterator cleanup must report close errors without clobbering earlier errors")
 fail = body(PIDS, "static procps_status_t *procps_scan_fail(")
 require("free_procps_scan(sp)" in fail and "errno = error;" in fail,
         "fatal per-entry errors must release the scanner and preserve errno")
 scan = body(PIDS, "procps_status_t* procps_scan(")
+eof = scan[scan.index("if (readdir_status <= 0)"):scan.index("\t\tpid = bb_strtou")]
+require("errno = scan_errno;" in eof and "free_procps_scan(sp);" in eof and
+        "scan_errno = errno;" in eof,
+        "successful EOF must observe root procfs closedir failure while preserving readdir errors")
 uid = scan[scan.index("if (flags & PSSCAN_UIDGID)"):scan.index("if (flags & PSSCAN_STAT)")]
 stat = scan[scan.index("if (flags & PSSCAN_STAT)"):scan.index("if (flags & (PSSCAN_ARGV0|PSSCAN_ARGVN))")]
 cmdline = scan[scan.index("if (flags & (PSSCAN_ARGV0|PSSCAN_ARGVN))"):]
@@ -48,6 +61,10 @@ require("PIDS_SCAN_READ_VANISHED" in cmdline and "return procps_scan_fail(sp, re
         "PIDS_SCAN_READ_EMPTY" in cmdline and "Empty cmdline is valid for kernel threads" in cmdline and
         "return procps_scan_fail(sp, ENOMEM);" in cmdline,
         "cmdline errors, empty kernel-thread cmdlines and allocation failures must be distinguished")
+require("test_procps_iterator_close_errors" in TEST and
+        "pids_scan_close_directory" in TEST and "fake_close_error = 0" in TEST and
+        "EPROTO" in TEST,
+        "host regression must cover failed/errno-less closes and primary-error precedence")
 require("test_only_vanished_process_errors_are_skippable" in TEST and
         "test_empty_stat_is_malformed_but_empty_cmdline_is_valid" in TEST and
         "PIDS_SCAN_READ_VANISHED" in TEST and "PIDS_SCAN_READ_ERROR" in TEST,

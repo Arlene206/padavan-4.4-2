@@ -25,11 +25,75 @@ test_empty_stat_is_malformed_but_empty_cmdline_is_valid(void)
 	assert(pids_scan_classify_read(1, EIO, 1) == PIDS_SCAN_READ_DATA);
 }
 
+static DIR *expected_close_dir;
+static int fake_close_result;
+static int fake_close_error;
+static unsigned int fake_close_calls;
+
+static int
+fake_closedir(DIR *dir)
+{
+	assert(dir == expected_close_dir);
+	++fake_close_calls;
+	assert(closedir(dir) == 0);
+	errno = fake_close_error;
+	return fake_close_result;
+}
+
+static DIR *
+open_close_test_directory(void)
+{
+	DIR *dir = opendir(".");
+	assert(dir != NULL);
+	expected_close_dir = dir;
+	fake_close_calls = 0;
+	return dir;
+}
+
+static void
+test_procps_iterator_close_errors(void)
+{
+	DIR *dir;
+
+	dir = open_close_test_directory();
+	fake_close_result = -1;
+	fake_close_error = EACCES;
+	assert(pids_scan_close_directory(&dir, fake_closedir, 0) == EACCES);
+	assert(dir == NULL && fake_close_calls == 1);
+
+	dir = open_close_test_directory();
+	fake_close_result = -1;
+	fake_close_error = 0;
+	assert(pids_scan_close_directory(&dir, fake_closedir, 0) == EIO);
+	assert(dir == NULL && fake_close_calls == 1);
+
+	dir = open_close_test_directory();
+	fake_close_result = -1;
+	fake_close_error = EACCES;
+	assert(pids_scan_close_directory(&dir, fake_closedir, EPROTO) == EPROTO);
+	assert(dir == NULL && fake_close_calls == 1);
+
+	dir = open_close_test_directory();
+	fake_close_result = 0;
+	fake_close_error = 0;
+	assert(pids_scan_close_directory(&dir, fake_closedir, 0) == 0);
+	assert(dir == NULL && fake_close_calls == 1);
+	assert(pids_scan_close_directory(&dir, fake_closedir, EIO) == EIO);
+	assert(fake_close_calls == 1);
+
+	dir = open_close_test_directory();
+	assert(pids_scan_close_directory(NULL, fake_closedir, 0) == EINVAL);
+	assert(pids_scan_close_directory(&dir, NULL, 0) == EINVAL);
+	assert(dir == expected_close_dir && fake_close_calls == 0);
+	assert(closedir(dir) == 0);
+}
+
 int
 main(void)
 {
 	test_only_vanished_process_errors_are_skippable();
 	test_empty_stat_is_malformed_but_empty_cmdline_is_valid();
-	puts("shared procps per-PID error classification regression: PASS");
+	test_procps_iterator_close_errors();
+	puts("shared procps per-PID and iterator close regression: PASS");
 	return 0;
 }
