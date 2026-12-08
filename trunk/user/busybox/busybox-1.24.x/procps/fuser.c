@@ -439,6 +439,91 @@ static enum fuser_scan_result scan_recursive(const char *path)
 	return retval;
 }
 
+/* Re-scan one PID's resource references with the /proc/<pid> recursion level. */
+static enum fuser_scan_result scan_pid_target_references(pid_t pid)
+{
+	char path[64];
+	int path_length, saved_depth = G.recursion_depth;
+	enum fuser_scan_result result;
+
+	path_length = snprintf(path, sizeof(path), "/proc/%u", (unsigned)pid);
+	if (pid <= 0 || path_length < 0 || path_length >= (int)sizeof(path)) {
+		errno = pid <= 0 ? EINVAL : ENAMETOOLONG;
+		return FUSER_SCAN_ERROR;
+	}
+
+	/* scan_recursive() increments depth before inspecting each directory. */
+	G.recursion_depth = PROC_DIR;
+	result = scan_recursive(path);
+	G.recursion_depth = saved_depth;
+	return result;
+}
+
+/* Return 1 if this exact process generation still references a target inode. */
+static int fuser_pid_still_matches_target(pid_t pid,
+					  unsigned long long expected_start_time)
+{
+	unsigned long long current_start_time;
+	enum fuser_scan_result target_result;
+	int status;
+
+	status = read_pid_start_time(pid, &current_start_time);
+	if (status == 0) {
+		errno = 0;
+		return 0;
+	}
+	if (status < 0)
+		return -1;
+	if (current_start_time != expected_start_time) {
+		errno = EAGAIN;
+		return -1;
+	}
+
+	target_result = scan_pid_target_references(pid);
+	if (target_result == FUSER_SCAN_ERROR)
+		return -1;
+
+	/* Ensure the PID still belongs to the same task after the link walk. */
+	status = read_pid_start_time(pid, &current_start_time);
+	if (status == 0) {
+		errno = 0;
+		return 0;
+	}
+	if (status < 0)
+		return -1;
+	if (current_start_time != expected_start_time) {
+		errno = EAGAIN;
+		return -1;
+	}
+
+	if (target_result == FUSER_SCAN_EMPTY) {
+		errno = 0;
+		return 0;
+	}
+	errno = 0;
+	return 1;
+}
+
+/* Revalidate all file/resource predicates before the first destructive signal. */
+static int validate_staged_pid_matches(void)
+{
+	unsigned int read_index, write_index = 0;
+
+	for (read_index = 0; read_index < G.matched_pid_count; read_index++) {
+		int status = fuser_pid_still_matches_target(
+			G.matched_pids[read_index].pid,
+			G.matched_pids[read_index].start_time);
+
+		if (status == 0)
+			continue;
+		if (status < 0)
+			return -1;
+		G.matched_pids[write_index++] = G.matched_pids[read_index];
+	}
+	G.matched_pid_count = write_index;
+	return 0;
+}
+
 int fuser_main(int argc, char **argv) MAIN_EXTERNALLY_VISIBLE;
 int fuser_main(int argc UNUSED_PARAM, char **argv)
 {
@@ -502,7 +587,8 @@ int fuser_main(int argc UNUSED_PARAM, char **argv)
 	if (G.scan_failed)
 		scan_result = FUSER_SCAN_ERROR;
 	if (scan_result == FUSER_SCAN_MATCH && (option_mask32 & OPT_KILL)) {
-		if (validate_staged_pid_generations() != 0)
+		if (validate_staged_pid_generations() != 0 ||
+		    validate_staged_pid_matches() != 0)
 			scan_result = FUSER_SCAN_ERROR;
 		else if (G.matched_pid_count == 0)
 			scan_result = FUSER_SCAN_EMPTY;
@@ -526,18 +612,14 @@ int fuser_main(int argc UNUSED_PARAM, char **argv)
 	if (fuser_scan_may_signal(scan_result)) {
 		for (i = 0; i < G.matched_pid_count; i++) {
 			if (option_mask32 & OPT_KILL) {
-				unsigned long long current_start_time;
-				int identity_status;
+				int match_status = fuser_pid_still_matches_target(
+					G.matched_pids[i].pid,
+					G.matched_pids[i].start_time);
 
-				identity_status = read_pid_start_time(
-					G.matched_pids[i].pid, &current_start_time);
-				if (identity_status == 0)
-					continue; /* vanished after the whole-inventory preflight */
-				if (identity_status < 0 ||
-				    current_start_time != G.matched_pids[i].start_time) {
-					if (identity_status > 0)
-						errno = EAGAIN;
-					bb_perror_msg("pid %d changed before signal; stopping",
+				if (match_status == 0)
+					continue; /* process no longer references the requested target */
+				if (match_status < 0) {
+					bb_perror_msg("cannot revalidate pid %d before signal",
 						      (int)G.matched_pids[i].pid);
 					G.kill_failed = 1;
 					break;

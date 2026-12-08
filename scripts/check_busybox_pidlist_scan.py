@@ -588,18 +588,38 @@ require("read_pid_start_time" in validator and
         "else if (G.matched_pid_count == 0)" in fuser_main and
         "scan_result = FUSER_SCAN_EMPTY;" in fuser_main,
         "all staged generations must be checked, vanished entries compacted, and an empty survivor set reported as empty")
+fuser_scan_pid = body(FUSER, "static enum fuser_scan_result scan_pid_target_references(")
+require('G.recursion_depth = PROC_DIR;' in fuser_scan_pid and
+        'result = scan_recursive(path);' in fuser_scan_pid and
+        'G.recursion_depth = saved_depth;' in fuser_scan_pid,
+        "fuser per-PID rescan must enter and restore the correct procfs recursion depth")
+fuser_identity = body(FUSER, "static int fuser_pid_still_matches_target(")
+identity_before = fuser_identity.index("read_pid_start_time(pid, &current_start_time)")
+target_walk = fuser_identity.index("scan_pid_target_references(pid)", identity_before)
+identity_after = fuser_identity.index("read_pid_start_time(pid, &current_start_time)", target_walk)
+require(identity_before < target_walk < identity_after and
+        fuser_identity.count("current_start_time != expected_start_time") == 2 and
+        "FUSER_SCAN_EMPTY" in fuser_identity and
+        "return 1;" in fuser_identity,
+        "fuser must verify the process generation around a fresh target-inode rescan")
+target_validator = body(FUSER, "static int validate_staged_pid_matches(")
+require("fuser_pid_still_matches_target(" in target_validator and
+        "G.matched_pids[write_index++]" in target_validator and
+        "G.matched_pid_count = write_index;" in target_validator,
+        "fuser must preflight and compact only processes still referencing the target")
 preflight = fuser_main.index("validate_staged_pid_generations()")
+target_preflight = fuser_main.index("validate_staged_pid_matches()", preflight)
 fuser_error = fuser_main.index("if (scan_result == FUSER_SCAN_ERROR)")
 fuser_commit = fuser_main.index("if (fuser_scan_may_signal(scan_result))")
-fuser_recheck = fuser_main.index("read_pid_start_time(", fuser_commit)
+fuser_recheck = fuser_main.index("fuser_pid_still_matches_target(", fuser_commit)
 fuser_kill = fuser_main.index("kill(G.matched_pids[i].pid", fuser_recheck)
-require(preflight < fuser_error < fuser_commit < fuser_recheck < fuser_kill and
-        "if (identity_status == 0)" in fuser_main[fuser_recheck:fuser_kill] and
-        "current_start_time != G.matched_pids[i].start_time" in fuser_main and
+require(preflight < target_preflight < fuser_error < fuser_commit < fuser_recheck < fuser_kill and
+        "if (match_status == 0)" in fuser_main[fuser_recheck:fuser_kill] and
+        "if (match_status < 0)" in fuser_main[fuser_recheck:fuser_kill] and
         'printf("%d ", (int)G.matched_pids[i].pid)' in fuser_main and
         "ssize_t length = read(" in reader and
         "process scan incomplete; no processes signalled" in fuser_main,
-        "fuser must preflight every candidate, then revalidate each PID immediately before its signal")
+        "fuser must revalidate target ownership for all candidates before signalling and immediately before each signal")
 for token in ("FUSER_SCAN_ERROR = -1", "FUSER_SCAN_EMPTY = 0",
               "FUSER_SCAN_MATCH = 1", "return FUSER_SCAN_ERROR;",
               "result == FUSER_SCAN_MATCH"):
