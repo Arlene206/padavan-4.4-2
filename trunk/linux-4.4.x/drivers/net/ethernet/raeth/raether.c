@@ -3022,39 +3022,32 @@ struct net_device_stats *ra_get_stats(struct net_device *dev)
 
 int dump_phy_reg(int port_no, int from, int to, int is_local, int page_no)
 {
-	u32 i = 0;
+	u32 i;
 	u32 temp = 0;
-	u32 r31 = 0;
+	int status;
+
+	if (port_no < 0 || port_no > 31 || page_no < 0 || page_no > 7 ||
+	    (is_local != 0 && is_local != 1) ||
+	    from < 0 || to > 31 || from > to)
+		return -EINVAL;
 
 	if (is_local == 0) {
 		pr_info("\n\nGlobal Register Page %d\n", page_no);
 		pr_info("===============");
-		r31 |= 0 << 15;
-		r31 |= ((page_no & 0x7) << 12);
-		if (!mii_mgr_write(port_no, 31, r31))
-			return -EIO;
-		for (i = 16; i < 32; i++) {
-			if (i % 8 == 0)
-				pr_info("\n");
-			if (!mii_mgr_read(port_no, i, &temp))
-				return -EIO;
-			pr_info("%02d: %04X ", i, temp);
-		}
 	} else {
 		pr_info("\n\nLocal Register Port %d Page %d\n", port_no,
 			page_no);
 		pr_info("===============");
-		r31 |= 1 << 15;
-		r31 |= ((page_no & 0x7) << 12);
-		if (!mii_mgr_write(port_no, 31, r31))
-			return -EIO;
-		for (i = 16; i < 32; i++) {
-			if (i % 8 == 0)
-				pr_info("\n");
-			if (!mii_mgr_read(port_no, i, &temp))
-				return -EIO;
-			pr_info("%02d: %04X ", i, temp);
-		}
+	}
+
+	for (i = (u32)from; i <= (u32)to; i++) {
+		if (i % 8 == 0)
+			pr_info("\n");
+		status = ra_switch_phy_read_page_reg_checked(
+			(u8)port_no, (u8)page_no, (u8)i, is_local, &temp);
+		if (status != 0)
+			return status;
+		pr_info("%02d: %04X ", i, temp);
 	}
 	pr_info("\n");
 	return 0;

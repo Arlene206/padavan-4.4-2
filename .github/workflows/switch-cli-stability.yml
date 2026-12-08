@@ -57,6 +57,7 @@ on:
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/ra_ethtool.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/ra_ethtool.h"
       - "scripts/check_raeth_ethtool_callbacks.py"
+      - "scripts/check_raeth_phy_dump_serialization.py"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/tests/ra_switch_mdio_policy.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/ra_switch_mdio_policy.h"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/ra_switch.c"
@@ -168,6 +169,7 @@ on:
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/ra_ethtool.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/ra_ethtool.h"
       - "scripts/check_raeth_ethtool_callbacks.py"
+      - "scripts/check_raeth_phy_dump_serialization.py"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/tests/ra_switch_mdio_policy.c"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/ra_switch_mdio_policy.h"
       - "trunk/linux-4.4.x/drivers/net/ethernet/raeth/ra_switch.c"
@@ -2137,6 +2139,9 @@ jobs:
               assert pull_request.count('"' + path + '"') == 1, path
           print("RC RTL8367/MTK switch commands reject malformed, partial and overflowing numeric input: PASS")
           PY
+
+      - name: Verify RAETH PHY dump uses the serialized page-read helper
+        run: python3 scripts/check_raeth_phy_dump_serialization.py
 
       - name: Verify RAETH ethtool PHY routing and net_device references
         run: python3 scripts/check_raeth_ethtool_callbacks.py

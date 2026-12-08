@@ -162,6 +162,12 @@ static int tc_phy_read_page_reg_checked(u8 port, u8 page, u8 reg,
 	return status;
 }
 
+int ra_switch_phy_read_page_reg_checked(u8 port, u8 page, u8 reg,
+					 int local, u32 *value)
+{
+	return tc_phy_read_page_reg_checked(port, page, reg, local, value);
+}
+
 static int tc_phy_write_page_reg_checked(u8 port, u8 page, u8 reg,
 					 int local, u32 value)
 {
