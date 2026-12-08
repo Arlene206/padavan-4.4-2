@@ -37,6 +37,7 @@
 #include "xregex.h"
 #include "../libbb/procps_io_policy.h"
 #include "../libbb/procps_stat_policy.h"
+#include "pgrep_pid_policy.h"
 
 /* Idea taken from kill.c */
 #define pgrep (ENABLE_PGREP && applet_name[1] == 'g')
@@ -67,6 +68,187 @@ struct pgrep_pid_candidate {
 	pid_t pid;
 	unsigned long start_time;
 };
+
+
+#define PGREP_PROCFS_READ_SIZE 1024U
+
+/* Read one PID-scoped procfs file with the same bounded EINTR policy as procps. */
+static int pgrep_read_procfs_file(pid_t pid, const char *name,
+                                  char *buffer, size_t size,
+                                  size_t *length)
+{
+	char path[64];
+	int path_length, fd, saved_error = 0;
+	int close_status, close_error;
+	ssize_t bytes;
+
+	if (pid <= 0 || !name || !buffer || size < 2U || !length) {
+		errno = EINVAL;
+		return -1;
+	}
+	path_length = snprintf(path, sizeof(path), "/proc/%u/%s", (unsigned)pid, name);
+	if (path_length < 0 || path_length >= (int)sizeof(path)) {
+		errno = ENAMETOOLONG;
+		return -1;
+	}
+	fd = procps_open_with_retry(path, O_RDONLY);
+	if (fd < 0) {
+		saved_error = errno ? errno : EIO;
+		if (procps_scan_error_is_gone(saved_error)) {
+			errno = 0;
+			return 0;
+		}
+		errno = saved_error;
+		return -1;
+	}
+
+	bytes = procps_read_with_retry(fd, buffer, size - 1U);
+	if (bytes < 0)
+		saved_error = errno ? errno : EIO;
+	close_status = close(fd);
+	close_error = errno ? errno : EIO;
+	if (saved_error == 0 && close_status != 0)
+		saved_error = close_error;
+	if (saved_error != 0) {
+		if (procps_scan_error_is_gone(saved_error)) {
+			errno = 0;
+			return 0;
+		}
+		errno = saved_error;
+		return -1;
+	}
+
+	buffer[bytes] = '\0';
+	*length = (size_t)bytes;
+	errno = 0;
+	return 1;
+}
+
+/*
+ * PID start_time survives execve(). Re-read stat and cmdline around one
+ * another, then require the original generation, stat identity and every
+ * selected pgrep predicate to remain stable before authorizing kill(2).
+ */
+static int pgrep_candidate_matches_current(pid_t pid,
+                                           unsigned long expected_start_time,
+                                           const char *pattern,
+                                           regex_t *regex,
+                                           int ppid2match, int sid2match,
+                                           int invert, int anchor, int full)
+{
+	char stat_before[PGREP_PROCFS_READ_SIZE];
+	char stat_middle[PGREP_PROCFS_READ_SIZE];
+	char stat_after[PGREP_PROCFS_READ_SIZE];
+	char cmdline_before[PGREP_PROCFS_READ_SIZE];
+	char cmdline_after[PGREP_PROCFS_READ_SIZE];
+	char comm_before[COMM_LEN], comm_middle[COMM_LEN], comm_after[COMM_LEN];
+	char *command;
+	regmatch_t match[1];
+	size_t stat_before_length = 0, stat_middle_length = 0;
+	size_t stat_after_length = 0, cmdline_before_length = 0;
+	size_t cmdline_after_length = 0;
+	unsigned int ppid_before, sid_before, ppid_middle, sid_middle;
+	unsigned int ppid_after, sid_after;
+	unsigned long start_before, start_middle, start_after;
+	int stat_before_status, cmdline_before_status;
+	int stat_middle_status, cmdline_after_status, stat_after_status;
+	int identity_matches, filters_match, pattern_matches;
+	int error, i;
+
+	stat_before_status = pgrep_read_procfs_file(pid, "stat", stat_before,
+						   sizeof(stat_before),
+						   &stat_before_length);
+	if (stat_before_status != 1)
+		return pgrep_pid_candidate_result(stat_before_status, 1, 1, 1, 1,
+						  0, 0, errno);
+	if (pgrep_stat_identity_parse(stat_before, stat_before_length,
+				      (unsigned int)pid, comm_before,
+				      sizeof(comm_before), &ppid_before,
+				      &sid_before, &start_before) != 0)
+		return -1;
+	if (start_before != expected_start_time) {
+		errno = 0;
+		return 0;
+	}
+
+	cmdline_before_status = pgrep_read_procfs_file(pid, "cmdline",
+						       cmdline_before,
+						       sizeof(cmdline_before),
+						       &cmdline_before_length);
+	if (cmdline_before_status != 1)
+		return pgrep_pid_candidate_result(1, cmdline_before_status, 1, 1, 1,
+						  0, 0, errno);
+
+	stat_middle_status = pgrep_read_procfs_file(pid, "stat", stat_middle,
+						   sizeof(stat_middle),
+						   &stat_middle_length);
+	if (stat_middle_status != 1)
+		return pgrep_pid_candidate_result(1, 1, stat_middle_status, 1, 1,
+						  0, 0, errno);
+	if (pgrep_stat_identity_parse(stat_middle, stat_middle_length,
+				      (unsigned int)pid, comm_middle,
+				      sizeof(comm_middle), &ppid_middle,
+				      &sid_middle, &start_middle) != 0)
+		return -1;
+
+	cmdline_after_status = pgrep_read_procfs_file(pid, "cmdline",
+						      cmdline_after,
+						      sizeof(cmdline_after),
+						      &cmdline_after_length);
+	if (cmdline_after_status != 1)
+		return pgrep_pid_candidate_result(1, 1, 1, cmdline_after_status, 1,
+						  0, 0, errno);
+
+	stat_after_status = pgrep_read_procfs_file(pid, "stat", stat_after,
+						  sizeof(stat_after),
+						  &stat_after_length);
+	if (stat_after_status != 1)
+		return pgrep_pid_candidate_result(1, 1, 1, 1, stat_after_status,
+						  0, 0, errno);
+	if (pgrep_stat_identity_parse(stat_after, stat_after_length,
+				      (unsigned int)pid, comm_after,
+				      sizeof(comm_after), &ppid_after,
+				      &sid_after, &start_after) != 0)
+		return -1;
+
+	identity_matches = start_middle == expected_start_time &&
+		start_after == expected_start_time &&
+		start_before == start_middle && start_middle == start_after &&
+		ppid_before == ppid_middle && ppid_middle == ppid_after &&
+		sid_before == sid_middle && sid_middle == sid_after &&
+		strcmp(comm_before, comm_middle) == 0 &&
+		strcmp(comm_middle, comm_after) == 0 &&
+		cmdline_before_length == cmdline_after_length &&
+		memcmp(cmdline_before, cmdline_after, cmdline_before_length) == 0;
+
+	command = comm_after;
+	if (cmdline_after_length != 0) {
+		if (full) {
+			for (i = 0; (size_t)i < cmdline_after_length; ++i) {
+				if ((unsigned char)cmdline_after[i] < ' ')
+					cmdline_after[i] = ' ';
+			}
+		} else {
+			cmdline_after[cmdline_after_length] = '\0';
+		}
+		command = cmdline_after;
+	}
+
+	filters_match = (ppid2match < 0 ||
+			 ppid_after == (unsigned int)ppid2match) &&
+			(sid2match < 0 || sid_after == (unsigned int)sid2match);
+	if (filters_match && pattern) {
+		pattern_matches = regexec(regex, command, 1, match, 0) == 0;
+		if (pattern_matches && anchor)
+			pattern_matches = match[0].rm_so == 0 &&
+				match[0].rm_eo == (regoff_t)strlen(command);
+		filters_match = pattern_matches ^ invert;
+	}
+
+	error = errno;
+	return pgrep_pid_candidate_result(1, 1, 1, 1, 1,
+					  identity_matches, filters_match, error);
+}
 
 static void act(unsigned pid, char *cmd, int signo)
 {
@@ -186,11 +368,13 @@ int pgrep_main(int argc UNUSED_PARAM, char **argv)
 		    ) ^ OPT_INVERT
 		) {
 			if (pkill && OPT_FIRST) {
-				int identity_status = procps_pid_generation_is_current(
-					proc->pid, proc->start_time);
-				if (identity_status == 0)
-					continue; /* the first candidate vanished before signalling */
-				if (identity_status < 0) {
+				int match_status = pgrep_candidate_matches_current(
+					(pid_t)proc->pid, proc->start_time, argv[0],
+					&re_buffer, ppid2match, sid2match, OPT_INVERT,
+					OPT_ANCHOR, OPT_FULL);
+				if (match_status == 0)
+					continue; /* current command no longer matches */
+				if (match_status < 0) {
 					identity_error = 1;
 					free_procps_scan(proc);
 					proc = NULL;
@@ -226,8 +410,10 @@ int pgrep_main(int argc UNUSED_PARAM, char **argv)
 	if (pkill && pending_count != 0 && !identity_error) {
 		int kept = 0;
 		for (i = 0; i < pending_count; i++) {
-			int status = procps_pid_generation_is_current(
-				pending_pids[i].pid, pending_pids[i].start_time);
+			int status = pgrep_candidate_matches_current(
+				pending_pids[i].pid, pending_pids[i].start_time,
+				argv[0], &re_buffer, ppid2match, sid2match,
+				OPT_INVERT, OPT_ANCHOR, OPT_FULL);
 			if (status == 0)
 				continue;
 			if (status < 0) {
@@ -240,7 +426,9 @@ int pgrep_main(int argc UNUSED_PARAM, char **argv)
 	}
 	if (pkill && OPT_LAST && cmd_last && last_pid != 0 &&
 	    !identity_error) {
-		int status = procps_pid_generation_is_current(last_pid, last_start_time);
+		int status = pgrep_candidate_matches_current(
+			(pid_t)last_pid, last_start_time, argv[0], &re_buffer,
+			ppid2match, sid2match, OPT_INVERT, OPT_ANCHOR, OPT_FULL);
 		if (status == 0)
 			last_generation_valid = 0;
 		else if (status < 0)
@@ -264,8 +452,9 @@ int pgrep_main(int argc UNUSED_PARAM, char **argv)
 		if (!pkill) {
 			act(matched_pid, cmd_last, signo);
 		} else if (last_generation_valid) {
-			int status = procps_pid_generation_is_current(last_pid,
-							      last_start_time);
+			int status = pgrep_candidate_matches_current(
+				(pid_t)last_pid, last_start_time, argv[0], &re_buffer,
+				ppid2match, sid2match, OPT_INVERT, OPT_ANCHOR, OPT_FULL);
 			if (status > 0) {
 				act(matched_pid, cmd_last, signo);
 			} else if (status < 0) {
@@ -284,8 +473,10 @@ int pgrep_main(int argc UNUSED_PARAM, char **argv)
 	}
 	/* Recheck each process generation immediately before the signal. */
 	for (i = 0; i < pending_count; i++) {
-		int status = procps_pid_generation_is_current(
-			pending_pids[i].pid, pending_pids[i].start_time);
+		int status = pgrep_candidate_matches_current(
+			pending_pids[i].pid, pending_pids[i].start_time,
+			argv[0], &re_buffer, ppid2match, sid2match,
+			OPT_INVERT, OPT_ANCHOR, OPT_FULL);
 		if (status == 0)
 			continue;
 		if (status < 0) {
