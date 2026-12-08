@@ -72,14 +72,14 @@ static void
 test_pid_start_time_parser_binds_pid_and_generation(void)
 {
 	char normal[] =
-		"123 (daemon worker) S 1 2 3 0 -1 0 0 0 0 0 0 0 20 0 1 0 12345 4096 1\\n";
+		"123 (daemon worker) S 1 2 3 0 -1 0 0 0 0 0 0 0 20 0 1 0 12345 4096 1\n";
 	char nested[] =
-		"124 (worker (nested) name with ) marker) R 1 2 3 0 -1 0 0 0 0 0 0 0 20 0 1 0 98765 4096 1\\n";
+		"124 (worker (nested) name with ) marker) R 1 2 3 0 -1 0 0 0 0 0 0 0 20 0 1 0 98765 4096 1\n";
 	char wrong_state[] =
-		"123 (daemon) ? 1 2 3 0 -1 0 0 0 0 0 0 0 20 0 1 0 12345 4096 1\\n";
+		"123 (daemon) ? 1 2 3 0 -1 0 0 0 0 0 0 0 20 0 1 0 12345 4096 1\n";
 	char truncated[] = "123 (daemon) S 1 2 3 0 -1 0 0 0 0 0 0 0 20 0 1 0 ";
 	char signed_start[] =
-		"123 (daemon) S 1 2 3 0 -1 0 0 0 0 0 0 0 20 0 1 0 +12345 4096 1\\n";
+		"123 (daemon) S 1 2 3 0 -1 0 0 0 0 0 0 0 20 0 1 0 +12345 4096 1\n";
 	char overflow[256];
 	unsigned long start_time = 0;
 
@@ -98,7 +98,7 @@ test_pid_start_time_parser_binds_pid_and_generation(void)
 	CHECK(!procps_stat_pid_start_time(signed_start, strlen(signed_start), 123, &start_time),
 	      "start_time field cannot have a sign");
 	snprintf(overflow, sizeof(overflow),
-	         "123 (daemon) S 1 2 3 0 -1 0 0 0 0 0 0 0 20 0 1 0 %lu0 4096 1\\n",
+	         "123 (daemon) S 1 2 3 0 -1 0 0 0 0 0 0 0 20 0 1 0 %lu0 4096 1\n",
 	         ULONG_MAX);
 	CHECK(!procps_stat_pid_start_time(overflow, strlen(overflow), 123, &start_time),
 	      "overflowing start_time values are rejected");

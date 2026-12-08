@@ -326,8 +326,24 @@ int pgrep_main(int argc UNUSED_PARAM, char **argv)
 	}
 
 	if (cmd_last) {
-		if (!pkill || last_generation_valid)
+		if (!pkill) {
 			act(matched_pid, cmd_last, signo);
+		} else if (last_generation_valid) {
+			int status = pgrep_pid_generation_is_current(last_pid,
+							      last_start_time);
+			if (status > 0) {
+				act(matched_pid, cmd_last, signo);
+			} else if (status < 0) {
+				scan_error = errno ? errno : EIO;
+				bb_perror_msg("cannot validate newest PID before signal");
+				if (ENABLE_FEATURE_CLEAN_UP) {
+					free(cmd_last);
+					free(pending_pids);
+				}
+				errno = scan_error;
+				return EXIT_FAILURE;
+			}
+		}
 		if (ENABLE_FEATURE_CLEAN_UP)
 			free(cmd_last);
 	}

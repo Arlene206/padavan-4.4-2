@@ -127,7 +127,7 @@ procps_stat_pid_start_time(const char *record, size_t length,
 	unsigned int field;
 
 	if (!record || !start_time || !expected_pid || length == 0 ||
-	    memchr(record, '\\0', length) != NULL)
+	    memchr(record, '\0', length) != NULL)
 		return 0;
 	end = record + length;
 	open_paren = (const char *)memchr(record, '(', length);
@@ -186,8 +186,8 @@ procps_stat_pid_start_time(const char *record, size_t length,
 		++cursor;
 	}
 	if (cursor == digits || cursor >= end ||
-	    (*cursor != ' ' && *cursor != '\\t' &&
-	     *cursor != '\\n' && *cursor != '\\r'))
+	    (*cursor != ' ' && *cursor != '\t' &&
+	     *cursor != '\n' && *cursor != '\r'))
 		return 0;
 
 	*start_time = value;
