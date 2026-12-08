@@ -1,3 +1,12 @@
+## 2026-12-08 — Update DHCP gateway-unicast checker for LAN classless precedence
+
+- Parent main: `f3015a8af38a44f04d9256159f155189531198e4`. Follow-up checker review found one remaining direct-Parser expectation in `scripts/check_dhcp_gateway_unicast.py`: it still required `udhcpc_lan_bound()` to call `dhcp_lease_router_option_parse()`, even though the production callback now uses the shared RFC3442/249/Router gateway selector.
+- Replaced that stale assertion with caller-level checks for `dhcp_lease_gateway_option_select()`, absence of the Router-only parser, environment reads for options 121/249, option-121 precedence and option-249 fallback gates, and selection before the existing LAN network transaction. Existing gateway policy checks and compiled C regressions remain intact.
+- This is checker/docs only; no production source changed. Exact-head WAN route status and documentation/workflow guard Actions are PENDING at commit creation. Exact HTTPD #47985948680, WAN DHCP #47985694463 (previous checker SHA), workflow-size guard #47985948783 and AI handoff #47985948722 PASS on their respective exact checker SHAs.
+- Production source SHA remains `2bbff092b08f0738770ed8df28efe5a2ce5e986d`. XY-C1 #47985315574 is still IN_PROGRESS at Build XY-C1; TRX verification and artifact upload remain pending. L3 remains PENDING; physical-router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-08 — Refresh HTTPD workflow's DHCP LAN caller contract
 
 - Parent checker commit: `ecacb5e99630b23ea7fd77b3f8908ffb603e746e`. Exact WAN DHCP callback #47985694463 PASS; exact workflow-size guard #47985694489 PASS; exact AI handoff docs #47985694380 PASS.

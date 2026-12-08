@@ -57,7 +57,16 @@ def main() -> None:
     assert "dhcp_lease_ipv4_gateway_is_valid(new_gateway)" in transaction
 
     lan_bound = compact(body(LAN, "udhcpc_lan_bound(char *lan_ifname, int is_renew)"))
-    assert lan_bound.index("dhcp_lease_router_option_parse(") < lan_bound.index("dhcp_lease_bound_apply(")
+    assert "dhcp_lease_gateway_option_select(" in lan_bound
+    assert "dhcp_lease_router_option_parse(" not in lan_bound
+    assert 'value=getenv("staticroutes");' in lan_bound
+    assert 'value=getenv("msstaticroutes");' in lan_bound
+    assert "dhcp_lease_effective_ms_route_list(" in lan_bound
+    assert "has_routes_rfc=value!=NULL;" in lan_bound
+    assert "has_routes_ms=!has_routes_rfc&&value!=NULL;" in lan_bound
+    assert "has_routes_rfc?lease_routes_rfc:NULL" in lan_bound
+    assert "has_routes_ms?lease_routes_ms:NULL" in lan_bound
+    assert lan_bound.index("dhcp_lease_gateway_option_select(") < lan_bound.index("dhcp_lease_bound_apply(")
     wan_bound = compact(body(WAN, "udhcpc_bound(char *wan_ifname, int is_renew_mode)"))
     assert wan_bound.index("dhcp_lease_gateway_option_select(") < wan_bound.index("rc_wan_nvram_copy_snapshot(")
 
