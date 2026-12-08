@@ -32,15 +32,6 @@ for library, symbol, message in CHECKS:
             f"Firefly configure contract: FAIL: {library} failure is not fatal"
         )
 
-if "AC_CHECK_LIB(id3tag,id3_file_open,,[AC_MSG_ERROR([no libid3tag. Try --with-id3tag=dir])],[-lz])" not in configure_in:
-    raise SystemExit("Firefly configure contract: FAIL: zlib is not ordered after libid3tag")
-if 'CFLAGS="$CFLAGS -lz"' in configure_in or "CFLAGS=$oldcflags" in configure_in:
-    raise SystemExit("Firefly configure contract: FAIL: zlib is incorrectly passed through CFLAGS")
-if 'LIBS="-lid3tag -lz $LIBS"' not in configure:
-    raise SystemExit("Firefly configure contract: FAIL: generated link probe puts zlib after libid3tag")
-if 'CFLAGS="$CFLAGS -lz"' in configure or "CFLAGS=$oldcflags" in configure:
-    raise SystemExit("Firefly configure contract: FAIL: generated configure retains the old CFLAGS workaround")
-
     failure = f"error: {message}"
     offset = configure.find(failure)
     if offset < 0 or "(exit 1); exit 1;" not in configure[offset:offset + 500]:
@@ -51,6 +42,17 @@ if 'CFLAGS="$CFLAGS -lz"' in configure or "CFLAGS=$oldcflags" in configure:
         raise SystemExit(
             f"Firefly configure contract: FAIL: generated {library} uses status of echo"
         )
+
+# zlib is a dependent library of libid3tag, so it must follow -lid3tag in the
+# link probe (the fifth AC_CHECK_LIB argument), not precede it in CFLAGS.
+if "AC_CHECK_LIB(id3tag,id3_file_open,,[AC_MSG_ERROR([no libid3tag. Try --with-id3tag=dir])],[-lz])" not in configure_in:
+    raise SystemExit("Firefly configure contract: FAIL: zlib is not ordered after libid3tag")
+if 'CFLAGS="$CFLAGS -lz"' in configure_in or "CFLAGS=$oldcflags" in configure_in:
+    raise SystemExit("Firefly configure contract: FAIL: zlib is incorrectly passed through CFLAGS")
+if 'LIBS="-lid3tag -lz $LIBS"' not in configure:
+    raise SystemExit("Firefly configure contract: FAIL: generated link probe puts zlib after libid3tag")
+if 'CFLAGS="$CFLAGS -lz"' in configure or "CFLAGS=$oldcflags" in configure:
+    raise SystemExit("Firefly configure contract: FAIL: generated configure retains the old CFLAGS workaround")
 
 # The checked-in generated configure retains legacy dependency probes that
 # are disabled in configure.in; they must also terminate non-zero if reached.

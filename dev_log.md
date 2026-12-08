@@ -1,3 +1,11 @@
+## 2026-12-08 — Repair Firefly configure regression test indentation
+
+- Parent main: 5efd19c2152c932998163c637aca1515f2e687c2. The new zlib link-order assertions in `test_firefly_configure_failure.py` were inserted outside the `for` body and left the following per-library error-status assertions unexpectedly indented.
+- Rewrote the script so each active library error check remains inside the loop, while zlib ordering, legacy generated-only probes, and stale `config_done` postconditions are checked afterward.
+- No production source changed. Exact-head XY-C1 run #48179224283 was pending; this correction triggers a new exact-head run.
+
+---
+
 ## 2026-12-08 — Put zlib after libid3tag in Firefly link probe
 
 - Parent main: 64140eb8fb96f2d3c26e6ffb7853e37ad92a83bc. The previous XY-C1 log shows `id3tag.h` is found but `AC_CHECK_LIB(id3tag,id3_file_open)` reports no. Source review found the probe adds `-lz` through `CFLAGS`, which puts zlib before `-lid3tag`; this order is invalid when the ID3 tag library is static and references zlib.

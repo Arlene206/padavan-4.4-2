@@ -2,11 +2,17 @@
 
 ## Current repository state
 
-- Live `main` before the ID3 tag link-order correction: `64140eb8fb96f2d3c26e6ffb7853e37ad92a83bc`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- Firefly configure fail-closed work is in commits `4aeb0f4` and `64140eb`: active Autoconf missing-library checks now fail non-zero; generated-only legacy vorbis/FLAC probes are also non-zero; `config_test` refuses to trust `config_done` without the generated Makefile.
-- Review of the original XY-C1 log confirms `id3tag.h` is found but `id3_file_open` link detection fails. The old configure.in placed `-lz` in `CFLAGS`, which puts zlib before the tested `-lid3tag` in the link command. For static libid3tag that order cannot resolve zlib references. This slice moves `-lz` to the fifth `AC_CHECK_LIB` argument so the probe links `-lid3tag -lz`.
-- Exact-head XY-C1 run `#48178941400` on `64140eb` was still pending at last poll; earlier XY-C1 `#48176291199` on `0063a3a` failed with the previous false-success configure behavior. No Build/TRX/artifact success or L3/L4 result yet.
-- Firefly PID generation run `#48176819979` PASS on `40ea56e`; p910nd `#48174885340` PASS on `cd7238a`; legacy PID-path run `#48175325831` PASS on `fdc78d2`.
+- Live `main` before this test-script indentation repair: `5efd19c2152c932998163c637aca1515f2e687c2`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Firefly configure commits `4aeb0f4` and `64140eb` fixed false-success Autoconf exits, covered stale generated vorbis/FLAC probes, and guarded the `config_done` sentinel with Makefile existence.
+- Commit `5efd19c` moves `-lz` from CFLAGS into the fifth `AC_CHECK_LIB(id3tag,...)` argument, so the probe links `-lid3tag -lz` in dependency order. The newly extended static test had a Python indentation error in the zlib assertions; this follow-up rewrites the test file with all checks correctly scoped.
+- Exact-head XY-C1 run `#48179224283` on `5efd19c` was in progress at last poll. Previous XY run `#48178941400` on `64140eb` was also running the full firmware build. No TRX/artifact/L3 result is yet available.
+- Frozen backup remains unchanged. Physical-router L4 is NOT VERIFIED.
+
+## Active task — Validate Firefly configure and XY-C1 build
+
+- Parent main: `5efd19c2152c932998163c637aca1515f2e687c2`. The new static checker must execute cleanly before the full XY-C1 build.
+- Next: inspect exact-head static test and build; if the ID3 link still fails, use the resulting link diagnostics to fix the genuine staged library integration.
+
 
 ## Active task — Fix ID3 tag configure link ordering and validate XY-C1
 
@@ -336,6 +342,6 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 Recover once, then continue the same authorized engineering task across conversations. Use one atomic main commit per logical slice: create all blobs, one complete tree and one commit, then update main with a non-forced expected-SHA compare-and-swap. Inspect exact-head Actions, continue independent tasks while checks are pending, and finish a safe slice before context exhaustion. Before context exhaustion, leave an accurate first action and verification record. Do not ask the user what to do next.
 ## Exact first action for the next GPT
 
-1. Refresh `refs/heads/main`; inspect XY-C1 exact-head configure static test and Build after the ID3 zlib link-order correction.
-2. If the `id3_file_open` probe still fails, capture `config.log` around that link test, identify the missing symbol/library path, and repair the libid3tag stage/install path without disabling ID3. L3 requires Build, TRX verification and artifact upload PASS on the same SHA.
-3. Continue independent lifecycle/security slices while CI is pending; keep the frozen backup unchanged and update main only via full-tree atomic commits with non-forced expected-SHA CAS. Physical-router L4 remains NOT VERIFIED.
+1. Refresh `refs/heads/main`; confirm `test_firefly_configure_failure.py` passes on the new exact SHA and inspect XY-C1 Build.
+2. If ID3 linking still fails, capture configure's link diagnostics and verify the staged libid3tag file/symbol path; preserve tag support. L3 requires Build, TRX verification and artifact upload all PASS on one exact SHA.
+3. Continue independent source-backed fixes while CI runs. Preserve frozen backup and use a complete Git tree/atomic commit with non-forced expected-SHA update. Physical-router L4 remains NOT VERIFIED.
