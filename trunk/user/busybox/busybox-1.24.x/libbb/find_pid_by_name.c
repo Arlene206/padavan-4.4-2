@@ -8,6 +8,8 @@
  */
 
 #include "libbb.h"
+#include <stdlib.h>
+
 #include "procps_io_policy.h"
 #include "procps_stat_policy.h"
 #include "procps_name_policy.h"
@@ -410,10 +412,15 @@ struct procps_pid_candidate {
 	unsigned long start_time;
 };
 
+/*
+ * xrealloc() is fatal on allocation failure. This callback intentionally
+ * uses realloc() directly so PID enumeration can return NULL and errno
+ * without terminating the router's management process.
+ */
 static void *
 procps_pidlist_realloc(void *items, size_t bytes)
 {
-	return xrealloc(items, bytes);
+	return realloc(items, bytes);
 }
 
 pid_t* FAST_FUNC find_pid_by_name(const char *procName)
@@ -459,7 +466,7 @@ pid_t* FAST_FUNC find_pid_by_name(const char *procName)
 		return NULL;
 	}
 
-	pidList = xzalloc(sizeof(*pidList));
+	pidList = calloc(1, sizeof(*pidList));
 	if (!pidList) {
 		alloc_error = errno ? errno : ENOMEM;
 		free(pending);

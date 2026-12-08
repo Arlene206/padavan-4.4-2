@@ -115,8 +115,12 @@ require("procps_pidlist_vector_grow_with" in POLICY and
         "test_pidlist_vector_growth_rejects_invalid_arguments" in TEST,
         "PID-list vector growth must be overflow-checked and fault-tested for allocation failures")
 require("procps_pidlist_vector_grow_with" in FIND_PID and
-        '#include "procps_pidlist_policy.h"' in FIND_PID,
-        "find_pid_by_name must include and use the tested checked-growth policy")
+        '#include "procps_pidlist_policy.h"' in FIND_PID and
+        "return realloc(items, bytes);" in FIND_PID and
+        "pidList = calloc(1, sizeof(*pidList));" in FIND_PID and
+        "pidList = xzalloc(" not in FIND_PID and
+        "return xrealloc(items, bytes);" not in FIND_PID,
+        "find_pid_by_name must use recoverable, nonfatal allocation paths")
 require("comm_match(p, procName)" in name_matcher and
         "bb_basename(p->argv0)" in name_matcher,
         "the shared process-name matcher must preserve comm and argv0 matching semantics")
