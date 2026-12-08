@@ -2,13 +2,13 @@
 
 ## Current repository state
 
-- Current main immediately before the BusyBox task-directory/context lifecycle slice: `8708ac7e4860cbb00b8a5487af1246ba3bc00fdd`; this handoff is included in the resulting main commit (THIS COMMIT). The earlier nested-tree mistake was repaired by `b48a6a2ba828763bc6f24cb9aaa27d728dce92b7`; the root tree remains intact.
+- Current main immediately before the BusyBox lsof fd-inventory slice: `8d9eb358213feda7731c87107f2fd30fbef064ae`; this handoff is included in the resulting main commit (THIS COMMIT). The earlier nested-tree mistake was repaired by `b48a6a2ba828763bc6f24cb9aaa27d728dce92b7`; the root tree remains intact.
 - Develop on main only. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it. PR #1 remains closed/unmerged; review its unique patch for target OpenSSL/API compatibility before any port.
 - No local checkout is available in this session. SCUT watchdog comm-snapshot/execve regression passed exact-head workflow #48031202133; XL2TPD ASan/UBSan PID-file policy test and static checker passed exact-head Process run #48031709923. No local shell tests, MIPS firmware builds, target runtime or physical-router validation are claimed.
 
 ## Active task
 
-Make BusyBox thread inventory fail closed when `/proc/PID/task` cannot be opened for reasons other than process disappearance, and release the previous per-PID SELinux context before looking up the next one. Preserve the existing nullable-context semantics for kernels where the SELinux label is unavailable.
+Make BusyBox `lsof` report an incomplete result when a per-process `/proc/PID/fd` directory cannot be read or an fd symlink fails for reasons other than process/fd disappearance. Preserve normal races where processes or individual descriptors close while being enumerated.
 
 Completed source slices:
 - AliyunDrive WebDAV: `c35b308288592d75de2711989f9cd02e706c9e6b`, tests through `55d6e76f88ba18c9888f1b831852658f1130bd19`.
@@ -79,6 +79,16 @@ The process scanner audit has since advanced through Redsocks and into Adbyby. T
 - The new source follow-up addresses an additional incomplete-snapshot path: `PSSCAN_TASKS` previously ignored all `opendir("/proc/PID/task")` failures. It now skips only ENOENT/ESRCH disappearance and aborts on permission/I/O errors. Also free and reset the previous PID's SELinux context before each new lookup to prevent per-process context allocations leaking as the iterator is reused; retain the existing NULL-on-unavailable-label behavior for compatibility.
 - Static source checker now covers task-directory failure gating and SELinux context pointer reuse. No local checkout/compiler, MIPS firmware build or target-router verification is claimed. Exact-head Actions for this checkpoint are pending.
 - Next: inspect exact-head Actions; then audit all direct `procps_scan()` callers for NULL/error/EOF semantics and confirm the SELinux behavior against the target libselinux version before changing its error policy.
+
+## Current BusyBox process iterator and thread-directory checkpoint
+
+- Base main: `8d9eb358213feda7731c87107f2fd30fbef064ae`; resulting checkpoint: THIS COMMIT.
+- On parent `8708ac7e4860cbb00b8a5487af1246ba3bc00fdd`, dedicated BusyBox host regression #48047479965 PASS and process-lifecycle inventory #48047479971 PASS; umbrella process lifecycle #48047480040 later PASS. HTTPD #48047480383, USB #48047480025, NVRAM #48047479950, MiniUPnP select/NFQUEUE/UDP #48047480072/#48047479952/#48047480009, AI handoff docs #48047480135 and 802.1x #48047480012 PASS. XY-C1 firmware run #48047479984 was still in progress at the last direct poll; no final MIPS build/firmware conclusion was available then.
+- The task-directory fix now skips only ENOENT/ESRCH and aborts on EACCES/EIO/etc.; the SELinux context pointer is freed/reset before each per-PID getpidcon call while retaining the old NULL-on-unavailable-label behavior. This avoids both silent partial thread inventories and context leaks.
+- A caller audit found most procps_scan consumers already distinguish NULL+errno from successful EOF (ps, top, pgrep/pkill, pstree, find_pid_by_name/pidof, mdev, sestatus). BusyBox `lsof` was the exception: it silently ignored `/proc/PID/fd` open/read failures and readlink errors, potentially returning partial listings with success.
+- This slice makes lsof report fd-directory, readdir, readlink and closedir failures; only ENOENT/ESRCH process or descriptor disappearance is treated as a normal race. Added static contract coverage to the BusyBox checker.
+- No local checkout/compiler; exact-head Actions pending. No physical-router verification claimed.
+- Next: verify exact-head BusyBox/workflow results, inspect any caller issue revealed by Actions, and continue auditing other procfs consumers outside direct `procps_scan()` callers.
 
 ## Completed Redsocks slice
 
@@ -176,7 +186,7 @@ The process scanner audit has since advanced through Redsocks and into Adbyby. T
 
 ## Exact first action for the next GPT
 
-1. Inspect all Actions attached to the live main SHA containing this task-directory/context-lifecycle slice. Fix any failure; then review each BusyBox `procps_scan()` caller (notably ps, top, pgrep, find_pid_by_name, lsof and pstree) for fail-closed scan error handling and valid early-stop semantics.
+1. Inspect all Actions for the live main SHA containing the lsof error-propagation change. Repair any host/source checker failure, then search for remaining procfs readers that suppress permission/I/O failures while producing ostensibly complete listings.
 
 ## Mandatory handoff checkpoint
 

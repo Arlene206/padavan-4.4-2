@@ -1,3 +1,14 @@
+## 2026-12-08 — Fail closed on BusyBox lsof descriptor enumeration
+
+- Base main: `8d9eb358213feda7731c87107f2fd30fbef064ae`; resulting commit: THIS COMMIT.
+- The broader caller audit found ps, top, pgrep/pkill, pstree, find_pid_by_name/pidof, mdev and sestatus already use errno/NULL to distinguish an incomplete procps scan. BusyBox `lsof` was the exception at the descriptor layer: it silently ignored `/proc/PID/fd` open failures, readdir failures, readlink failures and close failures, then returned success with a partial list.
+- Updated lsof to skip only ENOENT/ESRCH process or individual-fd disappearance races. Permission/I/O/other errors stop enumeration, close the active fd directory, release the procps iterator, preserve the first error and return EXIT_FAILURE.
+- Extended `check_busybox_procps_stat.py` to enforce lsof’s fail-closed open/readdir/readlink/closedir behavior. Dedicated BusyBox workflow already includes lsof and checker path filters.
+- Parent #8708: BusyBox host regression #48047479965 PASS; process-lifecycle inventory #48047479971 PASS; umbrella #48047480040 PASS. XY-C1 cross-build #48047479984 remained running at last poll; no MIPS firmware conclusion claimed. No local compiler/router testing.
+- Next: inspect exact-head lsof/BusyBox Actions and audit remaining procfs readers outside direct procps_scan callers.
+
+---
+
 ## 2026-12-08 — Fail closed on BusyBox task-directory opens and release SELinux context
 
 - Base main: `8708ac7e4860cbb00b8a5487af1246ba3bc00fdd`; resulting commit: THIS COMMIT.

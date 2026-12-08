@@ -201,4 +201,19 @@ require("test_exact_length_inputs_need_no_sentinel_byte" in test and
         "exact-length numeric tail is validated without a NUL sentinel" in test,
         "exact-length non-NUL-terminated inputs must be covered by the host regression")
 
+
+lsof_source = (ROOT / "trunk/user/busybox/busybox-1.24.x/procps/lsof.c").read_text()
+lsof_body_start = lsof_source.index("int lsof_main(")
+lsof_body = lsof_source[lsof_body_start:]
+require("lsof_proc_error_is_gone" in lsof_body and
+        "error == ENOENT" in lsof_body and "error == ESRCH" in lsof_body and
+        "if (!d_fd)" in lsof_body and "lsof_proc_error_is_gone(open_error)" in lsof_body and
+        "errno = 0;\\n\\t\\t\\tentry = readdir(d_fd);" in lsof_body and
+        "if (errno != 0)" in lsof_body and
+        "lsof_proc_error_is_gone(link_error)" in lsof_body and
+        "closedir(d_fd) != 0" in lsof_body and
+        "free_procps_scan(proc);" in lsof_body and
+        "errno = scan_error;" in lsof_body,
+        "lsof must report incomplete fd inventories while skipping only vanished tasks/descriptors")
+
 print("BusyBox procps stat source contract: PASS")

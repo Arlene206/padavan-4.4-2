@@ -42,10 +42,16 @@
  * gpm       1128 root    4u  unix 0xffff88007c09ccc0                1302 /dev/gpmctl
  */
 
+static int lsof_proc_error_is_gone(int error)
+{
+	return error == ENOENT || error == ESRCH;
+}
+
 int lsof_main(int argc, char **argv) MAIN_EXTERNALLY_VISIBLE;
 int lsof_main(int argc UNUSED_PARAM, char **argv UNUSED_PARAM)
 {
 	procps_status_t *proc = NULL;
+	int scan_error = 0;
 
 	errno = 0;
 	while ((proc = procps_scan(proc, PSSCAN_PID|PSSCAN_EXE)) != NULL) {
@@ -60,22 +66,55 @@ int lsof_main(int argc UNUSED_PARAM, char **argv UNUSED_PARAM)
 
 		baseofs = sprintf(name, "/proc/%u/fd/", proc->pid);
 		d_fd = opendir(name);
-		if (d_fd) {
-			while ((entry = readdir(d_fd)) != NULL) {
-				/* Skip entries '.' and '..' (and any hidden file) */
-				if (entry->d_name[0] == '.')
-					continue;
-
-				safe_strncpy(name + baseofs, entry->d_name, 10);
-				if ((fdlink = xmalloc_readlink(name)) != NULL) {
-					printf("%d\t%s\t%s\n", proc->pid, proc->exe, fdlink);
-					free(fdlink);
-				}
-			}
-			closedir(d_fd);
+		if (!d_fd) {
+			int open_error = errno ? errno : EIO;
+			if (lsof_proc_error_is_gone(open_error))
+				continue; /* process exited during /proc enumeration */
+			scan_error = open_error;
+			break;
 		}
+
+		for (;;) {
+			errno = 0;
+			entry = readdir(d_fd);
+			if (!entry) {
+				if (errno != 0)
+					scan_error = errno;
+				break;
+			}
+
+			/* Skip entries '.' and '..' (and any hidden file) */
+			if (entry->d_name[0] == '.')
+				continue;
+
+			safe_strncpy(name + baseofs, entry->d_name, 10);
+			errno = 0;
+			fdlink = xmalloc_readlink(name);
+			if (fdlink) {
+				printf("%d\t%s\t%s\n", proc->pid, proc->exe, fdlink);
+				free(fdlink);
+			} else {
+				int link_error = errno ? errno : EIO;
+				if (!lsof_proc_error_is_gone(link_error)) {
+					scan_error = link_error;
+					break;
+				}
+				/* An individual descriptor may close during enumeration. */
+			}
+		}
+
+		if (closedir(d_fd) != 0 && scan_error == 0)
+			scan_error = errno ? errno : EIO;
+		if (scan_error != 0)
+			break;
 	}
 
+	if (scan_error != 0) {
+		free_procps_scan(proc);
+		errno = scan_error;
+		bb_perror_msg("can't scan /proc");
+		return EXIT_FAILURE;
+	}
 	if (errno != 0) {
 		bb_perror_msg("can't scan /proc");
 		return EXIT_FAILURE;
