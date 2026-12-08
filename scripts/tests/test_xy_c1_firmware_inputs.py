@@ -889,6 +889,11 @@ class FirmwareInputPathTests(unittest.TestCase):
         self.assertIn('      - "trunk/libs/libav/**"', workflow)
         self.assertFalse(is_non_firmware_input(libav_source))
 
+        sqlite_source = "trunk/libs/libsqlite/Makefile"
+        self.assertFalse(is_non_firmware_input(sqlite_source))
+        self.assertTrue(has_firefly_package_changes([sqlite_source]))
+        self.assertIn('      - "trunk/libs/libsqlite/Makefile"', workflow)
+
         self.assertIn(
             "FIREFLY_CHANGED: ${{ steps.firmware_inputs.outputs.firefly_changed }}",
             workflow,

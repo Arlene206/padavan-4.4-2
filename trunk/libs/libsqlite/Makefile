@@ -13,6 +13,7 @@ include $(INCLUDE_DIR)/package.mk
 
 # SQLite's bundled configure is not a three-way GNU Autoconf configure script.
 # It accepts --host/--build for cross-compiling but rejects the generic --target.
+# The optional Firefly/mt-daapd package links SQLite through --enable-sqlite3.
 CONFIGURE_ARGS := $(filter-out --target=%,$(CONFIGURE_ARGS))
 
 CONFIGURE_ARGS += \

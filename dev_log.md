@@ -1,3 +1,11 @@
+## 2026-12-08 — Include SQLite in Firefly-enabled firmware validation
+
+- Parent main: 9a3a09a4693a274e1793977654e4225401a58dfe. Commit 9a3a09a4693a274e1793977654e4225401a58dfe removes the generic unsupported `--target` from SQLite configure arguments and adds a standalone GNU make regression.
+- Follow-up review found that Firefly's package Makefile configures mt-daapd with `--enable-sqlite3`, but the XY-C1 detector's `firefly_changed` classification only included Firefly source and libav. A SQLite-only change would trigger a normal XY-C1 build while leaving the optional Firefly package disabled.
+- Added `trunk/libs/libsqlite/` as a Firefly production dependency in the detector and regression. Documented the mt-daapd link dependency next to the package-local configure filter. The existing workflow already watches the SQLite Makefile path, and will temporarily set CONFIG_FIRMWARE_INCLUDE_FIREFLY=y for this change.
+- Exact-head XY-C1 run #48153225781 for 9a3a09a is still building; its SQLite cross-configure unit test and firmware-input detector test passed. The new commit will trigger a second build with Firefly explicitly enabled. No L3 claim until Build, TRX verification and artifact upload pass on that same SHA.
+
+---
 ## 2026-12-08 — Drop the unsupported target flag for SQLite
 
 - Parent main: 7568d8a1e0f3aecc63f0090207a60ca213d399ae. Its exact-head XY-C1 run is the first to get beyond the libav linker failure, but it stopped while configuring SQLite 3.49.2: the bundled configure reported `Error: Unknown option --target`.

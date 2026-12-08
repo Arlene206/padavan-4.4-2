@@ -2,25 +2,26 @@
 
 ## Current repository state
 
-- Main parent for this SQLite cross-configure correction: 7568d8a1e0f3aecc63f0090207a60ca213d399ae. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains immutable.
-- Libav package-local linker-driver fix (9cb35f6) and Firefly PID-path replacement fence (e40e7205) are in this ancestry. Their source host regressions passed. The exact XY-C1 run #48151502845 for e40 reached libav and several other packages, then failed in SQLite configure with `Error: Unknown option --target`; TRX and artifact steps were skipped.
-- The bounded pkill snapshot reader has been fixed through callback contract corrections in 7568d8a1; exact-head Actions for that SHA were still running at last poll.
-- Physical-router L4 remains NOT VERIFIED.
+- Main before this Firefly dependency-validation slice: 9a3a09a4693a274e1793977654e4225401a58dfe. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains immutable.
+- SQLite configure fix 9a3a09a4693a274e1793977654e4225401a58dfe removes only the unsupported generic `--target` argument; the standalone GNU make regression and input-detector test passed in XY-C1 run #48153225781. That run was still in `Build XY-C1` at the last poll.
+- The exact e40e7205 XY-C1 build #48151502845 had progressed through libav and failed at SQLite configure (`Unknown option --target`); this was the root cause for the package-local filter in 9a3a09a.
+- Firefly/mt-daapd configures with `--enable-sqlite3`. The detector previously marked only Firefly and libav paths as requiring the optional Firefly-enabled image. This slice includes `trunk/libs/libsqlite/` in that dependency set and adds a regression, so a SQLite change exercises both the corrected configure and Firefly package build.
+- Earlier Firefly PID rollback and signal-path host suites passed on their exact source SHAs. The exact Firefly-enabled XY-C1 target build is not yet validated.
+- Frozen backup untouched. Physical-router L4 remains NOT VERIFIED.
 
-## Active task — Correct SQLite target-configure arguments
+## Active task — Validate SQLite and Firefly together in the MIPS build
 
-- Base main: 7568d8a1e0f3aecc63f0090207a60ca213d399ae; resulting checkpoint: THIS COMMIT.
-- XY-C1 #48151502845 showed that `package.mk` injects generic `--target=$(GNU_TARGET_NAME)`, `--host` and `--build` flags. SQLite 3.49.2's bundled configure accepted the host/build values but rejected `--target`, failing at `libsqlite` before TRX generation. The libav linker-driver correction allowed the build to progress to this separate blocker.
-- Filter only `--target=%` from SQLite's inherited CONFIGURE_ARGS after including package.mk. Keep `--host`, `--build` and the package's existing options unchanged.
-- Add a standalone GNU make regression for the exact filter semantics and a workflow source-check step; make SQLite's Makefile and the test path trigger XY-C1 so the corrected cross-configure is exercised by the real MIPS build.
-- Next: verify exact-head SQLite regression and XY-C1 build for THIS COMMIT. Require Build XY-C1, TRX verification and artifact upload PASS on the exact same SHA before claiming firmware L3. No L3/L4 claim yet.
+- Base main: 9a3a09a4693a274e1793977654e4225401a58dfe; resulting checkpoint: THIS COMMIT.
+- SQLite's `Makefile` now documents its link dependency from optional Firefly/mt-daapd (`--enable-sqlite3`). `has_firefly_package_changes()` classifies SQLite production package changes as requiring `firefly_changed=true`; the XY-C1 workflow already watches the SQLite Makefile and toggles `CONFIG_FIRMWARE_INCLUDE_FIREFLY=y` temporarily for that variant.
+- Regression in `scripts/tests/test_xy_c1_firmware_inputs.py` requires SQLite paths to select the Firefly variant and verifies the workflow trigger.
+- Next: inspect exact-head Actions for THIS COMMIT. Confirm the detector output selects Firefly, SQLite configure no longer rejects `--target`, mt-daapd and its package links compile, then Build XY-C1, TRX verification and artifact upload all PASS on this exact SHA before recording L3.
+- Continue other independent source review while target build runs. L4 requires a physical router and is NOT VERIFIED.
 
 ## Verification boundary
 
-- e40e7205c72f22734b4d4459cfe9f77f8efec8ff: Firefly host #48151502616 PASS; Process inventory #48151502523 PASS; AI handoff #48151502617 PASS; NVRAM #48151502636 PASS. XY-C1 #48151502845 FAIL in SQLite configure because `--target` was unsupported; Build XY-C1 failed and TRX/artifact steps were skipped.
-- 7568d8a1e0f3aecc63f0090207a60ca213d399ae: Process inventory #48152888565 PASS; AI handoff #48152888530 PASS; BusyBox procps #48152888611 was in progress at last poll. Other listed host runs mostly completed PASS; no status yet for all concurrent jobs.
-- This SQLite fix's exact-head regression and MIPS build are pending at commit creation. Physical-router L4 NOT VERIFIED.
-
+- 9a3a09a4693a274e1793977654e4225401a58dfe: XY-C1 #48153225781 passed SQLite configure-argument regression, firmware input detector regression and detection step; Build XY-C1 was PENDING at last poll. Process inventory #48153225756 PASS.
+- The earlier e40 XY-C1 #48151502845 FAILED at SQLite `--target`; TRX and artifact steps skipped. This current dependency-wiring slice is intended to prove the Firefly-enabled path after that fix.
+- No L3/L4 claim.
 ## Current BusyBox pkill generation-fence checker correction
 
 - Base main: `e021038b9b8281c49051195c0b8b4f0dbd1fb962`; resulting checkpoint: THIS COMMIT.
