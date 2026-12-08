@@ -813,6 +813,26 @@ class FirmwareInputPathTests(unittest.TestCase):
                 self.assertEqual(workflow.count(f'      - "{path}"'), 1)
                 self.assertFalse(is_non_firmware_input(path))
 
+    def test_xl2tpd_production_package_triggers_xy_c1_firmware_build(self):
+        workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
+        trigger = '      - "trunk/user/xl2tpd/**"'
+        self.assertEqual(workflow.count(trigger), 1)
+
+        # xl2tpd is unconditionally included in firmware userland and its
+        # package installs the daemon into /usr/sbin, so production edits
+        # must reach the target cross-build rather than host-only CI.
+        user_make = (ROOT / "trunk/user/Makefile").read_text()
+        package_make = (ROOT / "trunk/user/xl2tpd/Makefile").read_text()
+        self.assertIn("+= xl2tpd", user_make)
+        self.assertIn("BuildPackage,xl2tpd", package_make)
+        self.assertFalse(is_non_firmware_input("trunk/user/xl2tpd/src/xl2tpd.c"))
+        self.assertFalse(is_non_firmware_input(
+            "trunk/user/xl2tpd/src/xl2tpd_pidfile_policy.h"
+        ))
+        self.assertTrue(is_non_firmware_input(
+            "trunk/user/xl2tpd/src/tests/xl2tpd_pidfile_policy.c"
+        ))
+
     def test_vsftpd_production_sources_trigger_xy_c1_firmware_build(self):
         workflow = (ROOT / ".github/workflows/xy-c1-firmware-validation.yml").read_text()
         source_path = '      - "trunk/user/vsftpd/src/**"'

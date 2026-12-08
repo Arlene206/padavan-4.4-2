@@ -2,44 +2,16 @@
 
 ## Current repository state
 
-- Active branch: main; current source commit: 45df173778d94c33edefb73192806efddc5c215f. Main-only atomic commits; use a complete Git tree and non-forced expected-SHA update.
-- Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; do not modify it.
-- xl2tpd PID-file hardening is implemented: persistent sibling flock, no-follow checked publication, full EINTR/short-write handling, and retained PID descriptor to pin its inode until shutdown. Exact-head xl2tpd workflow #48138157499 PASS (GNU89/ASan/UBSan compile, runtime lock/write/publication/inode-replacement tests, production startup/shutdown contract).
-- Exact 45df process inventory source job #48138164501 PASS and umbrella inventory #48138157478 PASS. MiniUPnP select/UDP/NFQUEUE #48138157762/#48138157332/#48138157493 PASS; 802.1x #48138157408 PASS; workflow-size guard #48138165432 PASS. HTTPD #48138157497 and NVRAM #48138164106 were in progress at the last poll; inspect current status.
-- AI handoff validator #48138164250 FAILED because root dev_log.md had 121 entries; it requires a rolling window of 20–119 and archives the oldest 100 at rotation. This commit fixes that by preserving all 100 evicted entries in docs/dev-log/2026/12/part-069.md, retaining newest 21 in dev_log.md and updating the canonical index. The archive/checker result is pending on the new SHA.
-- XY-C1 firmware validation #48135489042 eventually passed Build, TRX verification and artifact upload, but only for exact SHA 04c3709f233fed3dddc7b61c57072b45556949d5. No claim that later xl2tpd source was covered by that build. Physical-router L4 remains NOT VERIFIED.
+- Live main: `e3157746211ebaaf87375a1e926f0cded47a6126` before the current XY-C1 trigger-coverage slice. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
+- xl2tpd production hardening at `45df173778d94c33edefb73192806efddc5c215f`: persistent sibling lock, no-follow PID publication, checked writes and retained PID descriptor pinning its inode until shutdown. Dedicated workflow #48138157499 PASS. This source SHA has not had an XY-C1 firmware build: the XY-C1 workflow's path filter omitted `trunk/user/xl2tpd/**`.
+- LPRng SIGCHLD source changes through `f0061c566873a0150fef52dca65ff233ae2568ba` received dedicated workflow #48128647654 with a historical test compile failure that was later corrected. Exact LPRng workflow #48130511800 on test/checker SHA `95caffccbc16ba74f094e5449a6f9bce2b9665f2` PASS (all policy executables and integration assertions). The current production LPRng source remains covered by XY-C1 run #48128647601 on `f0061c...`: Build XY-C1, TRX verification and artifact upload all PASS; artifact `XY-C1-firmware-f0061c566873a0150fef52dca65ff233ae2568ba` (12,971,748 bytes).
+- XY-C1 run #48130511661 on `95caff...` was intentionally host-only (Build/TRX/upload skipped) because that commit changed only tests/checker/docs; do not mistake it for a firmware build. The earlier XY-C1 run #48116809996 on `2bbaae3...` failed during Build and was followed by successful exact production builds at #48124679776 (SHA `b21e5e...`) and #48128647601 (SHA `f0061c...`).
+- Archive rotation on live main is complete: AI handoff workflow #48138805106 PASS; `docs/dev-log/2026/12/part-069.md` contains 100 indexed records, root `dev_log.md` retains 21. MiniUPnP UDP/NFQUEUE/select and 802.1x exact e315 workflows all PASS.
+- Process inventory #48138157478, fail-closed process inventory #48138164501, NVRAM #48138164106 and HTTPD #48138157497 PASS on source SHA `45df...`. XY-C1 #48135489042 passed Build/TRX/artifact only on older SHA `04c3709f233fed3dddc7b61c57072b45556949d5`, not the later xl2tpd changes. Physical-router L4 remains NOT VERIFIED.
 
-## Active task — Validate archive rotation and production xl2tpd target
+## Active task
 
-- First inspect the AI handoff documentation workflow for the new exact SHA. Confirm the archive index, 100-entry shard blob hash/size/count, root 21-record window and handoff all pass.
-- Confirm the dedicated xl2tpd workflow remains green on its exact source SHA 45df173778d94c33edefb73192806efddc5c215f.
-- The dedicated workflow compiled the policy header/test under GNU89 + ASan/UBSan, but did not build the full xl2tpd firmware target. Check whether XY-C1 triggers for xl2tpd source; only claim target/L3 validation when the matching exact SHA passes Build, TRX and artifact upload.
-- Continue active lifecycle work after closing these checks. Keep the frozen backup untouched; do not wait idle for pending independent Actions.
-
-## Verification boundary
-
-- 45df173778d94c33edefb73192806efddc5c215f: xl2tpd PID-file workflow #48138157499 PASS; process inventory #48138164501 PASS; umbrella inventory #48138157478 PASS; MiniUPnP select #48138157762 PASS; MiniUPnP UDP #48138157332 PASS; MiniUPnP NFQUEUE #48138157493 PASS; 802.1x #48138157408 PASS; Actions workflow-size #48138165432 PASS. AI handoff #48138164250 FAIL solely because root dev_log had 121 records; fixed in this commit but requires exact-head rerun. HTTPD #48138157497 and NVRAM #48138164106 were pending at last poll.
-- XY-C1 #48135489042 PASS (Build XY-C1, TRX output, artifact upload) on 04c3709f233fed3dddc7b61c57072b45556949d5 only. No L3 for 45df, and no L4 claim.
-
-
-Completed source slices:
-- AliyunDrive WebDAV: `c35b308288592d75de2711989f9cd02e706c9e6b`, tests through `55d6e76f88ba18c9888f1b831852658f1130bd19`.
-- AdGuardHome: `88f6afd0787c78ce9ff26c061fc8d3833c245fb3`.
-- AliDDNS: `133e316735504dbfb540200dabb8828ad18ebb44`, checker/test follow-up through `296e05573b32ec6be8a7b0d93f917ed657c9089a`.
-- DNS Forwarder: `46d83b8d3f6e1ee5b47e04359c35d127f9fea8f1` plus parser and fixture follow-ups; exact launch workflow #48013849430 passed on `2dc0442cf207e0f1e3216e77601cc53c8f9bb914`.
-- DDNSTO: `2907b3800bcd52cce65ad26877c7524038db47bf`; exact DDNSTO run #48013252889 passed.
-- Aria2: `8bab74ad328665c37a6ca66d387c35d13f1220c7`; private candidates, full-scan identity revalidation, final executable fence and PID 123/124 race.
-- Transmission: `42e8e6a89532fd302146f92c6d5ddaa7b1f61b8b`; full-scan identity revalidation and deterministic late-PID race.
-- Dropbear: `862d1c9711659c8192749af7dcc42f2e0b6e7243`; full-scan identity and installed binary fence with late-PID regression.
-- FRP: `4a7e7e8025ecb98e91ce27ef3b12192a0d39af01` full-scan snapshot fix; `e85ec2f285a0cb18dd8fd4ba550204ee3c9d6b0d` preserves the separate signal-time reuse regression after the added post-scan read.
-- iperf3: `645b73f4d2613434f3173069d8b02842b4ce359e`; private candidates, complete after-scan PID/start_time revalidation, canonical binary path fence, and PID 330/331 deterministic race test. Exact iperf3, Process inventory, Process fail-closed and AI docs runs all passed on that SHA.
-
-Current Ralink IAPP slice:
-- `trunk/user/ralinkiappd/iappd.sh:process_state()` formerly appended matching PIDs to `iapp_process_ids` during the initial procfs walk; it did not revisit earlier process generations after inspecting later executable symlinks.
-- This slice buffers `PID:start_time` privately, revalidates every original candidate with `iappd_process_identity` after full enumeration, drops only vanished directories, returns UNKNOWN with no public PID list for an extant changed/unreadable identity, and only publishes the complete verified set.
-- The lifecycle regression mutates PID 123's start_time while PID 234's executable is inspected. It requires the injection marker, replacement record, UNKNOWN status and empty `iapp_process_ids`. Existing `.github/workflows/iappd-lifecycle.yml` already covers source/test shell syntax and lifecycle execution for push and pull_request.
-
-The process scanner audit has since advanced through Redsocks and into Adbyby. The most recent inventory artifact is #16149260801 for exact SHA `ebdb160c4b677f655eb9025264d8cc3d06657356`; subsequent scanner conclusions must use the artifact generated for the corresponding exact source SHA.
+Restore missing XY-C1 firmware-trigger coverage for the unconditional xl2tpd package. `trunk/user/Makefile` always adds `xl2tpd` to `dir_y`; `trunk/user/xl2tpd/Makefile` builds the package and installs its daemon into firmware. The workflow path allowlist did not cover this package. Add `trunk/user/xl2tpd/**` and a regression test ensuring production source edits trigger firmware validation while files under `src/tests` remain host-only. Then inspect the new exact-head workflow and require Build, TRX verification and artifact upload on the same SHA before claiming L3.
 
 ## Current BusyBox pkill generation-fence checker correction
 
@@ -257,23 +229,10 @@ The process scanner audit has since advanced through Redsocks and into Adbyby. T
 
 ## Verification boundary
 
-- wpa_supplicant production source SHA `909d2cf804a0578a199fb88143a72d220c91f8c7`: Process inventory #48104318764 PASS (artifact `16188050884`); AI handoff #48104318771 PASS; workflow-size guard #48104318964 PASS; HTTPD #48104318946 PASS; NVRAM #48104318833 PASS. Dedicated workflow #48104318873 FAILED at compile because the test include path was missing; corrected by `54f9e348e3e679018d2da26d77c591bfd2e722a5`.
-- On follow-up `54f9e348e3e679018d2da26d77c591bfd2e722a5`, CI's GNU89 ASan/UBSan regression compile and runtime both PASS, but static checker failed on a formatting-sensitive same-line match (#48104637307). Checker correction commit `6afdf4109cdf3b31679f4c5a91db05b9693bdbe2` normalizes whitespace; exact-head wpa workflow #48105036365 PASS (both steps) and HTTPD #48105036550 PASS.
-- Local standalone GNU89 `-Wall -Wextra -Werror` ASan/UBSan filesystem regression PASS. Full cross-toolchain package build NOT RUN. No XY-C1 source build/TRX/artifact for this change; L3 NOT VERIFIED; L4 NOT VERIFIED.
-- Earlier BusyBox fuser source SHA `e9bc88ba254f06bade79d91a4df9d78bec9a8e56`: BusyBox #48099594413, process inventory #48099594472, HTTPD #48099594371, 802.1x #48099594512 and MiniUPnP NFQUEUE/UDP/select #48099594509/#48099594410/#48099594392 PASS. AI docs failure #48099594506 was corrected by `4f2884847e97ff1b383186c37100f9c33305b4f8`; docs action #48100269655 PASS.
-
-## Exact first action for the next GPT
-1. Fetch live main, then inspect exact-head xl2tpd PID-file Actions. Confirm the retained-descriptor regression and production integration both pass; investigate failures from the exact job log.
-1. Fetch live main and inspect exact-head AI handoff validation after the part-069 rolling-window archive; repair any index/hash/count mismatch from the CI log.
-2. Verify the xl2tpd PID-file regression remains PASS and determine whether the current source SHA receives XY-C1 target compilation. Never infer a production build result from the prior 04c3709 SHA.
-3. Continue process/lifecycle review from current main, starting with LPRng SIGCHLD cancellation/worker PID-generation checks where there is an unverified exact-head defect.
-4. Keep the frozen backup unchanged; one complete tree/commit per logical slice and non-force expected-SHA main updates.
-3. Poll process inventory and NVRAM for the current exact SHA. Keep XY-C1 at NOT VERIFIED unless Build, TRX verification and artifact upload all pass on one SHA; L4 requires physical-router evidence.
-4. Preserve frozen backup backup/pre-plugin-overhaul-2026-11-14; use one complete tree/commit per logical slice and force=false expected-SHA updates.
-1. Fetch live `main` and inspect exact-head BusyBox procps regression for the PID-file declaration assertion fix. Confirm both Python integration checkers and every GNU89/ASan/UBSan executable pass.
-2. If another checker mismatch appears, inspect exact job log and align the checker to the real declaration/flow rather than changing production source to satisfy an inaccurate assertion.
-3. Poll XY-C1 for one exact production SHA through Build, TRX verification and artifact upload; L3 is unverified until all pass. L4 requires physical-router evidence.
-4. Keep frozen backup untouched; use complete-tree atomic commits with non-forced expected-SHA main updates.
+- xl2tpd code SHA `45df173778d94c33edefb73192806efddc5c215f`: dedicated PID-file lifecycle workflow #48138157499 PASS; no XY-C1 build was triggered because `trunk/user/xl2tpd/**` was absent from the XY-C1 push path filter. Current slice adds that path plus a regression test; exact-head Actions are pending at commit creation.
+- LPRng: dedicated exact-head workflow #48130511800 PASS on `95caffccbc16ba74f094e5449a6f9bce2b9665f2`. XY-C1 full Build, TRX and artifact PASS on `f0061c566873a0150fef52dca65ff233ae2568ba` (#48128647601); its later test-only changes did not require a new firmware build.
+- Live main before current slice: `e3157746211ebaaf87375a1e926f0cded47a6126`; AI docs #48138805106 PASS. 45df process inventory/umbrella, process regression, NVRAM and HTTPD PASS. MiniUPnP UDP/NFQUEUE/select and 802.1x on e315 PASS.
+- XY-C1 #48135489042 PASS on `04c3709f233fed3dddc7b61c57072b45556949d5` only, not on xl2tpd SHA 45df. Physical router L4 NOT VERIFIED.
 
 ## Mandatory handoff checkpoint
 
@@ -284,7 +243,7 @@ The checkpoint is mandatory; a document edit is conditional. Every session MUST 
 Recover once, then continue the same authorized engineering task across conversations. Use one atomic main commit per logical slice: create all blobs, one complete tree and one commit, then update main with a non-forced expected-SHA compare-and-swap. Inspect exact-head Actions, continue independent tasks while checks are pending, and finish a safe slice before context exhaustion. Before context exhaustion, leave an accurate first action and verification record. Do not ask the user what to do next.
 ## Exact first action for the next GPT
 
-1. Fetch live `main`, then inspect exact-head xl2tpd PID-file regression. Confirm GNU89 compile, all runtime assertions (especially deterministic inode replacement), and the production integration contract pass; diagnose failures from the exact job log.
-2. Then resume the queued LPRng SIGCHLD regression review: verify the policy/runtime assertions and `scripts/check_lprng_sigchld.py` on the applicable exact SHA. Continue only with active process/lifecycle code.
-3. Poll process inventory and NVRAM checks for the current exact SHA; keep XY-C1 at NOT VERIFIED unless Build, TRX verification, and artifact upload all pass on one SHA. Physical-router L4 remains NOT VERIFIED.
-4. Preserve frozen backup `backup/pre-plugin-overhaul-2026-11-14`; use one complete Git tree/commit per logical slice and a non-forced expected-SHA update to `main`.
+1. Fetch live main and inspect the XY-C1 Firmware Validation run triggered by the new `trunk/user/xl2tpd/**` path. Require Build XY-C1, TRX verification and artifact upload all PASS on that exact SHA; inspect job logs on failure. A pending run is not a reason to idle.
+2. Confirm the new `test_xy_c1_firmware_inputs.py` regression passes, along with AI handoff docs, workflow-size guard and dedicated xl2tpd PID-file tests.
+3. Continue independent active process/lifecycle source review; the LPRng SIGCHLD workflow is already green at #48130511800. Keep L4 NOT VERIFIED until there is physical-router evidence.
+4. Preserve frozen backup `backup/pre-plugin-overhaul-2026-11-14`; use one complete Git tree/commit per logical slice and non-forced expected-SHA updates to main.

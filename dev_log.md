@@ -1,3 +1,12 @@
+## 2026-12-08 — Trigger XY-C1 firmware validation for xl2tpd production changes
+
+- The userland build list includes `xl2tpd` unconditionally (`trunk/user/Makefile`, `dir_y += xl2tpd`), and its package Makefile builds and installs `/usr/sbin/xl2tpd`.
+- The XY-C1 workflow's push path allowlist omitted `trunk/user/xl2tpd/**`. Consequently the production hardening in `45df173778d94c33edefb73192806efddc5c215f` did not schedule the XY-C1 firmware workflow. Its dedicated GNU89/ASan/UBSan and production integration workflow #48138157499 passed, but that is not a firmware target build.
+- Added the package path to the XY-C1 workflow and a unit regression that checks the unconditional package inclusion, the path filter, and host-only classification of its test directory. Editing the workflow itself is fail-safe classified as a production-input change, so the new exact-head run should exercise Build XY-C1, TRX verification and artifact upload.
+- Exact-head Actions for this commit are pending at commit creation. No L3 or L4 claim until matching evidence is available.
+
+---
+
 ## 2026-12-08 — Pin the live xl2tpd PID-file inode until shutdown
 
 - Parent main: b5adfeb9d7e6a5328aa706c31a6c63645a5232f7. The exact-head run #48137341108 exposed that a closed-and-unlinked inode may be reused; a dev/inode snapshot by itself cannot guarantee replacement protection if the old inode is no longer allocated.
