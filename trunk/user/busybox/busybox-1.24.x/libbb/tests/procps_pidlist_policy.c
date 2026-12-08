@@ -71,14 +71,20 @@ test_timeout_parent_start_time_parse(void)
 	unsigned long start_time = 0;
 
 	snprintf(max_text, sizeof(max_text), "%lu", (unsigned long)ULONG_MAX);
+	errno = EIO;
 	assert(timeout_parent_start_time_parse("0", &start_time) == 0);
 	assert(start_time == 0);
+	assert(errno == 0);
 	assert(timeout_parent_start_time_parse(max_text, &start_time) == 0);
 	assert(start_time == ULONG_MAX);
 
 	assert(timeout_parent_start_time_parse(NULL, &start_time) == -1);
 	assert(errno == EINVAL);
 	assert(timeout_parent_start_time_parse("", &start_time) == -1);
+	assert(errno == EINVAL);
+	assert(timeout_parent_start_time_parse(" 1", &start_time) == -1);
+	assert(errno == EINVAL);
+	assert(timeout_parent_start_time_parse("\t1", &start_time) == -1);
 	assert(errno == EINVAL);
 	assert(timeout_parent_start_time_parse("-1", &start_time) == -1);
 	assert(errno == EINVAL);
