@@ -81,6 +81,9 @@ int pgrep_main(int argc UNUSED_PARAM, char **argv)
 	int scan_mask;
 	int matched_pid;
 	int scan_error;
+	int pending_count;
+	int i;
+	pid_t *pending_pids;
 	int sid2match, ppid2match;
 	char *cmd_last;
 	procps_status_t *proc;
@@ -132,6 +135,8 @@ int pgrep_main(int argc UNUSED_PARAM, char **argv)
 		xregcomp(&re_buffer, argv[0], OPT_ANCHOR ? REG_EXTENDED : (REG_EXTENDED|REG_NOSUB));
 
 	matched_pid = 0;
+	pending_count = 0;
+	pending_pids = NULL;
 	cmd_last = NULL;
 	proc = NULL;
 	errno = 0;
@@ -169,9 +174,17 @@ int pgrep_main(int argc UNUSED_PARAM, char **argv)
 				cmd_last = xstrdup(cmd);
 				continue;
 			}
-			act(proc->pid, cmd, signo);
-			if (OPT_FIRST)
-				break;
+			/* pkill must not signal a partial inventory if a later
+			 * procfs entry fails to read.  -o is intentionally an
+			 * early-stop operation and can act on its first match. */
+			if (pkill && !OPT_FIRST) {
+				pending_pids = xrealloc_vector(pending_pids, 2, pending_count);
+				pending_pids[pending_count++] = proc->pid;
+			} else {
+				act(proc->pid, cmd, signo);
+				if (OPT_FIRST)
+					break;
+			}
 		}
 	}
 
@@ -179,8 +192,10 @@ int pgrep_main(int argc UNUSED_PARAM, char **argv)
 	 * -o may stop early by definition once its first match is found. */
 	if (errno != 0 && !(OPT_FIRST && matched_pid != 0)) {
 		scan_error = errno;
-		if (ENABLE_FEATURE_CLEAN_UP)
+		if (ENABLE_FEATURE_CLEAN_UP) {
 			free(cmd_last);
+			free(pending_pids);
+		}
 		errno = scan_error;
 		bb_perror_msg("can't scan /proc");
 		return EXIT_FAILURE;
@@ -191,5 +206,10 @@ int pgrep_main(int argc UNUSED_PARAM, char **argv)
 		if (ENABLE_FEATURE_CLEAN_UP)
 			free(cmd_last);
 	}
+	/* The scan completed without error: commit the staged pkill actions. */
+	for (i = 0; i < pending_count; i++)
+		act(pending_pids[i], NULL, signo);
+	if (ENABLE_FEATURE_CLEAN_UP)
+		free(pending_pids);
 	return matched_pid == 0; /* return 1 if no processes listed/signaled */
 }

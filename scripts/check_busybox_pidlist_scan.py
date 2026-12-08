@@ -180,6 +180,30 @@ require(top_loop < top_error < top_empty and
         "scan_failed ? EXIT_FAILURE : EXIT_SUCCESS" in top_main,
         "top must not present a partial process snapshot as a successful refresh")
 
+pgrep_main = body(PGREP, "int pgrep_main(")
+pgrep_scan = pgrep_main.index("while ((proc = procps_scan(")
+pkill_stage = pgrep_main.index("if (pkill && !OPT_FIRST)", pgrep_scan)
+stage_write = pgrep_main.index("pending_pids[pending_count++] = proc->pid", pkill_stage)
+first_action = pgrep_main.index("act(proc->pid, cmd, signo)", stage_write)
+first_break = pgrep_main.index("if (OPT_FIRST)", first_action)
+scan_error = pgrep_main.index("if (errno != 0 && !(OPT_FIRST", first_break)
+scan_failure_return = pgrep_main.index("return EXIT_FAILURE;", scan_error)
+discard_stage = pgrep_main.index("free(pending_pids)", scan_error)
+commit_loop = pgrep_main.index("for (i = 0; i < pending_count; i++)", scan_failure_return)
+commit_action = pgrep_main.index("act(pending_pids[i], NULL, signo)", commit_loop)
+require(pgrep_scan < pkill_stage < stage_write < first_action < first_break <
+        scan_error < discard_stage < scan_failure_return < commit_loop < commit_action,
+        "pkill must stage ordinary matches, discard them on scan failure, and signal only after successful EOF")
+require("if (pkill && !OPT_FIRST)" in pgrep_main and
+        "pending_pids = xrealloc_vector(pending_pids, 2, pending_count);" in pgrep_main and
+        "if (OPT_FIRST)\n\t\t\t\t\tbreak;" in pgrep_main,
+        "normal pkill must grow a PID vector while preserving the intentional -o early-stop path")
+require("if (ENABLE_FEATURE_CLEAN_UP)" in pgrep_main[discard_stage:scan_failure_return] and
+        "free(pending_pids);" in pgrep_main[discard_stage:scan_failure_return],
+        "failed scans must release staged PID storage when cleanup is enabled")
+require("if (ENABLE_FEATURE_CLEAN_UP)\n\t\tfree(pending_pids);" in pgrep_main[commit_action:],
+        "successful pkill scans must release staged PID storage when cleanup is enabled")
+
 # errno is the EOF/error discriminator used by procps_scan consumers. Reset it
 # immediately before each new scan so earlier syscalls cannot masquerade as
 # enumeration failures.
