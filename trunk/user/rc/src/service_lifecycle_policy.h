@@ -158,16 +158,56 @@ service_lifecycle_validate_identity(const struct service_lifecycle_target *targe
 			return state;
 		}
 		if (state == PROCESS_PRESENCE_ABSENT) {
+			/*
+			 * A missing file is not proof that the previously selected
+			 * process exited. Do not authorize follow-up while that exact
+			 * generation remains alive but has lost its authority path.
+			 */
 			errno = 0;
-			return state;
+			state = ops->validate(context, target->name, identity);
+			if (state == PROCESS_PRESENCE_ABSENT) {
+				errno = 0;
+				return state;
+			}
+			if (state == PROCESS_PRESENCE_UNKNOWN) {
+				if (errno <= 0)
+					errno = EIO;
+				return state;
+			}
+			if (state == PROCESS_PRESENCE_RUNNING) {
+				errno = EAGAIN;
+				return PROCESS_PRESENCE_UNKNOWN;
+			}
+			errno = EIO;
+			return PROCESS_PRESENCE_UNKNOWN;
 		}
 		if (state != PROCESS_PRESENCE_RUNNING) {
 			errno = EIO;
 			return PROCESS_PRESENCE_UNKNOWN;
 		}
 		if (!service_lifecycle_identity_equal(&current, identity)) {
+			/*
+			 * The authority path now selects another generation. If the
+			 * original process is still alive, neither generation may be
+			 * signalled from this stale plan; fail closed instead.
+			 */
 			errno = 0;
-			return PROCESS_PRESENCE_ABSENT;
+			state = ops->validate(context, target->name, identity);
+			if (state == PROCESS_PRESENCE_ABSENT) {
+				errno = 0;
+				return state;
+			}
+			if (state == PROCESS_PRESENCE_UNKNOWN) {
+				if (errno <= 0)
+					errno = EIO;
+				return state;
+			}
+			if (state == PROCESS_PRESENCE_RUNNING) {
+				errno = EAGAIN;
+				return PROCESS_PRESENCE_UNKNOWN;
+			}
+			errno = EIO;
+			return PROCESS_PRESENCE_UNKNOWN;
 		}
 	}
 

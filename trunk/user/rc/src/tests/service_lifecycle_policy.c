@@ -603,7 +603,7 @@ test_pidfile_replacement_before_signal_blocks_original_target(void)
 	service.pidfile_present = 1;
 	/* Two preflight reads see the original file; the next read sees a
 	 * replacement generation before the first TERM can be delivered. */
-	service.pidfile_change_identity_after_reads = 3;
+	service.pidfile_change_identity_after_reads = 4;
 	fake_setup(&context, &service, 1);
 	memset(&target, 0, sizeof(target));
 	target.name = "pppd";
@@ -611,9 +611,9 @@ test_pidfile_replacement_before_signal_blocks_original_target(void)
 
 	errno = 0;
 	assert(service_lifecycle_stop_targets(&target, 1, &fake_ops, &context,
-					      2, 0) == SERVICE_LIFECYCLE_CHANGED);
+					      2, 0) == SERVICE_LIFECYCLE_UNKNOWN);
 	assert(errno == EAGAIN);
-	assert(service.pidfile_reads >= 4);
+	assert(service.pidfile_reads == 4);
 	assert(context.term_signals == 0);
 	assert(context.kill_signals == 0);
 	process_snapshot_release(&target.initial);

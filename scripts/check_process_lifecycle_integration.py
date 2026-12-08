@@ -164,6 +164,8 @@ assert "if (target->pidfile)" in validate_helper_compact
 assert "state = ops->read_pidfile(context, target->pidfile, target->name, &current);" in validate_helper_compact
 assert "service_lifecycle_identity_equal(&current, identity)" in validate_helper_compact
 assert validate_helper_compact.index("ops->read_pidfile") < validate_helper_compact.index("ops->validate")
+assert "errno = EAGAIN;" in validate_helper_compact
+assert "return PROCESS_PRESENCE_UNKNOWN;" in validate_helper_compact
 assert "state = ops->validate(context, target->name, identity);" in validate_helper_compact
 assert "test_pidfile_replacement_before_signal_blocks_original_target" in lifecycle_test
 assert "if (state == PROCESS_PRESENCE_UNKNOWN) { if (errno <= 0) errno = EIO; } else { errno = 0; }" in validate_helper_compact

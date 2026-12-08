@@ -2,25 +2,26 @@
 
 ## Current repository state
 
-- Live main before this workflow-trigger correction: 72ca83576481f658c63171a1c8b5fcc03ca3a5d8; frozen backup backup/pre-plugin-overhaul-2026-11-14 remains immutable at 72f4f157a084f8184b9597ca5bf334b8080e5807.
-- PPTPD pathname publication fix aa894ae7a332ac7fa0cd56358520663f14e7c727 passed exact-head PoPToP PID-file #48157662953, AI handoff #48157662784 and Process inventory #48157662801.
-- Storage helper visibility fix c0553ed66099bf011d55390e99043c579eb5393d correctly moved the Firefly/MiniDLNA/Transmission/Aria shared helpers and added a preprocessor test, but exact-head XY-C1 #48158727336 failed before host/product validation: scripts/check_samba_shared_header.py found two identical services_stor.c entries in the XY-C1 push-path filter. The same file was already present in the existing broad RC source filter; the new scope-test trigger is retained.
-- PID-file lifecycle revalidation fix 72ca83576481f658c63171a1c8b5fcc03ca3a5d8 re-reads the configured PID file before each signal and compares the complete identity with the original target. Its exact-head Process lifecycle run #48159217618 and XY-C1 #48159217560 were queued at last poll.
-- This workflow-only slice removes only the redundant path entry, preserving the existing single services_stor.c trigger and the new helper-scope test trigger.
+- Live main before this PID-file fail-closed refinement: 4007bf51822f1a4c74c69a40c32c59eba1e8dcdd; frozen backup backup/pre-plugin-overhaul-2026-11-14 remains immutable at 72f4f157a084f8184b9597ca5bf334b8080e5807.
+- PPTPD pathname publication fix aa894ae7a332ac7fa0cd56358520663f14e7c727 exact-head PoPToP PID-file #48157662953, AI handoff #48157662784 and Process inventory #48157662801 PASS.
+- Storage helper visibility fix c0553ed66099bf011d55390e99043c579eb5393d hit a workflow-only failure before build: duplicate services_stor.c path in the XY-C1 push filter. The redundant entry was removed in 4007bf51822f1a4c74c69a40c32c59eba1e8dcdd; this workflow-only commit itself did not produce a run because no product/source test path changed.
+- PID-file lifecycle revalidation from 72ca83576481f658c63171a1c8b5fcc03ca3a5d8 re-read the selected file before each signal. Review tightened the semantics: if the PID-file disappears or selects a different identity while the originally selected process remains alive, silently treating it as ABSENT could authorize unsafe follow-up. The helper now returns UNKNOWN/EAGAIN in that case; only a confirmed exit of the original identity returns ABSENT.
+- Exact-head Process lifecycle run #48159217549 and XY-C1 #48159217560 for 72ca835 were in progress/failed at last poll; the first XY-C1 failure was the duplicate source-filter check, fixed in 4007. Revalidate on the new SHA.
 - Physical-router L4 remains NOT VERIFIED.
 
-## Active task — Restore the XY-C1 source-filter contract
+## Active task — Fail closed when a PID-file target loses authority
 
-- Base main: 72ca83576481f658c63171a1c8b5fcc03ca3a5d8; resulting checkpoint: THIS COMMIT.
-- Keep exactly one explicit services_stor.c entry in the XY-C1 push path filter. Its prior path entry in the existing source filter remains; the new scripts/tests/test_storage_app_helper_scope.py path remains so the new regression runs on changes to itself.
-- Next: inspect exact-head XY-C1 workflow and Process lifecycle Actions for THIS COMMIT. A successful source-scope step is required before the firmware build; then require Build, TRX and artifact upload on one SHA before L3.
+- Base main: 4007bf51822f1a4c74c69a40c32c59eba1e8dcdd; resulting checkpoint: THIS COMMIT.
+- Re-read the PID-file and compare full identity immediately before signal. If the path is missing or selects a different process while the captured original still exists, return UNKNOWN with EAGAIN and deliver no signal; if the original generation is confirmed absent, return ABSENT; unreadable state stays UNKNOWN with the underlying error.
+- The regression changes the PID-file generation on the fourth read (capture, rescan, pre-signal preflight revalidation, then signal-stage revalidation) and verifies UNKNOWN/EAGAIN with zero TERM/KILL. This pins the check at the actual signal boundary.
+- Next: inspect exact-head Process lifecycle, AI handoff and XY-C1 Actions. The XY-C1 run must get past the Samba source-filter contract, then build, verify TRX and upload artifact on one SHA before L3.
 - No L3/L4 claim; physical-router L4 NOT VERIFIED.
 
 ## Verification boundary
 
-- c0553ed66099bf011d55390e99043c579eb5393d: XY-C1 #48158727336 failed at the Samba shared-header trigger guard because services_stor.c appeared twice in its push filter; no product build was attempted.
-- 72ca83576481f658c63171a1c8b5fcc03ca3a5d8: Process lifecycle fix committed; exact Process lifecycle #48159217618 and XY-C1 #48159217560 queued at last poll.
-- This commit removes the duplicate filter path; exact-head checks pending.
+- c0553ed66099bf011d55390e99043c579eb5393d: XY-C1 #48158727336 failed before build because duplicate services_stor.c push-filter entry; fixed in 4007bf5.
+- 72ca83576481f658c63171a1c8b5fcc03ca3a5d8: Process inventory #48159217618 PASS; Process lifecycle #48159217549 and XY-C1 #48159217560 were not yet cleanly complete at last poll.
+- The PID-file helper now treats live detached identity after path drift as UNKNOWN/EAGAIN, not ABSENT; exact-head regression pending.
 - Physical-router L4 NOT VERIFIED.
 
 ## Current BusyBox pkill generation-fence checker correction

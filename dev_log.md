@@ -1,3 +1,11 @@
+## 2026-12-08 — Keep detached PID-file generations fail-closed
+
+- Parent main: 4007bf51822f1a4c74c69a40c32c59eba1e8dcdd. The first revalidation change prevented signalling when a PID file selected a different generation, but returned ABSENT immediately. If the configured PID file disappeared while the originally selected process remained alive, the lifecycle wait could then incorrectly report STOPPED and authorize follow-up.
+- When the PID-file path is absent or selects another identity, now validate the captured process: return ABSENT only if that exact generation is gone; if it is still running, return UNKNOWN with EAGAIN so the caller cannot proceed as though stop completed. UNKNOWN validation errors remain preserved.
+- Strengthened the injected test so the PID-file changes on the fourth read, after capture/rescan and at the actual signal-stage revalidation. It requires UNKNOWN/EAGAIN and zero TERM/KILL signals. Exact-head Actions pending; no L3/L4 claim.
+
+---
+
 ## 2026-12-08 — Remove duplicate XY-C1 source trigger
 
 - Parent main: 72ca83576481f658c63171a1c8b5fcc03ca3a5d8. Exact-head XY-C1 #48158727336 for c0553ed failed in the initial Samba shared-header checker before any product build: its push filter contained services_stor.c twice, violating the repository contract that every explicit path appear once. The original occurrence was already part of the workflow; the storage helper patch added a redundant second one.
