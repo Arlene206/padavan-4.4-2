@@ -1,0 +1,51 @@
+#include <assert.h>
+#include <errno.h>
+#include <stdio.h>
+
+#include "killall5_scan_policy.h"
+
+static void test_incomplete_inventory_never_authorizes_signals(void)
+{
+    assert(killall5_inventory_is_complete(0));
+    assert(!killall5_inventory_is_complete(EIO));
+    assert(!killall5_inventory_is_complete(EACCES));
+}
+
+static void test_current_pid_generation_is_signalable(void)
+{
+    assert(killall5_generation_decision(1, 0) ==
+           KILLALL5_GENERATION_SIGNAL);
+}
+
+static void test_vanished_generation_is_skipped(void)
+{
+    assert(killall5_generation_decision(0, 0) ==
+           KILLALL5_GENERATION_SKIP);
+}
+
+static void test_reused_pid_generation_is_skipped(void)
+{
+    assert(killall5_generation_decision(-1, EAGAIN) ==
+           KILLALL5_GENERATION_SKIP);
+}
+
+static void test_unexpected_identity_errors_abort_signal_pass(void)
+{
+    assert(killall5_generation_decision(-1, EIO) ==
+           KILLALL5_GENERATION_ERROR);
+    assert(killall5_generation_decision(-1, EACCES) ==
+           KILLALL5_GENERATION_ERROR);
+    assert(killall5_generation_decision(-1, 0) ==
+           KILLALL5_GENERATION_ERROR);
+}
+
+int main(void)
+{
+    test_incomplete_inventory_never_authorizes_signals();
+    test_current_pid_generation_is_signalable();
+    test_vanished_generation_is_skipped();
+    test_reused_pid_generation_is_skipped();
+    test_unexpected_identity_errors_abort_signal_pass();
+    puts("BusyBox killall5 complete-snapshot policy regression: PASS");
+    return 0;
+}

@@ -1,0 +1,28 @@
+#ifndef KILLALL5_SCAN_POLICY_H
+#define KILLALL5_SCAN_POLICY_H
+
+#include <errno.h>
+
+enum killall5_generation_decision {
+    KILLALL5_GENERATION_ERROR = -1,
+    KILLALL5_GENERATION_SKIP = 0,
+    KILLALL5_GENERATION_SIGNAL = 1
+};
+
+static inline int killall5_inventory_is_complete(int scan_error)
+{
+    return scan_error == 0;
+}
+
+static inline enum killall5_generation_decision
+killall5_generation_decision(int identity_status, int identity_error)
+{
+    if (identity_status > 0)
+        return KILLALL5_GENERATION_SIGNAL;
+    if (identity_status == 0 ||
+        (identity_status < 0 && identity_error == EAGAIN))
+        return KILLALL5_GENERATION_SKIP;
+    return KILLALL5_GENERATION_ERROR;
+}
+
+#endif

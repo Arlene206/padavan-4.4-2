@@ -2,13 +2,18 @@
 
 ## Current repository state
 
-- Current main immediately before the mdev expected-race errno cleanup: `2eaec538ac213e511f28704e400766a52465966c`; this handoff is included in the resulting main commit (THIS COMMIT). The earlier nested-tree mistake was repaired by `b48a6a2ba828763bc6f24cb9aaa27d728dce92b7`; the root tree remains intact.
-- Develop on main only. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it. PR #1 remains closed/unmerged; review its unique patch for target OpenSSL/API compatibility before any port.
-- No local checkout is available in this session. SCUT watchdog comm-snapshot/execve regression passed exact-head workflow #48031202133; XL2TPD ASan/UBSan PID-file policy test and static checker passed exact-head Process run #48031709923. No local shell tests, MIPS firmware builds, target runtime or physical-router validation are claimed.
+- Current main immediately before the BusyBox killall5 complete-snapshot fix: `1526a5b481227da451ea87e1feb69559dc0cddde`; this handoff is included in the resulting main commit (THIS COMMIT). The earlier nested-tree mistake was repaired by `b48a6a2ba828763bc6f24cb9aaa27d728dce92b7`; the root tree remains intact.
+- Develop on main only. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it. PR #1 remains closed/unmerged; its unique OpenSSL/API changes were ported to main at `74b66ff960457379518d13c723c44a3515e6a228`.
+- No local checkout is available. On the exact mdev errno-cleanup SHA `1526a5b481227da451ea87e1feb69559dc0cddde`, BusyBox host/source regression #48051641158 PASS, Process lifecycle inventory #48051641253 PASS and AI handoff contract #48051641145 PASS; 802.1x #48051641265 and HTTPD #48051641376 also PASS. XY-C1 did not trigger because its path filter omitted `mdev.c`; this slice adds the missing mdev/kill production paths and policy header. USB and NVRAM Actions were unrelated and still running at the last poll. No local firmware build or physical-router validation.
 
 ## Active task
 
-Clear `errno` on successful `mdev::signal_mdevs()` results after normal vanished/replaced target races. The function must not return success with stale EAGAIN/ESRCH in errno, because callers may inspect errno independently of the return value.
+Make BusyBox `killall5` signal targets only after a complete, validated process snapshot.
+
+- Previously it sent the requested signal to each process inside the `procps_scan()` loop. A late `/proc` enumeration error therefore returned failure only after earlier processes had already received the target signal.
+- It also parsed `-o PID` options lazily inside that loop, so invalid input could be discovered after earlier signals; targeted `kill()` results were ignored.
+- This slice validates all omit options first, stages selected (PID,start_time) pairs, refuses to signal on an incomplete inventory, revalidates generations immediately before signalling, skips only vanished/reused tasks and reports unexpected failures after restoring stopped processes.
+- A GNU89/ASan/UBSan host policy regression covers incomplete inventory and current/vanished/reused/error generations; the source contract checks scan/stage/EOF-gate/recheck/signal order. Exact-head Actions pending; no local MIPS/router validation.
 
 Completed source slices:
 - AliyunDrive WebDAV: `c35b308288592d75de2711989f9cd02e706c9e6b`, tests through `55d6e76f88ba18c9888f1b831852658f1130bd19`.
@@ -264,7 +269,7 @@ The process scanner audit has since advanced through Redsocks and into Adbyby. T
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head Actions for the mdev errno cleanup. Repair any CI regression, then continue checking remaining process-control applets for side effects before a complete scan.
+1. Inspect exact-head BusyBox procps regression, Process lifecycle inventory, AI docs and XY-C1 Actions for THIS COMMIT. Confirm the killall5 GNU89/ASan/UBSan policy regression and source checker pass; XY-C1 is L3 only if Build, TRX verification and artifact upload all succeed on this same SHA. Then continue auditing remaining process-control callers for destructive work before complete enumeration.
 
 ## Mandatory handoff checkpoint
 

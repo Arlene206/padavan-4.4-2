@@ -48,6 +48,9 @@ def body(source: str, signature: str) -> str:
     raise AssertionError(f"unterminated function: {signature}")
 
 
+KILL5_POLICY = (BB / "include/killall5_scan_policy.h").read_text()
+KILL5_TEST = (BB / "libbb/tests/killall5_scan_policy.c").read_text()
+
 find_pid = body(FIND_PID, "pid_t* FAST_FUNC find_pid_by_name(")
 require("if (errno != 0)" in find_pid and "return NULL;" in find_pid,
         "find_pid_by_name must preserve NULL for an incomplete procfs scan")
@@ -55,16 +58,50 @@ require("Returns NULL when procfs enumeration fails" in API,
         "the API declaration must document the nullable result")
 
 kill_main = body(KILL, "int kill_main(")
+killall5_parser = body(KILL, "static int parse_killall5_omit_args(")
+require("bb_strtoi(arg, NULL, 10)" in killall5_parser and
+        "xrealloc_vector(list, 2, *omit_count)" in killall5_parser and
+        "return -1;" in killall5_parser,
+        "killall5 must validate and stage every -o PID option before process side effects")
 killall5 = body(kill_main, "if (killall5)")
+parse_pos = killall5.index("parse_killall5_omit_args(argv")
+stop_pos = killall5.index("kill(-1, SIGSTOP)")
 while_pos = killall5.index("while ((p = procps_scan(")
-scan_error_pos = killall5.index("if (errno != 0)", while_pos)
-resume_pos = killall5.index("resume:", scan_error_pos)
+stage_pid = killall5.index("pending[pending_count].pid = (pid_t)p->pid", while_pos)
+stage_time = killall5.index("pending[pending_count].start_time = p->start_time", stage_pid)
+scan_error_pos = killall5.index("if (errno != 0)", stage_time)
+inventory_gate = killall5.index("killall5_inventory_is_complete(scan_error)", scan_error_pos)
+signal_loop = killall5.index("for (i = 0; i < pending_count; i++)", inventory_gate)
+identity_check = killall5.index("procps_pid_generation_is_current(", signal_loop)
+generation_gate = killall5.index("killall5_generation_decision(identity_status, errno)", identity_check)
+target_signal = killall5.index("kill(pending[i].pid, signo)", generation_gate)
+resume_pos = killall5.index("resume:", target_signal)
 continue_pos = killall5.index("kill(-1, SIGCONT)", resume_pos)
 report_pos = killall5.index('bb_perror_msg("process scan failed")', continue_pos)
-require(killall5.index("errno = 0;") < while_pos < scan_error_pos < resume_pos,
-        "killall5 must distinguish incomplete procfs enumeration from normal EOF")
-require(continue_pos < report_pos and "return 1;" in killall5[report_pos:],
-        "killall5 must resume processes before returning a scan error")
+scan_body = killall5[while_pos:scan_error_pos]
+require(parse_pos < stop_pos < while_pos < stage_pid < stage_time <
+        scan_error_pos < inventory_gate < signal_loop < identity_check <
+        generation_gate < target_signal < resume_pos < continue_pos < report_pos,
+        "killall5 must validate options, stage PID generations, complete enumeration, then revalidate and signal")
+require("PSSCAN_PID|PSSCAN_SID|PSSCAN_START_TIME" in killall5 and
+        "killall5_pid_is_omitted((pid_t)p->pid, omit_pids, omit_count)" in scan_body and
+        "kill(p->pid, signo)" not in scan_body,
+        "killall5 must not signal a process during procfs enumeration")
+require("free(pending);" in killall5 and "free(omit_pids);" in killall5 and
+        "signal_error" in killall5 and "resume_error" in killall5 and
+        "return 1;" in killall5[report_pos:],
+        "killall5 must restore stopped processes, release staged state and report failures")
+require("killall5_inventory_is_complete" in KILL5_POLICY and
+        "KILLALL5_GENERATION_SIGNAL" in KILL5_POLICY and
+        "KILLALL5_GENERATION_SKIP" in KILL5_POLICY and
+        "KILLALL5_GENERATION_ERROR" in KILL5_POLICY,
+        "killall5 production policy must distinguish complete scans and generation outcomes")
+for token in ("test_incomplete_inventory_never_authorizes_signals",
+              "test_vanished_generation_is_skipped",
+              "test_reused_pid_generation_is_skipped",
+              "test_unexpected_identity_errors_abort_signal_pass",
+              "BusyBox killall5 complete-snapshot policy regression: PASS"):
+    require(token in KILL5_TEST, f"killall5 C regression must retain {token}")
 
 killall = body(kill_main, "if (killall)")
 scan_pos = killall.index("find_pid_by_name(arg)")

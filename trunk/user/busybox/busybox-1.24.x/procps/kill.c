@@ -46,6 +46,61 @@
 
 #include "libbb.h"
 #include "procps_pidlist_policy.h"
+#include "killall5_scan_policy.h"
+
+static int parse_killall5_omit_args(char **argv, pid_t **omit_pids,
+                                    unsigned int *omit_count)
+{
+    pid_t *list;
+    *omit_pids = NULL;
+    *omit_count = 0;
+    list = xzalloc(sizeof(*list));
+    while (*argv) {
+        char *arg = *argv++;
+        int omit;
+        if (arg[0] != '-' || arg[1] != 'o') {
+            bb_error_msg("bad option '%s'", arg);
+            free(list);
+            return -1;
+        }
+        arg += 2;
+        if (!arg[0] && *argv)
+            arg = *argv++;
+        if (!arg[0]) {
+            bb_error_msg("invalid number '%s'", arg);
+            free(list);
+            return -1;
+        }
+        errno = 0;
+        omit = bb_strtoi(arg, NULL, 10);
+        if (errno) {
+            bb_error_msg("invalid number '%s'", arg);
+            free(list);
+            return -1;
+        }
+        list = xrealloc_vector(list, 2, *omit_count);
+        list[(*omit_count)++] = (pid_t)omit;
+    }
+    *omit_pids = list;
+    return 0;
+}
+
+static int killall5_pid_is_omitted(pid_t pid, const pid_t *omit_pids,
+                                   unsigned int omit_count)
+{
+    unsigned int i;
+    for (i = 0; i < omit_count; i++) {
+        if (omit_pids[i] == pid)
+            return 1;
+    }
+    return 0;
+}
+
+struct killall5_candidate {
+    pid_t pid;
+    unsigned long start_time;
+};
+
 
 /* Note: kill_main is directly called from shell in order to implement
  * kill built-in. Shell substitutes job ids with process groups first.
@@ -155,68 +210,94 @@ int kill_main(int argc UNUSED_PARAM, char **argv)
 
 	if (killall5) {
 		pid_t sid;
-		procps_status_t* p = NULL;
-		/* compat: exitcode 2 is "no one was signaled" */
-		int ret = 2;
-		int scan_error = 0;
+		pid_t *omit_pids = NULL;
+		unsigned int omit_count = 0;
+		struct killall5_candidate *pending;
+		procps_status_t *p = NULL;
+		unsigned int pending_count = 0;
+		unsigned int i;
+		int ret = 2; /* compat: exitcode 2 is "no one was signaled" */
+		int scan_error = 0, signal_error = 0, resume_error = 0;
+		pid_t error_pid = 0;
 
-		/* Find out our session id */
+		/* Validate the complete -o list before stopping or signalling anyone. */
+		if (parse_killall5_omit_args(argv, &omit_pids, &omit_count) != 0)
+			return EXIT_FAILURE;
+		pending = xzalloc(sizeof(*pending));
+
 		sid = getsid(pid);
-		/* Stop all processes */
-		if (signo != SIGSTOP && signo != SIGCONT)
-			kill(-1, SIGSTOP);
-		/* Signal all processes except those in our session */
-		errno = 0;
-		while ((p = procps_scan(p, PSSCAN_PID|PSSCAN_SID)) != NULL) {
-			char **args;
+		if (signo != SIGSTOP && signo != SIGCONT &&
+		    kill(-1, SIGSTOP) != 0 && errno != ESRCH) {
+			scan_error = errno ? errno : EIO;
+			goto resume;
+		}
 
+		/* Stage targets; no individual process is signalled during this scan. */
+		errno = 0;
+		while ((p = procps_scan(p, PSSCAN_PID|PSSCAN_SID|PSSCAN_START_TIME)) != NULL) {
 			if (p->sid == (unsigned)sid
-			 || p->sid == 0 /* compat: kernel thread, don't signal it */
+			 || p->sid == 0
 			 || p->pid == (unsigned)pid
 			 || p->pid == 1
-			) {
+			 || killall5_pid_is_omitted((pid_t)p->pid, omit_pids, omit_count)
+			)
 				continue;
-			}
-
-			/* All remaining args must be -o PID options.
-			 * Check p->pid against them. */
-			args = argv;
-			while (*args) {
-				pid_t omit;
-
-				arg = *args++;
-				if (arg[0] != '-' || arg[1] != 'o') {
-					bb_error_msg("bad option '%s'", arg);
-					ret = 1;
-					goto resume;
-				}
-				arg += 2;
-				if (!arg[0] && *args)
-					arg = *args++;
-				omit = bb_strtoi(arg, NULL, 10);
-				if (errno) {
-					bb_error_msg("invalid number '%s'", arg);
-					ret = 1;
-					goto resume;
-				}
-				if (p->pid == omit)
-					goto dont_kill;
-			}
-			kill(p->pid, signo);
-			ret = 0;
- dont_kill: ;
+			pending = xrealloc_vector(pending, 2, pending_count);
+			pending[pending_count].pid = (pid_t)p->pid;
+			pending[pending_count].start_time = p->start_time;
+			pending_count++;
 		}
+
 		if (errno != 0)
 			scan_error = errno;
- resume:
-		/* And let them continue */
-		if (signo != SIGSTOP && signo != SIGCONT)
-			kill(-1, SIGCONT);
+		if (!killall5_inventory_is_complete(scan_error))
+			goto resume;
+
+		/* Only a complete snapshot may reach the signal-commit phase. */
+		for (i = 0; i < pending_count; i++) {
+			int identity_status = procps_pid_generation_is_current(
+				pending[i].pid, pending[i].start_time);
+			int decision = killall5_generation_decision(identity_status, errno);
+
+			if (decision == KILLALL5_GENERATION_SKIP)
+				continue;
+			if (decision == KILLALL5_GENERATION_ERROR) {
+				signal_error = errno ? errno : EIO;
+				error_pid = pending[i].pid;
+				break;
+			}
+			if (kill(pending[i].pid, signo) == 0)
+				ret = 0;
+			else if (errno != ESRCH) {
+				signal_error = errno ? errno : EIO;
+				error_pid = pending[i].pid;
+				break;
+			}
+		}
+
+	resume:
+		/* Resume the cohort before reporting any scan or signal error. */
+		if (signo != SIGSTOP && signo != SIGCONT &&
+		    kill(-1, SIGCONT) != 0 && errno != ESRCH)
+			resume_error = errno ? errno : EIO;
+		free(pending);
+		free(omit_pids);
 		if (scan_error != 0) {
 			errno = scan_error;
 			bb_perror_msg("process scan failed");
 			return 1;
 		}
+		if (signal_error != 0) {
+			errno = signal_error;
+			bb_perror_msg("can't signal pid %d", (int)error_pid);
+			return 1;
+		}
+		if (resume_error != 0) {
+			errno = resume_error;
+			bb_perror_msg("can't resume processes");
+			return 1;
+		}
+		errno = 0;
 		return ret;
 	}
 

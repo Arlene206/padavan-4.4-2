@@ -1,3 +1,15 @@
+## 2026-12-08 — Defer killall5 signals until complete process inventory
+
+- Base main: `1526a5b481227da451ea87e1feb69559dc0cddde`; resulting commit: THIS COMMIT.
+- BusyBox `killall5` sent its requested signal to each process inside the `procps_scan()` loop. A late /proc enumeration error therefore returned failure only after earlier processes had already received the target signal. It also parsed `-o PID` omissions lazily and ignored targeted kill failures.
+- The applet now validates the entire omit list before temporary SIGSTOP, stages selected (PID,start_time) pairs and reaches the target-signal phase only after clean procfs EOF. It revalidates each process generation immediately before the signal, skips vanished/reused tasks, reports unexpected identity/kill errors, checks resume status and restores the stopped cohort before returning.
+- Added a shared decision policy and GNU89/ASan/UBSan C regression for incomplete scans and current/vanished/reused/unexpected-error generations. The integrated Python source contract asserts option validation, scan, stage, EOF gate, generation recheck and delayed signaling.
+- BusyBox host workflow now compiles/runs the new policy test on push/PR. XY-C1 filters now include BusyBox kill.c, mdev.c and the new policy header; the previous filter missed mdev.c, so its recent cleanup had no XY-C1 run.
+- Parent SHA `1526a5b481227da451ea87e1feb69559dc0cddde`: BusyBox #48051641158 PASS, Process inventory #48051641253 PASS, AI docs #48051641145 PASS, 802.1x #48051641265 PASS, HTTPD #48051641376 PASS. XY-C1 was not triggered. No local build or router validation.
+- Next: inspect exact-head Actions for THIS COMMIT, then continue auditing process-control callers for side effects before complete enumeration.
+
+---
+
 ## 2026-12-08 — Clear errno after expected mdev process races
 
 - Base main: `2eaec538ac213e511f28704e400766a52465966c`; resulting commit: THIS COMMIT.
