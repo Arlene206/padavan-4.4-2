@@ -1195,7 +1195,7 @@ test_dhcp_gateway_options_require_unicast_next_hops(void)
 		"192.0.2.0/24 0.0.0.0", 128U, 1));
 	assert(dhcp_lease_classless_route_list_is_valid(
 		"10.0.0.0/8 0.0.0.0", 128U, 1));
-	assert(!dhcp_lease_classless_route_list_is_valid(
+	assert(dhcp_lease_classless_route_list_is_valid(
 		"0.0.0.0/0 0.0.0.0", 128U, 1));
 	assert(!dhcp_lease_legacy_route_list_is_valid(
 		"192.0.2.0/24 0.0.0.0", 128U, 1));
@@ -1292,10 +1292,16 @@ test_dhcp_route_destination_normalization(void)
 static void
 test_dhcp_classless_default_route_ownership(void)
 {
-	assert(dhcp_lease_classless_route_is_lan_default("lanv_", 0U));
-	assert(!dhcp_lease_classless_route_is_lan_default("lanv_", 24U));
-	assert(!dhcp_lease_classless_route_is_lan_default("wanx_", 0U));
-	assert(!dhcp_lease_classless_route_is_lan_default(NULL, 0U));
+	assert(dhcp_lease_classless_route_is_lan_default(
+		"lanv_", 0U, "192.0.2.1"));
+	assert(!dhcp_lease_classless_route_is_lan_default(
+		"lanv_", 0U, "0.0.0.0"));
+	assert(!dhcp_lease_classless_route_is_lan_default(
+		"lanv_", 24U, "192.0.2.1"));
+	assert(!dhcp_lease_classless_route_is_lan_default(
+		"wanx_", 0U, "192.0.2.1"));
+	assert(!dhcp_lease_classless_route_is_lan_default(
+		NULL, 0U, "192.0.2.1"));
 }
 
 int

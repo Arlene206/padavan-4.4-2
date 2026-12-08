@@ -39,7 +39,7 @@ dhcp_lease_classless_route_next_hop_is_valid(const char *gateway,
                                              unsigned int prefix_length)
 {
 	if (gateway && strcmp(gateway, "0.0.0.0") == 0)
-		return prefix_length > 0U && prefix_length <= 32U;
+		return prefix_length <= 32U;
 	return dhcp_lease_ipv4_gateway_is_valid(gateway);
 }
 
@@ -98,9 +98,14 @@ dhcp_lease_route_destination_normalize(const char *address,
 /* The LAN default route remains owned by dhcp_lease_bound_apply(). */
 static inline int
 dhcp_lease_classless_route_is_lan_default(const char *owner,
-                                          unsigned int prefix_length)
+                                          unsigned int prefix_length,
+                                          const char *next_hop)
 {
-	return owner && strcmp(owner, "lanv_") == 0 && prefix_length == 0U;
+	/* A unicast /0 is installed by the LAN gateway transaction. An on-link
+	 * /0 has no gateway to publish there and remains in the owner manifest. */
+	return owner && strcmp(owner, "lanv_") == 0 &&
+		prefix_length == 0U && next_hop &&
+		strcmp(next_hop, "0.0.0.0") != 0;
 }
 
 /* A netmask must be non-zero and contain one contiguous run of leading ones. */

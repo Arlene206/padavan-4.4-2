@@ -49,7 +49,7 @@ def main() -> None:
     assert "dhcp_lease_classless_route_next_hop_is_valid(gateway,bits)" in classless
     next_hop = compact(body(POLICY, "dhcp_lease_classless_route_next_hop_is_valid("))
     assert 'strcmp(gateway,"0.0.0.0")==0' in next_hop
-    assert "prefix_length>0U&&prefix_length<=32U" in next_hop
+    assert "prefix_length<=32U" in next_hop
     normalizer = compact(body(POLICY, "dhcp_lease_route_destination_normalize("))
     assert "network.s_addr=htonl(ntohl(network.s_addr)&mask);" in normalizer
     assert "DHCP_LEASE_ROUTE_TEXT_MAX 2048U" in POLICY
@@ -89,13 +89,14 @@ def main() -> None:
     assert "test_dhcp_classless_default_route_ownership" in TEST
     assert '"192.0.2.0/24 0.0.0.0", 128U, 1' in TEST
     assert '"0.0.0.0/0 0.0.0.0", 128U, 1' in TEST
+    assert '"lanv_", 0U, "0.0.0.0"' in TEST
     assert '"192.0.2.129", 24U, destination, sizeof(destination)' in TEST
     assert '"10.20.30.129", 25U, destination, sizeof(destination)' in TEST
 
 
     # RFC 3442 requires classless option 121 before Router (3) and option 33.
     route_control = compact(body(WAN, "control_dhcp_routes("))
-    assert "dhcp_lease_classless_route_is_lan_default(owner,(unsignedint)parsed_bits)" in route_control
+    assert "dhcp_lease_classless_route_is_lan_default(owner,(unsignedint)parsed_bits,gateway)" in route_control
     assert "dhcp_lease_route_destination_normalize(" in route_control
     assert "dhcp_lease_classless_route_next_hop_is_valid(gateway,(unsignedint)parsed_bits)" in route_control
     assert "dhcp_route_add_owned(owner,ifname,metric,route_destination,gateway,netmask)" in route_control

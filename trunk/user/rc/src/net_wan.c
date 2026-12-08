@@ -7836,7 +7836,7 @@ control_dhcp_routes(char *owner,
 					continue;
 				/* LAN /0 is managed by its dedicated gateway transaction. */
 				if (dhcp_lease_classless_route_is_lan_default(
-					    owner, (unsigned int)parsed_bits))
+					    owner, (unsigned int)parsed_bits, gateway))
 					continue;
 				route_status = dhcp_lease_route_destination_normalize(
 					ipaddr, (unsigned int)parsed_bits,
