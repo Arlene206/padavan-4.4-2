@@ -45,6 +45,7 @@
 /* //usage:  "\n	-s SIG	Yet another way of specifying SIG" */
 
 #include "libbb.h"
+#include "procps_pidlist_policy.h"
 
 /* Note: kill_main is directly called from shell in order to implement
  * kill built-in. Shell substitutes job ids with process groups first.
@@ -157,6 +158,7 @@ int kill_main(int argc UNUSED_PARAM, char **argv)
 		procps_status_t* p = NULL;
 		/* compat: exitcode 2 is "no one was signaled" */
 		int ret = 2;
+		int scan_error = 0;
 
 		/* Find out our session id */
 		sid = getsid(pid);
@@ -164,6 +166,7 @@ int kill_main(int argc UNUSED_PARAM, char **argv)
 		if (signo != SIGSTOP && signo != SIGCONT)
 			kill(-1, SIGSTOP);
 		/* Signal all processes except those in our session */
+		errno = 0;
 		while ((p = procps_scan(p, PSSCAN_PID|PSSCAN_SID)) != NULL) {
 			char **args;
 
@@ -203,10 +206,17 @@ int kill_main(int argc UNUSED_PARAM, char **argv)
 			ret = 0;
  dont_kill: ;
 		}
+		if (errno != 0)
+			scan_error = errno;
  resume:
 		/* And let them continue */
 		if (signo != SIGSTOP && signo != SIGCONT)
 			kill(-1, SIGCONT);
+		if (scan_error != 0) {
+			errno = scan_error;
+			bb_perror_msg("process scan failed");
+			return 1;
+		}
 		return ret;
 	}
 
@@ -220,9 +230,15 @@ int kill_main(int argc UNUSED_PARAM, char **argv)
 		/* Looks like they want to do a killall.  Do that */
 		do {
 			pid_t* pidList;
+			enum procps_pidlist_result result;
 
 			pidList = find_pid_by_name(arg);
-			if (*pidList == 0) {
+			result = procps_pidlist_result(pidList);
+			if (result == PROCPS_PIDLIST_SCAN_ERROR) {
+				errors++;
+				if (!quiet)
+					bb_perror_msg("%s: process scan failed", arg);
+			} else if (result == PROCPS_PIDLIST_EMPTY) {
 				errors++;
 				if (!quiet)
 					bb_error_msg("%s: no process killed", arg);

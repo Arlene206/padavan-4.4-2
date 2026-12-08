@@ -36,6 +36,7 @@
 //usage:       "$ pidof /bin/sh -o %PPID\n20351 5950")
 
 #include "libbb.h"
+#include "procps_pidlist_policy.h"
 
 enum {
 	IF_FEATURE_PIDOF_SINGLE(OPTBIT_SINGLE,)
@@ -49,6 +50,7 @@ int pidof_main(int argc UNUSED_PARAM, char **argv)
 {
 	unsigned first = 1;
 	unsigned opt;
+	int scan_failed = 0;
 #if ENABLE_FEATURE_PIDOF_OMIT
 	llist_t *omits = NULL; /* list of pids to omit */
 	opt_complementary = "o::";
@@ -78,8 +80,16 @@ int pidof_main(int argc UNUSED_PARAM, char **argv)
 		pid_t *pidList;
 		pid_t *pl;
 
+		/* NULL means procfs enumeration failed, not that no process matched. */
+		pidList = find_pid_by_name(*argv);
+		if (procps_pidlist_result(pidList) == PROCPS_PIDLIST_SCAN_ERROR) {
+			bb_perror_msg("can't scan process list");
+			scan_failed = 1;
+			break;
+		}
+
 		/* reverse the pidlist like GNU pidof does.  */
-		pidList = pidlist_reverse(find_pid_by_name(*argv));
+		pidList = pidlist_reverse(pidList);
 		for (pl = pidList; *pl; pl++) {
 #if ENABLE_FEATURE_PIDOF_OMIT
 			if (opt & OPT_OMIT) {
@@ -110,5 +120,5 @@ int pidof_main(int argc UNUSED_PARAM, char **argv)
 	if (ENABLE_FEATURE_CLEAN_UP)
 		llist_free(omits, NULL);
 #endif
-	return first; /* 1 (failure) - no processes found */
+	return scan_failed ? EXIT_FAILURE : first; /* no matches or scan error */
 }

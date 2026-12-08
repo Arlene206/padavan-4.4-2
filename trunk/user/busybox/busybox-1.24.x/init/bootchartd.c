@@ -363,11 +363,15 @@ int bootchartd_main(int argc UNUSED_PARAM, char **argv)
 			bb_show_usage();
 		if (cmd == CMD_STOP) {
 			pid_t *pidList = find_pid_by_name("bootchartd");
-			while (*pidList != 0) {
-				if (*pidList != parent_pid)
-					kill(*pidList, SIGUSR1);
-				pidList++;
+			pid_t *pid;
+
+			if (!pidList)
+				bb_perror_msg_and_die("can't scan bootchartd processes");
+			for (pid = pidList; *pid != 0; pid++) {
+				if (*pid != parent_pid)
+					kill(*pid, SIGUSR1);
 			}
+			free(pidList);
 			return EXIT_SUCCESS;
 		}
 	} else {

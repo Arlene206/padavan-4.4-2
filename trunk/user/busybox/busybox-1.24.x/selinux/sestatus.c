@@ -108,6 +108,10 @@ static void display_verbose(void)
 	/* [process] context */
 	for (i = 0; pc[i] != NULL; i++) {
 		pidList = find_pid_by_name(bb_basename(pc[i]));
+		if (!pidList) {
+			bb_perror_msg("can't scan process list for %s", pc[i]);
+			continue;
+		}
 		if (pidList[0] > 0 && getpidcon(pidList[0], &con) == 0) {
 			printf(COL_FMT "%s\n", pc[i], con);
 			if (ENABLE_FEATURE_CLEAN_UP)
