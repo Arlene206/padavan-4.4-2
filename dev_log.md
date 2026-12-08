@@ -1,3 +1,13 @@
+## 2026-12-08 — Revalidate Shadowsocks PID generations after complete procfs scan
+
+- `ss_process_identity_snapshot()` individually bracketed each daemon's executable/argv reads with start_time, but published each candidate to its output buffer before inspecting later numeric PIDs. A later PID lookup could overlap reuse of an earlier PID and leave a mixed-generation process snapshot.
+- The snapshot now stages every first-pass `PID START_TIME` pair and revalidates the full original set through `ss_process_identity_matches()` before publishing. Only disappeared candidates can be dropped; an extant changed or unreadable candidate returns UNKNOWN with no snapshot output, and a scan whose entire candidate set vanished remains UNKNOWN.
+- Added PID 5208/5209 regression: inspecting the later PID's executable changes the earlier PID's start_time. The complete snapshot must return UNKNOWN and the test asserts that the injected replacement remains present and no signal was sent.
+- Existing `.github/workflows/shadowsocks-lifecycle.yml` already includes the lifecycle helper, regression and checker in both push and pull_request; no path-filter change was required.
+- Parent main: `ea177d36ecf880a4540207f1f9df3f7dc6c7a21b`. SmartDNS helper/test regression passed its exact-head process-lifecycle step in #48022869398; AI handoff docs #48022869394 passed. The full process-lifecycle job was still running and its remaining steps were pending; no local checkout/firmware/router validation is claimed.
+
+---
+
 ## 2026-12-08 — Correct SmartDNS checker function-boundary escapes
 
 - Review of the newly created SmartDNS full-scan commit found the static checker used literal backslash-n text instead of Python newline escapes in its `body()` delimiters. That would make the source-contract test fail before checking the new scan fence.

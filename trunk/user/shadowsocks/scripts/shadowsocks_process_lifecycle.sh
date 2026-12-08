@@ -534,7 +534,11 @@ ss_process_identity_snapshot() {
 	local ss_snapshot_comm_prefix
 	local ss_snapshot_actual_prefix
 	local ss_snapshot_status
+	local ss_snapshot_candidates=""
 	local ss_snapshot_output=""
+	local ss_snapshot_recheck_pid
+	local ss_snapshot_recheck_start
+	local ss_snapshot_recheck_status
 	local ss_snapshot_numeric_seen=0
 
 	case "$ss_snapshot_mode" in
@@ -718,12 +722,40 @@ ss_process_identity_snapshot() {
 		case "$SS_PROC_TASK_STATE" in Z|X|x) continue ;; esac
 		[ "$ss_snapshot_status" -eq 0 ] || return 2
 
-		ss_snapshot_output="$ss_snapshot_output$ss_snapshot_pid $SS_PROC_START_TIME
+		ss_snapshot_candidates="$ss_snapshot_candidates$ss_snapshot_pid $SS_PROC_START_TIME
 "
 	done <<EOF_PROC_IDENTITY
 $ss_snapshot_entries
 EOF_PROC_IDENTITY
 	[ "$ss_snapshot_numeric_seen" -eq 1 ] || return 2
+
+	# A later PID's executable/argv inspection can overlap reuse of an earlier
+	# candidate. Revalidate the full captured PID/start_time set before publish.
+	while IFS=' ' read -r ss_snapshot_recheck_pid ss_snapshot_recheck_start; do
+		[ -n "$ss_snapshot_recheck_pid" ] || continue
+		case "$ss_snapshot_recheck_pid" in ''|0*|*[!0-9]*) return 2 ;; esac
+		case "$ss_snapshot_recheck_start" in ''|*[!0-9]*) return 2 ;; esac
+		ss_snapshot_dir="$ss_snapshot_root/$ss_snapshot_recheck_pid"
+		if ss_process_identity_matches "$ss_snapshot_mode" "$ss_snapshot_target" "$ss_snapshot_recheck_pid" "$ss_snapshot_recheck_start"; then
+			[ -d "$ss_snapshot_dir" ] || continue
+			ss_snapshot_output="$ss_snapshot_output$ss_snapshot_recheck_pid $ss_snapshot_recheck_start
+"
+		else
+			ss_snapshot_recheck_status=$?
+			[ -d "$ss_snapshot_dir" ] || continue
+			# An extant candidate that no longer proves its saved identity is
+			# UNKNOWN, never a successful partial snapshot.
+			return 2
+		fi
+	done <<EOF_PROC_REVALIDATE
+$ss_snapshot_candidates
+EOF_PROC_REVALIDATE
+
+	# A positive first pass whose entire candidate set vanished cannot prove
+	# absence from this sample.
+	if [ -n "$ss_snapshot_candidates" ]; then
+		[ -n "$ss_snapshot_output" ] || return 2
+	fi
 	[ -n "$ss_snapshot_output" ] || return 1
 	printf '%s' "$ss_snapshot_output"
 	return 0

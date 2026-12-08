@@ -212,6 +212,16 @@ require(identity_snapshot.count('ss_read_proc_identity "$ss_snapshot_pid"') >= 2
         identity_snapshot.rindex('ss_read_proc_identity "$ss_snapshot_pid"') and
         '[ "$SS_PROC_START_TIME" = "$ss_snapshot_start_before" ] || return 2' in identity_snapshot,
         "process snapshots must fence final executable/argv reads with matching start_time")
+revalidate_call = 'ss_process_identity_matches "$ss_snapshot_mode" "$ss_snapshot_target" "$ss_snapshot_recheck_pid" "$ss_snapshot_recheck_start"'
+require('ss_snapshot_candidates=' in identity_snapshot and
+        'ss_snapshot_candidates="$ss_snapshot_candidates$ss_snapshot_pid $SS_PROC_START_TIME' in identity_snapshot and
+        revalidate_call in identity_snapshot and
+        identity_snapshot.index('done <<EOF_PROC_IDENTITY') <
+        identity_snapshot.index(revalidate_call) <
+        identity_snapshot.index('printf \'%s\' "$ss_snapshot_output"') and
+        'UNKNOWN, never a successful partial snapshot' in identity_snapshot and
+        "Shadowsocks full-scan snapshot rejects late PID reuse: PASS" in test,
+        "process snapshots must revalidate every original PID generation before publishing")
 require(identity_matches.count('ss_read_proc_identity "$ss_identity_pid"') == 2 and
         identity_matches.index('ss_read_proc_identity "$ss_identity_pid"') <
         identity_matches.index('readlink "$ss_identity_dir/exe"') <

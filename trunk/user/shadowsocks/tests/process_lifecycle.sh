@@ -514,6 +514,40 @@ unset -f readlink
 [ ! -s "$KILL_LOG" ] || fail "snapshot identity race caused a signal"
 echo "Shadowsocks snapshot rejects mixed procfs generations: PASS"
 
+# A later candidate lookup can overlap reuse of an earlier accepted PID.
+# The complete snapshot must reject the changed original generation.
+: > "$KILL_LOG"
+reset_proc_fixture
+add_stop_proc_fixture 5208 dnsproxy /usr/bin/dnsproxy /usr/bin/dnsproxy never_exit 4028
+add_stop_proc_fixture 5209 dnsproxy /usr/bin/dnsproxy /usr/bin/dnsproxy never_exit 4029
+SS_FULL_SCAN_TEST_REAL_READLINK=$(command -v readlink) || fail "readlink utility is unavailable"
+SS_FULL_SCAN_RACE_MARKER="$TMP_DIR/full-scan-readlink-race"
+rm -f "$SS_FULL_SCAN_RACE_MARKER"
+readlink() {
+	if [ "$#" -eq 1 ] && [ "$1" = "$SS_PROC_ROOT/5209/exe" ] &&
+	   [ ! -e "$SS_FULL_SCAN_RACE_MARKER" ]; then
+		SS_FULL_SCAN_RACE_EXE=$("$SS_FULL_SCAN_TEST_REAL_READLINK" "$1") || return $?
+		: > "$SS_FULL_SCAN_RACE_MARKER"
+		printf '%s (%s) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 5028\n' \
+			5208 dnsproxy > "$SS_PROC_ROOT/5208/stat"
+		printf '%s\n' "$SS_FULL_SCAN_RACE_EXE"
+		return 0
+	fi
+	"$SS_FULL_SCAN_TEST_REAL_READLINK" "$@"
+}
+if ss_process_identity_snapshot named dnsproxy; then
+	full_scan_race_status=0
+else
+	full_scan_race_status=$?
+fi
+[ -e "$SS_FULL_SCAN_RACE_MARKER" ] || fail "late Shadowsocks PID reuse was not injected"
+[ "$full_scan_race_status" -eq 2 ] || fail "late PID reuse full scan returned $full_scan_race_status instead of UNKNOWN"
+[ -r "$SS_PROC_ROOT/5208/stat" ] || fail "earlier PID reuse fixture disappeared"
+grep -Fq '18 5028' "$SS_PROC_ROOT/5208/stat" || fail "earlier Shadowsocks PID generation was not replaced"
+[ ! -s "$KILL_LOG" ] || fail "full-scan snapshot race caused a signal"
+unset -f readlink
+echo "Shadowsocks full-scan snapshot rejects late PID reuse: PASS"
+
 # PID reuse to a different executable after TERM must not receive KILL.
 : > "$KILL_LOG"
 reset_proc_fixture
