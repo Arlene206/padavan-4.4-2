@@ -63,14 +63,17 @@ dhcp_lease_route_destination_normalize(const char *address,
 
 	if (!destination || destination_size == 0)
 		return EINVAL;
-	destination[0] = '\0';
+	/* Parse before touching destination: callers may use one buffer for both. */
 	if (!dhcp_lease_route_destination_is_valid(address, prefix_length) ||
-	    inet_pton(AF_INET, address, &network) != 1)
+	    inet_pton(AF_INET, address, &network) != 1) {
+		destination[0] = '\0';
 		return EINVAL;
+	}
 
 	mask = prefix_length == 0U ? 0U :
 		0xffffffffU << (32U - prefix_length);
 	network.s_addr = htonl(ntohl(network.s_addr) & mask);
+	destination[0] = '\0';
 	if (!inet_ntop(AF_INET, &network, destination, destination_size)) {
 		int status = errno ? errno : ENOSPC;
 
