@@ -1,3 +1,11 @@
+## 2026-12-08 — Align procfs fallback fixture with final inventory pass
+
+- The first exact-head AliyunDrive lifecycle run for `c35b308288592d75de2711989f9cd02e706c9e6b` passed shell syntax and bundled MIPSel QEMU CLI compatibility, then failed the baseline false-negative procfs fixture. The implementation now deliberately adds one final `/proc/PID/stat` generation read after full enumeration; the older fixture still expected the pre-change three-read count.
+- Corrected that assertion to four while retaining the exact PID/starttime, kernel-thread/zombie exclusion and directory-scan coverage. The dedicated late-generation and multi-process UID tests remain in place.
+- This is a test expectation correction only; no product source changed. The exact-head AliyunDrive lifecycle workflow is rerun by this commit. Parent: `c35b308288592d75de2711989f9cd02e706c9e6b`.
+
+---
+
 ## 2026-12-08 — Revalidate procfs-only daemon identities after full inventory scan
 
 - AliyunDrive WebDAV's procfs fallback validated each matching PID while walking `/proc`, then returned the accumulated PID set without rechecking early candidates after later entries had been scanned. A candidate could be recycled, exec'd or change UID after its per-PID checks but before the overall snapshot was returned; unlike the separate pidof-derived subset, procfs-only candidates had no completed-scan revalidation.
