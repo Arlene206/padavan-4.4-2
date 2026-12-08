@@ -2,7 +2,9 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
+#include <signal.h>
 #include <stdio.h>
+#include <sys/wait.h>
 #include <stdlib.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -75,6 +77,19 @@ test_private_probe_directory_is_owner_only(void)
 }
 
 static void
+test_probe_command_execution_failure_skips_httpd_dead_decision(void)
+{
+    assert(watchdog_httpd_probe_command_status(0, 0) == 0);
+    /* wget connection failures are normal observations, not launcher errors. */
+    assert(watchdog_httpd_probe_command_status(1 << 8, 0) == 0);
+    assert(watchdog_httpd_probe_command_status(-1, EAGAIN) == EAGAIN);
+    assert(watchdog_httpd_probe_command_status(-1, 0) == EIO);
+    assert(watchdog_httpd_probe_command_status(126 << 8, 0) == EACCES);
+    assert(watchdog_httpd_probe_command_status(127 << 8, 0) == ENOENT);
+    assert(watchdog_httpd_probe_command_status(SIGTERM, 0) == EIO);
+}
+
+static void
 test_recovery_requires_a_successful_exact_enable_token(void)
 {
     assert(watchdog_httpd_recovery_enabled(0, "1"));
@@ -107,6 +122,7 @@ main(void)
     test_probe_requires_trustworthy_http_configuration();
     test_port_recheck_does_not_hide_read_errors_or_changes();
     test_probe_file_io_errors_skip_restart_decision();
+    test_probe_command_execution_failure_skips_httpd_dead_decision();
     test_recovery_requires_a_successful_exact_enable_token();
     test_private_probe_directory_is_owner_only();
     puts("watchdog HTTPD probe safety policy: PASS");

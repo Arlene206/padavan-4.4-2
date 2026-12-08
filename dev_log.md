@@ -1,3 +1,12 @@
+## 2026-12-07 — Keep HTTPD watchdog from restarting after probe command execution failure
+
+- Parent main: `b2e36363593d4709f1ef793c7e55992bb2824f5e`. Production: `trunk/user/rc/src/watchdog.c`; policy/test: `watchdog_httpd_probe_policy.h` and `tests/watchdog_httpd_probe_policy.c`; source contract: `scripts/check_watchdog_ntp_lifecycle.py`.
+- Caller-backed defect: `httpd_check_v2()` ignored `doSystem()`'s return value. If `system()` could not launch/wait for the shell, or the shell reported `wget` missing/not executable (126/127), the result file stayed absent; the existing ENOENT retry path then misclassified an unavailable probe runner as a dead HTTPD and could trigger a service restart.
+- The watchdog now skips the liveness decision on `system() == -1`, shell 126/127, or abnormal command termination. Ordinary completed wget statuses (including connection failure/timeout) still follow the existing HTTPD liveness path. The GNU89 policy regression covers wait/launch errors, missing/unexecutable commands, signal termination, and ordinary wget failures; the source checker enforces command-status validation before any HTTPD-dead decision.
+- GitHub Actions is the validation path for this slice; no local checkout/compiler was available in this session. Exact-head watchdog, HTTPD and firmware Actions are pending at commit creation. The prior DBDC production SHA `f59e0b77a293e352eb3f9aff11f6012d34b8373f` remains L3 PENDING until corrected exact XY-C1 #47981146822 completes Build, TRX and artifact upload; physical-router L4 is NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — Align modem/WAN source checker with peer-aware APCLI helper
 
 - Parent `dd64fa14b792de585e66786e4fabbc628e0fdc24`. The wireless radio-state regression #47980970035 PASSED after the guest-isolation checker signature was updated.

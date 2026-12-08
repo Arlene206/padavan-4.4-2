@@ -4,6 +4,7 @@
 #include <errno.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/wait.h>
 
 /* Login uptime must be a complete, unsigned decimal value. */
 static inline int
@@ -68,6 +69,30 @@ watchdog_httpd_probe_file_io_status(int open_status, int read_error,
         return read_errno > 0 ? read_errno : EIO;
     if (close_result != 0)
         return close_errno > 0 ? close_errno : EIO;
+    return 0;
+}
+
+/*
+ * system() returns -1 when the command processor could not be launched or
+ * waited for. The shell reserves 126/127 for an unexecutable/missing command.
+ * Neither result proves HTTPD is unhealthy. Other normal wget exit codes,
+ * including a connection timeout/refusal, remain valid liveness observations.
+ */
+static inline int
+watchdog_httpd_probe_command_status(int command_result, int command_errno)
+{
+    int exit_status;
+
+    if (command_result == -1)
+        return command_errno > 0 ? command_errno : EIO;
+    if (!WIFEXITED(command_result))
+        return EIO;
+
+    exit_status = WEXITSTATUS(command_result);
+    if (exit_status == 126)
+        return EACCES;
+    if (exit_status == 127)
+        return ENOENT;
     return 0;
 }
 

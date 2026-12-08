@@ -114,6 +114,7 @@ httpd_check_v2()
     int probe_open_errno, probe_read_error, probe_read_errno;
     int probe_close_result, probe_close_errno;
     int probe_result = 1, probe_path_length;
+    int probe_command_result, probe_command_errno;
     char line[80], login_timestamp[32];
     char probe_directory[] = "/tmp/watchdog-httpd-probe.XXXXXX";
     char probe_file[PATH_MAX];
@@ -205,9 +206,25 @@ httpd_check_v2()
         goto probe_cleanup;
     }
 
-    /* httpd will not count 127.0.0.1; the private output path is shell-safe. */
-    (void)doSystem("wget -q -T 1 http://127.0.0.1:%d/httpd_check.htm -O %s",
-                   http_port, probe_file);
+    /*
+     * httpd will not count 127.0.0.1; the private output path is shell-safe.
+     * A system()/shell execution failure is not evidence that HTTPD is down.
+     * Ordinary wget exit statuses (including connection failure) remain part
+     * of the existing liveness decision.
+     */
+    errno = 0;
+    probe_command_result = doSystem(
+        "wget -q -T 1 http://127.0.0.1:%d/httpd_check.htm -O %s",
+        http_port, probe_file);
+    probe_command_errno = errno;
+    status = watchdog_httpd_probe_command_status(
+        probe_command_result, probe_command_errno);
+    if (status != 0) {
+        logmessage("watchdog",
+                   "cannot execute or wait for HTTPD probe; skipping liveness decision (status=%d)",
+                   status);
+        goto probe_cleanup;
+    }
 
     httpd_live = 0;
     for (i = 0; i < 3; i++) {

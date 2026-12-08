@@ -60,6 +60,8 @@ test = read("trunk/user/rc/src/tests/watchdog_ntp_policy.c")
 common = read("trunk/user/rc/src/common_ex.c")
 lifecycle = read("trunk/user/rc/src/service_lifecycle_policy.h")
 lifecycle_test = read("trunk/user/rc/src/tests/service_lifecycle_policy.c")
+httpd_policy = read("trunk/user/rc/src/watchdog_httpd_probe_policy.h")
+httpd_test = read("trunk/user/rc/src/tests/watchdog_httpd_probe_policy.c")
 workflow = read(".github/workflows/watchdog-signal-stability.yml")
 
 assert '#include "watchdog_ntp_policy.h"' in watchdog
@@ -317,8 +319,27 @@ assert "sleep(5);" not in _ntpc_updated_callback
 assert "leaving ntp_ready clear" in _ntpc_updated_callback
 assert "return ready_status;" not in _ntpc_updated_callback
 
-# Interrupted HTTPD probe waits must skip recovery rather than claim the server is dead.
+# A failed shell launch/wait or missing wget must not masquerade as a dead HTTPD.
+_httpd_probe_policy_test = "test_probe_command_execution_failure_skips_httpd_dead_decision"
+assert "watchdog_httpd_probe_command_status" in httpd_policy
+assert _httpd_probe_policy_test in httpd_test
+assert "watchdog HTTPD probe safety policy: PASS" in httpd_test
+
 _httpd_probe = function_body(watchdog, "httpd_check_v2()")
+_httpd_command = _httpd_probe.index("probe_command_result = doSystem(")
+_httpd_command_errno = _httpd_probe.index("probe_command_errno = errno;", _httpd_command)
+_httpd_command_policy = _httpd_probe.index("watchdog_httpd_probe_command_status(", _httpd_command_errno)
+_httpd_command_log = _httpd_probe.index("cannot execute or wait for HTTPD probe", _httpd_command_policy)
+_httpd_command_cleanup = _httpd_probe.index("goto probe_cleanup;", _httpd_command_log)
+_httpd_probe_loop = _httpd_probe.index("httpd_live = 0;", _httpd_command_cleanup)
+assert (
+    _httpd_command
+    < _httpd_command_errno
+    < _httpd_command_policy
+    < _httpd_command_log
+    < _httpd_command_cleanup
+    < _httpd_probe_loop
+)
 _httpd_wait = _httpd_probe.index("if (i + 1 < 3 && service_wait_seconds(1) != 0)")
 _httpd_wait_log = _httpd_probe.index("HTTPD probe wait failed", _httpd_wait)
 _httpd_wait_cleanup = _httpd_probe.index("goto probe_cleanup;", _httpd_wait_log)
