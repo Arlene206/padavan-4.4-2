@@ -197,11 +197,16 @@ static void test_invalid_input_does_not_call_writer(void)
     assert(state.calls == 0);
 }
 
-static void test_termination_pending_wins_over_queued_child_event(void)
+static void test_termination_and_child_events_are_prioritized(void)
 {
-    assert(pptpd_sigpipe_prefer_termination(SIGCHLD, 1, SIGTERM) == SIGTERM);
-    assert(pptpd_sigpipe_prefer_termination(SIGCHLD, 0, SIGTERM) == SIGCHLD);
-    assert(pptpd_sigpipe_prefer_termination(SIGTERM, 0, SIGTERM) == SIGTERM);
+    assert(pptpd_sigpipe_prefer_events(SIGCHLD, 1, 1,
+                                       SIGCHLD, SIGTERM) == SIGTERM);
+    assert(pptpd_sigpipe_prefer_events(SIGHUP, 1, 0,
+                                       SIGCHLD, SIGTERM) == SIGCHLD);
+    assert(pptpd_sigpipe_prefer_events(SIGHUP, 0, 0,
+                                       SIGCHLD, SIGTERM) == SIGHUP);
+    assert(pptpd_sigpipe_prefer_events(SIGTERM, 0, 0,
+                                       SIGCHLD, SIGTERM) == SIGTERM);
 }
 
 int main(void)
@@ -214,6 +219,6 @@ int main(void)
     test_short_write_fails_closed();
     test_eintr_retries();
     test_invalid_input_does_not_call_writer();
-    test_termination_pending_wins_over_queued_child_event();
+    test_termination_and_child_events_are_prioritized();
     return 0;
 }

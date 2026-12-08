@@ -133,6 +133,7 @@ void my_setproctitle(int argc, char **argv, const char *format, ...) {
 /* pipe private to process */
 static int sigpipe[2] = {-1, -1};
 static volatile sig_atomic_t sigpipe_termination_pending;
+static volatile sig_atomic_t sigpipe_child_pending;
 
 /* Adapt fcntl's varargs API to the fixed test-policy callback. */
 static int sigpipe_fcntl(int fd, int command, int argument)
@@ -162,6 +163,7 @@ int sigpipe_create()
   }
 
   sigpipe_termination_pending = 0;
+  sigpipe_child_pending = 0;
   rc = pipe(sigpipe);
   if (rc < 0)
     return rc;
@@ -188,6 +190,8 @@ void sigpipe_handler(int signum)
 {
   if (signum == SIGTERM)
     sigpipe_termination_pending = 1;
+  if (signum == SIGCHLD)
+    sigpipe_child_pending = 1;
 
   /*
    * Keep the handler async-signal-safe: the pipe is nonblocking, and a full
@@ -217,16 +221,28 @@ int sigpipe_read()
 {
   int signum;
 
-  /* Do not lose SIGTERM if its write was dropped because the pipe was full. */
-  if (sigpipe_termination_pending)
+  /* Termination and child reap requests survive a full nonblocking pipe. */
+  signum = pptpd_sigpipe_prefer_events(
+      0, sigpipe_child_pending, sigpipe_termination_pending,
+      SIGCHLD, SIGTERM);
+  if (signum == SIGTERM)
     return SIGTERM;
+  if (signum == SIGCHLD) {
+    sigpipe_child_pending = 0;
+    return SIGCHLD;
+  }
 
   if (read(sigpipe[0], &signum, sizeof(signum)) == -1) {
     syslog_perror("sigpipe read");
     return 0;
   }
-  return pptpd_sigpipe_prefer_termination(
-      signum, sigpipe_termination_pending, SIGTERM);
+
+  signum = pptpd_sigpipe_prefer_events(
+      signum, sigpipe_child_pending, sigpipe_termination_pending,
+      SIGCHLD, SIGTERM);
+  if (signum == SIGCHLD)
+    sigpipe_child_pending = 0;
+  return signum;
 }
 
 void sigpipe_close()
@@ -238,5 +254,6 @@ void sigpipe_close()
   sigpipe[0] = -1;
   sigpipe[1] = -1;
   sigpipe_termination_pending = 0;
+  sigpipe_child_pending = 0;
 }
 

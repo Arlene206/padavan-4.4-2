@@ -1,3 +1,11 @@
+## 2026-12-08 — Preserve child-exit wakeups when PoPToP self-pipe is full
+
+- Parent main: afc35dde68af56b0cdf92dd4e62f783ba1c325db. The self-pipe write path can return EAGAIN when full. SIGTERM had a sticky flag, but SIGCHLD still relied solely on a queued integer record; if the pipe is full of unrelated events and the only child-exit record is dropped, the manager may not run its waitpid reaper until another signal arrives.
+- Added a sticky SIGCHLD flag and event priority helper: SIGTERM first, SIGCHLD second, then the queued ordinary signal. Reading clears only the child flag; queued records remain for subsequent iterations. This coalesces child notifications safely because the reaper should drain all waitable children per SIGCHLD event.
+- Added GNU89 tests for child priority, termination priority, and ordinary event preservation, plus source-contract assertions. Exact-head Actions pending.
+
+---
+
 ## 2026-12-08 — Ensure Firefly configure regression triggers the actual firmware build
 
 - Parent main: a24e4a1ec06f9a8fc56ce24427d6fb97ebdca3e6. XY-C1 run #48180471650 on 5063ed8 completed SUCCESS but skipped Build/TRX/artifact upload because the latest changed paths were test/checker-only. That meant the Firefly configure contract could pass without ever building the Firefly package.

@@ -99,6 +99,8 @@ compat_handler_end = compat_source.index("\n}", compat_handler_start) + 2
 compat_handler = compat_source[compat_handler_start:compat_handler_end]
 require("sigpipe_termination_pending = 1" in compat_handler,
         "SIGTERM must remain sticky even if the nonblocking pipe is full")
+require("sigpipe_child_pending = 1" in compat_handler,
+        "SIGCHLD must remain sticky so child reaping survives a full pipe")
 require("pptpd_sigpipe_write_event(sigpipe[1], signum, write)" in compat_handler,
         "signal handler must use the tested async-safe write policy")
 for unsafe in ("syslog_perror", "syslog(", "signal("):
@@ -107,15 +109,21 @@ for unsafe in ("syslog_perror", "syslog(", "signal("):
 read_start = compat_source.index("int sigpipe_read()")
 read_end = compat_source.index("\n}", read_start) + 2
 read_fn = compat_source[read_start:read_end]
-require("if (sigpipe_termination_pending)" in read_fn and
-        "pptpd_sigpipe_prefer_termination(" in read_fn,
-        "queued SIGCHLD must not mask a dropped SIGTERM notification")
+require("sigpipe_child_pending = 0" in read_fn and
+        "pptpd_sigpipe_prefer_events(" in read_fn,
+        "a dropped SIGCHLD must be reaped before unrelated queued events")
+require("pptpd_sigpipe_prefer_events(" in read_fn and
+        "sigpipe_termination_pending" in read_fn,
+        "SIGTERM must retain priority over queued child/ordinary events")
+for marker in ("pptpd_sigpipe_prefer_events", "termination_pending",
+               "child_pending", "return queued_signum"):
+    require(marker in sigpipe_policy, f"signal priority policy missing {marker}")
 for marker in ("int saved_errno = errno", "while (written < 0 && write_errno == EINTR)",
                "errno = saved_errno", "return EIO"):
     require(marker in sigpipe_policy, f"async write policy missing {marker}")
 for marker in ("test_success_preserves_errno", "test_full_pipe_is_reported_without_errno_leak",
                "test_short_write_fails_closed", "test_eintr_retries",
-               "test_termination_pending_wins_over_queued_child_event"):
+               "test_termination_and_child_events_are_prioritized"):
     require(marker in sigpipe_test, f"SIGPIPE regression missing {marker}")
 require('"$SCRIPT_DIR/pptpd_sigpipe_policy_test.c"' in test_runner,
         "SIGPIPE policy test source is not compiled by the host runner")

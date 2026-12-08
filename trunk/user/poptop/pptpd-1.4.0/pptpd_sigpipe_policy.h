@@ -76,13 +76,22 @@ pptpd_sigpipe_write_event(int fd, int signum,
     return EIO;
 }
 
-/* A sticky termination request takes precedence over an older queued event. */
+/*
+ * Sticky lifecycle events take priority over ordinary queued notifications.
+ * Shutdown wins over child reaping; child reaping wins over unrelated events.
+ */
 static inline int
-pptpd_sigpipe_prefer_termination(int queued_signum,
-                                 sig_atomic_t termination_pending,
-                                 int termination_signum)
+pptpd_sigpipe_prefer_events(int queued_signum,
+                            sig_atomic_t child_pending,
+                            sig_atomic_t termination_pending,
+                            int child_signum,
+                            int termination_signum)
 {
-    return termination_pending ? termination_signum : queued_signum;
+    if (termination_pending)
+        return termination_signum;
+    if (child_pending)
+        return child_signum;
+    return queued_signum;
 }
 
 #endif /* PPTPD_SIGPIPE_POLICY_H */
