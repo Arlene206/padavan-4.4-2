@@ -1,3 +1,13 @@
+## 2026-12-08 — Repair DHCP route checker whitespace contracts
+
+- Base main: `03d07c77c6362af55812ef14a7c3c3ae3417252c`; exact production/test baseline: `cbb7998b6ed813772e51cc1fc1732225baf9a2af`. This is a checker and handoff correction only; firmware/product source is unchanged.
+- WAN DHCP callback run #47996167243 failed at `scripts/check_wan_dhcp_dltime_publication.py:136` because the assertion compared a raw multiline C condition as one whitespace-sensitive string. The preceding compiled GNU89 ASan/UBSan DHCP lease and LAN callback regressions passed. The checker now matches a whitespace-compacted condition.
+- WAN route status run #47996167251 failed at `scripts/check_dhcp_gateway_unicast.py:79` because `lan_bound` was compacted before comparison while the expected token retained spaces. The assertion now uses the compact spelling. The preceding DHCP lease and DHCP route-ownership C regressions passed.
+- No local checkout/compiler was available in this session; these exact-head failures were triaged from their GitHub Actions job logs. Exact-head Actions for this repair are PENDING at creation and must be checked on the resulting main SHA.
+- XY-C1 #47996167194 on `cbb7998...` ran host checks successfully but skipped Build XY-C1, TRX verification and artifact upload via the firmware-input detector; L3 for this source baseline is NOT VERIFIED. Physical-router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-08 — Order DHCP classless routes before Router in the PRL
 
 - Parent main: `fea268cd566b02a4fecc79d979750f6cdc883b65`. RFC 3442 requires a client supporting option 121 to place it before Router option 3 and legacy Static Routes option 33 in the Parameter Request List. BusyBox previously generated the PRL by ascending option number, so Router 3 was requested before option 121 even after the LAN launcher began requesting `-O121`.

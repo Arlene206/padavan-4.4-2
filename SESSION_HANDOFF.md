@@ -1,7 +1,30 @@
+## 2026-12-08 — Repair DHCP source-contract failures; resume LAN classless routes
 
-## 2026-12-07 — DHCP option 249 precedence and CI repair
+### Live state and engineering baseline
+- Main parent for this checkpoint: `03d07c77c6362af55812ef14a7c3c3ae3417252c`. This commit changes checker contracts and the resumable task record; it does not change firmware source.
+- Latest production/test baseline under review: `cbb7998b6ed813772e51cc1fc1732225baf9a2af`.
+- Frozen archive `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; untouched. Legacy PR #1 remains closed and unmerged.
+- No physical-router test was performed. L4 remains NOT VERIFIED.
 
-### Current repository state
+### Exact-head CI triage on the source baseline
+- WAN DHCP callback #47996167243 (head `cbb7998...`) failed only in `scripts/check_wan_dhcp_dltime_publication.py:136`: a raw whitespace-sensitive comparison did not match the multiline `control_dhcp_routes()` condition. The preceding GNU89 ASan/UBSan DHCP lease and LAN callback regressions passed.
+- WAN route status #47996167251 (same exact head) failed only in `scripts/check_dhcp_gateway_unicast.py:79`: the checker had already compacted source whitespace but still expected spaces in the assertion token. Preceding DHCP lease and shared route-ownership C regressions passed.
+- These are checker-contract mismatches, not evidence of a production C failure. This commit changes both checkers to compare compacted source consistently; no product source changed.
+- XY-C1 run #47996167194 on `cbb7998...` completed successfully through host checks, but the firmware-input detector selected the host-only path: Build XY-C1, TRX verification and artifact upload were SKIPPED. Therefore L3 for this production baseline is NOT VERIFIED. Earlier SHA `72d18d6b59b4583ac82a4f7f7bc81269470bc4b1` passed those target-build/artifact gates in run #47987366209; that result does not validate later source changes.
+- Exact-head Actions for the checker repair are PENDING at commit creation; validate WAN DHCP and WAN route runs against the resulting main SHA before treating the checker slice as closed.
+
+### LAN non-default classless-route work
+- AP-mode LAN DHCP already requests options 121 and 249 and selects the effective default gateway in `udhcpc_lan_bound()`.
+- The callback tracks `lanv_routes`, `lanv_routes_rfc` and `lanv_routes_ms`, and cleans the old `lanv_` route-owner manifest on a route transition/deconfig. Continue by tracing the full BOUND success/rollback path and the shared `control_dhcp_routes()` / `dhcp_route_ownership` implementation; confirm precisely where new lease routes are (or are not) installed before editing.
+- The existing shared ownership policy already has regression coverage for direct/on-link routes (next hop `0.0.0.0`), multiple DHCP owners sharing one kernel route, and failed-delete retry. Preserve those semantics.
+- First implementation target: reconcile effective non-default option-121 routes, falling back to option 249 only when 121 is absent; maintain legacy option-33 behavior only when both classless options are absent. Install after old-owner cleanup at a transactionally safe point, and ensure rollback/deconfig is idempotent. Add focused tests and source-contract coverage.
+
+### First actions for the next session
+1. Check exact-main push Actions for this checker-repair commit; triage any new failure from its job log. WAN DHCP and WAN route must both pass on the exact resulting SHA.
+2. Continue the LAN classless-route lifecycle slice described above; do not duplicate already completed default-gateway precedence or shared route-ownership tests.
+3. Update this handoff and `dev_log.md` with the exact source/test commit, tested route lifecycle semantics, and exact-head Actions/L3 state when that implementation slice lands.
+
+## Current repository state
 - Main HEAD at this handoff: `cbb7998b6ed813772e51cc1fc1732225baf9a2af`.
 - Recent main commits:
 - `cbb7998b6ed8` test(dhcp): exercise option 249 route precedence

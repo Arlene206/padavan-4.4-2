@@ -133,8 +133,9 @@ classless_validation = control_body.index(
 route_suppression = control_body.index("if (*rt_rfc)")
 route_add = control_body.index("dhcp_route_add_owned(")
 route_cleanup = control_body.index("dhcp_route_cleanup_owned(owner)")
-assert "(!*rt_rfc && !*rt_ms && !dhcp_lease_legacy_route_list_is_valid(rt, 128U, 1))" in control_body
-assert "(!*rt_rfc && !dhcp_lease_classless_route_list_is_valid(rt_ms, 128U, 1))" in control_body
+control_compact = "".join(control_body.split())
+assert "(!*rt_rfc&&!*rt_ms&&!dhcp_lease_legacy_route_list_is_valid(rt,128U,1))" in control_compact
+assert "(!*rt_rfc&&!dhcp_lease_classless_route_list_is_valid(rt_ms,128U,1))" in control_compact
 assert 'rt = "";' in control_body and 'rt_ms = "";' in control_body
 assert "else if (*rt_ms)" in control_body
 assert legacy_validation < route_suppression < route_add
