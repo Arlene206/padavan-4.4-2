@@ -1442,6 +1442,11 @@ main(void)
 	assert(dhcp_lease_router_option_parse("192.0.2.1", NULL,
 		sizeof(first), &has_gateway) == EINVAL);
 
+	/* An on-link classless default route must suppress Router option 3. */
+	assert(dhcp_lease_gateway_option_select(
+		"203.0.113.1", "0.0.0.0/0 0.0.0.0", NULL,
+		first, sizeof(first)) == 0);
+	assert(strcmp(first, "0.0.0.0") == 0);
 	/* Standard RFC3442 option 121 overrides the legacy Router option 3. */
 	assert(dhcp_lease_gateway_option_select(
 		"203.0.113.1", "0.0.0.0/0 198.51.100.2",
