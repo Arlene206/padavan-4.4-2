@@ -2,13 +2,13 @@
 
 ## Current repository state
 
-- Current main before the Firefly PID-file follow-up: `a400de52457e2fb4a536195f9433def6518e071a` (root tree `f43cac3e81dd26ea645d67f1e5b1dd80d237ee39`). The earlier nested-tree mistake was repaired by `b48a6a2ba828763bc6f24cb9aaa27d728dce92b7`; all later commits are based on the restored repository-root tree.
+- Current main before the Firefly bounded-write/CLI follow-up: `fc27ca6167fc618919c7c157fc77637498b6e0d8` (root tree `4ad92e3ca9cedbbe5ed1bcded496b9e003515873`). The earlier nested-tree mistake was repaired by `b48a6a2ba828763bc6f24cb9aaa27d728dce92b7`; all subsequent commits remain based on the restored root tree.
 - Develop on main only. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it. PR #1 remains closed/unmerged; review its unique patch for target OpenSSL/API compatibility before any port.
 - No local checkout is available in this session. SCUT watchdog comm-snapshot/execve regression passed exact-head workflow #48031202133; XL2TPD ASan/UBSan PID-file policy test and static checker passed exact-head Process run #48031709923. No local shell tests, MIPS firmware builds, target runtime or physical-router validation are claimed.
 
 ## Active task
 
-Finish the Firefly pidfile owner/signal safety slice by bounding EINTR retries and aligning pull_request path filters; then continue from exact-source inventory findings.
+Bound Firefly startup PID-file writes on repeated EINTR and propagate stop-command signal failures; then continue from exact-source process inventory findings.
 
 Completed source slices:
 - AliyunDrive WebDAV: `c35b308288592d75de2711989f9cd02e706c9e6b`, tests through `55d6e76f88ba18c9888f1b831852658f1130bd19`.
@@ -91,11 +91,18 @@ The process scanner audit has since advanced through Redsocks and into Adbyby. T
 - Production changes through `2f6e28d8aed5f8d846be3b436d2ae532858fcc60` strictly parse PID values, compare `/proc/<pid>/exe` device/inode, use `O_NOFOLLOW|O_NONBLOCK|O_CLOEXEC`, require a regular file, retry bounded reads on EINTR, and fail closed for non-ENOENT open errors, malformed and oversized files.
 - `330a272a14672f24fd94edc3f05a9e11568a153b` removed `-D_GNU_SOURCE` from the wrong compile step; exact run #48030869112 still failed at the XL2TPD test. Commit `cda9a3b805aeb904e67e79dbd5af44bcf82081c0` removed the duplicate definition from the actual XL2TPD compile invocation. On exact SHA `cda9a3b805aeb904e67e79dbd5af44bcf82081c0`, Process lifecycle #48031709923 passed all 143 steps, including XL2TPD ASan/UBSan compile/run (step 140) and static integration checker (step 141).
 
-## Current Firefly PID-file signal slice
+## Completed Firefly PID-file identity/read/startup slice
 
-- Exact-source inventory/changeset commit `a400de52457e2fb4a536195f9433def6518e071a` replaced `os_signal_server()`'s unchecked `fopen`/`fscanf`/unconditional SIGTERM with no-follow, nonblocking, close-on-exec PID-file opening; regular-file/owner/mode/link checks; strict PID parsing; and `/proc/self/exe` device/inode identity validation before sending only the requested signal.
-- Dedicated Firefly configuration/credential/pidfile workflow #48032209742 passed on exact SHA `a400de52457e2fb4a536195f9433def6518e071a`; process inventory #48032209664, AI handoff #48032209655, workflow-size guard #48032209611 and HTTPD Auth/Security #48032209679 also passed. NVRAM audit #48032209746 was still in progress at the last poll.
-- Review found the new `read()` loop retries EINTR without a consecutive-interruption bound. The Firefly workflow also omitted the new `os-unix.c`, policy header, policy test and source checker from its `pull_request.paths` filter despite including them for push. This follow-up bounds the reader and aligns both trigger lists; exact-head checks are pending.
+- `a400de52457e2fb4a536195f9433def6518e071a` replaced the unchecked `fopen`/`fscanf`/unconditional SIGTERM path with descriptor validation, strict PID parsing and `/proc/self/exe` device/inode matching before the requested signal.
+- `34b7f530e8554ec6735bbc4f067ec53b6180d48f` added an eight-consecutive-EINTR bounded PID-file reader and aligned the new source/test/checker paths in both push and PR path filters; `d29ad562e6689ddb8083f9da17812e09bfcb5124` removed an obsolete local read variable.
+- `8eaf348849940a146ff2076ca0e95fe96d1b263e` made startup PID-file setup fail closed: open without `O_TRUNC`, validate the descriptor before truncation, and check setup/fork/write/close errors. Dedicated Firefly run #48033617983 and Process inventory #48033617935 passed. `fc27ca6167fc618919c7c157fc77637498b6e0d8` added static contracts for descriptor/truncation/fork order; Firefly workflow #48033809439 passed.
+- Review found the startup `write()` loop retries EINTR forever, and the CLI `kill_server` branch still exits 0 even when `os_signal_server(S_STOP)` fails. This follow-up bounds the writer, adds deterministic injected-write tests, propagates stop status, and adds `main.c` to both Firefly path filters.
+
+## Current Firefly bounded-write/CLI slice
+
+- `os_init()` validates its pidfile descriptor before truncating and checks setup, fork, write and close paths, but the current `write()` loop retries EINTR without a bound. A prolonged stream of caught signals can keep daemon startup stuck.
+- `main.c` ignores the Boolean result of `os_signal_server(S_STOP)` and unconditionally exits 0, masking stale/malformed pidfiles and signal failures from service-control callers.
+- This follow-up extracts an eight-consecutive-EINTR bounded writer with progress-reset semantics, tests both successful partial progress and interruption exhaustion, and maps the stop CLI result to `EXIT_SUCCESS`/`EXIT_FAILURE`. `main.c` is added to both push and pull-request filters; exact-head Actions are pending.
 
 ## Verification boundary
 
@@ -118,9 +125,9 @@ The process scanner audit has since advanced through Redsocks and into Adbyby. T
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head Firefly workflow #48032209742 replacement and the umbrella run triggered by the bounded EINTR helper plus synchronized `pull_request.paths`; verify both the C policy regression and `scripts/check_firefly_pidfile_signal.py` pass.
-2. Check whether NVRAM audit #48032209746 completed on `a400de52457e2fb4a536195f9433def6518e071a`; keep that result separate from the Firefly workflow.
-3. Continue from the freshest successful exact-source process-inventory artifact and an individually traced caller-backed defect. Preserve the frozen backup; do not claim MIPS firmware or physical-router validation without exact-head evidence.
+1. Inspect exact-head Firefly Actions for the bounded PID-file writer regression, symlink-open test, startup descriptor ordering and stop-command exit-status contract; use failing job logs to repair any issue.
+2. Verify Process inventory, AI handoff docs and workflow-size checks for the same SHA; check whether a current exact-head XY-C1 Build/TRX run exists before making firmware claims.
+3. Continue from a fresh successful process-inventory artifact and one manually confirmed caller-backed lifecycle defect. Keep the backup branch frozen; no local compile, MIPS image or physical-router validation is claimed.
 
 ## Mandatory handoff checkpoint
 
