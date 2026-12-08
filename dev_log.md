@@ -1,3 +1,14 @@
+## 2026-12-08 — Correct BusyBox stat checker newline boundaries
+
+- Base main: `ca2eb8273ce0a0a82991e5d0ea3be0b41bffcb66`; resulting commit: THIS COMMIT.
+- Exact-head BusyBox run #48046344221 passed the stat parser, bounded interrupted-read, nullable PID-list and fuser host tests; the PID-list source checker also passed. The new stat source checker then raised ValueError because its Python source searched for the literal backslash-n string rather than newline boundaries.
+- Replaced the two bad boundaries with `chr(10)` in `check_busybox_procps_stat.py`. This is a checker-only correction; production C was not changed.
+- Exact-head Process lifecycle inventory #48046343983 passed. MiniUPnP select/NFQUEUE/UDP, AI docs and 802.1x #48046343788/#48046343816/#48046343859/#48046343892/#48046344060 passed. BusyBox failed only at the source-checker integration step; process umbrella, HTTPD, USB, NVRAM and XY-C1 were pending at last poll.
+- No local checkout/compiler, MIPS build or router validation. Exact-head Actions for THIS COMMIT pending.
+- Next: verify source checker, then extend per-PID fail-closed handling to optional status/exe/smaps reads.
+
+---
+
 ## 2026-12-08 — Fail closed on BusyBox procps per-PID read failures
 
 - Base main: `5f8596ebf26540dd7b6108ce24a64d2c889c82ba`; resulting commit: THIS COMMIT.

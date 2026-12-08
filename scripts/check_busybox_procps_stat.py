@@ -71,10 +71,10 @@ require("procps_stat_tail_fields_valid" in header and
         "cursor >= end" in header and "cursor == digits" in header,
         "tail validation must bound every numeric field access")
 
-scan_body_end = source.index("\\nvoid FAST_FUNC read_cmdline", scan_start)
+scan_body_end = source.index(chr(10) + "void FAST_FUNC read_cmdline", scan_start)
 scan_body = source[scan_start:scan_body_end]
 fail_start = source.index("static procps_status_t *procps_scan_fail(")
-fail_end = source.index("\\n#if ENABLE_FEATURE_TOPMEM", fail_start)
+fail_end = source.index(chr(10) + "#if ENABLE_FEATURE_TOPMEM", fail_start)
 fail_helper = source[fail_start:fail_end]
 require("free_procps_scan(sp);" in fail_helper and
         "errno = error;" in fail_helper and "return NULL;" in fail_helper,
