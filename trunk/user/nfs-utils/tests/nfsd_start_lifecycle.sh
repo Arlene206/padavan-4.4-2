@@ -314,6 +314,44 @@ wait "$race_writer_pid"
 	exit 1
 }
 
+# execve changes /proc/PID/comm without changing PID or start_time. Replacing
+# rpc.mountd after its first comm read must block the later signal.
+reset_fixture
+mark_running_process rpc.mountd
+rm -f "$STATE_DIR/execve-after-comm"
+if (
+	set +e
+	. "$tmp_dir/nfsd-functions.sh"
+	func_process_start_time()
+	{
+		if [ -e "$STATE_DIR/execve-after-comm" ]; then
+			printf 'replacement-worker\n' > "$PROC_ROOT/$1/comm"
+		else
+			: > "$STATE_DIR/execve-after-comm"
+		fi
+		printf '12345\n'
+	}
+	func_signal_snapshot TERM rpc.mountd "124 12345"
+) > "$tmp_dir/execve-signal.out"; then
+	execve_signal_status=0
+else
+	execve_signal_status=$?
+fi
+[ -e "$STATE_DIR/execve-after-comm" ] || {
+	echo "NFS execve race was not injected between identity samples" >&2
+	exit 1
+}
+[ "$execve_signal_status" -eq 1 ] || {
+	echo "NFS signal accepted same-PID execve during identity validation (status=$execve_signal_status)" >&2
+	exit 1
+}
+[ "$(cat "$PROC_ROOT/124/comm")" = "replacement-worker" ] || {
+	echo "NFS execve regression did not replace the daemon comm" >&2
+	exit 1
+}
+assert_no_command kill
+echo "NFS signal rejects same-PID execve across daemon identity samples: PASS"
+
 # Zombie and dead tasks are valid stat records but are not live daemons.
 # They must be absent from presence checks and excluded from stop snapshots.
 for dead_state in Z X x; do

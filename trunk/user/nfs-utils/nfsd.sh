@@ -203,14 +203,14 @@ func_process_start_time()
 }
 
 # Return a start-time only when the process name is bracketed by the same
-# /proc/PID/stat generation. This prevents combining a stale comm read with a
-# replacement process that reused the PID between the two procfs observations.
+# /proc/PID/stat generation and the comm value remains stable. start_time does
+# not change across execve, so re-read comm after the trailing stat sample.
 func_process_identity_start_time()
 {
 	local process_pid="$1"
 	local wanted_name="$2"
 	local process_dir="$proc_root/$process_pid"
-	local start_time_before start_time_after start_status process_comm
+	local start_time_before start_time_after start_status process_comm process_comm_after
 
 	case "$process_pid" in
 		""|*[!0-9]*) return 2 ;;
@@ -242,6 +242,16 @@ func_process_identity_start_time()
 	fi
 
 	[ "$start_time_before" = "$start_time_after" ] || return 2
+
+	# execve can change comm without changing PID or start_time. Confirm that
+	# the process still has the name observed before the trailing stat sample.
+	if ! IFS= read -r process_comm_after < "$process_dir/comm"; then
+		[ ! -d "$process_dir" ] && return 1
+		return 2
+	fi
+	[ -n "$process_comm_after" ] || return 2
+	[ "$process_comm_after" = "$process_comm" ] || return 2
+
 	printf '%s\n' "$start_time_before"
 	return 0
 }

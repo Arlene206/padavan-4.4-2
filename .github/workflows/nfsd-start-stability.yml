@@ -118,7 +118,10 @@ jobs:
           assert 'read -r process_comm < "$process_dir/comm"' in process_identity
           assert 'start_time_after=$(func_process_start_time "$process_pid")' in process_identity
           assert '[ "$start_time_before" = "$start_time_after" ] || return 2' in process_identity
+          assert 'read -r process_comm_after < "$process_dir/comm"' in process_identity
+          assert '[ "$process_comm_after" = "$process_comm" ] || return 2' in process_identity
           assert "NFS process identity accepted mixed PID generations" in lifecycle_test
+          assert "NFS signal accepted same-PID execve during identity validation" in lifecycle_test
           assert '*) return 2 ;;' in process_presence
           process_start_time = function_body(script, "func_process_start_time()")
           assert 'process_state=$1' in process_start_time
