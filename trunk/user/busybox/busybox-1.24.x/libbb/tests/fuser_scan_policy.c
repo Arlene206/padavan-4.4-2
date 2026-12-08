@@ -75,6 +75,22 @@ test_only_disappearance_errors_are_ignored(void)
 	assert(!fuser_scan_error_is_gone(EINTR));
 }
 
+static void
+test_match_vector_growth_is_geometric_and_bounded(void)
+{
+	size_t next = 0;
+	size_t near_limit = (size_t)UINT_MAX / 2U + 1U;
+
+	assert(fuser_scan_next_capacity(1, 1, 16, &next) && next == 2);
+	assert(fuser_scan_next_capacity(8, 8, 16, &next) && next == 16);
+	assert(fuser_scan_next_capacity(0, 0, 16, &next) && next == 1);
+	assert(fuser_scan_next_capacity(near_limit, near_limit, 1, &next));
+	assert(next == (size_t)UINT_MAX);
+	assert(!fuser_scan_next_capacity(1, 1, 0, &next));
+	assert(!fuser_scan_next_capacity(1, 1, (size_t)-1, &next));
+	assert(!fuser_scan_next_capacity(1, (size_t)UINT_MAX, 1, &next));
+}
+
 int
 main(void)
 {
@@ -84,6 +100,7 @@ main(void)
 	test_start_time_parser_rejects_wrong_pid_and_invalid_state();
 	test_start_time_parser_rejects_truncated_and_overflow();
 	test_only_disappearance_errors_are_ignored();
-	puts("BusyBox fuser bounded PID-generation regression: PASS");
+	test_match_vector_growth_is_geometric_and_bounded();
+	puts("BusyBox fuser bounded PID-generation and staging regression: PASS");
 	return 0;
 }

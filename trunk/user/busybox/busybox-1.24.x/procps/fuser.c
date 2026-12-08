@@ -51,6 +51,7 @@ struct globals {
 	int scan_failed;
 	struct fuser_pid_match *matched_pids;
 	unsigned int matched_pid_count;
+	unsigned int matched_pid_capacity;
 } FIX_ALIASING;
 #define G (*(struct globals*)&bb_common_bufsiz1)
 #define INIT_G() do { \
@@ -61,6 +62,7 @@ struct globals {
 	G.killsig = SIGKILL; \
 	G.scan_failed = 0; \
 	G.matched_pid_count = 0; \
+	G.matched_pid_capacity = 1; \
 	G.matched_pids = xzalloc(sizeof(*G.matched_pids)); \
 } while (0)
 
@@ -101,19 +103,29 @@ static smallint search_dev_inode(const struct stat *st)
 static int remember_pid(pid_t pid, unsigned long long start_time)
 {
 	struct fuser_pid_match *grown;
+	size_t new_capacity;
 
 	if (G.matched_pid_count == (unsigned int)-1) {
 		errno = EOVERFLOW;
 		return -1;
 	}
-	grown = (struct fuser_pid_match *)realloc(
-		G.matched_pids,
-		((size_t)G.matched_pid_count + 1U) * sizeof(*G.matched_pids));
-	if (!grown) {
-		errno = ENOMEM;
-		return -1;
+	if (G.matched_pid_count >= G.matched_pid_capacity) {
+		if (!fuser_scan_next_capacity(G.matched_pid_capacity,
+					      G.matched_pid_count,
+					      sizeof(*G.matched_pids),
+					      &new_capacity)) {
+			errno = EOVERFLOW;
+			return -1;
+		}
+		grown = (struct fuser_pid_match *)realloc(
+			G.matched_pids, new_capacity * sizeof(*G.matched_pids));
+		if (!grown) {
+			errno = ENOMEM;
+			return -1;
+		}
+		G.matched_pids = grown;
+		G.matched_pid_capacity = (unsigned int)new_capacity;
 	}
-	G.matched_pids = grown;
 	G.matched_pids[G.matched_pid_count].pid = pid;
 	G.matched_pids[G.matched_pid_count].start_time = start_time;
 	G.matched_pid_count++;

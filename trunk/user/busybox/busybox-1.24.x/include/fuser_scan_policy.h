@@ -13,6 +13,35 @@ enum fuser_scan_result {
 	FUSER_SCAN_MATCH = 1
 };
 
+/* Grow staged PID storage geometrically without overflowing size_t. */
+static inline int
+fuser_scan_next_capacity(size_t current_capacity, size_t used,
+			 size_t item_size, size_t *next_capacity)
+{
+	size_t max_capacity;
+	size_t candidate;
+
+	if (!next_capacity || item_size == 0 || current_capacity > used)
+		return 0;
+	max_capacity = (size_t)-1 / item_size;
+	if (max_capacity > (size_t)UINT_MAX)
+		max_capacity = (size_t)UINT_MAX;
+	if (used >= max_capacity || current_capacity > max_capacity)
+		return 0;
+
+	candidate = current_capacity ? current_capacity : 1U;
+	if (candidate <= used) {
+		if (candidate > max_capacity / 2U)
+			candidate = max_capacity;
+		else
+			candidate *= 2U;
+	}
+	if (candidate <= used || candidate > max_capacity)
+		return 0;
+	*next_capacity = candidate;
+	return 1;
+}
+
 static inline enum fuser_scan_result
 fuser_scan_result_merge(enum fuser_scan_result current,
 			enum fuser_scan_result next)

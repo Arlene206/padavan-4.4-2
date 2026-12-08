@@ -252,6 +252,11 @@ reader = body(FUSER, "static int read_pid_start_time(")
 require("open_read_close" not in reader and "interruptions < 8U" in reader and
         "fuser_scan_parse_start_time(buffer, used, pid, start_time)" in reader,
         "fuser stat reads must be EINTR-bounded and must validate the requested PID")
+remember = body(FUSER, "static int remember_pid(")
+require("fuser_scan_next_capacity" in remember and
+        "G.matched_pid_capacity = (unsigned int)new_capacity;" in remember and
+        "new_capacity * sizeof(*G.matched_pids)" in remember,
+        "fuser match staging must grow geometrically with allocation-overflow checks")
 fuser_main = body(FUSER, "int fuser_main(")
 validator = body(FUSER, "static int validate_staged_pid_generations(")
 require("read_pid_start_time" in validator and
@@ -282,6 +287,8 @@ require("test_errors_override_partial_matches" in FUSER_TEST and
         "test_start_time_parser_rejects_wrong_pid_and_invalid_state" in FUSER_TEST and
         "test_start_time_parser_rejects_truncated_and_overflow" in FUSER_TEST and
         "test_only_disappearance_errors_are_ignored" in FUSER_TEST and
+        "test_match_vector_growth_is_geometric_and_bounded" in FUSER_TEST and
+        "fuser_scan_next_capacity" in FUSER_TEST and
         "fuser_scan_parse_start_time" in FUSER_TEST and
         "fuser_scan_result_merge(FUSER_SCAN_MATCH, FUSER_SCAN_ERROR)" in FUSER_TEST,
         "fuser host regression must cover PID identity, malformed stat records and disappearance classification")
