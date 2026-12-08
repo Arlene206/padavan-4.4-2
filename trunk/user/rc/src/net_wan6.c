@@ -34,6 +34,7 @@
 #include "wan6_teardown_policy.h"
 #include "wan_ipv6_service_policy.h"
 #include "wan6_identity_policy.h"
+#include "wan_ipv4_endpoint_policy.h"
 #include "wan6_native_route_policy.h"
 #include "wan_nvram_status_policy.h"
 #include "dhcp_lease_policy.h"
@@ -272,7 +273,8 @@ format_ipv4_literal(const char *input, char *output, size_t output_size)
 	struct in_addr addr;
 
 	if (!input || !*input || !output || output_size < INET_ADDRSTRLEN ||
-	    inet_pton(AF_INET, input, &addr) != 1 || addr.s_addr == INADDR_ANY)
+	    inet_pton(AF_INET, input, &addr) != 1 ||
+	    !wan_ipv4_address_is_usable_unicast(&addr))
 		return -1;
 
 	return inet_ntop(AF_INET, &addr, output, output_size) ? 0 : -1;

@@ -8,6 +8,7 @@
 #include <string.h>
 
 #include "wan_ifname_policy.h"
+#include "wan_ipv4_endpoint_policy.h"
 
 typedef int (*wan6_identity_set_value_fn)(void *context, int unit,
 					  const char *param_name,
@@ -282,7 +283,8 @@ wan6_sit_route4_gateway_normalize(const char *gateway, char *normalized,
 		return ENAMETOOLONG;
 	if (!gateway || !gateway[0] || strcmp(gateway, "0.0.0.0") == 0)
 		return 0;
-	if (inet_pton(AF_INET, gateway, &address) != 1)
+	if (inet_pton(AF_INET, gateway, &address) != 1 ||
+	    !wan_ipv4_address_is_usable_unicast(&address))
 		return EINVAL;
 	if (!inet_ntop(AF_INET, &address, normalized, normalized_size))
 		return errno ? errno : EIO;
@@ -304,7 +306,8 @@ wan6_sit_route4_ipv4_literal_is_valid(const char *text)
 {
 	struct in_addr address;
 
-	return text && text[0] && inet_pton(AF_INET, text, &address) == 1;
+	return text && text[0] && inet_pton(AF_INET, text, &address) == 1 &&
+	       wan_ipv4_address_is_usable_unicast(&address);
 }
 
 static inline int

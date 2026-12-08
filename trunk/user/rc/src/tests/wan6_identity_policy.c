@@ -690,6 +690,28 @@ test_sit_route4_nonempty_gateway_is_preserved(void)
 }
 
 static void
+test_ipv4_endpoint_policy_accepts_private_and_link_local_unicast(void)
+{
+	assert(wan_ipv4_literal_is_usable_unicast("192.0.2.1"));
+	assert(wan_ipv4_literal_is_usable_unicast("10.0.0.1"));
+	assert(wan_ipv4_literal_is_usable_unicast("169.254.1.1"));
+	assert(wan_ipv4_literal_is_usable_unicast("198.51.100.2"));
+}
+
+static void
+test_ipv4_endpoint_policy_rejects_nonunicast_classes(void)
+{
+	assert(!wan_ipv4_literal_is_usable_unicast("0.0.0.0"));
+	assert(!wan_ipv4_literal_is_usable_unicast("0.1.2.3"));
+	assert(!wan_ipv4_literal_is_usable_unicast("127.0.0.1"));
+	assert(!wan_ipv4_literal_is_usable_unicast("224.0.0.1"));
+	assert(!wan_ipv4_literal_is_usable_unicast("239.1.2.3"));
+	assert(!wan_ipv4_literal_is_usable_unicast("240.0.0.1"));
+	assert(!wan_ipv4_literal_is_usable_unicast("255.255.255.255"));
+	assert(!wan_ipv4_literal_is_usable_unicast("not-an-ipv4-address"));
+}
+
+static void
 test_sit_route4_gateway_normalization_is_strict_and_preserves_optional_default(void)
 {
 	char normalized[WAN6_SIT_ROUTE4_IPV4_SIZE];
@@ -718,6 +740,13 @@ test_sit_route4_gateway_normalization_is_strict_and_preserves_optional_default(v
 	assert(!has_gateway && normalized[0] == '\0');
 	assert(wan6_sit_route4_gateway_normalize(
 		"192.0.2.256", normalized, sizeof(normalized), &has_gateway) == EINVAL);
+	assert(!has_gateway && normalized[0] == '\0');
+	assert(wan6_sit_route4_gateway_normalize(
+		"127.0.0.1", normalized, sizeof(normalized), &has_gateway) == EINVAL);
+	assert(wan6_sit_route4_gateway_normalize(
+		"224.0.0.1", normalized, sizeof(normalized), &has_gateway) == EINVAL);
+	assert(wan6_sit_route4_gateway_normalize(
+		"255.255.255.255", normalized, sizeof(normalized), &has_gateway) == EINVAL);
 	assert(!has_gateway && normalized[0] == '\0');
 }
 
@@ -790,6 +819,15 @@ test_sit_route4_record_format_rejects_nonliteral_ipv4_fields(void)
 		"eth2", "192.0.2.1", "0xC00002FE",
 		record, sizeof(record)) == EINVAL);
 	assert(wan6_sit_route4_record_format(
+		"eth2", "224.0.0.1", "192.0.2.254",
+		record, sizeof(record)) == EINVAL);
+	assert(wan6_sit_route4_record_format(
+		"eth2", "192.0.2.1", "127.0.0.1",
+		record, sizeof(record)) == EINVAL);
+	assert(wan6_sit_route4_record_format(
+		"eth2", "255.255.255.255", "",
+		record, sizeof(record)) == EINVAL);
+	assert(wan6_sit_route4_record_format(
 		"eth2", "192.0.2.1", "",
 		record, sizeof(record)) == 0);
 }
@@ -817,6 +855,34 @@ test_sit_route4_record_parse_rejects_nonliteral_ipv4_fields(void)
 		gateway, sizeof(gateway)) == EINVAL);
 	assert(ifname[0] == '\0' && endpoint[0] == '\0' &&
 	       gateway[0] == '\0');
+}
+
+static void
+test_sit_route4_record_rejects_nonunicast_ipv4_fields(void)
+{
+	char ifname[WAN6_SIT_ROUTE4_IFNAME_SIZE] = "stale";
+	char endpoint[WAN6_SIT_ROUTE4_IPV4_SIZE] = "stale";
+	char gateway[WAN6_SIT_ROUTE4_IPV4_SIZE] = "stale";
+	const char *invalid_records[] = {
+		"eth2|0.0.0.0|192.0.2.254",
+		"eth2|127.0.0.1|192.0.2.254",
+		"eth2|224.0.0.1|192.0.2.254",
+		"eth2|192.0.2.1|224.0.0.1",
+		"eth2|192.0.2.1|255.255.255.255",
+		"eth2|192.0.2.1|127.0.0.1"
+	};
+	size_t i;
+
+	for (i = 0; i < sizeof(invalid_records) / sizeof(invalid_records[0]); ++i) {
+		strcpy(ifname, "stale");
+		strcpy(endpoint, "stale");
+		strcpy(gateway, "stale");
+		assert(wan6_sit_route4_record_parse(
+			invalid_records[i], ifname, sizeof(ifname),
+			endpoint, sizeof(endpoint), gateway, sizeof(gateway)) == EINVAL);
+		assert(ifname[0] == '\0' && endpoint[0] == '\0' &&
+		       gateway[0] == '\0');
+	}
 }
 
 static void
@@ -983,7 +1049,8 @@ test_sit_route4_cleanup_empty_record_is_noop(void)
 int
 main(void)
 {
-
+	test_ipv4_endpoint_policy_accepts_private_and_link_local_unicast();
+	test_ipv4_endpoint_policy_rejects_nonunicast_classes();
 	test_sit_endpoint_route_new_add_is_owned();
 	test_sit_endpoint_route_duplicate_is_accepted_without_ownership();
 	test_sit_endpoint_route_failure_is_not_hidden();
@@ -996,6 +1063,7 @@ main(void)
 	test_sit_route4_record_format_rejects_nonliteral_ipv4_fields();
 	test_sit_route4_record_format_rejects_unsafe_ifname_tokens();
 	test_sit_route4_record_parse_rejects_nonliteral_ipv4_fields();
+	test_sit_route4_record_rejects_nonunicast_ipv4_fields();
 	test_sit_route4_record_parse_rejects_unsafe_ifname_tokens();
 	test_sit_route4_record_allows_direct_endpoint_route();
 	test_sit_route4_record_rejects_ambiguous_delimiters();

@@ -1,3 +1,12 @@
+## 2026-12-07 — Reject non-unicast IPv4 SIT endpoints and gateways
+
+- Parent `bf78bebd4bbbd4fb31e5caeb3323bf75229e5d9a`. Production: `net_wan6.c`, `wan6_identity_policy.h`; new shared policy: `wan_ipv4_endpoint_policy.h`.
+- Strict `inet_pton(AF_INET)` syntax alone allowed loopback, multicast, limited broadcast and reserved class-E values in SIT local/remote endpoints, 6rd relays, route ownership records and nonzero gateways.
+- The predicate rejects class-zero, loopback, multicast and >=224 first-octet ranges; private and link-local unicast remain valid. Existing `0.0.0.0` optional-gateway direct-route semantics are preserved.
+- Identity/route-record and 6rd relay regressions cover rejected classes and valid private/link-local addresses. Both source checkers and workflow path filters bind the shared policy to these tests. Exact WAN6 and XY-C1 Actions are pending for this production SHA.
+
+---
+
 ## 2026-12-07 — Correct AliDDNS malformed-argv wildcard branch selection
 
 - Parent main `b5af815ee2a9eb53b92f55360d5b1c6748d2bda0`; checker and handoff only. Production keeper logic remains at `28338e5b2a183472e70513b6809c773ed7d69ad6`.

@@ -4,13 +4,12 @@
 #include <string.h>
 
 #include "../wan6_sixrd_option_policy.h"
+#include "../wan_ipv4_endpoint_policy.h"
 
 static int
 is_ipv4_literal(const char *address)
 {
-	struct in_addr parsed;
-
-	return address && inet_pton(AF_INET, address, &parsed) == 1;
+	return wan_ipv4_literal_is_usable_unicast(address);
 }
 
 static void
@@ -75,6 +74,15 @@ test_reject_legacy_ipv4_aliases(void)
 	assert(!wan6_sixrd_relay_list_first_valid(
 		"192.0.2.1 127.1", first, sizeof(first), is_ipv4_literal));
 	assert(first[0] == '\0');
+	assert(!wan6_sixrd_relay_list_first_valid(
+		"224.0.0.1", first, sizeof(first), is_ipv4_literal));
+	assert(first[0] == '\0');
+	assert(!wan6_sixrd_relay_list_first_valid(
+		"192.0.2.1 255.255.255.255", first, sizeof(first), is_ipv4_literal));
+	assert(first[0] == '\0');
+	assert(wan6_sixrd_relay_list_first_valid(
+		"169.254.1.1", first, sizeof(first), is_ipv4_literal));
+	assert(strcmp(first, "169.254.1.1") == 0);
 }
 
 static void

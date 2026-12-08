@@ -8,6 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = (ROOT / "trunk/user/rc/src/net_wan6.c").read_text(encoding="utf-8")
 POLICY = (ROOT / "trunk/user/rc/src/wan6_identity_policy.h").read_text(encoding="utf-8")
 TEST = (ROOT / "trunk/user/rc/src/tests/wan6_identity_policy.c").read_text(encoding="utf-8")
+IPV4_POLICY = (ROOT / "trunk/user/rc/src/wan_ipv4_endpoint_policy.h").read_text(encoding="utf-8")
 
 
 def function_body(source: str, signature: str) -> str:
@@ -98,6 +99,12 @@ def main() -> None:
     assert "start_sit_tunnel(ipv6_type" in wan_up
     assert "wan6_sit_identity_cleanup_should_clear(" in POLICY
     assert "test_sit_identity_cleanup_decision" in TEST
+    assert "wan_ipv4_address_is_usable_unicast" in IPV4_POLICY
+    assert "wan_ipv4_address_is_usable_unicast(&addr)" in SOURCE
+    assert "wan_ipv4_address_is_usable_unicast(&address)" in POLICY
+    assert "test_ipv4_endpoint_policy_rejects_nonunicast_classes" in TEST
+    assert "test_sit_route4_record_rejects_nonunicast_ipv4_fields" in TEST
+    assert 'strcmp(gateway, "0.0.0.0") == 0' in POLICY
     assert "wan6_sit_lan_addr6_publish_fn" in POLICY
     assert "publish_address(context, previous_address)" in POLICY
     assert "fake_sit_lan_addr6_publish" in TEST

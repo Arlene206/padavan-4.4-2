@@ -9,6 +9,7 @@ SOURCE = (ROOT / "trunk/user/rc/src/net_wan6.c").read_text()
 POLICY = (ROOT / "trunk/user/rc/src/wan6_sixrd_option_policy.h").read_text()
 TEST = (ROOT / "trunk/user/rc/src/tests/wan6_sixrd_option_policy.c").read_text()
 ADDRESS_POLICY = (ROOT / "trunk/user/rc/src/wan6_address_policy.h").read_text()
+IPV4_POLICY = (ROOT / "trunk/user/rc/src/wan_ipv4_endpoint_policy.h").read_text()
 ADDRESS_TEST = (ROOT / "trunk/user/rc/src/tests/wan6_address_policy.c").read_text()
 
 
@@ -26,8 +27,17 @@ require("char *value, *values[3], *end;" in SOURCE,
 require("wan6_sixrd_relay_list_first_valid(" in SOURCE and
         "value, first_relay, sizeof(first_relay), wan6_sixrd_ipv4_literal_is_valid" in SOURCE,
         "all relays must use strict IPv4 literal validation and the first selected")
-require("format_ipv4_literal(candidate, normalized, sizeof(normalized)) == 0" in SOURCE,
-        "production relay validation must reject inet_aton-only aliases")
+require("format_ipv4_literal(candidate, normalized, sizeof(normalized)) == 0" in SOURCE and
+        "wan_ipv4_address_is_usable_unicast(&addr)" in SOURCE,
+        "production relay validation must reject legacy aliases and non-unicast endpoints")
+require("first_octet != 0U" in IPV4_POLICY and
+        "first_octet != 127U" in IPV4_POLICY and
+        "first_octet < 224U" in IPV4_POLICY,
+        "shared IPv4 endpoint policy must reject class-zero, loopback, multicast and class-E space")
+require('#include "../wan_ipv4_endpoint_policy.h"' in TEST and
+        "wan_ipv4_literal_is_usable_unicast(address)" in TEST and
+        '"224.0.0.1"' in TEST and '"255.255.255.255"' in TEST,
+        "6rd relay regression must exercise production endpoint class validation")
 require("prefix, addr6, values[0], first_relay, &rollback_status" in SOURCE,
         "only the validated first relay may be published")
 
