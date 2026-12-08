@@ -441,7 +441,8 @@ require('aliddns_expected_uid="$(id -u 2>/dev/null)" || return 2' in keeper_pid_
         'aliddns_keeper_nonmatch_status "$aliddns_pid" "$aliddns_proc_root" "$aliddns_actual_uid" "$aliddns_start_time_before"' in keeper_pid_matches and
         'case "$aliddns_process_args" in' in keeper_pid_matches and
         '$aliddns_process_separator$scriptfilepath' in keeper_pid_matches and
-        'keep$aliddns_process_separator") return 0 ;;' in keeper_pid_matches and
+        'keep$aliddns_process_separator")' in keeper_pid_matches and
+        'ALIDDNS_KEEPER_MATCHED_START_TIME=$aliddns_start_time_before' in keeper_pid_matches and
         '"$aliddns_pid" != "$$"' in keeper_pid_matches and
         'aliddns_proc_root' in keeper_pid_matches and
         'return 2' in keeper_pid_matches and

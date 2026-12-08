@@ -1,3 +1,11 @@
+## 2026-12-08 — Align AliDDNS identity contract with pinned-generation result
+
+- Exact AliDDNS run #48011203200 on `2b184b65bf2a2d3396c979913b5317e4458aa7d2` passed shell syntax and every host regression, including the new full-procfs-scan PID-generation race. Its final Python source contract failed because it still required the old one-line `return 0` case arm.
+- Updated the contract to require the exact keeper argv suffix plus the new captured `ALIDDNS_KEEPER_MATCHED_START_TIME` result. Production matcher and tests are unchanged; exact-head AliDDNS workflow reruns on this checker-only commit.
+- Parent main: `2b184b65bf2a2d3396c979913b5317e4458aa7d2`.
+
+---
+
 ## 2026-12-08 — Isolate AliDDNS full-scan race fixture from prior UID race
 
 - The new later-PID generation-reuse regression shares the existing mocked `stat` function with a foreign-owner PID fixture. Reset that fixture's UID mode to its stable foreign value before starting the full inventory; otherwise the previous owner-change test could make PID 110 UNKNOWN and abort the scan before the intended post-enumeration assertion.
