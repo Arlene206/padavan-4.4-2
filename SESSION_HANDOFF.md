@@ -1,16 +1,17 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Firmware production-source baseline: `d553dcc72580600bfc0dd235cae154089d47f961`. Exact XY-C1 push run #47972383579 on that SHA completed successfully: Build XY-C1, TRX verification and artifact upload all passed. Compare `d553dcc...058e3ab` contains only SESSION_HANDOFF.md, dev_log.md and validation/checker files, so firmware L3 is VERIFIED for current production inputs. Live main parent for this checker slice: `058e3abf850f658ed516b970dd8a03d9bf5932e2`. Process inventory #47973056063 on `0cb77db` failed at the shared WAN teardown matcher; a literal-marker correction is on parent `058e3ab`, whose exact rerun #47973578229 was IN_PROGRESS at the last poll. Physical-router L4 remains NOT VERIFIED.
+- Firmware production-source baseline: `d553dcc72580600bfc0dd235cae154089d47f961`. Exact XY-C1 push run #47972383579 on that SHA completed successfully: Build XY-C1, TRX verification and artifact upload all passed. Compare `d553dcc...058e3ab` contains only SESSION_HANDOFF.md, dev_log.md and validation/checker files, so firmware L3 is VERIFIED for current production inputs. Live main parent for the current checker follow-up: `6247f57b2238b346c078f2a46f7180dc0033228a`. The original Process inventory failure #47973056063 on `0cb77db` was caused by stale direct-call matchers; exact rerun #47973578229 on `058e3ab` PASSED after aligning the staged `operation_status` markers. Commit `6247f57` standardizes body extraction through `c_function_body()`; exact Process #47973962810 and HTTPD #47973962784 were IN_PROGRESS at last poll, while AI handoff #47973962841 PASSED. Physical-router L4 remains NOT VERIFIED.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Do not modify it. Legacy PR #1 remains closed and unmerged.
 - Develop on `main` only. Create every blob and one complete Git tree before one commit; update the ref with `force:false` and an exact `expected_sha`. Concurrent sessions may move main, so refresh before every write.
-## 2026-12-07 — Make WAN teardown source extraction skip forward declarations
+## 2026-12-07 — Standardize WAN teardown function extraction
 
-- Parent main SHA: `058e3abf850f658ed516b970dd8a03d9bf5932e2`; production source was not changed. Path: `scripts/check_process_lifecycle_integration.py`.
-- Process inventory/lifecycle #47973056063 on `0cb77db` failed at line 1489 after the previous edit aligned the staged `operation_status` call markers. Inspection found the deeper extractor defect: splitting on `static int\\nstop_wan_locked(void)` selected the forward declaration, not the function definition, so the subsequent brace delimiter captured the wrong body. Both duplicate extractions shared this defect.
-- Replaced both ad hoc splits with the existing `c_function_body()` parser, which skips prototypes and balances braces while ignoring braces inside comments and string/character literals. Targeted source-contract validation against current `net_wan.c` passes and confirms DHCP release < bounded PID-file stop < unrelated WAN-daemon stop; forbidden direct per-PID DHCP signals remain absent.
-- Exact Process run #47973578229 on parent `058e3ab` was IN_PROGRESS at the last poll. The exact-head run triggered by this atomic correction must be checked; no production-source changes are included.
-- XY-C1 #47972383579 on production SHA `d553dcc72580600bfc0dd235cae154089d47f961` completed Build, TRX verification and artifact upload successfully. Compare through parent `058e3ab` confirms no later firmware production changes. L3 VERIFIED; physical-router L4 NOT VERIFIED.
+- Parent main SHA: `058e3abf850f658ed516b970dd8a03d9bf5932e2`; follow-up commit `6247f57b2238b346c078f2a46f7180dc0033228a`. Production source was not changed. Path: `scripts/check_process_lifecycle_integration.py`.
+- The original Process inventory/lifecycle failure #47973056063 on `0cb77db` was caused by stale direct-call matchers: the checker expected one-line calls while `stop_wan_locked()` stages results in `operation_status`. The marker correction landed on parent `058e3ab`, and exact push run #47973578229 on that SHA PASSED. This closed the original CI failure.
+- The follow-up commit `6247f57` replaces both ad hoc function-body splits with the existing `c_function_body()` parser for consistency and resilience if a forward declaration is added later. The current `net_wan.c` contains one `stop_wan_locked(void)` signature occurrence, so the old split already selected the definition; this refactor is not claimed as the cause or necessary fix for #47973056063.
+- Targeted source-contract validation against current `net_wan.c` passes and confirms DHCP release < bounded PID-file stop < unrelated WAN-daemon stop; forbidden direct per-PID DHCP signals remain absent.
+- Exact Process #47973962810 and HTTPD #47973962784 on `6247f57` were IN_PROGRESS at last poll; AI handoff #47973962841 PASSED. No production-source changes are included.
+- XY-C1 #47972383579 on production SHA `d553dcc72580600bfc0dd235cae154089d47f961` completed Build, TRX verification and artifact upload successfully. L3 VERIFIED; physical-router L4 NOT VERIFIED.
 
 ## 2026-12-07 — Match WAN DHCP workflow checks to staged teardown calls
 
@@ -121,9 +122,10 @@ Other exact-SHA checks on `8328f8a5c234a4c4da9bea37281ede54ae34821f`: workflow f
 
 ## Exact first action for the next GPT
 
-1. Check the exact-head Process inventory/lifecycle push Action triggered by the declaration-aware `stop_wan_locked()` extraction correction, and confirm the predecessor #47973578229 on `058e3ab`. The prior #47973056063 on `0cb77db` reached line 1489 because the checker selected a forward declaration; the literal-marker-only correction on `058e3ab` did not fix that parser root cause.
-2. Confirm that the new Process run passes the full integration checker. The source-order contract must retain DHCP SIGUSR2 release < bounded PID-file stop < unrelated WAN-daemon stop and reject the old direct per-PID signal path.
+1. Check exact-head Process inventory/lifecycle run #47973962810 on `6247f57` and HTTPD run #47973962784 on the same SHA; both were IN_PROGRESS at last poll. The original Process failure #47973056063 was resolved by staged-call marker alignment, confirmed by exact #47973578229 PASS on `058e3ab`.
+2. Confirm the Process regression completes with the full integration checker green. AI handoff #47973962841 on `6247f57` already PASSED.
 3. Continue a separate caller-backed P1 source repair. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; XY-C1 #47972383579 verified L3 for current production inputs; physical-router L4 remains NOT VERIFIED.
+
 # Cross-session execution mandate
 
 This repository is one continuous development effort across ChatGPT conversations. Recover the startup protocol and current main/backup state once per session, read this handoff, then execute rather than repeatedly auditing completed work. Use one atomic main commit per logical source/test slice: create every blob, one complete tree and one commit, then use a non-forced compare-and-swap ref update with the exact expected parent SHA. Never modify the frozen backup or force-push. A PENDING Action is not a stop condition for independent tasks. Before context exhaustion, finish the current safe slice, publish it atomically, and leave an accurate handoff for the next GPT. Do not ask the user what to do next.

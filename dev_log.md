@@ -1,12 +1,12 @@
-## 2026-12-07 — Fix forward-declaration selection in WAN teardown integration checker
+## 2026-12-07 — Standardize WAN teardown function extraction after staged-call matcher fix
 
-- Parent main `058e3abf850f658ed516b970dd8a03d9bf5932e2`. Path: `scripts/check_process_lifecycle_integration.py`; no production source changed.
-- Process inventory/lifecycle #47973056063 on `0cb77db` first exposed stale DHCP call-site literals. The follow-up on parent `058e3ab` updated those literals but code inspection identified a deeper defect: both splits on `static int\\nstop_wan_locked(void)` matched a forward declaration, not the later function definition.
-- Replaced both fragile splits with the existing declaration-aware, brace-balanced `c_function_body(net_wan, "stop_wan_locked(void)")`. Targeted validation against live `net_wan.c` passed all staged-call and ordering assertions, while retaining the no-direct-per-PID-signal guard.
-- Exact Process run #47973578229 on `058e3ab` was IN_PROGRESS at last poll; the run on the correction commit is authoritative for this fix. XY-C1 #47972383579 on production SHA `d553dcc` passed Build, TRX verification and artifact upload; L3 VERIFIED. Physical-router L4 NOT VERIFIED.
+- Parent main `058e3abf850f658ed516b970dd8a03d9bf5932e2`; follow-up commit `6247f57b2238b346c078f2a46f7180dc0033228a`. Path: `scripts/check_process_lifecycle_integration.py`; production source unchanged.
+- The original Process inventory failure #47973056063 on `0cb77db` was caused by stale literal matchers for direct DHCP calls. The staged-call markers were aligned on `058e3ab`, and exact push run #47973578229 on that SHA PASSED.
+- The follow-up on `6247f57` replaces both `stop_wan_locked()` body splits with the existing declaration-aware and brace-balanced `c_function_body()` helper. Current `net_wan.c` has a single signature occurrence, so the old split already selected the definition; this is a consistency/future-resilience refactor, not the cause or fix for the earlier failed assertion.
+- Targeted validation against live `net_wan.c` passed the staged-call presence/order checks and the no-direct-per-PID-signal guard. Exact Process #47973962810 and HTTPD #47973962784 on `6247f57` were IN_PROGRESS at last poll; AI handoff #47973962841 PASSED.
+- XY-C1 #47972383579 on production SHA `d553dcc` passed Build, TRX verification and artifact upload; L3 VERIFIED. Physical-router L4 NOT VERIFIED.
 
 ---
-
 ## 2026-12-07 — Correct shared WAN DHCP source contract in process integration checker
 
 - Parent main `0cb77db43e94e7404905a6f0bafb23458e9570ac`. Path: `scripts/check_process_lifecycle_integration.py`.
