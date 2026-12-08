@@ -154,6 +154,24 @@ test_reload_marker_rejects_missing_writer_or_name(void)
     return marker_calls != 0;
 }
 
+static int
+test_apcli_wan_reconnect_tracks_both_restarted_dbdc_bands(void)
+{
+    if (!wireless_restart_apcli_wan_reconnect_required(1, 1, 1, 0, 0))
+        return 1;
+    if (!wireless_restart_apcli_wan_reconnect_required(1, 0, 0, 1, 1))
+        return 1;
+    if (wireless_restart_apcli_wan_reconnect_required(1, 0, 0, 1, 0))
+        return 1;
+    if (wireless_restart_apcli_wan_reconnect_required(1, 0, 0, 0, 1))
+        return 1;
+    if (wireless_restart_apcli_wan_reconnect_required(1, 0, -1, 1, 1))
+        return 1;
+    if (wireless_restart_apcli_wan_reconnect_required(2, 1, 1, 1, 1))
+        return 1;
+    return 0;
+}
+
 int
 main(void)
 {
@@ -165,7 +183,8 @@ main(void)
         test_reload_marker_is_written_only_when_requested() ||
         test_reload_marker_write_failure_is_propagated() ||
         test_marker_failure_is_reported_without_suppressing_radio_recovery() ||
-        test_reload_marker_rejects_missing_writer_or_name()) {
+        test_reload_marker_rejects_missing_writer_or_name() ||
+        test_apcli_wan_reconnect_tracks_both_restarted_dbdc_bands()) {
         fprintf(stderr, "Wireless restart preflight regression: FAIL\n");
         return 1;
     }

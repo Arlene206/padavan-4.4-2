@@ -1093,7 +1093,7 @@ get_apcli_wisp_ifname(void)
 }
 
 static int
-check_apcli_wan(int is_5g, int radio_on)
+check_apcli_wan(int is_5g, int radio_on, int peer_restarted, int peer_radio_on)
 {
 	int man_id, wisp_id;
 	int status = 0, ap_mode_status, is_ap_mode, ifname_status;
@@ -1171,8 +1171,12 @@ check_apcli_wan(int is_5g, int radio_on)
 	if (man_id != wisp_id) {
 		/* MAN interface changed, need full restart WAN. */
 		status = full_restart_wan();
-	} else if (radio_on && wisp_id == is_5g) {
-		/* MAN interface still uses APCLI; restart WAN after the radio cycle. */
+	} else if (wireless_restart_apcli_wan_reconnect_required(
+			   is_5g, radio_on, wisp_id, peer_restarted, peer_radio_on)) {
+		/*
+		 * A DBDC configuration reload can cycle both APCLI interfaces.
+		 * Reconnect when the selected WISP belongs to either restarted band.
+		 */
 		status = try_wan_reconnect(1, 0);
 	}
 
@@ -2498,6 +2502,9 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 	int auth_start_status;
 	int isolation_status = 0;
 	int restart_status = 0;
+#if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
+	int rt_radio_on = 0;
+#endif
 #if BOARD_HAS_5G_RADIO
 	int marker_status;
 
@@ -2559,7 +2566,6 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 	}
 #if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
 	if (need_reload_conf) {
-		int rt_radio_on = 0;
 		int rt_radio_status = wireless_radio_restart_target_status(
 			0, &rt_radio_on);
 
@@ -2616,8 +2622,12 @@ restart_wifi_wl(int radio_on, int need_reload_conf)
 	}
 
 	{
-		int wan_status = check_apcli_wan(1, radio_on);
-
+#if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
+		int wan_status = check_apcli_wan(
+			1, radio_on, need_reload_conf, rt_radio_on);
+#else
+		int wan_status = check_apcli_wan(1, radio_on, 0, 0);
+#endif
 		isolation_status = wireless_radio_restart_status(isolation_status, wan_status);
 	}
 
@@ -2646,6 +2656,9 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 	int marker_status;
 	int isolation_status;
 	int restart_status = 0;
+#if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
+	int wl_radio_on = 0;
+#endif
 
 	if (wireless_restart_preflight(need_reload_conf, gen_ralink_config_2g) < 0) {
 		logmessage(LOGNAME, "Wireless restart aborted: failed to generate 2.4GHz configuration");
@@ -2705,7 +2718,6 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 	}
 #if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
 	if (need_reload_conf) {
-		int wl_radio_on = 0;
 		int wl_radio_status = wireless_radio_restart_target_status(
 			1, &wl_radio_on);
 
@@ -2762,8 +2774,12 @@ restart_wifi_rt(int radio_on, int need_reload_conf)
 	}
 
 	{
-		int wan_status = check_apcli_wan(0, radio_on);
-
+#if defined (BOARD_MT7615_DBDC) || defined (BOARD_MT7915_DBDC)
+		int wan_status = check_apcli_wan(
+			0, radio_on, need_reload_conf, wl_radio_on);
+#else
+		int wan_status = check_apcli_wan(0, radio_on, 0, 0);
+#endif
 		isolation_status = wireless_radio_restart_status(isolation_status, wan_status);
 	}
 

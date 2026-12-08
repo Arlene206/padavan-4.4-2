@@ -1,3 +1,12 @@
+## 2026-12-07 — Reconcile APCLI WAN after both-band DBDC wireless restart
+
+- Parent main `cdf6621ac60067e94349af7d603c4fa112798cdc`. In DBDC config reloads, either `restart_wifi_wl()` or `restart_wifi_rt()` stops and restarts both bands' APCLI interfaces. The old final `check_apcli_wan()` call only considered the notifying band; when MAN/WISP selected the peer APCLI, `try_wan_reconnect()` was skipped even though that peer had been cycled.
+- Extend the checked recovery snapshot with the peer radio state already read for the restart. A shared policy determines whether the configured WISP interface belongs to either restarted band; one coherent decision still performs at most one full WAN restart on MAN/WISP identity mismatch. A band-only restart remains scoped to its own band.
+- GNU89 regression covers primary/peer band selection, peer disabled, no peer restart, unknown WISP identity and invalid band. The wireless restart workflow now asserts both DBDC callers supply the correct peer-state snapshot and preserve first-error aggregation.
+- Exact wireless marker/radio-state Actions and XY-C1 Build/TRX/artifact are pending for the new production-source SHA. Physical-router L4 remains NOT VERIFIED.
+
+---
+
 ## 2026-12-07 — DNSMasq ARP rollback ownership and WAN 6rd checker follow-up
 
 - Parent main `cd684dbd60e5a37b37eb417453cb4c62dddd7916`; production fix `740aa54f3a93002bbd7ed207e14544e17fbe4dc1`. During `restart_dhcpd_locked()` stop failure, the newly snapshotted `current_ethers` file had not yet been applied to kernel ARP. Passing it to `dnsmasq_generated_state_restore_previous()` could clear a matching pre-existing ARP entry owned elsewhere. The stop-incomplete rollback now passes `NULL` for the unapplied current snapshot; the new regression asserts this and its ordering before ARP apply.
