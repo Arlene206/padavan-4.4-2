@@ -24,6 +24,7 @@ workflow = WORKFLOW.read_text()
 if '#include "usb_modeswitch_argument_policy.h"' not in source:
     fail("production usb_modeswitch.c does not include the bounded argument helper")
 
+normalized_source = re.sub(r"\s+", " ", source)
 for option, destination in (
     ("M", "MessageContent"),
     ("2", "MessageContent2"),
@@ -33,13 +34,11 @@ for option, destination in (
         f"usb_modeswitch_copy_message_argument({destination}, "
         f"sizeof({destination}), optarg)"
     )
-    if call not in re.sub(r"\s+", " ", source):
-        # Whitespace normalization below is intentionally the source of truth.
-        normalized = re.sub(r"\s+", " ", source)
-        if call not in normalized:
-            fail(f"-{option} does not use a capacity-aware copy into {destination}")
+    if call not in normalized_source:
+        fail(f"-{option} does not use a capacity-aware copy into {destination}")
     if f"case '{option}':" not in source:
         fail(f"-{option} parser case is missing")
+
 if "length >= destination_size" not in policy or "memcpy(destination, source, length + 1)" not in policy:
     fail("bounded helper must reject full-capacity strings and copy the terminator")
 if "if (ret < 0)" not in source or "ret = readArguments(argc, argv);" not in source:
@@ -48,24 +47,34 @@ if "if (longConfig == NULL)" not in source:
     fail("embedded config allocation failure is not checked")
 if "strncpy(MessageContent, optarg, LINE_DIM)" in source:
     fail("MessageContent command-line copy remains unterminated at full capacity")
+
 for marker in ("1023-byte argument", "1024-byte argument", "destination or guards"):
     if marker not in test:
         fail(f"boundary regression is missing: {marker}")
 
+
 def event_paths(event: str) -> set[str]:
-    match = re.search(
-        rf"(?ms)^  {event}:\s*\\n(.*?)(?=^  [A-Za-z_][A-Za-z0-9_-]*:|^permissions:)",
-        workflow,
-    )
-    if not match:
-        fail(f"workflow is missing {event} path filters")
-    paths = re.findall(r'(?m)^      - "([^"]+)"$', match.group(1))
-    return set(paths)
+    """Read one event block without a fragile escaped-newline regex."""
+    marker = "  " + event + ":" + chr(10)
+    start = workflow.find(marker)
+    if start < 0:
+        fail(f"workflow is missing {event} event block")
+    if event == "push":
+        end_marker = "  pull_request:" + chr(10)
+    else:
+        end_marker = chr(10) + "permissions:"
+    end = workflow.find(end_marker, start + len(marker))
+    if end < 0:
+        fail(f"workflow is missing the section following {event}")
+    section = workflow[start:end]
+    return set(re.findall(r'(?m)^      - "([^"]+)"$', section))
+
 
 push_paths = event_paths("push")
 pull_paths = event_paths("pull_request")
 if not push_paths or push_paths != pull_paths:
     fail("push and pull_request triggers must have matching explicit paths")
+
 required_paths = {
     ".github/workflows/usb-modeswitch-argument-bounds.yml",
     "trunk/user/usb-modeswitch/Makefile",

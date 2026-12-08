@@ -1,10 +1,10 @@
 ## Current repository state
 
 - Repository: `Arlene206/padavan-4.4-2`.
-- Main immediately before this handoff update: `8328f8a5c234a4c4da9bea37281ede54ae34821f`. This document update is committed as a direct descendant; fetch live `main` for the resulting checkpoint SHA.
+- Main at the start of this continuation: `c3e28830221f21e1e5780e4defd5a5fcd4e51c30`. This continuation added two handoff-contract repairs (`5acee14` and `171a0b6`) and the USB modeswitch argument-bounds source slice (`bab63ed`); fetch live `main` for the current checkpoint before any further write.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Do not modify it. Legacy PR #1 remains closed and unmerged.
 - Develop on `main` only. Create every blob and one complete Git tree before one commit; update the ref with `force:false` and an exact `expected_sha`. Concurrent sessions may move main, so refresh before every write.
-- This session used GitHub Git/Actions APIs only. No local shell/C test or local firmware build was run.
+- This continuation used GitHub Git/Actions APIs and a local GNU89/ASan/UBSan build of the standalone USB modeswitch argument-policy regression. The full usb_modeswitch binary and MIPS firmware were not built; no physical router was tested.
 
 ## Active task
 
@@ -30,6 +30,12 @@
 
 Other exact-SHA checks on `8328f8a5c234a4c4da9bea37281ede54ae34821f`: workflow file-size guard #47949898434, MiniUPnP NFQUEUE #47949898476, 802.1x #47949898207, MiniUPnP UDP #47949897593, MiniUPnP select #47949897881, HTTPD #47949898312, storage workflow syntax #47949897824, and process inventory #47949898408 all completed SUCCESS.
 
+4. **USB modeswitch command-line message bounds.** The `-M`, `-2` and `-3` options previously used `strncpy(..., LINE_DIM)` into 1024-byte arrays, leaving no terminator when an argument was 1024 bytes or longer. They now share a capacity-aware copy that rejects overflow without modifying the destination; parse failure exits before USB-device operations. The embedded `-f` configuration allocation is also checked for `malloc` failure.
+   - Production/source/test/CI slice: `bab63ed4eee5d06f552f7e17f302a6eccd6cee1f`.
+   - Standalone GNU89 ASan/UBSan boundary regression passed locally: empty, 1023-byte accepted/NUL-terminated, 1024-byte rejected with unchanged destination/guards, small-buffer limits, and invalid pointers.
+   - Exact-head USB modeswitch run #47952057676 FAILED in the workflow compile command because the YAML emitted two trailing backslashes per continuation line; ld reported `cannot find \\`. The regression C step did not execute in Actions, and its static checker was skipped. The checker also had an escaped-newline block parser defect found during review. This correction fixes both harness issues; no product-source regression is indicated by that run.
+   - On the same source SHA, AI handoff #47952057729, workflow-size guard #47952057672, HTTPD #47952057717 and Process inventory #47952057866 passed. NVRAM audit #47952057853 was still in progress at the last poll.
+
 ### Previously completed privileged filesystem slices — do not repeat
 
 - OpenVPN CSR identity fencing: `8bc66e5ee55242374ed3ca007f79caf5c7a5c36c`.
@@ -43,16 +49,16 @@ Other exact-SHA checks on `8328f8a5c234a4c4da9bea37281ede54ae34821f`: workflow f
 
 ## Verification boundary
 
-- L1: source review completed for the two new fixes described above.
-- L2: exact-head host Actions passed for PID 1 MDEV and process/Optware regression; exact target BusyBox ash regression passed on `8328f8a`.
-- L3: XY-C1 Build, TRX verification and artifact upload passed on the Entware production-source SHA `f7144ebc70a45bd3da461494f473b5eddc185d68`. This firmware build includes the PID-unique stage allocator.
-- L4: physical-router behavior is NOT VERIFIED. No physical device was booted or tested in this session.
+- L1: source review completed for the PID 1 symlink, Entware staging and USB modeswitch argument-bound slices described above.
+- L2: exact-head host Actions passed for PID 1 MDEV and Process/Optware. The USB modeswitch argument test is pending a corrected exact-head harness run; its standalone GNU89/ASan/UBSan policy regression passed locally.
+- L3: XY-C1 Build, TRX verification and artifact upload passed on Entware production-source SHA `f7144ebc70a45bd3da461494f473b5eddc185d68`; no L3 build has been run for the new USB modeswitch source change.
+- L4: physical-router behavior is NOT VERIFIED. No physical device was booted or tested in this continuation.
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and inspect the exact-head AI handoff documentation run triggered by this correction commit. Run #47951374512 on `5acee14ef934c193302b5bf6fbe8c0fbaff37faf` failed because the validator requires the exact heading `## Current repository state`; the previous repair had accidentally changed it to a single-# heading. The case-sensitive `Before context exhaustion` phrase is now present and must remain intact. Do not claim the correction passes until the exact-head rerun succeeds.
-2. If the AI check fails again, inspect its job log and fix the specific remaining validator contract; do not rewrite accurate handoff content or create a no-op commit.
-3. Resume the roadmap on a distinct caller-backed defect, preferably in the P2 privileged storage/configuration queue. Do not repeat the completed PID 1 symlink, Entware stage-name, OpenVPN, ZeroTier, FRP or NFS slices above. Pending checks must not block independent work.
+1. Fetch live main and inspect the exact-head USB modeswitch argument bounds and AI handoff documentation runs triggered by the latest checkpoint commit. The prior source SHA `bab63ed4eee5d06f552f7e17f302a6eccd6cee1f` had USB workflow #47952057676 fail before test execution because the YAML used doubled shell continuation backslashes; #47952057729 AI handoff documentation, #47952057672 workflow-size guard, #47952057717 HTTPD and #47952057866 Process all passed. The current correction also replaces the static checker's escaped-newline event parser. Verify these fixes on the exact new SHA before claiming L2.
+2. If USB regression or AI handoff validation fails, inspect its exact job log and repair the specific cause. Do not repeat the source fix or rewrite unchanged documentation.
+3. Continue the roadmap on a distinct caller-backed defect, preferably in the P2 privileged storage/configuration queue. Do not repeat completed PID 1 symlink publication, Entware stage-name, OpenVPN, ZeroTier, FRP or NFS slices. Pending checks must not block independent work.
 
 ## Cross-session execution mandate
 

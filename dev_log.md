@@ -1,3 +1,10 @@
+## 2026-12-08 — Repair USB modeswitch bounds CI harness
+
+- Exact-head USB modeswitch run #47952057676 on source SHA `bab63ed4eee5d06f552f7e17f302a6eccd6cee1f` failed before the regression compiled: the workflow emitted doubled shell continuation backslashes and the linker reported `cannot find \\`. The C policy regression had already passed locally under GNU89/ASan/UBSan; the Actions test itself did not execute.
+- Correct the workflow to use single shell continuation characters and replace the Python source check's escaped-newline event parser with explicit event-section boundaries. Keep the original argument fix/test unchanged.
+- The exact-head AI handoff check #47952057729, workflow-size guard #47952057672, HTTPD #47952057717 and Process inventory #47952057866 passed on the source SHA. NVRAM audit #47952057853 was still pending at this checkpoint. Full target build and hardware L4 remain unverified.
+
+---
 ## 2026-12-08 — Restore required handoff section heading
 
 - The exact-head AI handoff documentation rerun #47951374512 on `5acee14ef934c193302b5bf6fbe8c0fbaff37faf` found a second contract violation: `SESSION_HANDOFF.md` must contain the exact heading `## Current repository state`; it had been changed to `# Current repository state`. The previous case-sensitive `Before context exhaustion` repair is retained.
