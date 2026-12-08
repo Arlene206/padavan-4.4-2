@@ -183,7 +183,7 @@ bound_route_delete = c_function_body(
 )
 assert "return route_status_idempotent_delete(" in bound_route_delete
 assert "route_del(context->lan_ifname, 0, \"0.0.0.0\"," in bound_route_delete
-assert "if (is_valid_ipv4(snapshot.static_gateway))" in cleanup
+assert "if (dhcp_lease_ipv4_gateway_is_valid(snapshot.static_gateway))" in cleanup
 assert "failed to restore static LAN gateway route" in cleanup
 assert "create_hosts_lan(snapshot.static_address" not in cleanup
 for key in ("lan_gateway_t", "lan_ipaddr", "lan_netmask", "lan_domain"):

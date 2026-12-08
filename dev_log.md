@@ -1,3 +1,12 @@
+## 2026-12-08 — Align LAN deconfig source contract with strict gateway policy
+
+- Base main: `ba62b54d864cfd72a08b55f04803e7503534d3d0`; LAN/WAN DNS strict-literal source change is `ba62b54d864cfd72a08b55f04803e7503534d3d0`.
+- Exact-head WAN DHCP callback #47999049428 compiled and passed DHCP lease-input and LAN DHCP callback regressions, then failed at `scripts/check_lan_dhcp_deconfig.py:186`: a pre-existing assertion still required `is_valid_ipv4(snapshot.static_gateway)`. The source now correctly uses `dhcp_lease_ipv4_gateway_is_valid(snapshot.static_gateway)` for restoration/fallback, so the stale source assertion is updated. No production source changed in this follow-up.
+- Manual LAN resolver route-failure regression #47999049408 PASS on `ba62b54...`; WAN route status was still running at inspection. Exact-head rerun is pending after this checker update.
+- XY-C1 on preceding WAN-only SHA `a0d2b6...` had entered the actual Build XY-C1 step; final TRX/artifact status was not yet available. Current strict-LAN source SHA has a separately queued XY-C1 run.
+
+---
+
 ## 2026-12-08 — Extend strict IPv4 validation across LAN resolver paths
 
 - Base main: `a0d2b6f4387911ccd6409a25571ad4178e34f1f4`; prior WAN-only commit `a0d2b6f4387911ccd6409a25571ad4178e34f1f4` has WAN DHCP callback #47998369068 PASS. WAN route #47998369077 failed only because the source checker requested nonexistent `del_man_gateway_routes()`; the actual teardown function is `man_down_internal()`. Corrected that check.

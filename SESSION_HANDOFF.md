@@ -21,9 +21,9 @@
 - XY-C1 #47996995577 completed host validation, but Build XY-C1, TRX verification and artifact upload were SKIPPED by the firmware-input detector. Therefore L3 for production baseline `cbb7998...` remains NOT VERIFIED. No physical-router test was performed; L4 remains NOT VERIFIED.
 
 ### First actions for the next session
-1. Check exact-main Actions for this strict LAN/WAN DNS validation commit: WAN route status, WAN DHCP callback, LAN deconfig, manual LAN resolver-route, and XY-C1 firmware validation.
-2. On prior WAN-only SHA `a0d2b6f4387911ccd6409a25571ad4178e34f1f4`, WAN route job #47998369077 failed only because `check_wan_dns_read_status.py` referenced nonexistent `del_man_gateway_routes()`; the actual delete callback is `man_down_internal()`. The current commit fixes the checker signature and extends the source/test policy to LAN. WAN DHCP #47998369068 passed. XY-C1 #47998369221 had host checks all PASS and had entered the real Build XY-C1 step; final build/TRX/artifact result must still be checked.
-3. Preserve permissive IPv4 parsing only for deleting legacy AP/lease routes; all resolver publication and new gateway operations must use strict canonical usable-unicast literals. Physical-router L4 remains NOT VERIFIED.
+1. Check exact-main Actions for the latest source slice after commit `ba62b54d864cfd72a08b55f04803e7503534d3d0`: WAN route status, WAN DHCP callback, LAN deconfig, manual LAN resolver-route, and XY-C1 firmware validation.
+2. WAN DHCP #47999049428 on `ba62b54...` failed in `check_lan_dhcp_deconfig.py:186` because an earlier assertion still expected permissive `is_valid_ipv4(snapshot.static_gateway)`; the production route add and resolver fallback now correctly use `dhcp_lease_ipv4_gateway_is_valid()`. This commit updates that stale assertion. The DHCP lease and LAN callback C regressions passed before the checker failed. Manual LAN resolver-route #47999049408 PASS.
+3. Check whether the real firmware cross-build and TRX/artifact gates complete on the current source SHA. Physical-router L4 remains NOT VERIFIED.
 
 ## Current repository state
 - Main HEAD at this handoff: `cbb7998b6ed813772e51cc1fc1732225baf9a2af`.
