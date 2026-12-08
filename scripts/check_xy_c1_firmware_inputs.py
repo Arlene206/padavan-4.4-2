@@ -52,9 +52,13 @@ def is_non_firmware_input(path: str) -> bool:
 
 
 def has_firefly_package_changes(paths: list[str]) -> bool:
-    """Whether production inputs in the optional Firefly package changed."""
+    """Whether Firefly or its optional libav decoder dependency changed."""
     return any(
-        path.startswith("trunk/user/firefly/") and not is_non_firmware_input(path)
+        (
+            path.startswith("trunk/user/firefly/")
+            or path.startswith("trunk/libs/libav/")
+        )
+        and not is_non_firmware_input(path)
         for path in paths
     )
 

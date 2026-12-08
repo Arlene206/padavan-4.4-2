@@ -2,27 +2,29 @@
 
 ## Current repository state
 
-- Main before this libav cross-link fix: d03dce6849d0ba31e2b16d904773c183ae011607. Frozen backup backup/pre-plugin-overhaul-2026-11-14 remains 72f4f157a084f8184b9597ca5bf334b8080e5807; do not modify it.
-- Firefly PID-file startup rollback 07380aff6b20b96b2f3898f1ea713d61aca18a35 passed Firefly host run #48147004539. Follow-up post-write path identity validation d03dce6849d0ba31e2b16d904773c183ae011607 passed Firefly host run #48148772300.
-- Firefly-enabled XY-C1 run #48148772287 on d03 confirmed FIREFLY_CHANGED=true and CONFIG_FIRMWARE_INCLUDE_FIREFLY=y, but failed in libav 0.11 shared-library linking before compiling Firefly. The raw cross ld rejected GCC-specific -Wl flags; this commit makes FFmpeg use the cross-compiler driver via --ld="$(CC)".
-- Workflow repair c740ae900258c506fee68793fab541638d55da26 fixed malformed YAML introduced by 07c38bbd6b96791217afef0d5d0735d8e8f2658b. Its standard XY-C1 run #48148302968 was still running at last poll.
-- Previous Optware close-on-exec ca0b6c900e255a2f0360a99e18cfa40831a04319 has exact XY-C1 #48145638077 PASS. Alarm deadline fix 6a80c413d25ecaf64d4dc796bebd5d79433490ae had multiple host checks pass; XY-C1 run #48147503042 was previously pending.
-- LPRng SIGUSR2 PID snapshot has exact LPRng run #48143147547 PASS and exact XY-C1 Build/TRX/artifact #48142782056 PASS on source SHA d642b5543583a1aef2fce0f71b25e0dcc5dfa0dd (artifact ID 16205509215).
+- Main parent for this correction: ea7ba9c1d7a01f7fefab92a52f4f62de3a7a6335. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains an immutable archive; do not touch it.
+- Firefly post-publication PID-path identity validation at d03dce6849d0ba31e2b16d904773c183ae011607 passed exact Firefly host workflow #48148772300.
+- Firefly-enabled XY-C1 run #48148772287 on d03 confirmed the temporary Firefly configuration was enabled, but failed while linking libav 0.11 because raw `mipsel-linux-musl-ld.bfd` received GCC-driver `-Wl` flags.
+- Commit ea7ba9c1 added FFmpeg's `--ld="$(CC)"`, but review of the shared package rules found `MAKE_FLAGS` passes `LD="$(TARGET_LD)"` to recursive make on the command line. That assignment overrides FFmpeg's generated config and leaves the original failure in place.
+- This correction makes `TARGET_LD` package-local to libav and sets it to `$(TARGET_CC)`; it also adds the full libav subtree to XY-C1 path triggers and causes libav production changes to select the Firefly-enabled validation configuration.
+- Exact-head XY-C1 run #48150436224 for ea7ba9c1 was in progress when this follow-up was prepared. L4 remains NOT VERIFIED.
+
+## Active task — Verify package-local libav linker-driver fix
+
+- Base main: ea7ba9c1d7a01f7fefab92a52f4f62de3a7a6335; resulting checkpoint: THIS COMMIT.
+- Files: `trunk/libs/libav/Makefile`, `scripts/check_xy_c1_firmware_inputs.py`, `scripts/tests/test_xy_c1_firmware_inputs.py`, `.github/workflows/xy-c1-firmware-validation.yml`.
+- FFmpeg shared-library make rules invoke `$(LD) $(SHFLAGS) $(LDFLAGS)`; `SHFLAGS` contains `-Wl,-soname,...`. The package-level `TARGET_LD:=$(TARGET_CC)` is set after the generic rules are loaded but before package.mk derives `MAKE_FLAGS`, so both configure and child make receive the compiler driver. Other packages retain the raw linker.
+- Regression asserts the package-local override ordering, the generic LD propagation contract, the XY path filter, and the detector's Firefly dependency classification for libav production inputs. The XY-C1 job runs the complete detector host test before attempting the MIPS build.
+- Next: inspect exact-head push Actions for this commit. Verify detector reports Firefly changed, Build XY-C1 reaches and completes the Firefly/libav compile, TRX verification and artifact upload all PASS. If it fails, inspect the first causal linker/build error before another change. Do not claim L3 before all target steps pass.
 - Physical-router L4 remains NOT VERIFIED.
-
-## Active task — Re-run the Firefly-enabled MIPS build
-
-- Base main: d03dce6849d0ba31e2b16d904773c183ae011607; resulting checkpoint: THIS COMMIT.
-- `trunk/libs/libav/Makefile` now passes `--ld="$(CC)"` to FFmpeg configure. In the Firefly-enabled build, FFmpeg 0.11 creates shared libraries with `-Wl,*` flags, so using raw `mipsel-linux-musl-ld.bfd` was invalid. The compiler driver accepts these flags and preserves the ccache/cross prefix.
-- Static regression in `scripts/tests/test_xy_c1_firmware_inputs.py` locks the shared-lib linker contract.
-- Next: inspect exact-head XY-C1 Actions. Confirm detector output still says Firefly changed and the temporary config is y; verify libav shared links and the actual mt-daapd source compile proceed. Require Build XY-C1, TRX verification and artifact upload all PASS before claiming L3 for the exact new SHA.
 
 ## Verification boundary
 
-- Firefly host path: #48148772300 PASS on parent d03dce6. MIPS Firefly-enabled run #48148772287 FAIL in libav shared-link invocation before Firefly compile; fixed here, not yet revalidated.
-- Standard XY-C1 run #48148302968 on c740 was still in progress at last poll.
-- LPRng exact L1/L2/L3 pass remains scoped to d642 source SHA.
-- L4 NOT VERIFIED.
+- Firefly host workflow #48148772300 PASS on d03dce6.
+- First Firefly-enabled XY-C1 build #48148772287 FAIL on d03dce6 at the libav raw-linker invocation; cause identified.
+- XY-C1 run #48150436224 for ea7ba9c1 was PENDING at this checkpoint; it is superseded by the package-local make-variable correction. Its eventual result does not validate the current correction.
+- New commit's exact-host and XY-C1 validation: PENDING at commit creation. No L3/L4 claim.
+
 ## Current BusyBox pkill generation-fence checker correction
 
 - Base main: `e021038b9b8281c49051195c0b8b4f0dbd1fb962`; resulting checkpoint: THIS COMMIT.

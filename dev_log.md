@@ -1,3 +1,13 @@
+## 2026-12-08 — Pass the compiler driver through libav recursive make
+
+- Parent main: ea7ba9c1d7a01f7fefab92a52f4f62de3a7a6335. The preceding configure-only `--ld="$(CC)"` fix is on that SHA; its exact-head XY-C1 run #48150436224 was still pending when this correction was prepared.
+- Deeper review found that `Build/Compile/Default` also passes `LD="$(TARGET_LD)"` as a command-line variable through `MAKE_FLAGS`. GNU make command-line assignments override FFmpeg's generated `config.mak`, so configure's `--ld` alone cannot change the actual recursive link command; it would still invoke raw `mipsel-linux-musl-ld.bfd` with GCC-only `-Wl` options.
+- Override `TARGET_LD` locally in the libav package to `$(TARGET_CC)`, before including package.mk. This reaches both configure and recursive make while leaving the repository-wide linker contract unchanged.
+- Include `trunk/libs/libav/**` in XY-C1 path triggers and classify production libav paths as Firefly build dependencies, so future linker/decoder changes exercise the temporary Firefly-enabled target configuration. Extend the existing detector regression to cover this dependency and the package-scoped override.
+- Exact-head host regression and Firefly-enabled XY-C1 Build/TRX/artifact validation are pending; no L3/L4 claim.
+
+---
+
 ## 2026-12-08 — Use the cross-compiler driver for libav shared links
 
 - Parent main: d03dce6849d0ba31e2b16d904773c183ae011607. Firefly host workflow #48148772300 passed on the parent commit, including GNU89/ASan/UBSan pidfile regressions and the Firefly source contract.

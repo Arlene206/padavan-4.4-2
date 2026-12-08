@@ -1,5 +1,9 @@
 include $(ROOTDIR)/rules.mk
 
+# FFmpeg shared-link rules pass GCC-driver -Wl options through LD.
+# Keep this override local to libav; other packages still use the raw linker.
+TARGET_LD:=$(TARGET_CC)
+
 PKG_NAME:=libav
 
 ifeq ($(CONFIG_FIRMWARE_INCLUDE_FFMPEG_NEW),y)

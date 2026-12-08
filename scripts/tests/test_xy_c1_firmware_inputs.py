@@ -839,8 +839,21 @@ class FirmwareInputPathTests(unittest.TestCase):
 
     def test_libav_shared_links_use_the_cross_compiler_driver(self):
         makefile = (ROOT / "trunk/libs/libav/Makefile").read_text()
+        rules = (ROOT / "trunk/rules.mk").read_text()
+        package_rules = (ROOT / "trunk/include/package.mk").read_text()
         self.assertIn('--cc="$(CC)"', makefile)
         self.assertIn('--ld="$(CC)"', makefile)
+        linker_override = makefile.index("TARGET_LD:=$(TARGET_CC)")
+        self.assertLess(
+            makefile.index("include $(ROOTDIR)/rules.mk"),
+            linker_override,
+        )
+        self.assertLess(
+            linker_override,
+            makefile.index("include $(INCLUDE_DIR)/package.mk"),
+        )
+        self.assertIn('LD="$(TARGET_LD)"', rules)
+        self.assertIn("$(TARGET_CONFIGURE_OPTS)", package_rules)
         self.assertIn(
             "$(if $(LIBS_BUILD_SHARED),--enable-shared,--disable-shared)",
             makefile,
@@ -864,6 +877,17 @@ class FirmwareInputPathTests(unittest.TestCase):
         self.assertTrue(is_non_firmware_input(test_path))
         self.assertTrue(has_firefly_package_changes([source_path]))
         self.assertFalse(has_firefly_package_changes([test_path]))
+
+        libav_source = "trunk/libs/libav/Makefile"
+        self.assertTrue(has_firefly_package_changes([libav_source]))
+        self.assertTrue(has_firefly_package_changes([
+            "trunk/libs/libav/ffmpeg-0.11.x/configure"
+        ]))
+        self.assertFalse(has_firefly_package_changes([
+            "trunk/libs/libav/ffmpeg-0.11.x/tests/regression.c"
+        ]))
+        self.assertIn('      - "trunk/libs/libav/**"', workflow)
+        self.assertFalse(is_non_firmware_input(libav_source))
 
         self.assertIn(
             "FIREFLY_CHANGED: ${{ steps.firmware_inputs.outputs.firefly_changed }}",
