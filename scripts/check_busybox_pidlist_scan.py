@@ -132,7 +132,8 @@ target_signal = killall5.index("kill(pending[i].pid, signo)", generation_gate)
 resume_pos = killall5.index("resume:", target_signal)
 continue_pos = killall5.index("kill(-1, SIGCONT)", resume_pos)
 scan_report = killall5.index('bb_perror_msg("process scan failed")', continue_pos)
-signal_report = killall5.index('bb_perror_msg("can\'t signal pid %d")', scan_report)
+signal_report = killall5.index('bb_perror_msg("can', scan_report)
+assert "signal pid %d" in killall5[signal_report:signal_report + 100]
 resume_report = killall5.index('bb_perror_msg("can\'t resume processes")', signal_report)
 combined_error_gate = killall5.index(
     "if (scan_error != 0 || signal_error != 0 || resume_error != 0)",
@@ -155,7 +156,7 @@ require("PSSCAN_PID|PSSCAN_SID|PSSCAN_START_TIME" in killall5 and
         "killall5 must not signal a process during procfs enumeration")
 require("free(pending);" in killall5 and "free(omit_pids);" in killall5 and
         "signal_error" in killall5 and "resume_error" in killall5 and
-        "return 1;" in killall5[report_pos:],
+        "return 1;" in killall5[combined_error_gate:],
         "killall5 must restore stopped processes, release staged state and report failures")
 require("killall5_inventory_is_complete" in KILL5_POLICY and
         "KILLALL5_GENERATION_SIGNAL" in KILL5_POLICY and

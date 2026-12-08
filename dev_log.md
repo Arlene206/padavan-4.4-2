@@ -1,3 +1,12 @@
+## 2026-12-08 — Repair killall5 diagnostic-order checker
+
+- Parent main: c6cb454a0192a03d39afa0331b0a7ba06f5d6205. Exact-head BusyBox run #48132815136 on its parent dde482 completed all GNU89/ASan/UBSan C policy executables and the generic PID-file checker successfully, then failed only in scripts/check_busybox_pidlist_scan.py.
+- The updated checker located bb_perror_msg("can't signal pid %d") without the comma that separates the format string from its argument, so the exact substring did not exist. Its final failure assertion also retained the deleted report_pos variable after the checker changed to combined_error_gate.
+- Replaced the brittle locator with the stable bb_perror_msg("can prefix, asserted the signal pid format text, and anchored the final return check to combined_error_gate. No production code changed.
+- c6cb454 adds strict fuser PORT/PROTO parsing; its exact-head host regression and this checker correction both require fresh CI on the resulting main SHA. No L3/L4 claim.
+
+---
+
 ## 2026-12-08 — Strictly parse fuser network-target arguments
 
 - Parent main: `dde4822804fb832d11f08d958fcaf39b8c3c979f`. The active fuser CLI used `sscanf("%u/%4s")` to recognize `PORT/PROTO`. Since `%4s` stops after four characters, a token such as `123/TCP6junk` was accepted as `123/TCP6`, potentially matching processes against an unintended network table. The port conversion also did not enforce the TCP/UDP 16-bit port range.
