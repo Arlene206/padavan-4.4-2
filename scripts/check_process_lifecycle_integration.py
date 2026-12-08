@@ -123,8 +123,11 @@ assert "S_ISREG(st.st_mode)" not in legacy_pidfile_body
 for token in ("(status->st_mode & S_IFMT) == S_IFREG", "status->st_uid == owner", "status->st_nlink == 1", "(status->st_mode & 022) == 0"):
     assert token in shared_pidfile_policy, token
 assert "metadata_policy_rejects_unsafe_files" in shared_pidfile_open_test
-assert "fdopen(fd, \"r\")" in legacy_pidfile_body
-assert "shutils_pidfile_parse_record(buf, length, &pid)" in legacy_pidfile_body
+legacy_pidfile_compact = " ".join(legacy_pidfile_body.split())
+assert "process_io_read(fd, buf + length, sizeof(buf) - length)" in legacy_pidfile_compact
+assert "shutils_pidfile_parse_record(buf, length, &pid)" in legacy_pidfile_compact
+assert "fdopen(" not in legacy_pidfile_body
+assert "fread(" not in legacy_pidfile_body
 assert "fgets(" not in legacy_pidfile_body
 assert "strtoul(" not in legacy_pidfile_body
 assert "value > (unsigned long)INT_MAX" in shared_pidfile_policy

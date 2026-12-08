@@ -990,11 +990,11 @@ get_mtd_size(const char *mtd)
 int
 kill_pidfile_s(char *pidfile, int sig)
 {
-	FILE *fp;
 	pid_t pid;
 	struct stat st;
 	char buf[64];
-	size_t length;
+	size_t length = 0;
+	ssize_t count;
 	int fd, saved_errno = 0;
 
 	if (!pidfile || !*pidfile) {
@@ -1018,27 +1018,31 @@ kill_pidfile_s(char *pidfile, int sig)
 		return -1;
 	}
 
-	fp = fdopen(fd, "r");
-	if (!fp) {
-		saved_errno = errno ? errno : EIO;
-		(void)close(fd);
-		errno = saved_errno;
-		return -1;
+	/*
+	 * A signal can interrupt the small regular-file read just as it can
+	 * interrupt process PID-file reads. Use the shared bounded retry policy
+	 * and keep the legacy parser's exact 64-byte overflow boundary.
+	 */
+	while (length < sizeof(buf)) {
+		count = process_io_read(fd, buf + length, sizeof(buf) - length);
+		if (count < 0) {
+			saved_errno = errno > 0 ? errno : EIO;
+			break;
+		}
+		if (count == 0)
+			break;
+		length += (size_t)count;
 	}
-
-	errno = 0;
-	length = fread(buf, 1, sizeof(buf), fp);
-	if (ferror(fp))
-		saved_errno = errno ? errno : EIO;
-	else if (length == sizeof(buf) || !feof(fp))
+	if (saved_errno == 0 && length == sizeof(buf))
 		saved_errno = EOVERFLOW;
-	else if (shutils_pidfile_parse_record(buf, length, &pid) != 0)
-		saved_errno = errno ? errno : EINVAL;
+	if (saved_errno == 0 &&
+	    shutils_pidfile_parse_record(buf, length, &pid) != 0)
+		saved_errno = errno > 0 ? errno : EINVAL;
 
 	if (saved_errno == 0)
 		errno = 0;
-	if (fclose(fp) != 0 && saved_errno == 0)
-		saved_errno = errno ? errno : EIO;
+	if (close(fd) != 0 && saved_errno == 0)
+		saved_errno = errno > 0 ? errno : EIO;
 	if (saved_errno != 0) {
 		errno = saved_errno;
 		return -1;
