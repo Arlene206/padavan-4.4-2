@@ -88,6 +88,14 @@ require(
         state_body.index('[ "$ddnsto_actual_start_after" = "$ddnsto_actual_start" ] || continue') and
         'ddnsto_actual_start_after=$(pl_process_start_time "$ddnsto_process_pid" ddnsto)' in state_body,
         "UID and executable metadata must be bracketed by matching procfs starttime snapshots")
+require('ddnsto_scan_candidate_snapshot=$ddnsto_validated_snapshot' in state_body and
+        'while [ "$#" -ge 2 ]; do' in state_body and
+        'ddnsto_scan_start_before=$(pl_process_start_time "$ddnsto_scan_pid" ddnsto)' in state_body and
+        'ddnsto_scan_exe=$(stat -L -c \'%d:%i\' "/proc/$ddnsto_scan_pid/exe" 2>/dev/null)' in state_body and
+        '[ "$ddnsto_scan_start_after" = "$ddnsto_scan_start" ] || return 2' in state_body and
+        'ddnsto_process_snapshot=$ddnsto_verified_snapshot' in state_body and
+        'DDNSTO full pidof inventory revalidates original PID generations: PASS' in test,
+        "DDNSTO must revalidate every initial pidof PID against its captured generation after the full list is inspected")
 require('DDNSTO_PROCESS_LIFECYCLE_LIB' in absence_body and
         'pl_process_state ddnsto' in absence_body and
         '[ "$ddnsto_procfs_status" -eq 1 ]' in absence_body,

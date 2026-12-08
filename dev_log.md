@@ -1,3 +1,12 @@
+## 2026-12-08 — Revalidate DDNSTO pidof identities after complete candidate scan
+
+- DDNSTO validated each pidof candidate's start_time, owner UID and executable inode as it iterated the result, then published the accumulated snapshot. An early daemon PID could be recycled while a later PID was being validated, leaving a stale generation in the published signal target list.
+- Added a second complete pass over captured PID/start_time pairs. It rechecks the original generation, owner UID before and after executable inode inspection, and the installed daemon inode before atomically publishing the final snapshot. A changed or unreadable extant candidate returns UNKNOWN; vanished candidates are dropped.
+- Added a deterministic fixture with two pidof candidates: inspecting PID 12346 recycles already-validated PID 12345, and the completed inventory must return UNKNOWN with empty PID and signal snapshots. The DDNSTO source contract and roadmap now enforce this behavior. Exact-head DDNSTO/Process/XY-C1 Actions pending; no local test/build claimed.
+- Parent main: `79964efaab583f04ce890644380fff6b5fe1e647`.
+
+---
+
 ## 2026-12-08 — Keep shell comment compatible with C-style function extractor
 
 - DNS Forwarder launch-path Actions #48012529551 reached the Python source-contract stage and failed because the checker’s brace scanner treated the apostrophe in a shell comment as the start of a character literal, then reported the function as unterminated.

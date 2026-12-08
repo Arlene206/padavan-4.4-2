@@ -20,11 +20,14 @@ TEST_PROC_PIDS_FILE="$TEST_TMP/proc-pids"
 TEST_PROC_START_TIME_FILE="$TEST_TMP/proc-start-time"
 TEST_REUSE_EXE_LOOKUPS_FILE="$TEST_TMP/reuse-exe-lookups"
 TEST_REUSE_DURING_EXE_LOOKUP_CALL=0
+TEST_EXTRA_PID=
+TEST_SCAN_REUSE_TRIGGER="$TEST_TMP/full-scan-pid-reuse"
+TEST_REUSE_EARLY_PID_ON_LATER_EXE=0
 DDNSTO_PROCESS_LIFECYCLE_LIB="$ROOT/trunk/user/shared/scripts/process_lifecycle.sh"
 DDNSTO_PROC_ROOT="$TEST_TMP/proc"
 TEST_HELPERS="$TEST_TMP/helpers.sh"
 LOCK_FILE="$TEST_TMP/.ddnsto.lifecycle.lock"
-export TEST_TMP TEST_STATE TEST_LOG TEST_SLEEP_LOG TEST_NVRAM_LOG TEST_OPS TEST_DAEMON_PID TEST_PIDOF_CALLS TEST_ENABLE_FILE TEST_PROC_EXE_ID TEST_PROC_UID TEST_PROC_STAT_FAIL TEST_PROC_PIDS_FILE TEST_PROC_START_TIME_FILE TEST_REUSE_EXE_LOOKUPS_FILE TEST_REUSE_DURING_EXE_LOOKUP_CALL DDNSTO_PROCESS_LIFECYCLE_LIB DDNSTO_PROC_ROOT
+export TEST_TMP TEST_STATE TEST_LOG TEST_SLEEP_LOG TEST_NVRAM_LOG TEST_OPS TEST_DAEMON_PID TEST_PIDOF_CALLS TEST_ENABLE_FILE TEST_PROC_EXE_ID TEST_PROC_UID TEST_PROC_STAT_FAIL TEST_PROC_PIDS_FILE TEST_PROC_START_TIME_FILE TEST_REUSE_EXE_LOOKUPS_FILE TEST_REUSE_DURING_EXE_LOOKUP_CALL TEST_EXTRA_PID TEST_SCAN_REUSE_TRIGGER TEST_REUSE_EARLY_PID_ON_LATER_EXE DDNSTO_PROCESS_LIFECYCLE_LIB DDNSTO_PROC_ROOT
 
 mkdir -p "$TEST_BIN" "$DDNSTO_PROC_ROOT/1"
 printf '%s\n' '1 (init) S 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1' > "$DDNSTO_PROC_ROOT/1/stat"
@@ -130,7 +133,12 @@ case "$(cat "$TEST_STATE")" in
 			ddnsto_mock_pid=12345
 		fi
 		ddnsto_test_write_proc_stat "$ddnsto_mock_pid"
-		printf '%s\n' "$ddnsto_mock_pid"
+		if [ -n "${TEST_EXTRA_PID:-}" ]; then
+			ddnsto_test_write_proc_stat "$TEST_EXTRA_PID"
+			printf '%s %s\n' "$ddnsto_mock_pid" "$TEST_EXTRA_PID"
+		else
+			printf '%s\n' "$ddnsto_mock_pid"
+		fi
 		exit 0
 		;;
 	error|unknown) exit 2 ;;
@@ -149,6 +157,17 @@ if [ "$1" = "-L" ] && [ "$2" = "-c" ] && [ "$3" = "%d:%i" ]; then
 		"$DDNSTO_BIN") echo 8:128; exit 0 ;;
 		/proc/*/exe)
 			[ "$TEST_PROC_STAT_FAIL" = 0 ] || exit 1
+			if [ "${TEST_REUSE_EARLY_PID_ON_LATER_EXE:-0}" = 1 ] &&
+			   [ "$4" = "/proc/12346/exe" ] &&
+			   [ ! -e "$TEST_SCAN_REUSE_TRIGGER" ]; then
+				: > "$TEST_SCAN_REUSE_TRIGGER"
+				printf '200\n' > "$TEST_PROC_START_TIME_FILE.12345"
+				awk -v pid=12345 -v start_time=200 'BEGIN {
+					printf "%s (ddnsto) S", pid
+					for (i = 0; i < 18; i++) printf " 1"
+					printf " %s\n", start_time
+				}' > "$DDNSTO_PROC_ROOT/12345/stat"
+			fi
 			if [ "${TEST_REUSE_DURING_EXE_LOOKUP_CALL:-0}" -gt 0 ] &&
 			   [ "$4" = "/proc/12345/exe" ]; then
 				lookup_count=$(cat "$TEST_REUSE_EXE_LOOKUPS_FILE" 2>/dev/null || echo 0)
@@ -476,6 +495,35 @@ unset TEST_REUSE_DURING_EXE_LOOKUP_CALL
 	fail "TERM was sent to a PID recycled during procfs metadata collection"
 rm -f "$TEST_PROC_START_TIME_FILE.12345"
 echo "DDNSTO PID reuse during procfs metadata collection is not signalled: PASS"
+
+# Recycle the first accepted PID while a later pidof candidate is inspected.
+# Final inventory publication must remain atomic and return UNKNOWN.
+: > "$TEST_LOG"
+: > "$TEST_PIDOF_CALLS"
+: > "$TEST_PROC_PIDS_FILE"
+rm -rf "$DDNSTO_PROC_ROOT/12345" "$DDNSTO_PROC_ROOT/12346"
+printf '100\n' > "$TEST_PROC_START_TIME_FILE.12345"
+printf '300\n' > "$TEST_PROC_START_TIME_FILE.12346"
+: > "$TEST_DAEMON_PID"
+echo running > "$TEST_STATE"
+TEST_EXTRA_PID=12346
+TEST_REUSE_EARLY_PID_ON_LATER_EXE=1
+export TEST_EXTRA_PID TEST_REUSE_EARLY_PID_ON_LATER_EXE
+if ddnsto_process_state; then
+	full_scan_reuse_status=0
+else
+	full_scan_reuse_status=$?
+fi
+unset TEST_EXTRA_PID TEST_REUSE_EARLY_PID_ON_LATER_EXE
+[ "$full_scan_reuse_status" -eq 2 ] &&
+[ -e "$TEST_SCAN_REUSE_TRIGGER" ] &&
+[ "$(cat "$TEST_PROC_START_TIME_FILE.12345")" = 200 ] &&
+[ -z "$ddnsto_process_pids" ] &&
+[ -z "$ddnsto_process_snapshot" ] ||
+	fail "post-enumeration PID reuse published a stale or partial DDNSTO process snapshot"
+rm -f "$TEST_PROC_START_TIME_FILE.12345" "$TEST_PROC_START_TIME_FILE.12346"
+rm -rf "$DDNSTO_PROC_ROOT/12345" "$DDNSTO_PROC_ROOT/12346"
+echo "DDNSTO full pidof inventory revalidates original PID generations: PASS"
 
 # Signal snapshot parsing must preserve every PID/start-time pair.
 : > "$TEST_LOG"

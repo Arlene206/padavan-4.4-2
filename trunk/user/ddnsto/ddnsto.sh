@@ -139,8 +139,60 @@ ddnsto_process_state() {
 				ddnsto_process_count=$((ddnsto_process_count + 1))
 			done
 			[ "$ddnsto_process_count" -gt 0 ] || return 2
-			ddnsto_process_pids=$ddnsto_validated_pids
-			ddnsto_process_snapshot=$ddnsto_validated_snapshot
+
+			# The pidof list is collected one process at a time. Recheck every
+			# accepted PID against its original generation after the complete list
+			# is sampled, so a later candidate cannot hide reuse of an earlier PID.
+			ddnsto_scan_candidate_snapshot=$ddnsto_validated_snapshot
+			ddnsto_verified_pids=
+			ddnsto_verified_snapshot=
+			ddnsto_verified_count=0
+			set -- $ddnsto_scan_candidate_snapshot
+			while [ "$#" -ge 2 ]; do
+				ddnsto_scan_pid=$1
+				ddnsto_scan_start=$2
+				shift 2
+				case "$ddnsto_scan_pid" in ''|0*|1|*[!0-9]*) return 2 ;; esac
+				case "$ddnsto_scan_start" in ''|*[!0-9]*) return 2 ;; esac
+
+				if ddnsto_scan_start_before=$(pl_process_start_time "$ddnsto_scan_pid" ddnsto); then
+					:
+				else
+					ddnsto_scan_status=$?
+					case "$ddnsto_scan_status" in 1) continue ;; *) return 2 ;; esac
+				fi
+				[ "$ddnsto_scan_start_before" = "$ddnsto_scan_start" ] || return 2
+
+				ddnsto_scan_uid_before=$(stat -c %u "/proc/$ddnsto_scan_pid" 2>/dev/null) || return 2
+				case "$ddnsto_scan_uid_before" in ''|*[!0-9]*) return 2 ;; esac
+				[ "$ddnsto_scan_uid_before" = "$ddnsto_expected_uid" ] || return 2
+
+				ddnsto_scan_exe=$(stat -L -c '%d:%i' "/proc/$ddnsto_scan_pid/exe" 2>/dev/null) || return 2
+				[ "$ddnsto_scan_exe" = "$ddnsto_expected_exe" ] || return 2
+
+				ddnsto_scan_uid_after=$(stat -c %u "/proc/$ddnsto_scan_pid" 2>/dev/null) || return 2
+				case "$ddnsto_scan_uid_after" in ''|*[!0-9]*) return 2 ;; esac
+				[ "$ddnsto_scan_uid_after" = "$ddnsto_scan_uid_before" ] &&
+					[ "$ddnsto_scan_uid_after" = "$ddnsto_expected_uid" ] || return 2
+
+				if ddnsto_scan_start_after=$(pl_process_start_time "$ddnsto_scan_pid" ddnsto); then
+					:
+				else
+					ddnsto_scan_status=$?
+					case "$ddnsto_scan_status" in 1) continue ;; *) return 2 ;; esac
+				fi
+				[ "$ddnsto_scan_start_after" = "$ddnsto_scan_start" ] || return 2
+
+				ddnsto_verified_pids="${ddnsto_verified_pids}${ddnsto_verified_pids:+ }$ddnsto_scan_pid"
+				ddnsto_verified_snapshot="${ddnsto_verified_snapshot}${ddnsto_verified_snapshot:+ }$ddnsto_scan_pid $ddnsto_scan_start"
+				ddnsto_verified_count=$((ddnsto_verified_count + 1))
+			done
+			[ "$#" -eq 0 ] || return 2
+			[ "$ddnsto_verified_count" -gt 0 ] || return 2
+			ddnsto_expected_exe_after=$(stat -L -c '%d:%i' "$DDNSTO_BIN" 2>/dev/null) || return 2
+			[ "$ddnsto_expected_exe_after" = "$ddnsto_expected_exe" ] || return 2
+			ddnsto_process_pids=$ddnsto_verified_pids
+			ddnsto_process_snapshot=$ddnsto_verified_snapshot
 			return 0
 			;;
 		1)
