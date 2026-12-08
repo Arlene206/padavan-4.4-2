@@ -1589,7 +1589,7 @@ jobs:
             trunk/user/rc/src/tests/bridge_init_policy.c \
             -o "$RUNNER_TEMP/bridge-init-policy"
           ASAN_OPTIONS=detect_leaks=1 "$RUNNER_TEMP/bridge-init-policy"
-          cc -D_GNU_SOURCE -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
             -fno-omit-frame-pointer -I trunk/user/shared/src \
             trunk/user/shared/src/tests/passwd_temp_file_policy.c \
             -o "$RUNNER_TEMP/passwd-temp-file-policy"

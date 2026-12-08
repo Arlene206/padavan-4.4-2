@@ -1,3 +1,12 @@
+## 2026-12-08 — Remove duplicate XL2TPD GNU feature macro from workflow compile
+
+- Corrected-tree process lifecycle run #48029773210 passed its first 139 checks and failed only when compiling the XL2TPD policy test: the test source already defines `_GNU_SOURCE`, but the workflow also passed `-D_GNU_SOURCE`; `-Werror` made the duplicate macro warning fatal.
+- Removed the redundant command-line definition. The source-level feature macro remains, preserving the declarations needed by `mkdtemp`; this changes only the workflow compile invocation.
+- Meanwhile commit `2f6e28d8aed5f8d846be3b436d2ae532858fcc60` hardened pidfile handling: `O_NOFOLLOW|O_NONBLOCK|O_CLOEXEC`, regular-file `fstat`, EINTR-safe bounded reads, and fail-closed handling of non-ENOENT open errors, malformed or oversized pidfiles. Its exact-source inventory #48030507787 and HTTPD Auth/Security #48030507847 passed; umbrella #48030507897 was still running at last poll.
+- New workflow commit exact-head CI is pending. No local compile, MIPS image or router validation is claimed.
+
+---
+
 ## 2026-12-08 — Repair XL2TPD commit tree base and re-trigger exact-head CI
 
 - The first XL2TPD source commit `5486a0f9a2e235f2d8e5c51c033fc6b2ff9bfc25` accidentally used the `trunk/user` subtree SHA as the repository-root base tree. That exposed component directories at the root and removed root scripts; inventory job #48028817118 failed because `scripts/audit_process_lifecycle.py` could not be found.

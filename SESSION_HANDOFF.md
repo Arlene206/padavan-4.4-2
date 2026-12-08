@@ -8,7 +8,7 @@
 
 ## Active task
 
-Complete the xl2tpd stale PID-file/live-executable identity fence and exact-head Actions, then continue from the next exact-source inventory finding.
+Complete the xl2tpd stale/malformed pidfile checks and exact-head Actions, then continue from the next exact-source inventory finding.
 
 Completed source slices:
 - AliyunDrive WebDAV: `c35b308288592d75de2711989f9cd02e706c9e6b`, tests through `55d6e76f88ba18c9888f1b831852658f1130bd19`.
@@ -89,7 +89,7 @@ The process scanner audit has since advanced through Redsocks and into Adbyby. T
 
 - Exact-source inventory artifact #16151993650 for SHA `74a0bf0033d39b0679681ac866d11d75d2c3b01d` identifies `trunk/user/xl2tpd/src/xl2tpd.c:consider_pidfile()` as trusting `kill(pid, 0)` alone.
 - A stale PID file can refer to an unrelated process after PID reuse. The slice now parses the previous PID strictly, checks executable device/inode against the current xl2tpd binary, treats a different or missing process as stale, and aborts startup only when identity is the same or cannot safely be determined.
-- Regression coverage includes valid/malformed/overflow PID strings, same executable, different executable, vanished PID, current PID and inaccessible procfs. The process-lifecycle workflow compiles/runs the C test and static integration checker on push and pull_request.
+- Regression coverage includes valid/malformed/overflow PID strings, same executable, different executable, vanished PID, current PID and inaccessible procfs. Follow-up commit `2f6e28d8aed5f8d846be3b436d2ae532858fcc60` adds safe open flags, `fstat` regular-file enforcement, bounded EINTR-safe reads, and fail-closed behavior for permission/I/O errors, malformed content, and oversized PID files. The process workflow compiles/runs the C regression and static checker on push and pull_request.
 
 ## Verification boundary
 
@@ -107,11 +107,13 @@ The process scanner audit has since advanced through Redsocks and into Adbyby. T
 
 - XL2TPD initial head `5486a0f9a2e235f2d8e5c51c033fc6b2ff9bfc25` failed Process inventory #48028817118 because its root tree accidentally pointed at `trunk/user`; corrective root-tree commit `b48a6a2ba828763bc6f24cb9aaa27d728dce92b7` restores the complete repository tree. The restored head's process inventory, umbrella and XL2TPD test/checker need fresh exact-SHA runs.
 
+- XL2TPD follow-up `2f6e28d8aed5f8d846be3b436d2ae532858fcc60`: exact-source Process inventory #48030507787 passed, HTTPD Authentication/Security #48030507847 passed; process lifecycle umbrella #48030507897 and NVRAM transaction boundary #48030507893 were still in progress at last poll. The prior restored-head umbrella #48029773210 exposed the duplicate `_GNU_SOURCE` compile flag; this commit removes it. Fresh exact-head checks pending.
+
 ## Exact first action for the next GPT
 
-1. Fetch live main and verify the root contains `.github/workflows`, `scripts/audit_process_lifecycle.py`, `README.md`, `docs`, `toolchain` and `trunk`; confirm the xl2tpd source/header/test/checker survived.
-2. Inspect exact-head Process inventory, process lifecycle umbrella, XL2TPD ASan/UBSan test, static checker, workflow size guard and AI docs. Fix only failures on that SHA.
-3. Recheck XY-C1 #48028002224 for final Build/TRX/artifact status; do not claim firmware or router validation without evidence.
+1. Inspect exact-head Process inventory/umbrella after removal of the redundant `-D_GNU_SOURCE` workflow flag; confirm XL2TPD ASan/UBSan C test and static source checker both pass.
+2. If XL2TPD passes, inspect the newest exact-source inventory artifact for a concrete uncovered lifecycle risk; do not infer defects from lexical hits alone.
+3. Recheck XY-C1 #48028002224 for final Build/TRX/artifact state; do not claim target or router validation without evidence.
 
 ## Mandatory handoff checkpoint
 
