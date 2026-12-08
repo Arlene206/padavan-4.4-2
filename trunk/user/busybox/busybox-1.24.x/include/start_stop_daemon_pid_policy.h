@@ -117,4 +117,10 @@ static inline int start_stop_daemon_pidfile_open_flags(void)
 	return O_WRONLY | O_CREAT | O_NOFOLLOW | O_NONBLOCK;
 }
 
+
+static inline int start_stop_daemon_pidfile_read_flags(void)
+{
+	return O_RDONLY | O_NOFOLLOW | O_NONBLOCK;
+}
+
 #endif /* START_STOP_DAEMON_PID_POLICY_H */

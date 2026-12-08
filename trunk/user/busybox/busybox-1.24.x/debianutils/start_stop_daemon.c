@@ -444,6 +444,28 @@ static void start_stop_daemon_write_pidfile(const char *path)
 	}
 }
 
+
+static FILE *start_stop_daemon_open_pidfile(const char *path)
+{
+	int fd, saved_error;
+	FILE *file;
+
+	if (!path) {
+		errno = EINVAL;
+		return NULL;
+	}
+	fd = open(path, start_stop_daemon_pidfile_read_flags());
+	if (fd < 0)
+		return NULL;
+	file = fdopen(fd, "r");
+	if (file)
+		return file;
+	saved_error = errno ? errno : EIO;
+	close(fd);
+	errno = saved_error;
+	return NULL;
+}
+
 static int start_stop_daemon_read_pidfile(FILE *file, unsigned int *pid)
 {
 	char contents[64];
@@ -504,7 +526,7 @@ static void do_pidfile(void)
 	unsigned int pid;
 	int status;
 
-	f = fopen_for_read(pidfile);
+	f = start_stop_daemon_open_pidfile(pidfile);
 	if (f) {
 		status = start_stop_daemon_read_pidfile(f, &pid);
 		if (status < 0)

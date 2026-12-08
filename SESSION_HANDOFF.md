@@ -2,20 +2,18 @@
 
 ## Current repository state
 
-- Main at start of this slice: `0719be422726b7c850c7c4ae0f52d56f6e9667cd`. PID-generation checks/signalling, strict bounded PID parsing, non-regular PID-file reader/writer compatibility, and fstat-before-truncate publication are committed.
-- Exact-head BusyBox host regression #48062152156 and AI handoff contract #48062152219 passed on `0719be4`. Process inventory #48061884763 passed on source-equivalent parent `2217c16`; the intervening checker-only commit changes no production source. XY-C1 #48061884801 was still in progress at last inspection; inspect Build/TRX/artifact results before claiming L3.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807` and must not be modified. Develop on `main` only.
-- No complete local firmware build or physical-router L4 validation is claimed.
+- Live `main` before this PID-file read-open correction: `0d294383e44f45852f6be2797c59e3e026916c21`. Exact-head BusyBox #48062611898, Process lifecycle inventory #48062611982 and AI handoff docs #48062612501 passed. XY-C1 #48062611791 was still in progress at last inspection; verify Build, TRX and artifact upload before any L3 claim.
+- The preceding change made PID-file writes reject final-component symlinks and avoid blocking on FIFOs. The read side still used `fopen_for_read()`, so it followed symlinks and could block forever opening a FIFO before fstat. THIS COMMIT makes the reader use matching read-only, no-follow, nonblocking open flags.
+- No complete local MIPS firmware build or physical-router L4 validation. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807` and must not be modified. Develop on `main` only.
 
 ## Active task
 
-Reject symlink and blocking special-file PID-file targets.
+Validate symmetric no-follow/nonblocking PID-file access.
 
-- The writer now delays truncation until after `fstat()`, but `open(path, O_WRONLY|O_CREAT)` still follows symlinks and can block on a FIFO before reaching the non-regular-file no-op check.
-- This slice centralizes `O_NOFOLLOW|O_NONBLOCK` in the production open flags. Symlinks fail before their referent can be truncated; FIFO opens do not hang; regular-file validation and `/dev/null` no-op compatibility remain unchanged.
-- Added GNU89 regression coverage for symlink referent preservation, nonblocking FIFO behavior, and `/dev/null`, plus source-contract assertions for production flag use.
-- First next action: inspect exact-head BusyBox, Process inventory/fail-closed, AI docs and XY-C1 Actions; repair any regression. No L3/L4 claim from host tests.
-
+- Writer-side `O_NOFOLLOW|O_NONBLOCK` alone was insufficient: `do_pidfile()` still called `fopen_for_read()`, which follows a symlink and can block on a FIFO before the later fstat detects a non-regular file.
+- THIS COMMIT adds `O_RDONLY|O_NOFOLLOW|O_NONBLOCK` reader flags and an fdopen wrapper. Symlinks fail before reading; FIFOs open nonblocking and are classified/skipped by the existing fstat gate; `/dev/null` remains a supported non-regular no-op.
+- Extended the GNU89 regression for both reader and writer flags, symlink rejection, FIFO nonblocking behavior and `/dev/null`. The Python source contract pins the reader opener and the `do_pidfile()` call site.
+- First next action: inspect exact-head BusyBox, Process inventory, AI docs and XY-C1 Build/TRX/artifact workflows; correct any regression. No L3/L4 claim from host tests.
 
 Completed source slices:
 - AliyunDrive WebDAV: `c35b308288592d75de2711989f9cd02e706c9e6b`, tests through `55d6e76f88ba18c9888f1b831852658f1130bd19`.

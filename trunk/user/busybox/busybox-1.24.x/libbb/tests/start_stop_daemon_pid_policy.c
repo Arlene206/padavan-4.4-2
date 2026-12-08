@@ -76,10 +76,15 @@ static void test_pidfile_open_policy(void)
 	char fifo_path[] = "/tmp/start-stop-daemon-pidfile-fifo-XXXXXX";
 	char contents[8];
 	struct stat sb;
-	int flags, fd;
+	int flags, read_flags, fd;
 
 	flags = start_stop_daemon_pidfile_open_flags();
+	read_flags = start_stop_daemon_pidfile_read_flags();
 	assert((flags & O_NOFOLLOW) != 0);
+	assert((read_flags & O_NOFOLLOW) != 0);
+	assert((read_flags & O_NONBLOCK) != 0);
+	assert((read_flags & O_RDONLY) == O_RDONLY);
+	assert((read_flags & O_WRONLY) == 0);
 	assert((flags & O_NONBLOCK) != 0);
 	assert((flags & O_TRUNC) == 0);
 
@@ -96,6 +101,10 @@ static void test_pidfile_open_policy(void)
 
 	errno = 0;
 	fd = open(link_path, flags, 0666);
+	assert(fd == -1);
+	assert(errno == ELOOP);
+	errno = 0;
+	fd = open(link_path, read_flags);
 	assert(fd == -1);
 	assert(errno == ELOOP);
 
@@ -115,9 +124,19 @@ static void test_pidfile_open_policy(void)
 	fd = open(fifo_path, flags, 0666);
 	assert(fd == -1);
 	assert(errno == ENXIO);
+	fd = open(fifo_path, read_flags);
+	assert(fd >= 0);
+	assert(fstat(fd, &sb) == 0);
+	assert(!S_ISREG(sb.st_mode));
+	assert(close(fd) == 0);
 	assert(unlink(fifo_path) == 0);
 
 	fd = open("/dev/null", flags, 0666);
+	assert(fd >= 0);
+	assert(fstat(fd, &sb) == 0);
+	assert(!S_ISREG(sb.st_mode));
+	assert(close(fd) == 0);
+	fd = open("/dev/null", read_flags);
 	assert(fd >= 0);
 	assert(fstat(fd, &sb) == 0);
 	assert(!S_ISREG(sb.st_mode));

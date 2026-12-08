@@ -1,3 +1,12 @@
+## 2026-12-08 — Apply no-follow nonblocking flags to PID-file reads
+
+- Base main: `0d294383e44f45852f6be2797c59e3e026916c21`; resulting commit: THIS COMMIT.
+- The prior writer hardening did not cover `do_pidfile()`: its remaining `fopen_for_read()` followed symlinks and could block indefinitely on a FIFO before the strict reader's fstat check.
+- Added read-only `O_NOFOLLOW|O_NONBLOCK` flags and an fdopen-based opener. Final-component symlinks are rejected; FIFOs open nonblocking and reach the existing non-regular skip path; `/dev/null` remains compatible.
+- Extended the GNU89 open-policy test to exercise both read/write paths for symlinks, FIFOs and `/dev/null`; added source contracts for the new reader opener. Exact-head Actions pending; no L3/L4 claim.
+
+---
+
 ## 2026-12-08 — Reject symlink and blocking special-file PID-file targets
 
 - Base main: `0719be422726b7c850c7c4ae0f52d56f6e9667cd`; resulting commit: THIS COMMIT.

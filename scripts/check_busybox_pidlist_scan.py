@@ -544,7 +544,19 @@ require("start_stop_daemon_pid_policy.c" in WORKFLOW and
 
 
 pidfile_reader = body(START_STOP_DAEMON, "static int start_stop_daemon_read_pidfile(")
+pidfile_open_reader = body(START_STOP_DAEMON, "static FILE *start_stop_daemon_open_pidfile(")
+require("open(path, start_stop_daemon_pidfile_read_flags())" in pidfile_open_reader and
+        "fdopen(fd, \"r\")" in pidfile_open_reader and
+        "close(fd)" in pidfile_open_reader,
+        "start-stop-daemon must open PID files without following symlinks or blocking on FIFOs")
+require("start_stop_daemon_pidfile_read_flags" in SSDD_PID_POLICY and
+        "O_RDONLY" in SSDD_PID_POLICY and "O_NOFOLLOW" in SSDD_PID_POLICY and
+        "O_NONBLOCK" in SSDD_PID_POLICY,
+        "pidfile reader flags must be read-only, no-follow and nonblocking")
 pidfile_scan = body(START_STOP_DAEMON, "static void do_pidfile(")
+require("start_stop_daemon_open_pidfile(pidfile)" in pidfile_scan and
+        "fopen_for_read" not in pidfile_scan,
+        "start-stop-daemon must use the no-follow nonblocking PID-file reader")
 require("fstat(fileno(file), &sb)" in pidfile_reader and
         "start_stop_daemon_pidfile_file_result" in pidfile_reader and
         "S_ISREG(sb.st_mode)" in pidfile_reader and
@@ -597,7 +609,7 @@ require("O_TRUNC" not in pidfile_writer[pidfile_writer.index("fd = open("):pidfi
 require("start_stop_daemon_pidfile_open_flags" in SSDD_PID_POLICY and
         "O_NOFOLLOW" in SSDD_PID_POLICY and "O_NONBLOCK" in SSDD_PID_POLICY,
         "start-stop-daemon pidfile open must reject symlinks and avoid blocking on special files")
-for token in ("test_pidfile_open_policy", "O_NOFOLLOW", "O_NONBLOCK",
+for token in ("test_pidfile_open_policy", "start_stop_daemon_pidfile_read_flags", "O_NOFOLLOW", "O_NONBLOCK",
               "mkfifo", "symlink(target, link_path)", 'open("/dev/null"'):
     require(token in SSDD_PID_TEST,
             f"start-stop-daemon pidfile open regression must retain {token}")
