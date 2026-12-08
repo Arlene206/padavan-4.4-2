@@ -50,13 +50,13 @@ Other exact-SHA checks on `8328f8a5c234a4c4da9bea37281ede54ae34821f`: workflow f
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and inspect the new exact-head AI handoff documentation run triggered by this handoff commit. The prior run #47949897557 failed specifically because the explicit checkpoint heading/sentence had been removed; verify the new run passes.
-2. If the AI check fails, read its job log and correct the actual contract violation. Do not rewrite accurate handoff content again or create a no-op commit.
-3. Continue the roadmap on a distinct caller-backed defect, preferably in the P2 privileged storage/configuration queue. Do not repeat the completed PID 1 symlink, Entware stage-name, OpenVPN, ZeroTier, FRP or NFS slices above. Pending checks must not block independent work.
+1. Fetch live main and inspect the exact-head AI handoff documentation run triggered by this correction commit. Main SHA `c3e28830221f21e1e5780e4defd5a5fcd4e51c30` failed AI handoff run #47950576948 because the validator requires the case-sensitive phrase `Before context exhaustion`; the handoff previously used lowercase `before context exhaustion`. This commit restores the exact required token. Do not claim the correction passes until the rerun succeeds.
+2. If the exact-head AI check fails again, read its job log and fix the specific remaining contract violation. Do not rewrite accurate handoff content or create a no-op commit.
+3. Resume the roadmap on a distinct caller-backed defect, preferably in the P2 privileged storage/configuration queue. Do not repeat the completed PID 1 symlink, Entware stage-name, OpenVPN, ZeroTier, FRP or NFS slices above. Pending checks must not block independent work.
 
 ## Cross-session execution mandate
 
-This repository is one continuous development effort across ChatGPT conversations. Recover the startup protocol and current main/backup state once per session, read this handoff, then execute rather than repeatedly auditing completed work. Use one atomic main commit per logical source/test slice: create every blob, one complete tree and one commit, then use a non-forced compare-and-swap ref update with the exact expected parent SHA. Never modify the frozen backup or force-push. A PENDING Action is not a stop condition for independent tasks. Keep the handoff accurate for the next GPT **before context exhaustion**. Do not ask the user what to do next.
+This repository is one continuous development effort across ChatGPT conversations. Recover the startup protocol and current main/backup state once per session, read this handoff, then execute rather than repeatedly auditing completed work. Use one atomic main commit per logical source/test slice: create every blob, one complete tree and one commit, then use a non-forced compare-and-swap ref update with the exact expected parent SHA. Never modify the frozen backup or force-push. A PENDING Action is not a stop condition for independent tasks. Before context exhaustion, finish the current safe slice, publish it atomically, and leave an accurate handoff for the next GPT. Do not ask the user what to do next.
 
 ## Mandatory handoff checkpoint
 

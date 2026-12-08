@@ -1,3 +1,11 @@
+## 2026-12-08 — Restore the exact cross-session handoff contract token
+
+- The exact-head AI handoff documentation run #47950576948 failed on main `c3e28830221f21e1e5780e4defd5a5fcd4e51c30`. The validator requires the case-sensitive phrase `Before context exhaustion`; the live handoff used lowercase `before context exhaustion`. The checkpoint itself and all other inspected contract wording were present.
+- Restore the exact token and record the specific failed run as the first next-session gate. This is a focused governance/CI repair; no product source changed.
+- No local checkout or local validator execution was available in this GitHub-only session. The exact-head AI handoff rerun triggered by THIS COMMIT is pending; hardware L3/L4 are not inferred.
+
+---
+
 ## 2026-12-07 — Execute Entware bootstrap regression under firmware ash
 
 - The HTTPS bootstrap policy regression was covered by the host-shell Process workflow, while the storage workflow built the exact firmware BusyBox 1.24.2 and exercised adjacent Optware lifecycle scripts without running the bootstrap helper itself under ash.
