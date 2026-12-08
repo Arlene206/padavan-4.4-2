@@ -14,6 +14,12 @@ static inline int killall5_inventory_is_complete(int scan_error)
     return scan_error == 0;
 }
 
+/* Normalize a failed checked-growth errno before leaving the stopped cohort. */
+static inline int killall5_stage_allocation_error(int allocation_error)
+{
+    return allocation_error > 0 ? allocation_error : ENOMEM;
+}
+
 static inline enum killall5_generation_decision
 killall5_generation_decision(int identity_status, int identity_error)
 {

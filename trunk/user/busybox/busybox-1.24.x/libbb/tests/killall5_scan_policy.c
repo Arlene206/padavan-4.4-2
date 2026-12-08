@@ -11,6 +11,13 @@ static void test_incomplete_inventory_never_authorizes_signals(void)
     assert(!killall5_inventory_is_complete(EACCES));
 }
 
+static void test_staging_allocation_error_is_preserved(void)
+{
+    assert(killall5_stage_allocation_error(ENOMEM) == ENOMEM);
+    assert(killall5_stage_allocation_error(EOVERFLOW) == EOVERFLOW);
+    assert(killall5_stage_allocation_error(0) == ENOMEM);
+}
+
 static void test_current_pid_generation_is_signalable(void)
 {
     assert(killall5_generation_decision(1, 0) ==
@@ -78,6 +85,7 @@ static void test_unexpected_identity_errors_abort_signal_pass(void)
 int main(void)
 {
     test_incomplete_inventory_never_authorizes_signals();
+    test_staging_allocation_error_is_preserved();
     test_current_pid_generation_is_signalable();
     test_vanished_generation_is_skipped();
     test_reused_pid_generation_is_skipped();

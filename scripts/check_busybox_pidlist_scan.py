@@ -167,7 +167,11 @@ killall5 = body(kill_main, "if (killall5)")
 parse_pos = killall5.index("parse_killall5_omit_args(argv")
 stop_pos = killall5.index("kill(-1, SIGSTOP)")
 while_pos = killall5.index("while ((p = procps_scan(")
-stage_pid = killall5.index("pending[pending_count].pid = (pid_t)p->pid", while_pos)
+stage_grow = killall5.index("grown_pending = procps_pidlist_vector_grow_with(", while_pos)
+stage_failure = killall5.index("if (!grown_pending)", stage_grow)
+stage_error = killall5.index("killall5_stage_allocation_error(errno)", stage_failure)
+stage_resume = killall5.index("goto resume;", stage_error)
+stage_pid = killall5.index("pending[pending_count].pid = (pid_t)p->pid", stage_resume)
 stage_time = killall5.index("pending[pending_count].start_time = p->start_time", stage_pid)
 scan_error_pos = killall5.index("if (errno != 0)", stage_time)
 inventory_gate = killall5.index("killall5_inventory_is_complete(scan_error)", scan_error_pos)
@@ -184,21 +188,25 @@ target_signal = killall5.index("kill(pending[i].pid, signo)", generation_gate)
 resume_pos = killall5.index("resume:", target_signal)
 continue_pos = killall5.index("kill(-1, SIGCONT)", resume_pos)
 scan_report = killall5.index('bb_perror_msg("process scan failed")', continue_pos)
-signal_report = killall5.index('bb_perror_msg("can', scan_report)
+allocation_report = killall5.index(
+    'bb_perror_msg("cannot stage process list")', scan_report
+)
+signal_report = killall5.index('bb_perror_msg("can', allocation_report)
 assert "signal pid %d" in killall5[signal_report:signal_report + 100]
 resume_report = killall5.index('bb_perror_msg("can\'t resume processes")', signal_report)
 combined_error_gate = killall5.index(
-    "if (scan_error != 0 || signal_error != 0 || resume_error != 0)",
+    "if (scan_error != 0 || allocation_error != 0 ||",
     resume_report
 )
 preflight_body = killall5[preflight_loop:preflight_abort]
 scan_body = killall5[while_pos:scan_error_pos]
-require(parse_pos < stop_pos < while_pos < stage_pid < stage_time <
-        scan_error_pos < inventory_gate < preflight_loop < preflight_identity <
+require(parse_pos < stop_pos < while_pos < stage_grow < stage_failure <
+        stage_error < stage_resume < stage_pid < stage_time < scan_error_pos <
+        inventory_gate < preflight_loop < preflight_identity <
         preflight_decision < preflight_skip < preflight_abort < preflight_resume <
         signal_loop < signal_identity < generation_gate < target_signal <
-        resume_pos < continue_pos < scan_report < signal_report < resume_report <
-        combined_error_gate and
+        resume_pos < continue_pos < scan_report < allocation_report <
+        signal_report < resume_report < combined_error_gate and
         "kill(pending[i].pid, signo)" not in preflight_body and
         "return 1;" in killall5[combined_error_gate:],
         "killall5 must preflight all identities before signalling and report resume failure even when another phase also failed")
@@ -206,16 +214,27 @@ require("PSSCAN_PID|PSSCAN_SID|PSSCAN_START_TIME" in killall5 and
         "killall5_pid_is_omitted((pid_t)p->pid, omit_pids, omit_count)" in scan_body and
         "kill(p->pid, signo)" not in scan_body,
         "killall5 must not signal a process during procfs enumeration")
-require("free(pending);" in killall5 and "free(omit_pids);" in killall5 and
-        "signal_error" in killall5 and "resume_error" in killall5 and
+stage_failure_body = killall5[stage_failure:stage_resume]
+require("struct killall5_candidate *pending = NULL;" in killall5 and
+        "pending = xzalloc(" not in killall5 and
+        "pending = xrealloc_vector(" not in scan_body and
+        "return realloc(items, bytes);" in KILL and
+        "errno = allocation_error;" in killall5[allocation_report:signal_report] and
+        "free(pending);" in killall5 and "free(omit_pids);" in killall5 and
+        "allocation_error" in killall5 and "signal_error" in killall5 and
+        "resume_error" in killall5 and
+        "goto resume;" in stage_failure_body and
+        "killall5_stage_allocation_error" in KILL5_POLICY and
+        "test_staging_allocation_error_is_preserved" in KILL5_TEST and
         "return 1;" in killall5[combined_error_gate:],
-        "killall5 must restore stopped processes, release staged state and report failures")
+        "killall5 must restore the stopped cohort and release staged state after recoverable allocation failure")
 require("killall5_inventory_is_complete" in KILL5_POLICY and
         "KILLALL5_GENERATION_SIGNAL" in KILL5_POLICY and
         "KILLALL5_GENERATION_SKIP" in KILL5_POLICY and
         "KILLALL5_GENERATION_ERROR" in KILL5_POLICY,
         "killall5 production policy must distinguish complete scans and generation outcomes")
 for token in ("test_incomplete_inventory_never_authorizes_signals",
+              "test_staging_allocation_error_is_preserved",
               "test_vanished_generation_is_skipped",
               "test_reused_pid_generation_is_skipped",
               "test_unexpected_identity_errors_abort_signal_pass",

@@ -44,6 +44,8 @@
 //usage:     "\n	-o PID	Don't signal this PID"
 /* //usage:  "\n	-s SIG	Yet another way of specifying SIG" */
 
+#include <stdlib.h>
+
 #include "libbb.h"
 #include "procps_pidlist_policy.h"
 #include "killall5_scan_policy.h"
@@ -100,6 +102,13 @@ struct killall5_candidate {
     pid_t pid;
     unsigned long start_time;
 };
+
+/* Use recoverable allocation while killall5 has the process cohort stopped. */
+static void *
+killall5_pidlist_realloc(void *items, size_t bytes)
+{
+    return realloc(items, bytes);
+}
 
 struct killall_candidate {
     pid_t pid;
@@ -327,19 +336,20 @@ int kill_main(int argc UNUSED_PARAM, char **argv)
 		pid_t sid;
 		pid_t *omit_pids = NULL;
 		unsigned int omit_count = 0;
-		struct killall5_candidate *pending;
+		struct killall5_candidate *pending = NULL;
+		struct killall5_candidate *grown_pending;
 		procps_status_t *p = NULL;
 		unsigned int pending_count = 0;
 		unsigned int i;
 		int ret = 2; /* compat: exitcode 2 is "no one was signaled" */
-		int scan_error = 0, signal_error = 0, resume_error = 0;
+		int scan_error = 0, allocation_error = 0;
+		int signal_error = 0, resume_error = 0;
 		pid_t error_pid = 0;
 
 		/* Validate the complete -o list before stopping or signalling anyone. */
 		if (parse_killall5_omit_args(argv, &omit_pids, &omit_count) != 0)
 			return EXIT_FAILURE;
-		pending = xzalloc(sizeof(*pending));
-
+		/* Allocate lazily so an empty inventory needs no staging buffer. */
 		sid = getsid(pid);
 		if (signo != SIGSTOP && signo != SIGCONT &&
 		    kill(-1, SIGSTOP) != 0 && errno != ESRCH) {
@@ -357,7 +367,16 @@ int kill_main(int argc UNUSED_PARAM, char **argv)
 			 || killall5_pid_is_omitted((pid_t)p->pid, omit_pids, omit_count)
 			)
 				continue;
-			pending = xrealloc_vector(pending, 2, pending_count);
+			grown_pending = procps_pidlist_vector_grow_with(
+				pending, (size_t)pending_count, sizeof(*pending), 4U,
+				killall5_pidlist_realloc);
+			if (!grown_pending) {
+				allocation_error =
+					killall5_stage_allocation_error(errno);
+				/* Never bypass SIGCONT after allocation failure. */
+				goto resume;
+			}
+			pending = grown_pending;
 			pending[pending_count].pid = (pid_t)p->pid;
 			pending[pending_count].start_time = p->start_time;
 			pending_count++;
@@ -435,6 +454,10 @@ int kill_main(int argc UNUSED_PARAM, char **argv)
 			errno = scan_error;
 			bb_perror_msg("process scan failed");
 		}
+		if (allocation_error != 0) {
+			errno = allocation_error;
+			bb_perror_msg("cannot stage process list");
+		}
 		if (signal_error != 0) {
 			errno = signal_error;
 			bb_perror_msg("can't signal pid %d", (int)error_pid);
@@ -443,7 +466,8 @@ int kill_main(int argc UNUSED_PARAM, char **argv)
 			errno = resume_error;
 			bb_perror_msg("can't resume processes");
 		}
-		if (scan_error != 0 || signal_error != 0 || resume_error != 0)
+		if (scan_error != 0 || allocation_error != 0 ||
+	    signal_error != 0 || resume_error != 0)
 			return 1;
 		errno = 0;
 		return ret;
