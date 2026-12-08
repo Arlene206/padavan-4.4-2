@@ -284,7 +284,7 @@ jobs:
           start_status = function_body(policy, "storage_nfs_start_status(")
           assert "export_status == 0 && command_status == 0" in start_status
 
-                    failure_errno_policy = function_body(policy, "storage_nfs_export_failure_errno(")
+          failure_errno_policy = function_body(policy, "storage_nfs_export_failure_errno(")
           assert "operation_status == 0" in failure_errno_policy
           assert "operation_errno > 0 ? operation_errno : EIO" in failure_errno_policy
 

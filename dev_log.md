@@ -2,7 +2,7 @@
 
 - Public NFS stop/start/reload/restart wrappers released the shared storage lock after failure without preserving operation errno. Lock-release cleanup and diagnostic logging could replace the actual NVRAM, exports, mount-inventory or daemon error returned to RC callers. The start/reload helpers also logged failed exports/daemon commands before restoring errno.
 - Added a tested errno-normalization policy (EIO fallback), snapshots before diagnostics and storage-lock release, and restore-before-return handling for all four public wrappers and inner start/reload helpers. The NFS workflow enforces caller error-capture/log/unlock/restore ordering.
-- No local compiler is available in this connector-only session. Exact-head NFS GNU89/IPv4/IPv6 tests, shell lifecycle regression, Process/USB caller gates and XY-C1 Build/TRX/artifact checks are pending; physical-router L4 remains NOT VERIFIED.
+- Exact NFS run #47958256962 on `954c35bfd51099067c8f4f97dd43e7aa0d3a6e8d` passed the shell syntax/lifecycle, GNU89 IPv4/IPv6 export-policy and service-wait tests, then failed only the source-contract step with an `IndentationError` in the newly inserted Python assertion. This commit corrects that indentation; exact-head rerun is pending. XY-C1 #47956529551 on production source `e90a47a985f7c3e9250cf65115261c5d269c528d` has now completed Build, TRX verification and artifact upload successfully. That L3 result covers the Samba/Optware production tree, not the later NFS source change. No local compiler or physical-router L4 is claimed.
 
 ---
 
@@ -10,7 +10,7 @@
 
 - Refreshed the handoff checkpoint from stale main `547278c` to exact main `068f326cc65c77a9c18fcfccd134c2bf5287447b`. Added the verified ZeroTier, AdGuardHome, Samba and Optware slices and corrected exact-head host CI outcomes.
 - Current-head 068f Actions: USB storage #47956780471, workflow-size #47956780378, storage syntax #47956780852, AI handoff #47956780269, HTTPD #47956780287, MiniUPnP UDP #47956780267, NFQUEUE #47956780409, select #47956780346 and 802.1x #47956780479 all SUCCESS.
-- XY-C1 #47956529551 on production source `e90a47a985f7c3e9250cf65115261c5d269c528d`: host gates passed; Build remains in progress, so TRX/artifact and L3 for the recent Samba/Optware source are not yet verified.
+- XY-C1 #47956529551 on production source `e90a47a985f7c3e9250cf65115261c5d269c528d`: Build XY-C1, TRX verification and artifact upload all completed SUCCESS; L3 is verified for that production tree (Samba/Optware), not for the later NFS source change.
 
 ---
 ## 2026-12-07 — Align storage caller graph with atomic Optware defaults
