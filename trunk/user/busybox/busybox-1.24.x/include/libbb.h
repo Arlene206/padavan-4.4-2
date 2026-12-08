@@ -1679,6 +1679,8 @@ int procps_pid_generation_is_current(unsigned int pid, unsigned long expected_st
 void read_cmdline(char *buf, int size, unsigned pid, const char *comm) FAST_FUNC;
 /* Returns NULL when procfs enumeration fails; a successful empty result
  * is an allocated list containing only the terminating zero PID. */
+/* Match the same comm/argv0 rules used by find_pid_by_name(). */
+int procps_status_matches_name(const procps_status_t *p, const char *procName) FAST_FUNC;
 pid_t *find_pid_by_name(const char* procName) FAST_FUNC;
 pid_t *pidlist_reverse(pid_t *pidList) FAST_FUNC;
 int starts_with_cpu(const char *str) FAST_FUNC;

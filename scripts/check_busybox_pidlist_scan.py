@@ -57,8 +57,13 @@ SSDD_PID_POLICY = (BB / "include/start_stop_daemon_pid_policy.h").read_text()
 SSDD_PID_TEST = (BB / "libbb/tests/start_stop_daemon_pid_policy.c").read_text()
 
 find_pid = body(FIND_PID, "pid_t* FAST_FUNC find_pid_by_name(")
-require("if (errno != 0)" in find_pid and "return NULL;" in find_pid,
+name_matcher = body(FIND_PID, "int FAST_FUNC procps_status_matches_name(")
+require("procps_status_matches_name(p, procName)" in find_pid and
+        "if (errno != 0)" in find_pid and "return NULL;" in find_pid,
         "find_pid_by_name must preserve NULL for an incomplete procfs scan")
+require("comm_match(p, procName)" in name_matcher and
+        "bb_basename(p->argv0)" in name_matcher,
+        "the shared process-name matcher must preserve comm and argv0 matching semantics")
 require("Returns NULL when procfs enumeration fails" in API,
         "the API declaration must document the nullable result")
 
@@ -108,16 +113,19 @@ for token in ("test_incomplete_inventory_never_authorizes_signals",
               "BusyBox killall5 complete-snapshot policy regression: PASS"):
     require(token in KILL5_TEST, f"killall5 C regression must retain {token}")
 
-killall = body(kill_main, "if (killall)")
-scan_pos = killall.index("find_pid_by_name(arg)")
-classify_pos = killall.index("procps_pidlist_result(pidList)", scan_pos)
-error_pos = killall.index("PROCPS_PIDLIST_SCAN_ERROR", classify_pos)
-empty_pos = killall.index("PROCPS_PIDLIST_EMPTY", error_pos)
-iterate_pos = killall.index("for (pl = pidList", empty_pos)
-require(scan_pos < classify_pos < error_pos < empty_pos < iterate_pos,
-        "killall must classify NULL before dereferencing a PID list")
-require('bb_perror_msg("%s: process scan failed", arg)' in killall,
-        "killall must distinguish scan errors from no matching processes")
+killall = body(KILL, "static int killall_by_name(")
+scan_pos = killall.index("while ((proc = procps_scan(")
+name_pos = killall.index("procps_status_matches_name(proc, proc_name)", scan_pos)
+stage_pid = killall.index("pending[pending_count].pid = (pid_t)proc->pid", name_pos)
+stage_time = killall.index("pending[pending_count].start_time = proc->start_time", stage_pid)
+complete_scan = killall.index("if (errno != 0)", stage_time)
+preflight = killall.index("/* Preflight every candidate", complete_scan)
+preflight_generation = killall.index("procps_pid_generation_is_current(", preflight)
+signal_recheck = killall.index("procps_pid_generation_is_current(", preflight_generation + 1)
+first_signal = killall.index("kill(pending[i].pid, signo)", signal_recheck)
+require("PSSCAN_START_TIME" in killall and
+        scan_pos < name_pos < stage_pid < stage_time < complete_scan < preflight < preflight_generation < signal_recheck < first_signal,
+        "killall must fully scan, pin, preflight and immediately revalidate each PID generation before signaling")
 
 pidof = body(PIDOF, "int pidof_main(")
 pidof_scan = pidof.index("find_pid_by_name(*argv)")
@@ -162,6 +170,13 @@ require("test_scan_error_is_not_an_empty_result" in TEST and
         "procps_pidlist_result(empty)" in TEST and
         "procps_pidlist_result(matches)" in TEST,
         "host regression must distinguish error, empty and populated lists")
+require("test_pid_generation_decisions" in TEST and
+        "procps_pid_generation_decide(-1, EAGAIN)" in TEST and
+        "procps_pid_generation_decide(-1, EACCES)" in TEST and
+        "PROCPS_PID_GENERATION_SIGNAL" in POLICY and
+        "PROCPS_PID_GENERATION_SKIP" in POLICY and
+        "PROCPS_PID_GENERATION_ERROR" in POLICY,
+        "host regression must distinguish current, vanished/reused and unreadable PID identities")
 
 push_paths = WORKFLOW.split("  push:", 1)[1].split("  pull_request:", 1)[0]
 pr_paths = WORKFLOW.split("  pull_request:", 1)[1].split("  workflow_dispatch:", 1)[0]

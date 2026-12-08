@@ -38,7 +38,7 @@ execXXX("/proc/self/exe", applet_name, params....)
 and therefore comm field contains "exe".
 */
 
-static int comm_match(procps_status_t *p, const char *procName)
+static int comm_match(const procps_status_t *p, const char *procName)
 {
 	int argv1idx;
 	const char *argv1;
@@ -70,6 +70,16 @@ static int comm_match(procps_status_t *p, const char *procName)
 	return 1;
 }
 
+int FAST_FUNC procps_status_matches_name(const procps_status_t *p,
+                                         const char *procName)
+{
+	if (!p || !procName)
+		return 0;
+	return comm_match(p, procName)
+		|| (p->argv0 && strcmp(bb_basename(p->argv0), procName) == 0);
+}
+
+
 /* This finds the pid of the specified process.
  * Currently, it's implemented by rummaging through
  * the proc filesystem.
@@ -87,10 +97,7 @@ pid_t* FAST_FUNC find_pid_by_name(const char *procName)
 
 	pidList = xzalloc(sizeof(*pidList));
 	while ((p = procps_scan(p, PSSCAN_PID|PSSCAN_COMM|PSSCAN_ARGVN))) {
-		if (comm_match(p, procName)
-		/* or we require argv0 to match (essential for matching reexeced /proc/self/exe)*/
-		 || (p->argv0 && strcmp(bb_basename(p->argv0), procName) == 0)
-		) {
+		if (procps_status_matches_name(p, procName)) {
 			pidList = xrealloc_vector(pidList, 2, i);
 			pidList[i++] = p->pid;
 		}

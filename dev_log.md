@@ -1,3 +1,11 @@
+## 2026-12-08 — Pin BusyBox killall candidates to PID generations
+
+- Base main: `54697f5337a0eb8989bd374da6abc958f62b2cb2`; resulting atomic main commit: THIS COMMIT.
+- `killall` previously obtained a PID-only list from `find_pid_by_name()` and signalled those PIDs without checking that they still represented the original tasks. A process exit and PID reuse between scan and `kill(2)` could therefore target a different task.
+- Added a shared `procps_status_matches_name()` helper preserving the existing comm/argv0 basename rules. `killall_by_name()` now stages matching PID/start_time pairs from a complete procfs scan, preflights every generation before the first signal, and revalidates each pinned generation immediately before signalling. Expected disappearance/reuse races are skipped; unexpected identity errors fail closed; self-only matches preserve success semantics.
+- Extended the shared PID-list policy with a tested generation-decision classifier, added GNU89 test coverage for signal/skip/error errno handling, and extended the procps source contract to enforce the full snapshot/preflight/signal ordering. Existing workflow path filters already include the changed files.
+- L1 source review: PASS. Local L2: NOT RUN (no local checkout/compiler). Exact-head BusyBox/process inventory/fail-closed/AI-docs/XY-C1 Actions: PENDING at commit creation. Parent SHA `54697f5337a0eb8989bd374da6abc958f62b2cb2` has L3 Build/TRX/artifact PASS (#48071809132); this new production-source SHA requires its own L3 run. No L4 router validation.
+
 ## 2026-12-08 — Revalidate start-stop-daemon match predicates before decisions and signals
 
 - Base main: `58dd83a1a765b514b4979de823573080da21270d`; resulting atomic main commit: THIS COMMIT.

@@ -101,6 +101,121 @@ struct killall5_candidate {
     unsigned long start_time;
 };
 
+struct killall_candidate {
+    pid_t pid;
+    unsigned long start_time;
+};
+
+/* Complete the name scan and pin each PID generation before killall signals. */
+static int killall_by_name(const char *proc_name, pid_t self, int signo, int quiet)
+{
+	struct killall_candidate *pending;
+	procps_status_t *proc = NULL;
+	unsigned int pending_count = 0, i, kept;
+	int scan_error = 0, error_count = 0, signaled = 0, matched_self = 0;
+
+	pending = xzalloc(sizeof(*pending));
+	errno = 0;
+	while ((proc = procps_scan(proc, PSSCAN_PID|PSSCAN_COMM|PSSCAN_ARGVN|PSSCAN_START_TIME)) != NULL) {
+		if (!procps_status_matches_name(proc, proc_name))
+			continue;
+		if ((pid_t)proc->pid == self) {
+			matched_self = 1;
+			continue;
+		}
+		pending = xrealloc_vector(pending, 2, pending_count);
+		pending[pending_count].pid = (pid_t)proc->pid;
+		pending[pending_count].start_time = proc->start_time;
+		pending_count++;
+	}
+
+	if (errno != 0)
+		scan_error = errno ? errno : EIO;
+	if (scan_error != 0) {
+		free(pending);
+		errno = scan_error;
+		if (!quiet)
+			bb_perror_msg("%s: process scan failed", proc_name);
+		return 1;
+	}
+	if (pending_count == 0) {
+		free(pending);
+		if (matched_self)
+			return 0;
+		if (!quiet)
+			bb_error_msg("%s: no process killed", proc_name);
+		return 1;
+	}
+
+	/* Preflight every candidate before the first signal. */
+	kept = 0;
+	for (i = 0; i < pending_count; i++) {
+		int status = procps_pid_generation_is_current(
+			(unsigned int)pending[i].pid, pending[i].start_time);
+		enum procps_pid_generation_decision decision =
+			procps_pid_generation_decide(status, errno);
+
+		if (decision == PROCPS_PID_GENERATION_SKIP)
+			continue;
+		if (decision == PROCPS_PID_GENERATION_ERROR) {
+			scan_error = errno ? errno : EIO;
+			if (!quiet)
+				bb_perror_msg("cannot verify pid %d", (int)pending[i].pid);
+			break;
+		}
+		pending[kept++] = pending[i];
+	}
+	if (scan_error != 0) {
+		free(pending);
+		errno = scan_error;
+		return 1;
+	}
+	pending_count = kept;
+	if (pending_count == 0) {
+		free(pending);
+		if (!quiet)
+			bb_error_msg("%s: no process killed", proc_name);
+		return 1;
+	}
+
+	/* Revalidate each pinned generation immediately before its signal. */
+	for (i = 0; i < pending_count; i++) {
+		int status = procps_pid_generation_is_current(
+			(unsigned int)pending[i].pid, pending[i].start_time);
+		enum procps_pid_generation_decision decision =
+			procps_pid_generation_decide(status, errno);
+
+		if (decision == PROCPS_PID_GENERATION_SKIP)
+			continue;
+		if (decision == PROCPS_PID_GENERATION_ERROR) {
+			int saved_error = errno ? errno : EIO;
+			error_count++;
+			if (!quiet) {
+				errno = saved_error;
+				bb_perror_msg("cannot verify pid %d", (int)pending[i].pid);
+			}
+			break;
+		}
+		if (kill(pending[i].pid, signo) == 0) {
+			signaled = 1;
+		} else if (errno != ESRCH) {
+			int saved_error = errno ? errno : EIO;
+			error_count++;
+			if (!quiet) {
+				errno = saved_error;
+				bb_perror_msg("can't kill pid %d", (int)pending[i].pid);
+			}
+		}
+	}
+	free(pending);
+	if (error_count == 0 && !signaled) {
+		error_count = 1;
+		if (!quiet)
+			bb_error_msg("%s: no process killed", proc_name);
+	}
+	return error_count;
+}
+
 
 /* Note: kill_main is directly called from shell in order to implement
  * kill built-in. Shell substitutes job ids with process groups first.
@@ -310,33 +425,7 @@ int kill_main(int argc UNUSED_PARAM, char **argv)
 	if (killall) {
 		/* Looks like they want to do a killall.  Do that */
 		do {
-			pid_t* pidList;
-			enum procps_pidlist_result result;
-
-			pidList = find_pid_by_name(arg);
-			result = procps_pidlist_result(pidList);
-			if (result == PROCPS_PIDLIST_SCAN_ERROR) {
-				errors++;
-				if (!quiet)
-					bb_perror_msg("%s: process scan failed", arg);
-			} else if (result == PROCPS_PIDLIST_EMPTY) {
-				errors++;
-				if (!quiet)
-					bb_error_msg("%s: no process killed", arg);
-			} else {
-				pid_t *pl;
-
-				for (pl = pidList; *pl; pl++) {
-					if (*pl == pid)
-						continue;
-					if (kill(*pl, signo) == 0)
-						continue;
-					errors++;
-					if (!quiet)
-						bb_perror_msg("can't kill pid %d", (int)*pl);
-				}
-			}
-			free(pidList);
+			errors += killall_by_name(arg, pid, signo, quiet);
 			arg = *++argv;
 		} while (arg);
 		return errors;

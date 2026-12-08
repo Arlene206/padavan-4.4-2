@@ -2,17 +2,18 @@
 
 ## Current repository state
 
-- Main at the start of this source slice: `58dd83a1a765b514b4979de823573080da21270d`. BusyBox generic PID-file policy compilation/runtime on `002f8f1` passed; the subsequent checker-only correction `58dd83a` moved `wrote_pidfile` validation to the implementation source and normalized the multiline inode-cleanup assertion. Exact-head BusyBox regression #48071190251 on `58dd83a1a765b514b4979de823573080da21270d` was in progress at the last poll; inspect its final test and checker steps.
-- Generic BusyBox PID-file production hardening is committed: safe open flags and target validation, path/inode check before truncation, bounded complete writes, inode-aware cleanup, and policy regression coverage. The earlier failed test compile on `c9f24b2` was fixed by `002f8f1`; the stale checker assertion from `002f8f1` was fixed by `58dd83a`.
-- The older XY-C1 run #48070752942 on `c9f24b2` remained in progress during dependency/build setup; check it separately, and do not use a run from one SHA as L3 evidence for another SHA. No new Build/TRX/artifact or hardware result has been confirmed in this slice.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it. No physical-router L4 validation is claimed.
+- Main at the start of this slice: `54697f5337a0eb8989bd374da6abc958f62b2cb2`. The preceding BusyBox start-stop-daemon full-match revalidation commit is validated: BusyBox procps regression #48071809306 PASS; process inventory #48071809080 PASS; AI handoff docs #48071809192 PASS; NVRAM #48071809290 PASS; USB hotplug #48071809253 PASS; HTTPD #48071809177 PASS; 802.1x #48071809169 PASS; MiniUPnP UDP/NFQUEUE/select checks #48071809167/#48071809120/#48071809078 PASS.
+- XY-C1 Firmware Validation #48071809132 on this exact SHA completed successfully: Build XY-C1 PASS, TRX output verification PASS, artifact upload PASS. Artifact `XY-C1-firmware-54697f5337a0eb8989bd374da6abc958f62b2cb2` (ID `16172677963`, 12,965,425 bytes) is available. This validates L3 for `54697f5337a0eb8989bd374da6abc958f62b2cb2` only; no physical router L4 evidence.
+- The previous BusyBox change `fix(busybox): revalidate start-stop-daemon match filters` re-evaluates `-x/-n/-u` predicates for both start decision and stop preflight/immediate signal boundary. Its exact-head regression passed.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; never modify it. Development remains main-only.
+- The current killall PID-generation slice is recorded as THIS COMMIT. It stages the full matching-name snapshot with PID/start_time, completes the scan before signal side effects, preflights all generations, then revalidates each candidate immediately before signaling. Host C regression/checker and exact-head Actions are pending at commit creation; no local checkout/compiler is available, so local L2 was not run. The already-passed L3 on the parent does not automatically transfer to this production-source commit; its own XY-C1 run must pass Build/TRX/artifact.
 
-## Active task — revalidate start-stop-daemon's full match predicates
+## Active task — fail closed against PID reuse in BusyBox killall
 
-- Source audit found `start-stop-daemon` pinned PID/start_time and rechecked generation, but cached process predicates (`-x` executable, `-n` comm/name and `-u` owner) were not re-read when `--start` decided that a daemon already existed or immediately before `--stop` signalled it. Those attributes can change while PID/start_time stays the same; stale results could suppress a valid start or signal a task that no longer matches.
-- Extracted `pid_matches_options()` and `check_candidate()`; the latter reevaluates all requested per-PID metadata predicates and then validates the original pinned start_time. It is used for the existing-process `--start` decision, the full stop preflight, and the immediate pre-signal check.
-- Added match/no-match/hard-error errno classification tests and extended the BusyBox source contract to pin filter order, metadata error propagation and the revalidation points. Existing workflow already covers this source, policy header, test and checker.
-- L1 source review complete. Local L2 compile was NOT RUN (no local checkout/toolchain). Exact-head BusyBox GNU89/ASan/UBSan, Process inventory, fail-closed umbrella, AI docs and XY-C1 Actions are pending for THIS COMMIT; no L3/L4 claim.
+- `killall` previously called `find_pid_by_name()` to get a PID-only array and then signalled each PID directly. A task could exit and that PID be reused between enumeration and `kill(2)`, allowing the wrong process generation to be signalled.
+- The new `killall_by_name()` uses the same comm/argv0 matching semantics as `find_pid_by_name()`, but scans `PSSCAN_PID|PSSCAN_COMM|PSSCAN_ARGVN|PSSCAN_START_TIME` into a private candidate array. It refuses to act on an incomplete procfs scan, preflights every pinned PID generation before the first signal, and checks the generation again immediately before each `kill(2)`.
+- Vanished/reused candidates are skipped; unexpected identity metadata errors fail closed. Self-only matches retain the prior success behavior. Added a reusable process-name matcher, a shared generation-decision policy, GNU89 unit coverage for signal/skip/error outcomes, and source-contract checks. The existing BusyBox procps regression workflow already covers these paths symmetrically on push and pull_request.
+- L1 source review is complete. Local L2 compilation was NOT RUN (no local checkout/toolchain). Exact-head BusyBox regression, process inventory, fail-closed umbrella, AI handoff docs and XY-C1 validation are pending for THIS COMMIT. No new L3/L4 claim.
 
 
 
@@ -270,9 +271,10 @@ The process scanner audit has since advanced through Redsocks and into Adbyby. T
 
 ## Exact first action for the next GPT
 
-1. Inspect exact-head Actions on the new main SHA (THIS COMMIT): BusyBox procps-stat regression, Process lifecycle inventory, process fail-closed umbrella, AI handoff docs and XY-C1. Confirm the updated start-stop-daemon source contract and GNU89/ASan/UBSan PID policy regression pass; investigate any failure from its exact step log.
-2. Poll BusyBox run #48071190251 for parent `58dd83a1a765b514b4979de823573080da21270d` and older XY-C1 #48070752942 for `c9f24b2` separately. L3 requires Build, TRX verification and artifact upload on one and the same production-source SHA.
-3. After this slice validates, continue the next unreviewed BusyBox/add-on process lifecycle item from the current whole-source inventory. Keep the backup branch frozen and make no physical-router L4 claim.
+1. Inspect exact-head Actions for THIS COMMIT: BusyBox procps-stat regression (including GNU89/ASan/UBSan tests and source checker), Process lifecycle inventory, process fail-closed umbrella, AI docs, NVRAM and XY-C1. Match `head_sha` exactly; on failures inspect the corresponding step log and correct the real defect.
+2. The parent SHA `54697f5337a0eb8989bd374da6abc958f62b2cb2` has L3 verified by XY-C1 run #48071809132 (Build, TRX check and firmware artifact upload all PASS). Check the new commit's own XY-C1 run independently before transferring L3 status.
+3. After host checks pass, continue the remaining process-control review: assess whether `killall` should also revalidate the process-name predicate at signal time (an extant process may exec without changing PID/start_time). Treat that as a separate concrete race and add a deterministic test before changing code.
+4. Keep the backup branch frozen. No physical-router L4 validation is evidenced.
 
 ## Mandatory handoff checkpoint
 

@@ -1,4 +1,5 @@
 #include <assert.h>
+#include <errno.h>
 #include <stdio.h>
 
 #include "procps_pidlist_policy.h"
@@ -14,10 +15,34 @@ test_scan_error_is_not_an_empty_result(void)
 	assert(procps_pidlist_result(matches) == PROCPS_PIDLIST_FOUND);
 }
 
+static void
+test_pid_generation_decisions(void)
+{
+	errno = EIO;
+	assert(procps_pid_generation_decide(1, 0) == PROCPS_PID_GENERATION_SIGNAL);
+	assert(errno == 0);
+
+	errno = EIO;
+	assert(procps_pid_generation_decide(0, 0) == PROCPS_PID_GENERATION_SKIP);
+	assert(errno == 0);
+
+	assert(procps_pid_generation_decide(-1, EAGAIN) == PROCPS_PID_GENERATION_SKIP);
+	assert(errno == 0);
+	assert(procps_pid_generation_decide(-1, ENOENT) == PROCPS_PID_GENERATION_SKIP);
+	assert(procps_pid_generation_decide(-1, ESRCH) == PROCPS_PID_GENERATION_SKIP);
+
+	assert(procps_pid_generation_decide(-1, EACCES) == PROCPS_PID_GENERATION_ERROR);
+	assert(errno == EACCES);
+	assert(procps_pid_generation_decide(-1, 0) == PROCPS_PID_GENERATION_ERROR);
+	assert(errno == EIO);
+}
+
+
 int
 main(void)
 {
 	test_scan_error_is_not_an_empty_result();
-	puts("BusyBox find_pid_by_name nullable result regression: PASS");
+	test_pid_generation_decisions();
+	puts("BusyBox nullable PID-list and generation-fence regression: PASS");
 	return 0;
 }
