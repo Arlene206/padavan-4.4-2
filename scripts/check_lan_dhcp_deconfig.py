@@ -148,13 +148,14 @@ assert "route_status_idempotent_delete(" in cleanup[route_delete:static_restore]
 
 # Verify LAN DHCP option-33/121/249 routes are validated and reconciled as one tuple.
 bound = c_function_body(lan, "udhcpc_lan_bound(char *lan_ifname, int is_renew)")
+bound_compact = compact(bound)
 assert 'value = getenv("routes");' in bound
 assert 'value = getenv("staticroutes");' in bound
 assert 'value = getenv("msstaticroutes");' in bound
 assert '"-O33"' in c_function_body(lan, "start_udhcpc_lan(char *lan_ifname)")
-assert "dhcp_lease_legacy_route_list_is_valid(lease_routes, 128U, 1)" in bound
-assert "dhcp_lease_classless_route_list_is_valid(lease_routes_rfc, 128U, 1)" in bound
-assert "dhcp_lease_classless_route_list_is_valid(lease_routes_ms, 128U, 1)" in bound
+assert "dhcp_lease_legacy_route_list_is_valid(lease_routes,128U,1)" in bound_compact
+assert "dhcp_lease_classless_route_list_is_valid(lease_routes_rfc,128U,1)" in bound_compact
+assert "dhcp_lease_classless_route_list_is_valid(lease_routes_ms,128U,1)" in bound_compact
 assert 'lease_state[7].name = "lanv_routes";' in bound
 assert 'lease_state[8].name = "lanv_routes_rfc";' in bound
 assert 'lease_state[9].name = "lanv_routes_ms";' in bound
