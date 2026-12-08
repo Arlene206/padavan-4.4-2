@@ -2,12 +2,23 @@
 
 ## Current repository state
 
-- Live `main` before the current p910nd PID cleanup slice: `6afe051aef8a010a39de8c457acee90adb32c1ea`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-- Current main `6afe051aef8a010a39de8c457acee90adb32c1ea` binds the private BusyBox `start-stop-daemon` PID writer's failure cleanup to its recorded `st_dev/st_ino`; exact-head BusyBox workflow `#48170222592` PASS.
-- Exact-head process inventory `#48170222244`, HTTPD security `#48170223711`, AI handoff docs `#48170222449`, MiniUPnP UDP `#48170221944`, and NVRAM transaction boundary `#48170222073` PASS.
-- XY-C1 firmware workflow `#48170222398` was still building on `6afe051aef8a010a39de8c457acee90adb32c1ea` at last poll (46/53 steps, Build XY-C1 in progress; TRX verification/artifact upload pending). All preceding host checks passed. No L3 claim until same-SHA Build, TRX verification and artifact upload pass.
-- p910nd already opened its PID file with O_NOFOLLOW and rejected symlinks/hardlinks, but later error/termination paths used raw `unlink(pidfilename)`. A replacement path could therefore be deleted by a later cleanup branch. The current slice captures the opened inode, forwards it through the publish cleanup callback, and identity-checks all teardown paths.
+- Live `main` before the current p910nd regression-contract follow-up: `52f9145ae431a5f5e05db5001bf33b8f93118847`. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains unchanged at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+- Current main `52f9145ae431a5f5e05db5001bf33b8f93118847` added inode-bound p910nd PID-file cleanup: all server teardown uses the exact device/inode recorded by the validated open, and replacement paths are preserved.
+- Exact-head p910nd workflow `#48172458338` FAILED in the GNU89/ASan/UBSan compile step before the source checker ran. Compiler diagnostics found an unused `opened_status` local accidentally inserted into the lock-file symlink test and a missing declaration in the PID-file symlink test; the checker also retained one old two-argument open signature.
+- This correction moves the local into the correct PID-file test and updates the checker to the new three-argument open API. No production source changes.
+- On parent `52f9145ae431a5f5e05db5001bf33b8f93118847`, XY-C1 firmware workflow `#48172458545` was running after checkout/cache setup; Build, TRX verification and artifact upload remain pending. Process inventory `#48172458378` and the broader lifecycle regression `#48172458327` were also in progress.
 - Physical-router L4 remains NOT VERIFIED.
+
+## Active task — Finish p910nd PID-file inode cleanup validation
+
+- Parent main: `52f9145ae431a5f5e05db5001bf33b8f93118847`; production behavior is in `p910nd.c` and `p910nd_pidfile_policy.h`; this follow-up corrects the regression test declaration and checker call signature.
+- The lifecycle contract is: capture `st_dev/st_ino` at open; verify pathname identity before truncation; pass identity to failure cleanup; recheck after successful publication; and use `p910nd_pidfile_unlink_if_same()` for every server teardown.
+- Next: rerun exact-head p910nd tests/source contract; inspect XY-C1 and process-inventory results. Do not claim PASS until compile/test/checker completes.
+
+## Verification boundary
+
+- Parent `52f9145ae431a5f5e05db5001bf33b8f93118847`: p910nd run `#48172458338` failed at compile due to test-source declaration errors; the static checker did not run. This correction requires a fresh exact-head run.
+- XY-C1 `#48172458545` pending at last poll; no L3/L4 claim. Physical-router L4 remains NOT VERIFIED.
 
 ## Active task — Retire only the PID inode published by p910nd
 

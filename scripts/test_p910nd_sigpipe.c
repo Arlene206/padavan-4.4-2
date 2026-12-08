@@ -113,7 +113,6 @@ test_lock_open_rejects_symbolic_links(void)
 	char link_path[] = "/tmp/p910nd-lock-link.XXXXXX";
 	struct stat status;
 	int target_fd, link_fd;
-	struct stat opened_status;
 
 	target_fd = mkstemp(target);
 	assert(target_fd >= 0);
@@ -556,6 +555,7 @@ test_pidfile_open_rejects_symlink_without_truncating_target(void)
 	char link_path[] = "/tmp/p910nd-pid-link.XXXXXX";
 	char contents[8] = {0};
 	int target_fd, link_fd;
+	struct stat opened_status;
 
 	target_fd = mkstemp(target);
 	assert(target_fd >= 0);

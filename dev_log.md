@@ -1,3 +1,11 @@
+## 2026-12-08 — Correct p910nd PID regression declarations and source contract
+
+- Parent main: 52f9145ae431a5f5e05db5001bf33b8f93118847. Exact-head p910nd run #48172458338 stopped in the GNU89 -Werror compile step: `opened_status` was accidentally inserted in the lock-file symlink test, leaving it unused there and undeclared in the PID-file symlink test.
+- The source checker still expected the former two-argument `p910nd_open_pidfile`; production now supplies the opened `struct stat` identity as a third argument.
+- Moved the variable into the correct test, updated the checker API expectation, and added the replacement-inode tests to its required marker list. No production behavior changed.
+
+---
+
 ## 2026-12-08 — Bind p910nd PID cleanup to the published inode
 
 - Parent main: 6afe051aef8a010a39de8c457acee90adb32c1ea. p910nd's PID file was opened with O_NOFOLLOW, validated as a regular private single-link file, then truncated. But the fdopen/publish and later address/listener/accept failure branches removed the PID pathname with raw `unlink(pidfilename)`. If the path was replaced after publication, one of those branches could delete a different inode.

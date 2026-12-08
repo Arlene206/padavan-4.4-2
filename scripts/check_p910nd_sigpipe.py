@@ -223,6 +223,8 @@ for marker in (
     "test_pidfile_close_failure_unlinks_marker",
     "test_pidfile_write_error_remains_primary_when_close_also_fails",
     "test_pidfile_invalid_arguments_fail_before_consuming_stream",
+    "test_pidfile_unlink_never_removes_a_replacement_inode",
+    "test_pidfile_unlink_is_idempotent_for_the_owned_inode",
 ):
     assert marker in pid_tests
 
@@ -329,7 +331,7 @@ server_start = SOURCE.index("void server(")
 server_end = SOURCE.index("int is_standalone(", server_start)
 server_lifecycle = compact(SOURCE[server_start:server_end])
 lock_acquire = "if (get_lock(lpnumber) == 0) exit(1);"
-pidfile_open = "pidfd = p910nd_open_pidfile(pidfilename, geteuid())"
+pidfile_open = "pidfd = p910nd_open_pidfile(pidfilename, geteuid(), &pidfile_status)"
 pidfile_stream = 'f = fdopen(pidfd, "w")'
 assert lock_acquire in server_lifecycle
 assert pidfile_open in server_lifecycle
