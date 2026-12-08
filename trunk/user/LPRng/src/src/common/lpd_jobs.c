@@ -571,23 +571,14 @@ int Do_queue_jobs( char *name, int subserver )
 	}
 
 	/*
-	This code is very tricky,  and may cause some headaches
-	First, you want to make sure that you have an active process
-	to do the unspooling.  If you CAN lock the lock file, then you
-	are the active process.  If you CANNOT lock the lock file
-	then some other process is the active process.
+	Acquire the advisory lock before becoming the queue worker.  Only
+	contention errors indicate another worker owns it; operational lock
+	errors are fatal and must not be treated as evidence of a live PID.
 
-	If some other process is the active process then you want to
-	make sure that you signal it.  When the process is exiting
-	then it will first truncate lock file and then close it.
-	We make the brutal assumption that from the time that the
-	process truncates the log file until it exits will be less than
-	the time taken for this process to read the file and send a signal.
-	We help a bit by having the exiting process sleep 2 seconds -
-	i.e. - we make sure that it will take a fairish time.
-
-	This makes sure that processes that read the PID before it is
-	truncated will send the signal to an existing processes.
+	The owner record carries both PID and Linux start_time.  A waiter may
+	send SIGUSR1 only after process_pidfile_signal() verifies that exact
+	process generation.  Legacy PID-only, malformed, stale, or unreadable
+	records are not signal authority: wait for the lock to become available.
 	*/
 
 	while( Do_lock( lock_fd, 0 ) < 0 ){
