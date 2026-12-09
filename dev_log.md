@@ -1,3 +1,11 @@
+## 2026-12-09 — Repair lease staging source checker and text regression build
+
+- Exact SHA `bd15f89107e44bdc906f3a510d392bf0cf83b743` exposed two test infrastructure failures. The config-stability lease checker compared a line-wrapped active-path call as a single-line literal and retained an obsolete pre-staging `lease_file_rewrite_entry(eport, ...)` assertion; normalized the extracted functions and removed duplicate/stale assertions. The independent text-policy compile also found an unused `description_length` local in the Tomato parser and two accidentally double-escaped NUL character constants (`'\\0'`) in C tests; removed the unused local and restored proper `'\0'` constants.
+- The new C lease-policy test itself passed under GNU89 ASan/UBSan on `bd15f891...`. Exact-SHA rerun for both previously failing workflows pending.
+- Parent main: `0421570578f2b6c9c73d6b6a940ad3a516c40501`.
+
+---
+
 ## 2026-12-09 — Cover CR and LF description injection independently
 
 - Corrected the serialization regression inputs so one test exercises an embedded LF and the other an embedded CR. Both are rejected by the legacy record-format guard; previously the second fixture had inherited the LF spelling during test-string normalization.

@@ -164,7 +164,7 @@ miniupnpd_tomato_lease_record_parse(char *line, size_t line_length,
                                     unsigned int *timestamp)
 {
 	char *protocol_field, *address_field, *description_field;
-	size_t field_length, protocol_length, address_length, description_length;
+	size_t field_length, protocol_length, address_length;
 	size_t offset, field_start;
 	unsigned int external_value, internal_value, timestamp_value;
 
@@ -230,7 +230,6 @@ miniupnpd_tomato_lease_record_parse(char *line, size_t line_length,
 		offset++;
 	if (offset >= line_length)
 		return -1;
-	description_length = offset - (size_t)(description_field - line);
 	line[offset] = '\0';
 	offset++;
 

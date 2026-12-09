@@ -317,7 +317,7 @@ test_tomato_lease_record_parser_rejects_malformed_fields(void)
 		line, strlen(line), protocol, sizeof(protocol), &external_port,
 		address, sizeof(address), &internal_port, &description, &timestamp);
 	assert(result == 0);
-	assert(description != NULL && description[0] == '\\0');
+	assert(description != NULL && description[0] == '\0');
 	assert(timestamp == 90000U);
 
 	strcpy(line, "tcp 65536 192.168.1.4 5678 [router] 90000");
@@ -391,7 +391,7 @@ test_tomato_lease_description_serialization(void)
 	strcpy(description, "valid text");
 	assert(miniupnpd_tomato_lease_description_is_serializable(
 		description, sizeof(description)));
-	description[0] = '\\0';
+	description[0] = '\0';
 	assert(miniupnpd_tomato_lease_description_is_serializable(
 		description, sizeof(description)));
 	strcpy(description, "bad]field");
