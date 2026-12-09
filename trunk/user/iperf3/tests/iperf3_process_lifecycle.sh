@@ -16,7 +16,7 @@ IPERF3_TEST_LOGS="$TMP_DIR/logger.log"
 export IPERF3_TEST_LOGS
 
 write_stat() {
-    printf '%s (%s) S 0 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 %s\n' \
+    printf '%s (%s) S 0 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 %s\n' \
         "$1" "$2" "${3:-100}" > "$PROC_ROOT/$1/stat"
 }
 write_stat 1 init
@@ -58,7 +58,7 @@ case "$*" in
     *"launcher returned success but no server process appeared"*)
         if [ "${IPERF3_TEST_LATE_PID:-0}" = 1 ]; then
             mkdir -p "$IPERF3_PROC_ROOT/398"
-            printf '%s (%s) S 0 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 %s\n' \
+            printf '%s (%s) S 0 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 %s\n' \
                 398 iperf3 39800 > "$IPERF3_PROC_ROOT/398/stat"
             ln -s "$IPERF3_BIN" "$IPERF3_PROC_ROOT/398/exe"
             printf '%s\000-s\000' "$IPERF3_BIN" > "$IPERF3_PROC_ROOT/398/cmdline"
