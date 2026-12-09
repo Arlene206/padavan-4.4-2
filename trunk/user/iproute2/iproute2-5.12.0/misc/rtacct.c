@@ -23,6 +23,8 @@
 #include <sys/un.h>
 #include <sys/poll.h>
 #include <sys/wait.h>
+
+#include "../lib/iproute2_waitpid_policy.h"
 #include <sys/stat.h>
 #include <sys/mman.h>
 #include <signal.h>
@@ -399,8 +401,7 @@ static void server_loop(int fd)
 				}
 			}
 		}
-		while (children && waitpid(-1, &status, WNOHANG) > 0)
-			children--;
+		(void)iproute2_reap_children(&children, waitpid);
 	}
 }
 

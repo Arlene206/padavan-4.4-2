@@ -8,6 +8,9 @@ on:
       - "trunk/user/iproute2/iproute2-5.12.0/lib/exec.c"
       - "trunk/user/iproute2/iproute2-5.12.0/lib/iproute2_waitpid_policy.h"
       - "trunk/user/iproute2/iproute2-5.12.0/lib/tests/waitpid_retry_policy.c"
+      - "trunk/user/iproute2/iproute2-5.12.0/misc/ifstat.c"
+      - "trunk/user/iproute2/iproute2-5.12.0/misc/nstat.c"
+      - "trunk/user/iproute2/iproute2-5.12.0/misc/rtacct.c"
 
 permissions:
   contents: read
@@ -23,7 +26,7 @@ jobs:
             -fno-omit-frame-pointer \
             trunk/user/iproute2/iproute2-5.12.0/lib/tests/waitpid_retry_policy.c \
             -o /tmp/iproute2-waitpid-policy
-      - name: Exercise interrupted exact-child waits
+      - name: Exercise interrupted exact-child and any-child waits
         env:
           ASAN_OPTIONS: detect_leaks=1:abort_on_error=1
           UBSAN_OPTIONS: halt_on_error=1
@@ -37,18 +40,29 @@ jobs:
           source = (root / "exec.c").read_text()
           helper = (root / "iproute2_waitpid_policy.h").read_text()
           tests = (root / "tests/waitpid_retry_policy.c").read_text()
+          misc = Path("trunk/user/iproute2/iproute2-5.12.0/misc")
+          for name in ("ifstat.c", "nstat.c", "rtacct.c"):
+              misc_source = (misc / name).read_text()
+              assert '#include "../lib/iproute2_waitpid_policy.h"' in misc_source
+              assert "(void)iproute2_reap_children(&children, waitpid)" in misc_source
+              assert "while (children && waitpid(-1, &status, WNOHANG) > 0)" not in misc_source
 
           assert '#include "iproute2_waitpid_policy.h"' in source
           assert "iproute2_wait_for_child(pid, &status, waitpid)" in source
           assert "waitpid(pid, &status, 0)" not in source
           assert "while (waited < 0 && errno == EINTR)" in helper
           assert "if (waited != child_pid)" in helper
+          assert "iproute2_reap_children" in helper
           for marker in (
               "test_wait_retries_repeated_eintr_for_exact_child",
               "test_wait_preserves_terminal_error_after_eintr",
               "test_unexpected_nonblocking_results_are_rejected",
               "test_invalid_wait_arguments_are_rejected",
+              "test_reaper_retries_eintr_and_decrements_each_child",
+              "test_reaper_echild_reconciles_stale_child_count",
+              "test_reaper_preserves_non_echild_error_and_count",
+              "test_reaper_zero_children_does_not_wait",
           ):
               assert marker in tests
-          print("iproute2 cmd_exec exact-child EINTR handling: PASS")
+          print("iproute2 exact-child and server child-reaper EINTR handling: PASS")
           PY
