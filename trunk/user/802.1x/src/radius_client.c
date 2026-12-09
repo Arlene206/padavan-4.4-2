@@ -157,7 +157,9 @@ static void Radius_client_timer(void *eloop_ctx, void *timeout_ctx)
 			tmp = entry;
 			entry = entry->next;
 			Radius_client_msg_free(tmp);
-			rtapd->radius->num_msgs--;
+			rtapd->radius->num_msgs =
+				radius_client_pending_count_after_remove(
+					rtapd->radius->num_msgs);
 			continue;
 		}
 

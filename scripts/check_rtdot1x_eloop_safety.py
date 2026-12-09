@@ -324,6 +324,8 @@ assert list_add.index("eloop_register_timeout(") < list_add.index("Radius_client
 assert list_add.index("Radius_client_msg_free(entry)") < list_add.index("rtapd->radius->msgs = entry")
 timer_callback = body(RADIUS_CLIENT, "static void Radius_client_timer(")
 assert "RADIUS_CLIENT_RETRY_SCHEDULE_FLUSH_PENDING" in timer_callback
+assert "radius_client_pending_count_after_remove(" in timer_callback
+assert "rtapd->radius->num_msgs--" not in timer_callback
 assert timer_callback.index("eloop_register_timeout(first - now") < timer_callback.index("Radius_client_flush(rtapd)")
 flush_position = timer_callback.index("Radius_client_flush(rtapd)")
 assert timer_callback.index("eloop_register_timeout(first - now") < flush_position

@@ -1,3 +1,10 @@
+## 2026-12-09 — Saturate RADIUS queue count when timed-out requests are removed
+
+- The retransmission timeout path still decremented `radius->num_msgs` directly after unlinking an expired request, unlike response handling and identifier-reuse cleanup, which use the saturating `radius_client_pending_count_after_remove()` helper. If the counter had already become inconsistent at zero, this final removal underflowed the unsigned count and could leave subsequent queue-limit accounting believing that an effectively empty queue contained an enormous number of requests.
+- Replaced the direct decrement with the shared saturating helper and added a source contract ensuring the timeout-removal path cannot regress to raw unsigned decrement. Existing GNU89/ASan/UBSan policy regression already covers zero, one, and positive queue counts.
+
+---
+
 ## 2026-12-09 — Restore RADIUS primary failback timer after configuration reload
 
 - \`Radius_client_clear()\` cancels \`Radius_retry_primary_timer\` but retains the allocated \`radius_client_data\`. In \`MULTIPLE_RADIUS\`, \`Radius_client_init()\` treated a reused allocation as a reason not to schedule the timer (\`bReInit\`), so every reload silently disabled periodic failback to the primary RADIUS server.
