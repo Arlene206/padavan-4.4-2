@@ -10,7 +10,7 @@
 
 - `ProcessIncomingPCPPacket()` read the PCP response bit at byte 1 even when the received datagram contained only one byte. The fixed receive buffer was zero-filled, but the parser still interpreted a byte that was not part of the datagram. Separately, `parsePCPOption()` stored the 16-bit option payload length plus its 4-byte header in `unsigned short`; values near 65535 wrapped to tiny totals and could make bytes inside an invalid option be parsed again as new options.
 - Added a received-length guard for the response bit and an overflow-checked `unsigned int` option total-length calculation. GNU89 ASan/UBSan regressions cover short headers, 16-bit addition boundaries and overflow; source/trigger checks verify production use.
-- Parent main: `0c83ef69f6de83e5a3e9fbc8c48581a0724bfbca`. Exact-SHA PCP, UDP receive and firmware validations are pending.
+- Commit `19590b4ce658254537feea448f5d195e42bcc75d`: PCP GNU89/ASan/UBSan regression and production/path contract passed in MiniUPnP UDP run #48286893776; MiniUPnP select #48286893615, NFQUEUE #48286893798, HTTPD #48286893582, 802.1x #48286893768, process inventory #48286893876, workflow-size guard #48286893583 and handoff contract #48286893602 also passed. XY-C1 #48286894147 was still at Build XY-C1 (TRX/artifact pending); NVRAM #48286893557 was cancelled during the raw ioctl/kernel API audit, after its preceding regression checks passed.
 
 ---
 
