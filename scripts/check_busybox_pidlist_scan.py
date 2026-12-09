@@ -129,6 +129,8 @@ SSDD_EXEC_POLICY = (BB / "include/start_stop_daemon_exec_policy.h").read_text()
 SSDD_EXEC_TEST = (BB / "libbb/tests/start_stop_daemon_exec_path_policy.c").read_text()
 SSDD_NAME_POLICY = (BB / "include/start_stop_daemon_name_policy.h").read_text()
 SSDD_NAME_TEST = (BB / "libbb/tests/start_stop_daemon_name_policy.c").read_text()
+SSDD_USER_POLICY = (BB / "include/start_stop_daemon_user_policy.h").read_text()
+SSDD_USER_TEST = (BB / "libbb/tests/start_stop_daemon_user_policy.c").read_text()
 
 find_pid = body(FIND_PID, "pid_t* FAST_FUNC find_pid_by_name(")
 name_matcher = body(FIND_PID, "int FAST_FUNC procps_status_matches_name(")
@@ -1410,6 +1412,30 @@ for token in ("test_stable_expected_process_name_matches",
               "test_invalid_snapshot_arguments_are_rejected"):
     require(token in SSDD_NAME_TEST,
             f"start-stop-daemon process-name regression must retain {token}")
+
+user_matcher = body(START_STOP_DAEMON, "static int pid_is_user(pid_t pid)")
+first_user_stat = user_matcher.index("stat(buf, &sb)")
+verified_user_stat = user_matcher.index("stat(buf, &verified_sb)", first_user_stat + 1)
+user_snapshot_call = user_matcher.index("start_stop_daemon_user_snapshot_result(", verified_user_stat)
+require(first_user_stat < verified_user_stat < user_snapshot_call and
+        user_matcher.count("stat(buf, &") == 2 and
+        "start_stop_daemon_pid_metadata_result(error)" in user_matcher and
+        "errno = error;" in user_matcher,
+        "start-stop-daemon --user must double-read procfs ownership and preserve disappearance/hard-error classification")
+require("if (first_uid != verified_uid)" in SSDD_USER_POLICY and
+        "errno = EAGAIN;" in SSDD_USER_POLICY and
+        "verified_uid == expected_uid" in SSDD_USER_POLICY,
+        "start-stop-daemon --user snapshot policy must reject credential changes")
+for token in ("test_stable_expected_user_matches",
+              "test_stable_other_user_does_not_match",
+              "test_credential_change_between_reads_is_unknown"):
+    require(token in SSDD_USER_TEST,
+            f"start-stop-daemon user-credential regression must retain {token}")
+require('#include "start_stop_daemon_user_policy.h"' in START_STOP_DAEMON and
+        "include/start_stop_daemon_user_policy.h" in WORKFLOW and
+        "libbb/tests/start_stop_daemon_user_policy.c" in WORKFLOW and
+        "start-stop-daemon stable user-credential fencing" in WORKFLOW,
+        "start-stop-daemon user-credential regression must run in the BusyBox workflow")
 
 
 

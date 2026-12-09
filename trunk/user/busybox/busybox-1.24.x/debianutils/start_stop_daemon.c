@@ -130,6 +130,7 @@ Misc options:
 #include "start_stop_daemon_pid_policy.h"
 #include "start_stop_daemon_exec_policy.h"
 #include "start_stop_daemon_name_policy.h"
+#include "start_stop_daemon_user_policy.h"
 #include "start_stop_daemon_readdir_policy.h"
 #include "pidfile_policy.h"
 
@@ -394,7 +395,7 @@ static int pid_is_name(pid_t pid)
 
 static int pid_is_user(pid_t pid)
 {
-	struct stat sb;
+	struct stat sb, verified_sb;
 	char buf[sizeof("/proc/") + sizeof(int)*3];
 	int error;
 
@@ -408,8 +409,18 @@ static int pid_is_user(pid_t pid)
 		errno = error;
 		return -1;
 	}
-	errno = 0;
-	return (sb.st_uid == (uid_t)user_id) ? 1 : 0;
+	/* Effective UID can change without changing PID start_time. */
+	if (stat(buf, &verified_sb) != 0) {
+		error = errno ? errno : EIO;
+		if (start_stop_daemon_pid_metadata_result(error) == 0) {
+			errno = 0;
+			return 0;
+		}
+		errno = error;
+		return -1;
+	}
+	return start_stop_daemon_user_snapshot_result(
+		sb.st_uid, verified_sb.st_uid, (uid_t)user_id);
 }
 
 static int pid_matches_options(pid_t pid)
