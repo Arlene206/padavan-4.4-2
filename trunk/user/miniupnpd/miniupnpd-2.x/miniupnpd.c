@@ -198,8 +198,9 @@ tomato_load(void)
 	unsigned int current_time;
 	char proto[MINIUPNPD_REDIRECT_PROTOCOL_NAME_CAPACITY];
 	char iaddr[32];
-	char *rhost;
-	char *a, *b;
+	char *rhost, *description;
+	size_t line_length;
+	int line_status;
 
 	if ((f = fopen("/etc/upnp/data", "r")) != NULL)
 	{
@@ -207,33 +208,34 @@ tomato_load(void)
 		if (miniupnpd_lease_time_to_uint(time(NULL), &current_time) != 0) {
 			syslog(LOG_ERR, "Tomato: could not read a valid clock; skipping saved UPnP mappings: %m");
 		} else {
-			s[sizeof(s) - 1] = 0;
-			while (fgets(s, sizeof(s) - 1, f)) {
-				timestamp = 0;
-				if (miniupnpd_tomato_lease_record_is_complete(
-				        sscanf(s, "%7s %hu %31s %hu [%*[^]]] %u",
-				               proto, &eport, iaddr, &iport, &timestamp)))
-				{
-					if (((a = strchr(s, '[')) != NULL) && ((b = strrchr(a, ']')) != NULL))
-					{
-						if (timestamp > 0)
-						{
-							if (timestamp > current_time)
-								leaseduration = timestamp - current_time;
-							else
-								continue;
-						}
-						else
-						{
-							leaseduration = 0; /* default value */
-						}
-						*b = 0;
-						rhost = NULL;
-						syslog(LOG_DEBUG, "Read redirection [%s] from file: %s port %hu to %s port %hu, timestamp: %u (%u)",
-						       a + 1, proto, eport, iaddr, iport, timestamp, leaseduration);
-						upnp_redirect(rhost, eport, iaddr, iport, proto, a + 1, leaseduration);
-					}
+			while ((line_status = miniupnpd_text_read_bounded_line(
+			                f, s, sizeof(s), &line_length)) != MINIUPNPD_TEXT_LINE_EOF) {
+				if (line_status == MINIUPNPD_TEXT_LINE_INVALID) {
+					syslog(LOG_WARNING, "Tomato: skipping malformed or overlong saved UPnP mapping");
+					continue;
 				}
+				if (line_status == MINIUPNPD_TEXT_LINE_ERROR) {
+					syslog(LOG_ERR, "Tomato: failed while reading saved UPnP mappings: %m");
+					break;
+				}
+				if (miniupnpd_tomato_lease_record_parse(
+				        s, line_length, proto, sizeof(proto), &eport,
+				        iaddr, sizeof(iaddr), &iport, &description, &timestamp) != 0) {
+					syslog(LOG_WARNING, "Tomato: skipping invalid saved UPnP mapping record");
+					continue;
+				}
+				if (timestamp > 0) {
+					if (timestamp > current_time)
+						leaseduration = timestamp - current_time;
+					else
+						continue;
+				} else {
+					leaseduration = 0; /* permanent lease */
+				}
+				rhost = NULL;
+				syslog(LOG_DEBUG, "Read redirection [%s] from file: %s port %hu to %s port %hu, timestamp: %u (%u)",
+				       description, proto, eport, iaddr, iport, timestamp, leaseduration);
+				upnp_redirect(rhost, eport, iaddr, iport, proto, description, leaseduration);
 			}
 		}
 		fclose(f);

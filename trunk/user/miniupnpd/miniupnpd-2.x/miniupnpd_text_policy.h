@@ -145,11 +145,126 @@ miniupnpd_text_parse_positive_uint_field(const char *text, size_t length,
 	return 0;
 }
 
-/* Tomato lease records contain five non-suppressed scanf conversions. */
+/*
+ * Parse one complete Tomato mapping record without scanf's out-of-range
+ * integer conversion rules. Numeric fields are exact decimal tokens bounded
+ * to the backend types; all trailing non-whitespace bytes are rejected.
+ *
+ * On success, description points into line (the closing bracket is replaced
+ * by NUL), so the caller must keep the line buffer alive until it is consumed.
+ */
 static inline int
-miniupnpd_tomato_lease_record_is_complete(int conversions)
+miniupnpd_tomato_lease_record_parse(char *line, size_t line_length,
+                                    char *protocol, size_t protocol_capacity,
+                                    unsigned short *external_port,
+                                    char *internal_address,
+                                    size_t address_capacity,
+                                    unsigned short *internal_port,
+                                    char **description,
+                                    unsigned int *timestamp)
 {
-	return conversions == 5;
+	char *protocol_field, *address_field, *description_field;
+	size_t field_length, protocol_length, address_length, description_length;
+	size_t offset, field_start;
+	unsigned int external_value, internal_value, timestamp_value;
+
+	if (protocol != NULL && protocol_capacity > 0)
+		protocol[0] = '\0';
+	if (internal_address != NULL && address_capacity > 0)
+		internal_address[0] = '\0';
+	if (description != NULL)
+		*description = NULL;
+	if (line == NULL || protocol == NULL || protocol_capacity < 2 ||
+	    external_port == NULL || internal_address == NULL ||
+	    address_capacity < 2 || internal_port == NULL ||
+	    description == NULL || timestamp == NULL || line[line_length] != '\0')
+		return -1;
+
+	offset = 0;
+	while (offset < line_length && miniupnpd_safe_isspace(line[offset]))
+		offset++;
+	field_start = offset;
+	while (offset < line_length && !miniupnpd_safe_isspace(line[offset]))
+		offset++;
+	protocol_field = line + field_start;
+	protocol_length = offset - field_start;
+	if (protocol_length == 0 || protocol_length >= protocol_capacity)
+		return -1;
+
+	while (offset < line_length && miniupnpd_safe_isspace(line[offset]))
+		offset++;
+	field_start = offset;
+	while (offset < line_length && !miniupnpd_safe_isspace(line[offset]))
+		offset++;
+	field_length = offset - field_start;
+	if (miniupnpd_text_parse_uint_field(
+	        line + field_start, field_length, USHRT_MAX, &external_value) != 0)
+		return -1;
+
+	while (offset < line_length && miniupnpd_safe_isspace(line[offset]))
+		offset++;
+	field_start = offset;
+	while (offset < line_length && !miniupnpd_safe_isspace(line[offset]))
+		offset++;
+	address_field = line + field_start;
+	address_length = offset - field_start;
+	if (address_length == 0 || address_length >= address_capacity)
+		return -1;
+
+	while (offset < line_length && miniupnpd_safe_isspace(line[offset]))
+		offset++;
+	field_start = offset;
+	while (offset < line_length && !miniupnpd_safe_isspace(line[offset]))
+		offset++;
+	field_length = offset - field_start;
+	if (miniupnpd_text_parse_uint_field(
+	        line + field_start, field_length, USHRT_MAX, &internal_value) != 0)
+		return -1;
+
+	while (offset < line_length && miniupnpd_safe_isspace(line[offset]))
+		offset++;
+	if (offset >= line_length || line[offset] != '[')
+		return -1;
+	description_field = line + ++offset;
+	while (offset < line_length && line[offset] != ']')
+		offset++;
+	if (offset >= line_length)
+		return -1;
+	description_length = offset - (size_t)(description_field - line);
+	if (description_length == 0)
+		return -1;
+	line[offset] = '\0';
+	offset++;
+
+	while (offset < line_length && miniupnpd_safe_isspace(line[offset]))
+		offset++;
+	field_start = offset;
+	while (offset < line_length && !miniupnpd_safe_isspace(line[offset]))
+		offset++;
+	field_length = offset - field_start;
+	if (miniupnpd_text_parse_uint_field(
+	        line + field_start, field_length, UINT_MAX, &timestamp_value) != 0)
+		return -1;
+	while (offset < line_length && miniupnpd_safe_isspace(line[offset]))
+		offset++;
+	if (offset != line_length)
+		return -1;
+
+	/* Commit parsed values only after the entire physical record is valid. */
+	{
+		size_t i;
+		for (i = 0; i < protocol_length; i++)
+			protocol[i] = protocol_field[i];
+		protocol[protocol_length] = '\0';
+		for (i = 0; i < address_length; i++)
+			internal_address[i] = address_field[i];
+		internal_address[address_length] = '\0';
+	}
+	*external_port = (unsigned short)external_value;
+	*internal_port = (unsigned short)internal_value;
+	*description = description_field;
+	*timestamp = timestamp_value;
+	return 0;
 }
 
 #endif /* MINIUPNPD_TEXT_POLICY_H */

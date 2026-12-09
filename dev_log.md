@@ -1,3 +1,12 @@
+## 2026-12-09 — Parse Tomato lease records without scanf overflow or line fragments
+
+- `tomato_load()` still used `%hu` and `%u` `sscanf` conversions on a persistent file. C scanf numeric conversion has undefined behavior when the converted result cannot be represented by the destination object; a malformed oversized port/timestamp could therefore trigger undefined behavior before the existing five-field count check. Its `fgets()` loop also treated an overlong physical record as multiple fragments.
+- Replaced the scanf path with a bounded physical-line reader and an exact decimal parser for 16-bit ports and 32-bit expiry timestamps. It rejects overlong/NUL-containing lines, signs, numeric overflow, malformed brackets and trailing junk, while preserving UDP-Lite protocol names and in-buffer description lifetime. Read errors stop replay; malformed rows are skipped without changing the following record.
+- Added GNU89 regression coverage for valid rows, port overflow, internal-port overflow, timestamp overflow, missing brackets, trailing tokens and undersized protocol buffers. The source contract now requires bounded line reads and the strict parser.
+- Parent main: `74cbe14cbbdde4bec62ba85f0755df2dfc37f61c`. Exact-SHA GNU89 ASan/UBSan/source-contract and XY-C1 validation pending.
+
+---
+
 ## 2026-12-09 — Confirm exact-SHA MiniUPnP output-safety regression
 
 - Final MiniUPnP network/lease text-policy run `48303694881` on exact main SHA `5eeb7c9620662255fd6dbda586c9d4eacf43cf30` passed GNU89 compilation with `-Wall -Wextra -Werror`, ASan/UBSan runtime, and the production source-contract checker. The checker-only failures on earlier SHAs (stale Tomato `%3s` assertion, then `mapping_count` NameError) are fixed; they were not C sanitizer failures.

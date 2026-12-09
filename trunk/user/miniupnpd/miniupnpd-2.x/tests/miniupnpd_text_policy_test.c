@@ -291,13 +291,56 @@ test_lease_remaining_now_permanent_and_invalid_output(void)
 
 
 static void
-test_tomato_lease_record_requires_all_fields(void)
+test_tomato_lease_record_parser_rejects_malformed_fields(void)
 {
-	assert(!miniupnpd_tomato_lease_record_is_complete(0));
-	assert(!miniupnpd_tomato_lease_record_is_complete(1));
-	assert(!miniupnpd_tomato_lease_record_is_complete(4));
-	assert(miniupnpd_tomato_lease_record_is_complete(5));
-	assert(!miniupnpd_tomato_lease_record_is_complete(6));
+	char line[256];
+	char protocol[MINIUPNPD_REDIRECT_PROTOCOL_NAME_CAPACITY];
+	char address[32];
+	char *description;
+	unsigned short external_port, internal_port;
+	unsigned int timestamp;
+	int result;
+
+	strcpy(line, "tcp 1234 192.168.1.4 5678 [router] 90000");
+	result = miniupnpd_tomato_lease_record_parse(
+		line, strlen(line), protocol, sizeof(protocol), &external_port,
+		address, sizeof(address), &internal_port, &description, &timestamp);
+	assert(result == 0);
+	assert(strcmp(protocol, "tcp") == 0);
+	assert(external_port == 1234U && internal_port == 5678U);
+	assert(strcmp(address, "192.168.1.4") == 0);
+	assert(strcmp(description, "router") == 0);
+	assert(timestamp == 90000U);
+
+	strcpy(line, "tcp 65536 192.168.1.4 5678 [router] 90000");
+	assert(miniupnpd_tomato_lease_record_parse(
+		line, strlen(line), protocol, sizeof(protocol), &external_port,
+		address, sizeof(address), &internal_port, &description, &timestamp) != 0);
+
+	strcpy(line, "tcp 1234 192.168.1.4 999999999999999999 [router] 90000");
+	assert(miniupnpd_tomato_lease_record_parse(
+		line, strlen(line), protocol, sizeof(protocol), &external_port,
+		address, sizeof(address), &internal_port, &description, &timestamp) != 0);
+
+	strcpy(line, "tcp 1234 192.168.1.4 5678 [router] 4294967296");
+	assert(miniupnpd_tomato_lease_record_parse(
+		line, strlen(line), protocol, sizeof(protocol), &external_port,
+		address, sizeof(address), &internal_port, &description, &timestamp) != 0);
+
+	strcpy(line, "tcp 1234 192.168.1.4 5678 [router 90000");
+	assert(miniupnpd_tomato_lease_record_parse(
+		line, strlen(line), protocol, sizeof(protocol), &external_port,
+		address, sizeof(address), &internal_port, &description, &timestamp) != 0);
+
+	strcpy(line, "tcp 1234 192.168.1.4 5678 [router] 90000 trailing");
+	assert(miniupnpd_tomato_lease_record_parse(
+		line, strlen(line), protocol, sizeof(protocol), &external_port,
+		address, sizeof(address), &internal_port, &description, &timestamp) != 0);
+
+	strcpy(line, "udplite 1234 192.168.1.4 5678 [router] 90000");
+	assert(miniupnpd_tomato_lease_record_parse(
+		line, strlen(line), protocol, 4, &external_port, address,
+		sizeof(address), &internal_port, &description, &timestamp) != 0);
 }
 
 
@@ -344,7 +387,7 @@ main(void)
 	test_bounded_lease_line_reader();
 	test_lease_numeric_fields_are_strict_and_bounded();
 	test_lease_time_to_uint_policy();
-	test_tomato_lease_record_requires_all_fields();
+	test_tomato_lease_record_parser_rejects_malformed_fields();
 	test_lease_expiry_now_permanent_and_invalid_output();
 	test_lease_remaining_now_permanent_and_invalid_output();
 	test_lease_expiry_time_policy();
