@@ -74,10 +74,10 @@ wireless_guest_schedule_time_valid(const char *time)
 
 /* Keep the legacy unrestricted default for absent or malformed schedules. */
 /*
- * Checked startup paths require a complete, valid schedule once the radio or
- * guest enable flag is set. Keep the legacy timecheck_wifi() fallback in
- * wireless_guest_schedule_time_allowed(), but never let missing/corrupt
- * checked NVRAM values silently turn an enabled guest AP on all day.
+ * Checked guest startup requires a complete, valid schedule once the
+ * guest enable flag is set. The older compatibility path retains its
+ * permissive fallback, but missing/corrupt checked NVRAM values must never
+ * silently turn an enabled guest AP on all day.
  */
 static inline int
 wireless_guest_schedule_config_status(const char *date,
