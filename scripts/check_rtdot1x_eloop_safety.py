@@ -562,7 +562,7 @@ assert RETRY_RESCHEDULE_POLICY.index("cancel_timeout(context)") < RETRY_RESCHEDU
 assert RETRY_RESCHEDULE_POLICY.index("if (!pending_queue)") < RETRY_RESCHEDULE_POLICY.index("register_timeout(delay, context)")
 for marker in (
     "test_response_callback_replaces_stale_timeout",
-    "test_empty_queue_cancels_old_timeout",
+    "test_identifier_reuse_prune_cancels_old_timeout",
     "test_reschedule_propagates_cancel_failure",
     "test_reschedule_propagates_register_failure",
 ):

@@ -1,3 +1,13 @@
+## 2026-12-10 — Align RADIUS retry checker with identifier-prune timeout regression
+
+- Base main SHA: `80bf5597645615ad44aa8a791c59656de262f9f5`. Exact 802.1x run #48427796982 executed all GNU89/Werror/ASan/UBSan compile and runtime steps successfully. The remaining source-checker failure was a stale test-name assertion: it expected `test_empty_queue_cancels_old_timeout()`, while the current policy fixture exposes `test_identifier_reuse_prune_cancels_old_timeout()`, covering the prune-to-empty cancellation path.
+- Updated the marker to the actual test function; the semantic requirement is retained (the test removes the last pending request, cancels the old timer, and registers no replacement).
+- AI handoff docs #48427796868 failed because the archive validator enumerates only pipe-delimited inventory rows; the new part-074 metadata prose was not enough. Added the exact index row for part-074 with 100 records, 92891 bytes and blob `c456016c3088cc457e2b49bfaf371116020d50b0`.
+- No production C code or firmware input changed. Exact new-SHA 802.1x and AI docs workflows must pass before this slice is considered green; product-source XY-C1 #48425325567 for `b92a526...` already passed build/TRX/artifact upload. No physical L4 claim.
+- Result: THIS COMMIT.
+
+---
+
 ## 2026-12-10 — Correct RADIUS identifier-prune checker token and rotate the rolling log
 
 - Base main SHA: `7506a094af812f44b3446bf3eecd9c562a68e4e9`. The focused 802.1x push run #48425770177 failed only in the final Python source contract: line 554 used uppercase `Radius_client_pending_count_after_remove(`, while production correctly calls lowercase `radius_client_pending_count_after_remove(`. All GNU89/`-Werror`/ASan/UBSan C fixture compile and runtime steps passed before that checker exception.

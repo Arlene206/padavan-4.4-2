@@ -12,11 +12,11 @@ Updated: 2026-12-09 (America/New_York)
 
 ## Active task
 
-- Product-source parent: `b92a526064cb8e8b5347087c9fa424004c3e8b75`. RADIUS per-BSS queue isolation, server-switch retry grace, identifier-prune/new-request timer reconciliation and failed-`time()` handling are on main. The frozen backup remains `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
-- Exact 802.1x run #48425325766 on `b92a526...`: all GNU89/Werror/ASan/UBSan C fixtures compiled and ran; its Python checker failed on an obsolete list-add cleanup-order expectation.
-- Checker follow-up SHA `7506a094af812f44b3446bf3eecd9c562a68e4e9`: exact 802.1x push run #48425770177 compiled and ran every C fixture successfully, then failed at checker line 554 because it spelled the real lowercase `radius_client_pending_count_after_remove()` helper with an uppercase initial. This commit corrects that single token and retains the queue-count-before-timer-reschedule ordering assertion.
-- Exact XY-C1 run #48425325567 on product-source SHA `b92a526...` is now completed PASS: Cross-build, Build XY-C1, TRX output verification and artifact upload all succeeded. NVRAM #48425325617 on the same SHA PASS. On checker SHA `7506a094...`, AI handoff docs #48425770496 and HTTPD #48425770183 PASS.
-- New-SHA 802.1x and AI handoff-docs push checks remain to be verified after this commit. This checker/log rotation does not change product inputs; no physical-router L4 result is claimed.
+- Product-source parent: `b92a526064cb8e8b5347087c9fa424004c3e8b75`. The RADIUS queue/timer/time-failure code and policy fixtures remain unchanged by the following checker/docs commits. Frozen backup: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; never alter.
+- Exact 802.1x push #48427796982 on checker SHA `80bf5597645615ad44aa8a791c59656de262f9f5`: all GNU89/Werror/ASan/UBSan compiles and runtime regressions PASS, including RADIUS retry timer allocation/queue-count/response-reschedule/identifier-reuse/clock-failure. The source checker then failed because it asserted the obsolete test name `test_empty_queue_cancels_old_timeout()`; the current test is `test_identifier_reuse_prune_cancels_old_timeout()`, which explicitly verifies cancellation with no replacement registration. This commit updates only that checker symbol.
+- Exact AI handoff docs #48427796868 on `80bf559...` failed because part-074 existed but the index inventory parser requires a pipe-delimited metadata row; prose-only link was insufficient. This commit adds the required row with exact count, UTF-8 bytes and Git blob SHA. Previous docs run #48425770496 on `7506a094...` passed.
+- L3 result for the unchanged product-source SHA `b92a526...`: XY-C1 #48425325567 PASS, including Build XY-C1, TRX verification and artifact upload; NVRAM #48425325617 PASS. The current commits are test/docs-only. No hardware L4 claim.
+- Exact new-SHA 802.1x and AI handoff-docs runs must be checked after this commit. Do not repeat the product-source firmware build for checker/index-only changes.
 
 ## Prior source milestones
 
@@ -97,18 +97,17 @@ The development work above is host-side source/test validation. Do not claim a t
 
 ## Verification boundary
 
-- Product-source SHA `b92a526064cb8e8b5347087c9fa424004c3e8b75`: the RADIUS retry timer policy and all other focused GNU89/Werror/ASan/UBSan fixtures passed compile/runtime in 802.1x run #48425325766; the then-current Python source checker failed at an obsolete list-add ordering assertion.
-- Checker-only SHA `7506a094af812f44b3446bf3eecd9c562a68e4e9`: exact 802.1x run #48425770177 again passed every C fixture compile/runtime step and failed only at source checker line 554 due the uppercase/lowercase helper-name mismatch. This commit corrects the checker spelling while retaining the ordering contract; verify its exact-head push run.
-- L3: XY-C1 Firmware Validation #48425325567 for exact product-source SHA `b92a526...` completed PASS. The Cross-build XY-C1 job passed, including `Build XY-C1`, `Verify TRX output` and artifact upload steps. This is an L3 result for `b92a526...`, not a hardware test or proof for unrelated newer source.
-- Companion exact-head results: NVRAM #48425325617 on `b92a526...` PASS; AI handoff docs #48425770496 and HTTPD #48425770183 on `7506a094...` PASS.
-- No physical-router L4 validation is claimed.
+- Product source SHA `b92a526064cb8e8b5347087c9fa424004c3e8b75`: focused RADIUS C fixtures compiled and ran under GNU89/Werror/ASan/UBSan. XY-C1 run #48425325567 completed PASS through Build, TRX verification and artifact upload; NVRAM #48425325617 PASS. No physical hardware test.
+- Checker-only SHA `7506a094af812f44b3446bf3eecd9c562a68e4e9`: 802.1x #48425770177 passed all C fixtures but failed at source checker line554 due uppercase/lowercase helper name; AI docs #48425770496 and HTTPD #48425770183 PASS.
+- Checker/docs SHA `80bf5597645615ad44aa8a791c59656de262f9f5`: exact 802.1x #48427796982 passed all GNU89/Werror/ASan/UBSan C compile/runtime steps, then failed only because checker line569 named a test function that no longer exists; the existing replacement test verifies the same queue-empty timeout-cancellation behavior. AI handoff docs #48427796868 failed archive inventory because part-074 had no required pipe-delimited index row.
+- This commit updates the test marker and adds the missing index inventory row. Exact-head 802.1x + AI docs Actions remain mandatory before treating this slice as green. Product inputs are unchanged; no L4 claim.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main` and inspect the exact-head push run for this checker correction; confirm the focused 802.1x workflow reaches and passes its complete source checker as well as all GNU89/Werror/ASan/UBSan fixtures.
-2. Confirm the AI handoff documentation contract on the same new main SHA. The parent RADIUS product-source SHA `b92a526...` already has exact XY-C1 Build + TRX verification + artifact upload PASS (#48425325567); do not repeat that build for a checker/docs-only change.
-3. Resume the repository-wide priority queue. Inspect the remaining unique content of closed, unmerged legacy PR #1 (`ba48e22609e0c81ad757b06756fe91d05f39cbf6`) against current main and port any still-valid CA trust-store/HMAC work directly to main only after current-source, target-toolchain and integration review. Never develop on its branch or reopen/use the PR.
-4. Preserve the frozen backup and avoid repeating completed audits; no physical-router L4 result is available.
+1. Fetch live `main`; inspect exact-head 802.1x and AI handoff docs runs for this correction. Confirm the checker validates the current identifier-prune test, the archive inventory row is accepted, and the archive SHA/size/count are correct.
+2. If both pass, continue the priority queue. The closed/unmerged legacy PR #1 (`ba48e22609e0c81ad757b06756fe91d05f39cbf6`) is substantially behind/diverged; initial comparison shows its production work is already superseded on main: current AliDDNS uses the HMAC helper and an additional session helper, and current copyscripts CA installation uses private staging, metadata/entry validation and checked publication rather than the PR's simple mkdir/tar/readable-file sequence. Finish checking the PR's tests/workflow for any unique, still-useful regression coverage; do not port duplicate production code or develop on its branch.
+3. After PR #1 coverage review, select the next still-open roadmap item by current status/evidence; make a source-level fix, regression and focused validation as one atomic main slice.
+4. Preserve backup `72f4f157a084f8184b9597ca5bf334b8080e5807`; no physical-router L4 result is available.
 
 ## Mandatory handoff checkpoint
 
