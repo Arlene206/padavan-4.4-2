@@ -49,12 +49,14 @@ for marker in (
     "miniupnpd_lease_replay_stage_create",
     "miniupnpd_lease_replay_stage_publish",
     "miniupnpd_lease_replay_stage_discard",
-    "fsync(fd)",
+    "open(staging_path, O_WRONLY)",
+    "fsync(publish_fd)",
     "rename(staging_path, lease_path)",
 ):
     assert marker in POLICY, marker
 for marker in (
     "test_lease_replay_stage_abort_preserves_original",
+    "test_lease_replay_publish_syncs_rewritten_stage_path",
     "test_lease_replay_stage_rejects_invalid_paths",
 ):
     assert marker in TEST, marker

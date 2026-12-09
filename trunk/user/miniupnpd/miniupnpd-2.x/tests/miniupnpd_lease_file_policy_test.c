@@ -434,6 +434,50 @@ test_active_lease_path_prefers_replay_snapshot(void)
 	assert(miniupnpd_lease_active_path(NULL, NULL) == NULL);
 }
 
+
+static void
+test_lease_replay_publish_syncs_rewritten_stage_path(void)
+{
+	char directory[] = "/tmp/miniupnpd-lease-publish-XXXXXX";
+	char lease_path[256];
+	char staging_path[256];
+	char replacement_path[300];
+	char actual[128];
+	const char replacement[] = "UDP:2345:192.168.1.3:81:0:replacement\n";
+	char *created_directory;
+	int stage_fd;
+	int replacement_fd;
+	int length;
+
+	created_directory = mkdtemp(directory);
+	assert(created_directory != NULL);
+	length = snprintf(lease_path, sizeof(lease_path), "%s/leases", directory);
+	assert(length > 0 && (size_t)length < sizeof(lease_path));
+	stage_fd = miniupnpd_lease_replay_stage_create(
+		lease_path, staging_path, sizeof(staging_path));
+	assert(stage_fd >= 0);
+
+	length = snprintf(replacement_path, sizeof(replacement_path),
+	                  "%s.next", staging_path);
+	assert(length > 0 && (size_t)length < sizeof(replacement_path));
+	replacement_fd = open(replacement_path, O_WRONLY | O_CREAT | O_EXCL, 0644);
+	assert(replacement_fd >= 0);
+	assert(write(replacement_fd, replacement, sizeof(replacement) - 1) ==
+	       (ssize_t)(sizeof(replacement) - 1));
+	assert(fsync(replacement_fd) == 0);
+	assert(close(replacement_fd) == 0);
+	/* Simulate lease_file_rewrite_entry() replacing the staged pathname. */
+	assert(rename(replacement_path, staging_path) == 0);
+
+	assert(miniupnpd_lease_replay_stage_publish(
+		staging_path, lease_path, stage_fd) == 0);
+	read_path_contents(lease_path, actual, sizeof(actual));
+	assert(strcmp(actual, replacement) == 0);
+
+	assert(unlink(lease_path) == 0);
+	assert(rmdir(directory) == 0);
+}
+
 int
 main(void)
 {
@@ -450,6 +494,7 @@ main(void)
 	test_atomic_rewrite_rejects_overlong_records();
 	test_lease_append_rolls_back_partial_write();
 	test_lease_replay_stage_abort_preserves_original();
+	test_lease_replay_publish_syncs_rewritten_stage_path();
 	test_lease_replay_stage_rejects_invalid_paths();
 	puts("MiniUPnP lease-file record serialization policy: PASS");
 	return 0;

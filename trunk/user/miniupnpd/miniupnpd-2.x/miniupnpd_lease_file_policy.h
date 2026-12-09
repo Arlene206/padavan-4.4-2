@@ -2,6 +2,7 @@
 #define MINIUPNPD_LEASE_FILE_POLICY_H
 
 #include <errno.h>
+#include <fcntl.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -267,6 +268,7 @@ static inline int
 miniupnpd_lease_replay_stage_publish(const char *staging_path,
                                      const char *lease_path, int fd)
 {
+	int publish_fd;
 	int saved_errno;
 
 	if (!staging_path || staging_path[0] == '\0' ||
@@ -274,14 +276,29 @@ miniupnpd_lease_replay_stage_publish(const char *staging_path,
 		errno = EINVAL;
 		return -1;
 	}
-	if (fsync(fd) < 0) {
+	/* The staging pathname may have been atomically rewritten while this
+	 * retained descriptor still references the previous inode. */
+	if (close(fd) < 0) {
 		saved_errno = errno ? errno : EIO;
-		(void)close(fd);
 		(void)unlink(staging_path);
 		errno = saved_errno;
 		return -1;
 	}
-	if (close(fd) < 0) {
+	publish_fd = open(staging_path, O_WRONLY);
+	if (publish_fd < 0) {
+		saved_errno = errno ? errno : EIO;
+		(void)unlink(staging_path);
+		errno = saved_errno;
+		return -1;
+	}
+	if (fsync(publish_fd) < 0) {
+		saved_errno = errno ? errno : EIO;
+		(void)close(publish_fd);
+		(void)unlink(staging_path);
+		errno = saved_errno;
+		return -1;
+	}
+	if (close(publish_fd) < 0) {
 		saved_errno = errno ? errno : EIO;
 		(void)unlink(staging_path);
 		errno = saved_errno;

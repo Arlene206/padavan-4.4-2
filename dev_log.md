@@ -1,3 +1,11 @@
+## 2026-12-09 — Sync the current staged lease inode before publish
+
+- A further review found replay-time remove/replace can atomically rename a new inode over the staging pathname while the retained descriptor still points to the old, now-unlinked inode. The publisher previously fsynced that stale descriptor. It now closes the retained descriptor, opens the current `staging_path`, fsyncs and closes that inode, then renames it over the persistent file. Added a regression simulating pathname replacement while the original descriptor remains open.
+- Exact-SHA ASan/UBSan and replay source-contract validation pending.
+- Parent main: `9069a6326f69a889f2e0aed3d8221b7dcb36c8bd`.
+
+---
+
 ## 2026-12-09 — Match wrapped Tomato description guard exactly
 
 - Exact SHA `826f57ba2823b673ecf2aed9983982d185652fb1`: config-stability (including lease staging/remove/replace tests and source checker) passed; bounded text-input C GNU89 ASan/UBSan regression passed. Its Python source-contract then failed at the Tomato save description guard because whitespace normalization retains one space immediately after the call's opening parenthesis. Updated the guard's normalized spelling; the prior double-escaped NUL test literal is now matched correctly. Exact-SHA rerun pending.
