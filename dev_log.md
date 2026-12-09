@@ -1,3 +1,10 @@
+## 2026-12-09 — Normalize compact IPTV marker-return assertion
+
+- Exact process-lifecycle run `48339007473` on `2fb504c2b2bf4447cd262ff26d97501686bee4b2` passed the dedicated IPTV NVRAM snapshot/mode regression and all preceding test steps, then failed in the final integration checker because it searched for `return marker_status;` after the same checker had removed all whitespace from that function body.
+- Corrected the compact-source assertion to `returnmarker_status;`. No production source changed; rerun the exact process-lifecycle workflow on the new checker commit.
+
+---
+
 ## 2026-12-09 — Remove const-discard warnings from WAN post-hook argv
 
 - The successful XY-C1 build log for `47931638fdc0409acb52c461e00755c0234eda14` identified `-Wdiscarded-qualifiers` at both `eval(script_postw, ...)` calls in `wan_up_internal_with_route_status()` and `wan_down_internal()`: the argv wrapper accepts mutable `char *` arguments, but the fixed script path was held as `const char *`.

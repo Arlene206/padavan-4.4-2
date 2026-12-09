@@ -697,7 +697,7 @@ assert ('nvram_set("msd_lite_enable",'
         'iptv_proxy_msd_lite_marker_value(is_msd_lite))') in marker_publish_compact
 assert "rc_wan_nvram_write_status(marker_api_result,marker_errno)" in marker_publish_compact
 assert "if(marker_status!=0)errno=marker_status;" in marker_publish_compact
-assert "return marker_status;" in marker_publish_compact
+assert "returnmarker_status;" in marker_publish_compact
 assert "iptv_proxy_msd_lite_marker_publish(1)" in udpxy_start_compact
 assert "iptv_proxy_msd_lite_marker_publish(0)" in udpxy_start_compact
 assert ("#ifdefined(APP_MSD_LITE)"
