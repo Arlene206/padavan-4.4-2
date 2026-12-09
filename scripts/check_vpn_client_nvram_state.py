@@ -222,7 +222,8 @@ ipup = body(vpn, "ipup_vpnc_main(int argc, char **argv)")
 ordered(ipup, [
     "vpn_client_route_lease_replay_saved()",
     "vpn_client_route_lease_build_record(ifname, gw, &route_lease)",
-    "vpn_client_route_lease_publish_record(&route_lease)",
+    "vpn_client_route_lease_publish_record_ex(",
+    "if (!route_lease_published)",
     "vpn_client_route_lease_apply_record(&route_lease, 1)",
     'vpn_client_nvram_set_temp_status(\n\t\tNULL, "vpnc_state_t", "1")',
     "errno = 0;",

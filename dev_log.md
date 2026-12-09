@@ -1,3 +1,10 @@
+## 2026-12-09 — Align VPN runtime NVRAM checker with publication outcome contract
+
+- Exact VPN server lifecycle run `48342455608` on `eabca385ff1f29fd13241fc84c2633ebeb485fe8` passed the new route-lease publication regressions and `check_vpn_client_route_lease.py`, then the shared NVRAM/DNS source checker failed because its up-callback order list still named the pre-`_ex` publisher.
+- Updated the source contract to require the extended publisher, explicit pre-rename fail-closed gate and route application in order. This is a stale checker expectation; the runtime NVRAM fail-closed C regression itself passed.
+
+---
+
 ## 2026-12-09 — Repair VPN route checker and rotate the rolling log
 
 - Exact VPN lifecycle run `48341639757` on source SHA `8e7631fc52ccbbef977da6c6a70d77a984b19c57` passed both GNU89 ASan/UBSan route-lease C regressions, then failed in `scripts/check_vpn_client_route_lease.py`: the checker expected the down-route call on one line, but the production call intentionally spans two lines. Updated the assertion to locate the call and validate its following argument text; no production-source failure was reported.
