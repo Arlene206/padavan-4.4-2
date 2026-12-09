@@ -109,7 +109,8 @@ test_wait_returns_non_eintr_errors(void)
 	assert(script.calls == 1U);
 
 	errno = 0;
-	assert(runsvdir_wait_for_child_with(0, scripted_wait, &script) == -1);
+	assert(runsvdir_wait_for_child_with(0, scripted_wait, &script,
+					    record_reaped_child, &observer) == -1);
 	assert(errno == EINVAL);
 	assert(runsvdir_wait_for_child_with(42, NULL, &script,
 					    record_reaped_child, &observer) == -1);
@@ -126,6 +127,7 @@ test_ignored_sigchld_is_temporarily_waitable(void)
 	struct sigaction ignored_action;
 	struct sigaction current_action;
 	struct runsvdir_sigchld_guard guard;
+	struct reaped_observer observer;
 	pid_t child;
 	int status;
 
@@ -136,6 +138,7 @@ test_ignored_sigchld_is_temporarily_waitable(void)
 	assert(sigaction(SIGCHLD, &ignored_action, NULL) == 0);
 
 	memset(&guard, 0, sizeof(guard));
+	memset(&observer, 0, sizeof(observer));
 	assert(runsvdir_sigchld_guard_begin(&guard) == 0);
 	assert(guard.active == 1);
 	assert(sigaction(SIGCHLD, NULL, &current_action) == 0);
