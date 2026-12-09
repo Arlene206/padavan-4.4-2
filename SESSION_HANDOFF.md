@@ -1,38 +1,28 @@
 <!-- CURRENT_SESSION_STATUS_START -->
-## Current session handoff — 2026-12-10 (credential cleanup CI correction)
+## Current session handoff — 2026-12-10 (PPPoE credential cleanup validation)
 
 ### Git state
-- Repository: `Arlene206/padavan-4.4-2`.
-- Previous source/test baseline: `4e6c2be497b4184278dc0e15b80732f34285dafb`; PPPoE-MWAN partial-start production fix: `6a1227685be0675e34fcb5ab9bd3839c82b8d314`; first checker-order correction: `7315334afe522b1ab4ce19447c60d12128d437b1`; index-space correction: `ef0c939dc487c5b92ea8bfa7def6d01ab17a043b`; VPN route-lease workflow contract refresh: `6f42e58f0553e3c9865bd3e3fe25de6802046334`; whitespace-normalization correction: `5a8124c1b88da4226454c99cbc7aed10c3d0a778`; VPN down-state ordering correction: `1f7112a3178e17e17b2a10ec554c4769c98599aa`. Fetch live main before any new write.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (verified unchanged; read-only).
-- Historical `work/*` branches are not workspaces. Keep new development on `main`.
-- Create complete blobs/tree/one commit per logical slice; update main with `force:false` and exact `expected_sha`. No force push.
-- No local MIPS cross-toolchain or physical router is available. Do not claim physical-device L4 validation.
+- Repository: `Arlene206/padavan-4.4-2`; implementation/validation checkpoint: `121691c8db5991f7d200eeba097d8b590bff000e`. Fetch live `main` before any new write; this handoff refresh is documentation-only.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14` is still `72f4f157a084f8184b9597ca5bf334b8080e5807`; verified read-only in this session.
+- Work on `main` only. Each logical change must be one complete Git tree and one commit, then update with `force:false` and `expected_sha` equal to the freshly fetched parent. Never force-push or create a work branch.
+- No local MIPS cross-toolchain or physical router is available. Do not claim physical-device L4.
 
-### Verified source work and exact-SHA tests
-- OpenVPN client credential publisher production change is on `2ddd771e5baa1835d5dd9b3b085ac972992ea71c`: publication outcome becomes true immediately after successful `renameat()`, before parent-directory sync, and is forwarded through the startup rollback path. GNU89/`-Wall -Wextra -Werror` ASan/UBSan regressions and source contracts passed on checker-only descendant `6124a09fcc00ea69c281e12edc4418fe27f10a3d`, run `48344322188`. Later commits did not alter this production source.
-- VPN route-lease journal publication outcome handling is on production source SHA `8e7631fc52ccbbef977da6c6a70d77a984b19c57`; up/down callback publication and route-side-effect ordering is checked by the workflow. VPN lifecycle passed on source/test checkpoint `4e6c2be...`, run `48344492578`.
-- This session repaired stale OpenVPN and VPN NVRAM source-contract expectations in `scripts/check_openvpn_client_secret.py` and `scripts/check_vpn_client_nvram_state.py`. These were checker-only changes; no new production C was changed by those repairs. Earlier failures were checker mismatches/Python quoting, not sanitizer failures.
-- On exact source/test checkpoint `4e6c2be497b4184278dc0e15b80732f34285dafb`, Actions passed: AI handoff `48344492575`; VPN lifecycle `48344492578`; HTTPD security `48344492690`; MiniUPnP SSDP M-SEARCH `48344492664`; select bounds `48344492498`; NFQUEUE SSDP `48344492744`; network/lease text safety `48344493048`; 802.1x event-loop/RADIUS `48344492892`; options parser `48344492614`; UDP receive framing `48344492954`.
-- After the prior handoff refresh, the exact handoff commit SHA `06250eb9b831dcc915af6f268e0774153fd79532` also passed AI handoff validation (`48345519670`) and the remaining triggered host regressions: MiniUPnP NFQUEUE `48345519646`, select bounds `48345519589`, UDP framing `48345519545`, SSDP M-SEARCH `48345519944`, options parser `48345519832`, network/lease `48345519676`, and 802.1x `48345519733`.
-- Process lifecycle inventory `48343219229` and NVRAM transaction audit `48343219741` passed on `2ddd771e...`.
+### Completed source work
+- `503bcaada957cce6271855c9bb7c9b92b25711c2`: after every PPPD has stopped, cleanup-only now removes bounded `/tmp/ppp/options.wan0..255` and interrupted `.options.wanN.*` staging files. Symlinks are unlinked without following targets; non-regular paths are rejected; independent cleanup continues after an error. Normal startup reconciles stale credentials before creating any macvlan or launching PPPD.
+- `6a1227685be0675e34fcb5ab9bd3839c82b8d314`: partial multi-WAN startup rollback invokes cleanup-only only after all partially launched PPPD processes stop successfully; on stop failure, interface cleanup is skipped.
+- `ed5bd4a3ea8f34f59f91136d2fe9503daac0ceda`: conflicting DHCP RENEW now preserves the last-known-good interface/route/lease snapshot and leaves retry markers pending; initial conflicting BOUND retains the existing clear behavior.
+- `dc1c5f8f36027ad72bb45ce51ce4bfdc7f657094` aligned PPPoE source-contract test markers with the new cleanup regressions.
+- `121691c8db5991f7d200eeba097d8b590bff000e` aligned the WAN teardown embedded assertion and made changes to `scripts/check_pppoe_mwan_status.py` require a complete XY-C1 build through `FIRMWARE_VALIDATION_CHECKERS`. This prevents edits to a production-source gate from being host-only validated.
 
-- PPPoE-MWAN partial-start rollback production change: `net_ppp.c` invokes the existing cleanup-only mode only after partial PPPD stop succeeds; if process stop fails, macvlan cleanup is skipped. Production source SHA: `6a1227685be0675e34fcb5ab9bd3839c82b8d314`.
-- Exact WAN route-status runs `48349625688` (production commit `6a1227685be0675e34fcb5ab9bd3839c82b8d314`) and `48350564877` (first checker correction `7315334afe522b1ab4ce19447c60d12128d437b1`) passed the PPPoE detector, `mwan_lifecycle.sh`, and preceding GNU89/ASan/UBSan steps, then failed in two defects in the new partial-start source-contract checker (wrong branch order; then mixed index spaces). Both were checker-only defects and are corrected by `ef0c939dc487c5b92ea8bfa7def6d01ab17a043b1`.
-- Exact WAN run `48351289657` on `ef0c939...` passed the PPPoE-MWAN contract and preceding host tests, then exposed a stale embedded VPN source contract (`*_publish_record` vs current `*_publish_record_ex`). Updated in `6f42e58f0553e3c9865bd3e3fe25de6802046334`.
-- Exact WAN run `48352276001` on `6f42e58...` passed PPPoE-MWAN and preceding WAN regressions, then exposed that its newly refreshed `_ex` call tokens had not been whitespace-normalized although the callback source had been compacted before matching. Corrected both tokens in `THIS COMMIT`; exact-head rerun pending.
-- XY-C1 run `48351289341` completed job SUCCESS but skipped Build XY-C1/TRX/artifact because the checker-only commit had no firmware-input delta. It does not establish L3 for PPPoE source SHA `6a1227685be0675e34fcb5ab9bd3839c82b8d314`. L3 and L4 remain NOT VERIFIED.
-### Firmware validation boundary
-- XY-C1 firmware validation run `48343219584` completed **SUCCESS** on production-source SHA `2ddd771e5baa1835d5dd9b3b085ac972992ea71c`.
-- Exact job `148443171664`: `Build XY-C1` PASS; `Verify TRX output` PASS; artifact upload PASS. Artifact `XY-C1-firmware-2ddd771e5baa1835d5dd9b3b085ac972992ea71c`, ID `16306400470`, size 12,984,609 bytes, expires `2026-12-16T16:10:40Z`.
-- This closes L3 for that production-source SHA. Do not overstate this as L3 evidence for unrelated later production changes; later main commits in this chain were checkers, logs ### First task for the### First task for the next session
-1. Fetch live `main` and check exact-head PPPoE lifecycle, WAN teardown and WAN route workflows for `THIS COMMIT`. Their first run on `503bcaada957cce6271855c9bb7c9b92b25711c2` failed only at the target-content assertion after the symlink itself had been removed. The test used doubled backslashes in its `printf` format; this correction uses `printf '%s\\n'`. Confirm every lifecycle assertion passes.
-2. Check XY-C1 run `48355544043` on production commit `503bcaada957cce6271855c9bb7c9b92b25711c2`. The commit modifies shipped `trunk/user/pppoe/mwan.sh` and its package trigger; detector must say production inputs changed, then Build XY-C1, TRX verification, and artifact upload must all PASS on this exact SHA before claiming L3.
-3. Credential cleanup source change: bounded `options.wan0..255` plus interrupted `.options.wanN.*`, unlink symlinks without following them, reject non-regular objects, and keep trying unrelated interface/file cleanup after an error. Normal MWAN startup also reconciles stale credentials. Do not repeat; continue from exact CI result.
-4. Frozen backup `backup/pre-plugin-overhaul-2026-11-14` remains `72f4f157a084f8184b9597ca5bf334b8080e5807`; leave it untouched. L4 requires a physical router.
+### Exact-SHA validation
+- On `dc1c5f8f36027ad72bb45ce51ce4bfdc7f657094`: PPPoE multi-WAN lifecycle run `48358133080` PASS; WAN route-status run `48358133556` PASS; WAN teardown run `48358132487` PASS.
+- On `121691c8db5991f7d200eeba097d8b590bff000e`: workflow-size guard `48358322068` PASS; AI handoff contract `48358322246` PASS; HTTPD security regression `48358322145` PASS; WAN teardown regression `48358322025` PASS.
+- XY-C1 run `48358322008` is exact-head for `121691...`. Firmware-input detection completed PASS and `Build XY-C1` was still IN_PROGRESS at the last check; `Verify TRX output` and artifact upload had not run yet. No L3 claim until Build, TRX verification and artifact upload all PASS on that exact production-source tree.
+- Historical failures on `503bca...` and `03faff...` were test/checker expectation mismatches (fixture format and stale success markers), not failed firmware builds. The corrected lifecycle, route and teardown workflows passed on `dc1c...`.
 
-checkpoint
-Re-fetch live main, exact-SHA Actions, frozen backup immutability, and root log count/size before ending. The checkpoint is mandatory; a document edit is conditional. If all checkpoint facts and the first action remain accurate, explicitly conclude the checkpoint with no file change and no commit.
+### First task for the next session
+1. Fetch live `main`; inspect exact run `48358322008` for SHA `121691c8db5991f7d200eeba097d8b590bff000e`. If still running, continue independent work; if failed, inspect the job log and correct the cause; if Build XY-C1, Verify TRX output and artifact upload all pass, record L3 for this exact source tree. L4 remains unverified pending a physical router.
+2. Keep the frozen backup at `72f4f157a084f8184b9597ca5bf334b8080e5807` untouched. Before ending the next session, re-check exact-SHA Actions, backup immutability and root `dev_log.md` rolling-window size.
 
 # Historical handoff archive — MiniUPnP lease/output safety (superseded by the current status above)\n\nThe material below is retained as historical project context. Its repository SHAs, active-task description, and next-session instructions refer to an earlier checkpoint; use the current status section at the top of this file for live state and next actions.\n\n# 2026-12-09 — Session handoff: MiniUPnP lease/output safety
 

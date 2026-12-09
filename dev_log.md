@@ -1,3 +1,11 @@
+## 2026-12-10 — Require XY-C1 build for PPPoE checker changes
+
+- `121691c8db5991f7d200eeba097d8b590bff000e` aligns the WAN teardown cleanup-only marker and adds `scripts/check_pppoe_mwan_status.py` to the firmware-checker build gate and its unit test. Editing the PPPoE-MWAN source contract now requires target MIPS validation.
+- Exact-head host checks: WAN teardown `48358322025`, HTTPD security `48358322145`, workflow-size guard `48358322068`, and AI handoff contract `48358322246` all PASS. PPPoE lifecycle, WAN route and WAN teardown on the preceding test-alignment SHA `dc1c5f8f36027ad72bb45ce51ce4bfdc7f657094` passed runs `48358133080`, `48358133556`, and `48358132487`.
+- Exact XY-C1 run `48358322008` detected production inputs and entered `Build XY-C1`; at checkpoint, build was IN_PROGRESS and TRX/artifact steps were pending. Do not claim L3 until all three firmware steps pass on the exact source tree.
+
+---
+
 ## 2026-12-10 — Fix PPP credential symlink regression fixture formatting
 
 - Exact PPPoE lifecycle run `48355543818`, WAN teardown run `48355543920`, and WAN route run `48355543731` all reached the same new test assertion. The cleanup test already confirmed the `options.wan1` symlink itself was removed; the subsequent target-content comparison failed because the fixture used a doubled backslash in the `printf` format and wrote a literal `\\n`, while the assertion expected a plain line.
