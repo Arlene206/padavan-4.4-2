@@ -52,4 +52,17 @@ miniupnpd_ssdp_parse_positive_decimal_field(const char *text, size_t length,
 	return 0;
 }
 
+/*
+ * Apply the UPnP MX policy after parsing. Strict builds require a positive
+ * MX field; delay-only builds use the protocol-compatible one-second default.
+ * Both modes cap the response window at five seconds.
+ */
+static inline int
+miniupnpd_ssdp_normalize_mx_value(int value, int require_field)
+{
+	if (value <= 0)
+		return require_field ? -1 : 1;
+	return value > 5 ? 5 : value;
+}
+
 #endif /* MINIUPNPD_SSDP_HEADER_POLICY_H */

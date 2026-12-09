@@ -37,6 +37,9 @@ assert "line_length = (int)(line_end - line_start);" in process
 assert "miniupnpd_ssdp_parse_decimal_field(" in process
 assert "miniupnpd_ssdp_parse_positive_decimal_field(" in process
 assert "mx_value = -1" in process
+assert "#ifdef UPNP_STRICT\n\t\tmx_value = miniupnpd_ssdp_normalize_mx_value(mx_value, 1);\n\t\tif (mx_value < 0)" in process
+assert "#elif defined(DELAY_MSEARCH_RESPONSE)\n\t\tmx_value = miniupnpd_ssdp_normalize_mx_value(mx_value, 0);\n#endif" in process
+assert process.index("miniupnpd_ssdp_normalize_mx_value") < process.index("if(st && (st_len > 0))")
 assert "man_len != 15 || memcmp(man," in process
 assert "atoi(" not in process
 for unsafe in (
@@ -56,6 +59,8 @@ for marker in (
     "test_bounded_decimal_fields",
     "test_invalid_and_overflowing_decimal_fields",
     "test_positive_mx_policy_rejects_zero",
+    "test_mx_value_policy",
+    "miniupnpd_ssdp_normalize_mx_value",
     "test_int_maximum_is_accepted",
     "PASS: MiniUPnP SSDP bounded header decimal policy",
 ):

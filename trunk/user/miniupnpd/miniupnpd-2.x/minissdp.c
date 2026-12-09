@@ -996,6 +996,16 @@ ProcessSSDPData(int s, const char *bufr, int n,
 			line_start = line_end + 2;
 		}
 
+#ifdef UPNP_STRICT
+		mx_value = miniupnpd_ssdp_normalize_mx_value(mx_value, 1);
+		if (mx_value < 0) {
+			syslog(LOG_INFO, "ignoring SSDP packet missing or invalid MX: header");
+			return;
+		}
+#elif defined(DELAY_MSEARCH_RESPONSE)
+		mx_value = miniupnpd_ssdp_normalize_mx_value(mx_value, 0);
+#endif
+
 		/*syslog(LOG_INFO, "SSDP M-SEARCH packet received from %s",
 	           sender_str );*/
 		if(st && (st_len > 0))
