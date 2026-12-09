@@ -1,3 +1,12 @@
+## 2026-12-09 — Fail closed when a replacement PID file appears after the old daemon exits
+
+- Found a race in the service-stop wait path: the first post-TERM PID-file scan could observe ENOENT, then a replacement daemon could publish a new PID file before the captured identity was revalidated. The validator saw that the original process had exited and returned ABSENT, allowing the wait loop to report STOPPED while the replacement was live.
+- A PID-file generation mismatch now returns UNKNOWN/EAGAIN even when the captured generation has exited. Added a regression that removes the PID file on TERM, exits the old generation, republishes a different live generation during the next identity check, and asserts that stop sends no KILL and cannot authorize follow-up.
+- Added production source-contract assertions for the unconditional mismatch failure.
+- Parent main: `7a8bc80a786223cccea6332c93ed68b3fc216f2c`. Exact-SHA CI pending.
+
+---
+
 ## 2026-12-09 — Do not treat a vanished service PID file as process exit
 
 - Found a fail-open stop-wait edge case in `service_lifecycle_probe_targets()`: after TERM, if a service removed its PID file before its process actually exited, the scan returned ABSENT with an empty snapshot. The wait loop then reported STOPPED without validating the process identity captured at transaction start, potentially authorizing a restart while the old daemon was still alive.

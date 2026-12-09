@@ -30,8 +30,10 @@ struct fake_service {
 	int pidfile_remove_on_term;
 	unsigned int pidfile_reads;
 	unsigned int pidfile_change_identity_after_reads;
+	unsigned int pidfile_reappear_after_reads;
 	unsigned int sleeps;
 	struct process_identity identity;
+	struct process_identity pidfile_replacement_identity;
 };
 
 struct fake_context {
@@ -222,6 +224,13 @@ fake_read_pidfile(void *opaque, const char *path, const char *name,
 	    strcmp(service->pidfile_path, path) != 0)
 		return PROCESS_PRESENCE_UNKNOWN;
 	service->pidfile_reads++;
+	if (service->pidfile_reappear_after_reads > 0 &&
+	    service->pidfile_reads >= service->pidfile_reappear_after_reads) {
+		service->identity = service->pidfile_replacement_identity;
+		service->present = 1;
+		service->pidfile_present = 1;
+		service->pidfile_reappear_after_reads = 0;
+	}
 	if (service->pidfile_unknown) {
 		if (service->pidfile_error > 0)
 			errno = service->pidfile_error;
@@ -926,6 +935,42 @@ test_result_errno_mapping(void)
 }
 
 static void
+test_pidfile_replacement_after_old_exit_blocks_stop_success(void)
+{
+	struct fake_service service;
+	struct fake_context context;
+	struct service_lifecycle_target target;
+
+	memset(&service, 0, sizeof(service));
+	service.name = "pppd";
+	service.present = 1;
+	service.pidfile_path = "/var/run/ppp10.pid";
+	service.pidfile_present = 1;
+	service.stop_on_term = 1;
+	service.pidfile_remove_on_term = 1;
+	fake_setup(&context, &service, 1);
+	service.pidfile_reappear_after_reads = 6;
+	service.pidfile_replacement_identity = service.identity;
+	service.pidfile_replacement_identity.pid += 1000;
+	service.pidfile_replacement_identity.start_time += 10000;
+	memset(&target, 0, sizeof(target));
+	target.name = service.name;
+	target.pidfile = service.pidfile_path;
+
+	errno = 0;
+	assert(service_lifecycle_stop_targets(&target, 1, &fake_ops, &context,
+					      2, 1) == SERVICE_LIFECYCLE_UNKNOWN);
+	assert(errno == EAGAIN);
+	assert(service.present == 1 && service.pidfile_present == 1);
+	assert(service.pidfile_reads == 6);
+	assert(context.term_signals == 1);
+	assert(context.kill_signals == 0);
+	assert(context.total_sleeps == 0);
+	process_snapshot_release(&target.initial);
+}
+
+
+static void
 test_removed_pidfile_while_process_runs_blocks_stop_success(void)
 {
 	struct fake_service service;
@@ -1011,6 +1056,7 @@ main(void)
 	test_unknown_notification_preserves_validation_errno();
 	test_unknown_identity_preflight_sends_zero_notification_signals();
 	test_notification_api_rejects_stop_and_unsupported_signals();
+	test_pidfile_replacement_after_old_exit_blocks_stop_success();
 	test_removed_pidfile_while_process_runs_blocks_stop_success();
 	test_absent_pidfile_does_not_block_service_stop();
 	test_result_errno_mapping();

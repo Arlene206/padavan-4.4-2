@@ -179,7 +179,13 @@ assert "targets[i].initial.count" in probe_helper_compact
 assert "service_lifecycle_validate_identity(" in probe_helper_compact
 assert "targets[i].initial.items[j]" in probe_helper_compact
 assert "test_removed_pidfile_while_process_runs_blocks_stop_success" in lifecycle_test
+assert "test_pidfile_replacement_after_old_exit_blocks_stop_success" in lifecycle_test
 assert "test_pidfile_replacement_before_signal_blocks_original_target" in lifecycle_test
+replacement_branch = validate_helper_compact.split(
+    "if (!service_lifecycle_identity_equal(&current, identity))", 1
+)[1].split("}", 1)[0]
+assert "errno = EAGAIN;" in replacement_branch
+assert "return PROCESS_PRESENCE_UNKNOWN;" in replacement_branch
 assert "if (state == PROCESS_PRESENCE_UNKNOWN) { if (errno <= 0) errno = EIO; } else { errno = 0; }" in validate_helper_compact
 assert "service_lifecycle_validate_identity(" in policy
 

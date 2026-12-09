@@ -3,31 +3,32 @@
 
 ### Git state
 - Repository: `Arlene206/padavan-4.4-2`.
-- Main parent for current service-stop fix: `0cb5c17eced7717c078cc68a3ea5ebbe43e045d9`.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (unchanged; do not modify).
-- Every multi-file slice is one complete Git tree/commit and a non-forced, expected-SHA main update.
+- Parent main for the current PID-file generation replacement race fix: `7a8bc80a786223cccea6332c93ed68b3fc216f2c`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only).
+- All multi-file changes are one complete Git tree and one atomic commit, followed by a non-forced main ref update with the expected parent SHA.
+- No local checkout or MIPS cross-toolchain is available; do not claim local firmware compilation or physical-router validation.
 
-### Implemented this stretch
-- MiniUPnP: reject embedded NUL/overlong lease records; stage replay and atomically publish the current staging inode; restore the replay function declaration.
-- BusyBox: preserve killall self-match success through PID exit races; require complete positive `killall5 -o` PIDs; reclaim retired crontab snapshots and free all owned fields; prevent duplicate restarts of an identical still-running job across crontab reloads.
-- PPPD: bound PID-file EINTR retries and prevent the outer `/proc/<pid>/stat` reader from resetting the retry budget.
-- Service lifecycle: the wait probe no longer treats a disappeared PID file as proof that the previously selected process exited. It revalidates the original identity before STOPPED can authorize follow-up.
+### Implemented in this stretch
+- MiniUPnP lease replay/text hardening and mapping-output bounds.
+- BusyBox PID parsing, killall race handling, crond retired-snapshot reclamation and duplicate-job prevention across crontab reloads.
+- PPPD bounded PID-file EINTR retry with the outer read loop no longer resetting the retry budget.
+- Service stop now rejects vanished PID files while the selected generation remains alive.
+- Current slice additionally rejects a replacement PID-file generation during stop wait, even if the originally selected process has already exited.
 
-### Validation
-- PASS on `cd73aaa5e1475344242942cec078a3cf3dbb903a`: Crond `48313924761`; process inventory `48313924784`; USB hotplug `48313924773`; MiniUPnP options `48313924443`; UDP framing `48313924719`; lease/text safety `48313924437`; NFQUEUE `48313924638`; SSDP bounds `48313924547`; HTTPD `48313924768`; 802.1x `48313924621`; select bounds `48313924699`; AI docs `48313924428`; NVRAM `48313924519`; process fail-closed `48313924651`.
-- PASS on `b37326d7a7f563a8a2d76518749c1cdc21061a28`: BusyBox procps/killall5 strict parsing `48312881429`.
-- PASS on `0cb5c17eced7717c078cc68a3ea5ebbe43e045d9`: PPPD bounded PID-file I/O `48315070741`; process fail-closed inventory `48315070870`; NVRAM boundary `48315070837`; HTTPD security `48315070753`.
-- XY-C1 Firmware Validation `48315070723` was still IN_PROGRESS at last poll on `0cb5c17...`; its cross-build job had not completed. No L3 claim until Build, TRX verification and artifact upload all pass on one latest production-bearing SHA.
-- The current service PID-file disappearance regression is newly added and exact-SHA validation is pending.
-- Physical-router L4 is NOT VERIFIED.
+### Exact-SHA validation
+- PASS on `0cb5c17eced7717c078cc68a3ea5ebbe43e045d9`: PPPD bounded PID-file I/O `48315070741`; process fail-closed inventory `48315070870`; NVRAM transaction boundary `48315070837`; HTTPD security `48315070753`.
+- XY-C1 on `0cb5c17...` run `48315070723`: Build XY-C1, TRX verification and artifact upload all PASS on that same production-bearing SHA. This result does not validate later production SHAs.
+- On `7a8bc80a786223cccea6332c93ed68b3fc216f2c`: HTTPD `48317491827`, LLTD `48317492149`, watchdog `48317491803`, Inadyn `48317491974`, and all triggered MiniUPnP/802.1x/Crond checks passed. The new PID-file disappearance process regression `48317491994`, NVRAM `48317492254`, and XY-C1 `48317492212` were still in progress at last poll. The separate Process lifecycle inventory job `48317492178` passed.
+- The replacement-generation regression added in this commit has not yet run on its exact resulting SHA. Verify GNU89/ASan/UBSan and the integration source contract before treating it as validated.
+- Physical-router L4 remains NOT VERIFIED.
 
 ### First task for the next session
-1. Check exact-SHA process-lifecycle regression for this commit; confirm the new missing-PID-file case and the full source-contract workflow pass.
-2. Check current XY-C1 Build, TRX verification and artifact upload on the newest production-bearing SHA.
-3. Continue with an independent evidence-backed network/service or firmware defect; do not repeat the completed MiniUPnP, BusyBox, PPPD or PID-file disappearance fixes without new evidence.
+1. Fetch live `main` and check the exact-SHA Process lifecycle regression for this commit. Confirm the new replacement-after-exit case, sanitizer execution and integration source-contract step pass.
+2. Check the newest production-bearing XY-C1 workflow; do not claim L3 until Build, TRX verification and artifact upload all pass on one identical SHA.
+3. Continue an independent evidence-backed networking, service or firmware defect without repeating the completed MiniUPnP, BusyBox, PPPD, or service PID-file race fixes absent new evidence.
 
 ### Mandatory handoff checkpoint
-Inspect live main, frozen backup and exact-SHA Actions before ending. If state and first task remain accurate, do not create a no-op handoff commit.
+Inspect live main, exact-SHA Actions and whether the first task remains accurate before ending. Do not create a no-op handoff commit.
 
 # 2026-12-09 — Session handoff: MiniUPnP lease/output safety
 

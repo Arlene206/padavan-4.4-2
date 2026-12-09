@@ -187,26 +187,12 @@ service_lifecycle_validate_identity(const struct service_lifecycle_target *targe
 		}
 		if (!service_lifecycle_identity_equal(&current, identity)) {
 			/*
-			 * The authority path now selects another generation. If the
-			 * original process is still alive, neither generation may be
-			 * signalled from this stale plan; fail closed instead.
+			 * The authority path now selects another process generation.
+			 * Even if the captured generation has exited, do not let this
+			 * stale stop plan report success while a replacement service
+			 * may already be running.
 			 */
-			errno = 0;
-			state = ops->validate(context, target->name, identity);
-			if (state == PROCESS_PRESENCE_ABSENT) {
-				errno = 0;
-				return state;
-			}
-			if (state == PROCESS_PRESENCE_UNKNOWN) {
-				if (errno <= 0)
-					errno = EIO;
-				return state;
-			}
-			if (state == PROCESS_PRESENCE_RUNNING) {
-				errno = EAGAIN;
-				return PROCESS_PRESENCE_UNKNOWN;
-			}
-			errno = EIO;
+			errno = EAGAIN;
 			return PROCESS_PRESENCE_UNKNOWN;
 		}
 	}
