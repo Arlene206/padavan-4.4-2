@@ -66,6 +66,9 @@ alloc_scan = body(PROCPS, "static procps_status_t* FAST_FUNC alloc_procps_scan("
 scan_entry = body(PROCPS, "procps_status_t* FAST_FUNC procps_scan(")
 require('#include "procps_scan_alloc_policy.h"' in PROCPS and
         "procps_scan_allocate_with(sizeof(*sp), calloc, opendir, free" in alloc_scan and
+        "&scan_state, &proc_dir" in alloc_scan and
+        "sp = scan_state;" in alloc_scan and
+        "(void **)&sp" not in alloc_scan and
         "sp->dir = proc_dir;" in alloc_scan and
         "xzalloc(" not in alloc_scan and "xopendir(" not in alloc_scan and
         "if (!sp)" in scan_entry and "return NULL;" in scan_entry and

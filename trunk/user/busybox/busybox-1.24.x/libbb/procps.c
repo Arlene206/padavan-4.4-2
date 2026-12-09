@@ -215,11 +215,13 @@ static procps_status_t* FAST_FUNC alloc_procps_scan(void)
 {
 	unsigned n = getpagesize();
 	procps_status_t* sp = NULL;
+	void *scan_state = NULL;
 	DIR *proc_dir = NULL;
 
 	if (procps_scan_allocate_with(sizeof(*sp), calloc, opendir, free,
-				     (void **)&sp, &proc_dir) != 0)
+				     &scan_state, &proc_dir) != 0)
 		return NULL;
+	sp = scan_state;
 	sp->dir = proc_dir;
 	while (1) {
 		n >>= 1;
