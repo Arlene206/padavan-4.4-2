@@ -28,6 +28,8 @@ RADIUS_POLICY = (ROOT / "radius_client_packet_debug_policy.h").read_text()
 RADIUS_TEST = (ROOT / "tests/radius_client_debug_bounds.c").read_text()
 RADIUS_RETRY_POLICY = (ROOT / "radius_client_retry_timer_policy.h").read_text()
 RADIUS_RETRY_TEST = (ROOT / "tests/radius_client_retry_timer_policy.c").read_text()
+RADIUS_PRIMARY_POLICY = (ROOT / "radius_client_primary_retry_policy.h").read_text()
+RADIUS_PRIMARY_TEST = (ROOT / "tests/radius_client_primary_retry_policy.c").read_text()
 RADIUS_HEADER = (ROOT / "radius_client.h").read_text()
 TIMEOUT_POLICY = (ROOT / "eloop_timeout_policy.h").read_text()
 WORKFLOW = Path(".github/workflows/rtdot1x-eloop-safety.yml").read_text()
@@ -281,6 +283,8 @@ for watched in (
     "trunk/user/802.1x/src/radius_client.c",
     "trunk/user/802.1x/src/radius_client_server_switch_policy.h",
     "trunk/user/802.1x/src/tests/radius_client_server_switch_policy.c",
+    "trunk/user/802.1x/src/radius_client_primary_retry_policy.h",
+    "trunk/user/802.1x/src/tests/radius_client_primary_retry_policy.c",
     "trunk/user/802.1x/src/radius_client_response_policy.h",
     "trunk/user/802.1x/src/tests/radius_client_response_policy.c",
     "trunk/user/802.1x/src/ieee802_1x.c",
@@ -412,3 +416,25 @@ print("PASS: 802.1x RADIUS identifier reuse unlinks entries and decrements pendi
 print("PASS: 802.1x RADIUS request is queued before its initial UDP send")
 print("PASS: 802.1x RADIUS retry timer failure cleanup contract")
 print("PASS: 802.1x unregister and RADIUS socket lifecycle cleanup contract")
+
+PRIMARY_SCHEDULE = body(RADIUS_CLIENT, "static int Radius_client_schedule_primary_retry(")
+assert "eloop_cancel_timeout(Radius_retry_primary_timer, rtapd, NULL)" in PRIMARY_SCHEDULE
+assert PRIMARY_SCHEDULE.index("eloop_cancel_timeout(") < PRIMARY_SCHEDULE.index("eloop_register_timeout(")
+assert "if (eloop_register_timeout(" in PRIMARY_SCHEDULE
+assert "return -1;" in PRIMARY_SCHEDULE
+assert "Could not schedule primary RADIUS retry timer" in PRIMARY_SCHEDULE
+PRIMARY_CALLBACK = body(RADIUS_CLIENT, "static void Radius_retry_primary_timer(")
+assert "radius_client_primary_retry_schedule_required(" in PRIMARY_CALLBACK
+assert "Radius_client_schedule_primary_retry(rtapd)" in PRIMARY_CALLBACK
+RADIUS_INIT = body(RADIUS_CLIENT, "int Radius_client_init(")
+assert "bReInit" not in RADIUS_INIT
+assert RADIUS_INIT.count("radius_client_primary_retry_schedule_required(") == 2
+assert RADIUS_INIT.count("Radius_client_schedule_primary_retry(rtapd) != 0") == 2
+for marker in (
+    "retry_interval != 0",
+    "ready_sock_count > 0",
+):
+    assert marker in RADIUS_PRIMARY_POLICY
+assert "802.1x RADIUS primary server retry scheduling policy: PASS" in RADIUS_PRIMARY_TEST
+assert "eloop_cancel_timeout(Radius_retry_primary_timer, rtapd, NULL)" in radius_clear
+print("PASS: 802.1x RADIUS primary-server retry timer survives client reinitialization")

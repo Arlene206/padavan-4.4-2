@@ -19,7 +19,9 @@ on:
       - "trunk/user/802.1x/src/tests/radius_ms_attr_bounds.c"
       - "trunk/user/802.1x/src/radius_ms_attr_policy.h"
       - "trunk/user/802.1x/src/tests/radius_client_retry_timer_policy.c"
+      - "trunk/user/802.1x/src/tests/radius_client_primary_retry_policy.c"
       - "trunk/user/802.1x/src/radius_client_retry_timer_policy.h"
+      - "trunk/user/802.1x/src/radius_client_primary_retry_policy.h"
       - "trunk/user/802.1x/src/radius_client_server_switch_policy.h"
       - "trunk/user/802.1x/src/tests/radius_client_server_switch_policy.c"
       - "trunk/user/802.1x/src/radius_client_response_policy.h"
@@ -49,7 +51,9 @@ on:
       - "trunk/user/802.1x/src/tests/radius_ms_attr_bounds.c"
       - "trunk/user/802.1x/src/radius_ms_attr_policy.h"
       - "trunk/user/802.1x/src/tests/radius_client_retry_timer_policy.c"
+      - "trunk/user/802.1x/src/tests/radius_client_primary_retry_policy.c"
       - "trunk/user/802.1x/src/radius_client_retry_timer_policy.h"
+      - "trunk/user/802.1x/src/radius_client_primary_retry_policy.h"
       - "trunk/user/802.1x/src/radius_client_server_switch_policy.h"
       - "trunk/user/802.1x/src/tests/radius_client_server_switch_policy.c"
       - "trunk/user/802.1x/src/radius_client_response_policy.h"
@@ -146,6 +150,17 @@ jobs:
           ASAN_OPTIONS: detect_leaks=1:abort_on_error=1
           UBSAN_OPTIONS: halt_on_error=1
         run: /tmp/8021x-radius-message-authenticator
+      - name: Compile RADIUS primary failback scheduling policy regression with GNU89 Werror and sanitizers
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -O1 \
+            trunk/user/802.1x/src/tests/radius_client_primary_retry_policy.c \
+            -o /tmp/8021x-radius-primary-retry
+      - name: Run RADIUS primary failback scheduling policy regression
+        env:
+          ASAN_OPTIONS: detect_leaks=1:abort_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1
+        run: /tmp/8021x-radius-primary-retry
       - name: Compile RADIUS failover commit policy regression with GNU89 Werror and sanitizers
         run: |
           cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \

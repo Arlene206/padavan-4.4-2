@@ -17,6 +17,7 @@
 #include "radius_client_server_switch_policy.h"
 #include "radius_client_response_policy.h"
 #include "radius_client_packet_debug_policy.h"
+#include "radius_client_primary_retry_policy.h"
 
 /* Defaults for RADIUS retransmit values (exponential backoff) */
 #define RADIUS_CLIENT_FIRST_WAIT 1 /* seconds */
@@ -31,6 +32,28 @@
 static int
 Radius_change_server(rtapd *rtapd, struct hostapd_radius_server *nserv,
 			 struct hostapd_radius_server *oserv, int sock, int auth);
+
+static void
+Radius_retry_primary_timer(void *eloop_ctx, void *timeout_ctx);
+
+static int Radius_client_schedule_primary_retry(rtapd *rtapd)
+{
+	int interval = rtapd->conf->radius_retry_primary_interval;
+
+	if (interval == 0)
+		return 0;
+
+	/* Reinitialization may have cancelled the old timer; never duplicate it. */
+	eloop_cancel_timeout(Radius_retry_primary_timer, rtapd, NULL);
+	if (eloop_register_timeout(interval, 0,
+				   Radius_retry_primary_timer, rtapd, NULL) != 0)
+	{
+		DBGPRINT(RT_DEBUG_ERROR,
+			"Could not schedule primary RADIUS retry timer; automatic primary failback stops until reinitialization\n");
+		return -1;
+	}
+	return 0;
+}
 
 static void Radius_client_msg_free(struct radius_msg_list *req)
 {
@@ -614,9 +637,9 @@ static void Radius_retry_primary_timer(void *eloop_ctx, void *timeout_ctx)
 	}
 #endif
 
-	if (rtapd->conf->radius_retry_primary_interval)
-		eloop_register_timeout(rtapd->conf->radius_retry_primary_interval, 0,
-				       Radius_retry_primary_timer, rtapd, NULL);
+	if (radius_client_primary_retry_schedule_required(
+		rtapd->conf->radius_retry_primary_interval, 1))
+		(void)Radius_client_schedule_primary_retry(rtapd);
 }
 
 static void Radius_client_close_auth_sock(int *sock)
@@ -692,7 +715,7 @@ static int Radius_client_init_auth(rtapd *rtapd)
 int Radius_client_init(rtapd *rtapd)
 {
 #ifdef MULTIPLE_RADIUS
-	int i, ready_sock_count = 0, bReInit = 1;
+	int i, ready_sock_count = 0;
 #endif
 
 	if (rtapd->radius == NULL)
@@ -707,7 +730,6 @@ int Radius_client_init(rtapd *rtapd)
 		for (i = 0; i < MAX_MBSSID_NUM; i++)
 			rtapd->radius->mbss_auth_serv_sock[i] = -1;
 
-		bReInit= 0;
 #else
 		rtapd->radius->auth_serv_sock = -1;
 #endif
@@ -734,16 +756,20 @@ int Radius_client_init(rtapd *rtapd)
 	else
 		DBGPRINT(RT_DEBUG_TRACE, "Radius_client_init : ready_sock_count %d \n", ready_sock_count);
 
-	if (rtapd->conf->radius_retry_primary_interval && !bReInit && ready_sock_count > 0)
-		eloop_register_timeout(rtapd->conf->radius_retry_primary_interval, 0, Radius_retry_primary_timer, rtapd, NULL);
+	if (radius_client_primary_retry_schedule_required(
+		rtapd->conf->radius_retry_primary_interval, ready_sock_count) &&
+	    Radius_client_schedule_primary_retry(rtapd) != 0)
+		return -1;
 #else
-	if( rtapd->radius->auth_serv_sock < 0)
-	{
-		if (rtapd->conf->auth_server && Radius_client_init_auth(rtapd))
-			return -1;
-		if (rtapd->conf->radius_retry_primary_interval)
-			eloop_register_timeout(rtapd->conf->radius_retry_primary_interval, 0, Radius_retry_primary_timer, rtapd, NULL);
-	}
+	if (rtapd->radius->auth_serv_sock < 0 &&
+	    rtapd->conf->auth_server && Radius_client_init_auth(rtapd))
+		return -1;
+
+	if (radius_client_primary_retry_schedule_required(
+		rtapd->conf->radius_retry_primary_interval,
+		rtapd->radius->auth_serv_sock >= 0 ? 1 : 0) &&
+	    Radius_client_schedule_primary_retry(rtapd) != 0)
+		return -1;
 #endif	
 	return 0;
 }

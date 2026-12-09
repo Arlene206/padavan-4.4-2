@@ -1,3 +1,12 @@
+## 2026-12-09 — Restore RADIUS primary failback timer after configuration reload
+
+- \`Radius_client_clear()\` cancels \`Radius_retry_primary_timer\` but retains the allocated \`radius_client_data\`. In \`MULTIPLE_RADIUS\`, \`Radius_client_init()\` treated a reused allocation as a reason not to schedule the timer (\`bReInit\`), so every reload silently disabled periodic failback to the primary RADIUS server.
+- Removed the allocation-age gate. Scheduling now depends on the configured retry interval and the number of ready authentication sockets, and the same helper is used by single- and multiple-RADIUS builds. Existing timers are cancelled before re-arming to prevent duplicates.
+- Initial timer allocation failure now fails RADIUS client initialization; a later re-arm failure emits an explicit error instead of silently stopping automatic failback. Added GNU89/ASan/UBSan policy coverage and production-source assertions for the reload contract.
+- Exact-head 802.1x and XY-C1 Actions are pending after commit; no physical-router L4 is claimed.
+
+---
+
 ## 2026-12-09 — Do not let unauthenticated RADIUS replies ACK pending requests
 
 - `Radius_client_receive()` removed a request from the retransmission queue as soon as the response Identifier matched, before any registered handler checked the Response-Authenticator / Message-Authenticator. `ieee802_1x_receive_auth()` returned UNKNOWN on failed authentication, but the caller had already freed the request. A spoofed response with a guessed 8-bit Identifier could therefore cancel a legitimate authentication retry without a valid shared-secret authenticator.
