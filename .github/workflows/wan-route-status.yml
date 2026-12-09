@@ -1627,8 +1627,8 @@ jobs:
           assert "return route_del(" in route_operation
           route_apply = body(vpn_client, "static int\nvpn_client_route_lease_apply_record(")
           assert "vpn_client_route_lease_apply(" in route_apply
-          route_publish = body(vpn_client, "static int\nvpn_client_route_lease_publish_record(")
-          assert "vpn_client_route_lease_file_publish(" in route_publish
+          route_publish = body(vpn_client, "static int\nvpn_client_route_lease_publish_record_ex(")
+          assert "vpn_client_route_lease_file_publish_ex(" in route_publish
           assert "VPN_CLIENT_ROUTE_LEASE_FILE" in route_publish
           assert "vpnc_route_dgw(" not in vpn_client
           assert "vpnc_route_to_remote_lan(" not in vpn_client
@@ -1638,7 +1638,7 @@ jobs:
           up_tokens = (
               "vpn_client_route_lease_replay_saved()",
               "vpn_client_route_lease_build_record(ifname,gw,&route_lease)",
-              "vpn_client_route_lease_publish_record(&route_lease)",
+              "vpn_client_route_lease_publish_record_ex(&route_lease, &route_lease_published)",
               "vpn_client_route_lease_apply_record(&route_lease,1)",
               'vpn_client_nvram_set_temp_status(NULL,"vpnc_state_t","1")',
           )
@@ -1658,7 +1658,7 @@ jobs:
               "vpn_client_route_lease_file_read(VPN_CLIENT_ROUTE_LEASE_FILE,&route_lease,&route_lease_present)",
               "if(route_cleanup_status==0&&!route_lease_present){",
               "vpn_client_route_lease_build_record(ifname,gw,&route_lease)",
-              "vpn_client_route_lease_publish_record(&route_lease)",
+              "vpn_client_route_lease_publish_record_ex(&route_lease, &route_lease_published)",
               "vpn_client_route_lease_apply_record(&route_lease,0)",
               "vpn_client_route_lease_file_remove(VPN_CLIENT_ROUTE_LEASE_FILE)!=0)",
               "status=route_status_accumulate(status,route_cleanup_status);",
