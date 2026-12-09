@@ -65,8 +65,8 @@ ADD_ATTR = body(RADIUS, "struct radius_attr_hdr *Radius_msg_add_attr(")
 assert '#include "radius_buffer_rebase_policy.h"' in RADIUS
 assert "radius_buffer_pointer_offset(" in ADD_ATTR
 assert "radius_buffer_pointer_rebase(" in ADD_ATTR
-assert ADD_ATTR.index("radius_buffer_pointer_offset(") < ADD_ATTR.index("realloc(")
-assert ADD_ATTR.index("realloc(") < ADD_ATTR.index("radius_buffer_pointer_rebase(")
+assert ADD_ATTR.index("radius_buffer_pointer_offset(") < ADD_ATTR.index("realloc(msg->buf,")
+assert ADD_ATTR.index("realloc(msg->buf,") < ADD_ATTR.index("radius_buffer_pointer_rebase(")
 assert "nbuf - msg->buf" not in ADD_ATTR
 assert "msg->buf_used > 0xffff - sizeof(*attr) - data_len" in ADD_ATTR
 for marker in (
