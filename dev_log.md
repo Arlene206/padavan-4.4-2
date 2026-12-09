@@ -1,3 +1,11 @@
+## 2026-12-09 — Keep MSD Lite exec argument mutable for the eval ABI
+
+- The XY-C1 cross-build reported `-Wdiscarded-qualifiers` at the MSD Lite `eval()` call: its argv macro builds a `char *` vector, but the destination path was declared `const char *`. Make the fixed destination a local mutable character array so the argument type matches the exec wrapper without casting away const; the path contents and launch behavior remain unchanged.
+- Exact-SHA firmware compile validation pending.
+- Parent main: `e3a248afa33ef4f0068d92973faaf09f44c5c59c`.
+
+---
+
 ## 2026-12-09 — Repair bridge cleanup workflow indentation
 
 - The first exact-SHA run for bridge ownership commit `3da13bab7df0377aa5bc71a59d548577024d42f8`, run `48334069716`, failed before creating a job because the inserted Python source-contract assertions were not indented inside the YAML block scalar.

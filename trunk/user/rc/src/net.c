@@ -853,7 +853,7 @@ start_udpxy_locked(char *wan_ifname)
 #if defined (APP_MSD_LITE)
 	{
 		const char *src_conf = "/etc_ro/msd_lite.conf";
-		const char *dst_conf = "/etc/storage/msd_lite.conf";
+		char dst_conf[] = "/etc/storage/msd_lite.conf";
 		int config_status;
 		int marker_api_result, marker_errno, marker_status;
 
