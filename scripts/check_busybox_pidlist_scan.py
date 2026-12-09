@@ -525,21 +525,24 @@ pgrep_loop = pgrep.index("while ((proc = procps_scan(")
 pgrep_scan_snapshot = pgrep.index("scan_error = errno;", pgrep_loop)
 pgrep_preflight = pgrep.index("if (pkill && pending_count != 0", pgrep_scan_snapshot)
 pgrep_guard = pgrep.index("pgrep_pid_scan_error_blocks_signal(", pgrep_preflight)
-pgrep_cleanup = pgrep.index("if (cmd_last)", pgrep_guard)
+pgrep_cleanup = pgrep.index("if (selected_cmd)", pgrep_guard)
 require(pgrep_loop < pgrep_scan_snapshot < pgrep_preflight < pgrep_guard < pgrep_cleanup and
-        "pgrep_pid_scan_error_blocks_signal(scan_error, OPT_FIRST != 0," in
+        "pgrep_pid_scan_error_blocks_signal(scan_error)" in
+        pgrep[pgrep_guard:pgrep_cleanup] and
+        "pgrep_pid_scan_error_blocks_signal(scan_error," not in
         pgrep[pgrep_guard:pgrep_cleanup] and
         "if (identity_error && errno != 0)" in pgrep[pgrep_guard:pgrep_cleanup] and
         "if (scan_error == 0)" in pgrep[pgrep_guard:pgrep_cleanup] and
-        "errno != 0 && !(OPT_FIRST && matched_pid != 0)" not in
-        pgrep[pgrep_guard:pgrep_cleanup] and
-        "return pkill ? pgrep_pid_signal_exit_status((unsigned int)signaled_count) : matched_pid == 0;" in pgrep and
-        pgrep.count("if (act(") == 4 and pgrep.count("signaled_count++;") == 4,
+        "if (selected_cmd)" in pgrep[pgrep_guard:] and
+        "selected_cmd = saved_cmd;" in pgrep and
+        "selected_start_time = proc->start_time;" in pgrep and
+        "selected_pid = proc->pid;" in pgrep and
+        "return pkill ? pgrep_pid_signal_exit_status((unsigned int)signaled_count) : matched_pid == 0;" in pgrep,
         "pgrep/pkill must preserve scan errors and report success only when pkill signals at least one process")
 require("test_scan_error_signal_gate" in PGREP_POLICY_TEST and
-        "pgrep_pid_scan_error_blocks_signal(EIO, 1, 1) == 0" in PGREP_POLICY_TEST and
-        "pgrep_pid_scan_error_blocks_signal(EIO, 0, 1) == 1" in PGREP_POLICY_TEST,
-        "pgrep scan-error gate must retain tests for fail-closed -n/default and intentional -o behavior")
+        "pgrep_pid_scan_error_blocks_signal(EIO) == 1" in PGREP_POLICY_TEST and
+        "pgrep_pid_scan_error_blocks_signal(EIO, 1, 1)" not in PGREP_POLICY_TEST,
+        "pgrep scan-error gate must block every oldest/newest decision based on an incomplete inventory")
 require('bb_perror_msg("can\'t scan /proc")' in pgrep,
         "pgrep/pkill must report process-list read failures")
 
