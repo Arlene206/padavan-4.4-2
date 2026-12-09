@@ -276,9 +276,10 @@ exit 0
 calls=$(cat "$MOCK_PIDOF_CALLS_FILE")
 calls=$((calls + 1))
 printf '%s\\n' "$calls" > "$MOCK_PIDOF_CALLS_FILE"
-# One initial inventory + four bounded readiness probes precede the rollback
-# process snapshot. Expose the late fork only on that sixth pidof call.
-if [ "${MOCK_LATE_CHILD_ON_TIMEOUT:-0}" = 1 ] && [ "$calls" -ge 6 ]; then
+# Each confirmed-ABSENT state performs two pidof calls (candidate query
+# plus post-scan race check): preflight uses 2 and four readiness probes use
+# 8. Expose the late fork on the rollback snapshot's first pidof query (11).
+if [ "${MOCK_LATE_CHILD_ON_TIMEOUT:-0}" = 1 ] && [ "$calls" -ge 11 ]; then
     echo running > "$MOCK_STATE_FILE"
 fi
 case "$(cat "$MOCK_STATE_FILE")" in
