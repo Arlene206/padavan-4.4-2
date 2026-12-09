@@ -210,6 +210,7 @@ scan_report = killall5.index('bb_perror_msg("process scan failed")', continue_po
 allocation_report = killall5.index(
     'bb_perror_msg("cannot stage process list")', scan_report
 )
+allocation_errno = killall5.rfind("errno = allocation_error;", allocation_report)
 signal_report = killall5.index("bb_perror_msg(\"can't signal pid %d\"", allocation_report)
 assert "signal pid %d" in killall5[signal_report:signal_report + 100]
 resume_report = killall5.index('bb_perror_msg("can\'t resume processes")', signal_report)
@@ -234,12 +235,12 @@ require("PSSCAN_PID|PSSCAN_SID|PSSCAN_START_TIME" in killall5 and
         "killall5_pid_is_omitted((pid_t)p->pid, omit_pids, omit_count)" in scan_body and
         "kill(p->pid, signo)" not in scan_body,
         "killall5 must not signal a process during procfs enumeration")
-stage_failure_body = killall5[stage_failure:stage_resume]
+stage_failure_body = killall5[stage_failure:stage_resume + len("goto resume;")]
 require("struct killall5_candidate *pending = NULL;" in killall5 and
         "pending = xzalloc(" not in killall5 and
         "pending = xrealloc_vector(" not in scan_body and
         "return realloc(items, bytes);" in KILL and
-        "errno = allocation_error;" in killall5[allocation_report:signal_report] and
+        allocation_errno >= 0 and allocation_errno < allocation_report and
         "free(pending);" in killall5 and "free(omit_pids);" in killall5 and
         "allocation_error" in killall5 and "signal_error" in killall5 and
         "resume_error" in killall5 and
