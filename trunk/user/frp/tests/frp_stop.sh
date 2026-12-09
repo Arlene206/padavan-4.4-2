@@ -153,6 +153,7 @@ remove_process()
 }
 FRP_MATCH_REUSE_PID=
 FRP_MATCH_REUSE_CALL=0
+FRP_MATCH_UNREADABLE_CALL=0
 FRP_MATCH_REPLACE_EXE=0
 FRP_MATCH_CALLS_FILE="$test_root/executable-match-calls"
 FRP_MATCH_CALLS=0
@@ -174,7 +175,12 @@ frp_proc_executable_matches()
 		FRP_MATCH_CALLS=$(cat "$FRP_MATCH_CALLS_FILE" 2>/dev/null || echo 0)
 		FRP_MATCH_CALLS=$((FRP_MATCH_CALLS + 1))
 		printf '%s\n' "$FRP_MATCH_CALLS" > "$FRP_MATCH_CALLS_FILE"
-		if [ "$FRP_MATCH_CALLS" -eq "$FRP_MATCH_REUSE_CALL" ]; then
+		if [ "$FRP_MATCH_UNREADABLE_CALL" -gt 0 ] &&
+		   [ "$FRP_MATCH_CALLS" -eq "$FRP_MATCH_UNREADABLE_CALL" ]; then
+			# Keep the proc directory alive but remove identity metadata.
+			rm -f "$FRP_PROC_ROOT/$FRP_MATCH_REUSE_PID/status"
+		elif [ "$FRP_MATCH_REUSE_CALL" -gt 0 ] &&
+		     [ "$FRP_MATCH_CALLS" -eq "$FRP_MATCH_REUSE_CALL" ]; then
 			# Recycle the PID only after the old executable inode was verified.
 			frp_test_write_stat "$FRP_MATCH_REUSE_PID" frpc 200
 			if [ "$FRP_MATCH_REPLACE_EXE" = "1" ]; then
@@ -295,6 +301,23 @@ FRP_MATCH_REUSE_PID=
 frp_process_matches 101 frpc || fail "replacement FRP fixture did not remain a valid process"
 [ "$frp_match_start_time" = 200 ] || fail "PID generation change was not injected before revalidation"
 echo "FRP identical-command PID reuse is rejected before signalling: PASS"
+
+# Missing identity metadata on an extant proc entry is not a definite mismatch.
+setup_crontab
+clear_processes
+add_process 101 frpc /tmp/frp/myfrpc.ini
+: > "$SIGNAL_LOG"
+FRP_MATCH_REUSE_PID=101
+FRP_MATCH_REUSE_CALL=0
+FRP_MATCH_UNREADABLE_CALL=3
+FRP_MATCH_CALLS=0
+: > "$FRP_MATCH_CALLS_FILE"
+if frp_signal_all TERM; then fail "live PID with missing status metadata was accepted"; fi
+FRP_MATCH_REUSE_PID=
+FRP_MATCH_UNREADABLE_CALL=0
+[ "$(cat "$FRP_MATCH_CALLS_FILE")" -eq 3 ] || fail "unreadable status fault was not injected at revalidation"
+[ ! -s "$SIGNAL_LOG" ] || fail "FRP signalled a process after identity metadata became UNKNOWN"
+echo "FRP extant PID with missing revalidation metadata remains UNKNOWN: PASS"
 
 # Reuse the PID after the old executable inode has been checked but before
 # argv/UID collection completes. Without a before/after start-time bracket,

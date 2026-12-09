@@ -1,3 +1,11 @@
+## 2026-12-08 — Distinguish FRP PID reuse from unknown procfs metadata
+
+- Parent main: `908dc2f4728088c8cef22a7ebdd31464cca44ad7`. The second phase of `frp_service_pids()` treated both `frp_process_matches()` return 1 (definite identity mismatch/PID generation change) and return 2 (identity unavailable) as UNKNOWN. This caused the existing identical-command PID reuse stop regression to fail closed unnecessarily.
+- Skip only a definite mismatch so a recycled PID cannot enter the original snapshot; preserve UNKNOWN for an extant procfs entry whose status/identity metadata is unreadable. Unexpected return states remain fail-closed.
+- Added a shell fault-injection regression for a live process whose status file disappears during revalidation, and checker assertions for the 1/2/default tri-state branches. Exact-SHA FRP and firmware Actions pending; no target hardware test is claimed.
+
+---
+
 ## 2026-12-08 — Preserve pthread_sigmask failures during Firefly startup
 
 - Parent main: `7aa46dc70be30a857cd38299e5f3293211572ef0`. `_os_start_signal_handler()` compared `pthread_sigmask(SIG_BLOCK, ...)` with -1. POSIX pthread APIs return the error number directly and need not set errno, so positive EINVAL/EPERM values were incorrectly accepted as successful signal setup.

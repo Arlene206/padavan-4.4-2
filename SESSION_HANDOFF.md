@@ -1,10 +1,11 @@
 # 2026-12-08 接力状态（当前更新）
 
-- 当前 main 父提交：`a927fda47d79b0260d27a99c011487fa14b46844`。冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 保持 `72f4f157a084f8184b9597ca5bf334b8080e5807`，禁止写入；所有改动只提交 main，使用完整 tree/commit 和 expected-SHA 非强制更新。
-- PoPToP 信号管道读取缺陷已关闭：`7aa46dc70be30a857cd38299e5f3293211572ef0` 修复 read 错误、EOF、短记录被误判为信号 0；该 SHA 的 control signal #48207194555、PID-file startup #48207194655、Process inventory #48207194599、NVRAM boundary #48207194610、AI handoff #48207194590、802.1x #48207194598、MiniUPnP 和 HTTPD 回归均 PASS。
-- Firefly 新缺陷已修复：`pthread_sigmask()` 返回错误号而不是 -1/errno，旧判断会把 EINVAL/EPERM 当成功。源码/策略/测试提交 `3bebc347797c63dc0d569447dcff7ad121ccf73b`；checker 先后在 `298a1b61`、`e3b4e85d` 修正两次。最终 `e3b4e85d` exact-SHA Firefly workflow #48207989992 全部 PASS（原子配置发布、INI parser、PID policy、新 pthread signal-mask 回归、源码集成 checker、凭据快照检查）；同 SHA HTTPD #48207996933 全部 PASS。前两个 checker-only SHA 的 FAIL 原因均已找到并由后续修复消除，不能把它们当作最终回归失败。
-- 固件边界：`3bebc347` 的 XY-C1 #48207647601 上次检查全部 host guards/regressions PASS，正在 `Build XY-C1`，TRX/artifact 尚未结束；不得称 L3 PASS。#48207194557（7aa SHA）也曾在相同阶段 pending。实体路由器 L4 未验证。
-- 下一项：继续 P1 service lifecycle/network-state 中尚未关闭且有明确 caller 的错误传播/失败回滚缺陷，保持小切片；同时检查 #48207647601 的同 SHA Build/TRX/artifact。不要重做已通过的 PoPToP/Firefly/NVRAM 审计，不把 host 测试等同真实固件/设备验证。
+- 当前 main 父提交：`908dc2f4728088c8cef22a7ebdd31464cca44ad7`。FRP 两阶段进程快照的状态语义不一致：`frp_process_matches()` 返回 1 表示身份明确不匹配（包括 PID generation 已变化），返回 2 才表示身份信息未知；二次验证原先把两者一律作为 UNKNOWN，导致 PID reuse regression 失败。当前修复只跳过明确不匹配的旧 generation；仍存活但元数据不可读时返回 UNKNOWN 并且不发信号。
+- `frp_stop.sh` 增加第二阶段状态缺失注入：保留 proc 目录并删除 status 文件，要求 inventory 失败且 signal log 为空；既有 identical-command PID reuse 测试要求成功跳过替换 PID。checker 锁定 1/2/其他状态分支顺序。
+- FRP 历史失败证据：`4a7e7e80` exact SHA 的 FRP lifecycle #48016213763 因 “PID reuse made FRP signal inventory UNKNOWN” 失败；对应源逻辑仍存在于本次 parent。尚未对本修复 SHA 声称任何 Actions 结果。
+- 最近已验证：`8d54007d` PoPToP signal setup regression #48206524125 PASS、PID file #48206524044 PASS、Process inventory #48206524091 PASS、AI handoff #48206524380 PASS；`7aa46dc7` XY-C1 #48207194557 后续 PASS。DHCPv6 IA control-socket retry 和 errno logger 顺序在 `79f4228e` exact SHA PASS；Firefly signal mask checker 修复 `e3b4e85d` exact job PASS。
+- 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 保持 `72f4f157a084f8184b9597ca5bf334b8080e5807`，不得修改。新改动只在 main，以完整 tree/commit + expected-SHA 非强制更新。
+- 下一项：验证本提交 FRP lifecycle、Process inventory、AI handoff 和 XY-C1 exact-SHA Actions；若失败读取 job log 并修复。PASS 后继续 roadmap P1 中未关闭的 service/network state 缺陷。固件 L3 仅根据同 SHA Build/TRX/artifact 记录；实体设备 L4 未验证。
 
 ---
 

@@ -448,6 +448,23 @@ require(candidate_append in service_pids and post_scan in service_pids and
         'frp_process_matches "$frp_signal_pid" "$frp_signal_service" "$frp_signal_start"' in signal_body and
         "while IFS=' ' read -r frp_signal_pid frp_signal_start" in signal_body,
         "FRP snapshots must revalidate all PID/start-time pairs before emitting any records")
+
+recheck_status = service_pids.index("frp_scan_status=$?", service_pids.index(recheck_identity))
+tri_state_case = service_pids.index('case "$frp_scan_status" in', recheck_status)
+mismatch_case = service_pids.index("1)", tri_state_case)
+mismatch_continue = service_pids.index("continue", mismatch_case)
+unknown_case = service_pids.index("2)", mismatch_continue)
+unknown_vanished = service_pids.index(vanished_only, unknown_case)
+unknown_return = service_pids.index("return 2", unknown_vanished)
+fallback_case = service_pids.index("*)", unknown_return)
+fallback_return = service_pids.index("return 2", fallback_case)
+require(recheck_status < tri_state_case < mismatch_case < mismatch_continue <
+        unknown_case < unknown_vanished < unknown_return < fallback_case < fallback_return,
+        "FRP post-scan revalidation must skip definite PID reuse but fail closed on UNKNOWN metadata")
+for marker in ("FRP_MATCH_UNREADABLE_CALL=0",
+               'rm -f "$FRP_PROC_ROOT/$FRP_MATCH_REUSE_PID/status"',
+               "FRP extant PID with missing revalidation metadata remains UNKNOWN: PASS"):
+    require(marker in stop_test, f"FRP post-scan UNKNOWN regression missing {marker}")
 require("tr -cd" not in process_match and "wc -c" not in process_match and
         process_match.index('wc -l < "$frp_match_cmdline"') <
         process_match.index("LC_ALL=C tr") <

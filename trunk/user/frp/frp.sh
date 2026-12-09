@@ -322,9 +322,22 @@ frp_service_pids()
 			frp_scan_verified_pids="${frp_scan_verified_pids}${frp_scan_verified_pids:+ }$frp_scan_pid:$frp_match_start_time"
 		else
 			frp_scan_status=$?
-			[ -d "$FRP_PROC_ROOT/$frp_scan_pid" ] || continue
-			# An extant changed/unreadable candidate makes the snapshot UNKNOWN.
-			return 2
+			case "$frp_scan_status" in
+				1)
+					# The original PID generation is gone or no longer matches.
+					# A replacement PID must not enter the original snapshot.
+					continue
+					;;
+				2)
+					# An extant candidate with unreadable identity metadata makes
+					# the snapshot UNKNOWN; a vanished procfs entry is harmless.
+					[ -d "$FRP_PROC_ROOT/$frp_scan_pid" ] || continue
+					return 2
+					;;
+				*)
+					return 2
+					;;
+			esac
 		fi
 	done
 
