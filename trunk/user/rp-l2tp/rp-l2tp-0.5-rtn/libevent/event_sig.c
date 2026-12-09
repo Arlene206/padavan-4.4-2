@@ -92,18 +92,28 @@ DoPipe(EventSelector *es,
 {
     char buf[64];
     int i;
+    int was_pending;
 
-    /* Clear buffer */
-    read(fd, buf, 64);
+    /* Clear the notification byte before reopening the wakeup path. */
+    read(fd, buf, sizeof(buf));
     PipeFull = 0;
 
-    /* Fire handlers */
-    for (i=0; i<MAX_SIGNALS; i++) {
-	if (rp_l2tp_signal_event_take(&SignalHandlers[i].fired) &&
-	    SignalHandlers[i].handler) {
-	    SignalHandlers[i].handler(i);
+    /*
+     * Each flag is consumed with its own signal blocked across the read/clear
+     * pair. A same-signal delivery after unblocking queues a fresh pipe byte.
+     */
+    for (i=1; i<MAX_SIGNALS; i++) {
+	if (rp_l2tp_signal_event_take(&SignalHandlers[i].fired, i,
+				      &was_pending) != 0) {
+	    int saved_errno = errno;
+
+	    rp_l2tp_signal_pipe_wakeup(Pipe[1], &PipeFull, i, write);
+	    errno = saved_errno;
+	    bb_perror_msg("cannot snapshot signal %d", i);
+	    continue;
 	}
-	
+	if (was_pending && SignalHandlers[i].handler)
+	    SignalHandlers[i].handler(i);
     }
 }
 
@@ -119,8 +129,8 @@ DoPipe(EventSelector *es,
 static void
 sig_handler(int sig)
 {
-    if (sig <0 || sig > MAX_SIGNALS) {
-	/* Ooops... */
+    if (!rp_l2tp_signal_number_valid(sig, MAX_SIGNALS)) {
+	/* Ignore signal numbers outside the SignalHandlers array. */
 	return;
     }
     rp_l2tp_signal_event_record(&SignalHandlers[sig].fired);
@@ -214,6 +224,10 @@ Event_HandleSignal(EventSelector *es,
 {
     struct sigaction act;
 
+    if (!rp_l2tp_signal_number_valid(sig, MAX_SIGNALS)) {
+	errno = EINVAL;
+	return -1;
+    }
     if (SetupPipes(es) < 0) return -1;
 
     act.sa_handler = sig_handler;

@@ -14,16 +14,48 @@ assert '#include "event_signal_flag_policy.h"' in SOURCE
 assert "rp_l2tp_signal_event_flag fired;" in SOURCE
 assert "int fired;" not in SOURCE
 assert "rp_l2tp_signal_event_record(&SignalHandlers[sig].fired);" in SOURCE
-assert "rp_l2tp_signal_event_take(&SignalHandlers[i].fired)" in SOURCE
+assert "rp_l2tp_signal_event_take(&SignalHandlers[i].fired, i," in SOURCE
 assert "typedef volatile sig_atomic_t rp_l2tp_signal_event_flag;" in HEADER
-assert "sig_atomic_t pending = *flag;" in HEADER
+assert "rp_l2tp_signal_number_valid" in HEADER
+assert "sigprocmask(how, set, old_set);" in HEADER
+assert "mask_fn(SIG_BLOCK, &signal_set, &previous_mask, context)" in HEADER
+assert "pending = *flag;" in HEADER
 assert "*flag = 0;" in HEADER
+assert "mask_fn(SIG_SETMASK, &previous_mask, NULL, context)" in HEADER
+assert "if (pending)" in HEADER
 assert "event_signal_flag_policy.h" in MAKEFILE
 assert "event_sig.o: event_sig.c $(HDRS)" in MAKEFILE
+
+do_pipe_start = SOURCE.index("DoPipe(EventSelector *es")
+do_pipe_end = SOURCE.index("* %FUNCTION: sig_handler", do_pipe_start)
+do_pipe = SOURCE[do_pipe_start:do_pipe_end]
+assert "read(fd, buf, sizeof(buf));" in do_pipe
+assert "PipeFull = 0;" in do_pipe
+assert "rp_l2tp_signal_event_take(&SignalHandlers[i].fired, i," in do_pipe
+assert do_pipe.index("read(fd, buf, sizeof(buf));") < do_pipe.index("PipeFull = 0;")
+assert do_pipe.index("PipeFull = 0;") < do_pipe.index(
+    "rp_l2tp_signal_event_take(&SignalHandlers[i].fired, i,"
+)
+assert "SignalHandlers[i].handler(i);" in do_pipe
+assert "rp_l2tp_signal_pipe_wakeup(Pipe[1], &PipeFull, i, write);" in do_pipe
+
+signal_handler = SOURCE.split("sig_handler(int sig)", 1)[1].split(
+    "/*", 1
+)[0]
+assert "rp_l2tp_signal_number_valid(sig, MAX_SIGNALS)" in signal_handler
+event_register = SOURCE.split("Event_HandleSignal(EventSelector *es", 1)[1].split(
+    "/*", 1
+)[0]
+assert "rp_l2tp_signal_number_valid(sig, MAX_SIGNALS)" in event_register
+assert event_register.index("rp_l2tp_signal_number_valid") < event_register.index("SetupPipes(es)")
+
 for marker in (
-    "test_signal_event_flag_records_and_consumes_pending_event",
-    "test_independent_signal_events_do_not_clear_each_other",
-    "test_multiple_occurrences_coalesce_until_consumed",
+    "test_signal_arriving_during_restore_is_not_lost",
+    "test_new_signal_after_empty_snapshot_remains_pending",
+    "test_block_failure_preserves_pending_flag_and_output",
+    "test_restore_failure_requeues_captured_and_new_events",
+    "test_valid_signal_index_is_strictly_bounded",
+    "test_invalid_take_arguments_are_rejected",
 ):
     assert marker in TEST
 
