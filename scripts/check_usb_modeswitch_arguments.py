@@ -115,7 +115,7 @@ if "could not allocate memory for configuration line" not in source:
 if '#include "usb_modeswitch_message_alloc_policy.h"' not in source:
     fail("production message buffers do not use the checked allocation policy")
 message_allocation_call = (
-    "usb_modeswitch_allocate_message_buffers(&Messages, MSG_DIM, LINE_DIM, calloc, free)"
+    "usb_modeswitch_allocate_message_buffers( &Messages, MSG_DIM, LINE_DIM, calloc, free)"
 )
 if message_allocation_call not in normalized_source:
     fail("production message buffer vector is not allocated through the complete-vector helper")
