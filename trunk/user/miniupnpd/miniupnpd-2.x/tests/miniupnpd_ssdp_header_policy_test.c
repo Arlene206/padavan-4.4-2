@@ -45,6 +45,24 @@ test_invalid_and_overflowing_decimal_fields(void)
 }
 
 static void
+test_positive_mx_policy_rejects_zero(void)
+{
+	int value = 17;
+
+	assert(miniupnpd_ssdp_parse_positive_decimal_field("1", 1, &value) == 0);
+	assert(value == 1);
+	assert(miniupnpd_ssdp_parse_positive_decimal_field("5", 1, &value) == 0);
+	assert(value == 5);
+	assert(miniupnpd_ssdp_parse_positive_decimal_field("0", 1, &value) == -1);
+	assert(value == 5);
+	assert(miniupnpd_ssdp_parse_positive_decimal_field("", 0, &value) == -1);
+	assert(value == 5);
+	assert(miniupnpd_ssdp_parse_positive_decimal_field("2147483648", 10,
+	                                                   &value) == -1);
+	assert(value == 5);
+}
+
+static void
 test_int_maximum_is_accepted(void)
 {
 	char maximum[32];
@@ -61,6 +79,7 @@ main(void)
 {
 	test_bounded_decimal_fields();
 	test_invalid_and_overflowing_decimal_fields();
+	test_positive_mx_policy_rejects_zero();
 	test_int_maximum_is_accepted();
 	puts("PASS: MiniUPnP SSDP bounded header decimal policy");
 	return 0;

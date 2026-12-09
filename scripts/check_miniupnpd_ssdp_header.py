@@ -35,7 +35,7 @@ assert "packet_end = bufr + n;" in process
 assert "packet_end - line_end < 2 || line_end[1] != " in process
 assert "line_length = (int)(line_end - line_start);" in process
 assert "miniupnpd_ssdp_parse_decimal_field(" in process
-assert "mx_value <= 0" in process
+assert "miniupnpd_ssdp_parse_positive_decimal_field(" in process
 assert "mx_value = -1" in process
 assert "man_len != 15 || memcmp(man," in process
 assert "atoi(" not in process
@@ -55,6 +55,7 @@ for token in (
 for marker in (
     "test_bounded_decimal_fields",
     "test_invalid_and_overflowing_decimal_fields",
+    "test_positive_mx_policy_rejects_zero",
     "test_int_maximum_is_accepted",
     "PASS: MiniUPnP SSDP bounded header decimal policy",
 ):

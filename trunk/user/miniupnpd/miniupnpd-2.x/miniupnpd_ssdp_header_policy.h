@@ -38,4 +38,18 @@ miniupnpd_ssdp_parse_decimal_field(const char *text, size_t length, int *value)
 	return 0;
 }
 
+/* MX is a positive integer; zero would make the delay denominator invalid. */
+static inline int
+miniupnpd_ssdp_parse_positive_decimal_field(const char *text, size_t length,
+                                            int *value)
+{
+	int parsed;
+
+	if (miniupnpd_ssdp_parse_decimal_field(text, length, &parsed) != 0 ||
+	    parsed <= 0 || value == NULL)
+		return -1;
+	*value = parsed;
+	return 0;
+}
+
 #endif /* MINIUPNPD_SSDP_HEADER_POLICY_H */

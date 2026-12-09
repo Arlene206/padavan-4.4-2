@@ -967,9 +967,8 @@ ProcessSSDPData(int s, const char *bufr, int n,
 				while (mx_len > 0 &&
 				       (mx[mx_len - 1] == ' ' || mx[mx_len - 1] == '\t'))
 					mx_len--;
-				if (miniupnpd_ssdp_parse_decimal_field(
-					    mx, (size_t)mx_len, &mx_value) != 0 ||
-				    mx_value <= 0)
+				if (miniupnpd_ssdp_parse_positive_decimal_field(
+					    mx, (size_t)mx_len, &mx_value) != 0)
 					mx_value = -1;
 				syslog(LOG_DEBUG, "MX: %.*s (value=%d)", mx_len, mx, mx_value);
 			}
