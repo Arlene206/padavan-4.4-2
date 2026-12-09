@@ -1,3 +1,9 @@
+## 2026-12-09 — Update the USB list-acquisition checker for bounded enumeration
+
+- Exact-head USB run #48269878847 on `4d75beac2cb10d0bf7262b34cf83d972ac39e928` failed in the static checker before descriptor checks: an existing contract still searched for the previous sentinel-loop form (`if (libusb_get_device_list...)` / `while ((dev = devs[i++])`) after `search_devices()` had been converted to a returned count and bounded `for` loop. Updated the checker to locate the count-returning call and bounded loop, and to require cleanup of a partially returned list on failure. Host GNU89/ASan/UBSan policy tests had passed.
+
+---
+
 ## 2026-12-09 — Align libusb list checks and diagnostics with the shared validator
 
 - Source review of `4d75beac2cb10d0bf7262b34cf83d972ac39e928` caught two follow-up contract details before relying on its new Actions: the MBIM source checker still expected the old inline `count < 0 || list == NULL` test after both scans were switched to the shared policy helper, and the new `search_devices()` error messages contained double-escaped newline sequences. Updated the checker to require the shared count/pointer validator and its host regression marker, and corrected the C diagnostics to emit real newlines. No enumeration or reference-lifetime logic changed.

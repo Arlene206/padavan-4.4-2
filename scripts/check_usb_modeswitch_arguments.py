@@ -113,11 +113,11 @@ if product_list_copy not in source:
     fail("search_devices must duplicate the product list through the checked allocator")
 product_list_call = source.index(product_list_copy)
 product_list_null = source.index("if (listcopy == NULL)", product_list_call)
-device_list_call = source.index("if (libusb_get_device_list(ctx, &devs) < 0)", product_list_null)
-product_list_error = source[device_list_call:source.index("while ((dev = devs[i++])", device_list_call)]
+device_list_call = source.index("device_count = libusb_get_device_list(ctx, &devs);", product_list_null)
+product_list_error = source[device_list_call:source.index("for (device_index = 0; device_index < device_count; device_index++)", device_list_call)]
 if not product_list_call < product_list_null < device_list_call:
     fail("product-list allocation must be checked before acquiring the USB device list")
-if "free(listcopy);" not in product_list_error or "abortExit();" not in product_list_error:
+if "free(listcopy);" not in product_list_error or "libusb_free_device_list(devs, 1);" not in product_list_error or "abortExit();" not in product_list_error:
     fail("libusb device-list acquisition failure must release the product-list copy before aborting")
 allocation_call = source.index("ConfigBuffer[numLines] = usb_modeswitch_duplicate_string(Str, malloc);")
 allocation_null = source.index("if (ConfigBuffer[numLines] == NULL)", allocation_call)
