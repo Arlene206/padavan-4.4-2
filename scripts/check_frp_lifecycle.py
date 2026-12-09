@@ -445,7 +445,7 @@ snapshot_print = 'printf \'%s %s\\n\' "$frp_scan_pid" "$frp_match_start_time"'
 require(candidate_append in service_pids and post_scan in service_pids and
         recheck_identity in service_pids and vanished_only in service_pids and
         verified_candidates in service_pids and
-        ' . "$FRP_PROCESS_LIFECYCLE_LIB" || return 2' in service_pids and
+        '. "$FRP_PROCESS_LIFECYCLE_LIB" || return 2' in service_pids and
         generation_recheck in service_pids and generation_match in service_pids and
         verified_output in service_pids and snapshot_print in service_pids and
         service_pids.index(candidate_append) < service_pids.index(post_scan) <

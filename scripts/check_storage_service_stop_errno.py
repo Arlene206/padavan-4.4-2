@@ -50,8 +50,9 @@ for signature, probe in (
 
 compact_policy = "".join(policy.split())
 assert "command_errno>0?command_errno:EIO" in compact_policy
-assert "final_presence==PROCESS_PRESENCE_RUNNING" in compact_policy
-assert "final_presence==PROCESS_PRESENCE_UNKNOWN" in compact_policy
+assert "switch(final_presence)" in compact_policy
+assert "casePROCESS_PRESENCE_RUNNING:returnEBUSY;" in compact_policy
+assert "casePROCESS_PRESENCE_UNKNOWN:returnfinal_errno>0?final_errno:EIO;" in compact_policy
 assert "rc_service_stop_failure_errno" in status_policy
 for marker in (
     "stop command errno wins over later probe",

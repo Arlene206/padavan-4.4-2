@@ -1332,16 +1332,15 @@ jobs:
           assert "ftp_config_test_fsync_calls == 4U" in test
 
           stop = function_body(source, "stop_ftp_locked(int *final_presence)")
-          assert "status = kill_services(svcs, 3, 1)" in stop
-          assert "stop_errno = errno;" in stop
           assert "errno = 0;" in stop
+          assert "status = kill_services(svcs, 3, 1)" in stop
+          assert "stop_errno = rc_service_stop_failure_errno(status, errno);" in stop
           assert "final_state = is_ftp_run();" in stop
           assert "probe_errno = errno;" in stop
           assert "*final_presence = final_state;" in stop
           assert "result = ftp_stop_status_result(status, final_state);" in stop
-          assert "errno = stop_errno > 0 ? stop_errno :" in stop
-          assert "errno = probe_errno > 0 ? probe_errno : EIO;" in stop
-          assert "errno = EBUSY;" in stop
+          assert "errno = storage_service_stop_failure_errno(status, stop_errno," in stop
+          assert "final_state, probe_errno);" in stop
           assert "return result;" in stop
           assert "return 0;" in stop
           assert stop.index("status = kill_services(svcs, 3, 1)") < stop.index(
