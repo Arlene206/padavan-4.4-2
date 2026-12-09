@@ -397,7 +397,7 @@ parse_numeric_option(char option, const char *text, int base,
 
 int readArguments(int argc, char **argv)
 {
-	int c, option_index = 0, count=0;
+	int c, option_index = 0, count=0, config_source_seen = 0;
 	char *longConfig = NULL;
 	if (argc==1)
 	{
@@ -466,8 +466,22 @@ int readArguments(int argc, char **argv)
 			case 'U': ModeMap = ModeMap + OPTION_MODE; break;
 			case 'F': ModeMap = ModeMap + PANTECH_MODE;
 						if (parse_numeric_option('F', optarg, 10, 0, INT_MAX, &PantechMode) != 0) return -1; break;
-			case 'c': readConfigFile(optarg); break;
-			case 't': readConfigFile("stdin"); break;
+			case 'c':
+				if (!usb_modeswitch_config_source_is_allowed(config_source_seen)) {
+					fprintf(stderr, "Error: use only one of -c, -f and -t. Abort\n");
+					return -1;
+				}
+				config_source_seen++;
+				readConfigFile(optarg);
+				break;
+			case 't':
+				if (!usb_modeswitch_config_source_is_allowed(config_source_seen)) {
+					fprintf(stderr, "Error: use only one of -c, -f and -t. Abort\n");
+					return -1;
+				}
+				config_source_seen++;
+				readConfigFile("stdin");
+				break;
 			case 'W': verbose = 1; show_progress = 1; count--; break;
 			case 'Q': show_progress = 0; verbose = 0; count--; break;
 			case 'D': sysmode = 1; count--; break;
@@ -482,6 +496,11 @@ int readArguments(int argc, char **argv)
 			case 'j': mbim = 1; break;
 
 			case 'f':
+				if (!usb_modeswitch_config_source_is_allowed(config_source_seen)) {
+					fprintf(stderr, "Error: use only one of -c, -f and -t. Abort\n");
+					return -1;
+				}
+				config_source_seen++;
 				longConfig = malloc(strlen(optarg)+5);
 				if (longConfig == NULL) {
 					fprintf(stderr, "Error: could not allocate long configuration buffer. Abort\n");

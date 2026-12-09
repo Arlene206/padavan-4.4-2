@@ -435,6 +435,19 @@ test_config_parameter_capacity_policy(void)
 
 
 static int
+test_config_source_uniqueness_policy(void)
+{
+    if (!usb_modeswitch_config_source_is_allowed(0) ||
+        usb_modeswitch_config_source_is_allowed(1) ||
+        usb_modeswitch_config_source_is_allowed(2) ||
+        usb_modeswitch_config_source_is_allowed(-1))
+        return fail("multiple or invalid config-source counts were accepted");
+
+    return 0;
+}
+
+
+static int
 test_device_descriptor_scan_failure_policy(void)
 {
     if (!usb_modeswitch_device_scan_result_is_error(
@@ -871,6 +884,9 @@ main(void)
     if (test_config_parameter_capacity_policy() != 0)
         return 1;
     puts("USB modeswitch config parameter capacity policy: PASS");
+    if (test_config_source_uniqueness_policy() != 0)
+        return 1;
+    puts("USB modeswitch config source uniqueness policy: PASS");
     if (test_device_descriptor_scan_failure_policy() != 0)
         return 1;
     puts("USB modeswitch device descriptor scan failure policy: PASS");

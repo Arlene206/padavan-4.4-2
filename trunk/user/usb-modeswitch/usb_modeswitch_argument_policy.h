@@ -19,6 +19,13 @@ usb_modeswitch_config_parameter_slot_available(size_t stored_count,
     return stored_count < capacity;
 }
 
+/* ReadParseParam() caches one input stream; a second source is ambiguous. */
+static int
+usb_modeswitch_config_source_is_allowed(int sources_seen)
+{
+    return sources_seen == 0;
+}
+
 /* Parse a complete integer token and leave *value unchanged on failure. */
 static int
 usb_modeswitch_parse_integer(const char *text, int base,

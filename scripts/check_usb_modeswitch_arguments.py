@@ -197,6 +197,23 @@ if not reader_loop < reader_capacity < reader_abort < reader_store:
 if "while (token != NULL && numLines < MAXLINES)" in reader:
     fail("ReadParseParam must not silently stop reading when ConfigBuffer is full")
 
+
+read_arguments_start = source.index("int readArguments(int argc, char **argv)")
+read_arguments_end = source.index("\\n\\nint main(", read_arguments_start)
+read_arguments = source[read_arguments_start:read_arguments_end]
+if read_arguments.count("usb_modeswitch_config_source_is_allowed(config_source_seen)") != 3 or \
+   read_arguments.count("config_source_seen++;") != 3:
+    fail("all -c, -f and -t paths must reject a second cached configuration source")
+for option in ("case 'c':", "case 'f':", "case 't':"):
+    option_start = read_arguments.index(option)
+    next_case = read_arguments.find("\\n\\t\\t\\tcase ", option_start + len(option))
+    option_body = read_arguments[option_start:next_case if next_case >= 0 else len(read_arguments)]
+    if "usb_modeswitch_config_source_is_allowed(config_source_seen)" not in option_body:
+        fail(f"{option} must enforce the single configuration source contract")
+if "usb_modeswitch_config_source_is_allowed" not in policy or \
+   "test_config_source_uniqueness_policy" not in test:
+    fail("configuration source uniqueness must have a shared regression-tested policy")
+
 allocation_call = source.index("ConfigBuffer[numLines] = usb_modeswitch_duplicate_string(Str, malloc);")
 allocation_null = source.index("if (ConfigBuffer[numLines] == NULL)", allocation_call)
 allocation_abort = source.index("abortExit();", allocation_null)
@@ -673,6 +690,7 @@ for marker in (
     "USB modeswitch MBIM scan error result policy: PASS",
     "USB modeswitch strict numeric option and delay policy: PASS",
     "USB modeswitch config parameter capacity policy: PASS",
+    "USB modeswitch config source uniqueness policy: PASS",
     "USB modeswitch libusb device-list result policy: PASS",
     "USB modeswitch device descriptor scan failure policy: PASS",
     "USB modeswitch configuration descriptor scan failure policy: PASS",
