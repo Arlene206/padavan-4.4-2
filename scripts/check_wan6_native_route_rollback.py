@@ -102,7 +102,15 @@ def main() -> None:
     assert "clear_if_addr6(wan_ifname)" not in rollback_body
     assert 'eval("ip", "-6", "addr", "del"' in rollback_body
 
+    route_context_start = source.index("struct wan6_native_route_delete_context {")
+    route_context_end = source.index("};", route_context_start)
+    route_context = source[route_context_start:route_context_end]
+    assert "char *ifname;" in route_context
+    assert "char *gateway;" in route_context
     delete_body = function_body(source, "wan6_native_route_delete(")
+    assert "(char *)context->" not in delete_body, (
+        "route argv values must already have mutable storage; do not cast away const"
+    )
     for token in (
         '"route", "del"',
         "WAN6_NATIVE_ROUTE_STATIC_GATEWAY",

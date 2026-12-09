@@ -1,3 +1,11 @@
+## 2026-12-09 — Match native WAN IPv6 route argv storage to eval ABI
+
+- The XY-C1 build reported `-Wdiscarded-qualifiers` in `wan6_native_route_delete()`: its callback context exposed the IPv6 gateway/interface as `const char *`, while the `eval()` argv macro builds a mutable `char *` vector. Both pointers are assigned from caller-owned mutable buffers and the rollback callback runs synchronously before those buffers leave scope; change the private context to `char *` and remove the casts.
+- Extended the native-route source contract to prevent reintroducing casts that discard constness. Existing native route ownership and identity regressions remain unchanged.
+- Parent main: `32f1181ce56f32da514ff726bc84c6abdda6848c`. Exact-SHA WAN6 host/sanitizer workflow pending.
+
+---
+
 ## 2026-12-09 — Refresh the IPTV status endpoint marker for the active firmware variant
 
 - The web UI chooses MSD Lite's `/stat` or udpxy's `/status` endpoint using persisted NVRAM key `msd_lite_enable`. The key is written as `1` only by APP_MSD_LITE builds and is absent from default NVRAM values; NVRAM survives firmware upgrades. After switching from an MSD Lite image to a standard udpxy image, the stale `1` could leave the status link pointing at the wrong HTTP endpoint.

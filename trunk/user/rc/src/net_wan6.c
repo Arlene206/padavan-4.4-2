@@ -1635,8 +1635,12 @@ wan6_identity_set_value(void *context, int unit,
 }
 
 struct wan6_native_route_delete_context {
-	const char *ifname;
-	const char *gateway;
+	/*
+	 * Both values reference mutable caller-owned arrays for the lifetime of
+	 * the synchronous rollback callback. eval() builds a char * argv vector.
+	 */
+	char *ifname;
+	char *gateway;
 };
 
 /*
@@ -1663,7 +1667,7 @@ wan6_native_route_delete(void *opaque, enum wan6_native_route_kind kind)
 			return EINVAL;
 		}
 		status = eval("ip", "-6", "route", "del",
-			      context->gateway, "dev", (char *)context->ifname);
+			      context->gateway, "dev", context->ifname);
 		break;
 	case WAN6_NATIVE_ROUTE_STATIC_DEFAULT:
 		if (!context->gateway || !context->gateway[0]) {
@@ -1671,12 +1675,12 @@ wan6_native_route_delete(void *opaque, enum wan6_native_route_kind kind)
 			return EINVAL;
 		}
 		status = eval("ip", "-6", "route", "del", "default",
-			      "via", (char *)context->gateway, "dev",
-			      (char *)context->ifname, "metric", "1");
+			      "via", context->gateway, "dev",
+			      context->ifname, "metric", "1");
 		break;
 	case WAN6_NATIVE_ROUTE_DHCP_FALLBACK:
 		status = eval("ip", "-6", "route", "del", "default",
-			      "dev", (char *)context->ifname, "metric", "2048");
+			      "dev", context->ifname, "metric", "2048");
 		break;
 	default:
 		errno = EINVAL;
