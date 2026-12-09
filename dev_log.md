@@ -1,3 +1,11 @@
+## 2026-12-09 — Bound HTTP SID/NT token scanning and sanitize ctype input
+
+- The optional UPnP event headers `SID:` and `NT:` scanned tokens with `isspace(p[n])` directly on network-supplied signed `char` bytes. High-bit bytes violate the ctype argument contract and can trigger undefined behavior; the loops also relied solely on a later CRLF to remain inside the header buffer.
+- Added a bounded HTTP token-length helper using `isspace((unsigned char)byte)`; both header paths now limit scanning to the parsed header region. GNU89 ASan/UBSan policy tests cover high-bit input, multiple whitespace forms, and a non-NUL-terminated slice. The existing HTTP workflow and source contract exercise the change.
+- Parent main: `7f47b60a8e8274a1448a32df9723dd133240b460`. Exact-SHA HTTP validation is pending.
+
+---
+
 ## 2026-12-09 — Make SSDP CRLF checker independent of escaped character spelling
 
 - The previous checker expression omitted the single quotes around the C character literal, so its expected token did not match the helper source. Replaced it with separate structural checks for the two-byte bound and second-byte comparison.

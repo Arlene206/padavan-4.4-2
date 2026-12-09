@@ -339,11 +339,11 @@ ParseHttpHeaders(struct upnphttp * h)
 			else if(strncasecmp(line, "SID:", 4)==0)
 			{
 				p = colon + 1;
-				while((*p == ' ') || (*p == '\t'))
+				while (p < h->req_buf + h->req_contentoff &&
+				       (*p == ' ' || *p == '\t'))
 					p++;
-				n = 0;
-				while(!isspace(p[n]))
-					n++;
+				n = (int)miniupnpd_http_token_length(
+				    p, (size_t)((h->req_buf + h->req_contentoff) - p));
 				h->req_SIDOff = p - h->req_buf;
 				h->req_SIDLen = n;
 			}
@@ -379,11 +379,11 @@ intervening space) by either an integer or the keyword "infinite". */
 			else if(strncasecmp(line, "nt:", 3)==0)
 			{
 				p = colon + 1;
-				while((*p == ' ') || (*p == '\t'))
+				while (p < h->req_buf + h->req_contentoff &&
+				       (*p == ' ' || *p == '\t'))
 					p++;
-				n = 0;
-				while(!isspace(p[n]))
-					n++;
+				n = (int)miniupnpd_http_token_length(
+				    p, (size_t)((h->req_buf + h->req_contentoff) - p));
 				h->req_NTOff = p - h->req_buf;
 				h->req_NTLen = n;
 			}

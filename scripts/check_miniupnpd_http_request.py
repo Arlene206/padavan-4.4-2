@@ -33,9 +33,13 @@ header_too_large = body(source, "SendRequestHeaderTooLarge(struct upnphttp * h)"
 assert '#include "miniupnpd_http_request_policy.h"' in source
 assert "int\nParseHttpHeaders(struct upnphttp * h)" in source
 assert "content_length_seen" in headers
+assert headers.count("miniupnpd_http_token_length(") == 2
+assert "isspace(p[n])" not in headers
 assert "miniupnpd_http_record_content_length(" in headers
 assert "miniupnpd_http_parse_content_length(" in policy
 assert "miniupnpd_http_parse_soap_action(" in policy
+assert "miniupnpd_http_token_length(" in policy
+assert "isspace((unsigned char)value[consumed])" in policy
 assert "miniupnpd_http_parse_soap_action(" in headers
 assert "action_length" in headers
 assert "value_end < h->req_buf + h->req_contentoff" in headers
@@ -78,6 +82,7 @@ for token in (
     "test_duplicate_content_length_rejected",
     "test_invalid_destination_is_rejected",
     "test_request_buffer_growth_boundaries",
+    "test_bounded_header_token_length",
 ):
     assert token in test, token
 

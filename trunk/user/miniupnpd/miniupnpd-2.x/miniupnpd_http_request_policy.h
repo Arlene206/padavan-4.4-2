@@ -3,6 +3,7 @@
 
 #include <errno.h>
 #include <stddef.h>
+#include <ctype.h>
 
 #define MINIUPNPD_HTTP_MAX_HEADER_BYTES 8192U
 #define MINIUPNPD_HTTP_MAX_BODY_BYTES 65536U
@@ -154,6 +155,23 @@ miniupnpd_http_parse_soap_action(const char *value, size_t length,
     *offset_out = first;
     *length_out = last - first;
     return 0;
+}
+
+/*
+ * Return the first HTTP token length from a bounded field slice. Convert to
+ * unsigned char before ctype calls; request bytes are not trusted text.
+ */
+static inline size_t
+miniupnpd_http_token_length(const char *value, size_t length)
+{
+    size_t consumed = 0;
+
+    if (!value)
+        return 0U;
+    while (consumed < length &&
+           !isspace((unsigned char)value[consumed]))
+        ++consumed;
+    return consumed;
 }
 
 /* Overflow-safe bound check used before every request-buffer growth. */

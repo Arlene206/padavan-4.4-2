@@ -147,6 +147,24 @@ test_request_buffer_growth_boundaries(void)
     assert(!miniupnpd_http_request_append_fits(1U, largest, largest));
 }
 
+static void
+test_bounded_header_token_length(void)
+{
+    const char token[] = { 'a', 'b', 'c', ' ', 'x' };
+    const char high_bit[] = { (char)0xff, 'x', '\r', '\n' };
+    const char tabbed[] = { 'a', '\t', 'b' };
+    const char vertical_space[] = { 'a', '\v', 'b' };
+
+    assert(miniupnpd_http_token_length(token, sizeof(token)) == 3U);
+    assert(miniupnpd_http_token_length(token, 3U) == 3U);
+    assert(miniupnpd_http_token_length(high_bit, sizeof(high_bit)) == 2U);
+    assert(miniupnpd_http_token_length(tabbed, sizeof(tabbed)) == 1U);
+    assert(miniupnpd_http_token_length(vertical_space,
+                                       sizeof(vertical_space)) == 1U);
+    assert(miniupnpd_http_token_length(" ", 1U) == 0U);
+    assert(miniupnpd_http_token_length(NULL, 0U) == 0U);
+}
+
 int
 main(void)
 {
@@ -159,6 +177,7 @@ main(void)
     test_duplicate_content_length_rejected();
     test_invalid_destination_is_rejected();
     test_request_buffer_growth_boundaries();
+    test_bounded_header_token_length();
     puts("MiniUPnP bounded HTTP request framing policy: PASS");
     return 0;
 }
