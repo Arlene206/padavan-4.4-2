@@ -164,7 +164,8 @@ struct radius_attr_hdr *Radius_msg_add_attr(struct radius_msg *msg, u8 type, u8 
 
 	if (data_len > RADIUS_MAX_ATTR_LEN)
 	{
-		DBGPRINT(RT_DEBUG_ERROR,"radius_msg_add_attr: too long attribute (%d bytes)\n", data_len);
+		DBGPRINT(RT_DEBUG_ERROR,"radius_msg_add_attr: too long attribute (%lu bytes)\n",
+			 (unsigned long)data_len);
 		return NULL;
 	}
 
@@ -229,7 +230,8 @@ struct radius_msg *Radius_msg_parse(const u8 *data, size_t len)
 
 	if (msg_len < len)
 	{
-		DBGPRINT(RT_DEBUG_INFO,"Ignored %d extra bytes after RADIUS message\n", len - msg_len);
+		DBGPRINT(RT_DEBUG_INFO,"Ignored %lu extra bytes after RADIUS message\n",
+			 (unsigned long)(len - msg_len));
 	}
 
 	msg = (struct radius_msg *) malloc(sizeof(*msg));

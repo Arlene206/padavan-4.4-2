@@ -40,6 +40,10 @@ def body(source, marker):
     raise AssertionError(f"unterminated body: {marker}")
 
 
+assert 'too long attribute (%lu bytes)' in RADIUS
+assert '(unsigned long)data_len' in RADIUS
+assert 'Ignored %lu extra bytes after RADIUS message' in RADIUS
+assert '(unsigned long)(len - msg_len)' in RADIUS
 RADIUS_PARSE = body(RADIUS, "struct radius_msg *Radius_msg_parse(")
 assert '#include "radius_attr_bounds_policy.h"' in RADIUS
 assert "radius_attr_wire_length_valid(" in RADIUS_PARSE
