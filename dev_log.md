@@ -2,6 +2,7 @@
 
 - `Radius_client_list_add()` ignored failure from `eloop_register_timeout()` when opening the retransmission queue. It still linked the message, leaving it permanently pending with no timer to retry it. The timer callback also ignored failure to schedule its next run, leaving all remaining messages stranded.
 - First-schedule failure now frees only the new request before it enters the list. A later reschedule failure flushes the existing pending queue, preventing stale unretriable packets and memory retention. A small GNU89/ASan/UBSan policy regression covers both failure classes, with production-order and workflow contracts.
+- Exact SHA `504773c3e50f22702b9a99c2f9b8eca1eb897fac`: both sanitizer executables passed, but the first source-contract run failed because the checker compared the flush against an earlier empty-queue `return`. The assertion now searches for the return after the flush; a clean exact-SHA rerun is pending.
 - Parent main: `1135d6b0b4b17d32bfdc9b497d7c4fc3e757c77d`. Exact-SHA 802.1x sanitizer and source-contract results are pending.
 
 ---

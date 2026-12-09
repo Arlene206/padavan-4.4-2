@@ -136,7 +136,9 @@ assert list_add.index("Radius_client_msg_free(entry)") < list_add.index("rtapd->
 timer_callback = body(RADIUS_CLIENT, "static void Radius_client_timer(")
 assert "RADIUS_CLIENT_RETRY_SCHEDULE_FLUSH_PENDING" in timer_callback
 assert timer_callback.index("eloop_register_timeout(first - now") < timer_callback.index("Radius_client_flush(rtapd)")
-assert timer_callback.index("Radius_client_flush(rtapd)") < timer_callback.index("return;")
+flush_position = timer_callback.index("Radius_client_flush(rtapd)")
+assert timer_callback.index("eloop_register_timeout(first - now") < flush_position
+assert flush_position < timer_callback.index("return;", flush_position)
 assert "802.1x RADIUS retry timer allocation-failure policy: PASS" in RADIUS_RETRY_TEST
 print("PASS: 802.1x RADIUS UDP debug prefix bounds contract")
 print("PASS: 802.1x RADIUS retry timer failure cleanup contract")
