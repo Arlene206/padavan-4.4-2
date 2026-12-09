@@ -358,6 +358,11 @@ assert "if (connect(" in CHANGE_SERVER
 assert CHANGE_SERVER.index("connect(") < CHANGE_SERVER.index("Radius_client_flush(")
 assert "connect_result == 0" in RADIUS_SWITCH_POLICY
 assert "radius_client_server_after_connect(&backup, &primary, -1) == &backup" in RADIUS_SWITCH_TEST
+FAILOVER_TIMER = body(RADIUS_CLIENT, "static void Radius_client_timer(")
+assert FAILOVER_TIMER.count("connect_result = Radius_change_server(") == 2
+assert FAILOVER_TIMER.count("radius_client_server_after_connect(old, next, connect_result)") == 2
+assert "failover connect failed; keeping current server" in FAILOVER_TIMER
+
 PRIMARY_TIMER = body(RADIUS_CLIENT, "static void Radius_retry_primary_timer(")
 assert PRIMARY_TIMER.count("connect_result = Radius_change_server(") == 2
 assert PRIMARY_TIMER.count("radius_client_server_after_connect(") == 2

@@ -171,28 +171,41 @@ static void Radius_client_timer(void *eloop_ctx, void *timeout_ctx)
 		if (mbss_auth_failover[i] && rtapd->conf->mbss_num_auth_servers[i] > 1)
 		{
 			struct hostapd_radius_server *next, *old;
-			old = rtapd->conf->mbss_auth_server[i];
+			int connect_result;
 
+			old = rtapd->conf->mbss_auth_server[i];
 			next = old + 1;
 			if (next > &(rtapd->conf->mbss_auth_servers[i][rtapd->conf->mbss_num_auth_servers[i]- 1]))
 				next = rtapd->conf->mbss_auth_servers[i];
-			rtapd->conf->mbss_auth_server[i] = next;
-			Radius_change_server(rtapd, next, old, rtapd->radius->mbss_auth_serv_sock[i], 1);
-			DBGPRINT(RT_DEBUG_WARN, "Radius_client_timer : ready to change RADIUS server for %s%d\n", rtapd->prefix_wlan_name, i);
+			connect_result = Radius_change_server(
+				rtapd, next, old,
+				rtapd->radius->mbss_auth_serv_sock[i], 1);
+			rtapd->conf->mbss_auth_server[i] =
+				radius_client_server_after_connect(old, next, connect_result);
+			if (connect_result == 0)
+				DBGPRINT(RT_DEBUG_WARN, "Radius_client_timer : switched RADIUS server for %s%d\n", rtapd->prefix_wlan_name, i);
+			else
+				DBGPRINT(RT_DEBUG_WARN, "Radius_client_timer : failover connect failed for %s%d; keeping current server\n", rtapd->prefix_wlan_name, i);
 		}	
 	}
 #else
 	if (auth_failover && rtapd->conf->num_auth_servers > 1)
 	{
 		struct hostapd_radius_server *next, *old;
-		old = rtapd->conf->auth_server;
+		int connect_result;
 
+		old = rtapd->conf->auth_server;
 		next = old + 1;
 		if (next > &(rtapd->conf->auth_servers[rtapd->conf->num_auth_servers - 1]))
 			next = rtapd->conf->auth_servers;
-		rtapd->conf->auth_server = next;
-		Radius_change_server(rtapd, next, old, rtapd->radius->auth_serv_sock, 1);
-		DBGPRINT(RT_DEBUG_WARN, "==> Radius_client_timer : ready to change RADIUS server \n");	
+		connect_result = Radius_change_server(
+			rtapd, next, old, rtapd->radius->auth_serv_sock, 1);
+		rtapd->conf->auth_server =
+			radius_client_server_after_connect(old, next, connect_result);
+		if (connect_result == 0)
+			DBGPRINT(RT_DEBUG_WARN, "==> Radius_client_timer : switched RADIUS server\n");
+		else
+			DBGPRINT(RT_DEBUG_WARN, "Radius_client_timer : failover connect failed; keeping current server\n");
 	}
 #endif			
 }

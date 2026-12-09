@@ -1,3 +1,11 @@
+## 2026-12-09 — Commit active RADIUS failover only after UDP peer selection succeeds
+
+- Follow-up path review found the retransmission-time failover branch still updated `auth_server` / `mbss_auth_server[i]` before checking the new non-blocking `Radius_change_server()` result. A failed UDP peer selection could therefore leave the configured active-server pointer out of sync with the socket's still-current peer, despite the primary retry path already preserving state on failure.
+- Both single-server and MULTIPLE_RADIUS retransmission failover branches now use the same success-only pointer commit policy as the primary retry timer. On failure, the prior active pointer is retained and the next retransmission timer can retry without claiming a server switch. The checker now asserts both branches gate their pointer updates on the connect result.
+- Local failover state-policy sanitizer regression: PASS. Exact-head 802.1x Actions pending after commit.
+
+---
+
 ## 2026-12-09 — Fix failover checker function locator after exact-head CI failure
 
 - Exact `ecfb6439e7cec3ffa405fc53c2b6005c12a020a1` 802.1x Actions run `48367102846` compiled and passed every GNU89 Werror ASan/UBSan regression, including the new RADIUS failover policy test. The Python checker then failed before validating the new failover source because its function locator searched for the literal two-character sequence `\\n` rather than a source newline.
