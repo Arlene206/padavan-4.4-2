@@ -1,3 +1,10 @@
+## 2026-12-09 — Place QMI argv contract after the C body parser definition
+
+- While inspecting the newly committed QMI mutable-argv checker, found its new assertions had been inserted above the local `body()` helper definition. That would raise `NameError` before any contract could execute.
+- Moved the assertions below the C-aware function-body parser; production source changes from `d3e2972573dfff947b03dd7eb1536d283e2a840f` remain intact. Exact Actions validation pending.
+
+---
+
 ## 2026-12-09 — Keep QMI device path mutable through argv launch helpers
 
 - The successful XY-C1 firmware log for `47931638fdc0409acb52c461e00755c0234eda14` also showed `-Wdiscarded-qualifiers` at both `_eval(stop_argv)` and `_eval(release_argv)` in `qmi_control_network_stop_locked()`: its `const char *device_path` parameter was inserted into the mutable `char *argv[]` vectors.
