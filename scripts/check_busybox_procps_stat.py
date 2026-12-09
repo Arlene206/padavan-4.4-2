@@ -289,8 +289,8 @@ print("BusyBox procps stat source contract: PASS")
 
 
 smaps_start = source.index("int FAST_FUNC procps_read_smaps(")
-smaps_end = source.index("\\n}\\n#endif", smaps_start)
-smaps = source[smaps_start:smaps_end + 2]
+smaps_end = source.index("void BUG_comm_size", smaps_start)
+smaps = source[smaps_start:smaps_end]
 smaps_loop = smaps.index("while (fgets(buf, PROCPS_BUFSIZE, file))")
 smaps_drain = smaps.index(
     "procps_smaps_line_needs_drain(buf, strlen(buf))", smaps_loop

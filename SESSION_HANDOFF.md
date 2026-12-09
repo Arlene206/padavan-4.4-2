@@ -1,12 +1,11 @@
 # 2026-12-08 接力状态（当前更新）
 
-- 当前 main 基准：`bfe6f38af173192c2e5cc3c6193a1999523831cb`。发现 `procps_read_smaps()` 使用 1024 字节 `fgets()` 读取可包含长映射路径的 smaps 行，却没有丢弃续行；续行路径中若含 `-`，会被误识别为新映射行，随后无边界 `skip_fields()` 可越过缓冲区终止符读取。当前修复在解析前排空长行续片，并用 bounded memchr helper 校验 4 个固定字段；不完整头部转为 EPROTO。
-- 新增 `procps_smaps_policy.h` 与 GNU89/ASan/UBSan 回归，覆盖长行完整/片段判定、正常四字段、短字段和非 NUL 终止缓冲区；production checker 与 BusyBox procps workflow 双事件路径均更新。新 exact SHA Actions 待验证。
-- 最近精确 SHA `bfe6f38a`：DHCP socket errno #48201222612、USB storage hotplug full build #48201222651、Process lifecycle #48201222541、NVRAM transaction #48201222610、HTTPD #48201222580、udhcpc event #48201222590、802.1x #48201222577、MiniUPnP #48201222534/#48201222602/#48201222604、handoff documentation #48201222595 均 completed/SUCCESS；XY-C1 #48201222574 仍 in_progress。
-- UDHCP follow-up：`f7b8a2a2` exact SHA DHCP #48200992002 PASS（socket failure errno now reaches helper because ret_msg labels are before normalization）；`bfe6f38a` also verified `bb_perror_msg("interface %s", "UDP")` format fix via DHCP run #48201222612.
-- Fuser #48199285121 (`24491567`) PASS；Lsof #48199601373 (`ee4fc4ef`) PASS；Pgrep include repair #48200001530/#48200001166/#48200001644 (`f3c6887b`) all PASS.
-- 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 保持 `72f4f157a084f8184b9597ca5bf334b8080e5807`，未修改。所有工作仅在 main，完整 tree/commit + expected-SHA 非强制更新。
-- 下一项：验证新 smaps exact SHA、XY-C1 run 结果；继续查 procps/topmem 和 DHCPv6 中可复现的错误边界。没有固件 L3 或实体路由器 L4 验证声明。
+- 当前 main 基准：`05b32895d95290ddd76666632bd09abefbf81340`。smaps 长行/有界字段源码修复已在 `05b32895` 提交；exact SHA BusyBox procps run #48202047861 FAIL 的原因仅是 checker 用了字面反斜杠字符串查找结束标记（`"\\n}\\n#endif"`），而不是实际换行。C policy tests 和先行 source assertions 已 PASS。当前 follow-up 改为从真实的下一函数 `void BUG_comm_size` 定位结束边界，并在新 SHA 重跑完整 workflow。
+- 同一 SHA #48202047861 的 process lifecycle regression #48202047799 另有独立测试桩错误：`check_optional_app_start_status.py` 中 mock `pidof` 生成了多余的 `echo running` 与孤立 `fi`，所以第一次执行返回 shell syntax status 2，未到实际 vlmcsd 断言；下一项修复该 fixture。
+- 在 `05b32895` 上 USB storage full build #48202047832、XY-C1 #48202047853、NVRAM #48202047949 于本次读取时仍 IN_PROGRESS；Process inventory #48202047831、HTTPD #48202047732、802.1x #48202047848、MiniUPnP #48202047980/#48202048020/#48202047888、handoff docs #48202048105 均 SUCCESS。
+- 已验证：fuser exact SHA #48199285121 (`24491567`) PASS；lsof #48199601373 (`ee4fc4ef`) PASS；pgrep include fix `f3c6887b` 的 BusyBox #48200001530、Process #48200001166、USB #48200001644 均 PASS；DHCP send errno #48201222612 (`bfe6f38a`) PASS。
+- 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 保持 `72f4f157a084f8184b9597ca5bf334b8080e5807`，未修改。所有工作只在 main，使用完整 Git tree/commit 和 expected-SHA 非强制更新。
+- 下一项：检查 smaps checker follow-up 的 exact SHA Actions；修正 vlmcsd process lifecycle 测试桩，然后重跑该 workflow。随后继续处理 DHCPv6 raw-socket 错误清理。未声明固件 L3 或实体路由器 L4 验证。
 ---
 
 # Padavan 4.4 — SESSION HANDOFF

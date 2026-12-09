@@ -1,8 +1,7 @@
 ## 2026-12-08 — Guard long and malformed smaps lines in BusyBox procps
 
-- Parent main: `bfe6f38af173192c2e5cc3c6193a1999523831cb`. `procps_read_smaps()` read mapping lines with a 1024-byte `fgets()`; a long path could continue into another buffer, and a hyphen in that continuation would be misread as a new mapping header. That malformed fragment then reached unbounded `skip_fields()`, which can walk past the NUL terminator.
-- Drain each truncated line continuation before parsing the next record; bound the four smaps header-field searches to the bytes read, and return EPROTO on an incomplete header. Add GNU89/ASan/UBSan policy tests, a production-source contract and workflow path/compile steps. Exact-head Actions pending.
-
+- Parent main: `bfe6f38af173192c2e5cc3c6193a1999523831cb`. `procps_read_smaps()` read mapping lines with a 1024-byte `fgets()`; a long path could continue into another buffer, and a hyphen in that continuation would be misread as a new mapping header. That malformed fragment then reached unbounded `skip_fields()`.
+- Drain each truncated line continuation before parsing the next record; bound the four smaps header-field searches to the bytes read, and return EPROTO on an incomplete header. GNU89/ASan/UBSan helper regression passed in exact SHA run #48202047861; the source checker then failed solely because its new extraction anchor searched for literal backslash-n rather than actual line breaks. The current commit fixes that checker boundary and reruns the complete workflow.
 ---
 
 ## 2026-12-08 — Capture errno on udhcp socket-creation failures
