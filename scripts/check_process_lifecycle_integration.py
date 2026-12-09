@@ -4097,3 +4097,5 @@ assert 'transmission-daemon) config_fd_number=5 ;;' in storage_app_start_status_
 assert 'aria2c) config_fd_number=7 ;;' in storage_app_start_status_test
 assert 'ln -s "$config_fd_target" "$STORAGE_TEST_PROC_ROOT/123/fd/$config_fd_number"' in storage_app_start_status_test
 assert 'readlink -f "$transmission_proc_config_fd"' in storage_app_start_status_test
+assert storage_app_start_status_test.count("printf '%s" + chr(92) + "000'") == 2
+assert ("printf '%s" + chr(92) * 2 + "000'") not in storage_app_start_status_test
