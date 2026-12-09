@@ -190,6 +190,7 @@ assert "if (!service_lifecycle_identity_equal(&confirmed, identity)) { errno = E
 assert "test_pidfile_replacement_after_identity_absence_recheck_blocks_stop_success" in lifecycle_test
 assert "test_pidfile_replacement_before_signal_blocks_original_target" in lifecycle_test
 assert "test_pidfile_replacement_during_validation_blocks_original_signal" in lifecycle_test
+assert "test_pidfile_replacement_during_validation_blocks_notification" in lifecycle_test
 replacement_branch = validate_helper_compact.split(
     "if (!service_lifecycle_identity_equal(&current, identity))", 1
 )[1].split("}", 1)[0]

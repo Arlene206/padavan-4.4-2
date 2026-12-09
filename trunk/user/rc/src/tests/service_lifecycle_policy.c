@@ -671,6 +671,39 @@ test_pidfile_replacement_during_validation_blocks_original_signal(void)
 
 
 static void
+test_pidfile_replacement_during_validation_blocks_notification(void)
+{
+    struct fake_service service;
+    struct fake_context context;
+    struct service_lifecycle_target target;
+
+    memset(&service, 0, sizeof(service));
+    service.name = "httpd";
+    service.present = 1;
+    service.pidfile_path = "/var/run/httpd.pid";
+    service.pidfile_present = 1;
+    fake_setup(&context, &service, 1);
+    service.pidfile_replace_after_validations = 2;
+    service.pidfile_replacement_identity = service.identity;
+    service.pidfile_replacement_identity.pid += 1000;
+    service.pidfile_replacement_identity.start_time += 10000;
+    memset(&target, 0, sizeof(target));
+    target.name = service.name;
+    target.pidfile = service.pidfile_path;
+
+    errno = 0;
+    assert(service_lifecycle_notify_targets(&target, 1, &fake_ops, &context,
+                                            SIGHUP) == SERVICE_LIFECYCLE_UNKNOWN);
+    assert(errno == EAGAIN);
+    assert(context.validations == 2);
+    assert(service.pidfile_replacement_published == 1);
+    assert(context.notification_signals == 0);
+    assert(context.term_signals == 0 && context.kill_signals == 0);
+    process_snapshot_release(&target.initial);
+}
+
+
+static void
 test_pidfile_identity_change_blocks_escalation(void)
 {
 	struct fake_service services[2];
@@ -1123,6 +1156,7 @@ main(void)
 	test_pidfile_identity_change_blocks_escalation();
 	test_pidfile_replacement_before_signal_blocks_original_target();
 	test_pidfile_replacement_during_validation_blocks_original_signal();
+	test_pidfile_replacement_during_validation_blocks_notification();
 	test_force_only_pidfile_target_skips_term_and_joins_kill();
 	test_identity_bound_notification_preflights_all_targets();
 	test_pidfile_notification_preflights_all_targets();

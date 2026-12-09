@@ -3,24 +3,25 @@
 
 ### Git state
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent main for the verified PID-file authority post-validation change: `c1a8bf04a986ef7615cfaacb30eb9fd65be969aa`.
+- Parent main for notification PID-file replacement regression: `567436226c2d1088d12482442c05e131768893ea`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only).
 - Complete-tree atomic commits; main updates are non-forced with exact expected parent SHA.
 - No local checkout/MIPS cross-toolchain or physical-router L4 validation available.
 
 ### Active source work
-- 802.1x event-loop stale-readiness protections for signal, reader and timeout callbacks passed exact SHA `dd4a958ca35145a6e73872041ca3172a7d6c9d01`, run `48326919783`, job `148384451350`: GNU89/`-Werror`, ASan/UBSan, signal/reader/timeout fd-reuse, RADIUS retry and debug-bounds tests, production source contract all PASS.
-- PID-file authority is rechecked after process identity validation, preventing a generation replacement during validation from allowing the detached captured generation to be signalled. Exact SHA `c1a8bf04a986ef7615cfaacb30eb9fd65be969aa`, process lifecycle run `48328947107`: PASS, including service lifecycle C regression with replacement-during-validation; process inventory run `48328947065`: PASS. This SHA also passed handoff docs `48328947357`.
-- Earlier DHCP route cleanup rollback/source contract `62486fde03942735c74de6389b8cab9758690973`, WAN run `48322856210`: PASS. Earlier PID-file authority absence recheck `dab0271c9f32310121bbffb4448bdf3f719b5cef`, process run `48321412602`, job `148364636861`: PASS.
+- 802.1x event-loop stale-readiness protections for signal, reader and timeout callbacks passed exact SHA `dd4a958ca35145a6e73872041ca3172a7d6c9d01`, run `48326919783`, job `148384451350`: GNU89/`-Werror`, ASan/UBSan, fd-reuse regressions, RADIUS retry/debug bounds and production source contract all PASS.
+- PID-file authority is rechecked after process identity validation. Exact SHA `c1a8bf04a986ef7615cfaacb30eb9fd65be969aa`, process lifecycle run `48328947107` and inventory run `48328947065`: PASS, including the stop-path replacement-during-validation test. A companion SIGHUP notification-path replacement regression is added here and awaits exact-SHA verification.
+- Earlier DHCP route cleanup rollback `62486fde03942735c74de6389b8cab9758690973`, WAN run `48322856210`: PASS. Earlier PID-file authority absence recheck `dab0271c9f32310121bbffb4448bdf3f719b5cef`, process run `48321412602`, job `148364636861`: PASS.
 
 ### Exact-SHA validation
-- Firmware L3 for the new PID-file production source is still pending on SHA `5ae9cbac38f8f8990dec2df4b67dfc117cca8004`, XY-C1 run `48328579276`: check Build XY-C1, TRX verification and artifact upload. The successful XY workflow `48328947019` on c1a8 skipped those build steps because c1a8 changed only tests/checkers/docs after 5ae9.
+- Notification-path regression is awaiting process-lifecycle GNU89/ASan/UBSan execution and the Python integration source contract on its exact SHA.
+- XY-C1 build/TRX/artifact for the PID-file production source is still running on `5ae9cbac38f8f8990dec2df4b67dfc117cca8004`, run `48328579276`; only claim L3 after all three build steps pass.
 - Physical-router L4 remains NOT VERIFIED.
 
 ### First task for the next session
-1. Check run `48328579276` on production-bearing SHA `5ae9cbac38f8f8990dec2df4b67dfc117cca8004` for Build XY-C1, TRX verification and artifact upload.
-2. After firmware validation, continue an independent evidence-backed source defect; avoid repeating already-passed 802.1x and PID-file regressions.
-3. Keep the handoff current if another atomic source task reaches a validation checkpoint.
+1. Check exact-SHA process lifecycle C regression and source contract for the notification-path replacement case.
+2. Check XY-C1 Build, TRX verification and artifact upload on production SHA `5ae9cbac38f8f8990dec2df4b67dfc117cca8004`.
+3. Continue independent evidence-backed networking/service/firmware fixes after these checks are green.
 
 ### Mandatory handoff checkpoint
 Re-fetch live main and exact-SHA Actions before ending. Do not create a no-op handoff commit.

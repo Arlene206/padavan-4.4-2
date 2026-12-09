@@ -1,3 +1,11 @@
+## 2026-12-09 — Cover PID-file replacement during notification validation
+
+- Added a companion regression for `service_lifecycle_notify_targets()`: the second identity validation publishes a replacement PID-file generation while the selected original remains alive. The post-validation authority read must return UNKNOWN/EAGAIN and send zero SIGHUP notifications.
+- The stop-path replacement-during-validation regression already passed on `c1a8bf04a986ef7615cfaacb30eb9fd65be969aa`; this adds explicit coverage for the notification path that shares the identity-validation helper but has a distinct signal operation.
+- Added the regression marker to the process-lifecycle source contract. Parent main: `567436226c2d1088d12482442c05e131768893ea`; exact-SHA process lifecycle and sanitizer Actions pending.
+
+---
+
 ## 2026-12-09 — Validate PID-file post-identity authority recheck
 
 - Exact source/test SHA `c1a8bf04a986ef7615cfaacb30eb9fd65be969aa`: process inventory and lifecycle regression run `48328947107` completed PASS, including service lifecycle all-target preflight regression and UNKNOWN/identity-revalidation/zero-signal gates. The separate process lifecycle inventory run `48328947065` also completed PASS.
