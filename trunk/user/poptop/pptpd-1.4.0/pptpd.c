@@ -25,6 +25,7 @@
 #include "our_getopt.h"
 
 #include <fcntl.h>
+#include <errno.h>
 #include <netdb.h>
 #include <signal.h>
 #include <stdio.h>
@@ -43,6 +44,7 @@
 #include "compat.h"
 #include "pptpmanager.h"
 #include "pptpd_pidfile_policy.h"
+#include "pptpd_ip_range_policy.h"
 
 #ifdef CONFIG_NETtel
 #include <linux/ledman.h>
@@ -634,61 +636,26 @@ static char *validip(char *hostname)
                 return NULL;
 }
 
-/* Check if it's a valid IP range */
+/* Check whether a segment uses the legacy IPv4 range notation. */
 static int isIpRange(char *str)
 {
-        int dashes = 0;
-        int dots = 0;
-
 #if DEBUG_IP_PARSER
         syslog(LOG_DEBUG, "MGR: Checking if %s is a valid IP range", str);
 #endif
-        do {
-                if (*str == '-')
-                        dashes++;
-                else if (*str == '.')
-                        dots++;
-                else if (!strchr("0123456789", *str)) {
-#if DEBUG_IP_PARSER
-                        syslog(LOG_DEBUG, "MGR: Not an IP range: character %c is not valid", *str);
-#endif
-                        return 0;
-                }
-        } while (*++str);
-#if DEBUG_IP_PARSER
-        syslog(LOG_DEBUG, "MGR: Dashes = %d (wanted: 1), Dots = %d (wanted: 4)", dashes, dots);
-#endif
-        return (dashes == 1 && dots == 3);
+        return pptpd_is_ipv4_range_candidate(str);
 }
 
 /* process a type 0 (LOCAL) or type 1 (REMOTE) IP string */
 static void processIPStr(int type, char *ipstr)
 {
         int pos;
-
         char *tmpstr;
-        /* char tmpstr2[20]; xxx.xxx.xxx.xxx-xxx (largest we can get) */
-        char tmpstr2[128];      /* allow hostnames */
-        char *tmpstr3;
+        char tmpstr2[128];
         char tmpstr5[16];
-        char *tmpstr6;
         char *tmpstr7;
-        int num;
-
-        char ipa[8];            /* xxx-xxx (largest we can get) */
-        char ipb[8];
-        char ipc[8];
-        char ipd[8];
-
-        char ip_pre[13];        /* xxx.xxx.xxx. (largest we can get) */
-        char ip_post[13];
-
-        char ipl[4];
-        char ipu[4];
-
-        int bail = FALSE;       /* so we know when to stop formatting the ip line */
-
-        int lower, upper, n;
+        int num, n, formatted;
+        int bail = FALSE;
+        struct pptpd_ipv4_range range;
 
         num = 0;
 
@@ -707,6 +674,11 @@ static void processIPStr(int type, char *ipstr)
 #if DEBUG_IP_PARSER
                 syslog(LOG_DEBUG, "MGR: Parsing segment: %s", tmpstr2);
 #endif
+
+                if (tmpstr2[0] == '\0') {
+                        syslog(LOG_ERR, "MGR: Empty IP address entry in config file!");
+                        exit(1);
+                }
 
                 if (!isIpRange(tmpstr2)) {
                         /* We got a normal IP
@@ -729,118 +701,34 @@ static void processIPStr(int type, char *ipstr)
                                 slot_set_remote(num, tmpstr7);
                         num++;
                 } else {
-                        /* Got a range;
-                         * eg. 192.168.0.234-238
-                         * or (thanx Kev! :-).. i thought i was finished :-)
-                         * 192.168-178.1.231
-                         */
-
-                        /* lose the "."'s */
-                        while ((tmpstr3 = strchr(tmpstr2, '.')) != NULL) {
-                                pos = tmpstr3 - tmpstr2;
-                                tmpstr2[pos] = ' ';
-                        }
-
-                        if ((tmpstr3 = strchr(tmpstr2, '-')) == NULL ||
-                            strchr(tmpstr3 + 1, '-') != NULL) {
-                                syslog(LOG_ERR, "MGR: Confused in IP parse routines (multiple hyphens)");
-                                continue;
-                        }
-                        /* should be left with "192 168 0 234-238"
-                         * or 192 168-178 1 231
-                         */
-
-                        sscanf(tmpstr2, "%7s %7s %7s %7s", ipa, ipb, ipc, ipd);
-
-                        if ((tmpstr6 = strchr(ipd, '-')) != NULL) {
-                                pos = tmpstr6 - ipd;
-                                ipd[pos] = ' ';
-                                sscanf(ipd, "%3s %3s", ipl, ipu);
-#if DEBUG_IP_PARSER
-                                syslog(LOG_DEBUG, "MGR: (lower upper) = (%s %s)", ipl, ipu);
-#endif
-                                lower = atoi(ipl);
-                                upper = atoi(ipu);
-#if DEBUG_IP_PARSER
-                                syslog(LOG_DEBUG, "MGR: Range = %d to %d on 4th segment", lower, upper);
-#endif
-                                sprintf(ip_pre, "%.3s.%.3s.%.3s.", ipa, ipb, ipc);
-                                ip_post[0] = '\0';
-#if DEBUG_IP_PARSER
-                                syslog(LOG_DEBUG, "MGR: Pre = %s Post = %s", ip_pre, ip_post);
-#endif
-                        } else if ((tmpstr6 = strchr(ipc, '-')) != NULL) {
-                                pos = tmpstr6 - ipc;
-                                ipc[pos] = ' ';
-                                sscanf(ipc, "%3s %3s", ipl, ipu);
-#if DEBUG_IP_PARSER
-                                syslog(LOG_DEBUG, "MGR: (lower upper) = (%s %s)", ipl, ipu);
-#endif
-                                lower = atoi(ipl);
-                                upper = atoi(ipu);
-#if DEBUG_IP_PARSER
-                                syslog(LOG_DEBUG, "MGR: Range = %d to %d on 3rd segment", lower, upper);
-#endif
-                                sprintf(ip_pre, "%.3s.%.3s.", ipa, ipb);
-                                sprintf(ip_post, ".%.3s", ipd);
-#if DEBUG_IP_PARSER
-                                syslog(LOG_DEBUG, "MGR: Pre = %s Post = %s", ip_pre, ip_post);
-#endif
-                        } else if ((tmpstr6 = strchr(ipb, '-')) != NULL) {
-                                pos = tmpstr6 - ipb;
-                                ipb[pos] = ' ';
-                                sscanf(ipb, "%3s %3s", ipl, ipu);
-#if DEBUG_IP_PARSER
-                                syslog(LOG_DEBUG, "MGR: (lower upper) = (%s %s)", ipl, ipu);
-#endif
-                                lower = atoi(ipl);
-                                upper = atoi(ipu);
-#if DEBUG_IP_PARSER
-                                syslog(LOG_DEBUG, "MGR: Range = %d to %d on 2nd segment", lower, upper);
-#endif
-                                sprintf(ip_pre, "%.3s.", ipa);
-                                sprintf(ip_post, ".%.3s.%.3s", ipc, ipd);
-#if DEBUG_IP_PARSER
-                                syslog(LOG_DEBUG, "MGR: Pre = %s Post = %s", ip_pre, ip_post);
-#endif
-                        } else if ((tmpstr6 = strchr(ipa, '-')) != NULL) {
-                                pos = tmpstr6 - ipa;
-                                ipa[pos] = ' ';
-                                sscanf(ipa, "%3s %3s", ipl, ipu);
-#if DEBUG_IP_PARSER
-                                syslog(LOG_DEBUG, "MGR: (lower upper) = (%s %s)", ipl, ipu);
-#endif
-                                lower = atoi(ipl);
-                                upper = atoi(ipu);
-#if DEBUG_IP_PARSER
-                                syslog(LOG_DEBUG, "MGR: Range = %d to %d on 1st segment", lower, upper);
-#endif
-                                ip_pre[0] = '\0';
-                                sprintf(ip_post, ".%.3s.%.3s.%.3s", ipb, ipc, ipd);
-#if DEBUG_IP_PARSER
-                                syslog(LOG_DEBUG, "MGR: Pre = %s Post = %s", ip_pre, ip_post);
-#endif
-                        } else {
-                                syslog(LOG_ERR, "MGR: Confused in IP parse routines (lost hyphen)");
-                                continue;
-                        }
-
-                        if (upper < lower) {
-                                syslog(LOG_ERR, "MGR: Bad %s IP range: %s",
+                        if (pptpd_parse_ipv4_range(tmpstr2, &range) != 0) {
+                                syslog(LOG_ERR,
+                                       "MGR: Bad %s IP range: %s (errno=%d)",
                                        (type == LOCAL) ? "local" : "remote",
-                                       ipstr);
+                                       tmpstr2, errno ? errno : EINVAL);
                                 exit(1);
                         }
 
-                        for (n = lower; n <= upper; n++) {
-                                sprintf(tmpstr5, "%s%d%s", ip_pre, n, ip_post);
-                                /* Check if the ip address is valid */
+                        for (n = range.lower; n <= range.upper; ++n) {
+                                formatted = snprintf(tmpstr5, sizeof(tmpstr5),
+                                                     "%s%d%s", range.prefix,
+                                                     n, range.suffix);
+                                if (formatted < 0 ||
+                                    (size_t)formatted >= sizeof(tmpstr5)) {
+                                        syslog(LOG_ERR,
+                                               "MGR: Expanded IP range entry is too long");
+                                        exit(1);
+                                }
                                 if ((tmpstr7 = validip(tmpstr5)) == NULL) {
-                                        syslog(LOG_ERR, "MGR: Bad IP address (%s) in config file!", tmpstr5);
+                                        syslog(LOG_ERR,
+                                               "MGR: Bad IP address (%s) in config file!",
+                                               tmpstr5);
                                         exit(1);
                                 }
                                 if (num == pptp_connections) {
-                                        syslog(LOG_WARNING, "MGR: connections limit (%d) reached, extra IP addresses ignored", pptp_connections);
+                                        syslog(LOG_WARNING,
+                                               "MGR: connections limit (%d) reached, extra IP addresses ignored",
+                                               pptp_connections);
                                         return;
                                 }
 #if DEBUG_IP_PARSER

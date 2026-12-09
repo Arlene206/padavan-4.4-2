@@ -5,14 +5,16 @@ Updated: 2026-12-09 (America/New_York)
 ## Current repository state
 
 - Repository: https://github.com/Arlene206/padavan-4.4-2
-- Development branch: `main`; source/test baseline before this wpa_supplicant wait fix: `ed197b3f09e170ceff1db8388e3cc9a804a17ada`.
+- Development branch: `main`; parent before this PoPToP range-parser slice: `e98e15a16236f37219a669532d9c8ee4745d0fa8`.
 - Frozen archival branch: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. It is immutable: never modify, move, delete, merge or use for development.
 - Closed legacy PR #1 (AliDDNS CA bootstrap/HMAC) was audited file by file; current main already contains its meaningful source, tests and workflow, with subsequent hardening. No port or merge is required.
 - Startup recovery (protocol, handoff, live main, roadmap, log index, recent log entries, branch inventory and legacy PR inventory) was performed once this session. Do not repeat broad audits without material repository changes.
 
 ## Active task
 
-The current source slice fixes a fail-open process-discovery edge case in BusyBox `start-stop-daemon --name`: a full-width 15-byte Linux `comm` observation and a requested 15-byte name are indistinguishable from a truncated longer name. The previous reader returned ABSENT, which could let `--start` launch a duplicate process. It now returns UNKNOWN with `EOVERFLOW`; the existing procfs scan and start/stop preflight propagate the inspection error fail-closed. A dedicated GNU89 Werror ASan/UBSan regression, production source-contract checker and exact-main workflow are included. The dedicated name-boundary workflow passed on `b275c09b4b5a3df3ab20751c482e0dd9e41df109` (#48384630495). The broader BusyBox procps stat-parser workflow failed only because its source checker still asserted the removed old full-width early return; the policy executable and dedicated source checker passed. This commit updates the broader checker to the new fail-closed contract; exact-head reruns are pending.
+The current built-source P1 slice hardens PoPToP's configured IPv4 address-pool range parser in `trunk/user/poptop/pptpd-1.4.0/pptpd.c`. The legacy `isIpRange()` do/while read beyond an empty string, and `processIPStr()` ignored `sscanf()` conversion counts before using range-component buffers; malformed dotted candidates could reach uninitialized stack contents. The new shared parser validates all four octets and the varying bounds before expansion, preserves one-octet ranges in all four positions, rejects empty list elements, and uses bounded `snprintf()`. GNU89 Werror ASan/UBSan policy regression passed locally; exact-head PoPToP Actions and XY-C1 validation are pending.
+
+The preceding BusyBox `start-stop-daemon --name` 15-byte process-name-boundary slice passed its dedicated workflow on `b275c09b4b5a3df3ab20751c482e0dd9e41df109` (#48384630495). The broader BusyBox procps stat-parser source checker was aligned on `e98e15a16236f37219a669532d9c8ee4745d0fa8`; both the broader procps workflow #48384991225 and AI handoff contract #48384991371 passed on that exact SHA.
 
 The wpa_supplicant `os_exec(wait_completion=1)` EINTR correction is complete and green on `c11f907a505b50c7d8eb87f86aa093ceb09410c7`: the shared helper retries EINTR, validates exact child PID, preserves terminal errors and propagates `-1`; async mode is unchanged. Its dedicated workflow and AI handoff validator passed on that exact SHA.
 
@@ -40,16 +42,17 @@ The wpa_supplicant `os_exec(wait_completion=1)` EINTR correction is complete and
 
 ## Verification boundary
 
-- Exact-head on product SHA `c11f907a505b50c7d8eb87f86aa093ceb09410c7`: wpa_supplicant daemon PID-file / `os_exec` wait #48383293282 PASS; AI handoff docs #48383293091 PASS; 802.1x #48383293169 PASS; MiniUPnP options #48383293031, SSDP M-SEARCH #48383293050, NFQUEUE framing #48383293093, UDP receive #48383293054, network/lease input #48383293110 and select descriptor #48383293079 PASS; HTTPD Authentication/Security #48383293077 PASS.
-- Process lifecycle inventory run #48381448000 passed on earlier base `72a342c4acfd314d0a8bd923ba54da55fd99df93`; artifact #16324092234 is a lexical inventory only, not a defect report. Manual semantic review is required.
-- The bootchartd slice had real failed predecessor runs due to its source checker: an over-escaped delimiter, then an assumption that a wrapped helper call appeared on one line. Those checker defects were corrected; bootchartd is now green on `ed197b3`. Do not count predecessor failures as passes.
-- Evidence is source review, host GNU89 Werror ASan/UBSan tests and exact-head Actions only. The current start-stop-daemon name-boundary workflow is pending for its new source SHA. No current MIPS/uClibc full firmware/TRX artifact PASS, router boot or physical authentication (L4) is established.
+- Exact-head on source SHA `e98e15a16236f37219a669532d9c8ee4745d0fa8`: BusyBox procps stat parser stability regression #48384991225 PASS; AI handoff documentation contract #48384991371 PASS; MiniUPnP options #48384991260, SSDP M-SEARCH #48384991209, NFQUEUE framing #48384991220, UDP receive #48384991251, network/lease input #48384991182 and select descriptor #48384991435 PASS; 802.1x #48384991471 PASS; HTTPD Authentication/Security #48384991111 PASS.
+- The dedicated BusyBox `start-stop-daemon --name` 15-byte boundary regression passed on immediate parent `b275c09b4b5a3df3ab20751c482e0dd9e41df109` as run #48384630495. The broader procps workflow initially failed on that parent because its checker still required the removed early return; checker was corrected and passed on `e98e15a` (#48384991225).
+- PoPToP IPv4 range parser regression and production source-contract checks on the new commit are triggered by this change and pending at commit creation. The exact-source XY-C1 firmware validation is also pending for the new SHA.
+- Process lifecycle inventory run #48381448000 passed on earlier base `72a342c4acfd314d0a8bd923ba54da55fd99df93`; artifact #16324092234 is a lexical inventory only, not a defect report. Manual semantic review is required. Its `lpd_lisa.c` candidate was checked against the package Makefiles: `LPD_OBJS=lpd.o`, so `lpd_lisa.c` is not linked by the shipped LPRng `lpd` target and remains out of scope.
+- The bootchartd slice had real failed predecessor runs due to its source checker; those checker defects were corrected and bootchartd is green on `ed197b3`. Do not count predecessor failures as passes.
+- Evidence is source review, local/host GNU89 Werror ASan/UBSan tests and exact-head Actions only. No current MIPS/uClibc full firmware/TRX artifact PASS, router boot or physical authentication (L4) is established.
 
 ## Exact first action for the next GPT
 
-1. Check exact-head `BusyBox start-stop-daemon process-name boundary regression`, broader `BusyBox procps stat parser stability regression`, and AI handoff documentation contract on this checker repair. The dedicated workflow passed on `b275c09`, but the broader checker still enforced the removed early-return policy; require both workflows to pass with the new UNKNOWN-on-ambiguity contract.
-2. The earlier lexical inventory's `lpd_lisa.c` candidate is not linked by the LPRng package's `TARGETS=lpd` build and is not an active runtime target; do not spend work there. After this slice passes, continue with the next distinct, built, caller-backed P1 process/service defect; do not change BusyBox init's intentional signal-driven wait semantics.
-
+1. Check the exact-head PoPToP IPv4 range parser GNU89 Werror ASan/UBSan regression and `scripts/check_pptpd_pidfile_lifecycle.py` on this commit; triage the first failed job from its log. Check XY-C1 build/TRX/artifact separately before any L3 claim.
+2. Continue with a distinct, built, caller-backed P1 process/service defect from the existing lifecycle inventory. Do not revisit the orphan `lpd_lisa.c` candidate and do not alter BusyBox init's intentional signal-driven wait semantics.
 ## Mandatory handoff checkpoint
 
 The checkpoint is mandatory; a document edit is conditional. Before ending, compare live main, active source/test baseline, exact-head Actions, validation boundary, blockers and the first next task with this file. If accurate, leave it untouched and create no no-op commit. Never claim tests, target builds, artifacts or hardware checks that were not actually performed.

@@ -5,6 +5,8 @@ ROOT = Path(__file__).resolve().parents[1]
 SRC = (ROOT / "trunk/user/poptop/pptpd-1.4.0/pptpd.c").read_text()
 HDR = (ROOT / "trunk/user/poptop/pptpd-1.4.0/pptpd_pidfile_policy.h").read_text()
 TEST = (ROOT / "trunk/user/poptop/pptpd-1.4.0/tests/pptpd_pidfile_policy_test.c").read_text()
+IP_RANGE_POLICY = (ROOT / "trunk/user/poptop/pptpd-1.4.0/pptpd_ip_range_policy.h").read_text()
+IP_RANGE_TEST = (ROOT / "trunk/user/poptop/pptpd-1.4.0/tests/pptpd_ip_range_policy_test.c").read_text()
 MANAGER = (ROOT / "trunk/user/poptop/pptpd-1.4.0/pptpmanager.c").read_text()
 BCRELAY = (ROOT / "trunk/user/poptop/pptpd-1.4.0/bcrelay.c").read_text()
 BCRELAY_LOG_POLICY = (ROOT / "trunk/user/poptop/pptpd-1.4.0/bcrelay_log_policy.h").read_text()
@@ -199,5 +201,38 @@ assert "Compile and run manager failure cleanup regression" in WORKFLOW
 manager_main_status = main.index("manager_status = pptp_manager(argc, argv);")
 bcrelay_cleanup = main.index("kill(bcrelayfork, SIGTERM);", manager_main_status)
 assert manager_main_status < bcrelay_cleanup < main.index("return manager_status < 0 ? 1 : 0;", manager_main_status)
+
+# Range-list entries must be validated before any component is inspected or expanded.
+assert '#include "pptpd_ip_range_policy.h"' in SRC
+range_classifier_start = SRC.index("static int isIpRange(char *str)")
+range_classifier_end = SRC.index("/* process a type 0 (LOCAL) or type 1 (REMOTE) IP string */",
+                                 range_classifier_start)
+range_classifier = SRC[range_classifier_start:range_classifier_end]
+assert "return pptpd_is_ipv4_range_candidate(str);" in range_classifier
+assert "do {" not in range_classifier
+range_process_start = SRC.index("static void processIPStr(int type, char *ipstr)")
+range_process_end = SRC.index("\n}\n", range_process_start) + 2
+range_process = SRC[range_process_start:range_process_end]
+assert "tmpstr2[0] == '\\0'" in range_process
+assert "pptpd_parse_ipv4_range(tmpstr2, &range)" in range_process
+assert "for (n = range.lower; n <= range.upper; ++n)" in range_process
+assert "snprintf(tmpstr5, sizeof(tmpstr5)" in range_process
+assert "sscanf(" not in range_process
+assert "sprintf(" not in range_process
+assert "pptpd_ipv4_component_value" in IP_RANGE_POLICY
+assert "parsed > 255U" in IP_RANGE_POLICY
+assert "upper < lower" in IP_RANGE_POLICY
+assert "if (!text || !*text)" in IP_RANGE_POLICY
+for marker in ("test_legacy_range_positions",
+               "test_empty_and_incomplete_fields_are_rejected",
+               "test_range_and_octet_bounds",
+               "test_invalid_api_arguments",
+               "test_expansion_matches_legacy_forms"):
+    assert marker in IP_RANGE_TEST
+assert "tests/pptpd_ip_range_policy_test.c" in MAKEFILE
+assert "pptpd_ip_range_policy.h" in MAKEFILE
+assert WORKFLOW.count('"trunk/user/poptop/pptpd-1.4.0/pptpd_ip_range_policy.h"') == 2
+assert WORKFLOW.count('"trunk/user/poptop/pptpd-1.4.0/tests/pptpd_ip_range_policy_test.c"') == 2
+assert "Compile and run IPv4 range parser policy regression" in WORKFLOW
 
 print("PoPToP daemon PID-file, signal-pipe and select descriptor safety source contract: PASS")
