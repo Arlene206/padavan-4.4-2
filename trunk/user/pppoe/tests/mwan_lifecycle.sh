@@ -141,7 +141,7 @@ run_cleanup
 [ ! -e "$OPTIONS/.options.wan254.4242" ] || fail "cleanup-only mode retained interrupted credential staging"
 [ ! -L "$OPTIONS/options.wan1" ] || fail "cleanup-only mode retained a credential-file symlink"
 [ "$(cat "$T/options-target")" = 'preserve symlink target' ] || fail "cleanup-only mode followed a credential-file symlink"
-echo 'PPPoE-MWAN cleanup-only mode removes stopped PPP credentials and interfaces without NVRAM or PPPD: PASS'
+echo 'PPPoE-MWAN cleanup-only mode removes interfaces and stopped PPP credentials without NVRAM or PPPD: PASS'
 
 reset
 mkdir -p "$SYS_NET/macvlan7" "$SYS_NET/macvlan255"

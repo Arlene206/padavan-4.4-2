@@ -301,8 +301,9 @@ require(
     and "PPPoE-MWAN avoids reusing a parent MAC suffix: PASS" in MWAN_TEST
     and "PPPoE-MWAN preserves the virtual MAC sequence for an unused parent suffix: PASS" in MWAN_TEST
     and "PPPoE-MWAN preserves first PPPD launch failure after later success: PASS" in MWAN_TEST
-    and "PPPoE-MWAN refuses symlink credential files: PASS" in MWAN_TEST
-    and "PPPoE-MWAN refuses non-regular credential paths: PASS" in MWAN_TEST,
+    and "PPPoE-MWAN unlinks stale credential symlinks without following targets before replacement: PASS" in MWAN_TEST
+    and "PPPoE-MWAN fails closed on stale non-regular credential paths before creating interfaces or launching PPPD: PASS" in MWAN_TEST
+    and "PPPoE-MWAN credential cleanup refuses non-regular paths and continues independent removals: PASS" in MWAN_TEST,
     "multi-WAN regression must cover credential escaping/injection, partial launch and symlink paths",
 )
 
