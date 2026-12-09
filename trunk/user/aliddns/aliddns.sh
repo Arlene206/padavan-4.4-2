@@ -886,20 +886,160 @@ aliddns_keeper_group_isolated() {
 	[ "$aliddns_group_start_after" = "$aliddns_group_start_before" ] || return 2
 	set -- $aliddns_group_info
 	[ "$#" -eq 3 ] || return 2
-	[ "$1" = "$aliddns_group_pid" ] &&
-		[ "$2" = "$aliddns_group_pid" ] &&
-		[ "$3" = "$aliddns_group_start_before" ]
+	if [ "$1" = "$aliddns_group_pid" ] &&
+	   [ "$2" = "$aliddns_group_pid" ] &&
+	   [ "$3" = "$aliddns_group_start_before" ]; then
+		ALIDDNS_KEEPER_GROUP_START_TIME=$aliddns_group_start_before
+		return 0
+	fi
+	return 1
+}
+
+
+
+# Capture PID:start_time identities for members of the keeper's private
+# process group. These anchors prevent a recycled numeric PGID from authorizing
+# a later TERM/KILL against an unrelated process group.
+aliddns_keeper_group_members_snapshot() {
+	[ "$#" -eq 2 ] || return 2
+	aliddns_snapshot_pgid="$1"
+	aliddns_snapshot_root="$2"
+	ALIDDNS_KEEPER_GROUP_MEMBER_IDS=""
+	case "$aliddns_snapshot_pgid" in
+		''|0|1|0*|*[!0-9]*) return 2 ;;
+	esac
+	case "$ALIDDNS_KEEPER_GROUP_START_TIME" in
+		''|*[!0-9]*) return 2 ;;
+	esac
+	[ -d "$aliddns_snapshot_root" ] &&
+		[ -r "$aliddns_snapshot_root" ] &&
+		[ -x "$aliddns_snapshot_root" ] || return 2
+
+	aliddns_snapshot_members="$(awk -v target_pgid="$aliddns_snapshot_pgid" '
+		FNR == 1 {
+			pid = FILENAME
+			sub(/^.*\//, "", pid)
+			sub(/\/stat$/, "", pid)
+			if (pid !~ /^[1-9][0-9]*$/ || index($0, pid " (") != 1)
+				next
+			sub(/^.*\) /, "")
+			if (NF < 20 || $1 !~ /^[RSDZTtXxKWPI]$/ ||
+			    $3 !~ /^[0-9]+$/ || $4 !~ /^[0-9]+$/ ||
+			    $20 !~ /^[0-9]+$/)
+				next
+			if ($3 == target_pgid && $4 == target_pgid)
+				printf "%s.%s,", pid, $20
+		}
+	' "$aliddns_snapshot_root"/[0-9]*/stat 2>/dev/null)" || :
+	aliddns_snapshot_members="$(printf '%s\n' "$aliddns_snapshot_members" | sed 's/,$//')"
+	case ",$aliddns_snapshot_members," in
+		*",$aliddns_snapshot_pgid.$ALIDDNS_KEEPER_GROUP_START_TIME,"*) ;;
+		*) return 2 ;;
+	esac
+	ALIDDNS_KEEPER_GROUP_MEMBER_IDS=$aliddns_snapshot_members
+	return 0
+}
+
+# Return success only while at least one process from the original group
+# snapshot still has the same PID generation, PGID and session ID.
+aliddns_keeper_group_has_original_member() {
+	[ "$#" -eq 3 ] || return 2
+	aliddns_member_pgid="$1"
+	aliddns_member_root="$2"
+	aliddns_member_tokens="$3"
+	case "$aliddns_member_pgid" in
+		''|0|1|0*|*[!0-9]*) return 2 ;;
+	esac
+	[ -n "$aliddns_member_tokens" ] || return 2
+
+	aliddns_member_old_ifs=$IFS
+	IFS=,
+	set -- $aliddns_member_tokens
+	IFS=$aliddns_member_old_ifs
+	for aliddns_member_token in "$@"; do
+		case "$aliddns_member_token" in
+			*.*)
+				aliddns_member_pid="$(printf '%s\n' "$aliddns_member_token" | cut -d. -f1)"
+				aliddns_member_start="$(printf '%s\n' "$aliddns_member_token" | cut -d. -f2)"
+				;;
+			*) return 2 ;;
+		esac
+		case "$aliddns_member_pid" in ''|0|1|0*|*[!0-9]*) return 2 ;; esac
+		case "$aliddns_member_start" in ''|*[!0-9]*) return 2 ;; esac
+		aliddns_member_dir="$aliddns_member_root/$aliddns_member_pid"
+		[ -r "$aliddns_member_dir/stat" ] && [ -f "$aliddns_member_dir/stat" ] || {
+			[ -d "$aliddns_member_dir" ] && return 2
+			continue
+		}
+		if aliddns_member_info="$(awk -v expected_pid="$aliddns_member_pid" '
+			NR != 1 { invalid = 1 }
+			NR == 1 {
+				prefix = expected_pid " ("
+				if (index($0, prefix) != 1)
+					invalid = 1
+				sub(/^.*\) /, "")
+				if (NF < 20 || $1 !~ /^[RSDZTtXxKWPI]$/ ||
+				    $3 !~ /^[0-9]+$/ || $4 !~ /^[0-9]+$/ ||
+				    $20 !~ /^[0-9]+$/)
+					invalid = 1
+				else
+					printf "%s %s %s\n", $3, $4, $20
+			}
+			END {
+				if (invalid || NR != 1)
+					exit 1
+			}
+		' "$aliddns_member_dir/stat" 2>/dev/null)"; then
+			:
+		else
+			[ -d "$aliddns_member_dir" ] && return 2
+			continue
+		fi
+		set -- $aliddns_member_info
+		[ "$#" -eq 3 ] || return 2
+		if [ "$1" = "$aliddns_member_pgid" ] &&
+		   [ "$2" = "$aliddns_member_pgid" ] &&
+		   [ "$3" = "$aliddns_member_start" ]; then
+			return 0
+		fi
+	done
+	return 1
 }
 
 aliddns_keeper_stop_refresh_pending() {
 	ALIDDNS_KEEPER_STOP_PENDING_GROUPS=""
 	ALIDDNS_KEEPER_STOP_PENDING_PIDS=""
-	for aliddns_pgid in $ALIDDNS_KEEPER_STOP_GROUP_PIDS; do
-		if kill -0 "-$aliddns_pgid" 2>/dev/null; then
-			if [ -n "$ALIDDNS_KEEPER_STOP_PENDING_GROUPS" ]; then
-				ALIDDNS_KEEPER_STOP_PENDING_GROUPS="$ALIDDNS_KEEPER_STOP_PENDING_GROUPS $aliddns_pgid"
+	for aliddns_group_identity in $ALIDDNS_KEEPER_STOP_GROUP_IDENTITIES; do
+		case "$aliddns_group_identity" in
+			*:*)
+				aliddns_pgid="$(printf '%s
+' "$aliddns_group_identity" | cut -d: -f1)"
+				aliddns_group_members="$(printf '%s
+' "$aliddns_group_identity" | cut -d: -f2-)"
+				;;
+			*) return 2 ;;
+		esac
+		if aliddns_keeper_group_has_original_member "$aliddns_pgid" "$ALIDDNS_KEEPER_STOP_PROC_ROOT" "$aliddns_group_members"; then
+			if kill -0 "-$aliddns_pgid" 2>/dev/null; then
+				if [ -n "$ALIDDNS_KEEPER_STOP_PENDING_GROUPS" ]; then
+					ALIDDNS_KEEPER_STOP_PENDING_GROUPS="$ALIDDNS_KEEPER_STOP_PENDING_GROUPS $aliddns_group_identity"
+				else
+					ALIDDNS_KEEPER_STOP_PENDING_GROUPS="$aliddns_group_identity"
+				fi
 			else
-				ALIDDNS_KEEPER_STOP_PENDING_GROUPS="$aliddns_pgid"
+				logger -t "AliDDNS" "original keeper group member is present but PGID $aliddns_pgid cannot be verified by kill -0"
+				return 2
+			fi
+		else
+			aliddns_member_status=$?
+			if [ "$aliddns_member_status" -eq 1 ]; then
+				if kill -0 "-$aliddns_pgid" 2>/dev/null; then
+					logger -t "AliDDNS" "PGID $aliddns_pgid still exists but no original keeper member can anchor it; refusing to signal a recycled process group"
+					return 2
+				fi
+			else
+				logger -t "AliDDNS" "cannot revalidate original keeper process-group members for PGID $aliddns_pgid"
+				return "$aliddns_member_status"
 			fi
 		fi
 	done
@@ -917,13 +1057,35 @@ aliddns_keeper_stop_signal_pending() {
 		TERM|KILL) ;;
 		*) return 2 ;;
 	esac
-	for aliddns_pgid in $ALIDDNS_KEEPER_STOP_PENDING_GROUPS; do
-		if kill -0 "-$aliddns_pgid" 2>/dev/null; then
-			if ! kill -"$aliddns_signal" "-$aliddns_pgid" 2>/dev/null &&
-			   kill -0 "-$aliddns_pgid" 2>/dev/null; then
-				logger -t "AliDDNS" "无法向 keeper session/process group $aliddns_pgid 发送 $aliddns_signal"
+	for aliddns_group_identity in $ALIDDNS_KEEPER_STOP_PENDING_GROUPS; do
+		case "$aliddns_group_identity" in
+			*:*)
+				aliddns_pgid="$(printf '%s
+' "$aliddns_group_identity" | cut -d: -f1)"
+				aliddns_group_members="$(printf '%s
+' "$aliddns_group_identity" | cut -d: -f2-)"
+				;;
+			*) return 2 ;;
+		esac
+		if aliddns_keeper_group_has_original_member "$aliddns_pgid" "$ALIDDNS_KEEPER_STOP_PROC_ROOT" "$aliddns_group_members"; then
+			if kill -0 "-$aliddns_pgid" 2>/dev/null; then
+				if ! kill -"$aliddns_signal" "-$aliddns_pgid" 2>/dev/null &&
+				   aliddns_keeper_group_has_original_member "$aliddns_pgid" "$ALIDDNS_KEEPER_STOP_PROC_ROOT" "$aliddns_group_members"; then
+					logger -t "AliDDNS" "无法向 keeper session/process group $aliddns_pgid 发送 $aliddns_signal"
+					return 1
+				fi
+			else
+				logger -t "AliDDNS" "original keeper group members remain but PGID $aliddns_pgid cannot be signalled safely"
 				return 1
 			fi
+		else
+			aliddns_member_status=$?
+			if [ "$aliddns_member_status" -eq 1 ] &&
+			   ! kill -0 "-$aliddns_pgid" 2>/dev/null; then
+				continue
+			fi
+			logger -t "AliDDNS" "refusing $aliddns_signal for unverified keeper PGID $aliddns_pgid"
+			return 2
 		fi
 	done
 	for aliddns_pid in $ALIDDNS_KEEPER_STOP_PENDING_PIDS; do
@@ -1058,10 +1220,21 @@ aliddns_stop_keeper() {
 	[ -n "$aliddns_stop_pids" ] || return 0
 	ALIDDNS_KEEPER_STOP_PROC_ROOT="$aliddns_proc_root"
 	ALIDDNS_KEEPER_STOP_GROUP_PIDS=""
+	ALIDDNS_KEEPER_STOP_GROUP_IDENTITIES=""
 	ALIDDNS_KEEPER_STOP_LEGACY_PIDS=""
 	for aliddns_pid in $aliddns_stop_pids; do
 		if aliddns_keeper_pid_matches "$aliddns_pid" "$aliddns_proc_root"; then
 			if aliddns_keeper_group_isolated "$aliddns_pid" "$aliddns_proc_root"; then
+				aliddns_keeper_group_members_snapshot "$aliddns_pid" "$aliddns_proc_root" || {
+					logger -t "AliDDNS" "无法固定 keeper process-group PID generations，拒绝停止"
+					return 1
+				}
+				aliddns_group_identity="$aliddns_pid:$ALIDDNS_KEEPER_GROUP_MEMBER_IDS"
+				if [ -n "$ALIDDNS_KEEPER_STOP_GROUP_IDENTITIES" ]; then
+					ALIDDNS_KEEPER_STOP_GROUP_IDENTITIES="$ALIDDNS_KEEPER_STOP_GROUP_IDENTITIES $aliddns_group_identity"
+				else
+					ALIDDNS_KEEPER_STOP_GROUP_IDENTITIES="$aliddns_group_identity"
+				fi
 				if [ -n "$ALIDDNS_KEEPER_STOP_GROUP_PIDS" ]; then
 					ALIDDNS_KEEPER_STOP_GROUP_PIDS="$ALIDDNS_KEEPER_STOP_GROUP_PIDS $aliddns_pid"
 				else

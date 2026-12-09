@@ -10,6 +10,7 @@ Recover once, then continue the same authorized engineering task across conversa
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable and must never be modified, deleted, renamed, merged or used as a workspace.
 - All other historical `work/*` refs and closed PR #1 remain read-only legacy records; development and validation stay on `main` only.
 - Startup protocol was recovered once in this session. The former VPN server lifecycle lock task is complete on the parent SHA; exact-head push checks and XY-C1 L3 all passed as listed below.
+- DNS Forwarder restart-status fix is exact-head host/ACTIONS verified: source contract, C/ASan/UBSan checks, shell lifecycle and Process inventory passed on `753e650d80c3a6af0950e0859da7af317c899660`; XY-C1 run #48255884790 remains pending Cross-build.
 - The current repository-wide roadmap is close to its size ceiling. Update only the specific module row when its status changes; do not expand or rewrite the dashboard unnecessarily.
 - No local repository checkout or MIPS cross-toolchain is available in this session.
 
@@ -22,13 +23,13 @@ Recover once, then continue the same authorized engineering task across conversa
 
 ## Active task
 
-### Preserve DNS Forwarder stop status through restart
+### Anchor AliDDNS process-group stop signals to original PID generations
 
-- `dns_forwarder_locked_action(restart)` formerly used `if ! func_stop` followed by `return 1`, flattening every stop error. The production branch now captures and returns the exact `func_stop` status; its static source contract passed on `a28787af7e49e9f072c3768a2623fa6e2e65cfd6`.
-- The exact-SHA launch-path run #48255620036 passed all source checks and four C/ASan/UBSan tests, but the shell integration fixture failed later: the new UNKNOWN-status case removed the simulated live process before the existing stop-timeout case, so the latter incorrectly observed ABSENT and restarted. This is a test-fixture state leak, not a production failure.
-- Follow-up keeps the original live PID fixture intact after the UNKNOWN case, allowing subsequent timeout and rollback cases to run against their required precondition. The test must return status 2 without signal or replacement launch.
-- Base main: `a28787af7e49e9f072c3768a2623fa6e2e65cfd6`. Exact-head DNS Forwarder launch-path, Process umbrella and XY-C1 Build/TRX/artifact pending. Local router/cross-build unavailable; no L3/L4 claim for this slice.
-- First next action: inspect exact-SHA Actions and fix any further failure; continue another independent task while PENDING.
+- Focused review found a stale-PGID signal hazard: AliDDNS recorded only numeric PGIDs for isolated keepers, then used `kill -0 -$pgid` to decide whether TERM/KILL was still authorized. If the original group emptied and the number was reused, an unrelated group could receive a signal.
+- The new code snapshots observable process-group members as `pid.start_time` tokens while requiring the original leader to be present. Stop refresh and each TERM/KILL now revalidate a saved member's start time, PGID and session ID. An original child remains an anchor after its leader exits; if no original member survives but the numeric PGID still exists, the operation returns UNKNOWN and does not signal.
+- The deterministic lifecycle regression covers leader exit with an original worker still alive, then full original-generation exit followed by PGID reuse. It requires refresh/signal to return UNKNOWN and the signal log to remain empty. Existing real nested-worker integration remains in place.
+- Base main: `7590173c3dd91a44580ae54916ab012956edf246`. Exact-head AliDDNS API/lifecycle and XY-C1 Actions pending. Local checkout/toolchain unavailable; local tests NOT RUN. No L3/L4 claim for this slice.
+- First next action: inspect exact SHA Actions and diagnose failures; continue another independent source-backed task while PENDING.
 
 ## Verification boundary
 

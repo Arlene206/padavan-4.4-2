@@ -1,3 +1,12 @@
+## 2026-12-09 15:54 CST (UTC+8) — Anchor AliDDNS process-group signals to original member generations
+
+- Exact-head DNS Forwarder follow-up `753e650d80c3a6af0950e0859da7af317c899660`: launch-path lifecycle #48255884671 PASS; Process inventory #48255884612 PASS; XY-C1 #48255884790 remains in progress at Cross-build. The lifecycle fixture retains the running process between UNKNOWN and timeout cases.
+- AliDDNS review found that stop stored only numeric PGIDs for isolated keepers. After the original session/group became empty, a recycled PGID could make `kill -0 -$pgid` succeed and authorize TERM/KILL against a new unrelated group. The existing PID/start_time check ran only during initial group classification, not during later stop polling/signaling.
+- Added an initial snapshot of observable `pid.start_time` members for each private PGID/SID and revalidated at least one original member's PID generation and group/session IDs before each pending check and signal. If the original member set has vanished while `kill -0` still sees that numeric PGID, stop fails closed as UNKNOWN and sends no signal. The initial group leader must appear in its own snapshot; an original child can anchor the group after the leader exits.
+- Added deterministic procfs regression: original child remains a valid anchor after leader exit; after all original members disappear and a new group reuses the PGID, refresh and KILL both return UNKNOWN without signaling. Local test execution unavailable; exact-head AliDDNS workflow pending. Physical router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-09 15:50 CST (UTC+8) — Keep DNS Forwarder restart fixture state stable
 
 - Exact-head DNS Forwarder run #48255620036 confirmed the production status-propagation source contract, DNS parser/session/init/event-loop C tests and shell lifecycle setup all passed up to the restart fixtures. The new UNKNOWN-stop case then removed the still-live fake PID, so the following pre-existing timeout case observed ABSENT and returned 0 instead of its expected timeout status 1.

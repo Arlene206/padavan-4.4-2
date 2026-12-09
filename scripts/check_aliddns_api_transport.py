@@ -150,6 +150,8 @@ keeper_loop = function_body(source, "aliddns_keep () {")
 stop_keeper = function_body(source, "aliddns_stop_keeper() {")
 keeper_start = function_body(source, "aliddns_start_keeper() {")
 keeper_group_isolated = function_body(source, "aliddns_keeper_group_isolated() {")
+keeper_group_members = function_body(source, "aliddns_keeper_group_members_snapshot() {")
+keeper_group_member_match = function_body(source, "aliddns_keeper_group_has_original_member() {")
 keeper_stop_refresh = function_body(source, "aliddns_keeper_stop_refresh_pending() {")
 keeper_stop_signal = function_body(source, "aliddns_keeper_stop_signal_pending() {")
 keeper_close = function_body(source, "aliddns_close () {")
@@ -519,6 +521,16 @@ require('aliddns_keeper_pid_matches "$aliddns_pid" "$aliddns_proc_root"' in keep
         '"$aliddns_match_status" -gt 1' in stop_keeper,
         "keeper stop revalidation must propagate UNKNOWN metadata reads instead of treating them as process exit")
 require('aliddns_keeper_group_isolated "$aliddns_pid" "$aliddns_proc_root"' in stop_keeper and
+        'aliddns_keeper_group_members_snapshot "$aliddns_pid" "$aliddns_proc_root"' in stop_keeper and
+        'ALIDDNS_KEEPER_STOP_GROUP_IDENTITIES' in stop_keeper and
+        'ALIDDNS_KEEPER_GROUP_START_TIME=$aliddns_group_start_before' in keeper_group_isolated and
+        'ALIDDNS_KEEPER_GROUP_MEMBER_IDS=$aliddns_snapshot_members' in keeper_group_members and
+        'aliddns_keeper_group_has_original_member' in keeper_stop_refresh and
+        'aliddns_keeper_group_has_original_member' in keeper_stop_signal and
+        '[ "$3" = "$aliddns_member_start" ]' in keeper_group_member_match and
+        '[ "$1" = "$aliddns_member_pgid" ]' in keeper_group_member_match and
+        '[ "$2" = "$aliddns_member_pgid" ]' in keeper_group_member_match and
+        'refusing to signal a recycled process group' in keeper_stop_refresh and
         'kill -0 "-$aliddns_pgid"' in keeper_stop_refresh and
         'kill -"$aliddns_signal" "-$aliddns_pgid"' in keeper_stop_signal and
         'kill -"$aliddns_signal" "$aliddns_pid"' in keeper_stop_signal and
@@ -551,6 +563,8 @@ require('"$aliddns_session_helper" "$scriptfilepath" keep' in keeper_start and
         'trunk/user/aliddns/src/aliddns-session.c' in workflow and
         'AliDDNS session-group stop kills nested keeper work before returning: PASS' in lifecycle_test,
         "new AliDDNS keepers must use a packaged isolated session launcher and stop must cover nested workers")
+require("AliDDNS process-group signal rejects recycled PGID without an original member: PASS" in lifecycle_test,
+        "process-group stop regression must reject a recycled PGID after all original PID generations exit")
 require('aliddns_stop_keeper' in keeper_close and
         'ps -w' not in source and 'kill_ps' not in source and
         'eval $(ps' not in source,

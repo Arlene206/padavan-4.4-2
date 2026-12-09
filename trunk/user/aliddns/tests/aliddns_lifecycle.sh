@@ -55,6 +55,8 @@ extract_function "aliddns_keeper_read_start_time() {"
 extract_function "aliddns_keeper_nonmatch_status() {"
 extract_function "aliddns_keeper_pid_matches() {"
 extract_function "aliddns_keeper_group_isolated() {"
+extract_function "aliddns_keeper_group_members_snapshot() {"
+extract_function "aliddns_keeper_group_has_original_member() {"
 extract_function "aliddns_keeper_stop_refresh_pending() {"
 extract_function "aliddns_keeper_stop_signal_pending() {"
 extract_function "aliddns_keeper_collect_matches() {"
@@ -1675,3 +1677,81 @@ aliddns_lifecycle_control_start || action_status=$?
 	exit 1
 }
 echo "AliDDNS restart refuses to launch when keeper remains alive: PASS"
+
+
+# A process-group number is not itself a stable identity. The original leader
+# may exit while a worker remains; after every original member exits, a new
+# process group can reuse the number and must not receive the old KILL.
+write_proc_group_stat() {
+	proc_group_pid="$1"
+	proc_group_start="$2"
+	proc_group_pgid="$3"
+	proc_group_sid="$4"
+	mkdir -p "$PROC_ROOT/$proc_group_pid"
+	printf '%s (sh) S 1 %s %s 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 %s\n' \
+		"$proc_group_pid" "$proc_group_pgid" "$proc_group_sid" "$proc_group_start" \
+		> "$PROC_ROOT/$proc_group_pid/stat"
+}
+write_proc_group_stat 201 2010 201 201
+write_proc_group_stat 202 2020 201 201
+write_proc_group_stat 203 2030 203 203
+aliddns_keeper_group_isolated 201 "$PROC_ROOT" || {
+	echo "private process-group identity was not recognized" >&2
+	exit 1
+}
+aliddns_keeper_group_members_snapshot 201 "$PROC_ROOT" || {
+	echo "original process-group member snapshot failed" >&2
+	exit 1
+}
+ORIGINAL_GROUP_MEMBERS=$ALIDDNS_KEEPER_GROUP_MEMBER_IDS
+[ "$ORIGINAL_GROUP_MEMBERS" = "201.2010,202.2020" ] || {
+	echo "unexpected original process-group member snapshot: $ORIGINAL_GROUP_MEMBERS" >&2
+	exit 1
+}
+rm -rf "$PROC_ROOT/201"
+aliddns_keeper_group_has_original_member 201 "$PROC_ROOT" "$ORIGINAL_GROUP_MEMBERS" || {
+	echo "original worker was not retained as an identity anchor after its leader exited" >&2
+	exit 1
+}
+
+# Recreate the PGID leader with a different PID generation after all original
+# members have gone. kill -0 sees a live group, but no saved token belongs to it.
+rm -rf "$PROC_ROOT/202"
+write_proc_group_stat 201 9910 201 201
+ALIDDNS_KEEPER_STOP_PROC_ROOT=$PROC_ROOT
+ALIDDNS_KEEPER_STOP_GROUP_PIDS=201
+ALIDDNS_KEEPER_STOP_GROUP_IDENTITIES="201:$ORIGINAL_GROUP_MEMBERS"
+ALIDDNS_KEEPER_STOP_LEGACY_PIDS=""
+ALIDDNS_KEEPER_STOP_PENDING_GROUPS=""
+ALIDDNS_KEEPER_STOP_PENDING_PIDS=""
+: > "$KILL_LOG"
+kill() {
+	case "$1:$2" in
+		-0:-201) return 0 ;;
+	esac
+	printf '%s %s\n' "$1" "$2" >> "$KILL_LOG"
+	return 0
+}
+group_refresh_status=0
+aliddns_keeper_stop_refresh_pending || group_refresh_status=$?
+[ "$group_refresh_status" -eq 2 ] || {
+	echo "recycled PGID returned $group_refresh_status instead of UNKNOWN" >&2
+	exit 1
+}
+[ -z "$ALIDDNS_KEEPER_STOP_PENDING_GROUPS" ] || {
+	echo "recycled PGID was published as a pending original group" >&2
+	exit 1
+}
+ALIDDNS_KEEPER_STOP_PENDING_GROUPS="201:$ORIGINAL_GROUP_MEMBERS"
+group_signal_status=0
+aliddns_keeper_stop_signal_pending KILL || group_signal_status=$?
+[ "$group_signal_status" -eq 2 ] || {
+	echo "recycled PGID signal attempt returned $group_signal_status instead of UNKNOWN" >&2
+	exit 1
+}
+[ ! -s "$KILL_LOG" ] || {
+	echo "recycled PGID received a signal: $(cat "$KILL_LOG")" >&2
+	exit 1
+}
+unset -f kill
+echo "AliDDNS process-group signal rejects recycled PGID without an original member: PASS"
