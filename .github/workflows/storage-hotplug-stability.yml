@@ -2630,22 +2630,20 @@ jobs:
               if stop_name in ("stop_ftp", "stop_samba"):
                   assert "kill_services" in locked_body
                   if stop_name == "stop_ftp":
-                      assert "final_state = is_ftp_run();" in locked_body
-                      assert "*final_presence = final_state;" in locked_body
-                      assert "result = ftp_stop_status_result(status, final_state);" in locked_body
-                      assert "stop_errno = rc_service_stop_failure_errno(status, errno);" in locked_body
-                  assert "errno = storage_service_stop_failure_errno(status, stop_errno," in locked_body
-                  assert "final_state, probe_errno);" in locked_body
-                  command_call = locked_body.index("status = kill_services(svcs, 3, 1);")
-                  command_errno_capture = locked_body.index(
-                      "stop_errno = rc_service_stop_failure_errno(status, errno);"
-                  )
-                  final_probe_reset = locked_body.index("errno = 0;", command_errno_capture)
-                  final_state_probe = locked_body.index("final_state = is_ftp_run();")
-                  probe_errno_capture = locked_body.index("probe_errno = errno;")
-                  assert locked_body.index("errno = 0;") < command_call < command_errno_capture < final_probe_reset < final_state_probe < probe_errno_capture
-                      assert "probe_errno = errno;" in locked_body
-                      assert "return result;" in locked_body
+                      ftp_stop_compact = "".join(locked_body.split())
+                      assert "final_state=is_ftp_run();" in ftp_stop_compact
+                      assert "*final_presence=final_state;" in ftp_stop_compact
+                      assert "result=ftp_stop_status_result(status,final_state);" in ftp_stop_compact
+                      assert "stop_errno=rc_service_stop_failure_errno(status,errno);" in ftp_stop_compact
+                      assert "probe_errno=errno;" in ftp_stop_compact
+                      assert "storage_service_stop_failure_errno(status,stop_errno,final_state,probe_errno)" in ftp_stop_compact
+                      command_call = ftp_stop_compact.index("status=kill_services(svcs,3,1);")
+                      command_errno = ftp_stop_compact.index("stop_errno=rc_service_stop_failure_errno(status,errno);")
+                      final_probe_reset = ftp_stop_compact.index("errno=0;", command_errno)
+                      final_state_probe = ftp_stop_compact.index("final_state=is_ftp_run();")
+                      probe_errno = ftp_stop_compact.index("probe_errno=errno;")
+                      assert ftp_stop_compact.index("errno=0;") < command_call < command_errno < final_probe_reset < final_state_probe < probe_errno
+                      assert "returnresult;" in ftp_stop_compact
                       assert "ftp_stop_status_result(int command_status, int final_presence)" in ftp_policy
               else:
                   running_check = {
@@ -3228,22 +3226,20 @@ jobs:
               if stop_name in ("stop_ftp", "stop_samba"):
                   assert "kill_services" in locked_body
                   if stop_name == "stop_ftp":
-                      assert "final_state = is_ftp_run();" in locked_body
-                      assert "*final_presence = final_state;" in locked_body
-                      assert "result = ftp_stop_status_result(status, final_state);" in locked_body
-                      assert "stop_errno = rc_service_stop_failure_errno(status, errno);" in locked_body
-                  assert "errno = storage_service_stop_failure_errno(status, stop_errno," in locked_body
-                  assert "final_state, probe_errno);" in locked_body
-                  command_call = locked_body.index("status = kill_services(svcs, 3, 1);")
-                  command_errno_capture = locked_body.index(
-                      "stop_errno = rc_service_stop_failure_errno(status, errno);"
-                  )
-                  final_probe_reset = locked_body.index("errno = 0;", command_errno_capture)
-                  final_state_probe = locked_body.index("final_state = is_ftp_run();")
-                  probe_errno_capture = locked_body.index("probe_errno = errno;")
-                  assert locked_body.index("errno = 0;") < command_call < command_errno_capture < final_probe_reset < final_state_probe < probe_errno_capture
-                      assert "probe_errno = errno;" in locked_body
-                      assert "return result;" in locked_body
+                      ftp_stop_compact = "".join(locked_body.split())
+                      assert "final_state=is_ftp_run();" in ftp_stop_compact
+                      assert "*final_presence=final_state;" in ftp_stop_compact
+                      assert "result=ftp_stop_status_result(status,final_state);" in ftp_stop_compact
+                      assert "stop_errno=rc_service_stop_failure_errno(status,errno);" in ftp_stop_compact
+                      assert "probe_errno=errno;" in ftp_stop_compact
+                      assert "storage_service_stop_failure_errno(status,stop_errno,final_state,probe_errno)" in ftp_stop_compact
+                      command_call = ftp_stop_compact.index("status=kill_services(svcs,3,1);")
+                      command_errno = ftp_stop_compact.index("stop_errno=rc_service_stop_failure_errno(status,errno);")
+                      final_probe_reset = ftp_stop_compact.index("errno=0;", command_errno)
+                      final_state_probe = ftp_stop_compact.index("final_state=is_ftp_run();")
+                      probe_errno = ftp_stop_compact.index("probe_errno=errno;")
+                      assert ftp_stop_compact.index("errno=0;") < command_call < command_errno < final_probe_reset < final_state_probe < probe_errno
+                      assert "returnresult;" in ftp_stop_compact
                       assert "ftp_stop_status_result(int command_status, int final_presence)" in ftp_policy
               else:
                   running_check = {
