@@ -3,7 +3,7 @@
 #include <signal.h>
 #include <stdio.h>
 #include <string.h>
-#include "runsvdir_signal_policy.h"
+#include "../../include/runsvdir_signal_policy.h"
 struct mask_script { runsvdir_signal_flags *pending; int fail_block, fail_restore, inject_on_restore, blocked; unsigned int calls; };
 static int scripted_sigprocmask(int how, const sigset_t *set, sigset_t *old_set, void *context)
 {

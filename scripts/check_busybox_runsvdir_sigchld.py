@@ -47,8 +47,11 @@ for token in (
 
 require('#include "runsvdir_signal_policy.h"' in SOURCE,
         "runsvdir must use the pending-event policy")
-require('#include "runsvdir_signal_policy.h"' in SIGNAL_TEST,
+require('#include "../../include/runsvdir_signal_policy.h"' in SIGNAL_TEST,
         "the regression must compile the production signal policy")
+require("libbb/tests/runsvdir_signal_policy.c" in WORKFLOW and
+        "busybox-runsvdir-signal" in WORKFLOW,
+        "CI must compile and execute the pending-control-signal regression")
 require("typedef volatile sig_atomic_t runsvdir_signal_flags;" in SIGNAL_HEADER,
         "signal communication must use volatile sig_atomic_t")
 require("action.sa_mask = *handled_signals;" in SOURCE and

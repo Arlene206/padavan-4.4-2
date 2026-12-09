@@ -1,3 +1,11 @@
+## 2026-12-10 — Run the new runsvdir pending-signal regression in CI
+
+- Parent SHA: 8ddef1dc825f2df79648bfd7d13cdb59b25d568f. Review of the exact workflow showed its existing job still compiled and ran only the older SIGCHLD wait-policy test; the new signal-policy test was path-triggered but not executed. Added a separate GNU89/Werror/ASan/UBSan compile and run step for the pending-signal policy.
+- Corrected the new test's include to the same relative include-path convention used by the existing runsvdir host test (../../include/runsvdir_signal_policy.h).
+- Follow-up local test uses the exact repository-style test/header layout and workflow compiler flags; CI for the follow-up SHA remains pending until queried.
+
+---
+
 ## 2026-12-10 — Preserve every runsvdir control signal across the event-loop snapshot
 
 - Base SHA: fafdc6662fa4714caa414b073a49233f7f6eee62; source/test/workflow change is this commit. The old runsvdir event loop copied bb_got_signal and cleared it in two unmasked operations. A second handler between those statements could be erased by the final zero assignment. The slot was also a non-volatile smallint and different handlers could nest.
