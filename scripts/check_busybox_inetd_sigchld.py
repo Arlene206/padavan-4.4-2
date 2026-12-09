@@ -95,8 +95,12 @@ assert "select_timeout.tv_sec = INETD_SIGCHLD_SELECT_TIMEOUT_SECONDS;" in event_
 assert "select_timeout.tv_usec = 0;" in event_loop
 assert "select(maxsock + 1, &readable, NULL, NULL, &select_timeout)" in event_loop
 assert "inetd_reap_children(waitpid, reap_child_status, NULL)" in SOURCE
+assert "inetd_sigchld_record(&G.got_sigchld);" in extract_function_body(
+    SOURCE, "static void reap_children(void)"
+)
 assert "typedef volatile sig_atomic_t inetd_sigchld_flag;" in HEADER
-assert "while (child < 0 && errno == EINTR)" in HEADER
+assert "#define INETD_MAX_WAITPID_EINTR_RETRIES 8" in HEADER
+assert "if (interruptions >= INETD_MAX_WAITPID_EINTR_RETRIES)" in HEADER
 assert "if (child == 0 || (child < 0 && errno == ECHILD))" in HEADER
 assert "lib-$(CONFIG_INETD)" in KBUILD
 for marker in (
@@ -106,6 +110,7 @@ for marker in (
     "test_no_ready_child_does_not_dispatch_stale_status",
     "test_echild_means_reap_queue_is_empty",
     "test_unexpected_wait_error_is_propagated",
+    "test_child_reaper_bounds_repeated_eintr",
     "test_invalid_callbacks_are_rejected",
 ):
     assert marker in TEST

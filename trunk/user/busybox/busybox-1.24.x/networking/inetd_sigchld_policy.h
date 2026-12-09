@@ -7,6 +7,8 @@
 #include <sys/types.h>
 #include <sys/wait.h>
 
+#define INETD_MAX_WAITPID_EINTR_RETRIES 8
+
 /* Bound the wait so a SIGCHLD between flag-check and select cannot be lost. */
 #define INETD_SIGCHLD_SELECT_TIMEOUT_SECONDS 1
 
@@ -49,11 +51,17 @@ inetd_reap_children(inetd_waitpid_fn waitpid_fn,
 
     for (;;) {
         int status = 0;
+        unsigned int interruptions = 0;
         pid_t child;
 
-        do {
+        for (;;) {
             child = waitpid_fn(-1, &status, WNOHANG);
-        } while (child < 0 && errno == EINTR);
+            if (child >= 0 || errno != EINTR)
+                break;
+            if (interruptions >= INETD_MAX_WAITPID_EINTR_RETRIES)
+                return -1;
+            ++interruptions;
+        }
 
         if (child > 0) {
             child_reaped_fn(child, status, opaque);

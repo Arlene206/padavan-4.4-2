@@ -143,6 +143,26 @@ test_unexpected_wait_error_is_propagated(void)
 }
 
 static void
+test_child_reaper_bounds_repeated_eintr(void)
+{
+    struct wait_result results[] = {
+        { -1, EINTR, 0 }, { -1, EINTR, 0 }, { -1, EINTR, 0 },
+        { -1, EINTR, 0 }, { -1, EINTR, 0 }, { -1, EINTR, 0 },
+        { -1, EINTR, 0 }, { -1, EINTR, 0 }, { -1, EINTR, 0 }
+    };
+    struct reap_observer observer = { 0, { 0 }, { 0 } };
+
+    set_wait_script(results, sizeof(results) / sizeof(results[0]), -1, WNOHANG);
+    errno = 0;
+    assert(inetd_reap_children(scripted_waitpid, observe_reaped_child,
+                               &observer) == -1);
+    assert(errno == EINTR);
+    assert(scripted_index == 9);
+    assert(observer.count == 0);
+}
+
+
+static void
 test_invalid_callbacks_are_rejected(void)
 {
     struct reap_observer observer = { 0, { 0 }, { 0 } };
@@ -172,6 +192,7 @@ main(void)
     test_no_ready_child_does_not_dispatch_stale_status();
     test_echild_means_reap_queue_is_empty();
     test_unexpected_wait_error_is_propagated();
+    test_child_reaper_bounds_repeated_eintr();
     test_invalid_callbacks_are_rejected();
     puts("BusyBox inetd deferred SIGCHLD child reaper policy: PASS");
     return 0;

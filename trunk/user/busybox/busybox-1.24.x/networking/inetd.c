@@ -1086,8 +1086,14 @@ static void reap_child_status(pid_t pid, int status, void *opaque UNUSED_PARAM)
 
 static void reap_children(void)
 {
-	if (inetd_reap_children(waitpid, reap_child_status, NULL) < 0)
+	if (inetd_reap_children(waitpid, reap_child_status, NULL) < 0) {
+		int save_errno = errno;
+
+		/* Retry on the next bounded event-loop turn, even without a new SIGCHLD. */
+		inetd_sigchld_record(&G.got_sigchld);
+		errno = save_errno;
 		bb_perror_msg("waitpid");
+	}
 }
 
 /* Signal context: defer all child processing, logging and fd-set changes. */
