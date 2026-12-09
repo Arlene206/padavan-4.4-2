@@ -1,3 +1,11 @@
+## 2026-12-09 — Skip UPnP expiry cleanup when the wall clock is unavailable
+
+- `get_upnp_rules_state_list()` cast `time(NULL)` directly to unsigned comparisons. When the clock returned `(time_t)-1`, every finite mapping appeared expired and the cleanup loop deleted valid port mappings. The function now checks the clock result before enumerating rules, frees its staging allocation, preserves errno (or supplies EIO), and skips the entire cleanup pass.
+- Extended the MiniUPnP text-policy source contract to require the failure guard before the NAT rule scan and to check that no staged record or deletion path is reached on clock failure. The existing GNU89 ASan/UBSan test already exercises the shared `time_t` error-sentinel predicate.
+- Parent main: `4e62a32d635237ec8c12a772a2f50286c29b29bb`. Exact-SHA Actions validation pending.
+
+---
+
 ## 2026-12-09 — Preserve lease records when system time is unavailable
 
 - Lease replay unlinked its persisted lease file before calling `time(NULL)`. If the clock call returned the POSIX error sentinel `(time_t)-1`, the existing comparison cast it to unsigned and could classify every non-zero expiry as already expired; because the file had already been unlinked, those mappings could not be retried.

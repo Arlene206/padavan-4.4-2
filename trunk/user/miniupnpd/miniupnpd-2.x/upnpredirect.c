@@ -829,6 +829,7 @@ get_upnp_rules_state_list(int max_rules_number_target)
 	int i = 0;
 	int allocation_failed = 0;
 	time_t current_time;
+	int saved_errno;
 
 	/*ifname[0] = '\0';*/
 	nextruletoclean_timestamp = 0;
@@ -837,7 +838,17 @@ get_upnp_rules_state_list(int max_rules_number_target)
 		syslog(LOG_ERR, "could not allocate UPnP rule snapshot; skipping cleanup");
 		return 0;
 	}
+	errno = 0;
 	current_time = time(NULL);
+	if (current_time == (time_t)-1) {
+		saved_errno = errno ? errno : EIO;
+		syslog(LOG_ERR, "could not read system time; skipping UPnP rule cleanup: %s",
+		       strerror(saved_errno));
+		free(tmp);
+		nextruletoclean_timestamp = 0;
+		errno = saved_errno;
+		return 0;
+	}
 	while(get_redirect_rule_by_index(i, /*ifname*/0, &tmp->eport, 0, 0,
 	                              &iport, &proto, 0, 0, 0,0, &timestamp,
 								  &tmp->packets, &tmp->bytes) >= 0)
