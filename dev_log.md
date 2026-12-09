@@ -1,3 +1,11 @@
+## 2026-12-09 — Align WAN DHCP callback contract with atomic DHCPv6 state publication
+
+- Exact-head WAN DHCP callback regression #48235559399 passed all host binaries, including the new DHCPv6 callback generation regression, but its final static integration assertion still expected the old in-place state file to be both lock inode and data record. The production refactor now separates stable `.lock` acquisition, read-only state loading, and staged atomic rename.
+- Updated the workflow contract to verify those three production roles separately, including ENOENT/allow-missing behavior, no-follow lock-file acquisition, and atomic temp-file publication.
+- Parent main: 82f6a1a8329c24d31457f13bb8341a2c3b702c2a.
+
+---
+
 ## 2026-12-09 — Move DHCPv6 generation cleanup declaration ahead of early test
 
 - The first declaration-only correction was placed after an earlier test that already calls the cleanup helper. Exact-head GNU89 -Werror therefore reported the same implicit declaration; no production-source failure was involved.

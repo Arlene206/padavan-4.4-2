@@ -1222,13 +1222,18 @@ jobs:
           assert "kill(identity->pid, signal_number)" in signal_adapter
 
           callback_policy = body(dhcp6_callback_policy, "dhcp6c_callback_session_lock_with(")
+          callback_reader = body(dhcp6_callback_policy, "dhcp6c_callback_session_read_with(")
           callback_writer = body(dhcp6_callback_policy, "dhcp6c_callback_session_write_with(")
           assert "O_NOFOLLOW" in callback_policy and "S_ISREG(st.st_mode)" in callback_policy
           assert "st.st_uid != geteuid()" in callback_policy and "st.st_nlink != 1" in callback_policy
           assert "FD_CLOEXEC" in callback_policy and "fcntl(fd, F_SETLK, &file_lock)" in callback_policy
-          assert "if (allow_empty)" in callback_policy
-          assert "fd = open(path, O_RDWR | O_NOFOLLOW | O_NONBLOCK);" in callback_policy
+          assert "dhcp6c_callback_session_read_with(" in callback_policy
+          assert "errno == ENOENT && allow_missing" in callback_reader
+          assert "fd = open(path, O_RDWR | O_NOFOLLOW | O_NONBLOCK);" in callback_reader
+          assert "fd = open(lock_path, O_RDWR | O_CREAT | O_NOFOLLOW | O_NONBLOCK, 0600);" in callback_policy
+          assert "mkstemp(temporary_path)" in callback_writer
           assert "fsync(fd)" in callback_writer
+          assert "rename(temporary_path, path)" in callback_writer
           callback_next = body(dhcp6_callback_policy, "dhcp6c_callback_generation_next(")
           assert "current == ULONG_MAX" in callback_next
           assert "*next_out = current + 1UL;" in callback_next
