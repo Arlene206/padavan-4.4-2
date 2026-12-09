@@ -1,3 +1,12 @@
+## 2026-12-09 — Align firewall startup integration guard with snapshot-taking boot builders
+
+- Exact-head Firewall Startup Stability Regression #48243269589 passed the checked NVRAM checker, all initial firewall sanitizer binaries and the static-route regression, then failed in the embedded boot integration contract with `ValueError: substring not found`.
+- The new boot code intentionally calls `ipt_nat_default_with_snapshot(nat_required)` and `ipt_filter_default_with_snapshot(firewall_enabled)`; the older embedded guard still searched for the no-argument NAT call and expected LAN/NAT reads inside the compatibility wrapper. The wrapper now delegates those reads to the snapshot builder. This was a stale test contract, not a production compile or policy-test failure.
+- Updated the embedded workflow check to verify the checked boot values precede their respective snapshot calls, both table restores precede the WAN gate, the NAT compatibility wrapper delegates to the snapshot builder, and LAN/netmask/loopback reads remain checked before rule-file publication. The filter snapshot builder is now checked for boolean validation before file creation.
+- Parent source SHA: `48918d18d17832ab817d83cd00b2ca5e7a8b9480`. Corrected workflow run is pending; no target firmware L3 or hardware L4 claim.
+
+---
+
 ## 2026-12-09 — Bind boot default firewall tables to the checked enable snapshot
 
 - `init_router()` captured checked `fw_enable_x` and `wan_nat_x` values for the WAN-start gate, but then called the default IPv4 filter/NAT builders that independently reread those same keys. A concurrent NVRAM update could therefore make the gate evaluate one state while the table builder successfully published the opposite state (for example, WAN startup requires NAT but the default NAT builder applies the disabled table).

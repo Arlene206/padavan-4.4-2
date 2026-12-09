@@ -292,8 +292,10 @@ jobs:
           assert '"fw_enable_x", &firewall_enabled' in startup
           assert 'nat_enable_status = rc_read_firewall_boot_enabled(' in startup
           assert '"wan_nat_x", &nat_required' in startup
-          assert startup.index('"fw_enable_x", &firewall_enabled') < startup.index("nat_restore_status = ipt_nat_default();")
-          assert startup.index('"wan_nat_x", &nat_required') < startup.index("nat_restore_status = ipt_nat_default();")
+          assert startup.index('"fw_enable_x", &firewall_enabled') < startup.index("ipv4_filter_status = ipt_filter_default_with_snapshot(firewall_enabled);")
+          assert startup.index('"wan_nat_x", &nat_required') < startup.index("nat_restore_status = ipt_nat_default_with_snapshot(nat_required);")
+          assert "nat_restore_status = ipt_nat_default();" not in startup
+          assert "ipv4_filter_status = ipt_filter_default();" not in startup
           assert "firewall_startup_status =" in startup
           assert "firewall_startup_policy_wan_failure_status(" in startup
           assert "test_unreadable_firewall_enable_state_blocks_wan" in startup_test
@@ -324,7 +326,8 @@ jobs:
           assert "boot firewall/WAN prerequisites were not verified" in deny_branch
           assert "firewall_startup_policy_wan_failure_status(" in policy
           assert "return ipv4_filter_status;" in policy and "return ipv6_filter_status;" in policy
-          assert startup.index("nat_restore_status = ipt_nat_default();") < startup.index("firewall_startup_policy_wan_failure_status(")
+          assert startup.index("nat_restore_status = ipt_nat_default_with_snapshot(nat_required);") < startup.index("firewall_startup_policy_wan_failure_status(")
+          assert startup.index("ipv4_filter_status = ipt_filter_default_with_snapshot(firewall_enabled);") < startup.index("firewall_startup_policy_wan_failure_status(")
           startup_compact = " ".join(startup.split())
           assert "nat_required, nat_restore_status, switch_wan_status, ipv6_disable_required, ipv6_init_status);" in startup_compact
           assert "get_ipv6_type_status(&nvram_ipv6_type)" in rc
@@ -413,14 +416,16 @@ jobs:
           subnet_derive = firewall_entry_for_mask.index("ip2class(lan_ip, lan_netmask, lan_net", mask_check)
           assert mask_read < mask_check < subnet_derive
           assert "Invalid LAN IPv4 netmask for firewall; refusing rebuild" in firewall_entry_for_mask
-          nat_default = body(firewall_source_for_ttl, "ipt_nat_default(void)")
-          nat_enable_read = nat_default.index('firewall_read_enabled_setting("wan_nat_x", &is_nat_enabled)')
+          nat_wrapper = body(firewall_source_for_ttl, "ipt_nat_default(void)")
+          nat_default = body(firewall_source_for_ttl, "ipt_nat_default_with_snapshot(int is_nat_enabled)")
+          nat_enable_read = nat_wrapper.index('firewall_read_enabled_setting("wan_nat_x", &is_nat_enabled)')
+          nat_snapshot_call = nat_wrapper.index("ipt_nat_default_with_snapshot(is_nat_enabled)")
           nat_ip_read = nat_default.index('firewall_read_string_setting("lan_ipaddr", &lan_ip_setting)')
           nat_mask_read = nat_default.index('firewall_read_string_setting("lan_netmask", &lan_netmask_setting)')
           nat_mask_check = nat_default.index("ipv4_netmask_is_contiguous(lan_netmask_setting)")
           nat_loop_read = nat_default.index('firewall_read_enabled_setting("nf_nat_loop", &is_nat_loopback_enabled)')
           nat_file_open = nat_default.index('firewall_open_rule_file(ipt_file, "IPv4 default NAT")')
-          assert nat_enable_read < nat_file_open
+          assert nat_enable_read < nat_snapshot_call
           assert nat_ip_read < nat_mask_read < nat_mask_check < nat_file_open
           assert nat_mask_check < nat_loop_read < nat_file_open
           assert "nvram_safe_get(" not in nat_default
@@ -916,15 +921,19 @@ jobs:
               assert builder.index(mac_call) < mac_abort < mac_cleanup < mac_return
           for signature in (
               "ipt_filter_rules(char *man_if",
-              "ipt_filter_default(void)",
+              "ipt_filter_default_with_snapshot(int is_fw_enabled)",
               "ip6t_filter_rules(char *man_if",
               "ip6t_filter_default(void)",
               "ipt_nat_rules(char *man_if",
           ):
               filter_builder = body(firewall_source, signature)
-              enabled_gate = 'firewall_read_enabled_setting("fw_enable_x", &is_fw_enabled)'
-              assert enabled_gate in filter_builder, signature
-              assert filter_builder.index(enabled_gate) < filter_builder.index("firewall_open_rule_file(")
+              if signature == "ipt_filter_default_with_snapshot(int is_fw_enabled)":
+                  assert "is_fw_enabled != 0 && is_fw_enabled != 1" in filter_builder
+                  assert filter_builder.index("is_fw_enabled != 0 && is_fw_enabled != 1") < filter_builder.index("firewall_open_rule_file(")
+              else:
+                  enabled_gate = 'firewall_read_enabled_setting("fw_enable_x", &is_fw_enabled)'
+                  assert enabled_gate in filter_builder, signature
+                  assert filter_builder.index(enabled_gate) < filter_builder.index("firewall_open_rule_file(")
           assert 'nvram_match("fw_enable_x", "1")' not in firewall_source
           assert "i_ov_prot" not in firewall_source
           assert "firewall_nvram_read_status(api_result, saved_errno, value)" in firewall_source
