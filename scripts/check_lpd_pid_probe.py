@@ -140,3 +140,17 @@ for marker in ("test_generation_status_overrides_reused_numeric_pid_liveness",
                "lpd_queue_owner_is_active(1, -1, 0) == 1",
                "lpd_queue_owner_record_is_active(1, (pid_t)0, -1, 0) == 1"):
     require(marker in owner_test, "queue-owner liveness regression must retain " + marker)
+
+# A restarted queue master must not erase a worker that survived its parent.
+queue_startup = queue_scheduler.index("/* remove junk fields from job information */")
+queue_startup_end = queue_scheduler.index("\n\tFree_job(&job);", queue_startup)
+startup_cleanup = queue_scheduler[queue_startup:queue_startup_end]
+require('Find_first_key(&job.info,"SERVER_IDENTITY",Value_sep,0) == 0' in startup_cleanup and
+        '!lpd_server_job_pid_is_alive(&job.info)' in startup_cleanup,
+        "queue startup must preserve live or UNKNOWN job-owner generations")
+require('Find_first_key(&job.destination,"SERVER_IDENTITY",Value_sep,0) == 0' in startup_cleanup and
+        '!lpd_server_job_pid_is_alive(&job.destination)' in startup_cleanup and
+        'Find_flag_value(&job.destination,SERVER,Value_sep) ){' not in startup_cleanup,
+        "queue startup must use generation-aware checks before clearing destination owners")
+require("test_queue_restart_cleanup_preserves_live_and_unknown_owners" in owner_test,
+        "queue restart cleanup must have live, stale, UNKNOWN and legacy owner coverage")

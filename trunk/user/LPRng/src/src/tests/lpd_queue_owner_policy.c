@@ -119,6 +119,20 @@ test_legacy_records_keep_numeric_pid_fallback(void)
 	assert(lpd_queue_owner_record_is_active(0, (pid_t)1234, 0, 0) == 0);
 }
 
+static void
+test_queue_restart_cleanup_preserves_live_and_unknown_owners(void)
+{
+	/* A surviving worker or unreadable generation must not be erased. */
+	assert(lpd_queue_owner_record_is_active(1, (pid_t)1234, 1, 0) == 1);
+	assert(lpd_queue_owner_record_is_active(1, (pid_t)1234, -1, 0) == 1);
+	assert(lpd_queue_owner_record_is_active(1, (pid_t)0, -1, 0) == 1);
+	/* A reused PID is not the old worker and can be reclaimed. */
+	assert(lpd_queue_owner_record_is_active(1, (pid_t)1234, 0, 1) == 0);
+	/* A legacy record remains active only while its PID probe says alive. */
+	assert(lpd_queue_owner_record_is_active(0, (pid_t)1234, 0, 1) == 1);
+	assert(lpd_queue_owner_record_is_active(0, (pid_t)1234, 0, 0) == 0);
+}
+
 int
 main(void)
 {	test_recorded_job_owner_requires_exact_pid_generation();
@@ -126,6 +140,7 @@ main(void)
 	test_inconsistent_generation_pair_fails_closed();
 	test_unparseable_generation_value_remains_active();
 	test_legacy_records_keep_numeric_pid_fallback();
+	test_queue_restart_cleanup_preserves_live_and_unknown_owners();
 
 	test_record_preserves_legacy_pid_prefix();
 	test_invalid_pid_and_start_time_are_rejected();

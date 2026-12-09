@@ -782,8 +782,14 @@ int Do_queue_jobs( char *name, int subserver )
 
 		/* debug output */
 		mod = 0;
-		if( Find_flag_value(&job.info,SERVER,Value_sep ) ||
-		    Find_str_value(&job.info,"SERVER_IDENTITY",Value_sep) ){
+		/*
+		 * A new queue master must not erase a worker that survived its parent.
+		 * Preserve live and UNKNOWN generations; clear only owners proven gone.
+		 * Legacy PID-only records retain their historical kill(pid, 0) check.
+		 */
+		if( (Find_flag_value(&job.info,SERVER,Value_sep ) ||
+		     Find_first_key(&job.info,"SERVER_IDENTITY",Value_sep,0) == 0) &&
+		    !lpd_server_job_pid_is_alive(&job.info) ){
 			Set_decimal_value(&job.info,SERVER,0);
 			Set_str_value(&job.info,"SERVER_IDENTITY",0);
 			mod = 1;
@@ -795,9 +801,12 @@ int Do_queue_jobs( char *name, int subserver )
 			}
 			for( j = 0; j < destinations; ++j ){
 				Get_destination(&job,j);
-				if( Find_flag_value(&job.destination,SERVER,Value_sep) ){
+				if( (Find_flag_value(&job.destination,SERVER,Value_sep) ||
+				      Find_first_key(&job.destination,"SERVER_IDENTITY",Value_sep,0) == 0) &&
+				    !lpd_server_job_pid_is_alive(&job.destination) ){
 					mod = 1;
 					Set_decimal_value(&job.destination,SERVER,0);
+					Set_str_value(&job.destination,"SERVER_IDENTITY",0);
 					Update_destination(&job);
 				}
 			}
