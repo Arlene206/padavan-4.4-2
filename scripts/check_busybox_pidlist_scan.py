@@ -20,6 +20,8 @@ PGREP_POLICY = (BB / "include/pgrep_pid_policy.h").read_text()
 PGREP_POLICY_TEST = (BB / "libbb/tests/pgrep_pid_policy.c").read_text()
 PROCPS = (BB / "libbb/procps.c").read_text()
 PROCPS_IO_POLICY = (BB / "libbb/procps_io_policy.h").read_text()
+PROCPS_SCAN_ALLOC_POLICY = (BB / "include/procps_scan_alloc_policy.h").read_text()
+PROCPS_SCAN_ALLOC_TEST = (BB / "libbb/tests/procps_scan_alloc_policy.c").read_text()
 PROCPS_IO_TEST = (BB / "libbb/tests/procps_io_policy.c").read_text()
 LSOF = (BB / "procps/lsof.c").read_text()
 PS = (BB / "procps/ps.c").read_text()
@@ -59,6 +61,20 @@ def body(source: str, signature: str) -> str:
 
 
 KILL5_POLICY = (BB / "include/killall5_scan_policy.h").read_text()
+
+alloc_scan = body(PROCPS, "static procps_status_t* FAST_FUNC alloc_procps_scan(")
+scan_entry = body(PROCPS, "procps_status_t* FAST_FUNC procps_scan(")
+require('#include "procps_scan_alloc_policy.h"' in PROCPS and
+        "procps_scan_allocate_with(sizeof(*sp), calloc, opendir, free" in alloc_scan and
+        "sp->dir = proc_dir;" in alloc_scan and
+        "xzalloc(" not in alloc_scan and "xopendir(" not in alloc_scan and
+        "if (!sp)" in scan_entry and "return NULL;" in scan_entry and
+        "procps_scan_allocate_with" in PROCPS_SCAN_ALLOC_POLICY and
+        "test_calloc_failure_returns_enomem_before_open" in PROCPS_SCAN_ALLOC_TEST and
+        "test_opendir_failure_releases_state_and_preserves_error" in PROCPS_SCAN_ALLOC_TEST and
+        "test_success_preserves_errno_and_returns_open_directory" in PROCPS_SCAN_ALLOC_TEST,
+        "procps scan initialization must return allocation/open failures instead of exiting while callers have peers stopped")
+
 KILL5_TEST = (BB / "libbb/tests/killall5_scan_policy.c").read_text()
 START_STOP_DAEMON = (BB / "debianutils/start_stop_daemon.c").read_text()
 SSDD_POLICY = (BB / "include/start_stop_daemon_readdir_policy.h").read_text()
@@ -194,7 +210,7 @@ scan_report = killall5.index('bb_perror_msg("process scan failed")', continue_po
 allocation_report = killall5.index(
     'bb_perror_msg("cannot stage process list")', scan_report
 )
-signal_report = killall5.index('bb_perror_msg("can\\'t signal pid %d"', allocation_report)
+signal_report = killall5.index("bb_perror_msg(\"can't signal pid %d\"", allocation_report)
 assert "signal pid %d" in killall5[signal_report:signal_report + 100]
 resume_report = killall5.index('bb_perror_msg("can\'t resume processes")', signal_report)
 combined_error_gate = killall5.index(

@@ -8,6 +8,8 @@ on:
       - ".github/workflows/busybox-procps-stat-regression.yml"
       - "scripts/check_busybox_procps_stat.py"
       - "trunk/user/busybox/busybox-1.24.x/libbb/procps.c"
+      - "trunk/user/busybox/busybox-1.24.x/include/procps_scan_alloc_policy.h"
+      - "trunk/user/busybox/busybox-1.24.x/libbb/tests/procps_scan_alloc_policy.c"
       - "trunk/user/busybox/busybox-1.24.x/libbb/procps_stat_policy.h"
       - "trunk/user/busybox/busybox-1.24.x/libbb/tests/procps_io_policy.c"
       - "trunk/user/busybox/busybox-1.24.x/libbb/procps_io_policy.h"
@@ -69,6 +71,8 @@ on:
       - ".github/workflows/busybox-procps-stat-regression.yml"
       - "scripts/check_busybox_procps_stat.py"
       - "trunk/user/busybox/busybox-1.24.x/libbb/procps.c"
+      - "trunk/user/busybox/busybox-1.24.x/include/procps_scan_alloc_policy.h"
+      - "trunk/user/busybox/busybox-1.24.x/libbb/tests/procps_scan_alloc_policy.c"
       - "trunk/user/busybox/busybox-1.24.x/libbb/procps_stat_policy.h"
       - "trunk/user/busybox/busybox-1.24.x/libbb/tests/procps_stat_policy.c"
       - "trunk/user/busybox/busybox-1.24.x/libbb/procps_io_policy.h"
@@ -151,6 +155,15 @@ jobs:
           ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
           UBSAN_OPTIONS: halt_on_error=1
         run: "$RUNNER_TEMP/busybox-procps-io-regression"
+      - name: Compile recoverable procps scan initializer regression (GNU89, ASan, UBSan)
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -I trunk/user/busybox/busybox-1.24.x/include trunk/user/busybox/busybox-1.24.x/libbb/tests/procps_scan_alloc_policy.c -o "$RUNNER_TEMP/busybox-procps-scan-alloc"
+      - name: Exercise procps scan allocation and open failure cleanup
+        env:
+          ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1
+        run: "$RUNNER_TEMP/busybox-procps-scan-alloc"
       - name: Compile nullable procps PID-list result regression (GNU89, ASan, UBSan)
         run: |
           set -eu

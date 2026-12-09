@@ -13,6 +13,7 @@
 #include <stdint.h>
 #include "procps_io_policy.h"
 #include "procps_stat_policy.h"
+#include "procps_scan_alloc_policy.h"
 
 
 /* Read a fresh stat generation with bounded EINTR retries. */
@@ -213,8 +214,13 @@ static int read_to_alloc_buf(const char *filename, char **buffer,
 static procps_status_t* FAST_FUNC alloc_procps_scan(void)
 {
 	unsigned n = getpagesize();
-	procps_status_t* sp = xzalloc(sizeof(procps_status_t));
-	sp->dir = xopendir("/proc");
+	procps_status_t* sp = NULL;
+	DIR *proc_dir = NULL;
+
+	if (procps_scan_allocate_with(sizeof(*sp), calloc, opendir, free,
+				     (void **)&sp, &proc_dir) != 0)
+		return NULL;
+	sp->dir = proc_dir;
 	while (1) {
 		n >>= 1;
 		if (!n) break;
@@ -428,8 +434,11 @@ int FAST_FUNC procps_read_smaps(pid_t pid, struct smaprec *total,
 void BUG_comm_size(void);
 procps_status_t* FAST_FUNC procps_scan(procps_status_t* sp, int flags)
 {
-	if (!sp)
+	if (!sp) {
 		sp = alloc_procps_scan();
+		if (!sp)
+			return NULL;
+	}
 
 	for (;;) {
 		struct dirent *entry;
