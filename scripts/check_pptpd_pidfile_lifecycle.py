@@ -210,7 +210,7 @@ range_classifier_end = SRC.index("/* process a type 0 (LOCAL) or type 1 (REMOTE)
 range_classifier = SRC[range_classifier_start:range_classifier_end]
 assert "return pptpd_is_ipv4_range_candidate(str);" in range_classifier
 assert "do {" not in range_classifier
-range_process_start = SRC.index("static void processIPStr(int type, char *ipstr)")
+range_process_start = SRC.index("static void processIPStr(int type, char *ipstr)\n{")
 range_process_end = SRC.index("\n}\n", range_process_start) + 2
 range_process = SRC[range_process_start:range_process_end]
 assert "tmpstr2[0] == '\\0'" in range_process
