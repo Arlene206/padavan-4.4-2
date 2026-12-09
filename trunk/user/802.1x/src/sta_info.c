@@ -160,6 +160,8 @@ static void Ap_sta_hash_del(rtapd *apd, struct sta_info *sta)
 */
 void Ap_free_sta(rtapd *apd, struct sta_info *sta)
 {
+	/* Session timeout holds sta as eloop timeout_ctx; cancel before free. */
+	eloop_cancel_timeout(Ap_handle_session_timer, apd, sta);
 	DBGPRINT(RT_DEBUG_TRACE," AP_free_sta \n")
 
 	Ap_sta_hash_del(apd, sta);

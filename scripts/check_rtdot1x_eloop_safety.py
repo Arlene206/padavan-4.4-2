@@ -533,3 +533,8 @@ assert CLIENT_FLUSH.index("Ap_clear_sta_radius_identifier(") < CLIENT_FLUSH.inde
 assert "radius_client_station_request_matches(" in RADIUS_STATION_POLICY
 assert "station_apidx == request_apidx" in RADIUS_STATION_POLICY
 assert "802.1x RADIUS station identifier/BSS correlation policy: PASS" in RADIUS_STATION_TEST
+
+FREE_STA = body(STA_INFO, "void Ap_free_sta(")
+assert "eloop_cancel_timeout(Ap_handle_session_timer, apd, sta)" in FREE_STA
+assert FREE_STA.index("eloop_cancel_timeout(Ap_handle_session_timer, apd, sta)") < FREE_STA.index("Ap_sta_hash_del(apd, sta)")
+print("PASS: station removal cancels session timeout before freeing its context")

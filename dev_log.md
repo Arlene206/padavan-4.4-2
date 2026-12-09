@@ -1,3 +1,11 @@
+## 2026-12-09 — Cancel per-station session timers before freeing station state
+
+- Access-Accept processing can register \`Ap_handle_session_timer\` with the station pointer as eloop's \`timeout_ctx\`. The driver's \`DOT1X_DISCONNECT_ENTRY\` path calls \`Ap_free_sta()\` directly; that function previously freed the station without cancelling the registered timeout. If the timeout fired later, its callback dereferenced the freed station's address and BSS index.
+- \`Ap_free_sta()\` now cancels the exact (callback, apd, sta) timeout before removing/freeing station state. Added a production-source regression requiring cancellation to precede hash/list removal.
+- Exact-head Actions pending after commit; no hardware run is claimed.
+
+---
+
 ## 2026-12-09 — Align 802.1x source checker with bounded MPPE key installation
 
 - The focused GNU89/ASan/UBSan MPPE lifecycle test passed on `a829e1f`, but the enclosing source-contract checker still asserted the removed legacy receive-key guard and failed with `ValueError: substring not found`.
