@@ -41,7 +41,8 @@ assert "headers_complete = 1;" in process
 assert "if (!headers_complete)" in process
 assert process.index("if (!headers_complete)") < process.index("if(st && (st_len > 0))")
 assert "line_length = (int)(line_end - line_start);" in process
-assert "miniupnpd_ssdp_parse_decimal_field(" in process
+assert "miniupnpd_ssdp_parse_positive_decimal_field(" in process
+assert "st + version_offset" in process
 assert "miniupnpd_ssdp_parse_positive_decimal_field(" in process
 assert "mx_value = -1" in process
 assert "#ifdef UPNP_STRICT\n\t\tmx_value = miniupnpd_ssdp_normalize_mx_value(mx_value, 1);\n\t\tif (mx_value < 0)" in process
@@ -66,6 +67,7 @@ for marker in (
     "test_bounded_decimal_fields",
     "test_invalid_and_overflowing_decimal_fields",
     "test_positive_mx_policy_rejects_zero",
+    "test_positive_service_version_rejects_zero",
     "test_mx_value_policy",
     "test_crlf_line_framing",
     "miniupnpd_ssdp_find_crlf_line",

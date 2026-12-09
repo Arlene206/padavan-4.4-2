@@ -941,7 +941,7 @@ ProcessSSDPData(int s, const char *bufr, int n,
 				    memcmp(st, "upnp:rootdevice", sizeof("upnp:rootdevice") - 1) == 0) {
 					st_ver = 0;
 				} else if (version_offset > 0 &&
-				           miniupnpd_ssdp_parse_decimal_field(
+				           miniupnpd_ssdp_parse_positive_decimal_field(
 					       st + version_offset,
 					       (size_t)(st_len - version_offset), &st_ver) == 0) {
 					/* Bounded decimal service version. */

@@ -77,6 +77,17 @@ test_mx_value_policy(void)
 
 
 static void
+test_positive_service_version_rejects_zero(void)
+{
+	int version = 7;
+
+	assert(miniupnpd_ssdp_parse_positive_decimal_field("0", 1, &version) == -1);
+	assert(version == 7);
+	assert(miniupnpd_ssdp_parse_positive_decimal_field("1", 1, &version) == 0);
+	assert(version == 1);
+}
+
+static void
 test_int_maximum_is_accepted(void)
 {
 	char maximum[32];
@@ -120,6 +131,7 @@ main(void)
 	test_bounded_decimal_fields();
 	test_invalid_and_overflowing_decimal_fields();
 	test_positive_mx_policy_rejects_zero();
+	test_positive_service_version_rejects_zero();
 	test_mx_value_policy();
 	test_crlf_line_framing();
 	test_int_maximum_is_accepted();

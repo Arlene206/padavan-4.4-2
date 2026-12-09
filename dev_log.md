@@ -1,3 +1,11 @@
+## 2026-12-09 — Reject zero-valued UPnP service versions
+
+- Strict SSDP ST parsing used the general non-negative decimal helper, so a malformed `...:0` service version was classified as version zero and could match any implemented positive version. UPnP type versions are one-based; use the existing positive-decimal helper for the ST suffix so zero is treated as invalid and cannot trigger a response.
+- Added a GNU89 regression proving zero is rejected without modifying the caller's value, while version one remains valid; production checker now requires the positive parser on the ST version path.
+- Parent main: `3092f011f4bcc097407ebc74cba53dc8eb7881ab`. Exact-SHA SSDP Actions pending.
+
+---
+
 ## 2026-12-09 — Bound HTTP SID/NT token scanning and sanitize ctype input
 
 - The optional UPnP event headers `SID:` and `NT:` scanned tokens with `isspace(p[n])` directly on network-supplied signed `char` bytes. High-bit bytes violate the ctype argument contract and can trigger undefined behavior; the loops also relied solely on a later CRLF to remain inside the header buffer.
