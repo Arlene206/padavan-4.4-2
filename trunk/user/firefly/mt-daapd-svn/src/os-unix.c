@@ -57,6 +57,7 @@
 #include "err.h"
 #include "os.h"
 #include "firefly_pidfile_policy.h"
+#include "firefly_signal_policy.h"
 
 /** You say po-tay-to, I say po-tat-o */
 #ifndef SIGCLD
@@ -665,15 +666,30 @@ void os_wait(int seconds) {
  */
 int _os_start_signal_handler(void) {
     sigset_t set;
+    int saved_errno;
 
-    if((sigemptyset(&set) == -1) ||
-       (sigaddset(&set,SIGINT) == -1) ||
-       (sigaddset(&set,SIGHUP) == -1) ||
-       (sigaddset(&set,SIGCLD) == -1) ||
-       (sigaddset(&set,SIGTERM) == -1) ||
-       (sigaddset(&set,SIGPIPE) == -1) ||
-       (pthread_sigmask(SIG_BLOCK, &set, NULL) == -1)) {
-        DPRINTF(E_LOG,L_MAIN,"Error setting signal set\n");
+    if ((sigemptyset(&set) == -1) ||
+        (sigaddset(&set, SIGINT) == -1) ||
+        (sigaddset(&set, SIGHUP) == -1) ||
+        (sigaddset(&set, SIGCLD) == -1) ||
+        (sigaddset(&set, SIGTERM) == -1) ||
+        (sigaddset(&set, SIGPIPE) == -1)) {
+        saved_errno = errno ? errno : EIO;
+        DPRINTF(E_LOG,L_MAIN,"Error constructing signal set: %s\n",
+                strerror(saved_errno));
+        errno = saved_errno;
+        return -1;
+    }
+
+    /*
+     * pthread_sigmask() returns an error number directly; unlike most POSIX
+     * syscalls it does not report failure by returning -1 and setting errno.
+     */
+    if (firefly_signal_mask_block_with(&set, pthread_sigmask) != 0) {
+        saved_errno = errno ? errno : EIO;
+        DPRINTF(E_LOG,L_MAIN,"Error blocking signal set: %s\n",
+                strerror(saved_errno));
+        errno = saved_errno;
         return -1;
     }
 

@@ -15,6 +15,8 @@ on:
       - "trunk/user/firefly/mt-daapd-svn/src/main.c"
       - "trunk/user/firefly/mt-daapd-svn/src/firefly_pidfile_policy.h"
       - "trunk/user/firefly/mt-daapd-svn/src/tests/firefly_pidfile_policy.c"
+      - "trunk/user/firefly/mt-daapd-svn/src/firefly_signal_policy.h"
+      - "trunk/user/firefly/mt-daapd-svn/src/tests/firefly_signal_policy.c"
       - "scripts/check_firefly_pidfile_signal.py"
   pull_request:
     paths:
@@ -30,6 +32,8 @@ on:
       - "trunk/user/firefly/mt-daapd-svn/src/main.c"
       - "trunk/user/firefly/mt-daapd-svn/src/firefly_pidfile_policy.h"
       - "trunk/user/firefly/mt-daapd-svn/src/tests/firefly_pidfile_policy.c"
+      - "trunk/user/firefly/mt-daapd-svn/src/firefly_signal_policy.h"
+      - "trunk/user/firefly/mt-daapd-svn/src/tests/firefly_signal_policy.c"
       - "scripts/check_firefly_pidfile_signal.py"
 
 permissions:
@@ -64,6 +68,14 @@ jobs:
             trunk/user/firefly/mt-daapd-svn/src/tests/firefly_pidfile_policy.c \
             -o /tmp/firefly-pidfile-policy
           ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/firefly-pidfile-policy
+      - name: Compile and run Firefly pthread signal-mask error regression
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -I trunk/user/firefly/mt-daapd-svn/src \
+            trunk/user/firefly/mt-daapd-svn/src/tests/firefly_signal_policy.c \
+            -o /tmp/firefly-signal-policy
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/firefly-signal-policy
       - name: Verify Firefly pidfile signal path integration
         run: python3 scripts/check_firefly_pidfile_signal.py
       - name: Verify transactional credential snapshot and fail-closed publication source

@@ -8,6 +8,8 @@ SOURCE = (ROOT / "trunk/user/firefly/mt-daapd-svn/src/os-unix.c").read_text()
 MAIN = (ROOT / "trunk/user/firefly/mt-daapd-svn/src/main.c").read_text()
 POLICY = (ROOT / "trunk/user/firefly/mt-daapd-svn/src/firefly_pidfile_policy.h").read_text()
 TEST = (ROOT / "trunk/user/firefly/mt-daapd-svn/src/tests/firefly_pidfile_policy.c").read_text()
+SIGNAL_POLICY = (ROOT / "trunk/user/firefly/mt-daapd-svn/src/firefly_signal_policy.h").read_text()
+SIGNAL_TEST = (ROOT / "trunk/user/firefly/mt-daapd-svn/src/tests/firefly_signal_policy.c").read_text()
 
 
 def body(text: str, signature: str) -> str:
@@ -88,6 +90,19 @@ rollback = body(SOURCE, "static void _os_rollback_pidfile(")
 assert "firefly_pidfile_unlink_if_same(path, opened_status)" in rollback
 assert rollback.index("firefly_pidfile_unlink_if_same") < rollback.index("errno = saved_errno ?")
 assert "strerror(cleanup_errno)" in rollback
+
+mask_setup = body(SOURCE, "int _os_start_signal_handler(void)")
+assert "firefly_signal_mask_block_with(&set, pthread_sigmask)" in mask_setup
+assert "pthread_sigmask(SIG_BLOCK, &set, NULL) == -1" not in mask_setup
+assert mask_setup.index("sigemptyset(&set)") < mask_setup.index("firefly_signal_mask_block_with(")
+assert "errno = saved_errno;" in mask_setup
+assert "status > 0 ? status : EIO" in SIGNAL_POLICY
+assert "mask_fn(SIG_BLOCK, signal_set, NULL)" in SIGNAL_POLICY
+for marker in ("test_signal_mask_success_preserves_errno",
+               "test_signal_mask_uses_returned_error_number",
+               "test_signal_mask_negative_status_fails_closed",
+               "test_signal_mask_rejects_invalid_arguments"):
+    assert marker in SIGNAL_TEST
 
 init = body(SOURCE, "int os_init(int foreground, char *runas)")
 assert "FILE *pid_fp" not in init
