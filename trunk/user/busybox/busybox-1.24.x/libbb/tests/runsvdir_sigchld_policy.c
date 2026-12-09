@@ -12,6 +12,13 @@
 struct wait_step {
 	pid_t result;
 	int error;
+	int status;
+};
+
+struct reaped_observer {
+	unsigned int count;
+	pid_t children[4];
+	int statuses[4];
 };
 
 struct wait_script {
@@ -34,37 +41,61 @@ scripted_wait(void *context, int *status)
 	script->calls++;
 	if (step->result < 0)
 		errno = step->error;
+	else if (step->result > 0 && status != NULL)
+		*status = step->status;
 	return step->result;
 }
 
 static void
-test_wait_retries_interruptions_and_reaps_other_children(void)
+record_reaped_child(pid_t child, int status, void *opaque)
+{
+	struct reaped_observer *observer = (struct reaped_observer *)opaque;
+
+	assert(observer != NULL);
+	assert(observer->count < sizeof(observer->children) / sizeof(observer->children[0]));
+	observer->children[observer->count] = child;
+	observer->statuses[observer->count] = status;
+	observer->count++;
+}
+
+static void
+test_wait_reports_other_reaped_children_to_service_tracker(void)
 {
 	static const struct wait_step steps[] = {
-		{ 17, 0 }, { -1, EINTR }, { 42, 0 }
+		{ 17, 0, 0x1100 }, { -1, EINTR, 0 }, { 42, 0, 0x2200 }
 	};
 	struct wait_script script;
+	struct reaped_observer observer;
 
 	memset(&script, 0, sizeof(script));
+	memset(&observer, 0, sizeof(observer));
 	script.steps = steps;
 	script.count = sizeof(steps) / sizeof(steps[0]);
-	assert(runsvdir_wait_for_child_with(42, scripted_wait, &script) == 0);
+	assert(runsvdir_wait_for_child_with(42, scripted_wait, &script,
+					    record_reaped_child, &observer) == 0);
 	assert(script.calls == 3U);
 	assert(script.next == script.count);
+	assert(observer.count == 1U);
+	assert(observer.children[0] == 17);
+	assert(observer.statuses[0] == 0x1100);
 }
+
 
 static void
 test_wait_returns_non_eintr_errors(void)
 {
-	static const struct wait_step no_children[] = { { -1, ECHILD } };
-	static const struct wait_step no_errno[] = { { -1, 0 } };
+	static const struct wait_step no_children[] = { { -1, ECHILD, 0 } };
+	static const struct wait_step no_errno[] = { { -1, 0, 0 } };
 	struct wait_script script;
+	struct reaped_observer observer;
 
 	memset(&script, 0, sizeof(script));
+	memset(&observer, 0, sizeof(observer));
 	script.steps = no_children;
 	script.count = 1;
 	errno = 0;
-	assert(runsvdir_wait_for_child_with(42, scripted_wait, &script) == -1);
+	assert(runsvdir_wait_for_child_with(42, scripted_wait, &script,
+					    record_reaped_child, &observer) == -1);
 	assert(errno == ECHILD);
 	assert(script.calls == 1U);
 
@@ -72,14 +103,19 @@ test_wait_returns_non_eintr_errors(void)
 	script.steps = no_errno;
 	script.count = 1;
 	errno = 0;
-	assert(runsvdir_wait_for_child_with(42, scripted_wait, &script) == -1);
+	assert(runsvdir_wait_for_child_with(42, scripted_wait, &script,
+					    record_reaped_child, &observer) == -1);
 	assert(errno == ECHILD);
 	assert(script.calls == 1U);
 
 	errno = 0;
 	assert(runsvdir_wait_for_child_with(0, scripted_wait, &script) == -1);
 	assert(errno == EINVAL);
-	assert(runsvdir_wait_for_child_with(42, NULL, &script) == -1);
+	assert(runsvdir_wait_for_child_with(42, NULL, &script,
+					    record_reaped_child, &observer) == -1);
+	assert(errno == EINVAL);
+	assert(runsvdir_wait_for_child_with(42, scripted_wait, &script,
+					    NULL, &observer) == -1);
 	assert(errno == EINVAL);
 }
 
@@ -109,7 +145,8 @@ test_ignored_sigchld_is_temporarily_waitable(void)
 	assert(child >= 0);
 	if (child == 0)
 		_exit(23);
-	assert(runsvdir_wait_for_child(child) == 0);
+	assert(runsvdir_wait_for_child(child, record_reaped_child, &observer) == 0);
+	assert(observer.count == 0U);
 	assert(waitpid(child, &status, WNOHANG) == -1);
 	assert(errno == ECHILD);
 	assert(guard.active == 1);
@@ -138,7 +175,7 @@ test_guard_rejects_invalid_state(void)
 int
 main(void)
 {
-	test_wait_retries_interruptions_and_reaps_other_children();
+	test_wait_reports_other_reaped_children_to_service_tracker();
 	test_wait_returns_non_eintr_errors();
 	test_ignored_sigchld_is_temporarily_waitable();
 	test_guard_rejects_invalid_state();

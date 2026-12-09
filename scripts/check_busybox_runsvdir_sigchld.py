@@ -37,8 +37,18 @@ require("sigaction(SIGCHLD, NULL, &guard->previous)" in HEADER and
 require("if (errno == EINTR)" in HEADER and
         "errno = ECHILD;" in HEADER,
         "wait retries must distinguish interruptions from terminal errors")
+require("child_reaped_fn(waited, status, child_context);" in HEADER and
+        "if (waited == child)" in HEADER,
+        "wait() results for non-script children must be reported instead of silently discarded")
+callbackStart = SOURCE.index("static void runsvdir_record_reaped_child(")
+callbackEnd = SOURCE.index("\n}\n", callbackStart) + 3
+callbackBody = SOURCE[callbackStart:callbackEnd]
+require("sv[i].pid = 0;" in callbackBody and "*need_rescan = 1;" in callbackBody and
+        "runsvdir_wait_for_child(pid," in SOURCE and
+        "runsvdir_record_reaped_child, &need_rescan" in SOURCE,
+        "reaped runsv children must clear their service PID and schedule a rescan")
 for token in (
-    "test_wait_retries_interruptions_and_reaps_other_children",
+    "test_wait_reports_other_reaped_children_to_service_tracker",
     "test_wait_returns_non_eintr_errors",
     "test_ignored_sigchld_is_temporarily_waitable",
     "test_guard_rejects_invalid_state",

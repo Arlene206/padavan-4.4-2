@@ -13,6 +13,7 @@ struct runsvdir_sigchld_guard {
 };
 
 typedef pid_t (*runsvdir_wait_fn)(void *context, int *status);
+typedef void (*runsvdir_child_reaped_fn)(pid_t child, int status, void *opaque);
 
 static inline int
 runsvdir_sigchld_guard_begin(struct runsvdir_sigchld_guard *guard)
@@ -59,28 +60,33 @@ runsvdir_system_wait(void *context, int *status)
 }
 
 /*
- * Reap any exited service children while waiting for the signal script.
- * Retry only EINTR: ECHILD and all other failures must not turn the caller's
- * wait loop into an unbounded busy-spin.
+ * Wait for the signal script without losing service-child exit notifications.
+ * wait() may return any child; every non-target child is handed to the caller
+ * so its service state can be reconciled before the SIGCHLD disposition is
+ * restored. Retry only EINTR.
  */
 static inline int
 runsvdir_wait_for_child_with(pid_t child, runsvdir_wait_fn wait_fn,
-			     void *context)
+			     void *wait_context,
+			     runsvdir_child_reaped_fn child_reaped_fn,
+			     void *child_context)
 {
 	int status;
 	pid_t waited;
 
-	if (child <= 0 || !wait_fn) {
+	if (child <= 0 || !wait_fn || !child_reaped_fn) {
 		errno = EINVAL;
 		return -1;
 	}
 	for (;;) {
 		errno = 0;
-		waited = wait_fn(context, &status);
+		waited = wait_fn(wait_context, &status);
 		if (waited == child)
 			return 0;
-		if (waited > 0)
+		if (waited > 0) {
+			child_reaped_fn(waited, status, child_context);
 			continue;
+		}
 		if (errno == EINTR)
 			continue;
 		if (errno == 0)
@@ -90,9 +96,12 @@ runsvdir_wait_for_child_with(pid_t child, runsvdir_wait_fn wait_fn,
 }
 
 static inline int
-runsvdir_wait_for_child(pid_t child)
+runsvdir_wait_for_child(pid_t child,
+			 runsvdir_child_reaped_fn child_reaped_fn,
+			 void *child_context)
 {
-	return runsvdir_wait_for_child_with(child, runsvdir_system_wait, NULL);
+	return runsvdir_wait_for_child_with(child, runsvdir_system_wait, NULL,
+					    child_reaped_fn, child_context);
 }
 
 #endif /* RUNSVDIR_SIGCHLD_POLICY_H */

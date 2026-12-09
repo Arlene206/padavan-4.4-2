@@ -215,6 +215,22 @@ static NOINLINE int do_rescan(void)
 	return need_rescan;
 }
 
+static void runsvdir_record_reaped_child(pid_t pid, int status UNUSED_PARAM,
+					 void *opaque)
+{
+	int *need_rescan = (int *)opaque;
+	int i;
+
+	for (i = 0; i < svnum; i++) {
+		if (pid == sv[i].pid) {
+			/* A service child was reaped while the signal script ran. */
+			sv[i].pid = 0;
+			*need_rescan = 1;
+			break;
+		}
+	}
+}
+
 static void runsvdir_record_control_signal(int signo)
 {
 	int saved_errno = errno;
@@ -440,8 +456,9 @@ int runsvdir_main(int argc UNUSED_PARAM, char **argv)
 
 			/*
 			 * SIGCHLD may be inherited as SIG_IGN across exec. Temporarily
-			 * restore waitable child semantics while the signal script runs;
-			 * wait() also reaps any runsv children that exit in this window.
+			 * restore waitable child semantics while the signal script runs.
+			 * wait() can reap runsv children too, so report every non-script
+			 * child to the service table before restoring the old disposition.
 			 */
 			if (runsvdir_sigchld_guard_begin(&guard) != 0) {
 				warn2_cannot("prepare SIGCHLD wait", "");
@@ -449,7 +466,8 @@ int runsvdir_main(int argc UNUSED_PARAM, char **argv)
 				/* Single parameter: signal# */
 				opt_s_argv[1] = utoa(sig);
 				pid = spawn(opt_s_argv);
-				if (pid > 0 && runsvdir_wait_for_child(pid) != 0)
+				if (pid > 0 && runsvdir_wait_for_child(pid,
+					runsvdir_record_reaped_child, &need_rescan) != 0)
 					warn2_cannot("wait for script ", opt_s_argv[0]);
 				if (runsvdir_sigchld_guard_end(&guard) != 0)
 					warn2_cannot("restore SIGCHLD disposition", "");
