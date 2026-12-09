@@ -65,6 +65,15 @@ add_ex = policy.split("dhcp_route_ownership_add_ex(", 1)[1].split(
 assert add_ex.index("i == count && count >= DHCP_ROUTE_OWNERSHIP_MAX_RECORDS") < add_ex.index("add_operation(context, entry)")
 assert "*rollback_status = delete_status" in add_ex
 assert "rollback_status" in add_ex
+assert "dhcp_route_ownership_save_ex(" in add_ex
+assert "manifest_published" in add_ex
+assert "if (!shared_route && !manifest_published)" in add_ex
+assert "if (published)" in policy
+assert "*published = 1;" in policy
+assert "test_add_keeps_route_when_directory_sync_fails_after_manifest_publish" in test
+assert "assert(fake.delete_count == 0U);" in test
+assert "assert(count == 1U);" in test
+assert "assert(fake.delete_count == 1U);" in test
 route_match = policy.split(
     "dhcp_route_ownership_kernel_route_matches(", 1
 )[1].split("\nstatic inline int", 1)[0]

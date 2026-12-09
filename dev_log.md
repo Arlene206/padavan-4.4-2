@@ -1,3 +1,12 @@
+## 2026-12-09 — Keep DHCP routes consistent with a manifest published before directory-fsync failure
+
+- Found a rollback mismatch in `dhcp_route_ownership_add_ex()`: `dhcp_route_ownership_save()` can successfully rename the complete manifest, then report an error because the parent-directory fsync failed. The add path treated every save error as pre-publication and deleted the new kernel route, leaving its owner record visible in the manifest. A later route with the same tuple could then be removed by stale ownership cleanup.
+- Added a publication-aware save helper. The route is rolled back only when manifest publication did not happen; post-rename durability errors still return to the caller but keep the route paired with its visible ownership record. Shared-route rules are unchanged.
+- Added a regression injecting directory-fsync failure after rename, verifying the route is not deleted and the manifest contains the entry, then clearing the fault and verifying later owner cleanup deletes exactly once. The Python source contract guards publication/rollback ordering.
+- Parent main: `5550a81ccea4f2a2dbf82ed0166358c37506a044`. Exact-SHA WAN route regression pending.
+
+---
+
 ## 2026-12-09 — Fail closed when a replacement PID file appears after the old daemon exits
 
 - Found a race in the service-stop wait path: the first post-TERM PID-file scan could observe ENOENT, then a replacement daemon could publish a new PID file before the captured identity was revalidated. The validator saw that the original process had exited and returned ABSENT, allowing the wait loop to report STOPPED while the replacement was live.

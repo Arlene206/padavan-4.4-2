@@ -130,6 +130,49 @@ test_manifest_directory_fsync_after_rename(
 }
 
 static void
+test_add_keeps_route_when_directory_sync_fails_after_manifest_publish(
+	const char *path, const struct dhcp_route_ownership_entry *entry)
+{
+	struct dhcp_route_ownership_entry loaded[1];
+	struct fake_routes fake;
+	char lock_path[360];
+	int rollback_status = 0;
+	size_t count = 0;
+
+	memset(&fake, 0, sizeof(fake));
+	dhcp_ownership_file_fsync_calls = 0;
+	dhcp_ownership_directory_fsync_calls = 0;
+	dhcp_ownership_directory_fsync_error = EIO;
+
+	assert(dhcp_route_ownership_add_ex(
+		path, entry, fake_add, fake_delete, &fake,
+		&rollback_status) == EIO);
+	assert(fake.add_count == 1U);
+	/* The manifest rename completed: do not remove its newly-owned route. */
+	assert(fake.delete_count == 0U);
+	assert(rollback_status == 0);
+	assert(dhcp_ownership_file_fsync_calls == 1U);
+	assert(dhcp_ownership_directory_fsync_calls == 1U);
+	assert(dhcp_route_ownership_load(path, loaded, 1U, &count) == 0);
+	assert(count == 1U);
+	assert(dhcp_route_ownership_entry_matches(&loaded[0], entry));
+
+	/* A later teardown can still see and remove the route exactly once. */
+	dhcp_ownership_directory_fsync_error = 0;
+	assert(dhcp_route_ownership_cleanup(
+		path, entry->owner, fake_delete, &fake) == 0);
+	assert(fake.delete_count == 1U);
+	count = 0;
+	assert(dhcp_route_ownership_load(path, loaded, 1U, &count) == 0);
+	assert(count == 0U);
+
+	assert(snprintf(lock_path, sizeof(lock_path), "%s.lock", path) > 0);
+	assert(unlink(path) == 0);
+	assert(unlink(lock_path) == 0);
+}
+
+
+static void
 write_metric_manifest(const char *path, const char *metric)
 {
 	FILE *stream = fopen(path, "w");
@@ -289,6 +332,8 @@ main(void)
 		   "0.0.0.0", "255.255.255.0");
 	assert(dhcp_route_ownership_entry_is_valid(&on_link_route));
 	test_manifest_directory_fsync_after_rename(directory_sync_path, &route);
+	test_add_keeps_route_when_directory_sync_fails_after_manifest_publish(
+		directory_sync_path, &route);
 	test_manifest_parent_directory_security(directory, &route);
 	make_entry(&other, "manv_", "eth2", 0, "203.0.113.0", "192.0.2.2", "255.255.255.0");
 	make_entry(&stale_route, "wan0_", "ppp0", 7, "198.51.100.0", "192.0.2.3", "255.255.255.0");

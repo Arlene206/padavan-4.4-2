@@ -417,10 +417,11 @@ close_fd:
 }
 
 static inline int
-dhcp_route_ownership_save(
+dhcp_route_ownership_save_ex(
 	const char *path,
 	const struct dhcp_route_ownership_entry *entries,
-	size_t count)
+	size_t count,
+	int *published)
 {
 	static const char suffix[] = ".tmp.XXXXXX";
 	char *staged_path;
@@ -429,6 +430,8 @@ dhcp_route_ownership_save(
 	int fd = -1, status = 0, saved_errno = 0, parent_status;
 	size_t path_length, i;
 
+	if (published)
+		*published = 0;
 	if (!path || !path[0] || (count > 0 && !entries) ||
 	    count > DHCP_ROUTE_OWNERSHIP_MAX_RECORDS)
 		return EINVAL;
@@ -498,6 +501,9 @@ dhcp_route_ownership_save(
 		status = errno ? errno : EIO;
 		goto out;
 	}
+	/* The complete new manifest is now visible, even if dir fsync fails. */
+	if (published)
+		*published = 1;
 	/* Persist the directory entry as well as the manifest's file contents. */
 	if (config_file_sync_parent(path) != 0) {
 		status = errno ? errno : EIO;
@@ -514,6 +520,15 @@ out:
 	if (status != 0)
 		errno = saved_errno ? saved_errno : status;
 	return status;
+}
+
+static inline int
+dhcp_route_ownership_save(
+	const char *path,
+	const struct dhcp_route_ownership_entry *entries,
+	size_t count)
+{
+	return dhcp_route_ownership_save_ex(path, entries, count, NULL);
 }
 
 /*
@@ -534,7 +549,7 @@ dhcp_route_ownership_add_ex(
 	char *lock_path;
 	size_t count = 0, i, path_length;
 	int lock_fd = -1, status, saved_errno, delete_status;
-	int shared_route = 0;
+	int shared_route = 0, manifest_published = 0;
 
 	if (rollback_status)
 		*rollback_status = 0;
@@ -599,11 +614,19 @@ dhcp_route_ownership_add_ex(
 	if (status != 0 || i < count)
 		goto out;
 	entries[count++] = *entry;
-	status = dhcp_route_ownership_save(path, entries, count);
+	status = dhcp_route_ownership_save_ex(
+		path, entries, count, &manifest_published);
 	if (status != 0) {
 		saved_errno = status;
-		/* A shared route must remain for its existing manifest owner. */
-		if (!shared_route) {
+		/*
+		 * A shared route must remain for its existing manifest owner. If
+		 * rename already published this entry, retain the new route too:
+		 * rolling it back would leave a stale manifest owner that could
+		 * later delete an unrelated route with the same tuple. A failed
+		 * parent-directory fsync is still reported to the caller, but it
+		 * is not a pre-publication failure.
+		 */
+		if (!shared_route && !manifest_published) {
 			delete_status = delete_operation(context, entry);
 			if (rollback_status && delete_status != 0 &&
 			    delete_status != ESRCH && delete_status != ENOENT)

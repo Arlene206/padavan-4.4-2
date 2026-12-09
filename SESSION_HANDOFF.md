@@ -3,32 +3,30 @@
 
 ### Git state
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent main for the current PID-file generation replacement race fix: `7a8bc80a786223cccea6332c93ed68b3fc216f2c`.
+- Parent main for current DHCP route-manifest publication fix: `5550a81ccea4f2a2dbf82ed0166358c37506a044`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only).
-- All multi-file changes are one complete Git tree and one atomic commit, followed by a non-forced main ref update with the expected parent SHA.
-- No local checkout or MIPS cross-toolchain is available; do not claim local firmware compilation or physical-router validation.
+- All multi-file changes are one complete Git tree and one atomic commit, then a non-forced ref update with the exact expected parent.
+- No local checkout or MIPS cross-toolchain is available; no local firmware or physical-router result is claimed.
 
-### Implemented in this stretch
-- MiniUPnP lease replay/text hardening and mapping-output bounds.
-- BusyBox PID parsing, killall race handling, crond retired-snapshot reclamation and duplicate-job prevention across crontab reloads.
-- PPPD bounded PID-file EINTR retry with the outer read loop no longer resetting the retry budget.
-- Service stop now rejects vanished PID files while the selected generation remains alive.
-- Current slice additionally rejects a replacement PID-file generation during stop wait, even if the originally selected process has already exited.
+### Implemented this stretch
+- Service stop rejects replacement PID-file generations during wait even when the original generation exits.
+- DHCP route ownership add now distinguishes pre-rename failure from a post-rename directory-fsync error, preventing rollback from leaving a stale owner manifest record.
+- Earlier completed work includes MiniUPnP lease/text and mapping-output safety, BusyBox killall/crond process correctness, and PPPD bounded EINTR reads.
 
 ### Exact-SHA validation
-- PASS on `0cb5c17eced7717c078cc68a3ea5ebbe43e045d9`: PPPD bounded PID-file I/O `48315070741`; process fail-closed inventory `48315070870`; NVRAM transaction boundary `48315070837`; HTTPD security `48315070753`.
-- XY-C1 on `0cb5c17...` run `48315070723`: Build XY-C1, TRX verification and artifact upload all PASS on that same production-bearing SHA. This result does not validate later production SHAs.
-- On `7a8bc80a786223cccea6332c93ed68b3fc216f2c`: HTTPD `48317491827`, LLTD `48317492149`, watchdog `48317491803`, Inadyn `48317491974`, and all triggered MiniUPnP/802.1x/Crond checks passed. The new PID-file disappearance process regression `48317491994`, NVRAM `48317492254`, and XY-C1 `48317492212` were still in progress at last poll. The separate Process lifecycle inventory job `48317492178` passed.
-- The replacement-generation regression added in this commit has not yet run on its exact resulting SHA. Verify GNU89/ASan/UBSan and the integration source contract before treating it as validated.
+- PASS on `4deaf20f82ffdabf9dd12f9fdf4d1c89c196430f`: Process lifecycle regression `48318758273` passed all 144 steps, including service-lifecycle preflight, PID-file identity and GNU89 ASan/UBSan scanner checks. Source inventory workflow `48318758231` passed. XY-C1 run `48318758310` was still building; TRX/artifact pending.
+- A concurrent main commit `5550a81ccea4f2a2dbf82ed0166358c37506a044` added PPPD zero-progress write coverage; its PPPD, HTTPD, NVRAM and process-inventory workflows were in progress at last poll.
+- The current WAN route manifest regression is new and needs exact-SHA execution before claiming validation.
+- Earlier production-bearing SHA `0cb5c17eced7717c078cc68a3ea5ebbe43e045d9` had XY-C1 Build, TRX verification and artifact upload all PASS on that same SHA. That does not validate later firmware SHAs.
 - Physical-router L4 remains NOT VERIFIED.
 
 ### First task for the next session
-1. Fetch live `main` and check the exact-SHA Process lifecycle regression for this commit. Confirm the new replacement-after-exit case, sanitizer execution and integration source-contract step pass.
-2. Check the newest production-bearing XY-C1 workflow; do not claim L3 until Build, TRX verification and artifact upload all pass on one identical SHA.
-3. Continue an independent evidence-backed networking, service or firmware defect without repeating the completed MiniUPnP, BusyBox, PPPD, or service PID-file race fixes absent new evidence.
+1. Check the exact-SHA WAN route ownership regression for the latest commit. Confirm GNU89 compile, ASan/UBSan runtime, the injected parent-directory fsync failure case and source-contract step pass.
+2. Poll the latest exact-SHA XY-C1 workflow; claim L3 only after Build, TRX verification and artifact upload all pass on one identical production-bearing SHA.
+3. Continue an independent evidence-backed networking/service/firmware defect; do not repeat the completed DHCP manifest or PID-file race fixes without new evidence.
 
 ### Mandatory handoff checkpoint
-Inspect live main, exact-SHA Actions and whether the first task remains accurate before ending. Do not create a no-op handoff commit.
+Re-check live main, exact-SHA Actions and whether the first task remains accurate before ending. Do not create a no-op handoff commit.
 
 # 2026-12-09 — Session handoff: MiniUPnP lease/output safety
 
