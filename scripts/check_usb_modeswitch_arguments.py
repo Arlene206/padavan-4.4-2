@@ -431,8 +431,9 @@ if "resetUSB();\n\t\tdevh = NULL;" in source:
     fail("main must not discard the reset handle before resetUSB closes it")
 
 
+option_case = 'case "$1" in' + chr(10) + chr(9) + '--*)'
 if 'if [ $(expr "$1" : "--.*") ]; then' in udev_wrapper or \
-   'case "$1" in\\n\\t--*)' not in udev_wrapper:
+   option_case not in udev_wrapper:
     fail("udev wrapper must distinguish -- options from ordinary device-path arguments")
 
 if '#include "usb_modeswitch_transfer_policy.h"' not in source or \
