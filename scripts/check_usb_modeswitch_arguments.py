@@ -187,7 +187,7 @@ if "abortExit();" not in invalid_config_branch or "return 2;" in invalid_config_
 if "libusb_free_config_descriptor(config);\n\t\t\t\treturn 2;" not in detach:
     fail("detachDrivers must release the config descriptor before the unsupported-driver return")
 
-if "config.interface[i].altsetting[0].bInterfaceNumber" not in detach or \
+if "config->interface[i].altsetting[0].bInterfaceNumber" not in detach or \
    "libusb_kernel_driver_active(devh, interface_number)" not in detach or \
    "libusb_detach_kernel_driver(devh, interface_number)" not in detach:
     fail("detachDrivers must use each descriptor's bInterfaceNumber, not its array index")
