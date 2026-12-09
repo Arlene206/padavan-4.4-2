@@ -12,12 +12,12 @@ Updated: 2026-12-09 (America/New_York)
 
 ## Active task
 
-- Current main before this follow-up: `98f52bb7abdd229016873c6e6b8789bdc9315e53`. Frozen backup remains `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
-- The MULTIPLE_RADIUS per-BSS queue policy and production implementation were added in `98f52bb7abdd229016873c6e6b8789bdc9315e53`. Exact 802.1x run #48422551360 compiled and ran all policy fixtures successfully (including the new KEEP/RESET/DROP tests), then failed only at a stale checker output-string assertion. Review of the production diff also found the non-MULTIPLE_RADIUS `Radius_client_init_auth()` call had not been given the new zero BSS index; this follow-up fixes that omitted call and adds checker coverage for both init variants.
-- MULTIPLE_RADIUS production behavior: entries for other BSSs retain their pending requests and retry deadlines; only target BSS entries are reset or dropped. Non-MULTIPLE builds preserve the previous global queue semantics.
-- Configuration reload clears the RADIUS queue before freeing config so queued shared-secret pointers do not outlive the configuration.
-- Guest schedule, DHCPv6 signal-mask and firewall checker status remain recorded below. DHCPv6 source SHA `684a401e38a2a1f3dba912d438a6122c3bbfcc58` has L3 XY-C1 PASS (#48418371925: Build + TRX + artifact).
-- Next: fetch exact Actions for this follow-up SHA, require the 802.1x source checker and C tests to pass, and poll XY-C1 validation for the current production source.
+- Current source baseline: per-BSS RADIUS queue isolation and all server-switch callsite-index fixes are on main at `9534521cbc2a143446ac8c89099de373bb06d077`. Frozen backup remains `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
+- Exact 802.1x workflow #48422810322 on `9534521...` PASS: all GNU89/Werror/ASan/UBSan C fixtures and the full production source checker completed successfully. The prior #48422551360 failure on `98f52bb...` was a stale checker footer plus a missed single-server init call; both were corrected in `9534521...`.
+- Post-pass review found a retry pacing regression: the old server-switch path waited one second after switching, but the deadline-based rescheduler could fire immediately when it reused an old `first_try`. This slice anchors affected deadlines to a captured switch time (`now + RADIUS_CLIENT_FIRST_WAIT`) while preserving unrelated BSS deadlines, and adds policy/source-check regression coverage.
+- Config reload pointer lifetime remains safe: both reload handlers clear the RADIUS queue before freeing old configuration secrets.
+- On `9534521...`, MiniUPnP, AI handoff, Process inventory and HTTPD passed. XY-C1 #48422810124 and NVRAM #48422810156 were IN_PROGRESS at last inspection; recheck their outcomes.
+- The new retry-deadline change is not validated until exact new-main 802.1x and firmware workflows complete. No physical router L4 result is claimed.
 
 ## Prior source milestones
 
@@ -98,18 +98,17 @@ The development work above is host-side source/test validation. Do not claim a t
 
 ## Verification boundary
 
-- Exact 802.1x workflow #48422551360 on `98f52bb7abdd229016873c6e6b8789bdc9315e53`: all GNU89/Werror/ASan/UBSan compile and runtime tests passed, including the expanded per-BSS server-switch fixture; final Python checker failed on a stale expected test-output string. The non-MULTIPLE_RADIUS init call was also missing the new zero BSS index, discovered by source-diff review and fixed here.
-- This follow-up changes that call and checker expectation, but has no validation until its exact-SHA run completes.
-- Firewall Startup #48421735262 on parent `0edcf67e55669c87ddad7aaba0bfa0b75f203b40`: PASS.
-- DHCPv6 production SHA `684a401e38a2a1f3dba912d438a6122c3bbfcc58`: XY-C1 #48418371925 completed Build, TRX verification and artifact upload (L3). Router L4 is NOT VERIFIED.
-- RADIUS queue scoping source SHA `98f52bb...` XY-C1 workflow #48422551539 was started; fetch final result after this follow-up.
+- Exact 802.1x workflow #48422810322 on source SHA `9534521cbc2a143446ac8c89099de373bb06d077`: PASS. All GNU89/Werror/ASan/UBSan compile/runtime fixtures and the final source checker completed successfully.
+- The new source slice changes server-switch retry deadlines from old-request-relative `first_try + 1s` to switch-relative `now + 1s`, preserving the old one-second grace while allowing the global rescheduler to retain earlier deadlines from unrelated BSSs. Policy test and source-check assertions are included; exact new-SHA Actions are pending.
+- On `9534521...`, MiniUPnP checks, AI handoff, Process inventory and HTTPD passed. XY-C1 #48422810124 and NVRAM #48422810156 were IN_PROGRESS at last inspection.
+- Previous DHCPv6 source SHA `684a401e38a2a1f3dba912d438a6122c3bbfcc58` has exact XY-C1 Build + TRX verification + artifact upload PASS (#48418371925); this does not validate the newer RADIUS source.
+- No physical router L4 result is claimed.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main`; keep backup unchanged.
-2. Retrieve exact-SHA 802.1x run for this checker/callsite follow-up; inspect all C and Python steps. Fix any remaining real failure.
-3. Poll XY-C1 run for source SHA `98f52bb7abdd229016873c6e6b8789bdc9315e53`; require Build, TRX verification and artifact upload for L3.
-4. Continue no broader RADIUS changes until these exact checks pass.
+1. Fetch live `main`; inspect the exact-head 802.1x run for the switch-relative retry deadline policy test and checker.
+2. Recheck XY-C1 and NVRAM outcomes for source SHA `9534521...`; do not transfer conclusions to another SHA.
+3. Inspect any failure logs and continue only with exact-source evidence. Keep the frozen backup unchanged.
 
 ## Mandatory handoff checkpoint
 

@@ -1,6 +1,8 @@
 #ifndef RADIUS_CLIENT_SERVER_SWITCH_POLICY_H
 #define RADIUS_CLIENT_SERVER_SWITCH_POLICY_H
 
+#include <time.h>
+
 struct hostapd_radius_server;
 
 /*
@@ -42,6 +44,17 @@ radius_client_server_queue_action(unsigned int request_apidx,
 
 	return secret_changed ? RADIUS_CLIENT_SERVER_QUEUE_DROP :
 		RADIUS_CLIENT_SERVER_QUEUE_RESET_RETRY;
+}
+
+/*
+ * A server switch restarts the affected BSS's backoff window. Express the
+ * next timeout from the switch time, not from the request's old first_try.
+ */
+static inline time_t
+radius_client_server_queue_retry_deadline(time_t switch_time,
+                                          unsigned int first_wait)
+{
+	return switch_time + (time_t)first_wait;
 }
 
 #endif /* RADIUS_CLIENT_SERVER_SWITCH_POLICY_H */

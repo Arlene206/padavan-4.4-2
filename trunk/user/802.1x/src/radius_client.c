@@ -618,6 +618,8 @@ Radius_client_reconcile_server_queue(rtapd *rtapd, int apidx,
                                      int secret_changed)
 {
 	struct radius_msg_list **entry;
+	time_t now;
+	int now_valid = 0;
 	int queue_changed = 0;
 	int multiple_radius = 0;
 
@@ -656,7 +658,13 @@ Radius_client_reconcile_server_queue(rtapd *rtapd, int apidx,
 			continue;
 		}
 		if (action == RADIUS_CLIENT_SERVER_QUEUE_RESET_RETRY) {
-			req->next_try = req->first_try + RADIUS_CLIENT_FIRST_WAIT;
+			if (!now_valid) {
+				if (time(&now) == (time_t)-1)
+					return -1;
+				now_valid = 1;
+			}
+			req->next_try = radius_client_server_queue_retry_deadline(
+				now, RADIUS_CLIENT_FIRST_WAIT);
 			req->attempts = 0;
 			req->next_wait = RADIUS_CLIENT_FIRST_WAIT * 2;
 			queue_changed = 1;

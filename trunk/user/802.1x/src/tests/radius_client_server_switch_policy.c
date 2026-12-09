@@ -29,6 +29,13 @@ test_per_bss_server_queue_action(void)
 		0, 0, 1, -1) == RADIUS_CLIENT_SERVER_QUEUE_INVALID);
 }
 
+static void
+test_retry_deadline_starts_at_server_switch(void)
+{
+	assert(radius_client_server_queue_retry_deadline(
+		(time_t)100, 1) == (time_t)101);
+}
+
 int
 main(void)
 {
@@ -40,6 +47,7 @@ main(void)
 	assert(radius_client_server_after_connect(&backup, NULL, 0) == NULL);
 
 	test_per_bss_server_queue_action();
+	test_retry_deadline_starts_at_server_switch();
 	puts("802.1x RADIUS failover commit and per-BSS queue policy: PASS");
 	return 0;
 }

@@ -1,3 +1,12 @@
+## 2026-12-09 — Preserve the one-second retry grace after RADIUS failover
+
+- Post-pass review found a pacing regression in the per-BSS queue reconciliation: the old server-switch code reset the affected request's `next_try` to `first_try + 1s` but then registered a fresh timer for one full second. With deadline-based rescheduling, an old `first_try` could make that deadline expired and trigger an immediate retransmission.
+- Reset the affected BSS deadline from one captured switch-time snapshot (`now + RADIUS_CLIENT_FIRST_WAIT`). Other BSS deadlines remain untouched; the shared timer still selects the earliest deadline across all BSS queues.
+- Added a GNU89/Werror/ASan/UBSan policy regression for switch-relative deadlines and source-checker assertions that reject the stale first-try calculation.
+- Parent exact 802.1x workflow #48422810322 on `9534521cbc2a143446ac8c89099de373bb06d077` PASS (all C fixtures and source checker). Parent XY-C1 #48422810124 and NVRAM #48422810156 were IN_PROGRESS at last inspection; exact new-SHA workflows must be checked. No physical-router L4 validation is claimed.
+
+---
+
 ## 2026-12-09 — Correct RADIUS server-switch test label and single-server init call
 
 - Exact 802.1x run #48422551360 on `98f52bb7abdd229016873c6e6b8789bdc9315e53` passed every GNU89/`-Werror`/ASan/UBSan compile and runtime fixture, including the new per-BSS queue policy; final source checker failed only because one assertion still expected the previous test output string.

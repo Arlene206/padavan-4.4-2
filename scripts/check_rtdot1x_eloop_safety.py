@@ -471,11 +471,16 @@ for marker in (
 ):
     assert marker in RADIUS_SWITCH_TEST
 assert "802.1x RADIUS failover commit and per-BSS queue policy: PASS" in RADIUS_SWITCH_TEST
+assert "test_retry_deadline_starts_at_server_switch();" in RADIUS_SWITCH_TEST
 SERVER_QUEUE = body(RADIUS_CLIENT, "Radius_client_reconcile_server_queue(")
 assert "radius_client_server_queue_action(" in SERVER_QUEUE
 assert "req->ApIdx" in SERVER_QUEUE
 assert "RADIUS_CLIENT_SERVER_QUEUE_DROP" in SERVER_QUEUE
 assert "RADIUS_CLIENT_SERVER_QUEUE_RESET_RETRY" in SERVER_QUEUE
+assert "time(&now)" in SERVER_QUEUE
+assert "radius_client_server_queue_retry_deadline(" in SERVER_QUEUE
+assert "req->next_try = radius_client_server_queue_retry_deadline(" in SERVER_QUEUE
+assert "req->first_try + RADIUS_CLIENT_FIRST_WAIT" not in SERVER_QUEUE
 assert "radius_client_pending_count_after_remove(" in SERVER_QUEUE
 assert "Ap_clear_sta_radius_identifier(" in SERVER_QUEUE
 assert "Radius_client_reschedule_retry_timer(rtapd)" in SERVER_QUEUE
