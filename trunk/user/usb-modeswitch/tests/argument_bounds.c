@@ -105,7 +105,6 @@ check_embedded_nul_line_consumes_remainder(void)
 }
 
 
-int
 static size_t message_allocation_calls;
 static size_t message_allocation_fail_at;
 static size_t message_release_calls;
@@ -196,6 +195,7 @@ test_message_buffer_allocation_is_atomic(void)
 }
 
 
+int
 main(void)
 {
     struct guarded_message guarded;
