@@ -74,13 +74,16 @@ require('#include "lpd_jobs.h"' in getqueue_source and
         "getqueue.c must include the job-owner generation API and status policy")
 owner_probe = body(getqueue_source,
                    "lpd_server_job_pid_is_alive(struct line_list *job_info)")
+identity_lookup = owner_probe.index('Find_str_value(job_info, "SERVER_IDENTITY", Value_sep)')
+identity_validation = owner_probe.index('lpd_job_server_identity_status((pid_t)server_pid,')
+require(identity_lookup < identity_validation and
+        "if (server_pid <= 1)" not in owner_probe,
+        "a generation record must be examined before rejecting an invalid SERVER PID")
 for required in (
     'Find_flag_value(job_info, SERVER, Value_sep)',
-    'Find_str_value(job_info, "SERVER_IDENTITY", Value_sep)',
-    'lpd_job_server_identity_status((pid_t)server_pid,',
-    'lpd_queue_owner_is_active(1, identity_state, 0)',
-    'lpd_queue_owner_is_active(0, 0,',
-    'lpd_server_pid_is_alive((pid_t)server_pid)',
+    'lpd_queue_owner_record_is_active(1, (pid_t)server_pid,',
+    'lpd_queue_owner_record_is_active(0, (pid_t)server_pid, 0,',
+    'server_pid > 1 ? lpd_server_pid_is_alive((pid_t)server_pid) : 0',
 ):
     require(required in owner_probe,
             "generation-aware job liveness must retain " + required)
@@ -99,10 +102,14 @@ require("process_inventory_scan(\"lpd\", &snapshot)" in identity_status and
 require("lpd_job_server_identity_status(pid_t expected_pid, const char *record);" in jobs_header,
         "job-owner generation check must be declared for getqueue.c")
 for required in ("return generation_state != 0;",
-                 "return legacy_pid_alive != 0;"):
+                 "return legacy_pid_alive != 0;",
+                 "if (server_pid <= 1)",
+                 "return 1;"):
     require(required in owner_policy,
             "queue-owner status policy must retain " + required)
 for marker in ("test_generation_status_overrides_reused_numeric_pid_liveness",
+               "test_inconsistent_generation_pair_fails_closed",
                "test_legacy_records_keep_numeric_pid_fallback",
-               "lpd_queue_owner_is_active(1, -1, 0) == 1"):
+               "lpd_queue_owner_is_active(1, -1, 0) == 1",
+               "lpd_queue_owner_record_is_active(1, (pid_t)0, -1, 0) == 1"):
     require(marker in owner_test, "queue-owner liveness regression must retain " + marker)

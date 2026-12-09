@@ -66,4 +66,24 @@ lpd_queue_owner_is_active(int has_generation, int generation_state,
 	return legacy_pid_alive != 0;
 }
 
+/*
+ * A generation record without a valid SERVER PID is inconsistent, not proof
+ * that its worker is gone. Keep it active so queue scheduling cannot launch a
+ * duplicate print attempt. PID-only legacy records retain their old fallback.
+ */
+static inline int
+lpd_queue_owner_record_is_active(int has_generation, pid_t server_pid,
+                                 int generation_state,
+                                 int legacy_pid_alive)
+{
+	if (has_generation) {
+		if (server_pid <= 1)
+			return 1;
+		return lpd_queue_owner_is_active(1, generation_state, 0);
+	}
+	if (server_pid <= 1)
+		return 0;
+	return lpd_queue_owner_is_active(0, 0, legacy_pid_alive);
+}
+
 #endif /* LPD_QUEUE_OWNER_POLICY_H */

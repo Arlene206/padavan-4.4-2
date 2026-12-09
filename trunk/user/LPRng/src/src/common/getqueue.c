@@ -106,16 +106,16 @@ lpd_server_job_pid_is_alive(struct line_list *job_info)
 	if (!job_info)
 		goto out;
 	server_pid = Find_flag_value(job_info, SERVER, Value_sep);
-	if (server_pid <= 1)
-		goto out;
 	identity = Find_str_value(job_info, "SERVER_IDENTITY", Value_sep);
 	if (identity) {
+		/* Even an invalid PID paired with an identity record is UNKNOWN. */
 		identity_state = lpd_job_server_identity_status((pid_t)server_pid,
 							 identity);
-		result = lpd_queue_owner_is_active(1, identity_state, 0);
+		result = lpd_queue_owner_record_is_active(1, (pid_t)server_pid,
+							  identity_state, 0);
 	} else {
-		result = lpd_queue_owner_is_active(0, 0,
-						   lpd_server_pid_is_alive((pid_t)server_pid));
+		result = lpd_queue_owner_record_is_active(0, (pid_t)server_pid, 0,
+			server_pid > 1 ? lpd_server_pid_is_alive((pid_t)server_pid) : 0);
 	}
 
 out:

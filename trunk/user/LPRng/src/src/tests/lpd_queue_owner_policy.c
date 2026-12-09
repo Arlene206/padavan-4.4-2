@@ -89,16 +89,35 @@ test_generation_status_overrides_reused_numeric_pid_liveness(void)
 }
 
 static void
+test_inconsistent_generation_pair_fails_closed(void)
+{
+	/* An identity paired with a missing, malformed or non-process PID is UNKNOWN. */
+	assert(lpd_queue_owner_record_is_active(1, (pid_t)0, -1, 0) == 1);
+	assert(lpd_queue_owner_record_is_active(1, (pid_t)1, -1, 0) == 1);
+	assert(lpd_queue_owner_record_is_active(1, (pid_t)-1, -1, 0) == 1);
+	/* A valid generation still distinguishes a reused PID from its owner. */
+	assert(lpd_queue_owner_record_is_active(1, (pid_t)1234, 1, 0) == 1);
+	assert(lpd_queue_owner_record_is_active(1, (pid_t)1234, 0, 0) == 0);
+	assert(lpd_queue_owner_record_is_active(1, (pid_t)1234, -1, 0) == 1);
+}
+
+
+static void
 test_legacy_records_keep_numeric_pid_fallback(void)
 {
 	assert(lpd_queue_owner_is_active(0, 0, 1) == 1);
 	assert(lpd_queue_owner_is_active(0, 1, 0) == 0);
+	assert(lpd_queue_owner_record_is_active(0, (pid_t)0, 0, 1) == 0);
+	assert(lpd_queue_owner_record_is_active(0, (pid_t)-1, 0, 1) == 0);
+	assert(lpd_queue_owner_record_is_active(0, (pid_t)1234, 0, 1) == 1);
+	assert(lpd_queue_owner_record_is_active(0, (pid_t)1234, 0, 0) == 0);
 }
 
 int
 main(void)
 {	test_recorded_job_owner_requires_exact_pid_generation();
 	test_generation_status_overrides_reused_numeric_pid_liveness();
+	test_inconsistent_generation_pair_fails_closed();
 	test_legacy_records_keep_numeric_pid_fallback();
 
 	test_record_preserves_legacy_pid_prefix();
