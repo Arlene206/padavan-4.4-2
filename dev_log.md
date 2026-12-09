@@ -1,3 +1,11 @@
+## 2026-12-09 — Validate numeric fields before replaying UPnP leases
+
+- Lease replay still used `atoi()` for external/internal ports and `strtoul()` without an end pointer for expiry timestamps. Corrupt values such as signed, overflowing or partially numeric strings could be silently converted, including port wraparound; unknown protocols fell through `proto_atoi()` to TCP. Replaced those conversions with exact bounded decimal parsing, require both ports in 1..65535, accept timestamp 0 as the established infinite-lease sentinel, cap timestamps at `UINT_MAX`, and reject unsupported protocols.
+- Added GNU89 tests for valid boundaries, zero ports, negative/positive signs, overflow, trailing junk, empty and NULL fields; source checker now rejects any return to unchecked conversions in the replay function.
+- Parent main: `4874de521696ec514e36d0350583970b787e3840`. Exact-SHA text-policy and firmware validation pending.
+
+---
+
 ## 2026-12-09 — Read lease records as bounded byte lines
 
 - The previous line-completion lookahead fixed truncated `fgets()` fragments but relied on `strchr(line, '\\n')` and C-string scanning. An embedded NUL before a newline hid the physical line ending; the lookahead could then consume the next record's first byte and discard that otherwise valid record. A corrupted line could also expose partially parsed strings.

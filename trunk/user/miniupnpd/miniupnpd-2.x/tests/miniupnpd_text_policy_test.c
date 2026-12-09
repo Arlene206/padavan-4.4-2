@@ -122,6 +122,37 @@ test_bounded_lease_line_reader(void)
 		NULL, buffer, 1, &length) == MINIUPNPD_TEXT_LINE_ERROR);
 }
 
+static void
+test_lease_numeric_fields_are_strict_and_bounded(void)
+{
+	unsigned int value = 123;
+
+	assert(miniupnpd_text_parse_positive_uint_field(
+		"1", 1, 65535U, &value) == 0 && value == 1U);
+	assert(miniupnpd_text_parse_positive_uint_field(
+		"65535", 5, 65535U, &value) == 0 && value == 65535U);
+	assert(miniupnpd_text_parse_positive_uint_field(
+		"0", 1, 65535U, &value) == -1 && value == 65535U);
+	assert(miniupnpd_text_parse_positive_uint_field(
+		"65536", 5, 65535U, &value) == -1 && value == 65535U);
+	assert(miniupnpd_text_parse_positive_uint_field(
+		"-1", 2, 65535U, &value) == -1 && value == 65535U);
+	assert(miniupnpd_text_parse_positive_uint_field(
+		"+1", 2, 65535U, &value) == -1 && value == 65535U);
+	assert(miniupnpd_text_parse_uint_field(
+		"0", 1, UINT_MAX, &value) == 0 && value == 0U);
+	assert(miniupnpd_text_parse_uint_field(
+		"4294967295", 10, UINT_MAX, &value) == 0 && value == UINT_MAX);
+	assert(miniupnpd_text_parse_uint_field(
+		"4294967296", 10, UINT_MAX, &value) == -1 && value == UINT_MAX);
+	assert(miniupnpd_text_parse_uint_field(
+		"12x", 3, UINT_MAX, &value) == -1 && value == UINT_MAX);
+	assert(miniupnpd_text_parse_uint_field(
+		"", 0, UINT_MAX, &value) == -1 && value == UINT_MAX);
+	assert(miniupnpd_text_parse_uint_field(
+		NULL, 1, UINT_MAX, &value) == -1 && value == UINT_MAX);
+}
+
 int
 main(void)
 {
@@ -131,6 +162,7 @@ main(void)
 	test_whitespace_only_and_high_bit_fields();
 	test_missing_terminator_and_invalid_offsets_are_rejected();
 	test_bounded_lease_line_reader();
+	test_lease_numeric_fields_are_strict_and_bounded();
 	puts("PASS: MiniUPnP bounded text trimming and ctype input policy");
 	return 0;
 }

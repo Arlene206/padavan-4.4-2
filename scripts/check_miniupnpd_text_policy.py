@@ -32,10 +32,20 @@ assert "miniupnpd_safe_isspace(rem_host[0])" in SOAP
 assert "while(isspace(rem_host[0]))" not in SOAP
 assert "miniupnpd_trim_delimited_text(" in lease_loader
 assert "miniupnpd_text_read_bounded_line(" in lease_loader
+assert "miniupnpd_text_parse_positive_uint_field(" in lease_loader
+assert "miniupnpd_text_parse_uint_field(" in lease_loader
+assert "USHRT_MAX" in lease_loader
+assert "UINT_MAX" in lease_loader
+assert "strcasecmp(proto, \"TCP\")" in lease_loader
+assert "strcasecmp(proto, \"UDP\")" in lease_loader
+assert "atoi(" not in lease_loader
+assert "strtoul(" not in lease_loader
 assert "MINIUPNPD_TEXT_LINE_INVALID" in lease_loader
 assert "MINIUPNPD_TEXT_LINE_ERROR" in lease_loader
 assert "ignoring overlong or NUL-containing lease file record" in lease_loader
 assert "miniupnpd_text_read_bounded_line" in POLICY
+assert "miniupnpd_text_parse_uint_field" in POLICY
+assert "digit > maximum" in POLICY
 assert "if (ch == '\\0')" in POLICY
 assert "if (ch == '\\n')" in POLICY
 assert "while ((ch = fgetc(stream)) != EOF)" in POLICY
@@ -59,6 +69,9 @@ for marker in (
     "test_missing_terminator_and_invalid_offsets_are_rejected",
     "test_lease_input_line_completion",
     "test_bounded_lease_line_reader",
+    "test_lease_numeric_fields_are_strict_and_bounded",
+    "miniupnpd_text_parse_uint_field",
+    "miniupnpd_text_parse_positive_uint_field",
     "miniupnpd_text_read_bounded_line",
     "MINIUPNPD_TEXT_LINE_INVALID",
     "PASS: MiniUPnP bounded text trimming and ctype input policy",

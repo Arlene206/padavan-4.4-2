@@ -109,6 +109,13 @@ lease_file_add(unsigned short eport,
 	int saved_errno;
 	int line_status;
 	size_t line_length;
+	char *eport_field;
+	char *iport_field;
+	char *timestamp_field;
+	size_t eport_length;
+	size_t iport_length;
+	size_t timestamp_length;
+	unsigned int numeric_value;
 	struct miniupnpd_lease_append_ops append_ops = {
 		lseek, write, ftruncate, fsync
 	};
@@ -354,39 +361,73 @@ reload_from_lease_file()
 		       (int)line_length, line);
 		proto = line;
 		p = strchr(line, ':');
-		if(!p) {
+		if (!p) {
 			syslog(LOG_ERR, "unrecognized data in lease file");
 			continue;
 		}
 		*(p++) = '\0';
-		iaddr = strchr(p, ':');
-		if(!iaddr) {
+		if (strcasecmp(proto, "TCP") != 0 &&
+		    strcasecmp(proto, "UDP") != 0
+#ifdef IPPROTO_UDPLITE
+		    && strcasecmp(proto, "UDPLITE") != 0
+#endif
+		   ) {
+			syslog(LOG_ERR, "invalid protocol in lease file");
+			continue;
+		}
+
+		eport_field = p;
+		iaddr = strchr(eport_field, ':');
+		if (!iaddr) {
 			syslog(LOG_ERR, "unrecognized data in lease file");
 			continue;
 		}
+		eport_length = (size_t)(iaddr - eport_field);
 		*(iaddr++) = '\0';
-		eport = (unsigned short)atoi(p);
+		if (miniupnpd_text_parse_positive_uint_field(
+			    eport_field, eport_length, USHRT_MAX,
+			    &numeric_value) != 0) {
+			syslog(LOG_ERR, "invalid external port in lease file");
+			continue;
+		}
+		eport = (unsigned short)numeric_value;
+
 		p = strchr(iaddr, ':');
-		if(!p) {
+		if (!p) {
 			syslog(LOG_ERR, "unrecognized data in lease file");
 			continue;
 		}
 		*(p++) = '\0';
-		iport = (unsigned short)atoi(p);
-		p = strchr(p, ':');
-		if(!p) {
+		iport_field = p;
+		p = strchr(iport_field, ':');
+		if (!p) {
 			syslog(LOG_ERR, "unrecognized data in lease file");
 			continue;
 		}
+		iport_length = (size_t)(p - iport_field);
 		*(p++) = '\0';
-		desc = strchr(p, ':');
-		if(!desc) {
+		if (miniupnpd_text_parse_positive_uint_field(
+			    iport_field, iport_length, USHRT_MAX,
+			    &numeric_value) != 0) {
+			syslog(LOG_ERR, "invalid internal port in lease file");
+			continue;
+		}
+		iport = (unsigned short)numeric_value;
+
+		timestamp_field = p;
+		desc = strchr(timestamp_field, ':');
+		if (!desc) {
 			syslog(LOG_ERR, "unrecognized data in lease file");
 			continue;
 		}
+		timestamp_length = (size_t)(desc - timestamp_field);
 		*(desc++) = '\0';
-		/*timestamp = (unsigned int)atoi(p);*/
-		timestamp = (unsigned int)strtoul(p, NULL, 10);
+		if (miniupnpd_text_parse_uint_field(
+			    timestamp_field, timestamp_length, UINT_MAX,
+			    &timestamp) != 0) {
+			syslog(LOG_ERR, "invalid timestamp in lease file");
+			continue;
+		}
 		/* Trim only within the fgets buffer; empty fields are valid. */
 		desc = miniupnpd_trim_delimited_text(
 			line, sizeof(line), (size_t)(desc - line));

@@ -3,6 +3,7 @@
 
 #include <ctype.h>
 #include <errno.h>
+#include <limits.h>
 #include <stddef.h>
 #include <stdio.h>
 
@@ -101,6 +102,47 @@ miniupnpd_text_read_bounded_line(FILE *stream, char *buffer, size_t capacity,
 	buffer[used] = '\0';
 	*length = used;
 	return MINIUPNPD_TEXT_LINE_OK;
+}
+
+/*
+ * Parse an exact decimal unsigned integer without signs, whitespace,
+ * trailing junk or overflow beyond the caller's maximum.
+ */
+static inline int
+miniupnpd_text_parse_uint_field(const char *text, size_t length,
+                                unsigned int maximum, unsigned int *value)
+{
+	unsigned int parsed = 0;
+	size_t i;
+
+	if (text == NULL || value == NULL || length == 0)
+		return -1;
+	for (i = 0; i < length; i++) {
+		unsigned int digit;
+
+		if (text[i] < '0' || text[i] > '9')
+			return -1;
+		digit = (unsigned int)(text[i] - '0');
+		if (digit > maximum || parsed > (maximum - digit) / 10U)
+			return -1;
+		parsed = parsed * 10U + digit;
+	}
+	*value = parsed;
+	return 0;
+}
+
+static inline int
+miniupnpd_text_parse_positive_uint_field(const char *text, size_t length,
+                                         unsigned int maximum,
+                                         unsigned int *value)
+{
+	unsigned int parsed;
+
+	if (miniupnpd_text_parse_uint_field(text, length, maximum, &parsed) != 0 ||
+	    parsed == 0)
+		return -1;
+	*value = parsed;
+	return 0;
 }
 
 #endif /* MINIUPNPD_TEXT_POLICY_H */
