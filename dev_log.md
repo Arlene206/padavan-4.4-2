@@ -1,3 +1,9 @@
+## 2026-12-10 — Keep roadmap within the handoff workflow size limit
+
+- AI handoff workflow #48407274084 found `REFACTOR_ROADMAP.md` at 131391 bytes, 319 above the 131072-byte limit. Consolidated duplicate runsvdir notes and compressed one historical PID 1 summary; detailed evidence remains in `dev_log.md`/Git history. The roadmap is 129185 UTF-8 bytes; recheck the handoff workflow on this docs commit.
+
+---
+
 ## 2026-12-10 — Preserve runsvdir service-child exits during signal-script waits
 
 - Parent main SHA: `d3ea089383bbce92257b09ac184072d6a2f19723`. Source review found that runsvdir temporarily changes SIGCHLD to SIG_DFL while running `-s SCRIPT`, then uses `wait()` for the script PID. Because `wait()` may return any exited child, an exited `runsv` service process could be reaped by this helper and silently discarded; its `sv[i].pid` remained nonzero, so `do_rescan()` would not restart that service.

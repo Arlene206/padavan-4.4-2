@@ -1,12 +1,8 @@
-## 2026-12-10 — Preserve runsvdir service-child exits during signal scripts
+## 2026-12-10 — BusyBox runsvdir signal and child lifecycle
 
-- The `-s SCRIPT` wait helper used `wait()`, so it could reap a runsv service child before the script child and discard its PID. The stale `sv[i].pid` prevented later service respawn.
-- The wait policy now reports unrelated reaped children to a production callback, which clears the corresponding service PID and schedules a rescan. Repeated wait EINTR retries are capped at eight retries.
-- Regression covers callback delivery/status, terminal errors, interrupted waits and the retry ceiling; exact-head GNU89/Werror/ASan/UBSan runsvdir workflow #48406884304 PASS on `55410e690bf839c26e85738ef246621ec4ad7a62`. Process inventory #48406884279 and HTTPD #48406884413 PASS; NVRAM/USB exact-head checks were still running. No firmware/TRX/L4 claim.
+- Control signals use masked `volatile sig_atomic_t` pending bits. During `-s SCRIPT`, `wait()` can reap a runsv service child; a callback now clears its `sv[].pid` and schedules a rescan. Script-wait EINTR retries are bounded to eight.
+- GNU89/Werror/ASan/UBSan runsvdir workflow #48406884304 PASS on `55410e690bf839c26e85738ef246621ec4ad7a62`; both policy binaries and source checker passed. Process inventory #48406884279 and HTTPD #48406884413 PASS; USB #48406884623 PASS. NVRAM #48406884330 was in progress at last check. No firmware/TRX/L4 claim.
 
-## 2026-12-10 — BusyBox runsvdir signal handoff
-
-- Mask distinct control-signal updates and event-loop snapshots in volatile sig_atomic_t state; suppress respawns until dispatch. Policy/runtime contract CI PASS on cb4949; no firmware/TRX/L4 claim.
 
 ## 2026-12-08 — Revalidate PID generations after full daemon scans
 
@@ -191,14 +187,12 @@ Next: validate Entware exact-SHA Process and XY-C1 Actions, then proceed to anot
 - Exact source-SHA Wireless #46934381983 and WAN DHCP #46934381980 failed at the old function signature; HTTPD security #46934381815 retained old firewall gate/argument assertions. Firewall Startup's inline policy argument was corrected by checker-only commit `cb5b1c52c001805dc638ca66816394ebc8e7429a`. This repair updates the remaining consumers without weakening the status/order contract.
 - Rerun Wireless, WAN DHCP and HTTPD checks on this exact commit. XY-C1 #46934381965 was pending at last poll; no firmware L3 or physical-router L4 claim.
 
-## 2026-12-02 — Repair PID 1 source-contract whitespace and restore roadmap headroom
+## 2026-12-02 — Repair PID 1 source contracts and roadmap size
 
-- Process regression on PID 1 first-error source SHA `c25c40deedf068de323c571fbf23ec87bf7a891b` and descendant `9a8aae2685c3c53b8079b61e5f82465c29774187` failed in `check_dev_init_boot.py`: the checker first normalized whitespace to find the wrapped C calls, then used raw `loop.index()` for ordering and could not find the same multiline calls. The preceding PID 1 policy and boot-script regressions passed. Both duplicated source-contract blocks now compare a single whitespace-normalized loop view.
-- The handoff validator found `REFACTOR_ROADMAP.md` at 131300 UTF-8 bytes, 228 bytes above its 131072-byte hard limit. Replaced the oversized historical queue of stale run snapshots with a compact active priority list; the full module-status dashboard remains intact and prior detail remains in Git history.
-- Exact evidence: DDNSTO lifecycle #46932280595 and Process inventory #46932280364 PASS on `fee39ff8f081722e317936b261590cf8ac056039`; XY-C1 #46932280182 completed Build, TRX verification and artifact upload on that same SHA. Wireless radio #46932423089 PASS on `9a8aae2685c3c53b8079b61e5f82465c29774187`; XY-C1 #46932423106 completed Build, TRX verification and artifact upload on that same production SHA. Process #46932423180 is the checker failure being corrected. Physical-router L4 remains unverified.
-- Follow-up CI on `020d59b632ec791758adce98d3cc807fe7dff9ab`: Process lifecycle #46933811871 and handoff validator #46933811904 PASS. Mdev #46933811875 passed the shared PID 1 checker and all host policy tests, then exposed one remaining stale inline assertion that expected the removed `sysctl_status == 0` merge; the workflow contract now checks the first-error helper sequence. Exact-head rerun pending.
-- Exact-head follow-up `27803f9ea9b7b7403759c109e288cbfb85b7aebd`: the mdev inline checker retained a duplicated raw multiline assertion block and failed at line 294; AI handoff also required the exact `## Active task` heading. Commit `71d611d5156cc41a21bb31dd7752cc5b10c7b269` restored both contracts, but mdev then exposed a human-readable diagnostic assertion against a whitespace-compacted block (line 121); the next correction keeps compact ordering checks and raw diagnostic checks separately. Its exact XY-C1 run was host-only, so no L3.
-- This atomic checker/documentation repair is based on parent `1e9b0b8d12cca5e8b6d119e4d8a39b4c261497fb`; exact-head CI for this commit must establish the result.
+- The PID 1 checker mixed whitespace-normalized call matching with raw source ordering, missing wrapped calls; ordering now uses a normalized loop view. Host policy tests passed.
+- The handoff guard found an oversized roadmap (131300 UTF-8 bytes); stale run snapshots were compressed while keeping the module dashboard. Earlier exact XY-C1 artifacts passed Build/TRX upload on `fee39ff8f081722e317936b261590cf8ac056039` and `9a8aae2685c3c53b8079b61e5f82465c29774187`; physical L4 remains unverified.
+- Follow-up `020d59b632ec791758adce98d3cc807fe7dff9ab`: process and handoff checks passed; mdev source-checker follow-ups are recorded in `dev_log.md` and Git history. Host-only results do not establish L3.
+
 
 ## 2026-12-02 — Preserve chronological PID 1 boot initialization errors
 
