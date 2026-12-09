@@ -224,14 +224,14 @@ if [ -e "$STORAGE_TEST_PENDING_FILE" ]; then
 			ln -s "$config_fd_target" "$STORAGE_TEST_PROC_ROOT/123/fd/$config_fd_number"
 			case "${STORAGE_TEST_DAEMON_COMM:-}" in
 				aria2c)
-					printf '%s\\000' "$STORAGE_TEST_DAEMON_EXE" "-D" "--enable-rpc=true" \\
-						"--conf-path=/proc/self/fd/3" "--dir=/proc/self/fd/9/." \\
-						"--input-file=/proc/self/fd/4" \\
+					printf '%s\000' "$STORAGE_TEST_DAEMON_EXE" "-D" "--enable-rpc=true" \
+						"--conf-path=/proc/self/fd/3" "--dir=/proc/self/fd/9/." \
+						"--input-file=/proc/self/fd/4" \
 						"--save-session=/proc/self/fd/7/incomplete.lst" > "$STORAGE_TEST_PROC_ROOT/123/cmdline"
 					;;
 				transmission-daemon)
-					printf '%s\\000' "$STORAGE_TEST_DAEMON_EXE" "-g" "/proc/self/fd/5/." \\
-						"-P" "51413" "-p" "9091" "-e" "/proc/self/fd/3" \\
+					printf '%s\000' "$STORAGE_TEST_DAEMON_EXE" "-g" "/proc/self/fd/5/." \
+						"-P" "51413" "-p" "9091" "-e" "/proc/self/fd/3" \
 						"-x" "/proc/self/fd/5/./transmission.pid" > "$STORAGE_TEST_PROC_ROOT/123/cmdline"
 					;;
 			esac

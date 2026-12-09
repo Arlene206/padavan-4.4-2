@@ -60,9 +60,9 @@ assert 'fd/5' in test
 assert "Transmission excludes same-binary instances on another config directory: PASS" in test
 assert "Transmission unreadable config fd fails closed: PASS" in test
 assert "transmission_process_cmdline_matches()" in source
-assert '"/proc/self/fd/5/."' in source
-assert '"/proc/self/fd/3"' in source
-assert '"/proc/self/fd/5/./transmission.pid"' in source
+assert '"002d6700' in source and '2f70726f632f73656c662f66642f352f2e00' in source
+assert '"002d6500' in source and '2f70726f632f73656c662f66642f3300' in source
+assert '"002d7800' in source and '2f70726f632f73656c662f66642f352f2e2f7472616e736d697373696f6e2e70696400' in source
 assert "Transmission excludes same-binary/config instances with different launch arguments: PASS" in test
 assert "Transmission unreadable cmdline fails closed: PASS" in test
 assert "command() { return 127; }" in test
