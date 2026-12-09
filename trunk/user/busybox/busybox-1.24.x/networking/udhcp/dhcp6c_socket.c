@@ -137,7 +137,7 @@ int ifaddrconf(ifaddrconf_cmd_t cmd, const char *ifname, struct in6_addr *addr,
 	};
 	unsigned long ioctl_cmd;
 	struct sockaddr_in6 sin6;
-	int sk, ifindex_errno, ioctl_errno;
+	int sk, socket_errno, ifindex_errno, ioctl_errno;
 	char *a;
 
 	switch (cmd) {
@@ -151,7 +151,14 @@ int ifaddrconf(ifaddrconf_cmd_t cmd, const char *ifname, struct in6_addr *addr,
 		return -1;
 	}
 
-	sk = xsocket(PF_INET6, SOCK_DGRAM, IPPROTO_UDP);
+	errno = 0;
+	sk = socket(PF_INET6, SOCK_DGRAM, IPPROTO_UDP);
+	if (sk < 0) {
+		socket_errno = udhcp_socket_operation_errno(-1, errno);
+		bb_perror_msg("can't open IPv6 control socket for %s", ifname);
+		errno = socket_errno;
+		return -1;
+	}
 	memset(&req, 0, sizeof(req));
     memset(&sin6, 0, sizeof(sin6));
     sin6.sin6_family = AF_INET6;
@@ -162,14 +169,15 @@ int ifaddrconf(ifaddrconf_cmd_t cmd, const char *ifname, struct in6_addr *addr,
 
 	memset(&ifr, 0, sizeof(ifr));
 	strncpy_IFNAMSIZ(ifr.ifr_name, ifname);
+	errno = 0;
 	if (ioctl(sk, SIOGIFINDEX, &ifr) != 0) {
-		ifindex_errno = errno ? errno : EIO;
+		ifindex_errno = udhcp_socket_operation_errno(-1, errno);
 		close(sk);
 		if (dhcp6c_ia_ifaddr_change_complete(cmd == IFADDRCONF_ADD,
 						      ifindex_errno, already_owned))
 			return 0;
-		errno = ifindex_errno;
 		bb_perror_msg("can't get interface index for %s", ifname);
+		errno = ifindex_errno;
 		return -1;
 	}
 	memcpy(&req.ifr6_addr, addr, sizeof(struct in6_addr));

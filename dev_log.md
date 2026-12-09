@@ -1,3 +1,11 @@
+## 2026-12-08 — Keep DHCPv6 IA updates retryable when control socket creation fails
+
+- Parent main: `6594f698356ca91d508f5e5f0598f10e04cfc90e`. `ifaddrconf()` used `xsocket()`, whose fatal error path exited the DHCPv6 client before IA address/prefix publication or delegated-prefix cleanup could enter their existing retry handling.
+- Replace the fatal helper with checked `socket()`; normalize an errno-less failure to EIO, log and restore the primary errno, then return -1. A socket-level ENODEV/ENXIO does not identify the named interface, so it must not be passed through the interface-disappearance completion policy. Also clear errno before SIOGIFINDEX and preserve that ioctl error across close and logging.
+- Add GNU89 IA policy cases for EMFILE, ENODEV, ENXIO and errno-less socket failures, plus source-order assertions. Exact-head DHCPv6 IA host regression and XY-C1 validation pending; firmware L3 and physical-router L4 remain NOT VERIFIED.
+
+---
+
 ## 2026-12-08 — Preserve DHCPv6 send errno across socket cleanup
 
 - Parent main: `ec9a7a06e31d46d08ebd884db6f1828f573d2364`. Both `d6_send_raw_packet()` and `d6_send_kernel_packet()` previously called close() before reporting bind/sendto/connect/write failures, allowing close errno to replace the primary packet operation error. Socket creation failures bypassed shared errno normalization too.

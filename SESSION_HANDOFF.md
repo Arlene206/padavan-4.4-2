@@ -1,13 +1,12 @@
 # 2026-12-08 接力状态（当前更新）
 
-- 当前基准 main：`ec9a7a06e31d46d08ebd884db6f1828f573d2364`。smaps 长行解析修复 `05b32895` 的首个 BusyBox checker failure 是 extraction anchor 错误；follow-up `5c9cee2f` 从 `void BUG_comm_size` 定位 smaps reader 边界，exact SHA BusyBox procps run #48202516453 completed/SUCCESS。
-- process-lifecycle 测试桩：`25696ade` 去掉 mock `pidof` 残留孤立 `fi` 后，测试越过原 shell status 2；进一步发现 standalone stop 场景复用了 late-child rollback 的 `signals.log`。提交 `ec9a7a06` 在 stop case 前清空信号记录；新 Process inventory/lifecycle Actions 待验证。
-- DHCPv6 修复：`d6_send_raw_packet()` 和 `d6_send_kernel_packet()` 原先 bind/sendto/connect/write 失败后先 `close(fd)`，然后才由 `bb_perror_msg` 查看 errno，close 可能覆盖原始操作错误；socket 失败路径也未统一 errno-less 错误为 EIO。现在 socket errno 在 goto 前保存，其余失败在 close 前保存，并统一通过 `udhcp_socket_operation_errno()` 正规化。两个 sender 的 syscall 前清 errno；新 checker 覆盖保存、close、label 和诊断顺序。
-- DHCP workflow push/PR filters 与 XY-C1 firmware build filter 均加入 `d6_packet.c`；修正 DHCP workflow 里重复的 push `dhcp6c_socket.c`，并在 PR filter 加入该 IPv6 socket 文件。Exact SHA host tests / XY-C1 firmware build pending。
-- `05b32895`：USB full build #48202047832 SUCCESS、NVRAM #48202047949 SUCCESS、Process inventory #48202047831 SUCCESS、HTTPD #48202047732 SUCCESS、802.1x #48202047848 SUCCESS、MiniUPnP #48202047980/#48202048020/#48202047888 SUCCESS、handoff docs #48202048105 SUCCESS；XY-C1 #48202047853 仍需读取最终状态。
-- 已验证：fuser #48199285121 (`24491567`) PASS；lsof #48199601373 (`ee4fc4ef`) PASS；pgrep include fix `f3c6887b` 的 BusyBox #48200001530、Process #48200001166、USB #48200001644 PASS；DHCPv4 errno #48201222612 (`bfe6f38a`) PASS。
-- 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 保持 `72f4f157a084f8184b9597ca5bf334b8080e5807`，未修改；所有修改仅在 main，以完整 Git tree/commit + expected-SHA 非强制更新。
-- 下一项：验证 DHCPv6 exact SHA host checker + XY-C1 build、`ec9a7a06` process fixture 修复；继续检查剩余 DHCPv6/BusyBox procps 错误边界。未声明固件 L3 或实体设备 L4 验证。
+- 当前切片父提交：`6594f698356ca91d508f5e5f0598f10e04cfc90e`。已修复 `ifaddrconf()` 在临时 IPv6 control socket 的 `socket()` 创建失败时调用 `xsocket()` 直接终止 DHCPv6 客户端的问题；现在规范化 errno 并返回 -1，让 IA/PD 发布和清理状态机重试。socket 层 ENODEV/ENXIO 不再误判成指定接口已消失；接口索引 ioctl 仍按目标接口语义判定清理完成。
+- 回归新增 EMFILE/ENODEV/ENXIO/errno-less control socket 失败均须 retry；source checker 锁定普通 socket、失败返回、不得调用 `dhcp6c_ia_ifaddr_change_complete()`、ioctl 错误顺序及 logger 后 errno 恢复。DHCPv6 IA Actions 将在新 SHA 上验证。
+- 前一提交 `6594f698`：DHCPv4/v6 packet sender errno host regression #48203328892 PASS；handoff documentation #48203328929 PASS；process inventory #48203328906 PASS；NVRAM #48203328789 PASS；USB #48203328937 PASS；HTTPD #48203328907、MiniUPnP #48203328816/#48203328916/#48203328842、802.1x #48203328828、workflow size #48203328833 PASS。XY-C1 #48203328904 和 process lifecycle #48203328851 当时仍 IN_PROGRESS，后续必须复查最终结论。
+- `5c9cee2f` BusyBox smaps checker follow-up #48202516453 PASS。旧的 process test SHA #48203169614 为 CANCELLED；应以 #48203328851 的结果作为后续判断，不得将取消当作通过。
+- 冻结备份 `backup/pre-plugin-overhaul-2026-11-14` 保持 `72f4f157a084f8184b9597ca5bf334b8080e5807`，不得修改；所有新改动只在 main，以完整 tree/commit + expected-SHA 非强制更新。
+- 下一项：验证本提交的 DHCPv6 IA host regression/checker exact SHA；复查 `6594f698` 的 XY-C1 和 process lifecycle 运行。随后审计 DHCPv6 receive/listen socket 的可恢复打开、绑定和关闭错误路径。固件 L3 和实体设备 L4 均 NOT VERIFIED。
+
 ---
 
 # Padavan 4.4 — SESSION HANDOFF

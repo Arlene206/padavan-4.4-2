@@ -359,14 +359,49 @@ assert "DHCP6_DURATION_INFINITE, DHCP6_DURATION_INFINITE, 0)" in add_ifprefix
 assert "DHCP6_DURATION_INFINITE, DHCP6_DURATION_INFINITE, 1)" in remove_prefix
 socket_body = function_body(socket, "int ifaddrconf(ifaddrconf_cmd_t cmd, const char *ifname, struct in6_addr *addr,")
 assert "xioctl(sk, SIOGIFINDEX, &ifr)" not in socket_body
-ifindex_lookup = socket_body.index("if (ioctl(sk, SIOGIFINDEX, &ifr) != 0)")
-ifindex_complete = socket_body.index(
-    "dhcp6c_ia_ifaddr_change_complete(cmd == IFADDRCONF_ADD,",
+assert "xsocket(" not in socket_body
+
+socket_open = socket_body.index("sk = socket(PF_INET6, SOCK_DGRAM, IPPROTO_UDP);")
+socket_open_clear = socket_body.rfind("errno = 0;", 0, socket_open)
+socket_open_guard = socket_body.index("if (sk < 0)", socket_open)
+socket_open_capture = socket_body.index(
+    "socket_errno = udhcp_socket_operation_errno(-1, errno);",
+    socket_open_guard,
+)
+socket_open_log = socket_body.index(
+    'bb_perror_msg("can\'t open IPv6 control socket for %s", ifname);',
+    socket_open_capture,
+)
+socket_open_restore = socket_body.index("errno = socket_errno;", socket_open_log)
+socket_open_return = socket_body.index("return -1;", socket_open_restore)
+socket_open_failure = socket_body[socket_open_guard:socket_open_return]
+assert socket_open_clear < socket_open < socket_open_guard < socket_open_capture < \
+       socket_open_log < socket_open_restore < socket_open_return
+assert "dhcp6c_ia_ifaddr_change_complete" not in socket_open_failure
+assert "test_control_socket_open_failure_is_retryable" in test
+assert "static const int errors[] = { EMFILE, ENODEV, ENXIO, 0 };" in test
+
+ifindex_call = "ioctl(sk, SIOGIFINDEX, &ifr)"
+assert preceded_by_errno_clear(socket_body, ifindex_call)
+ifindex_lookup = socket_body.index("if (" + ifindex_call + " != 0)")
+ifindex_capture = socket_body.index(
+    "ifindex_errno = udhcp_socket_operation_errno(-1, errno);",
     ifindex_lookup,
 )
+ifindex_close = socket_body.index("close(sk);", ifindex_capture)
+ifindex_complete = socket_body.index(
+    "dhcp6c_ia_ifaddr_change_complete(cmd == IFADDRCONF_ADD,",
+    ifindex_close,
+)
+ifindex_log = socket_body.index(
+    'bb_perror_msg("can\'t get interface index for %s", ifname);',
+    ifindex_complete,
+)
+ifindex_restore = socket_body.index("errno = ifindex_errno;", ifindex_log)
 index_use = socket_body.index("req.ifr6_ifindex = ifr.ifr_ifindex;")
-assert ifindex_lookup < ifindex_complete < index_use
-assert "ifindex_errno = errno ? errno : EIO;" in socket_body
+assert ifindex_lookup < ifindex_capture < ifindex_close < ifindex_complete < \
+       ifindex_log < ifindex_restore < index_use
+assert "ifindex_errno = errno ? errno : EIO;" not in socket_body
 assert "dhcp6c_ia_ifaddr_change_complete(cmd == IFADDRCONF_ADD, errno," in socket_body
 assert "already_owned" in socket_body
 assert "return error == EEXIST && already_owned;" in policy

@@ -74,6 +74,18 @@ test_operation_error_is_retryable(void)
 }
 
 static void
+test_control_socket_open_failure_is_retryable(void)
+{
+	static const int errors[] = { EMFILE, ENODEV, ENXIO, 0 };
+	size_t i;
+
+	for (i = 0; i < sizeof(errors) / sizeof(errors[0]); ++i) {
+		assert(dhcp6c_ia_retry_required(
+			dhcp6c_ia_operation_error(-1, errors[i])));
+	}
+}
+
+static void
 test_nobinding_is_detected_before_ia_suboption_application(void)
 {
 	assert(dhcp6c_ia_nobinding_requires_request(1, 1));
@@ -382,6 +394,7 @@ main(void)
 {
 	test_partial_pd_failure_is_retried_without_reapplying_successes();
 	test_operation_error_is_retryable();
+	test_control_socket_open_failure_is_retryable();
 	test_nobinding_is_detected_before_ia_suboption_application();
 	test_first_error_and_retry_gate();
 	test_default_ia_timer_ratios_do_not_overflow();
