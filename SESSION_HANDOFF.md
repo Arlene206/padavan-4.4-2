@@ -1,4 +1,4 @@
-# 2026-12-09 — Session handoff: AdGuardHome regression trigger alignment
+# 2026-12-09 — Session handoff: PoPToP manager failure cleanup
 
 # Cross-session execution mandate
 
@@ -20,17 +20,17 @@ Recover once, then continue the same authorized engineering task across conversa
 - Firewall boot enable-state snapshot source SHA `7c269174d0c0334f685eea8b6cdf0f72ebd42068` is L3-verified by XY-C1 #48244523991 (Build/TRX/artifact PASS). Checker-only HTTPD fixes `aa887bb696f25d10be60862b09b8b8ac854656f0` and `9a6144d1bbc363c8213b024e5d0fe3b1f7b7df42` culminated in all seven exact-head runs on `9a6144d...` passing, including HTTPD #48247025178, AI handoff #48247025176 and workflow-size guard #48247025244. No production source changed in those checker corrections. Physical-router L4 remains NOT VERIFIED.
 - WAN 6rd/SIT source chain has later exact runs on `08f2d49f7b953457385ef7ef835126270e415097`: WAN route #48004769801, 6rd multiple-relay #48004769853 and XY-C1 #48004769967 all PASS. ZeroTier process identity source/test chain likewise passed ZeroTier lifecycle #48212427927, Process inventory #48212427745 and XY-C1 #48212427818 on `971f1bb29299cb84ac5cc177a0846ed5e6a4f3a1`.
 - The AdGuardHome config workflow-trigger correction `e36891f2297dd5a3ef9224fbd1f5868d64a7532b` has all eight exact-head push Actions PASS: config security #48247746573, HTTPD #48247746568, 802.1x #48247746619, MiniUPnP NFQUEUE #48247746476, UDP #48247746637, select #48247746627, AI handoff #48247746608 and workflow-size guard #48247746522. No production source changed in that correction.
+- Detect-internet source/test commit `d5e6596255ee9444efef9b7dd795e043c51174e6` passed its GNU89/ASan/UBSan policy binaries but initially failed only in its compact-source checker; checker correction `3f0ff206c8d56f00d77e0d2899b152df4b73f327` then passed detect-internet #48249553298, HTTPD #48249553308, 802.1x #48249553263, MiniUPnP UDP #48249553300, NFQUEUE #48249553289, select #48249553313, AI handoff #48249553244 and workflow-size guard #48249553297 (8/8). NVRAM transaction audit #48249364700 passed on d5; XY-C1 #48249364460 remained building at last poll (Build in progress, TRX/artifact pending), so L3 is not verified; hardware L4 remains NOT VERIFIED.
 - Historical BusyBox 64-bit procfs parser and PID generation work remains recorded below; source/test/checker corrections are in main. No L3/L4 claim is transferred to a new combined source tree.
 - Local repository checkout and target cross compiler are unavailable in this session; do not claim a local compile or target router result.
 
 ## Active task
 
-### Preserve detect_internet probe failures across socket cleanup
+### Return PoPToP manager failures to the top-level daemon cleanup path
 
-- Production/test commit `d5e6596255ee9444efef9b7dd795e043c51174e6` added `detect_internet_connect_errno_after_close()` and uses it after the socket `close()` so an operation error is not replaced by a cleanup error.
-- Exact detect-internet run #48249364530 passed all four GNU89/ASan/UBSan host binaries (including the new connection-error policy regression), then failed in the static integration contract at line 69. The checker stripped whitespace into `connect_compact` but searched for the non-compacted token `"return ret;"`; the production source correctly contains `return ret;`. This is a checker-only mismatch, not a test or firmware source failure.
-- This follow-up changes that static assertion to search for `"returnret;"`, preserving the intended save → close → restore → return ordering check. No production or test source changes.
-- Recheck the next exact-head detect-internet run and the full workflow set. XY-C1 #48249364460 on source SHA `d5e659...` is still in progress; require Build/TRX/artifact PASS on the same source SHA for L3. Physical-router L4 remains NOT VERIFIED.
+- Source review found six fatal `exit(-1)` paths in `pptp_manager()` (signal-pipe creation/registration, unsafe signal descriptor, host-socket creation, read-set preparation and manager `select()`). The daemon starts BCrelay as a separate child before entering the manager; these exits bypass `pptpd.c`'s post-manager cleanup, which sends SIGTERM to the companion process.
+- Replace fatal manager exits with status-bearing negative returns preserving the primary errno. The top-level caller already owns the child and, after `pptp_manager()` returns, runs the BCrelay stop path before returning its status. Add a GNU89/ASan/UBSan regression and a static integration contract.
+- Check exact-head PoPToP PID-file/startup regression, other push Actions and XY-C1 Build/TRX/artifact. No local cross-build or physical-router test is claimed; hardware L4 remains NOT VERIFIED.
 
 ## Verification boundary
 
@@ -48,10 +48,10 @@ Recovery is read-only by default. Never commit merely because a GPT has taken ov
 
 ## Exact first action for the next GPT
 
-1. Refresh live `main` and the frozen backup; verify this checker-only follow-up is the main descendant and the backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-2. Inspect exact-head detect-internet run after the compact-token correction. The previous run #48249364530 passed all four host regression binaries and failed only because a whitespace-stripped source string was compared against a non-stripped `return ret;` token.
-3. Reconcile the in-progress XY-C1 #48249364460 on production source SHA `d5e6596255ee9444efef9b7dd795e043c51174e6`; claim L3 only if Build, TRX verification and artifact upload all pass on that exact source SHA. Physical L4 remains NOT VERIFIED.
-4. Continue independent work while checks are pending; do not reopen completed process identity, firewall snapshot, DHCPv6 callback generation, 6rd/SIT, ZeroTier or AdGuardHome slices without new evidence.
+1. Refresh live `main` and frozen backup; verify the PoPToP cleanup commit is main's descendant and backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+2. Inspect exact-head PoPToP PID-file/startup workflow: existing GNU89/ASan/UBSan regressions and Python integration checker, plus the new manager-error return regression and static proof that failures return to top-level BCrelay shutdown.
+3. Reconcile detect-internet source SHA `d5e6596255ee9444efef9b7dd795e043c51174e6` XY-C1 #48249364460; Build was in progress and TRX/artifact pending at last poll. L3 only if all three pass on that same SHA. Hardware L4 remains NOT VERIFIED.
+4. Continue with a distinct source-backed networking/service-lifecycle defect while independent checks are pending; do not reopen completed firewall, DHCPv6 callback, 6rd/SIT, ZeroTier, AdGuardHome, process inventory or procps slices without new evidence.
 
 ## Previous BusyBox 64-bit procfs process-generation investigation (historical context)
 

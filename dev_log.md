@@ -1,3 +1,12 @@
+## 2026-12-09 — Route PoPToP manager failures through daemon-owned cleanup
+
+- `pptp_manager()` contained six fatal `exit(-1)` calls. The daemon starts BCrelay as a separate child before entering the manager; a manager-side exit bypasses `pptpd.c`'s post-manager cleanup, leaving BCrelay running after manager setup/descriptor/select failures.
+- Changed fatal manager exits (plus signal-pipe read error) to return a negative failure status with original errno preserved. `pptpd.c` receives the failure and executes its existing BCrelay SIGTERM cleanup before daemon exit.
+- Added a GNU89 manager-error policy regression for errno preservation and deterministic EIO fallback, wired into the PoPToP workflow, Makefile distribution/dependencies and static integration contract. Pidfile publication and client-accept behavior are unchanged.
+- Parent main: `3f0ff206c8d56f00d77e0d2899b152df4b73f327`. Exact-head PoPToP regression, repository push Actions and XY-C1 Build/TRX/artifact are pending. Detect-internet source SHA d5 XY-C1 #48249364460 remained in progress at last poll; L3 is not yet verified. Physical L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-09 — Correct compact-token assertion in detect_internet source contract
 
 - Production/test commit `d5e6596255ee9444efef9b7dd795e043c51174e6` was published and exact Actions launched. Detect-internet run #48249364530 passed all four GNU89/AddressSanitizer/UndefinedBehaviorSanitizer host binaries, including the new connect errno-preservation regression, then failed in the inline static checker at line 69.

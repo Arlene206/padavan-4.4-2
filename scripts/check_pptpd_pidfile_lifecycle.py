@@ -15,6 +15,9 @@ SELECT_TEST = (ROOT / "trunk/user/poptop/pptpd-1.4.0/tests/pptpd_select_fd_polic
 COMPAT = (ROOT / "trunk/user/poptop/pptpd-1.4.0/compat.c").read_text()
 SIGPIPE_POLICY = (ROOT / "trunk/user/poptop/pptpd-1.4.0/pptpd_sigpipe_policy.h").read_text()
 SIGPIPE_TEST = (ROOT / "trunk/user/poptop/pptpd-1.4.0/tests/pptpd_sigpipe_policy_test.c").read_text()
+MANAGER_POLICY = (ROOT / "trunk/user/poptop/pptpd-1.4.0/pptpd_manager_policy.h").read_text()
+MANAGER_TEST = (ROOT / "trunk/user/poptop/pptpd-1.4.0/tests/pptpd_manager_cleanup_policy_test.c").read_text()
+
 MAKEFILE = (ROOT / "trunk/user/poptop/pptpd-1.4.0/Makefile.am").read_text()
 WORKFLOW = (ROOT / ".github/workflows/pptpd-pidfile-stability.yml").read_text()
 
@@ -173,5 +176,28 @@ assert WORKFLOW.count('"trunk/user/poptop/pptpd-1.4.0/compat.c"') == 2
 assert WORKFLOW.count('"trunk/user/poptop/pptpd-1.4.0/pptpd_sigpipe_policy.h"') == 2
 assert WORKFLOW.count('"trunk/user/poptop/pptpd-1.4.0/tests/pptpd_sigpipe_policy_test.c"') == 2
 assert "Compile and run signal-pipe descriptor and handler policy regression" in WORKFLOW
+
+
+# Fatal manager errors must return to pptpd.c so the daemon can stop BCrelay.
+manager_start = MANAGER.index("int pptp_manager(")
+manager_end = MANAGER.index("/*\n * Author: Kevin Thayer", manager_start)
+manager_function = MANAGER[manager_start:manager_end]
+assert "exit(-1)" not in manager_function
+assert manager_function.count("pptpd_manager_error_status(") == 7
+assert "return signum;" in manager_function
+assert "pptpd_manager_error_status" in MANAGER_POLICY
+assert "saved_errno > 0 ? saved_errno : EIO" in MANAGER_POLICY
+assert "test_manager_errors_return_to_daemon_cleanup" in MANAGER_TEST
+assert "pptpd_manager_error_status(EADDRINUSE)" in MANAGER_TEST
+assert "pptpd_manager_error_status(0)" in MANAGER_TEST
+assert "pptpd_manager_policy.h" in MAKEFILE
+assert "tests/pptpd_manager_cleanup_policy_test.c" in MAKEFILE
+assert "pptpd_manager_policy.h" in MAKEFILE[MAKEFILE.index("pptpmanager.o:"):]
+assert WORKFLOW.count('"trunk/user/poptop/pptpd-1.4.0/pptpd_manager_policy.h"') == 2
+assert WORKFLOW.count('"trunk/user/poptop/pptpd-1.4.0/tests/pptpd_manager_cleanup_policy_test.c"') == 2
+assert "Compile and run manager failure cleanup regression" in WORKFLOW
+manager_main_status = main.index("manager_status = pptp_manager(argc, argv);")
+bcrelay_cleanup = main.index("kill(bcrelayfork, SIGTERM);", manager_main_status)
+assert manager_main_status < bcrelay_cleanup < main.index("return manager_status < 0 ? 1 : 0;", manager_main_status)
 
 print("PoPToP daemon PID-file, signal-pipe and select descriptor safety source contract: PASS")

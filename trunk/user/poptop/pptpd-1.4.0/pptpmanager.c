@@ -16,6 +16,7 @@
 
 #include <errno.h>
 #include <netdb.h>
+#include <errno.h>
 #include <signal.h>
 #include <stdio.h>
 #include <string.h>
@@ -54,6 +55,7 @@ int deny_severity = LOG_WARNING;
 #include "pptpmanager.h"
 #include "compat.h"
 #include "pptpd_select_fd_policy.h"
+#include "pptpd_manager_policy.h"
 
 /* command line arg variables */
 extern char *ppp_binary;
@@ -209,9 +211,11 @@ int pptp_manager(int argc, char **argv)
 
         rc = sigpipe_create();
         if (rc < 0) {
+                int saved_errno = errno ? errno : EIO;
                 syslog(LOG_ERR, "MGR: unable to setup sigchld pipe!");
+                errno = saved_errno;
                 syslog_perror("sigpipe_create");
-                exit(-1);
+                return pptpd_manager_error_status(saved_errno);
         }
         
         if (sigpipe_assign(SIGCHLD) < 0 || sigpipe_assign(SIGTERM) < 0) {
@@ -221,14 +225,14 @@ int pptp_manager(int argc, char **argv)
                 errno = saved_errno;
                 syslog_perror("sigpipe_assign");
                 sigpipe_close();
-                exit(-1);
+                return pptpd_manager_error_status(saved_errno);
         }
         sig_fd = sigpipe_fd();
         if (!pptpd_select_fd_is_safe(sig_fd)) {
                 syslog(LOG_ERR,
                        "MGR: signal pipe descriptor %d exceeds FD_SETSIZE %d",
                        sig_fd, FD_SETSIZE);
-                exit(-1);
+                return pptpd_manager_error_status(EINVAL);
         }
 
         /* openlog() not required, done in pptpd.c */
@@ -242,9 +246,11 @@ int pptp_manager(int argc, char **argv)
 
         /* Connect the host socket and activate it for listening */
         if (createHostSocket(&hostSocket) < 0) {
+                int saved_errno = errno ? errno : EIO;
                 syslog(LOG_ERR, "MGR: Couldn't create host socket");
+                errno = saved_errno;
                 syslog_perror("createHostSocket");
-                exit(-1);
+                return pptpd_manager_error_status(saved_errno);
         }
 
         while (1) {
@@ -272,18 +278,24 @@ int pptp_manager(int argc, char **argv)
                         if (pptpd_select_prepare_read_set(
                                     &connSet, hostSocket, sig_fd,
                                     listen_enabled, &max_fd) != 0) {
+                                int saved_errno = errno ? errno : EINVAL;
                                 syslog(LOG_ERR,
                                        "MGR: Invalid descriptor while preparing select set");
+                                errno = saved_errno;
                                 syslog_perror("pptpd_select_prepare_read_set");
-                                exit(-1);
+                                return pptpd_manager_error_status(saved_errno);
                         }
                         if (select(max_fd + 1, &connSet, NULL, NULL, NULL) != -1)
                                 break;
                         if (errno == EINTR)
                                 continue;
-                        syslog(LOG_ERR, "MGR: Error with manager select()!");
-                        syslog_perror("select");
-                        exit(-1);
+                        {
+                                int saved_errno = errno ? errno : EIO;
+                                syslog(LOG_ERR, "MGR: Error with manager select()!");
+                                errno = saved_errno;
+                                syslog_perror("select");
+                                return pptpd_manager_error_status(saved_errno);
+                        }
                 }
 
                 if (FD_ISSET(sig_fd, &connSet)) {       /* SIGCHLD */
@@ -298,8 +310,7 @@ int pptp_manager(int argc, char **argv)
                                 syslog(LOG_ERR, "MGR: signal pipe read failed");
                                 errno = saved_errno;
                                 syslog_perror("sigpipe_read");
-                                errno = saved_errno;
-                                return -1;
+                                return pptpd_manager_error_status(saved_errno);
                         }
                 }
 
