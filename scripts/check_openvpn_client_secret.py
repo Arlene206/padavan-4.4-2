@@ -159,8 +159,8 @@ assert "int *secret_published_out" in client_conf_signature
 client_conf = body(source, "static int\nopenvpn_create_client_conf")
 client_conf_compact = "".join(client_conf.split())
 assert "*secret_published_out=0;" in client_conf_compact
-assert ("openvpn_create_client_secret(\\"secret\\",config->username,"
-        "config->password,&secret_cleanup,secret_published_out)!=0") in client_conf_compact
+assert ('openvpn_create_client_secret("secret",config->username,'
+        'config->password,&secret_cleanup,secret_published_out)!=0') in client_conf_compact
 assert "*secret_published_out=1;" not in client_conf_compact
 secret_gate = "if (i_auth == 1) {"
 assert secret_gate in client_conf
