@@ -121,7 +121,7 @@ struct radius_msg *Radius_msg_new(u8 code, u8 identifier);
 int Radius_msg_initialize(struct radius_msg *msg, size_t init_len);
 void Radius_msg_set_hdr(struct radius_msg *msg, u8 code, u8 identifier);
 void Radius_msg_free(struct radius_msg *msg);
-void Radius_msg_finish(struct radius_msg *msg, u8 *secret, size_t secret_len);
+int Radius_msg_finish(struct radius_msg *msg, u8 *secret, size_t secret_len);
 struct radius_attr_hdr *Radius_msg_add_attr(struct radius_msg *msg, u8 type,
 					    u8 *data, size_t data_len);
 struct radius_msg *Radius_msg_parse(const u8 *data, size_t len);

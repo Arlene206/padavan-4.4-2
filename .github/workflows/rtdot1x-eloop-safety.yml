@@ -9,6 +9,8 @@ on:
       - "trunk/user/802.1x/src/radius.c"
       - "trunk/user/802.1x/src/tests/radius_attr_bounds.c"
       - "trunk/user/802.1x/src/radius_attr_bounds_policy.h"
+      - "trunk/user/802.1x/src/radius_message_finish_policy.h"
+      - "trunk/user/802.1x/src/tests/radius_message_finish_policy.c"
       - "trunk/user/802.1x/src/tests/radius_ms_attr_bounds.c"
       - "trunk/user/802.1x/src/radius_ms_attr_policy.h"
       - "trunk/user/802.1x/src/tests/radius_client_retry_timer_policy.c"
@@ -28,6 +30,8 @@ on:
       - "trunk/user/802.1x/src/radius.c"
       - "trunk/user/802.1x/src/tests/radius_attr_bounds.c"
       - "trunk/user/802.1x/src/radius_attr_bounds_policy.h"
+      - "trunk/user/802.1x/src/radius_message_finish_policy.h"
+      - "trunk/user/802.1x/src/tests/radius_message_finish_policy.c"
       - "trunk/user/802.1x/src/tests/radius_ms_attr_bounds.c"
       - "trunk/user/802.1x/src/radius_ms_attr_policy.h"
       - "trunk/user/802.1x/src/tests/radius_client_retry_timer_policy.c"
@@ -91,6 +95,17 @@ jobs:
           ASAN_OPTIONS: detect_leaks=1:abort_on_error=1
           UBSAN_OPTIONS: halt_on_error=1
         run: /tmp/8021x-radius-attr-bounds
+      - name: Compile RADIUS message finalization failure regression with GNU89 Werror and sanitizers
+        run: |
+          cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -fno-omit-frame-pointer -O1 \
+            trunk/user/802.1x/src/tests/radius_message_finish_policy.c \
+            -o /tmp/8021x-radius-message-finish
+      - name: Run RADIUS message finalization failure regression
+        env:
+          ASAN_OPTIONS: detect_leaks=1:abort_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1
+        run: /tmp/8021x-radius-message-finish
       - name: Compile Microsoft RADIUS vendor subattribute bounds regression with GNU89 Werror and sanitizers
         run: |
           cc -std=gnu89 -Wall -Wextra -Werror -fsanitize=address,undefined \

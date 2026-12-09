@@ -13,6 +13,8 @@ RADIUS_MS_POLICY = (ROOT / "radius_ms_attr_policy.h").read_text()
 RADIUS_MS_TEST = (ROOT / "tests/radius_ms_attr_bounds.c").read_text()
 RADIUS_ATTR_POLICY = (ROOT / "radius_attr_bounds_policy.h").read_text()
 RADIUS_ATTR_TEST = (ROOT / "tests/radius_attr_bounds.c").read_text()
+RADIUS_FINISH_POLICY = (ROOT / "radius_message_finish_policy.h").read_text()
+RADIUS_FINISH_TEST = (ROOT / "tests/radius_message_finish_policy.c").read_text()
 RADIUS_POLICY = (ROOT / "radius_client_packet_debug_policy.h").read_text()
 RADIUS_TEST = (ROOT / "tests/radius_client_debug_bounds.c").read_text()
 RADIUS_RETRY_POLICY = (ROOT / "radius_client_retry_timer_policy.h").read_text()
@@ -49,6 +51,25 @@ for marker in (
 ):
     assert marker in RADIUS_ATTR_POLICY
 assert "802.1x RADIUS attribute wire-length bounds: PASS" in RADIUS_ATTR_TEST
+
+FINISH = body(RADIUS, "int Radius_msg_finish(")
+assert '#include "radius_message_finish_policy.h"' in RADIUS
+assert "radius_message_finish_length_valid(" in FINISH
+assert FINISH.index("radius_message_finish_length_valid(") < FINISH.index("Radius_msg_add_attr(")
+assert "if (attr == NULL)" in FINISH
+assert FINISH.index("if (attr == NULL)") < FINISH.index("attr + 1")
+assert "return -1" in FINISH
+for marker in (
+    "used <= maximum",
+    "additional <= maximum - used",
+):
+    assert marker in RADIUS_FINISH_POLICY
+assert "802.1x RADIUS message finalization length policy: PASS" in RADIUS_FINISH_TEST
+
+SEND = body(RADIUS_CLIENT, "int Radius_client_send(")
+assert "Radius_msg_finish(msg, shared_secret, shared_secret_len) != 0" in SEND
+assert SEND.index("Radius_msg_finish(") < SEND.index("send(s, msg->buf")
+assert SEND.index("send(s, msg->buf") < SEND.index("Radius_client_list_add(")
 
 MS_ATTR = body(RADIUS, "static u8 *Radius_msg_get_ms_attr(")
 assert '#include "radius_ms_attr_policy.h"' in RADIUS
@@ -212,6 +233,8 @@ for watched in (
     "trunk/user/802.1x/src/radius.c",
     "trunk/user/802.1x/src/radius_ms_attr_policy.h",
     "trunk/user/802.1x/src/radius_attr_bounds_policy.h",
+    "trunk/user/802.1x/src/radius_message_finish_policy.h",
+    "trunk/user/802.1x/src/tests/radius_message_finish_policy.c",
     "trunk/user/802.1x/src/tests/radius_attr_bounds.c",
     "trunk/user/802.1x/src/tests/radius_ms_attr_bounds.c",
     "trunk/user/802.1x/src/eloop_timeout_policy.h",

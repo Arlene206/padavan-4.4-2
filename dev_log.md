@@ -1,3 +1,11 @@
+## 2026-12-09 — Fail closed on RADIUS message finalization errors
+
+- `Radius_msg_finish()` previously assumed that appending the Message-Authenticator attribute always succeeded. `Radius_msg_add_attr()` can fail during buffer or attribute-array allocation, leaving a NULL attribute pointer that the old code used in `attr + 1`. The old code also narrowed the packet length to the 16-bit wire field before reporting oversized packets.
+- The finalizer now validates the complete packet size, including the optional 18-byte Message-Authenticator, before appending or narrowing. It returns an error on invalid state, an oversized packet, or attribute append failure. `Radius_client_send()` now frees and drops the packet instead of sending/enqueuing an unsigned or truncated message.
+- Added a GNU89 Werror ASan/UBSan length-policy regression and production-source ordering checks. Local policy regression: PASS. Exact-head GitHub Actions and XY-C1 status are pending after commit; no physical-router L4 is claimed.
+
+---
+
 ## 2026-12-10 — Require XY-C1 build for PPPoE checker changes
 
 - `121691c8db5991f7d200eeba097d8b590bff000e` aligns the WAN teardown cleanup-only marker and adds `scripts/check_pppoe_mwan_status.py` to the firmware-checker build gate and its unit test. Editing the PPPoE-MWAN source contract now requires target MIPS validation.

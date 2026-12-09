@@ -13,6 +13,7 @@
 #include "common.h"
 #include "radius.h"
 #include "radius_attr_bounds_policy.h"
+#include "radius_message_finish_policy.h"
 #include "radius_ms_attr_policy.h"
 #include "md5.h"
 #include "rtdot1x.h"
@@ -99,25 +100,40 @@ struct radius_attr_type {
 	       RADIUS_ATTR_HEXDUMP, RADIUS_ATTR_INT32 } data_type;
 };
 
-void Radius_msg_finish(struct radius_msg *msg, u8 *secret, size_t secret_len)
+int Radius_msg_finish(struct radius_msg *msg, u8 *secret, size_t secret_len)
 {
+	struct radius_attr_hdr *attr = NULL;
+
+	if (msg == NULL || msg->hdr == NULL || msg->buf == NULL)
+		return -1;
+
+	if (!radius_message_finish_length_valid(
+		    msg->buf_used,
+		    secret ? sizeof(*attr) + MD5_MAC_LEN : 0,
+		    0xffff))
+	{
+		DBGPRINT(RT_DEBUG_ERROR,"RADIUS message exceeds the wire length limit\n");
+		return -1;
+	}
+
 	if (secret)
 	{
 		u8 auth[MD5_MAC_LEN];
-		struct radius_attr_hdr *attr;
 
 		memset(auth, 0, MD5_MAC_LEN);
 		attr = Radius_msg_add_attr(msg, RADIUS_ATTR_MESSAGE_AUTHENTICATOR, auth, MD5_MAC_LEN);
-		msg->hdr->length = htons(msg->buf_used);
-		hmac_md5(secret, secret_len, msg->buf, msg->buf_used, (u8 *) (attr + 1));
+		if (attr == NULL)
+		{
+			DBGPRINT(RT_DEBUG_ERROR,"Could not append RADIUS Message-Authenticator\n");
+			return -1;
+		}
 	}
-	else
-		msg->hdr->length = htons(msg->buf_used);
 
-	if (msg->buf_used > 0xffff)
-	{
-		DBGPRINT(RT_DEBUG_ERROR,"WARNING: too long RADIUS messages (%d)\n", msg->buf_used);
-	}
+	msg->hdr->length = htons(msg->buf_used);
+	if (secret)
+		hmac_md5(secret, secret_len, msg->buf, msg->buf_used, (u8 *) (attr + 1));
+
+	return 0;
 }
 
 static int Radius_msg_add_attr_to_array(struct radius_msg *msg, struct radius_attr_hdr *attr)

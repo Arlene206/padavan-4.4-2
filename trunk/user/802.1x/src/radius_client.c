@@ -284,7 +284,13 @@ int Radius_client_send(rtapd *rtapd, struct radius_msg *msg, RadiusType msg_type
 	shared_secret_len = rtapd->conf->auth_server->shared_secret_len;
 	s = rtapd->radius->auth_serv_sock;
 #endif
-	Radius_msg_finish(msg, shared_secret, shared_secret_len);
+	if (Radius_msg_finish(msg, shared_secret, shared_secret_len) != 0)
+	{
+		DBGPRINT(RT_DEBUG_ERROR,"Could not finalize RADIUS authentication packet\n");
+		Radius_msg_free(msg);
+		free(msg);
+		return -1;
+	}
 	name = "authentication";
 
 	res = send(s, msg->buf, msg->buf_used, 0);
