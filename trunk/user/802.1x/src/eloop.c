@@ -9,8 +9,10 @@
 #include <signal.h>
 #include <sys/select.h>
 #include <time.h>
+#include <limits.h>
 
 #include "eloop.h"
+#include "eloop_timeout_policy.h"
 
 #ifndef NSIG
 #define NSIG 128
@@ -100,6 +102,7 @@ int eloop_register_timeout(unsigned int secs, unsigned int usecs,
 			   void *eloop_data, void *user_data)
 {
 	struct eloop_timeout *timeout, *tmp, *prev;
+	int ret;
 
 	if (handler == NULL) {
 		errno = EINVAL;
@@ -111,13 +114,12 @@ int eloop_register_timeout(unsigned int secs, unsigned int usecs,
 		return -1;
 
 	gettimeofday(&timeout->time, NULL);
-	timeout->time.tv_sec += secs;
-	timeout->time.tv_usec += usecs;
-
-	while (timeout->time.tv_usec >= 1000000)
-    {
-		timeout->time.tv_sec++;
-		timeout->time.tv_usec -= 1000000;
+	ret = eloop_timeout_add(&timeout->time.tv_sec, &timeout->time.tv_usec,
+				secs, usecs, LONG_MAX);
+	if (ret != 0) {
+		free(timeout);
+		errno = ret;
+		return -1;
 	}
 	timeout->eloop_data = eloop_data;
 	timeout->user_data = user_data;

@@ -1,3 +1,11 @@
+## 2026-12-09 — Prevent 32-bit timeout deadline wrap in the 802.1x event loop
+
+- `eloop_register_timeout()` added unsigned API fields directly to signed `timeval` fields. On ILP32, usual arithmetic conversions can wrap before the microsecond carry is normalized, causing a timeout to be scheduled much earlier than requested; the final seconds field can also overflow.
+- Added checked 64-bit intermediate arithmetic, explicit `LONG_MAX` range validation and fail-before-queue behavior. GNU89 ASan/UBSan regression covers maximum unsigned microseconds, simulated 32-bit deadline boundaries, overflow and invalid input; source/workflow checks cover production wiring.
+- Parent main: `448e6e14286e19190fd33ec89d36da871ee91ea3`. Exact-SHA 802.1x sanitizer and source-contract checks are pending.
+
+---
+
 ## 2026-12-09 — Drop RADIUS requests when retransmission timer allocation fails
 
 - `Radius_client_list_add()` ignored failure from `eloop_register_timeout()` when opening the retransmission queue. It still linked the message, leaving it permanently pending with no timer to retry it. The timer callback also ignored failure to schedule its next run, leaving all remaining messages stranded.

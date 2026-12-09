@@ -11,6 +11,7 @@ RADIUS_POLICY = (ROOT / "radius_client_packet_debug_policy.h").read_text()
 RADIUS_TEST = (ROOT / "tests/radius_client_debug_bounds.c").read_text()
 RADIUS_RETRY_POLICY = (ROOT / "radius_client_retry_timer_policy.h").read_text()
 RADIUS_RETRY_TEST = (ROOT / "tests/radius_client_retry_timer_policy.c").read_text()
+TIMEOUT_POLICY = (ROOT / "eloop_timeout_policy.h").read_text()
 WORKFLOW = Path(".github/workflows/rtdot1x-eloop-safety.yml").read_text()
 
 
@@ -39,6 +40,31 @@ register_timeout = body(ELOOP, "int eloop_register_timeout(")
 assert "handler == NULL" in register_timeout
 assert "errno = EINVAL" in register_timeout
 assert register_timeout.index("handler == NULL") < register_timeout.index("malloc(")
+
+assert '#include "eloop_timeout_policy.h"' in ELOOP
+assert "#include <limits.h>" in ELOOP
+assert "eloop_timeout_add(&timeout->time.tv_sec, &timeout->time.tv_usec," in register_timeout
+assert "secs, usecs, LONG_MAX" in register_timeout
+arithmetic_call = register_timeout.index("eloop_timeout_add(")
+arithmetic_failure = register_timeout.index("if (ret != 0)", arithmetic_call)
+free_timeout = register_timeout.index("free(timeout)", arithmetic_failure)
+set_errno = register_timeout.index("errno = ret", free_timeout)
+return_failure = register_timeout.index("return -1", set_errno)
+publish_timeout = register_timeout.index("timeout->eloop_data =", return_failure)
+assert arithmetic_call < arithmetic_failure < free_timeout < set_errno < return_failure < publish_timeout
+for marker in (
+    "total_microseconds / 1000000ULL",
+    "total_seconds = (unsigned long long)add_seconds",
+    "max_seconds - *seconds",
+    "return EOVERFLOW",
+    "return EINVAL",
+    "*seconds += (long)total_seconds",
+    "*microseconds = (long)(total_microseconds % 1000000ULL)",
+):
+    assert marker in TIMEOUT_POLICY
+assert TIMEOUT_POLICY.index("if (total_seconds >") < TIMEOUT_POLICY.index("*seconds +=")
+assert TIMEOUT_POLICY.index("*seconds +=") < TIMEOUT_POLICY.index("*microseconds =")
+assert "802.1x timeout deadline arithmetic and ILP32 overflow policy: PASS" in TEST
 
 register_signal = body(ELOOP, "int eloop_register_signal(")
 assert "sig <= 0 || sig >= NSIG" in register_signal
@@ -110,6 +136,7 @@ assert paths(push_section) == paths(pr_section)
 for watched in (
     ".github/workflows/rtdot1x-eloop-safety.yml",
     "trunk/user/802.1x/src/eloop.c",
+    "trunk/user/802.1x/src/eloop_timeout_policy.h",
     "trunk/user/802.1x/src/rtdot1x.c",
     "trunk/user/802.1x/src/tests/eloop_signal_safety.c",
     "scripts/check_rtdot1x_eloop_safety.py",

@@ -6,8 +6,10 @@
 #include <sys/types.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#include <limits.h>
 
 #include "../eloop.h"
+#include "../eloop_timeout_policy.h"
 
 static volatile sig_atomic_t loop_active;
 static volatile sig_atomic_t callback_count;
@@ -196,11 +198,60 @@ test_timeout_registration_requires_handler(void)
 }
 
 
+
+static void
+test_timeout_deadline_arithmetic_is_checked(void)
+{
+	long seconds = 10;
+	long microseconds = 900000;
+
+	assert(eloop_timeout_add(&seconds, &microseconds, 1, 200000U,
+	                         LONG_MAX) == 0);
+	assert(seconds == 12 && microseconds == 100000);
+
+	seconds = 10;
+	microseconds = 900000;
+	assert(eloop_timeout_add(&seconds, &microseconds, 0, UINT_MAX,
+	                         LONG_MAX) == 0);
+	assert(seconds == 4305 && microseconds == 867295);
+
+	/* Simulate a 32-bit signed timeval even on a 64-bit host runner. */
+	seconds = 2147483645L;
+	microseconds = 900000;
+	assert(eloop_timeout_add(&seconds, &microseconds, 1, 200000U,
+	                         2147483647L) == 0);
+	assert(seconds == 2147483647L && microseconds == 100000);
+
+	seconds = 2147483646L;
+	microseconds = 900000;
+	assert(eloop_timeout_add(&seconds, &microseconds, 1, 200000U,
+	                         2147483647L) == EOVERFLOW);
+	assert(seconds == 2147483646L && microseconds == 900000);
+
+	seconds = 0;
+	microseconds = 0;
+	assert(eloop_timeout_add(&seconds, &microseconds, UINT_MAX, 1000000U,
+	                         2147483647L) == EOVERFLOW);
+	assert(seconds == 0 && microseconds == 0);
+
+	seconds = 7;
+	microseconds = 1000000;
+	assert(eloop_timeout_add(&seconds, &microseconds, 1, 0,
+	                         2147483647L) == EINVAL);
+	assert(seconds == 7 && microseconds == 1000000);
+	assert(eloop_timeout_add(NULL, &microseconds, 0, 0,
+	                         2147483647L) == EINVAL);
+
+	puts("802.1x timeout deadline arithmetic and ILP32 overflow policy: PASS");
+}
+
+
 int
 main(void)
 {
 	test_descriptor_registration_is_bounded();
 	test_timeout_registration_requires_handler();
+	test_timeout_deadline_arithmetic_is_checked();
 	test_registered_signal_must_be_catchable();
 	test_pending_signal_dispatches_only_inside_event_loop();
 	test_signal_only_registration_keeps_loop_active();

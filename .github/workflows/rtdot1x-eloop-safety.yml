@@ -4,6 +4,7 @@ on:
     paths:
       - ".github/workflows/rtdot1x-eloop-safety.yml"
       - "trunk/user/802.1x/src/eloop.c"
+      - "trunk/user/802.1x/src/eloop_timeout_policy.h"
       - "trunk/user/802.1x/src/radius_client.c"
       - "trunk/user/802.1x/src/tests/radius_client_retry_timer_policy.c"
       - "trunk/user/802.1x/src/radius_client_retry_timer_policy.h"
@@ -17,6 +18,7 @@ on:
     paths:
       - ".github/workflows/rtdot1x-eloop-safety.yml"
       - "trunk/user/802.1x/src/eloop.c"
+      - "trunk/user/802.1x/src/eloop_timeout_policy.h"
       - "trunk/user/802.1x/src/radius_client.c"
       - "trunk/user/802.1x/src/tests/radius_client_retry_timer_policy.c"
       - "trunk/user/802.1x/src/radius_client_retry_timer_policy.h"
