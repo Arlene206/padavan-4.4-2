@@ -409,6 +409,7 @@ exit "${MOCK_SLEEP_STATUS:-0}"
         )
         assert "startup rollback confirmed daemon absence" in log.read_text()
         assert len(sleeps.read_text().splitlines()) == 4
+        env["MOCK_LATE_CHILD_ON_TIMEOUT"] = "0"
 
         # UNKNOWN during readiness is distinct from a confirmed absence timeout.
         log.write_text("")
