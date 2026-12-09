@@ -1,3 +1,11 @@
+## 2026-12-09 — Initialize IPTV fallback status for fail-safe flow analysis
+
+- The XY-C1 build of source SHA `123d8021fd0e7016cd6e15abb6f1bf90733899db` emitted `-Wmaybe-uninitialized` for `fallback_wan_status` in `restart_iptv_locked()`. The value was assigned and read under matching `!is_ap_mode` guards, so the warning was a conservative control-flow diagnostic; initialize it to zero explicitly to make the safe default unambiguous and avoid leaving a genuine future read-before-write hidden in build noise.
+- This does not change the current AP-mode or router-mode control flow; the WAN fallback is still validated before it can be selected. Exact-SHA firmware compile validation pending.
+- Parent main: `3da13bab7df0377aa5bc71a59d548577024d42f8`.
+
+---
+
 ## 2026-12-09 — Do not down ports detached by a competing bridge teardown
 
 - `br_del_all_ifs()` snapshots the target bridge's ifindices, then attempts `SIOCBRDELIF`. When the ioctl returns `EINVAL`, it rechecks membership and rewrites the operation result to success if the port is no longer in this bridge. The old code then marked that port as `detached[]` and proceeded to lower the interface and/or remove its VLAN, despite not having detached it. A concurrent bridge reconfiguration could have moved that interface to another bridge; target-bridge absence did not establish ownership for post-detach mutation.

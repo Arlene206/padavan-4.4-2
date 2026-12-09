@@ -1888,7 +1888,7 @@ static int
 restart_iptv_locked(int is_ap_mode)
 {
 	int operation_status;
-	int fallback_wan_status;
+	int fallback_wan_status = 0;
 	int stop_status;
 	int start_status = 0;
 	int vlan_exists = 0;
