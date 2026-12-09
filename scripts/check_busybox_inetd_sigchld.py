@@ -9,7 +9,7 @@ TEST = (BUSYBOX / "networking/tests/inetd_sigchld_policy.c").read_text()
 KBUILD = (BUSYBOX / "networking/Kbuild.src").read_text()
 
 handler = SOURCE.split("static void reap_child(int sig UNUSED_PARAM)", 1)[1].split(
-    "static void retry_network_setup", 1
+    "\\n}", 1
 )[0]
 event_loop = SOURCE.split("for (;;) {\n\t\tint ready_fd_cnt;", 1)[1]
 
