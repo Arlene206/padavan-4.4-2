@@ -11,6 +11,8 @@ MESSAGE_POLICY = ROOT / "trunk/user/usb-modeswitch/usb_modeswitch_message_alloc_
 MAKEFILE = ROOT / "trunk/user/usb-modeswitch/Makefile"
 TEST = ROOT / "trunk/user/usb-modeswitch/tests/argument_bounds.c"
 WORKFLOW = ROOT / ".github/workflows/usb-modeswitch-argument-bounds.yml"
+DISPATCHER_SOURCE = ROOT / "trunk/user/usb-modeswitch/dispatcher.c"
+DISPATCHER_POLICY = ROOT / "trunk/user/usb-modeswitch/usb_modeswitch_dispatcher_argument_policy.h"
 
 
 def fail(message: str) -> None:
@@ -24,6 +26,8 @@ message_policy = MESSAGE_POLICY.read_text()
 makefile = MAKEFILE.read_text()
 test = TEST.read_text()
 workflow = WORKFLOW.read_text()
+dispatcher = DISPATCHER_SOURCE.read_text()
+dispatcher_policy = DISPATCHER_POLICY.read_text()
 
 if '#include "usb_modeswitch_argument_policy.h"' not in source:
     fail("production usb_modeswitch.c does not include the bounded argument helper")
@@ -195,6 +199,35 @@ if "if (Messages)" not in close_all or "free(Messages[i]);" not in close_all:
 if "strncpy(MessageContent, optarg, LINE_DIM)" in source:
     fail("MessageContent command-line copy remains unterminated at full capacity")
 
+
+if '#include "usb_modeswitch_dispatcher_argument_policy.h"' not in dispatcher:
+    fail("dispatcher does not include the safe Tcl argument serializer")
+if "usb_modeswitch_append_tcl_argument(char *buffer, size_t buffer_size," not in dispatcher_policy:
+    fail("Tcl argument hex-serialization policy helper is missing")
+if "hex_digits[byte >> 4]" not in dispatcher_policy or "hex_digits[byte & 0x0f]" not in dispatcher_policy:
+    fail("Tcl argument serializer must encode every input byte as a two-digit hex escape")
+dispatcher_normalized = re.sub(r"\\s+", " ", dispatcher)
+if "usb_modeswitch_append_tcl_argument(arglist, sizeof(arglist), &arglist_length, argv[i])" not in dispatcher_normalized:
+    fail("dispatcher argv items bypass the safe Tcl list serializer")
+if 'sprintf(arg, "{%s} ", argv[i]);' in dispatcher:
+    fail("dispatcher still interpolates raw argv bytes into Tcl brace syntax")
+if "#define ARGUMENT_LIST_CAPACITY (MAX_ARGSIZE * 4 + 1)" not in dispatcher or \
+   "char arglist[ARGUMENT_LIST_CAPACITY]" not in dispatcher:
+    fail("dispatcher argument list does not reserve worst-case hex-escaped capacity")
+if "set argv {%s}" not in dispatcher or "set argc %d" not in dispatcher or \
+   "arglist, accepted_args" not in dispatcher:
+    fail("dispatcher argc must reflect only the arguments safely serialized")
+if "argc-1" in dispatcher:
+    fail("dispatcher argc still counts arguments that may not have been accepted")
+if "if (interp == NULL)" not in dispatcher or "assert(interp != NULL" in dispatcher:
+    fail("dispatcher must handle interpreter allocation failure without an assertion abort")
+eval_call = dispatcher.index("retval = Jim_Eval(interp, code);")
+eval_error = dispatcher.index("if (retval < 0)", eval_call)
+eval_free = dispatcher.index("Jim_FreeInterp(interp);", eval_error)
+eval_failure = dispatcher.index("return EXIT_FAILURE;", eval_free)
+if not eval_call < eval_error < eval_free < eval_failure:
+    fail("dispatcher evaluation failures must free the interpreter and return nonzero")
+
 for marker in (
     "1023-byte argument", "1024-byte argument", "destination or guards",
     "1023-byte embedded configuration line",
@@ -209,6 +242,7 @@ for marker in (
     "USB modeswitch config-line allocation failure policy: PASS",
     "USB modeswitch message-buffer partial allocation cleanup policy: PASS",
     "USB modeswitch first-interface descriptor bounds policy: PASS",
+    "USB modeswitch dispatcher Tcl argv serialization policy: PASS",
 ):
     if marker not in test:
         fail(f"boundary regression is missing: {marker}")
@@ -240,6 +274,8 @@ required_paths = {
     ".github/workflows/usb-modeswitch-argument-bounds.yml",
     "trunk/user/usb-modeswitch/Makefile",
     "trunk/user/usb-modeswitch/usb_modeswitch.c",
+    "trunk/user/usb-modeswitch/dispatcher.c",
+    "trunk/user/usb-modeswitch/usb_modeswitch_dispatcher_argument_policy.h",
     "trunk/user/usb-modeswitch/usb_modeswitch_argument_policy.h",
     "trunk/user/usb-modeswitch/tests/argument_bounds.c",
     "scripts/check_usb_modeswitch_arguments.py",

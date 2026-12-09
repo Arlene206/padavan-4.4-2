@@ -5,6 +5,7 @@
 
 #include "usb_modeswitch_argument_policy.h"
 #include "usb_modeswitch_message_alloc_policy.h"
+#include "usb_modeswitch_dispatcher_argument_policy.h"
 
 #define MESSAGE_CAPACITY 1024
 
@@ -228,6 +229,62 @@ test_first_interface_altsetting_validation(void)
 }
 
 
+static int
+test_dispatcher_tcl_argument_serialization(void)
+{
+    static const char payload[] = "}; puts INJECTED; set argv {";
+    static const char hex_digits[] = "0123456789abcdef";
+    char encoded[sizeof(payload) * 4U + 8U];
+    char small[3] = { 'x', 'y', '\0' };
+    char original[sizeof(small)];
+    size_t used = 0;
+    size_t small_used = 2;
+    size_t payload_length = strlen(payload);
+    size_t i;
+    int high, low, j;
+
+    encoded[0] = '\0';
+    if (usb_modeswitch_append_tcl_argument(encoded, sizeof(encoded),
+                                           &used, payload) != 0)
+        return fail("Tcl injection payload could not be serialized");
+    if (used != payload_length * 4U + 3U || encoded[0] != '"' ||
+        encoded[used - 2U] != '"' || encoded[used - 1U] != ' ' ||
+        encoded[used] != '\0')
+        return fail("Tcl argument serialization boundaries were incorrect");
+
+    for (i = 0; i < payload_length; i++) {
+        size_t offset = 1U + i * 4U;
+
+        if (encoded[offset] != '\\' || encoded[offset + 1U] != 'x')
+            return fail("Tcl argument byte was not represented as a hex escape");
+        high = -1;
+        low = -1;
+        for (j = 0; j < 16; j++) {
+            if (hex_digits[j] == encoded[offset + 2U])
+                high = j;
+            if (hex_digits[j] == encoded[offset + 3U])
+                low = j;
+        }
+        if (high < 0 || low < 0 ||
+            (unsigned char)payload[i] != (unsigned char)((high << 4) | low))
+            return fail("Tcl argument serialization did not preserve an input byte");
+    }
+
+    memcpy(original, small, sizeof(small));
+    if (usb_modeswitch_append_tcl_argument(small, sizeof(small),
+                                           &small_used, "z") == 0 ||
+        small_used != 2U || memcmp(small, original, sizeof(small)) != 0)
+        return fail("Tcl argument capacity failure modified the existing list");
+
+    if (usb_modeswitch_append_tcl_argument(NULL, 1U, &used, "x") == 0 ||
+        usb_modeswitch_append_tcl_argument(encoded, sizeof(encoded), NULL, "x") == 0 ||
+        usb_modeswitch_append_tcl_argument(encoded, sizeof(encoded), &used, NULL) == 0)
+        return fail("invalid Tcl argument serialization inputs were accepted");
+
+    return 0;
+}
+
+
 int
 main(void)
 {
@@ -439,6 +496,9 @@ main(void)
             return fail("undersized or NULL product-list destination was accepted");
     }
 
+    if (test_dispatcher_tcl_argument_serialization() != 0)
+        return 1;
+    puts("USB modeswitch dispatcher Tcl argv serialization policy: PASS");
     puts("USB modeswitch message and embedded/file-config bounds regression: PASS");
     puts("USB modeswitch 16-bit USB ID and product-list formatting policy: PASS");
     puts("USB modeswitch config-line allocation failure policy: PASS");

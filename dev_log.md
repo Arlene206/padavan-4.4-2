@@ -1,3 +1,11 @@
+## 2026-12-09 — Prevent Tcl command injection through USB modeswitch dispatcher arguments
+
+- `dispatcher.c` previously interpolated raw `argv` values into Tcl brace syntax (`{%s}`) before passing the generated script to `Jim_Eval`. A value containing a closing brace and Tcl commands could terminate the outer `set argv` list and execute as script text; a local Tcl reproduction confirmed command execution.
+- Added a bounded list-element serializer that represents every non-NUL argument byte as a two-digit `\\xHH` escape inside a quoted Tcl-list element. The dispatcher now uses the serializer, reserves worst-case encoded-list capacity, rejects over-limit input instead of silently dropping it, and reports the count of accepted arguments accurately.
+- Interpreter allocation and evaluation failures now return nonzero after appropriate cleanup. Added GNU89/ASan/UBSan policy tests for hostile metacharacters, exact byte round-trip, and non-mutating capacity rejection; extended the static source/CI path contract. No local firmware toolchain is available; exact-head Actions and XY-C1 validation remain to be checked.
+
+---
+
 ## 2026-12-09 16:24 CST (UTC+8) — Adjust DDNSTO PID-reuse fixture for the extra executable read
 
 - Exact DDNSTO Actions run #48259889440 on `60d7d13e31eedf2a1fa4c4a308bf2f72b749b340` failed in the pre-existing PID-reuse-during-exe-lookup case before reaching the new exec-transition regression. The generation-change injection still ran at executable lookup 2 and the code failed closed, but the test expected a total of 2 lookups; the new post-UID executable re-read correctly performs a third lookup before the final starttime mismatch rejects the PID.

@@ -27,10 +27,11 @@
  *
  * $Id$
  */
-#include <assert.h>
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
+
+#include "usb_modeswitch_dispatcher_argument_policy.h"
 
 #include <jim.h>
 
@@ -38,38 +39,57 @@
 #include "dispatcher.h"
 
 #define MAX_ARGSIZE 1024
+#define ARGUMENT_LIST_CAPACITY (MAX_ARGSIZE * 4 + 1)
 
 int main(int argc, char **argv)
 {
-	int i, script_size, retval;
-	char arg[MAX_ARGSIZE];
-	char arglist[MAX_ARGSIZE]; 
+	int i, script_size, retval, accepted_args, header_length;
+	size_t arglist_length, plain_list_length, argument_length;
+	char arglist[ARGUMENT_LIST_CAPACITY];
 
 	Jim_Interp *interp;
 
-	interp = NULL;
 	arglist[0] = '\0';
+	arglist_length = 0;
+	plain_list_length = 0;
+	accepted_args = 0;
 
-	for (i=1; i<argc; i++) {
-		if (strlen(argv[i]) > MAX_ARGSIZE-4) {
-			printf("Argument #%d extends maximum size, skip it\n", i);
-			continue;
+	for (i = 1; i < argc; i++) {
+		argument_length = strlen(argv[i]);
+		if (argument_length > MAX_ARGSIZE - 4U) {
+			fprintf(stderr, "Argument #%d exceeds maximum size; refusing partial dispatch\\n", i);
+			return EXIT_FAILURE;
 		}
-		if ( (strlen(arglist) + strlen(argv[i])) > MAX_ARGSIZE-4) {
-			printf("Argument #%d would extend maximum list size, skip it\n", i);
-			continue;
+		if (plain_list_length > (MAX_ARGSIZE - 4U) - argument_length) {
+			fprintf(stderr, "Argument #%d exceeds maximum argument-list size; refusing partial dispatch\\n", i);
+			return EXIT_FAILURE;
 		}
-		sprintf(arg,"{%s} ",argv[i]);
-		strncat(arglist,arg,MAX_ARGSIZE-1);
+		if (usb_modeswitch_append_tcl_argument(arglist, sizeof(arglist),
+						       &arglist_length, argv[i]) != 0) {
+			fprintf(stderr, "Argument #%d cannot be serialized safely\\n", i);
+			return EXIT_FAILURE;
+		}
+		plain_list_length += argument_length + 3U;
+		accepted_args++;
 	}
+
 	script_size = sizeof(RAWSCRIPT);
 	char code[script_size + sizeof(arglist) + 28];
-	sprintf(code, "set argv {%s}\nset argc %d\n", arglist, argc-1);
-	strncat(code, RAWSCRIPT, script_size);
+	header_length = snprintf(code, sizeof(code),
+			 "set argv {%s}\\nset argc %d\\n", arglist, accepted_args);
+	if (header_length < 0 || (size_t)header_length >= sizeof(code) ||
+	    (size_t)script_size > sizeof(code) - (size_t)header_length) {
+		fprintf(stderr, "Could not construct dispatcher script safely\\n");
+		return EXIT_FAILURE;
+	}
+	memcpy(code + header_length, RAWSCRIPT, (size_t)script_size);
 
 	/* Create Jim instance */
 	interp = Jim_CreateInterp();
-	assert(interp != NULL && "Could not create interpreter!");
+	if (interp == NULL) {
+		fprintf(stderr, "Could not create interpreter\\n");
+		return EXIT_FAILURE;
+	}
 
 	/* Register base commands, actually implementing Tcl */
 	Jim_RegisterCoreCommands(interp);
@@ -79,10 +99,13 @@ int main(int argc, char **argv)
 
 	/* Evaluate the script that's now in "code" */
 	retval = Jim_Eval(interp, code);
-	if (retval < 0)
-		printf("Evaluation returned error %d\n", retval);
+	if (retval < 0) {
+		fprintf(stderr, "Evaluation returned error %d\\n", retval);
+		Jim_FreeInterp(interp);
+		return EXIT_FAILURE;
+	}
 
 	/* Free the interpreter */
 	Jim_FreeInterp(interp);
-	return (EXIT_SUCCESS);
+	return EXIT_SUCCESS;
 }
