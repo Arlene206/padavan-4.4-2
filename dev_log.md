@@ -1,3 +1,11 @@
+## 2026-12-09 — Drop RADIUS requests when retransmission timer allocation fails
+
+- `Radius_client_list_add()` ignored failure from `eloop_register_timeout()` when opening the retransmission queue. It still linked the message, leaving it permanently pending with no timer to retry it. The timer callback also ignored failure to schedule its next run, leaving all remaining messages stranded.
+- First-schedule failure now frees only the new request before it enters the list. A later reschedule failure flushes the existing pending queue, preventing stale unretriable packets and memory retention. A small GNU89/ASan/UBSan policy regression covers both failure classes, with production-order and workflow contracts.
+- Parent main: `1135d6b0b4b17d32bfdc9b497d7c4fc3e757c77d`. Exact-SHA 802.1x sanitizer and source-contract results are pending.
+
+---
+
 ## 2026-12-09 — Include 802.1x daemon sources in XY-C1 firmware validation triggers
 
 - The XY-C1 firmware workflow watches numerous userland packages but omitted the complete `trunk/user/802.1x/` directory. Changes to the Ralink 802.1X daemon—including the event-loop and RADIUS receive fixes—could therefore merge without scheduling a firmware cross-build.

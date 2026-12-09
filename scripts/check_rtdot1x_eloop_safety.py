@@ -9,6 +9,8 @@ TEST = (ROOT / "tests/eloop_signal_safety.c").read_text()
 RADIUS_CLIENT = (ROOT / "radius_client.c").read_text()
 RADIUS_POLICY = (ROOT / "radius_client_packet_debug_policy.h").read_text()
 RADIUS_TEST = (ROOT / "tests/radius_client_debug_bounds.c").read_text()
+RADIUS_RETRY_POLICY = (ROOT / "radius_client_retry_timer_policy.h").read_text()
+RADIUS_RETRY_TEST = (ROOT / "tests/radius_client_retry_timer_policy.c").read_text()
 WORKFLOW = Path(".github/workflows/rtdot1x-eloop-safety.yml").read_text()
 
 
@@ -124,4 +126,17 @@ if "debug_len = radius_client_packet_debug_length(len, len_80211hdr);" not in RA
     raise AssertionError("RADIUS debug dump must not inspect or print bytes outside a non-empty datagram")
 assert "802.1x RADIUS UDP debug prefix bounds regression: PASS" in RADIUS_TEST
 print("PASS: 802.1x deferred signal dispatch and select descriptor contract")
+if "schedule_status == 0" not in RADIUS_RETRY_POLICY or \
+   "pending_queue ? RADIUS_CLIENT_RETRY_SCHEDULE_FLUSH_PENDING" not in RADIUS_RETRY_POLICY:
+    raise AssertionError("RADIUS retry schedule failures must distinguish new and pending queue ownership")
+list_add = body(RADIUS_CLIENT, "static void Radius_client_list_add(")
+assert "RADIUS_CLIENT_RETRY_SCHEDULE_DROP_NEW" in list_add
+assert list_add.index("eloop_register_timeout(") < list_add.index("Radius_client_msg_free(entry)")
+assert list_add.index("Radius_client_msg_free(entry)") < list_add.index("rtapd->radius->msgs = entry")
+timer_callback = body(RADIUS_CLIENT, "static void Radius_client_timer(")
+assert "RADIUS_CLIENT_RETRY_SCHEDULE_FLUSH_PENDING" in timer_callback
+assert timer_callback.index("eloop_register_timeout(first - now") < timer_callback.index("Radius_client_flush(rtapd)")
+assert timer_callback.index("Radius_client_flush(rtapd)") < timer_callback.index("return;")
+assert "802.1x RADIUS retry timer allocation-failure policy: PASS" in RADIUS_RETRY_TEST
 print("PASS: 802.1x RADIUS UDP debug prefix bounds contract")
+print("PASS: 802.1x RADIUS retry timer failure cleanup contract")

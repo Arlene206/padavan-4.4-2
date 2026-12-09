@@ -13,6 +13,7 @@
 #include "radius.h"
 #include "radius_client.h"
 #include "eloop.h"
+#include "radius_client_retry_timer_policy.h"
 #include "radius_client_packet_debug_policy.h"
 
 /* Defaults for RADIUS retransmit values (exponential backoff) */
@@ -152,7 +153,16 @@ static void Radius_client_timer(void *eloop_ctx, void *timeout_ctx)
 	{
 		if (first < now)
 			first = now;
-		eloop_register_timeout(first - now, 0, Radius_client_timer, rtapd, NULL);
+		if (radius_client_retry_schedule_action(
+			eloop_register_timeout(first - now, 0,
+				Radius_client_timer, rtapd, NULL), 1) ==
+		    RADIUS_CLIENT_RETRY_SCHEDULE_FLUSH_PENDING)
+		{
+			DBGPRINT(RT_DEBUG_ERROR,
+				"Could not reschedule RADIUS retransmission timer; dropping pending requests\\n");
+			Radius_client_flush(rtapd);
+			return;
+		}
 	}
 #ifdef MULTIPLE_RADIUS
 	for (i = 0; i < rtapd->conf->SsidNum; i++)
@@ -222,8 +232,17 @@ static void Radius_client_list_add(rtapd *rtapd, struct radius_msg *msg,
 	entry->next_wait = RADIUS_CLIENT_FIRST_WAIT * 2;
 
 	if (!rtapd->radius->msgs)
-	{		
-		eloop_register_timeout(RADIUS_CLIENT_FIRST_WAIT, 0, Radius_client_timer, rtapd, NULL);
+	{
+		if (radius_client_retry_schedule_action(
+			eloop_register_timeout(RADIUS_CLIENT_FIRST_WAIT, 0,
+				Radius_client_timer, rtapd, NULL), 0) ==
+		    RADIUS_CLIENT_RETRY_SCHEDULE_DROP_NEW)
+		{
+			DBGPRINT(RT_DEBUG_ERROR,
+				"Could not schedule RADIUS retransmission timer; dropping new request\\n");
+			Radius_client_msg_free(entry);
+			return;
+		}
 	}
 
 	entry->next = rtapd->radius->msgs;
