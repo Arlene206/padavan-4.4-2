@@ -29,6 +29,7 @@ static char const RCSID[] =
 #include "event.h"
 #include "hash.h"
 #include "event_signal_flag_policy.h"
+#include "rp_l2tp_waitpid_policy.h"
 
 /* Kludge for figuring out NSIG */
 #ifdef NSIG
@@ -145,7 +146,7 @@ child_handler(int sig)
     struct ChildEntry *ce;
     struct ChildEntry candidate;
 
-    while ((pid = waitpid(-1, &status, WNOHANG)) > 0) {
+    while ((pid = rp_l2tp_waitpid_retry(-1, &status, WNOHANG, waitpid)) > 0) {
 	candidate.pid = (pid_t) pid;
 	ce = hash_find(&child_process_table, &candidate);
 	if (ce) {
