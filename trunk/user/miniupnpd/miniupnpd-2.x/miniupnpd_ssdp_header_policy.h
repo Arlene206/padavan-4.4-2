@@ -161,4 +161,11 @@ miniupnpd_ssdp_header_value_is_visible(const char *value, size_t length)
 	return 1;
 }
 
+/* M-SEARCH has no message body after the terminating empty line. */
+static inline int
+miniupnpd_ssdp_msearch_body_is_empty(size_t remaining)
+{
+	return remaining == 0;
+}
+
 #endif /* MINIUPNPD_SSDP_HEADER_POLICY_H */

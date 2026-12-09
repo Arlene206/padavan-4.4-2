@@ -928,6 +928,14 @@ ProcessSSDPData(int s, const char *bufr, int n,
 				line_start = line_end + 2;
 				continue;
 			}
+#ifdef UPNP_STRICT
+			if (line_end == line_start &&
+			    !miniupnpd_ssdp_msearch_body_is_empty(
+				    (size_t)(packet_end - (line_end + 2)))) {
+				syslog(LOG_INFO, "ignoring SSDP M-SEARCH body data");
+				return;
+			}
+#endif
 			if (line_end == line_start) {
 				headers_complete = 1;
 				break;

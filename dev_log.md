@@ -1,3 +1,11 @@
+## 2026-12-09 — Reject trailing body bytes in strict M-SEARCH datagrams
+
+- UPnP M-SEARCH requests have no message body. Strict parsing previously stopped at the terminating empty line and ignored any remaining bytes in the datagram, so malformed body data was silently accepted. It now rejects non-empty bytes after the CRLF terminator before marking the header block complete.
+- Added GNU89 tests for empty and non-empty trailing spans; the production source checker requires the bound to be calculated from the received packet end and checked before response selection.
+- Parent main: `f1233adf09458c4afcc532abd722e0fa96add549`. Exact-SHA Actions pending.
+
+---
+
 ## 2026-12-09 — Require a visible HOST value in strict SSDP searches
 
 - The strict M-SEARCH parser required MAN/MX/ST but still ignored the mandatory HOST field. It now accepts exactly one HOST header and rejects an empty or non-visible value; ASCII control bytes, embedded NUL and non-ASCII octets are rejected after optional surrounding SP/HTAB. This does not assume multicast-only addressing, so unicast HOST names remain possible.

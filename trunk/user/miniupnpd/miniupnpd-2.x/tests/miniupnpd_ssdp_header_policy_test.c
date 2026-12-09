@@ -218,6 +218,15 @@ test_required_host_value(void)
 	assert(miniupnpd_ssdp_header_value_is_visible(NULL, 0) == 0);
 }
 
+static void
+test_msearch_body_must_be_empty(void)
+{
+	assert(miniupnpd_ssdp_msearch_body_is_empty(0) == 1);
+	assert(miniupnpd_ssdp_msearch_body_is_empty(1) == 0);
+	assert(miniupnpd_ssdp_msearch_body_is_empty(2) == 0);
+	assert(miniupnpd_ssdp_msearch_body_is_empty(65535U) == 0);
+}
+
 int
 main(void)
 {
@@ -229,6 +238,7 @@ main(void)
 	test_strict_search_request_line();
 	test_required_header_seen_once();
 	test_required_host_value();
+	test_msearch_body_must_be_empty();
 	test_mx_value_policy();
 	test_crlf_line_framing();
 	test_int_maximum_is_accepted();
