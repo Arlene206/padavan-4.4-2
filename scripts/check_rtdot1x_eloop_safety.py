@@ -356,6 +356,10 @@ assert "sleep(" not in CHANGE_SERVER
 assert "while (connect(" not in CHANGE_SERVER
 assert "if (connect(" in CHANGE_SERVER
 assert CHANGE_SERVER.index("connect(") < CHANGE_SERVER.index("Radius_client_flush(")
+assert "radius_client_retry_schedule_action(" in CHANGE_SERVER
+assert "RADIUS_CLIENT_RETRY_SCHEDULE_FLUSH_PENDING" in CHANGE_SERVER
+assert "Could not reschedule RADIUS timer after server change" in CHANGE_SERVER
+
 assert "connect_result == 0" in RADIUS_SWITCH_POLICY
 assert "radius_client_server_after_connect(&backup, &primary, -1) == &backup" in RADIUS_SWITCH_TEST
 FAILOVER_TIMER = body(RADIUS_CLIENT, "static void Radius_client_timer(")

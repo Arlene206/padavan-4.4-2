@@ -514,8 +514,15 @@ Radius_change_server(rtapd *rtapd, struct hostapd_radius_server *nserv,
 		if (rtapd->radius->msgs)
 		{
 			eloop_cancel_timeout(Radius_client_timer, rtapd, NULL);
-			eloop_register_timeout(RADIUS_CLIENT_FIRST_WAIT, 0,
-					       Radius_client_timer, rtapd, NULL);
+			if (radius_client_retry_schedule_action(
+				eloop_register_timeout(RADIUS_CLIENT_FIRST_WAIT, 0,
+					Radius_client_timer, rtapd, NULL), 1) ==
+			    RADIUS_CLIENT_RETRY_SCHEDULE_FLUSH_PENDING)
+			{
+				DBGPRINT(RT_DEBUG_ERROR,
+					"Could not reschedule RADIUS timer after server change; dropping pending requests\\n");
+				Radius_client_flush(rtapd);
+			}
 		}
 	}
 

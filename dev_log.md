@@ -1,3 +1,11 @@
+## 2026-12-09 — Drop RADIUS queue when failover timer re-arm fails
+
+- The same-server-secret branch in `Radius_change_server()` cancelled the current retransmission timer and then ignored `eloop_register_timeout()` failure. If timer allocation failed, requests remained linked in memory but had no scheduled retry, so the failover had silently stranded the entire pending RADIUS queue.
+- Re-arming now uses the existing `radius_client_retry_schedule_action()` policy. On failure with queued work it logs the error and calls `Radius_client_flush()`, releasing all pending messages instead of leaving an unserviceable queue. The retry policy's regression already covers the pending-queue failure action; the production source checker now asserts that the server-switch path consumes it.
+- Exact-head Actions for this source change pending; no router L4 is claimed.
+
+---
+
 ## 2026-12-09 — Anchor failover source check to the actual function definition
 
 - The 360655 source-check rerun failed because the first escaped-newline lookup fix used `rindex("Radius_change_server(")`, which selected the last call site inside the retry timer, not the function definition. The policy tests still passed; only the source locator was wrong.
