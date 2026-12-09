@@ -505,8 +505,8 @@ fi
 unset TEST_REUSE_DURING_EXE_LOOKUP_CALL
 [ "$reuse_during_lookup_status" -ne 0 ] ||
 	fail "PID replacement during executable lookup was accepted for signalling"
-[ "$(cat "$TEST_REUSE_EXE_LOOKUPS_FILE")" = 2 ] ||
-	fail "PID-reuse injection did not run during signal-snapshot revalidation"
+[ "$(cat "$TEST_REUSE_EXE_LOOKUPS_FILE")" = 3 ] ||
+	fail "PID-reuse injection did not run during signal-snapshot revalidation (including the post-UID executable recheck)"
 [ "$(cat "$TEST_PROC_START_TIME_FILE.12345")" = 200 ] ||
 	fail "replacement process generation was not installed"
 [ ! -s "$TEST_LOG" ] ||

@@ -1,3 +1,11 @@
+## 2026-12-09 16:24 CST (UTC+8) — Adjust DDNSTO PID-reuse fixture for the extra executable read
+
+- Exact DDNSTO Actions run #48259889440 on `60d7d13e31eedf2a1fa4c4a308bf2f72b749b340` failed in the pre-existing PID-reuse-during-exe-lookup case before reaching the new exec-transition regression. The generation-change injection still ran at executable lookup 2 and the code failed closed, but the test expected a total of 2 lookups; the new post-UID executable re-read correctly performs a third lookup before the final starttime mismatch rejects the PID.
+- Updated the fixture's total lookup expectation to 3 and clarified its failure message. No production code or signal policy changed. The new stable-PID/starttime/UID executable-inode switch case remains unverified until this upstream fixture proceeds.
+- AliDDNS exact-head run #48259733426 and HTTPD #48259733445 completed PASS on parent #8ab; its XY-C1 validation is checked separately. No local checkout/toolchain; hardware L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-09 16:18 CST (UTC+8) — Recheck DDNSTO executable inode after UID metadata
 
 - AliDDNS follow-ups #96, #e01, #2ca and #8ab corrected AWK `/proc/<pid>/stat` path parsing, aligned the group identity state, removed the redundant numeric-PGID list and fixed the nested-worker readiness-marker checker quoting. Exact-head AliDDNS run #48259733426 and HTTPD run #48259733445 were still in progress at this checkpoint.

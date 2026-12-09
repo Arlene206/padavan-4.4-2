@@ -23,12 +23,13 @@ Recover once, then continue the same authorized engineering task across conversa
 
 ## Active task
 
-### Verify AliDDNS process-group generation fix and DDNSTO exec identity recheck
+### Re-run DDNSTO executable identity validation
 
-- AliDDNS commits `96ff8dfc76eecc444e6d9450ec5d76adf32f5057`, `e01a04652c6401129b601112b880201afafc983d`, `2ca3c9b1f4682c9284bdf590d613441be7439a0e` and `8abfdb3bc33c83bf169a9c1bc88b01257a4e3f4c` fixed the AWK PID basename order, aligned the original group identity variable contract, removed the redundant raw PGID list and repaired the readiness-marker source-check quoting. Exact #8ab AliDDNS run #48259733426 and HTTPD #48259733445 were pending; confirm both real nested-worker stop and synthetic recycled-PGID tests.
-- This slice hardens DDNSTO full pidof revalidation against `execve()` transitions: read `/proc/PID/exe` again after UID revalidation and before final starttime publication, requiring the inode to match both the first read and the installed daemon. Its regression leaves PID/starttime/UID stable while switching the executable inode during that window; no signal may be sent.
-- Base main: `8abfdb3bc33c83bf169a9c1bc88b01257a4e3f4c`. Exact-head DDNSTO/Process/XY-C1 Actions pending. No local checkout/toolchain; no L3/L4 claim.
-- First next action: inspect exact-head DDNSTO lifecycle and umbrella Actions; then reconcile AliDDNS #48259733426 and its XY-C1 run. Do not claim that a shell recheck makes procfs-to-kill atomic.
+- DDNSTO commit `60d7d13e31eedf2a1fa4c4a308bf2f72b749b340` added a second `/proc/PID/exe` inode read after UID revalidation because `execve()` does not change PID starttime. The deterministic new test keeps PID, starttime and UID stable while changing the executable inode, and requires fail-closed/no signal.
+- Exact DDNSTO run #48259889440 failed earlier in an existing PID-reuse-during-executable-lookup test. Its injection still ran at lookup 2 and the production code rejected the changed starttime; the expected total count was stale because the new post-UID read adds lookup 3. Follow-up changes only the expected counter from 2 to 3 and makes the diagnostic explicit. New exec-transition test not yet reached.
+- AliDDNS procfs member-snapshot correction and subsequent source/test checker fixes passed exact-head run #48259733426; HTTPD #48259733445 also passed on the same parent. Confirm XY-C1 status separately. DDNSTO source/test rerun is pending.
+- Base main: `60d7d13e31eedf2a1fa4c4a308bf2f72b749b340`. Local checkout/toolchain unavailable; no L3/L4 claim.
+- First next action: inspect the exact-head DDNSTO workflow. Verify both the existing PID-reuse test and new executable-inode switch regression pass, then check Process and XY-C1 runs.
 
 ## Verification boundary
 
