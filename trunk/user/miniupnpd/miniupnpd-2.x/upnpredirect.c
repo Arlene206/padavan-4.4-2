@@ -321,7 +321,7 @@ reload_from_lease_file()
 	char * rhost;
 	unsigned int leaseduration;
 	unsigned int timestamp;
-	time_t current_time;
+	unsigned int current_time;
 	char line[128];
 	int r;
 	int saved_errno;
@@ -332,10 +332,10 @@ reload_from_lease_file()
 		syslog(LOG_DEBUG, "could not open lease file: %s", lease_file);
 		return -1;
 	}
-	current_time = time(NULL);
-	if (!miniupnpd_text_time_value_is_valid(current_time)) {
+	errno = 0;
+	if (miniupnpd_lease_time_to_uint(time(NULL), &current_time) != 0) {
 		saved_errno = errno ? errno : EIO;
-		syslog(LOG_ERR, "could not read system time before lease replay: %s",
+		syslog(LOG_ERR, "could not read a valid system time before lease replay: %s",
 		       strerror(saved_errno));
 		(void)fclose(fd);
 		errno = saved_errno;
@@ -875,7 +875,7 @@ get_upnp_rules_state_list(int max_rules_number_target)
 	struct rule_state * * p;
 	int i = 0;
 	int allocation_failed = 0;
-	time_t current_time;
+	unsigned int current_time;
 	int saved_errno;
 
 	/*ifname[0] = '\0';*/
@@ -886,10 +886,9 @@ get_upnp_rules_state_list(int max_rules_number_target)
 		return 0;
 	}
 	errno = 0;
-	current_time = time(NULL);
-	if (!miniupnpd_lease_time_is_valid(current_time)) {
+	if (miniupnpd_lease_time_to_uint(time(NULL), &current_time) != 0) {
 		saved_errno = errno ? errno : EIO;
-		syslog(LOG_ERR, "could not read system time; skipping UPnP rule cleanup: %s",
+		syslog(LOG_ERR, "could not read a valid system time; skipping UPnP rule cleanup: %s",
 		       strerror(saved_errno));
 		free(tmp);
 		nextruletoclean_timestamp = 0;

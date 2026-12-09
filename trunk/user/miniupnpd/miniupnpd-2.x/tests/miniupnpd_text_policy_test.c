@@ -137,11 +137,34 @@ test_bounded_lease_line_reader(void)
 }
 
 static void
-test_time_error_sentinel_is_rejected(void)
+test_lease_time_to_uint_policy(void)
 {
-	assert(miniupnpd_text_time_value_is_valid((time_t)0) == 1);
-	assert(miniupnpd_text_time_value_is_valid((time_t)1) == 1);
-	assert(miniupnpd_text_time_value_is_valid((time_t)-1) == 0);
+	unsigned int seconds = 77U;
+
+	assert(miniupnpd_lease_time_to_uint((time_t)0, &seconds) == 0);
+	assert(seconds == 0U);
+	assert(miniupnpd_lease_time_to_uint((time_t)1, &seconds) == 0);
+	assert(seconds == 1U);
+
+	errno = 0;
+	assert(miniupnpd_lease_time_to_uint((time_t)-1, &seconds) == -1);
+	assert(errno == EIO);
+	errno = EBUSY;
+	assert(miniupnpd_lease_time_to_uint((time_t)-1, &seconds) == -1);
+	assert(errno == EBUSY);
+	errno = 0;
+	assert(miniupnpd_lease_time_to_uint((time_t)-2, &seconds) == -1);
+	assert(errno == ERANGE);
+	errno = 0;
+	assert(miniupnpd_lease_time_to_uint((time_t)0, NULL) == -1);
+	assert(errno == EINVAL);
+
+	if (sizeof(time_t) > sizeof(unsigned int)) {
+		time_t beyond_uint = (time_t)((unsigned long long)UINT_MAX + 1ULL);
+		errno = 0;
+		assert(miniupnpd_lease_time_to_uint(beyond_uint, &seconds) == -1);
+		assert(errno == ERANGE);
+	}
 }
 
 static void
@@ -247,7 +270,7 @@ main(void)
 	test_missing_terminator_and_invalid_offsets_are_rejected();
 	test_bounded_lease_line_reader();
 	test_lease_numeric_fields_are_strict_and_bounded();
-	test_time_error_sentinel_is_rejected();
+	test_lease_time_to_uint_policy();
 	test_lease_expiry_time_policy();
 	test_lease_remaining_time_policy();
 	puts("PASS: MiniUPnP bounded text trimming and ctype input policy");

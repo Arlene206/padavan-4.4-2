@@ -5,10 +5,28 @@
 #include <limits.h>
 #include <time.h>
 
+/* Lease expiry fields are unsigned 32-bit epoch seconds in all backends. */
 static inline int
-miniupnpd_lease_time_is_valid(time_t value)
+miniupnpd_lease_time_to_uint(time_t value, unsigned int *seconds)
 {
-	return value != (time_t)-1;
+	unsigned long long wide_value;
+
+	if (seconds == NULL) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (value == (time_t)-1) {
+		if (errno == 0)
+			errno = EIO;
+		return -1;
+	}
+	wide_value = (unsigned long long)value;
+	if (wide_value > (unsigned long long)UINT_MAX) {
+		errno = ERANGE;
+		return -1;
+	}
+	*seconds = (unsigned int)wide_value;
+	return 0;
 }
 
 /* Convert a lease duration to the unsigned 32-bit backend expiry format. */
@@ -16,7 +34,7 @@ static inline int
 miniupnpd_lease_expiry_from_time(time_t now, unsigned int duration,
                                  unsigned int *expiry)
 {
-	unsigned long long now_value;
+	unsigned int now_seconds;
 
 	if (expiry == NULL) {
 		errno = EINVAL;
@@ -26,19 +44,13 @@ miniupnpd_lease_expiry_from_time(time_t now, unsigned int duration,
 		*expiry = 0;
 		return 0;
 	}
-	if (!miniupnpd_lease_time_is_valid(now)) {
-		if (errno == 0)
-			errno = EIO;
+	if (miniupnpd_lease_time_to_uint(now, &now_seconds) != 0)
 		return -1;
-	}
-	now_value = (unsigned long long)now;
-	if (now_value > (unsigned long long)UINT_MAX ||
-	    (unsigned long long)duration >
-	    (unsigned long long)UINT_MAX - now_value) {
+	if (duration > UINT_MAX - now_seconds) {
 		errno = ERANGE;
 		return -1;
 	}
-	*expiry = (unsigned int)(now_value + duration);
+	*expiry = now_seconds + duration;
 	return 0;
 }
 
@@ -47,7 +59,7 @@ static inline int
 miniupnpd_lease_remaining_from_time(time_t now, unsigned int expiry,
                                     unsigned int *remaining)
 {
-	unsigned long long now_value;
+	unsigned int now_seconds;
 
 	if (remaining == NULL) {
 		errno = EINVAL;
@@ -57,18 +69,9 @@ miniupnpd_lease_remaining_from_time(time_t now, unsigned int expiry,
 		*remaining = 0;
 		return 0;
 	}
-	if (!miniupnpd_lease_time_is_valid(now)) {
-		if (errno == 0)
-			errno = EIO;
+	if (miniupnpd_lease_time_to_uint(now, &now_seconds) != 0)
 		return -1;
-	}
-	now_value = (unsigned long long)now;
-	if (now_value > (unsigned long long)UINT_MAX) {
-		errno = ERANGE;
-		return -1;
-	}
-	*remaining = expiry > (unsigned int)now_value
-	             ? expiry - (unsigned int)now_value : 0;
+	*remaining = expiry > now_seconds ? expiry - now_seconds : 0;
 	return 0;
 }
 

@@ -6,7 +6,6 @@
 #include <limits.h>
 #include <stddef.h>
 #include <stdio.h>
-#include <time.h>
 
 /* ctype arguments must be EOF or representable as unsigned char. */
 static inline int
@@ -144,16 +143,6 @@ miniupnpd_text_parse_positive_uint_field(const char *text, size_t length,
 		return -1;
 	*value = parsed;
 	return 0;
-}
-
-/*
- * time() returns (time_t)-1 when the wall clock cannot be read. Lease replay
- * must not treat that sentinel as a valid epoch and expire every stored rule.
- */
-static inline int
-miniupnpd_text_time_value_is_valid(time_t value)
-{
-	return value != (time_t)-1;
 }
 
 #endif /* MINIUPNPD_TEXT_POLICY_H */

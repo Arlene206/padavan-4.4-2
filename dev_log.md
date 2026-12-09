@@ -1,3 +1,11 @@
+## 2026-12-09 — Validate the full lease clock domain before expiry comparisons
+
+- The shared lease policy initially rejected only `time_t == -1` and checked the uint32 range when adding or querying durations. The two destructive/read paths (persisted lease replay and active rule cleanup) also cast the raw `time_t` directly; a negative pre-epoch value other than `-1` could still become a huge unsigned value. Added one `time_t`-to-uint32 conversion policy and applied it before replay unlinks the file or rule cleanup enumerates/deletes entries. Negative and out-of-range clock values now fail closed with EIO/ERANGE.
+- Removed the duplicate bool-only time predicate and replaced its regression with boundary tests for zero, positive values, `(time_t)-1`, other negative values, values beyond UINT_MAX where representable, and NULL output. Lease expiry/remaining helpers now share the checked conversion.
+- Parent main: `5e8c2a9ef0535ceea9bfd83d11495cd7f159227c`. Exact-SHA Actions validation pending.
+
+---
+
 ## 2026-12-09 — Remove obsolete lease-query clock locals
 
 - After moving mapping-info clock handling into the checked lease-time wrapper, both public query functions retained unused `time_t current_time` declarations. Removed those declarations so firmware builds remain warning-clean; the source contract now verifies the wrappers own the only clock reads.

@@ -35,7 +35,7 @@ assert "miniupnpd_lease_expiry_from_time(" in expiry_wrapper
 assert "miniupnpd_lease_remaining_from_time(" in remaining_wrapper
 assert expiry_wrapper.index("errno = 0;") < expiry_wrapper.index("current_time = time(NULL);")
 assert remaining_wrapper.index("errno = 0;") < remaining_wrapper.index("current_time = time(NULL);")
-assert "miniupnpd_lease_time_is_valid" in LEASE_TIME_POLICY
+assert "miniupnpd_lease_time_to_uint" in LEASE_TIME_POLICY
 assert "now_value > (unsigned long long)UINT_MAX" in LEASE_TIME_POLICY
 redirect_create = function_body(REDIRECT, "upnp_redirect(const char * rhost")
 assert redirect_create.count("miniupnpd_set_lease_expiry(leaseduration, &timestamp)") == 2
@@ -46,18 +46,14 @@ assert "miniupnpd_get_lease_remaining(timestamp, leaseduration)" in indexed_info
 assert "time_t current_time;" not in specific_info
 assert "time_t current_time;" not in indexed_info
 rule_cleanup = function_body(REDIRECT, "get_upnp_rules_state_list(int max_rules_number_target)")
-assert "miniupnpd_lease_time_is_valid(current_time)" in rule_cleanup
-assert rule_cleanup.index("miniupnpd_lease_time_is_valid(current_time)") < rule_cleanup.index("while(get_redirect_rule_by_index(")
-
-rule_cleanup = function_body(REDIRECT, "get_upnp_rules_state_list(int max_rules_number_target)")
 assert "errno = 0;" in rule_cleanup
-assert "current_time = time(NULL);" in rule_cleanup
-clock_guard = rule_cleanup.index("if (!miniupnpd_lease_time_is_valid(current_time))")
+rule_clock_guard = "if (miniupnpd_lease_time_to_uint(time(NULL), &current_time) != 0)"
+assert rule_clock_guard in rule_cleanup
 rule_scan = rule_cleanup.index("while(get_redirect_rule_by_index(")
-assert rule_cleanup.index("errno = 0;") < rule_cleanup.index("current_time = time(NULL);") < clock_guard < rule_scan
-clock_failure = rule_cleanup[clock_guard:rule_scan]
+clock_failure = rule_cleanup[rule_cleanup.index(rule_clock_guard):rule_scan]
+assert rule_cleanup.index("errno = 0;") < rule_cleanup.index(rule_clock_guard) < rule_scan
 assert "saved_errno = errno ? errno : EIO;" in clock_failure
-assert "could not read system time; skipping UPnP rule cleanup" in clock_failure
+assert "could not read a valid system time; skipping UPnP rule cleanup" in clock_failure
 assert "free(tmp);" in clock_failure
 assert "nextruletoclean_timestamp = 0;" in clock_failure
 assert "errno = saved_errno;" in clock_failure
@@ -68,11 +64,11 @@ assert "miniupnpd_safe_isspace(rem_host[0])" in SOAP
 assert "while(isspace(rem_host[0]))" not in SOAP
 assert "miniupnpd_trim_delimited_text(" in lease_loader
 assert "miniupnpd_text_read_bounded_line(" in lease_loader
-assert "current_time = time(NULL);" in lease_loader
-assert "miniupnpd_text_time_value_is_valid(current_time)" in lease_loader
-assert lease_loader.index("miniupnpd_text_time_value_is_valid(current_time)") < lease_loader.index("if(unlink(lease_file) < 0)")
-assert "could not read system time before lease replay" in lease_loader
-assert "miniupnpd_text_time_value_is_valid" in POLICY
+lease_clock_guard = "if (miniupnpd_lease_time_to_uint(time(NULL), &current_time) != 0)"
+assert lease_clock_guard in lease_loader
+assert lease_loader.index(lease_clock_guard) < lease_loader.index("if(unlink(lease_file) < 0)")
+assert "errno = 0;" in lease_loader
+assert "could not read a valid system time before lease replay" in lease_loader
 assert "miniupnpd_text_parse_positive_uint_field(" in lease_loader
 assert "miniupnpd_text_parse_uint_field(" in lease_loader
 assert "USHRT_MAX" in lease_loader
@@ -108,12 +104,12 @@ for marker in (
     "test_missing_terminator_and_invalid_offsets_are_rejected",
     "test_bounded_lease_line_reader",
     "test_lease_numeric_fields_are_strict_and_bounded",
-    "test_time_error_sentinel_is_rejected",
+    "test_lease_time_to_uint_policy",
     "test_lease_expiry_time_policy",
     "test_lease_remaining_time_policy",
     "miniupnpd_lease_expiry_from_time",
     "miniupnpd_lease_remaining_from_time",
-    "miniupnpd_text_time_value_is_valid",
+    "miniupnpd_lease_time_to_uint",
     "miniupnpd_text_parse_uint_field",
     "miniupnpd_text_parse_positive_uint_field",
     "miniupnpd_text_read_bounded_line",
