@@ -259,7 +259,10 @@ jobs:
           assert "/sbin/exportfs -r ||" in reload and "return 1" in reload
 
           stop_nfsd_locked = function_body(service, "stop_nfsd_locked(void)")
-          assert 'return eval("/usr/bin/nfsd.sh", "stop");' in stop_nfsd_locked
+          assert "errno = 0;" in stop_nfsd_locked
+          assert 'status = eval("/usr/bin/nfsd.sh", "stop");' in stop_nfsd_locked
+          assert "errno = rc_service_stop_failure_errno(status, errno);" in stop_nfsd_locked
+          assert "return status;" in stop_nfsd_locked
           stop_nfsd = function_body(service, "stop_nfsd(void)")
           assert "storage_operation_lock_acquire(file_lock)" in stop_nfsd
           assert stop_nfsd.index("storage_operation_lock_acquire") < stop_nfsd.index("stop_nfsd_locked()")
