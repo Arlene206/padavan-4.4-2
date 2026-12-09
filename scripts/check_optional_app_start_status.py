@@ -249,6 +249,13 @@ def check_vlmcsd():
         bin_dir = mock_bin(base / "bin")
         executable(bin_dir / "logger", """#!/bin/sh
 printf '%s\\n' "$*" >> "$MOCK_LOG"
+case "$*" in
+    *"startup timed out"*)
+        if [ "${MOCK_LATE_CHILD_ON_TIMEOUT:-0}" = 1 ]; then
+            echo running > "$MOCK_STATE_FILE"
+        fi
+        ;;
+esac
 exit 0
 """)
         state = base / "state"
@@ -256,8 +263,6 @@ exit 0
         starts = base / "starts.log"
         sleeps = base / "sleeps.log"
         signal_log = base / "signals.log"
-        pidof_calls = base / "pidof-calls"
-        pidof_calls.write_text("0\n")
         executable(bin_dir / "vlmcsd", """#!/bin/sh
 echo "$*" >> "$MOCK_START_LOG"
 status="${MOCK_LAUNCH_STATUS:-0}"
@@ -273,13 +278,6 @@ exit 0
             f"1 (init) S {proc_stat_fields}\n"
         )
         executable(bin_dir / "pidof", """#!/bin/sh
-calls=$(cat "$MOCK_PIDOF_CALLS_FILE")
-calls=$((calls + 1))
-printf '%s\\n' "$calls" > "$MOCK_PIDOF_CALLS_FILE"
-# Each confirmed-ABSENT state performs two pidof calls (candidate query
-# plus post-scan race check): preflight uses 2 and four readiness probes use
-# 8. Expose the late fork on the rollback snapshot's first pidof query (11).
-if [ "${MOCK_LATE_CHILD_ON_TIMEOUT:-0}" = 1 ] && [ "$calls" -eq 11 ]; then
     echo running > "$MOCK_STATE_FILE"
 fi
 case "$(cat "$MOCK_STATE_FILE")" in
@@ -331,7 +329,6 @@ exit "${MOCK_SLEEP_STATUS:-0}"
             "MOCK_SLEEP_LOG": str(sleeps),
             "MOCK_SIGNAL_LOG": str(signal_log),
             "MOCK_STATE_FILE": str(state),
-            "MOCK_PIDOF_CALLS_FILE": str(pidof_calls),
             "MOCK_LAUNCH_STATUS": "23",
             "MOCK_SIGNAL_STATUS": "0",
             "MOCK_TERM_STATE": "absent",
@@ -396,7 +393,6 @@ exit "${MOCK_SLEEP_STATUS:-0}"
         signal_log.write_text("")
         state.write_text("absent")
         sleeps.unlink()
-        pidof_calls.write_text("0\n")
         env["MOCK_LATE_CHILD_ON_TIMEOUT"] = "1"
         late_timeout = run(["/bin/sh", str(VLM_SCRIPT), "start"], env)
         assert late_timeout.returncode == 1, (
@@ -406,7 +402,6 @@ exit "${MOCK_SLEEP_STATUS:-0}"
         assert signal_log.read_text().splitlines() == ["TERM:123"], (
             f"late vlmcsd child was not stopped by its verified PID: "
             f"signals={signal_log.read_text()!r}, state={state.read_text()!r}, "
-            f"pidof_calls={pidof_calls.read_text()!r}, log={log.read_text()!r}"
         )
         assert "startup rollback confirmed daemon absence" in log.read_text()
         assert len(sleeps.read_text().splitlines()) == 4
