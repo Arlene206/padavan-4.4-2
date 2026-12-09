@@ -1233,8 +1233,11 @@ require("launch_mode->use_rpl2tp" in wan_launch_locked and
 require("killall pppd" not in mwan and "pidof pppd" not in mwan and
         'kill -9 "$pppd_process"' not in mwan,
         "mwan.sh must not kill pppd outside the lifecycle-locked RC caller")
-require('"$1" != "--rc-lifecycle-locked"' in mwan,
-        "mwan.sh must reject direct startup without the RC lifecycle handoff")
+require('if [ "$#" -eq 1 ] && [ "$1" = "--rc-lifecycle-locked" ]; then' in mwan and
+        'elif [ "$#" -eq 2 ] && [ "$1" = "--rc-lifecycle-locked" ] && [ "$2" = "--cleanup" ]; then' in mwan and
+        "MWAN_CLEANUP_ONLY=1" in mwan and
+        'logger -t "MWAN" "refusing direct launch; use the RC WAN PPP lifecycle path"' in mwan,
+        "mwan.sh must limit start and cleanup to explicit RC lifecycle handoffs")
 
 client_start=body(vpn_client,"start_vpn_client(void)")
 client_start_locked=body(vpn_client,"start_vpn_client_locked(void)")
