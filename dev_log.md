@@ -1,3 +1,13 @@
+## 2026-12-10 — Preserve every runsvdir control signal across the event-loop snapshot
+
+- Base SHA: fafdc6662fa4714caa414b073a49233f7f6eee62; source/test/workflow change is this commit. The old runsvdir event loop copied bb_got_signal and cleared it in two unmasked operations. A second handler between those statements could be erased by the final zero assignment. The slot was also a non-volatile smallint and different handlers could nest.
+- Replaced the shared slot with local volatile sig_atomic_t pending bits. Each handler blocks the entire handled-signal set; distinct events accumulate in independent low bits. The main loop blocks that set while snapshotting/clearing, then drains every captured signal individually. Events delivered after unmask remain for the next event-loop turn.
+- Added GNU89 policy regression for accumulation, atomic take/clear, post-restore arrivals, mask failures, requeue and invalid inputs. Extended the runsvdir SIGCHLD workflow and source checker to cover the new policy.
+- Exact-host GNU89/-Wall -Wextra -Werror/ASan/UBSan policy executable PASS in the local container. Full BusyBox target/MIPS build, XY-C1/TRX artifact and physical-router L4 are not yet validated.
+- New source SHA and exact-head Actions must be checked after this commit; do not transfer status from the parent SHA.
+
+---
+
 ## 2026-12-10 — Parse the BusyBox inetd handler body structurally
 
 - Base SHA: `040b82b0838cac6a10d1844d09a202310a150186`; resulting SHA: THIS COMMIT. The source itself is unchanged; this is a checker/test-contract repair.

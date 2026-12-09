@@ -8,6 +8,9 @@ BB = ROOT / "trunk/user/busybox/busybox-1.24.x"
 SOURCE = (BB / "runit/runsvdir.c").read_text()
 HEADER = (BB / "include/runsvdir_sigchld_policy.h").read_text()
 TEST = (BB / "libbb/tests/runsvdir_sigchld_policy.c").read_text()
+SIGNAL_HEADER = (BB / "include/runsvdir_signal_policy.h").read_text()
+SIGNAL_TEST = (BB / "libbb/tests/runsvdir_signal_policy.c").read_text()
+WORKFLOW = (ROOT / ".github/workflows/busybox-runsvdir-sigchld.yml").read_text()
 
 
 def require(condition: bool, message: str) -> None:
@@ -42,4 +45,33 @@ for token in (
 ):
     require(token in TEST, f"GNU89 regression must retain {token}")
 
-print("BusyBox runsvdir SIGCHLD/wait integration: PASS")
+require('#include "runsvdir_signal_policy.h"' in SOURCE,
+        "runsvdir must use the pending-event policy")
+require('#include "runsvdir_signal_policy.h"' in SIGNAL_TEST,
+        "the regression must compile the production signal policy")
+require("typedef volatile sig_atomic_t runsvdir_signal_flags;" in SIGNAL_HEADER,
+        "signal communication must use volatile sig_atomic_t")
+require("action.sa_mask = *handled_signals;" in SOURCE and
+        "sigprocmask(SIG_BLOCK, handled_signals, &previous_mask)" in SOURCE,
+        "managed handlers must not nest while updating pending bits")
+require("runsvdir_take_pending_signals_with(" in SOURCE and
+        "while (received_signals != 0)" in SOURCE,
+        "the main loop must atomically take and individually dispatch events")
+require("sig = bb_got_signal" not in SOURCE and "bb_got_signal = 0" not in SOURCE,
+        "runsvdir must not read and clear the unprotected global signal slot")
+for path in (
+    "trunk/user/busybox/busybox-1.24.x/include/runsvdir_signal_policy.h",
+    "trunk/user/busybox/busybox-1.24.x/libbb/tests/runsvdir_signal_policy.c",
+):
+    require(WORKFLOW.count('"' + path + '"') == 2, "workflow filters must include " + path)
+for token in (
+    "test_distinct_signals_accumulate_without_overwrite",
+    "test_signal_after_restore_remains_pending",
+    "test_block_failure_preserves_pending_signals",
+    "test_restore_failure_requeues_captured_signals",
+    "test_newer_signal_survives_restore_failure",
+    "test_invalid_signals_and_arguments_fail_closed",
+):
+    require(token in SIGNAL_TEST, "missing pending-event regression: " + token)
+
+print("BusyBox runsvdir SIGCHLD and control-signal integration: PASS")

@@ -1,3 +1,11 @@
+## 2026-12-10 — Preserve runsvdir control signals across event-loop handoff
+
+- The previous bb_got_signal snapshot/read then clear was not protected against the control-signal handlers. A second signal could be recorded after the read and erased by the clear. The slot was a non-volatile smallint, and different handlers could nest.
+- runsvdir now records distinct HUP/TERM/USR1/USR2/INT events in a local volatile sig_atomic_t bitset; each handler masks the entire handled-signal set, and the event loop masks it while taking/clearing. Captured events are drained one by one. A GNU89/ASan/UBSan policy regression covers accumulation, after-unmask arrival, failure/requeue and invalid-input behavior; source checker and workflow include the source/test contract.
+- Local host policy regression PASS. Exact-head runsvdir Actions and XY-C1 firmware Build/TRX/artifact are pending; physical-router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-08 — Revalidate PID generations after full daemon scans
 
 - IAPP, Redsocks, Adbyby and ZeroTier now stage PID/start_time identities and revalidate complete candidate sets before publishing. Extant changed/unreadable candidates return UNKNOWN with no partial snapshot.

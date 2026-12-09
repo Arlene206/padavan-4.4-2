@@ -39,6 +39,7 @@ ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "libbb.h"
 #include "runit_lib.h"
 #include "runsvdir_sigchld_policy.h"
+#include "runsvdir_signal_policy.h"
 
 #define MAXSERVICES 1000
 
@@ -212,6 +213,50 @@ static NOINLINE int do_rescan(void)
 	return need_rescan;
 }
 
+static runsvdir_signal_flags runsvdir_pending_signals;
+static void runsvdir_record_control_signal(int signo)
+{
+	int saved_errno = errno;
+	(void)runsvdir_record_signal_with(&runsvdir_pending_signals, signo);
+	errno = saved_errno;
+}
+static int runsvdir_change_signal_mask(int how, const sigset_t *set,
+				       sigset_t *old_set, void *context)
+{
+	(void)context;
+	return sigprocmask(how, set, old_set);
+}
+static void runsvdir_install_signal_handlers(sigset_t *handled_signals,
+					     int i_am_init)
+{
+	struct sigaction action;
+	sigset_t previous_mask;
+	int signals[5], count = 0, i;
+	signals[count++] = SIGTERM;
+	signals[count++] = SIGHUP;
+	if (i_am_init) {
+		signals[count++] = SIGUSR1;
+		signals[count++] = SIGUSR2;
+		signals[count++] = SIGINT;
+	}
+	if (sigemptyset(handled_signals) != 0)
+		bb_perror_msg_and_die("sigemptyset");
+	for (i = 0; i < count; i++)
+		if (sigaddset(handled_signals, signals[i]) != 0)
+			bb_perror_msg_and_die("sigaddset");
+	if (sigprocmask(SIG_BLOCK, handled_signals, &previous_mask) != 0)
+		bb_perror_msg_and_die("block runsvdir control signals");
+	memset(&action, 0, sizeof(action));
+	action.sa_handler = runsvdir_record_control_signal;
+	action.sa_mask = *handled_signals;
+	action.sa_flags = SA_RESTART;
+	for (i = 0; i < count; i++)
+		if (sigaction(signals[i], &action, NULL) != 0)
+			bb_perror_msg_and_die("install runsvdir signal handler");
+	if (sigprocmask(SIG_SETMASK, &previous_mask, NULL) != 0)
+		bb_perror_msg_and_die("restore runsvdir signal mask");
+}
+
 int runsvdir_main(int argc, char **argv) MAIN_EXTERNALLY_VISIBLE;
 int runsvdir_main(int argc UNUSED_PARAM, char **argv)
 {
@@ -225,6 +270,7 @@ int runsvdir_main(int argc UNUSED_PARAM, char **argv)
 	int need_rescan;
 	bool i_am_init;
 	char *opt_s_argv[3];
+	sigset_t handled_signals;
 
 	INIT_G();
 
@@ -235,21 +281,7 @@ int runsvdir_main(int argc UNUSED_PARAM, char **argv)
 	argv += optind;
 
 	i_am_init = (getpid() == 1);
-	bb_signals(0
-		| (1 << SIGTERM)
-		| (1 << SIGHUP)
-		/* For busybox's init, SIGTERM == reboot,
-		 * SIGUSR1 == halt,
-		 * SIGUSR2 == poweroff,
-		 * Ctlr-ALt-Del sends SIGINT to init,
-		 * so we need to intercept SIGUSRn and SIGINT too.
-		 * Note that we do not implement actual reboot
-		 * (killall(TERM) + umount, etc), we just pause
-		 * respawing and avoid exiting (-> making kernel oops).
-		 * The user is responsible for the rest.
-		 */
-		| (i_am_init ? ((1 << SIGUSR1) | (1 << SIGUSR2) | (1 << SIGINT)) : 0)
-		, record_signo);
+	runsvdir_install_signal_handlers(&handled_signals, i_am_init);
 	svdir = *argv++;
 
 #if ENABLE_FEATURE_RUNSVDIR_LOG
@@ -370,12 +402,35 @@ int runsvdir_main(int argc UNUSED_PARAM, char **argv)
 			}
 		}
 #endif
-		sig = bb_got_signal;
-		if (!sig)
-			continue;
-		bb_got_signal = 0;
+		{
+			sig_atomic_t received_signals;
 
-		/* -s SCRIPT: useful if we are init.
+			if (runsvdir_take_pending_signals_with(
+					&runsvdir_pending_signals, &handled_signals,
+					runsvdir_change_signal_mask, NULL,
+					&received_signals) != 0)
+				bb_perror_msg_and_die("collect runsvdir control signals");
+			while (received_signals != 0) {
+				if (received_signals & RUNSVDIR_PENDING_SIGTERM) {
+					sig = SIGTERM;
+					received_signals &= ~RUNSVDIR_PENDING_SIGTERM;
+				} else if (received_signals & RUNSVDIR_PENDING_SIGHUP) {
+					sig = SIGHUP;
+					received_signals &= ~RUNSVDIR_PENDING_SIGHUP;
+				} else if (received_signals & RUNSVDIR_PENDING_SIGUSR1) {
+					sig = SIGUSR1;
+					received_signals &= ~RUNSVDIR_PENDING_SIGUSR1;
+				} else if (received_signals & RUNSVDIR_PENDING_SIGUSR2) {
+					sig = SIGUSR2;
+					received_signals &= ~RUNSVDIR_PENDING_SIGUSR2;
+				} else if (received_signals & RUNSVDIR_PENDING_SIGINT) {
+					sig = SIGINT;
+					received_signals &= ~RUNSVDIR_PENDING_SIGINT;
+				} else {
+					break;
+				}
+
+				/* -s SCRIPT: useful if we are init.
 		 * In this case typically script never returns,
 		 * it halts/powers off/reboots the system. */
 		if (opt_s_argv[0]) {
@@ -410,6 +465,8 @@ int runsvdir_main(int argc UNUSED_PARAM, char **argv)
 		if (!i_am_init)
 			return (SIGHUP == sig) ? 111 : EXIT_SUCCESS;
 
-		/* init continues to monitor services forever */
+				/* init continues to monitor services forever */
+			}
+		}
 	} /* for (;;) */
 }

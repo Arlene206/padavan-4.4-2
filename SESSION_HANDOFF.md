@@ -5,24 +5,23 @@ Updated: 2026-12-09 (America/New_York)
 ## Current repository state
 
 - Repository: https://github.com/Arlene206/padavan-4.4-2
-- Development branch: `main`; latest product-source checkpoint is `040b82b0838cac6a10d1844d09a202310a150186` (BusyBox telnetd deferred SIGCHLD); this handoff/checker repair is its child. Fetch the live main ref at next startup.
+- Development branch: main; latest source checkpoint before the runsvdir signal handoff fix is fafdc6662fa4714caa414b073a49233f7f6eee62. The new source/test commit is its immediate child; fetch live main and exact-head Actions next.
 - Frozen archival branch: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. It is immutable: never modify, move, delete, merge or use for development.
 - Closed legacy PR #1 (AliDDNS CA bootstrap/HMAC) was audited file by file; current main already contains its meaningful source, tests and workflow, with subsequent hardening. No port or merge is required.
 - Startup recovery (protocol, handoff, live main, roadmap, log index, recent log entries, branch inventory and legacy PR inventory) was performed once this session. Do not repeat broad audits without material repository changes.
 
 ## Active task
 
-Latest product-source checkpoint: `040b82b0838cac6a10d1844d09a202310a150186` — BusyBox telnetd child reaping is deferred from SIGCHLD into the normal event loop. Its dedicated deferred-SIGCHLD regression #48400109677 passed. The process inventory, USB, handoff, XY-C1, NVRAM, workflow-size, and HTTPD checks on that exact SHA were still in_progress when checked; no results transfer to a later SHA.
+BusyBox runsvdir control-signal handoff repair, based on parent SHA fafdc6662fa4714caa414b073a49233f7f6eee62:
+- Existing event-loop code read global bb_got_signal and then cleared it without masking handled signals. A signal delivered between read and clear could be overwritten by bb_got_signal = 0, dropping a shutdown/restart/control event. The global was a non-volatile smallint, and different handlers could nest.
+- New code stores HUP/TERM/USR1/USR2/INT as distinct low-bit events in local volatile sig_atomic_t state. Each handler blocks all handled signals through sa_mask; event-loop take/clear masks them too. Captured events are dispatched one by one; events delivered after unmask remain pending.
+- Changed files: runit/runsvdir.c, new include/runsvdir_signal_policy.h, new libbb/tests/runsvdir_signal_policy.c, scripts/check_busybox_runsvdir_sigchld.py, .github/workflows/busybox-runsvdir-sigchld.yml, dev_log.md and REFACTOR_ROADMAP.md. This logical source slice is committed atomically as the child of fafdc6662fa4714caa414b073a49233f7f6eee62; fetch live main for its exact SHA.
+- GNU89/-Wall -Wextra -Werror/ASan/UBSan policy regression passed locally. Exact-head runsvdir workflow, full BusyBox/MIPS build, XY-C1 Build/TRX/artifact and physical-router L4 remain unverified until checked.
 
-Outstanding exact-head inetd checker failure:
-- On ancestor `2b9e093de424cde2b591ad62951743ce6039c550`, BusyBox inetd deferred SIGCHLD regression #48399563566 failed only in `scripts/check_busybox_inetd_sigchld.py`; the GNU89 Werror ASan/UBSan policy compile and executable passed.
-- Root cause: checker extraction searched for the old next-function marker `static void request_network_setup`, but source now declares `retry_network_setup`. The split then captured unrelated following functions and falsely rejected unrelated `bb_error_msg` calls.
-- Current checker repair uses a balanced-brace function body extractor that ignores C comments and quoted literals, with a scanner regression fixture for nested braces, quoted braces and comment braces. The production handler contract still prohibits waitpid and logging in signal context.
-- The scanner fixture passed locally. The current commit's exact-head inetd workflow must be fetched after the atomic update; no CI pass is claimed yet.
-
-The telnetd source commit `040b82b0838cac6a10d1844d09a202310a150186` changed `networking/telnetd.c`, its policy header/test, source checker, focused workflow and the process-lifecycle regression path list. Its focused workflow #48400109677 passed; its other exact-head checks listed in `dev_log.md` were pending at last observation.
-
-Frozen backup remains `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
+Previously resolved:
+- Inetd structural source-checker repair is on parent fafdc6662fa4714caa414b073a49233f7f6eee62; exact-head inetd workflow #48400367278 and HTTPD, MiniUPnP, 802.1x and AI handoff checks on that SHA succeeded.
+- Telnetd deferred SIGCHLD source commit 040b82b0838cac6a10d1844d09a202310a150186: focused test #48400109677, process inventory/lifecycle, USB, NVRAM, HTTPD, docs and workflow-size checks succeeded. XY-C1 #48400109500 was still in progress at last check; no L3 claim.
+- Frozen backup remains backup/pre-plugin-overhaul-2026-11-14 at 72f4f157a084f8184b9597ca5bf334b8080e5807; never modify it.
 
 ## Completed source changes
 
@@ -94,10 +93,10 @@ Frozen backup remains `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main`; confirm it descends from `040b82b0838cac6a10d1844d09a202310a150186` and the frozen backup remains at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
-2. Fetch push-triggered Actions for the live main SHA. Confirm the inetd checker regression executes the new balanced-brace scanner fixture and source contract; inspect/fix the first causal failure if red. Verify all other runs against this exact SHA.
-3. Once the inetd checker is green, continue a new built-code, caller-backed daemon/event-loop stability defect from the roadmap. Start from source and its callers/error paths; do not repeat inetd, telnetd, ntpd, PoPToP, timeout/transformer, iproute2 or rp-l2tp work already covered.
-4. Commit each source/test/workflow slice as one complete tree and one commit, then update `main` non-forced with the freshly fetched expected SHA. Never touch the frozen backup.
+1. Fetch live main; confirm it is the direct child of fafdc6662fa4714caa414b073a49233f7f6eee62 containing the runsvdir control-signal fix. Confirm frozen backup remains at 72f4f157a084f8184b9597ca5bf334b8080e5807.
+2. Fetch push-triggered Actions for that exact main SHA. Require BusyBox runsvdir SIGCHLD/control-signal regression and source checker PASS; inspect the first failing job if red. Check other workflows on this exact SHA separately.
+3. After runsvdir is green, pick the next distinct built-code caller-backed service/event-loop issue from the roadmap. Do not repeat runsvdir, inetd, telnetd, ntpd, PoPToP, timeout/transformer, iproute2 or rp-l2tp slices already covered.
+4. Keep every source/test/workflow logical slice in one complete tree/commit and update main non-forced with freshly fetched expected SHA. Never touch the frozen backup.
 
 ## Mandatory handoff checkpoint
 
