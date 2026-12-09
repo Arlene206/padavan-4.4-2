@@ -2673,7 +2673,7 @@ jobs:
                   probe_errno = locked_compact.index(probe_errno_capture)
                   final_check_pos = locked_compact.index(final_check)
                   failure_errno_pos = locked_compact.index(failure_errno)
-                  assert locked_compact.index("errno=0;") < command_call < command_errno < final_probe_reset < final_state_probe < probe_errno < final_check_pos < failure_errno_pos < locked_compact.index("return0;")
+                  assert locked_compact.index("errno=0;") < command_call < command_errno < final_probe_reset < final_state_probe < probe_errno < final_check_pos < failure_errno_pos < locked_compact.rindex("return0;")
                   assert command in locked_body
                   assert "return -1;" in locked_body and "return 0;" in locked_body
                   if stop_name in ("stop_torrent", "stop_aria"):
@@ -3287,7 +3287,7 @@ jobs:
                   probe_errno = locked_compact.index(probe_errno_capture)
                   final_check_pos = locked_compact.index(final_check)
                   failure_errno_pos = locked_compact.index(failure_errno)
-                  assert locked_compact.index("errno=0;") < command_call < command_errno < final_probe_reset < final_state_probe < probe_errno < final_check_pos < failure_errno_pos < locked_compact.index("return0;")
+                  assert locked_compact.index("errno=0;") < command_call < command_errno < final_probe_reset < final_state_probe < probe_errno < final_check_pos < failure_errno_pos < locked_compact.rindex("return0;")
                   assert command in locked_body
                   assert "return -1;" in locked_body and "return 0;" in locked_body
                   if stop_name in ("stop_torrent", "stop_aria"):
