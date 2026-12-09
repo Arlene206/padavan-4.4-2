@@ -82,6 +82,25 @@ static void test_eintr_without_timer_still_restores_fdsets(void)
     assert(s.calls == 2U && s.clock_calls == 0U);
     assert(FD_ISSET(s.read_fd, &rr));
 }
+static void test_aliased_templates_are_restored_after_eintr(void)
+{
+    struct script s;
+    fd_set readfds, writefds;
+
+    init_script(&s);
+    s.interrupt_first = s.mutate = 1;
+    FD_ZERO(&readfds); FD_ZERO(&writefds);
+    FD_SET(s.read_fd, &readfds);
+    FD_SET(s.write_fd, &writefds);
+
+    /* Exercise the supported in-place form: template == result buffer. */
+    assert(rp_l2tp_select_retry_with(5, &readfds, &writefds, NULL,
+                                     &readfds, &writefds,
+                                     fake_select, NULL, &s) == 1);
+    assert(s.calls == 2U && s.clock_calls == 0U);
+    assert(FD_ISSET(s.read_fd, &readfds));
+    assert(!FD_ISSET(s.write_fd, &writefds));
+}
 static void test_non_eintr_error_is_returned_without_retry(void)
 {
     struct script s;
@@ -122,6 +141,7 @@ int main(void)
 {
     test_eintr_rebuilds_sets_and_recomputes_deadline();
     test_eintr_without_timer_still_restores_fdsets();
+    test_aliased_templates_are_restored_after_eintr();
     test_non_eintr_error_is_returned_without_retry();
     test_expired_deadline_is_clamped_to_zero();
     test_invalid_arguments_are_rejected();

@@ -32,6 +32,7 @@ rp_l2tp_select_retry_with(int nfds, const fd_set *read_template,
                           fd_set *write_result, rp_l2tp_select_fn select_fn,
                           rp_l2tp_clock_fn clock_fn, void *context)
 {
+    fd_set read_snapshot, write_snapshot;
     struct timeval now, timeout;
     struct timeval *timeout_ptr;
     int result;
@@ -42,12 +43,23 @@ rp_l2tp_select_retry_with(int nfds, const fd_set *read_template,
         errno = EINVAL;
         return -1;
     }
+
+    /*
+     * Snapshot caller templates before select can touch the result sets.
+     * This also makes the API safe when a caller intentionally aliases a
+     * template with its result buffer.
+     */
+    if (read_template != NULL)
+        read_snapshot = *read_template;
+    if (write_template != NULL)
+        write_snapshot = *write_template;
+
     for (;;) {
         /* select() may modify fd_sets and timeout even when interrupted. */
         if (read_template != NULL)
-            *read_result = *read_template;
+            *read_result = read_snapshot;
         if (write_template != NULL)
-            *write_result = *write_template;
+            *write_result = write_snapshot;
         timeout_ptr = NULL;
         if (deadline != NULL) {
             if (clock_fn(&now, context) < 0)

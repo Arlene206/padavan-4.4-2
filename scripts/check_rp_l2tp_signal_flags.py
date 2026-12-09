@@ -79,12 +79,15 @@ assert "writefds_template = writefds;" in EVENT_SOURCE
 assert "rp_l2tp_select_retry(maxfd + 1," in EVENT_SOURCE
 assert "foundTimeoutEvent ? &abs_timeout : NULL" in EVENT_SOURCE
 assert "if (result < 0 && errno == EINTR)" in SELECT_HEADER
-assert "*read_result = *read_template;" in SELECT_HEADER
-assert "*write_result = *write_template;" in SELECT_HEADER
+assert "read_snapshot = *read_template;" in SELECT_HEADER
+assert "write_snapshot = *write_template;" in SELECT_HEADER
+assert "*read_result = read_snapshot;" in SELECT_HEADER
+assert "*write_result = write_snapshot;" in SELECT_HEADER
 assert "rp_l2tp_remaining_timeout(&timeout, deadline, &now)" in SELECT_HEADER
 for marker in (
     "test_eintr_rebuilds_sets_and_recomputes_deadline",
     "test_eintr_without_timer_still_restores_fdsets",
+    "test_aliased_templates_are_restored_after_eintr",
     "test_non_eintr_error_is_returned_without_retry",
     "test_expired_deadline_is_clamped_to_zero",
     "test_invalid_arguments_are_rejected",
