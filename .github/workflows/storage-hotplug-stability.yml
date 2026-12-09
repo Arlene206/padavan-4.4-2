@@ -3491,9 +3491,17 @@ jobs:
 
               locked_body = function_body(storage, locked_signature)
               compact_locked = "".join(locked_body.split())
-              final_check = "storage_service_stop_complete(command_status," + presence_query + "())"
+              command_errno_capture = "command_errno=rc_service_stop_failure_errno(command_status,errno);"
+              final_state_capture = "final_state=" + presence_query + "();"
+              probe_errno_capture = "probe_errno=errno;"
+              final_check = "storage_service_stop_complete(command_status,final_state)"
+              failure_errno = "storage_service_stop_failure_errno(command_status,command_errno,final_state,probe_errno)"
+              assert command_errno_capture in compact_locked
+              assert final_state_capture in compact_locked
+              assert probe_errno_capture in compact_locked
               assert final_check in compact_locked
-              assert compact_locked.index("kill_services(") < compact_locked.index(final_check) < compact_locked.rindex("return0;")
+              assert failure_errno in compact_locked
+              assert compact_locked.index("kill_services(") < compact_locked.index(command_errno_capture) < compact_locked.index(final_state_capture) < compact_locked.index(probe_errno_capture) < compact_locked.index(final_check) < compact_locked.index(failure_errno) < compact_locked.rindex("return0;")
 
           print("USB storage stop lock-boundary regression: PASS")
           print("USB storage hotplug full caller graph, lock ordering and teardown contracts: PASS")
