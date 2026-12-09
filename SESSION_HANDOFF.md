@@ -22,13 +22,14 @@ Recover once, then continue the same authorized engineering task across conversa
 
 ## Active task
 
-### Keep boot firewall readiness and default IPv4 tables on one enable-state snapshot
+### Make firewall boot prerequisites a single atomic NVRAM snapshot
 
-- Parent main: `b9a01db39fe81713a5926542a7c55b3845de61f3`.
-- In `init_router()`, checked reads of `fw_enable_x` and `wan_nat_x` supply the firewall/WAN readiness decision. Before this slice, the code then called `ipt_filter_default()` and `ipt_nat_default()`, whose implementations performed separate checked reads of the same enable keys. If a concurrent NVRAM writer changed a key between the gate read and table generation, the gate could require the enabled policy while the table builder successfully applied the disabled table (or vice versa).
-- The source change introduces `ipt_filter_default_with_snapshot()` and `ipt_nat_default_with_snapshot()`, and passes `firewall_enabled` / `nat_required` from the already checked boot snapshot. Existing no-argument functions remain checked-read wrappers for compatibility. The new source-contract assertions reject a second enable-key read inside the snapshot builders and pin the boot call graph.
-- Files in the slice: `trunk/user/rc/src/firewall_ex.c`, `trunk/user/rc/src/rc.c`, `trunk/user/rc/src/rc.h`, and `scripts/check_firewall_ip_nvram_status.py`; `dev_log.md` and this handoff record the slice.
-- Exact-head Firewall Startup run #48243269589 failed after passing the standalone NVRAM checker and initial sanitizer binaries. The failure was an embedded workflow integration guard that still searched for the legacy no-argument boot calls and expected LAN/NAT reads inside the compatibility wrapper; the production snapshot builders intentionally moved those reads behind the wrappers. The workflow-only correction updates those assumptions without altering production code. Recheck the corrected workflow on its exact new SHA. XY-C1 #48243269768 is still queued for the parent source SHA `48918d18d17832ab817d83cd00b2ca5e7a8b9480`; do not claim L3 unless Build, TRX and artifact upload all pass together. Physical router L4 is NOT VERIFIED.
+- Main before this source slice: `23b13d95e15dee15b0776eb71004143ff854460d`. Original source fix: `48918d18d17832ab817d83cd00b2ca5e7a8b9480` (`fix(firewall): reuse checked boot enable snapshots`); workflow contract correction: `23b13d95e15dee15b0776eb71004143ff854460d` (`test(firewall): align boot guards with snapshot APIs`).
+- The source fix added `ipt_filter_default_with_snapshot()` and `ipt_nat_default_with_snapshot()`, passing checked boot values to each table builder while preserving legacy zero-argument wrappers.
+- This follow-up removes the remaining mixed-generation window: `fw_enable_x` and `wan_nat_x` now come from one `rc_wan_nvram_copy_snapshot()` transaction. Both values are copied under the same shared NVRAM lock; read/close errors invalidate the full pair and fail both startup prerequisites closed. Policy regressions cover exact legacy matching, absent/malformed strings, invalid outputs and read/transaction errors.
+- Files: `trunk/user/rc/src/rc.c`, `trunk/user/rc/src/firewall_nvram_match_policy.h`, `trunk/user/rc/src/tests/firewall_nvram_match_policy.c`, `scripts/check_firewall_ip_nvram_status.py`, `.github/workflows/firewall-startup-stability.yml`, `dev_log.md`, and this handoff.
+- Corrected Firewall Startup Stability Regression #48243614987 passed 27/27 steps on exact workflow SHA `23b13d95e15dee15b0776eb71004143ff854460d`; AI handoff documentation contract #48243614785 and workflow file-size guard #48243614815 also passed on that SHA.
+- XY-C1 Firmware Validation #48243269768 was last observed in progress on source SHA `48918d18d17832ab817d83cd00b2ca5e7a8b9480`, at Build XY-C1 with TRX verification and artifact upload pending. It cannot attest the additional source changes in this slice. The next exact-head XY-C1 run must pass Build, TRX verification and artifact upload together before claiming L3. Physical router L4 remains NOT VERIFIED.
 
 ## Verification boundary
 

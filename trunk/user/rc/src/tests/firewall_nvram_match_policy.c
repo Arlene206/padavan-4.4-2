@@ -56,6 +56,51 @@ test_invalid_arguments_are_rejected(void)
 }
 
 static void
+test_boot_enabled_snapshot_uses_one_exact_pair(void)
+{
+	int firewall_enabled = -1, nat_required = -1;
+
+	assert(firewall_nvram_boot_enabled_snapshot_status(
+		0, "1", "1", &firewall_enabled, &nat_required) == 0);
+	assert(firewall_enabled == 1 && nat_required == 1);
+	assert(firewall_nvram_boot_enabled_snapshot_status(
+		0, "0", "1", &firewall_enabled, &nat_required) == 0);
+	assert(firewall_enabled == 0 && nat_required == 1);
+
+	/* Missing keys and malformed values preserve exact legacy match("1"). */
+	assert(firewall_nvram_boot_enabled_snapshot_status(
+		0, "", "", &firewall_enabled, &nat_required) == 0);
+	assert(firewall_enabled == 0 && nat_required == 0);
+	assert(firewall_nvram_boot_enabled_snapshot_status(
+		0, "01", "1junk", &firewall_enabled, &nat_required) == 0);
+	assert(firewall_enabled == 0 && nat_required == 0);
+}
+
+static void
+test_boot_enabled_snapshot_fails_closed_as_a_pair(void)
+{
+	int firewall_enabled = 91, nat_required = 92;
+
+	assert(firewall_nvram_boot_enabled_snapshot_status(
+		EACCES, "1", "1", &firewall_enabled, &nat_required) == EACCES);
+	assert(firewall_enabled == 0 && nat_required == 0);
+	firewall_enabled = 91;
+	nat_required = 92;
+	assert(firewall_nvram_boot_enabled_snapshot_status(
+		-1, "1", "1", &firewall_enabled, &nat_required) == EIO);
+	assert(firewall_enabled == 0 && nat_required == 0);
+	firewall_enabled = 91;
+	nat_required = 92;
+	assert(firewall_nvram_boot_enabled_snapshot_status(
+		0, NULL, "1", &firewall_enabled, &nat_required) == EIO);
+	assert(firewall_enabled == 0 && nat_required == 0);
+	assert(firewall_nvram_boot_enabled_snapshot_status(
+		0, "1", "1", NULL, &nat_required) == EINVAL);
+	assert(firewall_nvram_boot_enabled_snapshot_status(
+		0, "1", "1", &firewall_enabled, NULL) == EINVAL);
+}
+
+static void
 test_not_zero_reader_preserves_invmatch_defaults(void)
 {
     int enabled = -1;
@@ -694,6 +739,8 @@ main(void)
 	test_backend_errors_preserve_status_and_output();
 	test_invalid_api_results_fail_closed();
 	test_invalid_arguments_are_rejected();
+	test_boot_enabled_snapshot_uses_one_exact_pair();
+	test_boot_enabled_snapshot_fails_closed_as_a_pair();
 	test_not_zero_reader_preserves_invmatch_defaults();
 	test_not_zero_backend_failure_preserves_output();
 	test_integer_modes_preserve_decimal_semantics();

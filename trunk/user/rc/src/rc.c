@@ -4093,21 +4093,67 @@ init_crontab(void)
 }
 
 static int
-rc_read_firewall_boot_enabled(const char *param_name, int *enabled)
+rc_firewall_boot_nvram_transaction_begin(void *context)
 {
-	char *value = NULL;
-	int api_result, saved_errno, status;
+	if (!context) {
+		errno = EINVAL;
+		return -1;
+	}
+	return nvram_transaction_begin((struct nvram_transaction *)context);
+}
 
-	if (!param_name || !param_name[0] || !enabled) {
+static int
+rc_firewall_boot_nvram_transaction_get(void *context, const char *param_name,
+				       char **value)
+{
+	if (!context || !param_name || !param_name[0] || !value) {
+		errno = EINVAL;
+		return -1;
+	}
+	return nvram_transaction_get((struct nvram_transaction *)context,
+				     param_name, value);
+}
+
+static int
+rc_firewall_boot_nvram_transaction_end(void *context)
+{
+	if (!context) {
+		errno = EINVAL;
+		return -1;
+	}
+	return nvram_transaction_end((struct nvram_transaction *)context);
+}
+
+/* Read both boot gates under one lock so paired NVRAM updates are observed
+ * as one generation instead of mixing firewall and NAT enable states. */
+static int
+rc_read_firewall_boot_enabled_snapshot(int *firewall_enabled, int *nat_required)
+{
+	char firewall_value[16] = {0};
+	char nat_value[16] = {0};
+	struct nvram_transaction transaction;
+	struct rc_wan_nvram_snapshot_field fields[2];
+	int snapshot_status, status;
+
+	if (!firewall_enabled || !nat_required) {
 		errno = EINVAL;
 		return EINVAL;
 	}
 
-	errno = 0;
-	api_result = nvram_get_checked(param_name, &value);
-	saved_errno = errno;
-	status = firewall_nvram_match_status(api_result, saved_errno,
-					     value, "1", 0, enabled);
+	fields[0].param_name = "fw_enable_x";
+	fields[0].destination = firewall_value;
+	fields[0].destination_size = sizeof(firewall_value);
+	fields[1].param_name = "wan_nat_x";
+	fields[1].destination = nat_value;
+	fields[1].destination_size = sizeof(nat_value);
+	snapshot_status = rc_wan_nvram_copy_snapshot(
+		fields, 2,
+		rc_firewall_boot_nvram_transaction_begin,
+		rc_firewall_boot_nvram_transaction_get,
+		rc_firewall_boot_nvram_transaction_end, &transaction);
+	status = firewall_nvram_boot_enabled_snapshot_status(
+		snapshot_status, firewall_value, nat_value,
+		firewall_enabled, nat_required);
 	if (status != 0)
 		errno = status;
 	return status;
@@ -4407,29 +4453,24 @@ init_router(void)
 		int ipv6_filter_status = 0;
 		int firewall_enabled = 0;
 		int firewall_enable_status, nat_enable_status;
+		int firewall_snapshot_status;
 		int ipv6_filter_required = 0;
 		int ipv4_forward_disable_status;
 #if defined (USE_IPV6)
 		int ipv6_forward_disable_status;
 #endif
 
-		firewall_enable_status = rc_read_firewall_boot_enabled(
-			"fw_enable_x", &firewall_enabled);
-		nat_enable_status = rc_read_firewall_boot_enabled(
-			"wan_nat_x", &nat_required);
-		if (firewall_enable_status != 0) {
+		firewall_snapshot_status = rc_read_firewall_boot_enabled_snapshot(
+			&firewall_enabled, &nat_required);
+		/* The paired read succeeds or fails as one configuration snapshot. */
+		firewall_enable_status = firewall_snapshot_status;
+		nat_enable_status = firewall_snapshot_status;
+		if (firewall_snapshot_status != 0) {
 			logmessage(LOGNAME,
-				   "Cannot read firewall enable state during boot (status=%d)",
-				   firewall_enable_status);
+				   "Cannot read firewall/NAT enable-state snapshot during boot (status=%d)",
+				   firewall_snapshot_status);
 			boot_services_status = rc_first_service_start_status(
-				boot_services_status, firewall_enable_status);
-		}
-		if (nat_enable_status != 0) {
-			logmessage(LOGNAME,
-				   "Cannot read NAT enable state during boot (status=%d)",
-				   nat_enable_status);
-			boot_services_status = rc_first_service_start_status(
-				boot_services_status, nat_enable_status);
+				boot_services_status, firewall_snapshot_status);
 		}
 		nat_restore_status = ipt_nat_default_with_snapshot(nat_required);
 		ipv4_filter_status = ipt_filter_default_with_snapshot(firewall_enabled);

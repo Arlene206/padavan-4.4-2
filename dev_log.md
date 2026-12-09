@@ -1,3 +1,12 @@
+## 2026-12-09 — Read firewall and NAT boot gates from one NVRAM transaction
+
+- Follow-up review found that the preceding boot-table snapshot fix still fetched `fw_enable_x` and `wan_nat_x` in two separate checked reads. Each value was passed consistently to its table builder, but a paired NVRAM update could still make the boot gate observe two different configuration generations.
+- Replaced the independent reads with one `rc_wan_nvram_copy_snapshot()` transaction covering both keys. The transaction callbacks use `nvram_transaction_begin/get/end`; both cache-backed values are copied before the shared lock is released. A read or close failure invalidates the complete pair and leaves both prerequisites disabled.
+- Added policy regressions for exact legacy string matching, missing/malformed values, invalid outputs and transaction errors. Updated the source checker and embedded workflow guard to require the transactional callbacks and single boot call.
+- Base main: `23b13d95e15dee15b0776eb71004143ff854460d`. Exact-head tests, Actions and XY-C1 are pending; no local compiler or physical router is available, so no L3/L4 claim.
+
+---
+
 ## 2026-12-09 — Align firewall startup integration guard with snapshot-taking boot builders
 
 - Exact-head Firewall Startup Stability Regression #48243269589 passed the checked NVRAM checker, all initial firewall sanitizer binaries and the static-route regression, then failed in the embedded boot integration contract with `ValueError: substring not found`.

@@ -387,15 +387,32 @@ assert startup.count("builder_result = ip6t_filter_rules(") == 1
 assert startup.count("status = rc_first_service_start_status(status, builder_error);") == 3
 
 
-# Boot policy and the IPv4 default tables must use the same checked enable-state
-# snapshot. Re-reading either switch inside the table builder creates a TOCTOU:
-# the WAN gate could require NAT/filter while a later NVRAM read builds the
-# opposite table and returns success.
+# Boot readiness and default IPv4 tables consume one atomic pair of NVRAM
+# enable flags. No second read may split their configuration generation.
 default_filter = body(SOURCE, "ipt_filter_default_with_snapshot(int is_fw_enabled)")
 default_nat = body(SOURCE, "ipt_nat_default_with_snapshot(int is_nat_enabled)")
 filter_wrapper = body(SOURCE, "ipt_filter_default(void)")
 nat_wrapper = body(SOURCE, "ipt_nat_default(void)")
+boot_reader = body(RC_SOURCE, "rc_read_firewall_boot_enabled_snapshot(int *firewall_enabled, int *nat_required)")
+begin_reader = body(RC_SOURCE, "rc_firewall_boot_nvram_transaction_begin(void *context)")
+get_reader = body(RC_SOURCE, "rc_firewall_boot_nvram_transaction_get(void *context, const char *param_name,")
+end_reader = body(RC_SOURCE, "rc_firewall_boot_nvram_transaction_end(void *context)")
 boot = body(RC_SOURCE, "init_router(void)")
+assert 'fields[0].param_name = "fw_enable_x";' in boot_reader
+assert 'fields[1].param_name = "wan_nat_x";' in boot_reader
+assert "rc_wan_nvram_copy_snapshot(" in boot_reader
+assert "firewall_nvram_boot_enabled_snapshot_status(" in boot_reader
+assert "rc_firewall_boot_nvram_transaction_begin" in boot_reader
+assert "rc_firewall_boot_nvram_transaction_get" in boot_reader
+assert "rc_firewall_boot_nvram_transaction_end" in boot_reader
+assert "nvram_transaction_begin((struct nvram_transaction *)context)" in begin_reader
+assert "nvram_transaction_get((struct nvram_transaction *)context," in get_reader
+assert "nvram_transaction_end((struct nvram_transaction *)context)" in end_reader
+assert "firewall_nvram_boot_enabled_snapshot_status" in POLICY
+assert "test_boot_enabled_snapshot_uses_one_exact_pair" in TEST
+assert "test_boot_enabled_snapshot_uses_one_exact_pair();" in TEST
+assert "test_boot_enabled_snapshot_fails_closed_as_a_pair" in TEST
+assert "test_boot_enabled_snapshot_fails_closed_as_a_pair();" in TEST
 assert "is_fw_enabled != 0 && is_fw_enabled != 1" in default_filter
 assert 'firewall_read_enabled_setting("fw_enable_x"' not in default_filter
 assert "is_nat_enabled != 0 && is_nat_enabled != 1" in default_nat
@@ -410,11 +427,9 @@ assert "nat_restore_status = ipt_nat_default_with_snapshot(nat_required);" in bo
 assert "ipv4_filter_status = ipt_filter_default_with_snapshot(firewall_enabled);" in boot
 assert "nat_restore_status = ipt_nat_default();" not in boot
 assert "ipv4_filter_status = ipt_filter_default();" not in boot
-assert boot.index('firewall_enable_status = rc_read_firewall_boot_enabled(') < boot.index(
-    "ipv4_filter_status = ipt_filter_default_with_snapshot(firewall_enabled);"
-)
-assert boot.index('nat_enable_status = rc_read_firewall_boot_enabled(') < boot.index(
-    "nat_restore_status = ipt_nat_default_with_snapshot(nat_required);"
-)
+assert boot.count("firewall_snapshot_status = rc_read_firewall_boot_enabled_snapshot(") == 1
+assert "firewall_enable_status = firewall_snapshot_status;" in boot
+assert "nat_enable_status = firewall_snapshot_status;" in boot
+assert "rc_read_firewall_boot_enabled(" not in RC_SOURCE
 
 print("Firewall IP NVRAM snapshot and builder transaction contract: PASS")

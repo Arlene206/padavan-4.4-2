@@ -284,16 +284,22 @@ jobs:
           assert path_filters.count('      - "trunk/user/rc/src/service_start_status.h"') == 2
           assert path_filters.count('      - "trunk/user/rc/src/init_router_result_policy.h"') == 2
           startup = body(rc, "init_router(void)")
-          boot_reader = body(rc, "rc_read_firewall_boot_enabled(const char *param_name, int *enabled)")
-          assert "nvram_get_checked(param_name, &value)" in boot_reader
-          assert "firewall_nvram_match_status(" in boot_reader
-          assert "errno = status;" in boot_reader
-          assert 'firewall_enable_status = rc_read_firewall_boot_enabled(' in startup
-          assert '"fw_enable_x", &firewall_enabled' in startup
-          assert 'nat_enable_status = rc_read_firewall_boot_enabled(' in startup
-          assert '"wan_nat_x", &nat_required' in startup
-          assert startup.index('"fw_enable_x", &firewall_enabled') < startup.index("ipv4_filter_status = ipt_filter_default_with_snapshot(firewall_enabled);")
-          assert startup.index('"wan_nat_x", &nat_required') < startup.index("nat_restore_status = ipt_nat_default_with_snapshot(nat_required);")
+          boot_reader = body(rc, "rc_read_firewall_boot_enabled_snapshot(int *firewall_enabled, int *nat_required)")
+          begin_reader = body(rc, "rc_firewall_boot_nvram_transaction_begin(void *context)")
+          get_reader = body(rc, "rc_firewall_boot_nvram_transaction_get(void *context, const char *param_name,")
+          end_reader = body(rc, "rc_firewall_boot_nvram_transaction_end(void *context)")
+          assert 'fields[0].param_name = "fw_enable_x";' in boot_reader
+          assert 'fields[1].param_name = "wan_nat_x";' in boot_reader
+          assert "rc_wan_nvram_copy_snapshot(" in boot_reader
+          assert "firewall_nvram_boot_enabled_snapshot_status(" in boot_reader
+          assert "nvram_transaction_begin((struct nvram_transaction *)context)" in begin_reader
+          assert "nvram_transaction_get((struct nvram_transaction *)context," in get_reader
+          assert "nvram_transaction_end((struct nvram_transaction *)context)" in end_reader
+          assert startup.count("firewall_snapshot_status = rc_read_firewall_boot_enabled_snapshot(") == 1
+          assert "firewall_enable_status = firewall_snapshot_status;" in startup
+          assert "nat_enable_status = firewall_snapshot_status;" in startup
+          assert startup.index("firewall_snapshot_status = rc_read_firewall_boot_enabled_snapshot(") < startup.index("ipv4_filter_status = ipt_filter_default_with_snapshot(firewall_enabled);")
+          assert startup.index("firewall_snapshot_status = rc_read_firewall_boot_enabled_snapshot(") < startup.index("nat_restore_status = ipt_nat_default_with_snapshot(nat_required);")
           assert "nat_restore_status = ipt_nat_default();" not in startup
           assert "ipv4_filter_status = ipt_filter_default();" not in startup
           assert "firewall_startup_status =" in startup

@@ -42,6 +42,28 @@ firewall_nvram_match_status(int api_result, int saved_errno,
 	return 0;
 }
 
+/* Interpret the paired flags only after their shared NVRAM transaction closes.
+ * Missing or non-"1" legacy values disable the respective feature; a failed
+ * snapshot disables both prerequisites. */
+static inline int
+firewall_nvram_boot_enabled_snapshot_status(
+	int snapshot_status, const char *firewall_value, const char *nat_value,
+	int *firewall_enabled, int *nat_required)
+{
+	if (!firewall_enabled || !nat_required)
+		return EINVAL;
+	*firewall_enabled = 0;
+	*nat_required = 0;
+	if (snapshot_status != 0)
+		return snapshot_status > 0 ? snapshot_status : EIO;
+	if (!firewall_value || !nat_value)
+		return EIO;
+
+	*firewall_enabled = (strcmp(firewall_value, "1") == 0);
+	*nat_required = (strcmp(nat_value, "1") == 0);
+	return 0;
+}
+
 /* Strict integer counterpart for numeric firewall modes such as macfilter. */
 static inline int
 firewall_nvram_int_status(int api_result, int saved_errno,
