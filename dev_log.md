@@ -1,3 +1,10 @@
+## 2026-12-09 — Watch the public mapping lookup contract header
+
+- The clock-error lookup result is now a public `upnpredirect.h` contract consumed by the daemon and SOAP handlers. Added that header to the MiniUPnP text-policy workflow's identical push/PR path filters and its watched-path assertion so a future API-result change cannot bypass the regression.
+- Parent main: `56f483d6e7eccf007d12d1abe1234d0a43cd196a`. Exact-SHA source-policy validation pending.
+
+---
+
 ## 2026-12-09 — Align Tomato source contract with named lookup error
 
 - The source checker retained one earlier assertion for the by-index getter's temporary literal `-2` after the API was promoted to `UPNP_REDIRECTION_INFO_CLOCK_ERROR`. The production getter and Tomato consumer already used the named constant; updated the stale assertion to the current contract.

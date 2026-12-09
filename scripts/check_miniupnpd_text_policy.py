@@ -199,6 +199,7 @@ for path in (
     ".github/workflows/miniupnpd-text-input-policy.yml",
     "trunk/user/miniupnpd/miniupnpd-2.x/upnpsoap.c",
     "trunk/user/miniupnpd/miniupnpd-2.x/upnpredirect.c",
+    "trunk/user/miniupnpd/miniupnpd-2.x/upnpredirect.h",
     "trunk/user/miniupnpd/miniupnpd-2.x/miniupnpd.c",
     "trunk/user/miniupnpd/miniupnpd-2.x/natpmp.c",
     "trunk/user/miniupnpd/miniupnpd-2.x/pcpserver.c",
