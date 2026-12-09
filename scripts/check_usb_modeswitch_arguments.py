@@ -159,7 +159,7 @@ for line in source.splitlines():
 if source.count("ret = libusb_open(dev, &devh);") != 3:
     fail("all device open paths must check the libusb status before using the handle")
 open_sites = [match.start() for match in re.finditer(
-    r"ret = libusb_open\\(dev, &devh\\);", source
+    r"ret = libusb_open\(dev, &devh\);", source
 )]
 if len(open_sites) != 3:
     fail("all three device-open call sites must retain explicit result checks")

@@ -1,3 +1,9 @@
+## 2026-12-09 — Fix the USB device-open source checker regex
+
+- Exact-head USB modeswitch Actions run #48268243315 on `840c38da6910b956f76e4cc1a1f663610610f6be`: the GNU89 ASan/UBSan regression binary passed, including the new MBIM scan-result policy. The source checker failed because its regex was over-escaped and searched for literal backslashes rather than matching the parentheses in each `libusb_open` call. Corrected the pattern to match the three call sites; production C code unchanged.
+
+---
+
 ## 2026-12-09 — Bound MBIM device enumeration and preserve scan errors
 
 - `findMBIMConfig()` reused one integer for both the outer `devs[]` cursor and the inner interface loop. After inspecting a configuration, the next device lookup could jump by the interface count and read beyond the device list. Replaced the sentinel walk with a `libusb_get_device_list()` count-bounded loop and independent `device_index` / `interface_index` counters.
