@@ -1601,6 +1601,26 @@ int switchSonyMode ()
 }
 
 
+static int
+usb_modeswitch_read_active_config_altsettings(size_t interface_index,
+                                               int *altsetting_count,
+                                               const void **altsettings,
+                                               void *context)
+{
+    const struct libusb_config_descriptor *config =
+        (const struct libusb_config_descriptor *)context;
+
+    if (config == NULL || altsetting_count == NULL || altsettings == NULL ||
+        config->interface == NULL ||
+        interface_index >= (size_t)config->bNumInterfaces)
+        return -1;
+
+    *altsetting_count = config->interface[interface_index].num_altsetting;
+    *altsettings = config->interface[interface_index].altsetting;
+    return 0;
+}
+
+
 /* Detach driver
  */
 int detachDrivers()
@@ -1623,15 +1643,18 @@ int detachDrivers()
 		return 0;
 	}
 
+	if (!usb_modeswitch_all_interface_altsettings_are_valid(
+			config->bNumInterfaces,
+			usb_modeswitch_read_active_config_altsettings,
+			config)) {
+		SHOW_PROGRESS(output,
+			" Active interface descriptors are incomplete; cannot safely inspect all drivers. Abort\n");
+		libusb_free_config_descriptor(config);
+		abortExit();
+		return 0;
+	}
+
 	for (i = 0; i < config->bNumInterfaces; i++) {
-		if (!usb_modeswitch_altsetting_array_is_valid(
-				config->interface[i].num_altsetting,
-				config->interface[i].altsetting)) {
-			SHOW_PROGRESS(output,
-				" Skipping interface entry %d with no alternate-setting descriptor.\n",
-				i);
-			continue;
-		}
 		interface_number =
 			config->interface[i].altsetting[0].bInterfaceNumber;
 		checked++;

@@ -194,6 +194,26 @@ if "config_status = libusb_get_active_config_descriptor(dev, &config);" not in d
    "usb_modeswitch_interface_array_is_valid(" not in detach or \
    "libusb_free_config_descriptor(config);" not in detach:
     fail("detachDrivers must validate active configuration results and release descriptors")
+
+if "usb_modeswitch_all_interface_altsettings_are_valid(" not in policy or \
+   "usb_modeswitch_all_interface_altsettings_are_valid(" not in detach or \
+   "usb_modeswitch_read_active_config_altsettings" not in source or \
+   "test_detach_driver_altsetting_preflight_policy" not in test:
+    fail("driver detachment must preflight every interface alternate-setting array")
+preflight_start = detach.index("if (!usb_modeswitch_all_interface_altsettings_are_valid(")
+preflight_abort = detach.index("abortExit();", preflight_start)
+driver_loop = detach.index("for (i = 0; i < config->bNumInterfaces; i++)", preflight_abort)
+driver_query = detach.index("libusb_kernel_driver_active(devh, interface_number)", driver_loop)
+if not preflight_start < preflight_abort < driver_loop < driver_query:
+    fail("all-interface descriptor preflight must abort before any kernel-driver query")
+if "Skipping interface entry" in detach:
+    fail("malformed interface descriptors must not be silently skipped during driver enumeration")
+reader_start = source.index("usb_modeswitch_read_active_config_altsettings(")
+reader_end = source.index("int detachDrivers()", reader_start)
+reader_body = source[reader_start:reader_end]
+if "config->interface[interface_index].num_altsetting" not in reader_body or \
+   "config->interface[interface_index].altsetting" not in reader_body:
+    fail("active-config reader must expose each interface's actual alternate-setting array")
 invalid_config_start = detach.index("if (!usb_modeswitch_interface_array_is_valid(")
 invalid_config_end = detach.index("for (i = 0; i < config->bNumInterfaces; i++)", invalid_config_start)
 invalid_config_branch = detach[invalid_config_start:invalid_config_end]
@@ -380,6 +400,7 @@ for marker in (
     "USB modeswitch message-buffer partial allocation cleanup policy: PASS",
     "USB modeswitch first-interface descriptor bounds policy: PASS",
     "USB modeswitch active configuration descriptor bounds policy: PASS",
+    "USB modeswitch all-interface alternate-setting preflight policy: PASS",
     "USB modeswitch MBIM VID/PID and bus-device match policy: PASS",
     "USB modeswitch MBIM scan error result policy: PASS",
     "USB modeswitch libusb device-list result policy: PASS",

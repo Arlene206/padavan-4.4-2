@@ -236,6 +236,85 @@ test_first_interface_altsetting_validation(void)
 }
 
 
+struct test_interface_altsetting {
+    int count;
+    const void *descriptors;
+};
+
+struct test_interface_config {
+    size_t interface_count;
+    struct test_interface_altsetting interfaces[3];
+};
+
+static int
+read_test_interface_altsettings(size_t interface_index,
+                                int *altsetting_count,
+                                const void **altsettings,
+                                void *context)
+{
+    struct test_interface_config *config =
+        (struct test_interface_config *)context;
+
+    if (config == NULL || altsetting_count == NULL || altsettings == NULL ||
+        interface_index >= config->interface_count)
+        return -1;
+
+    *altsetting_count = config->interfaces[interface_index].count;
+    *altsettings = config->interfaces[interface_index].descriptors;
+    return 0;
+}
+
+
+static int
+test_detach_driver_altsetting_preflight_policy(void)
+{
+    struct test_interface_config config;
+    unsigned char descriptor;
+
+    memset(&config, 0, sizeof(config));
+    config.interface_count = 2;
+    config.interfaces[0].count = 1;
+    config.interfaces[0].descriptors = &descriptor;
+    config.interfaces[1].count = 1;
+    config.interfaces[1].descriptors = &descriptor;
+
+    if (!usb_modeswitch_all_interface_altsettings_are_valid(
+            config.interface_count, read_test_interface_altsettings,
+            &config))
+        return fail("complete interface descriptor set was rejected");
+
+    config.interfaces[1].count = 0;
+    if (usb_modeswitch_all_interface_altsettings_are_valid(
+            config.interface_count, read_test_interface_altsettings,
+            &config))
+        return fail("a missing later interface descriptor was hidden by an earlier valid interface");
+
+    config.interfaces[1].count = -1;
+    if (usb_modeswitch_all_interface_altsettings_are_valid(
+            config.interface_count, read_test_interface_altsettings,
+            &config))
+        return fail("a negative later alternate-setting count was accepted");
+
+    config.interfaces[1].count = 1;
+    config.interfaces[1].descriptors = NULL;
+    if (usb_modeswitch_all_interface_altsettings_are_valid(
+            config.interface_count, read_test_interface_altsettings,
+            &config))
+        return fail("a NULL later alternate-setting array was accepted");
+
+    config.interfaces[1].descriptors = &descriptor;
+    if (usb_modeswitch_all_interface_altsettings_are_valid(
+            0, read_test_interface_altsettings, &config) ||
+        usb_modeswitch_all_interface_altsettings_are_valid(
+            config.interface_count, NULL, &config) ||
+        usb_modeswitch_all_interface_altsettings_are_valid(
+            config.interface_count, read_test_interface_altsettings, NULL))
+        return fail("invalid whole-interface preflight arguments were accepted");
+
+    return 0;
+}
+
+
 static int
 test_device_list_result_validation(void)
 {
@@ -559,6 +638,9 @@ main(void)
 
     if (test_dispatcher_tcl_argument_serialization() != 0)
         return 1;
+    if (test_detach_driver_altsetting_preflight_policy() != 0)
+        return 1;
+    puts("USB modeswitch all-interface alternate-setting preflight policy: PASS");
     if (test_device_list_result_validation() != 0)
         return 1;
     puts("USB modeswitch libusb device-list result policy: PASS");

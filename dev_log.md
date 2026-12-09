@@ -1,3 +1,10 @@
+## 2026-12-09 — Preflight every USB interface before driver detachment
+
+- Review of `detachDrivers()` found it skipped interfaces with invalid alternate-setting counts or NULL arrays. If a later interface was malformed but an earlier one valid, `checked` still became nonzero and the function could report success; most switching call sites ignore this return value.
+- Added a complete structural preflight across every active interface before the first kernel-driver query or detach. Missing, zero-count, negative-count and NULL arrays now abort before driver-side effects. Added mixed valid/invalid GNU89 ASan/UBSan policy cases and source-order assertions. Exact-head USB Actions pending; firmware L3 requires Build/TRX/artifact on the same production source SHA.
+
+---
+
 ## 2026-12-09 — Update the USB list-acquisition checker for bounded enumeration
 
 - Exact-head USB run #48269878847 on `4d75beac2cb10d0bf7262b34cf83d972ac39e928` failed in the static checker before descriptor checks: an existing contract still searched for the previous sentinel-loop form (`if (libusb_get_device_list...)` / `while ((dev = devs[i++])`) after `search_devices()` had been converted to a returned count and bounded `for` loop. Updated the checker to locate the count-returning call and bounded loop, and to require cleanup of a partially returned list on failure. Host GNU89/ASan/UBSan policy tests had passed.

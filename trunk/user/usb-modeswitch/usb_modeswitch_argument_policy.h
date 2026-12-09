@@ -231,6 +231,41 @@ usb_modeswitch_altsetting_array_is_valid(int altsetting_count,
     return altsetting_count > 0 && altsettings != NULL;
 }
 
+typedef int (*usb_modeswitch_altsetting_reader)(size_t interface_index,
+                                                   int *altsetting_count,
+                                                   const void **altsettings,
+                                                   void *context);
+
+/*
+ * Require a complete descriptor set before callers perform interface-wide
+ * operations. A partially readable interface list is not a safe inventory.
+ */
+static int
+usb_modeswitch_all_interface_altsettings_are_valid(
+    size_t interface_count, usb_modeswitch_altsetting_reader reader,
+    void *context)
+{
+    size_t interface_index;
+    int altsetting_count;
+    const void *altsettings;
+
+    if (interface_count == 0 || reader == NULL || context == NULL)
+        return 0;
+
+    for (interface_index = 0; interface_index < interface_count;
+         interface_index++) {
+        altsetting_count = 0;
+        altsettings = NULL;
+        if (reader(interface_index, &altsetting_count, &altsettings,
+                   context) != 0 ||
+            !usb_modeswitch_altsetting_array_is_valid(altsetting_count,
+                                                       altsettings))
+            return 0;
+    }
+    return 1;
+}
+
+
 static int
 usb_modeswitch_endpoint_array_is_valid(int endpoint_count,
                                        const void *endpoints)
