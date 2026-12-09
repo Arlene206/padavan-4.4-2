@@ -24,7 +24,7 @@ require('#include "runsvdir_sigchld_policy.h"' in SOURCE,
         "runsvdir must use the shared SIGCHLD/wait policy")
 begin = SOURCE.index("runsvdir_sigchld_guard_begin(&guard)")
 spawn = SOURCE.index("pid = spawn(opt_s_argv)", begin)
-wait = SOURCE.index("runsvdir_wait_for_child(pid)", spawn)
+wait = SOURCE.index("runsvdir_wait_for_child(pid,", spawn)
 end = SOURCE.index("runsvdir_sigchld_guard_end(&guard)", wait)
 require(begin < spawn < wait < end,
         "SIGCHLD must be made waitable before spawn and restored after reaping")
