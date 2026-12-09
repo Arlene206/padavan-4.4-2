@@ -775,7 +775,7 @@ upnp_get_redirection_infos_by_index(int index,
 		if (miniupnpd_get_lease_remaining(timestamp, leaseduration) != 0) {
 			syslog(LOG_ERR, "could not calculate remaining UPnP lease: %s",
 			       strerror(errno));
-			return -1;
+			return -2; /* clock unavailable; do not publish a partial save */
 		}
 		if(proto == IPPROTO_TCP)
 			memcpy(protocol, "TCP", 4);

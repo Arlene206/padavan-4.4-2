@@ -1,3 +1,11 @@
+## 2026-12-09 — Make Tomato lease persistence fail closed on clock errors
+
+- Tomato's save path reconstructed absolute mapping expiry with unchecked `time(NULL) + leaseduration`; a failed/overflowing clock could overwrite its persisted mapping file with invalid timestamps. It now uses the shared checked expiry helper and publishes the temporary file only after all writes and close succeed.
+- The by-index mapping query now returns a distinct `-2` for clock conversion errors, allowing Tomato save to discard rather than rename a partial snapshot. Tomato load validates the clock into the backend's unsigned epoch domain before replaying any stored mapping; a failure skips replay and leaves the data file intact.
+- Parent main: `47e7c44cf9574e2611c0bc3c898873c6c1b4491a`. Exact-SHA source-policy and firmware validation pending.
+
+---
+
 ## 2026-12-09 — Keep pinhole timestamp local scoped to supported firewall builds
 
 - Scoped the new-pinholes expiry local to the `USE_PF`/`USE_NETFILTER` build condition. This avoids an unused-local warning in configurations where IGD pinhole support is compiled without either firewall backend; the checked timestamp is only referenced in those backend branches.

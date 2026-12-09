@@ -57,6 +57,7 @@
 #endif /* TOMATO */
 #include "macros.h"
 #include "upnpglobalvars.h"
+#include "miniupnpd_lease_time_policy.h"
 #include "upnphttp.h"
 #include "upnpdescgen.h"
 #include "miniupnpdpath.h"
@@ -137,6 +138,8 @@ tomato_save(const char *fname)
 	char desc[64];
 	char rhost[32];
 	int n;
+	int result;
+	int save_ok;
 	FILE *f;
 	int t;
 	char tmp[128];
@@ -147,14 +150,31 @@ tomato_save(const char *fname)
 		if ((f = fdopen(t, "w")) != NULL)
 		{
 			n = 0;
-			while (upnp_get_redirection_infos_by_index(n, &eport, proto, &iport, iaddr, sizeof(iaddr), desc, sizeof(desc), rhost, sizeof(rhost), &leaseduration) == 0)
+			save_ok = 1;
+			while ((result = upnp_get_redirection_infos_by_index(
+			                n, &eport, proto, &iport, iaddr, sizeof(iaddr),
+			                desc, sizeof(desc), rhost, sizeof(rhost),
+			                &leaseduration)) == 0)
 			{
-				timestamp = (leaseduration > 0) ? time(NULL) + leaseduration : 0;
-				fprintf(f, "%s %u %s %u [%s] %u\n", proto, eport, iaddr, iport, desc, timestamp);
+				if (miniupnpd_lease_expiry_now(leaseduration, &timestamp) != 0) {
+					syslog(LOG_ERR, "Tomato: could not calculate saved lease expiry: %m");
+					save_ok = 0;
+					break;
+				}
+				if (fprintf(f, "%s %u %s %u [%s] %u\\n",
+				            proto, eport, iaddr, iport, desc, timestamp) < 0) {
+					syslog(LOG_ERR, "Tomato: could not write saved UPnP mapping: %m");
+					save_ok = 0;
+					break;
+				}
 				++n;
 			}
-			fclose(f);
-			rename(tmp, fname);
+			if (result == -2)
+				save_ok = 0;
+			if (fclose(f) != 0)
+				save_ok = 0;
+			if (save_ok && rename(tmp, fname) < 0)
+				syslog(LOG_ERR, "Tomato: could not publish saved UPnP mappings: %m");
 		}
 		else
 		{
@@ -173,7 +193,7 @@ tomato_load(void)
 	unsigned short iport;
 	unsigned int leaseduration;
 	unsigned int timestamp;
-	time_t current_time;
+	unsigned int current_time;
 	char proto[4];
 	char iaddr[32];
 	char *rhost;
@@ -181,9 +201,12 @@ tomato_load(void)
 
 	if ((f = fopen("/etc/upnp/data", "r")) != NULL)
 	{
-		current_time = time(NULL);
-		s[sizeof(s) - 1] = 0;
-		while (fgets(s, sizeof(s) - 1, f)) {
+		errno = 0;
+		if (miniupnpd_lease_time_to_uint(time(NULL), &current_time) != 0) {
+			syslog(LOG_ERR, "Tomato: could not read a valid clock; skipping saved UPnP mappings: %m");
+		} else {
+			s[sizeof(s) - 1] = 0;
+			while (fgets(s, sizeof(s) - 1, f)) {
 			if (sscanf(s, "%3s %hu %31s %hu [%*[^]]] %u", proto, &eport, iaddr, &iport, &timestamp) >= 4)
 			{
 				if (((a = strchr(s, '[')) != NULL) && ((b = strrchr(a, ']')) != NULL))
@@ -205,6 +228,7 @@ tomato_load(void)
 						a + 1, proto, eport, iaddr, iport, timestamp, leaseduration);
 					upnp_redirect(rhost, eport, iaddr, iport, proto, a + 1, leaseduration);
 				}
+			}
 			}
 		}
 		fclose(f);

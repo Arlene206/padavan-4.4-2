@@ -51,7 +51,8 @@ upnp_get_redirection_infos(unsigned short eport, const char * protocol,
 
 /* upnp_get_redirection_infos_by_index()
  * returns : 0 on success
- *           -1 failed to get the port mapping or index out of range */
+ *           -1 failed to get the port mapping or index out of range
+ *           -2 could not calculate a finite mapping's remaining lease */
 int
 upnp_get_redirection_infos_by_index(int index,
                                     unsigned short * eport, char * protocol,

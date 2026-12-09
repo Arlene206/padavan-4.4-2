@@ -8,6 +8,7 @@ REDIRECT = (BASE / "upnpredirect.c").read_text()
 NATPMP = (BASE / "natpmp.c").read_text()
 PCP = (BASE / "pcpserver.c").read_text()
 PINHOLE = (BASE / "upnppinhole.c").read_text()
+DAEMON = (BASE / "miniupnpd.c").read_text()
 POLICY = (BASE / "miniupnpd_text_policy.h").read_text()
 LEASE_TIME_POLICY = (BASE / "miniupnpd_lease_time_policy.h").read_text()
 TEST = (BASE / "tests/miniupnpd_text_policy_test.c").read_text()
@@ -31,6 +32,18 @@ def function_body(source, marker):
 
 
 lease_loader = function_body(REDIRECT, "int\nreload_from_lease_file()")
+assert "miniupnpd_lease_time_policy.h" in DAEMON
+tomato_save = function_body(DAEMON, "tomato_save(const char *fname)")
+tomato_load = function_body(DAEMON, "tomato_load(void)")
+assert "miniupnpd_lease_expiry_now(leaseduration, &timestamp)" in tomato_save
+assert "result == -2" in tomato_save
+assert "if (save_ok && rename(tmp, fname) < 0)" in tomato_save
+assert "time(NULL) + leaseduration" not in tomato_save
+assert "miniupnpd_lease_time_to_uint(time(NULL), &current_time)" in tomato_load
+assert tomato_load.index("miniupnpd_lease_time_to_uint(time(NULL), &current_time)") < tomato_load.index("while (fgets(")
+assert "skipping saved UPnP mappings" in tomato_load
+assert "return -2; /* clock unavailable; do not publish a partial save */" in function_body(REDIRECT, "upnp_get_redirection_infos_by_index(int index")
+
 assert "miniupnpd_lease_time_policy.h" in PINHOLE
 assert "miniupnpd_lease_remaining_now" in LEASE_TIME_POLICY
 pinhole_add = function_body(PINHOLE, "upnp_add_inboundpinhole(const char * raddr")
@@ -173,6 +186,7 @@ for path in (
     ".github/workflows/miniupnpd-text-input-policy.yml",
     "trunk/user/miniupnpd/miniupnpd-2.x/upnpsoap.c",
     "trunk/user/miniupnpd/miniupnpd-2.x/upnpredirect.c",
+    "trunk/user/miniupnpd/miniupnpd-2.x/miniupnpd.c",
     "trunk/user/miniupnpd/miniupnpd-2.x/natpmp.c",
     "trunk/user/miniupnpd/miniupnpd-2.x/pcpserver.c",
     "trunk/user/miniupnpd/miniupnpd-2.x/upnppinhole.c",
