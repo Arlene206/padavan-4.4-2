@@ -147,11 +147,11 @@ usb_modeswitch_read_config_line(FILE *stream, char *destination,
 
 
 /*
- * Duplicate one validated configuration line using the supplied allocator.
+ * Duplicate one validated string using the supplied allocator.
  * Keeping allocation injectable makes the production OOM branch testable.
  */
 static char *
-usb_modeswitch_duplicate_config_line(const char *source,
+usb_modeswitch_duplicate_string(const char *source,
                                      void *(*allocate)(size_t))
 {
     size_t length;

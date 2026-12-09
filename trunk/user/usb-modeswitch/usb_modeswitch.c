@@ -1760,11 +1760,17 @@ struct libusb_device* search_devices( int *numFound, int vendor, char* productLi
 	if (!vendor || *productList == '\0')
 		return NULL;
 
-	listcopy = malloc(strlen(productList)+1);
+	listcopy = usb_modeswitch_duplicate_string(productList, malloc);
+	if (listcopy == NULL) {
+		fprintf(stderr, "Error: could not allocate product ID list. Abort\n\n");
+		abortExit();
+	}
 
 	if (libusb_get_device_list(ctx, &devs) < 0) {
 		perror("Libusb failed to get USB access!");
-		return 0;
+		free(listcopy);
+		listcopy = NULL;
+		abortExit();
 	}
 
 	while ((dev = devs[i++]) != NULL) {
@@ -1994,7 +2000,7 @@ char* ReadParseParam(const char* FileName, char *VariableName)
 			if (Equal==NULL or ( Comment!=NULL and Comment<=Equal))
 				goto NextLine;	// Comment or irrelevant, don't save
 			Len=strlen(Str)+1;
-			ConfigBuffer[numLines] = usb_modeswitch_duplicate_config_line(Str, malloc);
+			ConfigBuffer[numLines] = usb_modeswitch_duplicate_string(Str, malloc);
 			if (ConfigBuffer[numLines] == NULL) {
 				fprintf(stderr, "Error: could not allocate memory for configuration line. Abort\n");
 				if (file != NULL)

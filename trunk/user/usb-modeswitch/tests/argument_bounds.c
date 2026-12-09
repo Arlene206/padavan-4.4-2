@@ -334,14 +334,14 @@ main(void)
 
         allocation_should_fail = 1;
         allocation_requested = 0;
-        if (usb_modeswitch_duplicate_config_line(config_line,
+        if (usb_modeswitch_duplicate_string(config_line,
                                                   test_config_allocator) != NULL ||
             allocation_requested != sizeof(config_line))
             return fail("configuration line OOM was not returned as a NULL allocation");
 
         allocation_should_fail = 0;
         allocation_requested = 0;
-        copy = usb_modeswitch_duplicate_config_line(config_line,
+        copy = usb_modeswitch_duplicate_string(config_line,
                                                     test_config_allocator);
         if (copy == NULL || allocation_requested != sizeof(config_line) ||
             strcmp(copy, config_line) != 0) {
@@ -349,8 +349,8 @@ main(void)
             return fail("configuration line duplicate did not preserve its full NUL-terminated input");
         }
         free(copy);
-        if (usb_modeswitch_duplicate_config_line(NULL, test_config_allocator) != NULL ||
-            usb_modeswitch_duplicate_config_line(config_line, NULL) != NULL)
+        if (usb_modeswitch_duplicate_string(NULL, test_config_allocator) != NULL ||
+            usb_modeswitch_duplicate_string(config_line, NULL) != NULL)
             return fail("invalid configuration line allocator/source was accepted");
     }
 

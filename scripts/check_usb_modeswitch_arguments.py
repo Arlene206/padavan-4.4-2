@@ -99,11 +99,23 @@ if "if (ret < 0)" not in source or "ret = readArguments(argc, argv);" not in sou
     fail("main does not stop before device I/O when argument parsing rejects an oversized value")
 if "if (longConfig == NULL)" not in source:
     fail("embedded config allocation failure is not checked")
-if "usb_modeswitch_duplicate_config_line(Str, malloc)" not in source:
+if "usb_modeswitch_duplicate_string(Str, malloc)" not in source:
     fail("configuration line storage must use the injectable checked allocator")
-if "usb_modeswitch_duplicate_config_line(const char *source," not in policy:
+if "usb_modeswitch_duplicate_string(const char *source," not in policy:
     fail("checked configuration line allocation helper is missing")
-allocation_call = source.index("ConfigBuffer[numLines] = usb_modeswitch_duplicate_config_line(Str, malloc);")
+
+product_list_copy = "listcopy = usb_modeswitch_duplicate_string(productList, malloc);"
+if product_list_copy not in source:
+    fail("search_devices must duplicate the product list through the checked allocator")
+product_list_call = source.index(product_list_copy)
+product_list_null = source.index("if (listcopy == NULL)", product_list_call)
+device_list_call = source.index("if (libusb_get_device_list(ctx, &devs) < 0)", product_list_null)
+product_list_error = source[device_list_call:source.index("while ((dev = devs[i++])", device_list_call)]
+if not product_list_call < product_list_null < device_list_call:
+    fail("product-list allocation must be checked before acquiring the USB device list")
+if "free(listcopy);" not in product_list_error or "abortExit();" not in product_list_error:
+    fail("libusb device-list acquisition failure must release the product-list copy before aborting")
+allocation_call = source.index("ConfigBuffer[numLines] = usb_modeswitch_duplicate_string(Str, malloc);")
 allocation_null = source.index("if (ConfigBuffer[numLines] == NULL)", allocation_call)
 allocation_abort = source.index("abortExit();", allocation_null)
 line_count_increment = source.index("numLines++;", allocation_abort)
