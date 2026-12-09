@@ -1490,10 +1490,23 @@ launch_wan_pppd_locked(int unit, int wan_proto,
 		if (wan_proto != IPV4_WAN_PROTO_L2TP &&
 		    launch_mode->multiwan_enabled) {
 			cleanup_status = kill_services(svcs_pppd, 5, 1);
-			if (cleanup_status != 0)
+			if (cleanup_status != 0) {
 				logmessage(LOGNAME,
-					   "failed to stop partial multi-WAN PPP sessions after launch failure (status=%d)",
-					   cleanup_status);
+						   "failed to stop partial multi-WAN PPP sessions after launch failure (status=%d)",
+						   cleanup_status);
+			} else {
+				/*
+				 * Keep macvlan devices until every partial PPP daemon has
+				 * stopped. Then use the same cleanup-only path as WAN teardown.
+				 */
+				errno = 0;
+				cleanup_status = eval(
+					"/usr/bin/mwan.sh", "--rc-lifecycle-locked", "--cleanup");
+				if (cleanup_status != 0)
+					logmessage(LOGNAME,
+							   "failed to remove partial multi-WAN interfaces after launch failure (status=%d)",
+							   cleanup_status);
+			}
 		}
 		/*
 		 * The WAN marker is published before xl2tpd start so concurrent

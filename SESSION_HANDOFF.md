@@ -1,9 +1,9 @@
 <!-- CURRENT_SESSION_STATUS_START -->
-## Current session handoff — 2026-12-09 (refreshed after XY-C1 L3)
+## Current session handoff — 2026-12-10 (PPPoE-MWAN partial-start rollback)
 
 ### Git state
 - Repository: `Arlene206/padavan-4.4-2`.
-- Source/test checkpoint main: `4e6c2be497b4184278dc0e15b80732f34285dafb`; prior handoff-only commit: `06250eb9b831dcc915af6f268e0774153fd79532`. Fetch live main before any new write; do not assume either SHA remains HEAD after this handoff refresh.
+- Previous source/test baseline: `4e6c2be497b4184278dc0e15b80732f34285dafb`; parent of the PPPoE-MWAN partial-start rollback fix: `e7a09ac6e49d887b35ea0ae2f2990da0297f066c`; resulting source/test checkpoint: `THIS COMMIT`. Fetch live main before any new write.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (verified unchanged; read-only).
 - Historical `work/*` branches are not workspaces. Keep new development on `main`.
 - Create complete blobs/tree/one commit per logical slice; update main with `force:false` and exact `expected_sha`. No force push.
@@ -17,6 +17,8 @@
 - After the prior handoff refresh, the exact handoff commit SHA `06250eb9b831dcc915af6f268e0774153fd79532` also passed AI handoff validation (`48345519670`) and the remaining triggered host regressions: MiniUPnP NFQUEUE `48345519646`, select bounds `48345519589`, UDP framing `48345519545`, SSDP M-SEARCH `48345519944`, options parser `48345519832`, network/lease `48345519676`, and 802.1x `48345519733`.
 - Process lifecycle inventory `48343219229` and NVRAM transaction audit `48343219741` passed on `2ddd771e...`.
 
+- PPPoE-MWAN partial-start rollback: `net_ppp.c` now invokes the existing cleanup-only mode after partial PPPD stop succeeds; if process stop fails, macvlan cleanup is skipped. `check_pppoe_mwan_status.py` requires this ordering and original launch-errno preservation. Source/test change is in `THIS COMMIT`; exact-head Actions are PENDING at authoring time.
+- L1 source review completed for this rollback. L2 host/source-contract Actions must pass on the exact commit; L3 target build and L4 hardware validation for this source change remain NOT VERIFIED.
 ### Firmware validation boundary
 - XY-C1 firmware validation run `48343219584` completed **SUCCESS** on production-source SHA `2ddd771e5baa1835d5dd9b3b085ac972992ea71c`.
 - Exact job `148443171664`: `Build XY-C1` PASS; `Verify TRX output` PASS; artifact upload PASS. Artifact `XY-C1-firmware-2ddd771e5baa1835d5dd9b3b085ac972992ea71c`, ID `16306400470`, size 12,984,609 bytes, expires `2026-12-16T16:10:40Z`.
@@ -24,9 +26,10 @@
 - Host regressions/source contracts are L2 evidence. Physical-router runtime (L4) remains NOT VERIFIED.
 
 ### First task for the next session
-1. Fetch live main and exact-head Actions first; backup must remain unchanged. The XY-C1 L3 task above is closed—do not keep polling run `48343219584`.
-2. Continue an independent source-backed networking/service review. A concrete candidate to verify is `mwan_cleanup_interfaces()` in `trunk/user/pppoe/mwan.sh`: it deletes any present `/sys/class/net/macvlan1..macvlan255` based on name alone. The comment says this range is reserved for PPPoE-MWAN; trace all creators and configuration contracts to prove that reservation is enforced before changing code. If unrelated same-named interfaces can exist, add an ownership/type gate and a regression proving they are preserved. Do not report this as a confirmed defect until that evidence is established.
-3. Do not repeat the OpenVPN credential-publication, VPN route-lease publication, or their checker-repair slices closed above. For any new logical fix: focused regression, complete-tree atomic commit, exact-SHA Actions, then update this handoff when its first action or validation boundary materially changes.
+1. Fetch live `main`, then check every exact-head `push` Action for `THIS COMMIT` (parent `e7a09ac6e49d887b35ea0ae2f2990da0297f066c`). Confirm the WAN route-status workflow executed the PPPoE-MWAN source contract and shell lifecycle regression. Triage any failure from its job log; do not infer firmware success from host checks.
+2. The name-only cleanup candidate in `mwan_cleanup_interfaces()` was traced across the complete `trunk/user` subtree: only `mwan.sh` creates the `macvlan1..255` names in current in-tree userland, matching the documented reserved range. No unrelated in-tree producer was found; do not change this namespace without new contrary evidence.
+3. Closed this session's confirmed rollback gap: `launch_wan_pppd_locked()` now runs `mwan.sh --rc-lifecycle-locked --cleanup` only after the partial-PPPD stop succeeds. If stop fails, preserve the interfaces for any surviving daemon. The checker requires ordering and restoration of the original launch errno. Do not repeat this slice.
+4. Continue with a distinct, source-backed WAN/network lifecycle review. Do not re-audit the already verified OpenVPN credential-publication, VPN route-lease publication, or this PPPoE-MWAN partial-start cleanup path.
 
 ### Mandatory handoff checkpoint
 Re-fetch live main, exact-SHA Actions, frozen backup immutability, and root log count/size before ending. The checkpoint is mandatory; a document edit is conditional. If all checkpoint facts and the first action remain accurate, explicitly conclude the checkpoint with no file change and no commit.

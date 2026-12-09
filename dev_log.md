@@ -1,3 +1,13 @@
+## 2026-12-10 00:18 CST (UTC+8) — Clean partial PPPoE-MWAN interfaces after failed startup
+
+- Base main SHA: `e7a09ac6e49d887b35ea0ae2f2990da0297f066c`; resulting commit: `THIS COMMIT`.
+- Confirmed a rollback gap in `launch_wan_pppd_locked()`: if `mwan.sh` partially created macvlan devices and then failed, RC invalidated the callback identity and attempted to stop partial `pppd` instances but did not invoke the existing cleanup-only path. The next start or full WAN teardown eventually cleaned them, but an unsuccessful start could leave unused interfaces allocated.
+- After `kill_services(svcs_pppd, 5, 1)` succeeds, RC now invokes `mwan.sh --rc-lifecycle-locked --cleanup` under the existing lifecycle lock. Cleanup is deliberately skipped when any PPPD stop fails, so a surviving daemon is not detached from its interface. The original launch errno is restored before returning; cleanup failure is logged without masking the primary error.
+- Extended `scripts/check_pppoe_mwan_status.py` to require callback invalidation → PPPD stop → cleanup-only invocation only on the successful-stop branch → original errno restoration. Existing `mwan_lifecycle.sh` exercises cleanup-only behavior and fail-closed interface deletion. No local repository checkout was available, so the updated checker and shell regression were not run locally; exact-head WAN Actions are PENDING at authoring time.
+- Validation boundary: L1 source review completed; L2 awaits exact-head host Actions; L3 target build and L4 physical-router behavior are NOT VERIFIED for this change.
+
+---
+
 ## 2026-12-09 — Record XY-C1 L3 firmware validation PASS
 
 - Exact XY-C1 run `48343219584` on production-source SHA `2ddd771e5baa1835d5dd9b3b085ac972992ea71c` completed SUCCESS. Job `148443171664` reports `Build XY-C1`, `Verify TRX output`, and artifact upload all PASS on that same SHA.
