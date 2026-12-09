@@ -107,6 +107,7 @@
 #include "ecp.h"
 #include "pathnames.h"
 #include "pppd_pidfile_policy.h"
+#include "pppd_pidfile_io_retry_policy.h"
 #include "pppd_wait_retry_policy.h"
 
 #ifdef USE_TDB
@@ -813,6 +814,20 @@ reopen_log()
     setlogmask(LOG_UPTO(LOG_INFO));
 }
 
+static ssize_t
+pppd_pidfile_system_read(int fd, void *buffer, size_t count, void *context)
+{
+    (void)context;
+    return read(fd, buffer, count);
+}
+
+static ssize_t
+pppd_pidfile_system_write(int fd, const void *buffer, size_t count, void *context)
+{
+    (void)context;
+    return write(fd, buffer, count);
+}
+
 static int
 read_process_start_time(pid_t pid, unsigned long long *start_time)
 {
@@ -835,7 +850,9 @@ read_process_start_time(pid_t pid, unsigned long long *start_time)
 	if (fd < 0)
 		return -1;
 	while (used < sizeof(buffer) - 1) {
-		count = read(fd, buffer + used, sizeof(buffer) - 1 - used);
+		count = pppd_pidfile_read_with_retry(
+            fd, buffer + used, sizeof(buffer) - 1 - used,
+            pppd_pidfile_system_read, NULL);
 		if (count < 0) {
 			if (errno == EINTR)
 				continue;
@@ -849,7 +866,8 @@ read_process_start_time(pid_t pid, unsigned long long *start_time)
 		used += (size_t)count;
 	}
 	if (used == sizeof(buffer) - 1) {
-		count = read(fd, &extra, 1);
+		count = pppd_pidfile_read_with_retry(
+            fd, &extra, 1U, pppd_pidfile_system_read, NULL);
 		if (count != 0) {
 			saved_errno = count < 0 ? errno : EOVERFLOW;
 			(void)close(fd);
@@ -885,12 +903,11 @@ write_pidfile_contents(const char *path, const char *record, size_t length)
 	if (fchmod(fd, 0644) != 0)
 		goto failed;
 	while (offset < length) {
-		ssize_t count = write(fd, record + offset, length - offset);
-		if (count < 0) {
-			if (errno == EINTR)
-				continue;
-			goto failed;
-		}
+		ssize_t count = pppd_pidfile_write_with_retry(
+            fd, record + offset, length - offset,
+            pppd_pidfile_system_write, NULL);
+        if (count < 0)
+            goto failed;
 		if (count == 0) {
 			errno = EIO;
 			goto failed;

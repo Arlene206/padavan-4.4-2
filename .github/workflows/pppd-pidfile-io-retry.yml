@@ -1,0 +1,46 @@
+name: PPPD bounded PID-file I/O retry regression
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/pppd-pidfile-io-retry.yml"
+      - "scripts/check_pppd_pidfile_io_retry.py"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/main.c"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/pppd_pidfile_io_retry_policy.h"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/tests/pppd_pidfile_io_retry_policy.c"
+  pull_request:
+    paths:
+      - ".github/workflows/pppd-pidfile-io-retry.yml"
+      - "scripts/check_pppd_pidfile_io_retry.py"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/main.c"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/pppd_pidfile_io_retry_policy.h"
+      - "trunk/user/pppd/ppp-2.4.7/pppd/tests/pppd_pidfile_io_retry_policy.c"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pppd-pidfile-io-retry-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  host-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and run bounded PID-file I/O regression (GNU89, ASan, UBSan)
+        run: |
+          set -eu
+          cc -std=gnu89 -Wall -Wextra -Werror \
+            -fsanitize=address,undefined -fno-omit-frame-pointer \
+            trunk/user/pppd/ppp-2.4.7/pppd/tests/pppd_pidfile_io_retry_policy.c \
+            -o "$RUNNER_TEMP/pppd-pidfile-io-retry"
+      - name: Exercise bounded EINTR retry and error preservation
+        env:
+          ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1
+        run: "$RUNNER_TEMP/pppd-pidfile-io-retry"
+      - name: Verify production PID-file I/O integration
+        run: python3 scripts/check_pppd_pidfile_io_retry.py
