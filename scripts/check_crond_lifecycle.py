@@ -233,6 +233,28 @@ for marker in ("crond_cronfile_should_reclaim(0, 0) == 0",
                "crond_cronfile_should_reclaim(1, 0) == 1"):
     assert marker in crond_wait_test
 
+# A running entry from a replaced crontab blocks only an identical job for
+# the same user, shell and parsed schedule; changed entries stay eligible.
+retired_match = function_body(crond, "static int cron_job_has_running_retired_copy(")
+flag_jobs = function_body(crond, "static void flag_starting_jobs(time_t t1, time_t t2)")
+assert "crond_retired_job_blocks_restart(" in retired_match
+assert "file->cf_deleted" in retired_match
+assert "line->cl_pid <= 0" in retired_match
+assert "strcmp(file->cf_username" in retired_match
+assert "strcmp(line->cl_cmd, candidate_line->cl_cmd)" in retired_match
+assert "strcmp(running_shell, candidate_shell)" in retired_match
+assert retired_match.count("memcmp(") == 5
+assert "cron_job_has_running_retired_copy(file, line)" in flag_jobs
+assert flag_jobs.index("cron_job_has_running_retired_copy(file, line)") < flag_jobs.index("line->cl_pid = -1")
+assert "test_retired_matching_job_blocks_duplicate_restart" in crond_wait_test
+for marker in ("(1, (pid_t)4321, 1, 1, 1, 1)",
+               "(0, (pid_t)4321, 1, 1, 1, 1)",
+               "(1, (pid_t)4321, 0, 1, 1, 1)",
+               "(1, (pid_t)4321, 1, 0, 1, 1)",
+               "(1, (pid_t)4321, 1, 1, 0, 1)",
+               "(1, (pid_t)4321, 1, 1, 1, 0)"):
+    assert marker in crond_wait_test
+
 daemon_body = function_body(
     daemonizer, "void FAST_FUNC bb_daemonize_or_rexec(int flags, char **argv)"
 )

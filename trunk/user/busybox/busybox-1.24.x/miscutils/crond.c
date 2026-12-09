@@ -365,24 +365,10 @@ static void free_cron_file(CronFile *file)
 
 
 /*
- * delete_cronfile() - delete user database
- *
- * Note: multiple entries for same user may exist if we were unable to
- * completely delete a database due to running processes.
+ * Remove a user's current crontab. Running lines are retained in a deleted
+ * snapshot until their children finish, so the scheduler can avoid starting
+ * an identical job from the replacement crontab.
  */
-//FIXME: we will start a new job even if the old job is running
-//if crontab was reloaded: crond thinks that "new" job is different from "old"
-//even if they are in fact completely the same. Example
-//Crontab was:
-// 0-59 * * * * job1
-// 0-59 * * * * long_running_job2
-//User edits crontab to:
-// 0-59 * * * * job1_updated
-// 0-59 * * * * long_running_job2
-//Bug: crond can now start another long_running_job2 even if old one
-//is still running.
-//OTOH most other versions of cron do not wait for job termination anyway,
-//they end up with multiple copies of jobs if they don't terminate soon enough.
 static void delete_cronfile(const char *userName)
 {
 	CronFile **pfile = &G.cron_files;
@@ -815,6 +801,53 @@ static void start_one_job(const char *user, CronLine *line)
  * period is about a minute (one scan).  Worst case it will be one
  * hour (60 scans).
  */
+static int cron_job_has_running_retired_copy(const CronFile *candidate_file,
+                                             const CronLine *candidate_line)
+{
+	CronFile *file;
+	CronLine *line;
+	const char *candidate_shell;
+
+	candidate_shell = candidate_line->cl_shell
+		? candidate_line->cl_shell : DEFAULT_SHELL;
+	for (file = G.cron_files; file; file = file->cf_next) {
+		int same_user;
+
+		if (!file->cf_deleted)
+			continue;
+		same_user = strcmp(file->cf_username,
+				candidate_file->cf_username) == 0;
+		for (line = file->cf_lines; line; line = line->cl_next) {
+			const char *running_shell;
+			int same_schedule;
+
+			if (line->cl_pid <= 0)
+				continue;
+			running_shell = line->cl_shell
+				? line->cl_shell : DEFAULT_SHELL;
+			same_schedule =
+				memcmp(line->cl_Dow, candidate_line->cl_Dow,
+				       sizeof(line->cl_Dow)) == 0 &&
+				memcmp(line->cl_Mons, candidate_line->cl_Mons,
+				       sizeof(line->cl_Mons)) == 0 &&
+				memcmp(line->cl_Hrs, candidate_line->cl_Hrs,
+				       sizeof(line->cl_Hrs)) == 0 &&
+				memcmp(line->cl_Days, candidate_line->cl_Days,
+				       sizeof(line->cl_Days)) == 0 &&
+				memcmp(line->cl_Mins, candidate_line->cl_Mins,
+				       sizeof(line->cl_Mins)) == 0;
+			if (crond_retired_job_blocks_restart(
+					file->cf_deleted, line->cl_pid, same_user,
+					strcmp(line->cl_cmd, candidate_line->cl_cmd) == 0,
+					strcmp(running_shell, candidate_shell) == 0,
+					same_schedule))
+				return 1;
+		}
+	}
+	return 0;
+}
+
+
 static void flag_starting_jobs(time_t t1, time_t t2)
 {
 	time_t t;
@@ -847,6 +880,12 @@ static void flag_starting_jobs(time_t t1, time_t t2)
 						log8("user %s: process already running: %s",
 							file->cf_username, line->cl_cmd);
 					} else if (line->cl_pid == 0) {
+						if (cron_job_has_running_retired_copy(file, line)) {
+							log8("user %s: identical job still running in "
+								"retired crontab: %s",
+								file->cf_username, line->cl_cmd);
+							continue;
+						}
 						line->cl_pid = -1;
 						file->cf_wants_starting = 1;
 					}

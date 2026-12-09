@@ -153,6 +153,19 @@ test_deleted_cronfile_reclamation_waits_for_last_child(void)
     assert(crond_cronfile_should_reclaim(1, 0) == 1);
 }
 
+static void
+test_retired_matching_job_blocks_duplicate_restart(void)
+{
+    assert(crond_retired_job_blocks_restart(1, (pid_t)4321, 1, 1, 1, 1));
+    assert(!crond_retired_job_blocks_restart(0, (pid_t)4321, 1, 1, 1, 1));
+    assert(!crond_retired_job_blocks_restart(1, (pid_t)0, 1, 1, 1, 1));
+    assert(!crond_retired_job_blocks_restart(1, (pid_t)-1, 1, 1, 1, 1));
+    assert(!crond_retired_job_blocks_restart(1, (pid_t)4321, 0, 1, 1, 1));
+    assert(!crond_retired_job_blocks_restart(1, (pid_t)4321, 1, 0, 1, 1));
+    assert(!crond_retired_job_blocks_restart(1, (pid_t)4321, 1, 1, 0, 1));
+    assert(!crond_retired_job_blocks_restart(1, (pid_t)4321, 1, 1, 1, 0));
+}
+
 int
 main(void)
 {
@@ -164,5 +177,6 @@ main(void)
     test_non_eintr_errors_preserve_unknown_state();
     test_invalid_inputs_are_rejected();
     test_deleted_cronfile_reclamation_waits_for_last_child();
+    test_retired_matching_job_blocks_duplicate_restart();
     return 0;
 }

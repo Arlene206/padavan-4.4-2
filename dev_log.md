@@ -1,3 +1,12 @@
+## 2026-12-09 — Prevent duplicate cron jobs across crontab reloads
+
+- The existing `delete_cronfile()` comment documented that editing an unrelated entry while a long-running job remained unchanged could start a second copy of that same job. Retired snapshots already preserve the running line; the scheduler previously ignored those snapshots when deciding whether a replacement line could start.
+- Added cross-snapshot identity matching for the same user, command, effective shell and all five parsed schedule fields. A replacement is held dormant while an identical retired job/sendmail child is still tracked; changed commands, shells or schedules remain eligible. This preserves intentional duplicate lines inside one current crontab.
+- Added GNU89 ASan/UBSan policy coverage for active/deleted state, child PID, user, command, shell and schedule mismatches, plus production source contracts. Exact-SHA CI pending.
+- Parent main: `b37326d7a7f563a8a2d76518749c1cdc21061a28`.
+
+---
+
 ## 2026-12-09 — Correct the killall5 parser contract for a wrapped call
 
 - Exact-SHA run `48312517902` compiled and passed every GNU89 ASan/UBSan executable, including the expanded `killall5_scan_policy` cases, but failed in `check_busybox_pidlist_scan.py`: a source-contract substring expected the wrapped `killall5_omit_pid_is_valid()` call to keep its first argument on the same line. The C source is correct; this is a formatting-sensitive checker failure.

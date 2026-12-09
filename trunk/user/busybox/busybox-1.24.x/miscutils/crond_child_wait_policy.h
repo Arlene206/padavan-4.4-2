@@ -64,4 +64,14 @@ crond_cronfile_should_reclaim(int deleted, int has_running)
     return deleted != 0 && has_running == 0;
 }
 
+/* A replacement crontab must not duplicate the same still-running job. */
+static inline int
+crond_retired_job_blocks_restart(int deleted, pid_t old_pid, int same_user,
+                                 int same_command, int same_shell,
+                                 int same_schedule)
+{
+    return deleted != 0 && old_pid > 0 && same_user && same_command &&
+           same_shell && same_schedule;
+}
+
 #endif /* BUSYBOX_CROND_CHILD_WAIT_POLICY_H */

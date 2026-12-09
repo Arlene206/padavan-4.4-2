@@ -3,30 +3,30 @@
 
 ### Git state
 - Repository: `Arlene206/padavan-4.4-2`.
-- Main parent for checker repair: `8687d0b51972ccb6100e4b5aae6b35adc2b1c648`.
+- Main parent for the new crond duplicate-job prevention slice: `b37326d7a7f563a8a2d76518749c1cdc21061a28`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (unchanged).
-- Multi-file slices are one complete Git tree/commit and expected-SHA, non-forced main updates.
+- Every source slice is committed as one complete Git tree with a non-forced expected-SHA update.
 
-### Completed fixes
-- MiniUPnP lease rewrite rejects embedded NUL and overlong physical records; staged replay publishes atomically.
-- Restored the uncommented MiniUPnP lease replay declaration after a prior build blocker.
-- BusyBox `killall_by_name()` preserves self-match success across external-PID exit races.
-- BusyBox `crond` reclaims deleted CronFile snapshots after the final tracked job/sendmail child exits and frees all owned line strings.
-- BusyBox `killall5 -o` now requires a full positive PID token; partial numeric suffixes, zero and negative values are rejected.
+### Implemented this session
+- MiniUPnP lease rewrites reject NUL/overlong physical records; staged replay publishes the current staged inode atomically. Restored the uncommented lease replay function declaration.
+- BusyBox killall handles a self-match correctly across external PID exit races; `killall5 -o` rejects partial, zero, negative or overflowing PID tokens.
+- BusyBox `crond` reclaims deleted crontab snapshots after all tracked child/sendmail processes exit and frees command, shell and optional mail strings.
+- New: when a crontab reload keeps the same command, shell and parsed schedule for a user, the replacement line remains dormant while its identical old snapshot entry is still running. The match checks all five schedule fields, so changed jobs remain eligible and intentional duplicate lines within one current crontab are unaffected.
 
 ### Validation
-- PASS on `dc62b3e8068d5491909587d5c991dae656f68800`: Crond lifecycle regression `48311939854`; MiniUPnP select `48311939894`; 802.1x `48311939833`; MiniUPnP text safety `48311939896`; SSDP M-SEARCH `48311939775`; handoff docs `48311939807`; UDP framing `48311939964`; workflow size guard `48311939947`; NFQUEUE `48311939997`; HTTPD `48311939942`; options `48311939937`; process inventory `48311939789`; NVRAM `48311939869`; USB `48311940004`; process lifecycle `48311939952`.
-- XY-C1 run `48311939988` had not completed its build/TRX/artifact chain at last poll; no L3 claim.
-- On `8687d0b51972ccb6100e4b5aae6b35adc2b1c648`, BusyBox procps Actions: unit binaries all PASS including the new omit-PID policy tests; Python source-contract failed only because it expected a wrapped helper call on one line. The new checker-only repair is the current commit; exact-SHA rerun pending.
+- PASS on `dc62b3e8068d5491909587d5c991dae656f68800`: Crond lifecycle regression `48311939854`; MiniUPnP select `48311939894`; 802.1x `48311939833`; MiniUPnP text safety `48311939896`; SSDP M-SEARCH `48311939775`; handoff docs `48311939807`; UDP framing `48311939964`; workflow size guard `48311939947`; NFQUEUE `48311939997`; HTTPD `48311939942`; options `48311939937`; process inventory `48311939789`; NVRAM `48311939869`; USB `48311940004`; fail-closed inventory `48311939952`.
+- PASS on `b37326d7a7f563a8a2d76518749c1cdc21061a28`: BusyBox procps regression `48312881429` (includes exact-token `killall5 -o` policy and source integration); all other triggered tests PASS.
+- Earlier XY-C1 run `48310002430` passed Build, TRX verification and artifact upload on the same SHA `c483576c565bab567b728f3277f21094f2cfddd1`. Newer firmware runs for `dc62b3e...` and `8687d0b...` were still building when last checked; a newer build must pass on the latest production-bearing SHA before L3 is claimed.
+- The current duplicate-job policy extension has exact-SHA CI pending.
 - Physical-router L4 is NOT VERIFIED.
 
-### First task for next session
-1. Verify the checker-only repair and full BusyBox procps workflow PASS on its exact SHA.
-2. Poll XY-C1 for the latest exact source SHA; confirm Build, TRX and artifact upload all PASS on that same SHA.
-3. Continue independently evidenced process/service defects without repeating the completed MiniUPnP, killall, crond or omit-PID fixes.
+### First task for the next session
+1. Verify exact-SHA crond regression and all triggered checks on the current commit.
+2. Poll XY-C1 on the latest production-bearing SHA; confirm Build, TRX and artifact upload all PASS on that same SHA.
+3. Continue another independently evidenced networking, process or service defect without repeating completed fixes.
 
 ### Mandatory handoff checkpoint
-Inspect live Git state and exact-SHA Actions before ending. Do not create a no-op handoff commit.
+Inspect live repository state and exact-SHA Actions before ending. Do not create a no-op handoff commit.
 
 # 2026-12-09 — Session handoff: MiniUPnP lease/output safety
 
