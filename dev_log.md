@@ -673,3 +673,32 @@
 
 ---
 
+
+## 2026-12-09 — Harden BusyBox archive transformer child waits
+
+- `check_errors_in_children()` in `archival/libarchive/open_transformer.c` used single wait calls and returned on EINTR; the nonblocking path could inspect an unchanged status after wait returned zero.
+- Replaced it with an injected `waitpid(-1, ...)` policy that retries EINTR, drains child exits, treats ECHILD as completion, stops at zero in nonblocking mode and propagates unexpected wait errors. Each status is initialized per iteration and inspected only after a child PID is returned.
+- Added GNU89 Werror ASan/UBSan tests, production source checker, focused workflow and XY-C1 trigger.
+- Source commit `0454d6117abd665bc83566f122c81009d1ed4a80`; workflow #48393888102 PASS (7/7).
+
+---
+
+## 2026-12-09 — Fix BusyBox timeout monitor EINTR handling
+
+- `miscutils/timeout.c` ignored the return from `wait(&status)` and immediately evaluated the status word. If wait is interrupted, the wrapper could inspect a stale status and make an invalid decision before the monitor child completed.
+- The parent now waits for the exact monitor PID with an injected policy, retries EINTR, validates the return PID, preserves terminal errors, and returns failure without exec if waiting fails.
+- Added exact-child tests for repeated EINTR, terminal errors, zero/wrong PID and invalid arguments; corrected the test include path before validation.
+- Local GNU89 Werror ASan/UBSan run PASS; exact-head workflow #48394447425 PASS (7/7).
+- Source commits `96990cc536489f6a40633fad0d45dbc9fa614ad7` and `fea0ce77dac7d1af0bb6be56328906da94239029`.
+
+---
+
+## 2026-12-09 — Retry interrupted iproute2 daemon child reaping
+
+- `ifstat`, `nstat` and `rtacct` previously decremented their child counters only while a single nonblocking waitpid call returned a child PID. EINTR could leave stale child counts in long-running daemon loops.
+- Extended the shared exact-child policy with `iproute2_reap_children()`: retry EINTR, decrement per reaped PID, stop on zero, reconcile the count to zero on ECHILD and preserve the count on other errors. The source checker and regression now cover all three daemon callers.
+- Follow-up `112799654fd89ede2ea1e01160de3768bb2ab357` places helper includes after normal headers and removes obsolete status locals.
+- Exact-head iproute2 workflow #48394903683 PASS (7/7); XY-C1, inventory and NVRAM checks were still running at handoff.
+
+---
+

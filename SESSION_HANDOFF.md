@@ -5,36 +5,52 @@ Updated: 2026-12-09 (America/New_York)
 ## Current repository state
 
 - Repository: https://github.com/Arlene206/padavan-4.4-2
-- Development branch: `main`; latest source checkpoint is `2c16ab1a9e08c1e56b0ab8e4ea47098730b9fc50` (the handoff-only checkpoint commit is a child of that source SHA; fetch the live ref at next startup).
+- Development branch: `main`; latest source checkpoint is `112799654fd89ede2ea1e01160de3768bb2ab357` (the next handoff-only checkpoint commit is its child; fetch the live ref at next startup).
 - Frozen archival branch: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. It is immutable: never modify, move, delete, merge or use for development.
 - Closed legacy PR #1 (AliDDNS CA bootstrap/HMAC) was audited file by file; current main already contains its meaningful source, tests and workflow, with subsequent hardening. No port or merge is required.
 - Startup recovery (protocol, handoff, live main, roadmap, log index, recent log entries, branch inventory and legacy PR inventory) was performed once this session. Do not repeat broad audits without material repository changes.
 
 ## Active task
 
-The latest source commit is `2c16ab1a9e08c1e56b0ab8e4ea47098730b9fc50`, parent `d7728b1fc84edac2727a4e4c8addd3e6c7fe10e4`.
+Latest source commit: `112799654fd89ede2ea1e01160de3768bb2ab357`; it follows `4ede21fb3655b498982e61a0cffe13822fb5ede2`.
 
-The active code slice hardens rp-l2tp's libevent signal self-pipe. `sig_handler()` records its pending signal in a `volatile sig_atomic_t` flag and writes a one-byte pipe wakeup. The prior helper marked `PipeFull=1` after every write attempt, including `EINTR`; an interrupted write can leave the pipe empty while suppressing later wakeups. The helper now marks the pipe full only when the byte was written or the nonblocking/full-pipe condition is `EAGAIN`; `EINTR` and other failures leave the flag clear for a later signal to retry. It also preserves the interrupted code's `errno`. The new test covers successful write, `EAGAIN`, `EINTR`, an already-full pipe and errno preservation.
+The latest source slice hardens iproute2 daemon child reaping in `misc/ifstat.c`, `misc/nstat.c` and `misc/rtacct.c`. These server loops previously decremented their tracked child count only while a single `waitpid(-1, ..., WNOHANG)` call returned a positive PID. If an unrelated caught signal interrupted waitpid, the reap pass stopped and the child count remained stale until another event-loop turn. The shared `iproute2_reap_children()` policy now retries EINTR, decrements only for a reaped PID, stops on zero, reconciles stale count to zero on ECHILD, and leaves the count intact on other errors. The follow-up commit `112799654fd89ede2ea1e01160de3768bb2ab357` moves the helper includes after the normal headers and removes now-unused local status variables. Exact-head workflow #48394903683 passed 7/7.
 
-Host validation on this exact source: GNU89, `-Wall -Wextra -Werror`, ASan and UBSan compile/runtime PASS (`rp-l2tp signal-pipe errno and EINTR retry policy: PASS`). Exact-head Actions run #48392774210 (rp-l2tp signal-flags regression) was still in progress at handoff preparation; do not report it PASS until fetched on this SHA.
+Latest prior BusyBox source fixes:
+- `fea0ce77dac7d1af0bb6be56328906da94239029`: timeout monitor exact-child wait with EINTR retry, PID validation and fail-closed error handling. Dedicated workflow #48394447425 passed 7/7; host GNU89 Werror ASan/UBSan test passed.
+- `0454d6117abd665bc83566f122c81009d1ed4a80`: archive transformer child wait policy retries EINTR, stops on zero/ECHILD and avoids stale status inspection. Dedicated workflow #48393888102 passed 7/7.
 
-The immediately preceding source slice `d7728b1fc84edac2727a4e4c8addd3e6c7fe10e4` fixed the same self-pipe handler's errno clobber and changed its flag to `sig_atomic_t`. On exact d772 SHA: rp-l2tp signal-flags #48391796203 PASS (8/8), rp-l2tp child-reaper EINTR #48391796558 PASS (7/7), NVRAM transaction audit #48391796222 PASS (25/25), process lifecycle regression #48391796239 PASS (147/147), process inventory #48391796221 PASS (5/5), HTTPD security #48391796208 PASS (59/59), handoff contract #48391796284 PASS (7/7), workflow-size guard #48391796414 PASS (5/5). XY-C1 #48391796477 was at the target Build XY-C1 step (49/54 steps completed) and had not yet completed TRX verification/artifact upload.
+On exact SHA `fea0ce7`: process inventory #48394447794 PASS (5/5); USB hotplug #48394447665 PASS (63/63); HTTPD #48394447483 PASS (59/59); timeout wait #48394447425 PASS (7/7). NVRAM audit #48394447505 was cancelled specifically at the final raw userland ioctl/kernel NVRAM caller audit (25 steps recorded, no failed step); it is not PASS.
 
-Other new source slices in this session:
-- `ec52b5d7f65a3750ae3ead3381381d45a1100592`: iproute2 `cmd_exec()` now retries interrupted exact-child `waitpid()`, validates the returned PID and preserves terminal errors; the injected policy test and exact-head workflow #48389717101 passed.
-- `dfa56d1405ed54af034cc49e386349a6de2285b1`: rp-l2tp event flags use `volatile sig_atomic_t` across signal-handler/main-loop context.
-- `b3d395130dfaf8cd2f93aec60a1a762634268207`: rp-l2tp SIGCHLD child reaper retries `waitpid()` on `EINTR`; exact-head workflow #48391129648 passed (7/7).
-- Parallel source commit `43382f5672735df76156324b3ba1ac583269ce53` defers PPPD SIGUSR1 debug/log-mask mutation to normal main-loop context; it should retain its own exact-source validation boundary.
+On exact SHA `0454d61`: process lifecycle regression #48393887756 PASS (147/147); process inventory #48393887835 PASS (5/5); HTTPD #48393887609 PASS (59/59); workflow-size #48393887824 PASS (5/5); handoff contract #48393887755 PASS (7/7); USB hotplug #48393887624 PASS (63/63); BusyBox transformer wait #48393888102 PASS (7/7). NVRAM #48393887829 was cancelled during the final raw caller audit. XY-C1 #48393887660 remained at Build XY-C1 (48/55) at last poll; no TRX verification or upload was observed.
 
-Exact-head checks triggered by `2c16ab1` when last polled:
-- #48392774210 rp-l2tp signal flags: in progress (3/7; policy compile passed, runtime/source contract pending).
-- #48392774097 XY-C1 firmware: in progress (2/54; build not started).
-- #48392774131 HTTPD security: in progress (30/58; no failures).
-- #48392774259 process inventory: in progress (3/4; uploading artifact).
-- #48392774337 NVRAM transaction audit: in progress (22/24; raw ioctl/kernel caller audit active).
-Do not transfer earlier SHA results to `2c16ab1`. Pending checks do not block independent source work.
+Exact-head checks triggered by `112799654fd89ede2ea1e01160de3768bb2ab357` at last poll:
+- #48394903683 iproute2 waitpid / daemon reaper: PASS 7/7.
+- #48394903833 XY-C1 firmware: in progress (2/54; setup/cache).
+- #48394903791 process lifecycle inventory: in progress (2/4; sparse checkout).
+- #48394904051 NVRAM transaction boundary audit: in progress (22/24; raw ioctl/kernel caller audit).
+No failure was observed. Do not claim L3 until the exact-commit XY-C1 build, TRX verification and artifact upload all pass; no L4 device test is available.
+
+Other session source slices:
+- `2c16ab1a9e08c1e56b0ab8e4ea47098730b9fc50`: rp-l2tp signal-pipe wakeup no longer suppresses retries after EINTR; sets PipeFull only after a successful byte write or EAGAIN and preserves errno.
+- `d7728b1fc84edac2727a4e4c8addd3e6c7fe10e4`: rp-l2tp signal flag type/errno hardening and child reaper EINTR handling.
+- `b3d395130dfaf8cd2f93aec60a1a762634268207`: rp-l2tp SIGCHLD reaper retry.
+- `dfa56d1405ed54af034cc49e386349a6de2285b1`: rp-l2tp signal flags changed to volatile sig_atomic_t.
+- `ec52b5d7f65a3750ae3ead3381381d45a1100592`: iproute2 cmd_exec exact-child waitpid EINTR retry; exact workflow #48389717101 passed.
+- `43382f5672735df76156324b3ba1ac583269ce53`: PPPD SIGUSR1 debug/log-mask mutations deferred to the normal main loop; preserve the exact-source verification boundary.
+- Earlier xl2tpd and 802.1x checker fixes remain on main.
 
 ## Completed source changes
+
+### iproute2 daemon child reaping
+
+- The shared `iproute2_reap_children()` policy is now used by `ifstat`, `nstat` and `rtacct`. It retries interrupted nonblocking waitpid calls, reconciles child accounting on ECHILD, preserves the count for other errors and never blocks the event loop.
+- Exact SHA `112799654fd89ede2ea1e01160de3768bb2ab357`: dedicated workflow #48394903683 PASS (7/7), including compile, runtime tests and integration checker.
+
+### BusyBox archive transformer and timeout waits
+
+- `archival/libarchive/open_transformer.c` uses an exact-child wait policy that retries EINTR, drains ready children and does not inspect stale status after a nonblocking zero result. Exact SHA `0454d6117abd665bc83566f122c81009d1ed4a80`, workflow #48393888102 PASS (7/7).
+- `miscutils/timeout.c` waits for its exact monitor child, retries EINTR, validates the return PID and fails closed on wait errors. Exact SHA `fea0ce77dac7d1af0bb6be56328906da94239029`, workflow #48394447425 PASS (7/7).
 
 ### 802.1x / RADIUS
 
@@ -58,21 +74,25 @@ Do not transfer earlier SHA results to `2c16ab1`. Pending checks do not block in
 
 ## Verification boundary
 
-- Exact SHA `2c16ab1a9e08c1e56b0ab8e4ea47098730b9fc50`: host rp-l2tp signal-pipe test PASS (GNU89 Werror ASan/UBSan). Actions #48392774210, #48392774097, #48392774131, #48392774259 and #48392774337 were pending/in progress at last poll; recheck current states by exact SHA.
-- Exact SHA `d7728b1fc84edac2727a4e4c8addd3e6c7fe10e4`: rp-l2tp signal flags #48391796203 PASS, child reaper #48391796558 PASS, process lifecycle fail-closed #48391796239 PASS, NVRAM audit #48391796222 PASS, HTTPD security #48391796208 PASS, inventory #48391796221 PASS, handoff #48391796284 PASS, workflow size #48391796414 PASS. XY-C1 #48391796477 was still building; no L3 claim.
-- Exact SHA `b3d395130dfaf8cd2f93aec60a1a762634268207`: rp-l2tp child reaper #48391129648 PASS; signal flags #48391129612 PASS; workflow guard #48391129588 PASS; HTTPD #48391129653 PASS; handoff #48391129797 PASS; source inventory #48391129720 PASS. XY-C1 #48391130203 was pending at the last poll; no L3 claim.
-- Exact SHA `ec52b5d7f65a3750ae3ead3381381d45a1100592`: iproute2 exact-child wait EINTR #48389717101 PASS; workflow guard #48389718055, HTTPD #48389718608, handoff #48389718025 and inventory #48389718182 passed. XY-C1 and some broad audits were pending at the last poll.
-- Exact SHA `dfa56d1405ed54af034cc49e386349a6de2285b1`: rp-l2tp signal flags, HTTPD, workflow size guard and process inventory eventually have later exact-SHA coverage on descendant d772; use the exact d772 runs above rather than assuming predecessor runs.
-- The PPPD SIGUSR1 deferral commit `43382f5672735df76156324b3ba1ac583269ce53` requires its own exact-source workflow result before claiming validation.
+- Exact SHA `112799654fd89ede2ea1e01160de3768bb2ab357`: iproute2 exact-child plus daemon child-reaper workflow #48394903683 PASS (7/7). XY-C1 #48394903833 in progress (2/54); process inventory #48394903791 in progress (2/4); NVRAM #48394904051 in progress (22/24, raw ioctl/kernel caller audit). No failures observed.
+- Exact SHA `4ede21fb3655b498982e61a0cffe13822fb5ede2`: iproute2 daemon child-reaper regression #48394747034 PASS (7/7); handoff #48394747162 PASS; workflow-size #48394747153 PASS; process inventory #48394747164 PASS; HTTPD #48394747180 PASS. XY-C1 #48394747130 was in progress (27/55). NVRAM #48394747169 was cancelled before the raw caller audit; not PASS.
+- Exact SHA `fea0ce77dac7d1af0bb6be56328906da94239029`: BusyBox timeout wait #48394447425 PASS (7/7); process inventory #48394447794 PASS (5/5); USB hotplug #48394447665 PASS (63/63); HTTPD #48394447483 PASS (59/59). NVRAM #48394447505 cancelled at the raw userland ioctl/kernel caller audit.
+- Exact SHA `0454d6117abd665bc83566f122c81009d1ed4a80`: BusyBox transformer wait #48393888102 PASS (7/7); lifecycle regression #48393887756 PASS (147/147); inventory #48393887835 PASS (5/5); HTTPD #48393887609 PASS (59/59); workflow guard #48393887824 PASS (5/5); handoff contract #48393887755 PASS (7/7); USB #48393887624 PASS (63/63). NVRAM #48393887829 cancelled at the final raw caller audit. XY-C1 #48393887660 remained at Build XY-C1 (48/55).
+- Exact SHA `2c16ab1a9e08c1e56b0ab8e4ea47098730b9fc50`: rp-l2tp signal-pipe test passed host GNU89 Werror ASan/UBSan; exact signal regression #48392774210, HTTPD #48392774131, process inventory #48392774259 and NVRAM #48392774337 later completed successfully. XY-C1 #48392774097 was still building at last poll.
+- Exact SHA `d7728b1fc84edac2727a4e4c8addd3e6c7fe10e4`: rp-l2tp signal flags #48391796203 PASS; child reaper #48391796558 PASS; process lifecycle #48391796239 PASS (147/147); NVRAM #48391796222 PASS; HTTPD #48391796208 PASS; inventory #48391796221 PASS; handoff #48391796284 PASS; workflow size #48391796414 PASS. XY-C1 #48391796477 was still building; no L3 claim.
+- Exact SHA `b3d395130dfaf8cd2f93aec60a1a762634268207`: rp-l2tp child reaper #48391129648 PASS (7/7); signal flags #48391129612 PASS; workflow guard #48391129588 PASS; HTTPD #48391129653 PASS; handoff #48391129797 PASS; inventory #48391129720 PASS.
+- Exact SHA `ec52b5d7f65a3750ae3ead3381381d45a1100592`: iproute2 exact-child wait EINTR #48389717101 PASS; workflow guard #48389718055, HTTPD #48389718608, handoff #48389718025 and inventory #48389718182 passed.
+- Exact SHA `dfa56d1405ed54af034cc49e386349a6de2285b1`: rp-l2tp signal flags, HTTPD, workflow size guard and process inventory have later exact-source coverage on descendant d772; use those exact descendant runs.
+- Parallel PPPD SIGUSR1 deferral commit `43382f5672735df76156324b3ba1ac583269ce53` requires its own exact-source workflow result before claiming validation.
 - Process inventory artifact #16327213270 on d772 is a lexical tracked-tree scan (10,716 tracked blobs; 7,849 candidate files; 7,461 text files scanned), not an AST or interprocedural call graph. Earlier LPRng inspection established `lpd_lisa.c` is not linked by shipped LPRng `lpd`; do not revisit.
 - No physical router L4 validation is established. L3 requires exact-source XY-C1 cross-build, TRX verification and artifact upload; L4 requires device validation.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main`; confirm it is a descendant of source checkpoint `2c16ab1a9e08c1e56b0ab8e4ea47098730b9fc50` and do not touch the frozen backup branch.
-2. Recheck exact-commit Actions for `2c16ab1`: #48392774210 (rp-l2tp signal flags), #48392774097 (XY-C1), #48392774131 (HTTPD), #48392774259 (process inventory) and #48392774337 (NVRAM). Triage any real FAIL; wait for no pending job when independent work remains.
-3. If the XY-C1 run completes, record whether Build XY-C1, TRX verification and artifact upload all passed on the exact source SHA. Do not claim L3 unless all three pass.
-4. Continue with a new built-code, caller-backed defect from the process/lifecycle inventory. Avoid re-auditing the completed rp-l2tp, iproute2, xl2tpd and NVRAM slices.
+1. Fetch live `main`; confirm it descends from `112799654fd89ede2ea1e01160de3768bb2ab357`. Never touch the frozen backup branch.
+2. Recheck exact-head Actions #48394903833 (XY-C1), #48394903791 (process inventory) and #48394904051 (NVRAM); record final step results accurately.
+3. Continue one new built-code, caller-backed defect from the process inventory. Avoid re-auditing the just-fixed BusyBox wait paths, iproute2 command/server child waits, rp-l2tp and xl2tpd slices.
+4. Keep each logical source task and tests/workflow atomic. Update this handoff after source changes and exact-head CI checks are committed.
 
 ## Mandatory handoff checkpoint
 
