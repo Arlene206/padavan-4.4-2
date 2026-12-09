@@ -1,3 +1,11 @@
+## 2026-12-09 — Match the bootchartd wait checker to the wrapped call
+
+- The policy binary passed on `72a342c`, including archive-status cases, but the source checker failed because it searched for the full retry invocation as one line while production wraps the argument list over two lines.
+- The checker now anchors on the helper call and separately asserts both arguments are present in the command block. This is test-only; the source change continues to preserve raw samples until tar succeeds.
+- Exact-head bootchartd validation must pass after this correction; the failing predecessor is recorded accurately and is not counted as green.
+
+---
+
 ## 2026-12-09 — Preserve bootchart source logs when archive creation fails
 
 - `finalize()` previously ignored `system(tar ...)` status and deleted `header`, proc samples and optional process-accounting data even when tar could not create `/var/log/bootlog.tgz`. This silently destroyed the only raw logs while reporting success.

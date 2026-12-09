@@ -69,8 +69,8 @@ command_start = SOURCE.index('if (cmd == CMD_START && argv[2])')
 command_end = SOURCE.index("\n\t}", command_start) + len("\n\t}")
 command_body = SOURCE[command_start:command_end]
 child_wait = command_body.index("waitpid(pid, &child_wait_status, 0)")
-child_retry = command_body.index(
-    "bootchartd_waitpid_should_retry(child_wait_result, child_wait_error)")
+child_retry = command_body.index("bootchartd_waitpid_should_retry(")
+assert "child_wait_result, child_wait_error" in command_body
 child_classify = command_body.index("bootchartd_child_wait_result(")
 logger_stop = command_body.index("kill(logger_pid, SIGUSR1)")
 assert child_wait < child_retry < child_classify < logger_stop
