@@ -36,12 +36,15 @@ required_match = identity.index(
     '[ "$aria_stat_start_time" != "$aria_identity_required_start" ]'
 )
 config_fd_stat = identity.index('aria_actual_config_dir_identity=$(stat -L -c \'%d:%i\' "$aria_identity_config_fd" 2>/dev/null)')
+cmdline_check = identity.index('aria_process_cmdline_matches "$aria_identity_pid"')
 start_match_pos = identity.index('[ "$aria_stat_start_time" = "$aria_identity_initial_start_time" ]')
 final_exe_pos = identity.index('aria_identity_final_exe=$(stat -L -c \'%d:%i\' "$aria_identity_dir/exe"')
 final_inode_match = identity.index('[ "$aria_identity_final_exe" = "$aria_actual_exe" ]')
 final_config_fd = identity.index('aria_identity_final_config_dir_identity=$(stat -L -c \'%d:%i\' "$aria_identity_config_fd" 2>/dev/null)')
 final_stat = identity.index('aria_proc_stat "$aria_identity_pid"', second_stat + 1)
-assert first_stat < exe_stat < config_fd_stat < second_stat < start_match_pos < final_exe_pos < final_inode_match < final_config_fd < final_stat < required_match
+final_cmdline_check = identity.index('aria_process_cmdline_matches "$aria_identity_pid"', cmdline_check + 1)
+final_cmdline_stable = identity.index('[ "$aria_identity_cmdline_hex" = "$aria_identity_initial_cmdline_hex" ] || return 2')
+assert first_stat < exe_stat < config_fd_stat < cmdline_check < second_stat < start_match_pos < final_exe_pos < final_inode_match < final_config_fd < final_cmdline_check < final_cmdline_stable < final_stat < required_match
 assert "aria_process_exe_identity_matches()" in source
 assert 'aria_exe_identity_path=$(readlink "$aria_exe_identity_root/$aria_exe_identity_pid/exe" 2>/dev/null)' in source
 assert "2=unreadable procfs or changed PID generation, 3=definite nonmatching image" in source
@@ -82,6 +85,11 @@ assert 'config_dir=${5:-$TEST_CONFIG_DIR}' in test
 assert 'fd/7' in test
 assert "Aria2 excludes same-binary instances on another config directory: PASS" in test
 assert "Aria2 unreadable config fd fails closed: PASS" in test
+assert "aria_process_cmdline_matches()" in source
+assert '"--conf-path=/proc/self/fd/3"' in source
+assert '"--save-session=/proc/self/fd/7/incomplete.lst"' in source
+assert "Aria2 excludes same-binary/config instances with different launch arguments: PASS" in test
+assert "Aria2 unreadable cmdline fails closed: PASS" in test
 assert "command() { return 127; }" in test
 assert "process inventory required optional command builtin" in test
 assert "TEST_EXE_REUSE_ON_STAT=1" in test

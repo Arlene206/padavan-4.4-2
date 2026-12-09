@@ -102,6 +102,10 @@ make_proc() {
   ln -s "$exe" "$TEST_PROC_ROOT/$pid/exe"
   ln -s "$config_dir" "$TEST_PROC_ROOT/$pid/fd/7"
   printf '%s (%s) S 1 1 1 0 -1 0 0 0 0 0 0 0 0 0 0 0 1 0 %s\n' "$pid" "$comm" "$start" > "$TEST_PROC_ROOT/$pid/stat"
+  printf '%s\000' "$TEST_BIN" "-D" "--enable-rpc=true" \
+    "--conf-path=/proc/self/fd/3" "--dir=/proc/self/fd/9/." \
+    "--input-file=/proc/self/fd/4" \
+    "--save-session=/proc/self/fd/7/incomplete.lst" > "$TEST_PROC_ROOT/$pid/cmdline"
 }
 reset_state() {
   rm -rf "$TEST_PROC_ROOT"; mkdir -p "$TEST_PROC_ROOT"
@@ -170,6 +174,28 @@ if func_stop > "$TMP_DIR/unreadable-config-stop.out"; then fail "stop accepted a
 [ "$state" -eq 2 ] || fail "stop should fail closed on unreadable config fd ($state)"
 [ ! -s "$EVENTS" ] || fail "process with unreadable config fd received a signal"
 echo "Aria2 unreadable config fd fails closed: PASS"
+
+# Matching executable and config inode are insufficient when the daemon was
+# launched with another config/session descriptor contract.
+reset_state
+make_proc 123 aria2c "$TEST_BIN" 2053
+printf '%s\000' "$TEST_BIN" "--conf-path=/tmp/manual.conf" "--input-file=/tmp/manual.list" > "$TEST_PROC_ROOT/123/cmdline"
+if aria_process_state; then state=0; else state=$?; fi
+[ "$state" -eq 1 ] || fail "same-binary/config process with different launch arguments was accepted ($state)"
+func_stop > "$TMP_DIR/other-argv-stop.out" || fail "different-argv process should be a no-op stop"
+[ ! -s "$EVENTS" ] || fail "same-binary/config process with different launch arguments received a signal"
+echo "Aria2 excludes same-binary/config instances with different launch arguments: PASS"
+
+# A live matching executable whose cmdline cannot be read is UNKNOWN.
+reset_state
+make_proc 123 aria2c "$TEST_BIN" 2054
+rm "$TEST_PROC_ROOT/123/cmdline"
+if aria_process_state; then state=0; else state=$?; fi
+[ "$state" -eq 2 ] || fail "unreadable cmdline should make identity UNKNOWN ($state)"
+if func_stop > "$TMP_DIR/unreadable-cmdline-stop.out"; then fail "stop accepted an unreadable cmdline"; else state=$?; fi
+[ "$state" -eq 2 ] || fail "stop should fail closed on unreadable cmdline ($state)"
+[ ! -s "$EVENTS" ] || fail "process with unreadable cmdline received a signal"
+echo "Aria2 unreadable cmdline fails closed: PASS"
 
 # PID 123 passes its own identity checks first. Inspecting later PID 124 then
 # recycles 123; the post-enumeration pass must reject the mixed generation set.

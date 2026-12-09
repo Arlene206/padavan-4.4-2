@@ -97,6 +97,37 @@ aria_process_config_dir_identity()
 	return 0
 }
 
+
+# Verify the daemon's fixed launch contract, not only its executable and
+# inherited config directory. Read /proc/PID/cmdline as NUL-delimited bytes
+# via od so argument boundaries cannot be spoofed with embedded newlines.
+# Status 1 means the PID vanished, 2 means cmdline is unreadable, and 3 means
+# the live process has a different launch contract.
+aria_process_cmdline_matches()
+{
+	aria_cmdline_pid="$1"
+	aria_cmdline_root="\${ARIA_PROC_ROOT:-/proc}"
+	aria_cmdline_dir="$aria_cmdline_root/$aria_cmdline_pid"
+	aria_cmdline_path="$aria_cmdline_dir/cmdline"
+	[ -r "$aria_cmdline_path" ] || {
+		[ -d "$aria_cmdline_dir" ] && return 2
+		return 1
+	}
+	aria_cmdline_dump=$(od -A n -v -t x1 "$aria_cmdline_path" 2>/dev/null) || {
+		[ -d "$aria_cmdline_dir" ] && return 2
+		return 1
+	}
+	aria_identity_cmdline_hex=$(printf '%s' "$aria_cmdline_dump" | tr -d ' \n') || return 2
+	[ -n "$aria_identity_cmdline_hex" ] || return 3
+	case "$aria_identity_cmdline_hex" in *"002d4400"*) ;; *) return 3 ;; esac
+	case "$aria_identity_cmdline_hex" in *"002d2d656e61626c652d7270633d7472756500"*) ;; *) return 3 ;; esac
+	case "$aria_identity_cmdline_hex" in *"002d2d636f6e662d706174683d2f70726f632f73656c662f66642f3300"*) ;; *) return 3 ;; esac
+	case "$aria_identity_cmdline_hex" in *"002d2d6469723d2f70726f632f73656c662f66642f392f2e00"*) ;; *) return 3 ;; esac
+	case "$aria_identity_cmdline_hex" in *"002d2d696e7075742d66696c653d2f70726f632f73656c662f66642f3400"*) ;; *) return 3 ;; esac
+	case "$aria_identity_cmdline_hex" in *"002d2d736176652d73657373696f6e3d2f70726f632f73656c662f66642f372f696e636f6d706c6574652e6c737400"*) ;; *) return 3 ;; esac
+	return 0
+}
+
 # Identity status: 0=exact executable/start-time, 1=absent or zombie,
 # 2=unreadable procfs or changed PID generation, 3=definite nonmatching image.
 aria_process_identity_matches()
@@ -152,6 +183,8 @@ aria_process_identity_matches()
 		''|*[!0-9:]*|:*|*:|*:*:*) return 2 ;;
 	esac
 	[ "$aria_actual_config_dir_identity" = "$aria_expected_config_dir_identity" ] || return 3
+	aria_process_cmdline_matches "$aria_identity_pid" || return $?
+	aria_identity_initial_cmdline_hex="$aria_identity_cmdline_hex"
 
 	# execve() preserves PID start_time. Re-read the executable after the
 	# generation check so an image switch between procfs observations is seen.
@@ -182,6 +215,8 @@ aria_process_identity_matches()
 		return 1
 	}
 	[ "$aria_identity_final_config_dir_identity" = "$aria_actual_config_dir_identity" ] || return 3
+	aria_process_cmdline_matches "$aria_identity_pid" || return $?
+	[ "$aria_identity_cmdline_hex" = "$aria_identity_initial_cmdline_hex" ] || return 2
 	if aria_proc_stat "$aria_identity_pid"; then
 		:
 	else
