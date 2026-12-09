@@ -3,30 +3,31 @@
 
 ### Git state
 - Repository: `Arlene206/padavan-4.4-2`.
-- Main parent for the new crond duplicate-job prevention slice: `b37326d7a7f563a8a2d76518749c1cdc21061a28`.
+- Main parent for current PPPD EINTR-budget fix: `8c7b2cfcbe16d1282f349812063e63e42d4ea601`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (unchanged).
-- Every source slice is committed as one complete Git tree with a non-forced expected-SHA update.
+- All source slices use complete Git trees/commits and non-forced, expected-SHA updates of main.
 
-### Implemented this session
-- MiniUPnP lease rewrites reject NUL/overlong physical records; staged replay publishes the current staged inode atomically. Restored the uncommented lease replay function declaration.
-- BusyBox killall handles a self-match correctly across external PID exit races; `killall5 -o` rejects partial, zero, negative or overflowing PID tokens.
-- BusyBox `crond` reclaims deleted crontab snapshots after all tracked child/sendmail processes exit and frees command, shell and optional mail strings.
-- New: when a crontab reload keeps the same command, shell and parsed schedule for a user, the replacement line remains dormant while its identical old snapshot entry is still running. The match checks all five schedule fields, so changed jobs remain eligible and intentional duplicate lines within one current crontab are unaffected.
+### Implemented in this stretch
+- MiniUPnP: reject embedded NUL/overlong lease records; replay via staging snapshot and atomic publication; restore replay function declaration.
+- BusyBox: preserve killall self-match across PID exit races; parse only complete positive `killall5 -o` PIDs; reclaim deleted crontab snapshots after the final tracked child; prevent duplicate starts when an identical user/command/effective-shell/5-field-schedule job is still running in a retired crontab.
+- PPPD: bounded EINTR retry on PID-file read/write. Also removed an outer retry in `read_process_start_time()` that reset the helper's bounded EINTR counter indefinitely.
 
-### Validation
-- PASS on `dc62b3e8068d5491909587d5c991dae656f68800`: Crond lifecycle regression `48311939854`; MiniUPnP select `48311939894`; 802.1x `48311939833`; MiniUPnP text safety `48311939896`; SSDP M-SEARCH `48311939775`; handoff docs `48311939807`; UDP framing `48311939964`; workflow size guard `48311939947`; NFQUEUE `48311939997`; HTTPD `48311939942`; options `48311939937`; process inventory `48311939789`; NVRAM `48311939869`; USB `48311940004`; fail-closed inventory `48311939952`.
-- PASS on `b37326d7a7f563a8a2d76518749c1cdc21061a28`: BusyBox procps regression `48312881429` (includes exact-token `killall5 -o` policy and source integration); all other triggered tests PASS.
-- Earlier XY-C1 run `48310002430` passed Build, TRX verification and artifact upload on the same SHA `c483576c565bab567b728f3277f21094f2cfddd1`. Newer firmware runs for `dc62b3e...` and `8687d0b...` were still building when last checked; a newer build must pass on the latest production-bearing SHA before L3 is claimed.
-- The current duplicate-job policy extension has exact-SHA CI pending.
+### Exact-SHA validation
+- PASS on `cd73aaa5e1475344242942cec078a3cf3dbb903a`: Crond `48313924761`; process inventory `48313924784`; USB hotplug `48313924773`; MiniUPnP options `48313924443`; UDP framing `48313924719`; lease/text safety `48313924437`; NFQUEUE SSDP `48313924638`; SSDP M-SEARCH `48313924547`; HTTPD `48313924768`; 802.1x `48313924621`; select bounds `48313924699`; AI handoff docs `48313924428`; NVRAM `48313924519`; process fail-closed `48313924651`.
+- PASS on `b37326d7a7f563a8a2d76518749c1cdc21061a28`: BusyBox procps strict `killall5 -o` regression `48312881429`.
+- PASS on `8c7b2cfcbe16d1282f349812063e63e42d4ea601`: PPPD bounded PID-file I/O run `48314745681` after workflow include-path correction; GNU89 compilation, ASan/UBSan execution and production source contract all passed. The current commit adds the caller-level retry-budget fix and its source guard; exact-SHA rerun pending.
+- On `613af2ec127d94b982d375c2129414bedb9b6466`, first PPPD run `48314484462` had failed at compile due missing local header include path. Commit `8c7b2cfcbe16d1282f349812063e63e42d4ea601` fixed the workflow include path; its exact-SHA PPPD run passed.
+- XY-C1 run `48314484425`, NVRAM `48314484328`, process fail-closed `48314484527`, HTTPD `48314484748`, and workflow-size guard `48314746018` were still in progress at last poll on `613af2e...` / `8c7b2...`. Require Build + TRX + artifact upload on one latest production-bearing SHA before claiming L3.
+- Older XY-C1 run `48310002430` passed all firmware Build/TRX/artifact steps on its own older SHA `c483576c565bab567b728f3277f21094f2cfddd1`; this is not current-main firmware validation.
 - Physical-router L4 is NOT VERIFIED.
 
 ### First task for the next session
-1. Verify exact-SHA crond regression and all triggered checks on the current commit.
-2. Poll XY-C1 on the latest production-bearing SHA; confirm Build, TRX and artifact upload all PASS on that same SHA.
-3. Continue another independently evidenced networking, process or service defect without repeating completed fixes.
+1. Check current exact-SHA PPPD regression; confirm GNU89 compile, ASan/UBSan tests and production source contract pass.
+2. Poll newest XY-C1 and other Actions; do not claim firmware L3 until Build, TRX verification and artifact upload all pass on the same current production-bearing SHA.
+3. Continue another evidence-backed networking, service or firmware defect without repeating completed MiniUPnP, BusyBox and PPPD fixes absent new evidence.
 
 ### Mandatory handoff checkpoint
-Inspect live repository state and exact-SHA Actions before ending. Do not create a no-op handoff commit.
+Inspect live main, frozen backup and exact-SHA Actions before ending. If this state and first task remain accurate, do not create a no-op handoff commit.
 
 # 2026-12-09 — Session handoff: MiniUPnP lease/output safety
 

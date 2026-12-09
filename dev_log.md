@@ -1,3 +1,11 @@
+## 2026-12-09 — Prevent PPPD PID-file reads from resetting the EINTR budget
+
+- The new bounded read helper was still bypassable: `read_process_start_time()` caught its final `EINTR` and continued the enclosing read loop, resetting the helper's retry counter on each pass. A persistently interrupted `/proc/<pid>/stat` read could therefore loop forever. Removed that outer retry; exhausted `EINTR` now closes the descriptor and returns the original error.
+- Added a source-contract assertion preventing the outer retry from returning. The previous exact-SHA PPPD run `48314745681` on `8c7b2cfcbe16d1282f349812063e63e42d4ea601` passed its GNU89 build, ASan/UBSan policy executable and original production checker after the include-path repair; this follow-up tightens production behavior and requires a fresh exact-SHA run.
+- Parent main: `8c7b2cfcbe16d1282f349812063e63e42d4ea601`.
+
+---
+
 ## 2026-12-09 — Prevent duplicate cron jobs across crontab reloads
 
 - The existing `delete_cronfile()` comment documented that editing an unrelated entry while a long-running job remained unchanged could start a second copy of that same job. Retired snapshots already preserve the running line; the scheduler previously ignored those snapshots when deciding whether a replacement line could start.

@@ -854,8 +854,7 @@ read_process_start_time(pid_t pid, unsigned long long *start_time)
             fd, buffer + used, sizeof(buffer) - 1 - used,
             pppd_pidfile_system_read, NULL);
 		if (count < 0) {
-			if (errno == EINTR)
-				continue;
+			/* The helper has already exhausted the bounded EINTR retry budget. */
 			saved_errno = errno;
 			(void)close(fd);
 			errno = saved_errno;

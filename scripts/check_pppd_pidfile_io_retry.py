@@ -20,6 +20,8 @@ write_body = SRC[write_start:write_end]
 
 assert read_body.count("pppd_pidfile_read_with_retry(") == 2
 assert "pppd_pidfile_system_read" in read_body
+# A failed bounded read must return to the caller, not restart the outer loop.
+assert "if (errno == EINTR)" not in read_body
 assert "read(fd," not in read_body
 assert "pppd_pidfile_write_with_retry(" in write_body
 assert "pppd_pidfile_system_write" in write_body
