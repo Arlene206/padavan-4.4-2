@@ -1,3 +1,11 @@
+## 2026-12-09 — Anchor failover source check to the actual function definition
+
+- The 360655 source-check rerun failed because the first escaped-newline lookup fix used `rindex("Radius_change_server(")`, which selected the last call site inside the retry timer, not the function definition. The policy tests still passed; only the source locator was wrong.
+- Narrowed the locator to the complete `Radius_change_server(rtapd *rtapd` signature. This uniquely matches the forward declaration and definition, and `rindex` now selects the implementation. The new source assertions also exercise both retransmission failover branches added in `7c9002b4...`.
+- No production code changed in this checker-only correction. Exact-head 802.1x Actions for `7c9002b4...` are running; this correction's workflow is pending after commit.
+
+---
+
 ## 2026-12-09 — Commit active RADIUS failover only after UDP peer selection succeeds
 
 - Follow-up path review found the retransmission-time failover branch still updated `auth_server` / `mbss_auth_server[i]` before checking the new non-blocking `Radius_change_server()` result. A failed UDP peer selection could therefore leave the configured active-server pointer out of sync with the socket's still-current peer, despite the primary retry path already preserving state on failure.
