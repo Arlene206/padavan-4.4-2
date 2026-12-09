@@ -1,3 +1,11 @@
+## 2026-12-09 — Complete cross-session handoff governance contract
+
+- The exact-head AI documentation workflow on MPPE decrypt hardening SHA `21dd73db307fd121f95af1d4561e5365a50387d7` reached the canonical handoff and found three required cross-session execution clauses missing. The preceding end-of-session checkpoint repair passed that validation stage; the next validator failure identified the remaining handoff-specific wording.
+- Added the explicit cross-session mandate to the live handoff: recover once, continue across sessions, one atomic main commit, and an accurate checkpoint before context exhaustion. No product source changed.
+- The AI handoff workflow on this documentation commit is the required revalidation. The MPPE decrypt policy and 802.1x production changes remain under exact-head Actions; no target build or hardware result is claimed.
+
+---
+
 ## 2026-12-09 — Validate RADIUS Microsoft MPPE decrypt inputs and plaintext padding
 
 - `decrypt_ms_key()` dereferenced `sent_msg->hdr->authenticator` and passed the shared-secret pointer directly to MD5 without validating either pointer. It also accepted a plaintext key-length byte that left more than the RFC 2548 maximum of 15 padding octets, including zero-length decoded keys.

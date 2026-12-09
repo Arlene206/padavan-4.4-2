@@ -43,6 +43,13 @@ Evidence is L1/L2 source review, host policy tests and exact-head Actions only. 
 
 The checkpoint is mandatory; a document edit is conditional. Before ending, compare live main, the active source/test baseline, relevant exact-head Actions, validation boundary, blockers and the exact first action with this file. If everything remains accurate, leave it untouched and create no no-op commit. Record only material changes. Never claim tests, target builds, artifacts or hardware checks that were not actually performed.
 
+# Cross-session execution mandate
+
+- Continue the same engineering task across GPT conversations using GitHub as the durable project state; recover once, then execute rather than repeating completed audits.
+- Keep one logical slice in one atomic main commit: create all blobs, one complete tree and one commit, then use a non-forced compare-and-swap update with the expected parent SHA.
+- Before context exhaustion, finish the safe current slice or leave an exact resumable checkpoint with the next source-level action, main SHA, tests, exact-head Actions state and remaining validation boundary.
+- Do not ask the user what to do next; preserve the current engineering objective and continue with the next highest-priority independent task when a relevant check is pending.
+
 ## Working constraints
 
 - Only `main` is authorized for development, commits and Actions validation. No development branches or PR-based validation.
