@@ -24,7 +24,6 @@
 #include <sys/poll.h>
 #include <sys/wait.h>
 
-#include "../lib/iproute2_waitpid_policy.h"
 #include <sys/stat.h>
 #include <signal.h>
 #include <math.h>
@@ -33,6 +32,7 @@
 #include <json_writer.h>
 #include "version.h"
 #include "utils.h"
+#include "../lib/iproute2_waitpid_policy.h"
 
 int dump_zeros;
 int reset_history;
@@ -492,7 +492,6 @@ static void server_loop(int fd)
 	load_sctp_snmp();
 
 	for (;;) {
-		int status;
 		time_t tdiff;
 		struct timeval now;
 

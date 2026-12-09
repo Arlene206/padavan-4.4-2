@@ -24,7 +24,6 @@
 #include <sys/poll.h>
 #include <sys/wait.h>
 
-#include "../lib/iproute2_waitpid_policy.h"
 #include <sys/stat.h>
 #include <sys/mman.h>
 #include <signal.h>
@@ -33,6 +32,7 @@
 #include "rt_names.h"
 
 #include "version.h"
+#include "../lib/iproute2_waitpid_policy.h"
 
 int reset_history;
 int ignore_history;
@@ -369,7 +369,6 @@ static void server_loop(int fd)
 	pad_kern_table(kern_db, read_kern_table(kern_db->ival));
 
 	for (;;) {
-		int status;
 		int tdiff;
 		struct timeval now;
 
