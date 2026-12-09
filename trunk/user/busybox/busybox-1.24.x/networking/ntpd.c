@@ -67,6 +67,7 @@
 // -S and -w are not compat either, "standard" ntpd has no such opts.
 
 #include "libbb.h"
+#include "ntpd_signal_wait_policy.h"
 #include <math.h>
 #include <netinet/ip.h> /* For IPTOS_LOWDELAY definition */
 #include <sys/resource.h> /* setpriority */
@@ -2345,7 +2346,7 @@ int ntpd_main(int argc UNUSED_PARAM, char **argv)
 			}
 			bb_error_msg("poll:%us sockets:%u interval:%us", timeout, i, 1 << G.poll_exp);
 		}
-		nfds = poll(pfd, i, timeout * 1000);
+		nfds = poll(pfd, i, ntpd_signal_wait_timeout_ms(timeout));
  did_poll:
 		gettime1900d(); /* sets G.cur_time */
 		if (nfds <= 0) {
