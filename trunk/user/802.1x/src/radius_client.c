@@ -34,7 +34,7 @@
 
 static int
 Radius_change_server(rtapd *rtapd, struct hostapd_radius_server *nserv,
-			 struct hostapd_radius_server *oserv, int sock, int auth);
+			 struct hostapd_radius_server *oserv, int sock, int apidx, int auth);
 
 static void
 Radius_retry_primary_timer(void *eloop_ctx, void *timeout_ctx);
@@ -91,7 +91,7 @@ static int Radius_client_reschedule_retry_timer(rtapd *rtapd)
 		if (errno == 0)
 			errno = EIO;
 		DBGPRINT(RT_DEBUG_ERROR,
-			 "Could not rebuild RADIUS retry timer after response; dropping pending requests\n");
+			 "Could not rebuild RADIUS retry timer after queue change; dropping pending requests\n");
 		Radius_client_flush(rtapd);
 		return -1;
 	}
@@ -276,7 +276,7 @@ static void Radius_client_timer(void *eloop_ctx, void *timeout_ctx)
 				next = rtapd->conf->mbss_auth_servers[i];
 			connect_result = Radius_change_server(
 				rtapd, next, old,
-				rtapd->radius->mbss_auth_serv_sock[i], 1);
+				rtapd->radius->mbss_auth_serv_sock[i], i, 1);
 			rtapd->conf->mbss_auth_server[i] =
 				radius_client_server_after_connect(old, next, connect_result);
 			if (connect_result == 0)
@@ -296,7 +296,7 @@ static void Radius_client_timer(void *eloop_ctx, void *timeout_ctx)
 		if (next > &(rtapd->conf->auth_servers[rtapd->conf->num_auth_servers - 1]))
 			next = rtapd->conf->auth_servers;
 		connect_result = Radius_change_server(
-			rtapd, next, old, rtapd->radius->auth_serv_sock, 1);
+			rtapd, next, old, rtapd->radius->auth_serv_sock, 0, 1);
 		rtapd->conf->auth_server =
 			radius_client_server_after_connect(old, next, connect_result);
 		if (connect_result == 0)
@@ -608,9 +608,70 @@ void Radius_client_flush(rtapd *rtapd)
 	}
 }
 
+/*
+ * Reconcile the shared retry queue for a successful server transition.
+ * MULTIPLE_RADIUS entries carry ApIdx, so only the affected BSS is reset or
+ * discarded. Other BSS entries keep their retry deadlines and identifiers.
+ */
+static int
+Radius_client_reconcile_server_queue(rtapd *rtapd, int apidx,
+                                     int secret_changed)
+{
+	struct radius_msg_list **entry;
+	int queue_changed = 0;
+	int multiple_radius = 0;
+
+	if (!rtapd || !rtapd->radius || apidx < 0 ||
+	    (secret_changed != 0 && secret_changed != 1)) {
+		errno = EINVAL;
+		return -1;
+	}
+#ifdef MULTIPLE_RADIUS
+	multiple_radius = 1;
+#endif
+
+	entry = &rtapd->radius->msgs;
+	while (*entry) {
+		struct radius_msg_list *req = *entry;
+		RadiusClientServerQueueAction action;
+
+		action = radius_client_server_queue_action(
+			req->ApIdx, (unsigned int)apidx,
+			multiple_radius, secret_changed);
+		if (action == RADIUS_CLIENT_SERVER_QUEUE_INVALID) {
+			errno = EINVAL;
+			if (queue_changed)
+				(void)Radius_client_reschedule_retry_timer(rtapd);
+			return -1;
+		}
+		if (action == RADIUS_CLIENT_SERVER_QUEUE_DROP) {
+			*entry = req->next;
+			rtapd->radius->num_msgs =
+				radius_client_pending_count_after_remove(
+					rtapd->radius->num_msgs);
+			Ap_clear_sta_radius_identifier(
+				rtapd, req->msg->hdr->identifier, req->ApIdx);
+			Radius_client_msg_free(req);
+			queue_changed = 1;
+			continue;
+		}
+		if (action == RADIUS_CLIENT_SERVER_QUEUE_RESET_RETRY) {
+			req->next_try = req->first_try + RADIUS_CLIENT_FIRST_WAIT;
+			req->attempts = 0;
+			req->next_wait = RADIUS_CLIENT_FIRST_WAIT * 2;
+			queue_changed = 1;
+		}
+		entry = &req->next;
+	}
+
+	if (queue_changed)
+		return Radius_client_reschedule_retry_timer(rtapd);
+	return 0;
+}
+
 static int
 Radius_change_server(rtapd *rtapd, struct hostapd_radius_server *nserv,
-                     struct hostapd_radius_server *oserv, int sock, int auth)
+                     struct hostapd_radius_server *oserv, int sock, int apidx, int auth)
 {
 	struct sockaddr_in serv;
 
@@ -635,41 +696,18 @@ Radius_change_server(rtapd *rtapd, struct hostapd_radius_server *nserv,
 		return -1;
 	}
 
-	if (!oserv ||
-	    nserv->shared_secret_len != oserv->shared_secret_len ||
-	    (nserv->shared_secret_len > 0 &&
-	     memcmp(nserv->shared_secret, oserv->shared_secret,
-		    nserv->shared_secret_len) != 0))
-	{
-		/* Pending messages signed with another secret cannot be reused. */
-		Radius_client_flush(rtapd);
-	}
-	else
-	{
-		struct radius_msg_list *entry;
+{
+		int secret_changed;
 
-		/* Reset retry counters only after the new UDP peer is connected. */
-		entry = rtapd->radius->msgs;
-		while (entry)
-		{
-			entry->next_try = entry->first_try + RADIUS_CLIENT_FIRST_WAIT;
-			entry->attempts = 0;
-			entry->next_wait = RADIUS_CLIENT_FIRST_WAIT * 2;
-			entry = entry->next;
-		}
-		if (rtapd->radius->msgs)
-		{
-			eloop_cancel_timeout(Radius_client_timer, rtapd, NULL);
-			if (radius_client_retry_schedule_action(
-				eloop_register_timeout(RADIUS_CLIENT_FIRST_WAIT, 0,
-					Radius_client_timer, rtapd, NULL), 1) ==
-			    RADIUS_CLIENT_RETRY_SCHEDULE_FLUSH_PENDING)
-			{
-				DBGPRINT(RT_DEBUG_ERROR,
-					"Could not reschedule RADIUS timer after server change; dropping pending requests\n");
-				Radius_client_flush(rtapd);
-			}
-		}
+		secret_changed = !oserv ||
+			nserv->shared_secret_len != oserv->shared_secret_len ||
+			(nserv->shared_secret_len > 0 &&
+			 memcmp(nserv->shared_secret, oserv->shared_secret,
+				nserv->shared_secret_len) != 0);
+		if (Radius_client_reconcile_server_queue(
+			rtapd, apidx, secret_changed) != 0)
+			DBGPRINT(RT_DEBUG_ERROR,
+				"Could not reconcile pending RADIUS requests after server change\n");
 	}
 
 	DBGPRINT(RT_DEBUG_TRACE,
@@ -699,7 +737,7 @@ static void Radius_retry_primary_timer(void *eloop_ctx, void *timeout_ctx)
 			next = rtapd->conf->mbss_auth_servers[i];
 			connect_result = Radius_change_server(
 				rtapd, next, oserv,
-				rtapd->radius->mbss_auth_serv_sock[i], 1);
+				rtapd->radius->mbss_auth_serv_sock[i], i, 1);
 			rtapd->conf->mbss_auth_server[i] =
 				radius_client_server_after_connect(
 					oserv, next, connect_result);
@@ -723,7 +761,7 @@ static void Radius_retry_primary_timer(void *eloop_ctx, void *timeout_ctx)
 		oserv = rtapd->conf->auth_server;
 		next = rtapd->conf->auth_servers;
 		connect_result = Radius_change_server(
-			rtapd, next, oserv, rtapd->radius->auth_serv_sock, 1);
+			rtapd, next, oserv, rtapd->radius->auth_serv_sock, 0, 1);
 		rtapd->conf->auth_server =
 			radius_client_server_after_connect(oserv, next, connect_result);
 		if (connect_result == 0)
@@ -771,7 +809,7 @@ static int Radius_client_init_auth(rtapd *rtapd, int apidx)
 		return -1;
 	}
 
-	if (Radius_change_server(rtapd, rtapd->conf->mbss_auth_server[apidx], NULL, rtapd->radius->mbss_auth_serv_sock[apidx], 1)) {
+	if (Radius_change_server(rtapd, rtapd->conf->mbss_auth_server[apidx], NULL, rtapd->radius->mbss_auth_serv_sock[apidx], apidx, 1)) {
 		Radius_client_close_auth_sock(&rtapd->radius->mbss_auth_serv_sock[apidx]);
 		return -1;
 	}

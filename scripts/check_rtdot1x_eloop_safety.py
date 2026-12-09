@@ -457,23 +457,46 @@ CHANGE_SERVER = body(RADIUS_CLIENT[CHANGE_START:], "Radius_change_server(")
 assert "sleep(" not in CHANGE_SERVER
 assert "while (connect(" not in CHANGE_SERVER
 assert "if (connect(" in CHANGE_SERVER
-assert CHANGE_SERVER.index("connect(") < CHANGE_SERVER.index("Radius_client_flush(")
-assert "radius_client_retry_schedule_action(" in CHANGE_SERVER
-assert "RADIUS_CLIENT_RETRY_SCHEDULE_FLUSH_PENDING" in CHANGE_SERVER
-assert '"Could not reschedule RADIUS timer after server change; dropping pending requests\\n"' in CHANGE_SERVER
-assert '"Could not reschedule RADIUS timer after server change; dropping pending requests\\\\n"' not in CHANGE_SERVER
-
 assert "connect_result == 0" in RADIUS_SWITCH_POLICY
 assert "radius_client_server_after_connect(&backup, &primary, -1) == &backup" in RADIUS_SWITCH_TEST
+for marker in ("RADIUS_CLIENT_SERVER_QUEUE_KEEP",
+               "RADIUS_CLIENT_SERVER_QUEUE_RESET_RETRY",
+               "RADIUS_CLIENT_SERVER_QUEUE_DROP"):
+    assert marker in RADIUS_SWITCH_POLICY
+for marker in (
+    "2, 1, 1, 1) == RADIUS_CLIENT_SERVER_QUEUE_KEEP",
+    "1, 1, 1, 1) == RADIUS_CLIENT_SERVER_QUEUE_DROP",
+    "1, 1, 1, 0) == RADIUS_CLIENT_SERVER_QUEUE_RESET_RETRY",
+    "0, 3, 0, 1) == RADIUS_CLIENT_SERVER_QUEUE_DROP",
+):
+    assert marker in RADIUS_SWITCH_TEST
+assert "802.1x RADIUS failover commit and per-BSS queue policy: PASS" in RADIUS_SWITCH_TEST
+SERVER_QUEUE = body(RADIUS_CLIENT, "Radius_client_reconcile_server_queue(")
+assert "radius_client_server_queue_action(" in SERVER_QUEUE
+assert "req->ApIdx" in SERVER_QUEUE
+assert "RADIUS_CLIENT_SERVER_QUEUE_DROP" in SERVER_QUEUE
+assert "RADIUS_CLIENT_SERVER_QUEUE_RESET_RETRY" in SERVER_QUEUE
+assert "radius_client_pending_count_after_remove(" in SERVER_QUEUE
+assert "Ap_clear_sta_radius_identifier(" in SERVER_QUEUE
+assert "Radius_client_reschedule_retry_timer(rtapd)" in SERVER_QUEUE
+assert "Radius_client_flush(" not in SERVER_QUEUE
+CHANGE_SERVER = body(RADIUS_CLIENT[CHANGE_START:], "Radius_change_server(")
+assert CHANGE_SERVER.index("connect(") < CHANGE_SERVER.index("Radius_client_reconcile_server_queue(")
+assert "Radius_client_flush(" not in CHANGE_SERVER
+assert "secret_changed" in CHANGE_SERVER
 FAILOVER_TIMER = body(RADIUS_CLIENT, "static void Radius_client_timer(")
 assert FAILOVER_TIMER.count("connect_result = Radius_change_server(") == 2
 assert FAILOVER_TIMER.count("radius_client_server_after_connect(old, next, connect_result)") == 2
+assert "rtapd->radius->mbss_auth_serv_sock[i], i, 1)" in FAILOVER_TIMER
+assert "rtapd->radius->auth_serv_sock, 0, 1)" in FAILOVER_TIMER
 assert "failover connect failed; keeping current server" in FAILOVER_TIMER
 
 PRIMARY_TIMER = body(RADIUS_CLIENT, "static void Radius_retry_primary_timer(")
 assert PRIMARY_TIMER.count("connect_result = Radius_change_server(") == 2
 assert PRIMARY_TIMER.count("radius_client_server_after_connect(") == 2
 assert PRIMARY_TIMER.count("next, connect_result)") == 2
+assert "rtapd->radius->mbss_auth_serv_sock[i], i, 1)" in PRIMARY_TIMER
+assert "rtapd->radius->auth_serv_sock, 0, 1)" in PRIMARY_TIMER
 assert "primary RADIUS server unavailable; keeping current server" in PRIMARY_TIMER
 assert "802.1x RADIUS failover commit policy: PASS" in RADIUS_SWITCH_TEST
 
@@ -526,6 +549,12 @@ assert REQUEUE_REQ < REQUEUE_RESCHEDULE < RECEIVE.index("fail:", REQUEUE_RESCHED
 print("PASS: 802.1x RADIUS request is queued before its initial UDP send")
 print("PASS: 802.1x RADIUS retry timer failure cleanup contract")
 print("PASS: 802.1x unregister and RADIUS socket lifecycle cleanup contract")
+RELOAD_ONE = body(RTO, "static void Handle_reload_config(")
+RELOAD_SIGNAL = body(RTO, "void Handle_usr1(")
+for reload_body in (RELOAD_ONE, RELOAD_SIGNAL):
+    assert reload_body.index("Radius_client_clear(rtapd);") < reload_body.index("Config_free(rtapd->conf);")
+assert "Radius_client_flush(rtapd);" in body(RADIUS_CLIENT, "void Radius_client_clear(")
+
 
 PRIMARY_SCHEDULE = body(RADIUS_CLIENT, "static int Radius_client_schedule_primary_retry(")
 assert "eloop_cancel_timeout(Radius_retry_primary_timer, rtapd, NULL)" in PRIMARY_SCHEDULE

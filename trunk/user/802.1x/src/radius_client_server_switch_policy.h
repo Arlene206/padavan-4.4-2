@@ -15,4 +15,33 @@ radius_client_server_after_connect(struct hostapd_radius_server *current,
 	return connect_result == 0 ? requested : current;
 }
 
+/*
+ * Queue entries belong to a BSS in MULTIPLE_RADIUS builds. A server switch
+ * must not reset or discard another BSS's requests merely because the retry
+ * timer itself is shared by the client instance.
+ */
+typedef enum {
+	RADIUS_CLIENT_SERVER_QUEUE_KEEP = 0,
+	RADIUS_CLIENT_SERVER_QUEUE_RESET_RETRY,
+	RADIUS_CLIENT_SERVER_QUEUE_DROP,
+	RADIUS_CLIENT_SERVER_QUEUE_INVALID
+} RadiusClientServerQueueAction;
+
+static inline RadiusClientServerQueueAction
+radius_client_server_queue_action(unsigned int request_apidx,
+                                  unsigned int server_apidx,
+                                  int multiple_radius,
+                                  int secret_changed)
+{
+	if ((multiple_radius != 0 && multiple_radius != 1) ||
+	    (secret_changed != 0 && secret_changed != 1))
+		return RADIUS_CLIENT_SERVER_QUEUE_INVALID;
+
+	if (multiple_radius && request_apidx != server_apidx)
+		return RADIUS_CLIENT_SERVER_QUEUE_KEEP;
+
+	return secret_changed ? RADIUS_CLIENT_SERVER_QUEUE_DROP :
+		RADIUS_CLIENT_SERVER_QUEUE_RESET_RETRY;
+}
+
 #endif /* RADIUS_CLIENT_SERVER_SWITCH_POLICY_H */

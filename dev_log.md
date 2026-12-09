@@ -1,3 +1,13 @@
+## 2026-12-09 — Scope RADIUS server failover queue changes per BSS
+
+- Confirmed a MULTIPLE_RADIUS collateral-loss defect: `Radius_change_server()` globally flushed all pending requests when one BSS switched to a server with a different shared secret. When the secret stayed unchanged, it reset retry counters/deadlines for requests from every BSS.
+- Added `radius_client_server_queue_action()` and C regression cases for KEEP on other BSSs, DROP on the target BSS after secret change, RESET on the target BSS when the secret is unchanged, and legacy whole-queue behavior without MULTIPLE_RADIUS.
+- Added `Radius_client_reconcile_server_queue()`: it uses each request's existing `ApIdx`, updates only the matching BSS in MULTIPLE_RADIUS, maintains queue count and station identifiers on removal, preserves other BSS deadlines, and reschedules the single shared timer from the resulting queue. Timer rebuild failure retains the fail-safe global flush.
+- Updated all server-change call sites to pass the relevant BSS index (or zero in the single-server build), and extended the source checker to verify BSS routing and config reload ordering. Both reload paths clear RADIUS queued pointers before freeing the old configuration.
+- Existing server-switch workflow compiles/runs the expanded policy fixture with GNU89/Werror/ASan/UBSan; exact current-SHA Actions result is pending. No firmware or router validation is claimed for this source slice.
+
+---
+
 ## 2026-12-09 — Fix firewall and RADIUS checker source-order assumptions
 
 - On exact main SHA `689380fbe75be606a253976777cfc57689d74c9e`, Firewall Startup #48421371161 failed before C tests because the checker compared the token positions in reverse: in `if(include_mac_filter(...))`, the `if(` gate precedes the function name. Corrected the assertion to match source order.
