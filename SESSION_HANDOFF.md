@@ -1,4 +1,4 @@
-# 2026-12-09 — Session handoff: MiniUPnP SSDP version validation
+# 2026-12-09 — Session handoff: MiniUPnP lease/output safety
 
 # Cross-session execution mandate
 
@@ -6,20 +6,29 @@ Recover the repository once per session, then continue the same authorized engin
 
 ## Current repository state
 
-- Source baseline at this checkpoint: `1372bbc40307e72cbb445d94369fdb3d170126f2`; documentation rotation is committed on top of the live `main`. Refetch live `main` before every further write.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Immutable; never modify, delete, rename, merge or use as a workspace.
-- Historical `work/*` refs and closed PR #1 remain read-only. Development and validation stay on `main`.
-- Startup protocol, handoff log and main/backup state were restored once in this workstream. Do not repeat completed startup audits.
-- No local checkout or MIPS cross-toolchain is available. Do not claim local C compilation, product firmware build or physical-router validation.
-- Root `dev_log.md` had 120 records / 116039 bytes before this checkpoint; this rotation preserves the oldest 100 verbatim in `docs/dev-log/2026/12/part-072.md` and retains the newest 20 records / 17754 bytes. The index records the archive's exact blob SHA and size. `REFACTOR_ROADMAP.md` is 130856 bytes, below the 128 KiB hard limit (131072 bytes) by 216 bytes; avoid expansion or broad rewrites.
+- Latest verified main at handoff preparation: `5eeb7c9620662255fd6dbda586c9d4eacf43cf30`. Re-fetch live `main` before every write; concurrent session work can advance it.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`. Immutable; never modify, delete, rename, merge or use as a workspace. Historical `work/*` refs and closed PR #1 remain read-only.
+- Startup protocol, handoff log and main/backup state were restored once in this session. Do not repeat completed startup audits.
+- Work and commits stay on `main`. Build changes as one complete Git tree and one commit; update with `force:false` and `expected_sha` equal to the exact fetched parent. Never force-push.
+- No local checkout or MIPS cross-toolchain is available. Do not claim a local C build, product firmware build, or physical-router validation.
+- Root `dev_log.md` contains 60 records at this checkpoint. Keep the log below its governance rotation threshold and preserve archive/index integrity. `REFACTOR_ROADMAP.md` is near its 128 KiB hard limit; avoid expansion or broad rewrites.
 
 ## Active task
 
-The current source slice is MiniUPnP SSDP M-SEARCH request validation. In addition to strict MX presence/range policy (positive MX, capped at five seconds), delay-only defaulting (one second), and rejection of incomplete CRLF/header blocks, strict ST parsing now rejects zero-valued service versions. UPnP device/service type versions are one-based; the prior non-negative decimal parser had treated `...:0` as version zero, which could match a positive implemented version.
+The current source slice is MiniUPnP indexed mapping protocol-output safety. The previous getter unconditionally copied the eight-byte `UDPLITE\0` string to caller buffers, while Tomato consumers supplied four-byte arrays; this corrupted adjacent stack data. The capacity-aware API now accepts `protocol_size`, returns a distinct buffer error, and all discovered in-tree consumers (Tomato save/delete, SOAP generic-entry, and the mapping-count helper) pass their real capacity. Tomato parser widths now preserve the complete UDP-Lite token. Mapping-count lookup errors propagate instead of being silently interpreted as end-of-list, and SOAP returns ActionFailed rather than publishing a partial count.
 
-The latest source baseline also bounds HTTP SID/NT token scans and safely casts network bytes before ctype. The next action is exact-SHA validation of the zero-version regression, then continue independent review for a concrete source defect. XY-C1 and NVRAM workflows were pending on earlier exact heads; inspect their terminal results, but do not wait on pending jobs or claim L3 without Build, TRX verification and artifact upload passing on the same production-bearing SHA.
+The GNU89 `-Wall -Wextra -Werror` ASan/UBSan regression and production-source contract both PASS on exact main SHA `5eeb7c9620662255fd6dbda586c9d4eacf43cf30` (MiniUPnP workflow run `48303694881`). All other observed host regression workflows on that same SHA also reached PASS, including HTTPD, SSDP M-SEARCH, UDP framing, NFQUEUE SSDP, select bounds, options parsing, 802.1x, and AI handoff contract. Earlier exact-SHA checker failures were source-contract-only (stale `%3s` expectation and then an undefined checker variable); they were corrected and the final run passed. Do not misreport those historical failures as sanitizer failures.
+
+The C89 declaration fix in `reload_from_lease_file()` is on production SHA `c5e0ead94f0bc9a0ef002e579c063fb90d3e9fb4`, the parent of the latest documentation/checker-only SHA. XY-C1 workflow run `48303670690` is still in `Build XY-C1`; TRX verification and artifact upload have not yet completed. NVRAM audit run `48303670730` was still in its final raw-userland/kernel-API audit step. These remain pending; no L3 firmware/TRX or L4 router result is claimed.
 
 ## Completed engineering and current source coverage
+
+- MiniUPnP indexed protocol lookup now uses an explicit destination capacity; UDP-Lite is represented without stack overwrite. Regression covers TCP, UDP, UDP-Lite, undersized output and NULL output.
+- All known callers were migrated: SOAP generic-entry, Tomato save, Tomato delete, and `upnp_get_portmapping_number_of_entries()`. Tomato persistence parser widths accept seven-character protocol names.
+- Mapping-count lookup now propagates clock/buffer failures; SOAP fails closed instead of reporting an incomplete count.
+- Bounded lease replay has its C89 local declarations restored. The reader rejects NUL/overlong physical lines and strictly parses protocol, ports and timestamp before replay.
+- The exact-SHA MiniUPnP sanitizer/source-contract workflow passed on `5eeb7c9620662255fd6dbda586c9d4eacf43cf30`; the AI handoff contract also passed on that SHA (`48303694680`).
+- Product firmware validation is a separate gate. The in-progress XY-C1 job must complete Build, TRX verification and artifact upload on the production-bearing SHA before L3 can be reported.
 
 Recent USB modeswitch coverage includes bounded CLI message copies and config string copies; bounded config file/embedded lines; rejection of excess config parameters; a single configuration source per invocation; strict numeric full-token/range validation; overflow-free release-delay arithmetic; USB descriptor-width checks; checked libusb opens; VID/PID matching; device-list ownership cleanup; fail-closed descriptor scans; all-interface alternate-setting preflight; MBIM scan error policy; reset handle cleanup; driver-disconnect handling; and special-mode transfer failure cleanup.
 
@@ -78,7 +87,11 @@ Do not label static/documentation checker failures as C sanitizer failures.
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and confirm the frozen backup is still `72f4f157a084f8184b9597ca5bf334b8080e5807`. Inspect exact-SHA Actions for this rotation commit and confirm AI handoff documentation PASS. Verify the zero-service-version SSDP regression on source SHA `1372bbc40307e72cbb445d94369fdb3d170126f2`. Then inspect whether XY-C1 #48292107181 has reached Build, TRX verification and artifact upload on that same source SHA; verify NVRAM #48292107583's audit findings. If any job is pending, continue an independent source-backed slice; do not wait. Do not repeat the completed SSDP MX/CRLF/positive-version fix, the completed NVRAM boundary audit, or old USB parser audits.
+1. Fetch live `main`; do not assume it is still `5eeb7c9620662255fd6dbda586c9d4eacf43cf30`. Keep the frozen backup read-only at `72f4f157a084f8184b9597ca5bf334b8080e5807`.
+2. Check Actions for the newly fetched exact SHA. The last fully verified MiniUPnP text-policy result is run `48303694881` on `5eeb7c9620662255fd6dbda586c9d4eacf43cf30` (GNU89 ASan/UBSan compile, runtime and source-contract checker all PASS). The AI handoff contract run `48303694680` also PASS on that SHA.
+3. Inspect XY-C1 run `48303670690` on production SHA `c5e0ead94f0bc9a0ef002e579c063fb90d3e9fb4`; the last observed active step was `Build XY-C1`. Continue checking until Build, TRX verification and artifact upload all finish. Inspect NVRAM run `48303670730` for its final audit result. Do not claim L3 before the three firmware steps pass on the same production-source SHA.
+4. Continue the next independent source-backed defect. Do not repeat the indexed protocol-buffer fix, its four caller migrations, mapping-count error propagation, or the bounded lease replay declaration repair. If a workflow is pending, continue other independent work.
+
 ## Mandatory handoff checkpoint
 
 Every session must inspect live main, exact-SHA workflow results, frozen backup immutability, root log count/size and whether this first action is accurate. The checkpoint is mandatory; a document edit is conditional. If all checkpoint facts and the first action remain accurate, leave this file untouched and do not create a no-op commit.

@@ -1,3 +1,12 @@
+## 2026-12-09 — Confirm exact-SHA MiniUPnP output-safety regression
+
+- Final MiniUPnP network/lease text-policy run `48303694881` on exact main SHA `5eeb7c9620662255fd6dbda586c9d4eacf43cf30` passed GNU89 compilation with `-Wall -Wextra -Werror`, ASan/UBSan runtime, and the production source-contract checker. The checker-only failures on earlier SHAs (stale Tomato `%3s` assertion, then `mapping_count` NameError) are fixed; they were not C sanitizer failures.
+- On the same SHA, AI handoff `48303694680`, HTTPD `48303694748`, SSDP M-SEARCH `48303694666`, UDP framing `48303694687`, NFQUEUE SSDP `48303694756`, select bounds `48303694817`, options parser `48303695082`, and 802.1x `48303694825` all completed PASS.
+- XY-C1 firmware run `48303670690` and NVRAM audit run `48303670730` remain in progress on production-bearing parent `c5e0ead94f0bc9a0ef002e579c063fb90d3e9fb4`; the last observed XY step was Build XY-C1, with TRX verification/artifact upload pending. No L3/L4 claim.
+- Parent main before this checkpoint update: `5eeb7c9620662255fd6dbda586c9d4eacf43cf30`.
+
+---
+
 ## 2026-12-09 — Fix mapping-count checker variable reference
 
 - The exact-SHA sanitizer build and runtime passed, but the source-contract step stopped before evaluating the new mapping-count assertions: they referenced mapping_count while the extracted function variable is named number_of_entries. Corrected both assertions to use the existing extraction; production code is unchanged.
