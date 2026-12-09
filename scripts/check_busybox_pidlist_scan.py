@@ -134,6 +134,8 @@ SSDD_NAME_POLICY = (BB / "include/start_stop_daemon_name_policy.h").read_text()
 SSDD_NAME_TEST = (BB / "libbb/tests/start_stop_daemon_name_policy.c").read_text()
 SSDD_USER_POLICY = (BB / "include/start_stop_daemon_user_policy.h").read_text()
 SSDD_USER_TEST = (BB / "libbb/tests/start_stop_daemon_user_policy.c").read_text()
+SSDD_STOP_POLICY = (BB / "include/start_stop_daemon_stop_policy.h").read_text()
+SSDD_STOP_TEST = (BB / "libbb/tests/start_stop_daemon_stop_policy.c").read_text()
 
 find_pid = body(FIND_PID, "pid_t* FAST_FUNC find_pid_by_name(")
 name_matcher = body(FIND_PID, "int FAST_FUNC procps_status_matches_name(")
@@ -1160,6 +1162,31 @@ require(start_stop_stop.index("Complete the identity preflight") <
         start_stop_stop.count("check_candidate(p)") >= 2 and
         "cannot verify process" in start_stop_stop,
         "start-stop-daemon must preflight all process filters and revalidate each selected match immediately before signalling")
+
+require('#include "start_stop_daemon_stop_policy.h"' in START_STOP_DAEMON and
+        "int stop_error = 0;" in start_stop_stop and
+        "START_STOP_DAEMON_STOP_NO_MATCH" in start_stop_stop and
+        start_stop_stop.count("START_STOP_DAEMON_STOP_ERROR") >= 2 and
+        "start_stop_daemon_stop_record_error" in start_stop_stop and
+        "start_stop_daemon_stop_result(killed, stop_error)" in start_stop_stop and
+        start_stop_stop.index("start_stop_daemon_stop_result(killed, stop_error)") <
+            start_stop_stop.index("if (!QUIET && killed)") and
+        "signal_error == ESRCH" in SSDD_STOP_POLICY and
+        "errno = first_error;" in SSDD_STOP_POLICY,
+        "start-stop-daemon must report partial signal delivery and hard identity failures instead of success")
+for token in (
+    "start_stop_daemon_stop_record_error",
+    "start_stop_daemon_stop_result",
+    "start_stop_daemon_stop_exit_status",
+    "test_partial_signal_failure_is_not_success",
+    "test_oknodo_only_suppresses_no_match",
+    "test_vanished_process_is_not_a_signal_error",
+    "BusyBox start-stop-daemon complete signal delivery result regression: PASS",
+):
+    require(token in SSDD_STOP_TEST, f"start-stop-daemon stop-result regression must retain {token}")
+stop_main = body(START_STOP_DAEMON, "int start_stop_daemon_main(int argc UNUSED_PARAM, char **argv)")
+require("start_stop_daemon_stop_exit_status(i, !!(opt & OPT_OKNODO))" in stop_main,
+        "--oknodo must suppress only an empty match set, not operational stop errors")
 require("unsigned long long start_time;" in
         START_STOP_DAEMON.split("struct pid_list", 1)[1].split("};", 1)[0],
         "start-stop-daemon candidate records must retain PID generation")

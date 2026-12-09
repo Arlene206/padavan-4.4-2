@@ -131,6 +131,7 @@ Misc options:
 #include "start_stop_daemon_exec_policy.h"
 #include "start_stop_daemon_name_policy.h"
 #include "start_stop_daemon_user_policy.h"
+#include "start_stop_daemon_stop_policy.h"
 #include "start_stop_daemon_readdir_policy.h"
 #include "pidfile_policy.h"
 
@@ -725,6 +726,7 @@ static int do_stop(void)
 	struct pid_list *p;
 	int killed = 0;
 	int identity_status, generation_result, saved_error;
+	int stop_error = 0;
 
 	if (cmdname) {
 		if (ENABLE_FEATURE_CLEAN_UP) what = xstrdup(cmdname);
@@ -743,7 +745,7 @@ static int do_stop(void)
 	if (!G.found_procs) {
 		if (!QUIET)
 			printf("no %s found; none killed\n", what);
-		killed = -1;
+		killed = START_STOP_DAEMON_STOP_NO_MATCH;
 		goto ret;
 	}
 
@@ -760,7 +762,7 @@ static int do_stop(void)
 			errno = saved_error;
 			bb_perror_msg("cannot verify process %u before stop",
 			              (unsigned)p->pid);
-			killed = -1;
+			killed = START_STOP_DAEMON_STOP_ERROR;
 			goto ret;
 		}
 	}
@@ -780,7 +782,7 @@ static int do_stop(void)
 			errno = saved_error;
 			bb_perror_msg("cannot verify process %u before stop",
 			              (unsigned)p->pid);
-			killed = -1;
+			killed = START_STOP_DAEMON_STOP_ERROR;
 			goto ret;
 		}
 		if (kill(p->pid, TEST ? 0 : signal_nr) == 0) {
@@ -795,12 +797,17 @@ static int do_stop(void)
 			errno = saved_error;
 			bb_perror_msg("warning: killing process %u", (unsigned)p->pid);
 			p->pid = 0;
+			stop_error = start_stop_daemon_stop_record_error(
+				stop_error, saved_error);
 			if (TEST) {
-				killed = -1;
+				killed = START_STOP_DAEMON_STOP_ERROR;
 				goto ret;
 			}
 		}
 	}
+	killed = start_stop_daemon_stop_result(killed, stop_error);
+	if (killed == START_STOP_DAEMON_STOP_ERROR)
+		goto ret;
 	if (!QUIET && killed) {
 		printf("stopped %s (pid", what);
 		for (p = G.found_procs; p; p = p->next)
@@ -931,7 +938,7 @@ int start_stop_daemon_main(int argc UNUSED_PARAM, char **argv)
 
 	if (opt & CTX_STOP) {
 		int i = do_stop();
-		return (opt & OPT_OKNODO) ? 0 : (i <= 0);
+		return start_stop_daemon_stop_exit_status(i, !!(opt & OPT_OKNODO));
 	}
 
 	already_running = find_current_proc();
