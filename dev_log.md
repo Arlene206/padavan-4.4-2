@@ -1,3 +1,10 @@
+## 2026-12-09 — Normalize AdGuardHome regression fixture newlines
+
+- Before relying on the new process-identity run, corrected two test fixture `printf` format strings that contained a literal double-backslash sequence instead of a single shell newline escape. The malformed stat record remains intentionally truncated; the pidof stub now emits a normal newline-terminated invalid token.
+- Parent main: c78c4805df8b04cafedffd2546e8564868e1a6b1.
+
+---
+
 ## 2026-12-09 — Keep AdGuardHome UNKNOWN process snapshots unpublished
 
 - `adg_process_scan_once()` accumulated validated PID/start-time pairs directly into the public `adg_process_pids`/`adg_process_ids` globals while still walking procfs. A later live PID with malformed/unreadable metadata could return UNKNOWN after earlier daemons had already been exposed as a partial set. In addition, a malformed pidof result returned from `adg_process_state()` before the scanner reset could leave identities from a previous successful call visible.

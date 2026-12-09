@@ -326,7 +326,7 @@ echo "AdGuardHome procfs inventory ignores mutable comm and safely excludes no-i
 # A later live procfs entry may be unreadable/malformed after earlier daemons
 # have matched. UNKNOWN must not expose the verified prefix as a partial set.
 mkdir -p "$ADG_PROC_ROOT/128"
-printf '128 (truncated-stat) S 1 2\\n' > "$ADG_PROC_ROOT/128/stat"
+printf '128 (truncated-stat) S 1 2\n' > "$ADG_PROC_ROOT/128/stat"
 if adg_process_scan_once 123; then
   fail "malformed later procfs entry was accepted as a complete inventory"
 else
@@ -342,7 +342,7 @@ rm -rf "$ADG_PROC_ROOT/128"
 # any retained process identity before returning UNKNOWN.
 adg_process_pids="123 124"
 adg_process_ids="123:90 124:94"
-pidof() { printf '%s\\n' invalid-pid; return 0; }
+pidof() { printf '%s\n' invalid-pid; return 0; }
 if adg_process_state; then
   fail "malformed pidof output was accepted"
 else
