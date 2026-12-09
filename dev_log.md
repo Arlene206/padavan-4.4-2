@@ -1,3 +1,9 @@
+## 2026-12-09 — Fix USB checker declaration order after config-scan policy expansion
+
+- Exact-head USB regression #48271462536 on `03fd14195dd80e1633e5d9a120e2aeb38bcbca3e`: the GNU89/ASan/UBSan policy binary passed through the new descriptor-scan checks, but the Python source checker raised `NameError` because its new target-class validation slice referenced `search_devices_start` before that variable was assigned later in the script. Changed the slice anchor to resolve the `search_devices()` source offset inline; production C is unchanged.
+
+---
+
 ## 2026-12-09 — Treat malformed target-class configuration descriptors as incomplete scans
 - The same host policy group now emits a separate CI marker for the synthesized malformed-structure status, matching the checker’s required marker inventory; removed trailing whitespace left on the four updated search-call lines.
 

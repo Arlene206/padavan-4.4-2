@@ -250,7 +250,7 @@ if "usb_modeswitch_altsetting_array_is_valid(" not in interface_reader:
     fail("interface class lookup must skip missing alternate-setting descriptors")
 class_guard = source.index("usb_modeswitch_first_interface_altsetting_is_valid(")
 search_devices_class_guard = source.index(
-    "if (!usb_modeswitch_first_interface_altsetting_is_valid(", search_devices_start
+    "if (!usb_modeswitch_first_interface_altsetting_is_valid(", source.index("struct libusb_device* search_devices(")
 )
 search_devices_class_validation = source[
     search_devices_class_guard:source.index("ifaceClass =", search_devices_class_guard)
