@@ -1,3 +1,12 @@
+## 2026-12-09 — Atomically publish DHCPv6 callback generations
+
+- The callback generation file also served as the fcntl lock inode. Its update truncated the only valid token before writing; a short write, I/O error, or interrupted process could leave an empty/partial record that every later start, stop, and callback rejected, permanently wedging DHCPv6 until /tmp was cleared.
+- Split serialization into a stable sibling .lock inode and the replaceable generation record. New generations are written to a private sibling temporary file, checked, fsynced, and atomically renamed while the stable lock remains held. An unsuccessful partial write now removes only its temporary file and preserves the prior generation.
+- Added regressions for a short write followed by EIO, unchanged prior generation after failure, lock-file symlink rejection, and stop/callback fencing across atomic state replacement. The existing DHCPv6 IA publication workflow compiles this production policy under GNU89 with ASan/UBSan.
+- Parent main: b45803649d96a6a63c6fee38c5bd6d827600534b. Exact-head CI will be reconciled after commit publication.
+
+---
+
 ## 2026-12-09 — Correct runsvdir host-test include path
 
 - The source commit `2a6f00551a9ed983c57dd34fc56ae6422ecdf002` added the dedicated runsvdir SIGCHLD workflow. Reviewing the test's relative include against its actual `libbb/tests` directory showed it must traverse two parents to reach BusyBox's root `include` directory. Corrected the include and pinned the path in the static checker before relying on the first workflow result.

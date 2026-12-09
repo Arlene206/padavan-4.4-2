@@ -5,10 +5,16 @@
 #include <fcntl.h>
 #include <limits.h>
 #include <stddef.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <unistd.h>
+
+#ifndef PATH_MAX
+#define PATH_MAX 4096
+#endif
 
 #define DHCP6C_CALLBACK_LOCK_ATTEMPTS 500
 
@@ -238,42 +244,125 @@ dhcp6c_callback_generation_format(unsigned long generation, char *out,
 	return 0;
 }
 
-/* The file is both the generation record and a cross-process callback lock.
- * A callback retains the lock while publishing state; start/stop retain it
- * while changing generations and launching/terminating the client. */
+/*
+ * A stable sibling lock file serializes all callbacks and service transitions.
+ * The generation record is replaced atomically while that lock remains held;
+ * never lock the replaceable data inode itself.
+ */
 static int
-dhcp6c_callback_session_lock_with(const char *path, unsigned long *generation,
-				   int allow_empty,
-				   dhcp6c_callback_read_operation read_operation)
+dhcp6c_callback_lock_path(const char *path, char *lock_path,
+                          size_t lock_path_size)
 {
-	int fd, attempt, locked, created;
+	int length;
+
+	if (!path || !path[0] || !lock_path || lock_path_size == 0) {
+		errno = EINVAL;
+		return -1;
+	}
+	length = snprintf(lock_path, lock_path_size, "%s.lock", path);
+	if (length < 0) {
+		errno = EIO;
+		return -1;
+	}
+	if ((size_t)length >= lock_path_size) {
+		errno = ENAMETOOLONG;
+		return -1;
+	}
+	return 0;
+}
+
+static int
+dhcp6c_callback_session_read_with(const char *path,
+                                  unsigned long *generation,
+                                  int allow_missing,
+                                  dhcp6c_callback_read_operation read_operation)
+{
+	int fd, saved_errno;
 	struct stat st;
-	struct flock file_lock;
 	char state_text[sizeof(unsigned long) * CHAR_BIT + 2];
 	size_t used;
 	ssize_t count;
 
-	if (!path || !path[0] || !generation) {
+	if (!path || !path[0] || !generation || !read_operation) {
 		errno = EINVAL;
 		return -1;
 	}
-
-	created = 0;
-	if (allow_empty) {
-		fd = open(path, O_RDWR | O_CREAT | O_EXCL | O_NOFOLLOW | O_NONBLOCK, 0600);
-		if (fd >= 0) {
-			created = 1;
-		} else if (errno == EEXIST) {
-			fd = open(path, O_RDWR | O_NOFOLLOW | O_NONBLOCK);
+	fd = open(path, O_RDWR | O_NOFOLLOW | O_NONBLOCK);
+	if (fd < 0) {
+		if (errno == ENOENT && allow_missing) {
+			*generation = 0;
+			return 0;
 		}
-	} else {
-		/* A callback must never create an empty generation file while trying
-		 * to validate itself; doing so could poison later start/stop recovery. */
-		fd = open(path, O_RDWR | O_NOFOLLOW | O_NONBLOCK);
+		return -1;
 	}
-	if (fd < 0)
+	if (fstat(fd, &st) != 0)
+		goto failed;
+	if (!S_ISREG(st.st_mode) || st.st_uid != geteuid() || st.st_nlink != 1) {
+		errno = !S_ISREG(st.st_mode) ? EINVAL :
+			(st.st_uid != geteuid() ? EPERM : EMLINK);
+		goto failed;
+	}
+	if (fchmod(fd, S_IRUSR | S_IWUSR) != 0 ||
+	    fcntl(fd, F_SETFD, FD_CLOEXEC) != 0)
+		goto failed;
+	if (lseek(fd, 0, SEEK_SET) < 0)
+		goto failed;
+
+	used = 0;
+	for (;;) {
+		count = dhcp6c_callback_read_retry_with(
+			read_operation, fd, state_text + used,
+			sizeof(state_text) - 1 - used);
+		if (count < 0)
+			goto failed;
+		if (count == 0)
+			break;
+		used += (size_t)count;
+		if (used >= sizeof(state_text) - 1) {
+			errno = EOVERFLOW;
+			goto failed;
+		}
+	}
+	state_text[used] = '\0';
+	if (used > 0 && state_text[used - 1] == '\n')
+		state_text[--used] = '\0';
+	if (used == 0) {
+		errno = ENOENT;
+		goto failed;
+	}
+	if (dhcp6c_callback_generation_parse(state_text, generation) != 0)
+		goto failed;
+	if (close(fd) != 0)
+		return -1;
+	return 0;
+
+failed:
+	saved_errno = errno ? errno : EIO;
+	(void)close(fd);
+	errno = saved_errno;
+	return -1;
+}
+
+static int
+dhcp6c_callback_session_lock_with(const char *path, unsigned long *generation,
+                                  int allow_empty,
+                                  dhcp6c_callback_read_operation read_operation)
+{
+	int fd, attempt, locked, saved_errno;
+	struct stat st;
+	struct flock file_lock;
+	char lock_path[PATH_MAX];
+
+	if (!path || !path[0] || !generation || !read_operation) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (dhcp6c_callback_lock_path(path, lock_path, sizeof(lock_path)) != 0)
 		return -1;
 
+	fd = open(lock_path, O_RDWR | O_CREAT | O_NOFOLLOW | O_NONBLOCK, 0600);
+	if (fd < 0)
+		return -1;
 	if (fstat(fd, &st) != 0)
 		goto failed;
 	if (!S_ISREG(st.st_mode) || st.st_uid != geteuid() || st.st_nlink != 1) {
@@ -307,98 +396,125 @@ dhcp6c_callback_session_lock_with(const char *path, unsigned long *generation,
 		goto failed;
 	}
 
-	if (lseek(fd, 0, SEEK_SET) < 0)
+	if (dhcp6c_callback_session_read_with(
+		    path, generation, allow_empty, read_operation) != 0)
 		goto failed_locked;
-	used = 0;
-	for (;;) {
-		count = dhcp6c_callback_read_retry_with(
-			read_operation, fd, state_text + used,
-			sizeof(state_text) - 1 - used);
-		if (count < 0)
-			goto failed_locked;
-		if (count == 0)
-			break;
-		used += (size_t)count;
-		if (used >= sizeof(state_text) - 1) {
-			errno = EOVERFLOW;
-			goto failed_locked;
-		}
-	}
-	state_text[used] = '\0';
-	if (used > 0 && state_text[used - 1] == '\n')
-		state_text[--used] = '\0';
-	if (used == 0) {
-		if (!created || !allow_empty) {
-			errno = ENOENT;
-			goto failed_locked;
-		}
-		*generation = 0;
-	} else if (dhcp6c_callback_generation_parse(state_text, generation) != 0) {
-		goto failed_locked;
-	}
-
 	return fd;
 
 failed_locked:
 	file_lock.l_type = F_UNLCK;
 	(void)fcntl(fd, F_SETLK, &file_lock);
 failed:
-	{
-		int saved_errno = errno ? errno : EIO;
-		(void)close(fd);
-		errno = saved_errno;
-	}
+	saved_errno = errno ? errno : EIO;
+	(void)close(fd);
+	errno = saved_errno;
 	return -1;
 }
 
 static int
 dhcp6c_callback_session_lock(const char *path, unsigned long *generation,
-			      int allow_empty)
+                             int allow_empty)
 {
 	return dhcp6c_callback_session_lock_with(path, generation, allow_empty,
-							 read);
+	                                          read);
 }
 
+/*
+ * Publish the generation through a private sibling temporary file and rename.
+ * The stable .lock inode remains locked across this replacement, so waiters
+ * cannot slip between generations. A short/error write never damages the
+ * previous valid token.
+ */
 static int
-dhcp6c_callback_session_write_with(int fd, unsigned long generation,
-				   dhcp6c_callback_write_operation write_operation)
+dhcp6c_callback_session_write_with(const char *path, int lock_fd,
+                                   unsigned long generation,
+                                   dhcp6c_callback_write_operation write_operation)
 {
 	char state_text[sizeof(unsigned long) * CHAR_BIT + 2];
+	char temporary_path[PATH_MAX];
+	struct stat st;
 	size_t length, written;
 	ssize_t count;
+	int fd, path_length, saved_errno;
 
-	if (fd < 0 || dhcp6c_callback_generation_format(generation,
-							 state_text, sizeof(state_text)) != 0) {
-		if (fd < 0)
-			errno = EINVAL;
+	if (!path || !path[0] || lock_fd < 0 || !write_operation ||
+	    fcntl(lock_fd, F_GETFD) < 0) {
+		errno = EINVAL;
 		return -1;
 	}
+	if (dhcp6c_callback_generation_format(
+		    generation, state_text, sizeof(state_text)) != 0)
+		return -1;
+	path_length = snprintf(temporary_path, sizeof(temporary_path),
+	                       "%s.tmp.XXXXXX", path);
+	if (path_length < 0) {
+		errno = EIO;
+		return -1;
+	}
+	if ((size_t)path_length >= sizeof(temporary_path)) {
+		errno = ENAMETOOLONG;
+		return -1;
+	}
+
 	length = strlen(state_text);
 	state_text[length++] = '\n';
-	if (lseek(fd, 0, SEEK_SET) < 0 || ftruncate(fd, 0) != 0)
+	fd = mkstemp(temporary_path);
+	if (fd < 0)
 		return -1;
+	if (fchmod(fd, S_IRUSR | S_IWUSR) != 0 ||
+	    fcntl(fd, F_SETFD, FD_CLOEXEC) != 0)
+		goto failed;
+
 	written = 0;
 	while (written < length) {
 		count = dhcp6c_callback_write_retry_with(
 			write_operation, fd, state_text + written,
 			length - written);
 		if (count < 0)
-			return -1;
-		if (count == 0) {
+			goto failed;
+		if (count == 0 || (size_t)count > length - written) {
 			errno = EIO;
-			return -1;
+			goto failed;
 		}
 		written += (size_t)count;
 	}
 	if (fsync(fd) != 0)
-		return -1;
+		goto failed;
+	if (close(fd) != 0) {
+		fd = -1;
+		goto failed;
+	}
+	fd = -1;
+
+	/* Reject unsafe replacement targets; rename never follows a symlink. */
+	if (lstat(path, &st) == 0) {
+		if (!S_ISREG(st.st_mode) || st.st_uid != geteuid() ||
+		    st.st_nlink != 1) {
+			errno = !S_ISREG(st.st_mode) ? EINVAL :
+				(st.st_uid != geteuid() ? EPERM : EMLINK);
+			goto failed;
+		}
+	} else if (errno != ENOENT) {
+		goto failed;
+	}
+	if (rename(temporary_path, path) != 0)
+		goto failed;
 	return 0;
+
+failed:
+	saved_errno = errno ? errno : EIO;
+	if (fd >= 0)
+		(void)close(fd);
+	(void)unlink(temporary_path);
+	errno = saved_errno;
+	return -1;
 }
 
 static int
-dhcp6c_callback_session_write(int fd, unsigned long generation)
+dhcp6c_callback_session_write(const char *path, int lock_fd,
+                              unsigned long generation)
 {
-	return dhcp6c_callback_session_write_with(fd, generation, write);
+	return dhcp6c_callback_session_write_with(path, lock_fd, generation, write);
 }
 
 static int

@@ -153,6 +153,35 @@ test_callback_does_not_create_missing_generation_file(void)
 	assert(dhcp6c_callback_session_lock(path, &generation, 0) == -1);
 	assert(errno == ENOENT);
 	assert(access(path, F_OK) == -1 && errno == ENOENT);
+	callback_test_cleanup_session_files(path);
+}
+
+static void
+test_symlink_session_lock_file_is_rejected(void)
+{
+	char path[] = "/tmp/dhcp6c-callback-lock-path-XXXXXX";
+	char target[] = "/tmp/dhcp6c-callback-lock-target-XXXXXX";
+	char lock_path[512];
+	unsigned long generation;
+	int fd, length;
+
+	fd = mkstemp(path);
+	assert(fd >= 0);
+	assert(close(fd) == 0);
+	assert(unlink(path) == 0);
+	fd = mkstemp(target);
+	assert(fd >= 0);
+	assert(close(fd) == 0);
+	length = snprintf(lock_path, sizeof(lock_path), "%s.lock", path);
+	assert(length > 0 && (size_t)length < sizeof(lock_path));
+	assert(symlink(target, lock_path) == 0);
+
+	errno = 0;
+	assert(dhcp6c_callback_session_lock(path, &generation, 1) == -1);
+	assert(errno == ELOOP);
+	assert(access(target, F_OK) == 0);
+	assert(unlink(lock_path) == 0);
+	assert(unlink(target) == 0);
 }
 
 static void
@@ -175,7 +204,7 @@ test_symlink_state_file_is_rejected(void)
 
 	assert(dhcp6c_callback_session_lock(path, &generation, 1) == -1);
 	assert(access(target, F_OK) == 0);
-	assert(unlink(path) == 0);
+	callback_test_cleanup_session_files(path);
 	assert(unlink(target) == 0);
 }
 
@@ -204,7 +233,7 @@ run_stop_fencing_case(int stop_status, int expected_accept,
 	fd = dhcp6c_callback_session_lock(path, &generation, 1);
 	assert(fd >= 0 && generation == 0);
 	assert(dhcp6c_callback_generation_next(generation, &next) == 0);
-	assert(dhcp6c_callback_session_write(fd, next) == 0);
+	assert(dhcp6c_callback_session_write(path, fd, next) == 0);
 	assert(dhcp6c_callback_session_unlock(fd) == 0);
 
 	/* Hold the same lock stop_dhcp6c() keeps across kill_services(). */
@@ -257,7 +286,7 @@ run_stop_fencing_case(int stop_status, int expected_accept,
 	/* A failed kill leaves the prior generation intact; success fences it. */
 	if (stop_status == 0) {
 		assert(dhcp6c_callback_generation_next(generation, &next) == 0);
-		assert(dhcp6c_callback_session_write(fd, next) == 0);
+		assert(dhcp6c_callback_session_write(path, fd, next) == 0);
 	}
 	assert(dhcp6c_callback_session_unlock(fd) == 0);
 
@@ -273,7 +302,7 @@ run_stop_fencing_case(int stop_status, int expected_accept,
 	fd = dhcp6c_callback_session_lock(path, &generation, 0);
 	assert(fd >= 0 && generation == expected_generation);
 	assert(dhcp6c_callback_session_unlock(fd) == 0);
-	assert(unlink(path) == 0);
+	callback_test_cleanup_session_files(path);
 }
 
 
@@ -340,6 +369,20 @@ callback_test_create_state_file(char *path, const char *contents)
 }
 
 static void
+callback_test_cleanup_session_files(const char *path)
+{
+	char lock_path[512];
+	int length;
+
+	length = snprintf(lock_path, sizeof(lock_path), "%s.lock", path);
+	assert(length > 0 && (size_t)length < sizeof(lock_path));
+	if (unlink(path) != 0)
+		assert(errno == ENOENT);
+	if (unlink(lock_path) != 0)
+		assert(errno == ENOENT);
+}
+
+static void
 test_callback_state_read_eintr_budget_exhaustion(void)
 {
 	char path[] = "/tmp/dhcp6c-callback-read-eintr-XXXXXX";
@@ -360,7 +403,7 @@ test_callback_state_read_eintr_budget_exhaustion(void)
 	fd = dhcp6c_callback_session_lock(path, &generation, 0);
 	assert(fd >= 0 && generation == 17UL);
 	assert(dhcp6c_callback_session_unlock(fd) == 0);
-	assert(unlink(path) == 0);
+	callback_test_cleanup_session_files(path);
 }
 
 static void
@@ -380,7 +423,7 @@ test_callback_state_read_progress_resets_eintr_budget(void)
 		callback_test_read_with_interruptions);
 	assert(fd >= 0 && generation == 42UL);
 	assert(dhcp6c_callback_session_unlock(fd) == 0);
-	assert(unlink(path) == 0);
+	callback_test_cleanup_session_files(path);
 }
 
 static void
@@ -397,10 +440,52 @@ test_callback_state_write_eintr_budget_exhaustion(void)
 	callback_test_write_chunk_limit = 0;
 	errno = 0;
 	assert(dhcp6c_callback_session_write_with(
-		fd, 9UL, callback_test_write_with_interruptions) == -1);
+		path, fd, 9UL, callback_test_write_with_interruptions) == -1);
 	assert(errno == EINTR);
 	assert(dhcp6c_callback_session_unlock(fd) == 0);
-	assert(unlink(path) == 0);
+	callback_test_cleanup_session_files(path);
+}
+
+static unsigned int callback_test_write_calls;
+static unsigned int callback_test_write_fail_after;
+static int callback_test_write_failure_errno;
+
+static ssize_t
+callback_test_write_partial_then_fail(int fd, const void *buffer, size_t length)
+{
+	if (callback_test_write_calls >= callback_test_write_fail_after) {
+		errno = callback_test_write_failure_errno;
+		return -1;
+	}
+	++callback_test_write_calls;
+	if (length > 1U)
+		length = 1U;
+	return write(fd, buffer, length);
+}
+
+static void
+test_callback_state_partial_write_failure_preserves_previous_generation(void)
+{
+	char path[] = "/tmp/dhcp6c-callback-write-atomic-XXXXXX";
+	unsigned long generation;
+	int fd;
+
+	callback_test_create_state_file(path, "17\n");
+	fd = dhcp6c_callback_session_lock(path, &generation, 0);
+	assert(fd >= 0 && generation == 17UL);
+	callback_test_write_calls = 0;
+	callback_test_write_fail_after = 1U;
+	callback_test_write_failure_errno = EIO;
+	errno = 0;
+	assert(dhcp6c_callback_session_write_with(
+		path, fd, 18UL, callback_test_write_partial_then_fail) == -1);
+	assert(errno == EIO);
+	assert(dhcp6c_callback_session_unlock(fd) == 0);
+
+	fd = dhcp6c_callback_session_lock(path, &generation, 0);
+	assert(fd >= 0 && generation == 17UL);
+	assert(dhcp6c_callback_session_unlock(fd) == 0);
+	callback_test_cleanup_session_files(path);
 }
 
 static void
@@ -417,12 +502,12 @@ test_callback_state_write_progress_resets_eintr_budget(void)
 	callback_test_write_interruptions_per_chunk = 7U;
 	callback_test_write_chunk_limit = 1U;
 	assert(dhcp6c_callback_session_write_with(
-		fd, 42UL, callback_test_write_with_interruptions) == 0);
+		path, fd, 42UL, callback_test_write_with_interruptions) == 0);
 	assert(dhcp6c_callback_session_unlock(fd) == 0);
 	fd = dhcp6c_callback_session_lock(path, &generation, 0);
 	assert(fd >= 0 && generation == 42UL);
 	assert(dhcp6c_callback_session_unlock(fd) == 0);
-	assert(unlink(path) == 0);
+	callback_test_cleanup_session_files(path);
 }
 
 
@@ -477,9 +562,11 @@ int main(void)
 	test_start_errno_uses_cleanup_error_after_successful_launch();
 	test_callback_does_not_create_missing_generation_file();
 	test_symlink_state_file_is_rejected();
+	test_symlink_session_lock_file_is_rejected();
 	test_callback_state_read_eintr_budget_exhaustion();
 	test_callback_state_read_progress_resets_eintr_budget();
 	test_callback_state_write_eintr_budget_exhaustion();
+	test_callback_state_partial_write_failure_preserves_previous_generation();
 	test_callback_state_write_progress_resets_eintr_budget();
 	test_callback_io_retry_rejects_invalid_arguments();
 	test_failed_stop_preserves_waiting_old_callback_generation();

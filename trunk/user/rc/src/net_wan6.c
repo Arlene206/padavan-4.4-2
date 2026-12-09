@@ -168,7 +168,7 @@ dhcp6c_callback_session_advance(int fd, unsigned long *generation)
 	if (!generation ||
 	    dhcp6c_callback_generation_next(*generation, &next) != 0)
 		return -1;
-	if (dhcp6c_callback_session_write(fd, next) != 0)
+	if (dhcp6c_callback_session_write(DHCP6C_CALLBACK_STATE_FILE, fd, next) != 0)
 		return -1;
 	*generation = next;
 	return 0;
