@@ -1343,13 +1343,16 @@ jobs:
           assert "final_state, probe_errno);" in stop
           assert "return result;" in stop
           assert "return 0;" in stop
-          assert stop.index("status = kill_services(svcs, 3, 1)") < stop.index(
-              "stop_errno = errno;"
-          ) < stop.index("errno = 0;") < stop.index("final_state = is_ftp_run();") < stop.index(
-              "probe_errno = errno;"
-          ) < stop.index("result = ftp_stop_status_result(status, final_state);") < stop.index(
-              "if (result != 0)"
-          ) < stop.index("return result;") < stop.rindex("return 0;")
+          command_call = stop.index("status = kill_services(svcs, 3, 1)")
+          command_errno_capture = stop.index(
+              "stop_errno = rc_service_stop_failure_errno(status, errno);"
+          )
+          final_probe_reset = stop.index("errno = 0;", command_errno_capture)
+          assert stop.index("errno = 0;") < command_call < command_errno_capture < final_probe_reset < stop.index(
+              "final_state = is_ftp_run();"
+          ) < stop.index("probe_errno = errno;") < stop.index(
+              "result = ftp_stop_status_result(status, final_state);"
+          ) < stop.index("if (result != 0)") < stop.index("return result;") < stop.rindex("return 0;")
           assert "ftp_stop_status_result(int command_status, int final_presence)" in daemon_policy
           assert "return command_status;" in daemon_policy
           assert "return final_presence == PROCESS_PRESENCE_ABSENT ? 0 : -1;" in daemon_policy
