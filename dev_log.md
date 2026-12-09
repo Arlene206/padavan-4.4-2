@@ -1,3 +1,10 @@
+## 2026-12-09 — Include string declarations in Tomato parser host tests
+
+- Added the standard string header explicitly to the standalone lease-policy test because the Tomato record regression uses `strcpy`, `strlen`, and `strcmp`. This keeps the GNU89 test independent of incidental transitive includes from policy headers.
+- Parent main: `9678eaaa3c36f6e476b6346cbecd758c884f142e`. Exact-SHA sanitizer validation pending.
+
+---
+
 ## 2026-12-09 — Repair text-policy checker after staged lease replay
 
 - Exact SHA `3c75b0b59ae6aaaaff41e8b00c29eb6b611ecdb2`: the expanded lease-file policy ASan/UBSan regression passed, the lease replay staged-publication source contract passed, and the complete MiniUPnP config-stability regression passed. The separate text-input policy job failed in its Python checker (not in C tests): it still required the removed pre-replay `unlink(lease_file)` and referenced `test` instead of the loaded `TEST` source variable. Updated both stale guards to require a staged snapshot and preserve the original path. Exact-SHA rerun pending.
