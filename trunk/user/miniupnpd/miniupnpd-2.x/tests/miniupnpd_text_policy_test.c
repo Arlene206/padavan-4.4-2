@@ -272,6 +272,22 @@ test_lease_expiry_now_permanent_and_invalid_output(void)
 	assert(errno == EINVAL);
 }
 
+
+static void
+test_lease_remaining_now_permanent_and_invalid_output(void)
+{
+	unsigned int remaining = 123U;
+
+	errno = EBUSY;
+	assert(miniupnpd_lease_remaining_now(0U, &remaining) == 0);
+	assert(remaining == 0U);
+	assert(errno == EBUSY);
+
+	errno = 0;
+	assert(miniupnpd_lease_remaining_now(1U, NULL) == -1);
+	assert(errno == EINVAL);
+}
+
 int
 main(void)
 {
@@ -285,6 +301,7 @@ main(void)
 	test_lease_numeric_fields_are_strict_and_bounded();
 	test_lease_time_to_uint_policy();
 	test_lease_expiry_now_permanent_and_invalid_output();
+	test_lease_remaining_now_permanent_and_invalid_output();
 	test_lease_expiry_time_policy();
 	test_lease_remaining_time_policy();
 	puts("PASS: MiniUPnP bounded text trimming and ctype input policy");

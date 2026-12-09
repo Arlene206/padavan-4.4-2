@@ -24,6 +24,7 @@
 #include "upnpglobalvars.h"
 #include "upnpevents.h"
 #include "upnppinhole.h"
+#include "miniupnpd_lease_time_policy.h"
 #ifdef __APPLE__
 /* XXX - Apple version of PF API seems to differ from what
  * pf/pfpinhole.c expects so don't use that at least.. */
@@ -120,7 +121,6 @@ upnp_add_inboundpinhole(const char * raddr,
                         int * uid)
 {
 	int r;
-	time_t current;
 	unsigned int timestamp;
 	struct in6_addr address;
 
@@ -130,17 +130,19 @@ upnp_add_inboundpinhole(const char * raddr,
 		       AF_INET6, iaddr, &address);
 		return -4;
 	}
-	current = time(NULL);
-	timestamp = current + leasetime;
 	r = 0;
 
 	*uid = upnp_find_inboundpinhole(raddr, rport, iaddr, iport, proto, NULL, 0, NULL);
 	if(*uid >= 0) {
 		syslog(LOG_INFO, "Pinhole for inbound traffic from [%s]:%hu to [%s]:%hu with proto %d found uid=%d. Updating it.", raddr, rport, iaddr, iport, proto, *uid);
-		r = upnp_update_inboundpinhole(*uid, timestamp);
+		r = upnp_update_inboundpinhole(*uid, leasetime);
 		return (r >= 0) ? 1 : r;
 	}
 #if defined(USE_PF) || defined(USE_NETFILTER)
+	if (miniupnpd_lease_expiry_now(leasetime, &timestamp) != 0) {
+		syslog(LOG_ERR, "could not calculate new pinhole lease expiry: %m");
+		return -2;
+	}
 	*uid = add_pinhole (ext_if_name, raddr, rport,
 	                    iaddr, iport, proto, desc, timestamp);
 	return *uid >= 0 ? 1 : -1;
@@ -250,13 +252,10 @@ upnp_get_pinhole_info(unsigned short uid,
 	                     packets ? &packets_tmp : NULL,
 	                     NULL/*&bytes_tmp*/);
 	if(r >= 0) {
-		if(leasetime) {
-			time_t current_time;
-			current_time = time(NULL);
-			if(timestamp > (unsigned int)current_time)
-				*leasetime = timestamp - current_time;
-			else
-				*leasetime = 0;
+		if (leasetime &&
+		    miniupnpd_lease_remaining_now(timestamp, leasetime) != 0) {
+			syslog(LOG_ERR, "could not calculate remaining pinhole lease: %m");
+			return -1;
 		}
 		if(packets)
 			*packets = (unsigned int)packets_tmp;
@@ -289,7 +288,10 @@ upnp_update_inboundpinhole(unsigned short uid, unsigned int leasetime)
 #if defined(USE_PF) || defined(USE_NETFILTER)
 	unsigned int timestamp;
 
-	timestamp = time(NULL) + leasetime;
+	if (miniupnpd_lease_expiry_now(leasetime, &timestamp) != 0) {
+		syslog(LOG_ERR, "could not calculate updated pinhole lease expiry: %m");
+		return -2;
+	}
 	return update_pinhole(uid, timestamp);
 #else
 	UNUSED(uid); UNUSED(leasetime);

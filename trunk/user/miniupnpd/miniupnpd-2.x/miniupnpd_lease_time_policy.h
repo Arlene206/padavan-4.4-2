@@ -97,4 +97,23 @@ miniupnpd_lease_expiry_now(unsigned int duration, unsigned int *expiry)
 	return miniupnpd_lease_expiry_from_time(now, duration, expiry);
 }
 
+/* Read the wall clock before returning a finite remaining lease. */
+static inline int
+miniupnpd_lease_remaining_now(unsigned int expiry, unsigned int *remaining)
+{
+	time_t now;
+
+	if (remaining == NULL) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (expiry == 0) {
+		*remaining = 0;
+		return 0;
+	}
+	errno = 0;
+	now = time(NULL);
+	return miniupnpd_lease_remaining_from_time(now, expiry, remaining);
+}
+
 #endif /* MINIUPNPD_LEASE_TIME_POLICY_H */

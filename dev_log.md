@@ -1,3 +1,11 @@
+## 2026-12-09 — Fix IPv6 pinhole lease renewal and clock handling
+
+- `upnp_add_inboundpinhole()` calculated an absolute expiry, then passed that absolute timestamp to `upnp_update_inboundpinhole()`, which treated it as a duration and added the current time a second time. Existing pinholes could therefore receive wrapped or far-future expiry values. Renewal now passes the original `leasetime`; only new pinholes calculate a checked timestamp before insertion.
+- Pinhole add/update now fail closed on clock errors and 32-bit expiry overflow, while pinhole info returns an internal error instead of reporting a finite lease as zero/permanent when the clock fails. Added the checked remaining-now helper, GNU89 no-clock sentinel tests, and source/workflow contracts.
+- Parent main: `5b812b245d74e7f3dba299c8d7815621610b6277`. Exact-SHA Actions validation pending.
+
+---
+
 ## 2026-12-09 — Validate lease expiry before NAT-PMP and PCP mapping replacement
 
 - NAT-PMP and PCP MAP/PEER still computed expiry with unchecked `time(NULL) + lifetime`. A clock error or a value outside the unsigned 32-bit backend timestamp range could install an invalid expiry; NAT-PMP could also delete an existing same-client mapping before calculating the replacement timestamp. Added a checked `miniupnpd_lease_expiry_now()` entry point and require it before NAT-PMP's replacement loop and before either PCP NAT mapping path can add peer/redirect rules.

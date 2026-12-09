@@ -7,6 +7,7 @@ SOAP = (BASE / "upnpsoap.c").read_text()
 REDIRECT = (BASE / "upnpredirect.c").read_text()
 NATPMP = (BASE / "natpmp.c").read_text()
 PCP = (BASE / "pcpserver.c").read_text()
+PINHOLE = (BASE / "upnppinhole.c").read_text()
 POLICY = (BASE / "miniupnpd_text_policy.h").read_text()
 LEASE_TIME_POLICY = (BASE / "miniupnpd_lease_time_policy.h").read_text()
 TEST = (BASE / "tests/miniupnpd_text_policy_test.c").read_text()
@@ -30,6 +31,20 @@ def function_body(source, marker):
 
 
 lease_loader = function_body(REDIRECT, "int\nreload_from_lease_file()")
+assert "miniupnpd_lease_time_policy.h" in PINHOLE
+assert "miniupnpd_lease_remaining_now" in LEASE_TIME_POLICY
+pinhole_add = function_body(PINHOLE, "upnp_add_inboundpinhole(const char * raddr")
+pinhole_info = function_body(PINHOLE, "upnp_get_pinhole_info(unsigned short uid")
+pinhole_update = function_body(PINHOLE, "upnp_update_inboundpinhole(unsigned short uid")
+assert "upnp_update_inboundpinhole(*uid, leasetime)" in pinhole_add
+assert "upnp_update_inboundpinhole(*uid, timestamp)" not in pinhole_add
+assert "miniupnpd_lease_expiry_now(leasetime, &timestamp)" in pinhole_add
+assert pinhole_add.index("upnp_find_inboundpinhole(") < pinhole_add.index("miniupnpd_lease_expiry_now(leasetime, &timestamp)")
+assert "miniupnpd_lease_remaining_now(timestamp, leasetime)" in pinhole_info
+assert "miniupnpd_lease_expiry_now(leasetime, &timestamp)" in pinhole_update
+assert pinhole_update.index("miniupnpd_lease_expiry_now(leasetime, &timestamp)") < pinhole_update.index("update_pinhole(uid, timestamp)")
+assert "time(NULL) + leasetime" not in pinhole_add + pinhole_update
+
 assert "miniupnpd_lease_time_policy.h" in NATPMP
 assert "miniupnpd_lease_time_policy.h" in PCP
 assert "miniupnpd_lease_expiry_now" in LEASE_TIME_POLICY
@@ -125,6 +140,7 @@ for marker in (
     "test_lease_numeric_fields_are_strict_and_bounded",
     "test_lease_time_to_uint_policy",
     "test_lease_expiry_now_permanent_and_invalid_output",
+    "test_lease_remaining_now_permanent_and_invalid_output",
     "test_lease_expiry_time_policy",
     "test_lease_remaining_time_policy",
     "miniupnpd_lease_expiry_from_time",
@@ -159,6 +175,7 @@ for path in (
     "trunk/user/miniupnpd/miniupnpd-2.x/upnpredirect.c",
     "trunk/user/miniupnpd/miniupnpd-2.x/natpmp.c",
     "trunk/user/miniupnpd/miniupnpd-2.x/pcpserver.c",
+    "trunk/user/miniupnpd/miniupnpd-2.x/upnppinhole.c",
     "trunk/user/miniupnpd/miniupnpd-2.x/miniupnpd_text_policy.h",
     "trunk/user/miniupnpd/miniupnpd-2.x/miniupnpd_lease_time_policy.h",
     "trunk/user/miniupnpd/miniupnpd-2.x/tests/miniupnpd_text_policy_test.c",
