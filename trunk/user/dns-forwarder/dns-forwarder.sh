@@ -703,9 +703,12 @@ dns_forwarder_locked_action() {
       dns_forwarder_read_enable_state || return $?
       dns_forwarder_enable_snapshot=1
       # Never launch a replacement over a process which failed to stop.
-      if ! func_stop; then
-        logger -t "DNS Forwarder" "restart aborted because stop did not complete"
-        return 1
+      if func_stop; then
+        :
+      else
+        dns_forwarder_stop_status=$?
+        logger -t "DNS Forwarder" "restart aborted because stop did not complete (status=$dns_forwarder_stop_status)"
+        return "$dns_forwarder_stop_status"
       fi
       func_start
       ;;

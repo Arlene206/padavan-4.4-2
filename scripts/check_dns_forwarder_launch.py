@@ -261,6 +261,13 @@ assert "wc -l <" in lifecycle_test
 assert "sed -n" in lifecycle_test
 assert "launcher returned success but no daemon appeared" in launcher_script
 assert "restart aborted because stop did not complete" in launcher_script
+restart_stop = restart_case[restart_case.index("if func_stop; then"):]
+assert "dns_forwarder_stop_status=$?" in restart_stop
+assert 'return "$dns_forwarder_stop_status"' in restart_stop
+assert "return 1" not in restart_stop.split("func_start", 1)[0]
+assert "Restart must preserve the UNKNOWN result from its stop precondition" in lifecycle_test
+assert "run_status 2 restart" in lifecycle_test
+assert "FAKE_PIDOF_STATUS=2 FAKE_PIDOF_OUTPUT=" in lifecycle_test
 assert "nvram get_checked" in launcher_script
 assert "dns_forwarder_read_nvram_checked" in launcher_script
 assert "cannot read NVRAM setting" in launcher_script

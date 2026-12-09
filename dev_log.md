@@ -1,3 +1,12 @@
+## 2026-12-09 15:49 CST (UTC+8) — Preserve DNS Forwarder restart stop status
+
+- `dns_forwarder_locked_action(restart)` used `if ! func_stop` followed by `return 1`, flattening every stop error. In particular, process-inventory UNKNOWN (2) was silently converted to the same status as a confirmed stop timeout (1).
+- Restart now captures the real return code in the `else` branch, reports it and returns it unchanged; a replacement is still never launched after failed stop.
+- Added a lifecycle fixture for UNKNOWN process inventory during restart and extended the source checker to require exact status propagation. The test also asserts no signal and no replacement launch.
+- Base main: `edc64a1cb3a97e745220e2565edef11678805f3e`. Exact-head DNS Forwarder, Process and XY-C1 Actions pending; local tests unavailable. Hardware L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-09 15:48 CST (UTC+8) — Fail closed on USB modeswitch config-line OOM
 
 - A follow-up review of `ReadParseParam()` found an unchecked allocation: `ConfigBuffer[numLines] = malloc(...)` was immediately dereferenced by `strcpy`. Under memory pressure the parser would crash rather than fail safely.

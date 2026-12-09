@@ -22,13 +22,13 @@ Recover once, then continue the same authorized engineering task across conversa
 
 ## Active task
 
-### Fail closed on configuration-line allocation failure in USB modeswitch
+### Preserve DNS Forwarder stop status through restart
 
-- A focused review of `ReadParseParam()` found that each accepted config line was copied with `malloc(Len*sizeof(char))` and immediately passed to `strcpy` without checking for NULL. A memory-pressure event therefore dereferenced NULL rather than reporting a bounded parser failure.
-- Added an injectable checked duplicate helper in `usb_modeswitch_argument_policy.h`. The production parser now checks the allocation result, reports the failure, closes the active config stream and calls the existing fatal cleanup path before incrementing `numLines`; no incomplete line is published.
-- The GNU89 ASan/UBSan regression injects an allocator failure, checks the exact requested size, validates a successful full NUL-terminated copy and rejects NULL source/allocator. The Python source contract requires the allocation check/abort before `numLines++`.
-- Base main: `018036183ce391455d5710fcec66fed53939ee07`. Exact-head USB modeswitch Actions, all other triggered push Actions and XY-C1 Build/TRX/artifact are pending. No local checkout/toolchain is available; local compile NOT RUN. No L3/L4 claim for this slice.
-- First next action: inspect all push Actions for this exact commit and diagnose any failure. While pending, continue an independent source-backed task.
+- Review of `dns_forwarder_locked_action()` found that restart used `if ! func_stop` and returned literal status 1 for every stop failure. This discarded the distinction between UNKNOWN process inventory (2), confirmed timeout (1) and other stop errors, weakening the caller's first-error contract even though restart correctly avoided launching a replacement.
+- Changed the branch to capture `$?` in the `else` leg immediately after `func_stop`, log that exact status and return it unchanged. The replacement launch remains unreachable after any stop failure.
+- Added an integration scenario where `pidof` returns an inventory error while a process file is present; restart must return 2, must not signal the process and must not launch a replacement. The source checker now requires exact error propagation.
+- Base main: `edc64a1cb3a97e745220e2565edef11678805f3e`. Exact-head DNS Forwarder launch-path, Process umbrella and XY-C1 Build/TRX/artifact Actions pending. Local router/cross-build unavailable; no L3/L4 claim for this slice.
+- First next action: inspect exact-SHA Actions and fix any failure; continue another independent task while PENDING.
 
 ## Verification boundary
 
