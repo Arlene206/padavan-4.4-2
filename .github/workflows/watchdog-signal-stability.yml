@@ -621,7 +621,7 @@ jobs:
           assert '"/proc/%ld/exe"' in watchdog_process_identity
           assert "watchdog_process_argv0_matches(cmdline)" in watchdog_process_identity
           assert "watchdog_process_executable_path_samples_match(" in watchdog_process_identity
-assert "test_executable_path_samples_must_be_stable" in process_test
+          assert "test_executable_path_samples_must_be_stable" in process_test
           assert '"/sbin/rc"' in process_policy and '"/sbin/watchdog"' in process_policy
           assert "watchdog_process_argv0_matches" in process_policy
           assert "process_inventory_scan(\"watchdog\", snapshot)" in watchdog_process_scan
