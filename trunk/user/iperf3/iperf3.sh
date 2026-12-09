@@ -231,6 +231,19 @@ is_running() {
     iperf3_process_state
 }
 
+# A detached launcher can succeed before the child becomes visible in procfs.
+# Reconcile with the identity-bound stop path and preserve readiness failure.
+iperf3_start_rollback() {
+    iperf3_rollback_primary_status="$1"
+    if func_stop; then
+        log_message "startup rollback confirmed server absence"
+    else
+        iperf3_rollback_cleanup_status=$?
+        log_message "startup rollback could not confirm server absence (status=$iperf3_rollback_cleanup_status)"
+    fi
+    return "$iperf3_rollback_primary_status"
+}
+
 func_start() {
     if [ ! -x "$IPERF3_BIN" ]; then
         log_message "server binary is missing or not executable: $IPERF3_BIN"
@@ -269,12 +282,14 @@ func_start() {
             1) ;;
             *)
                 log_message "Cannot verify startup process state (status=$process_status)"
-                return 2
+                iperf3_start_rollback "$process_status"
+                return "$process_status"
                 ;;
         esac
         if [ "$attempt" -ge 3 ]; then
             log_message "launcher returned success but no server process appeared"
-            return 1
+            iperf3_start_rollback 1
+            return $?
         fi
         attempt=$((attempt + 1))
         sleep 1

@@ -50,6 +50,17 @@ STUB
 
 cat > "$BIN_DIR/logger" <<'STUB'
 #!/bin/sh
+case "$*" in
+    *"launcher returned success but no server process appeared"*)
+        if [ "${IPERF3_TEST_LATE_PID:-0}" = 1 ]; then
+            mkdir -p "$IPERF3_PROC_ROOT/398"
+            printf '%s (%s) S 0 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 %s\\n' \\
+                398 iperf3 39800 > "$IPERF3_PROC_ROOT/398/stat"
+            ln -s "$IPERF3_BIN" "$IPERF3_PROC_ROOT/398/exe"
+            printf '%s\\000-s\\000' "$IPERF3_BIN" > "$IPERF3_PROC_ROOT/398/cmdline"
+        fi
+        ;;
+esac
 exit 0
 STUB
 chmod 700 "$BIN_DIR/"*
@@ -274,5 +285,24 @@ else
 fi
 [ ! -s "$EVENTS" ] || fail "server was relaunched when its verified identity was already running"
 echo "iperf3 lifecycle works without optional ash command -v builtin: PASS"
+
+
+# A daemon that becomes visible only after the final readiness probe is still
+# owned by this launcher attempt and must be stopped by its verified identity.
+rm -rf "$PROC_ROOT/329" "$PROC_ROOT/398"
+: > "$EVENTS"
+IPERF3_TEST_LATE_PID=1
+export IPERF3_TEST_LATE_PID
+if run_action start; then
+    action_status=0
+else
+    action_status=$?
+fi
+[ "$action_status" -eq 1 ] || fail "late-child startup timeout returned $action_status, expected 1"
+grep -Fqx 'signal:-TERM 398' "$EVENTS" || fail "late child did not receive identity-checked TERM rollback"
+[ ! -d "$PROC_ROOT/398" ] || fail "late child survived failed-start rollback"
+grep -Fq 'startup rollback confirmed server absence' "$EVENTS" && fail "unexpected event-log match"
+unset IPERF3_TEST_LATE_PID
+echo "iperf3 failed readiness rolls back a late detached child: PASS"
 
 echo "iperf3 exact executable/argv stop, start_time identity, UNKNOWN inventory, bounded TERM/KILL and startup readiness: PASS"
