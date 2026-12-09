@@ -1,3 +1,12 @@
+## 2026-12-09 — Do not down ports detached by a competing bridge teardown
+
+- `br_del_all_ifs()` snapshots the target bridge's ifindices, then attempts `SIOCBRDELIF`. When the ioctl returns `EINVAL`, it rechecks membership and rewrites the operation result to success if the port is no longer in this bridge. The old code then marked that port as `detached[]` and proceeded to lower the interface and/or remove its VLAN, despite not having detached it. A concurrent bridge reconfiguration could have moved that interface to another bridge; target-bridge absence did not establish ownership for post-detach mutation.
+- The cleanup list now records only a successful detach ioctl from this invocation. An idempotent `EINVAL` + absent-membership reconciliation still returns success, but does not authorize bringing the interface down or deleting the VLAN.
+- Added a policy regression for successful versus idempotent/failed detach, plus a source contract ensuring the original ioctl result is captured before the membership-race path can rewrite it.
+- Parent main: `112c85f11f910e63f7f15ec19098dfcc5843ecd5`; exact GNU89/ASan/UBSan bridge teardown workflow pending.
+
+---
+
 ## 2026-12-09 — Roll back WLAN VIF when hardware-NAT registration fails
 
 - Found a partial-startup path in `wif_control()`: on supported MT76xx builds, `ifconfig(..., IFUP)` could succeed and `hw_nat_register=1` fail. The caller then reported startup failure before bridge membership was committed, but the VIF remained administratively up. It now attempts to bring that VIF down and preserves the registration error while reporting rollback failure separately.

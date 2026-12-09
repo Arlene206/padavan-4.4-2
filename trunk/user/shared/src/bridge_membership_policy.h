@@ -121,6 +121,13 @@ bridge_cleanup_should_set_interface_down(int do_if_down, int interface_is_up)
 	return do_if_down && interface_is_up;
 }
 
+/* Only a successful detach ioctl transfers post-detach cleanup to this call. */
+static inline int
+bridge_cleanup_detach_was_performed(int ioctl_status)
+{
+	return ioctl_status == 0;
+}
+
 static inline int
 bridge_cleanup_status_update(int current_status, int operation_status)
 {

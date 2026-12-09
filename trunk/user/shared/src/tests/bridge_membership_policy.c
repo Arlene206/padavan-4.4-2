@@ -363,6 +363,13 @@ main(void)
 	expect_ifindex_lookup_status(-1, EIO, -1, "interface lookup I/O failure");
 	expect_ifindex_lookup_status(-1, EBUSY, -1, "interface lookup transient failure");
 
+	/* A concurrent detach satisfies bridge state without transferring cleanup ownership. */
+	assert(bridge_membership_race_is_idempotent(0, EINVAL));
+	assert(bridge_membership_request_satisfied(0, 0));
+	assert(bridge_cleanup_detach_was_performed(0));
+	assert(!bridge_cleanup_detach_was_performed(-1));
+	assert(!bridge_cleanup_detach_was_performed(EINVAL));
+
 	/* The requested membership state is idempotent in both directions. */
 	expect_membership_request(1, 1, 1, "add already present");
 	expect_membership_request(1, 0, 0, "add missing");

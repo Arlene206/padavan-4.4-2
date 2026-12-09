@@ -3,26 +3,26 @@
 
 ### Git state
 - Repository: `Arlene206/padavan-4.4-2`.
-- Parent main for the firmware-validation checkpoint: `d2b613ce87d2947ae4afa6381b5bd535a37d94cd`.
+- Parent main for bridge teardown ownership fix: `112c85f11f910e63f7f15ec19098dfcc5843ecd5`.
 - Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (read-only).
 - Complete-tree atomic commits; main updates are non-forced with exact expected parent SHA.
-- No local checkout/MIPS cross-toolchain or physical-router validation is available.
+- No local MIPS cross-toolchain or physical-router L4 validation available.
 
 ### Verified source work
-- 802.1x signal, reader-callback and timeout-callback stale-readiness protections: exact SHA `dd4a958ca35145a6e73872041ca3172a7d6c9d01`, run `48326919783`, job `148384451350`: GNU89/`-Werror`, ASan/UBSan, fd-reuse tests, RADIUS retry/bounds and production source contract PASS.
-- PID-file authority recheck after process identity validation: production source SHA `5ae9cbac38f8f8990dec2df4b67dfc117cca8004`; host process lifecycle tests/checker on `b26a486edbfdb71a3a46de62e247147a5c96e080`, run `48330255651`, job `148396699217`: PASS (146/146), including stop replacement, SIGHUP notification replacement, post-validation EACCES and zero-signal regressions. Inventory run `48330255823`, job `148396470019`: PASS; 10,677 tracked entries, 7,422 text files scanned, no missing candidates/read errors.
-- PID-file production source XY-C1 L3: exact source SHA `5ae9cbac38f8f8990dec2df4b67dfc117cca8004`, run `48328579276`: Build, TRX verification and artifact upload all PASS. Artifact `XY-C1-firmware-5ae9cbac38f8f8990dec2df4b67dfc117cca8004`, ID `16298421687`, 12,984,674 bytes, available through 2026-12-16.
-- ZeroTier full-scan PID-generation revalidation is also host- and XY-C1-L3-validated: source `54095fe4da2577dc0dc669e01bb4a9b81ee696ae`, XY run `48212107540` Build/TRX/artifact PASS; corrected host fixture `971f1bb29299cb84ac5cc1774efa7d36fa74f1107`, run `48212427927` PASS. Physical L4 remains unverified.
-- Earlier DHCP route cleanup rollback/source contract `62486fde03942735c74de6389b8cab9758690973`, WAN run `48322856210`: PASS. Earlier PID-file absence recheck `dab0271c9f32310121bbffb4448bdf3f719b5cef`, run `48321412602`: PASS.
+- 802.1x signal, reader-callback and timeout-callback stale-readiness protections passed exact SHA `dd4a958ca35145a6e73872041ca3172a7d6c9d01`, run `48326919783`: GNU89/`-Werror`, ASan/UBSan, fd-reuse regressions, RADIUS retry/bounds and source contract PASS.
+- PID-file authority recheck after process identity validation: source SHA `5ae9cbac38f8f8990dec2df4b67dfc117cca8004`; host tests/checker on `b26a486edbfdb71a3a46de62e247147a5c96e080`, run `48330255651`: PASS (146/146); exact XY-C1 run `48328579276` Build/TRX/artifact PASS, artifact `16298421687`.
+- ZeroTier full-scan PID-generation revalidation: production SHA `54095fe4da2577dc0dc669e01bb4a9b81ee696ae`, XY run `48212107540` Build/TRX/artifact PASS; host test correction `971f1bb29299cb84ac5cc177a0846ed5e6a4f3a1`, run `48212427927` PASS.
+- DHCP route cleanup rollback/source contract on `62486fde03942735c74de6389b8cab9758690973`, WAN route run `48322856210`: PASS.
+- Current slice: `br_del_all_ifs()` distinguishes a successful detach by this invocation from idempotent "already absent" reconciliation. The latter must not authorize lowering or deleting an interface that may have been moved to another bridge. Exact-SHA host regression pending.
 
 ### Validation boundary
-- Host sanitizer regressions and XY-C1 L3 are verified for the above source slices.
-- Physical router runtime (L4) is NOT VERIFIED. No claim of on-device validation.
+- Host sanitizer regressions and XY-C1 L3 are verified for the source slices above.
+- Physical-router runtime (L4) is NOT VERIFIED.
 
 ### First task for the next session
-1. Continue with a new evidence-backed networking/service source defect; do not repeat the completed 802.1x or PID-file slices.
-2. Keep the next change small and independently testable; validate host regression and exact-SHA Actions.
-3. Re-fetch main and update this handoff after the next validation checkpoint.
+1. Check the exact-SHA bridge cleanup hotplug workflow, including sanitizer regression and source-order contract.
+2. Continue with a separate evidence-backed networking/service defect after bridge cleanup ownership is green.
+3. Keep the handoff current at the next exact-SHA validation checkpoint.
 
 ### Mandatory handoff checkpoint
 Re-fetch live main and exact-SHA Actions before ending. Do not create a no-op handoff commit.

@@ -1291,6 +1291,8 @@ br_del_all_ifs(const char *brname, int do_if_down, int do_if_rem)
 		ifr.ifr_ifindex = ifindices[i];
 		errno = 0;
 		ret = ioctl(sockfd, SIOCBRDELIF, &ifr);
+		if (bridge_cleanup_detach_was_performed(ret))
+			detached[i] = 1;
 		if (ret < 0) {
 			operation_errno = errno > 0 ? errno : EIO;
 			/*
@@ -1317,7 +1319,6 @@ br_del_all_ifs(const char *brname, int do_if_down, int do_if_rem)
 		status = bridge_cleanup_status_update(status, ret);
 		if (ret < 0)
 			continue;
-		detached[i] = 1;
 	}
 
 	if (do_if_down || do_if_rem) {
