@@ -95,6 +95,18 @@ if "if (ret < 0)" not in source or "ret = readArguments(argc, argv);" not in sou
     fail("main does not stop before device I/O when argument parsing rejects an oversized value")
 if "if (longConfig == NULL)" not in source:
     fail("embedded config allocation failure is not checked")
+if "usb_modeswitch_duplicate_config_line(Str, malloc)" not in source:
+    fail("configuration line storage must use the injectable checked allocator")
+if "usb_modeswitch_duplicate_config_line(const char *source," not in policy:
+    fail("checked configuration line allocation helper is missing")
+allocation_call = source.index("ConfigBuffer[numLines] = usb_modeswitch_duplicate_config_line(Str, malloc);")
+allocation_null = source.index("if (ConfigBuffer[numLines] == NULL)", allocation_call)
+allocation_abort = source.index("abortExit();", allocation_null)
+line_count_increment = source.index("numLines++;", allocation_abort)
+if not allocation_call < allocation_null < allocation_abort < line_count_increment:
+    fail("configuration parser must abort on allocation failure before publishing the line count")
+if "could not allocate memory for configuration line" not in source:
+    fail("configuration allocation failure must be reported explicitly")
 if "strncpy(MessageContent, optarg, LINE_DIM)" in source:
     fail("MessageContent command-line copy remains unterminated at full capacity")
 
@@ -109,6 +121,7 @@ for marker in (
     "embedded NUL config line remainder was not consumed",
     "rejected file config line left partial data in destination",
     "USB modeswitch 16-bit USB ID and product-list formatting policy: PASS",
+    "USB modeswitch config-line allocation failure policy: PASS",
 ):
     if marker not in test:
         fail(f"boundary regression is missing: {marker}")

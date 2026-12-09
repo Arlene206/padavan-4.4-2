@@ -1,9 +1,22 @@
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "usb_modeswitch_argument_policy.h"
 
 #define MESSAGE_CAPACITY 1024
+
+static int allocation_should_fail;
+static size_t allocation_requested;
+
+static void *
+test_config_allocator(size_t size)
+{
+    allocation_requested = size;
+    if (allocation_should_fail)
+        return NULL;
+    return malloc(size);
+}
 
 struct guarded_message {
     unsigned char before;
@@ -224,6 +237,32 @@ main(void)
         return 1;
 
     {
+        static const char config_line[] = "DefaultVendor=1234";
+        char *copy;
+
+        allocation_should_fail = 1;
+        allocation_requested = 0;
+        if (usb_modeswitch_duplicate_config_line(config_line,
+                                                  test_config_allocator) != NULL ||
+            allocation_requested != sizeof(config_line))
+            return fail("configuration line OOM was not returned as a NULL allocation");
+
+        allocation_should_fail = 0;
+        allocation_requested = 0;
+        copy = usb_modeswitch_duplicate_config_line(config_line,
+                                                    test_config_allocator);
+        if (copy == NULL || allocation_requested != sizeof(config_line) ||
+            strcmp(copy, config_line) != 0) {
+            free(copy);
+            return fail("configuration line duplicate did not preserve its full NUL-terminated input");
+        }
+        free(copy);
+        if (usb_modeswitch_duplicate_config_line(NULL, test_config_allocator) != NULL ||
+            usb_modeswitch_duplicate_config_line(config_line, NULL) != NULL)
+            return fail("invalid configuration line allocator/source was accepted");
+    }
+
+    {
         struct guarded_product_id {
             unsigned char before;
             char value[5];
@@ -276,5 +315,6 @@ main(void)
 
     puts("USB modeswitch message and embedded/file-config bounds regression: PASS");
     puts("USB modeswitch 16-bit USB ID and product-list formatting policy: PASS");
+    puts("USB modeswitch config-line allocation failure policy: PASS");
     return 0;
 }

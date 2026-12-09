@@ -22,14 +22,13 @@ Recover once, then continue the same authorized engineering task across conversa
 
 ## Active task
 
-### Enforce USB descriptor-width bounds before product-ID formatting
+### Fail closed on configuration-line allocation failure in USB modeswitch
 
-- The `usb_modeswitch.c` parser accepts CLI/config values through unchecked `strtol` conversions. `DefaultProductList[5]` was populated with `sprintf("%04x", DefaultProduct)`; values above `0xffff` therefore produce more than four hex digits plus NUL and overwrite adjacent global state. Target vendor/product IDs and interface class also lacked descriptor-width validation.
-- Commit `3be7568cc45e963d1a7a5448e106392e22f4f252` adds shared validators for 16-bit vendor/product IDs and 8-bit interface class, preserves the `TargetProduct == -1` unset sentinel, checks all descriptor fields immediately after argument/config parsing and uses a capacity-preflighted formatter. Its GNU89 ASan/UBSan parser/ID regression PASSed; exact static source check failed only because it incorrectly expected the default product formatter before libusb initialization.
-- Production order is intentional: the range guard and target product formatting precede libusb initialization; default product formatting precedes the default-device lookup. The follow-up checker now encodes these actual ordering contracts. Existing workflow path filters cover all modified code/test/checker paths.
-- Base main for the checker follow-up: `3be7568cc45e963d1a7a5448e106392e22f4f252`; resulting commit is THIS COMMIT until reconciled after publication.
-- Local tests remain NOT RUN (no local checkout/toolchain). Exact-head follow-up USB modeswitch regression, all follow-up push Actions and XY-C1 Build/TRX/artifact: PENDING. The failed run on the previous SHA is a stale source-check assertion, not a regression binary failure. No L3/L4 claim for the combined new SHA.
-- First next action: inspect every push run against the follow-up SHA and diagnose any failure. Continue an independent safe module while exact-head Actions remain pending.
+- A focused review of `ReadParseParam()` found that each accepted config line was copied with `malloc(Len*sizeof(char))` and immediately passed to `strcpy` without checking for NULL. A memory-pressure event therefore dereferenced NULL rather than reporting a bounded parser failure.
+- Added an injectable checked duplicate helper in `usb_modeswitch_argument_policy.h`. The production parser now checks the allocation result, reports the failure, closes the active config stream and calls the existing fatal cleanup path before incrementing `numLines`; no incomplete line is published.
+- The GNU89 ASan/UBSan regression injects an allocator failure, checks the exact requested size, validates a successful full NUL-terminated copy and rejects NULL source/allocator. The Python source contract requires the allocation check/abort before `numLines++`.
+- Base main: `018036183ce391455d5710fcec66fed53939ee07`. Exact-head USB modeswitch Actions, all other triggered push Actions and XY-C1 Build/TRX/artifact are pending. No local checkout/toolchain is available; local compile NOT RUN. No L3/L4 claim for this slice.
+- First next action: inspect all push Actions for this exact commit and diagnose any failure. While pending, continue an independent source-backed task.
 
 ## Verification boundary
 

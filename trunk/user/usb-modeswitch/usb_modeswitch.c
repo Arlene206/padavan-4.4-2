@@ -1992,8 +1992,14 @@ char* ReadParseParam(const char* FileName, char *VariableName)
 			if (Equal==NULL or ( Comment!=NULL and Comment<=Equal))
 				goto NextLine;	// Comment or irrelevant, don't save
 			Len=strlen(Str)+1;
-			ConfigBuffer[numLines] = malloc(Len*sizeof(char));
-			strcpy(ConfigBuffer[numLines],Str);
+			ConfigBuffer[numLines] = usb_modeswitch_duplicate_config_line(Str, malloc);
+			if (ConfigBuffer[numLines] == NULL) {
+				fprintf(stderr, "Error: could not allocate memory for configuration line. Abort\n");
+				if (file != NULL)
+					fclose(file);
+				abortExit();
+				return NULL;
+			}
 			numLines++;
 		NextLine:
 			if (file == NULL) {

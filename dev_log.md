@@ -1,3 +1,12 @@
+## 2026-12-09 15:48 CST (UTC+8) — Fail closed on USB modeswitch config-line OOM
+
+- A follow-up review of `ReadParseParam()` found an unchecked allocation: `ConfigBuffer[numLines] = malloc(...)` was immediately dereferenced by `strcpy`. Under memory pressure the parser would crash rather than fail safely.
+- Added an injectable checked line-duplication helper. Production now detects NULL, reports the allocation failure, closes the active input stream and invokes `abortExit()` before increasing `numLines`. The line is never published partially.
+- Added GNU89/ASan/UBSan regression for injected allocator failure, exact requested size, successful full copy and NULL input/allocator. The source checker enforces the null guard and abort before `numLines++`.
+- Base main: `018036183ce391455d5710fcec66fed53939ee07`. Local test execution is unavailable; exact-head USB workflow, all triggered push Actions and XY-C1 pending. Physical router L4 NOT VERIFIED.
+
+---
+
 ## 2026-12-09 15:46 CST (UTC+8) — Align USB product-list checker with lookup order
 
 - Exact-head USB modeswitch run #48254672724 on `3be7568cc45e963d1a7a5448e106392e22f4f252` compiled and passed the GNU89 ASan/UBSan parser and 16-bit ID boundary regression. Its static integration checker then failed because the new assertion incorrectly required `DefaultProductList` formatting before `libusb_init()`.

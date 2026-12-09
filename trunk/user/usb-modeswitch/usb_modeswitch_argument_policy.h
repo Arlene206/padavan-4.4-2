@@ -146,6 +146,29 @@ usb_modeswitch_read_config_line(FILE *stream, char *destination,
 }
 
 
+/*
+ * Duplicate one validated configuration line using the supplied allocator.
+ * Keeping allocation injectable makes the production OOM branch testable.
+ */
+static char *
+usb_modeswitch_duplicate_config_line(const char *source,
+                                     void *(*allocate)(size_t))
+{
+    size_t length;
+    char *copy;
+
+    if (source == NULL || allocate == NULL)
+        return NULL;
+
+    length = strlen(source);
+    copy = (char *)allocate(length + 1U);
+    if (copy == NULL)
+        return NULL;
+
+    memcpy(copy, source, length + 1U);
+    return copy;
+}
+
 /* USB vendor/product IDs are unsigned 16-bit descriptor fields. */
 static int
 usb_modeswitch_usb_id_is_valid(int value)
