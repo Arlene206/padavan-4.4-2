@@ -949,3 +949,8 @@
 
 ---
 
+## 2026-12-08 持续开发
+
+- `8e328f9809d61ccc916579f824e59457248c9061`：`mdev`、`bootchartd` 的进程列表快照改为 recoverable realloc；OOM/溢出路径释放活动 procfs iterator，信号发送前失败关闭。CI：BusyBox procps stat parser stability regression: completed/success (48195477350); Process lifecycle inventory - 8e328f9809d61ccc916579f824e59457248c9061: completed/success (48195477380); XY-C1 Firmware Validation: in_progress/PENDING (48195477417); HTTPD Authentication and Security Regression: completed/success (48195477355); USB storage hotplug stability regression: completed/success (48195477328); NVRAM transaction boundary audit: completed/success (48195477507)。
+- `0f3ba5a3baeb433481f0071942f9a34e9290d6fd`：`pgrep/pkill` staged PID 列表与 `-n` 命令快照采用可恢复分配；失败时释放 iterator、保留 errno，并在部分快照上禁止后续动作。CI：Shadowsocks proxy process lifecycle regression: completed/success (48196108907); NVRAM transaction boundary audit: completed/success (48196108891); Process lifecycle inventory - 0f3ba5a3baeb433481f0071942f9a34e9290d6fd: completed/success (48196108901); HTTPD Authentication and Security Regression: completed/cancelled (48196108935); USB storage hotplug stability regression: completed/cancelled (48196108890); BusyBox procps stat parser stability regression: completed/success (48196108896)。
+- 接力下一项：核验文档提交 SHA 的 Actions；继续排查 `fuser.c` / `pstree.c` 等剩余 procps 扫描消费者的分配失败和 incomplete-snapshot 处理。

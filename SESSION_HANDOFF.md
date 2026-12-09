@@ -1,3 +1,27 @@
+# 2026-12-08 接力状态（当前更新）
+
+- 更新前 main：`77d180c694003bb48dc53d589099a34ccc087ebf`；本次文档提交为该 SHA 的直接子提交。当前 main 顶端提交：fix(transmission): roll back failed detached startup；文件：无文件列表。
+- 本轮已实施：
+  - `8e328f9809d61ccc916579f824e59457248c9061`：BusyBox `mdev` 与 `bootchartd` 的 PID 快照改为可恢复分配；内存失败时释放 procfs 迭代器并在发信号前失败关闭。
+  - `0f3ba5a3baeb433481f0071942f9a34e9290d6fd`：BusyBox `pgrep/pkill` 的候选 PID 快照增长改为可恢复分配；`-n` 命令快照使用可检查的 `strdup`，失败时释放扫描器并禁止部分结果/信号操作。
+  - 同期修正了 BusyBox procps 静态检查中因每 PID 元数据清理前移导致的旧断言。具体提交见主线历史（含 `65c64b0012c5003391cfac69e59a6fb1283c99c5` 与并行接力产生的后续修正）。
+- 精确 SHA Actions：
+  - `8e328f...`：BusyBox procps stat parser stability regression: completed/success (48195477350); Process lifecycle inventory - 8e328f9809d61ccc916579f824e59457248c9061: completed/success (48195477380); XY-C1 Firmware Validation: in_progress/PENDING (48195477417); HTTPD Authentication and Security Regression: completed/success (48195477355); USB storage hotplug stability regression: completed/success (48195477328); NVRAM transaction boundary audit: completed/success (48195477507)
+  - `0f3ba5...`：Shadowsocks proxy process lifecycle regression: completed/success (48196108907); NVRAM transaction boundary audit: completed/success (48196108891); Process lifecycle inventory - 0f3ba5a3baeb433481f0071942f9a34e9290d6fd: completed/success (48196108901); HTTPD Authentication and Security Regression: completed/cancelled (48196108935); USB storage hotplug stability regression: completed/cancelled (48196108890); BusyBox procps stat parser stability regression: completed/success (48196108896)
+- 更新前 main 最近运行：
+XY-C1 Firmware Validation: in_progress/PENDING 77d180c6 (48196331235)
+Process inventory and lifecycle fail-closed regression: in_progress/PENDING 77d180c6 (48196331244)
+USB storage hotplug stability regression: in_progress/PENDING 77d180c6 (48196331164)
+Transmission executable identity lifecycle regression: completed/success 77d180c6 (48196331328)
+Process lifecycle inventory - 77d180c694003bb48dc53d589099a34ccc087ebf: completed/success 77d180c6 (48196331098)
+HTTPD Authentication and Security Regression: completed/success 77d180c6 (48196331028)
+Aria2 path confinement build regression: in_progress/PENDING b4fd7f9a (48196219760)
+Process lifecycle inventory - b4fd7f9a04aa25cdeb39c8a47bc92e08f3b7631f: completed/success b4fd7f9a (48196219634)
+- 本次读取确认 `pgrep.c` 与 `check_busybox_pidlist_scan.py` 已包含该 PID 分配失败处理。下一项：先核验本次文档提交 SHA 的 Actions；之后继续检查 BusyBox `fuser.c` / `pstree.c` 等剩余 `procps_scan` 调用者是否存在致命分配或把扫描错误当作空快照的路径。修复只在找到明确问题后进行，保持小步源码+回归测试。
+- 备份分支启动时状态：`backup/pre-plugin-overhaul-2026-11-14` = `72f4f157a084f8184b9597ca5bf334b8080e5807`；本轮未改写该分支。
+
+---
+
 # Padavan 4.4 — SESSION HANDOFF
 
 ## Current repository state
