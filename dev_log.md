@@ -1,3 +1,11 @@
+## 2026-12-09 — Align RADIUS source contract after buffer-growth hardening
+
+- Exact 802.1x workflow run `48364416522` for source SHA `46add744c6d6ebcb3b03e5f5672637ef837c5eed` passed all six GNU89 Werror ASan/UBSan compile/runtime regressions, including the new pointer-rebase regression, then failed in the Python source checker before its completion marker.
+- The failing assertions expected the previous verbose `%lu` oversized-attribute diagnostic. The production function was intentionally rewritten in `46add744...` to reject malformed input and wire-length overflow with fixed, bounded diagnostics, so the old format assertion became stale. Updated the checker to assert the new production failure paths and to scope the preserved `%lu` extra-byte diagnostic to `Radius_msg_parse()`. No production logic changed in this correction.
+- The sanitizer and policy regressions were all PASS; the overall workflow remains FAIL until the corrected exact-head checker reruns. XY-C1 validation for the production-bearing source SHA remains a separate pending gate; no physical-router L4 is claimed.
+
+---
+
 ## 2026-12-09 — Preserve RADIUS attribute pointers safely across buffer growth
 
 - `Radius_msg_add_attr()` used `realloc()` and then subtracted the returned pointer from the old buffer pointer and applied that difference to saved attribute pointers. When `realloc()` moves storage, the old pointer and all interior pointers are invalidated; arithmetic on them is undefined. Buffer-size doubling also used signed `int` arithmetic without an explicit overflow guard.
