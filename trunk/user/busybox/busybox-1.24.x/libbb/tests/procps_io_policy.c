@@ -393,6 +393,27 @@ test_bounded_record_collects_short_reads(void)
 }
 
 static void
+test_bounded_record_accepts_empty_kernel_thread_cmdline(void)
+{
+	struct fake_record_state state;
+	char *record = NULL;
+	size_t length = 99U;
+
+	memset(&state, 0, sizeof(state));
+	state.data = "";
+	state.data_length = 0;
+	assert(procps_read_bounded_record_alloc_with(
+		7, &record, &length, (size_t)UINT16_MAX, 16U,
+		fake_record_read, &state) == 0);
+	assert(record != NULL);
+	assert(length == 0);
+	assert(record[0] == '\0');
+	assert(state.calls == 1U);
+	assert(errno == 0);
+	free(record);
+}
+
+static void
 test_bounded_record_accepts_exact_capacity(void)
 {
 	const char payload[] = "1234";
@@ -467,6 +488,7 @@ int
 main(void)
 {
 	test_bounded_record_collects_short_reads();
+	test_bounded_record_accepts_empty_kernel_thread_cmdline();
 	test_bounded_record_accepts_exact_capacity();
 	test_bounded_record_rejects_overflow();
 	test_bounded_record_propagates_read_errors();

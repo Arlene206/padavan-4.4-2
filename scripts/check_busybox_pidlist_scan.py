@@ -960,6 +960,54 @@ require("procps_open_with_retry" in procps_reader and
 require("procps_read_pid_start_time(unsigned int pid, unsigned long *start_time) FAST_FUNC" in API,
         "shared PID-generation reader must have a public BusyBox declaration")
 
+procps_scan_body = body(PROCPS, "procps_status_t* FAST_FUNC procps_scan(")
+uid_scan = procps_scan_body[
+    procps_scan_body.index("if (flags & PSSCAN_UIDGID)"):
+    procps_scan_body.index("/* These are all retrieved from proc/NN/stat")
+]
+stat_scan_start = procps_scan_body.index(
+    "/* These are all retrieved from proc/NN/stat"
+)
+stat_scan = procps_scan_body[stat_scan_start:
+    procps_scan_body.index("#if ENABLE_FEATURE_TOPMEM", stat_scan_start)]
+smaps_scan_start = procps_scan_body.index("if (flags & PSSCAN_SMAPS)")
+smaps_scan = procps_scan_body[smaps_scan_start:
+    procps_scan_body.index("#endif /* TOPMEM */", smaps_scan_start)]
+status_scan_start = procps_scan_body.index("if (flags & PSSCAN_RUIDGID)")
+status_scan = procps_scan_body[status_scan_start:
+    procps_scan_body.index("#endif /* PS_ADDITIONAL_COLUMNS */", status_scan_start)]
+exe_scan = procps_scan_body[
+    procps_scan_body.index("if (flags & PSSCAN_EXE)"):
+    procps_scan_body.index("/* Note: if /proc/PID/cmdline is empty")
+]
+cmdline_scan = procps_scan_body[
+    procps_scan_body.index("if (flags & (PSSCAN_ARGV0|PSSCAN_ARGVN))"):
+    procps_scan_body.index("#endif", procps_scan_body.index("if (flags & (PSSCAN_ARGV0|PSSCAN_ARGVN))"))
+]
+require("procps_scan_error_is_gone" in PROCPS_IO_POLICY and
+        "return error == ENOENT || error == ESRCH;" in PROCPS_IO_POLICY and
+        "test_only_vanished_process_errors_are_skippable" in PROCPS_IO_TEST and
+        procps_scan_body.count("procps_scan_error_is_gone(") >= 10 and
+        "procps_scan_fail(sp, stat_error)" in uid_scan and
+        "procps_scan_error_is_gone(stat_error)" in uid_scan and
+        "procps_scan_error_is_gone(read_error)" in stat_scan and
+        "procps_scan_fail(sp, read_error)" in stat_scan and
+        "procps_scan_error_is_gone(smaps_error)" in smaps_scan and
+        "procps_scan_fail(sp, smaps_error)" in smaps_scan and
+        "procps_scan_error_is_gone(status_error)" in status_scan and
+        "procps_scan_fail(sp, status_error)" in status_scan and
+        "procps_scan_error_is_gone(exe_error)" in exe_scan and
+        "procps_scan_fail(sp, exe_error)" in exe_scan and
+        "procps_scan_error_is_gone(read_error)" in cmdline_scan and
+        "procps_scan_fail(sp, read_error)" in cmdline_scan,
+        "procps per-PID I/O must skip only vanished processes and fail closed on every unexpected metadata/read error")
+
+require("if (cmdline_length == 0)" in cmdline_scan and
+        "free(cmdline);" in cmdline_scan and
+        "break; /* Empty cmdline is valid for kernel threads. */" in cmdline_scan and
+        "test_bounded_record_accepts_empty_kernel_thread_cmdline" in PROCPS_IO_TEST,
+        "an empty /proc/PID/cmdline is a valid kernel-thread record, not a failed scan")
+
 stat_record_reader = body(PROCPS, "static int read_to_buf(")
 argv_record_reader = body(PROCPS, "static int read_to_alloc_buf(")
 require("procps_read_bounded_record_with" in stat_record_reader and
