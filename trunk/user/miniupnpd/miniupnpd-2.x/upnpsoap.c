@@ -785,7 +785,10 @@ GetSpecificPortMappingEntry(struct upnphttp * h, const char * action, const char
 	                               NULL, 0,
 	                               &leaseduration);
 
-	if(r < 0)
+	if (r == UPNP_REDIRECTION_INFO_CLOCK_ERROR) {
+		SoapError(h, 501, "ActionFailed");
+	}
+	else if(r < 0)
 	{
 		SoapError(h, 714, "NoSuchEntryInArray");
 	}
@@ -1118,7 +1121,10 @@ GetGenericPortMappingEntry(struct upnphttp * h, const char * action, const char 
 	                                        rhost, sizeof(rhost),
 	                                        &leaseduration);
 
-	if(r < 0)
+	if (r == UPNP_REDIRECTION_INFO_CLOCK_ERROR) {
+		SoapError(h, 501, "ActionFailed");
+	}
+	else if(r < 0)
 	{
 		SoapError(h, 713, "SpecifiedArrayIndexInvalid");
 	}
@@ -1303,6 +1309,13 @@ http://www.upnp.org/schemas/gw/WANIPConnection-v2.xsd">
 		                               desc, sizeof(desc),
 		                               rhost, sizeof(rhost),
 		                               &leaseduration);
+		if (r == UPNP_REDIRECTION_INFO_CLOCK_ERROR) {
+			ClearNameValueList(&data);
+			SoapError(h, 501, "ActionFailed");
+			free(port_list);
+			free(body);
+			return;
+		}
 		if (r == 0)
 		{
 			if (miniupnpd_soap_xml_escape(escaped_rhost,

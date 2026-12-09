@@ -1,3 +1,10 @@
+## 2026-12-09 — Propagate lease-clock errors through IGD mapping queries
+
+- Finite port-mapping queries now return a named `UPNP_REDIRECTION_INFO_CLOCK_ERROR` result distinct from a missing mapping or out-of-range index. SOAP specific/generic lookups translate clock failures to ActionFailed rather than 714/713; range listing aborts with cleanup instead of emitting a partial listing. Tomato persistence uses the named result to reject a partial snapshot.
+- Parent main: `b4f4aa600160fb9a6ffb5cac59bb71f4b7abd4be`. Exact-SHA source-policy and firmware validation pending.
+
+---
+
 ## 2026-12-09 — Preserve Tomato snapshot line framing
 
 - Corrected the Tomato persistence rewrite's C string escape so each saved mapping is terminated by an actual newline (not the two literal characters `\\n`), and normalized the nested clock-guard indentation in `tomato_load()`. The checked expiry and publish-on-complete behavior is unchanged.

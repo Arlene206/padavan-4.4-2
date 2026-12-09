@@ -34,6 +34,19 @@ def function_body(source, marker):
 lease_loader = function_body(REDIRECT, "int\nreload_from_lease_file()")
 assert "miniupnpd_lease_time_policy.h" in DAEMON
 tomato_save = function_body(DAEMON, "tomato_save(const char *fname)")
+assert "UPNP_REDIRECTION_INFO_CLOCK_ERROR" in (BASE / "upnpredirect.h").read_text()
+assert "return UPNP_REDIRECTION_INFO_CLOCK_ERROR;" in function_body(REDIRECT, "upnp_get_redirection_infos(unsigned short eport")
+assert "return UPNP_REDIRECTION_INFO_CLOCK_ERROR;" in function_body(REDIRECT, "upnp_get_redirection_infos_by_index(int index")
+specific_lookup = function_body(SOAP, "GetSpecificPortMappingEntry(struct upnphttp")
+generic_lookup = function_body(SOAP, "GetGenericPortMappingEntry(struct upnphttp")
+mapping_list = function_body(SOAP, "GetListOfPortMappings(struct upnphttp")
+assert "r == UPNP_REDIRECTION_INFO_CLOCK_ERROR" in specific_lookup
+assert "r == UPNP_REDIRECTION_INFO_CLOCK_ERROR" in generic_lookup
+assert "r == UPNP_REDIRECTION_INFO_CLOCK_ERROR" in mapping_list
+assert "SoapError(h, 501, \\"ActionFailed\\")" in specific_lookup
+assert "SoapError(h, 501, \\"ActionFailed\\")" in generic_lookup
+assert "free(port_list);" in mapping_list and "free(body);" in mapping_list
+
 tomato_load = function_body(DAEMON, "tomato_load(void)")
 assert "miniupnpd_lease_expiry_now(leaseduration, &timestamp)" in tomato_save
 assert "result == -2" in tomato_save

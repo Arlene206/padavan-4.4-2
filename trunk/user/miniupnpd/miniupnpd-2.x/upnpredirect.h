@@ -8,6 +8,9 @@
 #ifndef UPNPREDIRECT_H_INCLUDED
 #define UPNPREDIRECT_H_INCLUDED
 
+/* Mapping lookup result used when finite lease time cannot be calculated. */
+#define UPNP_REDIRECTION_INFO_CLOCK_ERROR (-2)
+
 /* for u_int64_t */
 #include <sys/types.h>
 
@@ -41,7 +44,8 @@ upnp_redirect_internal(const char * rhost, unsigned short eport,
 
 /* upnp_get_redirection_infos()
  * returns : 0 on success
- *           -1 failed to get the port mapping entry or no entry exists */
+ *           -1 failed to get the port mapping entry or no entry exists
+ *           UPNP_REDIRECTION_INFO_CLOCK_ERROR clock unavailable for lease conversion */
 int
 upnp_get_redirection_infos(unsigned short eport, const char * protocol,
                            unsigned short * iport, char * iaddr, int iaddrlen,
@@ -52,7 +56,7 @@ upnp_get_redirection_infos(unsigned short eport, const char * protocol,
 /* upnp_get_redirection_infos_by_index()
  * returns : 0 on success
  *           -1 failed to get the port mapping or index out of range
- *           -2 could not calculate a finite mapping's remaining lease */
+ *           UPNP_REDIRECTION_INFO_CLOCK_ERROR could not calculate a finite mapping's remaining lease */
 int
 upnp_get_redirection_infos_by_index(int index,
                                     unsigned short * eport, char * protocol,

@@ -169,7 +169,7 @@ tomato_save(const char *fname)
 				}
 				++n;
 			}
-			if (result == -2)
+			if (result == UPNP_REDIRECTION_INFO_CLOCK_ERROR)
 				save_ok = 0;
 			if (fclose(f) != 0)
 				save_ok = 0;
