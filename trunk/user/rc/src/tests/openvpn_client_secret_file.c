@@ -10,6 +10,8 @@
 /* Inject bounded fsync and staged-unlink interruptions without linker wrapping. */
 static unsigned int openvpn_secret_fsync_calls;
 static unsigned int openvpn_secret_fsync_eintr_remaining;
+static unsigned int openvpn_secret_fsync_fail_on_call;
+static int openvpn_secret_fsync_fail_errno;
 static unsigned int openvpn_secret_unlink_calls;
 static unsigned int openvpn_secret_unlink_eintr_remaining;
 static unsigned int openvpn_secret_unlink_eacces_remaining;
@@ -55,6 +57,12 @@ static int
 openvpn_secret_test_fsync(int fd)
 {
 	openvpn_secret_fsync_calls++;
+	if (openvpn_secret_fsync_fail_on_call > 0U &&
+	    openvpn_secret_fsync_calls == openvpn_secret_fsync_fail_on_call) {
+		errno = openvpn_secret_fsync_fail_errno ?
+			openvpn_secret_fsync_fail_errno : EIO;
+		return -1;
+	}
 	if (openvpn_secret_fsync_eintr_remaining != 0) {
 		openvpn_secret_fsync_eintr_remaining--;
 		errno = EINTR;
@@ -131,7 +139,7 @@ int
 main(void)
 {
 	char directory[] = "/tmp/openvpn-secret-test.XXXXXX";
-	char secret[256], victim[256], symlink_path[256];
+	char secret[256], post_rename_secret[256], victim[256], symlink_path[256];
 	char blocked[256], sentinel[256];
 	char missing_parent[256], linked_parent[256], linked_secret[256];
 	char stale_stage[256], other_stage[256], unsafe_stage[256], stale_link[256];
@@ -139,10 +147,13 @@ main(void)
 	struct stat before, after;
 	struct openvpn_client_secret_cleanup cleanup;
 	mode_t old_umask;
+	int published = 0;
 	FILE *fp;
 
 	assert(mkdtemp(directory) != NULL);
 	assert(snprintf(secret, sizeof(secret), "%s/secret", directory) > 0);
+	assert(snprintf(post_rename_secret, sizeof(post_rename_secret),
+			"%s/post-rename-secret", directory) > 0);
 	assert(snprintf(mkstemp_collision, sizeof(mkstemp_collision),
 			"%s/mkstemp-collision", directory) > 0);
 	assert(snprintf(victim, sizeof(victim), "%s/victim", directory) > 0);
@@ -184,6 +195,28 @@ main(void)
 	assert(before.st_ino != after.st_ino);
 	read_exact(secret, "vpn-user\nvpn-password\n");
 
+	/*
+	 * A parent fsync error is reported after rename: the caller must still
+	 * know the new credential is visible so startup rollback can remove it.
+	 */
+	openvpn_secret_fsync_calls = 0;
+	openvpn_secret_fsync_fail_on_call = 2U;
+	openvpn_secret_fsync_fail_errno = EIO;
+	published = 0;
+	errno = 0;
+	assert(openvpn_client_secret_publish_ex(
+		post_rename_secret, "visible-user", "visible-password",
+		&cleanup, &published) == -1);
+	assert(errno == EIO);
+	assert(published == 1);
+	assert(openvpn_secret_fsync_calls == 3U);
+	assert(cleanup.directory_fd == -1);
+	assert(cleanup.staged_path[0] == '\0');
+	openvpn_secret_fsync_fail_on_call = 0U;
+	read_exact(post_rename_secret, "visible-user\nvisible-password\n");
+	assert(count_staged_files(directory, "post-rename-secret.tmp.") == 0);
+	assert(openvpn_client_secret_remove(post_rename_secret) == 0);
+
 	/* Eight transient EINTRs are retried, then fsync completes successfully. */
 	openvpn_secret_fsync_calls = 0;
 	openvpn_secret_fsync_eintr_remaining = CONFIG_FILE_SYNC_MAX_EINTR_RETRIES;
@@ -200,9 +233,12 @@ main(void)
 	openvpn_secret_unlink_calls = 0;
 	openvpn_secret_unlink_eintr_remaining = 1;
 	errno = 0;
-	assert(openvpn_client_secret_publish(
-		secret, "must-not-publish", "not-published", &cleanup) == -1);
+	published = 1;
+	assert(openvpn_client_secret_publish_ex(
+		secret, "must-not-publish", "not-published", &cleanup,
+		&published) == -1);
 	assert(errno == EINTR);
+	assert(published == 0);
 	assert(openvpn_secret_unlink_calls == 2U);
 	openvpn_secret_unlink_eintr_remaining = 0;
 	/* Failed stage removal now also fsyncs the pinned parent directory. */

@@ -1,3 +1,11 @@
+## 2026-12-09 — Preserve OpenVPN credential publication state after parent-sync errors
+
+- Found a second post-rename ambiguity in `openvpn_client_secret_publish()`: after the secret's `renameat()` made the credentials visible, a parent-directory `fsync()` error returned failure without telling `openvpn_create_client_conf()` that the target now existed. The caller therefore left `secret_published_out` at zero, so `start_openvpn_client()` skipped its existing stopped-daemon credential removal path.
+- Added `openvpn_client_secret_publish_ex()` with an explicit publication outcome while preserving the old helper as a compatibility wrapper. The outcome is passed through `openvpn_create_client_secret()` into the existing rollback flag; pre-rename errors remain unpublished, while post-rename errors trigger the existing safe cleanup check.
+- Added exact-call fsync fault injection proving that a parent-sync failure returns `EIO` with `published=1` and readable credentials, while a staged-file sync failure keeps `published=0`. GNU89/ASan/UBSan and source-flow checks run in the OpenVPN client credential workflow.
+
+---
+
 ## 2026-12-09 — Align VPN runtime NVRAM checker with publication outcome contract
 
 - Exact VPN server lifecycle run `48342455608` on `eabca385ff1f29fd13241fc84c2633ebeb485fe8` passed the new route-lease publication regressions and `check_vpn_client_route_lease.py`, then the shared NVRAM/DNS source checker failed because its up-callback order list still named the pre-`_ex` publisher.

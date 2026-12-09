@@ -165,11 +165,14 @@ openvpn_check_key(const char *key_name, int is_server)
 static int
 openvpn_create_client_secret(const char *secret_name, const char *username,
 			     const char *password,
-			     struct openvpn_client_secret_cleanup *cleanup)
+			     struct openvpn_client_secret_cleanup *cleanup,
+			     int *published)
 {
 	char secret_file[64];
 	int path_len;
 
+	if (published)
+		*published = 0;
 	if (!username || !password) {
 		errno = EINVAL;
 		return -1;
@@ -181,7 +184,8 @@ openvpn_create_client_secret(const char *secret_name, const char *username,
 		return -1;
 	}
 
-	return openvpn_client_secret_publish(secret_file, username, password, cleanup);
+	return openvpn_client_secret_publish_ex(
+		secret_file, username, password, cleanup, published);
 }
 
 static int
@@ -1491,7 +1495,8 @@ openvpn_create_client_conf(const char *conf_file,
 
 		openvpn_client_secret_cleanup_init(&secret_cleanup);
 		if (openvpn_create_client_secret("secret", config->username,
-						 config->password, &secret_cleanup) != 0) {
+						 config->password, &secret_cleanup,
+						 secret_published_out) != 0) {
 			secret_errno = errno ? errno : EIO;
 			if (secret_cleanup.directory_fd >= 0 &&
 			    openvpn_client_secret_cleanup_staged(&secret_cleanup) != 0) {
@@ -1507,7 +1512,6 @@ openvpn_create_client_conf(const char *conf_file,
 				   secret_errno);
 			return 1;
 		}
-		*secret_published_out = 1;
 	}
 
 	fp = openvpn_config_file_open(conf_file, staged_conf,

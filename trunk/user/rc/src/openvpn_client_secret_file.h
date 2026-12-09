@@ -235,9 +235,9 @@ failed:
 
 /* Publish credentials in a pinned, no-follow parent directory. */
 static inline int
-openvpn_client_secret_publish(const char *path, const char *username,
-                              const char *password,
-                              struct openvpn_client_secret_cleanup *cleanup)
+openvpn_client_secret_publish_ex(
+	const char *path, const char *username, const char *password,
+	struct openvpn_client_secret_cleanup *cleanup, int *published)
 {
 	char staged_path[PATH_MAX];
 	char target_name[PATH_MAX];
@@ -250,6 +250,8 @@ openvpn_client_secret_publish(const char *path, const char *username,
 	FILE *fp = NULL;
 	struct stat st;
 
+	if (published)
+		*published = 0;
 	if (!cleanup) {
 		errno = EINVAL;
 		return -1;
@@ -329,6 +331,9 @@ openvpn_client_secret_publish(const char *path, const char *username,
 	if (renameat(directory_fd, staged_name,
 		     directory_fd, target_name) != 0)
 		goto failed;
+	/* renameat made the credential visible, even if parent fsync fails. */
+	if (published)
+		*published = 1;
 	if (config_file_sync_fd(directory_fd) != 0)
 		goto failed;
 	if (close(directory_fd) != 0) {
@@ -360,6 +365,15 @@ failed:
 	}
 	errno = saved_errno;
 	return -1;
+}
+
+static inline int
+openvpn_client_secret_publish(
+	const char *path, const char *username, const char *password,
+	struct openvpn_client_secret_cleanup *cleanup)
+{
+	return openvpn_client_secret_publish_ex(
+		path, username, password, cleanup, NULL);
 }
 
 #endif /* PADAVAN_OPENVPN_CLIENT_SECRET_FILE_H */

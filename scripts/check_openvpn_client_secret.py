@@ -75,7 +75,7 @@ assert "memcmp(credentials.password, zero_password" in credentials_policy_test
 
 secret_writer = body(source, "static int\nopenvpn_create_client_secret")
 assert "if (!username || !password)" in secret_writer
-assert "openvpn_client_secret_publish(secret_file, username, password, cleanup)" in secret_writer
+assert "openvpn_client_secret_publish_ex(secret_file, username, password, cleanup, published)" in secret_writer
 assert "fopen(" not in secret_writer and "chmod(" not in secret_writer
 assert 'nvram_safe_get("vpnc_user")' not in secret_writer
 assert 'nvram_safe_get("vpnc_pass")' not in secret_writer
@@ -428,12 +428,27 @@ config_open_fail = config_open.index("if (fd < 0)", config_open_call)
 config_open_clear = config_open.index("staged_path[0]", config_open_fail)
 config_open_goto = config_open.index("goto failed;", config_open_fail)
 assert config_open_fail < config_open_clear < config_open_goto
-secret_publish = body(helper, "openvpn_client_secret_publish(")
+secret_publish = body(helper, "openvpn_client_secret_publish_ex(")
 secret_publish_call = secret_publish.index("OPENVPN_CLIENT_SECRET_MKSTEMP(staged_path)")
 secret_publish_fail = secret_publish.index("if (fd < 0)", secret_publish_call)
 secret_publish_clear = secret_publish.index("staged_path[0]", secret_publish_fail)
 secret_publish_goto = secret_publish.index("goto failed;", secret_publish_fail)
 assert secret_publish_fail < secret_publish_clear < secret_publish_goto
+secret_rename = secret_publish.index("renameat(directory_fd, staged_name,")
+secret_visible = secret_publish.index("*published = 1;", secret_rename)
+secret_parent_sync = secret_publish.index("config_file_sync_fd(directory_fd)", secret_visible)
+assert secret_rename < secret_visible < secret_parent_sync
+assert "*published = 0;" in secret_publish
+secret_compat = body(helper, "openvpn_client_secret_publish(")
+assert "openvpn_client_secret_publish_ex(" in secret_compat
+assert "cleanup, NULL" in secret_compat
+secret_conf = body(source, "static int\nopenvpn_create_client_conf(")
+secret_conf_compact = "".join(secret_conf.split())
+assert ("openvpn_create_client_secret(\"secret\",config->username,"
+        "config->password,&secret_cleanup,secret_published_out)") in secret_conf_compact
+assert "*secret_published_out=1;" not in secret_conf_compact
+assert "secret_published_out" in secret_conf
+assert "openvpn_client_secret_publish_ex(" in secret_writer
 assert "config_file_test_mkstemp_fail" in config_test
 assert "openvpn_secret_mkstemp_fail" in test
 assert "mkstemp_collision" in config_test and "mkstemp_collision" in test
@@ -454,6 +469,11 @@ for (label, source_test) in (("credential", test), ("config", config_test)):
     assert "config_file_sync_parent(" in source_test, label
     assert "linked-parent" in source_test, label
 assert 'openvpn_client_secret_publish(' in test
+assert 'openvpn_client_secret_publish_ex(' in test
+assert '"visible-after-sync-failure"' not in test
+assert 'visible-user\\nvisible-password' in test
+assert "assert(published == 1);" in test
+assert "assert(published == 0);" in test
 assert 'linked_secret, "redirected-user"' in test
 assert "read_exact(secret, \"retry-user\\nretry-password\\n\")" in test
 assert "begin_config(linked_config" in config_test
