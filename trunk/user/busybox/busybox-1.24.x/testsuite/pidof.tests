@@ -20,6 +20,8 @@ testing "pidof this" "pidof pidof.tests | grep -o -w $$" "$$\n" "" ""
 
 optional FEATURE_PIDOF_SINGLE
 testing "pidof -s" "pidof -s init" "1\n" "" ""
+testing "pidof -s only one PID across names" \
+	"set -- \$(pidof -s pidof.tests pidof.tests); echo \$#" "1\n" "" ""
 SKIP=
 
 optional FEATURE_PIDOF_OMIT FEATURE_PIDOF_SINGLE
