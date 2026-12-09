@@ -32,7 +32,7 @@ assert 'bb_perror_msg_and_die("restore SIGCHLD mask")' in dispatch
 assert "sigemptyset(&chld_set) < 0" in dispatch
 assert "sigaddset(&chld_set, SIGCHLD) < 0" in dispatch
 assert "telnetd_reap_children();" in dispatch
-assert "sigprocmask(SIG_SETMASK, &old_set, NULL)" in HEADER
+assert "mask_fn(SIG_SETMASK, &old_set, NULL, context)" in HEADER
 assert "if (observed)" in HEADER
 assert "telnetd_dispatch_sigchld();" in main_loop
 assert "telnetd_sigchld_record(&got_sigchld);" in SOURCE.split(
