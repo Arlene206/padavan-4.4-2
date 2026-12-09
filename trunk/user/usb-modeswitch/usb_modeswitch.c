@@ -671,7 +671,7 @@ int main(int argc, char **argv)
 
 		if (usb_modeswitch_allocate_message_buffers(
 				&Messages, MSG_DIM, LINE_DIM, calloc, free) != 0) {
-			fprintf(stderr, "Error: could not allocate message buffers: %s. Abort\\n\\n",
+			fprintf(stderr, "Error: could not allocate message buffers: %s. Abort\n\n",
 				strerror(errno));
 			abortExit();
 		}

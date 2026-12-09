@@ -106,6 +106,96 @@ check_embedded_nul_line_consumes_remainder(void)
 
 
 int
+static size_t message_allocation_calls;
+static size_t message_allocation_fail_at;
+static size_t message_release_calls;
+
+static void *
+test_message_calloc(size_t count, size_t size)
+{
+    message_allocation_calls++;
+    if (message_allocation_calls == message_allocation_fail_at) {
+        errno = ENOMEM;
+        return NULL;
+    }
+    return calloc(count, size);
+}
+
+static void
+test_message_free(void *pointer)
+{
+    message_release_calls++;
+    free(pointer);
+}
+
+static int
+test_message_buffer_allocation_is_atomic(void)
+{
+    char **messages = NULL;
+    size_t i;
+
+    message_allocation_calls = 0;
+    message_allocation_fail_at = 0;
+    message_release_calls = 0;
+    if (usb_modeswitch_allocate_message_buffers(
+            &messages, 3, 16, test_message_calloc, test_message_free) != 0)
+        return fail("complete message-buffer allocation unexpectedly failed");
+    if (messages == NULL || message_allocation_calls != 4)
+        return fail("complete message-buffer allocation did not publish all slots");
+    for (i = 0; i < 3; i++) {
+        if (messages[i] == NULL || messages[i][0] != '\0')
+            return fail("message buffers were not zero-initialized");
+    }
+    for (i = 0; i < 3; i++)
+        test_message_free(messages[i]);
+    test_message_free(messages);
+    if (message_release_calls != 4)
+        return fail("successful message buffers were not individually releasable");
+
+    messages = (char **)1;
+    message_allocation_calls = 0;
+    message_allocation_fail_at = 1;
+    message_release_calls = 0;
+    if (usb_modeswitch_allocate_message_buffers(
+            &messages, 3, 16, test_message_calloc, test_message_free) == 0 ||
+        messages != NULL || errno != ENOMEM || message_release_calls != 0)
+        return fail("message-vector allocation failure was not returned safely");
+
+    messages = (char **)1;
+    message_allocation_calls = 0;
+    message_allocation_fail_at = 2;
+    message_release_calls = 0;
+    if (usb_modeswitch_allocate_message_buffers(
+            &messages, 3, 16, test_message_calloc, test_message_free) == 0 ||
+        messages != NULL || errno != ENOMEM || message_release_calls != 1)
+        return fail("first message-buffer allocation failure leaked the vector");
+
+    messages = (char **)1;
+    message_allocation_calls = 0;
+    message_allocation_fail_at = 3;
+    message_release_calls = 0;
+    if (usb_modeswitch_allocate_message_buffers(
+            &messages, 3, 16, test_message_calloc, test_message_free) == 0 ||
+        messages != NULL || errno != ENOMEM || message_release_calls != 2)
+        return fail("later message-buffer allocation failure leaked partial state");
+
+    messages = (char **)1;
+    errno = 0;
+    if (usb_modeswitch_allocate_message_buffers(
+            &messages, (size_t)-1, 1, test_message_calloc, test_message_free) == 0 ||
+        messages != NULL || errno != EOVERFLOW)
+        return fail("message-vector size overflow was not rejected before allocation");
+
+    errno = 0;
+    if (usb_modeswitch_allocate_message_buffers(
+            &messages, 0, 16, test_message_calloc, test_message_free) == 0 ||
+        messages != NULL || errno != EINVAL)
+        return fail("zero-sized message-vector request was not rejected");
+
+    return 0;
+}
+
+
 main(void)
 {
     struct guarded_message guarded;
@@ -264,95 +354,6 @@ main(void)
             return fail("invalid configuration line allocator/source was accepted");
     }
 
-
-static size_t message_allocation_calls;
-static size_t message_allocation_fail_at;
-static size_t message_release_calls;
-
-static void *
-test_message_calloc(size_t count, size_t size)
-{
-    message_allocation_calls++;
-    if (message_allocation_calls == message_allocation_fail_at) {
-        errno = ENOMEM;
-        return NULL;
-    }
-    return calloc(count, size);
-}
-
-static void
-test_message_free(void *pointer)
-{
-    message_release_calls++;
-    free(pointer);
-}
-
-static int
-test_message_buffer_allocation_is_atomic(void)
-{
-    char **messages = NULL;
-    size_t i;
-
-    message_allocation_calls = 0;
-    message_allocation_fail_at = 0;
-    message_release_calls = 0;
-    if (usb_modeswitch_allocate_message_buffers(
-            &messages, 3, 16, test_message_calloc, test_message_free) != 0)
-        return fail("complete message-buffer allocation unexpectedly failed");
-    if (messages == NULL || message_allocation_calls != 4)
-        return fail("complete message-buffer allocation did not publish all slots");
-    for (i = 0; i < 3; i++) {
-        if (messages[i] == NULL || messages[i][0] != '\\0')
-            return fail("message buffers were not zero-initialized");
-    }
-    for (i = 0; i < 3; i++)
-        test_message_free(messages[i]);
-    test_message_free(messages);
-    if (message_release_calls != 4)
-        return fail("successful message buffers were not individually releasable");
-
-    messages = (char **)1;
-    message_allocation_calls = 0;
-    message_allocation_fail_at = 1;
-    message_release_calls = 0;
-    if (usb_modeswitch_allocate_message_buffers(
-            &messages, 3, 16, test_message_calloc, test_message_free) == 0 ||
-        messages != NULL || errno != ENOMEM || message_release_calls != 0)
-        return fail("message-vector allocation failure was not returned safely");
-
-    messages = (char **)1;
-    message_allocation_calls = 0;
-    message_allocation_fail_at = 2;
-    message_release_calls = 0;
-    if (usb_modeswitch_allocate_message_buffers(
-            &messages, 3, 16, test_message_calloc, test_message_free) == 0 ||
-        messages != NULL || errno != ENOMEM || message_release_calls != 1)
-        return fail("first message-buffer allocation failure leaked the vector");
-
-    messages = (char **)1;
-    message_allocation_calls = 0;
-    message_allocation_fail_at = 3;
-    message_release_calls = 0;
-    if (usb_modeswitch_allocate_message_buffers(
-            &messages, 3, 16, test_message_calloc, test_message_free) == 0 ||
-        messages != NULL || errno != ENOMEM || message_release_calls != 2)
-        return fail("later message-buffer allocation failure leaked partial state");
-
-    messages = (char **)1;
-    errno = 0;
-    if (usb_modeswitch_allocate_message_buffers(
-            &messages, (size_t)-1, 1, test_message_calloc, test_message_free) == 0 ||
-        messages != NULL || errno != EOVERFLOW)
-        return fail("message-vector size overflow was not rejected before allocation");
-
-    errno = 0;
-    if (usb_modeswitch_allocate_message_buffers(
-            &messages, 0, 16, test_message_calloc, test_message_free) == 0 ||
-        messages != NULL || errno != EINVAL)
-        return fail("zero-sized message-vector request was not rejected");
-
-    return 0;
-}
 
     {
         struct guarded_product_id {
