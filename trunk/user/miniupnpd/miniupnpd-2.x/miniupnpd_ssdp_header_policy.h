@@ -110,4 +110,26 @@ miniupnpd_ssdp_type_version_matches(const char *value, size_t length,
 	return requested_version <= supported_version;
 }
 
+/*
+ * The strict M-SEARCH parser accepts only the exact HTTP/1.1 request line.
+ */
+static inline int
+miniupnpd_ssdp_is_search_request_line(const char *line, size_t length)
+{
+	static const char expected[] = "M-SEARCH * HTTP/1.1";
+
+	return line != NULL && length == sizeof(expected) - 1 &&
+	       memcmp(line, expected, sizeof(expected) - 1) == 0;
+}
+
+/* Mark one required header; repeated instances are rejected. */
+static inline int
+miniupnpd_ssdp_header_seen_once(int *seen)
+{
+	if (seen == NULL || *seen)
+		return 0;
+	*seen = 1;
+	return 1;
+}
+
 #endif /* MINIUPNPD_SSDP_HEADER_POLICY_H */

@@ -43,6 +43,12 @@ assert process.index("if (!headers_complete)") < process.index("if(st && (st_len
 assert "line_length = (int)(line_end - line_start);" in process
 assert "miniupnpd_ssdp_parse_positive_decimal_field(" in process
 assert "miniupnpd_ssdp_type_version_matches(" in process
+assert "miniupnpd_ssdp_is_search_request_line(" in process
+assert "miniupnpd_ssdp_header_seen_once(&man_seen)" in process
+assert "miniupnpd_ssdp_header_seen_once(&mx_seen)" in process
+assert "miniupnpd_ssdp_header_seen_once(&st_seen)" in process
+assert "if (!man_seen || !mx_seen || !st_seen)" in process
+assert process.index("miniupnpd_ssdp_is_search_request_line(") < process.index("line_start = line_end + 2")
 assert "st + version_offset" in process
 assert "miniupnpd_ssdp_parse_positive_decimal_field(" in process
 assert "mx_value = -1" in process
@@ -71,6 +77,10 @@ for marker in (
     "test_positive_service_version_rejects_zero",
     "test_type_version_match_policy",
     "miniupnpd_ssdp_type_version_matches",
+    "test_strict_search_request_line",
+    "test_required_header_seen_once",
+    "miniupnpd_ssdp_is_search_request_line",
+    "miniupnpd_ssdp_header_seen_once",
     "test_mx_value_policy",
     "test_crlf_line_framing",
     "miniupnpd_ssdp_find_crlf_line",

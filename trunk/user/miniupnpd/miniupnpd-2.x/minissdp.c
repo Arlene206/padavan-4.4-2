@@ -852,6 +852,11 @@ ProcessSSDPData(int s, const char *bufr, int n,
 	int i, l;
 	int first_line = 1;
 	int headers_complete = 0;
+#ifdef UPNP_STRICT
+	int man_seen = 0;
+	int mx_seen = 0;
+	int st_seen = 0;
+#endif
 	int line_length;
 	const char *packet_end;
 	const char *line_start, *line_end;
@@ -912,6 +917,13 @@ ProcessSSDPData(int s, const char *bufr, int n,
 
 			if (first_line) {
 				first_line = 0;
+#ifdef UPNP_STRICT
+				if (!miniupnpd_ssdp_is_search_request_line(
+					    line_start, (size_t)(line_end - line_start))) {
+					syslog(LOG_INFO, "ignoring invalid SSDP M-SEARCH request line");
+					return;
+				}
+#endif
 				line_start = line_end + 2;
 				continue;
 			}
@@ -924,6 +936,12 @@ ProcessSSDPData(int s, const char *bufr, int n,
 			if (line_length >= 3 &&
 			    strncasecmp(line_start, "st:", 3) == 0)
 			{
+#ifdef UPNP_STRICT
+				if (!miniupnpd_ssdp_header_seen_once(&st_seen)) {
+					syslog(LOG_INFO, "ignoring duplicate SSDP ST header");
+					return;
+				}
+#endif
 				int version_offset;
 
 				st = line_start + 3;
@@ -956,6 +974,12 @@ ProcessSSDPData(int s, const char *bufr, int n,
 			else if (line_length >= 3 &&
 			         strncasecmp(line_start, "mx:", 3) == 0)
 			{
+#ifdef UPNP_STRICT
+				if (!miniupnpd_ssdp_header_seen_once(&mx_seen)) {
+					syslog(LOG_INFO, "ignoring duplicate SSDP MX header");
+					return;
+				}
+#endif
 				const char *mx;
 				int mx_len;
 
@@ -976,6 +1000,10 @@ ProcessSSDPData(int s, const char *bufr, int n,
 			else if (line_length >= 4 &&
 			         strncasecmp(line_start, "man:", 4) == 0)
 			{
+				if (!miniupnpd_ssdp_header_seen_once(&man_seen)) {
+					syslog(LOG_INFO, "ignoring duplicate SSDP MAN header");
+					return;
+				}
 				const char *man;
 				int man_len;
 
@@ -1000,6 +1028,13 @@ ProcessSSDPData(int s, const char *bufr, int n,
 			syslog(LOG_INFO, "ignoring incomplete SSDP M-SEARCH headers");
 			return;
 		}
+
+#ifdef UPNP_STRICT
+		if (!man_seen || !mx_seen || !st_seen) {
+			syslog(LOG_INFO, "ignoring SSDP M-SEARCH missing required MAN/MX/ST header");
+			return;
+		}
+#endif
 
 #ifdef UPNP_STRICT
 		mx_value = miniupnpd_ssdp_normalize_mx_value(mx_value, 1);

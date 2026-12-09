@@ -1,3 +1,11 @@
+## 2026-12-09 — Require the mandatory strict M-SEARCH request line and headers
+
+- UPnP Device Architecture 1.1 requires the request line `M-SEARCH * HTTP/1.1` plus MAN, MX and ST headers; the parser previously only checked the eight-byte method prefix, validated MAN if present, and silently accepted duplicate field overrides. Strict mode now validates the complete request line, requires exactly one MAN/MX/ST field, and rejects duplicates before responding.
+- Added GNU89 tests for exact request-line matching and one-time header tracking, and extended the production source contract to require all three gates. The change is strict-mode only; delay-only legacy behavior remains unchanged.
+- Parent main: `257b23b1b92dcd04343383d15d3cbe68997d1ddf`. Exact-SHA Actions pending.
+
+---
+
 ## 2026-12-09 — Require an exact SSDP target version suffix
 
 - A follow-up review found that strict ST matching only parsed the final colon-delimited component. A target such as `...:WANIPConnection:garbage:1` therefore retained a valid final integer and passed the known-type prefix check, despite having an invalid extra component. Added a bounded candidate-specific matcher: rootdevice must be exact, while device/service targets must have one positive integer immediately after the known type prefix and no trailing components.

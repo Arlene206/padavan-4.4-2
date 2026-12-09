@@ -170,6 +170,35 @@ test_type_version_match_policy(void)
 		sizeof(service_v1) + 1, 1) == 0);
 }
 
+static void
+test_strict_search_request_line(void)
+{
+	const char valid[] = "M-SEARCH * HTTP/1.1";
+	const char wrong_method[] = "M-SEARCHX * HTTP/1.1";
+	const char wrong_resource[] = "M-SEARCH / HTTP/1.1";
+	const char wrong_version[] = "M-SEARCH * HTTP/1.0";
+	const char trailing_space[] = "M-SEARCH * HTTP/1.1 ";
+
+	assert(miniupnpd_ssdp_is_search_request_line(valid, sizeof(valid) - 1) == 1);
+	assert(miniupnpd_ssdp_is_search_request_line(wrong_method, sizeof(wrong_method) - 1) == 0);
+	assert(miniupnpd_ssdp_is_search_request_line(wrong_resource, sizeof(wrong_resource) - 1) == 0);
+	assert(miniupnpd_ssdp_is_search_request_line(wrong_version, sizeof(wrong_version) - 1) == 0);
+	assert(miniupnpd_ssdp_is_search_request_line(trailing_space, sizeof(trailing_space) - 1) == 0);
+	assert(miniupnpd_ssdp_is_search_request_line(valid, sizeof(valid) - 2) == 0);
+	assert(miniupnpd_ssdp_is_search_request_line(NULL, 0) == 0);
+}
+
+static void
+test_required_header_seen_once(void)
+{
+	int seen = 0;
+
+	assert(miniupnpd_ssdp_header_seen_once(&seen) == 1);
+	assert(seen == 1);
+	assert(miniupnpd_ssdp_header_seen_once(&seen) == 0);
+	assert(miniupnpd_ssdp_header_seen_once(NULL) == 0);
+}
+
 int
 main(void)
 {
@@ -178,6 +207,8 @@ main(void)
 	test_positive_mx_policy_rejects_zero();
 	test_positive_service_version_rejects_zero();
 	test_type_version_match_policy();
+	test_strict_search_request_line();
+	test_required_header_seen_once();
 	test_mx_value_policy();
 	test_crlf_line_framing();
 	test_int_maximum_is_accepted();
