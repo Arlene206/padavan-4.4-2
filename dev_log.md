@@ -1,3 +1,11 @@
+## 2026-12-09 — Align LPRng PID probe checker with generation-aware queue status
+
+- Exact-head LPRng SIGCHLD run #48239888584 passed the new queue-owner PID-generation policy under GNU89/ASan/UBSan and passed `check_lprng_child_identity.py`, then failed `check_lpd_pid_probe.py`. The latter still asserted that `Job_printable()` calls the numeric `lpd_server_pid_is_alive()` twice.
+- The queue-owner change intentionally replaces those two direct probes with `lpd_server_job_pid_is_alive()`, which uses the recorded PID/start_time and procfs tri-state validation for modern records while retaining the positive-PID/EPERM-aware probe only for legacy hold records. The same checker already had a later block verifying the generation-aware wrapper for both job and destination records.
+- Updated the stale first assertion to match the new wrapper and prohibit direct numeric PID probes from leaking into `Job_printable()`. The production source and tests are unchanged. Parent main: e758db49a110af973c60431f6453c324901c27bf.
+
+---
+
 ## 2026-12-09 — Fix LPRng queue-owner source checker after API export
 
 - Exact-head LPRng SIGCHLD regression #48239524251 passed all seven GNU89/ASan/UBSan host policy binaries, including the new queue-owner generation comparison, then failed its source integration checker before downstream tests ran.

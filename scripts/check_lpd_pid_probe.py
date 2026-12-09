@@ -42,9 +42,10 @@ require(guard < kill < capture < restore < decision,
         "PID probing must reject process-group IDs, capture kill errno and preserve caller errno")
 
 job_printable = body(source, "void Job_printable(")
-require(job_printable.count("lpd_server_pid_is_alive((pid_t)n)") == 2 and
+require(job_printable.count("lpd_server_job_pid_is_alive(") == 2 and
+        "lpd_server_pid_is_alive(" not in job_printable and
         "kill(" not in job_printable,
-        "both job and destination status checks must use the permission-aware PID probe")
+        "job and destination status must use generation-aware owner checks, with legacy PID probing isolated in the helper")
 server_active = body(source, "int Server_active(")
 require("lpd_server_pid_is_alive((pid_t)serverpid)" in server_active and
         "kill(" not in server_active,
