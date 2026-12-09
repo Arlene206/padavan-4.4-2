@@ -1,3 +1,11 @@
+## 2026-12-10 — Correct PPPoE-MWAN rollback contract branch ordering
+
+- The exact WAN route-status run `48349625688` on production source/test SHA `6a1227685be0675e34fcb5ab9bd3839c82b8d314` completed with a checker-only failure in `check_pppoe_mwan_status.py`. The PPPoE detector regression, full multi-WAN shell lifecycle regression, all preceding GNU89/ASan/UBSan checks and earlier workflow steps passed; the new assertion incorrectly placed the stop-failure log after the success `else`.
+- Corrected the source contract to require callback invalidation → PPPD stop → stop-failure log → success `else` → cleanup-only call → cleanup-failure log → original launch errno restoration. No production C change is part of this checker correction.
+- Resulting commit: `THIS COMMIT`; re-run the WAN route-status workflow on this exact SHA. Other Actions still in progress at correction time are not treated as PASS. The original source commit remains the production change under validation.
+
+---
+
 ## 2026-12-10 00:18 CST (UTC+8) — Clean partial PPPoE-MWAN interfaces after failed startup
 
 - Base main SHA: `e7a09ac6e49d887b35ea0ae2f2990da0297f066c`; resulting commit: `THIS COMMIT`.

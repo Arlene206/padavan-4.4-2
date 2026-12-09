@@ -349,7 +349,7 @@ cleanup_failure_log = cleanup_success_body.index(
 cleanup_log = launch_failure.index("failed to stop partial multi-WAN PPP sessions after launch failure")
 restore_errno = launch_failure.index("errno = saved_errno;")
 require(
-    invalidate < cleanup_gate < cleanup_call < cleanup_else < cleanup_log
+    invalidate < cleanup_gate < cleanup_call < cleanup_log < cleanup_else
     < launch_failure.index("errno = 0;", cleanup_else)
     < cleanup_eval < cleanup_interfaces < cleanup_failure_log < restore_errno
     and "launch_mode->multiwan_enabled" in launch_failure[cleanup_gate:cleanup_call],
