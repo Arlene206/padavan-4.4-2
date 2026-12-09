@@ -27,6 +27,7 @@
 #include "upnpglobalvars.h"
 #include "upnpevents.h"
 #include "portinuse.h"
+#include "miniupnpd_lease_time_policy.h"
 #if defined(USE_NETFILTER)
 #include "netfilter/iptcrdr.h"
 #endif
@@ -480,6 +481,45 @@ reload_from_lease_file()
  *          -3 permission check failed
  *          -4 already redirected (other mechanism)
  */
+static int
+miniupnpd_set_lease_expiry(unsigned int leaseduration, unsigned int *timestamp)
+{
+	time_t current_time;
+
+	if (timestamp == NULL) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (leaseduration == 0) {
+		*timestamp = 0;
+		return 0;
+	}
+	errno = 0;
+	current_time = time(NULL);
+	return miniupnpd_lease_expiry_from_time(
+		current_time, leaseduration, timestamp);
+}
+
+static int
+miniupnpd_get_lease_remaining(unsigned int timestamp,
+                              unsigned int *leaseduration)
+{
+	time_t current_time;
+
+	if (leaseduration == NULL) {
+		errno = EINVAL;
+		return -1;
+	}
+	if (timestamp == 0) {
+		*leaseduration = 0;
+		return 0;
+	}
+	errno = 0;
+	current_time = time(NULL);
+	return miniupnpd_lease_remaining_from_time(
+		current_time, timestamp, leaseduration);
+}
+
 int
 upnp_redirect(const char * rhost, unsigned short eport,
               const char * iaddr, unsigned short iport,
@@ -563,7 +603,10 @@ upnp_redirect(const char * rhost, unsigned short eport,
 		    (rhost && (strcmp(rhost, rhost_old) == 0)))) {
 			syslog(LOG_INFO, "updating existing port mapping %hu %s (rhost '%s') => %s:%hu",
 				eport, protocol, rhost_old, iaddr_old, iport_old);
-			timestamp = (leaseduration > 0) ? time(NULL) + leaseduration : 0;
+			if (miniupnpd_set_lease_expiry(leaseduration, &timestamp) != 0) {
+				syslog(LOG_ERR, "could not calculate UPnP lease expiry: %s", strerror(errno));
+				return -1;
+			}
 			if(iport != iport_old) {
 				r = update_portmapping(ext_if_name, eport, proto, iport, desc, timestamp);
 			} else {
@@ -606,7 +649,10 @@ upnp_redirect(const char * rhost, unsigned short eport,
 		return -4;
 #endif /* CHECK_PORTINUSE */
 	} else {
-		timestamp = (leaseduration > 0) ? time(NULL) + leaseduration : 0;
+		if (miniupnpd_set_lease_expiry(leaseduration, &timestamp) != 0) {
+			syslog(LOG_ERR, "could not calculate UPnP lease expiry: %s", strerror(errno));
+			return -1;
+		}
 		syslog(LOG_INFO, "redirecting port %hu to %s:%hu protocol %s for: %s",
 			eport, iaddr, iport, protocol, desc);
 		return upnp_redirect_internal(rhost, eport, iaddr, iport, proto,
@@ -691,11 +737,13 @@ upnp_get_redirection_infos(unsigned short eport, const char * protocol,
 	                      iaddr, iaddrlen, iport, desc, desclen,
 	                      rhost, rhostlen, &timestamp,
 	                      0, 0);
-	if(r == 0 &&
-	   timestamp > 0 &&
-	   timestamp > (unsigned int)(current_time = time(NULL))) {
-		*leaseduration = timestamp - current_time;
-	} else {
+	if (r == 0) {
+		if (miniupnpd_get_lease_remaining(timestamp, leaseduration) != 0) {
+			syslog(LOG_ERR, "could not calculate remaining UPnP lease: %s",
+			       strerror(errno));
+			return -1;
+		}
+	} else if (leaseduration != NULL) {
 		*leaseduration = 0;
 	}
 	return r;
@@ -726,10 +774,11 @@ upnp_get_redirection_infos_by_index(int index,
 		return -1;
 	else
 	{
-		current_time = time(NULL);
-		*leaseduration = (timestamp > (unsigned int)current_time)
-		                 ? (timestamp - current_time)
-		                 : 0;
+		if (miniupnpd_get_lease_remaining(timestamp, leaseduration) != 0) {
+			syslog(LOG_ERR, "could not calculate remaining UPnP lease: %s",
+			       strerror(errno));
+			return -1;
+		}
 		if(proto == IPPROTO_TCP)
 			memcpy(protocol, "TCP", 4);
 #ifdef IPPROTO_UDPLITE
@@ -840,7 +889,7 @@ get_upnp_rules_state_list(int max_rules_number_target)
 	}
 	errno = 0;
 	current_time = time(NULL);
-	if (current_time == (time_t)-1) {
+	if (!miniupnpd_lease_time_is_valid(current_time)) {
 		saved_errno = errno ? errno : EIO;
 		syslog(LOG_ERR, "could not read system time; skipping UPnP rule cleanup: %s",
 		       strerror(saved_errno));

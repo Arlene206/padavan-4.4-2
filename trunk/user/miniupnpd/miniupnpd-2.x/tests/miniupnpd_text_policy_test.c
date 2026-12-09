@@ -1,8 +1,11 @@
 #include <assert.h>
+#include <errno.h>
+#include <limits.h>
 #include <stdio.h>
 #include <string.h>
 
 #include "../miniupnpd_text_policy.h"
+#include "../miniupnpd_lease_time_policy.h"
 
 static void
 test_safe_ctype_for_network_and_file_bytes(void)
@@ -172,6 +175,67 @@ test_lease_numeric_fields_are_strict_and_bounded(void)
 		NULL, 1, UINT_MAX, &value) == -1 && value == UINT_MAX);
 }
 
+
+static void
+test_lease_expiry_time_policy(void)
+{
+	unsigned int expiry = 77U;
+	time_t now = (time_t)INT_MAX;
+	unsigned int available = UINT_MAX - (unsigned int)now;
+
+	assert(miniupnpd_lease_time_is_valid((time_t)0));
+	assert(miniupnpd_lease_time_is_valid((time_t)1));
+	assert(!miniupnpd_lease_time_is_valid((time_t)-1));
+	assert(miniupnpd_lease_expiry_from_time(now, 0U, &expiry) == 0);
+	assert(expiry == 0U);
+	assert(miniupnpd_lease_expiry_from_time(now, available, &expiry) == 0);
+	assert(expiry == UINT_MAX);
+	assert(miniupnpd_lease_expiry_from_time(now, available + 1U, &expiry) == -1);
+	assert(errno == ERANGE && expiry == UINT_MAX);
+
+	errno = 0;
+	assert(miniupnpd_lease_expiry_from_time((time_t)-1, 1U, &expiry) == -1);
+	assert(errno == EIO);
+	errno = EBUSY;
+	assert(miniupnpd_lease_expiry_from_time((time_t)-1, 1U, &expiry) == -1);
+	assert(errno == EBUSY);
+	errno = 0;
+	assert(miniupnpd_lease_expiry_from_time(now, 1U, NULL) == -1);
+	assert(errno == EINVAL);
+}
+
+static void
+test_lease_remaining_time_policy(void)
+{
+	unsigned int remaining = 77U;
+	time_t now = (time_t)INT_MAX;
+
+	assert(miniupnpd_lease_remaining_from_time((time_t)-1, 0U, &remaining) == 0);
+	assert(remaining == 0U);
+	assert(miniupnpd_lease_remaining_from_time(
+		now, (unsigned int)now + 100U, &remaining) == 0);
+	assert(remaining == 100U);
+	assert(miniupnpd_lease_remaining_from_time(
+		now, (unsigned int)now, &remaining) == 0);
+	assert(remaining == 0U);
+	assert(miniupnpd_lease_remaining_from_time(
+		now, (unsigned int)now - 1U, &remaining) == 0);
+	assert(remaining == 0U);
+
+	errno = 0;
+	assert(miniupnpd_lease_remaining_from_time(
+		(time_t)-1, 1U, &remaining) == -1);
+	assert(errno == EIO);
+	errno = EBUSY;
+	assert(miniupnpd_lease_remaining_from_time(
+		(time_t)-1, 1U, &remaining) == -1);
+	assert(errno == EBUSY);
+	errno = 0;
+	assert(miniupnpd_lease_remaining_from_time(now, 1U, NULL) == -1);
+	assert(errno == EINVAL);
+}
+
+
 int
 main(void)
 {
@@ -184,6 +248,8 @@ main(void)
 	test_bounded_lease_line_reader();
 	test_lease_numeric_fields_are_strict_and_bounded();
 	test_time_error_sentinel_is_rejected();
+	test_lease_expiry_time_policy();
+	test_lease_remaining_time_policy();
 	puts("PASS: MiniUPnP bounded text trimming and ctype input policy");
 	return 0;
 }

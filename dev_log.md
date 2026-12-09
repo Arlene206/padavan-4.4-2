@@ -1,3 +1,11 @@
+## 2026-12-09 — Check all UPnP lease timestamp calculations
+
+- Four remaining `time(NULL)` paths could silently change UPnP lease semantics: mapping creation/update added unsigned durations to a possibly failed or overflowing clock value, while two mapping-info APIs converted a failed clock read into duration zero (the UPnP permanent-lease sentinel). A shared policy now rejects `(time_t)-1`, detects values outside the 32-bit expiry domain and prevents addition overflow. Mapping changes fail before touching firewall state; query APIs return an error instead of claiming a finite lease is permanent.
+- Reused the same time sentinel predicate in expired-rule cleanup and added GNU89 ASan/UBSan boundary tests for finite/permanent leases, error sentinels, maximum expiry, overflow, NULL outputs and remaining-duration calculations. The dedicated workflow now watches the shared policy header.
+- Parent main: `dee750c6ff9a7853d0a9e51c108bda1313e7e264`. Exact-SHA Actions validation pending.
+
+---
+
 ## 2026-12-09 — Skip UPnP expiry cleanup when the wall clock is unavailable
 
 - `get_upnp_rules_state_list()` cast `time(NULL)` directly to unsigned comparisons. When the clock returned `(time_t)-1`, every finite mapping appeared expired and the cleanup loop deleted valid port mappings. The function now checks the clock result before enumerating rules, frees its staging allocation, preserves errno (or supplies EIO), and skips the entire cleanup pass.

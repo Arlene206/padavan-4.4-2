@@ -6,6 +6,7 @@ BASE = Path("trunk/user/miniupnpd/miniupnpd-2.x")
 SOAP = (BASE / "upnpsoap.c").read_text()
 REDIRECT = (BASE / "upnpredirect.c").read_text()
 POLICY = (BASE / "miniupnpd_text_policy.h").read_text()
+LEASE_TIME_POLICY = (BASE / "miniupnpd_lease_time_policy.h").read_text()
 TEST = (BASE / "tests/miniupnpd_text_policy_test.c").read_text()
 WORKFLOW = Path(".github/workflows/miniupnpd-text-input-policy.yml").read_text()
 
@@ -27,6 +28,25 @@ def function_body(source, marker):
 
 
 lease_loader = function_body(REDIRECT, "int\nreload_from_lease_file()")
+assert '#include "miniupnpd_lease_time_policy.h"' in REDIRECT
+expiry_wrapper = function_body(REDIRECT, "miniupnpd_set_lease_expiry(unsigned int leaseduration")
+remaining_wrapper = function_body(REDIRECT, "miniupnpd_get_lease_remaining(unsigned int timestamp")
+assert "miniupnpd_lease_expiry_from_time(" in expiry_wrapper
+assert "miniupnpd_lease_remaining_from_time(" in remaining_wrapper
+assert expiry_wrapper.index("errno = 0;") < expiry_wrapper.index("current_time = time(NULL);")
+assert remaining_wrapper.index("errno = 0;") < remaining_wrapper.index("current_time = time(NULL);")
+assert "miniupnpd_lease_time_is_valid" in LEASE_TIME_POLICY
+assert "now_value > (unsigned long long)UINT_MAX" in LEASE_TIME_POLICY
+redirect_create = function_body(REDIRECT, "upnp_redirect(const char * rhost")
+assert redirect_create.count("miniupnpd_set_lease_expiry(leaseduration, &timestamp)") == 2
+specific_info = function_body(REDIRECT, "upnp_get_redirection_infos(unsigned short eport")
+indexed_info = function_body(REDIRECT, "upnp_get_redirection_infos_by_index(int index")
+assert "miniupnpd_get_lease_remaining(timestamp, leaseduration)" in specific_info
+assert "miniupnpd_get_lease_remaining(timestamp, leaseduration)" in indexed_info
+rule_cleanup = function_body(REDIRECT, "get_upnp_rules_state_list(int max_rules_number_target)")
+assert "miniupnpd_lease_time_is_valid(current_time)" in rule_cleanup
+assert rule_cleanup.index("miniupnpd_lease_time_is_valid(current_time)") < rule_cleanup.index("while(get_redirect_rule_by_index(")
+
 rule_cleanup = function_body(REDIRECT, "get_upnp_rules_state_list(int max_rules_number_target)")
 assert "errno = 0;" in rule_cleanup
 assert "current_time = time(NULL);" in rule_cleanup
@@ -87,6 +107,10 @@ for marker in (
     "test_bounded_lease_line_reader",
     "test_lease_numeric_fields_are_strict_and_bounded",
     "test_time_error_sentinel_is_rejected",
+    "test_lease_expiry_time_policy",
+    "test_lease_remaining_time_policy",
+    "miniupnpd_lease_expiry_from_time",
+    "miniupnpd_lease_remaining_from_time",
     "miniupnpd_text_time_value_is_valid",
     "miniupnpd_text_parse_uint_field",
     "miniupnpd_text_parse_positive_uint_field",
@@ -116,6 +140,7 @@ for path in (
     "trunk/user/miniupnpd/miniupnpd-2.x/upnpsoap.c",
     "trunk/user/miniupnpd/miniupnpd-2.x/upnpredirect.c",
     "trunk/user/miniupnpd/miniupnpd-2.x/miniupnpd_text_policy.h",
+    "trunk/user/miniupnpd/miniupnpd-2.x/miniupnpd_lease_time_policy.h",
     "trunk/user/miniupnpd/miniupnpd-2.x/tests/miniupnpd_text_policy_test.c",
     "scripts/check_miniupnpd_text_policy.py",
     "dev_log.md",
