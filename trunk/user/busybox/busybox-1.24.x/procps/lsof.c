@@ -24,6 +24,7 @@
 //usage:       "Show all open files"
 
 #include "libbb.h"
+#include "lsof_fd_path_policy.h"
 
 /*
  * Examples of "standard" lsof output:
@@ -87,7 +88,10 @@ int lsof_main(int argc UNUSED_PARAM, char **argv UNUSED_PARAM)
 			if (entry->d_name[0] == '.')
 				continue;
 
-			safe_strncpy(name + baseofs, entry->d_name, 10);
+			if (!lsof_fd_path_append(name, sizeof(name), baseofs, entry->d_name)) {
+				scan_error = EIO;
+				break;
+			}
 			errno = 0;
 			fdlink = xmalloc_readlink(name);
 			if (fdlink) {

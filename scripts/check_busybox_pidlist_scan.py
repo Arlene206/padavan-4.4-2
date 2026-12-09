@@ -26,6 +26,8 @@ PROCPS_ARGV_RESET_POLICY = (BB / "include/procps_argv_reset_policy.h").read_text
 PROCPS_ARGV_RESET_TEST = (BB / "libbb/tests/procps_argv_reset_policy.c").read_text()
 PROCPS_IO_TEST = (BB / "libbb/tests/procps_io_policy.c").read_text()
 LSOF = (BB / "procps/lsof.c").read_text()
+LSOF_FD_POLICY = (BB / "include/lsof_fd_path_policy.h").read_text()
+LSOF_FD_TEST = (BB / "libbb/tests/lsof_fd_path_policy.c").read_text()
 PS = (BB / "procps/ps.c").read_text()
 PSTREE = (BB / "procps/pstree.c").read_text()
 TOP = (BB / "procps/top.c").read_text()
@@ -1438,4 +1440,22 @@ require("test_ifplugd_interface_argument_matches" in NAME_TEST and
         "procps_argv_option_value_matches" in NAME_TEST and
         "strchr(\"rtudmx\"" in argv_policy,
         "ifplugd interface parsing must retain regression coverage for BusyBox argv forms and getopt behavior")
+lsof_main = body(LSOF, "int lsof_main(int argc UNUSED_PARAM, char **argv UNUSED_PARAM)")
+lsof_fd_append = lsof_main.index("lsof_fd_path_append(name, sizeof(name), baseofs, entry->d_name)")
+lsof_fd_readlink = lsof_main.index("fdlink = xmalloc_readlink(name)")
+require('#include "lsof_fd_path_policy.h"' in LSOF and
+        "safe_strncpy(name + baseofs, entry->d_name, 10)" not in LSOF and
+        lsof_fd_append < lsof_fd_readlink and
+        "scan_error = EIO;" in lsof_main and
+        "if (entry->d_name[0] == '.')" in lsof_main,
+        "lsof must validate and copy the complete numeric descriptor name before reading its procfs symlink")
+require("fd_name[length] < '0' || fd_name[length] > '9'" in LSOF_FD_POLICY and
+        "INT_MAX" in LSOF_FD_POLICY and
+        "length >= path_size - baseofs" in LSOF_FD_POLICY and
+        "memcpy(path + baseofs, fd_name, length + 1)" in LSOF_FD_POLICY and
+        "test_nine_and_ten_digit_descriptors_are_not_truncated" in LSOF_FD_TEST and
+        "test_fd_names_outside_int_range_are_rejected" in LSOF_FD_TEST and
+        "test_path_capacity_is_checked_before_copy" in LSOF_FD_TEST,
+        "lsof descriptor path policy must reject malformed/overflowing names and prove full-width bounded copying")
+
 print("BusyBox procps, fuser and ifplugd fail-closed process contract: PASS")
