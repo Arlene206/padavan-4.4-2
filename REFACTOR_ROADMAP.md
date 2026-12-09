@@ -1,3 +1,10 @@
+## 2026-12-10 — Connect runsvdir spawn suppression to local signal state
+
+- When replacing runsvdir's shared bb_got_signal slot, update the earlier runsv() pre-vfork guard as well as the event-loop dispatcher. It now checks the same local volatile sig_atomic_t pending bitset, so a shutdown signal prevents further runsv spawns before the main loop dispatches it.
+- The same atomic follow-up makes the pending-signal regression compile and execute through CI using a single-line GNU89/ASan/UBSan command. Exact-head Actions remain pending.
+
+---
+
 ## 2026-12-10 — Preserve runsvdir control signals across event-loop handoff
 
 - The previous bb_got_signal snapshot/read then clear was not protected against the control-signal handlers. A second signal could be recorded after the read and erased by the clear. The slot was a non-volatile smallint, and different handlers could nest.

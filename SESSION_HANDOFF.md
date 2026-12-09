@@ -5,23 +5,20 @@ Updated: 2026-12-09 (America/New_York)
 ## Current repository state
 
 - Repository: https://github.com/Arlene206/padavan-4.4-2
-- Development branch: main; runsvdir source fix is 8ddef1dc825f2df79648bfd7d13cdb59b25d568f; current child adds the missing CI compile/run step and relative include correction. Fetch live main for its exact SHA.
+- Development branch: main; runsvdir signal source and CI integration are based on 515fde652b827536a34206ea48813f293c0d106e; current child connects the service-spawn guard to the new local pending flags and removes shell continuation ambiguity. Fetch live main and exact-head Actions next.
 - Frozen archival branch: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. It is immutable: never modify, move, delete, merge or use for development.
 - Closed legacy PR #1 (AliDDNS CA bootstrap/HMAC) was audited file by file; current main already contains its meaningful source, tests and workflow, with subsequent hardening. No port or merge is required.
 - Startup recovery (protocol, handoff, live main, roadmap, log index, recent log entries, branch inventory and legacy PR inventory) was performed once this session. Do not repeat broad audits without material repository changes.
 
 ## Active task
 
-BusyBox runsvdir control-signal handoff repair:
-- Source commit 8ddef1dc825f2df79648bfd7d13cdb59b25d568f replaces the unprotected bb_got_signal read/clear with a local volatile sig_atomic_t bitset, handler masks for all control signals, and masked event-loop take/clear. Distinct captured HUP/TERM/USR1/USR2/INT events are dispatched individually.
-- This follow-up corrects the regression integration: the first runsvdir workflow revision path-triggered the new pending-signal C test but did not compile/run it. The workflow now has a separate GNU89/Werror/ASan/UBSan compile and execution step. The test include now uses the relative ../../include path convention.
-- Changed files in this follow-up: libbb/tests/runsvdir_signal_policy.c, .github/workflows/busybox-runsvdir-sigchld.yml, scripts/check_busybox_runsvdir_sigchld.py, dev_log.md and SESSION_HANDOFF.md. The complete follow-up tree is committed as the direct child of 8ddef1dc825f2df79648bfd7d13cdb59b25d568f; fetch main for the exact SHA.
-- Exact repository-layout GNU89/ASan/UBSan test must pass locally and on its exact-head Action. Full BusyBox/MIPS build, XY-C1 Build/TRX/artifact and physical-router L4 remain unverified.
+BusyBox runsvdir pending control-signal repair:
+- Source commit 8ddef1dc825f2df79648bfd7d13cdb59b25d568f introduced local volatile sig_atomic_t bits and masked handler/event-loop snapshots. Follow-up 515fde652b827536a34206ea48813f293c0d106e corrected the test include and added CI compile/run steps.
+- Final source review found runsv() still checked the old bb_got_signal global before vfork. This follow-up moves the local pending bitset declaration ahead of runsv() and makes that early-spawn guard check the same pending flags, preventing service respawns during control-signal handoff.
+- Workflow compile command is now a single shell line; source checker asserts the spawn guard and removal of the old global. Files: runit/runsvdir.c, .github/workflows/busybox-runsvdir-sigchld.yml, scripts/check_busybox_runsvdir_sigchld.py, dev_log.md, SESSION_HANDOFF.md and REFACTOR_ROADMAP.md.
+- Exact repository-layout GNU89/Werror/ASan/UBSan regression passed locally. New source commit Actions are pending until fetched; full BusyBox/MIPS build, XY-C1 Build/TRX and physical-router L4 remain unverified.
 
-Previously resolved:
-- Inetd checker correction is on 8ddef1dc825f2df79648bfd7d13cdb59b25d568f's ancestor; the exact-head BusyBox inetd workflow #48400367278 passed.
-- Telnetd deferred SIGCHLD source commit 040b82b0838cac6a10d1844d09a202310a150186 had focused test #48400109677 and process inventory/lifecycle, USB, NVRAM, HTTPD, docs and workflow-size checks pass; XY-C1 #48400109500 was in progress and no L3 claim is made.
-- Backup remains immutable at 72f4f157a084f8184b9597ca5bf334b8080e5807.
+Prior exact-head inetd workflow #48400367278 passed on ancestor; telnetd focused #48400109677 and process-inventory/USB/NVRAM/HTTPD/docs checks passed on exact telnetd SHA; XY-C1 #48400109500 was still pending/in progress. Backup remains immutable at 72f4f157a084f8184b9597ca5bf334b8080e5807.
 
 ## Completed source changes
 
@@ -93,10 +90,10 @@ Previously resolved:
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and the frozen backup; confirm the backup is still 72f4f157a084f8184b9597ca5bf334b8080e5807.
-2. Fetch push Actions for the new main SHA. Specifically verify BusyBox runsvdir SIGCHLD/control-signal regression compiles and executes both C policy tests and passes the source checker. Inspect the first failing step if red.
-3. Once green, continue with a distinct source-backed service/event-loop issue from the roadmap; do not repeat runsvdir, inetd, telnetd, ntpd, PoPToP, timeout/transformer, iproute2 or rp-l2tp work.
-4. Continue atomic complete-tree commits with non-force expected-SHA updates to main only. Never modify the frozen backup.
+1. Fetch live main and backup; verify backup remains 72f4f157a084f8184b9597ca5bf334b8080e5807.
+2. Fetch push Actions for the new main SHA. Verify the runsvdir workflow compiles/runs both policy binaries, passes its source checker, and that the process-lifecycle inventory also passes. Inspect the earliest failing step if red.
+3. Once exact-head checks are green, continue with a distinct built-code caller-backed issue from the roadmap; do not repeat runsvdir, inetd, telnetd, ntpd, PoPToP, timeout/transformer, iproute2 or rp-l2tp.
+4. Use one complete tree/commit per logical source/test/workflow slice and non-force expected-SHA updates to main only. Never touch the backup branch.
 
 ## Mandatory handoff checkpoint
 

@@ -41,6 +41,8 @@ ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include "runsvdir_sigchld_policy.h"
 #include "runsvdir_signal_policy.h"
 
+static runsvdir_signal_flags runsvdir_pending_signals;
+
 #define MAXSERVICES 1000
 
 /* Should be not needed - all dirs are on same FS, right? */
@@ -102,7 +104,7 @@ static NOINLINE pid_t runsv(const char *name)
 	pid_t pid;
 
 	/* If we got signaled, stop spawning children at once! */
-	if (bb_got_signal)
+	if (runsvdir_pending_signals)
 		return 0;
 
 	pid = vfork();
@@ -213,7 +215,6 @@ static NOINLINE int do_rescan(void)
 	return need_rescan;
 }
 
-static runsvdir_signal_flags runsvdir_pending_signals;
 static void runsvdir_record_control_signal(int signo)
 {
 	int saved_errno = errno;

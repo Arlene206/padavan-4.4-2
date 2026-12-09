@@ -1,3 +1,11 @@
+## 2026-12-10 — Keep runsvdir service respawn guard wired to pending control signals
+
+- Parent SHA: 515fde652b827536a34206ea48813f293c0d106e. Final source review found one remaining consumer of the former shared bb_got_signal slot in runsv(): its early guard stopped starting services after a control signal. After moving handlers to the new local sig_atomic_t bitset, that read would stay zero and could allow additional runsv children to launch during shutdown. Moved the pending bitset declaration ahead of runsv() and updated the guard to consult it.
+- Corrected the new workflow compile command to a single shell line (no escaped-line ambiguity) while retaining the new pending-signal GNU89/Werror/ASan/UBSan compile and execution steps.
+- Source checker now asserts that the respawn guard uses the local pending flag and that the old bb_got_signal slot is absent from runsvdir.c. Local pending-signal policy regression had passed using the repository-style relative include layout. Exact-head Actions for this follow-up remain pending until fetched.
+
+---
+
 ## 2026-12-10 — Run the new runsvdir pending-signal regression in CI
 
 - Parent SHA: 8ddef1dc825f2df79648bfd7d13cdb59b25d568f. Review of the exact workflow showed its existing job still compiled and ran only the older SIGCHLD wait-policy test; the new signal-policy test was path-triggered but not executed. Added a separate GNU89/Werror/ASan/UBSan compile and run step for the pending-signal policy.

@@ -60,6 +60,8 @@ require("action.sa_mask = *handled_signals;" in SOURCE and
 require("runsvdir_take_pending_signals_with(" in SOURCE and
         "while (received_signals != 0)" in SOURCE,
         "the main loop must atomically take and individually dispatch events")
+require("if (runsvdir_pending_signals)" in SOURCE and "if (bb_got_signal)" not in SOURCE,
+        "service respawn must observe the applet-local pending control flags")
 require("sig = bb_got_signal" not in SOURCE and "bb_got_signal = 0" not in SOURCE,
         "runsvdir must not read and clear the unprotected global signal slot")
 for path in (
