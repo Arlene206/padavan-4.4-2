@@ -702,3 +702,30 @@
 
 ---
 
+
+## 2026-12-09 — Defer BusyBox inetd SIGCHLD work to its event loop
+
+- `reap_child()` was installed directly as a SIGCHLD handler but traversed and modified the service table, updated fd sets, logged via BusyBox diagnostics, and called the wait helper. These operations are not async-signal-safe and can race with service configuration changes.
+- The handler now only records a coalesced `volatile sig_atomic_t` flag. The main loop takes it with managed signals blocked and runs the reaper in normal process context.
+- The reaper uses nonblocking waitpid, retries EINTR, drains all exited children, stops on zero/ECHILD and propagates unexpected errors. Added standalone injected-wait tests and source-contract workflow.
+- Source commit `bbbe4fc5dadde5252250873a90d1fb4dd8124345`; exact-head result: XY-C1 Firmware Validation #48397974805: in_progress; GitHub Actions Workflow File Size Guard #48397975009: success; HTTPD Authentication and Security Regression #48397974649: success; AI handoff documentation contract #48397974995: success; BusyBox inetd deferred SIGCHLD regression #48397975151: success; Process lifecycle inventory - bbbe4fc5dadde5252250873a90d1fb4dd8124345 #48397974975: success; USB storage hotplug stability regression #48397974847: cancelled; NVRAM transaction boundary audit #48397974932: cancelled; Process inventory and lifecycle fail-closed regression #48397974857: success.
+
+---
+
+## 2026-12-09 — Defer all BusyBox inetd signal work to normal context
+
+- SIGHUP previously performed configuration reload work in signal context; SIGALRM retried network setup directly; SIGTERM/SIGINT called full cleanup directly. These handlers may allocate, manipulate sockets/service state, log, or close resources and therefore must not run in asynchronous signal context.
+- All managed handlers now only set `sig_atomic_t` flags (and capture the shutdown signal). The event loop blocks SIGCHLD, SIGHUP, SIGALRM, SIGTERM and SIGINT while snapshotting/clearing pending flags, restores the prior mask, then performs shutdown/reload/network retry/reaping on its normal path.
+- Extended independent-flag tests and source contract to reject unsafe calls from all signal handlers.
+- Source commit `see current main history`; exact-head result: no exact-head push run returned at checkpoint.
+
+---
+
+## 2026-12-09 — Harden PoPToP child waits
+
+- The manager SIGCHLD reaper now retries EINTR and reports unexpected wait errors; the control process waits for its exact PPP child rather than ignoring a one-shot waitpid return.
+- Added shared injected wait policy, five regression cases, production source contract and GNU89 Werror ASan/UBSan runner/workflow integration.
+- Source commit `79172f21959d722d41a609500cb67c1fbbc258e0`; checker follow-ups `6be45a5489b3ae72017fef7184eae85ded9ef908` and `2c09c30d50d61ec72a63aba128a548da94e17964`. Exact source/checker workflow results: AI handoff documentation contract #48396173025: success; HTTPD Authentication and Security Regression #48396173115: success; PoPToP control signal descriptor regression #48396173219: success; Process lifecycle inventory - 79172f21959d722d41a609500cb67c1fbbc258e0 #48396173060: success; PoPToP PID-file startup stability #48396173050: success; GitHub Actions Workflow File Size Guard #48396173061: success; NVRAM transaction boundary audit #48396173027: success; XY-C1 Firmware Validation #48396173037: success; XY-C1 Firmware Validation #48397121473: success; PoPToP control signal descriptor regression #48397121722: success; HTTPD Authentication and Security Regression #48397121818: success.
+
+---
+
