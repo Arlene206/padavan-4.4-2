@@ -437,17 +437,25 @@ candidate_append = 'frp_service_candidates="${frp_service_candidates}${frp_servi
 post_scan = "for frp_scan_candidate in $frp_service_candidates; do"
 recheck_identity = 'frp_process_matches "$frp_scan_pid" "$frp_scan_service" "$frp_scan_start"'
 vanished_only = '[ -d "$FRP_PROC_ROOT/$frp_scan_pid" ] || continue'
-verified_output = "for frp_scan_candidate in $frp_scan_verified_pids; do"
+verified_candidates = "for frp_scan_candidate in $frp_scan_verified_pids; do"
+generation_recheck = 'pl_process_start_time "$frp_scan_pid" "$frp_scan_service"'
+generation_match = '[ "$frp_scan_current_start" = "$frp_scan_start" ] || return 2'
+verified_output = "for frp_scan_candidate in $frp_scan_final_pids; do"
 snapshot_print = 'printf \'%s %s\\n\' "$frp_scan_pid" "$frp_match_start_time"'
 require(candidate_append in service_pids and post_scan in service_pids and
         recheck_identity in service_pids and vanished_only in service_pids and
+        verified_candidates in service_pids and
+        ' . "$FRP_PROCESS_LIFECYCLE_LIB" || return 2' in service_pids and
+        generation_recheck in service_pids and generation_match in service_pids and
         verified_output in service_pids and snapshot_print in service_pids and
         service_pids.index(candidate_append) < service_pids.index(post_scan) <
         service_pids.index(recheck_identity) < service_pids.index(vanished_only) <
-        service_pids.index(verified_output) < service_pids.index(snapshot_print) and
+        service_pids.index(verified_candidates) < service_pids.index(generation_recheck) <
+        service_pids.index(generation_match) < service_pids.index(verified_output) <
+        service_pids.index(snapshot_print) and
         'frp_process_matches "$frp_signal_pid" "$frp_signal_service" "$frp_signal_start"' in signal_body and
         "while IFS=' ' read -r frp_signal_pid frp_signal_start" in signal_body,
-        "FRP snapshots must revalidate all PID/start-time pairs before emitting any records")
+        "FRP snapshots must finish with a cheap PID-generation sweep before emitting records")
 
 recheck_status = service_pids.index("frp_scan_status=$?", service_pids.index(recheck_identity))
 tri_state_case = service_pids.index('case "$frp_scan_status" in', recheck_status)
@@ -589,7 +597,7 @@ for marker in ("FRPC survived stop", "FRPS survived stop",
                "FRP identical-command PID reuse is rejected before signalling: PASS",
                "FRP_MATCH_REUSE_CALL=3",
                "FRP process metadata remains bound to one PID generation: PASS",
-               "FRP full procfs scan revalidates original PID generations: PASS",
+               "FRP full procfs scan final generation sweep rejects late PID reuse: PASS",
                "FRP missing process-generation metadata remains UNKNOWN: PASS",
                "trailing empty argv was accepted as an exact FRPC command",
                "trailing empty argv was not rejected as a definite argv mismatch",

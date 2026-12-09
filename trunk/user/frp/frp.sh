@@ -341,9 +341,41 @@ frp_service_pids()
 		fi
 	done
 
-	# Emit only after all original generations were revalidated. Callers never
-	# receive a successful prefix if a later candidate invalidates the scan.
+	# A later candidate's executable/argv checks can recycle a PID that
+	# passed the second pass earlier. Finish with a cheap, generation-only sweep
+	# after every expensive identity check so no stale earlier PID is emitted.
+	PL_PROC_ROOT="$FRP_PROC_ROOT"
+	export PL_PROC_ROOT
+	. "$FRP_PROCESS_LIFECYCLE_LIB" || return 2
+	frp_scan_final_pids=
 	for frp_scan_candidate in $frp_scan_verified_pids; do
+		case "$frp_scan_candidate" in
+			*:* )
+				frp_scan_pid=${frp_scan_candidate%%:*}
+				frp_scan_start=${frp_scan_candidate#*:}
+				;;
+			*) return 2 ;;
+		esac
+		case "$frp_scan_pid" in ''|0|1|*[!0-9]*) return 2 ;; esac
+		case "$frp_scan_start" in ''|*[!0-9]*) return 2 ;; esac
+		if frp_scan_current_start=$(pl_process_start_time "$frp_scan_pid" "$frp_scan_service"); then
+			[ "$frp_scan_current_start" = "$frp_scan_start" ] || return 2
+			frp_scan_final_pids="${frp_scan_final_pids}${frp_scan_final_pids:+ }$frp_scan_pid:$frp_scan_start"
+		else
+			frp_scan_status=$?
+			case "$frp_scan_status" in
+				1)
+					# Only a genuinely vanished proc entry is a harmless absence.
+					[ -d "$FRP_PROC_ROOT/$frp_scan_pid" ] && return 2
+					;;
+				*) return 2 ;;
+			esac
+		fi
+	done
+
+	# Emit only after the final generation sweep has covered every candidate.
+	# Callers never receive a successful prefix from an incomplete inventory.
+	for frp_scan_candidate in $frp_scan_final_pids; do
 		case "$frp_scan_candidate" in
 			*:* )
 				frp_scan_pid=${frp_scan_candidate%%:*}

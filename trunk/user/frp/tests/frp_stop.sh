@@ -363,7 +363,7 @@ FRP_SCAN_REUSE_ON_EXEC=0
 [ "$frp_scan_state" -eq 2 ] || fail "full procfs scan accepted a recycled earlier PID (status=$frp_scan_state)"
 [ -z "$frp_scan_snapshot" ] || fail "UNKNOWN inventory emitted a partial PID snapshot: $frp_scan_snapshot"
 grep -E ' 200$' "$FRP_PROC_ROOT/123/stat" >/dev/null || fail "replacement PID start_time was not written"
-echo "FRP full procfs scan revalidates original PID generations: PASS"
+echo "FRP full procfs scan final generation sweep rejects late PID reuse: PASS"
 
 # A process surviving both TERM and KILL must make stop return failure.
 setup_crontab
