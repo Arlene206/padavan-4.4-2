@@ -1,3 +1,11 @@
+## 2026-12-09 — Align HTTPD's firewall boot guard with atomic NVRAM reads
+
+- The first HTTPD checker refresh on `649577d8c345a3aa2a8db13ad5d2aec12fe5ade3` correctly found the new IPv4 filter builder/wrapper split, but then reached a second stale block that still expected two independent `rc_read_firewall_boot_enabled()` calls and the old no-argument NAT/filter restore APIs.
+- Replaced those assertions with checks for the single `rc_read_firewall_boot_enabled_snapshot()` invocation, both transaction callback families, the paired `fw_enable_x` / `wan_nat_x` fields, shared status propagation, and snapshot-aware IPv4 table builders. The pre-existing unreadable-enable-state policy regression remains required.
+- Run #48245322636 therefore failed in the stale integration assertions after all preceding HTTPD steps passed; this correction is workflow/test-only. Exact rerun and current XY-C1 Build/TRX/artifact status remain pending.
+
+---
+
 ## 2026-12-09 — Refresh stale CI source contracts after helper refactors
 
 - On exact main SHA `7c269174d0c0334f685eea8b6cdf0f72ebd42068`, Detect-internet Signal Lifecycle Regression #48244523959 and HTTPD Authentication/Security Regression #48244524401 each failed in a static source-contract assertion; all preceding steps in their respective jobs passed.
