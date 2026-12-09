@@ -5,12 +5,22 @@ Updated: 2026-12-09 (America/New_York)
 ## Current repository state
 
 - Repository: https://github.com/Arlene206/padavan-4.4-2
-- Latest validated source checkpoint: `67c5d9d83277ab41faf430a01388564605ef7872` (main). A documentation-only checkpoint may follow this code SHA.
+- Latest committed source checkpoint: `c127e8876c31014f0b5c803b0038f1b3834ca2db` (main). This is host-tested source, not a claim of firmware/TRX or hardware validation.
 - Frozen archival branch: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. It remains immutable; never modify, move, delete, merge or use it for development.
 - Startup protocol and handoff recovery were performed once in this session. Do not repeat broad startup audits or re-check already completed source changes without a material code change.
 - Keep all work on main using complete blobs + one Git tree + one commit, then a non-forced expected-SHA ref update. Never force-push.
 
-## Active development checkpoint
+## Active task
+
+- Current main: `c127e8876c31014f0b5c803b0038f1b3834ca2db`. Frozen backup remains `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not touch it.
+- Source fix `430da1b07626e01b7e1e6d1d4377dbddfb34d8f3` adds strict validation for the three checked guest-AP schedule values before clock evaluation. Enabled guest startup now rejects missing, empty or malformed date/weekday/weekend windows, while the legacy `wireless_guest_schedule_time_allowed()` fallback remains permissive for compatibility.
+- Follow-up `c127e8876c31014f0b5c803b0038f1b3834ca2db` clarifies the helper comment so existing source-contract locators find the real function definition rather than a comment reference. No behavior changed in that follow-up.
+- Exact c127 checks: Wireless radio state #48418031651 PASS; iNIC signal lifecycle #48418031587 PASS; AP/router checked-consumer #48418031720 PASS; process inventory #48418031791 PASS; HTTPD security #48418031786 PASS. NVRAM audit #48418031648 and XY-C1 firmware validation #48418031619 were still running at the last poll.
+- The first iNIC run on parent `430da1b...` failed only because a comment contained the token used by a whitespace-sensitive function locator; this is corrected and the exact c127 iNIC run passed. The old telnetd checker failure on `f5bda19...` was corrected in `642406278ec2822b1666e2b7213211088c27d3d6`; exact BusyBox telnetd run #48417430512 PASS.
+- Guest schedule C tests compiled and passed under the iNIC and wireless GNU89/Werror/ASan/UBSan workflows. No local full-repository build was run, and no physical XY-C1 router result is claimed.
+- Next source task: inspect the checked URL/MAC/lightweight-filter schedule reader and caller path in `firewall_ex.c`, focusing on missing/empty/malformed enabled schedule semantics. Only patch if a concrete production bypass is proven by the caller and its tests.
+
+## Prior source milestones
 
 This session completed four source-level hardening slices and their test/CI follow-ups:
 
@@ -21,10 +31,9 @@ This session completed four source-level hardening slices and their test/CI foll
 
 The development work above is host-side source/test validation. Do not claim a target firmware/TRX artifact or physical-router validation unless a later exact-SHA workflow and device run prove it.
 
-## Immediate next task
+## Superseded immediate next task
 
-- First retrieve final exact-SHA results for NVRAM transaction audit #48416084280 and XY-C1 Firmware Validation #48416085036 on `67c5d9d83277ab41faf430a01388564605ef7872`. Both were still `in_progress` at the last check; inspect logs if either fails.
-- Then continue source review from the current UDPXY area, beginning with the remaining signal-set construction and `sigaction.sa_mask` setup in `trunk/user/udpxy/src/udpxy.c`. Make another source change only if a concrete unsafe or unchecked failure path is confirmed.
+- The earlier UDPXY signal-set review is complete: its exact focused workflow #48416084378 and select-descriptor regression #48416084340 passed on the UDPXY source checkpoint.
 - Do not repeat the completed rp-l2tp, inetd, PPPD or UDPXY server-loop signal-mask work.
 
 ## Completed source changes
@@ -90,27 +99,25 @@ The development work above is host-side source/test validation. Do not claim a t
 
 ## Verification boundary
 
-- Source checkpoint `67c5d9d83277ab41faf430a01388564605ef7872`:
-  - UDPXY signal-handler async-safety workflow #48416084378: PASS; all steps including client fork result, EINTR child reaper, new server-loop signal-mask compile/run, and source checker passed.
-  - UDPXY select descriptor-boundary workflow #48416084340: PASS.
-  - GitHub Actions workflow-size guard #48416084410: PASS.
-  - AI handoff documentation contract #48416084591: PASS.
-  - Process lifecycle inventory #48416084477: PASS.
-  - HTTPD Authentication and Security Regression #48416084469: PASS.
-  - NVRAM transaction boundary audit #48416084280: still in progress at last poll.
-  - XY-C1 Firmware Validation #48416085036: still in progress at last poll.
-- PPPD exact focused workflow #48414971778 passed on source/checker SHA `9280cd09e4d0d2bcfc21fbe09c320700decf3367`.
-- BusyBox inetd focused regression #48413406743 passed on `863c466dbf975de3e337d2c4a9a74d782f2c4a3d`, after adding the missing test include.
-- rp-l2tp async signal snapshot focused regression #48412595308 passed on `25d614b0b8dfa7369e9e58683a5699fc305830a4`.
-- The source-only hardening commits were not validated on XY-C1 hardware in this session. Treat any host-side CI PASS as host validation only; no firmware build/TRX or physical-router L4 PASS is claimed unless the exact run produced that evidence.
-- Intermediate FAILs were corrected and superseded: inetd test missing `<string.h>`; PPPD checker expectations for signal-set initialization/toggle ordering; PPPD checker’s undeclared regex dependency. Preserve these as historical failures, not as current outstanding defects.
+- Current exact main source/checkpoint: `c127e8876c31014f0b5c803b0038f1b3834ca2db`.
+  - Wireless radio state regression #48418031651: PASS.
+  - iNIC signal lifecycle regression #48418031587: PASS.
+  - AP/router checked-consumer regression #48418031720: PASS.
+  - Process inventory - c127e887... #48418031791: PASS.
+  - HTTPD Authentication and Security Regression #48418031786: PASS.
+  - NVRAM transaction boundary audit #48418031648: IN_PROGRESS at the last poll.
+  - XY-C1 Firmware Validation #48418031619: IN_PROGRESS at the last poll.
+- On parent `430da1b07626e01b7e1e6d1d4377dbddfb34d8f3`, the guest schedule workflow #48417676820 passed. Its iNIC workflow #48417676489 failed only in the source checker because a preceding comment contained the function-name token; comment-only follow-up `c127e887...` removed that ambiguity, and the exact c127 iNIC run passed.
+- BusyBox telnetd's first source-checker failure on `f5bda19...` was a stale assertion for the old direct `sigprocmask` call. Follow-up `642406278ec2822b1666e2b7213211088c27d3d6` updated the assertion; exact run #48417430512 PASS.
+- Previous completed signal milestones remain validated: UDPXY signal-mask workflow #48416084378 PASS; select descriptor regression #48416084340 PASS; PPPD #48414971778 PASS; inetd #48413406743 PASS; rp-l2tp #48412595308 PASS.
+- CI host regressions do not establish target firmware/TRX or hardware status. The current c127 XY-C1 workflow is still running; do not claim L3 until Build, TRX verification and artifact upload all pass on a production-source SHA. Physical router L4 remains NOT VERIFIED.
 
 ## Exact first action for the next GPT
 
-1. Fetch live main and confirm the latest validated source checkpoint `67c5d9d83277ab41faf430a01388564605ef7872` is still its source ancestor; confirm frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807`. Do not touch the backup.
-2. Fetch final statuses for NVRAM run #48416084280 and XY-C1 run #48416085036, both triggered on `67c5d9d83277ab41faf430a01388564605ef7872`. Inspect exact job logs on failure; do not transfer statuses from a parent SHA.
-3. Continue the next independent source-level task: inspect remaining UDPXY signal-set/action-mask construction in `trunk/user/udpxy/src/udpxy.c`; only implement a patch if a concrete failure path is confirmed.
-4. Keep one logical code slice per atomic commit using a complete tree and expected-SHA, non-forced update. Continue running the exact-SHA Actions checks; PENDING means proceed with an independent task.
+1. Fetch live `main` and confirm its current SHA; confirm the frozen backup remains `72f4f157a084f8184b9597ca5bf334b8080e5807` without modifying it.
+2. Retrieve the final exact-SHA status for NVRAM audit #48418031648 and XY-C1 #48418031619 on `c127e8876c31014f0b5c803b0038f1b3834ca2db`. Inspect logs only for a real failure; do not confuse cancelled or pending jobs with test failures.
+3. Continue the narrow firewall schedule review specified under `## Active task`: inspect `firewall_read_mac_filter_schedule()`, its checked value reader and the enabled rule-builder caller. Preserve established missing-key defaults; reject malformed present values only where the caller currently treats them as active policy.
+4. Use one complete tree/commit per logical source fix, then a non-forced `expected_sha` update. Run the focused GNU89/Werror/ASan/UBSan regression and the exact-SHA Actions checks. Pending CI is not a reason to stop independent work.
 
 ## Mandatory handoff checkpoint
 

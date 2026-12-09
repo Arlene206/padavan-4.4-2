@@ -1,3 +1,13 @@
+## 2026-12-09 — Fail closed on incomplete enabled guest-AP schedules
+
+- Source commit `430da1b07626e01b7e1e6d1d4377dbddfb34d8f3` adds `wireless_guest_schedule_config_status()` and calls it from the checked guest schedule resolver before reading the clock. With the guest flag enabled, missing/empty or malformed date, weekday time or weekend time now returns `EINVAL` instead of falling through to the legacy unrestricted result. The legacy helper remains unchanged and its permissive behavior is explicitly asserted by the new regression.
+- `trunk/user/rc/src/tests/wireless_guest_schedule_policy.c` now covers complete valid schedules, each missing value, an empty weekday window, invalid day selectors, and out-of-range hour/minute values. The wireless and iNIC workflows compile and execute this test with GNU89, `-Wall -Wextra -Werror`, ASan and UBSan.
+- Parent exact wireless run #48417676820 PASS. Follow-up comment-only commit `c127e8876c31014f0b5c803b0038f1b3834ca2db` avoids a stale source-checker function locator matching a comment; exact c127 wireless #48418031651 and iNIC #48418031587 PASS. On c127, AP/router #48418031720, Process inventory #48418031791 and HTTPD #48418031786 also PASS; NVRAM #48418031648 and XY-C1 #48418031619 were still running at checkpoint.
+- The parent iNIC source-checker failure #48417676489 was caused by the comment/function-locator collision and is superseded by the exact c127 PASS. BusyBox telnetd's stale assertion was corrected in `642406278ec2822b1666e2b7213211088c27d3d6`; exact focused run #48417430512 PASS.
+- No full local repository build, production firmware/TRX, or physical-router L4 validation is claimed.
+
+---
+
 ## 2026-12-09 — Harden asynchronous signal snapshots and signal-mask failures
 
 - **rp-l2tp** — `25d614b0b8dfa7369e9e58683a5699fc305830a4` fixes the `DoPipe()` read/clear race by blocking the corresponding signal across the snapshot, requeues/wakes on mask-restore failure, and rejects out-of-range signal indices. Exact focused run #48412595308 PASS.
