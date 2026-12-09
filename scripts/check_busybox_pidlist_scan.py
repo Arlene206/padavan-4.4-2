@@ -1486,15 +1486,17 @@ exec_matcher = body(
     "static int pid_is_exec(pid_t pid)"
 )
 first_exe_read = exec_matcher.index("exelink = xmalloc_readlink(buf)")
-verified_exe_read = exec_matcher.index("verified_exelink = xmalloc_readlink(buf)", first_exe_read)
-stable_policy = exec_matcher.index("start_stop_daemon_exec_path_snapshot_result(", verified_exe_read)
-stable_error = exec_matcher.index("if (stable_match < 0)", stable_policy)
-stable_positive = exec_matcher.index("if (stable_match == 1)", stable_error)
-cmdline_fallback = exec_matcher.index('strcpy(procname, "cmdline")', stable_positive)
+verified_exe_read = exec_matcher.index(
+    "verified_exelink = xmalloc_readlink(buf)", first_exe_read + 1)
+stable_policy = exec_matcher.index(
+    "start_stop_daemon_exec_path_snapshot_result(", verified_exe_read)
+stable_positive = exec_matcher.index("if (stable_match == 1)", stable_policy)
+cmdline_fallback = exec_matcher.index('strcpy(procname, "cmdline")')
 require('#include "start_stop_daemon_exec_policy.h"' in START_STOP_DAEMON and
-        first_exe_read < verified_exe_read < stable_policy < stable_error < stable_positive < cmdline_fallback and
-        "if (match)" not in exec_matcher[:stable_policy],
-        "start-stop-daemon -x must double-read matching and nonmatching /proc/PID/exe snapshots")
+        first_exe_read < verified_exe_read < stable_policy < stable_positive <
+        cmdline_fallback and "if (match)" not in exec_matcher[:verified_exe_read] and
+        "if (stable_match < 0)" in exec_matcher[stable_policy:cmdline_fallback],
+        "start-stop-daemon -x must double-read before classifying either executable match or nonmatch")
 require("if (error == ENOENT || error == ESRCH)" in exec_matcher and
         "errno = error;" in exec_matcher and
         "free(exelink);" in exec_matcher and
@@ -1507,6 +1509,7 @@ require("strcmp(first_path, verified_path) != 0" in SSDD_EXEC_POLICY and
 for token in ("test_stable_expected_executable_matches",
               "test_stable_other_executable_does_not_match",
               "test_execve_between_reads_is_unknown",
+              "test_execve_from_nonmatching_to_expected_is_unknown",
               "test_invalid_snapshot_arguments_are_rejected"):
     require(token in SSDD_EXEC_TEST,
             f"start-stop-daemon executable snapshot regression must retain {token}")

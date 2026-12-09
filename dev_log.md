@@ -1,3 +1,11 @@
+## 2026-12-10 — Align process-inventory checker with bidirectional -x snapshots
+
+- Parent main SHA: ef1f3f9055fe3e1caf584beb4cfcd528d57198a9. Process lifecycle run #48404398752 passed every compiled GNU89/Werror/ASan/UBSan host regression, including the new start-stop-daemon executable-path policy test, then failed only in scripts/check_busybox_pidlist_scan.py. The checker still required an old if (match) branch before the second /proc/PID/exe read and a return stable_match; the active matcher now intentionally takes two reads unconditionally and returns stable positive matches before the cmdline fallback.
+- Updated the source contract to require first read < verification read < snapshot helper < positive return < cmdline fallback, forbid early match gating, and require the unstable-snapshot error path. Added the new nonmatching-to-requested-executable transition test token to the process-inventory contract.
+- This is a test/checker repair; no production source change. Re-run the process lifecycle regression on the new main SHA. The original #48404398752 is accurately a checker failure after all host C tests passed, not a production regression.
+
+---
+
 ## 2026-12-10 — Remove the preserved backslash before GitHub SHA expression
 
 - Parent SHA: 44b5077d8e582c7040e1ffb6d8311fab26a1e0a9. Follow-up review of the committed YAML found that using String.raw preserved the escaping backslash, so the first workflow correction still emitted a literal backslash before ${{ github.sha }}. The exact-head run is pending/failed at the guard and has not compiled the C regression.
