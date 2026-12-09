@@ -1,12 +1,51 @@
 #ifndef USB_MODESWITCH_ARGUMENT_POLICY_H
 #define USB_MODESWITCH_ARGUMENT_POLICY_H
 
+#include <errno.h>
+#include <limits.h>
 #include <stddef.h>
+#include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
 #include <sys/types.h>
 
 #define USB_MODESWITCH_MBIM_SCAN_ERROR (-2)
+
+/* Parse a complete integer token and leave *value unchanged on failure. */
+static int
+usb_modeswitch_parse_integer(const char *text, int base,
+                             long minimum, long maximum, long *value)
+{
+    char *end;
+    long parsed;
+
+    if (text == NULL || value == NULL || minimum > maximum ||
+        (base != 0 && (base < 2 || base > 36)))
+        return -1;
+
+    errno = 0;
+    parsed = strtol(text, &end, base);
+    if (errno == ERANGE || end == text || *end != '\0' ||
+        parsed < minimum || parsed > maximum)
+        return -1;
+
+    *value = parsed;
+    return 0;
+}
+
+/* Keep useconds below one million and avoid signed milliseconds * 1000. */
+static int
+usb_modeswitch_split_milliseconds(int milliseconds,
+                                  unsigned int *seconds,
+                                  unsigned int *microseconds)
+{
+    if (milliseconds < 0 || seconds == NULL || microseconds == NULL)
+        return -1;
+
+    *seconds = (unsigned int)(milliseconds / 1000);
+    *microseconds = (unsigned int)(milliseconds % 1000) * 1000U;
+    return 0;
+}
 
 static int
 usb_modeswitch_mbim_scan_failed(int result)

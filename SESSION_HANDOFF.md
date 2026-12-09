@@ -1,4 +1,4 @@
-# 2026-12-09 — Session handoff: USB modeswitch MBIM descriptor preflight
+# 2026-12-09 — Session handoff: USB numeric input hardening
 
 # Cross-session execution mandate
 
@@ -6,41 +6,39 @@ Recover the repository once, then continue the same authorized engineering task 
 
 ## Current repository state
 
-- Active branch: `main`; this slice is based on `8fdb9c24f9fac052c65e6d8f68d5087974482667`. Refetch live main before every further write because concurrent sessions can advance it.
-- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable; never modify, delete, rename, merge or use as a workspace.
-- Historical `work/*` refs and closed PR #1 are read-only. Development stays on `main`.
-- Startup protocol, current main and backup state were recovered once in this session. Do not repeat completed startup audits.
-- No local checkout or MIPS cross-toolchain is available. No local C compile, target firmware build or physical-router test is claimed.
-- Root `dev_log.md` has approximately 90 dated entries (about 86 KB), below its 384 KiB rotation target and 512 KiB hard limit. `REFACTOR_ROADMAP.md` is near 128 KiB; update only a specific module row when verified status changes.
+- This numeric-validation source slice is based on main `e9535210da54c0facabb7c5268bd5864a3384d4b`; refetch live main before any further write.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807`; immutable and never to be modified, deleted, renamed, merged or used as a workspace.
+- Historical `work/*` refs and closed PR #1 remain read-only. Development and validation stay on `main`.
+- Startup protocol and branch state were restored once during this session. Do not repeat completed startup audits.
+- No local checkout or MIPS cross-toolchain is available. Do not claim local C compile, product firmware build or physical-router test.
+- Root `dev_log.md` has 92 dated entries and remains below its 512 KiB hard limit. The roadmap is near its size ceiling; avoid broad changes.
 
 ## Completed engineering and verified results
 
-- USB modeswitch includes bounded config/message parsing and allocation, descriptor-width checks, dispatcher Tcl argument serialization, checked libusb opens, requested VID/PID matching, bounded device-list enumeration and reference cleanup, fail-closed device/config descriptor scans, complete interface alternate-setting preflight before driver detachment, and MBIM match rejection after an already-observed scan error.
-- Exact main `723639a2d975c30764feba586de19fd4d5f50307`: USB regression #48271729766 PASS; AI handoff docs #48271729747 PASS; HTTPD #48271729725 PASS; 802.1x #48271729888 PASS; MiniUPnP UDP #48271729776 PASS; MiniUPnP select #48271729908 PASS; MiniUPnP NFQUEUE #48271729739 PASS.
-- Commit `8fdb9c24f9fac052c65e6d8f68d5087974482667` added a guard so `findMBIMConfig()` cannot return a later MBIM class hit after an earlier descriptor error. Its C policy binary passed, but USB run #48272756186 failed in the Python checker because the cleanup-order assertion searched for a list release after the terminal error return. The assertion is corrected in this slice.
-- AI handoff run #48272756313 failed because the handoff lacked required exact phrases `one atomic main commit` and the top-level `# Cross-session execution mandate`; this handoff now supplies both, as well as the required end-of-session checkpoint heading/wording.
-- XY-C1 run #48272756077 was in progress on source SHA `8fdb9c24f9fac052c65e6d8f68d5087974482667` at the last poll. This slice changes production C again; require a fresh exact-source XY-C1 build, TRX verification and artifact upload before claiming L3.
-- Earlier production fix `d5a166e9fc023e03c4bd0b8f425e09bad2bbc53f` added complete interface preflight before driver detach; USB #48270777793 PASS. DDNSTO `60d7d13e31eedf2a1fa4c4a308bf2f72b749b340` plus fixture `10d3833abde74925734764f267f21cff34cbe71d`: DDNSTO #48260177231 and Process #48260177245 PASS; XY-C1 #48259889154 Build/TRX/artifact PASS. BusyBox stop semantics `cdafc7dd03a00c6e0804b2a31885e68ab10f0d83`: XY-C1 #48262200657 later PASS.
+- USB modeswitch source already covers bounded config/message parsing and allocation, descriptor bounds, Tcl argument serialization, checked libusb opens, exact VID/PID matching, device-list ownership cleanup, fail-closed descriptor scans, full-interface driver-detach preflight, and MBIM interface preflight before class selection.
+- Main immediately before this slice: `e9535210da54c0facabb7c5268bd5864a3384d4b`. The older USB run #48275557652 passed its GNU89 ASan/UBSan policy executable but failed the Python source checker on an obsolete Sony function-end sentinel. A concurrent descendant updated the checker to use the actual next function declaration; this numeric source slice is built on that fixed main.
+- The earlier b602 source tree had USB #48273372813 PASS and AI docs #48273372999 PASS, with HTTPD #48273373036, Process #48273372740, NVRAM #48273372748, 802.1x #48273372750, MiniUPnP UDP #48273372775, Select #48273372738 and NFQUEUE #48273372741 PASS. These are historical evidence, not validation of this new C change.
+- DDNSTO identity/race work `60d7d13e31eedf2a1fa4c4a308bf2f72b749b340` plus fixture `10d3833abde74925734764f267f21cff34cbe71d`: DDNSTO/Process checks passed; XY-C1 #48259889154 passed Build/TRX/artifact. BusyBox start-stop-daemon partial-stop fix `cdafc7dd03a00c6e0804b2a31885e68ab10f0d83`: XY-C1 #48262200657 passed.
 
 ## Active task
 
-### USB modeswitch: preflight the complete MBIM configuration before class selection
+### Strict numeric parsing and overflow-free release delays
 
-- At parent `8fdb9c24f9fac052c65e6d8f68d5087974482667`, `findMBIMConfig()` validated each `altsetting` array inside the class-search loop. A valid MBIM class on an earlier interface could therefore return the configuration before a malformed later interface in the same configuration was inspected.
-- This slice adds a forward declaration for the existing active-config reader and invokes `usb_modeswitch_all_interface_altsettings_are_valid()` across every interface before reading any interface class. An incomplete configuration is freed, marked as a scan error and skipped; no MBIM class can short-circuit the preflight.
-- The existing GNU89 ASan/UBSan fixture covers an invalid later interface after a valid first interface. The Python checker now asserts per-config preflight/cleanup precedes the class loop and also corrects the prior guard-order mistake.
-- The preceding #48272756186 USB run passed the sanitizer binary but failed the checker ordering expression; the preceding #48272756313 AI docs run failed exact handoff wording. Both are addressed here and need exact-head verification.
+- At parent `e9535210da54c0facabb7c5268bd5864a3384d4b`, CLI numeric parsing omitted end-pointer/ERANGE/range checks; numeric configuration parsing used legacy macros; `ResetUSB` and `CheckSuccess` narrowed to `char`; and more than one mode path multiplied signed `ReleaseDelay` by 1000 before `usleep()`.
+- This slice routes every numeric CLI option and numeric config key through a shared full-token parser with field ranges, widens both globals to `int`, and splits every release delay into whole seconds plus a sub-second remainder.
+- The GNU89 sanitizer-policy fixture now covers valid decimal/hex boundaries, -1 sentinels, empty input, suffixes, trailing whitespace, range violations, `strtol` overflow and delay decomposition at `INT_MAX`. The static source checker pins all CLI/config mappings and rejects the old multiplication.
+- Exact-head Actions for this commit must be checked by its full SHA. No local build or target hardware validation is claimed.
 
 ## Verification boundary
 
-- GitHub Actions is the executable host-test environment available in this session. No local C compile, MIPS/uClibc runtime, live modem hotplug test or physical-router L4 is claimed.
-- L1 source review, L2 host/Actions, L3 product firmware/TRX and L4 physical-router evidence remain separate.
-- L3 requires Build XY-C1, TRX verification and artifact upload to pass on the same production-source SHA. A checker-only commit is not firmware evidence.
+- GitHub Actions is the available host regression environment. No local C compile, MIPS/uClibc runtime, modem hotplug test or physical-router L4 is claimed.
+- L1 source review, L2 host/Actions, L3 product firmware/TRX and L4 physical-router evidence are distinct.
+- L3 requires Build XY-C1, TRX verification and artifact upload to pass on the exact same production-source SHA.
 
 ## Exact first action for the next GPT
 
-Fetch live `main` and every exact-head push Action. Inspect USB # and AI handoff documentation first; diagnose any failure from the job log. Check XY-C1 for this production-source commit and do not claim L3 until Build/TRX/artifact all pass. If the build remains pending, continue independent source work. Then inspect all `libusb_kernel_driver_active()` and `libusb_detach_kernel_driver()` callers; libusb documents `NOT_FOUND` for an already-detached interface, `NO_DEVICE` for disconnect, and `NOT_SUPPORTED` for unsupported platforms. Decide whether existing best-effort handling should remain, using caller semantics and platform compatibility before changing behavior.
+Fetch live `main` and all push Actions attached to that exact SHA. Inspect the USB run first for compilation, GNU89 warnings, ASan/UBSan or source-contract failures; inspect AI handoff docs as well. Fix actual failures from their logs. Then inspect same-SHA XY-C1 Build, TRX verification and artifact upload; do not claim L3 unless every step passes. If workflows are pending, continue independent source-backed review. Next trace remaining non-numeric config parsing and all `ParseParam*` string paths for length/OOM safety, without revisiting completed numeric fields.
 
 ## Mandatory handoff checkpoint
 
-Every session must inspect live main, exact-SHA workflow results, frozen backup immutability, root log count/size and whether this first action remains accurate. The checkpoint is mandatory; a document edit is conditional. If all checkpoint facts and the first action remain accurate, leave this file untouched and do not create a no-op commit.
+Every session must inspect live main, exact-SHA workflow results, frozen backup immutability, root log count/size and whether this first action is accurate. The checkpoint is mandatory; a document edit is conditional. If all checkpoint facts and the first action remain accurate, leave this file untouched and do not create a no-op commit.

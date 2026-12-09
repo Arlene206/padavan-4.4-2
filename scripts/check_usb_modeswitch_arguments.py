@@ -40,6 +40,57 @@ if '#include "usb_modeswitch_argument_policy.h"' not in source:
 
 normalized_source = re.sub(r"\s+", " ", source)
 
+if "usb_modeswitch_parse_integer(const char *text, int base," not in policy:
+    fail("strict full-token numeric parser is missing")
+if "errno == ERANGE" not in policy or "end == text" not in policy:
+    fail("numeric parser must reject empty input and strtol overflow")
+if "parse_numeric_option(char option, const char *text, int base," not in source:
+    fail("CLI numeric parser wrapper is missing")
+for option, base, minimum, maximum, destination in (
+    ("v", 16, "0", "0xffff", "DefaultVendor"),
+    ("p", 16, "0", "0xffff", "DefaultProduct"),
+    ("V", 16, "0", "0xffff", "TargetVendor"),
+    ("P", 16, "-1", "0xffff", "TargetProduct"),
+    ("C", 16, "0", "0xff", "TargetClass"),
+    ("m", 16, "0", "0xff", "MessageEndpoint"),
+    ("w", 10, "0", "INT_MAX", "ReleaseDelay"),
+    ("r", 16, "0", "0xff", "ResponseEndpoint"),
+    ("F", 10, "0", "INT_MAX", "PantechMode"),
+    ("s", 10, "0", "INT_MAX", "CheckSuccess"),
+    ("b", 10, "0", "0xff", "busnum"),
+    ("g", 10, "0", "0xff", "devnum"),
+    ("i", 16, "-1", "0xff", "Interface"),
+    ("u", 16, "-1", "0xff", "Configuration"),
+    ("a", 16, "-1", "0xff", "AltSetting"),
+):
+    expected = (
+        f"parse_numeric_option('{option}', optarg, {base}, " +
+        f"{minimum}, {maximum}, &{destination})"
+    )
+    if expected not in normalized_source:
+        fail(f"-{option} numeric option is missing strict range validation")
+if re.search(r"\\b(?:strtol|strtoul|atoi|atol)\\s*\\(\\s*optarg", source):
+    fail("readArguments still uses an unchecked numeric optarg parser")
+for parameter in (
+    "TargetVendor", "TargetProduct", "TargetClass", "DefaultVendor",
+    "DefaultProduct", "PantechMode", "MessageEndpoint", "ReleaseDelay",
+    "ResponseEndpoint", "ResetUSB", "CheckSuccess", "Interface",
+    "Configuration", "AltSetting",
+):
+    if f'parse_config_numeric_parameter(configFilename, "{parameter}"' not in normalized_source:
+        fail(f"{parameter} configuration value lacks strict parsing")
+if "int ResetUSB=0, CheckSuccess=0;" not in source:
+    fail("ResetUSB and CheckSuccess must not narrow numeric settings to char")
+if "wait_for_release_delay(void)" not in source or "wait_for_release_delay();" not in source:
+    fail("release delay call sites must use the safe delay helper")
+if "usleep(ReleaseDelay*1000)" in normalized_source or "ReleaseDelay * 1000" in normalized_source:
+    fail("release delay still multiplies signed milliseconds by 1000")
+if "sleep(seconds)" not in source or "usleep(microseconds)" not in source:
+    fail("release delay must split whole seconds and sub-second microseconds")
+if "test_numeric_option_parser_policy" not in test or "test_release_delay_split_policy" not in test:
+    fail("numeric parser and release-delay regression tests are missing")
+
+
 for helper in (
     "usb_modeswitch_usb_id_is_valid(int value)",
     "usb_modeswitch_class_is_valid(int value)",
@@ -599,6 +650,7 @@ for marker in (
     "USB modeswitch all-interface alternate-setting preflight policy: PASS",
     "USB modeswitch MBIM VID/PID and bus-device match policy: PASS",
     "USB modeswitch MBIM scan error result policy: PASS",
+    "USB modeswitch strict numeric option and delay policy: PASS",
     "USB modeswitch libusb device-list result policy: PASS",
     "USB modeswitch device descriptor scan failure policy: PASS",
     "USB modeswitch configuration descriptor scan failure policy: PASS",

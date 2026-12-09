@@ -54,6 +54,7 @@
 #include <signal.h>
 #include <ctype.h>
 #include <getopt.h>
+#include <limits.h>
 #include <syslog.h>
 #include <unistd.h>
 
@@ -150,8 +151,9 @@ unsigned int ModeMap = 0;
 
 
 int PantechMode=0;
-char verbose=0, show_progress=1, ResetUSB=0, CheckSuccess=0, config_read=0;
+char verbose=0, show_progress=1, config_read=0;
 char NoDriverLoading=0, sysmode=0, mbim=0;
+int ResetUSB=0, CheckSuccess=0;
 char StandardEject=0;
 
 char MessageContent[LINE_DIM];
@@ -221,14 +223,46 @@ static struct option long_options[] = {
 };
 
 
+static void
+parse_config_numeric_parameter(const char *configFilename,
+                               const char *parameter_name, int base,
+                               long minimum, long maximum, int *destination)
+{
+    char *text;
+    long parsed;
+
+    if (configFilename == NULL || parameter_name == NULL ||
+        destination == NULL) {
+        fprintf(stderr, "Error: invalid numeric configuration parameter. Abort\\n");
+        abortExit();
+        return;
+    }
+
+    text = ReadParseParam(configFilename, (char *)parameter_name);
+    if (text == NULL)
+        return;
+
+    if (usb_modeswitch_parse_integer(text, base, minimum, maximum,
+                                     &parsed) != 0) {
+        fprintf(stderr,
+                "Error: invalid numeric value for %s in %s: %s. Abort\\n",
+                parameter_name, configFilename, text);
+        abortExit();
+        return;
+    }
+
+    *destination = (int)parsed;
+}
+
+
 void readConfigFile(const char *configFilename)
 {
-	ParseParamHex(configFilename, TargetVendor);
-	ParseParamHex(configFilename, TargetProduct);
+	parse_config_numeric_parameter(configFilename, "TargetVendor", 16, 0, 0xffff, &TargetVendor);
+	parse_config_numeric_parameter(configFilename, "TargetProduct", 16, -1, 0xffff, &TargetProduct);
 	ParseParamString(configFilename, TargetProductList);
-	ParseParamHex(configFilename, TargetClass);
-	ParseParamHex(configFilename, DefaultVendor);
-	ParseParamHex(configFilename, DefaultProduct);
+	parse_config_numeric_parameter(configFilename, "TargetClass", 16, 0, 0xff, &TargetClass);
+	parse_config_numeric_parameter(configFilename, "DefaultVendor", 16, 0, 0xffff, &DefaultVendor);
+	parse_config_numeric_parameter(configFilename, "DefaultProduct", 16, 0, 0xffff, &DefaultProduct);
 	ParseParamBoolMap(configFilename, DetachStorageOnly, ModeMap, DETACHONLY_MODE);
 	ParseParamBoolMap(configFilename, HuaweiMode, ModeMap, HUAWEI_MODE);
 	ParseParamBoolMap(configFilename, HuaweiNewMode, ModeMap, HUAWEINEW_MODE);
@@ -244,22 +278,22 @@ void readConfigFile(const char *configFilename)
 	ParseParamBoolMap(configFilename, QuantaMode, ModeMap, QUANTA_MODE);
 	ParseParamBoolMap(configFilename, OptionMode, ModeMap, OPTION_MODE);
 	ParseParamBoolMap(configFilename, BlackberryMode, ModeMap, BLACKBERRY_MODE);
-	ParseParamInt(configFilename, PantechMode);
+	parse_config_numeric_parameter(configFilename, "PantechMode", 10, 0, INT_MAX, &PantechMode);
 	if (PantechMode)
 		ModeMap |= PANTECH_MODE;
 	ParseParamBool(configFilename, StandardEject);
 	ParseParamBool(configFilename, NoDriverLoading);
-	ParseParamHex(configFilename, MessageEndpoint);
+	parse_config_numeric_parameter(configFilename, "MessageEndpoint", 16, 0, 0xff, &MessageEndpoint);
 	ParseParamString(configFilename, MessageContent);
 	ParseParamString(configFilename, MessageContent2);
 	ParseParamString(configFilename, MessageContent3);
-	ParseParamInt(configFilename, ReleaseDelay);
-	ParseParamHex(configFilename, ResponseEndpoint);
-	ParseParamHex(configFilename, ResetUSB);
-	ParseParamInt(configFilename, CheckSuccess);
-	ParseParamHex(configFilename, Interface);
-	ParseParamHex(configFilename, Configuration);
-	ParseParamHex(configFilename, AltSetting);
+	parse_config_numeric_parameter(configFilename, "ReleaseDelay", 10, 0, INT_MAX, &ReleaseDelay);
+	parse_config_numeric_parameter(configFilename, "ResponseEndpoint", 16, 0, 0xff, &ResponseEndpoint);
+	parse_config_numeric_parameter(configFilename, "ResetUSB", 16, 0, INT_MAX, &ResetUSB);
+	parse_config_numeric_parameter(configFilename, "CheckSuccess", 10, 0, INT_MAX, &CheckSuccess);
+	parse_config_numeric_parameter(configFilename, "Interface", 16, -1, 0xff, &Interface);
+	parse_config_numeric_parameter(configFilename, "Configuration", 16, -1, 0xff, &Configuration);
+	parse_config_numeric_parameter(configFilename, "AltSetting", 16, -1, 0xff, &AltSetting);
 
 	/* TargetProductList has priority over TargetProduct */
 	if (TargetProduct != -1 && TargetProductList[0] != '\0') {
@@ -342,6 +376,25 @@ void printConfig()
 }
 
 
+static int
+parse_numeric_option(char option, const char *text, int base,
+                     long minimum, long maximum, int *destination)
+{
+    long parsed;
+
+    if (destination == NULL ||
+        usb_modeswitch_parse_integer(text, base, minimum, maximum,
+                                     &parsed) != 0) {
+        fprintf(stderr, "Error: invalid numeric value for option -%c: %s\\n",
+                option, text != NULL ? text : "(null)");
+        return -1;
+    }
+
+    *destination = (int)parsed;
+    return 0;
+}
+
+
 int readArguments(int argc, char **argv)
 {
 	int c, option_index = 0, count=0;
@@ -365,12 +418,12 @@ int readArguments(int argc, char **argv)
 		switch (c)
 		{
 			case 'R': ResetUSB = 1; break;
-			case 'v': DefaultVendor = strtol(optarg, NULL, 16); break;
-			case 'p': DefaultProduct = strtol(optarg, NULL, 16); break;
-			case 'V': TargetVendor = strtol(optarg, NULL, 16); break;
-			case 'P': TargetProduct = strtol(optarg, NULL, 16); break;
-			case 'C': TargetClass = strtol(optarg, NULL, 16); break;
-			case 'm': MessageEndpoint = strtol(optarg, NULL, 16); break;
+			case 'v': if (parse_numeric_option('v', optarg, 16, 0, 0xffff, &DefaultVendor) != 0) return -1; break;
+			case 'p': if (parse_numeric_option('p', optarg, 16, 0, 0xffff, &DefaultProduct) != 0) return -1; break;
+			case 'V': if (parse_numeric_option('V', optarg, 16, 0, 0xffff, &TargetVendor) != 0) return -1; break;
+			case 'P': if (parse_numeric_option('P', optarg, 16, -1, 0xffff, &TargetProduct) != 0) return -1; break;
+			case 'C': if (parse_numeric_option('C', optarg, 16, 0, 0xff, &TargetClass) != 0) return -1; break;
+			case 'm': if (parse_numeric_option('m', optarg, 16, 0, 0xff, &MessageEndpoint) != 0) return -1; break;
 			case 'M':
 				if (usb_modeswitch_copy_message_argument(MessageContent,
 									 sizeof(MessageContent), optarg) != 0) {
@@ -392,9 +445,9 @@ int readArguments(int argc, char **argv)
 					return -1;
 				}
 				break;
-			case 'w': ReleaseDelay = strtol(optarg, NULL, 10); break;
+			case 'w': if (parse_numeric_option('w', optarg, 10, 0, INT_MAX, &ReleaseDelay) != 0) return -1; break;
 			case 'n': break;
-			case 'r': ResponseEndpoint = strtol(optarg, NULL, 16); break;
+			case 'r': if (parse_numeric_option('r', optarg, 16, 0, 0xff, &ResponseEndpoint) != 0) return -1; break;
 			case 'K': StandardEject = 1; break;
 			case 'd': ModeMap = ModeMap + DETACHONLY_MODE; break;
 			case 'H': ModeMap = ModeMap + HUAWEI_MODE; break;
@@ -412,20 +465,20 @@ int readArguments(int argc, char **argv)
 			case 'Z': ModeMap = ModeMap + BLACKBERRY_MODE; break;
 			case 'U': ModeMap = ModeMap + OPTION_MODE; break;
 			case 'F': ModeMap = ModeMap + PANTECH_MODE;
-						PantechMode = strtol(optarg, NULL, 10); break;
+						if (parse_numeric_option('F', optarg, 10, 0, INT_MAX, &PantechMode) != 0) return -1; break;
 			case 'c': readConfigFile(optarg); break;
 			case 't': readConfigFile("stdin"); break;
 			case 'W': verbose = 1; show_progress = 1; count--; break;
 			case 'Q': show_progress = 0; verbose = 0; count--; break;
 			case 'D': sysmode = 1; count--; break;
-			case 's': CheckSuccess = strtol(optarg, NULL, 10); count--; break;
+			case 's': if (parse_numeric_option('s', optarg, 10, 0, INT_MAX, &CheckSuccess) != 0) return -1; count--; break;
 			case 'I': break;
-			case 'b': busnum = strtol(optarg, NULL, 10); break;
-			case 'g': devnum = strtol(optarg, NULL, 10); break;
+			case 'b': if (parse_numeric_option('b', optarg, 10, 0, 0xff, &busnum) != 0) return -1; break;
+			case 'g': if (parse_numeric_option('g', optarg, 10, 0, 0xff, &devnum) != 0) return -1; break;
 
-			case 'i': Interface = strtol(optarg, NULL, 16); break;
-			case 'u': Configuration = strtol(optarg, NULL, 16); break;
-			case 'a': AltSetting = strtol(optarg, NULL, 16); break;
+			case 'i': if (parse_numeric_option('i', optarg, 16, -1, 0xff, &Interface) != 0) return -1; break;
+			case 'u': if (parse_numeric_option('u', optarg, 16, -1, 0xff, &Configuration) != 0) return -1; break;
+			case 'a': if (parse_numeric_option('a', optarg, 16, -1, 0xff, &AltSetting) != 0) return -1; break;
 			case 'j': mbim = 1; break;
 
 			case 'f':
@@ -1168,6 +1221,28 @@ void resetUSB ()
 }
 
 
+static void
+wait_for_release_delay(void)
+{
+    unsigned int seconds, microseconds;
+
+    if (ReleaseDelay <= 0)
+        return;
+
+    if (usb_modeswitch_split_milliseconds(ReleaseDelay,
+                                          &seconds, &microseconds) != 0) {
+        fprintf(stderr, "Error: invalid release delay. Abort\\n");
+        abortExit();
+        return;
+    }
+
+    if (seconds != 0)
+        sleep(seconds);
+    if (microseconds != 0)
+        usleep(microseconds);
+}
+
+
 int switchSendMessage ()
 {
 	const char* cmdHead = "55534243";
@@ -1231,7 +1306,7 @@ retry:
 
 	if (ReleaseDelay) {
 		SHOW_PROGRESS(output,"Wait for %d ms before releasing interface ...\n", ReleaseDelay);
-		usleep(ReleaseDelay*1000);
+		wait_for_release_delay();
 	}
 	ret = libusb_release_interface(devh, Interface);
 	if (ret)
@@ -1577,7 +1652,7 @@ void switchCiscoMode()
 
 	ReleaseDelay = 2000;
 	SHOW_PROGRESS(output,"Wait for %d ms before releasing interface ...\n", ReleaseDelay);
-	usleep(ReleaseDelay*1000);
+	wait_for_release_delay();
 
 	ret = libusb_release_interface(devh, Interface);
 	if (ret < 0)

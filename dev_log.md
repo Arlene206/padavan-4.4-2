@@ -1,3 +1,12 @@
+## 2026-12-09 — Validate USB modeswitch numeric inputs and release-delay arithmetic
+
+- Numeric CLI fields used `strtol(optarg, NULL, base)`, accepting suffixes and omitting `ERANGE`/field-range checks. Numeric config fields used the legacy `ParseParamHex/ParseParamInt` macros. `ResetUSB` and `CheckSuccess` were narrow `char` globals, and multiple paths evaluated `ReleaseDelay * 1000` as signed `int` before `usleep()`.
+- Added one full-token integer parser shared by all 15 numeric CLI options and all 14 numeric configuration fields, with USB-width, bus/device-address and sentinel bounds. Promoted `ResetUSB` and `CheckSuccess` to `int`.
+- Replaced each potentially overflowing release-delay multiplication with a helper that splits milliseconds into whole seconds and a sub-second microsecond remainder. Added GNU89 policy regressions for valid decimal/hex values, sentinels, empty/suffixed/whitespace input, bounds, long overflow, unchanged output on rejection, and `INT_MAX` delay decomposition.
+- Exact-head USB/AI/XY-C1 Actions are pending for this commit. No local compiler, MIPS build or router runtime is available.
+
+---
+
 ## 2026-12-09 — Preflight every MBIM configuration interface before class matching
 
 - Follow-up review found that `findMBIMConfig()` still checked alternate-setting arrays inside the class-search loop. A valid MBIM class on an earlier interface could return before an invalid later interface in the same configuration was inspected. This was the same partial-inventory hazard already fixed in `detachDrivers()`.

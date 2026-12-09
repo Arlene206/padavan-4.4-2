@@ -481,6 +481,82 @@ test_mbim_device_match_policy(void)
 
 
 static int
+test_numeric_option_parser_policy(void)
+{
+    long parsed = 77;
+
+    if (usb_modeswitch_parse_integer("1234", 16, 0, 0xffff,
+                                     &parsed) != 0 || parsed != 0x1234)
+        return fail("hexadecimal numeric input was not parsed");
+    if (usb_modeswitch_parse_integer("0xffff", 16, 0, 0xffff,
+                                     &parsed) != 0 || parsed != 0xffff)
+        return fail("prefixed hexadecimal maximum was rejected");
+    if (usb_modeswitch_parse_integer("-1", 16, -1, 0xffff,
+                                     &parsed) != 0 || parsed != -1)
+        return fail("negative optional sentinel was rejected");
+    if (usb_modeswitch_parse_integer("2147483647", 10, 0, INT_MAX,
+                                     &parsed) != 0 || parsed != INT_MAX)
+        return fail("maximum signed int value was rejected");
+
+    parsed = 77;
+    if (usb_modeswitch_parse_integer("", 10, 0, INT_MAX, &parsed) == 0 ||
+        parsed != 77)
+        return fail("empty numeric input was accepted or changed the output");
+    if (usb_modeswitch_parse_integer("123junk", 10, 0, INT_MAX,
+                                     &parsed) == 0 || parsed != 77)
+        return fail("numeric input with a suffix was accepted");
+    if (usb_modeswitch_parse_integer("123 ", 10, 0, INT_MAX,
+                                     &parsed) == 0 || parsed != 77)
+        return fail("numeric input with trailing whitespace was accepted");
+    if (usb_modeswitch_parse_integer("65536", 10, 0, 0xffff,
+                                     &parsed) == 0 || parsed != 77)
+        return fail("out-of-range USB ID was accepted");
+    if (usb_modeswitch_parse_integer("-2", 16, -1, 0xffff,
+                                     &parsed) == 0 || parsed != 77)
+        return fail("value below the optional sentinel was accepted");
+    if (usb_modeswitch_parse_integer("999999999999999999999999999999999999",
+                                     10, 0, LONG_MAX, &parsed) == 0 ||
+        parsed != 77)
+        return fail("strtol overflow was accepted or changed the output");
+    if (usb_modeswitch_parse_integer(NULL, 10, 0, INT_MAX, &parsed) == 0 ||
+        usb_modeswitch_parse_integer("1", 1, 0, INT_MAX, &parsed) == 0 ||
+        usb_modeswitch_parse_integer("1", 10, 5, 4, &parsed) == 0 ||
+        usb_modeswitch_parse_integer("1", 10, 0, INT_MAX, NULL) == 0)
+        return fail("invalid numeric parser arguments were accepted");
+
+    return 0;
+}
+
+
+static int
+test_release_delay_split_policy(void)
+{
+    unsigned int seconds, microseconds;
+
+    if (usb_modeswitch_split_milliseconds(0, &seconds, &microseconds) != 0 ||
+        seconds != 0 || microseconds != 0)
+        return fail("zero millisecond delay was not split correctly");
+    if (usb_modeswitch_split_milliseconds(999, &seconds, &microseconds) != 0 ||
+        seconds != 0 || microseconds != 999000U)
+        return fail("sub-second delay was not split correctly");
+    if (usb_modeswitch_split_milliseconds(1000, &seconds, &microseconds) != 0 ||
+        seconds != 1 || microseconds != 0)
+        return fail("one-second delay was not split correctly");
+    if (usb_modeswitch_split_milliseconds(INT_MAX, &seconds,
+                                          &microseconds) != 0 ||
+        seconds != (unsigned int)(INT_MAX / 1000) ||
+        microseconds != (unsigned int)(INT_MAX % 1000) * 1000U)
+        return fail("maximum int delay overflowed while being split");
+    if (usb_modeswitch_split_milliseconds(-1, &seconds, &microseconds) == 0 ||
+        usb_modeswitch_split_milliseconds(1, NULL, &microseconds) == 0 ||
+        usb_modeswitch_split_milliseconds(1, &seconds, NULL) == 0)
+        return fail("invalid millisecond split arguments were accepted");
+
+    return 0;
+}
+
+
+static int
 test_mbim_scan_error_result_policy(void)
 {
     if (!usb_modeswitch_mbim_scan_failed(USB_MODESWITCH_MBIM_SCAN_ERROR) ||
@@ -785,6 +861,10 @@ main(void)
     if (test_device_list_result_validation() != 0)
         return 1;
     puts("USB modeswitch libusb device-list result policy: PASS");
+    if (test_numeric_option_parser_policy() != 0 ||
+        test_release_delay_split_policy() != 0)
+        return 1;
+    puts("USB modeswitch strict numeric option and delay policy: PASS");
     if (test_mbim_device_match_policy() != 0)
         return 1;
     puts("USB modeswitch MBIM VID/PID and bus-device match policy: PASS");
