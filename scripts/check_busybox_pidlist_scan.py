@@ -338,6 +338,11 @@ require(name_preflight < name_signal_recheck < name_signal and
         killall.count("procps_pid_name_matches(") == 2 and
         "procps_pid_generation_is_current(" not in killall,
         "killall must revalidate the current process name both before the signal phase and immediately before kill(2)")
+require("procps_killall_name_result(signaled, error_count, matched_self)" in killall and
+        killall.count("procps_killall_name_result(0, 0, matched_self)") == 2 and
+        "procps_killall_name_result" in POLICY and
+        "test_killall_self_match_survives_candidate_exit_races" in TEST,
+        "killall must preserve its own matched-name success when all external candidates disappear before signaling")
 
 pidof = body(PIDOF, "int pidof_main(")
 pidof_scan = pidof.index("find_pid_by_name(*argv)")

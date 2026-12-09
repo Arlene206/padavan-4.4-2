@@ -1,3 +1,12 @@
+## 2026-12-09 — Preserve killall self-match across PID-exit races
+
+- `killall_by_name()` already treats a self-only match as success because it deliberately excludes signaling itself. If external candidates were also seen but all vanished/reused before the preflight loop, the empty post-preflight branch incorrectly returned failure; the final signal loop did the same when all remaining external candidates exited before `kill(2)`.
+- Centralized the result policy: any successful signal or the deliberate self-match means success when no hard errors occurred; real signal/identity errors retain their error count. Applied it to both no-candidate gates and the final result. Added GNU89 regression cases for self-match-only, no match, successful signal, and errors.
+- Parent main: `61a61278ba5e73a2a8da158dafedb240ba283b21`. Exact-SHA BusyBox sanitizer/source-contract validation pending.
+- At parent `61a61278ba5e73a2a8da158dafedb240ba283b21`, MiniUPnP config/text checks and the process lifecycle inventory passed. XY-C1 Build was in progress at last poll following the lease replay declaration repair; no firmware L3 claim until Build, TRX and artifact all pass on one SHA.
+
+---
+
 ## 2026-12-09 — Restore the lease replay function declaration
 
 - Exact-SHA XY-C1 run `48307879783` on `338ab33e1681516205d86d273a2697c1a7ce34c6` failed during the firmware compile. The staged-replay implementation had inherited a leading `/*` before `int reload_from_lease_file()`; the new inner explanatory comment closed that outer comment, leaving the tail of the function parsed at file scope. Removed the stale comment opener so the replay implementation is an actual function again, and strengthened the source checker to reject a commented-out declaration. On the same SHA, NVRAM transaction-boundary audit `48307879882` and MiniUPnP atomic config-stability regression `48307879910` passed.

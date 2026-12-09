@@ -80,6 +80,16 @@ procps_pid_generation_decide(int status, int error)
 	return PROCPS_PID_GENERATION_ERROR;
 }
 
+/* Preserve killall's self-match success when external candidates race away. */
+static inline int
+procps_killall_name_result(int signaled, int errors, int matched_self)
+{
+	if (errors > 0)
+		return errors;
+	return (signaled || matched_self) ? 0 : 1;
+}
+
+
 enum procps_pidlist_result {
 	PROCPS_PIDLIST_SCAN_ERROR = -1,
 	PROCPS_PIDLIST_EMPTY = 0,

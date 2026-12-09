@@ -148,12 +148,12 @@ static int killall_by_name(const char *proc_name, pid_t self, int signo, int qui
 		return 1;
 	}
 	if (pending_count == 0) {
+		int result;
 		free(pending);
-		if (matched_self)
-			return 0;
-		if (!quiet)
+		result = procps_killall_name_result(0, 0, matched_self);
+		if (result != 0 && !quiet)
 			bb_error_msg("%s: no process killed", proc_name);
-		return 1;
+		return result;
 	}
 
 	/* Preflight every candidate before the first signal. */
@@ -181,10 +181,12 @@ static int killall_by_name(const char *proc_name, pid_t self, int signo, int qui
 	}
 	pending_count = kept;
 	if (pending_count == 0) {
+		int result;
 		free(pending);
-		if (!quiet)
+		result = procps_killall_name_result(0, 0, matched_self);
+		if (result != 0 && !quiet)
 			bb_error_msg("%s: no process killed", proc_name);
-		return 1;
+		return result;
 	}
 
 	/* Revalidate each pinned generation immediately before its signal. */
@@ -217,12 +219,9 @@ static int killall_by_name(const char *proc_name, pid_t self, int signo, int qui
 		}
 	}
 	free(pending);
-	if (error_count == 0 && !signaled) {
-		error_count = 1;
-		if (!quiet)
-			bb_error_msg("%s: no process killed", proc_name);
-	}
-	return error_count;
+	if (error_count == 0 && !signaled && !matched_self && !quiet)
+		bb_error_msg("%s: no process killed", proc_name);
+	return procps_killall_name_result(signaled, error_count, matched_self);
 }
 
 

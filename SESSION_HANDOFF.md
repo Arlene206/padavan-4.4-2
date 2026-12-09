@@ -3,40 +3,31 @@
 
 ### Git state
 - Repository: `Arlene206/padavan-4.4-2`.
-- Source/validation head: `04b5bd90079948bf8587ec701afbe6bab0f80054` (Tomato bounded lease-record parser and matching source-contract assertions).
-- Main immediately before this handoff-only update: `3c75b0b59ae6aaaaff41e8b00c29eb6b611ecdb2`.
-- Backup branch `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (unchanged/frozen during this session).
-- No force-pushes or partial per-file commits were used. Each multi-file source slice was committed as a complete tree and main was updated with an expected-SHA fast-forward.
+- Main parent for this BusyBox slice: `61a61278ba5e73a2a8da158dafedb240ba283b21`.
+- Frozen backup `backup/pre-plugin-overhaul-2026-11-14`: `72f4f157a084f8184b9597ca5bf334b8080e5807` (unchanged; do not modify).
+- Multi-file source changes use one complete Git tree and commit, then a non-forced main update with expected SHA.
 
-### Implemented in this session
-- Hardened UPnP wall-clock handling and unsigned expiry arithmetic across redirect creation/update/readback, lease-file replay, expired-rule cleanup, NAT-PMP, PCP MAP/PEER, IPv6 pinholes, Tomato persistence, and event subscription renewal/expiry.
-- Fixed IPv6 pinhole renewal passing an absolute expiry where a duration was expected (double-added current time).
-- Made mapping-query clock failures distinct from missing mappings; IGD SOAP returns ActionFailed instead of NoSuchEntry, and list responses abort cleanly rather than return incomplete rows.
-- Added the protocol-buffer-capacity argument to indexed redirection lookup and updated all in-tree callers, including the port-mapping count path.
-- Tightened Tomato persistence: atomic snapshot publication, valid-clock preflight, strict field parsing, bounded physical-line reads, and decimal range checks without scanf integer-overflow behavior. Malformed/overlong rows are skipped; read errors stop replay.
-- Fixed strict event renewal to use one validated clock snapshot, and prevented subscriber cleanup from deleting active subscriptions when the clock read fails.
-- Added GNU89 regression coverage and Python source-contract assertions. The latest Tomato parser slice also adds tests for valid records, port overflow, internal-port overflow, timestamp overflow, missing closing bracket, trailing tokens, and too-small protocol output buffers.
+### Implemented
+- MiniUPnP lease-file rewrites reject NUL/overlong physical records; replay mutates a staged snapshot and publishes the current staged inode atomically.
+- Restored the MiniUPnP `reload_from_lease_file()` function definition after the previous XY-C1 build exposed a stray comment opener; source contract now rejects the commented declaration.
+- Fixed BusyBox `killall_by_name()` result handling: when the command itself is a matching process (and is intentionally excluded from signaling), disappearance of all external candidates during PID-generation preflight or immediately before signaling now preserves the existing self-match success behavior. Hard errors still win. Added GNU89 regression policy tests.
 
-### Validation state
-- Exact source SHA used for the latest parser work: `04b5bd90079948bf8587ec701afbe6bab0f80054`.
-- MiniUPnP network and lease text input safety: `completed/failure` (run 48305237002).
-- MiniUPnP SSDP M-SEARCH header bounds regression: `completed/success` (run 48305237086).
-- MiniUPnP select descriptor bounds regression: `completed/success` (run 48305236982).
-- MiniUPnP UDP datagram receive framing regression: `completed/success` (run 48305237010).
-- MiniUPnP NFQUEUE SSDP packet framing regression: `completed/success` (run 48305237033).
-- MiniUPnP options parser whitespace and pointer safety: `completed/success` (run 48305236983).
-- HTTPD Authentication and Security Regression: `completed/success` (run 48305237059).
-- 802.1x event-loop, descriptor and RADIUS safety: `completed/success` (run 48305237107).
-- AI handoff documentation contract: `completed/success` (run 48305237057).
-- Earlier verified passes on preceding commits include MiniUPnP text/lease source-policy checks and host sanitizer tests (for example run `48301266690` for commit `0c90fa7ddd6e7f044ae5bca7b2fdced0de11e629`). Do not treat an earlier SHA's PASS as validation of the latest parser changes.
-- XY-C1 firmware validation previously failed on an earlier commit because bounded lease-parser locals were undeclared; those declarations were added in commit `c5e0ead94f0bc9a0ef002e579c063fb90d3e9fb4`. A successful XY-C1 Build+TRX result for the latest source state has not been established here. Do not report firmware PASS until both build and TRX stages for the relevant SHA are green.
+### Validation at parent `61a61278ba5e73a2a8da158dafedb240ba283b21`
+- MiniUPnP network/text safety run `48309496875`: PASS.
+- MiniUPnP atomic configuration publication `48309497053`: PASS.
+- BusyBox/process lifecycle inventory `48309496955`: PASS.
+- MiniUPnP SSDP M-SEARCH `48309496970`, options parser `48309496988`, select descriptor `48309497046`, NFQUEUE SSDP `48309497104`, UDP receive `48309497018`, 802.1x `48309496893`, HTTPD `48309497324`, AI handoff docs `48309497157`: PASS.
+- NVRAM audit run `48309497051` and XY-C1 firmware run `48309497098` were in progress at last poll. The preceding XY-C1 SHA failed while compiling the lease replay function; that declaration has been restored on this main line. Require Build + TRX verification + artifact upload all PASS on one exact SHA before reporting firmware L3.
+- No physical-router L4 validation is claimed.
 
 ### First task for the next session
-1. Check the exact-SHA Actions for `04b5bd90079948bf8587ec701afbe6bab0f80054` (especially MiniUPnP network/lease text safety and XY-C1 firmware validation). Read failed job logs, fix source or assertions rather than relaxing tests, and rerun from the new atomic commit SHA.
-2. Audit remaining MiniUPnP persistence/lease callers for raw numeric conversions and ensure every caller of the capacity-aware indexed lookup handles both the named clock error and buffer error.
-3. After validation, update this handoff with the exact resulting SHA and job statuses.
+1. Check exact-SHA Actions for the new BusyBox result-policy commit; verify BusyBox GNU89 ASan/UBSan and source-contract checks.
+2. Check NVRAM run `48309497051` and XY-C1 run `48309497098` through completion; investigate any new failures. For XY-C1, verify Build, TRX, and artifact upload on the same SHA.
+3. Continue with an independently evidenced process lifecycle or service correctness defect; do not repeat the already-covered MiniUPnP NUL/staging/inode or lease replay declaration work without new failure evidence.
 
-<!-- CURRENT_SESSION_STATUS_END -->
+### Mandatory handoff checkpoint
+Every session MUST inspect the live repository state and exact-SHA Actions before ending. The checkpoint is mandatory; a document edit is conditional. If the facts and first action remain accurate, leave this file untouched and do not create a no-op commit.
+
 
 # 2026-12-09 — Session handoff: MiniUPnP lease/output safety
 

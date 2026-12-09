@@ -141,6 +141,17 @@ test_pidlist_vector_growth_rejects_invalid_arguments(void)
 }
 
 static void
+test_killall_self_match_survives_candidate_exit_races(void)
+{
+	assert(procps_killall_name_result(0, 0, 1) == 0);
+	assert(procps_killall_name_result(0, 0, 0) == 1);
+	assert(procps_killall_name_result(1, 0, 0) == 0);
+	assert(procps_killall_name_result(0, 2, 1) == 2);
+	assert(procps_killall_name_result(1, 3, 1) == 3);
+}
+
+
+static void
 test_scan_error_is_not_an_empty_result(void)
 {
 	pid_t empty[] = { 0 };
@@ -243,6 +254,7 @@ main(void)
 	test_pidlist_vector_growth_rejects_overflow();
 	test_pidlist_vector_growth_rejects_invalid_arguments();
 	test_scan_error_is_not_an_empty_result();
+	test_killall_self_match_survives_candidate_exit_races();
 	test_pid_generation_decisions();
 	test_timeout_parent_reuse_before_signal_is_skipped();
 	test_timeout_parent_start_time_parse();
