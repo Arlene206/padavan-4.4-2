@@ -729,3 +729,30 @@
 
 ---
 
+
+## 2026-12-09 — Defer BusyBox inetd SIGCHLD processing
+
+- The previous SIGCHLD handler called wait helpers, traversed the service list, mutated wait-service state/fd sets and emitted diagnostics. Those operations are not async-signal-safe and could race with configuration updates.
+- Handler now records only a coalesced sig_atomic_t flag. Main event loop takes it with SIGCHLD blocked, then reaps ready children in normal context; EINTR is retried, zero/ECHILD stops the drain, and other errors propagate.
+- Added injected wait/callback tests, source checker and focused workflow.
+- Commit `bbbe4fc5dadde5252250873a90d1fb4dd8124345`; exact result: XY-C1 Firmware Validation #48397974805: in_progress; GitHub Actions Workflow File Size Guard #48397975009: success; HTTPD Authentication and Security Regression #48397974649: success; AI handoff documentation contract #48397974995: success; BusyBox inetd deferred SIGCHLD regression #48397975151: success; Process lifecycle inventory - bbbe4fc5dadde5252250873a90d1fb4dd8124345 #48397974975: success; USB storage hotplug stability regression #48397974847: cancelled; NVRAM transaction boundary audit #48397974932: cancelled; Process inventory and lifecycle fail-closed regression #48397974857: success.
+
+---
+
+## 2026-12-09 — Defer all managed BusyBox inetd signals
+
+- SIGHUP reload, SIGALRM network retry and SIGTERM/SIGINT cleanup were also performed from signal context. Replaced these handlers with sig_atomic_t event recording and moved all work to the normal event loop.
+- Pending flags are snapshotted while all five managed signals are blocked, avoiding a lost-event window. Independent-flag tests and checker assertions cover the normal-context dispatch.
+- Commit `see current main`; exact result: no exact-SHA push run returned.
+- Corrected the source checker to delimit only the SIGCHLD handler, rather than including adjacent normal-context callback/reaper functions: `c1abf76ba7768509791858aad7bbfbfe0198eaf0`; exact result: HTTPD Authentication and Security Regression #48399147359: success; BusyBox inetd deferred SIGCHLD regression #48399147403: failure.
+
+---
+
+## 2026-12-09 — Repair PoPToP child reaping/waiting
+
+- Manager SIGCHLD reaper retries EINTR and reports unexpected errors; control child waits for its exact PPP child PID and validates the wait result.
+- Added shared wait policy, injected tests and source/workflow checks.
+- Source commit `79172f21959d722d41a609500cb67c1fbbc258e0`; checker corrections `6be45a5489b3ae72017fef7184eae85ded9ef908`, `2c09c30d50d61ec72a63aba128a548da94e17964`. Exact workflow results: AI handoff documentation contract #48396173025: success; HTTPD Authentication and Security Regression #48396173115: success; PoPToP control signal descriptor regression #48396173219: success; Process lifecycle inventory - 79172f21959d722d41a609500cb67c1fbbc258e0 #48396173060: success; PoPToP PID-file startup stability #48396173050: success; GitHub Actions Workflow File Size Guard #48396173061: success; NVRAM transaction boundary audit #48396173027: success; XY-C1 Firmware Validation #48396173037: success; XY-C1 Firmware Validation #48397121473: success; PoPToP control signal descriptor regression #48397121722: success; HTTPD Authentication and Security Regression #48397121818: success.
+
+---
+
