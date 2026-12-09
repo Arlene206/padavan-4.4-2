@@ -1,3 +1,10 @@
+## 2026-12-09 — Fail closed when USB device descriptor enumeration is incomplete
+
+- `search_devices()` skipped a device whenever `libusb_get_device_descriptor()` failed, then returned a normal count or NULL. The main path interpreted that as a complete scan and could report “Nothing to do” or make target-device success/count decisions without knowing whether an inaccessible device was the requested modem.
+- The scan now records the libusb error and returns a distinct `USB_MODESWITCH_DEVICE_SCAN_ERROR` sentinel. All four callers (initial target count, default-device lookup, Sony re-enumeration and post-switch target recount) abort on that status rather than converting an incomplete scan to a valid no-match. `SEARCH_BUSDEV` filters bus/address before querying descriptors on unrelated devices. Added host policy tests and static call-site/order contracts; exact-head Actions pending.
+
+---
+
 ## 2026-12-09 — Preflight every USB interface before driver detachment
 
 - Review of `detachDrivers()` found it skipped interfaces with invalid alternate-setting counts or NULL arrays. If a later interface was malformed but an earlier one valid, `checked` still became nonzero and the function could report success; most switching call sites ignore this return value.

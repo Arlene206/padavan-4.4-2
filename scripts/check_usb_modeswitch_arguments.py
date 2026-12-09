@@ -334,13 +334,38 @@ if "candidate_dev = devs[device_index];" not in source or "while ((dev = devs[i+
 if "test_device_list_result_validation" not in test:
     fail("libusb device-list count/pointer regression is missing")
 
-device_descriptor_check = source.index(
-    "if (libusb_get_device_descriptor(candidate_dev, &descriptor) < 0)", search_devices_start
+search_devices_end = source.index("/* Autodetect bulk endpoints", search_devices_start)
+search_devices_body = source[search_devices_start:search_devices_end]
+descriptor_query = search_devices_body.index(
+    "descriptor_status = libusb_get_device_descriptor(candidate_dev, &descriptor);"
 )
-device_descriptor_skip = source.index("continue;", device_descriptor_check)
-device_vendor_read = source.index("descriptor.idVendor", device_descriptor_skip)
-if not device_descriptor_check < device_descriptor_skip < device_vendor_read:
-    fail("search_devices must skip a device when its descriptor query fails before reading vendor/product fields")
+descriptor_error_guard = search_devices_body.index(
+    "usb_modeswitch_device_descriptor_query_failed(descriptor_status)", descriptor_query
+)
+descriptor_error_state = search_devices_body.index(
+    "scan_error = descriptor_status;", descriptor_error_guard
+)
+descriptor_error_continue = search_devices_body.index("continue;", descriptor_error_state)
+descriptor_vendor_read = search_devices_body.index("descriptor.idVendor", descriptor_error_continue)
+if not descriptor_query < descriptor_error_guard < descriptor_error_state < descriptor_error_continue < descriptor_vendor_read:
+    fail("search_devices must record descriptor failures as an incomplete scan before skipping device metadata")
+
+bus_filter = search_devices_body.index("if (mode == SEARCH_BUSDEV)")
+bus_filter_continue = search_devices_body.index("continue;", bus_filter)
+if not bus_filter < bus_filter_continue < descriptor_query:
+    fail("bus/device searches must filter unrelated devices before descriptor queries")
+
+if "USB_MODESWITCH_DEVICE_SCAN_ERROR" not in policy or \
+   "test_device_descriptor_scan_failure_policy" not in test:
+    fail("incomplete USB descriptor-scan result policy regression is missing")
+for call_marker in (
+    "usb_modeswitch_device_scan_result_is_error(targetDeviceCount)",
+    "usb_modeswitch_device_scan_result_is_error(numDefaults)",
+    "usb_modeswitch_device_scan_result_is_error(found)",
+    "usb_modeswitch_device_scan_result_is_error(newTargetCount)",
+):
+    if call_marker not in source:
+        fail(f"search_devices caller does not stop on incomplete enumeration: {call_marker}")
 message_allocation_if = source.index("if (usb_modeswitch_allocate_message_buffers(")
 message_allocation_abort = source.index("abortExit();", message_allocation_if)
 first_message_endpoint = source.index("if (!MessageEndpoint)", message_allocation_abort)
@@ -404,6 +429,7 @@ for marker in (
     "USB modeswitch MBIM VID/PID and bus-device match policy: PASS",
     "USB modeswitch MBIM scan error result policy: PASS",
     "USB modeswitch libusb device-list result policy: PASS",
+    "USB modeswitch device descriptor scan failure policy: PASS",
     "USB modeswitch dispatcher Tcl argv serialization policy: PASS",
 ):
     if marker not in test:

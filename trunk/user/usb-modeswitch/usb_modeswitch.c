@@ -579,7 +579,11 @@ int main(int argc, char **argv)
 	if (searchMode != SEARCH_BUSDEV && (TargetVendor || TargetClass)) {
 		SHOW_PROGRESS(output,"Look for target devices ...\n");
 		search_devices(&targetDeviceCount, TargetVendor, TargetProductList, TargetClass, 0,
-				SEARCH_TARGET);
+				SEARCH_TARGET); 
+		if (usb_modeswitch_device_scan_result_is_error(targetDeviceCount)) {
+			fprintf(stderr, "Could not reliably enumerate target USB devices. Abort\n");
+			abortExit();
+		}
 
 		if (targetDeviceCount) {
 			SHOW_PROGRESS(output," Found devices in target mode or class (%d)\n", targetDeviceCount);
@@ -597,7 +601,11 @@ int main(int argc, char **argv)
 		return EXIT_FAILURE;
 	}
 	dev = search_devices(&numDefaults, DefaultVendor, DefaultProductList, TargetClass,
-		Configuration, searchMode);
+		Configuration, searchMode); 
+	if (usb_modeswitch_device_scan_result_is_error(numDefaults)) {
+		fprintf(stderr, "Could not reliably enumerate default USB devices. Abort\n");
+		abortExit();
+	}
 
 	if (numDefaults) {
 		SHOW_PROGRESS(output," Found devices in default mode (%d)\n", numDefaults);
@@ -1557,7 +1565,11 @@ int switchSonyMode ()
 	while ( dev == 0 && i < 30 ) {
 		if ( i > 5 ) {
 			dev = search_devices(&found, DefaultVendor, DefaultProductList, TargetClass,
-					0, SEARCH_TARGET);
+					0, SEARCH_TARGET); 
+			if (usb_modeswitch_device_scan_result_is_error(found)) {
+				fprintf(stderr, "Could not reliably detect the returning Sony USB device. Abort\n");
+				abortExit();
+			}
 		}
 		if ( dev != 0 )
 			break;
@@ -1777,7 +1789,11 @@ int checkSuccess()
 		for (i=i; i < CheckSuccess; i++) {
 			SHOW_PROGRESS(output," Search for target devices ...\n");
 			dev = search_devices(&newTargetCount, TargetVendor, TargetProductList,
-					TargetClass, 0, SEARCH_TARGET);
+					TargetClass, 0, SEARCH_TARGET); 
+			if (usb_modeswitch_device_scan_result_is_error(newTargetCount)) {
+				fprintf(stderr, "Could not reliably recount target USB devices. Abort\n");
+				abortExit();
+			}
 
 			if (dev && (newTargetCount > targetDeviceCount)) {
 				if (verbose) {
@@ -1887,7 +1903,7 @@ struct libusb_device* search_devices( int *numFound, int vendor, char* productLi
 {
 	char *listcopy=NULL, *token;
 	unsigned char buffer[2];
-	int devClass, product;
+	int devClass, product, descriptor_status, scan_error = 0;
 	struct libusb_device* right_dev = NULL;
 	struct libusb_device* selected_dev = NULL;
 	struct libusb_device* candidate_dev;
@@ -1929,18 +1945,24 @@ struct libusb_device* search_devices( int *numFound, int vendor, char* productLi
 		struct libusb_device_descriptor descriptor;
 
 		candidate_dev = devs[device_index];
-		if (libusb_get_device_descriptor(candidate_dev, &descriptor) < 0) {
-			if (verbose)
-				fprintf(output, "   skip device: USB descriptor query failed\\n");
-			continue;
-		}
-
+		/*
+		 * A bus/device lookup does not depend on descriptors from unrelated
+		 * devices. Filter those out before querying their metadata.
+		 */
 		if (mode == SEARCH_BUSDEV) {
 			if ((libusb_get_bus_number(candidate_dev) != busnum) ||
 				(libusb_get_device_address(candidate_dev) != devnum))
 				continue;
-			else
-				SHOW_PROGRESS(output," bus/device number matched\n");
+			SHOW_PROGRESS(output," bus/device number matched\n");
+		}
+
+		descriptor_status = libusb_get_device_descriptor(candidate_dev, &descriptor);
+		if (usb_modeswitch_device_descriptor_query_failed(descriptor_status)) {
+			if (scan_error == 0)
+				scan_error = descriptor_status;
+			if (verbose)
+				fprintf(output, "   USB descriptor query failed; scan is incomplete\\n");
+			continue;
 		}
 
 		if (verbose)
@@ -2041,6 +2063,19 @@ struct libusb_device* search_devices( int *numFound, int vendor, char* productLi
 	}
 	if (listcopy != NULL)
 		free(listcopy);
+
+	if (scan_error < 0) {
+		fprintf(stderr, "USB device enumeration was incomplete: descriptor query failed (%s, %d). Abort\n",
+				libusb_error_name(scan_error), scan_error);
+		libusb_free_device_list(devs, 1);
+		if (search_device_reference != NULL) {
+			libusb_unref_device(search_device_reference);
+			search_device_reference = NULL;
+		}
+		dev = NULL;
+		*numFound = USB_MODESWITCH_DEVICE_SCAN_ERROR;
+		return NULL;
+	}
 
 	/*
 	 * The caller keeps the returned device after this enumeration ends.

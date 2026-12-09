@@ -316,6 +316,22 @@ test_detach_driver_altsetting_preflight_policy(void)
 
 
 static int
+test_device_descriptor_scan_failure_policy(void)
+{
+    if (!usb_modeswitch_device_scan_result_is_error(
+            USB_MODESWITCH_DEVICE_SCAN_ERROR) ||
+        usb_modeswitch_device_scan_result_is_error(0) ||
+        usb_modeswitch_device_scan_result_is_error(1))
+        return fail("incomplete device scan was confused with a valid device count");
+    if (!usb_modeswitch_device_descriptor_query_failed(-5) ||
+        usb_modeswitch_device_descriptor_query_failed(0))
+        return fail("libusb descriptor query status was classified incorrectly");
+
+    return 0;
+}
+
+
+static int
 test_device_list_result_validation(void)
 {
     int devices[1] = { 1 };
@@ -641,6 +657,9 @@ main(void)
     if (test_detach_driver_altsetting_preflight_policy() != 0)
         return 1;
     puts("USB modeswitch all-interface alternate-setting preflight policy: PASS");
+    if (test_device_descriptor_scan_failure_policy() != 0)
+        return 1;
+    puts("USB modeswitch device descriptor scan failure policy: PASS");
     if (test_device_list_result_validation() != 0)
         return 1;
     puts("USB modeswitch libusb device-list result policy: PASS");

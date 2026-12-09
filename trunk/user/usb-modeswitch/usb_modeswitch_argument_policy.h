@@ -43,6 +43,20 @@ usb_modeswitch_device_list_is_valid(ssize_t device_count, const void *devices)
     return device_count >= 0 && devices != NULL;
 }
 
+#define USB_MODESWITCH_DEVICE_SCAN_ERROR (-1)
+
+static int
+usb_modeswitch_device_scan_result_is_error(int num_found)
+{
+    return num_found == USB_MODESWITCH_DEVICE_SCAN_ERROR;
+}
+
+static int
+usb_modeswitch_device_descriptor_query_failed(int descriptor_status)
+{
+    return descriptor_status < 0;
+}
+
 /*
  * Copy command-line protocol messages without allowing a full-capacity
  * argument to leave the fixed-size destination unterminated.
