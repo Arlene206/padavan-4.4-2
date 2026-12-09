@@ -325,8 +325,8 @@ transmission_proc_stat()
 	return 0
 }
 
-# Return 0 for the exact executable/start-time identity, 1 for absent or
-# replaced PID, and 2 when procfs cannot provide a complete identity.
+# Identity status: 0=exact executable/start-time, 1=absent or zombie,
+# 2=unreadable procfs or changed PID generation, 3=definite nonmatching image.
 transmission_process_identity_matches()
 {
 	transmission_identity_pid="$1"
@@ -339,7 +339,7 @@ transmission_process_identity_matches()
 	[ "$transmission_identity_stat_status" -eq 0 ] || return "$transmission_identity_stat_status"
 	case "$transmission_stat_comm" in
 		transmission-da|transmission-daemon) ;;
-		*) return 1 ;;
+		*) return 3 ;;
 	esac
 	if [ -z "$transmission_expected_exe" ]; then
 		transmission_expected_exe=$(stat -L -c '%d:%i' "$SVC_PATH" 2>/dev/null) || return 2
@@ -348,7 +348,7 @@ transmission_process_identity_matches()
 		[ -d "$transmission_identity_dir" ] && return 2
 		return 1
 	}
-	[ "$transmission_actual_exe" = "$transmission_expected_exe" ] || return 1
+	[ "$transmission_actual_exe" = "$transmission_expected_exe" ] || return 3
 
 	# /proc/PID/stat and /proc/PID/exe are independent reads. Revalidate the
 	# start_time after resolving the executable before accepting this identity.
@@ -361,13 +361,13 @@ transmission_process_identity_matches()
 	fi
 	case "$transmission_stat_comm" in
 		transmission-da|transmission-daemon) ;;
-		*) return 1 ;;
+		*) return 3 ;;
 	esac
-	[ "$transmission_stat_start_time" = "$transmission_identity_initial_start_time" ] || return 1
+	[ "$transmission_stat_start_time" = "$transmission_identity_initial_start_time" ] || return 2
 
 	if [ -n "$transmission_identity_required_start" ] &&
 	   [ "$transmission_stat_start_time" != "$transmission_identity_required_start" ]; then
-		return 1
+		return 2
 	fi
 	transmission_identity_start_time="$transmission_stat_start_time"
 	return 0
@@ -396,7 +396,7 @@ transmission_process_state_once()
 		else
 			transmission_identity_status=$?
 			case "$transmission_identity_status" in
-				1) ;;
+				1|3) ;; # Absent/zombie or a definite unrelated process.
 				*) return 2 ;;
 			esac
 		fi
@@ -420,9 +420,21 @@ transmission_process_state_once()
 		if transmission_process_identity_matches "$transmission_scan_pid" "$transmission_scan_start"; then
 			transmission_scan_verified_pids="${transmission_scan_verified_pids}${transmission_scan_verified_pids:+ }$transmission_scan_pid:$transmission_identity_start_time"
 		else
-			[ -d "$transmission_scan_dir" ] || continue
-			# An extant changed or unreadable PID invalidates the whole snapshot.
-			return 2
+			transmission_scan_identity_status=$?
+			case "$transmission_scan_identity_status" in
+				1|3)
+					# The captured process exited or this PID now runs a
+					# definitely unrelated image. Neither may enter the snapshot.
+					continue
+					;;
+				2)
+					[ -d "$transmission_scan_dir" ] || continue
+					# A live PID with changed generation or unreadable identity
+					# makes the whole snapshot UNKNOWN.
+					return 2
+					;;
+				*) return 2 ;;
+			esac
 		fi
 	done
 
@@ -477,8 +489,10 @@ transmission_signal_identity()
 		:
 	else
 		transmission_signal_identity_status=$?
-		[ "$transmission_signal_identity_status" -eq 1 ] && return 0
-		return 2
+		case "$transmission_signal_identity_status" in
+			1|3) return 0 ;; # The PID is absent or no longer the target image.
+			*) return 2 ;;
+		esac
 	fi
 	if kill "-$transmission_signal_name" "$transmission_signal_pid" >/dev/null 2>&1; then
 		return 0
@@ -490,8 +504,10 @@ transmission_signal_identity()
 		return "$transmission_signal_status"
 	else
 		transmission_signal_identity_status=$?
-		[ "$transmission_signal_identity_status" -eq 1 ] && return 0
-		return 2
+		case "$transmission_signal_identity_status" in
+			1|3) return 0 ;; # The PID is absent or no longer the target image.
+			*) return 2 ;;
+		esac
 	fi
 }
 

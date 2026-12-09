@@ -20,8 +20,10 @@ mkdir -p "$TEST_PROC_ROOT" "$TMP_DIR/bin"
 EVENTS="$TMP_DIR/events"; : > "$EVENTS"
 TEST_EXE_REUSE_TRIGGERED="$TMP_DIR/exe-reuse-triggered"
 TEST_FULL_SCAN_REUSE_TRIGGERED="$TMP_DIR/full-scan-reuse-triggered"
+TEST_FULL_SCAN_NONMATCH_TRIGGERED="$TMP_DIR/full-scan-nonmatch-triggered"
 TEST_EXE_REUSE_ON_STAT=0
 TEST_FULL_SCAN_REUSE_ON_STAT=0
+TEST_FULL_SCAN_NONMATCH_ON_STAT=0
 TEST_TERM_STUCK=0; TEST_SIGNAL_FAILURE=0
 logger() { :; }
 sleep() { :; }
@@ -32,6 +34,12 @@ stat() {
     : > "$TEST_FULL_SCAN_REUSE_TRIGGERED"
     printf '%s (%s) S 1 1 1 0 -1 0 0 0 0 0 0 0 0 0 0 0 1 0 %s\n' \
       123 transmission-daemon 7103 > "$TRANSMISSION_PROC_ROOT/123/stat"
+  fi
+  if [ "${TEST_FULL_SCAN_NONMATCH_ON_STAT:-0}" = 1 ] &&
+     [ "${4:-}" = "$TRANSMISSION_PROC_ROOT/124/exe" ] &&
+     [ ! -e "$TEST_FULL_SCAN_NONMATCH_TRIGGERED" ]; then
+    : > "$TEST_FULL_SCAN_NONMATCH_TRIGGERED"
+    ln -sfn "$TEST_SPOOF_BIN" "$TRANSMISSION_PROC_ROOT/123/exe"
   fi
   if [ "${TEST_EXE_REUSE_ON_STAT:-0}" = 1 ] &&
      [ "${4:-}" = "$TRANSMISSION_PROC_ROOT/123/exe" ] &&
@@ -60,9 +68,10 @@ make_proc() {
 }
 reset_state() {
   rm -rf "$TEST_PROC_ROOT"; mkdir -p "$TEST_PROC_ROOT"
-  : > "$EVENTS"; rm -f "$TEST_EXE_REUSE_TRIGGERED" "$TEST_FULL_SCAN_REUSE_TRIGGERED"
+  : > "$EVENTS"; rm -f "$TEST_EXE_REUSE_TRIGGERED" "$TEST_FULL_SCAN_REUSE_TRIGGERED" "$TEST_FULL_SCAN_NONMATCH_TRIGGERED"
   TEST_EXE_REUSE_ON_STAT=0
   TEST_FULL_SCAN_REUSE_ON_STAT=0
+  TEST_FULL_SCAN_NONMATCH_ON_STAT=0
   TEST_TERM_STUCK=0; TEST_SIGNAL_FAILURE=0
   make_proc 1 init "$TEST_SPOOF_BIN" 1001
 }
@@ -126,6 +135,22 @@ transmission_proc_stat 123 || fail "recycled PID stat fixture is unreadable"
 [ "$transmission_stat_start_time" = 7103 ] || fail "late-PID fixture did not install the replacement start_time"
 [ -z "$transmission_process_pids" ] || fail "UNKNOWN full-scan snapshot published a partial PID list: $transmission_process_pids"
 echo "Transmission full procfs scan revalidates original PID generations: PASS"
+reset_state
+make_proc 123 transmission-daemon "$TEST_BIN" 7201
+make_proc 124 transmission-daemon "$TEST_BIN" 7202
+TEST_FULL_SCAN_NONMATCH_ON_STAT=1
+if transmission_process_state_once; then
+  nonmatch_scan_state=0
+else
+  nonmatch_scan_state=$?
+fi
+[ -e "$TEST_FULL_SCAN_NONMATCH_TRIGGERED" ] || fail "late unrelated-image injection did not run"
+[ "$nonmatch_scan_state" -eq 0 ] || fail "definite unrelated PID reuse poisoned the complete inventory ($nonmatch_scan_state)"
+[ "$transmission_process_pids" = "124:7202" ] || fail "scan did not retain only the remaining verified daemon: $transmission_process_pids"
+[ "$TEST_PROC_ROOT/123/exe" -ef "$TEST_SPOOF_BIN" ] || fail "unrelated executable was not installed on the stale PID"
+transmission_signal_snapshot TERM "$transmission_process_pids" || fail "remaining verified daemon could not be signalled"
+[ "$(cat "$EVENTS")" = "-TERM 124" ] || fail "late scan signalled a recycled PID or missed the valid daemon: $(cat "$EVENTS")"
+echo "Transmission late unrelated PID reuse is skipped while remaining verified daemon is signalled: PASS"
 reset_state
 make_proc 123 transmission-daemon "$TEST_BIN" 5001
 TEST_TERM_STUCK=1

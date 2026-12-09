@@ -31,6 +31,9 @@ required_match = identity.index(
 assert first_stat < exe_stat < second_stat < start_match < required_match
 assert 'case "$transmission_stat_comm" in' in identity
 assert "transmission-da|transmission-daemon" in identity
+assert "return 3" in identity
+assert '[ "$transmission_stat_start_time" = "$transmission_identity_initial_start_time" ] || return 2' in identity
+assert ' [ "$transmission_stat_start_time" != "$transmission_identity_required_start" ]; then\n\t\treturn 2' in identity
 assert "command -v stat" not in source
 assert "command() { return 127; }" in test
 assert "process inventory required optional command builtin" in test
@@ -46,10 +49,18 @@ generation_check = process_scan.index('transmission_process_identity_matches "$t
 vanished_check = process_scan.index('[ -d "$transmission_scan_dir" ] || continue', generation_check)
 binary_recheck = process_scan.index('transmission_expected_exe_after=$(stat -L -c \'%d:%i\' "$SVC_PATH" 2>/dev/null)')
 publish_snapshot = process_scan.index('transmission_process_pids=$transmission_scan_verified_pids')
-assert candidate_append < post_scan < generation_check < vanished_check < binary_recheck < publish_snapshot
+assert candidate_append < post_scan < generation_check < binary_recheck < publish_snapshot
+scan_failure_status = process_scan.index("transmission_scan_identity_status=$?", generation_check)
+scan_failure_case = process_scan.index('case "$transmission_scan_identity_status" in', scan_failure_status)
+assert generation_check < scan_failure_status < scan_failure_case < binary_recheck
+assert "1|3)" in process_scan and '[ -d "$transmission_scan_dir" ] || continue' in process_scan
 assert "TEST_FULL_SCAN_REUSE_ON_STAT=1" in test
 assert '"$TRANSMISSION_PROC_ROOT/124/exe"' in test
 assert "Transmission full procfs scan revalidates original PID generations: PASS" in test
+assert "TEST_FULL_SCAN_NONMATCH_ON_STAT=1" in test
+assert "Transmission late unrelated PID reuse is skipped while remaining verified daemon is signalled: PASS" in test
+assert '[ "$transmission_process_pids" = "124:7202" ]' in test
+assert 'late scan signalled a recycled PID or missed the valid daemon' in test
 assert '[ -z "$transmission_process_pids" ]' in test
 
 start_pos = source.index("func_start()")
