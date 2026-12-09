@@ -2083,11 +2083,11 @@ qmi_owner_at = qmi_control.index("modem_qmi_owner_session_preflight(")
 qmi_owner_write_at = qmi_control.index("modem_qmi_owner_file_write(")
 qmi_start_at = qmi_control.index("qmi_control_network_start(device_path)")
 assert qmi_lock_at < qmi_identity_at < qmi_owner_at < qmi_owner_write_at < qmi_start_at
-qmi_rollback = tight(body(USB_SOURCE, "qmi_control_network_rollback_start(const char *device_path)"))
+qmi_rollback = tight(body(USB_SOURCE, "qmi_control_network_rollback_start(char *device_path)"))
 assert "qmi_control_network_stop_locked(device_path)" in qmi_rollback
 
 # Stop reconnects to the exact persisted WDS CID via its lock-held helper.
-qmi_stop = tight(body(USB_SOURCE, "qmi_control_network_stop_locked(const char *device_path)"))
+qmi_stop = tight(body(USB_SOURCE, "qmi_control_network_stop_locked(char *device_path)"))
 assert "get_qmi_handle(QMI_CLIENT_ID)" in qmi_stop
 assert "get_qmi_handle(QMI_HANDLE_PDH)" in qmi_stop
 assert "modem_qmi_stop_preflight(qmi_client_id,client_id_read_status,pdh_handle,pdh_read_status,&stop_required)" in qmi_stop

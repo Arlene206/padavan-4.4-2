@@ -1,3 +1,10 @@
+## 2026-12-09 — Refresh remaining QMI helper body signatures in WAN checker
+
+- The QMI helper signature change also left two later body-extraction calls in `scripts/check_modem_wan_start_status.py` using the old `const char *device_path` signatures. The earlier checks were updated, but the later rollback and stop-body checks still raised “missing function body” in the exact WAN/firmware/process checks on SHA `4cc78abe01cecf253454959706197338c407afe2`.
+- Updated both remaining source-body lookups to the mutable path signatures. This completes the static checker migration; exact-SHA Actions rerun pending.
+
+---
+
 ## 2026-12-09 — Update QMI device-path workflow signatures
 
 - The exact USB modem identity workflow on `d3e2972573dfff947b03dd7eb1536d283e2a840f` and `4cc78abe01cecf253454959706197338c407afe2` failed its source contract because three inline checks still searched for the previous `const char *device_path` QMI helper signatures. The production helpers now correctly accept the writable path buffer built and length-checked in `qmi_control_network()`.
