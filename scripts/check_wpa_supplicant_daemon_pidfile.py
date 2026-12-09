@@ -58,6 +58,13 @@ def main() -> None:
     require("CONFIG_OS=" not in config,
             "the package config now overrides the default OS backend; review this checker")
 
+    writer = body(header, "wpa_daemon_pidfile_write_all_with(")
+    require("WPA_DAEMON_PIDFILE_MAX_EINTR 8U" in header and
+            "++consecutive_eintr <= WPA_DAEMON_PIDFILE_MAX_EINTR" in writer and
+            "consecutive_eintr = 0;" in writer and
+            "errno = EIO;" in writer and "count == 0" in writer,
+            "PID-file writes must bound consecutive EINTR and reject stalled/invalid writes")
+
     for required in (
         "wpa_daemon_pidfile_validate_parent",
         "wpa_daemon_pidfile_snapshot_target",
@@ -79,6 +86,9 @@ def main() -> None:
         "test_non_daemon_cleanup_does_not_remove_existing_file",
         "test_cleanup_preserves_replacement",
         "test_unsafe_parent_and_invalid_arguments",
+        "test_pidfile_writer_retries_and_resets_after_progress",
+        "test_pidfile_writer_bounds_consecutive_eintr",
+        "test_pidfile_writer_rejects_invalid_progress",
     ):
         require(required in test, f"regression coverage is missing: {required}")
     print("wpa_supplicant daemon PID-file source integration: PASS")

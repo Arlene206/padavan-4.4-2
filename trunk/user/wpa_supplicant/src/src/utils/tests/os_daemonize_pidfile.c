@@ -41,6 +41,123 @@ assert_file_equals(const char *path, const char *expected)
     assert(strcmp(buffer, expected) == 0);
 }
 
+struct injected_write_step {
+    ssize_t result;
+    int error;
+};
+
+struct injected_writer {
+    const struct injected_write_step *steps;
+    size_t step_count;
+    size_t step_index;
+    char output[32];
+    size_t output_length;
+    unsigned int calls;
+};
+
+static ssize_t
+injected_pidfile_write(void *context, int fd, const void *data, size_t length)
+{
+    struct injected_writer *writer = context;
+    const struct injected_write_step *step;
+
+    (void)fd;
+    assert(writer != NULL);
+    assert(writer->step_index < writer->step_count);
+    step = &writer->steps[writer->step_index++];
+    writer->calls++;
+
+    if (step->result < 0) {
+        errno = step->error;
+        return -1;
+    }
+    if (step->result > 0 && (size_t)step->result <= length) {
+        assert(writer->output_length + (size_t)step->result <=
+               sizeof(writer->output));
+        memcpy(writer->output + writer->output_length, data,
+               (size_t)step->result);
+        writer->output_length += (size_t)step->result;
+    }
+    return step->result;
+}
+
+static void
+test_pidfile_writer_retries_and_resets_after_progress(void)
+{
+    static const struct injected_write_step steps[] = {
+        { -1, EINTR }, { -1, EINTR }, { 2, 0 }, { -1, EINTR }, { 3, 0 }
+    };
+    struct injected_writer writer;
+
+    memset(&writer, 0, sizeof(writer));
+    writer.steps = steps;
+    writer.step_count = sizeof(steps) / sizeof(steps[0]);
+    assert(wpa_daemon_pidfile_write_all_with(
+               7, "12345", 5, injected_pidfile_write, &writer) == 0);
+    assert(writer.calls == 5U);
+    assert(writer.output_length == 5U);
+    assert(memcmp(writer.output, "12345", 5) == 0);
+}
+
+static void
+test_pidfile_writer_bounds_consecutive_eintr(void)
+{
+    static const struct injected_write_step steps[] = {
+        { -1, EINTR }, { -1, EINTR }, { -1, EINTR },
+        { -1, EINTR }, { -1, EINTR }, { -1, EINTR },
+        { -1, EINTR }, { -1, EINTR }, { -1, EINTR }
+    };
+    struct injected_writer writer;
+
+    memset(&writer, 0, sizeof(writer));
+    writer.steps = steps;
+    writer.step_count = sizeof(steps) / sizeof(steps[0]);
+    errno = 0;
+    assert(wpa_daemon_pidfile_write_all_with(
+               7, "1", 1, injected_pidfile_write, &writer) == -1);
+    assert(errno == EINTR);
+    assert(writer.calls == WPA_DAEMON_PIDFILE_MAX_EINTR + 1U);
+    assert(writer.output_length == 0U);
+}
+
+static void
+test_pidfile_writer_rejects_invalid_progress(void)
+{
+    static const struct injected_write_step zero_step[] = { { 0, 0 } };
+    static const struct injected_write_step empty_errno_step[] = { { -1, 0 } };
+    static const struct injected_write_step oversized_step[] = { { 6, 0 } };
+    struct injected_writer writer;
+
+    memset(&writer, 0, sizeof(writer));
+    writer.steps = zero_step;
+    writer.step_count = 1;
+    errno = 0;
+    assert(wpa_daemon_pidfile_write_all_with(
+               7, "12345", 5, injected_pidfile_write, &writer) == -1);
+    assert(errno == EIO);
+
+    memset(&writer, 0, sizeof(writer));
+    writer.steps = empty_errno_step;
+    writer.step_count = 1;
+    errno = 0;
+    assert(wpa_daemon_pidfile_write_all_with(
+               7, "1", 1, injected_pidfile_write, &writer) == -1);
+    assert(errno == EIO);
+
+    memset(&writer, 0, sizeof(writer));
+    writer.steps = oversized_step;
+    writer.step_count = 1;
+    errno = 0;
+    assert(wpa_daemon_pidfile_write_all_with(
+               7, "12345", 5, injected_pidfile_write, &writer) == -1);
+    assert(errno == EIO);
+
+    errno = 0;
+    assert(wpa_daemon_pidfile_write_all_with(
+               -1, "1", 1, injected_pidfile_write, &writer) == -1);
+    assert(errno == EINVAL);
+}
+
 static void
 test_atomic_pid_record_and_owner_cleanup(const char *directory)
 {
@@ -167,6 +284,9 @@ main(void)
     char directory[] = "/tmp/wpa-daemon-pidfile.XXXXXX";
 
     assert(mkdtemp(directory) != NULL);
+    test_pidfile_writer_retries_and_resets_after_progress();
+    test_pidfile_writer_bounds_consecutive_eintr();
+    test_pidfile_writer_rejects_invalid_progress();
     test_atomic_pid_record_and_owner_cleanup(directory);
     test_legacy_pidfile_permissions_are_migrated(directory);
     test_symlink_and_hardlink_targets_are_rejected(directory);

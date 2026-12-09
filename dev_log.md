@@ -1,3 +1,19 @@
+## 2026-12-09 12:15 UTC+8 — Bound interrupted writes in wpa_supplicant PID-file publication
+
+- The shared daemon PID-file writer retried `write(2)` after `EINTR` without a limit. A sustained stream of caught-signal interruptions could hold the post-daemonization startup path indefinitely before the PID file was published.
+- Added an injectable writer seam and an eight-consecutive-`EINTR` limit. Positive write progress resets the consecutive retry budget; zero/oversized progress and errno-less failures return `EIO`, while genuine errors are preserved. Added GNU89 ASan/UBSan regression cases for partial writes interleaved with interruptions, retry exhaustion, zero progress, oversized results, errno-less failure and invalid descriptors. Existing workflow path filters already cover the header, test and checker.
+- Parent main: `3decd390624e6eaec4bd7ecfa03c5a0c0770cccc`. Source, tests, checker and this record are in THIS COMMIT. Local checkout/compiler tests were unavailable; exact-head Actions are the validation gate. No firmware L3 or physical-router L4 claim.
+
+---
+
+## 2026-12-09 — Complete BusyBox process selection and firmware trigger coverage
+
+- BusyBox `pgrep -o/-n` selection now compares kernel process start times, and its complete-inventory/current-generation contract is covered by the source checker and sanitizer regression. Source commit `bdf679a221fcb3cfba4cd28e0da0dc626b238699` plus checker corrections `75f798e6848e2c37542c7674efa7d36fa74f1107`, `2f6afbad5b57ccaf5778f561095f89d6bfb6cf9c` and `87df3de47cd9f437fe6c690d5ac52fafce77ad92`.
+- BusyBox `pidof -s` now stops after the first PID actually emitted across multiple names. Main source/policy commit `5fa66f6c2aa9f06f2f7508616382bd3244f71ec1`; testsuite regression `de079d140521ea321c02bcd5cf443e781517601c`; XY-C1 input-trigger correction `2c5c2289f2962e81c5df99f961baeb54907ddd32`.
+- Exact-head BusyBox #48227340474 (43 steps), Process inventory #48227340401, storage #48227340428 (63 steps), HTTPD #48227340429, AI docs #48227341254 and workflow-size #48227340443 all PASSed on `de079d14`. The XY-C1 workflow #48227707854 for `2c5c228` had completed its guards and was still building; TRX/artifact were pending at the last inspection. No L3 claim for that SHA at this checkpoint.
+
+---
+
 ## 2026-12-08 — Transmission reload regression is now explicitly gated
 
 - Added argv-bearing procfs fixtures for Transmission reload identity, with the expected fd-backed config/log/PID-file argument tokens: `12ea409201f100ce7a3a37fd594b975214a1425f`.

@@ -79,26 +79,65 @@ wpa_daemon_pidfile_snapshot_target(const char *path, struct stat *st,
     return 0;
 }
 
+typedef ssize_t (*wpa_daemon_pidfile_write_fn)(
+    void *context, int fd, const void *data, size_t length);
+
+#define WPA_DAEMON_PIDFILE_MAX_EINTR 8U
+
+static inline ssize_t
+wpa_daemon_pidfile_system_write(void *context, int fd, const void *data,
+                                size_t length)
+{
+    (void)context;
+    return write(fd, data, length);
+}
+
+/*
+ * Bound consecutive interruptions so signal storms cannot stall daemon
+ * startup indefinitely. Successful progress resets the retry budget.
+ */
 static inline int
-wpa_daemon_pidfile_write_all(int fd, const char *record, size_t length)
+wpa_daemon_pidfile_write_all_with(int fd, const char *record, size_t length,
+                                  wpa_daemon_pidfile_write_fn write_fn,
+                                  void *context)
 {
     size_t offset = 0;
+    unsigned int consecutive_eintr = 0;
+
+    if (fd < 0 || (length != 0 && record == NULL) || write_fn == NULL) {
+        errno = EINVAL;
+        return -1;
+    }
 
     while (offset < length) {
-        ssize_t count = write(fd, record + offset, length - offset);
+        ssize_t count = write_fn(context, fd, record + offset,
+                                 length - offset);
 
         if (count < 0) {
-            if (errno == EINTR)
+            if (errno == EINTR &&
+                ++consecutive_eintr <= WPA_DAEMON_PIDFILE_MAX_EINTR)
                 continue;
+            if (errno == EINTR)
+                errno = EINTR;
+            else if (errno == 0)
+                errno = EIO;
             return -1;
         }
-        if (count == 0) {
+        if (count == 0 || (size_t)count > length - offset) {
             errno = EIO;
             return -1;
         }
         offset += (size_t)count;
+        consecutive_eintr = 0;
     }
     return 0;
+}
+
+static inline int
+wpa_daemon_pidfile_write_all(int fd, const char *record, size_t length)
+{
+    return wpa_daemon_pidfile_write_all_with(
+        fd, record, length, wpa_daemon_pidfile_system_write, NULL);
 }
 
 /* Publish a compatible PID-only record using a private sibling and rename. */
