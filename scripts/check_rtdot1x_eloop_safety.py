@@ -551,7 +551,7 @@ assert "test_identifier_reuse_prune_cancels_old_timeout();" in RADIUS_RETRY_TEST
 assert "802.1x RADIUS retry timer allocation, queue-count, response-reschedule, identifier-reuse and clock-failure policy: PASS" in RADIUS_RETRY_TEST
 assert "queue_changed = 1;" in GET_ID
 assert "if (queue_changed)" in GET_ID
-assert GET_ID.index("Radius_client_pending_count_after_remove(") < GET_ID.index("Radius_client_reschedule_retry_timer(rtapd)")
+assert GET_ID.index("radius_client_pending_count_after_remove(") < GET_ID.index("Radius_client_reschedule_retry_timer(rtapd)")
 assert GET_ID.index("Radius_client_reschedule_retry_timer(rtapd)") < GET_ID.index("return id;")
 print("PASS: 802.1x RADIUS identifier reuse unlinks entries and decrements pending count")
 

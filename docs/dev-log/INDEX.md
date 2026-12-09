@@ -1,3 +1,8 @@
+## 2026-12-10 rolling-window rotation
+
+- [part-074.md](2026/12/part-074.md) — 100 complete records preserved verbatim in chronological order, from **2026-12-09 — Tighten BusyBox inetd signal source contract** through **2026-12-10 — Compact roadmap and verify daemon signal-wait regressions**; 92891 UTF-8 bytes; Git blob `c456016c3088cc457e2b49bfaf371116020d50b0`.
+- The pre-rotation root `dev_log.md` contained 120 complete records (source blob `f0bf0e2ea118b9d7f95b83871ec6fb5780a90cd6`). The oldest 100 are archived verbatim; the newest 20 remain in root `dev_log.md`.
+
 ## 2026-12-09 rolling-window rotation
 
 - [part-073.md](2026/12/part-073.md) — 100 complete records preserved verbatim in chronological order, from **2026-12-09 — Finish bounded USB config string and source contracts** through **2026-12-09 — Validate PID-file notification and read-error gates**; 83507 UTF-8 bytes; Git blob `5208ae94a6a027038bfe6efa4864c79fe91e6627`.

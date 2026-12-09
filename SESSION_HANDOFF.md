@@ -5,18 +5,18 @@ Updated: 2026-12-09 (America/New_York)
 ## Current repository state
 
 - Repository: https://github.com/Arlene206/padavan-4.4-2
-- Latest committed source checkpoint: `c127e8876c31014f0b5c803b0038f1b3834ca2db` (main). This is host-tested source, not a claim of firmware/TRX or hardware validation.
+- Latest product-source checkpoint: `b92a526064cb8e8b5347087c9fa424004c3e8b75` (main ancestor). Its RADIUS clock-failure C fixtures compiled and ran under GNU89/Werror/ASan/UBSan; the overall focused workflow still needed a corrected source contract. The current main commits after this baseline are checker/documentation-only.
 - Frozen archival branch: `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`. It remains immutable; never modify, move, delete, merge or use it for development.
 - Startup protocol and handoff recovery were performed once in this session. Do not repeat broad startup audits or re-check already completed source changes without a material code change.
 - Keep all work on main using complete blobs + one Git tree + one commit, then a non-forced expected-SHA ref update. Never force-push.
 
 ## Active task
 
-- Main parent for this checker follow-up: `b92a526064cb8e8b5347087c9fa424004c3e8b75`. RADIUS queue isolation, server-switch retry grace, identifier-prune/new-request timer reconciliation and time()-failure handling are already on main. Frozen backup remains `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
-- Exact 802.1x #48425325766 on `b92a526...`: all GNU89/Werror/ASan/UBSan fixture compiles and runtime tests passed. Final Python source checker failed at its old list-add ordering assertion: the new pre-enqueue clock-failure branch correctly frees the not-yet-queued request before the later timer-registration branch. This follow-up distinguishes both cleanup paths and extracts the actual `Radius_client_timer` definition (rather than its earlier forward declaration) for source contracts.
-- Clock handling now rejects `time()` returning `(time_t)-1` in global retry rescheduling, timeout callback, queue insertion and server-switch reconciliation. Existing requests are flushed when safe deadlines cannot be computed; a new request is dropped before enqueue/send.
-- Parent `b92a526...`: AI handoff #48425325467 and HTTPD #48425325502 PASS; XY-C1 #48425325567 and NVRAM #48425325617 were in progress at last poll. Parent `aeb24276...` NVRAM #48424224374 PASS; XY-C1 #48424224409 remained in progress.
-- Exact new-SHA 802.1x and XY-C1 results are still required. No physical router L4 result is claimed.
+- Product-source parent: `b92a526064cb8e8b5347087c9fa424004c3e8b75`. RADIUS per-BSS queue isolation, server-switch retry grace, identifier-prune/new-request timer reconciliation and failed-`time()` handling are on main. The frozen backup remains `backup/pre-plugin-overhaul-2026-11-14` at `72f4f157a084f8184b9597ca5bf334b8080e5807`; do not modify it.
+- Exact 802.1x run #48425325766 on `b92a526...`: all GNU89/Werror/ASan/UBSan C fixtures compiled and ran; its Python checker failed on an obsolete list-add cleanup-order expectation.
+- Checker follow-up SHA `7506a094af812f44b3446bf3eecd9c562a68e4e9`: exact 802.1x push run #48425770177 compiled and ran every C fixture successfully, then failed at checker line 554 because it spelled the real lowercase `radius_client_pending_count_after_remove()` helper with an uppercase initial. This commit corrects that single token and retains the queue-count-before-timer-reschedule ordering assertion.
+- Exact XY-C1 run #48425325567 on product-source SHA `b92a526...` is now completed PASS: Cross-build, Build XY-C1, TRX output verification and artifact upload all succeeded. NVRAM #48425325617 on the same SHA PASS. On checker SHA `7506a094...`, AI handoff docs #48425770496 and HTTPD #48425770183 PASS.
+- New-SHA 802.1x and AI handoff-docs push checks remain to be verified after this commit. This checker/log rotation does not change product inputs; no physical-router L4 result is claimed.
 
 ## Prior source milestones
 
@@ -97,17 +97,18 @@ The development work above is host-side source/test validation. Do not claim a t
 
 ## Verification boundary
 
-- Parent `b92a526064cb8e8b5347087c9fa424004c3e8b75` exact 802.1x #48425325766: every GNU89/Werror/ASan/UBSan fixture compiled and ran successfully; final source checker failed only because an old list-add ordering assertion did not account for the new pre-enqueue clock-failure cleanup. This commit distinguishes both failure paths and anchors the timeout callback to its full definition.
-- Parent `b92a526...`: AI handoff #48425325467 and HTTPD #48425325502 PASS; XY-C1 #48425325567 and NVRAM #48425325617 were IN_PROGRESS at last poll.
-- Parent `aeb24276...`: NVRAM #48424224374 PASS; XY-C1 #48424224409 remained IN_PROGRESS.
-- Current source rejects failed wall-clock reads across the RADIUS retry queue; exact new-SHA 802.1x and XY-C1 firmware Build/TRX/artifact runs are required. No physical router L4 result is claimed.
-- Older DHCPv6 SHA `684a401e38a2a1f3dba912d438a6122c3bbfcc58` had exact XY-C1 Build + TRX verification + artifact upload PASS (#48418371925); this does not validate the newer RADIUS source.
+- Product-source SHA `b92a526064cb8e8b5347087c9fa424004c3e8b75`: the RADIUS retry timer policy and all other focused GNU89/Werror/ASan/UBSan fixtures passed compile/runtime in 802.1x run #48425325766; the then-current Python source checker failed at an obsolete list-add ordering assertion.
+- Checker-only SHA `7506a094af812f44b3446bf3eecd9c562a68e4e9`: exact 802.1x run #48425770177 again passed every C fixture compile/runtime step and failed only at source checker line 554 due the uppercase/lowercase helper-name mismatch. This commit corrects the checker spelling while retaining the ordering contract; verify its exact-head push run.
+- L3: XY-C1 Firmware Validation #48425325567 for exact product-source SHA `b92a526...` completed PASS. The Cross-build XY-C1 job passed, including `Build XY-C1`, `Verify TRX output` and artifact upload steps. This is an L3 result for `b92a526...`, not a hardware test or proof for unrelated newer source.
+- Companion exact-head results: NVRAM #48425325617 on `b92a526...` PASS; AI handoff docs #48425770496 and HTTPD #48425770183 on `7506a094...` PASS.
+- No physical-router L4 validation is claimed.
 
 ## Exact first action for the next GPT
 
-1. Fetch live `main`; inspect the exact-head 802.1x source checker and all GNU89/Werror/ASan/UBSan tests.
-2. Check exact-SHA XY-C1 through firmware Build, TRX verification and artifact upload.
-3. Repair only confirmed failures; preserve the frozen backup and avoid repeating startup audits.
+1. Fetch live `main` and inspect the exact-head push run for this checker correction; confirm the focused 802.1x workflow reaches and passes its complete source checker as well as all GNU89/Werror/ASan/UBSan fixtures.
+2. Confirm the AI handoff documentation contract on the same new main SHA. The parent RADIUS product-source SHA `b92a526...` already has exact XY-C1 Build + TRX verification + artifact upload PASS (#48425325567); do not repeat that build for a checker/docs-only change.
+3. Resume the repository-wide priority queue. Inspect the remaining unique content of closed, unmerged legacy PR #1 (`ba48e22609e0c81ad757b06756fe91d05f39cbf6`) against current main and port any still-valid CA trust-store/HMAC work directly to main only after current-source, target-toolchain and integration review. Never develop on its branch or reopen/use the PR.
+4. Preserve the frozen backup and avoid repeating completed audits; no physical-router L4 result is available.
 
 ## Mandatory handoff checkpoint
 
