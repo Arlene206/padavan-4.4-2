@@ -199,14 +199,14 @@ if "while (token != NULL && numLines < MAXLINES)" in reader:
 
 
 read_arguments_start = source.index("int readArguments(int argc, char **argv)")
-read_arguments_end = source.index("\\n\\nint main(", read_arguments_start)
+read_arguments_end = source.index("int main(", read_arguments_start)
 read_arguments = source[read_arguments_start:read_arguments_end]
 if read_arguments.count("usb_modeswitch_config_source_is_allowed(config_source_seen)") != 3 or \
    read_arguments.count("config_source_seen++;") != 3:
     fail("all -c, -f and -t paths must reject a second cached configuration source")
 for option in ("case 'c':", "case 'f':", "case 't':"):
     option_start = read_arguments.index(option)
-    next_case = read_arguments.find("\\n\\t\\t\\tcase ", option_start + len(option))
+    next_case = read_arguments.find("case " + chr(39), option_start + len(option))
     option_body = read_arguments[option_start:next_case if next_case >= 0 else len(read_arguments)]
     if "usb_modeswitch_config_source_is_allowed(config_source_seen)" not in option_body:
         fail(f"{option} must enforce the single configuration source contract")
