@@ -11,6 +11,7 @@ PIDFILE_TEST = ROOT / "trunk/user/shared/src/tests/process_pidfile.c"
 CONTROL = ROOT / "trunk/user/LPRng/src/src/common/lpd_control.c"
 LPD = ROOT / "trunk/user/LPRng/src/src/common/lpd.c"
 JOBS = ROOT / "trunk/user/LPRng/src/src/common/lpd_jobs.c"
+JOBS_HEADER = ROOT / "trunk/user/LPRng/src/src/include/lpd_jobs.h"
 REMOVE = ROOT / "trunk/user/LPRng/src/src/common/lpd_remove.c"
 STATUS = ROOT / "trunk/user/LPRng/src/src/common/lpd_status.c"
 QUEUE_POLICY = ROOT / "trunk/user/LPRng/src/src/include/lpd_queue_owner_policy.h"
@@ -45,6 +46,7 @@ pidfile_test = PIDFILE_TEST.read_text()
 control = CONTROL.read_text()
 lpd = LPD.read_text()
 jobs = JOBS.read_text()
+jobs_header = JOBS_HEADER.read_text()
 remove = REMOVE.read_text()
 status = STATUS.read_text()
 queue_policy = QUEUE_POLICY.read_text()
@@ -205,8 +207,10 @@ require('"SERVER_IDENTITY"' in remove_body and
         "LPRM must reject PID-only and mismatched job-owner metadata")
 
 
-job_liveness = body(jobs, "static int\nlpd_job_server_identity_status(")
+job_liveness = body(jobs, "int\nlpd_job_server_identity_status(")
 remove_done = body(jobs, "int Remove_done_jobs( void )")
+require("int lpd_job_server_identity_status(pid_t expected_pid, const char *record);" in jobs_header,
+        "job-owner generation validator must be exported through the shared LPRng jobs header")
 require("process_pidfile_parse_record(record" in job_liveness and
         'process_inventory_scan("lpd", &snapshot)' in job_liveness and
         "lpd_queue_owner_generation_matches(" in job_liveness and

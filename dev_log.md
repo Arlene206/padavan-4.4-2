@@ -1,3 +1,11 @@
+## 2026-12-09 — Fix LPRng queue-owner source checker after API export
+
+- Exact-head LPRng SIGCHLD regression #48239524251 passed all seven GNU89/ASan/UBSan host policy binaries, including the new queue-owner generation comparison, then failed its source integration checker before downstream tests ran.
+- The production commit exported `lpd_job_server_identity_status()` from `lpd_jobs.c` and declared it in `lpd_jobs.h` so `getqueue.c` can share the validator. The checker still searched for the former `static int` definition, causing a Python `ValueError: substring not found`.
+- Updated the checker to inspect the now-public definition and require its exact header prototype. No production code changed in this correction. Parent main: 762e3ad42ba04f455f7c5ed05c3e9755fac06e31.
+
+---
+
 ## 2026-12-09 — Validate LPRng queue status against recorded PID generations
 
 - `SERVER_IDENTITY` already stores the LPD PID plus Linux start time, and cleanup/removal paths validate that generation. `Job_printable()` only used `kill(pid, 0)`, so after PID reuse it could continue reporting an unrelated process as the print worker and leave the old job stalled.
