@@ -294,7 +294,7 @@ for function_start, function_end in fatal_switch_functions:
         fail(f"{function_start} must not report success on a fatal transfer error")
 
 sony_start = source.index("int switchSonyMode ()")
-sony_end = source.index("\\n\\n/* Get descriptor strings", sony_start)
+sony_end = source.index("/* Get descriptor strings", sony_start)
 sony = source[sony_start:sony_end]
 sony_initial_failure = sony.index(
     'fprintf(stderr, "Error: Sony control message failed (error %d). Abort'
