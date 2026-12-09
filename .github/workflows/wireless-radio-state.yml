@@ -900,11 +900,18 @@ jobs:
           assert "return ret;" in interface_control
           hw_nat_gate = 'if (ret == 0 && is_up && is_module_loaded("hw_nat")) {'
           hw_nat_command = 'int hw_nat_status = doSystem("iwpriv %s set hw_nat_register=%d",'
+          hw_nat_rollback = "ret = wireless_radio_registration_failure_rollback("
           assert hw_nat_gate in interface_control
           assert hw_nat_command in interface_control
-          assert 'ret = wireless_radio_status_merge(ret, hw_nat_status);' in interface_control
+          assert hw_nat_rollback in interface_control
+          assert "wireless_radio_force_interface_down" in interface_control
+          assert "rollback_status != 0" in interface_control
           assert interface_control.index(hw_nat_gate) < interface_control.index(hw_nat_command)
-          assert interface_control.index(hw_nat_command) < interface_control.index('ret = wireless_radio_status_merge(ret, hw_nat_status);')
+          assert interface_control.index(hw_nat_command) < interface_control.index(hw_nat_rollback)
+          down_helper = function_body(source, "wireless_radio_force_interface_down(void *context, const char *ifname)")
+          assert "ifconfig(ifname, 0, NULL, NULL)" in down_helper
+          assert "wireless_radio_registration_failure_rollback" in notification_policy
+          assert "test_hw_nat_registration_failure_rolls_back_interface_activation" in notification_test
 
           control = function_body(source, "wif_control_success(const char *wifname, int is_up)")
           assert "ret = wif_control(wifname, is_up)" in control
