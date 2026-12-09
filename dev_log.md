@@ -1,3 +1,11 @@
+## 2026-12-09 — Move DHCPv6 generation cleanup declaration ahead of early test
+
+- The first declaration-only correction was placed after an earlier test that already calls the cleanup helper. Exact-head GNU89 -Werror therefore reported the same implicit declaration; no production-source failure was involved.
+- Moved the prototype immediately below the policy include so every regression sees it before use.
+- Parent main: 465d8355f33c72a5f15bb7e3bcca6e260d034611.
+
+---
+
 ## 2026-12-09 — Fix DHCPv6 generation test declaration order
 
 - Exact-head DHCPv6 IA publication #48235281113 and WAN DHCP callback #48235281174 reached the new callback regression and failed under GNU89 -Werror because the new cleanup helper was called by an earlier test before its static definition. The production generation code and the preceding host regressions had compiled/passed up to this declaration diagnostic.
